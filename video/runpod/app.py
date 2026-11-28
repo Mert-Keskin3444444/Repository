@@ -11,6 +11,9 @@ Model ilk açılışta arka planda bir kez yüklenir; sonraki videolar beklemede
 Aynı anda tek iş çalışır (GPU belleği taşmasın diye); diğer istekler sıraya girer.
 Güvenlik: STUDYO_SIFRE ortam değişkeni yoksa (deneme modu hariç) arayüz açılmaz.
 Tasarruf: son işten STUDYO_BOSTA_DK dakika (varsayılan 20, 0 = kapalı) sonra pod kendini durdurur.
+Hız: STUDYO_HIZ ortam değişkeni (varsayılan "eski" = CPU offload, fp32 VAE; ölçülene kadar değişmez).
+"turbo" = dönüştürücü GPU'da kalır + SageAttention + bf16 VAE. Virgülle ek: "turbo,derle"
+(torch.compile), "turbo,hizlivae" (LightTAE, önizleme kalitesi). Ayrıntı: hizlandir.py
 Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
 import glob
@@ -46,6 +49,7 @@ PY_VIDEO = os.path.join(ENVS, "video/bin/python") if os.path.exists(os.path.join
 PY_TTS = os.path.join(ENVS, "tts/bin/python")
 SESLER = os.environ.get("SESLER_DIR", "/workspace/video/sesler")   # tts.py --kaydet buraya yazar
 HAZIR_SES = "Hazır ses (Chatterbox)"
+HIZ = {x.strip() for x in os.environ.get("STUDYO_HIZ", "eski").split(",") if x.strip()}
 
 RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
        "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
@@ -109,7 +113,10 @@ def model_yukle():
             import torch
             from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
             print("[+] Wan2.1-14B yükleniyor (yalnızca bir kez, ~3-4 dk) ...", flush=True)
-            vae = AutoencoderKLWan.from_pretrained(WAN_ID, subfolder="vae", torch_dtype=torch.float32)
+            import hizlandir
+            turbo = "turbo" in HIZ
+            vae = AutoencoderKLWan.from_pretrained(WAN_ID, subfolder="vae",
+                                                   torch_dtype=torch.bfloat16 if turbo else torch.float32)
             pipe = WanPipeline.from_pretrained(WAN_ID, vae=vae, torch_dtype=torch.bfloat16)
             if os.path.exists(FAST_LORA):
                 pipe.load_lora_weights(os.path.dirname(FAST_LORA), weight_name=os.path.basename(FAST_LORA),
@@ -117,7 +124,11 @@ def model_yukle():
                 pipe.fuse_lora(lora_scale=1.0)
                 pipe.unload_lora_weights()
             pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
-            pipe.enable_model_cpu_offload()
+            hizlandir.yerlestir(pipe, "auto" if turbo else "offload")
+            if turbo:
+                hizlandir.sage_ac(pipe)
+            if "derle" in HIZ:
+                hizlandir.derle(pipe)
             pipe.vae.enable_tiling()
             _pipe, _pipe_err = pipe, None
             print("[✓] Model hazır", flush=True)
@@ -153,10 +164,14 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
     pipe = model_yukle()
     if pipe is None:
         raise gr.Error(f"Model yüklenemedi: {_pipe_err}", duration=None)
+    import hizlandir
     hizli = os.path.exists(FAST_LORA)
-    out = pipe(prompt=prompt, negative_prompt=negatif or WAN_NEGATIVE, height=h, width=w, num_frames=kare,
-               num_inference_steps=adim if hizli else 30, guidance_scale=1.0 if hizli else 5.0,
-               generator=torch.Generator("cpu").manual_seed(seed)).frames[0]
+    cfg = 1.0 if hizli else 5.0
+    hizlandir.karo_ayarla(pipe, w, h)
+    kw = dict(**hizlandir.metin_kodla(pipe, prompt, negatif or WAN_NEGATIVE, cfg_var=cfg > 1.0),
+              height=h, width=w, num_frames=kare, num_inference_steps=adim if hizli else 30,
+              guidance_scale=cfg, generator=torch.Generator("cpu").manual_seed(seed))
+    out = hizlandir.calistir(pipe, kw, "hizli" if "hizlivae" in HIZ else "tam")
     export_to_video(out, yol, fps=16)
 
 
