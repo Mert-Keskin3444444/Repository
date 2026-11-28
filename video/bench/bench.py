@@ -140,6 +140,30 @@ def surumler():
 
 
 # ---------------------------------------------------------------- pipeline kurulumu
+def on_kontrol(a):
+    """İstenen hızlandırmaların ön koşulları model yüklenmeden ÖNCE: eksikse GPU parası boşa gitmesin."""
+    from diffusers import ModelMixin
+
+    eksik = []
+    if a.attn == "sage":
+        try:
+            import sageattention  # noqa: F401
+        except Exception as e:
+            eksik.append(f"--attn sage: sageattention içe aktarılamadı ({e})")
+        if not hasattr(ModelMixin, "set_attention_backend"):
+            eksik.append("--attn sage: diffusers'ta set_attention_backend yok (diffusers güncellenmeli)")
+    if a.derle and not hasattr(ModelMixin, "compile_repeated_blocks"):
+        eksik.append("--derle: diffusers'ta compile_repeated_blocks yok")
+    if a.offload == "group":
+        try:
+            from diffusers.hooks import apply_group_offloading  # noqa: F401
+        except Exception as e:
+            eksik.append(f"--offload group: diffusers.hooks.apply_group_offloading yok ({e})")
+    if a.eklenti and not os.path.isfile(a.eklenti):
+        eksik.append(f"--eklenti: dosya yok ({a.eklenti})")
+    return eksik
+
+
 def gercek_pipeline(a):
     import generate as G
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
@@ -178,8 +202,6 @@ def gercek_pipeline(a):
 
     bloklar = [t for t in (getattr(pipe, "transformer", None), getattr(pipe, "transformer_2", None)) if t is not None]
     if a.attn == "sage":
-        import sageattention  # noqa: F401  (yoksa hata: sessizce sdpa'ya düşüp yanlış etiketlemesin)
-
         for t in bloklar:
             t.set_attention_backend("sage")
     if a.derle:
@@ -312,6 +334,14 @@ def main():
     meta = dict(surum=SURUM, etiket=etiket, zaman=zaman, kod=kod_surumu(), gpu=gpu, surumler=surumler(),
                 ayarlar=vars(a), cozunurluk=f"{w}x{h}", kare=kare, seed=SEED, promptlar=PROMPTLAR)
     print(f"[i] {etiket} | GPU: {gpu} | kod: {meta['kod']} | {w}x{h} {kare} kare {a.adim} adım")
+
+    if not a.dry_run:
+        eksik = on_kontrol(a)
+        if eksik:
+            meta["yukleme_hatasi"] = "Ön kontrol (model yüklenmedi): " + " | ".join(eksik)
+            with open(os.path.join(klasor, "sonuc.json"), "w", encoding="utf-8") as f:
+                json.dump({"meta": meta, "uretimler": []}, f, ensure_ascii=False, indent=2)
+            raise SystemExit("[!] " + meta["yukleme_hatasi"])
 
     smi = SmiOrnekleyici()
     if not a.dry_run:

@@ -8,14 +8,20 @@ sabit 3 prompt (doğa, insan yüzü, hızlı hareket), seed 42, 832x480, 81 kare
 `torch.cuda.max_memory_allocated` / `max_memory_reserved`, nvidia-smi tepe bellek, model yükleme süresi,
 çıktı yolu. Yazılanlar: `sonuclar/<etiket>_<zaman>/sonuc.json` + `sonuc.csv` + mp4'ler ve `sonuclar/ozet.csv`.
 
-## Pod'da (bir GPU oturumu ≤ 30 dk)
+## Pod'da: oturum planı (toplam ≤ 45 dk)
 ```bash
 guncelle && source /workspace/video/ortam.sh
-bench --etiket temel --sure-siniri-dk 12            # bugünkü varsayılan: model offload + sdpa
-bench --etiket sage  --attn sage --sure-siniri-dk 12
+bench --etiket temel      --prompt-sayisi 1 --sure-siniri-dk 12   # bugünkü varsayılan: model offload + sdpa
+bench --etiket offloadsiz --offload none --prompt-sayisi 1 --sure-siniri-dk 10   # hepsi GPU'da (asıl hipotez)
+# (c) a ve b'den sıcak üretimi hızlı olan offload ayarıyla:
+bench --etiket sage --offload <kazanan> --attn sage --prompt-sayisi 1 --sure-siniri-dk 10
+# yalnızca kazanan ayar için 3 promptun tamamı:
+bench --etiket kazanan_tam <kazanan bayraklar> --sure-siniri-dk 12
 bench-rapor                                         # -> /workspace/video/bench/sonuclar/rapor.html
 ```
-Süre sınırı her komut için ayrıdır; sıradaki üretim sınırı aşacaksa atlanır ve JSON'da "atlandı" yazar.
+`--prompt-sayisi 1` = yalnızca `doga` soğuk + sıcak. Bellek yetmezse (OOM) hata sonuc.json'a yazılır, sıradaki komut
+çalışır. `--attn sage`, `--derle`, `--offload group` ön koşulları model yüklenmeden önce kontrol edilir; eksikse
+hemen çıkar. Süre sınırı her komut için ayrıdır; sıradaki üretim sınırı aşacaksa atlanır ve JSON'da "atlandı" yazar.
 Bitince pod'u durdurun. Oturum maliyeti = pod saatlik ücreti × geçen süre (her JSON'da `toplam_oturum_sn`).
 
 | Bayrak | Seçenekler |
