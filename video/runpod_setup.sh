@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# RunPod tek komut kurulum + örnek video.
-# Kullanım (pod'un Web Terminal'inde):
+# RunPod tek komut: depodaki en güncel kodu /workspace/video'ya çeker, kurulum yoksa kurar.
+# Kullanım (pod'un Web Terminal'inde, ya da kurulumdan sonra kısaca: guncelle):
 #   bash <(curl -fsSL https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod_setup.sh)
 set -euo pipefail
-cd /workspace
-export HF_HOME=/workspace/hf_cache   # modeller kalıcı diske insin, pod yeniden başlayınca tekrar inmesin
-mkdir -p video && cd video
 BASE=https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video
-curl -fsSLO "$BASE/generate.py"
-curl -fsSLO "$BASE/requirements.txt"
-curl -fsSLO "$BASE/Video_Uretici.ipynb"
-pip install -q -U -r requirements.txt
-nvidia-smi --query-gpu=name,memory.total --format=csv
-python generate.py --prompt "${PROMPT:-A red fox running through a snowy forest at sunrise, cinematic lighting}" --model "${MODEL:-auto}" --resolution "${RESOLUTION:-480p}"
-echo "Videolar: /workspace/video/outputs/"
+D=/workspace/video; mkdir -p $D/outputs /workspace/logs; cd $D
+for f in generate.py requirements.txt Video_Uretici.ipynb; do curl -fsSLO "$BASE/$f"; done
+for f in KULLANIM.md app.py arayuz.sh hd60.py kurulum.sh lipsync.sh ortam.sh rife_interp.py tts.py; do
+  curl -fsSLO "$BASE/runpod/$f"
+done
+chmod +x *.sh
+if [ ! -x /workspace/envs/video/bin/python ]; then
+  echo "[i] İlk kurulum başlıyor (modeller ~90 GB, 20-40 dk)..."
+  bash $D/kurulum.sh 2>&1 | tee /workspace/logs/kurulum.log
+fi
+echo "[✓] Kod güncel. Kullanmak için: source /workspace/video/ortam.sh"

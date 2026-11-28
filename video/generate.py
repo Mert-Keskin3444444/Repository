@@ -18,6 +18,8 @@ import time
 
 import torch
 
+FAST_LORA = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
+
 MODELS = {
     "wan14b": "Wan-AI/Wan2.1-T2V-14B-Diffusers",
     "wan1.3b": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
@@ -65,11 +67,19 @@ def run_wan(model_key, args):
     vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
     pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
 
+    fast = args.fast and model_key == "wan14b" and os.path.exists(FAST_LORA)
+    if fast:
+        # lightx2v adım+CFG damıtma LoRA'sı: 50 adım yerine 4 adım, CFG yok -> ~20 kat hızlı
+        print("[+] Hızlı mod: lightx2v 4 adım LoRA yükleniyor ...")
+        pipe.load_lora_weights(os.path.dirname(FAST_LORA), weight_name=os.path.basename(FAST_LORA), adapter_name="lightx2v")
+        pipe.set_adapters(["lightx2v"], adapter_weights=[1.0])
+        pipe.fuse_lora(lora_scale=1.0)
+        pipe.unload_lora_weights()
+
     width, height = (1280, 720) if args.resolution == "720p" else (832, 480)
     # flow_shift: 720p için 5.0, 480p için 3.0 önerilir
-    pipe.scheduler = UniPCMultistepScheduler.from_config(
-        pipe.scheduler.config, flow_shift=5.0 if args.resolution == "720p" else 3.0
-    )
+    shift = 5.0 if (fast or args.resolution == "720p") else 3.0
+    pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
 
     # 14B modeli + metin kodlayıcı ~40 GB tutar; daha küçük kartlarda offload şart.
     need = 60 if model_key == "wan14b" else 20
@@ -92,8 +102,8 @@ def run_wan(model_key, args):
         height=height,
         width=width,
         num_frames=frames,
-        num_inference_steps=args.steps or 50,
-        guidance_scale=args.guidance or 5.0,
+        num_inference_steps=args.steps or (4 if fast else 50),
+        guidance_scale=args.guidance or (1.0 if fast else 5.0),
         generator=gen,
     ).frames[0]
     return out, 16
@@ -134,6 +144,8 @@ def main():
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 50)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
+    p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
 
@@ -160,6 +172,10 @@ def main():
     path = os.path.join(args.out, f"{model_key}_{time.strftime('%Y%m%d_%H%M%S')}_seed{args.seed}.mp4")
     export_to_video(frames, path, fps=fps)
     print(f"[✓] Video hazır: {path}  ({time.time() - t0:.0f} sn)")
+    if args.akici:
+        import subprocess, sys
+        rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
+        subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
 
     gc.collect()
     torch.cuda.empty_cache()
