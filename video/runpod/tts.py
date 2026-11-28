@@ -1,16 +1,363 @@
 #!/usr/bin/env python3
-"""Metni sese çevirir (Chatterbox Multilingual). Örnek:
-  seslendir --text "Merhaba, bu bir deneme." --out outputs/ses.wav [--lang tr] [--ref benim_sesim.wav]
---ref verilirse o sesin tonu klonlanır (5-10 sn temiz kayıt yeterli)."""
-import argparse, os
-import torch, torchaudio as ta
-from chatterbox.mtl_tts import ChatterboxMultilingualTTS
-p = argparse.ArgumentParser()
-p.add_argument("--text", required=True); p.add_argument("--out", default="outputs/ses.wav")
-p.add_argument("--lang", default="tr"); p.add_argument("--ref", default=None)
-p.add_argument("--exaggeration", type=float, default=0.5); p.add_argument("--cfg", type=float, default=0.5)
-a = p.parse_args()
-m = ChatterboxMultilingualTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
-wav = m.generate(a.text, language_id=a.lang, audio_prompt_path=a.ref, exaggeration=a.exaggeration, cfg_weight=a.cfg)
-os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-ta.save(a.out, wav, m.sr); print("[✓] Ses hazır:", a.out)
+"""Metni Türkçe sese çevirir; --ref / --ses ile KENDİ SESİNİZİ klonlar.
+
+Motorlar (--motor):
+  voxcpm2    Türkçe klon benzerliğinde en iyi açık model (Apache-2.0, ücretsiz). --ref/--ses varsa varsayılan.
+  trendyol   VoxCPM2'nin Türkçe ince ayarı (MIT). Türkçe telaffuzu en temiz; benzerliği kendi kaydınızla deneyin.
+  chatterbox Kurulu çok dilli model (MIT). Referans yoksa varsayılan; voxcpm ortamı kurulu değilse yedek.
+Ayrıntılar ve araştırma: SES_KLONLAMA.md
+
+Örnekler:
+  seslendir --text "Merhaba, bu bir deneme." --out outputs/ses.wav           # hazır ses (Chatterbox)
+  seslendir --ref kaydim.m4a --kaydet mert                                  # sesinizi bir kez kaydedin (20-30 sn ideal)
+  seslendir --ses mert --text "2026'da 3 yeni video çektik." --out outputs/anlatim.wav
+  seslendir --ses mert --metin-dosyasi senaryo.txt --out outputs/senaryo.wav
+  seslendir --ses mert --text "Karşılaştırma cümlesi." --karsilastir         # üç motoru yan yana dinleyin
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+import numpy as np
+
+W = os.environ.get("VIDEO_KOK", "/workspace")   # testler için değiştirilebilir
+SES_KLASORU = os.environ.get("SES_KLASORU", f"{W}/video/sesler")
+VOXCPM_PY = f"{W}/envs/voxcpm/bin/python"
+MOTORLAR = {"voxcpm2": "openbmb/VoxCPM2", "trendyol": "Trendyol/Trendyol-TTS"}
+os.environ.setdefault("HF_HOME", f"{W}/hf")
+os.environ.setdefault("MODELSCOPE_CACHE", f"{W}/cache/modelscope")
+
+REF_SR = 16000          # VoxCPM2 referansı 16 kHz okur; Chatterbox kendisi yeniden örnekler
+REF_MIN, REF_IDEAL, REF_MAX = 5.0, 20.0, 30.0
+
+
+def uyar(m):
+    print(f"[!] {m}", file=sys.stderr)
+
+
+# ---------------------------------------------------------------------------
+# Türkçe metin hazırlama: rakamları yazıya çevirme ve parçalara bölme
+# ---------------------------------------------------------------------------
+_BIR = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+_ON = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
+_BUYUK = ["", "bin", "milyon", "milyar", "trilyon"]
+
+
+def _uc_basamak(n):
+    y, o, b = n // 100, (n // 10) % 10, n % 10
+    s = []
+    if y:
+        s.append("yüz" if y == 1 else _BIR[y] + " yüz")
+    if o:
+        s.append(_ON[o])
+    if b:
+        s.append(_BIR[b])
+    return " ".join(s)
+
+
+def sayi_yaz(n: int) -> str:
+    if n == 0:
+        return "sıfır"
+    if n < 0:
+        return "eksi " + sayi_yaz(-n)
+    parcalar, i = [], 0
+    while n:
+        n, k = divmod(n, 1000)
+        if k:
+            if i == 1 and k == 1:
+                parcalar.append("bin")           # "bir bin" değil "bin"
+            else:
+                parcalar.append((_uc_basamak(k) + " " + _BUYUK[i]).strip())
+        i += 1
+    return " ".join(reversed(parcalar))
+
+
+def metni_hazirla(t: str) -> str:
+    """Rakamları Türkçe okunuşa çevirir; sayıya bitişik ek korunur: 2026'da -> iki bin yirmi altıda."""
+    t = t.replace("\u2019", "'")
+    t = re.sub(r"%\s?(\d+(?:[.,]\d+)?)", r"yüzde \1", t)            # %20 -> yüzde 20
+    t = re.sub(r"(\d+(?:[.,]\d+)?)\s?%", r"yüzde \1", t)            # 20% -> yüzde 20
+    t = re.sub(r"\b(\d{1,3}(?:\.\d{3})+)\b", lambda m: m.group(1).replace(".", ""), t)  # 1.250 -> 1250
+
+    def ondalik(m):
+        kes = m.group(2)
+        kes_yazi = " ".join(["sıfır"] * (len(kes) - len(kes.lstrip("0")))) + " " + (sayi_yaz(int(kes)) if kes.strip("0") else "")
+        return f"{sayi_yaz(int(m.group(1)))} virgül {kes_yazi.strip() or 'sıfır'}"
+    t = re.sub(r"\b(\d{1,2}):(\d{2})\b", r"\1 \2", t)                 # 14:30 -> on dört otuz
+    t = re.sub(r"(\d+)[,.](\d+)", ondalik, t)                       # 3,5 / 3.5 -> üç virgül beş
+    t = re.sub(r"(\d+)'?([a-zçğıöşü]*)", lambda m: sayi_yaz(int(m.group(1))) + m.group(2), t)
+    return re.sub(r"[ \t]+", " ", t).strip()
+
+
+def parcala(t: str, sinir: int = 250):
+    """Metni cümle sınırlarından ~250 karakterlik parçalara böler (uzun metinde kayma olmasın)."""
+    cumleler = re.split(r"(?<=[.!?…])\s+|\n+", t)
+    parcalar, simdiki = [], ""
+    for c in (c.strip() for c in cumleler):
+        if not c:
+            continue
+        while len(c) > sinir:                      # çok uzun cümleyi virgülden böl
+            kes = c.rfind(",", 0, sinir)
+            kes = kes if kes > 40 else c.rfind(" ", 0, sinir)
+            kes = kes if kes > 0 else sinir
+            if simdiki:
+                parcalar.append(simdiki); simdiki = ""
+            parcalar.append(c[:kes + 1].strip()); c = c[kes + 1:].strip()
+        if len(simdiki) + len(c) + 1 <= sinir:
+            simdiki = (simdiki + " " + c).strip()
+        else:
+            parcalar.append(simdiki); simdiki = c
+    if simdiki:
+        parcalar.append(simdiki)
+    return [p for p in parcalar if p]
+
+
+# ---------------------------------------------------------------------------
+# Referans sesi hazırlama
+# ---------------------------------------------------------------------------
+def _yukle(yol):
+    import librosa
+    try:
+        y, _ = librosa.load(yol, sr=REF_SR, mono=True)
+        return y
+    except Exception:
+        # m4a/opus gibi biçimler için ffmpeg ile wav'a çevir
+        gecici = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", yol, "-ac", "1", "-ar", str(REF_SR), gecici], check=True)
+        y, _ = librosa.load(gecici, sr=REF_SR, mono=True)
+        os.unlink(gecici)
+        return y
+
+
+def referansi_hazirla(yol, cikti):
+    """Mono 16 kHz, sessizlik kırpılmış, -20 dBFS; uzunsa en temiz 20 sn'lik pencere."""
+    import librosa
+    import soundfile as sf
+    y = _yukle(yol)
+    kirpma = float(np.mean(np.abs(y) > 0.99))
+    y, _ = librosa.effects.trim(y, top_db=35)
+    sure = len(y) / REF_SR
+
+    hop = REF_SR // 100                                   # 10 ms kareler
+    rms = librosa.feature.rms(y=y, frame_length=hop * 4, hop_length=hop)[0] + 1e-8
+    db = 20 * np.log10(rms)
+    gurultu, konusma = np.percentile(db, 10), np.percentile(db, 95)
+    snr = konusma - gurultu
+
+    if sure > REF_MAX:                                    # en temiz 20 sn'yi seç
+        pencere = int(REF_IDEAL * 100)
+        # Konuşma = gürültü tabanından yüksek VE düz spektrumlu olmayan (hışırtı/uğultu değil) kareler
+        duzluk = librosa.feature.spectral_flatness(y=y, n_fft=hop * 4, hop_length=hop)[0][:len(db)]
+        aktif = ((db > gurultu + 15) & (duzluk < 0.25)).astype(float)
+        puan = np.convolve(aktif, np.ones(pencere), "valid")
+        bas = int(np.argmax(puan)) * hop
+        y = y[bas:bas + int(REF_IDEAL * REF_SR)]
+        print(f"[i] Kayıt {sure:.0f} sn; en temiz {REF_IDEAL:.0f} sn'lik bölüm seçildi ({bas / REF_SR:.0f}. saniyeden).")
+        sure = REF_IDEAL
+
+    hedef = 10 ** (-20 / 20)
+    y = y * (hedef / (np.sqrt(np.mean(y ** 2)) + 1e-8))
+    y = np.clip(y, -0.98, 0.98)
+
+    if sure < 3:
+        raise SystemExit(f"[x] Kayıt çok kısa ({sure:.1f} sn). En az 5, ideali 20-30 sn temiz konuşma kaydedin.")
+    if sure < REF_MIN:
+        uyar(f"Kayıt kısa ({sure:.1f} sn). Benzerlik 20-30 sn'de belirgin artar.")
+    elif sure < 15:
+        uyar(f"Kayıt {sure:.0f} sn. Çalışır; 20-30 sn olursa ses daha çok size benzer.")
+    if snr < 15:
+        uyar(f"Arka plan gürültüsü yüksek görünüyor (~{snr:.0f} dB). Sessiz odada, mikrofona yakın tekrar kaydetmek kaliteyi çok artırır (ya da --temizle).")
+    if kirpma > 0.001:
+        uyar("Kayıtta patlama/kırpılma var. Mikrofon sesini biraz kısıp tekrar kaydedin.")
+
+    os.makedirs(os.path.dirname(cikti) or ".", exist_ok=True)
+    sf.write(cikti, y, REF_SR)
+    print(f"[✓] Referans hazır: {cikti} ({sure:.1f} sn)")
+    return cikti
+
+
+# ---------------------------------------------------------------------------
+# Motorlar
+# ---------------------------------------------------------------------------
+def _voxcpm_var():
+    try:
+        import voxcpm  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def voxcpm_uret(motor, parcalar, ref, a):
+    from voxcpm import VoxCPM
+    model = VoxCPM.from_pretrained(hf_model_id=MOTORLAR[motor], load_denoiser=a.temizle, optimize=a.derle)
+    sr = model.tts_model.sample_rate
+    adim = a.adim or (16 if motor == "trendyol" else 10)
+    cfg = a.cfg if a.cfg is not None else 2.0
+    sesler, ara = [], np.zeros(int(sr * a.ara), dtype=np.float32)
+    for i, p in enumerate(parcalar, 1):
+        print(f"[{motor}] {i}/{len(parcalar)}: {p[:70]}{'…' if len(p) > 70 else ''}")
+        kw = dict(text=f"({a.stil}){p}" if a.stil else p, cfg_value=cfg, inference_timesteps=adim,
+                  denoise=a.temizle and bool(ref), retry_badcase=True)
+        if ref:
+            # Her parça orijinal referansa bağlanır (zincirleme yapılmaz: ses kaymasın)
+            kw["reference_wav_path"] = ref
+            if a.ref_metin:   # "tam klon": kısa (5-12 sn) referansta en yüksek benzerlik
+                kw.update(prompt_wav_path=ref, prompt_text=a.ref_metin)
+        sesler += [model.generate(**kw).astype(np.float32), ara]
+    return np.concatenate(sesler[:-1]), sr
+
+
+def chatterbox_uret(parcalar, ref, a):
+    import torch
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+    m = ChatterboxMultilingualTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
+    cfg = a.cfg if a.cfg is not None else 0.5
+    sesler, ara = [], np.zeros(int(m.sr * a.ara), dtype=np.float32)
+    for i, p in enumerate(parcalar, 1):
+        print(f"[chatterbox] {i}/{len(parcalar)}: {p[:70]}{'…' if len(p) > 70 else ''}")
+        wav = m.generate(p, language_id=a.lang, audio_prompt_path=ref, exaggeration=a.exaggeration, cfg_weight=cfg)
+        sesler += [wav.squeeze(0).cpu().numpy().astype(np.float32), ara]
+    return np.concatenate(sesler[:-1]), m.sr
+
+
+def uret(motor, parcalar, ref, cikti, a):
+    import soundfile as sf
+    t0 = time.time()
+    if motor == "chatterbox":
+        wav, sr = chatterbox_uret(parcalar, ref, a)
+    else:
+        wav, sr = voxcpm_uret(motor, parcalar, ref, a)
+    tepe = float(np.max(np.abs(wav))) or 1.0
+    if tepe > 0.95:
+        wav = wav * (0.95 / tepe)
+    os.makedirs(os.path.dirname(cikti) or ".", exist_ok=True)
+    sf.write(cikti, wav, sr)
+    print(f"[✓] Ses hazır ({motor}, {len(wav) / sr:.1f} sn, {time.time() - t0:.0f} sn sürdü): {cikti}")
+
+
+def _diger_ortamda_calistir(motor):
+    """Bu Python'da motor yoksa betiği doğru ortamda yeniden başlatır (seslendir hep aynı komut kalsın)."""
+    hedef = VOXCPM_PY if motor in MOTORLAR else f"{W}/envs/tts/bin/python"
+    if os.environ.get("SESLENDIR_YENIDEN") or not os.path.exists(hedef):
+        kur = "ses_kurulum.sh" if motor in MOTORLAR else "kurulum.sh"
+        raise SystemExit(f"[x] '{motor}' motoru kurulu değil. Kurmak için: bash {W}/video/{kur}")
+    os.environ["SESLENDIR_YENIDEN"] = "1"          # sonsuz döngüye karşı
+    os.execv(hedef, [hedef, os.path.abspath(__file__)] + sys.argv[1:])
+
+
+def main():
+    p = argparse.ArgumentParser(description="Türkçe seslendirme ve kendi sesinizle klonlama")
+    k = p.add_mutually_exclusive_group()
+    k.add_argument("--ref", help="Sizin ses kaydınız (wav/mp3/m4a/ogg). İdeal: 20-30 sn, sessiz oda, tek kişi")
+    k.add_argument("--ses", help=f"--kaydet ile saklanmış ses adı ({SES_KLASORU}) ya da hazır bir .wav yolu")
+    p.add_argument("--kaydet", help="Hazırlanan referansı bu adla saklar; sonra --ses ADI ile kullanılır")
+    m = p.add_mutually_exclusive_group()
+    m.add_argument("--text", help="Seslendirilecek metin")
+    m.add_argument("--metin-dosyasi", help="Uzun metin için .txt (UTF-8)")
+    p.add_argument("--out", default="outputs/ses.wav")
+    p.add_argument("--motor", choices=["oto", "voxcpm2", "trendyol", "chatterbox"], default="oto",
+                   help="oto: referans varsa voxcpm2 (kuruluysa), yoksa chatterbox")
+    p.add_argument("--karsilastir", action="store_true", help="Üç motorla da üretir: <out>_voxcpm2.wav, _trendyol, _chatterbox")
+    p.add_argument("--ref-metin", help="Referansta söylediğiniz cümlenin birebir yazısı (VoxCPM 'tam klon'; 5-12 sn referansta)")
+    p.add_argument("--stil", help="VoxCPM konuşma tarzı, ör. 'biraz hızlı, neşeli' ya da 'sakin belgesel anlatıcısı'")
+    p.add_argument("--lang", default="tr", help="Chatterbox dil kodu; VoxCPM dili metinden kendisi anlar")
+    p.add_argument("--exaggeration", type=float, default=0.5, help="Chatterbox duygu yoğunluğu")
+    p.add_argument("--cfg", type=float, default=None, help="Varsayılan: chatterbox 0.5, voxcpm 2.0 (1.5 daha doğal; 2.5+ önerilmez)")
+    p.add_argument("--adim", type=int, default=0, help="VoxCPM difüzyon adımı (varsayılan voxcpm2=10, trendyol=16)")
+    p.add_argument("--ara", type=float, default=0.25, help="Parçalar arası sessizlik (sn)")
+    p.add_argument("--temizle", action="store_true", help="VoxCPM: referanstaki gürültüyü yapay zekayla temizler")
+    p.add_argument("--derle", action="store_true", help="VoxCPM torch.compile: ilk açılış yavaş, uzun işlerde hızlı")
+    p.add_argument("--ham-metin", action="store_true", help="Rakamları yazıya çevirmeyi kapatır")
+    a = p.parse_args()
+
+    if a.kaydet and not a.ref:
+        p.error("--kaydet için --ref ile bir kayıt verin")
+    if not (a.text or a.metin_dosyasi or a.kaydet):
+        p.error("--text veya --metin-dosyasi verin")
+
+    klon = bool(a.ref or a.ses)
+    if a.karsilastir:
+        motorlar = ["voxcpm2", "trendyol", "chatterbox"]
+    elif a.motor == "oto":
+        motorlar = ["voxcpm2" if klon and (_voxcpm_var() or os.path.exists(VOXCPM_PY)) else "chatterbox"]
+    else:
+        motorlar = [a.motor]
+
+    # Tek motor isteniyorsa ve bu Python'da yoksa, doğru ortamda yeniden başlat
+    if len(motorlar) == 1 and not (a.kaydet and not (a.text or a.metin_dosyasi)):
+        tek = motorlar[0]
+        var = _voxcpm_var() if tek in MOTORLAR else _chatterbox_var()
+        if not var:
+            sys.argv = [sys.argv[0]] + [x for x in sys.argv[1:]] + (["--motor", tek] if a.motor == "oto" else [])
+            _diger_ortamda_calistir(tek)
+
+    ref = None
+    if a.ses:
+        ref = a.ses if a.ses.endswith(".wav") and os.path.exists(a.ses) else os.path.join(SES_KLASORU, a.ses + ".wav")
+        if not os.path.exists(ref):
+            mevcut = sorted(f[:-4] for f in os.listdir(SES_KLASORU) if f.endswith(".wav")) if os.path.isdir(SES_KLASORU) else []
+            raise SystemExit(f"[x] '{a.ses}' adlı ses yok. Kayıtlı sesler: {', '.join(mevcut) or '(hiç yok)'}")
+    elif a.ref:
+        hedef = os.path.join(SES_KLASORU, a.kaydet + ".wav") if a.kaydet else tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+        ref = referansi_hazirla(a.ref, hedef)
+        if a.kaydet:
+            print(f"[✓] Sesiniz '{a.kaydet}' adıyla kaydedildi. Kullanım: seslendir --ses {a.kaydet} --text \"...\"")
+    if not (a.text or a.metin_dosyasi):
+        return
+
+    metin = open(a.metin_dosyasi, encoding="utf-8").read() if a.metin_dosyasi else a.text
+    if a.lang == "tr" and not a.ham_metin:
+        metin = metni_hazirla(metin)
+    parcalar = parcala(metin)
+    if not parcalar:
+        raise SystemExit("[x] Metin boş.")
+
+    if len(motorlar) == 1:
+        uret(motorlar[0], parcalar, ref, a.out, a)
+        return
+    # Karşılaştırma: her motor kendi ortamında ayrı süreçte çalışır
+    kok, uz = os.path.splitext(a.out)
+    for motor in motorlar:
+        py = VOXCPM_PY if motor in MOTORLAR else f"{W}/envs/tts/bin/python"
+        arg = [x for x in sys.argv[1:] if x not in ("--karsilastir",)]
+        arg = _arg_degistir(arg, {"--out": f"{kok}_{motor}{uz or '.wav'}", "--motor": motor})
+        if a.ref:   # referansı bir kez hazırladık; tekrar işlenmesin
+            arg = _arg_sil(_arg_sil(arg, "--ref"), "--kaydet") + ["--ses", ref]
+        if not os.path.exists(py):
+            uyar(f"{motor} atlandı: ortam kurulu değil ({py})"); continue
+        r = subprocess.run([py, os.path.abspath(__file__)] + arg)
+        if r.returncode:
+            uyar(f"{motor} başarısız oldu (çıkış kodu {r.returncode})")
+
+
+def _chatterbox_var():
+    try:
+        import chatterbox  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _arg_sil(arg, ad):
+    out, i = [], 0
+    while i < len(arg):
+        if arg[i] == ad:
+            i += 2; continue
+        if arg[i].startswith(ad + "="):
+            i += 1; continue
+        out.append(arg[i]); i += 1
+    return out
+
+
+def _arg_degistir(arg, degerler):
+    for ad, v in degerler.items():
+        arg = _arg_sil(arg, ad) + [ad, v]
+    return arg
+
+
+if __name__ == "__main__":
+    main()

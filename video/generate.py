@@ -19,6 +19,7 @@ Görüntüden video (gerçekçi ilk kare):
 Hız seçenekleri (varsayılan kapalı): --sage (SageAttention 2), --derle (torch.compile)
 """
 import argparse
+import json
 import gc
 import os
 import time
@@ -287,6 +288,7 @@ def run_wan(model_key, args, image=None):
     # 14B modeli + metin kodlayıcı ~40 GB tutar; daha küçük kartlarda offload şart.
     # Wan2.2'de iki uzman var; offload ile her adımda yalnızca biri GPU'da durur.
     need = {"wan1.3b": 20, "wan22": 80, "wan22-i2v": 80}.get(model_key, 60)
+    # Not: A40 (48 GB) bu eşiğin altında kalır ve offload açılır; GPU'da ölçülmeden düşürülmemeli.
     if vram_gb() >= need:
         pipe.to("cuda")
     else:
@@ -301,17 +303,21 @@ def run_wan(model_key, args, image=None):
     frames = args.frames or 81  # 81 kare @16fps ~ 5 saniye
     frames = ((frames - 1) // 4) * 4 + 1  # Wan 4k+1 kare ister
     gen = torch.Generator("cpu").manual_seed(args.seed)
+    is22 = model_key.startswith("wan22")
+    cfg = args.guidance or (1.0 if fast else 4.0 if is22 else 5.0)
+    if args.negative and cfg <= 1.0:
+        print("[!] Uyarı: CFG 1.0 (hızlı mod) iken negatif prompt etkisizdir. Etkili olması için --yavas kullanın.")
     kw = dict(
         prompt=args.prompt,
         negative_prompt=args.negative or WAN_NEGATIVE,
         height=height,
         width=width,
         num_frames=frames,
-        num_inference_steps=args.steps or (4 if fast else 40 if model_key.startswith("wan22") else 50),
-        guidance_scale=args.guidance or (1.0 if fast else 5.0 if not model_key.startswith("wan22") else 4.0),
+        num_inference_steps=args.steps or (4 if fast else 40 if is22 else 50),
+        guidance_scale=cfg,
         generator=gen,
     )
-    if model_key.startswith("wan22"):
+    if is22:
         kw["guidance_scale_2"] = args.guidance or (1.0 if fast else 3.0)
     if image is not None:
         kw["image"] = image
@@ -344,28 +350,81 @@ def run_cogvideox(args):
     return out, 8
 
 
+SABLON_DOSYASI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "promptlar", "kutuphane.json")
+
+
+def sablon_yukle():
+    with open(SABLON_DOSYASI, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def sablon_uygula(args):
+    """--sablon verildiyse prompt, negatif ve önerilen ayarları kütüphaneden doldurur.
+    Komut satırında açıkça verilen değerler her zaman önceliklidir."""
+    kut = sablon_yukle()
+    s = next((p for p in kut["promptlar"] if p["id"] == args.sablon), None)
+    if s is None:
+        raise SystemExit(f"Şablon bulunamadı: {args.sablon}  (liste için: --liste)")
+    if not args.prompt:
+        args.prompt = s["prompt"]
+    if args.ek:
+        args.prompt = f"{args.prompt} {args.ek}"
+    if not args.negative:
+        args.negative = kut["negatifler"][args.negatif_turu or s["negatif"]]
+    if args.resolution is None:
+        args.resolution = s.get("cozunurluk", "480p")
+    if s.get("dikey"):
+        args.dikey = True
+    print(f"[i] Şablon: {s['id']} — {s['baslik']}")
+    if s.get("not"):
+        print(f"[i] Not: {s['not']}")
+
+
 def main():
     p = argparse.ArgumentParser(description="Wan2.1 / Wan2.2 / CogVideoX-2B metinden ve görüntüden video")
-    p.add_argument("--prompt", required=True, help="Videonun İngilizce açıklaması (en iyi sonuç İngilizce verir)")
+    p.add_argument("--prompt", default="", help="Videonun İngilizce açıklaması (en iyi sonuç İngilizce verir)")
+    p.add_argument("--sablon", default="", help="promptlar/kutuphane.json içinden hazır prompt id'si")
+    p.add_argument("--ek", default="", help="Promptun sonuna eklenecek metin (şablonla birlikte kullanışlı)")
+    p.add_argument("--negatif-turu", dest="negatif_turu", default="",
+                   choices=["", "temel", "temel_zh", "gercekci", "karakter", "dikey"],
+                   help="Hazır negatif prompt seti (bkz. promptlar/README.md)")
+    p.add_argument("--dikey", action="store_true", help="9:16 dikey video (Shorts/Reels/TikTok)")
+    p.add_argument("--liste", action="store_true", help="Hazır şablonları listele ve çık")
     p.add_argument("--negative", default="", help="İstenmeyen şeyler (boş = varsayılan)")
     p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
-    p.add_argument("--resolution", default="480p", choices=["480p", "720p"], help="Sadece Wan için")
+    p.add_argument("--resolution", default=None, choices=["480p", "720p"], help="Sadece Wan için (varsayılan 480p)")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = modelin varsayılanı)")
-    p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 50)")
+    p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = varsayılan: hızlı modda 4, normalde 50)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
+    p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE, yalnızca RunPod)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--image", default="", help="İlk kare görüntüsü (verilirse görüntüden video yapılır)")
     p.add_argument("--ilk-kare", dest="ilk_kare", action="store_true",
                    help="İlk kareyi Z-Image-Turbo ile üret, sonra görüntüden video yap (~33 GB indirme)")
     p.add_argument("--ilk-kare-prompt", dest="ilk_kare_prompt", default="",
                    help="İlk kare için ayrı fotoğraf açıklaması (boş = --prompt)")
-    p.add_argument("--dikey", action="store_true", help="Dikey video/kare (9:16, Shorts için)")
     p.add_argument("--sage", action="store_true", help="SageAttention 2 ile hızlandır (kurulu olmalı)")
     p.add_argument("--derle", action="store_true", help="torch.compile ile hızlandır (ilk çalıştırma yavaş)")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
+
+    if args.liste:
+        for s in sablon_yukle()["promptlar"]:
+            print(f"{s['id']:<28} [{s['kategori']}] {s['baslik']}")
+        return None
+    if args.sablon:
+        sablon_uygula(args)
+    else:
+        if args.negatif_turu and not args.negative:
+            args.negative = sablon_yukle()["negatifler"][args.negatif_turu]
+        if args.ek:
+            args.prompt = f"{args.prompt} {args.ek}".strip()
+    if args.resolution is None:
+        args.resolution = "480p"
+    if not args.prompt:
+        raise SystemExit("--prompt veya --sablon gerekli. Hazır şablonlar için: --liste")
 
     if not torch.cuda.is_available():
         raise SystemExit("GPU bulunamadı. Colab'da: Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU.")
@@ -408,6 +467,10 @@ def main():
         import subprocess, sys
         rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
         subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
+    if args.hd60:
+        import subprocess, sys
+        hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
+        subprocess.run([sys.executable, hd, "--video", path], check=False)
 
     gc.collect()
     torch.cuda.empty_cache()

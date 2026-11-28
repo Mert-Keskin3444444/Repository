@@ -1,65 +1,349 @@
 #!/usr/bin/env python3
-"""Tarayıcıdan video üretim arayüzü. Model bir kez yüklenir, sonraki videolar hızlı çıkar.
-Çalıştır: bash /workspace/video/arayuz.sh   ->  RunPod'da Connect > HTTP 7860"""
-import os, subprocess, sys, time
+"""Video Stüdyosu: tarayıcıdan yaz -> video al.
+
+Wan2.1-14B (4 adım hızlı mod) + RIFE akıcılaştırma + 1080p/60 fps + Türkçe seslendirme
+(Chatterbox, isteğe bağlı ses klonlama) + dudak senkronu (LatentSync) tek sayfada.
+
+RunPod'da çalıştırma:   arayuz   (ya da bash /workspace/video/arayuz.sh)  ->  Connect > HTTP 7860
+GPU'suz deneme modu:    STUDYO_DEMO=1 python app.py               (gerçek model yerine ffmpeg ile sahte video)
+
+Model ilk açılışta arka planda bir kez yüklenir (~3-4 dk); sonraki videolar beklemeden başlar.
+Aynı anda tek iş çalışır (GPU belleği taşmasın diye); diğer istekler sıraya girer.
+"""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+
 import gradio as gr
-import torch
-from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
-from diffusers.utils import export_to_video
 
+# ---------------------------------------------------------------- ayarlar
 _D = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [_D, os.path.dirname(_D)]  # pod: /workspace/video, depo: video/
-from generate import FAST_LORA, MODELS, WAN_NEGATIVE
+sys.path[:0] = [_D, os.path.dirname(_D)]  # pod: /workspace/video, depo: video/runpod + video/
+try:
+    from generate import FAST_LORA, MODELS, WAN_NEGATIVE
+except ImportError:  # deneme modu: torch kurulu değilse generate.py içe aktarılamaz, sabitler gerekmez
+    FAST_LORA, MODELS, WAN_NEGATIVE = "", {"wan14b": ""}, ""
 
-OUT = "/workspace/video/outputs"; os.makedirs(OUT, exist_ok=True)
-MID = MODELS["wan14b"]
-print("[+] Model yükleniyor (yalnızca bir kez, ~3 dk) ...")
-vae = AutoencoderKLWan.from_pretrained(MID, subfolder="vae", torch_dtype=torch.float32)
-pipe = WanPipeline.from_pretrained(MID, vae=vae, torch_dtype=torch.bfloat16)
-pipe.load_lora_weights(os.path.dirname(FAST_LORA), weight_name=os.path.basename(FAST_LORA), adapter_name="lightx2v"); pipe.fuse_lora(lora_scale=1.0); pipe.unload_lora_weights()
-pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
-pipe.enable_model_cpu_offload(); pipe.vae.enable_tiling()
-print("[✓] Model hazır")
+# Yardımcı betikler (rife_interp.py, hd60.py, tts.py, lipsync.sh) bu dosyanın yanında durur
+VIDEO_DIR = os.environ.get("VIDEO_DIR", _D)
+ENVS = os.environ.get("ENVS_DIR", "/workspace/envs")
+OUT = os.environ.get("STUDYO_OUT", "/workspace/video/outputs")
+PORT = int(os.environ.get("STUDYO_PORT", "7860"))
+WAN_ID = MODELS["wan14b"]
+PY_VIDEO = os.path.join(ENVS, "video/bin/python") if os.path.exists(os.path.join(ENVS, "video/bin/python")) else sys.executable
+PY_TTS = os.path.join(ENVS, "tts/bin/python")
+SESLER = os.environ.get("SESLER_DIR", "/workspace/video/sesler")   # tts.py --kaydet buraya yazar
+HAZIR_SES = "Hazır ses (Chatterbox)"
+
+RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
+       "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
+KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps)", "Full HD 1080p · 60 fps (en iyi)"]
+
+ORNEKLER = [
+    ["A red fox running through a snowy forest at sunrise, golden light, cinematic tracking shot, shallow depth of field"],
+    ["Aerial drone shot over Istanbul Bosphorus at sunset, ships sailing, warm light, ultra realistic, 4k"],
+    ["Close-up of a barista pouring latte art in a cozy cafe, steam rising, soft window light, slow motion"],
+    ["A young woman smiling and talking to the camera in a bright modern living room, natural light, realistic"],
+]
 
 
-def uret(prompt, cozunurluk, saniye, akici, seslendirme, seed, progress=gr.Progress(track_tqdm=True)):
+def gpu_var():
+    try:
+        import torch
+        return torch.cuda.is_available()
+    except Exception:
+        return False
+
+
+DEMO = os.environ.get("STUDYO_DEMO") == "1" or not gpu_var()
+os.makedirs(OUT, exist_ok=True)
+
+
+def sh(cmd, **kw):
+    """Komutu çalıştırır; hata olursa son satırları kullanıcıya gösterir."""
+    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    if r.returncode != 0:
+        kuyruk = "\n".join((r.stderr or r.stdout).strip().splitlines()[-8:])
+        raise gr.Error(f"Adım başarısız: {os.path.basename(str(cmd[1] if len(cmd) > 1 else cmd[0]))}\n{kuyruk}", duration=None)
+    return r
+
+
+def ffmpeg(*args):
+    return sh(["ffmpeg", "-y", "-loglevel", "error", *args])
+
+
+def sure(yol):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", yol],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+# ---------------------------------------------------------------- model (gerçek mod)
+_pipe, _pipe_err = None, None
+_pipe_lock = threading.Lock()
+
+
+def model_yukle():
+    """Wan2.1-14B + lightx2v 4 adım LoRA. Bir kez yüklenir, bellekte kalır."""
+    global _pipe, _pipe_err
+    with _pipe_lock:
+        if _pipe is not None or DEMO:
+            return _pipe
+        try:
+            import torch
+            from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
+            print("[+] Wan2.1-14B yükleniyor (yalnızca bir kez, ~3-4 dk) ...", flush=True)
+            vae = AutoencoderKLWan.from_pretrained(WAN_ID, subfolder="vae", torch_dtype=torch.float32)
+            pipe = WanPipeline.from_pretrained(WAN_ID, vae=vae, torch_dtype=torch.bfloat16)
+            if os.path.exists(FAST_LORA):
+                pipe.load_lora_weights(os.path.dirname(FAST_LORA), weight_name=os.path.basename(FAST_LORA),
+                                       adapter_name="lightx2v")
+                pipe.fuse_lora(lora_scale=1.0)
+                pipe.unload_lora_weights()
+            pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
+            pipe.enable_model_cpu_offload()
+            pipe.vae.enable_tiling()
+            _pipe, _pipe_err = pipe, None
+            print("[✓] Model hazır", flush=True)
+        except Exception as e:  # arayüz açık kalsın, hata ekranda görünsün
+            _pipe_err = f"{type(e).__name__}: {e}"
+            traceback.print_exc()
+        return _pipe
+
+
+def durum():
+    if DEMO:
+        return "🧪 **Deneme modu** (GPU yok): gerçek model yerine renkli test videosu üretilir. Akış aynıdır."
+    if _pipe is not None:
+        return "🟢 **Model hazır.** Video ~2-4 dk sürer (480p, 5 sn)."
+    if _pipe_err:
+        return f"🔴 **Model yüklenemedi:** `{_pipe_err}`"
+    return "🟡 **Model yükleniyor** (~3-4 dk, yalnızca ilk açılışta). Bu arada istek gönderebilirsin; sıraya girer."
+
+
+# ---------------------------------------------------------------- adımlar
+def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
+    kare = int(saniye * 16) // 4 * 4 + 1          # Wan 4k+1 kare ister, 16 fps
+    if DEMO:
+        renk = ["0x1f6feb", "0xd73a49", "0x2da44e", "0x8250df", "0xbf8700"][seed % 5]
+        ffmpeg("-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate=16:duration={kare / 16}",
+               "-f", "lavfi", "-i", f"color=c={renk}:size={w}x{h}:rate=16:duration={kare / 16}",
+               "-filter_complex", "[0][1]blend=all_mode=overlay:all_opacity=0.5,format=yuv420p",
+               "-c:v", "libx264", yol)
+        time.sleep(1)
+        return
+    import torch
+    from diffusers.utils import export_to_video
+    pipe = model_yukle()
+    if pipe is None:
+        raise gr.Error(f"Model yüklenemedi: {_pipe_err}", duration=None)
+    hizli = os.path.exists(FAST_LORA)
+    out = pipe(prompt=prompt, negative_prompt=negatif or WAN_NEGATIVE, height=h, width=w, num_frames=kare,
+               num_inference_steps=adim if hizli else 30, guidance_scale=1.0 if hizli else 5.0,
+               generator=torch.Generator("cpu").manual_seed(seed)).frames[0]
+    export_to_video(out, yol, fps=16)
+
+
+def akicilastir(src, dst):
+    if DEMO:
+        return ffmpeg("-i", src, "-vf", "fps=32", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "copy", dst)
+    sh([PY_VIDEO, os.path.join(VIDEO_DIR, "rife_interp.py"), "--video", src, "--out", dst, "--multi", "2"])
+
+
+def hd60(src, dst):
+    if DEMO:  # hd60.py ile aynı hedef: yatay 1920x1080, dikey 1080x1920
+        return ffmpeg("-i", src, "-vf", "scale='if(gte(iw,ih),1920,1080)':'if(gte(iw,ih),1080,1920)':flags=lanczos,fps=60",
+                      "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", dst)
+    sh([PY_VIDEO, os.path.join(VIDEO_DIR, "hd60.py"), "--video", src, "--out", dst])
+
+
+def kayitli_sesler():
+    return sorted(f[:-4] for f in os.listdir(SESLER) if f.endswith(".wav")) if os.path.isdir(SESLER) else []
+
+
+def seslendir(metin, dst, ref=None, dil="tr", ses_adi=None):
+    if DEMO:
+        sn = max(1.5, len(metin) / 14)            # ~14 harf/sn konuşma hızı
+        return ffmpeg("-f", "lavfi", "-i", f"sine=frequency=330:duration={sn:.1f}", "-ar", "24000", dst)
+    cmd = [PY_TTS, os.path.join(VIDEO_DIR, "tts.py"), "--text", metin, "--out", dst, "--lang", dil]
+    if ref:                                         # yüklenen kayıt her zaman önceliklidir
+        cmd += ["--ref", ref]
+    elif ses_adi and ses_adi != HAZIR_SES:          # kayıtlı kendi sesiniz (VoxCPM2)
+        cmd += ["--ses", ses_adi]
+    sh(cmd)
+
+
+def birlestir(video, ses, dst):
+    """Sesi videoya ekler. Ses kısaysa sessizlikle uzatılır, uzunsa video süresinde kesilir."""
+    ffmpeg("-i", video, "-i", ses, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "apad",
+           "-c:a", "aac", "-b:a", "192k", "-shortest", dst)
+
+
+def dudak(video, ses, dst):
+    if DEMO:
+        return birlestir(video, ses, dst)
+    sh(["bash", os.path.join(VIDEO_DIR, "lipsync.sh"), video, ses, dst])
+
+
+# ---------------------------------------------------------------- arayüz işlevleri
+def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim,
+         progress=gr.Progress()):
+    prompt, negatif, seslendirme = (x or "" for x in (prompt, negatif, seslendirme))  # boş kutular None gelebilir
     if not prompt.strip():
-        raise gr.Error("Lütfen bir açıklama yazın (İngilizce en iyi sonucu verir).")
+        raise gr.Error("Lütfen videonun açıklamasını yaz (İngilizce en iyi sonucu verir).")
     t0 = time.time()
-    w, h = (1280, 720) if cozunurluk == "720p" else (832, 480)
-    frames = int(saniye * 16) // 4 * 4 + 1
-    seed = int(seed) if seed >= 0 else int(time.time()) % 100000
-    kare = pipe(prompt=prompt, negative_prompt=WAN_NEGATIVE, height=h, width=w, num_frames=frames,
-                num_inference_steps=4, guidance_scale=1.0,
-                generator=torch.Generator("cpu").manual_seed(seed)).frames[0]
-    ad = f"{OUT}/arayuz_{time.strftime('%Y%m%d_%H%M%S')}_{cozunurluk}_seed{seed}"
-    yol = ad + ".mp4"; export_to_video(kare, yol, fps=16)
-    if akici:
-        subprocess.run([sys.executable, "/workspace/video/rife_interp.py", "--video", yol, "--out", ad + "_akici.mp4"], check=True)
-        yol = ad + "_akici.mp4"
+    seed = int(seed) if seed is not None and seed >= 0 else int(time.time() * 1000) % 1_000_000
+    w, h = RES[cozunurluk]
+    ad = os.path.join(OUT, f"studyo_{time.strftime('%Y%m%d_%H%M%S')}_seed{seed}")
+    adimlar = ["video"] + (["akış"] if kalite != KALITE[0] else []) + (["ses"] if seslendirme.strip() else [])
+    n = len(adimlar) + (1 if dudak_senkron and seslendirme.strip() else 0)
+    i = 0
+
+    progress((i, n), desc="🎬 Video üretiliyor (Wan2.1-14B)..." if not DEMO else "🎬 Deneme videosu üretiliyor...")
+    yol = ad + ".mp4"
+    t2v(prompt.strip(), negatif.strip(), w, h, saniye, seed, int(adim), yol)
+    i += 1
+
+    ses = None
     if seslendirme.strip():
-        wav = ad + ".wav"
-        subprocess.run(["/workspace/envs/tts/bin/python", "/workspace/video/tts.py", "--text", seslendirme, "--out", wav], check=True)
-        sesli = ad + "_sesli.mp4"
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", yol, "-i", wav, "-c:v", "copy", "-c:a", "aac", sesli], check=True)
-        yol = sesli
-    return yol, f"Hazır: {time.time() - t0:.0f} sn · seed {seed} · {os.path.basename(yol)}"
+        progress((i, n), desc="🗣️ Türkçe seslendirme hazırlanıyor...")
+        ses = ad + ".wav"
+        seslendir(seslendirme.strip(), ses, ref_ses, ses_adi=ses_adi)
+        i += 1
+        if dudak_senkron:
+            # dudak senkronu orijinal (16 fps) video üzerinde daha iyi çalışır; büyütme sonra yapılır
+            progress((i, n), desc="👄 Dudak senkronu (LatentSync)...")
+            ls = ad + "_dudak.mp4"
+            dudak(yol, ses, ls)
+            yol = ls
+            i += 1
+
+    if kalite == KALITE[1]:
+        progress((i, n), desc="✨ Akıcılaştırılıyor (RIFE, 32 fps)...")
+        dst = ad + "_32fps.mp4"; akicilastir(yol, dst); yol = dst
+    elif kalite == KALITE[2]:
+        progress((i, n), desc="✨ 1080p'ye büyütülüyor ve 60 fps yapılıyor...")
+        dst = ad + "_1080p60.mp4"; hd60(yol, dst); yol = dst
+
+    if ses and not dudak_senkron:
+        dst = os.path.splitext(yol)[0] + "_sesli.mp4"; birlestir(yol, ses, dst); yol = dst
+
+    final = ad + "_SON.mp4"
+    shutil.copy(yol, final)
+    with open(ad + ".txt", "w", encoding="utf-8") as f:
+        f.write(f"prompt: {prompt}\nseed: {seed}\nçözünürlük: {cozunurluk}\nkalite: {kalite}\nseslendirme: {seslendirme}\n")
+    bilgi = (f"✅ **Hazır** · {time.time() - t0:.0f} sn · seed `{seed}` · {sure(final):.1f} sn video\n\n"
+             f"Aynı videoyu tekrar almak için seed'i `{seed}` yap.")
+    return final, final, bilgi, gecmis()
 
 
-with gr.Blocks(title="Video Üretici") as ui:
-    gr.Markdown("## 🎬 Video Üretici (Wan2.1-14B, hızlı mod)")
-    with gr.Row():
-        with gr.Column():
-            p = gr.Textbox(label="Video açıklaması (İngilizce)", lines=4,
-                           value="A red fox running through a snowy forest at sunrise, cinematic lighting")
-            c = gr.Radio(["480p", "720p"], value="720p", label="Çözünürlük")
-            s = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
-            a = gr.Checkbox(value=True, label="Akıcılaştır (32 fps)")
-            v = gr.Textbox(label="Türkçe seslendirme (boş bırakılabilir)", lines=2)
-            sd = gr.Number(value=-1, label="Seed (-1 = rastgele)")
-            b = gr.Button("Video üret", variant="primary")
-        with gr.Column():
-            o = gr.Video(label="Sonuç"); i = gr.Markdown()
-    b.click(uret, [p, c, s, a, v, sd], [o, i])
+def konusan_yuz(yuz_video, ses_dosyasi, metin, ref_ses, ses_adi, progress=gr.Progress()):
+    if not yuz_video:
+        raise gr.Error("Yüzün göründüğü bir video yükle.")
+    metin = metin or ""
+    if not ses_dosyasi and not metin.strip():
+        raise gr.Error("Bir ses dosyası yükle ya da söylenecek metni yaz.")
+    t0 = time.time()
+    ad = os.path.join(OUT, f"konusan_{time.strftime('%Y%m%d_%H%M%S')}")
+    ses = ses_dosyasi
+    if not ses:
+        progress((0, 2), desc="🗣️ Seslendirme hazırlanıyor...")
+        ses = ad + ".wav"; seslendir(metin.strip(), ses, ref_ses, ses_adi=ses_adi)
+    progress((1, 2), desc="👄 Dudak senkronu yapılıyor (LatentSync, birkaç dk)...")
+    dst = ad + "_SON.mp4"
+    dudak(yuz_video, ses, dst)
+    return dst, f"✅ **Hazır** · {time.time() - t0:.0f} sn", gecmis()
 
-ui.queue().launch(server_name="0.0.0.0", server_port=7860, allowed_paths=[OUT])
+
+def gecmis():
+    dosyalar = sorted(glob.glob(os.path.join(OUT, "*_SON.mp4")), key=os.path.getmtime, reverse=True)[:30]
+    return [(d, os.path.basename(d).replace("_SON.mp4", "")) for d in dosyalar]
+
+
+# ---------------------------------------------------------------- sayfa
+CSS = """
+#baslik h1 {margin-bottom: 0}
+.uret-btn {min-height: 56px; font-size: 1.1rem !important}
+footer {display: none !important}
+"""
+
+with gr.Blocks(title="Video Stüdyosu") as ui:
+    gr.Markdown("# 🎬 Video Stüdyosu\nYaz, bekle, videon hazır. Wan2.1-14B · Chatterbox · LatentSync · RIFE",
+                elem_id="baslik")
+    durum_md = gr.Markdown(durum())
+
+    with gr.Tab("🎬 Yazıdan video"):
+        with gr.Row():
+            with gr.Column(scale=5):
+                prompt = gr.Textbox(label="Videoda ne olsun? (İngilizce en iyi sonucu verir)", lines=4,
+                                    placeholder="Özne + hareket + ortam + ışık + kamera. Örn: A red fox running through "
+                                                "a snowy forest at sunrise, cinematic tracking shot")
+                gr.Examples(ORNEKLER, inputs=[prompt], label="Örnek fikirler")
+                with gr.Row():
+                    cozunurluk = gr.Dropdown(list(RES), value="480p yatay (832x480)", label="Boyut")
+                    kalite = gr.Dropdown(KALITE, value=KALITE[2], label="Kalite")
+                saniye = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
+                with gr.Accordion("🗣️ Seslendirme ve konuşma (isteğe bağlı)", open=False):
+                    seslendirme = gr.Textbox(label="Türkçe seslendirme metni", lines=2,
+                                             placeholder="Boş bırakırsan video sessiz olur.")
+                    ref_ses = gr.Audio(label="Kendi sesin (5-10 sn temiz kayıt, isteğe bağlı: ses klonlanır)",
+                                       type="filepath", sources=["upload", "microphone"])
+                    ses_adi = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES,
+                                          label="Kayıtlı ses (eklemek için: seslendir --ref kayit.m4a --kaydet adiniz)")
+                    dudak_senkron = gr.Checkbox(False, label="Videodaki kişinin dudaklarını sese uydur (yüz varsa)")
+                with gr.Accordion("⚙️ Gelişmiş", open=False):
+                    negatif = gr.Textbox(label="İstenmeyenler (boş = otomatik)", lines=2)
+                    with gr.Row():
+                        seed = gr.Number(-1, label="Seed (-1 = rastgele)", precision=0)
+                        adim = gr.Slider(4, 8, value=4, step=1, label="Adım sayısı (4 = hızlı, 8 = biraz daha detaylı)")
+                btn = gr.Button("🎬 Video üret", variant="primary", elem_classes="uret-btn")
+            with gr.Column(scale=4):
+                video = gr.Video(label="Sonuç", autoplay=True)
+                indir = gr.File(label="İndir")
+                bilgi = gr.Markdown()
+
+    with gr.Tab("👄 Konuşan yüz"):
+        gr.Markdown("Yüzün göründüğü bir video yükle, ses ver ya da metni yaz: dudaklar sese uyar.")
+        with gr.Row():
+            with gr.Column():
+                yuz = gr.Video(label="Yüz videosu", sources=["upload"])
+                ses_d = gr.Audio(label="Ses dosyası (ya da aşağıya metin yaz)", type="filepath")
+                metin = gr.Textbox(label="Söylenecek Türkçe metin", lines=3)
+                ref2 = gr.Audio(label="Kendi sesin (isteğe bağlı, klonlama)", type="filepath",
+                                sources=["upload", "microphone"])
+                ses_adi2 = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES, label="Kayıtlı ses")
+                btn2 = gr.Button("👄 Konuştur", variant="primary")
+            with gr.Column():
+                video2 = gr.Video(label="Sonuç", autoplay=True)
+                bilgi2 = gr.Markdown()
+
+    with gr.Tab("🗂️ Geçmiş"):
+        gal = gr.Gallery(value=gecmis, label="Son videolar (tıkla, oynat, indir)", columns=3, height="auto")
+        yenile = gr.Button("🔄 Yenile")
+
+    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim],
+              [video, indir, bilgi, gal])
+    btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2, ses_adi2], [video2, bilgi2, gal])
+    yenile.click(gecmis, None, gal)
+    gr.Timer(10).tick(durum, None, durum_md)
+
+if __name__ == "__main__":
+    if not DEMO:
+        threading.Thread(target=model_yukle, daemon=True).start()   # arayüz hemen açılır, model arkada yüklenir
+    sifre = os.environ.get("STUDYO_SIFRE")
+    if not sifre and not DEMO:  # adres herkese açık: şifre yoksa rastgele üret (asla şifresiz açılmaz)
+        import secrets
+        sifre = secrets.token_urlsafe(8)
+        print(f"[i] STUDYO_SIFRE verilmedi. Bu açılışın şifresi: {sifre}  (kullanıcı adı: mert)", flush=True)
+    ui.queue(default_concurrency_limit=1, max_size=20).launch(
+        server_name="0.0.0.0", server_port=PORT, allowed_paths=[OUT], css=CSS,
+        theme=gr.themes.Soft(primary_hue="orange"), auth=("mert", sifre) if sifre else None,
+        auth_message="Video Stüdyosu: kullanıcı adı mert")
