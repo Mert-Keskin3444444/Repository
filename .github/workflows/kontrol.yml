@@ -1,0 +1,47 @@
+name: Kontrol (GPU'suz)
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Sözdizimi (Python + bash)
+        run: |
+          python -m py_compile video/*.py video/runpod/*.py
+          for f in video/*.sh video/runpod/*.sh; do bash -n "$f"; done
+          python -c "import json; json.load(open('video/Video_Uretici.ipynb')); json.load(open('video/promptlar/kutuphane.json'))"
+      - name: generate.py --liste ve hatalı kullanım
+        run: |
+          STUB=$(python tests/stub_torch.py)
+          cd video
+          PYTHONPATH=$STUB python generate.py --liste > /tmp/liste.txt && wc -l /tmp/liste.txt
+          ! PYTHONPATH=$STUB python generate.py 2>/dev/null
+      - name: Shorts duman testi (ffmpeg testsrc)
+        run: |
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=832x480:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/a.mp4
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=832x480:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/b.mp4
+          python video/runpod/shorts.py /tmp/a.mp4 /tmp/b.mp4 --altyazi-yok --baslik "Deneme" --out /tmp/short.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/short.mp4 | grep -q "1080,1920"
+      - name: Video Stüdyosu deneme modu (GPU'suz uçtan uca)
+        run: |
+          pip install -q "gradio>=6,<7" gradio_client
+          mkdir -p /tmp/out
+          (cd video/runpod && STUDYO_DEMO=1 STUDYO_OUT=/tmp/out STUDYO_PORT=7860 python app.py > /tmp/app.log 2>&1 &)
+          for i in $(seq 60); do curl -fs http://127.0.0.1:7860/ >/dev/null && break; sleep 2; done
+          python - <<'PY'
+          from gradio_client import Client
+          c = Client("http://127.0.0.1:7860/")
+          r = c.predict("A red fox in snow", "", "480p dikey / Shorts (480x832)", 2, "Full HD 1080p · 60 fps (en iyi)",
+                        "Merhaba", None, "Hazır ses (Chatterbox)", False, 7, 4, api_name="/uret")
+          print(r[0])
+          PY
+          ls /tmp/out | grep -q "_SON.mp4" || { cat /tmp/app.log; exit 1; }

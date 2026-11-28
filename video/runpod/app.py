@@ -339,6 +339,10 @@ if __name__ == "__main__":
     if not DEMO:
         threading.Thread(target=model_yukle, daemon=True).start()   # arayüz hemen açılır, model arkada yüklenir
     sifre = os.environ.get("STUDYO_SIFRE")
+    if not sifre and not DEMO:  # adres herkese açık: şifre yoksa rastgele üret (asla şifresiz açılmaz)
+        import secrets
+        sifre = secrets.token_urlsafe(8)
+        print(f"[i] STUDYO_SIFRE verilmedi. Bu açılışın şifresi: {sifre}  (kullanıcı adı: mert)", flush=True)
     ui.queue(default_concurrency_limit=1, max_size=20).launch(
         server_name="0.0.0.0", server_port=PORT, allowed_paths=[OUT], css=CSS,
         theme=gr.themes.Soft(primary_hue="orange"), auth=("mert", sifre) if sifre else None,

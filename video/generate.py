@@ -85,6 +85,8 @@ def run_wan(model_key, args):
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
 
     # 14B modeli + metin kodlayıcı ~40 GB tutar; daha küçük kartlarda offload şart.
+    # Not: A40 (48 GB) de bu eşiğin altında kalır ve offload açılır. Güvenli tercih; A40'ta offload'suz
+    # çalışıp çalışmadığı GPU'da ölçülmeden eşik düşürülmemeli.
     need = 60 if model_key == "wan14b" else 20
     if vram_gb() >= need:
         pipe.to("cuda")
@@ -99,6 +101,9 @@ def run_wan(model_key, args):
     frames = args.frames or 81  # 81 kare @16fps ~ 5 saniye
     frames = ((frames - 1) // 4) * 4 + 1  # Wan 4k+1 kare ister
     gen = torch.Generator("cpu").manual_seed(args.seed)
+    cfg = args.guidance or (1.0 if fast else 5.0)
+    if args.negative and cfg <= 1.0:
+        print("[!] Uyarı: CFG 1.0 (hızlı mod) iken negatif prompt etkisizdir. Etkili olması için --yavas kullanın.")
     out = pipe(
         prompt=args.prompt,
         negative_prompt=args.negative or WAN_NEGATIVE,
@@ -106,7 +111,7 @@ def run_wan(model_key, args):
         width=width,
         num_frames=frames,
         num_inference_steps=args.steps or (4 if fast else 50),
-        guidance_scale=args.guidance or (1.0 if fast else 5.0),
+        guidance_scale=cfg,
         generator=gen,
     ).frames[0]
     return out, 16
@@ -181,10 +186,11 @@ def main():
     p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
     p.add_argument("--resolution", default=None, choices=["480p", "720p"], help="Sadece Wan için (varsayılan 480p)")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = modelin varsayılanı)")
-    p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 50)")
+    p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = varsayılan: hızlı modda 4, normalde 50)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
+    p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE, yalnızca RunPod)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
@@ -232,6 +238,10 @@ def main():
         import subprocess, sys
         rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
         subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
+    if args.hd60:
+        import subprocess, sys
+        hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
+        subprocess.run([sys.executable, hd, "--video", path], check=False)
 
     gc.collect()
     torch.cuda.empty_cache()
