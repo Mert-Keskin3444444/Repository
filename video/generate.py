@@ -439,8 +439,14 @@ def uret_ve_kaydet(model_key, args):
 
     os.makedirs(args.out, exist_ok=True)
     path = os.path.join(args.out, f"{model_key}_{time.strftime('%Y%m%d_%H%M%S')}_seed{args.seed}.mp4")
+    sure_sn = time.time() - t0
     export_to_video(frames, path, fps=fps)
-    print(f"[✓] Video hazır: {path}  ({time.time() - t0:.0f} sn)")
+    print(f"[✓] Video hazır: {path}  ({sure_sn:.0f} sn)")
+    try:
+        from maliyet import kaydet as _maliyet_kaydet
+        _maliyet_kaydet(sure_sn=sure_sn, model=model_key, cozunurluk=getattr(args, "resolution", "?"), out_dir=args.out)
+    except Exception:
+        pass
     if args.akici:
         import subprocess, sys
         rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
