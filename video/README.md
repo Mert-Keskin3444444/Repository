@@ -5,8 +5,8 @@ Metinden video üreten, tek tıkla çalışan altyapı. GPU'yu kendisi algılar 
 | Nerede | GPU | Seçilen model | Maliyet | 5 sn video süresi (yaklaşık) |
 |---|---|---|---|---|
 | Google Colab | T4 16 GB | CogVideoX-2B (float16) | Ücretsiz | 15–25 dk |
-| RunPod | A40 48 GB | **Wan2.1-T2V-14B** | ~0,40–0,60 $/saat | 480p: ~10–15 dk, 720p: ~30+ dk |
-| RunPod | RTX 4090 24 GB | Wan2.1-T2V-14B (CPU offload) | ~0,35–0,70 $/saat | daha yavaş, 480p önerilir |
+| RunPod | A40 48 GB | **Wan2.1-T2V-14B** | ~0,40–0,60 $/saat | 720p: ~30+ dk (tahmin, bench ile ölçülecek) |
+| RunPod | RTX 4090 24 GB | Wan2.1-T2V-14B (CPU offload) | ~0,35–0,70 $/saat | daha yavaş |
 
 > Fiyatlar ve süreler tahmindir; RunPod fiyatları değişir. Video ne kadar uzun/yüksek çözünürlükse o kadar yavaş.
 
@@ -90,7 +90,7 @@ Notlar:
 | Ayar | Ne işe yarar |
 |---|---|
 | `--model auto/wan14b/wan1.3b/cogvideox2b` | Model seçimi (auto = GPU'ya göre) |
-| `--resolution 480p/720p` | Wan için çözünürlük (720p için 40 GB+ önerilir) |
+| `--resolution 720p/1080p` | 720p (en düşük, varsayılan) ya da 1080p (720p üretim + büyütme, 60 fps) |
 | `--frames` | Kare sayısı. Wan: 81 = ~5 sn (16 fps). CogVideoX: en fazla 49 = ~6 sn (8 fps) |
 | `--steps` | Adım sayısı. Varsayılan 50; RunPod'da hızlı LoRA varsa 4 |
 | `--yavas` | Hızlı 4 adım modunu kapatır |
