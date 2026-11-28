@@ -11,12 +11,12 @@ sabit 3 prompt (doğa, insan yüzü, hızlı hareket), seed 42, 1280x720 (720p),
 ## Pod'da: oturum planı (toplam ≤ 45 dk, hızlıdan yavaşa)
 ```bash
 guncelle && source /workspace/video/ortam.sh
-bench --etiket gpu_sage_bf16 --offload gpu --attn sage --vae bf16 --tek --sure-siniri-dk 15   # en hızlı aday
-bench --etiket gpu           --offload gpu --tek --sure-siniri-dk 12                          # yalnızca yerleşim
-bench --etiket temel         --tek --sure-siniri-dk 12      # bugünkü varsayılan (model offload); süre sınırı keser
+bench --etiket gpu_sage_bf16 --offload gpu --attn sage --vae bf16 --tek --prompt-sayisi 1 --sure-siniri-dk 15   # en hızlı aday
+bench --etiket gpu           --offload gpu --tek --prompt-sayisi 1 --sure-siniri-dk 12                          # yalnızca yerleşim
+bench --etiket temel         --tek --prompt-sayisi 1 --sure-siniri-dk 12      # bugünkü varsayılan (model offload); süre sınırı keser
 bench-rapor --temel temel                                   # -> /workspace/video/bench/sonuclar/rapor.html
 ```
-`--tek` = her prompt bir kez (sıcak tekrar yok). `--offload gpu` ve `--vae hizli` için `hizlandir.py`, `--attn sage`
+`--tek --prompt-sayisi 1` = yalnızca doga, bir kez (soğuk). `--offload gpu` ve `--vae hizli` için `hizlandir.py`, `--attn sage`
 için sageattention gerekir; ön koşullar model yüklenmeden önce kontrol edilir, eksikse hemen çıkar. Bellek
 yetmezse (OOM) hata sonuc.json'a yazılır, sıradaki komut çalışır. Süre sınırı her komut için ayrıdır (yükleme dahil); sınır
 bir üretimin ortasında dolarsa üretim adım arasında kesilir, JSON'a "kesildi: k/N adım", o ana kadarki adım süreleri
