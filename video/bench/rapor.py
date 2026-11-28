@@ -119,6 +119,10 @@ def main():
     olcumler.sort(key=lambda d: d["meta"]["zaman"])
     temel = next((d for d in olcumler if a.temel and (d["meta"]["etiket"] == a.temel or
                                                       os.path.abspath(a.temel) == d["klasor"])), olcumler[0])
+    farkli = [d for d in olcumler if d["meta"].get("surum") != temel["meta"].get("surum")]
+    if farkli:  # farklı iş yükü (ör. 480p SURUM 1 ile 720p SURUM 2) aynı tabloda karşılaştırılmaz
+        print(f"[i] İş yükü sürümü farklı {len(farkli)} ölçüm atlandı: " + ", ".join(d["meta"]["etiket"] for d in farkli))
+        olcumler = [d for d in olcumler if d not in farkli]
     clip = Clip() if a.clip else None
     promptlar = {x["id"]: x["prompt"] for x in temel["meta"]["promptlar"]}
 

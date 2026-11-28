@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hız + VRAM ölçümü (benchmark). Takımın her hız/kalite değişikliği aynı koşullarda ölçülsün diye.
 
-Sabit iş yükü: 3 prompt (doğa, insan yüzü, hızlı hareket), seed 42, 480p (832x480), 81 kare, 4 adım
+Sabit iş yükü: 3 prompt (doğa, insan yüzü, hızlı hareket), seed 42, 720p (1280x720), 81 kare, 4 adım
 (lightx2v LoRA). Model BİR kez yüklenir, sonra sırayla üretilir:
   1) doga  (soğuk: ilk üretim, torch.compile / önbellek ısınması dahil)
   2) doga  (sıcak: aynı iş tekrar; gerçek hız + tekrarlanabilirlik kontrolü)
@@ -42,7 +42,7 @@ VIDEO_DIR = os.path.dirname(BURASI)  # generate.py burada (depo: video/, pod: /w
 sys.path.insert(0, VIDEO_DIR)
 
 # Değiştirmeyin: değişirse eski ölçümlerle karşılaştırma anlamsızlaşır. Yeni set gerekirse SURUM'u artırın.
-SURUM = 1
+SURUM = 2  # 2: 720p (en düşük çözünürlük 720p oldu); 1: 832x480
 SEED = 42
 PROMPTLAR = [
     {"id": "doga", "prompt": "Slow aerial drone shot over a misty pine forest at sunrise, golden light rays through "
@@ -202,7 +202,7 @@ def gercek_pipeline(a):
         vae = AutoencoderKLWan.from_pretrained(mid, subfolder="vae", torch_dtype=torch.float32)
         pipe = WanPipeline.from_pretrained(mid, vae=vae, torch_dtype=dtype)
     else:
-        pipe = G.build_wan_pipe(a.model, SimpleNamespace(resolution="480p"), dtype)
+        pipe = G.build_wan_pipe(a.model, SimpleNamespace(resolution="720p"), dtype)
     fast = a.adim <= 8
     if fast and not G.apply_fast_lora(pipe, a.model):
         raise SystemExit(f"[!] {a.adim} adım için lightx2v LoRA bulunamadı ({a.model}). LoRA olmadan 4 adım "
@@ -351,6 +351,7 @@ def main():
     p.add_argument("--prompt-kaynagi", default="sabit", choices=["sabit", "ham", "gelistir"],
                    help="sabit = hız ölçümü için sabit İngilizce promptlar; ham = kısa Türkçe fikir olduğu gibi; "
                         "gelistir = aynı fikir prompt_gelistir.py'den geçmiş (kalite önce/sonra)")
+    p.add_argument("--tek", action="store_true", help="Sıcak tekrar yok: her prompt bir kez (doga soğuk, yuz, hareket)")
     p.add_argument("--prompt-sayisi", type=int, default=3, help="1-3: kısa deneme için azaltın")
     p.add_argument("--sure-siniri-dk", type=float, default=25.0, help="Toplam süre sınırı (yükleme dahil)")
     p.add_argument("--out", default=os.path.join(BURASI, "sonuclar"))
@@ -375,7 +376,7 @@ def main():
                                   (["dry"] if a.dry_run else []))
     klasor = os.path.join(a.out, f"{etiket}_{zaman}")
     os.makedirs(klasor, exist_ok=True)
-    w, h, kare = 832, 480, ((a.kare - 1) // 4) * 4 + 1
+    w, h, kare = 1280, 720, ((a.kare - 1) // 4) * 4 + 1
 
     if not a.dry_run and not cuda():
         raise SystemExit("[!] GPU yok. GPU'suz akış testi için: --dry-run")
@@ -438,7 +439,7 @@ def main():
     print(f"[i] Yükleme: {yukleme:.1f} sn")
 
     o, sifirla, cb = olcumlu(pipe)
-    sira = [s for s in SIRA if s[0] in [x["id"] for x in promptlar[: max(1, min(3, a.prompt_sayisi))]]]
+    sira = [s for s in SIRA if not (a.tek and s[1] == "sicak") and s[0] in [x["id"] for x in promptlar[: max(1, min(3, a.prompt_sayisi))]]]
     son_sure = 0.0
     for n, (pid, tur) in enumerate(sira, 1):
         satir = dict(ortak, sira=n, prompt_id=pid, tur=tur, yukleme_sn=r3(yukleme))
