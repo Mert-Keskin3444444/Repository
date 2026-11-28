@@ -5,7 +5,7 @@
 set -euo pipefail
 BASE=https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video
 D=/workspace/video; mkdir -p $D/outputs /workspace/logs; cd $D
-for f in generate.py requirements.txt Video_Uretici.ipynb; do curl -fsSLO "$BASE/$f"; done
+for f in generate.py prompt_gelistir.py requirements.txt Video_Uretici.ipynb; do curl -fsSLO "$BASE/$f"; done
 mkdir -p promptlar && for f in kutuphane.json README.md; do curl -fsSL -o "promptlar/$f" "$BASE/promptlar/$f"; done
 for f in KULLANIM.md app.py arayuz.sh hd60.py kurulum.sh lipsync.sh ortam.sh rife_interp.py ses_kurulum.sh shorts.py tts.py SES_KLONLAMA.md; do
   curl -fsSLO "$BASE/runpod/$f"
@@ -23,6 +23,13 @@ fi
 if [ -x /workspace/envs/video/bin/python ] && ! /workspace/envs/video/bin/python -c "import faster_whisper" 2>/dev/null; then
   echo "[i] Shorts altyazısı için faster-whisper kuruluyor..."
   VIRTUAL_ENV=/workspace/envs/video uv pip install -q faster-whisper || /workspace/envs/video/bin/python -m pip install -q faster-whisper
+fi
+# Prompt geliştirici: Türkçe -> İngilizce çeviri modeli (~300 MB, CPU). Yoksa sözlükle çalışır.
+if [ -x /workspace/envs/video/bin/hf ] && [ ! -d /workspace/hf/hub/models--Helsinki-NLP--opus-mt-tr-en ]; then
+  echo "[i] Prompt geliştirici için çeviri modeli (opus-mt-tr-en, ~300 MB) indiriliyor..."
+  HF_HOME=/workspace/hf /workspace/envs/video/bin/hf download Helsinki-NLP/opus-mt-tr-en \
+    config.json pytorch_model.bin source.spm target.spm vocab.json tokenizer_config.json generation_config.json \
+    > /workspace/logs/dl_ceviri.log 2>&1 || echo "[!] Çeviri modeli indirilemedi; geliştirici sözlükle çalışır."
 fi
 mkdir -p /workspace/fonts; ls /workspace/fonts/*.ttf >/dev/null 2>&1 || { (apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true); cp /usr/share/fonts/truetype/dejavu/DejaVuSans*.ttf /workspace/fonts/ 2>/dev/null || true; }
 if [ -x /workspace/envs/video/bin/python ] && ! /workspace/envs/voxcpm/bin/python -c "import voxcpm" 2>/dev/null; then

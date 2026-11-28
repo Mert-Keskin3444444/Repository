@@ -20,6 +20,9 @@ mkdir -p $W/fonts; ls $W/fonts/*.ttf >/dev/null 2>&1 || { (apt-get install -y -q
 step "2) Model indirme: Wan2.1-T2V-14B (~80 GB) ve CogVideoX-2B (~10 GB)"
 $HF download Wan-AI/Wan2.1-T2V-14B-Diffusers > $L/dl_wan.log 2>&1 &
 $HF download THUDM/CogVideoX-2b > $L/dl_cog.log 2>&1 &
+# Prompt geliştirici (prompt_gelistir.py): Türkçe -> İngilizce çeviri, ~300 MB, CPU'da çalışır
+$HF download Helsinki-NLP/opus-mt-tr-en config.json pytorch_model.bin source.spm target.spm vocab.json \
+  tokenizer_config.json generation_config.json > $L/dl_ceviri.log 2>&1 &
 
 step "3) RIFE (kare ara doldurma)"
 [ -d $W/apps/Practical-RIFE ] || git clone -q https://github.com/hzwer/Practical-RIFE $W/apps/Practical-RIFE

@@ -236,6 +236,20 @@ def izle(fn):
     return sar
 
 
+# ---------------------------------------------------------------- prompt geliştirici
+GELISTIR_LLM = os.environ.get("STUDYO_GELISTIR_LLM") == "1"   # 1 = küçük yerel LLM de kullan (~3 GB, CPU)
+
+
+def gelistir_ui(prompt, cozunurluk):
+    """Kısa (Türkçe olabilir) fikri ayrıntılı İngilizce Wan promptuna çevirir. CPU'da çalışır, VRAM'e dokunmaz."""
+    from prompt_gelistir import gelistir, kelime_sayisi
+    if not (prompt or "").strip():
+        raise gr.Error("Önce kısa bir fikir yaz. Örn: karda koşan kırmızı tilki")
+    s = gelistir(prompt, dikey="dikey" in cozunurluk, llm=GELISTIR_LLM)
+    return s["prompt"], (f"✨ Geliştirildi ({s['yontem']}, {kelime_sayisi(s['prompt'])} kelime). "
+                         f"İstersen düzenle, sonra **Video üret**.")
+
+
 # ---------------------------------------------------------------- arayüz işlevleri
 @izle
 def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim,
@@ -328,9 +342,12 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
     with gr.Tab("🎬 Yazıdan video"):
         with gr.Row():
             with gr.Column(scale=5):
-                prompt = gr.Textbox(label="Videoda ne olsun? (İngilizce en iyi sonucu verir)", lines=4,
-                                    placeholder="Özne + hareket + ortam + ışık + kamera. Örn: A red fox running through "
-                                                "a snowy forest at sunrise, cinematic tracking shot")
+                prompt = gr.Textbox(label="Videoda ne olsun? (Türkçe kısa fikir yaz, ✨ ile İngilizce ayrıntılı prompta çevir)",
+                                    lines=4,
+                                    placeholder="Örn: karda koşan kırmızı tilki  ->  ✨ Fikrimi geliştir  ->  Video üret")
+                with gr.Row():
+                    gelistir_btn = gr.Button("✨ Fikrimi geliştir", size="sm")
+                    gelistir_md = gr.Markdown()
                 gr.Examples(ORNEKLER, inputs=[prompt], label="Örnek fikirler")
                 with gr.Row():
                     cozunurluk = gr.Dropdown(list(RES), value="480p yatay (832x480)", label="Boyut")
@@ -377,6 +394,8 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
 
     btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim],
               [video, indir, bilgi, gal])
+    gelistir_btn.click(gelistir_ui, [prompt, cozunurluk], [prompt, gelistir_md], api_name="gelistir",
+                       concurrency_id="gelistir", concurrency_limit=2)   # CPU işi: video kuyruğunu beklemez
     btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2, ses_adi2], [video2, bilgi2, gal])
     yenile.click(gecmis, None, gal)
     gr.Timer(10).tick(durum, None, durum_md)

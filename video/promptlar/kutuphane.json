@@ -229,5 +229,499 @@
       "cozunurluk": "480p",
       "not": ""
     }
-  ]
+  ],
+  "gelistirici": {
+    "aciklama": "prompt_gelistir.py kuralları: kısa Türkçe fikri Wan formülüne (çekim + özne + hareket + kamera + ortam + ışık + lens + doku) göre 80-120 kelimelik İngilizce paragrafa çevirir. Yalnızca olumlu ifade kullanılır: hızlı modda (guidance 1.0) negatif prompt çalışmaz. Anahtarlar küçük harfli Türkçe kök; bir kelimenin başında geçmesi yeter; başında = olan anahtar tam kelime olmalı (=at, \"atlet\" ile eşleşmesin). İlk eşleşen tür kazanır.",
+    "turler": {
+      "insan": {
+        "anahtar": [
+          "adam",
+          "kadın",
+          "=kız",
+          "=kızı",
+          "=kızın",
+          "oğlan",
+          "çocuk",
+          "bebek",
+          "yaşlı",
+          "genç",
+          "kişi",
+          "insan",
+          "erkek",
+          "dede",
+          "nine",
+          "anne",
+          "baba",
+          "öğrenci",
+          "asker",
+          "polis",
+          "doktor",
+          "aşçı",
+          "=şef",
+          "şefi",
+          "satıcı",
+          "balıkçı",
+          "dansçı",
+          "sporcu",
+          "koşucu",
+          "futbolcu",
+          "işçi",
+          "müzisyen",
+          "gitarist",
+          "youtuber",
+          "konuşan",
+          "gülümseyen",
+          "atlet",
+          "yüzücü",
+          "gelin",
+          "damat",
+          "adamlar",
+          "kızlar",
+          "=çift",
+          "sevgili",
+          "arkadaş",
+          "yönetmen",
+          "kameraman",
+          "garson",
+          "berber",
+          "ressam",
+          "dansçı",
+          "bilim insanı",
+          "astronot",
+          "şövalye",
+          "savaşçı"
+        ],
+        "cekim": "Cinematic medium shot",
+        "hareket": "The body moves naturally and fluidly with realistic weight and timing",
+        "kamera": "The camera slowly pushes in at eye level",
+        "lens": "Shot on 85mm lens, shallow depth of field, the face in sharp focus",
+        "doku": "Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout",
+        "negatif": "karakter"
+      },
+      "hayvan": {
+        "anahtar": [
+          "köpek",
+          "kedi",
+          "tilki",
+          "kurt",
+          "aslan",
+          "kaplan",
+          "ayı",
+          "geyik",
+          "tavşan",
+          "sincap",
+          "kuş",
+          "kartal",
+          "baykuş",
+          "=at",
+          "=atı",
+          "inek",
+          "koyun",
+          "keçi",
+          "balık",
+          "yunus",
+          "balina",
+          "kelebek",
+          "=arı",
+          "arılar",
+          "penguen",
+          "=fil",
+          "zürafa",
+          "maymun",
+          "panda",
+          "ördek",
+          "kuğu",
+          "tavuk",
+          "horoz",
+          "kaplumbağa",
+          "yılan",
+          "ahtapot",
+          "köpekbalığı"
+        ],
+        "cekim": "Cinematic wildlife shot",
+        "hareket": "It moves with natural, fluid animal motion and realistic weight",
+        "kamera": "The camera tracks smoothly alongside at a low angle",
+        "lens": "Shot on 200mm telephoto lens, shallow depth of field, the animal in sharp focus",
+        "doku": "Detailed natural fur and feather texture, realistic anatomy, documentary nature film style",
+        "negatif": "gercekci"
+      },
+      "arac": {
+        "anahtar": [
+          "araba",
+          "otomobil",
+          "motor",
+          "motosiklet",
+          "kamyon",
+          "otobüs",
+          "=tren",
+          "treni",
+          "trende",
+          "metro",
+          "uçak",
+          "helikopter",
+          "gemi",
+          "tekne",
+          "vapur",
+          "bisiklet",
+          "yarış"
+        ],
+        "cekim": "Cinematic tracking shot",
+        "hareket": "It moves forward smoothly at a steady speed with realistic motion blur on the wheels and background",
+        "kamera": "The camera tracks alongside it at the same speed",
+        "lens": "Shot on 35mm anamorphic lens, shallow depth of field",
+        "doku": "Realistic reflections on metal and glass, accurate physics, high detail",
+        "negatif": "gercekci"
+      },
+      "urun": {
+        "anahtar": [
+          "kahve",
+          "=çay",
+          "fincan",
+          "bardak",
+          "yemek",
+          "pizza",
+          "burger",
+          "pasta",
+          "tatlı",
+          "çikolata",
+          "dondurma",
+          "meyve",
+          "ekmek",
+          "peynir",
+          "ürün",
+          "telefon",
+          "saat",
+          "parfüm",
+          "ayakkabı",
+          "şişe",
+          "kutu",
+          "mum",
+          "çiçek"
+        ],
+        "cekim": "Cinematic close-up macro shot",
+        "hareket": "The motion is slow and smooth, almost slow motion",
+        "kamera": "The camera slowly orbits around it",
+        "lens": "Shot on 100mm macro lens, very shallow depth of field, creamy bokeh background",
+        "doku": "Crisp surface detail, realistic reflections and highlights, rich natural colors, commercial product film style",
+        "negatif": "gercekci"
+      },
+      "manzara": {
+        "anahtar": [
+          "dağ",
+          "deniz",
+          "okyanus",
+          "=göl",
+          "gölde",
+          "gölü",
+          "nehir",
+          "şelale",
+          "orman",
+          "çöl",
+          "vadi",
+          "sahil",
+          "plaj",
+          "=ada",
+          "gökyüzü",
+          "bulut",
+          "yıldız",
+          "galaksi",
+          "şehir",
+          "istanbul",
+          "boğaz",
+          "köprü",
+          "kule",
+          "cadde",
+          "sokak",
+          "köy",
+          "tarla",
+          "=kale",
+          "kalesi",
+          "cami",
+          "manzara",
+          "volkan",
+          "buzul"
+        ],
+        "cekim": "Cinematic wide establishing shot",
+        "hareket": "Natural elements in the scene move slowly and realistically",
+        "kamera": "The camera glides slowly forward",
+        "lens": "Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon",
+        "doku": "Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood",
+        "negatif": "gercekci"
+      },
+      "genel": {
+        "anahtar": [],
+        "cekim": "Cinematic medium shot",
+        "hareket": "The motion is slow, smooth and natural",
+        "kamera": "The camera slowly pushes in",
+        "lens": "Shot on 35mm lens, shallow depth of field, the subject in sharp focus",
+        "doku": "Realistic textures, natural colors, high detail",
+        "negatif": "gercekci"
+      }
+    },
+    "kamera_istekleri": [
+      {
+        "anahtar": [
+          "drone",
+          "havadan",
+          "kuş bakışı",
+          "yukarıdan"
+        ],
+        "cekim": "Aerial drone shot",
+        "kamera": "The drone camera flies slowly forward and gently tilts down"
+      },
+      {
+        "anahtar": [
+          "pov",
+          "gözünden",
+          "birinci şahıs"
+        ],
+        "cekim": "First-person POV shot",
+        "kamera": "Handheld first-person camera with gentle natural sway"
+      },
+      {
+        "anahtar": [
+          "yakın çekim",
+          "yakından",
+          "close"
+        ],
+        "cekim": "Cinematic close-up shot",
+        "kamera": "The camera slowly pushes in"
+      },
+      {
+        "anahtar": [
+          "sabit kamera",
+          "kamera sabit",
+          "tripod"
+        ],
+        "kamera": "Fixed camera on a tripod, the frame stays perfectly still"
+      },
+      {
+        "anahtar": [
+          "etrafında dön",
+          "etrafında",
+          "360"
+        ],
+        "kamera": "The camera slowly orbits around the subject"
+      },
+      {
+        "anahtar": [
+          "takip",
+          "peşinden",
+          "arkasından"
+        ],
+        "kamera": "The camera follows behind at a steady distance"
+      },
+      {
+        "anahtar": [
+          "ağır çekim",
+          "yavaş çekim",
+          "slow motion"
+        ],
+        "hareket": "Shown in smooth slow motion"
+      },
+      {
+        "anahtar": [
+          "elde",
+          "el kamerası",
+          "vlog"
+        ],
+        "kamera": "Handheld camera with subtle natural movement"
+      }
+    ],
+    "isik": [
+      {
+        "anahtar": [
+          "gün batımı",
+          "günbatımı",
+          "akşam",
+          "altın saat",
+          "gurup"
+        ],
+        "metin": "Low golden hour sun creates warm backlight, a soft rim light and long shadows"
+      },
+      {
+        "anahtar": [
+          "gün doğumu",
+          "şafak",
+          "sabah"
+        ],
+        "metin": "Soft early morning light from the side with a gentle warm haze"
+      },
+      {
+        "anahtar": [
+          "gece",
+          "neon",
+          "karanlık",
+          "ay ışığı"
+        ],
+        "metin": "Night scene lit by warm practical lights and cool moonlight, deep shadows with soft glowing highlights"
+      },
+      {
+        "anahtar": [
+          "öğle",
+          "gündüz",
+          "güneşli"
+        ],
+        "metin": "Bright natural daylight with soft shadows and clear sky"
+      },
+      {
+        "anahtar": [
+          "mum",
+          "ateş",
+          "şömine",
+          "kamp"
+        ],
+        "metin": "Warm flickering firelight illuminates the scene from below"
+      },
+      {
+        "anahtar": [
+          "stüdyo"
+        ],
+        "metin": "Soft studio key light from the left with a gentle rim light"
+      }
+    ],
+    "ic_mekan": {
+      "anahtar": [
+        "=ev",
+        "evde",
+        "evin",
+        "oda",
+        "odada",
+        "salon",
+        "mutfak",
+        "ofis",
+        "kafe",
+        "restoran",
+        "mağaza",
+        "sınıf",
+        "kütüphane",
+        "yatak",
+        "banyo",
+        "iç mekan",
+        "stüdyo"
+      ],
+      "isik": "Soft natural window light from the left, warm cozy interior"
+    },
+    "varsayilan_isik": "Soft natural light from the side, gentle contrast",
+    "hava": [
+      {
+        "anahtar": [
+          "yağmur",
+          "yağmurlu"
+        ],
+        "metin": "Raindrops fall steadily and the wet ground reflects the surrounding light"
+      },
+      {
+        "anahtar": [
+          "=kar",
+          "karlı",
+          "karda",
+          "=kış",
+          "kışın"
+        ],
+        "metin": "Snowflakes drift gently through the cold air"
+      },
+      {
+        "anahtar": [
+          "sis",
+          "sisli",
+          "=pus",
+          "puslu"
+        ],
+        "metin": "Thin layers of mist drift slowly through the scene"
+      },
+      {
+        "anahtar": [
+          "rüzgar",
+          "fırtına"
+        ],
+        "metin": "A strong breeze moves hair, fabric and leaves"
+      },
+      {
+        "anahtar": [
+          "buhar",
+          "buharı",
+          "dumanı tüten"
+        ],
+        "metin": "Soft steam rises and curls in the air"
+      }
+    ],
+    "ortak_son": "Subtle film grain, natural colors, smooth stable motion, documentary realism",
+    "dikey_on": "Vertical video,",
+    "dikey_kadraj": "The subject stays centered in the vertical frame",
+    "olumlu": {
+      "no blur": "sharp focus",
+      "not blurry": "sharp focus",
+      "without blur": "sharp focus",
+      "no text": "",
+      "no watermark": "",
+      "no logo": "",
+      "no subtitles": "",
+      "no distortion": "clean natural shapes",
+      "no flicker": "stable consistent lighting",
+      "not cartoon": "photorealistic",
+      "no cartoon": "photorealistic",
+      "no extra fingers": "well-proportioned hands",
+      "no deformed": "natural anatomy"
+    },
+    "sozluk": {
+      "yaşlı": "elderly",
+      "adam": "man",
+      "kadın": "woman",
+      "kız": "girl",
+      "çocuk": "child",
+      "genç": "young",
+      "köpek": "dog",
+      "kedi": "cat",
+      "tilki": "fox",
+      "kuş": "bird",
+      "at": "horse",
+      "yürüyen": "walking",
+      "koşan": "running",
+      "oturan": "sitting",
+      "dans eden": "dancing",
+      "gülümseyen": "smiling",
+      "uçan": "flying",
+      "yüzen": "swimming",
+      "konuşan": "talking",
+      "içen": "drinking",
+      "okuyan": "reading",
+      "yağmurda": "in the rain",
+      "karda": "in the snow",
+      "ormanda": "in the forest",
+      "sahilde": "on the beach",
+      "denizde": "at sea",
+      "şehirde": "in the city",
+      "sokakta": "on the street",
+      "dağda": "on the mountain",
+      "gece": "at night",
+      "sabah": "in the morning",
+      "akşam": "in the evening",
+      "gün batımında": "at sunset",
+      "kırmızı": "red",
+      "mavi": "blue",
+      "beyaz": "white",
+      "siyah": "black",
+      "yeşil": "green",
+      "sarı": "yellow",
+      "araba": "car",
+      "kahve": "coffee",
+      "deniz": "sea",
+      "dağ": "mountain",
+      "orman": "forest",
+      "şehir": "city",
+      "ve": "and",
+      "bir": "a",
+      "ile": "with",
+      "büyük": "big",
+      "küçük": "small",
+      "eski": "old",
+      "yeni": "new",
+      "çatıda": "on the rooftop",
+      "dumanı tüten": "steaming",
+      "fincan": "cup",
+      "fincanı": "cup",
+      "masada": "on the table"
+    }
+  }
 }

@@ -19,6 +19,24 @@ python generate.py --prompt "..." --negatif-turu karakter --dikey          # ken
 Komut satırında açıkça verdiğiniz her ayar (`--prompt`, `--negative`, `--resolution`)
 şablondakini ezer. Şablonlar guidance/adım ayarına dokunmaz, hızlı mod (4 adım) aynen çalışır. `--dikey` sadece Wan modellerinde çalışır (CogVideoX yatay kalır).
 
+## 0. Otomatik geliştirici: Türkçe kısa fikir yaz, gerisini bırak
+
+```bash
+python prompt_gelistir.py "yağmurda yürüyen yaşlı adam"            # sadece promptu göster
+python prompt_gelistir.py "çatıda dans eden genç kız" --dikey       # Shorts
+python generate.py --gelistir --prompt "karda koşan kırmızı tilki"  # geliştir + üret
+```
+Video Stüdyosu'nda: kutuya Türkçe fikri yaz, **✨ Fikrimi geliştir**'e bas, istersen düzelt, **Video üret**.
+
+Nasıl çalışır (hepsi ücretsiz ve yerel, GPU kullanmaz, video modelinin VRAM'ine dokunmaz):
+
+1. **Çeviri:** `Helsinki-NLP/opus-mt-tr-en` (~300 MB, CPU, ilk çağrıda ~10 sn, sonra <1 sn). İndirilmemişse `kutuphane.json` içindeki küçük sözlükle kaba çeviri yapılır.
+2. **Kurallar:** `kutuphane.json` → `gelistirici`. Öznenin türü (insan / hayvan / araç / ürün / manzara), ışık (gece, gün batımı, sabah, iç mekân…), hava (yağmur, kar, sis…) ve kamera isteği (drone, POV, yakın çekim, sabit kamera…) Türkçe kelimelerden algılanır. Aşağıdaki formüle göre 80-120 kelimelik paragraf kurulur; negatif seti de türe göre seçilir (insan → `karakter`, dikey → `dikey`).
+3. **Yalnızca olumlu ifadeler:** hızlı 4 adım modunda (guidance 1.0) negatif prompt hiç çalışmaz. Bu yüzden çıktıda "no blur" yerine "sharp focus" gibi karşılıklar kullanılır, kalan "no / without" kalıpları silinir.
+4. **İsteğe bağlı `--llm`:** `Qwen/Qwen2.5-1.5B-Instruct` (~3 GB, Apache 2.0, CPU'da ~30 sn) kütüphanedeki şablonları örnek alarak paragrafı yeniden yazar. Daha "yaratıcı" ama küçük model ayrıntı uydurabiliyor (ör. yaşlı adamı orta yaşlı yapabiliyor); bu yüzden varsayılan kural tabanlıdır. Çıktı İngilizce değilse ya da uzunluğu tutmazsa kural tabanlı sonuca dönülür. Arayüzde açmak için: `STUDYO_GELISTIR_LLM=1`.
+
+Kendi kelimelerini eklemek için `kutuphane.json` → `gelistirici` bölümünü düzenle. Anahtar bir kelimenin başında geçerse eşleşir (`dağ` → "dağlar"); başında `=` olan anahtar tam kelime olmalıdır (`=at`, "atlet" ile eşleşmez).
+
 ## 1. Prompt formülü
 
 Wan, uzun ve somut İngilizce paragrafları kısa etiket listelerinden çok daha iyi anlar.
