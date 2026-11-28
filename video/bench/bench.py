@@ -14,6 +14,7 @@ torch.cuda.max_memory_allocated / max_memory_reserved ve nvidia-smi tepe bellek.
   bench --etiket sage --attn sage
   bench --etiket offloadsiz --offload none
   bench --etiket grup --offload group
+  bench --etiket gpu --offload gpu --vae bf16          # hizlandir.py (PR #15) yerleşimi + bf16 VAE
   bench --etiket deneme --eklenti benim_hizlandirmam.py   # dosyadaki uygula(pipe, args) çağrılır
   bench --dry-run                                     # GPU'suz: sahte pipeline ile akış testi (CI)
 Sonra:  python bench/rapor.py   -> bench/sonuclar/rapor.html (yan yana videolar + tablo)
@@ -54,7 +55,7 @@ PROMPTLAR = [
 # (prompt id, tur): ilk üretim soğuk, aynı prompt tekrar sıcak
 SIRA = [("doga", "soguk"), ("doga", "sicak"), ("yuz", "normal"), ("hareket", "normal")]
 
-ALANLAR = ["etiket", "zaman", "kod", "gpu", "model", "offload", "attn", "derle", "eklenti", "cozunurluk", "kare",
+ALANLAR = ["etiket", "zaman", "kod", "gpu", "model", "offload", "attn", "vae", "karo", "derle", "eklenti", "cozunurluk", "kare",
            "adim", "sira", "prompt_id", "tur", "yukleme_sn", "toplam_sn", "metin_kodlama_sn", "denoise_sn",
            "ilk_adim_sn", "medyan_adim_sn", "vae_cozme_sn", "diger_sn", "kaydetme_sn", "tepe_ayrilmis_gb",
            "tepe_rezerve_gb", "smi_tepe_gb", "cikti", "durum"]
@@ -159,6 +160,11 @@ def on_kontrol(a):
             from diffusers.hooks import apply_group_offloading  # noqa: F401
         except Exception as e:
             eksik.append(f"--offload group: diffusers.hooks.apply_group_offloading yok ({e})")
+    if a.offload == "gpu" or a.vae == "hizli":
+        try:
+            import hizlandir  # noqa: F401  (PR #15: video/hizlandir.py)
+        except Exception as e:
+            eksik.append(f"--offload gpu / --vae hizli: hizlandir.py içe aktarılamadı ({e})")
     if a.eklenti and not os.path.isfile(a.eklenti):
         eksik.append(f"--eklenti: dosya yok ({a.eklenti})")
     return eksik
@@ -182,7 +188,13 @@ def gercek_pipeline(a):
                          "anlamsız görüntü verir; ölçüm yapılmadı.")
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0 if fast else 3.0)
 
-    if a.offload == "none":
+    if a.vae == "bf16":
+        pipe.vae.to(torch.bfloat16)
+    if a.offload == "gpu":  # hizlandir.py: dönüştürücü + VAE GPU'da, metin kodlayıcı yalnızca kodlarken GPU'ya
+        import hizlandir
+
+        hizlandir.yerlestir(pipe, "gpu")
+    elif a.offload == "none":
         pipe.to("cuda")
     elif a.offload == "model":
         pipe.enable_model_cpu_offload()
@@ -197,7 +209,7 @@ def gercek_pipeline(a):
                                        use_stream=True)
         pipe.vae.to(gpu)
     try:
-        pipe.vae.enable_tiling()
+        pipe.vae.enable_tiling() if a.karo == "acik" else pipe.vae.disable_tiling()
     except Exception:
         pass
 
@@ -303,8 +315,12 @@ def main():
     p = argparse.ArgumentParser(description="Sabit iş yüküyle hız + VRAM ölçümü")
     p.add_argument("--etiket", default="", help="Bu denemenin adı (rapor sütun başlığı). Boş = ayarlardan üretilir")
     p.add_argument("--model", default="wan14b", choices=["wan14b", "wan1.3b", "wan22"])
-    p.add_argument("--offload", default="model", choices=["model", "none", "group"],
-                   help="model = generate.py'nin bugünkü A40 davranışı (enable_model_cpu_offload)")
+    p.add_argument("--offload", default="model", choices=["model", "none", "group", "gpu"],
+                   help="model = generate.py'nin bugünkü A40 davranışı (enable_model_cpu_offload); "
+                        "gpu = hizlandir.yerlestir(pipe, 'gpu')")
+    p.add_argument("--vae", default="tam", choices=["tam", "bf16", "hizli"],
+                   help="tam = fp32 Wan VAE (bugünkü), bf16, hizli = LightTAE (hizlandir.py)")
+    p.add_argument("--karo", default="acik", choices=["acik", "kapali"], help="VAE karolama (bugün açık)")
     p.add_argument("--attn", default="sdpa", choices=["sdpa", "sage"])
     p.add_argument("--derle", action="store_true", help="torch.compile (compile_repeated_blocks)")
     p.add_argument("--eklenti", default="", help="uygula(pipe, args) fonksiyonu olan .py; pipeline kurulduktan sonra çağrılır")
@@ -323,6 +339,7 @@ def main():
     t_bas = time.perf_counter()
     zaman = time.strftime("%Y%m%d_%H%M%S")
     etiket = a.etiket or "_".join([a.model, a.offload, a.attn] + (["derle"] if a.derle else []) +
+                                  ([f"vae{a.vae}"] if a.vae != "tam" else []) + (["karosuz"] if a.karo == "kapali" else []) +
                                   ([os.path.splitext(os.path.basename(a.eklenti))[0]] if a.eklenti else []) +
                                   (["dry"] if a.dry_run else []))
     klasor = os.path.join(a.out, f"{etiket}_{zaman}")
@@ -347,7 +364,7 @@ def main():
     smi = SmiOrnekleyici()
     if not a.dry_run:
         smi.start()
-    ortak = dict(etiket=etiket, zaman=zaman, kod=meta["kod"], gpu=gpu, model=a.model, offload=a.offload, attn=a.attn,
+    ortak = dict(etiket=etiket, zaman=zaman, kod=meta["kod"], gpu=gpu, model=a.model, offload=a.offload, attn=a.attn, vae=a.vae, karo=a.karo,
                  derle=a.derle, eklenti=os.path.basename(a.eklenti), cozunurluk=f"{w}x{h}", kare=kare, adim=a.adim)
     satirlar = []
 
@@ -408,13 +425,28 @@ def main():
             gen = torch.Generator("cpu").manual_seed(SEED) if torch is not None else None
             senk()
             t0 = time.perf_counter()
-            cikti = pipe(prompt=prompt, negative_prompt=neg, height=h, width=w, num_frames=kare,
-                         num_inference_steps=a.adim, guidance_scale=cfg, generator=gen, output_type="np",
+            metin = {"prompt": prompt, "negative_prompt": neg}
+            if getattr(pipe, "_metin_mekik", False):  # --offload gpu: kodlayıcı GPU'ya gelip gider (süre metin_kodlama'da)
+                import hizlandir
+
+                metin = hizlandir.metin_kodla(pipe, prompt, neg, cfg > 1.0)
+            cikti = pipe(**metin, height=h, width=w, num_frames=kare, num_inference_steps=a.adim,
+                         guidance_scale=cfg, generator=gen, output_type="latent" if a.vae == "hizli" else "np",
                          callback_on_step_end=cb, **ek)
+            if a.vae == "hizli":
+                import hizlandir
+
+                senk()
+                tv = time.perf_counter()
+                kareler = hizlandir.hizli_coz(cikti.frames)
+                senk()
+                o["vae"] += time.perf_counter() - tv
+            else:
+                kareler = cikti.frames[0]
             senk()
             t1 = time.perf_counter()
             yol = os.path.join(klasor, f"{n}_{pid}_{tur}.mp4")
-            kaydet_mp4(cikti.frames[0], yol)
+            kaydet_mp4(kareler, yol)
             t2 = time.perf_counter()
             ad = o["adimlar"]
             bas = o["kod_bitis"] or t0

@@ -184,6 +184,7 @@ def main():
         m = d["meta"]
         ay = m["ayarlar"]
         ayar = f"{ay['model']} · offload {ay['offload']} · {ay['attn']}" + (" · derle" if ay.get("derle") else "") + \
+               (f" · VAE {ay['vae']}" if ay.get("vae", "tam") != "tam" else "") + (" · karosuz" if ay.get("karo") == "kapali" else "") + \
                (f" · {os.path.basename(ay['eklenti'])}" if ay.get("eklenti") else "") + (" · DRY-RUN" if ay.get("dry_run") else "")
         hucre = [f"<b>{html.escape(m['etiket'])}</b>{' <span class=rozet>temel</span>' if d is temel else ''}"
                  f"<br><small>{html.escape(m['zaman'])} · {html.escape(m['gpu'])}</small>",

@@ -26,7 +26,9 @@ Bitince pod'u durdurun. Oturum maliyeti = pod saatlik ücreti × geçen süre (h
 
 | Bayrak | Seçenekler |
 |---|---|
-| `--offload` | `model` (varsayılan, generate.py'nin A40 davranışı), `none` (hepsi GPU'da), `group` (katman katman, CUDA akışıyla) |
+| `--offload` | `model` (varsayılan, generate.py'nin A40 davranışı), `none` (hepsi GPU'da), `group` (katman katman, CUDA akışıyla), `gpu` (hizlandir.py: dönüştürücü + VAE GPU'da, metin kodlayıcı yalnızca kodlarken) |
+| `--vae` | `tam` (fp32, bugünkü), `bf16`, `hizli` (LightTAE; kalite PSNR'ına bakın) |
+| `--karo` | `acik` (bugünkü), `kapali` (VAE karolama) |
 | `--attn` | `sdpa` (varsayılan), `sage` (SageAttention; kurulu değilse hata verir, sessizce düşmez) |
 | `--derle` | torch.compile; soğuk üretim derleme yüzünden yavaş çıkar, sıcak üretime bakın |
 | `--eklenti dosya.py` | Dosyadaki `uygula(pipe, args)` pipeline kurulduktan sonra çağrılır: yeni bir hızlandırmayı bench'e dokunmadan denemek için |
