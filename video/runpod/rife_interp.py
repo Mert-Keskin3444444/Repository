@@ -63,7 +63,7 @@ def kare_okuyucu(yol, q):
         ok, f = cap.read()
         if not ok: break
         q.put(f)
-    q.put(None)
+    q.put(None); q.put(None)  # iki kez: kaynak boşsa hem f0 hem f1 okuması dönsün (takılma olmasın)
 
 
 def main():
@@ -89,6 +89,8 @@ def main():
     src = Fraction(cap.get(cv2.CAP_PROP_FPS)).limit_denominator(1001)
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)); h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     cap.release()
+    if w <= 0 or h <= 0 or src <= 0:
+        sys.exit(f"[x] Video okunamadı (yok ya da bozuk): {a.video}")
     dst = Fraction(a.fps).limit_denominator(1001) if a.fps > 0 else src * a.multi
     if a.out is None:
         a.out = os.path.splitext(a.video)[0] + (f"_{float(dst):g}fps.mp4" if a.fps > 0 else f"_{a.multi}x.mp4")
@@ -101,18 +103,29 @@ def main():
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
                            "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
                            "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
-                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart", a.out],
+                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart", a.out],
                           stdin=subprocess.PIPE)
     wq = queue.Queue(maxsize=64)
 
+    # Ses kısaysa apad ile sessizlikle videonun sonuna kadar uzar; -shortest böylece videoyu değil sesi keser.
     def yazici():
+        kirik = False  # ffmpeg erken çıkarsa (BrokenPipe) kuyruğu boşaltmaya devam et, ana döngü takılmasın
         while (x := wq.get()) is not None:
-            if isinstance(x, torch.Tensor):  # (B,3,H,W) GPU -> CPU burada; GPU beklemeden sıradaki çifte geçer
-                for im in x.permute(0, 2, 3, 1).cpu().numpy():
-                    ff.stdin.write(np.ascontiguousarray(im).tobytes())
-            else:
-                ff.stdin.write(x.tobytes())
-        ff.stdin.close()
+            if kirik:
+                continue
+            try:
+                if isinstance(x, torch.Tensor):  # (B,3,H,W) GPU -> CPU burada; GPU beklemeden sıradaki çifte geçer
+                    for im in x.permute(0, 2, 3, 1).cpu().numpy():
+                        ff.stdin.write(np.ascontiguousarray(im).tobytes())
+                else:
+                    ff.stdin.write(x.tobytes())
+            except (BrokenPipeError, OSError):
+                kirik = True
+                print("[!] ffmpeg erken kapandı; kalan kareler atlanıyor", flush=True)
+        try:
+            ff.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
     wt = threading.Thread(target=yazici, daemon=True); wt.start()
     rq = queue.Queue(maxsize=16)
     threading.Thread(target=kare_okuyucu, args=(a.video, rq), daemon=True).start()
