@@ -15,6 +15,8 @@ bench --etiket temel      --prompt-sayisi 1 --sure-siniri-dk 12   # bugünkü va
 bench --etiket offloadsiz --offload none --prompt-sayisi 1 --sure-siniri-dk 10   # hepsi GPU'da (asıl hipotez)
 # (c) a ve b'den sıcak üretimi hızlı olan offload ayarıyla:
 bench --etiket sage --offload <kazanan> --attn sage --prompt-sayisi 1 --sure-siniri-dk 10
+# hizlandir.py (PR #15) yerleşimi + bf16 VAE (hizlandir.py pod'da olmalı, yoksa yüklemeden çıkar):
+bench --etiket gpu_bf16 --offload gpu --vae bf16 --prompt-sayisi 1 --sure-siniri-dk 10
 # yalnızca kazanan ayar için 3 promptun tamamı:
 bench --etiket kazanan_tam <kazanan bayraklar> --sure-siniri-dk 12
 bench-rapor                                         # -> /workspace/video/bench/sonuclar/rapor.html
