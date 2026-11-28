@@ -58,7 +58,7 @@ jobs:
           r = c.predict("A red fox in snow", "", "720p dikey / Shorts (720x1280)", 2, "1080p · 60 fps (720p üretim + büyütme, ek süre)",
                         "Merhaba", None, "Hazır ses (Chatterbox)", False, 7, 4, api_name="/uret")
           print(r[0])
-          g = c.predict("çatıda dans eden genç kız", "480p dikey / Shorts (480x832)", api_name="/gelistir")
+          g = c.predict("çatıda dans eden genç kız", "720p dikey / Shorts (720x1280)", api_name="/gelistir")
           print(g[0])
           assert g[0].startswith("Vertical video,") and "camera" in g[0], g
           PY
