@@ -35,6 +35,44 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 > Pod zaten kuruluysa tüm komutlar (seslendirme, dudak senkronu, 1080p/60 fps, web arayüzü) için
 > [`runpod/KULLANIM.md`](runpod/KULLANIM.md) dosyasına bakın. Kodu güncellemek: `guncelle`.
 
+## Görüntüden video, Wan2.2 ve hız seçenekleri
+
+Gerçekçilikte en büyük kazanç önce gerçekçi bir fotoğraf, sonra o fotoğraftan video üretmek.
+Yeni seçeneklerin hepsi varsayılan olarak kapalı; eski komutlar aynı şekilde çalışır.
+
+```bash
+# Kendi fotoğrafınızdan video (Wan2.1-I2V-14B, 4 adım)
+video --image foto.jpg --prompt "she turns to the camera and smiles, handheld, natural light"
+
+# İlk kareyi Z-Image-Turbo üretsin, sonra videoya çevirsin
+video --ilk-kare --prompt "A woman walking on a rainy Istanbul street at night, shot on 35mm film"
+
+# Wan2.2 A14B (GGUF Q8, iki uzman); metinden veya görüntüden
+video --model wan22 --prompt "..."
+video --model wan22-i2v --ilk-kare --prompt "..."
+
+# Hızlandırma (SageAttention 2 kurulu olmalı)
+video --sage --derle --prompt "..."
+```
+
+| Model anahtarı | Ne yapar | Ek indirme |
+|---|---|---|
+| `wan14b-i2v` | Wan2.1 görüntüden video, bf16 | ~34 GB (480p veya 720p dosyası) |
+| `wan22` | Wan2.2-T2V-A14B, GGUF Q8 | ~31 GB + 1,2 GB LoRA |
+| `wan22-i2v` | Wan2.2-I2V-A14B, GGUF Q8 | ~31 GB + 1,4 GB LoRA |
+| `--ilk-kare` | Z-Image-Turbo ilk kare | ~33 GB |
+
+Metin kodlayıcı, tokenizer ve VAE diskteki Wan2.1-T2V-14B'den alınır, tekrar indirilmez.
+150 GB'lık diskte bunların hepsi birden sığmaz; hepsini kullanmak için diski ~250 GB yapın.
+
+Notlar:
+- A40 gibi Ampere kartlarda GGUF/fp8 hız değil, sadece bellek ve disk kazandırır.
+- `--sage` için SageAttention 2 kaynak koddan kurulmalı (PyPI'daki 1.x değil):
+  `pip install git+https://github.com/thu-ml/SageAttention.git --no-build-isolation`.
+  Kurulu değilse uyarı verip normal dikkat ile devam eder.
+- `--derle` ilk videoda derleme yüzünden yavaştır, aynı oturumdaki sonraki videolar hızlanır.
+- `--dikey` 9:16 üretir (Shorts için).
+
 ## Dosyalar
 
 - `generate.py` — asıl üretim kodu (komut satırı: `python generate.py --prompt "..."`).
