@@ -17,9 +17,15 @@ mkdir -p $W/loras && $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_t2v_14b_l
 # Shorts altyazı fontu: kalıcı diske kopyala (apt kurulumu pod yeniden başlayınca silinir)
 mkdir -p $W/fonts; ls $W/fonts/*.ttf >/dev/null 2>&1 || { (apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true); cp /usr/share/fonts/truetype/dejavu/DejaVuSans*.ttf $W/fonts/ 2>/dev/null || true; }
 
-step "2) Model indirme: Wan2.1-T2V-14B (~80 GB) ve CogVideoX-2B (~10 GB)"
-$HF download Wan-AI/Wan2.1-T2V-14B-Diffusers > $L/dl_wan.log 2>&1 &
-$HF download THUDM/CogVideoX-2b > $L/dl_cog.log 2>&1 &
+step "2) Model indirme: Wan2.1-T2V-14B (~80 GB)"
+# bf16_donustur.py ile yerel kopya yapıldıysa (HF önbelleği silinmiş olur) 76 GB'ı yeniden İNDİRME
+if [ -f $W/models/Wan2.1-T2V-14B-bf16/transformer/config.json ]; then
+  echo "[i] Yerel bf16 Wan2.1-14B var, indirme atlandı"
+else
+  $HF download Wan-AI/Wan2.1-T2V-14B-Diffusers > $L/dl_wan.log 2>&1 &
+fi
+# CogVideoX-2B (~10 GB) yalnızca Colab yedeği; pod'da disk için varsayılan olarak indirilmez
+[ "${KURULUM_COG:-0}" = 1 ] && $HF download THUDM/CogVideoX-2b > $L/dl_cog.log 2>&1 &
 
 step "3) RIFE (kare ara doldurma)"
 [ -d $W/apps/Practical-RIFE ] || git clone -q https://github.com/hzwer/Practical-RIFE $W/apps/Practical-RIFE
@@ -38,7 +44,12 @@ VIRTUAL_ENV=$W/envs/tts uv pip install chatterbox-tts "setuptools<81"
 $W/envs/tts/bin/python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as M; M.from_pretrained(device='cpu'); print('chatterbox ok')"
 
 step "5b) Ses klonlama: VoxCPM2 + Trendyol-TTS (kendi sesinizle Türkçe)"
-bash $W/video/ses_kurulum.sh > $L/ses_kurulum.log 2>&1 || echo "[!] Ses klonlama kurulamadı, ayrıntı: $L/ses_kurulum.log"
+# ~10 GB: yalnızca açıkça istenince (KURULUM_SES=1 ya da sonradan: bash $W/video/ses_kurulum.sh)
+if [ "${KURULUM_SES:-0}" = 1 ]; then
+  bash $W/video/ses_kurulum.sh > $L/ses_kurulum.log 2>&1 || echo "[!] Ses klonlama kurulamadı, ayrıntı: $L/ses_kurulum.log"
+else
+  echo "[i] Atlandı. Kurmak için: bash $W/video/ses_kurulum.sh (~10 GB)"
+fi
 
 step "6) İndirmelerin bitmesi bekleniyor"
 wait

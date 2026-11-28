@@ -26,8 +26,7 @@ if [ -x /workspace/envs/video/bin/python ] && ! /workspace/envs/video/bin/python
   VIRTUAL_ENV=/workspace/envs/video uv pip install -q faster-whisper || /workspace/envs/video/bin/python -m pip install -q faster-whisper
 fi
 mkdir -p /workspace/fonts; ls /workspace/fonts/*.ttf >/dev/null 2>&1 || { (apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true); cp /usr/share/fonts/truetype/dejavu/DejaVuSans*.ttf /workspace/fonts/ 2>/dev/null || true; }
-if [ -x /workspace/envs/video/bin/python ] && ! /workspace/envs/voxcpm/bin/python -c "import voxcpm" 2>/dev/null; then
-  echo "[i] Ses klonlama (VoxCPM2) kuruluyor (~10 GB, 5-10 dk)..."
-  bash $D/ses_kurulum.sh 2>&1 | tee /workspace/logs/ses_kurulum.log || echo "[!] Ses klonlama kurulamadı; diğer araçlar etkilenmez."
-fi
+# Ağır isteğe bağlı kurulumlar OTOMATİK çalışmaz (disk); yalnızca eksikse uyarı basılır.
+[ -x /workspace/envs/voxcpm/bin/python ] || echo "[i] Ses klonlama (VoxCPM2) kurulu değil. Kurmak için: bash $D/ses_kurulum.sh (~10 GB)"
+[ -f /workspace/apps/SeedVR2/inference_cli.py ] || echo "[i] SeedVR2 kurulu değil (isteğe bağlı). Kurmak için: bash $D/seedvr2_kurulum.sh (~7.4 GB)"
 echo "[✓] Kod güncel. Kullanmak için: source /workspace/video/ortam.sh"
