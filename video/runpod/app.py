@@ -11,8 +11,8 @@ Model ilk açılışta arka planda bir kez yüklenir; sonraki videolar beklemede
 Aynı anda tek iş çalışır (GPU belleği taşmasın diye); diğer istekler sıraya girer.
 Güvenlik: STUDYO_SIFRE ortam değişkeni yoksa (deneme modu hariç) arayüz açılmaz.
 Tasarruf: son işten STUDYO_BOSTA_DK dakika (varsayılan 20, 0 = kapalı) sonra pod kendini durdurur.
-Hız: STUDYO_HIZ ortam değişkeni (varsayılan "turbo"): turbo = dönüştürücü GPU'da kalır + SageAttention +
-bf16 VAE + hızlı yükleme kopyası. "eski" = önceki davranış (CPU offload, fp32 VAE). Virgülle ek: "turbo,derle"
+Hız: STUDYO_HIZ ortam değişkeni (varsayılan "eski" = CPU offload, fp32 VAE; ölçülene kadar değişmez).
+"turbo" = dönüştürücü GPU'da kalır + SageAttention + bf16 VAE. Virgülle ek: "turbo,derle"
 (torch.compile), "turbo,hizlivae" (LightTAE, önizleme kalitesi). Ayrıntı: hizlandir.py
 Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
@@ -48,11 +48,12 @@ PY_VIDEO = os.path.join(ENVS, "video/bin/python") if os.path.exists(os.path.join
 PY_TTS = os.path.join(ENVS, "tts/bin/python")
 SESLER = os.environ.get("SESLER_DIR", "/workspace/video/sesler")   # tts.py --kaydet buraya yazar
 HAZIR_SES = "Hazır ses (Chatterbox)"
-HIZ = {x.strip() for x in os.environ.get("STUDYO_HIZ", "turbo").split(",") if x.strip()}
+HIZ = {x.strip() for x in os.environ.get("STUDYO_HIZ", "eski").split(",") if x.strip()}
 
 RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
        "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
-KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (büyütülmüş, ek süre)"]
+KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (büyütülmüş, ek süre)",
+          "1080p · 60 fps · maksimum kalite (SeedVR2, titreşimsiz, en yavaş)"]
 
 ORNEKLER = [
     ["A red fox running through a snowy forest at sunrise, golden light, cinematic tracking shot, shallow depth of field"],
@@ -115,17 +116,12 @@ def model_yukle():
             turbo = "turbo" in HIZ
             vae = AutoencoderKLWan.from_pretrained(WAN_ID, subfolder="vae",
                                                    torch_dtype=torch.bfloat16 if turbo else torch.float32)
-            hazir = hizlandir.hazir_transformer_yukle("wan14b_lightx2v", torch.bfloat16) \
-                if (turbo and os.path.exists(FAST_LORA)) else None
-            extra = {"transformer": hazir} if hazir is not None else {}
-            pipe = WanPipeline.from_pretrained(WAN_ID, vae=vae, torch_dtype=torch.bfloat16, **extra)
-            if hazir is None and os.path.exists(FAST_LORA):
+            pipe = WanPipeline.from_pretrained(WAN_ID, vae=vae, torch_dtype=torch.bfloat16)
+            if os.path.exists(FAST_LORA):
                 pipe.load_lora_weights(os.path.dirname(FAST_LORA), weight_name=os.path.basename(FAST_LORA),
                                        adapter_name="lightx2v")
                 pipe.fuse_lora(lora_scale=1.0)
                 pipe.unload_lora_weights()
-                if turbo:
-                    hizlandir.hazir_transformer_kaydet("wan14b_lightx2v", pipe.transformer)
             pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
             hizlandir.yerlestir(pipe, "auto" if turbo else "offload")
             if turbo:
@@ -184,11 +180,11 @@ def akicilastir(src, dst):
     sh([PY_VIDEO, os.path.join(VIDEO_DIR, "rife_interp.py"), "--video", src, "--out", dst, "--multi", "2"])
 
 
-def hd60(src, dst):
+def hd60(src, dst, upscaler="esrgan"):
     if DEMO:  # hd60.py ile aynı hedef: yatay 1920x1080, dikey 1080x1920
         return ffmpeg("-i", src, "-vf", "scale='if(gte(iw,ih),1920,1080)':'if(gte(iw,ih),1080,1920)':flags=lanczos,fps=60",
                       "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", dst)
-    sh([PY_VIDEO, os.path.join(VIDEO_DIR, "hd60.py"), "--video", src, "--out", dst])
+    sh([PY_VIDEO, os.path.join(VIDEO_DIR, "hd60.py"), "--video", src, "--out", dst, "--upscaler", upscaler])
 
 
 def kayitli_sesler():
@@ -293,9 +289,11 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
     if kalite == KALITE[1]:
         progress((i, n), desc="✨ Akıcılaştırılıyor (RIFE, 32 fps)...")
         dst = ad + "_32fps.mp4"; akicilastir(yol, dst); yol = dst
-    elif kalite == KALITE[2]:
-        progress((i, n), desc="✨ 1080p'ye büyütülüyor ve 60 fps yapılıyor...")
-        dst = ad + "_1080p60.mp4"; hd60(yol, dst); yol = dst
+    elif kalite in (KALITE[2], KALITE[3]):
+        sv = kalite == KALITE[3]  # SeedVR2 kurulu değilse ya da bellek yetmezse hd60.py Real-ESRGAN'a düşer
+        progress((i, n), desc="✨ 1080p'ye büyütülüyor (SeedVR2, birkaç dakika) ve 60 fps yapılıyor..." if sv
+                 else "✨ 1080p'ye büyütülüyor ve 60 fps yapılıyor...")
+        dst = ad + "_1080p60.mp4"; hd60(yol, dst, "seedvr2" if sv else "esrgan"); yol = dst
 
     if ses and not dudak_senkron:
         dst = os.path.splitext(yol)[0] + "_sesli.mp4"; birlestir(yol, ses, dst); yol = dst

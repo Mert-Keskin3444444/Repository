@@ -25,9 +25,7 @@ vw = cv2.VideoWriter(raw, cv2.VideoWriter_fourcc(*"mp4v"), fps * a.multi, (w, h)
 for i in range(len(fr) - 1):
     I0, I1 = t(fr[i]), t(fr[i + 1]); vw.write(fr[i])
     for k in range(1, a.multi):
-        with torch.autocast("cuda", dtype=torch.float16):  # fp16: daha hızlı, görünür fark yok
-            mid = m.inference(I0, I1, k / a.multi, a.scale)
-        mid = mid.float()
+        mid = m.inference(I0, I1, k / a.multi, a.scale)
         vw.write((mid[0].clamp(0, 1) * 255.).byte().cpu().numpy().transpose(1, 2, 0)[:h, :w])
 vw.write(fr[-1]); vw.release()
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", a.video, "-map", "0:v", "-map", "1:a?",

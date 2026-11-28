@@ -17,15 +17,12 @@ Ayarlar ve TAHMİNİ etkileri (A40'ta ölçülmedi; kesin sayı kıyaslamadan ge
   vae="hizli"      lightx2v LightTAE (lighttaew2_1): çözme saniyeler yerine <1 sn, kalite biraz düşer.
                    Önizleme / prompt denemesi için; son video için "tam" ya da "bf16" önerilir.
   karo=None        VAE karolama: 720p'de açık (bellek), 480p'de kapalı (daha hızlı).
-  hizli_yukle      LoRA'sı birleştirilmiş bf16 dönüştürücüyü diske bir kez kaydeder; sonraki
-                   açılışlarda fp32 dosyalar (~57 GB) yerine bunu (~29 GB) okur ve LoRA birleştirmeyi atlar.
+  (Hızlı yükleme için ayrı kopya yok: runpod/bf16_donustur.py'nin tek bf16 kopyası generate.py'de kullanılır.)
 
 Önbellek tipi hızlandırmalar (TeaCache / MagCache / FirstBlockCache) bilerek YOK: 4 adımlı damıtılmış
 modelde atlanacak adım kalmıyor, tek adım atlamak bile %25 hesabı ve görünür kaliteyi götürür.
 """
 import os
-import shutil
-import time
 
 import torch
 
@@ -46,42 +43,6 @@ def derleme_onbellegi():
         os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", d)
         os.environ.setdefault("TORCHINDUCTOR_FX_GRAPH_CACHE", "1")
         os.environ.setdefault("TORCHINDUCTOR_AUTOGRAD_CACHE", "1")
-
-
-# ------------------------------------------------------------------ hızlı yükleme (bf16 + LoRA birleşik)
-def hazir_transformer_yolu(ad):
-    return os.path.join(CACHE_DIR, f"{ad}_bf16")
-
-
-def hazir_transformer_yukle(ad, dtype):
-    """Daha önce kaydedilmiş birleşik bf16 dönüştürücü varsa yükler, yoksa None."""
-    yol = hazir_transformer_yolu(ad)
-    if not os.path.exists(os.path.join(yol, "config.json")):
-        return None
-    from diffusers import WanTransformer3DModel
-
-    t0 = time.time()
-    t = WanTransformer3DModel.from_pretrained(yol, torch_dtype=dtype)
-    print(f"[+] Hızlı yükleme: {yol} ({time.time() - t0:.0f} sn)")
-    return t
-
-
-def hazir_transformer_kaydet(ad, transformer, gerekli_gb=35):
-    """LoRA birleştirildikten sonra bir kez çağrılır. Yer yoksa sessizce vazgeçer."""
-    yol = hazir_transformer_yolu(ad)
-    if os.path.exists(os.path.join(yol, "config.json")):
-        return
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    bos = shutil.disk_usage(CACHE_DIR).free / 1024**3
-    if bos < gerekli_gb:
-        print(f"[i] Hızlı yükleme kopyası atlandı: diskte {bos:.0f} GB boş, {gerekli_gb} GB gerekli.")
-        return
-    t0 = time.time()
-    tmp = yol + ".tmp"
-    shutil.rmtree(tmp, ignore_errors=True)
-    transformer.save_pretrained(tmp, max_shard_size="10GB")
-    os.replace(tmp, yol)
-    print(f"[+] Hızlı yükleme kopyası kaydedildi: {yol} ({time.time() - t0:.0f} sn). Sonraki açılışlar daha kısa sürer.")
 
 
 # ------------------------------------------------------------------ yerleşim

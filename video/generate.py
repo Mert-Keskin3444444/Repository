@@ -17,9 +17,9 @@ Görüntüden video (gerçekçi ilk kare):
   python generate.py --model wan22-i2v --ilk-kare --prompt "..."   # Wan2.2 (GGUF Q8)
 
 Hız seçenekleri (varsayılan kapalı, ayrıntı: hizlandir.py):
-  --turbo                 = --yerlesim auto --sage --vae bf16 --hizli-yukle (kalite etkisi yok/çok az)
+  --turbo                 = --yerlesim auto --sage --vae bf16 (kalite etkisi yok/çok az)
   --yerlesim gpu          dönüştürücü GPU'da kalır (eski CPU offload yerine)
-  --sage / --derle / --fp8 / --vae {tam,bf16,hizli} / --hizli-yukle
+  --sage / --derle / --fp8 / --vae {tam,bf16,hizli} / --karo
   --toplu promptlar.txt   model bir kez yüklenir, her satır ayrı video (yükleme süresi bir kez ödenir)
 """
 import argparse
@@ -47,6 +47,12 @@ MODELS = {
     "wan22-i2v": "Wan-AI/Wan2.2-I2V-A14B-Diffusers",  # görüntüden video, iki uzman GGUF Q8 (~31 GB)
 }
 I2V_MODELS = ("wan14b-i2v", "wan22-i2v")
+
+# Pod'da runpod/bf16_donustur.py çalıştırıldıysa Wan2.1-T2V-14B yerel bf16 kopyadan yüklenir
+# (39 GB, ~2 kat hızlı yükleme; HF önbelleğindeki fp32 kopya silinmiş olur).
+WAN14B_YEREL = os.environ.get("WAN14B_YEREL", "/workspace/models/Wan2.1-T2V-14B-bf16")
+if os.path.exists(os.path.join(WAN14B_YEREL, "transformer", "config.json")):
+    MODELS["wan14b"] = WAN14B_YEREL
 
 # Dönüştürücü ağırlıkları: (HF deposu, dosya). 480p/720p ayrımı yalnızca Wan2.1-I2V'de var.
 WEIGHTS = {
@@ -267,24 +273,15 @@ def load_wan(model_key, args):
     dtype = half_dtype()
     vae_dt = hizlandir.vae_dtype(args.vae)
     print(f"[+] {model_id} yükleniyor (dtype={dtype}, VAE={args.vae}) ...")
-    # --hizli-yukle: LoRA'sı birleştirilmiş bf16 kopya diskte varsa onu oku (yalnızca Wan2.1-14B T2V)
-    hazir_ad = "wan14b_lightx2v" if (model_key == "wan14b" and args.fast and os.path.exists(FAST_LORA)) else None
-    hazir = hizlandir.hazir_transformer_yukle(hazir_ad, dtype) if (hazir_ad and args.hizli_yukle) else None
     if model_key in ("wan14b", "wan1.3b"):
         vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=vae_dt)
-        extra = {"transformer": hazir} if hazir is not None else {}
-        pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype, **extra)
+        pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
     else:
         pipe = build_wan_pipe(model_key, args, dtype)
         if vae_dt != torch.float32:
             pipe.vae.to(vae_dt)
 
-    if hazir is not None:
-        fast = True  # LoRA zaten birleşik
-    else:
-        fast = args.fast and apply_fast_lora(pipe, model_key)
-        if fast and hazir_ad and args.hizli_yukle:
-            hizlandir.hazir_transformer_kaydet(hazir_ad, pipe.transformer)
+    fast = args.fast and apply_fast_lora(pipe, model_key)
 
     # 14B bf16 dönüştürücü ~29 GB, UMT5 metin kodlayıcı ~11 GB. Eski davranış (offload): her videoda
     # tüm modeller CPU<->GPU taşınır. --yerlesim gpu: dönüştürücü GPU'da kalır, metin kodlayıcı CPU'da
@@ -467,10 +464,8 @@ def main():
     p.add_argument("--vae", default="tam", choices=["tam", "bf16", "hizli"],
                    help="tam: fp32 Wan VAE | bf16: aynı VAE daha hızlı | hizli: LightTAE (önizleme, kalite biraz düşer)")
     p.add_argument("--karo", default="oto", choices=["oto", "acik", "kapali"], help="VAE karolama (oto: yalnızca 720p'de)")
-    p.add_argument("--hizli-yukle", dest="hizli_yukle", action="store_true",
-                   help="LoRA'sı birleşik bf16 kopyayı diske kaydet/oku (~29 GB disk, açılış daha kısa)")
     p.add_argument("--turbo", action="store_true",
-                   help="Kalite kaybı olmayan/çok az olan hızlandırmalar: --yerlesim auto --sage --vae bf16 --hizli-yukle")
+                   help="Kalite kaybı olmayan/çok az olan hızlandırmalar: --yerlesim auto --sage --vae bf16")
     p.add_argument("--toplu", default="", help="Her satırı ayrı prompt olan metin dosyası; model bir kez yüklenir")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
@@ -478,7 +473,6 @@ def main():
         if args.yerlesim == "offload":
             args.yerlesim = "auto"
         args.sage = True
-        args.hizli_yukle = True
         if args.vae == "tam":
             args.vae = "bf16"
 
