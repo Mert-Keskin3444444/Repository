@@ -52,6 +52,22 @@ PROMPTLAR = [
     {"id": "hareket", "prompt": "A red sports car drifting fast around a corner on a wet city street at night, water "
                                 "spraying from the tires, neon reflections, dynamic tracking shot, motion blur"},
 ]
+# --prompt-kaynagi ham/gelistir için aynı sahnelerin kısa Türkçe fikirleri (prompt geliştirici önce/sonra)
+FIKIRLER = {"doga": "gün doğarken sisli çam ormanı ve vadide kıvrılan nehir, havadan çekim",
+            "yuz": "pencere ışığında kameraya gülümseyen çilli orta yaşlı kadın, yakın çekim",
+            "hareket": "gece ıslak şehir sokağında hızla drift atan kırmızı spor araba"}
+
+
+def promptlari_hazirla(kaynak):
+    if kaynak == "sabit":
+        return PROMPTLAR
+    if kaynak == "ham":
+        return [dict(id=i, prompt=FIKIRLER[i]) for i in FIKIRLER]
+    from prompt_gelistir import gelistir  # PR #18: video/prompt_gelistir.py
+
+    return [dict(id=i, prompt=gelistir(FIKIRLER[i])["prompt"], fikir=FIKIRLER[i]) for i in FIKIRLER]
+
+
 # (prompt id, tur): ilk üretim soğuk, aynı prompt tekrar sıcak
 SIRA = [("doga", "soguk"), ("doga", "sicak"), ("yuz", "normal"), ("hareket", "normal")]
 
@@ -165,6 +181,11 @@ def on_kontrol(a):
             import hizlandir  # noqa: F401  (PR #15: video/hizlandir.py)
         except Exception as e:
             eksik.append(f"--offload gpu / --vae hizli: hizlandir.py içe aktarılamadı ({e})")
+    if a.prompt_kaynagi == "gelistir":
+        try:
+            import prompt_gelistir  # noqa: F401
+        except Exception as e:
+            eksik.append(f"--prompt-kaynagi gelistir: prompt_gelistir.py içe aktarılamadı ({e})")
     if a.eklenti and not os.path.isfile(a.eklenti):
         eksik.append(f"--eklenti: dosya yok ({a.eklenti})")
     return eksik
@@ -327,6 +348,9 @@ def main():
     p.add_argument("--adim", type=int, default=4)
     p.add_argument("--kare", type=int, default=81)
     p.add_argument("--guidance", type=float, default=0.0)
+    p.add_argument("--prompt-kaynagi", default="sabit", choices=["sabit", "ham", "gelistir"],
+                   help="sabit = hız ölçümü için sabit İngilizce promptlar; ham = kısa Türkçe fikir olduğu gibi; "
+                        "gelistir = aynı fikir prompt_gelistir.py'den geçmiş (kalite önce/sonra)")
     p.add_argument("--prompt-sayisi", type=int, default=3, help="1-3: kısa deneme için azaltın")
     p.add_argument("--sure-siniri-dk", type=float, default=25.0, help="Toplam süre sınırı (yükleme dahil)")
     p.add_argument("--out", default=os.path.join(BURASI, "sonuclar"))
@@ -337,10 +361,17 @@ def main():
         a.kare = 9  # CI'da hızlı ve hafif
 
     t_bas = time.perf_counter()
+    if a.dry_run and a.prompt_kaynagi == "gelistir":
+        try:
+            import prompt_gelistir  # noqa: F401
+        except Exception as e:
+            raise SystemExit(f"[!] prompt_gelistir.py yok ({e})")
+    promptlar = promptlari_hazirla(a.prompt_kaynagi)
     zaman = time.strftime("%Y%m%d_%H%M%S")
     etiket = a.etiket or "_".join([a.model, a.offload, a.attn] + (["derle"] if a.derle else []) +
                                   ([f"vae{a.vae}"] if a.vae != "tam" else []) + (["karosuz"] if a.karo == "kapali" else []) +
                                   ([os.path.splitext(os.path.basename(a.eklenti))[0]] if a.eklenti else []) +
+                                  ([a.prompt_kaynagi] if a.prompt_kaynagi != "sabit" else []) +
                                   (["dry"] if a.dry_run else []))
     klasor = os.path.join(a.out, f"{etiket}_{zaman}")
     os.makedirs(klasor, exist_ok=True)
@@ -350,7 +381,7 @@ def main():
         raise SystemExit("[!] GPU yok. GPU'suz akış testi için: --dry-run")
     gpu = torch.cuda.get_device_name(0) if cuda() else "yok (dry-run)"
     meta = dict(surum=SURUM, etiket=etiket, zaman=zaman, kod=kod_surumu(), gpu=gpu, surumler=surumler(),
-                ayarlar=vars(a), cozunurluk=f"{w}x{h}", kare=kare, seed=SEED, promptlar=PROMPTLAR)
+                ayarlar=vars(a), cozunurluk=f"{w}x{h}", kare=kare, seed=SEED, promptlar=promptlar)
     print(f"[i] {etiket} | GPU: {gpu} | kod: {meta['kod']} | {w}x{h} {kare} kare {a.adim} adım")
 
     if not a.dry_run:
@@ -407,7 +438,7 @@ def main():
     print(f"[i] Yükleme: {yukleme:.1f} sn")
 
     o, sifirla, cb = olcumlu(pipe)
-    sira = [s for s in SIRA if s[0] in [x["id"] for x in PROMPTLAR[: max(1, min(3, a.prompt_sayisi))]]]
+    sira = [s for s in SIRA if s[0] in [x["id"] for x in promptlar[: max(1, min(3, a.prompt_sayisi))]]]
     son_sure = 0.0
     for n, (pid, tur) in enumerate(sira, 1):
         satir = dict(ortak, sira=n, prompt_id=pid, tur=tur, yukleme_sn=r3(yukleme))
@@ -417,7 +448,7 @@ def main():
             satirlar.append(satir)
             print(f"[!] {pid}/{tur} {satir['durum']}")
             continue
-        prompt = next(x["prompt"] for x in PROMPTLAR if x["id"] == pid)
+        prompt = next(x["prompt"] for x in promptlar if x["id"] == pid)
         sifirla()
         tepe_sifirla()
         smi.al_ve_sifirla()

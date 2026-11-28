@@ -207,6 +207,9 @@ def main():
                          f"{bicim(s.get('tepe_ayrilmis_gb'))} GB<br>keskinlik {bicim(s['keskinlik'])} · değişim "
                          f"{bicim(s['degisim'], 2)} · PSNR {bicim(s['psnr_temel'])}"
                          + (f" · CLIP {bicim(s.get('clip'))}" if clip else ""))
+                kendi = next((x["prompt"] for x in d["meta"]["promptlar"] if x["id"] == pid), metin)
+                if kendi != metin:
+                    bilgi += f"<br><i>prompt: {html.escape(kendi)}</i>"
                 icerik = f"<video src='{src}' muted loop playsinline preload=metadata></video><p>{bilgi}</p>"
             else:
                 icerik = "<div class=yok>üretim yok</div>"

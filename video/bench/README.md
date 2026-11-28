@@ -35,6 +35,7 @@ Bitince pod'u durdurun. Oturum maliyeti = pod saatlik ücreti × geçen süre (h
 | `--derle` | torch.compile; soğuk üretim derleme yüzünden yavaş çıkar, sıcak üretime bakın |
 | `--eklenti dosya.py` | Dosyadaki `uygula(pipe, args)` pipeline kurulduktan sonra çağrılır: yeni bir hızlandırmayı bench'e dokunmadan denemek için |
 | `--model` | `wan14b` (varsayılan), `wan1.3b`, `wan22` |
+| `--prompt-kaynagi ham\|gelistir` | Prompt geliştirici önce/sonra: aynı 3 sahnenin kısa Türkçe fikri olduğu gibi (`ham`) ya da `prompt_gelistir.py`'den geçmiş (`gelistir`). Kalite karşılaştırması içindir; hız ölçümü `sabit` (varsayılan) ile yapılır |
 | `--prompt-sayisi 1` | Kısa deneme (yalnızca doga soğuk + sıcak) |
 | `--dry-run` | GPU'suz sahte pipeline; akış testi (CI'da her PR'da çalışır) |
 
