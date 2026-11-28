@@ -25,6 +25,7 @@ Ayrıntılar: [`video/README.md`](video/README.md) (Colab/genel) ve [`video/runp
 | `dudak yuz.mp4 ses.wav cikti.mp4` | Dudak senkronu (LatentSync 1.6) |
 | `akicilastir --video x.mp4` | RIFE ile 16 → 32 fps |
 | `hd60 --video x.mp4` | 1080p + 60 fps (Real-ESRGAN + RIFE) |
+| `hd60s --video x.mp4` | 1080p + 60 fps, titreşimsiz SeedVR2 büyütme (isteğe bağlı kurulum, bkz. `video/runpod/SEEDVR2.md`) |
 | `shorts a.mp4 b.mp4 --seslendir "..."` | YouTube Shorts: 9:16, birleştirme, otomatik altyazı, müzik |
 | `arayuz` | Video Stüdyosu (tarayıcı), Connect → HTTP 7860, şifreli; 20 dk boşta kalınca pod kendini durdurur |
 | `guncelle` | Depodaki en güncel kodu pod'a çeker |
@@ -39,6 +40,7 @@ video/
   requirements.txt
   runpod/              # pod'da /workspace/video içine kopyalanan araçlar
     kurulum.sh ortam.sh app.py arayuz.sh tts.py ses_kurulum.sh lipsync.sh rife_interp.py hd60.py shorts.py
+    seedvr2_kurulum.sh SEEDVR2.md   # isteğe bağlı SeedVR2 büyütücü + karar notu
   promptlar/           # hazır prompt kütüphanesi + yazım rehberi
 ```
 
