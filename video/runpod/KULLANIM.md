@@ -42,8 +42,9 @@ seslendir --ses mert --text "Merhaba, bu benim sesim." --out outputs/ses.wav
 # 3) Dudak senkronu (LatentSync 1.6): konuşan yüz videosu + ses
 dudak outputs/yuz.mp4 outputs/ses.wav outputs/konusan.mp4
 
-# 4) Akıcılaştırma (RIFE): 16 fps -> 32 fps
+# 4) Akıcılaştırma (RIFE): 16 fps -> 32 fps, ya da --fps 60 ile tam 60 fps (kare atma/takılma yok)
 akicilastir --video outputs/video.mp4 --multi 2
+akicilastir --video outputs/video.mp4 --fps 60          # --model 4.25 | 4.26-heavy (varsayılan 4.26)
 
 # 5) YouTube Shorts (9:16, 1080x1920, otomatik Türkçe altyazı, en fazla 60 sn)
 shorts outputs/a.mp4 outputs/b.mp4 --baslik "Bunu biliyor muydun?"

@@ -1,33 +1,161 @@
 #!/usr/bin/env python3
-"""RIFE ile kare sayısını katlar (akıcı video). Örnek:
-  akicilastir --video outputs/x.mp4 --multi 2        # 16 fps -> 32 fps
-Ses varsa korunur."""
-import argparse, os, subprocess, sys, tempfile
+"""RIFE ile ara kare üretir (akıcı / sabit fps video). Ses varsa korunur.
+
+  akicilastir --video outputs/x.mp4 --fps 60          # 16 fps -> tam 60 fps (kare atma yok)
+  akicilastir --video outputs/x.mp4 --multi 2         # 16 fps -> 32 fps (eski kullanım)
+  akicilastir --video outputs/x.mp4 --fps 60 --model 4.25
+
+Nasıl çalışır:
+  * Her çıkış karesi j'nin zamanı j/hedef_fps'tir. Kaynakta denk geldiği nokta p = j*kaynak/hedef;
+    i = floor(p) ile i+1 arasında, t = p - i anında RIFE doğrudan o anı üretir. Böylece önce 64 fps
+    üretip 60'a düşürmek (düzensiz kare atma = mikro takılma) olmaz; kareler eşit aralıklıdır.
+  * Sahne kesmesinde (iki kare çok farklıysa) ara kare uydurulmaz, en yakın gerçek kare kullanılır.
+  * Kareler akış halinde işlenir (RAM'e tüm video yüklenmez), çıkış ffmpeg'e ham olarak borulanır
+    (ara mp4v sıkıştırma kaybı yok). GPU'da fp16 + kare çiftindeki tüm ara anlar tek seferde.
+"""
+import argparse, importlib.util, math, os, queue, subprocess, sys, threading, time
+from fractions import Fraction
 import cv2, numpy as np, torch
 from torch.nn import functional as F
-R = "/workspace/apps/Practical-RIFE"; sys.path.insert(0, R); sys.path.insert(0, R + "/train_log")
-from train_log.RIFE_HDv3 import Model
-p = argparse.ArgumentParser(); p.add_argument("--video", required=True); p.add_argument("--out", default=None)
-p.add_argument("--multi", type=int, default=2); p.add_argument("--scale", type=float, default=1.0)
-a = p.parse_args()
-out = a.out or os.path.splitext(a.video)[0] + f"_{a.multi}x.mp4"
-dev = torch.device("cuda"); torch.set_grad_enabled(False)
-m = Model(); m.load_model(R + "/train_log", -1); m.eval(); m.device()
-cap = cv2.VideoCapture(a.video); fps = cap.get(cv2.CAP_PROP_FPS); fr = []
-while True:
-    ok, f = cap.read()
-    if not ok: break
-    fr.append(f)
-h, w = fr[0].shape[:2]; ph, pw = ((h - 1) // 64 + 1) * 64, ((w - 1) // 64 + 1) * 64
-t = lambda x: F.pad(torch.from_numpy(x.transpose(2, 0, 1)).to(dev).float().unsqueeze(0) / 255., (0, pw - w, 0, ph - h))
-tmp = tempfile.mkdtemp(); raw = os.path.join(tmp, "v.mp4")
-vw = cv2.VideoWriter(raw, cv2.VideoWriter_fourcc(*"mp4v"), fps * a.multi, (w, h))
-for i in range(len(fr) - 1):
-    I0, I1 = t(fr[i]), t(fr[i + 1]); vw.write(fr[i])
-    for k in range(1, a.multi):
-        mid = m.inference(I0, I1, k / a.multi, a.scale)
-        vw.write((mid[0].clamp(0, 1) * 255.).byte().cpu().numpy().transpose(1, 2, 0)[:h, :w])
-vw.write(fr[-1]); vw.release()
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", a.video, "-map", "0:v", "-map", "1:a?",
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-c:a", "aac", "-shortest", out], check=True)
-print(f"[✓] {len(fr)} kare -> {fps*a.multi:.0f} fps: {out}")
+
+RIFE_REPO = os.environ.get("RIFE_REPO", "/workspace/apps/Practical-RIFE")
+MODEL_ROOT = os.environ.get("RIFE_MODELS", "/workspace/apps/rife_models")
+# 4.26 kurulumun ilk sürümünden beri Practical-RIFE/train_log altında; diğerleri rife_models/<ad>/
+MODELS = {"4.26": os.path.join(RIFE_REPO, "train_log"),
+          "4.25": os.path.join(MODEL_ROOT, "4.25"),
+          "4.26-heavy": os.path.join(MODEL_ROOT, "4.26-heavy")}
+VARSAYILAN_MODEL = "4.26"
+
+
+def model_yukle(ad_veya_yol, dev):
+    d = MODELS.get(ad_veya_yol, ad_veya_yol)
+    if not os.path.exists(os.path.join(d, "flownet.pkl")) and ad_veya_yol == VARSAYILAN_MODEL:
+        print(f"[!] {d} bulunamadı, 4.26'ya dönülüyor (kurulum.sh'yi tekrar çalıştırın)")
+        d = MODELS["4.26"]
+    if not os.path.exists(os.path.join(d, "flownet.pkl")):
+        sys.exit(f"[x] RIFE modeli yok: {d}")
+    sys.path.insert(0, RIFE_REPO)  # model/warplayer.py
+    spec = importlib.util.spec_from_file_location("ifnet_" + str(abs(hash(d))), os.path.join(d, "IFNet_HDv3.py"))
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    net = mod.IFNet()
+    sd = torch.load(os.path.join(d, "flownet.pkl"), map_location="cpu")
+    sd = {k.replace("module.", ""): v for k, v in sd.items()}
+    # Kontrol noktaları yalnızca eğitimde kullanılan "teacher.*" ve "caltime.*" ağırlıklarını da içerir; onlar atılır,
+    # geri kalanı strict=True ile yüklenir: yanlış/eksik ağırlık sessizce yarım yüklenmesin.
+    sd = {k: v for k, v in sd.items() if not k.startswith(("teacher.", "caltime."))}
+    try:
+        net.load_state_dict(sd, strict=True)
+    except RuntimeError as e:
+        sys.exit(f"[x] {d}/flownet.pkl bu IFNet_HDv3.py ile uyumsuz:\n{str(e)[:600]}")
+    return net.eval().to(dev), d
+
+
+def sahne_farki(a, b):
+    """Küçültülmüş gri karelerde ortalama mutlak fark (0-1)."""
+    ka = cv2.resize(cv2.cvtColor(a, cv2.COLOR_BGR2GRAY), (64, 36), interpolation=cv2.INTER_AREA)
+    kb = cv2.resize(cv2.cvtColor(b, cv2.COLOR_BGR2GRAY), (64, 36), interpolation=cv2.INTER_AREA)
+    return float(np.abs(ka.astype(np.float32) - kb.astype(np.float32)).mean() / 255.)
+
+
+def kare_okuyucu(yol, q):
+    cap = cv2.VideoCapture(yol)
+    while True:
+        ok, f = cap.read()
+        if not ok: break
+        q.put(f)
+    q.put(None)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--video", required=True); p.add_argument("--out", default=None)
+    p.add_argument("--fps", type=float, default=0, help="Hedef sabit fps (ör. 60). Verilirse --multi yok sayılır")
+    p.add_argument("--multi", type=int, default=2, help="Kaynak fps'i katlar (--fps verilmezse)")
+    p.add_argument("--model", default=VARSAYILAN_MODEL, help="4.26 (varsayılan) | 4.25 | 4.26-heavy | klasör yolu")
+    p.add_argument("--scale", type=float, default=0, help="Akış çözünürlüğü: 0=otomatik (4K'da 0.5), 0.5, 1.0")
+    p.add_argument("--sahne", type=float, default=0.2, help="Sahne kesmesi eşiği (0 kapatır)")
+    p.add_argument("--fp32", action="store_true", help="GPU'da fp16 yerine fp32 (daha yavaş, neredeyse aynı)")
+    p.add_argument("--crf", type=int, default=18); p.add_argument("--preset", default="medium")
+    p.add_argument("--ses", default=None, help="Sesin alınacağı dosya (varsayılan: --video)")
+    p.add_argument("--cpu", action="store_true", help="Test için CPU'da çalıştır")
+    a = p.parse_args()
+
+    dev = torch.device("cpu" if a.cpu or not torch.cuda.is_available() else "cuda")
+    torch.set_grad_enabled(False)
+    if dev.type == "cuda": torch.backends.cudnn.benchmark = True
+    half = dev.type == "cuda" and not a.fp32
+
+    cap = cv2.VideoCapture(a.video)
+    src = Fraction(cap.get(cv2.CAP_PROP_FPS)).limit_denominator(1001)
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)); h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    cap.release()
+    dst = Fraction(a.fps).limit_denominator(1001) if a.fps > 0 else src * a.multi
+    if a.out is None:
+        a.out = os.path.splitext(a.video)[0] + (f"_{float(dst):g}fps.mp4" if a.fps > 0 else f"_{a.multi}x.mp4")
+    scale = a.scale or (0.5 if w * h > 2560 * 1440 else 1.0)
+    m, mdir = model_yukle(a.model, dev)
+    al = max(64, int(64 / scale)); ph, pw = math.ceil(h / al) * al, math.ceil(w / al) * al
+    print(f"[i] {w}x{h} {float(src):g} fps -> {float(dst):g} fps | RIFE {a.model} "
+          f"scale={scale} {'fp16' if half else 'fp32'} {dev.type}")
+
+    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
+                           "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
+                           "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
+                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart", a.out],
+                          stdin=subprocess.PIPE)
+    wq = queue.Queue(maxsize=64)
+
+    def yazici():
+        while (x := wq.get()) is not None:
+            if isinstance(x, torch.Tensor):  # (B,3,H,W) GPU -> CPU burada; GPU beklemeden sıradaki çifte geçer
+                for im in x.permute(0, 2, 3, 1).cpu().numpy():
+                    ff.stdin.write(np.ascontiguousarray(im).tobytes())
+            else:
+                ff.stdin.write(x.tobytes())
+        ff.stdin.close()
+    wt = threading.Thread(target=yazici, daemon=True); wt.start()
+    rq = queue.Queue(maxsize=16)
+    threading.Thread(target=kare_okuyucu, args=(a.video, rq), daemon=True).start()
+
+    def tens(f):
+        x = torch.from_numpy(f).to(dev).permute(2, 0, 1).unsqueeze(0)
+        return F.pad(x.float() / 255., (0, pw - w, 0, ph - h))
+
+    t0 = time.time(); oran = src / dst  # çıkış karesi başına kaynak kare ilerlemesi
+    j = 0; i = 0; uretilen = 0; kesme = 0
+    f0 = rq.get(); f1 = rq.get(); I0 = None
+    toplam = math.ceil(n * dst / src) if n > 0 else None
+    sl = [16 / scale, 8 / scale, 4 / scale, 2 / scale, 1 / scale]
+    while f0 is not None:
+        # i ile i+1 arasına düşen çıkış kareleri: i <= j*oran < i+1  (t artan sırada)
+        ts = []
+        while j * oran < i + 1 and (toplam is None or j < toplam):
+            ts.append(float(j * oran - i)); j += 1
+        if f1 is None:  # son kare: süreyi kaynakla eşitlemek için tekrar
+            for _ in ts: wq.put(f0)
+            break
+        ara = [t for t in ts if t > 1e-6]
+        if len(ara) < len(ts): wq.put(f0)  # tam kaynak karesine denk gelen an
+        I1 = None
+        if ara:
+            if a.sahne > 0 and sahne_farki(f0, f1) > a.sahne:
+                kesme += 1
+                for t in ara: wq.put(f0 if t < 0.5 else f1)
+            else:
+                if I0 is None: I0 = tens(f0)
+                I1 = tens(f1)
+                x = torch.cat((I0, I1), 1).expand(len(ara), -1, -1, -1)
+                tt = torch.tensor(ara, device=dev).view(-1, 1, 1, 1)
+                with torch.autocast("cuda", dtype=torch.float16, enabled=half):  # grid_sample fp32 kalır
+                    out = m(x, tt, sl)[2][-1]
+                wq.put((out[:, :, :h, :w].clamp(0, 1) * 255.).round().byte())
+                uretilen += len(ara)
+        I0 = I1  # hesaplanmadıysa bir sonraki çiftte gerekirse hesaplanır
+        f0, f1 = f1, rq.get(); i += 1
+    wq.put(None); wt.join(); rc = ff.wait()
+    if rc != 0: sys.exit(f"[x] ffmpeg hata kodu {rc}")
+    print(f"[✓] {j} kare ({uretilen} ara kare, {kesme} sahne kesmesi) {float(dst):g} fps: {a.out}  ({time.time()-t0:.1f} sn)")
+
+
+if __name__ == "__main__":
+    main()
