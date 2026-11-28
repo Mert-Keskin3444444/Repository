@@ -12,7 +12,7 @@ echo "[i] Boş disk: $(df -h --output=avail $W | tail -1)  (gereken ~$( [[ $DIT 
 [ -d $R ] || git clone -q --depth 1 --branch $TAG https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler $R
 # Aynı video ortamına yalnızca eksik küçük paketler (torch/diffusers zaten var, ayrı ortam = ek ~6 GB)
 # Paylaşılan ortamdaki diffusers/peft sürümlerine DOKUNMA (Wan LoRA yüklemesi bunlara bağlı): yalnızca eksikleri kur
-VIRTUAL_ENV=$W/envs/video uv pip install -q --no-deps "omegaconf>=2.3.0" "rotary_embedding_torch>=0.5.3" einops psutil
+VIRTUAL_ENV=$W/envs/video uv pip install -q "omegaconf>=2.3.0" "rotary_embedding_torch>=0.5.3" einops psutil
 $W/envs/video/bin/python -c "import omegaconf, rotary_embedding_torch, einops, psutil, safetensors, peft" \
   || { echo "[!] SeedVR2 bağımlılıkları eksik; paylaşılan ortamı bozmamak için durduruldu."; exit 1; }
 mkdir -p $MD
