@@ -37,6 +37,8 @@ PORT = int(os.environ.get("STUDYO_PORT", "7860"))
 WAN_ID = MODELS["wan14b"]
 PY_VIDEO = os.path.join(ENVS, "video/bin/python") if os.path.exists(os.path.join(ENVS, "video/bin/python")) else sys.executable
 PY_TTS = os.path.join(ENVS, "tts/bin/python")
+SESLER = os.environ.get("SESLER_DIR", "/workspace/video/sesler")   # tts.py --kaydet buraya yazar
+HAZIR_SES = "Hazır ses (Chatterbox)"
 
 RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
        "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
@@ -163,13 +165,19 @@ def hd60(src, dst):
     sh([PY_VIDEO, os.path.join(VIDEO_DIR, "hd60.py"), "--video", src, "--out", dst])
 
 
-def seslendir(metin, dst, ref=None, dil="tr"):
+def kayitli_sesler():
+    return sorted(f[:-4] for f in os.listdir(SESLER) if f.endswith(".wav")) if os.path.isdir(SESLER) else []
+
+
+def seslendir(metin, dst, ref=None, dil="tr", ses_adi=None):
     if DEMO:
         sn = max(1.5, len(metin) / 14)            # ~14 harf/sn konuşma hızı
         return ffmpeg("-f", "lavfi", "-i", f"sine=frequency=330:duration={sn:.1f}", "-ar", "24000", dst)
     cmd = [PY_TTS, os.path.join(VIDEO_DIR, "tts.py"), "--text", metin, "--out", dst, "--lang", dil]
-    if ref:
+    if ref:                                         # yüklenen kayıt her zaman önceliklidir
         cmd += ["--ref", ref]
+    elif ses_adi and ses_adi != HAZIR_SES:          # kayıtlı kendi sesiniz (VoxCPM2)
+        cmd += ["--ses", ses_adi]
     sh(cmd)
 
 
@@ -186,7 +194,7 @@ def dudak(video, ses, dst):
 
 
 # ---------------------------------------------------------------- arayüz işlevleri
-def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, dudak_senkron, seed, adim,
+def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim,
          progress=gr.Progress()):
     prompt, negatif, seslendirme = (x or "" for x in (prompt, negatif, seslendirme))  # boş kutular None gelebilir
     if not prompt.strip():
@@ -208,7 +216,7 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, duda
     if seslendirme.strip():
         progress((i, n), desc="🗣️ Türkçe seslendirme hazırlanıyor...")
         ses = ad + ".wav"
-        seslendir(seslendirme.strip(), ses, ref_ses)
+        seslendir(seslendirme.strip(), ses, ref_ses, ses_adi=ses_adi)
         i += 1
         if dudak_senkron:
             # dudak senkronu orijinal (16 fps) video üzerinde daha iyi çalışır; büyütme sonra yapılır
@@ -237,7 +245,7 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, duda
     return final, final, bilgi, gecmis()
 
 
-def konusan_yuz(yuz_video, ses_dosyasi, metin, ref_ses, progress=gr.Progress()):
+def konusan_yuz(yuz_video, ses_dosyasi, metin, ref_ses, ses_adi, progress=gr.Progress()):
     if not yuz_video:
         raise gr.Error("Yüzün göründüğü bir video yükle.")
     metin = metin or ""
@@ -248,7 +256,7 @@ def konusan_yuz(yuz_video, ses_dosyasi, metin, ref_ses, progress=gr.Progress()):
     ses = ses_dosyasi
     if not ses:
         progress((0, 2), desc="🗣️ Seslendirme hazırlanıyor...")
-        ses = ad + ".wav"; seslendir(metin.strip(), ses, ref_ses)
+        ses = ad + ".wav"; seslendir(metin.strip(), ses, ref_ses, ses_adi=ses_adi)
     progress((1, 2), desc="👄 Dudak senkronu yapılıyor (LatentSync, birkaç dk)...")
     dst = ad + "_SON.mp4"
     dudak(yuz_video, ses, dst)
@@ -288,6 +296,8 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                                              placeholder="Boş bırakırsan video sessiz olur.")
                     ref_ses = gr.Audio(label="Kendi sesin (5-10 sn temiz kayıt, isteğe bağlı: ses klonlanır)",
                                        type="filepath", sources=["upload", "microphone"])
+                    ses_adi = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES,
+                                          label="Kayıtlı ses (eklemek için: seslendir --ref kayit.m4a --kaydet adiniz)")
                     dudak_senkron = gr.Checkbox(False, label="Videodaki kişinin dudaklarını sese uydur (yüz varsa)")
                 with gr.Accordion("⚙️ Gelişmiş", open=False):
                     negatif = gr.Textbox(label="İstenmeyenler (boş = otomatik)", lines=2)
@@ -309,6 +319,7 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                 metin = gr.Textbox(label="Söylenecek Türkçe metin", lines=3)
                 ref2 = gr.Audio(label="Kendi sesin (isteğe bağlı, klonlama)", type="filepath",
                                 sources=["upload", "microphone"])
+                ses_adi2 = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES, label="Kayıtlı ses")
                 btn2 = gr.Button("👄 Konuştur", variant="primary")
             with gr.Column():
                 video2 = gr.Video(label="Sonuç", autoplay=True)
@@ -318,9 +329,9 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
         gal = gr.Gallery(value=gecmis, label="Son videolar (tıkla, oynat, indir)", columns=3, height="auto")
         yenile = gr.Button("🔄 Yenile")
 
-    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, dudak_senkron, seed, adim],
+    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim],
               [video, indir, bilgi, gal])
-    btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2], [video2, bilgi2, gal])
+    btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2, ses_adi2], [video2, bilgi2, gal])
     yenile.click(gecmis, None, gal)
     gr.Timer(10).tick(durum, None, durum_md)
 

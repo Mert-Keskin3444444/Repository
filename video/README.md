@@ -41,8 +41,9 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 - `Video_Uretici.ipynb` — tek tık not defteri (Colab ve RunPod Jupyter).
 - `runpod_setup.sh` — RunPod: en güncel kodu `/workspace/video`'ya çeker, kurulum yoksa `runpod/kurulum.sh` ile kurar.
 - `promptlar/` — 22 hazır gerçekçi prompt + negatif setleri ve prompt yazma rehberi ([`promptlar/README.md`](promptlar/README.md)).
-- `runpod/` — pod araçları (seslendirme, dudak senkronu, RIFE, 1080p/60, YouTube Shorts çıktısı, web arayüzü).
+- `runpod/` — pod araçları (seslendirme, kendi sesinizle klonlama, dudak senkronu, RIFE, 1080p/60, YouTube Shorts çıktısı, web arayüzü).
 - `runpod/shorts.py` — Shorts/Reels/TikTok: 9:16 kırpma, çoklu klip birleştirme, Whisper ile otomatik altyazı, müzik.
+- `runpod/SES_KLONLAMA.md` — kendi sesinizle Türkçe seslendirme: kullanım ve model araştırması.
 - `requirements.txt` — gerekli Python paketleri.
 
 ## Ayarlar
