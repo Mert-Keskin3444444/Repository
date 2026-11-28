@@ -473,7 +473,8 @@ def main():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
     p.add_argument("--i2v-720p", dest="i2v_720p", action="store_true",
-                   help="Wan2.1-I2V için 720P ağırlığını kullan (~33 GB ek indirme; varsayılan 480P ağırlığı, çıktı yine 720p)")
+                   help="Wan2.1-I2V için 720P ağırlığını kullan (~33 GB bf16 ek indirme). Varsayılan ağırlık 480p'de eğitildi; "
+                        "720p çıktıda kalite kaybı olabilir, bu bayrak daha iyi sonuç verir")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE, yalnızca RunPod)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--image", default="", help="İlk kare görüntüsü (verilirse görüntüden video yapılır)")
