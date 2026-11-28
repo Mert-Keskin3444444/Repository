@@ -40,7 +40,7 @@ jobs:
           python - <<'PY'
           from gradio_client import Client
           c = Client("http://127.0.0.1:7860/")
-          r = c.predict("A red fox in snow", "", "480p dikey / Shorts (480x832)", 2, "Full HD 1080p · 60 fps (en iyi)",
+          r = c.predict("A red fox in snow", "", "480p dikey / Shorts (480x832)", 2, "1080p · 60 fps (büyütülmüş, ek süre)",
                         "Merhaba", None, "Hazır ses (Chatterbox)", False, 7, 4, api_name="/uret")
           print(r[0])
           PY

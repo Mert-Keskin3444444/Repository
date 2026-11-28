@@ -19,7 +19,9 @@ Sonra RunPod → pod → **Connect → HTTP Service [Port 7860]**. Giriş: kulla
 - **Konuşan yüz:** yüz videosu + ses dosyası ya da metin → dudakları sese uyan video.
 - **Geçmiş:** son 30 video; oynat, indir.
 
-Model ilk açılışta arkada bir kez yüklenir (~3-4 dk, sayfanın üstünde durum yazar); bu sırada gönderilen istek sıraya girer.
+Model ilk açılışta arkada bir kez yüklenir (sayfanın üstünde durum yazar); bu sırada gönderilen istek sıraya girer.
+Güvenlik ve tasarruf: arayüz şifresiz açılmaz (`STUDYO_SIFRE` yoksa durur); son işten 20 dk sonra pod kendini **Stop** eder (`STUDYO_BOSTA_DK=0` ile kapatılır, disk silinmez).
+Hızlı 4 adım modunda "İstenmeyenler" kutusu etkisizdir (guidance 1.0).
 Aynı anda tek video üretilir. GPU'suz bilgisayarda denemek için: `STUDYO_DEMO=1 python video/runpod/app.py` (sahte video, aynı akış).
 
 ## Komut satırı (Connect → Web Terminal veya Jupyter terminali)
