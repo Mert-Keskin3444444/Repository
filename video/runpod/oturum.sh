@@ -87,6 +87,12 @@ else
       -filter_complex "[0:v][1:v]hstack,select=eq(n\,90)" -frames:v 1 $TOPLA/ab_kare.jpg
 fi
 
+# 5b) 60 fps GPU doğrulaması (PR #21 testi: kare aralığı 1/60, 1920x1080, süre ±0.1 sn → son satır GPU60_OK)
+curl -fsSL -o /workspace/video/rife_60fps_gpu.sh \
+  https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/tests/rife_60fps_gpu.sh \
+  && adim rife60_gpu 8 4 env PY=$PY VIDEO_DIR=/workspace/video T=$TOPLA/rife60 bash /workspace/video/rife_60fps_gpu.sh ${KLIP:-} \
+  && not "60fps: $(tail -1 $LOG/oturum_rife60_gpu.log)" || not "60fps GPU testi başarısız/atlandı: $(tail -1 $LOG/oturum_rife60_gpu.log 2>/dev/null)"
+
 # 6) Son rapor (bf16 dahil), topla ve durdur
 adim bench_rapor_son 3 0 $PY /workspace/video/bench/rapor.py --temel temel
 cp $LOG/oturum_*.log $TOPLA/ 2>/dev/null; df -h /workspace >> $OZET
