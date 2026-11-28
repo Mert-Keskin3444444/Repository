@@ -28,8 +28,8 @@ Aynı anda tek video üretilir. GPU'suz bilgisayarda denemek için: `STUDYO_DEMO
 ```bash
 source /workspace/video/ortam.sh
 
-# 1) Metinden video (Wan2.1-14B, 480p, ~5 sn)
-video --prompt "A red fox running through a snowy forest at sunrise, cinematic" --resolution 480p
+# 1) Metinden video (Wan2.1-14B, 720p, ~5 sn)
+video --prompt "A red fox running through a snowy forest at sunrise, cinematic" --resolution 720p
 
 # 2) Türkçe seslendirme. Hazır ses:
 seslendir --text "Merhaba, bu bir deneme videosu." --out outputs/ses.wav

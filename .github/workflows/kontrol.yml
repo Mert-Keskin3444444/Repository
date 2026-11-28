@@ -35,8 +35,8 @@ jobs:
           grep -q "<video" /tmp/bench/rapor.html
       - name: Shorts duman testi (ffmpeg testsrc)
         run: |
-          ffmpeg -loglevel error -f lavfi -i testsrc2=size=832x480:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/a.mp4
-          ffmpeg -loglevel error -f lavfi -i testsrc2=size=832x480:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/b.mp4
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=720x1280:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/a.mp4
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=720x1280:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/b.mp4
           python video/runpod/shorts.py /tmp/a.mp4 /tmp/b.mp4 --altyazi-yok --baslik "Deneme" --out /tmp/short.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/short.mp4 | grep -q "1080,1920"
       - name: Video Stüdyosu deneme modu (GPU'suz uçtan uca)
@@ -48,7 +48,7 @@ jobs:
           python - <<'PY'
           from gradio_client import Client
           c = Client("http://127.0.0.1:7860/")
-          r = c.predict("A red fox in snow", "", "480p dikey / Shorts (480x832)", 2, "1080p · 60 fps (büyütülmüş, ek süre)",
+          r = c.predict("A red fox in snow", "", "720p dikey / Shorts (720x1280)", 2, "1080p · 60 fps (720p üretim + büyütme, ek süre)",
                         "Merhaba", None, "Hazır ses (Chatterbox)", False, 7, 4, api_name="/uret")
           print(r[0])
           PY

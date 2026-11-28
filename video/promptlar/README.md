@@ -71,15 +71,15 @@ Negatif promptun işe yaraması için normal moda (`--yavas`, 40–50 adım, CFG
 
 | Ayar | Öneri | Not |
 |---|---|---|
-| Çözünürlük | 480p deneme, 720p son çekim | 480p: 832×480, 720p: 1280×720. Dikey: 480×832 / 720×1280 |
+| Çözünürlük | 720p (en düşük), 1080p = 720p + büyütme | 720p: 1280×720, dikey 720×1280 |
 | Kare | 81 (≈5 sn @16 fps) | Daha uzunu kaliteyi düşürür. Uzun video = birkaç klip birleştir |
 | Adım | 50 (40 da iyi) | 30'un altı detay kaybettirir |
 | Guidance | 5.0 | 5–6: prompta daha sadık. 4–4.5: daha doğal hareket, daha az "yanık" renk |
-| flow_shift | 480p: 3.0, 720p: 5.0 | Kod bunu otomatik ayarlar |
+| flow_shift | 720p: 5.0 | Kod bunu otomatik ayarlar |
 | Seed | 3–4 farklı seed deneyin | En iyisini seçip aynı seed ile 720p'de tekrar üretin |
 | Akıcılık | RIFE ile 32 fps (`--akici`, RunPod sürümü) | 16 fps hafif takılır, ara kare ekleme Seedance hissine yaklaştırır |
 
-**Çalışma düzeni:** 480p + 4 seed ile hızlı tarama → en iyi seed'i 720p'de üret → RIFE ile 32 fps → gerekirse upscale.
+**Çalışma düzeni:** 720p + birkaç seed ile tarama → en iyi seed'i --resolution 1080p ile üret → RIFE ile 32 fps → gerekirse upscale.
 
 ### Wan2.2'ye geçilirse
 
@@ -113,7 +113,7 @@ Negatif promptun işe yaraması için normal moda (`--yavas`, 40–50 adım, CFG
   "prompt": "İngilizce, 60-120 kelimelik paragraf...",
   "negatif": "gercekci",
   "dikey": false,
-  "cozunurluk": "480p",
+  "cozunurluk": "720p",
   "not": ""
 }
 ```

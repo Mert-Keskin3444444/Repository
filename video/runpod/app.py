@@ -51,10 +51,9 @@ SESLER = os.environ.get("SESLER_DIR", "/workspace/video/sesler")   # tts.py --ka
 HAZIR_SES = "Hazır ses (Chatterbox)"
 HIZ = {x.strip() for x in os.environ.get("STUDYO_HIZ", "eski").split(",") if x.strip()}
 
-RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
-       "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
-KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (büyütülmüş, ek süre)",
-          "1080p · 60 fps · maksimum kalite (SeedVR2, en yavaş)"]
+RES = {"720p yatay (1280x720)": (1280, 720), "720p dikey / Shorts (720x1280)": (720, 1280)}  # en düşük 720p
+KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (720p üretim + büyütme, ek süre)",
+          "1080p · 60 fps · maksimum kalite (720p üretim + SeedVR2, en yavaş)"]
 
 ORNEKLER = [
     ["A red fox running through a snowy forest at sunrise, golden light, cinematic tracking shot, shallow depth of field"],
@@ -142,7 +141,7 @@ def durum():
     if DEMO:
         return "🧪 **Deneme modu** (GPU yok): gerçek model yerine renkli test videosu üretilir. Akış aynıdır."
     if _pipe is not None:
-        return "🟢 **Model hazır.** Bir video birkaç dakika ile ~10 dk arası sürebilir (ölçülen: 480p, 2 sn ≈ 10 dk)."
+        return "🟢 **Model hazır.** Bir video birkaç dakika ile ~10 dk arası sürebilir (720p, ölçüm bench ile yapılacak)."
     if _pipe_err:
         return f"🔴 **Model yüklenemedi:** `{_pipe_err}`"
     return "🟡 **Model yükleniyor** (yalnızca ilk açılışta, birkaç dakika). Bu arada istek gönderebilirsin; sıraya girer."
@@ -360,7 +359,7 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                                                 "a snowy forest at sunrise, cinematic tracking shot")
                 gr.Examples(ORNEKLER, inputs=[prompt], label="Örnek fikirler")
                 with gr.Row():
-                    cozunurluk = gr.Dropdown(list(RES), value="480p yatay (832x480)", label="Boyut")
+                    cozunurluk = gr.Dropdown(list(RES), value="720p yatay (1280x720)", label="Boyut")
                     kalite = gr.Dropdown(KALITE, value=KALITE[0], label="Kalite")
                 saniye = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
                 with gr.Accordion("🗣️ Seslendirme ve konuşma (isteğe bağlı)", open=False):

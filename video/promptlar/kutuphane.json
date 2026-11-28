@@ -16,7 +16,7 @@
       "prompt": "Cinematic wide shot, a young woman in a loose white linen dress walks barefoot along the wet sand of an empty beach at golden hour. The camera slowly tracks sideways alongside her at eye level. Gentle waves wash over her ankles, the hem of her dress and strands of her hair move in the sea breeze. Low warm sun behind her creates a soft rim light and long shadows on the sand. Shot on 35mm lens, shallow depth of field, subtle film grain, natural colors, realistic skin texture, calm and nostalgic atmosphere.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -26,7 +26,7 @@
       "prompt": "Night, a narrow city street after rain. A man in a dark wool coat walks toward the camera holding a black umbrella, his footsteps splashing in shallow puddles. The camera slowly dollies backward in front of him at chest height. Neon signs in red and teal reflect on the wet asphalt, raindrops fall through the light of a street lamp, light steam rises from a drain. Anamorphic lens, shallow depth of field, soft bokeh lights in the background, moody cinematic color grading, realistic reflections, film grain.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -36,7 +36,7 @@
       "prompt": "Aerial drone shot, the camera glides slowly forward over a pine forest covered in morning fog, then rises to reveal a mountain range with snowy peaks under a pale blue sky. Soft sunrise light breaks through the clouds, rays of light cut through the mist, treetops sway slightly in the wind. Wide-angle lens, crisp natural detail, realistic atmospheric haze, documentary nature film style, serene and epic mood.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -46,7 +46,7 @@
       "prompt": "Extreme close-up macro shot, dark espresso pours in a thin stream into a white ceramic cup on a wooden table, creating swirling crema and tiny bubbles. Fixed camera, very shallow depth of field. Warm morning window light from the left, soft steam rising from the cup, background blurred into creamy bokeh. Commercial product cinematography, rich brown tones, highly detailed liquid physics, realistic textures.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -56,7 +56,7 @@
       "prompt": "Low-angle tracking shot, a black sports car drives fast along an empty coastal highway at night. The camera follows from behind and slightly to the side, matching its speed. Red tail lights leave streaks, street lights pass overhead rhythmically, reflections slide across the glossy car body, the sea is visible as a dark band beside the road. 24mm lens, motion blur on the road surface, cinematic color grading with deep blacks and warm highlights, realistic car commercial.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -66,7 +66,7 @@
       "prompt": "Medium shot, a campfire burns in a forest clearing at dusk, sparks drift up into the dark blue sky. Two friends in knit sweaters sit on a log, one adds a small branch to the fire while the other laughs and warms her hands. The camera slowly pushes in toward the fire. Flickering warm firelight on their faces, cool blue ambient light in the background trees. Handheld documentary feel, 50mm lens, shallow depth of field, natural skin tones, film grain.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -76,7 +76,7 @@
       "prompt": "Documentary style, handheld medium shot, an old fruit seller with a grey beard and a flat cap arranges fresh oranges and pomegranates on his wooden market stall in the morning. He looks up and smiles at a customer off camera. Busy market blurred in the background, soft overcast daylight, natural colors. Shot on a 50mm lens, realistic skin with wrinkles and pores, slight camera shake, authentic street photography look, no text.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -86,7 +86,7 @@
       "prompt": "Close-up shot, hands of a woman chop fresh green onions on a wooden cutting board with a chef's knife, then sweep them into a sizzling pan with olive oil. Steam and small oil splashes rise from the pan. Fixed camera at a slight overhead angle. Warm kitchen light from a window, realistic textures of vegetables and steel, natural motion, home cooking video style, shallow depth of field.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": "Eller riskli bölgedir; hareketi basit tutun, birkaç seed deneyin."
     },
     {
@@ -96,7 +96,7 @@
       "prompt": "A golden retriever runs joyfully across a sunny green park toward the camera, ears flapping, tongue out, then slows down and sits in front of the lens. The camera is low to the ground and slightly tracks backward. Bright afternoon sunlight, individual blades of grass and fur strands visible, background trees softly blurred. Realistic animal motion, natural colors, 4K documentary footage look.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -106,7 +106,7 @@
       "prompt": "Wide shot, powerful ocean waves crash against dark volcanic rocks on a rugged coastline, white foam and spray explode into the air and slowly fall back. Fixed camera on a tripod. Overcast sky, cool blue-grey tones, mist hanging over the water. Realistic water physics, high detail, nature documentary cinematography, natural light.",
       "negatif": "gercekci",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -116,7 +116,7 @@
       "prompt": "Medium close-up, a young man with curly hair sits by the window of a moving subway train reading a paperback book. He turns a page and briefly glances out the window as tunnel lights pass by and flicker across his face. Slight natural train vibration, fluorescent interior light mixed with passing orange lights. 35mm lens, shallow depth of field, realistic skin texture, candid documentary style.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -126,7 +126,7 @@
       "prompt": "Close-up portrait, a woman in her thirties with shoulder-length brown hair and light freckles looks directly into the camera and speaks calmly, with subtle natural facial expressions, small head movements and occasional blinking. Fixed camera at eye level. Soft key light from a large window on the left, gentle fill light, plain warm grey background slightly out of focus. 85mm lens, shallow depth of field, realistic skin texture with pores, natural makeup, interview video look.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": "Dudak senkronu için iyi bir temel kare; sonra lipsync ile seslendirin."
     },
     {
@@ -136,7 +136,7 @@
       "prompt": "Medium shot, an elderly fisherman with a weathered face, white stubble and a knitted navy beanie sits on a wooden boat at a small harbor, slowly coiling a wet rope while looking at the sea. The camera slowly orbits a little to the right around him. Early morning soft light, calm water reflections, seagulls in the distant background. Realistic deep wrinkles, detailed textures of rope and wool, documentary portrait style, muted natural colors.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -146,7 +146,7 @@
       "prompt": "Tracking shot from the side, a female athlete in black running gear jogs along a riverside path at sunrise, her ponytail swinging with each step, breath visible in the cold air. The camera moves parallel to her at the same speed. Golden backlight, long shadows, city skyline blurred in the background. Realistic body motion and muscle movement, sports commercial cinematography, 50mm lens, shallow depth of field.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -156,7 +156,7 @@
       "prompt": "Close-up, a little girl with braided hair blows soap bubbles in a sunny garden, the bubbles float toward the camera with rainbow reflections on their surface. She laughs and reaches out to pop one. Fixed camera, slight slow motion feel. Soft afternoon backlight, green foliage blurred in the background. Natural expressions, realistic skin and hair, warm and joyful family video look.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -166,7 +166,7 @@
       "prompt": "Medium shot, a man in his forties wearing a navy suit stands by a floor-to-ceiling office window at dusk, holding a coffee cup, then turns his head toward the camera with a thoughtful expression. The camera slowly pushes in. City lights begin to glow outside, cool blue ambient light mixed with warm interior lamps on his face. 50mm lens, shallow depth of field, cinematic corporate look, realistic skin texture.",
       "negatif": "karakter",
       "dikey": false,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -176,7 +176,7 @@
       "prompt": "Vertical video, first-person POV handheld shot walking through a crowded Istanbul-style old street market in the afternoon, colorful lanterns hanging above, spice stalls on both sides, people passing by naturally. The camera moves forward with natural walking sway. Warm sunlight filtering through, vivid but realistic colors, sharp foreground details, authentic travel vlog look.",
       "negatif": "dikey",
       "dikey": true,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -186,7 +186,7 @@
       "prompt": "Vertical video, a sleek matte black wireless earbud case opens slowly on a reflective dark surface, the earbuds rise slightly and rotate. The camera slowly orbits around the product. Dramatic studio lighting with a soft top light and a thin blue rim light, subtle floating dust particles, deep black background. Premium tech commercial, crisp details, realistic reflections, shallow depth of field.",
       "negatif": "dikey",
       "dikey": true,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -196,7 +196,7 @@
       "prompt": "Vertical video, extreme close-up, a hand lifts a slice of hot pizza from the tray, melted mozzarella stretches in long strings, steam rising. Fixed camera, slightly low angle. Warm restaurant light, crispy crust texture, glistening oil, background softly blurred. Mouth-watering food commercial style, realistic textures, rich colors.",
       "negatif": "dikey",
       "dikey": true,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     },
     {
@@ -206,7 +206,7 @@
       "prompt": "Vertical video, full shot, a young man in a white t-shirt and baggy jeans dances energetically on a city rooftop at sunset, smooth hip-hop moves with arm waves and footwork. Fixed camera at waist height. Warm orange sky behind him, city buildings in the background, his shadow on the concrete. Realistic body motion, natural lighting, social media dance video look, sharp focus on the dancer.",
       "negatif": "dikey",
       "dikey": true,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": "Hızlı dans en zor hareket türüdür; bozulursa hareketi sadeleştirin (\"slow groove\")."
     },
     {
@@ -216,7 +216,7 @@
       "prompt": "Vertical video, medium close-up, a young woman with long dark hair sits in a cozy bedroom and talks enthusiastically to the camera like a vlogger, gesturing with one hand and smiling. Fixed camera at eye level as if on a phone tripod. Soft ring light reflecting in her eyes, warm fairy lights blurred in the background. Realistic skin texture, natural expressions, authentic smartphone vlog look.",
       "negatif": "dikey",
       "dikey": true,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": "Sonra TTS + lipsync ile seslendirin (runpod/lipsync.sh)."
     },
     {
@@ -226,7 +226,7 @@
       "prompt": "Vertical video, a lone hiker in a red jacket stands on a rocky mountain ridge, seen from behind, as low clouds flow quickly through the valley below. Fixed camera, wide shot. Dramatic soft morning light, layered mountains fading into haze. Epic but realistic, natural colors, high detail, calm and inspiring mood.",
       "negatif": "dikey",
       "dikey": true,
-      "cozunurluk": "480p",
+      "cozunurluk": "720p",
       "not": ""
     }
   ]

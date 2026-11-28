@@ -54,7 +54,8 @@ WAN14B_YEREL = os.environ.get("WAN14B_YEREL", "/workspace/models/Wan2.1-T2V-14B-
 if os.path.exists(os.path.join(WAN14B_YEREL, "transformer", "config.json")):
     MODELS["wan14b"] = WAN14B_YEREL
 
-# Dönüştürücü ağırlıkları: (HF deposu, dosya). 480p/720p ayrımı yalnızca Wan2.1-I2V'de var.
+# Dönüştürücü ağırlıkları: (HF deposu, dosya). Wan2.1-I2V: çıktı her zaman 720p; 720p ağırlığı (~33 GB indirme)
+# yalnızca --i2v-720p ile açılır, varsayılan diskteki 480P ağırlığıdır.
 WEIGHTS = {
     "wan14b-i2v": {
         "480p": ("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/diffusion_models/wan2.1_i2v_480p_14B_bf16.safetensors"),
@@ -168,7 +169,7 @@ def build_wan_pipe(model_key, args, dtype):
             **common,
             image_encoder=CLIPVisionModel.from_pretrained(repo, subfolder="image_encoder", torch_dtype=torch.float32),
             image_processor=CLIPImageProcessor.from_pretrained(repo, subfolder="image_processor"),
-            transformer=load_transformer(model_key, args.resolution, args, dtype),
+            transformer=load_transformer(model_key, "720p" if args.i2v_720p else "480p", args, dtype),
         )
     # Wan2.2 A14B: yüksek gürültü uzmanı (kompozisyon) + düşük gürültü uzmanı (detay)
     experts = dict(
@@ -223,10 +224,10 @@ def apply_speedups(pipe, args):
 
 
 def i2v_size(image, resolution, mod=16):
-    """Görüntünün en-boy oranını koruyarak 480p/720p alanına sığan, 16'nın katı boyut."""
+    """Görüntünün en-boy oranını koruyarak 720p alanına sığan, 16'nın katı boyut."""
     import math
 
-    area = 1280 * 720 if resolution == "720p" else 832 * 480
+    area = 1280 * 720  # 480p kaldırıldı; 1080p = 720p üretim + büyütme
     aspect = image.height / image.width
     h = round(math.sqrt(area * aspect)) // mod * mod
     w = round(math.sqrt(area / aspect)) // mod * mod
@@ -310,11 +311,11 @@ def run_wan(model_key, args, image=None):
         width, height = i2v_size(image, args.resolution)
         image = image.convert("RGB").resize((width, height))
     else:
-        width, height = (1280, 720) if args.resolution == "720p" else (832, 480)
+        width, height = 1280, 720  # 1080p de 720p üretilir, sonra hd60.py ile büyütülür
         if args.dikey:
             width, height = height, width
-    # flow_shift: 720p için 5.0, 480p için 3.0 önerilir
-    shift = 5.0 if (fast or args.resolution == "720p") else 3.0
+    # flow_shift: 720p için 5.0 önerilir
+    shift = 5.0
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
     hizlandir.karo_ayarla(pipe, width, height, {"acik": True, "kapali": False}.get(args.karo))
 
@@ -391,7 +392,7 @@ def sablon_uygula(args):
     if not args.negative:
         args.negative = kut["negatifler"][args.negatif_turu or s["negatif"]]
     if args.resolution is None:
-        args.resolution = s.get("cozunurluk", "480p")
+        args.resolution = s.get("cozunurluk", "720p")
     if s.get("dikey"):
         args.dikey = True
     print(f"[i] Şablon: {s['id']} — {s['baslik']}")
@@ -412,6 +413,9 @@ def uret_ve_kaydet(model_key, args):
         frames, fps = run_wan(model_key, args, image)
     else:
         frames, fps = run_cogvideox(args)
+        # CogVideoX-2B yerel 720x480 üretir; en düşük çözünürlük 720p olduğu için 720 yüksekliğe büyütülür
+        from PIL import Image as _I
+        frames = [f.resize((round(f.width * 720 / f.height) // 2 * 2, 720), _I.LANCZOS) for f in frames]
 
     from diffusers.utils import export_to_video
 
@@ -443,12 +447,15 @@ def main():
     p.add_argument("--liste", action="store_true", help="Hazır şablonları listele ve çık")
     p.add_argument("--negative", default="", help="İstenmeyen şeyler (boş = varsayılan)")
     p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
-    p.add_argument("--resolution", default=None, choices=["480p", "720p"], help="Sadece Wan için (varsayılan 480p)")
+    p.add_argument("--resolution", default=None, choices=["720p", "1080p"],
+                   help="720p (varsayılan) ya da 1080p (720p üretim + Real-ESRGAN büyütme ve 60 fps, --hd60 ile aynı)")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = modelin varsayılanı)")
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = varsayılan: hızlı modda 4, normalde 50)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
+    p.add_argument("--i2v-720p", dest="i2v_720p", action="store_true",
+                   help="Wan2.1-I2V için 720P ağırlığını kullan (~33 GB ek indirme; varsayılan 480P ağırlığı, çıktı yine 720p)")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE, yalnızca RunPod)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--image", default="", help="İlk kare görüntüsü (verilirse görüntüden video yapılır)")
@@ -488,7 +495,9 @@ def main():
         if args.ek:
             args.prompt = f"{args.prompt} {args.ek}".strip()
     if args.resolution is None:
-        args.resolution = "480p"
+        args.resolution = "720p"
+    if args.resolution == "1080p":
+        args.hd60 = True  # 1080p = 720p üretim + büyütme (dürüst etiket)
     toplu = []
     if args.toplu:
         with open(args.toplu, encoding="utf-8") as f:
@@ -514,8 +523,6 @@ def main():
     print(f"[i] GPU: {name} ({vram_gb():.0f} GB) -> model: {model_key}")
     if model_key == "wan14b" and vram_gb() < 20:
         print("[!] Uyarı: Wan2.1-14B için en az 24 GB VRAM önerilir; bellek hatası alabilirsiniz.")
-    if model_key == "wan14b" and args.resolution == "480p" and vram_gb() >= 40:
-        print("[i] İpucu: Bu kartta --resolution 720p de çalışır (daha yavaş, daha net).")
 
     if toplu:
         if not model_key.startswith("wan") or args.ilk_kare:
