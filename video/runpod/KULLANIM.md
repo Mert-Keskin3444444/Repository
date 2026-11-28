@@ -50,7 +50,7 @@ shorts outputs/a.mp4 outputs/b.mp4 --baslik "Bunu biliyor muydun?"
 #    seslendirme + müzik + 1080p60 tek seferde:
 shorts outputs/a.mp4 --seslendir "Bugün size ilginç bir bilgi anlatacağım." --muzik muzik.mp3 --hd
 
-# 1080p + 60 fps: hd60 (Real-ESRGAN, hızlı) ya da hd60s (SeedVR2, titreşimsiz; önce bir kez: bash seedvr2_kurulum.sh, bkz. SEEDVR2.md)
+# 1080p + 60 fps: hd60 (Real-ESRGAN, hızlı) ya da hd60s (SeedVR2, maksimum kalite, en yavaş; önce bir kez: bash seedvr2_kurulum.sh, bkz. SEEDVR2.md)
 hd60s --video outputs/video.mp4
 
 # Hızlı/hafif yedek model: CogVideoX-2B
@@ -88,3 +88,15 @@ hedefi olan -14 LUFS'a ayarlanır. Pod dışında da çalışır: `pip install f
 Kurulumu yeniden yapmak gerekirse: `bash /workspace/video/kurulum.sh` (eksikleri tamamlar).
 
 Daha hızlı model yükleme (isteğe bağlı, bir kez): `python bf16_donustur.py` ardından `python bf16_donustur.py --tasi`. Wan2.1-14B 76 GB → 39 GB bf16 kopyaya (`/workspace/models/Wan2.1-T2V-14B-bf16`) çevrilir; `generate.py` ve arayüz bu kopyayı varsa kendiliğinden kullanır.
+
+## Hız ayarları (aynı A40, donanım yükseltmeden)
+| Komut | Ne yapar |
+|---|---|
+| `video --turbo --prompt "..."` | Model GPU'da kalır (CPU offload yok), SageAttention, bf16 VAE |
+| `video --turbo --derle ...` | + torch.compile (ilk video uzun sürer, sonrakiler hızlı; önbellek diskte kalır) |
+| `video --turbo --vae hizli ...` | Önizleme: VAE çözme saniyenin altında, kalite biraz düşer |
+| `video --turbo --toplu liste.txt` | Her satır bir video, model **bir kez** yüklenir |
+| `bash /workspace/video/hiz_kurulum.sh` | SageAttention 2'yi bir kez derler (Ampere için asıl hızlı sürüm) |
+
+Arayüzde açmak için: `STUDYO_HIZ=turbo arayuz` (varsayılan: eski davranış, ölçümler gelene kadar).
+Kazançlar şimdilik tahmindir; kesin sayılar kıyaslama (benchmark) sonuçlarından gelecek.
