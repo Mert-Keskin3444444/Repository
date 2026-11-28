@@ -86,3 +86,15 @@ hedefi olan -14 LUFS'a ayarlanır. Pod dışında da çalışır: `pip install f
 Kurulumu yeniden yapmak gerekirse: `bash /workspace/video/kurulum.sh` (eksikleri tamamlar; yerel bf16 Wan varsa yeniden indirmez). Ağır isteğe bağlı parçalar yalnızca açık komutla kurulur: ses klonlama `bash ses_kurulum.sh` (~10 GB, ya da `KURULUM_SES=1`), SeedVR2 `bash seedvr2_kurulum.sh` (~7.4 GB), CogVideoX-2B `KURULUM_COG=1` (~10 GB, yalnızca Colab yedeği). `guncelle` yalnızca kodu çeker.
 
 Daha hızlı model yükleme (isteğe bağlı, bir kez): `python bf16_donustur.py` ardından `python bf16_donustur.py --tasi`. Wan2.1-14B 76 GB → 39 GB bf16 kopyaya (`/workspace/models/Wan2.1-T2V-14B-bf16`) çevrilir; `generate.py` ve arayüz bu kopyayı varsa kendiliğinden kullanır.
+
+## Hız ayarları (aynı A40, donanım yükseltmeden)
+| Komut | Ne yapar |
+|---|---|
+| `video --turbo --prompt "..."` | Model GPU'da kalır (CPU offload yok), SageAttention, bf16 VAE |
+| `video --turbo --derle ...` | + torch.compile (ilk video uzun sürer, sonrakiler hızlı; önbellek diskte kalır) |
+| `video --turbo --vae hizli ...` | Önizleme: VAE çözme saniyenin altında, kalite biraz düşer |
+| `video --turbo --toplu liste.txt` | Her satır bir video, model **bir kez** yüklenir |
+| `bash /workspace/video/hiz_kurulum.sh` | SageAttention 2'yi bir kez derler (Ampere için asıl hızlı sürüm) |
+
+Arayüzde açmak için: `STUDYO_HIZ=turbo arayuz` (varsayılan: eski davranış, ölçümler gelene kadar).
+Kazançlar şimdilik tahmindir; kesin sayılar kıyaslama (benchmark) sonuçlarından gelecek.
