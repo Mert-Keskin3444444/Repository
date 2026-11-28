@@ -14,7 +14,7 @@ source /workspace/video/ortam.sh && arayuz     # ya da: bash /workspace/video/ar
 Sonra RunPod → pod → **Connect → HTTP Service [Port 7860]**. Giriş: kullanıcı adı `mert`, şifre komutun çıktısında
 (ilk açılışta rastgele üretilir, `/workspace/video/.arayuz_sifre` dosyasında durur).
 
-- **Yazıdan video:** açıklamayı yaz, boyutu (yatay / dikey Shorts) ve kaliteyi (16 fps, 32 fps, 1080p 60 fps) seç, **Video üret**.
+- **Yazıdan video:** açıklamayı yaz (Türkçe kısa fikir yazıp **✨ Fikrimi geliştir**'e basarsan ayrıntılı İngilizce prompta çevrilir), boyutu (yatay / dikey Shorts) ve kaliteyi (16 fps, 32 fps, 1080p 60 fps) seç, **Video üret**.
   İsteğe bağlı: Türkçe seslendirme metni, kendi ses kaydın (ses klonlama), dudak senkronu.
 - **Konuşan yüz:** yüz videosu + ses dosyası ya da metin → dudakları sese uyan video.
 - **Geçmiş:** son 30 video; oynat, indir.
@@ -30,6 +30,8 @@ source /workspace/video/ortam.sh
 
 # 1) Metinden video (Wan2.1-14B, 720p, ~5 sn)
 video --prompt "A red fox running through a snowy forest at sunrise, cinematic" --resolution 720p
+#    Türkçe kısa fikirden otomatik ayrıntılı prompt (CPU'da, VRAM kullanmaz)
+video --gelistir --prompt "karda koşan kırmızı tilki"
 
 # 2) Türkçe seslendirme. Hazır ses:
 seslendir --text "Merhaba, bu bir deneme videosu." --out outputs/ses.wav

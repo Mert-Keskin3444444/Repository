@@ -26,6 +26,9 @@ else
 fi
 # CogVideoX-2B (~10 GB) yalnızca Colab yedeği; pod'da disk için varsayılan olarak indirilmez
 [ "${KURULUM_COG:-0}" = 1 ] && $HF download THUDM/CogVideoX-2b > $L/dl_cog.log 2>&1 &
+# Prompt geliştirici (prompt_gelistir.py): Türkçe -> İngilizce çeviri, ~300 MB, CPU'da çalışır
+$HF download Helsinki-NLP/opus-mt-tr-en config.json pytorch_model.bin source.spm target.spm vocab.json \
+  tokenizer_config.json generation_config.json > $L/dl_ceviri.log 2>&1 &
 
 step "3) RIFE (kare ara doldurma)"
 [ -d $W/apps/Practical-RIFE ] || git clone -q https://github.com/hzwer/Practical-RIFE $W/apps/Practical-RIFE
@@ -53,5 +56,16 @@ fi
 
 step "6) İndirmelerin bitmesi bekleniyor"
 wait
+# torch < 2.6 ile transformers .bin yüklemeyi reddeder: çeviri modelini bir kez safetensors'a çevir
+/workspace/envs/video/bin/python - <<'PY' || true
+import glob, os, torch
+from safetensors.torch import save_file
+for b in glob.glob("/workspace/hf/hub/models--Helsinki-NLP--opus-mt-tr-en/snapshots/*/pytorch_model.bin"):
+    out = os.path.join(os.path.dirname(b), "model.safetensors")
+    if not os.path.exists(out):
+        sd = torch.load(b, map_location="cpu", weights_only=True)
+        save_file({k: v.clone().contiguous() for k, v in sd.items()}, out, metadata={"format": "pt"})
+        print("[i] Çeviri modeli safetensors'a çevrildi")
+PY
 du -sh $HF_HOME $W/envs/* $W/apps/* 2>/dev/null
 echo "KURULUM_BITTI"
