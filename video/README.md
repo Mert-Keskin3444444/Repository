@@ -32,11 +32,15 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
      ```
 4. İşiniz bitince pod'u **Stop/Terminate** edin, yoksa saatlik ücret işlemeye devam eder.
 
+> Pod zaten kuruluysa tüm komutlar (seslendirme, dudak senkronu, 1080p/60 fps, web arayüzü) için
+> [`runpod/KULLANIM.md`](runpod/KULLANIM.md) dosyasına bakın. Kodu güncellemek: `guncelle`.
+
 ## Dosyalar
 
 - `generate.py` — asıl üretim kodu (komut satırı: `python generate.py --prompt "..."`).
 - `Video_Uretici.ipynb` — tek tık not defteri (Colab ve RunPod Jupyter).
-- `runpod_setup.sh` — RunPod terminali için tek komut kurulum.
+- `runpod_setup.sh` — RunPod: en güncel kodu `/workspace/video`'ya çeker, kurulum yoksa `runpod/kurulum.sh` ile kurar.
+- `runpod/` — pod araçları (seslendirme, dudak senkronu, RIFE, 1080p/60, web arayüzü).
 - `requirements.txt` — gerekli Python paketleri.
 
 ## Ayarlar
@@ -46,7 +50,9 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 | `--model auto/wan14b/wan1.3b/cogvideox2b` | Model seçimi (auto = GPU'ya göre) |
 | `--resolution 480p/720p` | Wan için çözünürlük (720p için 40 GB+ önerilir) |
 | `--frames` | Kare sayısı. Wan: 81 = ~5 sn (16 fps). CogVideoX: en fazla 49 = ~6 sn (8 fps) |
-| `--steps` | Adım sayısı. Az = hızlı ama düşük kalite (varsayılan 50) |
+| `--steps` | Adım sayısı. Varsayılan 50; RunPod'da hızlı LoRA varsa 4 |
+| `--yavas` | Hızlı 4 adım modunu kapatır |
+| `--akici` | Bitince RIFE ile 32 fps'e akıcılaştırır (yalnızca RunPod) |
 | `--seed` | Aynı seed + aynı prompt = aynı video |
 
 İpucu: Promptu İngilizce, detaylı yazın (özne, hareket, ortam, ışık, kamera hareketi).

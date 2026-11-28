@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Tüm video sistemini /workspace (kalıcı ağ diski) üzerine kurar. Tekrar çalıştırmak güvenlidir.
+set -uo pipefail
+export HF_HOME=/workspace/hf HF_HUB_ENABLE_HF_TRANSFER=1 UV_CACHE_DIR=/root/.cache/uv UV_LINK_MODE=copy UV_PYTHON_INSTALL_DIR=/workspace/uv-python
+W=/workspace; L=$W/logs; mkdir -p $W/envs $W/apps $W/video/outputs $L
+step(){ echo; echo "=== $1 ($(date +%T))"; }
+
+step "1) Video ortamı (Wan2.1 / CogVideoX / RIFE)"
+[ -x $W/envs/video/bin/python ] || uv venv --system-site-packages -p /usr/bin/python3 $W/envs/video
+VIRTUAL_ENV=$W/envs/video uv pip install torchvision torchaudio "diffusers>=0.33.0" "transformers>=4.49.0,<5" "accelerate>=1.1.0" \
+  sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft gradio spandrel
+HF=$W/envs/video/bin/hf
+mkdir -p $W/loras && $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras > $L/dl_lora.log 2>&1
+[ -f $W/loras/RealESRGAN_x2plus.pth ] || curl -fsSL -o $W/loras/RealESRGAN_x2plus.pth \
+  https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth  # hd60.py (1080p büyütme)
+
+step "2) Model indirme: Wan2.1-T2V-14B (~80 GB) ve CogVideoX-2B (~10 GB)"
+$HF download Wan-AI/Wan2.1-T2V-14B-Diffusers > $L/dl_wan.log 2>&1 &
+$HF download THUDM/CogVideoX-2b > $L/dl_cog.log 2>&1 &
+
+step "3) RIFE (kare ara doldurma)"
+[ -d $W/apps/Practical-RIFE ] || git clone -q https://github.com/hzwer/Practical-RIFE $W/apps/Practical-RIFE
+$HF download lopi999/rife_v4.26 flownet.pkl IFNet_HDv3.py RIFE_HDv3.py refine.py --local-dir $W/apps/Practical-RIFE/train_log > $L/dl_rife.log 2>&1
+
+step "4) LatentSync 1.6 (dudak senkronu)"
+[ -d $W/apps/LatentSync ] || git clone -q https://github.com/bytedance/LatentSync $W/apps/LatentSync
+[ -x $W/envs/latentsync/bin/python ] || uv venv -p 3.10 $W/envs/latentsync
+VIRTUAL_ENV=$W/envs/latentsync uv pip install --index-strategy unsafe-best-match -r $W/apps/LatentSync/requirements.txt
+$HF download ByteDance/LatentSync-1.6 whisper/tiny.pt latentsync_unet.pt --local-dir $W/apps/LatentSync/checkpoints > $L/dl_ls.log 2>&1
+$HF download stabilityai/sd-vae-ft-mse config.json diffusion_pytorch_model.safetensors >> $L/dl_ls.log 2>&1
+
+step "5) Chatterbox TTS (çok dilli, Türkçe dahil)"
+[ -x $W/envs/tts/bin/python ] || uv venv -p 3.11 $W/envs/tts
+VIRTUAL_ENV=$W/envs/tts uv pip install chatterbox-tts "setuptools<81"
+$W/envs/tts/bin/python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as M; M.from_pretrained(device='cpu'); print('chatterbox ok')"
+
+step "6) İndirmelerin bitmesi bekleniyor"
+wait
+du -sh $HF_HOME $W/envs/* $W/apps/* 2>/dev/null
+echo "KURULUM_BITTI"
