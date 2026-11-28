@@ -40,7 +40,13 @@ def model_yukle(ad_veya_yol, dev):
     net = mod.IFNet()
     sd = torch.load(os.path.join(d, "flownet.pkl"), map_location="cpu")
     sd = {k.replace("module.", ""): v for k, v in sd.items()}
-    net.load_state_dict(sd, strict=False)
+    # Kontrol noktaları yalnızca eğitimde kullanılan "teacher.*" ve "caltime.*" ağırlıklarını da içerir; onlar atılır,
+    # geri kalanı strict=True ile yüklenir: yanlış/eksik ağırlık sessizce yarım yüklenmesin.
+    sd = {k: v for k, v in sd.items() if not k.startswith(("teacher.", "caltime."))}
+    try:
+        net.load_state_dict(sd, strict=True)
+    except RuntimeError as e:
+        sys.exit(f"[x] {d}/flownet.pkl bu IFNet_HDv3.py ile uyumsuz:\n{str(e)[:600]}")
     return net.eval().to(dev), d
 
 
