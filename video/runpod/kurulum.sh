@@ -34,6 +34,9 @@ step "5) Chatterbox TTS (çok dilli, Türkçe dahil)"
 VIRTUAL_ENV=$W/envs/tts uv pip install chatterbox-tts "setuptools<81"
 $W/envs/tts/bin/python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as M; M.from_pretrained(device='cpu'); print('chatterbox ok')"
 
+step "5b) Ses klonlama: VoxCPM2 + Trendyol-TTS (kendi sesinizle Türkçe)"
+bash $W/video/ses_kurulum.sh > $L/ses_kurulum.log 2>&1 || echo "[!] Ses klonlama kurulamadı, ayrıntı: $L/ses_kurulum.log"
+
 step "6) İndirmelerin bitmesi bekleniyor"
 wait
 du -sh $HF_HOME $W/envs/* $W/apps/* 2>/dev/null
