@@ -16,6 +16,10 @@ if [ ! -x /workspace/envs/video/bin/python ]; then
   bash $D/kurulum.sh 2>&1 | tee /workspace/logs/kurulum.log
 fi
 # Sonradan eklenen parçalar (eski kurulumlarda eksikse tamamla): Shorts için Whisper + font
+if [ -x /workspace/envs/video/bin/python ] && ! /workspace/envs/video/bin/python -c "import gguf, diffusers; from diffusers import ZImagePipeline" 2>/dev/null; then
+  echo "[i] Wan2.2 / görüntüden video için diffusers>=0.36 + gguf kuruluyor..."
+  VIRTUAL_ENV=/workspace/envs/video uv pip install -q "diffusers>=0.36.0" gguf || /workspace/envs/video/bin/python -m pip install -q "diffusers>=0.36.0" gguf
+fi
 if [ -x /workspace/envs/video/bin/python ] && ! /workspace/envs/video/bin/python -c "import faster_whisper" 2>/dev/null; then
   echo "[i] Shorts altyazısı için faster-whisper kuruluyor..."
   VIRTUAL_ENV=/workspace/envs/video uv pip install -q faster-whisper || /workspace/envs/video/bin/python -m pip install -q faster-whisper
