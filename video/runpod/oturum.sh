@@ -28,6 +28,9 @@ not "BAŞLADI oturum_$TS (bütçe $OTURUM_DK dk)"
 # 1) Kod güncelle (main)
 adim guncelle 3 3 bash -c 'bash <(curl -fsSL https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod_setup.sh)'
 source /workspace/video/ortam.sh >/dev/null 2>&1 || true
+# Maliyet bekçisi: 90 dk üst sınır; boşta sınırı 30 dk (sage derlemesi, bf16 dönüşümü ve --tasi kopyası GPU'suz uzun sürer;
+# --tasi sırasında durdurma fp32'yi silinmiş, bf16'yı yarım bırakır)
+pgrep -f bekci.sh >/dev/null || nohup bash /workspace/video/bekci.sh 90 30 > /workspace/bekci.log 2>&1 &
 cp "$0" $TOPLA/ 2>/dev/null || true
 
 # 2) SageAttention 2 (bench'in ilk ayarı için; derlenemezse o ölçüm hatayı sonuc.json'a yazar)
@@ -95,7 +98,8 @@ curl -fsSL -o /workspace/video/rife_60fps_gpu.sh \
 
 # 6) Son rapor (bf16 dahil), topla ve durdur
 adim bench_rapor_son 3 0 $PY /workspace/video/bench/rapor.py --temel temel
-cp $LOG/oturum_*.log $TOPLA/ 2>/dev/null; df -h /workspace >> $OZET
+cp $LOG/oturum_*.log $TOPLA/ 2>/dev/null; cp /workspace/bekci.log $TOPLA/ 2>/dev/null
+{ echo "--- disk"; du -sh /workspace/* /workspace/*/* 2>/dev/null | sort -h | tail -30; df -h /workspace; } >> $OZET
 not "BİTTİ toplam $(( ($(date +%s) - BASLA) / 60 )) dk → $TOPLA"
 touch $TOPLA/BITTI
 [ "${DURDURMA:-0}" = 1 ] || runpodctl stop pod "${RUNPOD_POD_ID:-}" || not "runpodctl ile durdurulamadı, dışarıdan durdurun"
