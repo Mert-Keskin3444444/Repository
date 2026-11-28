@@ -8,6 +8,6 @@ SIFRE_DOSYASI=/workspace/video/.arayuz_sifre
 pkill -f '[v]ideo/app.py' 2>/dev/null
 STUDYO_SIFRE="$(cat "$SIFRE_DOSYASI")" HF_HUB_OFFLINE=1 nohup /workspace/envs/video/bin/python /workspace/video/app.py \
   > /workspace/logs/arayuz.log 2>&1 &
-echo "Arayüz açıldı: Connect > HTTP 7860. Model arkada yükleniyor (~3-4 dk, sayfada durum görünür)."
+echo "Arayüz açıldı: Connect > HTTP 7860. Model arkada yükleniyor (sayfada durum görünür). 20 dk boşta kalırsa pod kendini durdurur (STUDYO_BOSTA_DK=0 ile kapatılır)."
 echo "Giriş: kullanıcı adı mert, şifre $(cat "$SIFRE_DOSYASI")   (değiştirmek için $SIFRE_DOSYASI dosyasını düzenle)"
 echo "Günlük: /workspace/logs/arayuz.log"

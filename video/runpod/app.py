@@ -7,8 +7,11 @@ Wan2.1-14B (4 adım hızlı mod) + RIFE akıcılaştırma + 1080p/60 fps + Türk
 RunPod'da çalıştırma:   arayuz   (ya da bash /workspace/video/arayuz.sh)  ->  Connect > HTTP 7860
 GPU'suz deneme modu:    STUDYO_DEMO=1 python app.py               (gerçek model yerine ffmpeg ile sahte video)
 
-Model ilk açılışta arka planda bir kez yüklenir (~3-4 dk); sonraki videolar beklemeden başlar.
+Model ilk açılışta arka planda bir kez yüklenir; sonraki videolar beklemeden başlar.
 Aynı anda tek iş çalışır (GPU belleği taşmasın diye); diğer istekler sıraya girer.
+Güvenlik: STUDYO_SIFRE ortam değişkeni yoksa (deneme modu hariç) arayüz açılmaz.
+Tasarruf: son işten STUDYO_BOSTA_DK dakika (varsayılan 20, 0 = kapalı) sonra pod kendini durdurur.
+Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
 import glob
 import os
@@ -20,6 +23,9 @@ import time
 import traceback
 
 import gradio as gr
+
+if int(gr.__version__.split(".")[0]) < 6:
+    sys.exit(f"[!] Gradio 6 gerekli (kurulu: {gr.__version__}). Kur: pip install 'gradio>=6,<7'")
 
 # ---------------------------------------------------------------- ayarlar
 _D = os.path.dirname(os.path.abspath(__file__))
@@ -40,7 +46,7 @@ PY_TTS = os.path.join(ENVS, "tts/bin/python")
 
 RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
        "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
-KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps)", "Full HD 1080p · 60 fps (en iyi)"]
+KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (büyütülmüş, ek süre)"]
 
 ORNEKLER = [
     ["A red fox running through a snowy forest at sunrise, golden light, cinematic tracking shot, shallow depth of field"],
@@ -121,10 +127,10 @@ def durum():
     if DEMO:
         return "🧪 **Deneme modu** (GPU yok): gerçek model yerine renkli test videosu üretilir. Akış aynıdır."
     if _pipe is not None:
-        return "🟢 **Model hazır.** Video ~2-4 dk sürer (480p, 5 sn)."
+        return "🟢 **Model hazır.** Bir video birkaç dakika ile ~10 dk arası sürebilir (ölçülen: 480p, 2 sn ≈ 10 dk)."
     if _pipe_err:
         return f"🔴 **Model yüklenemedi:** `{_pipe_err}`"
-    return "🟡 **Model yükleniyor** (~3-4 dk, yalnızca ilk açılışta). Bu arada istek gönderebilirsin; sıraya girer."
+    return "🟡 **Model yükleniyor** (yalnızca ilk açılışta, birkaç dakika). Bu arada istek gönderebilirsin; sıraya girer."
 
 
 # ---------------------------------------------------------------- adımlar
@@ -185,7 +191,45 @@ def dudak(video, ses, dst):
     sh(["bash", os.path.join(VIDEO_DIR, "lipsync.sh"), video, ses, dst])
 
 
+# ---------------------------------------------------------------- boşta otomatik kapanma
+BOSTA_DK = float(os.environ.get("STUDYO_BOSTA_DK", "20"))
+_son_is = time.time()
+_aktif = 0
+
+
+def bekci():
+    """Son işten BOSTA_DK dakika sonra pod'u durdurur (disk kalır, yalnızca GPU ücreti durur)."""
+    pod = os.environ.get("RUNPOD_POD_ID")
+    if DEMO or BOSTA_DK <= 0 or not pod or not shutil.which("runpodctl"):
+        print("[i] Boşta otomatik kapanma kapalı (deneme modu, STUDYO_BOSTA_DK=0 ya da runpodctl/RUNPOD_POD_ID yok)", flush=True)
+        return
+    print(f"[i] Boşta otomatik kapanma: son işten {BOSTA_DK:.0f} dk sonra pod durdurulur", flush=True)
+    while True:
+        time.sleep(60)
+        if _aktif == 0 and time.time() - _son_is > BOSTA_DK * 60:
+            print("[i] Boşta süre doldu, pod durduruluyor ...", flush=True)
+            subprocess.run(["runpodctl", "stop", "pod", pod])
+            return
+
+
+def izle(fn):
+    """İş sayacını tutar: iş sürerken pod kapanmaz, iş bitince boşta sayacı sıfırlanır."""
+    import functools
+
+    @functools.wraps(fn)
+    def sar(*a, **k):
+        global _aktif, _son_is
+        _aktif += 1
+        try:
+            return fn(*a, **k)
+        finally:
+            _aktif -= 1
+            _son_is = time.time()
+    return sar
+
+
 # ---------------------------------------------------------------- arayüz işlevleri
+@izle
 def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, dudak_senkron, seed, adim,
          progress=gr.Progress()):
     prompt, negatif, seslendirme = (x or "" for x in (prompt, negatif, seslendirme))  # boş kutular None gelebilir
@@ -237,6 +281,7 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, duda
     return final, final, bilgi, gecmis()
 
 
+@izle
 def konusan_yuz(yuz_video, ses_dosyasi, metin, ref_ses, progress=gr.Progress()):
     if not yuz_video:
         raise gr.Error("Yüzün göründüğü bir video yükle.")
@@ -281,7 +326,7 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                 gr.Examples(ORNEKLER, inputs=[prompt], label="Örnek fikirler")
                 with gr.Row():
                     cozunurluk = gr.Dropdown(list(RES), value="480p yatay (832x480)", label="Boyut")
-                    kalite = gr.Dropdown(KALITE, value=KALITE[2], label="Kalite")
+                    kalite = gr.Dropdown(KALITE, value=KALITE[0], label="Kalite")
                 saniye = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
                 with gr.Accordion("🗣️ Seslendirme ve konuşma (isteğe bağlı)", open=False):
                     seslendirme = gr.Textbox(label="Türkçe seslendirme metni", lines=2,
@@ -290,7 +335,8 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                                        type="filepath", sources=["upload", "microphone"])
                     dudak_senkron = gr.Checkbox(False, label="Videodaki kişinin dudaklarını sese uydur (yüz varsa)")
                 with gr.Accordion("⚙️ Gelişmiş", open=False):
-                    negatif = gr.Textbox(label="İstenmeyenler (boş = otomatik)", lines=2)
+                    negatif = gr.Textbox(label="İstenmeyenler (negatif prompt)", lines=2,
+                                         info="Hızlı 4 adım modunda (guidance 1.0) model bunu kullanmaz; yalnızca hızlı mod LoRA'sı yoksa etkilidir.")
                     with gr.Row():
                         seed = gr.Number(-1, label="Seed (-1 = rastgele)", precision=0)
                         adim = gr.Slider(4, 8, value=4, step=1, label="Adım sayısı (4 = hızlı, 8 = biraz daha detaylı)")
@@ -325,9 +371,13 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
     gr.Timer(10).tick(durum, None, durum_md)
 
 if __name__ == "__main__":
+    sifre = os.environ.get("STUDYO_SIFRE")
+    if not sifre and not DEMO:
+        sys.exit("[!] STUDYO_SIFRE ayarlı değil: adres herkese açık olduğu için şifresiz başlatılmaz. "
+                 "arayuz.sh ile başlatın (şifreyi kendisi üretir).")
     if not DEMO:
         threading.Thread(target=model_yukle, daemon=True).start()   # arayüz hemen açılır, model arkada yüklenir
-    sifre = os.environ.get("STUDYO_SIFRE")
+        threading.Thread(target=bekci, daemon=True).start()
     ui.queue(default_concurrency_limit=1, max_size=20).launch(
         server_name="0.0.0.0", server_port=PORT, allowed_paths=[OUT], css=CSS,
         theme=gr.themes.Soft(primary_hue="orange"), auth=("mert", sifre) if sifre else None,
