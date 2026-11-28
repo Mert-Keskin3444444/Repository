@@ -16,6 +16,10 @@ Görüntüden video (gerçekçi ilk kare):
   python generate.py --ilk-kare --prompt "..."          # ilk kareyi Z-Image-Turbo üretir
   python generate.py --model wan22-i2v --ilk-kare --prompt "..."   # Wan2.2 (GGUF Q8)
 
+Kısa Türkçe fikirden otomatik ayrıntılı prompt (prompt_gelistir.py, CPU'da, VRAM kullanmaz):
+  python generate.py --gelistir --prompt "karda koşan kırmızı tilki"
+  python generate.py --gelistir --gelistir-llm --dikey --prompt "çatıda dans eden kız"
+
 Hız seçenekleri (varsayılan kapalı, ayrıntı: hizlandir.py):
   --turbo                 = --yerlesim auto --sage --vae bf16 (kalite etkisi yok/çok az)
   --yerlesim gpu          dönüştürücü GPU'da kalır (eski CPU offload yerine)
@@ -399,6 +403,20 @@ def sablon_uygula(args):
         print(f"[i] Not: {s['not']}")
 
 
+def gelistir_uygula(args):
+    """Video modeli yüklenmeden önce çalışır; çeviri/LLM CPU'da kalır, iş bitince bellekten silinir."""
+    from prompt_gelistir import gelistir
+
+    if args.sablon:
+        print("[i] Not: şablon promptu zaten ayrıntılı; --gelistir yine de uygulanıyor.")
+    s = gelistir(args.prompt, dikey=args.dikey, llm=args.gelistir_llm, seed=args.seed)
+    print(f"[i] Fikir: {args.prompt}\n[i] Geliştirilmiş prompt ({s['yontem']}):\n    {s['prompt']}")
+    args.prompt = s["prompt"]
+    if not args.negative:
+        args.negative = sablon_yukle()["negatifler"][args.negatif_turu or s["negatif_turu"]]
+    gc.collect()
+
+
 def uret_ve_kaydet(model_key, args):
     t0 = time.time()
     image = None
@@ -456,6 +474,10 @@ def main():
                    help="İlk kareyi Z-Image-Turbo ile üret, sonra görüntüden video yap (~33 GB indirme)")
     p.add_argument("--ilk-kare-prompt", dest="ilk_kare_prompt", default="",
                    help="İlk kare için ayrı fotoğraf açıklaması (boş = --prompt)")
+    p.add_argument("--gelistir", action="store_true",
+                   help="--prompt'taki kısa (Türkçe olabilir) fikri ayrıntılı İngilizce Wan promptuna çevir (CPU)")
+    p.add_argument("--gelistir-llm", dest="gelistir_llm", action="store_true",
+                   help="Geliştirmede küçük yerel LLM de kullan (Qwen2.5-1.5B, ~3 GB, CPU'da ~30 sn)")
     p.add_argument("--sage", action="store_true", help="SageAttention 2 ile hızlandır (kurulu olmalı)")
     p.add_argument("--derle", action="store_true", help="torch.compile ile hızlandır (ilk çalıştırma yavaş)")
     p.add_argument("--yerlesim", default="offload", choices=["offload", "gpu", "auto"],
@@ -487,6 +509,10 @@ def main():
             args.negative = sablon_yukle()["negatifler"][args.negatif_turu]
         if args.ek:
             args.prompt = f"{args.prompt} {args.ek}".strip()
+    if args.gelistir and args.toplu:
+        print("[!] --gelistir --toplu ile birlikte çalışmaz; toplu dosyadaki promptlar olduğu gibi kullanılıyor.")
+    elif args.gelistir and args.prompt:
+        gelistir_uygula(args)
     if args.resolution is None:
         args.resolution = "480p"
     toplu = []

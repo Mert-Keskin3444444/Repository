@@ -25,6 +25,13 @@ jobs:
           cd video
           PYTHONPATH=$STUB python generate.py --liste > /tmp/liste.txt && wc -l /tmp/liste.txt
           ! PYTHONPATH=$STUB python generate.py 2>/dev/null
+      - name: Prompt geliştirici birim testleri (CPU, model indirmeden)
+        run: |
+          python tests/test_prompt_gelistir.py
+          python video/prompt_gelistir.py "karda koşan kırmızı tilki" --dikey
+          STUB=$(python tests/stub_torch.py)
+          cd video && (PYTHONPATH=$STUB python generate.py --gelistir --prompt "yağmurda yürüyen yaşlı adam" > /tmp/g.txt 2>&1 || true)
+          cat /tmp/g.txt && grep -q "Geliştirilmiş prompt" /tmp/g.txt
       - name: Benchmark dry-run (GPU'suz ölçüm + rapor)
         run: |
           pip install -q numpy
@@ -51,5 +58,8 @@ jobs:
           r = c.predict("A red fox in snow", "", "480p dikey / Shorts (480x832)", 2, "1080p · 60 fps (büyütülmüş, ek süre)",
                         "Merhaba", None, "Hazır ses (Chatterbox)", False, 7, 4, api_name="/uret")
           print(r[0])
+          g = c.predict("çatıda dans eden genç kız", "480p dikey / Shorts (480x832)", api_name="/gelistir")
+          print(g[0])
+          assert g[0].startswith("Vertical video,") and "camera" in g[0], g
           PY
           ls /tmp/out | grep -q "_SON.mp4" || { cat /tmp/app.log; exit 1; }
