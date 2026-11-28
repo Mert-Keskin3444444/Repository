@@ -246,8 +246,11 @@ def gelistir_ui(prompt, cozunurluk):
     from prompt_gelistir import gelistir, kelime_sayisi
     if not (prompt or "").strip():
         raise gr.Error("Önce kısa bir fikir yaz. Örn: karda koşan kırmızı tilki")
-    s = gelistir(prompt, dikey="dikey" in cozunurluk, llm=GELISTIR_LLM)
-    return s["prompt"], (f"✨ Geliştirildi ({s['yontem']}, {kelime_sayisi(s['prompt'])} kelime). "
+    # LLM ~3 GB CPU RAM ister; video işi sürerken (model CPU offload ile RAM'de) çalıştırılmaz, çeviri + kurala düşülür
+    llm = GELISTIR_LLM and _aktif == 0
+    s = gelistir(prompt, dikey="dikey" in cozunurluk, llm=llm)
+    not_ = " · video işi sürdüğü için LLM atlandı (RAM)" if GELISTIR_LLM and not llm else ""
+    return s["prompt"], (f"✨ Geliştirildi ({s['yontem']}, {kelime_sayisi(s['prompt'])} kelime{not_}). "
                          f"İstersen düzenle, sonra **Video üret**.")
 
 
