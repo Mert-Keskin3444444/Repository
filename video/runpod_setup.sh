@@ -10,6 +10,7 @@ mkdir -p promptlar && for f in kutuphane.json README.md; do curl -fsSL -o "promp
 for f in KULLANIM.md app.py arayuz.sh hd60.py kurulum.sh lipsync.sh ortam.sh rife_interp.py hiz_kurulum.sh ses_kurulum.sh seedvr2_kurulum.sh shorts.py tts.py SES_KLONLAMA.md SEEDVR2.md bf16_donustur.py; do
   curl -fsSLO "$BASE/runpod/$f"
 done
+mkdir -p bench && for f in bench.py rapor.py README.md; do curl -fsSL -o "bench/$f" "$BASE/bench/$f"; done
 chmod +x *.sh
 if [ ! -x /workspace/envs/video/bin/python ]; then
   echo "[i] İlk kurulum başlıyor (modeller ~90 GB, 20-40 dk)..."

@@ -11,7 +11,10 @@ export HF_HOME=$W/hf HF_HUB_ENABLE_HF_TRANSFER=1
 echo "[i] Boş disk: $(df -h --output=avail $W | tail -1)  (gereken ~$( [[ $DIT == *fp8* ]] && echo 4 || echo 8) GB)"
 [ -d $R ] || git clone -q --depth 1 --branch $TAG https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler $R
 # Aynı video ortamına yalnızca eksik küçük paketler (torch/diffusers zaten var, ayrı ortam = ek ~6 GB)
-VIRTUAL_ENV=$W/envs/video uv pip install -q "omegaconf>=2.3.0" "rotary_embedding_torch>=0.5.3" einops psutil safetensors "peft>=0.17.0"
+# Paylaşılan ortamdaki diffusers/peft sürümlerine DOKUNMA (Wan LoRA yüklemesi bunlara bağlı): yalnızca eksikleri kur
+VIRTUAL_ENV=$W/envs/video uv pip install -q "omegaconf>=2.3.0" "rotary_embedding_torch>=0.5.3" einops psutil
+$W/envs/video/bin/python -c "import omegaconf, rotary_embedding_torch, einops, psutil, safetensors, peft" \
+  || { echo "[!] SeedVR2 bağımlılıkları eksik; paylaşılan ortamı bozmamak için durduruldu."; exit 1; }
 mkdir -p $MD
 REPO=numz/SeedVR2_comfyUI; [[ $DIT == *mixed* || $DIT == *.gguf ]] && REPO=AInVFX/SeedVR2_comfyUI
 $W/envs/video/bin/hf download $REPO "$DIT" ema_vae_fp16.safetensors --local-dir $MD
