@@ -56,6 +56,7 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 | `--steps` | Adım sayısı. Varsayılan 50; RunPod'da hızlı LoRA varsa 4 |
 | `--yavas` | Hızlı 4 adım modunu kapatır |
 | `--akici` | Bitince RIFE ile 32 fps'e akıcılaştırır (yalnızca RunPod) |
+| `--hd60` | Bitince 1080p + 60 fps yapar (Real-ESRGAN + RIFE, yalnızca RunPod) |
 | `--seed` | Aynı seed + aynı prompt = aynı video |
 | `--sablon <id>` / `--liste` | Hazır prompt kütüphanesinden üret / şablonları listele |
 | `--dikey` | 9:16 dikey video (Shorts/Reels), yalnızca Wan |
