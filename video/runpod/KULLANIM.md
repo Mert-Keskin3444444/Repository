@@ -49,7 +49,7 @@ shorts outputs/a.mp4 outputs/b.mp4 --baslik "Bunu biliyor muydun?"
 #    seslendirme + müzik + 1080p60 tek seferde:
 shorts outputs/a.mp4 --seslendir "Bugün size ilginç bir bilgi anlatacağım." --muzik muzik.mp3 --hd
 
-# 1080p + 60 fps: hd60 (Real-ESRGAN, hızlı) ya da hd60s (SeedVR2, titreşimsiz; önce bir kez: bash seedvr2_kurulum.sh, bkz. SEEDVR2.md)
+# 1080p + 60 fps: hd60 (Real-ESRGAN, hızlı) ya da hd60s (SeedVR2, maksimum kalite, en yavaş; önce bir kez: bash seedvr2_kurulum.sh, bkz. SEEDVR2.md)
 hd60s --video outputs/video.mp4
 
 # Hızlı/hafif yedek model: CogVideoX-2B
