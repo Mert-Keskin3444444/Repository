@@ -35,14 +35,53 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 > Pod zaten kuruluysa tüm komutlar (seslendirme, dudak senkronu, 1080p/60 fps, web arayüzü) için
 > [`runpod/KULLANIM.md`](runpod/KULLANIM.md) dosyasına bakın. Kodu güncellemek: `guncelle`.
 
+## Görüntüden video, Wan2.2 ve hız seçenekleri
+
+Gerçekçilikte en büyük kazanç önce gerçekçi bir fotoğraf, sonra o fotoğraftan video üretmek.
+Yeni seçeneklerin hepsi varsayılan olarak kapalı; eski komutlar aynı şekilde çalışır.
+
+```bash
+# Kendi fotoğrafınızdan video (Wan2.1-I2V-14B, 4 adım)
+video --image foto.jpg --prompt "she turns to the camera and smiles, handheld, natural light"
+
+# İlk kareyi Z-Image-Turbo üretsin, sonra videoya çevirsin
+video --ilk-kare --prompt "A woman walking on a rainy Istanbul street at night, shot on 35mm film"
+
+# Wan2.2 A14B (GGUF Q8, iki uzman); metinden veya görüntüden
+video --model wan22 --prompt "..."
+video --model wan22-i2v --ilk-kare --prompt "..."
+
+# Hızlandırma (SageAttention 2 kurulu olmalı)
+video --sage --derle --prompt "..."
+```
+
+| Model anahtarı | Ne yapar | Ek indirme |
+|---|---|---|
+| `wan14b-i2v` | Wan2.1 görüntüden video, bf16 | ~34 GB (480p veya 720p dosyası) |
+| `wan22` | Wan2.2-T2V-A14B, GGUF Q8 | ~31 GB + 1,2 GB LoRA |
+| `wan22-i2v` | Wan2.2-I2V-A14B, GGUF Q8 | ~31 GB + 1,4 GB LoRA |
+| `--ilk-kare` | Z-Image-Turbo ilk kare | ~33 GB |
+
+Metin kodlayıcı, tokenizer ve VAE diskteki Wan2.1-T2V-14B'den alınır, tekrar indirilmez.
+150 GB'lık diskte bunların hepsi birden sığmaz; hepsini kullanmak için diski ~250 GB yapın.
+
+Notlar:
+- A40 gibi Ampere kartlarda GGUF/fp8 hız değil, sadece bellek ve disk kazandırır.
+- `--sage` için SageAttention 2 kaynak koddan kurulmalı (PyPI'daki 1.x değil):
+  `pip install git+https://github.com/thu-ml/SageAttention.git --no-build-isolation`.
+  Kurulu değilse uyarı verip normal dikkat ile devam eder.
+- `--derle` ilk videoda derleme yüzünden yavaştır, aynı oturumdaki sonraki videolar hızlanır.
+- `--dikey` 9:16 üretir (Shorts için).
+
 ## Dosyalar
 
 - `generate.py` — asıl üretim kodu (komut satırı: `python generate.py --prompt "..."`).
 - `Video_Uretici.ipynb` — tek tık not defteri (Colab ve RunPod Jupyter).
 - `runpod_setup.sh` — RunPod: en güncel kodu `/workspace/video`'ya çeker, kurulum yoksa `runpod/kurulum.sh` ile kurar.
 - `promptlar/` — 22 hazır gerçekçi prompt + negatif setleri ve prompt yazma rehberi ([`promptlar/README.md`](promptlar/README.md)).
-- `runpod/` — pod araçları (seslendirme, dudak senkronu, RIFE, 1080p/60, YouTube Shorts çıktısı, web arayüzü).
+- `runpod/` — pod araçları (seslendirme, kendi sesinizle klonlama, dudak senkronu, RIFE, 1080p/60, YouTube Shorts çıktısı, web arayüzü).
 - `runpod/shorts.py` — Shorts/Reels/TikTok: 9:16 kırpma, çoklu klip birleştirme, Whisper ile otomatik altyazı, müzik.
+- `runpod/SES_KLONLAMA.md` — kendi sesinizle Türkçe seslendirme: kullanım ve model araştırması.
 - `requirements.txt` — gerekli Python paketleri.
 
 ## Ayarlar
@@ -55,6 +94,7 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 | `--steps` | Adım sayısı. Varsayılan 50; RunPod'da hızlı LoRA varsa 4 |
 | `--yavas` | Hızlı 4 adım modunu kapatır |
 | `--akici` | Bitince RIFE ile 32 fps'e akıcılaştırır (yalnızca RunPod) |
+| `--hd60` | Bitince 1080p + 60 fps yapar (Real-ESRGAN + RIFE, yalnızca RunPod) |
 | `--seed` | Aynı seed + aynı prompt = aynı video |
 | `--sablon <id>` / `--liste` | Hazır prompt kütüphanesinden üret / şablonları listele |
 | `--dikey` | 9:16 dikey video (Shorts/Reels), yalnızca Wan |

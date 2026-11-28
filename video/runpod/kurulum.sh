@@ -7,8 +7,8 @@ step(){ echo; echo "=== $1 ($(date +%T))"; }
 
 step "1) Video ortamı (Wan2.1 / CogVideoX / RIFE)"
 [ -x $W/envs/video/bin/python ] || uv venv --system-site-packages -p /usr/bin/python3 $W/envs/video
-VIRTUAL_ENV=$W/envs/video uv pip install torchvision torchaudio "diffusers>=0.33.0" "transformers>=4.49.0,<5" "accelerate>=1.1.0" \
-  sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft "gradio>=6,<7" spandrel faster-whisper
+VIRTUAL_ENV=$W/envs/video uv pip install torchvision torchaudio "diffusers>=0.36.0" "transformers>=4.49.0,<5" "accelerate>=1.1.0" \
+  sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft "gradio>=6,<7" spandrel gguf faster-whisper
 HF=$W/envs/video/bin/hf
 mkdir -p $W/loras && $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras > $L/dl_lora.log 2>&1
 [ -f $W/loras/RealESRGAN_x2plus.pth ] || curl -fsSL -o $W/loras/RealESRGAN_x2plus.pth \
@@ -36,6 +36,9 @@ step "5) Chatterbox TTS (çok dilli, Türkçe dahil)"
 [ -x $W/envs/tts/bin/python ] || uv venv -p 3.11 $W/envs/tts
 VIRTUAL_ENV=$W/envs/tts uv pip install chatterbox-tts "setuptools<81"
 $W/envs/tts/bin/python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as M; M.from_pretrained(device='cpu'); print('chatterbox ok')"
+
+step "5b) Ses klonlama: VoxCPM2 + Trendyol-TTS (kendi sesinizle Türkçe)"
+bash $W/video/ses_kurulum.sh > $L/ses_kurulum.log 2>&1 || echo "[!] Ses klonlama kurulamadı, ayrıntı: $L/ses_kurulum.log"
 
 step "6) İndirmelerin bitmesi bekleniyor"
 wait
