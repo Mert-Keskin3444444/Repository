@@ -32,6 +32,17 @@ if [ -x /workspace/envs/video/bin/hf ] && [ ! -d /workspace/hf/hub/models--Helsi
     config.json pytorch_model.bin source.spm target.spm vocab.json tokenizer_config.json generation_config.json \
     > /workspace/logs/dl_ceviri.log 2>&1 || echo "[!] Çeviri modeli indirilemedi; geliştirici sözlükle çalışır."
 fi
+# torch < 2.6 ile transformers .bin yüklemeyi reddeder: çeviri modelini bir kez safetensors'a çevir
+/workspace/envs/video/bin/python - <<'PY' || true
+import glob, os, torch
+from safetensors.torch import save_file
+for b in glob.glob("/workspace/hf/hub/models--Helsinki-NLP--opus-mt-tr-en/snapshots/*/pytorch_model.bin"):
+    out = os.path.join(os.path.dirname(b), "model.safetensors")
+    if not os.path.exists(out):
+        sd = torch.load(b, map_location="cpu", weights_only=True)
+        save_file({k: v.clone().contiguous() for k, v in sd.items()}, out, metadata={"format": "pt"})
+        print("[i] Çeviri modeli safetensors'a çevrildi")
+PY
 mkdir -p /workspace/fonts; ls /workspace/fonts/*.ttf >/dev/null 2>&1 || { (apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true); cp /usr/share/fonts/truetype/dejavu/DejaVuSans*.ttf /workspace/fonts/ 2>/dev/null || true; }
 if [ -x /workspace/envs/video/bin/python ] && ! /workspace/envs/voxcpm/bin/python -c "import voxcpm" 2>/dev/null; then
   echo "[i] Ses klonlama (VoxCPM2) kuruluyor (~10 GB, 5-10 dk)..."

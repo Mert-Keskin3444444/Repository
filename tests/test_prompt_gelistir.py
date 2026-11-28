@@ -84,6 +84,9 @@ def test_sozluk_cevirisi():
     assert g.sozluk_cevir("yağmurda yürüyen yaşlı adam") == "an elderly man walking in the rain"
     assert g.sozluk_cevir("çatıda dans eden genç kız") == "a young girl dancing on the rooftop"
     assert "horse" not in g.sozluk_cevir("gece sokakta koşan köpek")  # "at night" yeniden çevrilmez
+    assert "çekim" not in g.sozluk_cevir("pencere ışığında gülümseyen kadın, yakın çekim")
+    # çoğu kelime bilinmiyorsa karışık cümle yerine düzgün Türkçe kalır
+    assert g.sozluk_cevir("uzay istasyonunda süzülen astronot") == "uzay istasyonunda süzülen astronot"
 
 
 def test_ingilizce_girdi_cevrilmez():

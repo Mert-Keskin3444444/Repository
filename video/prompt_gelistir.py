@@ -123,7 +123,14 @@ def sozluk_cevir(metin):
     def kelimeler(parca):  # tek geçişte değiştir: çevrilen İngilizce kelime yeniden çevrilmesin ("at")
         return desen.sub(lambda m: sozluk[m.group(1)], " ".join(parca))
 
-    w = kucuk(metin).strip(" .").split()
+    t = kucuk(metin)
+    # kamera istekleri kurallarla ayrıca yazılıyor: "havadan çekim", "yakın çekim" gibi ifadeleri özneden çıkar
+    for istek in kutuphane()["gelistirici"]["kamera_istekleri"]:
+        for a in istek["anahtar"]:
+            if " " in a or a in ("drone", "havadan"):
+                t = re.sub(rf"(?<!\w){re.escape(a.lstrip('='))}(\w*)(\s+çekim\w*)?", " ", t)
+    t = re.sub(r"(?<!\w)çekim\w*", " ", t)
+    w = t.replace(",", " , ").strip(" .,").split()
     # Türkçe sıfat-fiil kalıbı: "[yer] [yürüyen] [sıfat] [isim]" -> "a [sıfat] [isim] [walking] [yer]"
     sifatfiil = [i for i, k in enumerate(w[:-1]) if re.search(r"(y?[ae]n)$", k) and len(k) > 3]
     if sifatfiil:
@@ -131,8 +138,16 @@ def sozluk_cevir(metin):
         if i > 0 and f"{w[i - 1]} {w[i]}" in sozluk:  # "dans eden", "dumanı tüten" gibi iki kelimelik
             j = i - 1
         bas = kelimeler(w[i + 1:])
-        return f"{'an' if bas[:1] in 'aeiou' else 'a'} {bas} {kelimeler(w[j:i + 1])} {kelimeler(w[:j])}".strip()
-    return kelimeler(w)
+        sonuc = f"{'an' if bas[:1] in 'aeiou' else 'a'} {bas} {kelimeler(w[j:i + 1])} {kelimeler(w[:j])}"
+    else:
+        sonuc = kelimeler(w)
+    sonuc = re.sub(r"(\s*,)+", ",", re.sub(r"\s{2,}", " ", sonuc)).strip(" ,")
+    # çoğu kelime çevrilemediyse Türkçe/İngilizce karışık bozuk cümle yerine fikrin aslı kalır
+    # (Wan'ın umT5 metin kodlayıcısı çok dillidir, düzgün Türkçe karışık cümleden iyidir)
+    kalan = [k for k in re.findall(r"\w+", sonuc) if re.search(r"[çğıöşü]", k) or k in w and k not in sozluk.values()]
+    if len(kalan) > 0.3 * max(1, len(re.findall(r"\w+", sonuc))):
+        return re.sub(r"(\s*,)+", ",", " ".join(w)).strip(" ,") or metin.strip(" .")
+    return sonuc
 
 
 # ---------------------------------------------------------------- kural tabanlı geliştirme
@@ -161,10 +176,11 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     ozne = ozne.strip().rstrip(".")
     # çekim tipi zaten başta yazılıyor: çeviride tekrar eden "drone shot", "close-up" ifadelerini çıkar
     ozne = re.sub(r"\b(an? )?(aerial )?drone (shot|footage|view)( of)?\s*", "", ozne, flags=re.I)
+    ozne = re.sub(r",?\s*\b(the |an )?aerial( pull| shot| view| footage| filming| shooting)?\b", "", ozne, flags=re.I)
     ozne = re.sub(r",?\s*\b(in )?(a )?close[- ]?up( shot)?\b", "", ozne, flags=re.I).strip(" ,") or fikir
     ilk = ozne.split(" ", 1)[0]
     if not (len(ilk) > 1 and ilk.isupper()):  # "A man" -> "a man"; "POV", "NYC" gibi kısaltmalar kalır
-        ozne = ozne[:1].lower() + ozne[1:]
+        ozne = kucuk(ozne[:1]) + ozne[1:]
 
     isik = next((i["metin"] for i in g["isik"] if herhangi(tr, i["anahtar"])), None)
     if isik is None:
