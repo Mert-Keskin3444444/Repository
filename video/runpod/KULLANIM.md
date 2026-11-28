@@ -81,3 +81,5 @@ hedefi olan -14 LUFS'a ayarlanır. Pod dışında da çalışır: `pip install f
 | RIFE 4.26 | `/workspace/apps/Practical-RIFE` |
 
 Kurulumu yeniden yapmak gerekirse: `bash /workspace/video/kurulum.sh` (eksikleri tamamlar).
+
+Daha hızlı model yükleme (isteğe bağlı, bir kez): `python bf16_donustur.py` ardından `python bf16_donustur.py --tasi`. Wan2.1-14B 76 GB → 39 GB bf16 kopyaya (`/workspace/models/Wan2.1-T2V-14B-bf16`) çevrilir; `generate.py` ve arayüz bu kopyayı varsa kendiliğinden kullanır.
