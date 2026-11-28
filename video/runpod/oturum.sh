@@ -28,9 +28,8 @@ not "BAŞLADI oturum_$TS (bütçe $OTURUM_DK dk)"
 # 1) Kod güncelle (main)
 adim guncelle 3 3 bash -c 'bash <(curl -fsSL https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod_setup.sh)'
 source /workspace/video/ortam.sh >/dev/null 2>&1 || true
-# Maliyet bekçisi: 90 dk üst sınır; boşta sınırı 30 dk (sage derlemesi, bf16 dönüşümü ve --tasi kopyası GPU'suz uzun sürer;
-# --tasi sırasında durdurma fp32'yi silinmiş, bf16'yı yarım bırakır)
-pgrep -f bekci.sh >/dev/null || nohup bash /workspace/video/bekci.sh 90 30 > /workspace/bekci.log 2>&1 &
+# Maliyet bekçisi: 75 dk üst sınır, 5 dk tamamen boşta (GPU+CPU+ağ+disk) ise durdurur.
+pgrep -f bekci.sh >/dev/null || nohup bash /workspace/video/bekci.sh 75 5 > /workspace/bekci.log 2>&1 &
 cp "$0" $TOPLA/ 2>/dev/null || true
 
 # 2) SageAttention 2 (bench'in ilk ayarı için; derlenemezse o ölçüm hatayı sonuc.json'a yazar)
@@ -60,7 +59,9 @@ elif adim bf16_donustur 15 30 $PY /workspace/video/bf16_donustur.py && [ -f /roo
   fi
   not "bf16 PSNR (gpu fp32 ↔ bf16_gpu, $A ↔ $B) = $PSNR dB"
   if $PY -c "import sys; v='$PSNR'; sys.exit(0 if v!='yok' and (v=='inf' or float(v)>=45) else 1)"; then
+    touch /workspace/BEKCI_BEKLE   # silme+kopya yarıda kesilirse model kaybolur: bekçi bu adımda durdurmaz
     adim bf16_tasi 10 4 $PY /workspace/video/bf16_donustur.py --tasi && not "fp32 silindi, bf16 yerinde"
+    rm -f /workspace/BEKCI_BEKLE
   else
     not "PSNR < 45 ya da ölçülemedi: fp32 SİLİNMEDİ, stage kaybolacak"
   fi
