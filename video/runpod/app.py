@@ -5,7 +5,7 @@ Wan2.1-14B (4 adım hızlı mod) + RIFE akıcılaştırma + 1080p/60 fps + Türk
 (Chatterbox, isteğe bağlı ses klonlama) + dudak senkronu (LatentSync) tek sayfada.
 
 RunPod'da çalıştırma:   arayuz   (ya da bash /workspace/video/arayuz.sh)  ->  Connect > HTTP 7860
-GPU'suz deneme modu:    STUDYO_DEMO=1 python studyo.py            (gerçek model yerine ffmpeg ile sahte video)
+GPU'suz deneme modu:    STUDYO_DEMO=1 python app.py               (gerçek model yerine ffmpeg ile sahte video)
 
 Model ilk açılışta arka planda bir kez yüklenir (~3-4 dk); sonraki videolar beklemeden başlar.
 Aynı anda tek iş çalışır (GPU belleği taşmasın diye); diğer istekler sıraya girer.
