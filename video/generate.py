@@ -12,6 +12,7 @@ GPU'yu otomatik algılar ve sığan en iyi modeli seçer:
   python generate.py --model wan1.3b --prompt "..."     # elle model seçimi
 """
 import argparse
+import json
 import gc
 import os
 import time
@@ -77,6 +78,8 @@ def run_wan(model_key, args):
         pipe.unload_lora_weights()
 
     width, height = (1280, 720) if args.resolution == "720p" else (832, 480)
+    if args.dikey:  # 9:16 (YouTube Shorts / Reels / TikTok)
+        width, height = height, width
     # flow_shift: 720p için 5.0, 480p için 3.0 önerilir
     shift = 5.0 if (fast or args.resolution == "720p") else 3.0
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
@@ -134,12 +137,49 @@ def run_cogvideox(args):
     return out, 8
 
 
+SABLON_DOSYASI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "promptlar", "kutuphane.json")
+
+
+def sablon_yukle():
+    with open(SABLON_DOSYASI, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def sablon_uygula(args):
+    """--sablon verildiyse prompt, negatif ve önerilen ayarları kütüphaneden doldurur.
+    Komut satırında açıkça verilen değerler her zaman önceliklidir."""
+    kut = sablon_yukle()
+    s = next((p for p in kut["promptlar"] if p["id"] == args.sablon), None)
+    if s is None:
+        raise SystemExit(f"Şablon bulunamadı: {args.sablon}  (liste için: --liste)")
+    if not args.prompt:
+        args.prompt = s["prompt"]
+    if args.ek:
+        args.prompt = f"{args.prompt} {args.ek}"
+    if not args.negative:
+        args.negative = kut["negatifler"][args.negatif_turu or s["negatif"]]
+    if args.resolution is None:
+        args.resolution = s.get("cozunurluk", "480p")
+    if s.get("dikey"):
+        args.dikey = True
+    print(f"[i] Şablon: {s['id']} — {s['baslik']}")
+    if s.get("not"):
+        print(f"[i] Not: {s['not']}")
+
+
 def main():
     p = argparse.ArgumentParser(description="Wan2.1 / CogVideoX-2B text-to-video")
-    p.add_argument("--prompt", required=True, help="Videonun İngilizce açıklaması (en iyi sonuç İngilizce verir)")
+    p.add_argument("--prompt", default="", help="Videonun İngilizce açıklaması (en iyi sonuç İngilizce verir)")
+    p.add_argument("--sablon", default="", help="promptlar/kutuphane.json içinden hazır prompt id'si")
+    p.add_argument("--ek", default="", help="Promptun sonuna eklenecek metin (şablonla birlikte kullanışlı)")
+    p.add_argument("--negatif-turu", dest="negatif_turu", default="",
+                   choices=["", "temel", "temel_zh", "gercekci", "karakter", "dikey"],
+                   help="Hazır negatif prompt seti (bkz. promptlar/README.md)")
+    p.add_argument("--dikey", action="store_true", help="9:16 dikey video (Shorts/Reels/TikTok)")
+    p.add_argument("--liste", action="store_true", help="Hazır şablonları listele ve çık")
     p.add_argument("--negative", default="", help="İstenmeyen şeyler (boş = varsayılan)")
     p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
-    p.add_argument("--resolution", default="480p", choices=["480p", "720p"], help="Sadece Wan için")
+    p.add_argument("--resolution", default=None, choices=["480p", "720p"], help="Sadece Wan için (varsayılan 480p)")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = modelin varsayılanı)")
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 50)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
@@ -148,6 +188,22 @@ def main():
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
+
+    if args.liste:
+        for s in sablon_yukle()["promptlar"]:
+            print(f"{s['id']:<28} [{s['kategori']}] {s['baslik']}")
+        return None
+    if args.sablon:
+        sablon_uygula(args)
+    else:
+        if args.negatif_turu and not args.negative:
+            args.negative = sablon_yukle()["negatifler"][args.negatif_turu]
+        if args.ek:
+            args.prompt = f"{args.prompt} {args.ek}".strip()
+    if args.resolution is None:
+        args.resolution = "480p"
+    if not args.prompt:
+        raise SystemExit("--prompt veya --sablon gerekli. Hazır şablonlar için: --liste")
 
     if not torch.cuda.is_available():
         raise SystemExit("GPU bulunamadı. Colab'da: Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU.")

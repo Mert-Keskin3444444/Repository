@@ -40,6 +40,7 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 - `generate.py` — asıl üretim kodu (komut satırı: `python generate.py --prompt "..."`).
 - `Video_Uretici.ipynb` — tek tık not defteri (Colab ve RunPod Jupyter).
 - `runpod_setup.sh` — RunPod: en güncel kodu `/workspace/video`'ya çeker, kurulum yoksa `runpod/kurulum.sh` ile kurar.
+- `promptlar/` — 22 hazır gerçekçi prompt + negatif setleri ve prompt yazma rehberi ([`promptlar/README.md`](promptlar/README.md)).
 - `runpod/` — pod araçları (seslendirme, dudak senkronu, RIFE, 1080p/60, YouTube Shorts çıktısı, web arayüzü).
 - `runpod/shorts.py` — Shorts/Reels/TikTok: 9:16 kırpma, çoklu klip birleştirme, Whisper ile otomatik altyazı, müzik.
 - `requirements.txt` — gerekli Python paketleri.
@@ -55,5 +56,9 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 | `--yavas` | Hızlı 4 adım modunu kapatır |
 | `--akici` | Bitince RIFE ile 32 fps'e akıcılaştırır (yalnızca RunPod) |
 | `--seed` | Aynı seed + aynı prompt = aynı video |
+| `--sablon <id>` / `--liste` | Hazır prompt kütüphanesinden üret / şablonları listele |
+| `--dikey` | 9:16 dikey video (Shorts/Reels), yalnızca Wan |
+| `--negatif-turu` | Hazır negatif set: temel, temel_zh, gercekci, karakter, dikey |
+| `--ek "..."` | Promptun sonuna metin ekler |
 
-İpucu: Promptu İngilizce, detaylı yazın (özne, hareket, ortam, ışık, kamera hareketi).
+İpucu: Promptu İngilizce, detaylı yazın (özne, hareket, ortam, ışık, kamera hareketi). Ayrıntılı kurallar: [`promptlar/README.md`](promptlar/README.md).
