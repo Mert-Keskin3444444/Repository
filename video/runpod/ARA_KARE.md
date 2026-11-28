@@ -8,7 +8,7 @@
 | Tüm video RAM'e yükleniyordu, her ara kare ayrı GPU çağrısı, fp32 | Akış halinde okuma/yazma (ayrı iş parçacıkları), bir kare çiftinin tüm ara anları tek GPU çağrısında, fp16 autocast |
 | Sahne kesmesinde iki farklı görüntü üst üste bindirilmiş ara kare çıkıyordu | Sahne kesmesi (`--sahne 0.2`) algılanınca ara kare uydurulmaz, en yakın gerçek kare kullanılır |
 
-Kanıt (CPU, `tests/rife_60fps.sh`, CI'da her PR'da çalışır): 3 sn 16 fps testsrc → 180 kare, ffprobe kare aralıkları tek değer 0.0167 sn.
+Kanıt (CPU, `tests/rife_60fps.sh`, CI'da her PR'da çalışır): 1 sn 720p 16 fps testsrc → 60 kare, ffprobe kare aralıkları tek değer 0.0167 sn.
 
 ## Model karşılaştırması
 Yöntem: gerçek kliplerde kareleri seyrelt (1/2 ve 1/3), RIFE ile geri üret, atılan gerçek karelerle karşılaştır (CPU, fp32).

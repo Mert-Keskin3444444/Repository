@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPU'suz RIFE testi: 16 fps testsrc -> 60 fps; kare sayısı ve eşit aralıklı zaman damgaları kontrol edilir.
+# GPU'suz RIFE testi: 720p 16 fps testsrc -> 60 fps; kare sayısı ve eşit aralıklı zaman damgaları kontrol edilir.
 # Gerekli: python (torch CPU + opencv-python-headless + numpy), ffmpeg, git, curl.
 set -euo pipefail
 T=${1:-/tmp/rife_test}; mkdir -p $T
@@ -10,7 +10,7 @@ if [ ! -f $T/Practical-RIFE/train_log/flownet.pkl ]; then
     curl -sfL -o $T/Practical-RIFE/train_log/$f https://huggingface.co/lopi999/rife_v4.26/resolve/main/$f
   done
 fi
-ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=320x180:rate=16:duration=3 -f lavfi -i sine=f=440:duration=3 \
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=16:duration=1 -f lavfi -i sine=f=440:duration=1 \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest $T/in16.mp4
 RIFE_REPO=$T/Practical-RIFE python video/runpod/rife_interp.py --video $T/in16.mp4 --fps 60 --out $T/out60.mp4 --cpu
 ffprobe -v error -select_streams v -show_entries packet=pts_time -of csv=p=0 $T/out60.mp4 | python -c "
@@ -18,7 +18,7 @@ import sys
 t = sorted(float(x) for x in sys.stdin if x.strip())
 d = sorted({round(b - a, 4) for a, b in zip(t, t[1:])})
 print('kare:', len(t), 'aralıklar:', d)
-assert len(t) == 180, len(t)          # 3 sn x 60 fps
+assert len(t) == 60, len(t)           # 1 sn x 60 fps (720p giriş)
 assert d == [round(1 / 60, 4)], d     # tek aralık: kare atma / çift kare yok"
 ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 $T/out60.mp4 | grep -q aac  # ses korundu
 echo "RIFE_60FPS_OK"
