@@ -11,6 +11,9 @@ Model ilk açılışta arka planda bir kez yüklenir; sonraki videolar beklemede
 Aynı anda tek iş çalışır (GPU belleği taşmasın diye); diğer istekler sıraya girer.
 Güvenlik: STUDYO_SIFRE ortam değişkeni yoksa (deneme modu hariç) arayüz açılmaz.
 Tasarruf: son işten STUDYO_BOSTA_DK dakika (varsayılan 20, 0 = kapalı) sonra pod kendini durdurur.
+Hız: STUDYO_HIZ ortam değişkeni (varsayılan "eski" = CPU offload, fp32 VAE; ölçülene kadar değişmez).
+"turbo" = dönüştürücü GPU'da kalır + SageAttention + bf16 VAE. Virgülle ek: "turbo,derle"
+(torch.compile), "turbo,hizlivae" (LightTAE, önizleme kalitesi). Ayrıntı: hizlandir.py
 Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
 import glob
@@ -46,11 +49,11 @@ PY_VIDEO = os.path.join(ENVS, "video/bin/python") if os.path.exists(os.path.join
 PY_TTS = os.path.join(ENVS, "tts/bin/python")
 SESLER = os.environ.get("SESLER_DIR", "/workspace/video/sesler")   # tts.py --kaydet buraya yazar
 HAZIR_SES = "Hazır ses (Chatterbox)"
+HIZ = {x.strip() for x in os.environ.get("STUDYO_HIZ", "eski").split(",") if x.strip()}
 
-RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
-       "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
-KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (büyütülmüş, ek süre)",
-          "1080p · 60 fps · maksimum kalite (SeedVR2, en yavaş)"]
+RES = {"720p yatay (1280x720)": (1280, 720), "720p dikey / Shorts (720x1280)": (720, 1280)}  # en düşük 720p
+KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (720p üretim + büyütme, ek süre)",
+          "1080p · 60 fps · maksimum kalite (720p üretim + SeedVR2, en yavaş)"]
 
 ORNEKLER = [
     ["A red fox running through a snowy forest at sunrise, golden light, cinematic tracking shot, shallow depth of field"],
@@ -109,7 +112,10 @@ def model_yukle():
             import torch
             from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
             print("[+] Wan2.1-14B yükleniyor (yalnızca bir kez, ~3-4 dk) ...", flush=True)
-            vae = AutoencoderKLWan.from_pretrained(WAN_ID, subfolder="vae", torch_dtype=torch.float32)
+            import hizlandir
+            turbo = "turbo" in HIZ
+            vae = AutoencoderKLWan.from_pretrained(WAN_ID, subfolder="vae",
+                                                   torch_dtype=torch.bfloat16 if turbo else torch.float32)
             pipe = WanPipeline.from_pretrained(WAN_ID, vae=vae, torch_dtype=torch.bfloat16)
             if os.path.exists(FAST_LORA):
                 pipe.load_lora_weights(os.path.dirname(FAST_LORA), weight_name=os.path.basename(FAST_LORA),
@@ -117,7 +123,11 @@ def model_yukle():
                 pipe.fuse_lora(lora_scale=1.0)
                 pipe.unload_lora_weights()
             pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
-            pipe.enable_model_cpu_offload()
+            hizlandir.yerlestir(pipe, "auto" if turbo else "offload")
+            if turbo:
+                hizlandir.sage_ac(pipe)
+            if "derle" in HIZ:
+                hizlandir.derle(pipe)
             pipe.vae.enable_tiling()
             _pipe, _pipe_err = pipe, None
             print("[✓] Model hazır", flush=True)
@@ -131,7 +141,7 @@ def durum():
     if DEMO:
         return "🧪 **Deneme modu** (GPU yok): gerçek model yerine renkli test videosu üretilir. Akış aynıdır."
     if _pipe is not None:
-        return "🟢 **Model hazır.** Bir video birkaç dakika ile ~10 dk arası sürebilir (ölçülen: 480p, 2 sn ≈ 10 dk)."
+        return "🟢 **Model hazır.** Bir video birkaç dakika ile ~10 dk arası sürebilir (720p, ölçüm bench ile yapılacak)."
     if _pipe_err:
         return f"🔴 **Model yüklenemedi:** `{_pipe_err}`"
     return "🟡 **Model yükleniyor** (yalnızca ilk açılışta, birkaç dakika). Bu arada istek gönderebilirsin; sıraya girer."
@@ -153,10 +163,14 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
     pipe = model_yukle()
     if pipe is None:
         raise gr.Error(f"Model yüklenemedi: {_pipe_err}", duration=None)
+    import hizlandir
     hizli = os.path.exists(FAST_LORA)
-    out = pipe(prompt=prompt, negative_prompt=negatif or WAN_NEGATIVE, height=h, width=w, num_frames=kare,
-               num_inference_steps=adim if hizli else 30, guidance_scale=1.0 if hizli else 5.0,
-               generator=torch.Generator("cpu").manual_seed(seed)).frames[0]
+    cfg = 1.0 if hizli else 5.0
+    hizlandir.karo_ayarla(pipe, w, h)
+    kw = dict(**hizlandir.metin_kodla(pipe, prompt, negatif or WAN_NEGATIVE, cfg_var=cfg > 1.0),
+              height=h, width=w, num_frames=kare, num_inference_steps=adim if hizli else 30,
+              guidance_scale=cfg, generator=torch.Generator("cpu").manual_seed(seed))
+    out = hizlandir.calistir(pipe, kw, "hizli" if "hizlivae" in HIZ else "tam")
     export_to_video(out, yol, fps=16)
 
 
@@ -240,6 +254,23 @@ def izle(fn):
             _aktif -= 1
             _son_is = time.time()
     return sar
+
+
+# ---------------------------------------------------------------- prompt geliştirici
+GELISTIR_LLM = os.environ.get("STUDYO_GELISTIR_LLM") == "1"   # 1 = küçük yerel LLM de kullan (~3 GB, CPU)
+
+
+def gelistir_ui(prompt, cozunurluk):
+    """Kısa (Türkçe olabilir) fikri ayrıntılı İngilizce Wan promptuna çevirir. CPU'da çalışır, VRAM'e dokunmaz."""
+    from prompt_gelistir import gelistir, kelime_sayisi
+    if not (prompt or "").strip():
+        raise gr.Error("Önce kısa bir fikir yaz. Örn: karda koşan kırmızı tilki")
+    # LLM ~3 GB CPU RAM ister; video işi sürerken (model CPU offload ile RAM'de) çalıştırılmaz, çeviri + kurala düşülür
+    llm = GELISTIR_LLM and _aktif == 0
+    s = gelistir(prompt, dikey="dikey" in cozunurluk, llm=llm)
+    not_ = " · video işi sürdüğü için LLM atlandı (RAM)" if GELISTIR_LLM and not llm else ""
+    return s["prompt"], (f"✨ Geliştirildi ({s['yontem']}, {kelime_sayisi(s['prompt'])} kelime{not_}). "
+                         f"İstersen düzenle, sonra **Video üret**.")
 
 
 # ---------------------------------------------------------------- arayüz işlevleri
@@ -340,12 +371,15 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
     with gr.Tab("🎬 Yazıdan video"):
         with gr.Row():
             with gr.Column(scale=5):
-                prompt = gr.Textbox(label="Videoda ne olsun? (İngilizce en iyi sonucu verir)", lines=4,
-                                    placeholder="Özne + hareket + ortam + ışık + kamera. Örn: A red fox running through "
-                                                "a snowy forest at sunrise, cinematic tracking shot")
+                prompt = gr.Textbox(label="Videoda ne olsun? (Türkçe kısa fikir yaz, ✨ ile İngilizce ayrıntılı prompta çevir)",
+                                    lines=4,
+                                    placeholder="Örn: karda koşan kırmızı tilki  ->  ✨ Fikrimi geliştir  ->  Video üret")
+                with gr.Row():
+                    gelistir_btn = gr.Button("✨ Fikrimi geliştir", size="sm")
+                    gelistir_md = gr.Markdown()
                 gr.Examples(ORNEKLER, inputs=[prompt], label="Örnek fikirler")
                 with gr.Row():
-                    cozunurluk = gr.Dropdown(list(RES), value="480p yatay (832x480)", label="Boyut")
+                    cozunurluk = gr.Dropdown(list(RES), value="720p yatay (1280x720)", label="Boyut")
                     kalite = gr.Dropdown(KALITE, value=KALITE[0], label="Kalite")
                 saniye = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
                 with gr.Accordion("🗣️ Seslendirme ve konuşma (isteğe bağlı)", open=False):
@@ -389,6 +423,8 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
 
     btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim],
               [video, indir, bilgi, gal])
+    gelistir_btn.click(gelistir_ui, [prompt, cozunurluk], [prompt, gelistir_md], api_name="gelistir",
+                       concurrency_id="gelistir", concurrency_limit=2)   # CPU işi: video kuyruğunu beklemez
     btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2, ses_adi2], [video2, bilgi2, gal])
     yenile.click(gecmis, None, gal)
     gr.Timer(10).tick(durum, None, durum_md)
