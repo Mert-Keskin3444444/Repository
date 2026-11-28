@@ -14,6 +14,7 @@ Tasarruf: son işten STUDYO_BOSTA_DK dakika (varsayılan 20, 0 = kapalı) sonra 
 Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
 import glob
+import re
 import os
 import shutil
 import subprocess
@@ -49,7 +50,7 @@ HAZIR_SES = "Hazır ses (Chatterbox)"
 RES = {"480p yatay (832x480)": (832, 480), "720p yatay (1280x720)": (1280, 720),
        "480p dikey / Shorts (480x832)": (480, 832), "720p dikey / Shorts (720x1280)": (720, 1280)}
 KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (büyütülmüş, ek süre)",
-          "1080p · 60 fps · maksimum kalite (SeedVR2, titreşimsiz, en yavaş)"]
+          "1080p · 60 fps · maksimum kalite (SeedVR2, en yavaş)"]
 
 ORNEKLER = [
     ["A red fox running through a snowy forest at sunrise, golden light, cinematic tracking shot, shallow depth of field"],
@@ -166,10 +167,14 @@ def akicilastir(src, dst):
 
 
 def hd60(src, dst, upscaler="esrgan"):
+    """1080p + 60 fps yapar; gerçekte kullanılan büyütücüyü döndürür (SeedVR2 düşerse "esrgan")."""
     if DEMO:  # hd60.py ile aynı hedef: yatay 1920x1080, dikey 1080x1920
-        return ffmpeg("-i", src, "-vf", "scale='if(gte(iw,ih),1920,1080)':'if(gte(iw,ih),1080,1920)':flags=lanczos,fps=60",
-                      "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", dst)
-    sh([PY_VIDEO, os.path.join(VIDEO_DIR, "hd60.py"), "--video", src, "--out", dst, "--upscaler", upscaler])
+        ffmpeg("-i", src, "-vf", "scale='if(gte(iw,ih),1920,1080)':'if(gte(iw,ih),1080,1920)':flags=lanczos,fps=60",
+               "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", dst)
+        return "esrgan"
+    r = sh([PY_VIDEO, os.path.join(VIDEO_DIR, "hd60.py"), "--video", src, "--out", dst, "--upscaler", upscaler])
+    m = re.findall(r"^UPSCALER=(\w+)", r.stdout or "", re.M)
+    return m[-1] if m else upscaler
 
 
 def kayitli_sesler():
@@ -271,6 +276,7 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
             yol = ls
             i += 1
 
+    uyari, kullanilan = "", ""
     if kalite == KALITE[1]:
         progress((i, n), desc="✨ Akıcılaştırılıyor (RIFE, 32 fps)...")
         dst = ad + "_32fps.mp4"; akicilastir(yol, dst); yol = dst
@@ -278,7 +284,9 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
         sv = kalite == KALITE[3]  # SeedVR2 kurulu değilse ya da bellek yetmezse hd60.py Real-ESRGAN'a düşer
         progress((i, n), desc="✨ 1080p'ye büyütülüyor (SeedVR2, birkaç dakika) ve 60 fps yapılıyor..." if sv
                  else "✨ 1080p'ye büyütülüyor ve 60 fps yapılıyor...")
-        dst = ad + "_1080p60.mp4"; hd60(yol, dst, "seedvr2" if sv else "esrgan"); yol = dst
+        dst = ad + "_1080p60.mp4"; kullanilan = hd60(yol, dst, "seedvr2" if sv else "esrgan"); yol = dst
+        if sv and kullanilan != "seedvr2":
+            uyari = "⚠️ SeedVR2 kullanılamadı (kurulu değil ya da bellek yetmedi), Real-ESRGAN ile büyütüldü.\n\n"
 
     if ses and not dudak_senkron:
         dst = os.path.splitext(yol)[0] + "_sesli.mp4"; birlestir(yol, ses, dst); yol = dst
@@ -286,9 +294,10 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
     final = ad + "_SON.mp4"
     shutil.copy(yol, final)
     with open(ad + ".txt", "w", encoding="utf-8") as f:
-        f.write(f"prompt: {prompt}\nseed: {seed}\nçözünürlük: {cozunurluk}\nkalite: {kalite}\nseslendirme: {seslendirme}\n")
-    bilgi = (f"✅ **Hazır** · {time.time() - t0:.0f} sn · seed `{seed}` · {sure(final):.1f} sn video\n\n"
-             f"Aynı videoyu tekrar almak için seed'i `{seed}` yap.")
+        f.write(f"prompt: {prompt}\nseed: {seed}\nçözünürlük: {cozunurluk}\nkalite: {kalite}\nbüyütücü: {kullanilan or '-'}\nseslendirme: {seslendirme}\n")
+    bilgi = uyari + (f"✅ **Hazır** · {time.time() - t0:.0f} sn · seed `{seed}` · {sure(final):.1f} sn video\n\n"
+             f"Aynı videoyu tekrar almak için seed'i `{seed}` yap."
+             + (f"\n\nBüyütücü: `{kullanilan}`" if kullanilan else ""))
     return final, final, bilgi, gecmis()
 
 
