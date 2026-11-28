@@ -68,3 +68,5 @@ jobs:
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q opencv-python-headless numpy
           bash tests/rife_60fps.sh /tmp/rife_test
+      - name: RIFE takılma yok (kısa/uzun ses, sessiz, olmayan ve bozuk dosya)
+        run: bash tests/rife_takilma.sh /tmp/rife_test
