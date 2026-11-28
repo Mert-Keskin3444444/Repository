@@ -42,6 +42,12 @@ MODELS = {
 }
 I2V_MODELS = ("wan14b-i2v", "wan22-i2v")
 
+# Pod'da runpod/bf16_donustur.py çalıştırıldıysa Wan2.1-T2V-14B yerel bf16 kopyadan yüklenir
+# (39 GB, ~2 kat hızlı yükleme; HF önbelleğindeki fp32 kopya silinmiş olur).
+WAN14B_YEREL = os.environ.get("WAN14B_YEREL", "/workspace/models/Wan2.1-T2V-14B-bf16")
+if os.path.exists(os.path.join(WAN14B_YEREL, "transformer", "config.json")):
+    MODELS["wan14b"] = WAN14B_YEREL
+
 # Dönüştürücü ağırlıkları: (HF deposu, dosya). 480p/720p ayrımı yalnızca Wan2.1-I2V'de var.
 WEIGHTS = {
     "wan14b-i2v": {
