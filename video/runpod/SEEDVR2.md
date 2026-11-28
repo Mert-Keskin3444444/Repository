@@ -23,7 +23,7 @@ Kurulu değilse `hd60s` uyarı verip Real-ESRGAN ile devam eder. Hiçbir şey ke
   BlockSwap (ağırlıkları CPU'ya taşıma) gerekir, bu da süreyi kabaca 2-3 katına çıkarır (tahmin).
 - 7B fp8 diski yarıya indirir ama A40 (Ampere) fp8'i donanımda hesaplayamaz, hız kazandırmaz.
 - 3B fp16 (6.8 GB) A40'ta bellek ayarı gerektirmeden sığar (proje README'si: 24 GB+ kartta fp16 ayarsız çalışır),
-  7B'ye göre yaklaşık 2 kat hızlıdır (parametre oranından tahmin). 1 $ bütçesiyle (A40 saatlik ücreti ~0.4 $ varsayımıyla ≈ 2.5 saat, tahmin)
+  7B'ye göre yaklaşık 2 kat hızlıdır (parametre oranından tahmin). 1 $ bütçesi A40'ta (0.59 $/saat) ≈ 1 saat 40 dk eder
   kurulum + A/B rahat sığar.
 - Karar: **3B fp16**. A/B sonucunda bellek ve süre bol çıkarsa 7B ikinci adımda ayrıca denenebilir.
 
@@ -31,7 +31,7 @@ Kurulu değilse `hd60s` uyarı verip Real-ESRGAN ile devam eder. Hiçbir şey ke
 | | Real-ESRGAN x2 (şimdiki) | SeedVR2 3B |
 |---|---|---|
 | Çalışma şekli | Her kare tek başına (görüntü modeli) | Kareler 33'lük gruplar halinde birlikte (video difüzyon, tek adım) |
-| Titreşim / kıpırdayan doku | Var: yaprak, saç, su gibi ince dokular kareden kareye farklı üretilir | Grup içinde zamansal tutarlı, gruplar arası 3 kare örtüşmeyle harmanlanır |
+| Titreşim / kıpırdayan doku | Her kare ayrı işlendiği için ince dokular kareden kareye değişebilir | Kareleri grup halinde işler; daha az titreşim beklenir (ölçülmedi, A/B'de test edilecek) |
 | Detay | Keskinleştirir, yeni detay pek eklemez, "yağlı boya" görünümü olabilir | Gerçek doku üretir (cilt, kumaş, yazı), Wan'ın 480p bulanıklığını daha iyi toparlar |
 | Risk | Düşük | Az da olsa uydurma detay, renk kayması (`--color_correction lab` ile düzeltilir) |
 | Hız | Çok hızlı | Belirgin şekilde yavaş (aşağıda) |
@@ -69,8 +69,12 @@ Yani "hem daha kaliteli hem daha hızlı" bu adımda mümkün değil: SeedVR2 ka
   almadığını yazıyor. Bizim için sorun değil, çünkü sabit bir etiket kullanıyoruz ve ComfyUI kurmuyoruz.
 - Model: `hf download numz/SeedVR2_comfyUI seedvr2_ema_3b_fp16.safetensors ema_vae_fp16.safetensors`
   → `/workspace/models/SEEDVR2`. CLI ayrıca SHA256 ile doğrular.
-- Ayrı ortam açılmaz: mevcut `/workspace/envs/video` (torch + diffusers>=0.36 zaten var) kullanılır, ek ~6 GB'lık
-  ikinci torch kurulumundan kaçınılır.
+- Ayrı ortam açılmaz: mevcut `/workspace/envs/video` kullanılır, ek ~6 GB'lık ikinci torch kurulumundan kaçınılır.
+  Wan üretimi bu ortamı paylaştığı için kurulum hiçbir mevcut paketi değiştirmez:
+  - Önce SeedVR2'nin alt sınırlarını (diffusers ≥ 0.33.1, peft ≥ 0.17.0, torch ≥ 2.4) **kontrol eder**, eksikse yükseltmez, durur.
+  - Yalnızca ortamda olmayan paketleri tam sürümle kurar: `omegaconf==2.3.0`, `einops==0.8.2`,
+    `rotary-embedding-torch==0.9.2`, `psutil==7.2.2`.
+  - Önce `uv pip install --dry-run` çalışır; çıktıda mevcut bir paketin kaldırılması/değişmesi (`-` satırı) varsa durur.
 
 ## Disk planı (ağ diski dolu)
 Gereken: ~7.5 GB (fp16) ya da ~4 GB (fp8). Silinebilecekler, en güvenliden başlayarak:
@@ -79,20 +83,24 @@ Gereken: ~7.5 GB (fp16) ya da ~4 GB (fp8). Silinebilecekler, en güvenliden baş
    Silinirse `video --model cogvideox2b` pod'da tekrar indirmeyle çalışır.
 2. `/workspace/logs` ve `/workspace/video/outputs` içindeki eski deneme videoları.
 3. uv/pip önbelleği (`/root/.cache` kalıcı diskte değil; `/workspace/cache` içinde biriken varsa).
-Silme işlemi mert onaylamadan yapılmaz.
+Durum (28.11): CogVideoX-2B silindi, diskte 26 GB boş; SeedVR2 için ek silme gerekmiyor.
 
 ## A/B denemesi (bench baseline'dan sonra, pod thread'i çalıştırır)
 ```bash
 source /workspace/video/ortam.sh
-rm -rf /workspace/hf/hub/models--THUDM--CogVideoX-2b      # onaylanırsa
+# CogVideoX-2B pod thread'inde silindi (26 GB boş), ek silme gerekmiyor
 bash /workspace/video/seedvr2_kurulum.sh
-nvidia-smi --query-gpu=memory.used --format=csv -lms 500 > /workspace/logs/vram_esrgan.csv & P=$!
-/usr/bin/time -f "%e sn" hd60  --video outputs/x.mp4 --out outputs/x_esrgan.mp4;  kill $P
-nvidia-smi --query-gpu=memory.used --format=csv -lms 500 > /workspace/logs/vram_seedvr2.csv & P=$!
-/usr/bin/time -f "%e sn" hd60s --video outputs/x.mp4 --out outputs/x_seedvr2.mp4; kill $P
-sort -t, -k1 -n /workspace/logs/vram_*.csv | tail -1                      # en yüksek VRAM
+for U in esrgan seedvr2; do
+  nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 500 > /workspace/logs/vram_$U.csv & P=$!
+  hd60 --upscaler $U --video outputs/x.mp4 --out outputs/x_$U.mp4 | tee /workspace/logs/ab_$U.log; kill $P
+done
+for U in esrgan seedvr2; do   # yalnızca büyütme süresi (RIFE ve kodlama hariç) ve gerçekte kullanılan büyütücü
+  echo "$U: $(grep -h '^UPSCALER=' /workspace/logs/ab_$U.log) büyütme $(grep -h '^UPSCALE_SN=' /workspace/logs/ab_$U.log | cut -d= -f2) sn," \
+       "en yüksek VRAM $(sort -n /workspace/logs/vram_$U.csv | tail -1) MiB"
+done
 ffmpeg -i outputs/x_esrgan.mp4 -i outputs/x_seedvr2.mp4 -filter_complex "[0:v][1:v]hstack,select=eq(n\,90)" \
   -frames:v 1 outputs/ab_kare.jpg                                          # yan yana kare
 ```
-Ölçülecek: iki satırdaki "Büyütme bitti (... sn)" süresi, `nvidia-smi` en yüksek VRAM, ve ince dokulu bir sahnede
-gözle titreşim karşılaştırması. SeedVR2 kazanırsa varsayılan `HD60_UPSCALER=seedvr2` ile değiştirilebilir.
+Ölçülecek: her yöntem için **yalnızca büyütme süresi** (`UPSCALE_SN`, RIFE dahil toplamla karıştırılmaz), en yüksek VRAM,
+`UPSCALER=` satırıyla gerçekte SeedVR2 çalıştı mı, ve ince dokulu bir sahnede gözle titreşim karşılaştırması
+(titreşim farkı henüz ölçülmedi, iddia değil, test edilecek). SeedVR2 kazanırsa varsayılan `HD60_UPSCALER=seedvr2` ile değiştirilebilir.
