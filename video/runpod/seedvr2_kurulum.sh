@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# İsteğe bağlı: SeedVR2 video büyütücüyü kurar (hd60 --yukseltici seedvr2 için). Otomatik çalışmaz.
+# İsteğe bağlı: SeedVR2 video büyütücüyü kurar (hd60 --upscaler seedvr2 için). Otomatik çalışmaz.
 #   bash /workspace/video/seedvr2_kurulum.sh            # 3B fp16 (~7.3 GB disk, önerilen)
 #   SEEDVR2_MODEL=seedvr2_ema_3b_fp8_e4m3fn.safetensors bash seedvr2_kurulum.sh   # ~3.9 GB, disk darsa
 # Sürüm sabit: numz/ComfyUI-SeedVR2_VideoUpscaler v2.5.23 (bağımsız inference_cli.py, ComfyUI gerekmez).
@@ -16,4 +16,4 @@ mkdir -p $MD
 REPO=numz/SeedVR2_comfyUI; [[ $DIT == *mixed* || $DIT == *.gguf ]] && REPO=AInVFX/SeedVR2_comfyUI
 $W/envs/video/bin/hf download $REPO "$DIT" ema_vae_fp16.safetensors --local-dir $MD
 echo "$DIT" > $MD/VARSAYILAN
-echo "[✓] SeedVR2 hazır. Deneme: hd60 --video outputs/x.mp4 --yukseltici seedvr2"
+echo "[✓] SeedVR2 hazır. Deneme: hd60 --video outputs/x.mp4 --upscaler seedvr2"

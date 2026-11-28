@@ -1,8 +1,31 @@
 # SeedVR2 ile 1080p büyütme: karar notu
 
 **Durum:** kod hazır, varsayılan değişmedi. `hd60` hâlâ Real-ESRGAN kullanır. SeedVR2 yalnızca
-`bash seedvr2_kurulum.sh` bir kez çalıştırılınca ve `hd60s` (ya da `hd60 --yukseltici seedvr2`) seçilince devreye girer.
+`bash seedvr2_kurulum.sh` bir kez çalıştırılınca ve `hd60s` (ya da `hd60 --upscaler seedvr2`) seçilince devreye girer.
 Kurulu değilse `hd60s` uyarı verip Real-ESRGAN ile devam eder. Hiçbir şey kendiliğinden indirilmez.
+
+## Onaylanan kapsam
+- Varsayılan hızlı yol Real-ESRGAN olarak kalır. SeedVR2 isteğe bağlı **maksimum kalite** modudur:
+  `hd60 --upscaler seedvr2` (kısayol `hd60s`) ya da Video Stüdyosu'nda "1080p · 60 fps · maksimum kalite (SeedVR2)".
+- SeedVR2 kurulu değilse ya da çalışırken hata/bellek taşması (OOM) olursa uyarı basılır ve Real-ESRGAN ile devam edilir.
+- İndirme ve GPU testi pod thread'inde yapılır. GPU bütçesi: SeedVR2 için en fazla ~1 $.
+
+## İndirme hacmi (önceden)
+| Parça | İndirme |
+|---|---|
+| `seedvr2_ema_3b_fp16.safetensors` | 6.78 GB |
+| `ema_vae_fp16.safetensors` | 0.50 GB |
+| Kod (v2.5.23, `--depth 1`) + 6 küçük pip paketi | < 0.1 GB |
+| **Toplam** | **≈ 7.4 GB** (CogVideoX-2B silinince ~10 GB boşalır) |
+
+## Neden 3B, neden 7B değil (A40, 48 GB)
+- 7B fp16 ağırlıkları tek başına 16.5 GB; 1080p'de 33 karelik grup + VAE ile 48 GB sınırına yaklaşır, büyük olasılıkla
+  BlockSwap (ağırlıkları CPU'ya taşıma) gerekir, bu da süreyi kabaca 2-3 katına çıkarır (tahmin).
+- 7B fp8 diski yarıya indirir ama A40 (Ampere) fp8'i donanımda hesaplayamaz, hız kazandırmaz.
+- 3B fp16 (6.8 GB) A40'ta bellek ayarı gerektirmeden sığar (proje README'si: 24 GB+ kartta fp16 ayarsız çalışır),
+  7B'ye göre yaklaşık 2 kat hızlıdır (parametre oranından tahmin). 1 $ bütçesiyle (A40 saatlik ücreti ~0.4 $ varsayımıyla ≈ 2.5 saat, tahmin)
+  kurulum + A/B rahat sığar.
+- Karar: **3B fp16**. A/B sonucunda bellek ve süre bol çıkarsa 7B ikinci adımda ayrıca denenebilir.
 
 ## Ne kazandırır (Real-ESRGAN x2'ye göre)
 | | Real-ESRGAN x2 (şimdiki) | SeedVR2 3B |
@@ -58,13 +81,18 @@ Gereken: ~7.5 GB (fp16) ya da ~4 GB (fp8). Silinebilecekler, en güvenliden baş
 3. uv/pip önbelleği (`/root/.cache` kalıcı diskte değil; `/workspace/cache` içinde biriken varsa).
 Silme işlemi mert onaylamadan yapılmaz.
 
-## A/B denemesi (onaydan sonra, tek seferlik)
+## A/B denemesi (bench baseline'dan sonra, pod thread'i çalıştırır)
 ```bash
 source /workspace/video/ortam.sh
 rm -rf /workspace/hf/hub/models--THUDM--CogVideoX-2b      # onaylanırsa
 bash /workspace/video/seedvr2_kurulum.sh
-hd60  --video outputs/x.mp4 --out outputs/x_esrgan.mp4
-hd60s --video outputs/x.mp4 --out outputs/x_seedvr2.mp4
+nvidia-smi --query-gpu=memory.used --format=csv -lms 500 > /workspace/logs/vram_esrgan.csv & P=$!
+/usr/bin/time -f "%e sn" hd60  --video outputs/x.mp4 --out outputs/x_esrgan.mp4;  kill $P
+nvidia-smi --query-gpu=memory.used --format=csv -lms 500 > /workspace/logs/vram_seedvr2.csv & P=$!
+/usr/bin/time -f "%e sn" hd60s --video outputs/x.mp4 --out outputs/x_seedvr2.mp4; kill $P
+sort -t, -k1 -n /workspace/logs/vram_*.csv | tail -1                      # en yüksek VRAM
+ffmpeg -i outputs/x_esrgan.mp4 -i outputs/x_seedvr2.mp4 -filter_complex "[0:v][1:v]hstack,select=eq(n\,90)" \
+  -frames:v 1 outputs/ab_kare.jpg                                          # yan yana kare
 ```
 Ölçülecek: iki satırdaki "Büyütme bitti (... sn)" süresi, `nvidia-smi` en yüksek VRAM, ve ince dokulu bir sahnede
-gözle titreşim karşılaştırması. SeedVR2 kazanırsa varsayılan `HD60_YUKSELTICI=seedvr2` ile değiştirilebilir.
+gözle titreşim karşılaştırması. SeedVR2 kazanırsa varsayılan `HD60_UPSCALER=seedvr2` ile değiştirilebilir.

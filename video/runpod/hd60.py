@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Videoyu 1080p + sabit 60 fps yapar: büyütme -> 1080p -> RIFE -> 60 fps.
-  python hd60.py --video outputs/x.mp4  [--out outputs/x_1080p60.mp4] [--yukseltici esrgan|seedvr2]
+  python hd60.py --video outputs/x.mp4  [--out outputs/x_1080p60.mp4] [--upscaler esrgan|seedvr2]
 Büyütücü: esrgan (varsayılan, hızlı, kare kare) ya da seedvr2 (zamansal tutarlı, titreşimsiz, daha yavaş;
 önce bir kez: bash /workspace/video/seedvr2_kurulum.sh)."""
 import argparse, os, subprocess, sys, tempfile, time
@@ -8,7 +8,8 @@ import cv2, numpy as np, torch
 W = "/workspace/loras/RealESRGAN_x2plus.pth"
 p = argparse.ArgumentParser(); p.add_argument("--video", required=True); p.add_argument("--out", default=None)
 p.add_argument("--fps", type=int, default=60)
-p.add_argument("--yukseltici", choices=["esrgan", "seedvr2"], default=os.environ.get("HD60_YUKSELTICI", "esrgan"))
+p.add_argument("--upscaler", "--yukseltici", dest="yukseltici", choices=["esrgan", "seedvr2"],
+               default=os.environ.get("HD60_UPSCALER", "esrgan"), help="esrgan = hızlı (varsayılan), seedvr2 = maksimum kalite")
 p.add_argument("--seedvr2-batch", type=int, default=33, help="SeedVR2 birlikte işlenen kare (4n+1). Büyük = daha tutarlı, daha çok VRAM")
 a = p.parse_args()
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
@@ -55,7 +56,14 @@ def esrgan():
     vw.release(); del m; torch.cuda.empty_cache()
 
 
-seedvr2() if a.yukseltici == "seedvr2" else esrgan()
+if a.yukseltici == "seedvr2":
+    try:
+        seedvr2()
+    except subprocess.CalledProcessError as e:  # çoğunlukla CUDA bellek hatası (OOM)
+        print(f"[!] SeedVR2 başarısız (çıkış kodu {e.returncode}, büyük olasılıkla bellek). Real-ESRGAN ile devam.")
+        a.yukseltici = "esrgan"; torch.cuda.empty_cache(); esrgan()
+else:
+    esrgan()
 print(f"[i] Büyütme bitti ({a.yukseltici}): {w}x{h} -> {tw}x{th} ({time.time()-t0:.0f} sn)")
 multi = max(2, int(np.ceil(a.fps / src_fps)))
 ri = os.path.join(tmp, "ri.mp4")
