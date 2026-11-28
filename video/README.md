@@ -40,7 +40,8 @@ Not: CogVideoX-5B T4'te bellek hatası verdiği için Colab'da 2B sürüm kullan
 - `generate.py` — asıl üretim kodu (komut satırı: `python generate.py --prompt "..."`).
 - `Video_Uretici.ipynb` — tek tık not defteri (Colab ve RunPod Jupyter).
 - `runpod_setup.sh` — RunPod: en güncel kodu `/workspace/video`'ya çeker, kurulum yoksa `runpod/kurulum.sh` ile kurar.
-- `runpod/` — pod araçları (seslendirme, dudak senkronu, RIFE, 1080p/60, web arayüzü).
+- `runpod/` — pod araçları (seslendirme, dudak senkronu, RIFE, 1080p/60, YouTube Shorts çıktısı, web arayüzü).
+- `runpod/shorts.py` — Shorts/Reels/TikTok: 9:16 kırpma, çoklu klip birleştirme, Whisper ile otomatik altyazı, müzik.
 - `requirements.txt` — gerekli Python paketleri.
 
 ## Ayarlar
