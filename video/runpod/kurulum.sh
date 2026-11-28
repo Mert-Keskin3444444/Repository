@@ -8,11 +8,14 @@ step(){ echo; echo "=== $1 ($(date +%T))"; }
 step "1) Video ortamı (Wan2.1 / CogVideoX / RIFE)"
 [ -x $W/envs/video/bin/python ] || uv venv --system-site-packages -p /usr/bin/python3 $W/envs/video
 VIRTUAL_ENV=$W/envs/video uv pip install torchvision torchaudio "diffusers>=0.33.0" "transformers>=4.49.0,<5" "accelerate>=1.1.0" \
-  sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft gradio spandrel
+  sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft gradio spandrel faster-whisper
 HF=$W/envs/video/bin/hf
 mkdir -p $W/loras && $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras > $L/dl_lora.log 2>&1
 [ -f $W/loras/RealESRGAN_x2plus.pth ] || curl -fsSL -o $W/loras/RealESRGAN_x2plus.pth \
   https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth  # hd60.py (1080p büyütme)
+
+# Shorts altyazı fontu: kalıcı diske kopyala (apt kurulumu pod yeniden başlayınca silinir)
+mkdir -p $W/fonts; ls $W/fonts/*.ttf >/dev/null 2>&1 || { (apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true); cp /usr/share/fonts/truetype/dejavu/DejaVuSans*.ttf $W/fonts/ 2>/dev/null || true; }
 
 step "2) Model indirme: Wan2.1-T2V-14B (~80 GB) ve CogVideoX-2B (~10 GB)"
 $HF download Wan-AI/Wan2.1-T2V-14B-Diffusers > $L/dl_wan.log 2>&1 &
