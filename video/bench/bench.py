@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hız + VRAM ölçümü (benchmark). Takımın her hız/kalite değişikliği aynı koşullarda ölçülsün diye.
 
-Sabit iş yükü: 3 prompt (doğa, insan yüzü, hızlı hareket), seed 42, 480p (832x480), 81 kare, 4 adım
+Sabit iş yükü: 3 prompt (doğa, insan yüzü, hızlı hareket), seed 42, 720p (1280x720), 81 kare, 4 adım
 (lightx2v LoRA). Model BİR kez yüklenir, sonra sırayla üretilir:
   1) doga  (soğuk: ilk üretim, torch.compile / önbellek ısınması dahil)
   2) doga  (sıcak: aynı iş tekrar; gerçek hız + tekrarlanabilirlik kontrolü)
@@ -21,7 +21,8 @@ Sonra:  python bench/rapor.py   -> bench/sonuclar/rapor.html (yan yana videolar 
 
 Çıktılar: bench/sonuclar/<etiket>_<zaman>/ altında sonuc.json, sonuc.csv ve mp4'ler;
 ayrıca bench/sonuclar/ozet.csv dosyasına her üretim bir satır eklenir.
-Süre sınırı: --sure-siniri-dk (varsayılan 25). Sıradaki üretim sınırı aşacaksa atlanır ve JSON'a yazılır.
+Süre sınırı: --sure-siniri-dk (varsayılan 25). Sınır bir üretimin ortasında dolarsa üretim adım arasında kesilir
+("kesildi: k/N adım", o ana kadarki adım süreleri ve tahmini_toplam_sn kaydedilir); sıradaki üretim aşacaksa atlanır.
 """
 import argparse
 import csv
@@ -42,7 +43,7 @@ VIDEO_DIR = os.path.dirname(BURASI)  # generate.py burada (depo: video/, pod: /w
 sys.path.insert(0, VIDEO_DIR)
 
 # Değiştirmeyin: değişirse eski ölçümlerle karşılaştırma anlamsızlaşır. Yeni set gerekirse SURUM'u artırın.
-SURUM = 1
+SURUM = 2  # 2: 720p (en düşük çözünürlük 720p oldu); 1: 832x480
 SEED = 42
 PROMPTLAR = [
     {"id": "doga", "prompt": "Slow aerial drone shot over a misty pine forest at sunrise, golden light rays through "
@@ -52,13 +53,33 @@ PROMPTLAR = [
     {"id": "hareket", "prompt": "A red sports car drifting fast around a corner on a wet city street at night, water "
                                 "spraying from the tires, neon reflections, dynamic tracking shot, motion blur"},
 ]
+# --prompt-kaynagi ham/gelistir için aynı sahnelerin kısa Türkçe fikirleri (prompt geliştirici önce/sonra)
+FIKIRLER = {"doga": "gün doğarken sisli çam ormanı ve vadide kıvrılan nehir, havadan çekim",
+            "yuz": "pencere ışığında kameraya gülümseyen çilli orta yaşlı kadın, yakın çekim",
+            "hareket": "gece ıslak şehir sokağında hızla drift atan kırmızı spor araba"}
+
+
+def promptlari_hazirla(kaynak):
+    if kaynak == "sabit":
+        return PROMPTLAR
+    if kaynak == "ham":
+        return [dict(id=i, prompt=FIKIRLER[i]) for i in FIKIRLER]
+    from prompt_gelistir import gelistir  # PR #18: video/prompt_gelistir.py
+
+    sonuc = []
+    for i, fikir in FIKIRLER.items():
+        g = gelistir(fikir)
+        sonuc.append(dict(id=i, prompt=g["prompt"], fikir=fikir, yontem=g.get("yontem")))  # opus-mt mi sözlük mü
+    return sonuc
+
+
 # (prompt id, tur): ilk üretim soğuk, aynı prompt tekrar sıcak
 SIRA = [("doga", "soguk"), ("doga", "sicak"), ("yuz", "normal"), ("hareket", "normal")]
 
 ALANLAR = ["etiket", "zaman", "kod", "gpu", "model", "offload", "attn", "vae", "karo", "derle", "eklenti", "cozunurluk", "kare",
            "adim", "sira", "prompt_id", "tur", "yukleme_sn", "toplam_sn", "metin_kodlama_sn", "denoise_sn",
            "ilk_adim_sn", "medyan_adim_sn", "vae_cozme_sn", "diger_sn", "kaydetme_sn", "tepe_ayrilmis_gb",
-           "tepe_rezerve_gb", "smi_tepe_gb", "cikti", "durum"]
+           "tepe_rezerve_gb", "smi_tepe_gb", "tahmini_toplam_sn", "cikti", "durum"]
 
 try:
     import torch
@@ -165,6 +186,11 @@ def on_kontrol(a):
             import hizlandir  # noqa: F401  (PR #15: video/hizlandir.py)
         except Exception as e:
             eksik.append(f"--offload gpu / --vae hizli: hizlandir.py içe aktarılamadı ({e})")
+    if a.prompt_kaynagi == "gelistir":
+        try:
+            import prompt_gelistir  # noqa: F401
+        except Exception as e:
+            eksik.append(f"--prompt-kaynagi gelistir: prompt_gelistir.py içe aktarılamadı ({e})")
     if a.eklenti and not os.path.isfile(a.eklenti):
         eksik.append(f"--eklenti: dosya yok ({a.eklenti})")
     return eksik
@@ -181,7 +207,7 @@ def gercek_pipeline(a):
         vae = AutoencoderKLWan.from_pretrained(mid, subfolder="vae", torch_dtype=torch.float32)
         pipe = WanPipeline.from_pretrained(mid, vae=vae, torch_dtype=dtype)
     else:
-        pipe = G.build_wan_pipe(a.model, SimpleNamespace(resolution="480p"), dtype)
+        pipe = G.build_wan_pipe(a.model, SimpleNamespace(resolution="720p"), dtype)
     fast = a.adim <= 8
     if fast and not G.apply_fast_lora(pipe, a.model):
         raise SystemExit(f"[!] {a.adim} adım için lightx2v LoRA bulunamadı ({a.model}). LoRA olmadan 4 adım "
@@ -257,7 +283,11 @@ class SahtePipeline:
 
 
 # ---------------------------------------------------------------- ölçüm
-def olcumlu(pipe):
+class SureAsimi(Exception):
+    """Süre sınırı bir üretimin ortasında doldu: üretim adım arasında kesilir."""
+
+
+def olcumlu(pipe, son_an):
     """encode_prompt ve vae.decode'u saran zamanlayıcılar; her üretimden önce sifirla() çağrılır."""
     o = {}
 
@@ -286,6 +316,8 @@ def olcumlu(pipe):
     def cb(_p, _i, _t, _k):
         senk()
         o["adimlar"].append(time.perf_counter())
+        if o["adimlar"][-1] > son_an:
+            raise SureAsimi()
         return {}
 
     sifirla()
@@ -327,6 +359,10 @@ def main():
     p.add_argument("--adim", type=int, default=4)
     p.add_argument("--kare", type=int, default=81)
     p.add_argument("--guidance", type=float, default=0.0)
+    p.add_argument("--prompt-kaynagi", default="sabit", choices=["sabit", "ham", "gelistir"],
+                   help="sabit = hız ölçümü için sabit İngilizce promptlar; ham = kısa Türkçe fikir olduğu gibi; "
+                        "gelistir = aynı fikir prompt_gelistir.py'den geçmiş (kalite önce/sonra)")
+    p.add_argument("--tek", action="store_true", help="Sıcak tekrar yok: her prompt bir kez (doga soğuk, yuz, hareket)")
     p.add_argument("--prompt-sayisi", type=int, default=3, help="1-3: kısa deneme için azaltın")
     p.add_argument("--sure-siniri-dk", type=float, default=25.0, help="Toplam süre sınırı (yükleme dahil)")
     p.add_argument("--out", default=os.path.join(BURASI, "sonuclar"))
@@ -337,20 +373,27 @@ def main():
         a.kare = 9  # CI'da hızlı ve hafif
 
     t_bas = time.perf_counter()
+    if a.dry_run and a.prompt_kaynagi == "gelistir":
+        try:
+            import prompt_gelistir  # noqa: F401
+        except Exception as e:
+            raise SystemExit(f"[!] prompt_gelistir.py yok ({e})")
+    promptlar = promptlari_hazirla(a.prompt_kaynagi)
     zaman = time.strftime("%Y%m%d_%H%M%S")
     etiket = a.etiket or "_".join([a.model, a.offload, a.attn] + (["derle"] if a.derle else []) +
                                   ([f"vae{a.vae}"] if a.vae != "tam" else []) + (["karosuz"] if a.karo == "kapali" else []) +
                                   ([os.path.splitext(os.path.basename(a.eklenti))[0]] if a.eklenti else []) +
+                                  ([a.prompt_kaynagi] if a.prompt_kaynagi != "sabit" else []) +
                                   (["dry"] if a.dry_run else []))
     klasor = os.path.join(a.out, f"{etiket}_{zaman}")
     os.makedirs(klasor, exist_ok=True)
-    w, h, kare = 832, 480, ((a.kare - 1) // 4) * 4 + 1
+    w, h, kare = 1280, 720, ((a.kare - 1) // 4) * 4 + 1
 
     if not a.dry_run and not cuda():
         raise SystemExit("[!] GPU yok. GPU'suz akış testi için: --dry-run")
     gpu = torch.cuda.get_device_name(0) if cuda() else "yok (dry-run)"
     meta = dict(surum=SURUM, etiket=etiket, zaman=zaman, kod=kod_surumu(), gpu=gpu, surumler=surumler(),
-                ayarlar=vars(a), cozunurluk=f"{w}x{h}", kare=kare, seed=SEED, promptlar=PROMPTLAR)
+                ayarlar=vars(a), cozunurluk=f"{w}x{h}", kare=kare, seed=SEED, promptlar=promptlar)
     print(f"[i] {etiket} | GPU: {gpu} | kod: {meta['kod']} | {w}x{h} {kare} kare {a.adim} adım")
 
     if not a.dry_run:
@@ -406,8 +449,8 @@ def main():
     meta["yukleme_smi_tepe_gb"] = smi.al_ve_sifirla()
     print(f"[i] Yükleme: {yukleme:.1f} sn")
 
-    o, sifirla, cb = olcumlu(pipe)
-    sira = [s for s in SIRA if s[0] in [x["id"] for x in PROMPTLAR[: max(1, min(3, a.prompt_sayisi))]]]
+    o, sifirla, cb = olcumlu(pipe, t_bas + a.sure_siniri_dk * 60)
+    sira = [s for s in SIRA if not (a.tek and s[1] == "sicak") and s[0] in [x["id"] for x in promptlar[: max(1, min(3, a.prompt_sayisi))]]]
     son_sure = 0.0
     for n, (pid, tur) in enumerate(sira, 1):
         satir = dict(ortak, sira=n, prompt_id=pid, tur=tur, yukleme_sn=r3(yukleme))
@@ -417,7 +460,7 @@ def main():
             satirlar.append(satir)
             print(f"[!] {pid}/{tur} {satir['durum']}")
             continue
-        prompt = next(x["prompt"] for x in PROMPTLAR if x["id"] == pid)
+        prompt = next(x["prompt"] for x in promptlar if x["id"] == pid)
         sifirla()
         tepe_sifirla()
         smi.al_ve_sifirla()
@@ -463,6 +506,22 @@ def main():
             son_sure = t1 - t0
             print(f"[✓] {n}/{len(sira)} {pid}/{tur}: {t1 - t0:.1f} sn (denoise {denoise or 0:.1f}, "
                   f"VAE {o['vae']:.1f}), tepe {satir['tepe_ayrilmis_gb']} GB")
+        except SureAsimi:
+            # Kesilse de adım başı süre karşılaştırılabilsin: o ana kadarki adımlar + tahmini toplam
+            ad = o["adimlar"]
+            bas = o["kod_bitis"] or t0
+            adim_sureleri = [y - x for x, y in zip([bas] + ad[:-1], ad)]
+            medyan = statistics.median(adim_sureleri) if adim_sureleri else None
+            satir.update(
+                durum=f"kesildi: süre sınırı, {len(ad)}/{a.adim} adım", metin_kodlama_sn=r3(o["metin"]),
+                ilk_adim_sn=r3(adim_sureleri[0] if adim_sureleri else None), medyan_adim_sn=r3(medyan),
+                adim_sureleri=[r3(x) for x in adim_sureleri],
+                # VAE çözme ölçülmediği için dahil değil: alt sınır tahmini
+                tahmini_toplam_sn=r3(o["metin"] + medyan * a.adim) if medyan is not None else None)
+            satir["tepe_ayrilmis_gb"], satir["tepe_rezerve_gb"] = tepe()
+            print(f"[!] {pid}/{tur} {satir['durum']} (medyan adım {medyan or 0:.1f} sn)")
+            if cuda():
+                torch.cuda.empty_cache()
         except Exception as e:
             satir["durum"] = f"hata: {type(e).__name__}: {e}"[:500]
             satir["hata_ayrinti"] = traceback.format_exc()
