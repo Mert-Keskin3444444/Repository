@@ -151,12 +151,14 @@ def main():
         soguk = next((s for s in d["uretimler"] if s.get("tur") == "soguk" and s.get("durum") == "tamam"), None)
         sicak = next((s for s in d["uretimler"] if s.get("tur") == "sicak" and s.get("durum") == "tamam"), None)
         u = [s for s in d["uretimler"] if s.get("durum") == "tamam"]
+        kesik = [s for s in d["uretimler"] if str(s.get("durum", "")).startswith("kesildi")]
         sicaklar = [s for s in u if s.get("tur") != "soguk"]
         d["ozet"] = dict(
             yukleme_sn=d["meta"].get("yukleme_sn"),
             soguk_sn=soguk and soguk["toplam_sn"], sicak_sn=sicak and sicak["toplam_sn"],
             sicak_ort_sn=ort([s["toplam_sn"] for s in sicaklar]),
-            medyan_adim_sn=ort([s["medyan_adim_sn"] for s in sicaklar]),
+            medyan_adim_sn=ort([s["medyan_adim_sn"] for s in sicaklar] or [s.get("medyan_adim_sn") for s in kesik]),
+            tahmini_sn=ort([s.get("tahmini_toplam_sn") for s in kesik]),
             vae_sn=ort([s["vae_cozme_sn"] for s in sicaklar]),
             metin_sn=ort([s["metin_kodlama_sn"] for s in sicaklar]),
             tepe_gb=max([s["tepe_ayrilmis_gb"] for s in u if s.get("tepe_ayrilmis_gb") is not None], default=None),
@@ -178,7 +180,7 @@ def main():
     # ---------------------------------------------------------------- HTML
     sutun = [("Ölçüm", None), ("Ayarlar", None), ("Kod", None), ("Tamam", "tamam"), ("Yükleme sn", "yukleme_sn"),
              ("1. üretim (soğuk) sn", "soguk_sn"), ("Sıcak ort. sn", "sicak_ort_sn"), ("Hız (temel=1)", "hiz_kat"),
-             ("Medyan adım sn", "medyan_adim_sn"), ("Metin kod. sn", "metin_sn"), ("VAE sn", "vae_sn"),
+             ("Medyan adım sn", "medyan_adim_sn"), ("Kesik: tahmini sn", "tahmini_sn"), ("Metin kod. sn", "metin_sn"), ("VAE sn", "vae_sn"),
              ("Tepe VRAM GB (torch)", "tepe_gb"), ("Tepe GB (nvidia-smi)", "smi_gb"), ("Keskinlik", "keskinlik"),
              ("Değişim", "degisim"), ("PSNR temel dB", "psnr_temel"), ("Tekrar PSNR dB", "tekrar_psnr")]
     if clip:
@@ -211,9 +213,11 @@ def main():
                          f"{bicim(s.get('tepe_ayrilmis_gb'))} GB<br>keskinlik {bicim(s['keskinlik'])} · değişim "
                          f"{bicim(s['degisim'], 2)} · PSNR {bicim(s['psnr_temel'])}"
                          + (f" · CLIP {bicim(s.get('clip'))}" if clip else ""))
-                kendi = next((x["prompt"] for x in d["meta"]["promptlar"] if x["id"] == pid), metin)
-                if kendi != metin:
-                    bilgi += f"<br><i>prompt: {html.escape(kendi)}</i>"
+                kp = next((x for x in d["meta"]["promptlar"] if x["id"] == pid), {})
+                if kp.get("prompt", metin) != metin:
+                    bilgi += f"<br><i>prompt: {html.escape(kp['prompt'])}</i>"
+                if kp.get("yontem"):
+                    bilgi += f"<br>geliştirme yöntemi: {html.escape(kp['yontem'])}"
                 icerik = f"<video src='{src}' muted loop playsinline preload=metadata></video><p>{bilgi}</p>"
             else:
                 icerik = "<div class=yok>üretim yok</div>"

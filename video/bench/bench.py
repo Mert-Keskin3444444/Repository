@@ -21,7 +21,8 @@ Sonra:  python bench/rapor.py   -> bench/sonuclar/rapor.html (yan yana videolar 
 
 Çıktılar: bench/sonuclar/<etiket>_<zaman>/ altında sonuc.json, sonuc.csv ve mp4'ler;
 ayrıca bench/sonuclar/ozet.csv dosyasına her üretim bir satır eklenir.
-Süre sınırı: --sure-siniri-dk (varsayılan 25). Sıradaki üretim sınırı aşacaksa atlanır ve JSON'a yazılır.
+Süre sınırı: --sure-siniri-dk (varsayılan 25). Sınır bir üretimin ortasında dolarsa üretim adım arasında kesilir
+("kesildi: k/N adım", o ana kadarki adım süreleri ve tahmini_toplam_sn kaydedilir); sıradaki üretim aşacaksa atlanır.
 """
 import argparse
 import csv
@@ -65,7 +66,11 @@ def promptlari_hazirla(kaynak):
         return [dict(id=i, prompt=FIKIRLER[i]) for i in FIKIRLER]
     from prompt_gelistir import gelistir  # PR #18: video/prompt_gelistir.py
 
-    return [dict(id=i, prompt=gelistir(FIKIRLER[i])["prompt"], fikir=FIKIRLER[i]) for i in FIKIRLER]
+    sonuc = []
+    for i, fikir in FIKIRLER.items():
+        g = gelistir(fikir)
+        sonuc.append(dict(id=i, prompt=g["prompt"], fikir=fikir, yontem=g.get("yontem")))  # opus-mt mi sözlük mü
+    return sonuc
 
 
 # (prompt id, tur): ilk üretim soğuk, aynı prompt tekrar sıcak
@@ -74,7 +79,7 @@ SIRA = [("doga", "soguk"), ("doga", "sicak"), ("yuz", "normal"), ("hareket", "no
 ALANLAR = ["etiket", "zaman", "kod", "gpu", "model", "offload", "attn", "vae", "karo", "derle", "eklenti", "cozunurluk", "kare",
            "adim", "sira", "prompt_id", "tur", "yukleme_sn", "toplam_sn", "metin_kodlama_sn", "denoise_sn",
            "ilk_adim_sn", "medyan_adim_sn", "vae_cozme_sn", "diger_sn", "kaydetme_sn", "tepe_ayrilmis_gb",
-           "tepe_rezerve_gb", "smi_tepe_gb", "cikti", "durum"]
+           "tepe_rezerve_gb", "smi_tepe_gb", "tahmini_toplam_sn", "cikti", "durum"]
 
 try:
     import torch
@@ -278,7 +283,11 @@ class SahtePipeline:
 
 
 # ---------------------------------------------------------------- ölçüm
-def olcumlu(pipe):
+class SureAsimi(Exception):
+    """Süre sınırı bir üretimin ortasında doldu: üretim adım arasında kesilir."""
+
+
+def olcumlu(pipe, son_an):
     """encode_prompt ve vae.decode'u saran zamanlayıcılar; her üretimden önce sifirla() çağrılır."""
     o = {}
 
@@ -307,6 +316,8 @@ def olcumlu(pipe):
     def cb(_p, _i, _t, _k):
         senk()
         o["adimlar"].append(time.perf_counter())
+        if o["adimlar"][-1] > son_an:
+            raise SureAsimi()
         return {}
 
     sifirla()
@@ -438,7 +449,7 @@ def main():
     meta["yukleme_smi_tepe_gb"] = smi.al_ve_sifirla()
     print(f"[i] Yükleme: {yukleme:.1f} sn")
 
-    o, sifirla, cb = olcumlu(pipe)
+    o, sifirla, cb = olcumlu(pipe, t_bas + a.sure_siniri_dk * 60)
     sira = [s for s in SIRA if not (a.tek and s[1] == "sicak") and s[0] in [x["id"] for x in promptlar[: max(1, min(3, a.prompt_sayisi))]]]
     son_sure = 0.0
     for n, (pid, tur) in enumerate(sira, 1):
@@ -495,6 +506,22 @@ def main():
             son_sure = t1 - t0
             print(f"[✓] {n}/{len(sira)} {pid}/{tur}: {t1 - t0:.1f} sn (denoise {denoise or 0:.1f}, "
                   f"VAE {o['vae']:.1f}), tepe {satir['tepe_ayrilmis_gb']} GB")
+        except SureAsimi:
+            # Kesilse de adım başı süre karşılaştırılabilsin: o ana kadarki adımlar + tahmini toplam
+            ad = o["adimlar"]
+            bas = o["kod_bitis"] or t0
+            adim_sureleri = [y - x for x, y in zip([bas] + ad[:-1], ad)]
+            medyan = statistics.median(adim_sureleri) if adim_sureleri else None
+            satir.update(
+                durum=f"kesildi: süre sınırı, {len(ad)}/{a.adim} adım", metin_kodlama_sn=r3(o["metin"]),
+                ilk_adim_sn=r3(adim_sureleri[0] if adim_sureleri else None), medyan_adim_sn=r3(medyan),
+                adim_sureleri=[r3(x) for x in adim_sureleri],
+                # VAE çözme ölçülmediği için dahil değil: alt sınır tahmini
+                tahmini_toplam_sn=r3(o["metin"] + medyan * a.adim) if medyan is not None else None)
+            satir["tepe_ayrilmis_gb"], satir["tepe_rezerve_gb"] = tepe()
+            print(f"[!] {pid}/{tur} {satir['durum']} (medyan adım {medyan or 0:.1f} sn)")
+            if cuda():
+                torch.cuda.empty_cache()
         except Exception as e:
             satir["durum"] = f"hata: {type(e).__name__}: {e}"[:500]
             satir["hata_ayrinti"] = traceback.format_exc()

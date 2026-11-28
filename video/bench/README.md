@@ -18,8 +18,9 @@ bench-rapor --temel temel                                   # -> /workspace/vide
 ```
 `--tek` = her prompt bir kez (sıcak tekrar yok). `--offload gpu` ve `--vae hizli` için `hizlandir.py`, `--attn sage`
 için sageattention gerekir; ön koşullar model yüklenmeden önce kontrol edilir, eksikse hemen çıkar. Bellek
-yetmezse (OOM) hata sonuc.json'a yazılır, sıradaki komut çalışır. Süre sınırı her komut için ayrıdır; sıradaki
-üretim sınırı aşacaksa atlanır ve JSON'da "atlandı" yazar. Raporda temel en eski ölçüm sayılır, bu plan temeli
+yetmezse (OOM) hata sonuc.json'a yazılır, sıradaki komut çalışır. Süre sınırı her komut için ayrıdır (yükleme dahil); sınır
+bir üretimin ortasında dolarsa üretim adım arasında kesilir, JSON'a "kesildi: k/N adım", o ana kadarki adım süreleri
+ve `tahmini_toplam_sn` (metin kodlama + medyan adım × adım sayısı, VAE hariç) yazılır; sıradaki üretimler atlanır. Raporda temel en eski ölçüm sayılır, bu plan temeli
 en sona koyduğu için `--temel temel` verin. Bitince pod'u durdurun. Oturum maliyeti = pod saatlik ücreti × geçen
 süre (her JSON'da `toplam_oturum_sn`).
 
