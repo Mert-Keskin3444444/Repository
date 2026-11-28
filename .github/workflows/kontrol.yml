@@ -16,7 +16,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Sözdizimi (Python + bash)
         run: |
-          python -m py_compile video/*.py video/runpod/*.py
+          python -m py_compile video/*.py video/runpod/*.py video/bench/*.py
           for f in video/*.sh video/runpod/*.sh; do bash -n "$f"; done
           python -c "import json; json.load(open('video/Video_Uretici.ipynb')); json.load(open('video/promptlar/kutuphane.json'))"
       - name: generate.py --liste ve hatalı kullanım
@@ -32,6 +32,14 @@ jobs:
           STUB=$(python tests/stub_torch.py)
           cd video && (PYTHONPATH=$STUB python generate.py --gelistir --prompt "yağmurda yürüyen yaşlı adam" > /tmp/g.txt 2>&1 || true)
           cat /tmp/g.txt && grep -q "Geliştirilmiş prompt" /tmp/g.txt
+      - name: Benchmark dry-run (GPU'suz ölçüm + rapor)
+        run: |
+          pip install -q numpy
+          python video/bench/bench.py --dry-run --etiket temel --out /tmp/bench
+          python video/bench/bench.py --dry-run --etiket ikinci --attn sage --out /tmp/bench
+          python video/bench/rapor.py --out /tmp/bench
+          python -c "import json; d=json.load(open('/tmp/bench/rapor.json')); assert len(d)==2 and all(x['ozet']['tamam']=='4/4' for x in d), d"
+          grep -q "<video" /tmp/bench/rapor.html
       - name: Shorts duman testi (ffmpeg testsrc)
         run: |
           ffmpeg -loglevel error -f lavfi -i testsrc2=size=832x480:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/a.mp4

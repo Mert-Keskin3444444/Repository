@@ -50,6 +50,9 @@ shorts outputs/a.mp4 outputs/b.mp4 --baslik "Bunu biliyor muydun?"
 #    seslendirme + müzik + 1080p60 tek seferde:
 shorts outputs/a.mp4 --seslendir "Bugün size ilginç bir bilgi anlatacağım." --muzik muzik.mp3 --hd
 
+# 1080p + 60 fps: hd60 (Real-ESRGAN, hızlı) ya da hd60s (SeedVR2, titreşimsiz; önce bir kez: bash seedvr2_kurulum.sh, bkz. SEEDVR2.md)
+hd60s --video outputs/video.mp4
+
 # Hızlı/hafif yedek model: CogVideoX-2B
 video --model cogvideox2b --prompt "..."
 ```
@@ -83,3 +86,5 @@ hedefi olan -14 LUFS'a ayarlanır. Pod dışında da çalışır: `pip install f
 | RIFE 4.26 | `/workspace/apps/Practical-RIFE` |
 
 Kurulumu yeniden yapmak gerekirse: `bash /workspace/video/kurulum.sh` (eksikleri tamamlar).
+
+Daha hızlı model yükleme (isteğe bağlı, bir kez): `python bf16_donustur.py` ardından `python bf16_donustur.py --tasi`. Wan2.1-14B 76 GB → 39 GB bf16 kopyaya (`/workspace/models/Wan2.1-T2V-14B-bf16`) çevrilir; `generate.py` ve arayüz bu kopyayı varsa kendiliğinden kullanır.
