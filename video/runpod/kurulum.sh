@@ -24,6 +24,15 @@ $HF download THUDM/CogVideoX-2b > $L/dl_cog.log 2>&1 &
 step "3) RIFE (kare ara doldurma)"
 [ -d $W/apps/Practical-RIFE ] || git clone -q https://github.com/hzwer/Practical-RIFE $W/apps/Practical-RIFE
 $HF download lopi999/rife_v4.26 flownet.pkl IFNet_HDv3.py RIFE_HDv3.py refine.py --local-dir $W/apps/Practical-RIFE/train_log > $L/dl_rife.log 2>&1
+# İsteğe bağlı alternatifler (rife_interp.py --model 4.25 | 4.26-heavy), ~23 MB'lık ziplere
+for v in 4.25 4.26.heavy; do d=$W/apps/rife_models/${v/.heavy/-heavy}
+  [ -f $d/flownet.pkl ] || { $HF download Bash2X/RIFE-Models RIFE_v$v.zip --local-dir $W/apps/rife_models/zip >> $L/dl_rife.log 2>&1 &&
+    python3 -c "import zipfile,sys,os; z=zipfile.ZipFile(sys.argv[1]); os.makedirs(sys.argv[2],exist_ok=True)
+for n in z.namelist():
+    b=os.path.basename(n)
+    if n.startswith('train_log/') and b in ('flownet.pkl','IFNet_HDv3.py','RIFE_HDv3.py','refine.py'): open(os.path.join(sys.argv[2],b),'wb').write(z.read(n))" \
+      $W/apps/rife_models/zip/RIFE_v$v.zip $d; }
+done
 
 step "4) LatentSync 1.6 (dudak senkronu)"
 [ -d $W/apps/LatentSync ] || git clone -q https://github.com/bytedance/LatentSync $W/apps/LatentSync

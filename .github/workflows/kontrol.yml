@@ -53,3 +53,8 @@ jobs:
           print(r[0])
           PY
           ls /tmp/out | grep -q "_SON.mp4" || { cat /tmp/app.log; exit 1; }
+      - name: RIFE 16 fps -> tam 60 fps (CPU, eşit aralıklı kareler)
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q opencv-python-headless numpy
+          bash tests/rife_60fps.sh /tmp/rife_test
