@@ -169,6 +169,7 @@ def gercek_pipeline(a):
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
     dtype = G.half_dtype()
+    a.model_yolu = G.MODELS[a.model]  # yerel bf16 kopya mı HF deposu mu: yükleme süresini etkiler
     if a.model in ("wan14b", "wan1.3b"):
         mid = G.MODELS[a.model]
         vae = AutoencoderKLWan.from_pretrained(mid, subfolder="vae", torch_dtype=torch.float32)
