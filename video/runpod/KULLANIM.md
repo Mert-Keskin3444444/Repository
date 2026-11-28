@@ -81,3 +81,15 @@ hedefi olan -14 LUFS'a ayarlanır. Pod dışında da çalışır: `pip install f
 | RIFE 4.26 | `/workspace/apps/Practical-RIFE` |
 
 Kurulumu yeniden yapmak gerekirse: `bash /workspace/video/kurulum.sh` (eksikleri tamamlar).
+
+## Hız ayarları (aynı A40, donanım yükseltmeden)
+| Komut | Ne yapar |
+|---|---|
+| `video --turbo --prompt "..."` | Model GPU'da kalır (CPU offload yok), SageAttention, bf16 VAE, hızlı yükleme kopyası |
+| `video --turbo --derle ...` | + torch.compile (ilk video uzun sürer, sonrakiler hızlı; önbellek diskte kalır) |
+| `video --turbo --vae hizli ...` | Önizleme: VAE çözme saniyenin altında, kalite biraz düşer |
+| `video --turbo --toplu liste.txt` | Her satır bir video, model **bir kez** yüklenir |
+| `bash /workspace/video/hiz_kurulum.sh` | SageAttention 2'yi bir kez derler (Ampere için asıl hızlı sürüm) |
+
+Arayüz varsayılan olarak turbo açılır. Eski davranış için: `STUDYO_HIZ=eski arayuz`.
+Kazançlar şimdilik tahmindir; kesin sayılar kıyaslama (benchmark) sonuçlarından gelecek.
