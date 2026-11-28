@@ -35,6 +35,25 @@ cp "$0" $TOPLA/ 2>/dev/null || true
 # 2) SageAttention 2 (bench'in ilk ayarı için; derlenemezse o ölçüm hatayı sonuc.json'a yazar)
 adim sage_kurulum 12 50 bash /workspace/video/hiz_kurulum.sh
 
+# 2b) Volume okuma hızı (pod lideri, ≤3 dk): tek akış + 8 paralel akış, Wan transformer shard'ları üzerinde.
+# Not: okunan veri sayfa önbelleğine girer; ardından önbellek boşaltılmaya çalışılır (konteynerde izin olmayabilir).
+cat > /tmp/okuma.sh <<'O'
+W=$(ls -d /workspace/hf/hub/models--Wan-AI--Wan2.1-T2V-14B-Diffusers/snapshots/*/transformer 2>/dev/null | head -1)
+[ -z "$W" ] && W=/workspace/models/Wan2.1-T2V-14B-bf16/transformer
+cd "$W" || exit 1
+ls -lS *.safetensors | awk '{printf "%s %.1f GB\n", $9, $5/1e9}'
+sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null && echo "drop_caches: tamam" || echo "drop_caches: izin yok"
+B=$(ls -S *.safetensors | head -1)
+t0=$(date +%s.%N); timeout 60 dd if="$B" of=/dev/null bs=16M count=256 status=none; t1=$(date +%s.%N)
+python3 -c "print(f'tek akış: 4 GB / {$t1-$t0:.1f} sn = {4096/($t1-$t0):.0f} MB/s')"
+t0=$(date +%s.%N)
+ls *.safetensors | grep -v "^$B$" | head -8 | xargs -P8 -I{} timeout 90 dd if={} of=/dev/null bs=16M count=128 status=none
+t1=$(date +%s.%N); N=$(ls *.safetensors | grep -v "^$B$" | head -8 | wc -l)
+python3 -c "print(f'paralel x$N: {$N*2} GB / {$t1-$t0:.1f} sn = {$N*2048/($t1-$t0):.0f} MB/s')"
+sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+O
+adim okuma_hizi 4 3 bash /tmp/okuma.sh && cat $LOG/oturum_okuma_hizi.log >> $OZET
+
 # 3) Bench, 720p, bench/README.md sırası
 adim bench_gpu_sage_bf16 16 16 $BENCH --etiket gpu_sage_bf16 --offload gpu --attn sage --vae bf16 --tek --prompt-sayisi 1 --sure-siniri-dk 15
 adim bench_gpu           13 13 $BENCH --etiket gpu --offload gpu --tek --prompt-sayisi 1 --sure-siniri-dk 12
