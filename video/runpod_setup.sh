@@ -7,7 +7,7 @@ BASE=https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video
 D=/workspace/video; mkdir -p $D/outputs /workspace/logs; cd $D
 for f in generate.py hizlandir.py prompt_gelistir.py requirements.txt Video_Uretici.ipynb; do curl -fsSLO "$BASE/$f"; done
 mkdir -p promptlar && for f in kutuphane.json README.md; do curl -fsSL -o "promptlar/$f" "$BASE/promptlar/$f"; done
-for f in KULLANIM.md app.py arayuz.sh hd60.py kurulum.sh lipsync.sh ortam.sh rife_interp.py hiz_kurulum.sh ses_kurulum.sh seedvr2_kurulum.sh shorts.py tts.py SES_KLONLAMA.md SEEDVR2.md bf16_donustur.py; do
+for f in KULLANIM.md app.py arayuz.sh hd60.py kurulum.sh lipsync.sh ortam.sh rife_interp.py hiz_kurulum.sh ses_kurulum.sh seedvr2_kurulum.sh shorts.py tts.py SES_KLONLAMA.md SEEDVR2.md bf16_donustur.py oturum.sh bekci.sh; do
   curl -fsSLO "$BASE/runpod/$f"
 done
 mkdir -p bench && for f in bench.py rapor.py README.md; do curl -fsSL -o "bench/$f" "$BASE/bench/$f"; done
