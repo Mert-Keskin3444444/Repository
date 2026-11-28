@@ -91,6 +91,7 @@ Notlar:
 |---|---|
 | `--model auto/wan14b/wan1.3b/cogvideox2b` | Model seçimi (auto = GPU'ya göre) |
 | `--resolution 720p/1080p` | 720p (en düşük, varsayılan) ya da 1080p (720p üretim + büyütme, 60 fps) |
+| `--i2v-720p` | Görüntüden videoda (wan14b-i2v) 720P ağırlığı (~33 GB ek indirme). Varsayılan ağırlık 480p'de eğitildi; 720p çıktıda kalite kaybı olabilir, bu bayrak daha iyi sonuç verir |
 | `--frames` | Kare sayısı. Wan: 81 = ~5 sn (16 fps). CogVideoX: en fazla 49 = ~6 sn (8 fps) |
 | `--steps` | Adım sayısı. Varsayılan 50; RunPod'da hızlı LoRA varsa 4 |
 | `--yavas` | Hızlı 4 adım modunu kapatır |
