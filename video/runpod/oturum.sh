@@ -36,7 +36,7 @@ adim sage_kurulum 12 50 bash /workspace/video/hiz_kurulum.sh
 # 3) Bench, 720p, bench/README.md sırası
 adim bench_gpu_sage_bf16 16 16 $BENCH --etiket gpu_sage_bf16 --offload gpu --attn sage --vae bf16 --tek --prompt-sayisi 1 --sure-siniri-dk 15
 adim bench_gpu           13 13 $BENCH --etiket gpu --offload gpu --tek --prompt-sayisi 1 --sure-siniri-dk 12
-adim bench_temel         13 13 $BENCH --etiket temel --tek --prompt-sayisi 1 --sure-siniri-dk 12
+adim bench_temel          9  9 $BENCH --etiket temel --tek --prompt-sayisi 1 --sure-siniri-dk 8
 adim bench_rapor 3 1 $PY /workspace/video/bench/rapor.py --temel temel
 
 # 4) bf16: dönüştür (transformer konteyner diskine) → aynı seed ile temel ayarla üret → PSNR >= 45 ise taşı, değilse dokunma
@@ -47,20 +47,16 @@ elif adim bf16_donustur 15 30 $PY /workspace/video/bf16_donustur.py && [ -f /roo
   T=/root/bf16_test; rm -rf $T; mkdir -p $T
   for d in scheduler tokenizer vae text_encoder model_index.json; do ln -s $TR_DST/$d $T/$d; done
   ln -s /root/stage_tr $T/transformer
-  adim bench_bf16 13 13 env WAN14B_YEREL=$T $BENCH --etiket bf16_temel --tek --prompt-sayisi 1 --sure-siniri-dk 12
-  adim bench_rapor2 3 1 $PY /workspace/video/bench/rapor.py --temel temel
-  PSNR=$($PY - <<'P'
-import json
-try:
-    r = json.load(open("/workspace/video/bench/sonuclar/rapor.json"))
-    v = [x["ozet"].get("psnr_temel") for x in r if x["etiket"] == "bf16_temel"]
-    print(v[-1] if v and v[-1] is not None else "yok")
-except Exception as e:
-    print("yok")
-P
-)
-  not "bf16 PSNR (temele göre) = $PSNR dB"
-  if $PY -c "import sys; v='$PSNR'; sys.exit(0 if v!='yok' and float(v)>=45 else 1)"; then
+  # Aynı ayar (offload gpu), aynı seed: fp32 "gpu" ölçümüne karşı doğrudan ffmpeg PSNR (rapor.json'un temel seçiminden bağımsız)
+  adim bench_bf16 13 13 env WAN14B_YEREL=$T $BENCH --etiket bf16_gpu --offload gpu --tek --prompt-sayisi 1 --sure-siniri-dk 12
+  A=$(ls -t $SON/gpu_[0-9]*/*.mp4 2>/dev/null | head -1); B=$(ls -t $SON/bf16_gpu_[0-9]*/*.mp4 2>/dev/null | head -1)
+  PSNR=yok
+  if [ -n "$A" ] && [ -n "$B" ]; then
+    PSNR=$(ffmpeg -v info -i "$A" -i "$B" -lavfi psnr -f null - 2>&1 | grep -o 'average:[^ ]*' | tail -1 | cut -d: -f2)
+    [ -z "$PSNR" ] && PSNR=yok
+  fi
+  not "bf16 PSNR (gpu fp32 ↔ bf16_gpu, $A ↔ $B) = $PSNR dB"
+  if $PY -c "import sys; v='$PSNR'; sys.exit(0 if v!='yok' and (v=='inf' or float(v)>=45) else 1)"; then
     adim bf16_tasi 10 4 $PY /workspace/video/bf16_donustur.py --tasi && not "fp32 silindi, bf16 yerinde"
   else
     not "PSNR < 45 ya da ölçülemedi: fp32 SİLİNMEDİ, stage kaybolacak"
@@ -70,7 +66,7 @@ else
 fi
 
 # 5) SeedVR2 A/B + hd60 60 fps doğrulaması (720p bench klibi). esrgan koşusu aynı zamanda hd60 GPU doğrulamasıdır.
-KLIP=$(ls -t $SON/temel_*/*.mp4 $SON/*/*.mp4 2>/dev/null | head -1)
+KLIP=$(ls -t $SON/gpu_[0-9]*/*.mp4 2>/dev/null | head -1)
 if [ -z "$KLIP" ]; then
   not "720p klip yok, SeedVR2/hd60 atlandı"
 else
@@ -91,7 +87,8 @@ else
       -filter_complex "[0:v][1:v]hstack,select=eq(n\,90)" -frames:v 1 $TOPLA/ab_kare.jpg
 fi
 
-# 6) Topla ve durdur
+# 6) Son rapor (bf16 dahil), topla ve durdur
+adim bench_rapor_son 3 0 $PY /workspace/video/bench/rapor.py --temel temel
 cp $LOG/oturum_*.log $TOPLA/ 2>/dev/null; df -h /workspace >> $OZET
 not "BİTTİ toplam $(( ($(date +%s) - BASLA) / 60 )) dk → $TOPLA"
 touch $TOPLA/BITTI
