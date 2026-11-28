@@ -7,7 +7,22 @@ Her şey kalıcı ağ diskinde (`/workspace`, 150 GB, CA-MTL-1). Pod durdurulsa 
 - **Kapatmak:** işiniz bitince **Stop**. Pod kapalıyken sadece disk ücreti işler.
 - Claude'a "pod'u aç / kapat" demeniz de yeterli.
 
-## Kullanım (Connect → Web Terminal veya Jupyter terminali)
+## En kolayı: tarayıcı arayüzü (Video Stüdyosu)
+```bash
+source /workspace/video/ortam.sh && arayuz     # ya da: bash /workspace/video/arayuz.sh
+```
+Sonra RunPod → pod → **Connect → HTTP Service [Port 7860]**. Giriş: kullanıcı adı `mert`, şifre komutun çıktısında
+(ilk açılışta rastgele üretilir, `/workspace/video/.arayuz_sifre` dosyasında durur).
+
+- **Yazıdan video:** açıklamayı yaz, boyutu (yatay / dikey Shorts) ve kaliteyi (16 fps, 32 fps, 1080p 60 fps) seç, **Video üret**.
+  İsteğe bağlı: Türkçe seslendirme metni, kendi ses kaydın (ses klonlama), dudak senkronu.
+- **Konuşan yüz:** yüz videosu + ses dosyası ya da metin → dudakları sese uyan video.
+- **Geçmiş:** son 30 video; oynat, indir.
+
+Model ilk açılışta arkada bir kez yüklenir (~3-4 dk, sayfanın üstünde durum yazar); bu sırada gönderilen istek sıraya girer.
+Aynı anda tek video üretilir. GPU'suz bilgisayarda denemek için: `STUDYO_DEMO=1 python video/runpod/app.py` (sahte video, aynı akış).
+
+## Komut satırı (Connect → Web Terminal veya Jupyter terminali)
 ```bash
 source /workspace/video/ortam.sh
 
