@@ -5,8 +5,8 @@ Metinden video üreten, tek tıkla çalışan altyapı. GPU'yu kendisi algılar 
 | Nerede | GPU | Seçilen model | Maliyet | 5 sn video süresi (yaklaşık) |
 |---|---|---|---|---|
 | Google Colab | T4 16 GB | CogVideoX-2B (float16) | Ücretsiz | 15–25 dk |
-| RunPod | A40 48 GB | **Wan2.1-T2V-14B** | ~0,40–0,60 $/saat | 480p: ~10–15 dk, 720p: ~30+ dk |
-| RunPod | RTX 4090 24 GB | Wan2.1-T2V-14B (CPU offload) | ~0,35–0,70 $/saat | daha yavaş, 480p önerilir |
+| RunPod | A40 48 GB | **Wan2.1-T2V-14B** | ~0,40–0,60 $/saat | 720p: ~30+ dk (tahmin, bench ile ölçülecek) |
+| RunPod | RTX 4090 24 GB | Wan2.1-T2V-14B (CPU offload) | ~0,35–0,70 $/saat | daha yavaş |
 
 > Fiyatlar ve süreler tahmindir; RunPod fiyatları değişir. Video ne kadar uzun/yüksek çözünürlükse o kadar yavaş.
 
@@ -78,6 +78,7 @@ Notlar:
 - `generate.py` — asıl üretim kodu (komut satırı: `python generate.py --prompt "..."`).
 - `Video_Uretici.ipynb` — tek tık not defteri (Colab ve RunPod Jupyter).
 - `runpod_setup.sh` — RunPod: en güncel kodu `/workspace/video`'ya çeker, kurulum yoksa `runpod/kurulum.sh` ile kurar.
+- `prompt_gelistir.py` — kısa Türkçe fikri ayrıntılı İngilizce Wan promptuna çevirir (CPU, ücretsiz, yerel).
 - `promptlar/` — 22 hazır gerçekçi prompt + negatif setleri ve prompt yazma rehberi ([`promptlar/README.md`](promptlar/README.md)).
 - `runpod/` — pod araçları (seslendirme, kendi sesinizle klonlama, dudak senkronu, RIFE, 1080p/60, YouTube Shorts çıktısı, web arayüzü).
 - `runpod/shorts.py` — Shorts/Reels/TikTok: 9:16 kırpma, çoklu klip birleştirme, Whisper ile otomatik altyazı, müzik.
@@ -89,7 +90,7 @@ Notlar:
 | Ayar | Ne işe yarar |
 |---|---|
 | `--model auto/wan14b/wan1.3b/cogvideox2b` | Model seçimi (auto = GPU'ya göre) |
-| `--resolution 480p/720p` | Wan için çözünürlük (720p için 40 GB+ önerilir) |
+| `--resolution 720p/1080p` | 720p (en düşük, varsayılan) ya da 1080p (720p üretim + büyütme, 60 fps) |
 | `--frames` | Kare sayısı. Wan: 81 = ~5 sn (16 fps). CogVideoX: en fazla 49 = ~6 sn (8 fps) |
 | `--steps` | Adım sayısı. Varsayılan 50; RunPod'da hızlı LoRA varsa 4 |
 | `--yavas` | Hızlı 4 adım modunu kapatır |
@@ -100,5 +101,7 @@ Notlar:
 | `--dikey` | 9:16 dikey video (Shorts/Reels), yalnızca Wan |
 | `--negatif-turu` | Hazır negatif set: temel, temel_zh, gercekci, karakter, dikey |
 | `--ek "..."` | Promptun sonuna metin ekler |
+| `--gelistir` | `--prompt`'taki kısa Türkçe fikri 80-120 kelimelik İngilizce prompta çevirir (çekim + özne + hareket + kamera + ışık + lens + doku) |
+| `--gelistir-llm` | Geliştirmede küçük yerel LLM de kullanır (Qwen2.5-1.5B, ~3 GB, deneysel) |
 
-İpucu: Promptu İngilizce, detaylı yazın (özne, hareket, ortam, ışık, kamera hareketi). Ayrıntılı kurallar: [`promptlar/README.md`](promptlar/README.md).
+İpucu: Türkçe kısa yazıp `--gelistir` ekleyebilirsiniz: `video --gelistir --prompt "karda koşan kırmızı tilki"`. Elle yazacaksanız promptu İngilizce, detaylı yazın (özne, hareket, ortam, ışık, kamera hareketi). Ayrıntılı kurallar: [`promptlar/README.md`](promptlar/README.md).

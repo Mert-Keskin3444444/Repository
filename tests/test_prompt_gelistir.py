@@ -1,0 +1,116 @@
+"""prompt_gelistir.py için CPU birim testleri (GPU, model indirme ve ağ gerekmez).
+
+Çalıştırma:  python tests/test_prompt_gelistir.py
+Çeviri modeli (transformers) bilerek devre dışı bırakılır: testler sözlük yolunu ve kuralları sınar.
+"""
+import os
+import sys
+
+sys.modules["transformers"] = None  # çeviri modelini yükleme -> sözlük yedeğine düşsün
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "video"))
+import prompt_gelistir as g  # noqa: E402
+
+KUT = g.kutuphane()
+
+
+def test_kutuphane_yapisi():
+    gel = KUT["gelistirici"]
+    for ad, t in gel["turler"].items():
+        for k in ("cekim", "hareket", "kamera", "lens", "doku", "negatif"):
+            assert t.get(k) is not None, f"{ad}.{k} eksik"
+        assert t["negatif"] in KUT["negatifler"], f"{ad}: bilinmeyen negatif seti {t['negatif']}"
+    assert "genel" in gel["turler"]
+
+
+def test_tur_algilama():
+    assert g.kural_gelistir("yağmurda yürüyen yaşlı adam")["tur"] == "insan"
+    assert g.kural_gelistir("karda koşan tilki")["tur"] == "hayvan"
+    assert g.kural_gelistir("sisli dağlar")["tur"] == "manzara"
+    assert g.kural_gelistir("dumanı tüten kahve fincanı")["tur"] == "urun"
+    assert g.kural_gelistir("gece otoyolda giden araba")["tur"] == "arac"
+    assert g.kural_gelistir("soyut renkli şekiller")["tur"] == "genel"
+
+
+def test_kelime_siniri():
+    # kısa anahtarlar tam kelime olmalı: "atlet" -> at (hayvan) değil; "evren" -> ev (iç mekân) değil
+    assert g.kural_gelistir("koşan atlet")["tur"] == "insan"
+    assert "window light" not in g.kural_gelistir("evrende parlayan yıldızlar")["prompt"]
+    assert g.eslesir(" büyük atı ", "=atı") and not g.eslesir(" atış ", "=atı")
+    assert g.kural_gelistir("kızıl saçlı adam")["tur"] == "insan"
+    assert g.kural_gelistir("kızıl tilki")["tur"] == "hayvan"     # "kız" tam kelime
+    assert g.kural_gelistir("ağaçların gölgesinde uyuyan kedi")["tur"] == "hayvan"  # "göl" gölgeyi tutmaz
+
+
+def test_formul_ve_uzunluk():
+    for fikir in ["yağmurda yürüyen yaşlı adam", "karda koşan kırmızı tilki", "gün batımında sahil",
+                  "masada dumanı tüten kahve", "çatıda dans eden genç kız"]:
+        s = g.gelistir(fikir)
+        n = g.kelime_sayisi(s["prompt"])
+        assert 60 <= n <= 130, f"{fikir}: {n} kelime"
+        p = s["prompt"].lower()
+        assert "camera" in p and "lens" in p and "light" in p, fikir
+
+
+def test_isik_ve_hava():
+    p = g.gelistir("gün batımında yağmurda yürüyen kadın")["prompt"]
+    assert "golden hour" in p and "Raindrops" in p
+    assert "Night scene" in g.gelistir("gece sokakta yürüyen adam")["prompt"]
+    assert "window light" in g.gelistir("mutfakta yemek yapan kadın")["prompt"]
+
+
+def test_kamera_istegi_ezer():
+    s = g.gelistir("İstanbul Boğazı üzerinde drone çekimi")
+    assert s["prompt"].startswith("Aerial drone shot")
+    assert s["prompt"].lower().count("drone shot") == 1  # çekim tipi tekrarlanmaz
+    assert "Fixed camera" in g.gelistir("sabit kamera, dalgalar kayalara çarpıyor")["prompt"]
+
+
+def test_dikey():
+    s = g.gelistir("kameraya konuşan kadın", dikey=True)
+    assert s["prompt"].startswith("Vertical video,")
+    assert s["negatif_turu"] == "dikey"
+    assert "vertical frame" in s["prompt"]
+
+
+def test_yalnizca_olumlu():
+    assert "no " not in (" " + g.gelistir("yağmurda yürüyen yaşlı adam")["prompt"].lower())
+    t = g.olumlu_yap("A man walks, no blur, no text, without people in the background. Soft light.")
+    assert "no " not in t.lower() and "without" not in t.lower()
+    assert "sharp focus" in t and "Soft light." in t
+
+
+def test_sozluk_cevirisi():
+    assert g.sozluk_cevir("karda koşan kırmızı tilki") == "a red fox running in the snow"
+    assert g.sozluk_cevir("yağmurda yürüyen yaşlı adam") == "an elderly man walking in the rain"
+    assert g.sozluk_cevir("çatıda dans eden genç kız") == "a young girl dancing on the rooftop"
+    assert "horse" not in g.sozluk_cevir("gece sokakta koşan köpek")  # "at night" yeniden çevrilmez
+    assert "çekim" not in g.sozluk_cevir("pencere ışığında gülümseyen kadın, yakın çekim")
+    # çoğu kelime bilinmiyorsa karışık cümle yerine düzgün Türkçe kalır
+    assert g.sozluk_cevir("uzay istasyonunda süzülen astronot") == "uzay istasyonunda süzülen astronot"
+
+
+def test_ingilizce_girdi_cevrilmez():
+    s = g.gelistir("A red fox running through snow")
+    assert "a red fox running through snow" in s["prompt"]
+    assert "yok" in s["yontem"]
+
+
+def test_llm_hatasi_kurala_duser():
+    s = g.gelistir("karda koşan tilki", llm=True)  # transformers yok -> kural tabanlı sonuç
+    assert s["yontem"].startswith("kural")
+
+
+def test_bos_girdi():
+    try:
+        g.gelistir("  ")
+    except ValueError:
+        return
+    raise AssertionError("boş girdi hata vermeli")
+
+
+if __name__ == "__main__":
+    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for ad, fn in testler:
+        fn()
+        print(f"ok  {ad}")
+    print(f"{len(testler)} test geçti")

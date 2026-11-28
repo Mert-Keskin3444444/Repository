@@ -16,7 +16,15 @@ Görüntüden video (gerçekçi ilk kare):
   python generate.py --ilk-kare --prompt "..."          # ilk kareyi Z-Image-Turbo üretir
   python generate.py --model wan22-i2v --ilk-kare --prompt "..."   # Wan2.2 (GGUF Q8)
 
-Hız seçenekleri (varsayılan kapalı): --sage (SageAttention 2), --derle (torch.compile)
+Kısa Türkçe fikirden otomatik ayrıntılı prompt (prompt_gelistir.py, CPU'da, VRAM kullanmaz):
+  python generate.py --gelistir --prompt "karda koşan kırmızı tilki"
+  python generate.py --gelistir --gelistir-llm --dikey --prompt "çatıda dans eden kız"
+
+Hız seçenekleri (varsayılan kapalı, ayrıntı: hizlandir.py):
+  --turbo                 = --yerlesim auto --sage --vae bf16 (kalite etkisi yok/çok az)
+  --yerlesim gpu          dönüştürücü GPU'da kalır (eski CPU offload yerine)
+  --sage / --derle / --fp8 / --vae {tam,bf16,hizli} / --karo
+  --toplu promptlar.txt   model bir kez yüklenir, her satır ayrı video (yükleme süresi bir kez ödenir)
 """
 import argparse
 import json
@@ -25,6 +33,8 @@ import os
 import time
 
 import torch
+
+import hizlandir
 
 FAST_LORA = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 
@@ -48,7 +58,8 @@ WAN14B_YEREL = os.environ.get("WAN14B_YEREL", "/workspace/models/Wan2.1-T2V-14B-
 if os.path.exists(os.path.join(WAN14B_YEREL, "transformer", "config.json")):
     MODELS["wan14b"] = WAN14B_YEREL
 
-# Dönüştürücü ağırlıkları: (HF deposu, dosya). 480p/720p ayrımı yalnızca Wan2.1-I2V'de var.
+# Dönüştürücü ağırlıkları: (HF deposu, dosya). Wan2.1-I2V: çıktı her zaman 720p; 720p ağırlığı (~33 GB indirme)
+# yalnızca --i2v-720p ile açılır, varsayılan diskteki 480P ağırlığıdır.
 WEIGHTS = {
     "wan14b-i2v": {
         "480p": ("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/diffusion_models/wan2.1_i2v_480p_14B_bf16.safetensors"),
@@ -162,7 +173,7 @@ def build_wan_pipe(model_key, args, dtype):
             **common,
             image_encoder=CLIPVisionModel.from_pretrained(repo, subfolder="image_encoder", torch_dtype=torch.float32),
             image_processor=CLIPImageProcessor.from_pretrained(repo, subfolder="image_processor"),
-            transformer=load_transformer(model_key, args.resolution, args, dtype),
+            transformer=load_transformer(model_key, "720p" if args.i2v_720p else "480p", args, dtype),
         )
     # Wan2.2 A14B: yüksek gürültü uzmanı (kompozisyon) + düşük gürültü uzmanı (detay)
     experts = dict(
@@ -210,30 +221,17 @@ def apply_fast_lora(pipe, model_key):
 
 def apply_speedups(pipe, args):
     """İsteğe bağlı hızlandırmalar. A40 (Ampere) için uygun olanlar; fp8 çekirdekleri kullanılmaz."""
-    blocks = [t for t in (getattr(pipe, "transformer", None), getattr(pipe, "transformer_2", None)) if t is not None]
     if args.sage:
-        try:
-            import sageattention  # noqa: F401
-
-            for t in blocks:
-                t.set_attention_backend("sage")  # Ampere'de otomatik olarak int8 QK + fp16 PV çekirdeği seçilir
-            print("[+] SageAttention açık")
-        except Exception as e:
-            print(f"[!] SageAttention kullanılamadı ({e}); varsayılan dikkat ile devam ediliyor.")
+        hizlandir.sage_ac(pipe)
     if args.derle:
-        try:
-            for t in blocks:
-                t.compile_repeated_blocks(fullgraph=True)
-            print("[+] torch.compile açık (ilk video derleme yüzünden daha yavaş çıkar)")
-        except Exception as e:
-            print(f"[!] torch.compile kullanılamadı ({e})")
+        hizlandir.derle(pipe)
 
 
 def i2v_size(image, resolution, mod=16):
-    """Görüntünün en-boy oranını koruyarak 480p/720p alanına sığan, 16'nın katı boyut."""
+    """Görüntünün en-boy oranını koruyarak 720p alanına sığan, 16'nın katı boyut."""
     import math
 
-    area = 1280 * 720 if resolution == "720p" else 832 * 480
+    area = 1280 * 720  # 480p kaldırıldı; 1080p = 720p üretim + büyütme
     aspect = image.height / image.width
     h = round(math.sqrt(area * aspect)) // mod * mod
     w = round(math.sqrt(area / aspect)) // mod * mod
@@ -266,45 +264,64 @@ def make_first_frame(args, out_dir):
     return image
 
 
-def run_wan(model_key, args, image=None):
-    from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
+_YUKLU = {}  # --toplu: model bir kez yüklenir, sonraki videolar beklemeden başlar
 
+
+def load_wan(model_key, args):
+    """Wan boru hattını kurar, hızlandırmaları uygular. Döner: (pipe, fast)."""
+    from diffusers import AutoencoderKLWan, WanPipeline
+
+    if model_key in _YUKLU:
+        return _YUKLU[model_key]
+    t0 = time.time()
     model_id = MODELS[model_key]
     dtype = half_dtype()
-    print(f"[+] {model_id} yükleniyor (dtype={dtype}) ...")
+    vae_dt = hizlandir.vae_dtype(args.vae)
+    print(f"[+] {model_id} yükleniyor (dtype={dtype}, VAE={args.vae}) ...")
     if model_key in ("wan14b", "wan1.3b"):
-        vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
+        vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=vae_dt)
         pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
     else:
         pipe = build_wan_pipe(model_key, args, dtype)
+        if vae_dt != torch.float32:
+            pipe.vae.to(vae_dt)
 
     fast = args.fast and apply_fast_lora(pipe, model_key)
+
+    # 14B bf16 dönüştürücü ~29 GB, UMT5 metin kodlayıcı ~11 GB. Eski davranış (offload): her videoda
+    # tüm modeller CPU<->GPU taşınır. --yerlesim gpu: dönüştürücü GPU'da kalır, metin kodlayıcı CPU'da
+    # bekler ve yalnızca prompt kodlanırken GPU'ya gelir (hizlandir.py).
+    yerlesim = args.yerlesim
+    if yerlesim == "offload":
+        need = {"wan1.3b": 20, "wan22": 80, "wan22-i2v": 80}.get(model_key, 60)
+        if vram_gb() >= need:
+            yerlesim = "gpu"
+        else:
+            print(f"[i] VRAM {vram_gb():.0f} GB < {need} GB -> CPU offload açık (daha hızlı için: --yerlesim gpu)")
+    hizlandir.yerlestir(pipe, yerlesim, fp8=args.fp8)
+    apply_speedups(pipe, args)
+    print(f"[i] Model hazır ({time.time() - t0:.0f} sn)")
+    _YUKLU.clear()
+    _YUKLU[model_key] = (pipe, fast)
+    return pipe, fast
+
+
+def run_wan(model_key, args, image=None):
+    from diffusers import UniPCMultistepScheduler
+
+    pipe, fast = load_wan(model_key, args)
 
     if image is not None:
         width, height = i2v_size(image, args.resolution)
         image = image.convert("RGB").resize((width, height))
     else:
-        width, height = (1280, 720) if args.resolution == "720p" else (832, 480)
+        width, height = 1280, 720  # 1080p de 720p üretilir, sonra hd60.py ile büyütülür
         if args.dikey:
             width, height = height, width
-    # flow_shift: 720p için 5.0, 480p için 3.0 önerilir
-    shift = 5.0 if (fast or args.resolution == "720p") else 3.0
+    # flow_shift: 720p için 5.0 önerilir
+    shift = 5.0
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
-
-    # 14B modeli + metin kodlayıcı ~40 GB tutar; daha küçük kartlarda offload şart.
-    # Wan2.2'de iki uzman var; offload ile her adımda yalnızca biri GPU'da durur.
-    need = {"wan1.3b": 20, "wan22": 80, "wan22-i2v": 80}.get(model_key, 60)
-    # Not: A40 (48 GB) bu eşiğin altında kalır ve offload açılır; GPU'da ölçülmeden düşürülmemeli.
-    if vram_gb() >= need:
-        pipe.to("cuda")
-    else:
-        print(f"[i] VRAM {vram_gb():.0f} GB < {need} GB -> CPU offload açık (daha yavaş ama sığar)")
-        pipe.enable_model_cpu_offload()
-    try:
-        pipe.vae.enable_tiling()
-    except Exception:
-        pass
-    apply_speedups(pipe, args)
+    hizlandir.karo_ayarla(pipe, width, height, {"acik": True, "kapali": False}.get(args.karo))
 
     frames = args.frames or 81  # 81 kare @16fps ~ 5 saniye
     frames = ((frames - 1) // 4) * 4 + 1  # Wan 4k+1 kare ister
@@ -313,9 +330,10 @@ def run_wan(model_key, args, image=None):
     cfg = args.guidance or (1.0 if fast else 4.0 if is22 else 5.0)
     if args.negative and cfg <= 1.0:
         print("[!] Uyarı: CFG 1.0 (hızlı mod) iken negatif prompt etkisizdir. Etkili olması için --yavas kullanın.")
+    cfg2 = args.guidance or (1.0 if fast else 3.0)
     kw = dict(
-        prompt=args.prompt,
-        negative_prompt=args.negative or WAN_NEGATIVE,
+        **hizlandir.metin_kodla(pipe, args.prompt, args.negative or WAN_NEGATIVE,
+                                cfg_var=cfg > 1.0 or (is22 and cfg2 > 1.0)),
         height=height,
         width=width,
         num_frames=frames,
@@ -324,10 +342,10 @@ def run_wan(model_key, args, image=None):
         generator=gen,
     )
     if is22:
-        kw["guidance_scale_2"] = args.guidance or (1.0 if fast else 3.0)
+        kw["guidance_scale_2"] = cfg2
     if image is not None:
         kw["image"] = image
-    out = pipe(**kw).frames[0]
+    out = hizlandir.calistir(pipe, kw, args.vae)
     return out, 16
 
 
@@ -378,12 +396,61 @@ def sablon_uygula(args):
     if not args.negative:
         args.negative = kut["negatifler"][args.negatif_turu or s["negatif"]]
     if args.resolution is None:
-        args.resolution = s.get("cozunurluk", "480p")
+        args.resolution = s.get("cozunurluk", "720p")
     if s.get("dikey"):
         args.dikey = True
     print(f"[i] Şablon: {s['id']} — {s['baslik']}")
     if s.get("not"):
         print(f"[i] Not: {s['not']}")
+
+
+def gelistir_uygula(args):
+    """Video modeli yüklenmeden önce çalışır; çeviri/LLM CPU'da kalır, iş bitince bellekten silinir."""
+    from prompt_gelistir import gelistir
+
+    if args.sablon:
+        print("[i] Not: şablon promptu zaten ayrıntılı; --gelistir yine de uygulanıyor.")
+    s = gelistir(args.prompt, dikey=args.dikey, llm=args.gelistir_llm, seed=args.seed)
+    print(f"[i] Fikir: {args.prompt}\n[i] Geliştirilmiş prompt ({s['yontem']}):\n    {s['prompt']}")
+    args.prompt = s["prompt"]
+    if not args.negative:
+        args.negative = sablon_yukle()["negatifler"][args.negatif_turu or s["negatif_turu"]]
+    gc.collect()
+
+
+def uret_ve_kaydet(model_key, args):
+    t0 = time.time()
+    image = None
+    if args.image:
+        from PIL import Image
+
+        image = Image.open(args.image)
+    elif args.ilk_kare:
+        image = make_first_frame(args, args.out)
+    if model_key.startswith("wan"):
+        frames, fps = run_wan(model_key, args, image)
+    else:
+        frames, fps = run_cogvideox(args)
+        # CogVideoX-2B yerel 720x480 üretir; en düşük çözünürlük 720p olduğu için 720 yüksekliğe büyütülür
+        from PIL import Image as _I
+        frames = [f.resize((round(f.width * 720 / f.height) // 2 * 2, 720), _I.LANCZOS) for f in frames]
+
+    from diffusers.utils import export_to_video
+
+    os.makedirs(args.out, exist_ok=True)
+    path = os.path.join(args.out, f"{model_key}_{time.strftime('%Y%m%d_%H%M%S')}_seed{args.seed}.mp4")
+    export_to_video(frames, path, fps=fps)
+    print(f"[✓] Video hazır: {path}  ({time.time() - t0:.0f} sn)")
+    if args.akici:
+        import subprocess, sys
+        rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
+        subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
+    if args.hd60:
+        import subprocess, sys
+        hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
+        subprocess.run([sys.executable, hd, "--video", path], check=False)
+
+    return path
 
 
 def main():
@@ -398,12 +465,15 @@ def main():
     p.add_argument("--liste", action="store_true", help="Hazır şablonları listele ve çık")
     p.add_argument("--negative", default="", help="İstenmeyen şeyler (boş = varsayılan)")
     p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
-    p.add_argument("--resolution", default=None, choices=["480p", "720p"], help="Sadece Wan için (varsayılan 480p)")
+    p.add_argument("--resolution", default=None, choices=["720p", "1080p"],
+                   help="720p (varsayılan) ya da 1080p (720p üretim + Real-ESRGAN büyütme ve 60 fps, --hd60 ile aynı)")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = modelin varsayılanı)")
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = varsayılan: hızlı modda 4, normalde 50)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
+    p.add_argument("--i2v-720p", dest="i2v_720p", action="store_true",
+                   help="Wan2.1-I2V için 720P ağırlığını kullan (~33 GB ek indirme; varsayılan 480P ağırlığı, çıktı yine 720p)")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE, yalnızca RunPod)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--image", default="", help="İlk kare görüntüsü (verilirse görüntüden video yapılır)")
@@ -411,10 +481,29 @@ def main():
                    help="İlk kareyi Z-Image-Turbo ile üret, sonra görüntüden video yap (~33 GB indirme)")
     p.add_argument("--ilk-kare-prompt", dest="ilk_kare_prompt", default="",
                    help="İlk kare için ayrı fotoğraf açıklaması (boş = --prompt)")
+    p.add_argument("--gelistir", action="store_true",
+                   help="--prompt'taki kısa (Türkçe olabilir) fikri ayrıntılı İngilizce Wan promptuna çevir (CPU)")
+    p.add_argument("--gelistir-llm", dest="gelistir_llm", action="store_true",
+                   help="Geliştirmede küçük yerel LLM de kullan (Qwen2.5-1.5B, ~3 GB, CPU'da ~30 sn)")
     p.add_argument("--sage", action="store_true", help="SageAttention 2 ile hızlandır (kurulu olmalı)")
     p.add_argument("--derle", action="store_true", help="torch.compile ile hızlandır (ilk çalıştırma yavaş)")
+    p.add_argument("--yerlesim", default="offload", choices=["offload", "gpu", "auto"],
+                   help="gpu: dönüştürücü GPU'da kalır, metin kodlayıcı gerektiğinde gelir (A40 için önerilen)")
+    p.add_argument("--fp8", action="store_true", help="Ağırlıkları VRAM'de fp8 sakla (yalnızca bellek; A40'ta hız kazandırmaz)")
+    p.add_argument("--vae", default="tam", choices=["tam", "bf16", "hizli"],
+                   help="tam: fp32 Wan VAE | bf16: aynı VAE daha hızlı | hizli: LightTAE (önizleme, kalite biraz düşer)")
+    p.add_argument("--karo", default="oto", choices=["oto", "acik", "kapali"], help="VAE karolama (oto: yalnızca 720p'de)")
+    p.add_argument("--turbo", action="store_true",
+                   help="Kalite kaybı olmayan/çok az olan hızlandırmalar: --yerlesim auto --sage --vae bf16")
+    p.add_argument("--toplu", default="", help="Her satırı ayrı prompt olan metin dosyası; model bir kez yüklenir")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
+    if args.turbo:
+        if args.yerlesim == "offload":
+            args.yerlesim = "auto"
+        args.sage = True
+        if args.vae == "tam":
+            args.vae = "bf16"
 
     if args.liste:
         for s in sablon_yukle()["promptlar"]:
@@ -427,8 +516,21 @@ def main():
             args.negative = sablon_yukle()["negatifler"][args.negatif_turu]
         if args.ek:
             args.prompt = f"{args.prompt} {args.ek}".strip()
+    if args.gelistir and args.toplu:
+        print("[!] --gelistir --toplu ile birlikte çalışmaz; toplu dosyadaki promptlar olduğu gibi kullanılıyor.")
+    elif args.gelistir and args.prompt:
+        gelistir_uygula(args)
     if args.resolution is None:
-        args.resolution = "480p"
+        args.resolution = "720p"
+    if args.resolution == "1080p":
+        args.hd60 = True  # 1080p = 720p üretim + büyütme (dürüst etiket)
+    toplu = []
+    if args.toplu:
+        with open(args.toplu, encoding="utf-8") as f:
+            toplu = [x.strip() for x in f if x.strip() and not x.lstrip().startswith("#")]
+        if not toplu:
+            raise SystemExit(f"{args.toplu} içinde prompt yok")
+        args.prompt = toplu[0]
     if not args.prompt:
         raise SystemExit("--prompt veya --sablon gerekli. Hazır şablonlar için: --liste")
 
@@ -447,37 +549,19 @@ def main():
     print(f"[i] GPU: {name} ({vram_gb():.0f} GB) -> model: {model_key}")
     if model_key == "wan14b" and vram_gb() < 20:
         print("[!] Uyarı: Wan2.1-14B için en az 24 GB VRAM önerilir; bellek hatası alabilirsiniz.")
-    if model_key == "wan14b" and args.resolution == "480p" and vram_gb() >= 40:
-        print("[i] İpucu: Bu kartta --resolution 720p de çalışır (daha yavaş, daha net).")
 
-    t0 = time.time()
-    image = None
-    if args.image:
-        from PIL import Image
-
-        image = Image.open(args.image)
-    elif args.ilk_kare:
-        image = make_first_frame(args, args.out)
-    if model_key.startswith("wan"):
-        frames, fps = run_wan(model_key, args, image)
-    else:
-        frames, fps = run_cogvideox(args)
-
-    from diffusers.utils import export_to_video
-
-    os.makedirs(args.out, exist_ok=True)
-    path = os.path.join(args.out, f"{model_key}_{time.strftime('%Y%m%d_%H%M%S')}_seed{args.seed}.mp4")
-    export_to_video(frames, path, fps=fps)
-    print(f"[✓] Video hazır: {path}  ({time.time() - t0:.0f} sn)")
-    if args.akici:
-        import subprocess, sys
-        rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
-        subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
-    if args.hd60:
-        import subprocess, sys
-        hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
-        subprocess.run([sys.executable, hd, "--video", path], check=False)
-
+    if toplu:
+        if not model_key.startswith("wan") or args.ilk_kare:
+            raise SystemExit("--toplu yalnızca Wan modelleriyle ve --ilk-kare olmadan çalışır")
+        yollar = []
+        t_hepsi = time.time()
+        for i, pr in enumerate(toplu, 1):
+            print(f"\n=== {i}/{len(toplu)}: {pr[:80]}")
+            args.prompt = pr
+            yollar.append(uret_ve_kaydet(model_key, args))
+        print(f"\n[✓] {len(yollar)} video bitti ({time.time() - t_hepsi:.0f} sn, model bir kez yüklendi)")
+        return yollar[-1]
+    path = uret_ve_kaydet(model_key, args)
     gc.collect()
     torch.cuda.empty_cache()
     return path
