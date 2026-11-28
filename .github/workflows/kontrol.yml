@@ -40,6 +40,21 @@ jobs:
           python video/bench/rapor.py --out /tmp/bench
           python -c "import json; d=json.load(open('/tmp/bench/rapor.json')); assert len(d)==2 and all(x['ozet']['tamam']=='4/4' for x in d), d"
           grep -q "<video" /tmp/bench/rapor.html
+      - name: Maliyet kaydedici duman testi
+        run: |
+          rm -f /tmp/mtest/outputs/maliyet.csv
+          # RUNPOD_SAAT_USD tanımsız → maliyet_usd boş
+          python video/maliyet.py --sure-sn 120 --model wan14b --cozunurluk 720p --out /tmp/mtest/outputs
+          # RUNPOD_SAAT_USD tanımlı → hesaplanmış maliyet
+          RUNPOD_SAAT_USD=1.89 python video/maliyet.py --sure-sn 3600 --model wan14b --cozunurluk 720p --out /tmp/mtest/outputs
+          python - <<'PY'
+          import csv
+          rows = list(csv.DictReader(open("/tmp/mtest/outputs/maliyet.csv")))
+          assert len(rows) == 2, f"Beklenen 2 satır, gelen: {len(rows)}"
+          assert rows[0]["maliyet_usd"] == "", f"Boş maliyet beklendi: {rows[0]}"
+          assert abs(float(rows[1]["maliyet_usd"]) - 1.89) < 0.001, f"Maliyet yanlış: {rows[1]}"
+          print("[✓] maliyet.py testi geçti")
+          PY
       - name: Shorts duman testi (ffmpeg testsrc)
         run: |
           ffmpeg -loglevel error -f lavfi -i testsrc2=size=720x1280:rate=16:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/a.mp4
