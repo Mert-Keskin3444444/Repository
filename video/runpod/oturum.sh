@@ -28,8 +28,8 @@ not "BAŞLADI oturum_$TS (bütçe $OTURUM_DK dk)"
 # 1) Kod güncelle (main)
 adim guncelle 3 3 bash -c 'bash <(curl -fsSL https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod_setup.sh)'
 source /workspace/video/ortam.sh >/dev/null 2>&1 || true
-# Maliyet bekçisi: 75 dk üst sınır, 5 dk tamamen boşta (GPU+CPU+ağ+disk) ise durdurur.
-pgrep -f bekci.sh >/dev/null || nohup bash /workspace/video/bekci.sh 75 5 > /workspace/bekci.log 2>&1 &
+# Maliyet bekçisi: 75 dk üst sınır, 1 dk tamamen boşta (GPU+CPU+ağ+disk+bağlantı; açılışta 5 dk tolerans) ise durdurur.
+pgrep -f bekci.sh >/dev/null || nohup bash /workspace/video/bekci.sh 75 1 > /workspace/bekci.log 2>&1 &
 cp "$0" $TOPLA/ 2>/dev/null || true
 
 # 2) SageAttention 2 (bench'in ilk ayarı için; derlenemezse o ölçüm hatayı sonuc.json'a yazar)
