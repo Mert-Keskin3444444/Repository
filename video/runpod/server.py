@@ -122,9 +122,28 @@ def load_model():
 
     print(f"[server] {model_id} yukleniyor ...")
     t0 = time.time()
-    vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
-    pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
+
+    # low_cpu_mem_usage=True: safetensors dosyalari mmap ile okunur,
+    # CPU RAM'e kopyalanmak yerine dogrudan GPU'ya sayfa aktarimi yapilir.
+    # local_files_only=True: her cagirida HF Hub HTTP istegi atlanir (~3-10 sn tasarruf).
+    t_vae = time.time()
+    vae = AutoencoderKLWan.from_pretrained(
+        model_id, subfolder="vae", torch_dtype=torch.float32,
+        low_cpu_mem_usage=True, local_files_only=True,
+    )
+    print(f"[server] VAE okundu ({time.time()-t_vae:.1f} s)")
+
+    t_pipe = time.time()
+    pipe = WanPipeline.from_pretrained(
+        model_id, vae=vae, torch_dtype=dtype,
+        low_cpu_mem_usage=True, local_files_only=True,
+    )
+    print(f"[server] Pipeline CPU'da ({time.time()-t_pipe:.1f} s)")
+
+    t_cuda = time.time()
     pipe.to("cuda")
+    print(f"[server] GPU'ya tasindi ({time.time()-t_cuda:.1f} s)")
+
     try:
         pipe.vae.enable_tiling()
     except Exception:
@@ -147,7 +166,7 @@ def load_model():
 
     PIPE         = pipe
     ACTIVE_MODEL = model_id
-    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)  model={model_id}  LoRA={USING_LORA}")
+    print(f"[server] Pipeline hazir ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={USING_LORA}")
 
 
 @asynccontextmanager
