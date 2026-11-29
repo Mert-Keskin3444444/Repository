@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
 Wan2.1 T2V warm API server.
-- 1.3B model cache'de varsa kullanir (~5-10s uretim, 30s hedef).
-- 14B fallback: 480x272, 17 kare, 4 adim (~20-25s).
-Uretim sonrasi RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4.
+- 1.3B model cache'de varsa kullanir (hizli mod).
+- 14B fallback: 480x272, 17 kare, 4 adim.
+- duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip).
+- Her clip RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 olarak islenir.
 """
 import gc
+import math
 import os
 import shutil
 import subprocess
@@ -31,6 +33,8 @@ OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 
 RIFE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
+SRC_FPS     = 16
+MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -41,8 +45,8 @@ WAN_NEGATIVE = (
     "walking backwards"
 )
 
-PIPE       = None
-USING_LORA = False
+PIPE         = None
+USING_LORA   = False
 ACTIVE_MODEL = None
 
 
@@ -62,15 +66,14 @@ def load_model():
     vram = torch.cuda.get_device_properties(0).total_memory / 1024**3
     print(f"[server] GPU: {torch.cuda.get_device_name(0)}  VRAM: {vram:.0f} GB  dtype: {dtype}")
 
-    # 1.3B hizli model varsa onu tercih et (~5-10s uretim)
     if _hf_model_cached(MODEL_1B3_ID):
         model_id  = MODEL_1B3_ID
         lora_path = LORA_1B3 if os.path.exists(LORA_1B3) else None
-        print(f"[server] 1.3B modeli bulundu — hizli mod (~5-10s hedef)")
+        print("[server] 1.3B modeli bulundu — hizli mod")
     else:
         model_id  = MODEL_14B_ID
         lora_path = LORA_14B if os.path.exists(LORA_14B) else None
-        print(f"[server] 1.3B cache'de yok, 14B kullaniliyor (~20-25s hedef)")
+        print("[server] 1.3B cache'de yok, 14B kullaniliyor")
 
     print(f"[server] {model_id} yukleniyor ...")
     t0 = time.time()
@@ -116,12 +119,58 @@ app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    # "small" = 480x272 (en hizli), "480p" = 832x480, "720p" = 1280x720
+    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720
     resolution: str            = "small"
-    frames:     int            = 17   # 30s hedef (Wan: 4k+1, 17=4*4+1)
-    steps:      int            = 4    # LightX2V distilled
-    guidance:   float          = 1.0  # distilled: CFG yok
+    frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
+    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
+    steps:      int            = 4
+    guidance:   float          = 1.0
     seed:       int            = 42
+
+
+def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
+    """PIL/numpy karelerini 16fps MP4'e yazar."""
+    for i, fr in enumerate(frames_data):
+        if hasattr(fr, 'save'):
+            img = fr
+        else:
+            import numpy as _np
+            arr = _np.array(fr)
+            if arr.dtype != _np.uint8:
+                arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+            img = Image.fromarray(arr)
+        img.save(os.path.join(tmpdir, f"{i:05d}.png"))
+    subprocess.run(
+        ["ffmpeg", "-y", "-framerate", str(SRC_FPS),
+         "-i", os.path.join(tmpdir, "%05d.png"),
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out],
+        check=True, capture_output=True
+    )
+
+
+def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
+    """16fps ham MP4'u RIFE x2 + ffmpeg ile 60fps'e donusturur. Basarisizsa False."""
+    if not os.path.exists(RIFE_SCRIPT):
+        return False
+    try:
+        subprocess.run(
+            [sys.executable, RIFE_SCRIPT,
+             "--video", path_raw, "--multi", "2", "--out", path_32],
+            check=True, capture_output=True
+        )
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", path_32,
+             "-vf", "fps=60",
+             "-c:v", "libx264", "-preset", "fast",
+             "-crf", "18", "-pix_fmt", "yuv420p",
+             "-movflags", "+faststart", path_60],
+            check=True, capture_output=True
+        )
+        return True
+    except subprocess.CalledProcessError as e:
+        stderr = (e.stderr or b"").decode()[:300]
+        print(f"[rife] Hata: {stderr}")
+        return False
 
 
 @app.post("/generate")
@@ -134,98 +183,94 @@ async def generate(req: GenerateRequest):
         width, height = 1280, 720
     elif req.resolution == "480p":
         width, height = 832, 480
-    else:  # "small" veya bilinmeyen -> en hizli
-        width, height = 480, 272
+    else:
+        width, height = 480, 272  # "small" veya varsayilan
 
-    n_frames = req.frames
-    n_frames = ((n_frames - 1) // 4) * 4 + 1  # Wan constraint: 4k+1
+    negative = req.negative or WAN_NEGATIVE
     steps    = req.steps
     guidance = req.guidance
-    negative = req.negative or WAN_NEGATIVE
-    gen = torch.Generator("cpu").manual_seed(req.seed)
+
+    # Kac clip uretilecek?
+    if req.duration > 0:
+        secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
+        n_clips       = math.ceil(req.duration / secs_per_clip)
+        clip_frames   = MAX_FRAMES
+    else:
+        n_clips     = 1
+        clip_frames = ((req.frames - 1) // 4) * 4 + 1
 
     t0 = time.time()
-    print(f"[generate] {width}x{height}  steps={steps}  frames={n_frames}  guidance={guidance}")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid = uuid.uuid4().hex[:8]
+    ts  = time.strftime('%Y%m%d_%H%M%S')
+    path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
+
+    print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
+          f"n_clips={n_clips}  duration={req.duration}s")
     print(f"[generate] prompt: {req.prompt[:80]}")
 
-    result = PIPE(
-        prompt=req.prompt,
-        negative_prompt=negative,
-        height=height,
-        width=width,
-        num_frames=n_frames,
-        num_inference_steps=steps,
-        guidance_scale=guidance,
-        generator=gen,
-    )
-    frames = result.frames[0]
+    clip_60_paths = []
+    intermediates = []
 
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    uid      = uuid.uuid4().hex[:8]
-    ts       = time.strftime('%Y%m%d_%H%M%S')
-    path_raw = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_raw16.mp4")
-    path_32  = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_32fps.mp4")
-    path     = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
-
-    tmpdir = tempfile.mkdtemp()
-    try:
-        for i, fr in enumerate(frames):
-            if hasattr(fr, 'save'):
-                img = fr
-            else:
-                import numpy as _np
-                arr = _np.array(fr)
-                if arr.dtype != _np.uint8:
-                    arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
-                img = Image.fromarray(arr)
-            img.save(os.path.join(tmpdir, f"{i:05d}.png"))
-        subprocess.run(
-            ["ffmpeg", "-y", "-framerate", "16",
-             "-i", os.path.join(tmpdir, "%05d.png"),
-             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_raw],
-            check=True, capture_output=True
+    for clip_idx in range(n_clips):
+        gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
+        result = PIPE(
+            prompt=req.prompt,
+            negative_prompt=negative,
+            height=height, width=width,
+            num_frames=clip_frames,
+            num_inference_steps=steps,
+            guidance_scale=guidance,
+            generator=gen,
         )
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+        frames_data = result.frames[0]
+        del result
+        gc.collect()
+        torch.cuda.empty_cache()
 
-    # RIFE x2 (16->32fps, GPU fp16) + ffmpeg fps=60
-    # x2: 1 ara kare/cift, --fps 60'a gore ~3.75x daha hizli
-    t1 = time.time()
-    rife_ok = False
-    if os.path.exists(RIFE_SCRIPT):
+        pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+        path_raw  = pfx + "_raw16.mp4"
+        path_32   = pfx + "_32fps.mp4"
+        path_60   = pfx + "_60fps.mp4"
+        intermediates.extend([path_raw, path_32])
+
+        tmpdir = tempfile.mkdtemp()
         try:
-            subprocess.run(
-                [sys.executable, RIFE_SCRIPT,
-                 "--video", path_raw, "--multi", "2", "--out", path_32],
-                check=True, capture_output=True
-            )
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", path_32,
-                 "-vf", "fps=60",
-                 "-c:v", "libx264", "-preset", "fast",
-                 "-crf", "18", "-pix_fmt", "yuv420p",
-                 "-movflags", "+faststart", path],
-                check=True, capture_output=True
-            )
-            rife_ok = True
-            print(f"[generate] RIFE x2 + 60fps tamamlandi ({time.time()-t1:.0f} s)")
-        except subprocess.CalledProcessError as e:
-            stderr = (e.stderr or b"").decode()[:300]
-            print(f"[generate] RIFE hatasi, 16fps fallback: {stderr}")
+            _frames_to_mp4(frames_data, path_raw, tmpdir)
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
 
-    if rife_ok:
-        for p in (path_raw, path_32):
-            try:
-                os.remove(p)
-            except FileNotFoundError:
-                pass
+        if _rife_to_60(path_raw, path_32, path_60):
+            clip_60_paths.append(path_60)
+        else:
+            # RIFE basarisiz: 16fps clip direkt kullan
+            shutil.move(path_raw, path_60)
+            clip_60_paths.append(path_60)
+
+        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
+
+    # Birden fazla clip varsa concat et
+    if len(clip_60_paths) == 1:
+        shutil.move(clip_60_paths[0], path)
     else:
-        for p in (path_32,):
-            try:
-                os.remove(p)
-            except FileNotFoundError:
-                pass
-        shutil.move(path_raw, path)
+        concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
+        with open(concat_txt, 'w') as f:
+            for p in clip_60_paths:
+                f.write(f"file '{p}'\n")
+        intermediates.append(concat_txt)
+        intermediates.extend(clip_60_paths)
+
+        concat_cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt]
+        if req.duration > 0:
+            concat_cmd += ["-t", str(req.duration)]
+        concat_cmd += ["-c", "copy", "-movflags", "+faststart", path]
+        subprocess.run(concat_cmd, check=True, capture_output=True)
+
+    for p in intermediates:
+        try:
+            os.remove(p)
+        except FileNotFoundError:
+            pass
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
