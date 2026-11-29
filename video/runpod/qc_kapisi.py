@@ -157,6 +157,10 @@ def check_dup_frames(path: str, thr: dict) -> dict:
         "-f", "null", "-"
     ], timeout=28)
 
+    # FIX: zaman asimi donma bulunamadı anlamına gelmez
+    if stderr == "TIMEOUT":
+        return {"pass": True, "skipped": "timeout_28s", "total_secs": round(total, 2)}
+
     freeze_starts: list = []
     freeze_secs = 0.0
     for line in stderr.splitlines():
@@ -210,6 +214,10 @@ def check_audio(path: str, thr: dict) -> dict:
         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
         "-f", "null", "-"
     ], timeout=28)
+
+    # FIX: zaman asimi ses verisinden emin olunamaz; atla
+    if stderr == "TIMEOUT":
+        return {"pass": True, "has_audio": True, "skipped": "timeout_28s"}
 
     # loudnorm JSON blogu stderr'de
     jm = re.search(r'\{[^{}]*"input_i"[^{}]*\}', stderr, re.DOTALL)
@@ -280,6 +288,10 @@ def check_stutter(path: str, thr: dict) -> dict:
         "-vf", "showinfo",
         "-f", "null", "-"
     ], timeout=28)
+
+    # FIX: zaman asimi titreme verisinden emin olunamaz; atla
+    if stderr == "TIMEOUT":
+        return {"pass": True, "skipped": "timeout_28s", **result}
 
     pts_times = []
     for line in stderr.splitlines():

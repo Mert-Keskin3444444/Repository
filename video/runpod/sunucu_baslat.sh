@@ -18,6 +18,7 @@ PID_FILE=/tmp/server.pid
 PORT=7860
 SERVER_PY=/root/server.py
 RAW_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/server.py"
+QC_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/qc_kapisi.py"
 
 # Zaten calisiyor mu?
 if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
@@ -37,6 +38,11 @@ pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate pef
 # Guncel server.py'i GitHub'dan cek
 echo "[sunucu] server.py indiriliyor..."
 curl -fsSL "$RAW_URL" -o "$SERVER_PY"
+
+# QC kapisi modulunu indir (/workspace/video/ — sys.path'de)
+echo "[sunucu] qc_kapisi.py indiriliyor..."
+mkdir -p /workspace/video
+curl -fsSL "$QC_URL" -o "/workspace/video/qc_kapisi.py"
 
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
