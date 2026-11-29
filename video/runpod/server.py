@@ -341,6 +341,12 @@ def _concat_and_postprocess_worker(
     """Concat + isteğe bağlı 1080p upscale. Thread'de çalışır."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
+        # BUG-3 FIX: tek clip'te de ara dosyaları temizle
+        for p in intermediates:
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
     else:
         concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
         with open(concat_txt, 'w') as f:
@@ -669,7 +675,9 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         if enhanced_prompt:
-            resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+            # BUG-4 FIX: HTTP/1.1 header'ları Latin-1 gerektirir; Türkçe karakter (ğ,ş,ı…) 500'e yol açar
+            import urllib.parse
+            resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:200])
 
         return FileResponse(
             path,
@@ -735,6 +743,9 @@ async def generate_shorts(req: ShortsRequest):
 
         n_frames = max(int(duration * 16), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
+        # BUG-1 FIX: Wan2.1 max 81 kare destekler; /shorts clip bölme yapmıyor,
+        # limit aşılınca CUDA assertion/OOM oluşur
+        n_frames = min(n_frames, MAX_FRAMES)
 
         steps    = req.steps    or 50
         guidance = req.guidance or 5.0

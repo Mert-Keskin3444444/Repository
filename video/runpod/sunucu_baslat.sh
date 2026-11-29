@@ -27,7 +27,8 @@ fi
 
 # Gerekli paketleri kur (pod yeniden baslayin silinir)
 echo "[sunucu] Paketler kuruluyor..."
-pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft opencv-python-headless
+# BUG-2 FIX: spandrel eksikti — hd60.py ESRGAN (upscale + 1080p) için gerekli
+pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft opencv-python-headless spandrel
 
 # Guncel server.py'i GitHub'dan cek
 echo "[sunucu] server.py indiriliyor..."
