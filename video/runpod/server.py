@@ -705,7 +705,7 @@ class ShortsResponse(BaseModel):
 async def generate_shorts(req: ShortsRequest):
     """
     YouTube Shorts formatinda video uretir.
-    - 9:16 dikey (540x960)
+    - 9:16 dikey (544x960; Wan 16 katı ister)
     - 60 fps cikti (ffmpeg minterpolate)
     - Maksimum 60 saniye
     """
@@ -732,7 +732,7 @@ async def generate_shorts(req: ShortsRequest):
 
     try:
         duration = min(max(req.duration, 1.0), 60.0)
-        width, height = 540, 960
+        width, height = 544, 960  # 540 % 16 != 0 -> WanPipeline ValueError verir
 
         n_frames = max(int(duration * 16), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
