@@ -12,6 +12,7 @@ Wan2.1 T2V warm API server.
 - POST /shorts: 9:16 dikey 60fps YouTube Shorts uretimi
 - enhance=True: prompt_gelistir.py ile otomatik prompt zenginlestirme
 - resolution=1080p: Real-ESRGAN + RIFE ile 1080p 60fps upscale
+- speech!=None: Chatterbox TTS ile ses uretip videoya gomme (voice/emotion destekli)
 
 SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
   5s  (1 clip)  : 1.3B ~30s   |  14B ~3dk
@@ -22,6 +23,7 @@ SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
 import asyncio
 import functools
 import gc
+import json as _json
 import math
 import os
 import shutil
@@ -48,14 +50,35 @@ OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 
-# runpod_setup.sh tüm scriptleri /workspace/video/ düzeyine düzleştirir (runpod/ alt klasörü yok)
-RUNPOD_DIR    = "/workspace/video"
+# Scriptler repo'da video/runpod/ altindadir; pod'da da ayni yola kopyalanir
+RUNPOD_DIR    = "/workspace/video/runpod"
 HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI   = "/workspace/apps/SeedVR2/inference_cli.py"
 SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
 SEEDVR2_VAE   = "/workspace/models/SEEDVR2/ema_vae_fp16.safetensors"
 
-# FIX: hardcode video root so prompt_gelistir import works when server.py is at /root/
+# TTS: Chatterbox /workspace/envs/tts ortaminda yuklu
+TTS_PYTHON  = "/workspace/envs/tts/bin/python"
+SES_KLASORU = "/workspace/video/sesler"
+
+# Erkek/kadin referans ses yollari (kurulum.sh tarafindan olusturulan dizine yerlestirilir)
+VOICE_REFS = {
+    "erkek": os.path.join(SES_KLASORU, "erkek.wav"),
+    "kadın": os.path.join(SES_KLASORU, "kadin.wav"),
+    "kadin": os.path.join(SES_KLASORU, "kadin.wav"),
+}
+
+# Duygu -> Chatterbox exaggeration / cfg_weight eslesmesi
+EMOTION_PARAMS: dict = {
+    "nötr":    {"exaggeration": 0.5, "cfg": 0.5},
+    "notr":    {"exaggeration": 0.5, "cfg": 0.5},
+    "duygulu": {"exaggeration": 0.8, "cfg": 0.3},
+    "sinirli": {"exaggeration": 1.0, "cfg": 0.3},
+    "sakin":   {"exaggeration": 0.3, "cfg": 0.7},
+    "rahat":   {"exaggeration": 0.2, "cfg": 0.8},
+    "relax":   {"exaggeration": 0.2, "cfg": 0.8},
+}
+
 _VIDEO_DIR = "/workspace/video"
 if _VIDEO_DIR not in sys.path:
     sys.path.insert(0, _VIDEO_DIR)
@@ -68,7 +91,7 @@ except Exception as _e:
 
 RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
 SRC_FPS     = 16
-MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
+MAX_FRAMES  = 81
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -82,7 +105,7 @@ WAN_NEGATIVE = (
 PIPE         = None
 USING_LORA   = False
 ACTIVE_MODEL = None
-_GPU_LOCK: asyncio.Lock = None  # initialized in lifespan
+_GPU_LOCK: asyncio.Lock = None
 
 # Basit kuyruk derinliği sayacı (asyncio tek iş parçacıklı; await'siz blok GIL ile atomik)
 _pending_gpu_requests: int = 0
@@ -171,16 +194,20 @@ _HTML = """<!DOCTYPE html>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#0f0f0f;color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.card{background:#1a1a1a;border-radius:12px;padding:32px;width:100%;max-width:600px;box-shadow:0 4px 24px #0008}
+.card{background:#1a1a1a;border-radius:12px;padding:32px;width:100%;max-width:620px;box-shadow:0 4px 24px #0008}
 h1{font-size:1.4rem;margin-bottom:24px;color:#fff}
 label{display:block;font-size:.85rem;color:#aaa;margin-bottom:6px}
 textarea,select{width:100%;background:#262626;border:1px solid #333;border-radius:8px;color:#e0e0e0;padding:10px 12px;font-size:.95rem;resize:vertical}
-textarea{min-height:90px}
-.row{margin-bottom:18px}
+textarea{min-height:80px}
+.row{margin-bottom:16px}
 .range-row{display:flex;align-items:center;gap:12px}
 input[type=range]{flex:1;accent-color:#7c6af7}
 #dur-val{min-width:40px;text-align:right;color:#fff;font-weight:600}
 select{cursor:pointer}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check-row{display:flex;align-items:center;gap:8px}
+.check-row input{accent-color:#7c6af7;width:16px;height:16px}
+.check-row label{margin:0;color:#ccc;font-size:.85rem}
 button{width:100%;padding:12px;background:#7c6af7;border:none;border-radius:8px;color:#fff;font-size:1rem;font-weight:600;cursor:pointer;transition:background .2s}
 button:hover{background:#6a58e0}
 button:disabled{background:#444;cursor:not-allowed}
@@ -189,18 +216,21 @@ button:disabled{background:#444;cursor:not-allowed}
 video{width:100%;border-radius:8px;max-height:400px}
 .elapsed{margin-top:8px;font-size:.8rem;color:#666}
 .enhanced{margin-top:8px;font-size:.8rem;color:#9d8fff;text-align:left;word-break:break-word}
+.sep{border-top:1px solid #2a2a2a;margin:18px 0 16px}
+.sec-title{font-size:.8rem;color:#7c6af7;font-weight:700;margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em}
 </style>
 </head>
 <body>
 <div class="card">
   <h1>&#127916; Wan2.1 Video Üretici</h1>
+
   <div class="row">
     <label for="prompt">Prompt</label>
     <textarea id="prompt" placeholder="Kısa Türkçe ya da İngilizce fikir... (örn: karda koşan tilki)"></textarea>
   </div>
-  <div class="row" style="display:flex;align-items:center;gap:8px">
-    <input type="checkbox" id="enhance" checked style="accent-color:#7c6af7;width:16px;height:16px">
-    <label for="enhance" style="margin:0;color:#ccc;font-size:.85rem">✨ Promptu otomatik geliştir (Türkçe destekli)</label>
+  <div class="row check-row">
+    <input type="checkbox" id="enhance" checked>
+    <label for="enhance">✨ Promptu otomatik geliştir (Türkçe destekli)</label>
   </div>
   <div class="row">
     <label>Süre: <span id="dur-val">5</span> sn</label>
@@ -217,6 +247,39 @@ video{width:100%;border-radius:8px;max-height:400px}
       <option value="1080p">1080p 60fps (en yavaş, ESRGAN+RIFE)</option>
     </select>
   </div>
+
+  <div class="sep"></div>
+  <div class="sec-title">&#127908; Konuşma (isteğe bağlı)</div>
+
+  <div class="row">
+    <label for="speech">Konuşma metni (boş bırakılırsa sessiz)</label>
+    <textarea id="speech" style="min-height:60px" placeholder="Türkçe metin... (örn: Merhaba, bu bir deneme cümlesidir.)"></textarea>
+  </div>
+  <div class="row cols2">
+    <div>
+      <label for="voice">Ses</label>
+      <select id="voice">
+        <option value="nötr">Nötr</option>
+        <option value="erkek">Erkek</option>
+        <option value="kadın">Kadın</option>
+      </select>
+    </div>
+    <div>
+      <label for="emotion">Duygu</label>
+      <select id="emotion">
+        <option value="nötr">Nötr</option>
+        <option value="duygulu">Duygulu</option>
+        <option value="sinirli">Sinirli</option>
+        <option value="sakin">Sakin</option>
+        <option value="rahat">Rahat / Relax</option>
+      </select>
+    </div>
+  </div>
+  <div class="row check-row">
+    <input type="checkbox" id="lipsync">
+    <label for="lipsync">&#128442; Dudak senkronu (LatentSync — daha yavaş)</label>
+  </div>
+
   <button id="btn" onclick="generate()">Üret</button>
   <div id="status"></div>
   <div id="result">
@@ -236,6 +299,10 @@ async function generate(){
   const duration=parseInt(document.getElementById('duration').value);
   const resolution=document.getElementById('res').value;
   const enhance=document.getElementById('enhance').checked;
+  const speech=document.getElementById('speech').value.trim()||null;
+  const voice=document.getElementById('voice').value;
+  const emotion=document.getElementById('emotion').value;
+  const lipsync=document.getElementById('lipsync').checked;
   const btn=document.getElementById('btn');
   const status=document.getElementById('status');
   const result=document.getElementById('result');
@@ -243,13 +310,18 @@ async function generate(){
   btn.disabled=true;
   result.style.display='none';
   enhancedEl.style.display='none';
-  const msg=resolution==='1080p'?'Video üretiliyor... (1080p 60fps pipeline: bu birkaç dakika sürebilir)':'Video üretiliyor... (bu birkaç dakika sürebilir)';
+  let msg='Video üretiliyor...';
+  if(speech) msg+=' + ses ekleniyor';
+  if(lipsync) msg+=' + dudak senkronu';
+  msg+=' (birkaç dakika sürebilir)';
   status.textContent=msg;
   try{
+    const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)};
+    if(speech){body.speech=speech;body.voice=voice;body.emotion=emotion;body.lipsync=lipsync;}
     const resp=await fetch('/generate',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)})
+      body:JSON.stringify(body)
     });
     if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
     const elapsed=resp.headers.get('X-Elapsed')||'?';
@@ -313,21 +385,12 @@ def _generate_clips_worker(
 
         pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
         path_raw = pfx + "_raw16.mp4"
-        path_32  = pfx + "_32fps.mp4"
         path_60  = pfx + "_60fps.mp4"
-        intermediates.extend([path_raw, path_32])
+        intermediates.append(path_raw)
 
-        tmpdir = tempfile.mkdtemp()
-        try:
-            _frames_to_mp4(frames_data, path_raw, tmpdir)
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-
-        if _rife_to_60(path_raw, path_32, path_60):
-            clip_60_paths.append(path_60)
-        else:
-            shutil.move(path_raw, path_60)
-            clip_60_paths.append(path_60)
+        _frames_to_mp4_pipe(frames_data, path_raw, width, height)
+        _to_60fps(path_raw, path_60)
+        clip_60_paths.append(path_60)
 
         print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
 
@@ -341,6 +404,11 @@ def _concat_and_postprocess_worker(
     """Concat + isteğe bağlı 1080p upscale. Thread'de çalışır."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
+        for p in intermediates:
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
     else:
         concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
         with open(concat_txt, 'w') as f:
@@ -384,6 +452,8 @@ def _shorts_inference_worker(
     width: int, height: int, n_frames: int, steps: int, guidance: float, seed: int,
 ):
     """Shorts için GPU üretimi. Thread'de çalışır."""
+    gc.collect()
+    torch.cuda.empty_cache()
     gen = torch.Generator("cpu").manual_seed(seed)
     result = PIPE(
         prompt=prompt, negative_prompt=negative,
@@ -402,8 +472,15 @@ def _shorts_encode_worker(frames, path: str):
     """Kare listesini 60fps MP4'e kodlar. Thread'de çalışır."""
     tmpdir = tempfile.mkdtemp()
     try:
+        import numpy as _np
         for i, fr in enumerate(frames):
-            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
+            if hasattr(fr, 'save'):
+                img = fr
+            else:
+                arr = _np.array(fr)
+                if arr.dtype != _np.uint8:
+                    arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+                img = Image.fromarray(arr)
             img.save(os.path.join(tmpdir, f"{i:05d}.png"))
         try:
             subprocess.run(
@@ -451,26 +528,40 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
     return upscaler
 
 
-def _tts_worker(text: str, out_path: str, lang: str, exaggeration: float, cfg: float, tts_script: str):
-    """TTS subprocess. Thread'de çalışır."""
-    result = subprocess.run(
-        [sys.executable, tts_script,
-         "--text", text, "--out", out_path,
-         "--lang", lang,
-         "--exaggeration", str(exaggeration),
-         "--cfg", str(cfg)],
-        capture_output=True, text=True,
+def _tts_worker(
+    text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
+    tts_script: str, tts_py: str = None, ref_path: str = None,
+):
+    """TTS subprocess. Thread'de çalışır. tts_py: Chatterbox venv python yolu."""
+    exe = tts_py if tts_py and os.path.exists(tts_py) else sys.executable
+    cmd = [
+        exe, tts_script,
+        "--text", text, "--out", out_path,
+        "--lang", lang,
+        "--exaggeration", str(exaggeration),
+        "--cfg", str(cfg),
+    ]
+    if ref_path and os.path.exists(ref_path):
+        cmd += ["--ref", ref_path]
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
+    """ffmpeg ile ses gömer, GPU gerektirmez. Thread'de çalışır."""
+    return subprocess.run(
+        ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
+         "-c:v", "copy", "-c:a", "aac", "-shortest",
+         "-movflags", "+faststart", out_path],
+        capture_output=True,
     )
-    return result
 
 
 def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_script: str):
     """Lipsync subprocess. Thread'de çalışır."""
-    result = subprocess.run(
+    return subprocess.run(
         ["bash", lipsync_script, video_path, audio_path, out_path],
         capture_output=True, text=True,
     )
-    return result
 
 
 async def _in_thread(func, *args):
@@ -483,8 +574,48 @@ async def _in_thread(func, *args):
 # Ortak yardımcı fonksiyonlar
 # ---------------------------------------------------------------------------
 
+def _frames_to_mp4_pipe(frames_data, path_out: str, width: int, height: int):
+    """PIL frame listesini rawvideo pipe ile 16fps MP4'e yazar (PNG aracisi yok)."""
+    import numpy as _np
+    import subprocess as _sp
+    ff = _sp.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error",
+         "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{width}x{height}", "-r", str(SRC_FPS), "-i", "pipe:0",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+         "-preset", "fast", path_out],
+        stdin=_sp.PIPE
+    )
+    for fr in frames_data:
+        if hasattr(fr, 'save'):
+            arr = _np.array(fr)
+        else:
+            arr = _np.array(fr)
+            if arr.dtype != _np.uint8:
+                arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+        ff.stdin.write(arr.tobytes())
+    ff.stdin.close()
+    ff.wait()
+
+
+def _to_60fps(path_in: str, path_out: str) -> bool:
+    """Herhangi bir fps MP4'u ffmpeg ile 60fps'e donusturur (cok hizli)."""
+    try:
+        _sp = __import__('subprocess')
+        _sp.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", path_in,
+             "-vf", "fps=60",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+             "-preset", "fast", path_out],
+            check=True, capture_output=True
+        )
+        return True
+    except Exception as e:
+        print(f"[fps] Hata: {e}")
+        return False
+
+
 def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
-    """PIL/numpy karelerini 16fps MP4'e yazar."""
     for i, fr in enumerate(frames_data):
         if hasattr(fr, 'save'):
             img = fr
@@ -509,7 +640,6 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
 
 
 def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
-    """16fps ham MP4'u RIFE x2 + ffmpeg ile 60fps'e donusturur. Basarisizsa False."""
     if not os.path.exists(RIFE_SCRIPT):
         print(f"[rife] Script bulunamadi: {RIFE_SCRIPT}")
         return False
@@ -534,13 +664,27 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
         return False
 
 
+def _audio_duration(path: str) -> float:
+    """WAV/MP4 dosyasindaki ses suresini saniye olarak dondurur."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", path],
+        capture_output=True, text=True
+    )
+    try:
+        for s in _json.loads(r.stdout).get("streams", []):
+            if s.get("codec_type") == "audio":
+                return float(s.get("duration", 0))
+    except Exception:
+        pass
+    return 0.0
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
 
 @app.get("/estimate")
 async def estimate(duration: float = 5.0, resolution: str = "small"):
-    """duration saniyesi icin tahmini sure (saniye cinsinden) doner."""
     secs_per_clip = MAX_FRAMES / SRC_FPS
     n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
     is_1b3  = ACTIVE_MODEL and "1.3B" in ACTIVE_MODEL
@@ -570,6 +714,12 @@ class GenerateRequest(BaseModel):
     guidance:   float          = 1.0
     seed:       int            = 42
     enhance:    bool           = True  # prompt_gelistir ile otomatik zenginlestir
+    # Ses parametreleri
+    speech:  Optional[str] = None    # konusturulacak metin (Turkce destekli)
+    voice:   str           = "nötr"  # erkek | kadin | notr
+    lang:    str           = "tr"
+    emotion: str           = "nötr"  # notr | duygulu | sinirli | sakin | rahat
+    lipsync: bool          = False   # True: LatentSync, False: ffmpeg AAC embed
 
 
 @app.post("/generate")
@@ -613,6 +763,7 @@ async def generate(req: GenerateRequest):
         steps    = req.steps
         guidance = req.guidance
 
+        # Prompt gelistirme
         final_prompt    = prompt_stripped
         enhanced_prompt = None
         if req.enhance and _GELISTIR_OK:
@@ -625,22 +776,64 @@ async def generate(req: GenerateRequest):
             except Exception as _ge:
                 print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
 
-        if req.duration > 0:
-            secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
-            n_clips       = math.ceil(req.duration / secs_per_clip)
-            clip_frames   = MAX_FRAMES
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        uid = uuid.uuid4().hex[:8]
+        ts  = time.strftime('%Y%m%d_%H%M%S')
+        t0  = time.time()
+
+        # --- TTS: GPU kilidi ONCESI thread'de; ses suresine gore video suresini ayarla ---
+        audio_path = None
+        actual_dur = req.duration
+
+        if req.speech:
+            tts_script = os.path.join(RUNPOD_DIR, "tts.py")
+            tts_py     = TTS_PYTHON if os.path.exists(TTS_PYTHON) else sys.executable
+            emo_key    = req.emotion.lower().strip()
+            emo        = EMOTION_PARAMS.get(emo_key, EMOTION_PARAMS["nötr"])
+            audio_path = os.path.join(OUTPUT_DIR, f"tts_gen_{ts}_{uid}.wav")
+
+            # Referans ses: erkek/kadin varsa ekle (ses klonlama)
+            voice_key = req.voice.lower().strip()
+            ref_path  = VOICE_REFS.get(voice_key)
+            if ref_path and os.path.exists(ref_path):
+                print(f"[generate] TTS referans ses: {ref_path}")
+            else:
+                ref_path = None
+                print(f"[generate] TTS referans ses bulunamadi ({voice_key}), varsayilan kullaniliyor")
+
+            print(f"[generate] TTS: '{req.speech[:60]}'  voice={req.voice}  emotion={req.emotion}  "
+                  f"exag={emo['exaggeration']}  cfg={emo['cfg']}")
+
+            tts_result = await _in_thread(
+                _tts_worker,
+                req.speech, audio_path, req.lang,
+                emo["exaggeration"], emo["cfg"],
+                tts_script, tts_py, ref_path,
+            )
+            if tts_result.returncode != 0:
+                raise HTTPException(500, f"TTS hatasi: {tts_result.stderr[-300:]}")
+
+            audio_secs = _audio_duration(audio_path)
+            print(f"[generate] Ses suresi: {audio_secs:.2f} sn")
+
+            # Video suresini ses suresine gore ayarla
+            if audio_secs > 0:
+                secs_per_clip     = MAX_FRAMES / SRC_FPS
+                audio_dur_rounded = math.ceil(audio_secs / secs_per_clip) * secs_per_clip
+                actual_dur        = max(req.duration, audio_dur_rounded)
+
+        secs_per_clip = MAX_FRAMES / SRC_FPS
+        if actual_dur > 0:
+            n_clips     = math.ceil(actual_dur / secs_per_clip)
+            clip_frames = MAX_FRAMES
         else:
             n_clips     = 1
             clip_frames = ((req.frames - 1) // 4) * 4 + 1
 
-        t0 = time.time()
-        os.makedirs(OUTPUT_DIR, exist_ok=True)
-        uid  = uuid.uuid4().hex[:8]
-        ts   = time.strftime('%Y%m%d_%H%M%S')
         path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
         print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
-              f"n_clips={n_clips}  duration={req.duration}s  resolution={req.resolution}")
+              f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}")
         print(f"[generate] prompt: {final_prompt[:80]}")
 
         # FIX: GPU ağır iş thread'e alındı; event loop serbest kalır (örn. /health anında cevap verir)
@@ -655,10 +848,37 @@ async def generate(req: GenerateRequest):
         try:
             path = await _in_thread(
                 _concat_and_postprocess_worker,
-                clip_60_paths, intermediates, path, req.duration, ts, uid, req.resolution,
+                clip_60_paths, intermediates, path, actual_dur, ts, uid, req.resolution,
             )
         except RuntimeError as e:
             raise HTTPException(500, str(e))
+
+        # --- Ses gömme / lipsync ---
+        if audio_path and os.path.exists(audio_path):
+            out_sesli = path.replace(".mp4", "_sesli.mp4")
+            if req.lipsync:
+                lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
+                print(f"[generate] LatentSync uygulanıyor ...")
+                # Lipsync CUDA kullanir: GPU kilidi gerekli
+                async with _GPU_LOCK:
+                    r = await _in_thread(_lipsync_worker, path, audio_path, out_sesli, lipsync_script)
+                if r.returncode == 0:
+                    path = out_sesli
+                else:
+                    print(f"[generate] Lipsync hatasi (sessiz video dondurulur): {r.stderr[-300:]}")
+            else:
+                print(f"[generate] Ses gomme (ffmpeg AAC) ...")
+                r = await _in_thread(_audio_embed_worker, path, audio_path, out_sesli)
+                if r.returncode == 0:
+                    path = out_sesli
+                else:
+                    stderr = r.stderr.decode(errors="replace")[-200:]
+                    print(f"[generate] Ses gomme hatasi: {stderr}")
+
+            try:
+                os.remove(audio_path)
+            except FileNotFoundError:
+                pass
 
         # FIX: 0 byte çıktı kontrolü
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
@@ -669,7 +889,8 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         if enhanced_prompt:
-            resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+            import urllib.parse
+            resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:200])
 
         return FileResponse(
             path,
@@ -687,7 +908,7 @@ async def generate(req: GenerateRequest):
 class ShortsRequest(BaseModel):
     prompt:    str
     negative:  Optional[str] = None
-    duration:  float         = 5.0   # saniye, max 60
+    duration:  float         = 5.0
     steps:     int           = 0
     guidance:  float         = 0.0
     seed:      int           = 42
@@ -704,7 +925,7 @@ class ShortsResponse(BaseModel):
 async def generate_shorts(req: ShortsRequest):
     """
     YouTube Shorts formatinda video uretir.
-    - 9:16 dikey (544x960)  ← divisible by 16
+    - 9:16 dikey (480x848)
     - 60 fps cikti (ffmpeg minterpolate)
     - Maksimum 60 saniye
     """
@@ -731,10 +952,11 @@ async def generate_shorts(req: ShortsRequest):
 
     try:
         duration = min(max(req.duration, 1.0), 60.0)
-        width, height = 544, 960  # FIX: 540→544 (must be divisible by 16)
+        width, height = 480, 848  # 9:16, div by 16, fits 14B+LoRA on A40
 
         n_frames = max(int(duration * 16), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
+        n_frames = min(n_frames, MAX_FRAMES)  # BUG-1 FIX: OOM guard
 
         steps    = req.steps    or 50
         guidance = req.guidance or 5.0
@@ -873,13 +1095,15 @@ async def tts(req: TTSRequest):
     uid        = uuid.uuid4().hex[:8]
     out_path   = os.path.join(OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
     tts_script = os.path.join(RUNPOD_DIR, "tts.py")
+    tts_py     = TTS_PYTHON if os.path.exists(TTS_PYTHON) else sys.executable
     t0 = time.time()
     print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}")
 
     # FIX: GPU kilidi + thread — Chatterbox TTS GPU kullanır; event loop serbest kalır
     async with _GPU_LOCK:
         result = await _in_thread(
-            _tts_worker, text_stripped, out_path, req.lang, req.exaggeration, req.cfg, tts_script
+            _tts_worker, text_stripped, out_path, req.lang,
+            req.exaggeration, req.cfg, tts_script, tts_py, None,
         )
 
     if result.returncode != 0:
@@ -922,6 +1146,10 @@ async def lipsync(
     with open(audio_path, "wb") as f:
         f.write(audio_content)
 
+    # LatentSync kurulumu kontrol et
+    LATENTSYNC_DIR = "/workspace/apps/LatentSync"
+    if not os.path.isdir(LATENTSYNC_DIR):
+        raise HTTPException(503, "LatentSync kurulu degil. Kurmak icin: /workspace/apps/LatentSync")
     lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
