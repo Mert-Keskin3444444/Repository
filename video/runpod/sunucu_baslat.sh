@@ -41,6 +41,8 @@ curl -fsSL "$RAW_URL" -o "$SERVER_PY"
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
 export PYTHONPATH=/root:$PYTHONPATH
+# GPU bellek parçalanmasını azalt
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # BUG-8 FIX: Paralel pod acilistaki /workspace/hf yarisini onle.
 # Modeller cachede varsa Python atlayacak (salt okunur, guvenli).
@@ -51,8 +53,9 @@ mkdir -p "$HF_HOME"
   python3 -c "
 import os, sys
 os.environ['HF_HOME'] = '/workspace/hf'
-m1b3 = '/workspace/hf/models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers'
-m14b = '/workspace/hf/models--Wan-AI--Wan2.1-T2V-14B-Diffusers'
+# HuggingFace onbellegi: hub/ alt dizini altinda
+m1b3 = '/workspace/hf/hub/models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers'
+m14b = '/workspace/hf/hub/models--Wan-AI--Wan2.1-T2V-14B-Diffusers'
 if os.path.isdir(m1b3) or os.path.isdir(m14b):
     print('[sunucu] Model cache tamam, on indirme atlanıyor.')
     sys.exit(0)

@@ -97,7 +97,8 @@ _VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p"}
 
 def _hf_model_cached(model_id: str) -> bool:
     name = model_id.replace("/", "--")
-    return os.path.isdir(os.path.join(HF_HOME, f"models--{name}"))
+    # HuggingFace önbellek yapısı: HF_HOME/hub/models--<org>--<repo>
+    return os.path.isdir(os.path.join(HF_HOME, "hub", f"models--{name}"))
 
 
 def load_model():
@@ -120,11 +121,34 @@ def load_model():
         lora_path = LORA_14B if os.path.exists(LORA_14B) else None
         print("[server] 1.3B cache'de yok, 14B kullaniliyor")
 
+    # local_files_only: model kesinlikle önbellekteyse HF HTTP isteklerini atla (3-10 s tasarruf)
+    _cached = _hf_model_cached(model_id)
+    _lfo = {"local_files_only": True} if _cached else {}
+    if _lfo:
+        print("[server] Önbellekten yükleniyor (local_files_only, HF HTTP atlanıyor)")
+    else:
+        print("[server] Model önbellekte yok, HF'den indirilecek")
+
     print(f"[server] {model_id} yukleniyor ...")
     t0 = time.time()
-    vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
-    pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
+
+    t_vae = time.time()
+    vae = AutoencoderKLWan.from_pretrained(
+        model_id, subfolder="vae", torch_dtype=torch.float32,
+        low_cpu_mem_usage=True, **_lfo,
+    )
+    print(f"[server] VAE okundu ({time.time()-t_vae:.1f} s)")
+
+    t_pipe = time.time()
+    pipe = WanPipeline.from_pretrained(
+        model_id, vae=vae, torch_dtype=dtype,
+        low_cpu_mem_usage=True, **_lfo,
+    )
+    print(f"[server] Pipeline CPU'da ({time.time()-t_pipe:.1f} s)")
+
+    t_cuda = time.time()
     pipe.to("cuda")
+    print(f"[server] GPU'ya tasindi ({time.time()-t_cuda:.1f} s)")
     try:
         pipe.vae.enable_tiling()
     except Exception:
@@ -147,7 +171,7 @@ def load_model():
 
     PIPE         = pipe
     ACTIVE_MODEL = model_id
-    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)  model={model_id}  LoRA={USING_LORA}")
+    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={USING_LORA}")
 
 
 @asynccontextmanager
@@ -858,7 +882,7 @@ async def get_audio(filename: str):
     if not safe_name or safe_name != filename:
         raise HTTPException(400, "Geçersiz dosya adı")
     path = os.path.join(OUTPUT_DIR, safe_name)
-    if not os.path.isfile(path):
+    if not os.path.isfile(path):  
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="audio/wav")
 
