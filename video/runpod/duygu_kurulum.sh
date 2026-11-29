@@ -35,6 +35,7 @@ else
         "snac>=1.2.0" \
         soundfile \
         "torch>=2.2.0" \
+        torchaudio \
         "accelerate>=0.26.0" \
         2>&1 | tee $W/logs/orpheus_kurulum.log
 
