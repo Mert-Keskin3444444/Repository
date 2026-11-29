@@ -28,7 +28,8 @@ def test_tur_algilama():
     assert g.kural_gelistir("sisli dağlar")["tur"] == "manzara"
     assert g.kural_gelistir("dumanı tüten kahve fincanı")["tur"] == "urun"
     assert g.kural_gelistir("gece otoyolda giden araba")["tur"] == "arac"
-    assert g.kural_gelistir("soyut renkli şekiller")["tur"] == "genel"
+    assert g.kural_gelistir("soyut renkli şekiller")["tur"] == "soyut"
+    assert g.kural_gelistir("belirsiz bir sahne")["tur"] == "genel"
 
 
 def test_kelime_siniri():

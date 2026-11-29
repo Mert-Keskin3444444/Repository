@@ -6,7 +6,8 @@
     "temel_zh": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
     "gercekci": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo",
     "karakter": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, face distortion, changing face, identity drift, asymmetrical eyes, crossed eyes, extra limbs, missing limbs, extra arms, bad teeth, melted face, doll-like face, mannequin, uncanny valley, stiff pose",
-    "dikey": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, black bars, letterbox, pillarbox, split screen, frame border, cropped subject, subject cut off"
+    "dikey": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, black bars, letterbox, pillarbox, split screen, frame border, cropped subject, subject cut off",
+    "lipsync": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, face distortion, changing face, identity drift, asymmetrical eyes, crossed eyes, extra limbs, missing limbs, extra arms, bad teeth, melted face, doll-like face, mannequin, uncanny valley, stiff pose, talking without mouth moving, closed mouth while speaking, teeth clipping, jaw distortion, unnatural mouth movement, blinking out of sync, lip sync error, moving camera, camera shake, panning shot"
   },
   "promptlar": [
     {
@@ -448,6 +449,30 @@
         "doku": "Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood",
         "negatif": "gercekci"
       },
+      "soyut": {
+        "anahtar": [
+          "soyut",
+          "geometrik",
+          "partiküller",
+          "partikül",
+          "renk akışı",
+          "renk patlaması",
+          "fraktal",
+          "dalgalanma",
+          "enerji",
+          "neon ışıkları",
+          "hologram",
+          "data görselleştirme",
+          "matrix",
+          "kod yağmuru"
+        ],
+        "cekim": "Abstract macro close-up",
+        "hareket": "Forms and colors shift, morph and flow in smooth continuous motion",
+        "kamera": "The camera drifts slowly through the abstract space",
+        "lens": "Shot with a macro or wide lens, deep or shallow depth of field for depth variation",
+        "doku": "Vivid saturated colors with photorealistic surface detail, volumetric light and particles, contemporary digital art look",
+        "negatif": "gercekci"
+      },
       "genel": {
         "anahtar": [],
         "cekim": "Cinematic medium shot",
@@ -649,6 +674,109 @@
     "ortak_son": "Subtle film grain, natural colors, smooth stable motion, documentary realism",
     "dikey_on": "Vertical video,",
     "dikey_kadraj": "The subject stays centered in the vertical frame",
+    "lipsync": {
+      "aciklama": "Lipsync seslendirme için optimize edilmiş prompt kuralları. /generate --lipsync ile veya 'kameraya konuşan/seslendirme' anahtar kelimeleri algılandığında uygulanır.",
+      "cekim": "Medium close-up portrait shot",
+      "kamera": "Fixed camera at eye level, perfectly still throughout the shot",
+      "lens": "Shot on 85mm lens, shallow depth of field, the face in sharp focus with the background softly blurred",
+      "isik": "Soft frontal key light from slightly above and to the left, gentle fill light to eliminate deep shadows under the nose and chin, the entire mouth area is evenly and clearly lit",
+      "doku": "Realistic skin texture with natural lip color and clearly defined teeth, consistent face identity throughout the whole shot, subtle natural micro-expressions while speaking, slight head sway allowed but no large head turns",
+      "kurallar": [
+        "Face fills 40-60% of the frame; mouth and chin must be fully visible and unobstructed throughout",
+        "One speaker only; any second person is off-frame or blurred far in background",
+        "Subject looks directly at camera with a calm, natural speaking expression",
+        "No laughing, coughing, chewing, drinking or yawning during the main speaking passage",
+        "Head stays relatively stable; small natural sway is fine, large turns break lipsync",
+        "Plain or softly blurred background; no fast-moving elements that distract from the face",
+        "Avoid heavy beard or mustache close enough to obscure the lip line",
+        "No strong side lighting that casts deep shadows across the mouth"
+      ],
+      "negatif": "lipsync"
+    },
+    "kacin": {
+      "aciklama": "Wan2.1'in zayıf kaldığı senaryolar. prompt_gelistir.py algılayınca kullanıcıya uyarı ve alternatif önerir.",
+      "kurallar": [
+        {
+          "anahtar": ["kalabalık", "kalabalığı", "miting", "konser kalabalığı", "yüzlerce insan", "binlerce insan"],
+          "uyari": "Crowds of more than 3 people produce inconsistent faces and motion artifacts.",
+          "oneri": "Show 1-2 foreground subjects clearly; keep the crowd blurred in the background."
+        },
+        {
+          "anahtar": ["yazı", "metin", "logo", "tabela", "afişte", "gazete başlık", "yazılı"],
+          "uyari": "In-scene text and logos are almost always garbled by Wan2.1.",
+          "oneri": "Remove text from the prompt; add titles as a post-processing overlay instead."
+        },
+        {
+          "anahtar": ["çok hızlı hareket", "kaotik hareket", "anlık patlama", "koşturan kalabalık"],
+          "uyari": "Very fast or chaotic motion produces motion blur artifacts and frame inconsistency.",
+          "oneri": "Slow the action: use 'slow motion feel' or 'steady rhythmic movement'."
+        },
+        {
+          "anahtar": ["el detayı", "parmaklar", "parmak ayrıntı", "el hareketi yakın", "beş parmak"],
+          "uyari": "Hand close-ups with complex finger movement are a known weak point; extra-finger artifacts are common.",
+          "oneri": "Keep hands in peripheral frame or show only simple gestures (hold object, open palm)."
+        },
+        {
+          "anahtar": ["hızlı pan", "ani dönüş", "360 kamera", "kuş uçuşu spin", "çılgın kamera"],
+          "uyari": "Rapid camera pans cause motion streaking; prefer slow measured movements.",
+          "oneri": "Replace with 'slow pan' or a static establishing shot."
+        }
+      ]
+    },
+    "sinematiksozluk": {
+      "aciklama": "Wan2.1 prompt yazarken başvuru rehberi: ışık, lens, çekim ölçeği, kamera hareketi, renk tonlama.",
+      "isik_terimleri": {
+        "golden_hour": "Low warm sun just above horizon, long soft shadows, orange-gold rim light",
+        "blue_hour": "Twilight after sunset, cool blue-purple ambient light, city lights beginning to glow",
+        "overcast": "Even soft diffused light from an overcast sky, minimal shadows, natural colors",
+        "rembrandt": "Single key light at 45° above and to the side, small triangular shadow on the cheek",
+        "split": "Hard light directly to the side, half the face in shadow, dramatic contrast",
+        "backlit_silhouette": "Strong backlight with the subject in silhouette against a bright background",
+        "practicals": "Scene lit primarily by visible light sources in frame: lamps, candles, neon signs, fire",
+        "volumetric": "Light rays made visible by haze, dust or mist cutting through the scene"
+      },
+      "lens_terimleri": {
+        "14mm": "Ultra-wide; extreme perspective distortion, used for dramatic landscapes or architectural interiors",
+        "24mm": "Wide; natural-feeling environmental context, slight foreground depth, landscape and documentary",
+        "35mm": "Slightly wide; versatile, close to natural eye perspective, street and documentary",
+        "50mm": "Normal; closest to naked-eye field of view, candid and observational",
+        "85mm": "Short telephoto; flattering portrait compression, shallow depth of field, face work",
+        "135mm": "Telephoto; strong background compression, isolated subject, sports and portrait",
+        "200mm": "Long telephoto; heavy compression, surveillance-like distance, wildlife",
+        "macro": "Extreme close-up with 1:1 magnification, very shallow depth of field, product and nature detail",
+        "anamorphic": "Widescreen 2.39:1 aspect, oval bokeh, horizontal lens flares, cinematic film look"
+      },
+      "cekim_olcegi": {
+        "ECU": "Extreme close-up — single detail (eye, lip, fingertip)",
+        "CU": "Close-up — head and shoulders or a hand holding an object",
+        "MCU": "Medium close-up — chest up, interview standard",
+        "MS": "Medium shot — waist up, conversational framing",
+        "MWS": "Medium wide shot — knees up, body language visible",
+        "WS": "Wide shot — full body with environment context",
+        "EWS": "Extreme wide / establishing shot — sweeping environment, subject small"
+      },
+      "kamera_hareketleri": {
+        "dolly_in": "Camera physically moves toward the subject on a track, maintaining focal length (no zoom)",
+        "dolly_out": "Camera physically moves away from the subject",
+        "pan": "Camera rotates horizontally on its axis left or right",
+        "tilt": "Camera rotates vertically on its axis up or down",
+        "truck": "Camera moves laterally (sideways) parallel to the subject",
+        "crane_up": "Camera rises vertically, often revealing a wide scene from above",
+        "orbit": "Camera circles around the subject at a fixed distance",
+        "handheld": "Camera held by an operator; natural subtle movement and slight shake",
+        "steadicam": "Camera on a stabilizer; smooth fluid movement while following a subject on foot",
+        "tracking": "Camera moves alongside a moving subject at the same speed"
+      },
+      "renk_tonlama": {
+        "teal_orange": "Classic Hollywood blockbuster grade: warm skin tones against cooled shadows and backgrounds",
+        "desaturated": "Muted, slightly washed-out look; cold drama (crime, thriller)",
+        "warm_golden": "Nostalgic analog warmth; lifted shadows, warm highlights",
+        "cool_blue": "Clinical or futuristic mood; blue-shifted shadows and mids",
+        "high_contrast_bw": "Black and white with deep blacks and bright whites, strong shadows",
+        "naturalistic": "Minimal grading; true-to-life colors as they appear in the scene",
+        "neon_cyberpunk": "Vibrant magentas, teals and purples; high saturation; dark base"
+      }
+    },
     "olumlu": {
       "no blur": "sharp focus",
       "not blurry": "sharp focus",
