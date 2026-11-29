@@ -20,6 +20,7 @@ SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
   Not: RIFE isleme her clip icin +5-10s ekler.
 """
 import asyncio
+import functools
 import gc
 import math
 import os
@@ -65,7 +66,6 @@ except Exception as _e:
     print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
     _GELISTIR_OK = False
 
-# FIX: rife_interp.py is under runpod/, not video/
 RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
 SRC_FPS     = 16
 MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
@@ -83,6 +83,16 @@ PIPE         = None
 USING_LORA   = False
 ACTIVE_MODEL = None
 _GPU_LOCK: asyncio.Lock = None  # initialized in lifespan
+
+# Basit kuyruk derinliği sayacı (asyncio tek iş parçacıklı; await'siz blok GIL ile atomik)
+_pending_gpu_requests: int = 0
+_QUEUE_MAX = 8  # GPU kilidi için bekleyebilecek maksimum toplam istek
+
+# Yükleme boyutu üst sınırı (500 MB)
+MAX_UPLOAD_BYTES = 500 * 1024 * 1024
+
+# Geçerli çözünürlük değerleri
+_VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p"}
 
 
 def _hf_model_cached(model_id: str) -> bool:
@@ -271,18 +281,207 @@ async def index():
     return HTMLResponse(_HTML)
 
 
-class GenerateRequest(BaseModel):
-    prompt:     str
-    negative:   Optional[str]  = None
-    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720, "1080p"=832x480+upscale
-    resolution: str            = "small"
-    frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
-    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
-    steps:      int            = 4
-    guidance:   float          = 1.0
-    seed:       int            = 42
-    enhance:    bool           = True  # prompt_gelistir ile otomatik zenginlestir
+# ---------------------------------------------------------------------------
+# Senkron (thread'de çalışan) ağır iş fonksiyonları
+# run_in_executor ile çağrılırlar: event loop serbest kalır, /health anında cevap verir.
+# ---------------------------------------------------------------------------
 
+def _generate_clips_worker(
+    final_prompt: str, negative: str,
+    width: int, height: int, clip_frames: int, n_clips: int,
+    steps: int, guidance: float, seed: int, ts: str, uid: str,
+):
+    """GPU üretim döngüsü + RIFE. Event loop'u bloke etmemek için thread'de çalışır."""
+    clip_60_paths: list = []
+    intermediates: list = []
+
+    for clip_idx in range(n_clips):
+        gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
+        result = PIPE(
+            prompt=final_prompt,
+            negative_prompt=negative,
+            height=height, width=width,
+            num_frames=clip_frames,
+            num_inference_steps=steps,
+            guidance_scale=guidance,
+            generator=gen,
+        )
+        frames_data = result.frames[0]
+        del result
+        gc.collect()
+        torch.cuda.empty_cache()
+
+        pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+        path_raw = pfx + "_raw16.mp4"
+        path_32  = pfx + "_32fps.mp4"
+        path_60  = pfx + "_60fps.mp4"
+        intermediates.extend([path_raw, path_32])
+
+        tmpdir = tempfile.mkdtemp()
+        try:
+            _frames_to_mp4(frames_data, path_raw, tmpdir)
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+        if _rife_to_60(path_raw, path_32, path_60):
+            clip_60_paths.append(path_60)
+        else:
+            shutil.move(path_raw, path_60)
+            clip_60_paths.append(path_60)
+
+        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
+
+    return clip_60_paths, intermediates
+
+
+def _concat_and_postprocess_worker(
+    clip_60_paths: list, intermediates: list,
+    path: str, duration: float, ts: str, uid: str, resolution: str,
+):
+    """Concat + isteğe bağlı 1080p upscale. Thread'de çalışır."""
+    if len(clip_60_paths) == 1:
+        shutil.move(clip_60_paths[0], path)
+    else:
+        concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
+        with open(concat_txt, 'w') as f:
+            for p in clip_60_paths:
+                f.write(f"file '{p}'\n")
+        all_intermediates = list(intermediates) + [concat_txt] + list(clip_60_paths)
+
+        concat_cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt]
+        if duration > 0:
+            concat_cmd += ["-t", str(duration)]
+        concat_cmd += ["-c", "copy", "-movflags", "+faststart", path]
+        try:
+            subprocess.run(concat_cmd, check=True, capture_output=True)
+        except subprocess.CalledProcessError as e:
+            stderr = (e.stderr or b"").decode(errors="replace")[-400:]
+            raise RuntimeError(f"Video birlestirme hatasi: {stderr}")
+
+        for p in all_intermediates:
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
+    # 1080p upscale (CPU ağırlıklı; GPU kilidi dışında olabilir)
+    if resolution == "1080p":
+        hd60_out = path.replace(".mp4", "_1080p60.mp4")
+        print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
+        try:
+            subprocess.run(
+                [sys.executable, HD60_PY, "--video", path, "--out", hd60_out],
+                check=True, capture_output=True
+            )
+        except subprocess.CalledProcessError as e:
+            stderr = (e.stderr or b"").decode(errors="replace")[-500:]
+            raise RuntimeError(f"1080p upscale hatasi: {stderr}")
+        return hd60_out
+    return path
+
+
+def _shorts_inference_worker(
+    prompt: str, negative: str,
+    width: int, height: int, n_frames: int, steps: int, guidance: float, seed: int,
+):
+    """Shorts için GPU üretimi. Thread'de çalışır."""
+    gen = torch.Generator("cpu").manual_seed(seed)
+    result = PIPE(
+        prompt=prompt, negative_prompt=negative,
+        height=height, width=width,
+        num_frames=n_frames, num_inference_steps=steps,
+        guidance_scale=guidance, generator=gen,
+    )
+    frames = result.frames[0]
+    del result
+    gc.collect()
+    torch.cuda.empty_cache()
+    return frames
+
+
+def _shorts_encode_worker(frames, path: str):
+    """Kare listesini 60fps MP4'e kodlar. Thread'de çalışır."""
+    tmpdir = tempfile.mkdtemp()
+    try:
+        for i, fr in enumerate(frames):
+            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
+            img.save(os.path.join(tmpdir, f"{i:05d}.png"))
+        try:
+            subprocess.run(
+                ["ffmpeg", "-y", "-framerate", "16",
+                 "-i", os.path.join(tmpdir, "%05d.png"),
+                 "-vf", "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
+                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path],
+                check=True, capture_output=True
+            )
+        except subprocess.CalledProcessError as e:
+            stderr = (e.stderr or b"").decode(errors="replace")[-400:]
+            raise RuntimeError(f"Shorts ffmpeg hatasi: {stderr}")
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
+    """SeedVR2 veya ESRGAN upscale. Thread'de çalışır."""
+    upscaler = "esrgan"
+    if seedvr2_ready:
+        try:
+            print(f"[upscale] SeedVR2 ile buyutuluyor: {input_path}")
+            subprocess.run(
+                [sys.executable, SEEDVR2_CLI,
+                 "--input", input_path, "--output", output_path,
+                 "--model_path", SEEDVR2_MODEL, "--vae_path", SEEDVR2_VAE,
+                 "--upscale", "2"],
+                check=True, capture_output=True
+            )
+            upscaler = "seedvr2"
+        except subprocess.CalledProcessError as exc:
+            stderr = (exc.stderr or b"").decode(errors="replace")[-400:]
+            print(f"[upscale] SeedVR2 hatasi, Real-ESRGAN'a dusüluyor: {stderr}")
+
+    if upscaler == "esrgan":
+        print(f"[upscale] Real-ESRGAN (hd60.py) ile buyutuluyor: {input_path}")
+        try:
+            subprocess.run(
+                [sys.executable, HD60_PY, "--video", input_path, "--out", output_path],
+                check=True, capture_output=True
+            )
+        except subprocess.CalledProcessError as exc:
+            stderr = (exc.stderr or b"").decode(errors="replace")[-500:]
+            raise RuntimeError(f"Upscale hatasi: {stderr}")
+    return upscaler
+
+
+def _tts_worker(text: str, out_path: str, lang: str, exaggeration: float, cfg: float, tts_script: str):
+    """TTS subprocess. Thread'de çalışır."""
+    result = subprocess.run(
+        [sys.executable, tts_script,
+         "--text", text, "--out", out_path,
+         "--lang", lang,
+         "--exaggeration", str(exaggeration),
+         "--cfg", str(cfg)],
+        capture_output=True, text=True,
+    )
+    return result
+
+
+def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_script: str):
+    """Lipsync subprocess. Thread'de çalışır."""
+    result = subprocess.run(
+        ["bash", lipsync_script, video_path, audio_path, out_path],
+        capture_output=True, text=True,
+    )
+    return result
+
+
+async def _in_thread(func, *args):
+    """Senkron fonksiyonu thread pool'da çalıştırır; event loop serbest kalır."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, func, *args)
+
+
+# ---------------------------------------------------------------------------
+# Ortak yardımcı fonksiyonlar
+# ---------------------------------------------------------------------------
 
 def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
     """PIL/numpy karelerini 16fps MP4'e yazar."""
@@ -296,17 +495,23 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
                 arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
             img = Image.fromarray(arr)
         img.save(os.path.join(tmpdir, f"{i:05d}.png"))
-    subprocess.run(
-        ["ffmpeg", "-y", "-framerate", str(SRC_FPS),
-         "-i", os.path.join(tmpdir, "%05d.png"),
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out],
-        check=True, capture_output=True
-    )
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-framerate", str(SRC_FPS),
+             "-i", os.path.join(tmpdir, "%05d.png"),
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out],
+            check=True, capture_output=True
+        )
+    except subprocess.CalledProcessError as e:
+        stderr = (e.stderr or b"").decode(errors="replace")[-500:]
+        print(f"[frames_to_mp4] ffmpeg hatasi: {stderr}")
+        raise RuntimeError(f"ffmpeg MP4 yazma hatasi: {stderr}") from e
 
 
 def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
     """16fps ham MP4'u RIFE x2 + ffmpeg ile 60fps'e donusturur. Basarisizsa False."""
     if not os.path.exists(RIFE_SCRIPT):
+        print(f"[rife] Script bulunamadi: {RIFE_SCRIPT}")
         return False
     try:
         subprocess.run(
@@ -324,10 +529,14 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
         )
         return True
     except subprocess.CalledProcessError as e:
-        stderr = (e.stderr or b"").decode()[:300]
+        stderr = (e.stderr or b"").decode(errors="replace")[-400:]
         print(f"[rife] Hata: {stderr}")
         return False
 
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
 
 @app.get("/estimate")
 async def estimate(duration: float = 5.0, resolution: str = "small"):
@@ -341,159 +550,138 @@ async def estimate(duration: float = 5.0, resolution: str = "small"):
     total_s     = n_clips * (clip_gen_s + clip_rife_s)
 
     return {
-        "duration_s":      duration,
-        "n_clips":         n_clips,
-        "model":           ACTIVE_MODEL or "unknown",
-        "est_seconds":     total_s,
-        "est_minutes":     round(total_s / 60, 1),
-        "note":            "RTX 4090 icin tahmin; farkli GPU'da degisir",
+        "duration_s":  duration,
+        "n_clips":     n_clips,
+        "model":       ACTIVE_MODEL or "unknown",
+        "est_seconds": total_s,
+        "est_minutes": round(total_s / 60, 1),
+        "note":        "RTX 4090 icin tahmin; farkli GPU'da degisir",
     }
+
+
+class GenerateRequest(BaseModel):
+    prompt:     str
+    negative:   Optional[str]  = None
+    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720, "1080p"=832x480+upscale
+    resolution: str            = "small"
+    frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
+    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
+    steps:      int            = 4
+    guidance:   float          = 1.0
+    seed:       int            = 42
+    enhance:    bool           = True  # prompt_gelistir ile otomatik zenginlestir
 
 
 @app.post("/generate")
 async def generate(req: GenerateRequest):
-    global PIPE
+    global PIPE, _pending_gpu_requests
+
+    # --- Girdi doğrulama ---
+    prompt_stripped = req.prompt.strip()
+    if not prompt_stripped:
+        raise HTTPException(400, "prompt boş olamaz")
+    if len(prompt_stripped) > 2000:
+        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
+    if req.resolution not in _VALID_RESOLUTIONS:
+        raise HTTPException(400, f"Geçersiz çözünürlük '{req.resolution}'. Geçerli: {sorted(_VALID_RESOLUTIONS)}")
+    if req.duration < 0 or req.duration > 30:
+        raise HTTPException(400, "duration 0-30 saniye arasında olmalı")
+    if req.frames < 1 or req.frames > MAX_FRAMES:
+        raise HTTPException(400, f"frames 1-{MAX_FRAMES} arasında olmalı")
+    if req.steps < 1 or req.steps > 100:
+        raise HTTPException(400, "steps 1-100 arasında olmalı")
+    if req.guidance < 0 or req.guidance > 30:
+        raise HTTPException(400, "guidance 0-30 arasında olmalı")
+
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
-    if req.resolution == "720p":
-        width, height = 1280, 720
-    elif req.resolution in ("480p", "1080p"):
-        # 1080p baz uretimi 480p'de yapar, sonra hd60.py ile upscale eder
-        width, height = 832, 480
-    else:
-        width, height = 480, 272  # "small" veya varsayilan
+    # FIX: kuyruk derinliği kontrolü
+    if _pending_gpu_requests >= _QUEUE_MAX:
+        raise HTTPException(503, "Kuyruk dolu, kısa süre sonra tekrar deneyin")
+    _pending_gpu_requests += 1
 
-    if req.duration > 30:
-        raise HTTPException(400, "duration en fazla 30 saniye olabilir")
+    try:
+        if req.resolution == "720p":
+            width, height = 1280, 720
+        elif req.resolution in ("480p", "1080p"):
+            width, height = 832, 480
+        else:
+            width, height = 480, 272  # "small"
 
-    negative = req.negative or WAN_NEGATIVE
-    steps    = req.steps
-    guidance = req.guidance
+        negative = req.negative or WAN_NEGATIVE
+        steps    = req.steps
+        guidance = req.guidance
 
-    # Otomatik prompt zenginlestirme
-    final_prompt    = req.prompt
-    enhanced_prompt = None
-    if req.enhance and _GELISTIR_OK:
-        try:
-            dikey = height > width
-            sonuc = _gelistir(req.prompt, dikey=dikey, llm=False)
-            final_prompt    = sonuc["prompt"]
-            enhanced_prompt = final_prompt
-            print(f"[generate] prompt gelistirildi ({sonuc['yontem']}): {final_prompt[:80]}")
-        except Exception as _ge:
-            print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
-
-    if req.duration > 0:
-        secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
-        n_clips       = math.ceil(req.duration / secs_per_clip)
-        clip_frames   = MAX_FRAMES
-    else:
-        n_clips     = 1
-        clip_frames = ((req.frames - 1) // 4) * 4 + 1
-
-    t0 = time.time()
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    uid = uuid.uuid4().hex[:8]
-    ts  = time.strftime('%Y%m%d_%H%M%S')
-    path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
-
-    print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
-          f"n_clips={n_clips}  duration={req.duration}s  resolution={req.resolution}")
-    print(f"[generate] prompt: {final_prompt[:80]}")
-
-    clip_60_paths = []
-    intermediates = []
-
-    async with _GPU_LOCK:
-        for clip_idx in range(n_clips):
-            gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
-            result = PIPE(
-                prompt=final_prompt,
-                negative_prompt=negative,
-                height=height, width=width,
-                num_frames=clip_frames,
-                num_inference_steps=steps,
-                guidance_scale=guidance,
-                generator=gen,
-            )
-            frames_data = result.frames[0]
-            del result
-            gc.collect()
-            torch.cuda.empty_cache()
-
-            pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-            path_raw  = pfx + "_raw16.mp4"
-            path_32   = pfx + "_32fps.mp4"
-            path_60   = pfx + "_60fps.mp4"
-            intermediates.extend([path_raw, path_32])
-
-            tmpdir = tempfile.mkdtemp()
+        final_prompt    = prompt_stripped
+        enhanced_prompt = None
+        if req.enhance and _GELISTIR_OK:
             try:
-                _frames_to_mp4(frames_data, path_raw, tmpdir)
-            finally:
-                shutil.rmtree(tmpdir, ignore_errors=True)
+                dikey = height > width
+                sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
+                final_prompt    = sonuc["prompt"]
+                enhanced_prompt = final_prompt
+                print(f"[generate] prompt gelistirildi ({sonuc['yontem']}): {final_prompt[:80]}")
+            except Exception as _ge:
+                print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
 
-            if _rife_to_60(path_raw, path_32, path_60):
-                clip_60_paths.append(path_60)
-            else:
-                # RIFE basarisiz: 16fps clip direkt kullan
-                shutil.move(path_raw, path_60)
-                clip_60_paths.append(path_60)
-
-            print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
-
-    # Birden fazla clip varsa concat et
-    if len(clip_60_paths) == 1:
-        shutil.move(clip_60_paths[0], path)
-    else:
-        concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
-        with open(concat_txt, 'w') as f:
-            for p in clip_60_paths:
-                f.write(f"file '{p}'\n")
-        intermediates.append(concat_txt)
-        intermediates.extend(clip_60_paths)
-
-        concat_cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt]
         if req.duration > 0:
-            concat_cmd += ["-t", str(req.duration)]
-        concat_cmd += ["-c", "copy", "-movflags", "+faststart", path]
-        subprocess.run(concat_cmd, check=True, capture_output=True)
+            secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
+            n_clips       = math.ceil(req.duration / secs_per_clip)
+            clip_frames   = MAX_FRAMES
+        else:
+            n_clips     = 1
+            clip_frames = ((req.frames - 1) // 4) * 4 + 1
 
-    for p in intermediates:
-        try:
-            os.remove(p)
-        except FileNotFoundError:
-            pass
+        t0 = time.time()
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        uid  = uuid.uuid4().hex[:8]
+        ts   = time.strftime('%Y%m%d_%H%M%S')
+        path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
-    # 1080p: Real-ESRGAN upscale + RIFE 60fps
-    # FIX: use HD60_PY constant (points to runpod/hd60.py) instead of SCRIPT_DIR
-    if req.resolution == "1080p":
-        hd60_out = path.replace(".mp4", "_1080p60.mp4")
-        print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
-        try:
-            subprocess.run(
-                [sys.executable, HD60_PY, "--video", path, "--out", hd60_out],
-                check=True, capture_output=True
+        print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
+              f"n_clips={n_clips}  duration={req.duration}s  resolution={req.resolution}")
+        print(f"[generate] prompt: {final_prompt[:80]}")
+
+        # FIX: GPU ağır iş thread'e alındı; event loop serbest kalır (örn. /health anında cevap verir)
+        async with _GPU_LOCK:
+            clip_60_paths, intermediates = await _in_thread(
+                _generate_clips_worker,
+                final_prompt, negative, width, height, clip_frames, n_clips,
+                steps, guidance, req.seed, ts, uid,
             )
-        except subprocess.CalledProcessError as e:
-            stderr = (e.stderr or b"").decode()[:400]
-            raise HTTPException(500, f"1080p upscale hatasi: {stderr}")
-        path = hd60_out
 
-    elapsed = time.time() - t0
-    print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
+        # Concat + 1080p upscale (GPU kilidi dışında, ama yine thread'de)
+        try:
+            path = await _in_thread(
+                _concat_and_postprocess_worker,
+                clip_60_paths, intermediates, path, req.duration, ts, uid, req.resolution,
+            )
+        except RuntimeError as e:
+            raise HTTPException(500, str(e))
 
-    resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
-    if enhanced_prompt:
-        resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+        # FIX: 0 byte çıktı kontrolü
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")
 
-    return FileResponse(
-        path,
-        media_type="video/mp4",
-        filename=os.path.basename(path),
-        headers=resp_headers,
-    )
+        elapsed = time.time() - t0
+        print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
+
+        resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
+        if enhanced_prompt:
+            resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+
+        return FileResponse(
+            path,
+            media_type="video/mp4",
+            filename=os.path.basename(path),
+            headers=resp_headers,
+        )
+
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+    finally:
+        _pending_gpu_requests -= 1
 
 
 class ShortsRequest(BaseModel):
@@ -520,72 +708,80 @@ async def generate_shorts(req: ShortsRequest):
     - 60 fps cikti (ffmpeg minterpolate)
     - Maksimum 60 saniye
     """
-    global PIPE
+    global PIPE, _pending_gpu_requests
+
+    # --- Girdi doğrulama ---
+    prompt_stripped = req.prompt.strip()
+    if not prompt_stripped:
+        raise HTTPException(400, "prompt boş olamaz")
+    if len(prompt_stripped) > 2000:
+        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
+    if req.steps < 0 or req.steps > 200:
+        raise HTTPException(400, "steps 0-200 arasında olmalı (0 = otomatik)")
+    if req.guidance < 0 or req.guidance > 30:
+        raise HTTPException(400, "guidance 0-30 arasında olmalı (0 = otomatik)")
+
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
-    duration = min(max(req.duration, 1.0), 60.0)
-    width, height = 540, 960  # 9:16 dikey
+    # FIX: kuyruk derinliği kontrolü
+    if _pending_gpu_requests >= _QUEUE_MAX:
+        raise HTTPException(503, "Kuyruk dolu, kısa süre sonra tekrar deneyin")
+    _pending_gpu_requests += 1
 
-    # 16 fps icsel oran; model icin 4n+1 hizalama
-    n_frames = max(int(duration * 16), 17)
-    n_frames = ((n_frames - 1) // 4) * 4 + 1
-
-    steps    = req.steps    or 50
-    guidance = req.guidance or 5.0
-    negative = req.negative or WAN_NEGATIVE
-    gen = torch.Generator("cpu").manual_seed(req.seed)
-
-    t0 = time.time()
-    print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
-    print(f"[shorts] prompt: {req.prompt[:80]}")
-
-    async with _GPU_LOCK:
-        result = PIPE(
-            prompt=req.prompt,
-            negative_prompt=negative,
-            height=height,
-            width=width,
-            num_frames=n_frames,
-            num_inference_steps=steps,
-            guidance_scale=guidance,
-            generator=gen,
-        )
-        frames = result.frames[0]
-        del result
-        gc.collect()
-        torch.cuda.empty_cache()
-
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    uid  = uuid.uuid4().hex[:8]
-    path = os.path.join(OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
-
-    tmpdir = tempfile.mkdtemp()
     try:
-        for i, fr in enumerate(frames):
-            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
-            img.save(os.path.join(tmpdir, f"{i:05d}.png"))
-        # 16fps'ten 60fps'e interpolasyon
-        subprocess.run(
-            ["ffmpeg", "-y", "-framerate", "16",
-             "-i", os.path.join(tmpdir, "%05d.png"),
-             "-vf", "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
-             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path],
-            check=True, capture_output=True
-        )
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+        duration = min(max(req.duration, 1.0), 60.0)
+        width, height = 540, 960
 
-    elapsed = time.time() - t0
-    actual_duration = (len(frames) - 1) / 16
-    print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
-    return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60)
+        n_frames = max(int(duration * 16), 17)
+        n_frames = ((n_frames - 1) // 4) * 4 + 1
+
+        steps    = req.steps    or 50
+        guidance = req.guidance or 5.0
+        negative = req.negative or WAN_NEGATIVE
+
+        t0 = time.time()
+        print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
+        print(f"[shorts] prompt: {prompt_stripped[:80]}")
+
+        # FIX: GPU iş thread'e alındı
+        async with _GPU_LOCK:
+            frames = await _in_thread(
+                _shorts_inference_worker,
+                prompt_stripped, negative, width, height, n_frames, steps, guidance, req.seed,
+            )
+
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        uid  = uuid.uuid4().hex[:8]
+        path = os.path.join(OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+        # FIX: kodlama da thread'de
+        try:
+            await _in_thread(_shorts_encode_worker, frames, path)
+        except RuntimeError as e:
+            raise HTTPException(500, str(e))
+
+        # FIX: 0 byte çıktı kontrolü
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            raise HTTPException(500, "Shorts üretimi başarısız: çıktı dosyası boş veya yok")
+
+        elapsed = time.time() - t0
+        actual_duration = (len(frames) - 1) / 16
+        print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
+        return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60)
+
+    finally:
+        _pending_gpu_requests -= 1
 
 
 @app.get("/video/{filename}")
 async def get_video(filename: str):
-    path = os.path.join(OUTPUT_DIR, filename)
-    if not os.path.exists(path):
+    # FIX: path traversal koruması — ../../../etc/passwd vb. engellenır
+    safe_name = os.path.basename(filename)
+    if not safe_name or safe_name != filename:
+        raise HTTPException(400, "Geçersiz dosya adı")
+    path = os.path.join(OUTPUT_DIR, safe_name)
+    if not os.path.isfile(path):
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="video/mp4")
 
@@ -599,6 +795,11 @@ class UpscaleResponse(BaseModel):
 @app.post("/upscale", response_model=UpscaleResponse)
 async def upscale(video: UploadFile = File(...)):
     """Video dosyasi alir, SeedVR2 ile 1080p'ye buyutur (kurulu degilse Real-ESRGAN)."""
+    # FIX: yükleme boyutu sınırı
+    content = await video.read()
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"Dosya boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sınırını aşıyor")
+
     uid    = uuid.uuid4().hex[:8]
     tmpdir = tempfile.mkdtemp()
     input_path  = os.path.join(tmpdir, f"input_{uid}.mp4")
@@ -606,7 +807,6 @@ async def upscale(video: UploadFile = File(...)):
     output_path = os.path.join(OUTPUT_DIR, f"upscaled_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
 
     try:
-        content = await video.read()
         with open(input_path, "wb") as f:
             f.write(content)
 
@@ -616,38 +816,13 @@ async def upscale(video: UploadFile = File(...)):
             and os.path.exists(SEEDVR2_MODEL)
             and os.path.exists(SEEDVR2_VAE)
         )
-        upscaler = "esrgan"
 
-        if seedvr2_ready:
-            try:
-                print(f"[upscale] SeedVR2 ile buyutuluyor: {input_path}")
-                subprocess.run(
-                    [
-                        sys.executable, SEEDVR2_CLI,
-                        "--input",      input_path,
-                        "--output",     output_path,
-                        "--model_path", SEEDVR2_MODEL,
-                        "--vae_path",   SEEDVR2_VAE,
-                        "--upscale",    "2",
-                    ],
-                    check=True, capture_output=True
-                )
-                upscaler = "seedvr2"
-            except subprocess.CalledProcessError as exc:
-                stderr = exc.stderr.decode(errors="replace")[:300]
-                print(f"[upscale] SeedVR2 hatasi, Real-ESRGAN'a dusüluyor: {stderr}")
-
-        if upscaler == "esrgan":
-            # FIX: HD60_PY already points to runpod/hd60.py
-            print(f"[upscale] Real-ESRGAN (hd60.py) ile buyutuluyor: {input_path}")
-            try:
-                subprocess.run(
-                    [sys.executable, HD60_PY, "--video", input_path, "--out", output_path],
-                    check=True, capture_output=True
-                )
-            except subprocess.CalledProcessError as exc:
-                stderr = exc.stderr.decode(errors="replace")[:400]
-                raise HTTPException(500, f"Upscale hatasi: {stderr}")
+        # FIX: GPU kilidi + thread — upscale GPU kullanır; event loop serbest kalır
+        try:
+            async with _GPU_LOCK:
+                upscaler = await _in_thread(_upscale_worker, input_path, output_path, seedvr2_ready)
+        except RuntimeError as e:
+            raise HTTPException(500, str(e))
 
         elapsed = time.time() - t0
         print(f"[upscale] Bitti ({upscaler}): {output_path}  ({elapsed:.0f} s)")
@@ -659,8 +834,12 @@ async def upscale(video: UploadFile = File(...)):
 
 @app.get("/audio/{filename}")
 async def get_audio(filename: str):
-    path = os.path.join(OUTPUT_DIR, filename)
-    if not os.path.exists(path):
+    # FIX: path traversal koruması
+    safe_name = os.path.basename(filename)
+    if not safe_name or safe_name != filename:
+        raise HTTPException(400, "Geçersiz dosya adı")
+    path = os.path.join(OUTPUT_DIR, safe_name)
+    if not os.path.isfile(path):
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="audio/wav")
 
@@ -679,28 +858,34 @@ class TTSResponse(BaseModel):
 
 @app.post("/tts", response_model=TTSResponse)
 async def tts(req: TTSRequest):
+    # --- Girdi doğrulama ---
+    text_stripped = req.text.strip()
+    if not text_stripped:
+        raise HTTPException(400, "text boş olamaz")
+    if len(text_stripped) > 5000:
+        raise HTTPException(400, "text en fazla 5000 karakter olabilir")
+    if req.exaggeration < 0 or req.exaggeration > 2:
+        raise HTTPException(400, "exaggeration 0-2 arasında olmalı")
+    if req.cfg < 0 or req.cfg > 2:
+        raise HTTPException(400, "cfg 0-2 arasında olmalı")
+
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    uid      = uuid.uuid4().hex[:8]
-    out_path = os.path.join(OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
-    # FIX: use RUNPOD_DIR (not SCRIPT_DIR which is /root when server.py is downloaded to /root)
+    uid        = uuid.uuid4().hex[:8]
+    out_path   = os.path.join(OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
     tts_script = os.path.join(RUNPOD_DIR, "tts.py")
     t0 = time.time()
-    print(f"[tts] metin: {req.text[:60]}  lang={req.lang}")
-    # FIX: use sys.executable instead of "python3" to ensure the same interpreter/venv
-    result = subprocess.run(
-        [
-            sys.executable, tts_script,
-            "--text", req.text,
-            "--out",  out_path,
-            "--lang", req.lang,
-            "--exaggeration", str(req.exaggeration),
-            "--cfg", str(req.cfg),
-        ],
-        capture_output=True, text=True,
-    )
+    print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}")
+
+    # FIX: GPU kilidi + thread — Chatterbox TTS GPU kullanır; event loop serbest kalır
+    async with _GPU_LOCK:
+        result = await _in_thread(
+            _tts_worker, text_stripped, out_path, req.lang, req.exaggeration, req.cfg, tts_script
+        )
+
     if result.returncode != 0:
         print(f"[tts] hata: {result.stderr[-500:]}")
         raise HTTPException(500, f"TTS hatasi: {result.stderr[-300:]}")
+
     elapsed = time.time() - t0
     print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)")
     return TTSResponse(path=out_path, elapsed=elapsed)
@@ -716,6 +901,14 @@ async def lipsync(
     video: UploadFile = File(...),
     audio: UploadFile = File(...),
 ):
+    # FIX: yükleme boyutu sınırı
+    video_content = await video.read()
+    if len(video_content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"Video boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sınırını aşıyor")
+    audio_content = await audio.read()
+    if len(audio_content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"Ses dosyası boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sınırını aşıyor")
+
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid = uuid.uuid4().hex[:8]
     ts  = time.strftime('%Y%m%d_%H%M%S')
@@ -725,27 +918,29 @@ async def lipsync(
     out_path   = os.path.join(OUTPUT_DIR, f"lipsync_{ts}_{uid}.mp4")
 
     with open(video_path, "wb") as f:
-        f.write(await video.read())
+        f.write(video_content)
     with open(audio_path, "wb") as f:
-        f.write(await audio.read())
+        f.write(audio_content)
 
-    # FIX: use RUNPOD_DIR (not SCRIPT_DIR which is /root when server.py is at /root/)
     lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
-    result = subprocess.run(
-        ["bash", lipsync_script, video_path, audio_path, out_path],
-        capture_output=True, text=True,
-    )
-    # FIX: clean up input temp files regardless of success/failure
+
+    # FIX: GPU kilidi + thread — LatentSync GPU kullanır; event loop serbest kalır
+    async with _GPU_LOCK:
+        result = await _in_thread(_lipsync_worker, video_path, audio_path, out_path, lipsync_script)
+
+    # Girdi dosyalarını temizle
     for p in (video_path, audio_path):
         try:
             os.remove(p)
         except FileNotFoundError:
             pass
+
     if result.returncode != 0:
         print(f"[lipsync] hata: {result.stderr[-500:]}")
         raise HTTPException(500, f"Lipsync hatasi: {result.stderr[-300:]}")
+
     elapsed = time.time() - t0
     print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
     return LipsyncResponse(path=out_path, elapsed=elapsed)
@@ -753,11 +948,15 @@ async def lipsync(
 
 @app.get("/health")
 async def health():
+    # FIX: /health artık üretim sırasında da anında cevap verir (ağır iş thread'de)
     return {
-        "status": "ready" if PIPE is not None else "loading",
-        "model": ACTIVE_MODEL,
-        "lora": USING_LORA,
-        "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
+        "status":    "ready" if PIPE is not None else "loading",
+        "model":     ACTIVE_MODEL,
+        "lora":      USING_LORA,
+        "gpu":       torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
+        "busy":      _GPU_LOCK.locked() if _GPU_LOCK else False,
+        "queue":     _pending_gpu_requests,
+        "queue_max": _QUEUE_MAX,
     }
 
 
