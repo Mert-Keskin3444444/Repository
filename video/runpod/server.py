@@ -7,6 +7,7 @@ import gc
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -116,10 +117,11 @@ video{width:100%;border-radius:8px;max-height:400px}
     </div>
   </div>
   <div class="row">
-    <label for="res">Çözünürлük</label>
+    <label for="res">Çözünürlük</label>
     <select id="res">
       <option value="480p">480p (hızlı)</option>
       <option value="720p">720p (yavaş)</option>
+      <option value="1080p">1080p 60fps (en yavaş, ESRGAN+RIFE)</option>
     </select>
   </div>
   <button id="btn" onclick="generate()">Üret</button>
@@ -144,7 +146,8 @@ async function generate(){
   const result=document.getElementById('result');
   btn.disabled=true;
   result.style.display='none';
-  status.textContent='Video üretiliyor... (bu birkaç dakika sürebilir)';
+  const msg=resolution==='1080p'?'Video üretiliyor... (1080p 60fps pipeline: bu birkaç dakika sürebilir)':'Video üretiliyor... (bu birkaç dakika sürebilir)';
+  status.textContent=msg;
   try{
     const resp=await fetch('/generate',{
       method:'POST',
@@ -195,7 +198,12 @@ async def generate(req: GenerateRequest):
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
-    width, height = (1280, 720) if req.resolution == "720p" else (832, 480)
+    if req.resolution == "720p":
+        width, height = 1280, 720
+    else:
+        # 480p ve 1080p için baz üretim 480p'de yapılır; 1080p ise hd60.py ile upscale edilir
+        width, height = 832, 480
+
     n_frames = req.frames or 81
     n_frames  = ((n_frames - 1) // 4) * 4 + 1
     steps    = req.steps    or 50
@@ -204,7 +212,7 @@ async def generate(req: GenerateRequest):
     gen = torch.Generator("cpu").manual_seed(req.seed)
 
     t0 = time.time()
-    print(f"[generate] {width}x{height}  steps={steps}  frames={n_frames}")
+    print(f"[generate] {width}x{height}  steps={steps}  frames={n_frames}  resolution={req.resolution}")
     print(f"[generate] prompt: {req.prompt[:80]}")
 
     result = PIPE(
@@ -236,6 +244,17 @@ async def generate(req: GenerateRequest):
         )
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+
+    # 1080p seçilmişse hd60.py pipeline ile upscale + 60fps interpolation
+    if req.resolution == "1080p":
+        hd60_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
+        hd60_out    = path.replace(".mp4", "_1080p60.mp4")
+        print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
+        subprocess.run(
+            [sys.executable, hd60_script, "--video", path, "--out", hd60_out],
+            check=True
+        )
+        path = hd60_out
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
