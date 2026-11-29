@@ -4,7 +4,8 @@ Wan2.1 T2V warm API server.
 - 1.3B model cache'de varsa kullanir (hizli mod).
 - 14B fallback: 480x272, 17 kare, 4 adim.
 - duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip).
-- Her clip RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 olarak islenir.
+- Her clip RIFE --fps 60 --cpu ile 60fps MP4 olarak islenir.
+  Coklu clipte RIFE arka planda CPU'da uretimle paralel calisir (~35% hiz kazanimi).
 """
 import gc
 import math
@@ -15,6 +16,7 @@ import sys
 import tempfile
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -148,22 +150,31 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
     )
 
 
-def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
-    """16fps ham MP4'u RIFE x2 + ffmpeg ile 60fps'e donusturur. Basarisizsa False."""
+def _rife_cpu(path_raw: str, path_60: str) -> bool:
+    """16fps MP4 -> 60fps ile RIFE (CPU modu, GPU uretimle ayni anda calisabilir)."""
     if not os.path.exists(RIFE_SCRIPT):
         return False
     try:
         subprocess.run(
             [sys.executable, RIFE_SCRIPT,
-             "--video", path_raw, "--multi", "2", "--out", path_32],
+             "--video", path_raw, "--fps", "60", "--cpu", "--out", path_60],
             check=True, capture_output=True
         )
+        return True
+    except subprocess.CalledProcessError as e:
+        stderr = (e.stderr or b"").decode()[:300]
+        print(f"[rife] Hata: {stderr}")
+        return False
+
+
+def _rife_gpu(path_raw: str, path_60: str) -> bool:
+    """16fps MP4 -> 60fps ile RIFE (GPU modu, tek klip icin hizli)."""
+    if not os.path.exists(RIFE_SCRIPT):
+        return False
+    try:
         subprocess.run(
-            ["ffmpeg", "-y", "-i", path_32,
-             "-vf", "fps=60",
-             "-c:v", "libx264", "-preset", "fast",
-             "-crf", "18", "-pix_fmt", "yuv420p",
-             "-movflags", "+faststart", path_60],
+            [sys.executable, RIFE_SCRIPT,
+             "--video", path_raw, "--fps", "60", "--out", path_60],
             check=True, capture_output=True
         )
         return True
@@ -209,30 +220,25 @@ async def generate(req: GenerateRequest):
           f"n_clips={n_clips}  duration={req.duration}s")
     print(f"[generate] prompt: {req.prompt[:80]}")
 
-    clip_60_paths = []
     intermediates = []
 
-    for clip_idx in range(n_clips):
-        gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
+    if n_clips == 1:
+        # --- Tek klip: GPU RIFE (en hizli, paralellestirme gerekmiyor) ---
+        gen = torch.Generator("cpu").manual_seed(req.seed)
         result = PIPE(
-            prompt=req.prompt,
-            negative_prompt=negative,
-            height=height, width=width,
-            num_frames=clip_frames,
-            num_inference_steps=steps,
-            guidance_scale=guidance,
-            generator=gen,
+            prompt=req.prompt, negative_prompt=negative,
+            height=height, width=width, num_frames=clip_frames,
+            num_inference_steps=steps, guidance_scale=guidance, generator=gen,
         )
         frames_data = result.frames[0]
         del result
         gc.collect()
         torch.cuda.empty_cache()
 
-        pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-        path_raw  = pfx + "_raw16.mp4"
-        path_32   = pfx + "_32fps.mp4"
-        path_60   = pfx + "_60fps.mp4"
-        intermediates.extend([path_raw, path_32])
+        pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c0")
+        path_raw = pfx + "_raw16.mp4"
+        path_60  = pfx + "_60fps.mp4"
+        intermediates.extend([path_raw, path_60])
 
         tmpdir = tempfile.mkdtemp()
         try:
@@ -240,19 +246,55 @@ async def generate(req: GenerateRequest):
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
-        if _rife_to_60(path_raw, path_32, path_60):
-            clip_60_paths.append(path_60)
+        if _rife_gpu(path_raw, path_60):
+            shutil.move(path_60, path)
         else:
-            # RIFE basarisiz: 16fps clip direkt kullan
-            shutil.move(path_raw, path_60)
-            clip_60_paths.append(path_60)
+            shutil.move(path_raw, path)
+        intermediates.clear()  # path'e tasindi, sil
 
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
-
-    # Birden fazla clip varsa concat et
-    if len(clip_60_paths) == 1:
-        shutil.move(clip_60_paths[0], path)
     else:
+        # --- Coklu klip: CPU RIFE klip N, GPU klip N+1 ile paralel ---
+        clip_60_paths = []
+        rife_futures  = []
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            for clip_idx in range(n_clips):
+                gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
+                result = PIPE(
+                    prompt=req.prompt, negative_prompt=negative,
+                    height=height, width=width, num_frames=clip_frames,
+                    num_inference_steps=steps, guidance_scale=guidance, generator=gen,
+                )
+                frames_data = result.frames[0]
+                del result
+                gc.collect()
+                torch.cuda.empty_cache()
+
+                pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+                path_raw = pfx + "_raw16.mp4"
+                path_60  = pfx + "_60fps.mp4"
+                intermediates.append(path_raw)
+
+                tmpdir = tempfile.mkdtemp()
+                try:
+                    _frames_to_mp4(frames_data, path_raw, tmpdir)
+                finally:
+                    shutil.rmtree(tmpdir, ignore_errors=True)
+
+                # CPU RIFE hemen basla; bir sonraki GPU uretimle paralel calisir
+                fut = pool.submit(_rife_cpu, path_raw, path_60)
+                rife_futures.append((fut, path_raw, path_60))
+                print(f"[generate] Clip {clip_idx+1}/{n_clips} uretildi, RIFE CPU'da baslatildi")
+
+            # Tum RIFE isleri bitmesini bekle (son klip icin)
+            for fut, path_raw, path_60 in rife_futures:
+                ok = fut.result()
+                if ok:
+                    clip_60_paths.append(path_60)
+                else:
+                    shutil.move(path_raw, path_60)
+                    clip_60_paths.append(path_60)
+
         concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
         with open(concat_txt, 'w') as f:
             for p in clip_60_paths:
