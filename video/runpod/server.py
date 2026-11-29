@@ -85,6 +85,14 @@ class GenerateRequest(BaseModel):
     seed:       int            = 42
 
 
+# Turbo defaults (~60 s generation time on A100):
+#   frames=25 (1.5 s video @ 16 fps), steps=4, guidance=1.0
+# Override via request body for higher quality: frames=81, steps=50, guidance=5.0
+DEFAULT_FRAMES   = 25
+DEFAULT_STEPS    = 4
+DEFAULT_GUIDANCE = 1.0
+
+
 @app.post("/generate")
 async def generate(req: GenerateRequest):
     global PIPE
@@ -92,10 +100,10 @@ async def generate(req: GenerateRequest):
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
     width, height = (1280, 720) if req.resolution == "720p" else (832, 480)
-    n_frames = req.frames or 81
+    n_frames = req.frames or DEFAULT_FRAMES
     n_frames  = ((n_frames - 1) // 4) * 4 + 1
-    steps    = req.steps    or 50
-    guidance = req.guidance or 5.0
+    steps    = req.steps    or DEFAULT_STEPS
+    guidance = req.guidance or DEFAULT_GUIDANCE
     negative = req.negative or WAN_NEGATIVE
     gen = torch.Generator("cpu").manual_seed(req.seed)
 
