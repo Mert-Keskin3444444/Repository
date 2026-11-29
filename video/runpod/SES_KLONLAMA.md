@@ -96,3 +96,78 @@ Anında klon sonucu yeterli gelmezse bir sonraki geliştirme bu olmalı.
 5. Türkçe konuşma modelleri listesi: https://github.com/ali0zdas/Awesome-Turkish-Speech-Models
 
 > Not: Bu araç yalnızca **kendi sesiniz** ya da açık izni olan kişilerin sesiyle kullanılmalıdır. Başkasını taklit etmek ve dolandırıcılık yasa dışıdır.
+
+---
+
+## Duygu Sistemi (tts_duygu.py)
+
+Mevcut `seslendir` komutu yalnızca `--stil` ve `exaggeration` ile ince duygular arasında
+yeterince ayrım yapamıyor. `tts_duygu.py` modülü bu sorunu **çok katmanlı ensemble** ile çözer.
+
+### Desteklenen 13 duygu
+
+| Duygu | Birincil Motor | Yöntem |
+|---|---|---|
+| sinirli | Fish-Speech 1.5 | `(angry)` etiketi + harshEQ |
+| neşeli | Fish-Speech 1.5 | `(happy)` etiketi |
+| üzgün | Fish-Speech 1.5 | `(sad)` etiketi + lowpass |
+| sakin | VoxCPM2 | stil talimatı |
+| korkmuş | Fish-Speech 1.5 | `(fearful)` + tremolo |
+| alaycı | VoxCPM2 | stil talimatı (en doğal sonuç) |
+| fısıltı | Fish-Speech 1.5 | `(whispering)` + bandpass |
+| bağıran | Fish-Speech 1.5 | `(shouting)` + loudnorm |
+| gülen | Orpheus Türkçe | `<chuckle>` paralinguistik etiketi |
+| ağlamaklı | Fish-Speech 1.5 | `(crying)` + tremolo + lowpass |
+| heyecanlı | Fish-Speech 1.5 | `(excited)` |
+| yorgun | VoxCPM2 | stil talimatı + yavaşlatma |
+| normal | VoxCPM2 | — |
+
+### Kullanım
+
+```bash
+# Kurulum (bir kez, ~15 GB indirme):
+bash /workspace/video/duygu_kurulum.sh
+
+# Tekli duygu:
+python /workspace/video/tts_duygu.py \
+  --text "Bunu sana söylemek zorundayım!" \
+  --duygu sinirli --out cikti.wav
+
+# Kendi sesinizle + duygu:
+python /workspace/video/tts_duygu.py \
+  --text "İnanamıyorum, bu harika!" \
+  --duygu heyecanlı --ref seslerim/mert.wav --out cikti.wav
+
+# Tüm duygular için test sesleri üret:
+python /workspace/video/tts_duygu.py --test --out /workspace/duygu_test/
+
+# Motor karşılaştırması (aynı duygu, 4 motor):
+python /workspace/video/tts_duygu.py \
+  --text "Bugün çok yoruldum." --duygu yorgun \
+  --karsilastir --out /tmp/karsilastir/
+
+# Desteklenen duygu + motor listesi:
+python /workspace/video/tts_duygu.py --liste
+```
+
+### Mimari: neden tek motor yetmiyor?
+
+- **Fish-Speech 1.5**: 64+ açık duygu etiketi → temel duygular için doğrudan etiket enjeksiyonu.
+- **Orpheus Türkçe** (`AbDhumal/orpheus-3b-turkish-tts-v2`): `<laugh>`, `<chuckle>`, `<sigh>` gibi
+  *non-verbal* paralinguistik sesler → gülen/ağlamaklı/yorgun için doğal.
+- **VoxCPM2 `--stil`**: metin talimatıyla ince stil farkı → alaycı, sakin, yorgun.
+- **FFmpeg post-processing**: fısıltı (bandpass), bağıran (loudnorm+saturate),
+  korkmuş/ağlamaklı (tremolo), yorgun (atempo=0.9) gibi efektler her motoru güçlendirir.
+
+Toplamda 4 motor + post-processing → herhangi bir katman eksik olsa diğeri devralır.
+
+### Kurulum notları
+
+| Motor | Ortam | Model | VRAM |
+|---|---|---|---|
+| Fish-Speech 1.5 | `/workspace/envs/fish` | `fishaudio/fish-speech-1.5` | ~8 GB |
+| Orpheus Türkçe | `/workspace/envs/orpheus` | `AbDhumal/orpheus-3b-turkish-tts-v2` + `snac_24khz` | ~10 GB |
+| VoxCPM2 | `/workspace/envs/voxcpm` *(zaten kurulu)* | `openbmb/VoxCPM2` | ~8 GB |
+| Chatterbox | sistem ortamı *(zaten kurulu)* | — | ~5 GB |
+
+A40 (48 GB) üzerinde 4 motorun hepsi aynı anda sığar. Tek motor kullanıldığında diğerleri hafızadan atılır.

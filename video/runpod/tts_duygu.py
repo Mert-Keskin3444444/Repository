@@ -1,0 +1,582 @@
+#!/usr/bin/env python3
+"""
+tts_duygu.py — Türkçe TTS Duygu Katmanı (çok-motorlu ensemble)
+
+Desteklenen duygular (--duygu):
+  sinirli   neşeli    üzgün    sakin     korkmuş
+  alaycı    fısıltı   bağıran  gülen     ağlamaklı
+  heyecanlı yorgun    normal
+
+Motor seçimi (--motor oto|fish|orpheus|voxcpm2|chatterbox):
+  oto     — her duygu için en iyi motor otomatik seçilir
+  fish    — Fish-Speech 1.5 (duygu etiketleri: (angry), (sad)…)
+  orpheus — Orpheus-TTS Türkçe (<laugh>, <sigh>, <gasp>…)
+  voxcpm2 — VoxCPM2 (stil metni talimatı)
+  chatterbox — Chatterbox Multilingual (exaggeration + cfg_weight)
+
+Kullanım:
+  python tts_duygu.py --text "Bunu sana söylemek zorundayım." --duygu sinirli --out ses.wav
+  python tts_duygu.py --text "..." --duygu neşeli --ref sesim.wav --out ses.wav
+  python tts_duygu.py --test --out /tmp/duygu_test/   # 13 duygu için test sesleri üretir
+  python tts_duygu.py --karsilastir --duygu üzgün --text "..." --out /tmp/
+
+Kurulum: bash /workspace/video/duygu_kurulum.sh
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+import numpy as np
+
+W = os.environ.get("VIDEO_KOK", "/workspace")
+SES_KLASORU = os.environ.get("SES_KLASORU", f"{W}/video/sesler")
+FISH_PY = f"{W}/envs/fish/bin/python"
+ORPHEUS_PY = f"{W}/envs/orpheus/bin/python"
+VOXCPM_PY = f"{W}/envs/voxcpm/bin/python"
+os.environ.setdefault("HF_HOME", f"{W}/hf")
+
+# ---------------------------------------------------------------------------
+# Duygu haritası
+# Her duygu için motor başına ayarlar.
+# ---------------------------------------------------------------------------
+DUYGULAR = {
+    "sinirli": {
+        "fish_etiket": "(angry)",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "çok sinirli ve öfkeli, sert, hızlı ve vurgulu",
+        "chatterbox_exaggeration": 0.9,
+        "chatterbox_cfg": 0.25,
+        "post_fx": ["harshEQ"],
+        "tercih": "fish",
+    },
+    "neşeli": {
+        "fish_etiket": "(happy)",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "neşeli ve canlı, enerjik ve hızlı",
+        "chatterbox_exaggeration": 0.75,
+        "chatterbox_cfg": 0.5,
+        "post_fx": [],
+        "tercih": "fish",
+    },
+    "üzgün": {
+        "fish_etiket": "(sad)",
+        "orpheus_etiketler": ["<sniffle>"],
+        "voxcpm_stil": "üzgün ve kederli, yavaş, düşük enerjili",
+        "chatterbox_exaggeration": 0.65,
+        "chatterbox_cfg": 0.6,
+        "post_fx": ["lowpass_warm"],
+        "tercih": "fish",
+    },
+    "sakin": {
+        "fish_etiket": "(calm)",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "sakin ve huzurlu, net ve yavaş",
+        "chatterbox_exaggeration": 0.3,
+        "chatterbox_cfg": 0.5,
+        "post_fx": [],
+        "tercih": "voxcpm2",
+    },
+    "korkmuş": {
+        "fish_etiket": "(fearful)",
+        "orpheus_etiketler": ["<gasp>"],
+        "voxcpm_stil": "korkmuş ve telaşlı, titreyen ses, hızlı ve dağınık",
+        "chatterbox_exaggeration": 0.85,
+        "chatterbox_cfg": 0.3,
+        "post_fx": ["tremolo_fast"],
+        "tercih": "fish",
+    },
+    "alaycı": {
+        "fish_etiket": "(sarcastic)",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "alaycı ve küçümseyen, monoton ama vurgulu, tiyatral",
+        "chatterbox_exaggeration": 0.7,
+        "chatterbox_cfg": 0.4,
+        "post_fx": [],
+        "tercih": "voxcpm2",
+    },
+    "fısıltı": {
+        "fish_etiket": "(whispering)",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "fısıltıyla konuşan, çok sessiz ve yakın",
+        "chatterbox_exaggeration": 0.4,
+        "chatterbox_cfg": 0.5,
+        "post_fx": ["whisper"],
+        "tercih": "fish",
+    },
+    "bağıran": {
+        "fish_etiket": "(shouting)",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "bağırarak konuşan, çok yüksek ve güçlü ses",
+        "chatterbox_exaggeration": 1.0,
+        "chatterbox_cfg": 0.2,
+        "post_fx": ["shout_boost"],
+        "tercih": "fish",
+    },
+    "gülen": {
+        "fish_etiket": "(laughing)",
+        "orpheus_etiketler": ["<chuckle>"],
+        "voxcpm_stil": "gülerek konuşan, neşeli ve keyifli, gülen nefesler arasında",
+        "chatterbox_exaggeration": 0.8,
+        "chatterbox_cfg": 0.45,
+        "post_fx": [],
+        "tercih": "orpheus",
+    },
+    "ağlamaklı": {
+        "fish_etiket": "(crying)",
+        "orpheus_etiketler": ["<sniffle>", "<sob>"],
+        "voxcpm_stil": "ağlamaklı ve titreyen, boğuk ve kırık ses",
+        "chatterbox_exaggeration": 0.75,
+        "chatterbox_cfg": 0.55,
+        "post_fx": ["tremolo_soft", "lowpass_warm"],
+        "tercih": "fish",
+    },
+    "heyecanlı": {
+        "fish_etiket": "(excited)",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "çok heyecanlı ve coşkulu, hızlı ve yükselen tonlama",
+        "chatterbox_exaggeration": 0.85,
+        "chatterbox_cfg": 0.35,
+        "post_fx": [],
+        "tercih": "fish",
+    },
+    "yorgun": {
+        "fish_etiket": "(tired)",
+        "orpheus_etiketler": ["<yawn>"],
+        "voxcpm_stil": "yorgun ve bitkin, yavaş ve düşük enerjili, iç çekiyor",
+        "chatterbox_exaggeration": 0.4,
+        "chatterbox_cfg": 0.65,
+        "post_fx": ["slow_down"],
+        "tercih": "voxcpm2",
+    },
+    "normal": {
+        "fish_etiket": "",
+        "orpheus_etiketler": [],
+        "voxcpm_stil": "",
+        "chatterbox_exaggeration": 0.5,
+        "chatterbox_cfg": 0.5,
+        "post_fx": [],
+        "tercih": "voxcpm2",
+    },
+}
+
+TEST_CUMLELER = {
+    "sinirli":    "Bunu daha kaç kez söylemem gerekiyor? Seni dinlemekten bıktım!",
+    "neşeli":     "Bugün harika bir gün, her şey yolunda gidiyor!",
+    "üzgün":      "O günden sonra hiçbir şey eskisi gibi olmadı.",
+    "sakin":      "Derin bir nefes al ve şu anki ana odaklan.",
+    "korkmuş":    "Kapıdan bir ses geldi, ne olduğunu anlamaya çalıştım.",
+    "alaycı":     "Tabii ki haklısın, sen her zaman en iyisini bilirsin.",
+    "fısıltı":    "Bunu kimseye söyleme, sadece sen biliyorsun.",
+    "bağıran":    "Dur! Oraya gitme, tehlikeli!",
+    "gülen":      "Bu kadar komik bir şey daha önce hiç duymamıştım.",
+    "ağlamaklı":  "Artık yok ya, bir daha göremeyeceğim onu.",
+    "heyecanlı":  "İnanamıyorum, çok güzel bir haber bu!",
+    "yorgun":     "Tamam tamam, bakacağım şimdi, biraz zaman ver bana.",
+    "normal":     "Merhaba, bugün nasılsınız?",
+}
+
+
+# ---------------------------------------------------------------------------
+# Yardımcı: ses yükleme / kaydetme
+# ---------------------------------------------------------------------------
+def _yukle_numpy(yol: str):
+    import soundfile as sf
+    wav, sr = sf.read(yol, dtype="float32")
+    if wav.ndim > 1:
+        wav = wav.mean(axis=1)
+    return wav, sr
+
+
+def _kaydet(wav: np.ndarray, sr: int, yol: str):
+    import soundfile as sf
+    os.makedirs(os.path.dirname(yol) or ".", exist_ok=True)
+    tepe = float(np.max(np.abs(wav))) or 1.0
+    if tepe > 0.95:
+        wav = wav * (0.95 / tepe)
+    sf.write(yol, wav, sr)
+
+
+# ---------------------------------------------------------------------------
+# Post-processing efektleri (FFmpeg tabanlı)
+# ---------------------------------------------------------------------------
+def _ffmpeg_efekt(giris: str, cikti: str, efekt: str):
+    """Girdi wav'a FFmpeg ses efekti uygular."""
+    filtre_map = {
+        # Fısıltı: bandpass (1–4 kHz) + ses kısma
+        "whisper": "highpass=f=300,lowpass=f=5000,volume=0.4",
+        # Bağırma: normalize + hafif doyum (saturator)
+        "shout_boost": "loudnorm=I=-6:TP=-1.5:LRA=5,aeval='if(between(t\\,0\\,999),tanh(val(0)*1.5),0)'",
+        # Korkmuş/ağlamaklı: hızlı tremolo
+        "tremolo_fast": "tremolo=f=6:d=0.4",
+        # Üzgün/ağlamaklı: yavaş ve yumuşak tremolo
+        "tremolo_soft": "tremolo=f=3.5:d=0.25",
+        # Üzgün/ağlamaklı: sıcak alçak-geçiren filtre
+        "lowpass_warm": "lowpass=f=4500",
+        # Sinirli: hafif yüksek frekans vurgusu
+        "harshEQ": "equalizer=f=3000:width_type=o:width=2:g=4",
+        # Yorgun: %10 yavaşlat
+        "slow_down": "atempo=0.9",
+    }
+    if efekt not in filtre_map:
+        return giris
+    gecici = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+    r = subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error",
+         "-i", giris, "-af", filtre_map[efekt], gecici],
+        capture_output=True
+    )
+    if r.returncode == 0:
+        os.replace(gecici, cikti)
+        return cikti
+    # Başarısız olursa orijinali kullan, sessizce geç
+    try:
+        os.unlink(gecici)
+    except OSError:
+        pass
+    return giris
+
+
+def efekt_uygula(yol: str, efektler: list) -> str:
+    """Verilen efektleri sırayla uygular, her adımda dosyayı günceller."""
+    for efekt in efektler:
+        gecici = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+        sonuc = _ffmpeg_efekt(yol, gecici, efekt)
+        if sonuc == gecici:
+            yol = gecici
+    return yol
+
+
+# ---------------------------------------------------------------------------
+# Motor kontrolü
+# ---------------------------------------------------------------------------
+def _motor_var(motor: str) -> bool:
+    if motor == "fish":
+        return os.path.isfile(FISH_PY) or _paket_var("fish_speech")
+    if motor == "orpheus":
+        return os.path.isfile(ORPHEUS_PY) or _paket_var("transformers")
+    if motor == "voxcpm2":
+        return os.path.isfile(VOXCPM_PY) or _paket_var("voxcpm")
+    if motor == "chatterbox":
+        return _paket_var("chatterbox")
+    return False
+
+
+def _paket_var(paket: str) -> bool:
+    import importlib.util
+    return importlib.util.find_spec(paket) is not None
+
+
+def motor_sec(duygu: str) -> str:
+    """Duygu için en iyi mevcut motoru seçer."""
+    ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
+    sira = [ayar["tercih"], "fish", "voxcpm2", "orpheus", "chatterbox"]
+    for m in sira:
+        if _motor_var(m):
+            return m
+    raise RuntimeError(
+        f"Hiçbir TTS motoru kurulu değil. Kurmak için:\n"
+        f"  bash {W}/video/duygu_kurulum.sh\n"
+        f"  bash {W}/video/ses_kurulum.sh  (VoxCPM2 için)"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Orpheus etiket enjeksiyonu
+# ---------------------------------------------------------------------------
+def _orpheus_metin(metin: str, etiketler: list) -> str:
+    """Orpheus paralinguistik etiketlerini metne yerleştirir.
+    İlk etiket başa, sonrakiler cümle ortalarna serpiştirilir."""
+    if not etiketler:
+        return metin
+    cumleler = re.split(r'(?<=[.!?…,;])\s+', metin)
+    if len(etiketler) == 1 and len(cumleler) > 1:
+        # Tek etiket: ilk cümlenin sonrasına
+        cumleler.insert(1, etiketler[0])
+    else:
+        for i, et in enumerate(etiketler):
+            pos = min(i * max(1, len(cumleler) // len(etiketler)), len(cumleler))
+            cumleler.insert(pos, et)
+    return " ".join(cumleler)
+
+
+# ---------------------------------------------------------------------------
+# Fish-Speech üretici
+# ---------------------------------------------------------------------------
+def _fish_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
+    ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
+    etiket = ayar["fish_etiket"]
+    tam_metin = f"{etiket}{metin}" if etiket else metin
+
+    py = FISH_PY if os.path.isfile(FISH_PY) else sys.executable
+    komut = [
+        py, "-m", "fish_speech.inference",
+        "--text", tam_metin,
+        "--output", cikti,
+    ]
+    if ref and os.path.isfile(ref):
+        komut += ["--reference_audio", ref]
+    print(f"[fish] duygu={duygu}  etiket={etiket!r}  metin={tam_metin[:70]}…")
+    r = subprocess.run(komut, env={**os.environ, "HF_HOME": f"{W}/hf"})
+    if r.returncode != 0:
+        raise RuntimeError(f"Fish-Speech başarısız (kod {r.returncode})")
+
+
+# ---------------------------------------------------------------------------
+# Orpheus üretici
+# ---------------------------------------------------------------------------
+def _orpheus_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
+    ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
+    metin_etiketli = _orpheus_metin(metin, ayar["orpheus_etiketler"])
+
+    # Orpheus, transformers üzerinden çalışır; betik olarak çağrılır
+    betik = os.path.join(os.path.dirname(__file__), "_orpheus_runner.py")
+    if not os.path.isfile(betik):
+        betik = _orpheus_runner_olustur()
+
+    py = ORPHEUS_PY if os.path.isfile(ORPHEUS_PY) else sys.executable
+    komut = [py, betik, "--text", metin_etiketli, "--out", cikti]
+    if ref and os.path.isfile(ref):
+        komut += ["--ref", ref]
+    print(f"[orpheus] duygu={duygu}  metin={metin_etiketli[:70]}…")
+    r = subprocess.run(komut, env={**os.environ, "HF_HOME": f"{W}/hf"})
+    if r.returncode != 0:
+        raise RuntimeError(f"Orpheus başarısız (kod {r.returncode})")
+
+
+def _orpheus_runner_olustur() -> str:
+    """Orpheus çalıştırıcı betiği yoksa oluşturur."""
+    yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_orpheus_runner.py")
+    kod = '''#!/usr/bin/env python3
+"""Orpheus Türkçe TTS çalıştırıcı (tts_duygu.py tarafından çağrılır)."""
+import argparse, os, sys, numpy as np, soundfile as sf
+MODEL_ID = os.environ.get("ORPHEUS_MODEL", "AbDhumal/orpheus-3b-turkish-tts-v2")
+p = argparse.ArgumentParser()
+p.add_argument("--text", required=True)
+p.add_argument("--out", default="orpheus_cikti.wav")
+p.add_argument("--ref", default=None)
+a = p.parse_args()
+from transformers import AutoModelForCausalLM, AutoTokenizer
+import torch, torchaudio
+hf_home = os.environ.get("HF_HOME", "/workspace/hf")
+print(f"[orpheus] model yükleniyor: {MODEL_ID}")
+tok = AutoTokenizer.from_pretrained(MODEL_ID, cache_dir=hf_home)
+model = AutoModelForCausalLM.from_pretrained(
+    MODEL_ID, torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+    cache_dir=hf_home,
+).to("cuda" if torch.cuda.is_available() else "cpu")
+# Orpheus ses kodu çözümleyicisi
+try:
+    from snac import SNAC
+    snac = SNAC.from_pretrained("hubertsiuzdak/snac_24khz").to("cuda" if torch.cuda.is_available() else "cpu")
+    has_snac = True
+except ImportError:
+    has_snac = False
+ids = tok(a.text, return_tensors="pt").input_ids.to(model.device)
+with torch.inference_mode():
+    cikti = model.generate(ids, max_new_tokens=1500, do_sample=True, temperature=0.6, top_p=0.95)
+# Ses tokenlarını çöz
+token_listesi = cikti[0][ids.shape[-1]:].tolist()
+if has_snac:
+    # SNAC codec ile ses üret
+    offset = 128266
+    t1, t2, t3 = [], [], []
+    for i, t in enumerate(token_listesi):
+        v = t - offset
+        if v < 0 or v >= 4096:
+            continue
+        level = i % 7
+        if level == 0:
+            t1.append(v)
+        elif level in (1, 4):
+            t2.append(v)
+        else:
+            t3.append(v)
+    n = min(len(t1), len(t2) // 2, len(t3) // 4)
+    if n > 0:
+        with torch.inference_mode():
+            wav = snac.decode(
+                [torch.tensor(t1[:n]).unsqueeze(0).to(snac.device),
+                 torch.tensor(t2[:n*2]).unsqueeze(0).to(snac.device),
+                 torch.tensor(t3[:n*4]).unsqueeze(0).to(snac.device)]
+            ).squeeze().cpu().numpy()
+        sf.write(a.out, wav, 24000)
+        print(f"[✓] Orpheus ses: {a.out}")
+    else:
+        print("[!] Orpheus: ses tokeni üretilemedi", file=sys.stderr); sys.exit(1)
+else:
+    print("[!] SNAC kurulu değil; pip install snac", file=sys.stderr); sys.exit(1)
+'''
+    with open(yol, "w", encoding="utf-8") as f:
+        f.write(kod)
+    return yol
+
+
+# ---------------------------------------------------------------------------
+# VoxCPM2 üretici (mevcut tts.py üzerinden)
+# ---------------------------------------------------------------------------
+def _voxcpm_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
+    ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
+    stil = ayar["voxcpm_stil"]
+    tts_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts.py")
+    py = VOXCPM_PY if os.path.isfile(VOXCPM_PY) else sys.executable
+    komut = [py, tts_py, "--text", metin, "--out", cikti, "--motor", "voxcpm2"]
+    if stil:
+        komut += ["--stil", stil]
+    if ref and os.path.isfile(ref):
+        komut += ["--ses", ref] if not ref.endswith(".wav") else ["--ses", ref]
+        komut += ["--ref", ref] if "--ses" not in komut else []
+    print(f"[voxcpm2] duygu={duygu}  stil={stil!r}  metin={metin[:70]}…")
+    r = subprocess.run(komut, env={**os.environ, "HF_HOME": f"{W}/hf"})
+    if r.returncode != 0:
+        raise RuntimeError(f"VoxCPM2 başarısız (kod {r.returncode})")
+
+
+# ---------------------------------------------------------------------------
+# Chatterbox üretici
+# ---------------------------------------------------------------------------
+def _chatterbox_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
+    ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
+    import torch
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+    import soundfile as sf
+    m = ChatterboxMultilingualTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
+    print(f"[chatterbox] duygu={duygu}  exag={ayar['chatterbox_exaggeration']}  cfg={ayar['chatterbox_cfg']}")
+    wav = m.generate(
+        metin,
+        language_id=getattr(a, "lang", "tr"),
+        audio_prompt_path=ref,
+        exaggeration=ayar["chatterbox_exaggeration"],
+        cfg_weight=ayar["chatterbox_cfg"],
+    )
+    os.makedirs(os.path.dirname(cikti) or ".", exist_ok=True)
+    import torchaudio as ta
+    ta.save(cikti, wav, m.sr)
+
+
+# ---------------------------------------------------------------------------
+# Ana üretim fonksiyonu
+# ---------------------------------------------------------------------------
+_URET_FN = {
+    "fish": _fish_uret,
+    "orpheus": _orpheus_uret,
+    "voxcpm2": _voxcpm_uret,
+    "chatterbox": _chatterbox_uret,
+}
+
+
+def duyguyu_uret(metin: str, duygu: str = "normal", ref: str | None = None,
+                 cikti: str = "cikti.wav", motor: str = "oto", a=None) -> str:
+    """Verilen metni istenen duyguyla seslendirir. Üretilen dosya yolunu döner."""
+    if duygu not in DUYGULAR:
+        raise ValueError(f"Bilinmeyen duygu: {duygu!r}. Seçenekler: {', '.join(DUYGULAR)}")
+
+    secilen_motor = motor if motor != "oto" else motor_sec(duygu)
+    if secilen_motor not in _URET_FN:
+        raise ValueError(f"Bilinmeyen motor: {secilen_motor!r}")
+    if not _motor_var(secilen_motor):
+        raise RuntimeError(
+            f"Motor '{secilen_motor}' kurulu değil.\n"
+            f"Kurmak için: bash {W}/video/duygu_kurulum.sh"
+        )
+
+    gecici = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+    t0 = time.time()
+
+    class _A:
+        lang = "tr"
+    _a = a or _A()
+
+    _URET_FN[secilen_motor](metin, duygu, ref, gecici, _a)
+
+    # Post-processing efektleri
+    ayar = DUYGULAR[duygu]
+    sonuc = gecici
+    if ayar["post_fx"]:
+        sonuc = efekt_uygula(gecici, ayar["post_fx"])
+
+    os.makedirs(os.path.dirname(cikti) or ".", exist_ok=True)
+    os.replace(sonuc, cikti)
+    print(f"[✓] Duygu={duygu!r}  motor={secilen_motor}  ({time.time()-t0:.0f} sn)  →  {cikti}")
+    return cikti
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+def main():
+    p = argparse.ArgumentParser(
+        description="Türkçe TTS Duygu Katmanı",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Duygular: " + ", ".join(DUYGULAR),
+    )
+    p.add_argument("--text", help="Seslendirilecek metin")
+    p.add_argument("--duygu", choices=list(DUYGULAR), default="normal",
+                   help="Duygu türü (varsayılan: normal)")
+    p.add_argument("--motor", choices=["oto", "fish", "orpheus", "voxcpm2", "chatterbox"],
+                   default="oto", help="Motor seçimi (varsayılan: oto)")
+    p.add_argument("--ref", default=None,
+                   help="Referans ses dosyası — klon benzerliği için (wav/mp3/m4a)")
+    p.add_argument("--out", default="outputs/duygu_ses.wav",
+                   help="Çıktı dosyası veya --test modunda klasör")
+    p.add_argument("--lang", default="tr", help="Dil kodu (Chatterbox için)")
+    p.add_argument("--test", action="store_true",
+                   help="Tüm duygular için test sesleri üretir (--out klasör olmalı)")
+    p.add_argument("--karsilastir", action="store_true",
+                   help="--text ve --duygu için tüm motorlarla üretim yapar")
+    p.add_argument("--liste", action="store_true",
+                   help="Desteklenen duygular ve motor tercihleri")
+    a = p.parse_args()
+
+    if a.liste:
+        print(f"{'DUYGU':<14} {'TERCİH':<12} {'FISH ETİKET':<18} {'POST FX'}")
+        print("-" * 60)
+        for d, ayar in DUYGULAR.items():
+            fx = "+".join(ayar["post_fx"]) if ayar["post_fx"] else "-"
+            print(f"{d:<14} {ayar['tercih']:<12} {ayar['fish_etiket'] or '-':<18} {fx}")
+        return
+
+    if a.test:
+        klasor = a.out if a.out else "/tmp/duygu_test"
+        os.makedirs(klasor, exist_ok=True)
+        basarili, basarisiz = [], []
+        for duygu, cumle in TEST_CUMLELER.items():
+            cikti = os.path.join(klasor, f"test_{duygu}.wav")
+            try:
+                duyguyu_uret(cumle, duygu, a.ref, cikti, a.motor, a)
+                basarili.append(duygu)
+            except Exception as e:
+                print(f"[!] {duygu}: {e}", file=sys.stderr)
+                basarisiz.append(duygu)
+        print(f"\n[Özet] ✓ {len(basarili)} duygu  ✗ {len(basarisiz)} duygu")
+        if basarisiz:
+            print(f"[!] Başarısız: {', '.join(basarisiz)}")
+            print(f"[i] bash {W}/video/duygu_kurulum.sh ile gerekli motorları kurun")
+        return
+
+    if a.karsilastir:
+        if not a.text:
+            p.error("--karsilastir için --text gerekli")
+        kok, uz = os.path.splitext(a.out)
+        for motor in ["fish", "orpheus", "voxcpm2", "chatterbox"]:
+            if not _motor_var(motor):
+                print(f"[atlandi] {motor}: kurulu değil")
+                continue
+            cikti = f"{kok}_{motor}{uz or '.wav'}"
+            try:
+                duyguyu_uret(a.text, a.duygu, a.ref, cikti, motor, a)
+            except Exception as e:
+                print(f"[!] {motor}: {e}", file=sys.stderr)
+        return
+
+    if not a.text:
+        p.error("--text veya --test gerekli")
+
+    duyguyu_uret(a.text, a.duygu, a.ref, a.out, a.motor, a)
+
+
+if __name__ == "__main__":
+    main()
