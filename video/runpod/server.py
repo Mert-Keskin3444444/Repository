@@ -3,11 +3,13 @@
 Wan2.1-T2V-14B + LightX2V 4-step LoRA warm API server.
 Modeli bir kere yukler, GPU'da sicak tutar, her istekte sadece uretim yapar.
 ~60 saniyede 480p 25-kare video (steps=4, LoRA distilled).
+Uretim sonrasi RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 verilir.
 """
 import gc
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -25,6 +27,8 @@ MODEL_ID   = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
 LORA_PATH  = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 OUTPUT_DIR = "/root/outputs"
 HF_HOME    = "/workspace/hf"
+
+RIFE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -132,9 +136,11 @@ async def generate(req: GenerateRequest):
     frames = result.frames[0]
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    uid  = uuid.uuid4().hex[:8]
-    ts   = time.strftime('%Y%m%d_%H%M%S')
-    path = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}.mp4")
+    uid      = uuid.uuid4().hex[:8]
+    ts       = time.strftime('%Y%m%d_%H%M%S')
+    path_raw = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}_raw16.mp4")
+    path_32  = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}_32fps.mp4")
+    path     = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}.mp4")
 
     tmpdir = tempfile.mkdtemp()
     try:
@@ -151,11 +157,50 @@ async def generate(req: GenerateRequest):
         subprocess.run(
             ["ffmpeg", "-y", "-framerate", "16",
              "-i", os.path.join(tmpdir, "%05d.png"),
-             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path],
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_raw],
             check=True, capture_output=True
         )
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+
+    # RIFE x2 (16->32fps, GPU fp16) + ffmpeg fps=60 — toplam hedef ~90s
+    # x2: sadece 1 ara kare/cift, --fps 60'a gore ~3.75x daha hizli
+    t1 = time.time()
+    rife_ok = False
+    if os.path.exists(RIFE_SCRIPT):
+        try:
+            subprocess.run(
+                [sys.executable, RIFE_SCRIPT,
+                 "--video", path_raw, "--multi", "2", "--out", path_32],
+                check=True, capture_output=True
+            )
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", path_32,
+                 "-vf", "fps=60",
+                 "-c:v", "libx264", "-preset", "fast",
+                 "-crf", "18", "-pix_fmt", "yuv420p",
+                 "-movflags", "+faststart", path],
+                check=True, capture_output=True
+            )
+            rife_ok = True
+            print(f"[generate] RIFE x2 + 60fps tamamlandi ({time.time()-t1:.0f} s)")
+        except subprocess.CalledProcessError as e:
+            stderr = (e.stderr or b"").decode()[:300]
+            print(f"[generate] RIFE hatasi, 16fps fallback: {stderr}")
+
+    if rife_ok:
+        for p in (path_raw, path_32):
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
+    else:
+        for p in (path_32,):
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
+        shutil.move(path_raw, path)
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
