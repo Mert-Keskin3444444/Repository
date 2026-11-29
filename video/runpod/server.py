@@ -712,7 +712,7 @@ class ShortsResponse(BaseModel):
 async def generate_shorts(req: ShortsRequest):
     """
     YouTube Shorts formatinda video uretir.
-    - 9:16 dikey (540x960)
+    - 9:16 dikey (480x848)
     - 60 fps cikti (ffmpeg minterpolate)
     - Maksimum 60 saniye
     """
@@ -739,7 +739,8 @@ async def generate_shorts(req: ShortsRequest):
 
     try:
         duration = min(max(req.duration, 1.0), 60.0)
-        width, height = 540, 960
+        # BUG-13 FIX: 540 % 16 ≠ 0 → Wan2.1 ValueError; 480x848 test edilmiş, OOM yok
+        width, height = 480, 848
 
         n_frames = max(int(duration * 16), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
@@ -937,6 +938,11 @@ async def lipsync(
     # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
     if not os.path.exists(lipsync_script):
         raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
+    # BUG-14 FIX: checkpoint eksikse 503; kullanıcı boş hata görmez
+    _ckpt1 = os.path.join(os.path.dirname(lipsync_script), "checkpoints", "latentsync_unet.pt")
+    _ckpt2 = os.path.join(os.path.dirname(lipsync_script), "checkpoints", "whisper", "tiny.pt")
+    if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
+        raise HTTPException(503, "LatentSync checkpoint eksik — model indirilmedi")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
@@ -952,8 +958,9 @@ async def lipsync(
             pass
 
     if result.returncode != 0:
-        print(f"[lipsync] hata: {result.stderr[-500:]}")
-        raise HTTPException(500, f"Lipsync hatasi: {result.stderr[-300:]}")
+        err = result.stderr[-500:] or result.stdout[-500:]
+        print(f"[lipsync] hata: {err}")
+        raise HTTPException(500, f"Lipsync hatasi: {(result.stderr or result.stdout)[-300:]}")
 
     elapsed = time.time() - t0
     print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
