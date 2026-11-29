@@ -5,6 +5,7 @@ Modeli bir kere yukler, GPU'da sicak tutar, her istekte sadece uretim yapar.
 """
 import gc
 import os
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -19,6 +20,17 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
 from pydantic import BaseModel
+
+# prompt_gelistir.py -> video/ klasöründe (bir üst dizin)
+_VIDEO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _VIDEO_DIR not in sys.path:
+    sys.path.insert(0, _VIDEO_DIR)
+try:
+    from prompt_gelistir import gelistir as _gelistir
+    _GELISTIR_OK = True
+except Exception as _e:
+    print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
+    _GELISTIR_OK = False
 
 MODEL_ID   = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
 OUTPUT_DIR = "/root/outputs"
@@ -100,6 +112,7 @@ button:disabled{background:#444;cursor:not-allowed}
 #result{margin-top:20px;text-align:center;display:none}
 video{width:100%;border-radius:8px;max-height:400px}
 .elapsed{margin-top:8px;font-size:.8rem;color:#666}
+.enhanced{margin-top:8px;font-size:.8rem;color:#9d8fff;text-align:left;word-break:break-word}
 </style>
 </head>
 <body>
@@ -107,7 +120,11 @@ video{width:100%;border-radius:8px;max-height:400px}
   <h1>🎬 Wan2.1 Video Üretici</h1>
   <div class="row">
     <label for="prompt">Prompt</label>
-    <textarea id="prompt" placeholder="A fox running through a snowy forest..."></textarea>
+    <textarea id="prompt" placeholder="Kısa Türkçe ya da İngilizce fikir... (örn: karda koşan tilki)"></textarea>
+  </div>
+  <div class="row" style="display:flex;align-items:center;gap:8px">
+    <input type="checkbox" id="enhance" checked style="accent-color:#7c6af7;width:16px;height:16px">
+    <label for="enhance" style="margin:0;color:#ccc;font-size:.85rem">✨ Promptu otomatik geliştir (Türkçe destekli)</label>
   </div>
   <div class="row">
     <label>Süre: <span id="dur-val">5</span> sn</label>
@@ -127,6 +144,7 @@ video{width:100%;border-radius:8px;max-height:400px}
   <div id="result">
     <video id="vid" controls></video>
     <div class="elapsed" id="elapsed"></div>
+    <div class="enhanced" id="enhanced" style="display:none"></div>
   </div>
 </div>
 <script>
@@ -139,23 +157,30 @@ async function generate(){
   const duration=parseInt(document.getElementById('duration').value);
   const resolution=document.getElementById('res').value;
   const frames=Math.round(duration*16);
+  const enhance=document.getElementById('enhance').checked;
   const btn=document.getElementById('btn');
   const status=document.getElementById('status');
   const result=document.getElementById('result');
+  const enhancedEl=document.getElementById('enhanced');
   btn.disabled=true;
   result.style.display='none';
+  enhancedEl.style.display='none';
   status.textContent='Video üretiliyor... (bu birkaç dakika sürebilir)';
   try{
     const resp=await fetch('/generate',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({prompt,resolution,frames,seed:Math.floor(Math.random()*99999)})
+      body:JSON.stringify({prompt,resolution,frames,enhance,seed:Math.floor(Math.random()*99999)})
     });
     if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
     const data=await resp.json();
     const filename=data.path.split('/').pop();
     document.getElementById('vid').src='/video/'+filename;
     document.getElementById('elapsed').textContent='Üretim süresi: '+data.elapsed.toFixed(0)+' sn';
+    if(data.enhanced_prompt){
+      enhancedEl.textContent='✨ Kullanılan prompt: '+data.enhanced_prompt;
+      enhancedEl.style.display='block';
+    }
     result.style.display='block';
     status.textContent='Hazır!';
   }catch(e){
@@ -182,11 +207,13 @@ class GenerateRequest(BaseModel):
     steps:      int            = 0
     guidance:   float          = 0.0
     seed:       int            = 42
+    enhance:    bool           = True   # False gecilerek devre disi birakilabilir
 
 
 class GenerateResponse(BaseModel):
-    path:    str
-    elapsed: float
+    path:             str
+    elapsed:          float
+    enhanced_prompt:  Optional[str] = None  # gelistirilmis prompt (None = kullanilmadi)
 
 
 @app.post("/generate", response_model=GenerateResponse)
@@ -203,12 +230,26 @@ async def generate(req: GenerateRequest):
     negative = req.negative or WAN_NEGATIVE
     gen = torch.Generator("cpu").manual_seed(req.seed)
 
+    # --- otomatik prompt gelistirme ---
+    final_prompt = req.prompt
+    enhanced_prompt = None
+    dikey = height > width
+    if req.enhance and _GELISTIR_OK:
+        try:
+            sonuc = _gelistir(req.prompt, dikey=dikey, llm=False)
+            final_prompt = sonuc["prompt"]
+            enhanced_prompt = final_prompt
+            print(f"[generate] prompt gelistirildi ({sonuc['yontem']}): {final_prompt[:80]}")
+        except Exception as _ge:
+            print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
+    # ----------------------------------
+
     t0 = time.time()
     print(f"[generate] {width}x{height}  steps={steps}  frames={n_frames}")
-    print(f"[generate] prompt: {req.prompt[:80]}")
+    print(f"[generate] prompt: {final_prompt[:80]}")
 
     result = PIPE(
-        prompt=req.prompt,
+        prompt=final_prompt,
         negative_prompt=negative,
         height=height,
         width=width,
@@ -239,7 +280,7 @@ async def generate(req: GenerateRequest):
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
-    return GenerateResponse(path=path, elapsed=elapsed)
+    return GenerateResponse(path=path, elapsed=elapsed, enhanced_prompt=enhanced_prompt)
 
 
 @app.get("/video/{filename}")
