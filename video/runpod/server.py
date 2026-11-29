@@ -7,6 +7,7 @@ import gc
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -15,7 +16,7 @@ from typing import Optional
 
 import torch
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
 from pydantic import BaseModel
@@ -23,6 +24,11 @@ from pydantic import BaseModel
 MODEL_ID   = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
 OUTPUT_DIR = "/root/outputs"
 HF_HOME    = "/workspace/hf"
+
+HD60_PY       = "/workspace/video/hd60.py"
+SEEDVR2_CLI   = "/workspace/video/ComfyUI-SeedVR2_VideoUpscaler/inference_cli.py"
+SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
+SEEDVR2_VAE   = "/workspace/models/SEEDVR2/ema_vae_fp16.safetensors"
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -104,7 +110,7 @@ video{width:100%;border-radius:8px;max-height:400px}
 </head>
 <body>
 <div class="card">
-  <h1>🎬 Wan2.1 Video Üretici</h1>
+  <h1>&#127916; Wan2.1 Video Üretici</h1>
   <div class="row">
     <label for="prompt">Prompt</label>
     <textarea id="prompt" placeholder="A fox running through a snowy forest..."></textarea>
@@ -116,7 +122,7 @@ video{width:100%;border-radius:8px;max-height:400px}
     </div>
   </div>
   <div class="row">
-    <label for="res">Çözünürлük</label>
+    <label for="res">Çözünürlük</label>
     <select id="res">
       <option value="480p">480p (hızlı)</option>
       <option value="720p">720p (yavaş)</option>
@@ -248,6 +254,68 @@ async def get_video(filename: str):
     if not os.path.exists(path):
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="video/mp4")
+
+
+class UpscaleResponse(BaseModel):
+    path:     str
+    upscaler: str
+    elapsed:  float
+
+
+@app.post("/upscale", response_model=UpscaleResponse)
+async def upscale(video: UploadFile = File(...)):
+    """Video dosyası alır, SeedVR2 ile 1080p'ye büyütür (kurulu değilse Real-ESRGAN)."""
+    uid    = uuid.uuid4().hex[:8]
+    tmpdir = tempfile.mkdtemp()
+    input_path  = os.path.join(tmpdir, f"input_{uid}.mp4")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    output_path = os.path.join(OUTPUT_DIR, f"upscaled_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+    try:
+        content = await video.read()
+        with open(input_path, "wb") as f:
+            f.write(content)
+
+        t0 = time.time()
+        seedvr2_ready = (
+            os.path.exists(SEEDVR2_CLI)
+            and os.path.exists(SEEDVR2_MODEL)
+            and os.path.exists(SEEDVR2_VAE)
+        )
+        upscaler = "esrgan"
+
+        if seedvr2_ready:
+            try:
+                print(f"[upscale] SeedVR2 ile büyütülüyor: {input_path}")
+                subprocess.run(
+                    [
+                        sys.executable, SEEDVR2_CLI,
+                        "--input",      input_path,
+                        "--output",     output_path,
+                        "--model_path", SEEDVR2_MODEL,
+                        "--vae_path",   SEEDVR2_VAE,
+                        "--upscale",    "2",
+                    ],
+                    check=True, capture_output=True
+                )
+                upscaler = "seedvr2"
+            except subprocess.CalledProcessError as exc:
+                stderr = exc.stderr.decode(errors="replace")[:300]
+                print(f"[upscale] SeedVR2 hatası, Real-ESRGAN'a düşülüyor: {stderr}")
+
+        if upscaler == "esrgan":
+            print(f"[upscale] Real-ESRGAN (hd60.py) ile büyütülüyor: {input_path}")
+            subprocess.run(
+                [sys.executable, HD60_PY, "--video", input_path, "--out", output_path],
+                check=True, capture_output=True
+            )
+
+        elapsed = time.time() - t0
+        print(f"[upscale] Bitti ({upscaler}): {output_path}  ({elapsed:.0f} s)")
+        return UpscaleResponse(path=output_path, upscaler=upscaler, elapsed=elapsed)
+
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 @app.get("/health")
