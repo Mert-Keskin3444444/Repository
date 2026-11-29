@@ -157,11 +157,21 @@ def check_dup_frames(path: str, thr: dict) -> dict:
         "-f", "null", "-"
     ], timeout=28)
 
+    freeze_starts: list = []
     freeze_secs = 0.0
     for line in stderr.splitlines():
-        m = re.search(r"freeze_duration: ([\d.]+)", line)
-        if m:
-            freeze_secs += float(m.group(1))
+        ms = re.search(r"freeze_start: ([\d.]+)", line)
+        if ms:
+            freeze_starts.append(float(ms.group(1)))
+        md = re.search(r"freeze_duration: ([\d.]+)", line)
+        if md:
+            freeze_secs += float(md.group(1))
+    # Donma dosya sonuna uzanirsa freeze_duration hic basilmaz;
+    # start sayisi > duration sayisi ise son donma kapanmamis demektir
+    n_durations = sum(1 for ln in stderr.splitlines() if re.search(r"freeze_duration:", ln))
+    if len(freeze_starts) > n_durations and freeze_starts:
+        last_start = freeze_starts[n_durations]
+        freeze_secs += max(0.0, total - last_start)
 
     pct = freeze_secs / max(total, 0.001) * 100
     result = {
@@ -310,7 +320,7 @@ def run_qc(
     thr = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
     checks: dict = {}
 
-    # 1. Butunluk (basarisiz olursa diger kontroller anlamlı degil)
+    # 1. Butunluk (basarisiz olursa diger kontroller anlamli degil)
     checks["integrity"] = check_integrity(path)
     if not checks["integrity"]["pass"]:
         return {
