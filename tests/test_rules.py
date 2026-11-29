@@ -60,7 +60,7 @@ _RES_CHECK_FILES = [
 ]
 
 _KNOWN_RES_BUGS: dict[str, str] = {
-    "server.py": "/shorts endpoint'inde 540x960 (540 % 16 ≠ 0) — PR #47 bekleniyor",
+    "server.py": "/shorts endpoint'inde 540x960 (540 % 16 ≠ 0) — PR #51 bekleniyor",
 }
 
 

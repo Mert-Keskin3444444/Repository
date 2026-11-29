@@ -23,11 +23,11 @@ def test_runpod_file_exists(name, path):
 
 
 def test_server_py_runpod_dir_value():
-    """server.py RUNPOD_DIR sabiti '/workspace/video' olmalı (runpod_setup.sh ile uyumlu)."""
+    """server.py RUNPOD_DIR sabiti '/workspace/video/runpod' olmalı (PR #47 sonrası değer)."""
     server_py = RUNPOD_DIR / "server.py"
     source = server_py.read_text(encoding="utf-8")
     m = re.search(r'RUNPOD_DIR\s*=\s*["\'](.+?)["\']', source)
     assert m, "server.py içinde RUNPOD_DIR sabiti bulunamadı"
-    assert m.group(1) == "/workspace/video", (
-        f"RUNPOD_DIR yanlış: '{m.group(1)}' (beklenen: '/workspace/video')"
+    assert m.group(1) == "/workspace/video/runpod", (
+        f"RUNPOD_DIR yanlış: '{m.group(1)}' (beklenen: '/workspace/video/runpod')"
     )

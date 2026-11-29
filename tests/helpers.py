@@ -185,6 +185,8 @@ def expand_with_transitive(packages: set[str]) -> set[str]:
 def extract_pip_packages(path: pathlib.Path) -> set[str]:
     """bash betiğindeki pip install satırlarından paket kök adlarını çıkar."""
     text = path.read_text(encoding="utf-8", errors="replace")
+    # \ satır devamını birleştir: her çok satırlı pip install tek satır olarak işlenir
+    text = re.sub(r'\\\n', ' ', text)
     packages: set[str] = set()
     for line in text.splitlines():
         if "pip install" not in line:
@@ -211,7 +213,7 @@ def extract_branch_refs(path: pathlib.Path) -> list[BranchRef]:
     refs: list[BranchRef] = []
     for lineno, line in enumerate(text.splitlines(), 1):
         # BRANCH="some-name"
-        for m in re.finditer(r'\bBRANCH\s*=\s*["\']([\.\-\w/]+)["\']', line):
+        for m in re.finditer(r'\bBRANCH\s*=\s*["\']([\.\.\-\w/]+)["\']', line):
             refs.append(BranchRef(m.group(1), lineno))
         # raw.githubusercontent.com/owner/repo/BRANCH/...
         for m in re.finditer(
