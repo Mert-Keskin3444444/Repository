@@ -65,8 +65,15 @@ _PRE_INSTALLED: frozenset[str] = frozenset({"torch", "numpy", "torchvision", "to
 # Bu repodaki local modüller: pip paketi değil, runpod_setup.sh ile pod'a kopyalanıyor
 _LOCAL_MODULES: frozenset[str] = frozenset({
     "prompt_gelistir",  # video/runpod/prompt_gelistir.py -> /workspace/video/
-    "qc_kapisi",        # video/runpod/qc_kapisi.py -> /workspace/video/ (curl ile indirilir)
 })
+
+def _is_repo_module(name: str) -> bool:
+    """Depodaki yerel modül mü? (video/ veya video/runpod/ altında <name>.py) -> pip paketi değil.
+    Örn. qc_kapisi, prompt_gelistir: sunucu_baslat.sh / runpod_setup.sh ile curl'lenir, pip'le kurulmaz.
+    Elle liste tutmak her yeni modülde yanlış alarm üretiyordu."""
+    root = pathlib.Path(__file__).resolve().parent.parent / "video"
+    return (root / f"{name}.py").exists() or (root / "runpod" / f"{name}.py").exists()
+
 
 # Dolaylı bağımlılıklar: bir paketi kurmak bu paketleri de getirir
 # (pip install fastapi -> pydantic + starlette otomatik gelir)
@@ -160,7 +167,7 @@ def third_party_packages(imports: set[str]) -> set[str]:
     """stdlib, local modüller ve pre-installed filtrelendikten sonra pip paket adlarını döndür."""
     pkgs: set[str] = set()
     for name in imports:
-        if name in _STDLIB or name in _LOCAL_MODULES:
+        if name in _STDLIB or name in _LOCAL_MODULES or _is_repo_module(name):
             continue
         pkg = _IMPORT_TO_PKG.get(name, name.lower())
         if pkg not in _PRE_INSTALLED:
