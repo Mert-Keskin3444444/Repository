@@ -107,7 +107,44 @@ curl -X POST http://<POD_IP>:7860/lipsync \
 
 ---
 
-## 6. İyi Prompt Nasıl Yazılır?
+## 6. YouTube Shorts
+
+9:16 dikey format, 60fps — `/shorts` endpoint'i kullanır:
+
+```bash
+curl -X POST http://<POD_IP>:7860/shorts \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"A waterfall in a tropical forest, vertical, cinematic","duration":10,"seed":42}' \
+  -o short.mp4
+```
+
+| Parametre | Değer | Açıklama |
+|---|---|---|
+| `duration` | 1–60 | Saniye |
+| `steps` | tam sayı | Varsayılan: 50 |
+| `guidance` | ondalik | Varsayılan: 5.0 |
+
+Çıktı: 540×960, 60fps.
+
+---
+
+## 7. Upscale (1080p Büyütme)
+
+Mevcut bir videoyu dosya olarak gönderip büyütür; SeedVR2 kuruluysa onu kullanır, yoksa Real-ESRGAN'a düşer:
+
+```bash
+curl -X POST http://<POD_IP>:7860/upscale \
+  -F "video=@video.mp4" \
+  -o upscaled_bilgi.json
+# Yanıt: {"path":"/root/outputs/upscaled_....mp4","upscaler":"seedvr2","elapsed":45.3}
+
+# Sonucu indirmek için:
+curl http://<POD_IP>:7860/video/upscaled_DOSYAADI.mp4 -o video_1080p.mp4
+```
+
+---
+
+## 8. İyi Prompt Nasıl Yazılır?
 
 Şablonu doldurun: `[özne] + [hareket] + [ortam] + [ışık] + [kamera]`
 
@@ -119,7 +156,7 @@ A futuristic city at night with neon reflections on wet streets, aerial drone sh
 
 ---
 
-## 7. Sorun Giderme
+## 9. Sorun Giderme
 
 **"Pod başlamıyor"** — GPU doluysa 5–10 dk bekleyip tekrar deneyin.
 
@@ -131,7 +168,7 @@ A futuristic city at night with neon reflections on wet streets, aerial drone sh
 
 ---
 
-## 8. Hızlı Referans
+## 10. Hızlı Referans
 
 ```
 Pod aç         → runpod.io › video-uretici › Start
@@ -141,5 +178,7 @@ Video üret     → POST /generate        (resolution, duration, enhance)
 Süre tahmini   → GET  /estimate
 Ses üret       → POST /tts
 Dudak senkron  → POST /lipsync
+Shorts         → POST /shorts         (9:16, 60fps, max 60 sn)
+Upscale        → POST /upscale        (SeedVR2 veya ESRGAN)
 Pod kapat      → Stop (unutma!)
 ```

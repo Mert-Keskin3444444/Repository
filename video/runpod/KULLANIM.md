@@ -64,6 +64,26 @@ curl -X POST http://<POD_IP>:7860/tts \
 curl http://<POD_IP>:7860/audio/DOSYAADI.wav -o ses.wav
 ```
 
+### YouTube Shorts — `POST /shorts`
+```bash
+curl -X POST http://<POD_IP>:7860/shorts \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"A waterfall, vertical cinematic","duration":10}' \
+  -o short.mp4
+```
+Çıktı: 540×960 dikey, 60fps. `duration` maksimum 60 sn.
+
+### Upscale (SeedVR2/ESRGAN) — `POST /upscale`
+```bash
+curl -X POST http://<POD_IP>:7860/upscale \
+  -F "video=@video.mp4" \
+  -o upscale_bilgi.json
+# {"path":"/root/outputs/upscaled_....mp4","upscaler":"seedvr2","elapsed":45.3}
+
+curl http://<POD_IP>:7860/video/upscaled_DOSYAADI.mp4 -o video_1080p.mp4
+```
+SeedVR2 kuruluysa kullanır, yoksa Real-ESRGAN'a düşer.
+
 ### Dudak senkronu — `POST /lipsync`
 ```bash
 curl -X POST http://<POD_IP>:7860/lipsync \
