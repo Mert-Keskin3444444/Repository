@@ -21,6 +21,7 @@ SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
 """
 import asyncio
 import functools
+import urllib.parse
 import gc
 import math
 import os
@@ -260,7 +261,7 @@ async function generate(){
     document.getElementById('vid').src=_prevUrl;
     document.getElementById('elapsed').textContent='Üretim süresi: '+elapsed+' sn';
     if(enhancedPrompt){
-      enhancedEl.textContent='✨ Kullanılan prompt: '+enhancedPrompt;
+      enhancedEl.textContent='✨ Kullanılan prompt: '+decodeURIComponent(enhancedPrompt);
       enhancedEl.style.display='block';
     }
     result.style.display='block';
@@ -669,7 +670,7 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         if enhanced_prompt:
-            resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+            resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:500])
 
         return FileResponse(
             path,
