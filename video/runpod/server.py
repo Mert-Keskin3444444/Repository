@@ -143,11 +143,13 @@ async def generate(req: GenerateRequest):
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
+
+    filename = os.path.basename(path)
     return FileResponse(
         path,
         media_type="video/mp4",
-        filename=os.path.basename(path),
-        headers={"X-Elapsed": str(round(elapsed, 1))},
+        filename=filename,
+        headers={"X-Elapsed": str(round(elapsed, 2))},
     )
 
 
