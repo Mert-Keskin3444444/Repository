@@ -5,8 +5,15 @@ Wan2.1 T2V warm API server.
 - 14B fallback: 480x272, 17 kare, 4 adim.
 - duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip).
 - Her clip RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 olarak islenir.
+
+SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
+  5s  (1 clip)  : 1.3B ~30s   |  14B ~3dk
+  10s (2 clip)  : 1.3B ~1dk   |  14B ~6dk
+  30s (6 clip)  : 1.3B ~3dk   |  14B ~18dk
+  Not: RIFE isleme her clip icin +5-10s ekler.
 """
 import gc
+import hashlib
 import math
 import os
 import shutil
@@ -122,7 +129,7 @@ class GenerateRequest(BaseModel):
     # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720
     resolution: str            = "small"
     frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
-    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
+    duration:   float          = 5.0  # saniye: >5 ise coklu clip uretilir (maks 30)
     steps:      int            = 4
     guidance:   float          = 1.0
     seed:       int            = 42
@@ -173,6 +180,28 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
         return False
 
 
+@app.get("/estimate")
+async def estimate(duration: float = 5.0, resolution: str = "small"):
+    """duration saniyesi icin tahmini sure (saniye cinsinden) doner."""
+    secs_per_clip = MAX_FRAMES / SRC_FPS
+    n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
+    is_1b3  = ACTIVE_MODEL and "1.3B" in ACTIVE_MODEL
+
+    # Ampirik: 1.3B ~25s/clip, 14B ~150s/clip; RIFE ~8s/clip (RTX 4090)
+    clip_gen_s  = 25 if is_1b3 else 150
+    clip_rife_s = 8
+    total_s     = n_clips * (clip_gen_s + clip_rife_s)
+
+    return {
+        "duration_s":      duration,
+        "n_clips":         n_clips,
+        "model":           ACTIVE_MODEL or "unknown",
+        "est_seconds":     total_s,
+        "est_minutes":     round(total_s / 60, 1),
+        "note":            "RTX 4090 icin tahmin; farkli GPU'da degisir",
+    }
+
+
 @app.post("/generate")
 async def generate(req: GenerateRequest):
     global PIPE
@@ -185,6 +214,9 @@ async def generate(req: GenerateRequest):
         width, height = 832, 480
     else:
         width, height = 480, 272  # "small" veya varsayilan
+
+    if req.duration > 30:
+        raise HTTPException(400, "duration en fazla 30 saniye olabilir")
 
     negative = req.negative or WAN_NEGATIVE
     steps    = req.steps
@@ -211,9 +243,10 @@ async def generate(req: GenerateRequest):
 
     clip_60_paths = []
     intermediates = []
+    next_seed = req.seed
 
     for clip_idx in range(n_clips):
-        gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
+        gen = torch.Generator("cpu").manual_seed(next_seed)
         result = PIPE(
             prompt=req.prompt,
             negative_prompt=negative,
@@ -227,6 +260,15 @@ async def generate(req: GenerateRequest):
         del result
         gc.collect()
         torch.cuda.empty_cache()
+
+        # Son kareyi bir sonraki clip icin seed olarak kullan
+        last_frame = frames_data[-1]
+        try:
+            fb = last_frame.tobytes() if hasattr(last_frame, 'tobytes') else \
+                 __import__('numpy').array(last_frame).tobytes()
+            next_seed = int(hashlib.sha256(fb).hexdigest()[:8], 16) & 0x7FFFFFFF
+        except Exception:
+            next_seed = req.seed + clip_idx + 1
 
         pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
         path_raw  = pfx + "_raw16.mp4"
