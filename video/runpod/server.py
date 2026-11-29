@@ -49,8 +49,8 @@ HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 TTS_PYTHON   = "/workspace/envs/tts/bin/python"
 
-# runpod_setup.sh tüm scriptleri /workspace/video/ düzeyine düzleştirir (runpod/ alt klasörü yok)
-RUNPOD_DIR    = "/workspace/video"
+# BUG-11 FIX: pod'da betikler /workspace/video/runpod/ altinda; /upscale ve /tts burada
+RUNPOD_DIR    = "/workspace/video/runpod"
 HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI   = "/workspace/apps/SeedVR2/inference_cli.py"
 SEEDVR2_MODEL_DIR = "/workspace/models/SEEDVR2"  # hd60.py VARSAYILAN dosyasından DiT modelini seçer
@@ -341,6 +341,12 @@ def _concat_and_postprocess_worker(
     """Concat (GPU kullanmaz). Thread'de çalışır. 1080p büyütme ayrı: _hd60_worker (GPU kilidi içinde)."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
+        # BUG-3 FIX: tek clip'te de ara dosyaları temizle
+        for p in intermediates:
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
     else:
         concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
         with open(concat_txt, 'w') as f:
@@ -410,7 +416,15 @@ def _shorts_encode_worker(frames, path: str):
     tmpdir = tempfile.mkdtemp()
     try:
         for i, fr in enumerate(frames):
-            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
+            if hasattr(fr, 'save'):
+                img = fr
+            else:
+                # BUG-15 FIX: Wan2.1 float32 [0,1] döndürür; fromarray uint8 bekler
+                import numpy as _np
+                arr = _np.array(fr)
+                if arr.dtype != _np.uint8:
+                    arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+                img = Image.fromarray(arr)
             img.save(os.path.join(tmpdir, f"{i:05d}.png"))
         try:
             subprocess.run(
@@ -670,7 +684,9 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         if enhanced_prompt:
-            resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+            # BUG-4 FIX: HTTP/1.1 header'ları Latin-1 gerektirir; Türkçe karakter (ğ,ş,ı…) 500'e yol açar
+            import urllib.parse
+            resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:200])
 
         return FileResponse(
             path,
@@ -705,7 +721,7 @@ class ShortsResponse(BaseModel):
 async def generate_shorts(req: ShortsRequest):
     """
     YouTube Shorts formatinda video uretir.
-    - 9:16 dikey (544x960; Wan 16 katı ister)
+    - 9:16 dikey (480x848)
     - 60 fps cikti (ffmpeg minterpolate)
     - Maksimum 60 saniye
     """
@@ -732,10 +748,14 @@ async def generate_shorts(req: ShortsRequest):
 
     try:
         duration = min(max(req.duration, 1.0), 60.0)
-        width, height = 544, 960  # 540 % 16 != 0 -> WanPipeline ValueError verir
+        # BUG-13 FIX: 540 % 16 ≠ 0 → Wan2.1 ValueError; 480x848 test edilmiş, OOM yok
+        width, height = 480, 848
 
         n_frames = max(int(duration * 16), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
+        # BUG-1 FIX: Wan2.1 max 81 kare destekler; /shorts clip bölme yapmıyor,
+        # limit aşılınca CUDA assertion/OOM oluşur
+        n_frames = min(n_frames, MAX_FRAMES)
 
         # LightX2V 4 adım LoRA birleştirildiyse 50 adım / CFG 5 hem ~12x yavaş hem görüntüyü yakar
         steps    = req.steps    or (4 if USING_LORA else 50)
@@ -921,6 +941,15 @@ async def lipsync(
         f.write(audio_content)
 
     lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
+    # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
+    if not os.path.exists(lipsync_script):
+        raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
+    # BUG-14 FIX: checkpoint eksikse 503; yol PR #49 latentsync_kurulum.sh ile eşleşiyor
+    _LS_CKPT_DIR = "/workspace/apps/LatentSync/checkpoints"
+    _ckpt1 = os.path.join(_LS_CKPT_DIR, "latentsync_unet.pt")
+    _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
+    if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
+        raise HTTPException(503, "LatentSync checkpoint eksik — bash /workspace/video/latentsync_kurulum.sh calistir")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
@@ -936,8 +965,9 @@ async def lipsync(
             pass
 
     if result.returncode != 0:
-        print(f"[lipsync] hata: {result.stderr[-500:]}")
-        raise HTTPException(500, f"Lipsync hatasi: {result.stderr[-300:]}")
+        err = result.stderr[-500:] or result.stdout[-500:]
+        print(f"[lipsync] hata: {err}")
+        raise HTTPException(500, f"Lipsync hatasi: {(result.stderr or result.stdout)[-300:]}")
 
     elapsed = time.time() - t0
     print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
