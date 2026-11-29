@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Dudak senkronu (LatentSync 1.6)
 # Kullanım: lipsync.sh video.mp4 ses.wav cikti.mp4
+# Çıkış kodları: 0=başarı, 1=hata, 2=videoda yüz bulunamadı
 set -euo pipefail
 
 V=$(realpath "$1")
@@ -15,11 +16,11 @@ WHISPER=$LATENTSYNC_DIR/checkpoints/whisper/tiny.pt
 
 # --- Kurulum kontrolü: anlamlı hata mesajı ---
 if [ ! -f "$CKPT" ] || [ ! -f "$WHISPER" ] || [ ! -x "$VENV/bin/python" ]; then
-    echo "[HATA] LatentSync kurulu değil."
-    [ ! -f "$CKPT" ]    && echo "  Eksik: $CKPT"
-    [ ! -f "$WHISPER" ] && echo "  Eksik: $WHISPER"
-    [ ! -x "$VENV/bin/python" ] && echo "  Eksik: $VENV/bin/python"
-    echo "  Çözüm: bash /workspace/video/latentsync_kurulum.sh"
+    echo "[HATA] LatentSync kurulu değil." >&2
+    [ ! -f "$CKPT" ]    && echo "  Eksik: $CKPT" >&2
+    [ ! -f "$WHISPER" ] && echo "  Eksik: $WHISPER" >&2
+    [ ! -x "$VENV/bin/python" ] && echo "  Eksik: $VENV/bin/python" >&2
+    echo "  Çözüm: bash /workspace/video/latentsync_kurulum.sh" >&2
     exit 1
 fi
 
@@ -41,12 +42,13 @@ ORIG_W=$(ffprobe -v quiet -select_streams v:0 \
 USE_PRESCALE=false
 TMP_IN=""
 TMP_OUT=""
+INF_LOG=$(mktemp /tmp/ls_inf_XXXX.log)
+trap 'rm -f "$TMP_IN" "$TMP_OUT" "$INF_LOG"' EXIT
 
 if [ "$ORIG_H" -gt 720 ] 2>/dev/null; then
     USE_PRESCALE=true
     TMP_IN=$(mktemp /tmp/ls_in_XXXX.mp4)
     TMP_OUT=$(mktemp /tmp/ls_out_XXXX.mp4)
-    trap 'rm -f "$TMP_IN" "$TMP_OUT"' EXIT
     echo "[lipsync] 1080p+ tespit edildi (${ORIG_W}x${ORIG_H}), LatentSync için 720p'ye ön ölçekleme..."
     ffmpeg -y -i "$V" -vf "scale=-2:720" -c:v libx264 -crf 18 -loglevel quiet "$TMP_IN"
     PROC_IN="$TMP_IN"
@@ -57,6 +59,9 @@ else
 fi
 
 cd "$LATENTSYNC_DIR"
+
+# Inference — yüz-bulunamadı hatasını yakala
+set +e
 "$VENV/bin/python" -m scripts.inference \
     --unet_config_path "$CONFIG" \
     --inference_ckpt_path "$CKPT" \
@@ -65,7 +70,21 @@ cd "$LATENTSYNC_DIR"
     --enable_deepcache \
     --video_path "$PROC_IN" \
     --audio_path "$A" \
-    --video_out_path "$PROC_OUT"
+    --video_out_path "$PROC_OUT" 2>"$INF_LOG"
+INF_EXIT=$?
+set -e
+
+if [ "$INF_EXIT" -ne 0 ]; then
+    if grep -q "Face not detected\|No face\|face_not_detected" "$INF_LOG" 2>/dev/null; then
+        echo "[HATA] Videoda yüz tespit edilemedi." >&2
+        echo "  LatentSync yalnızca yüzün açıkça göründüğü videolarda çalışır." >&2
+        echo "  Öneri: Yakın plan, düz bakan bir insan yüzü olan video kullanın." >&2
+        exit 2
+    fi
+    echo "[HATA] LatentSync inference başarısız (exit $INF_EXIT):" >&2
+    cat "$INF_LOG" >&2
+    exit 1
+fi
 
 # 1080p ise işlenmiş çıktıyı geri büyüt
 if [ "$USE_PRESCALE" = true ]; then
@@ -79,9 +98,11 @@ fi
 
 # Çıktı doğrulama
 if [ ! -f "$O" ] || [ ! -s "$O" ]; then
-    echo "[HATA] Çıktı dosyası oluşturulamadı veya boş: $O"
+    echo "[HATA] Çıktı dosyası oluşturulamadı veya boş: $O" >&2
     exit 1
 fi
 
 SIZE=$(du -sh "$O" | cut -f1)
-echo "[✓] Dudak senkronlu video: $O ($SIZE)"
+DURATION=$(ffprobe -v quiet -show_entries format=duration -of csv=p=0 "$O" 2>/dev/null | cut -d. -f1 || echo "?")
+echo "[✓] Dudak senkronlu video: $O"
+echo "[✓] Boyut: $SIZE  Süre: ${DURATION}s"
