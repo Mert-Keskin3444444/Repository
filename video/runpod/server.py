@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
 """
-Wan2.1 T2V warm API server.
-- 1.3B model cache'de varsa kullanir (hizli mod).
-- 14B fallback: 480x272, 17 kare, 4 adim.
-- duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip).
-- Her clip RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 olarak islenir.
+Wan2.1-T2V-14B warm model API server.
+Modeli bir kere yukler, GPU'da sicak tutar, her istekte sadece uretim yapar.
 """
 import gc
-import math
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
@@ -21,20 +16,13 @@ from typing import Optional
 import torch
 import uvicorn
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
 from pydantic import BaseModel
 
-MODEL_14B_ID = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
-MODEL_1B3_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
-LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
-LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"
-OUTPUT_DIR   = "/root/outputs"
-HF_HOME      = "/workspace/hf"
-
-RIFE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
-SRC_FPS     = 16
-MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
+MODEL_ID   = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
+OUTPUT_DIR = "/root/outputs"
+HF_HOME    = "/workspace/hf"
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -45,18 +33,11 @@ WAN_NEGATIVE = (
     "walking backwards"
 )
 
-PIPE         = None
-USING_LORA   = False
-ACTIVE_MODEL = None
-
-
-def _hf_model_cached(model_id: str) -> bool:
-    name = model_id.replace("/", "--")
-    return os.path.isdir(os.path.join(HF_HOME, f"models--{name}"))
+PIPE = None
 
 
 def load_model():
-    global PIPE, USING_LORA, ACTIVE_MODEL
+    global PIPE
     os.environ["HF_HOME"] = HF_HOME
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
@@ -65,20 +46,11 @@ def load_model():
 
     vram = torch.cuda.get_device_properties(0).total_memory / 1024**3
     print(f"[server] GPU: {torch.cuda.get_device_name(0)}  VRAM: {vram:.0f} GB  dtype: {dtype}")
+    print(f"[server] {MODEL_ID} yukleniyor ...")
 
-    if _hf_model_cached(MODEL_1B3_ID):
-        model_id  = MODEL_1B3_ID
-        lora_path = LORA_1B3 if os.path.exists(LORA_1B3) else None
-        print("[server] 1.3B modeli bulundu — hizli mod")
-    else:
-        model_id  = MODEL_14B_ID
-        lora_path = LORA_14B if os.path.exists(LORA_14B) else None
-        print("[server] 1.3B cache'de yok, 14B kullaniliyor")
-
-    print(f"[server] {model_id} yukleniyor ...")
     t0 = time.time()
-    vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
-    pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
+    vae  = AutoencoderKLWan.from_pretrained(MODEL_ID, subfolder="vae", torch_dtype=torch.float32)
+    pipe = WanPipeline.from_pretrained(MODEL_ID, vae=vae, torch_dtype=dtype)
     pipe.to("cuda")
     try:
         pipe.vae.enable_tiling()
@@ -88,21 +60,8 @@ def load_model():
     pipe.scheduler = UniPCMultistepScheduler.from_config(
         pipe.scheduler.config, flow_shift=3.0
     )
-
-    if lora_path:
-        try:
-            pipe.load_lora_weights(lora_path)
-            pipe.fuse_lora(lora_scale=1.0)
-            USING_LORA = True
-            print(f"[server] LightX2V LoRA yuklendi: {lora_path}")
-        except Exception as e:
-            print(f"[server] LoRA yuklenemedi, devam: {e}")
-    else:
-        print("[server] LoRA bulunamadi, standart modelle devam")
-
-    PIPE         = pipe
-    ACTIVE_MODEL = model_id
-    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)  model={model_id}  LoRA={USING_LORA}")
+    PIPE = pipe
+    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)")
 
 
 @asynccontextmanager
@@ -115,171 +74,172 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 
+_HTML = """<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wan2.1 Video Üretici</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0f0f0f;color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#1a1a1a;border-radius:12px;padding:32px;width:100%;max-width:600px;box-shadow:0 4px 24px #0008}
+h1{font-size:1.4rem;margin-bottom:24px;color:#fff}
+label{display:block;font-size:.85rem;color:#aaa;margin-bottom:6px}
+textarea,select{width:100%;background:#262626;border:1px solid #333;border-radius:8px;color:#e0e0e0;padding:10px 12px;font-size:.95rem;resize:vertical}
+textarea{min-height:90px}
+.row{margin-bottom:18px}
+.range-row{display:flex;align-items:center;gap:12px}
+input[type=range]{flex:1;accent-color:#7c6af7}
+#dur-val{min-width:40px;text-align:right;color:#fff;font-weight:600}
+select{cursor:pointer}
+button{width:100%;padding:12px;background:#7c6af7;border:none;border-radius:8px;color:#fff;font-size:1rem;font-weight:600;cursor:pointer;transition:background .2s}
+button:hover{background:#6a58e0}
+button:disabled{background:#444;cursor:not-allowed}
+#status{margin-top:16px;min-height:24px;font-size:.9rem;color:#aaa;text-align:center}
+#result{margin-top:20px;text-align:center;display:none}
+video{width:100%;border-radius:8px;max-height:400px}
+.elapsed{margin-top:8px;font-size:.8rem;color:#666}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎬 Wan2.1 Video Üretici</h1>
+  <div class="row">
+    <label for="prompt">Prompt</label>
+    <textarea id="prompt" placeholder="A fox running through a snowy forest..."></textarea>
+  </div>
+  <div class="row">
+    <label>Süre: <span id="dur-val">5</span> sn</label>
+    <div class="range-row">
+      <input type="range" id="duration" min="5" max="30" value="5">
+    </div>
+  </div>
+  <div class="row">
+    <label for="res">Çözünürлük</label>
+    <select id="res">
+      <option value="480p">480p (hızlı)</option>
+      <option value="720p">720p (yavaş)</option>
+    </select>
+  </div>
+  <button id="btn" onclick="generate()">Üret</button>
+  <div id="status"></div>
+  <div id="result">
+    <video id="vid" controls></video>
+    <div class="elapsed" id="elapsed"></div>
+  </div>
+</div>
+<script>
+document.getElementById('duration').addEventListener('input',function(){
+  document.getElementById('dur-val').textContent=this.value;
+});
+async function generate(){
+  const prompt=document.getElementById('prompt').value.trim();
+  if(!prompt){alert('Prompt giriniz');return;}
+  const duration=parseInt(document.getElementById('duration').value);
+  const resolution=document.getElementById('res').value;
+  const frames=Math.round(duration*16);
+  const btn=document.getElementById('btn');
+  const status=document.getElementById('status');
+  const result=document.getElementById('result');
+  btn.disabled=true;
+  result.style.display='none';
+  status.textContent='Video üretiliyor... (bu birkaç dakika sürebilir)';
+  try{
+    const resp=await fetch('/generate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({prompt,resolution,frames,seed:Math.floor(Math.random()*99999)})
+    });
+    if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
+    const data=await resp.json();
+    const filename=data.path.split('/').pop();
+    document.getElementById('vid').src='/video/'+filename;
+    document.getElementById('elapsed').textContent='Üretim süresi: '+data.elapsed.toFixed(0)+' sn';
+    result.style.display='block';
+    status.textContent='Hazır!';
+  }catch(e){
+    status.textContent='Hata: '+e.message;
+  }finally{
+    btn.disabled=false;
+  }
+}
+</script>
+</body>
+</html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index():
+    return HTMLResponse(_HTML)
+
 
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720
-    resolution: str            = "small"
-    frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
-    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
-    steps:      int            = 4
-    guidance:   float          = 1.0
+    resolution: str            = "480p"
+    frames:     int            = 0
+    steps:      int            = 0
+    guidance:   float          = 0.0
     seed:       int            = 42
 
 
-def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
-    """PIL/numpy karelerini 16fps MP4'e yazar."""
-    for i, fr in enumerate(frames_data):
-        if hasattr(fr, 'save'):
-            img = fr
-        else:
-            import numpy as _np
-            arr = _np.array(fr)
-            if arr.dtype != _np.uint8:
-                arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
-            img = Image.fromarray(arr)
-        img.save(os.path.join(tmpdir, f"{i:05d}.png"))
-    subprocess.run(
-        ["ffmpeg", "-y", "-framerate", str(SRC_FPS),
-         "-i", os.path.join(tmpdir, "%05d.png"),
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out],
-        check=True, capture_output=True
-    )
+class GenerateResponse(BaseModel):
+    path:    str
+    elapsed: float
 
 
-def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
-    """16fps ham MP4'u RIFE x2 + ffmpeg ile 60fps'e donusturur. Basarisizsa False."""
-    if not os.path.exists(RIFE_SCRIPT):
-        return False
-    try:
-        subprocess.run(
-            [sys.executable, RIFE_SCRIPT,
-             "--video", path_raw, "--multi", "2", "--out", path_32],
-            check=True, capture_output=True
-        )
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", path_32,
-             "-vf", "fps=60",
-             "-c:v", "libx264", "-preset", "fast",
-             "-crf", "18", "-pix_fmt", "yuv420p",
-             "-movflags", "+faststart", path_60],
-            check=True, capture_output=True
-        )
-        return True
-    except subprocess.CalledProcessError as e:
-        stderr = (e.stderr or b"").decode()[:300]
-        print(f"[rife] Hata: {stderr}")
-        return False
-
-
-@app.post("/generate")
+@app.post("/generate", response_model=GenerateResponse)
 async def generate(req: GenerateRequest):
     global PIPE
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
-    if req.resolution == "720p":
-        width, height = 1280, 720
-    elif req.resolution == "480p":
-        width, height = 832, 480
-    else:
-        width, height = 480, 272  # "small" veya varsayilan
-
+    width, height = (1280, 720) if req.resolution == "720p" else (832, 480)
+    n_frames = req.frames or 81
+    n_frames  = ((n_frames - 1) // 4) * 4 + 1
+    steps    = req.steps    or 50
+    guidance = req.guidance or 5.0
     negative = req.negative or WAN_NEGATIVE
-    steps    = req.steps
-    guidance = req.guidance
-
-    # Kac clip uretilecek?
-    if req.duration > 0:
-        secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
-        n_clips       = math.ceil(req.duration / secs_per_clip)
-        clip_frames   = MAX_FRAMES
-    else:
-        n_clips     = 1
-        clip_frames = ((req.frames - 1) // 4) * 4 + 1
+    gen = torch.Generator("cpu").manual_seed(req.seed)
 
     t0 = time.time()
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    uid = uuid.uuid4().hex[:8]
-    ts  = time.strftime('%Y%m%d_%H%M%S')
-    path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
-
-    print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
-          f"n_clips={n_clips}  duration={req.duration}s")
+    print(f"[generate] {width}x{height}  steps={steps}  frames={n_frames}")
     print(f"[generate] prompt: {req.prompt[:80]}")
 
-    clip_60_paths = []
-    intermediates = []
+    result = PIPE(
+        prompt=req.prompt,
+        negative_prompt=negative,
+        height=height,
+        width=width,
+        num_frames=n_frames,
+        num_inference_steps=steps,
+        guidance_scale=guidance,
+        generator=gen,
+    )
+    frames = result.frames[0]
 
-    for clip_idx in range(n_clips):
-        gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
-        result = PIPE(
-            prompt=req.prompt,
-            negative_prompt=negative,
-            height=height, width=width,
-            num_frames=clip_frames,
-            num_inference_steps=steps,
-            guidance_scale=guidance,
-            generator=gen,
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid  = uuid.uuid4().hex[:8]
+    path = os.path.join(OUTPUT_DIR, f"wan14b_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+    tmpdir = tempfile.mkdtemp()
+    try:
+        for i, fr in enumerate(frames):
+            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
+            img.save(os.path.join(tmpdir, f"{i:05d}.png"))
+        subprocess.run(
+            ["ffmpeg", "-y", "-framerate", "16",
+             "-i", os.path.join(tmpdir, "%05d.png"),
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path],
+            check=True, capture_output=True
         )
-        frames_data = result.frames[0]
-        del result
-        gc.collect()
-        torch.cuda.empty_cache()
-
-        pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-        path_raw  = pfx + "_raw16.mp4"
-        path_32   = pfx + "_32fps.mp4"
-        path_60   = pfx + "_60fps.mp4"
-        intermediates.extend([path_raw, path_32])
-
-        tmpdir = tempfile.mkdtemp()
-        try:
-            _frames_to_mp4(frames_data, path_raw, tmpdir)
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-
-        if _rife_to_60(path_raw, path_32, path_60):
-            clip_60_paths.append(path_60)
-        else:
-            # RIFE basarisiz: 16fps clip direkt kullan
-            shutil.move(path_raw, path_60)
-            clip_60_paths.append(path_60)
-
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
-
-    # Birden fazla clip varsa concat et
-    if len(clip_60_paths) == 1:
-        shutil.move(clip_60_paths[0], path)
-    else:
-        concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
-        with open(concat_txt, 'w') as f:
-            for p in clip_60_paths:
-                f.write(f"file '{p}'\n")
-        intermediates.append(concat_txt)
-        intermediates.extend(clip_60_paths)
-
-        concat_cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt]
-        if req.duration > 0:
-            concat_cmd += ["-t", str(req.duration)]
-        concat_cmd += ["-c", "copy", "-movflags", "+faststart", path]
-        subprocess.run(concat_cmd, check=True, capture_output=True)
-
-    for p in intermediates:
-        try:
-            os.remove(p)
-        except FileNotFoundError:
-            pass
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
-    return FileResponse(
-        path,
-        media_type="video/mp4",
-        filename=os.path.basename(path),
-        headers={"X-Elapsed": str(round(elapsed, 1))},
-    )
+    return GenerateResponse(path=path, elapsed=elapsed)
 
 
 @app.get("/video/{filename}")
@@ -294,8 +254,6 @@ async def get_video(filename: str):
 async def health():
     return {
         "status": "ok",
-        "model": ACTIVE_MODEL,
-        "lora": USING_LORA,
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
     }
 
