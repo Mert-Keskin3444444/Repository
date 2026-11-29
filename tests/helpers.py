@@ -67,6 +67,20 @@ _LOCAL_MODULES: frozenset[str] = frozenset({
     "prompt_gelistir",  # video/runpod/prompt_gelistir.py -> /workspace/video/
 })
 
+# Dolaylı bağımlılıklar: bir paketi kurmak bu paketleri de getirir
+# (pip install fastapi -> pydantic + starlette otomatik gelir)
+_TRANSITIVE_DEPS: dict[str, frozenset[str]] = {
+    "fastapi": frozenset({"pydantic", "starlette", "anyio", "typing-extensions"}),
+    "uvicorn": frozenset({"h11", "click", "httptools", "websockets"}),
+    "diffusers": frozenset({"huggingface-hub", "regex", "filelock", "requests", "safetensors"}),
+    "transformers": frozenset({
+        "huggingface-hub", "tokenizers", "safetensors", "regex",
+        "filelock", "requests", "packaging", "pyyaml", "tqdm",
+    }),
+    "accelerate": frozenset({"huggingface-hub", "safetensors", "pyyaml", "psutil", "packaging"}),
+    "peft": frozenset({"huggingface-hub", "safetensors", "packaging"}),
+}
+
 # İzin verilen kalıcı dal adları
 _ALLOWED_BRANCHES: frozenset[str] = frozenset({"main", "master", "HEAD"})
 
@@ -151,6 +165,17 @@ def third_party_packages(imports: set[str]) -> set[str]:
         if pkg not in _PRE_INSTALLED:
             pkgs.add(pkg)
     return pkgs
+
+
+def expand_with_transitive(packages: set[str]) -> set[str]:
+    """Kurulu paket setini dolaydan gelen bağimlılıklarla genişlet.
+
+    Örn: {fastapi} -> {fastapi, pydantic, starlette, anyio, typing-extensions}
+    """
+    expanded = set(packages)
+    for pkg in packages:
+        expanded.update(_TRANSITIVE_DEPS.get(pkg, frozenset()))
+    return expanded
 
 
 # ---------------------------------------------------------------------------

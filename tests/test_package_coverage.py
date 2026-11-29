@@ -1,10 +1,16 @@
 """
 Paket kapsama: sunucu_baslat.sh pip listesi, server.py import'larını kapsamalı.
+Dolaydan gelen bağimlılıklar (fastapi -> pydantic gibi) expand_with_transitive ile dahil.
 Bu oturumda bulunan somut hata: pillow (PIL) eksik.
 """
 import pytest
 from conftest import RUNPOD_DIR
-from helpers import extract_imports, extract_pip_packages, third_party_packages
+from helpers import (
+    extract_imports,
+    extract_pip_packages,
+    expand_with_transitive,
+    third_party_packages,
+)
 
 
 def test_sunucu_baslat_covers_server_imports():
@@ -16,8 +22,11 @@ def test_sunucu_baslat_covers_server_imports():
     needed    = third_party_packages(imports)
     installed = extract_pip_packages(sunucu_sh)
 
+    # Dolaydan gelen bağimlılıkları dahil et (fastapi -> pydantic, starlette ...)
+    inst_full = expand_with_transitive(installed)
+
     # Normalize: opencv-python-headless <-> opencv_python_headless
-    inst_norm = {p.replace("_", "-") for p in installed}
+    inst_norm = {p.replace("_", "-") for p in inst_full}
 
     missing = sorted(
         p for p in needed
@@ -26,6 +35,6 @@ def test_sunucu_baslat_covers_server_imports():
     if missing:
         pytest.fail(
             f"sunucu_baslat.sh eksik paketler: {missing}\n"
-            f"  Kurulu (normalize): {sorted(inst_norm)}\n"
+            f"  Kurulu (normalize, dolaydan dahil): {sorted(inst_norm)}\n"
             f"  Öneri: pip install satırına ekle: {' '.join(missing)}"
         )
