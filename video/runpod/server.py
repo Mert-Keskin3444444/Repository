@@ -47,10 +47,10 @@ OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 
-# FIX: scripts live at /workspace/video/runpod/, not /workspace/video/ and not SCRIPT_DIR
-RUNPOD_DIR    = "/workspace/video/runpod"
+# runpod_setup.sh tüm scriptleri /workspace/video/ düzeyine düzleştirir (runpod/ alt klasörü yok)
+RUNPOD_DIR    = "/workspace/video"
 HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
-SEEDVR2_CLI   = "/workspace/video/ComfyUI-SeedVR2_VideoUpscaler/inference_cli.py"
+SEEDVR2_CLI   = "/workspace/apps/SeedVR2/inference_cli.py"
 SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
 SEEDVR2_VAE   = "/workspace/models/SEEDVR2/ema_vae_fp16.safetensors"
 

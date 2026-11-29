@@ -17,7 +17,7 @@ LOG=/tmp/server.log
 PID_FILE=/tmp/server.pid
 PORT=7860
 SERVER_PY=/root/server.py
-RAW_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/claude/project-thread-gu5zbw/video/runpod/server.py"
+RAW_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/server.py"
 
 # Zaten calisiyor mu?
 if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
