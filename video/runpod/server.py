@@ -8,6 +8,8 @@ Wan2.1 T2V warm API server.
 - GET /: karanlik temali web arayuzu
 - POST /tts: Chatterbox TTS ile WAV ses olusturur
 - POST /lipsync: LatentSync ile dudak senkronu MP4 olusturur
+- POST /upscale: SeedVR2 veya Real-ESRGAN ile video buyutme
+- POST /shorts: 9:16 dikey 60fps YouTube Shorts uretimi
 - enhance=True: prompt_gelistir.py ile otomatik prompt zenginlestirme
 - resolution=1080p: Real-ESRGAN + RIFE ile 1080p 60fps upscale
 
@@ -18,7 +20,6 @@ SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
   Not: RIFE isleme her clip icin +5-10s ekler.
 """
 import gc
-import hashlib
 import math
 import os
 import shutil
@@ -45,6 +46,11 @@ OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 
+HD60_PY       = "/workspace/video/hd60.py"
+SEEDVR2_CLI   = "/workspace/video/ComfyUI-SeedVR2_VideoUpscaler/inference_cli.py"
+SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
+SEEDVR2_VAE   = "/workspace/models/SEEDVR2/ema_vae_fp16.safetensors"
+
 _VIDEO_DIR = os.path.dirname(SCRIPT_DIR)
 if _VIDEO_DIR not in sys.path:
     sys.path.insert(0, _VIDEO_DIR)
@@ -55,7 +61,7 @@ except Exception as _e:
     print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
     _GELISTIR_OK = False
 
-RIFE_SCRIPT = os.path.join(SCRIPT_DIR, "rife_interp.py")
+RIFE_SCRIPT = "/workspace/video/rife_interp.py"
 SRC_FPS     = 16
 MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
 
@@ -169,7 +175,7 @@ video{width:100%;border-radius:8px;max-height:400px}
 </head>
 <body>
 <div class="card">
-  <h1>🎥 Wan2.1 Video Üretici</h1>
+  <h1>&#127916; Wan2.1 Video Üretici</h1>
   <div class="row">
     <label for="prompt">Prompt</label>
     <textarea id="prompt" placeholder="Kısa Türkçe ya da İngilizce fikir... (örn: karda koşan tilki)"></textarea>
@@ -263,7 +269,7 @@ class GenerateRequest(BaseModel):
     # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720, "1080p"=832x480+upscale
     resolution: str            = "small"
     frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
-    duration:   float          = 5.0  # saniye: >5 ise coklu clip uretilir (maks 30)
+    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
     steps:      int            = 4
     guidance:   float          = 1.0
     seed:       int            = 42
@@ -371,7 +377,7 @@ async def generate(req: GenerateRequest):
             print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
 
     if req.duration > 0:
-        secs_per_clip = MAX_FRAMES / SRC_FPS
+        secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
         n_clips       = math.ceil(req.duration / secs_per_clip)
         clip_frames   = MAX_FRAMES
     else:
@@ -390,10 +396,9 @@ async def generate(req: GenerateRequest):
 
     clip_60_paths = []
     intermediates = []
-    next_seed = req.seed
 
     for clip_idx in range(n_clips):
-        gen = torch.Generator("cpu").manual_seed(next_seed)
+        gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
         result = PIPE(
             prompt=final_prompt,
             negative_prompt=negative,
@@ -407,14 +412,6 @@ async def generate(req: GenerateRequest):
         del result
         gc.collect()
         torch.cuda.empty_cache()
-
-        last_frame = frames_data[-1]
-        try:
-            fb = last_frame.tobytes() if hasattr(last_frame, 'tobytes') else \
-                 __import__('numpy').array(last_frame).tobytes()
-            next_seed = int(hashlib.sha256(fb).hexdigest()[:8], 16) & 0x7FFFFFFF
-        except Exception:
-            next_seed = req.seed + clip_idx + 1
 
         pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
         path_raw  = pfx + "_raw16.mp4"
@@ -431,11 +428,13 @@ async def generate(req: GenerateRequest):
         if _rife_to_60(path_raw, path_32, path_60):
             clip_60_paths.append(path_60)
         else:
+            # RIFE basarisiz: 16fps clip direkt kullan
             shutil.move(path_raw, path_60)
             clip_60_paths.append(path_60)
 
         print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
 
+    # Birden fazla clip varsa concat et
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
     else:
@@ -484,12 +483,156 @@ async def generate(req: GenerateRequest):
     )
 
 
+class ShortsRequest(BaseModel):
+    prompt:    str
+    negative:  Optional[str] = None
+    duration:  float         = 5.0   # saniye, max 60
+    steps:     int           = 0
+    guidance:  float         = 0.0
+    seed:      int           = 42
+
+
+class ShortsResponse(BaseModel):
+    path:     str
+    elapsed:  float
+    duration: float
+    fps:      int
+
+
+@app.post("/shorts", response_model=ShortsResponse)
+async def generate_shorts(req: ShortsRequest):
+    """
+    YouTube Shorts formatinda video uretir.
+    - 9:16 dikey (540x960)
+    - 60 fps cikti (ffmpeg minterpolate)
+    - Maksimum 60 saniye
+    """
+    global PIPE
+    if PIPE is None:
+        raise HTTPException(503, "Pipeline henuz hazir degil")
+
+    duration = min(max(req.duration, 1.0), 60.0)
+    width, height = 540, 960  # 9:16 dikey
+
+    # 16 fps icsel oran; model icin 4n+1 hizalama
+    n_frames = max(int(duration * 16), 17)
+    n_frames = ((n_frames - 1) // 4) * 4 + 1
+
+    steps    = req.steps    or 50
+    guidance = req.guidance or 5.0
+    negative = req.negative or WAN_NEGATIVE
+    gen = torch.Generator("cpu").manual_seed(req.seed)
+
+    t0 = time.time()
+    print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
+    print(f"[shorts] prompt: {req.prompt[:80]}")
+
+    result = PIPE(
+        prompt=req.prompt,
+        negative_prompt=negative,
+        height=height,
+        width=width,
+        num_frames=n_frames,
+        num_inference_steps=steps,
+        guidance_scale=guidance,
+        generator=gen,
+    )
+    frames = result.frames[0]
+
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid  = uuid.uuid4().hex[:8]
+    path = os.path.join(OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+    tmpdir = tempfile.mkdtemp()
+    try:
+        for i, fr in enumerate(frames):
+            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
+            img.save(os.path.join(tmpdir, f"{i:05d}.png"))
+        # 16fps'ten 60fps'e interpolasyon
+        subprocess.run(
+            ["ffmpeg", "-y", "-framerate", "16",
+             "-i", os.path.join(tmpdir, "%05d.png"),
+             "-vf", "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path],
+            check=True, capture_output=True
+        )
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+    elapsed = time.time() - t0
+    actual_duration = (len(frames) - 1) / 16
+    print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
+    return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60)
+
+
 @app.get("/video/{filename}")
 async def get_video(filename: str):
     path = os.path.join(OUTPUT_DIR, filename)
     if not os.path.exists(path):
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="video/mp4")
+
+
+class UpscaleResponse(BaseModel):
+    path:     str
+    upscaler: str
+    elapsed:  float
+
+
+@app.post("/upscale", response_model=UpscaleResponse)
+async def upscale(video: UploadFile = File(...)):
+    """Video dosyasi alir, SeedVR2 ile 1080p'ye buyutur (kurulu degilse Real-ESRGAN)."""
+    uid    = uuid.uuid4().hex[:8]
+    tmpdir = tempfile.mkdtemp()
+    input_path  = os.path.join(tmpdir, f"input_{uid}.mp4")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    output_path = os.path.join(OUTPUT_DIR, f"upscaled_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+    try:
+        content = await video.read()
+        with open(input_path, "wb") as f:
+            f.write(content)
+
+        t0 = time.time()
+        seedvr2_ready = (
+            os.path.exists(SEEDVR2_CLI)
+            and os.path.exists(SEEDVR2_MODEL)
+            and os.path.exists(SEEDVR2_VAE)
+        )
+        upscaler = "esrgan"
+
+        if seedvr2_ready:
+            try:
+                print(f"[upscale] SeedVR2 ile buyutuluyor: {input_path}")
+                subprocess.run(
+                    [
+                        sys.executable, SEEDVR2_CLI,
+                        "--input",      input_path,
+                        "--output",     output_path,
+                        "--model_path", SEEDVR2_MODEL,
+                        "--vae_path",   SEEDVR2_VAE,
+                        "--upscale",    "2",
+                    ],
+                    check=True, capture_output=True
+                )
+                upscaler = "seedvr2"
+            except subprocess.CalledProcessError as exc:
+                stderr = exc.stderr.decode(errors="replace")[:300]
+                print(f"[upscale] SeedVR2 hatasi, Real-ESRGAN'a dusüluyor: {stderr}")
+
+        if upscaler == "esrgan":
+            print(f"[upscale] Real-ESRGAN (hd60.py) ile buyutuluyor: {input_path}")
+            subprocess.run(
+                [sys.executable, HD60_PY, "--video", input_path, "--out", output_path],
+                check=True, capture_output=True
+            )
+
+        elapsed = time.time() - t0
+        print(f"[upscale] Bitti ({upscaler}): {output_path}  ({elapsed:.0f} s)")
+        return UpscaleResponse(path=output_path, upscaler=upscaler, elapsed=elapsed)
+
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 @app.get("/audio/{filename}")

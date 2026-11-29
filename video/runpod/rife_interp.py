@@ -100,11 +100,15 @@ def main():
     print(f"[i] {w}x{h} {float(src):g} fps -> {float(dst):g} fps | RIFE {a.model} "
           f"scale={scale} {'fp16' if half else 'fp32'} {dev.type}")
 
-    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
-                           "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
-                           "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
-                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart", a.out],
-                          stdin=subprocess.PIPE)
+    # Ses videodan uzun olduğunda AAC kodlayıcı gecikmesi -shortest'ı atlatabilir; açıkça süre sınırla.
+    _ff_args = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
+                "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
+                "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
+    if n > 0:
+        _ff_args += ["-t", f"{n / float(src):.6f}"]
+    _ff_args.append(a.out)
+    ff = subprocess.Popen(_ff_args, stdin=subprocess.PIPE)
     wq = queue.Queue(maxsize=64)
 
     # Ses kısaysa apad ile sessizlikle videonun sonuna kadar uzar; -shortest böylece videoyu değil sesi keser.
