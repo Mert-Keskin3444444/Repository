@@ -48,8 +48,8 @@ OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 
-# runpod_setup.sh tüm scriptleri /workspace/video/ düzeyine düzleştirir (runpod/ alt klasörü yok)
-RUNPOD_DIR    = "/workspace/video"
+# BUG-11 FIX: pod'da betikler /workspace/video/runpod/ altinda; /upscale ve /tts burada
+RUNPOD_DIR    = "/workspace/video/runpod"
 HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI   = "/workspace/apps/SeedVR2/inference_cli.py"
 SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
@@ -934,6 +934,9 @@ async def lipsync(
         f.write(audio_content)
 
     lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
+    # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
+    if not os.path.exists(lipsync_script):
+        raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
