@@ -15,14 +15,15 @@ from typing import Optional
 
 import torch
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
 from pydantic import BaseModel
 
-MODEL_ID   = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
-OUTPUT_DIR = "/root/outputs"
-HF_HOME    = "/workspace/hf"
+MODEL_ID    = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
+OUTPUT_DIR  = "/root/outputs"
+HF_HOME     = "/workspace/hf"
+SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -248,6 +249,91 @@ async def get_video(filename: str):
     if not os.path.exists(path):
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="video/mp4")
+
+
+@app.get("/audio/{filename}")
+async def get_audio(filename: str):
+    path = os.path.join(OUTPUT_DIR, filename)
+    if not os.path.exists(path):
+        raise HTTPException(404, "Dosya bulunamadi")
+    return FileResponse(path, media_type="audio/wav")
+
+
+class TTSRequest(BaseModel):
+    text:         str
+    lang:         str   = "tr"
+    exaggeration: float = 0.5
+    cfg:          float = 0.5
+
+
+class TTSResponse(BaseModel):
+    path:    str
+    elapsed: float
+
+
+@app.post("/tts", response_model=TTSResponse)
+async def tts(req: TTSRequest):
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid      = uuid.uuid4().hex[:8]
+    out_path = os.path.join(OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
+    tts_script = os.path.join(SCRIPT_DIR, "tts.py")
+    t0 = time.time()
+    print(f"[tts] metin: {req.text[:60]}  lang={req.lang}")
+    result = subprocess.run(
+        [
+            "python3", tts_script,
+            "--text", req.text,
+            "--out",  out_path,
+            "--lang", req.lang,
+            "--exaggeration", str(req.exaggeration),
+            "--cfg", str(req.cfg),
+        ],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        print(f"[tts] hata: {result.stderr[-500:]}")
+        raise HTTPException(500, f"TTS hatasi: {result.stderr[-300:]}")
+    elapsed = time.time() - t0
+    print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)")
+    return TTSResponse(path=out_path, elapsed=elapsed)
+
+
+class LipsyncResponse(BaseModel):
+    path:    str
+    elapsed: float
+
+
+@app.post("/lipsync", response_model=LipsyncResponse)
+async def lipsync(
+    video: UploadFile = File(...),
+    audio: UploadFile = File(...),
+):
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid = uuid.uuid4().hex[:8]
+    ts  = time.strftime('%Y%m%d_%H%M%S')
+
+    video_path = os.path.join(OUTPUT_DIR, f"ls_in_v_{ts}_{uid}.mp4")
+    audio_path = os.path.join(OUTPUT_DIR, f"ls_in_a_{ts}_{uid}.wav")
+    out_path   = os.path.join(OUTPUT_DIR, f"lipsync_{ts}_{uid}.mp4")
+
+    with open(video_path, "wb") as f:
+        f.write(await video.read())
+    with open(audio_path, "wb") as f:
+        f.write(await audio.read())
+
+    lipsync_script = os.path.join(SCRIPT_DIR, "lipsync.sh")
+    t0 = time.time()
+    print(f"[lipsync] video={video_path}  audio={audio_path}")
+    result = subprocess.run(
+        ["bash", lipsync_script, video_path, audio_path, out_path],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        print(f"[lipsync] hata: {result.stderr[-500:]}")
+        raise HTTPException(500, f"Lipsync hatasi: {result.stderr[-300:]}")
+    elapsed = time.time() - t0
+    print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
+    return LipsyncResponse(path=out_path, elapsed=elapsed)
 
 
 @app.get("/health")
