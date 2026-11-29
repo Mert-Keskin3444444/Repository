@@ -122,13 +122,20 @@ async def generate(req: GenerateRequest):
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid  = uuid.uuid4().hex[:8]
-    ts   = time.strftime("%Y%m%d_%H%M%S")
+    ts   = time.strftime('%Y%m%d_%H%M%S')
     path = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}.mp4")
 
     tmpdir = tempfile.mkdtemp()
     try:
         for i, fr in enumerate(frames):
-            img = Image.fromarray(fr) if not hasattr(fr, "save") else fr
+            if hasattr(fr, 'save'):
+                img = fr
+            else:
+                import numpy as _np
+                arr = _np.array(fr)
+                if arr.dtype != _np.uint8:
+                    arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+                img = Image.fromarray(arr)
             img.save(os.path.join(tmpdir, f"{i:05d}.png"))
         subprocess.run(
             ["ffmpeg", "-y", "-framerate", "16",
