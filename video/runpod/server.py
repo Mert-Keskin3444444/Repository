@@ -52,7 +52,7 @@ RIFE_SCRIPT = "/workspace/video/rife_interp.py"
 SRC_FPS     = 16
 MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
 
-# SeedVR2 yollari (PR#35)
+# SeedVR2 yollari
 HD60_PY       = "/workspace/video/hd60.py"
 SEEDVR2_CLI   = "/workspace/video/ComfyUI-SeedVR2_VideoUpscaler/inference_cli.py"
 SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
@@ -313,7 +313,7 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
             ["ffmpeg", "-y", "-i", path_32,
              "-vf", "fps=60",
              "-c:v", "libx264", "-preset", "fast",
-             "-crf", "18", "-pix_fmt", "yuv420p",
+             "-crf", "-18", "-pix_fmt", "yuv420p",
              "-movflags", "+faststart", path_60],
             check=True, capture_output=True
         )
@@ -511,7 +511,7 @@ async def get_audio(filename: str):
     return FileResponse(path, media_type="audio/wav")
 
 
-# --- /upscale (PR#35) ---
+# --- /upscale ---
 
 class UpscaleResponse(BaseModel):
     path:     str
@@ -576,7 +576,7 @@ async def upscale(video: UploadFile = File(...)):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-# --- /shorts (PR#36) ---
+# --- /shorts ---
 
 class ShortsRequest(BaseModel):
     prompt:    str
@@ -679,7 +679,7 @@ async def tts(req: TTSRequest):
     out_path = os.path.join(OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
     tts_script = os.path.join(SCRIPT_DIR, "tts.py")
     if not os.path.exists(tts_script):
-        tts_script = "/workspace/video/runpod/tts.py"
+        tts_script = "/workspace/video/tts.py"
     t0 = time.time()
     print(f"[tts] metin: {req.text[:60]}  lang={req.lang}")
     result = subprocess.run(
@@ -728,7 +728,7 @@ async def lipsync(
 
     lipsync_script = os.path.join(SCRIPT_DIR, "lipsync.sh")
     if not os.path.exists(lipsync_script):
-        lipsync_script = "/workspace/video/runpod/lipsync.sh"
+        lipsync_script = "/workspace/video/lipsync.sh"
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
     result = subprocess.run(
