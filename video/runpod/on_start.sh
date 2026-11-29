@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Pod her boot'ta otomatik calisir.
 # RunPod pod startup komutu (zaten ayarli):
-#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/claude/project-thread-gu5zbw/video/runpod/on_start.sh")
+#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/on_start.sh")
 
 set -e
 
-BRANCH="claude/project-thread-gu5zbw"
+# BUG-9 FIX: Eski kisisel branch hardcoded'di; yeni pod'lar eski server.py cekiyordu.
+BRANCH="main"
 BASE="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/${BRANCH}/video/runpod"
 SCRIPT=/root/sunucu_baslat.sh
 
