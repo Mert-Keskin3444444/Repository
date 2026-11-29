@@ -14,6 +14,9 @@ CHECKPOINTS=$LATENTSYNC_DIR/checkpoints
 export HF_HOME=$W/hf HF_HUB_ENABLE_HF_TRANSFER=1
 export UV_CACHE_DIR=/root/.cache/uv UV_LINK_MODE=copy UV_PYTHON_INSTALL_DIR=$W/uv-python
 
+# Bilinen çalışan commit — upstream kırılmalarına karşı sabit
+LS_COMMIT=a229c3948406bc2cf6eaf4873e662e70c6a04746
+
 step() { echo; echo "=== $1 ($(date +%T))"; }
 
 # --- İdempotency: tamamen kuruluysa kısa çık ---
@@ -35,11 +38,13 @@ fi
 
 step "1) LatentSync reposu (bytedance/LatentSync)"
 if [ -d "$LATENTSYNC_DIR/.git" ]; then
-    echo "[i] Mevcut repo güncelleniyor..."
+    echo "[i] Mevcut repo — sabit commit'e alınıyor..."
     git -C "$LATENTSYNC_DIR" fetch -q origin 2>/dev/null || true
-    git -C "$LATENTSYNC_DIR" reset -q --hard origin/main 2>/dev/null || true
+    git -C "$LATENTSYNC_DIR" checkout -q "$LS_COMMIT" 2>/dev/null || true
 else
     git clone -q --depth=1 https://github.com/bytedance/LatentSync "$LATENTSYNC_DIR"
+    git -C "$LATENTSYNC_DIR" fetch -q --depth=1 origin "$LS_COMMIT" 2>/dev/null || true
+    git -C "$LATENTSYNC_DIR" checkout -q "$LS_COMMIT" 2>/dev/null || true
 fi
 
 step "2) Python venv"
@@ -69,10 +74,7 @@ VIRTUAL_ENV=$VENV uv pip install --quiet \
     "resampy" \
     "python-speech-features" \
     "huggingface_hub[cli,hf_xet]" \
-    "hf_transfer" \
-    "basicsr" \
-    "facexlib" \
-    "gfpgan" 2>&1 | tail -5 || true
+    "hf_transfer" 2>&1 | tail -5 || true
 
 step "4) ffmpeg kontrolü"
 if ! which ffmpeg >/dev/null 2>&1; then
@@ -157,6 +159,7 @@ echo ""
 echo "===== KURULUM TAMAMLANDI ====="
 echo "  Dizin     : $LATENTSYNC_DIR"
 echo "  Venv      : $VENV"
+echo "  Commit    : $LS_COMMIT"
 echo "  Model     : $CHECKPOINTS/latentsync_unet.pt"
 echo "  Whisper   : $CHECKPOINTS/whisper/tiny.pt"
 echo "  Kullanım  : bash /workspace/video/lipsync.sh video.mp4 ses.wav cikti.mp4"
