@@ -409,7 +409,15 @@ def _shorts_encode_worker(frames, path: str):
     tmpdir = tempfile.mkdtemp()
     try:
         for i, fr in enumerate(frames):
-            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
+            if hasattr(fr, 'save'):
+                img = fr
+            else:
+                # BUG-15 FIX: Wan2.1 float32 [0,1] döndürür; fromarray uint8 bekler
+                import numpy as _np
+                arr = _np.array(fr)
+                if arr.dtype != _np.uint8:
+                    arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+                img = Image.fromarray(arr)
             img.save(os.path.join(tmpdir, f"{i:05d}.png"))
         try:
             subprocess.run(
