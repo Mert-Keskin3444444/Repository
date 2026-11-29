@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# duygu_kurulum.sh — Fish-Speech 1.5 + Orpheus Türkçe TTS kurulumu
+# duygu_kurulum.sh — Orpheus-TTS Türkçe kurulumu (tts_duygu.py için)
+# NOT: Fish-Speech 1.5 Türkçe desteklemiyor (CC-BY-NC-SA lisanslı da).
+# VoxCPM2 zaten ses_kurulum.sh ile kurulu; bu betik yalnızca Orpheus'u ekler.
 # A40 48 GB GPU üzerinde test edilmiştir.
 # Çalıştırma: bash /workspace/video/duygu_kurulum.sh
-# Tekrar çalıştırmak güvenlidir; mevcut ortamları atlar.
+# Tekrar çalıştırmak güvenlidir; mevcut ortamı atlar.
 set -euo pipefail
 
 export HF_HOME=/workspace/hf
@@ -16,37 +18,7 @@ mkdir -p $W/envs $W/logs
 command -v uv >/dev/null || pip install -q uv
 
 # ---------------------------------------------------------------------------
-# 1. Fish-Speech 1.5  (Apache-2.0, ücretsiz)
-# ---------------------------------------------------------------------------
-FISH_ENV=$W/envs/fish
-echo ""
-echo "=== Fish-Speech 1.5 kurulumu ($FISH_ENV)"
-
-if [ -x $FISH_ENV/bin/python ] && $FISH_ENV/bin/python -c "import fish_speech" 2>/dev/null; then
-    echo "    [i] fish_speech zaten kurulu, atlaniyor."
-else
-    uv venv -p 3.11 $FISH_ENV
-    # fish-speech en kararlı sürümü; torch önceden kurulu ise uyumlu sürüm alınır
-    VIRTUAL_ENV=$FISH_ENV uv pip install \
-        "fish-speech>=1.5.0" \
-        "huggingface_hub[cli,hf_xet]" \
-        hf_transfer \
-        soundfile \
-        2>&1 | tee $W/logs/fish_kurulum.log
-
-    echo "--- Model indiriliyor (fishaudio/fish-speech-1.5) ---"
-    $FISH_ENV/bin/hf download fishaudio/fish-speech-1.5 \
-        2>&1 | tee $W/logs/fish_model_dl.log
-
-    # Hızlı doğrulama
-    $FISH_ENV/bin/python -c "
-import torch, fish_speech
-print('fish_speech ok  cuda:', torch.cuda.is_available())
-" && echo "[✓] Fish-Speech kuruldu." || echo "[!] Fish-Speech doğrulama başarısız."
-fi
-
-# ---------------------------------------------------------------------------
-# 2. Orpheus-TTS Türkçe  (Apache-2.0, ücretsiz)
+# Orpheus-TTS Türkçe  (Apache-2.0, ücretsiz)
 # ---------------------------------------------------------------------------
 ORPHEUS_ENV=$W/envs/orpheus
 echo ""
@@ -82,19 +54,21 @@ print('snac ok  cuda:', torch.cuda.is_available())
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Özet
+# Özet
 # ---------------------------------------------------------------------------
 echo ""
 echo "============================================="
-echo "  DUYGU SİSTEMİ KURULUM TAMAMLANDI"
+echo "  ORPHEUS TÜRKÇE KURULUM TAMAMLANDI"
 echo "============================================="
 echo ""
-echo "Test et:"
+echo "VoxCPM2 kurulu değilse önce: bash /workspace/video/ses_kurulum.sh"
+echo ""
+echo "Test et (13 duygu, her motoru dener):"
 echo "  python /workspace/video/tts_duygu.py --test --out /workspace/duygu_test/"
 echo ""
-echo "Kullanım:"
-echo "  python /workspace/video/tts_duygu.py --text 'Bunu sana söylemek zorundayım!' --duygu sinirli --out cikti.wav"
-echo "  python /workspace/video/tts_duygu.py --duygu gülen --text 'Bu kadar güzel bir şey!' --out cikti.wav"
+echo "Karşılaştır (aynı cümle, mevcut motorlar):"
+echo "  python /workspace/video/tts_duygu.py --text 'Bunu sana söylemek zorundayım!' \\"
+echo "    --duygu sinirli --karsilastir --out /workspace/duygu_karsilastir/"
 echo ""
 echo "Desteklenen duygular:"
 echo "  sinirli neşeli üzgün sakin korkmuş alaycı fısıltı bağıran"

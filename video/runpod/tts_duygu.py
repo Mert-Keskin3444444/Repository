@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """
-tts_duygu.py — Türkçe TTS Duygu Katmanı (çok-motorlu ensemble)
+tts_duygu.py — Türkçe TTS Duygu Katmanı (çok-motorlu)
 
 Desteklenen duygular (--duygu):
   sinirli   neşeli    üzgün    sakin     korkmuş
   alaycı    fısıltı   bağıran  gülen     ağlamaklı
   heyecanlı yorgun    normal
 
-Motor seçimi (--motor oto|fish|orpheus|voxcpm2|chatterbox):
-  oto     — her duygu için en iyi motor otomatik seçilir
-  fish    — Fish-Speech 1.5 (duygu etiketleri: (angry), (sad)…)
-  orpheus — Orpheus-TTS Türkçe (<laugh>, <sigh>, <gasp>…)
-  voxcpm2 — VoxCPM2 (stil metni talimatı)
-  chatterbox — Chatterbox Multilingual (exaggeration + cfg_weight)
+Motor seçimi (--motor oto|orpheus|voxcpm2|chatterbox):
+  oto      — her duygu için en iyi mevcut motor otomatik seçilir
+  voxcpm2  — VoxCPM2/Trendyol-TTS (stil metni talimatı) — temel duygular
+  orpheus  — Orpheus-TTS Türkçe (<chuckle>, <sigh>, <gasp>…) — paralinguistik sesler
+  chatterbox — Chatterbox Multilingual (exaggeration + cfg_weight) — yedek
+
+NOT: Fish-Speech 1.5 Türkçe desteklemiyor (13 dil içinde yok) ve lisansı
+CC-BY-NC-SA (ticari yasak). Bu nedenle fish motoru çıkarıldı.
 
 Kullanım:
   python tts_duygu.py --text "Bunu sana söylemek zorundayım." --duygu sinirli --out ses.wav
@@ -34,7 +36,6 @@ import numpy as np
 
 W = os.environ.get("VIDEO_KOK", "/workspace")
 SES_KLASORU = os.environ.get("SES_KLASORU", f"{W}/video/sesler")
-FISH_PY = f"{W}/envs/fish/bin/python"
 ORPHEUS_PY = f"{W}/envs/orpheus/bin/python"
 VOXCPM_PY = f"{W}/envs/voxcpm/bin/python"
 os.environ.setdefault("HF_HOME", f"{W}/hf")
@@ -43,36 +44,34 @@ os.environ.setdefault("HF_HOME", f"{W}/hf")
 # Duygu haritası
 # Her duygu için motor başına ayarlar.
 # ---------------------------------------------------------------------------
+# Fish-Speech 1.5 Türkçe desteklemiyor; "fish_etiket" alanları gelecekte
+# Türkçe destekli bir model için yer tutucu olarak bırakıldı.
 DUYGULAR = {
     "sinirli": {
-        "fish_etiket": "(angry)",
         "orpheus_etiketler": [],
         "voxcpm_stil": "çok sinirli ve öfkeli, sert, hızlı ve vurgulu",
         "chatterbox_exaggeration": 0.9,
         "chatterbox_cfg": 0.25,
         "post_fx": ["harshEQ"],
-        "tercih": "fish",
+        "tercih": "voxcpm2",
     },
     "neşeli": {
-        "fish_etiket": "(happy)",
         "orpheus_etiketler": [],
         "voxcpm_stil": "neşeli ve canlı, enerjik ve hızlı",
         "chatterbox_exaggeration": 0.75,
         "chatterbox_cfg": 0.5,
         "post_fx": [],
-        "tercih": "fish",
+        "tercih": "voxcpm2",
     },
     "üzgün": {
-        "fish_etiket": "(sad)",
         "orpheus_etiketler": ["<sniffle>"],
         "voxcpm_stil": "üzgün ve kederli, yavaş, düşük enerjili",
         "chatterbox_exaggeration": 0.65,
         "chatterbox_cfg": 0.6,
         "post_fx": ["lowpass_warm"],
-        "tercih": "fish",
+        "tercih": "voxcpm2",
     },
     "sakin": {
-        "fish_etiket": "(calm)",
         "orpheus_etiketler": [],
         "voxcpm_stil": "sakin ve huzurlu, net ve yavaş",
         "chatterbox_exaggeration": 0.3,
@@ -81,16 +80,14 @@ DUYGULAR = {
         "tercih": "voxcpm2",
     },
     "korkmuş": {
-        "fish_etiket": "(fearful)",
         "orpheus_etiketler": ["<gasp>"],
         "voxcpm_stil": "korkmuş ve telaşlı, titreyen ses, hızlı ve dağınık",
         "chatterbox_exaggeration": 0.85,
         "chatterbox_cfg": 0.3,
         "post_fx": ["tremolo_fast"],
-        "tercih": "fish",
+        "tercih": "voxcpm2",
     },
     "alaycı": {
-        "fish_etiket": "(sarcastic)",
         "orpheus_etiketler": [],
         "voxcpm_stil": "alaycı ve küçümseyen, monoton ama vurgulu, tiyatral",
         "chatterbox_exaggeration": 0.7,
@@ -99,25 +96,23 @@ DUYGULAR = {
         "tercih": "voxcpm2",
     },
     "fısıltı": {
-        "fish_etiket": "(whispering)",
         "orpheus_etiketler": [],
         "voxcpm_stil": "fısıltıyla konuşan, çok sessiz ve yakın",
         "chatterbox_exaggeration": 0.4,
         "chatterbox_cfg": 0.5,
         "post_fx": ["whisper"],
-        "tercih": "fish",
+        "tercih": "voxcpm2",
     },
     "bağıran": {
-        "fish_etiket": "(shouting)",
         "orpheus_etiketler": [],
         "voxcpm_stil": "bağırarak konuşan, çok yüksek ve güçlü ses",
         "chatterbox_exaggeration": 1.0,
         "chatterbox_cfg": 0.2,
         "post_fx": ["shout_boost"],
-        "tercih": "fish",
+        "tercih": "voxcpm2",
     },
     "gülen": {
-        "fish_etiket": "(laughing)",
+        # Orpheus Türkçe: <chuckle> gülen sesin en doğal yolu
         "orpheus_etiketler": ["<chuckle>"],
         "voxcpm_stil": "gülerek konuşan, neşeli ve keyifli, gülen nefesler arasında",
         "chatterbox_exaggeration": 0.8,
@@ -126,25 +121,22 @@ DUYGULAR = {
         "tercih": "orpheus",
     },
     "ağlamaklı": {
-        "fish_etiket": "(crying)",
         "orpheus_etiketler": ["<sniffle>", "<sob>"],
         "voxcpm_stil": "ağlamaklı ve titreyen, boğuk ve kırık ses",
         "chatterbox_exaggeration": 0.75,
         "chatterbox_cfg": 0.55,
         "post_fx": ["tremolo_soft", "lowpass_warm"],
-        "tercih": "fish",
+        "tercih": "orpheus",
     },
     "heyecanlı": {
-        "fish_etiket": "(excited)",
         "orpheus_etiketler": [],
         "voxcpm_stil": "çok heyecanlı ve coşkulu, hızlı ve yükselen tonlama",
         "chatterbox_exaggeration": 0.85,
         "chatterbox_cfg": 0.35,
         "post_fx": [],
-        "tercih": "fish",
+        "tercih": "voxcpm2",
     },
     "yorgun": {
-        "fish_etiket": "(tired)",
         "orpheus_etiketler": ["<yawn>"],
         "voxcpm_stil": "yorgun ve bitkin, yavaş ve düşük enerjili, iç çekiyor",
         "chatterbox_exaggeration": 0.4,
@@ -153,7 +145,6 @@ DUYGULAR = {
         "tercih": "voxcpm2",
     },
     "normal": {
-        "fish_etiket": "",
         "orpheus_etiketler": [],
         "voxcpm_stil": "",
         "chatterbox_exaggeration": 0.5,
@@ -254,8 +245,6 @@ def efekt_uygula(yol: str, efektler: list) -> str:
 # Motor kontrolü
 # ---------------------------------------------------------------------------
 def _motor_var(motor: str) -> bool:
-    if motor == "fish":
-        return os.path.isfile(FISH_PY) or _paket_var("fish_speech")
     if motor == "orpheus":
         return os.path.isfile(ORPHEUS_PY) or _paket_var("transformers")
     if motor == "voxcpm2":
@@ -273,7 +262,7 @@ def _paket_var(paket: str) -> bool:
 def motor_sec(duygu: str) -> str:
     """Duygu için en iyi mevcut motoru seçer."""
     ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
-    sira = [ayar["tercih"], "fish", "voxcpm2", "orpheus", "chatterbox"]
+    sira = [ayar["tercih"], "voxcpm2", "orpheus", "chatterbox"]
     for m in sira:
         if _motor_var(m):
             return m
@@ -301,28 +290,6 @@ def _orpheus_metin(metin: str, etiketler: list) -> str:
             pos = min(i * max(1, len(cumleler) // len(etiketler)), len(cumleler))
             cumleler.insert(pos, et)
     return " ".join(cumleler)
-
-
-# ---------------------------------------------------------------------------
-# Fish-Speech üretici
-# ---------------------------------------------------------------------------
-def _fish_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
-    ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
-    etiket = ayar["fish_etiket"]
-    tam_metin = f"{etiket}{metin}" if etiket else metin
-
-    py = FISH_PY if os.path.isfile(FISH_PY) else sys.executable
-    komut = [
-        py, "-m", "fish_speech.inference",
-        "--text", tam_metin,
-        "--output", cikti,
-    ]
-    if ref and os.path.isfile(ref):
-        komut += ["--reference_audio", ref]
-    print(f"[fish] duygu={duygu}  etiket={etiket!r}  metin={tam_metin[:70]}…")
-    r = subprocess.run(komut, env={**os.environ, "HF_HOME": f"{W}/hf"})
-    if r.returncode != 0:
-        raise RuntimeError(f"Fish-Speech başarısız (kod {r.returncode})")
 
 
 # ---------------------------------------------------------------------------
@@ -461,7 +428,6 @@ def _chatterbox_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
 # Ana üretim fonksiyonu
 # ---------------------------------------------------------------------------
 _URET_FN = {
-    "fish": _fish_uret,
     "orpheus": _orpheus_uret,
     "voxcpm2": _voxcpm_uret,
     "chatterbox": _chatterbox_uret,
@@ -516,7 +482,7 @@ def main():
     p.add_argument("--text", help="Seslendirilecek metin")
     p.add_argument("--duygu", choices=list(DUYGULAR), default="normal",
                    help="Duygu türü (varsayılan: normal)")
-    p.add_argument("--motor", choices=["oto", "fish", "orpheus", "voxcpm2", "chatterbox"],
+    p.add_argument("--motor", choices=["oto", "orpheus", "voxcpm2", "chatterbox"],
                    default="oto", help="Motor seçimi (varsayılan: oto)")
     p.add_argument("--ref", default=None,
                    help="Referans ses dosyası — klon benzerliği için (wav/mp3/m4a)")
