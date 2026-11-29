@@ -3,7 +3,7 @@
 # Pod her yeniden basladiginda bu script yeterli — pip kurar, kodu ceker, sunucuyu acar.
 #
 # Kullanim:
-#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/claude/project-thread-gy27zb/video/runpod/sunucu_baslat.sh")
+#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/claude/project-thread-gu5zbw/video/runpod/sunucu_baslat.sh")
 # veya /workspace'e kopyalandiysa:
 #   bash /workspace/video/runpod/sunucu_baslat.sh
 #
@@ -17,7 +17,7 @@ LOG=/tmp/server.log
 PID_FILE=/tmp/server.pid
 PORT=7860
 SERVER_PY=/root/server.py
-RAW_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/claude/project-thread-gy27zb/video/runpod/server.py"
+RAW_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/claude/project-thread-gu5zbw/video/runpod/server.py"
 
 # Zaten calisiyor mu?
 if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
@@ -27,7 +27,7 @@ fi
 
 # Gerekli paketleri kur (pod yeniden baslayin silinir)
 echo "[sunucu] Paketler kuruluyor..."
-pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft
+pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft opencv-python-headless
 
 # Guncel server.py'i GitHub'dan cek
 echo "[sunucu] server.py indiriliyor..."
