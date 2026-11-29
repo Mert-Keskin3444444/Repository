@@ -97,7 +97,9 @@ _VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p"}
 
 def _hf_model_cached(model_id: str) -> bool:
     name = model_id.replace("/", "--")
-    return os.path.isdir(os.path.join(HF_HOME, f"models--{name}"))
+    # HuggingFace cache yapisi: HF_HOME/hub/models--<org>--<repo>
+    hub_dir = os.path.join(HF_HOME, "hub")
+    return os.path.isdir(os.path.join(hub_dir, f"models--{name}"))
 
 
 def load_model():
