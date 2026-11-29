@@ -24,9 +24,7 @@ _STARTUP_SCRIPTS = [
 ]
 
 # Bilinen önceden mevcut hatalar (düzeltme PR'ları bekleniyor)
-_KNOWN_BRANCH_BUGS: dict[str, str] = {
-    "on_start.sh": "geçici dal adı (Kural 16) — düzeltme PR'ları bekleniyor",
-}
+_KNOWN_BRANCH_BUGS: dict[str, str] = {}
 
 
 @pytest.mark.parametrize(
@@ -55,13 +53,11 @@ _RES_CHECK_FILES = [
     RUNPOD_DIR / "generate.py",
     RUNPOD_DIR / "hd60.py",
     RUNPOD_DIR / "shorts.py",
-    RUNPOD_DIR / "server.py",   # bilinen: /shorts 540x960 hatasi
+    RUNPOD_DIR / "server.py",
     VIDEO_ROOT / "generate.py",
 ]
 
-_KNOWN_RES_BUGS: dict[str, str] = {
-    "server.py": "/shorts endpoint'inde 540x960 (540 % 16 ≠ 0) — PR #51 bekleniyor",
-}
+_KNOWN_RES_BUGS: dict[str, str] = {}
 
 
 @pytest.mark.parametrize(
