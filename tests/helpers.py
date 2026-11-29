@@ -1,7 +1,7 @@
 """
 Yeniden kullanılabilir denetim fonksiyonları.
 Test dosyaları ve fixture doğrulayici (test_fixtures_verify.py) buradan içe aktarır.
-Büüük değişiklik yok: pytest olmadan import edilebilir.
+Büyük değişiklik yok: pytest olmadan import edilebilir.
 """
 import ast
 import pathlib
@@ -61,6 +61,11 @@ _IMPORT_TO_PKG: dict[str, str] = {
 
 # RunPod base image'da zaten kurulu (ayrıca pip install etmeye gerek yok)
 _PRE_INSTALLED: frozenset[str] = frozenset({"torch", "numpy", "torchvision", "torchaudio"})
+
+# Bu repodaki local modüller: pip paketi değil, runpod_setup.sh ile pod'a kopyalanıyor
+_LOCAL_MODULES: frozenset[str] = frozenset({
+    "prompt_gelistir",  # video/runpod/prompt_gelistir.py -> /workspace/video/
+})
 
 # İzin verilen kalıcı dal adları
 _ALLOWED_BRANCHES: frozenset[str] = frozenset({"main", "master", "HEAD"})
@@ -137,10 +142,10 @@ def extract_imports(path: pathlib.Path) -> set[str]:
 
 
 def third_party_packages(imports: set[str]) -> set[str]:
-    """stdlib ve pre-installed filtrelendikten sonra pip paket adlarını döndür."""
+    """stdlib, local modüller ve pre-installed filtrelendikten sonra pip paket adlarını döndür."""
     pkgs: set[str] = set()
     for name in imports:
-        if name in _STDLIB:
+        if name in _STDLIB or name in _LOCAL_MODULES:
             continue
         pkg = _IMPORT_TO_PKG.get(name, name.lower())
         if pkg not in _PRE_INSTALLED:
