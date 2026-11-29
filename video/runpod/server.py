@@ -2,7 +2,7 @@
 """
 Wan2.1 T2V warm API server.
 - 1.3B model cache'de varsa kullanir (hizli mod).
-- 14B fallback: 480x272, 81 kare, 4 adim.
+- 14B fallback: 480x272, 17 kare, 4 adim.
 - duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip, ~110s).
 - Coklu klip: her clip GPU'da uretilir, ffmpeg fps=60 ile aninda 60fps (~0.1s/clip).
   Tek klip: GPU RIFE --fps 60 (gercek interpolasyon, ~15s).
@@ -16,7 +16,6 @@ import sys
 import tempfile
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -35,9 +34,9 @@ LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safe
 OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 
-RIFE_SCRIPT = "/workspace/video/rife_interp.py"
+RIFE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
 SRC_FPS     = 16
-MAX_FRAMES  = 81
+MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -115,6 +114,7 @@ def load_model():
 async def lifespan(app: FastAPI):
     load_model()
     yield
+    gc.collect()
     torch.cuda.empty_cache()
 
 
@@ -124,9 +124,10 @@ app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
+    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720
     resolution: str            = "small"
-    frames:     int            = 17
-    duration:   float          = 0.0
+    frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
+    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
     steps:      int            = 4
     guidance:   float          = 1.0
     seed:       int            = 42
@@ -151,33 +152,16 @@ def _frames_to_mp4_pipe(frames_data, path_out: str, width: int, height: int):
     ff.wait()
 
 
-def _rife_cpu_multi2(path_raw: str, path_32: str) -> bool:
-    """16fps MP4 -> 32fps RIFE x2 (CPU tek gecis)."""
-    if not os.path.exists(RIFE_SCRIPT):
-        return False
+def _to_60fps(path_in: str, path_out: str) -> bool:
+    """Herhangi bir fps MP4'u ffmpeg -vf fps=60 ile 60fps'e donusturur (~0.1s/clip)."""
     try:
         subprocess.run(
-            [sys.executable, RIFE_SCRIPT,
-             "--video", path_raw, "--multi", "2", "--cpu", "--out", path_32],
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", path_in,
+             "-vf", "fps=60",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+             "-preset", "fast", path_out],
             check=True, capture_output=True
         )
-        return True
-    except subprocess.CalledProcessError as e:
-        print(f"[rife] CPU hatasi: {(e.stderr or b'').decode()[:200]}")
-        return False
-
-
-def _to_60fps(path_in: str, path_out: str, duration: float = 0.0) -> bool:
-    """MP4'u ffmpeg ile 60fps'e donusturur (cok hizli, ~0.1s)."""
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", path_in,
-           "-vf", "fps=60",
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
-           "-preset", "fast"]
-    if duration > 0:
-        cmd += ["-t", str(duration)]
-    cmd.append(path_out)
-    try:
-        subprocess.run(cmd, check=True, capture_output=True)
         return True
     except subprocess.CalledProcessError as e:
         print(f"[fps] Hata: {(e.stderr or b'').decode()[:200]}")
@@ -185,7 +169,7 @@ def _to_60fps(path_in: str, path_out: str, duration: float = 0.0) -> bool:
 
 
 def _rife_gpu_fps60(path_raw: str, path_60: str) -> bool:
-    """16fps MP4 -> 60fps ile RIFE (GPU modu, tek klip icin)."""
+    """16fps MP4 -> 60fps ile RIFE (GPU modu, tek klip icin en kaliteli)."""
     if not os.path.exists(RIFE_SCRIPT):
         return False
     try:
@@ -211,14 +195,15 @@ async def generate(req: GenerateRequest):
     elif req.resolution == "480p":
         width, height = 832, 480
     else:
-        width, height = 480, 272
+        width, height = 480, 272  # "small" veya varsayilan
 
     negative = req.negative or WAN_NEGATIVE
     steps    = req.steps
     guidance = req.guidance
 
+    # Kac clip uretilecek?
     if req.duration > 0:
-        secs_per_clip = MAX_FRAMES / SRC_FPS
+        secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
         n_clips       = math.ceil(req.duration / secs_per_clip)
         clip_frames   = MAX_FRAMES
     else:
@@ -247,6 +232,7 @@ async def generate(req: GenerateRequest):
         )
         frames_data = result.frames[0]
         del result
+        gc.collect()
         torch.cuda.empty_cache()
 
         pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c0")
@@ -260,12 +246,12 @@ async def generate(req: GenerateRequest):
             shutil.move(path_60, path)
         else:
             # GPU RIFE basarisiz, ffmpeg fps=60 ile devam
-            _to_60fps(path_raw, path, duration=0.0)
+            _to_60fps(path_raw, path)
         intermediates.clear()
 
     else:
         # Coklu klip: her clip GPU'da uretilir, ffmpeg fps=60 ile aninda 60fps yapilir (~0.1s/clip).
-        # CPU RIFE cok yavas (pod'da ~50s/clip) oldugu icin kullanimiyoruz; GPU RIFE tek klip icin kalir.
+        # CPU RIFE cok yavas oldugu icin kullanimiyoruz; GPU RIFE tek klip icin kalir.
         clip_60_paths = []
 
         for clip_idx in range(n_clips):
@@ -277,6 +263,7 @@ async def generate(req: GenerateRequest):
             )
             frames_data = result.frames[0]
             del result
+            gc.collect()
             torch.cuda.empty_cache()
 
             pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
@@ -321,10 +308,10 @@ async def generate(req: GenerateRequest):
 
 @app.get("/video/{filename}")
 async def get_video(filename: str):
-    p = os.path.join(OUTPUT_DIR, filename)
-    if not os.path.exists(p):
+    path = os.path.join(OUTPUT_DIR, filename)
+    if not os.path.exists(path):
         raise HTTPException(404, "Dosya bulunamadi")
-    return FileResponse(p, media_type="video/mp4")
+    return FileResponse(path, media_type="video/mp4")
 
 
 @app.get("/health")
