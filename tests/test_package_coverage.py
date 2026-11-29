@@ -1,7 +1,6 @@
 """
 Paket kapsama: sunucu_baslat.sh pip listesi, server.py import'larını kapsamalı.
 Dolaydan gelen bağimlılıklar (fastapi -> pydantic gibi) expand_with_transitive ile dahil.
-Bu oturumda bulunan somut hata: pillow (PIL) eksik — PR #47 ekliyor.
 """
 import pytest
 from conftest import RUNPOD_DIR
@@ -11,11 +10,6 @@ from helpers import (
     expand_with_transitive,
     third_party_packages,
 )
-
-# Bilinen eksik paketler: düzeltme PR'ları bekleniyor
-_KNOWN_MISSING_PKGS: dict[str, str] = {
-    "pillow": "sunucu_baslat.sh'ta eksik — PR #47 ekliyor",
-}
 
 
 def test_sunucu_baslat_covers_server_imports():
@@ -37,20 +31,9 @@ def test_sunucu_baslat_covers_server_imports():
         p for p in needed
         if p.replace("_", "-") not in inst_norm
     )
-    if not missing:
-        return
-
-    unknown = [p for p in missing if p not in _KNOWN_MISSING_PKGS]
-    if unknown:
+    if missing:
         pytest.fail(
-            f"sunucu_baslat.sh eksik paketler: {unknown}\n"
+            f"sunucu_baslat.sh eksik paketler: {missing}\n"
             f"  Kurulu (normalize, dolaydan dahil): {sorted(inst_norm)}\n"
-            f"  Öneri: pip install satırına ekle: {' '.join(unknown)}"
+            f"  Öneri: pip install satırına ekle: {' '.join(missing)}"
         )
-
-    reasons = "; ".join(f"{p}: {_KNOWN_MISSING_PKGS[p]}" for p in missing)
-    pytest.xfail(
-        f"sunucu_baslat.sh eksik paketler: {missing}\n"
-        f"  Kurulu (normalize, dolaydan dahil): {sorted(inst_norm)}\n"
-        f"  ({reasons})"
-    )

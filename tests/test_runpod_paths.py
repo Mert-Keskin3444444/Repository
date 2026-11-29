@@ -28,11 +28,6 @@ def test_server_py_runpod_dir_value():
     source = server_py.read_text(encoding="utf-8")
     m = re.search(r'RUNPOD_DIR\s*=\s*["\'](.+?)["\']', source)
     assert m, "server.py içinde RUNPOD_DIR sabiti bulunamadı"
-    actual = m.group(1)
-    if actual == "/workspace/video":
-        pytest.xfail(
-            f"RUNPOD_DIR hâlâ eski değer '{actual}' — PR #47 bekleniyor"
-        )
-    assert actual == "/workspace/video/runpod", (
-        f"RUNPOD_DIR yanlış: '{actual}' (beklenen: '/workspace/video/runpod')"
+    assert m.group(1) == "/workspace/video/runpod", (
+        f"RUNPOD_DIR yanlış: '{m.group(1)}' (beklenen: '/workspace/video/runpod')"
     )
