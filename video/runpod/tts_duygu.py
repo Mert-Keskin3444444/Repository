@@ -29,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import shutil
 import tempfile
 import time
 
@@ -332,55 +333,47 @@ p.add_argument("--text", required=True)
 p.add_argument("--out", default="orpheus_cikti.wav")
 p.add_argument("--ref", default=None)
 a = p.parse_args()
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
-import torch, torchaudio
+from transformers import AutoModelForCausalLM, AutoTokenizer
+import torch
 hf_home = os.environ.get("HF_HOME", "/workspace/hf")
-# Kontrol token kimlikleri (AbDhumal/orpheus-3b-turkish-tts-v2 için)
-TOK_SOH = 128259  # <custom_token_3>  baslık başlangıcı
-TOK_EOT = 128265  # <custom_token_9>  metin sonu
-TOK_EOH = 128260  # <custom_token_4>  baslık sonu
-TOK_SOA = 128261  # <custom_token_5>  ses başlangıcı
-TOK_SOS = 128257  # <custom_token_1>  konuşma başlangıcı
-TOK_EOA = 128262  # <custom_token_6>  ses sonu (eos)
+TOK_SOH=128259; TOK_EOT=128265; TOK_EOH=128260
+TOK_SOA=128261; TOK_SOS=128257; TOK_EOA=128262
 print(f"[orpheus] model yükleniyor: {MODEL_ID}")
 tok = AutoTokenizer.from_pretrained(MODEL_ID, cache_dir=hf_home)
-# GPU belleği yetersizse int8 ile yükle
 use_cuda = torch.cuda.is_available()
+model = None
 if use_cuda:
-    free_gb = (torch.cuda.mem_get_info()[0] / 1024**3)
-    use_8bit = free_gb < 5.5
-else:
-    use_8bit = False
-if use_8bit:
-    print(f"[orpheus] int8 mod (serbest VRAM: {free_gb:.1f} GB)")
-    bnb = BitsAndBytesConfig(load_in_8bit=True)
+    free_gb = torch.cuda.mem_get_info()[0] / 1024**3
+    print(f"[orpheus] serbest VRAM: {free_gb:.1f} GB")
+    if free_gb >= 5.5:
+        try:
+            model = AutoModelForCausalLM.from_pretrained(
+                MODEL_ID, dtype=torch.float16, cache_dir=hf_home).to("cuda")
+        except torch.cuda.OutOfMemoryError:
+            model = None
+    else:
+        print(f"[orpheus] VRAM yetersiz ({free_gb:.1f} GB), CPU moduna geçiliyor")
+if model is None:
+    print("[orpheus] CPU float32 modu")
     model = AutoModelForCausalLM.from_pretrained(
-        MODEL_ID, quantization_config=bnb, cache_dir=hf_home,
-        device_map="auto"
-    )
-else:
-    dtype = torch.float16 if use_cuda else torch.float32
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL_ID, torch_dtype=dtype, cache_dir=hf_home,
-    ).to("cuda" if use_cuda else "cpu")
+        MODEL_ID, dtype=torch.float32, cache_dir=hf_home, device_map="cpu")
 device = next(model.parameters()).device
-# Orpheus ses kodu çözümleyicisi (SNAC 24kHz)
 try:
     from snac import SNAC
-    snac = SNAC.from_pretrained("hubertsiuzdak/snac_24khz").to(device)
+    snac_device = "cuda" if use_cuda else "cpu"
+    snac = SNAC.from_pretrained("hubertsiuzdak/snac_24khz").to(snac_device)
     has_snac = True
 except ImportError:
     has_snac = False
-# Girişi doğru kontrol tokenlarıyla formatla
 text_ids = tok.encode(a.text, add_special_tokens=False) + [TOK_EOT]
 prompt_ids = [TOK_SOH] + text_ids + [TOK_EOH, TOK_SOA, TOK_SOS]
 input_tensor = torch.tensor([prompt_ids], dtype=torch.long).to(device)
 min_new = max(80, len(a.text) * 7)
-print(f"[orpheus] üretiliyor (min_new={min_new})...")
+print(f"[orpheus] üretiliyor device={device} min_new={min_new}...")
 with torch.inference_mode():
     cikti = model.generate(
         input_tensor,
-        max_new_tokens=1500,
+        max_new_tokens=2000,
         min_new_tokens=min_new,
         do_sample=True,
         temperature=0.3,
@@ -388,36 +381,39 @@ with torch.inference_mode():
         repetition_penalty=1.15,
         eos_token_id=TOK_EOA,
     )
-# Yalnızca yeni tokenlar (prompt sonrası)
 token_listesi = cikti[0][len(prompt_ids):].tolist()
 print(f"[orpheus] {len(token_listesi)} token üretildi")
 if has_snac:
-    offset = 128266
+    # Her codebook için ayrı offset: L0=128266, L1=128266+4096, L2=128266+8192
+    OFF0 = 128266
+    OFF1 = 128266 + 4096
+    OFF2 = 128266 + 4096 * 2
     t1, t2, t3 = [], [], []
     for i, t in enumerate(token_listesi):
-        v = t - offset
-        if v < 0 or v >= 4096:
-            continue
         level = i % 7
         if level == 0:
-            t1.append(v)
+            v = t - OFF0
+            if 0 <= v < 4096: t1.append(v)
         elif level in (1, 4):
-            t2.append(v)
+            v = t - OFF1
+            if 0 <= v < 4096: t2.append(v)
         else:
-            t3.append(v)
+            v = t - OFF2
+            if 0 <= v < 4096: t3.append(v)
     n = min(len(t1), len(t2) // 2, len(t3) // 4)
+    print(f"[orpheus] SNAC t1={len(t1)} t2={len(t2)} t3={len(t3)} n={n}")
     if n > 0:
+        snac_dev = next(snac.parameters()).device
         with torch.inference_mode():
             wav = snac.decode(
-                [torch.tensor(t1[:n]).unsqueeze(0).to(device),
-                 torch.tensor(t2[:n*2]).unsqueeze(0).to(device),
-                 torch.tensor(t3[:n*4]).unsqueeze(0).to(device)]
+                [torch.tensor(t1[:n]).unsqueeze(0).to(snac_dev),
+                 torch.tensor(t2[:n*2]).unsqueeze(0).to(snac_dev),
+                 torch.tensor(t3[:n*4]).unsqueeze(0).to(snac_dev)]
             ).squeeze().cpu().numpy()
         sf.write(a.out, wav, 24000)
         print(f"[✓] Orpheus ses: {a.out}")
     else:
-        valid = [t for t in token_listesi if 0 <= t - offset < 4096]
-        print(f"[!] Orpheus: ses tokeni üretilemedi (t1={len(t1)},t2={len(t2)},t3={len(t3)},valid_range={len(valid)})", file=sys.stderr)
+        print(f"[!] Orpheus: ses tokeni üretilemedi (t1={len(t1)},t2={len(t2)},t3={len(t3)})", file=sys.stderr)
         sys.exit(1)
 else:
     print("[!] SNAC kurulu değil; pip install snac", file=sys.stderr); sys.exit(1)
@@ -510,7 +506,7 @@ def duyguyu_uret(metin: str, duygu: str = "normal", ref: str | None = None,
         sonuc = efekt_uygula(gecici, ayar["post_fx"])
 
     os.makedirs(os.path.dirname(cikti) or ".", exist_ok=True)
-    os.replace(sonuc, cikti)
+    shutil.move(sonuc, cikti)
     if sonuc != gecici:
         try:
             os.unlink(gecici)
