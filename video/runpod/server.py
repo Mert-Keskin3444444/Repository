@@ -163,8 +163,10 @@ async def get_video(filename: str):
 
 @app.get("/health")
 async def health():
+    ready = PIPE is not None
     return {
-        "status": "ok",
+        "status": "ready" if ready else "loading",
+        "model": "wan2.1",
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
     }
 
