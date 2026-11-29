@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Wan2.1-T2V-14B + LightX2V 4-step LoRA warm API server.
-Modeli bir kere yukler, GPU'da sicak tutar, her istekte sadece uretim yapar.
-~60 saniyede 480p 25-kare video (steps=4, LoRA distilled).
-Uretim sonrasi RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 verilir.
+Wan2.1 T2V warm API server.
+- 1.3B model cache'de varsa kullanir (~5-10s uretim, 30s hedef).
+- 14B fallback: 480x272, 17 kare, 4 adim (~20-25s).
+Uretim sonrasi RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4.
 """
 import gc
 import os
@@ -23,10 +23,12 @@ from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import BaseModel
 
-MODEL_ID   = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
-LORA_PATH  = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
-OUTPUT_DIR = "/root/outputs"
-HF_HOME    = "/workspace/hf"
+MODEL_14B_ID = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
+MODEL_1B3_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
+LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"
+OUTPUT_DIR   = "/root/outputs"
+HF_HOME      = "/workspace/hf"
 
 RIFE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
 
@@ -39,12 +41,18 @@ WAN_NEGATIVE = (
     "walking backwards"
 )
 
-PIPE = None
+PIPE       = None
 USING_LORA = False
+ACTIVE_MODEL = None
+
+
+def _hf_model_cached(model_id: str) -> bool:
+    name = model_id.replace("/", "--")
+    return os.path.isdir(os.path.join(HF_HOME, f"models--{name}"))
 
 
 def load_model():
-    global PIPE, USING_LORA
+    global PIPE, USING_LORA, ACTIVE_MODEL
     os.environ["HF_HOME"] = HF_HOME
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
@@ -53,11 +61,21 @@ def load_model():
 
     vram = torch.cuda.get_device_properties(0).total_memory / 1024**3
     print(f"[server] GPU: {torch.cuda.get_device_name(0)}  VRAM: {vram:.0f} GB  dtype: {dtype}")
-    print(f"[server] {MODEL_ID} yukleniyor ...")
 
+    # 1.3B hizli model varsa onu tercih et (~5-10s uretim)
+    if _hf_model_cached(MODEL_1B3_ID):
+        model_id  = MODEL_1B3_ID
+        lora_path = LORA_1B3 if os.path.exists(LORA_1B3) else None
+        print(f"[server] 1.3B modeli bulundu — hizli mod (~5-10s hedef)")
+    else:
+        model_id  = MODEL_14B_ID
+        lora_path = LORA_14B if os.path.exists(LORA_14B) else None
+        print(f"[server] 1.3B cache'de yok, 14B kullaniliyor (~20-25s hedef)")
+
+    print(f"[server] {model_id} yukleniyor ...")
     t0 = time.time()
-    vae  = AutoencoderKLWan.from_pretrained(MODEL_ID, subfolder="vae", torch_dtype=torch.float32)
-    pipe = WanPipeline.from_pretrained(MODEL_ID, vae=vae, torch_dtype=dtype)
+    vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
+    pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
     pipe.to("cuda")
     try:
         pipe.vae.enable_tiling()
@@ -68,20 +86,20 @@ def load_model():
         pipe.scheduler.config, flow_shift=3.0
     )
 
-    # LightX2V 4-step distilled LoRA — 60 saniye uretim icin
-    if os.path.exists(LORA_PATH):
+    if lora_path:
         try:
-            pipe.load_lora_weights(LORA_PATH)
+            pipe.load_lora_weights(lora_path)
             pipe.fuse_lora(lora_scale=1.0)
             USING_LORA = True
-            print(f"[server] LightX2V LoRA yuklendi: {LORA_PATH}")
+            print(f"[server] LightX2V LoRA yuklendi: {lora_path}")
         except Exception as e:
             print(f"[server] LoRA yuklenemedi, devam: {e}")
     else:
-        print(f"[server] LoRA bulunamadi ({LORA_PATH}), standart modelle devam")
+        print("[server] LoRA bulunamadi, standart modelle devam")
 
-    PIPE = pipe
-    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)  LoRA={USING_LORA}")
+    PIPE         = pipe
+    ACTIVE_MODEL = model_id
+    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)  model={model_id}  LoRA={USING_LORA}")
 
 
 @asynccontextmanager
@@ -98,10 +116,11 @@ app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    resolution: str            = "480p"
-    frames:     int            = 25   # ~60s hedef
+    # "small" = 480x272 (en hizli), "480p" = 832x480, "720p" = 1280x720
+    resolution: str            = "small"
+    frames:     int            = 17   # 30s hedef (Wan: 4k+1, 17=4*4+1)
     steps:      int            = 4    # LightX2V distilled
-    guidance:   float          = 1.0  # distilled model: CFG yok
+    guidance:   float          = 1.0  # distilled: CFG yok
     seed:       int            = 42
 
 
@@ -111,7 +130,13 @@ async def generate(req: GenerateRequest):
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
-    width, height = (1280, 720) if req.resolution == "720p" else (832, 480)
+    if req.resolution == "720p":
+        width, height = 1280, 720
+    elif req.resolution == "480p":
+        width, height = 832, 480
+    else:  # "small" veya bilinmeyen -> en hizli
+        width, height = 480, 272
+
     n_frames = req.frames
     n_frames = ((n_frames - 1) // 4) * 4 + 1  # Wan constraint: 4k+1
     steps    = req.steps
@@ -138,9 +163,9 @@ async def generate(req: GenerateRequest):
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid      = uuid.uuid4().hex[:8]
     ts       = time.strftime('%Y%m%d_%H%M%S')
-    path_raw = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}_raw16.mp4")
-    path_32  = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}_32fps.mp4")
-    path     = os.path.join(OUTPUT_DIR, f"wan14b_{ts}_{uid}.mp4")
+    path_raw = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_raw16.mp4")
+    path_32  = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_32fps.mp4")
+    path     = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
     tmpdir = tempfile.mkdtemp()
     try:
@@ -163,8 +188,8 @@ async def generate(req: GenerateRequest):
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
-    # RIFE x2 (16->32fps, GPU fp16) + ffmpeg fps=60 — toplam hedef ~90s
-    # x2: sadece 1 ara kare/cift, --fps 60'a gore ~3.75x daha hizli
+    # RIFE x2 (16->32fps, GPU fp16) + ffmpeg fps=60
+    # x2: 1 ara kare/cift, --fps 60'a gore ~3.75x daha hizli
     t1 = time.time()
     rife_ok = False
     if os.path.exists(RIFE_SCRIPT):
@@ -224,6 +249,7 @@ async def get_video(filename: str):
 async def health():
     return {
         "status": "ok",
+        "model": ACTIVE_MODEL,
         "lora": USING_LORA,
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
     }
