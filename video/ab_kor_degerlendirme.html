@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A/B Kör Değerlendirme</title>
+<style>
+  :root { --bg:#111; --card:#1c1c1e; --accent:#0a84ff; --text:#f0f0f0; --muted:#888; --border:#333; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; padding:24px 16px; }
+  h1 { font-size:1.3rem; margin-bottom:4px; }
+  .sub { color:var(--muted); font-size:.85rem; margin-bottom:24px; }
+  .progress { background:var(--border); border-radius:4px; height:6px; margin-bottom:28px; }
+  .progress-bar { background:var(--accent); height:6px; border-radius:4px; transition:width .3s; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+  .pair video { width:100%; border-radius:8px; border:2px solid var(--border); cursor:pointer; transition:border-color .2s; }
+  .pair video.selected { border-color:var(--accent); }
+  .label { text-align:center; font-size:.8rem; color:var(--muted); margin-top:4px; }
+  .title-row { margin-bottom:12px; }
+  .title-row h2 { font-size:1rem; }
+  .title-row span { font-size:.8rem; color:var(--muted); }
+  .btn-row { display:flex; gap:12px; }
+  .btn { flex:1; padding:14px; border:none; border-radius:8px; font-size:1rem; cursor:pointer; transition:opacity .2s; }
+  .btn-A { background:#0a84ff; color:#fff; }
+  .btn-B { background:#30d158; color:#fff; }
+  .btn:disabled { opacity:.35; cursor:default; }
+  .skip { background:none; border:1px solid var(--border); color:var(--muted); font-size:.85rem; padding:8px 16px; border-radius:6px; cursor:pointer; margin-top:10px; }
+  #results { display:none; }
+  .result-row { display:flex; justify-content:space-between; align-items:center; padding:12px; border-radius:8px; margin-bottom:8px; }
+  .result-row.yeni { background:#0a84ff22; border:1px solid #0a84ff55; }
+  .result-row.eski { background:#ff375f22; border:1px solid #ff375f55; }
+  .result-row.draw { background:#33333366; border:1px solid var(--border); }
+  .big-score { font-size:3rem; font-weight:700; text-align:center; margin:20px 0 4px; }
+  .score-label { text-align:center; color:var(--muted); margin-bottom:20px; }
+  .pass { color:#30d158; } .fail { color:#ff375f; }
+  .detail-toggle { background:none; border:none; color:var(--accent); cursor:pointer; font-size:.9rem; margin-bottom:12px; }
+  #detail { display:none; }
+  .copy-btn { background:var(--card); border:1px solid var(--border); color:var(--text); padding:8px 16px; border-radius:6px; cursor:pointer; font-size:.85rem; }
+</style>
+</head>
+<body>
+
+<h1>A/B Kör Video Değerlendirmesi</h1>
+<p class="sub">Hangi video daha iyi? Kısa bir süre izleyip seçin. Hangi promptun hangisi olduğu gizlidir.</p>
+
+<div class="progress"><div class="progress-bar" id="pbar"></div></div>
+
+<div id="eval-view">
+  <div class="title-row">
+    <span id="pair-num"></span>
+    <h2 id="pair-title"></h2>
+  </div>
+  <div class="pair">
+    <div>
+      <video id="vidA" controls></video>
+      <div class="label">Video A</div>
+    </div>
+    <div>
+      <video id="vidB" controls></video>
+      <div class="label">Video B</div>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-A" id="btnA" onclick="sec('A')">A Daha İyi</button>
+    <button class="btn btn-B" id="btnB" onclick="sec('B')">B Daha İyi</button>
+  </div>
+  <div style="text-align:center;margin-top:10px">
+    <button class="skip" onclick="sec('esit')">Eşit / Fark yok</button>
+  </div>
+</div>
+
+<div id="results">
+  <div id="big-score-wrap"></div>
+  <button class="detail-toggle" onclick="toggleDetail()">▼ Detayları göster</button>
+  <div id="detail"></div>
+  <div style="margin-top:16px">
+    <button class="copy-btn" onclick="kopyala()">Sonuçları kopyala (JSON)</button>
+  </div>
+</div>
+
+<script>
+// Değerlendirme JSON dizisini buraya yapıştırın VEYA dosyayı yükleyin.
+// Beklenen format: ab_test_listesi.json + ab_gizli_eslesme.json birlikte.
+// Basit kullanım: out_prompt/ klasörünü bir local server'da çalıştırıp
+// video src'lerini otomatik çözdürün — ya da aşağıdaki ÇİFTLER dizisini doldurun.
+
+// ---- YAPILANDIRMA ----
+const CIKTI_DIZIN = "./out_prompt";   // videolar buradan okunur (local server gerekir)
+
+// Bu diziye ab_test_listesi.json + ab_gizli_eslesme.json birleştirilerek yazılabilir.
+// Otomatik doldurma için ab_kor_yukle.py çalıştırın ve üretilen satırı buraya yapıştırın.
+let CIFTLER = [];  // { id, baslik, A, B }  — A ve B src yolları
+
+// ---- YÜKLEME ----
+async function yukle() {
+  try {
+    const [liste, gizli] = await Promise.all([
+      fetch(`${CIKTI_DIZIN}/../promptlar/ab_test_listesi.json`).then(r=>r.json()),
+      fetch(`${CIKTI_DIZIN}/ab_gizli_eslesme.json`).then(r=>r.json()),
+    ]);
+    CIFTLER = liste.testler.map(t => ({
+      id: t.id,
+      baslik: t.baslik,
+      A: `${CIKTI_DIZIN}/${t.id}_A.mp4`,
+      B: `${CIKTI_DIZIN}/${t.id}_B.mp4`,
+      _A_etiket: gizli[t.id]?.A,
+      _B_etiket: gizli[t.id]?.B,
+    }));
+    // rastgele sırala
+    CIFTLER.sort(() => Math.random() - 0.5);
+    baslat();
+  } catch(e) {
+    document.querySelector('.sub').textContent =
+      'JSON dosyaları yüklenemedi. Sayfayı local server\'dan açın ya da CIFTLER dizisini doldurun.';
+    console.error(e);
+  }
+}
+
+let idx = 0, secimler = [];
+
+function baslat() {
+  goster(0);
+}
+
+function goster(i) {
+  if (i >= CIFTLER.length) { sonuc(); return; }
+  const c = CIFTLER[i];
+  document.getElementById('pair-num').textContent = `Çift ${i+1} / ${CIFTLER.length}`;
+  document.getElementById('pair-title').textContent = c.baslik;
+  const vA = document.getElementById('vidA');
+  const vB = document.getElementById('vidB');
+  vA.src = c.A; vA.load();
+  vB.src = c.B; vB.load();
+  vA.classList.remove('selected'); vB.classList.remove('selected');
+  document.getElementById('btnA').disabled = false;
+  document.getElementById('btnB').disabled = false;
+  document.getElementById('pbar').style.width = `${(i/CIFTLER.length)*100}%`;
+}
+
+function sec(tercih) {
+  const c = CIFTLER[idx];
+  secimler.push({ id: c.id, baslik: c.baslik, tercih, _A: c._A_etiket, _B: c._B_etiket });
+  if (tercih === 'A') document.getElementById('vidA').classList.add('selected');
+  if (tercih === 'B') document.getElementById('vidB').classList.add('selected');
+  document.getElementById('btnA').disabled = true;
+  document.getElementById('btnB').disabled = true;
+  idx++;
+  setTimeout(() => goster(idx), 600);
+}
+
+function sonuc() {
+  document.getElementById('eval-view').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('pbar').style.width = '100%';
+
+  let yeniKazan = 0, eskiKazan = 0, esit = 0;
+  const satirlar = [];
+  for (const s of secimler) {
+    let kazanan = '—';
+    if (s.tercih === 'esit') { esit++; kazanan = 'esit'; }
+    else {
+      const secilen = s.tercih === 'A' ? s._A : s._B;
+      if (secilen === 'yeni') { yeniKazan++; kazanan = 'yeni'; }
+      else if (secilen === 'eski') { eskiKazan++; kazanan = 'eski'; }
+      else { esit++; kazanan = 'esit'; }
+    }
+    satirlar.push({ id: s.id, baslik: s.baslik, tercih: s.tercih, kazanan });
+  }
+
+  const toplam = yeniKazan + eskiKazan;
+  const oran = toplam > 0 ? Math.round((yeniKazan / toplam) * 100) : 0;
+  const gecti = oran >= 70 && toplam >= 10;
+
+  const wrap = document.getElementById('big-score-wrap');
+  wrap.innerHTML = `
+    <div class="big-score ${gecti ? 'pass' : 'fail'}">${oran}%</div>
+    <div class="score-label">"Yeni" tercihi — ${yeniKazan}/${toplam} karar (${esit} eşit)</div>
+    <div style="text-align:center;margin-bottom:20px;font-size:1.1rem">
+      ${gecti ? '✅ Kalite kapısı geçildi (≥%70, ≥10 karar)' : '❌ Kalite kapısı geçilemedi'}
+    </div>`;
+
+  const det = document.getElementById('detail');
+  det.innerHTML = satirlar.map(s => `
+    <div class="result-row ${s.kazanan}">
+      <span>[${s.id}] ${s.baslik}</span>
+      <strong>${s.kazanan === 'yeni' ? '✓ yeni' : s.kazanan === 'eski' ? '✗ eski' : '= eşit'}</strong>
+    </div>`).join('');
+}
+
+function toggleDetail() {
+  const d = document.getElementById('detail');
+  d.style.display = d.style.display === 'none' ? 'block' : 'none';
+}
+
+function kopyala() {
+  const rapor = {
+    tarih: new Date().toISOString(),
+    toplam_karar: secimler.filter(s=>s.tercih!=='esit').length,
+    yeni_tercih_yuzdesi: (() => {
+      const k = secimler.filter(s=>s.tercih!=='esit');
+      const y = k.filter(s=>(s.tercih==='A'?s._A:s._B)==='yeni').length;
+      return k.length ? Math.round(y/k.length*100) : 0;
+    })(),
+    detay: secimler.map(s=>({ id:s.id, baslik:s.baslik, tercih:s.tercih,
+      kazanan:s.tercih==='esit'?'esit':(s.tercih==='A'?s._A:s._B) }))
+  };
+  navigator.clipboard.writeText(JSON.stringify(rapor, null, 2));
+  alert('JSON panoya kopyalandı.');
+}
+
+yukle();
+</script>
+</body>
+</html>
