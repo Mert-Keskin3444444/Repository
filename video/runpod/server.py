@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Wan2.1-T2V-14B warm model API server.
+Wan2.1-T2V-14B + LightX2V 4-step LoRA warm API server.
 Modeli bir kere yukler, GPU'da sicak tutar, her istekte sadece uretim yapar.
+~60 saniyede 480p 25-kare video (steps=4, LoRA distilled).
 """
 import gc
 import os
@@ -21,6 +22,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 MODEL_ID   = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
+LORA_PATH  = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 OUTPUT_DIR = "/root/outputs"
 HF_HOME    = "/workspace/hf"
 
@@ -34,10 +36,11 @@ WAN_NEGATIVE = (
 )
 
 PIPE = None
+USING_LORA = False
 
 
 def load_model():
-    global PIPE
+    global PIPE, USING_LORA
     os.environ["HF_HOME"] = HF_HOME
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
@@ -60,8 +63,21 @@ def load_model():
     pipe.scheduler = UniPCMultistepScheduler.from_config(
         pipe.scheduler.config, flow_shift=3.0
     )
+
+    # LightX2V 4-step distilled LoRA — 60 saniye uretim icin
+    if os.path.exists(LORA_PATH):
+        try:
+            pipe.load_lora_weights(LORA_PATH)
+            pipe.fuse_lora(lora_scale=1.0)
+            USING_LORA = True
+            print(f"[server] LightX2V LoRA yuklendi: {LORA_PATH}")
+        except Exception as e:
+            print(f"[server] LoRA yuklenemedi, devam: {e}")
+    else:
+        print(f"[server] LoRA bulunamadi ({LORA_PATH}), standart modelle devam")
+
     PIPE = pipe
-    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)")
+    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)  LoRA={USING_LORA}")
 
 
 @asynccontextmanager
@@ -79,18 +95,10 @@ class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
     resolution: str            = "480p"
-    frames:     int            = 0
-    steps:      int            = 0
-    guidance:   float          = 0.0
+    frames:     int            = 25   # ~60s hedef
+    steps:      int            = 4    # LightX2V distilled
+    guidance:   float          = 1.0  # distilled model: CFG yok
     seed:       int            = 42
-
-
-# Turbo defaults (~60 s generation time on A100):
-#   frames=25 (1.5 s video @ 16 fps), steps=4, guidance=1.0
-# Override via request body for higher quality: frames=81, steps=50, guidance=5.0
-DEFAULT_FRAMES   = 25
-DEFAULT_STEPS    = 4
-DEFAULT_GUIDANCE = 1.0
 
 
 @app.post("/generate")
@@ -100,15 +108,15 @@ async def generate(req: GenerateRequest):
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
     width, height = (1280, 720) if req.resolution == "720p" else (832, 480)
-    n_frames = req.frames or DEFAULT_FRAMES
-    n_frames  = ((n_frames - 1) // 4) * 4 + 1
-    steps    = req.steps    or DEFAULT_STEPS
-    guidance = req.guidance or DEFAULT_GUIDANCE
+    n_frames = req.frames
+    n_frames = ((n_frames - 1) // 4) * 4 + 1  # Wan constraint: 4k+1
+    steps    = req.steps
+    guidance = req.guidance
     negative = req.negative or WAN_NEGATIVE
     gen = torch.Generator("cpu").manual_seed(req.seed)
 
     t0 = time.time()
-    print(f"[generate] {width}x{height}  steps={steps}  frames={n_frames}")
+    print(f"[generate] {width}x{height}  steps={steps}  frames={n_frames}  guidance={guidance}")
     print(f"[generate] prompt: {req.prompt[:80]}")
 
     result = PIPE(
@@ -151,13 +159,11 @@ async def generate(req: GenerateRequest):
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
-
-    filename = os.path.basename(path)
     return FileResponse(
         path,
         media_type="video/mp4",
-        filename=filename,
-        headers={"X-Elapsed": str(round(elapsed, 2))},
+        filename=os.path.basename(path),
+        headers={"X-Elapsed": str(round(elapsed, 1))},
     )
 
 
@@ -171,10 +177,9 @@ async def get_video(filename: str):
 
 @app.get("/health")
 async def health():
-    ready = PIPE is not None
     return {
-        "status": "ready" if ready else "loading",
-        "model": "wan2.1",
+        "status": "ok",
+        "lora": USING_LORA,
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
     }
 
