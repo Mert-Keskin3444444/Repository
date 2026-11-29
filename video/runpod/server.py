@@ -4,8 +4,8 @@ Wan2.1 T2V warm API server.
 - 1.3B model cache'de varsa kullanir (hizli mod).
 - 14B fallback: 480x272, 17 kare, 4 adim.
 - duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip).
-- Her clip RIFE --fps 60 --cpu ile 60fps MP4 olarak islenir.
-  Coklu clipte RIFE arka planda CPU'da uretimle paralel calisir (~35% hiz kazanimi).
+- Coklu klip: RIFE --multi 2 (CPU, ~8s) sonra ffmpeg fps=60; GPU uretimle paralel calisir.
+  Tek klip: RIFE --fps 60 GPU (en hizli, ~15s).
 """
 import gc
 import math
@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Optional
 
+import numpy as np
 import torch
 import uvicorn
 from fastapi import FastAPI, HTTPException
@@ -36,7 +37,7 @@ HF_HOME      = "/workspace/hf"
 
 RIFE_SCRIPT = "/workspace/video/rife_interp.py"
 SRC_FPS     = 16
-MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
+MAX_FRAMES  = 81
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -102,6 +103,9 @@ def load_model():
     else:
         print("[server] LoRA bulunamadi, standart modelle devam")
 
+    # cudnn autotuner - ilk inference biraz yavas ama sonrakiler ~10% hizli
+    torch.backends.cudnn.benchmark = True
+
     PIPE         = pipe
     ACTIVE_MODEL = model_id
     print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s)  model={model_id}  LoRA={USING_LORA}")
@@ -111,7 +115,6 @@ def load_model():
 async def lifespan(app: FastAPI):
     load_model()
     yield
-    gc.collect()
     torch.cuda.empty_cache()
 
 
@@ -121,54 +124,68 @@ app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720
     resolution: str            = "small"
-    frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
-    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
+    frames:     int            = 17
+    duration:   float          = 0.0
     steps:      int            = 4
     guidance:   float          = 1.0
     seed:       int            = 42
 
 
-def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
-    """PIL/numpy karelerini 16fps MP4'e yazar."""
-    for i, fr in enumerate(frames_data):
-        if hasattr(fr, 'save'):
-            img = fr
-        else:
-            import numpy as _np
-            arr = _np.array(fr)
-            if arr.dtype != _np.uint8:
-                arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
-            img = Image.fromarray(arr)
-        img.save(os.path.join(tmpdir, f"{i:05d}.png"))
-    subprocess.run(
-        ["ffmpeg", "-y", "-framerate", str(SRC_FPS),
-         "-i", os.path.join(tmpdir, "%05d.png"),
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out],
-        check=True, capture_output=True
+def _frames_to_mp4_pipe(frames_data, path_out: str, width: int, height: int):
+    """PIL frame listesini rawvideo pipe ile 16fps MP4'e yazar (PNG aracisi yok)."""
+    ff = subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error",
+         "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{width}x{height}", "-r", str(SRC_FPS), "-i", "pipe:0",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+         "-preset", "fast", path_out],
+        stdin=subprocess.PIPE
     )
+    for fr in frames_data:
+        arr = np.array(fr)
+        if arr.dtype != np.uint8:
+            arr = (arr.clip(0, 1) * 255).astype(np.uint8)
+        ff.stdin.write(arr.tobytes())
+    ff.stdin.close()
+    ff.wait()
 
 
-def _rife_cpu(path_raw: str, path_60: str) -> bool:
-    """16fps MP4 -> 60fps ile RIFE (CPU modu, GPU uretimle ayni anda calisabilir)."""
+def _rife_cpu_multi2(path_raw: str, path_32: str) -> bool:
+    """16fps MP4 -> 32fps RIFE x2 (CPU tek gecis, ~8s)."""
     if not os.path.exists(RIFE_SCRIPT):
         return False
     try:
         subprocess.run(
             [sys.executable, RIFE_SCRIPT,
-             "--video", path_raw, "--fps", "60", "--cpu", "--out", path_60],
+             "--video", path_raw, "--multi", "2", "--cpu", "--out", path_32],
             check=True, capture_output=True
         )
         return True
     except subprocess.CalledProcessError as e:
-        stderr = (e.stderr or b"").decode()[:300]
-        print(f"[rife] Hata: {stderr}")
+        print(f"[rife] CPU hatasi: {(e.stderr or b'').decode()[:200]}")
         return False
 
 
-def _rife_gpu(path_raw: str, path_60: str) -> bool:
-    """16fps MP4 -> 60fps ile RIFE (GPU modu, tek klip icin hizli)."""
+def _to_60fps(path_in: str, path_out: str, duration: float = 0.0) -> bool:
+    """MP4'u ffmpeg ile 60fps'e donusturur (cok hizli, ~0.1s)."""
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", path_in,
+           "-vf", "fps=60",
+           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+           "-preset", "fast"]
+    if duration > 0:
+        cmd += ["-t", str(duration)]
+    cmd.append(path_out)
+    try:
+        subprocess.run(cmd, check=True, capture_output=True)
+        return True
+    except subprocess.CalledProcessError as e:
+        print(f"[fps] Hata: {(e.stderr or b'').decode()[:200]}")
+        return False
+
+
+def _rife_gpu_fps60(path_raw: str, path_60: str) -> bool:
+    """16fps MP4 -> 60fps ile RIFE (GPU modu, tek klip icin)."""
     if not os.path.exists(RIFE_SCRIPT):
         return False
     try:
@@ -179,8 +196,7 @@ def _rife_gpu(path_raw: str, path_60: str) -> bool:
         )
         return True
     except subprocess.CalledProcessError as e:
-        stderr = (e.stderr or b"").decode()[:300]
-        print(f"[rife] Hata: {stderr}")
+        print(f"[rife] GPU hatasi: {(e.stderr or b'').decode()[:200]}")
         return False
 
 
@@ -195,15 +211,14 @@ async def generate(req: GenerateRequest):
     elif req.resolution == "480p":
         width, height = 832, 480
     else:
-        width, height = 480, 272  # "small" veya varsayilan
+        width, height = 480, 272
 
     negative = req.negative or WAN_NEGATIVE
     steps    = req.steps
     guidance = req.guidance
 
-    # Kac clip uretilecek?
     if req.duration > 0:
-        secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
+        secs_per_clip = MAX_FRAMES / SRC_FPS
         n_clips       = math.ceil(req.duration / secs_per_clip)
         clip_frames   = MAX_FRAMES
     else:
@@ -217,13 +232,13 @@ async def generate(req: GenerateRequest):
     path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
     print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
-          f"n_clips={n_clips}  duration={req.duration}s")
+          f"n_clips={n_clips}  duration={req.duration}s  resolution={req.resolution}")
     print(f"[generate] prompt: {req.prompt[:80]}")
 
     intermediates = []
 
     if n_clips == 1:
-        # --- Tek klip: GPU RIFE (en hizli, paralellestirme gerekmiyor) ---
+        # Tek klip: GPU RIFE --fps 60 (en kaliteli)
         gen = torch.Generator("cpu").manual_seed(req.seed)
         result = PIPE(
             prompt=req.prompt, negative_prompt=negative,
@@ -232,7 +247,6 @@ async def generate(req: GenerateRequest):
         )
         frames_data = result.frames[0]
         del result
-        gc.collect()
         torch.cuda.empty_cache()
 
         pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c0")
@@ -240,22 +254,26 @@ async def generate(req: GenerateRequest):
         path_60  = pfx + "_60fps.mp4"
         intermediates.extend([path_raw, path_60])
 
-        tmpdir = tempfile.mkdtemp()
-        try:
-            _frames_to_mp4(frames_data, path_raw, tmpdir)
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
+        _frames_to_mp4_pipe(frames_data, path_raw, width, height)
 
-        if _rife_gpu(path_raw, path_60):
+        if _rife_gpu_fps60(path_raw, path_60):
             shutil.move(path_60, path)
         else:
-            shutil.move(path_raw, path)
-        intermediates.clear()  # path'e tasindi, sil
+            _to_60fps(path_raw, path)
+        intermediates.clear()
 
     else:
-        # --- Coklu klip: CPU RIFE klip N, GPU klip N+1 ile paralel ---
+        # Coklu klip: CPU RIFE --multi 2 (~8s) + ffmpeg fps=60 (~0.1s)
+        # Pipeline: CPU RIFE klip N, GPU klip N+1 ile paralel calisir.
         clip_60_paths = []
         rife_futures  = []
+
+        def _rife_and_fps60(path_raw: str, path_32: str, path_60: str):
+            ok = _rife_cpu_multi2(path_raw, path_32)
+            if ok:
+                _to_60fps(path_32, path_60)
+            else:
+                _to_60fps(path_raw, path_60)  # fallback: 16->60fps
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             for clip_idx in range(n_clips):
@@ -267,42 +285,36 @@ async def generate(req: GenerateRequest):
                 )
                 frames_data = result.frames[0]
                 del result
-                gc.collect()
                 torch.cuda.empty_cache()
 
                 pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
                 path_raw = pfx + "_raw16.mp4"
+                path_32  = pfx + "_rife32.mp4"
                 path_60  = pfx + "_60fps.mp4"
-                intermediates.append(path_raw)
+                intermediates.extend([path_raw, path_32])
 
-                tmpdir = tempfile.mkdtemp()
-                try:
-                    _frames_to_mp4(frames_data, path_raw, tmpdir)
-                finally:
-                    shutil.rmtree(tmpdir, ignore_errors=True)
+                _frames_to_mp4_pipe(frames_data, path_raw, width, height)
 
-                # CPU RIFE hemen basla; bir sonraki GPU uretimle paralel calisir
-                fut = pool.submit(_rife_cpu, path_raw, path_60)
-                rife_futures.append((fut, path_raw, path_60))
+                # CPU RIFE baslatildi; bir sonraki GPU uretimle paralel calisir
+                fut = pool.submit(_rife_and_fps60, path_raw, path_32, path_60)
+                rife_futures.append((fut, path_60))
                 print(f"[generate] Clip {clip_idx+1}/{n_clips} uretildi, RIFE CPU'da baslatildi")
 
-            # Tum RIFE isleri bitmesini bekle (son klip icin)
-            for fut, path_raw, path_60 in rife_futures:
-                ok = fut.result()
-                if ok:
-                    clip_60_paths.append(path_60)
-                else:
-                    shutil.move(path_raw, path_60)
-                    clip_60_paths.append(path_60)
+            # Tum RIFE isleri bitmesini bekle
+            for fut, path_60 in rife_futures:
+                fut.result()
+                clip_60_paths.append(path_60)
 
-        concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
+        concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt"
+        )
         with open(concat_txt, 'w') as f:
             for p in clip_60_paths:
                 f.write(f"file '{p}'\n")
         intermediates.append(concat_txt)
         intermediates.extend(clip_60_paths)
 
-        concat_cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt]
+        concat_cmd = ["ffmpeg", "-y", "-loglevel", "error",
+                      "-f", "concat", "-safe", "0", "-i", concat_txt]
         if req.duration > 0:
             concat_cmd += ["-t", str(req.duration)]
         concat_cmd += ["-c", "copy", "-movflags", "+faststart", path]
@@ -326,16 +338,16 @@ async def generate(req: GenerateRequest):
 
 @app.get("/video/{filename}")
 async def get_video(filename: str):
-    path = os.path.join(OUTPUT_DIR, filename)
-    if not os.path.exists(path):
+    p = os.path.join(OUTPUT_DIR, filename)
+    if not os.path.exists(p):
         raise HTTPException(404, "Dosya bulunamadi")
-    return FileResponse(path, media_type="video/mp4")
+    return FileResponse(p, media_type="video/mp4")
 
 
 @app.get("/health")
 async def health():
     return {
-        "status": "ok",
+        "status": "ok" if PIPE is not None else "loading",
         "model": ACTIVE_MODEL,
         "lora": USING_LORA,
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
