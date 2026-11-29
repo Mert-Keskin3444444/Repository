@@ -946,11 +946,12 @@ async def lipsync(
     # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
     if not os.path.exists(lipsync_script):
         raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
-    # BUG-14 FIX: checkpoint eksikse 503; kullanıcı boş hata görmez
-    _ckpt1 = os.path.join(os.path.dirname(lipsync_script), "checkpoints", "latentsync_unet.pt")
-    _ckpt2 = os.path.join(os.path.dirname(lipsync_script), "checkpoints", "whisper", "tiny.pt")
+    # BUG-14 FIX: checkpoint eksikse 503; yol PR #49 latentsync_kurulum.sh ile eşleşiyor
+    _LS_CKPT_DIR = "/workspace/apps/LatentSync/checkpoints"
+    _ckpt1 = os.path.join(_LS_CKPT_DIR, "latentsync_unet.pt")
+    _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
     if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
-        raise HTTPException(503, "LatentSync checkpoint eksik — model indirilmedi")
+        raise HTTPException(503, "LatentSync checkpoint eksik — bash /workspace/video/latentsync_kurulum.sh calistir")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
