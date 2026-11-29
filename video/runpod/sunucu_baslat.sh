@@ -27,8 +27,12 @@ fi
 
 # Gerekli paketleri kur (pod yeniden baslayin silinir)
 echo "[sunucu] Paketler kuruluyor..."
-# BUG-2 FIX: spandrel eksikti — hd60.py ESRGAN (upscale + 1080p) için gerekli
-pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft opencv-python-headless spandrel
+# BUG-2 FIX: spandrel — hd60.py ESRGAN icin
+# BUG-10 FIX: python-multipart eksikti — FastAPI Form/File "Form data requires python-multipart" hatasiyla
+#             sunucu acilista cokuyordu. imageio + imageio-ffmpeg (generate.py), Pillow (PIL) eklendi.
+pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft \
+    opencv-python-headless spandrel \
+    python-multipart Pillow imageio imageio-ffmpeg numpy
 
 # Guncel server.py'i GitHub'dan cek
 echo "[sunucu] server.py indiriliyor..."
@@ -68,7 +72,24 @@ echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"
 echo "[sunucu] Model yukleme ~3 dakika. Izlemek icin:"
 echo "         tail -f $LOG"
-echo "         curl http://localhost:$PORT/health"
+
+# Sunucunun gercekten ayaga kalktigini dogrula (maks 5 dakika bekle)
+echo "[sunucu] /health bekleniyor (maks 300s)..."
+for i in $(seq 1 60); do
+    sleep 5
+    STATUS=$(curl -sf "http://localhost:$PORT/health" 2>/dev/null || true)
+    if echo "$STATUS" | grep -q '"status"'; then
+        MODEL=$(echo "$STATUS" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('model','?'))" 2>/dev/null || echo "?")
+        echo "[sunucu] HAZIR  model=$MODEL  (${i}x5s gecti)"
+        break
+    fi
+    if [ $i -eq 60 ]; then
+        echo "[sunucu] HATA: 300 saniyede /health yanit vermedi. Son log satırlari:"
+        tail -20 "$LOG"
+        exit 1
+    fi
+done
+
 echo ""
 echo "[sunucu] *** OTO-BASLAT AYARI ***"
 echo "         RunPod pod ayarlarinda Container Start Command:"
