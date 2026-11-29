@@ -104,7 +104,7 @@ video{width:100%;border-radius:8px;max-height:400px}
 </head>
 <body>
 <div class="card">
-  <h1>🎬 Wan2.1 Video Üretici</h1>
+  <h1>🎥 Wan2.1 Video Üretici</h1>
   <div class="row">
     <label for="prompt">Prompt</label>
     <textarea id="prompt" placeholder="A fox running through a snowy forest..."></textarea>
@@ -116,7 +116,7 @@ video{width:100%;border-radius:8px;max-height:400px}
     </div>
   </div>
   <div class="row">
-    <label for="res">Çözünürлük</label>
+    <label for="res">Çözünurlük</label>
     <select id="res">
       <option value="480p">480p (hızlı)</option>
       <option value="720p">720p (yavaş)</option>
@@ -240,6 +240,88 @@ async def generate(req: GenerateRequest):
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
     return GenerateResponse(path=path, elapsed=elapsed)
+
+
+class ShortsRequest(BaseModel):
+    prompt:    str
+    negative:  Optional[str] = None
+    duration:  float         = 5.0   # saniye, max 60
+    steps:     int           = 0
+    guidance:  float         = 0.0
+    seed:      int           = 42
+
+
+class ShortsResponse(BaseModel):
+    path:     str
+    elapsed:  float
+    duration: float
+    fps:      int
+
+
+@app.post("/shorts", response_model=ShortsResponse)
+async def generate_shorts(req: ShortsRequest):
+    """
+    YouTube Shorts formatinda video uretir.
+    - 9:16 dikey (540x960)
+    - 60 fps cikti (ffmpeg minterpolate)
+    - Maksimum 60 saniye
+    """
+    global PIPE
+    if PIPE is None:
+        raise HTTPException(503, "Pipeline henuz hazir degil")
+
+    duration = min(max(req.duration, 1.0), 60.0)
+    width, height = 540, 960  # 9:16 dikey
+
+    # 16 fps icsel oran; model icin 4n+1 hizalama
+    n_frames = max(int(duration * 16), 17)
+    n_frames = ((n_frames - 1) // 4) * 4 + 1
+
+    steps    = req.steps    or 50
+    guidance = req.guidance or 5.0
+    negative = req.negative or WAN_NEGATIVE
+    gen = torch.Generator("cpu").manual_seed(req.seed)
+
+    t0 = time.time()
+    print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
+    print(f"[shorts] prompt: {req.prompt[:80]}")
+
+    result = PIPE(
+        prompt=req.prompt,
+        negative_prompt=negative,
+        height=height,
+        width=width,
+        num_frames=n_frames,
+        num_inference_steps=steps,
+        guidance_scale=guidance,
+        generator=gen,
+    )
+    frames = result.frames[0]
+
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid  = uuid.uuid4().hex[:8]
+    path = os.path.join(OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+    tmpdir = tempfile.mkdtemp()
+    try:
+        for i, fr in enumerate(frames):
+            img = Image.fromarray(fr) if not hasattr(fr, 'save') else fr
+            img.save(os.path.join(tmpdir, f"{i:05d}.png"))
+        # 16fps'ten 60fps'e interpolasyon
+        subprocess.run(
+            ["ffmpeg", "-y", "-framerate", "16",
+             "-i", os.path.join(tmpdir, "%05d.png"),
+             "-vf", "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path],
+            check=True, capture_output=True
+        )
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+    elapsed = time.time() - t0
+    actual_duration = (len(frames) - 1) / 16
+    print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
+    return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60)
 
 
 @app.get("/video/{filename}")
