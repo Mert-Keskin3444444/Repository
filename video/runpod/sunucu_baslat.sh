@@ -38,6 +38,11 @@ pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate pef
 echo "[sunucu] server.py indiriliyor..."
 curl -fsSL "$RAW_URL" -o "$SERVER_PY"
 
+# QC kapisi modulu
+QC_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/qc_kapisi.py"
+echo "[sunucu] qc_kapisi.py indiriliyor..."
+curl -fsSL "$QC_URL" -o "/workspace/video/qc_kapisi.py"
+
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
 export PYTHONPATH=/root:$PYTHONPATH
