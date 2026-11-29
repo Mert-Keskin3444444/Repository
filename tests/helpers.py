@@ -181,11 +181,11 @@ def extract_branch_refs(path: pathlib.Path) -> list[BranchRef]:
     refs: list[BranchRef] = []
     for lineno, line in enumerate(text.splitlines(), 1):
         # BRANCH="some-name"
-        for m in re.finditer(r'\bBRANCH\s*=\s*["\']([^"\']+)["\']', line):
+        for m in re.finditer(r'\bBRANCH\s*=\s*["\']([\.\-\w/]+)["\']', line):
             refs.append(BranchRef(m.group(1), lineno))
         # raw.githubusercontent.com/owner/repo/BRANCH/...
         for m in re.finditer(
-            r"raw\.githubusercontent\.com/[^/\s]+/[^/\s]+/([^/\s"']+)/", line
+            r"raw\.githubusercontent\.com/[^/\s]+/[^/\s]+/([^\s/]+)/", line
         ):
             branch = m.group(1)
             # commit SHA (40 hex) değil ise dal adı sayılır
