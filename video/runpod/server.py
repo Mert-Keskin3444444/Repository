@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import uuid
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -54,7 +55,7 @@ SEEDVR2_CLI   = "/workspace/video/ComfyUI-SeedVR2_VideoUpscaler/inference_cli.py
 SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
 SEEDVR2_VAE   = "/workspace/models/SEEDVR2/ema_vae_fp16.safetensors"
 
-# FIX: hardcode video root so prompt_gelistir import works when server.py is at /root/
+# hardcode video root so prompt_gelistir import works when server.py is at /root/
 _VIDEO_DIR = "/workspace/video"
 if _VIDEO_DIR not in sys.path:
     sys.path.insert(0, _VIDEO_DIR)
@@ -249,7 +250,7 @@ async function generate(){
     document.getElementById('vid').src=_prevUrl;
     document.getElementById('elapsed').textContent='Üretim süresi: '+elapsed+' sn';
     if(enhancedPrompt){
-      enhancedEl.textContent='✨ Kullanılan prompt: '+enhancedPrompt;
+      enhancedEl.textContent='✨ Kullanılan prompt: '+decodeURIComponent(enhancedPrompt);
       enhancedEl.style.display='block';
     }
     result.style.display='block';
@@ -484,7 +485,8 @@ async def generate(req: GenerateRequest):
 
     resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
     if enhanced_prompt:
-        resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+        # URL-encode to safely transmit non-ASCII (Turkish) chars in HTTP headers
+        resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:500])
 
     return FileResponse(
         path,
