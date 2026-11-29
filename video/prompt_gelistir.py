@@ -182,12 +182,18 @@ def _lipsync_mi(tr_kucuk):
 def _risk_uyanisi(tr_kucuk):
     """Wan'ın zayıf kaldığı durumları algıla; (risk_etiketi, öneri) listesi döndür."""
     uyarilar = []
+    goren_etiketler = set()
     for anahtar, etiket, oneri in KACIN_ANAHTARLAR:
-        if anahtar in tr_kucuk:
+        if etiket in goren_etiketler:
+            continue
+        # tek kelimeli anahtarlar için tam kelime eşleşmesi; çok kelimeli için alt dize
+        if " " in anahtar:
+            eslesti = anahtar in tr_kucuk
+        else:
+            eslesti = eslesir(" " + tr_kucuk + " ", "=" + anahtar)
+        if eslesti:
             uyarilar.append((etiket, oneri))
-    kalabalik_say = sum(1 for k in ["kalabalık", "herkes", "yüzlerce", "binlerce", "miting"] if k in tr_kucuk)
-    if kalabalik_say >= 2 and ("kalabalık", "crowds", "") not in [(a, b, "") for a, b, _ in KACIN_ANAHTARLAR]:
-        uyarilar.append(("large crowd", "Limit to 1-2 clear subjects; blur the background."))
+            goren_etiketler.add(etiket)
     return uyarilar
 
 
