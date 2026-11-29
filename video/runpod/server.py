@@ -8,6 +8,8 @@ Wan2.1 T2V warm API server.
 - GET /: karanlik temali web arayuzu
 - POST /tts: Chatterbox TTS ile WAV ses olusturur
 - POST /lipsync: LatentSync ile dudak senkronu MP4 olusturur
+- enhance=True: prompt_gelistir.py ile otomatik prompt zenginlestirme
+- resolution=1080p: Real-ESRGAN + RIFE ile 1080p 60fps upscale
 
 SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
   5s  (1 clip)  : 1.3B ~30s   |  14B ~3dk
@@ -42,6 +44,16 @@ LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safe
 OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
+
+_VIDEO_DIR = os.path.dirname(SCRIPT_DIR)
+if _VIDEO_DIR not in sys.path:
+    sys.path.insert(0, _VIDEO_DIR)
+try:
+    from prompt_gelistir import gelistir as _gelistir
+    _GELISTIR_OK = True
+except Exception as _e:
+    print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
+    _GELISTIR_OK = False
 
 RIFE_SCRIPT = os.path.join(SCRIPT_DIR, "rife_interp.py")
 SRC_FPS     = 16
@@ -152,6 +164,7 @@ button:disabled{background:#444;cursor:not-allowed}
 #result{margin-top:20px;text-align:center;display:none}
 video{width:100%;border-radius:8px;max-height:400px}
 .elapsed{margin-top:8px;font-size:.8rem;color:#666}
+.enhanced{margin-top:8px;font-size:.8rem;color:#9d8fff;text-align:left;word-break:break-word}
 </style>
 </head>
 <body>
@@ -159,7 +172,11 @@ video{width:100%;border-radius:8px;max-height:400px}
   <h1>🎥 Wan2.1 Video Üretici</h1>
   <div class="row">
     <label for="prompt">Prompt</label>
-    <textarea id="prompt" placeholder="A fox running through a snowy forest..."></textarea>
+    <textarea id="prompt" placeholder="Kısa Türkçe ya da İngilizce fikir... (örn: karda koşan tilki)"></textarea>
+  </div>
+  <div class="row" style="display:flex;align-items:center;gap:8px">
+    <input type="checkbox" id="enhance" checked style="accent-color:#7c6af7;width:16px;height:16px">
+    <label for="enhance" style="margin:0;color:#ccc;font-size:.85rem">✨ Promptu otomatik geliştir (Türkçe destekli)</label>
   </div>
   <div class="row">
     <label>Süre: <span id="dur-val">5</span> sn</label>
@@ -173,6 +190,7 @@ video{width:100%;border-radius:8px;max-height:400px}
       <option value="small">480x272 (en hızlı)</option>
       <option value="480p">480p (hızlı)</option>
       <option value="720p">720p (yavaş)</option>
+      <option value="1080p">1080p 60fps (en yavaş, ESRGAN+RIFE)</option>
     </select>
   </div>
   <button id="btn" onclick="generate()">Üret</button>
@@ -180,6 +198,7 @@ video{width:100%;border-radius:8px;max-height:400px}
   <div id="result">
     <video id="vid" controls></video>
     <div class="elapsed" id="elapsed"></div>
+    <div class="enhanced" id="enhanced" style="display:none"></div>
   </div>
 </div>
 <script>
@@ -192,25 +211,34 @@ async function generate(){
   if(!prompt){alert('Prompt giriniz');return;}
   const duration=parseInt(document.getElementById('duration').value);
   const resolution=document.getElementById('res').value;
+  const enhance=document.getElementById('enhance').checked;
   const btn=document.getElementById('btn');
   const status=document.getElementById('status');
   const result=document.getElementById('result');
+  const enhancedEl=document.getElementById('enhanced');
   btn.disabled=true;
   result.style.display='none';
-  status.textContent='Video üretiliyor... (bu birkaç dakika sürebilir)';
+  enhancedEl.style.display='none';
+  const msg=resolution==='1080p'?'Video üretiliyor... (1080p 60fps pipeline: bu birkaç dakika sürebilir)':'Video üretiliyor... (bu birkaç dakika sürebilir)';
+  status.textContent=msg;
   try{
     const resp=await fetch('/generate',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({prompt,resolution,duration,seed:Math.floor(Math.random()*99999)})
+      body:JSON.stringify({prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)})
     });
     if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
     const elapsed=resp.headers.get('X-Elapsed')||'?';
+    const enhancedPrompt=resp.headers.get('X-Enhanced-Prompt')||'';
     const blob=await resp.blob();
     if(_prevUrl) URL.revokeObjectURL(_prevUrl);
     _prevUrl=URL.createObjectURL(blob);
     document.getElementById('vid').src=_prevUrl;
     document.getElementById('elapsed').textContent='Üretim süresi: '+elapsed+' sn';
+    if(enhancedPrompt){
+      enhancedEl.textContent='✨ Kullanılan prompt: '+enhancedPrompt;
+      enhancedEl.style.display='block';
+    }
     result.style.display='block';
     status.textContent='Hazır!';
   }catch(e){
@@ -232,13 +260,14 @@ async def index():
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720
+    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720, "1080p"=832x480+upscale
     resolution: str            = "small"
     frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
     duration:   float          = 5.0  # saniye: >5 ise coklu clip uretilir (maks 30)
     steps:      int            = 4
     guidance:   float          = 1.0
     seed:       int            = 42
+    enhance:    bool           = True  # prompt_gelistir ile otomatik zenginlestir
 
 
 def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
@@ -315,7 +344,8 @@ async def generate(req: GenerateRequest):
 
     if req.resolution == "720p":
         width, height = 1280, 720
-    elif req.resolution == "480p":
+    elif req.resolution in ("480p", "1080p"):
+        # 1080p baz uretimi 480p'de yapar, sonra hd60.py ile upscale eder
         width, height = 832, 480
     else:
         width, height = 480, 272  # "small" veya varsayilan
@@ -326,6 +356,19 @@ async def generate(req: GenerateRequest):
     negative = req.negative or WAN_NEGATIVE
     steps    = req.steps
     guidance = req.guidance
+
+    # Otomatik prompt zenginlestirme
+    final_prompt    = req.prompt
+    enhanced_prompt = None
+    if req.enhance and _GELISTIR_OK:
+        try:
+            dikey = height > width
+            sonuc = _gelistir(req.prompt, dikey=dikey, llm=False)
+            final_prompt    = sonuc["prompt"]
+            enhanced_prompt = final_prompt
+            print(f"[generate] prompt gelistirildi ({sonuc['yontem']}): {final_prompt[:80]}")
+        except Exception as _ge:
+            print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
 
     if req.duration > 0:
         secs_per_clip = MAX_FRAMES / SRC_FPS
@@ -342,8 +385,8 @@ async def generate(req: GenerateRequest):
     path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
     print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
-          f"n_clips={n_clips}  duration={req.duration}s")
-    print(f"[generate] prompt: {req.prompt[:80]}")
+          f"n_clips={n_clips}  duration={req.duration}s  resolution={req.resolution}")
+    print(f"[generate] prompt: {final_prompt[:80]}")
 
     clip_60_paths = []
     intermediates = []
@@ -352,7 +395,7 @@ async def generate(req: GenerateRequest):
     for clip_idx in range(n_clips):
         gen = torch.Generator("cpu").manual_seed(next_seed)
         result = PIPE(
-            prompt=req.prompt,
+            prompt=final_prompt,
             negative_prompt=negative,
             height=height, width=width,
             num_frames=clip_frames,
@@ -415,13 +458,29 @@ async def generate(req: GenerateRequest):
         except FileNotFoundError:
             pass
 
+    # 1080p: Real-ESRGAN upscale + RIFE 60fps
+    if req.resolution == "1080p":
+        hd60_script = os.path.join(SCRIPT_DIR, "hd60.py")
+        hd60_out    = path.replace(".mp4", "_1080p60.mp4")
+        print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
+        subprocess.run(
+            [sys.executable, hd60_script, "--video", path, "--out", hd60_out],
+            check=True
+        )
+        path = hd60_out
+
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
+
+    resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
+    if enhanced_prompt:
+        resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+
     return FileResponse(
         path,
         media_type="video/mp4",
         filename=os.path.basename(path),
-        headers={"X-Elapsed": str(round(elapsed, 1))},
+        headers=resp_headers,
     )
 
 
