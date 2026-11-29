@@ -233,10 +233,16 @@ def _ffmpeg_efekt(giris: str, cikti: str, efekt: str):
 
 def efekt_uygula(yol: str, efektler: list) -> str:
     """Verilen efektleri sırayla uygular, her adımda dosyayı günceller."""
+    ilk = yol
     for efekt in efektler:
         gecici = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
         sonuc = _ffmpeg_efekt(yol, gecici, efekt)
         if sonuc == gecici:
+            if yol != ilk:
+                try:
+                    os.unlink(yol)
+                except OSError:
+                    pass
             yol = gecici
     return yol
 
@@ -466,6 +472,11 @@ def duyguyu_uret(metin: str, duygu: str = "normal", ref: str | None = None,
 
     os.makedirs(os.path.dirname(cikti) or ".", exist_ok=True)
     os.replace(sonuc, cikti)
+    if sonuc != gecici:
+        try:
+            os.unlink(gecici)
+        except FileNotFoundError:
+            pass
     print(f"[✓] Duygu={duygu!r}  motor={secilen_motor}  ({time.time()-t0:.0f} sn)  →  {cikti}")
     return cikti
 
