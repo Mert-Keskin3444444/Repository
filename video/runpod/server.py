@@ -6,6 +6,8 @@ Wan2.1 T2V warm API server.
 - duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip).
 - Her clip RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 olarak islenir.
 - GET /: karanlik temali web arayuzu
+- POST /tts: Chatterbox TTS ile WAV ses olusturur
+- POST /lipsync: LatentSync ile dudak senkronu MP4 olusturur
 
 SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
   5s  (1 clip)  : 1.3B ~30s   |  14B ~3dk
@@ -28,7 +30,7 @@ from typing import Optional
 
 import torch
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from PIL import Image
 from pydantic import BaseModel
@@ -39,8 +41,9 @@ LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safet
 LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"
 OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
+SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 
-RIFE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
+RIFE_SCRIPT = os.path.join(SCRIPT_DIR, "rife_interp.py")
 SRC_FPS     = 16
 MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
 
@@ -428,6 +431,91 @@ async def get_video(filename: str):
     if not os.path.exists(path):
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="video/mp4")
+
+
+@app.get("/audio/{filename}")
+async def get_audio(filename: str):
+    path = os.path.join(OUTPUT_DIR, filename)
+    if not os.path.exists(path):
+        raise HTTPException(404, "Dosya bulunamadi")
+    return FileResponse(path, media_type="audio/wav")
+
+
+class TTSRequest(BaseModel):
+    text:         str
+    lang:         str   = "tr"
+    exaggeration: float = 0.5
+    cfg:          float = 0.5
+
+
+class TTSResponse(BaseModel):
+    path:    str
+    elapsed: float
+
+
+@app.post("/tts", response_model=TTSResponse)
+async def tts(req: TTSRequest):
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid      = uuid.uuid4().hex[:8]
+    out_path = os.path.join(OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
+    tts_script = os.path.join(SCRIPT_DIR, "tts.py")
+    t0 = time.time()
+    print(f"[tts] metin: {req.text[:60]}  lang={req.lang}")
+    result = subprocess.run(
+        [
+            "python3", tts_script,
+            "--text", req.text,
+            "--out",  out_path,
+            "--lang", req.lang,
+            "--exaggeration", str(req.exaggeration),
+            "--cfg", str(req.cfg),
+        ],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        print(f"[tts] hata: {result.stderr[-500:]}")
+        raise HTTPException(500, f"TTS hatasi: {result.stderr[-300:]}")
+    elapsed = time.time() - t0
+    print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)")
+    return TTSResponse(path=out_path, elapsed=elapsed)
+
+
+class LipsyncResponse(BaseModel):
+    path:    str
+    elapsed: float
+
+
+@app.post("/lipsync", response_model=LipsyncResponse)
+async def lipsync(
+    video: UploadFile = File(...),
+    audio: UploadFile = File(...),
+):
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    uid = uuid.uuid4().hex[:8]
+    ts  = time.strftime('%Y%m%d_%H%M%S')
+
+    video_path = os.path.join(OUTPUT_DIR, f"ls_in_v_{ts}_{uid}.mp4")
+    audio_path = os.path.join(OUTPUT_DIR, f"ls_in_a_{ts}_{uid}.wav")
+    out_path   = os.path.join(OUTPUT_DIR, f"lipsync_{ts}_{uid}.mp4")
+
+    with open(video_path, "wb") as f:
+        f.write(await video.read())
+    with open(audio_path, "wb") as f:
+        f.write(await audio.read())
+
+    lipsync_script = os.path.join(SCRIPT_DIR, "lipsync.sh")
+    t0 = time.time()
+    print(f"[lipsync] video={video_path}  audio={audio_path}")
+    result = subprocess.run(
+        ["bash", lipsync_script, video_path, audio_path, out_path],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        print(f"[lipsync] hata: {result.stderr[-500:]}")
+        raise HTTPException(500, f"Lipsync hatasi: {result.stderr[-300:]}")
+    elapsed = time.time() - t0
+    print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
+    return LipsyncResponse(path=out_path, elapsed=elapsed)
 
 
 @app.get("/health")
