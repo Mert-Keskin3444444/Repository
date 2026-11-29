@@ -15,7 +15,10 @@ curl -fsSL "${BASE}/sunucu_baslat.sh" -o "$SCRIPT"
 chmod +x "$SCRIPT"
 
 echo "[on_start] Sunucu baslatiliyor..."
-bash "$SCRIPT"
+# sunucu_baslat.sh /health 300 sn icinde gelmezse exit 1 verir (ilk 14B yuklemesi daha uzun surebilir).
+# set -e burada betigi oldurup "exec sleep infinity"ye ulastirmazsa konteyner surekli yeniden baslar
+# (yukleme hic bitmez). Hata loglanir, konteyner canli kalir, sunucu arka planda yuklemeye devam eder.
+bash "$SCRIPT" || echo "[on_start] UYARI: sunucu_baslat.sh hata verdi (kod $?), log: /tmp/server.log"
 
 # Container main process'i canli tut, yoksa RunPod surekli yeniden baslatir
 exec sleep infinity

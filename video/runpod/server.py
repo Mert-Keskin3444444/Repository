@@ -47,13 +47,13 @@ LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safe
 OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
+TTS_PYTHON   = "/workspace/envs/tts/bin/python"
 
 # BUG-11 FIX: pod'da betikler /workspace/video/runpod/ altinda; /upscale ve /tts burada
 RUNPOD_DIR    = "/workspace/video/runpod"
 HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI   = "/workspace/apps/SeedVR2/inference_cli.py"
-SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
-SEEDVR2_VAE   = "/workspace/models/SEEDVR2/ema_vae_fp16.safetensors"
+SEEDVR2_MODEL_DIR = "/workspace/models/SEEDVR2"  # hd60.py VARSAYILAN dosyasından DiT modelini seçer
 
 # FIX: hardcode video root so prompt_gelistir import works when server.py is at /root/
 _VIDEO_DIR = "/workspace/video"
@@ -277,7 +277,8 @@ async function generate(){
     });
     if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
     const elapsed=resp.headers.get('X-Elapsed')||'?';
-    const enhancedPrompt=resp.headers.get('X-Enhanced-Prompt')||'';
+    let enhancedPrompt=resp.headers.get('X-Enhanced-Prompt')||'';
+    try{enhancedPrompt=decodeURIComponent(enhancedPrompt);}catch(_){}  // sunucu URL-encode ediyor (Latin-1 başlık)
     const blob=await resp.blob();
     if(_prevUrl) URL.revokeObjectURL(_prevUrl);
     _prevUrl=URL.createObjectURL(blob);
@@ -362,7 +363,7 @@ def _concat_and_postprocess_worker(
     clip_60_paths: list, intermediates: list,
     path: str, duration: float, ts: str, uid: str, resolution: str,
 ):
-    """Concat + isteğe bağlı 1080p upscale. Thread'de çalışır."""
+    """Concat (GPU kullanmaz). Thread'de çalışır. 1080p büyütme ayrı: _hd60_worker (GPU kilidi içinde)."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
         # BUG-3 FIX: tek clip'te de ara dosyaları temizle
@@ -393,20 +394,27 @@ def _concat_and_postprocess_worker(
                 os.remove(p)
             except FileNotFoundError:
                 pass
-    # 1080p upscale (CPU ağırlıklı; GPU kilidi dışında olabilir)
-    if resolution == "1080p":
-        hd60_out = path.replace(".mp4", "_1080p60.mp4")
-        print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
-        try:
-            subprocess.run(
-                [sys.executable, HD60_PY, "--video", path, "--out", hd60_out],
-                check=True, capture_output=True
-            )
-        except subprocess.CalledProcessError as e:
-            stderr = (e.stderr or b"").decode(errors="replace")[-500:]
-            raise RuntimeError(f"1080p upscale hatasi: {stderr}")
-        return hd60_out
     return path
+
+
+def _hd60_worker(path: str) -> str:
+    """1080p 60fps büyütme (Real-ESRGAN + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı."""
+    hd60_out = path.replace(".mp4", "_1080p60.mp4")
+    print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
+    try:
+        subprocess.run(
+            [sys.executable, HD60_PY, "--video", path, "--out", hd60_out],
+            check=True, capture_output=True
+        )
+    except subprocess.CalledProcessError as e:
+        stderr = (e.stderr or b"").decode(errors="replace")[-500:]
+        raise RuntimeError(f"1080p upscale hatasi: {stderr}")
+    # 480p ara çıktıyı sil (her 1080p isteğinde disk sızıntısı oluyordu)
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    return hd60_out
 
 
 def _shorts_inference_worker(
@@ -459,40 +467,30 @@ def _shorts_encode_worker(frames, path: str):
 
 
 def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
-    """SeedVR2 veya ESRGAN upscale. Thread'de çalışır."""
+    """SeedVR2 veya ESRGAN upscale. Thread'de çalışır.
+    SeedVR2, hd60.py üzerinden çağrılır: inference_cli.py'nin gerçek argümanları (konumsal video, --model_dir,
+    --dit_model ...) orada doğru; eski doğrudan çağrı (--input/--model_path/--upscale) her seferinde hata verip
+    sessizce ESRGAN'a düşüyordu. hd60.py SeedVR2 OOM olursa kendisi ESRGAN'a düşer ve UPSCALER= satırı basar."""
+    cmd = [sys.executable, HD60_PY, "--video", input_path, "--out", output_path,
+           "--upscaler", "seedvr2" if seedvr2_ready else "esrgan"]
+    print(f"[upscale] hd60.py ({cmd[-1]}) ile buyutuluyor: {input_path}")
+    try:
+        r = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"Upscale hatasi: {(exc.stderr or '')[-500:]}")
     upscaler = "esrgan"
-    if seedvr2_ready:
-        try:
-            print(f"[upscale] SeedVR2 ile buyutuluyor: {input_path}")
-            subprocess.run(
-                [sys.executable, SEEDVR2_CLI,
-                 "--input", input_path, "--output", output_path,
-                 "--model_path", SEEDVR2_MODEL, "--vae_path", SEEDVR2_VAE,
-                 "--upscale", "2"],
-                check=True, capture_output=True
-            )
-            upscaler = "seedvr2"
-        except subprocess.CalledProcessError as exc:
-            stderr = (exc.stderr or b"").decode(errors="replace")[-400:]
-            print(f"[upscale] SeedVR2 hatasi, Real-ESRGAN'a dusüluyor: {stderr}")
-
-    if upscaler == "esrgan":
-        print(f"[upscale] Real-ESRGAN (hd60.py) ile buyutuluyor: {input_path}")
-        try:
-            subprocess.run(
-                [sys.executable, HD60_PY, "--video", input_path, "--out", output_path],
-                check=True, capture_output=True
-            )
-        except subprocess.CalledProcessError as exc:
-            stderr = (exc.stderr or b"").decode(errors="replace")[-500:]
-            raise RuntimeError(f"Upscale hatasi: {stderr}")
+    for line in (r.stdout or "").splitlines():
+        if line.startswith("UPSCALER="):
+            upscaler = line.split("=", 1)[1].strip()
     return upscaler
 
 
 def _tts_worker(text: str, out_path: str, lang: str, exaggeration: float, cfg: float, tts_script: str):
     """TTS subprocess. Thread'de çalışır."""
+    # Chatterbox yalnızca /workspace/envs/tts ortamında kurulu; sunucunun python'unda yok
+    exe = TTS_PYTHON if os.path.exists(TTS_PYTHON) else sys.executable
     result = subprocess.run(
-        [sys.executable, tts_script,
+        [exe, tts_script,
          "--text", text, "--out", out_path,
          "--lang", lang,
          "--exaggeration", str(exaggeration),
@@ -689,12 +687,16 @@ async def generate(req: GenerateRequest):
                 steps, guidance, req.seed, ts, uid,
             )
 
-        # Concat + 1080p upscale (GPU kilidi dışında, ama yine thread'de)
+        # Concat GPU kullanmaz: kilit dışında, thread'de
         try:
             path = await _in_thread(
                 _concat_and_postprocess_worker,
                 clip_60_paths, intermediates, path, req.duration, ts, uid, req.resolution,
             )
+            # 1080p: ESRGAN + RIFE GPU kullanır -> kilit İÇİNDE (aksi halde sıradaki üretimle VRAM çakışır)
+            if req.resolution == "1080p":
+                async with _GPU_LOCK:
+                    path = await _in_thread(_hd60_worker, path)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
@@ -780,8 +782,9 @@ async def generate_shorts(req: ShortsRequest):
         # limit aşılınca CUDA assertion/OOM oluşur
         n_frames = min(n_frames, MAX_FRAMES)
 
-        steps    = req.steps    or 50
-        guidance = req.guidance or 5.0
+        # LightX2V 4 adım LoRA birleştirildiyse 50 adım / CFG 5 hem ~12x yavaş hem görüntüyü yakar
+        steps    = req.steps    or (4 if USING_LORA else 50)
+        guidance = req.guidance or (1.0 if USING_LORA else 5.0)
         negative = req.negative or WAN_NEGATIVE
 
         t0 = time.time()
@@ -855,11 +858,7 @@ async def upscale(video: UploadFile = File(...)):
             f.write(content)
 
         t0 = time.time()
-        seedvr2_ready = (
-            os.path.exists(SEEDVR2_CLI)
-            and os.path.exists(SEEDVR2_MODEL)
-            and os.path.exists(SEEDVR2_VAE)
-        )
+        seedvr2_ready = os.path.exists(SEEDVR2_CLI) and os.path.isdir(SEEDVR2_MODEL_DIR)
 
         # FIX: GPU kilidi + thread — upscale GPU kullanır; event loop serbest kalır
         try:
@@ -953,6 +952,17 @@ async def lipsync(
     if len(audio_content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"Ses dosyası boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sınırını aşıyor")
 
+    # Kurulum kontrolleri yüklenen dosyalar diske YAZILMADAN önce: aksi halde 503'te girdiler sızıyordu
+    lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
+    # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
+    if not os.path.exists(lipsync_script):
+        raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
+    # BUG-14 FIX: checkpoint eksikse 503; yol PR #49 latentsync_kurulum.sh ile eşleşiyor
+    _LS_CKPT_DIR = "/workspace/apps/LatentSync/checkpoints"
+    _ckpt1 = os.path.join(_LS_CKPT_DIR, "latentsync_unet.pt")
+    _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
+    if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
+        raise HTTPException(503, "LatentSync checkpoint eksik — bash /workspace/video/latentsync_kurulum.sh calistir")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid = uuid.uuid4().hex[:8]
     ts  = time.strftime('%Y%m%d_%H%M%S')
@@ -966,16 +976,6 @@ async def lipsync(
     with open(audio_path, "wb") as f:
         f.write(audio_content)
 
-    lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
-    # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
-    if not os.path.exists(lipsync_script):
-        raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
-    # BUG-14 FIX: checkpoint eksikse 503; yol PR #49 latentsync_kurulum.sh ile eşleşiyor
-    _LS_CKPT_DIR = "/workspace/apps/LatentSync/checkpoints"
-    _ckpt1 = os.path.join(_LS_CKPT_DIR, "latentsync_unet.pt")
-    _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
-    if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
-        raise HTTPException(503, "LatentSync checkpoint eksik — bash /workspace/video/latentsync_kurulum.sh calistir")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
