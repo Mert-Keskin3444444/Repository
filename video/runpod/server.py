@@ -85,12 +85,7 @@ class GenerateRequest(BaseModel):
     seed:       int            = 42
 
 
-class GenerateResponse(BaseModel):
-    path:    str
-    elapsed: float
-
-
-@app.post("/generate", response_model=GenerateResponse)
+@app.post("/generate")
 async def generate(req: GenerateRequest):
     global PIPE
     if PIPE is None:
@@ -148,7 +143,12 @@ async def generate(req: GenerateRequest):
 
     elapsed = time.time() - t0
     print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
-    return GenerateResponse(path=path, elapsed=elapsed)
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        filename=os.path.basename(path),
+        headers={"X-Elapsed": str(round(elapsed, 1))},
+    )
 
 
 @app.get("/video/{filename}")
