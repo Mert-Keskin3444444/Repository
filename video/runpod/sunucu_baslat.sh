@@ -3,7 +3,7 @@
 # Pod her yeniden basladiginda bu script yeterli — pip kurar, kodu ceker, sunucuyu acar.
 #
 # Kullanim:
-#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/claude/project-thread-gu5zbw/video/runpod/sunucu_baslat.sh")
+#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/sunucu_baslat.sh")
 # veya /workspace'e kopyalandiysa:
 #   bash /workspace/video/runpod/sunucu_baslat.sh
 #
@@ -37,6 +37,30 @@ curl -fsSL "$RAW_URL" -o "$SERVER_PY"
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
 export PYTHONPATH=/root:$PYTHONPATH
+
+# BUG-8 FIX: Paralel pod acilistaki /workspace/hf yarisini onle.
+# Modeller cachede varsa Python atlayacak (salt okunur, guvenli).
+# Yoksa: flock ile tek pod indiriyor, digerleri bekliyor (maks 10 dk).
+mkdir -p "$HF_HOME"
+(
+  flock -x -w 600 9
+  python3 -c "
+import os, sys
+os.environ['HF_HOME'] = '/workspace/hf'
+m1b3 = '/workspace/hf/models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers'
+m14b = '/workspace/hf/models--Wan-AI--Wan2.1-T2V-14B-Diffusers'
+if os.path.isdir(m1b3) or os.path.isdir(m14b):
+    print('[sunucu] Model cache tamam, on indirme atlanıyor.')
+    sys.exit(0)
+try:
+    from huggingface_hub import snapshot_download
+    print('[sunucu] 1.3B modeli ilk kez indiriliyor (lock altinda)...')
+    snapshot_download('Wan-AI/Wan2.1-T2V-1.3B-Diffusers')
+    print('[sunucu] Indirme tamamlandi.')
+except Exception as e:
+    print(f'[sunucu] On indirme basarisiz (sunucu yine baslar): {e}', file=sys.stderr)
+" 2>&1
+) 9>"$HF_HOME/.download.lock"
 
 nohup /usr/local/bin/python3 "$SERVER_PY" > "$LOG" 2>&1 &
 
