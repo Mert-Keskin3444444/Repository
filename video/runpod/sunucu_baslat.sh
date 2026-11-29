@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Wan2.1 API sunucusunu baslatir.
 # Pod her yeniden basladiginda bu script yeterli.
-# venv /workspace/envs/video/ varsa pip kurmaz (~2 dk tasarruf).
 #
 # Kullanim:
-#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/sunucu_baslat.sh")
-# veya /workspace'e kopyalandiysa:
 #   bash /workspace/video/runpod/sunucu_baslat.sh
+# veya tek satirda:
+#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/sunucu_baslat.sh")
 #
 # OTO-BASLAT (bir kez ayarla, her pod acilisinda calisssin):
 #   RunPod pod ayarlarinda "Container Start Command" alani:
@@ -19,10 +18,8 @@ PID_FILE=/tmp/server.pid
 PORT=7860
 SERVER_PY=/root/server.py
 RAW_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/server.py"
-VENV_PY=/workspace/envs/video/bin/python
-
+LOCAL_SRV=/workspace/video/runpod/server.py
 T_BASLANGIC=$(date +%s%3N)
-echo "[sunucu] $(date -u +%FT%TZ) baslatiliyor..."
 
 # Zaten calisiyor mu?
 if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
@@ -30,48 +27,53 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
     exit 0
 fi
 
-# --- Paket kontrolu ---
-# /workspace venv varsa pip atlanir (~2 dk tasarruf).
-# venv yoksa (kurulum.sh hic calistirilmadiysa) yedek pip calisiyor.
+# --- Python yolu belirle ---
+VENV_PY=/workspace/envs/video/bin/python
+
 if [ -x "$VENV_PY" ]; then
+    echo "[sunucu] Kalici venv bulundu: $VENV_PY"
+    # Sunucu bagimliliklari venv'de var mi? (venv --system-site-packages ama sistem pip durabilir)
+    if ! "$VENV_PY" -c "import fastapi, uvicorn, multipart" 2>/dev/null; then
+        echo "[sunucu] Venv'de sunucu paketleri eksik, kuruluyor..."
+        "$VENV_PY" -m pip install -q fastapi "uvicorn[standard]" python-multipart
+    fi
     PYTHON="$VENV_PY"
-    T_PKG=$(date +%s%3N)
-    echo "[sunucu] venv hazir: $PYTHON  (pip atlanıyor, tasarruf ~2 dk)"
+    echo "[sunucu] venv hazir, pip atlanıyor  ($(( $(date +%s%3N) - T_BASLANGIC )) ms)"
 else
-    echo "[UYARI] /workspace/envs/video/ bulunamadi — kurulum.sh hic calistirilmadi mi?"
-    echo "[sunucu] Yedek: pip ile paket kurulumu (uzun surebilir)..."
-    pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft opencv-python-headless
+    echo "[UYARI] /workspace/envs/video/ bulunamadi — pip ile kuruluyor (~2 dk)"
+    pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate \
+        peft opencv-python-headless spandrel python-multipart \
+        Pillow imageio imageio-ffmpeg numpy
     PYTHON=/usr/local/bin/python3
-    T_PKG=$(date +%s%3N)
-    echo "[sunucu] pip bitti: $((T_PKG - T_BASLANGIC)) ms"
+    echo "[sunucu] pip kurulum bitti  ($(( $(date +%s%3N) - T_BASLANGIC )) ms)"
 fi
 
-# --- server.py hazirla ---
-# Volume'da guncel server.py varsa kopyala (~10x hizli); yoksa GitHub'dan indir.
-LOCAL_SRV=/workspace/video/runpod/server.py
-if [ -f "$LOCAL_SRV" ]; then
+# --- server.py al: once GitHub main'i dene, ag hatasi varsa volume kopyasina dus ---
+T_CURL=$(date +%s%3N)
+echo "[sunucu] server.py indiriliyor..."
+if curl -fsSL --max-time 30 "$RAW_URL" -o "$SERVER_PY" 2>/dev/null; then
+    echo "[sunucu] server.py guncellendi (GitHub main)  ($(( $(date +%s%3N) - T_CURL )) ms)"
+elif [ -f "$LOCAL_SRV" ]; then
     cp "$LOCAL_SRV" "$SERVER_PY"
-    echo "[sunucu] server.py volume'dan kopyalandi"
+    echo "[UYARI] GitHub erisilemedi, volume kopyasi kullanildi: $LOCAL_SRV"
 else
-    echo "[sunucu] server.py indiriliyor (main)..."
-    curl -fsSL "$RAW_URL" -o "$SERVER_PY"
+    echo "[HATA] server.py alinamadi: ag hatasi ve volume kopyasi da yok ($LOCAL_SRV)"
+    exit 1
 fi
 
-T_SRV=$(date +%s%3N)
-echo "[sunucu] On adimlar: $((T_SRV - T_BASLANGIC)) ms"
-
-# --- Baslatma ---
+# --- Ortam degiskenleri ---
 export HF_HOME=/workspace/hf
 export PYTHONPATH=/root:$PYTHONPATH
-# mmap ile yukleme icin fiziksel adres araligini genislet
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
+echo "[sunucu] On adimlar toplam: $(( $(date +%s%3N) - T_BASLANGIC )) ms"
 echo "[sunucu] Baslatiliyor -> log: $LOG"
+
 nohup "$PYTHON" "$SERVER_PY" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"
-echo "[sunucu] On adimlar: $((T_SRV - T_BASLANGIC)) ms  model yukleme ~2-3 dk  izle:"
+echo "[sunucu] Model yukleme ~1-2 dk. Izlemek icin:"
 echo "         tail -f $LOG"
 echo "         curl http://localhost:$PORT/health"
 echo ""

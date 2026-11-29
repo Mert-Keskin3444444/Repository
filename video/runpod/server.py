@@ -120,30 +120,34 @@ def load_model():
         lora_path = LORA_14B if os.path.exists(LORA_14B) else None
         print("[server] 1.3B cache'de yok, 14B kullaniliyor")
 
+    # local_files_only: sadece model onbellekte kesin varsa kullan; yoksa indirilsin
+    _cached = _hf_model_cached(model_id)
+    _lfo = {"local_files_only": True} if _cached else {}
+    if _lfo:
+        print("[server] Onbellekten yukleniyor (local_files_only, HF HTTP atlanıyor)")
+    else:
+        print("[server] Model onbellekte yok, HF'den indirilecek")
+
     print(f"[server] {model_id} yukleniyor ...")
     t0 = time.time()
 
-    # low_cpu_mem_usage=True: safetensors dosyalari mmap ile okunur,
-    # CPU RAM'e kopyalanmak yerine dogrudan GPU'ya sayfa aktarimi yapilir.
-    # local_files_only=True: her cagirida HF Hub HTTP istegi atlanir (~3-10 sn tasarruf).
     t_vae = time.time()
     vae = AutoencoderKLWan.from_pretrained(
         model_id, subfolder="vae", torch_dtype=torch.float32,
-        low_cpu_mem_usage=True, local_files_only=True,
+        low_cpu_mem_usage=True, **_lfo,
     )
     print(f"[server] VAE okundu ({time.time()-t_vae:.1f} s)")
 
     t_pipe = time.time()
     pipe = WanPipeline.from_pretrained(
         model_id, vae=vae, torch_dtype=dtype,
-        low_cpu_mem_usage=True, local_files_only=True,
+        low_cpu_mem_usage=True, **_lfo,
     )
     print(f"[server] Pipeline CPU'da ({time.time()-t_pipe:.1f} s)")
 
     t_cuda = time.time()
     pipe.to("cuda")
     print(f"[server] GPU'ya tasindi ({time.time()-t_cuda:.1f} s)")
-
     try:
         pipe.vae.enable_tiling()
     except Exception:
@@ -166,7 +170,7 @@ def load_model():
 
     PIPE         = pipe
     ACTIVE_MODEL = model_id
-    print(f"[server] Pipeline hazir ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={USING_LORA}")
+    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={USING_LORA}")
 
 
 @asynccontextmanager
@@ -360,6 +364,11 @@ def _concat_and_postprocess_worker(
     """Concat + isteğe bağlı 1080p upscale. Thread'de çalışır."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
+        for p in intermediates:
+            try:
+                os.remove(p)
+            except FileNotFoundError:
+                pass
     else:
         concat_txt = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
         with open(concat_txt, 'w') as f:
@@ -686,9 +695,10 @@ async def generate(req: GenerateRequest):
         elapsed = time.time() - t0
         print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
 
+        import urllib.parse
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         if enhanced_prompt:
-            resp_headers["X-Enhanced-Prompt"] = enhanced_prompt[:500]
+            resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:500])
 
         return FileResponse(
             path,
@@ -754,6 +764,7 @@ async def generate_shorts(req: ShortsRequest):
 
         n_frames = max(int(duration * 16), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
+        n_frames = min(n_frames, MAX_FRAMES)  # BUG-1: OOM/assertion koruması
 
         steps    = req.steps    or 50
         guidance = req.guidance or 5.0
@@ -942,6 +953,9 @@ async def lipsync(
         f.write(audio_content)
 
     lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
+    if not os.path.exists(lipsync_script):
+        raise HTTPException(503, f"lipsync.sh bulunamadi: {lipsync_script}")
+
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
