@@ -509,11 +509,11 @@ def main():
     a = p.parse_args()
 
     if a.liste:
-        print(f"{'DUYGU':<14} {'TERCİH':<12} {'FISH ETİKET':<18} {'POST FX'}")
-        print("-" * 60)
+        print(f"{'DUYGU':<14} {'TERCİH':<12} {'POST FX'}")
+        print("-" * 42)
         for d, ayar in DUYGULAR.items():
             fx = "+".join(ayar["post_fx"]) if ayar["post_fx"] else "-"
-            print(f"{d:<14} {ayar['tercih']:<12} {ayar['fish_etiket'] or '-':<18} {fx}")
+            print(f"{d:<14} {ayar['tercih']:<12} {fx}")
         return
 
     if a.test:
