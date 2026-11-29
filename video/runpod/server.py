@@ -19,6 +19,7 @@ SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
   30s (6 clip)  : 1.3B ~3dk   |  14B ~18dk
   Not: RIFE isleme her clip icin +5-10s ekler.
 """
+import asyncio
 import gc
 import math
 import os
@@ -46,12 +47,15 @@ OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 
-HD60_PY       = "/workspace/video/hd60.py"
+# FIX: scripts live at /workspace/video/runpod/, not /workspace/video/ and not SCRIPT_DIR
+RUNPOD_DIR    = "/workspace/video/runpod"
+HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI   = "/workspace/video/ComfyUI-SeedVR2_VideoUpscaler/inference_cli.py"
 SEEDVR2_MODEL = "/workspace/models/SEEDVR2/seedvr2_ema_3b_fp16.safetensors"
 SEEDVR2_VAE   = "/workspace/models/SEEDVR2/ema_vae_fp16.safetensors"
 
-_VIDEO_DIR = os.path.dirname(SCRIPT_DIR)
+# FIX: hardcode video root so prompt_gelistir import works when server.py is at /root/
+_VIDEO_DIR = "/workspace/video"
 if _VIDEO_DIR not in sys.path:
     sys.path.insert(0, _VIDEO_DIR)
 try:
@@ -61,7 +65,8 @@ except Exception as _e:
     print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
     _GELISTIR_OK = False
 
-RIFE_SCRIPT = "/workspace/video/rife_interp.py"
+# FIX: rife_interp.py is under runpod/, not video/
+RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
 SRC_FPS     = 16
 MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
 
@@ -77,6 +82,7 @@ WAN_NEGATIVE = (
 PIPE         = None
 USING_LORA   = False
 ACTIVE_MODEL = None
+_GPU_LOCK: asyncio.Lock = None  # initialized in lifespan
 
 
 def _hf_model_cached(model_id: str) -> bool:
@@ -136,6 +142,8 @@ def load_model():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _GPU_LOCK
+    _GPU_LOCK = asyncio.Lock()
     load_model()
     yield
     gc.collect()
@@ -397,42 +405,43 @@ async def generate(req: GenerateRequest):
     clip_60_paths = []
     intermediates = []
 
-    for clip_idx in range(n_clips):
-        gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
-        result = PIPE(
-            prompt=final_prompt,
-            negative_prompt=negative,
-            height=height, width=width,
-            num_frames=clip_frames,
-            num_inference_steps=steps,
-            guidance_scale=guidance,
-            generator=gen,
-        )
-        frames_data = result.frames[0]
-        del result
-        gc.collect()
-        torch.cuda.empty_cache()
+    async with _GPU_LOCK:
+        for clip_idx in range(n_clips):
+            gen = torch.Generator("cpu").manual_seed(req.seed + clip_idx)
+            result = PIPE(
+                prompt=final_prompt,
+                negative_prompt=negative,
+                height=height, width=width,
+                num_frames=clip_frames,
+                num_inference_steps=steps,
+                guidance_scale=guidance,
+                generator=gen,
+            )
+            frames_data = result.frames[0]
+            del result
+            gc.collect()
+            torch.cuda.empty_cache()
 
-        pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-        path_raw  = pfx + "_raw16.mp4"
-        path_32   = pfx + "_32fps.mp4"
-        path_60   = pfx + "_60fps.mp4"
-        intermediates.extend([path_raw, path_32])
+            pfx       = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+            path_raw  = pfx + "_raw16.mp4"
+            path_32   = pfx + "_32fps.mp4"
+            path_60   = pfx + "_60fps.mp4"
+            intermediates.extend([path_raw, path_32])
 
-        tmpdir = tempfile.mkdtemp()
-        try:
-            _frames_to_mp4(frames_data, path_raw, tmpdir)
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
+            tmpdir = tempfile.mkdtemp()
+            try:
+                _frames_to_mp4(frames_data, path_raw, tmpdir)
+            finally:
+                shutil.rmtree(tmpdir, ignore_errors=True)
 
-        if _rife_to_60(path_raw, path_32, path_60):
-            clip_60_paths.append(path_60)
-        else:
-            # RIFE basarisiz: 16fps clip direkt kullan
-            shutil.move(path_raw, path_60)
-            clip_60_paths.append(path_60)
+            if _rife_to_60(path_raw, path_32, path_60):
+                clip_60_paths.append(path_60)
+            else:
+                # RIFE basarisiz: 16fps clip direkt kullan
+                shutil.move(path_raw, path_60)
+                clip_60_paths.append(path_60)
 
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
+            print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
 
     # Birden fazla clip varsa concat et
     if len(clip_60_paths) == 1:
@@ -458,14 +467,18 @@ async def generate(req: GenerateRequest):
             pass
 
     # 1080p: Real-ESRGAN upscale + RIFE 60fps
+    # FIX: use HD60_PY constant (points to runpod/hd60.py) instead of SCRIPT_DIR
     if req.resolution == "1080p":
-        hd60_script = os.path.join(SCRIPT_DIR, "hd60.py")
-        hd60_out    = path.replace(".mp4", "_1080p60.mp4")
+        hd60_out = path.replace(".mp4", "_1080p60.mp4")
         print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
-        subprocess.run(
-            [sys.executable, hd60_script, "--video", path, "--out", hd60_out],
-            check=True
-        )
+        try:
+            subprocess.run(
+                [sys.executable, HD60_PY, "--video", path, "--out", hd60_out],
+                check=True, capture_output=True
+            )
+        except subprocess.CalledProcessError as e:
+            stderr = (e.stderr or b"").decode()[:400]
+            raise HTTPException(500, f"1080p upscale hatasi: {stderr}")
         path = hd60_out
 
     elapsed = time.time() - t0
@@ -527,17 +540,21 @@ async def generate_shorts(req: ShortsRequest):
     print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
     print(f"[shorts] prompt: {req.prompt[:80]}")
 
-    result = PIPE(
-        prompt=req.prompt,
-        negative_prompt=negative,
-        height=height,
-        width=width,
-        num_frames=n_frames,
-        num_inference_steps=steps,
-        guidance_scale=guidance,
-        generator=gen,
-    )
-    frames = result.frames[0]
+    async with _GPU_LOCK:
+        result = PIPE(
+            prompt=req.prompt,
+            negative_prompt=negative,
+            height=height,
+            width=width,
+            num_frames=n_frames,
+            num_inference_steps=steps,
+            guidance_scale=guidance,
+            generator=gen,
+        )
+        frames = result.frames[0]
+        del result
+        gc.collect()
+        torch.cuda.empty_cache()
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid  = uuid.uuid4().hex[:8]
@@ -621,11 +638,16 @@ async def upscale(video: UploadFile = File(...)):
                 print(f"[upscale] SeedVR2 hatasi, Real-ESRGAN'a dusüluyor: {stderr}")
 
         if upscaler == "esrgan":
+            # FIX: HD60_PY already points to runpod/hd60.py
             print(f"[upscale] Real-ESRGAN (hd60.py) ile buyutuluyor: {input_path}")
-            subprocess.run(
-                [sys.executable, HD60_PY, "--video", input_path, "--out", output_path],
-                check=True, capture_output=True
-            )
+            try:
+                subprocess.run(
+                    [sys.executable, HD60_PY, "--video", input_path, "--out", output_path],
+                    check=True, capture_output=True
+                )
+            except subprocess.CalledProcessError as exc:
+                stderr = exc.stderr.decode(errors="replace")[:400]
+                raise HTTPException(500, f"Upscale hatasi: {stderr}")
 
         elapsed = time.time() - t0
         print(f"[upscale] Bitti ({upscaler}): {output_path}  ({elapsed:.0f} s)")
@@ -660,12 +682,14 @@ async def tts(req: TTSRequest):
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid      = uuid.uuid4().hex[:8]
     out_path = os.path.join(OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
-    tts_script = os.path.join(SCRIPT_DIR, "tts.py")
+    # FIX: use RUNPOD_DIR (not SCRIPT_DIR which is /root when server.py is downloaded to /root)
+    tts_script = os.path.join(RUNPOD_DIR, "tts.py")
     t0 = time.time()
     print(f"[tts] metin: {req.text[:60]}  lang={req.lang}")
+    # FIX: use sys.executable instead of "python3" to ensure the same interpreter/venv
     result = subprocess.run(
         [
-            "python3", tts_script,
+            sys.executable, tts_script,
             "--text", req.text,
             "--out",  out_path,
             "--lang", req.lang,
@@ -705,13 +729,20 @@ async def lipsync(
     with open(audio_path, "wb") as f:
         f.write(await audio.read())
 
-    lipsync_script = os.path.join(SCRIPT_DIR, "lipsync.sh")
+    # FIX: use RUNPOD_DIR (not SCRIPT_DIR which is /root when server.py is at /root/)
+    lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
     result = subprocess.run(
         ["bash", lipsync_script, video_path, audio_path, out_path],
         capture_output=True, text=True,
     )
+    # FIX: clean up input temp files regardless of success/failure
+    for p in (video_path, audio_path):
+        try:
+            os.remove(p)
+        except FileNotFoundError:
+            pass
     if result.returncode != 0:
         print(f"[lipsync] hata: {result.stderr[-500:]}")
         raise HTTPException(500, f"Lipsync hatasi: {result.stderr[-300:]}")
