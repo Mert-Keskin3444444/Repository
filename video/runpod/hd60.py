@@ -58,7 +58,12 @@ def esrgan():
         y = m(b).clamp(0, 1).float()
         y = torch.nn.functional.interpolate(y, size=(th, tw), mode="bicubic", antialias=True).clamp(0, 1)
         ff.stdin.write((y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy().tobytes())
-    ff.stdin.close(); ff.wait(); cap.release(); del m; torch.cuda.empty_cache()
+    ff.stdin.close()
+    # BUG-5 FIX: çıkış kodu kontrol edilmiyordu; disk doluysa kırık up.mkv RIFE'a geçiyordu
+    rc = ff.wait()
+    cap.release(); del m; torch.cuda.empty_cache()
+    if rc != 0:
+        raise subprocess.CalledProcessError(rc, "ffmpeg")
 
 
 t1 = time.time()
