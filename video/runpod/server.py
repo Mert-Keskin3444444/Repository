@@ -857,7 +857,7 @@ def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
     video_dur = _video_duration(video_path)
     cmd = ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
            "-c:v", "copy", "-c:a", "aac",
-           "-af", "apad",
+           "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,apad",
            "-movflags", "+faststart"]
     if video_dur > 0:
         cmd += ["-t", str(video_dur)]

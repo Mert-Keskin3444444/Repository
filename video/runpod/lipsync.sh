@@ -49,8 +49,8 @@ if [ "$ORIG_H" -gt 720 ] 2>/dev/null; then
     USE_PRESCALE=true
     TMP_IN=$(mktemp /tmp/ls_in_XXXX.mp4)
     TMP_OUT=$(mktemp /tmp/ls_out_XXXX.mp4)
-    echo "[lipsync] 1080p+ tespit edildi (${ORIG_W}x${ORIG_H}), LatentSync için 720p'ye ön ölçekleme..."
-    ffmpeg -y -i "$V" -vf "scale=-2:720" -c:v libx264 -crf 18 -loglevel quiet "$TMP_IN"
+    echo "[lipsync] 1080p+ tespit edildi (${ORIG_W}x${ORIG_H}), LatentSync için 720p 25fps'ye ön ölçekleme..."
+    ffmpeg -y -i "$V" -vf "scale=-2:720" -r 25 -c:v libx264 -crf 18 -loglevel quiet "$TMP_IN"
     PROC_IN="$TMP_IN"
     PROC_OUT="$TMP_OUT"
 else
