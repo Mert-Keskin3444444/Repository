@@ -97,6 +97,13 @@ fi
 # musubi_tuner paketi kurulu değilse yükle
 python -c "import musubi_tuner" 2>/dev/null || (echo "[KURULUM] musubi_tuner paketi yükleniyor..." && cd "${MUSUBI_DIR}" && pip install --quiet -e . && cd -)
 
+# Diffusers format uyumluluk yaması (model.py)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "${SCRIPT_DIR}/patch_musubi.py" ]]; then
+  python "${SCRIPT_DIR}/patch_musubi.py" "${MUSUBI_DIR}"
+else
+  echo "[UYARI] patch_musubi.py bulunamadı: ${SCRIPT_DIR}/patch_musubi.py"
+fi
 
 # bitsandbytes (adamw8bit için)
 python -c "import bitsandbytes" 2>/dev/null || pip install --quiet bitsandbytes
