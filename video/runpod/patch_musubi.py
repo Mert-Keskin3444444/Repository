@@ -103,12 +103,15 @@ def _remap_diffusers_to_wan(sd):
 
     # Patch load_wan_model to use shard detection
     old_load_line = '    logger.info(f"Loading DiT model from {dit_path}, device={loading_device}")\n\n    sd = load_safetensors_with_lora_and_fp8('
-    new_load_line = '    logger.info(f"Loading DiT model from {dit_path}, device={loading_device}")\n\n    import os as _os\n    _dit_load_path = _get_first_shard_path(dit_path)\n    sd = load_safetensors_with_lora_and_fp8('
+    new_load_line = '    logger.info(f"Loading DiT model from {dit_path}, device={loading_device}")\n\n    import os as _os\n    _dit_load_path = _get_first_shard_path(dit_path)\n    _is_diffusers = _os.path.isdir(dit_path)\n    sd = load_safetensors_with_lora_and_fp8('
 
     old_model_files = '        model_files=dit_path,'
     new_model_files = '        model_files=_dit_load_path,'
 
-    # Patch: add remap + bf16 cast after prefix removal
+    old_move_to_device = '        move_to_device=(loading_device == device),'
+    new_move_to_device = '        move_to_device=(loading_device == device) and not _is_diffusers,'
+
+    # Patch: add remap + bf16 cast + device move after prefix removal
     old_prefix_block = '''    # remove "model.diffusion_model." prefix: 1.3B model has this prefix
     for key in list(sd.keys()):
         if key.startswith("model.diffusion_model."):
@@ -124,13 +127,19 @@ def _remap_diffusers_to_wan(sd):
         if key.startswith("model.diffusion_model."):
             sd[key[22:]] = sd.pop(key)
 
-    # Cast float32 -> bf16 to fit VRAM (Diffusers format stores weights as float32,
-    # ~55 GB for 14B; bf16 halves this to ~27.5 GB which fits a 40+ GB card)
-    if sd and next(iter(sd.values())).dtype == torch.float32:
-        logger.info("Casting state dict float32 -> bfloat16 to reduce VRAM usage...")
+    # Diffusers format: cast fp32->bf16 on CPU before moving to VRAM
+    # (fp32 ~55 GB overflows A40 44 GB; bf16 ~27.5 GB fits fine)
+    if _is_diffusers and sd and next(iter(sd.values())).dtype == torch.float32:
+        logger.info("Casting Diffusers float32 state dict -> bfloat16 (CPU)...")
         sd = {k: v.to(torch.bfloat16) for k, v in sd.items()}
 
     if fp8_scaled:'''
+
+    old_loaded_line = '    logger.info(f"Loaded DiT model from {dit_path}, info={info}")'
+    new_loaded_line = '''    if _is_diffusers and not fp8_scaled:
+        logger.info(f"Moving Diffusers model to {device} (bf16)...")
+        model = model.to(device)
+    logger.info(f"Loaded DiT model from {dit_path}, info={info}")'''
 
     changes = []
 
@@ -170,14 +179,28 @@ def _remap_diffusers_to_wan(sd):
     elif new_model_files in content:
         changes.append("model_files arg (already patched)")
 
-    # Patch remap + bf16 cast
+    if old_move_to_device in content:
+        content = content.replace(old_move_to_device, new_move_to_device, 1)
+        changes.append("move_to_device CPU override")
+    elif new_move_to_device in content:
+        changes.append("move_to_device CPU override (already patched)")
+
+    # Patch remap + bf16 cast + device move
     if old_prefix_block in content:
         content = content.replace(old_prefix_block, new_prefix_block, 1)
         changes.append("remap + bf16 cast")
-    elif "_remap_diffusers_to_wan" in content and "bfloat16 to reduce VRAM" in content:
+    elif "_remap_diffusers_to_wan" in content and "bfloat16" in content:
         changes.append("remap + bf16 cast (already patched)")
     else:
         print("[UYARI] prefix removal block bulunamadı, atlanıyor")
+
+    if old_loaded_line in content:
+        content = content.replace(old_loaded_line, new_loaded_line, 1)
+        changes.append("device move after load_state_dict")
+    elif "Moving Diffusers model" in content:
+        changes.append("device move (already patched)")
+    else:
+        print("[UYARI] loaded_line bulunamadı, atlanıyor")
 
     with open(model_path, "w") as f:
         f.write(content)
