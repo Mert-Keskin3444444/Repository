@@ -33,6 +33,7 @@ import tempfile
 import threading
 import time
 import uuid
+import json
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -67,6 +68,15 @@ try:
 except Exception as _e:
     print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
     _GELISTIR_OK = False
+
+try:
+    from qc_kapisi import run_qc as _run_qc
+    _QC_OK = True
+    print("[server] QC kapisi hazir")
+except Exception as _qc_e:
+    print(f"[server] qc_kapisi yuklenemedi: {_qc_e}  (QC devre disi)")
+    _QC_OK = False
+
 
 RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
 SRC_FPS     = 16
@@ -190,6 +200,7 @@ def _new_job() -> tuple:
         "created_at":       time.time(),
         "elapsed":          0.0,
         "enhanced_prompt":  None,
+        "qc":               None,
     }
     with _jobs_lock:
         _jobs[jid] = job
@@ -615,6 +626,25 @@ async def _in_thread(func, *args):
     return await loop.run_in_executor(None, func, *args)
 
 
+async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
+    if not _QC_OK:
+        return {}
+    try:
+        req_dur = duration_secs if duration_secs > 0 else None
+        qc = await _in_thread(_run_qc, path, req_dur, resolution)
+        summary = {
+            "pass":         qc["pass"],
+            "errors":       qc.get("errors", []),
+            "elapsed_secs": qc.get("elapsed_secs"),
+        }
+        if not qc["pass"]:
+            print("[qc] UYARI: kalite başarısız — video yine de teslim ediliyor")
+        return summary
+    except Exception as _qce:
+        print(f"[qc] beklenmedik hata, atlaniyor: {_qce}")
+        return {}
+
+
 # ---------------------------------------------------------------------------
 # Async is arka plan gorevi -- RunPod 524 proxy timeout cozumu
 # ---------------------------------------------------------------------------
@@ -692,6 +722,10 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise RuntimeError("Video uretimi basarisiz: cikti dosyasi bos veya yok")
+
+        qc_result = await _apply_qc(path, req.duration, req.resolution)
+        if qc_result:
+            job["qc"] = qc_result
 
         elapsed = round(time.time() - t0, 1)
         print(f"[job:{jid[:8]}] tamamlandi: {path}  ({elapsed}s)")
@@ -868,6 +902,7 @@ async def job_status(job_id: str):
         "error":            job["error"],
         "elapsed":          elapsed,
         "enhanced_prompt":  job["enhanced_prompt"],
+        "qc":               job.get("qc"),
     }
 
 
@@ -960,6 +995,12 @@ async def generate(req: GenerateRequest):
             import urllib.parse
             resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:200])
 
+        qc_result = await _apply_qc(path, req.duration, req.resolution)
+        if qc_result:
+            resp_headers["X-QC"] = json.dumps(qc_result, ensure_ascii=True)
+            if not qc_result.get("pass", True):
+                resp_headers["X-QC-Warning"] = "qc_failed"
+
         return FileResponse(
             path,
             media_type="video/mp4",
@@ -987,6 +1028,7 @@ class ShortsResponse(BaseModel):
     elapsed:  float
     duration: float
     fps:      int
+    qc:       Optional[dict] = None
 
 
 @app.post("/shorts", response_model=ShortsResponse)
@@ -1057,7 +1099,9 @@ async def generate_shorts(req: ShortsRequest):
         elapsed = time.time() - t0
         actual_duration = (len(frames) - 1) / 16
         print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
-        return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60)
+        qc_result = await _apply_qc(path, actual_duration, "shorts")
+        return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60,
+                              qc=qc_result or None)
 
     finally:
         _pending_gpu_requests -= 1
@@ -1245,14 +1289,15 @@ async def lipsync(
 @app.get("/health")
 async def health():
     return {
-        "status":    "ready" if PIPE is not None else "loading",
-        "model":     ACTIVE_MODEL,
-        "lora":      USING_LORA,
-        "gpu":       torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
-        "busy":      _GPU_LOCK.locked() if _GPU_LOCK else False,
-        "queue":     _pending_gpu_requests,
-        "queue_max": _QUEUE_MAX,
-        "jobs":      len(_jobs),
+        "status":     "ready" if PIPE is not None else "loading",
+        "model":      ACTIVE_MODEL,
+        "lora":       USING_LORA,
+        "gpu":        torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
+        "busy":       _GPU_LOCK.locked() if _GPU_LOCK else False,
+        "queue":      _pending_gpu_requests,
+        "queue_max":  _QUEUE_MAX,
+        "jobs":       len(_jobs),
+        "qc_enabled": _QC_OK,
     }
 
 
