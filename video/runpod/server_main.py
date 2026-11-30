@@ -350,7 +350,8 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 pre_audio_path=audio_path_pre,
             )
             if lipsync_warning:
-                job["lipsync_warning"] = " ".join(lipsync_warning.split()).encode("ascii", errors="replace").decode()[:200]
+                # Türkçe karakterleri koru; sadece satırsonlarını boşluğa çevir
+                job["lipsync_warning"] = " ".join(lipsync_warning.split())[:300]
 
         # --- QC kapısı ---
         qc_result = await _apply_qc(path, actual_dur, req.resolution)
