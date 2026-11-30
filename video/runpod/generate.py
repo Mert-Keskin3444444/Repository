@@ -211,6 +211,9 @@ def run_wan(model_key, args):
         pipe.unload_lora_weights()
 
     # Kullanıcı tarafından verilen özel LoRA yükle (--lora argümanı)
+    # Etkin adapter listesi: set_adapters her cagrida listeyi DEGISTIRIR; ozel ve
+    # kalite LoRA'si birlikte verilirse ikisi de etkin kalmali.
+    active_adapters, active_weights = [], []
     custom_lora = getattr(args, "lora", None)
     if custom_lora and model_key.startswith("wan"):
         if os.path.exists(custom_lora):
@@ -221,7 +224,8 @@ def run_wan(model_key, args):
                 weight_name=os.path.basename(custom_lora),
                 adapter_name="custom",
             )
-            pipe.set_adapters(["custom"], adapter_weights=[lora_scale])
+            active_adapters.append("custom"); active_weights.append(lora_scale)
+            pipe.set_adapters(active_adapters, adapter_weights=active_weights)
         else:
             print(f"[!] Uyarı: LoRA dosyası bulunamadı, atlanıyor: {custom_lora}")
 
@@ -241,7 +245,8 @@ def run_wan(model_key, args):
                         print(f"[i] İpucu: '{trigger}' tetikleyicisini promptunuza ekleyin.")
                     print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
                     pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
-                    pipe.set_adapters(["quality"], adapter_weights=[kscale])
+                    active_adapters.append("quality"); active_weights.append(kscale)
+                    pipe.set_adapters(active_adapters, adapter_weights=active_weights)
                 else:
                     print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
             except Exception as e:

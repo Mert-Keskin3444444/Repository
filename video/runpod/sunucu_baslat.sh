@@ -26,28 +26,35 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
 fi
 
 # Gerekli paketleri kur.
-# /workspace/pylib network volume'de kalici; pod yeniden baslayinca tekrar kurmaya gerek kalmaz.
-PIP_TARGET="/workspace/pylib"
-mkdir -p "$PIP_TARGET"
-export PYTHONPATH="$PIP_TARGET:$PYTHONPATH"
-
-if /usr/local/bin/python3 -c "
-import sys
-sys.path.insert(0, '$PIP_TARGET')
-import fastapi, uvicorn, diffusers, transformers, accelerate, peft, PIL, imageio, numpy
-" 2>/dev/null; then
+# /workspace/pyenv network volume'de kalici bir venv; --system-site-packages ile
+# pod imajinin CUDA'ya uygun torch'unu GORUR ve yeniden kurmaz.
+# (Eski "pip --target /workspace/pylib" yontemi torch + CUDA 13 tekerleklerini de
+#  hedefe kurup PYTHONPATH'in basina koyuyordu; imajin torch'unu gölgeliyordu.)
+VENV="/workspace/pyenv"
+PY="$VENV/bin/python"
+if [ ! -x "$PY" ] || ! "$PY" -c "import torch" 2>/dev/null; then
+    echo "[sunucu] venv olusturuluyor: $VENV"
+    rm -rf "$VENV"
+    if ! /usr/local/bin/python3 -m venv --system-site-packages "$VENV"; then
+        echo "[sunucu] UYARI: venv olusturulamadi, sistem python'u kullanilacak"
+        PY="/usr/local/bin/python3"
+    fi
+fi
+if "$PY" -c "import fastapi, uvicorn, diffusers, transformers, accelerate, peft, PIL, imageio, numpy" 2>/dev/null; then
     echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
 else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
-    pip install -q --target="$PIP_TARGET" \
+    "$PY" -m pip install -q \
         fastapi "uvicorn[standard]" diffusers transformers accelerate peft \
         opencv-python-headless spandrel \
         python-multipart Pillow imageio imageio-ffmpeg numpy
 fi
+# Torch'un imajdaki surum oldugunu dogrula (gölgelenme olmamali)
+"$PY" -c "import torch; print('[sunucu] torch', torch.__version__, 'cuda', torch.cuda.is_available())" || true
 
 # Tum modulleri GitHub'dan cek (modüler split: app.py giriş noktası)
 echo "[sunucu] Modüller indiriliyor..."
-for MODULE in server_main.py config.py state.py model_loader.py workers.py jobs.py ui.py server.py; do
+for MODULE in server_main.py config.py state.py model_loader.py workers.py jobs.py ui.py server.py konu_genislet.py; do
     echo "  -> $MODULE"
     curl -fsSL "$BASE_URL/$MODULE" -o "$DEST/$MODULE"
 done
@@ -88,7 +95,7 @@ except Exception as e:
 " 2>&1
 ) 9>"$HF_HOME/.download.lock"
 
-nohup /usr/local/bin/python3 "$DEST/server_main.py" > "$LOG" 2>&1 &
+nohup "$PY" "$DEST/server_main.py" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"
