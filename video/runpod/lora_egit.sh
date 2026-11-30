@@ -133,7 +133,7 @@ python "${MUSUBI_DIR}/wan_cache_latents.py" \
 echo ""
 echo "[2/3] Metin gömme önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_text_encoder_outputs.py" \
-  --text_encoder1 "${MODEL_DIR}/text_encoder" \
+  --t5 "${MODEL_DIR}/text_encoder" \
   --dataset_config "${VERI}/dataset.toml" \
   2>&1 | tee -a "${LOG_FILE}"
 
@@ -145,7 +145,7 @@ START_TIME=$(date +%s)
 python "${MUSUBI_DIR}/wan_train_network.py" \
   --dit "${MODEL_DIR}/transformer" \
   --vae "${WAN_VAE}" \
-  --text_encoder1 "${MODEL_DIR}/text_encoder" \
+  --t5 "${MODEL_DIR}/text_encoder" \
   --dataset_config "${VERI}/dataset.toml" \
   --output_dir "${LORA_DIR}" \
   --output_name "${ISIM}" \
