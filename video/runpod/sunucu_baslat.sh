@@ -33,7 +33,7 @@ pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate pef
 
 # Tum modulleri GitHub'dan cek (modüler split: app.py giriş noktası)
 echo "[sunucu] Modüller indiriliyor..."
-for MODULE in app.py config.py state.py model_loader.py workers.py jobs.py ui.py server.py; do
+for MODULE in server_main.py config.py state.py model_loader.py workers.py jobs.py ui.py server.py; do
     echo "  -> $MODULE"
     curl -fsSL "$BASE_URL/$MODULE" -o "$DEST/$MODULE"
 done
@@ -74,7 +74,7 @@ except Exception as e:
 " 2>&1
 ) 9>"$HF_HOME/.download.lock"
 
-nohup /usr/local/bin/python3 "$DEST/app.py" > "$LOG" 2>&1 &
+nohup /usr/local/bin/python3 "$DEST/server_main.py" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"
