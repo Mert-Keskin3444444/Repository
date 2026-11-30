@@ -873,10 +873,13 @@ def _wan_lipsync_offload_worker():
 
 
 def _wan_lipsync_reload_worker():
-    """Lipsync sonrasi Wan'i diskten yeniden yukler (PIPE None oldugu icin .to('cuda') yetersiz)."""
+    """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
-    load_model()
-    print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
+    try:
+        load_model()
+        print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
+    except Exception as exc:
+        print(f"[vram] HATA: Lipsync reload basarisiz: {exc}; sonraki istek yeniden deneyecek")
 
 
 async def _in_thread(func, *args):
@@ -1036,6 +1039,9 @@ async def _run_tts_lipsync_pipeline(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with _GPU_LOCK:
+        # Onceki reload hatasi varsa yeniden yukle
+        if PIPE is None:
+            await _in_thread(load_model)
         pipe_was_loaded = PIPE is not None
         if pipe_was_loaded:
             await _in_thread(_wan_lipsync_offload_worker)
@@ -1801,6 +1807,9 @@ async def lipsync(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with _GPU_LOCK:
+        # Onceki reload hatasi varsa yeniden yukle
+        if PIPE is None:
+            await _in_thread(load_model)
         pipe_was_loaded = PIPE is not None
         if pipe_was_loaded:
             await _in_thread(_wan_lipsync_offload_worker)
