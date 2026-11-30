@@ -28,9 +28,9 @@ import torch
 FAST_LORA = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 
 MODELS = {
-    # Wan 2.2 — en yeni açık ağırlıklı seri (Nisan 2026)
-    "wan22-14b": "Wan-AI/Wan2.2-T2V-14B-Diffusers",   # ~40 GB VRAM
-    "wan22-5b":  "Wan-AI/Wan2.2-T2V-5B-Diffusers",    # ~24 GB VRAM
+    # Wan 2.2 — en yeni açık ağırlıklı seri (Temmuz 2025)
+    "wan22-14b": "Wan-AI/Wan2.2-T2V-A14B-Diffusers",  # MoE 14B, ~40 GB VRAM
+    "wan22-5b":  "Wan-AI/Wan2.2-TI2V-5B-Diffusers",   # TI2V 5B, ~24 GB VRAM, 1280×704
     # Wan 2.1 — önceki seri
     "wan14b":    "Wan-AI/Wan2.1-T2V-14B-Diffusers",
     "wan1.3b":   "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
@@ -137,7 +137,8 @@ def run_wan(model_key, args):
     vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
     pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
 
-    fast = args.fast and model_key in ("wan14b", "wan22-14b") and os.path.exists(FAST_LORA)
+    # LightX2V LoRA yalnızca Wan2.1-T2V-14B için eğitildi; Wan2.2 A14B farklı mimari.
+    fast = args.fast and model_key == "wan14b" and os.path.exists(FAST_LORA)
     if fast:
         # lightx2v adım+CFG damıtma LoRA'sı: 50 adım yerine 4 adım, CFG yok -> ~20 kat hızlı
         print("[+] Hızlı mod: lightx2v 4 adım LoRA yükleniyor ...")
@@ -152,7 +153,7 @@ def run_wan(model_key, args):
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
 
     # 14B modeli + metin kodlayıcı ~40 GB tutar; daha küçük kartlarda offload şart.
-    need = 60 if model_key in ("wan14b", "wan22-14b") else 30
+    need = 60 if model_key in ("wan14b", "wan22-14b") else 20
     if vram_gb() >= need:
         pipe.to("cuda")
     else:
