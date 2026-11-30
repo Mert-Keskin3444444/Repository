@@ -298,17 +298,24 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
     i += 1
 
     ses = None
+    dudak_uyari = ""
     if seslendirme.strip():
         progress((i, n), desc="🗣️ Türkçe seslendirme hazırlanıyor...")
         ses = ad + ".wav"
         seslendir(seslendirme.strip(), ses, ref_ses, ses_adi=ses_adi,
                   exaggeration=float(exaggeration), motor=ses_motoru, stil=ses_stil or "")
         i += 1
-        # dudak senkronu her zaman açık (always-on) — orijinal 16 fps üzerinde daha iyi çalışır; büyütme sonra yapılır
+        # dudak senkronu her zaman açık; yüz yoksa veya LatentSync kurulu değilse ses gömülür
         progress((i, n), desc="👄 Dudak senkronu (LatentSync)...")
         ls = ad + "_dudak.mp4"
-        dudak(yol, ses, ls)
-        yol = ls
+        try:
+            dudak(yol, ses, ls)
+            yol = ls
+        except Exception:
+            dudak_uyari = "⚠️ Dudak senkronu atlandı (yüz algılanamadı ya da LatentSync kurulu değil), ses videoya eklendi.\n\n"
+            dst = ad + "_sesli.mp4"
+            birlestir(yol, ses, dst)
+            yol = dst
         i += 1
 
     uyari, kullanilan = "", ""
@@ -323,14 +330,11 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
         if sv and kullanilan != "seedvr2":
             uyari = "⚠️ SeedVR2 kullanılamadı (kurulu değil ya da bellek yetmedi), Real-ESRGAN ile büyütüldü.\n\n"
 
-    if ses and not dudak_senkron:
-        dst = os.path.splitext(yol)[0] + "_sesli.mp4"; birlestir(yol, ses, dst); yol = dst
-
     final = ad + "_SON.mp4"
     shutil.copy(yol, final)
     with open(ad + ".txt", "w", encoding="utf-8") as f:
         f.write(f"prompt: {prompt}\nseed: {seed}\nçözünürlük: {cozunurluk}\nkalite: {kalite}\nbüyütücü: {kullanilan or '-'}\nseslendirme: {seslendirme}\n")
-    bilgi = uyari + (f"✅ **Hazır** · {time.time() - t0:.0f} sn · seed `{seed}` · {sure(final):.1f} sn video\n\n"
+    bilgi = dudak_uyari + uyari + (f"✅ **Hazır** · {time.time() - t0:.0f} sn · seed `{seed}` · {sure(final):.1f} sn video\n\n"
              f"Aynı videoyu tekrar almak için seed'i `{seed}` yap."
              + (f"\n\nBüyütücü: `{kullanilan}`" if kullanilan else ""))
     return final, final, bilgi, gecmis()
@@ -394,7 +398,7 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                     ses_adi = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES,
                                           label="Kayıtlı ses (eklemek için: seslendir --ref kayit.m4a --kaydet adiniz)")
                     exaggeration = gr.Slider(0.0, 2.0, value=0.5, step=0.1,
-                                             label="Duygu yoğunluğu (0=sakin/erkek tarzı · 1=doğal · 2=aşırı ifadeli)")
+                                             label="Duygu yoğunluğu (0=sakin · 1=doğal · 2=aşırı ifadeli)")
                     with gr.Row():
                         ses_motoru = gr.Dropdown(["oto", "chatterbox", "voxcpm2", "trendyol"], value="oto",
                                                  label="Ses motoru (erkek/kadın için kayıtlı ses veya ref yükle)")
