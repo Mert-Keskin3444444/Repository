@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""
+Seedance-benzeri sinematik renk düzeltmesi (S-eğrisi kontrast, tokluk, keskinlik).
+
+  python renk_duzenle.py --video input.mp4                 # -> input_renk.mp4
+  python renk_duzenle.py --video input.mp4 --out out.mp4   # özel çıktı yolu
+  python renk_duzenle.py --video input.mp4 --güç hafif     # hafif düzeltme
+
+Neden:
+  Wan2.1/2.2 ham çıktısı renk doygunluğu ve kontrast açısından Seedance'a göre
+  soluk kalır. Bu betik ffmpeg filtreleriyle sinematik bir görünüm ekler:
+    1. Kontrast S-eğrisi   — siyah/beyaz uçları koruyarak orta tonları güçlendirir
+    2. Tokluk artırma      — canlı, doygun renkler (Seedance'ın ayırt edici özelliği)
+    3. Keskinleştirme      — unsharp mask, doku ve kenar netliği
+    4. Hafif sıcaklık      — altın saat tonu (isteğe bağlı)
+"""
+import argparse
+import os
+import subprocess
+import sys
+import time
+
+
+# ---------------------------------------------------------------------------
+# Güç profilleri
+# ---------------------------------------------------------------------------
+
+PROFILLER = {
+    "hafif": {
+        "kontrast":    1.05,
+        "tokluk":      1.12,
+        "keskinlik":   0.3,
+        "sicaklik":    0.0,
+        "egri":        "0/0 0.25/0.26 0.5/0.52 0.75/0.77 1/1",
+    },
+    "orta": {
+        "kontrast":    1.10,
+        "tokluk":      1.22,
+        "keskinlik":   0.6,
+        "sicaklik":    0.02,
+        "egri":        "0/0 0.25/0.27 0.5/0.53 0.75/0.78 1/1",
+    },
+    "güçlü": {
+        "kontrast":    1.15,
+        "tokluk":      1.35,
+        "keskinlik":   0.9,
+        "sicaklik":    0.04,
+        "egri":        "0/0 0.25/0.28 0.5/0.55 0.75/0.80 1/1",
+    },
+}
+
+VARSAYILAN_PROFIL = "orta"
+
+
+def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int) -> None:
+    """FFmpeg filtreleriyle sinematik renk gradyanı uygular."""
+
+    eq_filter = (
+        f"eq=contrast={profil['kontrast']:.3f}:saturation={profil['tokluk']:.3f}"
+    )
+
+    # Özel S-eğrisi (tüm kanallar için ortak master eğrisi)
+    egri = profil["egri"]
+    curves_filter = f"curves=master='{egri}'"
+
+    # Unsharp mask: luma (Y) kanalını keskinleştirir, kroma değişmez
+    unsharp_filter = f"unsharp=5:5:{profil['keskinlik']:.2f}:0:0:0"
+
+    filtreler = [eq_filter, curves_filter, unsharp_filter]
+
+    # İsteğe bağlı sıcaklık (shadows/midtones'a sarı-turuncu ekler)
+    s = profil["sicaklik"]
+    if abs(s) > 0.001:
+        cb_filter = (
+            f"colorbalance="
+            f"rs={s:.3f}:gs={s*0.4:.3f}:bs={-s:.3f}:"
+            f"rm={s*0.5:.3f}:gm={s*0.2:.3f}:bm={-s*0.5:.3f}"
+        )
+        filtreler.append(cb_filter)
+
+    vf = ",".join(filtreler)
+
+    cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-i", src,
+        "-vf", vf,
+        "-c:v", "libx264", "-preset", "slow", "-crf", str(crf),
+        "-pix_fmt", "yuv420p",
+        "-c:a", "copy",
+        "-movflags", "+faststart",
+        dst,
+    ]
+    result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg renk düzeltme hatası:\n{result.stderr}")
+
+
+def duzenle(src: str, dst: str = None, guc: str = VARSAYILAN_PROFIL, crf: int = 16) -> str:
+    """
+    Sinematik renk düzeltmesi uygular ve çıktı yolunu döndürür.
+
+    Args:
+        src:  Giriş video yolu
+        dst:  Çıktı video yolu (None → kaynak yanına _renk eki)
+        guc:  "hafif" | "orta" | "güçlü"
+        crf:  x264 CRF değeri (16 = yüksek kalite)
+    """
+    if dst is None:
+        base, ext = os.path.splitext(src)
+        dst = base + "_renk" + (ext if ext else ".mp4")
+
+    profil = PROFILLER.get(guc, PROFILLER[VARSAYILAN_PROFIL])
+    t0 = time.time()
+    _ffmpeg_renk(src, dst, profil, crf)
+    print(f"[✓] Renk düzeltme ({guc}): {dst}  ({time.time()-t0:.0f} sn)")
+    return dst
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description="Seedance-benzeri sinematik renk düzeltmesi"
+    )
+    p.add_argument("--video", required=True, help="Giriş video dosyası")
+    p.add_argument("--out", default=None, help="Çıktı dosyası (varsayılan: giriş_renk.mp4)")
+    p.add_argument(
+        "--guc", "--güç", dest="guc",
+        default=VARSAYILAN_PROFIL,
+        choices=list(PROFILLER.keys()),
+        help=f"Düzeltme gücü (varsayılan: {VARSAYILAN_PROFIL})",
+    )
+    p.add_argument("--crf", type=int, default=16, help="x264 CRF (16=kaliteli, 23=küçük)")
+    a = p.parse_args()
+
+    if not os.path.exists(a.video):
+        sys.exit(f"[x] Dosya bulunamadı: {a.video}")
+
+    duzenle(a.video, a.out, a.guc, a.crf)
+
+
+if __name__ == "__main__":
+    main()

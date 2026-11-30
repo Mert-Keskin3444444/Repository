@@ -16,6 +16,7 @@ import state
 def _prewarm_imports():
     try:
         from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline  # noqa: F401
+        from diffusers import WanTransformer3DModel  # noqa: F401
         from transformers import T5EncoderModel  # noqa: F401
     except Exception:
         pass
@@ -170,10 +171,14 @@ def load_model():
         model_id  = config.MODEL_1B3_ID
         lora_path = config.LORA_1B3 if os.path.exists(config.LORA_1B3) else None
         print("[server] 1.3B modeli bulundu -- hizli mod")
+    elif _hf_model_cached(config.MODEL_22B_ID):
+        model_id  = config.MODEL_22B_ID
+        lora_path = None  # Wan2.2 MoE: LightX2V LoRA yok
+        print("[server] Wan2.2 MoE modeli bulundu -- maksimum kalite modu")
     else:
         model_id  = config.MODEL_14B_ID
         lora_path = config.LORA_14B if os.path.exists(config.LORA_14B) else None
-        print("[server] 1.3B cache'de yok, 14B kullaniliyor")
+        print("[server] 1.3B/2.2 cache'de yok, 14B kullaniliyor")
 
     _cached = _hf_model_cached(model_id)
     _lfo = {"local_files_only": True} if _cached else {}
