@@ -76,7 +76,7 @@ subprocess.run(["/workspace/envs/tts/bin/python", "tts.py", ...])
 2. İstekleri async yap: `/generate` hemen bir `task_id` dönsün, istemci `/status/<id>` ile sorgulasın.
 3. Wan adım sayısını azalt (`--steps 20`) veya önce 480p üret, sonra büyüt.
 
-**Kalıcı çözüm:** Async job sistemi PR #52 (`d341f62`) ile main'e girdi: `/jobs/generate` hemen bir `job_id` döner, istemci `/jobs/<id>` ile sorgular. Yeni üretim isteklerinde bu endpointi kullan.
+**Kalıcı çözüm:** Async job sistemi PR #52 (`d341f62`) ile main'e girdi: `/jobs/generate` hemen bir `job_id` döner, istemci `GET /status/{job_id}` ile sorgular. Yeni üretim isteklerinde bu endpointi kullan.
 
 ---
 
