@@ -136,9 +136,12 @@ def check_resolution(path: str, target_res: Optional[str], thr: dict) -> dict:
 def check_dup_frames(path: str, thr: dict) -> dict:
     """
     freezedetect ile donuk/tekrar kare oranini olcer.
-    n=0.0005: gri fark esigi (sadece neredeyse ozdes kareler donmus sayilir;
-              yavash pan/sis sahnelerinde yanlis pozitif vermez).
-    d=0.15:   en az 0.15s donuk surer (9 kare @ 60fps).
+    n=0.001: ffmpeg varsayilan gurultu esigi (sikistirilmis videoda piksel-ozdes
+             olmayan ama gercek anlamda donmus kareler de yakalanir; yavash
+             pan/sis sahnelerinde yanlis pozitif vermez).
+    d=0.05:  en az 0.05s donuk surer (3 kare @ 60fps, 2 kare @ 30fps).
+             Eskiden 0.15s idi; bu, 30fps icerikteki 2li tekrar kare gruplarini
+             (16fps -> 30fps kap, RIFE donusumu) kaciriyordu.
     """
     max_pct = thr.get("dup_frame_max_pct", 5.0)
     stdout, _, rc = _run([
@@ -155,7 +158,7 @@ def check_dup_frames(path: str, thr: dict) -> dict:
 
     _, stderr, _ = _run([
         "ffmpeg", "-i", path,
-        "-vf", "freezedetect=n=0.0005:d=0.15",
+        "-vf", "freezedetect=n=0.001:d=0.05",
         "-f", "null", "-"
     ], timeout=28)
 
