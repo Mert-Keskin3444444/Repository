@@ -195,11 +195,14 @@ def kayitli_sesler():
     return sorted(f[:-4] for f in os.listdir(SESLER) if f.endswith(".wav")) if os.path.isdir(SESLER) else []
 
 
-def seslendir(metin, dst, ref=None, dil="tr", ses_adi=None):
+def seslendir(metin, dst, ref=None, dil="tr", ses_adi=None, exaggeration=0.5, motor="oto", stil=""):
     if DEMO:
         sn = max(1.5, len(metin) / 14)            # ~14 harf/sn konuşma hızı
         return ffmpeg("-f", "lavfi", "-i", f"sine=frequency=330:duration={sn:.1f}", "-ar", "24000", dst)
-    cmd = [PY_TTS, os.path.join(VIDEO_DIR, "tts.py"), "--text", metin, "--out", dst, "--lang", dil]
+    cmd = [PY_TTS, os.path.join(VIDEO_DIR, "tts.py"), "--text", metin, "--out", dst, "--lang", dil,
+           "--exaggeration", str(exaggeration), "--motor", motor]
+    if stil:
+        cmd += ["--stil", stil]
     if ref:                                         # yüklenen kayıt her zaman önceliklidir
         cmd += ["--ref", ref]
     elif ses_adi and ses_adi != HAZIR_SES:          # kayıtlı kendi sesiniz (VoxCPM2)
@@ -275,7 +278,8 @@ def gelistir_ui(prompt, cozunurluk):
 
 # ---------------------------------------------------------------- arayüz işlevleri
 @izle
-def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim,
+def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi,
+         exaggeration, ses_motoru, ses_stil, seed, adim,
          progress=gr.Progress()):
     prompt, negatif, seslendirme = (x or "" for x in (prompt, negatif, seslendirme))  # boş kutular None gelebilir
     if not prompt.strip():
@@ -284,8 +288,8 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
     seed = int(seed) if seed is not None and seed >= 0 else int(time.time() * 1000) % 1_000_000
     w, h = RES[cozunurluk]
     ad = os.path.join(OUT, f"studyo_{time.strftime('%Y%m%d_%H%M%S')}_seed{seed}")
-    adimlar = ["video"] + (["akış"] if kalite != KALITE[0] else []) + (["ses"] if seslendirme.strip() else [])
-    n = len(adimlar) + (1 if dudak_senkron and seslendirme.strip() else 0)
+    adimlar = ["video"] + (["akış"] if kalite != KALITE[0] else []) + (["ses", "dudak"] if seslendirme.strip() else [])
+    n = len(adimlar)
     i = 0
 
     progress((i, n), desc="🎬 Video üretiliyor (Wan2.1-14B)..." if not DEMO else "🎬 Deneme videosu üretiliyor...")
@@ -297,15 +301,15 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_
     if seslendirme.strip():
         progress((i, n), desc="🗣️ Türkçe seslendirme hazırlanıyor...")
         ses = ad + ".wav"
-        seslendir(seslendirme.strip(), ses, ref_ses, ses_adi=ses_adi)
+        seslendir(seslendirme.strip(), ses, ref_ses, ses_adi=ses_adi,
+                  exaggeration=float(exaggeration), motor=ses_motoru, stil=ses_stil or "")
         i += 1
-        if dudak_senkron:
-            # dudak senkronu orijinal (16 fps) video üzerinde daha iyi çalışır; büyütme sonra yapılır
-            progress((i, n), desc="👄 Dudak senkronu (LatentSync)...")
-            ls = ad + "_dudak.mp4"
-            dudak(yol, ses, ls)
-            yol = ls
-            i += 1
+        # dudak senkronu her zaman açık (always-on) — orijinal 16 fps üzerinde daha iyi çalışır; büyütme sonra yapılır
+        progress((i, n), desc="👄 Dudak senkronu (LatentSync)...")
+        ls = ad + "_dudak.mp4"
+        dudak(yol, ses, ls)
+        yol = ls
+        i += 1
 
     uyari, kullanilan = "", ""
     if kalite == KALITE[1]:
@@ -389,7 +393,13 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                                        type="filepath", sources=["upload", "microphone"])
                     ses_adi = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES,
                                           label="Kayıtlı ses (eklemek için: seslendir --ref kayit.m4a --kaydet adiniz)")
-                    dudak_senkron = gr.Checkbox(False, label="Videodaki kişinin dudaklarını sese uydur (yüz varsa)")
+                    exaggeration = gr.Slider(0.0, 2.0, value=0.5, step=0.1,
+                                             label="Duygu yoğunluğu (0=sakin/erkek tarzı · 1=doğal · 2=aşırı ifadeli)")
+                    with gr.Row():
+                        ses_motoru = gr.Dropdown(["oto", "chatterbox", "voxcpm2", "trendyol"], value="oto",
+                                                 label="Ses motoru (erkek/kadın için kayıtlı ses veya ref yükle)")
+                        ses_stil = gr.Textbox(label="Konuşma tarzı (VoxCPM için, isteğe bağlı)",
+                                              placeholder="örn: neşeli, hızlı / sakin belgesel anlatıcısı")
                 with gr.Accordion("⚙️ Gelişmiş", open=False):
                     negatif = gr.Textbox(label="İstenmeyenler (negatif prompt)", lines=2,
                                          info="Hızlı 4 adım modunda (guidance 1.0) model bunu kullanmaz; yalnızca hızlı mod LoRA'sı yoksa etkilidir.")
@@ -421,7 +431,8 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
         gal = gr.Gallery(value=gecmis, label="Son videolar (tıkla, oynat, indir)", columns=3, height="auto")
         yenile = gr.Button("🔄 Yenile")
 
-    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim],
+    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi,
+                     exaggeration, ses_motoru, ses_stil, seed, adim],
               [video, indir, bilgi, gal])
     gelistir_btn.click(gelistir_ui, [prompt, cozunurluk], [prompt, gelistir_md], api_name="gelistir",
                        concurrency_id="gelistir", concurrency_limit=2)   # CPU işi: video kuyruğunu beklemez
