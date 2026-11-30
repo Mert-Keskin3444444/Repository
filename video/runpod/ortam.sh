@@ -13,5 +13,7 @@ alias bench='/workspace/envs/video/bin/python /workspace/video/bench/bench.py'
 alias bench-rapor='/workspace/envs/video/bin/python /workspace/video/bench/rapor.py'
 alias arayuz='bash /workspace/video/arayuz.sh'
 alias guncelle='bash <(curl -fsSL https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod_setup.sh)'
+alias yuzrestore='/workspace/envs/video/bin/python /workspace/video/yuz_restore.py'
+alias codeformer-kur='bash /workspace/video/codeformer_kurulum.sh'
 cd /workspace/video
-echo "Hazır: video | seslendir (--ses ADI ile kendi sesiniz) | sesler | dudak | akicilastir | hd60 (hd60s = SeedVR2) | shorts | arayuz | bench | guncelle   (çıktılar: /workspace/video/outputs)"
+echo "Hazır: video | seslendir (--ses ADI ile kendi sesiniz) | sesler | dudak | akicilastir | hd60 (hd60s = SeedVR2) | shorts | yuzrestore | arayuz | bench | guncelle   (çıktılar: /workspace/video/outputs)"

@@ -86,12 +86,32 @@ python generate.py --prompt "..." --kalite-lora detay --kalite-scale 0.5
 
 ---
 
-## Araştırma Notları (2026-11-30)
+## Araştırma Notları (2026-11-30) — Güncellendi
+
+### PR #80 sonrası araştırma (yüz/cilt gerçekçiliği odaklı)
+
+HuggingFace üzerinde Wan 2.1/2.2 uyumlu yüz/cilt spesifik LoRA araştırması yapıldı (7 repo, 3 arama sorgusu):
+
+**Bulunan ama doğrulanamayan adaylar:**
+
+| Model | Repo | Boyut | Durum |
+|---|---|---|---|
+| `Stand-In_wan2.1_T2V_14B_ver1.0_bf16.safetensors` | `DeepBeepMeep/Wan2.1` | 629 MB | Açıklama yok; kimlik tutarlılığı amaçlı olabilir |
+| `FantasyPortrait/Wan2_1_FantasyPortrait_fp16.safetensors` | `Kijai/WanVideo_comfy` | Bilinmiyor | LoRA mı modül mü belirsiz |
+| `Phantom_Wan_14B_FusionX_LoRA.safetensors` | `vrgamedevgirl84/Wan14BT2VFusioniX` | 317 MB | Hareket odaklı; face-specific değil |
+
+CivitAI'ya erişim sağlanamadı (403). Topluluk LoRA'larının büyük bölümü orada bulunuyor; manuel araştırma gerekiyor.
+
+**Sonuç:** `detay`, `realism`, `fusionx` presetleri HuggingFace'deki en belgelenmiş ve test edilmiş Wan kalite LoRA'ları olmaya devam ediyor. Yüz spesifik açık kaynak LoRA ekosistemi Wan için henüz gelişmemiş; alternatif yaklaşım CodeFormer post-processing (`yuzrestore` komutu).
+
+---
+
+### Orijinal araştırma notları
 
 Araştırılan kaynaklar:
-- HuggingFace: `DeepBeepMeep/Wan2.1`, `vrgamedevgirl84/Wan14BT2VFusioniX`, `lightx2v/Wan2.1-Distill-Loras`
-- Civitai Wan ekosistemi (2500+ LoRA listeleniyor)
-- WanGP projesinin LORAS.md kılavuzu
+- HuggingFace: `DeepBeepMeep/Wan2.1`, `vrgamedevgirl84/Wan14BT2VFusioniX`, `lightx2v/Wan2.1-Distill-Loras`, `Kijai/WanVideo_comfy`
+- Civitai Wan ekosistemi (erişilemiyor)
+- WanGP projesinin LORAS.md kılavuzu (404, URL değişmiş)
 
 Neden CausVid tabanlı LoRA'lar kalite artırıcı olarak dahil edildi:  
 CausVid birincil olarak hız distillation LoRA'sı olsa da FusionX ve RealismBoost, ek reward-tuning ve style bileşenleriyle birleştirilerek kalite artırımı sağlıyor. Hız artışı da bonus.

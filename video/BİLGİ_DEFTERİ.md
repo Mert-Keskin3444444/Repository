@@ -261,7 +261,7 @@ pipe = WanPipeline.from_pretrained(model_id, device_map="balanced")
 
 ## 16. Seedance Kalitesine Yaklaşma — Araştırma Bulguları (Kasım 2026)
 
-### 16a. Yeni Kalite LoRA'ları (PR #XX)
+### 16a. Yeni Kalite LoRA'ları
 
 Wan2.2 T2V modelleri için iki yeni community LoRA presetı eklendi:
 
@@ -394,6 +394,63 @@ if getattr(args, "motion_preset", ""):
 4. **Daha fazla adım** — `--yavas --steps 30-50` hareket tutarlılığını artırıyor (ama ~5× yavaş).
 
 **Wan2.2 notu:** A14B MoE mimarisi hareket tutarlılığı açısından Wan2.1-14B'den gözlemsel olarak daha iyi. Erken topluluk testleri motion LoRA olmadan bile daha akıcı hareket gösteriyor.
+
+---
+
+## 18. Yüz/Cilt Gerçekçiliği — CodeFormer Post-Processing (30 Kasım 2026)
+
+### 18a. Wan 2.1/2.2 İçin Yüz LoRA Araştırması
+
+HuggingFace üzerinde yapılan kapsamlı araştırmada (3 ayrı arama, 7 repo inceleme) Wan 2.1/2.2 için mevcut `detay` / `realism` / `fusionx` presetlerinin ötesinde **belgelenmiş yüz/cilt kalite LoRA'sı bulunamadı**. Tespit edilenler:
+
+| Repo | Dosya | Durum |
+|---|---|---|
+| `DeepBeepMeep/Wan2.1` | `Stand-In_wan2.1_T2V_14B_ver1.0_bf16.safetensors` (629 MB) | Kimlik tutarlılığı (açıklama yok, doğrulanmadı) |
+| `Kijai/WanVideo_comfy` | `FantasyPortrait/Wan2_1_FantasyPortrait_fp16.safetensors` | Portrait — LoRA mı modül mü belirsiz |
+| CivitAI | — | 403 Forbidden, ulaşılamadı |
+
+**Wan2.1 sonucu:** Mevcut `realism` presetinin (`cinemoraX` tetikleyici) yüz/cilt için en iyi açık kaynak seçenek olduğu doğrulandı. Wan2.2 için bkz. §16a polyhedron / instareal.
+
+### 17b. Geliştirilmiş Negatif Prompt Önerisi
+
+Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri:
+
+```python
+# Mevcut WAN_NEGATIVE sonuna eklenebilecek terimler:
+"bad anatomy, bad proportions, extra limbs, missing limbs, floating limbs, "
+"disconnected limbs, mutated hands, malformed hands, long neck, asymmetric face, "
+"cross-eyed, blank stare, unnatural expression, stiff face, plastic skin, "
+"waxy skin, oversaturated, temporal flicker, flickering frames"
+```
+
+**Dikkat:** Bu terimlerin CFG ≤ 1.0 (hızlı mod) ile etkisi sıfırdır — `--yavas` ile kullanılmalı.
+
+### 17c. CodeFormer Post-Processing Entegrasyonu
+
+**Karar:** `generate.py` pipeline'ına dahil edilmek yerine **bağımsız post-processing scripti** olarak eklendi (merge çakışma riski yok, isteğe bağlı kullanım).
+
+**Eklenen dosyalar:**
+- `video/runpod/yuz_restore.py` — CodeFormer wrapper script
+- `video/runpod/codeformer_kurulum.sh` — idempotent kurulum (~800 MB)
+- `video/runpod/ortam.sh` — `yuzrestore` ve `codeformer-kur` alias eklendi
+
+**Kullanım:**
+```bash
+bash /workspace/video/codeformer_kurulum.sh   # bir kere kur
+yuzrestore --video cikti.mp4                  # varsayılan (--guc 0.5)
+yuzrestore --video cikti.mp4 --guc 0.7        # kimlik koruma önceliği
+```
+
+**CodeFormer vs GFPGAN:**
+
+| Özellik | CodeFormer | GFPGAN |
+|---|---|---|
+| Video desteği | Native (--input_path video.mp4) | Yok — kare döngüsü gerekir |
+| Kalite/kimlik dengesi | `-w` parametresi (0–1) | `-v 1.3/1.4` ile sınırlı |
+| Lisans | NTU S-Lab (ticari kullanım kısıtlı) | Apache 2.0 |
+| **Tercih** | **Video için bu** | Görüntü için, hız kritikse |
+
+**Bilinen kısıtlamalar:** Temporal flicker (hafif `--guc 0.6–0.7` azaltır), küçük/açılı yüz tespiti başarısız olabilir, 5+ dakika kliplerde bellek baskısı.
 
 ---
 
