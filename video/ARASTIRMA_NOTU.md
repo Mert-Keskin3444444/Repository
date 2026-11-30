@@ -2,7 +2,7 @@
 
 **Tarih:** 30 Kasım 2026 · Bu notun yarım kalan hatırlatıcısını kapsamı: (1) karakter tutarlılığı ve uzun video, (2) Wan 2.2 vs SeedVR2, (3) Seedance vs rakipler.
 
-Kaynaklar: web araştırması (Kasım 2026) + repo dokümanları (`SEEDVR2.md`, `QC_RAPORU.md`). Fiyat ve Elo rakamları değişkendir; karar öncesi doğrula.
+Kaynaklar: web araştırması (Kasım 2026) + repo dokümanları (`SEEDVR2.md`). Fiyat ve Elo rakamları değişkendir; karar öncesi doğrula.
 
 ---
 
@@ -25,7 +25,7 @@ T2V / I2V modelleri her klibi bağımsız ürettiği için uzun bir anlatımda y
 Birden fazla kameradan aynı sahneyi üreten bir model, kaynak klipten ham sorgu özellikleri enjekte edildiğinde kimliği aktarıyor fakat hareketi kırıyor. "Motion by Queries" makalesi genişletilmiş dikkat + sorgu-özellik akışı kombinasyonuyla zamansal tutarlılığı koruyor.
 
 ### Bu proje için öneriler
-1. **Kısa vadede:** Her sahnede aynı seed + referans görsel kullan. `generate.py` şu an bu parametreyi almıyor; `--seed` ve `--ref-image` eklenebilir.
+1. **Kısa vadede:** Her sahnede mevcut `--seed` (varsayılan 42, `generate.py:473`) + `--image` (I2V ilk kare, `generate.py:480`) parametrelerini sabit bir karakter karesiyle kullan. Yeni parametre eklemeye gerek yok.
 2. **Orta vadede:** Karakter için tek bir LoRA eğit (Wan 2.1 / Wan 2.7 LoRA fine-tuning); pod'ta ~0.5-1 $ maliyetle yapılabilir.
 3. **Uzun vadede:** Kling / Seedance'ın native multi-shot API'si değerlendirilirse drift sıfıra iner; fakat kapalı API maliyeti artar.
 
@@ -49,7 +49,7 @@ Birden fazla kameradan aynı sahneyi üreten bir model, kaynak klipten ham sorgu
 ### Bu proje için etki
 - `hd60.py` → SeedVR2 upscale zaten planlandı ve `SEEDVR2.md`'de belgelendi (3B fp16, A40 uyumlu).
 - Wan 2.2 Detailer eklemek SeedVR2 üstüne bir katman olur. Pratikte ek GPU süresi ve daha fazla VRAM/maliyet demek. Şu an **öncelikli değil**; SeedVR2 A/B testi bitmeden eklemenin anlamı yok.
-- Wan 2.2'nin generation (video üretim) modeli hakkında: QC raporunda Wan 2.1 turbo zamansal tutarlılığının iyi olduğu görüldü. Wan 2.7 veya Wan 2.2'ye geçiş değerlendirilebilir ama A/B kanıtı olmadan erken.
+- Wan 2.2'nin generation (video üretim) modeli hakkında: Wan 2.7 veya Wan 2.2'ye geçiş değerlendirilebilir ama A/B kanıtı olmadan erken.
 
 ---
 
@@ -63,28 +63,27 @@ Birden fazla kameradan aynı sahneyi üreten bir model, kaynak klipten ham sorgu
 | **Kling 3.0** | Görsel kalite (4K/60fps), uzun video (180 sn), stil zenginliği | Yüksek maliyet (~0.075 $/sn) | Yüksek | Hayır |
 | **Sora 2** | Fizik simülasyonu | Kapalı, fiyat belirsiz | Yüksek | Hayır |
 | **Veo 3.1** | Ses-entegre üretim, Google ekosistemi | Google'a kilitli | — | Hayır |
-| **Wan 2.1 / 2.7** | Açık ağırlıklar, Türkçe/çok dilli prompt, düşük maliyet | Şimdiki benchmark'ta üst sıralarda değil (Wan 2.7 ≈ 4-9. sıra) | Düşük (~0.01-0.03 $/sn) | **Evet** |
+| **Wan 2.1 / 2.7** | Açık ağırlıklar, Türkçe/çok dilli prompt, düşük maliyet | Şimdiki benchmark'ta üst sıralarda değil | Düşük (~0.01-0.03 $/sn) | **Evet** |
 
-### Artificial Analysis arena (Haziran 2026 snapshot, doğrulanmamış)
-- Wan 3.0: 1,243 Elo (tartışmalı, corroboration yok)
-- Seedance 2.0 720p: 1,220 Elo
-- Wan 2.7: I2V ~4. sıra, T2V ~9. sıra
+### Artificial Analysis arena (Haziran 2026 snapshot — karar için kullanma, güncel arena'yı kontrol et)
+- Seedance 2.0 720p: ~1,220 Elo (vendor blog kaynaklı, bağımsız doğrulama yok)
+- Wan 2.7: I2V ~4. sıra, T2V ~9. sıra (aynı kaynak)
+- Üst sıra tartışmalı; Elo rakamlarına değil A/B bench sonuçlarına dayan.
 
 ### Bu proje için etki
-- **Mevcut seçim (Wan 2.1 turbo) tutarlı.** QC raporu zamansal tutarlılık ve prompt uyumunu iyi buluyor; asıl sorunlar model değil pipeline.
+- **Mevcut seçim (Wan 2.1 turbo) tutarlı.** Zamansal tutarlılık ve prompt uyumu gözlemsel olarak iyi; asıl sorunlar model değil pipeline.
 - **Seedance 2.0 veya Kling 3.0 switch'i:** Karakter tutarlılığı kritik olursa ve bütçe izin verirse Kling API üzerinden deneme yapılabilir. Ancak açık ağırlık + mevcut pod altyapısı bırakılacak.
-- **Wan 2.7 upgrade:** Wan 2.1 → Wan 2.7 geçişi aynı altyapıda düşük riskle yapılabilir. Önce benchmark'ta I2V performansını doğrula.
-- **Sonuç:** Şu anki öncelik pipeline hatalarını düzeltmek (#51, QC maddeler 1-4); model değiştirme ikinci adım.
+- **Wan 2.7 upgrade:** Wan 2.1 → Wan 2.7 geçişi aynı altyapıda düşük riskle yapılabilir. Elo sıralamalarına değil, aynı kliple yapılacak bench karşılaştırmasına dayan.
+- **Sonuç:** Şu anki öncelik açık pipeline sorunlarını tamamlamak; model değiştirme ikinci adım.
 
 ---
 
 ## Önerilen aksiyon sıralaması
 
-1. **Pipeline önce:** `#51` ve QC raporundaki takılma + ara dosya kayıp + 720p şartı düzeltmeleri.
-2. **SeedVR2 A/B:** `SEEDVR2.md` planındaki bench oturumu. Budgeted: ≤ 1 $.
-3. **Wan 2.7 geçiş değerlendirmesi:** Aynı prompt/seed ile Wan 2.1 vs Wan 2.7 bench. Kod değişikliği minimal.
-4. **Karakter LoRA:** Tekrarlayan karakter gereksinimi doğrulanırsa kapsama al.
-5. **Wan 2.2 Detailer + SeedVR2 pipeline:** SeedVR2 kalitesi yeterliyse bunu atla; değilse sonraki adım.
+1. **SeedVR2 A/B:** `SEEDVR2.md` planındaki bench oturumu. Budgeted: ≤ 1 $.
+2. **Wan 2.7 geçiş değerlendirmesi:** Aynı prompt/seed ile Wan 2.1 vs Wan 2.7 bench. Kod değişikliği minimal.
+3. **Karakter LoRA:** Tekrarlayan karakter gereksinimi doğrulanırsa kapsama al; mevcut `--seed` + `--image` ile önce dene.
+4. **Wan 2.2 Detailer + SeedVR2 pipeline:** SeedVR2 kalitesi yeterliyse bunu atla; değilse sonraki adım.
 
 ---
 
@@ -95,4 +94,4 @@ Birden fazla kameradan aynı sahneyi üreten bir model, kaynak klipten ham sorgu
 - [ComfyUI upscaling handbook](https://blog.comfy.org/p/upscaling-in-comfyui)
 - [Seedance 2.0 vs Kling 3.0 vs Sora 2 vs Veo 3.1 (wavespeed.ai)](https://wavespeed.ai/blog/posts/seedance-2-0-vs-kling-3-0-sora-2-veo-3-1-video-generation-comparison-2026/)
 - [AI video models 2026 (aimlapi.com)](https://aimlapi.com/blog/best-ai-video-generators-2026-veo-3-1-kling-sora-2-seedance-more-compared)
-- Repo: `video/runpod/SEEDVR2.md`, `video/qc/QC_RAPORU.md`
+- Repo: `video/runpod/SEEDVR2.md`, `video/generate.py`
