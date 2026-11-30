@@ -845,6 +845,21 @@ def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_scr
     )
 
 
+def _wan_cpu_offload_worker():
+    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB)."""
+    t0 = time.time()
+    PIPE.to("cpu")
+    torch.cuda.empty_cache()
+    print(f"[vram] Wan pipeline CPU'ya offload edildi ({time.time()-t0:.1f}s)")
+
+
+def _wan_gpu_reload_worker():
+    """Wan pipeline'i GPU'ya yeniden yukler."""
+    t0 = time.time()
+    PIPE.to("cuda")
+    print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")
+
+
 async def _in_thread(func, *args):
     """Senkron fonksiyonu thread pool'da çalıştırır; event loop serbest kalır."""
     loop = asyncio.get_running_loop()
@@ -1173,7 +1188,13 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
             job["stage"]    = "1080p buyutuluyor"
             job["progress"] = 76
             async with _GPU_LOCK:
-                path = await _in_thread(_hd60_worker, path)
+                if PIPE is not None:
+                    await _in_thread(_wan_cpu_offload_worker)
+                try:
+                    path = await _in_thread(_hd60_worker, path)
+                finally:
+                    if PIPE is not None:
+                        await _in_thread(_wan_gpu_reload_worker)
 
         # --- Lipsync + ses gömme ---
         lipsync_warning = None
@@ -1441,7 +1462,13 @@ async def generate(req: GenerateRequest):
             )
             if req.resolution == "1080p":
                 async with _GPU_LOCK:
-                    path = await _in_thread(_hd60_worker, path)
+                    if PIPE is not None:
+                        await _in_thread(_wan_cpu_offload_worker)
+                    try:
+                        path = await _in_thread(_hd60_worker, path)
+                    finally:
+                        if PIPE is not None:
+                            await _in_thread(_wan_gpu_reload_worker)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
@@ -1623,7 +1650,13 @@ async def upscale(video: UploadFile = File(...)):
 
         try:
             async with _GPU_LOCK:
-                upscaler = await _in_thread(_upscale_worker, input_path, output_path, seedvr2_ready)
+                if PIPE is not None:
+                    await _in_thread(_wan_cpu_offload_worker)
+                try:
+                    upscaler = await _in_thread(_upscale_worker, input_path, output_path, seedvr2_ready)
+                finally:
+                    if PIPE is not None:
+                        await _in_thread(_wan_gpu_reload_worker)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
