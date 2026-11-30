@@ -170,7 +170,7 @@ function _pollStatus(btn,status,result,enhancedEl,pbar,pfill){
         clearInterval(_pollTimer);_pollTimer=null;
         pfill.style.width='100%';
         const lipsyncWarn=data.lipsync_warning||'';
-        status.textContent='Hazır! ('+data.elapsed+' sn)'+(lipsyncWarn?' ⚠️ Dudak senkronu uygulanamadı (ses eklendi)':'');
+        status.textContent='Hazır! ('+data.elapsed+' sn)'+(lipsyncWarn?' ⚠️ Ses eklendi — '+lipsyncWarn:'');
         fetch('/video/'+data.result).then(r=>{
           if(!r.ok) throw new Error('Video indirilemedi');
           return r.blob();

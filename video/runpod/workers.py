@@ -258,6 +258,14 @@ def _generate_clips_worker(
             print(f"[generate] Özel LoRA yüklendi: {lora_path}  scale={lora_scale}")
         except Exception as _le:
             print(f"[generate] Özel LoRA yüklenemedi, standart devam: {_le}")
+            if job is not None:
+                job["warning"] = f"LoRA yüklenemedi: {_le}"
+            # Stale adapter varsa temizle; sonraki isteklerin bozulmasını önler
+            try:
+                if hasattr(state.PIPE, "delete_adapters"):
+                    state.PIPE.delete_adapters(["req_custom"])
+            except Exception:
+                pass
 
     try:
         for clip_idx in range(n_clips):
@@ -302,7 +310,11 @@ def _generate_clips_worker(
         # İstek bazlı LoRA kaldır; fused base LoRA'ya dokunulmaz
         if _custom_lora_loaded:
             try:
-                state.PIPE.unload_lora_weights()
+                # delete_adapters: yalnızca req_custom'ı kaldırır, fused base LoRA'ya dokunmaz
+                if hasattr(state.PIPE, "delete_adapters"):
+                    state.PIPE.delete_adapters(["req_custom"])
+                else:
+                    state.PIPE.unload_lora_weights()
                 print("[generate] Özel LoRA kaldırıldı")
             except Exception as _ule:
                 print(f"[generate] Özel LoRA kaldırılamadı: {_ule}")
