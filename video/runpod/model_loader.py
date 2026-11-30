@@ -16,6 +16,7 @@ import state
 def _prewarm_imports():
     try:
         from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline  # noqa: F401
+        from diffusers import WanTransformer3DModel  # noqa: F401
         from transformers import T5EncoderModel  # noqa: F401
     except Exception:
         pass
@@ -29,6 +30,10 @@ threading.Thread(target=_prewarm_imports, daemon=True).start()
 # LoRA fuse edilmiş ağırlıklar kaydedilir; LoRA değişince otomatik geçersiz.
 # ---------------------------------------------------------------------------
 _SNAP_DIR = "/workspace/wan_snaps"
+# v2: snapshot artik LoRA fuse + unload_lora_weights sonrasi temiz anahtarlarla
+# kaydedilir. v1 snapshot'lari PEFT anahtarlari (base_layer/lora_A) iceriyordu ve
+# yuklenince LoRA katmanlari meta tensor kaliyordu -> gecersiz sayilir.
+_SNAP_VERSION = 2
 
 
 def _snap_sf(model_id: str) -> str:
@@ -50,6 +55,9 @@ def _snap_valid(model_id: str, lora_path) -> bool:
         return False
     if m.get("model_id") != model_id:
         return False
+    if m.get("version") != _SNAP_VERSION:
+        print("[server] Snapshot eski sürüm, yeniden oluşturulacak")
+        return False
     want = os.path.getmtime(lora_path) if lora_path and os.path.exists(lora_path) else 0
     if abs(m.get("lora_mtime", 0) - want) > 2:
         print("[server] Snapshot geçersiz: LoRA değişti, yeniden oluşturulacak")
@@ -68,9 +76,13 @@ def _save_snap_bg(pipe, model_id: str, lora_path):
             print("[server] Transformer snapshot kaydediliyor (arka plan)...")
             cpu_sd = {k: v.contiguous().cpu() for k, v in pipe.transformer.state_dict().items()}
             save_file(cpu_sd, sf)
-            lora_mtime = os.path.getmtime(lora_path) if lora_path and os.path.exists(lora_path) else 0
+            # LoRA fuse basarisiz olduysa snapshot LoRA'siz: mtime=0 yaz ki sonraki
+            # baslatmada "fuse edilmis" sanilip LoRA atlanmasin (gecersiz sayilir)
+            lora_mtime = (os.path.getmtime(lora_path)
+                          if state.USING_LORA and lora_path and os.path.exists(lora_path) else 0)
             with open(mp, "w") as f:
-                json.dump({"model_id": model_id, "lora_mtime": lora_mtime}, f)
+                json.dump({"model_id": model_id, "lora_mtime": lora_mtime,
+                       "version": _SNAP_VERSION}, f)
             print(f"[server] Snapshot kaydedildi: {os.path.getsize(sf)/1e9:.1f}GB, {time.time()-t0:.0f}s")
         except Exception as e:
             print(f"[server] Snapshot kayıt hatası: {e}")
@@ -98,6 +110,10 @@ def _load_transformer_snap(model_id: str, dtype, _lfo):
             _snap_sf(model_id),
             device_map="auto",
         )
+        # Eksik anahtar varsa parametreler meta'da kalir ve uretimde patlar: reddet
+        meta = [n for n, p in transformer.named_parameters() if p.device.type == "meta"]
+        if meta:
+            raise RuntimeError(f"snapshot eksik: {len(meta)} parametre meta'da (ör. {meta[0]})")
         transformer = transformer.to(dtype)
         print(f"[server] Transformer snapshot yüklendi ({time.time()-t0:.1f}s)")
         return transformer
@@ -155,10 +171,14 @@ def load_model():
         model_id  = config.MODEL_1B3_ID
         lora_path = config.LORA_1B3 if os.path.exists(config.LORA_1B3) else None
         print("[server] 1.3B modeli bulundu -- hizli mod")
+    elif _hf_model_cached(config.MODEL_22B_ID):
+        model_id  = config.MODEL_22B_ID
+        lora_path = None  # Wan2.2 MoE: LightX2V LoRA yok
+        print("[server] Wan2.2 MoE modeli bulundu -- maksimum kalite modu")
     else:
         model_id  = config.MODEL_14B_ID
         lora_path = config.LORA_14B if os.path.exists(config.LORA_14B) else None
-        print("[server] 1.3B cache'de yok, 14B kullaniliyor")
+        print("[server] 1.3B/2.2 cache'de yok, 14B kullaniliyor")
 
     _cached = _hf_model_cached(model_id)
     _lfo = {"local_files_only": True} if _cached else {}
@@ -214,7 +234,10 @@ def load_model():
         try:
             pipe = WanPipeline.from_pretrained(
                 model_id, vae=vae, torch_dtype=dtype,
-                device_map="balanced", **_lfo,
+                # "cuda" (tek cihaz): pipeline "device-mapped" sayilmaz, boylece
+                # 1080p/upscale offload'undaki PIPE.to("cpu") ValueError vermez.
+                # "balanced" bir dict map uretir ve .to()/cpu_offload'u yasaklar.
+                device_map="cuda", **_lfo,
             )
             print(f"[server] Pipeline VRAM'de (device_map, {time.time()-t_pipe:.1f} s)")
             _pipe_loaded = True
@@ -241,10 +264,18 @@ def load_model():
         pipe.scheduler.config, flow_shift=3.0
     )
 
-    if lora_path:
+    state.USING_LORA = False
+    if lora_path and _snap_tr is not None:
+        # Snapshot LoRA fuse edilmis agirliklari icerir; ikinci kez fuse etme
+        state.USING_LORA = True
+        print(f"[server] LightX2V LoRA snapshot'ta fuse edilmis: {lora_path}")
+    elif lora_path:
         try:
             pipe.load_lora_weights(lora_path)
             pipe.fuse_lora(lora_scale=1.0)
+            # PEFT katmanlarini kaldir: fuse edilmis agirlik kalir, state_dict temiz
+            # anahtarli olur (snapshot icin) ve istek bazli LoRA'lar cakismaz.
+            pipe.unload_lora_weights()
             state.USING_LORA = True
             print(f"[server] LightX2V LoRA yuklendi: {lora_path}")
         except Exception as e:

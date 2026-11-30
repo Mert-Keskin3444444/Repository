@@ -112,6 +112,13 @@ def _sablon_genislet(konu: str) -> str:
 # Ana fonksiyon
 # ---------------------------------------------------------------------------
 
+def tam_metin_mi(metin: str) -> bool:
+    """Girdi kısa bir konu değil, hazır bir konuşma metni mi?
+    8 kelimeden uzun ya da içinde cümle sonu noktalaması (. ! ?) varsa evet."""
+    m = (metin or "").strip()
+    return len(m.split()) > 8 or any(c in m.rstrip(".!?…") for c in ".!?")
+
+
 def genislet(konu: str, max_chars: int = 400) -> str:
     """
     Kısa konuyu TTS'e hazır konuşma metnine çevirir. Tamamen yereldir.
@@ -126,7 +133,11 @@ def genislet(konu: str, max_chars: int = 400) -> str:
     if not (konu or "").strip():
         return ""
 
-    metin = _sablon_genislet(konu)
+    if tam_metin_mi(konu):
+        # Kullanıcı hazır konuşma metni yazmış: şablona sarmadan AYNEN kullan
+        metin = konu.strip()
+    else:
+        metin = _sablon_genislet(konu)
 
     if len(metin) > max_chars:
         metin = metin[:max_chars]
