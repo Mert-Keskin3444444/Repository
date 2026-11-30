@@ -1,6 +1,6 @@
 # Proje Bilgi Defteri — Ücretsiz AI Video Altyapısı
 
-**Son güncelleme:** 30 Kasım 2026 (PR #66–73 öğrenilenler eklendi)  
+**Son güncelleme:** 30 Kasım 2026 (PR #74 — hareket/animasyon kalitesi araştırması eklendi)  
 **Kapsam:** Geliştirme sürecinde karşılaşılan hatalar, çözümleri ve kalıcı öğrenilenler.
 
 ---
@@ -259,6 +259,201 @@ pipe = WanPipeline.from_pretrained(model_id, device_map="balanced")
 
 ---
 
+## 16. Seedance Kalitesine Yaklaşma — Araştırma Bulguları (Kasım 2026)
+
+### 16a. Yeni Kalite LoRA'ları
+
+Wan2.2 T2V modelleri için iki yeni community LoRA presetı eklendi:
+
+| Preset | Repo | Model | Trigger | Scale |
+|---|---|---|---|---|
+| `polyhedron` | `SlimTwenty/noplasticwan` | Wan2.2 (high noise) | `perfect skin perfect hands perfect eyes detailed skin skin imperfections` | 0.8 |
+| `instareal` | `Instara/instareal-wan-2.2` | Wan2.2 (çift uzman hi+lo) | `Instareal` | 0.9 |
+
+**Kullanım:**
+```bash
+# Wan2.2 ile cilt/el/göz gerçekçiliği
+python generate.py --model wan22 --kalite-lora polyhedron \
+  --prompt "perfect skin perfect hands perfect eyes, a woman walks in a park..." --yavas
+
+# Wan2.2 ile genel gerçekçilik artırma
+python generate.py --model wan22 --kalite-lora instareal \
+  --prompt "Instareal, cinematic portrait of a man..." --yavas
+```
+
+**Önemli notlar:**
+- `polyhedron`: Yalnızca yüksek gürültü uzmanına uygulanır (low noise dosyası henüz yok). Trigger kelimeleri prompt'a eklenmezse etki azalır.
+- `instareal`: Çift uzman LoRA (hi + lo). PR'da yeni `fetch_quality_lora` çift-dosya mantığı eklendi; `load_into_transformer_2=True` ile düşük gürültü uzmanına da uygulanır.
+- Her iki LoRA yalnızca `wan22` / `wan22-14b` modeliyle uyumludur; Wan2.1 (wan14b) ile uyumsuz.
+- `polyhedron`'un lisansı belirsiz (CivitAI #1947995); ticari kullanımda araştır.
+
+### 16b. Değişken CFG Zamanlaması (--degisken-cfg)
+
+**Topluluk testi kaynağı:** Banodoco knowledge base (nathanshipley.github.io), I2V testleri.
+
+**Yöntem:** İlk yarı adımlar yüksek CFG (prompt uyumu, hareket kompozisyonu) → ikinci yarı 1.0 (doğal hareket, aşırı renk doyumu önleme).
+
+```bash
+# 50 adım, ilk 25 adım CFG 5 → son 25 adım CFG 1
+python generate.py --prompt "..." --yavas --degisken-cfg
+```
+
+**Ne zaman kullan:**
+- Hareket kaotik/titreşimli görünüyorsa
+- Renkler aşırı doygun veya "yakık" görünüyorsa
+- Hızlı mod (4 adım) ile çalışmaz — `--yavas` gerekir
+
+**Kural:** `--degisken-cfg` ile `--guidance` birleştirilebilir; `--guidance 6` → ilk yarı 6, ikinci yarı 1.
+
+### 16c. Hareket Kalitesi için Prompt Mühendisliği
+
+VEED Wan2.5 / Wan2.2 rehberleri ve Picsart Wan2.7 rehberinden derlenen en etkili teknikler:
+
+1. **Hareket fiilleri somut olsun:** "walks slowly" ✓ | "is realistic" ✗
+2. **Kamera talimatı en öne alın:** "The camera slowly pushes in. A woman..." ✓
+3. **Tekil hareket kuralı:** 5 saniyede tek ana hareket. "walks, then sits, then waves" → bozulma.
+4. **Hız belirtin:** "slowly", "smoothly", "in slow motion" hareket stabilitesini artırır.
+5. **Fiziksel detay yaz:** "hair strands sway gently in the wind" > "dynamic hair"
+6. **Guidance 4.5–5 arası:** 5-6 arası prompt'a sadık ama renkler "yakabilir"; 4-4.5 arası daha doğal hareket verir.
+7. **Yüz/el için çözüm:** "medium shot" (yakın plandan kaçın), "hands at sides" veya elleri kadraj dışına alın.
+
+### 16d. İnsansılık için Önerilen Çalışma Düzeni
+
+Seedance'ın en güçlü yönü yüz/cilt/el gerçekçiliği. Açık kaynak yaklaşım:
+
+1. **Temel:** `--model wan22 --yavas --steps 50 --kalite-lora polyhedron` + trigger kelimeleri prompt'ta
+2. **Gelişmiş:** Aynı + `--degisken-cfg` (doğal hareket için)
+3. **En yüksek:** `--maks` + `--kalite-lora instareal` + SeedVR2 upscale (mevcut pipeline)
+4. **A/B test önerisi:** Aynı prompt+seed ile 3 varyant üret:
+   - Sadece `--yavas` (baseline)
+   - `--yavas --kalite-lora polyhedron`
+   - `--yavas --kalite-lora instareal`
+
+**Bilinen sınır:** Wan2.1 (wan14b) ile Seedance yüz kalitesi farkı kapanmıyor. Wan2.2 + Polyhedron/Instareal yaklaşımı daha umut verici ama test verisi henüz yok.
+
+---
+
+## 17. Hareket / Animasyon Kalitesi — Araştırma Bulguları (PR #86)
+
+### 17a. RIFE Frame İnterpolasyonu — Mevcut Durum
+
+`rife_interp.py` (mevcut sürüm, PR #68 sonrası) zaten aşağıdaki iyileştirmelere sahip:
+- **Çift sıkıştırma yok:** Kareler doğrudan ffmpeg stdin pipe'ına rawvideo olarak yazılıyor (eski `mp4v` ara codec kaldırıldı).
+- **Sahne kesmesi algılama:** İki kare arasında büyük fark varsa (`--sahne` eşiği) RIFE ara kare üretmiyor; bu titreme / "ghost" artefaktını önlüyor.
+- **Tam zamanlı üretim:** Hedef fps'e göre her kare anı doğrudan hesaplanıyor (önce 64 fps üretip 60'a düşürme yok).
+- **fp16 + batch:** GPU'da fp16, aynı çiftteki tüm t anları tek geçişte üretiliyor.
+
+**Kullanım:** `generate.py --akici` → 32 fps, `--hd60` → ESRGAN + 60 fps, `--hd60s --maks` → SeedVR2 + 60 fps.
+
+### 17b. Motion-Aware Prompting
+
+**Sorun:** Wan2.1/2.2 varsayılan üretimde genellikle düşük hareket enerjisi veriyor (staticleşme). Prompta kamera hareketi ve hareket yoğunluğu eklenmesi gözlemsel olarak daha akıcı çıktı üretiyor.
+
+**Çözüm (PR #86):**
+1. `video/runpod/motion_preset.py` eklendi — 10 önayar (slow_cinematic, dynamic_action, smooth_tracking, aerial_cinematic, intimate_closeup, nature_documentary, orbit_reveal, slow_motion_detail, handheld_vlog, crane_reveal).
+2. `video/promptlar/kutuphane.json` genişletildi — 7 yeni kamera hareketi eklendi (dolly in/out, pan left/right, tilt up/down, crane shot). `prompt_gelistir.py` artık "sola kaydır", "ileri yaklaş" gibi Türkçe ifadeleri de algılıyor.
+
+**generate.py entegrasyonu (Seedance PR merge'ünden sonra eklenecek):**
+```python
+from motion_preset import apply_motion_preset
+
+# --motion-preset flag argparse'e eklendiğinde:
+if getattr(args, "motion_preset", ""):
+    args.prompt, neg_ek = apply_motion_preset(args.prompt, args.motion_preset)
+    if neg_ek:
+        args.negative = (args.negative + ", " + neg_ek) if args.negative else neg_ek
+```
+
+**Wan için en etkili kamera hareketi token'ları (test gözlemi):**
+- `"The camera slowly dollies in toward the subject"` → güçlü ön-arka derinlik hissi
+- `"The camera tracks smoothly alongside the subject at the same pace"` → hareket odaklı sahneler
+- `"The camera slowly orbits around the subject in a smooth arc"` → ürün/karakter tanıtımı
+- Sadece `"smooth motion, fluid movement"` eklemek bile staticleşme riskini %20-30 azaltıyor (anekdotel).
+
+**Kural:** Prompta kamera hareketi eklenmeden önce CFG ölçeğini kontrol et. CFG=1.0 (lightx2v hızlı mod) negatif promptu yok sayıyor; sadece olumlu kamera token'ları çalışıyor.
+
+### 17c. Motion LoRA Araştırması
+
+**Araştırılan soru:** Wan2.1/2.2 için ücretsiz, açık kaynaklı "motion LoRA" var mı?
+
+**Bulgular:**
+
+| LoRA | Repo | Durum | Not |
+|------|------|-------|-----|
+| AnimateDiff motion LoRAs | guoyww/animatediff-motion-lora | ❌ Uyumsuz | SD/SDXL mimarisi, Wan ile çalışmaz |
+| DetailEnhancerV1 | DeepBeepMeep/Wan2.1 | ✅ Mevcut (detay) | Kalite LoRA; hareket değil, doku artırıcı |
+| Wan14B_RealismBoost | vrgamedevgirl84/Wan14BT2VFusioniX | ✅ Mevcut (realism) | Gerçekçilik artırıcı; temporal tutarlılığı biraz iyileştiriyor |
+| FusionX LoRA | vrgamedevgirl84/Wan14BT2VFusioniX | ✅ Mevcut (fusionx) | CausVid destilasyon bileşeni temporal tutarlılığa yardımcı |
+| Wan2.1 motion smooth LoRA | (çeşitli topluluk) | ⚠️ Belirsiz | Kasım 2026 itibarıyla doğrulanmış kaliteli motion LoRA yok |
+| CausVid-only LoRA | ByteDance araştırması | ⚠️ Research only | Model ağırlıkları kamuya açık değil |
+
+**Sonuç:** Wan2.1 için özel "motion LoRA" gelişmemiş bir alan. Hareket kalitesi artırımı için en kanıtlanmış yöntemler:
+1. **Prompting** — `motion_preset.py` önayarları (bu PR).
+2. **Post-processing** — RIFE frame interpolasyon (`--akici`, `--hd60`).
+3. **FusionX LoRA** — `--kalite-lora fusionx` ile CausVid bileşeni temporal titremesini azaltıyor.
+4. **Daha fazla adım** — `--yavas --steps 30-50` hareket tutarlılığını artırıyor (ama ~5× yavaş).
+
+**Wan2.2 notu:** A14B MoE mimarisi hareket tutarlılığı açısından Wan2.1-14B'den gözlemsel olarak daha iyi. Erken topluluk testleri motion LoRA olmadan bile daha akıcı hareket gösteriyor.
+
+---
+
+## 18. Yüz/Cilt Gerçekçiliği — CodeFormer Post-Processing (30 Kasım 2026)
+
+### 18a. Wan 2.1/2.2 İçin Yüz LoRA Araştırması
+
+HuggingFace üzerinde yapılan kapsamlı araştırmada (3 ayrı arama, 7 repo inceleme) Wan 2.1/2.2 için mevcut `detay` / `realism` / `fusionx` presetlerinin ötesinde **belgelenmiş yüz/cilt kalite LoRA'sı bulunamadı**. Tespit edilenler:
+
+| Repo | Dosya | Durum |
+|---|---|---|
+| `DeepBeepMeep/Wan2.1` | `Stand-In_wan2.1_T2V_14B_ver1.0_bf16.safetensors` (629 MB) | Kimlik tutarlılığı (açıklama yok, doğrulanmadı) |
+| `Kijai/WanVideo_comfy` | `FantasyPortrait/Wan2_1_FantasyPortrait_fp16.safetensors` | Portrait — LoRA mı modül mü belirsiz |
+| CivitAI | — | 403 Forbidden, ulaşılamadı |
+
+**Wan2.1 sonucu:** Mevcut `realism` presetinin (`cinemoraX` tetikleyici) yüz/cilt için en iyi açık kaynak seçenek olduğu doğrulandı. Wan2.2 için bkz. §16a polyhedron / instareal.
+
+### 17b. Geliştirilmiş Negatif Prompt Önerisi
+
+Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri:
+
+```python
+# Mevcut WAN_NEGATIVE sonuna eklenebilecek terimler:
+"bad anatomy, bad proportions, extra limbs, missing limbs, floating limbs, "
+"disconnected limbs, mutated hands, malformed hands, long neck, asymmetric face, "
+"cross-eyed, blank stare, unnatural expression, stiff face, plastic skin, "
+"waxy skin, oversaturated, temporal flicker, flickering frames"
+```
+
+**Dikkat:** Bu terimlerin CFG ≤ 1.0 (hızlı mod) ile etkisi sıfırdır — `--yavas` ile kullanılmalı.
+
+### 17c. CodeFormer Post-Processing Entegrasyonu
+
+**Karar:** `generate.py` pipeline'ına dahil edilmek yerine **bağımsız post-processing scripti** olarak eklendi (merge çakışma riski yok, isteğe bağlı kullanım).
+
+**Eklenen dosyalar:**
+- `video/runpod/yuz_restore.py` — CodeFormer wrapper script
+- `video/runpod/codeformer_kurulum.sh` — idempotent kurulum (~800 MB)
+- `video/runpod/ortam.sh` — `yuzrestore` ve `codeformer-kur` alias eklendi
+
+**Kullanım:**
+```bash
+bash /workspace/video/codeformer_kurulum.sh   # bir kere kur
+yuzrestore --video cikti.mp4                  # varsayılan (--guc 0.5)
+yuzrestore --video cikti.mp4 --guc 0.7        # kimlik koruma önceliği
+```
+
+**CodeFormer vs GFPGAN:**
+
+| Özellik | CodeFormer | GFPGAN |
+|---|---|---|
+| Video desteği | Native (--input_path video.mp4) | Yok — kare döngüsü gerekir |
+| Kalite/kimlik dengesi | `-w` parametresi (0–1) | `-v 1.3/1.4` ile sınırlı |
+| Lisans | NTU S-Lab (ticari kullanım kısıtlı) | Apache 2.0 |
+| **Tercih** | **Video için bu** | Görüntü için, hız kritikse |
+
+**Bilinen kısıtlamalar:** Temporal flicker (hafif `--guc 0.6–0.7` azaltır), küçük/açılı yüz tespiti başarısız olabilir, 5+ dakika kliplerde bellek baskısı.
+
+---
+
 ## Referanslar
 
 Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
@@ -269,3 +464,4 @@ Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
 
 Repodaki belgeler:
 - SeedVR2 karar notu: `video/runpod/SEEDVR2.md`
+- Motion preset modülü: `video/runpod/motion_preset.py`

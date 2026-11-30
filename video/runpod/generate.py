@@ -67,6 +67,29 @@ QUALITY_LORAS = {
         "desc": "FusionX kalite+hız karışımı — CFG=1, 8–10 adım, strength 1.0–2.0",
         "license": "Apache-2.0 (CausVid bileşeni CC-BY-NC-SA 4.0 — ticari kullanımda dikkat)",
     },
+    # Wan2.2 kalite LoRA'ları
+    "polyhedron": {
+        "repo": "SlimTwenty/noplasticwan",
+        "file": "wan2.2_polyhedron_all_high_noise_FULL.safetensors",
+        "local": "wan2.2_polyhedron_all_high_noise_FULL.safetensors",
+        "scale": 0.8,
+        "trigger": "perfect skin perfect hands perfect eyes detailed skin skin imperfections",
+        "models": ["wan22-14b"],
+        "desc": "Wan2.2 cilt/el/göz gerçekçiliği — trigger gerekli, strength 0.6–1.0",
+        "license": "Yazar belirtmedi (CivitAI: 1947995); ticari kullanımda dikkat",
+    },
+    "instareal": {
+        "repo": "Instara/instareal-wan-2.2",
+        "file": "Instareal_high.safetensors",
+        "file_low": "Instareal_low.safetensors",
+        "local": "Instareal_high.safetensors",
+        "local_low": "Instareal_low.safetensors",
+        "scale": 0.9,
+        "trigger": "Instareal",
+        "models": ["wan22-14b"],
+        "desc": "Wan2.2 gerçekçilik artırıcı (çift uzman) — 'Instareal' trigger, strength 0.8–1.0",
+        "license": "Instara Fair Use License — kişisel/ticari ücretsiz, yeniden satış yasak",
+    },
 }
 
 MODELS = {
@@ -100,12 +123,33 @@ def vram_gb():
 
 
 def fetch_quality_lora(preset_name):
-    """Kalite LoRA'sını LORA_DIR'e indirir, yerel yolu döndürür; pod dışında None."""
+    """Kalite LoRA'sını LORA_DIR'e indirir, yerel yolu döndürür; pod dışında None.
+
+    Çift uzman LoRA (file_low varsa): (yüksek_yol, düşük_yol) demeti; aksi hâlde str.
+    """
     from huggingface_hub import hf_hub_download
     import shutil
 
     preset = QUALITY_LORAS[preset_name]
     local_path = os.path.join(LORA_DIR, preset["local"])
+
+    if preset.get("file_low"):
+        local_path_low = os.path.join(LORA_DIR, preset["local_low"])
+        if os.path.exists(local_path) and os.path.exists(local_path_low):
+            return (local_path, local_path_low)
+        if not os.path.isdir("/workspace"):
+            return None
+        os.makedirs(LORA_DIR, exist_ok=True)
+        print(f"[+] Kalite LoRA indiriliyor: {preset['local']} ({preset['repo']}) ...")
+        dl_hi = hf_hub_download(preset["repo"], filename=preset["file"], local_dir=LORA_DIR)
+        if os.path.abspath(dl_hi) != os.path.abspath(local_path):
+            shutil.copy2(dl_hi, local_path)
+        print(f"[+] Kalite LoRA (düşük gürültü) indiriliyor: {preset['local_low']} ...")
+        dl_lo = hf_hub_download(preset["repo"], filename=preset["file_low"], local_dir=LORA_DIR)
+        if os.path.abspath(dl_lo) != os.path.abspath(local_path_low):
+            shutil.copy2(dl_lo, local_path_low)
+        return (local_path, local_path_low)
+
     if os.path.exists(local_path):
         return local_path
     if not os.path.isdir("/workspace"):
@@ -238,17 +282,27 @@ def run_wan(model_key, args):
         else:
             try:
                 lp = fetch_quality_lora(kalite_preset)
-                if lp and os.path.exists(lp):
+                if lp:
                     kscale = getattr(args, "kalite_scale", 0.0) or preset["scale"]
                     trigger = preset.get("trigger", "")
                     if trigger and trigger not in args.prompt:
                         print(f"[i] İpucu: '{trigger}' tetikleyicisini promptunuza ekleyin.")
-                    print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
-                    pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
-                    active_adapters.append("quality"); active_weights.append(kscale)
-                    pipe.set_adapters(active_adapters, adapter_weights=active_weights)
-                else:
-                    print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
+                    if isinstance(lp, tuple):
+                        # Çift uzman (Wan2.2 high+low noise) LoRA
+                        hi_path, lo_path = lp
+                        print(f"[+] Kalite LoRA (çift uzman): {os.path.basename(hi_path)} + {os.path.basename(lo_path)}  (scale={kscale})")
+                        pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(hi_path), adapter_name="quality_hi")
+                        pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(lo_path), adapter_name="quality_lo",
+                                               load_into_transformer_2=True)
+                        active_adapters += ["quality_hi", "quality_lo"]; active_weights += [kscale, kscale]
+                        pipe.set_adapters(active_adapters, adapter_weights=active_weights)
+                    elif os.path.exists(lp):
+                        print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
+                        pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                        active_adapters.append("quality"); active_weights.append(kscale)
+                        pipe.set_adapters(active_adapters, adapter_weights=active_weights)
+                    else:
+                        print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
             except Exception as e:
                 print(f"[!] Kalite LoRA yüklenemedi ({e}), atlanıyor.")
 
@@ -277,15 +331,29 @@ def run_wan(model_key, args):
     frames = args.frames or 25
     frames = ((frames - 1) // 4) * 4 + 1  # Wan 4k+1 kare ister
     gen = torch.Generator("cpu").manual_seed(args.seed)
+    cfg = args.guidance or (1.0 if fast else 5.0)
+    n_steps = args.steps or (4 if fast else 20)
+
+    is22 = model_key == "wan22-14b"
+    if getattr(args, "degisken_cfg", False) and not fast:
+        if is22:
+            kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": 1.0}
+            print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü 1.0")
+        else:
+            print("[!] --degisken-cfg yalnızca Wan2.2 (A14B) ile çalışır; Wan2.1 için atlanıyor.")
+            kw_cfg = {"guidance_scale": cfg}
+    else:
+        kw_cfg = {"guidance_scale": cfg}
+
     out = pipe(
         prompt=args.prompt,
         negative_prompt=args.negative or WAN_NEGATIVE,
         height=height,
         width=width,
         num_frames=frames,
-        num_inference_steps=args.steps or (4 if fast else 20),
-        guidance_scale=args.guidance or (1.0 if fast else 5.0),
+        num_inference_steps=n_steps,
         generator=gen,
+        **kw_cfg,
     ).frames[0]
     return out, 16
 
@@ -329,9 +397,11 @@ def main():
     p.add_argument("--lora-scale", dest="lora_scale", type=float, default=1.0, help="LoRA ağırlık katsayısı (0.0-1.0, varsayılan: 1.0)")
     p.add_argument("--kalite-lora", dest="kalite_lora", default="",
                    choices=list(QUALITY_LORAS.keys()),
-                   help="Topluluk kalite LoRA'sı: detay | realism | fusionx  (varsayılan: kapalı)")
+                   help="Kalite LoRA: detay|realism|fusionx (Wan2.1) veya polyhedron|instareal (Wan2.2)")
     p.add_argument("--kalite-scale", dest="kalite_scale", type=float, default=0.0,
-                   help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0)")
+                   help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0, polyhedron≈0.8, instareal≈0.9)")
+    p.add_argument("--degisken-cfg", dest="degisken_cfg", action="store_true",
+                   help="Değişken CFG zamanlaması: ilk yarı yüksek CFG → ikinci yarı 1.0 (daha doğal hareket)")
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (20 adımlı üretim)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE)")
