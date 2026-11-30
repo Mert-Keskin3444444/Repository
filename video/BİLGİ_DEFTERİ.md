@@ -259,6 +259,80 @@ pipe = WanPipeline.from_pretrained(model_id, device_map="balanced")
 
 ---
 
+## 16. Seedance Kalitesine Yaklaşma — Araştırma Bulguları (Kasım 2026)
+
+### 16a. Yeni Kalite LoRA'ları (PR #XX)
+
+Wan2.2 T2V modelleri için iki yeni community LoRA presetı eklendi:
+
+| Preset | Repo | Model | Trigger | Scale |
+|---|---|---|---|---|
+| `polyhedron` | `SlimTwenty/noplasticwan` | Wan2.2 (high noise) | `perfect skin perfect hands perfect eyes detailed skin skin imperfections` | 0.8 |
+| `instareal` | `Instara/instareal-wan-2.2` | Wan2.2 (çift uzman hi+lo) | `Instareal` | 0.9 |
+
+**Kullanım:**
+```bash
+# Wan2.2 ile cilt/el/göz gerçekçiliği
+python generate.py --model wan22 --kalite-lora polyhedron \
+  --prompt "perfect skin perfect hands perfect eyes, a woman walks in a park..." --yavas
+
+# Wan2.2 ile genel gerçekçilik artırma
+python generate.py --model wan22 --kalite-lora instareal \
+  --prompt "Instareal, cinematic portrait of a man..." --yavas
+```
+
+**Önemli notlar:**
+- `polyhedron`: Yalnızca yüksek gürültü uzmanına uygulanır (low noise dosyası henüz yok). Trigger kelimeleri prompt'a eklenmezse etki azalır.
+- `instareal`: Çift uzman LoRA (hi + lo). PR'da yeni `fetch_quality_lora` çift-dosya mantığı eklendi; `load_into_transformer_2=True` ile düşük gürültü uzmanına da uygulanır.
+- Her iki LoRA yalnızca `wan22` / `wan22-14b` modeliyle uyumludur; Wan2.1 (wan14b) ile uyumsuz.
+- `polyhedron`'un lisansı belirsiz (CivitAI #1947995); ticari kullanımda araştır.
+
+### 16b. Değişken CFG Zamanlaması (--degisken-cfg)
+
+**Topluluk testi kaynağı:** Banodoco knowledge base (nathanshipley.github.io), I2V testleri.
+
+**Yöntem:** İlk yarı adımlar yüksek CFG (prompt uyumu, hareket kompozisyonu) → ikinci yarı 1.0 (doğal hareket, aşırı renk doyumu önleme).
+
+```bash
+# 50 adım, ilk 25 adım CFG 5 → son 25 adım CFG 1
+python generate.py --prompt "..." --yavas --degisken-cfg
+```
+
+**Ne zaman kullan:**
+- Hareket kaotik/titreşimli görünüyorsa
+- Renkler aşırı doygun veya "yakık" görünüyorsa
+- Hızlı mod (4 adım) ile çalışmaz — `--yavas` gerekir
+
+**Kural:** `--degisken-cfg` ile `--guidance` birleştirilebilir; `--guidance 6` → ilk yarı 6, ikinci yarı 1.
+
+### 16c. Hareket Kalitesi için Prompt Mühendisliği
+
+VEED Wan2.5 / Wan2.2 rehberleri ve Picsart Wan2.7 rehberinden derlenen en etkili teknikler:
+
+1. **Hareket fiilleri somut olsun:** "walks slowly" ✓ | "is realistic" ✗
+2. **Kamera talimatı en öne alın:** "The camera slowly pushes in. A woman..." ✓
+3. **Tekil hareket kuralı:** 5 saniyede tek ana hareket. "walks, then sits, then waves" → bozulma.
+4. **Hız belirtin:** "slowly", "smoothly", "in slow motion" hareket stabilitesini artırır.
+5. **Fiziksel detay yaz:** "hair strands sway gently in the wind" > "dynamic hair"
+6. **Guidance 4.5–5 arası:** 5-6 arası prompt'a sadık ama renkler "yakabilir"; 4-4.5 arası daha doğal hareket verir.
+7. **Yüz/el için çözüm:** "medium shot" (yakın plandan kaçın), "hands at sides" veya elleri kadraj dışına alın.
+
+### 16d. İnsansılık için Önerilen Çalışma Düzeni
+
+Seedance'ın en güçlü yönü yüz/cilt/el gerçekçiliği. Açık kaynak yaklaşım:
+
+1. **Temel:** `--model wan22 --yavas --steps 50 --kalite-lora polyhedron` + trigger kelimeleri prompt'ta
+2. **Gelişmiş:** Aynı + `--degisken-cfg` (doğal hareket için)
+3. **En yüksek:** `--maks` + `--kalite-lora instareal` + SeedVR2 upscale (mevcut pipeline)
+4. **A/B test önerisi:** Aynı prompt+seed ile 3 varyant üret:
+   - Sadece `--yavas` (baseline)
+   - `--yavas --kalite-lora polyhedron`
+   - `--yavas --kalite-lora instareal`
+
+**Bilinen sınır:** Wan2.1 (wan14b) ile Seedance yüz kalitesi farkı kapanmıyor. Wan2.2 + Polyhedron/Instareal yaklaşımı daha umut verici ama test verisi henüz yok.
+
+---
+
 ## Referanslar
 
 Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
