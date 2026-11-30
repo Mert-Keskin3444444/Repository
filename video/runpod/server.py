@@ -860,6 +860,25 @@ def _wan_gpu_reload_worker():
     print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")
 
 
+def _wan_lipsync_offload_worker():
+    """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
+    global PIPE
+    t0 = time.time()
+    if PIPE is not None:
+        del PIPE
+        PIPE = None
+    gc.collect()
+    torch.cuda.empty_cache()
+    print(f"[vram] Lipsync: Wan PIPE silindi, VRAM bosaltildi ({time.time()-t0:.1f}s)")
+
+
+def _wan_lipsync_reload_worker():
+    """Lipsync sonrasi Wan'i diskten yeniden yukler (PIPE None oldugu icin .to('cuda') yetersiz)."""
+    t0 = time.time()
+    load_model()
+    print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
+
+
 async def _in_thread(func, *args):
     """Senkron fonksiyonu thread pool'da çalıştırır; event loop serbest kalır."""
     loop = asyncio.get_running_loop()
@@ -1015,15 +1034,16 @@ async def _run_tts_lipsync_pipeline(
         job["stage"] = "dudak senkronu uygulanıyor"
         job["progress"] = 78
 
-    # VRAM FIX: Wan 14B ~39 GiB; LatentSync ~17 GiB gerektirir; A40 44 GiB -> esanli sigmaz.
+    # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with _GPU_LOCK:
-        if PIPE is not None:
-            await _in_thread(_wan_cpu_offload_worker)
+        pipe_was_loaded = PIPE is not None
+        if pipe_was_loaded:
+            await _in_thread(_wan_lipsync_offload_worker)
         try:
             r = await _in_thread(_lipsync_worker, path, audio_path, out_sesli, lipsync_script)
         finally:
-            if PIPE is not None:
-                await _in_thread(_wan_gpu_reload_worker)
+            if pipe_was_loaded:
+                await _in_thread(_wan_lipsync_reload_worker)
 
     if r.returncode == 0:
         out_sesli_aac = out_sesli.replace("_sesli.mp4", "_sesli_aac.mp4")
@@ -1779,15 +1799,16 @@ async def lipsync(
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
-    # VRAM FIX: Wan 14B ~39 GiB; LatentSync ~17 GiB gerektirir; A40 44 GiB -> esanli sigmaz.
+    # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with _GPU_LOCK:
-        if PIPE is not None:
-            await _in_thread(_wan_cpu_offload_worker)
+        pipe_was_loaded = PIPE is not None
+        if pipe_was_loaded:
+            await _in_thread(_wan_lipsync_offload_worker)
         try:
             result = await _in_thread(_lipsync_worker, video_path, audio_path, out_path, lipsync_script)
         finally:
-            if PIPE is not None:
-                await _in_thread(_wan_gpu_reload_worker)
+            if pipe_was_loaded:
+                await _in_thread(_wan_lipsync_reload_worker)
 
     for p in (video_path, audio_path):
         try:
