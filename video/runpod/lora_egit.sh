@@ -144,6 +144,7 @@ echo "[1/3] Latent önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_latents.py" \
   --vae "${WAN_VAE}" \
   --dataset_config "${VERI}/dataset.toml" \
+  --skip_existing \
   2>&1 | tee -a "${LOG_FILE}"
 
 echo ""
@@ -151,6 +152,7 @@ echo "[2/3] Metin gömme önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_text_encoder_outputs.py" \
   --t5 "${WAN_T5}" \
   --dataset_config "${VERI}/dataset.toml" \
+  --skip_existing \
   2>&1 | tee -a "${LOG_FILE}"
 
 # --- Eğitim ---
