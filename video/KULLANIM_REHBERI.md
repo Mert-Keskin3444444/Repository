@@ -132,6 +132,8 @@ curl -s http://POD_ADRES:7860/video/DOSYA_ADI --output video.mp4
 | `result` | Tamamlandığında dosya adı (GET /video/{result} ile indirilir) |
 | `elapsed` | Geçen süre (saniye) |
 | `enhanced_prompt` | Otomatik zenginleştirilen prompt (URL-encoded) |
+| `lipsync_warning` | Lipsync başarısız olup ses gömme fallback'e geçilirse mesaj |
+| `qc` | Kalite kontrol sonucu: `{"pass": true/false, "errors": [...], "elapsed_secs": N}` |
 | `error` | Hata durumunda mesaj |
 
 ### Video Üretimi — Senkron (Geriye Dönük Uyumluluk)
@@ -148,6 +150,9 @@ curl -s -X POST http://POD_ADRES:7860/generate \
 Senkron yanıt header'ları:
 - `X-Elapsed` — üretim süresi (saniye)
 - `X-Enhanced-Prompt` — zenginleştirilen prompt (URL-encoded)
+- `X-QC` — kalite kontrol sonucu: `pass` veya `fail`
+- `X-QC-Warning` — QC hataları (yalnızca fail durumunda, `;` ile ayrılmış)
+- `X-Lipsync-Warning` — lipsync başarısız olup ses gömme fallback'e geçilirse mesaj
 
 ### Diğer Uçlar
 
@@ -160,6 +165,7 @@ Senkron yanıt header'ları:
 | `/upscale` | POST form-data | Video büyütme (SeedVR2 veya ESRGAN). `video` dosya yükleme → JSON `{path, upscaler}` |
 | `/shorts` | POST JSON | YouTube Shorts üretimi (9:16, 60fps). `{prompt, duration}` → JSON `{path}` |
 | `/estimate` | GET | Tahmini üretim süresi. `?duration=5&resolution=480p` |
+| `/loras` | GET | Kullanılabilir LoRA dosyalarını listeler (`{loras:[{name, path, size_mb}], dir}`) |
 | `/health` | GET | Sunucu durumu, model, kuyruk bilgisi |
 | `/video/{dosya}` | GET | Üretilmiş video dosyasını indir |
 | `/audio/{dosya}` | GET | Üretilmiş ses dosyasını indir |
@@ -202,6 +208,34 @@ DOSYA=$(echo $RESP | python3 -c "import sys,json; print(json.load(sys.stdin)['pa
 curl -s http://POD_ADRES:7860/video/$DOSYA -o video_1080p60.mp4
 ```
 
+### LoRA Parametreleri
+
+`/jobs/generate` ve `/generate` uçlarına isteğe bağlı LoRA desteği eklenmiştir:
+
+| Alan | Tür | Varsayılan | Açıklama |
+|---|---|---|---|
+| `lora_path` | string | — | LoRA dosya adı (sadece dosya adı, dizin yolu değil; `.safetensors` uzantılı) |
+| `lora_scale` | float | `1.0` | LoRA ağırlığı (0.0 = devre dışı, 2.0 = maksimum etki) |
+
+Kullanılabilir LoRA'lar: `GET /loras` → `{"loras": [{"name": "detay_v1.safetensors", "path": "/workspace/loras/detay_v1.safetensors", "size_mb": 307.2}], "dir": "/workspace/loras"}`
+
+```bash
+# Mevcut LoRA'ları listele
+curl http://POD_ADRES:7860/loras
+
+# LoRA ile video üret
+curl -s -X POST http://POD_ADRES:7860/jobs/generate \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "prompt": "A cinematic portrait, ultra-detailed skin",
+    "resolution": "720p",
+    "lora_path": "detay_v1.safetensors",
+    "lora_scale": 0.8
+  }'
+```
+
+> **Not:** `lora_path` değeri yalnızca `/workspace/loras/` dizinindeki dosya adı olabilir. Dizin yolu veya `..` içeren değerler reddedilir.
+
 ---
 
 ## 6. Ses Klonlama (Chatterbox)
@@ -230,6 +264,8 @@ Dili otomatik algılar; `--lang tr` ile Türkçe zorunlu kılabilirsiniz.
 ## 7. Dudak Senkronu (LatentSync)
 
 Konuşan bir karakter videosunu ses dosyasıyla senkronize eder.
+
+> **Her zaman açık:** `speech` alanı dolu olduğunda lipsync otomatik uygulanır — ayrıca bir komut vermek gerekmez. Lipsync başarısız olursa sistem ses gömme (audio embed) fallback'e geçer; bu durumda `/status` yanıtında `lipsync_warning` alanı veya senkron `/generate` cevabında `X-Lipsync-Warning` header'ı dolu gelir.
 
 ```bash
 # Temel kullanım

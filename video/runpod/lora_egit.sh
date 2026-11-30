@@ -96,6 +96,7 @@ fi
 # musubi_tuner paketi kurulu değilse yükle
 python -c "import musubi_tuner" 2>/dev/null || (echo "[KURULUM] musubi_tuner paketi yükleniyor..." && cd "${MUSUBI_DIR}" && pip install --quiet -e . && cd -)
 
+
 # bitsandbytes (adamw8bit için)
 python -c "import bitsandbytes" 2>/dev/null || pip install --quiet bitsandbytes
 
@@ -113,6 +114,7 @@ print('[OK] VAE indirildi:', path)
 else
   echo "[OK] Wan VAE mevcut: ${WAN_VAE}"
 fi
+
 
 # --- Checkpoint kaydetme sıklığı ---
 SAVE_STEPS=$(( ADIM / 5 ))
