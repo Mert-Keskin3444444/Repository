@@ -2,9 +2,8 @@
 """
 Kısa bir konuyu/temayı TTS'e uygun, karaktere ve videoya yaraşır bir konuşma metnine genişletir.
 
-Öncelik sırası:
-  1. STUDYO_LLM_KEY ortam değişkeni varsa → Anthropic Claude API (claude-haiku-5-5)
-  2. Yok ise → şablon tabanlı genişletme (yerel, API gerekmez)
+Tamamen yerel çalışır — dışarıya istek atmaz, API anahtarı gerekmez.
+Wan/video altyapısının kendi şablon motoru kullanılır.
 
 Kullanım:
     from konu_genislet import genislet
@@ -13,45 +12,11 @@ Kullanım:
 """
 from __future__ import annotations
 
-import os
-import random
+import hashlib
 import re
 
 # ---------------------------------------------------------------------------
-# LLM yolu (opsiyonel)
-# ---------------------------------------------------------------------------
-
-_LLM_KEY   = os.environ.get("STUDYO_LLM_KEY", "")
-_LLM_MODEL = os.environ.get("STUDYO_LLM_MODEL", "claude-haiku-5-5")
-
-_SYSTEM_PROMPT = (
-    "Sen bir video anlatıcısısın. Kullanıcı sana kısa bir konu veya tema verir, "
-    "sen bunu videoya uygun, enerjik, akıcı ve 'efsane' tarzda 2-5 cümlelik Türkçe bir konuşma metnine çevirirsin. "
-    "Metin TTS ile seslendirilecek; teknik terim, URL veya madde imi kullanma. "
-    "Sadece konuşma metnini yaz, başka hiçbir şey ekleme."
-)
-
-
-def _llm_genislet(konu: str) -> str | None:
-    """Anthropic API ile konu → konuşma. Hata olursa None döner."""
-    try:
-        import anthropic  # pip install anthropic
-        client = anthropic.Anthropic(api_key=_LLM_KEY)
-        msg = client.messages.create(
-            model=_LLM_MODEL,
-            max_tokens=300,
-            system=_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": konu.strip()}],
-        )
-        text = msg.content[0].text.strip()
-        return text if text else None
-    except Exception as e:
-        print(f"[konu_genislet] LLM hatası, şablona düşülüyor: {e}")
-        return None
-
-
-# ---------------------------------------------------------------------------
-# Şablon yolu (her zaman çalışır)
+# Şablon havuzu — konu içeriğine göre varyasyon seçilir (hash ile sabit)
 # ---------------------------------------------------------------------------
 
 _ACILIS = [
@@ -63,6 +28,22 @@ _ACILIS = [
     "Her şey bir anda değişebilir.",
     "Bazen hayat sürprizlerle dolu olur.",
     "Bunu görmek için buraya kadar gelmek zorundaydınız.",
+    "Şimdi dikkatlice izleyin.",
+    "Bu sahne her şeyi değiştiriyor.",
+]
+
+_ORTA_FIILLI = [
+    "{konu} — her detay burada, tam anlamıyla.",
+    "{konu}; bunu kaçırırsanız pişman olursunuz.",
+    "{konu} ve bu an tarihe geçiyor.",
+    "İşte {konu}. Hiçbir şey göründüğü gibi değil.",
+]
+
+_ORTA_ISIM = [
+    "{konu} hakkında her şey bu videoda. Gözlerinizi ayırmayın.",
+    "{konu} — tüm gerçekler, tüm detaylar, sadece burada.",
+    "{konu} üzerine söylenecek en özel şeyler bu karede gizli.",
+    "Bugün {konu} konusunu ele alıyoruz; hazır olun.",
 ]
 
 _KAPANIS = [
@@ -72,31 +53,59 @@ _KAPANIS = [
     "Bir daha olmayabilir; ama bu an gerçekti.",
     "Bu sahne, uzun süre konuşulacak.",
     "Hayat böyle anlarda güzel.",
+    "Sonraki sahneyi merak ediyorsanız, bekleyin.",
+    "Daha iyisi gelecek — ama bu an efsane.",
+]
+
+_EKSTRA = [
+    "Hiç kimsenin görmediği açıları yakalıyoruz.",
+    "Kamera her şeyi kaydetti.",
+    "Sesi kapatmayın — ses de bir o kadar önemli.",
+    "Yorum yazmayı unutmayın.",
+    "",  # bazen ek cümle yok
+    "",
 ]
 
 
-def _sablon_genislet(konu: str) -> str:
-    """Kısa konuyu basit şablonla 2-3 cümlelik konuşmaya çevirir."""
-    konu = konu.strip().rstrip(".")
+def _pick(lst: list, konu: str, offset: int = 0) -> str:
+    """Konuya göre sabit (tekrarlanabilir) ama çeşitli seçim yapar."""
+    idx = int(hashlib.md5((konu + str(offset)).encode()).hexdigest(), 16) % len(lst)
+    return lst[idx]
 
-    # Küçük harf ise başlangıç büyüt
+
+# Fiil ekleri: son kelime bu eklerden biriyle bitiyorsa "fiilli" şablon kullanılır
+_FIIL_EKLER = (
+    "an", "en", "ıyor", "iyor", "uyor", "üyor",
+    "dı", "di", "du", "dü", "tı", "ti", "tu", "tü",
+    "yor", "mış", "miş", "muş", "müş", "ar", "er",
+)
+
+
+def _sablon_genislet(konu: str) -> str:
+    """Kısa konuyu yerel şablonla 2-4 cümlelik konuşmaya çevirir."""
+    konu = konu.strip().rstrip(".")
     konu_duz = konu[0].upper() + konu[1:] if konu else konu
 
-    acilis  = random.choice(_ACILIS)
-    kapanis = random.choice(_KAPANIS)
-
-    # Konu zaten fiil içeriyorsa ("koşan", "anlatan" gibi) farklı bağla
-    fiil_ekler = ("an", "ıyor", "iyor", "uyor", "üyor", "dı", "di", "du", "dü",
-                  "yor", "mış", "miş", "muş", "müş")
     son_kelime = konu.split()[-1].lower() if konu.split() else ""
-    fiilsiz = not any(son_kelime.endswith(e) for e in fiil_ekler)
+    fiilsiz = not any(son_kelime.endswith(e) for e in _FIIL_EKLER)
+
+    acilis  = _pick(_ACILIS, konu, 0)
+    kapanis = _pick(_KAPANIS, konu, 1)
+    ekstra  = _pick(_EKSTRA, konu, 2)
 
     if fiilsiz:
-        orta = f"{konu_duz} hakkında her şey bu videoda. Gözlerinizi ayırmayın."
+        orta_sablonu = _pick(_ORTA_ISIM, konu, 3)
     else:
-        orta = f"{konu_duz} — her detay burada, tam anlamıyla."
+        orta_sablonu = _pick(_ORTA_FIILLI, konu, 3)
 
-    return f"{acilis} {orta} {kapanis}"
+    orta = orta_sablonu.replace("{konu}", konu_duz)
+
+    parcalar = [acilis, orta]
+    if ekstra:
+        parcalar.append(ekstra)
+    parcalar.append(kapanis)
+
+    return " ".join(parcalar)
 
 
 # ---------------------------------------------------------------------------
@@ -105,7 +114,7 @@ def _sablon_genislet(konu: str) -> str:
 
 def genislet(konu: str, max_chars: int = 400) -> str:
     """
-    Kısa konuyu TTS'e hazır konuşma metnine çevirir.
+    Kısa konuyu TTS'e hazır konuşma metnine çevirir. Tamamen yereldir.
 
     Args:
         konu:      Kısa tema/konu cümlesi (örn. "kekonun 1 gününü anlatan")
@@ -117,16 +126,9 @@ def genislet(konu: str, max_chars: int = 400) -> str:
     if not (konu or "").strip():
         return ""
 
-    metin = None
-    if _LLM_KEY:
-        metin = _llm_genislet(konu)
+    metin = _sablon_genislet(konu)
 
-    if not metin:
-        metin = _sablon_genislet(konu)
-
-    # Güvenlik: TTS karakter sınırını aş
     if len(metin) > max_chars:
-        # Cümle sonunda kes
         metin = metin[:max_chars]
         son_nokta = max(metin.rfind("."), metin.rfind("!"), metin.rfind("?"))
         if son_nokta > max_chars // 2:

@@ -29,7 +29,8 @@ import traceback
 import gradio as gr
 try:
     from konu_genislet import genislet as _genislet_konu
-except Exception:
+except Exception as _ke:
+    print(f"[app] konu_genislet yuklenemedi: {_ke}")
     def _genislet_konu(konu, **_):  # noqa: E302
         return konu
 

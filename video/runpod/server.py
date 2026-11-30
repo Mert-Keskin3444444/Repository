@@ -95,10 +95,8 @@ except Exception as _e:
 
 try:
     from konu_genislet import genislet as _genislet_konu
-    _KONU_OK = True
 except Exception as _ke:
-    print(f"[server] konu_genislet yuklenemedi: {_ke}  (konu genisleme devre disi)")
-    _KONU_OK = False
+    print(f"[server] konu_genislet yuklenemedi: {_ke}  (konu → metin genisleme devre disi)")
     def _genislet_konu(konu, **_):  # noqa: E302
         return konu
 
