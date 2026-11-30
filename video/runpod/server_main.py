@@ -66,7 +66,12 @@ except Exception as _qc_e:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     state._GPU_LOCK = asyncio.Lock()
-    model_loader.load_model()
+    # Model arka planda yuklenir; sunucu hemen HTTP isteklerine acilir.
+    # /health "loading" doner, model hazir olunca "ready" gecer.
+    loop = asyncio.get_event_loop()
+    _model_fut = loop.run_in_executor(None, model_loader.load_model)
+    state._background_tasks.add(_model_fut)
+    _model_fut.add_done_callback(state._background_tasks.discard)
     _cleanup_task = asyncio.create_task(jobs_module.cleanup_jobs_loop())
     state._background_tasks.add(_cleanup_task)
     _cleanup_task.add_done_callback(state._background_tasks.discard)
