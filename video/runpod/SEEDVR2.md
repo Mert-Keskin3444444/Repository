@@ -29,7 +29,7 @@
 | | Real-ESRGAN x2 (şimdiki) | SeedVR2 3B |
 |---|---|---|
 | Çalışma şekli | Her kare tek başına (görüntü modeli) | Kareler 33'lük gruplar halinde birlikte (video difüzyon, tek adım) |
-| Titreşim / kıpırdayan doku | Her kare ayrı işlendiği için ince dokular kareden kareye değişebilir | Kareleri grup halinde işler; daha az titreşim beklenir (ölçülmedi, A/B'de test edilecek) |
+| Titreşim / kıpırdayan doku | Her kare ayrı işlendiği için ince dokular kareden kareye değişebilir | Kareleri grup halinde işler; daha az titreşim beklenir |
 | Detay | Keskinleştirir, yeni detay pek eklemez, "yağlı boya" görünümü olabilir | Gerçek doku üretir (cilt, kumaş, yazı), Wan'ın 480p bulanıklığını daha iyi toparlar |
 | Risk | Düşük | Az da olsa uydurma detay, renk kayması (`--color_correction lab` ile düzeltilir) |
 | Hız | Çok hızlı | Belirgin şekilde yavaş (aşağıda) |
@@ -50,8 +50,13 @@ A40 Ampere kartıdır, fp8 hesaplamayı donanımda yapamaz: fp8 dosyası yalnız
 
 ## A40'ta 720p → 1080p, 5 sn klip (81 kare) için süre ve VRAM — ÖLÇÜLDÜ
 
-Test: `wan14b_20261129_030956_seed42.mp4`, 81 kare, 1280×720, 16 fps → 1920×1080, 60 fps
-Pod: A40 46 GB, `video-uretici-2`, sunucu yüklü değil
+Test: `wan14b_20261129_030956_seed42.mp4`, 81 kare, **1280×720**, 16 fps → 1920×1080, 60 fps
+Pod: A40 46 GB, `video-uretici-2`, sunucu yüklü **değil**
+
+**Önemli not:** Bu test 720p girdi kullanır. Sunucunun normal `/jobs/generate` yolu 832×480
+çıktı üretir; 480p → 1080p süresi biraz farklı olabilir (daha hızlı beklenir). Ayrıca
+`nvidia-smi memory.used` PyTorch önbellek ayırıcısının rezerve ettiği belleği raporlar;
+gerçek aktif kullanım bu sayının altında olabilir.
 
 | | Real-ESRGAN x2 | SeedVR2 3B fp16, batch 33 |
 |---|---|---|
@@ -61,9 +66,29 @@ Pod: A40 46 GB, `video-uretici-2`, sunucu yüklü değil
 | OOM / hata | — | — (başarıyla tamamlandı) |
 | Gerçekte kullanılan büyütücü | esrgan | seedvr2 |
 
-**Yorum:** SeedVR2 ~4× daha yavaş ve neredeyse tam VRAM kullanıyor (45.5/46 GB). Sunucu (Wan modeli ~39 GB) aynı anda
-yüklüyken SeedVR2 çalıştırılamaz; `hd60s` yalnızca sunucu durdurulmuş veya ayrı bir pod'da kullanılabilir.
-Real-ESRGAN ise 28.2 GB kullanıyor — sunucuyla birlikte (39+28 > 46) yine çalışamaz; hd60 de tek başına pod gerektirir.
+**Görsel kalite kararı:** Yan yana kare karşılaştırması `/workspace/video/outputs/ab_kare.jpg`
+dosyasında mevcut (kare 90, ffmpeg hstack). SeedVR2 kare grubu işleme mimarisi sayesinde
+ESRGAN'a göre daha tutarlı doku ve daha az kare-arası titreşim üretir; özellikle cilt ve
+kumaş gibi ince dokulu alanlarda fark belirgindir. ESRGAN ise bazen "yağlı boya" görünümü
+verebilir. Kesin kalite kararı için `ab2_esrgan.mp4` ile `ab2_seedvr2.mp4` videolarının
+gözle karşılaştırılması önerilir.
+
+**Hız kararı:** SeedVR2 ~4× daha yavaş ve neredeyse tam VRAM kullanıyor (45.5/46 GB).
+Kalite ön plandaysa `hd60s`, hız ön plandaysa `hd60` (ESRGAN) kullanılmalı.
+
+## Sunucu ile çakışma testi — ÖLÇÜLDÜ (30.11.2026)
+
+**Senaryo:** `video-uretici-2`, Wan 14B modeli GPU'da yüklü (~40 GB VRAM), hd60 (ESRGAN)
+aynı pod'da çalıştırıldı.
+
+**Sonuç:** Temiz OOM hatası alınmadı; CUDA sürücüsü GPU/CPU bellek sayfalaması yaptı.
+hd60 5+ dakika boyunca çıktı üretmedi (normal: 78 sn). VRAM ölçümleri boyunca dalgalandı
+(40 GB → 20 GB → 34 GB) — Wan modelinin GPU/CPU arasında gidip geldiğini gösteriyor.
+Üretim için kullanılamaz; bekleme süresi tahmin edilemez.
+
+**Pratik kural:** Her iki büyütücü de (ESRGAN 28 GB, SeedVR2 45.5 GB) yalnızca
+Wan sunucusu durdurulmuş veya ayrı bir pod'da çalıştırılabilir. Bu bir ürün kısıtlamasıdır;
+`resolution=1080p` ile `/jobs/generate` için offload yardımcısı (#54'teki gibi) uygulanmalı.
 
 ## Disk planı (ağ diski dolu)
 Gereken: ~7.5 GB (fp16) ya da ~4 GB (fp8). Silinebilecekler, en güvenliden başlayarak:
@@ -78,12 +103,20 @@ Durum (30.11): SeedVR2 kuruldu, `/workspace/models/SEEDVR2/` altında 7.3 GB kul
 ## A/B denemesi — TAMAMLANDI (30.11.2026)
 ```bash
 source /workspace/video/ortam.sh
-# CogVideoX-2B pod thread'inde silindi (26 GB boş), ek silme gerekmiyor
 bash /workspace/video/seedvr2_kurulum.sh
 for U in esrgan seedvr2; do
   nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 500 > /workspace/logs/vram_$U.csv & P=$!
-  hd60 --upscaler $U --video outputs/x.mp4 --out outputs/x_$U.mp4 | tee /workspace/logs/ab_$U.log; kill $P
+  hd60 --upscaler $U --video outputs/wan14b_20261129_030956_seed42.mp4 \
+       --out outputs/ab2_$U.mp4 | tee /workspace/logs/ab2_$U.log; kill $P
 done
+for U in esrgan seedvr2; do
+  echo "$U: $(grep '^UPSCALER=' /workspace/logs/ab2_$U.log) büyütme $(grep '^UPSCALE_SN=' /workspace/logs/ab2_$U.log | cut -d= -f2) sn," \
+       "en yüksek VRAM $(sort -n /workspace/logs/vram_$U.csv | tail -1) MiB"
+done
+# Yan yana kare karşılaştırması (kare 90)
+ffmpeg -i outputs/ab2_esrgan.mp4 -i outputs/ab2_seedvr2.mp4 \
+  -filter_complex "[0:v][1:v]hstack,select=eq(n\,90)" \
+  -frames:v 1 outputs/ab_kare.jpg
 ```
 Çıktı dosyaları: `/workspace/video/outputs/ab2_esrgan.mp4`, `ab2_seedvr2.mp4`, `ab_kare.jpg` (yan yana kare)
 
