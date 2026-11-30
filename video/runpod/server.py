@@ -1374,10 +1374,18 @@ def _validate_generate_request(req: GenerateRequest):
         lp = req.lora_path.strip()
         if not lp:
             raise HTTPException(400, "lora_path bos olamaz; LoRA istemiyorsanız alanı göndermeyiniz")
-        if not (lp.endswith(".safetensors") or lp.endswith(".pt") or lp.endswith(".bin")):
-            raise HTTPException(400, "lora_path .safetensors, .pt veya .bin uzantılı olmalı")
-        if not os.path.isfile(lp):
-            raise HTTPException(400, f"LoRA dosyası bulunamadı: {lp}")
+        # Güvenlik: yalnızca basename kabul et (.safetensors), /workspace/loras dışına çıkılmasın
+        basename = os.path.basename(lp)
+        if basename != lp:
+            raise HTTPException(400, "lora_path yalnızca dosya adı olmalı (dizin yolu kabul edilmez)")
+        if not basename.endswith(".safetensors"):
+            raise HTTPException(400, "lora_path yalnızca .safetensors uzantılı olmalı")
+        full_path = os.path.realpath(os.path.join(LORA_DIR, basename))
+        if not full_path.startswith(os.path.realpath(LORA_DIR) + os.sep):
+            raise HTTPException(400, "Geçersiz lora_path")
+        if not os.path.isfile(full_path):
+            raise HTTPException(400, "Belirtilen LoRA dosyası bulunamadı")
+        req.lora_path = full_path  # normalize edilmiş tam yolu kullan
         if req.lora_scale < 0.0 or req.lora_scale > 2.0:
             raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
 
