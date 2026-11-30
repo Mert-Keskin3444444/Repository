@@ -118,6 +118,7 @@ PIPE         = None
 USING_LORA   = False
 ACTIVE_MODEL = None
 _GPU_LOCK: asyncio.Lock = None
+_PIPE_RELOAD_FAILED = False  # Son lipsync reload basarisiz; /health status: reload_failed
 
 # Basit kuyruk derinliği sayacı (asyncio tek iş parçacıklı; await'siz blok GIL ile atomik)
 _pending_gpu_requests: int = 0
@@ -874,11 +875,14 @@ def _wan_lipsync_offload_worker():
 
 def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
+    global _PIPE_RELOAD_FAILED
     t0 = time.time()
     try:
         load_model()
+        _PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:
+        _PIPE_RELOAD_FAILED = True
         print(f"[vram] HATA: Lipsync reload basarisiz: {exc}; sonraki istek yeniden deneyecek")
 
 
@@ -1042,6 +1046,8 @@ async def _run_tts_lipsync_pipeline(
         # Onceki reload hatasi varsa yeniden yukle
         if PIPE is None:
             await _in_thread(load_model)
+            global _PIPE_RELOAD_FAILED
+            _PIPE_RELOAD_FAILED = False
         pipe_was_loaded = PIPE is not None
         if pipe_was_loaded:
             await _in_thread(_wan_lipsync_offload_worker)
@@ -1810,6 +1816,8 @@ async def lipsync(
         # Onceki reload hatasi varsa yeniden yukle
         if PIPE is None:
             await _in_thread(load_model)
+            global _PIPE_RELOAD_FAILED
+            _PIPE_RELOAD_FAILED = False
         pipe_was_loaded = PIPE is not None
         if pipe_was_loaded:
             await _in_thread(_wan_lipsync_offload_worker)
@@ -1837,8 +1845,14 @@ async def lipsync(
 
 @app.get("/health")
 async def health():
+    if _PIPE_RELOAD_FAILED:
+        status = "reload_failed"
+    elif PIPE is not None:
+        status = "ready"
+    else:
+        status = "loading"
     return {
-        "status":    "ready" if PIPE is not None else "loading",
+        "status":    status,
         "model":     ACTIVE_MODEL,
         "lora":      USING_LORA,
         "rife_mode": "in-process" if RIFE_NET is not None else "subprocess",
