@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """
-Metinden video üretimi (text-to-video) — Wan2.1 + CogVideoX-2B yedek.
+Metinden video üretimi (text-to-video) — Wan2.2 / Wan2.1 + CogVideoX-2B yedek.
 
 GPU'yu otomatik algılar ve sığan en iyi modeli seçer:
   * >= 40 GB VRAM (A40, A100, H100)  -> Wan2.1-T2V-14B (en iyi kalite)
   * >= 20 GB VRAM (RTX 3090/4090, A5000, L4 24GB) -> Wan2.1-T2V-14B, CPU offload ile
-  *  <  20 GB VRAM (Colab T4 16 GB)    -> CogVideoX-2B (float16, offload ile)
+  *  <  20 GB VRAM (Colab T4 16 GB)  -> CogVideoX-2B (float16, offload ile)
+
+Wan 2.2 modelleri elle seçilebilir (otomatik seçime dahil değil):
+  * wan22-14b: ~40 GB VRAM  |  wan22-5b: ~24 GB VRAM
 
 Örnek:
   python generate.py --prompt "A red fox running through snowy forest, cinematic"
-  python generate.py --model wan1.3b --prompt "..."     # elle model seçimi
+  python generate.py --model wan22-14b --prompt "..."   # Wan 2.2 14B
+  python generate.py --model wan22-5b  --prompt "..."   # Wan 2.2 5B
+  python generate.py --model wan1.3b   --prompt "..."   # elle model seçimi
 """
 import argparse
 import gc
@@ -23,8 +28,13 @@ import torch
 FAST_LORA = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 
 MODELS = {
-    "wan14b": "Wan-AI/Wan2.1-T2V-14B-Diffusers",
-    "wan1.3b": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    # Wan 2.2 — en yeni açık ağırlıklı seri (Nisan 2026)
+    "wan22-14b": "Wan-AI/Wan2.2-T2V-14B-Diffusers",   # ~40 GB VRAM
+    "wan22-5b":  "Wan-AI/Wan2.2-T2V-5B-Diffusers",    # ~24 GB VRAM
+    # Wan 2.1 — önceki seri
+    "wan14b":    "Wan-AI/Wan2.1-T2V-14B-Diffusers",
+    "wan1.3b":   "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    # Yedek
     "cogvideox2b": "THUDM/CogVideoX-2b",
 }
 
@@ -127,7 +137,7 @@ def run_wan(model_key, args):
     vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
     pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
 
-    fast = args.fast and model_key == "wan14b" and os.path.exists(FAST_LORA)
+    fast = args.fast and model_key in ("wan14b", "wan22-14b") and os.path.exists(FAST_LORA)
     if fast:
         # lightx2v adım+CFG damıtma LoRA'sı: 50 adım yerine 4 adım, CFG yok -> ~20 kat hızlı
         print("[+] Hızlı mod: lightx2v 4 adım LoRA yükleniyor ...")
@@ -142,7 +152,7 @@ def run_wan(model_key, args):
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
 
     # 14B modeli + metin kodlayıcı ~40 GB tutar; daha küçük kartlarda offload şart.
-    need = 60 if model_key == "wan14b" else 20
+    need = 60 if model_key in ("wan14b", "wan22-14b") else 30
     if vram_gb() >= need:
         pipe.to("cuda")
     else:
@@ -196,7 +206,7 @@ def run_cogvideox(args):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Wan2.1 / CogVideoX-2B text-to-video")
+    p = argparse.ArgumentParser(description="Wan2.2 / Wan2.1 / CogVideoX-2B text-to-video")
     p.add_argument("--prompt", required=True, help="Videonun İngilizce açıklaması (en iyi sonuç İngilizce verir)")
     p.add_argument("--negative", default="", help="İstenmeyen şeyler (boş = varsayılan)")
     p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
@@ -217,9 +227,9 @@ def main():
     name = torch.cuda.get_device_name(0)
     model_key = pick_model(args.model)
     print(f"[i] GPU: {name} ({vram_gb():.0f} GB) -> model: {model_key}")
-    if model_key == "wan14b" and vram_gb() < 20:
-        print("[!] Uyarı: Wan2.1-14B için en az 24 GB VRAM önerilir; bellek hatası alabilirsiniz.")
-    if model_key == "wan14b" and args.resolution == "480p" and vram_gb() >= 40:
+    if model_key in ("wan14b", "wan22-14b") and vram_gb() < 20:
+        print("[!] Uyarı: Wan 14B için en az 24 GB VRAM önerilir; bellek hatası alabilirsiniz.")
+    if model_key in ("wan14b", "wan22-14b") and args.resolution == "480p" and vram_gb() >= 40:
         print("[i] İpucu: Bu kartta --resolution 720p de çalışır (daha yavaş, daha net).")
 
     t0 = time.time()
