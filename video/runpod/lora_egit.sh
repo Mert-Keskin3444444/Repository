@@ -157,7 +157,7 @@ python "${MUSUBI_DIR}/wan_cache_text_encoder_outputs.py" \
 
 # --- Eğitim ---
 echo ""
-echo "[3/3] Eğitim başlıyor (${ADIM} adım, bu ~$( echo "scale=0; ${ADIM} * 3 / 60" | bc ) dk sürebilir)..."
+echo "[3/3] Eğitim başlıyor (${ADIM} adım, bu ~$(( ADIM * 3 / 60 )) dk sürebilir)..."
 START_TIME=$(date +%s)
 
 python "${MUSUBI_DIR}/wan_train_network.py" \
@@ -176,6 +176,7 @@ python "${MUSUBI_DIR}/wan_train_network.py" \
   --save_every_n_steps "${SAVE_STEPS}" \
   --mixed_precision bf16 \
   --gradient_checkpointing \
+  --sdpa \
   ${FP8_FLAG} \
   2>&1 | tee -a "${LOG_FILE}"
 
