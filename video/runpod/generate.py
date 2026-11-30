@@ -3,10 +3,12 @@
 Metinden video üretimi (text-to-video) — Wan2.2 / Wan2.1 + CogVideoX-2B yedek.
 
 GPU'yu otomatik algılar ve sığan en iyi modeli seçer:
-  * >= 40 GB VRAM (A40, A100, H100)  -> Wan2.2-T2V-14B (en iyi kalite)
-  * >= 24 GB VRAM (RTX 3090/4090, A5000, L40S 48GB) -> Wan2.2-T2V-5B (orta kalite)
-  * >= 20 GB VRAM                    -> Wan2.1-T2V-14B, CPU offload ile
+  * >= 40 GB VRAM (A40, A100, H100)  -> Wan2.1-T2V-14B (en iyi kalite)
+  * >= 20 GB VRAM (RTX 3090/4090, A5000, L4 24GB) -> Wan2.1-T2V-14B, CPU offload ile
   *  <  20 GB VRAM (Colab T4 16 GB)  -> CogVideoX-2B (float16, offload ile)
+
+Wan 2.2 modelleri elle seçilebilir (otomatik seçime dahil değil):
+  * wan22-14b: ~40 GB VRAM  |  wan22-5b: ~24 GB VRAM
 
 Örnek:
   python generate.py --prompt "A red fox running through snowy forest, cinematic"
@@ -57,10 +59,6 @@ def pick_model(requested):
     if requested != "auto":
         return requested
     v = vram_gb()
-    if v >= 40:
-        return "wan22-14b"
-    if v >= 24:
-        return "wan22-5b"
     if v >= 20:
         return "wan14b"
     return "cogvideox2b"
