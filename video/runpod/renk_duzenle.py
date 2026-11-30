@@ -63,8 +63,9 @@ def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int) -> None:
     egri = profil["egri"]
     curves_filter = f"curves=master='{egri}'"
 
-    # Unsharp mask: luma (Y) kanalını keskinleştirir, kroma değişmez
-    unsharp_filter = f"unsharp=5:5:{profil['keskinlik']:.2f}:0:0:0"
+    # Unsharp mask: luma (Y) kanalını keskinleştirir, kroma amount=0 (değişmez)
+    # chroma_msize_x/y minimum 3 olmalı; amount=0 ile etki sıfırdır
+    unsharp_filter = f"unsharp=5:5:{profil['keskinlik']:.2f}:5:5:0"
 
     filtreler = [eq_filter, curves_filter, unsharp_filter]
 
