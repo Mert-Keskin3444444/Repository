@@ -174,8 +174,6 @@ python "${MUSUBI_DIR}/wan_train_network.py" \
   --save_every_n_steps "${SAVE_STEPS}" \
   --mixed_precision bf16 \
   --gradient_checkpointing \
-  --cache_latents \
-  --cache_text_encoder_outputs \
   ${FP8_FLAG} \
   2>&1 | tee -a "${LOG_FILE}"
 
