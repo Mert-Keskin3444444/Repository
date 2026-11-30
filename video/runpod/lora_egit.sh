@@ -49,6 +49,7 @@ esac
 LORA_DIR="/workspace/loras"
 MUSUBI_DIR="/workspace/musubi-tuner"
 LOG_FILE="/workspace/lora_egitim_${ISIM}.log"
+WAN_VAE="/workspace/wan_vae/Wan2.1_VAE.pth"
 
 echo "========================================================"
 echo " LoRA Eğitimi — Wan 2.1 (${MODEL})"
@@ -100,6 +101,19 @@ python -c "import bitsandbytes" 2>/dev/null || pip install --quiet bitsandbytes
 
 mkdir -p "${LORA_DIR}"
 
+# --- Orijinal Wan VAE indir (musubi-tuner için gerekli, Diffusers formatıyla uyumsuz) ---
+if [[ ! -f "${WAN_VAE}" ]]; then
+  echo "[VAE] Orijinal Wan 2.1 VAE indiriliyor (~400 MB)..."
+  mkdir -p "$(dirname "${WAN_VAE}")"
+  python3 -c "
+from huggingface_hub import hf_hub_download
+path = hf_hub_download(repo_id='Wan-AI/Wan2.1-T2V-14B', filename='Wan2.1_VAE.pth', local_dir='$(dirname "${WAN_VAE}")')
+print('[OK] VAE indirildi:', path)
+"
+else
+  echo "[OK] Wan VAE mevcut: ${WAN_VAE}"
+fi
+
 # --- Checkpoint kaydetme sıklığı ---
 SAVE_STEPS=$(( ADIM / 5 ))
 (( SAVE_STEPS < 100 )) && SAVE_STEPS=100
@@ -112,7 +126,7 @@ FP8_FLAG=""
 echo ""
 echo "[1/3] Latent önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_latents.py" \
-  --vae "${MODEL_DIR}/vae/diffusion_pytorch_model.safetensors" \
+  --vae "${WAN_VAE}" \
   --dataset_config "${VERI}/dataset.toml" \
   2>&1 | tee -a "${LOG_FILE}"
 
@@ -130,7 +144,7 @@ START_TIME=$(date +%s)
 
 python "${MUSUBI_DIR}/wan_train_network.py" \
   --dit "${MODEL_DIR}/transformer" \
-  --vae "${MODEL_DIR}/vae/diffusion_pytorch_model.safetensors" \
+  --vae "${WAN_VAE}" \
   --text_encoder1 "${MODEL_DIR}/text_encoder" \
   --dataset_config "${VERI}/dataset.toml" \
   --output_dir "${LORA_DIR}" \
