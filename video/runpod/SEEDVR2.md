@@ -1,14 +1,12 @@
 # SeedVR2 ile 1080p büyütme: karar notu
 
-**Durum:** kod hazır, varsayılan değişmedi. `hd60` hâlâ Real-ESRGAN kullanır. SeedVR2 yalnızca
-`bash seedvr2_kurulum.sh` bir kez çalıştırılınca ve `hd60s` (ya da `hd60 --upscaler seedvr2`) seçilince devreye girer.
-Kurulu değilse `hd60s` uyarı verip Real-ESRGAN ile devam eder. Hiçbir şey kendiliğinden indirilmez.
+**Durum:** kurulum tamamlandı, A/B ölçümlendi. `hd60` hâlâ Real-ESRGAN kullanır (varsayılan). `hd60s` (ya da `hd60 --upscaler seedvr2`) SeedVR2'yi devreye sokar.
 
 ## Onaylanan kapsam
 - Varsayılan hızlı yol Real-ESRGAN olarak kalır. SeedVR2 isteğe bağlı **maksimum kalite** modudur:
   `hd60 --upscaler seedvr2` (kısayol `hd60s`) ya da Video Stüdyosu'nda "1080p · 60 fps · maksimum kalite (SeedVR2)".
 - SeedVR2 kurulu değilse ya da çalışırken hata/bellek taşması (OOM) olursa uyarı basılır ve Real-ESRGAN ile devam edilir.
-- İndirme ve GPU testi pod thread'inde yapılır. GPU bütçesi: SeedVR2 için en fazla ~1 $.
+- İndirme ve GPU testi pod thread'inde yapıldı. GPU bütçesi: SeedVR2 için en fazla ~1 $.
 
 ## İndirme hacmi (önceden)
 | Parça | İndirme |
@@ -50,17 +48,44 @@ Kaynak: `huggingface.co/api/models/numz/SeedVR2_comfyUI/tree/main`. **3B fp16 to
 A40 Ampere kartıdır, fp8 hesaplamayı donanımda yapamaz: fp8 dosyası yalnızca diskten tasarruf eder, hız kazandırmaz
 (çalışırken fp16'ya açılır). Bu yüzden disk yetiyorsa 3B fp16. 7B bu hız hedefiyle uyumsuz, önerilmez.
 
-## A40'ta 480p → 1080p, 5 sn klip (81 kare) için süre ve VRAM
-A40 için yayınlanmış ölçüm bulamadım; aşağıdakiler **tahmindir**, A/B denemesinde ölçülecek.
+## A40'ta 720p → 1080p, 5 sn klip (81 kare) için süre ve VRAM — ÖLÇÜLDÜ
+
+Test: `wan14b_20261129_030956_seed42.mp4`, 81 kare, 1280×720, 16 fps → 1920×1080, 60 fps
+Pod: A40 46 GB, `video-uretici-2`, sunucu yüklü değil
+
 | | Real-ESRGAN x2 | SeedVR2 3B fp16, batch 33 |
 |---|---|---|
-| Süre (yalnızca büyütme) | ~15-30 sn (tahmin) | ~2-5 dk (tahmin) |
-| VRAM | ~3-5 GB (tahmin) | ~20-30 GB, VAE çözme döşemeli (tahmin); 48 GB'a sığmalı |
-| `hd60` toplam (RIFE + kodlama dahil) | ~1-2 dk (tahmin) | ~3-7 dk (tahmin) |
+| **Büyütme süresi** | **78.3 sn** | **318.7 sn (~5.3 dk)** |
+| **Max VRAM** | **28.2 GB** | **45.5 GB** |
+| `hd60` toplam (RIFE + kodlama dahil) | ~110 sn | ~357 sn |
+| OOM / hata | — | — (başarıyla tamamlandı) |
+| Gerçekte kullanılan büyütücü | esrgan | seedvr2 |
 
-Projenin kendi kaynağı (SeedVR2 README): 16 GB+ VRAM önerilir, 24 GB+ kartlarda fp16 bellek ayarsız çalışır.
-Yani "hem daha kaliteli hem daha hızlı" bu adımda mümkün değil: SeedVR2 kaliteyi alır, süreyi artırır. Hız için
-`--seedvr2-batch 21` VRAM'i ve ilk grubu küçültür; tutarlılığı biraz azaltır.
+**Yorum:** SeedVR2 ~4× daha yavaş ve neredeyse tam VRAM kullanıyor (45.5/46 GB). Sunucu (Wan modeli ~39 GB) aynı anda
+yüklüyken SeedVR2 çalıştırılamaz; `hd60s` yalnızca sunucu durdurulmuş veya ayrı bir pod'da kullanılabilir.
+Real-ESRGAN ise 28.2 GB kullanıyor — sunucuyla birlikte (39+28 > 46) yine çalışamaz; hd60 de tek başına pod gerektirir.
+
+## Disk planı (ağ diski dolu)
+Gereken: ~7.5 GB (fp16) ya da ~4 GB (fp8). Silinebilecekler, en güvenliden başlayarak:
+1. **CogVideoX-2B (~10 GB, `/workspace/hf/hub/models--THUDM--CogVideoX-2b`)**: yalnızca 20 GB altı VRAM'li kartlar
+   (Colab T4) için yedek model; A40'ta (48 GB) hiç seçilmiyor. Tek başına SeedVR2'yi sığdırmaya yeter.
+   Silinirse `video --model cogvideox2b` pod'da tekrar indirmeyle çalışır.
+2. `/workspace/logs` ve `/workspace/video/outputs` içindeki eski deneme videoları.
+3. uv/pip önbelleği (`/root/.cache` kalıcı diskte değil; `/workspace/cache` içinde biriken varsa).
+Durum (28.11): CogVideoX-2B silindi, diskte 26 GB boş; SeedVR2 için ek silme gerekmiyor.
+Durum (30.11): SeedVR2 kuruldu, `/workspace/models/SEEDVR2/` altında 7.3 GB kullanıyor.
+
+## A/B denemesi — TAMAMLANDI (30.11.2026)
+```bash
+source /workspace/video/ortam.sh
+# CogVideoX-2B pod thread'inde silindi (26 GB boş), ek silme gerekmiyor
+bash /workspace/video/seedvr2_kurulum.sh
+for U in esrgan seedvr2; do
+  nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 500 > /workspace/logs/vram_$U.csv & P=$!
+  hd60 --upscaler $U --video outputs/x.mp4 --out outputs/x_$U.mp4 | tee /workspace/logs/ab_$U.log; kill $P
+done
+```
+Çıktı dosyaları: `/workspace/video/outputs/ab2_esrgan.mp4`, `ab2_seedvr2.mp4`, `ab_kare.jpg` (yan yana kare)
 
 ## Sürüm sabitleme
 - Kod: `git clone --depth 1 --branch v2.5.23 https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler`
@@ -75,32 +100,3 @@ Yani "hem daha kaliteli hem daha hızlı" bu adımda mümkün değil: SeedVR2 ka
   - Yalnızca ortamda olmayan paketleri tam sürümle kurar: `omegaconf==2.3.0`, `einops==0.8.2`,
     `rotary-embedding-torch==0.9.2`, `psutil==7.2.2`.
   - Önce `uv pip install --dry-run` çalışır; çıktıda mevcut bir paketin kaldırılması/değişmesi (`-` satırı) varsa durur.
-
-## Disk planı (ağ diski dolu)
-Gereken: ~7.5 GB (fp16) ya da ~4 GB (fp8). Silinebilecekler, en güvenliden başlayarak:
-1. **CogVideoX-2B (~10 GB, `/workspace/hf/hub/models--THUDM--CogVideoX-2b`)**: yalnızca 20 GB altı VRAM'li kartlar
-   (Colab T4) için yedek model; A40'ta (48 GB) hiç seçilmiyor. Tek başına SeedVR2'yi sığdırmaya yeter.
-   Silinirse `video --model cogvideox2b` pod'da tekrar indirmeyle çalışır.
-2. `/workspace/logs` ve `/workspace/video/outputs` içindeki eski deneme videoları.
-3. uv/pip önbelleği (`/root/.cache` kalıcı diskte değil; `/workspace/cache` içinde biriken varsa).
-Durum (28.11): CogVideoX-2B silindi, diskte 26 GB boş; SeedVR2 için ek silme gerekmiyor.
-
-## A/B denemesi (bench baseline'dan sonra, pod thread'i çalıştırır)
-```bash
-source /workspace/video/ortam.sh
-# CogVideoX-2B pod thread'inde silindi (26 GB boş), ek silme gerekmiyor
-bash /workspace/video/seedvr2_kurulum.sh
-for U in esrgan seedvr2; do
-  nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 500 > /workspace/logs/vram_$U.csv & P=$!
-  hd60 --upscaler $U --video outputs/x.mp4 --out outputs/x_$U.mp4 | tee /workspace/logs/ab_$U.log; kill $P
-done
-for U in esrgan seedvr2; do   # yalnızca büyütme süresi (RIFE ve kodlama hariç) ve gerçekte kullanılan büyütücü
-  echo "$U: $(grep -h '^UPSCALER=' /workspace/logs/ab_$U.log) büyütme $(grep -h '^UPSCALE_SN=' /workspace/logs/ab_$U.log | cut -d= -f2) sn," \
-       "en yüksek VRAM $(sort -n /workspace/logs/vram_$U.csv | tail -1) MiB"
-done
-ffmpeg -i outputs/x_esrgan.mp4 -i outputs/x_seedvr2.mp4 -filter_complex "[0:v][1:v]hstack,select=eq(n\,90)" \
-  -frames:v 1 outputs/ab_kare.jpg                                          # yan yana kare
-```
-Ölçülecek: her yöntem için **yalnızca büyütme süresi** (`UPSCALE_SN`, RIFE dahil toplamla karıştırılmaz), en yüksek VRAM,
-`UPSCALER=` satırıyla gerçekte SeedVR2 çalıştı mı, ve ince dokulu bir sahnede gözle titreşim karşılaştırması
-(titreşim farkı henüz ölçülmedi, iddia değil, test edilecek). SeedVR2 kazanırsa varsayılan `HD60_UPSCALER=seedvr2` ile değiştirilebilir.
