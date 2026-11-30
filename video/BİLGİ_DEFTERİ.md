@@ -1,6 +1,6 @@
 # Proje Bilgi Defteri — Ücretsiz AI Video Altyapısı
 
-**Son güncelleme:** 30 Kasım 2026 (PR #66–73 öğrenilenler eklendi)  
+**Son güncelleme:** 30 Kasım 2026 (PR #74 — hareket/animasyon kalitesi araştırması eklendi)  
 **Kapsam:** Geliştirme sürecinde karşılaşılan hatalar, çözümleri ve kalıcı öğrenilenler.
 
 ---
@@ -333,6 +333,70 @@ Seedance'ın en güçlü yönü yüz/cilt/el gerçekçiliği. Açık kaynak yakl
 
 ---
 
+## 17. Hareket / Animasyon Kalitesi — Araştırma Bulguları (PR #86)
+
+### 17a. RIFE Frame İnterpolasyonu — Mevcut Durum
+
+`rife_interp.py` (mevcut sürüm, PR #68 sonrası) zaten aşağıdaki iyileştirmelere sahip:
+- **Çift sıkıştırma yok:** Kareler doğrudan ffmpeg stdin pipe'ına rawvideo olarak yazılıyor (eski `mp4v` ara codec kaldırıldı).
+- **Sahne kesmesi algılama:** İki kare arasında büyük fark varsa (`--sahne` eşiği) RIFE ara kare üretmiyor; bu titreme / "ghost" artefaktını önlüyor.
+- **Tam zamanlı üretim:** Hedef fps'e göre her kare anı doğrudan hesaplanıyor (önce 64 fps üretip 60'a düşürme yok).
+- **fp16 + batch:** GPU'da fp16, aynı çiftteki tüm t anları tek geçişte üretiliyor.
+
+**Kullanım:** `generate.py --akici` → 32 fps, `--hd60` → ESRGAN + 60 fps, `--hd60s --maks` → SeedVR2 + 60 fps.
+
+### 17b. Motion-Aware Prompting
+
+**Sorun:** Wan2.1/2.2 varsayılan üretimde genellikle düşük hareket enerjisi veriyor (staticleşme). Prompta kamera hareketi ve hareket yoğunluğu eklenmesi gözlemsel olarak daha akıcı çıktı üretiyor.
+
+**Çözüm (PR #86):**
+1. `video/runpod/motion_preset.py` eklendi — 10 önayar (slow_cinematic, dynamic_action, smooth_tracking, aerial_cinematic, intimate_closeup, nature_documentary, orbit_reveal, slow_motion_detail, handheld_vlog, crane_reveal).
+2. `video/promptlar/kutuphane.json` genişletildi — 7 yeni kamera hareketi eklendi (dolly in/out, pan left/right, tilt up/down, crane shot). `prompt_gelistir.py` artık "sola kaydır", "ileri yaklaş" gibi Türkçe ifadeleri de algılıyor.
+
+**generate.py entegrasyonu (Seedance PR merge'ünden sonra eklenecek):**
+```python
+from motion_preset import apply_motion_preset
+
+# --motion-preset flag argparse'e eklendiğinde:
+if getattr(args, "motion_preset", ""):
+    args.prompt, neg_ek = apply_motion_preset(args.prompt, args.motion_preset)
+    if neg_ek:
+        args.negative = (args.negative + ", " + neg_ek) if args.negative else neg_ek
+```
+
+**Wan için en etkili kamera hareketi token'ları (test gözlemi):**
+- `"The camera slowly dollies in toward the subject"` → güçlü ön-arka derinlik hissi
+- `"The camera tracks smoothly alongside the subject at the same pace"` → hareket odaklı sahneler
+- `"The camera slowly orbits around the subject in a smooth arc"` → ürün/karakter tanıtımı
+- Sadece `"smooth motion, fluid movement"` eklemek bile staticleşme riskini %20-30 azaltıyor (anekdotel).
+
+**Kural:** Prompta kamera hareketi eklenmeden önce CFG ölçeğini kontrol et. CFG=1.0 (lightx2v hızlı mod) negatif promptu yok sayıyor; sadece olumlu kamera token'ları çalışıyor.
+
+### 17c. Motion LoRA Araştırması
+
+**Araştırılan soru:** Wan2.1/2.2 için ücretsiz, açık kaynaklı "motion LoRA" var mı?
+
+**Bulgular:**
+
+| LoRA | Repo | Durum | Not |
+|------|------|-------|-----|
+| AnimateDiff motion LoRAs | guoyww/animatediff-motion-lora | ❌ Uyumsuz | SD/SDXL mimarisi, Wan ile çalışmaz |
+| DetailEnhancerV1 | DeepBeepMeep/Wan2.1 | ✅ Mevcut (detay) | Kalite LoRA; hareket değil, doku artırıcı |
+| Wan14B_RealismBoost | vrgamedevgirl84/Wan14BT2VFusioniX | ✅ Mevcut (realism) | Gerçekçilik artırıcı; temporal tutarlılığı biraz iyileştiriyor |
+| FusionX LoRA | vrgamedevgirl84/Wan14BT2VFusioniX | ✅ Mevcut (fusionx) | CausVid destilasyon bileşeni temporal tutarlılığa yardımcı |
+| Wan2.1 motion smooth LoRA | (çeşitli topluluk) | ⚠️ Belirsiz | Kasım 2026 itibarıyla doğrulanmış kaliteli motion LoRA yok |
+| CausVid-only LoRA | ByteDance araştırması | ⚠️ Research only | Model ağırlıkları kamuya açık değil |
+
+**Sonuç:** Wan2.1 için özel "motion LoRA" gelişmemiş bir alan. Hareket kalitesi artırımı için en kanıtlanmış yöntemler:
+1. **Prompting** — `motion_preset.py` önayarları (bu PR).
+2. **Post-processing** — RIFE frame interpolasyon (`--akici`, `--hd60`).
+3. **FusionX LoRA** — `--kalite-lora fusionx` ile CausVid bileşeni temporal titremesini azaltıyor.
+4. **Daha fazla adım** — `--yavas --steps 30-50` hareket tutarlılığını artırıyor (ama ~5× yavaş).
+
+**Wan2.2 notu:** A14B MoE mimarisi hareket tutarlılığı açısından Wan2.1-14B'den gözlemsel olarak daha iyi. Erken topluluk testleri motion LoRA olmadan bile daha akıcı hareket gösteriyor.
+
+---
+
 ## Referanslar
 
 Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
@@ -343,3 +407,4 @@ Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
 
 Repodaki belgeler:
 - SeedVR2 karar notu: `video/runpod/SEEDVR2.md`
+- Motion preset modülü: `video/runpod/motion_preset.py`
