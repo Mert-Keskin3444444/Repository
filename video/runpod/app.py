@@ -1,443 +1,964 @@
 #!/usr/bin/env python3
-"""Video Stüdyosu: tarayıcıdan yaz -> video al.
-
-Wan2.1-14B (4 adım hızlı mod) + RIFE akıcılaştırma + 1080p/60 fps + Türkçe seslendirme
-(Chatterbox, isteğe bağlı ses klonlama) + dudak senkronu (LatentSync) tek sayfada.
-
-RunPod'da çalıştırma:   arayuz   (ya da bash /workspace/video/arayuz.sh)  ->  Connect > HTTP 7860
-GPU'suz deneme modu:    STUDYO_DEMO=1 python app.py               (gerçek model yerine ffmpeg ile sahte video)
-
-Model ilk açılışta arka planda bir kez yüklenir; sonraki videolar beklemeden başlar.
-Aynı anda tek iş çalışır (GPU belleği taşmasın diye); diğer istekler sıraya girer.
-Güvenlik: STUDYO_SIFRE ortam değişkeni yoksa (deneme modu hariç) arayüz açılmaz.
-Tasarruf: son işten STUDYO_BOSTA_DK dakika (varsayılan 20, 0 = kapalı) sonra pod kendini durdurur.
-Hız: STUDYO_HIZ ortam değişkeni (varsayılan "eski" = CPU offload, fp32 VAE; ölçülene kadar değişmez).
-"turbo" = dönüştürücü GPU'da kalır + SageAttention + bf16 VAE. Virgülle ek: "turbo,derle"
-(torch.compile), "turbo,hizlivae" (LightTAE, önizleme kalitesi). Ayrıntı: hizlandir.py
-Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
-import glob
-import re
+Wan2.1 T2V warm API server — modüler giriş noktası.
+Tüm iş mantığı ayrı modüllere bölünmüştür:
+  config.py       — sabitler
+  state.py        — değişken global'lar
+  model_loader.py — model/RIFE yükleme
+  workers.py      — senkron ağır iş fonksiyonları + _in_thread
+  jobs.py         — iş kuyruğu takibi
+  ui.py           — web arayüzü HTML
+"""
+import asyncio
+import gc
+import json as _json
+import math
 import os
-import shutil
-import subprocess
 import sys
-import threading
 import time
-import traceback
+import urllib.parse
+import uuid
+from contextlib import asynccontextmanager
+from typing import Optional
 
-import gradio as gr
+import torch
+import uvicorn
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from pydantic import BaseModel
 
-if int(gr.__version__.split(".")[0]) < 6:
-    sys.exit(f"[!] Gradio 6 gerekli (kurulu: {gr.__version__}). Kur: pip install 'gradio>=6,<7'")
+# Yerel modüller
+import config
+import jobs as jobs_module
+import model_loader
+import state
+import workers
+from ui import _HTML
 
-# ---------------------------------------------------------------- ayarlar
-_D = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [_D, os.path.dirname(_D)]  # pod: /workspace/video, depo: video/runpod + video/
+# ---------------------------------------------------------------------------
+# Prompt geliştirici + QC entegrasyonu
+# ---------------------------------------------------------------------------
+
+_VIDEO_DIR = "/workspace/video"
+if _VIDEO_DIR not in sys.path:
+    sys.path.insert(0, _VIDEO_DIR)
+
 try:
-    from generate import FAST_LORA, MODELS, WAN_NEGATIVE
-except ImportError:  # deneme modu: torch kurulu değilse generate.py içe aktarılamaz, sabitler gerekmez
-    FAST_LORA, MODELS, WAN_NEGATIVE = "", {"wan14b": ""}, ""
+    from prompt_gelistir import gelistir as _gelistir
+    _GELISTIR_OK = True
+except Exception as _e:
+    print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
+    _GELISTIR_OK = False
 
-# Yardımcı betikler (rife_interp.py, hd60.py, tts.py, lipsync.sh) bu dosyanın yanında durur
-VIDEO_DIR = os.environ.get("VIDEO_DIR", _D)
-ENVS = os.environ.get("ENVS_DIR", "/workspace/envs")
-OUT = os.environ.get("STUDYO_OUT", "/workspace/video/outputs")
-PORT = int(os.environ.get("STUDYO_PORT", "7860"))
-WAN_ID = MODELS["wan14b"]
-PY_VIDEO = os.path.join(ENVS, "video/bin/python") if os.path.exists(os.path.join(ENVS, "video/bin/python")) else sys.executable
-PY_TTS = os.path.join(ENVS, "tts/bin/python")
-SESLER = os.environ.get("SESLER_DIR", "/workspace/video/sesler")   # tts.py --kaydet buraya yazar
-HAZIR_SES = "Hazır ses (Chatterbox)"
-HIZ = {x.strip() for x in os.environ.get("STUDYO_HIZ", "eski").split(",") if x.strip()}
-
-RES = {"720p yatay (1280x720)": (1280, 720), "720p dikey / Shorts (720x1280)": (720, 1280)}  # en düşük 720p
-KALITE = ["Standart (16 fps, en hızlı)", "Akıcı (32 fps, ek süre)", "1080p · 60 fps (720p üretim + büyütme, ek süre)",
-          "1080p · 60 fps · maksimum kalite (720p üretim + SeedVR2, en yavaş)"]
-
-ORNEKLER = [
-    ["A red fox running through a snowy forest at sunrise, golden light, cinematic tracking shot, shallow depth of field"],
-    ["Aerial drone shot over Istanbul Bosphorus at sunset, ships sailing, warm light, ultra realistic, 4k"],
-    ["Close-up of a barista pouring latte art in a cozy cafe, steam rising, soft window light, slow motion"],
-    ["A young woman smiling and talking to the camera in a bright modern living room, natural light, realistic"],
-]
+try:
+    from qc_kapisi import run_qc as _run_qc
+    _QC_OK = True
+    print("[server] QC kapisi hazir")
+except Exception as _qc_e:
+    print(f"[server] qc_kapisi yuklenemedi: {_qc_e}  (QC devre disi)")
+    _QC_OK = False
 
 
-def gpu_var():
-    try:
-        import torch
-        return torch.cuda.is_available()
-    except Exception:
-        return False
+# ---------------------------------------------------------------------------
+# Uygulama başlatma
+# ---------------------------------------------------------------------------
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    state._GPU_LOCK = asyncio.Lock()
+    model_loader.load_model()
+    _cleanup_task = asyncio.create_task(jobs_module.cleanup_jobs_loop())
+    state._background_tasks.add(_cleanup_task)
+    _cleanup_task.add_done_callback(state._background_tasks.discard)
+    yield
+    gc.collect()
+    torch.cuda.empty_cache()
 
 
-DEMO = os.environ.get("STUDYO_DEMO") == "1" or not gpu_var()
-os.makedirs(OUT, exist_ok=True)
+app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 
 
-def sh(cmd, **kw):
-    """Komutu çalıştırır; hata olursa son satırları kullanıcıya gösterir."""
-    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
-    if r.returncode != 0:
-        kuyruk = "\n".join((r.stderr or r.stdout).strip().splitlines()[-8:])
-        raise gr.Error(f"Adım başarısız: {os.path.basename(str(cmd[1] if len(cmd) > 1 else cmd[0]))}\n{kuyruk}", duration=None)
-    return r
+# ---------------------------------------------------------------------------
+# Ortak TTS + Lipsync pipeline yardimcisi
+# ---------------------------------------------------------------------------
 
+async def _run_tts_lipsync_pipeline(
+    req_speech: str, req_voice: str, req_lang: str, req_emotion: str,
+    req_duration: float, path: str, ts: str, uid: str,
+    job=None,
+    pre_audio_path: str = None,
+):
+    """
+    TTS uretir (veya onceden uretilmis dosyayi kullanir), lipsync uygular, ses gomme fallback yapar.
+    (path) uzerinde calisir; yeni dosya yolunu ve lipsync_warning'i doner.
+    """
+    tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
+    tts_py     = config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
+    emo_key    = req_emotion.lower().strip()
+    emo        = config.EMOTION_PARAMS.get(emo_key, config.EMOTION_PARAMS["nötr"])
 
-def ffmpeg(*args):
-    return sh(["ffmpeg", "-y", "-loglevel", "error", *args])
+    if pre_audio_path and os.path.exists(pre_audio_path):
+        audio_path = pre_audio_path
+        print(f"[pipeline] Onceden uretilen TTS kullaniliyor: {audio_path}")
+    else:
+        audio_path = os.path.join(config.OUTPUT_DIR, f"tts_gen_{ts}_{uid}.wav")
 
+        voice_key = req_voice.lower().strip()
+        ref_path  = config.VOICE_REFS.get(voice_key)
+        if ref_path and os.path.exists(ref_path):
+            print(f"[pipeline] TTS referans ses: {ref_path}")
+        else:
+            ref_path = None
+            print(f"[pipeline] TTS referans ses bulunamadi ({voice_key}), varsayilan kullaniliyor")
 
-def sure(yol):
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", yol],
-                       capture_output=True, text=True)
-    try:
-        return float(r.stdout.strip())
-    except ValueError:
-        return 0.0
+        print(f"[pipeline] TTS: '{req_speech[:60]}'  voice={req_voice}  emotion={req_emotion}  "
+              f"exag={emo['exaggeration']}  cfg={emo['cfg']}")
+        if job:
+            job["stage"] = "ses uretiliyor (TTS)"
+            job["progress"] = 72
 
+        async with state._GPU_LOCK:
+            tts_result = await workers._in_thread(
+                workers._tts_worker,
+                req_speech, audio_path, req_lang,
+                emo["exaggeration"], emo["cfg"],
+                tts_script, tts_py, ref_path,
+            )
+        if tts_result.returncode != 0:
+            try:
+                os.remove(audio_path)
+            except FileNotFoundError:
+                pass
+            raise RuntimeError(f"TTS hatasi: {tts_result.stderr[-300:]}")
 
-# ---------------------------------------------------------------- model (gerçek mod)
-_pipe, _pipe_err = None, None
-_pipe_lock = threading.Lock()
+    audio_secs = workers._audio_duration(audio_path)
+    print(f"[pipeline] Ses suresi: {audio_secs:.2f} sn")
 
+    lipsync_warning = None
+    out_sesli = path.replace(".mp4", "_sesli.mp4")
+    orig_path = path
+    lipsync_script = os.path.join(config.RUNPOD_DIR, "lipsync.sh")
+    print(f"[pipeline] LatentSync uygulanıyor (her zaman açık) ...")
+    if job:
+        job["stage"] = "dudak senkronu uygulanıyor"
+        job["progress"] = 78
 
-def model_yukle():
-    """Wan2.1-14B + lightx2v 4 adım LoRA. Bir kez yüklenir, bellekte kalır."""
-    global _pipe, _pipe_err
-    with _pipe_lock:
-        if _pipe is not None or DEMO:
-            return _pipe
+    # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
+    async with state._GPU_LOCK:
+        # Onceki reload hatasi varsa yeniden yukle
+        if state.PIPE is None:
+            await workers._in_thread(model_loader.load_model)
+            state._PIPE_RELOAD_FAILED = False
+        pipe_was_loaded = state.PIPE is not None
+        if pipe_was_loaded:
+            await workers._in_thread(workers._wan_lipsync_offload_worker)
         try:
-            import torch
-            from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
-            print("[+] Wan2.1-14B yükleniyor (yalnızca bir kez, ~3-4 dk) ...", flush=True)
-            import hizlandir
-            turbo = "turbo" in HIZ
-            vae = AutoencoderKLWan.from_pretrained(WAN_ID, subfolder="vae",
-                                                   torch_dtype=torch.bfloat16 if turbo else torch.float32)
-            pipe = WanPipeline.from_pretrained(WAN_ID, vae=vae, torch_dtype=torch.bfloat16)
-            if os.path.exists(FAST_LORA):
-                pipe.load_lora_weights(os.path.dirname(FAST_LORA), weight_name=os.path.basename(FAST_LORA),
-                                       adapter_name="lightx2v")
-                pipe.fuse_lora(lora_scale=1.0)
-                pipe.unload_lora_weights()
-            pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
-            hizlandir.yerlestir(pipe, "auto" if turbo else "offload")
-            if turbo:
-                hizlandir.sage_ac(pipe)
-            if "derle" in HIZ:
-                hizlandir.derle(pipe)
-            pipe.vae.enable_tiling()
-            _pipe, _pipe_err = pipe, None
-            print("[✓] Model hazır", flush=True)
-        except Exception as e:  # arayüz açık kalsın, hata ekranda görünsün
-            _pipe_err = f"{type(e).__name__}: {e}"
-            traceback.print_exc()
-        return _pipe
-
-
-def durum():
-    if DEMO:
-        return "🧪 **Deneme modu** (GPU yok): gerçek model yerine renkli test videosu üretilir. Akış aynıdır."
-    if _pipe is not None:
-        return "🟢 **Model hazır.** Bir video birkaç dakika ile ~10 dk arası sürebilir (720p, ölçüm bench ile yapılacak)."
-    if _pipe_err:
-        return f"🔴 **Model yüklenemedi:** `{_pipe_err}`"
-    return "🟡 **Model yükleniyor** (yalnızca ilk açılışta, birkaç dakika). Bu arada istek gönderebilirsin; sıraya girer."
-
-
-# ---------------------------------------------------------------- adımlar
-def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
-    kare = int(saniye * 16) // 4 * 4 + 1          # Wan 4k+1 kare ister, 16 fps
-    if DEMO:
-        renk = ["0x1f6feb", "0xd73a49", "0x2da44e", "0x8250df", "0xbf8700"][seed % 5]
-        ffmpeg("-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate=16:duration={kare / 16}",
-               "-f", "lavfi", "-i", f"color=c={renk}:size={w}x{h}:rate=16:duration={kare / 16}",
-               "-filter_complex", "[0][1]blend=all_mode=overlay:all_opacity=0.5,format=yuv420p",
-               "-c:v", "libx264", yol)
-        time.sleep(1)
-        return
-    import torch
-    from diffusers.utils import export_to_video
-    pipe = model_yukle()
-    if pipe is None:
-        raise gr.Error(f"Model yüklenemedi: {_pipe_err}", duration=None)
-    import hizlandir
-    hizli = os.path.exists(FAST_LORA)
-    cfg = 1.0 if hizli else 5.0
-    hizlandir.karo_ayarla(pipe, w, h)
-    kw = dict(**hizlandir.metin_kodla(pipe, prompt, negatif or WAN_NEGATIVE, cfg_var=cfg > 1.0),
-              height=h, width=w, num_frames=kare, num_inference_steps=adim if hizli else 30,
-              guidance_scale=cfg, generator=torch.Generator("cpu").manual_seed(seed))
-    out = hizlandir.calistir(pipe, kw, "hizli" if "hizlivae" in HIZ else "tam")
-    export_to_video(out, yol, fps=16)
-
-
-def akicilastir(src, dst):
-    if DEMO:
-        return ffmpeg("-i", src, "-vf", "fps=32", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "copy", dst)
-    sh([PY_VIDEO, os.path.join(VIDEO_DIR, "rife_interp.py"), "--video", src, "--out", dst, "--multi", "2"])
-
-
-def hd60(src, dst, upscaler="esrgan"):
-    """1080p + 60 fps yapar; gerçekte kullanılan büyütücüyü döndürür (SeedVR2 düşerse "esrgan")."""
-    if DEMO:  # hd60.py ile aynı hedef: yatay 1920x1080, dikey 1080x1920
-        ffmpeg("-i", src, "-vf", "scale='if(gte(iw,ih),1920,1080)':'if(gte(iw,ih),1080,1920)':flags=lanczos,fps=60",
-               "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", dst)
-        return "esrgan"
-    r = sh([PY_VIDEO, os.path.join(VIDEO_DIR, "hd60.py"), "--video", src, "--out", dst, "--upscaler", upscaler])
-    m = re.findall(r"^UPSCALER=(\w+)", r.stdout or "", re.M)
-    return m[-1] if m else upscaler
-
-
-def kayitli_sesler():
-    return sorted(f[:-4] for f in os.listdir(SESLER) if f.endswith(".wav")) if os.path.isdir(SESLER) else []
-
-
-def seslendir(metin, dst, ref=None, dil="tr", ses_adi=None):
-    if DEMO:
-        sn = max(1.5, len(metin) / 14)            # ~14 harf/sn konuşma hızı
-        return ffmpeg("-f", "lavfi", "-i", f"sine=frequency=330:duration={sn:.1f}", "-ar", "24000", dst)
-    cmd = [PY_TTS, os.path.join(VIDEO_DIR, "tts.py"), "--text", metin, "--out", dst, "--lang", dil]
-    if ref:                                         # yüklenen kayıt her zaman önceliklidir
-        cmd += ["--ref", ref]
-    elif ses_adi and ses_adi != HAZIR_SES:          # kayıtlı kendi sesiniz (VoxCPM2)
-        cmd += ["--ses", ses_adi]
-    sh(cmd)
-
-
-def birlestir(video, ses, dst):
-    """Sesi videoya ekler. Ses kısaysa sessizlikle uzatılır, uzunsa video süresinde kesilir."""
-    ffmpeg("-i", video, "-i", ses, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "apad",
-           "-c:a", "aac", "-b:a", "192k", "-shortest", dst)
-
-
-def dudak(video, ses, dst):
-    if DEMO:
-        return birlestir(video, ses, dst)
-    sh(["bash", os.path.join(VIDEO_DIR, "lipsync.sh"), video, ses, dst])
-
-
-# ---------------------------------------------------------------- boşta otomatik kapanma
-BOSTA_DK = float(os.environ.get("STUDYO_BOSTA_DK", "20"))
-_son_is = time.time()
-_aktif = 0
-
-
-def bekci():
-    """Son işten BOSTA_DK dakika sonra pod'u durdurur (disk kalır, yalnızca GPU ücreti durur)."""
-    pod = os.environ.get("RUNPOD_POD_ID")
-    if DEMO or BOSTA_DK <= 0 or not pod or not shutil.which("runpodctl"):
-        print("[i] Boşta otomatik kapanma kapalı (deneme modu, STUDYO_BOSTA_DK=0 ya da runpodctl/RUNPOD_POD_ID yok)", flush=True)
-        return
-    print(f"[i] Boşta otomatik kapanma: son işten {BOSTA_DK:.0f} dk sonra pod durdurulur", flush=True)
-    while True:
-        time.sleep(60)
-        if _aktif == 0 and time.time() - _son_is > BOSTA_DK * 60:
-            print("[i] Boşta süre doldu, pod durduruluyor ...", flush=True)
-            subprocess.run(["runpodctl", "stop", "pod", pod])
-            return
-
-
-def izle(fn):
-    """İş sayacını tutar: iş sürerken pod kapanmaz, iş bitince boşta sayacı sıfırlanır."""
-    import functools
-
-    @functools.wraps(fn)
-    def sar(*a, **k):
-        global _aktif, _son_is
-        _aktif += 1
-        try:
-            return fn(*a, **k)
+            r = await workers._in_thread(workers._lipsync_worker, path, audio_path, out_sesli, lipsync_script)
         finally:
-            _aktif -= 1
-            _son_is = time.time()
-    return sar
+            if pipe_was_loaded:
+                await workers._in_thread(workers._wan_lipsync_reload_worker)
+
+    if r.returncode == 0:
+        out_sesli_aac = out_sesli.replace("_sesli.mp4", "_sesli_aac.mp4")
+        r_aac = await workers._in_thread(workers._audio_embed_worker, out_sesli, audio_path, out_sesli_aac)
+        if r_aac.returncode == 0:
+            try:
+                os.remove(out_sesli)
+            except FileNotFoundError:
+                pass
+            out_sesli = out_sesli_aac
+        else:
+            print(f"[pipeline] Lipsync sonrası ses gömme hatası: {r_aac.stderr.decode(errors='replace')[-100:]}")
+        path = out_sesli
+        try:
+            os.remove(orig_path)
+        except FileNotFoundError:
+            pass
+    else:
+        warn_raw = r.stderr[-200:].strip() if r.stderr else ""
+        lipsync_warning = warn_raw or "Lipsync basarisiz, ses gomme kullanildi"
+        print(f"[pipeline] Lipsync hatasi — AAC gömme fallback: {lipsync_warning}")
+        r2 = await workers._in_thread(workers._audio_embed_worker, path, audio_path, out_sesli)
+        if r2.returncode == 0:
+            path = out_sesli
+            try:
+                os.remove(orig_path)
+            except FileNotFoundError:
+                pass
+        else:
+            stderr2 = r2.stderr.decode(errors="replace")[-200:]
+            print(f"[pipeline] Ses gomme hatasi: {stderr2}")
+
+    try:
+        os.remove(audio_path)
+    except FileNotFoundError:
+        pass
+
+    return path, lipsync_warning
 
 
-# ---------------------------------------------------------------- prompt geliştirici
-GELISTIR_LLM = os.environ.get("STUDYO_GELISTIR_LLM") == "1"   # 1 = küçük yerel LLM de kullan (~3 GB, CPU)
+async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
+    if not _QC_OK:
+        return {}
+    try:
+        req_dur = duration_secs if duration_secs > 0 else None
+        qc = await workers._in_thread(_run_qc, path, req_dur, resolution)
+        summary = {
+            "pass":         qc["pass"],
+            "errors":       qc.get("errors", []),
+            "elapsed_secs": qc.get("elapsed_secs"),
+        }
+        if not qc["pass"]:
+            print("[qc] UYARI: kalite basarisiz — video yine de teslim ediliyor")
+        return summary
+    except Exception as _qce:
+        print(f"[qc] beklenmedik hata, atlaniyor: {_qce}")
+        return {}
 
 
-def gelistir_ui(prompt, cozunurluk):
-    """Kısa (Türkçe olabilir) fikri ayrıntılı İngilizce Wan promptuna çevirir. CPU'da çalışır, VRAM'e dokunmaz."""
-    from prompt_gelistir import gelistir, kelime_sayisi
-    if not (prompt or "").strip():
-        raise gr.Error("Önce kısa bir fikir yaz. Örn: karda koşan kırmızı tilki")
-    # LLM ~3 GB CPU RAM ister; video işi sürerken (model CPU offload ile RAM'de) çalıştırılmaz, çeviri + kurala düşülür
-    llm = GELISTIR_LLM and _aktif == 0
-    s = gelistir(prompt, dikey="dikey" in cozunurluk, llm=llm)
-    not_ = " · video işi sürdüğü için LLM atlandı (RAM)" if GELISTIR_LLM and not llm else ""
-    return s["prompt"], (f"✨ Geliştirildi ({s['yontem']}, {kelime_sayisi(s['prompt'])} kelime{not_}). "
-                         f"İstersen düzenle, sonra **Video üret**.")
+# ---------------------------------------------------------------------------
+# Async is arka plan gorevi -- RunPod 524 proxy timeout cozumu
+# ---------------------------------------------------------------------------
 
-
-# ---------------------------------------------------------------- arayüz işlevleri
-@izle
-def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim,
-         progress=gr.Progress()):
-    prompt, negatif, seslendirme = (x or "" for x in (prompt, negatif, seslendirme))  # boş kutular None gelebilir
-    if not prompt.strip():
-        raise gr.Error("Lütfen videonun açıklamasını yaz (İngilizce en iyi sonucu verir).")
+async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
+    """
+    /jobs/generate tarafindan arka planda baslatilir.
+    state._pending_gpu_requests endpoint tarafindan artirildi; finally'de azaltilir.
+    """
     t0 = time.time()
-    seed = int(seed) if seed is not None and seed >= 0 else int(time.time() * 1000) % 1_000_000
-    w, h = RES[cozunurluk]
-    ad = os.path.join(OUT, f"studyo_{time.strftime('%Y%m%d_%H%M%S')}_seed{seed}")
-    adimlar = ["video"] + (["akış"] if kalite != KALITE[0] else []) + (["ses"] if seslendirme.strip() else [])
-    n = len(adimlar) + (1 if dudak_senkron and seslendirme.strip() else 0)
-    i = 0
+    audio_path_pre = None
+    try:
+        prompt_stripped = req.prompt.strip()
 
-    progress((i, n), desc="🎬 Video üretiliyor (Wan2.1-14B)..." if not DEMO else "🎬 Deneme videosu üretiliyor...")
-    yol = ad + ".mp4"
-    t2v(prompt.strip(), negatif.strip(), w, h, saniye, seed, int(adim), yol)
-    i += 1
+        if req.resolution == "720p":
+            width, height = 1280, 720
+        elif req.resolution in ("480p", "1080p"):
+            width, height = 832, 480
+        else:
+            width, height = 480, 272
 
-    ses = None
-    if seslendirme.strip():
-        progress((i, n), desc="🗣️ Türkçe seslendirme hazırlanıyor...")
-        ses = ad + ".wav"
-        seslendir(seslendirme.strip(), ses, ref_ses, ses_adi=ses_adi)
-        i += 1
-        if dudak_senkron:
-            # dudak senkronu orijinal (16 fps) video üzerinde daha iyi çalışır; büyütme sonra yapılır
-            progress((i, n), desc="👄 Dudak senkronu (LatentSync)...")
-            ls = ad + "_dudak.mp4"
-            dudak(yol, ses, ls)
-            yol = ls
-            i += 1
+        negative = req.negative or config.WAN_NEGATIVE
 
-    uyari, kullanilan = "", ""
-    if kalite == KALITE[1]:
-        progress((i, n), desc="✨ Akıcılaştırılıyor (RIFE, 32 fps)...")
-        dst = ad + "_32fps.mp4"; akicilastir(yol, dst); yol = dst
-    elif kalite in (KALITE[2], KALITE[3]):
-        sv = kalite == KALITE[3]  # SeedVR2 kurulu değilse ya da bellek yetmezse hd60.py Real-ESRGAN'a düşer
-        progress((i, n), desc="✨ 1080p'ye büyütülüyor (SeedVR2, birkaç dakika) ve 60 fps yapılıyor..." if sv
-                 else "✨ 1080p'ye büyütülüyor ve 60 fps yapılıyor...")
-        dst = ad + "_1080p60.mp4"; kullanilan = hd60(yol, dst, "seedvr2" if sv else "esrgan"); yol = dst
-        if sv and kullanilan != "seedvr2":
-            uyari = "⚠️ SeedVR2 kullanılamadı (kurulu değil ya da bellek yetmedi), Real-ESRGAN ile büyütüldü.\n\n"
+        final_prompt    = prompt_stripped
+        job["stage"]    = "prompt hazirlaniyor"
+        job["progress"] = 2
+        if req.enhance and _GELISTIR_OK:
+            try:
+                dikey = height > width
+                sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
+                final_prompt = sonuc["prompt"]
+                job["enhanced_prompt"] = urllib.parse.quote(final_prompt[:500])
+                print(f"[job:{jid[:8]}] prompt gelistirildi: {final_prompt[:80]}")
+            except Exception as _ge:
+                print(f"[job:{jid[:8]}] prompt gelistirme basarisiz: {_ge}")
+        job["progress"] = 5
 
-    if ses and not dudak_senkron:
-        dst = os.path.splitext(yol)[0] + "_sesli.mp4"; birlestir(yol, ses, dst); yol = dst
+        # --- TTS: GPU kilidi ile video uretiminden once tamamlanir (sure tahmini) ---
+        audio_secs = 0.0
+        actual_dur = req.duration
 
-    final = ad + "_SON.mp4"
-    shutil.copy(yol, final)
-    with open(ad + ".txt", "w", encoding="utf-8") as f:
-        f.write(f"prompt: {prompt}\nseed: {seed}\nçözünürlük: {cozunurluk}\nkalite: {kalite}\nbüyütücü: {kullanilan or '-'}\nseslendirme: {seslendirme}\n")
-    bilgi = uyari + (f"✅ **Hazır** · {time.time() - t0:.0f} sn · seed `{seed}` · {sure(final):.1f} sn video\n\n"
-             f"Aynı videoyu tekrar almak için seed'i `{seed}` yap."
-             + (f"\n\nBüyütücü: `{kullanilan}`" if kullanilan else ""))
-    return final, final, bilgi, gecmis()
+        if req.speech:
+            tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
+            tts_py     = config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
+            emo_key    = req.emotion.lower().strip()
+            emo        = config.EMOTION_PARAMS.get(emo_key, config.EMOTION_PARAMS["nötr"])
+            ts         = time.strftime('%Y%m%d_%H%M%S')
+            uid        = uuid.uuid4().hex[:8]
+            audio_path_pre = os.path.join(config.OUTPUT_DIR, f"tts_pre_{ts}_{uid}.wav")
+
+            voice_key = req.voice.lower().strip()
+            ref_path  = config.VOICE_REFS.get(voice_key)
+            if not (ref_path and os.path.exists(ref_path)):
+                ref_path = None
+
+            job["stage"]    = "ses uretiliyor (TTS)"
+            job["progress"] = 6
+
+            async with state._GPU_LOCK:
+                tts_pre = await workers._in_thread(
+                    workers._tts_worker,
+                    req.speech, audio_path_pre, req.lang,
+                    emo["exaggeration"], emo["cfg"],
+                    tts_script, tts_py, ref_path,
+                )
+            if tts_pre.returncode != 0:
+                try:
+                    os.remove(audio_path_pre)
+                except FileNotFoundError:
+                    pass
+                raise RuntimeError(f"TTS hatasi: {tts_pre.stderr[-300:]}")
+
+            audio_secs = workers._audio_duration(audio_path_pre)
+            if audio_secs > 0:
+                spc = config.MAX_FRAMES / config.SRC_FPS
+                actual_dur = min(max(req.duration, math.ceil(audio_secs / spc) * spc), 30.0)
+
+        secs_per_clip = config.MAX_FRAMES / config.SRC_FPS
+        if actual_dur > 0:
+            n_clips     = math.ceil(actual_dur / secs_per_clip)
+            clip_frames = config.MAX_FRAMES
+        else:
+            n_clips     = 1
+            clip_frames = ((req.frames - 1) // 4) * 4 + 1
+
+        os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+        uid  = uuid.uuid4().hex[:8]
+        ts   = time.strftime('%Y%m%d_%H%M%S')
+        path = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
+
+        print(f"[job:{jid[:8]}] {width}x{height} steps={req.steps} frames={clip_frames} n_clips={n_clips}")
+
+        job["stage"]    = "video uretiliyor"
+        job["progress"] = 10
+        async with state._GPU_LOCK:
+            clip_60_paths, intermediates = await workers._in_thread(
+                workers._generate_clips_worker,
+                final_prompt, negative, width, height, clip_frames, n_clips,
+                req.steps, req.guidance, req.seed, ts, uid, job,
+            )
+
+        job["stage"]    = "klip birlestiriliyor"
+        job["progress"] = 72
+        path = await workers._in_thread(
+            workers._concat_and_postprocess_worker,
+            clip_60_paths, intermediates, path, actual_dur, ts, uid, req.resolution,
+        )
+        if req.resolution == "1080p":
+            job["stage"]    = "1080p buyutuluyor"
+            job["progress"] = 76
+            async with state._GPU_LOCK:
+                if state.PIPE is not None:
+                    await workers._in_thread(workers._wan_cpu_offload_worker)
+                try:
+                    path = await workers._in_thread(workers._hd60_worker, path)
+                finally:
+                    if state.PIPE is not None:
+                        await workers._in_thread(workers._wan_gpu_reload_worker)
+
+        # --- Lipsync + ses gömme ---
+        lipsync_warning = None
+        if req.speech:
+            path, lipsync_warning = await _run_tts_lipsync_pipeline(
+                req.speech, req.voice, req.lang, req.emotion,
+                actual_dur, path, ts, uid, job,
+                pre_audio_path=audio_path_pre,
+            )
+            if lipsync_warning:
+                job["lipsync_warning"] = " ".join(lipsync_warning.split()).encode("ascii", errors="replace").decode()[:200]
+
+        # --- QC kapısı ---
+        qc_result = await _apply_qc(path, actual_dur, req.resolution)
+        if qc_result:
+            job["qc"] = qc_result
+
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            raise RuntimeError("Video uretimi basarisiz: cikti dosyasi bos veya yok")
+
+        elapsed = round(time.time() - t0, 1)
+        print(f"[job:{jid[:8]}] tamamlandi: {path}  ({elapsed}s)")
+
+        job["status"]   = "done"
+        job["stage"]    = "tamamlandi"
+        job["progress"] = 100
+        job["elapsed"]  = elapsed
+        job["result"]   = os.path.basename(path)
+
+    except Exception as e:
+        job["status"]  = "error"
+        job["error"]   = str(e)
+        job["elapsed"] = round(time.time() - t0, 1)
+        print(f"[job:{jid[:8]}] hata: {e}")
+    finally:
+        state._pending_gpu_requests -= 1
+        if audio_path_pre:
+            try:
+                os.remove(audio_path_pre)
+            except FileNotFoundError:
+                pass
 
 
-@izle
-def konusan_yuz(yuz_video, ses_dosyasi, metin, ref_ses, ses_adi, progress=gr.Progress()):
-    if not yuz_video:
-        raise gr.Error("Yüzün göründüğü bir video yükle.")
-    metin = metin or ""
-    if not ses_dosyasi and not metin.strip():
-        raise gr.Error("Bir ses dosyası yükle ya da söylenecek metni yaz.")
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/", response_class=HTMLResponse)
+async def index():
+    return HTMLResponse(_HTML)
+
+
+@app.get("/estimate")
+async def estimate(duration: float = 5.0, resolution: str = "small"):
+    secs_per_clip = config.MAX_FRAMES / config.SRC_FPS
+    n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
+    is_1b3  = state.ACTIVE_MODEL and "1.3B" in state.ACTIVE_MODEL
+
+    clip_gen_s  = 25 if is_1b3 else 150
+    clip_rife_s = 4 if state.RIFE_NET is not None else 8
+    total_s     = n_clips * (clip_gen_s + clip_rife_s)
+
+    return {
+        "duration_s":  duration,
+        "n_clips":     n_clips,
+        "model":       state.ACTIVE_MODEL or "unknown",
+        "rife_mode":   "in-process" if state.RIFE_NET is not None else "subprocess",
+        "est_seconds": total_s,
+        "est_minutes": round(total_s / 60, 1),
+        "note":        "RTX 4090 icin tahmin; farkli GPU'da degisir",
+    }
+
+
+class GenerateRequest(BaseModel):
+    prompt:     str
+    negative:   Optional[str]  = None
+    resolution: str            = "small"
+    frames:     int            = 17
+    duration:   float          = 0.0
+    steps:      int            = 4
+    guidance:   float          = 1.0
+    seed:       int            = 42
+    enhance:    bool           = True
+    speech:  Optional[str] = None
+    voice:   str           = "nötr"
+    lang:    str           = "tr"
+    emotion: str           = "nötr"
+
+
+def _validate_generate_request(req: GenerateRequest):
+    """Ortak girdi dogrulamasi; hata varsa HTTPException firlatir."""
+    prompt_stripped = req.prompt.strip()
+    if not prompt_stripped:
+        raise HTTPException(400, "prompt bos olamaz")
+    if len(prompt_stripped) > 2000:
+        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
+    if req.resolution not in config._VALID_RESOLUTIONS:
+        raise HTTPException(400, f"Gecersiz cozunurluk '{req.resolution}'. Gecerli: {sorted(config._VALID_RESOLUTIONS)}")
+    if req.duration < 0 or req.duration > 30:
+        raise HTTPException(400, "duration 0-30 saniye arasinda olmali")
+    if req.frames < 1 or req.frames > config.MAX_FRAMES:
+        raise HTTPException(400, f"frames 1-{config.MAX_FRAMES} arasinda olmali")
+    if req.steps < 1 or req.steps > 100:
+        raise HTTPException(400, "steps 1-100 arasinda olmali")
+    if req.guidance < 0 or req.guidance > 30:
+        raise HTTPException(400, "guidance 0-30 arasinda olmali")
+    if req.speech and len(req.speech.strip()) > 400:
+        raise HTTPException(400, "speech en fazla 400 karakter olabilir")
+
+
+@app.post("/jobs/generate")
+async def jobs_generate(req: GenerateRequest):
+    """
+    Aninda job_id doner (<1s); uretim arka planda devam eder.
+    RunPod proxy 524 timeout sorununu cozer.
+    GET /status/{job_id} ile ilerleme takip edilebilir.
+    """
+    _validate_generate_request(req)
+
+    if state.PIPE is None:
+        raise HTTPException(503, "Pipeline henuz hazir degil")
+
+    if state._pending_gpu_requests >= config._QUEUE_MAX:
+        raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
+    state._pending_gpu_requests += 1
+
+    jid, job = jobs_module.new_job()
+    task = asyncio.create_task(_run_generate_job(jid, job, req))
+    state._background_tasks.add(task)
+    task.add_done_callback(state._background_tasks.discard)
+
+    return JSONResponse({"job_id": jid})
+
+
+@app.get("/status/{job_id}")
+async def job_status(job_id: str):
+    """Is durumu, ilerleme yüzdesi ve (tamamlandiysa) sonuc dosya adini doner."""
+    job = jobs_module.get_job(job_id)
+    if job is None:
+        raise HTTPException(404, "Is bulunamadi veya suresi doldu")
+
+    in_progress = job["status"] not in ("done", "error")
+    elapsed = round(time.time() - job["created_at"], 1) if in_progress else job["elapsed"]
+
+    return {
+        "status":           job["status"],
+        "stage":            job["stage"],
+        "progress":         job["progress"],
+        "result":           job["result"],
+        "error":            job["error"],
+        "elapsed":          elapsed,
+        "enhanced_prompt":  job["enhanced_prompt"],
+        "lipsync_warning":  job.get("lipsync_warning"),
+        "qc":               job.get("qc"),
+    }
+
+
+@app.post("/generate")
+async def generate(req: GenerateRequest):
+    """Senkron uretim endpoint'i (geriye donuk uyumluluk). Uzun isler icin /jobs/generate kullanin."""
+    _validate_generate_request(req)
+    prompt_stripped = req.prompt.strip()
+
+    if state.PIPE is None:
+        raise HTTPException(503, "Pipeline henuz hazir degil")
+
+    if state._pending_gpu_requests >= config._QUEUE_MAX:
+        raise HTTPException(503, "Kuyruk dolu, kısa süre sonra tekrar deneyin")
+    state._pending_gpu_requests += 1
+
+    audio_path_pre = None
+    try:
+        if req.resolution == "720p":
+            width, height = 1280, 720
+        elif req.resolution in ("480p", "1080p"):
+            width, height = 832, 480
+        else:
+            width, height = 480, 272
+
+        negative = req.negative or config.WAN_NEGATIVE
+        steps    = req.steps
+        guidance = req.guidance
+
+        final_prompt    = prompt_stripped
+        enhanced_prompt = None
+        if req.enhance and _GELISTIR_OK:
+            try:
+                dikey = height > width
+                sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
+                final_prompt    = sonuc["prompt"]
+                enhanced_prompt = final_prompt
+                print(f"[generate] prompt gelistirildi ({sonuc['yontem']}): {final_prompt[:80]}")
+            except Exception as _ge:
+                print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
+
+        os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+        uid = uuid.uuid4().hex[:8]
+        ts  = time.strftime('%Y%m%d_%H%M%S')
+        t0  = time.time()
+
+        # --- TTS: GPU kilidi ile video uretiminden once tamamlanir (sure tahmini) ---
+        actual_dur = req.duration
+
+        if req.speech:
+            tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
+            tts_py     = config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
+            emo_key    = req.emotion.lower().strip()
+            emo        = config.EMOTION_PARAMS.get(emo_key, config.EMOTION_PARAMS["nötr"])
+            audio_path_pre = os.path.join(config.OUTPUT_DIR, f"tts_pre_{ts}_{uid}.wav")
+
+            voice_key = req.voice.lower().strip()
+            ref_path  = config.VOICE_REFS.get(voice_key)
+            if not (ref_path and os.path.exists(ref_path)):
+                ref_path = None
+
+            async with state._GPU_LOCK:
+                tts_pre = await workers._in_thread(
+                    workers._tts_worker,
+                    req.speech, audio_path_pre, req.lang,
+                    emo["exaggeration"], emo["cfg"],
+                    tts_script, tts_py, ref_path,
+                )
+            if tts_pre.returncode != 0:
+                try:
+                    os.remove(audio_path_pre)
+                except FileNotFoundError:
+                    pass
+                raise HTTPException(500, f"TTS hatasi: {tts_pre.stderr[-300:]}")
+
+            audio_secs = workers._audio_duration(audio_path_pre)
+            print(f"[generate] Ses suresi: {audio_secs:.2f} sn")
+            if audio_secs > 0:
+                spc = config.MAX_FRAMES / config.SRC_FPS
+                actual_dur = min(max(req.duration, math.ceil(audio_secs / spc) * spc), 30.0)
+
+        secs_per_clip = config.MAX_FRAMES / config.SRC_FPS
+        if actual_dur > 0:
+            n_clips     = math.ceil(actual_dur / secs_per_clip)
+            clip_frames = config.MAX_FRAMES
+        else:
+            n_clips     = 1
+            clip_frames = ((req.frames - 1) // 4) * 4 + 1
+
+        path = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
+
+        rife_mode = "in-process" if state.RIFE_NET is not None else "subprocess"
+        print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
+              f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}  rife={rife_mode}")
+        print(f"[generate] prompt: {final_prompt[:80]}")
+
+        async with state._GPU_LOCK:
+            clip_60_paths, intermediates = await workers._in_thread(
+                workers._generate_clips_worker,
+                final_prompt, negative, width, height, clip_frames, n_clips,
+                steps, guidance, req.seed, ts, uid,
+            )
+
+        try:
+            path = await workers._in_thread(
+                workers._concat_and_postprocess_worker,
+                clip_60_paths, intermediates, path, actual_dur, ts, uid, req.resolution,
+            )
+            if req.resolution == "1080p":
+                async with state._GPU_LOCK:
+                    if state.PIPE is not None:
+                        await workers._in_thread(workers._wan_cpu_offload_worker)
+                    try:
+                        path = await workers._in_thread(workers._hd60_worker, path)
+                    finally:
+                        if state.PIPE is not None:
+                            await workers._in_thread(workers._wan_gpu_reload_worker)
+        except RuntimeError as e:
+            raise HTTPException(500, str(e))
+
+        # --- Lipsync + ses gömme ---
+        lipsync_warning = None
+        if req.speech:
+            try:
+                path, lipsync_warning = await _run_tts_lipsync_pipeline(
+                    req.speech, req.voice, req.lang, req.emotion,
+                    actual_dur, path, ts, uid,
+                    pre_audio_path=audio_path_pre,
+                )
+            except RuntimeError as e:
+                raise HTTPException(500, str(e))
+
+        # --- QC kapısı ---
+        qc_result = await _apply_qc(path, actual_dur, req.resolution)
+
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")
+
+        elapsed = time.time() - t0
+        print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
+
+        resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
+        if enhanced_prompt:
+            # BUG-4 FIX: HTTP/1.1 header'ları Latin-1 gerektirir; Türkçe karakter (ğ,ş,ı…) 500'e yol açar
+            resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:500])
+        if lipsync_warning:
+            # K1 FIX: stderr satır sonları h11'i crash eder; split/join tüm whitespace'i temizler
+            resp_headers["X-Lipsync-Warning"] = " ".join(lipsync_warning.split()).encode("ascii", errors="replace").decode()[:200]
+        if qc_result:
+            resp_headers["X-QC"] = "pass" if qc_result.get("pass") else "fail"
+            if not qc_result.get("pass") and qc_result.get("errors"):
+                resp_headers["X-QC-Warning"] = "; ".join(qc_result["errors"])[:200]
+
+        return FileResponse(
+            path,
+            media_type="video/mp4",
+            filename=os.path.basename(path),
+            headers=resp_headers,
+        )
+
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+    finally:
+        state._pending_gpu_requests -= 1
+        if audio_path_pre:
+            try:
+                os.remove(audio_path_pre)
+            except FileNotFoundError:
+                pass
+
+
+class ShortsRequest(BaseModel):
+    prompt:    str
+    negative:  Optional[str] = None
+    duration:  float         = 5.0
+    steps:     int           = 0
+    guidance:  float         = 0.0
+    seed:      int           = 42
+
+
+class ShortsResponse(BaseModel):
+    path:     str
+    elapsed:  float
+    duration: float
+    fps:      int
+
+
+@app.post("/shorts", response_model=ShortsResponse)
+async def generate_shorts(req: ShortsRequest):
+    """
+    YouTube Shorts formatinda video uretir.
+    - 9:16 dikey (480x848)
+    - 60 fps cikti (ffmpeg minterpolate)
+    - Maksimum 60 saniye
+    """
+    prompt_stripped = req.prompt.strip()
+    if not prompt_stripped:
+        raise HTTPException(400, "prompt bos olamaz")
+    if len(prompt_stripped) > 2000:
+        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
+    if req.steps < 0 or req.steps > 200:
+        raise HTTPException(400, "steps 0-200 arasinda olmali (0 = otomatik)")
+    if req.guidance < 0 or req.guidance > 30:
+        raise HTTPException(400, "guidance 0-30 arasinda olmali (0 = otomatik)")
+
+    if state.PIPE is None:
+        raise HTTPException(503, "Pipeline henuz hazir degil")
+
+    if state._pending_gpu_requests >= config._QUEUE_MAX:
+        raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
+    state._pending_gpu_requests += 1
+
+    try:
+        duration = min(max(req.duration, 1.0), 60.0)
+        # BUG-13 FIX: 540 % 16 ≠ 0 → Wan2.1 ValueError; 480x848 test edilmiş, OOM yok
+        width, height = 480, 848
+
+        n_frames = max(int(duration * 16), 17)
+        n_frames = ((n_frames - 1) // 4) * 4 + 1
+        # BUG-1 FIX: Wan2.1 max 81 kare destekler
+        n_frames = min(n_frames, config.MAX_FRAMES)
+
+        steps    = req.steps    or (4 if state.USING_LORA else 50)
+        guidance = req.guidance or (1.0 if state.USING_LORA else 5.0)
+        negative = req.negative or config.WAN_NEGATIVE
+
+        t0 = time.time()
+        print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
+        print(f"[shorts] prompt: {prompt_stripped[:80]}")
+
+        async with state._GPU_LOCK:
+            frames = await workers._in_thread(
+                workers._shorts_inference_worker,
+                prompt_stripped, negative, width, height, n_frames, steps, guidance, req.seed,
+            )
+
+        os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+        uid  = uuid.uuid4().hex[:8]
+        path = os.path.join(config.OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+        try:
+            await workers._in_thread(workers._shorts_encode_worker, frames, path)
+        except RuntimeError as e:
+            raise HTTPException(500, str(e))
+
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            raise HTTPException(500, "Shorts uretimi basarisiz: cikti dosyasi bos veya yok")
+
+        elapsed = time.time() - t0
+        actual_duration = (len(frames) - 1) / 16
+        print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
+        return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60)
+
+    finally:
+        state._pending_gpu_requests -= 1
+
+
+@app.get("/video/{filename}")
+async def get_video(filename: str):
+    safe_name = os.path.basename(filename)
+    if not safe_name or safe_name != filename:
+        raise HTTPException(400, "Gecersiz dosya adi")
+    path = os.path.join(config.OUTPUT_DIR, safe_name)
+    if not os.path.isfile(path):
+        raise HTTPException(404, "Dosya bulunamadi")
+    return FileResponse(path, media_type="video/mp4")
+
+
+class UpscaleResponse(BaseModel):
+    path:     str
+    upscaler: str
+    elapsed:  float
+
+
+@app.post("/upscale", response_model=UpscaleResponse)
+async def upscale(video: UploadFile = File(...)):
+    content = await video.read()
+    if len(content) > config.MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"Dosya boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
+
+    uid    = uuid.uuid4().hex[:8]
+    import tempfile as _tempfile
+    tmpdir = _tempfile.mkdtemp()
+    input_path  = os.path.join(tmpdir, f"input_{uid}.mp4")
+    os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+    output_path = os.path.join(config.OUTPUT_DIR, f"upscaled_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+    try:
+        with open(input_path, "wb") as f:
+            f.write(content)
+
+        t0 = time.time()
+        seedvr2_ready = os.path.exists(config.SEEDVR2_CLI) and os.path.isdir(config.SEEDVR2_MODEL_DIR)
+
+        try:
+            async with state._GPU_LOCK:
+                if state.PIPE is not None:
+                    await workers._in_thread(workers._wan_cpu_offload_worker)
+                try:
+                    upscaler = await workers._in_thread(workers._upscale_worker, input_path, output_path, seedvr2_ready)
+                finally:
+                    if state.PIPE is not None:
+                        await workers._in_thread(workers._wan_gpu_reload_worker)
+        except RuntimeError as e:
+            raise HTTPException(500, str(e))
+
+        elapsed = time.time() - t0
+        print(f"[upscale] Bitti ({upscaler}): {output_path}  ({elapsed:.0f} s)")
+        return UpscaleResponse(path=output_path, upscaler=upscaler, elapsed=elapsed)
+
+    finally:
+        import shutil as _shutil
+        _shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+@app.get("/audio/{filename}")
+async def get_audio(filename: str):
+    safe_name = os.path.basename(filename)
+    if not safe_name or safe_name != filename:
+        raise HTTPException(400, "Gecersiz dosya adi")
+    path = os.path.join(config.OUTPUT_DIR, safe_name)
+    if not os.path.isfile(path):
+        raise HTTPException(404, "Dosya bulunamadi")
+    return FileResponse(path, media_type="audio/wav")
+
+
+class TTSRequest(BaseModel):
+    text:         str
+    lang:         str   = "tr"
+    exaggeration: float = 0.5
+    cfg:          float = 0.5
+
+
+class TTSResponse(BaseModel):
+    path:    str
+    elapsed: float
+
+
+@app.post("/tts", response_model=TTSResponse)
+async def tts(req: TTSRequest):
+    text_stripped = req.text.strip()
+    if not text_stripped:
+        raise HTTPException(400, "text bos olamaz")
+    if len(text_stripped) > 5000:
+        raise HTTPException(400, "text en fazla 5000 karakter olabilir")
+    if req.exaggeration < 0 or req.exaggeration > 2:
+        raise HTTPException(400, "exaggeration 0-2 arasinda olmali")
+    if req.cfg < 0 or req.cfg > 2:
+        raise HTTPException(400, "cfg 0-2 arasinda olmali")
+
+    os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+    uid        = uuid.uuid4().hex[:8]
+    out_path   = os.path.join(config.OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
+    tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
+    tts_py     = config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
     t0 = time.time()
-    ad = os.path.join(OUT, f"konusan_{time.strftime('%Y%m%d_%H%M%S')}")
-    ses = ses_dosyasi
-    if not ses:
-        progress((0, 2), desc="🗣️ Seslendirme hazırlanıyor...")
-        ses = ad + ".wav"; seslendir(metin.strip(), ses, ref_ses, ses_adi=ses_adi)
-    progress((1, 2), desc="👄 Dudak senkronu yapılıyor (LatentSync, birkaç dk)...")
-    dst = ad + "_SON.mp4"
-    dudak(yuz_video, ses, dst)
-    return dst, f"✅ **Hazır** · {time.time() - t0:.0f} sn", gecmis()
+    print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}")
+
+    # Chatterbox subprocess device="cuda" ile GPU kullanir; kilit olmadan video uretimi ile VRAM OOM riski var
+    async with state._GPU_LOCK:
+        result = await workers._in_thread(
+            workers._tts_worker, text_stripped, out_path, req.lang,
+            req.exaggeration, req.cfg, tts_script, tts_py, None,
+        )
+
+    if result.returncode != 0:
+        print(f"[tts] hata: {result.stderr[-500:]}")
+        raise HTTPException(500, f"TTS hatasi: {result.stderr[-300:]}")
+
+    elapsed = time.time() - t0
+    print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)")
+    return TTSResponse(path=out_path, elapsed=elapsed)
 
 
-def gecmis():
-    dosyalar = sorted(glob.glob(os.path.join(OUT, "*_SON.mp4")), key=os.path.getmtime, reverse=True)[:30]
-    return [(d, os.path.basename(d).replace("_SON.mp4", "")) for d in dosyalar]
+class LipsyncResponse(BaseModel):
+    path:    str
+    elapsed: float
 
 
-# ---------------------------------------------------------------- sayfa
-CSS = """
-#baslik h1 {margin-bottom: 0}
-.uret-btn {min-height: 56px; font-size: 1.1rem !important}
-footer {display: none !important}
-"""
+@app.post("/lipsync", response_model=LipsyncResponse)
+async def lipsync(
+    video: UploadFile = File(...),
+    audio: UploadFile = File(...),
+):
+    video_content = await video.read()
+    if len(video_content) > config.MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"Video boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
+    audio_content = await audio.read()
+    if len(audio_content) > config.MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"Ses dosyasi boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
 
-with gr.Blocks(title="Video Stüdyosu") as ui:
-    gr.Markdown("# 🎬 Video Stüdyosu\nYaz, bekle, videon hazır. Wan2.1-14B · Chatterbox · LatentSync · RIFE",
-                elem_id="baslik")
-    durum_md = gr.Markdown(durum())
+    # Kurulum kontrolleri yüklenen dosyalar diske YAZILMADAN önce
+    lipsync_script = os.path.join(config.RUNPOD_DIR, "lipsync.sh")
+    # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
+    if not os.path.exists(lipsync_script):
+        raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
+    # BUG-14 FIX: checkpoint eksikse 503
+    _LS_CKPT_DIR = "/workspace/apps/LatentSync/checkpoints"
+    _ckpt1 = os.path.join(_LS_CKPT_DIR, "latentsync_unet.pt")
+    _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
+    if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
+        raise HTTPException(503, "LatentSync checkpoint eksik — bash /workspace/video/latentsync_kurulum.sh calistir")
 
-    with gr.Tab("🎬 Yazıdan video"):
-        with gr.Row():
-            with gr.Column(scale=5):
-                prompt = gr.Textbox(label="Videoda ne olsun? (Türkçe kısa fikir yaz, ✨ ile İngilizce ayrıntılı prompta çevir)",
-                                    lines=4,
-                                    placeholder="Örn: karda koşan kırmızı tilki  ->  ✨ Fikrimi geliştir  ->  Video üret")
-                with gr.Row():
-                    gelistir_btn = gr.Button("✨ Fikrimi geliştir", size="sm")
-                    gelistir_md = gr.Markdown()
-                gr.Examples(ORNEKLER, inputs=[prompt], label="Örnek fikirler")
-                with gr.Row():
-                    cozunurluk = gr.Dropdown(list(RES), value="720p yatay (1280x720)", label="Boyut")
-                    kalite = gr.Dropdown(KALITE, value=KALITE[0], label="Kalite")
-                saniye = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
-                with gr.Accordion("🗣️ Seslendirme ve konuşma (isteğe bağlı)", open=False):
-                    seslendirme = gr.Textbox(label="Türkçe seslendirme metni", lines=2,
-                                             placeholder="Boş bırakırsan video sessiz olur.")
-                    ref_ses = gr.Audio(label="Kendi sesin (5-10 sn temiz kayıt, isteğe bağlı: ses klonlanır)",
-                                       type="filepath", sources=["upload", "microphone"])
-                    ses_adi = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES,
-                                          label="Kayıtlı ses (eklemek için: seslendir --ref kayit.m4a --kaydet adiniz)")
-                    dudak_senkron = gr.Checkbox(False, label="Videodaki kişinin dudaklarını sese uydur (yüz varsa)")
-                with gr.Accordion("⚙️ Gelişmiş", open=False):
-                    negatif = gr.Textbox(label="İstenmeyenler (negatif prompt)", lines=2,
-                                         info="Hızlı 4 adım modunda (guidance 1.0) model bunu kullanmaz; yalnızca hızlı mod LoRA'sı yoksa etkilidir.")
-                    with gr.Row():
-                        seed = gr.Number(-1, label="Seed (-1 = rastgele)", precision=0)
-                        adim = gr.Slider(4, 8, value=4, step=1, label="Adım sayısı (4 = hızlı, 8 = biraz daha detaylı)")
-                btn = gr.Button("🎬 Video üret", variant="primary", elem_classes="uret-btn")
-            with gr.Column(scale=4):
-                video = gr.Video(label="Sonuç", autoplay=True)
-                indir = gr.File(label="İndir")
-                bilgi = gr.Markdown()
+    os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+    uid = uuid.uuid4().hex[:8]
+    ts  = time.strftime('%Y%m%d_%H%M%S')
 
-    with gr.Tab("👄 Konuşan yüz"):
-        gr.Markdown("Yüzün göründüğü bir video yükle, ses ver ya da metni yaz: dudaklar sese uyar.")
-        with gr.Row():
-            with gr.Column():
-                yuz = gr.Video(label="Yüz videosu", sources=["upload"])
-                ses_d = gr.Audio(label="Ses dosyası (ya da aşağıya metin yaz)", type="filepath")
-                metin = gr.Textbox(label="Söylenecek Türkçe metin", lines=3)
-                ref2 = gr.Audio(label="Kendi sesin (isteğe bağlı, klonlama)", type="filepath",
-                                sources=["upload", "microphone"])
-                ses_adi2 = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES, label="Kayıtlı ses")
-                btn2 = gr.Button("👄 Konuştur", variant="primary")
-            with gr.Column():
-                video2 = gr.Video(label="Sonuç", autoplay=True)
-                bilgi2 = gr.Markdown()
+    video_path = os.path.join(config.OUTPUT_DIR, f"ls_in_v_{ts}_{uid}.mp4")
+    audio_path = os.path.join(config.OUTPUT_DIR, f"ls_in_a_{ts}_{uid}.wav")
+    out_path   = os.path.join(config.OUTPUT_DIR, f"lipsync_{ts}_{uid}.mp4")
 
-    with gr.Tab("🗂️ Geçmiş"):
-        gal = gr.Gallery(value=gecmis, label="Son videolar (tıkla, oynat, indir)", columns=3, height="auto")
-        yenile = gr.Button("🔄 Yenile")
+    with open(video_path, "wb") as f:
+        f.write(video_content)
+    with open(audio_path, "wb") as f:
+        f.write(audio_content)
 
-    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi, dudak_senkron, seed, adim],
-              [video, indir, bilgi, gal])
-    gelistir_btn.click(gelistir_ui, [prompt, cozunurluk], [prompt, gelistir_md], api_name="gelistir",
-                       concurrency_id="gelistir", concurrency_limit=2)   # CPU işi: video kuyruğunu beklemez
-    btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2, ses_adi2], [video2, bilgi2, gal])
-    yenile.click(gecmis, None, gal)
-    gr.Timer(10).tick(durum, None, durum_md)
+    t0 = time.time()
+    print(f"[lipsync] video={video_path}  audio={audio_path}")
+
+    # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
+    async with state._GPU_LOCK:
+        # Onceki reload hatasi varsa yeniden yukle
+        if state.PIPE is None:
+            await workers._in_thread(model_loader.load_model)
+            state._PIPE_RELOAD_FAILED = False
+        pipe_was_loaded = state.PIPE is not None
+        if pipe_was_loaded:
+            await workers._in_thread(workers._wan_lipsync_offload_worker)
+        try:
+            result = await workers._in_thread(workers._lipsync_worker, video_path, audio_path, out_path, lipsync_script)
+        finally:
+            if pipe_was_loaded:
+                await workers._in_thread(workers._wan_lipsync_reload_worker)
+
+    for p in (video_path, audio_path):
+        try:
+            os.remove(p)
+        except FileNotFoundError:
+            pass
+
+    if result.returncode != 0:
+        err = result.stderr[-500:] or result.stdout[-500:]
+        print(f"[lipsync] hata: {err}")
+        raise HTTPException(500, f"Lipsync hatasi: {(result.stderr or result.stdout)[-300:]}")
+
+    elapsed = time.time() - t0
+    print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
+    return LipsyncResponse(path=out_path, elapsed=elapsed)
+
+
+@app.get("/health")
+async def health():
+    if state._PIPE_RELOAD_FAILED:
+        status = "reload_failed"
+    elif state.PIPE is not None:
+        status = "ready"
+    else:
+        status = "loading"
+    return {
+        "status":    status,
+        "model":     state.ACTIVE_MODEL,
+        "lora":      state.USING_LORA,
+        "rife_mode": "in-process" if state.RIFE_NET is not None else "subprocess",
+        "gpu":       torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
+        "busy":        state._GPU_LOCK.locked() if state._GPU_LOCK else False,
+        "queue":       state._pending_gpu_requests,
+        "queue_max":   config._QUEUE_MAX,
+        "jobs":        jobs_module.jobs_count(),
+        "qc_enabled":  _QC_OK,
+    }
+
 
 if __name__ == "__main__":
-    sifre = os.environ.get("STUDYO_SIFRE")
-    if not sifre and not DEMO:
-        sys.exit("[!] STUDYO_SIFRE ayarlı değil: adres herkese açık olduğu için şifresiz başlatılmaz. "
-                 "arayuz.sh ile başlatın (şifreyi kendisi üretir).")
-    if not DEMO:
-        threading.Thread(target=model_yukle, daemon=True).start()   # arayüz hemen açılır, model arkada yüklenir
-        threading.Thread(target=bekci, daemon=True).start()
-    ui.queue(default_concurrency_limit=1, max_size=20).launch(
-        server_name="0.0.0.0", server_port=PORT, allowed_paths=[OUT], css=CSS,
-        theme=gr.themes.Soft(primary_hue="orange"), auth=("mert", sifre) if sifre else None,
-        auth_message="Video Stüdyosu: kullanıcı adı mert")
+    uvicorn.run(app, host="0.0.0.0", port=7860, log_level="info")

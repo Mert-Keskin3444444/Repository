@@ -1,5 +1,6 @@
-"""Wan2.1 pipeline yükleme ve LoRA entegrasyonu."""
+import importlib.util
 import os
+import sys
 import time
 
 import torch
@@ -11,6 +12,36 @@ import state
 def _hf_model_cached(model_id: str) -> bool:
     name = model_id.replace("/", "--")
     return os.path.isdir(os.path.join(config.HF_HOME, "hub", f"models--{name}"))
+
+
+def _load_rife():
+    """RIFE 4.26 modelini bellegee yukler (in-process). Basarisizsa subprocess fallback."""
+    train_log = os.path.join(config.RIFE_REPO, "train_log")
+    flownet   = os.path.join(train_log, "flownet.pkl")
+    if not os.path.exists(flownet):
+        print("[server] RIFE flownet.pkl bulunamadi — subprocess fallback aktif")
+        return
+    try:
+        if config.RIFE_REPO not in sys.path:
+            sys.path.insert(0, config.RIFE_REPO)
+        spec = importlib.util.spec_from_file_location(
+            "IFNet_HDv3_server", os.path.join(train_log, "IFNet_HDv3.py")
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        net = mod.IFNet()
+        sd  = torch.load(flownet, map_location="cpu", weights_only=False)
+        sd  = {nk: v for k, v in sd.items()
+               for nk in [k.replace("module.", "")]
+               if not nk.startswith(("teacher.", "caltime."))}
+        net.load_state_dict(sd, strict=True)
+        cap           = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
+        half          = cap >= 8
+        state.RIFE_NET  = net.eval().cuda()
+        state.RIFE_HALF = half
+        print(f"[server] RIFE 4.26 yuklendi (in-process, autocast={'fp16' if half else 'off'})")
+    except Exception as e:
+        print(f"[server] RIFE yuklenemedi — subprocess fallback: {e}")
 
 
 def load_model():
@@ -82,3 +113,4 @@ def load_model():
     state.PIPE         = pipe
     state.ACTIVE_MODEL = model_id
     print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={state.USING_LORA}")
+    _load_rife()

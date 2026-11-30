@@ -1,6 +1,4 @@
-"""Sabit değerler ve yollar."""
 import os
-import sys
 
 MODEL_14B_ID = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
 MODEL_1B3_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
@@ -11,13 +9,34 @@ HF_HOME      = "/workspace/hf"
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 TTS_PYTHON   = "/workspace/envs/tts/bin/python"
 
-# BUG-11 FIX: pod'da betikler /workspace/video/runpod/ altinda
+# BUG-11 FIX: pod'da betikler /workspace/video/runpod/ altinda; /upscale ve /tts burada
 RUNPOD_DIR        = "/workspace/video/runpod"
 HD60_PY           = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI       = "/workspace/apps/SeedVR2/inference_cli.py"
 SEEDVR2_MODEL_DIR = "/workspace/models/SEEDVR2"
+SES_KLASORU       = "/workspace/video/sesler"
+
+# Erkek/kadin referans ses yollari (kurulum.sh tarafindan olusturulan dizine yerlestirilir)
+VOICE_REFS = {
+    "erkek": os.path.join(SES_KLASORU, "erkek.wav"),
+    "kadın": os.path.join(SES_KLASORU, "kadin.wav"),
+    "kadin": os.path.join(SES_KLASORU, "kadin.wav"),
+}
+
+# Duygu -> Chatterbox exaggeration / cfg_weight eslesmesi
+EMOTION_PARAMS: dict = {
+    "nötr":    {"exaggeration": 0.5, "cfg": 0.5},
+    "notr":    {"exaggeration": 0.5, "cfg": 0.5},
+    "duygulu": {"exaggeration": 0.8, "cfg": 0.3},
+    "sinirli": {"exaggeration": 1.0, "cfg": 0.3},
+    "sakin":   {"exaggeration": 0.3, "cfg": 0.7},
+    "rahat":   {"exaggeration": 0.2, "cfg": 0.8},
+    "relax":   {"exaggeration": 0.2, "cfg": 0.8},
+}
 
 RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
+# In-process RIFE repo (PR #39: startup'ta bir kez yuklenir)
+RIFE_REPO   = "/workspace/apps/Practical-RIFE"
 SRC_FPS     = 16
 MAX_FRAMES  = 81
 

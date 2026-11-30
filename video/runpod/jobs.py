@@ -1,39 +1,38 @@
-"""Asenkron iş kuyruğu takibi."""
 import asyncio
-import threading
 import time
 import uuid
 
-_jobs: dict = {}
-_jobs_lock = threading.Lock()
+import state
 
 
 def new_job() -> tuple:
     """Yeni bir is kaydi olusturur ve (jid, job) doner."""
     jid = uuid.uuid4().hex
     job = {
-        "status":          "queued",
-        "stage":           "kuyruga alindi",
-        "progress":        0,
-        "result":          None,
-        "error":           None,
-        "created_at":      time.time(),
-        "elapsed":         0.0,
-        "enhanced_prompt": None,
+        "status":           "queued",
+        "stage":            "kuyruga alindi",
+        "progress":         0,
+        "result":           None,
+        "error":            None,
+        "created_at":       time.time(),
+        "elapsed":          0.0,
+        "enhanced_prompt":  None,
+        "lipsync_warning":  None,
+        "qc":               None,
     }
-    with _jobs_lock:
-        _jobs[jid] = job
+    with state._jobs_lock:
+        state._jobs[jid] = job
     return jid, job
 
 
 def get_job(job_id: str):
-    with _jobs_lock:
-        return _jobs.get(job_id)
+    with state._jobs_lock:
+        return state._jobs.get(job_id)
 
 
 def jobs_count() -> int:
-    with _jobs_lock:
-        return len(_jobs)
+    with state._jobs_lock:
+        return len(state._jobs)
 
 
 async def cleanup_jobs_loop():
@@ -41,9 +40,9 @@ async def cleanup_jobs_loop():
     while True:
         await asyncio.sleep(1800)
         cutoff = time.time() - 7200
-        with _jobs_lock:
-            to_del = [jid for jid, j in _jobs.items() if j["created_at"] < cutoff]
+        with state._jobs_lock:
+            to_del = [jid for jid, j in state._jobs.items() if j["created_at"] < cutoff]
             for jid in to_del:
-                del _jobs[jid]
+                del state._jobs[jid]
         if to_del:
             print(f"[cleanup] {len(to_del)} eski is kaydi silindi")

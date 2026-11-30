@@ -1,6 +1,11 @@
-"""Thread worker fonksiyonları ve yardımcı araçlar."""
+"""
+Senkron (thread'de calisan) agir is fonksiyonlari ve yardimci araclari.
+Tüm fonksiyonlar event loop'u bloke etmemek icin _in_thread() ile calistirilir.
+"""
 import asyncio
 import gc
+import json as _json
+import math
 import os
 import shutil
 import subprocess
@@ -9,20 +14,143 @@ import tempfile
 import time
 
 import torch
+import torch.nn.functional as F
 from PIL import Image
 
 import config
+import model_loader
 import state
 
 
+# ---------------------------------------------------------------------------
+# Async yardimci
+# ---------------------------------------------------------------------------
+
 async def _in_thread(func, *args):
-    """Senkron fonksiyonu thread pool'da calistirir; event loop serbest kalir."""
+    """Senkron fonksiyonu thread pool'da çalıştırır; event loop serbest kalır."""
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, func, *args)
 
 
+# ---------------------------------------------------------------------------
+# In-process RIFE yardimci fonksiyonlari (PR #39: hiz optimizasyonu)
+# ---------------------------------------------------------------------------
+
+def _to_arr(frame):
+    """PIL Image veya numpy array'i uint8 HWC numpy array'e donusturur."""
+    import numpy as _np
+    if hasattr(frame, 'save'):
+        return _np.array(frame)
+    arr = _np.array(frame)
+    if arr.dtype != _np.uint8:
+        arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+    return arr
+
+
+def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps: int = 60) -> bool:
+    """
+    In-process RIFE ile kareler -> 60fps MP4 (rawvideo pipe, PNG yok, tek ffmpeg gecisi).
+    state.RIFE_NET None ise False doner (subprocess fallback'e gecer).
+    """
+    if state.RIFE_NET is None:
+        return False
+    al = 64
+    ph = math.ceil(height / al) * al
+    pw = math.ceil(width  / al) * al
+    sl = [16.0, 8.0, 4.0, 2.0, 1.0]
+    fr = [_to_arr(f) for f in frames_data]
+    n  = len(fr)
+    total_out = math.ceil((n - 1) * dst_fps / config.SRC_FPS) + 1
+    ff = subprocess.Popen(
+        ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{width}x{height}", "-r", str(dst_fps), "-i", "-",
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+         "-pix_fmt", "yuv420p", "-movflags", "+faststart", path_out],
+        stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    )
+
+    def to_t(arr):
+        x = torch.from_numpy(arr).cuda().permute(2, 0, 1).unsqueeze(0).float() / 255.
+        return F.pad(x, (0, pw - width, 0, ph - height))
+
+    try:
+        with torch.no_grad():
+            j = 0
+            for i in range(n - 1):
+                exact_ts  = []
+                interp_ts = []
+                while j < total_out:
+                    p = j * config.SRC_FPS / dst_fps
+                    if p >= i + 1:
+                        break
+                    t = p - i
+                    if t < 1e-6:
+                        exact_ts.append(j)
+                    else:
+                        interp_ts.append(t)
+                    j += 1
+                for _ in exact_ts:
+                    ff.stdin.write(fr[i].tobytes())
+                if interp_ts:
+                    I0 = to_t(fr[i])
+                    I1 = to_t(fr[i + 1])
+                    batch = torch.cat([I0, I1], 1).expand(len(interp_ts), -1, -1, -1)
+                    tt    = torch.tensor(interp_ts, device="cuda").view(-1, 1, 1, 1)
+                    with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
+                        out = state.RIFE_NET(batch, tt, sl)[2][-1]
+                    frames_out = (
+                        out[:, :, :height, :width].clamp(0, 1) * 255
+                    ).round().byte().permute(0, 2, 3, 1).cpu().numpy()
+                    for fm in frames_out:
+                        ff.stdin.write(fm.tobytes())
+            while j < total_out:
+                ff.stdin.write(fr[-1].tobytes())
+                j += 1
+    except (BrokenPipeError, OSError):
+        pass
+    except Exception:
+        try:
+            ff.stdin.close()
+        except Exception:
+            pass
+        try:
+            ff.kill()
+            ff.wait()
+        except Exception:
+            pass
+        if os.path.exists(path_out):
+            os.remove(path_out)
+        return False
+    finally:
+        try:
+            ff.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
+    return ff.wait() == 0
+
+
+def _frames_to_mp4_pipe(frames_data, path_out: str, width: int, height: int):
+    """Kareler -> 16fps MP4 (rawvideo pipe, PNG dosyasi yok). Subprocess RIFE fallback icin."""
+    cmd = [
+        "ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{width}x{height}", "-r", str(config.SRC_FPS), "-i", "-",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out,
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        for fr in frames_data:
+            proc.stdin.write(_to_arr(fr).tobytes())
+    finally:
+        proc.stdin.close()
+    if proc.wait() != 0:
+        raise RuntimeError(f"ffmpeg pipe encode basarisiz: {path_out}")
+
+
+# ---------------------------------------------------------------------------
+# Ortak yardimci fonksiyonlar
+# ---------------------------------------------------------------------------
+
 def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
-    """PIL/numpy karelerini 16fps MP4'e yazar."""
     for i, fr in enumerate(frames_data):
         if hasattr(fr, 'save'):
             img = fr
@@ -47,7 +175,6 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
 
 
 def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
-    """16fps ham MP4'u RIFE x2 + ffmpeg ile 60fps'e donusturur. Basarisizsa False."""
     if not os.path.exists(config.RIFE_SCRIPT):
         print(f"[rife] Script bulunamadi: {config.RIFE_SCRIPT}")
         return False
@@ -72,7 +199,40 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
         return False
 
 
-def generate_clips_worker(
+def _audio_duration(path: str) -> float:
+    """WAV/MP4 dosyasindaki ses suresini saniye olarak dondurur."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", path],
+        capture_output=True, text=True
+    )
+    try:
+        for s in _json.loads(r.stdout).get("streams", []):
+            if s.get("codec_type") == "audio":
+                return float(s.get("duration", 0))
+    except Exception:
+        pass
+    return 0.0
+
+
+def _video_duration(path: str) -> float:
+    """Video/container dosyasının toplam süresini saniye olarak döndürür."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", path],
+        capture_output=True, text=True
+    )
+    try:
+        data = _json.loads(r.stdout)
+        return float(data.get("format", {}).get("duration", 0))
+    except Exception:
+        pass
+    return 0.0
+
+
+# ---------------------------------------------------------------------------
+# GPU uretim is fonksiyonlari
+# ---------------------------------------------------------------------------
+
+def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
     steps: int, guidance: float, seed: int, ts: str, uid: str,
@@ -101,37 +261,37 @@ def generate_clips_worker(
         gc.collect()
         torch.cuda.empty_cache()
 
-        pfx      = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-        path_raw = pfx + "_raw16.mp4"
-        path_32  = pfx + "_32fps.mp4"
-        path_60  = pfx + "_60fps.mp4"
-        intermediates.extend([path_raw, path_32])
+        pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+        path_60 = pfx + "_60fps.mp4"
+        t_clip  = time.time()
 
-        tmpdir = tempfile.mkdtemp()
-        try:
-            _frames_to_mp4(frames_data, path_raw, tmpdir)
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-
-        if _rife_to_60(path_raw, path_32, path_60):
+        if _clip_to_60fps(frames_data, path_60, width, height):
+            # In-process RIFE: hizli yol (PNG yok, tek ffmpeg gecisi)
             clip_60_paths.append(path_60)
         else:
-            shutil.move(path_raw, path_60)
-            clip_60_paths.append(path_60)
+            # Fallback: rawvideo pipe encode + subprocess RIFE
+            path_raw = pfx + "_raw16.mp4"
+            path_32  = pfx + "_32fps.mp4"
+            intermediates.extend([path_raw, path_32])
+            _frames_to_mp4_pipe(frames_data, path_raw, width, height)
+            if _rife_to_60(path_raw, path_32, path_60):
+                clip_60_paths.append(path_60)
+            else:
+                shutil.move(path_raw, path_60)
+                clip_60_paths.append(path_60)
 
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
+        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
 
     return clip_60_paths, intermediates
 
 
-def concat_and_postprocess_worker(
+def _concat_and_postprocess_worker(
     clip_60_paths: list, intermediates: list,
     path: str, duration: float, ts: str, uid: str, resolution: str,
 ):
-    """Concat (GPU kullanmaz). Thread'de çalışır. 1080p büyütme ayrı: hd60_worker (GPU kilidi içinde)."""
+    """Concat (GPU kullanmaz). Thread'de çalışır. 1080p büyütme ayrı: _hd60_worker (GPU kilidi içinde)."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
-        # BUG-3 FIX: tek clip'te de ara dosyaları temizle
         for p in intermediates:
             try:
                 os.remove(p)
@@ -162,7 +322,7 @@ def concat_and_postprocess_worker(
     return path
 
 
-def hd60_worker(path: str) -> str:
+def _hd60_worker(path: str) -> str:
     """1080p 60fps büyütme (Real-ESRGAN + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı."""
     hd60_out = path.replace(".mp4", "_1080p60.mp4")
     print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
@@ -174,7 +334,6 @@ def hd60_worker(path: str) -> str:
     except subprocess.CalledProcessError as e:
         stderr = (e.stderr or b"").decode(errors="replace")[-500:]
         raise RuntimeError(f"1080p upscale hatasi: {stderr}")
-    # 480p ara çıktıyı sil (her 1080p isteğinde disk sızıntısı oluyordu)
     try:
         os.remove(path)
     except FileNotFoundError:
@@ -182,7 +341,7 @@ def hd60_worker(path: str) -> str:
     return hd60_out
 
 
-def shorts_inference_worker(
+def _shorts_inference_worker(
     prompt: str, negative: str,
     width: int, height: int, n_frames: int, steps: int, guidance: float, seed: int,
 ):
@@ -201,7 +360,7 @@ def shorts_inference_worker(
     return frames
 
 
-def shorts_encode_worker(frames, path: str):
+def _shorts_encode_worker(frames, path: str):
     """Kare listesini 60fps MP4'e kodlar. Thread'de calisir."""
     tmpdir = tempfile.mkdtemp()
     try:
@@ -209,7 +368,6 @@ def shorts_encode_worker(frames, path: str):
             if hasattr(fr, 'save'):
                 img = fr
             else:
-                # BUG-15 FIX: Wan2.1 float32 [0,1] döndürür; fromarray uint8 bekler
                 import numpy as _np
                 arr = _np.array(fr)
                 if arr.dtype != _np.uint8:
@@ -231,11 +389,8 @@ def shorts_encode_worker(frames, path: str):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
-    """SeedVR2 veya ESRGAN upscale. Thread'de çalışır.
-    SeedVR2, hd60.py üzerinden çağrılır: inference_cli.py'nin gerçek argümanları (konumsal video, --model_dir,
-    --dit_model ...) orada doğru; eski doğrudan çağrı (--input/--model_path/--upscale) her seferinde hata verip
-    sessizce ESRGAN'a düşüyordu. hd60.py SeedVR2 OOM olursa kendisi ESRGAN'a düşer ve UPSCALER= satırı basar."""
+def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
+    """SeedVR2 veya ESRGAN upscale. Thread'de çalışır."""
     cmd = [sys.executable, config.HD60_PY, "--video", input_path, "--out", output_path,
            "--upscaler", "seedvr2" if seedvr2_ready else "esrgan"]
     print(f"[upscale] hd60.py ({cmd[-1]}) ile buyutuluyor: {input_path}")
@@ -250,35 +405,81 @@ def upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
     return upscaler
 
 
-def tts_worker(text: str, out_path: str, lang: str, exaggeration: float, cfg: float, tts_script: str):
-    """TTS subprocess. Thread'de çalışır."""
-    # Chatterbox yalnızca /workspace/envs/tts ortamında kurulu; sunucunun python'unda yok
-    exe = config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
-    result = subprocess.run(
-        [exe, tts_script,
-         "--text", text, "--out", out_path,
-         "--lang", lang,
-         "--exaggeration", str(exaggeration),
-         "--cfg", str(cfg)],
-        capture_output=True, text=True,
+def _tts_worker(
+    text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
+    tts_script: str, tts_py: str = None, ref_path: str = None,
+):
+    """TTS subprocess. Thread'de çalışır. tts_py: Chatterbox venv python yolu."""
+    exe = tts_py if (tts_py and os.path.exists(tts_py)) else (
+        config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
     )
-    return result
+    cmd = [
+        exe, tts_script,
+        "--text", text, "--out", out_path,
+        "--lang", lang,
+        "--exaggeration", str(exaggeration),
+        "--cfg", str(cfg),
+        "--motor", "chatterbox",
+    ]
+    if ref_path and os.path.exists(ref_path):
+        cmd += ["--ref", ref_path]
+    return subprocess.run(cmd, capture_output=True, text=True)
 
 
-def lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_script: str):
-    """Lipsync subprocess. Thread'de calisir."""
-    result = subprocess.run(
+def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
+    """ffmpeg ile ses gömer — video süresi korunur, kısa ses apad ile uzatılır. GPU gerektirmez."""
+    video_dur = _video_duration(video_path)
+    cmd = ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
+           "-c:v", "copy", "-c:a", "aac",
+           "-af", "apad",
+           "-movflags", "+faststart"]
+    if video_dur > 0:
+        cmd += ["-t", str(video_dur)]
+    cmd.append(out_path)
+    return subprocess.run(cmd, capture_output=True)
+
+
+def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_script: str):
+    """Lipsync subprocess. Thread'de çalışır."""
+    return subprocess.run(
         ["bash", lipsync_script, video_path, audio_path, out_path],
         capture_output=True, text=True,
     )
-    return result
 
 
-def audio_embed_worker(video_path: str, audio_path: str, out_path: str):
-    """ffmpeg AAC ses gome -- LatentSync basarisiz oldugunda fallback. Thread'de calisir."""
-    result = subprocess.run(
-        ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
-         "-c:v", "copy", "-c:a", "aac", "-shortest", out_path],
-        capture_output=True, text=True,
-    )
-    return result
+def _wan_cpu_offload_worker():
+    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB)."""
+    t0 = time.time()
+    state.PIPE.to("cpu")
+    torch.cuda.empty_cache()
+    print(f"[vram] Wan pipeline CPU'ya offload edildi ({time.time()-t0:.1f}s)")
+
+
+def _wan_gpu_reload_worker():
+    """Wan pipeline'i GPU'ya yeniden yukler."""
+    t0 = time.time()
+    state.PIPE.to("cuda")
+    print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")
+
+
+def _wan_lipsync_offload_worker():
+    """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
+    t0 = time.time()
+    if state.PIPE is not None:
+        del state.PIPE
+        state.PIPE = None
+    gc.collect()
+    torch.cuda.empty_cache()
+    print(f"[vram] Lipsync: Wan PIPE silindi, VRAM bosaltildi ({time.time()-t0:.1f}s)")
+
+
+def _wan_lipsync_reload_worker():
+    """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
+    t0 = time.time()
+    try:
+        model_loader.load_model()
+        state._PIPE_RELOAD_FAILED = False
+        print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
+    except Exception as exc:
+        state._PIPE_RELOAD_FAILED = True
+        print(f"[vram] HATA: Lipsync reload basarisiz: {exc}; sonraki istek yeniden deneyecek")
