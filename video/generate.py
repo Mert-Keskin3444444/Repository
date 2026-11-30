@@ -72,7 +72,7 @@ QUALITY_LORAS = {
         "desc": "FusionX kalite+hız karışımı — CFG=1, 8–10 adım, strength 1.0–2.0",
         "license": "Apache-2.0 (CausVid bileşeni CC-BY-NC-SA 4.0 — ticari kullanımda dikkat)",
     },
-    # Wan2.2 kalite LoRA'ları (her biri yüksek+düşük gürültü uzman çifti gerektirir)
+    # Wan2.2 kalite LoRA'ları
     "polyhedron": {
         "repo": "SlimTwenty/noplasticwan",
         "file": "wan2.2_polyhedron_all_high_noise_FULL.safetensors",
@@ -461,14 +461,16 @@ def run_wan(model_key, args, image=None):
         print("[!] Uyarı: CFG 1.0 (hızlı mod) iken negatif prompt etkisizdir. Etkili olması için --yavas kullanın.")
     cfg2 = args.guidance or (1.0 if fast else 3.0)
 
-    # Değişken CFG zamanlaması: ilk yarı yüksek CFG (hareket+kompozisyon), ikinci yarı düşük CFG (doğal hareket).
-    # Topluluk testi: 6→1 geçişi hareketi ve renk doğallığını iyileştirir.
     n_steps = args.steps or (4 if fast else 40 if is22 else 50)
     if getattr(args, "degisken_cfg", False) and not fast:
-        split = n_steps // 2
-        cfg_schedule = [cfg] * split + [1.0] * (n_steps - split)
-        kw_cfg = {"guidance_scale": cfg_schedule}
-        print(f"[i] Değişken CFG: {cfg:.1f} × {split} adım → 1.0 × {n_steps - split} adım")
+        if is22:
+            # Wan2.2 MoE: boundary_ratio zaten adımları ikiye böler.
+            # Yüksek gürültü uzmanı (transformer) → CFG'li, düşük gürültü uzmanı (transformer_2) → CFG'siz.
+            kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": 1.0}
+            print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü 1.0")
+        else:
+            print("[!] --degisken-cfg yalnızca Wan2.2 (A14B) ile çalışır; Wan2.1 için atlanıyor.")
+            kw_cfg = {"guidance_scale": cfg}
     else:
         kw_cfg = {"guidance_scale": cfg}
     kw = dict(
@@ -481,7 +483,7 @@ def run_wan(model_key, args, image=None):
         generator=gen,
         **kw_cfg,
     )
-    if is22:
+    if is22 and "guidance_scale_2" not in kw:
         kw["guidance_scale_2"] = cfg2
     if image is not None:
         kw["image"] = image

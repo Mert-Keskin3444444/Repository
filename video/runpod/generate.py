@@ -67,7 +67,7 @@ QUALITY_LORAS = {
         "desc": "FusionX kalite+hız karışımı — CFG=1, 8–10 adım, strength 1.0–2.0",
         "license": "Apache-2.0 (CausVid bileşeni CC-BY-NC-SA 4.0 — ticari kullanımda dikkat)",
     },
-    # Wan2.2 kalite LoRA'ları (her biri yüksek+düşük gürültü uzman çifti gerektirir)
+    # Wan2.2 kalite LoRA'ları
     "polyhedron": {
         "repo": "SlimTwenty/noplasticwan",
         "file": "wan2.2_polyhedron_all_high_noise_FULL.safetensors",
@@ -328,12 +328,14 @@ def run_wan(model_key, args):
     cfg = args.guidance or (1.0 if fast else 5.0)
     n_steps = args.steps or (4 if fast else 20)
 
-    # Değişken CFG zamanlaması: ilk yarı yüksek CFG → ikinci yarı 1.0
+    is22 = model_key == "wan22-14b"
     if getattr(args, "degisken_cfg", False) and not fast:
-        split = n_steps // 2
-        cfg_schedule = [cfg] * split + [1.0] * (n_steps - split)
-        kw_cfg = {"guidance_scale": cfg_schedule}
-        print(f"[i] Değişken CFG: {cfg:.1f} × {split} adım → 1.0 × {n_steps - split} adım")
+        if is22:
+            kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": 1.0}
+            print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü 1.0")
+        else:
+            print("[!] --degisken-cfg yalnızca Wan2.2 (A14B) ile çalışır; Wan2.1 için atlanıyor.")
+            kw_cfg = {"guidance_scale": cfg}
     else:
         kw_cfg = {"guidance_scale": cfg}
 
