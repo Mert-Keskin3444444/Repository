@@ -170,7 +170,7 @@ def run_wan(model_key, args):
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
 
     # Wan2.1-14B + kodlayıcı ~40 GB; Wan2.2-A14B MoE farklı yapı, benzer VRAM
-    need = 60 if model_key in ("wan14b", "wan22-14b") else 24
+    need = 60 if model_key in ("wan14b", "wan22-14b") else 20
     if vram_gb() >= need:
         pipe.to("cuda")
     else:
