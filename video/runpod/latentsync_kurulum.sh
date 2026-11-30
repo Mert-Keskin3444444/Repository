@@ -25,7 +25,8 @@ check_complete() {
     [ -f "$CHECKPOINTS/latentsync_unet.pt" ]              || return 1
     [ -f "$CHECKPOINTS/whisper/tiny.pt" ]                 || return 1
     [ -f "$LATENTSYNC_DIR/configs/unet/stage2_512.yaml" ] || return 1
-    $VENV/bin/python -c "import librosa, omegaconf, einops, diffusers" 2>/dev/null || return 1
+    # torch dahil tüm kritik paketleri denetle
+    $VENV/bin/python -c "import torch, librosa, omegaconf, einops, diffusers" 2>/dev/null || return 1
     return 0
 }
 
@@ -39,12 +40,22 @@ fi
 step "1) LatentSync reposu (bytedance/LatentSync)"
 if [ -d "$LATENTSYNC_DIR/.git" ]; then
     echo "[i] Mevcut repo — sabit commit'e alınıyor..."
-    git -C "$LATENTSYNC_DIR" fetch -q origin 2>/dev/null || true
-    git -C "$LATENTSYNC_DIR" checkout -q "$LS_COMMIT" 2>/dev/null || true
+    if ! git -C "$LATENTSYNC_DIR" fetch -q origin 2>&1; then
+        echo "[!] UYA: fetch başarısız — mevcut HEAD kullanılıyor (kırılma riski)" >&2
+    elif ! git -C "$LATENTSYNC_DIR" checkout -q "$LS_COMMIT" 2>&1; then
+        echo "[!] UYA: $LS_COMMIT checkout başarısız — HEAD kullanılıyor (kırılma riski)" >&2
+    else
+        echo "[✓] Commit: $LS_COMMIT"
+    fi
 else
     git clone -q --depth=1 https://github.com/bytedance/LatentSync "$LATENTSYNC_DIR"
-    git -C "$LATENTSYNC_DIR" fetch -q --depth=1 origin "$LS_COMMIT" 2>/dev/null || true
-    git -C "$LATENTSYNC_DIR" checkout -q "$LS_COMMIT" 2>/dev/null || true
+    if ! git -C "$LATENTSYNC_DIR" fetch -q --depth=1 origin "$LS_COMMIT" 2>&1; then
+        echo "[!] UYA: Sabit commit ($LS_COMMIT) alınamadı — HEAD kullanılıyor (kırılma riski)" >&2
+    elif ! git -C "$LATENTSYNC_DIR" checkout -q "$LS_COMMIT" 2>&1; then
+        echo "[!] UYA: $LS_COMMIT checkout başarısız — HEAD kullanılıyor (kırılma riski)" >&2
+    else
+        echo "[✓] Commit: $LS_COMMIT"
+    fi
 fi
 
 step "2) Python venv"
@@ -146,7 +157,7 @@ try:
     import torch
     print(f"  torch {torch.__version__}  CUDA={torch.cuda.is_available()}")
 except ImportError:
-    print("  [!] torch yok")
+    print("  [!] HATA: torch yok — kurulum eksik"); sys.exit(1)
 try:
     import librosa, omegaconf, einops, diffusers
     print("  librosa, omegaconf, einops, diffusers: OK")
