@@ -112,7 +112,7 @@ FP8_FLAG=""
 echo ""
 echo "[1/3] Latent önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_latents.py" \
-  --vae "${MODEL_DIR}/vae" \
+  --vae "${MODEL_DIR}/vae/diffusion_pytorch_model.safetensors" \
   --dataset_config "${VERI}/dataset.toml" \
   2>&1 | tee -a "${LOG_FILE}"
 
@@ -130,7 +130,7 @@ START_TIME=$(date +%s)
 
 python "${MUSUBI_DIR}/wan_train_network.py" \
   --dit "${MODEL_DIR}/transformer" \
-  --vae "${MODEL_DIR}/vae" \
+  --vae "${MODEL_DIR}/vae/diffusion_pytorch_model.safetensors" \
   --text_encoder1 "${MODEL_DIR}/text_encoder" \
   --dataset_config "${VERI}/dataset.toml" \
   --output_dir "${LORA_DIR}" \
