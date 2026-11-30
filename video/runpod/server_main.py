@@ -51,6 +51,13 @@ except Exception as _e:
     _GELISTIR_OK = False
 
 try:
+    from konu_genislet import genislet as _genislet_konu
+except Exception as _ke:
+    print(f"[server] konu_genislet yuklenemedi: {_ke}  (konu → metin genisleme devre disi)")
+    def _genislet_konu(konu, **_):  # noqa: E302
+        return konu
+
+try:
     from qc_kapisi import run_qc as _run_qc
     _QC_OK = True
     print("[server] QC kapisi hazir")
@@ -424,7 +431,8 @@ class GenerateRequest(BaseModel):
     guidance:   float          = 1.0
     seed:       int            = 42
     enhance:    bool           = True
-    speech:  Optional[str] = None
+    topic:   Optional[str] = None    # kısa konu → genişletilir; tam metinse aynen okunur
+    speech:  Optional[str] = None    # hazır seslendirme metni (aynen okunur)
     voice:   str           = "nötr"
     lang:    str           = "tr"
     emotion: str           = "nötr"
@@ -449,6 +457,11 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, "steps 1-100 arasinda olmali")
     if req.guidance < 0 or req.guidance > 30:
         raise HTTPException(400, "guidance 0-30 arasinda olmali")
+    if req.topic and len(req.topic.strip()) > 400:
+        raise HTTPException(400, "topic en fazla 400 karakter olabilir")
+    # topic verilmişse (ve speech yoksa) konuşma metnine çevir (#74; modüler sunucuya taşındı)
+    if req.topic and req.topic.strip() and not req.speech:
+        req.speech = _genislet_konu(req.topic.strip())
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
     if req.lora_path is not None:

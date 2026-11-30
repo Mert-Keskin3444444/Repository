@@ -67,7 +67,7 @@ video{width:100%;border-radius:8px;max-height:400px}
   <div class="sec-title">&#127908; Konuşma (isteğe bağlı)</div>
 
   <div class="row">
-    <label for="speech">Konuşma metni (boş bırakılırsa sessiz, maks 400 karakter)</label>
+    <label for="speech">Konuşma konusu veya metni (kısa konu yazarsan genişletilir, tam metin aynen okunur; boşsa sessiz, maks 400 karakter)</label>
     <textarea id="speech" style="min-height:60px" placeholder="Türkçe metin... (örn: Merhaba, bu bir deneme cümlesidir.) [maks 400 karakter]"></textarea>
   </div>
   <div class="row cols2">
@@ -134,7 +134,7 @@ async function generate(){
   status.textContent='İş kuyruğa alınıyor...';
   try{
     const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)};
-    if(speech){body.speech=speech;body.voice=voice;body.emotion=emotion;}
+    if(speech){body.topic=speech;body.voice=voice;body.emotion=emotion;}
     const resp=await fetch('/jobs/generate',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
