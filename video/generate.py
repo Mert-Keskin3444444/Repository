@@ -470,7 +470,7 @@ def run_wan(model_key, args, image=None):
         kw_cfg = {"guidance_scale": cfg_schedule}
         print(f"[i] Değişken CFG: {cfg:.1f} × {split} adım → 1.0 × {n_steps - split} adım")
     else:
-        kw_cfg = {}  # normal sabit CFG
+        kw_cfg = {"guidance_scale": cfg}
     kw = dict(
         **hizlandir.metin_kodla(pipe, args.prompt, args.negative or WAN_NEGATIVE,
                                 cfg_var=cfg > 1.0 or (is22 and cfg2 > 1.0)),
@@ -478,7 +478,6 @@ def run_wan(model_key, args, image=None):
         width=width,
         num_frames=frames,
         num_inference_steps=n_steps,
-        guidance_scale=cfg,
         generator=gen,
         **kw_cfg,
     )

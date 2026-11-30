@@ -335,7 +335,7 @@ def run_wan(model_key, args):
         kw_cfg = {"guidance_scale": cfg_schedule}
         print(f"[i] Değişken CFG: {cfg:.1f} × {split} adım → 1.0 × {n_steps - split} adım")
     else:
-        kw_cfg = {}
+        kw_cfg = {"guidance_scale": cfg}
 
     out = pipe(
         prompt=args.prompt,
@@ -344,7 +344,6 @@ def run_wan(model_key, args):
         width=width,
         num_frames=frames,
         num_inference_steps=n_steps,
-        guidance_scale=cfg,
         generator=gen,
         **kw_cfg,
     ).frames[0]
