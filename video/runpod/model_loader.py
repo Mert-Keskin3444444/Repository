@@ -81,15 +81,29 @@ def load_model():
     print(f"[server] VAE okundu ({time.time()-t_vae:.1f} s)")
 
     t_pipe = time.time()
-    pipe = WanPipeline.from_pretrained(
-        model_id, vae=vae, torch_dtype=dtype,
-        low_cpu_mem_usage=True, **_lfo,
-    )
-    print(f"[server] Pipeline CPU'da ({time.time()-t_pipe:.1f} s)")
-
-    t_cuda = time.time()
-    pipe.to("cuda")
-    print(f"[server] GPU'ya tasindi ({time.time()-t_cuda:.1f} s)")
+    # device_map="balanced": safetensors dosyaları doğrudan VRAM'e okunur,
+    # CPU→GPU kopyalama adımı ortadan kalkar (~1-1.5 dk tasarruf).
+    # Desteklenmezse otomatik fallback: eski CPU yükleme + pipe.to("cuda").
+    _pipe_loaded = False
+    if torch.cuda.is_available():
+        try:
+            pipe = WanPipeline.from_pretrained(
+                model_id, vae=vae, torch_dtype=dtype,
+                device_map="balanced", **_lfo,
+            )
+            print(f"[server] Pipeline VRAM'de (device_map, {time.time()-t_pipe:.1f} s)")
+            _pipe_loaded = True
+        except Exception as _dm_err:
+            print(f"[server] device_map basarisiz ({_dm_err!r}), CPU fallback")
+    if not _pipe_loaded:
+        pipe = WanPipeline.from_pretrained(
+            model_id, vae=vae, torch_dtype=dtype,
+            low_cpu_mem_usage=True, **_lfo,
+        )
+        print(f"[server] Pipeline CPU'da ({time.time()-t_pipe:.1f} s)")
+        t_cuda = time.time()
+        pipe.to("cuda")
+        print(f"[server] GPU'ya tasindi ({time.time()-t_cuda:.1f} s)")
     try:
         pipe.vae.enable_tiling()
     except Exception:
