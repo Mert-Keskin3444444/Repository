@@ -10,16 +10,23 @@ GPU'yu otomatik algılar ve sığan en iyi modeli seçer:
 Wan 2.2 modelleri elle seçilebilir (otomatik seçime dahil değil):
   * wan22-14b: ~40 GB VRAM  |  wan22-5b: ~24 GB VRAM
 
+Kalite modları (A40 / 48 GB için tahmini süreler, 5 sn klip):
+  Hızlı (varsayılan) : --model wan14b                        → 480p, ~1-2 dk
+  Yüksek çözünürlük  : --model wan22-14b --resolution 720p   → 720p native, ~3-4 dk
+  Maksimum kalite    : --model wan22-14b --maks               → 720p + SeedVR2 1080p, ~25-30 dk
+
 Örnek:
   python generate.py --prompt "A red fox running through snowy forest, cinematic"
-  python generate.py --model wan22-14b --prompt "..."   # Wan 2.2 14B
-  python generate.py --model wan22-5b  --prompt "..."   # Wan 2.2 5B
+  python generate.py --model wan22-14b --maks --prompt "..."  # En yüksek kalite
+  python generate.py --model wan22-14b --resolution 720p --hd60s --prompt "..."  # Eşdeğer
+  python generate.py --model wan22-14b --prompt "..."   # Wan 2.2 14B, 480p
   python generate.py --model wan1.3b   --prompt "..."   # elle model seçimi
 """
 import argparse
 import gc
 import os
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -169,8 +176,12 @@ def run_wan(model_key, args):
     shift = 5.0 if (fast or args.resolution == "720p") else 3.0
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
 
-    # Wan2.1-14B + kodlayıcı ~40 GB; Wan2.2-A14B MoE farklı yapı, benzer VRAM
-    need = 60 if model_key in ("wan14b", "wan22-14b") else 20
+    # VRAM eşiği: 480p model ~40 GB tutar, A40 (48 GB) içine sığar.
+    # 720p latent uzayı daha büyük (~2.3×), aktivasyonlar A40 sınırına yaklaşır.
+    if model_key in ("wan14b", "wan22-14b"):
+        need = 44 if args.resolution == "480p" else 50
+    else:
+        need = 20
     if vram_gb() >= need:
         pipe.to("cuda")
     else:
@@ -230,7 +241,7 @@ def main():
     p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
     p.add_argument("--resolution", default="480p", choices=["480p", "720p"], help="Sadece Wan için")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = 25)")
-    p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 4 hızlı / 20 yavaş)")
+    p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 4 hızlı / 50 maks / 20 yavaş)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--lora", default="", help="Özel LoRA dosya yolu (.safetensors veya .pt)")
@@ -238,8 +249,22 @@ def main():
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (20 adımlı üretim)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE)")
+    p.add_argument("--hd60s", action="store_true",
+                   help="Bitince SeedVR2 ile 1080p + 60 fps yap (maksimum kalite, ~5× yavaş). "
+                        "Önce: bash /workspace/video/seedvr2_kurulum.sh")
+    p.add_argument("--maks", action="store_true",
+                   help="Maksimum kalite ön ayarı: 720p native + 50 adım + SeedVR2 1080p. "
+                        "Eşdeğer: --resolution 720p --yavas --steps 50 --hd60s")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
+
+    # --maks ön ayarı: bireysel bayraklar elle verilmemişse uygula
+    if args.maks:
+        args.resolution = "720p"
+        args.fast = False
+        if not args.steps:
+            args.steps = 50
+        args.hd60s = True
 
     if not torch.cuda.is_available():
         raise SystemExit("GPU bulunamadı. Colab'da: Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU.")
@@ -250,7 +275,7 @@ def main():
     if model_key in ("wan14b", "wan22-14b") and vram_gb() < 20:
         print("[!] Uyarı: Wan 14B için en az 24 GB VRAM önerilir; bellek hatası alabilirsiniz.")
     if model_key in ("wan14b", "wan22-14b") and args.resolution == "480p" and vram_gb() >= 40:
-        print("[i] İpucu: Bu kartta --resolution 720p de çalışır (daha yavaş, daha net).")
+        print("[i] İpucu: Bu kartta --resolution 720p (ya da --maks en yüksek kalite için) de çalışır.")
 
     t0 = time.time()
     if model_key.startswith("wan"):
@@ -264,13 +289,13 @@ def main():
     print(f"[✓] Video hazır: {path}  ({time.time() - t0:.0f} sn)")
 
     if args.akici:
-        import sys
         rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
         subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
-    if args.hd60:
-        import sys
+    if args.hd60s or args.hd60:
         hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
-        subprocess.run([sys.executable, hd, "--video", path], check=False)
+        upscaler = "seedvr2" if args.hd60s else "esrgan"
+        print(f"[+] Büyütücü: {upscaler}  ({'maksimum kalite, ~5× yavaş' if upscaler == 'seedvr2' else 'hızlı'})")
+        subprocess.run([sys.executable, hd, "--video", path, "--upscaler", upscaler], check=False)
 
     gc.collect()
     torch.cuda.empty_cache()
