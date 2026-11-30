@@ -638,50 +638,77 @@ def _generate_clips_worker(
     width: int, height: int, clip_frames: int, n_clips: int,
     steps: int, guidance: float, seed: int, ts: str, uid: str,
     job=None,  # async is ilerleme bildirimi icin; sync /generate None gecer
+    lora_path: str = None,
+    lora_scale: float = 1.0,
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
     intermediates: list = []
 
-    for clip_idx in range(n_clips):
-        if job is not None:
-            job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
-            job["progress"] = 10 + int(60 * clip_idx / n_clips)
-        gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
-        result = PIPE(
-            prompt=final_prompt,
-            negative_prompt=negative,
-            height=height, width=width,
-            num_frames=clip_frames,
-            num_inference_steps=steps,
-            guidance_scale=guidance,
-            generator=gen,
-        )
-        frames_data = result.frames[0]
-        del result
-        gc.collect()
-        torch.cuda.empty_cache()
+    # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
+    _custom_lora_loaded = False
+    if lora_path and os.path.isfile(lora_path):
+        try:
+            PIPE.load_lora_weights(
+                os.path.dirname(lora_path),
+                weight_name=os.path.basename(lora_path),
+                adapter_name="req_custom",
+            )
+            PIPE.set_adapters(["req_custom"], adapter_weights=[lora_scale])
+            _custom_lora_loaded = True
+            print(f"[generate] Özel LoRA yüklendi: {lora_path}  scale={lora_scale}")
+        except Exception as _le:
+            print(f"[generate] Özel LoRA yüklenemedi, standart devam: {_le}")
 
-        pfx     = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-        path_60 = pfx + "_60fps.mp4"
-        t_clip  = time.time()
+    try:
+        for clip_idx in range(n_clips):
+            if job is not None:
+                job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
+                job["progress"] = 10 + int(60 * clip_idx / n_clips)
+            gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
+            result = PIPE(
+                prompt=final_prompt,
+                negative_prompt=negative,
+                height=height, width=width,
+                num_frames=clip_frames,
+                num_inference_steps=steps,
+                guidance_scale=guidance,
+                generator=gen,
+            )
+            frames_data = result.frames[0]
+            del result
+            gc.collect()
+            torch.cuda.empty_cache()
 
-        if _clip_to_60fps(frames_data, path_60, width, height):
-            # In-process RIFE: hizli yol (PNG yok, tek ffmpeg gecisi)
-            clip_60_paths.append(path_60)
-        else:
-            # Fallback: rawvideo pipe encode + subprocess RIFE
-            path_raw = pfx + "_raw16.mp4"
-            path_32  = pfx + "_32fps.mp4"
-            intermediates.extend([path_raw, path_32])
-            _frames_to_mp4_pipe(frames_data, path_raw, width, height)
-            if _rife_to_60(path_raw, path_32, path_60):
+            pfx     = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+            path_60 = pfx + "_60fps.mp4"
+            t_clip  = time.time()
+
+            if _clip_to_60fps(frames_data, path_60, width, height):
+                # In-process RIFE: hizli yol (PNG yok, tek ffmpeg gecisi)
                 clip_60_paths.append(path_60)
             else:
-                shutil.move(path_raw, path_60)
-                clip_60_paths.append(path_60)
+                # Fallback: rawvideo pipe encode + subprocess RIFE
+                path_raw = pfx + "_raw16.mp4"
+                path_32  = pfx + "_32fps.mp4"
+                intermediates.extend([path_raw, path_32])
+                _frames_to_mp4_pipe(frames_data, path_raw, width, height)
+                if _rife_to_60(path_raw, path_32, path_60):
+                    clip_60_paths.append(path_60)
+                else:
+                    shutil.move(path_raw, path_60)
+                    clip_60_paths.append(path_60)
 
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
+            print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
+
+    finally:
+        # İstek bazlı LoRA kaldır; fused base LoRA'ya dokunulmaz
+        if _custom_lora_loaded:
+            try:
+                PIPE.unload_lora_weights()
+                print("[generate] Özel LoRA kaldırıldı")
+            except Exception as _ule:
+                print(f"[generate] Özel LoRA kaldırılamadı: {_ule}")
 
     return clip_60_paths, intermediates
 
@@ -1215,6 +1242,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 _generate_clips_worker,
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 req.steps, req.guidance, req.seed, ts, uid, job,
+                req.lora_path, req.lora_scale,
             )
 
         job["stage"]    = "klip birlestiriliyor"
@@ -1318,6 +1346,9 @@ class GenerateRequest(BaseModel):
     voice:   str           = "nötr"  # erkek | kadin | notr
     lang:    str           = "tr"
     emotion: str           = "nötr"  # notr | duygulu | sinirli | sakin | rahat
+    # LoRA parametreleri (isteğe bağlı; sadece Wan modelleri destekler)
+    lora_path:  Optional[str] = None   # /workspace/loras/... gibi tam dosya yolu
+    lora_scale: float         = 1.0    # LoRA ağırlık katsayısı (0.0-1.0)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -1339,6 +1370,16 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, "guidance 0-30 arasinda olmali")
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
+    if req.lora_path is not None:
+        lp = req.lora_path.strip()
+        if not lp:
+            raise HTTPException(400, "lora_path bos olamaz; LoRA istemiyorsanız alanı göndermeyiniz")
+        if not (lp.endswith(".safetensors") or lp.endswith(".pt") or lp.endswith(".bin")):
+            raise HTTPException(400, "lora_path .safetensors, .pt veya .bin uzantılı olmalı")
+        if not os.path.isfile(lp):
+            raise HTTPException(400, f"LoRA dosyası bulunamadı: {lp}")
+        if req.lora_scale < 0.0 or req.lora_scale > 2.0:
+            raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
 
 
 @app.post("/jobs/generate")
@@ -1491,7 +1532,8 @@ async def generate(req: GenerateRequest):
             clip_60_paths, intermediates = await _in_thread(
                 _generate_clips_worker,
                 final_prompt, negative, width, height, clip_frames, n_clips,
-                steps, guidance, req.seed, ts, uid,
+                steps, guidance, req.seed, ts, uid, None,
+                req.lora_path, req.lora_scale,
             )
 
         try:
@@ -1841,6 +1883,26 @@ async def lipsync(
     elapsed = time.time() - t0
     print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
     return LipsyncResponse(path=out_path, elapsed=elapsed)
+
+
+LORA_DIR = "/workspace/loras"
+
+
+@app.get("/loras")
+async def list_loras():
+    """Kullanılabilir LoRA dosyalarını listeler (/workspace/loras/)."""
+    if not os.path.isdir(LORA_DIR):
+        return {"loras": [], "dir": LORA_DIR, "note": "klasör bulunamadı"}
+    files = []
+    for fname in sorted(os.listdir(LORA_DIR)):
+        if fname.endswith((".safetensors", ".pt", ".bin")):
+            fpath = os.path.join(LORA_DIR, fname)
+            files.append({
+                "name": fname,
+                "path": fpath,
+                "size_mb": round(os.path.getsize(fpath) / 1024 / 1024, 1),
+            })
+    return {"loras": files, "dir": LORA_DIR}
 
 
 @app.get("/health")

@@ -146,6 +146,21 @@ def run_wan(model_key, args):
         pipe.fuse_lora(lora_scale=1.0)
         pipe.unload_lora_weights()
 
+    # Kullanıcı tarafından verilen özel LoRA yükle (--lora argümanı)
+    custom_lora = getattr(args, "lora", None)
+    if custom_lora and model_key.startswith("wan"):
+        if os.path.exists(custom_lora):
+            lora_scale = getattr(args, "lora_scale", 1.0)
+            print(f"[+] Özel LoRA yükleniyor: {custom_lora}  (scale={lora_scale}) ...")
+            pipe.load_lora_weights(
+                os.path.dirname(custom_lora),
+                weight_name=os.path.basename(custom_lora),
+                adapter_name="custom",
+            )
+            pipe.set_adapters(["custom"], adapter_weights=[lora_scale])
+        else:
+            print(f"[!] Uyarı: LoRA dosyası bulunamadı, atlanıyor: {custom_lora}")
+
     width, height = (1280, 720) if args.resolution == "720p" else (832, 480)
     # flow_shift: 720p için 5.0, 480p için 3.0 önerilir
     shift = 5.0 if (fast or args.resolution == "720p") else 3.0
@@ -215,6 +230,8 @@ def main():
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 4 hızlı / 20 yavaş)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--lora", default="", help="Özel LoRA dosya yolu (.safetensors veya .pt)")
+    p.add_argument("--lora-scale", dest="lora_scale", type=float, default=1.0, help="LoRA ağırlık katsayısı (0.0-1.0, varsayılan: 1.0)")
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (20 adımlı üretim)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE)")
