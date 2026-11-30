@@ -24,7 +24,6 @@ SURELI URETIM ZAMANI TAHMINI (RTX 4090 icin):
 import asyncio
 import functools
 import gc
-import json
 import math
 import os
 import shutil
@@ -34,6 +33,7 @@ import tempfile
 import threading
 import time
 import uuid
+import json
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -57,7 +57,7 @@ TTS_PYTHON   = "/workspace/envs/tts/bin/python"
 RUNPOD_DIR    = "/workspace/video/runpod"
 HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI   = "/workspace/apps/SeedVR2/inference_cli.py"
-SEEDVR2_MODEL_DIR = "/workspace/models/SEEDVR2"
+SEEDVR2_MODEL_DIR = "/workspace/models/SEEDVR2"  # hd60.py VARSAYILAN dosyasından DiT modelini seçer
 
 _VIDEO_DIR = "/workspace/video"
 if _VIDEO_DIR not in sys.path:
@@ -76,6 +76,7 @@ try:
 except Exception as _qc_e:
     print(f"[server] qc_kapisi yuklenemedi: {_qc_e}  (QC devre disi)")
     _QC_OK = False
+
 
 RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
 SRC_FPS     = 16
@@ -101,13 +102,16 @@ _QUEUE_MAX = 8
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 _VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p"}
 
+# Async is takibi
 _jobs: dict = {}
 _jobs_lock = threading.Lock()
+# create_task referanslarini tut; GC tarafindan silinmesini engeller
 _background_tasks: set = set()
 
 
 def _hf_model_cached(model_id: str) -> bool:
     name = model_id.replace("/", "--")
+    # HuggingFace önbellek yapısı: HF_HOME/hub/models--<org>--<repo>
     return os.path.isdir(os.path.join(HF_HOME, "hub", f"models--{name}"))
 
 
@@ -131,6 +135,7 @@ def load_model():
         lora_path = LORA_14B if os.path.exists(LORA_14B) else None
         print("[server] 1.3B cache'de yok, 14B kullaniliyor")
 
+    # local_files_only: model kesinlikle önbellekteyse HF HTTP isteklerini atla (3-10 s tasarruf)
     _cached = _hf_model_cached(model_id)
     _lfo = {"local_files_only": True} if _cached else {}
     if _lfo:
@@ -195,6 +200,7 @@ def _new_job() -> tuple:
         "created_at":       time.time(),
         "elapsed":          0.0,
         "enhanced_prompt":  None,
+        "qc":               None,
     }
     with _jobs_lock:
         _jobs[jid] = job
@@ -219,6 +225,7 @@ async def lifespan(app: FastAPI):
     global _GPU_LOCK
     _GPU_LOCK = asyncio.Lock()
     load_model()
+    # create_task referansini _background_tasks'a ekle; GC silemez
     _cleanup_task = asyncio.create_task(_cleanup_jobs())
     _background_tasks.add(_cleanup_task)
     _cleanup_task.add_done_callback(_background_tasks.discard)
@@ -405,7 +412,7 @@ def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
     steps: int, guidance: float, seed: int, ts: str, uid: str,
-    job=None,
+    job=None,  # async is ilerleme bildirimi icin; sync /generate None gecer
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
@@ -457,9 +464,10 @@ def _concat_and_postprocess_worker(
     clip_60_paths: list, intermediates: list,
     path: str, duration: float, ts: str, uid: str, resolution: str,
 ):
-    """Concat (GPU kullanmaz). Thread'de calışır."""
+    """Concat (GPU kullanmaz). Thread'de çalışır. 1080p büyütme ayrı: _hd60_worker (GPU kilidi içinde)."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
+        # BUG-3 FIX: tek clip'te de ara dosyaları temizle
         for p in intermediates:
             try:
                 os.remove(p)
@@ -491,7 +499,7 @@ def _concat_and_postprocess_worker(
 
 
 def _hd60_worker(path: str) -> str:
-    """1080p 60fps büyütme (Real-ESRGAN + RIFE). GPU kullanır: GPU kilidi İÇİNDE çağrılmalı."""
+    """1080p 60fps büyütme (Real-ESRGAN + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı."""
     hd60_out = path.replace(".mp4", "_1080p60.mp4")
     print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
     try:
@@ -502,6 +510,7 @@ def _hd60_worker(path: str) -> str:
     except subprocess.CalledProcessError as e:
         stderr = (e.stderr or b"").decode(errors="replace")[-500:]
         raise RuntimeError(f"1080p upscale hatasi: {stderr}")
+    # 480p ara çıktıyı sil (her 1080p isteğinde disk sızıntısı oluyordu)
     try:
         os.remove(path)
     except FileNotFoundError:
@@ -536,6 +545,7 @@ def _shorts_encode_worker(frames, path: str):
             if hasattr(fr, 'save'):
                 img = fr
             else:
+                # BUG-15 FIX: Wan2.1 float32 [0,1] döndürür; fromarray uint8 bekler
                 import numpy as _np
                 arr = _np.array(fr)
                 if arr.dtype != _np.uint8:
@@ -558,7 +568,10 @@ def _shorts_encode_worker(frames, path: str):
 
 
 def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
-    """SeedVR2 veya ESRGAN upscale. Thread'de calışır."""
+    """SeedVR2 veya ESRGAN upscale. Thread'de çalışır.
+    SeedVR2, hd60.py üzerinden çağrılır: inference_cli.py'nin gerçek argümanları (konumsal video, --model_dir,
+    --dit_model ...) orada doğru; eski doğrudan çağrı (--input/--model_path/--upscale) her seferinde hata verip
+    sessizce ESRGAN'a düşüyordu. hd60.py SeedVR2 OOM olursa kendisi ESRGAN'a düşer ve UPSCALER= satırı basar."""
     cmd = [sys.executable, HD60_PY, "--video", input_path, "--out", output_path,
            "--upscaler", "seedvr2" if seedvr2_ready else "esrgan"]
     print(f"[upscale] hd60.py ({cmd[-1]}) ile buyutuluyor: {input_path}")
@@ -574,7 +587,8 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
 
 
 def _tts_worker(text: str, out_path: str, lang: str, exaggeration: float, cfg: float, tts_script: str):
-    """TTS subprocess. Thread'de calışır."""
+    """TTS subprocess. Thread'de çalışır."""
+    # Chatterbox yalnızca /workspace/envs/tts ortamında kurulu; sunucunun python'unda yok
     exe = TTS_PYTHON if os.path.exists(TTS_PYTHON) else sys.executable
     result = subprocess.run(
         [exe, tts_script,
@@ -613,7 +627,6 @@ async def _in_thread(func, *args):
 
 
 async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
-    """QC kapısını thread'de çalıştırır. Hata → {} döner, video teslimатını bloke etmez."""
     if not _QC_OK:
         return {}
     try:
@@ -633,7 +646,7 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Async is arka plan gorevi
+# Async is arka plan gorevi -- RunPod 524 proxy timeout cozumu
 # ---------------------------------------------------------------------------
 
 async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
@@ -695,10 +708,12 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
 
         job["stage"]    = "klip birlestiriliyor"
         job["progress"] = 75
+        # Concat GPU kullanmaz: kilit dışında, thread'de
         path = await _in_thread(
             _concat_and_postprocess_worker,
             clip_60_paths, intermediates, path, req.duration, ts, uid, req.resolution,
         )
+        # 1080p: ESRGAN + RIFE GPU kullanır -> kilit İÇİNDE
         if req.resolution == "1080p":
             job["stage"]    = "1080p buyutuluyor"
             job["progress"] = 85
@@ -707,6 +722,10 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise RuntimeError("Video uretimi basarisiz: cikti dosyasi bos veya yok")
+
+        qc_result = await _apply_qc(path, req.duration, req.resolution)
+        if qc_result:
+            job["qc"] = qc_result
 
         elapsed = round(time.time() - t0, 1)
         print(f"[job:{jid[:8]}] tamamlandi: {path}  ({elapsed}s)")
@@ -851,9 +870,10 @@ async def jobs_generate(req: GenerateRequest):
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
+    # Kuyruk kontrolu ve artirimi atomik (asyncio tek is parcacikli; await yok aralarinda)
     if _pending_gpu_requests >= _QUEUE_MAX:
         raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
-    _pending_gpu_requests += 1
+    _pending_gpu_requests += 1  # endpoint arttirir; task finally'de azaltir
 
     jid, job = _new_job()
     task = asyncio.create_task(_run_generate_job(jid, job, req))
@@ -882,6 +902,7 @@ async def job_status(job_id: str):
         "error":            job["error"],
         "elapsed":          elapsed,
         "enhanced_prompt":  job["enhanced_prompt"],
+        "qc":               job.get("qc"),
     }
 
 
@@ -949,11 +970,13 @@ async def generate(req: GenerateRequest):
                 steps, guidance, req.seed, ts, uid,
             )
 
+        # Concat GPU kullanmaz: kilit dışında, thread'de
         try:
             path = await _in_thread(
                 _concat_and_postprocess_worker,
                 clip_60_paths, intermediates, path, req.duration, ts, uid, req.resolution,
             )
+            # 1080p: ESRGAN + RIFE GPU kullanır -> kilit İÇİNDE (aksi halde sıradaki üretimle VRAM çakışır)
             if req.resolution == "1080p":
                 async with _GPU_LOCK:
                     path = await _in_thread(_hd60_worker, path)
@@ -968,6 +991,7 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         if enhanced_prompt:
+            # BUG-4 FIX: HTTP/1.1 header'ları Latin-1 gerektirir; Türkçe karakter (ğ,ş,ı…) 500'e yol açar
             import urllib.parse
             resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:200])
 
@@ -1036,12 +1060,16 @@ async def generate_shorts(req: ShortsRequest):
 
     try:
         duration = min(max(req.duration, 1.0), 60.0)
+        # BUG-13 FIX: 540 % 16 ≠ 0 → Wan2.1 ValueError; 480x848 test edilmiş, OOM yok
         width, height = 480, 848
 
         n_frames = max(int(duration * 16), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
+        # BUG-1 FIX: Wan2.1 max 81 kare destekler; /shorts clip bölme yapmıyor,
+        # limit aşılınca CUDA assertion/OOM oluşur
         n_frames = min(n_frames, MAX_FRAMES)
 
+        # LightX2V 4 adım LoRA birleştirildiyse 50 adım / CFG 5 hem ~12x yavaş hem görüntüyü yakar
         steps    = req.steps    or (4 if USING_LORA else 50)
         guidance = req.guidance or (1.0 if USING_LORA else 5.0)
         negative = req.negative or WAN_NEGATIVE
@@ -1071,7 +1099,6 @@ async def generate_shorts(req: ShortsRequest):
         elapsed = time.time() - t0
         actual_duration = (len(frames) - 1) / 16
         print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
-
         qc_result = await _apply_qc(path, actual_duration, "shorts")
         return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60,
                               qc=qc_result or None)
@@ -1136,7 +1163,7 @@ async def get_audio(filename: str):
     if not safe_name or safe_name != filename:
         raise HTTPException(400, "Gecersiz dosya adi")
     path = os.path.join(OUTPUT_DIR, safe_name)
-    if not os.path.isfile(path):
+    if not os.path.isfile(path):  
         raise HTTPException(404, "Dosya bulunamadi")
     return FileResponse(path, media_type="audio/wav")
 
@@ -1203,6 +1230,7 @@ async def lipsync(
     if len(audio_content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"Ses dosyasi boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
 
+    # Kurulum kontrolleri yuklenilen dosyalar diske YAZILMADAN once
     lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
     if not os.path.exists(lipsync_script):
         raise HTTPException(503, "lipsync.sh bulunamiyor -- LatentSync kurulmadi")
@@ -1212,6 +1240,17 @@ async def lipsync(
     if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
         raise HTTPException(503, "LatentSync checkpoint eksik -- bash /workspace/video/latentsync_kurulum.sh calistir")
 
+    # Kurulum kontrolleri yüklenen dosyalar diske YAZILMADAN önce: aksi halde 503'te girdiler sızıyordu
+    lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
+    # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
+    if not os.path.exists(lipsync_script):
+        raise HTTPException(503, "lipsync.sh bulunamiyor — LatentSync kurulmadi")
+    # BUG-14 FIX: checkpoint eksikse 503; yol PR #49 latentsync_kurulum.sh ile eşleşiyor
+    _LS_CKPT_DIR = "/workspace/apps/LatentSync/checkpoints"
+    _ckpt1 = os.path.join(_LS_CKPT_DIR, "latentsync_unet.pt")
+    _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
+    if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
+        raise HTTPException(503, "LatentSync checkpoint eksik — bash /workspace/video/latentsync_kurulum.sh calistir")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid = uuid.uuid4().hex[:8]
     ts  = time.strftime('%Y%m%d_%H%M%S')
