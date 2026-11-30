@@ -111,14 +111,14 @@ RunPod'un 524 proxy timeout sınırını aşmak için yeni asenkron sistem kulla
 curl -s -X POST http://POD_ADRES:7860/jobs/generate \
   -H 'Content-Type: application/json' \
   -d '{"prompt":"A red fox running in snow, cinematic", "resolution":"480p", "duration":5}'
-# → {"job_id": "a3f7b2c1"}
+# → {"job_id": "a3f7b2c1d4e5f6a7b8c9d0e1f2a3b4c5"}
 
 # Adım 2: Durum sorgula (3–5 saniyede bir)
-curl -s http://POD_ADRES:7860/status/a3f7b2c1
+curl -s http://POD_ADRES:7860/status/a3f7b2c1d4e5f6a7b8c9d0e1f2a3b4c5
 # → {"status":"running", "stage":"klip 1/1 uretiliyor", "progress":45, "elapsed":32.1, ...}
 
 # Adım 3: Tamamlandığında video indir
-# "status":"done" olunca:
+# "status":"done" olunca — result alanındaki dosya adıyla:
 curl -s http://POD_ADRES:7860/video/DOSYA_ADI --output video.mp4
 ```
 
@@ -151,38 +151,55 @@ Senkron yanıt header'ları:
 
 ### Diğer Uçlar
 
+> **Önemli:** `/tts`, `/lipsync`, `/upscale`, `/shorts` uçları doğrudan dosya değil, `{path, elapsed}` içeren **JSON** döndürür. İndirmek için ikinci bir istek gerekir (aşağıdaki örneklere bakın).
+
 | Uç | Yöntem | Açıklama |
 |---|---|---|
-| `/tts` | POST JSON | Türkçe/İngilizce TTS (Chatterbox). `{text, lang, exaggeration, cfg}` → WAV |
-| `/lipsync` | POST form-data | Dudak senkronu (LatentSync, **always-on**). `video` + `audio` dosya yükleme → MP4 |
-| `/upscale` | POST form-data | Video büyütme (SeedVR2 veya ESRGAN). `video` dosya yükleme → MP4 |
-| `/shorts` | POST JSON | YouTube Shorts üretimi (9:16, 60fps). `{prompt, duration}` → MP4 |
+| `/tts` | POST JSON | Türkçe/İngilizce TTS (Chatterbox). `{text, lang, exaggeration, cfg}` → JSON `{path}` |
+| `/lipsync` | POST form-data | Dudak senkronu (LatentSync). `video` + `audio` dosya yükleme → JSON `{path}` |
+| `/upscale` | POST form-data | Video büyütme (SeedVR2 veya ESRGAN). `video` dosya yükleme → JSON `{path, upscaler}` |
+| `/shorts` | POST JSON | YouTube Shorts üretimi (9:16, 60fps). `{prompt, duration}` → JSON `{path}` |
 | `/estimate` | GET | Tahmini üretim süresi. `?duration=5&resolution=480p` |
 | `/health` | GET | Sunucu durumu, model, kuyruk bilgisi |
 | `/video/{dosya}` | GET | Üretilmiş video dosyasını indir |
 | `/audio/{dosya}` | GET | Üretilmiş ses dosyasını indir |
 
-#### TTS örneği:
+#### TTS örneği (iki adım):
 ```bash
-curl -s -X POST http://POD_ADRES:7860/tts \
+# Adım 1: Ses üret, path al
+RESP=$(curl -s -X POST http://POD_ADRES:7860/tts \
   -H 'Content-Type: application/json' \
-  -d '{"text":"Bu bir deneme metnidir.", "lang":"tr"}' \
-  -o cikti.wav
+  -d '{"text":"Bu bir deneme metnidir.", "lang":"tr"}')
+# → {"path":"/root/outputs/tts_20261130_..._a1b2.wav", "elapsed":3.4}
+
+# Adım 2: Dosya adını path'ten çek, GET /audio ile indir
+DOSYA=$(echo $RESP | python3 -c "import sys,json; print(json.load(sys.stdin)['path'].split('/')[-1])")
+curl -s http://POD_ADRES:7860/audio/$DOSYA -o cikti.wav
 ```
 
-#### Lipsync örneği:
+#### Lipsync örneği (iki adım):
 ```bash
-curl -s -X POST http://POD_ADRES:7860/lipsync \
+# Adım 1: Dudak senkronu işlemi, path al
+RESP=$(curl -s -X POST http://POD_ADRES:7860/lipsync \
   -F "video=@yuz.mp4" \
-  -F "audio=@ses.wav" \
-  -o sonuc.mp4
+  -F "audio=@ses.wav")
+# → {"path":"/root/outputs/lipsync_..._a1b2.mp4", "elapsed":18.2}
+
+# Adım 2: Dosya adını çek, GET /video ile indir
+DOSYA=$(echo $RESP | python3 -c "import sys,json; print(json.load(sys.stdin)['path'].split('/')[-1])")
+curl -s http://POD_ADRES:7860/video/$DOSYA -o sonuc.mp4
 ```
 
-#### Upscale örneği:
+#### Upscale örneği (iki adım):
 ```bash
-curl -s -X POST http://POD_ADRES:7860/upscale \
-  -F "video=@video_480p.mp4" \
-  -o video_1080p60.mp4
+# Adım 1: Upscale işlemi, path al
+RESP=$(curl -s -X POST http://POD_ADRES:7860/upscale \
+  -F "video=@video_480p.mp4")
+# → {"path":"/root/outputs/upscaled_..._a1b2.mp4", "upscaler":"esrgan", "elapsed":65.0}
+
+# Adım 2: Dosya adını çek, GET /video ile indir
+DOSYA=$(echo $RESP | python3 -c "import sys,json; print(json.load(sys.stdin)['path'].split('/')[-1])")
+curl -s http://POD_ADRES:7860/video/$DOSYA -o video_1080p60.mp4
 ```
 
 ---
@@ -212,7 +229,7 @@ Dili otomatik algılar; `--lang tr` ile Türkçe zorunlu kılabilirsiniz.
 
 ## 7. Dudak Senkronu (LatentSync)
 
-Konuşan bir karakter videosunu ses dosyasıyla senkronize eder. **LatentSync sunucuyla birlikte her zaman hazır gelir** (ayrı kurulum gerekmez).
+Konuşan bir karakter videosunu ses dosyasıyla senkronize eder.
 
 ```bash
 # Temel kullanım
@@ -350,8 +367,10 @@ Shorts    → ffmpeg -i x.mp4 -vf "crop=ih*9/16:ih:(iw-ih*9/16)/2:0" short.mp4
 Çıktılar  → /workspace/video/outputs/
 Pod kapat → runpod.io › video-uretici › Stop
 
-API (async):   POST /jobs/generate  →  job_id
-               GET  /status/{job_id}  →  ilerleme / sonuç
-API (legacy):  POST /generate  →  direkt video dosyası
-Sağlık:        GET  /health
+API (async):  POST /jobs/generate → job_id  |  GET /status/{job_id} → ilerleme/sonuç
+API (sync):   POST /generate → doğrudan video dosyası (kısa işler için)
+TTS:          POST /tts → JSON{path}  |  GET /audio/{dosya} → WAV indir
+Lipsync:      POST /lipsync → JSON{path}  |  GET /video/{dosya} → MP4 indir
+Upscale:      POST /upscale → JSON{path}  |  GET /video/{dosya} → MP4 indir
+Sağlık:       GET /health
 ```
