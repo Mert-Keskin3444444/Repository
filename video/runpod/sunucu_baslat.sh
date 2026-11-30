@@ -25,11 +25,25 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
     exit 0
 fi
 
-# Gerekli paketleri kur (pod yeniden baslayin silinir)
-echo "[sunucu] Paketler kuruluyor..."
-pip install -q fastapi "uvicorn[standard]" diffusers transformers accelerate peft \
-    opencv-python-headless spandrel \
-    python-multipart Pillow imageio imageio-ffmpeg numpy
+# Gerekli paketleri kur.
+# /workspace/pylib network volume'de kalici; pod yeniden baslayinca tekrar kurmaya gerek kalmaz.
+PIP_TARGET="/workspace/pylib"
+mkdir -p "$PIP_TARGET"
+export PYTHONPATH="$PIP_TARGET:$PYTHONPATH"
+
+if /usr/local/bin/python3 -c "
+import sys
+sys.path.insert(0, '$PIP_TARGET')
+import fastapi, uvicorn, diffusers, transformers, accelerate, peft, PIL, imageio, numpy
+" 2>/dev/null; then
+    echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
+else
+    echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
+    pip install -q --target="$PIP_TARGET" \
+        fastapi "uvicorn[standard]" diffusers transformers accelerate peft \
+        opencv-python-headless spandrel \
+        python-multipart Pillow imageio imageio-ffmpeg numpy
+fi
 
 # Tum modulleri GitHub'dan cek (modüler split: app.py giriş noktası)
 echo "[sunucu] Modüller indiriliyor..."
@@ -45,7 +59,7 @@ curl -fsSL "$QC_URL" -o "/workspace/video/qc_kapisi.py"
 
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
-export PYTHONPATH=/root:$PYTHONPATH
+export PYTHONPATH="/root:$PYTHONPATH"
 # GPU bellek parçalanmasını önler; OOM riskini düşürür
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
@@ -78,25 +92,44 @@ nohup /usr/local/bin/python3 "$DEST/server_main.py" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"
-echo "[sunucu] Model yukleme ~3 dakika. Izlemek icin:"
-echo "         tail -f $LOG"
+echo "[sunucu] Sunucu arka planda basliyor, model paralel yukleniyor -> log: $LOG"
 
-# Sunucunun gercekten ayaga kalktigini dogrula (maks 5 dakika bekle)
-echo "[sunucu] /health bekleniyor (maks 300s)..."
-for i in $(seq 1 60); do
+# Adim 1: Sunucunun HTTP'ye acilmasini bekle (maks 60s).
+# Model arka planda yuklendiginden /health hemen "loading" doner — bu yeterli.
+echo "[sunucu] HTTP erisilebilirlik bekleniyor (maks 60s)..."
+SERVER_UP=0
+for i in $(seq 1 12); do
     sleep 5
     STATUS=$(curl -sf "http://localhost:$PORT/health" 2>/dev/null || true)
     if echo "$STATUS" | grep -q '"status"'; then
-        MODEL=$(echo "$STATUS" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('model','?'))" 2>/dev/null || echo "?")
-        echo "[sunucu] HAZIR  model=$MODEL  (${i}x5s gecti)"
+        SSTATE=$(echo "$STATUS" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('status','?'))" 2>/dev/null || echo "?")
+        echo "[sunucu] HTTP ACIK  durum=$SSTATE  (${i}x5s)"
+        SERVER_UP=1
         break
     fi
-    if [ $i -eq 60 ]; then
-        echo "[sunucu] HATA: 300 saniyede /health yanit vermedi. Son log satırlari:"
-        tail -20 "$LOG"
-        exit 1
-    fi
 done
+if [ "$SERVER_UP" -eq 0 ]; then
+    echo "[sunucu] HATA: 60 saniyede HTTP yanit yok. Son log:"
+    tail -20 "$LOG"
+    exit 1
+fi
+
+# Adim 2: Model hazir olunca log'a dusurmek icin arka plan izleyici baslatilir.
+# sunucu_baslat.sh burada DÖNER (on_start.sh sleep infinity'ye gecebilir).
+# Pod zaten kullanılabilir; model yüklenince aşağıdaki mesaj log'a düşer.
+(
+  echo "[sunucu] Model yükleme izleniyor (arka planda, maks 10dk)..."
+  for i in $(seq 1 120); do
+    sleep 5
+    ST=$(curl -sf "http://localhost:$PORT/health" 2>/dev/null || true)
+    MDL=$(echo "$ST" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('status','?'))" 2>/dev/null || echo "?")
+    if [ "$MDL" = "ready" ]; then
+        MODEL=$(echo "$ST" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('model','?'))" 2>/dev/null || echo "?")
+        echo "[sunucu] *** MODEL HAZIR ***  model=$MODEL  (${i}x5s = $((i*5))s)"
+        break
+    fi
+  done
+) >> "$LOG" 2>&1 &
 
 echo ""
 echo "[sunucu] *** OTO-BASLAT AYARI ***"
