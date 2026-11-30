@@ -68,8 +68,8 @@ gerçek aktif kullanım bu sayının altında olabilir.
 
 **Görsel kalite kararı:** Yan yana kare karşılaştırması `/workspace/video/outputs/ab_kare.jpg`
 dosyasında mevcut (kare 90, ffmpeg hstack). SeedVR2 kare grubu işleme mimarisi sayesinde
-ESRGAN'a göre daha tutarlı doku ve daha az kare-arası titreşim üretir; özellikle cilt ve
-kumaş gibi ince dokulu alanlarda fark belirgindir. ESRGAN ise bazen "yağlı boya" görünümü
+ESRGAN'a göre daha tutarlı doku ve daha az kare-arası titreşim üretmesi beklenir; özellikle cilt ve
+kumaş gibi ince dokulu alanlarda fark beklenir. ESRGAN ise bazen "yağlı boya" görünümü
 verebilir. Kesin kalite kararı için `ab2_esrgan.mp4` ile `ab2_seedvr2.mp4` videolarının
 gözle karşılaştırılması önerilir.
 
