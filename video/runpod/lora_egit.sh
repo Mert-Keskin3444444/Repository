@@ -114,7 +114,6 @@ echo "[1/3] Latent önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_latents.py" \
   --vae "${MODEL_DIR}/vae" \
   --dataset_config "${VERI}/dataset.toml" \
-  --vae_chunk_size 32 \
   2>&1 | tee -a "${LOG_FILE}"
 
 echo ""
