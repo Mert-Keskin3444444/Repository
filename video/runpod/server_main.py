@@ -315,6 +315,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 workers._generate_clips_worker,
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 req.steps, req.guidance, req.seed, ts, uid, job,
+                req.lora_path, req.lora_scale,
             )
 
         job["stage"]    = "klip birlestiriliyor"
@@ -421,6 +422,8 @@ class GenerateRequest(BaseModel):
     voice:   str           = "nötr"
     lang:    str           = "tr"
     emotion: str           = "nötr"
+    lora_path:  Optional[str] = None
+    lora_scale: float         = 1.0
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -442,6 +445,23 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, "guidance 0-30 arasinda olmali")
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
+    if req.lora_path is not None:
+        lp = req.lora_path.strip()
+        if not lp:
+            raise HTTPException(400, "lora_path bos olamaz; LoRA istemiyorsanız alanı göndermeyiniz")
+        basename = os.path.basename(lp)
+        if basename != lp:
+            raise HTTPException(400, "lora_path yalnızca dosya adı olmalı (dizin yolu kabul edilmez)")
+        if not basename.endswith(".safetensors"):
+            raise HTTPException(400, "lora_path yalnızca .safetensors uzantılı olmalı")
+        full_path = os.path.realpath(os.path.join(config.LORA_DIR, basename))
+        if not full_path.startswith(os.path.realpath(config.LORA_DIR) + os.sep):
+            raise HTTPException(400, "Geçersiz lora_path")
+        if not os.path.isfile(full_path):
+            raise HTTPException(400, "Belirtilen LoRA dosyası bulunamadı")
+        req.lora_path = full_path
+        if req.lora_scale < 0.0 or req.lora_scale > 2.0:
+            raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
 
 
 @app.post("/jobs/generate")
@@ -588,7 +608,8 @@ async def generate(req: GenerateRequest):
             clip_60_paths, intermediates = await workers._in_thread(
                 workers._generate_clips_worker,
                 final_prompt, negative, width, height, clip_frames, n_clips,
-                steps, guidance, req.seed, ts, uid,
+                steps, guidance, req.seed, ts, uid, None,
+                req.lora_path, req.lora_scale,
             )
 
         try:
@@ -936,6 +957,23 @@ async def lipsync(
     elapsed = time.time() - t0
     print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")
     return LipsyncResponse(path=out_path, elapsed=elapsed)
+
+
+@app.get("/loras")
+async def list_loras():
+    """Kullanılabilir LoRA dosyalarını listeler (/workspace/loras/)."""
+    if not os.path.isdir(config.LORA_DIR):
+        return {"loras": [], "dir": config.LORA_DIR, "note": "klasör bulunamadı"}
+    files = []
+    for fname in sorted(os.listdir(config.LORA_DIR)):
+        if fname.endswith((".safetensors", ".pt", ".bin")):
+            fpath = os.path.join(config.LORA_DIR, fname)
+            files.append({
+                "name": fname,
+                "path": fpath,
+                "size_mb": round(os.path.getsize(fpath) / 1024 / 1024, 1),
+            })
+    return {"loras": files, "dir": config.LORA_DIR}
 
 
 @app.get("/health")

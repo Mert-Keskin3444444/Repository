@@ -237,50 +237,75 @@ def _generate_clips_worker(
     width: int, height: int, clip_frames: int, n_clips: int,
     steps: int, guidance: float, seed: int, ts: str, uid: str,
     job=None,
+    lora_path: str = None,
+    lora_scale: float = 1.0,
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
     intermediates: list = []
 
-    for clip_idx in range(n_clips):
-        if job is not None:
-            job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
-            job["progress"] = 10 + int(60 * clip_idx / n_clips)
-        gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
-        result = state.PIPE(
-            prompt=final_prompt,
-            negative_prompt=negative,
-            height=height, width=width,
-            num_frames=clip_frames,
-            num_inference_steps=steps,
-            guidance_scale=guidance,
-            generator=gen,
-        )
-        frames_data = result.frames[0]
-        del result
-        gc.collect()
-        torch.cuda.empty_cache()
+    # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
+    _custom_lora_loaded = False
+    if lora_path and os.path.isfile(lora_path):
+        try:
+            state.PIPE.load_lora_weights(
+                os.path.dirname(lora_path),
+                weight_name=os.path.basename(lora_path),
+                adapter_name="req_custom",
+            )
+            state.PIPE.set_adapters(["req_custom"], adapter_weights=[lora_scale])
+            _custom_lora_loaded = True
+            print(f"[generate] Özel LoRA yüklendi: {lora_path}  scale={lora_scale}")
+        except Exception as _le:
+            print(f"[generate] Özel LoRA yüklenemedi, standart devam: {_le}")
 
-        pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-        path_60 = pfx + "_60fps.mp4"
-        t_clip  = time.time()
+    try:
+        for clip_idx in range(n_clips):
+            if job is not None:
+                job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
+                job["progress"] = 10 + int(60 * clip_idx / n_clips)
+            gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
+            result = state.PIPE(
+                prompt=final_prompt,
+                negative_prompt=negative,
+                height=height, width=width,
+                num_frames=clip_frames,
+                num_inference_steps=steps,
+                guidance_scale=guidance,
+                generator=gen,
+            )
+            frames_data = result.frames[0]
+            del result
+            gc.collect()
+            torch.cuda.empty_cache()
 
-        if _clip_to_60fps(frames_data, path_60, width, height):
-            # In-process RIFE: hizli yol (PNG yok, tek ffmpeg gecisi)
-            clip_60_paths.append(path_60)
-        else:
-            # Fallback: rawvideo pipe encode + subprocess RIFE
-            path_raw = pfx + "_raw16.mp4"
-            path_32  = pfx + "_32fps.mp4"
-            intermediates.extend([path_raw, path_32])
-            _frames_to_mp4_pipe(frames_data, path_raw, width, height)
-            if _rife_to_60(path_raw, path_32, path_60):
+            pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+            path_60 = pfx + "_60fps.mp4"
+            t_clip  = time.time()
+
+            if _clip_to_60fps(frames_data, path_60, width, height):
                 clip_60_paths.append(path_60)
             else:
-                shutil.move(path_raw, path_60)
-                clip_60_paths.append(path_60)
+                path_raw = pfx + "_raw16.mp4"
+                path_32  = pfx + "_32fps.mp4"
+                intermediates.extend([path_raw, path_32])
+                _frames_to_mp4_pipe(frames_data, path_raw, width, height)
+                if _rife_to_60(path_raw, path_32, path_60):
+                    clip_60_paths.append(path_60)
+                else:
+                    shutil.move(path_raw, path_60)
+                    clip_60_paths.append(path_60)
 
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
+            print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
+
+    finally:
+        # İstek bazlı LoRA kaldır; fused base LoRA'ya dokunulmaz
+        if _custom_lora_loaded:
+            try:
+                state.PIPE.unload_lora_weights()
+                print("[generate] Özel LoRA kaldırıldı")
+            except Exception as _ule:
+                print(f"[generate] Özel LoRA kaldırılamadı: {_ule}")
 
     return clip_60_paths, intermediates
 
