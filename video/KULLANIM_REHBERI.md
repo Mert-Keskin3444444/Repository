@@ -165,7 +165,7 @@ Senkron yanıt header'ları:
 | `/upscale` | POST form-data | Video büyütme (SeedVR2 veya ESRGAN). `video` dosya yükleme → JSON `{path, upscaler}` |
 | `/shorts` | POST JSON | YouTube Shorts üretimi (9:16, 60fps). `{prompt, duration}` → JSON `{path}` |
 | `/estimate` | GET | Tahmini üretim süresi. `?duration=5&resolution=480p` |
-| `/loras` | GET | Kullanılabilir LoRA dosyalarını listeler (`{files:[...]}`) |
+| `/loras` | GET | Kullanılabilir LoRA dosyalarını listeler (`{loras:[{name, path, size_mb}], dir}`) |
 | `/health` | GET | Sunucu durumu, model, kuyruk bilgisi |
 | `/video/{dosya}` | GET | Üretilmiş video dosyasını indir |
 | `/audio/{dosya}` | GET | Üretilmiş ses dosyasını indir |
@@ -217,7 +217,7 @@ curl -s http://POD_ADRES:7860/video/$DOSYA -o video_1080p60.mp4
 | `lora_path` | string | — | LoRA dosya adı (sadece dosya adı, dizin yolu değil; `.safetensors` uzantılı) |
 | `lora_scale` | float | `1.0` | LoRA ağırlığı (0.0 = devre dışı, 2.0 = maksimum etki) |
 
-Kullanılabilir LoRA'lar: `GET /loras` → `{"files": ["detay_v1.safetensors", ...]}`
+Kullanılabilir LoRA'lar: `GET /loras` → `{"loras": [{"name": "detay_v1.safetensors", "path": "/workspace/loras/detay_v1.safetensors", "size_mb": 307.2}], "dir": "/workspace/loras"}`
 
 ```bash
 # Mevcut LoRA'ları listele
