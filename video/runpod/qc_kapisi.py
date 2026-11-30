@@ -24,6 +24,8 @@ from typing import Optional
 
 DEFAULT_THRESHOLDS = {
     "dup_frame_max_pct":    5.0,   # max % donuk/tekrar kare
+    "freeze_noise":      0.0005,  # freezedetect n: gri fark esigi (neredeyse ozdes kareler)
+    "freeze_min_secs":    0.15,   # freezedetect d: en az donuk sure (sn) — 9 kare @ 60fps
     "eff_res_min_pct":     80.0,  # hedef boyutun min %'si
     "audio_lufs_min":     -23.0,  # min entegre LUFS
     "audio_lufs_max":      -9.0,  # max entegre LUFS
@@ -136,11 +138,14 @@ def check_resolution(path: str, target_res: Optional[str], thr: dict) -> dict:
 def check_dup_frames(path: str, thr: dict) -> dict:
     """
     freezedetect ile donuk/tekrar kare oranini olcer.
-    n=0.0005: gri fark esigi (sadece neredeyse ozdes kareler donmus sayilir;
-              yavash pan/sis sahnelerinde yanlis pozitif vermez).
-    d=0.15:   en az 0.15s donuk surer (9 kare @ 60fps).
+    Parametreler thresholds ile yapılandırılabilir:
+      freeze_noise (n): gri fark esigi — sadece neredeyse ozdes kareler donmus sayilir;
+                        yavash pan/sis sahnelerinde yanlis pozitif vermez (varsayilan 0.0005).
+      freeze_min_secs (d): en az donuk sure (sn) — 9 kare @ 60fps (varsayilan 0.15).
     """
-    max_pct = thr.get("dup_frame_max_pct", 5.0)
+    max_pct  = thr.get("dup_frame_max_pct", 5.0)
+    n_noise  = thr.get("freeze_noise", 0.0005)
+    d_min    = thr.get("freeze_min_secs", 0.15)
     stdout, _, rc = _run([
         "ffprobe", "-v", "error",
         "-show_entries", "format=duration",
@@ -155,7 +160,7 @@ def check_dup_frames(path: str, thr: dict) -> dict:
 
     _, stderr, _ = _run([
         "ffmpeg", "-i", path,
-        "-vf", "freezedetect=n=0.0005:d=0.15",
+        "-vf", f"freezedetect=n={n_noise}:d={d_min}",
         "-f", "null", "-"
     ], timeout=28)
 
