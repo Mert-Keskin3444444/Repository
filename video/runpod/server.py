@@ -1015,8 +1015,15 @@ async def _run_tts_lipsync_pipeline(
         job["stage"] = "dudak senkronu uygulanıyor"
         job["progress"] = 78
 
+    # VRAM FIX: Wan 14B ~39 GiB; LatentSync ~17 GiB gerektirir; A40 44 GiB -> esanli sigmaz.
     async with _GPU_LOCK:
-        r = await _in_thread(_lipsync_worker, path, audio_path, out_sesli, lipsync_script)
+        if PIPE is not None:
+            await _in_thread(_wan_cpu_offload_worker)
+        try:
+            r = await _in_thread(_lipsync_worker, path, audio_path, out_sesli, lipsync_script)
+        finally:
+            if PIPE is not None:
+                await _in_thread(_wan_gpu_reload_worker)
 
     if r.returncode == 0:
         out_sesli_aac = out_sesli.replace("_sesli.mp4", "_sesli_aac.mp4")
@@ -1772,8 +1779,15 @@ async def lipsync(
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
+    # VRAM FIX: Wan 14B ~39 GiB; LatentSync ~17 GiB gerektirir; A40 44 GiB -> esanli sigmaz.
     async with _GPU_LOCK:
-        result = await _in_thread(_lipsync_worker, video_path, audio_path, out_path, lipsync_script)
+        if PIPE is not None:
+            await _in_thread(_wan_cpu_offload_worker)
+        try:
+            result = await _in_thread(_lipsync_worker, video_path, audio_path, out_path, lipsync_script)
+        finally:
+            if PIPE is not None:
+                await _in_thread(_wan_gpu_reload_worker)
 
     for p in (video_path, audio_path):
         try:
