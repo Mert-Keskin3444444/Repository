@@ -259,9 +259,83 @@ pipe = WanPipeline.from_pretrained(model_id, device_map="balanced")
 
 ---
 
-## Yüz/Cilt Gerçekçiliği Araştırması (30 Kasım 2026)
+## 16. Seedance Kalitesine Yaklaşma — Araştırma Bulguları (Kasım 2026)
 
-### A. Wan 2.1/2.2 İçin Mevcut Yüz LoRA Bulguları
+### 16a. Yeni Kalite LoRA'ları
+
+Wan2.2 T2V modelleri için iki yeni community LoRA presetı eklendi:
+
+| Preset | Repo | Model | Trigger | Scale |
+|---|---|---|---|---|
+| `polyhedron` | `SlimTwenty/noplasticwan` | Wan2.2 (high noise) | `perfect skin perfect hands perfect eyes detailed skin skin imperfections` | 0.8 |
+| `instareal` | `Instara/instareal-wan-2.2` | Wan2.2 (çift uzman hi+lo) | `Instareal` | 0.9 |
+
+**Kullanım:**
+```bash
+# Wan2.2 ile cilt/el/göz gerçekçiliği
+python generate.py --model wan22 --kalite-lora polyhedron \
+  --prompt "perfect skin perfect hands perfect eyes, a woman walks in a park..." --yavas
+
+# Wan2.2 ile genel gerçekçilik artırma
+python generate.py --model wan22 --kalite-lora instareal \
+  --prompt "Instareal, cinematic portrait of a man..." --yavas
+```
+
+**Önemli notlar:**
+- `polyhedron`: Yalnızca yüksek gürültü uzmanına uygulanır (low noise dosyası henüz yok). Trigger kelimeleri prompt'a eklenmezse etki azalır.
+- `instareal`: Çift uzman LoRA (hi + lo). PR'da yeni `fetch_quality_lora` çift-dosya mantığı eklendi; `load_into_transformer_2=True` ile düşük gürültü uzmanına da uygulanır.
+- Her iki LoRA yalnızca `wan22` / `wan22-14b` modeliyle uyumludur; Wan2.1 (wan14b) ile uyumsuz.
+- `polyhedron`'un lisansı belirsiz (CivitAI #1947995); ticari kullanımda araştır.
+
+### 16b. Değişken CFG Zamanlaması (--degisken-cfg)
+
+**Topluluk testi kaynağı:** Banodoco knowledge base (nathanshipley.github.io), I2V testleri.
+
+**Yöntem:** İlk yarı adımlar yüksek CFG (prompt uyumu, hareket kompozisyonu) → ikinci yarı 1.0 (doğal hareket, aşırı renk doyumu önleme).
+
+```bash
+# 50 adım, ilk 25 adım CFG 5 → son 25 adım CFG 1
+python generate.py --prompt "..." --yavas --degisken-cfg
+```
+
+**Ne zaman kullan:**
+- Hareket kaotik/titreşimli görünüyorsa
+- Renkler aşırı doygun veya "yakık" görünüyorsa
+- Hızlı mod (4 adım) ile çalışmaz — `--yavas` gerekir
+
+**Kural:** `--degisken-cfg` ile `--guidance` birleştirilebilir; `--guidance 6` → ilk yarı 6, ikinci yarı 1.
+
+### 16c. Hareket Kalitesi için Prompt Mühendisliği
+
+VEED Wan2.5 / Wan2.2 rehberleri ve Picsart Wan2.7 rehberinden derlenen en etkili teknikler:
+
+1. **Hareket fiilleri somut olsun:** "walks slowly" ✓ | "is realistic" ✗
+2. **Kamera talimatı en öne alın:** "The camera slowly pushes in. A woman..." ✓
+3. **Tekil hareket kuralı:** 5 saniyede tek ana hareket. "walks, then sits, then waves" → bozulma.
+4. **Hız belirtin:** "slowly", "smoothly", "in slow motion" hareket stabilitesini artırır.
+5. **Fiziksel detay yaz:** "hair strands sway gently in the wind" > "dynamic hair"
+6. **Guidance 4.5–5 arası:** 5-6 arası prompt'a sadık ama renkler "yakabilir"; 4-4.5 arası daha doğal hareket verir.
+7. **Yüz/el için çözüm:** "medium shot" (yakın plandan kaçın), "hands at sides" veya elleri kadraj dışına alın.
+
+### 16d. İnsansılık için Önerilen Çalışma Düzeni
+
+Seedance'ın en güçlü yönü yüz/cilt/el gerçekçiliği. Açık kaynak yaklaşım:
+
+1. **Temel:** `--model wan22 --yavas --steps 50 --kalite-lora polyhedron` + trigger kelimeleri prompt'ta
+2. **Gelişmiş:** Aynı + `--degisken-cfg` (doğal hareket için)
+3. **En yüksek:** `--maks` + `--kalite-lora instareal` + SeedVR2 upscale (mevcut pipeline)
+4. **A/B test önerisi:** Aynı prompt+seed ile 3 varyant üret:
+   - Sadece `--yavas` (baseline)
+   - `--yavas --kalite-lora polyhedron`
+   - `--yavas --kalite-lora instareal`
+
+**Bilinen sınır:** Wan2.1 (wan14b) ile Seedance yüz kalitesi farkı kapanmıyor. Wan2.2 + Polyhedron/Instareal yaklaşımı daha umut verici ama test verisi henüz yok.
+
+---
+
+## 17. Yüz/Cilt Gerçekçiliği — CodeFormer Post-Processing (30 Kasım 2026)
+
+### 17a. Wan 2.1/2.2 İçin Yüz LoRA Araştırması
 
 HuggingFace üzerinde yapılan kapsamlı araştırmada (3 ayrı arama, 7 repo inceleme) Wan 2.1/2.2 için mevcut `detay` / `realism` / `fusionx` presetlerinin ötesinde **belgelenmiş yüz/cilt kalite LoRA'sı bulunamadı**. Tespit edilenler:
 
@@ -271,13 +345,11 @@ HuggingFace üzerinde yapılan kapsamlı araştırmada (3 ayrı arama, 7 repo in
 | `Kijai/WanVideo_comfy` | `FantasyPortrait/Wan2_1_FantasyPortrait_fp16.safetensors` | Portrait — LoRA mı modül mü belirsiz |
 | CivitAI | — | 403 Forbidden, ulaşılamadı |
 
-**Öneri:** CivitAI erişimi olmadan HuggingFace'de yüz kalite LoRA ekosistemi henüz gelişmemiş durumda. Mevcut `realism` presetinin (`cinemoraX` tetikleyici) yüz/cilt için en iyi açık kaynak seçenek olduğu doğrulandı.
+**Wan2.1 sonucu:** Mevcut `realism` presetinin (`cinemoraX` tetikleyici) yüz/cilt için en iyi açık kaynak seçenek olduğu doğrulandı. Wan2.2 için bkz. §16a polyhedron / instareal.
 
----
+### 17b. Geliştirilmiş Negatif Prompt Önerisi
 
-### B. Geliştirilmiş Negatif Prompt Önerisi
-
-Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri (generate.py güncellenmeden önce uygulanabilir):
+Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri:
 
 ```python
 # Mevcut WAN_NEGATIVE sonuna eklenebilecek terimler:
@@ -289,9 +361,7 @@ Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri (generate.p
 
 **Dikkat:** Bu terimlerin CFG ≤ 1.0 (hızlı mod) ile etkisi sıfırdır — `--yavas` ile kullanılmalı.
 
----
-
-### C. CodeFormer Post-Processing Entegrasyonu
+### 17c. CodeFormer Post-Processing Entegrasyonu
 
 **Karar:** `generate.py` pipeline'ına dahil edilmek yerine **bağımsız post-processing scripti** olarak eklendi (merge çakışma riski yok, isteğe bağlı kullanım).
 
@@ -300,26 +370,23 @@ Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri (generate.p
 - `video/runpod/codeformer_kurulum.sh` — idempotent kurulum (~800 MB)
 - `video/runpod/ortam.sh` — `yuzrestore` ve `codeformer-kur` alias eklendi
 
-**CodeFormer vs GFPGAN karşılaştırması:**
+**Kullanım:**
+```bash
+bash /workspace/video/codeformer_kurulum.sh   # bir kere kur
+yuzrestore --video cikti.mp4                  # varsayılan (--guc 0.5)
+yuzrestore --video cikti.mp4 --guc 0.7        # kimlik koruma önceliği
+```
+
+**CodeFormer vs GFPGAN:**
 
 | Özellik | CodeFormer | GFPGAN |
 |---|---|---|
 | Video desteği | Native (--input_path video.mp4) | Yok — kare döngüsü gerekir |
 | Kalite/kimlik dengesi | `-w` parametresi (0–1) | `-v 1.3/1.4` ile sınırlı |
 | Lisans | NTU S-Lab (ticari kullanım kısıtlı) | Apache 2.0 |
-| Ses koruma | Evet | Manuel (ffmpeg ile) |
 | **Tercih** | **Video için bu** | Görüntü için, hız kritikse |
 
-**Önerilen başlangıç ayarları:**
-- Yüz kimliği önemliyse: `--guc 0.7` (yüksek fidelity, az düzeltme)
-- Maksimum kalite: `--guc 0.3` (kimlik biraz değişebilir)
-- Varsayılan: `--guc 0.5`
-
-**Bilinen kısıtlamalar:**
-1. **Temporal flicker:** Frame-by-frame işlem kare arası tutarsızlık yaratabilir. Hafif `--guc 0.6–0.7` bunu azaltır.
-2. **Küçük/açılı yüzler:** Tespit başarısız olabilir; CodeFormer `detect N faces` logunu kontrol et.
-3. **Bellek:** Uzun klipler için tüm kareler RAM'e yüklenir. 5 dakika üzeri klipler için klip bölme önerilir.
-4. **Hız:** A40 GPU'da yaklaşık 0.3–0.5 saniye/kare (5 dakika video ~90–150 saniye).
+**Bilinen kısıtlamalar:** Temporal flicker (hafif `--guc 0.6–0.7` azaltır), küçük/açılı yüz tespiti başarısız olabilir, 5+ dakika kliplerde bellek baskısı.
 
 ---
 
