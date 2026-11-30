@@ -158,8 +158,47 @@ def tur_bul(tr_kucuk):
     return "genel"
 
 
+LIPSYNC_ANAHTARLAR = [
+    "kameraya konuş", "kameraya bak", "kameraya konuşan", "seslendirme",
+    "lipsync", "lip sync", "dudak senkron", "konuşan kişi", "anlatıcı",
+    "röportaj", "sunum yapan", "sunum yapıyor",
+]
+
+KACIN_ANAHTARLAR = [
+    ("kalabalık", "crowds", "Show 1-2 foreground subjects; keep the crowd blurred in the background."),
+    ("yazı", "in-scene text/logos", "Remove text from the prompt; add titles as a post-processing overlay."),
+    ("metin", "in-scene text/logos", "Remove text from the prompt; add titles as a post-processing overlay."),
+    ("çok hızlı hareket", "very fast motion", "Use 'slow motion feel' or 'steady rhythmic movement' instead."),
+    ("el detayı", "hand close-up", "Keep hands in peripheral frame; show only simple gestures."),
+    ("parmaklar", "finger detail", "Keep hands in peripheral frame; show only simple gestures."),
+    ("hızlı pan", "fast camera pan", "Use 'slow pan' or a static establishing shot instead."),
+]
+
+
+def _lipsync_mi(tr_kucuk):
+    return any(a in tr_kucuk for a in LIPSYNC_ANAHTARLAR)
+
+
+def _risk_uyanisi(tr_kucuk):
+    """Wan'ın zayıf kaldığı durumları algıla; (risk_etiketi, öneri) listesi döndür."""
+    uyarilar = []
+    goren_etiketler = set()
+    for anahtar, etiket, oneri in KACIN_ANAHTARLAR:
+        if etiket in goren_etiketler:
+            continue
+        # tek kelimeli anahtarlar için tam kelime eşleşmesi; çok kelimeli için alt dize
+        if " " in anahtar:
+            eslesti = anahtar in tr_kucuk
+        else:
+            eslesti = eslesir(" " + tr_kucuk + " ", "=" + anahtar)
+        if eslesti:
+            uyarilar.append((etiket, oneri))
+            goren_etiketler.add(etiket)
+    return uyarilar
+
+
 def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
-    """Fikri kurallara göre genişletir. Sözlük döndürür: prompt, negatif_turu, tur, ceviri, yontem."""
+    """Fikri kurallara göre genişletir. Sözlük döndürür: prompt, negatif_turu, tur, ceviri, yontem, uyarilar."""
     g = kutuphane()["gelistirici"]
     tr = " " + kucuk(fikir) + " "
     tur_adi = tur_bul(tr)
@@ -187,35 +226,64 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
         isik = g["ic_mekan"]["isik"] if herhangi(tr, g["ic_mekan"]["anahtar"]) else g["varsayilan_isik"]
     hava = [h["metin"] for h in g["hava"] if herhangi(tr, h["anahtar"])]
 
-    parcalar = [
-        f"{t['cekim']}, {ozne}",
-        t["hareket"],
-        t["kamera"],
-        *hava,
-        isik,
-        t["lens"],
-        t["doku"],
-        g["ortak_son"],
-    ]
-    if dikey:
-        parcalar.insert(3, g["dikey_kadraj"])
+    lipsync_mod = _lipsync_mi(tr) and not dikey  # dikey mod lipsync'i ezer
+    if lipsync_mod:
+        ls = g["lipsync"]
+        parcalar = [
+            f"{ls['cekim']}, {ozne}",
+            ls["kamera"],
+            ls["isik"],
+            ls["lens"],
+            ls["doku"],
+        ]
+        negatif = ls["negatif"]
+    else:
+        parcalar = [
+            f"{t['cekim']}, {ozne}",
+            t["hareket"],
+            t["kamera"],
+            *hava,
+            isik,
+            t["lens"],
+            t["doku"],
+            g["ortak_son"],
+        ]
+        if dikey:
+            parcalar.insert(3, g["dikey_kadraj"])
+        negatif = "dikey" if dikey else t["negatif"]
+
     prompt = " ".join(cumle(p) for p in parcalar if p)
-    if dikey:
+    if dikey and not lipsync_mod:
         prompt = f"{g['dikey_on']} {prompt[:1].lower()}{prompt[1:]}"
-    negatif = "dikey" if dikey else t["negatif"]
+    uyarilar = _risk_uyanisi(tr)
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
-            "yontem": f"kural + çeviri: {yontem}"}
+            "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar}
 
 
 # ---------------------------------------------------------------- isteğe bağlı küçük LLM
-SISTEM = """You write prompts for the Wan2.1 text-to-video model. The user gives a short video idea, often in Turkish.
-Rewrite it as ONE English paragraph of 80-120 words in this order:
-shot type and angle, the subject with concrete visual details, ONE clear action (at most "first X, then Y"),
-ONE camera movement sentence, the environment, the light (direction, time of day, color), camera/lens language
-(e.g. 35mm or 85mm lens, shallow depth of field, film grain), texture and atmosphere.
-Rules: keep the user's subject and action exactly; 1-2 subjects; use physical details instead of empty adjectives;
-use only positive descriptions (write "sharp focus", never "no blur"); never ask for text, logos or screens;
-no contradictory moods. Output only the paragraph, nothing else."""
+SISTEM = """You write prompts for the Wan2.1 14B text-to-video model (4-step LoRA, guidance 1.0).
+The user gives a short video idea, often in Turkish. Rewrite it as ONE English paragraph of 80-120 words.
+
+Wan2.1 official prompt structure (follow in this order):
+1. Shot type and angle (e.g. "Cinematic wide shot", "Medium close-up portrait")
+2. Subject with concrete visual details (age, clothing, specific physical features)
+3. ONE clear action (at most "first X, then Y"; no two simultaneous actions)
+4. ONE camera movement sentence (e.g. "The camera slowly pushes in at eye level")
+5. Environment with specific props or landmarks
+6. Light: direction, time of day, color temperature, contrast
+7. Lens and depth of field (e.g. "85mm lens, shallow depth of field")
+8. Texture and atmosphere (film grain, color grade, mood)
+
+Rules:
+- Keep the user's subject and action exactly; 1-2 subjects maximum
+- Use physical/sensory details instead of empty adjectives ("deep wrinkles and grey stubble" not "old-looking")
+- Use only positive descriptions ("sharp focus", never "no blur"; guidance 1.0 ignores negative prompts)
+- Never request text, logos, screens or legible writing in the scene
+- No contradictory moods in the same shot
+- Wan2.1 weak spots to avoid: crowds of more than 3 people, rapid camera pans, hand close-ups with complex finger movement
+- For talking/speaking subjects: fix the camera, use 85mm at eye level, light the mouth area evenly
+
+Output only the paragraph, nothing else."""
 
 
 def ornekler(dikey, adet=3):
@@ -289,8 +357,13 @@ def main():
     if a.json:
         print(json.dumps(s, ensure_ascii=False, indent=2))
     else:
+        lipsync_etiket = " · [lipsync modu]" if s.get("lipsync") else ""
         print(f"[i] Tür: {s['tur']} · negatif seti: {s['negatif_turu']} · yöntem: {s['yontem']} · "
-              f"{kelime_sayisi(s['prompt'])} kelime\n")
+              f"{kelime_sayisi(s['prompt'])} kelime{lipsync_etiket}\n")
+        for risk, oneri in s.get("uyarilar", []):
+            print(f"[!] Wan uyarısı — {risk}: {oneri}")
+        if s.get("uyarilar"):
+            print()
         print(s["prompt"])
 
 
