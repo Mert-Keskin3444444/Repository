@@ -12,8 +12,10 @@ Wan2.1 T2V warm API server.
 - POST /shorts: 9:16 dikey 60fps YouTube Shorts uretimi
 - enhance=True: prompt_gelistir.py ile otomatik prompt zenginlestirme
 - resolution=1080p: Real-ESRGAN + RIFE ile 1080p 60fps upscale
+- POST /jobs/generate: anlik job_id doner, arka planda uretim (RunPod 524 proxy timeout cozumu)
+- GET /status/{job_id}: uretim durumu, ilerleme, sonuc
 
-SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
+SURELI URETIM ZAMANI TAHMINI (RTX 4090 icin):
   5s  (1 clip)  : 1.3B ~30s   |  14B ~3dk
   10s (2 clip)  : 1.3B ~1dk   |  14B ~6dk
   30s (6 clip)  : 1.3B ~3dk   |  14B ~18dk
@@ -28,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -36,7 +39,7 @@ from typing import Optional
 import torch
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from PIL import Image
 from pydantic import BaseModel
 
@@ -55,7 +58,6 @@ HD60_PY       = os.path.join(RUNPOD_DIR, "hd60.py")
 SEEDVR2_CLI   = "/workspace/apps/SeedVR2/inference_cli.py"
 SEEDVR2_MODEL_DIR = "/workspace/models/SEEDVR2"  # hd60.py VARSAYILAN dosyasından DiT modelini seçer
 
-# FIX: hardcode video root so prompt_gelistir import works when server.py is at /root/
 _VIDEO_DIR = "/workspace/video"
 if _VIDEO_DIR not in sys.path:
     sys.path.insert(0, _VIDEO_DIR)
@@ -68,7 +70,7 @@ except Exception as _e:
 
 RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
 SRC_FPS     = 16
-MAX_FRAMES  = 81  # Wan2.1 maks: 4*20+1
+MAX_FRAMES  = 81
 
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
@@ -82,17 +84,19 @@ WAN_NEGATIVE = (
 PIPE         = None
 USING_LORA   = False
 ACTIVE_MODEL = None
-_GPU_LOCK: asyncio.Lock = None  # initialized in lifespan
+_GPU_LOCK: asyncio.Lock = None
 
-# Basit kuyruk derinliği sayacı (asyncio tek iş parçacıklı; await'siz blok GIL ile atomik)
 _pending_gpu_requests: int = 0
-_QUEUE_MAX = 8  # GPU kilidi için bekleyebilecek maksimum toplam istek
+_QUEUE_MAX = 8
 
-# Yükleme boyutu üst sınırı (500 MB)
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
-
-# Geçerli çözünürlük değerleri
 _VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p"}
+
+# Async is takibi
+_jobs: dict = {}
+_jobs_lock = threading.Lock()
+# create_task referanslarini tut; GC tarafindan silinmesini engeller
+_background_tasks: set = set()
 
 
 def _hf_model_cached(model_id: str) -> bool:
@@ -115,7 +119,7 @@ def load_model():
     if _hf_model_cached(MODEL_1B3_ID):
         model_id  = MODEL_1B3_ID
         lora_path = LORA_1B3 if os.path.exists(LORA_1B3) else None
-        print("[server] 1.3B modeli bulundu — hizli mod")
+        print("[server] 1.3B modeli bulundu -- hizli mod")
     else:
         model_id  = MODEL_14B_ID
         lora_path = LORA_14B if os.path.exists(LORA_14B) else None
@@ -174,11 +178,46 @@ def load_model():
     print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={USING_LORA}")
 
 
+def _new_job() -> tuple:
+    """Yeni bir is kaydi olusturur ve (jid, job) doner."""
+    jid = uuid.uuid4().hex
+    job = {
+        "status":           "queued",
+        "stage":            "kuyruga alindi",
+        "progress":         0,
+        "result":           None,
+        "error":            None,
+        "created_at":       time.time(),
+        "elapsed":          0.0,
+        "enhanced_prompt":  None,
+    }
+    with _jobs_lock:
+        _jobs[jid] = job
+    return jid, job
+
+
+async def _cleanup_jobs():
+    """2 saatten eski is kayitlarini her 30 dakikada bir siler."""
+    while True:
+        await asyncio.sleep(1800)
+        cutoff = time.time() - 7200
+        with _jobs_lock:
+            to_del = [jid for jid, j in _jobs.items() if j["created_at"] < cutoff]
+            for jid in to_del:
+                del _jobs[jid]
+        if to_del:
+            print(f"[cleanup] {len(to_del)} eski is kaydi silindi")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _GPU_LOCK
     _GPU_LOCK = asyncio.Lock()
     load_model()
+    # create_task referansini _background_tasks'a ekle; GC silemez
+    _cleanup_task = asyncio.create_task(_cleanup_jobs())
+    _background_tasks.add(_cleanup_task)
+    _cleanup_task.add_done_callback(_background_tasks.discard)
     yield
     gc.collect()
     torch.cuda.empty_cache()
@@ -186,12 +225,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 
-_HTML = """<!DOCTYPE html>
+_HTML = r"""<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wan2.1 Video Üretici</title>
+<title>Wan2.1 Video Uretici</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#0f0f0f;color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -209,6 +248,8 @@ button{width:100%;padding:12px;background:#7c6af7;border:none;border-radius:8px;
 button:hover{background:#6a58e0}
 button:disabled{background:#444;cursor:not-allowed}
 #status{margin-top:16px;min-height:24px;font-size:.9rem;color:#aaa;text-align:center}
+.progress-bar{margin-top:12px;height:8px;background:#333;border-radius:4px;overflow:hidden;display:none}
+.progress-fill{height:100%;background:#7c6af7;border-radius:4px;width:0%;transition:width .5s ease}
 #result{margin-top:20px;text-align:center;display:none}
 video{width:100%;border-radius:8px;max-height:400px}
 .elapsed{margin-top:8px;font-size:.8rem;color:#666}
@@ -217,31 +258,32 @@ video{width:100%;border-radius:8px;max-height:400px}
 </head>
 <body>
 <div class="card">
-  <h1>&#127916; Wan2.1 Video Üretici</h1>
+  <h1>&#127916; Wan2.1 Video Uretici</h1>
   <div class="row">
     <label for="prompt">Prompt</label>
-    <textarea id="prompt" placeholder="Kısa Türkçe ya da İngilizce fikir... (örn: karda koşan tilki)"></textarea>
+    <textarea id="prompt" placeholder="Kisaca Turkce ya da Ingilizce fikir..."></textarea>
   </div>
   <div class="row" style="display:flex;align-items:center;gap:8px">
     <input type="checkbox" id="enhance" checked style="accent-color:#7c6af7;width:16px;height:16px">
-    <label for="enhance" style="margin:0;color:#ccc;font-size:.85rem">✨ Promptu otomatik geliştir (Türkçe destekli)</label>
+    <label for="enhance" style="margin:0;color:#ccc;font-size:.85rem">Promptu otomatik gelistir (Turkce destekli)</label>
   </div>
   <div class="row">
-    <label>Süre: <span id="dur-val">5</span> sn</label>
+    <label>Sure: <span id="dur-val">5</span> sn</label>
     <div class="range-row">
       <input type="range" id="duration" min="5" max="30" value="5">
     </div>
   </div>
   <div class="row">
-    <label for="res">Çözünürlük</label>
+    <label for="res">Cozunurluk</label>
     <select id="res">
-      <option value="small">480x272 (en hızlı)</option>
-      <option value="480p">480p (hızlı)</option>
-      <option value="720p">720p (yavaş)</option>
-      <option value="1080p">1080p 60fps (en yavaş, ESRGAN+RIFE)</option>
+      <option value="small">480x272 (en hizli)</option>
+      <option value="480p">480p (hizli)</option>
+      <option value="720p">720p (yavas)</option>
+      <option value="1080p">1080p 60fps (en yavas, ESRGAN+RIFE)</option>
     </select>
   </div>
-  <button id="btn" onclick="generate()">Üret</button>
+  <button id="btn" onclick="generate()">Uret</button>
+  <div class="progress-bar" id="pbar"><div class="progress-fill" id="pfill"></div></div>
   <div id="status"></div>
   <div id="result">
     <video id="vid" controls></video>
@@ -254,6 +296,8 @@ document.getElementById('duration').addEventListener('input',function(){
   document.getElementById('dur-val').textContent=this.value;
 });
 let _prevUrl=null;
+let _jobId=null;
+let _pollTimer=null;
 async function generate(){
   const prompt=document.getElementById('prompt').value.trim();
   if(!prompt){alert('Prompt giriniz');return;}
@@ -264,37 +308,80 @@ async function generate(){
   const status=document.getElementById('status');
   const result=document.getElementById('result');
   const enhancedEl=document.getElementById('enhanced');
+  const pbar=document.getElementById('pbar');
+  const pfill=document.getElementById('pfill');
+  if(_pollTimer){clearInterval(_pollTimer);_pollTimer=null;}
   btn.disabled=true;
   result.style.display='none';
   enhancedEl.style.display='none';
-  const msg=resolution==='1080p'?'Video üretiliyor... (1080p 60fps pipeline: bu birkaç dakika sürebilir)':'Video üretiliyor... (bu birkaç dakika sürebilir)';
-  status.textContent=msg;
+  pbar.style.display='none';
+  pfill.style.width='0%';
+  status.textContent='Is kuyruga aliniyor...';
   try{
-    const resp=await fetch('/generate',{
+    const resp=await fetch('/jobs/generate',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)})
     });
     if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
-    const elapsed=resp.headers.get('X-Elapsed')||'?';
-    let enhancedPrompt=resp.headers.get('X-Enhanced-Prompt')||'';
-    try{enhancedPrompt=decodeURIComponent(enhancedPrompt);}catch(_){}  // sunucu URL-encode ediyor (Latin-1 başlık)
-    const blob=await resp.blob();
-    if(_prevUrl) URL.revokeObjectURL(_prevUrl);
-    _prevUrl=URL.createObjectURL(blob);
-    document.getElementById('vid').src=_prevUrl;
-    document.getElementById('elapsed').textContent='Üretim süresi: '+elapsed+' sn';
-    if(enhancedPrompt){
-      enhancedEl.textContent='✨ Kullanılan prompt: '+enhancedPrompt;
-      enhancedEl.style.display='block';
-    }
-    result.style.display='block';
-    status.textContent='Hazır!';
+    const data=await resp.json();
+    _jobId=data.job_id;
+    pbar.style.display='block';
+    status.textContent='Uretim basladi...';
+    _pollStatus(btn,status,result,enhancedEl,pbar,pfill);
   }catch(e){
     status.textContent='Hata: '+e.message;
-  }finally{
     btn.disabled=false;
   }
+}
+function _pollStatus(btn,status,result,enhancedEl,pbar,pfill){
+  _pollTimer=setInterval(async()=>{
+    try{
+      const resp=await fetch('/status/'+_jobId);
+      if(!resp.ok){
+        clearInterval(_pollTimer);_pollTimer=null;
+        status.textContent='Durum sorgulanamadi ('+resp.status+')';
+        btn.disabled=false;
+        return;
+      }
+      const data=await resp.json();
+      pfill.style.width=data.progress+'%';
+      status.textContent=(data.stage||'...')+(data.elapsed?' -- '+data.elapsed+'s gecti':'');
+      if(data.status==='done'){
+        clearInterval(_pollTimer);_pollTimer=null;
+        pfill.style.width='100%';
+        status.textContent='Hazir! ('+data.elapsed+' sn)';
+        fetch('/video/'+data.result).then(r=>{
+          if(!r.ok) throw new Error('Video indirilemedi');
+          return r.blob();
+        }).then(blob=>{
+          if(_prevUrl) URL.revokeObjectURL(_prevUrl);
+          _prevUrl=URL.createObjectURL(blob);
+          document.getElementById('vid').src=_prevUrl;
+          document.getElementById('elapsed').textContent='Uretim suresi: '+data.elapsed+' sn';
+          if(data.enhanced_prompt){
+            let ep=data.enhanced_prompt;
+            try{ep=decodeURIComponent(ep);}catch(_){}
+            enhancedEl.textContent='Kullanilan prompt: '+ep;
+            enhancedEl.style.display='block';
+          }
+          result.style.display='block';
+          btn.disabled=false;
+        }).catch(e=>{
+          status.textContent='Video indirme hatasi: '+e.message;
+          btn.disabled=false;
+        });
+      }else if(data.status==='error'){
+        clearInterval(_pollTimer);_pollTimer=null;
+        status.textContent='Hata: '+data.error;
+        btn.disabled=false;
+      }
+    }catch(e){
+      clearInterval(_pollTimer);_pollTimer=null;
+      status.textContent='Ag hatasi: '+e.message;
+      btn.disabled=false;
+    }
+  },3000);
 }
 </script>
 </body>
@@ -307,20 +394,23 @@ async def index():
 
 
 # ---------------------------------------------------------------------------
-# Senkron (thread'de çalışan) ağır iş fonksiyonları
-# run_in_executor ile çağrılırlar: event loop serbest kalır, /health anında cevap verir.
+# Senkron (thread'de calisan) agir is fonksiyonlari
 # ---------------------------------------------------------------------------
 
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
     steps: int, guidance: float, seed: int, ts: str, uid: str,
+    job=None,  # async is ilerleme bildirimi icin; sync /generate None gecer
 ):
-    """GPU üretim döngüsü + RIFE. Event loop'u bloke etmemek için thread'de çalışır."""
+    """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
     intermediates: list = []
 
     for clip_idx in range(n_clips):
+        if job is not None:
+            job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
+            job["progress"] = 10 + int(60 * clip_idx / n_clips)
         gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
         result = PIPE(
             prompt=final_prompt,
@@ -421,7 +511,7 @@ def _shorts_inference_worker(
     prompt: str, negative: str,
     width: int, height: int, n_frames: int, steps: int, guidance: float, seed: int,
 ):
-    """Shorts için GPU üretimi. Thread'de çalışır."""
+    """Shorts icin GPU uretimi. Thread'de calisir."""
     gen = torch.Generator("cpu").manual_seed(seed)
     result = PIPE(
         prompt=prompt, negative_prompt=negative,
@@ -437,7 +527,7 @@ def _shorts_inference_worker(
 
 
 def _shorts_encode_worker(frames, path: str):
-    """Kare listesini 60fps MP4'e kodlar. Thread'de çalışır."""
+    """Kare listesini 60fps MP4'e kodlar. Thread'de calisir."""
     tmpdir = tempfile.mkdtemp()
     try:
         for i, fr in enumerate(frames):
@@ -501,7 +591,7 @@ def _tts_worker(text: str, out_path: str, lang: str, exaggeration: float, cfg: f
 
 
 def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_script: str):
-    """Lipsync subprocess. Thread'de çalışır."""
+    """Lipsync subprocess. Thread'de calisir."""
     result = subprocess.run(
         ["bash", lipsync_script, video_path, audio_path, out_path],
         capture_output=True, text=True,
@@ -509,14 +599,121 @@ def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_scr
     return result
 
 
+def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
+    """ffmpeg AAC ses gome -- LatentSync basarisiz oldugunda fallback. Thread'de calisir."""
+    result = subprocess.run(
+        ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
+         "-c:v", "copy", "-c:a", "aac", "-shortest", out_path],
+        capture_output=True, text=True,
+    )
+    return result
+
+
 async def _in_thread(func, *args):
-    """Senkron fonksiyonu thread pool'da çalıştırır; event loop serbest kalır."""
+    """Senkron fonksiyonu thread pool'da calistirir; event loop serbest kalir."""
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, func, *args)
 
 
 # ---------------------------------------------------------------------------
-# Ortak yardımcı fonksiyonlar
+# Async is arka plan gorevi -- RunPod 524 proxy timeout cozumu
+# ---------------------------------------------------------------------------
+
+async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
+    """
+    /jobs/generate tarafindan arka planda baslatilir.
+    _pending_gpu_requests endpoint tarafindan artirildi; finally'de azaltilir.
+    """
+    t0 = time.time()
+    try:
+        prompt_stripped = req.prompt.strip()
+
+        if req.resolution == "720p":
+            width, height = 1280, 720
+        elif req.resolution in ("480p", "1080p"):
+            width, height = 832, 480
+        else:
+            width, height = 480, 272
+
+        negative = req.negative or WAN_NEGATIVE
+
+        final_prompt    = prompt_stripped
+        job["stage"]    = "prompt hazirlaniyor"
+        job["progress"] = 2
+        if req.enhance and _GELISTIR_OK:
+            try:
+                dikey = height > width
+                sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
+                final_prompt = sonuc["prompt"]
+                import urllib.parse
+                job["enhanced_prompt"] = urllib.parse.quote(final_prompt[:200])
+                print(f"[job:{jid[:8]}] prompt gelistirildi: {final_prompt[:80]}")
+            except Exception as _ge:
+                print(f"[job:{jid[:8]}] prompt gelistirme basarisiz: {_ge}")
+        job["progress"] = 5
+
+        if req.duration > 0:
+            secs_per_clip = MAX_FRAMES / SRC_FPS
+            n_clips       = math.ceil(req.duration / secs_per_clip)
+            clip_frames   = MAX_FRAMES
+        else:
+            n_clips     = 1
+            clip_frames = ((req.frames - 1) // 4) * 4 + 1
+
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        uid  = uuid.uuid4().hex[:8]
+        ts   = time.strftime('%Y%m%d_%H%M%S')
+        path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
+
+        print(f"[job:{jid[:8]}] {width}x{height} steps={req.steps} frames={clip_frames} n_clips={n_clips}")
+
+        job["stage"]    = "video uretiliyor"
+        job["progress"] = 10
+        async with _GPU_LOCK:
+            clip_60_paths, intermediates = await _in_thread(
+                _generate_clips_worker,
+                final_prompt, negative, width, height, clip_frames, n_clips,
+                req.steps, req.guidance, req.seed, ts, uid, job,
+            )
+
+        job["stage"]    = "klip birlestiriliyor"
+        job["progress"] = 75
+        # Concat GPU kullanmaz: kilit dışında, thread'de
+        path = await _in_thread(
+            _concat_and_postprocess_worker,
+            clip_60_paths, intermediates, path, req.duration, ts, uid, req.resolution,
+        )
+        # 1080p: ESRGAN + RIFE GPU kullanır -> kilit İÇİNDE
+        if req.resolution == "1080p":
+            job["stage"]    = "1080p buyutuluyor"
+            job["progress"] = 85
+            async with _GPU_LOCK:
+                path = await _in_thread(_hd60_worker, path)
+
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            raise RuntimeError("Video uretimi basarisiz: cikti dosyasi bos veya yok")
+
+        elapsed = round(time.time() - t0, 1)
+        print(f"[job:{jid[:8]}] tamamlandi: {path}  ({elapsed}s)")
+
+        job["status"]   = "done"
+        job["stage"]    = "tamamlandi"
+        job["progress"] = 100
+        job["elapsed"]  = elapsed
+        job["result"]   = os.path.basename(path)
+
+    except Exception as e:
+        job["status"]  = "error"
+        job["error"]   = str(e)
+        job["elapsed"] = round(time.time() - t0, 1)
+        print(f"[job:{jid[:8]}] hata: {e}")
+    finally:
+        global _pending_gpu_requests
+        _pending_gpu_requests -= 1
+
+
+# ---------------------------------------------------------------------------
+# Ortak yardimci fonksiyonlar
 # ---------------------------------------------------------------------------
 
 def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
@@ -576,7 +773,6 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
 
 @app.get("/estimate")
 async def estimate(duration: float = 5.0, resolution: str = "small"):
-    """duration saniyesi icin tahmini sure (saniye cinsinden) doner."""
     secs_per_clip = MAX_FRAMES / SRC_FPS
     n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
     is_1b3  = ACTIVE_MODEL and "1.3B" in ACTIVE_MODEL
@@ -598,43 +794,96 @@ async def estimate(duration: float = 5.0, resolution: str = "small"):
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    # "small"=480x272 (en hizli), "480p"=832x480, "720p"=1280x720, "1080p"=832x480+upscale
     resolution: str            = "small"
-    frames:     int            = 17   # tek clip icin; duration>0 ise MAX_FRAMES kullanilir
-    duration:   float          = 0.0  # saniye: >0 ise coklu clip uretilir
+    frames:     int            = 17
+    duration:   float          = 0.0
     steps:      int            = 4
     guidance:   float          = 1.0
     seed:       int            = 42
-    enhance:    bool           = True  # prompt_gelistir ile otomatik zenginlestir
+    enhance:    bool           = True
 
 
-@app.post("/generate")
-async def generate(req: GenerateRequest):
-    global PIPE, _pending_gpu_requests
-
-    # --- Girdi doğrulama ---
+def _validate_generate_request(req: GenerateRequest):
+    """Ortak girdi dogrulamasi; hata varsa HTTPException firlatir."""
     prompt_stripped = req.prompt.strip()
     if not prompt_stripped:
-        raise HTTPException(400, "prompt boş olamaz")
+        raise HTTPException(400, "prompt bos olamaz")
     if len(prompt_stripped) > 2000:
         raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
     if req.resolution not in _VALID_RESOLUTIONS:
-        raise HTTPException(400, f"Geçersiz çözünürlük '{req.resolution}'. Geçerli: {sorted(_VALID_RESOLUTIONS)}")
+        raise HTTPException(400, f"Gecersiz cozunurluk '{req.resolution}'. Gecerli: {sorted(_VALID_RESOLUTIONS)}")
     if req.duration < 0 or req.duration > 30:
-        raise HTTPException(400, "duration 0-30 saniye arasında olmalı")
+        raise HTTPException(400, "duration 0-30 saniye arasinda olmali")
     if req.frames < 1 or req.frames > MAX_FRAMES:
-        raise HTTPException(400, f"frames 1-{MAX_FRAMES} arasında olmalı")
+        raise HTTPException(400, f"frames 1-{MAX_FRAMES} arasinda olmali")
     if req.steps < 1 or req.steps > 100:
-        raise HTTPException(400, "steps 1-100 arasında olmalı")
+        raise HTTPException(400, "steps 1-100 arasinda olmali")
     if req.guidance < 0 or req.guidance > 30:
-        raise HTTPException(400, "guidance 0-30 arasında olmalı")
+        raise HTTPException(400, "guidance 0-30 arasinda olmali")
+
+
+@app.post("/jobs/generate")
+async def jobs_generate(req: GenerateRequest):
+    """
+    Aninda job_id doner (<1s); uretim arka planda devam eder.
+    RunPod proxy 524 timeout sorununu cozer.
+    GET /status/{job_id} ile ilerleme takip edilebilir.
+    """
+    global _pending_gpu_requests
+
+    _validate_generate_request(req)
 
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
-    # FIX: kuyruk derinliği kontrolü
+    # Kuyruk kontrolu ve artirimi atomik (asyncio tek is parcacikli; await yok aralarinda)
     if _pending_gpu_requests >= _QUEUE_MAX:
-        raise HTTPException(503, "Kuyruk dolu, kısa süre sonra tekrar deneyin")
+        raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
+    _pending_gpu_requests += 1  # endpoint arttirir; task finally'de azaltir
+
+    jid, job = _new_job()
+    task = asyncio.create_task(_run_generate_job(jid, job, req))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+    return JSONResponse({"job_id": jid})
+
+
+@app.get("/status/{job_id}")
+async def job_status(job_id: str):
+    """Is durumu, ilerleme yüzdesi ve (tamamlandiysa) sonuc dosya adini doner."""
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Is bulunamadi veya suresi doldu")
+
+    in_progress = job["status"] not in ("done", "error")
+    elapsed = round(time.time() - job["created_at"], 1) if in_progress else job["elapsed"]
+
+    return {
+        "status":           job["status"],
+        "stage":            job["stage"],
+        "progress":         job["progress"],
+        "result":           job["result"],
+        "error":            job["error"],
+        "elapsed":          elapsed,
+        "enhanced_prompt":  job["enhanced_prompt"],
+    }
+
+
+@app.post("/generate")
+async def generate(req: GenerateRequest):
+    """Senkron uretim endpoint'i (geriye donuk uyumluluk). Uzun isler icin /jobs/generate kullanin."""
+    global PIPE, _pending_gpu_requests
+
+    _validate_generate_request(req)
+    prompt_stripped = req.prompt.strip()
+
+    if PIPE is None:
+        raise HTTPException(503, "Pipeline henuz hazir degil")
+
+    if _pending_gpu_requests >= _QUEUE_MAX:
+        raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
     _pending_gpu_requests += 1
 
     try:
@@ -643,7 +892,7 @@ async def generate(req: GenerateRequest):
         elif req.resolution in ("480p", "1080p"):
             width, height = 832, 480
         else:
-            width, height = 480, 272  # "small"
+            width, height = 480, 272
 
         negative = req.negative or WAN_NEGATIVE
         steps    = req.steps
@@ -662,7 +911,7 @@ async def generate(req: GenerateRequest):
                 print(f"[generate] prompt gelistirme basarisiz, orijinal kullaniliyor: {_ge}")
 
         if req.duration > 0:
-            secs_per_clip = MAX_FRAMES / SRC_FPS  # ~5.06s
+            secs_per_clip = MAX_FRAMES / SRC_FPS
             n_clips       = math.ceil(req.duration / secs_per_clip)
             clip_frames   = MAX_FRAMES
         else:
@@ -679,7 +928,6 @@ async def generate(req: GenerateRequest):
               f"n_clips={n_clips}  duration={req.duration}s  resolution={req.resolution}")
         print(f"[generate] prompt: {final_prompt[:80]}")
 
-        # FIX: GPU ağır iş thread'e alındı; event loop serbest kalır (örn. /health anında cevap verir)
         async with _GPU_LOCK:
             clip_60_paths, intermediates = await _in_thread(
                 _generate_clips_worker,
@@ -700,9 +948,8 @@ async def generate(req: GenerateRequest):
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
-        # FIX: 0 byte çıktı kontrolü
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
-            raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")
+            raise HTTPException(500, "Video uretimi basarisiz: cikti dosyasi bos veya yok")
 
         elapsed = time.time() - t0
         print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
@@ -729,7 +976,7 @@ async def generate(req: GenerateRequest):
 class ShortsRequest(BaseModel):
     prompt:    str
     negative:  Optional[str] = None
-    duration:  float         = 5.0   # saniye, max 60
+    duration:  float         = 5.0
     steps:     int           = 0
     guidance:  float         = 0.0
     seed:      int           = 42
@@ -752,23 +999,21 @@ async def generate_shorts(req: ShortsRequest):
     """
     global PIPE, _pending_gpu_requests
 
-    # --- Girdi doğrulama ---
     prompt_stripped = req.prompt.strip()
     if not prompt_stripped:
-        raise HTTPException(400, "prompt boş olamaz")
+        raise HTTPException(400, "prompt bos olamaz")
     if len(prompt_stripped) > 2000:
         raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
     if req.steps < 0 or req.steps > 200:
-        raise HTTPException(400, "steps 0-200 arasında olmalı (0 = otomatik)")
+        raise HTTPException(400, "steps 0-200 arasinda olmali (0 = otomatik)")
     if req.guidance < 0 or req.guidance > 30:
-        raise HTTPException(400, "guidance 0-30 arasında olmalı (0 = otomatik)")
+        raise HTTPException(400, "guidance 0-30 arasinda olmali (0 = otomatik)")
 
     if PIPE is None:
         raise HTTPException(503, "Pipeline henuz hazir degil")
 
-    # FIX: kuyruk derinliği kontrolü
     if _pending_gpu_requests >= _QUEUE_MAX:
-        raise HTTPException(503, "Kuyruk dolu, kısa süre sonra tekrar deneyin")
+        raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
     _pending_gpu_requests += 1
 
     try:
@@ -791,7 +1036,6 @@ async def generate_shorts(req: ShortsRequest):
         print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
         print(f"[shorts] prompt: {prompt_stripped[:80]}")
 
-        # FIX: GPU iş thread'e alındı
         async with _GPU_LOCK:
             frames = await _in_thread(
                 _shorts_inference_worker,
@@ -802,15 +1046,13 @@ async def generate_shorts(req: ShortsRequest):
         uid  = uuid.uuid4().hex[:8]
         path = os.path.join(OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
 
-        # FIX: kodlama da thread'de
         try:
             await _in_thread(_shorts_encode_worker, frames, path)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
-        # FIX: 0 byte çıktı kontrolü
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
-            raise HTTPException(500, "Shorts üretimi başarısız: çıktı dosyası boş veya yok")
+            raise HTTPException(500, "Shorts uretimi basarisiz: cikti dosyasi bos veya yok")
 
         elapsed = time.time() - t0
         actual_duration = (len(frames) - 1) / 16
@@ -823,10 +1065,9 @@ async def generate_shorts(req: ShortsRequest):
 
 @app.get("/video/{filename}")
 async def get_video(filename: str):
-    # FIX: path traversal koruması — ../../../etc/passwd vb. engellenır
     safe_name = os.path.basename(filename)
     if not safe_name or safe_name != filename:
-        raise HTTPException(400, "Geçersiz dosya adı")
+        raise HTTPException(400, "Gecersiz dosya adi")
     path = os.path.join(OUTPUT_DIR, safe_name)
     if not os.path.isfile(path):
         raise HTTPException(404, "Dosya bulunamadi")
@@ -841,11 +1082,9 @@ class UpscaleResponse(BaseModel):
 
 @app.post("/upscale", response_model=UpscaleResponse)
 async def upscale(video: UploadFile = File(...)):
-    """Video dosyasi alir, SeedVR2 ile 1080p'ye buyutur (kurulu degilse Real-ESRGAN)."""
-    # FIX: yükleme boyutu sınırı
     content = await video.read()
     if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Dosya boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sınırını aşıyor")
+        raise HTTPException(413, f"Dosya boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
 
     uid    = uuid.uuid4().hex[:8]
     tmpdir = tempfile.mkdtemp()
@@ -860,7 +1099,6 @@ async def upscale(video: UploadFile = File(...)):
         t0 = time.time()
         seedvr2_ready = os.path.exists(SEEDVR2_CLI) and os.path.isdir(SEEDVR2_MODEL_DIR)
 
-        # FIX: GPU kilidi + thread — upscale GPU kullanır; event loop serbest kalır
         try:
             async with _GPU_LOCK:
                 upscaler = await _in_thread(_upscale_worker, input_path, output_path, seedvr2_ready)
@@ -877,10 +1115,9 @@ async def upscale(video: UploadFile = File(...)):
 
 @app.get("/audio/{filename}")
 async def get_audio(filename: str):
-    # FIX: path traversal koruması
     safe_name = os.path.basename(filename)
     if not safe_name or safe_name != filename:
-        raise HTTPException(400, "Geçersiz dosya adı")
+        raise HTTPException(400, "Gecersiz dosya adi")
     path = os.path.join(OUTPUT_DIR, safe_name)
     if not os.path.isfile(path):  
         raise HTTPException(404, "Dosya bulunamadi")
@@ -901,16 +1138,15 @@ class TTSResponse(BaseModel):
 
 @app.post("/tts", response_model=TTSResponse)
 async def tts(req: TTSRequest):
-    # --- Girdi doğrulama ---
     text_stripped = req.text.strip()
     if not text_stripped:
-        raise HTTPException(400, "text boş olamaz")
+        raise HTTPException(400, "text bos olamaz")
     if len(text_stripped) > 5000:
         raise HTTPException(400, "text en fazla 5000 karakter olabilir")
     if req.exaggeration < 0 or req.exaggeration > 2:
-        raise HTTPException(400, "exaggeration 0-2 arasında olmalı")
+        raise HTTPException(400, "exaggeration 0-2 arasinda olmali")
     if req.cfg < 0 or req.cfg > 2:
-        raise HTTPException(400, "cfg 0-2 arasında olmalı")
+        raise HTTPException(400, "cfg 0-2 arasinda olmali")
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid        = uuid.uuid4().hex[:8]
@@ -919,7 +1155,6 @@ async def tts(req: TTSRequest):
     t0 = time.time()
     print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}")
 
-    # FIX: GPU kilidi + thread — Chatterbox TTS GPU kullanır; event loop serbest kalır
     async with _GPU_LOCK:
         result = await _in_thread(
             _tts_worker, text_stripped, out_path, req.lang, req.exaggeration, req.cfg, tts_script
@@ -944,13 +1179,22 @@ async def lipsync(
     video: UploadFile = File(...),
     audio: UploadFile = File(...),
 ):
-    # FIX: yükleme boyutu sınırı
     video_content = await video.read()
     if len(video_content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Video boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sınırını aşıyor")
+        raise HTTPException(413, f"Video boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
     audio_content = await audio.read()
     if len(audio_content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Ses dosyası boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sınırını aşıyor")
+        raise HTTPException(413, f"Ses dosyasi boyutu {MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
+
+    # Kurulum kontrolleri yuklenilen dosyalar diske YAZILMADAN once
+    lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
+    if not os.path.exists(lipsync_script):
+        raise HTTPException(503, "lipsync.sh bulunamiyor -- LatentSync kurulmadi")
+    _LS_CKPT_DIR = "/workspace/apps/LatentSync/checkpoints"
+    _ckpt1 = os.path.join(_LS_CKPT_DIR, "latentsync_unet.pt")
+    _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
+    if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
+        raise HTTPException(503, "LatentSync checkpoint eksik -- bash /workspace/video/latentsync_kurulum.sh calistir")
 
     # Kurulum kontrolleri yüklenen dosyalar diske YAZILMADAN önce: aksi halde 503'te girdiler sızıyordu
     lipsync_script = os.path.join(RUNPOD_DIR, "lipsync.sh")
@@ -979,11 +1223,9 @@ async def lipsync(
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
 
-    # FIX: GPU kilidi + thread — LatentSync GPU kullanır; event loop serbest kalır
     async with _GPU_LOCK:
         result = await _in_thread(_lipsync_worker, video_path, audio_path, out_path, lipsync_script)
 
-    # Girdi dosyalarını temizle
     for p in (video_path, audio_path):
         try:
             os.remove(p)
@@ -1002,7 +1244,6 @@ async def lipsync(
 
 @app.get("/health")
 async def health():
-    # FIX: /health artık üretim sırasında da anında cevap verir (ağır iş thread'de)
     return {
         "status":    "ready" if PIPE is not None else "loading",
         "model":     ACTIVE_MODEL,
@@ -1011,6 +1252,7 @@ async def health():
         "busy":      _GPU_LOCK.locked() if _GPU_LOCK else False,
         "queue":     _pending_gpu_requests,
         "queue_max": _QUEUE_MAX,
+        "jobs":      len(_jobs),
     }
 
 
