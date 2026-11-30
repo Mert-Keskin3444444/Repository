@@ -4,7 +4,8 @@ Wan2.1 T2V warm API server.
 - 1.3B model cache'de varsa kullanir (hizli mod).
 - 14B fallback: 480x272, 17 kare, 4 adim.
 - duration>0: coklu clip uretilip concat edilir (ornek: duration=30 -> ~6 clip).
-- Her clip RIFE x2 (16->32fps) + ffmpeg fps=60 ile 60fps MP4 olarak islenir.
+- Her clip RIFE in-process (baslangicta yuklenir) + rawvideo pipe -> tek geciste 60fps MP4.
+  RIFE yuklenemezse subprocess fallback, o da olmazsa 16fps cikti.
 - GET /: karanlik temali web arayuzu
 - POST /tts: Chatterbox TTS ile WAV ses olusturur
 - POST /lipsync: LatentSync ile dudak senkronu MP4 olusturur
@@ -16,15 +17,16 @@ Wan2.1 T2V warm API server.
 - POST /jobs/generate: anlik job_id doner, arka planda uretim (RunPod 524 proxy timeout cozumu)
 - GET /status/{job_id}: uretim durumu, ilerleme, sonuc
 
-SURELi URETIM ZAMANI TAHMINI (RTX 4090 icin):
-  5s  (1 clip)  : 1.3B ~30s   |  14B ~3dk
-  10s (2 clip)  : 1.3B ~1dk   |  14B ~6dk
-  30s (6 clip)  : 1.3B ~3dk   |  14B ~18dk
-  Not: RIFE isleme her clip icin +5-10s ekler.
+SURELI URETIM ZAMANI TAHMINI (A40 icin, in-process RIFE ile):
+  5s  (1 clip)  : 1.3B ~18s   |  14B ~18s
+  10s (2 clip)  : 1.3B ~36s   |  14B ~36s
+  30s (6 clip)  : 1.3B ~108s  |  14B ~108s
+  Not: in-process RIFE her clip icin +3-4s (eskiden +10-15s subprocess ile).
 """
 import asyncio
 import functools
 import gc
+import importlib.util
 import json as _json
 import math
 import os
@@ -40,6 +42,7 @@ from contextlib import asynccontextmanager
 from typing import Optional
 
 import torch
+import torch.nn.functional as F
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -123,6 +126,11 @@ _QUEUE_MAX = 8
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 _VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p"}
 
+# In-process RIFE (PR #39: startup'ta bir kez yuklenir, her klip icin yeniden yuklenmez)
+RIFE_NET  = None
+RIFE_HALF = False
+RIFE_REPO = "/workspace/apps/Practical-RIFE"
+
 # Async is takibi
 _jobs: dict = {}
 _jobs_lock = threading.Lock()
@@ -134,6 +142,38 @@ def _hf_model_cached(model_id: str) -> bool:
     name = model_id.replace("/", "--")
     # HuggingFace önbellek yapısı: HF_HOME/hub/models--<org>--<repo>
     return os.path.isdir(os.path.join(HF_HOME, "hub", f"models--{name}"))
+
+
+def _load_rife():
+    """RIFE 4.26 modelini bellegee yukler (in-process). Basarisizsa subprocess fallback."""
+    global RIFE_NET, RIFE_HALF
+    train_log = os.path.join(RIFE_REPO, "train_log")
+    flownet   = os.path.join(train_log, "flownet.pkl")
+    if not os.path.exists(flownet):
+        print("[server] RIFE flownet.pkl bulunamadi — subprocess fallback aktif")
+        return
+    try:
+        if RIFE_REPO not in sys.path:
+            sys.path.insert(0, RIFE_REPO)
+        spec = importlib.util.spec_from_file_location(
+            "IFNet_HDv3_server", os.path.join(train_log, "IFNet_HDv3.py")
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        net = mod.IFNet()
+        sd  = torch.load(flownet, map_location="cpu", weights_only=False)
+        sd  = {nk: v for k, v in sd.items()
+               for nk in [k.replace("module.", "")]
+               if not nk.startswith(("teacher.", "caltime."))}
+        net.load_state_dict(sd, strict=True)
+        cap      = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
+        half     = cap >= 8
+        RIFE_NET  = net.eval().cuda()
+        RIFE_HALF = half
+        # weights fp32'de tutulur; forward pass autocast ile fp16 yapilir (dtype uyumsuzlugu onlenir)
+        print(f"[server] RIFE 4.26 yuklendi (in-process, autocast={'fp16' if half else 'off'})")
+    except Exception as e:
+        print(f"[server] RIFE yuklenemedi — subprocess fallback: {e}")
 
 
 def load_model():
@@ -207,6 +247,7 @@ def load_model():
     PIPE         = pipe
     ACTIVE_MODEL = model_id
     print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={USING_LORA}")
+    _load_rife()
 
 
 def _new_job() -> tuple:
@@ -474,6 +515,120 @@ async def index():
 
 
 # ---------------------------------------------------------------------------
+# In-process RIFE yardimci fonksiyonlari (PR #39: hiz optimizasyonu)
+# ---------------------------------------------------------------------------
+
+def _to_arr(frame):
+    """PIL Image veya numpy array'i uint8 HWC numpy array'e donusturur."""
+    import numpy as _np
+    if hasattr(frame, 'save'):
+        return _np.array(frame)
+    arr = _np.array(frame)
+    if arr.dtype != _np.uint8:
+        arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
+    return arr
+
+
+def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps: int = 60) -> bool:
+    """
+    In-process RIFE ile kareler -> 60fps MP4 (rawvideo pipe, PNG yok, tek ffmpeg gecisi).
+    RIFE_NET None ise False doner (subprocess fallback'e gecer).
+    """
+    if RIFE_NET is None:
+        return False
+    al = 64
+    ph = math.ceil(height / al) * al
+    pw = math.ceil(width  / al) * al
+    sl = [16.0, 8.0, 4.0, 2.0, 1.0]
+    fr = [_to_arr(f) for f in frames_data]
+    n  = len(fr)
+    total_out = math.ceil((n - 1) * dst_fps / SRC_FPS) + 1
+    ff = subprocess.Popen(
+        ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{width}x{height}", "-r", str(dst_fps), "-i", "-",
+         "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+         "-pix_fmt", "yuv420p", "-movflags", "+faststart", path_out],
+        stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    )
+
+    def to_t(arr):
+        x = torch.from_numpy(arr).cuda().permute(2, 0, 1).unsqueeze(0).float() / 255.
+        return F.pad(x, (0, pw - width, 0, ph - height))
+
+    try:
+        with torch.no_grad():
+            j = 0
+            for i in range(n - 1):
+                exact_ts  = []
+                interp_ts = []
+                while j < total_out:
+                    p = j * SRC_FPS / dst_fps
+                    if p >= i + 1:
+                        break
+                    t = p - i
+                    if t < 1e-6:
+                        exact_ts.append(j)
+                    else:
+                        interp_ts.append(t)
+                    j += 1
+                for _ in exact_ts:
+                    ff.stdin.write(fr[i].tobytes())
+                if interp_ts:
+                    I0 = to_t(fr[i])
+                    I1 = to_t(fr[i + 1])
+                    batch = torch.cat([I0, I1], 1).expand(len(interp_ts), -1, -1, -1)
+                    tt    = torch.tensor(interp_ts, device="cuda").view(-1, 1, 1, 1)
+                    with torch.autocast("cuda", dtype=torch.float16, enabled=RIFE_HALF):
+                        out = RIFE_NET(batch, tt, sl)[2][-1]
+                    frames_out = (
+                        out[:, :, :height, :width].clamp(0, 1) * 255
+                    ).round().byte().permute(0, 2, 3, 1).cpu().numpy()
+                    for fm in frames_out:
+                        ff.stdin.write(fm.tobytes())
+            while j < total_out:
+                ff.stdin.write(fr[-1].tobytes())
+                j += 1
+    except (BrokenPipeError, OSError):
+        pass
+    except Exception:
+        try:
+            ff.stdin.close()
+        except Exception:
+            pass
+        try:
+            ff.kill()
+            ff.wait()
+        except Exception:
+            pass
+        if os.path.exists(path_out):
+            os.remove(path_out)
+        return False
+    finally:
+        try:
+            ff.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
+    return ff.wait() == 0
+
+
+def _frames_to_mp4_pipe(frames_data, path_out: str, width: int, height: int):
+    """Kareler -> 16fps MP4 (rawvideo pipe, PNG dosyasi yok). Subprocess RIFE fallback icin."""
+    cmd = [
+        "ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{width}x{height}", "-r", str(SRC_FPS), "-i", "-",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out,
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        for fr in frames_data:
+            proc.stdin.write(_to_arr(fr).tobytes())
+    finally:
+        proc.stdin.close()
+    if proc.wait() != 0:
+        raise RuntimeError(f"ffmpeg pipe encode basarisiz: {path_out}")
+
+
+# ---------------------------------------------------------------------------
 # Senkron (thread'de calisan) agir is fonksiyonlari
 # ---------------------------------------------------------------------------
 
@@ -506,25 +661,26 @@ def _generate_clips_worker(
         gc.collect()
         torch.cuda.empty_cache()
 
-        pfx      = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-        path_raw = pfx + "_raw16.mp4"
-        path_32  = pfx + "_32fps.mp4"
-        path_60  = pfx + "_60fps.mp4"
-        intermediates.extend([path_raw, path_32])
+        pfx     = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+        path_60 = pfx + "_60fps.mp4"
+        t_clip  = time.time()
 
-        tmpdir = tempfile.mkdtemp()
-        try:
-            _frames_to_mp4(frames_data, path_raw, tmpdir)
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-
-        if _rife_to_60(path_raw, path_32, path_60):
+        if _clip_to_60fps(frames_data, path_60, width, height):
+            # In-process RIFE: hizli yol (PNG yok, tek ffmpeg gecisi)
             clip_60_paths.append(path_60)
         else:
-            shutil.move(path_raw, path_60)
-            clip_60_paths.append(path_60)
+            # Fallback: rawvideo pipe encode + subprocess RIFE
+            path_raw = pfx + "_raw16.mp4"
+            path_32  = pfx + "_32fps.mp4"
+            intermediates.extend([path_raw, path_32])
+            _frames_to_mp4_pipe(frames_data, path_raw, width, height)
+            if _rife_to_60(path_raw, path_32, path_60):
+                clip_60_paths.append(path_60)
+            else:
+                shutil.move(path_raw, path_60)
+                clip_60_paths.append(path_60)
 
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir")
+        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
 
     return clip_60_paths, intermediates
 
@@ -1073,13 +1229,14 @@ async def estimate(duration: float = 5.0, resolution: str = "small"):
     is_1b3  = ACTIVE_MODEL and "1.3B" in ACTIVE_MODEL
 
     clip_gen_s  = 25 if is_1b3 else 150
-    clip_rife_s = 8
+    clip_rife_s = 4 if RIFE_NET is not None else 8  # in-process daha hizli
     total_s     = n_clips * (clip_gen_s + clip_rife_s)
 
     return {
         "duration_s":  duration,
         "n_clips":     n_clips,
         "model":       ACTIVE_MODEL or "unknown",
+        "rife_mode":   "in-process" if RIFE_NET is not None else "subprocess",
         "est_seconds": total_s,
         "est_minutes": round(total_s / 60, 1),
         "note":        "RTX 4090 icin tahmin; farkli GPU'da degisir",
@@ -1265,8 +1422,9 @@ async def generate(req: GenerateRequest):
 
         path = os.path.join(OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
+        rife_mode = "in-process" if RIFE_NET is not None else "subprocess"
         print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
-              f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}")
+              f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}  rife={rife_mode}")
         print(f"[generate] prompt: {final_prompt[:80]}")
 
         async with _GPU_LOCK:
@@ -1520,6 +1678,7 @@ async def tts(req: TTSRequest):
     t0 = time.time()
     print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}")
 
+    # Chatterbox subprocess device="cuda" ile GPU kullanir; kilit olmadan video uretimi ile VRAM OOM riski var
     async with _GPU_LOCK:
         result = await _in_thread(
             _tts_worker, text_stripped, out_path, req.lang,
@@ -1563,6 +1722,7 @@ async def lipsync(
     _ckpt2 = os.path.join(_LS_CKPT_DIR, "whisper", "tiny.pt")
     if not os.path.exists(_ckpt1) or not os.path.exists(_ckpt2):
         raise HTTPException(503, "LatentSync checkpoint eksik — bash /workspace/video/latentsync_kurulum.sh calistir")
+
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     uid = uuid.uuid4().hex[:8]
     ts  = time.strftime('%Y%m%d_%H%M%S')
@@ -1604,6 +1764,7 @@ async def health():
         "status":    "ready" if PIPE is not None else "loading",
         "model":     ACTIVE_MODEL,
         "lora":      USING_LORA,
+        "rife_mode": "in-process" if RIFE_NET is not None else "subprocess",
         "gpu":       torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
         "busy":        _GPU_LOCK.locked() if _GPU_LOCK else False,
         "queue":       _pending_gpu_requests,
