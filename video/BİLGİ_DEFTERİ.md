@@ -76,7 +76,7 @@ subprocess.run(["/workspace/envs/tts/bin/python", "tts.py", ...])
 2. İstekleri async yap: `/generate` hemen bir `task_id` dönsün, istemci `/status/<id>` ile sorgulasın.
 3. Wan adım sayısını azalt (`--steps 20`) veya önce 480p üret, sonra büyüt.
 
-**Kalıcı çözüm:** Kuyruk + polling mimarisini tam uygula (`_pending_gpu_requests` PR #43'te başlatıldı).
+**Kalıcı çözüm:** Async job sistemi PR #52 (`d341f62`) ile main'e girdi: `/jobs/generate` hemen bir `job_id` döner, istemci `/jobs/<id>` ile sorgular. Yeni üretim isteklerinde bu endpointi kullan.
 
 ---
 
@@ -84,10 +84,12 @@ subprocess.run(["/workspace/envs/tts/bin/python", "tts.py", ...])
 
 **Hata:** `latentsync` işlemi başlar, kısa süre sonra sessizce çöküyor (segfault, exit code 139). Log'da Python traceback yok.
 
-**Bilinen nedenler:**
-- LatentSync 1.6, `ffmpeg` Python bağlantısının belirli sürümleriyle çakışıyor (kütüphane sürümü uyumsuzluğu).
-- Kaynak video çözünürlüğü 512 × 512'nin altındaysa modelin bazı kısımları sınır dışı belleğe erişiyor.
+**Doğrulanmış neden:**
 - `/workspace/envs/latentsync` venv'i eksikse veya bozuksa sessiz segfault üretilir.
+
+**Doğrulanmamış hipotezler** (repo'da kanıtı yok; araştırılacak):
+- LatentSync 1.6, `ffmpeg` Python bağlantısının belirli sürümleriyle çakışıyor olabilir.
+- Kaynak video çözünürlüğü 512 × 512'nin altındaysa sınır dışı bellek erişimi olabilir.
 
 **Çözümler:**
 1. Venv'i yeniden oluştur: `bash latentsync_kurulum.sh`
@@ -104,7 +106,8 @@ subprocess.run(["/workspace/envs/tts/bin/python", "tts.py", ...])
 **Hata:** `git push --force` sonrası PR'da beklenmeyen kayıp veya çakışma; CI yeşil iken main'e merge sonrası bozuk kod.
 
 **Karşılaşılan durumlar:**
-- PR #47 ve #42 `/workspace/video/runpod` yolunu kullanıyordu, oysa `runpod_setup.sh` dosyaları `/workspace/video/` düzlemine koyuyordu. İki dal birbirinin üzerine rebase edilince yol çakışması çıktı.
+- Birden fazla dal aynı dosyayı (`server.py`, `sunucu_baslat.sh`) bağımsız olarak düzenledi; biri eski tabandan yazılmış olduğu için rebase veya merge sırasında çakışma çıktı.  
+  **Not:** `RUNPOD_DIR=/workspace/video/runpod` pod'da doğrulanmış doğru yoldur; `server.py` ve `sunucu_baslat.sh` bu yolu kullanır.
 - PR #45, #43'ün güvenlik yamalarını (`_pending_gpu_requests`, `safe_name`, `MAX_UPLOAD_BYTES`, `_in_thread`) farkında olmadan geri aldı; çünkü eski `server.py` üzerine yazılmıştı.
 
 **Çözümler:**
@@ -176,7 +179,11 @@ ffmpeg -i ara.mkv ... -c:v libx264 -crf 18 son.mp4
 
 ## Referanslar
 
-- QC Raporu ve ölçüm kodu: `video/qc/QC_RAPORU.md`, `video/qc/qc_olcum.py`
+Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
+- QC Raporu: `video/qc/QC_RAPORU.md` (proje dosyaları)
+- Ölçüm kodu: `video/qc/qc_olcum.py` (proje dosyaları)
+- Sonraki GPU oturumu planı: `video/runpod/SONRAKI_OTURUM.md` (proje dosyaları)
+- Hata ayıklayıcı 2 raporu: `hata_ayiklayici_2/RAPOR.md` (proje dosyaları)
+
+Repodaki belgeler:
 - SeedVR2 karar notu: `video/runpod/SEEDVR2.md`
-- Sonraki GPU oturumu planı: `video/runpod/SONRAKI_OTURUM.md`
-- Hata ayıklayıcı 2 raporu: `hata_ayiklayici_2/RAPOR.md`
