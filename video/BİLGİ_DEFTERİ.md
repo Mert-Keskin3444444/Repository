@@ -1,6 +1,6 @@
 # Proje Bilgi Defteri — Ücretsiz AI Video Altyapısı
 
-**Son güncelleme:** 30 Kasım 2026  
+**Son güncelleme:** 30 Kasım 2026 (PR #66–73 öğrenilenler eklendi)  
 **Kapsam:** Geliştirme sürecinde karşılaşılan hatalar, çözümleri ve kalıcı öğrenilenler.
 
 ---
@@ -174,6 +174,88 @@ ffmpeg -i ara.mkv ... -c:v libx264 -crf 18 son.mp4
 3. **ffmpeg `-shortest`** ses gömme sırasında videoyu kısaltır. Ses video'dan kısaysa `apad` filtresini kullan.
 4. **OUTPUT_DIR=/root/outputs** konteyner diskinde; uzun oturumlarda dolabilir. Periyodik temizlik veya ağ diskine taşıma gerekir.
 5. **Kullanıcı girdisi işlem süresini uzatabiliyorsa** (TTS metni uzun), süre sınırını uzatılmış değere de uygula.
+
+---
+
+## 11. Wan 2.2 — Yanlış HuggingFace Model Kimlikleri
+
+**Hata (PR #66):** `generate.py`'ye Wan 2.2 modelleri eklenirken tahminî HF ID'leri kullanıldı:
+- `Wan2.2-T2V-14B-Diffusers` (yanlış) → gerçekte `Wan2.2-T2V-A14B-Diffusers` (MoE mimarisi)
+- `Wan2.2-T2V-5B-Diffusers` (yanlış) → gerçekte `Wan2.2-TI2V-5B-Diffusers` (image-to-video)
+
+**Sonuç:** `from_pretrained` çağrısı 404 ile başarısız oluyordu; hata sessizce düşüyordu.
+
+**Çözüm (PR #69):** Doğru ID'ler `Wan-AI/Wan2.2-T2V-A14B-Diffusers` ve `Wan-AI/Wan2.2-TI2V-5B-Diffusers` olarak güncellendi.
+
+**Kural:** Model kimliği ekleyen her PR'da `huggingface.co/<org>/<model>` sayfasını aç ve tam repo adını kopyala; tahmin etme.
+
+---
+
+## 12. LoRA — Keyfi Yol ve Pickle Güvenlik Açığı
+
+**Hata (PR #67 ilk sürüm):** `lora_path` kullanıcıdan geliyordu ve yalnızca uzantı kontrolü vardı. `.pt` / `.bin` dosyaları pickle ile yükleniyor; bu dosyalarda rastgele Python kodu çalıştırılabilir.
+
+**Ek risk:** `/workspace` dışına `../` ile yol aşımı mümkündü; hata durumunda adaptör modelde kalıyordu (sonraki istekleri bozuyor).
+
+**Çözüm (PR #69):**
+- `lora_path` yalnızca `/workspace/loras/` dizini altında dosyalara kısıtlandı.
+- Yalnızca `.safetensors` uzantısına izin verildi (pickle yok).
+- `basename` ile yol aşımı engellendi.
+- Yükleme hatasında `pipe.unload_lora_weights()` çağrısı eklendi.
+
+**Kural:** Kullanıcı kontrolündeki dosya yollarını doğrudan `load_lora_weights` gibi fonksiyonlara geçirme. İzin verilen dizini `os.path.commonpath` ile doğrula; yalnızca `.safetensors` kabul et.
+
+---
+
+## 13. server.py Modülerleştirme — Başlatma Betiği Güncellenmeli
+
+**Hata (PR #68 ilk sürüm):** `server.py` tek dosyadan 7 modüle bölündü ama `sunucu_baslat.sh` / `runpod_setup.sh` yalnızca `server.py`'yi indiriyordu. Yeni modüller (`config.py`, `state.py`, `model_loader.py`, `workers.py`, `endpoints.py`, `qc_module.py`, `server_main.py`) pod'da yoktu → `ImportError`.
+
+**Çözüm:** `sunucu_baslat.sh` tüm modül dosyalarını liste olarak indiriyor; giriş noktası `server.py` yerine `server_main.py` oldu.
+
+**Kural:** `server.py` veya başka bir modülü parçalayan her PR'da başlatma/indirme betiklerinin listesini de güncelle. PR açıklamasında "başlatma betiği güncellendi mi?" kontrol maddesi olsun.
+
+---
+
+## 14. QC Hataları — Audio Clipping ve Lipsync Süre Uyuşmazlığı
+
+**Hata 1 — audio_clipping (PR #70):** Duygulu TTS sesleri (+12 dB güçlendirme) ses dosyasını kırpıyordu. `apad` ile uzatılan ses sonraki QC kontrolünde `true_peak > -1.0 dBTP` eşiğini aşıyordu.
+
+**Çözüm:** `apad` öncesine `loudnorm=I=-16:TP=-1.5:LRA=11` eklendi.
+
+**Hata 2 — duration_mismatch (PR #70):** LatentSync'e 1080p → 60fps giriş verildiğinde çıktı süresi kaynakla uyuşmuyordu. LatentSync doğal hızı 25fps; 60fps giriş kare düşürmeyle işleniyor ve süre kayıpları oluşuyor.
+
+**Çözüm:** `lipsync.sh`'e 1080p ön ölçekleme adımında `-r 25` eklendi.
+
+**Kural:** LatentSync'e her zaman 25fps kaynak ver. Lipsync + yüksek fps kombinasyonunda süre uyuşmazlığını bekle; `apad` ile uzatılan TTS çıktıları `loudnorm` ile normalleştirilmeli.
+
+---
+
+## 15. Model Yükleme Hızlandırma
+
+### 15a. Arka Plan Yükleme (PR #72)
+
+**Sorun:** `load_model()` bloklayıcı şekilde çalışıyordu; FastAPI hiç HTTP isteği kabul edemiyordu ta ki model tamamen yüklenene kadar (~5 dk). Pod açılışında kullanıcı 5 dakika "erişilemiyor" görüyordu.
+
+**Çözüm:** `load_model()` ayrı bir `threading.Thread` içinde başlatıldı. FastAPI sunucusu hemen ayağa kalkıyor; model yüklenene kadar `/health` `{"status":"loading"}` döner, sonra `{"status":"ready"}`.
+
+**Kural:** Uzun süren model yüklemelerini daima arka plan thread'inde yap; sunucu `loading` durumunu `/health` ile bildirsin.
+
+### 15b. `device_map="balanced"` ile Doğrudan VRAM Yükleme (PR #73)
+
+**Sorun:** `WanPipeline.from_pretrained()` modeli önce CPU RAM'e yükliyor, sonra `pipe.to("cuda")` ile VRAM'e kopyalıyordu. Bu ekstra ~1–1.5 dk ekliyordu.
+
+**Çözüm:**
+```python
+# YANLIŞ — CPU→GPU kopyalama adımı
+pipe = WanPipeline.from_pretrained(model_id)
+pipe.to("cuda")
+
+# DOĞRU — Accelerate safetensors'ı doğrudan VRAM'e yazar
+pipe = WanPipeline.from_pretrained(model_id, device_map="balanced")
+```
+
+**Not:** `device_map="balanced"` yalnızca `accelerate` kuruluysa ve model `safetensors` formatındaysa çalışır. Başka format varsa sessizce CPU yüklemeye düşebilir; `pipe.hf_device_map` kontrol et.
 
 ---
 
