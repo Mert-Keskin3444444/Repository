@@ -26,6 +26,41 @@ import time
 import torch
 
 FAST_LORA = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
+LORA_DIR = "/workspace/loras"
+
+# Topluluk kalite LoRA'ları — --kalite-lora ile seçilir, varsayılan olarak devre dışı
+QUALITY_LORAS = {
+    "detay": {
+        "repo": "DeepBeepMeep/Wan2.1",
+        "file": "loras_accelerators/DetailEnhancerV1.safetensors",
+        "local": "DetailEnhancerV1.safetensors",
+        "scale": 0.6,
+        "trigger": "",
+        "models": ["wan14b"],
+        "desc": "Doku ve detay artırıcı — strength 0.4–0.7 önerilir",
+        "license": "WanGP projesi (kişisel/iş kullanımı ücretsiz)",
+    },
+    "realism": {
+        "repo": "vrgamedevgirl84/Wan14BT2VFusioniX",
+        "file": "OtherLoRa's/Wan14B_RealismBoost.safetensors",
+        "local": "Wan14B_RealismBoost.safetensors",
+        "scale": 0.8,
+        "trigger": "cinemoraX",
+        "models": ["wan14b"],
+        "desc": "Gerçekçilik artırıcı — 'cinemoraX' tetikleyicisi gerekli, strength 0.6–1.0",
+        "license": "Apache-2.0 (CausVid bileşeni CC-BY-NC-SA 4.0 — ticari kullanımda dikkat)",
+    },
+    "fusionx": {
+        "repo": "vrgamedevgirl84/Wan14BT2VFusioniX",
+        "file": "FusionX_LoRa/Wan2.1_T2V_14B_FusionX_LoRA.safetensors",
+        "local": "Wan2.1_T2V_14B_FusionX_LoRA.safetensors",
+        "scale": 1.0,
+        "trigger": "",
+        "models": ["wan14b"],
+        "desc": "FusionX kalite+hız karışımı — CFG=1, 8–10 adım, strength 1.0–2.0",
+        "license": "Apache-2.0 (CausVid bileşeni CC-BY-NC-SA 4.0 — ticari kullanımda dikkat)",
+    },
+}
 
 MODELS = {
     # Wan 2.2 — en yeni açık ağırlıklı seri (Nisan 2026)
@@ -55,6 +90,25 @@ def vram_gb():
     if not torch.cuda.is_available():
         return 0.0
     return torch.cuda.get_device_properties(0).total_memory / 1024**3
+
+
+def fetch_quality_lora(preset_name):
+    """Kalite LoRA'sını LORA_DIR'e indirir, yerel yolu döndürür; pod dışında None."""
+    from huggingface_hub import hf_hub_download
+    import shutil
+
+    preset = QUALITY_LORAS[preset_name]
+    local_path = os.path.join(LORA_DIR, preset["local"])
+    if os.path.exists(local_path):
+        return local_path
+    if not os.path.isdir("/workspace"):
+        return None
+    os.makedirs(LORA_DIR, exist_ok=True)
+    print(f"[+] Kalite LoRA indiriliyor: {preset['local']} ({preset['repo']}) ...")
+    dl = hf_hub_download(preset["repo"], filename=preset["file"], local_dir=LORA_DIR)
+    if os.path.abspath(dl) != os.path.abspath(local_path):
+        shutil.copy2(dl, local_path)
+    return local_path
 
 
 def pick_model(requested):
@@ -164,6 +218,28 @@ def run_wan(model_key, args):
         else:
             print(f"[!] Uyarı: LoRA dosyası bulunamadı, atlanıyor: {custom_lora}")
 
+    # Kalite artırıcı LoRA preset (--kalite-lora ile etkinleşir; varsayılan kapalı)
+    kalite_preset = getattr(args, "kalite_lora", "")
+    if kalite_preset:
+        preset = QUALITY_LORAS[kalite_preset]
+        if model_key not in preset["models"]:
+            print(f"[!] '{kalite_preset}' LoRA'sı {model_key} ile uyumsuz, atlanıyor.")
+        else:
+            try:
+                lp = fetch_quality_lora(kalite_preset)
+                if lp and os.path.exists(lp):
+                    kscale = getattr(args, "kalite_scale", 0.0) or preset["scale"]
+                    trigger = preset.get("trigger", "")
+                    if trigger and trigger not in args.prompt:
+                        print(f"[i] İpucu: '{trigger}' tetikleyicisini promptunuza ekleyin.")
+                    print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
+                    pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                    pipe.set_adapters(["quality"], adapter_weights=[kscale])
+                else:
+                    print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
+            except Exception as e:
+                print(f"[!] Kalite LoRA yüklenemedi ({e}), atlanıyor.")
+
     width, height = (1280, 720) if args.resolution == "720p" else (832, 480)
     # flow_shift: 720p için 5.0, 480p için 3.0 önerilir
     shift = 5.0 if (fast or args.resolution == "720p") else 3.0
@@ -235,6 +311,11 @@ def main():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--lora", default="", help="Özel LoRA dosya yolu (.safetensors veya .pt)")
     p.add_argument("--lora-scale", dest="lora_scale", type=float, default=1.0, help="LoRA ağırlık katsayısı (0.0-1.0, varsayılan: 1.0)")
+    p.add_argument("--kalite-lora", dest="kalite_lora", default="",
+                   choices=list(QUALITY_LORAS.keys()),
+                   help="Topluluk kalite LoRA'sı: detay | realism | fusionx  (varsayılan: kapalı)")
+    p.add_argument("--kalite-scale", dest="kalite_scale", type=float, default=0.0,
+                   help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0)")
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (20 adımlı üretim)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE)")
