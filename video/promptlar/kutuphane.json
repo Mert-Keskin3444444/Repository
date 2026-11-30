@@ -551,6 +551,69 @@
           "vlog"
         ],
         "kamera": "Handheld camera with subtle natural movement"
+      },
+      {
+        "anahtar": [
+          "ileri yaklaş",
+          "kameraya yaklaş",
+          "dolly in",
+          "önden çek"
+        ],
+        "kamera": "The camera slowly dollies in toward the subject"
+      },
+      {
+        "anahtar": [
+          "geri çekil",
+          "uzaklaş",
+          "dolly out",
+          "geriye çek"
+        ],
+        "kamera": "The camera slowly dollies back, pulling away from the subject"
+      },
+      {
+        "anahtar": [
+          "sola kaydır",
+          "sola pan",
+          "soldan çek",
+          "pan left"
+        ],
+        "kamera": "The camera smoothly pans left across the scene"
+      },
+      {
+        "anahtar": [
+          "sağa kaydır",
+          "sağa pan",
+          "sağdan çek",
+          "pan right"
+        ],
+        "kamera": "The camera smoothly pans right across the scene"
+      },
+      {
+        "anahtar": [
+          "yukarı yatır",
+          "tilt up",
+          "gökyüzüne bak",
+          "yukarı bak"
+        ],
+        "kamera": "The camera slowly tilts upward, revealing the sky"
+      },
+      {
+        "anahtar": [
+          "aşağı yatır",
+          "tilt down",
+          "yere bak",
+          "aşağı bak"
+        ],
+        "kamera": "The camera slowly tilts downward"
+      },
+      {
+        "anahtar": [
+          "vinç çekimi",
+          "vinçle yüksel",
+          "crane shot",
+          "yükselen kamera"
+        ],
+        "kamera": "The camera rises on a crane shot, revealing the wider scene below"
       }
     ],
     "isik": [
@@ -697,27 +760,59 @@
       "aciklama": "Wan2.1'in zayıf kaldığı senaryolar. prompt_gelistir.py algılayınca kullanıcıya uyarı ve alternatif önerir.",
       "kurallar": [
         {
-          "anahtar": ["kalabalık", "kalabalığı", "miting", "konser kalabalığı", "yüzlerce insan", "binlerce insan"],
+          "anahtar": [
+            "kalabalık",
+            "kalabalığı",
+            "miting",
+            "konser kalabalığı",
+            "yüzlerce insan",
+            "binlerce insan"
+          ],
           "uyari": "Crowds of more than 3 people produce inconsistent faces and motion artifacts.",
           "oneri": "Show 1-2 foreground subjects clearly; keep the crowd blurred in the background."
         },
         {
-          "anahtar": ["yazı", "metin", "logo", "tabela", "afişte", "gazete başlık", "yazılı"],
+          "anahtar": [
+            "yazı",
+            "metin",
+            "logo",
+            "tabela",
+            "afişte",
+            "gazete başlık",
+            "yazılı"
+          ],
           "uyari": "In-scene text and logos are almost always garbled by Wan2.1.",
           "oneri": "Remove text from the prompt; add titles as a post-processing overlay instead."
         },
         {
-          "anahtar": ["çok hızlı hareket", "kaotik hareket", "anlık patlama", "koşturan kalabalık"],
+          "anahtar": [
+            "çok hızlı hareket",
+            "kaotik hareket",
+            "anlık patlama",
+            "koşturan kalabalık"
+          ],
           "uyari": "Very fast or chaotic motion produces motion blur artifacts and frame inconsistency.",
           "oneri": "Slow the action: use 'slow motion feel' or 'steady rhythmic movement'."
         },
         {
-          "anahtar": ["el detayı", "parmaklar", "parmak ayrıntı", "el hareketi yakın", "beş parmak"],
+          "anahtar": [
+            "el detayı",
+            "parmaklar",
+            "parmak ayrıntı",
+            "el hareketi yakın",
+            "beş parmak"
+          ],
           "uyari": "Hand close-ups with complex finger movement are a known weak point; extra-finger artifacts are common.",
           "oneri": "Keep hands in peripheral frame or show only simple gestures (hold object, open palm)."
         },
         {
-          "anahtar": ["hızlı pan", "ani dönüş", "360 kamera", "kuş uçuşu spin", "çılgın kamera"],
+          "anahtar": [
+            "hızlı pan",
+            "ani dönüş",
+            "360 kamera",
+            "kuş uçuşu spin",
+            "çılgın kamera"
+          ],
           "uyari": "Rapid camera pans cause motion streaking; prefer slow measured movements.",
           "oneri": "Replace with 'slow pan' or a static establishing shot."
         }
