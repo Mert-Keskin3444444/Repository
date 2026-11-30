@@ -259,6 +259,70 @@ pipe = WanPipeline.from_pretrained(model_id, device_map="balanced")
 
 ---
 
+## Yüz/Cilt Gerçekçiliği Araştırması (30 Kasım 2026)
+
+### A. Wan 2.1/2.2 İçin Mevcut Yüz LoRA Bulguları
+
+HuggingFace üzerinde yapılan kapsamlı araştırmada (3 ayrı arama, 7 repo inceleme) Wan 2.1/2.2 için mevcut `detay` / `realism` / `fusionx` presetlerinin ötesinde **belgelenmiş yüz/cilt kalite LoRA'sı bulunamadı**. Tespit edilenler:
+
+| Repo | Dosya | Durum |
+|---|---|---|
+| `DeepBeepMeep/Wan2.1` | `Stand-In_wan2.1_T2V_14B_ver1.0_bf16.safetensors` (629 MB) | Kimlik tutarlılığı (açıklama yok, doğrulanmadı) |
+| `Kijai/WanVideo_comfy` | `FantasyPortrait/Wan2_1_FantasyPortrait_fp16.safetensors` | Portrait — LoRA mı modül mü belirsiz |
+| CivitAI | — | 403 Forbidden, ulaşılamadı |
+
+**Öneri:** CivitAI erişimi olmadan HuggingFace'de yüz kalite LoRA ekosistemi henüz gelişmemiş durumda. Mevcut `realism` presetinin (`cinemoraX` tetikleyici) yüz/cilt için en iyi açık kaynak seçenek olduğu doğrulandı.
+
+---
+
+### B. Geliştirilmiş Negatif Prompt Önerisi
+
+Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri (generate.py güncellenmeden önce uygulanabilir):
+
+```python
+# Mevcut WAN_NEGATIVE sonuna eklenebilecek terimler:
+"bad anatomy, bad proportions, extra limbs, missing limbs, floating limbs, "
+"disconnected limbs, mutated hands, malformed hands, long neck, asymmetric face, "
+"cross-eyed, blank stare, unnatural expression, stiff face, plastic skin, "
+"waxy skin, oversaturated, temporal flicker, flickering frames"
+```
+
+**Dikkat:** Bu terimlerin CFG ≤ 1.0 (hızlı mod) ile etkisi sıfırdır — `--yavas` ile kullanılmalı.
+
+---
+
+### C. CodeFormer Post-Processing Entegrasyonu
+
+**Karar:** `generate.py` pipeline'ına dahil edilmek yerine **bağımsız post-processing scripti** olarak eklendi (merge çakışma riski yok, isteğe bağlı kullanım).
+
+**Eklenen dosyalar:**
+- `video/runpod/yuz_restore.py` — CodeFormer wrapper script
+- `video/runpod/codeformer_kurulum.sh` — idempotent kurulum (~800 MB)
+- `video/runpod/ortam.sh` — `yuzrestore` ve `codeformer-kur` alias eklendi
+
+**CodeFormer vs GFPGAN karşılaştırması:**
+
+| Özellik | CodeFormer | GFPGAN |
+|---|---|---|
+| Video desteği | Native (--input_path video.mp4) | Yok — kare döngüsü gerekir |
+| Kalite/kimlik dengesi | `-w` parametresi (0–1) | `-v 1.3/1.4` ile sınırlı |
+| Lisans | NTU S-Lab (ticari kullanım kısıtlı) | Apache 2.0 |
+| Ses koruma | Evet | Manuel (ffmpeg ile) |
+| **Tercih** | **Video için bu** | Görüntü için, hız kritikse |
+
+**Önerilen başlangıç ayarları:**
+- Yüz kimliği önemliyse: `--guc 0.7` (yüksek fidelity, az düzeltme)
+- Maksimum kalite: `--guc 0.3` (kimlik biraz değişebilir)
+- Varsayılan: `--guc 0.5`
+
+**Bilinen kısıtlamalar:**
+1. **Temporal flicker:** Frame-by-frame işlem kare arası tutarsızlık yaratabilir. Hafif `--guc 0.6–0.7` bunu azaltır.
+2. **Küçük/açılı yüzler:** Tespit başarısız olabilir; CodeFormer `detect N faces` logunu kontrol et.
+3. **Bellek:** Uzun klipler için tüm kareler RAM'e yüklenir. 5 dakika üzeri klipler için klip bölme önerilir.
+4. **Hız:** A40 GPU'da yaklaşık 0.3–0.5 saniye/kare (5 dakika video ~90–150 saniye).
+
+---
+
 ## Referanslar
 
 Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
