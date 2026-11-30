@@ -27,6 +27,11 @@ import time
 import traceback
 
 import gradio as gr
+try:
+    from konu_genislet import genislet as _genislet_konu
+except Exception:
+    def _genislet_konu(konu, **_):  # noqa: E302
+        return konu
 
 if int(gr.__version__.split(".")[0]) < 6:
     sys.exit(f"[!] Gradio 6 gerekli (kurulu: {gr.__version__}). Kur: pip install 'gradio>=6,<7'")
@@ -278,12 +283,14 @@ def gelistir_ui(prompt, cozunurluk):
 
 # ---------------------------------------------------------------- arayüz işlevleri
 @izle
-def uret(prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi,
+def uret(prompt, negatif, cozunurluk, saniye, kalite, konu, ref_ses, ses_adi,
          exaggeration, ses_motoru, ses_stil, seed, adim,
          progress=gr.Progress()):
-    prompt, negatif, seslendirme = (x or "" for x in (prompt, negatif, seslendirme))  # boş kutular None gelebilir
+    prompt, negatif, konu = (x or "" for x in (prompt, negatif, konu))  # boş kutular None gelebilir
     if not prompt.strip():
         raise gr.Error("Lütfen videonun açıklamasını yaz (İngilizce en iyi sonucu verir).")
+    # Kısa konuyu TTS metnine genişlet
+    seslendirme = _genislet_konu(konu) if konu.strip() else ""
     t0 = time.time()
     seed = int(seed) if seed is not None and seed >= 0 else int(time.time() * 1000) % 1_000_000
     w, h = RES[cozunurluk]
@@ -390,9 +397,10 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                     cozunurluk = gr.Dropdown(list(RES), value="720p yatay (1280x720)", label="Boyut")
                     kalite = gr.Dropdown(KALITE, value=KALITE[0], label="Kalite")
                 saniye = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
-                with gr.Accordion("🗣️ Seslendirme ve konuşma (isteğe bağlı)", open=False):
-                    seslendirme = gr.Textbox(label="Türkçe seslendirme metni", lines=2,
-                                             placeholder="Boş bırakırsan video sessiz olur.")
+                with gr.Accordion("🗣️ Seslendirme (isteğe bağlı)", open=False):
+                    konu = gr.Textbox(label="Konuşma konusu / teması (kısa bir cümle yeter, sistem genişletir)",
+                                      lines=2,
+                                      placeholder="Örn: kekonun 1 gününü anlatan   |   Boş bırakırsan video sessiz olur.")
                     ref_ses = gr.Audio(label="Kendi sesin (5-10 sn temiz kayıt, isteğe bağlı: ses klonlanır)",
                                        type="filepath", sources=["upload", "microphone"])
                     ses_adi = gr.Dropdown([HAZIR_SES] + kayitli_sesler(), value=HAZIR_SES,
@@ -435,7 +443,7 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
         gal = gr.Gallery(value=gecmis, label="Son videolar (tıkla, oynat, indir)", columns=3, height="auto")
         yenile = gr.Button("🔄 Yenile")
 
-    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, seslendirme, ref_ses, ses_adi,
+    btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, konu, ref_ses, ses_adi,
                      exaggeration, ses_motoru, ses_stil, seed, adim],
               [video, indir, bilgi, gal])
     gelistir_btn.click(gelistir_ui, [prompt, cozunurluk], [prompt, gelistir_md], api_name="gelistir",

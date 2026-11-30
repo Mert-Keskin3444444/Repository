@@ -94,6 +94,15 @@ except Exception as _e:
     _GELISTIR_OK = False
 
 try:
+    from konu_genislet import genislet as _genislet_konu
+    _KONU_OK = True
+except Exception as _ke:
+    print(f"[server] konu_genislet yuklenemedi: {_ke}  (konu genisleme devre disi)")
+    _KONU_OK = False
+    def _genislet_konu(konu, **_):  # noqa: E302
+        return konu
+
+try:
     from qc_kapisi import run_qc as _run_qc
     _QC_OK = True
     print("[server] QC kapisi hazir")
@@ -369,8 +378,8 @@ video{width:100%;border-radius:8px;max-height:400px}
   <div class="sec-title">&#127908; Konuşma (isteğe bağlı)</div>
 
   <div class="row">
-    <label for="speech">Konuşma metni (boş bırakılırsa sessiz, maks 400 karakter)</label>
-    <textarea id="speech" style="min-height:60px" placeholder="Türkçe metin... (örn: Merhaba, bu bir deneme cümlesidir.) [maks 400 karakter]"></textarea>
+    <label for="topic">Konuşma konusu / teması (kısa bir cümle — sistem bunu seslendirme metnine genişletir)</label>
+    <textarea id="topic" style="min-height:60px" placeholder="Örn: kekonun 1 gününü anlatan   |   Boş bırakırsan video sessiz olur."></textarea>
   </div>
   <div class="row cols2">
     <div>
@@ -412,13 +421,13 @@ let _pollTimer=null;
 async function generate(){
   const prompt=document.getElementById('prompt').value.trim();
   if(!prompt){alert('Prompt giriniz');return;}
-  const speechEl=document.getElementById('speech');
-  const speechVal=speechEl.value.trim();
-  if(speechVal.length>400){alert('Konuşma metni 400 karakteri aşamaz');return;}
+  const topicEl=document.getElementById('topic');
+  const topicVal=topicEl.value.trim();
+  if(topicVal.length>400){alert('Konu metni 400 karakteri aşamaz');return;}
   const duration=parseInt(document.getElementById('duration').value);
   const resolution=document.getElementById('res').value;
   const enhance=document.getElementById('enhance').checked;
-  const speech=speechVal||null;
+  const topic=topicVal||null;
   const voice=document.getElementById('voice').value;
   const emotion=document.getElementById('emotion').value;
   const btn=document.getElementById('btn');
@@ -436,7 +445,7 @@ async function generate(){
   status.textContent='İş kuyruğa alınıyor...';
   try{
     const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)};
-    if(speech){body.speech=speech;body.voice=voice;body.emotion=emotion;}
+    if(topic){body.topic=topic;body.voice=voice;body.emotion=emotion;}
     const resp=await fetch('/jobs/generate',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
@@ -447,7 +456,7 @@ async function generate(){
     _jobId=data.job_id;
     pbar.style.display='block';
     let msg='Üretim başladı...';
-    if(speech) msg+=' (ses + dudak senkronu dahil)';
+    if(topic) msg+=' (ses + dudak senkronu dahil)';
     status.textContent=msg;
     _pollStatus(btn,status,result,enhancedEl,pbar,pfill);
   }catch(e){
@@ -1341,8 +1350,9 @@ class GenerateRequest(BaseModel):
     guidance:   float          = 1.0
     seed:       int            = 42
     enhance:    bool           = True
-    # Ses parametreleri (speech verilirse lipsync her zaman uygulanır)
-    speech:  Optional[str] = None    # konusturulacak metin (maks 400 karakter)
+    # Ses parametreleri (topic veya speech verilirse lipsync her zaman uygulanır)
+    topic:   Optional[str] = None    # kısa konu/tema → sistem genişletir (tercih edilen)
+    speech:  Optional[str] = None    # hazır seslendirme metni (geriye dönük uyumluluk)
     voice:   str           = "nötr"  # erkek | kadin | notr
     lang:    str           = "tr"
     emotion: str           = "nötr"  # notr | duygulu | sinirli | sakin | rahat
@@ -1368,8 +1378,13 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, "steps 1-100 arasinda olmali")
     if req.guidance < 0 or req.guidance > 30:
         raise HTTPException(400, "guidance 0-30 arasinda olmali")
+    if req.topic and len(req.topic.strip()) > 400:
+        raise HTTPException(400, "topic en fazla 400 karakter olabilir")
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
+    # topic verilmişse speech'e genişlet (validate anında değil, job başlarken yapılır)
+    if req.topic and req.topic.strip() and not req.speech:
+        req.speech = _genislet_konu(req.topic.strip())
     if req.lora_path is not None:
         lp = req.lora_path.strip()
         if not lp:
