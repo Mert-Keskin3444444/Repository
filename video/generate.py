@@ -95,6 +95,16 @@ QUALITY_LORAS = {
         "desc": "Wan2.2 gerçekçilik artırıcı (çift uzman) — 'Instareal' trigger, strength 0.8–1.0",
         "license": "Instara Fair Use License — kişisel/ticari ücretsiz, yeniden satış yasak",
     },
+    "vintage_sinematik": {
+        "repo": "artificialguybr/Vintage-Cinematic-Redmond-Wan22",
+        "file": "Vintage-Cinematic-Redmond-WAN22.safetensors",
+        "local": "Vintage-Cinematic-Redmond-WAN22.safetensors",
+        "scale": 0.85,
+        "trigger": "Vintage Cinematic Color",
+        "models": ["wan22"],
+        "desc": "Wan2.2 vintage sinematik renk gradyanı — 'Vintage Cinematic Color' trigger, strength 0.7–1.0",
+        "license": "Apache-2.0",
+    },
 }
 
 MODELS = {
@@ -273,10 +283,11 @@ def build_wan_pipe(model_key, args, dtype):
             transformer=load_transformer(model_key, "720p" if args.i2v_720p else "480p", args, dtype),
         )
     # Wan2.2 A14B: yüksek gürültü uzmanı (kompozisyon) + düşük gürültü uzmanı (detay)
+    sinir = getattr(args, "sinir_orani", 0.0) or BOUNDARY[model_key]
     experts = dict(
         transformer=load_transformer(model_key, "high", args, dtype),
         transformer_2=load_transformer(model_key, "low", args, dtype),
-        boundary_ratio=BOUNDARY[model_key],
+        boundary_ratio=sinir,
     )
     if model_key == "wan22-i2v":
         return WanImageToVideoPipeline(**common, **experts)
@@ -615,7 +626,7 @@ def main():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--kalite-lora", dest="kalite_lora", default="",
                    choices=list(QUALITY_LORAS.keys()),
-                   help="Topluluk kalite LoRA'sı: detay|realism|fusionx (Wan2.1) veya polyhedron|instareal (Wan2.2)")
+                   help="Topluluk kalite LoRA'sı: detay|realism|fusionx (Wan2.1) veya polyhedron|instareal|vintage_sinematik (Wan2.2)")
     p.add_argument("--kalite-scale", dest="kalite_scale", type=float, default=0.0,
                    help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0)")
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
@@ -643,6 +654,9 @@ def main():
     p.add_argument("--karo", default="oto", choices=["oto", "acik", "kapali"], help="VAE karolama (oto: yalnızca 720p'de)")
     p.add_argument("--degisken-cfg", dest="degisken_cfg", action="store_true",
                    help="Değişken CFG zamanlaması: ilk yarı yüksek CFG → ikinci yarı 1.0 (daha doğal hareket, 50 adım gerekir)")
+    p.add_argument("--sinir-orani", dest="sinir_orani", type=float, default=0.0,
+                   help="Wan2.2 MoE sınır oranı: yüksek/düşük gürültü uzmanı geçiş noktası (0 = varsayılan: T2V 0.875, I2V 0.9). "
+                        "Artırmak (ör. 0.95) daha fazla adımı düşük gürültü uzmanına verir → daha yumuşak hareket.")
     p.add_argument("--turbo", action="store_true",
                    help="Kalite kaybı olmayan/çok az olan hızlandırmalar: --yerlesim auto --sage --vae bf16")
     p.add_argument("--toplu", default="", help="Her satırı ayrı prompt olan metin dosyası; model bir kez yüklenir")
