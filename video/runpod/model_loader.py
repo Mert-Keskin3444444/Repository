@@ -196,11 +196,19 @@ def _load_i2v_model():
         pass
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
 
+    # Bellek optimizasyonu: dikkat dilimleme (attention slicing) peak VRAM'ı düşürür
+    try:
+        pipe.enable_attention_slicing(1)
+        print("[server] I2V: attention slicing etkinleştirildi")
+    except Exception:
+        pass
+
     state.PIPE         = pipe
     state.PIPE_IS_I2V  = True
     state.ACTIVE_MODEL = model_id
     print(f"[server] I2V pipeline hazır ({time.time()-t0:.0f} s)  model={model_id}")
-    _load_rife()
+    # I2V modunda RIFE yüklenmez: 44B VRAM yetersizliğini önler; video 24fps kalır
+    print("[server] I2V modu: RIFE atlanıyor (VRAM tasarrufu)")
 
 
 def load_model_tracked():
