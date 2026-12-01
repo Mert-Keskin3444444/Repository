@@ -76,15 +76,46 @@ async def lifespan(app: FastAPI):
     # Model arka planda yuklenir; sunucu hemen HTTP isteklerine acilir.
     # /health "loading" doner, model hazir olunca "ready" gecer.
     loop = asyncio.get_event_loop()
-    _model_fut = loop.run_in_executor(None, model_loader.load_model)
+    state._MODEL_LOADING = True  # executor baslamadan istekler "loading" gorsun
+    _model_fut = loop.run_in_executor(None, model_loader.load_model_tracked)
     state._background_tasks.add(_model_fut)
-    _model_fut.add_done_callback(state._background_tasks.discard)
+    # Hata load_model_tracked icinde kaydedilir; future'in istisnasini tuket
+    _model_fut.add_done_callback(lambda f: (state._background_tasks.discard(f), f.exception()))
     _cleanup_task = asyncio.create_task(jobs_module.cleanup_jobs_loop())
     state._background_tasks.add(_cleanup_task)
     _cleanup_task.add_done_callback(state._background_tasks.discard)
     yield
     gc.collect()
     torch.cuda.empty_cache()
+
+
+def _pipe_unavailable_503():
+    """PIPE yoksa nedenine gore 503 firlatir; reload hatasindan sonra arka planda
+    yeniden yuklemeyi tetikler (aksi halde sunucu kalici olarak 503'te kalir)."""
+    if state._MODEL_LOADING:
+        raise HTTPException(503, "Model yukleniyor, kisa sure sonra tekrar deneyin")
+    if state._PIPE_RELOAD_FAILED or state._LOAD_ERROR:
+        _trigger_background_reload()
+        raise HTTPException(503, "Model yeniden yukleniyor (onceki yukleme basarisiz), kisa sure sonra tekrar deneyin")
+    raise HTTPException(503, "Pipeline henuz hazir degil")
+
+
+def _trigger_background_reload():
+    t = state._RELOAD_TASK
+    if t is not None and not t.done():
+        return
+
+    async def _reload():
+        async with state._GPU_LOCK:
+            if state.PIPE is None and not state._MODEL_LOADING:
+                try:
+                    await workers._in_thread(model_loader.load_model_tracked)
+                except Exception:
+                    state._PIPE_RELOAD_FAILED = True
+
+    state._RELOAD_TASK = asyncio.create_task(_reload())
+    state._background_tasks.add(state._RELOAD_TASK)
+    state._RELOAD_TASK.add_done_callback(state._background_tasks.discard)
 
 
 app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
@@ -157,9 +188,10 @@ async def _run_tts_lipsync_pipeline(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with state._GPU_LOCK:
-        # Onceki reload hatasi varsa yeniden yukle
-        if state.PIPE is None:
-            await workers._in_thread(model_loader.load_model)
+        # Onceki reload hatasi varsa yeniden yukle (baslangic yuklemesi surerken
+        # ikinci bir load_model baslatma: iki model VRAM'e sigmaz)
+        if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:
+            await workers._in_thread(model_loader.load_model_tracked)
             state._PIPE_RELOAD_FAILED = False
         pipe_was_loaded = state.PIPE is not None
         if pipe_was_loaded:
@@ -493,7 +525,7 @@ async def jobs_generate(req: GenerateRequest):
     _validate_generate_request(req)
 
     if state.PIPE is None:
-        raise HTTPException(503, "Pipeline henuz hazir degil")
+        _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
         raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
@@ -537,7 +569,7 @@ async def generate(req: GenerateRequest):
     prompt_stripped = req.prompt.strip()
 
     if state.PIPE is None:
-        raise HTTPException(503, "Pipeline henuz hazir degil")
+        _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
         raise HTTPException(503, "Kuyruk dolu, kısa süre sonra tekrar deneyin")
@@ -734,7 +766,7 @@ async def generate_shorts(req: ShortsRequest):
         raise HTTPException(400, "guidance 0-30 arasinda olmali (0 = otomatik)")
 
     if state.PIPE is None:
-        raise HTTPException(503, "Pipeline henuz hazir degil")
+        _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
         raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
@@ -919,6 +951,9 @@ async def lipsync(
     if len(audio_content) > config.MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"Ses dosyasi boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
 
+    if state._MODEL_LOADING:
+        raise HTTPException(503, "Model yukleniyor; LatentSync ayni anda calisirsa VRAM yetmez, kisa sure sonra tekrar deneyin")
+
     # Kurulum kontrolleri yüklenen dosyalar diske YAZILMADAN önce
     lipsync_script = os.path.join(config.RUNPOD_DIR, "lipsync.sh")
     # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
@@ -949,9 +984,10 @@ async def lipsync(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with state._GPU_LOCK:
-        # Onceki reload hatasi varsa yeniden yukle
-        if state.PIPE is None:
-            await workers._in_thread(model_loader.load_model)
+        # Onceki reload hatasi varsa yeniden yukle (baslangic yuklemesi surerken
+        # ikinci bir load_model baslatma: iki model VRAM'e sigmaz)
+        if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:
+            await workers._in_thread(model_loader.load_model_tracked)
             state._PIPE_RELOAD_FAILED = False
         pipe_was_loaded = state.PIPE is not None
         if pipe_was_loaded:
@@ -999,6 +1035,8 @@ async def list_loras():
 async def health():
     if state._PIPE_RELOAD_FAILED:
         status = "reload_failed"
+    elif state.PIPE is None and state._LOAD_ERROR and not state._MODEL_LOADING:
+        status = "load_failed"
     elif state.PIPE is not None:
         status = "ready"
     else:
@@ -1014,6 +1052,7 @@ async def health():
         "queue_max":   config._QUEUE_MAX,
         "jobs":        jobs_module.jobs_count(),
         "qc_enabled":  _QC_OK,
+        "load_error":  state._LOAD_ERROR or None,
     }
 
 
