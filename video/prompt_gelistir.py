@@ -246,7 +246,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             isik,
             t["lens"],
             t["doku"],
-            g["ortak_son"],
+            t.get("son", g["ortak_son"]),
         ]
         if dikey:
             parcalar.insert(3, g["dikey_kadraj"])
