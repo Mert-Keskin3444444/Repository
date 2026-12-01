@@ -454,6 +454,68 @@ yuzrestore --video cikti.mp4 --guc 0.7        # kimlik koruma önceliği
 
 ---
 
+## 19. Seedance Yakınlaşma — 2. Tur Araştırma Bulguları (Aralık 2026)
+
+### 19a. Yeni Wan2.2 LoRA: Vintage Cinematic Redmond
+
+**Kaynak:** `artificialguybr/Vintage-Cinematic-Redmond-Wan22` (HuggingFace, Apache-2.0)
+
+**Dosya:** `Vintage-Cinematic-Redmond-WAN22.safetensors` (~100 MB, tek dosya, safetensors)
+
+**Kullanım:**
+```bash
+python generate.py --model wan22 --prompt "Vintage Cinematic Color, a woman walks down a rain-soaked street" \
+  --kalite-lora vintage_sinematik --kalite-scale 0.85 --yavas
+```
+
+**Ne yapar:** Film lut benzeri renk gradyanları, sinematik tungsten/analogue renk doyumu, 70-90'lar film estetiği. Seedance'ın soğuk-sıcak renk karşıtlığını taklit etmek için güçlü bir başlangıç noktası.
+
+**Triggerları:** `Vintage Cinematic Color` prompt'ta olmak zorunda. Scale 0.7–1.0 arası dene; 0.85 genellikle iyi.
+
+---
+
+### 19b. MoE Sınır Oranı (--sinir-orani)
+
+**Parametresi:** `--sinir-orani 0.875` (varsayılan T2V), `--sinir-orani 0.9` (varsayılan I2V)
+
+**Teknik altyapı:** Wan2.2 A14B MoE mimarisinde `boundary_ratio` parametresi, denoising adımlarını iki uzmana böler:
+- `0..boundary_ratio` adımları → `transformer` (yüksek gürültü uzmanı): kompozisyon, genel şekil
+- `boundary_ratio..1.0` adımları → `transformer_2` (düşük gürültü uzmanı): detay, doku, gerçekçilik
+
+**Ne zaman değiştirirsin:**
+- `0.95`: Daha fazla adım düşük gürültü uzmanına → artırılmış detay/gerçekçilik, daha yavaş sonuç
+- `0.80`: Daha fazla adım yüksek gürültü uzmanına → güçlü kompozisyon, daha az ince detay
+- `0.875` (varsayılan): Resmi T2V optimumu — genellikle iyi başlangıç noktası
+
+**Kullanım:**
+```bash
+python generate.py --model wan22 --sinir-orani 0.95 --yavas --prompt "..."
+```
+
+**Kombinasyon:** `--sinir-orani 0.95 --degisken-cfg` → low-noise uzmanı hem daha fazla adım alır hem de CFG=1.0 ile çalışır → maksimum doğal hareket + detay dengesi.
+
+---
+
+### 19c. Araştırma Bulgusu: wangkanai FP8 LoRAs
+
+**Kaynak:** `wangkanai/wan22-fp8-t2v-loras` — realism boost + face naturalizer
+
+**Durum:** FP8 format. Bizim pipeline'ımız FP16/BF16 kullanıyor. FP8 LoRA direkt yüklenemez; önce BF16'ya dönüştürmek gerekir. Şu an **eklenmedi** — gerekli dönüşüm scripti olmadan eklemek hatalı sonuç verebilir.
+
+**Gelecek adım (isteğe bağlı):** `runpod/bf16_donustur.py` tarzı bir `fp8_to_bf16_lora.py` scripti yazılırsa bu LoRA kullanılabilir.
+
+---
+
+### 19d. Araştırma Bulgusu: Kinestasis / Banostasis Concept LoRA
+
+**Kaynak:** CivitAI #1926758 — trigger `"banostasis concept"`, ~292 MB safetensors, Apache 2.0
+
+**Ne yapar:** Stationary shot ve kinetik absürd sahneler için optimize. Ani kamera hareketi ya da parazit olmadan nesne hareketi.
+
+**Durum:** Şu an eklenmedi — ana karakterlerin tutarlı hareket kalitesine odaklanıyoruz; bu özel bir niş kullanım. İleride `--kalite-lora kinestasis` olarak eklenebilir.
+
+---
+
 ## Referanslar
 
 Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
