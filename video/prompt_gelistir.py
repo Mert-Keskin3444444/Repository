@@ -125,7 +125,9 @@ def sozluk_cevir(metin):
     Wan'ın metin kodlayıcısı (umT5) çok dilli olduğu için yine de anlam taşır."""
     sozluk = kutuphane()["gelistirici"]["sozluk"]
     # Türkçe-özel harf içeren anahtarların ASCII kopyalarını ekle (yazım toleransı)
-    sozluk_ekstra = {tr_normalize(k): v for k, v in sozluk.items() if tr_normalize(k) != k}
+    # Yalnızca sosyük'te karşılığı olmayan normalized varyantları ekle (çam/cam çakışmasını önler)
+    sozluk_ekstra = {tr_normalize(k): v for k, v in sozluk.items()
+                     if tr_normalize(k) != k and tr_normalize(k) not in sozluk}
     sozluk_tam = {**sozluk_ekstra, **sozluk}  # orijinal anahtarlar öncelikli
 
     desen = re.compile(r"(?<!\w)(" + "|".join(re.escape(k) for k in sorted(sozluk_tam, key=len, reverse=True)) + r")(?!\w)")
@@ -145,10 +147,14 @@ def sozluk_cevir(metin):
     sifatfiil = [i for i, k in enumerate(w[:-1]) if re.search(r"(y?[ae]n)$", k) and len(k) > 3]
     if sifatfiil:
         i = j = sifatfiil[-1]
-        if i > 0 and f"{w[i - 1]} {w[i]}" in sozluk:  # "dans eden", "dumanı tüten" gibi iki kelimelik
+        if i > 0 and f"{w[i - 1]} {w[i]}" in sozluk_tam:  # "dans eden", "dumanı tüten" gibi iki kelimelik
             j = i - 1
-        bas = kelimeler(w[i + 1:])
-        sonuc = f"{'an' if bas[:1] in 'aeiou' else 'a'} {bas} {kelimeler(w[j:i + 1])} {kelimeler(w[:j])}"
+        fiil_kismi = kelimeler(w[j:i + 1])
+        if fiil_kismi == " ".join(w[j:i + 1]):  # fiil çevrilemediyse yeniden sıralama atlanır
+            sonuc = kelimeler(w)
+        else:
+            bas = kelimeler(w[i + 1:])
+            sonuc = f"{'an' if bas[:1] in 'aeiou' else 'a'} {bas} {fiil_kismi} {kelimeler(w[:j])}"
     else:
         sonuc = kelimeler(w)
     sonuc = re.sub(r"(\s*,)+", ",", re.sub(r"\s{2,}", " ", sonuc)).strip(" ,")
