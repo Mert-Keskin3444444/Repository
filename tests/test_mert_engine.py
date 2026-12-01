@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 def test_import():
     from mert_engine import MertEngine, MertConfig, VERSION
-    assert VERSION == "1.0.0"
+    assert VERSION == "1.1.0"
 
 
 def test_config_defaults():

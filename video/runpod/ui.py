@@ -256,7 +256,6 @@ video{width:100%;display:block;border-radius:0}
         <span class="logo-version">v1.1</span>
       </div>
     </div>
-    <div class="subtitle">AI Video Üretici — Wan2.1 T2V</div>
   </div>
 
   <!-- Main card -->
