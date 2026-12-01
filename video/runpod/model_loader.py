@@ -12,7 +12,12 @@ import state
 
 
 # --- Import pre-warm: runs in background so heavy imports are cached
-#     when load_model() starts, shaving ~15-20s off model load time. ---
+#     when load_model() starts, shaving ~15-20s off model load time.
+#     _prewarm_done serializes the background import with load_model's
+#     own import to avoid a concurrent-import race (ImportError). ---
+_prewarm_done = threading.Event()
+
+
 def _prewarm_imports():
     try:
         from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline  # noqa: F401
@@ -20,6 +25,9 @@ def _prewarm_imports():
         from transformers import T5EncoderModel  # noqa: F401
     except Exception:
         pass
+    finally:
+        _prewarm_done.set()
+
 
 threading.Thread(target=_prewarm_imports, daemon=True).start()
 
@@ -189,6 +197,11 @@ def load_model_tracked():
 
 def load_model():
     os.environ["HF_HOME"] = config.HF_HOME
+
+    # import kilit yarisini onle: prewarm bitmeden import etme
+    if not _prewarm_done.wait(timeout=30):
+        print("[server] UYARI: prewarm 30s icinde bitmedi, yuklemeye devam ediliyor")
+
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
     major = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
