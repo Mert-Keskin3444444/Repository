@@ -94,6 +94,16 @@ QUALITY_LORAS = {
         "desc": "Wan2.2 gerçekçilik artırıcı (çift uzman) — 'Instareal' trigger, strength 0.8–1.0",
         "license": "Instara Fair Use License — kişisel/ticari ücretsiz, yeniden satış yasak",
     },
+    "vintage_sinematik": {
+        "repo": "artificialguybr/Vintage-Cinematic-Redmond-Wan22",
+        "file": "Vintage-Cinematic-Redmond-WAN22.safetensors",
+        "local": "Vintage-Cinematic-Redmond-WAN22.safetensors",
+        "scale": 0.85,
+        "trigger": "Vintage Cinematic Color",
+        "models": ["wan22-14b"],
+        "desc": "Wan2.2 vintage sinematik renk gradyanı — 'Vintage Cinematic Color' trigger, strength 0.7–1.0",
+        "license": "Apache-2.0",
+    },
 }
 
 MODELS = {
@@ -373,6 +383,13 @@ def run_wan(model_key, args):
     # Yalnızca kullanıcı açıkça --guidance belirtmemişse uygulanır; açık değer her zaman korunur.
     if not _guidance_explicit and is22 and not fast:
         cfg = 4.5
+    sinir = getattr(args, "sinir_orani", 0.0)
+    if is22 and sinir:
+        try:
+            pipe.register_to_config(boundary_ratio=sinir)
+            print(f"[i] Sınır oranı: {sinir:.3f} (varsayılan: 0.875)")
+        except Exception as e:
+            print(f"[!] Sınır oranı ayarlanamadı ({e}), varsayılan kullanılıyor.")
 
     if getattr(args, "degisken_cfg", False) and not fast:
         if is22:
@@ -449,13 +466,16 @@ def main():
     p.add_argument("--lora-scale", dest="lora_scale", type=float, default=1.0, help="LoRA ağırlık katsayısı (0.0-1.0, varsayılan: 1.0)")
     p.add_argument("--kalite-lora", dest="kalite_lora", default="",
                    choices=list(QUALITY_LORAS.keys()),
-                   help="Kalite LoRA: detay|realism|fusionx (Wan2.1) veya polyhedron|instareal (Wan2.2)")
+                   help="Kalite LoRA: detay|realism|fusionx (Wan2.1) veya polyhedron|instareal|vintage_sinematik (Wan2.2)")
     p.add_argument("--kalite-scale", dest="kalite_scale", type=float, default=0.0,
-                   help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0, polyhedron≈0.8, instareal≈0.9)")
+                   help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0, polyhedron≈0.8, instareal≈0.9, vintage_sinematik≈0.85)")
     p.add_argument("--degisken-cfg", dest="degisken_cfg", action="store_true",
                    help="Değişken CFG zamanlaması: ilk yarı yüksek CFG → ikinci yarı 1.0 (daha doğal hareket)")
     p.add_argument("--cfg2", type=float, default=0.0,
                    help="Wan2.2 ikinci transformer (düşük gürültü) CFG ölçeği (0 = 1.0 varsayılan)")
+    p.add_argument("--sinir-orani", dest="sinir_orani", type=float, default=0.0,
+                   help="Wan2.2 MoE sınır oranı: yüksek/düşük gürültü uzmanı geçiş noktası (0 = varsayılan: 0.875). "
+                        "Artırmak (ör. 0.95) daha fazla adımı düşük gürültü uzmanına verir → daha yumuşak hareket.")
     p.add_argument("--renk-duzelt", dest="renk_duzelt", action="store_true",
                    help="Son videoya Seedance benzeri sinematik renk düzeltmesi uygula")
     p.add_argument("--renk-guc", dest="renk_guc", default="orta",
