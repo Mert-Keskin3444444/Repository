@@ -86,7 +86,9 @@ def _save_snap_bg(pipe, model_id: str, lora_path):
             print(f"[server] Snapshot kaydedildi: {os.path.getsize(sf)/1e9:.1f}GB, {time.time()-t0:.0f}s")
         except Exception as e:
             print(f"[server] Snapshot kayıt hatası: {e}")
-    threading.Thread(target=_worker, daemon=True).start()
+    t = threading.Thread(target=_worker, daemon=True)
+    state._SNAP_THREAD = t
+    t.start()
 
 
 def _load_transformer_snap(model_id: str, dtype, _lfo):
@@ -155,6 +157,22 @@ def _load_rife():
         print(f"[server] RIFE 4.26 yuklendi (in-process, autocast={'fp16' if half else 'off'})")
     except Exception as e:
         print(f"[server] RIFE yuklenemedi — subprocess fallback: {e}")
+
+
+def load_model_tracked():
+    """load_model'i durum bayraklariyla calistirir; hata /health'te gorunur.
+    Arka plan baslangic yuklemesi ve reload'lar bunu kullanir."""
+    state._MODEL_LOADING = True
+    try:
+        load_model()
+        state._LOAD_ERROR = ""
+        state._PIPE_RELOAD_FAILED = False
+    except Exception as exc:
+        state._LOAD_ERROR = f"{type(exc).__name__}: {exc}"[:300]
+        print(f"[server] HATA: model yuklenemedi: {state._LOAD_ERROR}")
+        raise
+    finally:
+        state._MODEL_LOADING = False
 
 
 def load_model():
