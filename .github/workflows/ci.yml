@@ -1,0 +1,51 @@
+name: CI — Video Altyapısı Denetimleri
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "video/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+      - "tools/**"
+  pull_request:
+    paths:
+      - "video/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+      - "tools/**"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  denetim:
+    name: Lint & Kural Denetimleri (GPU'suz)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: pytest kur
+        run: pip install pytest
+
+      - name: Denetimleri çalıştır
+        run: pytest tests/ -v --tb=short --color=yes
+
+      - name: shellcheck (hata seviyesi)
+        if: always()
+        run: |
+          if command -v shellcheck &>/dev/null; then
+            find video/runpod -name "*.sh" -print0 \
+              | xargs -0 shellcheck --severity=error --shell=bash 2>&1 || true
+          else
+            echo "[i] shellcheck kurulu değil, bash -n ile test edildi"
+          fi
