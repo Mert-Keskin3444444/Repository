@@ -189,17 +189,19 @@ def _load_i2v_model():
     t0 = time.time()
     vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32, **_lfo)
     pipe = WanImageToVideoPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype, **_lfo)
-    pipe.to("cuda")
+    # CPU offload: her modül GPU'ya sadece kullanılırken taşınır → peak VRAM ~6 GB'a düşer
+    # pipe.to("cuda") YOK — enable_model_cpu_offload() kendi halleder
+    pipe.enable_model_cpu_offload()
     try:
         pipe.vae.enable_tiling()
+        pipe.vae.enable_slicing()
     except Exception:
         pass
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
 
-    # Bellek optimizasyonu: dikkat dilimleme (attention slicing) peak VRAM'ı düşürür
     try:
         pipe.enable_attention_slicing(1)
-        print("[server] I2V: attention slicing etkinleştirildi")
+        print("[server] I2V: attention_slicing etkinleştirildi")
     except Exception:
         pass
 
