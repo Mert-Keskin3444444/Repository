@@ -206,7 +206,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     ezilen = set()
     for istek in g["kamera_istekleri"]:  # kullanıcının açıkça istediği kamera/çekim varsayılanı ezer (ilk eşleşen)
         if herhangi(tr, istek["anahtar"]):
-            for k in ("cekim", "kamera", "hareket"):
+            for k in ("cekim", "kamera", "hareket", "lens", "doku"):
                 if k in istek and k not in ezilen:
                     t[k] = istek[k]
                     ezilen.add(k)
