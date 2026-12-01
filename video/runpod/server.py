@@ -51,6 +51,8 @@ from pydantic import BaseModel
 
 MODEL_14B_ID = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
 MODEL_1B3_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+# USE_I2V=1 ortam değişkeni ile başlatılınca yüklenir; reference_image_b64 ile karakter tutarlılığı
+MODEL_I2V_ID = "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers"
 LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"
 OUTPUT_DIR   = "/root/outputs"
@@ -122,6 +124,7 @@ WAN_NEGATIVE = (
 )
 
 PIPE         = None
+PIPE_IS_I2V  = False   # USE_I2V=1 ile başlatılınca True; reference_image_b64 ile karakter tutarlılığı
 USING_LORA   = False
 ACTIVE_MODEL = None
 _GPU_LOCK: asyncio.Lock = None
@@ -184,9 +187,57 @@ def _load_rife():
         print(f"[server] RIFE yuklenemedi — subprocess fallback: {e}")
 
 
+def _i2v_size(image: "Image.Image", resolution: str, mod: int = 16):
+    """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı ve çözünürlüğe uygun."""
+    w, h = image.size
+    max_px = 720 * 1280 if resolution == "720p" else 480 * 832
+    scale = (max_px / (w * h)) ** 0.5
+    nw = max(mod, round(w * scale / mod) * mod)
+    nh = max(mod, round(h * scale / mod) * mod)
+    return nw, nh
+
+
+def _load_i2v_model():
+    """USE_I2V=1 ile başlatılınca çağrılır. WanImageToVideoPipeline yükler."""
+    global PIPE, PIPE_IS_I2V, USING_LORA, ACTIVE_MODEL
+    from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanImageToVideoPipeline
+    from transformers import CLIPImageProcessor, CLIPVisionModel
+
+    model_id = MODEL_I2V_ID
+    major = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
+    dtype = torch.bfloat16 if major >= 8 else torch.float16
+    vram  = torch.cuda.get_device_properties(0).total_memory / 1024**3
+    print(f"[server] I2V modu — GPU: {torch.cuda.get_device_name(0)}  VRAM: {vram:.0f} GB  dtype: {dtype}")
+    print(f"[server] {model_id} yükleniyor (I2V) ...")
+
+    _lfo = {"local_files_only": True} if _hf_model_cached(model_id) else {}
+    t0 = time.time()
+    vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32, **_lfo)
+    pipe = WanImageToVideoPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype, **_lfo)
+    pipe.to("cuda")
+    try:
+        pipe.vae.enable_tiling()
+    except Exception:
+        pass
+    pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
+
+    PIPE         = pipe
+    PIPE_IS_I2V  = True
+    ACTIVE_MODEL = model_id
+    print(f"[server] I2V pipeline hazır ({time.time()-t0:.0f} s)  model={model_id}")
+    _load_rife()
+
+
 def load_model():
-    global PIPE, USING_LORA, ACTIVE_MODEL
+    global PIPE, PIPE_IS_I2V, USING_LORA, ACTIVE_MODEL
     os.environ["HF_HOME"] = HF_HOME
+
+    use_i2v = os.environ.get("USE_I2V", "").strip() not in ("", "0", "false", "False")
+
+    if use_i2v:
+        _load_i2v_model()
+        return
+
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
     major = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
@@ -647,6 +698,7 @@ def _generate_clips_worker(
     job=None,  # async is ilerleme bildirimi icin; sync /generate None gecer
     lora_path: str = None,
     lora_scale: float = 1.0,
+    reference_image_b64: str = None,  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
@@ -667,13 +719,24 @@ def _generate_clips_worker(
         except Exception as _le:
             print(f"[generate] Özel LoRA yüklenemedi, standart devam: {_le}")
 
+    # Karakter tutarlılığı: I2V modu için referans görsel hazırla
+    _ref_image = None
+    if reference_image_b64 and PIPE_IS_I2V:
+        import base64, io
+        raw = base64.b64decode(reference_image_b64)
+        _ref_image = Image.open(io.BytesIO(raw)).convert("RGB")
+        rw, rh = _i2v_size(_ref_image, "480p")
+        _ref_image = _ref_image.resize((rw, rh))
+        width, height = rw, rh
+        print(f"[generate] I2V karakter görseli: {rw}×{rh}")
+
     try:
         for clip_idx in range(n_clips):
             if job is not None:
                 job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
-            result = PIPE(
+            pipe_kwargs = dict(
                 prompt=final_prompt,
                 negative_prompt=negative,
                 height=height, width=width,
@@ -682,6 +745,9 @@ def _generate_clips_worker(
                 guidance_scale=guidance,
                 generator=gen,
             )
+            if _ref_image is not None:
+                pipe_kwargs["image"] = _ref_image
+            result = PIPE(**pipe_kwargs)
             frames_data = result.frames[0]
             del result
             gc.collect()
@@ -1250,6 +1316,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 req.steps, req.guidance, req.seed, ts, uid, job,
                 req.lora_path, req.lora_scale,
+                req.reference_image_b64,
             )
 
         job["stage"]    = "klip birlestiriliyor"
@@ -1357,6 +1424,9 @@ class GenerateRequest(BaseModel):
     # LoRA parametreleri (isteğe bağlı; sadece Wan modelleri destekler)
     lora_path:  Optional[str] = None   # /workspace/loras/... gibi tam dosya yolu
     lora_scale: float         = 1.0    # LoRA ağırlık katsayısı (0.0-1.0)
+    # Karakter tutarlılığı: sunucu USE_I2V=1 ile başlatıldıysa geçerli
+    # Base64 kodlanmış PNG/JPEG karakter görseli; her klibin ilk karesi bu görsel olur
+    reference_image_b64: Optional[str] = None
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -1401,6 +1471,18 @@ def _validate_generate_request(req: GenerateRequest):
         req.lora_path = full_path  # normalize edilmiş tam yolu kullan
         if req.lora_scale < 0.0 or req.lora_scale > 2.0:
             raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
+    if req.reference_image_b64 is not None:
+        if not PIPE_IS_I2V:
+            raise HTTPException(
+                422,
+                "reference_image_b64 yalnızca sunucu USE_I2V=1 ile başlatıldığında desteklenir. "
+                "Şu an T2V modu aktif."
+            )
+        import base64
+        try:
+            base64.b64decode(req.reference_image_b64, validate=True)
+        except Exception:
+            raise HTTPException(400, "reference_image_b64 geçerli bir base64 verisi değil")
 
 
 @app.post("/jobs/generate")
@@ -1555,6 +1637,7 @@ async def generate(req: GenerateRequest):
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 steps, guidance, req.seed, ts, uid, None,
                 req.lora_path, req.lora_scale,
+                req.reference_image_b64,
             )
 
         try:
