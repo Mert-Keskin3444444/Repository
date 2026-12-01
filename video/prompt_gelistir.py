@@ -24,6 +24,13 @@ import json
 import os
 import re
 
+# Türkçe karakter normalizasyon — yazım toleransı için (ç→c, ğ→g, ı→i, ö→o, ş→s, ü→u)
+_TR_ASCII_MAP = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosucgiosu")
+
+
+def tr_normalize(metin: str) -> str:
+    return metin.translate(_TR_ASCII_MAP)
+
 KUTUPHANE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "promptlar", "kutuphane.json")
 CEVIRI_MODELI = os.environ.get("GELISTIR_CEVIRI", "Helsinki-NLP/opus-mt-tr-en")
 LLM_MODELI = os.environ.get("GELISTIR_LLM", "Qwen/Qwen2.5-1.5B-Instruct")
@@ -117,11 +124,14 @@ def sozluk_cevir(metin):
     """Kaba kelime kelime çeviri (en uzun eşleşme önce). Tanınmayan kelimeler olduğu gibi kalır:
     Wan'ın metin kodlayıcısı (umT5) çok dilli olduğu için yine de anlam taşır."""
     sozluk = kutuphane()["gelistirici"]["sozluk"]
+    # Türkçe-özel harf içeren anahtarların ASCII kopyalarını ekle (yazım toleransı)
+    sozluk_ekstra = {tr_normalize(k): v for k, v in sozluk.items() if tr_normalize(k) != k}
+    sozluk_tam = {**sozluk_ekstra, **sozluk}  # orijinal anahtarlar öncelikli
 
-    desen = re.compile(r"(?<!\w)(" + "|".join(re.escape(k) for k in sorted(sozluk, key=len, reverse=True)) + r")(?!\w)")
+    desen = re.compile(r"(?<!\w)(" + "|".join(re.escape(k) for k in sorted(sozluk_tam, key=len, reverse=True)) + r")(?!\w)")
 
     def kelimeler(parca):  # tek geçişte değiştir: çevrilen İngilizce kelime yeniden çevrilmesin ("at")
-        return desen.sub(lambda m: sozluk[m.group(1)], " ".join(parca))
+        return desen.sub(lambda m: sozluk_tam[m.group(1)], " ".join(parca))
 
     t = kucuk(metin)
     # kamera istekleri kurallarla ayrıca yazılıyor: "havadan çekim", "yakın çekim" gibi ifadeleri özneden çıkar
@@ -154,6 +164,11 @@ def sozluk_cevir(metin):
 def tur_bul(tr_kucuk):
     for ad, t in kutuphane()["gelistirici"]["turler"].items():
         if t["anahtar"] and herhangi(tr_kucuk, t["anahtar"]):
+            return ad
+    # Fuzzy fallback: normalize both input and keywords for typo tolerance
+    tr_norm = tr_normalize(tr_kucuk)
+    for ad, t in kutuphane()["gelistirici"]["turler"].items():
+        if t["anahtar"] and any(eslesir(tr_norm, tr_normalize(a)) for a in t["anahtar"]):
             return ad
     return "genel"
 
