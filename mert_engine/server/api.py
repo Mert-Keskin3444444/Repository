@@ -70,8 +70,6 @@ video{{width:100%;border-radius:8px}}
     <div class="row"><label>Seed</label>
       <input type="number" id="seed" value="-1"></div>
   </div>
-  <div class="row"><label>Türkçe Seslendirme (opsiyonel)</label>
-    <textarea id="tts" placeholder="Boş bırakılabilir" rows="2"></textarea></div>
   <button id="btn" onclick="generate()">Video Üret</button>
   <div id="status"></div>
   <div id="result"><video id="vid" controls></video><div class="meta" id="meta"></div></div>
@@ -88,8 +86,7 @@ async function generate(){{
     const r=await fetch('/generate',{{method:'POST',headers:{{'Content-Type':'application/json'}},
       body:JSON.stringify({{prompt,resolution:document.getElementById('res').value,
         duration_sec:parseFloat(document.getElementById('dur').value),
-        seed:parseInt(document.getElementById('seed').value),
-        tts_text:document.getElementById('tts').value}})}});
+        seed:parseInt(document.getElementById('seed').value)}})}});
     if(!r.ok){{const e=await r.json();throw new Error(e.detail);}}
     const d=await r.json();
     document.getElementById('vid').src='/video/'+d.filename;
@@ -114,8 +111,8 @@ class GenRequest(BaseModel):
     seed: int = 42
     fast_mode: bool = True
     interpolate: bool = True
-    tts_text: str = ""
     color_profile: str = "cinematic"
+    # single-prompt: speech + SFX are auto-extracted, no separate field
 
 
 class GenResponse(BaseModel):
@@ -138,8 +135,8 @@ async def generate_video(req: GenRequest):
         seed=seed,
         fast_mode=req.fast_mode,
         interpolate=req.interpolate,
-        tts_text=req.tts_text,
         color_profile=req.color_profile,
+        sfx_enabled=True,
     )
     _ENGINE.config = cfg
     result = _ENGINE.run()

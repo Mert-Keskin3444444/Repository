@@ -26,10 +26,14 @@ class MertConfig:
     upscale_hd60: bool = False    # Real-ESRGAN 1080p + 60 fps (slow)
 
     # --- Audio ---
-    tts_text: str = ""            # Turkish text to synthesize
+    # Single-prompt mode: speech + SFX are auto-extracted from `prompt`.
+    # Set tts_text manually only if you want to override the extracted speech.
+    tts_text: str = ""
     tts_lang: str = "tr"
-    tts_ref_audio: Optional[str] = None   # voice clone reference
-    lipsync: bool = False         # apply LatentSync after TTS
+    tts_ref_audio: Optional[str] = None
+    lipsync: bool = False
+    sfx_enabled: bool = True       # auto-detect and mix sound effects
+    sfx_duration: float = 3.0      # seconds per SFX sample
 
     # --- Quality Gate ---
     qc_enabled: bool = True

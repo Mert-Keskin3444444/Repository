@@ -55,3 +55,34 @@ def test_version_constants():
     from mert_engine.version import VERSION, ENGINE_NAME, BRAND
     assert ENGINE_NAME == "Mert"
     assert "Mert" in BRAND
+
+
+def test_prompt_parser_sfx():
+    from mert_engine.prompt.parser import parse
+    result = parse("köpek havlıyor ve fırtına çıkıyor, dramatik sahne")
+    assert "dog_bark" in result.sfx_triggers
+    assert "storm" in result.sfx_triggers
+    assert result.visual_prompt  # something left as visual
+
+
+def test_prompt_parser_speech():
+    from mert_engine.prompt.parser import parse
+    result = parse('adam "Merhaba dünya" diyor ve uçak geçiyor')
+    assert "Merhaba dünya" in result.speech_text
+    assert "airplane" in result.sfx_triggers
+
+
+def test_sfx_catalog_coverage():
+    from mert_engine.audio.sfx import SFX_CATALOG
+    from mert_engine.prompt.parser import SFX_KEYWORDS
+    # Every canonical name from keywords must exist in catalog
+    for canon in SFX_KEYWORDS.values():
+        assert canon in SFX_CATALOG, f"'{canon}' missing from SFX_CATALOG"
+
+
+def test_prompt_parser_english():
+    from mert_engine.prompt.parser import parse
+    result = parse("wolf howling in the forest, rain falling, thunder")
+    assert "wolf_howl" in result.sfx_triggers
+    assert "forest_ambience" in result.sfx_triggers
+    assert "thunder" in result.sfx_triggers

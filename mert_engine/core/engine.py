@@ -45,8 +45,13 @@ class MertEngine:
         t0 = time.time()
         os.makedirs(cfg.output_dir, exist_ok=True)
 
-        # 1. Prompt enrichment
-        prompt_en = self._enrich_prompt(cfg.prompt)
+        # 0. Parse single prompt → visual / speech / SFX
+        parsed = self._parse_prompt(cfg.prompt)
+        speech_text = cfg.tts_text.strip() or parsed.speech_text
+        sfx_triggers = parsed.sfx_triggers if cfg.sfx_enabled else []
+
+        # 1. Prompt enrichment (visual part only)
+        prompt_en = self._enrich_prompt(parsed.visual_prompt)
 
         # 2. Video generation
         video_path, model_used, seed = self._generate(prompt_en)
@@ -63,16 +68,20 @@ class MertEngine:
         if cfg.color_profile != "none":
             video_path = self._color_grade(video_path)
 
-        # 6. TTS + lip sync
+        # 6. TTS synthesis
         tts_path = None
-        if cfg.tts_text.strip():
-            tts_path = self._tts(cfg.tts_text)
+        if speech_text:
+            tts_path = self._tts(speech_text)
             if cfg.lipsync and tts_path:
                 video_path = self._lipsync(video_path, tts_path)
-            else:
-                video_path = self._mux_audio(video_path, tts_path)
 
-        # 7. Quality gate
+        # 7. SFX generation + mix (lossless pipeline)
+        if sfx_triggers:
+            video_path = self._mix_sfx(video_path, sfx_triggers, tts_path if not cfg.lipsync else None)
+        elif tts_path and not cfg.lipsync:
+            video_path = self._mux_audio(video_path, tts_path)
+
+        # 8. Quality gate
         qc_passed, qc_metrics = self._qc(video_path)
 
         elapsed = time.time() - t0
@@ -88,6 +97,15 @@ class MertEngine:
         )
 
     # ------------------------------------------------------------------  stages
+
+    def _parse_prompt(self, prompt: str):
+        try:
+            from mert_engine.prompt.parser import parse
+            return parse(prompt)
+        except Exception as e:
+            print(f"[{BRAND}] Prompt parse skipped: {e}")
+            from mert_engine.prompt.parser import ParsedPrompt
+            return ParsedPrompt(visual_prompt=prompt, speech_text="", sfx_triggers=[], raw=prompt)
 
     def _enrich_prompt(self, prompt: str) -> str:
         if not self.config.auto_enrich or not prompt.strip():
@@ -143,6 +161,15 @@ class MertEngine:
             print(f"[{BRAND}] LipSync skipped: {e}")
             return video_path
 
+    def _mix_sfx(self, video_path: str, triggers: list, tts_path=None) -> str:
+        try:
+            from mert_engine.audio.sfx import generate_sfx, mix_sfx_into_video
+            sfx_paths = generate_sfx(triggers, self.config.sfx_duration)
+            return mix_sfx_into_video(video_path, sfx_paths, tts_path)
+        except Exception as e:
+            print(f"[{BRAND}] SFX mix skipped: {e}")
+            return video_path
+
     def _mux_audio(self, video_path: str, audio_path: str) -> str:
         import subprocess, os
         out = os.path.splitext(video_path)[0] + "_sesli.mp4"
@@ -150,7 +177,7 @@ class MertEngine:
             subprocess.run(
                 ["ffmpeg", "-y", "-loglevel", "error",
                  "-i", video_path, "-i", audio_path,
-                 "-c:v", "copy", "-c:a", "aac", out],
+                 "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", out],
                 check=True,
             )
             return out
