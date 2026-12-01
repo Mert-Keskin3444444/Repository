@@ -17,8 +17,8 @@ p.add_argument("--renk-duzelt", dest="renk_duzelt", action="store_true",
 p.add_argument("--no-renk", dest="no_renk", action="store_true",
                help="Renk düzeltmeyi kapat (--renk-duzelt ile çelişirse bu kazanır)")
 p.add_argument("--renk-guc", dest="renk_guc", default="orta",
-               choices=["hafif", "orta", "güçlü"],
-               help="Renk düzeltme gücü (varsayılan: orta)")
+               choices=["hafif", "orta", "güçlü", "seedance"],
+               help="Renk düzeltme profili (varsayılan: orta; seedance=teal-orange gradyan)")
 a = p.parse_args()
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
 out = a.out or os.path.splitext(a.video)[0] + "_1080p60.mp4"
