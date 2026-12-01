@@ -171,7 +171,13 @@ def load_model():
         model_id  = config.MODEL_1B3_ID
         lora_path = config.LORA_1B3 if os.path.exists(config.LORA_1B3) else None
         print("[server] 1.3B modeli bulundu -- hizli mod")
-    elif _hf_model_cached(config.MODEL_22B_ID):
+    elif (os.environ.get("WAN_SERVER_MODEL", "").lower() == "wan22"
+          and _hf_model_cached(config.MODEL_22B_ID) and vram >= 70):
+        # Yalnızca açıkça istenirse (WAN_SERVER_MODEL=wan22) ve VRAM yeterliyse.
+        # Neden opt-in: generate.py --model wan22-14b aynı HF_HOME'a indirdiği için
+        # cache'de bulunması "sunucu bunu kullanmalı" demek değildir. A14B iki
+        # transformer (~56 GB bf16) + T5 ile 48 GB kartlara sığmaz; LightX2V LoRA'sı
+        # olmadığından sunucunun 4 adım / CFG 1.0 varsayılanları da bulanık çıktı verir.
         model_id  = config.MODEL_22B_ID
         lora_path = None  # Wan2.2 MoE: LightX2V LoRA yok
         print("[server] Wan2.2 MoE modeli bulundu -- maksimum kalite modu")
