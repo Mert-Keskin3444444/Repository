@@ -3,206 +3,464 @@ _HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wan2.1 Video Üretici</title>
+<title>Mert Engine — Video Üretici</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,sans-serif;background:#0f0f0f;color:#e0e0e0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.card{background:#1a1a1a;border-radius:12px;padding:32px;width:100%;max-width:620px;box-shadow:0 4px 24px #0008}
-h1{font-size:1.4rem;margin-bottom:24px;color:#fff}
-label{display:block;font-size:.85rem;color:#aaa;margin-bottom:6px}
-textarea,select{width:100%;background:#262626;border:1px solid #333;border-radius:8px;color:#e0e0e0;padding:10px 12px;font-size:.95rem;resize:vertical}
-textarea{min-height:80px}
-.row{margin-bottom:16px}
-.range-row{display:flex;align-items:center;gap:12px}
-input[type=range]{flex:1;accent-color:#7c6af7}
-#dur-val{min-width:40px;text-align:right;color:#fff;font-weight:600}
-select{cursor:pointer}
-.cols2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.check-row{display:flex;align-items:center;gap:8px}
-.check-row input{accent-color:#7c6af7;width:16px;height:16px}
-.check-row label{margin:0;color:#ccc;font-size:.85rem}
-button{width:100%;padding:12px;background:#7c6af7;border:none;border-radius:8px;color:#fff;font-size:1rem;font-weight:600;cursor:pointer;transition:background .2s}
-button:hover{background:#6a58e0}
-button:disabled{background:#444;cursor:not-allowed}
-#status{margin-top:16px;min-height:24px;font-size:.9rem;color:#aaa;text-align:center}
-.progress-bar{margin-top:12px;height:8px;background:#333;border-radius:4px;overflow:hidden;display:none}
-.progress-fill{height:100%;background:#7c6af7;border-radius:4px;width:0%;transition:width .5s ease}
-#result{margin-top:20px;text-align:center;display:none}
-video{width:100%;border-radius:8px;max-height:400px}
-.elapsed{margin-top:8px;font-size:.8rem;color:#666}
-.enhanced{margin-top:8px;font-size:.8rem;color:#9d8fff;text-align:left;word-break:break-word}
-.sep{border-top:1px solid #2a2a2a;margin:18px 0 16px}
-.sec-title{font-size:.8rem;color:#7c6af7;font-weight:700;margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em}
+:root{
+  --bg:#09090f;
+  --surface:rgba(255,255,255,0.04);
+  --surface-hover:rgba(255,255,255,0.06);
+  --border:rgba(255,255,255,0.08);
+  --border-focus:rgba(124,106,247,0.5);
+  --accent:#7c6af7;
+  --accent-2:#a78bfa;
+  --accent-glow:rgba(124,106,247,0.25);
+  --text:#f1f0f9;
+  --text-2:#a09bbf;
+  --text-3:#6b657f;
+  --radius:14px;
+  --radius-sm:8px;
+}
+html{background:var(--bg)}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(124,106,247,0.12) 0%,transparent 70%),
+             radial-gradient(ellipse 50% 40% at 80% 80%,rgba(167,139,250,0.06) 0%,transparent 60%),
+             var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  display:flex;
+  align-items:flex-start;
+  justify-content:center;
+  padding:32px 20px 60px;
+}
+.wrap{width:100%;max-width:580px}
+
+/* ── Header ── */
+.header{margin-bottom:28px;text-align:center}
+.logo{display:inline-flex;align-items:center;gap:10px;margin-bottom:8px}
+.logo-icon{
+  width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;
+  box-shadow:0 4px 16px var(--accent-glow);
+}
+.logo-text{font-size:1.1rem;font-weight:700;color:var(--text);letter-spacing:-.02em}
+.logo-version{
+  font-size:.7rem;font-weight:500;color:var(--accent-2);
+  background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.2);
+  border-radius:4px;padding:1px 6px;
+}
+.subtitle{font-size:.85rem;color:var(--text-3)}
+
+/* ── Card ── */
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:28px;
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  box-shadow:0 1px 0 rgba(255,255,255,0.05) inset,
+             0 24px 48px rgba(0,0,0,0.4);
+}
+.card+.card{margin-top:12px}
+
+/* ── Form elements ── */
+.field{margin-bottom:18px}
+.field:last-child{margin-bottom:0}
+label.lbl{
+  display:block;font-size:.8rem;font-weight:500;
+  color:var(--text-2);margin-bottom:7px;letter-spacing:.01em;
+}
+.hint{font-size:.75rem;color:var(--text-3);font-weight:400;margin-left:4px}
+
+textarea,select,input[type=text]{
+  width:100%;
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  color:var(--text);
+  padding:11px 14px;
+  font-size:.9rem;
+  font-family:inherit;
+  line-height:1.5;
+  transition:border-color .15s,box-shadow .15s;
+  outline:none;
+  -webkit-appearance:none;
+}
+textarea:focus,select:focus{
+  border-color:var(--border-focus);
+  box-shadow:0 0 0 3px var(--accent-glow);
+}
+textarea{min-height:100px;resize:vertical}
+textarea::placeholder,input::placeholder{color:var(--text-3)}
+select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b657f' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+select option{background:#1a1826}
+
+/* ── Grid ── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+/* ── Range slider ── */
+.range-wrap{display:flex;align-items:center;gap:12px;margin-top:8px}
+input[type=range]{
+  flex:1;height:4px;
+  -webkit-appearance:none;appearance:none;
+  background:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--pct,20%),rgba(255,255,255,0.1) var(--pct,20%));
+  border-radius:2px;outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:18px;height:18px;
+  border-radius:50%;background:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-glow),0 2px 6px rgba(0,0,0,0.5);
+  cursor:pointer;transition:transform .1s;
+}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.15)}
+.range-val{
+  font-size:.9rem;font-weight:600;color:var(--text);
+  min-width:40px;text-align:right;
+}
+
+/* ── Toggle (enhance) ── */
+.toggle-row{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.toggle-track{
+  width:38px;height:22px;border-radius:11px;
+  background:rgba(255,255,255,0.1);border:1px solid var(--border);
+  position:relative;transition:background .2s,border-color .2s;flex-shrink:0;
+}
+.toggle-track::after{
+  content:'';position:absolute;top:3px;left:3px;
+  width:14px;height:14px;border-radius:50%;
+  background:#fff;transition:transform .2s,box-shadow .2s;
+  box-shadow:0 1px 4px rgba(0,0,0,0.4);
+}
+input[type=checkbox]{display:none}
+input[type=checkbox]:checked+.toggle-track{
+  background:var(--accent);border-color:transparent;
+}
+input[type=checkbox]:checked+.toggle-track::after{
+  transform:translateX(16px);
+  box-shadow:0 1px 4px rgba(0,0,0,0.4),0 0 6px var(--accent-glow);
+}
+.toggle-label{font-size:.87rem;color:var(--text-2)}
+.toggle-badge{
+  font-size:.7rem;font-weight:600;color:var(--accent);
+  background:rgba(124,106,247,0.1);border:1px solid rgba(124,106,247,0.2);
+  border-radius:4px;padding:1px 5px;
+}
+
+/* ── Divider ── */
+.divider{border:none;border-top:1px solid var(--border);margin:20px 0}
+
+/* ── Button ── */
+.btn{
+  width:100%;padding:14px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  border:none;border-radius:10px;
+  color:#fff;font-size:.95rem;font-weight:600;font-family:inherit;
+  cursor:pointer;
+  position:relative;overflow:hidden;
+  box-shadow:0 4px 20px var(--accent-glow);
+  transition:opacity .15s,transform .1s,box-shadow .15s;
+}
+.btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(to bottom,rgba(255,255,255,0.08),transparent);
+}
+.btn:hover:not(:disabled){
+  opacity:.92;
+  box-shadow:0 6px 28px rgba(124,106,247,0.4);
+  transform:translateY(-1px);
+}
+.btn:active:not(:disabled){transform:translateY(0);opacity:1}
+.btn:disabled{
+  background:rgba(255,255,255,0.08);
+  box-shadow:none;cursor:not-allowed;color:var(--text-3);
+}
+.btn-inner{position:relative;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-spinner{
+  width:16px;height:16px;border:2px solid rgba(255,255,255,0.3);
+  border-top-color:#fff;border-radius:50%;
+  animation:spin .7s linear infinite;display:none;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Progress ── */
+.progress-wrap{margin-top:16px;display:none}
+.progress-bar{
+  height:3px;background:rgba(255,255,255,0.08);
+  border-radius:2px;overflow:hidden;
+}
+.progress-fill{
+  height:100%;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  border-radius:2px;width:0%;
+  transition:width .6s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 0 8px var(--accent-glow);
+}
+
+/* ── Status ── */
+.status-area{margin-top:14px;min-height:20px;text-align:center}
+.status-text{font-size:.85rem;color:var(--text-2);line-height:1.5}
+.status-text.error{color:#f87171}
+
+/* ── Result ── */
+.result-wrap{margin-top:20px;display:none}
+.result-card{
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;
+}
+video{width:100%;display:block;border-radius:0}
+.result-footer{padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.elapsed{font-size:.78rem;color:var(--text-3)}
+.enhanced-prompt{
+  font-size:.78rem;color:var(--accent-2);line-height:1.5;
+  word-break:break-word;
+}
+
+/* ── Tooltip chip (single-prompt hint) ── */
+.prompt-hint{
+  margin-top:6px;
+  display:flex;align-items:flex-start;gap:6px;
+  font-size:.75rem;color:var(--text-3);line-height:1.5;
+}
+.hint-icon{
+  flex-shrink:0;width:16px;height:16px;border-radius:50%;
+  background:rgba(124,106,247,0.15);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:.65rem;color:var(--accent-2);
+  margin-top:1px;
+}
+
+/* ── Section label ── */
+.sec-label{
+  font-size:.72rem;font-weight:600;color:var(--accent);
+  text-transform:uppercase;letter-spacing:.08em;
+  margin-bottom:14px;
+}
 </style>
 </head>
 <body>
-<div class="card">
-  <h1>&#127916; Wan2.1 Video Üretici</h1>
-
-  <div class="row">
-    <label for="prompt">Prompt</label>
-    <textarea id="prompt" placeholder="Kısa Türkçe ya da İngilizce fikir... (örn: karda koşan tilki)"></textarea>
-  </div>
-  <div class="row check-row">
-    <input type="checkbox" id="enhance" checked>
-    <label for="enhance">✨ Promptu otomatik geliştir (Türkçe destekli)</label>
-  </div>
-  <div class="row">
-    <label>Süre: <span id="dur-val">5</span> sn</label>
-    <div class="range-row">
-      <input type="range" id="duration" min="5" max="30" value="5">
+<div class="wrap">
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">&#127916;</div>
+      <div>
+        <span class="logo-text">Mert Engine</span>
+        <span class="logo-version">v1.1</span>
+      </div>
     </div>
-  </div>
-  <div class="row">
-    <label for="res">Çözünürlük</label>
-    <select id="res">
-      <option value="small">480x272 (en hızlı)</option>
-      <option value="480p">480p (hızlı)</option>
-      <option value="720p">720p (yavaş)</option>
-      <option value="1080p">1080p 60fps (en yavaş, ESRGAN+RIFE)</option>
-    </select>
+    <div class="subtitle">AI Video Üretici — Wan2.1 T2V</div>
   </div>
 
-  <div class="sep"></div>
-  <div class="sec-title">&#127908; Konuşma (isteğe bağlı)</div>
+  <!-- Main card -->
+  <div class="card">
+    <div class="sec-label">Prompt</div>
 
-  <div class="row">
-    <label for="speech">Konuşma konusu veya metni (kısa konu yazarsan genişletilir, tam metin aynen okunur; boşsa sessiz, maks 400 karakter)</label>
-    <textarea id="speech" style="min-height:60px" placeholder="Türkçe metin... (örn: Merhaba, bu bir deneme cümlesidir.) [maks 400 karakter]"></textarea>
-  </div>
-  <div class="row cols2">
-    <div>
-      <label for="voice">Ses</label>
-      <select id="voice">
-        <option value="nötr">Nötr</option>
-        <option value="erkek">Erkek</option>
-        <option value="kadın">Kadın</option>
+    <div class="field">
+      <label class="lbl" for="prompt">Video açıklaması</label>
+      <textarea id="prompt"
+        placeholder="Ne görmek istiyorsun? İstersen konuşma da ekle — örn: &quot;Merhaba!&quot; diyen karda koşan bir tilki, rüzgar sesi"
+        rows="4"></textarea>
+      <div class="prompt-hint">
+        <span class="hint-icon">✦</span>
+        <span>Tek prompttan konuşma, ses efekti ve görsel içerik otomatik ayrıştırılır. Türkçe &amp; İngilizce desteklenir.</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="toggle-row" for="enhance">
+        <input type="checkbox" id="enhance" checked>
+        <span class="toggle-track"></span>
+        <span class="toggle-label">Promptu otomatik geliştir</span>
+        <span class="toggle-badge">AI</span>
+      </label>
+    </div>
+
+    <hr class="divider">
+    <div class="sec-label">Ayarlar</div>
+
+    <div class="field">
+      <label class="lbl">Süre <span class="hint">sn</span></label>
+      <div class="range-wrap">
+        <input type="range" id="duration" min="5" max="30" value="5">
+        <span class="range-val" id="dur-val">5</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="res">Çözünürlük</label>
+      <select id="res">
+        <option value="small">480×272 — En hızlı</option>
+        <option value="480p">480p — Hızlı</option>
+        <option value="720p">720p — Yavaş</option>
+        <option value="1080p">1080p 60fps — En yavaş (ESRGAN + RIFE)</option>
       </select>
     </div>
-    <div>
-      <label for="emotion">Duygu</label>
-      <select id="emotion">
-        <option value="nötr">Nötr</option>
-        <option value="duygulu">Duygulu</option>
-        <option value="sinirli">Sinirli</option>
-        <option value="sakin">Sakin</option>
-        <option value="rahat">Rahat / Relax</option>
-      </select>
-    </div>
   </div>
 
-  <button id="btn" onclick="generate()">Üret</button>
-  <div class="progress-bar" id="pbar"><div class="progress-fill" id="pfill"></div></div>
-  <div id="status"></div>
-  <div id="result">
-    <video id="vid" controls></video>
-    <div class="elapsed" id="elapsed"></div>
-    <div class="enhanced" id="enhanced" style="display:none"></div>
+  <!-- Action -->
+  <div style="margin-top:12px">
+    <button class="btn" id="btn" onclick="generate()">
+      <span class="btn-inner">
+        <span class="btn-spinner" id="spinner"></span>
+        <span id="btn-text">&#9654;&#xFE0F;&nbsp; Üret</span>
+      </span>
+    </button>
+  </div>
+
+  <!-- Progress + status -->
+  <div class="progress-wrap" id="pbar-wrap">
+    <div class="progress-bar"><div class="progress-fill" id="pfill"></div></div>
+  </div>
+  <div class="status-area">
+    <div class="status-text" id="status"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-wrap" id="result">
+    <div class="result-card">
+      <video id="vid" controls playsinline></video>
+      <div class="result-footer">
+        <div class="elapsed" id="elapsed"></div>
+        <div class="enhanced-prompt" id="enhanced" style="display:none"></div>
+      </div>
+    </div>
   </div>
 </div>
+
 <script>
-document.getElementById('duration').addEventListener('input',function(){
-  document.getElementById('dur-val').textContent=this.value;
-});
-let _prevUrl=null;
-let _jobId=null;
-let _pollTimer=null;
-async function generate(){
-  const prompt=document.getElementById('prompt').value.trim();
-  if(!prompt){alert('Prompt giriniz');return;}
-  const speechEl=document.getElementById('speech');
-  const speechVal=speechEl.value.trim();
-  if(speechVal.length>400){alert('Konuşma metni 400 karakteri aşamaz');return;}
-  const duration=parseInt(document.getElementById('duration').value);
-  const resolution=document.getElementById('res').value;
-  const enhance=document.getElementById('enhance').checked;
-  const speech=speechVal||null;
-  const voice=document.getElementById('voice').value;
-  const emotion=document.getElementById('emotion').value;
-  const btn=document.getElementById('btn');
-  const status=document.getElementById('status');
-  const result=document.getElementById('result');
-  const enhancedEl=document.getElementById('enhanced');
-  const pbar=document.getElementById('pbar');
-  const pfill=document.getElementById('pfill');
-  if(_pollTimer){clearInterval(_pollTimer);_pollTimer=null;}
-  btn.disabled=true;
-  result.style.display='none';
-  enhancedEl.style.display='none';
-  pbar.style.display='none';
-  pfill.style.width='0%';
-  status.textContent='İş kuyruğa alınıyor...';
-  try{
-    const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)};
-    if(speech){body.topic=speech;body.voice=voice;body.emotion=emotion;}
-    const resp=await fetch('/jobs/generate',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(body)
-    });
-    if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
-    const data=await resp.json();
-    _jobId=data.job_id;
-    pbar.style.display='block';
-    let msg='Üretim başladı...';
-    if(speech) msg+=' (ses + dudak senkronu dahil)';
-    status.textContent=msg;
-    _pollStatus(btn,status,result,enhancedEl,pbar,pfill);
-  }catch(e){
-    status.textContent='Hata: '+e.message;
-    btn.disabled=false;
+(function(){
+  /* Range fill update */
+  const dur=document.getElementById('duration');
+  const durVal=document.getElementById('dur-val');
+  function updateRange(el){
+    const pct=((el.value-el.min)/(el.max-el.min)*100)+'%';
+    el.style.setProperty('--pct',pct);
   }
-}
-function _pollStatus(btn,status,result,enhancedEl,pbar,pfill){
-  _pollTimer=setInterval(async()=>{
-    try{
-      const resp=await fetch('/status/'+_jobId);
-      if(!resp.ok){
-        clearInterval(_pollTimer);_pollTimer=null;
-        status.textContent='Durum sorgulanamadi ('+resp.status+')';
-        btn.disabled=false;
-        return;
-      }
-      const data=await resp.json();
-      pfill.style.width=data.progress+'%';
-      status.textContent=(data.stage||'...')+(data.elapsed?' — '+data.elapsed+'s geçti':'');
-      if(data.status==='done'){
-        clearInterval(_pollTimer);_pollTimer=null;
-        pfill.style.width='100%';
-        const lipsyncWarn=data.lipsync_warning||'';
-        status.textContent='Hazır! ('+data.elapsed+' sn)'+(lipsyncWarn?' ⚠️ Ses eklendi — '+lipsyncWarn:'');
-        fetch('/video/'+data.result).then(r=>{
-          if(!r.ok) throw new Error('Video indirilemedi');
-          return r.blob();
-        }).then(blob=>{
-          if(_prevUrl) URL.revokeObjectURL(_prevUrl);
-          _prevUrl=URL.createObjectURL(blob);
-          document.getElementById('vid').src=_prevUrl;
-          document.getElementById('elapsed').textContent='Üretim süresi: '+data.elapsed+' sn';
-          if(data.enhanced_prompt){
-            let ep=data.enhanced_prompt;
-            try{ep=decodeURIComponent(ep);}catch(_){}
-            enhancedEl.textContent='✨ Kullanılan prompt: '+ep;
-            enhancedEl.style.display='block';
-          }
-          result.style.display='block';
-          btn.disabled=false;
-        }).catch(e=>{
-          status.textContent='Video indirme hatası: '+e.message;
-          btn.disabled=false;
-        });
-      }else if(data.status==='error'){
-        clearInterval(_pollTimer);_pollTimer=null;
-        status.textContent='Hata: '+data.error;
-        btn.disabled=false;
-      }
-    }catch(e){
-      clearInterval(_pollTimer);_pollTimer=null;
-      status.textContent='Ağ hatası: '+e.message;
-      btn.disabled=false;
+  dur.addEventListener('input',function(){durVal.textContent=this.value;updateRange(this)});
+  updateRange(dur);
+
+  let _prevUrl=null,_jobId=null,_pollTimer=null;
+
+  window.generate=async function(){
+    const prompt=document.getElementById('prompt').value.trim();
+    if(!prompt){
+      setStatus('Prompt giriniz.','error');
+      return;
     }
-  },3000);
-}
+    const duration=parseInt(dur.value);
+    const resolution=document.getElementById('res').value;
+    const enhance=document.getElementById('enhance').checked;
+
+    const btn=document.getElementById('btn');
+    const spinner=document.getElementById('spinner');
+    const btnText=document.getElementById('btn-text');
+    const result=document.getElementById('result');
+    const enhancedEl=document.getElementById('enhanced');
+    const pbarWrap=document.getElementById('pbar-wrap');
+    const pfill=document.getElementById('pfill');
+
+    if(_pollTimer){clearInterval(_pollTimer);_pollTimer=null;}
+    btn.disabled=true;
+    spinner.style.display='block';
+    btnText.textContent='İşleniyor…';
+    result.style.display='none';
+    enhancedEl.style.display='none';
+    pbarWrap.style.display='none';
+    pfill.style.width='0%';
+    setStatus('Kuyrukta…');
+
+    try{
+      const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)};
+      const resp=await fetch('/jobs/generate',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body)
+      });
+      if(!resp.ok){const e=await resp.json();throw new Error(e.detail||resp.statusText);}
+      const data=await resp.json();
+      _jobId=data.job_id;
+      pbarWrap.style.display='block';
+      setStatus('Üretim başladı…');
+      pollStatus(btn,spinner,btnText,result,enhancedEl,pfill);
+    }catch(e){
+      setStatus('Hata: '+e.message,'error');
+      btn.disabled=false;
+      spinner.style.display='none';
+      btnText.textContent='▶️  Üret';
+    }
+  };
+
+  function setStatus(msg,cls){
+    const el=document.getElementById('status');
+    el.textContent=msg;
+    el.className='status-text'+(cls?' '+cls:'');
+  }
+
+  function pollStatus(btn,spinner,btnText,result,enhancedEl,pfill){
+    _pollTimer=setInterval(async()=>{
+      try{
+        const resp=await fetch('/status/'+_jobId);
+        if(!resp.ok){
+          clearInterval(_pollTimer);_pollTimer=null;
+          setStatus('Durum sorgulanamadı ('+resp.status+')','error');
+          resetBtn(btn,spinner,btnText);
+          return;
+        }
+        const data=await resp.json();
+        pfill.style.width=data.progress+'%';
+        setStatus((data.stage||'…')+(data.elapsed?' — '+data.elapsed+' sn':''));
+        if(data.status==='done'){
+          clearInterval(_pollTimer);_pollTimer=null;
+          pfill.style.width='100%';
+          const warn=data.lipsync_warning?'  ⚠ Ses eklendi':'';
+          setStatus('Hazır! ('+data.elapsed+' sn)'+warn);
+          fetch('/video/'+data.result).then(r=>{
+            if(!r.ok) throw new Error('Video indirilemedi');
+            return r.blob();
+          }).then(blob=>{
+            if(_prevUrl) URL.revokeObjectURL(_prevUrl);
+            _prevUrl=URL.createObjectURL(blob);
+            document.getElementById('vid').src=_prevUrl;
+            document.getElementById('elapsed').textContent='Üretim süresi: '+data.elapsed+' sn';
+            if(data.enhanced_prompt){
+              let ep=data.enhanced_prompt;
+              try{ep=decodeURIComponent(ep);}catch(_){}
+              enhancedEl.textContent='✦ Kullanılan prompt: '+ep;
+              enhancedEl.style.display='block';
+            }
+            result.style.display='block';
+            resetBtn(btn,spinner,btnText);
+          }).catch(e=>{
+            setStatus('Video indirme hatası: '+e.message,'error');
+            resetBtn(btn,spinner,btnText);
+          });
+        }else if(data.status==='error'){
+          clearInterval(_pollTimer);_pollTimer=null;
+          setStatus('Hata: '+data.error,'error');
+          resetBtn(btn,spinner,btnText);
+        }
+      }catch(e){
+        clearInterval(_pollTimer);_pollTimer=null;
+        setStatus('Ağ hatası: '+e.message,'error');
+        resetBtn(btn,spinner,btnText);
+      }
+    },3000);
+  }
+
+  function resetBtn(btn,spinner,btnText){
+    btn.disabled=false;
+    spinner.style.display='none';
+    btnText.textContent='▶️  Üret';
+  }
+})();
 </script>
 </body>
 </html>"""
