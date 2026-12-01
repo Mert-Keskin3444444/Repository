@@ -500,7 +500,11 @@ def main():
         upscaler = "seedvr2" if args.hd60s else "esrgan"
         print(f"[+] Büyütücü: {upscaler}  ({'maksimum kalite, ~5× yavaş' if upscaler == 'seedvr2' else 'hızlı'})")
         hd_out = os.path.splitext(path)[0] + "_1080p60.mp4"
-        subprocess.run([sys.executable, hd, "--video", path, "--upscaler", upscaler], check=False)
+        hd_cmd = [sys.executable, hd, "--video", path, "--upscaler", upscaler]
+        # generate.py renk uygulayacaksa hd60.py'nin kendi renk adımını atla (çift uygulama önleme)
+        if getattr(args, "renk_duzelt", False):
+            hd_cmd.append("--no-renk")
+        subprocess.run(hd_cmd, check=False)
         # 1080p60 çıktısı renk düzeltme için kullanılır (varsa)
         if os.path.exists(hd_out):
             path = hd_out
