@@ -98,8 +98,27 @@ textarea:focus,select:focus{
 }
 textarea{min-height:100px;resize:vertical}
 textarea::placeholder,input::placeholder{color:var(--text-3)}
-select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b657f' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
-select option{background:#1a1826}
+/* ── Resolution chip grid ── */
+.res-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.res-chip{
+  display:flex;flex-direction:column;gap:3px;
+  padding:11px 14px;
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  cursor:pointer;
+  transition:border-color .15s,background .15s,box-shadow .15s;
+  user-select:none;
+}
+.res-chip:hover{background:rgba(255,255,255,0.055);border-color:rgba(124,106,247,.3)}
+.res-chip.active{
+  background:rgba(124,106,247,.12);
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent);
+}
+.res-chip input{display:none}
+.res-label{font-size:.88rem;font-weight:600;color:var(--text)}
+.res-desc{font-size:.72rem;color:var(--text-3)}
 
 /* ── Grid ── */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -294,13 +313,29 @@ video{width:100%;display:block;border-radius:0}
     </div>
 
     <div class="field">
-      <label class="lbl" for="res">Çözünürlük</label>
-      <select id="res">
-        <option value="small">480×272 — En hızlı</option>
-        <option value="480p">480p — Hızlı</option>
-        <option value="720p">720p — Yavaş</option>
-        <option value="1080p">1080p 60fps — En yavaş (ESRGAN + RIFE)</option>
-      </select>
+      <label class="lbl">Çözünürlük</label>
+      <div class="res-grid" id="res-grid">
+        <label class="res-chip" data-val="small">
+          <input type="radio" name="res" value="small">
+          <span class="res-label">480×272</span>
+          <span class="res-desc">⚡ En hızlı</span>
+        </label>
+        <label class="res-chip active" data-val="480p">
+          <input type="radio" name="res" value="480p" checked>
+          <span class="res-label">480p</span>
+          <span class="res-desc">🚀 Hızlı</span>
+        </label>
+        <label class="res-chip" data-val="720p">
+          <input type="radio" name="res" value="720p">
+          <span class="res-label">720p</span>
+          <span class="res-desc">🎬 Yavaş</span>
+        </label>
+        <label class="res-chip" data-val="1080p">
+          <input type="radio" name="res" value="1080p">
+          <span class="res-label">1080p 60fps</span>
+          <span class="res-desc">✨ ESRGAN + RIFE</span>
+        </label>
+      </div>
     </div>
   </div>
 
@@ -346,6 +381,14 @@ video{width:100%;display:block;border-radius:0}
   dur.addEventListener('input',function(){durVal.textContent=this.value;updateRange(this)});
   updateRange(dur);
 
+  // Resolution chips
+  document.querySelectorAll('.res-chip').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      document.querySelectorAll('.res-chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+    });
+  });
+
   let _prevUrl=null,_jobId=null,_pollTimer=null;
 
   window.generate=async function(){
@@ -355,7 +398,7 @@ video{width:100%;display:block;border-radius:0}
       return;
     }
     const duration=parseInt(dur.value);
-    const resolution=document.getElementById('res').value;
+    const resolution=document.querySelector('input[name="res"]:checked')?.value||'480p';
     const enhance=document.getElementById('enhance').checked;
 
     const btn=document.getElementById('btn');
