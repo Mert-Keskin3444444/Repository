@@ -125,6 +125,32 @@ def _tespit_sahne(prompt: str) -> str:
     return best
 
 
+# Kullanıcı promptunda bulunursa ışık tokenı EKLENMEMESİ gereken bağlam kelimeleri.
+# "golden hour" gibi gündüz ışığı tokenları gece/yağmur/karanlık sahnelerle çelişir.
+_ISIK_CAKISMA = [
+    # Gece / karanlık
+    "night", "nighttime", "night-time", "midnight", "dark", "darkness",
+    "dimly lit", "dimly", "dim light", "low light", "low-light",
+    "evening", "dusk", "twilight", "moonlight", "starlight",
+    # Hava
+    "rain", "rainy", "raining", "storm", "stormy", "fog", "foggy",
+    "overcast", "cloudy", "drizzle", "snow", "blizzard", "mist", "misty",
+    # Yapay / özel ışık — kullanıcı zaten belirtmiş
+    "neon", "candlelight", "flashlight", "spotlight", "backlit", "silhouette",
+    "fluorescent", "streetlight", "lamplight", "firelight", "glowing",
+    # Kullanıcı ışığı açıkladıysa
+    "warm light", "cool light", "blue light", "golden light", "soft light",
+    "harsh light", "dramatic lighting", "natural light", "ambient light",
+    "studio light", "cinematic light", "moody light",
+]
+
+
+def _isik_cakisiyor(prompt: str) -> bool:
+    """Promptta ışık tokenıyla çelişen gece/hava/özel ışık ifadesi varsa True döner."""
+    low = prompt.lower()
+    return any(kw in low for kw in _ISIK_CAKISMA)
+
+
 def zenginlestir(
     prompt: str,
     sahne_tipi: str = None,
@@ -142,7 +168,7 @@ def zenginlestir(
         sahne_tipi:    Sahne tipi (None = otomatik tespit)
         kalite_tokenlar: Genel kalite tokenları ekle
         kamera:        Kamera hareketi tokenları ekle
-        isik:          Işık tokenları ekle
+        isik:          Işık tokenları ekle (gece/yağmur/özel ışıkta otomatik atlanır)
         hareket:       Hareket tokenları ekle
         max_uzunluk:   Maksimum prompt uzunluğu (karakter)
 
@@ -154,6 +180,10 @@ def zenginlestir(
     # Zaten yeterince uzun/detaylıysa minimal ekleme yap
     if len(prompt) > 200:
         kalite_tokenlar = False
+        isik = False
+
+    # Gece/yağmur/özel ışık bağlamı: "golden hour" gibi tokenlar çelişir, atla
+    if isik and _isik_cakisiyor(prompt):
         isik = False
 
     sahne = sahne_tipi or _tespit_sahne(prompt)

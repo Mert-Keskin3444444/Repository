@@ -275,22 +275,18 @@ def _generate_clips_worker(
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
             # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
             # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
-            # Optimal CFG: Wan2.2 için 4.5 (5.0 aşırı keskin, hareket bozulur).
+            # CFG varsayılan ayarı (4.5) generate.py tarafından iletilir; burada değiştirilmez.
             _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
             _pipe_kwargs = {}
-            _effective_guidance = guidance
             if _is_wan22:
                 _pipe_kwargs["guidance_scale_2"] = 1.0
-                # CFG varsayılanda geliyorsa (5.0) Wan2.2 için 4.5 kullan
-                if abs(_effective_guidance - 5.0) < 0.01:
-                    _effective_guidance = 4.5
             result = state.PIPE(
                 prompt=final_prompt,
                 negative_prompt=negative,
                 height=height, width=width,
                 num_frames=clip_frames,
                 num_inference_steps=steps,
-                guidance_scale=_effective_guidance,
+                guidance_scale=guidance,
                 generator=gen,
                 **_pipe_kwargs,
             )

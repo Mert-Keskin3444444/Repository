@@ -346,13 +346,15 @@ def run_wan(model_key, args):
     frames = args.frames or 25
     frames = ((frames - 1) // 4) * 4 + 1  # Wan 4k+1 kare ister
     gen = torch.Generator("cpu").manual_seed(args.seed)
-    cfg = args.guidance or (1.0 if fast else 5.0)
+    _guidance_explicit = args.guidance is not None
+    cfg = args.guidance if _guidance_explicit else (1.0 if fast else 5.0)
     n_steps = args.steps or (4 if fast else 20)
 
     is22 = model_key == "wan22-14b"
     cfg2 = getattr(args, "cfg2", 0.0)
-    # Wan2.2 topluluk testi: 4.5 en iyi detay/hareket dengesini verir (5.0 aşırı keskin)
-    if cfg == (1.0 if fast else 5.0) and is22 and not fast:
+    # Wan2.2 varsayılan CFG 4.5 (topluluk testi: 5.0 aşırı keskin, 4.5 daha iyi ayrıntı/hareket dengesi).
+    # Yalnızca kullanıcı açıkça --guidance belirtmemişse uygulanır; açık değer her zaman korunur.
+    if not _guidance_explicit and is22 and not fast:
         cfg = 4.5
 
     if getattr(args, "degisken_cfg", False) and not fast:
@@ -424,7 +426,7 @@ def main():
     p.add_argument("--resolution", default="480p", choices=["480p", "720p"], help="Sadece Wan için")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = 25)")
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 4 hızlı / 50 maks / 20 yavaş)")
-    p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
+    p.add_argument("--guidance", type=float, default=None, help="CFG ölçeği (varsayılan: hızlı modda 1.0, normal modda 5.0)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--lora", default="", help="Özel LoRA dosya yolu (.safetensors veya .pt)")
     p.add_argument("--lora-scale", dest="lora_scale", type=float, default=1.0, help="LoRA ağırlık katsayısı (0.0-1.0, varsayılan: 1.0)")
