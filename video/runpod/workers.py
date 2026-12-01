@@ -239,6 +239,7 @@ def _generate_clips_worker(
     job=None,
     lora_path: str = None,
     lora_scale: float = 1.0,
+    reference_image_b64: str = None,  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
@@ -267,6 +268,17 @@ def _generate_clips_worker(
             except Exception:
                 pass
 
+    # Karakter tutarlılığı: I2V modu için referans görsel hazırla
+    _ref_image = None
+    if reference_image_b64 and state.PIPE_IS_I2V:
+        import base64, io as _io
+        raw = base64.b64decode(reference_image_b64)
+        _ref_image = Image.open(_io.BytesIO(raw)).convert("RGB")
+        rw, rh = model_loader._i2v_size(_ref_image, "480p")
+        _ref_image = _ref_image.resize((rw, rh))
+        width, height = rw, rh
+        print(f"[generate] I2V karakter görseli: {rw}×{rh}")
+
     try:
         for clip_idx in range(n_clips):
             if job is not None:
@@ -274,12 +286,12 @@ def _generate_clips_worker(
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
             # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
-            # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
-            # CFG varsayılan ayarı (4.5) generate.py tarafından iletilir; burada değiştirilmez.
             _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
             _pipe_kwargs = {}
             if _is_wan22:
                 _pipe_kwargs["guidance_scale_2"] = 1.0
+            if _ref_image is not None:
+                _pipe_kwargs["image"] = _ref_image
             result = state.PIPE(
                 prompt=final_prompt,
                 negative_prompt=negative,

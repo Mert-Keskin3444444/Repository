@@ -11,6 +11,16 @@ import config
 import state
 
 
+def _i2v_size(image, resolution: str, mod: int = 16):
+    """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı ve çözünürlüğe uygun."""
+    w, h = image.size
+    max_px = 720 * 1280 if resolution == "720p" else 480 * 832
+    scale = (max_px / (w * h)) ** 0.5
+    nw = max(mod, round(w * scale / mod) * mod)
+    nh = max(mod, round(h * scale / mod) * mod)
+    return nw, nh
+
+
 # --- Import pre-warm: runs in background so heavy imports are cached
 #     when load_model() starts, shaving ~15-20s off model load time. ---
 def _prewarm_imports():
@@ -159,6 +169,36 @@ def _load_rife():
         print(f"[server] RIFE yuklenemedi — subprocess fallback: {e}")
 
 
+def _load_i2v_model():
+    """USE_I2V=1 ile başlatılınca çağrılır. WanImageToVideoPipeline yükler."""
+    os.environ["HF_HOME"] = config.HF_HOME
+    from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanImageToVideoPipeline
+
+    model_id = config.MODEL_I2V_ID
+    major = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
+    dtype = torch.bfloat16 if major >= 8 else torch.float16
+    vram  = torch.cuda.get_device_properties(0).total_memory / 1024**3
+    print(f"[server] I2V modu — GPU: {torch.cuda.get_device_name(0)}  VRAM: {vram:.0f} GB  dtype: {dtype}")
+    print(f"[server] {model_id} yükleniyor (I2V) ...")
+
+    _lfo = {"local_files_only": True} if _hf_model_cached(model_id) else {}
+    t0 = time.time()
+    vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32, **_lfo)
+    pipe = WanImageToVideoPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype, **_lfo)
+    pipe.to("cuda")
+    try:
+        pipe.vae.enable_tiling()
+    except Exception:
+        pass
+    pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
+
+    state.PIPE         = pipe
+    state.PIPE_IS_I2V  = True
+    state.ACTIVE_MODEL = model_id
+    print(f"[server] I2V pipeline hazır ({time.time()-t0:.0f} s)  model={model_id}")
+    _load_rife()
+
+
 def load_model_tracked():
     """load_model'i durum bayraklariyla calistirir; hata /health'te gorunur.
     Arka plan baslangic yuklemesi ve reload'lar bunu kullanir."""
@@ -177,6 +217,12 @@ def load_model_tracked():
 
 def load_model():
     os.environ["HF_HOME"] = config.HF_HOME
+
+    use_i2v = os.environ.get("USE_I2V", "").strip() not in ("", "0", "false", "False")
+    if use_i2v:
+        _load_i2v_model()
+        return
+
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
     major = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
