@@ -22,7 +22,9 @@ def _i2v_size(image, resolution: str, mod: int = 16):
 
 
 # --- Import pre-warm: runs in background so heavy imports are cached
-#     when load_model() starts, shaving ~15-20s off model load time. ---
+#     when load_model() starts, shaving ~15-20s off model load time.
+#     I2V modunda atlanır: prewarm T2V importları I2V yüklemesiyle çakışır
+#     (AutoencoderKLWan import lock yarışı → ImportError). ---
 def _prewarm_imports():
     try:
         from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline  # noqa: F401
@@ -31,7 +33,9 @@ def _prewarm_imports():
     except Exception:
         pass
 
-threading.Thread(target=_prewarm_imports, daemon=True).start()
+_USE_I2V = os.environ.get("USE_I2V", "").strip() not in ("", "0", "false", "False")
+if not _USE_I2V:
+    threading.Thread(target=_prewarm_imports, daemon=True).start()
 
 
 # ---------------------------------------------------------------------------
