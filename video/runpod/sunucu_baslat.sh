@@ -46,7 +46,7 @@ else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
     "$PY" -m pip install -q \
         fastapi "uvicorn[standard]" diffusers transformers accelerate peft \
-        opencv-python-headless spandrel \
+        opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
 fi
 # Torch'un imajdaki surum oldugunu dogrula (gölgelenme olmamali)
