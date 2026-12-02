@@ -37,9 +37,6 @@ def test_snapshot_device_map_dict_ve_agirliklar_yuklenir(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(RUNPOD))
     for m in ("model_loader", "state", "config"):
         sys.modules.pop(m, None)
-    # Lazy import'u ana thread'de once bitir: model_loader'in prewarm thread'i ile
-    # ayni anda diffusers.WanTransformer3DModel cozulurse import kilidi yarisi olur.
-    diffusers.WanTransformer3DModel  # noqa: B018
     import model_loader
     model_loader._prewarm_done.wait(30) if hasattr(model_loader, "_prewarm_done") else None
 
@@ -47,7 +44,9 @@ def test_snapshot_device_map_dict_ve_agirliklar_yuklenir(monkeypatch, tmp_path):
     sf = tmp_path / "snap.safetensors"
     save_file({k: v.contiguous() for k, v in kaynak.state_dict().items()}, str(sf))
     monkeypatch.setattr(model_loader, "_snap_sf", lambda mid: str(sf))
-    monkeypatch.setattr(diffusers, "WanTransformer3DModel", _SahteTransformer)
+    # __dict__ uzerinden: getattr diffusers'in lazy import'unu tetikler (agir ve
+    # baska testlerin sys.modules stub'lariyla catisir); dogrudan sahteyi koy.
+    monkeypatch.setitem(diffusers.__dict__, "WanTransformer3DModel", _SahteTransformer)
 
     gercek = accelerate.load_checkpoint_in_model
     gorulen = {}
