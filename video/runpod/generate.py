@@ -404,21 +404,19 @@ def run_wan(model_key, args):
 
     if getattr(args, "degisken_cfg", False) and not fast:
         if is22:
-            # Değişken CFG: ilk yarı (yüksek gürültü) → cfg, ikinci yarı → 1.0
-            # cfg2 argümanı verilmişse onu kullan; yoksa varsayılan 1.0
             g2 = cfg2 if cfg2 > 0 else 1.0
             kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": g2}
             print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü {g2:.1f}")
         else:
             print("[!] --degisken-cfg yalnızca Wan2.2 (A14B) ile çalışır; Wan2.1 için atlanıyor.")
             kw_cfg = {"guidance_scale": cfg}
-    elif is22:
-        # Wan2.2 MoE: transformer ve transformer_2 bağımsız rehberlik kullanır.
-        # guidance_scale_2=1.0 (varsayılan) düşük gürültü adımlarını serbest bırakır
-        # ve daha doğal harekete yol açar.
+    elif is22 and pipe.transformer_2 is not None:
         g2 = cfg2 if cfg2 > 0 else 1.0
         kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": g2}
         print(f"[i] Wan2.2 çift rehberlik: guidance={cfg:.1f} guidance_2={g2:.1f}")
+    elif is22:
+        kw_cfg = {"guidance_scale": cfg}
+        print(f"[i] Wan2.2 tek uzman modu: guidance={cfg:.1f}")
     else:
         kw_cfg = {"guidance_scale": cfg}
 
