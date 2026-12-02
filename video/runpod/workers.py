@@ -92,16 +92,16 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
                 for _ in exact_ts:
                     ff.stdin.write(fr[i].tobytes())
                 if interp_ts:
-                    I0 = to_t(fr[i])
-                    I1 = to_t(fr[i + 1])
-                    batch = torch.cat([I0, I1], 1).expand(len(interp_ts), -1, -1, -1)
-                    tt    = torch.tensor(interp_ts, device="cuda").view(-1, 1, 1, 1)
-                    with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
-                        out = state.RIFE_NET(batch, tt, sl)[2][-1]
-                    frames_out = (
-                        out[:, :, :height, :width].clamp(0, 1) * 255
-                    ).round().byte().permute(0, 2, 3, 1).cpu().numpy()
-                    for fm in frames_out:
+                    I0   = to_t(fr[i])
+                    I1   = to_t(fr[i + 1])
+                    pair = torch.cat([I0, I1], 1)  # [1, 6, ph, pw] — always contiguous
+                    for t_val in interp_ts:
+                        tt_s = torch.tensor([[[[t_val]]]], device="cuda")
+                        with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
+                            out = state.RIFE_NET(pair, tt_s, sl)[2][-1]
+                        fm = (
+                            out[0, :, :height, :width].clamp(0, 1) * 255
+                        ).round().byte().permute(1, 2, 0).cpu().numpy()
                         ff.stdin.write(fm.tobytes())
             while j < total_out:
                 ff.stdin.write(fr[-1].tobytes())
