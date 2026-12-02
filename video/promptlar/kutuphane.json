@@ -370,7 +370,14 @@
         "kamera": "The camera is low, at the animal's eye level, slowly tracking its movement",
         "lens": "Shot on 50mm lens, shallow depth of field, the animal in sharp focus",
         "doku": "Realistic fur or feather texture, expressive eyes, natural pet environment, warm and endearing mood",
-        "negatif": "gercekci"
+        "negatif": "gercekci",
+        "haric": [
+          "köpek balığı",
+          "köpekbalığı",
+          "kedi balığı",
+          "deniz aslanı",
+          "ayı balığı"
+        ]
       },
       "hayvan": {
         "anahtar": [
@@ -449,7 +456,11 @@
           "kedi yavrusu",
           "balık kılçığı",
           "deniz atı",
-          "yıldız balığı"
+          "yıldız balığı",
+          "köpek balığı",
+          "kedi balığı",
+          "deniz aslanı",
+          "ayı balığı"
         ],
         "cekim": "Cinematic wildlife shot",
         "hareket": "It moves with natural, fluid animal motion and realistic weight",
@@ -555,7 +566,11 @@
         "kamera": "Fixed camera at a slight overhead or low angle, perfectly still",
         "lens": "Shot on 100mm macro lens, very shallow depth of field, creamy bokeh background",
         "doku": "Crisp surface detail, realistic reflections and highlights, rich natural colors, commercial product film style",
-        "negatif": "gercekci"
+        "negatif": "gercekci",
+        "haric": [
+          "mavi saat",
+          "altın saat"
+        ]
       },
       "manzara": {
         "anahtar": [
@@ -1904,7 +1919,14 @@
       "meteorit": "meteorite",
       "uydu": "satellite",
       "roket": "rocket",
-      "uzay gemisi": "spaceship"
+      "uzay gemisi": "spaceship",
+      "köpek balığı": "shark",
+      "köpek balıkları": "sharks",
+      "kedi balığı": "catfish",
+      "deniz aslanı": "sea lion",
+      "ayı balığı": "monk seal",
+      "mavi saatte": "at blue hour",
+      "altın saatte": "at golden hour"
     }
   }
 }

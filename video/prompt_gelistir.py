@@ -168,13 +168,18 @@ def sozluk_cevir(metin):
 
 # ---------------------------------------------------------------- kural tabanlı geliştirme
 def tur_bul(tr_kucuk):
-    for ad, t in kutuphane()["gelistirici"]["turler"].items():
-        if t["anahtar"] and herhangi(tr_kucuk, t["anahtar"]):
+    # "haric": türü tetikleyen kelimeyi içeren ama o türe ait olmayan ifadeler
+    # ("köpek balığı" evcil değil, "mavi saat" ürün değil). Eşleşirse o tür atlanır.
+    turler = kutuphane()["gelistirici"]["turler"]
+    tr_norm = tr_normalize(tr_kucuk)
+    for ad, t in turler.items():
+        if t["anahtar"] and herhangi(tr_kucuk, t["anahtar"]) and not herhangi(tr_kucuk, t.get("haric", [])):
             return ad
     # Fuzzy fallback: normalize both input and keywords for typo tolerance
-    tr_norm = tr_normalize(tr_kucuk)
-    for ad, t in kutuphane()["gelistirici"]["turler"].items():
-        if t["anahtar"] and any(eslesir(tr_norm, tr_normalize(a)) for a in t["anahtar"]):
+    for ad, t in turler.items():
+        if not t["anahtar"] or any(eslesir(tr_norm, tr_normalize(a)) for a in t.get("haric", [])):
+            continue
+        if any(eslesir(tr_norm, tr_normalize(a)) for a in t["anahtar"]):
             return ad
     return "genel"
 

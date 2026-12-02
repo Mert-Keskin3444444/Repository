@@ -142,3 +142,22 @@ if __name__ == "__main__":
         fn()
         print(f"ok  {ad}")
     print(f"{len(testler)} test geçti")
+
+
+def test_bilesik_hayvan_adlari_evcil_degil():
+    # "köpek"/"kedi" ile başlayan yabani hayvanlar evcil türüne ve "dog"/"cat" çevirisine düşmemeli
+    for p in ("köpek balığı okyanusta yüzüyor", "köpekbalığı mercanlar arasında", "kedi balığı nehirde",
+              "deniz aslanı kayada"):
+        assert g.kural_gelistir(p)["tur"] == "hayvan", p
+    s = g.gelistir("köpek balığı okyanusta yüzüyor")["prompt"]
+    assert "shark" in s and "dog" not in s
+    # gerçek evcil hayvanlar etkilenmemeli
+    assert g.kural_gelistir("köpek yavrusu bahçede")["tur"] == "evcil"
+
+
+def test_mavi_saat_urun_degil():
+    # "saat" ürün tetikleyicisi "mavi saat"/"altın saat" ışık ifadesinde ürün şablonu açmamalı
+    for p in ("mavi saat şehir manzarası", "mavi saatte deniz kenarı", "altın saatte tarla"):
+        assert g.kural_gelistir(p)["tur"] != "urun", p
+        assert "product" not in g.gelistir(p)["prompt"].lower(), p
+    assert g.kural_gelistir("kol saati yakın çekim")["tur"] == "urun"
