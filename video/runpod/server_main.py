@@ -58,6 +58,14 @@ except Exception as _ke:
         return konu
 
 try:
+    from mert_engine.prompt.parser import parse as _parse_prompt
+    _PROMPT_PARSER_OK = True
+    print("[server] mert_engine prompt parser hazir (tek-prompt modu)")
+except Exception as _ppe:
+    print(f"[server] mert_engine.prompt.parser yuklenemedi: {_ppe}  (tek-prompt ayristirma devre disi)")
+    _PROMPT_PARSER_OK = False
+
+try:
     from qc_kapisi import run_qc as _run_qc
     _QC_OK = True
     print("[server] QC kapisi hazir")
@@ -494,6 +502,20 @@ def _validate_generate_request(req: GenerateRequest):
     # topic verilmişse (ve speech yoksa) konuşma metnine çevir (#74; modüler sunucuya taşındı)
     if req.topic and req.topic.strip() and not req.speech:
         req.speech = _genislet_konu(req.topic.strip())
+    # Tek-prompt modu: speech verilmemişse prompt'tan konuşma + görsel ayrıştır
+    if not req.speech and not req.topic and _PROMPT_PARSER_OK:
+        try:
+            parsed = _parse_prompt(prompt_stripped)
+            if parsed.speech_text:
+                req.speech = parsed.speech_text
+                # Görsel prompt'u konuşma işaretçilerinden temizle
+                if parsed.visual_prompt and len(parsed.visual_prompt) >= 3:
+                    req.prompt = parsed.visual_prompt
+                    prompt_stripped = parsed.visual_prompt
+                print(f"[server] tek-prompt: speech='{parsed.speech_text[:60]}'  "
+                      f"sfx={parsed.sfx_triggers}")
+        except Exception as _pp:
+            print(f"[server] prompt ayristirma hatasi, orijinal kullaniliyor: {_pp}")
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
     if req.lora_path is not None:
