@@ -630,12 +630,6 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
-    # Snapshot thread'i PIPE'a referans tutar; bitmeden silersek VRAM bosalmaz
-    # ve LatentSync OOM olur. Bitmesini bekle.
-    snap = state._SNAP_THREAD
-    if snap is not None and snap.is_alive():
-        print("[vram] Snapshot kaydi bitmesi bekleniyor...")
-        snap.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
@@ -648,7 +642,7 @@ def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
     try:
-        model_loader.load_model_tracked()
+        model_loader.load_model()
         state._PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:
