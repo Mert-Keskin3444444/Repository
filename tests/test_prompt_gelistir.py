@@ -128,6 +128,26 @@ def test_lens_override_makro():
     assert "100mm" in p
 
 
+def test_kopekbaligi_hayvan():
+    # "köpek balığı" iki kelimeli eşleşme — evcil türüne DÜŞMEMELİ
+    assert g.kural_gelistir("köpek balığı okyanusta yüzüyor")["tur"] == "hayvan"
+    assert g.kural_gelistir("kedi balığı denizde")["tur"] == "hayvan"
+    # Tek kelimeli "köpek" hâlâ evcile düşmeli
+    assert g.kural_gelistir("çimende koşan köpek")["tur"] == "evcil"
+    # prompt'ta "dog" kelimesi olmamalı (köpek balığı = shark, köpek DEĞİL)
+    p = g.kural_gelistir("köpek balığı okyanusta yüzüyor")["prompt"].lower()
+    assert "dog" not in p
+
+
+def test_mavi_saat_manzara():
+    # "mavi saat" = blue hour (zaman) — ürün türüne DÜŞMEMELİ
+    r = g.kural_gelistir("mavi saat şehir manzarası")
+    assert r["tur"] != "urun", f"mavi saat ürün türüne düştü: {r['tur']}"
+    # Işık mavi saat tetiklenmiş olmalı
+    p = g.gelistir("mavi saat şehir manzarası")["prompt"]
+    assert "blue hour" in p or "twilight" in p
+
+
 def test_bos_girdi():
     try:
         g.gelistir("  ")

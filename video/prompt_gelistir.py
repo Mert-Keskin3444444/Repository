@@ -168,6 +168,13 @@ def sozluk_cevir(metin):
 
 # ---------------------------------------------------------------- kural tabanlı geliştirme
 def tur_bul(tr_kucuk):
+    # Pass 1: multi-word keywords win over single-word (e.g. "köpek balığı" > "köpek")
+    for ad, t in kutuphane()["gelistirici"]["turler"].items():
+        if t["anahtar"]:
+            cok = [a for a in t["anahtar"] if " " in a.lstrip("=")]
+            if cok and herhangi(tr_kucuk, cok):
+                return ad
+    # Pass 2: single-word keywords in insertion order
     for ad, t in kutuphane()["gelistirici"]["turler"].items():
         if t["anahtar"] and herhangi(tr_kucuk, t["anahtar"]):
             return ad

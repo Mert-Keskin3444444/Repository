@@ -374,6 +374,10 @@
       },
       "hayvan": {
         "anahtar": [
+          "deniz aygırı",
+          "deniz aslanı",
+          "kedi balığı",
+          "köpek balığı",
           "köpek",
           "kedi",
           "tilki",
@@ -516,7 +520,9 @@
           "peynir",
           "ürün",
           "telefon",
-          "saat",
+          "kol saati",
+          "duvar saati",
+          "cep saati",
           "parfüm",
           "ayakkabı",
           "şişe",
@@ -1904,7 +1910,9 @@
       "meteorit": "meteorite",
       "uydu": "satellite",
       "roket": "rocket",
-      "uzay gemisi": "spaceship"
+      "uzay gemisi": "spaceship",
+      "köpek balığı": "shark",
+      "kedi balığı": "catfish"
     }
   }
 }
