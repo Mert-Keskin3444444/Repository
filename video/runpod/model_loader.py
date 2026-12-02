@@ -98,7 +98,8 @@ def _load_transformer_snap(model_id: str, dtype, _lfo):
     """
     try:
         from diffusers import WanTransformer3DModel
-        from accelerate import init_empty_weights, load_checkpoint_in_model
+        from accelerate import init_empty_weights
+        from safetensors.torch import load_file
 
         t0 = time.time()
         cfg = WanTransformer3DModel.load_config(model_id, subfolder="transformer", **_lfo)
@@ -107,19 +108,27 @@ def _load_transformer_snap(model_id: str, dtype, _lfo):
         with init_empty_weights():
             transformer = WanTransformer3DModel.from_config(cfg)
 
-        load_checkpoint_in_model(
-            transformer,
-            _snap_sf(model_id),
-            # device_map dict olmali: "auto" string'i accelerate'te
-            # AttributeError("'str' object has no attribute 'values'") verir ve
-            # snapshot hizli yolu hic calismaz (her acilista ~160 s normal yukleme).
-            device_map={"": "cuda"},
-        )
+        # Not: accelerate.load_checkpoint_in_model kullanilmiyor.
+        #  - device_map="auto" (string) -> AttributeError("'str' object has no attribute 'values'")
+        #  - dict device_map ile de agirliklar bos modelin fp32 dtype'ina cast edilir:
+        #    28.6 GB bf16 snapshot ~57 GB olur, A40'ta OOM (pod q27jlkfhj94619 logu).
+        # load_state_dict(assign=True) tensorleri snapshot'taki dtype ile (bf16 + normal
+        # yuklemenin fp32 tuttugu modüller) aynen yerlestirir; normal yolla birebir ayni.
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        sd = load_file(_snap_sf(model_id), device=dev)
+        # Snapshot baska bir GPU'da (bf16/fp16) olusturulduysa yarim-hassasiyetli
+        # tensorleri bu GPU'nun dtype'ina cevir; fp32 tutulan modüllere dokunma.
+        for k, v in sd.items():
+            if v.dtype in (torch.bfloat16, torch.float16) and v.dtype != dtype:
+                sd[k] = v.to(dtype)
+        transformer.load_state_dict(sd, strict=True, assign=True)
+        del sd
+        # Kalici olmayan buffer'lar (init_empty_weights bunlari CPU'da olusturur) ayni cihaza
+        transformer = transformer.to(dev)
         # Eksik anahtar varsa parametreler meta'da kalir ve uretimde patlar: reddet
         meta = [n for n, p in transformer.named_parameters() if p.device.type == "meta"]
         if meta:
             raise RuntimeError(f"snapshot eksik: {len(meta)} parametre meta'da (ör. {meta[0]})")
-        transformer = transformer.to(dtype)
         print(f"[server] Transformer snapshot yüklendi ({time.time()-t0:.1f}s)")
         return transformer
     except Exception as e:
