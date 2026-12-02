@@ -110,7 +110,10 @@ def _load_transformer_snap(model_id: str, dtype, _lfo):
         load_checkpoint_in_model(
             transformer,
             _snap_sf(model_id),
-            device_map="auto",
+            # device_map dict olmali: "auto" string'i accelerate'te
+            # AttributeError("'str' object has no attribute 'values'") verir ve
+            # snapshot hizli yolu hic calismaz (her acilista ~160 s normal yukleme).
+            device_map={"": "cuda"},
         )
         # Eksik anahtar varsa parametreler meta'da kalir ve uretimde patlar: reddet
         meta = [n for n, p in transformer.named_parameters() if p.device.type == "meta"]
