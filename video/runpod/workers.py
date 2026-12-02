@@ -274,7 +274,7 @@ def _generate_clips_worker(
         import base64, io as _io
         raw = base64.b64decode(reference_image_b64)
         _ref_image = Image.open(_io.BytesIO(raw)).convert("RGB")
-        rw, rh = model_loader._i2v_size(_ref_image, "480p")
+        rw, rh = model_loader._i2v_size(_ref_image)
         _ref_image = _ref_image.resize((rw, rh))
         width, height = rw, rh
         print(f"[generate] I2V karakter görseli: {rw}×{rh}")
@@ -505,7 +505,11 @@ def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_scr
 
 
 def _wan_cpu_offload_worker():
-    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB)."""
+    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB).
+    I2V modunda atlanır: enable_model_cpu_offload() hook'ları .to() çağrısıyla bozulur."""
+    if state.PIPE_IS_I2V:
+        print("[vram] I2V modu: cpu offload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+        return
     t0 = time.time()
     state.PIPE.to("cpu")
     torch.cuda.empty_cache()
@@ -513,7 +517,11 @@ def _wan_cpu_offload_worker():
 
 
 def _wan_gpu_reload_worker():
-    """Wan pipeline'i GPU'ya yeniden yukler."""
+    """Wan pipeline'i GPU'ya yeniden yukler.
+    I2V modunda atlanır: .to('cuda') enable_model_cpu_offload hook'larını devre dışı bırakır (diffusers pipeline_utils:514)."""
+    if state.PIPE_IS_I2V:
+        print("[vram] I2V modu: gpu reload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+        return
     t0 = time.time()
     state.PIPE.to("cuda")
     print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")

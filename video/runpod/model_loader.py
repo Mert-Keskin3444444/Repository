@@ -11,8 +11,8 @@ import config
 import state
 
 
-def _i2v_size(image, resolution: str, mod: int = 16):
-    """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı ve çözünürlüğe uygun."""
+def _i2v_size(image, mod: int = 16):
+    """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı. 480p sabit."""
     w, h = image.size
     max_px = 720 * 1280 if resolution == "720p" else 480 * 832
     scale = (max_px / (w * h)) ** 0.5
