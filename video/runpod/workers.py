@@ -94,7 +94,7 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
                 if interp_ts:
                     I0   = to_t(fr[i])
                     I1   = to_t(fr[i + 1])
-                    pair = torch.cat([I0, I1], 1)  # [1, 6, ph, pw] — always contiguous
+                    pair = torch.cat([I0, I1], 1)  # [1, 6, ph, pw]
                     for t_val in interp_ts:
                         tt_s = torch.tensor([[[[t_val]]]], device="cuda")
                         with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
@@ -108,7 +108,8 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
                 j += 1
     except (BrokenPipeError, OSError):
         pass
-    except Exception:
+    except Exception as _rife_err:
+        print(f"[rife] in-process hata: {_rife_err!r}, subprocess fallback'e geciliyor")
         try:
             ff.stdin.close()
         except Exception:
@@ -275,7 +276,6 @@ def _generate_clips_worker(
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
             # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
             # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
-            # CFG varsayılan ayarı (4.5) generate.py tarafından iletilir; burada değiştirilmez.
             _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
             _pipe_kwargs = {}
             if _is_wan22:
@@ -510,12 +510,6 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
-    # Snapshot thread'i PIPE'a referans tutar; bitmeden silersek VRAM bosalmaz
-    # ve LatentSync OOM olur. Bitmesini bekle.
-    snap = state._SNAP_THREAD
-    if snap is not None and snap.is_alive():
-        print("[vram] Snapshot kaydi bitmesi bekleniyor...")
-        snap.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
@@ -528,7 +522,7 @@ def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
     try:
-        model_loader.load_model_tracked()
+        model_loader.load_model()
         state._PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:
