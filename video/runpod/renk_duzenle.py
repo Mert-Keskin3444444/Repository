@@ -47,6 +47,16 @@ PROFILLER = {
         "sicaklik":    0.04,
         "egri":        "0/0 0.25/0.28 0.5/0.55 0.75/0.80 1/1",
     },
+    # Seedance'ın karakteristik teal-orange renk gradyanı (soğuk gölge + sıcak ön plan)
+    "seedance": {
+        "kontrast":    1.12,
+        "tokluk":      1.28,
+        "keskinlik":   0.7,
+        "sicaklik":    0.03,
+        "egri":        "0/0 0.25/0.27 0.5/0.54 0.75/0.79 1/1",
+        # Teal-orange: gölgelere mavi-yeşil, vurgulara sarı-turuncu
+        "teal_orange": True,
+    },
 }
 
 VARSAYILAN_PROFIL = "orta"
@@ -69,9 +79,21 @@ def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int) -> None:
 
     filtreler = [eq_filter, curves_filter, unsharp_filter]
 
+    # Teal-orange renk gradyanı (Seedance profili): gölgelere mavi-yeşil, vurgulara turuncu
+    if profil.get("teal_orange"):
+        # Gölgeler: hafif teal (kırmızı -, yeşil +, mavi +)
+        # Vurgular: hafif amber (kırmızı +, yeşil +, mavi -)
+        to_filter = (
+            "colorbalance="
+            "rs=-0.04:gs=0.02:bs=0.06:"   # shadows: teal
+            "rm=0.00:gm=0.00:bm=0.00:"    # midtones: nötr
+            "rh=0.05:gh=0.02:bh=-0.04"    # highlights: amber/orange
+        )
+        filtreler.append(to_filter)
+
     # İsteğe bağlı sıcaklık (shadows/midtones'a sarı-turuncu ekler)
     s = profil["sicaklik"]
-    if abs(s) > 0.001:
+    if abs(s) > 0.001 and not profil.get("teal_orange"):
         cb_filter = (
             f"colorbalance="
             f"rs={s:.3f}:gs={s*0.4:.3f}:bs={-s:.3f}:"
@@ -127,7 +149,7 @@ def main():
         "--guc", "--güç", dest="guc",
         default=VARSAYILAN_PROFIL,
         choices=list(PROFILLER.keys()),
-        help=f"Düzeltme gücü (varsayılan: {VARSAYILAN_PROFIL})",
+        help=f"Düzeltme gücü / profil (varsayılan: {VARSAYILAN_PROFIL}; özel: seedance=teal-orange)",
     )
     p.add_argument("--crf", type=int, default=16, help="x264 CRF (16=kaliteli, 23=küçük)")
     a = p.parse_args()

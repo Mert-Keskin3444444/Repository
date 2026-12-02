@@ -275,6 +275,7 @@ def _generate_clips_worker(
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
             # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
             # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
+            # CFG varsayılan ayarı (4.5) generate.py tarafından iletilir; burada değiştirilmez.
             _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
             _pipe_kwargs = {}
             if _is_wan22:
