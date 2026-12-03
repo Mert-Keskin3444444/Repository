@@ -12,6 +12,13 @@ p.add_argument("--rife-model", default=os.environ.get("RIFE_MODEL", "4.26"), hel
 p.add_argument("--upscaler", "--yukseltici", dest="yukseltici", choices=["esrgan", "seedvr2"],
                default=os.environ.get("HD60_UPSCALER", "esrgan"), help="esrgan = hızlı (varsayılan), seedvr2 = maksimum kalite")
 p.add_argument("--seedvr2-batch", type=int, default=33, help="SeedVR2 birlikte işlenen kare (4n+1). Büyük = daha tutarlı, daha çok VRAM")
+p.add_argument("--renk-duzelt", dest="renk_duzelt", action="store_true",
+               help="Son videoya Seedance benzeri sinematik renk düzeltmesi uygula (varsayılan: seedvr2'de açık)")
+p.add_argument("--no-renk", dest="no_renk", action="store_true",
+               help="Renk düzeltmeyi kapat (--renk-duzelt ile çelişirse bu kazanır)")
+p.add_argument("--renk-guc", dest="renk_guc", default="orta",
+               choices=["hafif", "orta", "güçlü", "seedance"],
+               help="Renk düzeltme profili (varsayılan: orta; seedance=teal-orange gradyan)")
 a = p.parse_args()
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
 out = a.out or os.path.splitext(a.video)[0] + "_1080p60.mp4"
@@ -84,3 +91,21 @@ subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__f
 print(f"[✓] 1080p {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)
+
+# Renk düzeltme: SeedVR2 kullanıldıysa varsayılan olarak açık; --no-renk ile kapatılır
+_yapilacak_renk = (not a.no_renk) and (a.renk_duzelt or a.yukseltici == "seedvr2")
+if _yapilacak_renk:
+    _renk_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "renk_duzenle.py")
+    if os.path.exists(_renk_script):
+        _renk_out = os.path.splitext(out)[0] + "_renk.mp4"
+        _r = subprocess.run(
+            [sys.executable, _renk_script, "--video", out, "--out", _renk_out,
+             "--guc", a.renk_guc],
+            check=False,
+        )
+        if _r.returncode == 0 and os.path.exists(_renk_out):
+            # Renk düzeltmeli versiyonu orijinalin yerine geçir (aynı isim)
+            os.replace(_renk_out, out)
+            print(f"[✓] Renk düzeltme ({a.renk_guc}) uygulandı: {out}  ({time.time()-t0:.0f} sn)")
+        else:
+            print("[!] Renk düzeltme başarısız; orijinal korunuyor.")

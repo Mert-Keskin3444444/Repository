@@ -49,6 +49,8 @@ esac
 LORA_DIR="/workspace/loras"
 MUSUBI_DIR="/workspace/musubi-tuner"
 LOG_FILE="/workspace/lora_egitim_${ISIM}.log"
+WAN_VAE="/workspace/wan_vae/Wan2.1_VAE.pth"
+WAN_T5="/workspace/wan_t5/models_t5_umt5-xxl-enc-bf16.pth"
 
 echo "========================================================"
 echo " LoRA Eğitimi — Wan 2.1 (${MODEL})"
@@ -92,10 +94,48 @@ else
   cd "${MUSUBI_DIR}" && git pull --quiet && cd -
 fi
 
+# musubi_tuner paketi kurulu değilse yükle
+python -c "import musubi_tuner" 2>/dev/null || (echo "[KURULUM] musubi_tuner paketi yükleniyor..." && cd "${MUSUBI_DIR}" && pip install --quiet -e . && cd -)
+
+# Diffusers format uyumluluk yaması (model.py)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "${SCRIPT_DIR}/patch_musubi.py" ]]; then
+  python "${SCRIPT_DIR}/patch_musubi.py" "${MUSUBI_DIR}"
+else
+  echo "[UYARI] patch_musubi.py bulunamadı: ${SCRIPT_DIR}/patch_musubi.py"
+fi
+
 # bitsandbytes (adamw8bit için)
 python -c "import bitsandbytes" 2>/dev/null || pip install --quiet bitsandbytes
 
 mkdir -p "${LORA_DIR}"
+
+# --- Orijinal Wan VAE indir (musubi-tuner için gerekli, Diffusers formatıyla uyumsuz) ---
+if [[ ! -f "${WAN_VAE}" ]]; then
+  echo "[VAE] Orijinal Wan 2.1 VAE indiriliyor (~400 MB)..."
+  mkdir -p "$(dirname "${WAN_VAE}")"
+  python3 -c "
+from huggingface_hub import hf_hub_download
+path = hf_hub_download(repo_id='Wan-AI/Wan2.1-T2V-14B', filename='Wan2.1_VAE.pth', local_dir='$(dirname "${WAN_VAE}")')
+print('[OK] VAE indirildi:', path)
+"
+else
+  echo "[OK] Wan VAE mevcut: ${WAN_VAE}"
+fi
+
+# --- Orijinal Wan T5 indir (musubi-tuner için gerekli, Diffusers sharded formatıyla uyumsuz) ---
+if [[ ! -f "${WAN_T5}" ]]; then
+  echo "[T5] Orijinal Wan 2.1 T5 metin kodlayıcı indiriliyor (~9 GB)..."
+  mkdir -p "$(dirname "${WAN_T5}")"
+  python3 -c "
+from huggingface_hub import hf_hub_download
+path = hf_hub_download(repo_id='Wan-AI/Wan2.1-T2V-14B', filename='models_t5_umt5-xxl-enc-bf16.pth', local_dir='$(dirname "${WAN_T5}")')
+print('[OK] T5 indirildi:', path)
+"
+else
+  echo "[OK] Wan T5 mevcut: ${WAN_T5}"
+fi
+
 
 # --- Checkpoint kaydetme sıklığı ---
 SAVE_STEPS=$(( ADIM / 5 ))
@@ -109,27 +149,28 @@ FP8_FLAG=""
 echo ""
 echo "[1/3] Latent önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_latents.py" \
-  --vae "${MODEL_DIR}/vae" \
+  --vae "${WAN_VAE}" \
   --dataset_config "${VERI}/dataset.toml" \
-  --vae_chunk_size 32 \
+  --skip_existing \
   2>&1 | tee -a "${LOG_FILE}"
 
 echo ""
 echo "[2/3] Metin gömme önbelleği hazırlanıyor..."
 python "${MUSUBI_DIR}/wan_cache_text_encoder_outputs.py" \
-  --text_encoder1 "${MODEL_DIR}/text_encoder" \
+  --t5 "${WAN_T5}" \
   --dataset_config "${VERI}/dataset.toml" \
+  --skip_existing \
   2>&1 | tee -a "${LOG_FILE}"
 
 # --- Eğitim ---
 echo ""
-echo "[3/3] Eğitim başlıyor (${ADIM} adım, bu ~$( echo "scale=0; ${ADIM} * 3 / 60" | bc ) dk sürebilir)..."
+echo "[3/3] Eğitim başlıyor (${ADIM} adım, bu ~$(( ADIM * 3 / 60 )) dk sürebilir)..."
 START_TIME=$(date +%s)
 
 python "${MUSUBI_DIR}/wan_train_network.py" \
   --dit "${MODEL_DIR}/transformer" \
-  --vae "${MODEL_DIR}/vae" \
-  --text_encoder1 "${MODEL_DIR}/text_encoder" \
+  --vae "${WAN_VAE}" \
+  --t5 "${WAN_T5}" \
   --dataset_config "${VERI}/dataset.toml" \
   --output_dir "${LORA_DIR}" \
   --output_name "${ISIM}" \
@@ -142,8 +183,7 @@ python "${MUSUBI_DIR}/wan_train_network.py" \
   --save_every_n_steps "${SAVE_STEPS}" \
   --mixed_precision bf16 \
   --gradient_checkpointing \
-  --cache_latents \
-  --cache_text_encoder_outputs \
+  --sdpa \
   ${FP8_FLAG} \
   2>&1 | tee -a "${LOG_FILE}"
 

@@ -26,31 +26,81 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
 fi
 
 # Gerekli paketleri kur.
-# /workspace/pylib network volume'de kalici; pod yeniden baslayinca tekrar kurmaya gerek kalmaz.
-PIP_TARGET="/workspace/pylib"
-mkdir -p "$PIP_TARGET"
-export PYTHONPATH="$PIP_TARGET:$PYTHONPATH"
-
-if /usr/local/bin/python3 -c "
-import sys
-sys.path.insert(0, '$PIP_TARGET')
-import fastapi, uvicorn, diffusers, transformers, accelerate, peft, PIL, imageio, numpy
-" 2>/dev/null; then
+# /workspace/pyenv network volume'de kalici bir venv; --system-site-packages ile
+# pod imajinin CUDA'ya uygun torch'unu GORUR ve yeniden kurmaz.
+# (Eski "pip --target /workspace/pylib" yontemi torch + CUDA 13 tekerleklerini de
+#  hedefe kurup PYTHONPATH'in basina koyuyordu; imajin torch'unu gölgeliyordu.)
+VENV="/workspace/pyenv"
+PY="$VENV/bin/python"
+if [ ! -x "$PY" ] || ! "$PY" -c "import torch" 2>/dev/null; then
+    echo "[sunucu] venv olusturuluyor: $VENV"
+    rm -rf "$VENV"
+    if ! /usr/local/bin/python3 -m venv --system-site-packages "$VENV"; then
+        echo "[sunucu] UYARI: venv olusturulamadi, sistem python'u kullanilacak"
+        PY="/usr/local/bin/python3"
+    fi
+fi
+# diffusers yalnizca import edilebilir olmasi yetmez: <0.33 surumunde WanPipeline yok ve
+# kontrol gecip kurulum atlanirsa model yuklemesi ImportError verir. Wan siniflarini dogrudan dene.
+# sentencepiece + sacremoses: prompt_gelistir'in Türkçe->İngilizce modeli (opus-mt, MarianTokenizer)
+# bunlar olmadan ImportError verip kaba sözlük çevirisine düşüyordu (site pod'u logu).
+if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, imageio, numpy, sentencepiece, sacremoses; from diffusers import WanPipeline, AutoencoderKLWan" 2>/dev/null; then
     echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
 else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
-    pip install -q --target="$PIP_TARGET" \
-        fastapi "uvicorn[standard]" diffusers transformers accelerate peft \
-        opencv-python-headless spandrel \
+    "$PY" -m pip install -q \
+        fastapi "uvicorn[standard]" "diffusers>=0.33.0" transformers accelerate peft sentencepiece sacremoses \
+        opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
 fi
+# mert_engine prompt parser (ses/sfx otomatik ayrıştırma) — YEDEK: aşağıdaki tarball adımı
+# her açılışta güncel kopyayı $DEST/mert_engine'e koyar; server_main.py $DEST'ten çalıştığı için
+# o kopya site-packages'taki (bir kez kurulup hiç güncellenmeyen) pip kopyasından önce gelir.
+if ! "$PY" -c "from mert_engine.prompt.parser import parse" 2>/dev/null; then
+    echo "[sunucu] mert_engine kuruluyor..."
+    "$PY" -m pip install -q "git+https://github.com/Mert-Keskin3444444/Repository.git" || true
+fi
+# Torch'un imajdaki surum oldugunu dogrula (gölgelenme olmamali)
+"$PY" -c "import torch; print('[sunucu] torch', torch.__version__, 'cuda', torch.cuda.is_available())" || true
 
 # Tum modulleri GitHub'dan cek (modüler split: app.py giriş noktası)
 echo "[sunucu] Modüller indiriliyor..."
-for MODULE in server_main.py config.py state.py model_loader.py workers.py jobs.py ui.py server.py; do
+for MODULE in server_main.py config.py state.py model_loader.py workers.py jobs.py ui.py server.py konu_genislet.py; do
     echo "  -> $MODULE"
     curl -fsSL "$BASE_URL/$MODULE" -o "$DEST/$MODULE"
 done
+
+# Prompt geliştirici + kütüphane: server_main /workspace/video'dan import ediyor.
+# Önceden hiç güncellenmiyordu: canlı site 28.11 tarihli eski kopyayı kullanıyordu
+# (sonraki tüm sözlük/tür düzeltmeleri prod'a ulaşmıyordu). Geçici dosyaya indir +
+# atomik mv: paylaşılan volume'de aynı anda açılan pod'lar yarım dosya görmesin.
+RAW_ROOT="${BASE_URL%/video/runpod}"
+mkdir -p /workspace/video/promptlar
+for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json; do
+    HEDEF="/workspace/$REL"
+    if curl -fsSL "$RAW_ROOT/$REL" -o "$HEDEF.tmp.$$"; then
+        mv -f "$HEDEF.tmp.$$" "$HEDEF"
+        echo "  -> $REL"
+    else
+        rm -f "$HEDEF.tmp.$$"
+        echo "[sunucu] UYARI: $REL indirilemedi, mevcut kopya kullanilacak"
+    fi
+done
+
+# mert_engine paketi: server_main tek-prompt ayrıştırıcısını (mert_engine.prompt.parser)
+# buradan import ediyor; paket hiç indirilmediği için tek-prompt modu prod'da kapalıydı.
+ME_REF="${BASE_URL#*/Repository/}"; ME_REF="${ME_REF%/video/runpod}"
+ME_TMP=$(mktemp -d)
+if curl -fsSL "https://codeload.github.com/Mert-Keskin3444444/Repository/tar.gz/$ME_REF" 2>/dev/null \
+        | tar -xz -C "$ME_TMP" --wildcards "*/mert_engine/*" 2>/dev/null \
+        && compgen -G "$ME_TMP/*/mert_engine/__init__.py" >/dev/null; then
+    rm -rf "$DEST/mert_engine"
+    mv "$ME_TMP"/*/mert_engine "$DEST/mert_engine"
+    echo "  -> mert_engine/"
+else
+    echo "[sunucu] UYARI: mert_engine indirilemedi (tek-prompt ayristirma devre disi kalir)"
+fi
+rm -rf "$ME_TMP"
 
 # QC kapisi modulu (workspace/video altında prompt_gelistir ile birlikte)
 QC_URL="$BASE_URL/qc_kapisi.py"
@@ -88,7 +138,7 @@ except Exception as e:
 " 2>&1
 ) 9>"$HF_HOME/.download.lock"
 
-nohup /usr/local/bin/python3 "$DEST/server_main.py" > "$LOG" 2>&1 &
+nohup "$PY" "$DEST/server_main.py" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"

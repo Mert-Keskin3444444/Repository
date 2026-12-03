@@ -261,7 +261,7 @@ pipe = WanPipeline.from_pretrained(model_id, device_map="balanced")
 
 ## 16. Seedance Kalitesine Yaklaşma — Araştırma Bulguları (Kasım 2026)
 
-### 16a. Yeni Kalite LoRA'ları (PR #XX)
+### 16a. Yeni Kalite LoRA'ları
 
 Wan2.2 T2V modelleri için iki yeni community LoRA presetı eklendi:
 
@@ -397,7 +397,64 @@ if getattr(args, "motion_preset", ""):
 
 ---
 
-## 18. İnsansı Hareket Kalitesi — Araştırma ve Uygulama (PR #87)
+## 18. Yüz/Cilt Gerçekçiliği — CodeFormer Post-Processing (30 Kasım 2026)
+
+### 18a. Wan 2.1/2.2 İçin Yüz LoRA Araştırması
+
+HuggingFace üzerinde yapılan kapsamlı araştırmada (3 ayrı arama, 7 repo inceleme) Wan 2.1/2.2 için mevcut `detay` / `realism` / `fusionx` presetlerinin ötesinde **belgelenmiş yüz/cilt kalite LoRA'sı bulunamadı**. Tespit edilenler:
+
+| Repo | Dosya | Durum |
+|---|---|---|
+| `DeepBeepMeep/Wan2.1` | `Stand-In_wan2.1_T2V_14B_ver1.0_bf16.safetensors` (629 MB) | Kimlik tutarlılığı (açıklama yok, doğrulanmadı) |
+| `Kijai/WanVideo_comfy` | `FantasyPortrait/Wan2_1_FantasyPortrait_fp16.safetensors` | Portrait — LoRA mı modül mü belirsiz |
+| CivitAI | — | 403 Forbidden, ulaşılamadı |
+
+**Wan2.1 sonucu:** Mevcut `realism` presetinin (`cinemoraX` tetikleyici) yüz/cilt için en iyi açık kaynak seçenek olduğu doğrulandı. Wan2.2 için bkz. §16a polyhedron / instareal.
+
+### 17b. Geliştirilmiş Negatif Prompt Önerisi
+
+Mevcut `WAN_NEGATIVE`'e eklenebilecek yüz/vücut artefakt terimleri:
+
+```python
+# Mevcut WAN_NEGATIVE sonuna eklenebilecek terimler:
+"bad anatomy, bad proportions, extra limbs, missing limbs, floating limbs, "
+"disconnected limbs, mutated hands, malformed hands, long neck, asymmetric face, "
+"cross-eyed, blank stare, unnatural expression, stiff face, plastic skin, "
+"waxy skin, oversaturated, temporal flicker, flickering frames"
+```
+
+**Dikkat:** Bu terimlerin CFG ≤ 1.0 (hızlı mod) ile etkisi sıfırdır — `--yavas` ile kullanılmalı.
+
+### 17c. CodeFormer Post-Processing Entegrasyonu
+
+**Karar:** `generate.py` pipeline'ına dahil edilmek yerine **bağımsız post-processing scripti** olarak eklendi (merge çakışma riski yok, isteğe bağlı kullanım).
+
+**Eklenen dosyalar:**
+- `video/runpod/yuz_restore.py` — CodeFormer wrapper script
+- `video/runpod/codeformer_kurulum.sh` — idempotent kurulum (~800 MB)
+- `video/runpod/ortam.sh` — `yuzrestore` ve `codeformer-kur` alias eklendi
+
+**Kullanım:**
+```bash
+bash /workspace/video/codeformer_kurulum.sh   # bir kere kur
+yuzrestore --video cikti.mp4                  # varsayılan (--guc 0.5)
+yuzrestore --video cikti.mp4 --guc 0.7        # kimlik koruma önceliği
+```
+
+**CodeFormer vs GFPGAN:**
+
+| Özellik | CodeFormer | GFPGAN |
+|---|---|---|
+| Video desteği | Native (--input_path video.mp4) | Yok — kare döngüsü gerekir |
+| Kalite/kimlik dengesi | `-w` parametresi (0–1) | `-v 1.3/1.4` ile sınırlı |
+| Lisans | NTU S-Lab (ticari kullanım kısıtlı) | Apache 2.0 |
+| **Tercih** | **Video için bu** | Görüntü için, hız kritikse |
+
+**Bilinen kısıtlamalar:** Temporal flicker (hafif `--guc 0.6–0.7` azaltır), küçük/açılı yüz tespiti başarısız olabilir, 5+ dakika kliplerde bellek baskısı.
+
+---
+
+## 19. İnsansı Hareket Kalitesi — Araştırma ve Uygulama (PR #119)
 
 ### Teşhis: Wan'ın Yapaylık Nedenleri
 
@@ -412,7 +469,7 @@ Wan2.1/2.2'nin insan hareketlerini yapay/robotik üretmesinin temel nedenleri:
 | Nefessiz duruş | Göğüs hareketi tanımsız | Göğüs kalkma + omuz mikro-hareketi token'ları |
 | Stiff hands-at-sides | Default pose | gundelik_hareket önayarı ile idling behavior |
 
-### 18a. human_motion.py Modülü
+### 19a. human_motion.py Modülü
 
 `video/runpod/human_motion.py` — 12 önayar, 16 vücut katmanı.
 
@@ -435,7 +492,7 @@ Wan2.1/2.2'nin insan hareketlerini yapay/robotik üretmesinin temel nedenleri:
 `agirlik_transferi`, `kol_sallanimi`, `omuz_ziplama`, `ritim_momentum`, `dans_akcani`,
 `kalca_salinimi`, `dengeli_duruş`, `omurga_hareket`, `sac_fizigi`, `kiyafet_fizigi`
 
-### 18b. generate.py Entegrasyonu
+### 19b. generate.py Entegrasyonu
 
 ```python
 from human_motion import apply_human_motion
@@ -458,19 +515,20 @@ prompt, neg2 = apply_human_motion(prompt, "dogal_yuruyus")
 negative = ", ".join(filter(None, [negative, neg1, neg2]))
 ```
 
-### 18c. kutuphane.json Genişletmesi
+### 19c. kutuphane.json Genişletmesi
 
 - `gelistirici.turler.insan.hareket` → kapsamlı biomechanics tanımı (ağırlık transferi + mimik + nefes + el fiziği)
 - `gelistirici.turler.insan.mimik` → yeni alan, Duchenne gülümseme + sakkadik göz hareketi
 - `gelistirici.hareket_istekleri` → 11 yeni Türkçe tetikleyici (yürüyor→dogal_yuruyus, dans→dans_serbest vb.)
 
-### 18d. Önemli Kurallar
+### 19d. Önemli Kurallar
 
 1. **CFG uyarısı:** CFG=1.0 (lightx2v hızlı mod) negatif prompt çalışmaz — sadece pozitif token'lar.
 2. **Tek hareket kuralı:** 5 saniyede tek ana hareket. Dans + yürüyüş + konuşma birleştirme = bozulma.
 3. **Çekim mesafesi:** Yüz mimik için close-up/medium; tam vücut dans için full shot. Uzakta yüz göremez.
 4. **Wan2.2 avantajı:** A14B MoE mimarisi human motion için Wan2.1-14B'den daha iyi — önce wan22 dene.
 5. **SeedVR2 + human:** `--maks` flag ile SeedVR2 upscale, yüz detayını ve cilt dokusunu belirgin artırır.
+
 
 ---
 
@@ -486,3 +544,4 @@ Repodaki belgeler:
 - SeedVR2 karar notu: `video/runpod/SEEDVR2.md`
 - Motion preset modülü: `video/runpod/motion_preset.py`
 - İnsansı hareket modülü: `video/runpod/human_motion.py`
+

@@ -24,6 +24,13 @@ import json
 import os
 import re
 
+# Türkçe karakter normalizasyon — yazım toleransı için (ç→c, ğ→g, ı→i, ö→o, ş→s, ü→u)
+_TR_ASCII_MAP = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosucgiosu")
+
+
+def tr_normalize(metin: str) -> str:
+    return metin.translate(_TR_ASCII_MAP)
+
 KUTUPHANE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "promptlar", "kutuphane.json")
 CEVIRI_MODELI = os.environ.get("GELISTIR_CEVIRI", "Helsinki-NLP/opus-mt-tr-en")
 LLM_MODELI = os.environ.get("GELISTIR_LLM", "Qwen/Qwen2.5-1.5B-Instruct")
@@ -117,11 +124,16 @@ def sozluk_cevir(metin):
     """Kaba kelime kelime çeviri (en uzun eşleşme önce). Tanınmayan kelimeler olduğu gibi kalır:
     Wan'ın metin kodlayıcısı (umT5) çok dilli olduğu için yine de anlam taşır."""
     sozluk = kutuphane()["gelistirici"]["sozluk"]
+    # Türkçe-özel harf içeren anahtarların ASCII kopyalarını ekle (yazım toleransı)
+    # Yalnızca sosyük'te karşılığı olmayan normalized varyantları ekle (çam/cam çakışmasını önler)
+    sozluk_ekstra = {tr_normalize(k): v for k, v in sozluk.items()
+                     if tr_normalize(k) != k and tr_normalize(k) not in sozluk}
+    sozluk_tam = {**sozluk_ekstra, **sozluk}  # orijinal anahtarlar öncelikli
 
-    desen = re.compile(r"(?<!\w)(" + "|".join(re.escape(k) for k in sorted(sozluk, key=len, reverse=True)) + r")(?!\w)")
+    desen = re.compile(r"(?<!\w)(" + "|".join(re.escape(k) for k in sorted(sozluk_tam, key=len, reverse=True)) + r")(?!\w)")
 
     def kelimeler(parca):  # tek geçişte değiştir: çevrilen İngilizce kelime yeniden çevrilmesin ("at")
-        return desen.sub(lambda m: sozluk[m.group(1)], " ".join(parca))
+        return desen.sub(lambda m: sozluk_tam[m.group(1)], " ".join(parca))
 
     t = kucuk(metin)
     # kamera istekleri kurallarla ayrıca yazılıyor: "havadan çekim", "yakın çekim" gibi ifadeleri özneden çıkar
@@ -135,10 +147,14 @@ def sozluk_cevir(metin):
     sifatfiil = [i for i, k in enumerate(w[:-1]) if re.search(r"(y?[ae]n)$", k) and len(k) > 3]
     if sifatfiil:
         i = j = sifatfiil[-1]
-        if i > 0 and f"{w[i - 1]} {w[i]}" in sozluk:  # "dans eden", "dumanı tüten" gibi iki kelimelik
+        if i > 0 and f"{w[i - 1]} {w[i]}" in sozluk_tam:  # "dans eden", "dumanı tüten" gibi iki kelimelik
             j = i - 1
-        bas = kelimeler(w[i + 1:])
-        sonuc = f"{'an' if bas[:1] in 'aeiou' else 'a'} {bas} {kelimeler(w[j:i + 1])} {kelimeler(w[:j])}"
+        fiil_kismi = kelimeler(w[j:i + 1])
+        if fiil_kismi == " ".join(w[j:i + 1]):  # fiil çevrilemediyse yeniden sıralama atlanır
+            sonuc = kelimeler(w)
+        else:
+            bas = kelimeler(w[i + 1:])
+            sonuc = f"{'an' if bas[:1] in 'aeiou' else 'a'} {bas} {fiil_kismi} {kelimeler(w[:j])}"
     else:
         sonuc = kelimeler(w)
     sonuc = re.sub(r"(\s*,)+", ",", re.sub(r"\s{2,}", " ", sonuc)).strip(" ,")
@@ -152,8 +168,18 @@ def sozluk_cevir(metin):
 
 # ---------------------------------------------------------------- kural tabanlı geliştirme
 def tur_bul(tr_kucuk):
-    for ad, t in kutuphane()["gelistirici"]["turler"].items():
-        if t["anahtar"] and herhangi(tr_kucuk, t["anahtar"]):
+    # "haric": türü tetikleyen kelimeyi içeren ama o türe ait olmayan ifadeler
+    # ("köpek balığı" evcil değil, "mavi saat" ürün değil). Eşleşirse o tür atlanır.
+    turler = kutuphane()["gelistirici"]["turler"]
+    tr_norm = tr_normalize(tr_kucuk)
+    for ad, t in turler.items():
+        if t["anahtar"] and herhangi(tr_kucuk, t["anahtar"]) and not herhangi(tr_kucuk, t.get("haric", [])):
+            return ad
+    # Fuzzy fallback: normalize both input and keywords for typo tolerance
+    for ad, t in turler.items():
+        if not t["anahtar"] or any(eslesir(tr_norm, tr_normalize(a)) for a in t.get("haric", [])):
+            continue
+        if any(eslesir(tr_norm, tr_normalize(a)) for a in t["anahtar"]):
             return ad
     return "genel"
 
@@ -206,7 +232,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     ezilen = set()
     for istek in g["kamera_istekleri"]:  # kullanıcının açıkça istediği kamera/çekim varsayılanı ezer (ilk eşleşen)
         if herhangi(tr, istek["anahtar"]):
-            for k in ("cekim", "kamera", "hareket"):
+            for k in ("cekim", "kamera", "hareket", "lens", "doku"):
                 if k in istek and k not in ezilen:
                     t[k] = istek[k]
                     ezilen.add(k)
@@ -246,7 +272,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             isik,
             t["lens"],
             t["doku"],
-            g["ortak_son"],
+            t.get("son", g["ortak_son"]),
         ]
         if dikey:
             parcalar.insert(3, g["dikey_kadraj"])

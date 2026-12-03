@@ -14,9 +14,11 @@ Kalite modları (A40 / 48 GB için tahmini süreler, 5 sn klip):
   Hızlı (varsayılan) : --model wan14b                        → 480p, ~1-2 dk
   Yüksek çözünürlük  : --model wan22-14b --resolution 720p   → 720p native, ~3-4 dk
   Maksimum kalite    : --model wan22-14b --maks               → 720p + SeedVR2 1080p, ~25-30 dk
+  Seedance benzeri   : --seedance-stil --prompt "..."         → Wan2.2 + LoRA + renk düzeltme
 
 Örnek:
   python generate.py --prompt "A red fox running through snowy forest, cinematic"
+  python generate.py --seedance-stil --prompt "..."           # Seedance benzeri çıktı
   python generate.py --model wan22-14b --maks --prompt "..."  # En yüksek kalite
   python generate.py --model wan22-14b --resolution 720p --hd60s --prompt "..."  # Eşdeğer
   python generate.py --model wan22-14b --prompt "..."   # Wan 2.2 14B, 480p
@@ -105,7 +107,7 @@ MODELS = {
     "cogvideox2b": "THUDM/CogVideoX-2b",
 }
 
-# Wan'ın önerdiği negatif prompt (bulanıklık, bozuk el/yüz vb. engeller)
+# Wan2.1 negatif prompt (standart)
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
     "paintings, images, static, overall gray, worst quality, low quality, JPEG "
@@ -113,6 +115,19 @@ WAN_NEGATIVE = (
     "poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, "
     "still picture, messy background, three legs, many people in the background, "
     "walking backwards"
+)
+
+# Wan2.2 MoE için genişletilmiş negatif prompt: temporal tutarsızlık + ek artifakt tokenları
+WAN22_NEGATIVE = (
+    "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
+    "paintings, images, static, overall gray, worst quality, low quality, JPEG "
+    "compression residue, ugly, incomplete, extra fingers, poorly drawn hands, "
+    "poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, "
+    "still picture, messy background, three legs, many people in the background, "
+    "walking backwards, flickering, strobing, temporal inconsistency, jitter, "
+    "overexposed highlights, crushed blacks, lens flare, chromatic aberration, "
+    "grainy, film grain, noisy, watermark, text, logo, bad anatomy, worst hands, "
+    "blurry motion, motion artifacts, compression artifacts, low resolution"
 )
 
 
@@ -255,6 +270,9 @@ def run_wan(model_key, args):
         pipe.unload_lora_weights()
 
     # Kullanıcı tarafından verilen özel LoRA yükle (--lora argümanı)
+    # Etkin adapter listesi: set_adapters her cagrida listeyi DEGISTIRIR; ozel ve
+    # kalite LoRA'si birlikte verilirse ikisi de etkin kalmali.
+    active_adapters, active_weights = [], []
     custom_lora = getattr(args, "lora", None)
     if custom_lora and model_key.startswith("wan"):
         if os.path.exists(custom_lora):
@@ -265,7 +283,8 @@ def run_wan(model_key, args):
                 weight_name=os.path.basename(custom_lora),
                 adapter_name="custom",
             )
-            pipe.set_adapters(["custom"], adapter_weights=[lora_scale])
+            active_adapters.append("custom"); active_weights.append(lora_scale)
+            pipe.set_adapters(active_adapters, adapter_weights=active_weights)
         else:
             print(f"[!] Uyarı: LoRA dosyası bulunamadı, atlanıyor: {custom_lora}")
 
@@ -290,11 +309,13 @@ def run_wan(model_key, args):
                         pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(hi_path), adapter_name="quality_hi")
                         pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(lo_path), adapter_name="quality_lo",
                                                load_into_transformer_2=True)
-                        pipe.set_adapters(["quality_hi", "quality_lo"], adapter_weights=[kscale, kscale])
+                        active_adapters += ["quality_hi", "quality_lo"]; active_weights += [kscale, kscale]
+                        pipe.set_adapters(active_adapters, adapter_weights=active_weights)
                     elif os.path.exists(lp):
                         print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
                         pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
-                        pipe.set_adapters(["quality"], adapter_weights=[kscale])
+                        active_adapters.append("quality"); active_weights.append(kscale)
+                        pipe.set_adapters(active_adapters, adapter_weights=active_weights)
                     else:
                         print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
             except Exception as e:
@@ -325,23 +346,43 @@ def run_wan(model_key, args):
     frames = args.frames or 25
     frames = ((frames - 1) // 4) * 4 + 1  # Wan 4k+1 kare ister
     gen = torch.Generator("cpu").manual_seed(args.seed)
-    cfg = args.guidance or (1.0 if fast else 5.0)
+    _guidance_explicit = args.guidance is not None
+    cfg = args.guidance if _guidance_explicit else (1.0 if fast else 5.0)
     n_steps = args.steps or (4 if fast else 20)
 
     is22 = model_key == "wan22-14b"
+    cfg2 = getattr(args, "cfg2", 0.0)
+    # Wan2.2 varsayılan CFG 4.5 (topluluk testi: 5.0 aşırı keskin, 4.5 daha iyi ayrıntı/hareket dengesi).
+    # Yalnızca kullanıcı açıkça --guidance belirtmemişse uygulanır; açık değer her zaman korunur.
+    if not _guidance_explicit and is22 and not fast:
+        cfg = 4.5
+
     if getattr(args, "degisken_cfg", False) and not fast:
         if is22:
-            kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": 1.0}
-            print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü 1.0")
+            # Değişken CFG: ilk yarı (yüksek gürültü) → cfg, ikinci yarı → 1.0
+            # cfg2 argümanı verilmişse onu kullan; yoksa varsayılan 1.0
+            g2 = cfg2 if cfg2 > 0 else 1.0
+            kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": g2}
+            print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü {g2:.1f}")
         else:
             print("[!] --degisken-cfg yalnızca Wan2.2 (A14B) ile çalışır; Wan2.1 için atlanıyor.")
             kw_cfg = {"guidance_scale": cfg}
+    elif is22:
+        # Wan2.2 MoE: transformer ve transformer_2 bağımsız rehberlik kullanır.
+        # guidance_scale_2=1.0 (varsayılan) düşük gürültü adımlarını serbest bırakır
+        # ve daha doğal harekete yol açar.
+        g2 = cfg2 if cfg2 > 0 else 1.0
+        kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": g2}
+        print(f"[i] Wan2.2 çift rehberlik: guidance={cfg:.1f} guidance_2={g2:.1f}")
     else:
         kw_cfg = {"guidance_scale": cfg}
 
+    # Wan2.2 için gelişmiş negatif prompt; Wan2.1 için standart
+    _neg_default = WAN22_NEGATIVE if is22 else WAN_NEGATIVE
+
     out = pipe(
         prompt=args.prompt,
-        negative_prompt=args.negative or WAN_NEGATIVE,
+        negative_prompt=args.negative or _neg_default,
         height=height,
         width=width,
         num_frames=frames,
@@ -385,7 +426,7 @@ def main():
     p.add_argument("--resolution", default="480p", choices=["480p", "720p"], help="Sadece Wan için")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = 25)")
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 4 hızlı / 50 maks / 20 yavaş)")
-    p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
+    p.add_argument("--guidance", type=float, default=None, help="CFG ölçeği (varsayılan: hızlı modda 1.0, normal modda 5.0)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--lora", default="", help="Özel LoRA dosya yolu (.safetensors veya .pt)")
     p.add_argument("--lora-scale", dest="lora_scale", type=float, default=1.0, help="LoRA ağırlık katsayısı (0.0-1.0, varsayılan: 1.0)")
@@ -396,6 +437,15 @@ def main():
                    help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0, polyhedron≈0.8, instareal≈0.9)")
     p.add_argument("--degisken-cfg", dest="degisken_cfg", action="store_true",
                    help="Değişken CFG zamanlaması: ilk yarı yüksek CFG → ikinci yarı 1.0 (daha doğal hareket)")
+    p.add_argument("--cfg2", type=float, default=0.0,
+                   help="Wan2.2 ikinci transformer (düşük gürültü) CFG ölçeği (0 = 1.0 varsayılan)")
+    p.add_argument("--renk-duzelt", dest="renk_duzelt", action="store_true",
+                   help="Son videoya Seedance benzeri sinematik renk düzeltmesi uygula")
+    p.add_argument("--renk-guc", dest="renk_guc", default="orta",
+                   choices=["hafif", "orta", "güçlü", "seedance"],
+                   help="Renk düzeltme profili (varsayılan: orta; seedance=teal-orange gradyan)")
+    p.add_argument("--seedance-stil", dest="seedance_stil", action="store_true",
+                   help="Seedance benzeri ön ayar: Wan2.2 + polyhedron LoRA + renk düzeltme + 720p + 20 adım")
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (20 adımlı üretim)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE)")
@@ -415,6 +465,46 @@ def main():
         if not args.steps:
             args.steps = 50
         args.hd60s = True
+
+    # --seedance-stil: Seedance benzeri maksimum görsel kalite
+    if args.seedance_stil:
+        # Model: Wan2.2 (en yüksek kalite), 720p, 20 adım, çift rehberlik
+        if args.model == "auto":
+            args.model = "wan22-14b"
+        args.resolution = "720p"
+        args.fast = False
+        if not args.steps:
+            args.steps = 20
+        # SeedVR2 kuruluysa --hd60s, yoksa --hd60 (Real-ESRGAN fallback)
+        _seedvr2_cli = "/workspace/apps/SeedVR2/inference_cli.py"
+        if os.path.exists(_seedvr2_cli):
+            args.hd60s = True
+        else:
+            args.hd60 = True
+            print("[i] Seedance-stil: SeedVR2 kurulu değil, Real-ESRGAN kullanılıyor")
+        # Kalite LoRA: polyhedron (cilt/el/göz gerçekçiliği)
+        if not args.kalite_lora:
+            args.kalite_lora = "polyhedron"
+        # Renk düzeltme — Seedance teal-orange profili
+        args.renk_duzelt = True
+        if getattr(args, "renk_guc", "orta") == "orta":
+            args.renk_guc = "seedance"
+        # Prompt zenginleştirme: sahne tabanlı otomatik kamera/ışık tokenları
+        try:
+            from prompt_zenginlestir import zenginlestir as _zenginlestir
+            _zengin = _zenginlestir(args.prompt)
+            if len(_zengin) > len(args.prompt):
+                print(f"[i] Seedance-stil: prompt zenginleştirildi ({len(args.prompt)}→{len(_zengin)} kar)")
+                args.prompt = _zengin
+        except ImportError:
+            # Fallback: sabit kalite tokenları
+            kalite_tokenlar = (
+                "photorealistic, ultra-detailed, sharp focus, vivid colors, "
+                "cinematic lighting, golden hour, 8K, masterpiece"
+            )
+            if "photorealistic" not in args.prompt.lower():
+                args.prompt = args.prompt.rstrip(" ,") + ", " + kalite_tokenlar
+                print(f"[i] Seedance-stil: kalite tokenları eklendi → {len(args.prompt)} karakter")
 
     if not torch.cuda.is_available():
         raise SystemExit("GPU bulunamadı. Colab'da: Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU.")
@@ -445,7 +535,32 @@ def main():
         hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
         upscaler = "seedvr2" if args.hd60s else "esrgan"
         print(f"[+] Büyütücü: {upscaler}  ({'maksimum kalite, ~5× yavaş' if upscaler == 'seedvr2' else 'hızlı'})")
-        subprocess.run([sys.executable, hd, "--video", path, "--upscaler", upscaler], check=False)
+        hd_out = os.path.splitext(path)[0] + "_1080p60.mp4"
+        hd_cmd = [sys.executable, hd, "--video", path, "--upscaler", upscaler]
+        # generate.py renk uygulayacaksa hd60.py'nin kendi renk adımını atla (çift uygulama önleme)
+        if getattr(args, "renk_duzelt", False):
+            hd_cmd.append("--no-renk")
+        subprocess.run(hd_cmd, check=False)
+        # 1080p60 çıktısı renk düzeltme için kullanılır (varsa)
+        if os.path.exists(hd_out):
+            path = hd_out
+
+    if getattr(args, "renk_duzelt", False):
+        renk_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "renk_duzenle.py")
+        if os.path.exists(renk_script):
+            guc = getattr(args, "renk_guc", "orta")
+            renk_out = os.path.splitext(path)[0] + "_renk.mp4"
+            r = subprocess.run(
+                [sys.executable, renk_script, "--video", path, "--out", renk_out, "--guc", guc],
+                check=False,
+            )
+            if r.returncode == 0 and os.path.exists(renk_out):
+                print(f"[✓] Renk düzeltme: {renk_out}")
+                path = renk_out
+            else:
+                print("[!] Renk düzeltme başarısız, orijinal kullanılıyor.")
+        else:
+            print("[!] renk_duzenle.py bulunamadı; atlanıyor.")
 
     gc.collect()
     torch.cuda.empty_cache()

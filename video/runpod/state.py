@@ -2,10 +2,15 @@ import asyncio
 import threading
 
 PIPE         = None
+PIPE_IS_I2V  = False   # USE_I2V=1 ile başlatılınca True; reference_image_b64 ile karakter tutarlılığı
 USING_LORA   = False
 ACTIVE_MODEL = None
 _GPU_LOCK: asyncio.Lock = None
 _PIPE_RELOAD_FAILED     = False  # Son lipsync reload basarisiz; /health status: reload_failed
+_MODEL_LOADING          = False  # load_model() su an calisiyor (baslangic veya reload)
+_LOAD_ERROR: str        = ""     # Son yukleme hatasi; /health status: load_failed
+_RELOAD_TASK            = None   # Arka plan reload gorevi (tek kopya)
+_SNAP_THREAD            = None   # Arka plan snapshot kayit thread'i (PIPE'a referans tutar)
 
 # In-process RIFE (PR #39: startup'ta bir kez yuklenir, her klip icin yeniden yuklenmez)
 RIFE_NET  = None

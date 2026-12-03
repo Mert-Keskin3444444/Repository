@@ -1,7 +1,9 @@
 import os
 
-MODEL_14B_ID = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
-MODEL_1B3_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+MODEL_14B_ID  = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
+MODEL_1B3_ID  = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+MODEL_22B_ID  = "Wan-AI/Wan2.2-T2V-A14B-Diffusers"   # Wan 2.2 MoE (en yüksek kalite)
+MODEL_I2V_ID  = "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers"  # USE_I2V=1 ile karakter tutarlılığı
 LORA_DIR     = "/workspace/loras"
 LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"

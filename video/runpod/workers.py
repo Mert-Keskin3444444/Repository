@@ -92,23 +92,24 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
                 for _ in exact_ts:
                     ff.stdin.write(fr[i].tobytes())
                 if interp_ts:
-                    I0 = to_t(fr[i])
-                    I1 = to_t(fr[i + 1])
-                    batch = torch.cat([I0, I1], 1).expand(len(interp_ts), -1, -1, -1)
-                    tt    = torch.tensor(interp_ts, device="cuda").view(-1, 1, 1, 1)
-                    with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
-                        out = state.RIFE_NET(batch, tt, sl)[2][-1]
-                    frames_out = (
-                        out[:, :, :height, :width].clamp(0, 1) * 255
-                    ).round().byte().permute(0, 2, 3, 1).cpu().numpy()
-                    for fm in frames_out:
+                    I0   = to_t(fr[i])
+                    I1   = to_t(fr[i + 1])
+                    pair = torch.cat([I0, I1], 1)  # [1, 6, ph, pw]
+                    for t_val in interp_ts:
+                        tt_s = torch.tensor([[[[t_val]]]], device="cuda")
+                        with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
+                            out = state.RIFE_NET(pair, tt_s, sl)[2][-1]
+                        fm = (
+                            out[0, :, :height, :width].clamp(0, 1) * 255
+                        ).round().byte().permute(1, 2, 0).cpu().numpy()
                         ff.stdin.write(fm.tobytes())
             while j < total_out:
                 ff.stdin.write(fr[-1].tobytes())
                 j += 1
     except (BrokenPipeError, OSError):
         pass
-    except Exception:
+    except Exception as _rife_err:
+        print(f"[rife] in-process hata: {_rife_err!r}, subprocess fallback'e geciliyor")
         try:
             ff.stdin.close()
         except Exception:
@@ -239,6 +240,7 @@ def _generate_clips_worker(
     job=None,
     lora_path: str = None,
     lora_scale: float = 1.0,
+    reference_image_b64: str = None,  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
@@ -267,12 +269,34 @@ def _generate_clips_worker(
             except Exception:
                 pass
 
+    # Karakter tutarlılığı: I2V modu için referans görsel hazırla
+    _ref_image = None
+    if reference_image_b64 and state.PIPE_IS_I2V:
+        import base64, io as _io
+        raw = base64.b64decode(reference_image_b64)
+        _ref_image = Image.open(_io.BytesIO(raw)).convert("RGB")
+        rw, rh = model_loader._i2v_size(_ref_image)
+        _ref_image = _ref_image.resize((rw, rh))
+        width, height = rw, rh
+        print(f"[generate] I2V karakter görseli: {rw}×{rh}")
+
     try:
         for clip_idx in range(n_clips):
             if job is not None:
                 job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
+            # Üretim öncesi VRAM parçalanmasını temizle (720p + 14B gibi dar durumlarda OOM önler)
+            gc.collect()
+            torch.cuda.empty_cache()
+            # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
+            # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
+            _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
+            _pipe_kwargs = {}
+            if _is_wan22:
+                _pipe_kwargs["guidance_scale_2"] = 1.0
+            if _ref_image is not None:
+                _pipe_kwargs["image"] = _ref_image
             result = state.PIPE(
                 prompt=final_prompt,
                 negative_prompt=negative,
@@ -281,6 +305,7 @@ def _generate_clips_worker(
                 num_inference_steps=steps,
                 guidance_scale=guidance,
                 generator=gen,
+                **_pipe_kwargs,
             )
             frames_data = result.frames[0]
             del result
@@ -485,7 +510,11 @@ def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_scr
 
 
 def _wan_cpu_offload_worker():
-    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB)."""
+    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB).
+    I2V modunda atlanır: enable_model_cpu_offload() hook'ları .to() çağrısıyla bozulur."""
+    if state.PIPE_IS_I2V:
+        print("[vram] I2V modu: cpu offload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+        return
     t0 = time.time()
     state.PIPE.to("cpu")
     torch.cuda.empty_cache()
@@ -493,7 +522,11 @@ def _wan_cpu_offload_worker():
 
 
 def _wan_gpu_reload_worker():
-    """Wan pipeline'i GPU'ya yeniden yukler."""
+    """Wan pipeline'i GPU'ya yeniden yukler.
+    I2V modunda atlanır: .to('cuda') enable_model_cpu_offload hook'larını devre dışı bırakır (diffusers pipeline_utils:514)."""
+    if state.PIPE_IS_I2V:
+        print("[vram] I2V modu: gpu reload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+        return
     t0 = time.time()
     state.PIPE.to("cuda")
     print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")
