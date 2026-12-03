@@ -23,15 +23,20 @@ class ParsedPrompt:
 
 
 # ─── Narration / speech markers ─────────────────────────────────────────────
-# Patterns that signal someone is speaking in the video.
-_SPEECH_RE = re.compile(
-    r'(?:'
-    r'"([^"]+)"'                            # quoted speech
-    r'|(?:diyor(?:lar)?|söyler?|der(?:ler)?|bağırır?|fısıldar?)[:\s]+"?([^,\.]+)"?'
-    r'|(?:says?|shouts?|whispers?|tells?)[:\s]+"?([^,\.]+)"?'
-    r')',
-    re.IGNORECASE,
+# Konuşma yalnızca iki biçimde kabul edilir (yanlış pozitif önlemek için):
+#   1) tırnak içi metin:            adam "Merhaba dünya" diyor
+#   2) konuşma fiili + iki nokta:   anlatıcı der: Bu bir hikâye
+# Eski desen fiili kelime sınırı olmadan ve ardından boşlukla eşliyordu:
+# "gider ve kapıyı açar" -> konuşma "ve kapıyı açar", görsel "adam eve gi";
+# "ender bir manzara" -> görsel "en". Türkçede fiil sondadır, fiilden sonra
+# gelen metin konuşma değildir.
+_SPEECH_VERB = (
+    r'(?:diyor(?:lar)?|diye|der(?:ler)?|söylüyor|söyler|bağırıyor|bağırır|fısıldıyor|fısıldar'
+    r'|says?|said|shouts?|whispers?|tells?)'
 )
+_QUOTE_RE = re.compile(r'["“”«»]([^"“”«»]+)["“”«»]')
+_COLON_SPEECH_RE = re.compile(rf'(?<!\w){_SPEECH_VERB}\s*:\s*([^"“”«».\n]+)', re.IGNORECASE)
+_BARE_VERB_RE = re.compile(rf'(?<!\w){_SPEECH_VERB}(?!\w)', re.IGNORECASE)
 
 # ─── SFX keyword catalog ─────────────────────────────────────────────────────
 # Maps Turkish AND English keywords to canonical SFX names.
@@ -212,6 +217,25 @@ SFX_KEYWORDS: dict[str, str] = {
 # Sort by length desc so longer phrases match before subwords
 _SORTED_KEYWORDS = sorted(SFX_KEYWORDS.keys(), key=len, reverse=True)
 
+# Eşleme kelime başından yapılır. Eskiden düz alt dize aranıyordu: "film"->fil
+# (elephant), "yatakta"->at (horse), "smooth"->moo (cow), "window"->wind,
+# "karanlık"->kar (snow), "ağaçları"->arı (bee): SFX miksine alakasız sesler giriyordu.
+# Uzun (>=5) anahtarlar Türkçe ek alabilir (önek eşleme: "köpekler", "yağmurlu");
+# kısa anahtarlar yalnızca tam kelime ya da yaygın çekim/çoğul ekiyle eşleşir.
+_KISA_EKLER = (r'(?:s|es|ing|ed|lar|ler|ları|leri|ı|i|u|ü|a|e|ya|ye|yı|yi|yu|yü'
+               r'|da|de|ta|te|dan|den|tan|ten|ın|in|un|ün|nın|nin|nun|nün)?')
+_KISA_HARIC = {"cami", "camii", "camiye", "camide", "kara", "karada", "ata", "ate", "fili"}
+
+
+def _sfx_desen(kw: str) -> "re.Pattern[str]":
+    k = re.escape(kw)
+    if len(kw) >= 5:
+        return re.compile(rf'(?<!\w){k}')
+    return re.compile(rf'(?<!\w){k}{_KISA_EKLER}(?!\w)')
+
+
+_SFX_DESENLERI = [(kw, _sfx_desen(kw)) for kw in _SORTED_KEYWORDS]
+
 # Words / phrases to strip from visual prompt after SFX extraction
 _VISUAL_STRIP_PATTERNS = [
     r'\b(?:ses efekti|sound effect|ses?leri?|sesi?)\b',
@@ -224,22 +248,25 @@ def parse(raw_prompt: str) -> ParsedPrompt:
     """
     text = raw_prompt.strip()
 
-    # 1. Extract speech
-    speech_parts = []
-    for m in _SPEECH_RE.finditer(text):
-        part = next((g for g in m.groups() if g), "").strip()
-        if part:
-            speech_parts.append(part)
+    # 1. Extract speech (yalnızca tırnak içi ya da "fiil: metin")
+    speech_parts = [m.group(1).strip() for m in _QUOTE_RE.finditer(text)]
+    speech_parts += [m.group(1).strip() for m in _COLON_SPEECH_RE.finditer(text)]
+    speech_parts = [p for p in speech_parts if p]
     speech_text = " ".join(speech_parts)
 
-    # Remove speech markers from visual prompt
-    visual = _SPEECH_RE.sub("", text).strip()
+    # Remove speech (ve konuşma varsa artık anlamsız kalan konuşma fiillerini) görselden çıkar
+    visual = _COLON_SPEECH_RE.sub("", text)
+    visual = _QUOTE_RE.sub("", visual)
+    if speech_parts:
+        visual = _BARE_VERB_RE.sub("", visual)
+    visual = visual.strip()
 
-    # 2. Extract SFX triggers
+    # 2. Extract SFX triggers (kelime başından; bkz. _sfx_desen)
     lower_text = text.lower()
+    haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
     found_sfx: list[str] = []
-    for kw in _SORTED_KEYWORDS:
-        if kw in lower_text:
+    for kw, desen in _SFX_DESENLERI:
+        if desen.search(haric_temiz):
             canon = SFX_KEYWORDS[kw]
             if canon not in found_sfx:
                 found_sfx.append(canon)
@@ -247,7 +274,7 @@ def parse(raw_prompt: str) -> ParsedPrompt:
     # 3. Clean visual prompt
     for pat in _VISUAL_STRIP_PATTERNS:
         visual = re.sub(pat, "", visual, flags=re.IGNORECASE)
-    visual = re.sub(r'\s{2,}', " ", visual).strip(" ,.")
+    visual = re.sub(r'\s+([,.])', r'\1', re.sub(r'\s{2,}', " ", visual)).strip(" ,.")
 
     return ParsedPrompt(
         visual_prompt=visual if visual else text,
