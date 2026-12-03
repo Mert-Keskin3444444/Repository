@@ -11,12 +11,8 @@ import config
 import state
 
 
-def _i2v_size(image, mod: int = 16, resolution: str = "480p"):
-    """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı.
-
-    resolution: "720p" → ~1280x720 piksel alanı, diğerleri → ~832x480.
-    (Eskiden tanımsız `resolution` değişkenine bakıyordu: her referans görselli
-    istek NameError ile düşüyordu.)"""
+def _i2v_size(image, mod: int = 16):
+    """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı. 480p sabit."""
     w, h = image.size
     max_px = 720 * 1280 if resolution == "720p" else 480 * 832
     scale = (max_px / (w * h)) ** 0.5
@@ -373,9 +369,9 @@ def load_model():
     except Exception:
         pass
 
-    # Not: enable_attention_slicing() Wan'da etkisizdir (WanTransformer3DModel'de
-    # set_attention_slice yok, işlemciler değişmiyor); "peak VRAM azaltıldı" günlüğü
-    # yanıltıcıydı, kaldırıldı. 720p bellek tasarrufu workers.py'deki latent modda.
+    # Not: enable_attention_slicing() Wan'da etkisizdir (WanTransformer3DModel,
+    # AutoencoderKLWan ve UMT5'te set_attention_slice yok); "peak VRAM azaltıldı"
+    # günlüğü yanıltıcıydı, kaldırıldı.
 
     pipe.scheduler = UniPCMultistepScheduler.from_config(
         pipe.scheduler.config, flow_shift=3.0
