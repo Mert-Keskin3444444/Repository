@@ -111,7 +111,15 @@ def mix_audio(video, dst, voice, music, music_vol, keep_orig):
             fc.append("[m]anull[mx]")
         last = "[mx]"
     else:
-        last = speech or "[0:a]"
+        if speech is not None:
+            last = speech
+        elif voice or keep_orig:
+            last = "[0:a]"
+        else:
+            # keep_orig=False, ses yok, müzik yok: sessizlik üret
+            inputs += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+            last = f"[{n}:a]"
+            n += 1  # noqa: F841
     fc.append(f"{last}apad,atrim=0:{dur:.3f},loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
     ff(*inputs, "-filter_complex", ";".join(fc), "-map", "0:v", "-map", "[aout]", "-c:v", "copy", *AENC, dst)
 

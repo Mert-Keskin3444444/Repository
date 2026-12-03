@@ -89,6 +89,7 @@ def main():
         veri = json.load(f)
 
     eslesme = {}
+    gizli_yol = os.path.join(CIKTI, "ab_gizli_eslesme.json")
 
     for test in veri["testler"]:
         tid = test["id"]

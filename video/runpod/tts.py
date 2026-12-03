@@ -103,10 +103,15 @@ def parcala(t: str, sinir: int = 250):
         while len(c) > sinir:                      # çok uzun cümleyi virgülden böl
             kes = c.rfind(",", 0, sinir)
             kes = kes if kes > 40 else c.rfind(" ", 0, sinir)
-            kes = kes if kes > 0 else sinir
-            if simdiki:
-                parcalar.append(simdiki); simdiki = ""
-            parcalar.append(c[:kes + 1].strip()); c = c[kes + 1:].strip()
+            if kes > 0:
+                if simdiki:
+                    parcalar.append(simdiki); simdiki = ""
+                parcalar.append(c[:kes + 1].strip()); c = c[kes + 1:].strip()
+            else:
+                # Virgül/boşluk yok: tam sinir noktasından kes (off-by-one önle)
+                if simdiki:
+                    parcalar.append(simdiki); simdiki = ""
+                parcalar.append(c[:sinir].strip()); c = c[sinir:].strip()
         if len(simdiki) + len(c) + 1 <= sinir:
             simdiki = (simdiki + " " + c).strip()
         else:
