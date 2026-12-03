@@ -55,3 +55,12 @@ def test_runner_paylasilan_cozucuyu_kullanir(tmp_path, monkeypatch):
     kod = Path(m._orpheus_runner_olustur()).read_text(encoding="utf-8")
     assert "from tts_duygu import snac_katmanlari" in kod
     assert "OFF1 = 128266 + 4096" not in kod
+
+
+def test_runner_atomik_yazilir_gecici_dosya_kalmaz(tmp_path, monkeypatch):
+    m = _yukle()
+    monkeypatch.setattr(m.os.path, "abspath", lambda p: str(tmp_path / "tts_duygu.py"))
+    (tmp_path / "_orpheus_runner.py").write_text("ESKI")
+    yol = m._orpheus_runner_olustur()
+    assert "ESKI" not in Path(yol).read_text(encoding="utf-8")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["_orpheus_runner.py"]

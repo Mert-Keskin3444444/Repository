@@ -31,6 +31,7 @@ import subprocess
 import sys
 import shutil
 import tempfile
+import threading
 import time
 
 import numpy as np
@@ -521,8 +522,11 @@ if has_snac:
 else:
     print("[!] SNAC kurulu değil; pip install snac", file=sys.stderr); sys.exit(1)
 '''
-    with open(yol, "w", encoding="utf-8") as f:
+    # Atomik yaz: eşzamanlı başka bir istek yarım yazılmış runner'ı okumasın
+    gecici = f"{yol}.tmp.{os.getpid()}.{threading.get_ident()}"
+    with open(gecici, "w", encoding="utf-8") as f:
         f.write(kod)
+    os.replace(gecici, yol)
     return yol
 
 
