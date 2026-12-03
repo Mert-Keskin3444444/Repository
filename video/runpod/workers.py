@@ -294,7 +294,7 @@ def _generate_clips_worker(
         import base64, io as _io
         raw = base64.b64decode(reference_image_b64)
         _ref_image = Image.open(_io.BytesIO(raw)).convert("RGB")
-        rw, rh = model_loader._i2v_size(_ref_image)
+        rw, rh = model_loader._i2v_size(_ref_image, resolution="720p" if width >= 1280 else "480p")
         _ref_image = _ref_image.resize((rw, rh))
         width, height = rw, rh
         print(f"[generate] I2V karakter görseli: {rw}×{rh}")
