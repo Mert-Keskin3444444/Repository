@@ -194,6 +194,18 @@ def half_dtype():
     return torch.bfloat16 if major >= 8 else torch.float16
 
 
+def _negatif(args, varsayilan):
+    """Negatif prompt: kullanıcınınki (yoksa modelin varsayılanı) + önayar ekleri.
+
+    --human-preset/--camera-preset ekleri eskiden args.negative'e yazılıyordu; --negative
+    verilmemişse bu, WAN_NEGATIVE varsayılanının (bulanık, bozuk el, düşük kalite...)
+    yerine yalnızca birkaç hareket teriminin gitmesine yol açıyordu.
+    """
+    taban = args.negative or varsayilan
+    ek = getattr(args, "negative_ek", "")
+    return ", ".join(filter(None, [taban, ek])) or None
+
+
 def _kare_uint8(f):
     """Tek kareyi HxWx3 uint8'e çevirir.
 
@@ -399,7 +411,7 @@ def run_wan(model_key, args):
 
     out = pipe(
         prompt=args.prompt,
-        negative_prompt=args.negative or _neg_default,
+        negative_prompt=_negatif(args, _neg_default),
         height=height,
         width=width,
         num_frames=frames,
@@ -426,7 +438,7 @@ def run_cogvideox(args):
     gen = torch.Generator("cpu").manual_seed(args.seed)
     out = pipe(
         prompt=args.prompt,
-        negative_prompt=args.negative or None,
+        negative_prompt=_negatif(args, None),
         num_frames=frames,
         num_inference_steps=args.steps or 4,
         guidance_scale=args.guidance or 6.0,
@@ -533,7 +545,7 @@ def main():
             from human_motion import apply_human_motion
             args.prompt, _neg_ek = apply_human_motion(args.prompt, args.human_preset)
             if _neg_ek:
-                args.negative = (args.negative + ", " + _neg_ek) if args.negative else _neg_ek
+                args.negative_ek = ", ".join(filter(None, [getattr(args, "negative_ek", ""), _neg_ek]))
             print(f"[i] İnsansı hareket önayarı: {args.human_preset}")
         except Exception as _e:
             print(f"[!] human_motion yüklenemedi: {_e}")
@@ -544,7 +556,7 @@ def main():
             from motion_preset import apply_motion_preset
             args.prompt, _neg_ek2 = apply_motion_preset(args.prompt, args.camera_preset)
             if _neg_ek2:
-                args.negative = (args.negative + ", " + _neg_ek2) if args.negative else _neg_ek2
+                args.negative_ek = ", ".join(filter(None, [getattr(args, "negative_ek", ""), _neg_ek2]))
             print(f"[i] Kamera önayarı: {args.camera_preset}")
         except Exception as _e:
             print(f"[!] motion_preset yüklenemedi: {_e}")

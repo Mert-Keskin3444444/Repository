@@ -47,3 +47,17 @@ def test_save_video_float_kareler_siyah_degil(gen, tmp_path):
     gen.save_video(kareler, str(out), 8)
     ilk = iio.get_reader(str(out)).get_data(0)
     assert ilk.mean() > 100, ilk.mean()
+
+
+def test_onayar_negatifi_varsayilani_ezmez(gen):
+    # --human-preset/--camera-preset negatif ekleri eskiden args.negative'e yazılıyordu:
+    # --negative verilmeyince WAN_NEGATIVE (bulanık, bozuk el, düşük kalite...) tamamen düşüyordu.
+    from types import SimpleNamespace as NS
+    v = gen.WAN_NEGATIVE
+    assert gen._negatif(NS(negative=""), v) == v
+    assert gen._negatif(NS(negative="", negative_ek="robotic walk"), v) == v + ", robotic walk"
+    assert gen._negatif(NS(negative="bulanık", negative_ek="robotic walk"), v) == "bulanık, robotic walk"
+    assert gen._negatif(NS(negative=""), None) is None
+    assert gen._negatif(NS(negative="", negative_ek="x"), None) == "x"
+    kaynak = GEN.read_text(encoding="utf-8")
+    assert "args.negative = " not in kaynak, "önayar ekleri args.negative'i ezmemeli"
