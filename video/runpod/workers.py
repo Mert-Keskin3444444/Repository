@@ -92,23 +92,24 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
                 for _ in exact_ts:
                     ff.stdin.write(fr[i].tobytes())
                 if interp_ts:
-                    I0 = to_t(fr[i])
-                    I1 = to_t(fr[i + 1])
-                    batch = torch.cat([I0, I1], 1).expand(len(interp_ts), -1, -1, -1)
-                    tt    = torch.tensor(interp_ts, device="cuda").view(-1, 1, 1, 1)
-                    with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
-                        out = state.RIFE_NET(batch, tt, sl)[2][-1]
-                    frames_out = (
-                        out[:, :, :height, :width].clamp(0, 1) * 255
-                    ).round().byte().permute(0, 2, 3, 1).cpu().numpy()
-                    for fm in frames_out:
+                    I0   = to_t(fr[i])
+                    I1   = to_t(fr[i + 1])
+                    pair = torch.cat([I0, I1], 1)  # [1, 6, ph, pw]
+                    for t_val in interp_ts:
+                        tt_s = torch.tensor([[[[t_val]]]], device="cuda")
+                        with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
+                            out = state.RIFE_NET(pair, tt_s, sl)[2][-1]
+                        fm = (
+                            out[0, :, :height, :width].clamp(0, 1) * 255
+                        ).round().byte().permute(1, 2, 0).cpu().numpy()
                         ff.stdin.write(fm.tobytes())
             while j < total_out:
                 ff.stdin.write(fr[-1].tobytes())
                 j += 1
     except (BrokenPipeError, OSError):
         pass
-    except Exception:
+    except Exception as _rife_err:
+        print(f"[rife] in-process hata: {_rife_err!r}, subprocess fallback'e geciliyor")
         try:
             ff.stdin.close()
         except Exception:
@@ -286,6 +287,7 @@ def _generate_clips_worker(
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
             # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
+            # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
             _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
             _pipe_kwargs = {}
             if _is_wan22:
@@ -530,12 +532,6 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
-    # Snapshot thread'i PIPE'a referans tutar; bitmeden silersek VRAM bosalmaz
-    # ve LatentSync OOM olur. Bitmesini bekle.
-    snap = state._SNAP_THREAD
-    if snap is not None and snap.is_alive():
-        print("[vram] Snapshot kaydi bitmesi bekleniyor...")
-        snap.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
@@ -548,7 +544,7 @@ def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
     try:
-        model_loader.load_model_tracked()
+        model_loader.load_model()
         state._PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:

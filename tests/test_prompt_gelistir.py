@@ -39,7 +39,7 @@ def test_kelime_siniri():
     assert g.eslesir(" büyük atı ", "=atı") and not g.eslesir(" atış ", "=atı")
     assert g.kural_gelistir("kızıl saçlı adam")["tur"] == "insan"
     assert g.kural_gelistir("kızıl tilki")["tur"] == "hayvan"     # "kız" tam kelime
-    assert g.kural_gelistir("ağaçların gölgesinde uyuyan kedi")["tur"] == "hayvan"  # "göl" gölgeyi tutmaz
+    assert g.kural_gelistir("ağaçların gölgesinde uyuyan kedi")["tur"] == "evcil"  # kedi evcile düşer; "göl" gölgeyi tutmaz
 
 
 def test_formul_ve_uzunluk():
@@ -101,6 +101,33 @@ def test_llm_hatasi_kurala_duser():
     assert s["yontem"].startswith("kural")
 
 
+def test_evcil_tur():
+    assert g.kural_gelistir("çimende koşan köpek")["tur"] == "evcil"
+    assert g.kural_gelistir("uyuyan kedi")["tur"] == "evcil"
+    assert g.kural_gelistir("golden retriever parkta")["tur"] == "evcil"
+    # yabani hayvanlar hâlâ hayvan türüne düşmeli
+    assert g.kural_gelistir("karda koşan tilki")["tur"] == "hayvan"
+    assert g.kural_gelistir("ormandaki aslan")["tur"] == "hayvan"
+    # evcil prompta düşük kamera seviyesi olmalı
+    p = g.kural_gelistir("uyuyan kedi")["prompt"].lower()
+    assert "eye level" in p or "low" in p
+
+
+def test_yeni_isik():
+    p_bulutlu = g.gelistir("bulutlu havada yürüyen adam")["prompt"]
+    assert "overcast" in p_bulutlu
+    p_mavi = g.gelistir("mavi saat şehir manzarası")["prompt"]
+    assert "blue hour" in p_mavi or "twilight" in p_mavi
+    p_spot = g.gelistir("sahne ışığında dans eden dansçı")["prompt"]
+    assert "spotlight" in p_spot.lower()
+
+
+def test_lens_override_makro():
+    p = g.gelistir("makro çiçek fotoğrafı")["prompt"]
+    assert "macro" in p.lower()
+    assert "100mm" in p
+
+
 def test_bos_girdi():
     try:
         g.gelistir("  ")
@@ -115,3 +142,22 @@ if __name__ == "__main__":
         fn()
         print(f"ok  {ad}")
     print(f"{len(testler)} test geçti")
+
+
+def test_bilesik_hayvan_adlari_evcil_degil():
+    # "köpek"/"kedi" ile başlayan yabani hayvanlar evcil türüne ve "dog"/"cat" çevirisine düşmemeli
+    for p in ("köpek balığı okyanusta yüzüyor", "köpekbalığı mercanlar arasında", "kedi balığı nehirde",
+              "deniz aslanı kayada"):
+        assert g.kural_gelistir(p)["tur"] == "hayvan", p
+    s = g.gelistir("köpek balığı okyanusta yüzüyor")["prompt"]
+    assert "shark" in s and "dog" not in s
+    # gerçek evcil hayvanlar etkilenmemeli
+    assert g.kural_gelistir("köpek yavrusu bahçede")["tur"] == "evcil"
+
+
+def test_mavi_saat_urun_degil():
+    # "saat" ürün tetikleyicisi "mavi saat"/"altın saat" ışık ifadesinde ürün şablonu açmamalı
+    for p in ("mavi saat şehir manzarası", "mavi saatte deniz kenarı", "altın saatte tarla"):
+        assert g.kural_gelistir(p)["tur"] != "urun", p
+        assert "product" not in g.gelistir(p)["prompt"].lower(), p
+    assert g.kural_gelistir("kol saati yakın çekim")["tur"] == "urun"

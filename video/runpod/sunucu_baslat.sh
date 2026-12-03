@@ -40,12 +40,14 @@ if [ ! -x "$PY" ] || ! "$PY" -c "import torch" 2>/dev/null; then
         PY="/usr/local/bin/python3"
     fi
 fi
-if "$PY" -c "import fastapi, uvicorn, diffusers, transformers, accelerate, peft, PIL, imageio, numpy" 2>/dev/null; then
+# diffusers yalnizca import edilebilir olmasi yetmez: <0.33 surumunde WanPipeline yok ve
+# kontrol gecip kurulum atlanirsa model yuklemesi ImportError verir. Wan siniflarini dogrudan dene.
+if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, imageio, numpy; from diffusers import WanPipeline, AutoencoderKLWan" 2>/dev/null; then
     echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
 else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
     "$PY" -m pip install -q \
-        fastapi "uvicorn[standard]" diffusers transformers accelerate peft \
+        fastapi "uvicorn[standard]" "diffusers>=0.33.0" transformers accelerate peft \
         opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
 fi
