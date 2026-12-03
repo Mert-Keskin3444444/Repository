@@ -187,10 +187,23 @@ class TestBug3LipsyncPipe(unittest.TestCase):
 # ---------------------------------------------------------------------------
 def _load_tts_pure():
     """tts.py'nin GPU gerektirmeyen fonksiyonlarını yükler."""
-    ns = {}
-    src = open(os.path.join(ROOT, "video", "runpod", "tts.py"), encoding="utf-8").read()
-    exec(src.split("def main")[0], ns)
-    return ns
+    # CI ortamında numpy kurulu değil; parcala() numpy kullanmıyor — geçici mock ekle.
+    _had_numpy = "numpy" in sys.modules
+    _orig_numpy = sys.modules.get("numpy")
+    if not _had_numpy:
+        import types as _types
+        _fake_np = _types.ModuleType("numpy")
+        sys.modules["numpy"] = _fake_np
+    try:
+        ns = {}
+        src = open(os.path.join(ROOT, "video", "runpod", "tts.py"), encoding="utf-8").read()
+        exec(src.split("def main")[0], ns)
+        return ns
+    finally:
+        if not _had_numpy:
+            sys.modules.pop("numpy", None)
+        elif _orig_numpy is not None:
+            sys.modules["numpy"] = _orig_numpy
 
 
 class TestBug4Parcala(unittest.TestCase):
