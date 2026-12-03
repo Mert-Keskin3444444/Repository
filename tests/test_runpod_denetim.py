@@ -164,3 +164,29 @@ def test_hd60_gecici_klasoru_temizler():
     # 1080p kayıpsız ara dosya (up.mkv) her çalıştırmada /tmp'de kalıyordu (pod'da 449 MB)
     kaynak = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
     assert re.search(r"atexit\.register\(shutil\.rmtree,\s*tmp", kaynak)
+
+
+@pytest.mark.parametrize("prompt,speech,beklenen", [
+    ("türkçe konuşmalı komedi skeci", None, True),        # site logundaki gerçek istek tipi
+    ("haberleri anlatan spiker", None, True),
+    ("karda koşan tilki", None, False),                    # konuşma istenmemiş
+    ("türkçe konuşmalı komedi", "Merhaba!", False),        # metin var, TTS çalışır
+])
+def test_konusma_istenip_metin_yoksa_uyarir(sunucu, prompt, speech, beklenen):
+    _, server_main, _ = sunucu
+    assert bool(server_main._konusma_uyarisi(prompt, speech)) is beklenen
+
+
+def test_konusma_uyarisi_job_durumunda(sunucu, monkeypatch):
+    c, server_main, state = sunucu
+    import workers
+
+    def sahte_uretim(*a, **k):
+        raise RuntimeError("sahte üretim durdu")
+
+    monkeypatch.setattr(workers, "_generate_clips_worker", sahte_uretim)
+    jid = c.post("/jobs/generate", json={"prompt": "türkçe konuşmalı komedi skeci"}).json()["job_id"]
+    t = time.time()
+    while c.get(f"/status/{jid}").json()["status"] not in ("done", "error") and time.time() - t < 5:
+        time.sleep(0.05)
+    assert "sessiz" in (c.get(f"/status/{jid}").json()["warning"] or "")

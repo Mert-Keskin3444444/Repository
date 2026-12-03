@@ -13,6 +13,7 @@ import asyncio
 import gc
 import math
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -280,6 +281,10 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
     audio_path_pre = None
     try:
         prompt_stripped = req.prompt.strip()
+        _ku = _konusma_uyarisi(prompt_stripped, req.speech)
+        if _ku:
+            job["warning"] = _ku
+            print(f"[job:{jid[:8]}] UYARI: {_ku}")
 
         if req.resolution == "720p":
             width, height = 1280, 720
@@ -548,6 +553,23 @@ def _validate_generate_request(req: GenerateRequest):
             req.guidance = 5.0
 
 
+_KONUSMA_NIYETI = re.compile(
+    r"\b(konuşmalı|konuşan|konuşuyor|konuşsun|anlatan|anlatıyor|anlatsın|seslendirmeli|"
+    r"seslendirme|dış ses|sesli anlatım|narration|voice ?over|talking|speaking)\b",
+    re.IGNORECASE,
+)
+
+
+def _konusma_uyarisi(prompt: str, speech: Optional[str]):
+    """Prompt konuşma istiyor ama okunacak metin çıkmadıysa kullanıcıya açıklama döner."""
+    if speech or not _KONUSMA_NIYETI.search(prompt or ""):
+        return None
+    if not _PROMPT_PARSER_OK:
+        return "Konuşma istendi ama tek-prompt ayrıştırıcı yüklü değil; video sessiz üretildi"
+    return ('Konuşma istendi ama okunacak metin yok; video sessiz üretildi. '
+            'Söylenecek cümleyi tırnak içinde yazın, örn: "Merhaba!" diyen adam')
+
+
 _B64_MAX = 14 * 1024 * 1024  # ~10 MB ham görsel
 
 
@@ -763,6 +785,9 @@ async def generate(req: GenerateRequest):
         print(f"[generate] Bitti: {path}  ({elapsed:.0f} s)")
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
+        _ku = _konusma_uyarisi(prompt_stripped, req.speech)
+        if _ku:
+            resp_headers["X-Warning"] = urllib.parse.quote(_ku)
         if enhanced_prompt:
             # BUG-4 FIX: HTTP/1.1 header'ları Latin-1 gerektirir; Türkçe karakter (ğ,ş,ı…) 500'e yol açar
             resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:500])

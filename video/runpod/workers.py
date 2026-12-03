@@ -267,7 +267,7 @@ def _generate_clips_worker(
     if _kesilme:
         print(f"[generate] UYARI: {_kesilme}")
         if job is not None:
-            job["warning"] = _kesilme
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), _kesilme]))
 
     # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
     _custom_lora_loaded = False
