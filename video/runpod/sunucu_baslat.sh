@@ -42,12 +42,14 @@ if [ ! -x "$PY" ] || ! "$PY" -c "import torch" 2>/dev/null; then
 fi
 # diffusers yalnizca import edilebilir olmasi yetmez: <0.33 surumunde WanPipeline yok ve
 # kontrol gecip kurulum atlanirsa model yuklemesi ImportError verir. Wan siniflarini dogrudan dene.
-if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, imageio, numpy; from diffusers import WanPipeline, AutoencoderKLWan" 2>/dev/null; then
+# sentencepiece + sacremoses: prompt_gelistir'in Türkçe->İngilizce modeli (opus-mt, MarianTokenizer)
+# bunlar olmadan ImportError verip kaba sözlük çevirisine düşüyordu (site pod'u logu).
+if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, imageio, numpy, sentencepiece, sacremoses; from diffusers import WanPipeline, AutoencoderKLWan" 2>/dev/null; then
     echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
 else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
     "$PY" -m pip install -q \
-        fastapi "uvicorn[standard]" "diffusers>=0.33.0" transformers accelerate peft \
+        fastapi "uvicorn[standard]" "diffusers>=0.33.0" transformers accelerate peft sentencepiece sacremoses \
         opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
 fi
@@ -60,6 +62,38 @@ for MODULE in server_main.py config.py state.py model_loader.py workers.py jobs.
     echo "  -> $MODULE"
     curl -fsSL "$BASE_URL/$MODULE" -o "$DEST/$MODULE"
 done
+
+# Prompt geliştirici + kütüphane: server_main /workspace/video'dan import ediyor.
+# Önceden hiç güncellenmiyordu: canlı site 28.11 tarihli eski kopyayı kullanıyordu
+# (sonraki tüm sözlük/tür düzeltmeleri prod'a ulaşmıyordu). Geçici dosyaya indir +
+# atomik mv: paylaşılan volume'de aynı anda açılan pod'lar yarım dosya görmesin.
+RAW_ROOT="${BASE_URL%/video/runpod}"
+mkdir -p /workspace/video/promptlar
+for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json; do
+    HEDEF="/workspace/$REL"
+    if curl -fsSL "$RAW_ROOT/$REL" -o "$HEDEF.tmp.$$"; then
+        mv -f "$HEDEF.tmp.$$" "$HEDEF"
+        echo "  -> $REL"
+    else
+        rm -f "$HEDEF.tmp.$$"
+        echo "[sunucu] UYARI: $REL indirilemedi, mevcut kopya kullanilacak"
+    fi
+done
+
+# mert_engine paketi: server_main tek-prompt ayrıştırıcısını (mert_engine.prompt.parser)
+# buradan import ediyor; paket hiç indirilmediği için tek-prompt modu prod'da kapalıydı.
+ME_REF="${BASE_URL#*/Repository/}"; ME_REF="${ME_REF%/video/runpod}"
+ME_TMP=$(mktemp -d)
+if curl -fsSL "https://codeload.github.com/Mert-Keskin3444444/Repository/tar.gz/$ME_REF" 2>/dev/null \
+        | tar -xz -C "$ME_TMP" --wildcards "*/mert_engine/*" 2>/dev/null \
+        && compgen -G "$ME_TMP/*/mert_engine/__init__.py" >/dev/null; then
+    rm -rf "$DEST/mert_engine"
+    mv "$ME_TMP"/*/mert_engine "$DEST/mert_engine"
+    echo "  -> mert_engine/"
+else
+    echo "[sunucu] UYARI: mert_engine indirilemedi (tek-prompt ayristirma devre disi kalir)"
+fi
+rm -rf "$ME_TMP"
 
 # QC kapisi modulu (workspace/video altında prompt_gelistir ile birlikte)
 QC_URL="$BASE_URL/qc_kapisi.py"
