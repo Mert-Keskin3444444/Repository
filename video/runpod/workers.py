@@ -286,9 +286,10 @@ def _generate_clips_worker(
                 job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
-            # Üretim öncesi VRAM parçalanmasını temizle (720p + 14B gibi dar durumlarda OOM önler)
+            # Üretim öncesi VRAM parçalanmasını temizle
             gc.collect()
             torch.cuda.empty_cache()
+
             # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
             # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
             _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
@@ -297,18 +298,85 @@ def _generate_clips_worker(
                 _pipe_kwargs["guidance_scale_2"] = 1.0
             if _ref_image is not None:
                 _pipe_kwargs["image"] = _ref_image
-            result = state.PIPE(
-                prompt=final_prompt,
-                negative_prompt=negative,
-                height=height, width=width,
-                num_frames=clip_frames,
-                num_inference_steps=steps,
-                guidance_scale=guidance,
-                generator=gen,
-                **_pipe_kwargs,
-            )
-            frames_data = result.frames[0]
-            del result
+
+            # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
+            # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
+            # geri alınarak decode edilir. Normal modda (480p/small) klasik akış devam eder.
+            _use_latent_mode = (width >= 1280 and hasattr(state.PIPE, "vae")
+                                and state.PIPE.vae is not None and not state.PIPE_IS_I2V)
+            if _use_latent_mode:
+                try:
+                    state.PIPE.vae.to("cpu")
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    print(f"[generate] VAE CPU offload ({width}x{height}) — latent mod")
+                    lat_result = state.PIPE(
+                        prompt=final_prompt,
+                        negative_prompt=negative,
+                        height=height, width=width,
+                        num_frames=clip_frames,
+                        num_inference_steps=steps,
+                        guidance_scale=guidance,
+                        generator=gen,
+                        output_type="latent",
+                        **_pipe_kwargs,
+                    )
+                    latents = lat_result.frames  # latent tensor
+                    del lat_result
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    # VAE decode: scaling factor uygula, CUDA'ya geri al
+                    state.PIPE.vae.to("cuda")
+                    sf = getattr(state.PIPE.vae.config, "scaling_factor", 1.0)
+                    with torch.no_grad():
+                        video = state.PIPE.vae.decode(latents / sf).sample
+                    del latents
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    # PIL frame listesine dönüştür: (B, C, T, H, W) → T×[PIL]
+                    import numpy as _np
+                    video = (video / 2 + 0.5).clamp(0, 1)
+                    # shape: (B, C, T, H, W) veya (B, T, H, W, C)
+                    if video.shape[1] <= 4:  # BCTHW formatı
+                        video = video[0].permute(1, 2, 3, 0).cpu().float().numpy()
+                    else:  # BTHWC formatı
+                        video = video[0].cpu().float().numpy()
+                    frames_data = [Image.fromarray((_np.clip(f, 0, 1) * 255).astype(_np.uint8))
+                                   for f in video]
+                except Exception as _lm_err:
+                    print(f"[generate] Latent mod başarısız ({_lm_err!r}), normal mod deneniyor")
+                    # Fallback: VAE CUDA'ya geri al ve klasik pipeline
+                    try:
+                        state.PIPE.vae.to("cuda")
+                    except Exception:
+                        pass
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    result = state.PIPE(
+                        prompt=final_prompt,
+                        negative_prompt=negative,
+                        height=height, width=width,
+                        num_frames=clip_frames,
+                        num_inference_steps=steps,
+                        guidance_scale=guidance,
+                        generator=gen,
+                        **_pipe_kwargs,
+                    )
+                    frames_data = result.frames[0]
+                    del result
+            else:
+                result = state.PIPE(
+                    prompt=final_prompt,
+                    negative_prompt=negative,
+                    height=height, width=width,
+                    num_frames=clip_frames,
+                    num_inference_steps=steps,
+                    guidance_scale=guidance,
+                    generator=gen,
+                    **_pipe_kwargs,
+                )
+                frames_data = result.frames[0]
+                del result
             gc.collect()
             torch.cuda.empty_cache()
 
