@@ -168,6 +168,9 @@ class MertEngine:
             return mix_sfx_into_video(video_path, sfx_paths, tts_path)
         except Exception as e:
             print(f"[{BRAND}] SFX mix skipped: {e}")
+            # SFX başarısız olsa bile konuşma sesi kaybolmasın.
+            if tts_path:
+                return self._mux_audio(video_path, tts_path)
             return video_path
 
     def _mux_audio(self, video_path: str, audio_path: str) -> str:
