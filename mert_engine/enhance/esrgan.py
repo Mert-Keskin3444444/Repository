@@ -6,7 +6,8 @@ import sys
 
 from mert_engine.core.registry import register
 
-HD60_SCRIPT = "/workspace/video/hd60.py"
+# Betik depoda video/runpod/ altında (eski yol /workspace/video/hd60.py yoktu).
+HD60_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "video", "runpod", "hd60.py"))
 
 
 @register("enhance", "hd60")

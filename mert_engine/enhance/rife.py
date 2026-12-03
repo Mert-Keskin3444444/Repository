@@ -6,7 +6,9 @@ import sys
 
 from mert_engine.core.registry import register
 
-RIFE_SCRIPT = "/workspace/video/rife_interp.py"
+# Betik depoda video/runpod/ altında; pod'da da /workspace/video/runpod/ altında.
+# (Eski yol /workspace/video/rife_interp.py hiç yoktu; RIFE sessizce atlanıyordu.)
+RIFE_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "video", "runpod", "rife_interp.py"))
 
 
 @register("enhance", "rife", default=True)

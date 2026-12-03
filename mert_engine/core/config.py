@@ -37,8 +37,10 @@ class MertConfig:
 
     # --- Quality Gate ---
     qc_enabled: bool = True
-    qc_min_lapvar: float = 50.0   # min sharpness score
-    qc_max_dup_frames: int = 5    # max duplicate frame count
+    # Eşikler video/runpod/qc_kapisi.py DEFAULT_THRESHOLDS içinde; bu iki alan
+    # yalnızca geriye dönük uyumluluk için duruyor (kullanılmıyor).
+    qc_min_lapvar: float = 50.0
+    qc_max_dup_frames: int = 5
 
     # --- Color ---
     color_profile: str = "cinematic"  # "cinematic" | "natural" | "vivid" | "none"

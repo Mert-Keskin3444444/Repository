@@ -139,3 +139,33 @@ def test_engine_sfx_basarisizsa_tts_yine_eklenir(monkeypatch):
     monkeypatch.setattr(eng, "_mux_audio", lambda v, a: cagri.append((v, a)) or "muxed.mp4")
     assert eng._mix_sfx("v.mp4", ["rain"], "tts.wav") == "muxed.mp4"
     assert cagri == [("v.mp4", "tts.wav")]
+
+
+def test_enricher_turkce_promptu_gercekten_gelistirir():
+    from mert_engine.prompt.enricher import enrich
+    from mert_engine.core.config import MertConfig
+    ham = "yağmurda yürüyen yaşlı adam"
+    out = enrich(ham, MertConfig())
+    assert isinstance(out, str)
+    assert out != ham and "rain" in out.lower()
+
+
+def test_enhance_betik_yollari_mevcut():
+    import os
+    from mert_engine.enhance.rife import RIFE_SCRIPT
+    from mert_engine.enhance.esrgan import HD60_SCRIPT
+    from mert_engine.qc.gate import _QC_SCRIPT
+    for p in (RIFE_SCRIPT, HD60_SCRIPT, _QC_SCRIPT):
+        assert os.path.exists(p), p
+
+
+def test_qc_gercekten_calisir_ve_bozuk_dosyayi_reddeder(tmp_path):
+    import pytest
+    if not _ffmpeg_var():
+        pytest.skip("ffmpeg yok")
+    from mert_engine.qc.gate import check
+    from mert_engine.core.config import MertConfig
+    bozuk = tmp_path / "bozuk.mp4"
+    bozuk.write_bytes(b"\x00" * 1000)
+    ok, rapor = check(str(bozuk), MertConfig())
+    assert ok is False and "checks" in rapor
