@@ -6,15 +6,19 @@
 import os
 import sys
 
-import pytest
+try:
+    import pytest
+except ImportError:  # kontrol.yml dosyayı pytest olmadan doğrudan çalıştırıyor
+    pytest = None
 
+if __name__ == "__main__":
+    sys.modules["transformers"] = None  # betik modunda: çeviri modelini yükleme
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "video"))
 import prompt_gelistir as g  # noqa: E402
 
 KUT = g.kutuphane()
 
 
-@pytest.fixture(autouse=True)
 def _ceviri_modeli_kapali(monkeypatch):
     """Çeviri modelini yükleme -> sözlük yedeğine düşsün.
 
@@ -24,6 +28,10 @@ def _ceviri_modeli_kapali(monkeypatch):
     """
     monkeypatch.setitem(sys.modules, "transformers", None)
     monkeypatch.setattr(g, "_ceviri", None)
+
+
+if pytest is not None:
+    _ceviri_modeli_kapali = pytest.fixture(autouse=True)(_ceviri_modeli_kapali)
 
 
 def test_kutuphane_yapisi():
@@ -149,12 +157,6 @@ def test_bos_girdi():
     raise AssertionError("boş girdi hata vermeli")
 
 
-if __name__ == "__main__":
-    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
-    for ad, fn in testler:
-        fn()
-        print(f"ok  {ad}")
-    print(f"{len(testler)} test geçti")
 
 
 def test_bilesik_hayvan_adlari_evcil_degil():
@@ -174,3 +176,12 @@ def test_mavi_saat_urun_degil():
         assert g.kural_gelistir(p)["tur"] != "urun", p
         assert "product" not in g.gelistir(p)["prompt"].lower(), p
     assert g.kural_gelistir("kol saati yakın çekim")["tur"] == "urun"
+
+
+if __name__ == "__main__":
+    # Dosyanın SONUNDA olmalı: ortadaki eski blok kendinden sonra tanımlanan testleri atlıyordu.
+    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for ad, fn in testler:
+        fn()
+        print(f"ok  {ad}")
+    print(f"{len(testler)} test geçti")
