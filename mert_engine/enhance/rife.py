@@ -5,10 +5,10 @@ import subprocess
 import sys
 
 from mert_engine.core.registry import register
+from mert_engine.core.yollar import betik_yolu
 
-# Betik depoda video/runpod/ altında; pod'da da /workspace/video/runpod/ altında.
-# (Eski yol /workspace/video/rife_interp.py hiç yoktu; RIFE sessizce atlanıyordu.)
-RIFE_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "video", "runpod", "rife_interp.py"))
+# Depoda video/runpod/, pod'da /workspace/video/ altında; ikisi de denenir.
+RIFE_SCRIPT = betik_yolu("video", "runpod", "rife_interp.py")
 
 
 @register("enhance", "rife", default=True)

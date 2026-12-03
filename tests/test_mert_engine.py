@@ -169,3 +169,13 @@ def test_qc_gercekten_calisir_ve_bozuk_dosyayi_reddeder(tmp_path):
     bozuk.write_bytes(b"\x00" * 1000)
     ok, rapor = check(str(bozuk), MertConfig())
     assert ok is False and "checks" in rapor
+
+
+def test_betik_yolu_pod_duzeninde_workspace_videoya_duser(tmp_path, monkeypatch):
+    import importlib
+    import mert_engine.core.yollar as y
+    (tmp_path / "hd60.py").write_text("")
+    monkeypatch.setattr(y, "_PAKET_KOKU", str(tmp_path / "root"))
+    monkeypatch.setattr(y, "_WORKSPACE_VIDEO", str(tmp_path))
+    assert y.betik_yolu("video", "runpod", "hd60.py") == str(tmp_path / "hd60.py")
+    assert y.betik_yolu("video", "yok.py").endswith("root/video/yok.py")

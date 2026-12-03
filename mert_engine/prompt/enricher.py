@@ -9,9 +9,11 @@ import os
 
 from mert_engine.core.config import MertConfig
 from mert_engine.core.registry import register
+from mert_engine.core.yollar import betik_yolu
 
 # Path to the original prompt enricher in the repo
-_GELISTIR_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "video", "prompt_gelistir.py")
+# (pod'da mert_engine /root altında, prompt_gelistir /workspace/video altında)
+_GELISTIR_PATH = betik_yolu("video", "prompt_gelistir.py")
 
 
 def _load_gelistir():

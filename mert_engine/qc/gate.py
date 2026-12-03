@@ -13,9 +13,9 @@ from typing import Tuple
 
 from mert_engine.core.config import MertConfig
 from mert_engine.core.registry import register
+from mert_engine.core.yollar import betik_yolu
 
-_QC_SCRIPT = os.path.abspath(os.path.join(
-    os.path.dirname(__file__), "..", "..", "video", "runpod", "qc_kapisi.py"))
+_QC_SCRIPT = betik_yolu("video", "runpod", "qc_kapisi.py")
 _QC_MOD = None
 
 

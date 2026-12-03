@@ -5,9 +5,10 @@ import subprocess
 import sys
 
 from mert_engine.core.registry import register
+from mert_engine.core.yollar import betik_yolu
 
-# Betik depoda video/runpod/ altında (eski yol /workspace/video/hd60.py yoktu).
-HD60_SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "video", "runpod", "hd60.py"))
+# Depoda video/runpod/, pod'da /workspace/video/ altında; ikisi de denenir.
+HD60_SCRIPT = betik_yolu("video", "runpod", "hd60.py")
 
 
 @register("enhance", "hd60")
