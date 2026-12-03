@@ -161,3 +161,14 @@ def test_mavi_saat_urun_degil():
         assert g.kural_gelistir(p)["tur"] != "urun", p
         assert "product" not in g.gelistir(p)["prompt"].lower(), p
     assert g.kural_gelistir("kol saati yakın çekim")["tur"] == "urun"
+
+
+def test_insan_hareketi_eyleme_uygun():
+    # Genel insan hareket bloğu yürüyüşe özgü olmamalı: oturan/dans eden birine
+    # "her adımda topuktan parmağa, her adımda kalça salınımı" yazmak Wan'ı yanlış
+    # harekete iter (70d6582 regresyonu).
+    for p in ("sandalyede oturan kadın kitap okuyor", "çatıda dans eden kız", "masada yazı yazan adam"):
+        s = g.gelistir(p)["prompt"].lower()
+        for yuruyus in ("heel-to-toe", "each stride", "each step"):
+            assert yuruyus not in s, (p, yuruyus)
+        assert "breathing" in s and "micro-expressions" in s, p
