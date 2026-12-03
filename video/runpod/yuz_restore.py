@@ -27,7 +27,6 @@ import tempfile
 
 
 CODEFORMER_DIR = "/workspace/apps/CodeFormer"
-VIDEO_ENV = "/workspace/envs/video/bin/python"
 
 
 def ffprobe_fps(video_path: str) -> str:
@@ -48,6 +47,35 @@ def ffprobe_fps(video_path: str) -> str:
         return str(fps)
     except Exception:
         return "24"
+
+
+def ffprobe_boyut(video_path: str):
+    """(genişlik, yükseklik) döndürür; başarısız olursa None."""
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=width,height",
+                "-of", "csv=p=0",
+                video_path,
+            ],
+            text=True,
+        ).strip()
+        w, h = (int(x) for x in out.split(",")[:2])
+        return w, h
+    except Exception:
+        return None
+
+
+def olcek_filtresi(boyut) -> str:
+    """CodeFormer kareleri kaynaktan farklı boyutta yazar (kısa kenar <512 ise
+    büyütür); çıktıyı kaynak çözünürlüğe geri getirir. Boyut bilinmiyorsa en
+    azından libx264/yuv420p için çift sayıya yuvarlar."""
+    if boyut:
+        w, h = boyut
+        return f"scale={w - w % 2}:{h - h % 2}:flags=lanczos"
+    return "scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos"
 
 
 def restore(video_path: str, output_path: str, fidelity_weight: float, bg: bool) -> None:
@@ -84,12 +112,15 @@ def restore(video_path: str, output_path: str, fidelity_weight: float, bg: bool)
         # 2) CodeFormer ile yüz restorasyonu
         print("[+] CodeFormer çalışıyor...")
         cf_cmd = [
-            sys.executable if os.path.exists(CODEFORMER_DIR) else VIDEO_ENV,
+            sys.executable,
             cf_py,
             "-w", str(fidelity_weight),
             "--input_path", frames_in,
             "--output_path", frames_out,
             "--save_video_fps", fps,
+            # CodeFormer varsayılanı -s 2: çıktı 2x büyür (832x480 → 1774x1024).
+            # Restorasyon kaynak çözünürlükte kalmalı.
+            "-s", "1",
         ]
         if bg:
             cf_cmd += ["--bg_upsampler", "realesrgan", "--face_upsample"]
@@ -118,6 +149,7 @@ def restore(video_path: str, output_path: str, fidelity_weight: float, bg: bool)
             "-i", video_path,
             "-map", "0:v",
             "-map", "1:a?",
+            "-vf", olcek_filtresi(ffprobe_boyut(video_path)),
             "-c:v", "libx264",
             "-crf", "16",
             "-pix_fmt", "yuv420p",
