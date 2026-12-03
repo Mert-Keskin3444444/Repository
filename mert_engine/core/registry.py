@@ -31,7 +31,12 @@ def register(category: str, name: str, *, default: bool = False):
     """Decorator: register a class or function in a category."""
     def decorator(obj: Any) -> Any:
         _REGISTRY.setdefault(category, {})[name] = obj
-        if default or name not in _DEFAULTS.get(category, {}):
+        # Açık default=True her zaman kazanır; yoksa ilk kaydedilen varsayılan olur.
+        # (Eski kod setdefault kullandığı için default=True, alfabetik olarak önce
+        # yüklenen bir modül varsa yok sayılıyordu: generate → cogvideox2b.)
+        if default:
+            _DEFAULTS[category] = name
+        else:
             _DEFAULTS.setdefault(category, name)
         return obj
     return decorator

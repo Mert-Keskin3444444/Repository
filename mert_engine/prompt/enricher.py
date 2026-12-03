@@ -6,13 +6,14 @@ Wraps the existing prompt_gelistir.py logic and registers as a plugin.
 
 import importlib.util
 import os
-import sys
 
 from mert_engine.core.config import MertConfig
 from mert_engine.core.registry import register
+from mert_engine.core.yollar import betik_yolu
 
 # Path to the original prompt enricher in the repo
-_GELISTIR_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "video", "prompt_gelistir.py")
+# (pod'da mert_engine /root altında, prompt_gelistir /workspace/video altında)
+_GELISTIR_PATH = betik_yolu("video", "prompt_gelistir.py")
 
 
 def _load_gelistir():
@@ -35,18 +36,15 @@ def enrich(prompt: str, cfg: MertConfig) -> str:
     if mod is None:
         return prompt
 
-    # Detect language and run enrichment
-    args_ns = type("Args", (), {
-        "prompt": prompt,
-        "dikey": False,
-        "llm": False,
-        "cihaz": "cpu",
-    })()
+    # prompt_gelistir.gelistir(fikir, dikey, llm, cihaz, seed) bir sözlük döndürür
+    # ({"prompt": ..., "ceviri": ..., ...}). Eski kod buraya bir nesne veriyordu;
+    # .strip() AttributeError atıyor ve var olmayan gelistir_metin'e düşüp ham
+    # Türkçe prompt'u modele gönderiyordu.
     try:
-        return mod.gelistir(args_ns)
-    except Exception:
-        # Older version without gelistir() function
-        try:
-            return mod.gelistir_metin(prompt)
-        except Exception:
-            return prompt
+        sonuc = mod.gelistir(prompt, dikey=False, llm=False, cihaz="cpu")
+    except Exception as e:
+        print(f"[enricher] prompt_gelistir başarısız, ham prompt kullanılıyor: {e}")
+        return prompt
+    if isinstance(sonuc, dict):
+        sonuc = sonuc.get("prompt") or ""
+    return sonuc.strip() or prompt
