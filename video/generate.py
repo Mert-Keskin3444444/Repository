@@ -103,7 +103,7 @@ QUALITY_LORAS = {
         "trigger": "Vintage Cinematic Color",
         "models": ["wan22"],
         "desc": "Wan2.2 vintage sinematik renk gradyanı — 'Vintage Cinematic Color' trigger, strength 0.7–1.0",
-        "license": "Apache-2.0",
+        "license": "cc0-1.0",
     },
 }
 
@@ -432,9 +432,18 @@ def load_wan(model_key, args):
                                                load_into_transformer_2=True)
                         pipe.set_adapters(["quality_hi", "quality_lo"], adapter_weights=[kscale, kscale])
                     elif os.path.exists(lp):
-                        print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
-                        pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
-                        pipe.set_adapters(["quality"], adapter_weights=[kscale])
+                        if model_key.startswith("wan22"):
+                            # Wan2.2 MoE: renk/stil low-noise uzmanında (transformer_2) oluşur.
+                            # Tek dosyalı LoRA her iki uzmana da yüklenir.
+                            print(f"[+] Kalite LoRA (wan22, her iki uzman): {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality_2",
+                                                   load_into_transformer_2=True)
+                            pipe.set_adapters(["quality", "quality_2"], adapter_weights=[kscale, kscale])
+                        else:
+                            print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            pipe.set_adapters(["quality"], adapter_weights=[kscale])
                     else:
                         print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
             except Exception as e:
@@ -662,6 +671,8 @@ def main():
     p.add_argument("--toplu", default="", help="Her satırı ayrı prompt olan metin dosyası; model bir kez yüklenir")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
+    if args.sinir_orani is not None and not (0.0 < args.sinir_orani < 1.0):
+        raise SystemExit(f"--sinir-orani {args.sinir_orani} geçersiz: 0 < değer < 1 olmalı (örn. 0.95)")
     if args.turbo:
         if args.yerlesim == "offload":
             args.yerlesim = "auto"

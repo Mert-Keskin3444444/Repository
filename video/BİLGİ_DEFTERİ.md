@@ -534,7 +534,6 @@ negative = ", ".join(filter(None, [negative, neg1, neg2]))
 ## 20. Seedance Yakınlaşma — 2. Tur Araştırma Bulguları (Aralık 2026)
 
 ### 20a. Yeni Wan2.2 LoRA: Vintage Cinematic Redmond
-
 **Kaynak:** `artificialguybr/Vintage-Cinematic-Redmond-Wan22` (HuggingFace, cc0-1.0 — kamu malı)
 
 **Dosya:** `Vintage-Cinematic-Redmond-WAN22.safetensors` (~100 MB, tek dosya, safetensors)

@@ -102,7 +102,7 @@ QUALITY_LORAS = {
         "trigger": "Vintage Cinematic Color",
         "models": ["wan22-14b"],
         "desc": "Wan2.2 vintage sinematik renk gradyanı — 'Vintage Cinematic Color' trigger, strength 0.7–1.0",
-        "license": "Apache-2.0",
+        "license": "cc0-1.0",
     },
 }
 
@@ -339,9 +339,18 @@ def run_wan(model_key, args):
                         active_adapters += ["quality_hi", "quality_lo"]; active_weights += [kscale, kscale]
                         pipe.set_adapters(active_adapters, adapter_weights=active_weights)
                     elif os.path.exists(lp):
-                        print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
-                        pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
-                        active_adapters.append("quality"); active_weights.append(kscale)
+                        if model_key.startswith("wan22"):
+                            # Wan2.2 MoE: renk/stil low-noise uzmanında (transformer_2) oluşur.
+                            # Tek dosyalı LoRA her iki uzmana da yüklenir.
+                            print(f"[+] Kalite LoRA (wan22, her iki uzman): {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality_2",
+                                                   load_into_transformer_2=True)
+                            active_adapters += ["quality", "quality_2"]; active_weights += [kscale, kscale]
+                        else:
+                            print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            active_adapters.append("quality"); active_weights.append(kscale)
                         pipe.set_adapters(active_adapters, adapter_weights=active_weights)
                     else:
                         print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
