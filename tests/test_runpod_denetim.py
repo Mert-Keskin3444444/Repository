@@ -190,3 +190,48 @@ def test_konusma_uyarisi_job_durumunda(sunucu, monkeypatch):
     while c.get(f"/status/{jid}").json()["status"] not in ("done", "error") and time.time() - t < 5:
         time.sleep(0.05)
     assert "sessiz" in (c.get(f"/status/{jid}").json()["warning"] or "")
+
+
+def test_720p_latent_decode_wan_normalizasyonunu_uygular(modul):
+    # 976c01a: latent mod decode'u latents/scaling_factor kullanıyordu; Wan VAE'de scaling_factor
+    # yok, latentler kanal başına latents_mean/std ile normalize -> 720p videolarda renk/içerik bozuk.
+    import torch
+    _, _, workers = modul
+    z = 4
+    mean, std = [0.5, -1.0, 2.0, 0.0], [2.0, 0.5, 1.5, 3.0]
+    gorulen = {}
+
+    class Cfg:
+        z_dim = z
+        latents_mean = mean
+        latents_std = std
+
+    class Vae(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.w = torch.nn.Parameter(torch.zeros(1))
+            self.config = Cfg()
+
+        @property
+        def dtype(self):
+            return self.w.dtype
+
+        def decode(self, x, return_dict=True):
+            gorulen["girdi"] = x.clone()
+            return (x[:, :3],)
+
+    class Proc:
+        def postprocess_video(self, video, output_type):
+            gorulen["output_type"] = output_type
+            return [["kare"] * video.shape[2]]
+
+    class Pipe:
+        vae = Vae()
+        video_processor = Proc()
+
+    lat = torch.randn(1, z, 3, 2, 2, dtype=torch.float64)
+    kareler = workers._wan_latent_decode(Pipe(), lat)
+    beklenen = lat.float() * torch.tensor(std).view(1, z, 1, 1, 1) + torch.tensor(mean).view(1, z, 1, 1, 1)
+    assert torch.allclose(gorulen["girdi"], beklenen, atol=1e-6)
+    assert gorulen["girdi"].dtype == torch.float32, "latentler VAE dtype'ına çevrilmeli"
+    assert gorulen["output_type"] == "pil" and kareler == ["kare"] * 3

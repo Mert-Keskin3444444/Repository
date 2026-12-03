@@ -250,6 +250,23 @@ def _prompt_kesilme_uyarisi(prompt: str):
     return f"Prompt {n} token; metin kodlayici ilk {_WAN_MAX_TOKENS} tokeni kullanir, sonu dikkate alinmadi"
 
 
+def _wan_latent_decode(pipe, latents):
+    """output_type="latent" sonucunu WanPipeline ile birebir aynı şekilde PIL karelere çevirir.
+
+    Wan VAE'de scaling_factor yoktur; latentler kanal başına latents_mean/latents_std ile
+    normalize edilir. Bu adım atlanırsa renkler/içerik bozulur (976c01a'daki manuel decode).
+    """
+    vae = pipe.vae
+    latents = latents.to(device=next(vae.parameters()).device, dtype=vae.dtype)
+    z = vae.config.z_dim
+    mean = torch.tensor(vae.config.latents_mean).view(1, z, 1, 1, 1).to(latents.device, latents.dtype)
+    std = torch.tensor(vae.config.latents_std).view(1, z, 1, 1, 1).to(latents.device, latents.dtype)
+    latents = latents * std + mean
+    with torch.no_grad():
+        video = vae.decode(latents, return_dict=False)[0]
+    return pipe.video_processor.postprocess_video(video, output_type="pil")[0]
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -348,24 +365,11 @@ def _generate_clips_worker(
                     del lat_result
                     gc.collect()
                     torch.cuda.empty_cache()
-                    # VAE decode: scaling factor uygula, CUDA'ya geri al
                     state.PIPE.vae.to("cuda")
-                    sf = getattr(state.PIPE.vae.config, "scaling_factor", 1.0)
-                    with torch.no_grad():
-                        video = state.PIPE.vae.decode(latents / sf).sample
+                    frames_data = _wan_latent_decode(state.PIPE, latents)
                     del latents
                     gc.collect()
                     torch.cuda.empty_cache()
-                    # PIL frame listesine dönüştür: (B, C, T, H, W) → T×[PIL]
-                    import numpy as _np
-                    video = (video / 2 + 0.5).clamp(0, 1)
-                    # shape: (B, C, T, H, W) veya (B, T, H, W, C)
-                    if video.shape[1] <= 4:  # BCTHW formatı
-                        video = video[0].permute(1, 2, 3, 0).cpu().float().numpy()
-                    else:  # BTHWC formatı
-                        video = video[0].cpu().float().numpy()
-                    frames_data = [Image.fromarray((_np.clip(f, 0, 1) * 255).astype(_np.uint8))
-                                   for f in video]
                 except Exception as _lm_err:
                     print(f"[generate] Latent mod başarısız ({_lm_err!r}), normal mod deneniyor")
                     # Fallback: VAE CUDA'ya geri al ve klasik pipeline
