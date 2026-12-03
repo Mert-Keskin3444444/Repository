@@ -9,6 +9,14 @@ LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safet
 LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"
 OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
+# HF_HOME, huggingface_hub İLK import edildiğinde sabitlenir (constants.HF_HUB_CACHE).
+# load_model() içinde ayarlamak geç kalıyordu: server_main daha önce transformers'ı
+# (prompt_gelistir vb.) yüklüyor. Sunucu sunucu_baslat.sh dışında, pod ortamındaki
+# HF_HOME=/workspace/.cache/huggingface ile başlatılınca 14B önbellekte bulunamıyor
+# ve site kapanıyordu (02:16 olayı). config, server_main'de proje modüllerinden önce
+# import edildiği için burada ayarlamak her başlatma yolunda doğru önbelleği garanti eder.
+os.environ["HF_HOME"] = HF_HOME
+os.environ.pop("HF_HUB_CACHE", None)
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 TTS_PYTHON   = "/workspace/envs/tts/bin/python"
 
