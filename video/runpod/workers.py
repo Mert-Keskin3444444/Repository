@@ -233,6 +233,23 @@ def _video_duration(path: str) -> float:
 # GPU uretim is fonksiyonlari
 # ---------------------------------------------------------------------------
 
+_WAN_MAX_TOKENS = 512  # WanPipeline max_sequence_length varsayilani; fazlasi sessizce kesilir
+
+
+def _prompt_kesilme_uyarisi(prompt: str):
+    """Prompt metin kodlayicinin sinirini asiyorsa uyari metni, yoksa None."""
+    tok = getattr(state.PIPE, "tokenizer", None)
+    if tok is None:
+        return None
+    try:
+        n = len(tok(prompt, add_special_tokens=True)["input_ids"])
+    except Exception:
+        return None
+    if n <= _WAN_MAX_TOKENS:
+        return None
+    return f"Prompt {n} token; metin kodlayici ilk {_WAN_MAX_TOKENS} tokeni kullanir, sonu dikkate alinmadi"
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -245,6 +262,12 @@ def _generate_clips_worker(
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
     intermediates: list = []
+
+    _kesilme = _prompt_kesilme_uyarisi(final_prompt)
+    if _kesilme:
+        print(f"[generate] UYARI: {_kesilme}")
+        if job is not None:
+            job["warning"] = _kesilme
 
     # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
     _custom_lora_loaded = False
@@ -261,7 +284,7 @@ def _generate_clips_worker(
         except Exception as _le:
             print(f"[generate] Özel LoRA yüklenemedi, standart devam: {_le}")
             if job is not None:
-                job["warning"] = f"LoRA yüklenemedi: {_le}"
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), f"LoRA yüklenemedi: {_le}"]))
             # Stale adapter varsa temizle; sonraki isteklerin bozulmasını önler
             try:
                 if hasattr(state.PIPE, "delete_adapters"):
@@ -532,6 +555,12 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
+    # Snapshot thread'i PIPE'a referans tutar; bitmeden silersek VRAM bosalmaz
+    # ve LatentSync OOM olur. Bitmesini bekle.
+    snap = state._SNAP_THREAD
+    if snap is not None and snap.is_alive():
+        print("[vram] Snapshot kaydi bitmesi bekleniyor...")
+        snap.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
@@ -544,7 +573,7 @@ def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
     try:
-        model_loader.load_model()
+        model_loader.load_model_tracked()
         state._PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:

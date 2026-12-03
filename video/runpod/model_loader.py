@@ -14,7 +14,7 @@ import state
 def _i2v_size(image, mod: int = 16):
     """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı. 480p sabit."""
     w, h = image.size
-    max_px = 720 * 1280 if resolution == "720p" else 480 * 832
+    max_px = 480 * 832  # MODEL_I2V_ID yalnızca 480P ağırlıkları
     scale = (max_px / (w * h)) ** 0.5
     nw = max(mod, round(w * scale / mod) * mod)
     nh = max(mod, round(h * scale / mod) * mod)

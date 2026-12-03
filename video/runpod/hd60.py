@@ -3,7 +3,7 @@
   python hd60.py --video outputs/x.mp4  [--out outputs/x_1080p60.mp4] [--upscaler esrgan|seedvr2]
 Büyütücü: esrgan (varsayılan, hızlı, kare kare) ya da seedvr2 (maksimum kalite, kareleri gruplar halinde işler, en yavaş;
 önce bir kez: bash /workspace/video/seedvr2_kurulum.sh)."""
-import argparse, os, subprocess, sys, tempfile, time
+import argparse, atexit, os, shutil, subprocess, sys, tempfile, time
 import cv2, numpy as np, torch
 W = "/workspace/loras/RealESRGAN_x2plus.pth"
 p = argparse.ArgumentParser(); p.add_argument("--video", required=True); p.add_argument("--out", default=None)
@@ -27,6 +27,7 @@ cap = cv2.VideoCapture(a.video); src_fps = cap.get(cv2.CAP_PROP_FPS)
 w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)); cap.release()
 tw, th = (1920, 1080) if w >= h else (1080, 1920)
 tmp = tempfile.mkdtemp(); up = os.path.join(tmp, "up.mkv")
+atexit.register(shutil.rmtree, tmp, True)  # kayıpsız 1080p ara dosya GB'larca yer tutar; hata olsa da sil
 # Ara dosya kayıpsız (x264 qp 0): eski mp4v ara kodlaması kaliteyi her adımda düşürüyordu
 KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p"]
 if a.yukseltici == "seedvr2" and not os.path.exists(os.path.join(SV_R, "inference_cli.py")):

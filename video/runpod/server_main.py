@@ -11,7 +11,6 @@ Tüm iş mantığı ayrı modüllere bölünmüştür:
 """
 import asyncio
 import gc
-import json as _json
 import math
 import os
 import sys
@@ -23,7 +22,7 @@ from typing import Optional
 
 import torch
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -189,7 +188,7 @@ async def _run_tts_lipsync_pipeline(
     out_sesli = path.replace(".mp4", "_sesli.mp4")
     orig_path = path
     lipsync_script = os.path.join(config.RUNPOD_DIR, "lipsync.sh")
-    print(f"[pipeline] LatentSync uygulanıyor (her zaman açık) ...")
+    print("[pipeline] LatentSync uygulanıyor (her zaman açık) ...")
     if job:
         job["stage"] = "dudak senkronu uygulanıyor"
         job["progress"] = 78
@@ -537,6 +536,42 @@ def _validate_generate_request(req: GenerateRequest):
             raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
     if req.reference_image_b64 is not None and not state.PIPE_IS_I2V:
         raise HTTPException(400, "reference_image_b64 yalnızca USE_I2V=1 ile başlatılmış sunucuda geçerli")
+    if state.PIPE_IS_I2V:
+        _validate_reference_image(req.reference_image_b64)
+    # Damitma (LightX2V) LoRA'si yoksa 4 adim / CFG 1.0 eksik ornekleme -> bulanik cikti.
+    # Yalnizca istemci adim/CFG belirtmediyse tam kalite varsayilanina gec (/shorts ile ayni).
+    if not state.USING_LORA:
+        verilen = req.model_fields_set
+        if "steps" not in verilen:
+            req.steps = 50
+        if "guidance" not in verilen:
+            req.guidance = 5.0
+
+
+_B64_MAX = 14 * 1024 * 1024  # ~10 MB ham görsel
+
+
+def _validate_reference_image(b64: Optional[str]):
+    if not b64:
+        raise HTTPException(400, "I2V modu aktif; reference_image_b64 (base64 PNG/JPEG) zorunludur")
+    if len(b64) > _B64_MAX:
+        raise HTTPException(400, "reference_image_b64 çok büyük (max 10 MB ham görsel)")
+    import base64 as _b64
+    import binascii
+    import io as _io
+    from PIL import Image as _PILImage
+    try:
+        raw = _b64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(400, "reference_image_b64 geçerli base64 değil") from None
+    try:
+        with _PILImage.open(_io.BytesIO(raw)) as img:
+            img.verify()
+            w, h = img.size
+    except Exception:
+        raise HTTPException(400, "reference_image_b64 geçerli bir görsel değil (PNG/JPEG bekleniyor)") from None
+    if w > 4096 or h > 4096:
+        raise HTTPException(400, f"Görsel çok büyük ({w}×{h}); max 4096×4096 piksel")
 
 
 @app.post("/jobs/generate")
@@ -583,6 +618,7 @@ async def job_status(job_id: str):
         "enhanced_prompt":  job["enhanced_prompt"],
         "lipsync_warning":  job.get("lipsync_warning"),
         "qc":               job.get("qc"),
+        "warning":          job.get("warning"),
     }
 
 
@@ -787,6 +823,8 @@ async def generate_shorts(req: ShortsRequest):
         raise HTTPException(400, "steps 0-200 arasinda olmali (0 = otomatik)")
     if req.guidance < 0 or req.guidance > 30:
         raise HTTPException(400, "guidance 0-30 arasinda olmali (0 = otomatik)")
+    if state.PIPE_IS_I2V:
+        raise HTTPException(400, "Shorts I2V modunda desteklenmez (referans görsel gerekir); /jobs/generate kullanın")
 
     if state.PIPE is None:
         _pipe_unavailable_503()
