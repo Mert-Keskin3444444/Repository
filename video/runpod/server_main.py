@@ -23,7 +23,7 @@ from typing import Optional
 
 import torch
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -840,14 +840,22 @@ async def generate_shorts(req: ShortsRequest):
         state._pending_gpu_requests -= 1
 
 
+def _delete_file_bg(path: str):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 @app.get("/video/{filename}")
-async def get_video(filename: str):
+async def get_video(filename: str, background_tasks: BackgroundTasks):
     safe_name = os.path.basename(filename)
     if not safe_name or safe_name != filename:
         raise HTTPException(400, "Gecersiz dosya adi")
     path = os.path.join(config.OUTPUT_DIR, safe_name)
     if not os.path.isfile(path):
         raise HTTPException(404, "Dosya bulunamadi")
+    background_tasks.add_task(_delete_file_bg, path)
     return FileResponse(path, media_type="video/mp4")
 
 

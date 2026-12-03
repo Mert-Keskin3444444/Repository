@@ -53,6 +53,11 @@ else
         opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
 fi
+# mert_engine prompt parser (ses/sfx otomatik ayrıştırma)
+if ! "$PY" -c "from mert_engine.prompt.parser import parse" 2>/dev/null; then
+    echo "[sunucu] mert_engine kuruluyor..."
+    "$PY" -m pip install -q "git+https://github.com/Mert-Keskin3444444/Repository.git" || true
+fi
 # Torch'un imajdaki surum oldugunu dogrula (gölgelenme olmamali)
 "$PY" -c "import torch; print('[sunucu] torch', torch.__version__, 'cuda', torch.cuda.is_available())" || true
 
