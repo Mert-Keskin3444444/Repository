@@ -390,9 +390,8 @@ def _orpheus_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
     metin_etiketli = _orpheus_metin(metin, ayar["orpheus_etiketler"])
 
     # Orpheus, transformers üzerinden çalışır; betik olarak çağrılır
-    betik = os.path.join(os.path.dirname(__file__), "_orpheus_runner.py")
-    if not os.path.isfile(betik):
-        betik = _orpheus_runner_olustur()
+    # Her çağrıda yeniden yazılır: pod'da kalmış eski (hatalı çözücülü) runner kullanılmasın
+    betik = _orpheus_runner_olustur()
 
     py = ORPHEUS_PY if os.path.isfile(ORPHEUS_PY) else sys.executable
     komut = [py, betik, "--text", metin_etiketli, "--out", cikti]
@@ -404,12 +403,48 @@ def _orpheus_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
         raise RuntimeError(f"Orpheus başarısız (kod {r.returncode})")
 
 
+SNAC_OFS = 128266   # Orpheus ses tokenlerinin başladığı yer
+SNAC_K = 4096       # codebook boyutu
+
+
+def snac_katmanlari(tokenlar):
+    """Orpheus çıktı tokenlerini SNAC 24 kHz'in 3 katmanına ayırır.
+
+    Orpheus her kareyi 7 tokenle yazar; j. konumdaki token
+    SNAC_OFS + j*4096 + kod değerini taşır. Konum→katman sırası:
+    0→L1, 1→L2, 2→L3, 3→L3, 4→L2, 5→L3, 6→L3 (Canopy Orpheus düzeni).
+    Konum token değerinden çıkarıldığı için arada bozuk/eksik token olursa
+    yalnızca o kare atılır, sonraki kareler kaymaz."""
+    l1, l2, l3 = [], [], []
+    kare = []
+    for t in tokenlar:
+        v = int(t) - SNAC_OFS
+        if not 0 <= v < 7 * SNAC_K:
+            continue  # kontrol / metin tokeni
+        konum, kod = divmod(v, SNAC_K)
+        if konum == 0:
+            kare = [kod]
+        elif konum == len(kare):
+            kare.append(kod)
+        else:
+            kare = []  # sıra bozuk: bu kareyi at
+            continue
+        if len(kare) == 7:
+            l1.append(kare[0])
+            l2 += [kare[1], kare[4]]
+            l3 += [kare[2], kare[3], kare[5], kare[6]]
+            kare = []
+    return l1, l2, l3
+
+
 def _orpheus_runner_olustur() -> str:
     """Orpheus çalıştırıcı betiği yoksa oluşturur."""
     yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_orpheus_runner.py")
     kod = '''#!/usr/bin/env python3
 """Orpheus Türkçe TTS çalıştırıcı (tts_duygu.py tarafından çağrılır)."""
 import argparse, os, sys, numpy as np, soundfile as sf
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tts_duygu import snac_katmanlari
 MODEL_ID = os.environ.get("ORPHEUS_MODEL", "AbDhumal/orpheus-3b-turkish-tts-v2")
 p = argparse.ArgumentParser()
 p.add_argument("--text", required=True)
@@ -467,22 +502,7 @@ with torch.inference_mode():
 token_listesi = cikti[0][len(prompt_ids):].tolist()
 print(f"[orpheus] {len(token_listesi)} token üretildi")
 if has_snac:
-    # Her codebook için ayrı offset: L0=128266, L1=128266+4096, L2=128266+8192
-    OFF0 = 128266
-    OFF1 = 128266 + 4096
-    OFF2 = 128266 + 4096 * 2
-    t1, t2, t3 = [], [], []
-    for i, t in enumerate(token_listesi):
-        level = i % 7
-        if level == 0:
-            v = t - OFF0
-            if 0 <= v < 4096: t1.append(v)
-        elif level in (1, 4):
-            v = t - OFF1
-            if 0 <= v < 4096: t2.append(v)
-        else:
-            v = t - OFF2
-            if 0 <= v < 4096: t3.append(v)
+    t1, t2, t3 = snac_katmanlari(token_listesi)
     n = min(len(t1), len(t2) // 2, len(t3) // 4)
     print(f"[orpheus] SNAC t1={len(t1)} t2={len(t2)} t3={len(t3)} n={n}")
     if n > 0:
@@ -532,7 +552,6 @@ def _chatterbox_uret(metin: str, duygu: str, ref: str | None, cikti: str, a):
     ayar = DUYGULAR.get(duygu, DUYGULAR["normal"])
     import torch
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
-    import soundfile as sf
     m = ChatterboxMultilingualTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
     print(f"[chatterbox] duygu={duygu}  exag={ayar['chatterbox_exaggeration']}  cfg={ayar['chatterbox_cfg']}")
     wav = m.generate(
