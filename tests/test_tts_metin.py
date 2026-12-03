@@ -38,5 +38,16 @@ def test_cumle_sonu_sayi_sira_olmaz(tts):
 def test_saat_noktali(tts):
     # "Saat 14.30" ondalık değil saat: "on dört virgül otuz" okunuyordu
     assert tts.metni_hazirla("Saat 14.30 da geldi") == "Saat on dört otuz da geldi"
-    assert tts.metni_hazirla("saat 9.05") == "saat dokuz beş"
+    assert tts.metni_hazirla("saat 9.05") == "saat dokuz sıfır beş"
     assert tts.metni_hazirla("oran 14.30 oldu") == "oran on dört virgül otuz oldu"
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("14:30da gel", "on dört otuzda gel"),
+    ("saat 14.30da gel", "saat on dört otuzda gel"),
+    ("saat 9.05te", "saat dokuz sıfır beşte"),
+    ("9:05te", "dokuz sıfır beşte"),
+    ("Saat 14.30'da", "Saat on dört otuzda"),
+])
+def test_saat_bitisik_ek(tts, metin, beklenen):
+    assert tts.metni_hazirla(metin) == beklenen

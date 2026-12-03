@@ -101,8 +101,11 @@ def metni_hazirla(t: str) -> str:
         kes = m.group(2)
         kes_yazi = " ".join(["sıfır"] * (len(kes) - len(kes.lstrip("0")))) + " " + (sayi_yaz(int(kes)) if kes.strip("0") else "")
         return f"{sayi_yaz(int(m.group(1)))} virgül {kes_yazi.strip() or 'sıfır'}"
-    t = re.sub(r"\b(\d{1,2}):(\d{2})\b", r"\1 \2", t)                 # 14:30 -> on dört otuz
-    t = re.sub(r"(?i)\b(saat\s+)(\d{1,2})\.(\d{2})\b", r"\1\2 \3", t)  # "saat 14.30" ondalık değil
+    def saat(m):  # 9:05 -> 9 sıfır 5 ; sondaki (?!\d): bitişik ek ("14:30da") de yakalansın
+        dk = m.group(3)
+        return f"{m.group(1) or ''}{m.group(2)} {'sıfır ' if dk[0] == '0' and dk != '00' else ''}{int(dk)}"
+    t = re.sub(r"()\b(\d{1,2}):(\d{2})(?!\d)", saat, t)                    # 14:30 -> on dört otuz
+    t = re.sub(r"(?i)\b(saat\s+)(\d{1,2})\.(\d{2})(?!\d)", saat, t)      # "saat 14.30" ondalık değil
     t = re.sub(r"(\d+)[,.](\d+)", ondalik, t)                       # 3,5 / 3.5 -> üç virgül beş
     # Sıra sayısı: "2. oldu" -> "ikinci oldu" (nokta + küçük harfle devam eden kelime; cümle sonu değil)
     t = re.sub(r"\b(\d+)\.(?=\s+[a-zçğıöşü])", lambda m: sira_yaz(int(m.group(1))), t)
