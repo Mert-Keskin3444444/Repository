@@ -8,12 +8,14 @@ on:
       - "tests/**"
       - ".github/workflows/ci.yml"
       - "tools/**"
+      - "mert_engine/**"
   pull_request:
     paths:
       - "video/**"
       - "tests/**"
       - ".github/workflows/ci.yml"
       - "tools/**"
+      - "mert_engine/**"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -34,18 +36,24 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: pytest kur
-        run: pip install pytest
+      - name: pytest + test bağımlılıkları kur (CPU torch)
+        # Bunlar olmadan sunucu/model_loader/generate testleri importorskip ile
+        # sessizce ATLANIYORDU (CI'da "2 skipped" = hiç koşmayan güvenlik testleri).
+        run: |
+          pip install pytest
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pillow fastapi uvicorn httpx python-multipart \
+            diffusers transformers accelerate peft safetensors imageio imageio-ffmpeg
 
       - name: Denetimleri çalıştır
-        run: pytest tests/ -v --tb=short --color=yes
+        run: pytest tests/ -v --tb=short --color=yes -rs
 
       - name: shellcheck (hata seviyesi)
         if: always()
         run: |
           if command -v shellcheck &>/dev/null; then
             find video/runpod -name "*.sh" -print0 \
-              | xargs -0 shellcheck --severity=error --shell=bash 2>&1 || true
+              | xargs -0 shellcheck --severity=error --shell=bash
           else
             echo "[i] shellcheck kurulu değil, bash -n ile test edildi"
           fi
