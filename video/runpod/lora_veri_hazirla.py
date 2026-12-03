@@ -20,8 +20,6 @@ Desteklenen girişler:
 
 import argparse
 import json
-import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -36,16 +34,24 @@ CLIP_H        = 480
 
 
 def ffmpeg_duration(path: str) -> float:
+    """Video süresi (sn). webm/mkv akışlarında 'duration' alanı olmaz;
+    o durumda kapsayıcının (format) süresine düşülür."""
     out = subprocess.check_output(
         ["ffprobe", "-v", "quiet", "-print_format", "json",
-         "-show_streams", path],
+         "-show_streams", "-show_format", path],
         stderr=subprocess.DEVNULL
     )
     info = json.loads(out)
     for s in info.get("streams", []):
         if s.get("codec_type") == "video":
-            return float(s.get("duration", 0))
-    return 0.0
+            try:
+                return float(s["duration"])
+            except (KeyError, ValueError):
+                break
+    try:
+        return float(info.get("format", {}).get("duration", 0))
+    except ValueError:
+        return 0.0
 
 
 def extract_clips(src: Path, out_dir: Path, caption: str, idx_start: int) -> int:
@@ -85,7 +91,6 @@ def image_to_clip(src: Path, out_dir: Path, caption: str, idx: int) -> int:
     out_vid  = out_dir / f"{out_name}.mp4"
     out_txt  = out_dir / f"{out_name}.txt"
 
-    n_frames = int(CLIP_DURATION * CLIP_FPS)
     cmd = [
         "ffmpeg", "-y",
         "-loop", "1", "-i", str(src),
@@ -150,8 +155,11 @@ def main():
     for f in files:
         caption = args.altyazi or f.stem.replace("_", " ")
         if f.suffix.lower() in VIDEO_EXT:
+            onceki = idx
             idx = extract_clips(f, vid_dir, caption, idx)
-            print(f"  [video] {f.name} → {idx} klip")
+            print(f"  [video] {f.name} → {idx - onceki} klip")
+            if idx == onceki:
+                print(f"  [UYARI] {f.name}: klip çıkarılamadı (süre okunamadı veya ffmpeg hatası)")
         elif f.suffix.lower() in IMAGE_EXT:
             idx = image_to_clip(f, vid_dir, caption, idx)
             print(f"  [görüntü] {f.name} → klip_{idx-1:04d}")
