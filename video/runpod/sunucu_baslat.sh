@@ -103,9 +103,18 @@ fi
 rm -rf "$ME_TMP"
 
 # QC kapisi modulu (workspace/video altında prompt_gelistir ile birlikte)
+# set -e altında çıplak curl, GitHub'a anlık erişilemezse TÜM başlatmayı durduruyordu
+# (sunucu QC'siz de çalışabilir). Geçici dosya + atomik mv; hata olursa mevcut kopya kalır.
 QC_URL="$BASE_URL/qc_kapisi.py"
+QC_HEDEF="/workspace/video/qc_kapisi.py"
 echo "[sunucu] qc_kapisi.py indiriliyor..."
-curl -fsSL "$QC_URL" -o "/workspace/video/qc_kapisi.py"
+mkdir -p "$(dirname "$QC_HEDEF")"
+if curl -fsSL "$QC_URL" -o "$QC_HEDEF.tmp.$$"; then
+    mv -f "$QC_HEDEF.tmp.$$" "$QC_HEDEF"
+else
+    rm -f "$QC_HEDEF.tmp.$$"
+    echo "[sunucu] UYARI: qc_kapisi.py indirilemedi; mevcut kopya kullanılıyor (yoksa QC devre dışı)"
+fi
 
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
