@@ -192,6 +192,21 @@ def half_dtype():
     return torch.bfloat16 if major >= 8 else torch.float16
 
 
+def _kare_uint8(f):
+    """Tek kareyi HxWx3 uint8'e çevirir.
+
+    diffusers Wan/CogVideoX pipeline'larının varsayılan çıktısı output_type="np":
+    [0, 1] aralığında float. Doğrudan uint8'e cast edilirse tüm değerler 0'a
+    iner ve video tamamen siyah çıkar. PIL ve uint8 diziler olduğu gibi geçer.
+    """
+    import numpy as np
+
+    a = np.asarray(f)
+    if np.issubdtype(a.dtype, np.floating):
+        a = (np.clip(a, 0.0, 1.0) * 255.0).round()
+    return a.astype("uint8")
+
+
 def save_video(frames, path, fps):
     """PIL Image listesini MP4 olarak güvenilir şekilde kaydeder.
 
@@ -201,7 +216,7 @@ def save_video(frames, path, fps):
     """
     import numpy as np
 
-    frames_np = [np.array(f, dtype="uint8") for f in frames]
+    frames_np = [_kare_uint8(f) for f in frames]
 
     saved_ok = False
     try:
