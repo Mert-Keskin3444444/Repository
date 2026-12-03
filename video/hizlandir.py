@@ -79,6 +79,17 @@ def yerlestir(pipe, yerlesim="offload", fp8=False):
         te.to("cpu")
     pipe._metin_mekik = True
     pipe._metin_onbellek = {}
+    # WanPipeline._execution_device falls back to self.device, which returns the device of the
+    # first pipeline component. With text_encoder on CPU that would be "cpu", causing latents
+    # to be created on CPU while transformer/VAE are on CUDA. Override device on a dynamic
+    # subclass so _execution_device always returns "cuda" in this configuration.
+    try:
+        _cls = type(f"_{type(pipe).__name__}GPUMode", (type(pipe),), {
+            "device": property(lambda self: torch.device("cuda")),
+        })
+        pipe.__class__ = _cls
+    except Exception:
+        pass
     torch.cuda.empty_cache()
     print(f"[+] Yerleşim: dönüştürücü + VAE GPU'da, metin kodlayıcı gerektiğinde GPU'ya gelir "
           f"(şu an {torch.cuda.memory_allocated() / 1024**3:.1f} GB dolu)")
