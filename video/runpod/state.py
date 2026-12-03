@@ -2,6 +2,7 @@ import asyncio
 import threading
 
 PIPE         = None
+PIPE_IS_I2V  = False   # USE_I2V=1 ile başlatılınca True; reference_image_b64 ile karakter tutarlılığı
 USING_LORA   = False
 ACTIVE_MODEL = None
 _GPU_LOCK: asyncio.Lock = None

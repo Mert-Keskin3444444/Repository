@@ -240,6 +240,7 @@ def _generate_clips_worker(
     job=None,
     lora_path: str = None,
     lora_scale: float = 1.0,
+    reference_image_b64: str = None,  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
@@ -268,6 +269,17 @@ def _generate_clips_worker(
             except Exception:
                 pass
 
+    # Karakter tutarlılığı: I2V modu için referans görsel hazırla
+    _ref_image = None
+    if reference_image_b64 and state.PIPE_IS_I2V:
+        import base64, io as _io
+        raw = base64.b64decode(reference_image_b64)
+        _ref_image = Image.open(_io.BytesIO(raw)).convert("RGB")
+        rw, rh = model_loader._i2v_size(_ref_image)
+        _ref_image = _ref_image.resize((rw, rh))
+        width, height = rw, rh
+        print(f"[generate] I2V karakter görseli: {rw}×{rh}")
+
     try:
         for clip_idx in range(n_clips):
             if job is not None:
@@ -280,6 +292,8 @@ def _generate_clips_worker(
             _pipe_kwargs = {}
             if _is_wan22:
                 _pipe_kwargs["guidance_scale_2"] = 1.0
+            if _ref_image is not None:
+                _pipe_kwargs["image"] = _ref_image
             result = state.PIPE(
                 prompt=final_prompt,
                 negative_prompt=negative,
@@ -493,7 +507,11 @@ def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_scr
 
 
 def _wan_cpu_offload_worker():
-    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB)."""
+    """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB).
+    I2V modunda atlanır: enable_model_cpu_offload() hook'ları .to() çağrısıyla bozulur."""
+    if state.PIPE_IS_I2V:
+        print("[vram] I2V modu: cpu offload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+        return
     t0 = time.time()
     state.PIPE.to("cpu")
     torch.cuda.empty_cache()
@@ -501,7 +519,11 @@ def _wan_cpu_offload_worker():
 
 
 def _wan_gpu_reload_worker():
-    """Wan pipeline'i GPU'ya yeniden yukler."""
+    """Wan pipeline'i GPU'ya yeniden yukler.
+    I2V modunda atlanır: .to('cuda') enable_model_cpu_offload hook'larını devre dışı bırakır (diffusers pipeline_utils:514)."""
+    if state.PIPE_IS_I2V:
+        print("[vram] I2V modu: gpu reload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+        return
     t0 = time.time()
     state.PIPE.to("cuda")
     print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")

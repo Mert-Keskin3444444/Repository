@@ -368,6 +368,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 req.steps, req.guidance, req.seed, ts, uid, job,
                 req.lora_path, req.lora_scale,
+                req.reference_image_b64,
             )
 
         job["stage"]    = "klip birlestiriliyor"
@@ -478,6 +479,7 @@ class GenerateRequest(BaseModel):
     emotion: str           = "nötr"
     lora_path:  Optional[str] = None
     lora_scale: float         = 1.0
+    reference_image_b64: Optional[str] = None  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli (base64 PNG/JPEG)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -533,6 +535,8 @@ def _validate_generate_request(req: GenerateRequest):
         req.lora_path = full_path
         if req.lora_scale < 0.0 or req.lora_scale > 2.0:
             raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
+    if req.reference_image_b64 is not None and not state.PIPE_IS_I2V:
+        raise HTTPException(400, "reference_image_b64 yalnızca USE_I2V=1 ile başlatılmış sunucuda geçerli")
 
 
 @app.post("/jobs/generate")
@@ -681,6 +685,7 @@ async def generate(req: GenerateRequest):
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 steps, guidance, req.seed, ts, uid, None,
                 req.lora_path, req.lora_scale,
+                req.reference_image_b64,
             )
 
         try:
