@@ -342,11 +342,12 @@
           "oynayan çocuk"
         ],
         "cekim": "Cinematic medium shot",
-        "hareket": "The body moves naturally and fluidly with realistic weight and timing",
+        "hareket": "The body moves naturally and fluidly with realistic weight, balance and timing. The chest rises and falls with natural breathing, the face shows subtle micro-expressions with natural blinking, the hands rest in a relaxed natural curve, and hair and clothing follow the body with natural secondary motion",
         "kamera": "The camera slowly pushes in at eye level",
         "lens": "Shot on 85mm lens, shallow depth of field, the face in sharp focus",
         "doku": "Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout",
-        "negatif": "karakter"
+        "negatif": "karakter",
+        "mimik": "genuine emotional expression with realistic muscle dynamics, natural eye contact and saccadic eye movement, authentic smile engaging orbicularis oculi, lips part naturally with breath"
       },
       "evcil": {
         "anahtar": [
@@ -1928,5 +1929,128 @@
       "mavi saatte": "at blue hour",
       "altın saatte": "at golden hour"
     }
+,
+    "hareket_istekleri": [
+      {
+        "anahtar": [
+          "yürüyor",
+          "yürüsün",
+          "yürüyen",
+          "yürüyüş",
+          "yürüme"
+        ],
+        "hareket": "dogal_yuruyus",
+        "aciklama": "Doğal yürüyüş önayarı"
+      },
+      {
+        "anahtar": [
+          "koşuyor",
+          "koşsun",
+          "koşan",
+          "koşu",
+          "sprint",
+          "maraton"
+        ],
+        "hareket": "spor_kosu",
+        "aciklama": "Atletik koşu önayarı"
+      },
+      {
+        "anahtar": [
+          "dans",
+          "dansediyor",
+          "dans ediyor",
+          "dans eden",
+          "oynuyor"
+        ],
+        "hareket": "dans_serbest",
+        "aciklama": "Serbest dans önayarı"
+      },
+      {
+        "anahtar": [
+          "hip hop",
+          "hiphop",
+          "sokak dans",
+          "breakdance"
+        ],
+        "hareket": "dans_hip_hop",
+        "aciklama": "Hip-hop dans önayarı"
+      },
+      {
+        "anahtar": [
+          "bale",
+          "klasik dans",
+          "zarif dans"
+        ],
+        "hareket": "dans_bale",
+        "aciklama": "Bale önayarı"
+      },
+      {
+        "anahtar": [
+          "salsa",
+          "bachata",
+          "latin dans",
+          "samba"
+        ],
+        "hareket": "dans_latin",
+        "aciklama": "Latin dans önayarı"
+      },
+      {
+        "anahtar": [
+          "konuşuyor",
+          "anlatıyor",
+          "röportaj",
+          "vlog",
+          "monolog",
+          "söylüyor"
+        ],
+        "hareket": "konusma_anlatim",
+        "aciklama": "Konuşma/anlatım önayarı"
+      },
+      {
+        "anahtar": [
+          "gülümsüyor",
+          "gülen",
+          "mutlu",
+          "sevinçli",
+          "güler"
+        ],
+        "hareket": "duygu_mutlu",
+        "aciklama": "Mutlu mimik önayarı"
+      },
+      {
+        "anahtar": [
+          "düşünüyor",
+          "düşünceli",
+          "melankolik",
+          "hüzünlü",
+          "derin"
+        ],
+        "hareket": "duygu_dusunceli",
+        "aciklama": "Düşünceli mimik önayarı"
+      },
+      {
+        "anahtar": [
+          "podyum",
+          "model yürüyüş",
+          "katwalk",
+          "manken"
+        ],
+        "hareket": "model_yuruyusu",
+        "aciklama": "Model yürüyüşü önayarı"
+      },
+      {
+        "anahtar": [
+          "dövüş",
+          "boks",
+          "karate",
+          "kung fu",
+          "kavga",
+          "savaş"
+        ],
+        "hareket": "spor_dövüs",
+        "aciklama": "Dövüş hareketi önayarı"
+      }
+    ]
+
   }
 }

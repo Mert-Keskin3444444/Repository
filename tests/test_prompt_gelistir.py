@@ -6,11 +6,32 @@
 import os
 import sys
 
-sys.modules["transformers"] = None  # çeviri modelini yükleme -> sözlük yedeğine düşsün
+try:
+    import pytest
+except ImportError:  # kontrol.yml dosyayı pytest olmadan doğrudan çalıştırıyor
+    pytest = None
+
+if __name__ == "__main__":
+    sys.modules["transformers"] = None  # betik modunda: çeviri modelini yükleme
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "video"))
 import prompt_gelistir as g  # noqa: E402
 
 KUT = g.kutuphane()
+
+
+def _ceviri_modeli_kapali(monkeypatch):
+    """Çeviri modelini yükleme -> sözlük yedeğine düşsün.
+
+    Eskiden modül düzeyinde sys.modules["transformers"] = None yapılıyordu; bu, toplama
+    anında TÜM test oturumunda transformers'ı kapatıyor ve diffusers/transformers
+    kullanan başka testleri sessizce bozuyordu. Artık yalnızca bu dosyanın testlerinde.
+    """
+    monkeypatch.setitem(sys.modules, "transformers", None)
+    monkeypatch.setattr(g, "_ceviri", None)
+
+
+if pytest is not None:
+    _ceviri_modeli_kapali = pytest.fixture(autouse=True)(_ceviri_modeli_kapali)
 
 
 def test_kutuphane_yapisi():
@@ -136,12 +157,6 @@ def test_bos_girdi():
     raise AssertionError("boş girdi hata vermeli")
 
 
-if __name__ == "__main__":
-    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
-    for ad, fn in testler:
-        fn()
-        print(f"ok  {ad}")
-    print(f"{len(testler)} test geçti")
 
 
 def test_bilesik_hayvan_adlari_evcil_degil():
@@ -161,3 +176,23 @@ def test_mavi_saat_urun_degil():
         assert g.kural_gelistir(p)["tur"] != "urun", p
         assert "product" not in g.gelistir(p)["prompt"].lower(), p
     assert g.kural_gelistir("kol saati yakın çekim")["tur"] == "urun"
+
+
+def test_insan_hareketi_eyleme_uygun():
+    # Genel insan hareket bloğu yürüyüşe özgü olmamalı: oturan/dans eden birine
+    # "her adımda topuktan parmağa, her adımda kalça salınımı" yazmak Wan'ı yanlış
+    # harekete iter (70d6582 regresyonu).
+    for p in ("sandalyede oturan kadın kitap okuyor", "çatıda dans eden kız", "masada yazı yazan adam"):
+        s = g.gelistir(p)["prompt"].lower()
+        for yuruyus in ("heel-to-toe", "each stride", "each step"):
+            assert yuruyus not in s, (p, yuruyus)
+        assert "breathing" in s and "micro-expressions" in s, p
+
+
+if __name__ == "__main__":
+    # Dosyanın SONUNDA olmalı: ortadaki eski blok kendinden sonra tanımlanan testleri atlıyordu.
+    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for ad, fn in testler:
+        fn()
+        print(f"ok  {ad}")
+    print(f"{len(testler)} test geçti")

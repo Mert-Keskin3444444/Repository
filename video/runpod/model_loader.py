@@ -369,6 +369,10 @@ def load_model():
     except Exception:
         pass
 
+    # Not: enable_attention_slicing() Wan'da etkisizdir (WanTransformer3DModel,
+    # AutoencoderKLWan ve UMT5'te set_attention_slice yok); "peak VRAM azaltıldı"
+    # günlüğü yanıltıcıydı, kaldırıldı.
+
     pipe.scheduler = UniPCMultistepScheduler.from_config(
         pipe.scheduler.config, flow_shift=3.0
     )
