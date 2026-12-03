@@ -157,8 +157,6 @@ def test_bos_girdi():
     raise AssertionError("boş girdi hata vermeli")
 
 
-
-
 def test_bilesik_hayvan_adlari_evcil_degil():
     # "köpek"/"kedi" ile başlayan yabani hayvanlar evcil türüne ve "dog"/"cat" çevirisine düşmemeli
     for p in ("köpek balığı okyanusta yüzüyor", "köpekbalığı mercanlar arasında", "kedi balığı nehirde",
@@ -187,6 +185,42 @@ def test_insan_hareketi_eyleme_uygun():
         for yuruyus in ("heel-to-toe", "each stride", "each step"):
             assert yuruyus not in s, (p, yuruyus)
         assert "breathing" in s and "micro-expressions" in s, p
+
+
+def test_insansi_hareket():
+    # yürüyen insan → walking aktivite (heel/gait)
+    p_yuru = g.gelistir("yağmurda yürüyen yaşlı adam")["prompt"].lower()
+    assert "heel" in p_yuru or "gait" in p_yuru or "foot" in p_yuru, "yürüme hareketi eksik"
+    # koşan insan → running aktivite
+    p_kos = g.gelistir("parkta koşan genç kadın")["prompt"].lower()
+    assert "run" in p_kos or "stride" in p_kos or "athletic" in p_kos, "koşma hareketi eksik"
+    # dans eden → dance aktivite
+    p_dans = g.gelistir("çatıda dans eden kız")["prompt"].lower()
+    assert "danc" in p_dans or "rhythm" in p_dans or "sway" in p_dans, "dans hareketi eksik"
+    # hayvan aktivite ile karışmamalı: insan yürüme kalıpları hayvana uygulanmamalı
+    p_hayvan = g.gelistir("karda yürüyen tilki")["prompt"].lower()
+    assert "heel" not in p_hayvan and "gait" not in p_hayvan, "hayvan aktivite ile karışmamalı"
+
+
+def test_aktivite_yanlis_pozitif():
+    # "oturma odası" oturan aktivitesini tetiklememeli; "oturma" ≠ "oturan"
+    p_oda = g.gelistir("oturma odasında kitap okuyan çocuk")["prompt"].lower()
+    assert "postural micro-adjustments" not in p_oda, "oturma odası yanlış aktivite tetikledi"
+    # "gerilim" kelimesi germe aktivitesini tetiklememeli; "=gerinen" ≠ "gerilim"
+    p_gerilim = g.gelistir("gerilim dolu bir sahne karanlık odada")["prompt"].lower()
+    assert "spine lengthening" not in p_gerilim, "gerilim yanlış aktivite tetikledi"
+    # "esnek" kelimesi esniyor aktivitesini tetiklememeli; "=esniyor" ≠ "esnek"
+    p_esnek = g.gelistir("esnek jimnastikçi sahne üzerinde")["prompt"].lower()
+    assert "spine lengthening" not in p_esnek, "esnek yanlış aktivite tetikledi"
+    # "atlar" (hayvan/çoğul) atlama aktivitesini tetiklememeli; "=atlayan" ≠ "atlar"
+    p_atlar = g.gelistir("çayırda koşan atlar gün batımında")["prompt"].lower()
+    assert "biomechanics" not in p_atlar, "atlar yanlış aktivite tetikledi"
+    # aktivite yalnız insan türüne uygulanmalı: robot yürürken insan yürüyüş kalıpları çıkmamalı
+    p_robot = g.gelistir("fabrikada yürüyen robot")["prompt"].lower()
+    assert "heel-to-toe" not in p_robot and "gait" not in p_robot, "robot yanlış aktivite aldı"
+    # koşullar (conditions) koşma aktivitesini tetiklememeli
+    p_kosul = g.gelistir("zor koşullarda çalışan işçiler")["prompt"].lower()
+    assert "forward lean" not in p_kosul, "koşullar yanlış aktivite tetikledi"
 
 
 if __name__ == "__main__":
