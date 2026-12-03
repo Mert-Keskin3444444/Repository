@@ -671,7 +671,7 @@ def main():
     p.add_argument("--toplu", default="", help="Her satırı ayrı prompt olan metin dosyası; model bir kez yüklenir")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
-    if args.sinir_orani is not None and not (0.0 < args.sinir_orani < 1.0):
+    if args.sinir_orani and not (0.0 < args.sinir_orani < 1.0):
         raise SystemExit(f"--sinir-orani {args.sinir_orani} geçersiz: 0 < değer < 1 olmalı (örn. 0.95)")
     if args.turbo:
         if args.yerlesim == "offload":
