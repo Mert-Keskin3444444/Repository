@@ -58,6 +58,14 @@ except Exception as _ke:
         return konu
 
 try:
+    from mert_engine.prompt.parser import parse as _parse_prompt
+    _PROMPT_PARSER_OK = True
+    print("[server] mert_engine prompt parser hazir (tek-prompt modu)")
+except Exception as _ppe:
+    print(f"[server] mert_engine.prompt.parser yuklenemedi: {_ppe}  (tek-prompt ayristirma devre disi)")
+    _PROMPT_PARSER_OK = False
+
+try:
     from qc_kapisi import run_qc as _run_qc
     _QC_OK = True
     print("[server] QC kapisi hazir")
@@ -76,15 +84,46 @@ async def lifespan(app: FastAPI):
     # Model arka planda yuklenir; sunucu hemen HTTP isteklerine acilir.
     # /health "loading" doner, model hazir olunca "ready" gecer.
     loop = asyncio.get_event_loop()
-    _model_fut = loop.run_in_executor(None, model_loader.load_model)
+    state._MODEL_LOADING = True  # executor baslamadan istekler "loading" gorsun
+    _model_fut = loop.run_in_executor(None, model_loader.load_model_tracked)
     state._background_tasks.add(_model_fut)
-    _model_fut.add_done_callback(state._background_tasks.discard)
+    # Hata load_model_tracked icinde kaydedilir; future'in istisnasini tuket
+    _model_fut.add_done_callback(lambda f: (state._background_tasks.discard(f), f.exception()))
     _cleanup_task = asyncio.create_task(jobs_module.cleanup_jobs_loop())
     state._background_tasks.add(_cleanup_task)
     _cleanup_task.add_done_callback(state._background_tasks.discard)
     yield
     gc.collect()
     torch.cuda.empty_cache()
+
+
+def _pipe_unavailable_503():
+    """PIPE yoksa nedenine gore 503 firlatir; reload hatasindan sonra arka planda
+    yeniden yuklemeyi tetikler (aksi halde sunucu kalici olarak 503'te kalir)."""
+    if state._MODEL_LOADING:
+        raise HTTPException(503, "Model yukleniyor, kisa sure sonra tekrar deneyin")
+    if state._PIPE_RELOAD_FAILED or state._LOAD_ERROR:
+        _trigger_background_reload()
+        raise HTTPException(503, "Model yeniden yukleniyor (onceki yukleme basarisiz), kisa sure sonra tekrar deneyin")
+    raise HTTPException(503, "Pipeline henuz hazir degil")
+
+
+def _trigger_background_reload():
+    t = state._RELOAD_TASK
+    if t is not None and not t.done():
+        return
+
+    async def _reload():
+        async with state._GPU_LOCK:
+            if state.PIPE is None and not state._MODEL_LOADING:
+                try:
+                    await workers._in_thread(model_loader.load_model_tracked)
+                except Exception:
+                    state._PIPE_RELOAD_FAILED = True
+
+    state._RELOAD_TASK = asyncio.create_task(_reload())
+    state._background_tasks.add(state._RELOAD_TASK)
+    state._RELOAD_TASK.add_done_callback(state._background_tasks.discard)
 
 
 app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
@@ -157,9 +196,10 @@ async def _run_tts_lipsync_pipeline(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with state._GPU_LOCK:
-        # Onceki reload hatasi varsa yeniden yukle
-        if state.PIPE is None:
-            await workers._in_thread(model_loader.load_model)
+        # Onceki reload hatasi varsa yeniden yukle (baslangic yuklemesi surerken
+        # ikinci bir load_model baslatma: iki model VRAM'e sigmaz)
+        if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:
+            await workers._in_thread(model_loader.load_model_tracked)
             state._PIPE_RELOAD_FAILED = False
         pipe_was_loaded = state.PIPE is not None
         if pipe_was_loaded:
@@ -328,6 +368,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 req.steps, req.guidance, req.seed, ts, uid, job,
                 req.lora_path, req.lora_scale,
+                req.reference_image_b64,
             )
 
         job["stage"]    = "klip birlestiriliyor"
@@ -438,6 +479,7 @@ class GenerateRequest(BaseModel):
     emotion: str           = "nötr"
     lora_path:  Optional[str] = None
     lora_scale: float         = 1.0
+    reference_image_b64: Optional[str] = None  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli (base64 PNG/JPEG)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -445,8 +487,6 @@ def _validate_generate_request(req: GenerateRequest):
     prompt_stripped = req.prompt.strip()
     if not prompt_stripped:
         raise HTTPException(400, "prompt bos olamaz")
-    if len(prompt_stripped) > 2000:
-        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
     if req.resolution not in config._VALID_RESOLUTIONS:
         raise HTTPException(400, f"Gecersiz cozunurluk '{req.resolution}'. Gecerli: {sorted(config._VALID_RESOLUTIONS)}")
     if req.duration < 0 or req.duration > 30:
@@ -462,6 +502,20 @@ def _validate_generate_request(req: GenerateRequest):
     # topic verilmişse (ve speech yoksa) konuşma metnine çevir (#74; modüler sunucuya taşındı)
     if req.topic and req.topic.strip() and not req.speech:
         req.speech = _genislet_konu(req.topic.strip())
+    # Tek-prompt modu: speech verilmemişse prompt'tan konuşma + görsel ayrıştır
+    if not req.speech and not req.topic and _PROMPT_PARSER_OK:
+        try:
+            parsed = _parse_prompt(prompt_stripped)
+            if parsed.speech_text:
+                req.speech = parsed.speech_text
+                # Görsel prompt'u konuşma işaretçilerinden temizle
+                if parsed.visual_prompt and len(parsed.visual_prompt) >= 3:
+                    req.prompt = parsed.visual_prompt
+                    prompt_stripped = parsed.visual_prompt
+                print(f"[server] tek-prompt: speech='{parsed.speech_text[:60]}'  "
+                      f"sfx={parsed.sfx_triggers}")
+        except Exception as _pp:
+            print(f"[server] prompt ayristirma hatasi, orijinal kullaniliyor: {_pp}")
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
     if req.lora_path is not None:
@@ -481,6 +535,8 @@ def _validate_generate_request(req: GenerateRequest):
         req.lora_path = full_path
         if req.lora_scale < 0.0 or req.lora_scale > 2.0:
             raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
+    if req.reference_image_b64 is not None and not state.PIPE_IS_I2V:
+        raise HTTPException(400, "reference_image_b64 yalnızca USE_I2V=1 ile başlatılmış sunucuda geçerli")
 
 
 @app.post("/jobs/generate")
@@ -493,7 +549,7 @@ async def jobs_generate(req: GenerateRequest):
     _validate_generate_request(req)
 
     if state.PIPE is None:
-        raise HTTPException(503, "Pipeline henuz hazir degil")
+        _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
         raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
@@ -537,7 +593,7 @@ async def generate(req: GenerateRequest):
     prompt_stripped = req.prompt.strip()
 
     if state.PIPE is None:
-        raise HTTPException(503, "Pipeline henuz hazir degil")
+        _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
         raise HTTPException(503, "Kuyruk dolu, kısa süre sonra tekrar deneyin")
@@ -629,6 +685,7 @@ async def generate(req: GenerateRequest):
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 steps, guidance, req.seed, ts, uid, None,
                 req.lora_path, req.lora_scale,
+                req.reference_image_b64,
             )
 
         try:
@@ -726,15 +783,13 @@ async def generate_shorts(req: ShortsRequest):
     prompt_stripped = req.prompt.strip()
     if not prompt_stripped:
         raise HTTPException(400, "prompt bos olamaz")
-    if len(prompt_stripped) > 2000:
-        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
     if req.steps < 0 or req.steps > 200:
         raise HTTPException(400, "steps 0-200 arasinda olmali (0 = otomatik)")
     if req.guidance < 0 or req.guidance > 30:
         raise HTTPException(400, "guidance 0-30 arasinda olmali (0 = otomatik)")
 
     if state.PIPE is None:
-        raise HTTPException(503, "Pipeline henuz hazir degil")
+        _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
         raise HTTPException(503, "Kuyruk dolu, kisa sure sonra tekrar deneyin")
@@ -919,6 +974,9 @@ async def lipsync(
     if len(audio_content) > config.MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"Ses dosyasi boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
 
+    if state._MODEL_LOADING:
+        raise HTTPException(503, "Model yukleniyor; LatentSync ayni anda calisirsa VRAM yetmez, kisa sure sonra tekrar deneyin")
+
     # Kurulum kontrolleri yüklenen dosyalar diske YAZILMADAN önce
     lipsync_script = os.path.join(config.RUNPOD_DIR, "lipsync.sh")
     # BUG-12 FIX: script yoksa 500 yerine anlamlı 503 döndür
@@ -949,9 +1007,10 @@ async def lipsync(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with state._GPU_LOCK:
-        # Onceki reload hatasi varsa yeniden yukle
-        if state.PIPE is None:
-            await workers._in_thread(model_loader.load_model)
+        # Onceki reload hatasi varsa yeniden yukle (baslangic yuklemesi surerken
+        # ikinci bir load_model baslatma: iki model VRAM'e sigmaz)
+        if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:
+            await workers._in_thread(model_loader.load_model_tracked)
             state._PIPE_RELOAD_FAILED = False
         pipe_was_loaded = state.PIPE is not None
         if pipe_was_loaded:
@@ -999,6 +1058,8 @@ async def list_loras():
 async def health():
     if state._PIPE_RELOAD_FAILED:
         status = "reload_failed"
+    elif state.PIPE is None and state._LOAD_ERROR and not state._MODEL_LOADING:
+        status = "load_failed"
     elif state.PIPE is not None:
         status = "ready"
     else:
@@ -1014,6 +1075,7 @@ async def health():
         "queue_max":   config._QUEUE_MAX,
         "jobs":        jobs_module.jobs_count(),
         "qc_enabled":  _QC_OK,
+        "load_error":  state._LOAD_ERROR or None,
     }
 
 

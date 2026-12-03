@@ -11,8 +11,26 @@ import config
 import state
 
 
+def _i2v_size(image, mod: int = 16):
+    """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı. 480p sabit."""
+    w, h = image.size
+    max_px = 720 * 1280 if resolution == "720p" else 480 * 832
+    scale = (max_px / (w * h)) ** 0.5
+    nw = max(mod, round(w * scale / mod) * mod)
+    nh = max(mod, round(h * scale / mod) * mod)
+    return nw, nh
+
+
 # --- Import pre-warm: runs in background so heavy imports are cached
-#     when load_model() starts, shaving ~15-20s off model load time. ---
+#     when load_model() starts, shaving ~15-20s off model load time.
+#     _prewarm_done serializes the background import with load_model's
+#     own import to avoid a concurrent-import race (ImportError).
+#     I2V modunda atlanır: prewarm T2V importları I2V yüklemesiyle çakışır
+#     (AutoencoderKLWan import lock yarışı → ImportError). ---
+_prewarm_done = threading.Event()
+
+
+
 def _prewarm_imports():
     try:
         from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline  # noqa: F401
@@ -20,8 +38,13 @@ def _prewarm_imports():
         from transformers import T5EncoderModel  # noqa: F401
     except Exception:
         pass
+    finally:
+        _prewarm_done.set()
 
-threading.Thread(target=_prewarm_imports, daemon=True).start()
+
+_USE_I2V = os.environ.get("USE_I2V", "").strip() not in ("", "0", "false", "False")
+if not _USE_I2V:
+    threading.Thread(target=_prewarm_imports, daemon=True).start()
 
 
 # ---------------------------------------------------------------------------
@@ -86,7 +109,9 @@ def _save_snap_bg(pipe, model_id: str, lora_path):
             print(f"[server] Snapshot kaydedildi: {os.path.getsize(sf)/1e9:.1f}GB, {time.time()-t0:.0f}s")
         except Exception as e:
             print(f"[server] Snapshot kayıt hatası: {e}")
-    threading.Thread(target=_worker, daemon=True).start()
+    t = threading.Thread(target=_worker, daemon=True)
+    state._SNAP_THREAD = t
+    t.start()
 
 
 def _load_transformer_snap(model_id: str, dtype, _lfo):
@@ -96,7 +121,8 @@ def _load_transformer_snap(model_id: str, dtype, _lfo):
     """
     try:
         from diffusers import WanTransformer3DModel
-        from accelerate import init_empty_weights, load_checkpoint_in_model
+        from accelerate import init_empty_weights
+        from safetensors.torch import load_file
 
         t0 = time.time()
         cfg = WanTransformer3DModel.load_config(model_id, subfolder="transformer", **_lfo)
@@ -105,16 +131,27 @@ def _load_transformer_snap(model_id: str, dtype, _lfo):
         with init_empty_weights():
             transformer = WanTransformer3DModel.from_config(cfg)
 
-        load_checkpoint_in_model(
-            transformer,
-            _snap_sf(model_id),
-            device_map="auto",
-        )
+        # Not: accelerate.load_checkpoint_in_model kullanilmiyor.
+        #  - device_map="auto" (string) -> AttributeError("'str' object has no attribute 'values'")
+        #  - dict device_map ile de agirliklar bos modelin fp32 dtype'ina cast edilir:
+        #    28.6 GB bf16 snapshot ~57 GB olur, A40'ta OOM (pod q27jlkfhj94619 logu).
+        # load_state_dict(assign=True) tensorleri snapshot'taki dtype ile (bf16 + normal
+        # yuklemenin fp32 tuttugu modüller) aynen yerlestirir; normal yolla birebir ayni.
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        sd = load_file(_snap_sf(model_id), device=dev)
+        # Snapshot baska bir GPU'da (bf16/fp16) olusturulduysa yarim-hassasiyetli
+        # tensorleri bu GPU'nun dtype'ina cevir; fp32 tutulan modüllere dokunma.
+        for k, v in sd.items():
+            if v.dtype in (torch.bfloat16, torch.float16) and v.dtype != dtype:
+                sd[k] = v.to(dtype)
+        transformer.load_state_dict(sd, strict=True, assign=True)
+        del sd
+        # Kalici olmayan buffer'lar (init_empty_weights bunlari CPU'da olusturur) ayni cihaza
+        transformer = transformer.to(dev)
         # Eksik anahtar varsa parametreler meta'da kalir ve uretimde patlar: reddet
         meta = [n for n, p in transformer.named_parameters() if p.device.type == "meta"]
         if meta:
             raise RuntimeError(f"snapshot eksik: {len(meta)} parametre meta'da (ör. {meta[0]})")
-        transformer = transformer.to(dtype)
         print(f"[server] Transformer snapshot yüklendi ({time.time()-t0:.1f}s)")
         return transformer
     except Exception as e:
@@ -157,8 +194,74 @@ def _load_rife():
         print(f"[server] RIFE yuklenemedi — subprocess fallback: {e}")
 
 
+def _load_i2v_model():
+    """USE_I2V=1 ile başlatılınca çağrılır. WanImageToVideoPipeline yükler."""
+    os.environ["HF_HOME"] = config.HF_HOME
+    from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanImageToVideoPipeline
+
+    model_id = config.MODEL_I2V_ID
+    major = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
+    dtype = torch.bfloat16 if major >= 8 else torch.float16
+    vram  = torch.cuda.get_device_properties(0).total_memory / 1024**3
+    print(f"[server] I2V modu — GPU: {torch.cuda.get_device_name(0)}  VRAM: {vram:.0f} GB  dtype: {dtype}")
+    print(f"[server] {model_id} yükleniyor (I2V) ...")
+
+    _lfo = {"local_files_only": True} if _hf_model_cached(model_id) else {}
+    t0 = time.time()
+    vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32, **_lfo)
+    pipe = WanImageToVideoPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype, **_lfo)
+    # CPU offload: her modül GPU'ya sadece kullanılırken taşınır → peak VRAM ~6 GB'a düşer
+    # pipe.to("cuda") YOK — enable_model_cpu_offload() kendi halleder
+    pipe.enable_model_cpu_offload()
+    try:
+        pipe.vae.enable_tiling()
+        pipe.vae.enable_slicing()
+    except Exception:
+        pass
+    pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
+
+    try:
+        pipe.enable_attention_slicing(1)
+        print("[server] I2V: attention_slicing etkinleştirildi")
+    except Exception:
+        pass
+
+    state.PIPE         = pipe
+    state.PIPE_IS_I2V  = True
+    state.ACTIVE_MODEL = model_id
+    print(f"[server] I2V pipeline hazır ({time.time()-t0:.0f} s)  model={model_id}")
+    # I2V modunda RIFE yüklenmez: 44B VRAM yetersizliğini önler; video 24fps kalır
+    print("[server] I2V modu: RIFE atlanıyor (VRAM tasarrufu)")
+
+
+def load_model_tracked():
+    """load_model'i durum bayraklariyla calistirir; hata /health'te gorunur.
+    Arka plan baslangic yuklemesi ve reload'lar bunu kullanir."""
+    state._MODEL_LOADING = True
+    try:
+        load_model()
+        state._LOAD_ERROR = ""
+        state._PIPE_RELOAD_FAILED = False
+    except Exception as exc:
+        state._LOAD_ERROR = f"{type(exc).__name__}: {exc}"[:300]
+        print(f"[server] HATA: model yuklenemedi: {state._LOAD_ERROR}")
+        raise
+    finally:
+        state._MODEL_LOADING = False
+
+
 def load_model():
     os.environ["HF_HOME"] = config.HF_HOME
+
+    use_i2v = os.environ.get("USE_I2V", "").strip() not in ("", "0", "false", "False")
+    if use_i2v:
+        _load_i2v_model()
+        return
+
+    # import kilit yarisini onle: prewarm bitmeden import etme
+    if not _prewarm_done.wait(timeout=30):
+        print("[server] UYARI: prewarm 30s icinde bitmedi, yuklemeye devam ediliyor")
+
     from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanPipeline
 
     major = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0

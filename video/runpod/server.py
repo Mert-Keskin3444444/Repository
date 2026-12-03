@@ -1364,8 +1364,6 @@ def _validate_generate_request(req: GenerateRequest):
     prompt_stripped = req.prompt.strip()
     if not prompt_stripped:
         raise HTTPException(400, "prompt bos olamaz")
-    if len(prompt_stripped) > 2000:
-        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
     if req.resolution not in _VALID_RESOLUTIONS:
         raise HTTPException(400, f"Gecersiz cozunurluk '{req.resolution}'. Gecerli: {sorted(_VALID_RESOLUTIONS)}")
     if req.duration < 0 or req.duration > 30:
@@ -1654,8 +1652,6 @@ async def generate_shorts(req: ShortsRequest):
     prompt_stripped = req.prompt.strip()
     if not prompt_stripped:
         raise HTTPException(400, "prompt bos olamaz")
-    if len(prompt_stripped) > 2000:
-        raise HTTPException(400, "prompt en fazla 2000 karakter olabilir")
     if req.steps < 0 or req.steps > 200:
         raise HTTPException(400, "steps 0-200 arasinda olmali (0 = otomatik)")
     if req.guidance < 0 or req.guidance > 30:

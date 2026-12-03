@@ -117,7 +117,7 @@ MODELS = {
     "cogvideox2b": "THUDM/CogVideoX-2b",
 }
 
-# Wan'ın önerdiği negatif prompt (bulanıklık, bozuk el/yüz vb. engeller)
+# Wan2.1 negatif prompt (standart)
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
     "paintings, images, static, overall gray, worst quality, low quality, JPEG "
@@ -125,6 +125,19 @@ WAN_NEGATIVE = (
     "poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, "
     "still picture, messy background, three legs, many people in the background, "
     "walking backwards"
+)
+
+# Wan2.2 MoE için genişletilmiş negatif prompt: temporal tutarsızlık + ek artifakt tokenları
+WAN22_NEGATIVE = (
+    "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
+    "paintings, images, static, overall gray, worst quality, low quality, JPEG "
+    "compression residue, ugly, incomplete, extra fingers, poorly drawn hands, "
+    "poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, "
+    "still picture, messy background, three legs, many people in the background, "
+    "walking backwards, flickering, strobing, temporal inconsistency, jitter, "
+    "overexposed highlights, crushed blacks, lens flare, chromatic aberration, "
+    "grainy, film grain, noisy, watermark, text, logo, bad anatomy, worst hands, "
+    "blurry motion, motion artifacts, compression artifacts, low resolution"
 )
 
 
@@ -389,7 +402,8 @@ def run_wan(model_key, args):
     frames = args.frames or 25
     frames = ((frames - 1) // 4) * 4 + 1  # Wan 4k+1 kare ister
     gen = torch.Generator("cpu").manual_seed(args.seed)
-    cfg = args.guidance or (1.0 if fast else 5.0)
+    _guidance_explicit = args.guidance is not None
+    cfg = args.guidance if _guidance_explicit else (1.0 if fast else 5.0)
     n_steps = args.steps or (4 if fast else 20)
 
     is22 = model_key == "wan22-14b"
@@ -401,6 +415,10 @@ def run_wan(model_key, args):
             print(f"[i] Sınır oranı: {sinir:.3f} (varsayılan: 0.875)")
         except Exception as e:
             print(f"[!] Sınır oranı ayarlanamadı ({e}), varsayılan kullanılıyor.")
+    # Wan2.2 varsayılan CFG 4.5 (topluluk testi: 5.0 aşırı keskin, 4.5 daha iyi ayrıntı/hareket dengesi).
+    # Yalnızca kullanıcı açıkça --guidance belirtmemişse uygulanır; açık değer her zaman korunur.
+    if not _guidance_explicit and is22 and not fast:
+        cfg = 4.5
 
     if getattr(args, "degisken_cfg", False) and not fast:
         if is22:
@@ -423,9 +441,12 @@ def run_wan(model_key, args):
     _cb = ({"callback_on_step_end": _step_end_callback,
              "callback_on_step_end_tensor_inputs": []}
            if model_key == "wan22-14b" and "_step_end_callback" in vars() else {})
+    # Wan2.2 için gelişmiş negatif prompt; Wan2.1 için standart
+    _neg_default = WAN22_NEGATIVE if is22 else WAN_NEGATIVE
+
     out = pipe(
         prompt=args.prompt,
-        negative_prompt=args.negative or WAN_NEGATIVE,
+        negative_prompt=args.negative or _neg_default,
         height=height,
         width=width,
         num_frames=frames,
@@ -471,7 +492,7 @@ def main():
     p.add_argument("--resolution", default="480p", choices=["480p", "720p"], help="Sadece Wan için")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = 25)")
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = 4 hızlı / 50 maks / 20 yavaş)")
-    p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
+    p.add_argument("--guidance", type=float, default=None, help="CFG ölçeği (varsayılan: hızlı modda 1.0, normal modda 5.0)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--lora", default="", help="Özel LoRA dosya yolu (.safetensors veya .pt)")
     p.add_argument("--lora-scale", dest="lora_scale", type=float, default=1.0, help="LoRA ağırlık katsayısı (0.0-1.0, varsayılan: 1.0)")
@@ -490,8 +511,8 @@ def main():
     p.add_argument("--renk-duzelt", dest="renk_duzelt", action="store_true",
                    help="Son videoya Seedance benzeri sinematik renk düzeltmesi uygula")
     p.add_argument("--renk-guc", dest="renk_guc", default="orta",
-                   choices=["hafif", "orta", "güçlü"],
-                   help="Renk düzeltme gücü (varsayılan: orta)")
+                   choices=["hafif", "orta", "güçlü", "seedance"],
+                   help="Renk düzeltme profili (varsayılan: orta; seedance=teal-orange gradyan)")
     p.add_argument("--seedance-stil", dest="seedance_stil", action="store_true",
                    help="Seedance benzeri ön ayar: Wan2.2 + polyhedron LoRA + renk düzeltme + 720p + 20 adım")
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (20 adımlı üretim)")
@@ -523,21 +544,36 @@ def main():
         args.fast = False
         if not args.steps:
             args.steps = 20
-        # SeedVR2 upscale (kuruluysa)
-        args.hd60s = True
+        # SeedVR2 kuruluysa --hd60s, yoksa --hd60 (Real-ESRGAN fallback)
+        _seedvr2_cli = "/workspace/apps/SeedVR2/inference_cli.py"
+        if os.path.exists(_seedvr2_cli):
+            args.hd60s = True
+        else:
+            args.hd60 = True
+            print("[i] Seedance-stil: SeedVR2 kurulu değil, Real-ESRGAN kullanılıyor")
         # Kalite LoRA: polyhedron (cilt/el/göz gerçekçiliği)
         if not args.kalite_lora:
             args.kalite_lora = "polyhedron"
-        # Renk düzeltme
+        # Renk düzeltme — Seedance teal-orange profili
         args.renk_duzelt = True
-        # Prompt kalite tokenları: Seedance tarzı sinematik ipuçları
-        kalite_tokenlar = (
-            "photorealistic, ultra-detailed, sharp focus, vivid colors, "
-            "cinematic lighting, golden hour, 8K, masterpiece"
-        )
-        if kalite_tokenlar.split(",")[0].strip() not in args.prompt.lower():
-            args.prompt = args.prompt.rstrip(" ,") + ", " + kalite_tokenlar
-            print(f"[i] Seedance-stil: kalite tokenları eklendi → prompt artık {len(args.prompt)} karakter")
+        if getattr(args, "renk_guc", "orta") == "orta":
+            args.renk_guc = "seedance"
+        # Prompt zenginleştirme: sahne tabanlı otomatik kamera/ışık tokenları
+        try:
+            from prompt_zenginlestir import zenginlestir as _zenginlestir
+            _zengin = _zenginlestir(args.prompt)
+            if len(_zengin) > len(args.prompt):
+                print(f"[i] Seedance-stil: prompt zenginleştirildi ({len(args.prompt)}→{len(_zengin)} kar)")
+                args.prompt = _zengin
+        except ImportError:
+            # Fallback: sabit kalite tokenları
+            kalite_tokenlar = (
+                "photorealistic, ultra-detailed, sharp focus, vivid colors, "
+                "cinematic lighting, golden hour, 8K, masterpiece"
+            )
+            if "photorealistic" not in args.prompt.lower():
+                args.prompt = args.prompt.rstrip(" ,") + ", " + kalite_tokenlar
+                print(f"[i] Seedance-stil: kalite tokenları eklendi → {len(args.prompt)} karakter")
 
     if not torch.cuda.is_available():
         raise SystemExit("GPU bulunamadı. Colab'da: Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU.")
