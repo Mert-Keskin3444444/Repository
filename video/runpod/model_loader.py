@@ -369,6 +369,14 @@ def load_model():
     except Exception:
         pass
 
+    # Attention slicing: 720p + 14B gibi dar VRAM durumlarında OOM'u önler.
+    # Attention'ı parça parça hesaplar; hız ~%5-10 düşer, kalite değişmez.
+    try:
+        pipe.enable_attention_slicing(1)
+        print("[server] attention_slicing etkinleştirildi (peak VRAM azaltıldı)")
+    except Exception:
+        pass
+
     pipe.scheduler = UniPCMultistepScheduler.from_config(
         pipe.scheduler.config, flow_shift=3.0
     )
