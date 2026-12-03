@@ -33,3 +33,10 @@ def test_metinde_sira_sayisi(tts):
 def test_cumle_sonu_sayi_sira_olmaz(tts):
     assert tts.metni_hazirla("Yaşım 25. Sonra geldim.") == "Yaşım yirmi beş. Sonra geldim."
     assert tts.metni_hazirla("Fiyat 3,5 TL ve 1.250 kişi") == "Fiyat üç virgül beş TL ve bin iki yüz elli kişi"
+
+
+def test_saat_noktali(tts):
+    # "Saat 14.30" ondalık değil saat: "on dört virgül otuz" okunuyordu
+    assert tts.metni_hazirla("Saat 14.30 da geldi") == "Saat on dört otuz da geldi"
+    assert tts.metni_hazirla("saat 9.05") == "saat dokuz beş"
+    assert tts.metni_hazirla("oran 14.30 oldu") == "oran on dört virgül otuz oldu"
