@@ -220,11 +220,7 @@ def _load_i2v_model():
         pass
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
 
-    try:
-        pipe.enable_attention_slicing(1)
-        print("[server] I2V: attention_slicing etkinleştirildi")
-    except Exception:
-        pass
+    # enable_attention_slicing() burada da etkisiz (bkz. load_model içindeki not).
 
     state.PIPE         = pipe
     state.PIPE_IS_I2V  = True

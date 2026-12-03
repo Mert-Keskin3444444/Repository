@@ -228,8 +228,6 @@ def save_video(frames, path, fps):
     dosyaları üzerinden doğrudan ffmpeg subprocess kullanır.
     Sonunda dosya boyutunu doğrular (< 1 KB ise hata fırlatır).
     """
-    import numpy as np
-
     frames_np = [_kare_uint8(f) for f in frames]
 
     saved_ok = False
