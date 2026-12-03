@@ -18,6 +18,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 import config
+import hizlandir
 import model_loader
 import state
 
@@ -279,18 +280,18 @@ def _generate_clips_worker(
             _pipe_kwargs = {}
             if _is_wan22:
                 _pipe_kwargs["guidance_scale_2"] = 1.0
-            result = state.PIPE(
-                prompt=final_prompt,
-                negative_prompt=negative,
-                height=height, width=width,
-                num_frames=clip_frames,
-                num_inference_steps=steps,
-                guidance_scale=guidance,
-                generator=gen,
+            _metin_kw = hizlandir.metin_kodla(state.PIPE, final_prompt, negative, cfg_var=guidance > 1.0)
+            _kw = {
+                **_metin_kw,
+                "height": height, "width": width,
+                "num_frames": clip_frames,
+                "num_inference_steps": steps,
+                "guidance_scale": guidance,
+                "generator": gen,
                 **_pipe_kwargs,
-            )
-            frames_data = result.frames[0]
-            del result
+            }
+            frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+            del _kw
             gc.collect()
             torch.cuda.empty_cache()
 
@@ -391,14 +392,17 @@ def _shorts_inference_worker(
 ):
     """Shorts icin GPU uretimi. Thread'de calisir."""
     gen = torch.Generator("cpu").manual_seed(seed)
-    result = state.PIPE(
-        prompt=prompt, negative_prompt=negative,
-        height=height, width=width,
-        num_frames=n_frames, num_inference_steps=steps,
-        guidance_scale=guidance, generator=gen,
-    )
-    frames = result.frames[0]
-    del result
+    _metin_kw = hizlandir.metin_kodla(state.PIPE, prompt, negative, cfg_var=guidance > 1.0)
+    _kw = {
+        **_metin_kw,
+        "height": height, "width": width,
+        "num_frames": n_frames,
+        "num_inference_steps": steps,
+        "guidance_scale": guidance,
+        "generator": gen,
+    }
+    frames = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+    del _kw
     gc.collect()
     torch.cuda.empty_cache()
     return frames
