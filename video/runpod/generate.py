@@ -23,6 +23,8 @@ Kalite modları (A40 / 48 GB için tahmini süreler, 5 sn klip):
   python generate.py --model wan22-14b --resolution 720p --hd60s --prompt "..."  # Eşdeğer
   python generate.py --model wan22-14b --prompt "..."   # Wan 2.2 14B, 480p
   python generate.py --model wan1.3b   --prompt "..."   # elle model seçimi
+  python generate.py --human-preset dogal_yuruyus --prompt "kadın parkta yürüyor"  # insansı yürüyüş
+  python generate.py --human-preset dans_serbest --camera-preset smooth_tracking --prompt "..."
 """
 import argparse
 import gc
@@ -456,6 +458,10 @@ def main():
                    help="Maksimum kalite ön ayarı: 720p native + 50 adım + SeedVR2 1080p. "
                         "Eşdeğer: --resolution 720p --yavas --steps 50 --hd60s")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
+    p.add_argument("--human-preset", dest="human_preset", default="",
+                   help="İnsansı hareket önayarı (dogal_yuruyus, dans_serbest, duygu_mutlu, vb. — python human_motion.py --list)")
+    p.add_argument("--camera-preset", dest="camera_preset", default="",
+                   help="Kamera hareketi önayarı (smooth_tracking, orbit, vb. — python motion_preset.py --list)")
     args = p.parse_args()
 
     # --maks ön ayarı: bireysel bayraklar elle verilmemişse uygula
@@ -505,6 +511,28 @@ def main():
             if "photorealistic" not in args.prompt.lower():
                 args.prompt = args.prompt.rstrip(" ,") + ", " + kalite_tokenlar
                 print(f"[i] Seedance-stil: kalite tokenları eklendi → {len(args.prompt)} karakter")
+
+    # --human-preset: İnsansı hareket önayarı uygula
+    if getattr(args, "human_preset", ""):
+        try:
+            from human_motion import apply_human_motion
+            args.prompt, _neg_ek = apply_human_motion(args.prompt, args.human_preset)
+            if _neg_ek:
+                args.negative = (args.negative + ", " + _neg_ek) if args.negative else _neg_ek
+            print(f"[i] İnsansı hareket önayarı: {args.human_preset}")
+        except Exception as _e:
+            print(f"[!] human_motion yüklenemedi: {_e}")
+
+    # --camera-preset: Kamera hareketi önayarı uygula
+    if getattr(args, "camera_preset", ""):
+        try:
+            from motion_preset import apply_motion_preset
+            args.prompt, _neg_ek2 = apply_motion_preset(args.prompt, args.camera_preset)
+            if _neg_ek2:
+                args.negative = (args.negative + ", " + _neg_ek2) if args.negative else _neg_ek2
+            print(f"[i] Kamera önayarı: {args.camera_preset}")
+        except Exception as _e:
+            print(f"[!] motion_preset yüklenemedi: {_e}")
 
     if not torch.cuda.is_available():
         raise SystemExit("GPU bulunamadı. Colab'da: Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU.")
