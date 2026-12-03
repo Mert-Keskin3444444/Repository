@@ -233,6 +233,40 @@ def _video_duration(path: str) -> float:
 # GPU uretim is fonksiyonlari
 # ---------------------------------------------------------------------------
 
+_WAN_MAX_TOKENS = 512  # WanPipeline max_sequence_length varsayilani; fazlasi sessizce kesilir
+
+
+def _prompt_kesilme_uyarisi(prompt: str):
+    """Prompt metin kodlayicinin sinirini asiyorsa uyari metni, yoksa None."""
+    tok = getattr(state.PIPE, "tokenizer", None)
+    if tok is None:
+        return None
+    try:
+        n = len(tok(prompt, add_special_tokens=True)["input_ids"])
+    except Exception:
+        return None
+    if n <= _WAN_MAX_TOKENS:
+        return None
+    return f"Prompt {n} token; metin kodlayici ilk {_WAN_MAX_TOKENS} tokeni kullanir, sonu dikkate alinmadi"
+
+
+def _wan_latent_decode(pipe, latents):
+    """output_type="latent" sonucunu WanPipeline ile birebir aynı şekilde PIL karelere çevirir.
+
+    Wan VAE'de scaling_factor yoktur; latentler kanal başına latents_mean/latents_std ile
+    normalize edilir. Bu adım atlanırsa renkler/içerik bozulur (976c01a'daki manuel decode).
+    """
+    vae = pipe.vae
+    latents = latents.to(device=next(vae.parameters()).device, dtype=vae.dtype)
+    z = vae.config.z_dim
+    mean = torch.tensor(vae.config.latents_mean).view(1, z, 1, 1, 1).to(latents.device, latents.dtype)
+    std = torch.tensor(vae.config.latents_std).view(1, z, 1, 1, 1).to(latents.device, latents.dtype)
+    latents = latents * std + mean
+    with torch.no_grad():
+        video = vae.decode(latents, return_dict=False)[0]
+    return pipe.video_processor.postprocess_video(video, output_type="pil")[0]
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -245,6 +279,12 @@ def _generate_clips_worker(
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
     intermediates: list = []
+
+    _kesilme = _prompt_kesilme_uyarisi(final_prompt)
+    if _kesilme:
+        print(f"[generate] UYARI: {_kesilme}")
+        if job is not None:
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), _kesilme]))
 
     # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
     _custom_lora_loaded = False
@@ -261,7 +301,7 @@ def _generate_clips_worker(
         except Exception as _le:
             print(f"[generate] Özel LoRA yüklenemedi, standart devam: {_le}")
             if job is not None:
-                job["warning"] = f"LoRA yüklenemedi: {_le}"
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), f"LoRA yüklenemedi: {_le}"]))
             # Stale adapter varsa temizle; sonraki isteklerin bozulmasını önler
             try:
                 if hasattr(state.PIPE, "delete_adapters"):
@@ -325,24 +365,11 @@ def _generate_clips_worker(
                     del lat_result
                     gc.collect()
                     torch.cuda.empty_cache()
-                    # VAE decode: scaling factor uygula, CUDA'ya geri al
                     state.PIPE.vae.to("cuda")
-                    sf = getattr(state.PIPE.vae.config, "scaling_factor", 1.0)
-                    with torch.no_grad():
-                        video = state.PIPE.vae.decode(latents / sf).sample
+                    frames_data = _wan_latent_decode(state.PIPE, latents)
                     del latents
                     gc.collect()
                     torch.cuda.empty_cache()
-                    # PIL frame listesine dönüştür: (B, C, T, H, W) → T×[PIL]
-                    import numpy as _np
-                    video = (video / 2 + 0.5).clamp(0, 1)
-                    # shape: (B, C, T, H, W) veya (B, T, H, W, C)
-                    if video.shape[1] <= 4:  # BCTHW formatı
-                        video = video[0].permute(1, 2, 3, 0).cpu().float().numpy()
-                    else:  # BTHWC formatı
-                        video = video[0].cpu().float().numpy()
-                    frames_data = [Image.fromarray((_np.clip(f, 0, 1) * 255).astype(_np.uint8))
-                                   for f in video]
                 except Exception as _lm_err:
                     print(f"[generate] Latent mod başarısız ({_lm_err!r}), normal mod deneniyor")
                     # Fallback: VAE CUDA'ya geri al ve klasik pipeline
@@ -603,6 +630,12 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
+    # Snapshot thread'i PIPE'a referans tutar; bitmeden silersek VRAM bosalmaz
+    # ve LatentSync OOM olur. Bitmesini bekle.
+    snap = state._SNAP_THREAD
+    if snap is not None and snap.is_alive():
+        print("[vram] Snapshot kaydi bitmesi bekleniyor...")
+        snap.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
@@ -615,7 +648,7 @@ def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
     try:
-        model_loader.load_model()
+        model_loader.load_model_tracked()
         state._PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:
