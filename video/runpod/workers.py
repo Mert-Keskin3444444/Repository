@@ -47,6 +47,25 @@ def _to_arr(frame):
     return arr
 
 
+def _wan_latent_coz(pipe, latents):
+    """output_type="latent" ile alınan Wan latentlerini, pipe(..., output_type="np")
+    ile aynı biçimde (T x H x W x 3, [0,1] float) karelere çevirir.
+
+    976c01a'daki elle çözme yalnızca vae.config.scaling_factor'a bölüyordu; Wan VAE'de
+    bu alan yok (1.0'a düşüyordu) ve kanal başına latents_mean/latents_std ters
+    normalizasyonu yapılmıyordu (renkler bozuk). Ayrıca bf16 latentler fp32 VAE'ye
+    verildiği için decode hata veriyor, fallback tüm klibi baştan üretiyordu.
+    """
+    vae = pipe.vae
+    cfg = vae.config
+    lat = latents.to(device=next(vae.parameters()).device, dtype=vae.dtype)
+    mean = torch.tensor(cfg.latents_mean).view(1, cfg.z_dim, 1, 1, 1).to(lat.device, lat.dtype)
+    inv_std = 1.0 / torch.tensor(cfg.latents_std).view(1, cfg.z_dim, 1, 1, 1).to(lat.device, lat.dtype)
+    with torch.no_grad():
+        video = vae.decode(lat / inv_std + mean, return_dict=False)[0]
+    return pipe.video_processor.postprocess_video(video, output_type="np")[0]
+
+
 def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps: int = 60) -> bool:
     """
     In-process RIFE ile kareler -> 60fps MP4 (rawvideo pipe, PNG yok, tek ffmpeg gecisi).
@@ -325,24 +344,13 @@ def _generate_clips_worker(
                     del lat_result
                     gc.collect()
                     torch.cuda.empty_cache()
-                    # VAE decode: scaling factor uygula, CUDA'ya geri al
+                    # VAE decode: WanPipeline'ın kendi çözme adımının birebir aynısı
+                    # (latents_mean/std ters normalizasyonu + VAE dtype'ı + postprocess).
                     state.PIPE.vae.to("cuda")
-                    sf = getattr(state.PIPE.vae.config, "scaling_factor", 1.0)
-                    with torch.no_grad():
-                        video = state.PIPE.vae.decode(latents / sf).sample
+                    frames_data = _wan_latent_coz(state.PIPE, latents)
                     del latents
                     gc.collect()
                     torch.cuda.empty_cache()
-                    # PIL frame listesine dönüştür: (B, C, T, H, W) → T×[PIL]
-                    import numpy as _np
-                    video = (video / 2 + 0.5).clamp(0, 1)
-                    # shape: (B, C, T, H, W) veya (B, T, H, W, C)
-                    if video.shape[1] <= 4:  # BCTHW formatı
-                        video = video[0].permute(1, 2, 3, 0).cpu().float().numpy()
-                    else:  # BTHWC formatı
-                        video = video[0].cpu().float().numpy()
-                    frames_data = [Image.fromarray((_np.clip(f, 0, 1) * 255).astype(_np.uint8))
-                                   for f in video]
                 except Exception as _lm_err:
                     print(f"[generate] Latent mod başarısız ({_lm_err!r}), normal mod deneniyor")
                     # Fallback: VAE CUDA'ya geri al ve klasik pipeline

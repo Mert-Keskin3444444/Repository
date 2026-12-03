@@ -6,11 +6,24 @@
 import os
 import sys
 
-sys.modules["transformers"] = None  # çeviri modelini yükleme -> sözlük yedeğine düşsün
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "video"))
 import prompt_gelistir as g  # noqa: E402
 
 KUT = g.kutuphane()
+
+
+@pytest.fixture(autouse=True)
+def _ceviri_modeli_kapali(monkeypatch):
+    """Çeviri modelini yükleme -> sözlük yedeğine düşsün.
+
+    Eskiden modül düzeyinde sys.modules["transformers"] = None yapılıyordu; bu, toplama
+    anında TÜM test oturumunda transformers'ı kapatıyor ve diffusers/transformers
+    kullanan başka testleri sessizce bozuyordu. Artık yalnızca bu dosyanın testlerinde.
+    """
+    monkeypatch.setitem(sys.modules, "transformers", None)
+    monkeypatch.setattr(g, "_ceviri", None)
 
 
 def test_kutuphane_yapisi():
