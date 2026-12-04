@@ -396,6 +396,10 @@ def load_model():
     state.ACTIVE_MODEL = model_id
     print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={state.USING_LORA}")
 
+    import hizlandir
+    hizlandir.yerlestir(state.PIPE, "gpu")
+    hizlandir.derle(state.PIPE)
+
     # Snapshot yoksa / geçersizse arka planda kaydet (LoRA fuse sonrası ağırlıkları içerir)
     if _should_save_snap:
         _save_snap_bg(pipe, model_id, lora_path)
