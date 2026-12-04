@@ -294,7 +294,17 @@ def run_wan(model_key, args):
     dtype = half_dtype()
     print(f"[+] {model_id} yükleniyor (dtype={dtype}) ...")
     vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
-    pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
+    if model_key == "wan22-14b":
+        from diffusers import WanTransformer3DModel
+        print("[+] transformer_1 yukleniyor (staged)...")
+        t1 = WanTransformer3DModel.from_pretrained(model_id, subfolder="transformer", torch_dtype=dtype, low_cpu_mem_usage=True)
+        t1 = t1.to("cuda")
+        print("[+] transformer_2 yukleniyor (staged, CPU)...")
+        t2 = WanTransformer3DModel.from_pretrained(model_id, subfolder="transformer_2", torch_dtype=dtype, low_cpu_mem_usage=True)
+        print("[+] Pipeline birlestiriliyor (pre-loaded transformers)...")
+        pipe = WanPipeline.from_pretrained(model_id, transformer=t1, transformer_2=t2, vae=vae, torch_dtype=dtype)
+    else:
+        pipe = WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype)
 
     # LightX2V LoRA yalnızca Wan2.1-14B için eğitilmiş; Wan2.2 mimarisiyle uyumsuz
     fast = args.fast and model_key == "wan14b" and os.path.exists(FAST_LORA)
@@ -372,17 +382,53 @@ def run_wan(model_key, args):
     shift = 5.0 if (fast or args.resolution == "720p") else 3.0
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=shift)
 
-    # VRAM eşiği: 480p model ~40 GB tutar, A40 (48 GB) içine sığar.
-    # 720p latent uzayı daha büyük (~2.3×), aktivasyonlar A40 sınırına yaklaşır.
-    if model_key in ("wan14b", "wan22-14b"):
+    if model_key == "wan22-14b":
+        import gc as _gc
+        _pipe_ref = pipe
+        _swap_done = [False]
+        def _step_end_callback(pipe_cb, i, t, callback_kwargs):
+            if not _swap_done[0] and i == 6:
+                _swap_done[0] = True
+                print(f"[swap] after step {i+1}; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB")
+                torch.cuda.synchronize()
+                _t1_ref = _pipe_ref.transformer
+                if _t1_ref is not None:
+                    for _p in _t1_ref.parameters():
+                        _p.data = torch.empty(0)
+                    _gc.collect(); torch.cuda.empty_cache()
+                    print(f"[swap] t1 params zeroed; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB")
+                _pipe_ref.transformer = None
+                _gc.collect(); torch.cuda.empty_cache()
+                print(f"[swap] t1 freed; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB; t2->CUDA...")
+                _pipe_ref.transformer_2.to('cuda'); _gc.collect(); torch.cuda.empty_cache()
+                try: _pipe_ref.vae.to('cuda')
+                except Exception as _e: print(f"[swap] vae cuda err: {_e}")
+                print(f"[swap] t2+VAE on CUDA: {torch.cuda.memory_allocated()/1e9:.1f}GB VRAM")
+            return callback_kwargs
+        del t1, t2
+        _gc.collect(); torch.cuda.empty_cache()
+        if hasattr(pipe, 'text_encoder') and pipe.text_encoder is not None:
+            try:
+                pipe.text_encoder.to('cuda')
+                _gc.collect(); torch.cuda.empty_cache()
+                print(f"[i] text_encoder to CUDA (RAM relief); VRAM {vram_gb():.1f}GB")
+            except Exception as _e:
+                print(f"[i] text_encoder cuda move err: {_e}")
+        print(f"[i] wan22-14b split-VRAM ready: t1+text_enc on CUDA={vram_gb():.0f}GB VRAM, t2 on CPU")
+    elif model_key == "wan14b":
+        # VRAM eşiği: 480p model ~40 GB tutar, A40 (48 GB) içine sığar.
         need = 44 if args.resolution == "480p" else 50
+        if vram_gb() >= need:
+            pipe.to("cuda")
+        else:
+            print(f"[i] VRAM {vram_gb():.0f} GB < {need} GB -> CPU offload açık (daha yavaş ama sığar)")
+            pipe.enable_model_cpu_offload()
     else:
-        need = 20
-    if vram_gb() >= need:
-        pipe.to("cuda")
-    else:
-        print(f"[i] VRAM {vram_gb():.0f} GB < {need} GB -> CPU offload açık (daha yavaş ama sığar)")
-        pipe.enable_model_cpu_offload()
+        if vram_gb() >= 20:
+            pipe.to("cuda")
+        else:
+            print(f"[i] VRAM {vram_gb():.0f} GB < 20 GB -> CPU offload açık (daha yavaş ama sığar)")
+            pipe.enable_model_cpu_offload()
     try:
         pipe.vae.enable_tiling()
     except Exception:
@@ -398,6 +444,13 @@ def run_wan(model_key, args):
 
     is22 = model_key == "wan22-14b"
     cfg2 = getattr(args, "cfg2", 0.0)
+    sinir = getattr(args, "sinir_orani", 0.0)
+    if is22 and sinir:
+        try:
+            pipe.register_to_config(boundary_ratio=sinir)
+            print(f"[i] Sınır oranı: {sinir:.3f} (varsayılan: 0.875)")
+        except Exception as e:
+            print(f"[!] Sınır oranı ayarlanamadı ({e}), varsayılan kullanılıyor.")
     # Wan2.2 varsayılan CFG 4.5 (topluluk testi: 5.0 aşırı keskin, 4.5 daha iyi ayrıntı/hareket dengesi).
     # Yalnızca kullanıcı açıkça --guidance belirtmemişse uygulanır; açık değer her zaman korunur.
     if not _guidance_explicit and is22 and not fast:
@@ -412,24 +465,25 @@ def run_wan(model_key, args):
 
     if getattr(args, "degisken_cfg", False) and not fast:
         if is22:
-            # Değişken CFG: ilk yarı (yüksek gürültü) → cfg, ikinci yarı → 1.0
-            # cfg2 argümanı verilmişse onu kullan; yoksa varsayılan 1.0
             g2 = cfg2 if cfg2 > 0 else 1.0
             kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": g2}
             print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü {g2:.1f}")
         else:
             print("[!] --degisken-cfg yalnızca Wan2.2 (A14B) ile çalışır; Wan2.1 için atlanıyor.")
             kw_cfg = {"guidance_scale": cfg}
-    elif is22:
-        # Wan2.2 MoE: transformer ve transformer_2 bağımsız rehberlik kullanır.
-        # guidance_scale_2=1.0 (varsayılan) düşük gürültü adımlarını serbest bırakır
-        # ve daha doğal harekete yol açar.
+    elif is22 and pipe.transformer_2 is not None:
         g2 = cfg2 if cfg2 > 0 else 1.0
         kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": g2}
         print(f"[i] Wan2.2 çift rehberlik: guidance={cfg:.1f} guidance_2={g2:.1f}")
+    elif is22:
+        kw_cfg = {"guidance_scale": cfg}
+        print(f"[i] Wan2.2 tek uzman modu: guidance={cfg:.1f}")
     else:
         kw_cfg = {"guidance_scale": cfg}
 
+    _cb = ({"callback_on_step_end": _step_end_callback,
+             "callback_on_step_end_tensor_inputs": []}
+           if model_key == "wan22-14b" and "_step_end_callback" in vars() else {})
     # Wan2.2 için gelişmiş negatif prompt; Wan2.1 için standart
     _neg_default = WAN22_NEGATIVE if is22 else WAN_NEGATIVE
 
@@ -440,8 +494,10 @@ def run_wan(model_key, args):
         width=width,
         num_frames=frames,
         num_inference_steps=n_steps,
+        output_type="pil",
         generator=gen,
         **kw_cfg,
+        **_cb,
     ).frames[0]
     return out, 16
 
