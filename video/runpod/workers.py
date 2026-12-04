@@ -18,6 +18,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 import config
+import hizlandir
 import model_loader
 import state
 
@@ -339,9 +340,11 @@ def _generate_clips_worker(
             if _ref_image is not None:
                 _pipe_kwargs["image"] = _ref_image
 
+            _metin_kw = hizlandir.metin_kodla(state.PIPE, final_prompt, negative, cfg_var=guidance > 1.0)
+
             # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
             # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
-            # geri alınarak decode edilir. Normal modda (480p/small) klasik akış devam eder.
+            # geri alınarak decode edilir. Normal modda (480p/small) hizlandir.calistir devam eder.
             _use_latent_mode = (width >= 1280 and hasattr(state.PIPE, "vae")
                                 and state.PIPE.vae is not None and not state.PIPE_IS_I2V)
             if _use_latent_mode:
@@ -351,8 +354,7 @@ def _generate_clips_worker(
                     torch.cuda.empty_cache()
                     print(f"[generate] VAE CPU offload ({width}x{height}) — latent mod")
                     lat_result = state.PIPE(
-                        prompt=final_prompt,
-                        negative_prompt=negative,
+                        **_metin_kw,
                         height=height, width=width,
                         num_frames=clip_frames,
                         num_inference_steps=steps,
@@ -371,39 +373,36 @@ def _generate_clips_worker(
                     gc.collect()
                     torch.cuda.empty_cache()
                 except Exception as _lm_err:
-                    print(f"[generate] Latent mod başarısız ({_lm_err!r}), normal mod deneniyor")
-                    # Fallback: VAE CUDA'ya geri al ve klasik pipeline
+                    print(f"[generate] Latent mod başarısız ({_lm_err!r}), hizlandir fallback deneniyor")
                     try:
                         state.PIPE.vae.to("cuda")
                     except Exception:
                         pass
                     gc.collect()
                     torch.cuda.empty_cache()
-                    result = state.PIPE(
-                        prompt=final_prompt,
-                        negative_prompt=negative,
-                        height=height, width=width,
-                        num_frames=clip_frames,
-                        num_inference_steps=steps,
-                        guidance_scale=guidance,
-                        generator=gen,
+                    _kw = {
+                        **_metin_kw,
+                        "height": height, "width": width,
+                        "num_frames": clip_frames,
+                        "num_inference_steps": steps,
+                        "guidance_scale": guidance,
+                        "generator": gen,
                         **_pipe_kwargs,
-                    )
-                    frames_data = result.frames[0]
-                    del result
+                    }
+                    frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+                    del _kw
             else:
-                result = state.PIPE(
-                    prompt=final_prompt,
-                    negative_prompt=negative,
-                    height=height, width=width,
-                    num_frames=clip_frames,
-                    num_inference_steps=steps,
-                    guidance_scale=guidance,
-                    generator=gen,
+                _kw = {
+                    **_metin_kw,
+                    "height": height, "width": width,
+                    "num_frames": clip_frames,
+                    "num_inference_steps": steps,
+                    "guidance_scale": guidance,
+                    "generator": gen,
                     **_pipe_kwargs,
-                )
-                frames_data = result.frames[0]
-                del result
+                }
+                frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+                del _kw
             gc.collect()
             torch.cuda.empty_cache()
 
@@ -504,14 +503,17 @@ def _shorts_inference_worker(
 ):
     """Shorts icin GPU uretimi. Thread'de calisir."""
     gen = torch.Generator("cpu").manual_seed(seed)
-    result = state.PIPE(
-        prompt=prompt, negative_prompt=negative,
-        height=height, width=width,
-        num_frames=n_frames, num_inference_steps=steps,
-        guidance_scale=guidance, generator=gen,
-    )
-    frames = result.frames[0]
-    del result
+    _metin_kw = hizlandir.metin_kodla(state.PIPE, prompt, negative, cfg_var=guidance > 1.0)
+    _kw = {
+        **_metin_kw,
+        "height": height, "width": width,
+        "num_frames": n_frames,
+        "num_inference_steps": steps,
+        "guidance_scale": guidance,
+        "generator": gen,
+    }
+    frames = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+    del _kw
     gc.collect()
     torch.cuda.empty_cache()
     return frames
