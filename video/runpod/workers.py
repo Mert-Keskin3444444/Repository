@@ -646,7 +646,7 @@ def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
     try:
-        model_loader.load_model()
+        model_loader.load_model_tracked()
         state._PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:

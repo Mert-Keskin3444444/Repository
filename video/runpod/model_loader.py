@@ -188,7 +188,13 @@ def _load_rife():
         sd  = {nk: v for k, v in sd.items()
                for nk in [k.replace("module.", "")]
                if not nk.startswith(("teacher.", "caltime."))}
-        net.load_state_dict(sd, strict=False)
+        result = net.load_state_dict(sd, strict=False)
+        if result.missing_keys:
+            # Architecture keys missing from checkpoint → uninitialised weights → corrupt frames.
+            # Treat as a load failure so subprocess fallback takes over.
+            raise RuntimeError(f"RIFE checkpoint eksik anahtar: {result.missing_keys[:5]}")
+        if result.unexpected_keys:
+            print(f"[server] RIFE: {len(result.unexpected_keys)} beklenmedik anahtar yok sayildi (teacher/caltime)")
         cap           = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
         half          = cap >= 8
         state.RIFE_NET  = net.eval().cuda()
