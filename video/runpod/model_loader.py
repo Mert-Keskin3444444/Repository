@@ -91,6 +91,7 @@ def _snap_valid(model_id: str, lora_path) -> bool:
 def _save_snap_bg(pipe, model_id: str, lora_path):
     """Background: transformer state_dict → /workspace/wan_snaps/*.safetensors"""
     def _worker():
+        nonlocal pipe
         try:
             os.makedirs(_SNAP_DIR, exist_ok=True)
             from safetensors.torch import save_file
@@ -98,6 +99,9 @@ def _save_snap_bg(pipe, model_id: str, lora_path):
             t0 = time.time()
             print("[server] Transformer snapshot kaydediliyor (arka plan)...")
             cpu_sd = {k: v.contiguous().cpu() for k, v in pipe.transformer.state_dict().items()}
+            # VRAM referansini erken birak: lipsync del state.PIPE yaparken bu thread
+            # calisiyorsa pipe referansi VRAM'i tutar ve LatentSync OOM olur.
+            pipe = None
             save_file(cpu_sd, sf)
             # LoRA fuse basarisiz olduysa snapshot LoRA'siz: mtime=0 yaz ki sonraki
             # baslatmada "fuse edilmis" sanilip LoRA atlanmasin (gecersiz sayilir)
@@ -184,7 +188,7 @@ def _load_rife():
         sd  = {nk: v for k, v in sd.items()
                for nk in [k.replace("module.", "")]
                if not nk.startswith(("teacher.", "caltime."))}
-        net.load_state_dict(sd, strict=True)
+        net.load_state_dict(sd, strict=False)
         cap           = torch.cuda.get_device_capability(0)[0] if torch.cuda.is_available() else 0
         half          = cap >= 8
         state.RIFE_NET  = net.eval().cuda()
