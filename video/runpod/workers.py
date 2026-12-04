@@ -57,7 +57,7 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
     al = 64
     ph = math.ceil(height / al) * al
     pw = math.ceil(width  / al) * al
-    sl = [16.0, 8.0, 4.0, 2.0, 1.0]
+    sl = torch.tensor([16.0, 8.0, 4.0, 2.0, 1.0], device="cuda")
     fr = [_to_arr(f) for f in frames_data]
     n  = len(fr)
     total_out = math.ceil((n - 1) * dst_fps / config.SRC_FPS) + 1
@@ -630,6 +630,10 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
+    # Snapshot thread PIPE'a referans tutar; bitmeden del etmek VRAM'i bosaltmaz.
+    if state._SNAP_THREAD is not None and state._SNAP_THREAD.is_alive():
+        print("[vram] Snapshot thread bitmesi bekleniyor (LatentSync icin VRAM)...")
+        state._SNAP_THREAD.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
