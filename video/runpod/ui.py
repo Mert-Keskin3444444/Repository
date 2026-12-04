@@ -474,7 +474,7 @@ video{width:100%;display:block}
         if(data.status==='done'){
           clearInterval(_pollTimer);_pollTimer=null;
           pfill.style.width='100%';
-          const warn=data.lipsync_warning?'  ⚠ Ses eklendi':'';
+          const warn=(data.lipsync_warning?'  ⚠ Ses eklendi':'')+(data.warning?'  ⚠ '+data.warning:'');
           setStatus('Hazır! ('+data.elapsed+' sn)'+warn);
           fetch('/video/'+data.result).then(r=>{
             if(!r.ok) throw new Error('Video indirilemedi');

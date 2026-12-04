@@ -342,11 +342,12 @@
           "oynayan çocuk"
         ],
         "cekim": "Cinematic medium shot",
-        "hareket": "The body moves naturally and fluidly with realistic weight and timing",
+        "hareket": "The body moves naturally and fluidly with realistic weight, balance and timing. The chest rises and falls with natural breathing, the face shows subtle micro-expressions with natural blinking, the hands rest in a relaxed natural curve, and hair and clothing follow the body with natural secondary motion",
         "kamera": "The camera slowly pushes in at eye level",
         "lens": "Shot on 85mm lens, shallow depth of field, the face in sharp focus",
         "doku": "Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout",
-        "negatif": "karakter"
+        "negatif": "karakter",
+        "mimik": "genuine emotional expression with realistic muscle dynamics, natural eye contact and saccadic eye movement, authentic smile engaging orbicularis oculi, lips part naturally with breath"
       },
       "evcil": {
         "anahtar": [
@@ -1927,6 +1928,260 @@
       "ayı balığı": "monk seal",
       "mavi saatte": "at blue hour",
       "altın saatte": "at golden hour"
-    }
+    },
+    "hareket_istekleri": [
+      {
+        "anahtar": [
+          "yürüyor",
+          "yürüsün",
+          "yürüyen",
+          "yürüyüş",
+          "yürüme"
+        ],
+        "hareket": "dogal_yuruyus",
+        "aciklama": "Doğal yürüyüş önayarı"
+      },
+      {
+        "anahtar": [
+          "koşuyor",
+          "koşsun",
+          "koşan",
+          "koşu",
+          "sprint",
+          "maraton"
+        ],
+        "hareket": "spor_kosu",
+        "aciklama": "Atletik koşu önayarı"
+      },
+      {
+        "anahtar": [
+          "dans",
+          "dansediyor",
+          "dans ediyor",
+          "dans eden",
+          "oynuyor"
+        ],
+        "hareket": "dans_serbest",
+        "aciklama": "Serbest dans önayarı"
+      },
+      {
+        "anahtar": [
+          "hip hop",
+          "hiphop",
+          "sokak dans",
+          "breakdance"
+        ],
+        "hareket": "dans_hip_hop",
+        "aciklama": "Hip-hop dans önayarı"
+      },
+      {
+        "anahtar": [
+          "bale",
+          "klasik dans",
+          "zarif dans"
+        ],
+        "hareket": "dans_bale",
+        "aciklama": "Bale önayarı"
+      },
+      {
+        "anahtar": [
+          "salsa",
+          "bachata",
+          "latin dans",
+          "samba"
+        ],
+        "hareket": "dans_latin",
+        "aciklama": "Latin dans önayarı"
+      },
+      {
+        "anahtar": [
+          "konuşuyor",
+          "anlatıyor",
+          "röportaj",
+          "vlog",
+          "monolog",
+          "söylüyor"
+        ],
+        "hareket": "konusma_anlatim",
+        "aciklama": "Konuşma/anlatım önayarı"
+      },
+      {
+        "anahtar": [
+          "gülümsüyor",
+          "gülen",
+          "mutlu",
+          "sevinçli",
+          "güler"
+        ],
+        "hareket": "duygu_mutlu",
+        "aciklama": "Mutlu mimik önayarı"
+      },
+      {
+        "anahtar": [
+          "düşünüyor",
+          "düşünceli",
+          "melankolik",
+          "hüzünlü",
+          "derin"
+        ],
+        "hareket": "duygu_dusunceli",
+        "aciklama": "Düşünceli mimik önayarı"
+      },
+      {
+        "anahtar": [
+          "podyum",
+          "model yürüyüş",
+          "katwalk",
+          "manken"
+        ],
+        "hareket": "model_yuruyusu",
+        "aciklama": "Model yürüyüşü önayarı"
+      },
+      {
+        "anahtar": [
+          "dövüş",
+          "boks",
+          "karate",
+          "kung fu",
+          "kavga",
+          "savaş"
+        ],
+        "hareket": "spor_dövüs",
+        "aciklama": "Dövüş hareketi önayarı"
+      }
+    ],
+    "aktivite": [
+      {
+        "anahtar": [
+          "=yürüyen",
+          "=yürüyor",
+          "=yürüdü",
+          "=yürür",
+          "=yürüyerek"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person walks with a natural heel-to-toe gait, arms swinging gently in alternation, body weight rolling smoothly from foot to foot with a slight hip sway; the head stays level and gaze forward, spine upright with an easy forward lean"
+      },
+      {
+        "anahtar": [
+          "=koşan",
+          "=koşuyor",
+          "=koştu",
+          "=koşarak",
+          "=koşar"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person runs with a natural athletic forward lean, arms pumping in rhythmic opposition, feet striking and springing off the ground with realistic impact; stride cadence is steady and human, breath rhythmically visible in the effort"
+      },
+      {
+        "anahtar": [
+          "=dans",
+          "=dans eden",
+          "=dans ediyor",
+          "=dans etti"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person dances with organic full-body rhythm — the torso leads each phrase, hips and shoulders sway in natural counterpoint, arms trace fluid paths with momentum; weight shifts musically foot to foot with human timing and slight natural imperfection, breathing in sync with the movement, the face showing subtle micro-expressions of expressive emotion"
+      },
+      {
+        "anahtar": [
+          "=oturan",
+          "=oturuyor",
+          "=oturdu",
+          "=oturarak",
+          "=oturmuş"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person sits with natural postural micro-adjustments — a slight shift of weight, a gentle turn of the head, hands resting with relaxed muscle tone; the chest rises and falls with quiet natural breathing, the face shows subtle micro-expressions with natural blinking"
+      },
+      {
+        "anahtar": [
+          "=duran",
+          "=duruyor",
+          "=ayakta duran"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person stands with natural idle sway — weight shifting subtly between feet, a gentle rise and fall of the chest with breathing, slight micro-adjustments of the shoulders and gaze; completely still but visibly alive"
+      },
+      {
+        "anahtar": [
+          "=gülen",
+          "=gülüyor",
+          "=güldü",
+          "=kahkaha atan"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person laughs with whole-body expressiveness — shoulders rising and shaking slightly, eyes crinkling at the corners, the chest bouncing with breath, the jaw and cheek muscles moving naturally; the smile reaches the eyes with genuine warmth"
+      },
+      {
+        "anahtar": [
+          "=ağlayan",
+          "=ağlıyor",
+          "=ağladı"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person cries with restrained, realistic emotion — the jaw trembles faintly, the brow creases with tension, eyes glisten and blink more frequently; the chest heaves in uneven rhythm, hands instinctively drawn toward the face"
+      },
+      {
+        "anahtar": [
+          "=sarılan",
+          "=sarılıyor",
+          "=kucaklaşan",
+          "=kucaklaşıyor"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The people embrace with natural physical warmth — arms wrapping with appropriate tension, bodies leaning in slightly, faces relaxing with genuine emotion; the grip tightens and softens in a human rhythm"
+      },
+      {
+        "anahtar": [
+          "=atlayan",
+          "=atlıyor",
+          "=zıplayan",
+          "=zıplıyor"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person jumps with natural biomechanics — legs bending to load, the whole body coiling then releasing upward, arms rising instinctively; at the apex a brief moment of weightlessness, then a natural landing absorption through knees and ankles"
+      },
+      {
+        "anahtar": [
+          "=tırmanan",
+          "=tırmanıyor"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person climbs with deliberate, alternating arm-and-leg movements, weight shifting to each grip point in turn; the body stays close to the surface, muscles visibly engaged, breathing rhythmically with the effort"
+      },
+      {
+        "anahtar": [
+          "=gerinen",
+          "=gerinme",
+          "=esniyor",
+          "=esneyerek"
+        ],
+        "turler": [
+          "insan"
+        ],
+        "hareket": "The person stretches with slow, purposeful full-body extension — the spine lengthening, shoulders rolling back, arms reaching deliberately; the movement flows naturally from one joint to the next with relaxed muscular ease"
+      }
+    ]
   }
 }

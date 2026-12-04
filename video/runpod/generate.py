@@ -23,6 +23,8 @@ Kalite modları (A40 / 48 GB için tahmini süreler, 5 sn klip):
   python generate.py --model wan22-14b --resolution 720p --hd60s --prompt "..."  # Eşdeğer
   python generate.py --model wan22-14b --prompt "..."   # Wan 2.2 14B, 480p
   python generate.py --model wan1.3b   --prompt "..."   # elle model seçimi
+  python generate.py --human-preset dogal_yuruyus --prompt "kadın parkta yürüyor"  # insansı yürüyüş
+  python generate.py --human-preset dans_serbest --camera-preset smooth_tracking --prompt "..."
 """
 import argparse
 import gc
@@ -100,7 +102,7 @@ QUALITY_LORAS = {
         "trigger": "Vintage Cinematic Color",
         "models": ["wan22-14b"],
         "desc": "Wan2.2 vintage sinematik renk gradyanı — 'Vintage Cinematic Color' trigger, strength 0.7–1.0",
-        "license": "Apache-2.0",
+        "license": "cc0-1.0",
     },
 }
 
@@ -202,6 +204,33 @@ def half_dtype():
     return torch.bfloat16 if major >= 8 else torch.float16
 
 
+def _negatif(args, varsayilan):
+    """Negatif prompt: kullanıcınınki (yoksa modelin varsayılanı) + önayar ekleri.
+
+    --human-preset/--camera-preset ekleri eskiden args.negative'e yazılıyordu; --negative
+    verilmemişse bu, WAN_NEGATIVE varsayılanının (bulanık, bozuk el, düşük kalite...)
+    yerine yalnızca birkaç hareket teriminin gitmesine yol açıyordu.
+    """
+    taban = args.negative or varsayilan
+    ek = getattr(args, "negative_ek", "")
+    return ", ".join(filter(None, [taban, ek])) or None
+
+
+def _kare_uint8(f):
+    """Tek kareyi HxWx3 uint8'e çevirir.
+
+    diffusers Wan/CogVideoX pipeline'larının varsayılan çıktısı output_type="np":
+    [0, 1] aralığında float. Doğrudan uint8'e cast edilirse tüm değerler 0'a
+    iner ve video tamamen siyah çıkar. PIL ve uint8 diziler olduğu gibi geçer.
+    """
+    import numpy as np
+
+    a = np.asarray(f)
+    if np.issubdtype(a.dtype, np.floating):
+        a = (np.clip(a, 0.0, 1.0) * 255.0).round()
+    return a.astype("uint8")
+
+
 def save_video(frames, path, fps):
     """PIL Image listesini MP4 olarak güvenilir şekilde kaydeder.
 
@@ -209,9 +238,7 @@ def save_video(frames, path, fps):
     dosyaları üzerinden doğrudan ffmpeg subprocess kullanır.
     Sonunda dosya boyutunu doğrular (< 1 KB ise hata fırlatır).
     """
-    import numpy as np
-
-    frames_np = [np.array(f, dtype="uint8") for f in frames]
+    frames_np = [_kare_uint8(f) for f in frames]
 
     saved_ok = False
     try:
@@ -332,9 +359,18 @@ def run_wan(model_key, args):
                         active_adapters += ["quality_hi", "quality_lo"]; active_weights += [kscale, kscale]
                         pipe.set_adapters(active_adapters, adapter_weights=active_weights)
                     elif os.path.exists(lp):
-                        print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
-                        pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
-                        active_adapters.append("quality"); active_weights.append(kscale)
+                        if model_key.startswith("wan22"):
+                            # Wan2.2 MoE: renk/stil low-noise uzmanında (transformer_2) oluşur.
+                            # Tek dosyalı LoRA her iki uzmana da yüklenir.
+                            print(f"[+] Kalite LoRA (wan22, her iki uzman): {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality_2",
+                                                   load_into_transformer_2=True)
+                            active_adapters += ["quality", "quality_2"]; active_weights += [kscale, kscale]
+                        else:
+                            print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            active_adapters.append("quality"); active_weights.append(kscale)
                         pipe.set_adapters(active_adapters, adapter_weights=active_weights)
                     else:
                         print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
@@ -419,6 +455,13 @@ def run_wan(model_key, args):
     # Yalnızca kullanıcı açıkça --guidance belirtmemişse uygulanır; açık değer her zaman korunur.
     if not _guidance_explicit and is22 and not fast:
         cfg = 4.5
+    sinir = getattr(args, "sinir_orani", 0.0)
+    if is22 and sinir:
+        try:
+            pipe.register_to_config(boundary_ratio=sinir)
+            print(f"[i] Sınır oranı: {sinir:.3f} (varsayılan: 0.875)")
+        except Exception as e:
+            print(f"[!] Sınır oranı ayarlanamadı ({e}), varsayılan kullanılıyor.")
 
     if getattr(args, "degisken_cfg", False) and not fast:
         if is22:
@@ -446,7 +489,7 @@ def run_wan(model_key, args):
 
     out = pipe(
         prompt=args.prompt,
-        negative_prompt=args.negative or _neg_default,
+        negative_prompt=_negatif(args, _neg_default),
         height=height,
         width=width,
         num_frames=frames,
@@ -475,7 +518,7 @@ def run_cogvideox(args):
     gen = torch.Generator("cpu").manual_seed(args.seed)
     out = pipe(
         prompt=args.prompt,
-        negative_prompt=args.negative or None,
+        negative_prompt=_negatif(args, None),
         num_frames=frames,
         num_inference_steps=args.steps or 4,
         guidance_scale=args.guidance or 6.0,
@@ -525,6 +568,10 @@ def main():
                    help="Maksimum kalite ön ayarı: 720p native + 50 adım + SeedVR2 1080p. "
                         "Eşdeğer: --resolution 720p --yavas --steps 50 --hd60s")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
+    p.add_argument("--human-preset", dest="human_preset", default="",
+                   help="İnsansı hareket önayarı (dogal_yuruyus, dans_serbest, duygu_mutlu, vb. — python human_motion.py --list)")
+    p.add_argument("--camera-preset", dest="camera_preset", default="",
+                   help="Kamera hareketi önayarı (smooth_tracking, orbit, vb. — python motion_preset.py --list)")
     args = p.parse_args()
 
     # --maks ön ayarı: bireysel bayraklar elle verilmemişse uygula
@@ -574,6 +621,28 @@ def main():
             if "photorealistic" not in args.prompt.lower():
                 args.prompt = args.prompt.rstrip(" ,") + ", " + kalite_tokenlar
                 print(f"[i] Seedance-stil: kalite tokenları eklendi → {len(args.prompt)} karakter")
+
+    # --human-preset: İnsansı hareket önayarı uygula
+    if getattr(args, "human_preset", ""):
+        try:
+            from human_motion import apply_human_motion
+            args.prompt, _neg_ek = apply_human_motion(args.prompt, args.human_preset)
+            if _neg_ek:
+                args.negative_ek = ", ".join(filter(None, [getattr(args, "negative_ek", ""), _neg_ek]))
+            print(f"[i] İnsansı hareket önayarı: {args.human_preset}")
+        except Exception as _e:
+            print(f"[!] human_motion yüklenemedi: {_e}")
+
+    # --camera-preset: Kamera hareketi önayarı uygula
+    if getattr(args, "camera_preset", ""):
+        try:
+            from motion_preset import apply_motion_preset
+            args.prompt, _neg_ek2 = apply_motion_preset(args.prompt, args.camera_preset)
+            if _neg_ek2:
+                args.negative_ek = ", ".join(filter(None, [getattr(args, "negative_ek", ""), _neg_ek2]))
+            print(f"[i] Kamera önayarı: {args.camera_preset}")
+        except Exception as _e:
+            print(f"[!] motion_preset yüklenemedi: {_e}")
 
     if not torch.cuda.is_available():
         raise SystemExit("GPU bulunamadı. Colab'da: Çalışma zamanı > Çalışma zamanı türünü değiştir > T4 GPU.")

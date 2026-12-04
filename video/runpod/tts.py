@@ -76,6 +76,20 @@ def sayi_yaz(n: int) -> str:
     return " ".join(reversed(parcalar))
 
 
+def sira_yaz(n: int) -> str:
+    """Sıra sayısı: 2 -> ikinci, 21 -> yirmi birinci, 100 -> yüzüncü (ünlü uyumu + dört->dördüncü)."""
+    kelimeler = sayi_yaz(n).split()
+    son = kelimeler[-1]
+    if son == "dört":
+        kelimeler[-1] = "dördüncü"
+        return " ".join(kelimeler)
+    unlu = next((c for c in reversed(son) if c in "aeıioöuü"), "i")
+    ek = {"a": "ı", "ı": "ı", "e": "i", "i": "i", "o": "u", "u": "u", "ö": "ü", "ü": "ü"}[unlu]
+    kok = son + ("" if son[-1] in "aeıioöuü" else ek)
+    kelimeler[-1] = kok + "nc" + ek
+    return " ".join(kelimeler)
+
+
 def metni_hazirla(t: str) -> str:
     """Rakamları Türkçe okunuşa çevirir; sayıya bitişik ek korunur: 2026'da -> iki bin yirmi altıda."""
     t = t.replace("\u2019", "'")
@@ -87,8 +101,14 @@ def metni_hazirla(t: str) -> str:
         kes = m.group(2)
         kes_yazi = " ".join(["sıfır"] * (len(kes) - len(kes.lstrip("0")))) + " " + (sayi_yaz(int(kes)) if kes.strip("0") else "")
         return f"{sayi_yaz(int(m.group(1)))} virgül {kes_yazi.strip() or 'sıfır'}"
-    t = re.sub(r"\b(\d{1,2}):(\d{2})\b", r"\1 \2", t)                 # 14:30 -> on dört otuz
+    def saat(m):  # 9:05 -> 9 sıfır 5 ; sondaki (?!\d): bitişik ek ("14:30da") de yakalansın
+        dk = m.group(3)
+        return f"{m.group(1) or ''}{m.group(2)} {'sıfır ' if dk[0] == '0' and dk != '00' else ''}{int(dk)}"
+    t = re.sub(r"()\b(\d{1,2}):(\d{2})(?!\d)", saat, t)                    # 14:30 -> on dört otuz
+    t = re.sub(r"(?i)\b(saat\s+)(\d{1,2})\.(\d{2})(?!\d)", saat, t)      # "saat 14.30" ondalık değil
     t = re.sub(r"(\d+)[,.](\d+)", ondalik, t)                       # 3,5 / 3.5 -> üç virgül beş
+    # Sıra sayısı: "2. oldu" -> "ikinci oldu" (nokta + küçük harfle devam eden kelime; cümle sonu değil)
+    t = re.sub(r"\b(\d+)\.(?=\s+[a-zçğıöşü])", lambda m: sira_yaz(int(m.group(1))), t)
     t = re.sub(r"(\d+)'?([a-zçğıöşü]*)", lambda m: sayi_yaz(int(m.group(1))) + m.group(2), t)
     return re.sub(r"[ \t]+", " ", t).strip()
 
@@ -103,10 +123,15 @@ def parcala(t: str, sinir: int = 250):
         while len(c) > sinir:                      # çok uzun cümleyi virgülden böl
             kes = c.rfind(",", 0, sinir)
             kes = kes if kes > 40 else c.rfind(" ", 0, sinir)
-            kes = kes if kes > 0 else sinir
-            if simdiki:
-                parcalar.append(simdiki); simdiki = ""
-            parcalar.append(c[:kes + 1].strip()); c = c[kes + 1:].strip()
+            if kes > 0:
+                if simdiki:
+                    parcalar.append(simdiki); simdiki = ""
+                parcalar.append(c[:kes + 1].strip()); c = c[kes + 1:].strip()
+            else:
+                # Virgül/boşluk yok: tam sinir noktasından kes (off-by-one önle)
+                if simdiki:
+                    parcalar.append(simdiki); simdiki = ""
+                parcalar.append(c[:sinir].strip()); c = c[sinir:].strip()
         if len(simdiki) + len(c) + 1 <= sinir:
             simdiki = (simdiki + " " + c).strip()
         else:

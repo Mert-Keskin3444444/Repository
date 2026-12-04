@@ -454,11 +454,87 @@ yuzrestore --video cikti.mp4 --guc 0.7        # kimlik koruma önceliği
 
 ---
 
-## 19. Seedance Yakınlaşma — 2. Tur Araştırma Bulguları (Aralık 2026)
+## 19. İnsansı Hareket Kalitesi — Araştırma ve Uygulama (PR #119)
 
-### 19a. Yeni Wan2.2 LoRA: Vintage Cinematic Redmond
+### Teşhis: Wan'ın Yapaylık Nedenleri
 
-**Kaynak:** `artificialguybr/Vintage-Cinematic-Redmond-Wan22` (HuggingFace, Apache-2.0)
+Wan2.1/2.2'nin insan hareketlerini yapay/robotik üretmesinin temel nedenleri:
+
+| Sorun | Neden | Çözüm |
+|-------|-------|-------|
+| Robotik yürüyüş | Generic "walks" prompt yeterli değil | Ağırlık transferi + kalça salınımı + dirsek bükülme token'ları |
+| Donuk yüz | Mimik tanımı yok | Micro-expression + orbicularis oculi + göz kırpma token'ları |
+| Katı eller | El fiziği tanımsız | Parmak doğallığı + bilek yumuşaklığı token'ları |
+| Ritmik olmayan dans | Beat senkronizasyonu yok | Ritim momentum + kalça figür-sekiz + vuruş aksanı token'ları |
+| Nefessiz duruş | Göğüs hareketi tanımsız | Göğüs kalkma + omuz mikro-hareketi token'ları |
+| Stiff hands-at-sides | Default pose | gundelik_hareket önayarı ile idling behavior |
+
+### 19a. human_motion.py Modülü
+
+`video/runpod/human_motion.py` — 12 önayar, 16 vücut katmanı.
+
+**Önayarlar:**
+- `dogal_yuruyus` — sokak/park yürüyüşü, ağırlık transferi + kol sallanımı
+- `model_yuruyusu` — podyum yürüyüşü, figür-sekiz kalça + düşük kol sallanımı
+- `spor_kosu` — atletik koşu, diz kaldırma + torso eğimi
+- `dans_serbest` — serbest dans, pelvis önce, uzuvlar gecikmeyle takip
+- `dans_hip_hop` — isolation + lock-and-pop, düşük-ground dans enerjisi
+- `dans_latin` — figür-sekiz kalça 8-10 cm, ribcage isolation, ball-flat adım
+- `dans_bale` — turnout + port de bras + lifted spine
+- `konusma_anlatim` — dudak + çene + kaş dinamikleri, el jestleri
+- `duygu_mutlu` — Duchenne gülümseme (göz + yanaktan), omuz sıçraması
+- `duygu_dusunceli` — kaçan bakış + brow micro-furrow + sessiz nefes
+- `gundelik_hareket` — unstudied resting: ağırlık kaymaları, burun kaşıma, boş bakış
+- `spor_dövüs` — kinetic chain + pivot + guard position
+
+**Vücut katmanları (ayrı ayrı eklenebilir):**
+`nefes`, `goz_kiprisi`, `mikro_mimik`, `bakis_dogal`, `el_dogalligi`, `parmak_hareket`,
+`agirlik_transferi`, `kol_sallanimi`, `omuz_ziplama`, `ritim_momentum`, `dans_akcani`,
+`kalca_salinimi`, `dengeli_duruş`, `omurga_hareket`, `sac_fizigi`, `kiyafet_fizigi`
+
+### 19b. generate.py Entegrasyonu
+
+```python
+from human_motion import apply_human_motion
+
+if getattr(args, "human_preset", ""):
+    args.prompt, neg_ek = apply_human_motion(args.prompt, args.human_preset)
+    if neg_ek:
+        args.negative = (args.negative + ", " + neg_ek) if args.negative else neg_ek
+```
+
+**Birleşik kullanım (motion_preset + human_motion):**
+```python
+from motion_preset import apply_motion_preset
+from human_motion import apply_human_motion
+
+# Kamera önayarı uygula
+prompt, neg1 = apply_motion_preset(prompt, "smooth_tracking")
+# İnsansı hareket ekle
+prompt, neg2 = apply_human_motion(prompt, "dogal_yuruyus")
+negative = ", ".join(filter(None, [negative, neg1, neg2]))
+```
+
+### 19c. kutuphane.json Genişletmesi
+
+- `gelistirici.turler.insan.hareket` → kapsamlı biomechanics tanımı (ağırlık transferi + mimik + nefes + el fiziği)
+- `gelistirici.turler.insan.mimik` → yeni alan, Duchenne gülümseme + sakkadik göz hareketi
+- `gelistirici.hareket_istekleri` → 11 yeni Türkçe tetikleyici (yürüyor→dogal_yuruyus, dans→dans_serbest vb.)
+
+### 19d. Önemli Kurallar
+
+1. **CFG uyarısı:** CFG=1.0 (lightx2v hızlı mod) negatif prompt çalışmaz — sadece pozitif token'lar.
+2. **Tek hareket kuralı:** 5 saniyede tek ana hareket. Dans + yürüyüş + konuşma birleştirme = bozulma.
+3. **Çekim mesafesi:** Yüz mimik için close-up/medium; tam vücut dans için full shot. Uzakta yüz göremez.
+4. **Wan2.2 avantajı:** A14B MoE mimarisi human motion için Wan2.1-14B'den daha iyi — önce wan22 dene.
+5. **SeedVR2 + human:** `--maks` flag ile SeedVR2 upscale, yüz detayını ve cilt dokusunu belirgin artırır.
+
+---
+
+## 20. Seedance Yakınlaşma — 2. Tur Araştırma Bulguları (Aralık 2026)
+
+### 20a. Yeni Wan2.2 LoRA: Vintage Cinematic Redmond
+**Kaynak:** `artificialguybr/Vintage-Cinematic-Redmond-Wan22` (HuggingFace, cc0-1.0 — kamu malı)
 
 **Dosya:** `Vintage-Cinematic-Redmond-WAN22.safetensors` (~100 MB, tek dosya, safetensors)
 
@@ -472,9 +548,27 @@ python generate.py --model wan22 --prompt "Vintage Cinematic Color, a woman walk
 
 **Triggerları:** `Vintage Cinematic Color` prompt'ta olmak zorunda. Scale 0.7–1.0 arası dene; 0.85 genellikle iyi.
 
+**Lisans:** cc0-1.0 (kamu malı — ticari kullanım dahil her türlü kullanım serbesttir)
+
+**Önce/Sonra Karşılaştırma — Aynı Seed ile:**
+```bash
+# 1. LoRA OLMADAN (referans)
+python generate.py --model wan22 \
+  --prompt "Vintage Cinematic Color, a woman walks down a rain-soaked street at night" \
+  --seed 42 --adim 20 --out outputs/karsilastirma
+
+# 2. LoRA İLE (vintage_sinematik)
+python generate.py --model wan22 \
+  --prompt "Vintage Cinematic Color, a woman walks down a rain-soaked street at night" \
+  --seed 42 --adim 20 --kalite-lora vintage_sinematik --kalite-scale 0.85 \
+  --out outputs/karsilastirma
+```
+Aynı `--seed 42` ile üretilen iki video: ilkinde düz renk, ikincinde sinematik tungsten/analogue gradyan görünür.
+Fark görmek için `ffmpeg` ile yan yana montaj: `ffmpeg -i out1.mp4 -i out2.mp4 -filter_complex hstack side_by_side.mp4`
+
 ---
 
-### 19b. MoE Sınır Oranı (--sinir-orani)
+### 20b. MoE Sınır Oranı (--sinir-orani)
 
 **Parametresi:** `--sinir-orani 0.875` (varsayılan T2V), `--sinir-orani 0.9` (varsayılan I2V)
 
@@ -496,7 +590,7 @@ python generate.py --model wan22 --sinir-orani 0.95 --yavas --prompt "..."
 
 ---
 
-### 19c. Araştırma Bulgusu: wangkanai FP8 LoRAs
+### 20c. Araştırma Bulgusu: wangkanai FP8 LoRAs
 
 **Kaynak:** `wangkanai/wan22-fp8-t2v-loras` — realism boost + face naturalizer
 
@@ -506,7 +600,7 @@ python generate.py --model wan22 --sinir-orani 0.95 --yavas --prompt "..."
 
 ---
 
-### 19d. Araştırma Bulgusu: Kinestasis / Banostasis Concept LoRA
+### 20d. Araştırma Bulgusu: Kinestasis / Banostasis Concept LoRA
 
 **Kaynak:** CivitAI #1926758 — trigger `"banostasis concept"`, ~292 MB safetensors, Apache 2.0
 
@@ -527,3 +621,5 @@ Proje paylaşım klasöründeki belgeler (repoda değil, proje hafızasında):
 Repodaki belgeler:
 - SeedVR2 karar notu: `video/runpod/SEEDVR2.md`
 - Motion preset modülü: `video/runpod/motion_preset.py`
+- İnsansı hareket modülü: `video/runpod/human_motion.py`
+

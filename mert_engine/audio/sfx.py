@@ -177,6 +177,24 @@ def _audiogen(name: str, duration_sec: float, out_path: str) -> Optional[str]:
 
 # ─── Mixer ───────────────────────────────────────────────────────────────────
 
+def _has_audio(path: str) -> bool:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+         "stream=index", "-of", "csv=p=0", path],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return bool(out.strip())
+
+
+def _duration(path: str) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=nw=1:nk=1", path],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return float(out.strip())
+
+
 def mix_sfx_into_video(video_path: str, sfx_paths: List[str],
                        tts_path: Optional[str] = None) -> str:
     """
@@ -194,7 +212,14 @@ def mix_sfx_into_video(video_path: str, sfx_paths: List[str],
     inputs = ["-i", video_path]
     n = 1  # input index (0 = video)
 
-    filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[orig]"]
+    # Üretilen Wan videolarında ses izi yoktur; [0:a] yoksa ffmpeg hata verir.
+    # O durumda video süresince sessiz bir taban iz (anullsrc) kullanılır.
+    if _has_audio(video_path):
+        filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[orig]"]
+    else:
+        dur = _duration(video_path)
+        filter_parts = [f"anullsrc=r=48000:cl=stereo,atrim=duration={dur:.3f},"
+                        "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[orig]"]
     mix_labels = ["[orig]"]
 
     for i, sfx in enumerate(sfx_paths):

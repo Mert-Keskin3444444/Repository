@@ -1077,13 +1077,13 @@ async def _run_tts_lipsync_pipeline(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with _GPU_LOCK:
-        # Onceki reload hatasi varsa yeniden yukle
-        if PIPE is None:
-            await _in_thread(load_model)
-            global _PIPE_RELOAD_FAILED
-            _PIPE_RELOAD_FAILED = False
-        pipe_was_loaded = PIPE is not None
-        if pipe_was_loaded:
+        # Onceki reload hatasi (_PIPE_RELOAD_FAILED) ya da normal yukleme durumu:
+        # PIPE zaten None ise load_model cagrilmasina gerek yok — hemen offload edilecek.
+        # Lipsync sonrasi reload edilmesi icin pipe_was_loaded=True isaretlenir.
+        global _PIPE_RELOAD_FAILED
+        pipe_was_loaded = PIPE is not None or _PIPE_RELOAD_FAILED
+        _PIPE_RELOAD_FAILED = False
+        if PIPE is not None:
             await _in_thread(_wan_lipsync_offload_worker)
         try:
             r = await _in_thread(_lipsync_worker, path, audio_path, out_sesli, lipsync_script)
@@ -1872,13 +1872,12 @@ async def lipsync(
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
     async with _GPU_LOCK:
-        # Onceki reload hatasi varsa yeniden yukle
-        if PIPE is None:
-            await _in_thread(load_model)
-            global _PIPE_RELOAD_FAILED
-            _PIPE_RELOAD_FAILED = False
-        pipe_was_loaded = PIPE is not None
-        if pipe_was_loaded:
+        # PIPE None ise onceden load_model cagirma — zaten offload edilecek, gereksiz yukleme.
+        # _PIPE_RELOAD_FAILED ise lipsync sonrasi reload denensin diye pipe_was_loaded=True.
+        global _PIPE_RELOAD_FAILED
+        pipe_was_loaded = PIPE is not None or _PIPE_RELOAD_FAILED
+        _PIPE_RELOAD_FAILED = False
+        if PIPE is not None:
             await _in_thread(_wan_lipsync_offload_worker)
         try:
             result = await _in_thread(_lipsync_worker, video_path, audio_path, out_path, lipsync_script)

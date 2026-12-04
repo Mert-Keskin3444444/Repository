@@ -1,61 +1,49 @@
 """
-Quality gate — wraps the existing qc_olcum.py metrics and applies
-configurable pass/fail thresholds. Registered as a qc plugin.
+Quality gate — video/runpod/qc_kapisi.py (canlı sunucunun kullandığı kapı) üzerinden
+bütünlük, süre, çözünürlük, donuk kare, ses ve takılma kontrolleri.
+Registered as a qc plugin.
+
+Eski sürüm var olmayan video/qc/qc_olcum.py betiğini arıyor ve bulamayınca
+her videoyu koşulsuz PASS sayıyordu.
 """
 
 import importlib.util
-import json
 import os
-import subprocess
-import sys
 from typing import Tuple
 
 from mert_engine.core.config import MertConfig
 from mert_engine.core.registry import register
+from mert_engine.core.yollar import betik_yolu
 
-_QC_SCRIPT = os.path.join(os.path.dirname(__file__), "..", "..", "video", "qc", "qc_olcum.py")
+_QC_SCRIPT = betik_yolu("video", "runpod", "qc_kapisi.py")
+_QC_MOD = None
+
+
+def _qc_mod():
+    global _QC_MOD
+    if _QC_MOD is None:
+        spec = importlib.util.spec_from_file_location("qc_kapisi", _QC_SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _QC_MOD = mod
+    return _QC_MOD
 
 
 @register("qc", "default", default=True)
 def check(video_path: str, cfg: MertConfig) -> Tuple[bool, dict]:
     """
-    Run QC metrics on a video and apply Mert's pass/fail thresholds.
-    Returns (passed, metrics_dict).
+    Run QC on a video. Returns (passed, report_dict).
     """
     if not cfg.qc_enabled:
         return True, {}
+    if not os.path.exists(_QC_SCRIPT):
+        print(f"[qc] UYARI: {_QC_SCRIPT} yok, QC yapılamadı")
+        return True, {"warning": "qc_kapisi.py not found, skipped"}
 
-    script = os.path.abspath(_QC_SCRIPT)
-    if not os.path.exists(script):
-        return True, {"warning": "qc_olcum.py not found, skipped"}
-
-    try:
-        raw = subprocess.check_output([sys.executable, "-I", script, video_path], text=True)
-        metrics = json.loads(raw)
-    except Exception as e:
-        return True, {"error": str(e)}
-
-    lapvar = metrics.get("lapvar_mean", 999)
-    dup = metrics.get("dup_frames", 0)
-    blockiness = metrics.get("blockiness", 0)
-
-    passed = (
-        lapvar >= cfg.qc_min_lapvar
-        and dup <= cfg.qc_max_dup_frames
-        and blockiness < 1.5
-    )
-
-    if not passed:
-        reasons = []
-        if lapvar < cfg.qc_min_lapvar:
-            reasons.append(f"sharpness {lapvar:.0f} < {cfg.qc_min_lapvar}")
-        if dup > cfg.qc_max_dup_frames:
-            reasons.append(f"dup_frames {dup} > {cfg.qc_max_dup_frames}")
-        if blockiness >= 1.5:
-            reasons.append(f"blockiness {blockiness:.2f}")
-        metrics["fail_reasons"] = reasons
-        print(f"[qc] FAIL: {', '.join(reasons)}")
+    rapor = _qc_mod().run_qc(video_path, cfg.duration_sec, cfg.resolution)
+    passed = bool(rapor.get("pass"))
+    if passed:
+        print(f"[qc] PASS  ({rapor.get('elapsed_secs', 0)}s)")
     else:
-        print(f"[qc] PASS  lapvar={lapvar:.0f}  dup={dup}  block={blockiness:.2f}")
-
-    return passed, metrics
+        print(f"[qc] FAIL: {', '.join(map(str, rapor.get('errors', [])))}")
+    return passed, rapor

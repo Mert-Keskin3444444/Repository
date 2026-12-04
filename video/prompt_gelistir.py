@@ -229,6 +229,11 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     tr = " " + kucuk(fikir) + " "
     tur_adi = tur_bul(tr)
     t = dict(g["turler"][tur_adi])
+    # aktivite: activity-specific motion override for human subjects
+    for akt in g.get("aktivite", []):
+        if tur_adi in akt.get("turler", ["insan"]) and herhangi(tr, akt["anahtar"]):
+            t["hareket"] = akt["hareket"]
+            break
     ezilen = set()
     for istek in g["kamera_istekleri"]:  # kullanıcının açıkça istediği kamera/çekim varsayılanı ezer (ilk eşleşen)
         if herhangi(tr, istek["anahtar"]):

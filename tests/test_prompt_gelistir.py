@@ -6,11 +6,32 @@
 import os
 import sys
 
-sys.modules["transformers"] = None  # çeviri modelini yükleme -> sözlük yedeğine düşsün
+try:
+    import pytest
+except ImportError:  # kontrol.yml dosyayı pytest olmadan doğrudan çalıştırıyor
+    pytest = None
+
+if __name__ == "__main__":
+    sys.modules["transformers"] = None  # betik modunda: çeviri modelini yükleme
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "video"))
 import prompt_gelistir as g  # noqa: E402
 
 KUT = g.kutuphane()
+
+
+def _ceviri_modeli_kapali(monkeypatch):
+    """Çeviri modelini yükleme -> sözlük yedeğine düşsün.
+
+    Eskiden modül düzeyinde sys.modules["transformers"] = None yapılıyordu; bu, toplama
+    anında TÜM test oturumunda transformers'ı kapatıyor ve diffusers/transformers
+    kullanan başka testleri sessizce bozuyordu. Artık yalnızca bu dosyanın testlerinde.
+    """
+    monkeypatch.setitem(sys.modules, "transformers", None)
+    monkeypatch.setattr(g, "_ceviri", None)
+
+
+if pytest is not None:
+    _ceviri_modeli_kapali = pytest.fixture(autouse=True)(_ceviri_modeli_kapali)
 
 
 def test_kutuphane_yapisi():
@@ -136,14 +157,6 @@ def test_bos_girdi():
     raise AssertionError("boş girdi hata vermeli")
 
 
-if __name__ == "__main__":
-    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
-    for ad, fn in testler:
-        fn()
-        print(f"ok  {ad}")
-    print(f"{len(testler)} test geçti")
-
-
 def test_bilesik_hayvan_adlari_evcil_degil():
     # "köpek"/"kedi" ile başlayan yabani hayvanlar evcil türüne ve "dog"/"cat" çevirisine düşmemeli
     for p in ("köpek balığı okyanusta yüzüyor", "köpekbalığı mercanlar arasında", "kedi balığı nehirde",
@@ -161,3 +174,59 @@ def test_mavi_saat_urun_degil():
         assert g.kural_gelistir(p)["tur"] != "urun", p
         assert "product" not in g.gelistir(p)["prompt"].lower(), p
     assert g.kural_gelistir("kol saati yakın çekim")["tur"] == "urun"
+
+
+def test_insan_hareketi_eyleme_uygun():
+    # Genel insan hareket bloğu yürüyüşe özgü olmamalı: oturan/dans eden birine
+    # "her adımda topuktan parmağa, her adımda kalça salınımı" yazmak Wan'ı yanlış
+    # harekete iter (70d6582 regresyonu).
+    for p in ("sandalyede oturan kadın kitap okuyor", "çatıda dans eden kız", "masada yazı yazan adam"):
+        s = g.gelistir(p)["prompt"].lower()
+        for yuruyus in ("heel-to-toe", "each stride", "each step"):
+            assert yuruyus not in s, (p, yuruyus)
+        assert "breathing" in s and "micro-expressions" in s, p
+
+
+def test_insansi_hareket():
+    # yürüyen insan → walking aktivite (heel/gait)
+    p_yuru = g.gelistir("yağmurda yürüyen yaşlı adam")["prompt"].lower()
+    assert "heel" in p_yuru or "gait" in p_yuru or "foot" in p_yuru, "yürüme hareketi eksik"
+    # koşan insan → running aktivite
+    p_kos = g.gelistir("parkta koşan genç kadın")["prompt"].lower()
+    assert "run" in p_kos or "stride" in p_kos or "athletic" in p_kos, "koşma hareketi eksik"
+    # dans eden → dance aktivite
+    p_dans = g.gelistir("çatıda dans eden kız")["prompt"].lower()
+    assert "danc" in p_dans or "rhythm" in p_dans or "sway" in p_dans, "dans hareketi eksik"
+    # hayvan aktivite ile karışmamalı: insan yürüme kalıpları hayvana uygulanmamalı
+    p_hayvan = g.gelistir("karda yürüyen tilki")["prompt"].lower()
+    assert "heel" not in p_hayvan and "gait" not in p_hayvan, "hayvan aktivite ile karışmamalı"
+
+
+def test_aktivite_yanlis_pozitif():
+    # "oturma odası" oturan aktivitesini tetiklememeli; "oturma" ≠ "oturan"
+    p_oda = g.gelistir("oturma odasında kitap okuyan çocuk")["prompt"].lower()
+    assert "postural micro-adjustments" not in p_oda, "oturma odası yanlış aktivite tetikledi"
+    # "gerilim" kelimesi germe aktivitesini tetiklememeli; "=gerinen" ≠ "gerilim"
+    p_gerilim = g.gelistir("gerilim dolu bir sahne karanlık odada")["prompt"].lower()
+    assert "spine lengthening" not in p_gerilim, "gerilim yanlış aktivite tetikledi"
+    # "esnek" kelimesi esniyor aktivitesini tetiklememeli; "=esniyor" ≠ "esnek"
+    p_esnek = g.gelistir("esnek jimnastikçi sahne üzerinde")["prompt"].lower()
+    assert "spine lengthening" not in p_esnek, "esnek yanlış aktivite tetikledi"
+    # "atlar" (hayvan/çoğul) atlama aktivitesini tetiklememeli; "=atlayan" ≠ "atlar"
+    p_atlar = g.gelistir("çayırda koşan atlar gün batımında")["prompt"].lower()
+    assert "biomechanics" not in p_atlar, "atlar yanlış aktivite tetikledi"
+    # aktivite yalnız insan türüne uygulanmalı: robot yürürken insan yürüyüş kalıpları çıkmamalı
+    p_robot = g.gelistir("fabrikada yürüyen robot")["prompt"].lower()
+    assert "heel-to-toe" not in p_robot and "gait" not in p_robot, "robot yanlış aktivite aldı"
+    # koşullar (conditions) koşma aktivitesini tetiklememeli
+    p_kosul = g.gelistir("zor koşullarda çalışan işçiler")["prompt"].lower()
+    assert "forward lean" not in p_kosul, "koşullar yanlış aktivite tetikledi"
+
+
+if __name__ == "__main__":
+    # Dosyanın SONUNDA olmalı: ortadaki eski blok kendinden sonra tanımlanan testleri atlıyordu.
+    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for ad, fn in testler:
+        fn()
+        print(f"ok  {ad}")
+    print(f"{len(testler)} test geçti")

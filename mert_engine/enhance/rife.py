@@ -5,8 +5,10 @@ import subprocess
 import sys
 
 from mert_engine.core.registry import register
+from mert_engine.core.yollar import betik_yolu
 
-RIFE_SCRIPT = "/workspace/video/rife_interp.py"
+# Depoda video/runpod/, pod'da /workspace/video/ altında; ikisi de denenir.
+RIFE_SCRIPT = betik_yolu("video", "runpod", "rife_interp.py")
 
 
 @register("enhance", "rife", default=True)

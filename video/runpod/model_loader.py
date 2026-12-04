@@ -14,7 +14,7 @@ import state
 def _i2v_size(image, mod: int = 16):
     """I2V için görüntü boyutunu hesaplar: en-boy oranını korur, mod katı. 480p sabit."""
     w, h = image.size
-    max_px = 720 * 1280 if resolution == "720p" else 480 * 832
+    max_px = 480 * 832  # MODEL_I2V_ID yalnızca 480P ağırlıkları
     scale = (max_px / (w * h)) ** 0.5
     nw = max(mod, round(w * scale / mod) * mod)
     nh = max(mod, round(h * scale / mod) * mod)
@@ -220,11 +220,7 @@ def _load_i2v_model():
         pass
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=3.0)
 
-    try:
-        pipe.enable_attention_slicing(1)
-        print("[server] I2V: attention_slicing etkinleştirildi")
-    except Exception:
-        pass
+    # enable_attention_slicing() burada da etkisiz (bkz. load_model içindeki not).
 
     state.PIPE         = pipe
     state.PIPE_IS_I2V  = True
@@ -368,6 +364,10 @@ def load_model():
         pipe.vae.enable_tiling()
     except Exception:
         pass
+
+    # Not: enable_attention_slicing() Wan'da etkisizdir (WanTransformer3DModel,
+    # AutoencoderKLWan ve UMT5'te set_attention_slice yok); "peak VRAM azaltıldı"
+    # günlüğü yanıltıcıydı, kaldırıldı.
 
     pipe.scheduler = UniPCMultistepScheduler.from_config(
         pipe.scheduler.config, flow_shift=3.0

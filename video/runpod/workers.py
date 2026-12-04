@@ -234,6 +234,40 @@ def _video_duration(path: str) -> float:
 # GPU uretim is fonksiyonlari
 # ---------------------------------------------------------------------------
 
+_WAN_MAX_TOKENS = 512  # WanPipeline max_sequence_length varsayilani; fazlasi sessizce kesilir
+
+
+def _prompt_kesilme_uyarisi(prompt: str):
+    """Prompt metin kodlayicinin sinirini asiyorsa uyari metni, yoksa None."""
+    tok = getattr(state.PIPE, "tokenizer", None)
+    if tok is None:
+        return None
+    try:
+        n = len(tok(prompt, add_special_tokens=True)["input_ids"])
+    except Exception:
+        return None
+    if n <= _WAN_MAX_TOKENS:
+        return None
+    return f"Prompt {n} token; metin kodlayici ilk {_WAN_MAX_TOKENS} tokeni kullanir, sonu dikkate alinmadi"
+
+
+def _wan_latent_decode(pipe, latents):
+    """output_type="latent" sonucunu WanPipeline ile birebir aynı şekilde PIL karelere çevirir.
+
+    Wan VAE'de scaling_factor yoktur; latentler kanal başına latents_mean/latents_std ile
+    normalize edilir. Bu adım atlanırsa renkler/içerik bozulur (976c01a'daki manuel decode).
+    """
+    vae = pipe.vae
+    latents = latents.to(device=next(vae.parameters()).device, dtype=vae.dtype)
+    z = vae.config.z_dim
+    mean = torch.tensor(vae.config.latents_mean).view(1, z, 1, 1, 1).to(latents.device, latents.dtype)
+    std = torch.tensor(vae.config.latents_std).view(1, z, 1, 1, 1).to(latents.device, latents.dtype)
+    latents = latents * std + mean
+    with torch.no_grad():
+        video = vae.decode(latents, return_dict=False)[0]
+    return pipe.video_processor.postprocess_video(video, output_type="pil")[0]
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -246,6 +280,12 @@ def _generate_clips_worker(
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
     clip_60_paths: list = []
     intermediates: list = []
+
+    _kesilme = _prompt_kesilme_uyarisi(final_prompt)
+    if _kesilme:
+        print(f"[generate] UYARI: {_kesilme}")
+        if job is not None:
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), _kesilme]))
 
     # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
     _custom_lora_loaded = False
@@ -262,7 +302,7 @@ def _generate_clips_worker(
         except Exception as _le:
             print(f"[generate] Özel LoRA yüklenemedi, standart devam: {_le}")
             if job is not None:
-                job["warning"] = f"LoRA yüklenemedi: {_le}"
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), f"LoRA yüklenemedi: {_le}"]))
             # Stale adapter varsa temizle; sonraki isteklerin bozulmasını önler
             try:
                 if hasattr(state.PIPE, "delete_adapters"):
@@ -287,6 +327,10 @@ def _generate_clips_worker(
                 job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
             gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
+            # Üretim öncesi VRAM parçalanmasını temizle
+            gc.collect()
+            torch.cuda.empty_cache()
+
             # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
             # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
             _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
@@ -295,18 +339,70 @@ def _generate_clips_worker(
                 _pipe_kwargs["guidance_scale_2"] = 1.0
             if _ref_image is not None:
                 _pipe_kwargs["image"] = _ref_image
+
             _metin_kw = hizlandir.metin_kodla(state.PIPE, final_prompt, negative, cfg_var=guidance > 1.0)
-            _kw = {
-                **_metin_kw,
-                "height": height, "width": width,
-                "num_frames": clip_frames,
-                "num_inference_steps": steps,
-                "guidance_scale": guidance,
-                "generator": gen,
-                **_pipe_kwargs,
-            }
-            frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
-            del _kw
+
+            # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
+            # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
+            # geri alınarak decode edilir. Normal modda (480p/small) hizlandir.calistir devam eder.
+            _use_latent_mode = (width >= 1280 and hasattr(state.PIPE, "vae")
+                                and state.PIPE.vae is not None and not state.PIPE_IS_I2V)
+            if _use_latent_mode:
+                try:
+                    state.PIPE.vae.to("cpu")
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    print(f"[generate] VAE CPU offload ({width}x{height}) — latent mod")
+                    lat_result = state.PIPE(
+                        **_metin_kw,
+                        height=height, width=width,
+                        num_frames=clip_frames,
+                        num_inference_steps=steps,
+                        guidance_scale=guidance,
+                        generator=gen,
+                        output_type="latent",
+                        **_pipe_kwargs,
+                    )
+                    latents = lat_result.frames  # latent tensor
+                    del lat_result
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    state.PIPE.vae.to("cuda")
+                    frames_data = _wan_latent_decode(state.PIPE, latents)
+                    del latents
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                except Exception as _lm_err:
+                    print(f"[generate] Latent mod başarısız ({_lm_err!r}), hizlandir fallback deneniyor")
+                    try:
+                        state.PIPE.vae.to("cuda")
+                    except Exception:
+                        pass
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    _kw = {
+                        **_metin_kw,
+                        "height": height, "width": width,
+                        "num_frames": clip_frames,
+                        "num_inference_steps": steps,
+                        "guidance_scale": guidance,
+                        "generator": gen,
+                        **_pipe_kwargs,
+                    }
+                    frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+                    del _kw
+            else:
+                _kw = {
+                    **_metin_kw,
+                    "height": height, "width": width,
+                    "num_frames": clip_frames,
+                    "num_inference_steps": steps,
+                    "guidance_scale": guidance,
+                    "generator": gen,
+                    **_pipe_kwargs,
+                }
+                frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+                del _kw
             gc.collect()
             torch.cuda.empty_cache()
 
@@ -536,6 +632,12 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
+    # Snapshot thread'i PIPE'a referans tutar; bitmeden silersek VRAM bosalmaz
+    # ve LatentSync OOM olur. Bitmesini bekle.
+    snap = state._SNAP_THREAD
+    if snap is not None and snap.is_alive():
+        print("[vram] Snapshot kaydi bitmesi bekleniyor...")
+        snap.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
@@ -548,7 +650,7 @@ def _wan_lipsync_reload_worker():
     """Lipsync sonrasi Wan'i diskten yeniden yukler. Hata olursa loglanir; sonraki istek yeniden dener."""
     t0 = time.time()
     try:
-        model_loader.load_model()
+        model_loader.load_model_tracked()
         state._PIPE_RELOAD_FAILED = False
         print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:
