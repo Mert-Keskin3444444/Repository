@@ -57,7 +57,7 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
     al = 64
     ph = math.ceil(height / al) * al
     pw = math.ceil(width  / al) * al
-    sl = torch.tensor([16.0, 8.0, 4.0, 2.0, 1.0], device="cuda")
+    sl = [16.0, 8.0, 4.0, 2.0, 1.0]
     fr = [_to_arr(f) for f in frames_data]
     n  = len(fr)
     total_out = math.ceil((n - 1) * dst_fps / config.SRC_FPS) + 1
