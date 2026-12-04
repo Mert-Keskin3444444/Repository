@@ -28,3 +28,10 @@ def test_transformers_5_altinda_sabit():
 
 def test_diffusers_wan_surumu():
     assert '"diffusers>=0.36.0"' in " ".join(_pip_komutlari())
+
+
+def test_opentelemetry_146_alti_sabit_ve_kontrol_ediliyor():
+    # otel-api 1.46 + fastapi 0.165: get_logger TypeError → her istek 500
+    assert '"opentelemetry-api<1.46"' in " ".join(_pip_komutlari())
+    metin = SH.read_text(encoding="utf-8")
+    assert "m.version('opentelemetry-api')" in metin and "< (1, 46)" in metin
