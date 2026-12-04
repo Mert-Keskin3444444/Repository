@@ -76,7 +76,7 @@ done
 # atomik mv: paylaşılan volume'de aynı anda açılan pod'lar yarım dosya görmesin.
 RAW_ROOT="${BASE_URL%/video/runpod}"
 mkdir -p /workspace/video/promptlar
-for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json; do
+for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json video/hizlandir.py; do
     HEDEF="/workspace/$REL"
     if curl -fsSL "$RAW_ROOT/$REL" -o "$HEDEF.tmp.$$"; then
         mv -f "$HEDEF.tmp.$$" "$HEDEF"
