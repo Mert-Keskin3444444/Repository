@@ -25,6 +25,12 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
     exit 0
 fi
 
+# Sistem bağımlılıkları (ffmpeg: video üretimi/muxing için gerekli)
+if ! command -v ffmpeg >/dev/null 2>&1; then
+    echo "[sunucu] ffmpeg kuruluyor..."
+    apt-get update -qq && apt-get install -y -qq ffmpeg
+fi
+
 # Gerekli paketleri kur.
 # /workspace/pyenv network volume'de kalici bir venv; --system-site-packages ile
 # pod imajinin CUDA'ya uygun torch'unu GORUR ve yeniden kurmaz.
@@ -35,9 +41,9 @@ PY="$VENV/bin/python"
 if [ ! -x "$PY" ] || ! "$PY" -c "import torch" 2>/dev/null; then
     echo "[sunucu] venv olusturuluyor: $VENV"
     rm -rf "$VENV"
-    if ! /usr/local/bin/python3 -m venv --system-site-packages "$VENV"; then
+    if ! python3 -m venv --system-site-packages "$VENV"; then
         echo "[sunucu] UYARI: venv olusturulamadi, sistem python'u kullanilacak"
-        PY="/usr/local/bin/python3"
+        PY="$(which python3)"
     fi
 fi
 # diffusers yalnizca import edilebilir olmasi yetmez: <0.33 surumunde WanPipeline yok ve
