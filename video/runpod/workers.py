@@ -630,12 +630,10 @@ def _wan_gpu_reload_worker():
 def _wan_lipsync_offload_worker():
     """Lipsync icin tam VRAM bosaltir: del+gc. .to('cpu') yeterli degil — LatentSync 28 GiB gerektirir."""
     t0 = time.time()
-    # Snapshot thread'i PIPE'a referans tutar; bitmeden silersek VRAM bosalmaz
-    # ve LatentSync OOM olur. Bitmesini bekle.
-    snap = state._SNAP_THREAD
-    if snap is not None and snap.is_alive():
-        print("[vram] Snapshot kaydi bitmesi bekleniyor...")
-        snap.join()
+    # Snapshot thread PIPE'a referans tutar; bitmeden del etmek VRAM'i bosaltmaz.
+    if state._SNAP_THREAD is not None and state._SNAP_THREAD.is_alive():
+        print("[vram] Snapshot thread bitmesi bekleniyor (LatentSync icin VRAM)...")
+        state._SNAP_THREAD.join()
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None

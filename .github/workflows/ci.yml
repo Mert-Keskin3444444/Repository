@@ -42,6 +42,9 @@ jobs:
         run: |
           pip install pytest
           pip install torch --index-url https://download.pytorch.org/whl/cpu
+          # opentelemetry-api>=1.46 made get_logger()'s version/schema_url keyword-only;
+          # fastapi's telemetry still passes them positionally → TypeError in TestClient.
+          pip install "opentelemetry-api<1.46"
           pip install numpy pillow fastapi uvicorn httpx python-multipart \
             diffusers transformers accelerate peft safetensors imageio imageio-ffmpeg
 
