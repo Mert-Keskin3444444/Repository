@@ -48,10 +48,15 @@ if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, image
     echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
 else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
+    # transformers kurulum.sh ile aynı sınırda: 5.x Wan/UMT5 yığınıyla doğrulanmadı.
     "$PY" -m pip install -q \
-        fastapi "uvicorn[standard]" "diffusers>=0.33.0" transformers accelerate peft sentencepiece sacremoses \
+        fastapi "uvicorn[standard]" "transformers>=4.49.0,<5" accelerate peft sentencepiece sacremoses \
         opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
+    # --upgrade YALNIZCA diffusers'a: --system-site-packages venv'inde sistemdeki eski
+    # diffusers'ı (AutoencoderKLWan'sız) gölgeler. Tüm satıra --upgrade verilirse
+    # transformers/numpy/huggingface_hub da en yeniye sıçrar (5.x / 2.x).
+    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0"
 fi
 # mert_engine prompt parser (ses/sfx otomatik ayrıştırma) — YEDEK: aşağıdaki tarball adımı
 # her açılışta güncel kopyayı $DEST/mert_engine'e koyar; server_main.py $DEST'ten çalıştığı için

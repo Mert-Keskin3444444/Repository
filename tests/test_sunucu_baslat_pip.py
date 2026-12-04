@@ -1,0 +1,28 @@
+"""sunucu_baslat.sh: --upgrade yalnızca diffusers'a; transformers 5.x'e sıçramasın."""
+
+import re
+from pathlib import Path
+
+SH = Path(__file__).resolve().parents[1] / "video" / "runpod" / "sunucu_baslat.sh"
+
+
+def _pip_komutlari():
+    metin = SH.read_text(encoding="utf-8").replace("\\\n", " ")
+    return [s for s in metin.splitlines() if re.search(r"-m pip install\b", s) and not s.lstrip().startswith("#")]
+
+
+def test_upgrade_yalnizca_diffusers():
+    for k in _pip_komutlari():
+        if "--upgrade" in k or " -U " in k:
+            paketler = [t for t in k.split("install", 1)[1].split() if not t.startswith("-")]
+            assert paketler == ['"diffusers>=0.36.0"'], k
+
+
+def test_transformers_5_altinda_sabit():
+    hepsi = " ".join(_pip_komutlari())
+    assert '"transformers>=4.49.0,<5"' in hepsi
+    assert not re.search(r"(?<![\w\"])transformers(?![\w>=<\"])", hepsi)
+
+
+def test_diffusers_wan_surumu():
+    assert '"diffusers>=0.36.0"' in " ".join(_pip_komutlari())
