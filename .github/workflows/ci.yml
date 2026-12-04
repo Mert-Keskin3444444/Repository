@@ -42,7 +42,8 @@ jobs:
         run: |
           pip install pytest
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install numpy pillow fastapi uvicorn httpx python-multipart \
+          # opentelemetry-api 1.46 + fastapi 0.165: get_logger TypeError, her istek 500 (sunucu_baslat.sh ile aynı sabit)
+          pip install numpy pillow fastapi "opentelemetry-api<1.46" uvicorn httpx python-multipart \
             diffusers transformers accelerate peft safetensors imageio imageio-ffmpeg
 
       - name: Denetimleri çalıştır
