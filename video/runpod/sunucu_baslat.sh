@@ -53,10 +53,11 @@ else
         fastapi "uvicorn[standard]" "transformers>=4.49.0,<5" accelerate peft sentencepiece sacremoses \
         opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
-    # --upgrade YALNIZCA diffusers'a: --system-site-packages venv'inde sistemdeki eski
-    # diffusers'ı (AutoencoderKLWan'sız) gölgeler. Tüm satıra --upgrade verilirse
-    # transformers/numpy/huggingface_hub da en yeniye sıçrar (5.x / 2.x).
-    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0"
+    # --upgrade diffusers için: --system-site-packages venv'inde sistemdeki eski
+    # diffusers'ı (AutoencoderKLWan'sız) gölgeler. Kısıtlar AYNI çağrıda verilmeli:
+    # yalnız diffusers yükseltilirse resolver en yeni diffusers'ı seçip huggingface_hub'ı
+    # 2.x'e çeker ve kurulu transformers 4.x'i kırar (hub<1.0 ister).
+    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0" "transformers>=4.49.0,<5" "huggingface_hub<1.0"
 fi
 # mert_engine prompt parser (ses/sfx otomatik ayrıştırma) — YEDEK: aşağıdaki tarball adımı
 # her açılışta güncel kopyayı $DEST/mert_engine'e koyar; server_main.py $DEST'ten çalıştığı için

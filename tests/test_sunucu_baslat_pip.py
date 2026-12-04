@@ -1,4 +1,4 @@
-"""sunucu_baslat.sh: --upgrade yalnızca diffusers'a; transformers 5.x'e sıçramasın."""
+"""sunucu_baslat.sh: --upgrade yalnızca diffusers (+ uyum kısıtları); transformers 5.x / hub 2.x'e sıçramasın."""
 
 import re
 from pathlib import Path
@@ -15,7 +15,9 @@ def test_upgrade_yalnizca_diffusers():
     for k in _pip_komutlari():
         if "--upgrade" in k or " -U " in k:
             paketler = [t for t in k.split("install", 1)[1].split() if not t.startswith("-")]
-            assert paketler == ['"diffusers>=0.36.0"'], k
+            # diffusers yükseltmesi transformers/hub kısıtlarıyla aynı çağrıda olmalı:
+            # yalnız diffusers yükseltilirse hub 2.x'e çıkıp transformers 4.x'i kırar.
+            assert paketler == ['"diffusers>=0.36.0"', '"transformers>=4.49.0,<5"', '"huggingface_hub<1.0"'], k
 
 
 def test_transformers_5_altinda_sabit():
