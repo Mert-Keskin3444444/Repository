@@ -48,8 +48,8 @@ if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, image
     echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
 else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
-    "$PY" -m pip install -q \
-        fastapi "uvicorn[standard]" "diffusers>=0.33.0" transformers accelerate peft sentencepiece sacremoses \
+    "$PY" -m pip install -q --upgrade \
+        fastapi "uvicorn[standard]" "diffusers>=0.36.0" transformers accelerate peft sentencepiece sacremoses \
         opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
 fi
