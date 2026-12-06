@@ -384,9 +384,11 @@ def load_model():
     )
 
     state.USING_LORA = False
+    state.FUSED_LORA_PATH = None  # sinema modu bu LoRA'yı -1 adaptörle iptal eder
     if lora_path and _snap_tr is not None:
         # Snapshot LoRA fuse edilmis agirliklari icerir; ikinci kez fuse etme
         state.USING_LORA = True
+        state.FUSED_LORA_PATH = lora_path
         print(f"[server] LightX2V LoRA snapshot'ta fuse edilmis: {lora_path}")
     elif lora_path:
         try:
@@ -396,6 +398,7 @@ def load_model():
             # anahtarli olur (snapshot icin) ve istek bazli LoRA'lar cakismaz.
             pipe.unload_lora_weights()
             state.USING_LORA = True
+            state.FUSED_LORA_PATH = lora_path
             print(f"[server] LightX2V LoRA yuklendi: {lora_path}")
         except Exception as e:
             print(f"[server] LoRA yuklenemedi, devam: {e}")

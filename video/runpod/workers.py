@@ -288,8 +288,12 @@ def _generate_clips_worker(
     lora_path: str = None,
     lora_scale: float = 1.0,
     reference_image_b64: str = None,  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli
+    dst_fps: int = 60,
+    turbo_kapali: bool = False,
 ):
-    """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
+    """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir.
+    dst_fps: RIFE hedefi (16 fps kaynaktan). 4K'da 24: 16->60->24 çift ara kare (el/kol hayaleti) yerine
+    doğrudan 16->24 (kare başına en çok 1 ara kare)."""
     clip_60_paths: list = []
     intermediates: list = []
 
@@ -328,6 +332,36 @@ def _generate_clips_worker(
                     state.PIPE.delete_adapters(["req_custom"])
             except Exception:
                 pass
+
+    # Sinema modu: ağırlıklara fuse edilmiş LightX2V turbo LoRA'sını bu istek için iptal et. Aynı LoRA
+    # -1 ağırlıkla adaptör olarak eklenir: W_fuse + (-1)·BA = W (temel ağırlık). Fuse geri alınamadığı
+    # (unload sonrası adaptör yok) ve temel modeli ikinci kez yüklemek 28 GB VRAM istediği için bu yol.
+    _turbo_iptal = False
+    _fuse_lora = getattr(state, "FUSED_LORA_PATH", None)
+    if turbo_kapali and state.USING_LORA and _fuse_lora and os.path.isfile(_fuse_lora):
+        try:
+            state.PIPE.load_lora_weights(
+                os.path.dirname(_fuse_lora),
+                weight_name=os.path.basename(_fuse_lora),
+                adapter_name="turbo_iptal",
+            )
+            adlar, agirliklar = ["turbo_iptal"], [-1.0]
+            if _custom_lora_loaded:
+                adlar, agirliklar = ["req_custom", "turbo_iptal"], [lora_scale, -1.0]
+            state.PIPE.set_adapters(adlar, adapter_weights=agirliklar)
+            _turbo_iptal = True
+            print("[generate] Sinema modu: turbo LoRA bu istek için iptal edildi (-1 adaptör)")
+        except Exception as _te:
+            print(f"[generate] Turbo LoRA iptal edilemedi, turbo ağırlıklarla devam: {_te}")
+            if job is not None:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), "sinema modu: turbo LoRA kapatılamadı"]))
+            try:
+                if hasattr(state.PIPE, "delete_adapters"):
+                    state.PIPE.delete_adapters(["turbo_iptal"])
+            except Exception:
+                pass
+    elif turbo_kapali and state.USING_LORA:
+        print("[generate] UYARI: sinema modu istendi ama fuse edilmiş LoRA dosyası bilinmiyor; turbo ağırlıklarla")
 
     # Karakter tutarlılığı: I2V modu için referans görsel hazırla
     _ref_image = None
@@ -432,7 +466,7 @@ def _generate_clips_worker(
             path_60 = pfx + "_60fps.mp4"
             t_clip  = time.time()
 
-            if _clip_to_60fps(frames_data, path_60, width, height):
+            if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps):
                 clip_60_paths.append(path_60)
             else:
                 path_raw = pfx + "_raw16.mp4"
@@ -448,6 +482,13 @@ def _generate_clips_worker(
             print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
 
     finally:
+        if _turbo_iptal:
+            try:
+                state.PIPE.delete_adapters(["turbo_iptal"])
+                print("[generate] Turbo LoRA iptali kaldırıldı")
+            except Exception as _tde:
+                # Kalırsa sonraki hızlı istekler turbo'suz (4 adımda bulanık) üretir: yüksek sesle logla
+                print(f"[generate] HATA: turbo_iptal adaptörü kaldırılamadı: {_tde}")
         # İstek bazlı LoRA kaldır; fused base LoRA'ya dokunulmaz
         if _custom_lora_loaded:
             try:
@@ -502,6 +543,11 @@ def _concat_and_postprocess_worker(
 
 # Büyütme hedefleri: çözünürlük -> (hd60.py --hedef, --fps). 4K sinema standardı 24 fps.
 BUYUTME_HEDEFI = {"1080p": ("1080p", 60), "4k": ("4k", 24)}
+
+
+def uretim_fps(resolution: str) -> int:
+    """Üretim sonrası RIFE hedefi: büyütme hedefinin fps'i (4K: 24), yoksa 60."""
+    return BUYUTME_HEDEFI.get(resolution, (None, 60))[1]
 
 
 def _hd60_worker(path: str, resolution: str = "1080p") -> str:

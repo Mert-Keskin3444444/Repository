@@ -38,8 +38,8 @@ def _kur(sm, monkeypatch, tmp_path, sonuclar):
     """Üretim/birleştirme sahte; vision QC sırayla `sonuclar` döner."""
     cagri = {"seed": [], "uid": [], "qc_prompt": []}
 
-    def uret(prompt, neg, w, h, f, n, steps, g, seed, ts, uid, job, *a):
-        cagri["seed"].append(seed); cagri["uid"].append(uid)
+    def uret(prompt, neg, w, h, f, n, steps, g, seed, ts, uid, job, *a, **k):
+        cagri["seed"].append(seed); cagri["uid"].append(uid); cagri.setdefault("fps", []).append(k.get("dst_fps"))
         return [f"klip_{uid}"], []
 
     def birlestir(klipler, ara, path, dur, ts, uid, res):
@@ -168,3 +168,11 @@ def test_clip_safetensors_revizyonu_sabit():
     assert '"openai/clip-vit-base-patch32": "c237dc49a33fc61debc9276459120b7eac67e7ef"' in s
     govde = s[s.index("def clip_skorlayici("):s.index("def run_vision_qc(")]
     assert "use_safetensors" in govde and "revision" in govde
+
+
+def test_4kda_dogrudan_24fps_uretilir(sm, monkeypatch, tmp_path):
+    """16->60->24 çift ara kare (el/kol hayaleti) yerine 4K'da doğrudan 16->24."""
+    c = _kur(sm, monkeypatch, tmp_path, [GECTI])
+    _calistir(sm, tmp_path, {})
+    assert c["fps"] == [24]
+    assert sm.workers.uretim_fps("1080p") == 60 and sm.workers.uretim_fps("720p") == 60

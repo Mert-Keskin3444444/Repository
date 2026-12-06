@@ -288,6 +288,8 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
         return {}
 
 
+SINEMA_ADIM, SINEMA_CFG = 25, 5.0  # sinema kalite modu varsayılanları (istemci verirse onunki)
+
 async def _uret_birlestir_vision(
     final_prompt, negative, width, height, clip_frames, n_clips, steps, guidance, seed,
     ts, uid, job, req, path, actual_dur, etiket,
@@ -306,6 +308,8 @@ async def _uret_birlestir_vision(
                 steps, guidance, d_seed, ts, d_uid, job,
                 req.lora_path, req.lora_scale,
                 req.reference_image_b64,
+                dst_fps=workers.uretim_fps(req.resolution),
+                turbo_kapali=bool(getattr(req, "sinema", False)),
             )
         if job is not None:
             job["stage"]    = "klip birlestiriliyor"
@@ -353,7 +357,9 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
             job["warning"] = _ku
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
 
-        if req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
+        if req.sinema:  # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme
+            width, height = 832, 480
+        elif req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
             width, height = 1280, 720
         elif req.resolution in ("480p", "1080p"):
             width, height = 832, 480
@@ -562,6 +568,9 @@ class GenerateRequest(BaseModel):
     avoid:         Optional[str]  = None   # kaçınılacaklar (CFG > 1 iken negatif prompta eklenir)
     sfx_events:    Optional[list] = None   # [{"sfx","mod":"ortam"|"an","hafif","pencere"}]
     lipsync:       Optional[bool] = None   # None: otomatik; False: ekran dışı anlatım (dudak senkronu yok)
+    # Sinema kalite modu (Mert kararı, isteğe bağlı): turbo LoRA kapalı, 25 adım, CFG 5, 480p üretim
+    # + 4K/24 büyütme. İnsan/hareket sahnelerinde el/kol bozulmasını azaltır; 5 sn klip ~15-20 dk sürer.
+    sinema:        bool           = False
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -644,6 +653,14 @@ def _validate_generate_request(req: GenerateRequest):
             req.steps = 50
         if "guidance" not in verilen:
             req.guidance = 5.0
+    if req.sinema:
+        verilen = req.model_fields_set
+        if "steps" not in verilen:
+            req.steps = SINEMA_ADIM
+        if "guidance" not in verilen:
+            req.guidance = SINEMA_CFG
+        if "resolution" not in verilen:
+            req.resolution = "4k"
 
 
 def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
@@ -888,7 +905,9 @@ async def generate(req: GenerateRequest):
 
     audio_path_pre = None
     try:
-        if req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
+        if req.sinema:  # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme
+            width, height = 832, 480
+        elif req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
             width, height = 1280, 720
         elif req.resolution in ("480p", "1080p"):
             width, height = 832, 480
