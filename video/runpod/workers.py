@@ -621,7 +621,8 @@ def _yuz_kontrol_worker(video_path: str):
     except (subprocess.TimeoutExpired, OSError) as exc:
         print(f"[lipsync] yüz kontrolü yapılamadı: {exc}")
         return None
-    print(f"[lipsync] yüz kontrolü: {(r.stdout or '').strip()[-120:] or r.returncode}")
+    sonuc = next((s for s in reversed((r.stdout or "").splitlines()) if s.startswith("YUZ=")), f"çıkış {r.returncode}")
+    print(f"[lipsync] yüz kontrolü: {sonuc}")
     return {0: True, 2: False}.get(r.returncode)
 
 
