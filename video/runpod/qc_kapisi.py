@@ -45,6 +45,8 @@ DEFAULT_THRESHOLDS = {
     "blur_max":           15.0,   # blurdetect ortalamasi bu degerden buyukse bulanik
     "align_min":          0.20,   # skorlayici varsa min prompt-kare uyumu
     "align_frames":          4,   # uyum icin ornekleme kare sayisi
+    "elem_margin":        0.02,   # gerekli oge: "a photo of X" skoru "a photo" tabanindan en az bu kadar yuksek
+    "yasak_margin":       0.03,   # yasak oge: tabandan bu kadar yuksekse sahnede var sayilir
 }
 
 # Bilinen cozunurluk hedefleri
@@ -464,13 +466,35 @@ def _ornek_kareler(path: str, adet: int, hedef_dizin: str) -> list:
     return yollar
 
 
-def check_alignment(path: str, prompt: Optional[str], thr: dict, scorer=None) -> dict:
-    """Prompt ile ornek karelerin uyumu. scorer(kare_yollari, prompt) -> 0..1 arasi skor.
+def _skor_listesi(deger) -> list:
+    """Skorlayici tek sayi ya da kare basina liste dondurebilir; her zaman liste yapar."""
+    if isinstance(deger, (list, tuple)):
+        return [float(x) for x in deger]
+    return [float(deger)]
+
+
+def check_alignment(path: str, prompt: Optional[str], thr: dict, scorer=None,
+                    gerekli: Optional[list] = None, yasak: Optional[list] = None) -> dict:
+    """Prompt uyumu — Kalite Anayasasi md. 4 ("prompta %100 uyuyor mu?").
+
+    scorer(kare_yollari, metin) -> 0..1 skor ya da kare basina skor listesi.
+    - Genel uyum: tum promptun karelerle ortalama benzerligi >= align_min.
+    - gerekli: prompttaki kritik ogeler (Ingilizce kisa ifadeler, orn. "red umbrella").
+      Her oge en az bir karede taban metne ("a photo") gore >= elem_margin yuksek
+      skor almali; yoksa "missing" (md. 1: sifir atlama).
+    - yasak: kullanicinin istemedigi ogeler (md. 2, orn. "yagmursuz" -> "rain").
+      Herhangi bir karede tabana gore >= yasak_margin yuksekse "forbidden_present".
+      Not: hizli modda (lightx2v, CFG 1.0) negatif prompt etkisizdir; yasak ogeleri
+      yakalamanin tek yolu bu kontroldur.
+    Kare basina en yuksek skor kullanilir: zaman cizelgeli promptta oge yalnizca
+    bir bolumde gorunebilir (md. 3).
 
     Skorlayici verilmezse atlanir: canli sunucuda VRAM Wan'a ayrildigi icin model
     otomatik yuklenmez; cagiran taraf clip_skorlayici() gibi bir skorlayici gecirir.
     """
-    if scorer is None or not prompt:
+    gerekli = [g for g in (gerekli or []) if g and g.strip()]
+    yasak = [y for y in (yasak or []) if y and y.strip()]
+    if scorer is None or not (prompt or gerekli or yasak):
         return {"pass": True, "skipped": True, "reason": "skorlayici_yok" if scorer is None else "prompt_yok"}
     import tempfile
     with tempfile.TemporaryDirectory(prefix="qc_kare_") as d:
@@ -478,20 +502,47 @@ def check_alignment(path: str, prompt: Optional[str], thr: dict, scorer=None) ->
         if not kareler:
             return {"pass": True, "skipped": True, "reason": "kare_cikarilamadi"}
         try:
-            skor = float(scorer(kareler, prompt))
+            genel = _skor_listesi(scorer(kareler, prompt)) if prompt else None
+            if gerekli or yasak:
+                taban = _skor_listesi(scorer(kareler, "a photo"))
+                fark = lambda metin: max(  # noqa: E731
+                    a - b for a, b in zip(_skor_listesi(scorer(kareler, f"a photo of {metin}")), taban))
+                gerekli_fark = {g: round(fark(g), 4) for g in gerekli}
+                yasak_fark = {y: round(fark(y), 4) for y in yasak}
+            else:
+                gerekli_fark, yasak_fark = {}, {}
         except Exception as exc:  # skorlayici hatasi kapiyi dusurmemeli
             return {"pass": True, "skipped": True, "reason": f"skorlayici_hatasi: {exc}"[:200]}
-    sonuc = {"score": round(skor, 4), "threshold": thr["align_min"], "frames": len(kareler),
-             "pass": skor >= thr["align_min"]}
-    if not sonuc["pass"]:
-        sonuc["error"] = f"prompt_mismatch: {skor:.3f} < {thr['align_min']}"
+
+    sonuc = {"frames": len(kareler), "threshold": thr["align_min"]}
+    hatalar = []
+    if genel is not None:
+        skor = sum(genel) / len(genel)
+        sonuc["score"] = round(skor, 4)
+        if skor < thr["align_min"]:
+            hatalar.append(f"prompt_mismatch: {skor:.3f} < {thr['align_min']}")
+    if gerekli_fark:
+        sonuc["gerekli"] = gerekli_fark
+        eksik = [g for g, f in gerekli_fark.items() if f < thr["elem_margin"]]
+        if eksik:
+            sonuc["eksik"] = eksik
+            hatalar.append("missing: " + ", ".join(eksik))
+    if yasak_fark:
+        sonuc["yasak"] = yasak_fark
+        fazla = [y for y, f in yasak_fark.items() if f >= thr["yasak_margin"]]
+        if fazla:
+            sonuc["fazla"] = fazla
+            hatalar.append("forbidden_present: " + ", ".join(fazla))
+    sonuc["pass"] = not hatalar
+    if hatalar:
+        sonuc["error"] = "; ".join(hatalar)
     return sonuc
 
 
 def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str = "cpu"):
     """transformers CLIP ile skorlayici uretir (yalnizca cagrilinca yuklenir).
 
-    Skor: karelerin prompt ile kosinus benzerliklerinin ortalamasi.
+    Skor: her karenin metinle kosinus benzerligi (kare basina liste).
     """
     import torch
     from PIL import Image
@@ -510,7 +561,7 @@ def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str 
                                         attention_mask=girdi["attention_mask"])
         r = r / r.norm(dim=-1, keepdim=True)
         m = m / m.norm(dim=-1, keepdim=True)
-        return float((r @ m.T).mean())
+        return [float(x) for x in (r @ m.T).squeeze(-1)]
 
     return skorla
 
@@ -520,8 +571,12 @@ def run_vision_qc(
     prompt: Optional[str] = None,
     thresholds: Optional[dict] = None,
     scorer=None,
+    gerekli: Optional[list] = None,
+    yasak: Optional[list] = None,
 ) -> dict:
     """Gorsel QC (2. katman). SeedVR2/upscale gibi pahali adimlardan ONCE cagrilir.
+
+    gerekli/yasak: Kalite Anayasasi md. 1-2 icin kritik ve istenmeyen ogeler (check_alignment).
 
     Donus: {pass, reroll, errors, checks, elapsed_secs}. `reroll` True ise cagiran
     taraf farkli seed ile yeniden uretmeli (deneme sayisini cagiran sinirlar).
@@ -535,7 +590,7 @@ def run_vision_qc(
     checks = {
         "flicker":   check_flicker(path, thr),
         "sharpness": check_sharpness(path, thr),
-        "alignment": check_alignment(path, prompt, thr, scorer),
+        "alignment": check_alignment(path, prompt, thr, scorer, gerekli=gerekli, yasak=yasak),
     }
     errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
     return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,
