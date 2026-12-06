@@ -82,3 +82,9 @@ def test_eski_torchta_diffusers_037_alti():
     assert _diffusers_kisiti("2.15.0+cu132") == ""
     assert _diffusers_kisiti("") == ""
     assert _diffusers_kisiti("bozuk") == ""
+
+
+def test_sunucu_tamponsuz_baslatilir():
+    # Blok tampon: model yükleme sonrası satırlar (hizlandir, RIFE, hatalar) loga geç düşüyordu.
+    metin = SH.read_text(encoding="utf-8")
+    assert re.search(r'nohup "\$PY" -u "\$DEST/server_main.py"', metin)

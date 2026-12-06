@@ -187,7 +187,9 @@ except Exception as e:
 " 2>&1
 ) 9>"$HF_HOME/.download.lock"
 
-nohup "$PY" "$DEST/server_main.py" > "$LOG" 2>&1 &
+# -u: stdout dosyaya yonlendirilince Python blok tamponlar; "Pipeline hazir"dan sonraki satirlar
+# (hizlandir yerlesimi, RIFE durumu, hatalar) dakikalarca/cokene kadar loga dusmuyordu (A40, 6 Ara).
+nohup "$PY" -u "$DEST/server_main.py" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"
