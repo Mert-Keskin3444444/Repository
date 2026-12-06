@@ -607,6 +607,24 @@ def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
     return subprocess.run(cmd, capture_output=True)
 
 
+LATENTSYNC_PY = "/workspace/envs/latentsync/bin/python"
+
+
+def _yuz_kontrol_worker(video_path: str):
+    """LatentSync'in kendi yüz algılayıcısıyla örnek karelerde yüz var mı?
+    True: var, False: hiçbir örnek karede yok (lipsync kesin düşer), None: kontrol yapılamadı."""
+    betik = os.path.join(config.RUNPOD_DIR, "yuz_kontrol.py")
+    if not (os.path.exists(betik) and os.path.exists(LATENTSYNC_PY)):
+        return None
+    try:
+        r = subprocess.run([LATENTSYNC_PY, betik, video_path], capture_output=True, text=True, timeout=180)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        print(f"[lipsync] yüz kontrolü yapılamadı: {exc}")
+        return None
+    print(f"[lipsync] yüz kontrolü: {(r.stdout or '').strip()[-120:] or r.returncode}")
+    return {0: True, 2: False}.get(r.returncode)
+
+
 def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_script: str):
     """Lipsync subprocess. Thread'de çalışır."""
     return subprocess.run(

@@ -1,0 +1,128 @@
+"""Sesli üretimde yüz yoksa Wan VRAM'den silinip ~100 s'de geri yüklenmemeli (A40, 6 Ara:
+köpek videosunda LatentSync 'Videoda yüz tespit edilemedi' ile düştü, PIPE boşuna silindi).
+Ön kontrol LatentSync'in kendi algılayıcısıyla örnek karelere bakar."""
+import asyncio
+import importlib
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+RUNPOD = Path(__file__).resolve().parents[1] / "video" / "runpod"
+
+
+def _yuz_kontrol_modulu():
+    spec = importlib.util.spec_from_file_location("yuz_kontrol", RUNPOD / "yuz_kontrol.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+@pytest.mark.parametrize("n,k,beklenen", [
+    (0, 8, []),
+    (1, 8, [0]),
+    (5, 8, [0, 1, 2, 3, 4]),
+    (301, 8, [0, 43, 86, 129, 171, 214, 257, 300]),
+    (100, 1, [50]),
+])
+def test_ornek_indisleri_bastan_sona_esit_aralikli(n, k, beklenen):
+    assert _yuz_kontrol_modulu().ornek_indisleri(n, k) == beklenen
+
+
+def test_kontrol_yapilamazsa_cikis_1(tmp_path, monkeypatch):
+    """decord/LatentSync yoksa (ör. CI) lipsync engellenmemeli: çıkış 1."""
+    monkeypatch.setenv("LATENTSYNC_DIR", str(tmp_path))
+    r = subprocess.run([sys.executable, str(RUNPOD / "yuz_kontrol.py"), str(tmp_path / "yok.mp4")],
+                       capture_output=True, text=True)
+    assert r.returncode == 1 and "YUZ=hata" in r.stdout
+
+
+# --------------------------------------------------------------------- sunucu tarafı
+torch = pytest.importorskip("torch")
+pytest.importorskip("fastapi")
+pytest.importorskip("PIL")
+
+
+@pytest.fixture
+def sm(monkeypatch):
+    monkeypatch.syspath_prepend(str(RUNPOD.parent.parent / "video"))
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    for m in ("server_main", "workers", "model_loader", "state", "jobs", "config", "ui"):
+        sys.modules.pop(m, None)
+    server_main = importlib.import_module("server_main")
+    return server_main
+
+
+@pytest.mark.parametrize("kod,beklenen", [(0, True), (2, False), (1, None), (137, None)])
+def test_yuz_kontrol_worker_cikis_kodlari(sm, monkeypatch, tmp_path, kod, beklenen):
+    w = sm.workers
+    betik = tmp_path / "yuz_kontrol.py"
+    betik.write_text("")
+    monkeypatch.setattr(w.config, "RUNPOD_DIR", str(tmp_path))
+    monkeypatch.setattr(w, "LATENTSYNC_PY", sys.executable)
+    monkeypatch.setattr(w.subprocess, "run",
+                        lambda *a, **k: types.SimpleNamespace(returncode=kod, stdout="YUZ=x", stderr=""))
+    assert w._yuz_kontrol_worker("v.mp4") is beklenen
+
+
+def test_yuz_kontrol_betigi_yoksa_none(sm, monkeypatch, tmp_path):
+    monkeypatch.setattr(sm.workers.config, "RUNPOD_DIR", str(tmp_path))
+    assert sm.workers._yuz_kontrol_worker("v.mp4") is None
+
+
+def _pipeline(sm, monkeypatch, tmp_path, yuz):
+    w = sm.workers
+    olaylar = []
+    video = tmp_path / "wan.mp4"
+    video.write_bytes(b"v")
+    ses = tmp_path / "ses.wav"
+    ses.write_bytes(b"a")
+    monkeypatch.setattr(sm.state, "PIPE", object(), raising=False)
+    monkeypatch.setattr(sm.state, "_PIPE_RELOAD_FAILED", False, raising=False)
+    sm.state._GPU_LOCK = asyncio.Lock()
+    monkeypatch.setattr(w, "_audio_duration", lambda p: 1.0)
+    monkeypatch.setattr(w, "_yuz_kontrol_worker", lambda p: olaylar.append("kontrol") or yuz)
+    monkeypatch.setattr(w, "_wan_lipsync_offload_worker", lambda: olaylar.append("sil"))
+    monkeypatch.setattr(w, "_wan_lipsync_reload_worker", lambda: olaylar.append("yukle"))
+
+    def lipsync(v, a, o, s):
+        olaylar.append("lipsync")
+        Path(o).write_bytes(b"ls")
+        return types.SimpleNamespace(returncode=0, stderr="", stdout="")
+    monkeypatch.setattr(w, "_lipsync_worker", lipsync)
+
+    def gom(v, a, o):
+        olaylar.append("gom")
+        Path(o).write_bytes(b"g")
+        return types.SimpleNamespace(returncode=0, stderr=b"")
+    monkeypatch.setattr(w, "_audio_embed_worker", gom)
+
+    async def calis():
+        return await sm._run_tts_lipsync_pipeline(
+            "metin", "nötr", "tr", "nötr", 0.0, str(video), "ts", "uid", pre_audio_path=str(ses))
+    yol, uyari = asyncio.run(calis())
+    return olaylar, yol, uyari
+
+
+def test_yuz_yoksa_wan_silinmez_ses_gomulur(sm, monkeypatch, tmp_path):
+    olaylar, yol, uyari = _pipeline(sm, monkeypatch, tmp_path, yuz=False)
+    assert olaylar == ["kontrol", "gom"]
+    assert yol.endswith("_sesli.mp4") and Path(yol).exists()
+    assert "yüz tespit edilemedi" in uyari
+
+
+@pytest.mark.parametrize("yuz", [True, None])
+def test_yuz_varsa_veya_bilinmiyorsa_lipsync_eskisi_gibi(sm, monkeypatch, tmp_path, yuz):
+    olaylar, yol, uyari = _pipeline(sm, monkeypatch, tmp_path, yuz=yuz)
+    assert olaylar == ["kontrol", "sil", "lipsync", "yukle", "gom"]
+    assert uyari is None
+
+
+def test_sunucu_baslat_yardimci_betikleri_indirir():
+    metin = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
+    for b in ("hd60.py", "renk_duzenle.py", "rife_interp.py", "tts.py", "tts_duygu.py",
+              "lipsync.sh", "yuz_kontrol.py"):
+        assert b in metin.split("for B in", 1)[1].split("\n", 1)[0], b
+        assert (RUNPOD / b).exists(), b
