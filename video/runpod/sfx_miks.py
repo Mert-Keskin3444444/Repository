@@ -106,6 +106,24 @@ def yeniden_ornekle(x, sr_in):
     return np.interp(t_out, np.arange(len(x)) / sr_in, x).astype(np.float32)
 
 
+def _dil_modeli_uret(self, inputs_embeds=None, max_new_tokens=8, **model_kwargs):
+    """diffusers AudioLDM2.generate_language_model'in önbelleksiz eşdeğeri.
+
+    transformers >= 4.5x'te GPT2Model artık GenerationMixin değil (_get_initial_cache_position
+    yok) ve diffusers'ın yolu AttributeError veriyor. 8 adımlık üretimde önbellek gereksiz:
+    her adımda tüm dizi yeniden işlenir, sonuç aynıdır.
+    """
+    import torch
+    maske = model_kwargs.get("attention_mask")
+    for _ in range(max_new_tokens):
+        cikti = self.language_model(inputs_embeds=inputs_embeds, attention_mask=maske,
+                                    output_hidden_states=True, return_dict=True)
+        inputs_embeds = torch.cat([inputs_embeds, cikti.hidden_states[-1][:, -1:, :]], dim=1)
+        if maske is not None:
+            maske = torch.cat([maske, maske.new_ones((maske.shape[0], 1))], dim=1)
+    return inputs_embeds[:, -max_new_tokens:, :]
+
+
 class Uretici:
     def __init__(self):
         import torch
@@ -115,6 +133,8 @@ class Uretici:
         tip = torch.float16 if cihaz == "cuda" else torch.float32
         self.pipe = AudioLDM2Pipeline.from_pretrained(MODEL, torch_dtype=tip).to(cihaz)
         self.pipe.set_progress_bar_config(disable=True)
+        if not hasattr(self.pipe.language_model, "_get_initial_cache_position"):
+            self.pipe.generate_language_model = _dil_modeli_uret.__get__(self.pipe)
         self.cihaz = cihaz
         self.sr = 16000
 

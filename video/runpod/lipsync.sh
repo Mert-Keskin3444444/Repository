@@ -80,8 +80,22 @@ ORIG_W=$(ffprobe -v quiet -select_streams v:0 \
 USE_PRESCALE=false
 TMP_IN=""
 TMP_OUT=""
+TMP_A=""
 INF_LOG=$(mktemp /tmp/ls_inf_XXXX.log)
-trap 'rm -f "$TMP_IN" "$TMP_OUT" "$INF_LOG"' EXIT
+trap 'rm -f "$TMP_IN" "$TMP_OUT" "$TMP_A" "$INF_LOG"' EXIT
+
+# LatentSync çıktıyı ses uzunluğunda keser: 7 sn konuşma + 10 sn video -> video 7 sn'de bitiyor,
+# ses gömme adımı ise Wan'ın konuşan ağzını sessiz kısımda oynatmaya devam ettiriyordu.
+# Sesi video süresine sessizlikle uzat: konuşma bitince ağız kapanır, video kısalmaz.
+VID_DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$V" 2>/dev/null || echo 0)
+AUD_DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$A" 2>/dev/null || echo 0)
+if awk -v v="$VID_DUR" -v a="$AUD_DUR" 'BEGIN { exit !(v > 0 && a > 0 && a < v - 0.05) }'; then
+    TMP_A=$(mktemp /tmp/ls_a_XXXX.wav)
+    if ffmpeg -y -loglevel error -i "$A" -af "apad=whole_dur=$VID_DUR" -ar 16000 -ac 1 "$TMP_A"; then
+        echo "[lipsync] Ses ${AUD_DUR} sn -> video süresi ${VID_DUR} sn'ye sessizlikle uzatıldı"
+        A="$TMP_A"
+    fi
+fi
 
 if [ "$ORIG_H" -gt 720 ] 2>/dev/null; then
     USE_PRESCALE=true
