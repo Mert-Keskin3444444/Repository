@@ -11,8 +11,22 @@ Olay biçimi (mert_engine.prompt.parser.sfx_olaylari):
   pencere : [bas, son] sn, "an" olayının görsel karşılığının geçtiği sahne. Ses, bu aralıktaki
             en güçlü parlama karesine (ör. şimşeğin indiği an) hizalanır.
 
-Seviyeler: arka plan efektleri anlatıcının ~14 dB (hafifse ~20 dB) altında tutulur, anlatıcıyı
-bastırmaz. Çıktı 48 kHz AAC 192k; görüntü yeniden kodlanmaz.
+Motor: MMAudio (videodan ses, kurulu ise) varsayılan; görüntüyü kare kare görerek ortam sesini
+ve olayları (şimşek, adım, kapı) kendi anında üretir. MMAudio yoksa ya da hata verirse AudioLDM2
+ile olay olay üretim + parlama karesine hizalama (eski yol).
+
+Motor katmanı modülerdir (MOTORLAR kaydı, her motorun lisansıyla):
+  MERT_SFX_MOTOR : sıralı virgüllü liste, ilk çalışan kullanılır (varsayılan "mmaudio,audioldm2").
+                   Ör. "audioldm2" yalnızca eski yolu zorlar; "yok" efekti tamamen kapatır.
+  MERT_SFX_TICARI: 1 ise ticari kullanıma uygun olmayan motorlar atlanır. Şu anki iki motorun da
+                   ağırlıkları ticari değil (CC-BY-NC); uygun motor kalmazsa betik net bir mesajla
+                   çıkar ve sunucu videoyu efektsiz teslim eder. Ticari motor eklemek: MOTORLAR'a
+                   kayıt + karistir() içinde üretim dalı.
+
+Seviyeler (dinamik miks / ducking): arka plan konuşma yokken anlatıcının ~6 dB (hafifse ~12 dB)
+altında; anlatıcı konuşurken 10 dB daha kısılır (30 ms atak, 150 ms tutma, 400 ms bırakma), konuşma
+bitince eski seviyesine döner. Tek seferlik olaylar ("an") kısılmaz. Çıktı 48 kHz AAC 192k;
+görüntü yeniden kodlanmaz.
 """
 import argparse
 import json
@@ -24,6 +38,40 @@ import numpy as np
 
 SR = 48000
 MODEL = os.environ.get("MERT_SFX_MODEL", "cvssp/audioldm2")
+# MMAudio torch>=2.5.1 istiyor (sunucu venv'i 2.4.1): ayrı venv'de, alt süreçle çalışır.
+MMAUDIO_PY = os.environ.get("MERT_MMAUDIO_PY", "/workspace/envs/mmaudio/bin/python")
+MMAUDIO_BETIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mmaudio_v2a.py")
+MMAUDIO_NEGATIF = "speech, voice, talking, narration, singing, music, low quality, distorted"
+
+# Ses motoru kaydı. Lisans ağırlıklar içindir (kod lisansı ayrı); ticari=False olanlar
+# MERT_SFX_TICARI=1 iken kullanılmaz.
+MOTORLAR = {
+    "mmaudio": {"tur": "videodan ses", "lisans": "CC-BY-NC-4.0", "ticari": False},
+    "audioldm2": {"tur": "metinden ses", "lisans": "CC-BY-NC-SA-4.0", "ticari": False},
+}
+VARSAYILAN_MOTOR = "mmaudio,audioldm2"
+
+
+def motor_sirasi():
+    """MERT_SFX_MOTOR'dan denenecek motorlar (sırayla); bilinmeyenler ve ticari modda ticari
+    olmayanlar uyarıyla atlanır. "yok"/"none"/"" -> boş liste (efekt kapalı)."""
+    ham = os.environ.get("MERT_SFX_MOTOR", VARSAYILAN_MOTOR)
+    ticari = os.environ.get("MERT_SFX_TICARI", "").strip().lower() in ("1", "true", "evet", "yes")
+    sira = []
+    for ad in (a.strip().lower() for a in ham.split(",")):
+        if not ad or ad in ("yok", "none") or ad in sira:
+            continue
+        if ad not in MOTORLAR:
+            print(f"[sfx] bilinmeyen ses motoru '{ad}' atlandı (bilinenler: {', '.join(MOTORLAR)})")
+        elif ticari and not MOTORLAR[ad]["ticari"]:
+            print(f"[sfx] {ad} ticari modda atlandı (ağırlık lisansı {MOTORLAR[ad]['lisans']})")
+        else:
+            sira.append(ad)
+    return sira
+
+# Ducking: arka plan konuşma altında bu kadar kısılır; konuşmasız taban seviyeleri (anlatıcı RMS'ine göre)
+DUCK_DB = -10.0
+TABAN_DB = {False: -6.0, True: -12.0}   # hafif değil / hafif
 
 # Kanonik ad -> AudioLDM2 tarifi (mert_engine.audio.sfx.SFX_CATALOG varsa o kullanılır)
 _TARIF = {
@@ -241,16 +289,132 @@ def vurus_bul(x, on_pay=0.08):
     return max(0, vurus - int(on_pay * SR)), vurus
 
 
-def karistir(video, olaylar, out, uretici=None):
+def konusma_zarfi(ses, cerceve=0.02, esik_db=-20.0):
+    """Anlatıcının konuştuğu çerçeveler (bool, `cerceve` sn'lik). Eşik konuşmanın yüksek
+    kısmına göre (%95'lik çerçeve RMS'inin `esik_db` altı): sessizlikteki gürültü konuşma sayılmaz."""
+    adim = max(1, int(cerceve * SR))
+    m = len(ses) // adim
+    if m == 0:
+        return np.zeros(0, bool), adim
+    c = np.sqrt(np.mean(np.square(ses[:m * adim].reshape(m, adim)), axis=1) + 1e-12)
+    yuksek = float(np.percentile(c, 95))
+    if yuksek < 1e-3:
+        return np.zeros(m, bool), adim
+    return c > yuksek * 10 ** (esik_db / 20), adim
+
+
+def ducking_kazanci(ses, n, azalt_db=DUCK_DB, atak=0.03, tutma=0.15, birakma=0.4):
+    """Arka plan için örnek başına kazanç: konuşma varken 10^(azalt_db/20), yokken 1.
+    Kelime aralarında pompalamasın diye konuşma `tutma` sn uzatılır; iniş `atak`, dönüş
+    `birakma` sn'lik tek kutuplu yumuşatmayla. (ffmpeg sidechaincompress yerine: kısma miktarı
+    seviyeden bağımsız tam azalt_db olur ve test edilebilir.)"""
+    aktif, adim = konusma_zarfi(ses)
+    kazanc = np.ones(n, np.float32)
+    if not aktif.any():
+        return kazanc
+    cer = adim / SR
+    uzat = int(round(tutma / cer))
+    if uzat:
+        aktif = np.convolve(aktif.astype(np.float32), np.ones(2 * uzat + 1), mode="same") > 0
+    hedef = np.where(aktif, 10 ** (azalt_db / 20), 1.0)
+    a_in, a_out = np.exp(-cer / atak), np.exp(-cer / birakma)
+    g = np.empty_like(hedef)
+    son = 1.0
+    for i, h in enumerate(hedef):
+        a = a_in if h < son else a_out
+        son = a * son + (1 - a) * h
+        g[i] = son
+    t_cer = (np.arange(len(g)) + 0.5) * cer
+    kazanc[:] = np.interp(np.arange(n) / SR, t_cer, g).astype(np.float32)
+    return kazanc
+
+
+def arka_plan_hedefi(ses, konusma_var, hafif):
+    """Konuşmasız anlardaki arka plan RMS hedefi (anlatıcının konuştuğu kısmın RMS'ine göre)."""
+    if not konusma_var:
+        return 0.1 * 10 ** (TABAN_DB[hafif] / 20)
+    aktif, adim = konusma_zarfi(ses)
+    parca = ses[:len(aktif) * adim].reshape(len(aktif), adim)[aktif] if aktif.any() else ses
+    return rms(parca) * 10 ** (TABAN_DB[hafif] / 20)
+
+
+def mmaudio_hazir():
+    return ("mmaudio" in motor_sirasi()
+            and os.path.exists(MMAUDIO_PY) and os.path.exists(MMAUDIO_BETIK))
+
+
+def mmaudio_tarifi(olaylar):
+    """Olaylardan MMAudio metin koşulu: görüntü zamanlamayı verir, metin hangi seslerin
+    beklendiğini söyler ("thunder clap, wind ...")."""
+    parcalar = []
+    for o in olaylar:
+        t = _AN_TARIF.get(o["sfx"]) if o.get("mod") == "an" else _TARIF.get(o["sfx"])
+        t = t or o["sfx"].replace("_", " ")
+        if o.get("hafif") and o.get("mod") != "an":
+            t = f"soft distant {t}"
+        if t not in parcalar:
+            parcalar.append(t)
+    return ", ".join(parcalar) + ", realistic natural ambience"
+
+
+def mmaudio_uret(video, olaylar, sure, calistir=subprocess.run, tohum=42):
+    """MMAudio ile videodan ses yatağı (48 kHz mono float32, n örnek); olmazsa None."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        cikti = os.path.join(d, "yatak.f32")
+        try:
+            r = calistir([MMAUDIO_PY, MMAUDIO_BETIK, "--video", video, "--prompt", mmaudio_tarifi(olaylar),
+                          "--negative", MMAUDIO_NEGATIF, "--sure", f"{sure:.3f}", "--tohum", str(tohum),
+                          "--out", cikti], capture_output=True, text=True, timeout=600)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            print(f"[sfx] MMAudio çalıştırılamadı ({exc}); sıradaki motora geçiliyor")
+            return None
+        if r.returncode != 0 or not os.path.exists(cikti):
+            print(f"[sfx] MMAudio hata (çıkış {r.returncode}): {(r.stderr or '')[-300:]}; sıradaki motora geçiliyor")
+            return None
+        x = np.fromfile(cikti, dtype=np.float32)
+    n = int(round(sure * SR))
+    if len(x) < n * 0.9 or not np.isfinite(x).all() or rms(x) < 1e-5:
+        print(f"[sfx] MMAudio çıktısı geçersiz ({len(x)} örnek); sıradaki motora geçiliyor")
+        return None
+    out = np.zeros(n, np.float32)
+    out[:min(n, len(x))] = x[:n]
+    return out
+
+
+def karistir(video, olaylar, out, uretici=None, mmaudio=None):
     sure = ffprobe_sure(video)
     if sure <= 0:
         raise SystemExit("[x] video süresi okunamadı")
     n = int(round(sure * SR))
     ses = video_sesi(video, sure)
     konusma_var = rms(ses) > 1e-3
-    efekt = np.zeros(n, np.float32)
-    uretici = uretici or Uretici()
-    for k, o in enumerate(olaylar):
+    efekt = np.zeros(n, np.float32)     # tek seferlik olaylar (kısılmaz)
+    yatak = np.zeros(n, np.float32)     # arka plan (konuşma altında kısılır)
+    # mmaudio: None -> kuruluysa kullan; False -> kullanma; çağrılabilir -> (video, olaylar, sure) -> dizi|None
+    if mmaudio is None:
+        mmaudio = mmaudio_uret if (uretici is None and mmaudio_hazir()) else False
+    v2a = mmaudio(video, olaylar, sure) if mmaudio else None
+    if v2a is not None:
+        hafif = all(o.get("hafif") for o in olaylar if o.get("mod", "ortam") == "ortam") and \
+            any(o.get("mod", "ortam") == "ortam" for o in olaylar)
+        # tepe/RMS oranını koru: gök gürültüsü vuruşu ortamdan baskın kalsın, RMS hedefe çekilir
+        yatak = v2a * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(v2a) or 1.0))
+        rampa = min(n // 4, int(0.05 * SR))
+        yatak[:rampa] *= np.linspace(0, 1, rampa, dtype=np.float32)
+        yatak[-rampa:] *= np.linspace(1, 0, rampa, dtype=np.float32)
+        print(f"[sfx] MMAudio (videodan ses, {sure:.2f} sn): {mmaudio_tarifi(olaylar)}")
+        olaylar_audioldm = []
+    else:
+        olaylar_audioldm = olaylar
+        # enjekte üretici (testler) her zaman kullanılır; yoksa AudioLDM2 sırada olmalı
+        if olaylar and uretici is None and "audioldm2" not in motor_sirasi():
+            raise SystemExit("[x] kullanılabilir ses motoru yok (MERT_SFX_MOTOR="
+                             f"{os.environ.get('MERT_SFX_MOTOR', VARSAYILAN_MOTOR)!r}, MERT_SFX_TICARI="
+                             f"{os.environ.get('MERT_SFX_TICARI', '0')!r}); efekt eklenmedi")
+    if olaylar_audioldm:
+        uretici = uretici or Uretici()
+    for k, o in enumerate(olaylar_audioldm):
         sfx, mod, hafif = o["sfx"], o.get("mod", "ortam"), bool(o.get("hafif"))
         metin = tarif(sfx, mod, hafif)
         if mod == "an":
@@ -281,14 +445,13 @@ def karistir(video, olaylar, out, uretici=None):
             print(f"[sfx] {sfx} (an) {an:.2f} sn ({kaynak}): {metin}")
         else:
             x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k, _BANT.get(sfx)), n)
-            hedef = (rms(ses) if konusma_var else 0.1) * 10 ** ((-20 if hafif else -14) / 20)
-            x = x * (hedef / rms(x))
+            x = x * (arka_plan_hedefi(ses, konusma_var, hafif) / rms(x))
             rampa = min(n // 4, SR // 2)
             x[:rampa] *= np.linspace(0, 1, rampa, dtype=np.float32)
             x[-rampa:] *= np.linspace(1, 0, rampa, dtype=np.float32)
-            efekt += x
+            yatak += x
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
-    mix = ses + efekt
+    mix = ses + efekt + yatak * ducking_kazanci(ses, n)
     # AAC kodlaması örnek tepesini aşar (true peak): QC -1 dBTP sınırı için -2 dBFS'de tut
     tavan = 10 ** (-2 / 20)
     tepe = float(np.max(np.abs(mix)))
@@ -303,7 +466,8 @@ def karistir(video, olaylar, out, uretici=None):
     r.stderr = r.stderr.decode(errors="replace")
     if r.returncode != 0:
         raise SystemExit(f"[x] ffmpeg: {r.stderr[-300:]}")
-    print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {sure:.2f} sn)")
+    motor = "MMAudio" if v2a is not None else "AudioLDM2"
+    print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {motor}, ducking {DUCK_DB:.0f} dB, {sure:.2f} sn)")
 
 
 def main():

@@ -143,7 +143,7 @@ mkdir -p /workspace/video/promptlar /workspace/video/runpod
 # Bunlar da hiç indirilmiyordu: A40'ta 6 Ara'da hd60/lipsync/tts/rife_interp 28-30.11 kopyalarıydı,
 # renk_duzenle.py hiç yoktu; bu dosyalara merge edilen düzeltmeler prod'a ulaşmıyordu.
 YARDIMCI=""
-for B in hd60.py renk_duzenle.py rife_interp.py tts.py tts_duygu.py lipsync.sh yuz_kontrol.py sfx_miks.py; do
+for B in hd60.py renk_duzenle.py rife_interp.py tts.py tts_duygu.py lipsync.sh yuz_kontrol.py sfx_miks.py mmaudio_v2a.py; do
     YARDIMCI="$YARDIMCI video/runpod/$B"
 done
 # shellcheck disable=SC2086  # YARDIMCI bilinçli olarak kelimelere bölünüyor (boşluksuz yollar)

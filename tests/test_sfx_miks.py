@@ -181,3 +181,156 @@ def test_ortam_sesi_ust_bant_suzulur(sm):
     S = np.abs(np.fft.rfft(y)) ** 2
     f = np.fft.rfftfreq(len(y), 1 / 48000)
     assert S[f > 5000].sum() / S.sum() < 0.01
+
+
+# ---------------------------------------------------------------- ducking + MMAudio (V2 Sprint 1, Görev B)
+def _konusma(sure=6.0, bas=1.0, son=3.0):
+    """bas-son arası 'konuşma' (0.3 genlik sinüs), diğer yerler sessiz."""
+    t = np.arange(int(sure * 48000)) / 48000
+    x = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+    x[(t < bas) | (t >= son)] = 0
+    return x
+
+
+def test_ducking_konusmada_10db_kisar_sessizlikte_doner(sm):
+    ses = _konusma()
+    g = sm.ducking_kazanci(ses, len(ses))
+    db = lambda a, b: 20 * np.log10(np.mean(g[int(a * 48000):int(b * 48000)]))
+    assert abs(db(1.5, 2.5) - (-10.0)) < 0.3          # konuşma ortası: tam -10 dB
+    assert db(0.0, 0.6) > -0.2                         # konuşmadan önce kısılmaz
+    assert db(4.5, 6.0) > -0.2                         # bittikten sonra eski seviyeye döner
+    # iniş hızlı (atak), dönüş yumuşak (bırakma): konuşma bitince ilk 0.1 sn hâlâ kısık
+    assert db(3.0 + 0.15, 3.25) < -6.0
+    assert np.all(np.diff(g[int(3.2 * 48000):int(4.5 * 48000)]) >= -1e-6)   # dönüşte pompalama yok
+
+
+def test_ducking_kelime_araliginda_pompalamaz(sm):
+    ses = _konusma(sure=5.0, bas=1.0, son=4.0)
+    ses[int(2.0 * 48000):int(2.12 * 48000)] = 0      # 120 ms kelime arası
+    g = sm.ducking_kazanci(ses, len(ses))
+    assert 20 * np.log10(g[int(2.06 * 48000)]) < -9.0
+
+
+def test_konusma_yoksa_kazanc_bir(sm):
+    g = sm.ducking_kazanci(np.zeros(48000, np.float32), 48000)
+    assert np.all(g == 1.0)
+
+
+def _konusmali_video(yol, sure=6.0):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s=64x64:d={sure}:r=16",
+                    "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "pipe:0", "-shortest",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(yol)],
+                   input=_konusma(sure).tobytes(), check=True)
+
+
+def _cikti_sesi(yol):
+    return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(yol), "-ac", "1", "-ar", "48000",
+                                         "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+
+
+def test_mmaudio_yatagi_kullanilir_ve_konusma_altinda_kisilir(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _konusmali_video(v)
+    gurultu = np.random.default_rng(1).normal(0, 0.05, 48000 * 6).astype(np.float32)
+    cagri = []
+
+    def sahte_v2a(video, olaylar, sure):
+        cagri.append((video, [o["sfx"] for o in olaylar], round(sure, 1)))
+        return gurultu[:int(round(sure * 48000))]
+
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}, {"sfx": "thunder", "mod": "an", "pencere": [2, 6]}],
+                str(out), mmaudio=sahte_v2a)
+    assert cagri == [(str(v), ["wind", "thunder"], 6.0)]
+    ses = _cikti_sesi(out)
+    sl = lambda a, b: slice(int(a * 48000), int(b * 48000))
+    k = _konusma()[sl(1.5, 2.5)]
+    c = float(np.dot(ses[sl(1.5, 2.5)], k) / np.dot(k, k))     # karışım tavanı ölçeği (gürültü ilintisiz)
+    alt = ses[sl(1.5, 2.5)] - c * k                            # konuşma altındaki yatak
+    bos = ses[sl(4.5, 5.5)]                                    # konuşmasız yatak
+    db = 20 * np.log10(np.sqrt(np.mean(alt ** 2)) / np.sqrt(np.mean(bos ** 2)))
+    assert -11.5 < db < -8.5, db
+
+
+def test_mmaudio_yoksa_audioldm2ye_duser(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _flasli_video(v, 2.5)
+    u = SahteUretici()
+    sm.karistir(str(v), [{"sfx": "thunder", "mod": "an", "pencere": [1.0, 4.0]}], str(out), u,
+                mmaudio=lambda *a: None)
+    assert any("single loud thunder" in c for c in u.cagri)
+
+
+def test_mmaudio_uret_alt_surec_hatasinda_none(sm):
+    def calistir(*a, **k):
+        return subprocess.CompletedProcess(a[0], 1, "", "CUDA OOM")
+    assert sm.mmaudio_uret("v.mp4", [{"sfx": "wind", "mod": "ortam"}], 5.0, calistir=calistir) is None
+
+
+def test_mmaudio_uret_ciktiyi_okur(sm):
+    def calistir(argv, **k):
+        out = argv[argv.index("--out") + 1]
+        assert "--negative" in argv and "speech" in argv[argv.index("--negative") + 1]
+        assert "thunder clap" in argv[argv.index("--prompt") + 1]
+        np.full(48000 * 5, 0.1, np.float32).tofile(out)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    x = sm.mmaudio_uret("v.mp4", [{"sfx": "thunder", "mod": "an"}], 5.0, calistir=calistir)
+    assert x is not None and len(x) == 48000 * 5
+
+
+def test_motor_sirasi_varsayilan_ve_liste(sm, monkeypatch):
+    monkeypatch.delenv("MERT_SFX_MOTOR", raising=False)
+    monkeypatch.delenv("MERT_SFX_TICARI", raising=False)
+    assert sm.motor_sirasi() == ["mmaudio", "audioldm2"]
+    monkeypatch.setenv("MERT_SFX_MOTOR", " AudioLDM2 , bilinmeyen, audioldm2")
+    assert sm.motor_sirasi() == ["audioldm2"]
+    monkeypatch.setenv("MERT_SFX_MOTOR", "yok")
+    assert sm.motor_sirasi() == []
+
+
+def test_motor_kaydinda_lisans_var(sm):
+    for ad, k in sm.MOTORLAR.items():
+        assert k["lisans"] and isinstance(k["ticari"], bool), ad
+    # bugünkü iki motorun ağırlıkları ticari değil (CC-BY-NC)
+    assert not sm.MOTORLAR["mmaudio"]["ticari"] and not sm.MOTORLAR["audioldm2"]["ticari"]
+
+
+def test_ticari_modda_ticari_olmayan_motor_atlanir(sm, monkeypatch, tmp_path):
+    monkeypatch.setenv("MERT_SFX_MOTOR", "mmaudio,audioldm2")
+    monkeypatch.setenv("MERT_SFX_TICARI", "1")
+    assert sm.motor_sirasi() == []
+    assert not sm.mmaudio_hazir()
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _flasli_video(v, 2.5)
+    with pytest.raises(SystemExit, match="kullanılabilir ses motoru yok"):
+        sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}], str(out))
+    assert not out.exists()
+
+
+def test_yalniz_audioldm2_secilince_mmaudio_kullanilmaz(sm, monkeypatch):
+    monkeypatch.setenv("MERT_SFX_MOTOR", "audioldm2")
+    monkeypatch.delenv("MERT_SFX_TICARI", raising=False)
+    monkeypatch.setattr(sm, "MMAUDIO_PY", __file__)       # kurulu gibi görünse bile
+    assert not sm.mmaudio_hazir()
+
+
+@pytest.fixture(scope="module")
+def v2a():
+    spec = importlib.util.spec_from_file_location("mmaudio_v2a", RUNPOD / "mmaudio_v2a.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_mmaudio_parcalara_bolme(v2a):
+    assert v2a.parcalara_bol(5.06) == [(0.0, 5.06)]
+    assert v2a.parcalara_bol(8.4) == [(0.0, 8.4)]
+    p = v2a.parcalara_bol(20.0)
+    assert p[0] == (0.0, 8.0) and p[-1][0] + p[-1][1] == pytest.approx(20.0)
+    assert all(u <= 8.0 for _, u in p)
+    assert all(p[i + 1][0] < p[i][0] + p[i][1] for i in range(len(p) - 1))   # örtüşür
+
+
+def test_mmaudio_birlestirme_sabit_seviye(v2a):
+    p = v2a.parcalara_bol(15.0)
+    y = v2a.birlestir([(b, np.full(int(u * 48000), 0.2, np.float32)) for b, u in p], 15.0)
+    assert len(y) == 15 * 48000 and np.allclose(y, 0.2, atol=1e-4)    # geçişte çukur/tümsek yok
