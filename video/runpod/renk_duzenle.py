@@ -13,6 +13,8 @@ Neden:
     2. Tokluk artırma      — canlı, doygun renkler (Seedance'ın ayırt edici özelliği)
     3. Keskinleştirme      — unsharp mask, doku ve kenar netliği
     4. Hafif sıcaklık      — altın saat tonu (isteğe bağlı)
+    5. 35mm film greni     — --gren N (0 = kapalı, varsayılan). Yalnız parlaklıkta, her karede
+                             değişen (zamansal) ince gren; renk kanallarına gürültü eklemez.
 """
 import argparse
 import os
@@ -62,16 +64,39 @@ PROFILLER = {
 VARSAYILAN_PROFIL = "orta"
 
 
-def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int) -> None:
+GREN_MAKS = 20
+TABAN, OMUZ = (0.05, 0.048), (0.95, 0.955)  # yumuşak taban/omuz: uçlara yakın tonlar kırpılmaz
+
+
+def egri_kontrast(egri: str, kontrast: float) -> str:
+    """Profilin S-eğrisine kontrastı katar: ara noktalar orta griden kontrast kadar gerilir,
+    0/0 ve 1/1 uçları ile taban/omuz noktaları sabit kalır (siyah/beyaz kırpılmaz)."""
+    noktalar = [(0.0, 0.0), TABAN, OMUZ, (1.0, 1.0)]
+    for p in egri.split():
+        x, y = (float(v) for v in p.split("/"))
+        if TABAN[0] < x < OMUZ[0]:
+            noktalar.append((x, min(max(0.5 + (y - 0.5) * kontrast, TABAN[1]), OMUZ[1])))
+    return " ".join(f"{x:g}/{y:.3f}" for x, y in sorted(noktalar))
+
+
+def gren_filtresi(gren: int):
+    """35mm benzeri film greni: yalnız luma (c0), zamansal (t) + düzgün dağılımlı (u) gürültü.
+    gren 0 ise None. 4-8 arası ince/doğal, 10+ belirgin."""
+    if not gren:
+        return None
+    if not 0 < gren <= GREN_MAKS:
+        raise ValueError(f"gren 1-{GREN_MAKS} arası olmalı: {gren}")
+    return f"noise=c0s={int(gren)}:c0f=t+u"
+
+
+def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int, gren: int = 0) -> None:
     """FFmpeg filtreleriyle sinematik renk gradyanı uygular."""
 
-    eq_filter = (
-        f"eq=contrast={profil['kontrast']:.3f}:saturation={profil['tokluk']:.3f}"
-    )
-
-    # Özel S-eğrisi (tüm kanallar için ortak master eğrisi)
-    egri = profil["egri"]
-    curves_filter = f"curves=master='{egri}'"
+    # Kontrast eq ile DEĞİL eğriyle: eq=contrast orta griden doğrusal gerdiği için gölgeleri kırpıyordu
+    # (gerçek videoda tam siyah piksel %0.24 -> "orta" %7, "güçlü" %8). Eğride uçlar sabit, kontrast
+    # orta tonlara uygulanıyor; taban/omuz noktaları gölge ve parlak ayrıntıyı koruyor.
+    eq_filter = f"eq=saturation={profil['tokluk']:.3f}"
+    curves_filter = f"curves=master='{egri_kontrast(profil['egri'], profil['kontrast'])}'"
 
     # Unsharp mask: luma (Y) kanalını keskinleştirir, kroma amount=0 (değişmez)
     # chroma_msize_x/y minimum 3 olmalı; amount=0 ile etki sıfırdır
@@ -101,6 +126,11 @@ def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int) -> None:
         )
         filtreler.append(cb_filter)
 
+    # Gren en sonda: keskinleştirme greni büyütmesin, renk dengesi greni boyamasın
+    g = gren_filtresi(gren)
+    if g:
+        filtreler.append(g)
+
     vf = ",".join(filtreler)
 
     cmd = [
@@ -118,7 +148,7 @@ def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int) -> None:
         raise RuntimeError(f"ffmpeg renk düzeltme hatası:\n{result.stderr}")
 
 
-def duzenle(src: str, dst: str = None, guc: str = VARSAYILAN_PROFIL, crf: int = 16) -> str:
+def duzenle(src: str, dst: str = None, guc: str = VARSAYILAN_PROFIL, crf: int = 16, gren: int = 0) -> str:
     """
     Sinematik renk düzeltmesi uygular ve çıktı yolunu döndürür.
 
@@ -134,8 +164,8 @@ def duzenle(src: str, dst: str = None, guc: str = VARSAYILAN_PROFIL, crf: int = 
 
     profil = PROFILLER.get(guc, PROFILLER[VARSAYILAN_PROFIL])
     t0 = time.time()
-    _ffmpeg_renk(src, dst, profil, crf)
-    print(f"[✓] Renk düzeltme ({guc}): {dst}  ({time.time()-t0:.0f} sn)")
+    _ffmpeg_renk(src, dst, profil, crf, gren)
+    print(f"[✓] Renk düzeltme ({guc}{f', gren {gren}' if gren else ''}): {dst}  ({time.time()-t0:.0f} sn)")
     return dst
 
 
@@ -152,12 +182,14 @@ def main():
         help=f"Düzeltme gücü / profil (varsayılan: {VARSAYILAN_PROFIL}; özel: seedance=teal-orange)",
     )
     p.add_argument("--crf", type=int, default=16, help="x264 CRF (16=kaliteli, 23=küçük)")
+    p.add_argument("--gren", type=int, default=0,
+                   help=f"35mm film greni gücü (0 = kapalı, varsayılan; 4-8 ince, en fazla {GREN_MAKS})")
     a = p.parse_args()
 
     if not os.path.exists(a.video):
         sys.exit(f"[x] Dosya bulunamadı: {a.video}")
 
-    duzenle(a.video, a.out, a.guc, a.crf)
+    duzenle(a.video, a.out, a.guc, a.crf, a.gren)
 
 
 if __name__ == "__main__":

@@ -80,5 +80,5 @@ WAN_NEGATIVE = (
 )
 
 MAX_UPLOAD_BYTES   = 500 * 1024 * 1024
-_VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p"}
+_VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p", "4k"}
 _QUEUE_MAX         = 8

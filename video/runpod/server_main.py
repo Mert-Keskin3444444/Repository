@@ -306,7 +306,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
             job["warning"] = _ku
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
 
-        if req.resolution == "720p":
+        if req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
             width, height = 1280, 720
         elif req.resolution in ("480p", "1080p"):
             width, height = 832, 480
@@ -405,8 +405,8 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
             workers._concat_and_postprocess_worker,
             clip_60_paths, intermediates, path, actual_dur, ts, uid, req.resolution,
         )
-        if req.resolution == "1080p":
-            job["stage"]    = "1080p buyutuluyor"
+        if req.resolution in workers.BUYUTME_HEDEFI:
+            job["stage"]    = f"{req.resolution} buyutuluyor"
             job["progress"] = 76
             async with state._GPU_LOCK:
                 # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
@@ -414,7 +414,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
-                    path = await workers._in_thread(workers._hd60_worker, path)
+                    path = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_gpu_reload_worker)
@@ -845,7 +845,7 @@ async def generate(req: GenerateRequest):
 
     audio_path_pre = None
     try:
-        if req.resolution == "720p":
+        if req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
             width, height = 1280, 720
         elif req.resolution in ("480p", "1080p"):
             width, height = 832, 480
@@ -942,14 +942,14 @@ async def generate(req: GenerateRequest):
                 workers._concat_and_postprocess_worker,
                 clip_60_paths, intermediates, path, actual_dur, ts, uid, req.resolution,
             )
-            if req.resolution == "1080p":
+            if req.resolution in workers.BUYUTME_HEDEFI:
                 async with state._GPU_LOCK:
                     # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
                     pipe_was_loaded = state.PIPE is not None
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        path = await workers._in_thread(workers._hd60_worker, path)
+                        path = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_gpu_reload_worker)

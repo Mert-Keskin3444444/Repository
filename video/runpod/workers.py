@@ -500,18 +500,24 @@ def _concat_and_postprocess_worker(
     return path
 
 
-def _hd60_worker(path: str) -> str:
-    """1080p 60fps büyütme (Real-ESRGAN + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı."""
-    hd60_out = path.replace(".mp4", "_1080p60.mp4")
-    print(f"[generate] 1080p pipeline basliyor: {path} -> {hd60_out}")
+# Büyütme hedefleri: çözünürlük -> (hd60.py --hedef, --fps). 4K sinema standardı 24 fps.
+BUYUTME_HEDEFI = {"1080p": ("1080p", 60), "4k": ("4k", 24)}
+
+
+def _hd60_worker(path: str, resolution: str = "1080p") -> str:
+    """1080p/60 ya da 4K/24 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı."""
+    hedef, fps = BUYUTME_HEDEFI[resolution]
+    hd60_out = path.replace(".mp4", f"_{hedef}{fps}.mp4")
+    print(f"[generate] {hedef}/{fps} pipeline basliyor: {path} -> {hd60_out}")
     try:
         subprocess.run(
-            [sys.executable, config.HD60_PY, "--video", path, "--out", hd60_out],
+            [sys.executable, config.HD60_PY, "--video", path, "--out", hd60_out,
+             "--hedef", hedef, "--fps", str(fps)],
             check=True, capture_output=True
         )
     except subprocess.CalledProcessError as e:
         stderr = (e.stderr or b"").decode(errors="replace")[-500:]
-        raise RuntimeError(f"1080p upscale hatasi: {stderr}")
+        raise RuntimeError(f"{hedef} upscale hatasi: {stderr}")
     try:
         os.remove(path)
     except FileNotFoundError:
