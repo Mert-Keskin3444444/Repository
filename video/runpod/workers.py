@@ -36,9 +36,12 @@ import state
 # Async yardimci
 # ---------------------------------------------------------------------------
 
-async def _in_thread(func, *args):
+async def _in_thread(func, *args, **kwargs):
     """Senkron fonksiyonu thread pool'da çalıştırır; event loop serbest kalır."""
     loop = asyncio.get_running_loop()
+    if kwargs:
+        import functools
+        func = functools.partial(func, **kwargs)
     return await loop.run_in_executor(None, func, *args)
 
 
@@ -585,9 +588,25 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
 
 def _tts_worker(
     text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
-    tts_script: str, tts_py: str = None, ref_path: str = None,
+    tts_script: str, tts_py: str = None, ref_path: str = None, stil: str = None,
 ):
-    """TTS subprocess. Thread'de çalışır. tts_py: Chatterbox venv python yolu."""
+    """TTS subprocess. Thread'de çalışır.
+
+    Önce VoxCPM2 (48 kHz, referans sesi klonlar, stil = duygu tarifi); kurulu değilse ya da
+    başarısız olursa Chatterbox (exaggeration/cfg) yedeği.
+    """
+    if config.TTS_MOTOR == "voxcpm2" and os.path.exists(config.VOXCPM_PYTHON):
+        cmd = [config.VOXCPM_PYTHON, tts_script, "--text", text, "--out", out_path,
+               "--lang", lang, "--motor", "voxcpm2"]
+        if ref_path and os.path.exists(ref_path):
+            cmd += ["--ses", ref_path]
+        if stil:
+            cmd += ["--stil", stil]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+            print("[tts] VoxCPM2 (48 kHz)" + (f" ref={os.path.basename(ref_path)}" if ref_path else ""))
+            return r
+        print(f"[tts] VoxCPM2 başarısız, Chatterbox'a düşülüyor: {(r.stderr or '')[-200:]}")
     exe = tts_py if (tts_py and os.path.exists(tts_py)) else (
         config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
     )

@@ -176,6 +176,7 @@ async def _run_tts_lipsync_pipeline(
                 req_speech, audio_path, req_lang,
                 emo["exaggeration"], emo["cfg"],
                 tts_script, tts_py, ref_path,
+                stil=config.EMOTION_STIL.get(emo_key),
             )
         if tts_result.returncode != 0:
             try:
@@ -354,6 +355,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                     req.speech, audio_path_pre, req.lang,
                     emo["exaggeration"], emo["cfg"],
                     tts_script, tts_py, ref_path,
+                    stil=config.EMOTION_STIL.get(emo_key),
                 )
             if tts_pre.returncode != 0:
                 try:
@@ -891,6 +893,7 @@ async def generate(req: GenerateRequest):
                     req.speech, audio_path_pre, req.lang,
                     emo["exaggeration"], emo["cfg"],
                     tts_script, tts_py, ref_path,
+                    stil=config.EMOTION_STIL.get(emo_key),
                 )
             if tts_pre.returncode != 0:
                 try:
