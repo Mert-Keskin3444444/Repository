@@ -79,3 +79,56 @@ def test_dis_mekanda_ek_yasak_yok(sm):
     dis = [{"sfx": "wind", "mod": "ortam", "mekan": "dis"}]
     assert sm.mmaudio_negatifi(dis) == sm.MMAUDIO_NEGATIF
     assert "natural ambience" not in sm.mmaudio_tarifi(dis)
+
+
+def test_sahne_kilidi_kar_ve_deniz(sm):
+    kar = sm.mmaudio_negatifi([{"sfx": "snow_wind", "mod": "ortam"}])
+    for w in ("fire crackling", "metallic clanking", "jingling bells"):
+        assert w in kar
+    deniz = sm.mmaudio_negatifi([{"sfx": "ocean_waves", "mod": "ortam"}])
+    for w in ("forest birds", "insects", "crickets"):
+        assert w in deniz
+    # deniz + orman birlikte istenmişse birbirini yasaklamaz
+    ikisi = sm.mmaudio_negatifi([{"sfx": "ocean_waves", "mod": "ortam"}, {"sfx": "forest_ambience", "mod": "ortam"}])
+    assert "ocean waves" not in ikisi.split(", ")
+
+
+def test_prompt_ses_yasagi_negatife_girer(sm):
+    neg = sm.mmaudio_negatifi([{"sfx": "wind", "mod": "ortam", "yasak": ["music", "dog barking"]}])
+    assert "dog barking" in neg
+
+
+def test_mmaudio_dusunce_kirmizi_uyari(sm, tmp_path, capsys):
+    import subprocess as sp
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg yok")
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=2:r=16",
+            "-f", "lavfi", "-i", "sine=f=300:d=2", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", str(v)], check=True)
+
+    class Sahte:
+        def uret(self, metin, saniye, tohum, bant=None):
+            import numpy as np
+            return np.random.default_rng(0).normal(0, 0.1, int(48000 * min(saniye, 10))).astype("float32")
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}], str(out), Sahte(), mmaudio=lambda *a: None)
+    cikti = capsys.readouterr().out
+    assert "UYARI" in cikti and "SFX_UYARI=MMAudio çalışmadı" in cikti
+
+
+def test_sunucu_mekan_ve_yasak_alanlarini_korur(monkeypatch):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("torch")
+    import importlib
+    import sys
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    monkeypatch.syspath_prepend(str(root))
+    for m in ("server_main", "workers", "model_loader", "state", "jobs", "config", "ui"):
+        sys.modules.pop(m, None)
+    srv = importlib.import_module("server_main")
+    req = srv.GenerateRequest(prompt="x", resolution="480p", duration=10, sfx_events=[{"sfx": "wind", "mekan": "ic", "yasak": ["birds", 3]},
+                                                      {"sfx": "rain", "mekan": "uydurma"}])
+    srv._sahne_ve_sfx_dogrula(req)
+    assert req.sfx_events[0]["mekan"] == "ic" and req.sfx_events[0]["yasak"] == ["birds"]
+    assert req.sfx_events[1]["mekan"] is None and req.sfx_events[1]["yasak"] == []

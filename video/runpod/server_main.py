@@ -636,7 +636,9 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
                 pencere = None
             temiz.append({"sfx": e["sfx"].strip()[:80], "mod": "an" if e.get("mod") == "an" else "ortam",
                           "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim")),
-                          "mekan": e.get("mekan") if e.get("mekan") in ("ic", "dis") else None})
+                          "mekan": e.get("mekan") if e.get("mekan") in ("ic", "dis") else None,
+                          "yasak": [str(w)[:40] for w in (e.get("yasak") or [])[:12]
+                                    if isinstance(w, str) and w.strip()]})
         req.sfx_events = temiz or None
 
 
@@ -734,7 +736,10 @@ async def _sfx_uygula(path, olaylar):
             os.remove(path)
         except FileNotFoundError:
             pass
-        return out, None
+        # sfx_miks yedek motora düştüyse (MMAudio yok/hata) iş uyarısında görünsün
+        uyari = "; ".join(s[len("SFX_UYARI="):] for s in (r.stdout or "").splitlines()
+                          if s.startswith("SFX_UYARI=")) or None
+        return out, uyari
     hata = "efekt betiği yok" if r is None else (r.stderr or "").strip()[-200:]
     print(f"[sfx] efektler eklenemedi, video efektsiz teslim ediliyor: {hata}")
     return path, "Ses efektleri eklenemedi; video efektsiz teslim edildi"

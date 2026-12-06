@@ -85,6 +85,9 @@ _TARIF = {
     "wind": "wind blowing steadily over an open field",
     "rain": "rain falling steadily",
     "storm": "thunderstorm with strong wind",
+    "snow_wind": "cold wind blowing over a snowy landscape, soft crunch of snow",
+    "ocean_waves": "ocean waves washing onto a sandy shore",
+    "forest_ambience": "calm forest ambience with rustling leaves",
 }
 _AN_TARIF = {
     "thunder": "a single loud thunder clap, sharp crack of a nearby lightning strike followed by a short rumble",
@@ -369,13 +372,41 @@ def ic_mekan(olaylar):
     return any(o.get("mekan") == "ic" for o in olaylar)
 
 
+# Sahne kilidi: sahnenin sesine ait olmayan, MMAudio'nun görüntüden yanlış çıkardığı sesler (Mert'in
+# A/B denetimi: karda tilkiye ateş çıtırtısı + metal çıngırak, sahile orman kuşu/böcek).
+SAHNE_YASAK = {
+    "snow_wind": ("fire crackling", "metallic clanking", "jingling bells", "chains", "rain", "birds",
+                  "insects", "crickets", "water"),
+    "ocean_waves": ("forest birds", "insects", "crickets", "leaves rustling", "fire crackling", "traffic"),
+    "forest_ambience": ("ocean waves", "traffic", "sirens", "crowd"),
+    "river_stream": ("ocean waves", "traffic", "fire crackling"),
+    "rain": ("fire crackling", "birds chirping"),
+    "heavy_rain": ("fire crackling", "birds chirping"),
+    "storm": ("birds chirping", "insects", "crickets"),
+}
+
+
 def mmaudio_negatifi(olaylar):
-    """Temel negatif + kapalı mekânda dış ortam sesleri (açıkça istenenler hariç)."""
-    if not ic_mekan(olaylar):
+    """Temel negatif + kapalı mekânda dış ortam sesleri + sahne kilidi (açıkça istenenler hariç)."""
+    yasak = list(IC_MEKAN_NEGATIF) if ic_mekan(olaylar) else []
+    for o in olaylar:
+        yasak += SAHNE_YASAK.get(o["sfx"], ())
+    for o in olaylar:                       # prompttan gelen ses yasağı (parser ses_yasak, varsa)
+        yasak += [str(w) for w in (o.get("yasak") or [])]
+    if not yasak:
         return MMAUDIO_NEGATIF
     istenen = mmaudio_tarifi(olaylar).lower()
-    ek = [w for w in IC_MEKAN_NEGATIF if w.split()[0] not in istenen]
+    ek = []
+    for w in yasak:
+        if w.split()[0] not in istenen and w not in ek:
+            ek.append(w)
     return ", ".join([MMAUDIO_NEGATIF, *ek])
+
+
+def uyar(metin):
+    """Kırmızı uyarı: sunucu günlüğünde görünür ve SFX_UYARI satırıyla işin uyarısına taşınır."""
+    print(f"[sfx] \u26a0 UYARI: {metin}")
+    print(f"SFX_UYARI={metin}")
 
 
 def mmaudio_uret(video, olaylar, sure, calistir=subprocess.run, tohum=42):
@@ -451,9 +482,14 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None):
     efekt = np.zeros(n, np.float32)     # tek seferlik olaylar (kısılmaz)
     yatak = np.zeros(n, np.float32)     # arka plan (konuşma altında kısılır)
     # mmaudio: None -> kuruluysa kullan; False -> kullanma; çağrılabilir -> (video, olaylar, sure) -> dizi|None
+    mmaudio_isteniyor = "mmaudio" in motor_sirasi()
     if mmaudio is None:
         mmaudio = mmaudio_uret if (uretici is None and mmaudio_hazir()) else False
+        if not mmaudio and uretici is None and mmaudio_isteniyor and olaylar:
+            uyar(f"MMAudio kurulu değil ({MMAUDIO_PY}); efektler yedek motor AudioLDM2 ile üretiliyor")
     v2a = mmaudio(video, olaylar, sure) if mmaudio else None
+    if mmaudio and v2a is None and olaylar:
+        uyar("MMAudio çalışmadı; efektler yedek motor AudioLDM2 ile üretiliyor (günlükte neden yazıyor)")
     if v2a is not None:
         hafif = all(o.get("hafif") for o in olaylar if o.get("mod", "ortam") == "ortam") and \
             any(o.get("mod", "ortam") == "ortam" for o in olaylar)
