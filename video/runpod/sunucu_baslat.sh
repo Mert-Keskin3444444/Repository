@@ -108,6 +108,14 @@ else
     # 2.x'e çeker ve kurulu transformers 4.x'i kırar (hub<1.0 ister).
     "$PY" -m pip install -q --upgrade "diffusers>=0.36.0" "${DIFFUSERS_UST[@]}" "transformers>=4.49.0,<5" "huggingface_hub<1.0" "${TORCH_SABIT[@]}"
 fi
+# SeedVR2 (/upscale "seedvr2"): hd60.py sunucunun python'unda calisir. Kucuk bagimliliklari
+# seedvr2_kurulum.sh yalnizca envs/video'ya kuruyordu; sunucu venv'inde rotary_embedding_torch
+# olmadigi icin SeedVR2 her istekte cokup sessizce ESRGAN'a dusuyordu (A40, 6 Ara).
+if [ -f /workspace/apps/SeedVR2/inference_cli.py ] && ! "$PY" -c "import rotary_embedding_torch, omegaconf, einops" 2>/dev/null; then
+    echo "[sunucu] SeedVR2 bagimliliklari kuruluyor..."
+    "$PY" -m pip install -q omegaconf==2.3.0 einops==0.8.2 rotary-embedding-torch==0.9.2 "${TORCH_SABIT[@]}" \
+        || echo "[sunucu] UYARI: SeedVR2 bagimliliklari kurulamadi; /upscale ESRGAN'a duser" >&2
+fi
 # mert_engine prompt parser (ses/sfx otomatik ayrıştırma) — YEDEK: aşağıdaki tarball adımı
 # her açılışta güncel kopyayı $DEST/mert_engine'e koyar; server_main.py $DEST'ten çalıştığı için
 # o kopya site-packages'taki (bir kez kurulup hiç güncellenmeyen) pip kopyasından önce gelir.
