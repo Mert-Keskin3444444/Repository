@@ -24,6 +24,44 @@ if [ ! -f "$CKPT" ] || [ ! -f "$WHISPER" ] || [ ! -x "$VENV/bin/python" ]; then
     exit 1
 fi
 
+# --- insightface mesh_core_cython eklentisi: imaj değişince yeniden derle ---
+# insightface 0.7.3 PyPI'da yalnızca kaynak (sdist) olarak var; mesh_core_cython eklentisi
+# venv'in kurulduğu makinenin g++/libstdc++'ı ile derlenir. Venv kalıcı diskte (/workspace)
+# durduğu için pod daha eski libstdc++'lı bir imajla açılınca (ör. 24.04 → 22.04) eski .so
+# "GLIBCXX_3.4.32 not found" ile ImportError verir ve /lipsync HTTP 500 döner.
+# Hızlı denetim: yalnızca .so'yu yükle (insightface'in ağır __init__'ini çalıştırmadan);
+# yüklenmezse kaynağından (setup.py build_ext -i, Cython venv'de) bu imajla yeniden derle.
+insightface_eklenti_onar() {
+    local py="$1" d so so_yeni tmp
+    d=$("$py" -c 'import importlib.util as u, os
+s = u.find_spec("insightface")
+print(os.path.join(os.path.dirname(s.origin), "thirdparty", "face3d", "mesh", "cython") if s and s.origin else "")' 2>/dev/null) || d=""
+    [ -n "$d" ] && [ -f "$d/setup.py" ] || return 0   # insightface/kaynak yok: yapılacak bir şey yok
+    so=$(compgen -G "$d/mesh_core_cython*.so" | head -1 || true)
+    if [ -n "$so" ] && "$py" -c 'import importlib.util as u, sys
+s = u.spec_from_file_location("mesh_core_cython", sys.argv[1])
+s.loader.exec_module(u.module_from_spec(s))' "$so" 2>/dev/null; then
+        return 0
+    fi
+    echo "[lipsync] insightface mesh_core_cython bu imajla yüklenemiyor, yeniden derleniyor..." >&2
+    tmp=$(mktemp -d)
+    cp -r "$d"/. "$tmp"/ && rm -f "$tmp"/*.so
+    if (cd "$tmp" && "$py" setup.py build_ext -i >"$tmp/build.log" 2>&1) \
+            && so_yeni=$(compgen -G "$tmp/mesh_core_cython*.so" | head -1) && [ -n "$so_yeni" ]; then
+        # Aynı dizinde geçici ad + mv: yarım yazılmış .so asla görünmesin
+        cp -f "$so_yeni" "$d/.mesh_core_cython.tmp.$$" && mv -f "$d/.mesh_core_cython.tmp.$$" "$d/$(basename "$so_yeni")"
+        echo "[lipsync] mesh_core_cython yeniden derlendi: $d/$(basename "$so_yeni")" >&2
+        rm -rf "$tmp"
+        return 0
+    fi
+    echo "[HATA] insightface mesh_core_cython derlenemedi (Cython/g++ gerekli). Derleme günlüğü:" >&2
+    tail -20 "$tmp/build.log" >&2 || true
+    rm -rf "$tmp"
+    return 1
+}
+
+insightface_eklenti_onar "$VENV/bin/python" || exit 1
+
 export HF_HOME=/workspace/hf
 mkdir -p "$(dirname "$O")"
 
