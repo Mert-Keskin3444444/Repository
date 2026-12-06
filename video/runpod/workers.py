@@ -633,9 +633,28 @@ def _wan_gpu_reload_worker():
     if state.PIPE_IS_I2V:
         print("[vram] I2V modu: gpu reload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
         return
+    if _offload_hook_var(state.PIPE):
+        # hizlandir.calistir OOM sonrası enable_model_cpu_offload'a geçmiş olabilir: .to('cuda')
+        # hook'ları etkisizleştirip metin kodlayıcı dahil her şeyi GPU'ya yığar, sonraki her
+        # istek OOM olur (calistir ikinci kez geri düşmez). Hook'lar zaten gerekeni taşır.
+        print("[vram] CPU offload hook'ları aktif: gpu reload atlandı")
+        return
     t0 = time.time()
     state.PIPE.to("cuda")
+    if getattr(state.PIPE, "_metin_mekik", False):
+        # hizlandir.yerlestir("gpu") düzeni: metin kodlayıcı CPU'da durur, yalnızca prompt
+        # kodlanırken GPU'ya gelir. .to('cuda') onu da taşıdığı için geri al (~11 GB VRAM).
+        te = getattr(state.PIPE, "text_encoder", None)
+        if te is not None:
+            te.to("cpu")
+        torch.cuda.empty_cache()
     print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")
+
+
+def _offload_hook_var(pipe) -> bool:
+    """enable_model_cpu_offload / sequential offload accelerate hook'u takılı mı?"""
+    bilesenler = getattr(pipe, "components", None) or {}
+    return any(isinstance(m, torch.nn.Module) and hasattr(m, "_hf_hook") for m in bilesenler.values())
 
 
 def _wan_lipsync_offload_worker():
