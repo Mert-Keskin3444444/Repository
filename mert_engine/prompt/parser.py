@@ -574,6 +574,10 @@ def _ses_kurallari(pp: "ParsedPrompt", metin: str) -> "ParsedPrompt":
     aile = [y for y in kullanici if y not in pp.sfx_triggers]
     pp.sfx_triggers = [c for c in pp.sfx_triggers if not _aileden(c, aile, muzik)]
     pp.sfx_events = [o for o in pp.sfx_events if not _aileden(o["sfx"], aile, muzik)]
+    # sfx_miks (PR #161) her olayın "yasak" listesini MMAudio negatifine ekler (en fazla 12 öğe).
+    if pp.ses_yasak:
+        for o in pp.sfx_events:
+            o["yasak"] = list(pp.ses_yasak[:12])
     return pp
 
 

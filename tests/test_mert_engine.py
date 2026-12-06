@@ -269,3 +269,15 @@ def test_kacinilacaklar_acik_ses_istegini_ezmez():
     s = parse((Path(__file__).parent / "fixtures" / "simsek_prompt.txt").read_text(encoding="utf-8"))
     assert sorted(s.sfx_triggers) == ["thunder", "wind"] and "thunder" not in s.ses_yasak
     assert "rain" in s.ses_yasak  # "yağmur perdesi olmasın"
+
+
+def test_sfx_olaylari_yasak_listesini_tasir():
+    """sfx_miks (#161) olay başına 'yasak' alanını MMAudio negatifine ekler: İngilizce ses adları."""
+    from mert_engine.prompt.parser import parse
+    pp = parse("Karlı ormanda yürüyen adam. Ses: ayak sesleri, müziksiz.")
+    assert pp.sfx_events, pp
+    for o in pp.sfx_events:
+        assert "music" in o["yasak"]
+        assert len(o["yasak"]) <= 12 and all(len(y) <= 40 for y in o["yasak"])
+    temiz = parse("Karlı ormanda yürüyen adam. Ses: ayak sesleri.")
+    assert all("yasak" not in o for o in temiz.sfx_events)
