@@ -184,7 +184,10 @@ def test_insan_hareketi_eyleme_uygun():
         s = g.gelistir(p)["prompt"].lower()
         for yuruyus in ("heel-to-toe", "each stride", "each step"):
             assert yuruyus not in s, (p, yuruyus)
-        assert "breathing" in s and "micro-expressions" in s, p
+        assert "breathing" in s, p
+        # Tam boy dans çekiminde yüz küçük kalır; mimik ayrıntısı yerine tüm vücut netliği istenir (A/B ab07)
+        if "dans" not in p:
+            assert "micro-expressions" in s, p
 
 
 def test_insansi_hareket():

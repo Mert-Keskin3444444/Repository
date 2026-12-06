@@ -2090,7 +2090,10 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person runs with a natural athletic forward lean, arms pumping in rhythmic opposition, feet striking and springing off the ground with realistic impact; stride cadence is steady and human, breath rhythmically visible in the effort"
+        "hareket": "The person runs with a natural athletic forward lean, arms pumping in rhythmic opposition, feet striking and springing off the ground with realistic impact; stride cadence is steady and human, breath rhythmically visible in the effort",
+        "cekim": "Cinematic full shot",
+        "kamera": "The camera tracks alongside at the same speed, keeping the whole body in frame",
+        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail"
       },
       {
         "anahtar": [
@@ -2102,7 +2105,10 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person dances with organic full-body rhythm — the torso leads each phrase, hips and shoulders sway in natural counterpoint, arms trace fluid paths with momentum; weight shifts musically foot to foot with human timing and slight natural imperfection, breathing in sync with the movement, the face showing subtle micro-expressions of expressive emotion"
+        "hareket": "The person dances with a steady, relaxed groove — simple weight shifts from foot to foot, a gentle bounce in the knees and loose natural arm swings, breathing naturally, the whole body moving in one clear, unhurried rhythm",
+        "cekim": "Cinematic full shot",
+        "kamera": "Fixed camera at chest height, the whole body stays in frame from head to feet",
+        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail"
       },
       {
         "anahtar": [
@@ -2173,7 +2179,10 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person jumps with natural biomechanics — legs bending to load, the whole body coiling then releasing upward, arms rising instinctively; at the apex a brief moment of weightlessness, then a natural landing absorption through knees and ankles"
+        "hareket": "The person jumps with natural biomechanics — legs bending to load, the whole body coiling then releasing upward, arms rising instinctively; at the apex a brief moment of weightlessness, then a natural landing absorption through knees and ankles",
+        "cekim": "Cinematic full shot",
+        "kamera": "Fixed camera at waist height, framed wide enough to keep the whole jump in frame",
+        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail"
       },
       {
         "anahtar": [
@@ -2196,6 +2205,17 @@
           "insan"
         ],
         "hareket": "The person stretches with slow, purposeful full-body extension — the spine lengthening, shoulders rolling back, arms reaching deliberately; the movement flows naturally from one joint to the next with relaxed muscular ease"
+      },
+      {
+        "turler": [
+          "manzara"
+        ],
+        "anahtar": [
+          "dalga",
+          "=waves",
+          "=wave"
+        ],
+        "hareket": "The waves roll in at a steady rhythm and break against the shore, the white spray rising moderately and settling back; the light and exposure stay even and consistent from frame to frame"
       }
     ]
   }

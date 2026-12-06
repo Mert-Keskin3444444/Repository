@@ -343,10 +343,14 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     tr = " " + kucuk(fikir) + " "
     tur_adi = tur_bul(tr)
     t = dict(g["turler"][tur_adi])
-    # aktivite: activity-specific motion override for human subjects
+    # aktivite: harekete özgü önayar. Tüm vücut hareketlerinde (dans, koşu) türün 85mm sığ
+    # alan derinliği + yüze odak varsayılanı hareketli bedeni bulandırıyordu (A/B ab07);
+    # aktivite çekim/kamera/lens de verebilir. Kullanıcının açık kamera isteği yine de ezer.
     for akt in g.get("aktivite", []):
         if tur_adi in akt.get("turler", ["insan"]) and herhangi(tr, akt["anahtar"]):
-            t["hareket"] = akt["hareket"]
+            for k in ("cekim", "hareket", "kamera", "lens"):
+                if k in akt:
+                    t[k] = akt[k]
             break
     ezilen = set()
     for istek in g["kamera_istekleri"]:  # kullanıcının açıkça istediği kamera/çekim varsayılanı ezer (ilk eşleşen)
