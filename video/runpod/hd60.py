@@ -19,7 +19,12 @@ p.add_argument("--renk-duzelt", dest="renk_duzelt", action="store_true",
                help="Son videoya Seedance benzeri sinematik renk düzeltmesi uygula (varsayılan: seedvr2'de açık)")
 p.add_argument("--no-renk", dest="no_renk", action="store_true",
                help="Renk düzeltmeyi kapat (--renk-duzelt ile çelişirse bu kazanır)")
-p.add_argument("--renk-guc", dest="renk_guc", default="orta",
+# Varsayılanlar ortamdan: MERT_RENK_PROFIL (varsayılan "orta") ve MERT_FILM_GREN (varsayılan 0 = kapalı).
+# "seedance" + gren'i varsayılan yapmak her videonun görünümünü değiştirir: pod'da önce/sonra
+# karşılaştırması onaylanmadan açılmaz (yalnızca ortam değişkeniyle denenir).
+p.add_argument("--gren", type=int, default=int(os.environ.get("MERT_FILM_GREN", "0") or 0),
+               help="35mm film greni (0 = kapalı; renk düzeltme açıkken uygulanır)")
+p.add_argument("--renk-guc", dest="renk_guc", default=os.environ.get("MERT_RENK_PROFIL", "orta"),
                choices=["hafif", "orta", "güçlü", "seedance"],
                help="Renk düzeltme profili (varsayılan: orta; seedance=teal-orange gradyan)")
 a = p.parse_args()
@@ -117,7 +122,7 @@ if _yapilacak_renk:
         _renk_out = os.path.splitext(out)[0] + "_renk.mp4"
         _r = subprocess.run(
             [sys.executable, _renk_script, "--video", out, "--out", _renk_out,
-             "--guc", a.renk_guc],
+             "--guc", a.renk_guc, "--gren", str(a.gren)],
             check=False,
         )
         if _r.returncode == 0 and os.path.exists(_renk_out):
