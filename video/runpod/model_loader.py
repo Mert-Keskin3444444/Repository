@@ -88,6 +88,17 @@ def _snap_valid(model_id: str, lora_path) -> bool:
     return True
 
 
+
+def _norm_ornegi(pipe):
+    """İlk dikkat bloğunun norm_q ağırlığının kopyası (LoRA norm farkı fuse edildi mi ölçmek için)."""
+    try:
+        for ad, p in pipe.transformer.named_parameters():
+            if ad.endswith("attn1.norm_q.weight"):
+                return p.detach().clone()
+    except Exception:
+        pass
+    return None
+
 def _save_snap_bg(pipe, model_id: str, lora_path):
     """Background: transformer state_dict → /workspace/wan_snaps/*.safetensors"""
     def _worker():
@@ -109,7 +120,8 @@ def _save_snap_bg(pipe, model_id: str, lora_path):
                           if state.USING_LORA and lora_path and os.path.exists(lora_path) else 0)
             with open(mp, "w") as f:
                 json.dump({"model_id": model_id, "lora_mtime": lora_mtime,
-                       "version": _SNAP_VERSION}, f)
+                       "version": _SNAP_VERSION,
+                       "norm_fused": bool(getattr(state, "FUSED_LORA_NORM", False))}, f)
             print(f"[server] Snapshot kaydedildi: {os.path.getsize(sf)/1e9:.1f}GB, {time.time()-t0:.0f}s")
         except Exception as e:
             print(f"[server] Snapshot kayıt hatası: {e}")
@@ -385,13 +397,22 @@ def load_model():
 
     state.USING_LORA = False
     state.FUSED_LORA_PATH = None  # sinema modu bu LoRA'yı -1 adaptörle iptal eder
+    state.FUSED_LORA_NORM = False
     if lora_path and _snap_tr is not None:
         # Snapshot LoRA fuse edilmis agirliklari icerir; ikinci kez fuse etme
         state.USING_LORA = True
         state.FUSED_LORA_PATH = lora_path
+        # Dikkat norm farkları da fuse edilmiş mi: meta'da yazar; eski anlık görüntülerde anahtar yok ve
+        # pod ölçümü (6 Ara) onların norm farklarını içerdiğini gösterdi -> varsayılan True.
+        try:
+            with open(_snap_meta_path(model_id)) as _mf:
+                state.FUSED_LORA_NORM = bool(json.load(_mf).get("norm_fused", True))
+        except Exception:
+            state.FUSED_LORA_NORM = True
         print(f"[server] LightX2V LoRA snapshot'ta fuse edilmis: {lora_path}")
     elif lora_path:
         try:
+            _norm_once = _norm_ornegi(pipe)
             pipe.load_lora_weights(lora_path)
             pipe.fuse_lora(lora_scale=1.0)
             # PEFT katmanlarini kaldir: fuse edilmis agirlik kalir, state_dict temiz
@@ -399,6 +420,10 @@ def load_model():
             pipe.unload_lora_weights()
             state.USING_LORA = True
             state.FUSED_LORA_PATH = lora_path
+            # diffusers sürümüne göre dikkat norm farkları fuse edilir ya da atılır: ölçerek bil
+            _norm_sonra = _norm_ornegi(pipe)
+            state.FUSED_LORA_NORM = bool(_norm_once is not None and _norm_sonra is not None
+                                         and not torch.equal(_norm_once, _norm_sonra))
             print(f"[server] LightX2V LoRA yuklendi: {lora_path}")
         except Exception as e:
             print(f"[server] LoRA yuklenemedi, devam: {e}")

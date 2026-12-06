@@ -115,3 +115,63 @@ def test_iptal_basarisizsa_adaptor_temizlenir(sm, monkeypatch, tmp_path):
 def test_model_loader_fuse_yolunu_kaydeder():
     s = (RUNPOD / "model_loader.py").read_text(encoding="utf-8")
     assert s.count("state.FUSED_LORA_PATH = lora_path") == 2
+
+
+def _norm_lora(tmp_path):
+    import torch
+    from safetensors.torch import save_file
+    yol = tmp_path / "lx.safetensors"
+    save_file({
+        "diffusion_model.blocks.0.self_attn.norm_q.diff": torch.full((4,), 0.5),
+        "diffusion_model.blocks.0.cross_attn.norm_k.diff": torch.full((4,), 0.25),
+        "diffusion_model.blocks.0.norm3.diff": torch.full((4,), 9.0),   # fuse edilmiyor: dokunulmaz
+        "diffusion_model.blocks.0.self_attn.q.lora_up.weight": torch.zeros(4, 2),
+    }, str(yol))
+    return str(yol)
+
+
+class _Tr:
+    def __init__(self):
+        import torch
+        self.p = {n: torch.nn.Parameter(torch.ones(4), requires_grad=False)
+                  for n in ("blocks.0.attn1.norm_q.weight", "blocks.0.attn2.norm_k.weight", "blocks.0.norm2.weight")}
+
+    def named_parameters(self):
+        return iter(self.p.items())
+
+
+def test_norm_farki_cikar_ve_birebir_geri(sm, tmp_path):
+    import torch
+    pipe = type("P", (), {})()
+    pipe.transformer = _Tr()
+    yedek = sm.workers._turbo_norm_cikar(pipe, _norm_lora(tmp_path))
+    assert set(yedek) == {"blocks.0.attn1.norm_q.weight", "blocks.0.attn2.norm_k.weight"}
+    assert torch.allclose(pipe.transformer.p["blocks.0.attn1.norm_q.weight"], torch.full((4,), 0.5))
+    assert torch.allclose(pipe.transformer.p["blocks.0.attn2.norm_k.weight"], torch.full((4,), 0.75))
+    assert torch.equal(pipe.transformer.p["blocks.0.norm2.weight"], torch.ones(4))
+    sm.workers._turbo_norm_geri(pipe, yedek)
+    for p in pipe.transformer.p.values():
+        assert torch.equal(p, torch.ones(4))
+
+
+def test_norm_iptali_istek_sonunda_geri_alinir(sm, monkeypatch, tmp_path):
+    import torch
+    p = _Pipe()
+    p.transformer = _Tr()
+    lora = _norm_lora(tmp_path)
+    monkeypatch.setattr(sm.state, "PIPE", p, raising=False)
+    monkeypatch.setattr(sm.state, "USING_LORA", True)
+    monkeypatch.setattr(sm.state, "FUSED_LORA_PATH", lora, raising=False)
+    monkeypatch.setattr(sm.state, "FUSED_LORA_NORM", True, raising=False)
+    monkeypatch.setattr(sm.state, "PIPE_IS_I2V", False, raising=False)
+    sm.workers._generate_clips_worker("p", "n", 832, 480, 81, 0, 25, 5.0, 1, "ts", "u", None,
+                                      None, 1.0, None, turbo_kapali=True)
+    for t in p.transformer.p.values():
+        assert torch.equal(t, torch.ones(4))
+    assert ("delete", ("turbo_iptal",)) in p.olay
+
+
+def test_snapshot_meta_norm_bilgisi():
+    s = (RUNPOD / "model_loader.py").read_text(encoding="utf-8")
+    assert '"norm_fused": bool(getattr(state, "FUSED_LORA_NORM", False))' in s
+    assert 'get("norm_fused", True)' in s

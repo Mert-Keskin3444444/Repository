@@ -280,6 +280,58 @@ def _wan_latent_decode(pipe, latents):
     return pipe.video_processor.postprocess_video(video, output_type="pil")[0]
 
 
+_TURBO_NORM_ANAHTARI = None  # derlenmiş regex (tembel)
+
+
+def _turbo_norm_farklari(lora_path: str) -> dict:
+    """LightX2V LoRA'sındaki dikkat RMSNorm farkları -> {diffusers parametre adı: fark}.
+    Bunlar adaptör değil: diffusers 0.36 yüklerken atar, ama wan_snaps anlık görüntüsü onları fuse edilmiş
+    içeriyor (pod ölçümü: snap - temel = diff, ~0.002). -1 adaptör bunları iptal etmez; ayrıca çıkarılmalı."""
+    import re
+    from safetensors import safe_open
+    global _TURBO_NORM_ANAHTARI
+    if _TURBO_NORM_ANAHTARI is None:
+        _TURBO_NORM_ANAHTARI = re.compile(
+            r"^diffusion_model\.blocks\.(\d+)\.(self_attn|cross_attn)\.(norm_q|norm_k)\.diff$")
+    out = {}
+    with safe_open(lora_path, "pt") as f:
+        for k in f.keys():
+            m = _TURBO_NORM_ANAHTARI.match(k)
+            if m:
+                attn = "attn1" if m.group(2) == "self_attn" else "attn2"
+                out[f"blocks.{m.group(1)}.{attn}.{m.group(3)}.weight"] = f.get_tensor(k)
+    return out
+
+
+def _turbo_norm_cikar(pipe, lora_path: str) -> dict:
+    """Fuse edilmiş norm farklarını çıkarır; birebir geri yükleme için orijinallerin kopyasını döner."""
+    try:
+        params = dict(pipe.transformer.named_parameters())
+        yedek = {}
+        with torch.no_grad():
+            for ad, fark in _turbo_norm_farklari(lora_path).items():
+                p = params.get(ad)
+                if p is None or tuple(p.shape) != tuple(fark.shape):
+                    continue
+                yedek[ad] = p.data.clone()
+                p.data.sub_(fark.to(device=p.device, dtype=p.dtype))
+        print(f"[generate] Sinema modu: {len(yedek)} norm farkı çıkarıldı")
+        return yedek
+    except Exception as exc:
+        print(f"[generate] Norm farkları çıkarılamadı (yalnız adaptör iptali): {exc}")
+        return {}
+
+
+def _turbo_norm_geri(pipe, yedek: dict) -> None:
+    try:
+        params = dict(pipe.transformer.named_parameters())
+        with torch.no_grad():
+            for ad, orj in yedek.items():
+                params[ad].data.copy_(orj)
+    except Exception as exc:
+        print(f"[generate] HATA: norm ağırlıkları geri yüklenemedi: {exc}")
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -337,6 +389,7 @@ def _generate_clips_worker(
     # -1 ağırlıkla adaptör olarak eklenir: W_fuse + (-1)·BA = W (temel ağırlık). Fuse geri alınamadığı
     # (unload sonrası adaptör yok) ve temel modeli ikinci kez yüklemek 28 GB VRAM istediği için bu yol.
     _turbo_iptal = False
+    _norm_yedek = None
     _fuse_lora = getattr(state, "FUSED_LORA_PATH", None)
     if turbo_kapali and state.USING_LORA and _fuse_lora and os.path.isfile(_fuse_lora):
         try:
@@ -350,6 +403,8 @@ def _generate_clips_worker(
                 adlar, agirliklar = ["req_custom", "turbo_iptal"], [lora_scale, -1.0]
             state.PIPE.set_adapters(adlar, adapter_weights=agirliklar)
             _turbo_iptal = True
+            if getattr(state, "FUSED_LORA_NORM", False):
+                _norm_yedek = _turbo_norm_cikar(state.PIPE, _fuse_lora)
             print("[generate] Sinema modu: turbo LoRA bu istek için iptal edildi (-1 adaptör)")
         except Exception as _te:
             print(f"[generate] Turbo LoRA iptal edilemedi, turbo ağırlıklarla devam: {_te}")
@@ -482,6 +537,8 @@ def _generate_clips_worker(
             print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
 
     finally:
+        if _norm_yedek:
+            _turbo_norm_geri(state.PIPE, _norm_yedek)
         if _turbo_iptal:
             try:
                 state.PIPE.delete_adapters(["turbo_iptal"])
