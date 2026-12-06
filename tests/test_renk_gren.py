@@ -1,7 +1,7 @@
-"""renk_duzenle: 35mm film greni (varsayılan kapalı) ve hd60 varsayılanlarının değişmediği.
+"""renk_duzenle: 35mm film greni ve hd60 renk varsayılanları.
 
-seedance + gren her videonun görünümünü değiştirir: pod'da önce/sonra onayı olmadan varsayılan
-yapılmaz, yalnızca MERT_RENK_PROFIL / MERT_FILM_GREN ortam değişkenleriyle denenir.
+1080p varsayılanı değişmedi (orta, gren yok). 4K'da (Mert kararı) seedance + hafif gren (4) varsayılan;
+MERT_RENK_PROFIL / MERT_FILM_GREN ortam değişkenleri ve komut satırı her ikisini de ezer.
 """
 import importlib.util
 import re
@@ -51,11 +51,12 @@ def test_gren_gercek_ffmpeg_ile_calisir(renk, tmp_path):
     assert (tmp_path / "c.mp4").stat().st_size > 0
 
 
-def _hd60_argumanlari(env):
+def _hd60_argumanlari(env, ek=None):
     s = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    bas, son = s.index("p = argparse.ArgumentParser()"), s.index("a = p.parse_args()")
-    kod = "import argparse, os\n" + re.search(r"^HEDEFLER = .*$", s, re.MULTILINE).group(0) + "\n" + s[bas:son] + \
-        "a = p.parse_args(['--video', 'x.mp4']); print(a.renk_guc, a.gren)"
+    bas = s.index("HEDEFLER = ")
+    son = s.index("\n", s.index("a.renk_guc, a.gren = renk_ayari(")) + 1
+    kod = "import argparse, os, sys\nsys.argv = ['hd60.py', '--video', 'x.mp4'] + %r\n" % (ek or []) + s[bas:son] + \
+        "print(a.renk_guc, a.gren)"
     r = subprocess.run([sys.executable, "-c", kod], capture_output=True, text=True, env=env, check=False)
     return r.stdout.strip(), r.stderr
 
@@ -68,3 +69,20 @@ def test_hd60_varsayilanlari_degismedi():
 def test_hd60_ortamdan_seedance_gren():
     out, err = _hd60_argumanlari({"PATH": "/usr/bin:/bin", "MERT_RENK_PROFIL": "seedance", "MERT_FILM_GREN": "6"})
     assert out == "seedance 6", err
+
+
+def test_hd60_4k_varsayilani_seedance_hafif_gren():
+    out, err = _hd60_argumanlari({"PATH": "/usr/bin:/bin"}, ["--hedef", "4k"])
+    assert out == "seedance 4", err
+
+
+def test_hd60_4k_ortam_ve_cli_onceligi():
+    env = {"PATH": "/usr/bin:/bin", "MERT_RENK_PROFIL": "orta", "MERT_FILM_GREN": "0"}
+    assert _hd60_argumanlari(env, ["--hedef", "4k"])[0] == "orta 0"  # ortam 4K varsayılanını ezer
+    assert _hd60_argumanlari(env, ["--hedef", "4k", "--renk-guc", "hafif", "--gren", "2"])[0] == "hafif 2"
+
+
+def test_hd60_4kda_renk_duzeltme_esrganla_da_acik():
+    s = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
+    satir = next(l for l in s.splitlines() if l.startswith("_yapilacak_renk ="))
+    assert 'a.hedef == "4k"' in satir and "not a.no_renk" in satir

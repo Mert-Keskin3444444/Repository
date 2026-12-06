@@ -8,6 +8,22 @@ import argparse, atexit, os, shutil, subprocess, sys, tempfile, time
 import cv2, numpy as np, torch
 W = "/workspace/loras/RealESRGAN_x2plus.pth"
 HEDEFLER = {"1080p": (1920, 1080), "4k": (3840, 2160)}  # yatay (genişlik, yükseklik); dikeyde yer değişir
+# Hedefe göre renk varsayılanı (profil, gren). 4K: sinema teslimi -> seedance (teal-orange) + hafif 35mm gren,
+# renk düzeltme büyütücüden bağımsız açık. 1080p değişmedi (orta, gren yok; renk yalnız seedvr2/--renk-duzelt ile).
+RENK_VARSAYILAN = {"1080p": ("orta", 0), "4k": ("seedance", 4)}
+
+
+def renk_ayari(hedef, renk_guc=None, gren=None, env=None):
+    """Öncelik: komut satırı > ortam (MERT_RENK_PROFIL / MERT_FILM_GREN) > hedef varsayılanı."""
+    env = os.environ if env is None else env
+    v_guc, v_gren = RENK_VARSAYILAN[hedef]
+    guc = renk_guc or env.get("MERT_RENK_PROFIL") or v_guc
+    if gren is None:
+        e = (env.get("MERT_FILM_GREN") or "").strip()
+        gren = int(e) if e else v_gren
+    return guc, gren
+
+
 p = argparse.ArgumentParser(); p.add_argument("--video", required=True); p.add_argument("--out", default=None)
 p.add_argument("--fps", type=int, default=60)
 p.add_argument("--hedef", choices=list(HEDEFLER), default="1080p", help="Çıktı boyutu: 1080p (1920x1080) | 4k (3840x2160)")
@@ -19,15 +35,14 @@ p.add_argument("--renk-duzelt", dest="renk_duzelt", action="store_true",
                help="Son videoya Seedance benzeri sinematik renk düzeltmesi uygula (varsayılan: seedvr2'de açık)")
 p.add_argument("--no-renk", dest="no_renk", action="store_true",
                help="Renk düzeltmeyi kapat (--renk-duzelt ile çelişirse bu kazanır)")
-# Varsayılanlar ortamdan: MERT_RENK_PROFIL (varsayılan "orta") ve MERT_FILM_GREN (varsayılan 0 = kapalı).
-# "seedance" + gren'i varsayılan yapmak her videonun görünümünü değiştirir: pod'da önce/sonra
-# karşılaştırması onaylanmadan açılmaz (yalnızca ortam değişkeniyle denenir).
-p.add_argument("--gren", type=int, default=int(os.environ.get("MERT_FILM_GREN", "0") or 0),
-               help="35mm film greni (0 = kapalı; renk düzeltme açıkken uygulanır)")
-p.add_argument("--renk-guc", dest="renk_guc", default=os.environ.get("MERT_RENK_PROFIL", "orta"),
+# Varsayılanlar: renk_ayari() (komut satırı > MERT_RENK_PROFIL / MERT_FILM_GREN > RENK_VARSAYILAN[hedef]).
+p.add_argument("--gren", type=int, default=None,
+               help="35mm film greni (0 = kapalı; varsayılan 1080p: 0, 4k: 4; renk düzeltme açıkken uygulanır)")
+p.add_argument("--renk-guc", dest="renk_guc", default=None,
                choices=["hafif", "orta", "güçlü", "seedance"],
-               help="Renk düzeltme profili (varsayılan: orta; seedance=teal-orange gradyan)")
+               help="Renk düzeltme profili (varsayılan 1080p: orta, 4k: seedance; seedance=teal-orange gradyan)")
 a = p.parse_args()
+a.renk_guc, a.gren = renk_ayari(a.hedef, a.renk_guc, a.gren)
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
 out = a.out or os.path.splitext(a.video)[0] + f"_{a.hedef}{a.fps}.mp4"
 t0 = time.time(); torch.set_grad_enabled(False)
@@ -114,8 +129,8 @@ print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)
 
-# Renk düzeltme: SeedVR2 kullanıldıysa varsayılan olarak açık; --no-renk ile kapatılır
-_yapilacak_renk = (not a.no_renk) and (a.renk_duzelt or a.yukseltici == "seedvr2")
+# Renk düzeltme: SeedVR2 kullanıldıysa ya da hedef 4K ise varsayılan olarak açık; --no-renk ile kapatılır
+_yapilacak_renk = (not a.no_renk) and (a.renk_duzelt or a.yukseltici == "seedvr2" or a.hedef == "4k")
 if _yapilacak_renk:
     _renk_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "renk_duzenle.py")
     if os.path.exists(_renk_script):
