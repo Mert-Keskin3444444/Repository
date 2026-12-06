@@ -73,6 +73,8 @@ if [ -f "$LATENTSYNC_DIR/requirements.txt" ]; then
 fi
 
 # Eksik veya eksik kalabilecek paketleri açıkça kur
+# cython: insightface (yalnızca sdist) mesh_core_cython eklentisini imaj değişince
+# lipsync.sh yerinde yeniden derleyebilsin diye (GLIBCXX uyumsuzluğu).
 VIRTUAL_ENV=$VENV uv pip install --quiet \
     "librosa>=0.10" \
     "omegaconf>=2.3" \
@@ -84,6 +86,7 @@ VIRTUAL_ENV=$VENV uv pip install --quiet \
     "av" \
     "resampy" \
     "python-speech-features" \
+    "cython" \
     "huggingface_hub[cli,hf_xet]" \
     "hf_transfer" 2>&1 | tail -5 || true
 
