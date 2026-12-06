@@ -300,3 +300,11 @@ def test_niteleyici_olumsuzluk_cumleyi_dusurmez():
     assert g.olumlu_yap("A dry storm without rain; the air is dry and clear.") == "A dry storm; the air is dry and clear."
     # yüklemin parçası olan "no" cümleyi düşürür (yarım "There are" kalmaz)
     assert g.olumlu_yap("There are no people. Rain falls.") == "Rain falls."
+
+
+def test_olumsuz_obek_baglacta_biter():
+    # Şimşek testi 5: "A dry storm without rain and the air is dry and clear." -> "A dry storm ."
+    assert g.olumlu_yap("A dry storm without rain and the air is dry and clear.") == "A dry storm, the air is dry and clear."
+    assert g.olumlu_yap("No people and no cars, a calm street.") == "A calm street."
+    t = g.olumlu_yap("A dry storm without rain. Calm sea, without waves.")
+    assert " ." not in t and t == "A dry storm. Calm sea."

@@ -99,7 +99,11 @@ _OLUMSUZ_YUKLEM = [
     (r"\b(?:do not|don't) move\b", "remain still"),
     (r"\b(?:is|are) not changing\b", "stay constant"),
 ]
-_OLUMSUZ_KALIP = re.compile(r"\b(no|without|never|avoid|don't|do not|does not|doesn't)\b[^,.;:!?]*", re.I)
+# "no/without X" öbeği bir sonraki ", ; :" ya da " and/but/while" bağlacında biter; yoksa
+# "A dry storm without rain and the air is dry" cümlesinin devamını da silerdi (şimşek testi 5).
+_OLUMSUZ_KALIP = re.compile(
+    r"\b(?:(no|without)\b[^,.;:!?]*?(?=\s+(?:and|but|while)\b|[,.;:!?]|$)"
+    r"|(never|avoid|don't|do not|does not|doesn't)\b[^,.;:!?]*)", re.I)
 # "no/without X" bir isim öbeğini niteler ("A dry storm without rain" -> "A dry storm"); önünde
 # bu fiiller varsa öbek yüklemin parçasıdır ("There are no people") ve silinince cümle yarım kalır.
 _YUKLEM_SONU = re.compile(r"\b(is|are|was|were|be|been|has|have|had|there's|contains?|shows?|includes?)\s*$", re.I)
@@ -112,15 +116,19 @@ def _olumsuz_temizle(cumle_metni):
     while True:
         m = _OLUMSUZ_KALIP.search(cumle_metni)
         if not m:
-            return cumle_metni
+            cumle_metni = cumle_metni.lstrip(" ,;:")
+            return cumle_metni[:1].upper() + cumle_metni[1:]
         once = cumle_metni[:m.start()].rstrip()
         w = re.search(r"\bwith\s*$", once, re.I)
         if w:
             once = once[:w.start()].rstrip()
         elif once and not once.endswith((",", ";", ":")):
-            if m.group(1).lower() not in ("no", "without") or _YUKLEM_SONU.search(once):
+            if not m.group(1) or _YUKLEM_SONU.search(once):
                 return ""
-        cumle_metni = (once + " " + cumle_metni[m.end():].lstrip()).strip()
+        sonra = cumle_metni[m.end():].lstrip()
+        if m.group(1):  # öbek silinince baştaki bağlaç kalmasın: "A storm and the air" -> "A storm, the air"
+            sonra = re.sub(r"^(?:and|but|while)\b\s*", ", " if once else "", sonra, flags=re.I)
+        cumle_metni = (once + " " + sonra).strip()
 
 
 def olumlu_yap(metin):
@@ -134,6 +142,7 @@ def olumlu_yap(metin):
     metin = re.sub(r"\s+([,;:])", r"\1", metin)
     metin = re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", metin)
     metin = re.sub(r"[,;:]\s*\.", ".", metin)
+    metin = re.sub(r"\s+([.!?])", r"\1", metin)
     metin = re.sub(r"\.\s*\.", ".", metin)
     metin = re.sub(r"(^|[.!?]\s+)[,;:]\s*", r"\1", metin)
     return re.sub(r"\s{2,}", " ", metin).strip(" ,")
