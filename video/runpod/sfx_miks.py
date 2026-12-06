@@ -117,11 +117,28 @@ def rms(x):
     return float(np.sqrt(np.mean(np.square(x)) + 1e-12))
 
 
-def yeniden_ornekle(x, sr_in):
-    if sr_in == SR:
+# Efekt türüne göre bant: AudioLDM2 (16 kHz) çıktısının üst bandı doğal rüzgar/gök gürültüsü değil,
+# tıslama ("cızırtı") olarak duyuluyordu (test 1: konuşma sonrası boşlukta 4-12 kHz baskın).
+_BANT = {"wind": (60, 3500), "wind_light": (60, 3500), "wind_storm": (50, 4000),
+         "thunder": (30, 2500), "storm": (30, 3500), "earthquake_rumble": (20, 1000)}
+_AN_BANT = {"thunder": (25, 7000)}
+
+
+def yeniden_ornekle(x, sr_in, bant=None):
+    """sr_in -> 48 kHz, ffmpeg'in kaliteli yeniden örnekleyicisiyle (doğrusal enterpolasyon
+    üst bantta yansıma/tıslama üretiyordu); bant=(alt, üst) Hz verilirse süzülür."""
+    if sr_in == SR and not bant:
         return x.astype(np.float32)
-    t_out = np.arange(int(len(x) * SR / sr_in)) / SR
-    return np.interp(t_out, np.arange(len(x)) / sr_in, x).astype(np.float32)
+    filtre = [f"aresample={SR}:filter_size=64:cutoff=0.97"]
+    if bant:
+        filtre += [f"highpass=f={bant[0]}:poles=2", f"lowpass=f={bant[1]}:poles=2", f"lowpass=f={bant[1]}:poles=2"]
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr_in), "-ac", "1", "-i", "pipe:0",
+                        "-af", ",".join(filtre), "-f", "f32le", "-ar", str(SR), "-ac", "1", "pipe:1"],
+                       input=np.ascontiguousarray(x, dtype=np.float32).tobytes(), capture_output=True)
+    if r.returncode != 0:
+        t_out = np.arange(int(len(x) * SR / sr_in)) / SR
+        return np.interp(t_out, np.arange(len(x)) / sr_in, x).astype(np.float32)
+    return np.frombuffer(r.stdout, np.float32).copy()
 
 
 def _dil_modeli_uret(self, inputs_embeds=None, max_new_tokens=8, **model_kwargs):
@@ -157,14 +174,14 @@ class Uretici:
         self.cihaz = cihaz
         self.sr = 16000
 
-    def uret(self, metin, saniye, tohum):
+    def uret(self, metin, saniye, tohum, bant=None):
         g = self.torch.Generator(self.cihaz).manual_seed(tohum)
         # AudioLDM2 en iyi ~10 sn'de; daha uzun ortam sesleri döngüyle uzatılır
         uzunluk = float(min(max(saniye, 2.5), 10.24))
         ses = self.pipe(metin, negative_prompt="low quality, distorted, music, speech, voice, talking",
                         num_inference_steps=100, audio_length_in_s=uzunluk, num_waveforms_per_prompt=1,
                         guidance_scale=3.5, generator=g).audios[0]
-        return yeniden_ornekle(np.asarray(ses, dtype=np.float32), self.sr)
+        return yeniden_ornekle(np.asarray(ses, dtype=np.float32), self.sr, bant)
 
 
 def dongu(x, n, capraz=SR // 2):
@@ -212,7 +229,7 @@ def karistir(video, olaylar, out, uretici=None):
                 an, kaynak = (float(pencere[0]) + min(sure, float(pencere[1]))) / 2, "sahne ortası"
             # gök gürültüsü yakın düşen şimşekte parlamadan ~0.15 sn sonra duyulur
             an = min(max(0.0, an + (0.15 if sfx == "thunder" else 0.0)), sure - 0.1)
-            x = uretici.uret(metin, 5.0, 1000 + k)
+            x = uretici.uret(metin, 5.0, 1000 + k, _AN_BANT.get(sfx))
             x = x[basi_bul(x):]
             x = x / (np.max(np.abs(x)) or 1.0) * (0.35 if hafif else 0.7)
             bas = int(an * SR)
@@ -222,7 +239,7 @@ def karistir(video, olaylar, out, uretici=None):
             efekt[bas:bas + m] += x[:m] * sonma
             print(f"[sfx] {sfx} (an) {an:.2f} sn ({kaynak}): {metin}")
         else:
-            x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k), n)
+            x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k, _BANT.get(sfx)), n)
             hedef = (rms(ses) if konusma_var else 0.1) * 10 ** ((-20 if hafif else -14) / 20)
             x = x * (hedef / rms(x))
             rampa = min(n // 4, SR // 2)

@@ -31,7 +31,7 @@ class SahteUretici:
     def __init__(self):
         self.cagri = []
 
-    def uret(self, metin, saniye, tohum):
+    def uret(self, metin, saniye, tohum, bant=None):
         self.cagri.append(metin)
         n = int(48000 * min(saniye, 10.24))
         x = np.zeros(n, np.float32)
@@ -129,3 +129,13 @@ def test_yavas_beliren_simsek_bulunur(sm, tmp_path):
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "12", str(v)], check=True)
     an = sm.parlama_ani(str(v), 1.0, 5.0, 5.0, kesim=True)
     assert an is not None and abs(an - 3.0) < 0.2, an
+
+
+def test_ortam_sesi_ust_bant_suzulur(sm):
+    # beyaz gürültü (16 kHz) rüzgar bandına süzülünce 4 kHz üstü enerji kalmaz (cızırtı yok)
+    x = np.random.default_rng(0).normal(0, 0.1, 16000 * 2).astype(np.float32)
+    y = sm.yeniden_ornekle(x, 16000, sm._BANT["wind"])
+    assert len(y) == 48000 * 2
+    S = np.abs(np.fft.rfft(y)) ** 2
+    f = np.fft.rfftfreq(len(y), 1 / 48000)
+    assert S[f > 5000].sum() / S.sum() < 0.01

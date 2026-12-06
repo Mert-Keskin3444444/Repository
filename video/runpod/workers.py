@@ -608,7 +608,7 @@ def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
     """ffmpeg ile ses gömer — video süresi korunur, kısa ses apad ile uzatılır. GPU gerektirmez."""
     video_dur = _video_duration(video_path)
     cmd = ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
-           "-c:v", "copy", "-c:a", "aac",
+           "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
            "-af", "apad",
            "-movflags", "+faststart"]
     if video_dur > 0:
