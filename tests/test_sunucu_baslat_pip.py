@@ -50,3 +50,16 @@ def test_taban_python_sabit_yol_degil_ve_torch_sabitlenir():
         if " uninstall " in k or "git+" in k:  # mert_engine: bağımlılıksız saf paket
             continue
         assert '"${TORCH_SABIT[@]}"' in k, k
+
+
+def test_torch_uyusmazliginda_venv_tamamen_yeniden_kurulur():
+    # Yalnız torch'u kaldırmak venv'deki torchvision/triton'u imaj torch'unun önünde bırakır;
+    # sürüm uyuşmazlığında venv komple silinip --system-site-packages ile yeniden kurulmalı.
+    metin = SH.read_text(encoding="utf-8")
+    kod = "\n".join(s for s in metin.splitlines() if not s.lstrip().startswith("#"))
+    assert not re.search(r"pip\s+uninstall[^\n]*\btorch\b", kod)
+    assert '"$VENV_TORCH" != "$TORCH_SURUM"' in kod
+    kosul = kod.index('"$VENV_TORCH" != "$TORCH_SURUM"')
+    sil = kod.index('rm -rf "$VENV"', kosul)
+    kur = kod.index('-m venv --system-site-packages "$VENV"', sil)
+    assert kosul < sil < kur

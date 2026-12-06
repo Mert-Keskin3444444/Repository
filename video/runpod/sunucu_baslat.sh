@@ -44,21 +44,17 @@ fi
 # accelerate>=1.x 'torch>=2.6' isteyip venv'e torch 2.15+cu132 kuruyor, imajin torch'unu
 # ve torchvision/torchaudio uyumunu bozuyordu.
 TORCH_SURUM="$("$BASE_PY" -c "import torch; print(torch.__version__)" 2>/dev/null || true)"
-if [ ! -x "$PY" ] || ! "$PY" -c "import torch" 2>/dev/null; then
-    echo "[sunucu] venv olusturuluyor: $VENV (taban: $BASE_PY)"
+# Venv'de imajinkinden farkli bir torch varsa (onceki surumlerin yan etkisi: torch 2.15 +
+# ona uyumlu torchvision/torchaudio/triton/nvidia-*-cu13 venv'e kuruluyordu) venv tamamen
+# yeniden kurulur. Yalnizca torch'u kaldirmak venv'deki torchvision/triton'u imajin torch'unun
+# onunde birakir: import torchvision ve torch.compile kirilir.
+VENV_TORCH="$("$PY" -c "import torch; print(torch.__version__)" 2>/dev/null || true)"
+if [ ! -x "$PY" ] || [ -z "$VENV_TORCH" ] || { [ -n "$TORCH_SURUM" ] && [ "$VENV_TORCH" != "$TORCH_SURUM" ]; }; then
+    echo "[sunucu] venv olusturuluyor: $VENV (taban: $BASE_PY, venv torch: ${VENV_TORCH:-yok}, imaj torch: ${TORCH_SURUM:-yok})"
     rm -rf "$VENV"
     if ! "$BASE_PY" -m venv --system-site-packages "$VENV"; then
         echo "[sunucu] UYARI: venv olusturulamadi, sistem python'u kullanilacak"
         PY="$BASE_PY"
-    fi
-fi
-# Venv'de imajinkinden farkli bir torch kurulmussa (onceki surumlerin yan etkisi) kaldir:
-# --system-site-packages sayesinde imajin torch'u yeniden gorunur olur.
-if [ -n "$TORCH_SURUM" ] && [ "$PY" != "$BASE_PY" ]; then
-    VENV_TORCH="$("$PY" -c "import torch; print(torch.__version__)" 2>/dev/null || true)"
-    if [ "$VENV_TORCH" != "$TORCH_SURUM" ]; then
-        echo "[sunucu] venv torch $VENV_TORCH != imaj torch $TORCH_SURUM, venv kopyasi kaldiriliyor"
-        "$PY" -m pip uninstall -y -q torch || true
     fi
 fi
 TORCH_SABIT=()
