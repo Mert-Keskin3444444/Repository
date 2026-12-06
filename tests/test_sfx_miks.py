@@ -313,6 +313,37 @@ def test_yalniz_audioldm2_secilince_mmaudio_kullanilmaz(sm, monkeypatch):
     assert not sm.mmaudio_hazir()
 
 
+def _lufs(yol):
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(yol), "-map", "0:a", "-af",
+                        "loudnorm=print_format=json", "-f", "null", "-"], capture_output=True, text=True)
+    import json
+    js = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    return float(js["input_i"]), float(js["input_tp"])
+
+
+def test_kisik_karisim_yayin_seviyesine_cikar(sm, tmp_path):
+    """QC 'audio_too_quiet: -28.8 LUFS < -23' bulgusu: kısık konuşma -16 LUFS'a, tepe <= -1 dBTP."""
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=128x72:d=4:r=16",
+                    "-f", "lavfi", "-i", "sine=f=300:d=4", "-af", "volume=-36dB", "-shortest",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    assert _lufs(v)[0] < -30
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam", "hafif": True}], str(out), SahteUretici(), mmaudio=False)
+    lufs, tp = _lufs(out)
+    assert -17.5 < lufs < -14.5 and tp <= -1.0
+
+
+def test_yayin_seviyesi_tepe_sinirinda_durur_dogrusal(sm):
+    x = np.full(48000, 0.1, np.float32)
+    # -30 LUFS, tepe -3 dBTP: -16'ya +14 dB gerekir ama tepe ancak +1.5 dB izin verir
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: (-20.0, -3.0))
+    assert af == [] and abs(20 * np.log10(y[0] / x[0]) - 1.5) < 1e-3
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: (-30.0, -3.0))
+    assert af and "loudnorm" in af[1]                 # doğrusal kazanç QC alt sınırına yetmiyor
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: None)  # sessiz: dokunma
+    assert af == [] and y is x
+
+
 @pytest.fixture(scope="module")
 def v2a():
     spec = importlib.util.spec_from_file_location("mmaudio_v2a", RUNPOD / "mmaudio_v2a.py")
