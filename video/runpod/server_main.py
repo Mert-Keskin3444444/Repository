@@ -192,9 +192,10 @@ async def _run_tts_lipsync_pipeline(
     out_sesli = path.replace(".mp4", "_sesli.mp4")
     orig_path = path
     lipsync_script = os.path.join(config.RUNPOD_DIR, "lipsync.sh")
-    print("[pipeline] LatentSync uygulanıyor (her zaman açık) ...")
+    if lipsync:
+        print("[pipeline] LatentSync uygulanıyor ...")
     if job:
-        job["stage"] = "dudak senkronu uygulanıyor"
+        job["stage"] = "dudak senkronu uygulanıyor" if lipsync else "ses videoya ekleniyor"
         job["progress"] = 78
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.

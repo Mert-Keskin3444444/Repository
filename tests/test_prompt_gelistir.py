@@ -261,3 +261,25 @@ def test_ceviri_parcalari():
     parcalar = g._ceviri_parcalari(metin, say, sinir=10)
     assert parcalar[0] == "Bir iki üç. Dört beş altı."
     assert parcalar[-1] == "Son." and len(parcalar) == 3
+
+
+def test_olumsuz_yuklem_yarim_cumle_birakmaz():
+    # Pod çıktısı (şimşek testi 3): "do not change" silinince "The shape ... of the cloud ." kalıyordu.
+    t = g.olumlu_yap("The shape, size, and texture of the cloud do not change during the video. The movements are fluid.")
+    assert t == "The shape, size, and texture of the cloud remain unchanged during the video. The movements are fluid."
+    assert g.olumlu_yap("The camera never moves.") == "The camera remains still."
+    # yüklemi olumsuz ve karşılığı bilinmeyen cümle tümden düşer, yarım kalmaz
+    assert g.olumlu_yap("No people are visible. Rain falls.") == "Rain falls."
+    # "with no X" ve noktalı virgüllü liste temiz kalır
+    assert g.olumlu_yap("A street with no cars, quiet.") == "A street, quiet."
+    assert g.olumlu_yap("A road; no cars; empty.") == "A road; empty."
+    for t in ("The cloud does not change. Calm sea, without waves.", "Wind, no rain."):
+        s = g.olumlu_yap(t)
+        assert " ." not in s and ",." not in s and "  " not in s
+
+
+def test_ceviri_oncesi_abartisiz():
+    # opus-mt "abartısız"ı "non-existent"/"literally" diye çeviriyor: anlamdaşıyla değiştir.
+    assert g.ceviri_oncesi_duzelt("zengin ama abartısız renkler") == "zengin ama doğal renkler"
+    assert g.ceviri_oncesi_duzelt("Abartısız bir ışık.") == "Doğal bir ışık."
+    assert g.ceviri_oncesi_duzelt("abartısızlık") == "abartısızlık"  # başka kelimeye dokunmaz

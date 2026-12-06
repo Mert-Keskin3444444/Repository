@@ -87,24 +87,76 @@ def cumle(metin):
     return metin[:1].upper() + metin[1:] + "." if metin else ""
 
 
+# Olumsuz yüklem -> olumlu karşılık. "The cloud does not change" kalıbı aşağıdaki genel
+# "no/do not ..." silmesine kalırsa cümle "The shape of the cloud ." diye yüklemsiz kalıyordu.
+_OLUMSUZ_YUKLEM = [
+    (r"\b(?:does not|doesn't|never) (?:change|changes)\b", "remains unchanged"),
+    (r"\b(?:do not|don't|never) change\b", "remain unchanged"),
+    (r"\b(?:does not|doesn't|never) moves?\b", "remains still"),
+    (r"\b(?:do not|don't) move\b", "remain still"),
+    (r"\b(?:is|are) not changing\b", "stay constant"),
+]
+_OLUMSUZ_KALIP = re.compile(r"\b(no|without|never|avoid|don't|do not|does not|doesn't)\b[^,.;:!?]*", re.I)
+
+
+def _olumsuz_temizle(cumle_metni):
+    """Kalan olumsuz kalıpları cümleden çıkarır. Kalıp virgülle ayrılmış bir öğeyse ya da "with"
+    ile başlıyorsa yalnız o kısmı siler; cümlenin yüklemiyse (önünde virgül yok) yarım cümle
+    bırakmamak için cümleyi tümden atar."""
+    while True:
+        m = _OLUMSUZ_KALIP.search(cumle_metni)
+        if not m:
+            return cumle_metni
+        bas = m.start()
+        once = cumle_metni[:bas].rstrip()
+        w = re.search(r"\bwith\s*$", once, re.I)
+        if w:
+            once = once[:w.start()].rstrip()
+        elif once and not once.endswith((",", ";", ":")):
+            return ""
+        cumle_metni = (once + cumle_metni[m.end():]).strip()
+
+
 def olumlu_yap(metin):
     """Olumsuz ifadeleri olumlu karşılıklarına çevirir ya da siler (CFG 1.0'da negatif çalışmaz)."""
     for olumsuz, olumlu in kutuphane()["gelistirici"]["olumlu"].items():
         metin = re.sub(rf"\b{re.escape(olumsuz)}\b", olumlu, metin, flags=re.I)
-    # kalan "no X" / "without X" kalıplarını cümleden çıkar (virgüle ya da noktaya kadar)
-    metin = re.sub(r"(,\s*)?\b(no|without|never|avoid|don't|do not)\b[^,.]*", "", metin, flags=re.I)
+    for desen, olumlu in _OLUMSUZ_YUKLEM:
+        metin = re.sub(desen, olumlu, metin, flags=re.I)
+    cumleler = [_olumsuz_temizle(c) for c in re.split(r"(?<=[.!?])\s+", metin.strip())]
+    metin = " ".join(c for c in cumleler if c.strip(" ,.;:"))
     metin = re.sub(r"\s+,", ",", metin)
-    metin = re.sub(r",\s*,+", ",", metin)
-    metin = re.sub(r",\s*\.", ".", metin)
+    metin = re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", metin)
+    metin = re.sub(r"[,;:]\s*\.", ".", metin)
     metin = re.sub(r"\.\s*\.", ".", metin)
+    metin = re.sub(r"(^|[.!?]\s+)[,;:]\s*", r"\1", metin)
     return re.sub(r"\s{2,}", " ", metin).strip(" ,")
 
 
 # ---------------------------------------------------------------- çeviri
+# opus-mt'nin bozduğu kelimeler -> anlamı koruyan, doğru çevrilen karşılıklar (pod'da ölçüldü:
+# "zengin ama abartısız renkler" -> "rich but non-existent colors", "Abartısız bir ışık" ->
+# "Literally a light"; "doğal" ile "rich but natural colors").
+_CEVIRI_ONCESI = {
+    "abartısız": "doğal",
+    "abartısızca": "doğal biçimde",
+}
+
+
+def ceviri_oncesi_duzelt(metin):
+    def degistir(m):
+        k = m.group(0)
+        yeni = _CEVIRI_ONCESI[kucuk(k)]
+        return yeni[:1].upper() + yeni[1:] if k[:1].isupper() else yeni
+    desen = r"(?<!\w)(" + "|".join(sorted(map(re.escape, _CEVIRI_ONCESI), key=len, reverse=True)) + r")(?!\w)"
+    return re.sub(desen, degistir, metin, flags=re.I)
+
+
 def cevir(metin, cihaz="cpu"):
     """Türkçe -> İngilizce. Model yoksa sözlükle kaba çeviri. (çeviri, yöntem) döndürür."""
     if ingilizce_mi(metin):
         return metin, "yok (zaten İngilizce)"
+    metin = ceviri_oncesi_duzelt(metin)
     global _ceviri
     try:
         if _ceviri is None:
