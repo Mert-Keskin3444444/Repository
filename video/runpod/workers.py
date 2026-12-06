@@ -748,7 +748,7 @@ def _wan_lipsync_offload_worker():
         state.PIPE = None
     gc.collect()
     torch.cuda.empty_cache()
-    print(f"[vram] Lipsync: Wan PIPE silindi, VRAM bosaltildi ({time.time()-t0:.1f}s)")
+    print(f"[vram] Wan PIPE silindi, VRAM bosaltildi ({time.time()-t0:.1f}s)")
 
 
 def _wan_lipsync_reload_worker():
@@ -757,7 +757,7 @@ def _wan_lipsync_reload_worker():
     try:
         model_loader.load_model_tracked()
         state._PIPE_RELOAD_FAILED = False
-        print(f"[vram] Lipsync: Wan yeniden yuklendi ({time.time()-t0:.1f}s)")
+        print(f"[vram] Wan diskten yeniden yuklendi ({time.time()-t0:.1f}s)")
     except Exception as exc:
         state._PIPE_RELOAD_FAILED = True
-        print(f"[vram] HATA: Lipsync reload basarisiz: {exc}; sonraki istek yeniden deneyecek")
+        print(f"[vram] HATA: Wan diskten yeniden yukleme basarisiz: {exc}; sonraki istek yeniden deneyecek")
