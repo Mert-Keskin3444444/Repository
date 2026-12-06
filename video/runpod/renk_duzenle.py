@@ -65,6 +65,18 @@ VARSAYILAN_PROFIL = "orta"
 
 
 GREN_MAKS = 20
+TABAN, OMUZ = (0.05, 0.048), (0.95, 0.955)  # yumuşak taban/omuz: uçlara yakın tonlar kırpılmaz
+
+
+def egri_kontrast(egri: str, kontrast: float) -> str:
+    """Profilin S-eğrisine kontrastı katar: ara noktalar orta griden kontrast kadar gerilir,
+    0/0 ve 1/1 uçları ile taban/omuz noktaları sabit kalır (siyah/beyaz kırpılmaz)."""
+    noktalar = [(0.0, 0.0), TABAN, OMUZ, (1.0, 1.0)]
+    for p in egri.split():
+        x, y = (float(v) for v in p.split("/"))
+        if TABAN[0] < x < OMUZ[0]:
+            noktalar.append((x, min(max(0.5 + (y - 0.5) * kontrast, TABAN[1]), OMUZ[1])))
+    return " ".join(f"{x:g}/{y:.3f}" for x, y in sorted(noktalar))
 
 
 def gren_filtresi(gren: int):
@@ -80,13 +92,11 @@ def gren_filtresi(gren: int):
 def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int, gren: int = 0) -> None:
     """FFmpeg filtreleriyle sinematik renk gradyanı uygular."""
 
-    eq_filter = (
-        f"eq=contrast={profil['kontrast']:.3f}:saturation={profil['tokluk']:.3f}"
-    )
-
-    # Özel S-eğrisi (tüm kanallar için ortak master eğrisi)
-    egri = profil["egri"]
-    curves_filter = f"curves=master='{egri}'"
+    # Kontrast eq ile DEĞİL eğriyle: eq=contrast orta griden doğrusal gerdiği için gölgeleri kırpıyordu
+    # (gerçek videoda tam siyah piksel %0.24 -> "orta" %7, "güçlü" %8). Eğride uçlar sabit, kontrast
+    # orta tonlara uygulanıyor; taban/omuz noktaları gölge ve parlak ayrıntıyı koruyor.
+    eq_filter = f"eq=saturation={profil['tokluk']:.3f}"
+    curves_filter = f"curves=master='{egri_kontrast(profil['egri'], profil['kontrast'])}'"
 
     # Unsharp mask: luma (Y) kanalını keskinleştirir, kroma amount=0 (değişmez)
     # chroma_msize_x/y minimum 3 olmalı; amount=0 ile etki sıfırdır
