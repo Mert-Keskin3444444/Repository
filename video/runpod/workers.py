@@ -961,6 +961,7 @@ def _wan_lipsync_reload_worker():
 # ---------------------------------------------------------------------------
 REROLL_SEED_ADIMI = 1000003  # re-roll seed'i: seed + adım*(deneme-1); küçük adım komşu, benzer gürültü verir
 _VISION_SKORLAYICI = None    # None: denenmedi; False: yüklenemedi (bir daha denenmez); aksi halde fonksiyon
+_VISION_CLIP_DENEME = 0      # geçici hatalarda (meta tensör yarışı) en çok 3 deneme
 
 
 def _ortam_acik(ad: str, varsayilan: str = "1") -> bool:
@@ -976,7 +977,7 @@ def vision_max_deneme() -> int:
 
 def _vision_skorlayici():
     """CLIP skorlayıcı (CPU; VRAM Wan'a ayrılı). Bir kez yüklenir; yüklenemezse uyum kontrolü atlanır."""
-    global _VISION_SKORLAYICI
+    global _VISION_SKORLAYICI, _VISION_CLIP_DENEME
     if _VISION_SKORLAYICI is None:
         if not _ortam_acik("MERT_VISION_CLIP"):
             _VISION_SKORLAYICI = False
@@ -986,8 +987,12 @@ def _vision_skorlayici():
                 _VISION_SKORLAYICI = qc_kapisi.clip_skorlayici(device="cpu")
                 print("[vision-qc] CLIP skorlayıcı hazır (CPU)")
             except Exception as exc:
-                _VISION_SKORLAYICI = False
-                print(f"[vision-qc] CLIP yüklenemedi, prompt uyumu atlanacak: {str(exc)[:200]}")
+                _VISION_CLIP_DENEME += 1
+                # meta tensör hatası eşzamanlı yüklemeden kaynaklanır (geçici): sonraki klipte yeniden dene
+                gecici = "meta tensor" in str(exc) and _VISION_CLIP_DENEME < 3
+                _VISION_SKORLAYICI = None if gecici else False
+                print(f"[vision-qc] CLIP yüklenemedi{' (yeniden denenecek)' if gecici else ''}, "
+                      f"prompt uyumu bu klipte atlanacak: {str(exc)[:200]}")
     return _VISION_SKORLAYICI or None
 
 

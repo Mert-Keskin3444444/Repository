@@ -320,7 +320,11 @@ async def _uret_birlestir_vision(
         )
         if job is not None:
             job["stage"] = "gorsel kalite kontrolu"
-        vision = await workers._in_thread(workers._vision_qc_worker, cikis, final_prompt)
+        # GPU kilidi içinde: CLIP ilk yüklemesi başka bir iş parçacığındaki LoRA/model yüklemesiyle
+        # (accelerate init_empty_weights global yaması) çakışınca parametreler meta'da kalıyordu
+        # (pod 6 Ara: "Cannot copy out of meta tensor"). QC 5-8 sn; seri çalışması güvenli.
+        async with state._GPU_LOCK:
+            vision = await workers._in_thread(workers._vision_qc_worker, cikis, final_prompt)
         if job is not None:
             job["vision_qc"] = workers.vision_ozet(vision, deneme)
         if not workers.vision_reroll(vision, deneme):
