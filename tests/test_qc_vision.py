@@ -79,7 +79,7 @@ def test_skorlayici_hatasi_kapiyi_dusurmez(klipler):
 @ffmpeg_yok
 def test_run_vision_qc_ve_reroll(klipler):
     iyi = q.run_vision_qc(klipler["duz"])
-    assert iyi["pass"] and not iyi["reroll"] and set(iyi["checks"]) == {"flicker", "sharpness", "alignment"}
+    assert iyi["pass"] and not iyi["reroll"] and set(iyi["checks"]) == {"flicker", "sharpness", "alignment", "audio_content"}
     kotu = q.run_vision_qc(klipler["titrek"])
     assert not kotu["pass"] and kotu["reroll"]
     assert q.reroll_karari(kotu, deneme=1, max_deneme=2)
@@ -145,3 +145,49 @@ def test_tam_uyum_gecer_ve_tek_sayi_skorlayici_uyumlu(klipler):
     sk = _sahte_clip({"dog": [True] * 4})
     assert q.check_alignment(klipler["duz"], "a dog", THR, sk, gerekli=["dog"], yasak=["rain"])["pass"]
     assert q.check_alignment(klipler["duz"], "a dog", THR, lambda k, m: 0.3)["pass"]  # eski tek-sayı arayüzü
+
+
+# ---------------------------------------------------------------- ses içeriği (anayasa md. 1-2, ses tarafı)
+@pytest.fixture(scope="module")
+def sesli_klip(tmp_path_factory):
+    yol = tmp_path_factory.mktemp("qcs") / "sesli.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=160x120:r=16:d=5",
+                    "-f", "lavfi", "-i", "sine=f=440:d=5", "-shortest", "-pix_fmt", "yuv420p", str(yol)], check=True)
+    return str(yol)
+
+
+def _sahte_clap(seste):
+    """seste: {ses: pencere bool listesi}; 'a sound' taban 0.30."""
+    def skor(pencereler, metin):
+        n = len(pencereler)
+        if metin == "a sound":
+            return [0.30] * n
+        oge = metin[len("the sound of "):]
+        var = (seste.get(oge, []) + [False] * n)[:n]
+        return [0.42 if v else 0.31 for v in var]
+    return skor
+
+
+@ffmpeg_yok
+def test_kapali_mekanda_kus_sesi_yakalanir(sesli_klip):
+    """ab17 hatası: stüdyo sahnesinde kuş/doğa ambiyansı -> audio_forbidden, re-roll."""
+    sk = _sahte_clap({"birds chirping": [False, True, False]})
+    r = q.check_audio_content(sesli_klip, THR, sk, yasak=["birds chirping", "wind"])
+    assert r["windows"] == 3 and not r["pass"] and r["fazla"] == ["birds chirping"]
+    v = q.run_vision_qc(sesli_klip, ses_scorer=sk, ses_yasak=["birds chirping"])
+    assert v["reroll"] and any("audio_forbidden" in e for e in v["errors"])
+
+
+@ffmpeg_yok
+def test_istenen_ses_eksikse_ve_ses_yoksa(sesli_klip, klipler):
+    sk = _sahte_clap({"thunder": [False, False, False]})
+    assert q.check_audio_content(sesli_klip, THR, sk, gerekli=["thunder"])["eksik"] == ["thunder"]
+    r = q.check_audio_content(klipler["duz"], THR, sk, gerekli=["thunder"])  # sessiz video
+    assert not r["pass"] and "audio_missing" in r["error"]
+    assert q.check_audio_content(klipler["duz"], THR, sk, yasak=["birds"])["skipped"]
+
+
+@ffmpeg_yok
+def test_ses_listesi_yoksa_atlanir(sesli_klip):
+    assert q.check_audio_content(sesli_klip, THR, _sahte_clap({}))["skipped"]
+    assert q.check_audio_content(sesli_klip, THR, None, yasak=["birds"])["reason"] == "skorlayici_yok"

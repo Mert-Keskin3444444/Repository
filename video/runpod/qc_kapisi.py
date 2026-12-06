@@ -47,6 +47,10 @@ DEFAULT_THRESHOLDS = {
     "align_frames":          4,   # uyum icin ornekleme kare sayisi
     "elem_margin":        0.02,   # gerekli oge: "a photo of X" skoru "a photo" tabanindan en az bu kadar yuksek
     "yasak_margin":       0.03,   # yasak oge: tabandan bu kadar yuksekse sahnede var sayilir
+    # Ses icerigi (CLAP). Pod'da gercek kliplerle kalibre edilecek.
+    "ses_pencere_sn":      2.0,   # ses penceresi (sn); kisa olaylar icin pencere basina en yuksek skor
+    "ses_elem_margin":    0.05,
+    "ses_yasak_margin":   0.05,
 }
 
 # Bilinen cozunurluk hedefleri
@@ -566,6 +570,106 @@ def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str 
     return skorla
 
 
+def _ses_var_mi(path: str) -> bool:
+    stdout, _, rc = _run(["ffprobe", "-v", "error", "-select_streams", "a",
+                          "-show_entries", "stream=index", "-of", "csv=p=0", path])
+    return rc == 0 and bool(stdout.strip())
+
+
+def _ses_pencereleri(path: str, hedef_dizin: str, pencere_sn: float, sr: int = 48000) -> list:
+    """Sesi mono WAV pencerelerine boler (CLAP 48 kHz bekler); yollari dondurur."""
+    desen = os.path.join(hedef_dizin, "ses_%03d.wav")
+    _, _, rc = _run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", str(sr),
+                     "-f", "segment", "-segment_time", f"{pencere_sn:g}", desen], timeout=120)
+    if rc != 0:
+        return []
+    return sorted(os.path.join(hedef_dizin, f) for f in os.listdir(hedef_dizin) if f.startswith("ses_"))
+
+
+def check_audio_content(path: str, thr: dict, scorer=None,
+                        gerekli: Optional[list] = None, yasak: Optional[list] = None) -> dict:
+    """Ses icerigi uyumu — Kalite Anayasasi md. 1-2'nin ses tarafi.
+
+    scorer(wav_yollari, metin) -> pencere basina 0..1 skor listesi (ya da tek sayi).
+    - gerekli: istenen sesler (orn. "thunder"); en az bir pencerede "the sound of X"
+      skoru "a sound" tabanindan >= ses_elem_margin yuksek olmali, yoksa "audio_missing".
+    - yasak: istenmeyen sesler (orn. kapali mekan -> "birds chirping", "wind");
+      herhangi bir pencerede tabandan >= ses_yasak_margin yuksekse "audio_forbidden".
+    Ses akisi yoksa: gerekli ses varsa hata, yoksa atlanir. Skorlayici yoksa atlanir.
+    """
+    gerekli = [g for g in (gerekli or []) if g and g.strip()]
+    yasak = [y for y in (yasak or []) if y and y.strip()]
+    if not (gerekli or yasak):
+        return {"pass": True, "skipped": True, "reason": "liste_yok"}
+    if not _ses_var_mi(path):
+        if gerekli:
+            return {"pass": False, "eksik": gerekli, "error": "audio_missing: " + ", ".join(gerekli)}
+        return {"pass": True, "skipped": True, "reason": "ses_yok"}
+    if scorer is None:
+        return {"pass": True, "skipped": True, "reason": "skorlayici_yok"}
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_ses_") as d:
+        pencereler = _ses_pencereleri(path, d, float(thr["ses_pencere_sn"]))
+        if not pencereler:
+            return {"pass": True, "skipped": True, "reason": "ses_cikarilamadi"}
+        try:
+            taban = _skor_listesi(scorer(pencereler, "a sound"))
+            fark = lambda m: max(  # noqa: E731
+                a - b for a, b in zip(_skor_listesi(scorer(pencereler, f"the sound of {m}")), taban))
+            gerekli_fark = {g: round(fark(g), 4) for g in gerekli}
+            yasak_fark = {y: round(fark(y), 4) for y in yasak}
+        except Exception as exc:  # skorlayici hatasi kapiyi dusurmemeli
+            return {"pass": True, "skipped": True, "reason": f"skorlayici_hatasi: {exc}"[:200]}
+    sonuc = {"windows": len(pencereler), "gerekli": gerekli_fark, "yasak": yasak_fark}
+    hatalar = []
+    eksik = [g for g, f in gerekli_fark.items() if f < thr["ses_elem_margin"]]
+    fazla = [y for y, f in yasak_fark.items() if f >= thr["ses_yasak_margin"]]
+    if eksik:
+        sonuc["eksik"] = eksik
+        hatalar.append("audio_missing: " + ", ".join(eksik))
+    if fazla:
+        sonuc["fazla"] = fazla
+        hatalar.append("audio_forbidden: " + ", ".join(fazla))
+    sonuc["pass"] = not hatalar
+    if hatalar:
+        sonuc["error"] = "; ".join(hatalar)
+    return sonuc
+
+
+def clap_skorlayici(model_id: str = "laion/clap-htsat-unfused", device: str = "cpu"):
+    """transformers CLAP (Apache-2.0) ile ses-metin skorlayici; yalnizca cagrilinca yuklenir.
+
+    Skor: her ses penceresinin metinle kosinus benzerligi (pencere basina liste).
+    """
+    import numpy as np
+    import torch
+    import wave
+    from transformers import ClapModel, ClapProcessor
+
+    model = ClapModel.from_pretrained(model_id).to(device).eval()
+    islemci = ClapProcessor.from_pretrained(model_id)
+
+    def _oku(yol):
+        with wave.open(yol, "rb") as w:
+            ham = w.readframes(w.getnframes())
+        return np.frombuffer(ham, dtype=np.int16).astype(np.float32) / 32768.0
+
+    def skorla(wav_yollari, metin):
+        sesler = [_oku(y) for y in wav_yollari]
+        girdi = islemci(text=[metin], audios=sesler, sampling_rate=48000, return_tensors="pt",
+                        padding=True).to(device)
+        with torch.no_grad():
+            a = model.get_audio_features(input_features=girdi["input_features"],
+                                         is_longer=girdi.get("is_longer"))
+            m = model.get_text_features(input_ids=girdi["input_ids"],
+                                        attention_mask=girdi["attention_mask"])
+        a = a / a.norm(dim=-1, keepdim=True)
+        m = m / m.norm(dim=-1, keepdim=True)
+        return [float(x) for x in (a @ m.T).squeeze(-1)]
+
+    return skorla
+
+
 def run_vision_qc(
     path: str,
     prompt: Optional[str] = None,
@@ -573,6 +677,9 @@ def run_vision_qc(
     scorer=None,
     gerekli: Optional[list] = None,
     yasak: Optional[list] = None,
+    ses_scorer=None,
+    ses_gerekli: Optional[list] = None,
+    ses_yasak: Optional[list] = None,
 ) -> dict:
     """Gorsel QC (2. katman). SeedVR2/upscale gibi pahali adimlardan ONCE cagrilir.
 
@@ -591,6 +698,7 @@ def run_vision_qc(
         "flicker":   check_flicker(path, thr),
         "sharpness": check_sharpness(path, thr),
         "alignment": check_alignment(path, prompt, thr, scorer, gerekli=gerekli, yasak=yasak),
+        "audio_content": check_audio_content(path, thr, ses_scorer, gerekli=ses_gerekli, yasak=ses_yasak),
     }
     errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
     return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,
