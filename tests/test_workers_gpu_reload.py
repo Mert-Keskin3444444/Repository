@@ -57,6 +57,7 @@ def test_mekik_duzeninde_metin_kodlayici_cpuda_kalir(workers, monkeypatch):
     workers._wan_gpu_reload_worker()
     assert pipe.transformer.cihaz == "cuda" and pipe.vae.cihaz == "cuda"
     assert pipe.text_encoder.cihaz == "cpu"
+    assert pipe.to_cagrilari == []  # metin kodlayıcı geçici olarak bile GPU'ya gitmemeli
 
 
 def test_mekik_kapaliyken_metin_kodlayici_gpuda(workers, monkeypatch):

@@ -640,14 +640,15 @@ def _wan_gpu_reload_worker():
         print("[vram] CPU offload hook'ları aktif: gpu reload atlandı")
         return
     t0 = time.time()
-    state.PIPE.to("cuda")
     if getattr(state.PIPE, "_metin_mekik", False):
         # hizlandir.yerlestir("gpu") düzeni: metin kodlayıcı CPU'da durur, yalnızca prompt
-        # kodlanırken GPU'ya gelir. .to('cuda') onu da taşıdığı için geri al (~11 GB VRAM).
-        te = getattr(state.PIPE, "text_encoder", None)
-        if te is not None:
-            te.to("cpu")
-        torch.cuda.empty_cache()
+        # kodlanırken GPU'ya gelir. PIPE.to('cuda') onu da (~11 GB) taşırdı; geçici tepe
+        # bile olmasın diye bileşenler tek tek taşınıyor, metin kodlayıcı CPU'da kalıyor.
+        for ad, m in (getattr(state.PIPE, "components", None) or {}).items():
+            if ad != "text_encoder" and isinstance(m, torch.nn.Module):
+                m.to("cuda")
+    else:
+        state.PIPE.to("cuda")
     print(f"[vram] Wan pipeline GPU'ya yeniden yuklendi ({time.time()-t0:.1f}s)")
 
 
