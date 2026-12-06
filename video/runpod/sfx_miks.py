@@ -229,11 +229,16 @@ def dongu(x, n, capraz=SR // 2):
     return out[:n]
 
 
-def basi_bul(x, esik=0.12):
-    """Tek seferlik sesin başladığı örnek (tepe değerinin %12'sini ilk aşan nokta)."""
-    tepe = np.max(np.abs(x)) or 1.0
-    i = np.argmax(np.abs(x) > esik * tepe)
-    return max(0, int(i) - int(0.02 * SR))
+def vurus_bul(x, on_pay=0.08):
+    """Tek seferlik sesin asıl vuruşu: zarfın tepe değerinin yarısına ilk ulaştığı örnek.
+    AudioLDM2 'thunder clap' çıktısında asıl çatırtıdan önce ~1 sn'lik hafif gürleme olabiliyor;
+    yalnızca %12 eşik geçişine hizalanınca çatırtı şimşekten 1,4 sn sonra duyuldu
+    (şimşek testi 6). (kırpma_başı, vuruş) döndürür: vuruştan `on_pay` sn öncesinden kırpılır."""
+    pencere = max(1, int(0.01 * SR))
+    zarf = np.convolve(np.abs(x), np.ones(pencere) / pencere, mode="same")
+    tepe = float(np.max(zarf)) or 1.0
+    vurus = int(np.argmax(zarf >= 0.5 * tepe))
+    return max(0, vurus - int(on_pay * SR)), vurus
 
 
 def karistir(video, olaylar, out, uretici=None):
@@ -262,9 +267,13 @@ def karistir(video, olaylar, out, uretici=None):
             # gök gürültüsü yakın düşen şimşekte parlamadan ~0.15 sn sonra duyulur
             an = min(max(0.0, an + (0.15 if sfx == "thunder" else 0.0)), sure - 0.1)
             x = uretici.uret(metin, 5.0, 1000 + k, _AN_BANT.get(sfx))
-            x = x[basi_bul(x):]
+            kirp, vurus = vurus_bul(x)
+            x = x[kirp:].copy()
+            giris = min(len(x), int(0.03 * SR))  # kırpılan baştaki tık olmasın
+            x[:giris] *= np.linspace(0, 1, giris, dtype=np.float32)
             x = x / (np.max(np.abs(x)) or 1.0) * (0.35 if hafif else 0.7)
-            bas = int(an * SR)
+            # asıl vuruş 'an'a denk gelsin (kırpma payı kadar önce başlar)
+            bas = max(0, int(an * SR) - (vurus - kirp))
             m = min(len(x), n - bas)
             sonma = np.ones(m, np.float32)
             sonma[-min(m, SR // 4):] = np.linspace(1, 0, min(m, SR // 4))

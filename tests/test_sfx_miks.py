@@ -151,6 +151,28 @@ def test_gri_ince_simsek_ufuk_isiginda_bulunur(sm, tmp_path):
     assert sm.parlama_ani(str(v2), 1.0, 5.0, 5.0, kesim=True) is None
 
 
+def test_gurleme_sonrasi_catirti_ana_hizalanir(sm, tmp_path):
+    # Şimşek testi 6: AudioLDM2 sesinde ~1,4 sn hafif gürlemeden sonra asıl çatırtı geliyordu;
+    # eşik geçişine hizalanınca çatırtı şimşekten 1,4 sn sonra duyuldu. Asıl vuruş 'an'a düşmeli.
+    class GurlemeliUretici(SahteUretici):
+        def uret(self, metin, saniye, tohum, bant=None):
+            if "single" not in metin:
+                return super().uret(metin, saniye, tohum, bant)
+            x = np.zeros(int(48000 * saniye), np.float32)
+            x[:int(1.4 * 48000)] = 0.15                      # hafif ön gürleme
+            x[int(1.4 * 48000):int(1.7 * 48000)] = 0.9       # asıl çatırtı
+            return x
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101020:s=128x72:d=4:r=16",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(v)], check=True)
+    sm.karistir(str(v), [{"sfx": "thunder", "mod": "an", "pencere": [2.0, 4.0], "kesim": True}], str(out),
+                GurlemeliUretici())
+    ses = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-ac", "1", "-ar", "48000",
+                                        "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+    ilk = np.argmax(np.abs(ses) > 0.5) / 48000
+    assert 2.05 < ilk < 2.3, ilk
+
+
 def test_ortam_sesi_ust_bant_suzulur(sm):
     # beyaz gürültü (16 kHz) rüzgar bandına süzülünce 4 kHz üstü enerji kalmaz (cızırtı yok)
     x = np.random.default_rng(0).normal(0, 0.1, 16000 * 2).astype(np.float32)
