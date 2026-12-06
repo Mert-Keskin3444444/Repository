@@ -12,6 +12,11 @@ Kabul kriterleri (her biri esik degeriyle yapilandirilabilir):
   - audio      : -23..-9 LUFS, true_peak <=-1 dBTP (ses yoksa atlat)
   - stutter    : 60fps iceriklerde duzensiz kare araligi <max_pct
 
+Gorsel QC (2. katman, run_vision_qc; SeedVR2/upscale ONCESI yeniden uretim karari):
+  - flicker    : kareler arasi parlaklik salinimi (signalstats YAVG ikinci farki)
+  - sharpness  : ffmpeg blurdetect ortalamasi (filtre yoksa atlanir)
+  - alignment  : istege bagli prompt-kare uyumu (disaridan verilen skorlayici, orn. CLIP)
+
 Kullanim:
   python qc_kapisi.py video.mp4 [duration_secs] [target_res]
 """
@@ -33,6 +38,13 @@ DEFAULT_THRESHOLDS = {
     "duration_tolerance_pct": 15.0,  # max % sure sapmasi
     "stutter_max_pct":     5.0,   # max % titreme karesi (60fps)
     "fps_60_threshold":   50.0,   # bu fps uzerindeyse titreme kontrol
+    # --- Gorsel QC (2. katman). Esikler sentetik kliplerle secildi; pod'da A/B
+    # setiyle kalibre edilecek (bkz. run_vision_qc).
+    "flicker_jump":        5.0,   # YAVG ikinci farki (0-255) bu degeri asarsa titreme karesi
+    "flicker_max_pct":     5.0,   # max % titreme karesi
+    "blur_max":           15.0,   # blurdetect ortalamasi bu degerden buyukse bulanik
+    "align_min":          0.20,   # skorlayici varsa min prompt-kare uyumu
+    "align_frames":          4,   # uyum icin ornekleme kare sayisi
 }
 
 # Bilinen cozunurluk hedefleri
@@ -373,10 +385,176 @@ def run_qc(
     }
 
 
+# ---------------------------------------------------------------------------
+# Gorsel QC — 2. katman
+# ---------------------------------------------------------------------------
+
+def _yavg_dizisi(path: str) -> list:
+    """Her karenin ortalama parlakligi (Y, 0-255)."""
+    stdout, stderr, rc = _run([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", path,
+        "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+        "-an", "-f", "null", "-",
+    ], timeout=120)
+    if rc != 0:
+        return []
+    return [float(m) for m in re.findall(r"lavfi\.signalstats\.YAVG=([0-9.]+)", stdout)]
+
+
+def check_flicker(path: str, thr: dict) -> dict:
+    """Kareden kareye parlaklik salinimi.
+
+    Ikinci fark |Y[i] - (Y[i-1] + Y[i+1]) / 2| kullanilir: yavas kararma/aydinlanma
+    ve kameranin isiga donmesi ~0 verir, ileri-geri yanip sonme buyuk deger verir.
+    """
+    y = _yavg_dizisi(path)
+    if len(y) < 3:
+        return {"pass": True, "skipped": True, "reason": "yetersiz_kare"}
+    farklar = [abs(y[i] - (y[i - 1] + y[i + 1]) / 2) for i in range(1, len(y) - 1)]
+    titreyen = sum(1 for f in farklar if f > thr["flicker_jump"])
+    pct = 100.0 * titreyen / len(farklar)
+    sonuc = {
+        "frames": len(y),
+        "flicker_pct": round(pct, 2),
+        "max_jump": round(max(farklar), 2),
+        "threshold_pct": thr["flicker_max_pct"],
+        "pass": pct <= thr["flicker_max_pct"],
+    }
+    if not sonuc["pass"]:
+        sonuc["error"] = f"flicker_detected: {pct:.1f}% > {thr['flicker_max_pct']}%"
+    return sonuc
+
+
+def check_sharpness(path: str, thr: dict) -> dict:
+    """ffmpeg blurdetect ortalamasi; yuksek = bulanik. Filtre yoksa (ffmpeg<5.1) atlanir."""
+    _, stderr, rc = _run([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", path,
+        "-vf", "blurdetect", "-an", "-f", "null", "-",
+    ], timeout=120)
+    m = re.search(r"blur mean:\s*([0-9.]+)", stderr)
+    if rc != 0 or not m:
+        return {"pass": True, "skipped": True, "reason": "blurdetect_yok"}
+    blur = float(m.group(1))
+    sonuc = {"blur_mean": round(blur, 2), "threshold": thr["blur_max"], "pass": blur <= thr["blur_max"]}
+    if not sonuc["pass"]:
+        sonuc["error"] = f"blurry: {blur:.1f} > {thr['blur_max']}"
+    return sonuc
+
+
+def _ornek_kareler(path: str, adet: int, hedef_dizin: str) -> list:
+    """Videodan esit aralikli `adet` kareyi PNG olarak cikarir, yollarini dondurur."""
+    sure = 0.0
+    stdout, _, rc = _run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                          "-of", "csv=p=0", path])
+    try:
+        sure = float(stdout.strip()) if rc == 0 else 0.0
+    except ValueError:
+        pass
+    if sure <= 0:
+        return []
+    yollar = []
+    for i in range(adet):
+        t = sure * (i + 0.5) / adet
+        yol = os.path.join(hedef_dizin, f"kare_{i}.png")
+        _, _, rc = _run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", path,
+                         "-frames:v", "1", yol])
+        if rc == 0 and os.path.isfile(yol):
+            yollar.append(yol)
+    return yollar
+
+
+def check_alignment(path: str, prompt: Optional[str], thr: dict, scorer=None) -> dict:
+    """Prompt ile ornek karelerin uyumu. scorer(kare_yollari, prompt) -> 0..1 arasi skor.
+
+    Skorlayici verilmezse atlanir: canli sunucuda VRAM Wan'a ayrildigi icin model
+    otomatik yuklenmez; cagiran taraf clip_skorlayici() gibi bir skorlayici gecirir.
+    """
+    if scorer is None or not prompt:
+        return {"pass": True, "skipped": True, "reason": "skorlayici_yok" if scorer is None else "prompt_yok"}
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_kare_") as d:
+        kareler = _ornek_kareler(path, int(thr["align_frames"]), d)
+        if not kareler:
+            return {"pass": True, "skipped": True, "reason": "kare_cikarilamadi"}
+        try:
+            skor = float(scorer(kareler, prompt))
+        except Exception as exc:  # skorlayici hatasi kapiyi dusurmemeli
+            return {"pass": True, "skipped": True, "reason": f"skorlayici_hatasi: {exc}"[:200]}
+    sonuc = {"score": round(skor, 4), "threshold": thr["align_min"], "frames": len(kareler),
+             "pass": skor >= thr["align_min"]}
+    if not sonuc["pass"]:
+        sonuc["error"] = f"prompt_mismatch: {skor:.3f} < {thr['align_min']}"
+    return sonuc
+
+
+def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str = "cpu"):
+    """transformers CLIP ile skorlayici uretir (yalnizca cagrilinca yuklenir).
+
+    Skor: karelerin prompt ile kosinus benzerliklerinin ortalamasi.
+    """
+    import torch
+    from PIL import Image
+    from transformers import CLIPModel, CLIPProcessor
+
+    model = CLIPModel.from_pretrained(model_id).to(device).eval()
+    islemci = CLIPProcessor.from_pretrained(model_id)
+
+    def skorla(kare_yollari, prompt):
+        resimler = [Image.open(y).convert("RGB") for y in kare_yollari]
+        girdi = islemci(text=[prompt], images=resimler, return_tensors="pt",
+                        padding=True, truncation=True).to(device)
+        with torch.no_grad():
+            r = model.get_image_features(pixel_values=girdi["pixel_values"])
+            m = model.get_text_features(input_ids=girdi["input_ids"],
+                                        attention_mask=girdi["attention_mask"])
+        r = r / r.norm(dim=-1, keepdim=True)
+        m = m / m.norm(dim=-1, keepdim=True)
+        return float((r @ m.T).mean())
+
+    return skorla
+
+
+def run_vision_qc(
+    path: str,
+    prompt: Optional[str] = None,
+    thresholds: Optional[dict] = None,
+    scorer=None,
+) -> dict:
+    """Gorsel QC (2. katman). SeedVR2/upscale gibi pahali adimlardan ONCE cagrilir.
+
+    Donus: {pass, reroll, errors, checks, elapsed_secs}. `reroll` True ise cagiran
+    taraf farkli seed ile yeniden uretmeli (deneme sayisini cagiran sinirlar).
+    """
+    t0 = time.time()
+    thr = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
+    integ = check_integrity(path)
+    if not integ["pass"]:
+        return {"pass": False, "reroll": True, "errors": [integ.get("error", "integrity_failed")],
+                "checks": {"integrity": integ}, "elapsed_secs": round(time.time() - t0, 2)}
+    checks = {
+        "flicker":   check_flicker(path, thr),
+        "sharpness": check_sharpness(path, thr),
+        "alignment": check_alignment(path, prompt, thr, scorer),
+    }
+    errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
+    return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,
+            "elapsed_secs": round(time.time() - t0, 2)}
+
+
+def reroll_karari(vision: dict, deneme: int, max_deneme: int = 2) -> bool:
+    """Bu sonucla yeniden uretilsin mi? deneme: su ana kadar yapilan uretim sayisi (1'den)."""
+    return bool(vision.get("reroll")) and deneme < max_deneme
+
+
 if __name__ == "__main__":
     import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == "--vision":
+        res = run_vision_qc(sys.argv[2], prompt=sys.argv[3] if len(sys.argv) > 3 else None)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        sys.exit(0 if res["pass"] else 1)
     if len(sys.argv) < 2:
-        print("Kullanim: qc_kapisi.py <dosya> [sure_sn] [cozunurluk]")
+        print("Kullanim: qc_kapisi.py <dosya> [sure_sn] [cozunurluk]\n"
+              "          qc_kapisi.py --vision <dosya> [prompt]")
         sys.exit(1)
     res = run_qc(
         sys.argv[1],
