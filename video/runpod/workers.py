@@ -36,9 +36,12 @@ import state
 # Async yardimci
 # ---------------------------------------------------------------------------
 
-async def _in_thread(func, *args):
+async def _in_thread(func, *args, **kwargs):
     """Senkron fonksiyonu thread pool'da çalıştırır; event loop serbest kalır."""
     loop = asyncio.get_running_loop()
+    if kwargs:
+        import functools
+        func = functools.partial(func, **kwargs)
     return await loop.run_in_executor(None, func, *args)
 
 
@@ -290,11 +293,18 @@ def _generate_clips_worker(
     clip_60_paths: list = []
     intermediates: list = []
 
-    _kesilme = _prompt_kesilme_uyarisi(final_prompt)
-    if _kesilme:
-        print(f"[generate] UYARI: {_kesilme}")
-        if job is not None:
-            job["warning"] = "; ".join(filter(None, [job.get("warning"), _kesilme]))
+    # final_prompt: tek metin (tüm klipler) ya da klip başına liste (sahne akışı)
+    if isinstance(final_prompt, (list, tuple)):
+        klip_promptlari = [p for p in final_prompt if p] or [""]
+    else:
+        klip_promptlari = [final_prompt]
+
+    for _p in dict.fromkeys(klip_promptlari):
+        _kesilme = _prompt_kesilme_uyarisi(_p)
+        if _kesilme:
+            print(f"[generate] UYARI: {_kesilme}")
+            if job is not None:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), _kesilme]))
 
     # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
     _custom_lora_loaded = False
@@ -335,7 +345,9 @@ def _generate_clips_worker(
             if job is not None:
                 job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
-            gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
+            # Klip başına prompt (sahne akışı) varsa aynı tohum: kompozisyon/renk klipler arasında
+            # tutarlı kalır, içerik farkını prompt verir. Tek promptta klipler aynı olmasın diye +idx.
+            gen = torch.Generator("cpu").manual_seed(seed if len(klip_promptlari) > 1 else seed + clip_idx)
             # Üretim öncesi VRAM parçalanmasını temizle
             gc.collect()
             torch.cuda.empty_cache()
@@ -349,7 +361,8 @@ def _generate_clips_worker(
             if _ref_image is not None:
                 _pipe_kwargs["image"] = _ref_image
 
-            _metin_kw = hizlandir.metin_kodla(state.PIPE, final_prompt, negative, cfg_var=guidance > 1.0)
+            _klip_prompt = klip_promptlari[min(clip_idx, len(klip_promptlari) - 1)]
+            _metin_kw = hizlandir.metin_kodla(state.PIPE, _klip_prompt, negative, cfg_var=guidance > 1.0)
 
             # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
             # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
@@ -575,9 +588,25 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
 
 def _tts_worker(
     text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
-    tts_script: str, tts_py: str = None, ref_path: str = None,
+    tts_script: str, tts_py: str = None, ref_path: str = None, stil: str = None,
 ):
-    """TTS subprocess. Thread'de çalışır. tts_py: Chatterbox venv python yolu."""
+    """TTS subprocess. Thread'de çalışır.
+
+    Önce VoxCPM2 (48 kHz, referans sesi klonlar, stil = duygu tarifi); kurulu değilse ya da
+    başarısız olursa Chatterbox (exaggeration/cfg) yedeği.
+    """
+    if config.TTS_MOTOR == "voxcpm2" and os.path.exists(config.VOXCPM_PYTHON):
+        cmd = [config.VOXCPM_PYTHON, tts_script, "--text", text, "--out", out_path,
+               "--lang", lang, "--motor", "voxcpm2"]
+        if ref_path and os.path.exists(ref_path):
+            cmd += ["--ses", ref_path]
+        if stil:
+            cmd += ["--stil", stil]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+            print("[tts] VoxCPM2 (48 kHz)" + (f" ref={os.path.basename(ref_path)}" if ref_path else ""))
+            return r
+        print(f"[tts] VoxCPM2 başarısız, Chatterbox'a düşülüyor: {(r.stderr or '')[-200:]}")
     exe = tts_py if (tts_py and os.path.exists(tts_py)) else (
         config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
     )
@@ -598,7 +627,7 @@ def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
     """ffmpeg ile ses gömer — video süresi korunur, kısa ses apad ile uzatılır. GPU gerektirmez."""
     video_dur = _video_duration(video_path)
     cmd = ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
-           "-c:v", "copy", "-c:a", "aac",
+           "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
            "-af", "apad",
            "-movflags", "+faststart"]
     if video_dur > 0:
@@ -608,6 +637,25 @@ def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
 
 
 LATENTSYNC_PY = "/workspace/envs/latentsync/bin/python"
+SFX_PY = "/workspace/pyenv/bin/python"
+
+
+def _sfx_worker(video_path: str, olaylar: list, out_path: str):
+    """Prompttaki ses tarifinden efekt üretip (AudioLDM2) videoya karıştırır. Betik yoksa None."""
+    betik = os.path.join(config.RUNPOD_DIR, "sfx_miks.py")
+    py = SFX_PY if os.path.exists(SFX_PY) else sys.executable
+    if not os.path.exists(betik):
+        return None
+    try:
+        r = subprocess.run([py, betik, "--video", video_path, "--olaylar", _json.dumps(olaylar, ensure_ascii=False),
+                            "--out", out_path], capture_output=True, text=True, timeout=900)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return subprocess.CompletedProcess([betik], 1, "", f"sfx_miks çalıştırılamadı: {exc}")
+    # Efektin hangi saniyeye kondu ve neye göre (parlama/pencere) bilgisi sunucu günlüğünde görünsün.
+    for satir in (r.stdout or "").splitlines():
+        if satir.startswith("[sfx]"):
+            print(satir)
+    return r
 
 
 def _yuz_kontrol_worker(video_path: str):

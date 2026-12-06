@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Prompttaki ses tarifinden efektleri üretir (AudioLDM2) ve videonun sesine zamanlı karıştırır.
+
+Kullanım:
+  python sfx_miks.py --video in.mp4 --olaylar '[{"sfx":"wind","mod":"ortam","hafif":true}]' --out out.mp4
+
+Olay biçimi (mert_engine.prompt.parser.sfx_olaylari):
+  sfx     : kanonik efekt adı (thunder, wind, rain ...)
+  mod     : "ortam" -> video boyunca arka plan; "an" -> tek seferlik ses
+  hafif   : kısık/uzak tarif edildiyse daha düşük seviye
+  pencere : [bas, son] sn, "an" olayının görsel karşılığının geçtiği sahne. Ses, bu aralıktaki
+            en güçlü parlama karesine (ör. şimşeğin indiği an) hizalanır.
+
+Seviyeler: arka plan efektleri anlatıcının ~14 dB (hafifse ~20 dB) altında tutulur, anlatıcıyı
+bastırmaz. Çıktı 48 kHz AAC 192k; görüntü yeniden kodlanmaz.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+import numpy as np
+
+SR = 48000
+MODEL = os.environ.get("MERT_SFX_MODEL", "cvssp/audioldm2")
+
+# Kanonik ad -> AudioLDM2 tarifi (mert_engine.audio.sfx.SFX_CATALOG varsa o kullanılır)
+_TARIF = {
+    "thunder": "low rolling thunder rumbling far away in a storm",
+    "wind": "wind blowing steadily over an open field",
+    "rain": "rain falling steadily",
+    "storm": "thunderstorm with strong wind",
+}
+_AN_TARIF = {
+    "thunder": "a single loud thunder clap, sharp crack of a nearby lightning strike followed by a short rumble",
+    "explosion": "a single loud explosion boom",
+    "glass_break": "glass shattering once",
+    "door_knock": "three knocks on a wooden door",
+    "gunshot": "a single gunshot",
+}
+
+
+def tarif(sfx, mod, hafif):
+    t = _AN_TARIF.get(sfx) if mod == "an" else None
+    if t is None:
+        t = _TARIF.get(sfx)
+    if t is None:
+        try:
+            from mert_engine.audio.sfx import SFX_CATALOG
+            t = SFX_CATALOG.get(sfx, (None,))[0]
+        except Exception:
+            t = None
+        t = t or sfx.replace("_", " ")
+    if hafif and mod != "an":
+        t = f"soft distant {t}, quiet background ambience"
+    return f"{t}, high quality, realistic field recording"
+
+
+def ffprobe_sure(yol):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", yol],
+                       capture_output=True, text=True)
+    return float(r.stdout.strip() or 0)
+
+
+def video_sesi(yol, sure):
+    """Videodaki mevcut ses (anlatıcı) 48 kHz mono; ses akışı yoksa sessizlik."""
+    n = int(round(sure * SR))
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+                       capture_output=True)
+    x = np.frombuffer(r.stdout, dtype=np.float32).copy() if r.returncode == 0 else np.zeros(0, np.float32)
+    out = np.zeros(n, np.float32)
+    out[:min(n, len(x))] = x[:n]
+    return out
+
+
+def parlama_ani(yol, bas, son, sure, kesim=False):
+    """[bas, son] aralığında görsel olayın (şimşek, patlama) başladığı an (sn); bulunamazsa None.
+
+    1) Ani parlama: ortalama/tepe parlaklıkta kare-kare büyük sıçrama.
+    2) Yavaş beliren parlak iz: Wan şimşeği çoğunlukla bir anda çakmaz, birkaç karede belirir.
+       Alt yarıdaki neredeyse beyaz piksel sayısının pencere başına göre kalıcı artışı aranır.
+    kesim=True: pencere başı klip geçişi; geçişin kendi parlaklık sıçraması sayılmaz.
+    """
+    bas, son = max(0.0, bas), min(sure, son)
+    if kesim:
+        bas = min(son, bas + 0.2)
+    if son - bas < 0.2:
+        return None
+    w, h = 160, 90
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{bas:.3f}", "-t", f"{son - bas:.3f}", "-i", yol,
+                        "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    kare = np.frombuffer(r.stdout, dtype=np.uint8)
+    n = len(kare) // (w * h)
+    if n < 8:
+        return None
+    luma = kare[:n * w * h].reshape(n, h, w).astype(np.float32)
+    adim = (son - bas) / n
+    duz = luma.reshape(n, -1)
+    ort = duz.mean(1)
+    tepe = np.percentile(duz, 99, axis=1)   # küçük ama parlak şimşek kanalı ortalamada kaybolmasın
+    skor = np.maximum(np.diff(ort), 0) + 0.5 * np.maximum(np.diff(tepe), 0)
+    i = int(np.argmax(skor))
+    if skor[i] >= 4.0:
+        return bas + (i + 1) * adim
+    beyaz = (luma[:, h // 2:, :] >= 245).sum(axis=(1, 2)).astype(np.float32)
+    taban = float(np.median(beyaz[:6]))
+    esik = taban + max(5.0, 0.25 * taban)
+    ust = beyaz > esik
+    for j in range(6, n - 2):
+        if ust[j] and ust[j + 1] and ust[j + 2]:
+            return bas + j * adim
+    return ince_parlak_iz(yol, bas, son)
+
+
+def ince_parlak_iz(yol, bas, son, w=320, h=180):
+    """3) Yavaş beliren ince şimşek kanalı: 60 fps'e ara karelenmiş Wan şimşeği ~1 sn'de belirir
+    ve küçültülmüş karede neredeyse beyaza ulaşmaz (şimşek testi 5: yöntem 1 ve 2 None, efekt
+    pencere başına düştü, gök gürültüsü şimşekten ~0,5 sn önce geldi). Alt yarıda yatay
+    komşularından belirgin parlak (ince, dikey) piksel sayısı izlenir; geniş ufuk ışığı sayılmaz.
+    Sayı, tabandan tepeye yükselişin %30'unu geçtiği ilk an şimşeğin göründüğü an sayılır."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{bas:.3f}", "-t", f"{son - bas:.3f}", "-i", yol,
+                        "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    kare = np.frombuffer(r.stdout, dtype=np.uint8)
+    n = len(kare) // (w * h)
+    if n < 8:
+        return None
+    alt = kare[:n * w * h].reshape(n, h, w)[:, h // 2:, :].astype(np.float32)
+    k = 8  # 17 piksellik yatay komşuluk ortalaması
+    dolgu = np.pad(alt, ((0, 0), (0, 0), (k, k)), mode="edge")
+    birikim = np.cumsum(dolgu, axis=2)
+    birikim = np.concatenate([np.zeros_like(birikim[:, :, :1]), birikim], axis=2)
+    komsu = (birikim[:, :, 2 * k + 1:] - birikim[:, :, :-(2 * k + 1)]) / (2 * k + 1)
+    sayi = ((alt - komsu) > 35).sum(axis=(1, 2)).astype(np.float32)
+    sayi = np.convolve(sayi, np.ones(5) / 5, mode="same")
+    tepe_i = int(np.argmax(sayi))
+    taban_i = int(np.argmin(sayi[:tepe_i + 1]))
+    taban, tepe = float(sayi[taban_i]), float(sayi[tepe_i])
+    if tepe < max(2.0 * taban, taban + 60.0):
+        return None
+    esik = taban + 0.3 * (tepe - taban)
+    for j in range(taban_i, tepe_i + 1):
+        if sayi[j] >= esik:
+            return bas + j * (son - bas) / n
+    return None
+
+
+def rms(x):
+    return float(np.sqrt(np.mean(np.square(x)) + 1e-12))
+
+
+# Efekt türüne göre bant: AudioLDM2 (16 kHz) çıktısının üst bandı doğal rüzgar/gök gürültüsü değil,
+# tıslama ("cızırtı") olarak duyuluyordu (test 1: konuşma sonrası boşlukta 4-12 kHz baskın).
+_BANT = {"wind": (60, 3500), "wind_light": (60, 3500), "wind_storm": (50, 4000),
+         "thunder": (30, 2500), "storm": (30, 3500), "earthquake_rumble": (20, 1000)}
+_AN_BANT = {"thunder": (25, 7000)}
+
+
+def yeniden_ornekle(x, sr_in, bant=None):
+    """sr_in -> 48 kHz, ffmpeg'in kaliteli yeniden örnekleyicisiyle (doğrusal enterpolasyon
+    üst bantta yansıma/tıslama üretiyordu); bant=(alt, üst) Hz verilirse süzülür."""
+    if sr_in == SR and not bant:
+        return x.astype(np.float32)
+    filtre = [f"aresample={SR}:filter_size=64:cutoff=0.97"]
+    if bant:
+        filtre += [f"highpass=f={bant[0]}:poles=2", f"lowpass=f={bant[1]}:poles=2", f"lowpass=f={bant[1]}:poles=2"]
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr_in), "-ac", "1", "-i", "pipe:0",
+                        "-af", ",".join(filtre), "-f", "f32le", "-ar", str(SR), "-ac", "1", "pipe:1"],
+                       input=np.ascontiguousarray(x, dtype=np.float32).tobytes(), capture_output=True)
+    if r.returncode != 0:
+        t_out = np.arange(int(len(x) * SR / sr_in)) / SR
+        return np.interp(t_out, np.arange(len(x)) / sr_in, x).astype(np.float32)
+    return np.frombuffer(r.stdout, np.float32).copy()
+
+
+def _dil_modeli_uret(self, inputs_embeds=None, max_new_tokens=8, **model_kwargs):
+    """diffusers AudioLDM2.generate_language_model'in önbelleksiz eşdeğeri.
+
+    transformers >= 4.5x'te GPT2Model artık GenerationMixin değil (_get_initial_cache_position
+    yok) ve diffusers'ın yolu AttributeError veriyor. 8 adımlık üretimde önbellek gereksiz:
+    her adımda tüm dizi yeniden işlenir, sonuç aynıdır.
+    """
+    import torch
+    max_new_tokens = max_new_tokens or getattr(self.language_model.config, "max_new_tokens", None) or 8
+    maske = model_kwargs.get("attention_mask")
+    for _ in range(max_new_tokens):
+        cikti = self.language_model(inputs_embeds=inputs_embeds, attention_mask=maske,
+                                    output_hidden_states=True, return_dict=True)
+        inputs_embeds = torch.cat([inputs_embeds, cikti.hidden_states[-1][:, -1:, :]], dim=1)
+        if maske is not None:
+            maske = torch.cat([maske, maske.new_ones((maske.shape[0], 1))], dim=1)
+    return inputs_embeds[:, -max_new_tokens:, :]
+
+
+class Uretici:
+    def __init__(self):
+        import torch
+        from diffusers import AudioLDM2Pipeline
+        self.torch = torch
+        cihaz = "cuda" if torch.cuda.is_available() else "cpu"
+        tip = torch.float16 if cihaz == "cuda" else torch.float32
+        self.pipe = AudioLDM2Pipeline.from_pretrained(MODEL, torch_dtype=tip).to(cihaz)
+        self.pipe.set_progress_bar_config(disable=True)
+        if not hasattr(self.pipe.language_model, "_get_initial_cache_position"):
+            self.pipe.generate_language_model = _dil_modeli_uret.__get__(self.pipe)
+        self.cihaz = cihaz
+        self.sr = 16000
+
+    def uret(self, metin, saniye, tohum, bant=None):
+        g = self.torch.Generator(self.cihaz).manual_seed(tohum)
+        # AudioLDM2 en iyi ~10 sn'de; daha uzun ortam sesleri döngüyle uzatılır
+        uzunluk = float(min(max(saniye, 2.5), 10.24))
+        ses = self.pipe(metin, negative_prompt="low quality, distorted, music, speech, voice, talking",
+                        num_inference_steps=100, audio_length_in_s=uzunluk, num_waveforms_per_prompt=1,
+                        guidance_scale=3.5, generator=g).audios[0]
+        return yeniden_ornekle(np.asarray(ses, dtype=np.float32), self.sr, bant)
+
+
+def dongu(x, n, capraz=SR // 2):
+    """x'i çapraz geçişli döngüyle n örneğe uzatır."""
+    if len(x) >= n:
+        return x[:n]
+    capraz = min(capraz, len(x) // 4)
+    out = x.copy()
+    rampa = np.linspace(0, 1, capraz, dtype=np.float32)
+    while len(out) < n:
+        out[-capraz:] = out[-capraz:] * (1 - rampa) + x[:capraz] * rampa
+        out = np.concatenate([out, x[capraz:]])
+    return out[:n]
+
+
+def vurus_bul(x, on_pay=0.08):
+    """Tek seferlik sesin asıl vuruşu: zarfın tepe değerinin yarısına ilk ulaştığı örnek.
+    AudioLDM2 'thunder clap' çıktısında asıl çatırtıdan önce ~1 sn'lik hafif gürleme olabiliyor;
+    yalnızca %12 eşik geçişine hizalanınca çatırtı şimşekten 1,4 sn sonra duyuldu
+    (şimşek testi 6). (kırpma_başı, vuruş) döndürür: vuruştan `on_pay` sn öncesinden kırpılır."""
+    pencere = max(1, int(0.01 * SR))
+    zarf = np.convolve(np.abs(x), np.ones(pencere) / pencere, mode="same")
+    tepe = float(np.max(zarf)) or 1.0
+    vurus = int(np.argmax(zarf >= 0.5 * tepe))
+    return max(0, vurus - int(on_pay * SR)), vurus
+
+
+def karistir(video, olaylar, out, uretici=None):
+    sure = ffprobe_sure(video)
+    if sure <= 0:
+        raise SystemExit("[x] video süresi okunamadı")
+    n = int(round(sure * SR))
+    ses = video_sesi(video, sure)
+    konusma_var = rms(ses) > 1e-3
+    efekt = np.zeros(n, np.float32)
+    uretici = uretici or Uretici()
+    for k, o in enumerate(olaylar):
+        sfx, mod, hafif = o["sfx"], o.get("mod", "ortam"), bool(o.get("hafif"))
+        metin = tarif(sfx, mod, hafif)
+        if mod == "an":
+            pencere = o.get("pencere") or [0.0, sure]
+            kesim = bool(o.get("kesim"))
+            an = parlama_ani(video, float(pencere[0]), float(pencere[1]), sure, kesim)
+            if an is not None:
+                kaynak = "parlama karesi"
+            elif kesim:
+                # olay, kendisini anlatan klibin ilk karesinden itibaren ekranda
+                an, kaynak = float(pencere[0]), "olayın göründüğü klip başı"
+            else:
+                an, kaynak = (float(pencere[0]) + min(sure, float(pencere[1]))) / 2, "sahne ortası"
+            # gök gürültüsü yakın düşen şimşekte parlamadan ~0.15 sn sonra duyulur
+            an = min(max(0.0, an + (0.15 if sfx == "thunder" else 0.0)), sure - 0.1)
+            x = uretici.uret(metin, 5.0, 1000 + k, _AN_BANT.get(sfx))
+            kirp, vurus = vurus_bul(x)
+            x = x[kirp:].copy()
+            giris = min(len(x), int(0.03 * SR))  # kırpılan baştaki tık olmasın
+            x[:giris] *= np.linspace(0, 1, giris, dtype=np.float32)
+            x = x / (np.max(np.abs(x)) or 1.0) * (0.35 if hafif else 0.7)
+            # asıl vuruş 'an'a denk gelsin (kırpma payı kadar önce başlar)
+            bas = max(0, int(an * SR) - (vurus - kirp))
+            m = min(len(x), n - bas)
+            sonma = np.ones(m, np.float32)
+            sonma[-min(m, SR // 4):] = np.linspace(1, 0, min(m, SR // 4))
+            efekt[bas:bas + m] += x[:m] * sonma
+            print(f"[sfx] {sfx} (an) {an:.2f} sn ({kaynak}): {metin}")
+        else:
+            x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k, _BANT.get(sfx)), n)
+            hedef = (rms(ses) if konusma_var else 0.1) * 10 ** ((-20 if hafif else -14) / 20)
+            x = x * (hedef / rms(x))
+            rampa = min(n // 4, SR // 2)
+            x[:rampa] *= np.linspace(0, 1, rampa, dtype=np.float32)
+            x[-rampa:] *= np.linspace(1, 0, rampa, dtype=np.float32)
+            efekt += x
+            print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
+    mix = ses + efekt
+    # AAC kodlaması örnek tepesini aşar (true peak): QC -1 dBTP sınırı için -2 dBFS'de tut
+    tavan = 10 ** (-2 / 20)
+    tepe = float(np.max(np.abs(mix)))
+    if tepe > tavan:
+        mix *= tavan / tepe
+    # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video,
+                        "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0",
+                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-ar", str(SR), "-t", f"{sure:.3f}", "-movflags", "+faststart", out],
+                       input=mix.astype(np.float32).tobytes(), capture_output=True)
+    r.stderr = r.stderr.decode(errors="replace")
+    if r.returncode != 0:
+        raise SystemExit(f"[x] ffmpeg: {r.stderr[-300:]}")
+    print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {sure:.2f} sn)")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--video", required=True)
+    p.add_argument("--olaylar", required=True, help="JSON liste")
+    p.add_argument("--out", required=True)
+    a = p.parse_args()
+    olaylar = json.loads(a.olaylar)
+    if not olaylar:
+        raise SystemExit("[x] olay yok")
+    karistir(a.video, olaylar, a.out)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

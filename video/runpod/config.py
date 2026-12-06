@@ -19,6 +19,10 @@ os.environ["HF_HOME"] = HF_HOME
 os.environ.pop("HF_HUB_CACHE", None)
 SCRIPT_DIR   = os.path.dirname(os.path.abspath(__file__))
 TTS_PYTHON   = "/workspace/envs/tts/bin/python"
+VOXCPM_PYTHON = "/workspace/envs/voxcpm/bin/python"
+# Konuşma motoru: VoxCPM2 48 kHz, temiz (gürültü tabanı -83 dB); Chatterbox 24 kHz, -66 dB ve
+# 99% enerji 5.8 kHz'in altında ("bozuk hoparlör" şikâyeti). VoxCPM kurulu değilse Chatterbox.
+TTS_MOTOR = os.environ.get("MERT_TTS_MOTOR", "voxcpm2")
 
 # BUG-11 FIX: pod'da betikler /workspace/video/runpod/ altinda; /upscale ve /tts burada
 RUNPOD_DIR        = "/workspace/video/runpod"
@@ -28,10 +32,25 @@ SEEDVR2_MODEL_DIR = "/workspace/models/SEEDVR2"
 SES_KLASORU       = "/workspace/video/sesler"
 
 # Erkek/kadin referans ses yollari (kurulum.sh tarafindan olusturulan dizine yerlestirilir)
+# "nötr" (cinsiyet belirtilmemiş) da sabit bir anlatıcıya bağlanır: referanssız TTS her seferinde
+# farklı/rastgele bir ses veriyordu.
 VOICE_REFS = {
     "erkek": os.path.join(SES_KLASORU, "erkek.wav"),
     "kadın": os.path.join(SES_KLASORU, "kadin.wav"),
     "kadin": os.path.join(SES_KLASORU, "kadin.wav"),
+    "nötr":  os.path.join(SES_KLASORU, "erkek.wav"),
+    "notr":  os.path.join(SES_KLASORU, "erkek.wav"),
+}
+
+# Duygu -> VoxCPM2 konuşma tarzı tarifi (Chatterbox'ın exaggeration/cfg karşılığı)
+EMOTION_STIL: dict = {
+    "nötr":    "calm, clear and natural speaking voice",
+    "notr":    "calm, clear and natural speaking voice",
+    "duygulu": "warm, emotional and expressive voice",
+    "sinirli": "tense, angry and forceful voice",
+    "sakin":   "very calm, soft and soothing voice",
+    "rahat":   "relaxed, easygoing and friendly voice",
+    "relax":   "relaxed, easygoing and friendly voice",
 }
 
 # Duygu -> Chatterbox exaggeration / cfg_weight eslesmesi

@@ -62,7 +62,10 @@ def eslesir(metin, anahtar):
     """Anahtar bir kelimenin başında geçiyor mu? "=" ile başlayan anahtar tam kelime olmalı ("=at" atlet'i tutmaz)."""
     tam = anahtar.startswith("=")
     a = re.escape(kucuk(anahtar.lstrip("=")).strip())
-    desen = rf"(?<!\w){a}(?!\w)" if tam else rf"(?<!\w){a}"
+    # Yokluk eki (-sız/-siz/-suz/-süz) anlamı tersine çevirir: "yağmursuz" yağmur şablonunu,
+    # "sessiz" ses şablonunu tetiklememeli (şimşek testi 4'te "Yağmursuz kuru bir fırtına"
+    # yağmur damlası şablonu ekletti).
+    desen = rf"(?<!\w){a}(?!\w)" if tam else rf"(?<!\w){a}(?!s[ıiuü]z)"
     return re.search(desen, metin) is not None
 
 
@@ -87,24 +90,88 @@ def cumle(metin):
     return metin[:1].upper() + metin[1:] + "." if metin else ""
 
 
+# Olumsuz yüklem -> olumlu karşılık. "The cloud does not change" kalıbı aşağıdaki genel
+# "no/do not ..." silmesine kalırsa cümle "The shape of the cloud ." diye yüklemsiz kalıyordu.
+_OLUMSUZ_YUKLEM = [
+    (r"\b(?:does not|doesn't|never) (?:change|changes)\b", "remains unchanged"),
+    (r"\b(?:do not|don't|never) change\b", "remain unchanged"),
+    (r"\b(?:does not|doesn't|never) moves?\b", "remains still"),
+    (r"\b(?:do not|don't) move\b", "remain still"),
+    (r"\b(?:is|are) not changing\b", "stay constant"),
+]
+# "no/without X" öbeği bir sonraki ", ; :" ya da " and/but/while" bağlacında biter; yoksa
+# "A dry storm without rain and the air is dry" cümlesinin devamını da silerdi (şimşek testi 5).
+_OLUMSUZ_KALIP = re.compile(
+    r"\b(?:(no|without)\b[^,.;:!?]*?(?=\s+(?:and|but|while)\b|[,.;:!?]|$)"
+    r"|(never|avoid|don't|do not|does not|doesn't)\b[^,.;:!?]*)", re.I)
+# "no/without X" bir isim öbeğini niteler ("A dry storm without rain" -> "A dry storm"); önünde
+# bu fiiller varsa öbek yüklemin parçasıdır ("There are no people") ve silinince cümle yarım kalır.
+_YUKLEM_SONU = re.compile(r"\b(is|are|was|were|be|been|has|have|had|there's|contains?|shows?|includes?)\s*$", re.I)
+
+
+def _olumsuz_temizle(cumle_metni):
+    """Kalan olumsuz kalıpları cümleden çıkarır. "no/without X" niteleyicisi ve virgülle ayrılmış
+    öğeler yalnızca kendi kısmıyla silinir; olumsuzluk cümlenin yüklemiyse (önünde ayırıcı yok ya
+    da "there are no ...") yarım cümle bırakmamak için cümle tümden atılır."""
+    while True:
+        m = _OLUMSUZ_KALIP.search(cumle_metni)
+        if not m:
+            cumle_metni = cumle_metni.lstrip(" ,;:")
+            return cumle_metni[:1].upper() + cumle_metni[1:]
+        once = cumle_metni[:m.start()].rstrip()
+        w = re.search(r"\bwith\s*$", once, re.I)
+        if w:
+            once = once[:w.start()].rstrip()
+        elif once and not once.endswith((",", ";", ":")):
+            if not m.group(1) or _YUKLEM_SONU.search(once):
+                return ""
+        sonra = cumle_metni[m.end():].lstrip()
+        if m.group(1):  # öbek silinince baştaki bağlaç kalmasın: "A storm and the air" -> "A storm, the air"
+            sonra = re.sub(r"^(?:and|but|while)\b\s*", ", " if once else "", sonra, flags=re.I)
+        cumle_metni = (once + " " + sonra).strip()
+
+
 def olumlu_yap(metin):
     """Olumsuz ifadeleri olumlu karşılıklarına çevirir ya da siler (CFG 1.0'da negatif çalışmaz)."""
     for olumsuz, olumlu in kutuphane()["gelistirici"]["olumlu"].items():
         metin = re.sub(rf"\b{re.escape(olumsuz)}\b", olumlu, metin, flags=re.I)
-    # kalan "no X" / "without X" kalıplarını cümleden çıkar (virgüle ya da noktaya kadar)
-    metin = re.sub(r"(,\s*)?\b(no|without|never|avoid|don't|do not)\b[^,.]*", "", metin, flags=re.I)
-    metin = re.sub(r"\s+,", ",", metin)
-    metin = re.sub(r",\s*,+", ",", metin)
-    metin = re.sub(r",\s*\.", ".", metin)
+    for desen, olumlu in _OLUMSUZ_YUKLEM:
+        metin = re.sub(desen, olumlu, metin, flags=re.I)
+    cumleler = [_olumsuz_temizle(c) for c in re.split(r"(?<=[.!?])\s+", metin.strip())]
+    metin = " ".join(c for c in cumleler if c.strip(" ,.;:"))
+    metin = re.sub(r"\s+([,;:])", r"\1", metin)
+    metin = re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", metin)
+    metin = re.sub(r"[,;:]\s*\.", ".", metin)
+    metin = re.sub(r"\s+([.!?])", r"\1", metin)
     metin = re.sub(r"\.\s*\.", ".", metin)
+    metin = re.sub(r"(^|[.!?]\s+)[,;:]\s*", r"\1", metin)
     return re.sub(r"\s{2,}", " ", metin).strip(" ,")
 
 
 # ---------------------------------------------------------------- çeviri
+# opus-mt'nin bozduğu kelimeler -> anlamı koruyan, doğru çevrilen karşılıklar (pod'da ölçüldü:
+# "zengin ama abartısız renkler" -> "rich but non-existent colors", "Abartısız bir ışık" ->
+# "Literally a light"; "doğal" ile "rich but natural colors").
+_CEVIRI_ONCESI = {
+    "abartısız": "doğal",
+    "abartısızca": "doğal biçimde",
+}
+
+
+def ceviri_oncesi_duzelt(metin):
+    def degistir(m):
+        k = m.group(0)
+        yeni = _CEVIRI_ONCESI[kucuk(k)]
+        return yeni[:1].upper() + yeni[1:] if k[:1].isupper() else yeni
+    desen = r"(?<!\w)(" + "|".join(sorted(map(re.escape, _CEVIRI_ONCESI), key=len, reverse=True)) + r")(?!\w)"
+    return re.sub(desen, degistir, metin, flags=re.I)
+
+
 def cevir(metin, cihaz="cpu"):
     """Türkçe -> İngilizce. Model yoksa sözlükle kaba çeviri. (çeviri, yöntem) döndürür."""
     if ingilizce_mi(metin):
         return metin, "yok (zaten İngilizce)"
+    metin = ceviri_oncesi_duzelt(metin)
     global _ceviri
     try:
         if _ceviri is None:
@@ -118,13 +185,34 @@ def cevir(metin, cihaz="cpu"):
         tok, model = _ceviri
         import torch
 
+        # Uzun metin tek seferde çevrilince 256 token'da kesiliyordu (sahne akışlı promptların
+        # sonu kayboluyordu): cümle gruplarına bölüp ayrı ayrı çevir.
+        parcalar = _ceviri_parcalari(metin, lambda t: len(tok(t)["input_ids"]))
         with torch.inference_mode():
-            girdi = tok([metin], return_tensors="pt", truncation=True, max_length=256)
-            cikti = model.generate(**girdi, num_beams=4, max_new_tokens=200)
-        return tok.decode(cikti[0], skip_special_tokens=True), "opus-mt"
+            girdi = tok(parcalar, return_tensors="pt", padding=True, truncation=True, max_length=256)
+            cikti = model.generate(**girdi, num_beams=4, max_new_tokens=256)
+        return " ".join(tok.decode(c, skip_special_tokens=True).strip() for c in cikti), "opus-mt"
     except Exception as e:  # model indirilmemiş / torch yok: sözlüğe düş
         print(f"[i] Çeviri modeli kullanılamadı ({type(e).__name__}); sözlükle devam ediliyor.")
         return sozluk_cevir(metin), "sözlük"
+
+
+def _ceviri_parcalari(metin, token_say, sinir=60):
+    """Metni cümle sınırlarından, her parça `sinir` token'ı aşmayacak şekilde gruplar.
+    opus-mt uzun, çok cümleli girdide cümleleri karıştırıyor ("The photo is real, but the natural
+    storm, but ..."); kısa parçalar (çoğunlukla tek cümle) çok daha doğru çevriliyor."""
+    cumleler = [c for c in re.split(r"(?<=[.!?;])\s+|\n+", metin.strip()) if c.strip()]
+    parcalar, simdiki = [], ""
+    for c in cumleler:
+        aday = f"{simdiki} {c}".strip()
+        if simdiki and token_say(aday) > sinir:
+            parcalar.append(simdiki)
+            simdiki = c
+        else:
+            simdiki = aday
+    if simdiki:
+        parcalar.append(simdiki)
+    return parcalar or [metin]
 
 
 def sozluk_cevir(metin):
@@ -208,8 +296,27 @@ KACIN_ANAHTARLAR = [
 ]
 
 
+# Ekran dışı anlatım ifadeleri: konuşanın yüzü görünmez, portre/dudak senkronu modu açılmaz.
+# (Şimşek videosunda "Türkçe anlatıcı sesi" portre kalıbını açıp ekrana kadın yüzü getirmişti.)
+EKRAN_DISI_SES = ["anlatıcı sesi", "anlatıcının sesi", "dış ses", "seslendirme", "sesli anlatım",
+                  "voice-over", "voice over", "voiceover", "narrator voice", "off-screen", "ekran dışı"]
+# "İnsan, hayvan, bina veya araç olmasın" / "kimse olmasın" / "no humans": insan istenmiyor
+_INSAN_YASAK = re.compile(
+    r"(?<!\w)(?:insan\w*|kişi\w*|kimse|people|humans?|persons?)"
+    r"(?:\s*(?:,|ve|veya|ya da|ile|or|and)\s*\w+)*\s+"
+    r"(?:olmasın|olmamalı\w*|bulunmasın|görünmesin|gözükmesin|yer almasın|yok|yoktur|istemiyorum)"
+    r"|(?<!\w)(?:no|without)\s+(?:humans?|people|persons?|faces?)(?!\w)",
+    re.IGNORECASE,
+)
+
+
 def _lipsync_mi(tr_kucuk):
-    return any(a in tr_kucuk for a in LIPSYNC_ANAHTARLAR)
+    if _INSAN_YASAK.search(tr_kucuk):
+        return False
+    if any(a in tr_kucuk for a in LIPSYNC_ANAHTARLAR if a not in ("anlatıcı", "seslendirme")):
+        return True
+    # "anlatıcı" tek başına ekranda anlatan kişi olabilir; "anlatıcı sesi"/"dış ses" ise ekran dışıdır
+    return "anlatıcı" in tr_kucuk and not any(e in tr_kucuk for e in EKRAN_DISI_SES)
 
 
 def _risk_uyanisi(tr_kucuk):

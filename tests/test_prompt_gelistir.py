@@ -230,3 +230,81 @@ if __name__ == "__main__":
         fn()
         print(f"ok  {ad}")
     print(f"{len(testler)} test geçti")
+
+
+def test_genis_aci_balik_gozu_degil():
+    # "geniş açılı bir açılış planı" -> 8mm fisheye distorsiyonu çıkıyordu (şimşek videosu)
+    p = g.gelistir("geniş açılı bir planda ovanın üzerinde fırtına bulutu")["prompt"]
+    assert "Wide establishing shot" in p and "isheye" not in p
+    assert "Fisheye" in g.gelistir("balık gözü lensle sokak")["prompt"]
+
+
+def test_doga_sahnesine_insan_ve_sehir_sizmaz():
+    p = g.gelistir("alacakaranlıkta ovada fırtına bulutu")["prompt"]
+    assert "hair" not in p and "fabric" not in p and "city lights" not in p
+    assert "Stormy sky" in p and "Blue hour" in p
+    # "sahnelerde" spot ışığı tetiklemez
+    assert "spotlight" not in g.gelistir("tüm sahnelerde aynı orman")["prompt"]
+
+
+def test_anlatici_sesi_portre_acmaz():
+    assert g.gelistir("ovada fırtına bulutu, Türkçe anlatıcı sesi")["lipsync"] is False
+    assert g.gelistir("dış ses eşliğinde deniz kenarı")["lipsync"] is False
+    assert g.gelistir("kameraya konuşan kadın")["lipsync"] is True
+    assert g.gelistir("anlatıcı kameraya bakıp anlatıyor")["lipsync"] is True
+    assert g.gelistir("kameraya konuşan kadın. İnsan, hayvan veya bina olmasın")["lipsync"] is False
+
+
+def test_ceviri_parcalari():
+    say = lambda t: len(t.split())  # noqa: E731
+    metin = "Bir iki üç. Dört beş altı. " + " ".join(["kelime"] * 70) + ". Son."
+    parcalar = g._ceviri_parcalari(metin, say, sinir=10)
+    assert parcalar[0] == "Bir iki üç. Dört beş altı."
+    assert parcalar[-1] == "Son." and len(parcalar) == 3
+
+
+def test_olumsuz_yuklem_yarim_cumle_birakmaz():
+    # Pod çıktısı (şimşek testi 3): "do not change" silinince "The shape ... of the cloud ." kalıyordu.
+    t = g.olumlu_yap("The shape, size, and texture of the cloud do not change during the video. The movements are fluid.")
+    assert t == "The shape, size, and texture of the cloud remain unchanged during the video. The movements are fluid."
+    assert g.olumlu_yap("The camera never moves.") == "The camera remains still."
+    # yüklemi olumsuz ve karşılığı bilinmeyen cümle tümden düşer, yarım kalmaz
+    assert g.olumlu_yap("No people are visible. Rain falls.") == "Rain falls."
+    # "with no X" ve noktalı virgüllü liste temiz kalır
+    assert g.olumlu_yap("A street with no cars, quiet.") == "A street, quiet."
+    assert g.olumlu_yap("A road; no cars; empty.") == "A road; empty."
+    for t in ("The cloud does not change. Calm sea, without waves.", "Wind, no rain."):
+        s = g.olumlu_yap(t)
+        assert " ." not in s and ",." not in s and "  " not in s
+
+
+def test_ceviri_oncesi_abartisiz():
+    # opus-mt "abartısız"ı "non-existent"/"literally" diye çeviriyor: anlamdaşıyla değiştir.
+    assert g.ceviri_oncesi_duzelt("zengin ama abartısız renkler") == "zengin ama doğal renkler"
+    assert g.ceviri_oncesi_duzelt("Abartısız bir ışık.") == "Doğal bir ışık."
+    assert g.ceviri_oncesi_duzelt("abartısızlık") == "abartısızlık"  # başka kelimeye dokunmaz
+
+
+def test_yokluk_eki_sablon_tetiklemez():
+    # Şimşek testi 4: "Yağmursuz kuru bir fırtına" yağmur damlası şablonunu ekletiyordu.
+    assert not g.eslesir("yağmursuz kuru bir fırtına", "yağmur")
+    assert not g.eslesir("sessiz bir oda", "ses")
+    assert g.eslesir("yağmurlu bir sokak", "yağmur")
+    p = g.gelistir("Yağmursuz kuru bir fırtına; hava kuru ve berraktır. Alacakaranlıkta şimşek.")["prompt"]
+    assert "Raindrops" not in p and "wet ground" not in p
+    assert "Raindrops" in g.gelistir("yağmurlu bir sokak")["prompt"]
+
+
+def test_niteleyici_olumsuzluk_cumleyi_dusurmez():
+    # "without rain" bir isim öbeğini niteler: yalnız o kısım silinir, cümle kalır.
+    assert g.olumlu_yap("A dry storm without rain; the air is dry and clear.") == "A dry storm; the air is dry and clear."
+    # yüklemin parçası olan "no" cümleyi düşürür (yarım "There are" kalmaz)
+    assert g.olumlu_yap("There are no people. Rain falls.") == "Rain falls."
+
+
+def test_olumsuz_obek_baglacta_biter():
+    # Şimşek testi 5: "A dry storm without rain and the air is dry and clear." -> "A dry storm ."
+    assert g.olumlu_yap("A dry storm without rain and the air is dry and clear.") == "A dry storm, the air is dry and clear."
+    assert g.olumlu_yap("No people and no cars, a calm street.") == "A calm street."
+    t = g.olumlu_yap("A dry storm without rain. Calm sea, without waves.")
+    assert " ." not in t and t == "A dry storm. Calm sea."

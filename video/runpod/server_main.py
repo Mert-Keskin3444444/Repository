@@ -45,6 +45,7 @@ if _VIDEO_DIR not in sys.path:
 
 try:
     from prompt_gelistir import gelistir as _gelistir
+    from prompt_gelistir import cevir as _cevir
     _GELISTIR_OK = True
 except Exception as _e:
     print(f"[server] prompt_gelistir yuklenemedi: {_e}  (entegrasyon devre disi)")
@@ -138,6 +139,7 @@ async def _run_tts_lipsync_pipeline(
     req_duration: float, path: str, ts: str, uid: str,
     job=None,
     pre_audio_path: str = None,
+    lipsync: bool = True,
 ):
     """
     TTS uretir (veya onceden uretilmis dosyayi kullanir), lipsync uygular, ses gomme fallback yapar.
@@ -174,6 +176,7 @@ async def _run_tts_lipsync_pipeline(
                 req_speech, audio_path, req_lang,
                 emo["exaggeration"], emo["cfg"],
                 tts_script, tts_py, ref_path,
+                stil=config.EMOTION_STIL.get(emo_key),
             )
         if tts_result.returncode != 0:
             try:
@@ -189,9 +192,10 @@ async def _run_tts_lipsync_pipeline(
     out_sesli = path.replace(".mp4", "_sesli.mp4")
     orig_path = path
     lipsync_script = os.path.join(config.RUNPOD_DIR, "lipsync.sh")
-    print("[pipeline] LatentSync uygulanıyor (her zaman açık) ...")
+    if lipsync:
+        print("[pipeline] LatentSync uygulanıyor ...")
     if job:
-        job["stage"] = "dudak senkronu uygulanıyor"
+        job["stage"] = "dudak senkronu uygulanıyor" if lipsync else "ses videoya ekleniyor"
         job["progress"] = 78
 
     # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
@@ -203,8 +207,11 @@ async def _run_tts_lipsync_pipeline(
             state._PIPE_RELOAD_FAILED = False
         # Yüz yoksa LatentSync kesin düşer: Wan'ı boşa silip ~100 s'de geri yüklememek için
         # önce LatentSync'in kendi algılayıcısıyla örnek karelere bak (kontrol yapılamazsa dene).
-        yuz = await workers._in_thread(workers._yuz_kontrol_worker, path)
-        if yuz is False:
+        yuz = (await workers._in_thread(workers._yuz_kontrol_worker, path)) if lipsync else False
+        if not lipsync:
+            r = None
+            print("[pipeline] Ekran dışı anlatım: dudak senkronu uygulanmıyor, ses gömülecek")
+        elif yuz is False:
             r = None
             print("[pipeline] Videoda yüz yok: lipsync atlandı, Wan VRAM'de kaldı")
         else:
@@ -234,12 +241,15 @@ async def _run_tts_lipsync_pipeline(
         except FileNotFoundError:
             pass
     else:
-        if r is None:
+        if r is None and not lipsync:
+            lipsync_warning = None
+        elif r is None:
             lipsync_warning = "Videoda yüz tespit edilemedi; dudak senkronu atlandı, ses gömüldü"
         else:
             warn_raw = r.stderr[-200:].strip() if r.stderr else ""
             lipsync_warning = warn_raw or "Lipsync basarisiz, ses gomme kullanildi"
-        print(f"[pipeline] Lipsync hatasi — AAC gömme fallback: {lipsync_warning}")
+        if lipsync_warning:
+            print(f"[pipeline] Lipsync hatasi — AAC gömme fallback: {lipsync_warning}")
         r2 = await workers._in_thread(workers._audio_embed_worker, path, audio_path, out_sesli)
         if r2.returncode == 0:
             path = out_sesli
@@ -303,12 +313,12 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
         else:
             width, height = 480, 272
 
-        negative = req.negative or config.WAN_NEGATIVE
+        negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
 
         final_prompt    = prompt_stripped
         job["stage"]    = "prompt hazirlaniyor"
         job["progress"] = 2
-        if req.enhance and _GELISTIR_OK:
+        if req.enhance and _GELISTIR_OK and not req.scenes:  # sahne akışında klip başına geliştirilir
             try:
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
@@ -346,6 +356,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                     req.speech, audio_path_pre, req.lang,
                     emo["exaggeration"], emo["cfg"],
                     tts_script, tts_py, ref_path,
+                    stil=config.EMOTION_STIL.get(emo_key),
                 )
             if tts_pre.returncode != 0:
                 try:
@@ -372,6 +383,9 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
         ts   = time.strftime('%Y%m%d_%H%M%S')
         path = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
+        final_prompt = _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, height > width, f"job:{jid[:8]}")
+        if isinstance(final_prompt, list):
+            job["enhanced_prompt"] = urllib.parse.quote(" | ".join(final_prompt)[:1500])
         print(f"[job:{jid[:8]}] {width}x{height} steps={req.steps} frames={clip_frames} n_clips={n_clips}")
 
         job["stage"]    = "video uretiliyor"
@@ -412,10 +426,19 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 req.speech, req.voice, req.lang, req.emotion,
                 actual_dur, path, ts, uid, job,
                 pre_audio_path=audio_path_pre,
+                lipsync=req.lipsync is not False,
             )
             if lipsync_warning:
                 # Türkçe karakterleri koru; sadece satırsonlarını boşluğa çevir
                 job["lipsync_warning"] = " ".join(lipsync_warning.split())[:300]
+
+        # --- Ses efektleri (prompttaki SES tarifi; zamanlı) ---
+        if req.sfx_events:
+            job["stage"]    = "ses efektleri ekleniyor"
+            job["progress"] = 90
+            path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events)
+            if _sfx_uyari:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), _sfx_uyari]))
 
         # --- QC kapısı ---
         qc_result = await _apply_qc(path, actual_dur, req.resolution)
@@ -496,6 +519,13 @@ class GenerateRequest(BaseModel):
     lora_path:  Optional[str] = None
     lora_scale: float         = 1.0
     reference_image_b64: Optional[str] = None  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli (base64 PNG/JPEG)
+    # Bölümlü prompttan (SAHNE AKIŞI / GÖRSEL STİL / KAMERA / SES / KAÇINILACAKLAR) doldurulur,
+    # istemci doğrudan da verebilir.
+    scenes:        Optional[list] = None   # [[başlangıç_sn, bitiş_sn, "görsel metin"], ...]
+    shared_visual: Optional[str]  = None   # her sahneye eklenen ortak stil/kamera metni
+    avoid:         Optional[str]  = None   # kaçınılacaklar (CFG > 1 iken negatif prompta eklenir)
+    sfx_events:    Optional[list] = None   # [{"sfx","mod":"ortam"|"an","hafif","pencere"}]
+    lipsync:       Optional[bool] = None   # None: otomatik; False: ekran dışı anlatım (dudak senkronu yok)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -518,20 +548,35 @@ def _validate_generate_request(req: GenerateRequest):
     # topic verilmişse (ve speech yoksa) konuşma metnine çevir (#74; modüler sunucuya taşındı)
     if req.topic and req.topic.strip() and not req.speech:
         req.speech = _genislet_konu(req.topic.strip())
-    # Tek-prompt modu: speech verilmemişse prompt'tan konuşma + görsel ayrıştır
-    if not req.speech and not req.topic and _PROMPT_PARSER_OK:
+    # Tek-prompt modu: prompt'tan konuşma, görsel, sahne akışı, ses cinsiyeti ve efektleri ayrıştır
+    if not req.topic and _PROMPT_PARSER_OK:
         try:
             parsed = _parse_prompt(prompt_stripped)
-            if parsed.speech_text:
+            verilen = req.model_fields_set
+            speech_verildi = bool(req.speech)
+            if parsed.speech_text and not speech_verildi:
                 req.speech = parsed.speech_text
-                # Görsel prompt'u konuşma işaretçilerinden temizle
-                if parsed.visual_prompt and len(parsed.visual_prompt) >= 3:
-                    req.prompt = parsed.visual_prompt
-                    prompt_stripped = parsed.visual_prompt
-                print(f"[server] tek-prompt: speech='{parsed.speech_text[:60]}'  "
-                      f"sfx={parsed.sfx_triggers}")
+            if ((parsed.speech_text and not speech_verildi) or parsed.sections) and parsed.visual_prompt and len(parsed.visual_prompt) >= 3:
+                # Görsel prompt: konuşma, SES ve KAÇINILACAKLAR bölümleri çıkarılmış hali
+                req.prompt = parsed.visual_prompt
+                prompt_stripped = parsed.visual_prompt
+            if parsed.scenes and "scenes" not in verilen:
+                req.scenes = [list(sc) for sc in parsed.scenes]
+                req.shared_visual = req.shared_visual or parsed.shared_visual
+            if parsed.avoid_text and "avoid" not in verilen:
+                req.avoid = parsed.avoid_text
+            if parsed.sfx_events and "sfx_events" not in verilen:
+                req.sfx_events = parsed.sfx_events
+            if req.speech and "voice" not in verilen and parsed.voice_gender:
+                req.voice = parsed.voice_gender
+            if parsed.speech_text and not speech_verildi and "lipsync" not in verilen:
+                req.lipsync = parsed.on_camera_speaker
+            print(f"[server] tek-prompt: speech='{(req.speech or '')[:60]}'  voice={req.voice}  "
+                  f"lipsync={req.lipsync}  sahne={len(req.scenes or [])}  "
+                  f"sfx={[(e['sfx'], e['mod']) for e in (req.sfx_events or [])]}")
         except Exception as _pp:
             print(f"[server] prompt ayristirma hatasi, orijinal kullaniliyor: {_pp}")
+    _sahne_ve_sfx_dogrula(req)
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
     if req.lora_path is not None:
@@ -563,6 +608,135 @@ def _validate_generate_request(req: GenerateRequest):
             req.steps = 50
         if "guidance" not in verilen:
             req.guidance = 5.0
+
+
+def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
+    if req.scenes is not None:
+        temiz = []
+        try:
+            for sc in req.scenes:
+                bas, son, metin = float(sc[0]), float(sc[1]), str(sc[2]).strip()
+                if not (0 <= bas < son <= 60) or not metin:
+                    raise ValueError
+                temiz.append([bas, son, metin[:600]])
+        except (TypeError, ValueError, IndexError):
+            raise HTTPException(400, "scenes [[başlangıç_sn, bitiş_sn, metin], ...] biçiminde olmalı (0-60 sn)") from None
+        if len(temiz) > 12:
+            raise HTTPException(400, "scenes en fazla 12 sahne olabilir")
+        req.scenes = sorted(temiz) or None
+    if req.sfx_events is not None:
+        temiz = []
+        for e in req.sfx_events[:12]:
+            if not isinstance(e, dict) or not isinstance(e.get("sfx"), str) or not e["sfx"].strip():
+                raise HTTPException(400, 'sfx_events öğeleri {"sfx": "...", "mod": "ortam"|"an"} olmalı')
+            pencere = e.get("pencere")
+            try:
+                pencere = [float(pencere[0]), float(pencere[1])] if pencere else None
+            except (TypeError, ValueError, IndexError):
+                pencere = None
+            temiz.append({"sfx": e["sfx"].strip()[:80], "mod": "an" if e.get("mod") == "an" else "ortam",
+                          "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim"))})
+        req.sfx_events = temiz or None
+
+
+def _klip_sahneleri(sahneler, n_clips, secs_per_clip):
+    """Her klip penceresine düşen sahnelerin indisleri.
+
+    Sahne zaman çizelgesi videonun gerçek uzunluğuna ölçeklenir (TTS süreyi uzatmış olabilir).
+    Pencerenin en az %25'ini kaplayan sahneler sırayla alınır; hiçbiri yoksa en çok örtüşen.
+    """
+    toplam = max(son for _, son, _ in sahneler)
+    olcek = (n_clips * secs_per_clip) / toplam if toplam > 0 else 1.0
+    sonuc = []
+    for i in range(n_clips):
+        a, b = i * secs_per_clip, (i + 1) * secs_per_clip
+        ortusen = [min(b, son * olcek) - max(a, bas * olcek) for bas, son, _ in sahneler]
+        secilen = [j for j, o in enumerate(ortusen) if o >= 0.25 * (b - a)]
+        sonuc.append(secilen or [max(range(len(ortusen)), key=ortusen.__getitem__)])
+    return sonuc
+
+
+def _klip_metinleri(sahneler, ortak, n_clips, secs_per_clip):
+    """Her klibin metni: kendisine düşen sahneler (+ ortak stil/kamera)."""
+    return [" ".join([sahneler[j][2] for j in idx] + ([ortak] if ortak else []))
+            for idx in _klip_sahneleri(sahneler, n_clips, secs_per_clip)]
+
+
+def _sfx_pencerelerini_klibe_esle(sfx_events, sahneler, n_clips, secs_per_clip):
+    """"An" olaylarının sahne penceresini, o sahnenin GERÇEKTEN üretildiği klip aralığına çevirir.
+
+    Wan bir klipte anlatılan olayı (ör. şimşek) çoğunlukla klibin başından itibaren gösterir;
+    sahne saniyesi (7-10) ile klip sınırı (5-10) farklıdır. Şimşek videosunda gök gürültüsü 8.6 sn'ye
+    düşüyordu, şimşek ise 5.0 sn'den itibaren ekrandaydı.
+    """
+    if not sfx_events or not sahneler:
+        return sfx_events
+    klipler = _klip_sahneleri(sahneler, n_clips, secs_per_clip)
+    sonuc = []
+    for e in sfx_events:
+        e = dict(e)
+        p = e.get("pencere")
+        if e.get("mod") == "an" and p:
+            j = next((k for k, (b, s, _) in enumerate(sahneler) if abs(b - p[0]) < 1e-6 and abs(s - p[1]) < 1e-6), None)
+            icinde = [i for i, idx in enumerate(klipler) if j in idx] if j is not None else []
+            if icinde:
+                e["pencere"] = [icinde[0] * secs_per_clip, (icinde[-1] + 1) * secs_per_clip]
+                e["kesim"] = icinde[0] > 0   # pencere başı bir klip geçişi: parlaklık sıçraması şimşek değildir
+        sonuc.append(e)
+    return sonuc
+
+
+def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
+    """Sahne akışı varsa klip başına (geliştirilmiş) prompt listesi, yoksa final_prompt.
+
+    Eskiden tüm kliplere aynı prompt gidiyordu: "0-3 sn bulut, 3-7 sn bulutun içi, 7-10 sn şimşek"
+    gibi bir akış hiç uygulanmıyordu.
+    """
+    if not req.scenes:
+        return final_prompt
+    req.sfx_events = _sfx_pencerelerini_klibe_esle(req.sfx_events, req.scenes, n_clips, secs_per_clip)
+    metinler = _klip_metinleri(req.scenes, (req.shared_visual or "").strip(), n_clips, secs_per_clip)
+    if not (req.enhance and _GELISTIR_OK):
+        return metinler
+    sonuc = []
+    for i, m in enumerate(metinler):
+        try:
+            g = _gelistir(m, dikey=dikey, llm=False)
+            sonuc.append(g["prompt"])
+            print(f"[{etiket}] klip {i + 1}/{n_clips} prompt: {g['prompt'][:100]}")
+        except Exception as _ge:
+            print(f"[{etiket}] klip {i + 1} prompt gelistirme basarisiz, ham metin: {_ge}")
+            sonuc.append(m)
+    return sonuc
+
+
+def _kacin_negatif(req, negative):
+    """KAÇINILACAKLAR'ı negatif prompta ekler (yalnızca CFG > 1'de etkili; LoRA/CFG 1'de yok sayılır)."""
+    if not (req.avoid and req.guidance > 1.0 and _GELISTIR_OK) or req.negative:
+        return negative
+    try:
+        metin = re.sub(r"(?<!\w)(?:olmasın|olmamalı|yok|yoktur|kullanılmasın)(?!\w)", "", req.avoid)
+        ceviri, _ = _cevir(metin.strip())
+        return f"{negative}, {ceviri.strip(' .')}" if ceviri.strip() else negative
+    except Exception as _ce:
+        print(f"[server] kacinilacaklar cevrilemedi: {_ce}")
+        return negative
+
+
+async def _sfx_uygula(path, olaylar):
+    """Prompttaki SES tarifine göre efektleri üretip videoya karıştırır. (yeni yol, uyarı) döner."""
+    out = path.replace(".mp4", "_sfx.mp4")
+    async with state._GPU_LOCK:
+        r = await workers._in_thread(workers._sfx_worker, path, olaylar, out)
+    if r is not None and r.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 0:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        return out, None
+    hata = "efekt betiği yok" if r is None else (r.stderr or "").strip()[-200:]
+    print(f"[sfx] efektler eklenemedi, video efektsiz teslim ediliyor: {hata}")
+    return path, "Ses efektleri eklenemedi; video efektsiz teslim edildi"
 
 
 _KONUSMA_NIYETI = re.compile(
@@ -678,13 +852,13 @@ async def generate(req: GenerateRequest):
         else:
             width, height = 480, 272
 
-        negative = req.negative or config.WAN_NEGATIVE
+        negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
         steps    = req.steps
         guidance = req.guidance
 
         final_prompt    = prompt_stripped
         enhanced_prompt = None
-        if req.enhance and _GELISTIR_OK:
+        if req.enhance and _GELISTIR_OK and not req.scenes:  # sahne akışında klip başına geliştirilir
             try:
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
@@ -720,6 +894,7 @@ async def generate(req: GenerateRequest):
                     req.speech, audio_path_pre, req.lang,
                     emo["exaggeration"], emo["cfg"],
                     tts_script, tts_py, ref_path,
+                    stil=config.EMOTION_STIL.get(emo_key),
                 )
             if tts_pre.returncode != 0:
                 try:
@@ -744,10 +919,14 @@ async def generate(req: GenerateRequest):
 
         path = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}.mp4")
 
+        final_prompt = _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, height > width, "generate")
+        if isinstance(final_prompt, list):
+            enhanced_prompt = " | ".join(final_prompt)
+
         rife_mode = "in-process" if state.RIFE_NET is not None else "subprocess"
         print(f"[generate] {width}x{height}  steps={steps}  frames={clip_frames}  "
               f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}  rife={rife_mode}")
-        print(f"[generate] prompt: {final_prompt[:80]}")
+        print(f"[generate] prompt: {str(final_prompt)[:80]}")
 
         async with state._GPU_LOCK:
             clip_60_paths, intermediates = await workers._in_thread(
@@ -785,9 +964,14 @@ async def generate(req: GenerateRequest):
                     req.speech, req.voice, req.lang, req.emotion,
                     actual_dur, path, ts, uid,
                     pre_audio_path=audio_path_pre,
+                    lipsync=req.lipsync is not False,
                 )
             except RuntimeError as e:
                 raise HTTPException(500, str(e))
+
+        sfx_uyari = None
+        if req.sfx_events:
+            path, sfx_uyari = await _sfx_uygula(path, req.sfx_events)
 
         # --- QC kapısı ---
         qc_result = await _apply_qc(path, actual_dur, req.resolution)
@@ -800,8 +984,9 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         _ku = _konusma_uyarisi(prompt_stripped, req.speech)
-        if _ku:
-            resp_headers["X-Warning"] = urllib.parse.quote(_ku)
+        _uyarilar = "; ".join(filter(None, [_ku, sfx_uyari]))
+        if _uyarilar:
+            resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
         if enhanced_prompt:
             # BUG-4 FIX: HTTP/1.1 header'ları Latin-1 gerektirir; Türkçe karakter (ğ,ş,ı…) 500'e yol açar
             resp_headers["X-Enhanced-Prompt"] = urllib.parse.quote(enhanced_prompt[:500])
