@@ -539,6 +539,10 @@ def check_alignment(path: str, prompt: Optional[str], thr: dict, scorer=None,
     return sonuc
 
 
+# model_id -> safetensors içeren sabit revizyon (refs/pr/66, SFconvertbot dönüşümü; ağırlıklar main ile aynı)
+_CLIP_SAFETENSORS = {"openai/clip-vit-base-patch32": "c237dc49a33fc61debc9276459120b7eac67e7ef"}
+
+
 def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str = "cpu"):
     """transformers CLIP ile skorlayici uretir (yalnizca cagrilinca yuklenir).
 
@@ -548,8 +552,12 @@ def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str 
     from PIL import Image
     from transformers import CLIPModel, CLIPProcessor
 
-    model = CLIPModel.from_pretrained(model_id).to(device).eval()
-    islemci = CLIPProcessor.from_pretrained(model_id)
+    # Pod torch 2.4: transformers>=4.50 .bin ağırlığı reddediyor (CVE-2025-32434) -> safetensors şart.
+    # openai deposunun main'inde yalnız pytorch_model.bin var; aynı ağırlıkların safetensors kopyası sabit commit'te.
+    rev = _CLIP_SAFETENSORS.get(model_id)
+    kw = {"revision": rev, "use_safetensors": True} if rev else {}
+    model = CLIPModel.from_pretrained(model_id, **kw).to(device).eval()
+    islemci = CLIPProcessor.from_pretrained(model_id, **({"revision": rev} if rev else {}))
 
     def skorla(kare_yollari, prompt):
         resimler = [Image.open(y).convert("RGB") for y in kare_yollari]
