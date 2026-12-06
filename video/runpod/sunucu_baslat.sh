@@ -25,6 +25,21 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
     exit 0
 fi
 
+# ffmpeg/ffprobe: klip birlestirme, RIFE, QC, TTS ve yuz restore hepsi kullanir.
+# runpod/pytorch:2.4.0 imajinda yok; eksikse her istek "[Errno 2] ... 'ffprobe'" ile dusuyordu
+# (A40 pod, 6 Ara). Sistem paketi container diskinde oldugu icin her acilista kontrol edilir.
+if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+    echo "[sunucu] ffmpeg/ffprobe yok, kuruluyor..."
+    if command -v apt-get >/dev/null 2>&1; then
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -qq >/dev/null 2>&1 || true
+        apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null 2>&1 || true
+    fi
+    if ! command -v ffprobe >/dev/null 2>&1; then
+        echo "[sunucu] HATA: ffprobe kurulamadi; video uretimi calismayacak (apt-get install ffmpeg)" >&2
+    fi
+fi
+
 # Gerekli paketleri kur.
 # /workspace/pyenv network volume'de kalici bir venv; --system-site-packages ile
 # pod imajinin CUDA'ya uygun torch'unu GORUR ve yeniden kurmaz.
