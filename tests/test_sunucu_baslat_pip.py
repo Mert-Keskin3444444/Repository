@@ -17,7 +17,8 @@ def test_upgrade_yalnizca_diffusers():
             paketler = [t for t in k.split("install", 1)[1].split() if not t.startswith("-")]
             # diffusers yükseltmesi transformers/hub kısıtlarıyla aynı çağrıda olmalı:
             # yalnız diffusers yükseltilirse hub 2.x'e çıkıp transformers 4.x'i kırar.
-            assert paketler == ['"diffusers>=0.36.0"', '"transformers>=4.49.0,<5"', '"huggingface_hub<1.0"'], k
+            assert paketler == ['"diffusers>=0.36.0"', '"transformers>=4.49.0,<5"', '"huggingface_hub<1.0"',
+                                '"${TORCH_SABIT[@]}"'], k
 
 
 def test_transformers_5_altinda_sabit():
@@ -35,3 +36,30 @@ def test_opentelemetry_146_alti_sabit_ve_kontrol_ediliyor():
     assert '"opentelemetry-api<1.46"' in " ".join(_pip_komutlari())
     metin = SH.read_text(encoding="utf-8")
     assert "m.version('opentelemetry-api')" in metin and "< (1, 46)" in metin
+
+
+def test_taban_python_sabit_yol_degil_ve_torch_sabitlenir():
+    # runpod/pytorch:2.4.0 imajında /usr/local/bin/python3 yok (yalnız /usr/bin/python3.11):
+    # sabit yol venv'i kuramayıp olmayan python'a düşüyordu (A40 pod, 6 Ara).
+    metin = SH.read_text(encoding="utf-8")
+    kod = "\n".join(s for s in metin.splitlines() if not s.lstrip().startswith("#"))
+    assert "/usr/local/bin/python3" not in kod
+    assert 'command -v python3.11 || command -v python3' in kod
+    # accelerate>=1.x torch>=2.6 isteyip imajın torch'unu gölgelemesin: her pip çağrısında sabit
+    for k in _pip_komutlari():
+        if " uninstall " in k or "git+" in k:  # mert_engine: bağımlılıksız saf paket
+            continue
+        assert '"${TORCH_SABIT[@]}"' in k, k
+
+
+def test_torch_uyusmazliginda_venv_tamamen_yeniden_kurulur():
+    # Yalnız torch'u kaldırmak venv'deki torchvision/triton'u imaj torch'unun önünde bırakır;
+    # sürüm uyuşmazlığında venv komple silinip --system-site-packages ile yeniden kurulmalı.
+    metin = SH.read_text(encoding="utf-8")
+    kod = "\n".join(s for s in metin.splitlines() if not s.lstrip().startswith("#"))
+    assert not re.search(r"pip\s+uninstall[^\n]*\btorch\b", kod)
+    assert '"$VENV_TORCH" != "$TORCH_SURUM"' in kod
+    kosul = kod.index('"$VENV_TORCH" != "$TORCH_SURUM"')
+    sil = kod.index('rm -rf "$VENV"', kosul)
+    kur = kod.index('-m venv --system-site-packages "$VENV"', sil)
+    assert kosul < sil < kur

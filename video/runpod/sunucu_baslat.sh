@@ -32,14 +32,33 @@ fi
 #  hedefe kurup PYTHONPATH'in basina koyuyordu; imajin torch'unu gölgeliyordu.)
 VENV="/workspace/pyenv"
 PY="$VENV/bin/python"
-if [ ! -x "$PY" ] || ! "$PY" -c "import torch" 2>/dev/null; then
-    echo "[sunucu] venv olusturuluyor: $VENV"
+# Taban python sabit yol DEGIL: imaja gore /usr/local/bin/python3 (eski) ya da yalnizca
+# /usr/bin/python3.11 (runpod/pytorch:2.4.0) olabilir. Sabit yol yeni imajda venv'i kuramayip
+# olmayan bir python'a dusuyor, sunucu hic acilmiyordu (A40 pod, 6 Ara).
+BASE_PY="$(command -v python3.11 || command -v python3 || true)"
+if [ -z "$BASE_PY" ]; then
+    echo "[sunucu] HATA: python3 bulunamadi" >&2
+    exit 1
+fi
+# Imajin torch'u (CUDA'ya uygun olan). pip kurulumlarinda bu surume sabitlenir; yoksa
+# accelerate>=1.x 'torch>=2.6' isteyip venv'e torch 2.15+cu132 kuruyor, imajin torch'unu
+# ve torchvision/torchaudio uyumunu bozuyordu.
+TORCH_SURUM="$("$BASE_PY" -c "import torch; print(torch.__version__)" 2>/dev/null || true)"
+# Venv'de imajinkinden farkli bir torch varsa (onceki surumlerin yan etkisi: torch 2.15 +
+# ona uyumlu torchvision/torchaudio/triton/nvidia-*-cu13 venv'e kuruluyordu) venv tamamen
+# yeniden kurulur. Yalnizca torch'u kaldirmak venv'deki torchvision/triton'u imajin torch'unun
+# onunde birakir: import torchvision ve torch.compile kirilir.
+VENV_TORCH="$("$PY" -c "import torch; print(torch.__version__)" 2>/dev/null || true)"
+if [ ! -x "$PY" ] || [ -z "$VENV_TORCH" ] || { [ -n "$TORCH_SURUM" ] && [ "$VENV_TORCH" != "$TORCH_SURUM" ]; }; then
+    echo "[sunucu] venv olusturuluyor: $VENV (taban: $BASE_PY, venv torch: ${VENV_TORCH:-yok}, imaj torch: ${TORCH_SURUM:-yok})"
     rm -rf "$VENV"
-    if ! /usr/local/bin/python3 -m venv --system-site-packages "$VENV"; then
+    if ! "$BASE_PY" -m venv --system-site-packages "$VENV"; then
         echo "[sunucu] UYARI: venv olusturulamadi, sistem python'u kullanilacak"
-        PY="/usr/local/bin/python3"
+        PY="$BASE_PY"
     fi
 fi
+TORCH_SABIT=()
+[ -n "$TORCH_SURUM" ] && TORCH_SABIT=("torch==$TORCH_SURUM")
 # diffusers yalnizca import edilebilir olmasi yetmez: <0.33 surumunde WanPipeline yok ve
 # kontrol gecip kurulum atlanirsa model yuklemesi ImportError verir. Wan siniflarini dogrudan dene.
 # sentencepiece + sacremoses: prompt_gelistir'in Türkçe->İngilizce modeli (opus-mt, MarianTokenizer)
@@ -54,12 +73,12 @@ else
     "$PY" -m pip install -q \
         fastapi "opentelemetry-api<1.46" "uvicorn[standard]" "transformers>=4.49.0,<5" accelerate peft sentencepiece sacremoses \
         opencv-python-headless spandrel ftfy \
-        python-multipart Pillow imageio imageio-ffmpeg numpy
+        python-multipart Pillow imageio imageio-ffmpeg numpy "${TORCH_SABIT[@]}"
     # --upgrade diffusers için: --system-site-packages venv'inde sistemdeki eski
     # diffusers'ı (AutoencoderKLWan'sız) gölgeler. Kısıtlar AYNI çağrıda verilmeli:
     # yalnız diffusers yükseltilirse resolver en yeni diffusers'ı seçip huggingface_hub'ı
     # 2.x'e çeker ve kurulu transformers 4.x'i kırar (hub<1.0 ister).
-    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0" "transformers>=4.49.0,<5" "huggingface_hub<1.0"
+    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0" "transformers>=4.49.0,<5" "huggingface_hub<1.0" "${TORCH_SABIT[@]}"
 fi
 # mert_engine prompt parser (ses/sfx otomatik ayrıştırma) — YEDEK: aşağıdaki tarball adımı
 # her açılışta güncel kopyayı $DEST/mert_engine'e koyar; server_main.py $DEST'ten çalıştığı için
