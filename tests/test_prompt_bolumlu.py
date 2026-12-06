@@ -52,7 +52,10 @@ def test_efekt_zamanlamasi(simsek):
     ortam = {(e["sfx"], e["hafif"]) for e in simsek.sfx_events if e["mod"] == "ortam"}
     assert ortam == {("wind", True), ("thunder", True)}
     # "Şimşek indiği anda tek bir net gök gürültüsü" -> şimşeğin geçtiği sahneye (7-10 sn) bağlı
-    assert an == [{"sfx": "thunder", "mod": "an", "hafif": False, "pencere": (7.0, 10.0)}]
+    assert [{k: v for k, v in e.items() if k != "yasak"} for e in an] == [
+        {"sfx": "thunder", "mod": "an", "hafif": False, "pencere": (7.0, 10.0)}]
+    # KAÇINILACAKLAR (yağmur, insan) her olayda MMAudio negatifi olarak taşınır (sfx_miks #161)
+    assert all(e["yasak"] == ["crowd chatter", "rain"] for e in simsek.sfx_events)
 
 
 def test_gorselde_ses_ve_kacinilacaklar_yok(simsek):
