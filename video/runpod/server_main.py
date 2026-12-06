@@ -635,7 +635,8 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
             except (TypeError, ValueError, IndexError):
                 pencere = None
             temiz.append({"sfx": e["sfx"].strip()[:80], "mod": "an" if e.get("mod") == "an" else "ortam",
-                          "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim"))})
+                          "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim")),
+                          "mekan": e.get("mekan") if e.get("mekan") in ("ic", "dis") else None})
         req.sfx_events = temiz or None
 
 

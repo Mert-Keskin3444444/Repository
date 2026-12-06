@@ -43,6 +43,11 @@ MODEL = os.environ.get("MERT_SFX_MODEL", "cvssp/audioldm2")
 MMAUDIO_PY = os.environ.get("MERT_MMAUDIO_PY", "/workspace/envs/mmaudio/bin/python")
 MMAUDIO_BETIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mmaudio_v2a.py")
 MMAUDIO_NEGATIF = "speech, voice, talking, narration, singing, music, low quality, distorted"
+# Kapalı mekân (olay "mekan": "ic", parser.mekan_bul): dış ortam sesi yasak (ab17: stüdyoda dans
+# eden kadına kuş ve çimen sesi). Prompt açıkça istediyse (ör. pencereden yağmur) yasaktan çıkar.
+IC_MEKAN_NEGATIF = ("birds", "bird chirping", "insects", "crickets", "outdoor ambience", "nature sounds",
+                    "wind", "rain", "grass rustling", "leaves rustling", "water", "waves", "traffic",
+                    "distant city", "animals")
 
 # Ses motoru kaydı. Lisans ağırlıklar içindir (kod lisansı ayrı); ticari=False olanlar
 # MERT_SFX_TICARI=1 iken kullanılmaz.
@@ -355,7 +360,22 @@ def mmaudio_tarifi(olaylar):
             t = f"soft distant {t}"
         if t not in parcalar:
             parcalar.append(t)
-    return ", ".join(parcalar) + ", realistic natural ambience"
+    # "natural ambience" eki MMAudio'yu açık hava ortamına (kuş, rüzgâr) itiyordu: iç mekânda oda sesi
+    son = "quiet indoor room acoustics, realistic" if ic_mekan(olaylar) else "realistic, high quality"
+    return ", ".join(parcalar + [son])
+
+
+def ic_mekan(olaylar):
+    return any(o.get("mekan") == "ic" for o in olaylar)
+
+
+def mmaudio_negatifi(olaylar):
+    """Temel negatif + kapalı mekânda dış ortam sesleri (açıkça istenenler hariç)."""
+    if not ic_mekan(olaylar):
+        return MMAUDIO_NEGATIF
+    istenen = mmaudio_tarifi(olaylar).lower()
+    ek = [w for w in IC_MEKAN_NEGATIF if w.split()[0] not in istenen]
+    return ", ".join([MMAUDIO_NEGATIF, *ek])
 
 
 def mmaudio_uret(video, olaylar, sure, calistir=subprocess.run, tohum=42):
@@ -365,7 +385,7 @@ def mmaudio_uret(video, olaylar, sure, calistir=subprocess.run, tohum=42):
         cikti = os.path.join(d, "yatak.f32")
         try:
             r = calistir([MMAUDIO_PY, MMAUDIO_BETIK, "--video", video, "--prompt", mmaudio_tarifi(olaylar),
-                          "--negative", MMAUDIO_NEGATIF, "--sure", f"{sure:.3f}", "--tohum", str(tohum),
+                          "--negative", mmaudio_negatifi(olaylar), "--sure", f"{sure:.3f}", "--tohum", str(tohum),
                           "--out", cikti], capture_output=True, text=True, timeout=600)
         except (subprocess.TimeoutExpired, OSError) as exc:
             print(f"[sfx] MMAudio çalıştırılamadı ({exc}); sıradaki motora geçiliyor")
@@ -442,7 +462,8 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None):
         rampa = min(n // 4, int(0.05 * SR))
         yatak[:rampa] *= np.linspace(0, 1, rampa, dtype=np.float32)
         yatak[-rampa:] *= np.linspace(1, 0, rampa, dtype=np.float32)
-        print(f"[sfx] MMAudio (videodan ses, {sure:.2f} sn): {mmaudio_tarifi(olaylar)}")
+        mekan = "iç mekân" if ic_mekan(olaylar) else "mekân açık/belirsiz"
+        print(f"[sfx] MMAudio (videodan ses, {sure:.2f} sn, {mekan}): {mmaudio_tarifi(olaylar)}")
         olaylar_audioldm = []
     else:
         olaylar_audioldm = olaylar
