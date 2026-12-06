@@ -18,7 +18,16 @@ import torch.nn.functional as F
 from PIL import Image
 
 import config
-import hizlandir
+
+# hizlandir.py video/ altında (pod: /workspace/video). Sunucu /root'tan çalışır ve
+# server_main.py sys.path'e /workspace/video'yu bu modül import edildikten SONRA ekliyordu:
+# yeni pod'da "ModuleNotFoundError: No module named 'hizlandir'" ile sunucu hiç açılmıyordu.
+# append: /root'taki güncel modüller /workspace/video'daki eski kopyaları gölgelemesin.
+for _d in (os.environ.get("MERT_VIDEO_DIR", "/workspace/video"),
+           os.path.dirname(os.path.dirname(os.path.abspath(__file__)))):
+    if os.path.isfile(os.path.join(_d, "hizlandir.py")) and _d not in sys.path:
+        sys.path.append(_d)
+import hizlandir  # noqa: E402
 import model_loader
 import state
 
