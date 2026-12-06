@@ -19,7 +19,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 
 import numpy as np
 
@@ -114,6 +113,7 @@ def _dil_modeli_uret(self, inputs_embeds=None, max_new_tokens=8, **model_kwargs)
     her adımda tüm dizi yeniden işlenir, sonuç aynıdır.
     """
     import torch
+    max_new_tokens = max_new_tokens or getattr(self.language_model.config, "max_new_tokens", None) or 8
     maske = model_kwargs.get("attention_mask")
     for _ in range(max_new_tokens):
         cikti = self.language_model(inputs_embeds=inputs_embeds, attention_mask=maske,
@@ -210,13 +210,13 @@ def karistir(video, olaylar, out, uretici=None):
     tepe = float(np.max(np.abs(mix)))
     if tepe > 0.97:
         mix *= 0.97 / tepe
-    import soundfile as sf
-    with tempfile.TemporaryDirectory() as td:
-        wav = os.path.join(td, "mix.wav")
-        sf.write(wav, mix, SR, subtype="PCM_24")
-        r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video, "-i", wav, "-map", "0:v:0", "-map", "1:a:0",
-                            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-t", f"{sure:.3f}",
-                            "-movflags", "+faststart", out], capture_output=True, text=True)
+    # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video,
+                        "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0",
+                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-ar", str(SR), "-t", f"{sure:.3f}", "-movflags", "+faststart", out],
+                       input=mix.astype(np.float32).tobytes(), capture_output=True)
+    r.stderr = r.stderr.decode(errors="replace")
     if r.returncode != 0:
         raise SystemExit(f"[x] ffmpeg: {r.stderr[-300:]}")
     print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {sure:.2f} sn)")
