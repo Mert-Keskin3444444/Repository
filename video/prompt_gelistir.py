@@ -369,7 +369,11 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     isik = next((i["metin"] for i in g["isik"] if herhangi(tr, i["anahtar"])), None)
     if isik is None:
         isik = g["ic_mekan"]["isik"] if herhangi(tr, g["ic_mekan"]["anahtar"]) else g["varsayilan_isik"]
-    hava = [h["metin"] for h in g["hava"] if herhangi(tr, h["anahtar"])]
+    eslesen = [h for h in g["hava"] if herhangi(tr, h["anahtar"])]
+    # "bastir": daha özel kayıt genelini bastırır ("kuru fırtına" eşleşince yağmur çağrıştıran
+    # genel fırtına tarifi eklenmez; şimşek testi 3-5'te 2. klipte yağmur sütunları çizildi).
+    bastirilan = {a for h in eslesen for a in h.get("bastir", [])}
+    hava = [h["metin"] for h in eslesen if h["anahtar"][0] not in bastirilan]
 
     lipsync_mod = _lipsync_mi(tr) and not dikey  # dikey mod lipsync'i ezer
     if lipsync_mod:
