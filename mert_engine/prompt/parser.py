@@ -425,20 +425,69 @@ def _ingilizce_mi(metin: str) -> bool:
     return not _TR_HARF.search(metin) and len(_EN_IPUCU.findall(metin)) >= 2
 
 
-def _anahtar_bul(metin: str) -> List[str]:
-    """Metindeki SFX anahtarları (dil-duyarlı), olumsuzluk süzmesi YAPMADAN."""
-    lower_text = _tr_kucuk(metin).replace("â", "a").replace("î", "i").replace("û", "u")
-    haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
+# Türkçe kısa anahtar olup yaygın bir İngilizce kelimeyle aynı yazılanlar: yalnızca Türkçe cümlede
+# eşlenir. "Fixed camera at chest height" -> "at" (horse) -> kapalı stüdyo sahnesinde at kişnemesi
+# ve MMAudio'da kuş/çimen sesi (ab17); "ok" (arrow), "cam" (camera).
+_TR_KISA_CAKISAN = {"at", "ok", "cam"}
+_TURKCE_CUMLE = re.compile(r'[çğıöşüÇĞÖŞÜİ]|(?<!\w)(?:bir|ve|ile|bu|şu|çok|gibi|için|olan|olarak|'
+                           r'doğru|üzerinde|içinde|yanında|sonra|önce|ama|veya)(?!\w)')
+# Görüntü/sinema terimi olup ses değil: "magic hour" (ışık), "negative space" (kadraj) ...
+_IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative space|color space|'
+                          r'colour space|digital space|open space|empty space|screen space|'
+                          r'living space|work ?space|office space|dramatic (?:light\w*|shadow\w*|'
+                          r'contrast|sky|clouds?|angle|composition|framing|pose)|dramatik (?:ışık\w*|'
+                          r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*))', re.I)
+# Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
+_MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
+                          re.I)
+
+
+def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
+    """Metindeki SFX anahtarları, cümle cümle (dil-duyarlı, #157/#158).
+    Metin bütünü İngilizceyse Türkçe anahtarlar hiç aranmaz; Türkçe kısa çakışan anahtarlar
+    (at/ok/cam) yalnızca Türkçe cümlede eşlenir; müzik ruh hâli yalnız müzik istenen cümlede."""
     atla = _TURKCE_ANAHTARLAR if _ingilizce_mi(metin) else frozenset()
     found_sfx: List[str] = []
-    for kw, desen in _SFX_DESENLERI:
-        if kw in atla:
+    for cumle in _cumleler(metin):
+        if olumsuzlari_atla and _OLUMSUZ.search(cumle):
             continue
-        if desen.search(haric_temiz):
+        turkce = bool(_TURKCE_CUMLE.search(cumle))
+        muzik = bool(_MUZIK_ISTEK.search(cumle))
+        lower_text = _tr_kucuk(_IFADE_HARIC.sub(" ", cumle)).replace("â", "a").replace("î", "i").replace("û", "u")
+        haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
+        for kw, desen in _SFX_DESENLERI:
+            if kw in atla or (kw in _TR_KISA_CAKISAN and not turkce):
+                continue
             canon = SFX_KEYWORDS[kw]
-            if canon not in found_sfx:
+            if canon.startswith("music_") and not muzik:
+                continue
+            if canon not in found_sfx and desen.search(haric_temiz):
                 found_sfx.append(canon)
     return found_sfx
+
+
+# Sahnenin iç/dış mekân bağlamı: kapalı mekânda MMAudio'ya doğa/dış ortam sesi yasaklanır
+_IC_MEKAN = re.compile(r'(?<!\w)(?:stüdyo\w*|studio\w*|oda(?:sı|sın\w*|da|dan|ya|nın|lar\w*)?(?!\w)|room\w*|ofis\w*|office\w*|iç mekân\w*|'
+                       r'iç mekan\w*|indoors?|interior|salon\w*|mutfa\w*|kitchen|bedroom|living room|'
+                       r'sınıf\w*|classroom|koridor\w*|hallway|corridor|restoran\w*|restaurant|kafe\w*|'
+                       r'cafe|café|spor salonu\w*|gym|müze\w*|museum|kütüphane\w*|library|banyo\w*|'
+                       r'bathroom|ev içi\w*|evin içi\w*|apartman dairesi\w*|apartment|garaj\w*|garage|'
+                       r'sahne\w* (?:üstü|üzeri)|on stage|dans pisti\w*|dance floor|atölye\w*|workshop)', re.I)
+_DIS_MEKAN = re.compile(r'(?<!\w)(?:dış mekân\w*|dış mekan\w*|outdoors?|outside|dışarı\w*|sokak\w*|street\w*|'
+                        r'park(?:ta|tan|a|ı|ın|ında|s)?(?!\w)|plaj\w*|beach\w*|sahil\w*|orman\w*|forest\w*|dağ(?:da|dan|a|ı|ın|ında|lar\w*)?(?!\w)|mountain\w*|'
+                        r'tarla\w*|(?<!depth of )fields?(?!\w)|çayır\w*|meadow\w*|bahçe\w*|garden\w*|deniz\w*|ocean\w*|'
+                        r'sea\b|göl(?:de|den|e|ü|ün\w*|ler\w*)?(?!\w)|lake\w*|nehir\w*|river\w*|çöl\w*|desert\w*|çatı\w*|rooftop\w*|'
+                        r'city\w*|şehir\w*|köy\w*|'
+                        r'village\w*|harbor\w*|harbour\w*|liman\w*)', re.I)
+
+
+def mekan_bul(metin: str) -> Optional[str]:
+    """'ic' (yalnızca kapalı mekân izi), 'dis' (açık mekân izi) ya da None (belirsiz).
+    Hava durumu (yağmur, kar) yer belirtmez: içeriden de duyulur/görülür."""
+    ic, dis = bool(_IC_MEKAN.search(metin or "")), bool(_DIS_MEKAN.search(metin or ""))
+    if ic and not dis:
+        return "ic"
+    return "dis" if dis else None
 
 
 def _siz_temizle(metin: str) -> str:
@@ -452,9 +501,7 @@ def _siz_temizle(metin: str) -> str:
 
 def _sfx_bul(metin: str) -> List[str]:
     """Olumsuz cümleler, yokluk sözcükleri ve konuşma metni dışında kalan kısımlarda SFX anahtarları."""
-    metin = _siz_temizle(_QUOTE_RE.sub(" ", metin))
-    metin = " ".join(c for c in _cumleler(metin) if not _OLUMSUZ.search(c))
-    return _anahtar_bul(metin)
+    return _anahtar_bul(_siz_temizle(_QUOTE_RE.sub(" ", metin)), olumsuzlari_atla=True)
 
 
 # ─── Ses yasakları (Mert, 6 Ara): görüntüye ait doğal ses açık; sahneyle alakasız ses ve
@@ -463,12 +510,6 @@ _SESSIZ = re.compile(r'(?<!\w)(?:sessiz|sessizce|silent|no sound|without sound|s
                      r'ses olmasın|ses istemiyorum|hiç ses)(?!\w)', re.I)
 _SIZ_EKI = re.compile(r'(?<!\w)(\w+?)(?:s[ıiuü]z)(?:l[ıiuü]k)?(?:\w{0,3})(?!\w)')
 _MUZIK = re.compile(r'(?<!\w)(?:müzik\w*|muzik\w*|music)(?!\w)', re.I)
-_KAPALI_MEKAN = re.compile(
-    r'(?<!\w)(?:stüdyo\w*|studio|oda(?:sı|da|nın|ya)?|odalar\w*|room|indoors?|interior|kapalı mekân\w*|'
-    r'kapalı mekan\w*|içeride|ofis\w*|office|mutfak\w*|kitchen|salon\w*|living room|yatak odası\w*|'
-    r'bedroom|sınıf\w*|classroom|koridor\w*|hallway|corridor|garaj\w*|garage|restoran\w*|restaurant|'
-    r'kafe\w*|cafe|café|müze\w*|museum|kütüphane\w*|library|spor salonu\w*|gym|laboratuvar\w*|lab)(?!\w)',
-    re.I)
 # Açık hava ambiyansı: kapalı mekânda, kullanıcı açıkça istemedikçe üretilmez.
 _ACIK_HAVA = ("birds_chirping", "wind", "wind_light", "wind_storm", "forest_ambience", "leaves_rustle",
               "ocean_waves", "river_stream", "waterfall", "snow_wind", "cricket", "rooster", "cow_moo",
@@ -502,7 +543,7 @@ def ses_yasaklari(metin: str, istenen: List[str], kacin: str = "") -> Tuple[List
     # Aynı promptta açıkça istenen ses yasaklanmaz (ör. KAÇINILACAKLAR "birden fazla şimşek
     # olmasın" görsel kısıttır; SES bölümündeki "gök gürültüsü" isteği geçerlidir).
     canon = [c for c in kullanici if c not in istenen]
-    kapali = bool(_KAPALI_MEKAN.search(metin))
+    kapali = mekan_bul(metin) == "ic"
     if kapali:
         canon += [c for c in _ACIK_HAVA if c not in istenen and c not in canon]
     yasak = [_tarif(c) for c in canon]
@@ -549,8 +590,10 @@ _GORSEL_OLAY = {
 }
 
 
-def sfx_olaylari(ses_metni: str, sahneler: List[Tuple[float, float, str]]) -> List[dict]:
-    """Ses tarifini cümle cümle zamanlı efekt olaylarına çevirir (olumsuz cümleler hariç)."""
+def sfx_olaylari(ses_metni: str, sahneler: List[Tuple[float, float, str]],
+                 mekan: Optional[str] = None) -> List[dict]:
+    """Ses tarifini cümle cümle zamanlı efekt olaylarına çevirir (olumsuz cümleler hariç).
+    mekan ("ic"/"dis"/None) her olaya eklenir: sfx_miks kapalı mekânda dış ortam sesini yasaklar."""
     olaylar: List[dict] = []
     for c in _cumleler(_QUOTE_RE.sub(" ", ses_metni)):
         if _OLUMSUZ.search(c):
@@ -562,6 +605,8 @@ def sfx_olaylari(ses_metni: str, sahneler: List[Tuple[float, float, str]]) -> Li
                 eslesen = [(b, e) for b, e, t in sahneler if re.search(_GORSEL_OLAY[sfx], t, re.I)]
                 pencere = eslesen[-1] if eslesen else None
             olay = {"sfx": sfx, "mod": mod, "hafif": bool(_HAFIF.search(c)), "pencere": pencere}
+            if mekan:
+                olay["mekan"] = mekan
             if olay not in olaylar:
                 olaylar.append(olay)
     return olaylar
@@ -607,7 +652,7 @@ def parse(raw_prompt: str) -> ParsedPrompt:
         raw=raw_prompt,
         voice_gender=_cinsiyet(text, konusan) if speech_text else None,
         on_camera_speaker=bool(speech_text) and not _EKRAN_DISI.search(text),
-        sfx_events=sfx_olaylari(text, []),
+        sfx_events=sfx_olaylari(text, [], mekan_bul(text)),
     ), text)
 
 
@@ -695,5 +740,5 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
         voice_gender=_cinsiyet(ses or text, konusan) if speech_text else None,
         on_camera_speaker=bool(speech_text) and not ekran_disi,
         sections=bolumler,
-        sfx_events=sfx_olaylari(sfx_kaynak, sahneler),
+        sfx_events=sfx_olaylari(sfx_kaynak, sahneler, mekan_bul(text)),
     ), text)

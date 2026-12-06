@@ -552,7 +552,8 @@ def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str 
     from PIL import Image
     from transformers import CLIPModel, CLIPProcessor
 
-    model = CLIPModel.from_pretrained(model_id).to(device).eval()
+    # torch<2.6 .bin yüklemeyi reddeder (CVE-2025-32434); safetensors her sürümde güvenli.
+    model = CLIPModel.from_pretrained(model_id, use_safetensors=True).to(device).eval()
     islemci = CLIPProcessor.from_pretrained(model_id)
 
     def skorla(kare_yollari, prompt):
@@ -646,7 +647,7 @@ def clap_skorlayici(model_id: str = "laion/clap-htsat-unfused", device: str = "c
     import wave
     from transformers import ClapModel, ClapProcessor
 
-    model = ClapModel.from_pretrained(model_id).to(device).eval()
+    model = ClapModel.from_pretrained(model_id, use_safetensors=True).to(device).eval()
     islemci = ClapProcessor.from_pretrained(model_id)
 
     def _oku(yol):
