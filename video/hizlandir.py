@@ -31,6 +31,42 @@ TAE_REPO, TAE_FILE = "lightx2v/Autoencoders", "lighttaew2_1.safetensors"
 TAEHV_PY = "https://raw.githubusercontent.com/madebyollin/taehv/main/taehv.py"
 
 
+def _torch_surum():
+    try:
+        return tuple(int(x) for x in torch.__version__.split("+")[0].split(".")[:2])
+    except ValueError:
+        return (99, 0)
+
+
+def sdpa_uyumlu():
+    """torch < 2.5'te scaled_dot_product_attention 'enable_gqa' argümanını tanımaz; diffusers >= 0.35
+    ise _native_attention'da onu koşulsuz geçiriyor -> her üretim TypeError (A40, torch 2.4.1, 6 Ara).
+    Wan'da enable_gqa hep False (GQA yok), bu yüzden False'u düşürmek hesabı birebir aynı bırakır.
+    True gelirse eski torch'ta karşılığı olmadığı için açık hata verilir."""
+    import torch.nn.functional as F
+
+    asil = F.scaled_dot_product_attention
+    if getattr(asil, "_enable_gqa_uyumlu", False):
+        return False
+    if _torch_surum() >= (2, 5):
+        return False
+
+    def sarmal(*args, enable_gqa=False, **kwargs):
+        if enable_gqa:
+            raise RuntimeError(f"enable_gqa=True torch {torch.__version__} sürümünde desteklenmiyor (>= 2.5 gerekir)")
+        return asil(*args, **kwargs)
+
+    sarmal._enable_gqa_uyumlu = True
+    sarmal.__wrapped__ = asil
+    F.scaled_dot_product_attention = sarmal
+    torch.nn.functional.scaled_dot_product_attention = sarmal
+    print(f"[+] torch {torch.__version__}: SDPA enable_gqa uyumluluk katmanı açık")
+    return True
+
+
+sdpa_uyumlu()
+
+
 def vram_gb():
     return torch.cuda.get_device_properties(0).total_memory / 1024**3 if torch.cuda.is_available() else 0.0
 
@@ -149,8 +185,14 @@ def derle(pipe):
         import torch._dynamo
 
         torch._dynamo.config.cache_size_limit = max(torch._dynamo.config.cache_size_limit, 32)
+        # torch < 2.5 dynamo'su diffusers attention_dispatch'teki küme işlemlerini (set.issuperset)
+        # tam grafikte izleyemiyor: fullgraph=True ilk üretimde "Unsupported call_method SetVariable"
+        # ile düşüyor (torch 2.4.1 + diffusers 0.36'da yeniden üretildi). Orada grafik kırılmasına izin ver.
+        tam = _torch_surum() >= (2, 5)
         for t in _parcalar(pipe):
-            t.compile_repeated_blocks(fullgraph=True)
+            t.compile_repeated_blocks(fullgraph=tam)
+        if not tam:
+            print(f"[i] torch {torch.__version__}: torch.compile fullgraph kapalı (grafik kırılmalı derleme)")
         print("[+] torch.compile açık (ilk video derleme yüzünden daha uzun sürer; önbellek kalıcı diskte)")
         return True
     except Exception as e:
