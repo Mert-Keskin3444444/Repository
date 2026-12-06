@@ -27,7 +27,7 @@ MODEL = os.environ.get("MERT_SFX_MODEL", "cvssp/audioldm2")
 
 # Kanonik ad -> AudioLDM2 tarifi (mert_engine.audio.sfx.SFX_CATALOG varsa o kullanılır)
 _TARIF = {
-    "thunder": "rolling thunder rumbling in a storm",
+    "thunder": "low rolling thunder rumbling far away in a storm",
     "wind": "wind blowing steadily over an open field",
     "rain": "rain falling steadily",
     "storm": "thunderstorm with strong wind",
@@ -44,12 +44,14 @@ _AN_TARIF = {
 def tarif(sfx, mod, hafif):
     t = _AN_TARIF.get(sfx) if mod == "an" else None
     if t is None:
+        t = _TARIF.get(sfx)
+    if t is None:
         try:
             from mert_engine.audio.sfx import SFX_CATALOG
             t = SFX_CATALOG.get(sfx, (None,))[0]
         except Exception:
             t = None
-        t = t or _TARIF.get(sfx) or sfx.replace("_", " ")
+        t = t or sfx.replace("_", " ")
     if hafif and mod != "an":
         t = f"soft distant {t}, quiet background ambience"
     return f"{t}, high quality, realistic field recording"
