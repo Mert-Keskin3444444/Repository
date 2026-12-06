@@ -36,6 +36,24 @@ import time
 
 import torch
 
+# torch < 2.5 + diffusers >= 0.35: SDPA 'enable_gqa' TypeError'ını önler (bkz. video/hizlandir.py sdpa_uyumlu).
+try:
+    _torch_eski = tuple(int(x) for x in torch.__version__.split("+")[0].split(".")[:2]) < (2, 5)
+except (AttributeError, ValueError):  # GPU'suz CI'daki sahte torch
+    _torch_eski = False
+if _torch_eski:
+    import torch.nn.functional as _F
+    if not getattr(_F.scaled_dot_product_attention, "_enable_gqa_uyumlu", False):
+        _sdpa_asil = _F.scaled_dot_product_attention
+
+        def _sdpa_uyumlu(*args, enable_gqa=False, **kwargs):
+            if enable_gqa:
+                raise RuntimeError("enable_gqa=True torch < 2.5'te desteklenmiyor")
+            return _sdpa_asil(*args, **kwargs)
+
+        _sdpa_uyumlu._enable_gqa_uyumlu = True
+        _F.scaled_dot_product_attention = _sdpa_uyumlu
+
 FAST_LORA = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 LORA_DIR = "/workspace/loras"
 
