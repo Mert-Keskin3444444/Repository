@@ -37,7 +37,11 @@ import time
 import torch
 
 # torch < 2.5 + diffusers >= 0.35: SDPA 'enable_gqa' TypeError'ını önler (bkz. video/hizlandir.py sdpa_uyumlu).
-if tuple(int(x) for x in torch.__version__.split("+")[0].split(".")[:2]) < (2, 5):
+try:
+    _torch_eski = tuple(int(x) for x in torch.__version__.split("+")[0].split(".")[:2]) < (2, 5)
+except (AttributeError, ValueError):  # GPU'suz CI'daki sahte torch
+    _torch_eski = False
+if _torch_eski:
     import torch.nn.functional as _F
     if not getattr(_F.scaled_dot_product_attention, "_enable_gqa_uyumlu", False):
         _sdpa_asil = _F.scaled_dot_product_attention

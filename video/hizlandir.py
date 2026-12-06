@@ -34,7 +34,7 @@ TAEHV_PY = "https://raw.githubusercontent.com/madebyollin/taehv/main/taehv.py"
 def _torch_surum():
     try:
         return tuple(int(x) for x in torch.__version__.split("+")[0].split(".")[:2])
-    except ValueError:
+    except (AttributeError, ValueError):
         return (99, 0)
 
 
@@ -43,12 +43,15 @@ def sdpa_uyumlu():
     ise _native_attention'da onu koşulsuz geçiriyor -> her üretim TypeError (A40, torch 2.4.1, 6 Ara).
     Wan'da enable_gqa hep False (GQA yok), bu yüzden False'u düşürmek hesabı birebir aynı bırakır.
     True gelirse eski torch'ta karşılığı olmadığı için açık hata verilir."""
-    import torch.nn.functional as F
-
-    asil = F.scaled_dot_product_attention
-    if getattr(asil, "_enable_gqa_uyumlu", False):
-        return False
     if _torch_surum() >= (2, 5):
+        return False
+    try:
+        import torch.nn.functional as F
+
+        asil = F.scaled_dot_product_attention
+    except (ImportError, AttributeError):  # GPU'suz CI'daki sahte torch
+        return False
+    if getattr(asil, "_enable_gqa_uyumlu", False):
         return False
 
     def sarmal(*args, enable_gqa=False, **kwargs):
