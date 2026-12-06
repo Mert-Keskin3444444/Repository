@@ -25,8 +25,9 @@ Motor katmanı modülerdir (MOTORLAR kaydı, her motorun lisansıyla):
 
 Seviyeler (dinamik miks / ducking): arka plan konuşma yokken anlatıcının ~6 dB (hafifse ~12 dB)
 altında; anlatıcı konuşurken 10 dB daha kısılır (30 ms atak, 150 ms tutma, 400 ms bırakma), konuşma
-bitince eski seviyesine döner. Tek seferlik olaylar ("an") kısılmaz. Çıktı 48 kHz AAC 192k;
-görüntü yeniden kodlanmaz.
+bitince eski seviyesine döner. Tek seferlik olaylar ("an") kısılmaz. Son karışım doğrusal kazançla
+-16 LUFS'a (tepe <= -1.5 dBTP) getirilir (QC: -23..-9 LUFS). Çıktı 48 kHz AAC 192k; görüntü yeniden
+kodlanmaz.
 """
 import argparse
 import json
@@ -382,6 +383,44 @@ def mmaudio_uret(video, olaylar, sure, calistir=subprocess.run, tohum=42):
     return out
 
 
+# Yayın seviyesi: QC kapısı -23..-9 LUFS ve <= -1 dBTP ister. -16 LUFS web/sosyal medya hedefi.
+HEDEF_LUFS = -16.0
+TAVAN_DBTP = -1.5      # AAC kodlaması tepeyi ~0.5 dB artırabilir; QC -1 dBTP için pay
+QC_MIN_LUFS = -23.0
+
+
+def ses_olc(x):
+    """Entegre loudness (LUFS) ve true peak (dBTP); ffmpeg loudnorm ölçümü. Sessizse None."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-f", "f32le", "-ar", str(SR), "-ac", "1",
+                        "-i", "pipe:0", "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+                       input=np.ascontiguousarray(x, np.float32).tobytes(), capture_output=True)
+    metin = r.stderr.decode(errors="replace")
+    try:
+        js = json.loads(metin[metin.rindex("{"):metin.rindex("}") + 1])
+        i, tp = float(js["input_i"]), float(js["input_tp"])
+    except (ValueError, KeyError):
+        return None
+    return None if i < -70 else (i, tp)
+
+
+def yayin_seviyesi(mix, olc=ses_olc):
+    """Karışımı doğrusal kazançla HEDEF_LUFS'a getirir (dinamik bozulmaz, ducking oranı korunur).
+    Tepe sınırı izin vermezse kazanç TAVAN_DBTP'de durur; sonuç QC alt sınırının altında kalırsa
+    ffmpeg loudnorm (true peak limitli) devreye girer. -> (mix, ek ffmpeg -af argümanları)"""
+    olcum = olc(mix)
+    if olcum is None:
+        return mix, []
+    lufs, tp = olcum
+    kazanc = min(HEDEF_LUFS - lufs, TAVAN_DBTP - tp)
+    mix = mix * np.float32(10 ** (kazanc / 20))
+    sonuc = lufs + kazanc
+    if sonuc < QC_MIN_LUFS + 0.5:
+        print(f"[sfx] seviye {lufs:.1f} LUFS, tepe {tp:.1f} dBTP: doğrusal kazanç yetmiyor, limitli loudnorm")
+        return mix, ["-af", f"loudnorm=I={HEDEF_LUFS}:TP={TAVAN_DBTP}:LRA=11,aresample={SR}"]
+    print(f"[sfx] seviye {lufs:.1f} -> {sonuc:.1f} LUFS ({kazanc:+.1f} dB), tepe {tp + kazanc:.1f} dBTP")
+    return mix, []
+
+
 def karistir(video, olaylar, out, uretici=None, mmaudio=None):
     sure = ffprobe_sure(video)
     if sure <= 0:
@@ -452,15 +491,11 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None):
             yatak += x
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
-    # AAC kodlaması örnek tepesini aşar (true peak): QC -1 dBTP sınırı için -2 dBFS'de tut
-    tavan = 10 ** (-2 / 20)
-    tepe = float(np.max(np.abs(mix)))
-    if tepe > tavan:
-        mix *= tavan / tepe
+    mix, af = yayin_seviyesi(mix)
     # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video,
                         "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0",
-                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *af, "-c:a", "aac", "-b:a", "192k",
                         "-ar", str(SR), "-t", f"{sure:.3f}", "-movflags", "+faststart", out],
                        input=mix.astype(np.float32).tobytes(), capture_output=True)
     r.stderr = r.stderr.decode(errors="replace")
