@@ -226,3 +226,12 @@ def test_parser_ingilizce_at_edati_at_kisnemesi_degil():
     assert parse("A horse gallops across the field at dawn").sfx_triggers == ["horse_neigh"]
     # Türkçe 'at' hâlâ at
     assert "horse_neigh" in parse("çayırda beyaz bir at koşuyor").sfx_triggers
+
+
+def test_parser_dil_duyarli_tum_turkce_anahtarlar():
+    """Mert (6 Ara): ses ayrıştırıcı her zaman dil-duyarlı. İngilizce metinde hiçbir Türkçe anahtar
+    (ok -> arrow, kar -> snow, deniz ...) aranmaz; Türkçe harfli her anahtar Türkçe kümesinde."""
+    from mert_engine.prompt import parser as P
+    assert all(k in P._TURKCE_ANAHTARLAR for k in P.SFX_KEYWORDS if P._TR_HARF.search(k))
+    assert P.parse("The robot says it is ok and walks into the room").sfx_triggers == ["robot_beep"]
+    assert "arrow_whoosh" in P.parse("okçu ok atıyor, gerilim dolu sahne").sfx_triggers

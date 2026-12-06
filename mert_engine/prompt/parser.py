@@ -225,6 +225,21 @@ SFX_KEYWORDS: dict[str, str] = {
     "adventure": "music_adventure",
 }
 
+# Yalnızca Türkçe olan anahtarlar: İngilizce metinde aranmaz (dil-duyarlı eşleme).
+# "at eye level" -> at (horse), "ok" -> ok (arrow) gibi edat/ünlem çakışmalarını önler.
+_TURKCE_ANAHTARLAR = frozenset({
+    "adım", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
+    "at kişnemesi", "ateş", "ağlama", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
+    "cam", "cırcır böceği", "dalgalar", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
+    "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "helikopter", "horoz",
+    "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
+    "klavye", "korna", "koşma", "kurbağa", "kurt", "kurt uluması", "kuş", "kuş sesi", "köpek",
+    "köpek havlaması", "köpek sesi", "kılıç", "lazer", "macera", "metro", "miyavlama", "nehir",
+    "neşeli", "ok", "orman", "para", "patlama", "patlatma", "rüzgar", "sağanak", "silah",
+    "silahlı çatışma", "siren", "tavuk", "telefon", "trafik", "tren", "uzay", "uçak", "volkan",
+    "yangın", "yaprak", "yağmur", "yumruk", "yunus", "çocuk sesi", "şelale", "şimşek",
+})
+
 # Sort by length desc so longer phrases match before subwords
 _SORTED_KEYWORDS = sorted(SFX_KEYWORDS.keys(), key=len, reverse=True)
 
@@ -392,10 +407,10 @@ def _konusma_ayikla(text: str):
     return [p for p in parts if p]
 
 
-# İngilizce metinde edat olan Türkçe kısa anahtarlar: "at eye level", "at chest height",
-# "at a steady rhythm" -> horse_neigh. Zenginleştirilmiş (İngilizce) promptta her videoya
-# at kişnemesi ekleniyordu (6 Ara, A/B v3: stüdyoda dans eden kadına at + doğa ambiyansı).
-_INGILIZCE_EDAT = {"at"}
+# İngilizce metinde Türkçe anahtarlar aranmaz: "at eye level", "at chest height" -> horse_neigh
+# gibi çakışmalar zenginleştirilmiş (İngilizce) promptta her videoya at kişnemesi ekliyordu
+# (6 Ara, A/B v3: stüdyoda dans eden kadına at + doğa ambiyansı). Türkçe metinde İngilizce
+# anahtarlar aranmaya devam eder (kullanıcılar "robot", "laser" gibi sözcükleri karıştırır).
 _EN_IPUCU = re.compile(r'(?<!\w)(?:the|and|with|of|is|are|in|on|from|into|while)(?!\w)', re.I)
 _TR_HARF = re.compile(r'[çğıöşüÇĞİÖŞÜ]')
 
@@ -411,7 +426,7 @@ def _sfx_bul(metin: str) -> List[str]:
     metin = " ".join(c for c in _cumleler(metin) if not _OLUMSUZ.search(c))
     lower_text = _tr_kucuk(metin).replace("â", "a").replace("î", "i").replace("û", "u")
     haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
-    atla = _INGILIZCE_EDAT if _ingilizce_mi(metin) else set()
+    atla = _TURKCE_ANAHTARLAR if _ingilizce_mi(metin) else frozenset()
     found_sfx: List[str] = []
     for kw, desen in _SFX_DESENLERI:
         if kw in atla:
