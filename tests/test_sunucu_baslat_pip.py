@@ -17,7 +17,7 @@ def test_upgrade_yalnizca_diffusers():
             paketler = [t for t in k.split("install", 1)[1].split() if not t.startswith("-")]
             # diffusers yükseltmesi transformers/hub kısıtlarıyla aynı çağrıda olmalı:
             # yalnız diffusers yükseltilirse hub 2.x'e çıkıp transformers 4.x'i kırar.
-            assert paketler == ['"diffusers>=0.36.0"', '"transformers>=4.49.0,<5"', '"huggingface_hub<1.0"',
+            assert paketler == ['"$DIFFUSERS_KISIT"', '"transformers>=4.49.0,<5"', '"huggingface_hub<1.0"',
                                 '"${TORCH_SABIT[@]}"'], k
 
 
@@ -28,7 +28,8 @@ def test_transformers_5_altinda_sabit():
 
 
 def test_diffusers_wan_surumu():
-    assert '"diffusers>=0.36.0"' in " ".join(_pip_komutlari())
+    assert '"$DIFFUSERS_KISIT"' in " ".join(_pip_komutlari())
+    assert 'DIFFUSERS_KISIT="diffusers>=0.36.0"' in SH.read_text(encoding="utf-8")
 
 
 def test_opentelemetry_146_alti_sabit_ve_kontrol_ediliyor():
@@ -63,3 +64,22 @@ def test_torch_uyusmazliginda_venv_tamamen_yeniden_kurulur():
     sil = kod.index('rm -rf "$VENV"', kosul)
     kur = kod.index('-m venv --system-site-packages "$VENV"', sil)
     assert kosul < sil < kur
+
+
+def _diffusers_kisiti(torch_surum):
+    import subprocess
+    metin = SH.read_text(encoding="utf-8")
+    blok = metin.split("# >>> diffusers_kisiti", 1)[1].split("# <<< diffusers_kisiti", 1)[0]
+    r = subprocess.run(["bash", "-c", f'TORCH_SURUM="$1"\n{blok}\necho "$DIFFUSERS_KISIT"', "_", torch_surum],
+                       capture_output=True, text=True, check=True)
+    return r.stdout.strip()
+
+
+def test_eski_torchta_diffusers_037_alti():
+    # torch<2.5 + diffusers>=0.37: attention_dispatch import'u infer_schema hatasıyla çöküyor (A40 pod).
+    assert _diffusers_kisiti("2.4.1+cu124") == "diffusers>=0.36.0,<0.37"
+    assert _diffusers_kisiti("2.3.0") == "diffusers>=0.36.0,<0.37"
+    assert _diffusers_kisiti("2.5.0+cu124") == "diffusers>=0.36.0"
+    assert _diffusers_kisiti("2.15.0+cu132") == "diffusers>=0.36.0"
+    assert _diffusers_kisiti("") == "diffusers>=0.36.0"
+    assert _diffusers_kisiti("bozuk") == "diffusers>=0.36.0"
