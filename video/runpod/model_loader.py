@@ -408,6 +408,7 @@ def load_model():
 
     import hizlandir
     hizlandir.yerlestir(state.PIPE, "gpu")
+    hizlandir.sage_ac(state.PIPE)
     hizlandir.derle(state.PIPE)
 
     # Snapshot yoksa / geçersizse arka planda kaydet (LoRA fuse sonrası ağırlıkları içerir)
