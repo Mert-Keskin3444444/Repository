@@ -277,6 +277,42 @@ def test_mmaudio_uret_ciktiyi_okur(sm):
     assert x is not None and len(x) == 48000 * 5
 
 
+def test_motor_sirasi_varsayilan_ve_liste(sm, monkeypatch):
+    monkeypatch.delenv("MERT_SFX_MOTOR", raising=False)
+    monkeypatch.delenv("MERT_SFX_TICARI", raising=False)
+    assert sm.motor_sirasi() == ["mmaudio", "audioldm2"]
+    monkeypatch.setenv("MERT_SFX_MOTOR", " AudioLDM2 , bilinmeyen, audioldm2")
+    assert sm.motor_sirasi() == ["audioldm2"]
+    monkeypatch.setenv("MERT_SFX_MOTOR", "yok")
+    assert sm.motor_sirasi() == []
+
+
+def test_motor_kaydinda_lisans_var(sm):
+    for ad, k in sm.MOTORLAR.items():
+        assert k["lisans"] and isinstance(k["ticari"], bool), ad
+    # bugünkü iki motorun ağırlıkları ticari değil (CC-BY-NC)
+    assert not sm.MOTORLAR["mmaudio"]["ticari"] and not sm.MOTORLAR["audioldm2"]["ticari"]
+
+
+def test_ticari_modda_ticari_olmayan_motor_atlanir(sm, monkeypatch, tmp_path):
+    monkeypatch.setenv("MERT_SFX_MOTOR", "mmaudio,audioldm2")
+    monkeypatch.setenv("MERT_SFX_TICARI", "1")
+    assert sm.motor_sirasi() == []
+    assert not sm.mmaudio_hazir()
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _flasli_video(v, 2.5)
+    with pytest.raises(SystemExit, match="kullanılabilir ses motoru yok"):
+        sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}], str(out))
+    assert not out.exists()
+
+
+def test_yalniz_audioldm2_secilince_mmaudio_kullanilmaz(sm, monkeypatch):
+    monkeypatch.setenv("MERT_SFX_MOTOR", "audioldm2")
+    monkeypatch.delenv("MERT_SFX_TICARI", raising=False)
+    monkeypatch.setattr(sm, "MMAUDIO_PY", __file__)       # kurulu gibi görünse bile
+    assert not sm.mmaudio_hazir()
+
+
 @pytest.fixture(scope="module")
 def v2a():
     spec = importlib.util.spec_from_file_location("mmaudio_v2a", RUNPOD / "mmaudio_v2a.py")

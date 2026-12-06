@@ -13,7 +13,15 @@ Olay biçimi (mert_engine.prompt.parser.sfx_olaylari):
 
 Motor: MMAudio (videodan ses, kurulu ise) varsayılan; görüntüyü kare kare görerek ortam sesini
 ve olayları (şimşek, adım, kapı) kendi anında üretir. MMAudio yoksa ya da hata verirse AudioLDM2
-ile olay olay üretim + parlama karesine hizalama (eski yol). MERT_SFX_MOTOR=audioldm2 zorlar.
+ile olay olay üretim + parlama karesine hizalama (eski yol).
+
+Motor katmanı modülerdir (MOTORLAR kaydı, her motorun lisansıyla):
+  MERT_SFX_MOTOR : sıralı virgüllü liste, ilk çalışan kullanılır (varsayılan "mmaudio,audioldm2").
+                   Ör. "audioldm2" yalnızca eski yolu zorlar; "yok" efekti tamamen kapatır.
+  MERT_SFX_TICARI: 1 ise ticari kullanıma uygun olmayan motorlar atlanır. Şu anki iki motorun da
+                   ağırlıkları ticari değil (CC-BY-NC); uygun motor kalmazsa betik net bir mesajla
+                   çıkar ve sunucu videoyu efektsiz teslim eder. Ticari motor eklemek: MOTORLAR'a
+                   kayıt + karistir() içinde üretim dalı.
 
 Seviyeler (dinamik miks / ducking): arka plan konuşma yokken anlatıcının ~6 dB (hafifse ~12 dB)
 altında; anlatıcı konuşurken 10 dB daha kısılır (30 ms atak, 150 ms tutma, 400 ms bırakma), konuşma
@@ -34,6 +42,32 @@ MODEL = os.environ.get("MERT_SFX_MODEL", "cvssp/audioldm2")
 MMAUDIO_PY = os.environ.get("MERT_MMAUDIO_PY", "/workspace/envs/mmaudio/bin/python")
 MMAUDIO_BETIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mmaudio_v2a.py")
 MMAUDIO_NEGATIF = "speech, voice, talking, narration, singing, music, low quality, distorted"
+
+# Ses motoru kaydı. Lisans ağırlıklar içindir (kod lisansı ayrı); ticari=False olanlar
+# MERT_SFX_TICARI=1 iken kullanılmaz.
+MOTORLAR = {
+    "mmaudio": {"tur": "videodan ses", "lisans": "CC-BY-NC-4.0", "ticari": False},
+    "audioldm2": {"tur": "metinden ses", "lisans": "CC-BY-NC-SA-4.0", "ticari": False},
+}
+VARSAYILAN_MOTOR = "mmaudio,audioldm2"
+
+
+def motor_sirasi():
+    """MERT_SFX_MOTOR'dan denenecek motorlar (sırayla); bilinmeyenler ve ticari modda ticari
+    olmayanlar uyarıyla atlanır. "yok"/"none"/"" -> boş liste (efekt kapalı)."""
+    ham = os.environ.get("MERT_SFX_MOTOR", VARSAYILAN_MOTOR)
+    ticari = os.environ.get("MERT_SFX_TICARI", "").strip().lower() in ("1", "true", "evet", "yes")
+    sira = []
+    for ad in (a.strip().lower() for a in ham.split(",")):
+        if not ad or ad in ("yok", "none") or ad in sira:
+            continue
+        if ad not in MOTORLAR:
+            print(f"[sfx] bilinmeyen ses motoru '{ad}' atlandı (bilinenler: {', '.join(MOTORLAR)})")
+        elif ticari and not MOTORLAR[ad]["ticari"]:
+            print(f"[sfx] {ad} ticari modda atlandı (ağırlık lisansı {MOTORLAR[ad]['lisans']})")
+        else:
+            sira.append(ad)
+    return sira
 
 # Ducking: arka plan konuşma altında bu kadar kısılır; konuşmasız taban seviyeleri (anlatıcı RMS'ine göre)
 DUCK_DB = -10.0
@@ -305,7 +339,7 @@ def arka_plan_hedefi(ses, konusma_var, hafif):
 
 
 def mmaudio_hazir():
-    return (os.environ.get("MERT_SFX_MOTOR", "mmaudio") == "mmaudio"
+    return ("mmaudio" in motor_sirasi()
             and os.path.exists(MMAUDIO_PY) and os.path.exists(MMAUDIO_BETIK))
 
 
@@ -333,15 +367,15 @@ def mmaudio_uret(video, olaylar, sure, calistir=subprocess.run, tohum=42):
                           "--negative", MMAUDIO_NEGATIF, "--sure", f"{sure:.3f}", "--tohum", str(tohum),
                           "--out", cikti], capture_output=True, text=True, timeout=600)
         except (subprocess.TimeoutExpired, OSError) as exc:
-            print(f"[sfx] MMAudio çalıştırılamadı ({exc}); AudioLDM2'ye düşülüyor")
+            print(f"[sfx] MMAudio çalıştırılamadı ({exc}); sıradaki motora geçiliyor")
             return None
         if r.returncode != 0 or not os.path.exists(cikti):
-            print(f"[sfx] MMAudio hata (çıkış {r.returncode}): {(r.stderr or '')[-300:]}; AudioLDM2'ye düşülüyor")
+            print(f"[sfx] MMAudio hata (çıkış {r.returncode}): {(r.stderr or '')[-300:]}; sıradaki motora geçiliyor")
             return None
         x = np.fromfile(cikti, dtype=np.float32)
     n = int(round(sure * SR))
     if len(x) < n * 0.9 or not np.isfinite(x).all() or rms(x) < 1e-5:
-        print(f"[sfx] MMAudio çıktısı geçersiz ({len(x)} örnek); AudioLDM2'ye düşülüyor")
+        print(f"[sfx] MMAudio çıktısı geçersiz ({len(x)} örnek); sıradaki motora geçiliyor")
         return None
     out = np.zeros(n, np.float32)
     out[:min(n, len(x))] = x[:n]
@@ -373,6 +407,11 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None):
         olaylar_audioldm = []
     else:
         olaylar_audioldm = olaylar
+        # enjekte üretici (testler) her zaman kullanılır; yoksa AudioLDM2 sırada olmalı
+        if olaylar and uretici is None and "audioldm2" not in motor_sirasi():
+            raise SystemExit("[x] kullanılabilir ses motoru yok (MERT_SFX_MOTOR="
+                             f"{os.environ.get('MERT_SFX_MOTOR', VARSAYILAN_MOTOR)!r}, MERT_SFX_TICARI="
+                             f"{os.environ.get('MERT_SFX_TICARI', '0')!r}); efekt eklenmedi")
     if olaylar_audioldm:
         uretici = uretici or Uretici()
     for k, o in enumerate(olaylar_audioldm):
