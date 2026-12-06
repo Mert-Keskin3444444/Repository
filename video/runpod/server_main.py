@@ -288,6 +288,53 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
         return {}
 
 
+async def _uret_birlestir_vision(
+    final_prompt, negative, width, height, clip_frames, n_clips, steps, guidance, seed,
+    ts, uid, job, req, path, actual_dur, etiket,
+):
+    """Wan üretimi + birleştirme, ardından görsel QC (2. katman). QC re-roll derse (bozuk/bulanık/prompta
+    uymayan) farklı seed ile yeniden üretir; büyütme (ESRGAN/SeedVR2) bu fonksiyondan SONRA, yalnız geçen
+    ya da deneme hakkı biten klibe yapılır. Dönüş: (path, vision_sonucu)."""
+    deneme = 1
+    while True:
+        d_seed = seed + workers.REROLL_SEED_ADIMI * (deneme - 1)
+        d_uid = uid if deneme == 1 else f"{uid}r{deneme}"
+        async with state._GPU_LOCK:
+            clip_60_paths, intermediates = await workers._in_thread(
+                workers._generate_clips_worker,
+                final_prompt, negative, width, height, clip_frames, n_clips,
+                steps, guidance, d_seed, ts, d_uid, job,
+                req.lora_path, req.lora_scale,
+                req.reference_image_b64,
+            )
+        if job is not None:
+            job["stage"]    = "klip birlestiriliyor"
+            job["progress"] = 72
+        cikis = await workers._in_thread(
+            workers._concat_and_postprocess_worker,
+            clip_60_paths, intermediates, path, actual_dur, ts, d_uid, req.resolution,
+        )
+        if job is not None:
+            job["stage"] = "gorsel kalite kontrolu"
+        vision = await workers._in_thread(workers._vision_qc_worker, cikis, final_prompt)
+        if job is not None:
+            job["vision_qc"] = workers.vision_ozet(vision, deneme)
+        if not workers.vision_reroll(vision, deneme):
+            if not vision.get("pass", True):
+                print(f"[{etiket}] gorsel QC basarisiz, deneme hakki bitti — video yine de teslim ediliyor")
+            return cikis, vision
+        print(f"[{etiket}] gorsel QC re-roll ({vision.get('errors')}): deneme {deneme + 1}, "
+              f"seed {seed + workers.REROLL_SEED_ADIMI * deneme}")
+        try:
+            os.remove(cikis)
+        except FileNotFoundError:
+            pass
+        deneme += 1
+        if job is not None:
+            job["stage"]    = f"yeniden uretiliyor (deneme {deneme})"
+            job["progress"] = 10
+
+
 # ---------------------------------------------------------------------------
 # Async is arka plan gorevi -- RunPod 524 proxy timeout cozumu
 # ---------------------------------------------------------------------------
@@ -390,20 +437,9 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
 
         job["stage"]    = "video uretiliyor"
         job["progress"] = 10
-        async with state._GPU_LOCK:
-            clip_60_paths, intermediates = await workers._in_thread(
-                workers._generate_clips_worker,
-                final_prompt, negative, width, height, clip_frames, n_clips,
-                req.steps, req.guidance, req.seed, ts, uid, job,
-                req.lora_path, req.lora_scale,
-                req.reference_image_b64,
-            )
-
-        job["stage"]    = "klip birlestiriliyor"
-        job["progress"] = 72
-        path = await workers._in_thread(
-            workers._concat_and_postprocess_worker,
-            clip_60_paths, intermediates, path, actual_dur, ts, uid, req.resolution,
+        path, _ = await _uret_birlestir_vision(
+            final_prompt, negative, width, height, clip_frames, n_clips,
+            req.steps, req.guidance, req.seed, ts, uid, job, req, path, actual_dur, f"job:{jid[:8]}",
         )
         if req.resolution in workers.BUYUTME_HEDEFI:
             job["stage"]    = f"{req.resolution} buyutuluyor"
@@ -636,7 +672,9 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
                 pencere = None
             temiz.append({"sfx": e["sfx"].strip()[:80], "mod": "an" if e.get("mod") == "an" else "ortam",
                           "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim")),
-                          "mekan": e.get("mekan") if e.get("mekan") in ("ic", "dis") else None})
+                          "mekan": e.get("mekan") if e.get("mekan") in ("ic", "dis") else None,
+                          "yasak": [str(w)[:40] for w in (e.get("yasak") or [])[:12]
+                                    if isinstance(w, str) and w.strip()]})
         req.sfx_events = temiz or None
 
 
@@ -734,7 +772,10 @@ async def _sfx_uygula(path, olaylar):
             os.remove(path)
         except FileNotFoundError:
             pass
-        return out, None
+        # sfx_miks yedek motora düştüyse (MMAudio yok/hata) iş uyarısında görünsün
+        uyari = "; ".join(s[len("SFX_UYARI="):] for s in (r.stdout or "").splitlines()
+                          if s.startswith("SFX_UYARI=")) or None
+        return out, uyari
     hata = "efekt betiği yok" if r is None else (r.stderr or "").strip()[-200:]
     print(f"[sfx] efektler eklenemedi, video efektsiz teslim ediliyor: {hata}")
     return path, "Ses efektleri eklenemedi; video efektsiz teslim edildi"
@@ -828,6 +869,7 @@ async def job_status(job_id: str):
         "lipsync_warning":  job.get("lipsync_warning"),
         "qc":               job.get("qc"),
         "warning":          job.get("warning"),
+        "vision_qc":        job.get("vision_qc"),
     }
 
 
@@ -929,19 +971,10 @@ async def generate(req: GenerateRequest):
               f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}  rife={rife_mode}")
         print(f"[generate] prompt: {str(final_prompt)[:80]}")
 
-        async with state._GPU_LOCK:
-            clip_60_paths, intermediates = await workers._in_thread(
-                workers._generate_clips_worker,
-                final_prompt, negative, width, height, clip_frames, n_clips,
-                steps, guidance, req.seed, ts, uid, None,
-                req.lora_path, req.lora_scale,
-                req.reference_image_b64,
-            )
-
         try:
-            path = await workers._in_thread(
-                workers._concat_and_postprocess_worker,
-                clip_60_paths, intermediates, path, actual_dur, ts, uid, req.resolution,
+            path, _ = await _uret_birlestir_vision(
+                final_prompt, negative, width, height, clip_frames, n_clips,
+                steps, guidance, req.seed, ts, uid, None, req, path, actual_dur, "generate",
             )
             if req.resolution in workers.BUYUTME_HEDEFI:
                 async with state._GPU_LOCK:

@@ -848,3 +848,81 @@ def _wan_lipsync_reload_worker():
     except Exception as exc:
         state._PIPE_RELOAD_FAILED = True
         print(f"[vram] HATA: Wan diskten yeniden yukleme basarisiz: {exc}; sonraki istek yeniden deneyecek")
+
+
+# ---------------------------------------------------------------------------
+# Görsel QC (2. katman) + re-roll kararı — Wan üretiminden SONRA, büyütmeden (ESRGAN/SeedVR2) ÖNCE.
+# Bozuk/bulanık/prompta uymayan klip pahalı büyütmeye girmeden farklı seed ile yeniden üretilir.
+# MERT_VISION_QC=0 kapatır; MERT_VISION_MAX_DENEME toplam üretim sayısı (varsayılan 2 = en çok 1 re-roll);
+# MERT_VISION_CLIP=0 CLIP prompt uyumunu kapatır (titreme/bulanıklık yine bakılır).
+# ---------------------------------------------------------------------------
+REROLL_SEED_ADIMI = 1000003  # re-roll seed'i: seed + adım*(deneme-1); küçük adım komşu, benzer gürültü verir
+_VISION_SKORLAYICI = None    # None: denenmedi; False: yüklenemedi (bir daha denenmez); aksi halde fonksiyon
+
+
+def _ortam_acik(ad: str, varsayilan: str = "1") -> bool:
+    return os.environ.get(ad, varsayilan).strip().lower() not in ("0", "false", "hayir", "hayır", "off", "")
+
+
+def vision_max_deneme() -> int:
+    try:
+        return max(1, int(os.environ.get("MERT_VISION_MAX_DENEME", "2")))
+    except ValueError:
+        return 2
+
+
+def _vision_skorlayici():
+    """CLIP skorlayıcı (CPU; VRAM Wan'a ayrılı). Bir kez yüklenir; yüklenemezse uyum kontrolü atlanır."""
+    global _VISION_SKORLAYICI
+    if _VISION_SKORLAYICI is None:
+        if not _ortam_acik("MERT_VISION_CLIP"):
+            _VISION_SKORLAYICI = False
+        else:
+            try:
+                import qc_kapisi
+                _VISION_SKORLAYICI = qc_kapisi.clip_skorlayici(device="cpu")
+                print("[vision-qc] CLIP skorlayıcı hazır (CPU)")
+            except Exception as exc:
+                _VISION_SKORLAYICI = False
+                print(f"[vision-qc] CLIP yüklenemedi, prompt uyumu atlanacak: {str(exc)[:200]}")
+    return _VISION_SKORLAYICI or None
+
+
+def _vision_qc_metni(prompt) -> str:
+    """Klip başına prompt listesi gelirse ilki (CLIP 77 token ile keser; ilk klip açılış sahnesi)."""
+    if isinstance(prompt, (list, tuple)):
+        prompt = next((p for p in prompt if p), "")
+    return str(prompt or "")
+
+
+def _vision_qc_worker(path: str, prompt=None) -> dict:
+    """qc_kapisi.run_vision_qc sarmalayıcısı. ASLA istisna fırlatmaz: QC hatası üretimi durdurmamalı
+    (sonuç {"pass": True, "reroll": False, "skipped": True, ...} olur)."""
+    if not _ortam_acik("MERT_VISION_QC"):
+        return {"pass": True, "reroll": False, "skipped": True, "reason": "kapali", "errors": []}
+    try:
+        import qc_kapisi
+        sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
+                                        scorer=_vision_skorlayici())
+    except Exception as exc:
+        print(f"[vision-qc] beklenmedik hata, atlanıyor: {exc}")
+        return {"pass": True, "reroll": False, "skipped": True, "reason": f"hata: {exc}"[:200], "errors": []}
+    print(f"[vision-qc] {'GEÇTİ' if sonuc.get('pass') else 'KALDI'} {sonuc.get('errors') or ''} "
+          f"({sonuc.get('elapsed_secs')} sn)")
+    return sonuc
+
+
+def vision_reroll(vision: dict, deneme: int) -> bool:
+    """Bu sonuçla yeniden üretilsin mi? deneme: şu ana kadarki üretim sayısı (1'den)."""
+    try:
+        import qc_kapisi
+        return qc_kapisi.reroll_karari(vision, deneme, max_deneme=vision_max_deneme())
+    except Exception:
+        return False
+
+
+def vision_ozet(vision: dict, deneme: int) -> dict:
+    """/status için kısa özet."""
+    return {"pass": bool(vision.get("pass", True)), "errors": list(vision.get("errors") or []),
+            "deneme": deneme, "skipped": bool(vision.get("skipped")),
+            "elapsed_secs": vision.get("elapsed_secs")}

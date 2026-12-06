@@ -543,6 +543,12 @@ def check_alignment(path: str, prompt: Optional[str], thr: dict, scorer=None,
     return sonuc
 
 
+# model_id -> safetensors içeren sabit revizyon (refs/pr/66, SFconvertbot dönüşümü; ağırlıklar main ile aynı)
+_CLIP_SAFETENSORS = {"openai/clip-vit-base-patch32": "c237dc49a33fc61debc9276459120b7eac67e7ef"}
+# refs/pr/3 (SFconvertbot safetensors dönüşümü, ağırlıklar main ile aynı)
+_CLAP_SAFETENSORS = {"laion/clap-htsat-unfused": "79b58ed25fc00386262a2bea4b19fd21dc4310a0"}
+
+
 def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str = "cpu"):
     """transformers CLIP ile skorlayici uretir (yalnizca cagrilinca yuklenir).
 
@@ -552,9 +558,12 @@ def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str 
     from PIL import Image
     from transformers import CLIPModel, CLIPProcessor
 
-    # torch<2.6 .bin yüklemeyi reddeder (CVE-2025-32434); safetensors her sürümde güvenli.
-    model = CLIPModel.from_pretrained(model_id, use_safetensors=True).to(device).eval()
-    islemci = CLIPProcessor.from_pretrained(model_id)
+    # Pod torch 2.4: transformers>=4.50 .bin ağırlığı reddediyor (CVE-2025-32434) -> safetensors şart.
+    # openai deposunun main'inde yalnız pytorch_model.bin var; aynı ağırlıkların safetensors kopyası sabit commit'te.
+    rev = _CLIP_SAFETENSORS.get(model_id)
+    kw = {"revision": rev, "use_safetensors": True} if rev else {}
+    model = CLIPModel.from_pretrained(model_id, **kw).to(device).eval()
+    islemci = CLIPProcessor.from_pretrained(model_id, **({"revision": rev} if rev else {}))
 
     def skorla(kare_yollari, prompt):
         resimler = [Image.open(y).convert("RGB") for y in kare_yollari]
@@ -647,8 +656,11 @@ def clap_skorlayici(model_id: str = "laion/clap-htsat-unfused", device: str = "c
     import wave
     from transformers import ClapModel, ClapProcessor
 
-    model = ClapModel.from_pretrained(model_id, use_safetensors=True).to(device).eval()
-    islemci = ClapProcessor.from_pretrained(model_id)
+    # CLIP ile aynı: laion main'de yalnız pytorch_model.bin var; safetensors kopyası sabit commit'te.
+    rev = _CLAP_SAFETENSORS.get(model_id)
+    kw = {"revision": rev, "use_safetensors": True} if rev else {}
+    model = ClapModel.from_pretrained(model_id, **kw).to(device).eval()
+    islemci = ClapProcessor.from_pretrained(model_id, **({"revision": rev} if rev else {}))
 
     def _oku(yol):
         with wave.open(yol, "rb") as w:
