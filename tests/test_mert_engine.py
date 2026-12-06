@@ -235,3 +235,37 @@ def test_parser_dil_duyarli_tum_turkce_anahtarlar():
     assert all(k in P._TURKCE_ANAHTARLAR for k in P.SFX_KEYWORDS if P._TR_HARF.search(k))
     assert P.parse("The robot says it is ok and walks into the room").sfx_triggers == ["robot_beep"]
     assert "arrow_whoosh" in P.parse("okçu ok atıyor, gerilim dolu sahne").sfx_triggers
+
+
+def test_ses_kurallari_mert_karari():
+    """Mert (6 Ara): görüntüye ait doğal ses AÇIK; sahneyle alakasız ses (kapalı mekânda doğa) ve
+    kullanıcının kapattığı ses ('sessiz/rüzgârsız/müziksiz') üretilmez."""
+    from mert_engine.prompt.parser import parse
+    # doğal ortam sesi açık
+    assert parse("karda koşan tilki").sfx_triggers == ["snow_wind"]
+    assert "ocean_waves" in parse("fırtınalı denizde dev dalgalar").sfx_triggers
+    # kapalı mekân: açık hava sesleri yasak listesinde (MMAudio negatifi + ses QC), efekt yok
+    r = parse("stüdyoda dans eden kadın")
+    assert r.sfx_triggers == [] and {"birds chirping", "wind", "outdoor ambience"} <= set(r.ses_yasak)
+    r = parse("The woman dancing in the studio, fixed camera at chest height")
+    assert r.sfx_triggers == [] and "birds chirping" in r.ses_yasak
+    # kapalı mekânda açıkça istenen ses yasaklanmaz
+    r = parse("odada kuş kafesi, kuşlar ötüyor")
+    assert r.sfx_triggers == ["birds_chirping"] and "birds chirping" not in r.ses_yasak
+    # yokluk sözcükleri: hem efekt listesinden hem ailesinden düşer, yasak listesine girer
+    r = parse("karda koşan tilki, rüzgârsız bir sabah")
+    assert r.sfx_triggers == [] and r.ses_yasak == ["wind"]
+    r = parse("yağmursuz sokakta yürüyen adam, köpek havlıyor")
+    assert r.sfx_triggers == ["dog_bark"] and r.ses_yasak == ["rain"]
+    assert parse("neşeli bir parkta çocuklar, müziksiz").ses_yasak == ["music"]
+    # sessiz: hiç efekt yok
+    r = parse("sessiz bir ormanda yürüyen adam, kuşlar ötüyor")
+    assert r.sessiz and r.sfx_triggers == [] and r.sfx_events == []
+
+
+def test_kacinilacaklar_acik_ses_istegini_ezmez():
+    from pathlib import Path
+    from mert_engine.prompt.parser import parse
+    s = parse((Path(__file__).parent / "fixtures" / "simsek_prompt.txt").read_text(encoding="utf-8"))
+    assert sorted(s.sfx_triggers) == ["thunder", "wind"] and "thunder" not in s.ses_yasak
+    assert "rain" in s.ses_yasak  # "yağmur perdesi olmasın"
