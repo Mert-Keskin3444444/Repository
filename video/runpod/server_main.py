@@ -316,7 +316,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
         final_prompt    = prompt_stripped
         job["stage"]    = "prompt hazirlaniyor"
         job["progress"] = 2
-        if req.enhance and _GELISTIR_OK:
+        if req.enhance and _GELISTIR_OK and not req.scenes:  # sahne akışında klip başına geliştirilir
             try:
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
@@ -826,7 +826,7 @@ async def generate(req: GenerateRequest):
 
         final_prompt    = prompt_stripped
         enhanced_prompt = None
-        if req.enhance and _GELISTIR_OK:
+        if req.enhance and _GELISTIR_OK and not req.scenes:  # sahne akışında klip başına geliştirilir
             try:
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
