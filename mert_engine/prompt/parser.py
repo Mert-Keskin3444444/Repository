@@ -392,14 +392,30 @@ def _konusma_ayikla(text: str):
     return [p for p in parts if p]
 
 
+# İngilizce metinde edat olan Türkçe kısa anahtarlar: "at eye level", "at chest height",
+# "at a steady rhythm" -> horse_neigh. Zenginleştirilmiş (İngilizce) promptta her videoya
+# at kişnemesi ekleniyordu (6 Ara, A/B v3: stüdyoda dans eden kadına at + doğa ambiyansı).
+_INGILIZCE_EDAT = {"at"}
+_EN_IPUCU = re.compile(r'(?<!\w)(?:the|and|with|of|is|are|in|on|from|into|while)(?!\w)', re.I)
+_TR_HARF = re.compile(r'[çğıöşüÇĞİÖŞÜ]')
+
+
+def _ingilizce_mi(metin: str) -> bool:
+    """Kaba dil ipucu: en az iki İngilizce işlev sözcüğü var ve Türkçe harf yok."""
+    return not _TR_HARF.search(metin) and len(_EN_IPUCU.findall(metin)) >= 2
+
+
 def _sfx_bul(metin: str) -> List[str]:
     """Olumsuz cümleler ve konuşma metni dışında kalan kısımlarda SFX anahtarları."""
     metin = _QUOTE_RE.sub(" ", metin)
     metin = " ".join(c for c in _cumleler(metin) if not _OLUMSUZ.search(c))
     lower_text = _tr_kucuk(metin).replace("â", "a").replace("î", "i").replace("û", "u")
     haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
+    atla = _INGILIZCE_EDAT if _ingilizce_mi(metin) else set()
     found_sfx: List[str] = []
     for kw, desen in _SFX_DESENLERI:
+        if kw in atla:
+            continue
         if desen.search(haric_temiz):
             canon = SFX_KEYWORDS[kw]
             if canon not in found_sfx:

@@ -211,3 +211,18 @@ def test_betik_yolu_pod_duzeninde_workspace_videoya_duser(tmp_path, monkeypatch)
     monkeypatch.setattr(y, "_WORKSPACE_VIDEO", str(tmp_path))
     assert y.betik_yolu("video", "runpod", "hd60.py") == str(tmp_path / "hd60.py")
     assert y.betik_yolu("video", "yok.py").endswith("root/video/yok.py")
+
+
+def test_parser_ingilizce_at_edati_at_kisnemesi_degil():
+    """6 Ara A/B v3: zenginleştirilmiş İngilizce promptlardaki 'at eye level', 'at chest height'
+    her videoya horse_neigh + doğa ambiyansı ekliyordu (stüdyo sahnesinde bile)."""
+    import json
+    from pathlib import Path
+    from mert_engine.prompt.parser import parse
+    liste = Path(__file__).resolve().parents[1] / "video" / "promptlar" / "ab_test_listesi.json"
+    for t in json.load(open(liste, encoding="utf-8"))["testler"]:
+        for p in (t["eski"], t["yeni"]):
+            assert "horse_neigh" not in parse(p).sfx_triggers, (t["id"], parse(p).sfx_triggers)
+    assert parse("A horse gallops across the field at dawn").sfx_triggers == ["horse_neigh"]
+    # Türkçe 'at' hâlâ at
+    assert "horse_neigh" in parse("çayırda beyaz bir at koşuyor").sfx_triggers
