@@ -615,11 +615,85 @@ def _lipsync_worker(video_path: str, audio_path: str, out_path: str, lipsync_scr
     )
 
 
+# /upscale ve 1080p büyütmede Wan CPU'ya taşınırken alt süreç (hd60 → SeedVR2/ESRGAN + RIFE)
+# için RAM'de bırakılması gereken pay. A40 pod'unda konteyner sınırı 50 GB: Wan (~28 GB GPU'dan
+# gelen + ~11 GB zaten CPU'daki metin kodlayıcı) + SeedVR2 bu sınırı aşıp sunucuyu OOM-kill
+# ediyordu (cgroup memory.events oom_kill, memory.peak = memory.max).
+ALT_SUREC_RAM_PAYI = int(float(os.environ.get("MERT_ALT_SUREC_RAM_GB", "20")) * 2**30)
+
+
+def _dosya_oku(yol: str):
+    try:
+        with open(yol) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _kullanilabilir_ram():
+    """Bu süreç için gerçekten kullanılabilir RAM (bayt): konteyner (cgroup v2/v1) sınırına kalan
+    ile makinenin MemAvailable'ının küçüğü. Geri kazanılabilir sayfa önbelleği (inactive_file)
+    kullanılabilir sayılır. Ölçülemezse None."""
+    adaylar = []
+    for sinir_f, kullanim_f, stat_f, anahtar in (
+        ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current",
+         "/sys/fs/cgroup/memory.stat", "inactive_file"),
+        ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory/memory.usage_in_bytes",
+         "/sys/fs/cgroup/memory/memory.stat", "total_inactive_file"),
+    ):
+        sinir, kullanim = _dosya_oku(sinir_f), _dosya_oku(kullanim_f)
+        if sinir is None or kullanim is None:
+            continue
+        sinir = sinir.strip()
+        try:
+            if sinir == "max" or int(sinir) >= 1 << 60:  # v2 "max" / v1 sınırsız (~2^63)
+                break
+            atil = 0
+            for satir in (_dosya_oku(stat_f) or "").splitlines():
+                ad, _, deger = satir.partition(" ")
+                if ad == anahtar:
+                    atil = int(deger)
+                    break
+            adaylar.append(int(sinir) - (int(kullanim) - atil))
+        except ValueError:
+            continue
+        break
+    for satir in (_dosya_oku("/proc/meminfo") or "").splitlines():
+        if satir.startswith("MemAvailable:"):
+            try:
+                adaylar.append(int(satir.split()[1]) * 1024)
+            except (IndexError, ValueError):
+                pass
+            break
+    return min(adaylar) if adaylar else None
+
+
+def _pipe_gpu_bayt(pipe) -> int:
+    """PIPE'ın GPU'daki parametre + buffer boyutu (CPU'ya taşınınca RAM'de kaplayacağı yer)."""
+    toplam = 0
+    for m in (getattr(pipe, "components", None) or {}).values():
+        if not isinstance(m, torch.nn.Module):
+            continue
+        for t in list(m.parameters()) + list(m.buffers()):
+            if t.is_cuda:
+                toplam += t.numel() * t.element_size()
+    return toplam
+
+
 def _wan_cpu_offload_worker():
     """Wan pipeline'i CPU'ya tasir; hd60/upscale icin VRAM bosaltir (~39 GiB).
-    I2V modunda atlanır: enable_model_cpu_offload() hook'ları .to() çağrısıyla bozulur."""
+    I2V modunda atlanır: enable_model_cpu_offload() hook'ları .to() çağrısıyla bozulur.
+    RAM, Wan + alt süreç payını (ALT_SUREC_RAM_PAYI) karşılamıyorsa CPU'ya taşımak sunucuyu
+    OOM-kill ettirir: bu durumda PIPE tamamen boşaltılır, _wan_gpu_reload_worker diskten yükler."""
     if state.PIPE_IS_I2V:
         print("[vram] I2V modu: cpu offload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+        return
+    gerek = _pipe_gpu_bayt(state.PIPE)
+    bos = _kullanilabilir_ram()
+    if bos is not None and bos - gerek < ALT_SUREC_RAM_PAYI:
+        print(f"[vram] RAM yetersiz (kullanılabilir {bos / 2**30:.1f} GB, Wan {gerek / 2**30:.1f} GB "
+              f"+ alt süreç payı {ALT_SUREC_RAM_PAYI / 2**30:.0f} GB): CPU'ya taşımak yerine PIPE boşaltılıyor")
+        _wan_lipsync_offload_worker()
         return
     t0 = time.time()
     state.PIPE.to("cpu")
@@ -630,6 +704,10 @@ def _wan_cpu_offload_worker():
 def _wan_gpu_reload_worker():
     """Wan pipeline'i GPU'ya yeniden yukler.
     I2V modunda atlanır: .to('cuda') enable_model_cpu_offload hook'larını devre dışı bırakır (diffusers pipeline_utils:514)."""
+    if state.PIPE is None:
+        # _wan_cpu_offload_worker RAM yetmediği için PIPE'ı boşalttı: diskten (snapshot) yükle
+        _wan_lipsync_reload_worker()
+        return
     if state.PIPE_IS_I2V:
         print("[vram] I2V modu: gpu reload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
         return
