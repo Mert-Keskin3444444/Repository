@@ -746,9 +746,23 @@ def _wan_lipsync_offload_worker():
     if state.PIPE is not None:
         del state.PIPE
         state.PIPE = None
+    # torch.compile (hizlandir.derle) sonrası dynamo önbelleği derlenmiş blokların modüllerine
+    # güçlü referans tutar (torch 2.4'te pod'da doğrulandı): reset olmadan del sonrası Wan
+    # VRAM'de ~38 GB kalıyor, diskten yeniden yükleme CUDA OOM verip sunucu "loading"de
+    # takılıyordu. Yeniden yüklemede hizlandir.derle tekrar uygulanır (ilk istek yeniden derler).
+    _dynamo = sys.modules.get("torch._dynamo")
+    if _dynamo is not None:
+        try:
+            _dynamo.reset()
+        except Exception as exc:  # reset başarısızsa da silmeye devam
+            print(f"[vram] UYARI: torch._dynamo.reset başarısız: {exc}")
     gc.collect()
     torch.cuda.empty_cache()
-    print(f"[vram] Wan PIPE silindi, VRAM bosaltildi ({time.time()-t0:.1f}s)")
+    kalan = torch.cuda.memory_allocated() if torch.cuda.is_available() else 0
+    print(f"[vram] Wan PIPE silindi, VRAM bosaltildi ({time.time()-t0:.1f}s, "
+          f"kalan ayrilmis {kalan / 2**30:.1f} GB)")
+    if kalan > 4 * 2**30:
+        print("[vram] UYARI: PIPE silindi ama VRAM boşalmadı; bir yer hâlâ Wan'a referans tutuyor")
 
 
 def _wan_lipsync_reload_worker():

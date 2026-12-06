@@ -130,3 +130,44 @@ def test_server_main_geri_yuklemeyi_bayraga_baglar():
                 assert ast.unparse(ifade.test) == "pipe_was_loaded", metin
                 bulunan += 1
     assert bulunan == 3
+
+
+def test_pipe_silinirken_dynamo_onbellegi_temizlenir(workers, monkeypatch):
+    """torch 2.4'te dynamo önbelleği derlenmiş modüllere güçlü referans tutuyor: reset olmadan
+    PIPE silinse de VRAM boşalmıyor, yeniden yükleme CUDA OOM veriyordu (pod, 1080p testi)."""
+    import sys
+    import types
+    cagri = []
+    sahte = types.SimpleNamespace(reset=lambda: cagri.append("reset"))
+    monkeypatch.setitem(sys.modules, "torch._dynamo", sahte)
+    monkeypatch.setattr(workers.state, "PIPE", _Pipe(), raising=False)
+    workers._wan_lipsync_offload_worker()
+    assert workers.state.PIPE is None
+    assert cagri == ["reset"]
+
+
+def test_derlenmis_modul_silinince_serbest_kalir(workers, monkeypatch):
+    """Gerçek torch.compile ile: PIPE silindikten sonra derlenmiş bloğun ağırlığı yaşamamalı."""
+    import gc
+    import weakref
+
+    class _Blok(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.l = torch.nn.Linear(8, 8)
+
+        def forward(self, x):
+            return torch.relu(self.l(x))
+
+    blok = _Blok()
+    blok.compile(backend="eager")
+    blok(torch.randn(2, 8))
+    pipe = _Pipe()
+    pipe.components["transformer"] = blok
+    agirlik = weakref.ref(blok.l.weight)
+    del blok
+    monkeypatch.setattr(workers.state, "PIPE", pipe, raising=False)
+    del pipe
+    workers._wan_lipsync_offload_worker()
+    gc.collect()
+    assert agirlik() is None
