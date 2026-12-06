@@ -201,16 +201,23 @@ async def _run_tts_lipsync_pipeline(
         if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:
             await workers._in_thread(model_loader.load_model_tracked)
             state._PIPE_RELOAD_FAILED = False
-        pipe_was_loaded = state.PIPE is not None
-        if pipe_was_loaded:
-            await workers._in_thread(workers._wan_lipsync_offload_worker)
-        try:
-            r = await workers._in_thread(workers._lipsync_worker, path, audio_path, out_sesli, lipsync_script)
-        finally:
+        # Yüz yoksa LatentSync kesin düşer: Wan'ı boşa silip ~100 s'de geri yüklememek için
+        # önce LatentSync'in kendi algılayıcısıyla örnek karelere bak (kontrol yapılamazsa dene).
+        yuz = await workers._in_thread(workers._yuz_kontrol_worker, path)
+        if yuz is False:
+            r = None
+            print("[pipeline] Videoda yüz yok: lipsync atlandı, Wan VRAM'de kaldı")
+        else:
+            pipe_was_loaded = state.PIPE is not None
             if pipe_was_loaded:
-                await workers._in_thread(workers._wan_lipsync_reload_worker)
+                await workers._in_thread(workers._wan_lipsync_offload_worker)
+            try:
+                r = await workers._in_thread(workers._lipsync_worker, path, audio_path, out_sesli, lipsync_script)
+            finally:
+                if pipe_was_loaded:
+                    await workers._in_thread(workers._wan_lipsync_reload_worker)
 
-    if r.returncode == 0:
+    if r is not None and r.returncode == 0:
         out_sesli_aac = out_sesli.replace("_sesli.mp4", "_sesli_aac.mp4")
         r_aac = await workers._in_thread(workers._audio_embed_worker, out_sesli, audio_path, out_sesli_aac)
         if r_aac.returncode == 0:
@@ -227,8 +234,11 @@ async def _run_tts_lipsync_pipeline(
         except FileNotFoundError:
             pass
     else:
-        warn_raw = r.stderr[-200:].strip() if r.stderr else ""
-        lipsync_warning = warn_raw or "Lipsync basarisiz, ses gomme kullanildi"
+        if r is None:
+            lipsync_warning = "Videoda yüz tespit edilemedi; dudak senkronu atlandı, ses gömüldü"
+        else:
+            warn_raw = r.stderr[-200:].strip() if r.stderr else ""
+            lipsync_warning = warn_raw or "Lipsync basarisiz, ses gomme kullanildi"
         print(f"[pipeline] Lipsync hatasi — AAC gömme fallback: {lipsync_warning}")
         r2 = await workers._in_thread(workers._audio_embed_worker, path, audio_path, out_sesli)
         if r2.returncode == 0:
