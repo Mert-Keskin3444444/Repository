@@ -460,14 +460,24 @@ video{width:100%;display:block}
   }
 
   function pollStatus(btn,spinner,btnText,result,enhancedEl,pfill){
+    let _netErrCount=0;
     _pollTimer=setInterval(async()=>{
       try{
         const resp=await fetch('/status/'+_jobId);
         if(!resp.ok){
+          if(resp.status===404){
+            clearInterval(_pollTimer);_pollTimer=null;
+            setStatus('İş kaydı bulunamadı — sunucu yeniden başlatıldı. Tekrar üretin.','error');
+            resetBtn(btn,spinner,btnText);return;
+          }
+          if(resp.status===503){
+            setStatus('Sunucu hazırlanıyor, bekleniyor…');return;
+          }
           clearInterval(_pollTimer);_pollTimer=null;
           setStatus('Durum sorgulanamadı ('+resp.status+')','error');
           resetBtn(btn,spinner,btnText);return;
         }
+        _netErrCount=0;
         const data=await resp.json();
         pfill.style.width=data.progress+'%';
         setStatus((data.stage||'…')+(data.elapsed?' — '+data.elapsed+' sn':''));
@@ -502,9 +512,14 @@ video{width:100%;display:block}
           resetBtn(btn,spinner,btnText);
         }
       }catch(e){
-        clearInterval(_pollTimer);_pollTimer=null;
-        setStatus('Ağ hatası: '+e.message,'error');
-        resetBtn(btn,spinner,btnText);
+        _netErrCount++;
+        if(_netErrCount>=4){
+          clearInterval(_pollTimer);_pollTimer=null;
+          setStatus('Ağ hatası: '+e.message,'error');
+          resetBtn(btn,spinner,btnText);
+        }else{
+          setStatus('Bağlantı bekleniyor… ('+_netErrCount+'/4)');
+        }
       }
     },3000);
   }

@@ -44,14 +44,22 @@ fi
 # kontrol gecip kurulum atlanirsa model yuklemesi ImportError verir. Wan siniflarini dogrudan dene.
 # sentencepiece + sacremoses: prompt_gelistir'in Türkçe->İngilizce modeli (opus-mt, MarianTokenizer)
 # bunlar olmadan ImportError verip kaba sözlük çevirisine düşüyordu (site pod'u logu).
-if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, imageio, numpy, sentencepiece, sacremoses; from diffusers import WanPipeline, AutoencoderKLWan" 2>/dev/null; then
+# opentelemetry-api 1.46 get_logger'ı keyword-only yaptı; fastapi 0.165 onu pozisyonel çağırıyor →
+# HER istek TypeError ile 500 döner. Kurulu sürüm >=1.46 ise kontrol düşer ve aşağıda <1.46 kurulur.
+if "$PY" -c "import fastapi, uvicorn, transformers, accelerate, peft, PIL, imageio, numpy, sentencepiece, sacremoses; from diffusers import WanPipeline, AutoencoderKLWan; import importlib.metadata as m; assert tuple(int(x) for x in m.version('opentelemetry-api').split('.')[:2]) < (1, 46)" 2>/dev/null; then
     echo "[sunucu] Paketler zaten kurulu — atlanıyor (~40s tasarruf)"
 else
     echo "[sunucu] Paketler kuruluyor (ilk kez veya eksik)..."
+    # transformers kurulum.sh ile aynı sınırda: 5.x Wan/UMT5 yığınıyla doğrulanmadı.
     "$PY" -m pip install -q \
-        fastapi "uvicorn[standard]" "diffusers>=0.33.0" transformers accelerate peft sentencepiece sacremoses \
+        fastapi "opentelemetry-api<1.46" "uvicorn[standard]" "transformers>=4.49.0,<5" accelerate peft sentencepiece sacremoses \
         opencv-python-headless spandrel ftfy \
         python-multipart Pillow imageio imageio-ffmpeg numpy
+    # --upgrade diffusers için: --system-site-packages venv'inde sistemdeki eski
+    # diffusers'ı (AutoencoderKLWan'sız) gölgeler. Kısıtlar AYNI çağrıda verilmeli:
+    # yalnız diffusers yükseltilirse resolver en yeni diffusers'ı seçip huggingface_hub'ı
+    # 2.x'e çeker ve kurulu transformers 4.x'i kırar (hub<1.0 ister).
+    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0" "transformers>=4.49.0,<5" "huggingface_hub<1.0"
 fi
 # mert_engine prompt parser (ses/sfx otomatik ayrıştırma) — YEDEK: aşağıdaki tarball adımı
 # her açılışta güncel kopyayı $DEST/mert_engine'e koyar; server_main.py $DEST'ten çalıştığı için
