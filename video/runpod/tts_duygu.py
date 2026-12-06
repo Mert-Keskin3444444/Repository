@@ -279,6 +279,16 @@ def _kaydet(wav: np.ndarray, sr: int, yol: str):
 # ---------------------------------------------------------------------------
 # Post-processing efektleri (FFmpeg tabanlı)
 # ---------------------------------------------------------------------------
+def _ornek_hizi(yol: str) -> str | None:
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=sample_rate", "-of", "csv=p=0", yol],
+        capture_output=True, text=True
+    )
+    sr = r.stdout.strip()
+    return sr if r.returncode == 0 and sr.isdigit() else None
+
+
 def _ffmpeg_efekt(giris: str, cikti: str, efekt: str):
     """Girdi wav'a FFmpeg ses efekti uygular."""
     filtre_map = {
@@ -300,9 +310,11 @@ def _ffmpeg_efekt(giris: str, cikti: str, efekt: str):
     if efekt not in filtre_map:
         return giris
     gecici = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+    # loudnorm çıkışı 192 kHz'e yükseltir; giriş örnekleme hızı korunmalı
+    sr = _ornek_hizi(giris)
     r = subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error",
-         "-i", giris, "-af", filtre_map[efekt], gecici],
+         "-i", giris, "-af", filtre_map[efekt], *(["-ar", sr] if sr else []), gecici],
         capture_output=True
     )
     if r.returncode == 0:
@@ -329,6 +341,11 @@ def efekt_uygula(yol: str, efektler: list) -> str:
                 except OSError:
                     pass
             yol = gecici
+        else:
+            try:
+                os.unlink(gecici)
+            except OSError:
+                pass
     return yol
 
 
@@ -337,7 +354,8 @@ def efekt_uygula(yol: str, efektler: list) -> str:
 # ---------------------------------------------------------------------------
 def _motor_var(motor: str) -> bool:
     if motor == "orpheus":
-        return os.path.isfile(ORPHEUS_PY) or _paket_var("transformers")
+        # Çalıştırıcı SNAC olmadan ses çözemez; yalnızca transformers yetmez
+        return os.path.isfile(ORPHEUS_PY) or (_paket_var("transformers") and _paket_var("snac"))
     if motor == "voxcpm2":
         return os.path.isfile(VOXCPM_PY) or _paket_var("voxcpm")
     if motor == "chatterbox":
@@ -678,7 +696,7 @@ def main():
         if not a.text:
             p.error("--karsilastir için --text gerekli")
         kok, uz = os.path.splitext(a.out)
-        for motor in ["fish", "orpheus", "voxcpm2", "chatterbox"]:
+        for motor in ["orpheus", "voxcpm2", "chatterbox"]:
             if not _motor_var(motor):
                 print(f"[atlandi] {motor}: kurulu değil")
                 continue
