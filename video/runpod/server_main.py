@@ -348,6 +348,21 @@ async def _uret_birlestir_vision(
 # ---------------------------------------------------------------------------
 
 async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
+    """İşler sırayla (FIFO) baştan sona çalışır.
+
+    Eşzamanlı işler GPU kilidini aşama aşama paylaşınca (üretim → QC → 4K büyütme) asyncio.Lock
+    FIFO olduğundan neredeyse bitmiş bir işin büyütme aşaması sonradan gelen tüm işlerin üretim
+    adımlarının arkasına düşüyordu (pod 6 Ara: sinema dans %76'da 25+ dk bekledi, sonraki 3 iş
+    bitti). İş sırası kilidi bunu önler; GPU kilidi diğer uç noktalarla dışlamayı sürdürür.
+    """
+    if state._IS_SIRASI is None:
+        state._IS_SIRASI = asyncio.Lock()
+    async with state._IS_SIRASI:
+        job["status"] = "running"
+        await _run_generate_job_ic(jid, job, req)
+
+
+async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
     """
     /jobs/generate tarafindan arka planda baslatilir.
     state._pending_gpu_requests endpoint tarafindan artirildi; finally'de azaltilir.

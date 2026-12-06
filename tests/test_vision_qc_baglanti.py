@@ -226,3 +226,28 @@ def test_clip_meta_sonrasi_basarili_yukleme(sm, monkeypatch):
     monkeypatch.setattr(sm.workers, "_VISION_CLIP_DENEME", 0)
     assert sm.workers._vision_skorlayici() is None
     assert sm.workers._vision_skorlayici() == "SKOR"
+
+
+def test_isler_fifo_bastan_sona_calisir(sm, monkeypatch):
+    """Eşzamanlı işlerde ilk işin büyütme aşaması sonraki işlerin üretiminin arkasına düşmesin."""
+    olay = []
+
+    async def ic(jid, job, req):
+        olay.append((jid, "basla", job["status"]))
+        for asama in ("uret", "qc", "buyut"):
+            async with sm.state._GPU_LOCK:
+                await asyncio.sleep(0)
+                olay.append((jid, asama))
+        olay.append((jid, "bitti"))
+
+    monkeypatch.setattr(sm, "_run_generate_job_ic", ic)
+
+    async def _k():
+        sm.state._GPU_LOCK = asyncio.Lock()
+        sm.state._IS_SIRASI = None
+        await asyncio.gather(*(sm._run_generate_job(j, {"status": "queued"}, None) for j in ("a", "b", "c")))
+
+    asyncio.run(_k())
+    sira = [o[0] for o in olay]
+    assert sira == ["a"] * 5 + ["b"] * 5 + ["c"] * 5
+    assert olay[0][2] == "running"
