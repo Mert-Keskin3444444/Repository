@@ -97,3 +97,51 @@ def test_run_qc_degismedi():
     import inspect
     kaynak = inspect.getsource(q.run_qc)
     assert "check_flicker" not in kaynak and "check_alignment" not in kaynak
+
+
+# ---------------------------------------------------------------- Kalite Anayasası md. 1-2-4: öğe kontrolü
+def _sahte_clip(sahnede):
+    """Kare başına skor döndüren sahte skorlayıcı: 'a photo of X' için X sahnedeyse yüksek.
+    sahnede: {öğe: [kare0, kare1, ...] bool listesi}"""
+    def skor(kareler, metin):
+        n = len(kareler)
+        if metin == "a photo":
+            return [0.20] * n
+        if metin.startswith("a photo of "):
+            oge = metin[len("a photo of "):]
+            var = sahnede.get(oge, [False] * n)
+            return [0.26 if v else 0.205 for v in var]
+        return [0.30] * n  # genel prompt
+    return skor
+
+
+@ffmpeg_yok
+def test_eksik_gerekli_oge_reroll(klipler):
+    sk = _sahte_clip({"red umbrella": [True] * 4})
+    r = q.check_alignment(klipler["duz"], "woman with red umbrella and a dog", THR, sk,
+                          gerekli=["red umbrella", "dog"])
+    assert not r["pass"] and r["eksik"] == ["dog"] and "missing: dog" in r["error"]
+    v = q.run_vision_qc(klipler["duz"], "x", scorer=sk, gerekli=["red umbrella", "dog"])
+    assert v["reroll"] and any("missing" in e for e in v["errors"])
+
+
+@ffmpeg_yok
+def test_yasak_oge_yakalanir(klipler):
+    sk = _sahte_clip({"rain": [False, False, True, False]})  # tek karede bile yağmur varsa yakala
+    r = q.check_alignment(klipler["duz"], "a quiet street", THR, sk, yasak=["rain", "people"])
+    assert not r["pass"] and r["fazla"] == ["rain"] and "forbidden_present: rain" in r["error"]
+
+
+@ffmpeg_yok
+def test_zaman_cizelgesi_ogesi_tek_bolumde_yeterli(klipler):
+    """md. 3: sıralı anlatımda öğe yalnızca bir bölümde görünür; ortalama değil en yüksek kare sayılır."""
+    sk = _sahte_clip({"lightning": [False, False, False, True]})
+    r = q.check_alignment(klipler["duz"], "storm, then lightning", THR, sk, gerekli=["lightning"])
+    assert r["pass"], r
+
+
+@ffmpeg_yok
+def test_tam_uyum_gecer_ve_tek_sayi_skorlayici_uyumlu(klipler):
+    sk = _sahte_clip({"dog": [True] * 4})
+    assert q.check_alignment(klipler["duz"], "a dog", THR, sk, gerekli=["dog"], yasak=["rain"])["pass"]
+    assert q.check_alignment(klipler["duz"], "a dog", THR, lambda k, m: 0.3)["pass"]  # eski tek-sayı arayüzü
