@@ -126,7 +126,7 @@ fi
 
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
-export PYTHONPATH="/root:$PYTHONPATH"
+export PYTHONPATH="/root:/workspace/video:$PYTHONPATH"
 # GPU bellek parçalanmasını önler; OOM riskini düşürür
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
