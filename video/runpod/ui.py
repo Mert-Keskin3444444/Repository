@@ -145,6 +145,7 @@ input[type=checkbox]:checked~.toggle-label{color:var(--text)}
 
 /* ── Resolution cards ── */
 .res-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.res-card.res-genis{grid-column:1/-1}
 .res-card{
   display:flex;flex-direction:column;gap:6px;
   padding:14px 16px;
@@ -351,6 +352,17 @@ video{width:100%;display:block}
             <span class="res-check">✓</span>
           </div>
           <div class="res-desc">ESRGAN + RIFE</div>
+          <div class="speed-dots">
+            <span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span>
+          </div>
+        </label>
+        <label class="res-card res-genis" data-val="4k">
+          <input type="radio" name="res" value="4k">
+          <div class="res-top">
+            <span class="res-name">4K 24fps</span>
+            <span class="res-check">✓</span>
+          </div>
+          <div class="res-desc">720p üretim + büyütme · En yavaş</div>
           <div class="speed-dots">
             <span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span>
           </div>
