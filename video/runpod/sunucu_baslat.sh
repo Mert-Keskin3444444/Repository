@@ -147,7 +147,7 @@ for B in hd60.py renk_duzenle.py rife_interp.py tts.py tts_duygu.py lipsync.sh y
     YARDIMCI="$YARDIMCI video/runpod/$B"
 done
 # shellcheck disable=SC2086  # YARDIMCI bilinçli olarak kelimelere bölünüyor (boşluksuz yollar)
-for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json video/hizlandir.py $YARDIMCI; do
+for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json video/hizlandir.py video/wan_yukleyici.py $YARDIMCI; do
     HEDEF="/workspace/$REL"
     if curl -fsSL "$RAW_ROOT/$REL" -o "$HEDEF.tmp.$$"; then
         mv -f "$HEDEF.tmp.$$" "$HEDEF"
