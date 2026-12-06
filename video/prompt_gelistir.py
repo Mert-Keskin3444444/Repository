@@ -33,6 +33,11 @@ def tr_normalize(metin: str) -> str:
 
 KUTUPHANE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "promptlar", "kutuphane.json")
 CEVIRI_MODELI = os.environ.get("GELISTIR_CEVIRI", "Helsinki-NLP/opus-mt-tr-en")
+# Varsayılan modelin ana dalında yalnızca pytorch_model.bin var. transformers >= 4.50, torch < 2.6'da
+# .bin yüklemeyi reddediyor (CVE-2025-32434): A40 pod'unda (torch 2.4.1) her istekte ValueError ->
+# kaba sözlük çevirisi. HF'nin SFconvertbot'unun safetensors dönüşümü (refs/pr/3) ana daldaki .bin ile
+# birebir aynı ağırlıklar (259/259 tensör, fark 0.0); commit'e sabitlendi.
+_CEVIRI_SAFETENSORS = {"Helsinki-NLP/opus-mt-tr-en": "a01ed04b0bd6624fb4f699e3a8d8880a7004e00f"}
 LLM_MODELI = os.environ.get("GELISTIR_LLM", "Qwen/Qwen2.5-1.5B-Instruct")
 
 _kut = None
@@ -105,8 +110,10 @@ def cevir(metin, cihaz="cpu"):
         if _ceviri is None:
             from transformers import MarianMTModel, MarianTokenizer
 
-            tok = MarianTokenizer.from_pretrained(CEVIRI_MODELI)
-            model = MarianMTModel.from_pretrained(CEVIRI_MODELI).eval()
+            rev = _CEVIRI_SAFETENSORS.get(CEVIRI_MODELI)
+            ek = {"revision": rev, "use_safetensors": True} if rev else {}
+            tok = MarianTokenizer.from_pretrained(CEVIRI_MODELI, **({"revision": rev} if rev else {}))
+            model = MarianMTModel.from_pretrained(CEVIRI_MODELI, **ek).eval()
             _ceviri = (tok, model)
         tok, model = _ceviri
         import torch
