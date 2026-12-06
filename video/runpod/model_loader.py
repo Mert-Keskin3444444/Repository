@@ -402,14 +402,16 @@ def load_model():
     else:
         print("[server] LoRA bulunamadi, standart modelle devam")
 
+    # Yerleşim/dikkat/derleme state.PIPE atanmadan ÖNCE: /health PIPE'ı görünce "ready" der ve
+    # istek kabul eder; yerleşim sürerken gelen istek metin kodlayıcı taşınırken pipe'ı çağırırdı.
+    import hizlandir
+    hizlandir.yerlestir(pipe, "gpu")
+    hizlandir.sage_ac(pipe)
+    hizlandir.derle(pipe)
+
     state.PIPE         = pipe
     state.ACTIVE_MODEL = model_id
-    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={state.USING_LORA}")
-
-    import hizlandir
-    hizlandir.yerlestir(state.PIPE, "gpu")
-    hizlandir.sage_ac(state.PIPE)
-    hizlandir.derle(state.PIPE)
+    print(f"[server] Pipeline hazir  ({time.time()-t0:.0f} s toplam)  model={model_id}  LoRA={state.USING_LORA}", flush=True)
 
     # Snapshot yoksa / geçersizse arka planda kaydet (LoRA fuse sonrası ağırlıkları içerir)
     if _should_save_snap:
