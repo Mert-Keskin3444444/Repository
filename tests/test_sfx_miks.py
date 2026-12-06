@@ -103,3 +103,18 @@ def test_dil_modeli_yamasi_onbelleksiz(sm):
     e = torch.ones(1, 2, 4)
     out = sm._dil_modeli_uret(pipe, inputs_embeds=e, max_new_tokens=None, attention_mask=torch.ones(1, 2))
     assert out.shape == (1, 3, 4) and float(out[0, -1, 0]) == 8.0
+
+
+def test_kesimde_parlama_yoksa_klip_basi(sm, tmp_path):
+    # pencere başı klip geçişi (parlak kareye kesme) şimşek sayılmaz; parlama yoksa klip başı kullanılır
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101020:s=128x72:d=4:r=16",
+                    "-vf", "drawbox=c=0x808080:t=fill:enable='gte(t,2)'", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    str(v)], check=True)
+    assert sm.parlama_ani(str(v), 2.0, 4.0, 4.0, kesim=True) is None
+    u = SahteUretici()
+    sm.karistir(str(v), [{"sfx": "thunder", "mod": "an", "pencere": [2.0, 4.0], "kesim": True}], str(out), u)
+    ses = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-ac", "1", "-ar", "48000",
+                                        "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+    ilk = np.argmax(np.abs(ses) > 0.5) / 48000
+    assert 2.05 < ilk < 2.3, ilk

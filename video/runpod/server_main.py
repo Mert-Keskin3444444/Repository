@@ -632,27 +632,55 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
             except (TypeError, ValueError, IndexError):
                 pencere = None
             temiz.append({"sfx": e["sfx"].strip()[:80], "mod": "an" if e.get("mod") == "an" else "ortam",
-                          "hafif": bool(e.get("hafif")), "pencere": pencere})
+                          "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim"))})
         req.sfx_events = temiz or None
 
 
-def _klip_metinleri(sahneler, ortak, n_clips, secs_per_clip):
-    """Her klip penceresine düşen sahnelerin metni (+ ortak stil/kamera).
+def _klip_sahneleri(sahneler, n_clips, secs_per_clip):
+    """Her klip penceresine düşen sahnelerin indisleri.
 
     Sahne zaman çizelgesi videonun gerçek uzunluğuna ölçeklenir (TTS süreyi uzatmış olabilir).
     Pencerenin en az %25'ini kaplayan sahneler sırayla alınır; hiçbiri yoksa en çok örtüşen.
     """
     toplam = max(son for _, son, _ in sahneler)
     olcek = (n_clips * secs_per_clip) / toplam if toplam > 0 else 1.0
-    metinler = []
+    sonuc = []
     for i in range(n_clips):
         a, b = i * secs_per_clip, (i + 1) * secs_per_clip
-        ortusen = [(min(b, son * olcek) - max(a, bas * olcek), metin) for bas, son, metin in sahneler]
-        secilen = [m for o, m in ortusen if o >= 0.25 * (b - a)]
-        if not secilen:
-            secilen = [max(ortusen)[1]]
-        metinler.append(" ".join(secilen + ([ortak] if ortak else [])))
-    return metinler
+        ortusen = [min(b, son * olcek) - max(a, bas * olcek) for bas, son, _ in sahneler]
+        secilen = [j for j, o in enumerate(ortusen) if o >= 0.25 * (b - a)]
+        sonuc.append(secilen or [max(range(len(ortusen)), key=ortusen.__getitem__)])
+    return sonuc
+
+
+def _klip_metinleri(sahneler, ortak, n_clips, secs_per_clip):
+    """Her klibin metni: kendisine düşen sahneler (+ ortak stil/kamera)."""
+    return [" ".join([sahneler[j][2] for j in idx] + ([ortak] if ortak else []))
+            for idx in _klip_sahneleri(sahneler, n_clips, secs_per_clip)]
+
+
+def _sfx_pencerelerini_klibe_esle(sfx_events, sahneler, n_clips, secs_per_clip):
+    """"An" olaylarının sahne penceresini, o sahnenin GERÇEKTEN üretildiği klip aralığına çevirir.
+
+    Wan bir klipte anlatılan olayı (ör. şimşek) çoğunlukla klibin başından itibaren gösterir;
+    sahne saniyesi (7-10) ile klip sınırı (5-10) farklıdır. Şimşek videosunda gök gürültüsü 8.6 sn'ye
+    düşüyordu, şimşek ise 5.0 sn'den itibaren ekrandaydı.
+    """
+    if not sfx_events or not sahneler:
+        return sfx_events
+    klipler = _klip_sahneleri(sahneler, n_clips, secs_per_clip)
+    sonuc = []
+    for e in sfx_events:
+        e = dict(e)
+        p = e.get("pencere")
+        if e.get("mod") == "an" and p:
+            j = next((k for k, (b, s, _) in enumerate(sahneler) if abs(b - p[0]) < 1e-6 and abs(s - p[1]) < 1e-6), None)
+            icinde = [i for i, idx in enumerate(klipler) if j in idx] if j is not None else []
+            if icinde:
+                e["pencere"] = [icinde[0] * secs_per_clip, (icinde[-1] + 1) * secs_per_clip]
+                e["kesim"] = icinde[0] > 0   # pencere başı bir klip geçişi: parlaklık sıçraması şimşek değildir
+        sonuc.append(e)
+    return sonuc
 
 
 def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
@@ -663,6 +691,7 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     """
     if not req.scenes:
         return final_prompt
+    req.sfx_events = _sfx_pencerelerini_klibe_esle(req.sfx_events, req.scenes, n_clips, secs_per_clip)
     metinler = _klip_metinleri(req.scenes, (req.shared_visual or "").strip(), n_clips, secs_per_clip)
     if not (req.enhance and _GELISTIR_OK):
         return metinler

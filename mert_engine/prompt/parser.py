@@ -482,6 +482,18 @@ def parse(raw_prompt: str) -> ParsedPrompt:
     )
 
 
+# Günün saati: klipler ayrı üretildiği için yalnızca ilk sahnede yazan "alacakaranlık" ikinci
+# klibe geçmiyordu (şimşek videosu: 1. klip alacakaranlık, 2. klip gündüz). Ortak metne eklenir.
+_ZAMANLAR = ("alacakaranlık", "mavi saat", "gün batımı", "günbatımı", "gün doğumu", "şafak",
+             "gece", "sabah", "öğle", "akşam", "dusk", "twilight", "sunset", "sunrise", "dawn", "night")
+
+
+def _zaman(metin: str) -> Optional[str]:
+    k = _tr_kucuk(metin)
+    bulunan = [(m.start(), z) for z in _ZAMANLAR for m in [re.search(rf'(?<!\w){re.escape(z)}', k)] if m]
+    return min(bulunan)[1] if bulunan else None
+
+
 def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> ParsedPrompt:
     ses = bolumler.get("ses", "")
     # Konuşma önce SES bölümünden; orada yoksa tüm metinden (ör. sahne içinde "der: ...")
@@ -492,6 +504,9 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
     sahneler = sahneleri_ayir(sahne_metni)
     ortak = " ".join(filter(None, (_olumlu_cumleler(bolumler.get("stil", "")),
                                    _olumlu_cumleler(bolumler.get("kamera", "")))))
+    zaman = _zaman(" ".join([bolumler.get("giris", ""), sahne_metni, bolumler.get("stil", "")]))
+    if zaman and sahneler and not all(_zaman(t) for _, _, t in sahneler):
+        ortak = " ".join(filter(None, (f"Tüm sahnelerde zaman ve ışık aynı: {zaman}.", ortak)))
     if sahneler:
         govde = " ".join(t for _, _, t in sahneler)
     else:

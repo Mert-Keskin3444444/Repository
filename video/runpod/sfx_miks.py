@@ -74,9 +74,12 @@ def video_sesi(yol, sure):
     return out
 
 
-def parlama_ani(yol, bas, son, sure):
-    """[bas, son] aralığında parlaklığın en çok sıçradığı an (sn). Belirgin sıçrama yoksa None."""
+def parlama_ani(yol, bas, son, sure, kesim=False):
+    """[bas, son] aralığında parlaklığın en çok sıçradığı an (sn). Belirgin sıçrama yoksa None.
+    kesim=True: pencere başı klip geçişi; geçişin kendi parlaklık sıçraması sayılmaz."""
     bas, son = max(0.0, bas), min(sure, son)
+    if kesim:
+        bas = min(son, bas + 0.2)
     if son - bas < 0.2:
         return None
     w, h = 64, 36
@@ -184,10 +187,15 @@ def karistir(video, olaylar, out, uretici=None):
         metin = tarif(sfx, mod, hafif)
         if mod == "an":
             pencere = o.get("pencere") or [0.0, sure]
-            an = parlama_ani(video, float(pencere[0]), float(pencere[1]), sure)
-            kaynak = "parlama karesi" if an is not None else "sahne ortası"
-            if an is None:
-                an = (float(pencere[0]) + min(sure, float(pencere[1]))) / 2
+            kesim = bool(o.get("kesim"))
+            an = parlama_ani(video, float(pencere[0]), float(pencere[1]), sure, kesim)
+            if an is not None:
+                kaynak = "parlama karesi"
+            elif kesim:
+                # olay, kendisini anlatan klibin ilk karesinden itibaren ekranda
+                an, kaynak = float(pencere[0]), "olayın göründüğü klip başı"
+            else:
+                an, kaynak = (float(pencere[0]) + min(sure, float(pencere[1]))) / 2, "sahne ortası"
             # gök gürültüsü yakın düşen şimşekte parlamadan ~0.15 sn sonra duyulur
             an = min(max(0.0, an + (0.15 if sfx == "thunder" else 0.0)), sure - 0.1)
             x = uretici.uret(metin, 5.0, 1000 + k)

@@ -342,7 +342,9 @@ def _generate_clips_worker(
             if job is not None:
                 job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
                 job["progress"] = 10 + int(60 * clip_idx / n_clips)
-            gen = torch.Generator("cpu").manual_seed(seed + clip_idx)
+            # Klip başına prompt (sahne akışı) varsa aynı tohum: kompozisyon/renk klipler arasında
+            # tutarlı kalır, içerik farkını prompt verir. Tek promptta klipler aynı olmasın diye +idx.
+            gen = torch.Generator("cpu").manual_seed(seed if len(klip_promptlari) > 1 else seed + clip_idx)
             # Üretim öncesi VRAM parçalanmasını temizle
             gc.collect()
             torch.cuda.empty_cache()

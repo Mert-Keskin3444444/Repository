@@ -128,3 +128,51 @@ def test_lipsync_sesi_video_suresine_uzatir(tmp_path):
         return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                      str(yol)], capture_output=True, text=True).stdout)
     assert abs(sure(yeni) - sure(v)) < 0.05 and sure(a) < 2
+
+
+def test_sfx_penceresi_klibe_eslenir(sm):
+    # şimşek sahnesi (7-10) ikinci klipte (5.06-10.1) üretilir: gök gürültüsü o klibin başına bağlanır
+    sahneler = [[0, 3, "A"], [3, 7, "B"], [7, 10, "SIMSEK"]]
+    olaylar = [{"sfx": "wind", "mod": "ortam", "pencere": None},
+               {"sfx": "thunder", "mod": "an", "pencere": [7.0, 10.0]}]
+    spc = 81 / 16
+    yeni = sm._sfx_pencerelerini_klibe_esle(olaylar, sahneler, 2, spc)
+    assert yeni[0] == olaylar[0]
+    assert yeni[1]["pencere"] == [spc, 2 * spc] and yeni[1]["kesim"] is True
+    # tek klipte geçiş yok
+    tek = sm._sfx_pencerelerini_klibe_esle(olaylar, sahneler, 1, 10.0)
+    assert tek[1]["pencere"] == [0.0, 10.0] and tek[1]["kesim"] is False
+
+
+def test_klip_promptlari_ayni_tohum(monkeypatch, sm):
+    import workers
+    tohumlar = []
+
+    class Dur(Exception):
+        pass
+
+    gercek = workers.torch.Generator
+
+    class G:
+        def __init__(self, *a):
+            self.g = gercek(*a)
+
+        def manual_seed(self, s):
+            tohumlar.append(s)
+            if len(tohumlar) == 2:
+                raise Dur
+            return self
+
+    monkeypatch.setattr(workers.torch, "Generator", G)
+    monkeypatch.setattr(workers.hizlandir, "metin_kodla", lambda *a, **k: {})
+    monkeypatch.setattr(workers.hizlandir, "calistir", lambda *a, **k: [])
+    monkeypatch.setattr(workers, "_clip_to_60fps", lambda *a, **k: True)
+    monkeypatch.setattr(workers.torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setattr(workers.state, "PIPE", object())
+    with pytest.raises(Dur):
+        workers._generate_clips_worker(["P1", "P2"], "n", 480, 272, 81, 2, 4, 1.0, 7, "t", "u")
+    assert tohumlar == [7, 7]
+    tohumlar.clear()
+    with pytest.raises(Dur):
+        workers._generate_clips_worker("P", "n", 480, 272, 81, 2, 4, 1.0, 7, "t", "u")
+    assert tohumlar == [7, 8]

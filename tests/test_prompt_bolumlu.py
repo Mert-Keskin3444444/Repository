@@ -121,3 +121,9 @@ def test_bolumlu_ses_cinsiyeti():
     p = parse("SAHNE\nKadın bir sunucu stüdyoda kameraya bakıyor.\n\nSES\n"
               "Kadın sesi şunu söyler: \"Hoş geldiniz\"")
     assert p.voice_gender == "kadın" and p.on_camera_speaker is True
+
+
+def test_gunun_saati_tum_kliplere_yayilir(simsek):
+    # yalnızca 0-3 sn sahnesinde "alacakaranlık" yazıyor; ortak metin her klibe taşır
+    assert simsek.shared_visual.startswith("Tüm sahnelerde zaman ve ışık aynı: alacakaranlık.")
+    assert "zaman ve ışık" not in parse("SAHNE\n0-2 sn: gece sokak\n2-4 sn: gece meydan").shared_visual
