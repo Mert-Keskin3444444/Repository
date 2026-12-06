@@ -59,6 +59,19 @@ if [ ! -x "$PY" ] || [ -z "$VENV_TORCH" ] || { [ -n "$TORCH_SURUM" ] && [ "$VENV
 fi
 TORCH_SABIT=()
 [ -n "$TORCH_SURUM" ] && TORCH_SABIT=("torch==$TORCH_SURUM")
+# >>> diffusers_kisiti
+# diffusers>=0.37 attention_dispatch.py'de "from __future__ import annotations" kullaniyor;
+# torch<2.5'in custom_op sema cikarimi string tipleri tanimiyor ve import su hatayla cokuyor:
+# "infer_schema(func): Parameter q has unsupported type torch.Tensor" (A40, imaj torch 2.4.1,
+# diffusers 0.39 → model hic yuklenmedi, 6 Ara). 0.36.0 bu kalibi icermiyor ve ZImagePipeline'li ilk surum.
+DIFFUSERS_UST=()
+TORCH_MM="${TORCH_SURUM%%+*}"
+TORCH_MA="${TORCH_MM%%.*}"; TORCH_MI="${TORCH_MM#*.}"; TORCH_MI="${TORCH_MI%%.*}"
+if [ -n "$TORCH_SURUM" ] && [ "$TORCH_MA" -eq "$TORCH_MA" ] 2>/dev/null && [ "$TORCH_MI" -eq "$TORCH_MI" ] 2>/dev/null \
+   && { [ "$TORCH_MA" -lt 2 ] || { [ "$TORCH_MA" -eq 2 ] && [ "$TORCH_MI" -lt 5 ]; }; }; then
+    DIFFUSERS_UST=("diffusers<0.37")
+fi
+# <<< diffusers_kisiti
 # diffusers yalnizca import edilebilir olmasi yetmez: <0.33 surumunde WanPipeline yok ve
 # kontrol gecip kurulum atlanirsa model yuklemesi ImportError verir. Wan siniflarini dogrudan dene.
 # sentencepiece + sacremoses: prompt_gelistir'in Türkçe->İngilizce modeli (opus-mt, MarianTokenizer)
@@ -78,7 +91,7 @@ else
     # diffusers'ı (AutoencoderKLWan'sız) gölgeler. Kısıtlar AYNI çağrıda verilmeli:
     # yalnız diffusers yükseltilirse resolver en yeni diffusers'ı seçip huggingface_hub'ı
     # 2.x'e çeker ve kurulu transformers 4.x'i kırar (hub<1.0 ister).
-    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0" "transformers>=4.49.0,<5" "huggingface_hub<1.0" "${TORCH_SABIT[@]}"
+    "$PY" -m pip install -q --upgrade "diffusers>=0.36.0" "${DIFFUSERS_UST[@]}" "transformers>=4.49.0,<5" "huggingface_hub<1.0" "${TORCH_SABIT[@]}"
 fi
 # mert_engine prompt parser (ses/sfx otomatik ayrıştırma) — YEDEK: aşağıdaki tarball adımı
 # her açılışta güncel kopyayı $DEST/mert_engine'e koyar; server_main.py $DEST'ten çalıştığı için
@@ -174,7 +187,9 @@ except Exception as e:
 " 2>&1
 ) 9>"$HF_HOME/.download.lock"
 
-nohup "$PY" "$DEST/server_main.py" > "$LOG" 2>&1 &
+# -u: stdout dosyaya yonlendirilince Python blok tamponlar; "Pipeline hazir"dan sonraki satirlar
+# (hizlandir yerlesimi, RIFE durumu, hatalar) dakikalarca/cokene kadar loga dusmuyordu (A40, 6 Ara).
+nohup "$PY" -u "$DEST/server_main.py" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
 echo "[sunucu] PID=$!  port=$PORT"
