@@ -131,7 +131,12 @@ def test_gunun_saati_tum_kliplere_yayilir(simsek):
 
 def test_kacinilacaklar_olumlu_karsiligi(simsek):
     # CFG 1'de negatif prompt yok: yasak pozitif metne olumlu karşılığıyla yazılır
-    for c in ("Hava kuru ve berraktır.", "Gökyüzünde yalnızca tek bir şimşek vardır.", "Manzara tamamen ıssızdır."):
+    for c in ("Yağmursuz kuru bir fırtına; hava kuru ve berraktır.",
+              "Yerle bulut arasındaki hava tamamen kurudur.",
+              "Gökyüzünde yalnızca tek bir şimşek vardır.", "Manzara tamamen ıssızdır."):
         assert c in simsek.shared_visual
+    # fırtına olmayan sahnede genel kuru hava cümlesi
+    p = parse("SAHNE\nboş bir sokak\n\nKAÇINILACAKLAR\nyağmur olmasın")
+    assert "Hava kuru ve berraktır." in p.shared_visual and "fırtına" not in p.shared_visual
     p = parse("SAHNE\nyağmurlu bir sokak\n\nKAÇINILACAKLAR\nyağmur olmasın")
     assert "kuru" not in p.shared_visual      # görsel yağmur istiyorsa çelişen cümle eklenmez

@@ -505,10 +505,24 @@ _KACIN_OLUMLU = (
 )
 
 
+# Fırtına/şimşek sahnesinde "yağmur olmasın" için genel "Hava kuru" yetmiyor: Wan fırtına
+# bulutunun altına yağmur sütunları çiziyor (şimşek testi 3, 2. klip). Kuru fırtınayı açıkça
+# tarif et; opus-mt çıktısı pod'da doğrulandı ("A dry storm without rain; ..." -> olumlu_yap
+# "without rain"ı siler).
+_FIRTINA_GORSEL = r'fırtına|şimşek|yıldırım|bulut|storm|lightning|cloud'
+_KURU_FIRTINA = ("Yağmursuz kuru bir fırtına; hava kuru ve berraktır. "
+                 "Yerle bulut arasındaki hava tamamen kurudur.")
+
+
 def _kacin_olumlu(kacin: str, gorsel: str) -> str:
     k, g = _tr_kucuk(kacin), _tr_kucuk(gorsel)
-    return " ".join(cumle for desen, cumle in _KACIN_OLUMLU
-                    if re.search(desen, k) and not re.search(desen, g))
+    cumleler = []
+    for desen, cumle in _KACIN_OLUMLU:
+        if re.search(desen, k) and not re.search(desen, g):
+            if desen.startswith("yağmur") and re.search(_FIRTINA_GORSEL, g):
+                cumle = _KURU_FIRTINA
+            cumleler.append(cumle)
+    return " ".join(cumleler)
 
 
 def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> ParsedPrompt:
