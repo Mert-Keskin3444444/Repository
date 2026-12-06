@@ -20,9 +20,12 @@ git -C $A fetch -q origin && git -C $A checkout -q $MMAUDIO_COMMIT
 
 echo "=== MMAudio ortamı ($E)"
 [ -x $E/bin/python ] || uv venv -p 3.11 $E
-VIRTUAL_ENV=$E uv pip install "torch==2.5.1" "torchvision==0.20.1" "torchaudio==2.5.1" \
-  --index-url https://download.pytorch.org/whl/cu124
-VIRTUAL_ENV=$E uv pip install -e $A hf_transfer
+# torch sürümü MMAudio bağımlılıklarıyla AYNI çözümde sabitlenir: ayrı kurulunca torchcodec en son
+# torch'u (cu13, sürücü >= 580 ister) çekip 2.5.1'i eziyordu.
+TORCH=("torch==2.5.1" "torchvision==0.20.1" "torchaudio==2.5.1")
+VIRTUAL_ENV=$E uv pip install "${TORCH[@]}" -e $A hf_transfer \
+  --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple \
+  --index-strategy unsafe-best-match
 
 echo "=== Ağırlıklar ($VARIANT)"
 cd $A
