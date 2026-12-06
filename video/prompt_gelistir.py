@@ -62,7 +62,10 @@ def eslesir(metin, anahtar):
     """Anahtar bir kelimenin başında geçiyor mu? "=" ile başlayan anahtar tam kelime olmalı ("=at" atlet'i tutmaz)."""
     tam = anahtar.startswith("=")
     a = re.escape(kucuk(anahtar.lstrip("=")).strip())
-    desen = rf"(?<!\w){a}(?!\w)" if tam else rf"(?<!\w){a}"
+    # Yokluk eki (-sız/-siz/-suz/-süz) anlamı tersine çevirir: "yağmursuz" yağmur şablonunu,
+    # "sessiz" ses şablonunu tetiklememeli (şimşek testi 4'te "Yağmursuz kuru bir fırtına"
+    # yağmur damlası şablonu ekletti).
+    desen = rf"(?<!\w){a}(?!\w)" if tam else rf"(?<!\w){a}(?!s[ıiuü]z)"
     return re.search(desen, metin) is not None
 
 
@@ -97,24 +100,27 @@ _OLUMSUZ_YUKLEM = [
     (r"\b(?:is|are) not changing\b", "stay constant"),
 ]
 _OLUMSUZ_KALIP = re.compile(r"\b(no|without|never|avoid|don't|do not|does not|doesn't)\b[^,.;:!?]*", re.I)
+# "no/without X" bir isim öbeğini niteler ("A dry storm without rain" -> "A dry storm"); önünde
+# bu fiiller varsa öbek yüklemin parçasıdır ("There are no people") ve silinince cümle yarım kalır.
+_YUKLEM_SONU = re.compile(r"\b(is|are|was|were|be|been|has|have|had|there's|contains?|shows?|includes?)\s*$", re.I)
 
 
 def _olumsuz_temizle(cumle_metni):
-    """Kalan olumsuz kalıpları cümleden çıkarır. Kalıp virgülle ayrılmış bir öğeyse ya da "with"
-    ile başlıyorsa yalnız o kısmı siler; cümlenin yüklemiyse (önünde virgül yok) yarım cümle
-    bırakmamak için cümleyi tümden atar."""
+    """Kalan olumsuz kalıpları cümleden çıkarır. "no/without X" niteleyicisi ve virgülle ayrılmış
+    öğeler yalnızca kendi kısmıyla silinir; olumsuzluk cümlenin yüklemiyse (önünde ayırıcı yok ya
+    da "there are no ...") yarım cümle bırakmamak için cümle tümden atılır."""
     while True:
         m = _OLUMSUZ_KALIP.search(cumle_metni)
         if not m:
             return cumle_metni
-        bas = m.start()
-        once = cumle_metni[:bas].rstrip()
+        once = cumle_metni[:m.start()].rstrip()
         w = re.search(r"\bwith\s*$", once, re.I)
         if w:
             once = once[:w.start()].rstrip()
         elif once and not once.endswith((",", ";", ":")):
-            return ""
-        cumle_metni = (once + cumle_metni[m.end():]).strip()
+            if m.group(1).lower() not in ("no", "without") or _YUKLEM_SONU.search(once):
+                return ""
+        cumle_metni = (once + " " + cumle_metni[m.end():].lstrip()).strip()
 
 
 def olumlu_yap(metin):
@@ -125,7 +131,7 @@ def olumlu_yap(metin):
         metin = re.sub(desen, olumlu, metin, flags=re.I)
     cumleler = [_olumsuz_temizle(c) for c in re.split(r"(?<=[.!?])\s+", metin.strip())]
     metin = " ".join(c for c in cumleler if c.strip(" ,.;:"))
-    metin = re.sub(r"\s+,", ",", metin)
+    metin = re.sub(r"\s+([,;:])", r"\1", metin)
     metin = re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", metin)
     metin = re.sub(r"[,;:]\s*\.", ".", metin)
     metin = re.sub(r"\.\s*\.", ".", metin)

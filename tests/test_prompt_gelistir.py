@@ -283,3 +283,20 @@ def test_ceviri_oncesi_abartisiz():
     assert g.ceviri_oncesi_duzelt("zengin ama abartısız renkler") == "zengin ama doğal renkler"
     assert g.ceviri_oncesi_duzelt("Abartısız bir ışık.") == "Doğal bir ışık."
     assert g.ceviri_oncesi_duzelt("abartısızlık") == "abartısızlık"  # başka kelimeye dokunmaz
+
+
+def test_yokluk_eki_sablon_tetiklemez():
+    # Şimşek testi 4: "Yağmursuz kuru bir fırtına" yağmur damlası şablonunu ekletiyordu.
+    assert not g.eslesir("yağmursuz kuru bir fırtına", "yağmur")
+    assert not g.eslesir("sessiz bir oda", "ses")
+    assert g.eslesir("yağmurlu bir sokak", "yağmur")
+    p = g.gelistir("Yağmursuz kuru bir fırtına; hava kuru ve berraktır. Alacakaranlıkta şimşek.")["prompt"]
+    assert "Raindrops" not in p and "wet ground" not in p
+    assert "Raindrops" in g.gelistir("yağmurlu bir sokak")["prompt"]
+
+
+def test_niteleyici_olumsuzluk_cumleyi_dusurmez():
+    # "without rain" bir isim öbeğini niteler: yalnız o kısım silinir, cümle kalır.
+    assert g.olumlu_yap("A dry storm without rain; the air is dry and clear.") == "A dry storm; the air is dry and clear."
+    # yüklemin parçası olan "no" cümleyi düşürür (yarım "There are" kalmaz)
+    assert g.olumlu_yap("There are no people. Rain falls.") == "Rain falls."
