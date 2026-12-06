@@ -1023,18 +1023,6 @@
       },
       {
         "anahtar": [
-          "kuru bir fırtına",
-          "kuru fırtına",
-          "=dry storm",
-          "dry thunderstorm"
-        ],
-        "metin": "Dry thunderstorm with heavy dark clouds rolling slowly over a parched plain; the air below the clouds is clear and transparent all the way to the horizon",
-        "bastir": [
-          "fırtına"
-        ]
-      },
-      {
-        "anahtar": [
           "fırtına"
         ],
         "metin": "Stormy sky with heavy dark clouds rolling slowly and gusting wind"

@@ -308,11 +308,3 @@ def test_olumsuz_obek_baglacta_biter():
     assert g.olumlu_yap("No people and no cars, a calm street.") == "A calm street."
     t = g.olumlu_yap("A dry storm without rain. Calm sea, without waves.")
     assert " ." not in t and t == "A dry storm. Calm sea."
-
-
-def test_kuru_firtina_genel_firtinayi_bastirir():
-    # "yağmur olmasın" + fırtına: genel "Stormy sky ... gusting wind" tarifi Wan'da yağmur
-    # sütunları çağırıyordu; kuru fırtına kaydı eşleşince genel fırtına eklenmez.
-    p = g.gelistir("Yağmursuz kuru bir fırtına; hava kuru ve berraktır. Alacakaranlıkta şimşek.")["prompt"]
-    assert "Dry thunderstorm" in p and "Stormy sky" not in p and "Raindrops" not in p
-    assert "Stormy sky" in g.gelistir("fırtınalı bir deniz")["prompt"]
