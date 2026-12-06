@@ -56,7 +56,8 @@
       "kategori": "shorts",
       "eski": "Vertical video, full shot, a young man dances energetically on a city rooftop at sunset. Fixed camera at waist height. Warm orange sky behind him, city buildings in the background. Realistic body motion, natural lighting, social media dance video look, sharp focus on the dancer.",
       "yeni": "Vertical video, full shot, a young man in a white oversized t-shirt and wide-leg black jeans dances a relaxed groove on a concrete city rooftop at sunset, simple weight shifts from foot to foot, a gentle bounce in the knees and loose natural arm swings, the whole body moving in one clear, unhurried rhythm. Fixed camera at chest height, the whole body stays in frame from head to feet. Warm orange and amber sky fills the upper part of the vertical frame, the city skyline behind him, the dancer's shadow stretches across the rooftop. Low sun from the side, a subtle warm rim light on his shoulders. Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail, natural skin tones, social media dance video look.",
-      "not": "v3: koreografi sadeleştirildi (body-roll/arc yok); 85mm/sığ alan yerine 35mm orta alan derinliği ve tüm vücut odakta, sabit kamera göğüs hizasında tam boy. Önceki yeni (v2) keskinlikte eskiye kaybetmişti (127 vs 239)."
+      "not": "v3: koreografi sadeleştirildi (body-roll/arc yok); 85mm/sığ alan yerine 35mm orta alan derinliği ve tüm vücut odakta, sabit kamera göğüs hizasında tam boy. Önceki yeni (v2) keskinlikte eskiye kaybetmişti (127 vs 239).",
+      "revizyon": 3
     },
     {
       "id": "ab08",
@@ -72,7 +73,8 @@
       "kategori": "manzara",
       "eski": "Cinematic wide establishing shot, ocean waves crash against rocks. Natural elements in the scene move slowly and realistically. The camera glides slowly forward. A strong breeze moves hair, fabric and leaves. Soft natural light from the side, gentle contrast. Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon. Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood.",
       "yeni": "Wide shot, heavy storm waves roll in at a steady rhythm and break against a cluster of dark basalt sea stacks on a rugged North Atlantic coastline, white foam rising moderately around the rocks and settling back into the water. Fixed camera on a tripod at the cliff edge, the frame stays perfectly still. Heavy overcast sky, uniform steel-grey light, the light and exposure stay even and consistent from frame to frame, the water surface a deep cold green-grey, white sea-foam trailing in the wind. Shot on 24mm lens, deep focus from foreground rocks to the distant horizon, high detail in water and foam texture, BBC nature documentary cinematography.",
-      "not": "v3: 'köpük kayaların iki katı yüksekliğe patlıyor' kaldırıldı — çerçeveyi kaplayıp geri çekilen beyaz sprey kare parlaklığını salladı (flicker 2.22). Yerine düzenli dalga ritmi, ölçülü köpük ve sabit pozlama. Sabit tripod korundu."
+      "not": "v3: 'köpük kayaların iki katı yüksekliğe patlıyor' kaldırıldı — çerçeveyi kaplayıp geri çekilen beyaz sprey kare parlaklığını salladı (flicker 2.22). Yerine düzenli dalga ritmi, ölçülü köpük ve sabit pozlama. Sabit tripod korundu.",
+      "revizyon": 3
     },
     {
       "id": "ab10",

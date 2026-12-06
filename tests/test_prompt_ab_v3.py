@@ -124,3 +124,17 @@ def test_prompt_degisince_cift_yeniden_uretilir(tmp_path, monkeypatch):
     assert len(kayit) == 2 and "YENI v3" in {p for _, p, _ in kayit}
     a = eslesme["ab98"]["A"]
     assert next(p for n, p, _ in kayit if n.endswith("_A.mp4")) == dict(test, yeni="YENI v3")[a]
+
+
+def test_eski_surum_eslesme_yalnizca_revize_ciftleri_yeniden_uretir(tmp_path, monkeypatch):
+    monkeypatch.setattr(ab_uret, "CIKTI", str(tmp_path))
+    for ad in ("ab01_A.mp4", "ab01_B.mp4", "ab07_A.mp4", "ab07_B.mp4"):
+        (tmp_path / ad).write_bytes(b"0" * 20_000)
+    eslesme = {"ab01": {"A": "eski", "B": "yeni", "baslik": "x"},
+               "ab07": {"A": "yeni", "B": "eski", "baslik": "y"}}
+    kayit = []
+    ab_uret.cift_uret({"id": "ab01", "baslik": "x", "eski": "E", "yeni": "Y"}, eslesme, _sahte_uret(kayit))
+    assert kayit == [] and eslesme["ab01"]["A"] == "eski"
+    ab_uret.cift_uret({"id": "ab07", "baslik": "y", "eski": "E", "yeni": "Y3", "revizyon": 3},
+                      eslesme, _sahte_uret(kayit))
+    assert len(kayit) == 2

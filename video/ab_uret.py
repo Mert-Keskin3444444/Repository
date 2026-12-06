@@ -90,7 +90,12 @@ def cift_uret(test, eslesme, uret_fn):
     seed = test.get("seed", SEED)
     ozet = _ozet(test)
     onceki = eslesme.get(tid)
-    yeniden = not onceki or onceki.get("ozet") != ozet
+    if onceki and "ozet" not in onceki:
+        # Özetsiz (v3 öncesi) kayıt: prompt değişikliği bilinemez; listede "revizyon" ile
+        # işaretlenmemişse eski atama ve videolar geçerli sayılır (20 videoyu baştan üretmemek için).
+        yeniden = "revizyon" in test
+    else:
+        yeniden = not onceki or onceki.get("ozet") != ozet
     if yeniden:
         rastgele = random.random() < 0.5
         A_etiket = "yeni" if rastgele else "eski"
