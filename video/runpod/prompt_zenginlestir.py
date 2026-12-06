@@ -27,6 +27,7 @@ _SAHNE_TIPLERI = {
         "sky", "cloud", "clouds", "sunset", "sunrise", "dawn", "dusk",
         "sea", "ocean", "lake", "river", "beach", "desert", "glacier",
         "nature", "wilderness", "countryside", "horizon", "vista", "scenery",
+        "wave", "waves", "coast", "coastline", "shore", "cliff", "cliffs", "rocks",
     ],
     "urban": [
         "city", "street", "building", "skyscraper", "downtown", "urban",
@@ -35,6 +36,7 @@ _SAHNE_TIPLERI = {
     ],
     "action": [
         "running", "jumping", "fighting", "dancing", "flying", "falling",
+        "run", "runs", "runner", "jump", "jumps", "dance", "dances", "dancer", "dancers",
         "racing", "chasing", "sport", "sports", "battle", "explosion",
         "car", "motorcycle", "bike", "vehicle", "train", "plane",
         "fast", "quick", "speed", "swift",
@@ -70,6 +72,9 @@ _KAMERA_TOKENLAR = {
     "landscape": "slow aerial drift, wide angle lens, panoramic establishing shot, deep focus",
     "urban": "smooth tracking shot, medium lens, street-level perspective",
     "action": "dynamic tracking shot, motion blur on fast elements, action photography",
+    # İnsan + tüm vücut hareketi: portredeki 85mm sığ alan derinliği hareketli bedeni bulandırıyordu (A/B ab07)
+    "human_action": "fixed camera at chest height, full shot with the whole body in frame, "
+                    "35mm lens, moderate depth of field, the whole body in sharp focus",
     "interior": "smooth handheld movement, ambient lighting, cozy depth of field",
     "nature_animal": "steady telephoto lens, wildlife photography framing, natural movement",
     "fantasy": "sweeping cinematic camera, dramatic angles, magical atmosphere",
@@ -82,6 +87,7 @@ _ISIK_TOKENLAR = {
     "landscape": "golden hour atmospheric light, volumetric sunrays, natural color palette",
     "urban": "golden hour reflections, mixed natural and artificial lighting",
     "action": "dynamic lighting, high contrast, sharp shadows",
+    "human_action": "even natural lighting, crisp detail on body and clothing",
     "interior": "warm ambient interior lighting, soft shadows, cozy atmosphere",
     "nature_animal": "natural dappled sunlight, golden hour warmth",
     "fantasy": "ethereal ambient glow, magical lighting effects",
@@ -97,15 +103,25 @@ _KALITE_TOKENLAR = (
 # Sahne tipine göre hareket / tempo tokenları
 _HAREKET_TOKENLAR = {
     "portrait": "subtle natural movement, breathing, gentle expressions",
-    "landscape": "slow gentle motion, clouds drifting, natural wind",
+    "landscape": "slow gentle motion, clouds drifting, natural wind, steady even exposure",
     "urban": "realistic pedestrian flow, ambient city motion",
     "action": "fluid fast motion, physically accurate movement",
+    "human_action": "steady rhythmic full-body movement, physically accurate, stable framing",
     "interior": "subtle ambient movement, natural indoor atmosphere",
     "nature_animal": "natural animal behavior, organic fluid motion",
     "fantasy": "graceful magical motion, particle effects drifting",
-    "sci_fi": "mechanical precision movement, holographic flicker",
+    "sci_fi": "mechanical precision movement, steady holographic glow",
     "default": "smooth natural motion, realistic physics",
 }
+
+
+_TUM_VUCUT = re.compile(r"\b(danc\w*|run|runs|running|runner|jump\w*|fighting|sprint\w*)\b")
+
+# Kullanıcı kamerayı zaten tanımladıysa ikinci, çelişen bir kamera hareketi eklenmez
+# ("fixed camera on a tripod" + "slow aerial drift" çerçeveyi kararsızlaştırıyordu, A/B ab09).
+_KAMERA_VAR = re.compile(
+    r"\b(camera|tripod|drone|dolly|tracking shot|handheld|pans?|tilts?|orbits?|crane|pov|"
+    r"static shot|locked[- ]off)\b")
 
 
 def _tespit_sahne(prompt: str) -> str:
@@ -119,8 +135,11 @@ def _tespit_sahne(prompt: str) -> str:
     best = max(scores, key=scores.get)
     if scores[best] == 0:
         return "default"
-    # portrait eşitlik durumunda tercih edilir (kişi çoğunlukla ana öge)
+    # portrait eşitlik durumunda tercih edilir (kişi çoğunlukla ana öge);
+    # kişi tüm vücuduyla hareket ediyorsa (dans, koşu) portre kalıbı yerine tam boy çekim
     if scores.get("portrait", 0) > 0:
+        if scores.get("action", 0) > 0 and _TUM_VUCUT.search(low):
+            return "human_action"
         return "portrait"
     return best
 
@@ -192,6 +211,8 @@ def zenginlestir(
 
     ekler = []
 
+    if kamera and _KAMERA_VAR.search(prompt.lower()):
+        kamera = False
     if kamera:
         ekler.append(_KAMERA_TOKENLAR.get(sahne, _KAMERA_TOKENLAR["default"]))
     if isik:

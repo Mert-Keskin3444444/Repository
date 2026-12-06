@@ -11,7 +11,7 @@ bunun yerine localhost:7860/generate'e HTTP POST atılır (GPU kilidi sunucu tar
 
 Her çift için:
   - eski/yeni promptu rastgele A veya B olarak atar
-  - aynı seed=42 ile iki videoyu üretir (sıralı — GPU kilidi çakışmaz)
+  - aynı seed ile (testte "seed" yoksa 42) iki videoyu üretir (sıralı — GPU kilidi çakışmaz)
   - gizli eşleşmeyi ab_gizli_eslesme.json'a yazar
 
 Çıktı:
@@ -20,6 +20,7 @@ Her çift için:
   ...
   /workspace/video/out_prompt/ab_gizli_eslesme.json
 """
+import hashlib
 import json
 import os
 import random
@@ -37,7 +38,7 @@ RESOLUTION = "480p"   # 832×480, 5 sn
 DURATION   = 5.0      # saniye
 
 
-def uret(prompt, cikti_yolu, deneme=3):
+def uret(prompt, cikti_yolu, deneme=3, seed=SEED):
     """Sunucuya POST at, gelen MP4'ü kaydet. Başarısız olursa `deneme` kez tekrar dene."""
     payload = json.dumps({
         "prompt":     prompt,
@@ -46,7 +47,7 @@ def uret(prompt, cikti_yolu, deneme=3):
         "duration":   DURATION,
         "steps":      STEPS,
         "guidance":   GUIDANCE,
-        "seed":       SEED,
+        "seed":       seed,
     }).encode()
 
     for girisi in range(1, deneme + 1):
@@ -74,6 +75,39 @@ def uret(prompt, cikti_yolu, deneme=3):
     return False
 
 
+def _ozet(test):
+    seed = test.get("seed", SEED)
+    return hashlib.sha256(f"{seed}\n{test['eski']}\n{test['yeni']}".encode()).hexdigest()[:16]
+
+
+def cift_uret(test, eslesme, uret_fn):
+    """Bir A/B çiftini üretir; eslesme sözlüğünü yerinde günceller.
+
+    Yarıda kalmış bir çalıştırma tekrar başlatılınca eski A/B ataması korunur: önceden yeni
+    bir rastgele atama yapılıp var olan videolar atlanıyordu, gizli eşleşme videolarla
+    uyuşmaz hale gelebiliyordu. Prompt ya da seed değiştiyse çift yeniden atanır ve üretilir."""
+    tid = test["id"]
+    seed = test.get("seed", SEED)
+    ozet = _ozet(test)
+    onceki = eslesme.get(tid)
+    yeniden = not onceki or onceki.get("ozet") != ozet
+    if yeniden:
+        rastgele = random.random() < 0.5
+        A_etiket = "yeni" if rastgele else "eski"
+        B_etiket = "eski" if rastgele else "yeni"
+    else:
+        A_etiket, B_etiket = onceki["A"], onceki["B"]
+    eslesme[tid] = {"A": A_etiket, "B": B_etiket, "baslik": test["baslik"], "seed": seed, "ozet": ozet}
+
+    print(f"\n[{tid}] {test['baslik']}  (seed {seed})")
+    for harf, etiket in (("A", A_etiket), ("B", B_etiket)):
+        yol = os.path.join(CIKTI, f"{tid}_{harf}.mp4")
+        if not yeniden and os.path.exists(yol) and os.path.getsize(yol) > 10_000:
+            print(f"    {tid}_{harf}.mp4 zaten var, atlanıyor")
+        else:
+            uret_fn(test[etiket], yol, seed=seed)
+
+
 def main():
     os.makedirs(CIKTI, exist_ok=True)
 
@@ -88,34 +122,15 @@ def main():
     with open(LISTE, encoding="utf-8") as f:
         veri = json.load(f)
 
-    eslesme = {}
     gizli_yol = os.path.join(CIKTI, "ab_gizli_eslesme.json")
+    eslesme = {}
+    if os.path.exists(gizli_yol):
+        with open(gizli_yol, encoding="utf-8") as f:
+            eslesme = json.load(f)
 
     for test in veri["testler"]:
-        tid = test["id"]
-        rastgele = random.random() < 0.5
-        A_etiket = "yeni" if rastgele else "eski"
-        B_etiket = "eski" if rastgele else "yeni"
-
-        eslesme[tid] = {"A": A_etiket, "B": B_etiket, "baslik": test["baslik"]}
-
-        print(f"\n[{tid}] {test['baslik']}")
-
-        yol_A = os.path.join(CIKTI, f"{tid}_A.mp4")
-        yol_B = os.path.join(CIKTI, f"{tid}_B.mp4")
-
-        if os.path.exists(yol_A) and os.path.getsize(yol_A) > 10_000:
-            print(f"    {tid}_A.mp4 zaten var, atlanıyor")
-        else:
-            uret(test[A_etiket], yol_A)
-
-        if os.path.exists(yol_B) and os.path.getsize(yol_B) > 10_000:
-            print(f"    {tid}_B.mp4 zaten var, atlanıyor")
-        else:
-            uret(test[B_etiket], yol_B)
-
+        cift_uret(test, eslesme, uret)
         # Gizli eşleşmeyi her çiftten sonra güncelle (yarıda kalırsa kurtarılabilir)
-        gizli_yol = os.path.join(CIKTI, "ab_gizli_eslesme.json")
         with open(gizli_yol, "w", encoding="utf-8") as f:
             json.dump(eslesme, f, ensure_ascii=False, indent=2)
 
