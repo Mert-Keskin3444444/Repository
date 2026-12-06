@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Prompttaki ses tarifinden efektleri üretir (AudioLDM2) ve videonun sesine zamanlı karıştırır.
+
+Kullanım:
+  python sfx_miks.py --video in.mp4 --olaylar '[{"sfx":"wind","mod":"ortam","hafif":true}]' --out out.mp4
+
+Olay biçimi (mert_engine.prompt.parser.sfx_olaylari):
+  sfx     : kanonik efekt adı (thunder, wind, rain ...)
+  mod     : "ortam" -> video boyunca arka plan; "an" -> tek seferlik ses
+  hafif   : kısık/uzak tarif edildiyse daha düşük seviye
+  pencere : [bas, son] sn, "an" olayının görsel karşılığının geçtiği sahne. Ses, bu aralıktaki
+            en güçlü parlama karesine (ör. şimşeğin indiği an) hizalanır.
+
+Seviyeler: arka plan efektleri anlatıcının ~14 dB (hafifse ~20 dB) altında tutulur, anlatıcıyı
+bastırmaz. Çıktı 48 kHz AAC 192k; görüntü yeniden kodlanmaz.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+
+SR = 48000
+MODEL = os.environ.get("MERT_SFX_MODEL", "cvssp/audioldm2")
+
+# Kanonik ad -> AudioLDM2 tarifi (mert_engine.audio.sfx.SFX_CATALOG varsa o kullanılır)
+_TARIF = {
+    "thunder": "rolling thunder rumbling in a storm",
+    "wind": "wind blowing steadily over an open field",
+    "rain": "rain falling steadily",
+    "storm": "thunderstorm with strong wind",
+}
+_AN_TARIF = {
+    "thunder": "a single loud thunder clap, sharp crack of a nearby lightning strike followed by a short rumble",
+    "explosion": "a single loud explosion boom",
+    "glass_break": "glass shattering once",
+    "door_knock": "three knocks on a wooden door",
+    "gunshot": "a single gunshot",
+}
+
+
+def tarif(sfx, mod, hafif):
+    t = _AN_TARIF.get(sfx) if mod == "an" else None
+    if t is None:
+        try:
+            from mert_engine.audio.sfx import SFX_CATALOG
+            t = SFX_CATALOG.get(sfx, (None,))[0]
+        except Exception:
+            t = None
+        t = t or _TARIF.get(sfx) or sfx.replace("_", " ")
+    if hafif and mod != "an":
+        t = f"soft distant {t}, quiet background ambience"
+    return f"{t}, high quality, realistic field recording"
+
+
+def ffprobe_sure(yol):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", yol],
+                       capture_output=True, text=True)
+    return float(r.stdout.strip() or 0)
+
+
+def video_sesi(yol, sure):
+    """Videodaki mevcut ses (anlatıcı) 48 kHz mono; ses akışı yoksa sessizlik."""
+    n = int(round(sure * SR))
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+                       capture_output=True)
+    x = np.frombuffer(r.stdout, dtype=np.float32).copy() if r.returncode == 0 else np.zeros(0, np.float32)
+    out = np.zeros(n, np.float32)
+    out[:min(n, len(x))] = x[:n]
+    return out
+
+
+def parlama_ani(yol, bas, son, sure):
+    """[bas, son] aralığında parlaklığın en çok sıçradığı an (sn). Belirgin sıçrama yoksa None."""
+    bas, son = max(0.0, bas), min(sure, son)
+    if son - bas < 0.2:
+        return None
+    w, h = 64, 36
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{bas:.3f}", "-t", f"{son - bas:.3f}", "-i", yol,
+                        "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    kare = np.frombuffer(r.stdout, dtype=np.uint8)
+    n = len(kare) // (w * h)
+    if n < 3:
+        return None
+    luma = kare[:n * w * h].reshape(n, w * h).astype(np.float32)
+    ort = luma.mean(1)
+    tepe = np.percentile(luma, 99, axis=1)   # küçük ama parlak şimşek kanalı ortalamada kaybolmasın
+    skor = np.maximum(np.diff(ort), 0) + 0.5 * np.maximum(np.diff(tepe), 0)
+    i = int(np.argmax(skor))
+    if skor[i] < 4.0:
+        return None
+    return bas + (i + 1) * (son - bas) / n
+
+
+def rms(x):
+    return float(np.sqrt(np.mean(np.square(x)) + 1e-12))
+
+
+def yeniden_ornekle(x, sr_in):
+    if sr_in == SR:
+        return x.astype(np.float32)
+    t_out = np.arange(int(len(x) * SR / sr_in)) / SR
+    return np.interp(t_out, np.arange(len(x)) / sr_in, x).astype(np.float32)
+
+
+class Uretici:
+    def __init__(self):
+        import torch
+        from diffusers import AudioLDM2Pipeline
+        self.torch = torch
+        cihaz = "cuda" if torch.cuda.is_available() else "cpu"
+        tip = torch.float16 if cihaz == "cuda" else torch.float32
+        self.pipe = AudioLDM2Pipeline.from_pretrained(MODEL, torch_dtype=tip).to(cihaz)
+        self.pipe.set_progress_bar_config(disable=True)
+        self.cihaz = cihaz
+        self.sr = 16000
+
+    def uret(self, metin, saniye, tohum):
+        g = self.torch.Generator(self.cihaz).manual_seed(tohum)
+        # AudioLDM2 en iyi ~10 sn'de; daha uzun ortam sesleri döngüyle uzatılır
+        uzunluk = float(min(max(saniye, 2.5), 10.24))
+        ses = self.pipe(metin, negative_prompt="low quality, distorted, music, speech, voice, talking",
+                        num_inference_steps=100, audio_length_in_s=uzunluk, num_waveforms_per_prompt=1,
+                        guidance_scale=3.5, generator=g).audios[0]
+        return yeniden_ornekle(np.asarray(ses, dtype=np.float32), self.sr)
+
+
+def dongu(x, n, capraz=SR // 2):
+    """x'i çapraz geçişli döngüyle n örneğe uzatır."""
+    if len(x) >= n:
+        return x[:n]
+    capraz = min(capraz, len(x) // 4)
+    out = x.copy()
+    rampa = np.linspace(0, 1, capraz, dtype=np.float32)
+    while len(out) < n:
+        out[-capraz:] = out[-capraz:] * (1 - rampa) + x[:capraz] * rampa
+        out = np.concatenate([out, x[capraz:]])
+    return out[:n]
+
+
+def basi_bul(x, esik=0.12):
+    """Tek seferlik sesin başladığı örnek (tepe değerinin %12'sini ilk aşan nokta)."""
+    tepe = np.max(np.abs(x)) or 1.0
+    i = np.argmax(np.abs(x) > esik * tepe)
+    return max(0, int(i) - int(0.02 * SR))
+
+
+def karistir(video, olaylar, out, uretici=None):
+    sure = ffprobe_sure(video)
+    if sure <= 0:
+        raise SystemExit("[x] video süresi okunamadı")
+    n = int(round(sure * SR))
+    ses = video_sesi(video, sure)
+    konusma_var = rms(ses) > 1e-3
+    efekt = np.zeros(n, np.float32)
+    uretici = uretici or Uretici()
+    for k, o in enumerate(olaylar):
+        sfx, mod, hafif = o["sfx"], o.get("mod", "ortam"), bool(o.get("hafif"))
+        metin = tarif(sfx, mod, hafif)
+        if mod == "an":
+            pencere = o.get("pencere") or [0.0, sure]
+            an = parlama_ani(video, float(pencere[0]), float(pencere[1]), sure)
+            kaynak = "parlama karesi" if an is not None else "sahne ortası"
+            if an is None:
+                an = (float(pencere[0]) + min(sure, float(pencere[1]))) / 2
+            # gök gürültüsü yakın düşen şimşekte parlamadan ~0.15 sn sonra duyulur
+            an = min(max(0.0, an + (0.15 if sfx == "thunder" else 0.0)), sure - 0.1)
+            x = uretici.uret(metin, 5.0, 1000 + k)
+            x = x[basi_bul(x):]
+            x = x / (np.max(np.abs(x)) or 1.0) * (0.35 if hafif else 0.7)
+            bas = int(an * SR)
+            m = min(len(x), n - bas)
+            sonma = np.ones(m, np.float32)
+            sonma[-min(m, SR // 4):] = np.linspace(1, 0, min(m, SR // 4))
+            efekt[bas:bas + m] += x[:m] * sonma
+            print(f"[sfx] {sfx} (an) {an:.2f} sn ({kaynak}): {metin}")
+        else:
+            x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k), n)
+            hedef = (rms(ses) if konusma_var else 0.1) * 10 ** ((-20 if hafif else -14) / 20)
+            x = x * (hedef / rms(x))
+            rampa = min(n // 4, SR // 2)
+            x[:rampa] *= np.linspace(0, 1, rampa, dtype=np.float32)
+            x[-rampa:] *= np.linspace(1, 0, rampa, dtype=np.float32)
+            efekt += x
+            print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
+    mix = ses + efekt
+    tepe = float(np.max(np.abs(mix)))
+    if tepe > 0.97:
+        mix *= 0.97 / tepe
+    import soundfile as sf
+    with tempfile.TemporaryDirectory() as td:
+        wav = os.path.join(td, "mix.wav")
+        sf.write(wav, mix, SR, subtype="PCM_24")
+        r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video, "-i", wav, "-map", "0:v:0", "-map", "1:a:0",
+                            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-t", f"{sure:.3f}",
+                            "-movflags", "+faststart", out], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"[x] ffmpeg: {r.stderr[-300:]}")
+    print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {sure:.2f} sn)")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--video", required=True)
+    p.add_argument("--olaylar", required=True, help="JSON liste")
+    p.add_argument("--out", required=True)
+    a = p.parse_args()
+    olaylar = json.loads(a.olaylar)
+    if not olaylar:
+        raise SystemExit("[x] olay yok")
+    karistir(a.video, olaylar, a.out)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

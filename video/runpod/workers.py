@@ -290,11 +290,18 @@ def _generate_clips_worker(
     clip_60_paths: list = []
     intermediates: list = []
 
-    _kesilme = _prompt_kesilme_uyarisi(final_prompt)
-    if _kesilme:
-        print(f"[generate] UYARI: {_kesilme}")
-        if job is not None:
-            job["warning"] = "; ".join(filter(None, [job.get("warning"), _kesilme]))
+    # final_prompt: tek metin (tüm klipler) ya da klip başına liste (sahne akışı)
+    if isinstance(final_prompt, (list, tuple)):
+        klip_promptlari = [p for p in final_prompt if p] or [""]
+    else:
+        klip_promptlari = [final_prompt]
+
+    for _p in dict.fromkeys(klip_promptlari):
+        _kesilme = _prompt_kesilme_uyarisi(_p)
+        if _kesilme:
+            print(f"[generate] UYARI: {_kesilme}")
+            if job is not None:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), _kesilme]))
 
     # İstek bazlı özel LoRA yükle (GPU kilidi içinde çalışır, thread-safe)
     _custom_lora_loaded = False
@@ -349,7 +356,8 @@ def _generate_clips_worker(
             if _ref_image is not None:
                 _pipe_kwargs["image"] = _ref_image
 
-            _metin_kw = hizlandir.metin_kodla(state.PIPE, final_prompt, negative, cfg_var=guidance > 1.0)
+            _klip_prompt = klip_promptlari[min(clip_idx, len(klip_promptlari) - 1)]
+            _metin_kw = hizlandir.metin_kodla(state.PIPE, _klip_prompt, negative, cfg_var=guidance > 1.0)
 
             # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
             # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
@@ -608,6 +616,20 @@ def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
 
 
 LATENTSYNC_PY = "/workspace/envs/latentsync/bin/python"
+SFX_PY = "/workspace/pyenv/bin/python"
+
+
+def _sfx_worker(video_path: str, olaylar: list, out_path: str):
+    """Prompttaki ses tarifinden efekt üretip (AudioLDM2) videoya karıştırır. Betik yoksa None."""
+    betik = os.path.join(config.RUNPOD_DIR, "sfx_miks.py")
+    py = SFX_PY if os.path.exists(SFX_PY) else sys.executable
+    if not os.path.exists(betik):
+        return None
+    try:
+        return subprocess.run([py, betik, "--video", video_path, "--olaylar", _json.dumps(olaylar, ensure_ascii=False),
+                               "--out", out_path], capture_output=True, text=True, timeout=900)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return subprocess.CompletedProcess([betik], 1, "", f"sfx_miks çalıştırılamadı: {exc}")
 
 
 def _yuz_kontrol_worker(video_path: str):

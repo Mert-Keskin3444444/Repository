@@ -1026,7 +1026,7 @@
     "dikey_kadraj": "The subject stays centered in the vertical frame",
     "lipsync": {
       "aciklama": "Lipsync seslendirme için optimize edilmiş prompt kuralları. /generate --lipsync ile veya 'kameraya konuşan/seslendirme' anahtar kelimeleri algılandığında uygulanır.",
-      "cekim": "Medium close-up portrait shot",
+      "cekim": "Medium close-up portrait shot showing the full head and shoulders, the whole face inside the frame",
       "kamera": "Fixed camera at eye level, perfectly still throughout the shot",
       "lens": "Shot on 85mm lens, shallow depth of field, the face in sharp focus with the background softly blurred",
       "isik": "Soft frontal key light from slightly above and to the left, gentle fill light to eliminate deep shadows under the nose and chin, the entire mouth area is evenly and clearly lit",

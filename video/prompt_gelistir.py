@@ -118,13 +118,32 @@ def cevir(metin, cihaz="cpu"):
         tok, model = _ceviri
         import torch
 
+        # Uzun metin tek seferde çevrilince 256 token'da kesiliyordu (sahne akışlı promptların
+        # sonu kayboluyordu): cümle gruplarına bölüp ayrı ayrı çevir.
+        parcalar = _ceviri_parcalari(metin, lambda t: len(tok(t)["input_ids"]))
         with torch.inference_mode():
-            girdi = tok([metin], return_tensors="pt", truncation=True, max_length=256)
-            cikti = model.generate(**girdi, num_beams=4, max_new_tokens=200)
-        return tok.decode(cikti[0], skip_special_tokens=True), "opus-mt"
+            girdi = tok(parcalar, return_tensors="pt", padding=True, truncation=True, max_length=256)
+            cikti = model.generate(**girdi, num_beams=4, max_new_tokens=256)
+        return " ".join(tok.decode(c, skip_special_tokens=True).strip() for c in cikti), "opus-mt"
     except Exception as e:  # model indirilmemiş / torch yok: sözlüğe düş
         print(f"[i] Çeviri modeli kullanılamadı ({type(e).__name__}); sözlükle devam ediliyor.")
         return sozluk_cevir(metin), "sözlük"
+
+
+def _ceviri_parcalari(metin, token_say, sinir=160):
+    """Metni cümle sınırlarından, her parça `sinir` token'ı aşmayacak şekilde gruplar."""
+    cumleler = [c for c in re.split(r"(?<=[.!?;])\s+|\n+", metin.strip()) if c.strip()]
+    parcalar, simdiki = [], ""
+    for c in cumleler:
+        aday = f"{simdiki} {c}".strip()
+        if simdiki and token_say(aday) > sinir:
+            parcalar.append(simdiki)
+            simdiki = c
+        else:
+            simdiki = aday
+    if simdiki:
+        parcalar.append(simdiki)
+    return parcalar or [metin]
 
 
 def sozluk_cevir(metin):
@@ -208,8 +227,27 @@ KACIN_ANAHTARLAR = [
 ]
 
 
+# Ekran dışı anlatım ifadeleri: konuşanın yüzü görünmez, portre/dudak senkronu modu açılmaz.
+# (Şimşek videosunda "Türkçe anlatıcı sesi" portre kalıbını açıp ekrana kadın yüzü getirmişti.)
+EKRAN_DISI_SES = ["anlatıcı sesi", "anlatıcının sesi", "dış ses", "seslendirme", "sesli anlatım",
+                  "voice-over", "voice over", "voiceover", "narrator voice", "off-screen", "ekran dışı"]
+# "İnsan, hayvan, bina veya araç olmasın" / "kimse olmasın" / "no humans": insan istenmiyor
+_INSAN_YASAK = re.compile(
+    r"(?<!\w)(?:insan\w*|kişi\w*|kimse|people|humans?|persons?)"
+    r"(?:\s*(?:,|ve|veya|ya da|ile|or|and)\s*\w+)*\s+"
+    r"(?:olmasın|olmamalı\w*|bulunmasın|görünmesin|gözükmesin|yer almasın|yok|yoktur|istemiyorum)"
+    r"|(?<!\w)(?:no|without)\s+(?:humans?|people|persons?|faces?)(?!\w)",
+    re.IGNORECASE,
+)
+
+
 def _lipsync_mi(tr_kucuk):
-    return any(a in tr_kucuk for a in LIPSYNC_ANAHTARLAR)
+    if _INSAN_YASAK.search(tr_kucuk):
+        return False
+    if any(a in tr_kucuk for a in LIPSYNC_ANAHTARLAR if a not in ("anlatıcı", "seslendirme")):
+        return True
+    # "anlatıcı" tek başına ekranda anlatan kişi olabilir; "anlatıcı sesi"/"dış ses" ise ekran dışıdır
+    return "anlatıcı" in tr_kucuk and not any(e in tr_kucuk for e in EKRAN_DISI_SES)
 
 
 def _risk_uyanisi(tr_kucuk):

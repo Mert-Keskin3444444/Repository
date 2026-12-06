@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import List
+from typing import Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -20,6 +20,17 @@ class ParsedPrompt:
     speech_text: str
     sfx_triggers: List[str]
     raw: str
+    # Bölümlü promptlar (SAHNE AKIŞI / GÖRSEL STİL / KAMERA / SES / KAÇINILACAKLAR) için:
+    scenes: List[Tuple[float, float, str]] = field(default_factory=list)  # (başlangıç sn, bitiş sn, görsel metin)
+    shared_visual: str = ""        # her sahneye eklenecek ortak görsel metin (stil + kamera)
+    avoid_text: str = ""           # kaçınılacaklar (negatif prompt adayı)
+    voice_gender: Optional[str] = None   # "kadın" / "erkek" / None (belirtilmemiş)
+    on_camera_speaker: bool = False      # konuşan kişi ekranda mı (dudak senkronu gerekir mi)
+    sections: Dict[str, str] = field(default_factory=dict)
+    # Zamanlı efekt olayları: {"sfx", "mod": "ortam"|"an", "hafif": bool, "pencere": (bas, son)|None}
+    # "an": tek seferlik ses (ör. şimşek indiği anda gök gürültüsü); pencere, olayın görsel
+    # karşılığının geçtiği sahne aralığıdır (miks, o aralıktaki gerçek parlama karesine hizalar).
+    sfx_events: List[dict] = field(default_factory=list)
 
 
 # ─── Narration / speech markers ─────────────────────────────────────────────
@@ -224,7 +235,11 @@ _SORTED_KEYWORDS = sorted(SFX_KEYWORDS.keys(), key=len, reverse=True)
 # kısa anahtarlar yalnızca tam kelime ya da yaygın çekim/çoğul ekiyle eşleşir.
 _KISA_EKLER = (r'(?:s|es|ing|ed|lar|ler|ları|leri|ı|i|u|ü|a|e|ya|ye|yı|yi|yu|yü'
                r'|da|de|ta|te|dan|den|tan|ten|ın|in|un|ün|nın|nin|nun|nün)?')
-_KISA_HARIC = {"cami", "camii", "camiye", "camide", "kara", "karada", "ata", "ate", "fili"}
+# Kısa anahtar + ek kalıbına uyan ama başka anlama gelen yaygın Türkçe kelimeler:
+# "kare" (kar+e -> snow), "sade" (sad+e -> sad music), "oku" (ok+u -> arrow) ...
+_KISA_HARIC = {"cami", "camii", "camiye", "camide", "kara", "karada", "ata", "ate", "fili",
+               "kare", "kareler", "karı", "sade", "sada", "oku", "oka", "okun", "ata", "atı",
+               "ati", "arıa", "cate", "kurtu"}
 
 
 def _sfx_desen(kw: str) -> "re.Pattern[str]":
@@ -242,16 +257,204 @@ _VISUAL_STRIP_PATTERNS = [
 ]
 
 
+# ─── Bölümlü prompt desteği ──────────────────────────────────────────────────
+# Uzun, başlıklı promptlarda (SAHNE AKIŞI / GÖRSEL STİL / KAMERA / SES / KAÇINILACAKLAR)
+# eskiden metnin tamamı görsel prompta gidiyordu: SES bölümündeki "anlatıcı" kelimesi
+# dudak senkronu (portre) modunu açıp ekrana insan yüzü getiriyor, KAÇINILACAKLAR'daki
+# "yağmur perdesi olmasın" yağmur efekti, "kalabalık arka plan olmasın" kalabalık sesi
+# ekliyordu; sahne zamanlamaları da yok sayılıyordu.
+_BOLUMLER = {
+    "sahne": ("sahne akışı", "sahne akisi", "sahneler", "sahne", "akış", "senaryo",
+              "scene flow", "scenes", "scene", "storyboard", "shots", "shot list"),
+    "stil": ("görsel stil", "gorsel stil", "görsel", "stil", "görünüm", "visual style", "style", "look"),
+    "kamera": ("kamera", "çekim", "camera", "camera work", "cinematography"),
+    "ses": ("ses", "sesler", "ses tasarımı", "ses ve müzik", "seslendirme", "anlatım", "müzik",
+            "audio", "sound", "sound design", "narration", "voice", "voice over", "voiceover", "music"),
+    "kacin": ("kaçınılacaklar", "kacinilacaklar", "kaçınılacak", "yasaklar", "istenmeyenler",
+              "olmaması gerekenler", "negatif", "avoid", "negative", "negatives", "do not", "don'ts"),
+}
+_BASLIK = {ad: bolum for bolum, adlar in _BOLUMLER.items() for ad in adlar}
+
+
+def _tr_kucuk(metin: str) -> str:
+    return metin.replace("İ", "i").replace("I", "ı").lower()
+
+
+def _baslik_mi(satir: str):
+    """Satır bir bölüm başlığıysa (bölüm, aynı satırdaki içerik) döndürür, değilse None."""
+    m = re.match(r'^\s*(?:#+\s*|\d+[.)]\s*|[-*•]\s*)?([^\W\d_][\w\s\'’]{0,30}?)\s*(?::\s*(.*))?$', satir)
+    if not m:
+        return None
+    ad = re.sub(r'\s+', " ", _tr_kucuk(m.group(1))).strip()
+    if ad not in _BASLIK:
+        return None
+    icerik = (m.group(2) or "").strip()
+    # "Ses: ..." gibi satır içi başlık ya da tek başına başlık satırı (büyük harf ya da kısa)
+    if icerik or satir.strip().rstrip(":").isupper() or satir.strip().endswith(":") or len(satir.split()) <= 3:
+        return _BASLIK[ad], icerik
+    return None
+
+
+def bolumlere_ayir(metin: str) -> Dict[str, str]:
+    """Başlıklı promptu bölümlere ayırır. Başlık yoksa {} döner. Başlık öncesi metin 'giris'."""
+    bolumler: Dict[str, List[str]] = {}
+    gecerli = "giris"
+    baslik_var = False
+    for satir in metin.splitlines():
+        b = _baslik_mi(satir) if satir.strip() else None
+        if b:
+            baslik_var = True
+            gecerli = b[0]
+            if b[1]:
+                bolumler.setdefault(gecerli, []).append(b[1])
+            continue
+        if satir.strip():
+            bolumler.setdefault(gecerli, []).append(satir.strip())
+    if not baslik_var:
+        return {}
+    return {k: "\n".join(v).strip() for k, v in bolumler.items()}
+
+
+# Olumsuz cümle/yan cümle işaretleri: bu cümlelerdeki nesneler videoda/ses miksinde OLMAMALI.
+_OLUMSUZ = re.compile(
+    r'(?<!\w)(?:olmasın|olmamalı(?:dır)?|olmayacak|olmadan|bulunmasın|bulunmamalı|görünmesin|'
+    r'gözükmesin|duyulmasın|yer almasın|kullanılmasın|eklenmesin|istemiyorum|istenmiyor|'
+    r'yok|yoktur|hariç|kaçın\w*|asla|'
+    r'no|not|without|avoid|never|don\'t|do not|none|'
+    r'\w+m[ae]s[ıi]n(?:lar|ler)?|\w+m[ae]m[ae]l[ıi](?:d[ıi]r)?)(?!\w)',
+    re.IGNORECASE,
+)
+# Teknik çıktı ayarları görsel prompta yazılmaz (modele anlam taşımaz, token harcar)
+_TEKNIK = re.compile(
+    r'(?<!\w)(?:\d+\s*k(?!\w)|\d{3,4}p(?!\w)|\d+\s*fps|saniyede\s+\d+\s*kare|kare\s*hızı|'
+    r'çözünürlük|en\s*boy\s*oranı|\d+\s*:\s*\d+(?!\w)|resolution|frame\s*rate|aspect\s*ratio)',
+    re.IGNORECASE,
+)
+
+
+def _cumleler(metin: str) -> List[str]:
+    return [c.strip() for c in re.split(r'(?<=[.!?;])\s+|\n+', metin) if c.strip()]
+
+
+def _olumlu_cumleler(metin: str) -> str:
+    """Olumsuz ve teknik cümleleri çıkarır, kalanları birleştirir."""
+    return " ".join(c for c in _cumleler(metin)
+                    if not _OLUMSUZ.search(c) and not _TEKNIK.search(c))
+
+
+_SAHNE_SATIRI = re.compile(
+    r'^\s*[-*•]?\s*(\d+(?:[.,]\d+)?)\s*(?:sn|s|saniye)?\s*[-–—]\s*(\d+(?:[.,]\d+)?)\s*\.?\s*'
+    r'(?:saniye(?:ler)?|sn|sec(?:onds?)?|s)?\s*[:)\]–—-]\s*(.+)$',
+    re.IGNORECASE,
+)
+
+
+def sahneleri_ayir(metin: str) -> List[Tuple[float, float, str]]:
+    """'0-3. saniye: ...' biçimindeki satırları (başlangıç, bitiş, metin) listesine çevirir."""
+    sahneler: List[List] = []
+    for satir in metin.splitlines():
+        m = _SAHNE_SATIRI.match(satir)
+        if m:
+            bas, son = float(m.group(1).replace(",", ".")), float(m.group(2).replace(",", "."))
+            if son > bas:
+                sahneler.append([bas, son, m.group(3).strip()])
+                continue
+        if sahneler and satir.strip():
+            sahneler[-1][2] += " " + satir.strip()
+    return [(b, e, _olumlu_cumleler(t) or t) for b, e, t in sahneler]
+
+
+# ─── Ses cinsiyeti / ekranda konuşan ─────────────────────────────────────────
+_KADIN = re.compile(r'(?<!\w)(?:kadın\w*|kız\w*|bayan\w*|anne\w*|teyze\w*|hanım\w*|woman|women|female|girl|lady|she)(?!\w)', re.I)
+_ERKEK = re.compile(r'(?<!\w)(?:erkek\w*|adam(?:ın|ı|a|lar\w*)?|oğlan\w*|bay(?:ın|ı|a)?|baba\w*|amca\w*|dede\w*|man|men|male|boy|guy|he)(?!\w)', re.I)
+_SES_SOZCUK = r'(?:ses\w*|anlatıcı\w*|seslendir\w*|voice|narrat\w*|speaker)'
+_KADIN_SES = re.compile(rf'(?:{_KADIN.pattern})[^.\n]{{0,25}}?{_SES_SOZCUK}|{_SES_SOZCUK}[^.\n]{{0,15}}?(?:{_KADIN.pattern})', re.I)
+_ERKEK_SES = re.compile(rf'(?:{_ERKEK.pattern})[^.\n]{{0,25}}?{_SES_SOZCUK}|{_SES_SOZCUK}[^.\n]{{0,15}}?(?:{_ERKEK.pattern})', re.I)
+# Ekran dışı anlatım: konuşanın yüzü videoda yok, dudak senkronu yapılmaz
+_EKRAN_DISI = re.compile(r'(?<!\w)(?:anlatıcı\w*|dış ses|seslendirme\w*|sesli anlatım|voice[- ]?over|narrator\w*|off[- ]screen)', re.I)
+
+
+def _cinsiyet(metin: str, konusan_cumleler: List[str]) -> Optional[str]:
+    """Önce açık ses tarifi ("kadın anlatıcı sesi"), sonra konuşanın kendisi ("kadın ... diyor")."""
+    k, e = bool(_KADIN_SES.search(metin)), bool(_ERKEK_SES.search(metin))
+    if k != e:
+        return "kadın" if k else "erkek"
+    for c in konusan_cumleler:
+        k, e = bool(_KADIN.search(c)), bool(_ERKEK.search(c))
+        if k != e:
+            return "kadın" if k else "erkek"
+    return None
+
+
+def _konusma_ayikla(text: str):
+    parts = [m.group(1).strip() for m in _QUOTE_RE.finditer(text)]
+    parts += [m.group(1).strip() for m in _COLON_SPEECH_RE.finditer(text)]
+    return [p for p in parts if p]
+
+
+def _sfx_bul(metin: str) -> List[str]:
+    """Olumsuz cümleler ve konuşma metni dışında kalan kısımlarda SFX anahtarları."""
+    metin = _QUOTE_RE.sub(" ", metin)
+    metin = " ".join(c for c in _cumleler(metin) if not _OLUMSUZ.search(c))
+    lower_text = _tr_kucuk(metin).replace("â", "a").replace("î", "i").replace("û", "u")
+    haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
+    found_sfx: List[str] = []
+    for kw, desen in _SFX_DESENLERI:
+        if desen.search(haric_temiz):
+            canon = SFX_KEYWORDS[kw]
+            if canon not in found_sfx:
+                found_sfx.append(canon)
+    return found_sfx
+
+
+_AN_ISARET = re.compile(r'(?<!\w)(?:anında|anda|an\b|sırasında|ile birlikte|indiği|çaktığı|düştüğü|'
+                        r'patladığı|vurduğu|tek bir|bir kez|at the moment|when|as soon as|single|once)', re.I)
+_HAFIF = re.compile(r'(?<!\w)(?:kısık|hafif|uzak\w*|alçak|yumuşak|soft|faint|distant|quiet|subtle|gentle)', re.I)
+# Tek seferlik sesin görselde hangi olayla eşleşeceği (sahne metninde aranır)
+_GORSEL_OLAY = {
+    "thunder": r'(?:şimşek|yıldırım|lightning|bolt)',
+    "explosion": r'(?:patla\w*|explo\w*)',
+    "glass_break": r'(?:cam\w* kır\w*|glass)',
+    "door_knock": r'(?:kapı\w*|door)',
+    "gunshot": r'(?:ateş\w*|silah\w*|shot|gun)',
+}
+
+
+def sfx_olaylari(ses_metni: str, sahneler: List[Tuple[float, float, str]]) -> List[dict]:
+    """Ses tarifini cümle cümle zamanlı efekt olaylarına çevirir (olumsuz cümleler hariç)."""
+    olaylar: List[dict] = []
+    for c in _cumleler(_QUOTE_RE.sub(" ", ses_metni)):
+        if _OLUMSUZ.search(c):
+            continue
+        for sfx in _sfx_bul(c):
+            mod = "an" if _AN_ISARET.search(c) else "ortam"
+            pencere = None
+            if mod == "an" and sahneler and sfx in _GORSEL_OLAY:
+                eslesen = [(b, e) for b, e, t in sahneler if re.search(_GORSEL_OLAY[sfx], t, re.I)]
+                pencere = eslesen[-1] if eslesen else None
+            olay = {"sfx": sfx, "mod": mod, "hafif": bool(_HAFIF.search(c)), "pencere": pencere}
+            if olay not in olaylar:
+                olaylar.append(olay)
+    return olaylar
+
+
+def _gorsel_temizle(visual: str) -> str:
+    for pat in _VISUAL_STRIP_PATTERNS:
+        visual = re.sub(pat, "", visual, flags=re.IGNORECASE)
+    return re.sub(r'\s+([,.])', r'\1', re.sub(r'\s{2,}', " ", visual)).strip(" ,.")
+
+
 def parse(raw_prompt: str) -> ParsedPrompt:
     """
     Parse a single mixed prompt into visual, speech and SFX components.
     """
     text = raw_prompt.strip()
+    bolumler = bolumlere_ayir(text)
+    if bolumler:
+        return _bolumlu_parse(text, bolumler, raw_prompt)
 
     # 1. Extract speech (yalnızca tırnak içi ya da "fiil: metin")
-    speech_parts = [m.group(1).strip() for m in _QUOTE_RE.finditer(text)]
-    speech_parts += [m.group(1).strip() for m in _COLON_SPEECH_RE.finditer(text)]
-    speech_parts = [p for p in speech_parts if p]
+    speech_parts = _konusma_ayikla(text)
     speech_text = " ".join(speech_parts)
 
     # Remove speech (ve konuşma varsa artık anlamsız kalan konuşma fiillerini) görselden çıkar
@@ -261,24 +464,59 @@ def parse(raw_prompt: str) -> ParsedPrompt:
         visual = _BARE_VERB_RE.sub("", visual)
     visual = visual.strip()
 
-    # 2. Extract SFX triggers (kelime başından; bkz. _sfx_desen)
-    lower_text = text.lower()
-    haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
-    found_sfx: list[str] = []
-    for kw, desen in _SFX_DESENLERI:
-        if desen.search(haric_temiz):
-            canon = SFX_KEYWORDS[kw]
-            if canon not in found_sfx:
-                found_sfx.append(canon)
+    # 2. SFX: olumsuz cümleler ("yağmur olmasın") ve konuşma metni hariç
+    found_sfx = _sfx_bul(text)
 
     # 3. Clean visual prompt
-    for pat in _VISUAL_STRIP_PATTERNS:
-        visual = re.sub(pat, "", visual, flags=re.IGNORECASE)
-    visual = re.sub(r'\s+([,.])', r'\1', re.sub(r'\s{2,}', " ", visual)).strip(" ,.")
+    visual = _gorsel_temizle(visual)
 
+    konusan = [c for c in _cumleler(text) if _QUOTE_RE.search(c) or _BARE_VERB_RE.search(c)]
     return ParsedPrompt(
         visual_prompt=visual if visual else text,
         speech_text=speech_text,
         sfx_triggers=found_sfx,
         raw=raw_prompt,
+        voice_gender=_cinsiyet(text, konusan) if speech_text else None,
+        on_camera_speaker=bool(speech_text) and not _EKRAN_DISI.search(text),
+        sfx_events=sfx_olaylari(text, []),
+    )
+
+
+def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> ParsedPrompt:
+    ses = bolumler.get("ses", "")
+    # Konuşma önce SES bölümünden; orada yoksa tüm metinden (ör. sahne içinde "der: ...")
+    speech_parts = _konusma_ayikla(ses) or _konusma_ayikla(text)
+    speech_text = " ".join(speech_parts)
+
+    sahne_metni = bolumler.get("sahne", "")
+    sahneler = sahneleri_ayir(sahne_metni)
+    ortak = " ".join(filter(None, (_olumlu_cumleler(bolumler.get("stil", "")),
+                                   _olumlu_cumleler(bolumler.get("kamera", "")))))
+    if sahneler:
+        govde = " ".join(t for _, _, t in sahneler)
+    else:
+        govde = _olumlu_cumleler(_QUOTE_RE.sub("", sahne_metni)) or _olumlu_cumleler(bolumler.get("giris", ""))
+    visual = _gorsel_temizle(" ".join(filter(None, (govde, ortak))))
+    if not visual:  # yalnızca SES/KAÇIN bölümü yazılmış: giriş metni görseldir
+        visual = _gorsel_temizle(_olumlu_cumleler(_QUOTE_RE.sub("", bolumler.get("giris", ""))))
+
+    # SFX yalnızca SES bölümünden (yoksa görsel bölümlerin olumlu cümlelerinden);
+    # KAÇINILACAKLAR hiçbir zaman taranmaz.
+    sfx_kaynak = ses if ses else " ".join(v for k, v in bolumler.items() if k not in ("kacin",))
+    found_sfx = _sfx_bul(sfx_kaynak)
+
+    konusan = [c for c in _cumleler(ses or text) if _QUOTE_RE.search(c) or _BARE_VERB_RE.search(c)]
+    ekran_disi = bool(_EKRAN_DISI.search(ses or text))
+    return ParsedPrompt(
+        visual_prompt=visual or text,
+        speech_text=speech_text,
+        sfx_triggers=found_sfx,
+        raw=raw_prompt,
+        scenes=sahneler,
+        shared_visual=ortak,
+        avoid_text=bolumler.get("kacin", ""),
+        voice_gender=_cinsiyet(ses or text, konusan) if speech_text else None,
+        on_camera_speaker=bool(speech_text) and not ekran_disi,
+        sections=bolumler,
+        sfx_events=sfx_olaylari(sfx_kaynak, sahneler),
     )
