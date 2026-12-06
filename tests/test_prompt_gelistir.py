@@ -230,3 +230,34 @@ if __name__ == "__main__":
         fn()
         print(f"ok  {ad}")
     print(f"{len(testler)} test geçti")
+
+
+def test_genis_aci_balik_gozu_degil():
+    # "geniş açılı bir açılış planı" -> 8mm fisheye distorsiyonu çıkıyordu (şimşek videosu)
+    p = g.gelistir("geniş açılı bir planda ovanın üzerinde fırtına bulutu")["prompt"]
+    assert "Wide establishing shot" in p and "isheye" not in p
+    assert "Fisheye" in g.gelistir("balık gözü lensle sokak")["prompt"]
+
+
+def test_doga_sahnesine_insan_ve_sehir_sizmaz():
+    p = g.gelistir("alacakaranlıkta ovada fırtına bulutu")["prompt"]
+    assert "hair" not in p and "fabric" not in p and "city lights" not in p
+    assert "Stormy sky" in p and "Blue hour" in p
+    # "sahnelerde" spot ışığı tetiklemez
+    assert "spotlight" not in g.gelistir("tüm sahnelerde aynı orman")["prompt"]
+
+
+def test_anlatici_sesi_portre_acmaz():
+    assert g.gelistir("ovada fırtına bulutu, Türkçe anlatıcı sesi")["lipsync"] is False
+    assert g.gelistir("dış ses eşliğinde deniz kenarı")["lipsync"] is False
+    assert g.gelistir("kameraya konuşan kadın")["lipsync"] is True
+    assert g.gelistir("anlatıcı kameraya bakıp anlatıyor")["lipsync"] is True
+    assert g.gelistir("kameraya konuşan kadın. İnsan, hayvan veya bina olmasın")["lipsync"] is False
+
+
+def test_ceviri_parcalari():
+    say = lambda t: len(t.split())  # noqa: E731
+    metin = "Bir iki üç. Dört beş altı. " + " ".join(["kelime"] * 70) + ". Son."
+    parcalar = g._ceviri_parcalari(metin, say, sinir=10)
+    assert parcalar[0] == "Bir iki üç. Dört beş altı."
+    assert parcalar[-1] == "Son." and len(parcalar) == 3

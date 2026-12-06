@@ -831,12 +831,22 @@
       {
         "anahtar": [
           "balık gözü",
-          "fisheye",
-          "geniş açı"
+          "fisheye"
         ],
         "cekim": "Fisheye wide-angle shot",
         "kamera": "Fixed wide fisheye camera",
         "lens": "Shot on 8mm fisheye lens, extreme wide-angle with curved perspective distortion"
+      },
+      {
+        "anahtar": [
+          "geniş açı",
+          "geniş plan",
+          "genel plan",
+          "wide shot",
+          "wide-angle"
+        ],
+        "cekim": "Wide establishing shot",
+        "lens": "Shot on 24mm lens, natural rectilinear perspective, deep focus"
       },
       {
         "anahtar": [
@@ -934,7 +944,7 @@
           "gün batımı sonrası",
           "loş alacakaranlık"
         ],
-        "metin": "Blue hour twilight, cool blue-purple ambient glow, city lights beginning to warm the edges of the scene"
+        "metin": "Blue hour twilight, cool blue-purple ambient glow with the last faint warm light along the horizon"
       },
       {
         "anahtar": [
@@ -949,7 +959,6 @@
         "anahtar": [
           "spot ışığı",
           "sahne ışığı",
-          "sahne",
           "spotlight"
         ],
         "metin": "Single overhead spotlight isolating the subject against a dark background"
@@ -1008,9 +1017,15 @@
       {
         "anahtar": [
           "rüzgar",
+          "rüzgâr"
+        ],
+        "metin": "A steady wind moves through the scene, stirring grass, leaves and loose natural elements"
+      },
+      {
+        "anahtar": [
           "fırtına"
         ],
-        "metin": "A strong breeze moves hair, fabric and leaves"
+        "metin": "Stormy sky with heavy dark clouds rolling slowly and gusting wind"
       },
       {
         "anahtar": [

@@ -130,8 +130,10 @@ def cevir(metin, cihaz="cpu"):
         return sozluk_cevir(metin), "sözlük"
 
 
-def _ceviri_parcalari(metin, token_say, sinir=160):
-    """Metni cümle sınırlarından, her parça `sinir` token'ı aşmayacak şekilde gruplar."""
+def _ceviri_parcalari(metin, token_say, sinir=60):
+    """Metni cümle sınırlarından, her parça `sinir` token'ı aşmayacak şekilde gruplar.
+    opus-mt uzun, çok cümleli girdide cümleleri karıştırıyor ("The photo is real, but the natural
+    storm, but ..."); kısa parçalar (çoğunlukla tek cümle) çok daha doğru çevriliyor."""
     cumleler = [c for c in re.split(r"(?<=[.!?;])\s+|\n+", metin.strip()) if c.strip()]
     parcalar, simdiki = [], ""
     for c in cumleler:
