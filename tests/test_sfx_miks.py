@@ -131,6 +131,26 @@ def test_yavas_beliren_simsek_bulunur(sm, tmp_path):
     assert an is not None and abs(an - 3.0) < 0.2, an
 
 
+def test_gri_ince_simsek_ufuk_isiginda_bulunur(sm, tmp_path):
+    # Şimşek testi 5: kanal neredeyse beyaza ulaşmadan (gri) ~1 sn'de beliriyor, alt yarıda geniş
+    # parlak ufuk var; yöntem 1-2 None dönüyor, gök gürültüsü pencere başına düşüyordu.
+    v = tmp_path / "v.mp4"
+    kanal = "drawbox=x=150:y=95:w=3:h=50:c={}:t=fill:enable='between(t,{},{})'"
+    vf = ",".join(["drawbox=x=0:y=150:w=320:h=20:c=0xe0e0e0:t=fill",
+                   kanal.format("0x505060", 2.5, 2.83), kanal.format("0x9090a0", 2.83, 3.17),
+                   kanal.format("0xb8b8c8", 3.17, 5)])
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x303040:s=320x180:d=5:r=16",
+                    "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "12", str(v)], check=True)
+    an = sm.parlama_ani(str(v), 1.0, 5.0, 5.0, kesim=True)
+    assert an is not None and 2.6 < an < 3.1, an
+    # kanal yoksa (yalnızca ufuk ışığı) bir şey bulunmaz
+    v2 = tmp_path / "v2.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x303040:s=320x180:d=5:r=16",
+                    "-vf", "drawbox=x=0:y=150:w=320:h=20:c=0xe0e0e0:t=fill", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", str(v2)], check=True)
+    assert sm.parlama_ani(str(v2), 1.0, 5.0, 5.0, kesim=True) is None
+
+
 def test_ortam_sesi_ust_bant_suzulur(sm):
     # beyaz gürültü (16 kHz) rüzgar bandına süzülünce 4 kHz üstü enerji kalmaz (cızırtı yok)
     x = np.random.default_rng(0).normal(0, 0.1, 16000 * 2).astype(np.float32)

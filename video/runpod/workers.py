@@ -647,10 +647,15 @@ def _sfx_worker(video_path: str, olaylar: list, out_path: str):
     if not os.path.exists(betik):
         return None
     try:
-        return subprocess.run([py, betik, "--video", video_path, "--olaylar", _json.dumps(olaylar, ensure_ascii=False),
-                               "--out", out_path], capture_output=True, text=True, timeout=900)
+        r = subprocess.run([py, betik, "--video", video_path, "--olaylar", _json.dumps(olaylar, ensure_ascii=False),
+                            "--out", out_path], capture_output=True, text=True, timeout=900)
     except (subprocess.TimeoutExpired, OSError) as exc:
         return subprocess.CompletedProcess([betik], 1, "", f"sfx_miks çalıştırılamadı: {exc}")
+    # Efektin hangi saniyeye kondu ve neye göre (parlama/pencere) bilgisi sunucu günlüğünde görünsün.
+    for satir in (r.stdout or "").splitlines():
+        if satir.startswith("[sfx]"):
+            print(satir)
+    return r
 
 
 def _yuz_kontrol_worker(video_path: str):

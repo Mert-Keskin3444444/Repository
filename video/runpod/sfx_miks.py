@@ -110,6 +110,38 @@ def parlama_ani(yol, bas, son, sure, kesim=False):
     for j in range(6, n - 2):
         if ust[j] and ust[j + 1] and ust[j + 2]:
             return bas + j * adim
+    return ince_parlak_iz(yol, bas, son)
+
+
+def ince_parlak_iz(yol, bas, son, w=320, h=180):
+    """3) Yavaş beliren ince şimşek kanalı: 60 fps'e ara karelenmiş Wan şimşeği ~1 sn'de belirir
+    ve küçültülmüş karede neredeyse beyaza ulaşmaz (şimşek testi 5: yöntem 1 ve 2 None, efekt
+    pencere başına düştü, gök gürültüsü şimşekten ~0,5 sn önce geldi). Alt yarıda yatay
+    komşularından belirgin parlak (ince, dikey) piksel sayısı izlenir; geniş ufuk ışığı sayılmaz.
+    Sayı, tabandan tepeye yükselişin %30'unu geçtiği ilk an şimşeğin göründüğü an sayılır."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{bas:.3f}", "-t", f"{son - bas:.3f}", "-i", yol,
+                        "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    kare = np.frombuffer(r.stdout, dtype=np.uint8)
+    n = len(kare) // (w * h)
+    if n < 8:
+        return None
+    alt = kare[:n * w * h].reshape(n, h, w)[:, h // 2:, :].astype(np.float32)
+    k = 8  # 17 piksellik yatay komşuluk ortalaması
+    dolgu = np.pad(alt, ((0, 0), (0, 0), (k, k)), mode="edge")
+    birikim = np.cumsum(dolgu, axis=2)
+    birikim = np.concatenate([np.zeros_like(birikim[:, :, :1]), birikim], axis=2)
+    komsu = (birikim[:, :, 2 * k + 1:] - birikim[:, :, :-(2 * k + 1)]) / (2 * k + 1)
+    sayi = ((alt - komsu) > 35).sum(axis=(1, 2)).astype(np.float32)
+    sayi = np.convolve(sayi, np.ones(5) / 5, mode="same")
+    tepe_i = int(np.argmax(sayi))
+    taban_i = int(np.argmin(sayi[:tepe_i + 1]))
+    taban, tepe = float(sayi[taban_i]), float(sayi[tepe_i])
+    if tepe < max(2.0 * taban, taban + 60.0):
+        return None
+    esik = taban + 0.3 * (tepe - taban)
+    for j in range(taban_i, tepe_i + 1):
+        if sayi[j] >= esik:
+            return bas + j * (son - bas) / n
     return None
 
 
