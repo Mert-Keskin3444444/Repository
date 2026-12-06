@@ -385,12 +385,14 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
             job["stage"]    = "1080p buyutuluyor"
             job["progress"] = 76
             async with state._GPU_LOCK:
-                if state.PIPE is not None:
+                # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
+                pipe_was_loaded = state.PIPE is not None
+                if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
                     path = await workers._in_thread(workers._hd60_worker, path)
                 finally:
-                    if state.PIPE is not None:
+                    if pipe_was_loaded:
                         await workers._in_thread(workers._wan_gpu_reload_worker)
 
         # --- Lipsync + ses gömme ---
@@ -753,12 +755,14 @@ async def generate(req: GenerateRequest):
             )
             if req.resolution == "1080p":
                 async with state._GPU_LOCK:
-                    if state.PIPE is not None:
+                    # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
+                    pipe_was_loaded = state.PIPE is not None
+                    if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
                         path = await workers._in_thread(workers._hd60_worker, path)
                     finally:
-                        if state.PIPE is not None:
+                        if pipe_was_loaded:
                             await workers._in_thread(workers._wan_gpu_reload_worker)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
@@ -950,12 +954,14 @@ async def upscale(video: UploadFile = File(...)):
 
         try:
             async with state._GPU_LOCK:
-                if state.PIPE is not None:
+                # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
+                pipe_was_loaded = state.PIPE is not None
+                if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
                     upscaler = await workers._in_thread(workers._upscale_worker, input_path, output_path, seedvr2_ready)
                 finally:
-                    if state.PIPE is not None:
+                    if pipe_was_loaded:
                         await workers._in_thread(workers._wan_gpu_reload_worker)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
