@@ -386,24 +386,31 @@ def run_wan(model_key, args):
         import gc as _gc
         _pipe_ref = pipe
         _swap_done = [False]
-        def _step_end_callback(pipe_cb, i, t, callback_kwargs):
-            if not _swap_done[0] and i == 6:
-                _swap_done[0] = True
-                print(f"[swap] after step {i+1}; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB")
-                torch.cuda.synchronize()
-                _t1_ref = _pipe_ref.transformer
-                if _t1_ref is not None:
-                    for _p in _t1_ref.parameters():
-                        _p.data = torch.empty(0)
-                    _gc.collect(); torch.cuda.empty_cache()
-                    print(f"[swap] t1 params zeroed; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB")
-                _pipe_ref.transformer = None
+        _gecis = [None]  # transformer'ın (yüksek gürültü) kullandığı adım sayısı; pipe çağrısından önce hesaplanır
+
+        def _uzman_degistir(i):
+            _swap_done[0] = True
+            print(f"[swap] after step {i+1}; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB")
+            torch.cuda.synchronize()
+            _t1_ref = _pipe_ref.transformer
+            if _t1_ref is not None:
+                for _p in _t1_ref.parameters():
+                    _p.data = torch.empty(0)
                 _gc.collect(); torch.cuda.empty_cache()
-                print(f"[swap] t1 freed; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB; t2->CUDA...")
-                _pipe_ref.transformer_2.to('cuda'); _gc.collect(); torch.cuda.empty_cache()
-                try: _pipe_ref.vae.to('cuda')
-                except Exception as _e: print(f"[swap] vae cuda err: {_e}")
-                print(f"[swap] t2+VAE on CUDA: {torch.cuda.memory_allocated()/1e9:.1f}GB VRAM")
+                print(f"[swap] t1 params zeroed; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB")
+            _pipe_ref.transformer = None
+            _gc.collect(); torch.cuda.empty_cache()
+            print(f"[swap] t1 freed; VRAM {torch.cuda.memory_allocated()/1e9:.1f}GB; t2->CUDA...")
+            _pipe_ref.transformer_2.to('cuda'); _gc.collect(); torch.cuda.empty_cache()
+            try: _pipe_ref.vae.to('cuda')
+            except Exception as _e: print(f"[swap] vae cuda err: {_e}")
+            print(f"[swap] t2+VAE on CUDA: {torch.cuda.memory_allocated()/1e9:.1f}GB VRAM")
+
+        def _step_end_callback(pipe_cb, i, t, callback_kwargs):
+            # Geçiş adımı sabit değil: çözünürlüğe (flow_shift), adım sayısına ve --sinir-orani'na
+            # göre değişir. Sabit "7. adım" 720p/--maks'ta silinmiş transformer'ı çağırıp çöküyordu.
+            if not _swap_done[0] and _gecis[0] is not None and i == _gecis[0] - 1:
+                _uzman_degistir(i)
             return callback_kwargs
         del t1, t2
         _gc.collect(); torch.cuda.empty_cache()
@@ -455,13 +462,6 @@ def run_wan(model_key, args):
     # Yalnızca kullanıcı açıkça --guidance belirtmemişse uygulanır; açık değer her zaman korunur.
     if not _guidance_explicit and is22 and not fast:
         cfg = 4.5
-    sinir = getattr(args, "sinir_orani", 0.0)
-    if is22 and sinir:
-        try:
-            pipe.register_to_config(boundary_ratio=sinir)
-            print(f"[i] Sınır oranı: {sinir:.3f} (varsayılan: 0.875)")
-        except Exception as e:
-            print(f"[!] Sınır oranı ayarlanamadı ({e}), varsayılan kullanılıyor.")
 
     if getattr(args, "degisken_cfg", False) and not fast:
         if is22:
@@ -481,9 +481,17 @@ def run_wan(model_key, args):
     else:
         kw_cfg = {"guidance_scale": cfg}
 
-    _cb = ({"callback_on_step_end": _step_end_callback,
-             "callback_on_step_end_tensor_inputs": []}
-           if model_key == "wan22-14b" and "_step_end_callback" in vars() else {})
+    _cb = {}
+    if model_key == "wan22-14b" and "_step_end_callback" in vars():
+        # pipe() aynı set_timesteps'i yeniden yapar; burada yalnızca geçiş adımını önceden öğreniyoruz.
+        pipe.scheduler.set_timesteps(n_steps)
+        _gecis[0] = uzman_gecis_adimi(pipe.scheduler.timesteps, pipe.config.boundary_ratio,
+                                      pipe.scheduler.config.num_train_timesteps)
+        print(f"[i] Wan2.2 uzman geçişi: {_gecis[0]}/{n_steps} adım yüksek gürültü uzmanında")
+        if _gecis[0] == 0:
+            _uzman_degistir(-1)  # ilk adım bile düşük gürültü uzmanında: t2'yi baştan GPU'ya al
+        _cb = {"callback_on_step_end": _step_end_callback,
+               "callback_on_step_end_tensor_inputs": []}
     # Wan2.2 için gelişmiş negatif prompt; Wan2.1 için standart
     _neg_default = WAN22_NEGATIVE if is22 else WAN_NEGATIVE
 
@@ -500,6 +508,16 @@ def run_wan(model_key, args):
         **_cb,
     ).frames[0]
     return out, 16
+
+
+def uzman_gecis_adimi(timesteps, boundary_ratio, num_train_timesteps):
+    """Wan2.2 MoE: yüksek gürültü uzmanının (transformer) çalıştığı adım sayısı.
+    WanPipeline her adımda t >= boundary_ratio * num_train_timesteps ise transformer'ı,
+    değilse transformer_2'yi çağırır; zaman adımları azalan sıradadır."""
+    if boundary_ratio is None:
+        return len(timesteps)
+    sinir_t = boundary_ratio * num_train_timesteps
+    return sum(1 for t in timesteps if float(t) >= sinir_t)
 
 
 def run_cogvideox(args):
@@ -573,6 +591,8 @@ def main():
     p.add_argument("--camera-preset", dest="camera_preset", default="",
                    help="Kamera hareketi önayarı (smooth_tracking, orbit, vb. — python motion_preset.py --list)")
     args = p.parse_args()
+    if args.sinir_orani and not (0.0 < args.sinir_orani < 1.0):
+        raise SystemExit(f"--sinir-orani {args.sinir_orani} geçersiz: 0 < değer < 1 olmalı (örn. 0.95)")
 
     # --maks ön ayarı: bireysel bayraklar elle verilmemişse uygula
     if args.maks:
