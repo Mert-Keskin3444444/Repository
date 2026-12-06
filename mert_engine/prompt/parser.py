@@ -494,6 +494,23 @@ def _zaman(metin: str) -> Optional[str]:
     return min(bulunan)[1] if bulunan else None
 
 
+# KAÇINILACAKLAR'ın olumlu karşılıkları. LoRA'lı hızlı modda CFG 1 olduğu için negatif prompt
+# hiç kullanılmıyor; yasak yalnızca pozitif metinde karşılığı yazılırsa etki eder
+# (şimşek testi 2: "yağmur perdesi olmasın" denmesine rağmen bulutun altında yağmur sütunları).
+_KACIN_OLUMLU = (
+    (r'yağmur|yağış|rain', "Hava kuru ve berraktır."),
+    (r'titreme|bulanık|flicker|blur', "Görüntü keskin, net ve kararlıdır."),
+    (r'birden fazla şimşek|çok sayıda şimşek|multiple (?:lightning|bolts)', "Gökyüzünde yalnızca tek bir şimşek vardır."),
+    (r'insan|kişi|people|person', "Manzara tamamen ıssızdır."),
+)
+
+
+def _kacin_olumlu(kacin: str, gorsel: str) -> str:
+    k, g = _tr_kucuk(kacin), _tr_kucuk(gorsel)
+    return " ".join(cumle for desen, cumle in _KACIN_OLUMLU
+                    if re.search(desen, k) and not re.search(desen, g))
+
+
 def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> ParsedPrompt:
     ses = bolumler.get("ses", "")
     # Konuşma önce SES bölümünden; orada yoksa tüm metinden (ör. sahne içinde "der: ...")
@@ -504,6 +521,8 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
     sahneler = sahneleri_ayir(sahne_metni)
     ortak = " ".join(filter(None, (_olumlu_cumleler(bolumler.get("stil", "")),
                                    _olumlu_cumleler(bolumler.get("kamera", "")))))
+    ortak = " ".join(filter(None, (ortak, _kacin_olumlu(bolumler.get("kacin", ""), " ".join(
+        [sahne_metni, bolumler.get("stil", ""), bolumler.get("giris", "")])))))
     zaman = _zaman(" ".join([bolumler.get("giris", ""), sahne_metni, bolumler.get("stil", "")]))
     if zaman and sahneler and not all(_zaman(t) for _, _, t in sahneler):
         ortak = " ".join(filter(None, (f"Tüm sahnelerde zaman ve ışık aynı: {zaman}.", ortak)))

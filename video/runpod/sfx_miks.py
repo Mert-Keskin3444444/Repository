@@ -75,28 +75,42 @@ def video_sesi(yol, sure):
 
 
 def parlama_ani(yol, bas, son, sure, kesim=False):
-    """[bas, son] aralığında parlaklığın en çok sıçradığı an (sn). Belirgin sıçrama yoksa None.
-    kesim=True: pencere başı klip geçişi; geçişin kendi parlaklık sıçraması sayılmaz."""
+    """[bas, son] aralığında görsel olayın (şimşek, patlama) başladığı an (sn); bulunamazsa None.
+
+    1) Ani parlama: ortalama/tepe parlaklıkta kare-kare büyük sıçrama.
+    2) Yavaş beliren parlak iz: Wan şimşeği çoğunlukla bir anda çakmaz, birkaç karede belirir.
+       Alt yarıdaki neredeyse beyaz piksel sayısının pencere başına göre kalıcı artışı aranır.
+    kesim=True: pencere başı klip geçişi; geçişin kendi parlaklık sıçraması sayılmaz.
+    """
     bas, son = max(0.0, bas), min(sure, son)
     if kesim:
         bas = min(son, bas + 0.2)
     if son - bas < 0.2:
         return None
-    w, h = 64, 36
+    w, h = 160, 90
     r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{bas:.3f}", "-t", f"{son - bas:.3f}", "-i", yol,
                         "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True)
     kare = np.frombuffer(r.stdout, dtype=np.uint8)
     n = len(kare) // (w * h)
-    if n < 3:
+    if n < 8:
         return None
-    luma = kare[:n * w * h].reshape(n, w * h).astype(np.float32)
-    ort = luma.mean(1)
-    tepe = np.percentile(luma, 99, axis=1)   # küçük ama parlak şimşek kanalı ortalamada kaybolmasın
+    luma = kare[:n * w * h].reshape(n, h, w).astype(np.float32)
+    adim = (son - bas) / n
+    duz = luma.reshape(n, -1)
+    ort = duz.mean(1)
+    tepe = np.percentile(duz, 99, axis=1)   # küçük ama parlak şimşek kanalı ortalamada kaybolmasın
     skor = np.maximum(np.diff(ort), 0) + 0.5 * np.maximum(np.diff(tepe), 0)
     i = int(np.argmax(skor))
-    if skor[i] < 4.0:
-        return None
-    return bas + (i + 1) * (son - bas) / n
+    if skor[i] >= 4.0:
+        return bas + (i + 1) * adim
+    beyaz = (luma[:, h // 2:, :] >= 245).sum(axis=(1, 2)).astype(np.float32)
+    taban = float(np.median(beyaz[:6]))
+    esik = taban + max(5.0, 0.25 * taban)
+    ust = beyaz > esik
+    for j in range(6, n - 2):
+        if ust[j] and ust[j + 1] and ust[j + 2]:
+            return bas + j * adim
+    return None
 
 
 def rms(x):
@@ -217,9 +231,11 @@ def karistir(video, olaylar, out, uretici=None):
             efekt += x
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     mix = ses + efekt
+    # AAC kodlaması örnek tepesini aşar (true peak): QC -1 dBTP sınırı için -2 dBFS'de tut
+    tavan = 10 ** (-2 / 20)
     tepe = float(np.max(np.abs(mix)))
-    if tepe > 0.97:
-        mix *= 0.97 / tepe
+    if tepe > tavan:
+        mix *= tavan / tepe
     # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video,
                         "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0",

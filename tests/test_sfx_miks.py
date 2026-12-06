@@ -118,3 +118,14 @@ def test_kesimde_parlama_yoksa_klip_basi(sm, tmp_path):
                                         "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
     ilk = np.argmax(np.abs(ses) > 0.5) / 48000
     assert 2.05 < ilk < 2.3, ilk
+
+
+def test_yavas_beliren_simsek_bulunur(sm, tmp_path):
+    # Wan şimşeği bir anda çakmadan, ince parlak bir iz olarak belirtiyor: ortalama parlaklık neredeyse
+    # değişmez; alt yarıdaki beyaz piksel artışından yakalanmalı (şimşek testi 2: iz 7.0 sn'de belirdi).
+    v = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x202030:s=320x180:d=5:r=16",
+                    "-vf", "drawbox=x=150:y=90:w=3:h=80:c=white:t=fill:enable='gte(t,3)'",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "12", str(v)], check=True)
+    an = sm.parlama_ani(str(v), 1.0, 5.0, 5.0, kesim=True)
+    assert an is not None and abs(an - 3.0) < 0.2, an

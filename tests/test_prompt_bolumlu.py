@@ -127,3 +127,11 @@ def test_gunun_saati_tum_kliplere_yayilir(simsek):
     # yalnızca 0-3 sn sahnesinde "alacakaranlık" yazıyor; ortak metin her klibe taşır
     assert simsek.shared_visual.startswith("Tüm sahnelerde zaman ve ışık aynı: alacakaranlık.")
     assert "zaman ve ışık" not in parse("SAHNE\n0-2 sn: gece sokak\n2-4 sn: gece meydan").shared_visual
+
+
+def test_kacinilacaklar_olumlu_karsiligi(simsek):
+    # CFG 1'de negatif prompt yok: yasak pozitif metne olumlu karşılığıyla yazılır
+    for c in ("Hava kuru ve berraktır.", "Gökyüzünde yalnızca tek bir şimşek vardır.", "Manzara tamamen ıssızdır."):
+        assert c in simsek.shared_visual
+    p = parse("SAHNE\nyağmurlu bir sokak\n\nKAÇINILACAKLAR\nyağmur olmasın")
+    assert "kuru" not in p.shared_visual      # görsel yağmur istiyorsa çelişen cümle eklenmez
