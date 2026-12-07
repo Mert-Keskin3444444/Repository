@@ -1156,9 +1156,10 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
         import qc_kapisi
         sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
                                         scorer=_vision_skorlayici(), poz=_vision_poz())
-    except Exception as exc:
-        print(f"[vision-qc] beklenmedik hata, atlanıyor: {exc}")
-        return {"pass": True, "reroll": False, "skipped": True, "reason": f"hata: {exc}"[:200], "errors": []}
+    except Exception as exc:   # Mert kararı (V3.1): QC hatası sessizce geçmez -> RED + reroll
+        print(f"[vision-qc] beklenmedik hata: {exc}")
+        return {"pass": False, "reroll": True, "reason": f"hata: {exc}"[:200],
+                "errors": [f"vision_qc_error: {type(exc).__name__}: {exc}"[:200]]}
     print(f"[vision-qc] {'GEÇTİ' if sonuc.get('pass') else 'KALDI'} {sonuc.get('errors') or ''} "
           f"({sonuc.get('elapsed_secs')} sn)")
     return sonuc
