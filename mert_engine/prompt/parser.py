@@ -31,6 +31,11 @@ class ParsedPrompt:
     # "an": tek seferlik ses (ör. şimşek indiği anda gök gürültüsü); pencere, olayın görsel
     # karşılığının geçtiği sahne aralığıdır (miks, o aralıktaki gerçek parlama karesine hizalar).
     sfx_events: List[dict] = field(default_factory=list)
+    # Üretilmeyecek sesler (İngilizce kısa tarif): kullanıcının olumsuzladıkları ("rüzgârsız",
+    # "müzik olmasın", KAÇINILACAKLAR) + kapalı mekânda açık hava sesleri. MMAudio negatifi ve
+    # ses QC'si (qc_kapisi.check_audio_content yasak=) aynı listeyi kullanır (Anayasa md. 2).
+    ses_yasak: List[str] = field(default_factory=list)
+    sessiz: bool = False  # kullanıcı "sessiz/silent" dedi: hiç efekt/ortam sesi üretilmez
 
 
 # ─── Narration / speech markers ─────────────────────────────────────────────
@@ -437,15 +442,14 @@ _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\
                           re.I)
 
 
-def _sfx_bul(metin: str) -> List[str]:
-    """Olumsuz cümleler ve konuşma metni dışında kalan kısımlarda SFX anahtarları."""
-    metin = _QUOTE_RE.sub(" ", metin)
-    # Metin bütünü İngilizceyse Türkçe anahtarlar hiç aranmaz (#157); cümle tek başına kısa olsa da
-    # Türkçe kısa çakışan anahtarlar (at/ok/cam) yalnızca Türkçe cümlede eşlenir.
+def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
+    """Metindeki SFX anahtarları, cümle cümle (dil-duyarlı, #157/#158).
+    Metin bütünü İngilizceyse Türkçe anahtarlar hiç aranmaz; Türkçe kısa çakışan anahtarlar
+    (at/ok/cam) yalnızca Türkçe cümlede eşlenir; müzik ruh hâli yalnız müzik istenen cümlede."""
     atla = _TURKCE_ANAHTARLAR if _ingilizce_mi(metin) else frozenset()
     found_sfx: List[str] = []
     for cumle in _cumleler(metin):
-        if _OLUMSUZ.search(cumle):
+        if olumsuzlari_atla and _OLUMSUZ.search(cumle):
             continue
         turkce = bool(_TURKCE_CUMLE.search(cumle))
         muzik = bool(_MUZIK_ISTEK.search(cumle))
@@ -484,6 +488,97 @@ def mekan_bul(metin: str) -> Optional[str]:
     if ic and not dis:
         return "ic"
     return "dis" if dis else None
+
+
+def _siz_temizle(metin: str) -> str:
+    """'rüzgârsız', 'yağmursuz' gibi yokluk sözcüklerini atar: eskiden önek eşleme yüzünden
+    'rüzgârsız' rüzgâr sesi, 'yağmursuz' yağmur sesi istiyordu."""
+    def _degistir(m):
+        kok = _tr_kucuk(m.group(1)).replace("â", "a").replace("î", "i").replace("û", "u")
+        return " " if kok in SFX_KEYWORDS or kok in ("ses", "müzik", "muzik") else m.group(0)
+    return _SIZ_EKI.sub(_degistir, metin)
+
+
+def _sfx_bul(metin: str) -> List[str]:
+    """Olumsuz cümleler, yokluk sözcükleri ve konuşma metni dışında kalan kısımlarda SFX anahtarları."""
+    return _anahtar_bul(_siz_temizle(_QUOTE_RE.sub(" ", metin)), olumsuzlari_atla=True)
+
+
+# ─── Ses yasakları (Mert, 6 Ara): görüntüye ait doğal ses açık; sahneyle alakasız ses ve
+# kullanıcının kapattığı ses üretilmez ────────────────────────────────────────────────────
+_SESSIZ = re.compile(r'(?<!\w)(?:sessiz|sessizce|silent|no sound|without sound|ses(?:siz)? olsun|'
+                     r'ses olmasın|ses istemiyorum|hiç ses)(?!\w)', re.I)
+_SIZ_EKI = re.compile(r'(?<!\w)(\w+?)(?:s[ıiuü]z)(?:l[ıiuü]k)?(?:\w{0,3})(?!\w)')
+_MUZIK = re.compile(r'(?<!\w)(?:müzik\w*|muzik\w*|music)(?!\w)', re.I)
+# Açık hava ambiyansı: kapalı mekânda, kullanıcı açıkça istemedikçe üretilmez.
+_ACIK_HAVA = ("birds_chirping", "wind", "wind_light", "wind_storm", "forest_ambience", "leaves_rustle",
+              "ocean_waves", "river_stream", "waterfall", "snow_wind", "cricket", "rooster", "cow_moo",
+              "frog", "horse_neigh")
+
+
+def _tarif(canon: str) -> str:
+    return canon.replace("_", " ")
+
+
+def _kullanici_yasaklari(metin: str, kacin: str = "") -> Tuple[List[str], bool]:
+    """Kullanıcının açıkça kapattığı sesler (kanonik adlar) ve müzik yasağı."""
+    olumsuz = [c for c in _cumleler(_QUOTE_RE.sub(" ", metin)) if _OLUMSUZ.search(c)]
+    if kacin:
+        olumsuz.append(kacin)
+    yasak: List[str] = []
+    for c in olumsuz:
+        yasak += [k for k in _anahtar_bul(c) if k not in yasak]
+    kucuk = _tr_kucuk(metin).replace("â", "a").replace("î", "i").replace("û", "u")
+    for kok in _SIZ_EKI.findall(kucuk):  # rüzgarsız, yağmursuz, kuşsuz
+        if kok in SFX_KEYWORDS and SFX_KEYWORDS[kok] not in yasak:
+            yasak.append(SFX_KEYWORDS[kok])
+    muzik = any(_MUZIK.search(c) for c in olumsuz) or bool(re.search(r'(?<!\w)m[uü]ziksiz', kucuk))
+    return yasak, muzik
+
+
+def ses_yasaklari(metin: str, istenen: List[str], kacin: str = "") -> Tuple[List[str], bool]:
+    """(yasak ses tarifleri, sessiz mi). istenen: olumlu metinden bulunan SFX (mekân kuralı bunları
+    yasaklamaz; kullanıcı açıkça kapattıysa yasaklanır)."""
+    kullanici, muzik = _kullanici_yasaklari(metin, kacin)
+    # Aynı promptta açıkça istenen ses yasaklanmaz (ör. KAÇINILACAKLAR "birden fazla şimşek
+    # olmasın" görsel kısıttır; SES bölümündeki "gök gürültüsü" isteği geçerlidir).
+    canon = [c for c in kullanici if c not in istenen]
+    kapali = mekan_bul(metin) == "ic"
+    if kapali:
+        canon += [c for c in _ACIK_HAVA if c not in istenen and c not in canon]
+    yasak = [_tarif(c) for c in canon]
+    if muzik:
+        yasak.append("music")
+    if kapali and not any(c in istenen for c in _ACIK_HAVA):
+        yasak.append("outdoor ambience")
+    return yasak, bool(_SESSIZ.search(metin))
+
+
+def _aileden(canon: str, yasak_canon: List[str], muzik: bool) -> bool:
+    """Kanonik efekt, kullanıcının kapattığı bir sesin ailesinden mi? ('wind' -> snow_wind, wind_light)."""
+    parca = set(canon.split("_"))
+    if muzik and "music" in parca:
+        return True
+    return any(set(y.split("_")) <= parca for y in yasak_canon)
+
+
+def _ses_kurallari(pp: "ParsedPrompt", metin: str) -> "ParsedPrompt":
+    """Yasak/sessiz kurallarını uygular. Yalnız kullanıcının kapattıkları efekt listesinden düşer;
+    mekân kuralı yalnız yasak listesine (MMAudio negatifi + ses QC) yazar."""
+    pp.ses_yasak, pp.sessiz = ses_yasaklari(metin, pp.sfx_triggers, pp.avoid_text)
+    if pp.sessiz:
+        pp.sfx_triggers, pp.sfx_events = [], []
+        return pp
+    kullanici, muzik = _kullanici_yasaklari(metin, pp.avoid_text)
+    # Yalnız AİLE düşer: "rüzgârsız" + "kar" -> snow_wind düşer; açıkça istenen sesin kendisi kalır.
+    aile = [y for y in kullanici if y not in pp.sfx_triggers]
+    pp.sfx_triggers = [c for c in pp.sfx_triggers if not _aileden(c, aile, muzik)]
+    pp.sfx_events = [o for o in pp.sfx_events if not _aileden(o["sfx"], aile, muzik)]
+    # sfx_miks (PR #161) her olayın "yasak" listesini MMAudio negatifine ekler (en fazla 12 öğe).
+    if pp.ses_yasak:
+        for o in pp.sfx_events:
+            o["yasak"] = list(pp.ses_yasak[:12])
+    return pp
 
 
 _AN_ISARET = re.compile(r'(?<!\w)(?:anında|anda|an\b|sırasında|ile birlikte|indiği|çaktığı|düştüğü|'
@@ -554,7 +649,7 @@ def parse(raw_prompt: str) -> ParsedPrompt:
     visual = _gorsel_temizle(visual)
 
     konusan = [c for c in _cumleler(text) if _QUOTE_RE.search(c) or _BARE_VERB_RE.search(c)]
-    return ParsedPrompt(
+    return _ses_kurallari(ParsedPrompt(
         visual_prompt=visual if visual else text,
         speech_text=speech_text,
         sfx_triggers=found_sfx,
@@ -562,7 +657,7 @@ def parse(raw_prompt: str) -> ParsedPrompt:
         voice_gender=_cinsiyet(text, konusan) if speech_text else None,
         on_camera_speaker=bool(speech_text) and not _EKRAN_DISI.search(text),
         sfx_events=sfx_olaylari(text, [], mekan_bul(text)),
-    )
+    ), text)
 
 
 # Günün saati: klipler ayrı üretildiği için yalnızca ilk sahnede yazan "alacakaranlık" ikinci
@@ -638,7 +733,7 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
 
     konusan = [c for c in _cumleler(ses or text) if _QUOTE_RE.search(c) or _BARE_VERB_RE.search(c)]
     ekran_disi = bool(_EKRAN_DISI.search(ses or text))
-    return ParsedPrompt(
+    return _ses_kurallari(ParsedPrompt(
         visual_prompt=visual or text,
         speech_text=speech_text,
         sfx_triggers=found_sfx,
@@ -650,4 +745,4 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
         on_camera_speaker=bool(speech_text) and not ekran_disi,
         sections=bolumler,
         sfx_events=sfx_olaylari(sfx_kaynak, sahneler, mekan_bul(text)),
-    )
+    ), text)
