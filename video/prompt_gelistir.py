@@ -894,6 +894,153 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
     return sonuc
 
 
+def _genre_bul(tr_kucuk: str) -> str:
+    """12 genre profilinden en iyi eşleşeni döndür; bulunamazsa 'genel'."""
+    kut = kutuphane()
+    profiller = kut.get("genre_profilleri", {})
+    for ad, profil in profiller.items():
+        if herhangi(tr_kucuk, profil.get("anahtar", [])):
+            return ad
+    return "genel"
+
+
+def _butce_denetle(metin: str, min_k: int = 80, max_k: int = 120) -> str:
+    """80-120 kelime T2V bütçe denetleyicisi — uzunsa soner, kısaysa zenginleştirir."""
+    n = kelime_sayisi(metin)
+    if n > max_k:
+        # Cümle bazlı kısaltma: noktalama yoksa kelime bazlı kes
+        cumleler = re.split(r"(?<=[.!?])\s+", metin.strip())
+        if len(cumleler) > 1:
+            while kelime_sayisi(" ".join(cumleler)) > max_k and len(cumleler) > 1:
+                cumleler.pop()
+            metin = " ".join(cumleler)
+        else:
+            # Noktalama yok — kelime bazlı kırp
+            kelimeler = metin.split()
+            metin = " ".join(kelimeler[:max_k])
+    elif n < min_k:
+        # Eksik kelime sayısı kadar zenginleştirme ekleri ekle
+        ekler = [
+            "Photorealistic rendering with natural motion and fluid movement throughout the scene.",
+            "Cinematic color grading with rich tonal depth, vivid contrast, and carefully balanced exposure.",
+            "Sharp focus throughout the entire frame, with stunning fine detail visible in every element.",
+            "Authentic atmosphere with organic textures, believable surface materials, and natural imperfections.",
+            "Professional cinematography with intentional composition, strong visual hierarchy, and balanced framing.",
+            "Smooth temporal consistency with stable motion, no flicker, and seamless frame transitions.",
+            "High dynamic range lighting that reveals both highlight detail and deep shadow texture.",
+        ]
+        i = 0
+        while kelime_sayisi(metin) < min_k and i < len(ekler):
+            metin = f"{metin.rstrip('.')}. {ekler[i]}"
+            i += 1
+    return metin.strip()
+
+
+def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
+              genre: str = "", cihaz: str = "cpu") -> dict:
+    """V4.0 6 Katmanlı Evrensel Derleyici.
+
+    mod: 't2v' (metin→video) veya 'i2v' (görüntü→video). genre: boş=otomatik algıla.
+    Returns: prompt, negatif_turu, tur, genre, mod, kelime_sayisi, katmanlar, ...
+    """
+    fikir = (fikir or "").strip()
+    if not fikir:
+        raise ValueError("Boş fikir geliştirilemez.")
+
+    kut = kutuphane()
+    profiller = kut.get("genre_profilleri", {})
+
+    temel = kural_gelistir(fikir, dikey, cihaz)
+    tr = " " + kucuk(fikir) + " "
+
+    genre_adi = genre if genre in profiller else _genre_bul(tr)
+    profil = profiller.get(genre_adi, {})
+
+    # K1: Özne/Kimlik
+    ozne = temel["ceviri"]
+    if mod == "i2v":
+        # i2v: özne zaten görüntüde var — başlangıç tanımlamasını kısalt
+        ozne = re.sub(r"^(A|An|The)\s+\w+\s+", "", ozne, count=1).strip() or temel["ceviri"]
+
+    # K2: Sinematografi/Lens
+    g = kut["gelistirici"]
+    tur_adi = temel["tur"]
+    t = dict(g["turler"].get(tur_adi, g["turler"].get("genel", {})))
+    lens_k2 = profil.get("lens") or t.get("lens", "")
+    cekim_k2 = profil.get("cekim") or t.get("cekim", "")
+
+    # K3: Kamera Vektörü — i2v için ayrı anahtar
+    kamera_k3 = profil.get("kamera_i2v" if mod == "i2v" else "kamera") or t.get("kamera", "")
+
+    # K4: Işık/Atmosfer
+    isik_k4 = next(
+        (i["metin"] for i in g.get("isik", []) if herhangi(tr, i.get("anahtar", []))),
+        None
+    ) or profil.get("isik") or g.get("varsayilan_isik", "")
+    hava_k4 = [h["metin"] for h in g.get("hava", []) if herhangi(tr, h.get("anahtar", []))]
+
+    # K5: Fizik/Malzeme
+    hareket_k5 = _hareket_fiili_koru(tr, t.get("hareket", ""))
+    fizik_k5 = _fizik_zenginlestir(tr, tur_adi, ozne)
+    doku_k5 = profil.get("doku") or t.get("doku", "")
+
+    # K6: Ses Tasarımı/Negasyon
+    sfx_ipucu = profil.get("sfx_ipucu", "")
+    negatif_ek = temel.get("negatif_ek", "")
+    negatif_turu = profil.get("negatif") or temel["negatif_turu"]
+
+    kadraj = g.get("kadraj_guvenligi", {}) if tur_adi == "insan" else {}
+
+    parcalar = [
+        f"{cekim_k2}, {ozne}",
+        hareket_k5 or None,
+        fizik_k5 or None,
+        kamera_k3 or None,
+        kadraj.get("pozitif") or None,
+        *hava_k4,
+        isik_k4 or None,
+        lens_k2 or None,
+        doku_k5 or None,
+        sfx_ipucu or None,
+        t.get("son") or g.get("ortak_son", "") or None,
+    ]
+
+    if dikey:
+        parcalar.insert(3, g.get("dikey_kadraj", ""))
+
+    prompt = " ".join(cumle(p) for p in parcalar if p)
+    if dikey and not temel.get("lipsync"):
+        on = g.get("dikey_on", "")
+        if on:
+            prompt = f"{on} {prompt[:1].lower()}{prompt[1:]}"
+
+    prompt = olumlu_yap(prompt)
+    prompt = _butce_denetle(prompt)
+
+    return {
+        "prompt": prompt,
+        "negatif_turu": negatif_turu,
+        "negatif_ek": negatif_ek,
+        "tur": tur_adi,
+        "genre": genre_adi,
+        "mod": mod,
+        "kelime_sayisi": kelime_sayisi(prompt),
+        "ceviri": temel["ceviri"],
+        "yontem": f"v40-6katman + çeviri: {temel['yontem'].split(': ')[-1]}",
+        "lipsync": temel.get("lipsync", False),
+        "uyarilar": temel.get("uyarilar", []),
+        "yasak": temel.get("yasak", []),
+        "katmanlar": {
+            "k1_ozne": ozne,
+            "k2_sinematografi": f"{cekim_k2} / {lens_k2}",
+            "k3_kamera": kamera_k3,
+            "k4_isik": isik_k4,
+            "k5_fizik": hareket_k5,
+            "k6_sfx": sfx_ipucu,
+        },
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description="Kısa Türkçe fikri Wan için ayrıntılı İngilizce prompta çevirir")
     p.add_argument("fikir", help='Örn: "yağmurda yürüyen yaşlı adam"')
