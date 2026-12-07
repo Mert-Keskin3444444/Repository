@@ -263,3 +263,21 @@ def test_bale_breakdance_hareket_sesi():
     for p in ("Balerin piruet yapıyor", "A ballerina performs a pirouette", "Breakdance yapan genç",
               "ballet class in a studio"):
         assert parse(p).sfx_triggers == ["dance_steps"], p
+
+
+def test_aglama_fiil_cekimi():
+    """H2: 'Bebek ağlıyor.' sessiz kalıyordu; yalnız 'ağlama' adı eşleşiyordu."""
+    from mert_engine.prompt.parser import parse
+    for p in ("Bebek ağlıyor.", "ağlayan çocuk", "kadın hıçkırarak ağladı", "ağlama sesi"):
+        assert parse(p).sfx_triggers == ["crying"], p
+    assert parse("Bebek ağlamıyor, uyuyor.").sfx_triggers == []
+
+
+def test_aglamakli_benzetme_adimlarla():
+    """H2: 'ağlamaklı' sıfat, 'ağlıyor gibi' benzetme ses istemez; 'adımlarla' adım sesidir."""
+    from mert_engine.prompt.parser import parse
+    assert "crying" not in parse("Ağlamaklı bir müzik çalıyor.").sfx_triggers
+    assert parse("Gökyüzü ağlıyor gibi yağmur yağıyor.").sfx_triggers == ["rain"]
+    assert parse("Ağır adımlarla yürüyor.").sfx_triggers == ["footsteps"]
+    assert parse("Adım sesleri").sfx_triggers == ["footsteps"]
+    assert parse("Bebek ağlıyor.").sfx_triggers == ["crying"]

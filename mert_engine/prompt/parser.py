@@ -167,6 +167,10 @@ SFX_KEYWORDS: dict[str, str] = {
     "klavye": "keyboard_typing",
     "kahkaha": "laughter",
     "ağlama": "crying",
+    "ağlıyor": "crying",
+    "ağlayan": "crying",
+    "ağladı": "crying",
+    "hıçkır": "crying",
     "çocuk sesi": "children_playing",
     "para": "coins_jingle",
     "cam": "glass_break",
@@ -177,6 +181,8 @@ SFX_KEYWORDS: dict[str, str] = {
     "bıçak": "knife_slice",
     "yumruk": "punch_hit",
     "adım": "footsteps",
+    "adımlar": "footsteps",
+    "adımla": "footsteps",
     "koşma": "footsteps_running",
     # İnsan hareketi (Mert, 7 Ara: kapalı mekânda yalnız hareket sesi, ortam sesi yok)
     "dans": "dance_steps",
@@ -247,8 +253,8 @@ SFX_KEYWORDS: dict[str, str] = {
 # Yalnızca Türkçe olan anahtarlar: İngilizce metinde aranmaz (dil-duyarlı eşleme).
 # "at eye level" -> at (horse), "ok" -> ok (arrow) gibi edat/ünlem çakışmalarını önler.
 _TURKCE_ANAHTARLAR = frozenset({
-    "adım", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
-    "at kişnemesi", "ateş", "ağlama", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
+    "adım", "adımlar", "adımla", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
+    "at kişnemesi", "ateş", "ağlama", "ağlıyor", "ağlayan", "ağladı", "hıçkır", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
     "bale", "balerin", "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
     "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "helikopter", "horoz",
     "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
@@ -530,7 +536,9 @@ _IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative 
                           r'contrast|sky|clouds?|angle|composition|framing|pose)|dramatik (?:ışık\w*|'
                           r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*)|'
                           # müzik türü olarak 'dance' hareket sesi değildir (müzik sözcüğü kalır)
-                          r'dans\w*(?=\s+müzi)|danc\w*(?=\s+(?:music|track|beat|song|tune|pop)))', re.I)
+                          r'dans\w*(?=\s+müzi)|danc\w*(?=\s+(?:music|track|beat|song|tune|pop))|'
+                          # 'ağlamaklı' sıfattır (hüzünlü); 'ağlıyor gibi' benzetmesi ses istemez
+                          r'ağlamaklı\w*|\w+(?:[ıiuü]?yor|[ay][ae]n|[ae]n)\s+gibi(?!\w))', re.I)
 _RUZGAR_ULUMA = re.compile(r'(?<!\w)(wind\w*)\s+howl\w*|(?<!\w)howl\w*\s+(?=wind)')
 # Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
 _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
