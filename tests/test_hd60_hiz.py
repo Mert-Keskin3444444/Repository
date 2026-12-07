@@ -110,3 +110,46 @@ def test_rife_son_kodlamaya_renk_filtresi_gecer():
 def test_4k_preset_tek_gecis_varsayilani():
     h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
     assert 'SON_PRESET = {"1080p": "slow", "4k": "medium"}' in h
+
+
+# ── Hata yönetimi (denetim): yarım çıktı bırakmaz, okunamayan girişte anlaşılır hata ──────────────
+
+def _calistir_hata(tmp_path, *arg):
+    return subprocess.run([sys.executable, "-c", _SAHTE, *arg], capture_output=True, text=True,
+                          cwd=tmp_path, timeout=300)
+
+
+def test_basarida_gecici_dosya_kalmaz(tmp_path):
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "x_4k24.mp4"
+    _kaynak(giris, n=4, ses=False)
+    _calistir(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24")
+    assert cikis.exists() and not (tmp_path / "x_4k24.yarim.mp4").exists()
+
+
+def test_kodlama_yarida_kalirsa_son_dosya_olusmaz(tmp_path):
+    """ffmpeg düşerse (disk dolu / bozuk ayar) son dosya adında kırpık ama geçerli görünen mp4 kalmamalı."""
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "x_4k24.mp4"
+    _kaynak(giris, n=24, ses=False)
+    r = _calistir_hata(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24",
+                       "--preset", "yok_boyle_preset")
+    assert r.returncode != 0
+    assert not cikis.exists() and not (tmp_path / "x_4k24.yarim.mp4").exists()
+
+
+@pytest.mark.parametrize("icerik", [None, b"bu bir video degil"])
+def test_okunamayan_girdi_anlasilir_hata(tmp_path, icerik):
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "o.mp4"
+    if icerik is not None:
+        giris.write_bytes(icerik)
+    r = _calistir_hata(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24")
+    assert r.returncode != 0 and ("Video yok" in r.stderr or "okunamadı" in r.stderr), r.stderr[-500:]
+    assert not cikis.exists()
+
+
+def test_cikis_girisle_ayni_olamaz(tmp_path):
+    giris = tmp_path / "x.mp4"
+    _kaynak(giris, n=4, ses=False)
+    boyut = giris.stat().st_size
+    r = _calistir_hata(tmp_path, "--video", str(giris), "--out", str(giris), "--hedef", "4k", "--fps", "24")
+    assert r.returncode != 0 and "aynı dosya" in r.stderr
+    assert giris.stat().st_size == boyut

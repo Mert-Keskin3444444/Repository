@@ -52,13 +52,23 @@ a = p.parse_args()
 a.renk_guc, a.gren = renk_ayari(a.hedef, a.renk_guc, a.gren)
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
 out = a.out or os.path.splitext(a.video)[0] + f"_{a.hedef}{a.fps}.mp4"
+if not os.path.isfile(a.video):
+    sys.exit(f"[x] Video yok: {a.video}")
+if os.path.abspath(out) == os.path.abspath(a.video):
+    sys.exit("[x] --out girişle aynı dosya olamaz (ses girişten okunurken üzerine yazılırdı)")
+# Çıktı önce yanındaki geçici dosyaya yazılır, bütün adımlar bitince yerine konur: yarıda kalan
+# (GPU bellek hatası, disk dolu) bir kodlama son dosya adında geçerli görünen kırpık bir mp4 bırakmasın.
+out_gecici = os.path.splitext(out)[0] + ".yarim.mp4"
 t0 = time.time(); torch.set_grad_enabled(False)
 cap = cv2.VideoCapture(a.video); src_fps = cap.get(cv2.CAP_PROP_FPS)
 w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)); cap.release()
+if w <= 0 or h <= 0 or not src_fps or src_fps <= 0:  # eskiden ffmpeg "-r 0.0" ile anlaşılmaz biçimde düşüyordu
+    sys.exit(f"[x] Video okunamadı (bozuk ya da video akışı yok): {a.video}")
 _uzun, _kisa = HEDEFLER[a.hedef]
 tw, th = (_uzun, _kisa) if w >= h else (_kisa, _uzun)
 tmp = tempfile.mkdtemp(); up = os.path.join(tmp, "up.mkv")
 atexit.register(shutil.rmtree, tmp, True)  # kayıpsız 1080p ara dosya GB'larca yer tutar; hata olsa da sil
+atexit.register(lambda: os.path.exists(out_gecici) and os.remove(out_gecici))  # hata: yarım çıktı kalmasın
 # Ara dosya kayıpsız (x264 qp 0): eski mp4v ara kodlaması kaliteyi her adımda düşürüyordu
 KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p"]
 # Hedef fps kaynaktan düşükse (4K/24 için 60 fps klipler) önce kaynak çözünürlükte fps düşür:
@@ -123,7 +133,7 @@ def son_kodlama(giris_args, n_kare, vf):
            "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n_kare > 0 and src_fps:
         cmd += ["-t", f"{n_kare / src_fps:.6f}"]
-    return cmd + [out]
+    return cmd + [out_gecici]
 
 
 def _kare_sayisi(yol):
@@ -178,6 +188,8 @@ def esrgan(hedef_cmd):
             y = m(b).clamp(0, 1).float()
             y = torch.nn.functional.interpolate(y, size=(th, tw), mode="bicubic", antialias=True).clamp(0, 1)
             yq.put((y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy())
+            if kirik:  # ffmpeg kapandı: kalan kareleri boşuna büyütme
+                break
     finally:
         yq.put(None); ty.join()
         # BUG-5 FIX: çıkış kodu kontrol edilir; disk doluysa kırık çıktı sonraki adıma geçmesin
@@ -216,10 +228,11 @@ print(f"[i] Büyütme bitti ({a.yukseltici}{', tek geçiş son kodlama' if DOGRU
 if not DOGRUDAN:
     # RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar
     subprocess.run([sys.executable, _RIFE,
-                    "--video", up, "--ses", a.video, "--out", out, "--fps", str(a.fps), "--model", a.rife_model,
+                    "--video", up, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
                     "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else [])], check=True)
 if _vf:
     print(f"[✓] Renk düzeltme ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}) son kodlamada uygulandı")
+os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına
 print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)
