@@ -178,6 +178,12 @@ SFX_KEYWORDS: dict[str, str] = {
     "yumruk": "punch_hit",
     "adım": "footsteps",
     "koşma": "footsteps_running",
+    # İnsan hareketi (Mert, 7 Ara: kapalı mekânda yalnız hareket sesi, ortam sesi yok)
+    "dans": "dance_steps",
+    "dansçı": "dance_steps",
+    "trambolin": "trampoline_bounce",
+    "bale": "dance_steps",
+    "balerin": "dance_steps",
     # Urban / environment — English
     "traffic": "city_traffic",
     "car": "car_engine",
@@ -204,6 +210,13 @@ SFX_KEYWORDS: dict[str, str] = {
     "gunshot": "gunshot",
     "footsteps": "footsteps",
     "running": "footsteps_running",
+    "dance": "dance_steps",
+    "dancing": "dance_steps",
+    "dancer": "dance_steps",
+    "breakdance": "dance_steps",
+    "ballet": "dance_steps",
+    "ballerina": "dance_steps",
+    "trampoline": "trampoline_bounce",
     # Action / cinematic
     "kılıç": "sword_clash",
     "ok": "arrow_whoosh",
@@ -236,13 +249,13 @@ SFX_KEYWORDS: dict[str, str] = {
 _TURKCE_ANAHTARLAR = frozenset({
     "adım", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
     "at kişnemesi", "ateş", "ağlama", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
-    "cam", "cırcır böceği", "dalgalar", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
+    "bale", "balerin", "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
     "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "helikopter", "horoz",
     "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
     "klavye", "korna", "koşma", "kurbağa", "kurt", "kurt uluması", "kuş", "kuş sesi", "köpek",
     "köpek havlaması", "köpek sesi", "kılıç", "lazer", "macera", "metro", "miyavlama", "nehir",
     "neşeli", "ok", "orman", "para", "patlama", "patlatma", "rüzgar", "sağanak", "silah",
-    "silahlı çatışma", "siren", "tavuk", "telefon", "trafik", "tren", "uzay", "uçak", "volkan",
+    "silahlı çatışma", "siren", "tavuk", "telefon", "trafik", "trambolin", "tren", "uzay", "uçak", "volkan",
     "yangın", "yaprak", "yağmur", "yumruk", "yunus", "çocuk sesi", "şelale", "şimşek",
 })
 
@@ -515,11 +528,47 @@ _IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative 
                           r'colour space|digital space|open space|empty space|screen space|'
                           r'living space|work ?space|office space|dramatic (?:light\w*|shadow\w*|'
                           r'contrast|sky|clouds?|angle|composition|framing|pose)|dramatik (?:ışık\w*|'
-                          r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*))', re.I)
+                          r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*)|'
+                          # müzik türü olarak 'dance' hareket sesi değildir (müzik sözcüğü kalır)
+                          r'dans\w*(?=\s+müzi)|danc\w*(?=\s+(?:music|track|beat|song|tune|pop)))', re.I)
 _RUZGAR_ULUMA = re.compile(r'(?<!\w)(wind\w*)\s+howl\w*|(?<!\w)howl\w*\s+(?=wind)')
 # Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
 _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
                           re.I)
+
+
+# Türkçe olumsuz fiil çekimi (-mıyor/-miyor/-muyor/-müyor, -maz/-mez, -madı/-medi, değil). Yalnız SFX
+# eşlemesinde kullanılır: görsel prompttaki olumsuzluk kapsamı (_OLUMSUZ) değişmez.
+_FIIL_OLUMSUZ = re.compile(r'(?<!\w)(?:\w{2,}m[ıiuü]yor\w*|\w{2,}m[ae]d[ıi](?:lar|ler)?|'
+                           r'\w{2,}m[ae]m[ıi]ş\w*|değil\w*)(?!\w)', re.I)
+# -maz/-mez bilerek yok: "Yılmaz", "Sönmez", "bitmez tükenmez" ad/sıfat olarak çok yaygın
+# Durmayı olumsuzlamak sesi sürdürür: "yağmur dinmedi", "köpek susmuyor", "alkış kesilmiyor"
+_DURMA_KOKU = re.compile(r'(?:din|dur|kesil|bit|sus|azal|yatış|sön|dindi|hafifle)', re.I)
+
+
+def _fiil_olumsuz_mu(parca: str) -> bool:
+    return any(not _DURMA_KOKU.match(m.group(0)) for m in _FIIL_OLUMSUZ.finditer(parca))
+
+
+# Sıfat-fiil ("dans eden", "zıplayan", "koşan"): öncesi öznenin niteliğidir, yüklemin olumsuzluğu onu kapsamaz
+_SIFAT_FIIL = re.compile(r'(?<!\w)(?!(?:neden|beden|zaman|insan|orman|meydan|bazen|aslan|yılan|tavan|liman)(?!\w))'
+                         r'\w{2,}(?:[ae]n|y[ae]n)(?!\w)', re.I)
+
+
+def _olumsuz_fiil_kapsami_disi(parca: str) -> str:
+    """Olumsuz fiilin kapsamı dışında kalan kısım: kapsam, son sıfat-fiilden sonra başlayıp olumsuz
+    fiilde biter. "Dans eden kadın hiç gülmüyor" -> "Dans eden"; "Köpek havlamıyor" -> ""."""
+    kalan, bas = [], 0
+    for m in _FIIL_OLUMSUZ.finditer(parca):
+        if _DURMA_KOKU.match(m.group(0)):
+            continue
+        onek = parca[bas:m.start()]
+        sf = list(_SIFAT_FIIL.finditer(onek))
+        if sf:
+            kalan.append(onek[:sf[-1].end()])
+        bas = m.end()
+    kalan.append(parca[bas:])
+    return " ".join(k for k in kalan if k.strip())
 
 
 def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
@@ -531,6 +580,12 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
     for cumle in _cumleler(metin):
         if olumsuzlari_atla and _OLUMSUZ.search(cumle):
             cumle = _olumlu_kisim(cumle)
+            if not cumle:
+                continue
+        if olumsuzlari_atla and _fiil_olumsuz_mu(cumle):
+            # "Köpek havlamıyor, sadece yatıyor": olumsuz fiilli yan cümle ses istemez
+            cumle = ", ".join(_olumsuz_fiil_kapsami_disi(p) for p in _YAN_AYRAC.split(cumle) if p and p.strip())
+            cumle = re.sub(r'(?:,\s*)+', ', ', cumle).strip(" ,")
             if not cumle:
                 continue
         turkce = bool(_TURKCE_CUMLE.search(cumle))
