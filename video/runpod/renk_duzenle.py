@@ -35,9 +35,12 @@ PROFILLER = {
         "sicaklik":    0.0,
         "egri":        "0/0 0.25/0.26 0.5/0.52 0.75/0.77 1/1",
     },
+    # orta (1080p/4K varsayılanı) kalibrasyonu (7 Ara): tokluk 1.22 eğrinin kattığı doygunlukla birleşip
+    # gerçek aksiyon karesinde kırmızıyı %6.8 kırpıyordu. Doygunluğu yalnız eğri katar (eq saturation>1
+    # ayrıca en koyu tonları siyaha itiyordu).
     "orta": {
         "kontrast":    1.10,
-        "tokluk":      1.22,
+        "tokluk":      1.00,
         "keskinlik":   0.6,
         "sicaklik":    0.02,
         "egri":        "0/0 0.25/0.27 0.5/0.53 0.75/0.78 1/1",
@@ -53,7 +56,7 @@ PROFILLER = {
     # Kalibrasyon (7 Ara): S-eğrisi RGB kanallarını ayrı gerdiği için zaten doygunluk katıyor; eski
     # tokluk 1.28 + vurgularda rh=0.05 cildi ve CFG 5 sinema çıktısını kırmızı-turuncuya yakıyordu
     # (turuncu yüzeyde R 255'e kırpılıyor, koyu ten doygunluğu 0.57->0.78). Tokluk eğriyi dengeler,
-    # teal-orange açıklığı korunarak (pl=1) hafifletildi; sınırlar tests/test_renk_seedance_kalibrasyon.py.
+    # teal-orange hafifletildi; sınırlar tests/test_renk_seedance_kalibrasyon.py.
     "seedance": {
         "kontrast":    1.12,
         "tokluk":      0.95,
@@ -61,7 +64,7 @@ PROFILLER = {
         "sicaklik":    0.0,
         "egri":        "0/0 0.25/0.27 0.5/0.54 0.75/0.79 1/1",
         # Teal-orange: gölgelere mavi-yeşil, vurgulara hafif amber
-        "teal_orange": "rs=-0.02:gs=0.005:bs=0.03:rh=0.012:gh=0.004:bh=-0.012:pl=1",
+        "teal_orange": "rs=-0.02:gs=0.005:bs=0.03:rh=0.012:gh=0.004:bh=-0.012",
     },
 }
 
@@ -105,7 +108,8 @@ def renk_filtreleri(profil: dict, gren: int = 0) -> list:
         f"unsharp=5:5:{profil['keskinlik']:.2f}:5:5:0",
     ]
 
-    # Teal-orange renk gradyanı (Seedance profili): gölgelere mavi-yeşil, vurgulara amber; pl=1 açıklığı korur
+    # Teal-orange renk gradyanı (Seedance profili): gölgelere mavi-yeşil, vurgulara amber.
+    # pl=1 (açıklık koru) KULLANILMAZ: mavisi 0 olan doygun kırmızıları düz griye çeviriyor (144,22,0 -> 72,72,72)
     if profil.get("teal_orange"):
         filtreler.append(f"colorbalance={profil['teal_orange']}")
 

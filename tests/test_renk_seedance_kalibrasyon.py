@@ -1,4 +1,4 @@
-"""seedance renk profili kalibrasyonu: kırmızı kanal ve cilt doygunluğu güvenli sınırda.
+"""seedance ve orta (varsayılan) renk profili kalibrasyonu: kırmızı kanal ve cilt doygunluğu güvenli sınırda.
 
 Pod testi (6 Ara, hizli_sinema_karsilastirma.jpg): eski seedance (tokluk 1.28 + vurgularda rh=0.05),
 CFG 5 sinema çıktısında stüdyoyu tamamen kırmızı-turuncuya, cildi turuncuya yakıyordu. Bu test
@@ -83,6 +83,9 @@ def _guvenli_mi(s):
             ihlal.append(f"{ad}: kırmızı kanal kırpılıyor (R={s[ad]['maks_r']:.0f})")
         if s[ad]["fark"] > 0.05:
             ihlal.append(f"{ad}: kırmızı-turuncu doygunluk +{s[ad]['fark']:.2f} (> 0.05)")
+    for ad in ("turuncu_studyo", "kirmizi", "koyu_ten", "gok", "yesil"):
+        if s[ad]["fark"] < -0.15:
+            ihlal.append(f"{ad}: renk griye çöktü (doygunluk {s[ad]['fark']:+.2f})")
     for ad, sinir in (("acik_ten", 0.06), ("koyu_ten", 0.08)):
         if s[ad]["fark"] > sinir:
             ihlal.append(f"{ad}: cilt doygunluğu +{s[ad]['fark']:.2f} (> {sinir})")
@@ -95,9 +98,17 @@ def _guvenli_mi(s):
     return ihlal
 
 
-def test_seedance_kirmizi_ve_cilt_guvenli_sinirda(renk, tmp_path):
-    s = _olc(renk, renk.PROFILLER["seedance"], tmp_path)
+@pytest.mark.parametrize("ad", ["seedance", "orta"])  # orta: 1080p/4K varsayılanı
+def test_kirmizi_ve_cilt_guvenli_sinirda(renk, tmp_path, ad):
+    s = _olc(renk, renk.PROFILLER[ad], tmp_path)
     assert _guvenli_mi(s) == []
+
+
+def test_eski_orta_sinirlari_asiyordu(renk, tmp_path):
+    """Kalibrasyon öncesi orta (tokluk 1.22) kırmızı/koyu ten sınırlarını aşıyordu."""
+    eski = dict(renk.PROFILLER["orta"], tokluk=1.22)
+    ihlal = " | ".join(_guvenli_mi(_olc(renk, eski, tmp_path)))
+    assert "turuncu_studyo" in ihlal and "koyu_ten" in ihlal, ihlal
 
 
 def test_eski_seedance_sinirlari_asiyordu(renk, tmp_path):
@@ -117,8 +128,33 @@ def test_seedance_karakteri_korunur(renk, tmp_path):
     assert s["golge"]["rgb"][2] - s["golge"]["rgb"][0] > orta["golge"]["rgb"][2] - orta["golge"]["rgb"][0]
 
 
-def test_colorbalance_aciklik_korunur(renk):
-    """pl=1: teal-orange kayması parlaklığı değiştirmesin (ffmpeg >= 4.3; pod 4.4)."""
-    assert "pl=1" in renk.PROFILLER["seedance"]["teal_orange"]
+def _gri_coken_oran(renk, profil, tmp_path):
+    """Doygun kırmızı rampası (R 100-255, G 0-60, B 0-20; gerçek aksiyon karesindeki ıslak zemin):
+    çıkışta griye çöken (maks-min < 15) piksel oranı."""
+    r, g = np.meshgrid(np.linspace(100, 255, 156), np.linspace(0, 60, 61))
+    img = np.stack([r, g, (g / 3).round()], -1).astype(np.uint8)
+    giris, cikis = tmp_path / "k.png", tmp_path / "ko.png"
+    Image.fromarray(img).save(giris)
+    vf = ",".join(renk.renk_filtreleri(profil) + ["format=rgb24"])
+    subprocess.run([_ffmpeg(), "-v", "error", "-y", "-i", str(giris), "-vf", vf, str(cikis)], check=True)
+    o = np.asarray(Image.open(cikis).convert("RGB")).astype(int)
+    return float(((o.max(2) - o.min(2)) < 15).mean())
+
+
+@pytest.mark.parametrize("ad", ["hafif", "orta", "güçlü", "seedance"])
+def test_doygun_kirmizi_griye_cokmez(renk, tmp_path, ad):
+    assert _gri_coken_oran(renk, renk.PROFILLER[ad], tmp_path) == 0.0
+
+
+def test_colorbalance_pl_kullanilmaz(renk, tmp_path):
+    """colorbalance pl=1 (açıklık koru) mavisi ~0 olan doygun kırmızıyı düz griye çeviriyordu (gerçek
+    aksiyon karesinde piksellerin %7.6'sı, 144,22,0 -> 72,72,72): hiçbir profilde olmamalı; ölçüt yakalamalı."""
+    for ad, p in renk.PROFILLER.items():
+        assert not any("pl=1" in f for f in renk.renk_filtreleri(p, gren=4)), ad
+    pl = dict(renk.PROFILLER["seedance"], teal_orange=renk.PROFILLER["seedance"]["teal_orange"] + ":pl=1")
+    assert _gri_coken_oran(renk, pl, tmp_path) > 0.02
+
+
+def test_gren_zincirin_sonunda(renk):
     zincir = renk.renk_filtreleri(renk.PROFILLER["seedance"], gren=4)
     assert zincir[-1].startswith("noise=") and any(f.startswith("colorbalance=") for f in zincir)
