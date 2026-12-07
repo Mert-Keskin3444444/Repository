@@ -478,6 +478,14 @@ _YUMUSAMA_WALKING = re.compile(r"\b(walk(?:ing|s|ed)?|strolling|strolls|ambling)
 _YUMUSAMA_JUMPING = re.compile(r"\b(step(?:ping|s|ped)?|hopping|hops)\b", re.I)
 
 
+# Fiil kökü + her çekim eki (koşarken, koşuyordu, koşmaya, koşup, atlayarak, zıplıyorlardı ...).
+# Eski kalıplar yalnız 5 eki tanıyordu: "tilki karda koşarken" -> 'walking' korunmuyordu (H1 denetimi, 7 Ara).
+# koşul/koşum (koşul, koşum takımı) ve atlar/atlas/atlı (atlar = "horses") hariç.
+_KOS = r"(?<!\w)koş(?!ul|um)\w*"
+_ATLA = r"(?<!\w)atl(?:a(?!r(?!ken)|s)|ıy)\w*"
+_ZIPLA = r"(?<!\w)zıpl[aı]\w*"
+
+
 def _hareket_fiili_koru(tr_kucuk: str, en_prompt: str) -> str:
     """ERR-FOX-03: Türkçe hareket fiillerinin İngilizce çeviride yumuşamamasını engelle.
     - koş- → running (walking/strolling → running)
@@ -488,22 +496,22 @@ def _hareket_fiili_koru(tr_kucuk: str, en_prompt: str) -> str:
     - hızlan- → accelerating
     """
     # Önce koşma var mı kontrol et: walking/strolling kalıplarını running ile değiştir
-    kosma_re = re.compile(r"(?<!\w)koş(?:an|uyor|tu|arak|ar)(?!\w)", re.I)
+    kosma_re = re.compile(_KOS, re.I)
     if kosma_re.search(tr_kucuk):
         en_prompt = _YUMUSAMA_WALKING.sub("running", en_prompt)
 
     # Atlama var mı: jumping/hopping → leaping
-    atl_re = re.compile(r"(?<!\w)atl(?:ıyor|ayan|adı|ar)(?!\w)", re.I)
+    atl_re = re.compile(_ATLA, re.I)
     if atl_re.search(tr_kucuk):
         en_prompt = re.sub(r"\b(jump(?:ing|s|ed)?|hop(?:ping|s|ped)?)\b", "leaping", en_prompt, flags=re.I)
 
     # Zıplama var mı: jumping/hopping → bounding
-    zipl_re = re.compile(r"(?<!\w)zıpl(?:ıyor|ayan|adı|ar)(?!\w)", re.I)
+    zipl_re = re.compile(_ZIPLA, re.I)
     if zipl_re.search(tr_kucuk):
         en_prompt = re.sub(r"\b(jump(?:ing|s|ed)?|hop(?:ping|s|ped)?|bouncing)\b", "bounding", en_prompt, flags=re.I)
 
     # Yavaşça koşma → slow-motion running gait (koşma düzeltmesinden sonra "running" varsa güncelle)
-    yavasca_re = re.compile(r"(?<!\w)yavaşça\s+koş(?:uyor|an|arak)(?!\w)", re.I)
+    yavasca_re = re.compile(r"(?<!\w)yavaş(?:ça)?\s+" + _KOS[len("(?<!\\w)"):], re.I)
     if yavasca_re.search(tr_kucuk):
         # "slowly running" veya sadece "running" → "moving in slow-motion running gait"
         en_prompt = re.sub(r"\bslowly\s+running\b", "moving in slow-motion running gait", en_prompt, flags=re.I)

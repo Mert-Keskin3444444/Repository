@@ -118,3 +118,30 @@ def test_retry_sayisi_vision_denemesinden(sm):
     job = {"vision_qc": {"deneme": 3}}
     assert max(0, int((job.get("vision_qc") or {}).get("deneme") or 1) - 1) == 2
     assert 'job["_retry_count"] = max(0, int((job.get("vision_qc") or {}).get("deneme") or 1) - 1)' in s
+
+
+# ─── 4) Hareket fiili koruma: tüm çekim ekleri (eskiden 5 ek) ───────────────────────────
+@pytest.fixture
+def pg(monkeypatch):
+    monkeypatch.syspath_prepend(str(KOK / "video"))
+    sys.modules.pop("prompt_gelistir", None)
+    import prompt_gelistir
+    return prompt_gelistir
+
+
+@pytest.mark.parametrize("tr,beklenen", [
+    ("tilki karda koşarken", "running"),
+    ("köpek koşuyordu", "running"),
+    ("kedi koşmaya başladı", "running"),
+    ("atlar koşuyor", "running"),
+    ("çocuk atlayarak geçti", "leaping"),
+    ("çocuk atlarken düştü", "leaping"),
+    ("kız zıplıyorlardı", "bounding"),
+])
+def test_hareket_fiili_cekimleri(pg, tr, beklenen):
+    assert beklenen in pg._hareket_fiili_koru(tr, "a fox walking, jumping")
+
+
+@pytest.mark.parametrize("tr", ["iş koşulu", "koşum takımı", "atlas önünde", "atlı süvari"])
+def test_hareket_fiili_benzer_sozcukler_dokunulmaz(pg, tr):
+    assert pg._hareket_fiili_koru(tr, "a fox walking, jumping") == "a fox walking, jumping"
