@@ -457,69 +457,66 @@ def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
 
 
 # ERR-FOX-03: Türkçe hareket fiillerinin İngilizce çeviride yumuşamamasını engelle.
-# Sıralama önemli: daha spesifik kalıplar (yavaşça koş-) önce gelmeli.
-_HAREKET_KORUMA = [
-    # yavaşça koşuyor/koşan/koşarak → slow-motion running gait
-    (re.compile(r"(?<!\w)yavaşça\s+koş(?:uyor|an|arak)(?!\w)", re.I), "moving in slow-motion running gait"),
-    # koş- fiili → running
-    (re.compile(r"(?<!\w)koş(?:uyor|an|tu|arak|ar)(?!\w)", re.I), "running"),
-    # atl- fiili → leaping
-    (re.compile(r"(?<!\w)atl(?:ıyor|ayan|adı|ar)(?!\w)", re.I), "leaping"),
-    # zıpl- fiili → bounding
-    (re.compile(r"(?<!\w)zıpl(?:ıyor|ayan|adı|ar)(?!\w)", re.I), "bounding"),
-    # dön- fiili → spinning
-    (re.compile(r"(?<!\w)dön(?:üyor|en|dü|er)(?!\w)", re.I), "spinning"),
-    # hızlan- fiili → accelerating
-    (re.compile(r"(?<!\w)hızlan(?:ıyor|an|dı)(?!\w)", re.I), "accelerating"),
-]
+# Türkçe kökler çekimli ve çoğul biçimleriyle (koşuyorlar, zıplayarak...) tanınır. İngilizce değişim
+# biçimi korur (walks->runs, walking->running, walked->ran): "The person walks" -> "The person runs",
+# "The person running forward" gibi bozuk cümle olmaz.
+_TR_KOS = re.compile(r"(?<!\w)koş(?:uyor(?:lar)?|an(?:lar)?|tu(?:lar)?|arak|ar(?:lar)?|mak|maya)(?!\w)", re.I)
+_TR_YAVAS_KOS = re.compile(r"(?<!\w)yavaş(?:ça)?\s+koş(?:uyor(?:lar)?|an(?:lar)?|arak|ar(?:lar)?)(?!\w)", re.I)
+_TR_YURU = re.compile(r"(?<!\w)yürü(?:yor(?:lar)?|yen(?:ler)?|dü|yerek|r(?:ler)?|mek|meye)(?!\w)", re.I)
+# "atlar" bilerek yok: Türkçede çoğunlukla "at"ın çoğulu (atlar koşuyor = horses running)
+_TR_ATL = re.compile(r"(?<!\w)atl(?:ıyor(?:lar)?|ayan(?:lar)?|adı(?:lar)?|ayarak|amak|amaya)(?!\w)", re.I)
+_TR_ZIPL = re.compile(r"(?<!\w)zıpl(?:ıyor(?:lar)?|ayan(?:lar)?|adı(?:lar)?|ayarak|ar(?:lar)?|amak|amaya)(?!\w)", re.I)
+_TR_DON = re.compile(r"(?<!\w)dön(?:üyor(?:lar)?|en(?:ler)?|dü(?:ler)?|erek)(?!\w)", re.I)
+# "geri dönen asker", "eve dönüyor": dönmek burada geri gelmek, kendi ekseninde dönmek değil
+_TR_DON_GERI = re.compile(r"(?<!\w)(?:geri|eve|evine|yuvaya|yuvasına|başa)\s+dön", re.I)
+_TR_HIZLAN = re.compile(r"(?<!\w)hızlan(?:ıyor(?:lar)?|an(?:lar)?|dı(?:lar)?|arak)(?!\w)", re.I)
 
-# İngilizce yumuşama kalıpları: Türkçe'de koşma/atlama varken bu çeviri hatası demektir
-_YUMUSAMA_WALKING = re.compile(r"\b(walk(?:ing|s|ed)?|strolling|strolls|ambling)\b", re.I)
-_YUMUSAMA_JUMPING = re.compile(r"\b(step(?:ping|s|ped)?|hopping|hops)\b", re.I)
+_EN_YURUME = {"walk": "run", "walks": "runs", "walking": "running", "walked": "ran",
+              "stroll": "run", "strolls": "runs", "strolling": "running", "strolled": "ran",
+              "amble": "run", "ambles": "runs", "ambling": "running", "ambled": "ran"}
+_EN_ZIPLAMA_YUMUSAK = {"step": "jump", "steps": "jumps", "stepping": "jumping", "stepped": "jumped",
+                       "hop": "jump", "hops": "jumps", "hopping": "jumping", "hopped": "jumped"}
+_EN_ATLAMA = {"jump": "leap", "jumps": "leaps", "jumping": "leaping", "jumped": "leaped",
+              "hop": "leap", "hops": "leaps", "hopping": "leaping", "hopped": "leaped"}
+_EN_DONME = {"turn": "spin", "turns": "spins", "turning": "spinning", "turned": "spun"}
+
+
+def _fiil_degistir(metin, harita):
+    """İngilizce fiilleri biçimini koruyarak değiştirir; büyük harfle başlayan sözcük büyük kalır."""
+    desen = re.compile(r"\b(" + "|".join(sorted(harita, key=len, reverse=True)) + r")\b", re.I)
+
+    def degis(m):
+        yeni = harita[m.group(1).lower()]
+        return yeni[:1].upper() + yeni[1:] if m.group(1)[:1].isupper() else yeni
+    return desen.sub(degis, metin)
 
 
 def _hareket_fiili_koru(tr_kucuk: str, en_prompt: str) -> str:
     """ERR-FOX-03: Türkçe hareket fiillerinin İngilizce çeviride yumuşamamasını engelle.
-    - koş- → running (walking/strolling → running)
+    - koş- → run/running (walk/stroll yumuşaması düzeltilir); aynı cümlede yürü- da varsa (köpek koşuyor,
+      adam yürüyor) yürüme dokunulmaz, yoksa yürüyen özne de koşturulur (uydurma)
     - yavaşça koş- → slow-motion running gait
-    - atl- → leaping
-    - zıpl- → bounding
-    - dön- → spinning
-    - hızlan- → accelerating
+    - atl- → leap/leaping (jump/hop)
+    - zıpl- → yalnız yumuşama (step/hop) jump'a döner; doğru çeviri "jump" korunur (trambolin şablonu)
+    - dön- → spin/spinning (geri/eve dönmek hariç)
+    - hızlan- → accelerating into a sprint
     """
-    # Önce koşma var mı kontrol et: walking/strolling kalıplarını running ile değiştir
-    kosma_re = re.compile(r"(?<!\w)koş(?:an|uyor|tu|arak|ar)(?!\w)", re.I)
-    if kosma_re.search(tr_kucuk):
-        en_prompt = _YUMUSAMA_WALKING.sub("running", en_prompt)
-
-    # Atlama var mı: jumping/hopping → leaping
-    atl_re = re.compile(r"(?<!\w)atl(?:ıyor|ayan|adı|ar)(?!\w)", re.I)
-    if atl_re.search(tr_kucuk):
-        en_prompt = re.sub(r"\b(jump(?:ing|s|ed)?|hop(?:ping|s|ped)?)\b", "leaping", en_prompt, flags=re.I)
-
-    # Zıplama var mı: jumping/hopping → bounding
-    zipl_re = re.compile(r"(?<!\w)zıpl(?:ıyor|ayan|adı|ar)(?!\w)", re.I)
-    if zipl_re.search(tr_kucuk):
-        en_prompt = re.sub(r"\b(jump(?:ing|s|ed)?|hop(?:ping|s|ped)?|bouncing)\b", "bounding", en_prompt, flags=re.I)
-
-    # Yavaşça koşma → slow-motion running gait (koşma düzeltmesinden sonra "running" varsa güncelle)
-    yavasca_re = re.compile(r"(?<!\w)yavaşça\s+koş(?:uyor|an|arak)(?!\w)", re.I)
-    if yavasca_re.search(tr_kucuk):
-        # "slowly running" veya sadece "running" → "moving in slow-motion running gait"
-        en_prompt = re.sub(r"\bslowly\s+running\b", "moving in slow-motion running gait", en_prompt, flags=re.I)
-        en_prompt = re.sub(r"\brunning\b", "moving in slow-motion running gait", en_prompt, count=1, flags=re.I)
-
-    # Dönme fiili var mı: turning → spinning
-    don_re = re.compile(r"(?<!\w)dön(?:üyor|en|dü|er)(?!\w)", re.I)
-    if don_re.search(tr_kucuk):
-        en_prompt = re.sub(r"\b(turning|turns|turned)\b", "spinning", en_prompt, flags=re.I)
-
-    # Hızlanma fiili var mı: speeding up → accelerating
-    hizlan_re = re.compile(r"(?<!\w)hızlan(?:ıyor|an|dı)(?!\w)", re.I)
-    if hizlan_re.search(tr_kucuk):
-        en_prompt = re.sub(r"\b(speed(?:ing)?\s+up|picks?\s+up\s+speed|moving\s+faster)\b",
+    if _TR_KOS.search(tr_kucuk) and not _TR_YURU.search(tr_kucuk):
+        en_prompt = _fiil_degistir(en_prompt, _EN_YURUME)
+    if _TR_YAVAS_KOS.search(tr_kucuk) and "slow-motion" not in en_prompt.lower():
+        en_prompt, n = re.subn(r"\b(?:slowly\s+)?running\b", "moving in a slow-motion running gait",
+                               en_prompt, count=1, flags=re.I)
+        if not n:
+            en_prompt = re.sub(r"\bruns\b", "moves in a slow-motion running gait", en_prompt, count=1, flags=re.I)
+    if _TR_ATL.search(tr_kucuk):
+        en_prompt = _fiil_degistir(en_prompt, _EN_ATLAMA)
+    if _TR_ZIPL.search(tr_kucuk):
+        en_prompt = _fiil_degistir(en_prompt, _EN_ZIPLAMA_YUMUSAK)
+    if _TR_DON.search(tr_kucuk) and not _TR_DON_GERI.search(tr_kucuk):
+        en_prompt = _fiil_degistir(en_prompt, _EN_DONME)
+    if _TR_HIZLAN.search(tr_kucuk):
+        en_prompt = re.sub(r"\b(speed(?:ing|s)?\s+up|picks?\s+up\s+speed|moving\s+faster)\b",
                            "accelerating into a sprint", en_prompt, flags=re.I)
-
     return en_prompt
 
 
