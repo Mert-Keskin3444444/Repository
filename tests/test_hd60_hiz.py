@@ -5,6 +5,7 @@ Canlı ölçüm: tilki_4k 485 sn, dans_4k ~255 sn. Kök neden ESRGAN değil x264
 Bu testler hd60.py'yi GPU'suz (sahte .cuda + sahte ESRGAN) gerçek ffmpeg ile uçtan uca çalıştırır.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -153,3 +154,31 @@ def test_cikis_girisle_ayni_olamaz(tmp_path):
     r = _calistir_hata(tmp_path, "--video", str(giris), "--out", str(giris), "--hedef", "4k", "--fps", "24")
     assert r.returncode != 0 and "aynı dosya" in r.stderr
     assert giris.stat().st_size == boyut
+
+
+# ── 4K'da fps yükseltme (16->24): RIFE büyütmeden ÖNCE kaynak çözünürlükte, sonra tek son kodlama ──
+_RIFE_REPO = next((p for p in (os.environ.get("RIFE_REPO"), "/tmp/rife_test/Practical-RIFE",
+                               "/workspace/apps/Practical-RIFE")
+                   if p and Path(p, "train_log", "flownet.pkl").exists()), None)
+
+
+def test_4k_fps_yukseltme_buyutmeden_once_kaynakta():
+    h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
+    assert '(a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)' in h
+
+
+@pytest.mark.skipif(_RIFE_REPO is None, reason="RIFE modeli yok (tests/rife_60fps.sh indirir)")
+def test_4k_16fps_kaynak_tek_gecis_24fps(tmp_path):
+    giris, cikis = tmp_path / "x16.mp4", tmp_path / "x_4k24.mp4"
+    _kaynak(giris, fps=16, n=8)
+    r = subprocess.run([sys.executable, "-c", _SAHTE, "--video", str(giris), "--out", str(cikis),
+                        "--hedef", "4k", "--fps", "24"], capture_output=True, text=True, cwd=tmp_path,
+                       timeout=600, env={**os.environ, "RIFE_REPO": _RIFE_REPO})
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    assert "tek geçiş son kodlama" in r.stdout          # 4K RIFE geçişi ve kayıpsız 4K ara dosya yok
+    p = _probe(cikis)
+    v = next(s for s in p["streams"] if s["codec_type"] == "video")
+    assert (v["width"], v["height"], v["r_frame_rate"]) == (3840, 2160, "24/1")
+    assert int(v["nb_read_frames"]) == 12                # 8 kare 16 fps = 0.5 sn -> 24 fps'te 12 kare
+    assert any(s["codec_type"] == "audio" for s in p["streams"])
+    assert abs(float(p["format"]["duration"]) - 0.5) < 0.06

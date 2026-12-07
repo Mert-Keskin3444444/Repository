@@ -74,10 +74,14 @@ KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "
 # Hedef fps kaynaktan düşükse (4K/24 için 60 fps klipler) önce kaynak çözünürlükte fps düşür:
 # aksi halde atılacak her kare de büyütülüyor (60->24'te iş 2.5 kat). Kare atan ffmpeg fps filtresi
 # yerine RIFE: 60/24 = 2.5 olduğu için en yakın kareyi seçmek 2-3-2-3 aralıklı takılma (judder) verir,
-# RIFE her 24 fps karesini tam zamanında üretir. Kayıpsız (crf 0); son adımdaki RIFE 24->24 kopyalar.
+# RIFE her 24 fps karesini tam zamanında üretir. Kayıpsız (crf 0).
+# 4K'da hedef fps kaynaktan YÜKSEKSE de (ör. 16->24) RIFE büyütmeden önce kaynak çözünürlükte yapılır:
+# 4K'da RIFE akışı zaten 0.5 ölçekte (~1920x1080) hesaplıyor, kaynakta 720p tam ölçek benzer ayrıntı verir;
+# kazanç kayıpsız 4K ara dosyanın ve 4K RIFE geçişinin kalkması, kareler tek son kodlamaya gider.
+# 1080p/60 değişmedi: orada RIFE büyütülmüş 1080p karede (tam ölçek akış) daha ayrıntılı ara kare üretir.
 kaynak = a.video
 _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
-if src_fps and a.fps < src_fps - 0.5:
+if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
     kaynak = os.path.join(tmp, "fps.mp4")
     subprocess.run([sys.executable, _RIFE, "--video", a.video, "--out", kaynak, "--fps", str(a.fps),
                     "--model", a.rife_model, "--crf", "0", "--preset", "ultrafast"], check=True)
