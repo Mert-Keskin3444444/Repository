@@ -60,7 +60,7 @@ def test_sabit_7_adim_720pde_yanlis(gen):
     assert gen.uzman_gecis_adimi(ts, 0.875, 1000) == 9
     assert None in _wan_dongusu(ts, 0.875, 7)
     # 480p (shift 3, 20 adım): eski sabit tam buna göre ayarlanmıştı
-    assert gen.uzman_gecis_adimi(_zaman_adimlari(3.0, 20), 0.875, 1000) == 6  # t[6]=874 < sınır 875
+    assert gen.uzman_gecis_adimi(_zaman_adimlari(3.0, 20), 0.875, 1000) == 7  # t[6]=875 >= sınır 875; 7 adım t1
 
 
 def test_boundary_yoksa_hep_t1(gen):
