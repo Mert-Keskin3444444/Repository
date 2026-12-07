@@ -145,3 +145,9 @@ def test_hareket_fiili_cekimleri(pg, tr, beklenen):
 @pytest.mark.parametrize("tr", ["iş koşulu", "koşum takımı", "atlas önünde", "atlı süvari"])
 def test_hareket_fiili_benzer_sozcukler_dokunulmaz(pg, tr):
     assert pg._hareket_fiili_koru(tr, "a fox walking, jumping") == "a fox walking, jumping"
+
+
+def test_timing_load_sn_yaziliyor():
+    s = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
+    assert 'job["_t_load"] = round(_t0_diffusion - t0, 1)' in s
+    assert s.index('job["_t_load"]') < s.index('job["timing"] = {')

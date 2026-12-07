@@ -456,23 +456,6 @@ def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
     return ""
 
 
-# ERR-FOX-03: Türkçe hareket fiillerinin İngilizce çeviride yumuşamamasını engelle.
-# Sıralama önemli: daha spesifik kalıplar (yavaşça koş-) önce gelmeli.
-_HAREKET_KORUMA = [
-    # yavaşça koşuyor/koşan/koşarak → slow-motion running gait
-    (re.compile(r"(?<!\w)yavaşça\s+koş(?:uyor|an|arak)(?!\w)", re.I), "moving in slow-motion running gait"),
-    # koş- fiili → running
-    (re.compile(r"(?<!\w)koş(?:uyor|an|tu|arak|ar)(?!\w)", re.I), "running"),
-    # atl- fiili → leaping
-    (re.compile(r"(?<!\w)atl(?:ıyor|ayan|adı|ar)(?!\w)", re.I), "leaping"),
-    # zıpl- fiili → bounding
-    (re.compile(r"(?<!\w)zıpl(?:ıyor|ayan|adı|ar)(?!\w)", re.I), "bounding"),
-    # dön- fiili → spinning
-    (re.compile(r"(?<!\w)dön(?:üyor|en|dü|er)(?!\w)", re.I), "spinning"),
-    # hızlan- fiili → accelerating
-    (re.compile(r"(?<!\w)hızlan(?:ıyor|an|dı)(?!\w)", re.I), "accelerating"),
-]
-
 # İngilizce yumuşama kalıpları: Türkçe'de koşma/atlama varken bu çeviri hatası demektir
 _YUMUSAMA_WALKING = re.compile(r"\b(walk(?:ing|s|ed)?|strolling|strolls|ambling)\b", re.I)
 _YUMUSAMA_JUMPING = re.compile(r"\b(step(?:ping|s|ped)?|hopping|hops)\b", re.I)
