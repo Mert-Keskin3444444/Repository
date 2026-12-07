@@ -235,7 +235,12 @@ def _load_i2v_model():
     # ERR-FOX-05: A40 (48 GB) veya büyük VRAM'de cpu_offload yerine GPU'da tam kal.
     # hizlandir.yerlestir("auto"): >= 40 GB ise "gpu" (pipe.to("cuda")), aksi halde "offload".
     import hizlandir as _hizlandir_i2v
-    _hizlandir_i2v.yerlestir(pipe, "auto")
+    _yerlesim_i2v = _hizlandir_i2v.yerlestir(pipe, "auto")
+    # T2V yolu ile aynı: SageAttention 2 + torch.compile (I2V'de eksikti). Offload'da derleme yok:
+    # enable_model_cpu_offload kancaları her adımda ağırlık taşır, derlenmiş blokları yeniden izletir.
+    _hizlandir_i2v.sage_ac(pipe)
+    if _yerlesim_i2v == "gpu":
+        _hizlandir_i2v.derle(pipe)
     try:
         pipe.vae.enable_tiling()
         pipe.vae.enable_slicing()
