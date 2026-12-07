@@ -97,3 +97,11 @@ def test_gelistir_ascii_turkcede_tur_algilanir():
     """Onarım kurallardan önce: tür/fizik kuralları Türkçe harfli anahtarlarla eşleşir."""
     assert pg.gelistir("kutup tilkisi karda kosarken")["tur"] == "hayvan"
     assert pg.gelistir("kopek sahilde yuzuyor")["tur"] == "evcil"
+
+
+def test_ingilizce_an_tanimligi_tek_seferlik_ses_sayilmaz():
+    """'an energetic dog' İngilizce tanımlığı Türkçe 'an' (anlık) sanılıp mod='an' vermemeli."""
+    from mert_engine.prompt.parser import parse
+    assert parse("an energetic dog barks in the park").sfx_events[0]["mod"] == "ortam"
+    assert parse("köpek o an havladı").sfx_events[0]["mod"] == "an"
+    assert parse("a dog barks once in the park").sfx_events[0]["mod"] == "an"

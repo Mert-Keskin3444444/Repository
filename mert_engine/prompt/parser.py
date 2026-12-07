@@ -721,7 +721,8 @@ def _ses_kurallari(pp: "ParsedPrompt", metin: str) -> "ParsedPrompt":
     return pp
 
 
-_AN_ISARET = re.compile(r'(?<!\w)(?:anında|anda|an\b|sırasında|ile birlikte|indiği|çaktığı|düştüğü|'
+# 'an' yalnız 'o/bu/şu an' olarak: tek başına İngilizce tanımlığıyla ('an energetic') çakışıyordu
+_AN_ISARET = re.compile(r'(?<!\w)(?:anında|anda|(?:o|bu|şu)\s+an\b|sırasında|ile birlikte|indiği|çaktığı|düştüğü|'
                         r'patladığı|vurduğu|tek bir|bir kez|at the moment|when|as soon as|single|once)', re.I)
 _HAFIF = re.compile(r'(?<!\w)(?:kısık|hafif|uzak\w*|alçak|yumuşak|soft|faint|distant|quiet|subtle|gentle)', re.I)
 # Tek seferlik sesin görselde hangi olayla eşleşeceği (sahne metninde aranır)
