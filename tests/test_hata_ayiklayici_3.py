@@ -134,52 +134,37 @@ class TestBug2MixAudio(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# BUG-3: server.py lipsync — PIPE None iken gereksiz load_model
+# BUG-3: lipsync — PIPE None iken gereksiz load_model / offload (canlı: server_main.py;
+# eski server.py tek kod tabanı adım 1'de silindi)
 # ---------------------------------------------------------------------------
 class TestBug3LipsyncPipe(unittest.TestCase):
 
-    def _get_lipsync_blocks(self):
-        src = open(
-            os.path.join(ROOT, "video", "runpod", "server.py"), encoding="utf-8"
-        ).read()
-        # Her iki lipsync bloğunu bul
-        pattern = re.compile(
-            r"# VRAM FIX:.*?async with _GPU_LOCK:.*?(?=\n    (?:if r|for p))",
-            re.DOTALL,
-        )
-        return pattern.findall(src)
+    def _src(self):
+        return open(os.path.join(ROOT, "video", "runpod", "server_main.py"), encoding="utf-8").read()
 
-    def test_no_load_model_in_lipsync_blocks(self):
-        """lipsync bloklarında PIPE None iken load_model çağrılmamalı."""
-        blocks = self._get_lipsync_blocks()
-        self.assertEqual(len(blocks), 2, "İki lipsync bloğu bekleniyor")
-        for i, block in enumerate(blocks):
-            self.assertNotIn(
-                "await _in_thread(load_model)",
-                block,
-                f"BUG-3: Blok {i+1} hâlâ gereksiz load_model çağırıyor",
-            )
+    def _lipsync_blogu(self):
+        src = self._src()
+        m = re.search(r"# VRAM FIX: LatentSync.*?\n    if r is not None", src, re.DOTALL)
+        self.assertIsNotNone(m, "server_main lipsync bloğu bulunamadı")
+        return m.group(0)
 
-    def test_pipe_was_loaded_includes_reload_failed(self):
-        """pipe_was_loaded _PIPE_RELOAD_FAILED durumunu hesaba katmalı."""
-        src = open(
-            os.path.join(ROOT, "video", "runpod", "server.py"), encoding="utf-8"
-        ).read()
-        fix_pattern = "pipe_was_loaded = PIPE is not None or _PIPE_RELOAD_FAILED"
-        count = src.count(fix_pattern)
-        self.assertEqual(count, 2, f"BUG-3: Düzeltme 2 yerde bulunmalı, {count} yerde bulundu")
+    def test_load_model_yalniz_reload_hatasinda(self):
+        """lipsync bloğunda load_model yalnız önceki reload başarısızsa ve yükleme sürmüyorsa çağrılmalı."""
+        blok = self._lipsync_blogu()
+        self.assertEqual(blok.count("model_loader.load_model_tracked"), 1)
+        self.assertIn("if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:", blok)
 
     def test_lipsync_offload_only_when_pipe_loaded(self):
-        """_wan_lipsync_offload_worker yalnızca PIPE is not None iken çağrılmalı."""
-        src = open(
-            os.path.join(ROOT, "video", "runpod", "server.py"), encoding="utf-8"
-        ).read()
-        # Düzeltilmiş: `if PIPE is not None:` ardından offload
-        self.assertIn(
-            "if PIPE is not None:\n            await _in_thread(_wan_lipsync_offload_worker)",
-            src,
-            "BUG-3: Offload koşulu 'if PIPE is not None:' olmalı",
-        )
+        """_wan_lipsync_offload_worker yalnızca PIPE yüklüyken çağrılmalı, reload da aynı bayrağa bağlı."""
+        blok = self._lipsync_blogu()
+        self.assertIn("pipe_was_loaded = state.PIPE is not None\n"
+                      "            if pipe_was_loaded:\n"
+                      "                await workers._in_thread(workers._wan_lipsync_offload_worker)", blok)
+        self.assertIn("if pipe_was_loaded:\n                    await workers._in_thread(workers._wan_lipsync_reload_worker)",
+                      blok)
+
+    def test_eski_server_py_yok(self):
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "video", "runpod", "server.py")))
 
 
 # ---------------------------------------------------------------------------

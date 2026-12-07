@@ -128,7 +128,7 @@ fi
 
 # Tum modulleri GitHub'dan cek (modüler split: app.py giriş noktası)
 echo "[sunucu] Modüller indiriliyor..."
-for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py server.py konu_genislet.py; do
+for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py konu_genislet.py; do
     echo "  -> $MODULE"
     curl -fsSL "$BASE_URL/$MODULE" -o "$DEST/$MODULE"
 done
