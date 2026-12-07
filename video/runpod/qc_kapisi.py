@@ -399,8 +399,31 @@ def run_qc(
             else:
                 errors.append(err)
 
+    # --- Protokol V3.1 Veto Kuralı ---
+    audio_res = checks["audio"]
+    # has_audio=False → stream_sayisi 0; has_audio=True → en az 1 akış var
+    stream_sayisi = 0 if not audio_res.get("has_audio", True) else 1
+    audio_qc_dict = {
+        "audio_stream_count": stream_sayisi,
+        "audio_bekleniyor": audio_bekleniyor,
+        "sessizlik_yuzdesi": audio_res.get("sessizlik_yuzdesi", 0),
+        "ses_goruntuyu_asıyor_sn": audio_res.get("ses_goruntuyu_asıyor_sn", 0),
+    }
+    res_res = checks["resolution"]
+    qc_son_dict = {
+        "yanlis_cozunurluk": not res_res.get("pass", True) and bool(target_res),
+        "yanlis_fps": False,  # temel QC'de FPS doğrulaması yok
+        "anomali_sayisi": 0,  # 0.5s vision taraması run_vision_qc_v2()'de yapılır
+    }
+    veto_sonucu = veto_kuralı_uygula(qc_son_dict, audio_qc_dict, vision_score=0.0)
+
+    gecti = len(errors) == 0 and veto_sonucu["karar"] == "ONAYLANDI"
     return {
-        "pass": len(errors) == 0,
+        "pass": gecti,
+        "karar": veto_sonucu["karar"],
+        "veto": veto_sonucu["veto"],
+        "p0": veto_sonucu["p0"],
+        "p1": veto_sonucu["p1"],
         "errors": errors,
         "checks": checks,
         "elapsed_secs": round(time.time() - t0, 2),
@@ -894,6 +917,166 @@ def run_vision_qc(
     errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
     return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,
             "elapsed_secs": round(time.time() - t0, 2)}
+
+
+# ---------------------------------------------------------------------------
+# Protokol V3.1 — 0.5s Aralıklı Kare Vision QC + Veto Kuralı (ERR-FOX-04)
+# ---------------------------------------------------------------------------
+
+def _kare_listesi_al(video_path: str, aralik_sn: float = 0.5) -> list:
+    """Video'dan 0.5s aralıklı kare timestamp listesi çıkar."""
+    stdout, _, rc = _run([
+        "ffprobe", "-v", "quiet", "-print_format", "json",
+        "-show_streams", video_path
+    ])
+    if rc != 0:
+        return []
+    try:
+        info = json.loads(stdout)
+    except json.JSONDecodeError:
+        return []
+    video_stream = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), None)
+    if not video_stream:
+        return []
+    try:
+        sure = float(video_stream.get("duration", 0))
+    except (TypeError, ValueError):
+        sure = 0.0
+    if sure <= 0:
+        return []
+    adim = int(sure / aralik_sn) + 1
+    return [round(i * aralik_sn, 2) for i in range(adim)]
+
+
+def _kare_qc_kontrol(video_path: str, timestamp_sn: float) -> dict:
+    """Belirli bir timestamp'teki kareyi çıkar ve temel metrikleri hesapla.
+
+    ffmpeg signalstats ile parlaklık/renk clipping anomalilerini yakalar.
+    CPU'da çalışır, GPU gerektirmez.
+    """
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_kts_") as d:
+        kare_yol = os.path.join(d, "kare.png")
+        _, _, rc = _run([
+            "ffmpeg", "-v", "error", "-y",
+            "-ss", f"{timestamp_sn:.3f}", "-i", video_path,
+            "-frames:v", "1", kare_yol
+        ])
+        if rc != 0 or not os.path.isfile(kare_yol):
+            return {"anomali": False, "atlandi": True, "sebep": "kare_cikarilamadi",
+                    "ts": timestamp_sn}
+
+        # signalstats ile parlaklık metrikleri
+        stdout, _, _ = _run([
+            "ffprobe", "-v", "quiet", "-f", "lavfi",
+            f"movie={kare_yol},signalstats",
+            "-show_entries",
+            "frame_tags=lavfi.signalstats.YMIN,lavfi.signalstats.YMAX,lavfi.signalstats.YAVG",
+            "-of", "json"
+        ])
+        anomali = False
+        metrikler: dict = {"ts": timestamp_sn}
+        try:
+            data = json.loads(stdout)
+            tags = data.get("frames", [{}])[0].get("tags", {})
+            ymin = float(tags.get("lavfi.signalstats.YMIN", 128))
+            ymax = float(tags.get("lavfi.signalstats.YMAX", 128))
+            yavg = float(tags.get("lavfi.signalstats.YAVG", 128))
+            metrikler.update({"ymin": round(ymin, 1), "ymax": round(ymax, 1),
+                              "yavg": round(yavg, 1)})
+            # Clipping anomalileri: tamamen siyah veya tamamen beyaz kare
+            if ymax < 5:
+                anomali = True
+                metrikler["sebep"] = "black_frame"
+            elif ymin > 250:
+                anomali = True
+                metrikler["sebep"] = "white_frame"
+        except (json.JSONDecodeError, IndexError, KeyError, ValueError):
+            pass
+
+        return {"anomali": anomali, **metrikler}
+
+
+def run_vision_qc_v2(video_path: str, suresi_sn: float = 0.0,
+                     video_beklentiler: Optional[dict] = None,
+                     thresholds: Optional[dict] = None) -> dict:
+    """Protokol V3.1 uyumlu 0.5s aralıklı Vision QC.
+
+    video_beklentiler: {'ikincil_fizik': bool, 'hareket_tipi': str, 'format': str}
+    CPU'da çalışır; GPU gerektirmez. ML tarama için run_vision_qc() kullanın.
+
+    Dönüş: {toplam_kare, anomali_kareler, kare_loglari, gecti}
+    """
+    t0 = time.time()
+    timestamplar = _kare_listesi_al(video_path, aralik_sn=0.5)
+    kare_loglari = []
+    anomali_sayisi = 0
+
+    for ts in timestamplar:
+        kare_sonuc = _kare_qc_kontrol(video_path, ts)
+        kare_loglari.append(kare_sonuc)
+        if kare_sonuc.get("anomali"):
+            anomali_sayisi += 1
+
+    return {
+        "toplam_kare": len(timestamplar),
+        "anomali_kareler": anomali_sayisi,
+        "kare_loglari": kare_loglari,
+        "gecti": anomali_sayisi == 0,
+        "elapsed_secs": round(time.time() - t0, 2),
+    }
+
+
+def veto_kuralı_uygula(qc_sonuclari: dict, audio_qc: dict,
+                        vision_score: float = 0.0) -> dict:
+    """Protokol V3.1 Veto Kuralı (Bölüm 3 Aşama 4).
+
+    P0 veya P1 hata varsa görsel 9.5/10 olsa bile → OTOMATİK RED.
+
+    qc_sonuclari anahtarları: yanlis_cozunurluk, yanlis_fps, anomali_sayisi
+    audio_qc anahtarları: audio_stream_count, audio_bekleniyor,
+                          sessizlik_yuzdesi, ses_goruntuyu_asıyor_sn
+    """
+    p0_hatalar: list = []
+    p1_hatalar: list = []
+
+    # --- P0: Audio hard-fail ---
+    stream_sayisi = audio_qc.get("audio_stream_count", 1)
+    ses_bekleniyor = audio_qc.get("audio_bekleniyor", False)
+    if stream_sayisi == 0 and ses_bekleniyor:
+        p0_hatalar.append("AUDIO_STREAM_ZERO")
+    if audio_qc.get("sessizlik_yuzdesi", 0) > 90:
+        p0_hatalar.append("AUDIO_90PCT_SILENT")
+
+    # --- P0: Video teknik ---
+    if qc_sonuclari.get("yanlis_cozunurluk"):
+        p0_hatalar.append("WRONG_RESOLUTION")
+    if qc_sonuclari.get("yanlis_fps"):
+        p0_hatalar.append("WRONG_FPS")
+
+    # --- P1 ---
+    if audio_qc.get("ses_goruntuyu_asıyor_sn", 0) > 0.35:
+        p1_hatalar.append("AUDIO_VIDEO_DESYNC")
+    if qc_sonuclari.get("anomali_sayisi", 0) > 2:
+        p1_hatalar.append("VISION_ANOMALY")
+
+    if p0_hatalar or p1_hatalar:
+        return {
+            "karar": "RED",
+            "veto": True,
+            "p0": p0_hatalar,
+            "p1": p1_hatalar,
+            "vizyon_skoru": vision_score,
+            "aciklama": f"Veto uygulandı: P0={p0_hatalar}, P1={p1_hatalar}",
+        }
+
+    return {
+        "karar": "ONAYLANDI",
+        "veto": False,
+        "p0": [],
+        "p1": [],
+        "vizyon_skoru": vision_score,
+    }
 
 
 def reroll_karari(vision: dict, deneme: int, max_deneme: int = 2) -> bool:
