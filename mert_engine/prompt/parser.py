@@ -356,6 +356,44 @@ def _cumleler(metin: str) -> List[str]:
     return [c.strip() for c in re.split(r'(?<=[.!?;])\s+|\n+', metin) if c.strip()]
 
 
+# Olumsuzluğun kapsamı yan cümledir, cümle değil: "rüzgar esiyor, kuş sesi olmasın" rüzgârı
+# yasaklamaz (eskiden tüm cümle olumsuz sayılıyor, rüzgâr isteği düşüp rüzgâr yasaklanıyordu).
+_YAN_AYRAC = re.compile(r'\s*[,;:]\s*|\s+(?:ama|fakat|ancak|but|however|whereas)\s+', re.I)
+_LISTE_DOLGU = frozenset({"ve", "veya", "ya", "da", "de", "ile", "ses", "sesi", "sesleri", "and", "or",
+                          "nor", "sound", "sounds", "of", "the", "a", "any"})
+
+
+def _liste_ogesi(parca: str) -> bool:
+    """Yalnız ses adı + dolgu sözcüğü: bir listenin öğesi ("kuş", "wind or rain"); kendi yüklemi yok."""
+    sozcukler = re.findall(r"\w+", _tr_kucuk(parca))
+    return bool(sozcukler) and all(
+        w in _LISTE_DOLGU or (not w.endswith("ing") and _anahtar_bul(w)) for w in sozcukler)
+
+
+def _yan_cumleler(cumle: str) -> List[Tuple[str, bool]]:
+    """Cümlenin yan cümleleri ve her birinin olumsuz olup olmadığı. Liste öğeleri olumsuzluğu yüklemden
+    alır: Türkçede yüklem sonda ("kuş, rüzgar ve yağmur sesi olmasın"), İngilizcede başta
+    ("no birds, wind or rain")."""
+    parcalar = [p for p in _YAN_AYRAC.split(cumle) if p and p.strip()]
+    if len(parcalar) <= 1:
+        return [(cumle, bool(_OLUMSUZ.search(cumle)))]
+    olumsuz = [bool(_OLUMSUZ.search(p)) for p in parcalar]
+    liste = [_liste_ogesi(p) for p in parcalar]
+    sira = range(len(parcalar) - 1, -1, -1) if _TURKCE_CUMLE.search(cumle) else range(len(parcalar))
+    kalitim = None
+    for i in sira:
+        if liste[i] and not olumsuz[i]:
+            if kalitim is not None:
+                olumsuz[i] = kalitim
+        else:
+            kalitim = olumsuz[i]
+    return list(zip(parcalar, olumsuz))
+
+
+def _olumlu_kisim(cumle: str) -> str:
+    return ", ".join(p for p, o in _yan_cumleler(cumle) if not o)
+
+
 def _olumlu_cumleler(metin: str) -> str:
     """Olumsuz ve teknik cümleleri çıkarır, kalanları birleştirir."""
     return " ".join(c for c in _cumleler(metin)
@@ -437,6 +475,7 @@ _IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative 
                           r'living space|work ?space|office space|dramatic (?:light\w*|shadow\w*|'
                           r'contrast|sky|clouds?|angle|composition|framing|pose)|dramatik (?:ışık\w*|'
                           r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*))', re.I)
+_RUZGAR_ULUMA = re.compile(r'(?<!\w)(wind\w*)\s+howl\w*|(?<!\w)howl\w*\s+(?=wind)')
 # Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
 _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
                           re.I)
@@ -450,10 +489,13 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
     found_sfx: List[str] = []
     for cumle in _cumleler(metin):
         if olumsuzlari_atla and _OLUMSUZ.search(cumle):
-            continue
+            cumle = _olumlu_kisim(cumle)
+            if not cumle:
+                continue
         turkce = bool(_TURKCE_CUMLE.search(cumle))
         muzik = bool(_MUZIK_ISTEK.search(cumle))
         lower_text = _tr_kucuk(_IFADE_HARIC.sub(" ", cumle)).replace("â", "a").replace("î", "i").replace("û", "u")
+        lower_text = _RUZGAR_ULUMA.sub(r"\1", lower_text)   # "wind howling": rüzgâr, kurt değil
         haric_temiz = " ".join(w for w in re.findall(r"\w+", lower_text) if w not in _KISA_HARIC)
         for kw, desen in _SFX_DESENLERI:
             if kw in atla or (kw in _TR_KISA_CAKISAN and not turkce):
@@ -522,7 +564,8 @@ def _tarif(canon: str) -> str:
 
 def _kullanici_yasaklari(metin: str, kacin: str = "") -> Tuple[List[str], bool]:
     """Kullanıcının açıkça kapattığı sesler (kanonik adlar) ve müzik yasağı."""
-    olumsuz = [c for c in _cumleler(_QUOTE_RE.sub(" ", metin)) if _OLUMSUZ.search(c)]
+    olumsuz = [p for c in _cumleler(_QUOTE_RE.sub(" ", metin)) if _OLUMSUZ.search(c)
+               for p, o in _yan_cumleler(c) if o]
     if kacin:
         olumsuz.append(kacin)
     yasak: List[str] = []
@@ -601,7 +644,9 @@ def sfx_olaylari(ses_metni: str, sahneler: List[Tuple[float, float, str]],
     olaylar: List[dict] = []
     for c in _cumleler(_QUOTE_RE.sub(" ", ses_metni)):
         if _OLUMSUZ.search(c):
-            continue
+            c = _olumlu_kisim(c)
+            if not c:
+                continue
         for sfx in _sfx_bul(c):
             mod = "an" if _AN_ISARET.search(c) else "ortam"
             pencere = None

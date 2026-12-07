@@ -34,10 +34,21 @@ def test_listeler_sahne_kilidinden_gelir(sm):
     gerekli, yasak = sm.ses_qc_listeleri([{"sfx": "rain", "mod": "ortam", "mekan": "ic",
                                            "yasak": ["horse neighing"]}])
     assert gerekli == ["rain"]
-    assert "birds" in yasak and "horse neighing" in yasak
+    assert yasak[0] == "horse neighing"                    # kullanıcının açık yasağı başta (CLIP 77 token)
+    assert any(y.startswith("bird") for y in yasak)
+    assert not any(y.split()[0] == "water" for y in yasak)  # yağmur sudur: yağmuru yasak saymaz
+    assert len({sm._kok(y) for y in yasak}) == len(yasak)    # aynı kökten tek terim
     # açıkça istenen ses yasak listesine girmez (ilk kelime eşleşmesi)
     _, yasak = sm.ses_qc_listeleri([{"sfx": "forest_ambience", "mod": "ortam", "mekan": "ic"}])
     assert not any(y.split()[0] == "forest" for y in yasak)
+
+
+def test_kullanicinin_acik_yasagi_muafiyetle_dusmez(sm):
+    # "karlı orman, kuş sesi olmasın": orman ambiyansı kuşu doğal sayar ama kullanıcı kapattı
+    _, yasak = sm.ses_qc_listeleri([{"sfx": "forest_ambience", "mod": "ortam", "yasak": ["birds chirping"]}])
+    assert yasak[0] == "birds chirping"
+    _, yasak = sm.ses_qc_listeleri([{"sfx": "forest_ambience", "mod": "ortam", "mekan": "ic"}])
+    assert not any(y.startswith("bird") for y in yasak)      # otomatik yasak: ormanın kuşu muaf
 
 
 def test_negatif_ile_denetim_ayni_yasak_listesini_kullanir(sm):
