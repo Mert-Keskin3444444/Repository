@@ -167,6 +167,10 @@ SFX_KEYWORDS: dict[str, str] = {
     "klavye": "keyboard_typing",
     "kahkaha": "laughter",
     "ağlama": "crying",
+    "ağlıyor": "crying",
+    "ağlayan": "crying",
+    "ağladı": "crying",
+    "hıçkır": "crying",
     "çocuk sesi": "children_playing",
     "para": "coins_jingle",
     "cam": "glass_break",
@@ -248,7 +252,7 @@ SFX_KEYWORDS: dict[str, str] = {
 # "at eye level" -> at (horse), "ok" -> ok (arrow) gibi edat/ünlem çakışmalarını önler.
 _TURKCE_ANAHTARLAR = frozenset({
     "adım", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
-    "at kişnemesi", "ateş", "ağlama", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
+    "at kişnemesi", "ateş", "ağlama", "ağlıyor", "ağlayan", "ağladı", "hıçkır", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
     "bale", "balerin", "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
     "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "helikopter", "horoz",
     "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
