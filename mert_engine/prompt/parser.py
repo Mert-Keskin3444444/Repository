@@ -561,7 +561,9 @@ _IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative 
                           # müzik türü olarak 'dance' hareket sesi değildir (müzik sözcüğü kalır)
                           r'dans\w*(?=\s+müzi)|danc\w*(?=\s+(?:music|track|beat|song|tune|pop))|'
                           # 'ağlamaklı' sıfattır (hüzünlü); 'ağlıyor gibi' benzetmesi ses istemez
-                          r'ağlamaklı\w*|\w+(?:[ıiuü]?yor|[ay][ae]n|[ae]n)\s+gibi(?!\w))', re.I)
+                          r'ağlamaklı\w*|\w+(?:[ıiuü]?yor|[ay][ae]n|[ae]n)\s+gibi(?!\w)|'
+                          # ad benzetmesi ses kaynağı değil: "Köpek kurt gibi uluyor" (kurt yok)
+                          r'\w+\s+gibi(?=\s+\w)|(?<=\w\s)like\s+an?\s+\w+)', re.I)
 _RUZGAR_ULUMA = re.compile(r'(?<!\w)(wind\w*)\s+howl\w*|(?<!\w)howl\w*\s+(?=wind)')
 # Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
 _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
