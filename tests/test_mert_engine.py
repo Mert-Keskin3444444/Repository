@@ -263,3 +263,11 @@ def test_bale_breakdance_hareket_sesi():
     for p in ("Balerin piruet yapıyor", "A ballerina performs a pirouette", "Breakdance yapan genç",
               "ballet class in a studio"):
         assert parse(p).sfx_triggers == ["dance_steps"], p
+
+
+def test_aglama_fiil_cekimi():
+    """H2: 'Bebek ağlıyor.' sessiz kalıyordu; yalnız 'ağlama' adı eşleşiyordu."""
+    from mert_engine.prompt.parser import parse
+    for p in ("Bebek ağlıyor.", "ağlayan çocuk", "kadın hıçkırarak ağladı", "ağlama sesi"):
+        assert parse(p).sfx_triggers == ["crying"], p
+    assert parse("Bebek ağlamıyor, uyuyor.").sfx_triggers == []
