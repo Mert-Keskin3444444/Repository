@@ -165,3 +165,75 @@ def test_kum_toz_fizigi():
     assert any(kw in fizik.lower() for kw in ["dust", "sand", "spray", "footfall"]), (
         f"Fizik metni kum/toz içermiyor: {fizik!r}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Denetim (H3): gerçek prompt örnekleri — yanlış tetikleme ve uydurma olmamalı
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("tr", [
+    " karanlık sokakta koşan adam ",          # "kar" önek: karanlık
+    " kartal süzülüyor, tavşan koşuyor ",     # kartal
+    " buzdolabının yanında zıplayan kedi ",   # "buz" önek: buzdolabı
+    " gölgede koşan köpek ",                  # "göl" önek: gölge
+    " kumanda tutan çocuk koşuyor ",          # "kum" önek: kumanda
+    " sistem odasında yürüyen adam ",         # "sis" önek: sistem
+    " sulu boya resim yapan koşan çocuk ",    # "su" önek: sulu
+])
+def test_zemin_onek_yanlis_tetiklemez(tr):
+    assert _fizik_zenginlestir(tr, "insan", "x") == "", tr
+
+
+@pytest.mark.parametrize("tr,beklenen", [
+    (" karlı ormanda koşan tilki ", "snow"),
+    (" kar yağarken koşan çocuk ", "snow"),
+    (" gölde yüzüp suya atlayan köpek ", "water"),
+    (" kumsalda koşan at ", "sand"),
+    (" siste yürüyen kadın ", "mist"),
+])
+def test_zemin_cekimli_bicimler_tetikler(tr, beklenen):
+    assert beklenen in _fizik_zenginlestir(tr, "insan", "x"), tr
+
+
+def test_sis_duman_uydurmaz():
+    """Sis sahnesine 'smoke' (istenmeyen öğe) eklenmez; rüzgârda uydurma 'petals' yok."""
+    assert "smoke" not in _fizik_zenginlestir(" sisli ormanda yürüyen kadın ", "insan", "woman")
+    assert "petal" not in _fizik_zenginlestir(" rüzgârda koşan kız ", "insan", "girl")
+
+
+def test_kosma_yurume_bicim_korunur():
+    """walks -> runs, walking -> running (bozuk 'The person running forward' olmaz)."""
+    out = _hareket_fiili_koru(" koşan adam ", "The person walks forward, walking briskly. Walked.")
+    assert out == "The person runs forward, running briskly. Ran."
+
+
+def test_ayni_cumlede_yuruyen_ozne_kosturulmaz():
+    """'köpek koşuyor, adam yürüyor': adamın yürümesi running'e çevrilmez (uydurma)."""
+    out = _hareket_fiili_koru(" köpek koşuyor, adam yanında yürüyor ", "The person walks forward.")
+    assert out == "The person walks forward."
+
+
+def test_cogul_ve_ulac_bicimleri():
+    assert "runs" in _hareket_fiili_koru(" çocuklar koşuyorlar ", "They walks")
+    assert "leaping" in _hareket_fiili_koru(" dereden atlayarak geçen geyik ", "a deer jumping")
+    assert "spinning" in _hareket_fiili_koru(" dönerek dans eden kız ", "turning girl")
+
+
+def test_atlar_at_cogulu_atlama_degil():
+    assert _hareket_fiili_koru(" atlar koşuyor ", "horses jumping a fence") == "horses jumping a fence"
+
+
+def test_geri_donmek_spin_degil():
+    assert _hareket_fiili_koru(" geri dönen asker ", "a soldier turning back") == "a soldier turning back"
+
+
+def test_zıplama_dogru_ceviriyi_bozmaz_yalniz_yumusamayi_duzeltir():
+    """Trambolin şablonu 'jump' doğru çeviri; yalnız step/hop yumuşaması jump'a döner."""
+    t = "The person jumps high again and again, springing upward on every jump."
+    assert _hareket_fiili_koru(" trambolinde zıplayan çocuk ", t) == t
+    assert _hareket_fiili_koru(" zıplayan çocuk ", "a child hopping, steps") == "a child jumping, jumps"
+
+
+def test_yavasca_kosma_sablonda_slow_motion():
+    """Etkinlik şablonu 'runs' kullanır; yavaşça koşmada slow-motion eklenmeli."""
+    out = _hareket_fiili_koru(" parkta yavaşça koşan kadın ", "The person runs at a steady pace.")
+    assert "slow-motion running gait" in out and out.count("slow-motion") == 1
