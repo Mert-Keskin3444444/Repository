@@ -1,0 +1,24 @@
+[Unit]
+Description=Reymantis VDS API Sunucusu
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=reymantis
+Group=reymantis
+WorkingDirectory=/opt/reymantis
+EnvironmentFile=/opt/reymantis/.env
+ExecStart=/opt/reymantis/venv/bin/uvicorn docs.deploy.vds_server:app \
+    --host 0.0.0.0 --port 8000 --workers 2 --log-level info
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=reymantis-api
+
+# Kaynak limitleri (CPU VDS için)
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
