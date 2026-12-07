@@ -13,7 +13,7 @@ Nasıl çalışır:
   * Kareler akış halinde işlenir (RAM'e tüm video yüklenmez), çıkış ffmpeg'e ham olarak borulanır
     (ara mp4v sıkıştırma kaybı yok). GPU'da fp16 + kare çiftindeki tüm ara anlar tek seferde.
 """
-import argparse, importlib.util, math, os, queue, subprocess, sys, threading, time
+import argparse, atexit, importlib.util, math, os, queue, subprocess, sys, threading, time
 from fractions import Fraction
 import cv2, numpy as np, torch
 from torch.nn import functional as F
@@ -110,7 +110,10 @@ def main():
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n > 0:
         _ff_args += ["-t", f"{n / float(src):.6f}"]
-    _ff_args.append(a.out)
+    # Önce geçici dosyaya: ffmpeg/RIFE yarıda kalırsa a.out adında kırpık ama geçerli görünen mp4 kalmasın
+    gecici = os.path.splitext(a.out)[0] + ".rife_yarim.mp4"
+    _ff_args.append(gecici)
+    atexit.register(lambda: os.path.exists(gecici) and os.remove(gecici))  # istisnada da temizle
     ff = subprocess.Popen(_ff_args, stdin=subprocess.PIPE)
     wq = queue.Queue(maxsize=64)
 
@@ -173,7 +176,10 @@ def main():
         I0 = I1  # hesaplanmadıysa bir sonraki çiftte gerekirse hesaplanır
         f0, f1 = f1, rq.get(); i += 1
     wq.put(None); wt.join(); rc = ff.wait()
-    if rc != 0: sys.exit(f"[x] ffmpeg hata kodu {rc}")
+    if rc != 0:
+        if os.path.exists(gecici): os.remove(gecici)
+        sys.exit(f"[x] ffmpeg hata kodu {rc}")
+    os.replace(gecici, a.out)
     print(f"[✓] {j} kare ({uretilen} ara kare, {kesme} sahne kesmesi) {float(dst):g} fps: {a.out}  ({time.time()-t0:.1f} sn)")
 
 
