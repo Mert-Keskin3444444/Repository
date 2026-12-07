@@ -589,7 +589,7 @@ def _sfx_bul(metin: str) -> List[str]:
 # ─── Ses yasakları (Mert, 6 Ara): görüntüye ait doğal ses açık; sahneyle alakasız ses ve
 # kullanıcının kapattığı ses üretilmez ────────────────────────────────────────────────────
 _SESSIZ = re.compile(r'(?<!\w)(?:sessiz|sessizce|silent|no sound|without sound|ses(?:siz)? olsun|'
-                     r'ses olmasın|ses istemiyorum|hiç ses)(?!\w)', re.I)
+                     r'(?<!başka )ses olmasın|ses istemiyorum|hiç ses)(?!\w)', re.I)
 _SIZ_EKI = re.compile(r'(?<!\w)(\w+?)(?:s[ıiuü]z)(?:l[ıiuü]k)?(?:\w{0,3})(?!\w)')
 _MUZIK = re.compile(r'(?<!\w)(?:müzik\w*|muzik\w*|music)(?!\w)', re.I)
 # Açık hava ambiyansı: kapalı mekânda, kullanıcı açıkça istemedikçe üretilmez.
