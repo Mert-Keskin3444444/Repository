@@ -163,11 +163,12 @@ def test_ses_kurallari_mert_karari():
     # doğal ortam sesi açık
     assert parse("karda koşan tilki").sfx_triggers == ["snow_wind"]
     assert "ocean_waves" in parse("fırtınalı denizde dev dalgalar").sfx_triggers
-    # kapalı mekân: açık hava sesleri yasak listesinde (MMAudio negatifi + ses QC), efekt yok
+    # kapalı mekân: açık hava sesleri yasak listesinde (MMAudio negatifi + ses QC); Mert (7 Ara):
+    # yalnız görüntüdeki hareketin sesi (dans adımı / trambolin zıplaması), ortam sesi yok
     r = parse("stüdyoda dans eden kadın")
-    assert r.sfx_triggers == [] and {"birds chirping", "wind", "outdoor ambience"} <= set(r.ses_yasak)
+    assert r.sfx_triggers == ["dance_steps"] and {"birds chirping", "wind", "outdoor ambience"} <= set(r.ses_yasak)
     r = parse("The woman dancing in the studio, fixed camera at chest height")
-    assert r.sfx_triggers == [] and "birds chirping" in r.ses_yasak
+    assert r.sfx_triggers == ["dance_steps"] and "birds chirping" in r.ses_yasak
     # kapalı mekânda açıkça istenen ses yasaklanmaz
     r = parse("odada kuş kafesi, kuşlar ötüyor")
     assert r.sfx_triggers == ["birds_chirping"] and "birds chirping" not in r.ses_yasak
@@ -200,3 +201,24 @@ def test_sfx_olaylari_yasak_listesini_tasir():
         assert len(o["yasak"]) <= 12 and all(len(y) <= 40 for y in o["yasak"])
     temiz = parse("Karlı ormanda yürüyen adam. Ses: ayak sesleri.")
     assert all("yasak" not in o for o in temiz.sfx_events)
+
+
+def test_hareket_sesi_dans_trambolin():
+    """Mert (7 Ara, 'Sadece hareket sesi ekle'): dans/trambolin videoları 0 ses akışıyla çıkıyordu
+    (sfx=[], ses_bekleniyor=False). Hareket sesi gelir, kapalı mekânda doğa sesi yine yasak."""
+    from mert_engine.prompt.parser import parse
+    for p in ("stüdyoda dans eden kadın", "dansçı sahnede", "a woman dancing in a studio"):
+        r = parse(p)
+        assert r.sfx_triggers == ["dance_steps"] and r.ses_bekleniyor, p
+        assert not set(r.sfx_triggers) & {"wind", "birds_chirping", "forest_ambience"}, p
+    for p in ("trambolinde zıplayan çocuk", "a kid bouncing on a trampoline"):
+        r = parse(p)
+        assert r.sfx_triggers == ["trampoline_bounce"] and r.ses_bekleniyor, p
+    # sessizlik istenirse hareket sesi de yok
+    r = parse("sessiz stüdyoda dans eden kadın")
+    assert r.sessiz and r.sfx_triggers == [] and not r.ses_bekleniyor
+    # 'dans' İngilizce metinde aranmaz, 'distance' gibi kelimeler eşleşmez
+    assert "dance_steps" not in parse("a lighthouse in the distance at dusk").sfx_triggers
+    # müzik türü 'dance' hareket sesi açmaz
+    assert parse("upbeat dance music in a cafe").sfx_triggers == ["music_upbeat"]
+    assert "dance_steps" not in parse("kafede dans müziği çalıyor").sfx_triggers
