@@ -141,6 +141,8 @@ def check_resolution(path: str, target_res: Optional[str], thr: dict) -> dict:
     result = {"actual_width": w, "actual_height": h}
     if target_res and target_res in _RES_MAP:
         tw, th = _RES_MAP[target_res]
+        if h > w and tw > th:  # dikey (9:16) çıktı: hedefin kenarları yer değiştirir (1080p -> 1080x1920)
+            tw, th = th, tw
         min_pct = thr.get("eff_res_min_pct", 80.0)
         pct = min(w / tw, h / th) * 100
         result["target"] = target_res

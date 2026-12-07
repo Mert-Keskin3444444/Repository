@@ -353,12 +353,8 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
             job["warning"] = _ku
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
 
-        if req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
-            width, height = 1280, 720
-        elif req.resolution in ("480p", "1080p"):
-            width, height = 832, 480
-        else:
-            width, height = 480, 272
+        # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür; dikeyde kenarlar yer değiştirir
+        width, height = config.uretim_boyutu(req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
 
@@ -563,6 +559,7 @@ class GenerateRequest(BaseModel):
     avoid:         Optional[str]  = None   # kaçınılacaklar (CFG > 1 iken negatif prompta eklenir)
     sfx_events:    Optional[list] = None   # [{"sfx","mod":"ortam"|"an","hafif","pencere"}]
     lipsync:       Optional[bool] = None   # None: otomatik; False: ekran dışı anlatım (dudak senkronu yok)
+    dikey:         Optional[bool] = None   # 9:16; None: prompttan ("dikey video", "9:16", "shorts"...)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -750,6 +747,13 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     return sonuc
 
 
+def _dikey_istek(req) -> bool:
+    """Açık 'dikey' alanı öncelikli; yoksa prompt/konu açıkça dikey format istiyor mu."""
+    if req.dikey is not None:
+        return bool(req.dikey)
+    return config.dikey_mi(f"{req.prompt or ''} {req.topic or ''}")
+
+
 def _kadraj_negatif(req, negative, sonuc):
     """İnsan sahnesinde kadraj negatifini (kesik baş) ekler; kullanıcının kendi negatifine dokunmaz.
     Yalnız CFG > 1'de etkili; hızlı modda prompttaki pozitif kadraj ipucu iş görür."""
@@ -898,12 +902,8 @@ async def generate(req: GenerateRequest):
 
     audio_path_pre = None
     try:
-        if req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
-            width, height = 1280, 720
-        elif req.resolution in ("480p", "1080p"):
-            width, height = 832, 480
-        else:
-            width, height = 480, 272
+        # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür; dikeyde kenarlar yer değiştirir
+        width, height = config.uretim_boyutu(req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
         steps    = req.steps

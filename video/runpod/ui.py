@@ -276,6 +276,11 @@ video{width:100%;display:block}
         <span class="toggle-label">Promptu otomatik geliştir</span>
         <span class="toggle-badge">AI</span>
       </label>
+      <label class="toggle-row" for="dikey">
+        <input type="checkbox" id="dikey">
+        <span class="toggle-track"></span>
+        <span class="toggle-label">Dikey video (9:16 · Shorts/Reels)</span>
+      </label>
     </div>
 
     <hr class="divider">
@@ -427,6 +432,7 @@ video{width:100%;display:block}
     const duration=parseInt(document.querySelector('input[name="dur"]:checked')?.value||10);
     const resolution=document.querySelector('input[name="res"]:checked')?.value||'480p';
     const enhance=document.getElementById('enhance').checked;
+    const dikeyKutu=document.getElementById('dikey');
 
     const btn=document.getElementById('btn');
     const spinner=document.getElementById('spinner');
@@ -448,6 +454,7 @@ video{width:100%;display:block}
 
     try{
       const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)};
+      if(dikeyKutu&&dikeyKutu.checked)body.dikey=true;  // işaretsizse sunucu prompttan anlar
       const resp=await fetch('/jobs/generate',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
