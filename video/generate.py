@@ -15,6 +15,11 @@ Görüntüden video (gerçekçi ilk kare):
   python generate.py --image foto.jpg --prompt "she turns and smiles, handheld camera"
   python generate.py --ilk-kare --prompt "..."          # ilk kareyi Z-Image-Turbo üretir
   python generate.py --model wan22-i2v --ilk-kare --prompt "..."   # Wan2.2 (GGUF Q8)
+  python generate.py --model wan22 --prompt "..."       # Wan2.2-T2V-A14B (GGUF Q8; eski adı wan22-14b)
+
+Kalite:
+  python generate.py --hd60s --prompt "..."             # bitince SeedVR2 ile 1080p + 60 fps
+  python generate.py --maks --prompt "..."              # --yavas --steps 50 --hd60s
 
 Kısa Türkçe fikirden otomatik ayrıntılı prompt (prompt_gelistir.py, CPU'da, VRAM kullanmaz):
   python generate.py --gelistir --prompt "karda koşan kırmızı tilki"
@@ -37,8 +42,8 @@ import torch
 import hizlandir
 import wan_yukleyici as _wy
 from wan_yukleyici import (  # noqa: F401  (dışa aktarım: app.py, bench.py bunları generate'ten alır)
-    BOUNDARY, FAST_LORA, FAST_LORAS, FIRST_FRAME_MODEL, I2V_MODELS, LORA_DIR, MODELS, WAN14B_YEREL, WEIGHTS,
-    apply_fast_lora, fetch, load_transformer,
+    BOUNDARY, FAST_LORA, FAST_LORAS, FIRST_FRAME_MODEL, I2V_MODELS, LORA_DIR, MODEL_TAKMA_AD, MODELS, WAN14B_YEREL,
+    WEIGHTS, apply_fast_lora, fetch, load_transformer, uzman_gecis_adimi,
 )
 
 
@@ -124,6 +129,14 @@ WAN_NEGATIVE = (
     "morphing limbs, stiff straight legs, extra arms, missing hands"
 )
 
+# Wan2.2 MoE: zamansal tutarsızlık ve ek artefakt terimleriyle genişletilmiş negatif (runpod/generate.py'den).
+# Yalnız CFG > 1'de (--yavas) etkili; Wan2.1 negatifindeki el/eklem terimleri de korunur.
+WAN22_NEGATIVE = WAN_NEGATIVE + (
+    ", flickering, strobing, temporal inconsistency, jitter, overexposed highlights, crushed blacks, "
+    "lens flare, chromatic aberration, grainy, noisy, watermark, text, logo, bad anatomy, "
+    "blurry motion, motion artifacts, compression artifacts, low resolution"
+)
+
 
 def vram_gb():
     if not torch.cuda.is_available():
@@ -132,6 +145,10 @@ def vram_gb():
 
 
 def pick_model(requested):
+    if requested in MODEL_TAKMA_AD:
+        yeni = MODEL_TAKMA_AD[requested]
+        print(f"[i] --model {requested} -> {yeni} (aynı Wan2.2-T2V-A14B, GGUF Q8; 48 GB'a takassız sığar)")
+        return yeni
     if requested != "auto":
         return requested
     v = vram_gb()
@@ -190,6 +207,25 @@ def build_wan_pipe(model_key, args, dtype):
     """Geriye uyumluluk: argparse args ile çağıranlar için (bench.py). Asıl kod wan_yukleyici'de."""
     return _wy.build_wan_pipe(model_key, dtype, i2v_720p=bool(getattr(args, "i2v_720p", False)),
                               sinir_orani=getattr(args, "sinir_orani", 0.0) or None)
+
+
+def adaptor_ekle(pipe, adlar, agirliklar):
+    """LoRA adaptörlerini mevcut etkin adaptörleri KORUYARAK etkinleştirir.
+
+    pipe.set_adapters listeyi değiştirir, eklemez: Wan2.2 hızlı modunda lightx2v adaptörleri
+    birleştirilmeden (GGUF) durur; kalite LoRA'sı tek başına set_adapters ile açılınca lightx2v
+    kapanır ve 4 adımlık üretim damıtma LoRA'sı olmadan bozuk çıkar (runpod/generate.py düzeltmesi).
+    """
+    agirlik = getattr(pipe, "_adaptor_agirlik", None)
+    if agirlik is None:
+        try:
+            agirlik = {a: 1.0 for a in pipe.get_active_adapters()}  # önceden yalnız lightx2v (1.0)
+        except Exception:
+            agirlik = {}
+    for ad, w in zip(adlar, agirliklar):
+        agirlik[ad] = w
+    pipe._adaptor_agirlik = agirlik
+    pipe.set_adapters(list(agirlik), adapter_weights=list(agirlik.values()))
 
 
 def apply_speedups(pipe, args):
@@ -295,7 +331,7 @@ def load_wan(model_key, args):
                         pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(hi_path), adapter_name="quality_hi")
                         pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(lo_path), adapter_name="quality_lo",
                                                load_into_transformer_2=True)
-                        pipe.set_adapters(["quality_hi", "quality_lo"], adapter_weights=[kscale, kscale])
+                        adaptor_ekle(pipe, ["quality_hi", "quality_lo"], [kscale, kscale])
                     elif os.path.exists(lp):
                         if model_key.startswith("wan22"):
                             # Wan2.2 MoE: renk/stil low-noise uzmanında (transformer_2) oluşur.
@@ -304,11 +340,11 @@ def load_wan(model_key, args):
                             pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
                             pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality_2",
                                                    load_into_transformer_2=True)
-                            pipe.set_adapters(["quality", "quality_2"], adapter_weights=[kscale, kscale])
+                            adaptor_ekle(pipe, ["quality", "quality_2"], [kscale, kscale])
                         else:
                             print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
                             pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
-                            pipe.set_adapters(["quality"], adapter_weights=[kscale])
+                            adaptor_ekle(pipe, ["quality"], [kscale])
                     else:
                         print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
             except Exception as e:
@@ -358,8 +394,16 @@ def run_wan(model_key, args, image=None):
             kw_cfg = {"guidance_scale": cfg}
     else:
         kw_cfg = {"guidance_scale": cfg}
+    if is22:
+        try:  # bilgi: kaç adımın yüksek gürültü uzmanında çalışacağı (pipe aynı set_timesteps'i yeniden yapar)
+            pipe.scheduler.set_timesteps(n_steps)
+            gecis = uzman_gecis_adimi(pipe.scheduler.timesteps, pipe.config.boundary_ratio,
+                                      pipe.scheduler.config.num_train_timesteps)
+            print(f"[i] Wan2.2 uzman geçişi: {gecis}/{n_steps} adım yüksek gürültü uzmanında")
+        except Exception:
+            pass
     kw = dict(
-        **hizlandir.metin_kodla(pipe, args.prompt, args.negative or WAN_NEGATIVE,
+        **hizlandir.metin_kodla(pipe, args.prompt, args.negative or (WAN22_NEGATIVE if is22 else WAN_NEGATIVE),
                                 cfg_var=cfg > 1.0 or (is22 and cfg2 > 1.0)),
         height=height,
         width=width,
@@ -374,6 +418,31 @@ def run_wan(model_key, args, image=None):
         kw["image"] = image
     out = hizlandir.calistir(pipe, kw, args.vae)
     return out, 16
+
+
+def _kare_uint8(f):
+    """Tek kareyi H x W x 3 uint8'e çevirir.
+
+    diffusers Wan/CogVideoX varsayılan çıktısı output_type="np": [0, 1] float. Doğrudan uint8'e
+    cast edilirse tüm değerler 0'a iner ve video siyah çıkar; LightTAE (--vae hizli) çıktısı da
+    [0, 1] dışına taşabilir (export_to_video kırpmaz, taşma renk bozar). PIL ve uint8 aynen geçer.
+    """
+    import numpy as np
+
+    a = np.asarray(f)
+    if np.issubdtype(a.dtype, np.floating):
+        a = (np.clip(a, 0.0, 1.0) * 255.0).round()
+    return a.astype("uint8")
+
+
+def kareleri_kaydet(frames, path, fps):
+    """Kareleri MP4'e yazar; float/uint8/PIL karışık girdiyi güvenle uint8 PIL'e çevirir."""
+    from diffusers.utils import export_to_video
+    from PIL import Image
+
+    export_to_video([Image.fromarray(_kare_uint8(f)) for f in frames], path, fps=fps)
+    if not os.path.exists(path) or os.path.getsize(path) < 1000:
+        raise RuntimeError(f"Video kaydedilemedi veya dosya bozuk: {path}")
 
 
 def run_cogvideox(args):
@@ -466,20 +535,19 @@ def uret_ve_kaydet(model_key, args):
         from PIL import Image as _I
         frames = [f.resize((round(f.width * 720 / f.height) // 2 * 2, 720), _I.LANCZOS) for f in frames]
 
-    from diffusers.utils import export_to_video
-
     os.makedirs(args.out, exist_ok=True)
     path = os.path.join(args.out, f"{model_key}_{time.strftime('%Y%m%d_%H%M%S')}_seed{args.seed}.mp4")
-    export_to_video(frames, path, fps=fps)
+    kareleri_kaydet(frames, path, fps)
     print(f"[✓] Video hazır: {path}  ({time.time() - t0:.0f} sn)")
     if args.akici:
         import subprocess, sys
         rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
         subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
-    if args.hd60:
+    if args.hd60 or args.hd60s:
         import subprocess, sys
         hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
-        subprocess.run([sys.executable, hd, "--video", path], check=False)
+        upscaler = "seedvr2" if args.hd60s else "esrgan"
+        subprocess.run([sys.executable, hd, "--video", path, "--upscaler", upscaler], check=False)
 
     return path
 
@@ -495,7 +563,8 @@ def main():
     p.add_argument("--dikey", action="store_true", help="9:16 dikey video (Shorts/Reels/TikTok)")
     p.add_argument("--liste", action="store_true", help="Hazır şablonları listele ve çık")
     p.add_argument("--negative", default="", help="İstenmeyen şeyler (boş = varsayılan)")
-    p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
+    p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys(), *MODEL_TAKMA_AD],
+                   help="auto: VRAM'e göre seçer. wan22-14b eski addır, wan22 ile aynıdır")
     p.add_argument("--resolution", default=None, choices=["720p", "1080p"],
                    help="720p (varsayılan) ya da 1080p (720p üretim + Real-ESRGAN büyütme ve 60 fps, --hd60 ile aynı)")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = modelin varsayılanı)")
@@ -512,6 +581,10 @@ def main():
                    help="Wan2.1-I2V için 720P ağırlığını kullan (~33 GB bf16 ek indirme). Varsayılan ağırlık 480p'de eğitildi; "
                         "720p çıktıda kalite kaybı olabilir, bu bayrak daha iyi sonuç verir")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE, yalnızca RunPod)")
+    p.add_argument("--hd60s", action="store_true",
+                   help="Bitince SeedVR2 ile 1080p + 60 fps yap (maksimum kalite, ~5 kat yavaş; önce seedvr2_kurulum.sh)")
+    p.add_argument("--maks", action="store_true",
+                   help="Maksimum kalite ön ayarı: --yavas --steps 50 --hd60s (720p üretim + SeedVR2 1080p)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--image", default="", help="İlk kare görüntüsü (verilirse görüntüden video yapılır)")
     p.add_argument("--ilk-kare", dest="ilk_kare", action="store_true",
@@ -542,6 +615,10 @@ def main():
     args = p.parse_args()
     if args.sinir_orani and not (0.0 < args.sinir_orani < 1.0):
         raise SystemExit(f"--sinir-orani {args.sinir_orani} geçersiz: 0 < değer < 1 olmalı (örn. 0.95)")
+    if args.maks:  # elle verilen --steps korunur
+        args.fast = False
+        args.steps = args.steps or 50
+        args.hd60s = True
     if args.turbo:
         if args.yerlesim == "offload":
             args.yerlesim = "auto"
