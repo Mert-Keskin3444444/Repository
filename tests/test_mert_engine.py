@@ -285,3 +285,4 @@ def test_aglamakli_benzetme_adimlarla():
     assert parse("Köpek kurt gibi uluyor.").sfx_triggers == ["dog_bark"]
     assert parse("Bebek gibi ağlıyor").sfx_triggers == ["crying"]
     assert parse("a dog barks like a wolf").sfx_triggers == ["dog_bark"]
+    assert parse("köpek gibi havlayan adam").sfx_triggers == ["dog_bark"]
