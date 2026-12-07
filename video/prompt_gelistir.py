@@ -348,7 +348,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     # aktivite çekim/kamera/lens de verebilir. Kullanıcının açık kamera isteği yine de ezer.
     for akt in g.get("aktivite", []):
         if tur_adi in akt.get("turler", ["insan"]) and herhangi(tr, akt["anahtar"]):
-            for k in ("cekim", "hareket", "kamera", "lens"):
+            for k in ("cekim", "hareket", "kamera", "lens", "son"):
                 if k in akt:
                     t[k] = akt[k]
             break
@@ -376,11 +376,15 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     hava = [h["metin"] for h in g["hava"] if herhangi(tr, h["anahtar"])]
 
     lipsync_mod = _lipsync_mi(tr) and not dikey  # dikey mod lipsync'i ezer
+    # Kadraj güvenliği: insan sahnelerinde baş kadrajda kalsın (A/B v3'te 5/40 videoda baş kesikti).
+    # Pozitif ipucu şart: hızlı modda (CFG 1.0) negatif prompt yok sayılır.
+    kadraj = g.get("kadraj_guvenligi", {}) if (tur_adi == "insan" or lipsync_mod) else {}
     if lipsync_mod:
         ls = g["lipsync"]
         parcalar = [
             f"{ls['cekim']}, {ozne}",
             ls["kamera"],
+            kadraj.get("pozitif"),
             ls["isik"],
             ls["lens"],
             ls["doku"],
@@ -391,6 +395,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             f"{t['cekim']}, {ozne}",
             t["hareket"],
             t["kamera"],
+            kadraj.get("pozitif"),
             *hava,
             isik,
             t["lens"],
@@ -406,7 +411,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
         prompt = f"{g['dikey_on']} {prompt[:1].lower()}{prompt[1:]}"
     uyarilar = _risk_uyanisi(tr)
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
-            "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar}
+            "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar,
+            "negatif_ek": kadraj.get("negatif", "")}
 
 
 # ---------------------------------------------------------------- isteğe bağlı küçük LLM
@@ -483,6 +489,9 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
         metin = olumlu_yap(llm_gelistir(fikir, dikey, cihaz, seed, sonuc["ceviri"]).strip().strip('"'))
         if dikey and not metin.lower().startswith("vertical video"):
             metin = "Vertical video, " + metin[:1].lower() + metin[1:]
+        poz = kutuphane()["gelistirici"].get("kadraj_guvenligi", {}).get("pozitif", "")
+        if sonuc.get("negatif_ek") and poz and "headroom" not in metin.lower():  # LLM de kadrajı korusun
+            metin = f"{metin.rstrip(' .')}. {poz}."
         n = kelime_sayisi(metin)
         if ingilizce_mi(metin) and 50 <= n <= 170:
             sonuc.update(prompt=metin, yontem=f"LLM ({LLM_MODELI})")

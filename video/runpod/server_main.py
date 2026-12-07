@@ -370,6 +370,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
                 final_prompt = sonuc["prompt"]
+                negative = _kadraj_negatif(req, negative, sonuc)
                 job["enhanced_prompt"] = urllib.parse.quote(final_prompt[:500])
                 print(f"[job:{jid[:8]}] prompt gelistirildi: {final_prompt[:80]}")
             except Exception as _ge:
@@ -749,6 +750,15 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     return sonuc
 
 
+def _kadraj_negatif(req, negative, sonuc):
+    """İnsan sahnesinde kadraj negatifini (kesik baş) ekler; kullanıcının kendi negatifine dokunmaz.
+    Yalnız CFG > 1'de etkili; hızlı modda prompttaki pozitif kadraj ipucu iş görür."""
+    ek = (sonuc or {}).get("negatif_ek", "")
+    if not ek or req.negative or ek in negative:
+        return negative
+    return f"{negative}, {ek}"
+
+
 def _kacin_negatif(req, negative):
     """KAÇINILACAKLAR'ı negatif prompta ekler (yalnızca CFG > 1'de etkili; LoRA/CFG 1'de yok sayılır)."""
     if not (req.avoid and req.guidance > 1.0 and _GELISTIR_OK) or req.negative:
@@ -906,6 +916,7 @@ async def generate(req: GenerateRequest):
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
                 final_prompt    = sonuc["prompt"]
+                negative        = _kadraj_negatif(req, negative, sonuc)
                 enhanced_prompt = final_prompt
                 print(f"[generate] prompt gelistirildi ({sonuc['yontem']}): {final_prompt[:80]}")
             except Exception as _ge:

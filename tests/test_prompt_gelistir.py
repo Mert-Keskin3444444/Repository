@@ -184,16 +184,16 @@ def test_insan_hareketi_eyleme_uygun():
         s = g.gelistir(p)["prompt"].lower()
         for yuruyus in ("heel-to-toe", "each stride", "each step"):
             assert yuruyus not in s, (p, yuruyus)
-        assert "breathing" in s, p
-        # Tam boy dans çekiminde yüz küçük kalır; mimik ayrıntısı yerine tüm vücut netliği istenir (A/B ab07)
+        # Tam boy dans çekiminde yüz küçük kalır; mimik/nefes ayrıntısı yerine sürekli hareket istenir (A/B ab07)
         if "dans" not in p:
+            assert "breathing" in s, p
             assert "micro-expressions" in s, p
 
 
 def test_insansi_hareket():
     # yürüyen insan → walking aktivite (heel/gait)
     p_yuru = g.gelistir("yağmurda yürüyen yaşlı adam")["prompt"].lower()
-    assert "heel" in p_yuru or "gait" in p_yuru or "foot" in p_yuru, "yürüme hareketi eksik"
+    assert "walks" in p_yuru or "gait" in p_yuru or "stepping" in p_yuru, "yürüme hareketi eksik"
     # koşan insan → running aktivite
     p_kos = g.gelistir("parkta koşan genç kadın")["prompt"].lower()
     assert "run" in p_kos or "stride" in p_kos or "athletic" in p_kos, "koşma hareketi eksik"
@@ -224,15 +224,6 @@ def test_aktivite_yanlis_pozitif():
     # koşullar (conditions) koşma aktivitesini tetiklememeli
     p_kosul = g.gelistir("zor koşullarda çalışan işçiler")["prompt"].lower()
     assert "forward lean" not in p_kosul, "koşullar yanlış aktivite tetikledi"
-
-
-if __name__ == "__main__":
-    # Dosyanın SONUNDA olmalı: ortadaki eski blok kendinden sonra tanımlanan testleri atlıyordu.
-    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
-    for ad, fn in testler:
-        fn()
-        print(f"ok  {ad}")
-    print(f"{len(testler)} test geçti")
 
 
 def test_genis_aci_balik_gozu_degil():
@@ -311,3 +302,57 @@ def test_olumsuz_obek_baglacta_biter():
     assert g.olumlu_yap("No people and no cars, a calm street.") == "A calm street."
     t = g.olumlu_yap("A dry storm without rain. Calm sea, without waves.")
     assert " ." not in t and t == "A dry storm. Calm sea."
+
+
+# --- A/B v3 (Madde 3A/3B): dans donması ve kesik baş ---------------------------------------
+_DONDURAN = ("relaxed groove", "unhurried", "simple weight shifts", "gentle bounce", "stable motion")
+
+
+def test_hareketli_sahne_donduran_kalip_yok():
+    """A/B v3 ab07/ab17: 'relaxed groove, unhurried, smooth stable motion' kişiyi ayakta bıraktı."""
+    for fikir in ("stüdyoda dans eden kadın", "sokakta dans eden iki genç",
+                  "trambolinde zıplayan çocuk", "parkta koşan genç kadın"):
+        s = g.gelistir(fikir)["prompt"].lower()
+        for kalip in _DONDURAN:
+            assert kalip not in s, (fikir, kalip)
+
+
+def test_dans_eylemi_basta_ve_surekli():
+    s = g.gelistir("stüdyoda dans eden kadın")["prompt"].lower()
+    assert "dances energetically" in s and "keeps moving" in s
+
+
+def test_insan_sahnesinde_kadraj_guvenligi():
+    """A/B v3: 40 videonun 5'inde baş kadraj dışıydı. Pozitif ipucu (CFG 1.0'da tek etkili yol) + negatif."""
+    for fikir in ("gün batımında sahilde yürüyen kadın", "trambolinde zıplayan çocuk",
+                  "stüdyoda dans eden kadın", "kameraya konuşan sunucu", "yaşlı balıkçı teknede ip sarıyor"):
+        r = g.gelistir(fikir)
+        assert "full head visible with generous headroom" in r["prompt"].lower(), fikir
+        assert "head out of frame" in r["negatif_ek"], fikir
+
+
+def test_insansiz_sahnede_kadraj_ipucu_yok():
+    for fikir in ("sisli kayalık sahil dalgaları", "kahve fincanı makro çekim", "soyut neon partikül akışı"):
+        r = g.gelistir(fikir)
+        assert "headroom" not in r["prompt"].lower() and not r["negatif_ek"], fikir
+
+
+def test_ziplama_kamera_cumlesi_olumlu_yap_ile_silinmez():
+    """'never leaves the frame' olumlu_yap'ta silinip kamera cümlesi kayboluyordu."""
+    s = g.gelistir("trambolinde zıplayan çocuk")["prompt"].lower()
+    assert "headroom above the highest point of the jump" in s
+
+
+def test_kadraj_negatifi_kutuphane_setlerinde():
+    neg = g.kutuphane()["negatifler"]
+    for k in ("karakter", "dikey", "lipsync"):
+        assert "cropped head" in neg[k] and "head out of frame" in neg[k], k
+
+
+if __name__ == "__main__":
+    # Dosyanın SONUNDA olmalı: ortadaki eski blok kendinden sonra tanımlanan testleri atlıyordu.
+    testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for ad, fn in testler:
+        fn()
+        print(f"ok  {ad}")
+    print(f"{len(testler)} test geçti")

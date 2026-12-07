@@ -5,9 +5,9 @@
     "temel": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards",
     "temel_zh": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
     "gercekci": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo",
-    "karakter": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, face distortion, changing face, identity drift, asymmetrical eyes, crossed eyes, extra limbs, missing limbs, extra arms, bad teeth, melted face, doll-like face, mannequin, uncanny valley, stiff pose",
-    "dikey": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, black bars, letterbox, pillarbox, split screen, frame border, cropped subject, subject cut off",
-    "lipsync": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, face distortion, changing face, identity drift, asymmetrical eyes, crossed eyes, extra limbs, missing limbs, extra arms, bad teeth, melted face, doll-like face, mannequin, uncanny valley, stiff pose, talking without mouth moving, closed mouth while speaking, teeth clipping, jaw distortion, unnatural mouth movement, blinking out of sync, lip sync error, moving camera, camera shake, panning shot"
+    "karakter": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, face distortion, changing face, identity drift, asymmetrical eyes, crossed eyes, extra limbs, missing limbs, extra arms, bad teeth, melted face, doll-like face, mannequin, uncanny valley, stiff pose, cropped head, cut off head, decapitated framing, head out of frame",
+    "dikey": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, black bars, letterbox, pillarbox, split screen, frame border, cropped subject, subject cut off, cropped head, cut off head, decapitated framing, head out of frame",
+    "lipsync": "Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static, overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers, poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture, messy background, three legs, many people in the background, walking backwards, cartoon, anime, illustration, 3D render, CGI, video game, plastic skin, waxy skin, airbrushed, oversaturated colors, HDR look, artificial lighting, flickering, morphing, warping, jittery motion, unnatural motion, slow motion artifacts, watermark, text, logo, face distortion, changing face, identity drift, asymmetrical eyes, crossed eyes, extra limbs, missing limbs, extra arms, bad teeth, melted face, doll-like face, mannequin, uncanny valley, stiff pose, talking without mouth moving, closed mouth while speaking, teeth clipping, jaw distortion, unnatural mouth movement, blinking out of sync, lip sync error, moving camera, camera shake, panning shot, cropped head, cut off head, decapitated framing, head out of frame"
   },
   "promptlar": [
     {
@@ -2077,7 +2077,10 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person walks with a natural heel-to-toe gait, arms swinging gently in alternation, body weight rolling smoothly from foot to foot with a slight hip sway; the head stays level and gaze forward, spine upright with an easy forward lean"
+        "hareket": "The person walks forward at a natural pace, arms swinging gently, stepping continuously through the frame",
+        "cekim": "Cinematic full shot",
+        "kamera": "The camera tracks alongside at walking speed, keeping the whole body in frame from head to feet",
+        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail"
       },
       {
         "anahtar": [
@@ -2090,10 +2093,11 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person runs with a natural athletic forward lean, arms pumping in rhythmic opposition, feet striking and springing off the ground with realistic impact; stride cadence is steady and human, breath rhythmically visible in the effort",
+        "hareket": "The person runs at a steady pace, arms pumping and legs striding, moving continuously through the frame",
         "cekim": "Cinematic full shot",
-        "kamera": "The camera tracks alongside at the same speed, keeping the whole body in frame",
-        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail"
+        "kamera": "The camera tracks alongside at the same speed, keeping the whole body in frame from head to feet",
+        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail",
+        "son": "Subtle film grain, natural colors, lively natural motion, documentary realism"
       },
       {
         "anahtar": [
@@ -2105,10 +2109,11 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person dances with a steady, relaxed groove — simple weight shifts from foot to foot, a gentle bounce in the knees and loose natural arm swings, breathing naturally, the whole body moving in one clear, unhurried rhythm",
+        "hareket": "The person dances energetically to the beat, stepping, turning and swinging the arms in big continuous moves; the whole body keeps moving from the first frame to the last",
         "cekim": "Cinematic full shot",
-        "kamera": "Fixed camera at chest height, the whole body stays in frame from head to feet",
-        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail"
+        "kamera": "Fixed camera at chest height, framed wide so the whole body stays in frame from head to feet with space above the head",
+        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail",
+        "son": "Subtle film grain, natural colors, lively natural motion, documentary realism"
       },
       {
         "anahtar": [
@@ -2179,10 +2184,11 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person jumps with natural biomechanics — legs bending to load, the whole body coiling then releasing upward, arms rising instinctively; at the apex a brief moment of weightlessness, then a natural landing absorption through knees and ankles",
+        "hareket": "The person jumps high again and again, bending the knees and springing upward with the arms swinging up on every jump",
         "cekim": "Cinematic full shot",
-        "kamera": "Fixed camera at waist height, framed wide enough to keep the whole jump in frame",
-        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail"
+        "kamera": "Fixed camera at waist height, framed wide with generous headroom above the highest point of the jump, the head stays inside the frame at all times",
+        "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail",
+        "son": "Subtle film grain, natural colors, lively natural motion, documentary realism"
       },
       {
         "anahtar": [
@@ -2192,7 +2198,8 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person climbs with deliberate, alternating arm-and-leg movements, weight shifting to each grip point in turn; the body stays close to the surface, muscles visibly engaged, breathing rhythmically with the effort"
+        "hareket": "The person climbs steadily upward, reaching for one hold after another with alternating arms and legs",
+        "son": "Subtle film grain, natural colors, lively natural motion, documentary realism"
       },
       {
         "anahtar": [
@@ -2204,7 +2211,7 @@
         "turler": [
           "insan"
         ],
-        "hareket": "The person stretches with slow, purposeful full-body extension — the spine lengthening, shoulders rolling back, arms reaching deliberately; the movement flows naturally from one joint to the next with relaxed muscular ease"
+        "hareket": "The person stretches slowly and fully, reaching the arms up and rolling the shoulders back"
       },
       {
         "turler": [
@@ -2217,6 +2224,11 @@
         ],
         "hareket": "The waves roll in at a steady rhythm and break against the shore, the white spray rising moderately and settling back; the light and exposure stay even and consistent from frame to frame"
       }
-    ]
+    ],
+    "kadraj_guvenligi": {
+      "aciklama": "İnsan sahnelerinde baş kadraj dışına çıkmasın (A/B v3: 20 çiftte 5 videoda baş kesik). Pozitif ipucu her modda etkili; negatif yalnız CFG > 1'de.",
+      "pozitif": "Full head visible with generous headroom, balanced framing",
+      "negatif": "cropped head, cut off head, decapitated framing, head out of frame"
+    }
   }
 }
