@@ -49,15 +49,19 @@ PROFILLER = {
         "sicaklik":    0.04,
         "egri":        "0/0 0.25/0.28 0.5/0.55 0.75/0.80 1/1",
     },
-    # Seedance'ın karakteristik teal-orange renk gradyanı (soğuk gölge + sıcak ön plan)
+    # Seedance'ın karakteristik teal-orange renk gradyanı (soğuk gölge + sıcak ön plan).
+    # Kalibrasyon (7 Ara): S-eğrisi RGB kanallarını ayrı gerdiği için zaten doygunluk katıyor; eski
+    # tokluk 1.28 + vurgularda rh=0.05 cildi ve CFG 5 sinema çıktısını kırmızı-turuncuya yakıyordu
+    # (turuncu yüzeyde R 255'e kırpılıyor, koyu ten doygunluğu 0.57->0.78). Tokluk eğriyi dengeler,
+    # teal-orange açıklığı korunarak (pl=1) hafifletildi; sınırlar tests/test_renk_seedance_kalibrasyon.py.
     "seedance": {
         "kontrast":    1.12,
-        "tokluk":      1.28,
+        "tokluk":      0.95,
         "keskinlik":   0.7,
-        "sicaklik":    0.03,
+        "sicaklik":    0.0,
         "egri":        "0/0 0.25/0.27 0.5/0.54 0.75/0.79 1/1",
-        # Teal-orange: gölgelere mavi-yeşil, vurgulara sarı-turuncu
-        "teal_orange": True,
+        # Teal-orange: gölgelere mavi-yeşil, vurgulara hafif amber
+        "teal_orange": "rs=-0.02:gs=0.005:bs=0.03:rh=0.012:gh=0.004:bh=-0.012:pl=1",
     },
 }
 
@@ -89,48 +93,41 @@ def gren_filtresi(gren: int):
     return f"noise=c0s={int(gren)}:c0f=t+u"
 
 
-def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int, gren: int = 0) -> None:
-    """FFmpeg filtreleriyle sinematik renk gradyanı uygular."""
-
+def renk_filtreleri(profil: dict, gren: int = 0) -> list:
+    """Profilin ffmpeg filtre zinciri (sırasıyla): doygunluk, kontrast eğrisi, keskinlik, renk dengesi, gren."""
     # Kontrast eq ile DEĞİL eğriyle: eq=contrast orta griden doğrusal gerdiği için gölgeleri kırpıyordu
     # (gerçek videoda tam siyah piksel %0.24 -> "orta" %7, "güçlü" %8). Eğride uçlar sabit, kontrast
     # orta tonlara uygulanıyor; taban/omuz noktaları gölge ve parlak ayrıntıyı koruyor.
-    eq_filter = f"eq=saturation={profil['tokluk']:.3f}"
-    curves_filter = f"curves=master='{egri_kontrast(profil['egri'], profil['kontrast'])}'"
+    filtreler = [
+        f"eq=saturation={profil['tokluk']:.3f}",
+        f"curves=master='{egri_kontrast(profil['egri'], profil['kontrast'])}'",
+        # Unsharp mask: yalnız luma; kroma amount=0 (chroma_msize en az 3 olmalı)
+        f"unsharp=5:5:{profil['keskinlik']:.2f}:5:5:0",
+    ]
 
-    # Unsharp mask: luma (Y) kanalını keskinleştirir, kroma amount=0 (değişmez)
-    # chroma_msize_x/y minimum 3 olmalı; amount=0 ile etki sıfırdır
-    unsharp_filter = f"unsharp=5:5:{profil['keskinlik']:.2f}:5:5:0"
-
-    filtreler = [eq_filter, curves_filter, unsharp_filter]
-
-    # Teal-orange renk gradyanı (Seedance profili): gölgelere mavi-yeşil, vurgulara turuncu
+    # Teal-orange renk gradyanı (Seedance profili): gölgelere mavi-yeşil, vurgulara amber; pl=1 açıklığı korur
     if profil.get("teal_orange"):
-        # Gölgeler: hafif teal (kırmızı -, yeşil +, mavi +)
-        # Vurgular: hafif amber (kırmızı +, yeşil +, mavi -)
-        to_filter = (
-            "colorbalance="
-            "rs=-0.04:gs=0.02:bs=0.06:"   # shadows: teal
-            "rm=0.00:gm=0.00:bm=0.00:"    # midtones: nötr
-            "rh=0.05:gh=0.02:bh=-0.04"    # highlights: amber/orange
-        )
-        filtreler.append(to_filter)
+        filtreler.append(f"colorbalance={profil['teal_orange']}")
 
     # İsteğe bağlı sıcaklık (shadows/midtones'a sarı-turuncu ekler)
     s = profil["sicaklik"]
     if abs(s) > 0.001 and not profil.get("teal_orange"):
-        cb_filter = (
+        filtreler.append(
             f"colorbalance="
             f"rs={s:.3f}:gs={s*0.4:.3f}:bs={-s:.3f}:"
             f"rm={s*0.5:.3f}:gm={s*0.2:.3f}:bm={-s*0.5:.3f}"
         )
-        filtreler.append(cb_filter)
 
     # Gren en sonda: keskinleştirme greni büyütmesin, renk dengesi greni boyamasın
     g = gren_filtresi(gren)
     if g:
         filtreler.append(g)
+    return filtreler
 
+
+def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int, gren: int = 0) -> None:
+    """FFmpeg filtreleriyle sinematik renk gradyanı uygular."""
+    filtreler = renk_filtreleri(profil, gren)
     vf = ",".join(filtreler)
 
     cmd = [
