@@ -2315,6 +2315,71 @@
           "yakın"
         ],
         "fizik_ek": "embers and sparks drift upward, carried by the heat shimmer"
+      },
+      {
+        "zemin_anahtar": [
+          "duman",
+          "sis",
+          "fog",
+          "smoke",
+          "sisli",
+          "dumanlı"
+        ],
+        "hareket_anahtar": [
+          "yakın",
+          "yanında",
+          "içinde",
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "geçen",
+          "geçiyor"
+        ],
+        "fizik_ek": "smoke curls and drifts around the moving figure, tendrils catching the light"
+      },
+      {
+        "zemin_anahtar": [
+          "rüzgar",
+          "rüzgâr",
+          "wind",
+          "yaprak",
+          "leaf",
+          "yapraklar"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "zıplayan",
+          "dönüyor",
+          "hareket"
+        ],
+        "fizik_ek": "leaves and petals spiral upward in the wake of movement"
+      },
+      {
+        "zemin_anahtar": [
+          "kum",
+          "sand",
+          "toz",
+          "dust",
+          "kumlu",
+          "çöl"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "atlayan",
+          "zıplayan",
+          "yürüyen"
+        ],
+        "fizik_ek": "dust and sand spray outward from each footfall, catching the light"
       }
     ]
   }
