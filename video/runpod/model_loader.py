@@ -232,9 +232,10 @@ def _load_i2v_model():
     t0 = time.time()
     vae  = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32, **_lfo)
     pipe = WanImageToVideoPipeline.from_pretrained(model_id, vae=vae, torch_dtype=dtype, **_lfo)
-    # CPU offload: her modül GPU'ya sadece kullanılırken taşınır → peak VRAM ~6 GB'a düşer
-    # pipe.to("cuda") YOK — enable_model_cpu_offload() kendi halleder
-    pipe.enable_model_cpu_offload()
+    # ERR-FOX-05: A40 (48 GB) veya büyük VRAM'de cpu_offload yerine GPU'da tam kal.
+    # hizlandir.yerlestir("auto"): >= 40 GB ise "gpu" (pipe.to("cuda")), aksi halde "offload".
+    import hizlandir as _hizlandir_i2v
+    _hizlandir_i2v.yerlestir(pipe, "auto")
     try:
         pipe.vae.enable_tiling()
         pipe.vae.enable_slicing()

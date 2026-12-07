@@ -467,13 +467,21 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
 
         job["stage"]    = "video uretiliyor"
         job["progress"] = 10
-        path, _ = await _uret_birlestir_vision(
+        job["_retry_count"] = 0
+        _t0_diffusion = time.time()
+        path, _vision = await _uret_birlestir_vision(
             final_prompt, negative, width, height, clip_frames, n_clips,
             req.steps, req.guidance, req.seed, ts, uid, job, req, path, actual_dur, f"job:{jid[:8]}",
         )
+        job["_t_diffusion"] = round(time.time() - _t0_diffusion, 1)
+        # re-roll sayısı: _uret_birlestir_vision döngü sayısı - 1
+        if _vision is not None:
+            _deneme_sayisi = job.get("_deneme", 1)
+            job["_retry_count"] = max(0, _deneme_sayisi - 1)
         if req.resolution in workers.BUYUTME_HEDEFI:
             job["stage"]    = f"{req.resolution} buyutuluyor"
             job["progress"] = 76
+            _t0_upscale = time.time()
             async with state._GPU_LOCK:
                 # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
                 pipe_was_loaded = state.PIPE is not None
@@ -484,9 +492,13 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_gpu_reload_worker)
+            job["_t_upscale"] = round(time.time() - _t0_upscale, 1)
+        else:
+            job["_t_upscale"] = None
 
         # --- Lipsync + ses gömme ---
         lipsync_warning = None
+        _t0_ses_mux = time.time()
         if req.speech:
             path, lipsync_warning = await _run_tts_lipsync_pipeline(
                 req.speech, req.voice, req.lang, req.emotion,
@@ -505,6 +517,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events)
             if _sfx_uyari:
                 job["warning"] = "; ".join(filter(None, [job.get("warning"), _sfx_uyari]))
+        job["_t_ses_mux"] = round(time.time() - _t0_ses_mux, 1)
 
         # --- QC kapısı ---
         t_qc = time.time()
@@ -527,10 +540,12 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         job["result"]   = os.path.basename(path)
         # ERR-FOX-05: 6-kalem süre dökümü (profiling)
         job["timing"] = {
+            "load_sn":        job.get("_t_load"),
             "diffusion_sn":   job.get("_t_diffusion"),
             "upscale_sn":     job.get("_t_upscale"),
             "ses_mux_sn":     job.get("_t_ses_mux"),
             "qc_sn":          t_qc_sure,
+            "retry_sayisi":   job.get("_retry_count", 0),
             "toplam_sn":      elapsed,
         }
 
