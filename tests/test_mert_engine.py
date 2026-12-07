@@ -250,6 +250,12 @@ def test_turkce_olumsuz_fiil_ses_istemez():
     assert parse("alkış kesilmiyor").sfx_triggers == ["applause"]
     assert parse("yağmur bitmiyor").sfx_triggers == ["rain"]
     assert parse("Kuşlar ötüyor, rüzgâr esmiyor").sfx_triggers == ["birds_chirping"]
+    # H2 üçüncü tur: olumsuz sıfat-fiil (-meyen/-mayan, -mediği/-madığı)
+    for p in ("Dans etmeyen kadın oturuyor.", "trambolinde zıplamayan çocuk",
+              "havlamayan köpek bahçede", "kadının dans etmediği bir oda"):
+        assert parse(p).sfx_triggers == [], p
+    assert parse("Dans etmeyen kadının yanında köpek havlıyor").sfx_triggers == ["dog_bark"]
+    assert parse("konuşmadan dans eden kadın").sfx_triggers == ["dance_steps"]
 
 
 def test_bale_breakdance_hareket_sesi():

@@ -540,7 +540,9 @@ _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\
 # Türkçe olumsuz fiil çekimi (-mıyor/-miyor/-muyor/-müyor, -maz/-mez, -madı/-medi, değil). Yalnız SFX
 # eşlemesinde kullanılır: görsel prompttaki olumsuzluk kapsamı (_OLUMSUZ) değişmez.
 _FIIL_OLUMSUZ = re.compile(r'(?<!\w)(?:\w{2,}m[ıiuü]yor\w*|\w{2,}m[ae]d[ıi](?:lar|ler)?|'
-                           r'\w{2,}m[ae]m[ıi]ş\w*|değil\w*)(?!\w)', re.I)
+                           r'\w{2,}m[ae]m[ıi]ş\w*|değil\w*|'
+                           # olumsuz sıfat-fiil: "dans etmeyen", "zıplamayan", "havlamadığı"
+                           r'\w{2,}m[ae]y[ae]n(?:lar|ler)?\w*|\w{2,}m[ae]d[ıi]ğ\w*)(?!\w)', re.I)
 # -maz/-mez bilerek yok: "Yılmaz", "Sönmez", "bitmez tükenmez" ad/sıfat olarak çok yaygın
 # Durmayı olumsuzlamak sesi sürdürür: "yağmur dinmedi", "köpek susmuyor", "alkış kesilmiyor"
 _DURMA_KOKU = re.compile(r'(?:din|dur|kesil|bit|sus|azal|yatış|sön|dindi|hafifle)', re.I)
@@ -567,6 +569,10 @@ def _olumsuz_fiil_kapsami_disi(parca: str) -> str:
         if sf:
             kalan.append(onek[:sf[-1].end()])
         bas = m.end()
+        if re.search(r'(?:y[ae]n(?:lar|ler)?|ğ\w*)$', m.group(0), re.I):
+            # olumsuz sıfat-fiil nitelediği adı da kapsar: "havlamayan köpek"
+            sonraki = re.match(r'\W*\w+', parca[bas:])
+            bas += sonraki.end() if sonraki else 0
     kalan.append(parca[bas:])
     return " ".join(k for k in kalan if k.strip())
 
