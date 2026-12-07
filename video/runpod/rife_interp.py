@@ -77,6 +77,9 @@ def main():
     p.add_argument("--fp32", action="store_true", help="GPU'da fp16 yerine fp32 (daha yavaş, neredeyse aynı)")
     p.add_argument("--crf", type=int, default=18); p.add_argument("--preset", default="medium")
     p.add_argument("--ses", default=None, help="Sesin alınacağı dosya (varsayılan: --video)")
+    p.add_argument("--vf", default=None,
+                   help="Son kodlamada uygulanacak ffmpeg video filtresi (hd60 renk düzeltmesi: ayrı bir "
+                        "yeniden kodlama geçişi ve onun kalite kaybı olmasın)")
     p.add_argument("--cpu", action="store_true", help="Test için CPU'da çalıştır")
     a = p.parse_args()
 
@@ -103,7 +106,7 @@ def main():
     # Ses videodan uzun olduğunda AAC kodlayıcı gecikmesi -shortest'ı atlatabilir; açıkça süre sınırla.
     _ff_args = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
                 "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
-                "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
+                "-map", "0:v", "-map", "1:a?", *(["-vf", a.vf] if a.vf else []), "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n > 0:
         _ff_args += ["-t", f"{n / float(src):.6f}"]
