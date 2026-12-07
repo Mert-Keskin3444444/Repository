@@ -132,3 +132,33 @@ def test_sunucu_mekan_ve_yasak_alanlarini_korur(monkeypatch):
     srv._sahne_ve_sfx_dogrula(req)
     assert req.sfx_events[0]["mekan"] == "ic" and req.sfx_events[0]["yasak"] == ["birds"]
     assert req.sfx_events[1]["mekan"] is None and req.sfx_events[1]["yasak"] == []
+
+
+@pytest.mark.parametrize("metin,istenen,yasak", [
+    # olumsuzluk yan cümleyle sınırlı: istenen ses düşmez, yasaklanmaz
+    ("karlı ormanda yürüyen tilki, rüzgar uğulduyor, kuş sesi olmasın", {"wind"}, {"birds chirping"}),
+    ("rüzgar esiyor, kuş sesi olmasın", {"wind"}, {"birds chirping"}),
+    ("fox walking in a snowy forest, wind howling, no birds", {"wind"}, {"birds chirping"}),
+    ("yağmur yağıyor ama gök gürültüsü olmasın", {"rain"}, {"thunder"}),
+    ("Rain falling, not too loud", {"rain"}, set()),
+    # liste öğeleri olumsuzluğu yüklemden alır (TR sonda, EN başta)
+    ("kuş, rüzgar ve yağmur sesi olmasın", set(), {"birds chirping", "wind", "rain"}),
+    ("no birds, wind or rain", set(), {"birds chirping", "wind", "rain"}),
+])
+def test_olumsuzluk_kapsami_yan_cumle(metin, istenen, yasak):
+    pp = parse(metin)
+    bulunan = {e["sfx"] for e in pp.sfx_events}
+    assert istenen <= bulunan, bulunan
+    assert not (bulunan & {y.replace(" ", "_") for y in yasak}), bulunan
+    assert yasak <= set(pp.ses_yasak), pp.ses_yasak
+    assert not ({i.replace("_", " ") for i in istenen} & set(pp.ses_yasak)), pp.ses_yasak
+
+
+@pytest.mark.parametrize("metin,var,yok", [
+    ("fox walking in a snowy forest, wind howling", "wind", "wolf_howl"),
+    ("howling wind over the hills", "wind", "wolf_howl"),
+    ("a wolf howls at the moon", "wolf_howl", None),
+])
+def test_ruzgar_ulumasi_kurt_degil(metin, var, yok):
+    bulunan = {e["sfx"] for e in parse(metin).sfx_events}
+    assert var in bulunan and (yok is None or yok not in bulunan), bulunan

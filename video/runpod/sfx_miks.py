@@ -558,18 +558,41 @@ def mmaudio_negatifi(olaylar):
     return ", ".join([MMAUDIO_NEGATIF, *yasak_sesler(olaylar)])
 
 
+# İstenen sesin doğal parçası olan sesler yasaklanmaz: yağmur sudur, dalga sudur (kapalı mekânda
+# "yağmur sesi" isteyince "water" yasağı CLAP denetiminde yağmuru yasak ses sayıyordu).
+_ESDEGER = {
+    "rain": ("water",), "heavy_rain": ("water",), "storm": ("water", "rain", "wind"),
+    "ocean_waves": ("water", "waves", "ocean"), "river_stream": ("water", "river", "stream"),
+    "waterfall": ("water",), "snow_wind": ("wind", "snow"), "wind_storm": ("wind",),
+    "wind_light": ("wind",), "forest_ambience": ("forest", "leaves", "birds", "bird"),
+}
+
+
+def _kok(w):
+    w = w.split()[0].lower()
+    return w[:-1] if w.endswith("s") and len(w) > 3 else w
+
+
 def yasak_sesler(olaylar):
-    """Sahnede duyulmaması gereken sesler: iç mekân + sahne kilidi + prompt yasağı; açıkça istenenler hariç."""
-    yasak = list(IC_MEKAN_NEGATIF) if ic_mekan(olaylar) else []
-    for o in olaylar:
-        yasak += SAHNE_YASAK.get(o["sfx"], ())
-    for o in olaylar:                       # prompttan gelen ses yasağı (parser ses_yasak)
-        yasak += [str(w) for w in (o.get("yasak") or [])]
+    """Sahnede duyulmaması gereken sesler: prompt yasağı + sahne kilidi + iç mekân; açıkça istenenler
+    ve onların doğal parçaları hariç. Sıra önemli: MMAudio'nun metin kodlayıcısı (CLIP) 77 token'dan
+    sonrasını keser, kullanıcının açık yasağı başta kalmalı. Aynı kökten tek terim (birds / bird chirping)."""
+    # prompttan gelen ses yasağı (parser ses_yasak): parser istenenleri zaten çıkardı, muafiyet uygulanmaz
+    acik = [str(w) for o in olaylar for w in (o.get("yasak") or [])]
+    otomatik = [w for o in olaylar for w in SAHNE_YASAK.get(o["sfx"], ())]
+    if ic_mekan(olaylar):
+        otomatik += IC_MEKAN_NEGATIF
     istenen = mmaudio_tarifi(olaylar).lower()
-    ek = []
-    for w in yasak:
-        if w.split()[0] not in istenen and w not in ek:
-            ek.append(w)
+    muaf = {_kok(w) for o in olaylar for w in _ESDEGER.get(o["sfx"], ())}
+    ek, kokler = [], set()
+    for w, kullanici in [(w, True) for w in acik] + [(w, False) for w in otomatik]:
+        k = _kok(w) if w.strip() else ""
+        if not k or k in kokler:
+            continue
+        if not kullanici and (w.split()[0] in istenen or k in muaf):
+            continue
+        kokler.add(k)
+        ek.append(w)
     return ek
 
 
