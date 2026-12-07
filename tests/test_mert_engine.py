@@ -281,3 +281,28 @@ def test_aglamakli_benzetme_adimlarla():
     assert parse("Ağır adımlarla yürüyor.").sfx_triggers == ["footsteps"]
     assert parse("Adım sesleri").sfx_triggers == ["footsteps"]
     assert parse("Bebek ağlıyor.").sfx_triggers == ["crying"]
+    # ad benzetmesi: "kurt gibi" ses kaynağı değil, yüklemdeki ses kalır
+    assert parse("Köpek kurt gibi uluyor.").sfx_triggers == ["dog_bark"]
+    assert parse("Bebek gibi ağlıyor").sfx_triggers == ["crying"]
+    assert parse("a dog barks like a wolf").sfx_triggers == ["dog_bark"]
+    assert parse("köpek gibi havlayan adam").sfx_triggers == ["dog_bark"]
+
+
+def test_ses_katalogu_tarama_eksikleri():
+    """GM tam tarama (7 Ara): yaygın Türkçe/İngilizce ses cümleleri boş dönüyor ya da fazla ses ekliyordu."""
+    from mert_engine.prompt.parser import parse
+    beklenen = {
+        "Gök gürlüyor.": ["thunder"], "Dere şırıl şırıl akıyor.": ["river_stream"],
+        "Şömine yanıyor.": ["fire_crackling"], "Saat tik tak ediyor.": ["clock_tick"],
+        "Bomba patlıyor.": ["explosion"], "Kapı zili çalıyor.": ["doorbell"],
+        "Araba kornası çalıyor.": ["car_horn"], "Çocuklar oynuyor.": ["children_playing"],
+        "Kadın gülüyor.": ["laughter"], "a woman laughing": ["laughter"],
+        "glass shattering": ["glass_break"], "a clock ticking": ["clock_tick"],
+        "Ambulans sireni.": ["ambulance_siren"],
+        # yanlış pozitif olmamalı
+        "Kadın gülümsüyor.": [], "gülen yüzlü kadın portresi": [], "derece derece ısınıyor": [],
+        "Kadın gülmüyor.": [],
+    }
+    for p, b in beklenen.items():
+        assert parse(p).sfx_triggers == b, (p, parse(p).sfx_triggers)
+    assert "car_horn" in parse("a car honking").sfx_triggers
