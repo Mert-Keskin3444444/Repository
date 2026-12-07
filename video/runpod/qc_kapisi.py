@@ -243,7 +243,7 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
         if audio_bekleniyor:
             return {"pass": False, "has_audio": False,
                     "error": "audio_stream_missing: ses eklenmesi beklendi ama video'da ses akışı yok (0 audio streams)"}
-        return {"pass": True, "has_audio": False, "skipped": "no_audio_stream"}
+        return {"pass": False, "has_audio": False, "error": "ses_eksik"}
 
     lufs_min = thr.get("audio_lufs_min", -23.0)
     lufs_max = thr.get("audio_lufs_max", -9.0)
