@@ -283,9 +283,13 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str,
     try:
         req_dur = duration_secs if duration_secs > 0 else None
         qc = await workers._in_thread(_run_qc, path, req_dur, resolution,
-                                      audio_bekleniyor=audio_bekleniyor)
+                                      audio_bekleniyor=audio_bekleniyor,
+                                      target_fps=workers.uretim_fps(resolution))
         summary = {
             "pass":         qc["pass"],
+            "karar":        qc.get("karar"),
+            "p0":           qc.get("p0", []),
+            "p1":           qc.get("p1", []),
             "errors":       qc.get("errors", []),
             "elapsed_secs": qc.get("elapsed_secs"),
         }
@@ -1125,7 +1129,13 @@ async def generate(req: GenerateRequest):
         if qc_result:
             resp_headers["X-QC"] = "pass" if qc_result.get("pass") else "fail"
             if not qc_result.get("pass") and qc_result.get("errors"):
-                resp_headers["X-QC-Warning"] = "; ".join(qc_result["errors"])[:200]
+                # Latin-1 dışı karakter (ı, ç ...) başlıkta 500'e yol açar (BUG-4 ile aynı sınıf)
+                resp_headers["X-QC-Warning"] = urllib.parse.quote("; ".join(qc_result["errors"])[:200])
+            if qc_result.get("karar"):
+                resp_headers["X-QC-Karar"] = qc_result["karar"]
+                veto = qc_result.get("p0", []) + qc_result.get("p1", [])
+                if veto:
+                    resp_headers["X-QC-Veto"] = ",".join(veto)
 
         return FileResponse(
             path,
