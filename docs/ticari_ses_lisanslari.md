@@ -52,3 +52,25 @@ Not: ses QC'sinde kullanılan CLAP (`laion/clap-htsat-unfused`) Apache-2.0'dır,
 
 MMAudio, ticari lansmana kadar ve ticari olmayan kullanımda birincil motor olarak kalır (Mert'in PR #150
 onayı).
+
+## Ticari motorların kurulumu ve yükümlülükler (PR #168)
+
+`MERT_SFX_TICARI=1` iken varsayılan sıra `stable_audio,kutuphane` olur.
+
+**Stable Audio Open (`stable_audio`)**
+- Model gated: podda kullanılan Hugging Face hesabı
+  [stabilityai/stable-audio-open-1.0](https://huggingface.co/stabilityai/stable-audio-open-1.0)
+  sayfasında lisansı kabul etmiş olmalı, `HF_TOKEN` tanımlı olmalı. Yoksa motor yüklenemez, sıradaki
+  motora geçilir ve işe kırmızı uyarı yazılır.
+- Ticari kullanım öncesi [Stability AI'ye kayıt](https://stability.ai/community-license-agreement) zorunlu.
+- Sitenin hakkında sayfasında ya da ürün dokümanında **"Powered by Stability AI"** ibaresi görünür olmalı.
+- Model dağıtılırsa (dağıtmıyoruz) NOTICE dosyasında: "This Stability AI Model is licensed under the
+  Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved".
+- Şirket ve bağlı şirketlerin yıllık geliri 1 milyon $'ı geçince lisans sona erer; Enterprise lisans
+  alınmalı ya da `MERT_SFX_MOTOR=kutuphane` ile yalnız kütüphaneye geçilmeli.
+
+**CC0 kütüphane (`kutuphane`)**
+- Dizin: `MERT_SFX_KUTUPHANE` (varsayılan `/workspace/sfx_kutuphane`).
+- `kutuphane.json`: `[{"dosya": "ruzgar.wav", "lisans": "CC0", "kaynak": "<url>", "etiket": "wind blowing"}]`.
+- Yalnız `lisans` değeri `CC0`, `CC0-1.0` ya da `kendi` olan klipler kullanılır; diğerleri günlükte
+  atlanır. Her klibin kaynağı `kaynak` alanında saklanmalı (denetim izi).
