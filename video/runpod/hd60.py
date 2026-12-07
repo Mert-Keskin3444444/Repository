@@ -92,9 +92,9 @@ def esrgan():
     cap = cv2.VideoCapture(kaynak)
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{tw}x{th}",
                            "-r", str(src_fps), "-i", "-", *KAYIPSIZ, up], stdin=subprocess.PIPE)
-    while True:  # akış: 4'er kare oku, büyüt, ffmpeg'e ham yaz (tüm video RAM'e alınmaz)
+    while True:  # ERR-FOX-05: 8'er kare oku (A40 48 GB güvenli; eski: 4), büyüt, ffmpeg'e ham yaz (tüm video RAM'e alınmaz)
         fr = []
-        while len(fr) < 4:
+        while len(fr) < 8:
             ok, f = cap.read()
             if not ok: break
             fr.append(f)
