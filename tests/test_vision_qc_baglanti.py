@@ -38,8 +38,8 @@ def _kur(sm, monkeypatch, tmp_path, sonuclar):
     """Üretim/birleştirme sahte; vision QC sırayla `sonuclar` döner."""
     cagri = {"seed": [], "uid": [], "qc_prompt": []}
 
-    def uret(prompt, neg, w, h, f, n, steps, g, seed, ts, uid, job, *a):
-        cagri["seed"].append(seed); cagri["uid"].append(uid)
+    def uret(prompt, neg, w, h, f, n, steps, g, seed, ts, uid, job, *a, **k):
+        cagri["seed"].append(seed); cagri["uid"].append(uid); cagri.setdefault("fps", []).append(k.get("dst_fps"))
         return [f"klip_{uid}"], []
 
     def birlestir(klipler, ara, path, dur, ts, uid, res):
@@ -168,6 +168,89 @@ def test_clip_safetensors_revizyonu_sabit():
     assert '"openai/clip-vit-base-patch32": "c237dc49a33fc61debc9276459120b7eac67e7ef"' in s
     govde = s[s.index("def clip_skorlayici("):s.index("def run_vision_qc(")]
     assert "use_safetensors" in govde and "revision" in govde
+
+
+def test_4kda_dogrudan_24fps_uretilir(sm, monkeypatch, tmp_path):
+    """16->60->24 çift ara kare (el/kol hayaleti) yerine 4K'da doğrudan 16->24."""
+    c = _kur(sm, monkeypatch, tmp_path, [GECTI])
+    _calistir(sm, tmp_path, {})
+    assert c["fps"] == [24]
+    assert sm.workers.uretim_fps("1080p") == 60 and sm.workers.uretim_fps("720p") == 60
+
+
+def test_qc_gpu_kilidi_icinde_calisir(sm, monkeypatch, tmp_path):
+    """CLIP ilk yüklemesi eşzamanlı LoRA/model yüklemesiyle çakışmasın (pod: meta tensor hatası)."""
+    _kur(sm, monkeypatch, tmp_path, [GECTI])
+    kilitli = []
+
+    def qc(path, prompt):
+        kilitli.append(sm.state._GPU_LOCK.locked())
+        return GECTI
+
+    monkeypatch.setattr(sm.workers, "_vision_qc_worker", qc)
+    _calistir(sm, tmp_path, {})
+    assert kilitli == [True]
+
+
+def test_clip_meta_tensor_hatasinda_sinirli_yeniden_dener(sm, monkeypatch):
+    import qc_kapisi
+    n = {"k": 0}
+
+    def patla(**k):
+        n["k"] += 1
+        raise NotImplementedError("Cannot copy out of meta tensor; no data!")
+
+    monkeypatch.setattr(qc_kapisi, "clip_skorlayici", patla)
+    monkeypatch.delenv("MERT_VISION_CLIP", raising=False)
+    monkeypatch.setattr(sm.workers, "_VISION_SKORLAYICI", None)
+    monkeypatch.setattr(sm.workers, "_VISION_CLIP_DENEME", 0)
+    for _ in range(6):
+        assert sm.workers._vision_skorlayici() is None
+    assert n["k"] == 3  # 2 geçici yeniden deneme, 3.'de kalıcı olarak kapanır
+    assert sm.workers._VISION_SKORLAYICI is False
+
+
+def test_clip_meta_sonrasi_basarili_yukleme(sm, monkeypatch):
+    import qc_kapisi
+    sira = iter([NotImplementedError("Cannot copy out of meta tensor"), "SKOR"])
+
+    def yukle(**k):
+        x = next(sira)
+        if isinstance(x, Exception):
+            raise x
+        return x
+
+    monkeypatch.setattr(qc_kapisi, "clip_skorlayici", yukle)
+    monkeypatch.delenv("MERT_VISION_CLIP", raising=False)
+    monkeypatch.setattr(sm.workers, "_VISION_SKORLAYICI", None)
+    monkeypatch.setattr(sm.workers, "_VISION_CLIP_DENEME", 0)
+    assert sm.workers._vision_skorlayici() is None
+    assert sm.workers._vision_skorlayici() == "SKOR"
+
+
+def test_isler_fifo_bastan_sona_calisir(sm, monkeypatch):
+    """Eşzamanlı işlerde ilk işin büyütme aşaması sonraki işlerin üretiminin arkasına düşmesin."""
+    olay = []
+
+    async def ic(jid, job, req):
+        olay.append((jid, "basla", job["status"]))
+        for asama in ("uret", "qc", "buyut"):
+            async with sm.state._GPU_LOCK:
+                await asyncio.sleep(0)
+                olay.append((jid, asama))
+        olay.append((jid, "bitti"))
+
+    monkeypatch.setattr(sm, "_run_generate_job_ic", ic)
+
+    async def _k():
+        sm.state._GPU_LOCK = asyncio.Lock()
+        sm.state._IS_SIRASI = None
+        await asyncio.gather(*(sm._run_generate_job(j, {"status": "queued"}, None) for j in ("a", "b", "c")))
+
+    asyncio.run(_k())
+    sira = [o[0] for o in olay]
+    assert sira == ["a"] * 5 + ["b"] * 5 + ["c"] * 5
+    assert olay[0][2] == "running"
 
 
 def test_poz_yuklenemezse_bir_daha_denenmez_ve_worker_gecirir(sm, monkeypatch):

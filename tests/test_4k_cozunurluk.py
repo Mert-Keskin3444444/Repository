@@ -30,7 +30,7 @@ def test_config_ve_qc_4k_biliyor():
 def test_server_4k_720p_uretir_ve_buyutur():
     s = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     # iki üretim yolu da boyutu ortak tablodan alır; 4k 720p boyutuna eşlenir (480x272'ye düşmez)
-    assert s.count("config.uretim_boyutu(req.resolution, _dikey_istek(req))") == 2
+    assert s.count('config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))') == 2
     import importlib.util
     spec = importlib.util.spec_from_file_location("_cfg4k", RUNPOD / "config.py")
     cfg = importlib.util.module_from_spec(spec)

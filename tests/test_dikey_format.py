@@ -59,7 +59,7 @@ def test_prompttan_dikey_algilama(metin, beklenen):
 def test_sunucu_istek_alani_ve_otomatik_algilama():
     s = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     assert "dikey:         Optional[bool] = None" in s
-    assert s.count("config.uretim_boyutu(req.resolution, _dikey_istek(req))") == 2
+    assert s.count('config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))') == 2
     assert "width, height = 832, 480" not in s and "width, height = 1280, 720" not in s
 
 
