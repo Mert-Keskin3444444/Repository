@@ -269,6 +269,13 @@ async def _run_tts_lipsync_pipeline(
     return path, lipsync_warning
 
 
+def _ses_bekleniyor(req) -> bool:
+    """Videoda ses akışı olmalı mı? SFX ya da konuşma (TTS/lipsync) istenmişse evet: ses adımı sessizce
+    düşerse QC P0 AUDIO_STREAM_ZERO ile reddeder (eskiden yalnız sfx_events bakılıyordu; konuşma ve
+    senkron /generate yolu kapsam dışıydı)."""
+    return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip())
+
+
 async def _apply_qc(path: str, duration_secs: float, resolution: str,
                     audio_bekleniyor: bool = False) -> dict:
     if not _QC_OK:
@@ -276,9 +283,13 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str,
     try:
         req_dur = duration_secs if duration_secs > 0 else None
         qc = await workers._in_thread(_run_qc, path, req_dur, resolution,
-                                      audio_bekleniyor=audio_bekleniyor)
+                                      audio_bekleniyor=audio_bekleniyor,
+                                      target_fps=workers.uretim_fps(resolution))
         summary = {
             "pass":         qc["pass"],
+            "karar":        qc.get("karar"),
+            "p0":           qc.get("p0", []),
+            "p1":           qc.get("p1", []),
             "errors":       qc.get("errors", []),
             "elapsed_secs": qc.get("elapsed_secs"),
         }
@@ -469,16 +480,17 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         job["progress"] = 10
         job["_retry_count"] = 0
         _t0_diffusion = time.time()
+        # load_sn: işin başından üretime kadar hazırlık (prompt + TTS ön sesi); model yüklemesi sunucu
+        # açılışındadır, işe dahil değil. Eskiden _t_load hiç yazılmıyordu (timing.load_sn hep None).
         job["_t_load"] = round(_t0_diffusion - t0, 1)
         path, _vision = await _uret_birlestir_vision(
             final_prompt, negative, width, height, clip_frames, n_clips,
             req.steps, req.guidance, req.seed, ts, uid, job, req, path, actual_dur, f"job:{jid[:8]}",
         )
         job["_t_diffusion"] = round(time.time() - _t0_diffusion, 1)
-        # re-roll sayısı: _uret_birlestir_vision döngü sayısı - 1
-        if _vision is not None:
-            _deneme_sayisi = job.get("_deneme", 1)
-            job["_retry_count"] = max(0, _deneme_sayisi - 1)
+        # re-roll sayısı: _uret_birlestir_vision job["vision_qc"]["deneme"]'ye son denemeyi yazar
+        # (eskiden hiç yazılmayan job["_deneme"] okunuyordu: retry_sayisi hep 0'dı)
+        job["_retry_count"] = max(0, int((job.get("vision_qc") or {}).get("deneme") or 1) - 1)
         if req.resolution in workers.BUYUTME_HEDEFI:
             job["stage"]    = f"{req.resolution} buyutuluyor"
             job["progress"] = 76
@@ -523,7 +535,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         # --- QC kapısı ---
         t_qc = time.time()
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
-                                    audio_bekleniyor=bool(req.sfx_events or req.speech))
+                                    audio_bekleniyor=_ses_bekleniyor(req))
         t_qc_sure = round(time.time() - t_qc, 1)
         if qc_result:
             job["qc"] = qc_result
@@ -1097,7 +1109,8 @@ async def generate(req: GenerateRequest):
             path, sfx_uyari = await _sfx_uygula(path, req.sfx_events)
 
         # --- QC kapısı ---
-        qc_result = await _apply_qc(path, actual_dur, req.resolution)
+        qc_result = await _apply_qc(path, actual_dur, req.resolution,
+                                    audio_bekleniyor=_ses_bekleniyor(req))
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")
@@ -1119,7 +1132,13 @@ async def generate(req: GenerateRequest):
         if qc_result:
             resp_headers["X-QC"] = "pass" if qc_result.get("pass") else "fail"
             if not qc_result.get("pass") and qc_result.get("errors"):
-                resp_headers["X-QC-Warning"] = "; ".join(qc_result["errors"])[:200]
+                # Latin-1 dışı karakter (ı, ç ...) başlıkta 500'e yol açar (BUG-4 ile aynı sınıf)
+                resp_headers["X-QC-Warning"] = urllib.parse.quote("; ".join(qc_result["errors"])[:200])
+            if qc_result.get("karar"):
+                resp_headers["X-QC-Karar"] = qc_result["karar"]
+                veto = qc_result.get("p0", []) + qc_result.get("p1", [])
+                if veto:
+                    resp_headers["X-QC-Veto"] = ",".join(veto)
 
         return FileResponse(
             path,

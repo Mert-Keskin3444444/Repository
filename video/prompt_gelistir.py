@@ -77,12 +77,178 @@ def kelime_sayisi(metin):
     return len(re.findall(r"[A-Za-z0-9'-]+", metin))
 
 
+# ---------------------------------------------------------------- ASCII Türkçe (P0, 7 Ara)
+# "kutup tilkisi karda kosarken" Türkçe harf içermediği için "zaten İngilizce" sayılıyor, çeviri
+# atlanıyor ve Wan'a ham Türkçe gidiyordu (pod: kutup AYISI üretti). Türkçe sözcük/ek tabanlı tespit +
+# sözlükten harf onarımı ("kosarken" -> "koşarken"); onarılan metin kurallara ve çeviriye girer.
+_TR_GUCLU_EK = re.compile(
+    r"(?:[iu]yor(?:lar|du|dum|sun|uz|um)?|yor(?:lar|du)?|[ae]rken|[iu]yordu|m[ae]y[ae]|"
+    r"l[ae]r[iu](?:n|nda|nde)?|s[iu]nd[ae]|[iu]nd[ae]|[iu]nd[ae]n|y[ae]r[ae]k|[ae]r[ae]k|m[iu]s)$")
+_TR_KISA_EK = frozenset({"", "a", "e", "i", "u", "da", "de", "ta", "te", "dan", "den", "tan", "ten", "in", "un",
+                         "nin", "nun", "si", "su", "yi", "yu", "ya", "ye", "la", "le", "lar", "ler", "li", "lu",
+                         "sin", "sun", "ni", "nu", "na", "ne", "nda", "nde", "isi", "usu", "inda", "inde",
+                         "ki", "dir", "dur", "tir", "tur", "dan", "yla", "yle", "ndan", "nden"})
+_TR_ISLEV = frozenset({"ve", "bir", "ile", "gibi", "cok", "bu", "su", "icinde", "uzerinde", "altinda",
+                       "yaninda", "onunde", "arkasinda", "dogru", "sonra", "once", "kadar", "hem", "ya", "veya",
+                       "ama", "fakat", "cunku", "olan", "olarak", "eden", "yapan", "giden", "gelen"})
+_EN_ORTAK = frozenset({"a", "an", "the", "of", "in", "on", "at", "with", "and", "or", "to", "by", "for", "from",
+                       "is", "are", "shot", "cinematic", "4k", "8k", "hd", "slow", "motion", "close", "up",
+                       "wide", "angle", "camera", "light", "golden", "hour", "night", "day", "film", "style",
+                       "video", "scene", "background", "portrait", "landscape", "aerial", "drone", "view",
+                       "realistic", "photorealistic", "detailed", "lens", "focus", "sharp", "soft"})
+_tr_sozcuk = None
+
+
+def _tr_sozcukleri():
+    """{ascii_bicim: türkçe_bicim} — sözlük anahtarları ve kütüphanedeki Türkçe harfli sözcükler.
+    Aynı ASCII biçimine birden çok Türkçe sözcük düşerse (cam/çam) belirsiz sayılır ve eklenmez."""
+    global _tr_sozcuk
+    if _tr_sozcuk is None:
+        g = kutuphane()["gelistirici"]
+        kaynak = set()
+        for k in g.get("sozluk", {}):
+            kaynak.update(re.findall(r"[a-zçğıöşü]+", kucuk(k)))
+        kaynak.update(w for w in re.findall(r"[a-zçğıöşü]+", kucuk(json.dumps(kutuphane(), ensure_ascii=False)))
+                      if re.search(r"[çğıöşü]", w))
+        harita, belirsiz = {}, set()
+        for w in kaynak:
+            a = tr_normalize(w)
+            if a in harita and harita[a] != w:
+                belirsiz.add(a)
+            harita.setdefault(a, w)
+        for a in belirsiz:
+            harita.pop(a, None)
+        _tr_sozcuk = harita
+    return _tr_sozcuk
+
+
+def _tr_kok(sozcuk):
+    """ASCII sözcüğün bilinen Türkçe kök/sözcükle eşleşmesi: (türkçe_önek, kalan_ek) ya da None."""
+    harita = _tr_sozcukleri()
+    if sozcuk in harita:
+        return harita[sozcuk], ""
+    for L in range(len(sozcuk) - 1, 2, -1):
+        on = sozcuk[:L]
+        if on in harita and sozcuk[L:] in _TR_KISA_EK | {"m", "n", "k"} | set() or (
+                on in harita and _TR_GUCLU_EK.search(sozcuk[L:] or "-") and L >= 3):
+            return harita[on], sozcuk[L:]
+    # sözlükte yalnız çekimli biçim varsa ("koşan"): en uzun ortak önek (>= 3, Türkçe harfi önekte)
+    en_iyi = None
+    for a, w in harita.items():
+        L = 0
+        while L < min(len(a), len(sozcuk)) and a[L] == sozcuk[L]:
+            L += 1
+        if L >= 3 and re.search(r"[çğıöşü]", w[:L]) and (en_iyi is None or L > en_iyi[0]):
+            en_iyi = (L, w)
+    if en_iyi and (_TR_GUCLU_EK.search(sozcuk) or sozcuk[en_iyi[0]:] in _TR_KISA_EK):
+        return en_iyi[1][:en_iyi[0]], sozcuk[en_iyi[0]:]
+    return None
+
+
+def _tr_ek_uyumu(on, ek):
+    """ASCII ekteki dar ünlüleri (i/u) büyük ünlü uyumuna göre ı/i/u/ü yapar: yüz+uyor -> yüzüyor."""
+    son = next((c for c in reversed(on) if c in "aeıioöuü"), "e")
+    cikti = []
+    for c in ek:
+        if c in "iu":
+            c = {"a": "ı", "ı": "ı", "e": "i", "i": "i", "o": "u", "u": "u", "ö": "ü", "ü": "ü"}[son]
+        cikti.append(c)
+        if c in "aeıioöuü":
+            son = c
+    return "".join(cikti)
+
+
+def _ascii_turkce_sozcuk_mu(sozcuk):
+    if sozcuk in _EN_ORTAK or len(sozcuk) < 2 or sozcuk in _en_sozcukleri():
+        return False
+    if sozcuk in _TR_ISLEV:
+        return True
+    if len(sozcuk) >= 5 and _TR_GUCLU_EK.search(sozcuk):
+        return True
+    # sözlükteki (elle seçilmiş) Türkçe sözcük birebir: "kedi", "tilki", "kiz"; İngilizceyle çakışanlar hariç
+    if sozcuk in _tr_sozluk_ascii():
+        return True
+    # kısa sözcükler İngilizceyle çakışır (ice->içe, car->çar, top): tespitte sayılmaz, onarımda kullanılır
+    return len(sozcuk) >= 5 and _tr_kok(sozcuk) is not None
+
+
+_EN_CAKISAN = frozenset({"at", "top", "can", "son", "ice", "car", "bat", "pet", "set", "bar", "ben", "kim",
+                         "hat", "pan", "pin", "tan", "ton", "tin", "ek", "her", "on", "the", "bin", "dan"})
+_tr_sozluk_ascii_k = None
+
+
+def _tr_sozluk_ascii():
+    global _tr_sozluk_ascii_k
+    if _tr_sozluk_ascii_k is None:
+        _tr_sozluk_ascii_k = frozenset(
+            tr_normalize(w) for k in kutuphane()["gelistirici"].get("sozluk", {})
+            for w in re.findall(r"[a-zçğıöşü]+", kucuk(k))) - _EN_ORTAK - _EN_CAKISAN - _en_sozcukleri()
+    return _tr_sozluk_ascii_k
+
+
+_en_sozcuk_k = None
+
+
+def _en_sozcukleri():
+    """Kütüphanenin İngilizce metinlerindeki sözcükler (sözlük karşılıkları + Türkçe harfsiz uzun
+    şablon cümleleri): "uniform", "neon", "open" gibi iki dilde de geçen sözcük Türkçe sayılmasın."""
+    global _en_sozcuk_k
+    if _en_sozcuk_k is None:
+        metinler = list(kutuphane()["gelistirici"].get("sozluk", {}).values())
+
+        def gez(o):
+            if isinstance(o, str):
+                if len(o.split()) >= 5 and not re.search(r"[çğıöşüÇĞİÖŞÜ]", o):
+                    metinler.append(o)
+            elif isinstance(o, dict):
+                for v in o.values():
+                    gez(v)
+            elif isinstance(o, list):
+                for v in o:
+                    gez(v)
+        gez(kutuphane())
+        _en_sozcuk_k = frozenset(w for m in metinler for w in re.findall(r"[a-z]+", str(m).lower()))
+    return _en_sozcuk_k
+
+
+def ascii_turkce_mi(metin):
+    """Türkçe harf kullanılmadan yazılmış Türkçe mi? (sözcük/ek tabanlı)"""
+    if re.search(r"[çğıöşüÇĞİÖŞÜ]", metin):
+        return False
+    sozcukler = [w for w in re.findall(r"[a-z]+", kucuk(metin)) if len(w) >= 2]
+    if not sozcukler:
+        return False
+    tr = sum(_ascii_turkce_sozcuk_mu(w) for w in sozcukler)
+    return tr >= 2 and tr / len(sozcukler) >= 0.3 or (len(sozcukler) <= 3 and tr >= 1 and tr * 2 >= len(sozcukler))
+
+
+def turkce_harf_onar(metin):
+    """ASCII Türkçe metinde bilinen sözcüklerin Türkçe harflerini geri koyar; değilse metni aynen döndürür."""
+    if not ascii_turkce_mi(metin):
+        return metin
+
+    def onar(m):
+        w = m.group(0)
+        k = kucuk(w)
+        if k in _EN_ORTAK:
+            return w
+        bul = _tr_kok(k)
+        if not bul:
+            return w
+        on, ek = bul
+        yeni = on + _tr_ek_uyumu(on, ek)
+        return yeni[:1].upper() + yeni[1:] if w[:1].isupper() else yeni
+    return re.sub(r"[A-Za-z]+", onar, metin)
+
+
 def ingilizce_mi(metin):
-    """Türkçe harf yoksa ve ASCII ağırlıklıysa İngilizce say."""
+    """Türkçe harf yoksa, ASCII ağırlıklıysa ve ASCII Türkçe sözcük/ek taşımıyorsa İngilizce say."""
     if re.search(r"[çğıöşüÇĞİÖŞÜ]", metin):
         return False
     harf = [c for c in metin if c.isalpha()]
-    return bool(harf) and sum(c.isascii() for c in harf) / len(harf) > 0.97
+    if not (bool(harf) and sum(c.isascii() for c in harf) / len(harf) > 0.97):
+        return False
+    return not ascii_turkce_mi(metin)
 
 
 def cumle(metin):
@@ -169,6 +335,7 @@ def ceviri_oncesi_duzelt(metin):
 
 def cevir(metin, cihaz="cpu"):
     """Türkçe -> İngilizce. Model yoksa sözlükle kaba çeviri. (çeviri, yöntem) döndürür."""
+    metin = turkce_harf_onar(metin)  # ASCII Türkçe ("kosarken") -> Türkçe harfli; opus-mt Türkçe harf bekler
     if ingilizce_mi(metin):
         return metin, "yok (zaten İngilizce)"
     metin = ceviri_oncesi_duzelt(metin)
@@ -460,12 +627,14 @@ def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
 # Türkçe kökler çekimli ve çoğul biçimleriyle (koşuyorlar, zıplayarak...) tanınır. İngilizce değişim
 # biçimi korur (walks->runs, walking->running, walked->ran): "The person walks" -> "The person runs",
 # "The person running forward" gibi bozuk cümle olmaz.
-_TR_KOS = re.compile(r"(?<!\w)koş(?:uyor(?:lar)?|an(?:lar)?|tu(?:lar)?|arak|ar(?:lar)?|mak|maya)(?!\w)", re.I)
-_TR_YAVAS_KOS = re.compile(r"(?<!\w)yavaş(?:ça)?\s+koş(?:uyor(?:lar)?|an(?:lar)?|arak|ar(?:lar)?)(?!\w)", re.I)
+# Kök + her çekim eki (koşarken, koşuyordu, koşup, atlarken, zıplıyorlardı ...; H1 denetimi 7 Ara).
+# koşul/koşum, atlar (= horses)/atlas/atlı hariç.
+_TR_KOS = re.compile(r"(?<!\w)koş(?!ul|um)\w*", re.I)
+_TR_YAVAS_KOS = re.compile(r"(?<!\w)yavaş(?:ça)?\s+koş(?!ul|um)\w*", re.I)
 _TR_YURU = re.compile(r"(?<!\w)yürü(?:yor(?:lar)?|yen(?:ler)?|dü|yerek|r(?:ler)?|mek|meye)(?!\w)", re.I)
 # "atlar" bilerek yok: Türkçede çoğunlukla "at"ın çoğulu (atlar koşuyor = horses running)
-_TR_ATL = re.compile(r"(?<!\w)atl(?:ıyor(?:lar)?|ayan(?:lar)?|adı(?:lar)?|ayarak|amak|amaya)(?!\w)", re.I)
-_TR_ZIPL = re.compile(r"(?<!\w)zıpl(?:ıyor(?:lar)?|ayan(?:lar)?|adı(?:lar)?|ayarak|ar(?:lar)?|amak|amaya)(?!\w)", re.I)
+_TR_ATL = re.compile(r"(?<!\w)atl(?:a(?!r(?!ken)|s)|ıy)\w*", re.I)
+_TR_ZIPL = re.compile(r"(?<!\w)zıpl[aı]\w*", re.I)
 _TR_DON = re.compile(r"(?<!\w)dön(?:üyor(?:lar)?|en(?:ler)?|dü(?:ler)?|erek)(?!\w)", re.I)
 # "geri dönen asker", "eve dönüyor": dönmek burada geri gelmek, kendi ekseninde dönmek değil
 _TR_DON_GERI = re.compile(r"(?<!\w)(?:geri|eve|evine|yuvaya|yuvasına|başa)\s+dön", re.I)
@@ -699,6 +868,8 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
     fikir = (fikir or "").strip()
     if not fikir:
         raise ValueError("Boş fikir geliştirilemez.")
+    # ASCII Türkçe fikir: tür/kamera/fizik kuralları Türkçe harfli anahtarlarla eşleşsin diye önce onar
+    fikir = turkce_harf_onar(fikir)
     sonuc = kural_gelistir(fikir, dikey, cihaz)
     if not llm:
         return sonuc

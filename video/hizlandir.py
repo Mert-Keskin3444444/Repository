@@ -19,9 +19,14 @@ Ayarlar ve TAHMİNİ etkileri (A40'ta ölçülmedi; kesin sayı kıyaslamadan ge
   karo=None        VAE karolama: 720p'de açık (bellek), 480p'de kapalı (daha hızlı).
   (Hızlı yükleme için ayrı kopya yok: runpod/bf16_donustur.py'nin tek bf16 kopyası generate.py'de kullanılır.)
 
-Önbellek tipi hızlandırmalar (TeaCache / MagCache / FirstBlockCache) bilerek YOK: 4 adımlı damıtılmış
-modelde atlanacak adım kalmıyor, tek adım atlamak bile %25 hesabı ve görünür kaliteyi götürür.
+Önbellek tipi hızlandırmalar (TeaCache / MagCache / FirstBlockCache) 4 adımlı damıtılmış (turbo) modda
+bilerek YOK: atlanacak adım kalmıyor, tek adım atlamak bile %25 hesabı ve görünür kaliteyi götürür.
+Çok adımlı modlarda (sinema 25 adım + CFG, LoRA'sız 50 adım) First Block Cache isteğe bağlıdır:
+  HIZ_ONBELLEK=<eşik>  (ör. 0.05) yalnızca adım >= ONBELLEK_MIN_ADIM olan üretimlerde açılır, istek
+                   bitince kapanır. Varsayılan KAPALI: kalite etkisi pod'da aynı seed A/B ile ölçülmeden
+                   açılmaz. Eşik büyüdükçe daha çok adım atlanır (daha hızlı, kalite riski artar).
 """
+import contextlib
 import os
 
 import torch
@@ -87,6 +92,52 @@ def derleme_onbellegi():
 # ------------------------------------------------------------------ yerleşim
 def _parcalar(pipe):
     return [t for t in (getattr(pipe, "transformer", None), getattr(pipe, "transformer_2", None)) if t is not None]
+
+
+ONBELLEK_MIN_ADIM = 10
+
+
+def onbellek_esigi():
+    """HIZ_ONBELLEK ortam değişkeninden First Block Cache eşiği. Boş / 0 / geçersiz -> None (kapalı)."""
+    deger = os.environ.get("HIZ_ONBELLEK", "").strip().lower()
+    if deger in ("", "0", "off", "kapali", "kapalı"):
+        return None
+    try:
+        esik = float(deger)
+    except ValueError:
+        print(f"[!] HIZ_ONBELLEK={deger!r} sayı değil; önbellek kapalı.")
+        return None
+    return esik if esik > 0 else None
+
+
+def adim_onbellegi_ac(pipe, adim, esik=None):
+    """Çok adımlı üretimde dönüştürücülere First Block Cache takar. Döner: açılan dönüştürücüler
+    (adim_onbellegi_kapat'a verilir). Turbo (adim < ONBELLEK_MIN_ADIM) ya da eşik yoksa boş liste."""
+    esik = onbellek_esigi() if esik is None else esik
+    if not esik or adim < ONBELLEK_MIN_ADIM:
+        return []
+    try:
+        from diffusers.hooks import FirstBlockCacheConfig
+    except ImportError as e:
+        print(f"[!] First Block Cache bu diffusers sürümünde yok ({e}); önbelleksiz devam.")
+        return []
+    acik = []
+    for t in _parcalar(pipe):
+        try:
+            t.enable_cache(FirstBlockCacheConfig(threshold=esik))
+            acik.append(t)
+        except Exception as e:
+            print(f"[!] First Block Cache açılamadı ({e}); bu dönüştürücü önbelleksiz.")
+    if acik:
+        print(f"[+] First Block Cache açık: eşik {esik}, {adim} adım, {len(acik)} dönüştürücü")
+    return acik
+
+
+def adim_onbellegi_kapat(acik):
+    """adim_onbellegi_ac'ın taktığı önbelleği söker: sonraki (turbo) istek önbelleksiz çalışmalı."""
+    for t in acik:
+        with contextlib.suppress(Exception):
+            t.disable_cache()
 
 
 def yerlestir(pipe, yerlesim="offload", fp8=False):

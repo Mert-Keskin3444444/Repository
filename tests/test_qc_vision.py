@@ -69,11 +69,14 @@ def test_uyum_skorlayicisiz_atlanir_skorlayici_ile_karar_verir(klipler):
 
 
 @ffmpeg_yok
-def test_skorlayici_hatasi_kapiyi_dusurmez(klipler):
+def test_skorlayici_hatasi_sessizce_gecmez(klipler):
+    """Mert kararı (V3.1, Kara Liste #2): skorlayıcı hatası videoyu geçirmez, RED + reroll."""
     def bozuk(k, p):
         raise RuntimeError("cuda oom")
     r = q.check_alignment(klipler["duz"], "x", THR, scorer=bozuk)
-    assert r["pass"] and r["skipped"]
+    assert not r["pass"] and "vision_scorer_error: RuntimeError: cuda oom" in r["error"]
+    v = q.run_vision_qc(klipler["duz"], prompt="x", scorer=bozuk)
+    assert not v["pass"] and v["reroll"]
 
 
 @ffmpeg_yok

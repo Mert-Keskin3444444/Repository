@@ -513,6 +513,8 @@ def _generate_clips_worker(
     if zincir and not _zincir_aktif:
         print("[generate] zincir istendi ama I2V karakter görseli yok ya da tek klip; normal üretim")
 
+    # Çok adımlı modda (sinema / LoRA'sız) isteğe bağlı First Block Cache (HIZ_ONBELLEK); turbo'ya dokunmaz.
+    _onbellek = hizlandir.adim_onbellegi_ac(state.PIPE, steps)
     try:
         if _zincir_aktif:
             klipler = _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,
@@ -611,6 +613,7 @@ def _generate_clips_worker(
                           clip_60_paths, intermediates)
 
     finally:
+        hizlandir.adim_onbellegi_kapat(_onbellek)
         if _norm_yedek:
             _turbo_norm_geri(state.PIPE, _norm_yedek)
         if _turbo_iptal:
@@ -1156,9 +1159,10 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
         import qc_kapisi
         sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
                                         scorer=_vision_skorlayici(), poz=_vision_poz())
-    except Exception as exc:
-        print(f"[vision-qc] beklenmedik hata, atlanıyor: {exc}")
-        return {"pass": True, "reroll": False, "skipped": True, "reason": f"hata: {exc}"[:200], "errors": []}
+    except Exception as exc:   # Mert kararı (V3.1): QC hatası sessizce geçmez -> RED + reroll
+        print(f"[vision-qc] beklenmedik hata: {exc}")
+        return {"pass": False, "reroll": True, "reason": f"hata: {exc}"[:200],
+                "errors": [f"vision_qc_error: {type(exc).__name__}: {exc}"[:200]]}
     print(f"[vision-qc] {'GEÇTİ' if sonuc.get('pass') else 'KALDI'} {sonuc.get('errors') or ''} "
           f"({sonuc.get('elapsed_secs')} sn)")
     return sonuc

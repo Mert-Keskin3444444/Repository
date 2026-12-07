@@ -163,11 +163,12 @@ def test_ses_kurallari_mert_karari():
     # doğal ortam sesi açık
     assert parse("karda koşan tilki").sfx_triggers == ["snow_wind"]
     assert "ocean_waves" in parse("fırtınalı denizde dev dalgalar").sfx_triggers
-    # kapalı mekân: açık hava sesleri yasak listesinde (MMAudio negatifi + ses QC), efekt yok
+    # kapalı mekân: açık hava sesleri yasak listesinde (MMAudio negatifi + ses QC); Mert (7 Ara):
+    # yalnız görüntüdeki hareketin sesi (dans adımı / trambolin zıplaması), ortam sesi yok
     r = parse("stüdyoda dans eden kadın")
-    assert r.sfx_triggers == [] and {"birds chirping", "wind", "outdoor ambience"} <= set(r.ses_yasak)
+    assert r.sfx_triggers == ["dance_steps"] and {"birds chirping", "wind", "outdoor ambience"} <= set(r.ses_yasak)
     r = parse("The woman dancing in the studio, fixed camera at chest height")
-    assert r.sfx_triggers == [] and "birds chirping" in r.ses_yasak
+    assert r.sfx_triggers == ["dance_steps"] and "birds chirping" in r.ses_yasak
     # kapalı mekânda açıkça istenen ses yasaklanmaz
     r = parse("odada kuş kafesi, kuşlar ötüyor")
     assert r.sfx_triggers == ["birds_chirping"] and "birds chirping" not in r.ses_yasak
@@ -200,3 +201,83 @@ def test_sfx_olaylari_yasak_listesini_tasir():
         assert len(o["yasak"]) <= 12 and all(len(y) <= 40 for y in o["yasak"])
     temiz = parse("Karlı ormanda yürüyen adam. Ses: ayak sesleri.")
     assert all("yasak" not in o for o in temiz.sfx_events)
+
+
+def test_hareket_sesi_dans_trambolin():
+    """Mert (7 Ara, 'Sadece hareket sesi ekle'): dans/trambolin videoları 0 ses akışıyla çıkıyordu
+    (sfx=[], ses_bekleniyor=False). Hareket sesi gelir, kapalı mekânda doğa sesi yine yasak."""
+    from mert_engine.prompt.parser import parse
+    for p in ("stüdyoda dans eden kadın", "dansçı sahnede", "a woman dancing in a studio"):
+        r = parse(p)
+        assert r.sfx_triggers == ["dance_steps"] and r.ses_bekleniyor, p
+        assert not set(r.sfx_triggers) & {"wind", "birds_chirping", "forest_ambience"}, p
+    for p in ("trambolinde zıplayan çocuk", "a kid bouncing on a trampoline"):
+        r = parse(p)
+        assert r.sfx_triggers == ["trampoline_bounce"] and r.ses_bekleniyor, p
+    # sessizlik istenirse hareket sesi de yok
+    r = parse("sessiz stüdyoda dans eden kadın")
+    assert r.sessiz and r.sfx_triggers == [] and not r.ses_bekleniyor
+    # 'dans' İngilizce metinde aranmaz, 'distance' gibi kelimeler eşleşmez
+    assert "dance_steps" not in parse("a lighthouse in the distance at dusk").sfx_triggers
+    # müzik türü 'dance' hareket sesi açmaz
+    assert parse("upbeat dance music in a cafe").sfx_triggers == ["music_upbeat"]
+    assert "dance_steps" not in parse("kafede dans müziği çalıyor").sfx_triggers
+
+
+def test_turkce_olumsuz_fiil_ses_istemez():
+    """H2 (#192 denetimi): '-mıyor/-maz/-madı' olumsuz fiil _OLUMSUZ'a takılmıyor, ses ekleniyordu."""
+    from mert_engine.prompt.parser import parse
+    for p in ("Kadın dans etmiyor.", "Kimse dans etmiyor, oda boş.",
+              "Kız trambolinde zıplamıyor, kenarda oturuyor.", "Köpek havlamıyor, sadece yatıyor.",
+              "Yağmur yağmıyor."):
+        assert parse(p).sfx_triggers == [], p
+    # olumsuzluk yalnız kendi yan cümlesini kapsar
+    assert parse("Köpek havlamıyor, kedi miyavlıyor.").sfx_triggers == ["cat_meow"]
+    # durmanın olumsuzu sesi sürdürür
+    assert parse("yağmur durmadan yağıyor").sfx_triggers == ["rain"]
+    assert "rain" in parse("bir kadın sahnede dans ediyor, yağmur dinmedi").sfx_triggers
+    assert parse("köpek susmuyor").sfx_triggers == ["dog_bark"]
+    # 'beyaz', 'yazın' olumsuz fiil sanılmaz
+    assert parse("beyaz kumsalda dalgalar").sfx_triggers == ["ocean_waves"]
+    # H2 ikinci tur: -maz/-mez ad/sıfat (Yılmaz, bitmez) olumsuz fiil değildir
+    assert parse("Yılmaz sahnede dans ediyor.").sfx_triggers == ["dance_steps"]
+    assert parse("bitmez tükenmez yağmur").sfx_triggers == ["rain"]
+    # olumsuzluk başka yükleme aitse sıfat-fiildeki ses korunur
+    assert parse("Dans eden kadın hiç gülmüyor.").sfx_triggers == ["dance_steps"]
+    assert parse("Trambolinde zıplayan çocuk gülmüyor").sfx_triggers == ["trampoline_bounce"]
+    # sönmek/kesilmek/bitmek olumsuzu sesi sürdürür
+    assert parse("Ateş sönmüyor, çıtırdıyor.").sfx_triggers == ["fire_crackling"]
+    assert parse("alkış kesilmiyor").sfx_triggers == ["applause"]
+    assert parse("yağmur bitmiyor").sfx_triggers == ["rain"]
+    assert parse("Kuşlar ötüyor, rüzgâr esmiyor").sfx_triggers == ["birds_chirping"]
+    # H2 üçüncü tur: olumsuz sıfat-fiil (-meyen/-mayan, -mediği/-madığı)
+    for p in ("Dans etmeyen kadın oturuyor.", "trambolinde zıplamayan çocuk",
+              "havlamayan köpek bahçede", "kadının dans etmediği bir oda"):
+        assert parse(p).sfx_triggers == [], p
+    assert parse("Dans etmeyen kadının yanında köpek havlıyor").sfx_triggers == ["dog_bark"]
+    assert parse("konuşmadan dans eden kadın").sfx_triggers == ["dance_steps"]
+
+
+def test_bale_breakdance_hareket_sesi():
+    from mert_engine.prompt.parser import parse
+    for p in ("Balerin piruet yapıyor", "A ballerina performs a pirouette", "Breakdance yapan genç",
+              "ballet class in a studio"):
+        assert parse(p).sfx_triggers == ["dance_steps"], p
+
+
+def test_aglama_fiil_cekimi():
+    """H2: 'Bebek ağlıyor.' sessiz kalıyordu; yalnız 'ağlama' adı eşleşiyordu."""
+    from mert_engine.prompt.parser import parse
+    for p in ("Bebek ağlıyor.", "ağlayan çocuk", "kadın hıçkırarak ağladı", "ağlama sesi"):
+        assert parse(p).sfx_triggers == ["crying"], p
+    assert parse("Bebek ağlamıyor, uyuyor.").sfx_triggers == []
+
+
+def test_aglamakli_benzetme_adimlarla():
+    """H2: 'ağlamaklı' sıfat, 'ağlıyor gibi' benzetme ses istemez; 'adımlarla' adım sesidir."""
+    from mert_engine.prompt.parser import parse
+    assert "crying" not in parse("Ağlamaklı bir müzik çalıyor.").sfx_triggers
+    assert parse("Gökyüzü ağlıyor gibi yağmur yağıyor.").sfx_triggers == ["rain"]
+    assert parse("Ağır adımlarla yürüyor.").sfx_triggers == ["footsteps"]
+    assert parse("Adım sesleri").sfx_triggers == ["footsteps"]
+    assert parse("Bebek ağlıyor.").sfx_triggers == ["crying"]
