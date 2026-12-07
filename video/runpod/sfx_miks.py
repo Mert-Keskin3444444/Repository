@@ -387,20 +387,132 @@ SAHNE_YASAK = {
 
 
 def mmaudio_negatifi(olaylar):
-    """Temel negatif + kapalı mekânda dış ortam sesleri + sahne kilidi (açıkça istenenler hariç)."""
+    """Temel negatif + kapalı mekânda dış ortam sesleri + sahne kilidi + prompt yasağı (açıkça istenenler hariç)."""
+    return ", ".join([MMAUDIO_NEGATIF, *yasak_sesler(olaylar)])
+
+
+def yasak_sesler(olaylar):
+    """Sahnede duyulmaması gereken sesler: iç mekân + sahne kilidi + prompt yasağı; açıkça istenenler hariç."""
     yasak = list(IC_MEKAN_NEGATIF) if ic_mekan(olaylar) else []
     for o in olaylar:
         yasak += SAHNE_YASAK.get(o["sfx"], ())
-    for o in olaylar:                       # prompttan gelen ses yasağı (parser ses_yasak, varsa)
+    for o in olaylar:                       # prompttan gelen ses yasağı (parser ses_yasak)
         yasak += [str(w) for w in (o.get("yasak") or [])]
-    if not yasak:
-        return MMAUDIO_NEGATIF
     istenen = mmaudio_tarifi(olaylar).lower()
     ek = []
     for w in yasak:
         if w.split()[0] not in istenen and w not in ek:
             ek.append(w)
-    return ", ".join([MMAUDIO_NEGATIF, *ek])
+    return ek
+
+
+# CLAP denetimi için kısa ses adları ("the sound of X"): uzun tarif CLAP metin kodlayıcısını sulandırır.
+_CLAP_AD = {
+    "thunder": "thunder", "wind": "wind", "wind_light": "light wind", "wind_storm": "strong wind",
+    "rain": "rain", "storm": "a thunderstorm", "snow_wind": "cold wind", "ocean_waves": "ocean waves",
+    "forest_ambience": "forest ambience", "explosion": "an explosion", "glass_break": "glass breaking",
+    "door_knock": "knocking on a door", "gunshot": "a gunshot",
+}
+
+
+def ses_qc_listeleri(olaylar):
+    """(gerekli, yasak): istenen her efektin kısa adı ve sahnede olmaması gereken sesler."""
+    gerekli = []
+    for o in olaylar:
+        ad = _CLAP_AD.get(o["sfx"], o["sfx"].replace("_", " "))
+        if ad not in gerekli:
+            gerekli.append(ad)
+    return gerekli, yasak_sesler(olaylar)
+
+
+_CLAP = {}
+
+
+def ses_denetleyici():
+    """CLAP tabanlı ses içerik denetimi: f(x, olaylar) -> qc_kapisi.check_audio_content sonucu.
+    MERT_SFX_CLAP=0 ya da qc_kapisi/CLAP yüklenemezse None (denetim atlanır, üretim durmaz)."""
+    if os.environ.get("MERT_SFX_CLAP", "1") == "0":
+        return None
+    try:
+        import qc_kapisi
+        kontrol, yukle = qc_kapisi.check_audio_content, qc_kapisi.clap_skorlayici
+        esik = dict(qc_kapisi.DEFAULT_THRESHOLDS)
+    except (ImportError, AttributeError) as exc:
+        print(f"[sfx] CLAP ses denetimi yok ({exc}); atlanıyor")
+        return None
+
+    def denetle(x, olaylar):
+        gerekli, yasak = ses_qc_listeleri(olaylar)
+        if "skorla" not in _CLAP:
+            try:
+                import torch
+                _CLAP["skorla"] = yukle(device="cuda" if torch.cuda.is_available() else "cpu")
+            except Exception as exc:     # model inemezse üretim sürer, denetim atlanır
+                print(f"[sfx] CLAP yüklenemedi ({str(exc)[:200]}); ses denetimi atlanıyor")
+                _CLAP["skorla"] = None
+        if _CLAP["skorla"] is None:
+            return {"pass": True, "skipped": True, "reason": "clap_yok"}
+        import tempfile
+        import wave
+        with tempfile.TemporaryDirectory() as d:
+            yol = os.path.join(d, "yatak.wav")
+            with wave.open(yol, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(SR)
+                tepe = float(np.max(np.abs(x))) or 1.0
+                w.writeframes((np.clip(x / tepe * 0.9, -1, 1) * 32767).astype(np.int16).tobytes())
+            return kontrol(yol, esik, _CLAP["skorla"], gerekli=gerekli, yasak=yasak)
+    return denetle
+
+
+def _qc_cezasi(sonuc):
+    """Küçük daha iyi: önce yasak ses sayısı, sonra eksik ses sayısı, sonra yasak/gerekli marjları."""
+    if not sonuc or sonuc.get("skipped"):
+        return (0, 0, 0.0)
+    yasak = sonuc.get("yasak") or {}
+    gerekli = sonuc.get("gerekli") or {}
+    return (len(sonuc.get("fazla") or ()), len(sonuc.get("eksik") or ()),
+            max(yasak.values(), default=0.0) - min(gerekli.values(), default=0.0))
+
+
+SES_QC_DENEME = int(os.environ.get("MERT_SFX_QC_DENEME", "2"))   # QC düşerse yeni seed ile ek deneme
+SES_QC_SEED_ADIMI = 101
+
+
+def denetimli_v2a(mmaudio, video, olaylar, sure, denetle, ek_deneme=None):
+    """MMAudio yatağını CLAP ile denetler; sahneye uymayan (yasak) ya da eksik ses varsa yeni seed ile
+    yeniden üretir, geçen ilk yatağı ya da en az kusurluyu döner. denetle None ise tek üretim."""
+    if not denetle:
+        return mmaudio(video, olaylar, sure)
+    ek_deneme = SES_QC_DENEME if ek_deneme is None else ek_deneme
+    en_iyi = None
+    for k in range(1 + max(0, ek_deneme)):
+        tohum = 42 + k * SES_QC_SEED_ADIMI
+        x = mmaudio(video, olaylar, sure) if k == 0 else mmaudio(video, olaylar, sure, tohum=tohum)
+        if x is None:
+            if k == 0:
+                return None               # MMAudio çalışmadı: çağıran yedek motora geçer
+            continue
+        try:
+            sonuc = denetle(x, olaylar)
+        except Exception as exc:          # denetim hatası üretimi düşürmez
+            print(f"[sfx] ses denetimi hatası ({str(exc)[:200]}); yatak denetimsiz kullanılıyor")
+            return x
+        ceza = _qc_cezasi(sonuc)
+        durum = "geçti" if sonuc.get("pass", True) else sonuc.get("error", "düştü")
+        print(f"[sfx] CLAP ses denetimi (deneme {k + 1}, tohum {tohum}): {durum}"
+              f" gerekli={sonuc.get('gerekli')} yasak={sonuc.get('yasak')}")
+        if en_iyi is None or ceza < en_iyi[0]:
+            en_iyi = (ceza, x, sonuc, k + 1)
+        if sonuc.get("pass", True):
+            break
+    if en_iyi is None:
+        return None
+    ceza, x, sonuc, k = en_iyi
+    if not sonuc.get("pass", True):
+        uyar(f"ses denetimi {k}. denemeyi seçti ama kusur kaldı: {sonuc.get('error')}")
+    return x
 
 
 def uyar(metin):
@@ -472,7 +584,7 @@ def yayin_seviyesi(mix, olc=ses_olc):
     return mix, []
 
 
-def karistir(video, olaylar, out, uretici=None, mmaudio=None):
+def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     sure = ffprobe_sure(video)
     if sure <= 0:
         raise SystemExit("[x] video süresi okunamadı")
@@ -487,7 +599,10 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None):
         mmaudio = mmaudio_uret if (uretici is None and mmaudio_hazir()) else False
         if not mmaudio and uretici is None and mmaudio_isteniyor and olaylar:
             uyar(f"MMAudio kurulu değil ({MMAUDIO_PY}); efektler yedek motor AudioLDM2 ile üretiliyor")
-    v2a = mmaudio(video, olaylar, sure) if mmaudio else None
+    # denetle: None -> üretimde (enjekte motor yoksa) CLAP denetimi; False -> kapalı; çağrılabilir -> (x, olaylar)
+    if denetle is None:
+        denetle = ses_denetleyici() if (mmaudio is mmaudio_uret) else False
+    v2a = denetimli_v2a(mmaudio, video, olaylar, sure, denetle) if mmaudio else None
     if mmaudio and v2a is None and olaylar:
         uyar("MMAudio çalışmadı; efektler yedek motor AudioLDM2 ile üretiliyor (günlükte neden yazıyor)")
     if v2a is not None:

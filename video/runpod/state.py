@@ -4,8 +4,11 @@ import threading
 PIPE         = None
 PIPE_IS_I2V  = False   # USE_I2V=1 ile başlatılınca True; reference_image_b64 ile karakter tutarlılığı
 USING_LORA   = False
+FUSED_LORA_PATH = None  # ağırlıklara fuse edilmiş turbo LoRA (sinema modu iptal eder)
+FUSED_LORA_NORM = False  # dikkat norm farkları da fuse edilmiş mi (wan_snaps: evet)
 ACTIVE_MODEL = None
 _GPU_LOCK: asyncio.Lock = None
+_IS_SIRASI: asyncio.Lock = None  # /jobs/generate işleri FIFO, baştan sona
 _PIPE_RELOAD_FAILED     = False  # Son lipsync reload basarisiz; /health status: reload_failed
 _MODEL_LOADING          = False  # load_model() su an calisiyor (baslangic veya reload)
 _LOAD_ERROR: str        = ""     # Son yukleme hatasi; /health status: load_failed

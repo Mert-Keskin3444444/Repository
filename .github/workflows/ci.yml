@@ -40,6 +40,8 @@ jobs:
         # Bunlar olmadan sunucu/model_loader/generate testleri importorskip ile
         # sessizce ATLANIYORDU (CI'da "2 skipped" = hiç koşmayan güvenlik testleri).
         run: |
+          # ffmpeg yoksa ses/video testleri (sfx_miks, ses seviyesi, ducking) sessizce ATLANIYORDU
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install pytest
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           # opentelemetry-api 1.46 + fastapi 0.165: get_logger TypeError, her istek 500 (sunucu_baslat.sh ile aynı sabit)

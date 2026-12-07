@@ -8,9 +8,10 @@ import argparse, atexit, os, shutil, subprocess, sys, tempfile, time
 import cv2, numpy as np, torch
 W = "/workspace/loras/RealESRGAN_x2plus.pth"
 HEDEFLER = {"1080p": (1920, 1080), "4k": (3840, 2160)}  # yatay (genişlik, yükseklik); dikeyde yer değişir
-# Hedefe göre renk varsayılanı (profil, gren). 4K: sinema teslimi -> seedance (teal-orange) + hafif 35mm gren,
+# Hedefe göre renk varsayılanı (profil, gren). 4K: orta + hafif 35mm gren (karar 7 Ara: seedance cildi ve
+# CFG 5 sinema çıktısını kırmızı-turuncuya yakıyordu; seedance yalnız --renk-guc/MERT_RENK_PROFIL ile),
 # renk düzeltme büyütücüden bağımsız açık. 1080p değişmedi (orta, gren yok; renk yalnız seedvr2/--renk-duzelt ile).
-RENK_VARSAYILAN = {"1080p": ("orta", 0), "4k": ("seedance", 4)}
+RENK_VARSAYILAN = {"1080p": ("orta", 0), "4k": ("orta", 4)}
 
 
 def renk_ayari(hedef, renk_guc=None, gren=None, env=None):
@@ -40,7 +41,7 @@ p.add_argument("--gren", type=int, default=None,
                help="35mm film greni (0 = kapalı; varsayılan 1080p: 0, 4k: 4; renk düzeltme açıkken uygulanır)")
 p.add_argument("--renk-guc", dest="renk_guc", default=None,
                choices=["hafif", "orta", "güçlü", "seedance"],
-               help="Renk düzeltme profili (varsayılan 1080p: orta, 4k: seedance; seedance=teal-orange gradyan)")
+               help="Renk düzeltme profili (varsayılan 1080p ve 4k: orta; seedance=teal-orange gradyan, isteğe bağlı)")
 a = p.parse_args()
 a.renk_guc, a.gren = renk_ayari(a.hedef, a.renk_guc, a.gren)
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
