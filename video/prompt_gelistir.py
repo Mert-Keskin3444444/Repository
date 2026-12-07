@@ -456,16 +456,71 @@ def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
     return ""
 
 
-def _hareket_fiili_koru(tr_kucuk, en_prompt):
-    """ERR-FOX-03: 'koş-' fiilinin çeviri sonrası 'walking'/'walking slowly' olarak bozulmaması.
-    Orijinal Türkçe'de koşma fiili varsa İngilizce çıktıda 'walking' → 'running' olarak düzelir."""
+# ERR-FOX-03: Türkçe hareket fiillerinin İngilizce çeviride yumuşamamasını engelle.
+# Sıralama önemli: daha spesifik kalıplar (yavaşça koş-) önce gelmeli.
+_HAREKET_KORUMA = [
+    # yavaşça koşuyor/koşan/koşarak → slow-motion running gait
+    (re.compile(r"(?<!\w)yavaşça\s+koş(?:uyor|an|arak)(?!\w)", re.I), "moving in slow-motion running gait"),
+    # koş- fiili → running
+    (re.compile(r"(?<!\w)koş(?:uyor|an|tu|arak|ar)(?!\w)", re.I), "running"),
+    # atl- fiili → leaping
+    (re.compile(r"(?<!\w)atl(?:ıyor|ayan|adı|ar)(?!\w)", re.I), "leaping"),
+    # zıpl- fiili → bounding
+    (re.compile(r"(?<!\w)zıpl(?:ıyor|ayan|adı|ar)(?!\w)", re.I), "bounding"),
+    # dön- fiili → spinning
+    (re.compile(r"(?<!\w)dön(?:üyor|en|dü|er)(?!\w)", re.I), "spinning"),
+    # hızlan- fiili → accelerating
+    (re.compile(r"(?<!\w)hızlan(?:ıyor|an|dı)(?!\w)", re.I), "accelerating"),
+]
+
+# İngilizce yumuşama kalıpları: Türkçe'de koşma/atlama varken bu çeviri hatası demektir
+_YUMUSAMA_WALKING = re.compile(r"\b(walk(?:ing|s|ed)?|strolling|strolls|ambling)\b", re.I)
+_YUMUSAMA_JUMPING = re.compile(r"\b(step(?:ping|s|ped)?|hopping|hops)\b", re.I)
+
+
+def _hareket_fiili_koru(tr_kucuk: str, en_prompt: str) -> str:
+    """ERR-FOX-03: Türkçe hareket fiillerinin İngilizce çeviride yumuşamamasını engelle.
+    - koş- → running (walking/strolling → running)
+    - yavaşça koş- → slow-motion running gait
+    - atl- → leaping
+    - zıpl- → bounding
+    - dön- → spinning
+    - hızlan- → accelerating
+    """
+    # Önce koşma var mı kontrol et: walking/strolling kalıplarını running ile değiştir
     kosma_re = re.compile(r"(?<!\w)koş(?:an|uyor|tu|arak|ar)(?!\w)", re.I)
-    if not kosma_re.search(tr_kucuk):
-        return en_prompt
-    # 'walking' → 'running', 'walks' → 'runs' ama 'walks away from running' gibi durumda sadece birinci
-    en_duzelt = re.sub(r"\bwalking\b", "running", en_prompt, count=1, flags=re.I)
-    en_duzelt = re.sub(r"\bwalks\b", "runs", en_duzelt, count=1, flags=re.I)
-    return en_duzelt
+    if kosma_re.search(tr_kucuk):
+        en_prompt = _YUMUSAMA_WALKING.sub("running", en_prompt)
+
+    # Atlama var mı: jumping/hopping → leaping
+    atl_re = re.compile(r"(?<!\w)atl(?:ıyor|ayan|adı|ar)(?!\w)", re.I)
+    if atl_re.search(tr_kucuk):
+        en_prompt = re.sub(r"\b(jump(?:ing|s|ed)?|hop(?:ping|s|ped)?)\b", "leaping", en_prompt, flags=re.I)
+
+    # Zıplama var mı: jumping/hopping → bounding
+    zipl_re = re.compile(r"(?<!\w)zıpl(?:ıyor|ayan|adı|ar)(?!\w)", re.I)
+    if zipl_re.search(tr_kucuk):
+        en_prompt = re.sub(r"\b(jump(?:ing|s|ed)?|hop(?:ping|s|ped)?|bouncing)\b", "bounding", en_prompt, flags=re.I)
+
+    # Yavaşça koşma → slow-motion running gait (koşma düzeltmesinden sonra "running" varsa güncelle)
+    yavasca_re = re.compile(r"(?<!\w)yavaşça\s+koş(?:uyor|an|arak)(?!\w)", re.I)
+    if yavasca_re.search(tr_kucuk):
+        # "slowly running" veya sadece "running" → "moving in slow-motion running gait"
+        en_prompt = re.sub(r"\bslowly\s+running\b", "moving in slow-motion running gait", en_prompt, flags=re.I)
+        en_prompt = re.sub(r"\brunning\b", "moving in slow-motion running gait", en_prompt, count=1, flags=re.I)
+
+    # Dönme fiili var mı: turning → spinning
+    don_re = re.compile(r"(?<!\w)dön(?:üyor|en|dü|er)(?!\w)", re.I)
+    if don_re.search(tr_kucuk):
+        en_prompt = re.sub(r"\b(turning|turns|turned)\b", "spinning", en_prompt, flags=re.I)
+
+    # Hızlanma fiili var mı: speeding up → accelerating
+    hizlan_re = re.compile(r"(?<!\w)hızlan(?:ıyor|an|dı)(?!\w)", re.I)
+    if hizlan_re.search(tr_kucuk):
+        en_prompt = re.sub(r"\b(speed(?:ing)?\s+up|picks?\s+up\s+speed|moving\s+faster)\b",
+                           "accelerating into a sprint", en_prompt, flags=re.I)
+
+    return en_prompt
 
 
 def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
