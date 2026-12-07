@@ -581,6 +581,10 @@ def gelistir_uygula(args):
     args.prompt = s["prompt"]
     if not args.negative:
         args.negative = sablon_yukle()["negatifler"][args.negatif_turu or s["negatif_turu"]]
+        # kullanıcının "olmasın" dediği öğeler + kadraj negatifi (yalnız CFG > 1'de etkili)
+        ek = [x.strip() for x in s.get("negatif_ek", "").split(",") if x.strip() and x.strip() not in args.negative]
+        if ek:
+            args.negative = f"{args.negative}, {', '.join(ek)}"
     gc.collect()
 
 

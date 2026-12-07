@@ -34,7 +34,7 @@ SERVER  = "http://localhost:7860"
 SEED    = 42
 STEPS   = 4
 GUIDANCE = 1.0
-RESOLUTION = "480p"   # 832×480, 5 sn
+RESOLUTION = "480p"   # 832×480 (dikeyde 480×848), 5 sn
 DURATION   = 5.0      # saniye
 
 
@@ -48,6 +48,8 @@ def uret(prompt, cikti_yolu, deneme=3, seed=SEED):
         "steps":      STEPS,
         "guidance":   GUIDANCE,
         "seed":       seed,
+        # A/B v3: "Vertical video" promptları 832x480 yatay üretiliyordu (ab07, ab17)
+        "dikey":      "vertical video" in prompt.lower(),
     }).encode()
 
     for girisi in range(1, deneme + 1):

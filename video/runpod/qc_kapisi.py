@@ -51,6 +51,14 @@ DEFAULT_THRESHOLDS = {
     "ses_pencere_sn":      2.0,   # ses penceresi (sn); kisa olaylar icin pencere basina en yuksek skor
     "ses_elem_margin":    0.05,
     "ses_yasak_margin":   0.05,
+    # Kadraj + anatomi (MediaPipe Pose). Sentetik değerler: pod'da gerçek kliplerle kalibre edilecek.
+    "poz_frames":            6,     # örneklenen kare
+    "poz_gorunurluk":      0.5,     # landmark görünürlük eşiği
+    "bas_ust_tolerans":   0.02,     # tahmini baş tepesi bu kadar kadraj üstüne taşabilir (saç payı)
+    "bas_kesik_oran":     0.34,     # insan görünen karelerin bu oranında baş kesikse -> head_cropped
+    "uzuv_asimetri_max":   2.6,     # sol/sağ aynı uzuv uzunluk oranı (2B kısalmaya pay bırakır)
+    "uzuv_sicrama_max":    1.9,     # ardışık karede uzuv/gövde oranı bu kat değişirse (uzayan/eriyen uzuv)
+    "anatomi_min_kare":      2,     # anomali en az bu kadar karede görülmeli (tek kare gürültü sayılır)
 }
 
 # Bilinen cozunurluk hedefleri
@@ -141,6 +149,8 @@ def check_resolution(path: str, target_res: Optional[str], thr: dict) -> dict:
     result = {"actual_width": w, "actual_height": h}
     if target_res and target_res in _RES_MAP:
         tw, th = _RES_MAP[target_res]
+        if h > w and tw > th:  # dikey (9:16) çıktı: hedefin kenarları yer değiştirir (1080p -> 1080x1920)
+            tw, th = th, tw
         min_pct = thr.get("eff_res_min_pct", 80.0)
         pct = min(w / tw, h / th) * 100
         result["target"] = target_res
@@ -683,6 +693,162 @@ def clap_skorlayici(model_id: str = "laion/clap-htsat-unfused", device: str = "c
     return skorla
 
 
+# ---------------------------------------------------------------- kadraj + anatomi (poz)
+# MediaPipe Pose 33 nokta: 0 burun, 2/5 gözler, 7/8 kulaklar, 11/12 omuz, 13/14 dirsek, 15/16 bilek,
+# 23/24 kalça, 25/26 diz, 27/28 ayak bileği. poz(kare_yollari) -> kare başına kişi listesi, kişi =
+# 33 adet (x, y, görünürlük); x/y kare boyutuna göre 0..1 (kadraj dışı noktalar <0 ya da >1 olabilir).
+_BURUN, _OMUZ, _KALCA = 0, (11, 12), (23, 24)
+_UZUVLAR = {"sol_ust_kol": (11, 13), "sol_on_kol": (13, 15), "sag_ust_kol": (12, 14), "sag_on_kol": (14, 16),
+            "sol_uyluk": (23, 25), "sol_baldir": (25, 27), "sag_uyluk": (24, 26), "sag_baldir": (26, 28)}
+_SOL_SAG = [("sol_ust_kol", "sag_ust_kol"), ("sol_on_kol", "sag_on_kol"),
+            ("sol_uyluk", "sag_uyluk"), ("sol_baldir", "sag_baldir")]
+
+
+def _gorunur(kisi, i, esik):
+    return len(kisi) > i and kisi[i][2] >= esik
+
+
+def _uzaklik(a, b):
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+
+def _poz_kareleri(path, thr, poz):
+    """(kareler, hata_sebebi). Kare çıkarılamaz ya da poz hata verirse sebep döner (kapı düşmez)."""
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_poz_") as d:
+        kareler = _ornek_kareler(path, int(thr["poz_frames"]), d)
+        if not kareler:
+            return None, "kare_cikarilamadi"
+        try:
+            return [list(k or []) for k in poz(kareler)], None
+        except Exception as exc:
+            return None, f"poz_hatasi: {exc}"[:200]
+
+
+def bas_kesik_mi(kisi, thr) -> Optional[bool]:
+    """Kişinin başı kadrajın üstünden taşıyor mu? Kişi yoksa None.
+    Baş tepesi burundan yukarı, burun-omuz mesafesinin yarısı kadar tahmin edilir; tam boy çekimde
+    bu kadraj içinde kalmalı. Yakın planda (omuzlar kadraj altında) yüz içerideyse kesik sayılmaz."""
+    esik = thr["poz_gorunurluk"]
+    govde = [i for i in (*_OMUZ, *_KALCA) if _gorunur(kisi, i, esik) and 0 <= kisi[i][1] <= 1]
+    if not govde or len(kisi) <= _BURUN:
+        return None
+    burun = kisi[_BURUN]
+    omuz_y = [kisi[i][1] for i in _OMUZ if len(kisi) > i]
+    omuz_orta = sum(omuz_y) / len(omuz_y) if omuz_y else burun[1]
+    tepe = burun[1] - 0.5 * max(0.0, omuz_orta - burun[1])
+    return tepe < -thr["bas_ust_tolerans"]
+
+
+def check_head_crop(path: str, thr: dict, poz=None, poz_sonucu=None) -> dict:
+    """Kadraj güvenliği: insan görünen karelerin `bas_kesik_oran` kadarında baş kesikse -> head_cropped.
+    A/B v3'te 40 videonun 5'inde baş kadraj dışıydı (ab02, ab11, ab12, ab16)."""
+    kareler, sebep = poz_sonucu or (_poz_kareleri(path, thr, poz) if poz is not None else (None, "poz_yok"))
+    if kareler is None:
+        return {"pass": True, "skipped": True, "reason": sebep}
+    insanli = kesik = 0
+    for kisiler in kareler:
+        durum = [bas_kesik_mi(k, thr) for k in kisiler]
+        durum = [x for x in durum if x is not None]
+        if durum:
+            insanli += 1
+            kesik += any(durum)
+    if not insanli:
+        return {"pass": True, "skipped": True, "reason": "insan_yok", "frames": len(kareler)}
+    oran = kesik / insanli
+    sonuc = {"frames": len(kareler), "human_frames": insanli, "cropped_frames": kesik,
+             "cropped_pct": round(100 * oran, 1), "pass": oran < thr["bas_kesik_oran"]}
+    if not sonuc["pass"]:
+        sonuc["error"] = f"head_cropped: {kesik}/{insanli} kare"
+    return sonuc
+
+
+def _uzuv_oranlari(kisi, esik):
+    """Uzuv uzunluğu / gövde (omuz ortası-kalça ortası) uzunluğu. Gövde görünmezse boş."""
+    if not all(_gorunur(kisi, i, esik) for i in (*_OMUZ, *_KALCA)):
+        return {}
+    om = ((kisi[11][0] + kisi[12][0]) / 2, (kisi[11][1] + kisi[12][1]) / 2)
+    ka = ((kisi[23][0] + kisi[24][0]) / 2, (kisi[23][1] + kisi[24][1]) / 2)
+    govde = _uzaklik(om, ka)
+    if govde < 0.02:
+        return {}
+    return {ad: _uzaklik(kisi[a], kisi[b]) / govde for ad, (a, b) in _UZUVLAR.items()
+            if _gorunur(kisi, a, esik) and _gorunur(kisi, b, esik)}
+
+
+def check_anatomy(path: str, thr: dict, poz=None, poz_sonucu=None) -> dict:
+    """Uzuv/eklem anomalisi (2B poz ile): (1) sol-sağ aynı uzuv aşırı farklı uzunlukta, (2) tek kişilik
+    karelerde bir uzuv ardışık kareler arasında gövdeye göre aşırı uzayıp kısalıyor (eriyen/uzayan kol).
+    2B izdüşümde kısalma doğal olduğundan eşikler geniş tutulur ve anomali en az `anatomi_min_kare`
+    karede görülmelidir. Parmak sayısı bu kontrolün kapsamında değildir."""
+    kareler, sebep = poz_sonucu or (_poz_kareleri(path, thr, poz) if poz is not None else (None, "poz_yok"))
+    if kareler is None:
+        return {"pass": True, "skipped": True, "reason": sebep}
+    esik = thr["poz_gorunurluk"]
+    asimetri, sicrama, olculen = [], [], 0
+    onceki = None
+    for no, kisiler in enumerate(kareler):
+        oranlar = [_uzuv_oranlari(k, esik) for k in kisiler]
+        olculen += any(oranlar)
+        for o in oranlar:
+            for sol, sag in _SOL_SAG:
+                if sol in o and sag in o and min(o[sol], o[sag]) > 0:
+                    r = max(o[sol], o[sag]) / min(o[sol], o[sag])
+                    if r > thr["uzuv_asimetri_max"]:
+                        asimetri.append({"kare": no, "uzuv": sol.split("_", 1)[1], "oran": round(r, 2)})
+        tek = oranlar[0] if len(oranlar) == 1 and oranlar[0] else None
+        if tek and onceki:
+            for ad in tek.keys() & onceki.keys():
+                if min(tek[ad], onceki[ad]) > 0:
+                    r = max(tek[ad], onceki[ad]) / min(tek[ad], onceki[ad])
+                    if r > thr["uzuv_sicrama_max"]:
+                        sicrama.append({"kare": no, "uzuv": ad, "oran": round(r, 2)})
+        onceki = tek
+    if not olculen:
+        return {"pass": True, "skipped": True, "reason": "insan_yok", "frames": len(kareler)}
+    min_kare = int(thr["anatomi_min_kare"])
+    kotu = {"asimetri": len({a["kare"] for a in asimetri}) >= min_kare,
+            "sicrama": len({a["kare"] for a in sicrama}) >= min_kare}
+    sonuc = {"frames": len(kareler), "measured_frames": olculen, "asymmetry": asimetri[:8],
+             "limb_jumps": sicrama[:8], "pass": not any(kotu.values())}
+    if not sonuc["pass"]:
+        sonuc["error"] = "anatomy_anomaly: " + ", ".join(k for k, v in kotu.items() if v)
+    return sonuc
+
+
+# MediaPipe PoseLandmarker (Tasks API). CPU'da çalışır (VRAM Wan'a ayrılı); iki kişiye kadar.
+POZ_MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+                 "pose_landmarker_full/float16/latest/pose_landmarker_full.task")
+POZ_MODEL_YOLU = os.environ.get("MERT_POZ_MODEL", "/workspace/loras/pose_landmarker_full.task")
+
+
+def poz_skorlayici(model_yolu: str = POZ_MODEL_YOLU, kisi_sayisi: int = 2):
+    """poz(kare_yollari) -> kare başına kişi listesi. mediapipe yoksa ImportError (çağıran atlar)."""
+    import mediapipe as mp
+    from mediapipe.tasks.python import BaseOptions
+    from mediapipe.tasks.python import vision as mpv
+
+    if not os.path.isfile(model_yolu):
+        import urllib.request
+        os.makedirs(os.path.dirname(model_yolu) or ".", exist_ok=True)
+        gecici = model_yolu + ".indiriliyor"
+        urllib.request.urlretrieve(POZ_MODEL_URL, gecici)
+        os.replace(gecici, model_yolu)
+    secenek = mpv.PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path=model_yolu),
+                                        running_mode=mpv.RunningMode.IMAGE, num_poses=kisi_sayisi)
+    algilayici = mpv.PoseLandmarker.create_from_options(secenek)
+
+    def poz(kare_yollari):
+        sonuc = []
+        for yol in kare_yollari:
+            r = algilayici.detect(mp.Image.create_from_file(yol))
+            sonuc.append([[(n.x, n.y, float(getattr(n, "visibility", 1.0) or 0.0)) for n in kisi]
+                          for kisi in (r.pose_landmarks or [])])
+        return sonuc
+
+    return poz
+
+
 def run_vision_qc(
     path: str,
     prompt: Optional[str] = None,
@@ -693,8 +859,11 @@ def run_vision_qc(
     ses_scorer=None,
     ses_gerekli: Optional[list] = None,
     ses_yasak: Optional[list] = None,
+    poz=None,
 ) -> dict:
     """Gorsel QC (2. katman). SeedVR2/upscale gibi pahali adimlardan ONCE cagrilir.
+
+    poz: poz_skorlayici() gibi bir poz cikarici; verilirse kadraj (kesik bas) ve anatomi kontrolu yapilir.
 
     gerekli/yasak: Kalite Anayasasi md. 1-2 icin kritik ve istenmeyen ogeler (check_alignment).
 
@@ -707,11 +876,14 @@ def run_vision_qc(
     if not integ["pass"]:
         return {"pass": False, "reroll": True, "errors": [integ.get("error", "integrity_failed")],
                 "checks": {"integrity": integ}, "elapsed_secs": round(time.time() - t0, 2)}
+    poz_sonucu = _poz_kareleri(path, thr, poz) if poz is not None else (None, "poz_yok")  # iki kontrol paylaşır
     checks = {
         "flicker":   check_flicker(path, thr),
         "sharpness": check_sharpness(path, thr),
         "alignment": check_alignment(path, prompt, thr, scorer, gerekli=gerekli, yasak=yasak),
         "audio_content": check_audio_content(path, thr, ses_scorer, gerekli=ses_gerekli, yasak=ses_yasak),
+        "head_crop": check_head_crop(path, thr, poz_sonucu=poz_sonucu),
+        "anatomy":   check_anatomy(path, thr, poz_sonucu=poz_sonucu),
     }
     errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
     return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,

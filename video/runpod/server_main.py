@@ -376,14 +376,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             job["warning"] = _ku
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
 
-        if req.sinema:  # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme
-            width, height = 832, 480
-        elif req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
-            width, height = 1280, 720
-        elif req.resolution in ("480p", "1080p"):
-            width, height = 832, 480
-        else:
-            width, height = 480, 272
+        # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme; 4k: 720p üretilip hd60 ile
+        # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
+        width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
 
@@ -395,6 +390,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
                 final_prompt = sonuc["prompt"]
+                negative = _kadraj_negatif(req, negative, sonuc)
                 job["enhanced_prompt"] = urllib.parse.quote(final_prompt[:500])
                 print(f"[job:{jid[:8]}] prompt gelistirildi: {final_prompt[:80]}")
             except Exception as _ge:
@@ -590,6 +586,7 @@ class GenerateRequest(BaseModel):
     # Sinema kalite modu (Mert kararı, isteğe bağlı): turbo LoRA kapalı, 25 adım, CFG 5, 480p üretim
     # + 4K/24 büyütme. İnsan/hareket sahnelerinde el/kol bozulmasını azaltır; 5 sn klip ~15-20 dk sürer.
     sinema:        bool           = False
+    dikey:         Optional[bool] = None   # 9:16; None: prompttan ("dikey video", "9:16", "shorts"...)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -785,6 +782,22 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     return sonuc
 
 
+def _dikey_istek(req) -> bool:
+    """Açık 'dikey' alanı öncelikli; yoksa prompt/konu açıkça dikey format istiyor mu."""
+    if req.dikey is not None:
+        return bool(req.dikey)
+    return config.dikey_mi(f"{req.prompt or ''} {req.topic or ''}")
+
+
+def _kadraj_negatif(req, negative, sonuc):
+    """İnsan sahnesinde kadraj negatifini (kesik baş) ekler; kullanıcının kendi negatifine dokunmaz.
+    Yalnız CFG > 1'de etkili; hızlı modda prompttaki pozitif kadraj ipucu iş görür."""
+    ek = (sonuc or {}).get("negatif_ek", "")
+    if not ek or req.negative or ek in negative:
+        return negative
+    return f"{negative}, {ek}"
+
+
 def _kacin_negatif(req, negative):
     """KAÇINILACAKLAR'ı negatif prompta ekler (yalnızca CFG > 1'de etkili; LoRA/CFG 1'de yok sayılır)."""
     if not (req.avoid and req.guidance > 1.0 and _GELISTIR_OK) or req.negative:
@@ -924,14 +937,9 @@ async def generate(req: GenerateRequest):
 
     audio_path_pre = None
     try:
-        if req.sinema:  # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme
-            width, height = 832, 480
-        elif req.resolution in ("720p", "4k"):  # 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür
-            width, height = 1280, 720
-        elif req.resolution in ("480p", "1080p"):
-            width, height = 832, 480
-        else:
-            width, height = 480, 272
+        # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme; 4k: 720p üretilip hd60 ile
+        # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
+        width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
         steps    = req.steps
@@ -944,6 +952,7 @@ async def generate(req: GenerateRequest):
                 dikey = height > width
                 sonuc = _gelistir(prompt_stripped, dikey=dikey, llm=False)
                 final_prompt    = sonuc["prompt"]
+                negative        = _kadraj_negatif(req, negative, sonuc)
                 enhanced_prompt = final_prompt
                 print(f"[generate] prompt gelistirildi ({sonuc['yontem']}): {final_prompt[:80]}")
             except Exception as _ge:

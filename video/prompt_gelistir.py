@@ -261,20 +261,127 @@ def sozluk_cevir(metin):
     return sonuc
 
 
+# ---------------------------------------------------------------- olumsuzluk kilidi (Anayasa md.2)
+# Kullanıcının istemediği öğe pozitif prompta HİÇ girmemeli: önceden "yağmur olmasın" çeviride
+# "rain olmasın" olarak pozitifte kalıyor, "insan veya hayvan olmasın" sahneyi insan türüne
+# sokup insan hareketi/kadraj kalıbı ekliyordu. Olumsuz öbek fikirden ayıklanır, öğeleri negatife gider.
+_TR_OLUMSUZ_FIIL = (r"olmasın|olmamalı\w*|bulunmasın|görünmesin|gözükmesin|yer almasın|istemiyorum|"
+                    r"istemem|olmayacak|yoktur|yok")
+_TR_BAGLAC = r"(?:\s*,\s*|\s+(?:ve|veya|ya da|ile|yahut)\s+)"
+_TR_OLUMSUZ_RE = re.compile(
+    rf"(?P<oge>[^\s,.;:!?]+(?:\s+[^\s,.;:!?]+)?(?:{_TR_BAGLAC}[^\s,.;:!?]+(?:\s+[^\s,.;:!?]+)?)*)"
+    rf"\s+(?:{_TR_OLUMSUZ_FIIL})(?!\w)", re.IGNORECASE)
+_EN_OLUMSUZ_RE = re.compile(r"\b(?:no|without)\s+(?P<oge>[^,.;:!?]+?)(?=\s+(?:and|but|while|in|on|at)\b|[,.;:!?]|$)",
+                            re.IGNORECASE)
+# "-sız/-siz/-suz/-süz" yokluk eki: "yağmursuz gökyüzü" -> yasak "yağmur" (sessiz/sınırsız gibi
+# kalıplaşmış sözcükler hariç).
+_SIZ_RE = re.compile(r"(?<!\w)(?P<kok>\w{3,}?)(?:sız|siz|suz|süz)(?!\w)", re.IGNORECASE)
+_SIZ_HARIC = {"ses", "sın", "son", "say", "ham", "yal", "tem", "değer", "eş", "mut", "huzur", "akıl", "dur"}
+
+
+def _ogeleri_bol(oge):
+    """Olumsuz öbeği sağdan sola okur -> (önceki tümceye kalan kısım, yasak öğeler).
+    Bağlaçla ("ve/veya/ya da/ile") bağlı öğeler ve bağlaçlı bir listenin virgüllü tek-sözcük öğeleri
+    yasaklanır; düz virgül ("ormanda yürüyen adam, yağmur olmasın") önceki tümceyi yasaklamaz."""
+    parca = re.split(rf"({_TR_BAGLAC})", oge)
+    ogeler, ayiricilar = parca[0::2], parca[1::2]
+    baglacli = any(a.strip(" ,") for a in ayiricilar)
+    sec = [ogeler[-1].strip()]
+    k = len(ogeler) - 1
+    while k > 0:
+        ayr, onceki = ayiricilar[k - 1], ogeler[k - 1].strip()
+        if ayr.strip(" ,") or (baglacli and len(onceki.split()) == 1):
+            sec.insert(0, onceki)
+            k -= 1
+        else:
+            break
+    kalan = "".join(p for p in parca[:2 * k]).rstrip() if k else ""
+    return kalan, sec
+
+
+def olumsuzlari_ayikla(fikir):
+    """(olumsuzsuz fikir, yasak öğeler). Olumsuz öbek fikirden tümüyle çıkar."""
+    yasak = []
+
+    def tr(m):
+        kalan, ogeler = _ogeleri_bol(m.group("oge"))
+        yasak.extend(ogeler)
+        return kalan
+
+    temiz = _TR_OLUMSUZ_RE.sub(tr, fikir)
+
+    def en(m):
+        yasak.extend(x.strip() for x in re.split(r"\s*,\s*|\s+or\s+|\s+and\s+", m.group("oge")) if x.strip())
+        return ""
+
+    temiz = _EN_OLUMSUZ_RE.sub(en, temiz)
+
+    def siz(m):
+        kok = m.group("kok")
+        if kucuk(kok) in _SIZ_HARIC:
+            return m.group(0)
+        yasak.append(kok)
+        return ""
+
+    temiz = _SIZ_RE.sub(siz, temiz)
+    temiz = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"\s{2,}", " ", temiz))
+    temiz = re.sub(r"([,;:])\s*(?=[,.;:!?]|$)", "", temiz).strip(" ,;:").lstrip(".!? ")
+    gorulen = []
+    for y in yasak:
+        if y and kucuk(y) not in (kucuk(g) for g in gorulen):
+            gorulen.append(y)
+    return temiz or fikir, gorulen
+
+
+# Sık yasaklanan öğeler: çeviri modeli yokken (CPU sözlük yolu) de negatif İngilizce kalsın
+_INSAN_SOZCUK = {"kimse": "people", "insan": "people", "insanlar": "people", "kişi": "people",
+                 "hayvan": "animals", "hayvanlar": "animals", "araç": "vehicles", "araba": "cars",
+                 "bina": "buildings", "yazı": "text", "logo": "logos", "yağmur": "rain", "kar": "snow",
+                 "müzik": "music", "kalabalık": "crowd"}
+
+
+def yasaklari_cevir(yasak, cihaz="cpu"):
+    """Yasak öğeleri İngilizce negatif listeye çevirir (Wan'ın negatif kodlayıcısı İngilizce iyi anlar)."""
+    sonuc = []
+    for y in yasak:
+        y_k = kucuk(y)
+        if y_k in _INSAN_SOZCUK:
+            en = _INSAN_SOZCUK[y_k]
+        elif ingilizce_mi(y) or not re.search(r"[çğıöşü]|[a-z]", y_k):
+            en = y
+        else:
+            en = cevir(y, cihaz)[0]
+        en = kucuk(en.strip(" .,"))
+        en = re.sub(r"^(?:an?|the)\s+", "", en)
+        if en and en not in sonuc:
+            sonuc.append(en)
+    return sonuc
+
+
 # ---------------------------------------------------------------- kural tabanlı geliştirme
+_TR_KISA_CAKISAN = {"at", "ok", "cam", "kat", "set", "ton", "fan"}
+
+
 def tur_bul(tr_kucuk):
     # "haric": türü tetikleyen kelimeyi içeren ama o türe ait olmayan ifadeler
     # ("köpek balığı" evcil değil, "mavi saat" ürün değil). Eşleşirse o tür atlanır.
     turler = kutuphane()["gelistirici"]["turler"]
     tr_norm = tr_normalize(tr_kucuk)
+    # İngilizce fikirde Türkçe kısa anahtarlar İngilizce sözcükle çakışır: "street at night" -> at (horse)
+    # sahneyi hayvan türüne sokuyordu (PR #157'deki SFX hatasının tür karşılığı).
+    ing = ingilizce_mi(tr_kucuk)
+
+    def anahtarlar(t):
+        return [a for a in t["anahtar"] if not (ing and a.lstrip("=") in _TR_KISA_CAKISAN)]
+
     for ad, t in turler.items():
-        if t["anahtar"] and herhangi(tr_kucuk, t["anahtar"]) and not herhangi(tr_kucuk, t.get("haric", [])):
+        if anahtarlar(t) and herhangi(tr_kucuk, anahtarlar(t)) and not herhangi(tr_kucuk, t.get("haric", [])):
             return ad
     # Fuzzy fallback: normalize both input and keywords for typo tolerance
     for ad, t in turler.items():
         if not t["anahtar"] or any(eslesir(tr_norm, tr_normalize(a)) for a in t.get("haric", [])):
             continue
-        if any(eslesir(tr_norm, tr_normalize(a)) for a in t["anahtar"]):
+        if any(eslesir(tr_norm, tr_normalize(a)) for a in anahtarlar(t)):
             return ad
     return "genel"
 
@@ -340,6 +447,9 @@ def _risk_uyanisi(tr_kucuk):
 def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     """Fikri kurallara göre genişletir. Sözlük döndürür: prompt, negatif_turu, tur, ceviri, yontem, uyarilar."""
     g = kutuphane()["gelistirici"]
+    # Olumsuzluk kilidi: istenmeyen öğeler tür/ışık/hava seçimine ve pozitif prompta girmez
+    insan_yasak = bool(_INSAN_YASAK.search(kucuk(fikir)))  # ayıklamadan önce: "insan olmasın" portreyi kapatır
+    fikir, yasak = olumsuzlari_ayikla(fikir)
     tr = " " + kucuk(fikir) + " "
     tur_adi = tur_bul(tr)
     t = dict(g["turler"][tur_adi])
@@ -348,7 +458,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     # aktivite çekim/kamera/lens de verebilir. Kullanıcının açık kamera isteği yine de ezer.
     for akt in g.get("aktivite", []):
         if tur_adi in akt.get("turler", ["insan"]) and herhangi(tr, akt["anahtar"]):
-            for k in ("cekim", "hareket", "kamera", "lens"):
+            for k in ("cekim", "hareket", "kamera", "lens", "son"):
                 if k in akt:
                     t[k] = akt[k]
             break
@@ -375,12 +485,16 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
         isik = g["ic_mekan"]["isik"] if herhangi(tr, g["ic_mekan"]["anahtar"]) else g["varsayilan_isik"]
     hava = [h["metin"] for h in g["hava"] if herhangi(tr, h["anahtar"])]
 
-    lipsync_mod = _lipsync_mi(tr) and not dikey  # dikey mod lipsync'i ezer
+    lipsync_mod = _lipsync_mi(tr) and not dikey and not insan_yasak  # dikey mod lipsync'i ezer
+    # Kadraj güvenliği: insan sahnelerinde baş kadrajda kalsın (A/B v3'te 5/40 videoda baş kesikti).
+    # Pozitif ipucu şart: hızlı modda (CFG 1.0) negatif prompt yok sayılır.
+    kadraj = g.get("kadraj_guvenligi", {}) if (tur_adi == "insan" or lipsync_mod) else {}
     if lipsync_mod:
         ls = g["lipsync"]
         parcalar = [
             f"{ls['cekim']}, {ozne}",
             ls["kamera"],
+            kadraj.get("pozitif"),
             ls["isik"],
             ls["lens"],
             ls["doku"],
@@ -391,6 +505,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             f"{t['cekim']}, {ozne}",
             t["hareket"],
             t["kamera"],
+            kadraj.get("pozitif"),
             *hava,
             isik,
             t["lens"],
@@ -406,7 +521,9 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
         prompt = f"{g['dikey_on']} {prompt[:1].lower()}{prompt[1:]}"
     uyarilar = _risk_uyanisi(tr)
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
-            "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar}
+            "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar,
+            "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), *yasaklari_cevir(yasak, cihaz)] if x),
+            "yasak": yasak}
 
 
 # ---------------------------------------------------------------- isteğe bağlı küçük LLM
@@ -415,7 +532,7 @@ The user gives a short video idea, often in Turkish. Rewrite it as ONE English p
 
 Wan2.1 official prompt structure (follow in this order):
 1. Shot type and angle (e.g. "Cinematic wide shot", "Medium close-up portrait")
-2. Subject with concrete visual details (age, clothing, specific physical features)
+2. Subject exactly as the user describes it (age, clothing, features ONLY if the user wrote them)
 3. ONE clear action (at most "first X, then Y"; no two simultaneous actions)
 4. ONE camera movement sentence (e.g. "The camera slowly pushes in at eye level")
 5. Environment with specific props or landmarks
@@ -425,6 +542,9 @@ Wan2.1 official prompt structure (follow in this order):
 
 Rules:
 - Keep the user's subject and action exactly; 1-2 subjects maximum
+- NEVER invent clothing, accessories, extra people or animals, actions or props the user did not
+  mention; add only camera, light, lens, color and atmosphere beyond the user's words
+- If the user says something must NOT appear, leave it out entirely (do not mention it at all)
 - Use physical/sensory details instead of empty adjectives ("deep wrinkles and grey stubble" not "old-looking")
 - Use only positive descriptions ("sharp focus", never "no blur"; guidance 1.0 ignores negative prompts)
 - Never request text, logos, screens or legible writing in the scene
@@ -471,6 +591,28 @@ def llm_gelistir(fikir, dikey=False, cihaz="cpu", seed=0, ceviri=""):
             torch.cuda.empty_cache()
 
 
+# LLM'in kullanıcı yazmadan eklediği kıyafet/aksesuar/karakter (A/B v3: ab07 "white oversized t-shirt
+# and wide-leg black jeans", ab08 çıplak gövde). Kaynakta (fikir + çevirisi) yoksa çıktı reddedilir.
+_UYDURMA_SOZCUK = re.compile(
+    r"(?<!\w)(t-shirts?|shirts?|shirtless|bare[- ]chested|topless|jeans|trousers|pants|shorts|dress(?:es)?|"
+    r"skirts?|jackets?|coats?|hoodies?|sweaters?|suits?|uniforms?|bikinis?|swimsuits?|hats?|caps?|"
+    r"scarf|scarves|glasses|sunglasses|sneakers|boots|heels|necklaces?|earrings?|bracelets?|"
+    r"wristwatch|backpacks?|handbags?|umbrellas?|headphones|tattoos?|beard|mustache|"
+    r"dogs?|cats?|horses?|birds?|crowds?|companions?|friends?|partners?|carafe|kettle|pouring|pours)(?!\w)",
+    re.IGNORECASE)
+
+
+def uydurmalar(kaynak, metin):
+    """Çıktıda olup kaynakta (kullanıcı fikri + çevirisi) geçmeyen uydurma öğeler."""
+    kaynak_k = kucuk(kaynak)
+    bulunan = []
+    for m in _UYDURMA_SOZCUK.finditer(metin):
+        kok = kucuk(m.group(1)).rstrip("s")
+        if kok[:4] not in kaynak_k and kucuk(m.group(1)) not in bulunan:
+            bulunan.append(kucuk(m.group(1)))
+    return bulunan
+
+
 def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
     """Ana giriş. llm=True ise önce LLM denenir; çıktı uygun değilse kural tabanlı sonuç kullanılır."""
     fikir = (fikir or "").strip()
@@ -483,8 +625,15 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
         metin = olumlu_yap(llm_gelistir(fikir, dikey, cihaz, seed, sonuc["ceviri"]).strip().strip('"'))
         if dikey and not metin.lower().startswith("vertical video"):
             metin = "Vertical video, " + metin[:1].lower() + metin[1:]
+        poz = kutuphane()["gelistirici"].get("kadraj_guvenligi", {}).get("pozitif", "")
+        if sonuc.get("negatif_ek") and poz and "headroom" not in metin.lower():  # LLM de kadrajı korusun
+            metin = f"{metin.rstrip(' .')}. {poz}."
         n = kelime_sayisi(metin)
-        if ingilizce_mi(metin) and 50 <= n <= 170:
+        uydurma = uydurmalar(f"{fikir} {sonuc['ceviri']}", metin)
+        yasakli = [y for y in yasaklari_cevir(sonuc.get("yasak", []), cihaz) if re.search(rf"(?<!\w){re.escape(y)}", metin, re.I)]
+        if uydurma or yasakli:  # Anayasa md.1-2: uydurma ya da yasaklı öğe -> kural tabanlı sonuç
+            print(f"[i] LLM çıktısı reddedildi (uydurma: {uydurma}, yasaklı: {yasakli}); kural tabanlı sonuç kullanılıyor.")
+        elif ingilizce_mi(metin) and 50 <= n <= 170:
             sonuc.update(prompt=metin, yontem=f"LLM ({LLM_MODELI})")
         else:
             print(f"[i] LLM çıktısı uygun değil ({n} kelime); kural tabanlı sonuç kullanılıyor.")

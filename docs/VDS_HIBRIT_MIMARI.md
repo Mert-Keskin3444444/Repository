@@ -1,5 +1,13 @@
 # VDS Hibrit Mimari — V2.0
 
+> **Sıfır Dış Yapay Zekâ Bağımlılığı (Zero External AI API Dependency)** — kalıcı mimari ilke
+> Üretim sistemi (hem tek başına RunPod A40 modu, hem VDS+A40 hibrit modu) hiçbir ücretli/kapalı dış LLM
+> API'sine bağımlı olmaz. Claude Max üyeliği iptal edilse bile sistem kendi altyapısında kesintisiz çalışır.
+> Tüm bileşenler (çeviri/prompt/video/ses/QC) yerel açık ağırlıklarla çalışır.
+> Kilit: `tests/test_zero_external_ai.py` — `video/`, `mert_engine/`, `docs/deploy/` içinde Anthropic/OpenAI/Gemini
+> istemcisi, API çağrısı, uç noktası, API anahtarı okuma ya da paket bağımlılığı CI'ı kırar. HuggingFace model
+> adları (ör. `openai/clip-vit-base-patch32`, yerel ağırlık) serbesttir.
+
 > **Özet:** 7/24 düşük maliyetli CPU VDS, web arayüzü + API + kuyruk + prompt yönetmeni çalıştırır.
 > A40 GPU pod'u yalnızca kuyrukta gerçek üretim işi olduğunda RunPod API ile uyanır, iş bitince `bekci.sh` ile kapanır.
 > İleride tek bir ortam değişkeni değişikliğiyle RunPod Serverless'a geçilebilecek biçimde modüler tasarım.
