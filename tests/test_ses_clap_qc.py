@@ -5,6 +5,7 @@ seed ile yeniden üretilir; geçen ilk yatak, hiçbiri geçmezse en az kusurlu o
 uyarı işin raporuna taşınır. Denetim hatası/CLAP yokluğu üretimi asla durdurmaz.
 """
 import importlib.util
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -134,6 +135,7 @@ def _video(yol, sure=3.0):
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", str(yol)], check=True)
 
 
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
 def test_karistir_denetimli_yatagi_kullanir(sm, tmp_path, capsys):
     v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
     _video(v)
@@ -153,6 +155,8 @@ def test_karistir_denetimli_yatagi_kullanir(sm, tmp_path, capsys):
 
 def test_clap_denetleyici_gercek_kapi_ile(sm, monkeypatch):
     """qc_kapisi.check_audio_content (#159) ile uçtan uca: skorlayıcı sahte, WAV/pencere yolu gerçek."""
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg yok")
     import qc_kapisi
     if not hasattr(qc_kapisi, "check_audio_content"):
         pytest.skip("qc_kapisi.check_audio_content henüz main'de yok (#159)")
