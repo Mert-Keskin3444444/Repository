@@ -4,6 +4,7 @@
 Çeviri modeli (transformers) bilerek devre dışı bırakılır: testler sözlük yolunu ve kuralları sınar.
 """
 import os
+import re
 import sys
 
 try:
@@ -347,6 +348,90 @@ def test_kadraj_negatifi_kutuphane_setlerinde():
     neg = g.kutuphane()["negatifler"]
     for k in ("karakter", "dikey", "lipsync"):
         assert "cropped head" in neg[k] and "head out of frame" in neg[k], k
+
+
+# --- Madde 3D: uydurma yok, olumsuzluk pozitiften silinip negatife -------------------------
+def test_olumsuz_oge_pozitife_girmez_negatife_gider():
+    r = g.gelistir("karlı ormanda yürüyen adam, yağmur olmasın")
+    p = r["prompt"].lower()
+    assert not re.search(r"\brain\b", p) and "yağmur" not in p and "olmasın" not in p, p
+    assert "rain" in r["negatif_ek"]
+
+
+def test_insan_yasagi_sahneyi_insan_turune_sokmaz():
+    """'insan veya hayvan olmasın' önceden türü insan yapıp insan hareketi/kadraj kalıbı ekliyordu."""
+    r = g.gelistir("boş bir sahil, insan veya hayvan olmasın")
+    assert r["tur"] != "insan" and "the person" not in r["prompt"].lower()
+    assert "headroom" not in r["prompt"].lower()
+    assert "people" in r["negatif_ek"] and "animals" in r["negatif_ek"]
+
+
+def test_siz_eki_ve_ingilizce_olumsuzluk():
+    r = g.gelistir("yağmursuz bir bulutlu gökyüzü")
+    assert "rain" in r["negatif_ek"] and "yağmur" not in r["prompt"].lower()
+    assert not re.search(r"\brain\b", r["prompt"].lower())
+    r = g.gelistir("a quiet street at night without cars")
+    assert "cars" in r["negatif_ek"] and "cars" not in r["prompt"].lower()
+
+
+def test_olumsuz_liste_onceki_tumceyi_yasaklamaz():
+    assert g.olumsuzlari_ayikla("karlı ormanda yürüyen adam, yağmur olmasın") == ("karlı ormanda yürüyen adam", ["yağmur"])
+    assert g.olumsuzlari_ayikla("boş bir sahil, insan veya hayvan olmasın") == ("boş bir sahil", ["insan", "hayvan"])
+    assert g.olumsuzlari_ayikla("İnsan, hayvan, bina veya araç olmasın. Gece çöl.") == (
+        "Gece çöl.", ["İnsan", "hayvan", "bina", "araç"])
+    assert g.olumsuzlari_ayikla("sessiz bir kütüphane") == ("sessiz bir kütüphane", [])
+
+
+def test_ingilizce_fikirde_at_edati_hayvan_turu_degil():
+    """'street at night' -> Türkçe 'at' (horse) sahneyi hayvan türüne sokuyordu."""
+    assert g.gelistir("a quiet street at night")["tur"] != "hayvan"
+    assert g.gelistir("çayırda koşan at")["tur"] == "hayvan"
+
+
+def test_llm_uydurma_denetimi():
+    """A/B v3: ab07 tişört+kot, ab08 çıplak gövde, ab06 dökme/karaf kullanıcı yazmadan eklendi."""
+    assert g.uydurmalar("çatıda dans eden genç a young man dancing on a rooftop",
+                        "a young man in a white oversized t-shirt and wide-leg black jeans dances") == ["t-shirt", "jeans"]
+    assert g.uydurmalar("yaşlı balıkçı an elderly fisherman", "a shirtless elderly fisherman") == ["shirtless"]
+    assert g.uydurmalar("kahve fincanı a coffee cup", "espresso pours from a carafe") == ["pours", "carafe"]
+    assert g.uydurmalar("kırmızı elbiseli kadın a woman in a red dress", "a woman in a red dress walks") == []
+
+
+def test_llm_sistem_promptu_uydurma_istemiyor():
+    assert "clothing, features ONLY if the user wrote them" in g.SISTEM
+    assert "NEVER invent clothing" in g.SISTEM
+
+
+class _SahteLLM:
+    """Betik modunda (pytest yok) da çalışsın diye LLM elle değiştirilir."""
+    def __init__(self, cikti):
+        self.cikti, self.eski = cikti, None
+
+    def __enter__(self):
+        self.eski, g.llm_gelistir = g.llm_gelistir, (lambda *a, **k: self.cikti)
+
+    def __exit__(self, *a):
+        g.llm_gelistir = self.eski
+
+
+def test_llm_uydurma_ciktisi_reddedilir():
+    uydurma = ("Cinematic full shot, a young man in a white oversized t-shirt and wide-leg black jeans dances "
+               "energetically on a city rooftop at sunset, stepping and turning in big continuous moves. Fixed "
+               "camera at chest height, the whole body in frame. Warm orange sky behind him, low sun from the side "
+               "with a subtle rim light. Shot on 35mm lens, moderate depth of field, natural colors, lively motion.")
+    with _SahteLLM(uydurma):
+        r = g.gelistir("çatıda dans eden genç adam", llm=True)
+    assert "jeans" not in r["prompt"] and r["yontem"].startswith("kural")
+
+
+def test_llm_yasakli_oge_ciktisi_reddedilir():
+    cikti = ("Cinematic wide establishing shot, an empty beach at dawn where gentle waves roll onto the sand. "
+             "A few people walk along the waterline in the distance. The camera glides slowly forward at a low "
+             "height. Soft pink morning light, pale blue sky, light mist over the water. Shot on 24mm lens, deep "
+             "focus, subtle film grain, natural colors, calm and quiet documentary realism, smooth motion.")
+    with _SahteLLM(cikti):
+        r = g.gelistir("boş bir sahil, insan olmasın", llm=True)
+    assert "people" not in r["prompt"].lower() and r["yontem"].startswith("kural")
 
 
 if __name__ == "__main__":
