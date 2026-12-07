@@ -332,6 +332,82 @@ def _turbo_norm_geri(pipe, yedek: dict) -> None:
         print(f"[generate] HATA: norm ağırlıkları geri yüklenemedi: {exc}")
 
 
+def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates):
+    """Tek klibin karelerini 60 fps (ya da 4K'da 24) MP4'e yazar; listeleri yerinde günceller."""
+    pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
+    path_60 = pfx + "_60fps.mp4"
+    t_clip  = time.time()
+
+    if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps):
+        clip_60_paths.append(path_60)
+    else:
+        path_raw = pfx + "_raw16.mp4"
+        path_32  = pfx + "_32fps.mp4"
+        intermediates.extend([path_raw, path_32])
+        _frames_to_mp4_pipe(frames_data, path_raw, width, height)
+        if _rife_to_60(path_raw, path_32, path_60):
+            clip_60_paths.append(path_60)
+        else:
+            shutil.move(path_raw, path_60)
+            clip_60_paths.append(path_60)
+
+    print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
+
+
+def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,
+                     steps, guidance, seed, ref_image, job=None):
+    """Kare zincirleme (zincir.zincir_uret) ile I2V klipleri. -> klip başına uint8 kare listesi.
+
+    Klip 0 karakter görselinden (çapa), sonraki her klip bir öncekinin kayıpsız son karesinden başlar.
+    Her klip yazılmadan önce görsel QC'den geçer (bozuk/kesik baş/prompta uymayan); re-roll derse aynı
+    başlangıç karesiyle farklı tohumla yeniden üretilir, böylece kusur sonraki kliplere taşınmaz.
+    """
+    import zincir as _zincir
+
+    is_wan22 = "wan2.2" in (state.ACTIVE_MODEL or "").lower()
+    tek_prompt = len(klip_promptlari) == 1
+
+    def uret_klip(k, bas, deneme):
+        if job is not None:
+            job["stage"] = f"klip {k + 1}/{n_clips} uretiliyor (zincir" + (f", deneme {deneme + 1})" if deneme else ")")
+            job["progress"] = 10 + int(60 * k / n_clips)
+        prompt = klip_promptlari[min(k, len(klip_promptlari) - 1)]
+        tohum = (seed + k if tek_prompt else seed) + REROLL_SEED_ADIMI * deneme
+        gc.collect()
+        torch.cuda.empty_cache()
+        kw = {
+            **hizlandir.metin_kodla(state.PIPE, prompt, negative, cfg_var=guidance > 1.0),
+            "image": Image.fromarray(_zincir.kareye(bas)),
+            "height": height, "width": width,
+            "num_frames": clip_frames,
+            "num_inference_steps": steps,
+            "guidance_scale": guidance,
+            "generator": torch.Generator("cpu").manual_seed(tohum),
+        }
+        if is_wan22:
+            kw["guidance_scale_2"] = 1.0
+        kareler = hizlandir.calistir(state.PIPE, kw, vae_turu="bf16")
+        gc.collect()
+        torch.cuda.empty_cache()
+        return kareler
+
+    def qc(k, kareler):
+        with tempfile.NamedTemporaryFile(prefix=f"zincir_qc_k{k}_", suffix=".mp4", delete=False) as f:
+            yol = f.name
+        try:
+            _frames_to_mp4_pipe(kareler, yol, width, height)
+            return _vision_qc_worker(yol, klip_promptlari[min(k, len(klip_promptlari) - 1)])
+        except Exception as exc:  # QC üretimi durdurmaz
+            print(f"[zincir] klip {k + 1} QC atlandı: {exc}")
+            return {"pass": True, "reroll": False, "skipped": True, "errors": []}
+        finally:
+            if os.path.exists(yol):
+                os.remove(yol)
+
+    return _zincir.zincir_uret(uret_klip, n_clips, capa=lambda k: ref_image, qc=qc,
+                               max_deneme=vision_max_deneme(), log=print)
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -342,10 +418,14 @@ def _generate_clips_worker(
     reference_image_b64: str = None,  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli
     dst_fps: int = 60,
     turbo_kapali: bool = False,
+    zincir: bool = False,
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir.
     dst_fps: RIFE hedefi (16 fps kaynaktan). 4K'da 24: 16->60->24 çift ara kare (el/kol hayaleti) yerine
-    doğrudan 16->24 (kare başına en çok 1 ara kare)."""
+    doğrudan 16->24 (kare başına en çok 1 ara kare).
+    zincir: I2V sunucuda (USE_I2V=1) çok klipli üretimde kare zincirleme (zincir.py): her klip bir
+    öncekinin son karesinden başlar, klip bazlı görsel QC kusurlu klibi sonraki klip başlamadan yeniden
+    üretir, bağlantı noktasında renk eşlenir. T2V sunucuda başlangıç karesi verilemediği için yok sayılır."""
     clip_60_paths: list = []
     intermediates: list = []
 
@@ -429,68 +509,91 @@ def _generate_clips_worker(
         width, height = rw, rh
         print(f"[generate] I2V karakter görseli: {rw}×{rh}")
 
+    _zincir_aktif = bool(zincir) and n_clips > 1 and _ref_image is not None
+    if zincir and not _zincir_aktif:
+        print("[generate] zincir istendi ama I2V karakter görseli yok ya da tek klip; normal üretim")
+
     try:
-        for clip_idx in range(n_clips):
-            if job is not None:
-                job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
-                job["progress"] = 10 + int(60 * clip_idx / n_clips)
-            # Klip başına prompt (sahne akışı) varsa aynı tohum: kompozisyon/renk klipler arasında
-            # tutarlı kalır, içerik farkını prompt verir. Tek promptta klipler aynı olmasın diye +idx.
-            gen = torch.Generator("cpu").manual_seed(seed if len(klip_promptlari) > 1 else seed + clip_idx)
-            # Üretim öncesi VRAM parçalanmasını temizle
-            gc.collect()
-            torch.cuda.empty_cache()
+        if _zincir_aktif:
+            klipler = _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,
+                                       steps, guidance, seed, _ref_image, job)
+            for clip_idx, frames_data in enumerate(klipler):
+                _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
+                          clip_60_paths, intermediates)
+        else:
+            for clip_idx in range(n_clips):
+                if job is not None:
+                    job["stage"]    = f"klip {clip_idx+1}/{n_clips} uretiliyor"
+                    job["progress"] = 10 + int(60 * clip_idx / n_clips)
+                # Klip başına prompt (sahne akışı) varsa aynı tohum: kompozisyon/renk klipler arasında
+                # tutarlı kalır, içerik farkını prompt verir. Tek promptta klipler aynı olmasın diye +idx.
+                gen = torch.Generator("cpu").manual_seed(seed if len(klip_promptlari) > 1 else seed + clip_idx)
+                # Üretim öncesi VRAM parçalanmasını temizle
+                gc.collect()
+                torch.cuda.empty_cache()
 
-            # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
-            # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
-            _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
-            _pipe_kwargs = {}
-            if _is_wan22:
-                _pipe_kwargs["guidance_scale_2"] = 1.0
-            if _ref_image is not None:
-                _pipe_kwargs["image"] = _ref_image
+                # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
+                # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
+                _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
+                _pipe_kwargs = {}
+                if _is_wan22:
+                    _pipe_kwargs["guidance_scale_2"] = 1.0
+                if _ref_image is not None:
+                    _pipe_kwargs["image"] = _ref_image
 
-            _klip_prompt = klip_promptlari[min(clip_idx, len(klip_promptlari) - 1)]
-            _metin_kw = hizlandir.metin_kodla(state.PIPE, _klip_prompt, negative, cfg_var=guidance > 1.0)
+                _klip_prompt = klip_promptlari[min(clip_idx, len(klip_promptlari) - 1)]
+                _metin_kw = hizlandir.metin_kodla(state.PIPE, _klip_prompt, negative, cfg_var=guidance > 1.0)
 
-            # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
-            # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
-            # geri alınarak decode edilir. Normal modda (480p/small) hizlandir.calistir devam eder.
-            _use_latent_mode = (width >= 1280 and hasattr(state.PIPE, "vae")
-                                and state.PIPE.vae is not None and not state.PIPE_IS_I2V)
-            if _use_latent_mode:
-                try:
-                    state.PIPE.vae.to("cpu")
-                    gc.collect()
-                    torch.cuda.empty_cache()
-                    print(f"[generate] VAE CPU offload ({width}x{height}) — latent mod")
-                    lat_result = state.PIPE(
-                        **_metin_kw,
-                        height=height, width=width,
-                        num_frames=clip_frames,
-                        num_inference_steps=steps,
-                        guidance_scale=guidance,
-                        generator=gen,
-                        output_type="latent",
-                        **_pipe_kwargs,
-                    )
-                    latents = lat_result.frames  # latent tensor
-                    del lat_result
-                    gc.collect()
-                    torch.cuda.empty_cache()
-                    state.PIPE.vae.to("cuda")
-                    frames_data = _wan_latent_decode(state.PIPE, latents)
-                    del latents
-                    gc.collect()
-                    torch.cuda.empty_cache()
-                except Exception as _lm_err:
-                    print(f"[generate] Latent mod başarısız ({_lm_err!r}), hizlandir fallback deneniyor")
+                # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
+                # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
+                # geri alınarak decode edilir. Normal modda (480p/small) hizlandir.calistir devam eder.
+                _use_latent_mode = (width >= 1280 and hasattr(state.PIPE, "vae")
+                                    and state.PIPE.vae is not None and not state.PIPE_IS_I2V)
+                if _use_latent_mode:
                     try:
+                        state.PIPE.vae.to("cpu")
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        print(f"[generate] VAE CPU offload ({width}x{height}) — latent mod")
+                        lat_result = state.PIPE(
+                            **_metin_kw,
+                            height=height, width=width,
+                            num_frames=clip_frames,
+                            num_inference_steps=steps,
+                            guidance_scale=guidance,
+                            generator=gen,
+                            output_type="latent",
+                            **_pipe_kwargs,
+                        )
+                        latents = lat_result.frames  # latent tensor
+                        del lat_result
+                        gc.collect()
+                        torch.cuda.empty_cache()
                         state.PIPE.vae.to("cuda")
-                    except Exception:
-                        pass
-                    gc.collect()
-                    torch.cuda.empty_cache()
+                        frames_data = _wan_latent_decode(state.PIPE, latents)
+                        del latents
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                    except Exception as _lm_err:
+                        print(f"[generate] Latent mod başarısız ({_lm_err!r}), hizlandir fallback deneniyor")
+                        try:
+                            state.PIPE.vae.to("cuda")
+                        except Exception:
+                            pass
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        _kw = {
+                            **_metin_kw,
+                            "height": height, "width": width,
+                            "num_frames": clip_frames,
+                            "num_inference_steps": steps,
+                            "guidance_scale": guidance,
+                            "generator": gen,
+                            **_pipe_kwargs,
+                        }
+                        frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
+                        del _kw
+                else:
                     _kw = {
                         **_metin_kw,
                         "height": height, "width": width,
@@ -502,39 +605,10 @@ def _generate_clips_worker(
                     }
                     frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
                     del _kw
-            else:
-                _kw = {
-                    **_metin_kw,
-                    "height": height, "width": width,
-                    "num_frames": clip_frames,
-                    "num_inference_steps": steps,
-                    "guidance_scale": guidance,
-                    "generator": gen,
-                    **_pipe_kwargs,
-                }
-                frames_data = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
-                del _kw
-            gc.collect()
-            torch.cuda.empty_cache()
-
-            pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
-            path_60 = pfx + "_60fps.mp4"
-            t_clip  = time.time()
-
-            if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps):
-                clip_60_paths.append(path_60)
-            else:
-                path_raw = pfx + "_raw16.mp4"
-                path_32  = pfx + "_32fps.mp4"
-                intermediates.extend([path_raw, path_32])
-                _frames_to_mp4_pipe(frames_data, path_raw, width, height)
-                if _rife_to_60(path_raw, path_32, path_60):
-                    clip_60_paths.append(path_60)
-                else:
-                    shutil.move(path_raw, path_60)
-                    clip_60_paths.append(path_60)
-
-            print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
+                gc.collect()
+                torch.cuda.empty_cache()
+                _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
+                          clip_60_paths, intermediates)
 
     finally:
         if _norm_yedek:

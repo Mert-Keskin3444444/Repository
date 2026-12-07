@@ -288,6 +288,12 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
         return {}
 
 
+def _zincir_istek(req) -> bool:
+    """Kare zincirleme açık mı? None (varsayılan): I2V sunucuda açık. T2V'de başlangıç karesi yok."""
+    z = getattr(req, "zincir", None)
+    return bool(state.PIPE_IS_I2V) if z is None else bool(z) and bool(state.PIPE_IS_I2V)
+
+
 SINEMA_ADIM, SINEMA_CFG = 25, 5.0  # sinema kalite modu varsayılanları (istemci verirse onunki)
 
 async def _uret_birlestir_vision(
@@ -310,6 +316,7 @@ async def _uret_birlestir_vision(
                 req.reference_image_b64,
                 dst_fps=workers.uretim_fps(req.resolution),
                 turbo_kapali=bool(getattr(req, "sinema", False)),
+                zincir=_zincir_istek(req),
             )
         if job is not None:
             job["stage"]    = "klip birlestiriliyor"
@@ -587,6 +594,9 @@ class GenerateRequest(BaseModel):
     # + 4K/24 büyütme. İnsan/hareket sahnelerinde el/kol bozulmasını azaltır; 5 sn klip ~15-20 dk sürer.
     sinema:        bool           = False
     dikey:         Optional[bool] = None   # 9:16; None: prompttan ("dikey video", "9:16", "shorts"...)
+    # Kare zincirleme (zincir.py): her klip öncekinin son karesinden başlar, klip bazlı QC + re-roll.
+    # Yalnız I2V sunucuda (USE_I2V=1). None: I2V sunucuda çok klipli üretimde açık; False: kapalı.
+    zincir:        Optional[bool] = None
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -659,6 +669,9 @@ def _validate_generate_request(req: GenerateRequest):
             raise HTTPException(400, "lora_scale 0.0-2.0 arasında olmalı")
     if req.reference_image_b64 is not None and not state.PIPE_IS_I2V:
         raise HTTPException(400, "reference_image_b64 yalnızca USE_I2V=1 ile başlatılmış sunucuda geçerli")
+    if getattr(req, "zincir", None) and not state.PIPE_IS_I2V:
+        raise HTTPException(400, "zincir (kare zincirleme) yalnızca USE_I2V=1 ile başlatılmış sunucuda geçerli: "
+                                 "her klip bir önceki klibin son karesinden başlar, bu da görüntüden video ister")
     if state.PIPE_IS_I2V:
         _validate_reference_image(req.reference_image_b64)
     # Damitma (LightX2V) LoRA'si yoksa 4 adim / CFG 1.0 eksik ornekleme -> bulanik cikti.
