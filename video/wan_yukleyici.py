@@ -62,7 +62,24 @@ FAST_LORAS = {
 # MoE uzman değişim noktası (her deponun model_index.json dosyasından)
 BOUNDARY = {"wan22": 0.875, "wan22-i2v": 0.9}
 
+# Eski ad: runpod/generate.py'deki bf16 "wan22-14b" (iki uzman ~56 GB, 48 GB'a sığmadığı için adım
+# ortasında VRAM takası gerekiyordu). Aynı model burada GGUF Q8 (~31 GB) olarak takassız yüklenir.
+MODEL_TAKMA_AD = {"wan22-14b": "wan22"}
+
 FIRST_FRAME_MODEL = "Tongyi-MAI/Z-Image-Turbo"  # Apache 2.0, ~33 GB indirme, foto-gerçekçi
+
+
+def uzman_gecis_adimi(timesteps, boundary_ratio, num_train_timesteps=1000):
+    """Wan2.2 MoE: yüksek gürültü uzmanının (transformer) çalıştığı adım sayısı.
+
+    WanPipeline her adımda t >= boundary_ratio * num_train_timesteps ise transformer'ı, değilse
+    transformer_2'yi çağırır; zaman adımları azalan sıradadır. Geçiş adımı sabit değildir:
+    flow_shift (çözünürlük), adım sayısı ve --sinir-orani ile değişir (#139).
+    """
+    if boundary_ratio is None:
+        return len(timesteps)
+    sinir_t = boundary_ratio * num_train_timesteps
+    return sum(1 for t in timesteps if float(t) >= sinir_t)
 
 
 def fetch(repo, filename):

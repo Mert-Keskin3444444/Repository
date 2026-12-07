@@ -77,6 +77,11 @@ def test_derle_fullgraph_torch_surumune_gore(hiz, monkeypatch, tmp_path, surum, 
     assert p.transformer.fullgraph is beklenen
 
 
-def test_runpod_generate_de_uyumluluk_var():
-    s = (VIDEO / "runpod" / "generate.py").read_text(encoding="utf-8")
-    assert "_enable_gqa_uyumlu" in s and "< (2, 5)" in s
+def test_generate_uyumluluk_katmanini_alir():
+    # runpod/generate.py'deki kopya kaldırıldı (adım 4b): tek CLI generate.py, katmanı hizlandir'ı
+    # içe aktararak alır (hizlandir modül yüklenirken sdpa_uyumlu() çağırır).
+    s = (VIDEO / "generate.py").read_text(encoding="utf-8")
+    assert "\nimport hizlandir\n" in s
+    assert not (VIDEO / "runpod" / "generate.py").exists()
+    h = (VIDEO / "hizlandir.py").read_text(encoding="utf-8")
+    assert "_enable_gqa_uyumlu" in h and "\nsdpa_uyumlu()\n" in h

@@ -6,10 +6,8 @@ import sys
 
 KOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(KOK, "video"))
-sys.path.insert(0, os.path.join(KOK, "video", "runpod"))
 import ab_uret  # noqa: E402
 import prompt_gelistir as g  # noqa: E402
-import prompt_zenginlestir as z  # noqa: E402
 
 
 # ---------------------------------------------------------------- prompt_gelistir (canlı site)
@@ -48,28 +46,6 @@ def test_dalgalar_sabit_pozlama_ister():
 def test_dalga_aktivitesi_insana_uygulanmaz():
     s = g.gelistir("sahilde dalgalara bakan kadın")["prompt"]
     assert "waves roll in at a steady rhythm" not in s
-
-
-# ---------------------------------------------------------------- prompt_zenginlestir (generate.py)
-def test_zenginlestir_dans_portre_degil():
-    assert z._tespit_sahne("A young man dances on a rooftop") == "human_action"
-    s = z.zenginlestir("A young man dances on a rooftop")
-    assert "85mm" not in s and "shallow depth of field" not in s and "whole body" in s
-
-
-def test_zenginlestir_portre_degismedi():
-    assert z._tespit_sahne("A portrait of a woman smiling") == "portrait"
-
-
-def test_zenginlestir_kamera_tekrar_eklenmez():
-    s = z.zenginlestir("Storm waves crash against rocks, fixed camera on a tripod")
-    assert s.lower().count("camera") == 1, s
-    assert "aerial drift" not in s and "dolly" not in s and "tracking shot" not in s
-
-
-def test_zenginlestir_titreme_istemez():
-    for p in ("A robot in a futuristic lab", "Ocean waves at sunset", "A spaceship over a planet"):
-        assert "flicker" not in z.zenginlestir(p), p
 
 
 # ---------------------------------------------------------------- A/B listesi ve üretici

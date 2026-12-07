@@ -1,11 +1,11 @@
-"""video/runpod/generate.py wan22-14b: t1 -> t2 VRAM takası doğru adımda yapılmalı.
+"""Wan2.2 uzman geçiş adımı (video/wan_yukleyici.uzman_gecis_adimi; runpod/generate.py #139'dan taşındı).
 
 WanPipeline her adımda t >= boundary_ratio*1000 ise transformer'ı (t1), değilse transformer_2'yi
 (t2) çağırır. Takas t1'i silip t2'yi GPU'ya alıyor; eski kod bunu sabit "7. adımdan sonra" yapıyordu.
 720p (flow_shift 5), --maks (50 adım) veya --sinir-orani ile geçiş adımı değişince ya silinmiş
 t1 (None) çağrılıyor ya da CPU'daki t2 GPU latentleriyle çalıştırılıyordu: üretim çöküyor.
 """
-import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,15 +13,15 @@ import pytest
 pytest.importorskip("torch")
 diffusers = pytest.importorskip("diffusers")
 
-GEN = Path(__file__).resolve().parents[1] / "video" / "runpod" / "generate.py"
+VIDEO = Path(__file__).resolve().parents[1] / "video"
+GEN = VIDEO / "generate.py"
 
 
 @pytest.fixture(scope="module")
 def gen():
-    spec = importlib.util.spec_from_file_location("runpod_generate_uzman", GEN)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
+    sys.path.insert(0, str(VIDEO))
+    import wan_yukleyici
+    return wan_yukleyici
 
 
 def _zaman_adimlari(shift, n):
@@ -67,8 +67,13 @@ def test_boundary_yoksa_hep_t1(gen):
     assert gen.uzman_gecis_adimi(_zaman_adimlari(3.0, 20), None, 1000) == 20
 
 
-def test_sabit_adim_kalmadi_ve_sinir_dogrulaniyor():
+def test_sinir_dogrulaniyor_ve_gecis_kok_cliye_bagli():
     s = GEN.read_text(encoding="utf-8")
     assert "i == 6" not in s
-    assert s.count("pipe.register_to_config(boundary_ratio=sinir)") == 1
     assert "0.0 < args.sinir_orani < 1.0" in s
+    assert "uzman_gecis_adimi(pipe.scheduler.timesteps" in s
+
+
+def test_wan22_14b_eski_adi_takassiz_wan22ye_gider(gen):
+    assert gen.MODEL_TAKMA_AD == {"wan22-14b": "wan22"}
+    assert "wan22-14b" not in gen.MODELS  # bf16 ~56 GB yolu ve VRAM takası artık yok
