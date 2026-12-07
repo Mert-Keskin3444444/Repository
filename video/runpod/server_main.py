@@ -469,6 +469,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         job["progress"] = 10
         job["_retry_count"] = 0
         _t0_diffusion = time.time()
+        job["_t_load"] = round(_t0_diffusion - t0, 1)
         path, _vision = await _uret_birlestir_vision(
             final_prompt, negative, width, height, clip_frames, n_clips,
             req.steps, req.guidance, req.seed, ts, uid, job, req, path, actual_dur, f"job:{jid[:8]}",
@@ -522,7 +523,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         # --- QC kapısı ---
         t_qc = time.time()
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
-                                    audio_bekleniyor=bool(req.sfx_events))
+                                    audio_bekleniyor=bool(req.sfx_events or req.speech))
         t_qc_sure = round(time.time() - t_qc, 1)
         if qc_result:
             job["qc"] = qc_result
