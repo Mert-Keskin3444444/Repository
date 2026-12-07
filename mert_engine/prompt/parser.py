@@ -539,14 +539,36 @@ _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\
 
 # Türkçe olumsuz fiil çekimi (-mıyor/-miyor/-muyor/-müyor, -maz/-mez, -madı/-medi, değil). Yalnız SFX
 # eşlemesinde kullanılır: görsel prompttaki olumsuzluk kapsamı (_OLUMSUZ) değişmez.
-_FIIL_OLUMSUZ = re.compile(r'(?<!\w)(?:\w{2,}m[ıiuü]yor\w*|\w{2,}m[ae]z(?:lar|ler|d[ıi])?|\w{2,}m[ae]d[ıi](?:lar|ler)?|'
+_FIIL_OLUMSUZ = re.compile(r'(?<!\w)(?:\w{2,}m[ıiuü]yor\w*|\w{2,}m[ae]d[ıi](?:lar|ler)?|'
                            r'\w{2,}m[ae]m[ıi]ş\w*|değil\w*)(?!\w)', re.I)
+# -maz/-mez bilerek yok: "Yılmaz", "Sönmez", "bitmez tükenmez" ad/sıfat olarak çok yaygın
 # Durmayı olumsuzlamak sesi sürdürür: "yağmur dinmedi", "köpek susmuyor", "alkış kesilmiyor"
-_DURMA_KOKU = re.compile(r'(?:din|dur|kesil|bit|sus|diny|azal|yatış)', re.I)
+_DURMA_KOKU = re.compile(r'(?:din|dur|kesil|bit|sus|azal|yatış|sön|dindi|hafifle)', re.I)
 
 
 def _fiil_olumsuz_mu(parca: str) -> bool:
     return any(not _DURMA_KOKU.match(m.group(0)) for m in _FIIL_OLUMSUZ.finditer(parca))
+
+
+# Sıfat-fiil ("dans eden", "zıplayan", "koşan"): öncesi öznenin niteliğidir, yüklemin olumsuzluğu onu kapsamaz
+_SIFAT_FIIL = re.compile(r'(?<!\w)(?!(?:neden|beden|zaman|insan|orman|meydan|bazen|aslan|yılan|tavan|liman)(?!\w))'
+                         r'\w{2,}(?:[ae]n|y[ae]n)(?!\w)', re.I)
+
+
+def _olumsuz_fiil_kapsami_disi(parca: str) -> str:
+    """Olumsuz fiilin kapsamı dışında kalan kısım: kapsam, son sıfat-fiilden sonra başlayıp olumsuz
+    fiilde biter. "Dans eden kadın hiç gülmüyor" -> "Dans eden"; "Köpek havlamıyor" -> ""."""
+    kalan, bas = [], 0
+    for m in _FIIL_OLUMSUZ.finditer(parca):
+        if _DURMA_KOKU.match(m.group(0)):
+            continue
+        onek = parca[bas:m.start()]
+        sf = list(_SIFAT_FIIL.finditer(onek))
+        if sf:
+            kalan.append(onek[:sf[-1].end()])
+        bas = m.end()
+    kalan.append(parca[bas:])
+    return " ".join(k for k in kalan if k.strip())
 
 
 def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
@@ -562,7 +584,8 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
                 continue
         if olumsuzlari_atla and _fiil_olumsuz_mu(cumle):
             # "Köpek havlamıyor, sadece yatıyor": olumsuz fiilli yan cümle ses istemez
-            cumle = ", ".join(p for p in _YAN_AYRAC.split(cumle) if p and p.strip() and not _fiil_olumsuz_mu(p))
+            cumle = ", ".join(_olumsuz_fiil_kapsami_disi(p) for p in _YAN_AYRAC.split(cumle) if p and p.strip())
+            cumle = re.sub(r'(?:,\s*)+', ', ', cumle).strip(" ,")
             if not cumle:
                 continue
         turkce = bool(_TURKCE_CUMLE.search(cumle))

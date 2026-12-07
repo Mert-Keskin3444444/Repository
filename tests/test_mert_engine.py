@@ -239,6 +239,17 @@ def test_turkce_olumsuz_fiil_ses_istemez():
     assert parse("köpek susmuyor").sfx_triggers == ["dog_bark"]
     # 'beyaz', 'yazın' olumsuz fiil sanılmaz
     assert parse("beyaz kumsalda dalgalar").sfx_triggers == ["ocean_waves"]
+    # H2 ikinci tur: -maz/-mez ad/sıfat (Yılmaz, bitmez) olumsuz fiil değildir
+    assert parse("Yılmaz sahnede dans ediyor.").sfx_triggers == ["dance_steps"]
+    assert parse("bitmez tükenmez yağmur").sfx_triggers == ["rain"]
+    # olumsuzluk başka yükleme aitse sıfat-fiildeki ses korunur
+    assert parse("Dans eden kadın hiç gülmüyor.").sfx_triggers == ["dance_steps"]
+    assert parse("Trambolinde zıplayan çocuk gülmüyor").sfx_triggers == ["trampoline_bounce"]
+    # sönmek/kesilmek/bitmek olumsuzu sesi sürdürür
+    assert parse("Ateş sönmüyor, çıtırdıyor.").sfx_triggers == ["fire_crackling"]
+    assert parse("alkış kesilmiyor").sfx_triggers == ["applause"]
+    assert parse("yağmur bitmiyor").sfx_triggers == ["rain"]
+    assert parse("Kuşlar ötüyor, rüzgâr esmiyor").sfx_triggers == ["birds_chirping"]
 
 
 def test_bale_breakdance_hareket_sesi():
