@@ -226,8 +226,9 @@ def check_dup_frames(path: str, thr: dict) -> dict:
     return result
 
 
-def check_audio(path: str, thr: dict) -> dict:
-    """Ses seviyesi (LUFS) ve klipling kontrolu. Ses yoksa atlanir."""
+def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
+    """Ses seviyesi (LUFS) ve klipling kontrolu.
+    audio_bekleniyor=True ise ses akışı yokluğu HARD FAIL — ERR-FOX-04 fix."""
     stdout, _, _ = _run([
         "ffprobe", "-v", "error",
         "-select_streams", "a",
@@ -239,6 +240,9 @@ def check_audio(path: str, thr: dict) -> dict:
     except (json.JSONDecodeError, AttributeError):
         streams = []
     if not streams:
+        if audio_bekleniyor:
+            return {"pass": False, "has_audio": False,
+                    "error": "audio_stream_missing: ses eklenmesi beklendi ama video'da ses akışı yok (0 audio streams)"}
         return {"pass": True, "has_audio": False, "skipped": "no_audio_stream"}
 
     lufs_min = thr.get("audio_lufs_min", -23.0)
@@ -359,9 +363,11 @@ def run_qc(
     requested_duration: Optional[float] = None,
     target_res: Optional[str] = None,
     thresholds: Optional[dict] = None,
+    audio_bekleniyor: bool = False,
 ) -> dict:
     """
     Tum QC kontrollerini calistirir.
+    audio_bekleniyor=True: ses akışı yokluğu hard-fail (ERR-FOX-04).
     Donus: {pass, errors, checks, elapsed_secs, thresholds}
     """
     t0  = time.time()
@@ -381,7 +387,7 @@ def run_qc(
     checks["duration"]     = check_duration(path, requested_duration, thr)
     checks["resolution"]   = check_resolution(path, target_res, thr)
     checks["dup_frames"]   = check_dup_frames(path, thr)
-    checks["audio"]        = check_audio(path, thr)
+    checks["audio"]        = check_audio(path, thr, audio_bekleniyor=audio_bekleniyor)
     checks["stutter"]      = check_stutter(path, thr)
 
     errors = []

@@ -2091,13 +2091,31 @@
           "=koşar"
         ],
         "turler": [
-          "insan"
+          "insan",
+          "hayvan"
         ],
         "hareket": "The person runs at a steady pace, arms pumping and legs striding, moving continuously through the frame",
         "cekim": "Cinematic full shot",
         "kamera": "The camera tracks alongside at the same speed, keeping the whole body in frame from head to feet",
         "lens": "Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail",
-        "son": "Subtle film grain, natural colors, lively natural motion, documentary realism"
+        "son": "Subtle film grain, natural colors, lively natural motion, documentary realism",
+        "hareket_hayvan": "The animal runs at a steady pace, moving continuously through the frame with swift, powerful strides"
+      },
+      {
+        "anahtar": [
+          "=koşan",
+          "=koşuyor",
+          "=koştu",
+          "=koşarak",
+          "=koşar"
+        ],
+        "turler": [
+          "hayvan"
+        ],
+        "hareket": "The animal runs swiftly through the scene, paws striking the ground in a quick galloping rhythm",
+        "cekim": "Cinematic wide shot",
+        "kamera": "The camera tracks alongside at running speed, keeping the whole animal in frame",
+        "lens": "Shot on 35mm lens, moderate depth of field, the entire moving body in sharp focus"
       },
       {
         "anahtar": [
@@ -2229,6 +2247,75 @@
       "aciklama": "İnsan sahnelerinde baş kadraj dışına çıkmasın (A/B v3: 20 çiftte 5 videoda baş kesik). Pozitif ipucu her modda etkili; negatif yalnız CFG > 1'de.",
       "pozitif": "Full head visible with generous headroom, balanced framing",
       "negatif": "cropped head, cut off head, decapitated framing, head out of frame"
-    }
+    },
+    "fizik_zeminler": [
+      {
+        "zemin_anahtar": [
+          "kar",
+          "snow",
+          "karlı",
+          "buz"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "atlayan",
+          "zıplayan",
+          "yürüyen",
+          "yürüyor"
+        ],
+        "fizik_ek": "small puffs of snow dust spray up from each footfall, tiny snow crystals catching the light"
+      },
+      {
+        "zemin_anahtar": [
+          "çamur",
+          "mud",
+          "çamurlu"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "atlayan",
+          "yürüyen"
+        ],
+        "fizik_ek": "mud splashes spray up from each step, droplets catching the light"
+      },
+      {
+        "zemin_anahtar": [
+          "su",
+          "water",
+          "nehir",
+          "ırmak",
+          "göl",
+          "okyanus",
+          "deniz"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "atlayan",
+          "zıplayan"
+        ],
+        "fizik_ek": "water splashes and spray arc outward from each footfall"
+      },
+      {
+        "zemin_anahtar": [
+          "ateş",
+          "fire",
+          "alev",
+          "kıvılcım"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "atlayan",
+          "yakın"
+        ],
+        "fizik_ek": "embers and sparks drift upward, carried by the heat shimmer"
+      }
+    ]
   }
 }

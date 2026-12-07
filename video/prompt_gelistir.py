@@ -444,6 +444,30 @@ def _risk_uyanisi(tr_kucuk):
     return uyarilar
 
 
+def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
+    """ERR-FOX-02: Özne + zemin temas → ikincil fizik tanımcısı ekler (kar tozu, çamur sıçraması vb.).
+    tr_kucuk: küçük harfli Türkçe fikir. tur_adi: 'hayvan'|'insan'|... ozne_en: çevrilmiş İngilizce özne.
+    Döner: ek fizik cümlesi (str) ya da ''.
+    """
+    kurallar = kutuphane()["gelistirici"].get("fizik_zeminler", [])
+    for kural in kurallar:
+        if herhangi(tr_kucuk, kural["zemin_anahtar"]) and herhangi(tr_kucuk, kural["hareket_anahtar"]):
+            return kural["fizik_ek"]
+    return ""
+
+
+def _hareket_fiili_koru(tr_kucuk, en_prompt):
+    """ERR-FOX-03: 'koş-' fiilinin çeviri sonrası 'walking'/'walking slowly' olarak bozulmaması.
+    Orijinal Türkçe'de koşma fiili varsa İngilizce çıktıda 'walking' → 'running' olarak düzelir."""
+    kosma_re = re.compile(r"(?<!\w)koş(?:an|uyor|tu|arak|ar)(?!\w)", re.I)
+    if not kosma_re.search(tr_kucuk):
+        return en_prompt
+    # 'walking' → 'running', 'walks' → 'runs' ama 'walks away from running' gibi durumda sadece birinci
+    en_duzelt = re.sub(r"\bwalking\b", "running", en_prompt, count=1, flags=re.I)
+    en_duzelt = re.sub(r"\bwalks\b", "runs", en_duzelt, count=1, flags=re.I)
+    return en_duzelt
+
+
 def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     """Fikri kurallara göre genişletir. Sözlük döndürür: prompt, negatif_turu, tur, ceviri, yontem, uyarilar."""
     g = kutuphane()["gelistirici"]
@@ -501,9 +525,14 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
         ]
         negatif = ls["negatif"]
     else:
+        # ERR-FOX-03: hareket fiili koruma — 'koş-' çeviride 'walking'e dönüşmemeli
+        hareket_en = _hareket_fiili_koru(tr, t["hareket"])
+        # ERR-FOX-02: ikincil fizik zenginleştirmesi (kar tozu, çamur sıçraması vb.)
+        fizik_ek = _fizik_zenginlestir(tr, tur_adi, ozne)
         parcalar = [
             f"{t['cekim']}, {ozne}",
-            t["hareket"],
+            hareket_en,
+            fizik_ek or None,
             t["kamera"],
             kadraj.get("pozitif"),
             *hava,

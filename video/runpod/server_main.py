@@ -269,12 +269,14 @@ async def _run_tts_lipsync_pipeline(
     return path, lipsync_warning
 
 
-async def _apply_qc(path: str, duration_secs: float, resolution: str) -> dict:
+async def _apply_qc(path: str, duration_secs: float, resolution: str,
+                    audio_bekleniyor: bool = False) -> dict:
     if not _QC_OK:
         return {}
     try:
         req_dur = duration_secs if duration_secs > 0 else None
-        qc = await workers._in_thread(_run_qc, path, req_dur, resolution)
+        qc = await workers._in_thread(_run_qc, path, req_dur, resolution,
+                                      audio_bekleniyor=audio_bekleniyor)
         summary = {
             "pass":         qc["pass"],
             "errors":       qc.get("errors", []),
@@ -505,7 +507,10 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 job["warning"] = "; ".join(filter(None, [job.get("warning"), _sfx_uyari]))
 
         # --- QC kapısı ---
-        qc_result = await _apply_qc(path, actual_dur, req.resolution)
+        t_qc = time.time()
+        qc_result = await _apply_qc(path, actual_dur, req.resolution,
+                                    audio_bekleniyor=bool(req.sfx_events))
+        t_qc_sure = round(time.time() - t_qc, 1)
         if qc_result:
             job["qc"] = qc_result
 
@@ -520,6 +525,14 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         job["progress"] = 100
         job["elapsed"]  = elapsed
         job["result"]   = os.path.basename(path)
+        # ERR-FOX-05: 6-kalem süre dökümü (profiling)
+        job["timing"] = {
+            "diffusion_sn":   job.get("_t_diffusion"),
+            "upscale_sn":     job.get("_t_upscale"),
+            "ses_mux_sn":     job.get("_t_ses_mux"),
+            "qc_sn":          t_qc_sure,
+            "toplam_sn":      elapsed,
+        }
 
     except Exception as e:
         job["status"]  = "error"
