@@ -858,7 +858,7 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video,
                         "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0",
-                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *af, "-c:a", "aac", "-b:a", "192k",
+                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *af, "-ac", "1", "-c:a", "aac", "-b:a", "192k",
                         "-ar", str(SR), "-t", f"{sure:.3f}", "-movflags", "+faststart", out],
                        input=mix.astype(np.float32).tobytes(), capture_output=True)
     r.stderr = r.stderr.decode(errors="replace")

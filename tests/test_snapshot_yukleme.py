@@ -74,7 +74,7 @@ def test_snapshot_yuklenir_dtype_korunur(ml, tmp_path, monkeypatch):
     for k, v in kaynak.state_dict().items():
         y = t.state_dict()[k]
         assert y.dtype == v.dtype, f"{k}: {y.dtype} != {v.dtype} (fp32 cast = 2x VRAM)"
-        assert torch.equal(y, v), k
+        assert torch.equal(y.cpu(), v.cpu()), k
     assert not any(p.device.type == "meta" for p in t.parameters())
 
 

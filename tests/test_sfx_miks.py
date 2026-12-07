@@ -219,7 +219,7 @@ def test_konusma_yoksa_kazanc_bir(sm):
 def _konusmali_video(yol, sure=6.0):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s=64x64:d={sure}:r=16",
                     "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "pipe:0", "-shortest",
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(yol)],
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k", str(yol)],
                    input=_konusma(sure).tobytes(), check=True)
 
 
