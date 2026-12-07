@@ -53,7 +53,9 @@ _RES_CHECK_FILES = [
     RUNPOD_DIR / "generate.py",
     RUNPOD_DIR / "hd60.py",
     RUNPOD_DIR / "shorts.py",
-    RUNPOD_DIR / "server.py",
+    RUNPOD_DIR / "server_main.py",
+    RUNPOD_DIR / "config.py",
+    RUNPOD_DIR / "workers.py",
     VIDEO_ROOT / "generate.py",
 ]
 
@@ -87,8 +89,8 @@ def test_resolution_divisible_by_16(path):
 # ---------------------------------------------------------------------------
 
 _LEAK_CHECK_FILES = [
-    RUNPOD_DIR / "server.py",
-    RUNPOD_DIR / "generate.py",
+    RUNPOD_DIR / "server_main.py",
+    RUNPOD_DIR / "workers.py",
     VIDEO_ROOT / "generate.py",
 ]
 
