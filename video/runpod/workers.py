@@ -732,12 +732,56 @@ def _tts_worker(
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
+# Yayın seviyesi (sfx_miks.py ile aynı değerler; test eşitliği denetler). Efekt eklenmeyen işler de
+# (yalnız TTS/lipsync) -16 LUFS / <= -1.5 dBTP çıksın: QC kapısı -23..-9 LUFS ve <= -1 dBTP ister.
+SES_HEDEF_LUFS = -16.0
+SES_TAVAN_DBTP = -1.5
+SES_QC_MIN_LUFS = -23.0
+
+
+def _ses_olc_dosya(audio_path: str):
+    """Ses dosyasının entegre loudness'ı (LUFS) ve true peak'i (dBTP). Ölçülemez/sessizse None."""
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", audio_path, "-vn",
+                            "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+                           capture_output=True, timeout=300)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    metin = r.stderr.decode(errors="replace")
+    try:
+        js = _json.loads(metin[metin.rindex("{"):metin.rindex("}") + 1])
+        lufs, tp = float(js["input_i"]), float(js["input_tp"])
+    except (ValueError, KeyError):
+        return None
+    if not (math.isfinite(lufs) and math.isfinite(tp)) or lufs < -70:
+        return None
+    return lufs, tp
+
+
+def _ses_seviye_filtresi(olcum) -> str:
+    """Ölçüme göre ffmpeg ses filtresi: önce doğrusal kazanç (dinamik bozulmaz), tepe sınırı yüzünden
+    QC alt sınırına ulaşılamıyorsa true-peak limitli loudnorm. Ölçüm yoksa boş."""
+    if olcum is None:
+        return ""
+    lufs, tp = olcum
+    kazanc = min(SES_HEDEF_LUFS - lufs, SES_TAVAN_DBTP - tp)
+    if lufs + kazanc < SES_QC_MIN_LUFS + 0.5:
+        return f"loudnorm=I={SES_HEDEF_LUFS}:TP={SES_TAVAN_DBTP}:LRA=11,aresample=48000"
+    return f"volume={kazanc:.2f}dB"
+
+
 def _audio_embed_worker(video_path: str, audio_path: str, out_path: str):
-    """ffmpeg ile ses gömer — video süresi korunur, kısa ses apad ile uzatılır. GPU gerektirmez."""
+    """ffmpeg ile ses gömer — video süresi korunur, kısa ses apad ile uzatılır. GPU gerektirmez.
+    Ses yayın seviyesine (-16 LUFS, <= -1.5 dBTP) getirilir."""
     video_dur = _video_duration(video_path)
+    olcum = _ses_olc_dosya(audio_path)
+    seviye = _ses_seviye_filtresi(olcum)
+    if olcum is not None:
+        print(f"[ses] seviye {olcum[0]:.1f} LUFS, tepe {olcum[1]:.1f} dBTP -> {seviye}")
     cmd = ["ffmpeg", "-y", "-i", video_path, "-i", audio_path,
+           "-map", "0:v:0", "-map", "1:a:0",
            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-           "-af", "apad",
+           "-af", f"{seviye},apad" if seviye else "apad",
            "-movflags", "+faststart"]
     if video_dur > 0:
         cmd += ["-t", str(video_dur)]
