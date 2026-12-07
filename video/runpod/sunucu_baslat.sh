@@ -192,6 +192,9 @@ export HF_HOME=/workspace/hf
 export PYTHONPATH="/root:/workspace/video:$PYTHONPATH"
 # GPU bellek parçalanmasını önler; OOM riskini düşürür
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# SageAttention2 varsayılan olarak açık (hiz_kurulum.sh önceden çalıştırılmışsa etkin olur;
+# kurulu değilse hizlandir.sage_ac() sessizce atlar). Pod'da kapatmak için: STUDYO_HIZ=eski
+export STUDYO_HIZ="${STUDYO_HIZ:-turbo}"
 
 # BUG-8 FIX: Paralel pod acilistaki /workspace/hf yarisini onle.
 # Modeller cachede varsa Python atlayacak (salt okunur, guvenli).

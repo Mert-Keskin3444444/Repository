@@ -111,6 +111,18 @@ def esrgan():
         raise subprocess.CalledProcessError(rc, "ffmpeg")
 
 
+# PRE-RIFE OPTİMİZASYONU: ESRGAN + 4K ise RIFE'ı önce 480p'de çalıştır, sonra ESRGAN upscale.
+# Eski sıra: ESRGAN(480p→4K) → RIFE(4K) → ~200-400s (4K kare başına yavaş).
+# Yeni sıra: RIFE(480p) → ESRGAN(480p→4K) → ffmpeg mux → ~15-45s.
+_pre_rife = (a.yukseltici == "esrgan") and (a.hedef == "4k")
+if _pre_rife:
+    prerife = os.path.join(tmp, "prerife.mp4")
+    subprocess.run([sys.executable, _RIFE, "--video", kaynak, "--out", prerife,
+                    "--fps", str(a.fps), "--model", a.rife_model, "--crf", "0", "--preset", "ultrafast"],
+                   check=True)
+    print(f"[i] Ön-RIFE (480p, {a.fps} fps) bitti: {time.time()-t0:.0f} sn")
+    kaynak = prerife  # esrgan() bu interpolasyonlu kaynağı işler
+
 t1 = time.time()
 if a.yukseltici == "seedvr2":
     try:
@@ -122,10 +134,18 @@ else:
     esrgan()
 t_up = time.time() - t1
 print(f"[i] Büyütme bitti ({a.yukseltici}): {w}x{h} -> {tw}x{th} ({time.time()-t0:.0f} sn)")
-# RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar
-subprocess.run([sys.executable, _RIFE,
-                "--video", up, "--ses", a.video, "--out", out, "--fps", str(a.fps), "--model", a.rife_model,
-                "--crf", "16", "--preset", "slow"], check=True)
+if _pre_rife:
+    # Ön-RIFE zaten doğru fps'te; sadece ses ekle + son kodla (4K RIFE'ı atla → ~200s tasarruf)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
+                    "-i", up, "-i", a.video,
+                    "-map", "0:v", "-map", "1:a?",
+                    "-c:v", "libx264", "-crf", "16", "-preset", "slow",
+                    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True)
+else:
+    # RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar
+    subprocess.run([sys.executable, _RIFE,
+                    "--video", up, "--ses", a.video, "--out", out, "--fps", str(a.fps), "--model", a.rife_model,
+                    "--crf", "16", "--preset", "slow"], check=True)
 print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)

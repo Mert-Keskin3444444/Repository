@@ -557,6 +557,12 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             "retry_sayisi":   job.get("_retry_count", 0),
             "toplam_sn":      elapsed,
         }
+        print(
+            f"[job:{jid[:8]}] TIMING"
+            f" load={job.get('_t_load')} | diff={job.get('_t_diffusion')}"
+            f" | upscale={job.get('_t_upscale')} | sfx_mux={job.get('_t_ses_mux')}"
+            f" | qc={t_qc_sure} | retry={job.get('_retry_count', 0)} | toplam={elapsed}"
+        )
 
     except Exception as e:
         job["status"]  = "error"
