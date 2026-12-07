@@ -516,11 +516,34 @@ def _konusma_ayikla(text: str):
 # anahtarlar aranmaya devam eder (kullanıcılar "robot", "laser" gibi sözcükleri karıştırır).
 _EN_IPUCU = re.compile(r'(?<!\w)(?:the|and|with|of|is|are|in|on|from|into|while)(?!\w)', re.I)
 _TR_HARF = re.compile(r'[çğıöşüÇĞİÖŞÜ]')
+# ASCII Türkçe tespiti: Türkçe işlev sözcükleri ve güçlü Türkçe ekler (P0, 7 Ara)
+_TR_ISLEV_PARSER = frozenset({
+    "ve", "bir", "ile", "gibi", "cok", "bu", "su", "icin", "icinde", "uzerinde", "altinda",
+    "yaninda", "onunde", "arkasinda", "dogru", "sonra", "once", "kadar", "hem", "ya", "veya",
+    "ama", "fakat", "cunku", "olan", "olarak", "eden", "yapan", "giden", "gelen",
+})
+_TR_GUCLU_EK_PARSER = re.compile(
+    r"(?:[iu]yor(?:lar|du|dum|sun|uz|um)?|yor(?:lar|du)?|[ae]rken|[iu]yordu|m[ae]y[ae]|"
+    r"l[ae]r[iu](?:n|nda|nde)?|s[iu]nd[ae]|[iu]nd[ae]|[iu]nd[ae]n|y[ae]r[ae]k|[ae]r[ae]k|m[iu]s)$"
+)
+
+
+def _ascii_turkce_mi_parser(metin: str) -> bool:
+    """ASCII Türkçe tespiti: Türkçe harf yok ama Türkçe sözcük/ek içeriyor."""
+    if _TR_HARF.search(metin):
+        return False
+    kelimeler = [w for w in re.findall(r"[a-z]+", metin.lower()) if len(w) >= 2]
+    if not kelimeler:
+        return False
+    tr = sum(1 for w in kelimeler if w in _TR_ISLEV_PARSER or (len(w) >= 5 and _TR_GUCLU_EK_PARSER.search(w)))
+    return tr >= 2 or (len(kelimeler) <= 3 and tr >= 1 and tr * 2 >= len(kelimeler))
 
 
 def _ingilizce_mi(metin: str) -> bool:
-    """Kaba dil ipucu: en az iki İngilizce işlev sözcüğü var ve Türkçe harf yok."""
-    return not _TR_HARF.search(metin) and len(_EN_IPUCU.findall(metin)) >= 2
+    """Dil tespiti: Türkçe harf varsa, ya da ASCII Türkçe ise False; en az iki İngilizce işlev sözcüğü varsa True."""
+    if _TR_HARF.search(metin) or _ascii_turkce_mi_parser(metin):
+        return False
+    return len(_EN_IPUCU.findall(metin)) >= 2
 
 
 # Türkçe kısa anahtar olup yaygın bir İngilizce kelimeyle aynı yazılanlar: yalnızca Türkçe cümlede
