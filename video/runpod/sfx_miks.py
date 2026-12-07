@@ -18,10 +18,13 @@ ile olay olay üretim + parlama karesine hizalama (eski yol).
 Motor katmanı modülerdir (MOTORLAR kaydı, her motorun lisansıyla):
   MERT_SFX_MOTOR : sıralı virgüllü liste, ilk çalışan kullanılır (varsayılan "mmaudio,audioldm2").
                    Ör. "audioldm2" yalnızca eski yolu zorlar; "yok" efekti tamamen kapatır.
-  MERT_SFX_TICARI: 1 ise ticari kullanıma uygun olmayan motorlar atlanır. Şu anki iki motorun da
-                   ağırlıkları ticari değil (CC-BY-NC); uygun motor kalmazsa betik net bir mesajla
-                   çıkar ve sunucu videoyu efektsiz teslim eder. Ticari motor eklemek: MOTORLAR'a
-                   kayıt + karistir() içinde üretim dalı.
+  MERT_SFX_TICARI: 1 ise ticari kullanıma uygun olmayan motorlar (MMAudio, AudioLDM2: CC-BY-NC)
+                   atlanır; MERT_SFX_MOTOR verilmemişse sıra "stable_audio,kutuphane" olur.
+                   Stable Audio Open (Stability AI Community License) ve CC0 kütüphane + CLAP
+                   seçimi ticari motorlardır. Lisans koşulları: docs/ticari_ses_lisanslari.md.
+                   Uygun motor kalmazsa betik net bir mesajla çıkar, sunucu videoyu efektsiz teslim eder.
+  Metinden ses motorları (audioldm2, stable_audio, kutuphane) sırayla denenir: biri yüklenemez ya
+  da sonuç vermezse sıradaki kullanılır ve kırmızı uyarı işe yazılır.
 
 Seviyeler (dinamik miks / ducking): arka plan konuşma yokken anlatıcının ~6 dB (hafifse ~12 dB)
 altında; anlatıcı konuşurken 10 dB daha kısılır (30 ms atak, 150 ms tutma, 400 ms bırakma), konuşma
@@ -54,15 +57,25 @@ IC_MEKAN_NEGATIF = ("birds", "bird chirping", "insects", "crickets", "outdoor am
 MOTORLAR = {
     "mmaudio": {"tur": "videodan ses", "lisans": "CC-BY-NC-4.0", "ticari": False},
     "audioldm2": {"tur": "metinden ses", "lisans": "CC-BY-NC-SA-4.0", "ticari": False},
+    "stable_audio": {"tur": "metinden ses", "ticari": True,
+                     "lisans": "Stability AI Community License (yıllık gelir < 1M $)"},
+    "kutuphane": {"tur": "hazır kayıt + CLAP seçimi", "ticari": True,
+                  "lisans": "CC0 / kendi kaydımız (CLAP: Apache-2.0)"},
 }
+METIN_MOTORLARI = ("audioldm2", "stable_audio", "kutuphane")
 VARSAYILAN_MOTOR = "mmaudio,audioldm2"
+VARSAYILAN_TICARI_MOTOR = "stable_audio,kutuphane"
+SA_MODEL = os.environ.get("MERT_SFX_SA_MODEL", "stabilityai/stable-audio-open-1.0")
+SA_ADIM = int(os.environ.get("MERT_SFX_SA_ADIM", "200"))
+KUTUPHANE = os.environ.get("MERT_SFX_KUTUPHANE", "/workspace/sfx_kutuphane")
+KUTUPHANE_LISANSLAR = {"cc0", "cc0-1.0", "kendi"}
 
 
 def motor_sirasi():
     """MERT_SFX_MOTOR'dan denenecek motorlar (sırayla); bilinmeyenler ve ticari modda ticari
     olmayanlar uyarıyla atlanır. "yok"/"none"/"" -> boş liste (efekt kapalı)."""
-    ham = os.environ.get("MERT_SFX_MOTOR", VARSAYILAN_MOTOR)
     ticari = os.environ.get("MERT_SFX_TICARI", "").strip().lower() in ("1", "true", "evet", "yes")
+    ham = os.environ.get("MERT_SFX_MOTOR", VARSAYILAN_TICARI_MOTOR if ticari else VARSAYILAN_MOTOR)
     sira = []
     for ad in (a.strip().lower() for a in ham.split(",")):
         if not ad or ad in ("yok", "none") or ad in sira:
@@ -271,6 +284,160 @@ class Uretici:
                         num_inference_steps=100, audio_length_in_s=uzunluk, num_waveforms_per_prompt=1,
                         guidance_scale=3.5, generator=g).audios[0]
         return yeniden_ornekle(np.asarray(ses, dtype=np.float32), self.sr, bant)
+
+
+class StableAudioUretici:
+    """Stable Audio Open (diffusers StableAudioPipeline): 44.1 kHz stereo, en çok 47 sn. Ağırlıklar
+    gated: HF hesabında lisans kabul edilmiş olmalı (HF_TOKEN)."""
+
+    def __init__(self):
+        import torch
+        from diffusers import StableAudioPipeline
+        self.torch = torch
+        cihaz = "cuda" if torch.cuda.is_available() else "cpu"
+        tip = torch.float16 if cihaz == "cuda" else torch.float32
+        self.pipe = StableAudioPipeline.from_pretrained(SA_MODEL, torch_dtype=tip).to(cihaz)
+        self.pipe.set_progress_bar_config(disable=True)
+        self.cihaz = cihaz
+        self.sr = int(getattr(self.pipe.vae, "sampling_rate", 44100))
+
+    def uret(self, metin, saniye, tohum, bant=None):
+        g = self.torch.Generator(self.cihaz).manual_seed(tohum)
+        uzunluk = float(min(max(saniye, 2.0), 47.0))
+        ses = self.pipe(metin, negative_prompt="low quality, distorted, music, speech, voice, talking",
+                        num_inference_steps=SA_ADIM, audio_end_in_s=uzunluk, num_waveforms_per_prompt=1,
+                        guidance_scale=7.0, generator=g).audios[0]
+        x = ses.detach().float().cpu().numpy() if hasattr(ses, "detach") else np.asarray(ses, np.float32)
+        if x.ndim == 2:                       # (kanal, örnek) -> mono
+            x = x.mean(axis=0)
+        return yeniden_ornekle(x.astype(np.float32), self.sr, bant)
+
+
+def _ses_dosyasi_oku(yol, saniye=None):
+    """Herhangi bir ses dosyasını 48 kHz mono float32 olarak okur (ffmpeg)."""
+    cmd = ["ffmpeg", "-v", "error", "-i", yol]
+    if saniye:
+        cmd += ["-t", f"{saniye:.3f}"]
+    r = subprocess.run(cmd + ["-f", "f32le", "-ac", "1", "-ar", str(SR), "pipe:1"], capture_output=True)
+    if r.returncode != 0:
+        return None
+    return np.frombuffer(r.stdout, np.float32).copy()
+
+
+class KutuphaneUretici:
+    """Hazır kayıt motoru: KUTUPHANE/kutuphane.json'daki yalnız CC0 / kendi kaydımız lisanslı
+    kliplerden, tarife en uygun olanı CLAP ile (yoksa etiket kelime eşleşmesiyle) seçer.
+    kutuphane.json: [{"dosya": "ruzgar.wav", "lisans": "CC0", "kaynak": "...", "etiket": "wind ..."}]"""
+
+    def __init__(self, dizin=None, skorla=None):
+        dizin = dizin or KUTUPHANE
+        manifest = os.path.join(dizin, "kutuphane.json")
+        if not os.path.exists(manifest):
+            raise RuntimeError(f"kütüphane yok ({manifest})")
+        with open(manifest, encoding="utf-8") as f:
+            kayitlar = json.load(f)
+        self.klipler = []
+        for k in kayitlar:
+            yol = os.path.join(dizin, str(k.get("dosya", "")))
+            if str(k.get("lisans", "")).strip().lower() not in KUTUPHANE_LISANSLAR:
+                print(f"[sfx] kütüphane: {k.get('dosya')} lisansı ({k.get('lisans')}) ticari değil, atlandı")
+                continue
+            if os.path.isfile(yol):
+                self.klipler.append({"yol": yol, "etiket": str(k.get("etiket", "")).lower()})
+        if not self.klipler:
+            raise RuntimeError(f"kütüphanede kullanılabilir (CC0) klip yok ({dizin})")
+        self.skorla = skorla if skorla is not None else self._clap()
+        self._wav = None
+
+    @staticmethod
+    def _clap():
+        try:
+            import qc_kapisi
+            import torch
+            return qc_kapisi.clap_skorlayici(device="cuda" if torch.cuda.is_available() else "cpu")
+        except Exception as exc:
+            print(f"[sfx] kütüphane: CLAP yok ({str(exc)[:150]}); etiket eşleşmesiyle seçiliyor")
+            return False
+
+    def _clap_wavlari(self, d):
+        import wave
+        yollar = []
+        for i, k in enumerate(self.klipler):
+            x = _ses_dosyasi_oku(k["yol"], 10.0)
+            x = np.zeros(SR, np.float32) if x is None or not len(x) else x
+            yol = os.path.join(d, f"k{i:03d}.wav")
+            with wave.open(yol, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(SR)
+                w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+            yollar.append(yol)
+        return yollar
+
+    def sec(self, metin):
+        if self.skorla:
+            import tempfile
+            try:
+                with tempfile.TemporaryDirectory() as d:
+                    skor = self.skorla(self._clap_wavlari(d), metin)
+                return self.klipler[int(np.argmax(skor))], "CLAP"
+            except Exception as exc:
+                print(f"[sfx] kütüphane: CLAP hatası ({str(exc)[:150]}); etiket eşleşmesine geçiliyor")
+        kelimeler = {w.strip(",.") for w in metin.lower().split() if len(w) > 2}
+        skor = [len(kelimeler & set(k["etiket"].replace(",", " ").split())) for k in self.klipler]
+        if max(skor) == 0:
+            return None, "eşleşme yok"
+        return self.klipler[int(np.argmax(skor))], "etiket"
+
+    def uret(self, metin, saniye, tohum, bant=None):
+        klip, yontem = self.sec(metin)
+        if klip is None:
+            return None
+        x = _ses_dosyasi_oku(klip["yol"])
+        if x is None or not len(x):
+            return None
+        print(f"[sfx] kütüphane ({yontem}): {os.path.basename(klip['yol'])} <- {metin}")
+        return yeniden_ornekle(x, SR, bant) if bant else x
+
+
+_URETICI_SINIFLARI = {"audioldm2": lambda: Uretici(), "stable_audio": lambda: StableAudioUretici(),
+                      "kutuphane": lambda: KutuphaneUretici()}
+
+
+class MotorZinciri:
+    """Metinden ses motorlarını sırayla dener: yüklenemeyen ya da sonuç vermeyen motordan sonrakine
+    geçer (kırmızı uyarıyla). Motorlar ilk ihtiyaçta yüklenir."""
+
+    def __init__(self, adlar, siniflar=None):
+        self.adlar = list(adlar)
+        self.siniflar = siniflar or _URETICI_SINIFLARI
+        self.yuklu = {}
+        self.kullanilan = []
+
+    def _motor(self, ad):
+        if ad not in self.yuklu:
+            try:
+                self.yuklu[ad] = self.siniflar[ad]()
+            except Exception as exc:
+                uyar(f"ses motoru {ad} yüklenemedi ({str(exc)[:200]}); sıradaki motor deneniyor")
+                self.yuklu[ad] = None
+        return self.yuklu[ad]
+
+    def uret(self, metin, saniye, tohum, bant=None):
+        for ad in self.adlar:
+            m = self._motor(ad)
+            if m is None:
+                continue
+            try:
+                x = m.uret(metin, saniye, tohum, bant)
+            except Exception as exc:
+                uyar(f"ses motoru {ad} üretemedi ({str(exc)[:200]}); sıradaki motor deneniyor")
+                x = None
+            if x is not None and len(x) and np.isfinite(x).all():
+                if ad not in self.kullanilan:
+                    self.kullanilan.append(ad)
+                return x
+        raise SystemExit(f"[x] hiçbir ses motoru efekt üretemedi ({', '.join(self.adlar)}): {metin}")
 
 
 def dongu(x, n, capraz=SR // 2):
@@ -598,13 +765,13 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     if mmaudio is None:
         mmaudio = mmaudio_uret if (uretici is None and mmaudio_hazir()) else False
         if not mmaudio and uretici is None and mmaudio_isteniyor and olaylar:
-            uyar(f"MMAudio kurulu değil ({MMAUDIO_PY}); efektler yedek motor AudioLDM2 ile üretiliyor")
+            uyar(f"MMAudio kurulu değil ({MMAUDIO_PY}); efektler yedek metin motoruyla üretiliyor")
     # denetle: None -> üretimde (enjekte motor yoksa) CLAP denetimi; False -> kapalı; çağrılabilir -> (x, olaylar)
     if denetle is None:
         denetle = ses_denetleyici() if (mmaudio is mmaudio_uret) else False
     v2a = denetimli_v2a(mmaudio, video, olaylar, sure, denetle) if mmaudio else None
     if mmaudio and v2a is None and olaylar:
-        uyar("MMAudio çalışmadı; efektler yedek motor AudioLDM2 ile üretiliyor (günlükte neden yazıyor)")
+        uyar("MMAudio çalışmadı; efektler yedek metin motoruyla üretiliyor (günlükte neden yazıyor)")
     if v2a is not None:
         hafif = all(o.get("hafif") for o in olaylar if o.get("mod", "ortam") == "ortam") and \
             any(o.get("mod", "ortam") == "ortam" for o in olaylar)
@@ -618,13 +785,14 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
         olaylar_audioldm = []
     else:
         olaylar_audioldm = olaylar
-        # enjekte üretici (testler) her zaman kullanılır; yoksa AudioLDM2 sırada olmalı
-        if olaylar and uretici is None and "audioldm2" not in motor_sirasi():
+        # enjekte üretici (testler) her zaman kullanılır; yoksa sırada bir metin motoru olmalı
+        metin_motorlari = [m for m in motor_sirasi() if m in METIN_MOTORLARI]
+        if olaylar and uretici is None and not metin_motorlari:
             raise SystemExit("[x] kullanılabilir ses motoru yok (MERT_SFX_MOTOR="
                              f"{os.environ.get('MERT_SFX_MOTOR', VARSAYILAN_MOTOR)!r}, MERT_SFX_TICARI="
                              f"{os.environ.get('MERT_SFX_TICARI', '0')!r}); efekt eklenmedi")
-    if olaylar_audioldm:
-        uretici = uretici or Uretici()
+    if olaylar_audioldm and uretici is None:
+        uretici = MotorZinciri(metin_motorlari)
     for k, o in enumerate(olaylar_audioldm):
         sfx, mod, hafif = o["sfx"], o.get("mod", "ortam"), bool(o.get("hafif"))
         metin = tarif(sfx, mod, hafif)
@@ -673,7 +841,8 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     r.stderr = r.stderr.decode(errors="replace")
     if r.returncode != 0:
         raise SystemExit(f"[x] ffmpeg: {r.stderr[-300:]}")
-    motor = "MMAudio" if v2a is not None else "AudioLDM2"
+    motor = "MMAudio" if v2a is not None else \
+        ("+".join(getattr(uretici, "kullanilan", None) or []) or "metin motoru")
     print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {motor}, ducking {DUCK_DB:.0f} dB, {sure:.2f} sn)")
 
 
