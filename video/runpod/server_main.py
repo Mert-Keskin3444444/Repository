@@ -269,6 +269,13 @@ async def _run_tts_lipsync_pipeline(
     return path, lipsync_warning
 
 
+def _ses_bekleniyor(req) -> bool:
+    """Videoda ses akışı olmalı mı? SFX ya da konuşma (TTS/lipsync) istenmişse evet: ses adımı sessizce
+    düşerse QC P0 AUDIO_STREAM_ZERO ile reddeder (eskiden yalnız sfx_events bakılıyordu; konuşma ve
+    senkron /generate yolu kapsam dışıydı)."""
+    return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip())
+
+
 async def _apply_qc(path: str, duration_secs: float, resolution: str,
                     audio_bekleniyor: bool = False) -> dict:
     if not _QC_OK:
@@ -474,10 +481,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             req.steps, req.guidance, req.seed, ts, uid, job, req, path, actual_dur, f"job:{jid[:8]}",
         )
         job["_t_diffusion"] = round(time.time() - _t0_diffusion, 1)
-        # re-roll sayısı: _uret_birlestir_vision döngü sayısı - 1
-        if _vision is not None:
-            _deneme_sayisi = job.get("_deneme", 1)
-            job["_retry_count"] = max(0, _deneme_sayisi - 1)
+        # re-roll sayısı: _uret_birlestir_vision job["vision_qc"]["deneme"]'ye son denemeyi yazar
+        # (eskiden hiç yazılmayan job["_deneme"] okunuyordu: retry_sayisi hep 0'dı)
+        job["_retry_count"] = max(0, int((job.get("vision_qc") or {}).get("deneme") or 1) - 1)
         if req.resolution in workers.BUYUTME_HEDEFI:
             job["stage"]    = f"{req.resolution} buyutuluyor"
             job["progress"] = 76
@@ -522,7 +528,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         # --- QC kapısı ---
         t_qc = time.time()
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
-                                    audio_bekleniyor=bool(req.sfx_events))
+                                    audio_bekleniyor=_ses_bekleniyor(req))
         t_qc_sure = round(time.time() - t_qc, 1)
         if qc_result:
             job["qc"] = qc_result
@@ -1096,7 +1102,8 @@ async def generate(req: GenerateRequest):
             path, sfx_uyari = await _sfx_uygula(path, req.sfx_events)
 
         # --- QC kapısı ---
-        qc_result = await _apply_qc(path, actual_dur, req.resolution)
+        qc_result = await _apply_qc(path, actual_dur, req.resolution,
+                                    audio_bekleniyor=_ses_bekleniyor(req))
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")

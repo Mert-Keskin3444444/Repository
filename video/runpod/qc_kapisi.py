@@ -231,14 +231,14 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
     audio_bekleniyor=True ise ses akışı yokluğu HARD FAIL — ERR-FOX-04 fix."""
     stdout, _, _ = _run([
         "ffprobe", "-v", "error",
-        "-select_streams", "a",
-        "-show_entries", "stream=index",
+        "-show_entries", "stream=index,codec_type,duration",
         "-of", "json", path
     ])
     try:
-        streams = json.loads(stdout).get("streams", [])
+        tum = json.loads(stdout).get("streams", [])
     except (json.JSONDecodeError, AttributeError):
-        streams = []
+        tum = []
+    streams = [x for x in tum if x.get("codec_type") == "audio"]
     if not streams:
         if audio_bekleniyor:
             return {"pass": False, "has_audio": False,
@@ -249,9 +249,10 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
     lufs_max = thr.get("audio_lufs_max", -9.0)
     tp_max   = thr.get("audio_tp_max_db", -1.0)
 
+    # silencedetect aynı geçişte: Veto P0 AUDIO_90PCT_SILENT (< -55 dB) için sessizlik yüzdesi
     _, stderr, _ = _run([
         "ffmpeg", "-i", path,
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
+        "-af", "silencedetect=noise=-55dB:d=0.1,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
         "-f", "null", "-"
     ], timeout=28)
 
@@ -269,6 +270,7 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
             pass
 
     result = {"has_audio": True}
+    result.update(_ses_sure_olcumleri(tum, streams, stderr))
     errors = []
     if lufs_data:
         try:
@@ -291,6 +293,38 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
     if errors:
         result["errors"] = errors
     return result
+
+
+def _sure(stream: dict) -> Optional[float]:
+    try:
+        d = float(stream.get("duration"))
+        return d if d > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _ses_sure_olcumleri(tum: list, ses: list, stderr: str) -> dict:
+    """Veto anahtarları (run_qc -> veto_kuralı_uygula): sessizlik yüzdesi ve sesin görüntüyü aşması (sn).
+    Ölçülemeyen değer eklenmez (veto 0 varsayar)."""
+    out: dict = {}
+    ses_sure = max((d for d in map(_sure, ses) if d), default=None)
+    video_sure = max((d for d in (_sure(x) for x in tum if x.get("codec_type") == "video") if d), default=None)
+    if ses_sure and video_sure:
+        out["ses_goruntuyu_asıyor_sn"] = round(max(0.0, ses_sure - video_sure), 3)
+    if ses_sure:
+        sessiz = 0.0
+        acik = None
+        for m in re.finditer(r"silence_(start|end): *(-?[\d.]+)", stderr):
+            t = float(m.group(2))
+            if m.group(1) == "start":
+                acik = max(0.0, t)
+            elif acik is not None:
+                sessiz += max(0.0, t - acik)
+                acik = None
+        if acik is not None:  # dosya sonuna kadar süren sessizlik (bitiş satırı yazılmayabilir)
+            sessiz += max(0.0, ses_sure - acik)
+        out["sessizlik_yuzdesi"] = round(min(100.0, 100.0 * sessiz / ses_sure), 1)
+    return out
 
 
 def check_stutter(path: str, thr: dict) -> dict:

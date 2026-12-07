@@ -614,23 +614,36 @@ _HAYVAN_SES_LISTESI = frozenset({
 })
 
 
+_CUMLE_SINIRI = re.compile(r'[.!?;:\n—–]')
+_KELIME = re.compile(r'\w+')
+
+
 def _sessiz_mi(metin: str) -> bool:
-    """Kullanıcı tam sessizlik mi istedi? (ERR-FOX-01 bağlamsal analiz)"""
-    tr = metin.lower()
-    # Mutlak sessizlik kelimeleri — bağlam gerekmez
+    """Kullanıcı tam sessizlik mi istedi? (ERR-FOX-01 bağlamsal analiz)
+
+    "ses olmasın" yalnız AYNI cümlecik içinde ve hemen önündeki sözcüklerle istisnalaşır:
+    "başka/ek/diğer (bir) ses olmasın", "kuş ses olmasın", "X dışında/hariç ... ses olmasın".
+    Alt dize değil sözcük karşılaştırması: "erkek" içindeki "ek", "karanlık" içindeki "kar",
+    önceki cümledeki "kuş" istisna sayılmaz (eskiden "Bir erkek koşuyor, ses olmasın" sessiz değildi).
+    """
     if _SESSIZ_MUTLAK.search(metin):
         return True
-    # "ses olmasın" vb. — önündeki 40 karakter bağlamına bak
-    for m in _SES_OLMASIN_RE.finditer(metin):
-        once = tr[max(0, m.start() - 40): m.start()]
-        # İstisna sıfatı veya hayvan/doğa sesi adı varsa bu clause SESSIZ DEĞİL
-        if any(k in once for k in _SES_ISTISNA_KELIMELERI | _HAYVAN_SES_LISTESI):
+    tr = metin.lower()
+    for m in _SES_OLMASIN_RE.finditer(tr):
+        once = tr[:m.start()]
+        sinirlar = list(_CUMLE_SINIRI.finditer(once))
+        cumlecik = once[sinirlar[-1].end():] if sinirlar else once
+        kelimeler = _KELIME.findall(cumlecik)
+        # "başka bir ses", "kuş sesi"nden farklı olarak "kuş ses": son 2 sözcük ("bir" dolgu)
+        son = [k for k in kelimeler[-2:] if k not in ("bir", "a", "any", "hiçbir")]
+        if any(k in _SES_ISTISNA_KELIMELERI or k in _HAYVAN_SES_LISTESI for k in son[-1:]):
             continue
-        # "X dışında/hariç" yapısı: herhangi bir sözcük + hariç/dışında
-        if re.search(r'\w+\s+(?:dışında|hariç|except|excluding)', once):
+        if any(k in _SES_HARIC_KELIMELER for k in kelimeler):
             continue
         return True
     return False
+
+
 _SIZ_EKI = re.compile(r'(?<!\w)(\w+?)(?:s[ıiuü]z)(?:l[ıiuü]k)?(?:\w{0,3})(?!\w)')
 _MUZIK = re.compile(r'(?<!\w)(?:müzik\w*|muzik\w*|music)(?!\w)', re.I)
 # Açık hava ambiyansı: kapalı mekânda, kullanıcı açıkça istemedikçe üretilmez.
