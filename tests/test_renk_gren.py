@@ -1,6 +1,6 @@
 """renk_duzenle: 35mm film greni ve hd60 renk varsayılanları.
 
-1080p varsayılanı değişmedi (orta, gren yok). 4K'da (Mert kararı) seedance + hafif gren (4) varsayılan;
+1080p varsayılanı değişmedi (orta, gren yok). 4K'da orta + hafif gren (4) varsayılan (7 Ara kararı; seedance isteğe bağlı);
 MERT_RENK_PROFIL / MERT_FILM_GREN ortam değişkenleri ve komut satırı her ikisini de ezer.
 """
 import importlib.util
@@ -71,9 +71,9 @@ def test_hd60_ortamdan_seedance_gren():
     assert out == "seedance 6", err
 
 
-def test_hd60_4k_varsayilani_seedance_hafif_gren():
+def test_hd60_4k_varsayilani_orta_hafif_gren():
     out, err = _hd60_argumanlari({"PATH": "/usr/bin:/bin"}, ["--hedef", "4k"])
-    assert out == "seedance 4", err
+    assert out == "orta 4", err
 
 
 def test_hd60_4k_ortam_ve_cli_onceligi():

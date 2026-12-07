@@ -280,6 +280,58 @@ def _wan_latent_decode(pipe, latents):
     return pipe.video_processor.postprocess_video(video, output_type="pil")[0]
 
 
+_TURBO_NORM_ANAHTARI = None  # derlenmiş regex (tembel)
+
+
+def _turbo_norm_farklari(lora_path: str) -> dict:
+    """LightX2V LoRA'sındaki dikkat RMSNorm farkları -> {diffusers parametre adı: fark}.
+    Bunlar adaptör değil: diffusers 0.36 yüklerken atar, ama wan_snaps anlık görüntüsü onları fuse edilmiş
+    içeriyor (pod ölçümü: snap - temel = diff, ~0.002). -1 adaptör bunları iptal etmez; ayrıca çıkarılmalı."""
+    import re
+    from safetensors import safe_open
+    global _TURBO_NORM_ANAHTARI
+    if _TURBO_NORM_ANAHTARI is None:
+        _TURBO_NORM_ANAHTARI = re.compile(
+            r"^diffusion_model\.blocks\.(\d+)\.(self_attn|cross_attn)\.(norm_q|norm_k)\.diff$")
+    out = {}
+    with safe_open(lora_path, "pt") as f:
+        for k in f.keys():
+            m = _TURBO_NORM_ANAHTARI.match(k)
+            if m:
+                attn = "attn1" if m.group(2) == "self_attn" else "attn2"
+                out[f"blocks.{m.group(1)}.{attn}.{m.group(3)}.weight"] = f.get_tensor(k)
+    return out
+
+
+def _turbo_norm_cikar(pipe, lora_path: str) -> dict:
+    """Fuse edilmiş norm farklarını çıkarır; birebir geri yükleme için orijinallerin kopyasını döner."""
+    try:
+        params = dict(pipe.transformer.named_parameters())
+        yedek = {}
+        with torch.no_grad():
+            for ad, fark in _turbo_norm_farklari(lora_path).items():
+                p = params.get(ad)
+                if p is None or tuple(p.shape) != tuple(fark.shape):
+                    continue
+                yedek[ad] = p.data.clone()
+                p.data.sub_(fark.to(device=p.device, dtype=p.dtype))
+        print(f"[generate] Sinema modu: {len(yedek)} norm farkı çıkarıldı")
+        return yedek
+    except Exception as exc:
+        print(f"[generate] Norm farkları çıkarılamadı (yalnız adaptör iptali): {exc}")
+        return {}
+
+
+def _turbo_norm_geri(pipe, yedek: dict) -> None:
+    try:
+        params = dict(pipe.transformer.named_parameters())
+        with torch.no_grad():
+            for ad, orj in yedek.items():
+                params[ad].data.copy_(orj)
+    except Exception as exc:
+        print(f"[generate] HATA: norm ağırlıkları geri yüklenemedi: {exc}")
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -288,8 +340,12 @@ def _generate_clips_worker(
     lora_path: str = None,
     lora_scale: float = 1.0,
     reference_image_b64: str = None,  # USE_I2V=1 ile karakter tutarlılığı için karakter görseli
+    dst_fps: int = 60,
+    turbo_kapali: bool = False,
 ):
-    """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir."""
+    """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir.
+    dst_fps: RIFE hedefi (16 fps kaynaktan). 4K'da 24: 16->60->24 çift ara kare (el/kol hayaleti) yerine
+    doğrudan 16->24 (kare başına en çok 1 ara kare)."""
     clip_60_paths: list = []
     intermediates: list = []
 
@@ -328,6 +384,39 @@ def _generate_clips_worker(
                     state.PIPE.delete_adapters(["req_custom"])
             except Exception:
                 pass
+
+    # Sinema modu: ağırlıklara fuse edilmiş LightX2V turbo LoRA'sını bu istek için iptal et. Aynı LoRA
+    # -1 ağırlıkla adaptör olarak eklenir: W_fuse + (-1)·BA = W (temel ağırlık). Fuse geri alınamadığı
+    # (unload sonrası adaptör yok) ve temel modeli ikinci kez yüklemek 28 GB VRAM istediği için bu yol.
+    _turbo_iptal = False
+    _norm_yedek = None
+    _fuse_lora = getattr(state, "FUSED_LORA_PATH", None)
+    if turbo_kapali and state.USING_LORA and _fuse_lora and os.path.isfile(_fuse_lora):
+        try:
+            state.PIPE.load_lora_weights(
+                os.path.dirname(_fuse_lora),
+                weight_name=os.path.basename(_fuse_lora),
+                adapter_name="turbo_iptal",
+            )
+            adlar, agirliklar = ["turbo_iptal"], [-1.0]
+            if _custom_lora_loaded:
+                adlar, agirliklar = ["req_custom", "turbo_iptal"], [lora_scale, -1.0]
+            state.PIPE.set_adapters(adlar, adapter_weights=agirliklar)
+            _turbo_iptal = True
+            if getattr(state, "FUSED_LORA_NORM", False):
+                _norm_yedek = _turbo_norm_cikar(state.PIPE, _fuse_lora)
+            print("[generate] Sinema modu: turbo LoRA bu istek için iptal edildi (-1 adaptör)")
+        except Exception as _te:
+            print(f"[generate] Turbo LoRA iptal edilemedi, turbo ağırlıklarla devam: {_te}")
+            if job is not None:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), "sinema modu: turbo LoRA kapatılamadı"]))
+            try:
+                if hasattr(state.PIPE, "delete_adapters"):
+                    state.PIPE.delete_adapters(["turbo_iptal"])
+            except Exception:
+                pass
+    elif turbo_kapali and state.USING_LORA:
+        print("[generate] UYARI: sinema modu istendi ama fuse edilmiş LoRA dosyası bilinmiyor; turbo ağırlıklarla")
 
     # Karakter tutarlılığı: I2V modu için referans görsel hazırla
     _ref_image = None
@@ -432,7 +521,7 @@ def _generate_clips_worker(
             path_60 = pfx + "_60fps.mp4"
             t_clip  = time.time()
 
-            if _clip_to_60fps(frames_data, path_60, width, height):
+            if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps):
                 clip_60_paths.append(path_60)
             else:
                 path_raw = pfx + "_raw16.mp4"
@@ -448,6 +537,15 @@ def _generate_clips_worker(
             print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
 
     finally:
+        if _norm_yedek:
+            _turbo_norm_geri(state.PIPE, _norm_yedek)
+        if _turbo_iptal:
+            try:
+                state.PIPE.delete_adapters(["turbo_iptal"])
+                print("[generate] Turbo LoRA iptali kaldırıldı")
+            except Exception as _tde:
+                # Kalırsa sonraki hızlı istekler turbo'suz (4 adımda bulanık) üretir: yüksek sesle logla
+                print(f"[generate] HATA: turbo_iptal adaptörü kaldırılamadı: {_tde}")
         # İstek bazlı LoRA kaldır; fused base LoRA'ya dokunulmaz
         if _custom_lora_loaded:
             try:
@@ -502,6 +600,11 @@ def _concat_and_postprocess_worker(
 
 # Büyütme hedefleri: çözünürlük -> (hd60.py --hedef, --fps). 4K sinema standardı 24 fps.
 BUYUTME_HEDEFI = {"1080p": ("1080p", 60), "4k": ("4k", 24)}
+
+
+def uretim_fps(resolution: str) -> int:
+    """Üretim sonrası RIFE hedefi: büyütme hedefinin fps'i (4K: 24), yoksa 60."""
+    return BUYUTME_HEDEFI.get(resolution, (None, 60))[1]
 
 
 def _hd60_worker(path: str, resolution: str = "1080p") -> str:
@@ -858,6 +961,7 @@ def _wan_lipsync_reload_worker():
 # ---------------------------------------------------------------------------
 REROLL_SEED_ADIMI = 1000003  # re-roll seed'i: seed + adım*(deneme-1); küçük adım komşu, benzer gürültü verir
 _VISION_SKORLAYICI = None    # None: denenmedi; False: yüklenemedi (bir daha denenmez); aksi halde fonksiyon
+_VISION_CLIP_DENEME = 0      # geçici hatalarda (meta tensör yarışı) en çok 3 deneme
 
 
 def _ortam_acik(ad: str, varsayilan: str = "1") -> bool:
@@ -873,7 +977,7 @@ def vision_max_deneme() -> int:
 
 def _vision_skorlayici():
     """CLIP skorlayıcı (CPU; VRAM Wan'a ayrılı). Bir kez yüklenir; yüklenemezse uyum kontrolü atlanır."""
-    global _VISION_SKORLAYICI
+    global _VISION_SKORLAYICI, _VISION_CLIP_DENEME
     if _VISION_SKORLAYICI is None:
         if not _ortam_acik("MERT_VISION_CLIP"):
             _VISION_SKORLAYICI = False
@@ -883,8 +987,12 @@ def _vision_skorlayici():
                 _VISION_SKORLAYICI = qc_kapisi.clip_skorlayici(device="cpu")
                 print("[vision-qc] CLIP skorlayıcı hazır (CPU)")
             except Exception as exc:
-                _VISION_SKORLAYICI = False
-                print(f"[vision-qc] CLIP yüklenemedi, prompt uyumu atlanacak: {str(exc)[:200]}")
+                _VISION_CLIP_DENEME += 1
+                # meta tensör hatası eşzamanlı yüklemeden kaynaklanır (geçici): sonraki klipte yeniden dene
+                gecici = "meta tensor" in str(exc) and _VISION_CLIP_DENEME < 3
+                _VISION_SKORLAYICI = None if gecici else False
+                print(f"[vision-qc] CLIP yüklenemedi{' (yeniden denenecek)' if gecici else ''}, "
+                      f"prompt uyumu bu klipte atlanacak: {str(exc)[:200]}")
     return _VISION_SKORLAYICI or None
 
 

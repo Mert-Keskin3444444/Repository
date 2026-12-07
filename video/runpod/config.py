@@ -76,7 +76,11 @@ WAN_NEGATIVE = (
     "compression residue, ugly, incomplete, extra fingers, poorly drawn hands, "
     "poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, "
     "still picture, messy background, three legs, many people in the background, "
-    "walking backwards"
+    "walking backwards, "
+    # El/kol/eklem bozulmaları (Mert denetimi). Not: yalnız CFG > 1'de etkili; hızlı modda
+    # (LightX2V, CFG 1.0) negatif prompt kullanılmaz, orada anatomi QC + re-roll devrede.
+    "twisted wrists, backwards elbows, unnaturally bent arms, extra joints, melting hands, "
+    "morphing limbs, stiff straight legs, extra arms, missing hands"
 )
 
 MAX_UPLOAD_BYTES   = 500 * 1024 * 1024
