@@ -1,0 +1,20 @@
+[Unit]
+Description=Reymantis Kuyruk Dispatcher (GPU Pod Tetikleyici)
+After=network.target reymantis-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=reymantis
+Group=reymantis
+WorkingDirectory=/opt/reymantis
+EnvironmentFile=/opt/reymantis/.env
+ExecStart=/opt/reymantis/venv/bin/python -m docs.deploy.dispatcher
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=reymantis-dispatcher
+
+[Install]
+WantedBy=multi-user.target
