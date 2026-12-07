@@ -1,6 +1,6 @@
 """Görsel QC (2. katman) üretim akışına bağlı: Wan üretimi sonrası, büyütmeden (ESRGAN/SeedVR2) önce.
 
-- QC re-roll derse farklı seed ile yeniden üretilir; MERT_VISION_MAX_DENEME (varsayılan 2) aşılmaz.
+- QC re-roll derse farklı seed ile yeniden üretilir; MERT_VISION_MAX_DENEME (varsayılan 4: ilk üretim + 3 re-roll) aşılmaz.
 - QC hatası/istisnası üretimi asla durdurmaz.
 - Büyütme yalnız QC'den çıkan klibe uygulanır (kaynakta sıra).
 """
@@ -93,10 +93,10 @@ def test_reroll_farkli_seed_ile_yeniden_uretir(sm, monkeypatch, tmp_path):
 
 def test_deneme_siniri_asilmaz_ve_teslim_edilir(sm, monkeypatch, tmp_path):
     monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
-    c = _kur(sm, monkeypatch, tmp_path, [KALDI, KALDI, KALDI])
+    c = _kur(sm, monkeypatch, tmp_path, [KALDI] * 6)
     job = {}
     path, v = _calistir(sm, tmp_path, job)
-    assert len(c["seed"]) == 2  # varsayılan: en çok 1 re-roll
+    assert len(c["seed"]) == 4  # varsayılan: ilk üretim + en çok 3 re-roll (Madde 4)
     assert not v["pass"] and job["vision_qc"]["errors"] == ["blurry"]
     assert Path(path).exists()
 
@@ -168,3 +168,28 @@ def test_clip_safetensors_revizyonu_sabit():
     assert '"openai/clip-vit-base-patch32": "c237dc49a33fc61debc9276459120b7eac67e7ef"' in s
     govde = s[s.index("def clip_skorlayici("):s.index("def run_vision_qc(")]
     assert "use_safetensors" in govde and "revision" in govde
+
+
+def test_poz_yuklenemezse_bir_daha_denenmez_ve_worker_gecirir(sm, monkeypatch):
+    import qc_kapisi
+    n = {"k": 0}
+
+    def patla(**k):
+        n["k"] += 1
+        raise ImportError("mediapipe yok")
+
+    monkeypatch.setattr(qc_kapisi, "poz_skorlayici", patla)
+    monkeypatch.delenv("MERT_VISION_POZ", raising=False)
+    monkeypatch.setattr(sm.workers, "_VISION_POZ", None)
+    assert sm.workers._vision_poz() is None and sm.workers._vision_poz() is None
+    assert n["k"] == 1
+
+    sahte_poz = object()
+    gelen = {}
+    monkeypatch.setattr(sm.workers, "_VISION_POZ", sahte_poz)
+    monkeypatch.setenv("MERT_VISION_CLIP", "0")
+    monkeypatch.setattr(sm.workers, "_VISION_SKORLAYICI", None)
+    monkeypatch.setattr(qc_kapisi, "run_vision_qc", lambda path, prompt=None, scorer=None, poz=None, **k:
+                        gelen.update(poz=poz) or GECTI)
+    sm.workers._vision_qc_worker("v.mp4", "p")
+    assert gelen["poz"] is sahte_poz

@@ -858,17 +858,23 @@ def _wan_lipsync_reload_worker():
 # ---------------------------------------------------------------------------
 REROLL_SEED_ADIMI = 1000003  # re-roll seed'i: seed + adım*(deneme-1); küçük adım komşu, benzer gürültü verir
 _VISION_SKORLAYICI = None    # None: denenmedi; False: yüklenemedi (bir daha denenmez); aksi halde fonksiyon
+_VISION_POZ = None           # MediaPipe poz çıkarıcı (kadraj + anatomi QC); aynı önbellek kuralı
 
 
 def _ortam_acik(ad: str, varsayilan: str = "1") -> bool:
     return os.environ.get(ad, varsayilan).strip().lower() not in ("0", "false", "hayir", "hayır", "off", "")
 
 
+# Toplam üretim sayısı: ilk üretim + en çok 3 re-roll (V2 emri, Madde 4). Re-roll büyütmeden (SeedVR2)
+# ÖNCE olur; her deneme 480p/5 sn'de ~1-2 dk GPU.
+VISION_MAX_DENEME = 4
+
+
 def vision_max_deneme() -> int:
     try:
-        return max(1, int(os.environ.get("MERT_VISION_MAX_DENEME", "2")))
+        return max(1, int(os.environ.get("MERT_VISION_MAX_DENEME", str(VISION_MAX_DENEME))))
     except ValueError:
-        return 2
+        return VISION_MAX_DENEME
 
 
 def _vision_skorlayici():
@@ -888,6 +894,23 @@ def _vision_skorlayici():
     return _VISION_SKORLAYICI or None
 
 
+def _vision_poz():
+    """MediaPipe Pose (CPU). Bir kez yüklenir; mediapipe yoksa kadraj/anatomi kontrolleri atlanır."""
+    global _VISION_POZ
+    if _VISION_POZ is None:
+        if not _ortam_acik("MERT_VISION_POZ"):
+            _VISION_POZ = False
+        else:
+            try:
+                import qc_kapisi
+                _VISION_POZ = qc_kapisi.poz_skorlayici()
+                print("[vision-qc] poz çıkarıcı hazır (CPU): kadraj + anatomi kontrolü açık")
+            except Exception as exc:
+                _VISION_POZ = False
+                print(f"[vision-qc] poz çıkarıcı yüklenemedi, kadraj/anatomi atlanacak: {str(exc)[:200]}")
+    return _VISION_POZ or None
+
+
 def _vision_qc_metni(prompt) -> str:
     """Klip başına prompt listesi gelirse ilki (CLIP 77 token ile keser; ilk klip açılış sahnesi)."""
     if isinstance(prompt, (list, tuple)):
@@ -903,7 +926,7 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
     try:
         import qc_kapisi
         sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
-                                        scorer=_vision_skorlayici())
+                                        scorer=_vision_skorlayici(), poz=_vision_poz())
     except Exception as exc:
         print(f"[vision-qc] beklenmedik hata, atlanıyor: {exc}")
         return {"pass": True, "reroll": False, "skipped": True, "reason": f"hata: {exc}"[:200], "errors": []}
