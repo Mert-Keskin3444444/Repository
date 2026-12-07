@@ -121,6 +121,9 @@ SFX_KEYWORDS: dict[str, str] = {
     "sağanak": "heavy_rain",
     "fırtına": "storm",
     "gök gürültüsü": "thunder",
+    "gürlüyor": "thunder",
+    "gürledi": "thunder",
+    "gürleyen": "thunder",
     "şimşek": "thunder",
     "rüzgar": "wind",
     "esen rüzgar": "wind_light",
@@ -128,9 +131,12 @@ SFX_KEYWORDS: dict[str, str] = {
     "deniz": "ocean_waves",
     "dalgalar": "ocean_waves",
     "nehir": "river_stream",
+    "dere": "river_stream",
     "şelale": "waterfall",
     "ateş": "fire_crackling",
     "yangın": "fire_crackling",
+    "şömine": "fire_crackling",
+    "kamp ateşi": "fire_crackling",
     "yaprak": "leaves_rustle",
     "orman": "forest_ambience",
     "kar": "snow_wind",
@@ -169,16 +175,26 @@ SFX_KEYWORDS: dict[str, str] = {
     "telefon": "phone_ring",
     "klavye": "keyboard_typing",
     "kahkaha": "laughter",
+    "gülüyor": "laughter",
+    "gülen": "laughter",
+    "güldü": "laughter",
+    "gülüşme": "laughter",
     "ağlama": "crying",
     "ağlıyor": "crying",
     "ağlayan": "crying",
     "ağladı": "crying",
     "hıçkır": "crying",
     "çocuk sesi": "children_playing",
+    "çocuklar oynuyor": "children_playing",
+    "oynayan çocuklar": "children_playing",
+    "tik tak": "clock_tick",
     "para": "coins_jingle",
     "cam": "glass_break",
     "patlatma": "explosion",
     "patlama": "explosion",
+    "patlıyor": "explosion",
+    "patladı": "explosion",
+    "bomba": "explosion",
     "silah": "gunshot",
     "silahlı çatışma": "gunshots_multiple",
     "bıçak": "knife_slice",
@@ -211,6 +227,14 @@ SFX_KEYWORDS: dict[str, str] = {
     "phone": "phone_ring",
     "keyboard": "keyboard_typing",
     "laughter": "laughter",
+    "laughing": "laughter",
+    "laughs": "laughter",
+    "fireplace": "fire_crackling",
+    "campfire": "fire_crackling",
+    "honking": "car_horn",
+    "shatter": "glass_break",
+    "clock ticking": "clock_tick",
+    "ticking clock": "clock_tick",
     "crying": "crying",
     "children": "children_playing",
     "coins": "coins_jingle",
@@ -257,7 +281,7 @@ SFX_KEYWORDS: dict[str, str] = {
 # "at eye level" -> at (horse), "ok" -> ok (arrow) gibi edat/ünlem çakışmalarını önler.
 _TURKCE_ANAHTARLAR = frozenset({
     "adım", "adımlar", "adımla", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
-    "at kişnemesi", "ateş", "ağlama", "ağlıyor", "ağlayan", "ağladı", "hıçkır", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
+    "at kişnemesi", "ateş", "ağlama", "bomba", "dere", "gülüyor", "gülen", "güldü", "gülüşme", "gürlüyor", "gürledi", "gürleyen", "kamp ateşi", "patlıyor", "patladı", "şömine", "tik tak", "çocuklar oynuyor", "oynayan çocuklar", "ağlıyor", "ağlayan", "ağladı", "hıçkır", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
     "bale", "balerin", "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
     "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "havlıyor", "havlayan", "havladı", "helikopter", "horoz",
     "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
@@ -566,7 +590,8 @@ _IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative 
                           # 'ağlamaklı' sıfattır (hüzünlü); 'ağlıyor gibi' benzetmesi ses istemez
                           r'ağlamaklı\w*|\w+(?:[ıiuü]?yor|[ay][ae]n|[ae]n)\s+gibi(?!\w)|'
                           # ad benzetmesi ses kaynağı değil: "Köpek kurt gibi uluyor" (kurt yok)
-                          r'\w+\s+gibi(?=\s+\w)|(?<=\w\s)like\s+an?\s+\w+)', re.I)
+                          r'\w+\s+gibi(?=\s+\w)|(?<=\w\s)like\s+an?\s+\w+|'
+                          r'gül[ae][nr] yüz\w*)', re.I)   # "gülen yüzlü" gülümsemedir, kahkaha değil
 _RUZGAR_ULUMA = re.compile(r'(?<!\w)(wind\w*)\s+howl\w*|(?<!\w)howl\w*\s+(?=wind)')
 # Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
 _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
@@ -641,8 +666,13 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
             canon = SFX_KEYWORDS[kw]
             if canon.startswith("music_") and not muzik:
                 continue
-            if canon not in found_sfx and desen.search(haric_temiz):
-                found_sfx.append(canon)
+            if desen.search(haric_temiz):
+                if canon not in found_sfx:
+                    found_sfx.append(canon)
+                if " " in kw:   # "kapı zili", "araba kornası": içindeki kısa anahtar ayrıca sayılmaz
+                    haric_temiz = desen.sub(" ", haric_temiz)
+    if "ambulance_siren" in found_sfx and "police_siren" in found_sfx:   # "ambulans sireni" tek sirendir
+        found_sfx.remove("police_siren")
     return found_sfx
 
 
