@@ -875,7 +875,15 @@ async def _sfx_uygula(path, olaylar):
     """Prompttaki SES tarifine göre efektleri üretip videoya karıştırır. (yeni yol, uyarı) döner."""
     out = path.replace(".mp4", "_sfx.mp4")
     async with state._GPU_LOCK:
-        r = await workers._in_thread(workers._sfx_worker, path, olaylar, out)
+        # Wan14B GPU'dan boşalt (~39GB VRAM serbest kalır) → SFX modeli (MMAudio/AudioLDM2) yükleyebilsin
+        pipe_yukluydu = state.PIPE is not None
+        if pipe_yukluydu:
+            await workers._in_thread(workers._wan_cpu_offload_worker)
+        try:
+            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out)
+        finally:
+            if pipe_yukluydu:
+                await workers._in_thread(workers._wan_gpu_reload_worker)
     if r is not None and r.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 0:
         try:
             os.remove(path)
