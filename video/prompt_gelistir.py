@@ -460,12 +460,14 @@ def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
 # Türkçe kökler çekimli ve çoğul biçimleriyle (koşuyorlar, zıplayarak...) tanınır. İngilizce değişim
 # biçimi korur (walks->runs, walking->running, walked->ran): "The person walks" -> "The person runs",
 # "The person running forward" gibi bozuk cümle olmaz.
-_TR_KOS = re.compile(r"(?<!\w)koş(?:uyor(?:lar)?|an(?:lar)?|tu(?:lar)?|arak|ar(?:lar)?|mak|maya)(?!\w)", re.I)
-_TR_YAVAS_KOS = re.compile(r"(?<!\w)yavaş(?:ça)?\s+koş(?:uyor(?:lar)?|an(?:lar)?|arak|ar(?:lar)?)(?!\w)", re.I)
+# Kök + her çekim eki (koşarken, koşuyordu, koşup, atlarken, zıplıyorlardı ...; H1 denetimi 7 Ara).
+# koşul/koşum, atlar (= horses)/atlas/atlı hariç.
+_TR_KOS = re.compile(r"(?<!\w)koş(?!ul|um)\w*", re.I)
+_TR_YAVAS_KOS = re.compile(r"(?<!\w)yavaş(?:ça)?\s+koş(?!ul|um)\w*", re.I)
 _TR_YURU = re.compile(r"(?<!\w)yürü(?:yor(?:lar)?|yen(?:ler)?|dü|yerek|r(?:ler)?|mek|meye)(?!\w)", re.I)
 # "atlar" bilerek yok: Türkçede çoğunlukla "at"ın çoğulu (atlar koşuyor = horses running)
-_TR_ATL = re.compile(r"(?<!\w)atl(?:ıyor(?:lar)?|ayan(?:lar)?|adı(?:lar)?|ayarak|amak|amaya)(?!\w)", re.I)
-_TR_ZIPL = re.compile(r"(?<!\w)zıpl(?:ıyor(?:lar)?|ayan(?:lar)?|adı(?:lar)?|ayarak|ar(?:lar)?|amak|amaya)(?!\w)", re.I)
+_TR_ATL = re.compile(r"(?<!\w)atl(?:a(?!r(?!ken)|s)|ıy)\w*", re.I)
+_TR_ZIPL = re.compile(r"(?<!\w)zıpl[aı]\w*", re.I)
 _TR_DON = re.compile(r"(?<!\w)dön(?:üyor(?:lar)?|en(?:ler)?|dü(?:ler)?|erek)(?!\w)", re.I)
 # "geri dönen asker", "eve dönüyor": dönmek burada geri gelmek, kendi ekseninde dönmek değil
 _TR_DON_GERI = re.compile(r"(?<!\w)(?:geri|eve|evine|yuvaya|yuvasına|başa)\s+dön", re.I)
