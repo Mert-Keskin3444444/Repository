@@ -178,6 +178,10 @@ SFX_KEYWORDS: dict[str, str] = {
     "yumruk": "punch_hit",
     "adım": "footsteps",
     "koşma": "footsteps_running",
+    # İnsan hareketi (Mert, 7 Ara: kapalı mekânda yalnız hareket sesi, ortam sesi yok)
+    "dans": "dance_steps",
+    "dansçı": "dance_steps",
+    "trambolin": "trampoline_bounce",
     # Urban / environment — English
     "traffic": "city_traffic",
     "car": "car_engine",
@@ -204,6 +208,10 @@ SFX_KEYWORDS: dict[str, str] = {
     "gunshot": "gunshot",
     "footsteps": "footsteps",
     "running": "footsteps_running",
+    "dance": "dance_steps",
+    "dancing": "dance_steps",
+    "dancer": "dance_steps",
+    "trampoline": "trampoline_bounce",
     # Action / cinematic
     "kılıç": "sword_clash",
     "ok": "arrow_whoosh",
@@ -236,13 +244,13 @@ SFX_KEYWORDS: dict[str, str] = {
 _TURKCE_ANAHTARLAR = frozenset({
     "adım", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
     "at kişnemesi", "ateş", "ağlama", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
-    "cam", "cırcır böceği", "dalgalar", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
+    "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
     "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "helikopter", "horoz",
     "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
     "klavye", "korna", "koşma", "kurbağa", "kurt", "kurt uluması", "kuş", "kuş sesi", "köpek",
     "köpek havlaması", "köpek sesi", "kılıç", "lazer", "macera", "metro", "miyavlama", "nehir",
     "neşeli", "ok", "orman", "para", "patlama", "patlatma", "rüzgar", "sağanak", "silah",
-    "silahlı çatışma", "siren", "tavuk", "telefon", "trafik", "tren", "uzay", "uçak", "volkan",
+    "silahlı çatışma", "siren", "tavuk", "telefon", "trafik", "trambolin", "tren", "uzay", "uçak", "volkan",
     "yangın", "yaprak", "yağmur", "yumruk", "yunus", "çocuk sesi", "şelale", "şimşek",
 })
 
@@ -515,7 +523,9 @@ _IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative 
                           r'colour space|digital space|open space|empty space|screen space|'
                           r'living space|work ?space|office space|dramatic (?:light\w*|shadow\w*|'
                           r'contrast|sky|clouds?|angle|composition|framing|pose)|dramatik (?:ışık\w*|'
-                          r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*))', re.I)
+                          r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*)|'
+                          # müzik türü olarak 'dance' hareket sesi değildir (müzik sözcüğü kalır)
+                          r'dans\w*(?=\s+müzi)|danc\w*(?=\s+(?:music|track|beat|song|tune|pop)))', re.I)
 _RUZGAR_ULUMA = re.compile(r'(?<!\w)(wind\w*)\s+howl\w*|(?<!\w)howl\w*\s+(?=wind)')
 # Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
 _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
