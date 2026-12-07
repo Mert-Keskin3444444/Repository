@@ -370,7 +370,23 @@ def _liste_ogesi(parca: str) -> bool:
         w in _LISTE_DOLGU or (not w.endswith("ing") and _anahtar_bul(w)) for w in sozcukler)
 
 
-def _yan_cumleler(cumle: str) -> List[Tuple[str, bool]]:
+# Görsel liste öğesi: kendi yüklemi olmayan 1-2 sözcüklük isim öbeği ("şapka", "gözlük ve çanta",
+# "sunglasses"). Özne öbekleri İngilizcede tanımlıkla başlar ("a woman walks"), Türkçede yüklemlidir.
+_TR_YUKLEM_EKI = re.compile(r'(?:[ıiuü]?yor|m[ıiuü]ş|[ae]cak|[ae]cek|m[ae]l[ıi]|[dt][ıiuü]|[ae]r|[ıiuü]r)(?:[ıiuü]?[mnz]\w*)?$')
+_EN_TANIMLIK = frozenset({"a", "an", "the", "this", "that", "his", "her", "their", "its"})
+
+
+def _gorsel_liste_ogesi(parca: str) -> bool:
+    sozcukler = [w for w in re.findall(r"\w+", _tr_kucuk(parca)) if w not in _LISTE_DOLGU]
+    if not sozcukler or len(sozcukler) > 2 or sozcukler[0] in _EN_TANIMLIK:
+        return False
+    # Türkçe yüklem eki taşıyan son sözcük öbeği yan cümle yapar ("kadın yürüyor"); kısa isimler
+    # ("kar", "kır") eke benzediği için yalnız 4+ harfli sözcüklerde aranır.
+    son = sozcukler[-1]
+    return not (len(son) > 4 and _TR_YUKLEM_EKI.search(son))
+
+
+def _yan_cumleler(cumle: str, ogesi=None) -> List[Tuple[str, bool]]:
     """Cümlenin yan cümleleri ve her birinin olumsuz olup olmadığı. Liste öğeleri olumsuzluğu yüklemden
     alır: Türkçede yüklem sonda ("kuş, rüzgar ve yağmur sesi olmasın"), İngilizcede başta
     ("no birds, wind or rain")."""
@@ -378,7 +394,7 @@ def _yan_cumleler(cumle: str) -> List[Tuple[str, bool]]:
     if len(parcalar) <= 1:
         return [(cumle, bool(_OLUMSUZ.search(cumle)))]
     olumsuz = [bool(_OLUMSUZ.search(p)) for p in parcalar]
-    liste = [_liste_ogesi(p) for p in parcalar]
+    liste = [(ogesi or _liste_ogesi)(p) for p in parcalar]
     sira = range(len(parcalar) - 1, -1, -1) if _TURKCE_CUMLE.search(cumle) else range(len(parcalar))
     kalitim = None
     for i in sira:
@@ -394,10 +410,34 @@ def _olumlu_kisim(cumle: str) -> str:
     return ", ".join(p for p, o in _yan_cumleler(cumle) if not o)
 
 
+def _gorsel_yan(cumle: str) -> List[Tuple[str, bool]]:
+    # "X olmadan Y" / "Y without X": olumsuzluk yalnız X'i kapsar -> ayrı yan cümle
+    cumle = re.sub(r'(?<!\w)(olmadan)\s+', r'\1, ', cumle, flags=re.I)
+    cumle = re.sub(r'\s+(without)(?!\w)', r', \1', cumle, flags=re.I)
+    cumle = re.sub(r'\s+and\s+(?=(?:the|a|an|it|there|this|they)\s)', ', ', cumle, flags=re.I)  # "and the air is dry"
+    return _yan_cumleler(cumle, ogesi=lambda p: _liste_ogesi(p) or _gorsel_liste_ogesi(p))
+
+
 def _olumlu_cumleler(metin: str) -> str:
-    """Olumsuz ve teknik cümleleri çıkarır, kalanları birleştirir."""
-    return " ".join(c for c in _cumleler(metin)
-                    if not _OLUMSUZ.search(c) and not _TEKNIK.search(c))
+    """Teknik cümleleri ve olumsuz YAN cümleleri çıkarır. Olumsuzluk kapsamı yan cümledir: önceden
+    "Kadın sahilde yürüyor, şapka yok." tümüyle düşüp ana özne görselden kayboluyordu (Anayasa md.1)."""
+    kalan = []
+    for c in _cumleler(metin):
+        if _TEKNIK.search(c):
+            continue
+        parcalar = _gorsel_yan(c)
+        olumlu = ", ".join(p.strip() for p, o in parcalar if not o and p.strip())
+        if olumlu:
+            # cümle sonu noktalaması korunur (olumsuz son yan cümleyle birlikte düşmesin)
+            son = c.rstrip()[-1:] if c.rstrip()[-1:] in ".!?" and parcalar[-1][1] else ""
+            kalan.append(olumlu + son)
+    return " ".join(kalan)
+
+
+def _gorsel_olumsuzlar(metin: str) -> List[str]:
+    """Görsel bölümlerdeki olumsuz yan cümleler ("şapka yok") -> kaçınılacaklara (negatif prompt)."""
+    return [p.strip(" .") for c in _cumleler(metin) if not _TEKNIK.search(c)
+            for p, o in _gorsel_yan(c) if o and p.strip(" .")]
 
 
 _SAHNE_SATIRI = re.compile(
@@ -785,7 +825,8 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
         raw=raw_prompt,
         scenes=sahneler,
         shared_visual=ortak,
-        avoid_text=bolumler.get("kacin", ""),
+        avoid_text=". ".join(filter(None, [bolumler.get("kacin", "").strip(" ."), *_gorsel_olumsuzlar(
+            " ".join(bolumler.get(k, "") for k in ("sahne", "giris", "stil", "kamera")))])),
         voice_gender=_cinsiyet(ses or text, konusan) if speech_text else None,
         on_camera_speaker=bool(speech_text) and not ekran_disi,
         sections=bolumler,
