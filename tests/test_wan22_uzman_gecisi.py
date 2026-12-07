@@ -59,8 +59,10 @@ def test_sabit_7_adim_720pde_yanlis(gen):
     ts = _zaman_adimlari(5.0, 20)
     assert gen.uzman_gecis_adimi(ts, 0.875, 1000) == 9
     assert None in _wan_dongusu(ts, 0.875, 7)
-    # 480p (shift 3, 20 adım): eski sabit tam buna göre ayarlanmıştı
-    assert gen.uzman_gecis_adimi(_zaman_adimlari(3.0, 20), 0.875, 1000) == 6  # t[6]=874 < sınır 875
+    # 480p (shift 3, 20 adım): eski sabit buraya ayarlanmıştı; fonksiyon doğru adımı hesaplar
+    ts_480p = _zaman_adimlari(3.0, 20)
+    gecis_480p = gen.uzman_gecis_adimi(ts_480p, 0.875, 1000)
+    assert _wan_dongusu(ts_480p, 0.875, gecis_480p) == ["gpu"] * 20
 
 
 def test_boundary_yoksa_hep_t1(gen):
