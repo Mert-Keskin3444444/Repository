@@ -182,6 +182,8 @@ SFX_KEYWORDS: dict[str, str] = {
     "dans": "dance_steps",
     "dansçı": "dance_steps",
     "trambolin": "trampoline_bounce",
+    "bale": "dance_steps",
+    "balerin": "dance_steps",
     # Urban / environment — English
     "traffic": "city_traffic",
     "car": "car_engine",
@@ -211,6 +213,9 @@ SFX_KEYWORDS: dict[str, str] = {
     "dance": "dance_steps",
     "dancing": "dance_steps",
     "dancer": "dance_steps",
+    "breakdance": "dance_steps",
+    "ballet": "dance_steps",
+    "ballerina": "dance_steps",
     "trampoline": "trampoline_bounce",
     # Action / cinematic
     "kılıç": "sword_clash",
@@ -244,7 +249,7 @@ SFX_KEYWORDS: dict[str, str] = {
 _TURKCE_ANAHTARLAR = frozenset({
     "adım", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
     "at kişnemesi", "ateş", "ağlama", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
-    "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
+    "bale", "balerin", "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
     "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "helikopter", "horoz",
     "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
     "klavye", "korna", "koşma", "kurbağa", "kurt", "kurt uluması", "kuş", "kuş sesi", "köpek",
@@ -532,6 +537,18 @@ _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\
                           re.I)
 
 
+# Türkçe olumsuz fiil çekimi (-mıyor/-miyor/-muyor/-müyor, -maz/-mez, -madı/-medi, değil). Yalnız SFX
+# eşlemesinde kullanılır: görsel prompttaki olumsuzluk kapsamı (_OLUMSUZ) değişmez.
+_FIIL_OLUMSUZ = re.compile(r'(?<!\w)(?:\w{2,}m[ıiuü]yor\w*|\w{2,}m[ae]z(?:lar|ler|d[ıi])?|\w{2,}m[ae]d[ıi](?:lar|ler)?|'
+                           r'\w{2,}m[ae]m[ıi]ş\w*|değil\w*)(?!\w)', re.I)
+# Durmayı olumsuzlamak sesi sürdürür: "yağmur dinmedi", "köpek susmuyor", "alkış kesilmiyor"
+_DURMA_KOKU = re.compile(r'(?:din|dur|kesil|bit|sus|diny|azal|yatış)', re.I)
+
+
+def _fiil_olumsuz_mu(parca: str) -> bool:
+    return any(not _DURMA_KOKU.match(m.group(0)) for m in _FIIL_OLUMSUZ.finditer(parca))
+
+
 def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
     """Metindeki SFX anahtarları, cümle cümle (dil-duyarlı, #157/#158).
     Metin bütünü İngilizceyse Türkçe anahtarlar hiç aranmaz; Türkçe kısa çakışan anahtarlar
@@ -541,6 +558,11 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
     for cumle in _cumleler(metin):
         if olumsuzlari_atla and _OLUMSUZ.search(cumle):
             cumle = _olumlu_kisim(cumle)
+            if not cumle:
+                continue
+        if olumsuzlari_atla and _fiil_olumsuz_mu(cumle):
+            # "Köpek havlamıyor, sadece yatıyor": olumsuz fiilli yan cümle ses istemez
+            cumle = ", ".join(p for p in _YAN_AYRAC.split(cumle) if p and p.strip() and not _fiil_olumsuz_mu(p))
             if not cumle:
                 continue
         turkce = bool(_TURKCE_CUMLE.search(cumle))

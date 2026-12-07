@@ -222,3 +222,27 @@ def test_hareket_sesi_dans_trambolin():
     # müzik türü 'dance' hareket sesi açmaz
     assert parse("upbeat dance music in a cafe").sfx_triggers == ["music_upbeat"]
     assert "dance_steps" not in parse("kafede dans müziği çalıyor").sfx_triggers
+
+
+def test_turkce_olumsuz_fiil_ses_istemez():
+    """H2 (#192 denetimi): '-mıyor/-maz/-madı' olumsuz fiil _OLUMSUZ'a takılmıyor, ses ekleniyordu."""
+    from mert_engine.prompt.parser import parse
+    for p in ("Kadın dans etmiyor.", "Kimse dans etmiyor, oda boş.",
+              "Kız trambolinde zıplamıyor, kenarda oturuyor.", "Köpek havlamıyor, sadece yatıyor.",
+              "Yağmur yağmıyor."):
+        assert parse(p).sfx_triggers == [], p
+    # olumsuzluk yalnız kendi yan cümlesini kapsar
+    assert parse("Köpek havlamıyor, kedi miyavlıyor.").sfx_triggers == ["cat_meow"]
+    # durmanın olumsuzu sesi sürdürür
+    assert parse("yağmur durmadan yağıyor").sfx_triggers == ["rain"]
+    assert "rain" in parse("bir kadın sahnede dans ediyor, yağmur dinmedi").sfx_triggers
+    assert parse("köpek susmuyor").sfx_triggers == ["dog_bark"]
+    # 'beyaz', 'yazın' olumsuz fiil sanılmaz
+    assert parse("beyaz kumsalda dalgalar").sfx_triggers == ["ocean_waves"]
+
+
+def test_bale_breakdance_hareket_sesi():
+    from mert_engine.prompt.parser import parse
+    for p in ("Balerin piruet yapıyor", "A ballerina performs a pirouette", "Breakdance yapan genç",
+              "ballet class in a studio"):
+        assert parse(p).sfx_triggers == ["dance_steps"], p
