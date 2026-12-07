@@ -36,6 +36,7 @@ class ParsedPrompt:
     # ses QC'si (qc_kapisi.check_audio_content yasak=) aynı listeyi kullanır (Anayasa md. 2).
     ses_yasak: List[str] = field(default_factory=list)
     sessiz: bool = False  # kullanıcı "sessiz/silent" dedi: hiç efekt/ortam sesi üretilmez
+    ses_bekleniyor: bool = False  # sfx_triggers boş değilken True; sessiz mux fallback yasağı
 
 
 # ─── Narration / speech markers ─────────────────────────────────────────────
@@ -588,8 +589,48 @@ def _sfx_bul(metin: str) -> List[str]:
 
 # ─── Ses yasakları (Mert, 6 Ara): görüntüye ait doğal ses açık; sahneyle alakasız ses ve
 # kullanıcının kapattığı ses üretilmez ────────────────────────────────────────────────────
-_SESSIZ = re.compile(r'(?<!\w)(?:sessiz|sessizce|silent|no sound|without sound|ses(?:siz)? olsun|'
-                     r'(?<!başka )ses olmasın|ses istemiyorum|hiç ses)(?!\w)', re.I)
+# ERR-FOX-01 düzeltmesi: tekil (?<!başka ) lookbehind silindi; bağlamsal _sessiz_mi() ile değiştirildi.
+# Mutlak sessizlik ifadeleri (istisna bağlamı gerekmez):
+_SESSIZ_MUTLAK = re.compile(
+    r'(?<!\w)(?:sessiz|sessizce|tamamen sessiz|silent|soundless|mute|no audio|no sound|without sound'
+    r'|ses(?:siz)? olsun)(?!\w)',
+    re.I,
+)
+# "ses olmasın / sesli olmasın / hiç ses olmasın / ses istemiyorum" için bağlamsal analiz:
+_SES_OLMASIN_RE = re.compile(
+    r'(?<!\w)(?:hiç ses olmasın|ses(?:li)? olmasın|ses istemiyorum|hiç ses(?!\w))',
+    re.I,
+)
+# İstisna kelime kümeleri (büyük/küçük harf bağımsız karşılaştırma için küçük harf):
+_SES_ISTISNA_KELIMELERI = frozenset({
+    "başka", "diğer", "ek", "fazladan", "harici", "yabancı", "ekstra", "ayrıca",
+    "other", "extra", "additional", "another", "foreign", "external",
+})
+_SES_HARIC_KELIMELER = frozenset({"dışında", "hariç", "except", "excluding", "besides"})
+_HAYVAN_SES_LISTESI = frozenset({
+    "kuş", "bird", "ateş", "fire", "yağmur", "rain", "müzik", "music",
+    "araba", "car", "insan", "human", "rüzgar", "su", "water",
+    "dere", "nehir", "deniz", "okyanus", "kar",
+})
+
+
+def _sessiz_mi(metin: str) -> bool:
+    """Kullanıcı tam sessizlik mi istedi? (ERR-FOX-01 bağlamsal analiz)"""
+    tr = metin.lower()
+    # Mutlak sessizlik kelimeleri — bağlam gerekmez
+    if _SESSIZ_MUTLAK.search(metin):
+        return True
+    # "ses olmasın" vb. — önündeki 40 karakter bağlamına bak
+    for m in _SES_OLMASIN_RE.finditer(metin):
+        once = tr[max(0, m.start() - 40): m.start()]
+        # İstisna sıfatı veya hayvan/doğa sesi adı varsa bu clause SESSIZ DEĞİL
+        if any(k in once for k in _SES_ISTISNA_KELIMELERI | _HAYVAN_SES_LISTESI):
+            continue
+        # "X dışında/hariç" yapısı: herhangi bir sözcük + hariç/dışında
+        if re.search(r'\w+\s+(?:dışında|hariç|except|excluding)', once):
+            continue
+        return True
+    return False
 _SIZ_EKI = re.compile(r'(?<!\w)(\w+?)(?:s[ıiuü]z)(?:l[ıiuü]k)?(?:\w{0,3})(?!\w)')
 _MUZIK = re.compile(r'(?<!\w)(?:müzik\w*|muzik\w*|music)(?!\w)', re.I)
 # Açık hava ambiyansı: kapalı mekânda, kullanıcı açıkça istemedikçe üretilmez.
@@ -634,7 +675,7 @@ def ses_yasaklari(metin: str, istenen: List[str], kacin: str = "") -> Tuple[List
         yasak.append("music")
     if kapali and not any(c in istenen for c in _ACIK_HAVA):
         yasak.append("outdoor ambience")
-    return yasak, bool(_SESSIZ.search(metin))
+    return yasak, _sessiz_mi(metin)
 
 
 def _aileden(canon: str, yasak_canon: List[str], muzik: bool) -> bool:
@@ -651,6 +692,7 @@ def _ses_kurallari(pp: "ParsedPrompt", metin: str) -> "ParsedPrompt":
     pp.ses_yasak, pp.sessiz = ses_yasaklari(metin, pp.sfx_triggers, pp.avoid_text)
     if pp.sessiz:
         pp.sfx_triggers, pp.sfx_events = [], []
+        pp.ses_bekleniyor = False
         return pp
     kullanici, muzik = _kullanici_yasaklari(metin, pp.avoid_text)
     # Yalnız AİLE düşer: "rüzgârsız" + "kar" -> snow_wind düşer; açıkça istenen sesin kendisi kalır.
@@ -661,6 +703,8 @@ def _ses_kurallari(pp: "ParsedPrompt", metin: str) -> "ParsedPrompt":
     if pp.ses_yasak:
         for o in pp.sfx_events:
             o["yasak"] = list(pp.ses_yasak[:12])
+    # Sessiz mux fallback yasağı: ses niyeti varsa ses_bekleniyor=True (Anayasa md. FOX-01)
+    pp.ses_bekleniyor = bool(pp.sfx_triggers or pp.sfx_events)
     return pp
 
 
