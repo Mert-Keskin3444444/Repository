@@ -480,6 +480,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         job["progress"] = 10
         job["_retry_count"] = 0
         _t0_diffusion = time.time()
+        # load_sn: işin başından üretime kadar hazırlık (prompt + TTS ön sesi); model yüklemesi sunucu
+        # açılışındadır, işe dahil değil. Eskiden _t_load hiç yazılmıyordu (timing.load_sn hep None).
+        job["_t_load"] = round(_t0_diffusion - t0, 1)
         path, _vision = await _uret_birlestir_vision(
             final_prompt, negative, width, height, clip_frames, n_clips,
             req.steps, req.guidance, req.seed, ts, uid, job, req, path, actual_dur, f"job:{jid[:8]}",

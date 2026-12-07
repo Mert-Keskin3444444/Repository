@@ -2251,17 +2251,27 @@
     "fizik_zeminler": [
       {
         "zemin_anahtar": [
-          "kar",
-          "snow",
+          "=kar",
+          "karda",
           "karlı",
-          "buz"
+          "karla",
+          "kardan",
+          "=karın",
+          "snow",
+          "=buz",
+          "buzda",
+          "buzlu",
+          "buz üstünde"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
           "atlayan",
+          "atlıyor",
           "zıplayan",
+          "zıplıyor",
           "yürüyen",
           "yürüyor"
         ],
@@ -2270,34 +2280,51 @@
       {
         "zemin_anahtar": [
           "çamur",
-          "mud",
-          "çamurlu"
+          "mud"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
           "atlayan",
-          "yürüyen"
+          "atlıyor",
+          "zıplayan",
+          "yürüyen",
+          "yürüyor"
         ],
         "fizik_ek": "mud splashes spray up from each step, droplets catching the light"
       },
       {
         "zemin_anahtar": [
-          "su",
+          "=su",
+          "suda",
+          "suya",
+          "sudan",
+          "suyun",
+          "suyu",
           "water",
           "nehir",
           "ırmak",
-          "göl",
+          "=göl",
+          "gölde",
+          "göle",
+          "gölün",
+          "gölden",
           "okyanus",
-          "deniz"
+          "deniz",
+          "dere",
+          "sığ"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
           "atlayan",
-          "zıplayan"
+          "atlıyor",
+          "zıplayan",
+          "zıplıyor"
         ],
         "fizik_ek": "water splashes and spray arc outward from each footfall"
       },
@@ -2311,27 +2338,28 @@
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
+          "koşarak",
+          "koştu",
           "atlayan",
-          "yakın"
+          "atlıyor",
+          "yakın",
+          "yanında"
         ],
         "fizik_ek": "embers and sparks drift upward, carried by the heat shimmer"
       },
       {
         "zemin_anahtar": [
           "duman",
-          "sis",
-          "fog",
-          "smoke",
-          "sisli",
-          "dumanlı"
+          "smoke"
         ],
         "hareket_anahtar": [
-          "yakın",
-          "yanında",
-          "içinde",
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
+          "yakın",
+          "yanında",
+          "içinde",
           "yürüyen",
           "yürüyor",
           "atlayan",
@@ -2342,42 +2370,92 @@
       },
       {
         "zemin_anahtar": [
-          "rüzgar",
-          "rüzgâr",
-          "wind",
-          "yaprak",
-          "leaf",
-          "yapraklar"
+          "=sis",
+          "=siste",
+          "sisli",
+          "sisin",
+          "fog",
+          "mist",
+          "pus"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
+          "içinde",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "geçen",
+          "geçiyor"
+        ],
+        "fizik_ek": "wisps of mist swirl and part around the moving figure"
+      },
+      {
+        "zemin_anahtar": [
+          "yaprak",
+          "leaf",
+          "leaves"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "koştu",
           "yürüyen",
           "yürüyor",
           "atlayan",
           "zıplayan",
           "dönüyor",
-          "hareket"
+          "dönen"
         ],
-        "fizik_ek": "leaves and petals spiral upward in the wake of movement"
+        "fizik_ek": "fallen leaves swirl up in the wake of movement"
       },
       {
         "zemin_anahtar": [
-          "kum",
-          "sand",
-          "toz",
-          "dust",
+          "rüzgar",
+          "rüzgâr",
+          "wind"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "koştu",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "zıplayan"
+        ],
+        "fizik_ek": "the wind visibly pushes against the moving subject"
+      },
+      {
+        "zemin_anahtar": [
+          "=kum",
+          "kumda",
           "kumlu",
+          "kumsal",
+          "=kuma",
+          "kumun",
+          "kumdan",
+          "sand",
+          "=toz",
+          "tozlu",
+          "tozun",
+          "dust",
           "çöl"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
           "atlayan",
+          "atlıyor",
           "zıplayan",
-          "yürüyen"
+          "yürüyen",
+          "yürüyor"
         ],
         "fizik_ek": "dust and sand spray outward from each footfall, catching the light"
       }
