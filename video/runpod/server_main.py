@@ -14,6 +14,7 @@ import gc
 import math
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -1339,14 +1340,37 @@ async def get_audio(filename: str):
 
 class TTSRequest(BaseModel):
     text:         str
-    lang:         str   = "tr"
-    exaggeration: float = 0.5
-    cfg:          float = 0.5
+    lang:         str            = "tr"
+    voice:        Optional[str]  = None   # kayıtlı ses profili adı (örn. "mert"); yoksa hazır ses
+    motor:        str            = "oto"  # oto|voxcpm2|trendyol|chatterbox
+    stil:         Optional[str]  = None   # konuşma tarzı (voxcpm2): "sakin belgesel" vs.
+    exaggeration: float          = 0.5    # Chatterbox duygu yoğunluğu
+    cfg:          float          = 0.5    # Chatterbox/VoxCPM kılavuz ağırlığı
 
 
 class TTSResponse(BaseModel):
     path:    str
     elapsed: float
+    voice:   Optional[str] = None
+    motor:   Optional[str] = None
+
+
+def _resolve_voice_ref(voice: Optional[str]) -> Optional[str]:
+    """Ses adından mutlak .wav yolunu döndürür; bulunamazsa None."""
+    if not voice:
+        return None
+    # config.VOICE_REFS sabitlerini kontrol et
+    ref = config.VOICE_REFS.get(voice.lower().strip())
+    if ref and os.path.exists(ref):
+        return ref
+    # Sesler klasöründe ara: mert -> sesler/mert.wav
+    candidate = os.path.join(config.SES_KLASORU, voice + ".wav")
+    if os.path.exists(candidate):
+        return candidate
+    # Tam yol olarak verilmiş olabilir
+    if os.path.isabs(voice) and os.path.exists(voice):
+        return voice
+    return None
 
 
 @app.post("/tts", response_model=TTSResponse)
@@ -1361,19 +1385,24 @@ async def tts(req: TTSRequest):
     if req.cfg < 0 or req.cfg > 2:
         raise HTTPException(400, "cfg 0-2 arasinda olmali")
 
+    ref_path = _resolve_voice_ref(req.voice)
+    if req.voice and not ref_path:
+        raise HTTPException(404, f"'{req.voice}' adli ses profili bulunamadi. /tts/voices ile mevcut profilleri listeleyin.")
+
     os.makedirs(config.OUTPUT_DIR, exist_ok=True)
     uid        = uuid.uuid4().hex[:8]
     out_path   = os.path.join(config.OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
     tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
     tts_py     = config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
     t0 = time.time()
-    print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}")
+    print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}  voice={req.voice or '(varsayilan)'}  motor={req.motor}")
 
-    # Chatterbox subprocess device="cuda" ile GPU kullanir; kilit olmadan video uretimi ile VRAM OOM riski var
+    # GPU kilidi: VoxCPM2 ~8 GB VRAM kullanır; Chatterbox da GPU ister
     async with state._GPU_LOCK:
         result = await workers._in_thread(
             workers._tts_worker, text_stripped, out_path, req.lang,
-            req.exaggeration, req.cfg, tts_script, tts_py, None,
+            req.exaggeration, req.cfg, tts_script, tts_py, ref_path, req.stil,
+            req.motor,
         )
 
     if result.returncode != 0:
@@ -1381,8 +1410,82 @@ async def tts(req: TTSRequest):
         raise HTTPException(500, f"TTS hatasi: {result.stderr[-300:]}")
 
     elapsed = time.time() - t0
-    print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)")
-    return TTSResponse(path=out_path, elapsed=elapsed)
+    print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)  voice={req.voice or '(varsayilan)'}")
+    return TTSResponse(path=out_path, elapsed=elapsed, voice=req.voice, motor=req.motor)
+
+
+@app.get("/tts/voices")
+async def list_voices():
+    """Kayıtlı ses profillerini listeler. Yeni profil eklemek için POST /tts/voices/{name}."""
+    voices = {}
+    # config.VOICE_REFS içindeki sabit profiller
+    for name, path in config.VOICE_REFS.items():
+        if os.path.exists(path):
+            voices[name] = {"path": path, "type": "sabit", "size_kb": round(os.path.getsize(path) / 1024)}
+    # sesler/ klasöründeki dinamik profiller
+    if os.path.isdir(config.SES_KLASORU):
+        for fname in sorted(os.listdir(config.SES_KLASORU)):
+            if fname.endswith(".wav"):
+                name = fname[:-4]
+                if name not in voices:
+                    fpath = os.path.join(config.SES_KLASORU, fname)
+                    voices[name] = {"path": fpath, "type": "kullanici", "size_kb": round(os.path.getsize(fpath) / 1024)}
+    return {"voices": voices, "dir": config.SES_KLASORU,
+            "kullanim": "POST /tts ile {\"text\": \"...\", \"voice\": \"<ad>\"} gönderin"}
+
+
+@app.post("/tts/voices/{name}")
+async def upload_voice(name: str, file: UploadFile = File(...)):
+    """Ses profili yükler ve kaydeder. Dosya: wav/mp3/m4a/ogg, 5-30 sn, sessiz ortam.
+
+    Yükleme sonrası /tts endpoint'inde voice="{name}" ile kullanılabilir.
+    tts.py --ref ile yapılan referans hazırlama ve kalite uyarıları CLI'da aynı şekilde çalışır.
+    """
+    import re as _re
+    if not _re.match(r"^[a-zA-Z0-9_-]{1,32}$", name):
+        raise HTTPException(400, "Ses adı: 1-32 harf/rakam/_/- içerebilir")
+    allowed = {".wav", ".mp3", ".m4a", ".ogg", ".flac"}
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in allowed:
+        raise HTTPException(400, f"Desteklenen formatlar: {', '.join(allowed)}")
+
+    content = await file.read()
+    if len(content) > 50 * 1024 * 1024:
+        raise HTTPException(400, "Dosya 50 MB'ı geçemez")
+
+    os.makedirs(config.SES_KLASORU, exist_ok=True)
+    # Geçici dosyaya yaz, sonra tts.py --ref ile işle (gürültü kırpma, normalleştirme)
+    tmp_in  = os.path.join(config.SES_KLASORU, f"_upload_{uuid.uuid4().hex[:8]}{ext}")
+    out_wav = os.path.join(config.SES_KLASORU, f"{name}.wav")
+    try:
+        with open(tmp_in, "wb") as f:
+            f.write(content)
+        tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
+        tts_py     = config.VOXCPM_PYTHON if os.path.exists(config.VOXCPM_PYTHON) else (
+                     config.TTS_PYTHON   if os.path.exists(config.TTS_PYTHON)   else sys.executable)
+        # --ref --kaydet: referansı hazırlar (kırpar, normalize eder), adıyla kaydeder
+        r = await workers._in_thread(
+            subprocess.run,
+            [tts_py, tts_script, "--ref", tmp_in, "--kaydet", name, "--out", "/dev/null"],
+            capture_output=True, text=True,
+        )
+        if r.returncode != 0 or not os.path.exists(out_wav):
+            # Yedek: ham dosyayı ffmpeg ile wav'a çevir
+            r2 = await workers._in_thread(
+                subprocess.run,
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", tmp_in, "-ac", "1", "-ar", "16000", out_wav],
+                capture_output=True,
+            )
+            if r2.returncode != 0 or not os.path.exists(out_wav):
+                raise HTTPException(500, f"Ses dosyası işlenemedi: {r.stderr[-300:]}")
+    finally:
+        if os.path.exists(tmp_in):
+            os.remove(tmp_in)
+
+    size_kb = round(os.path.getsize(out_wav) / 1024)
+    print(f"[tts/voices] '{name}' profili kaydedildi: {out_wav} ({size_kb} KB)")
+    return {"name": name, "path": out_wav, "size_kb": size_kb,
+            "kullanim": f'POST /tts ile {{"text": "...", "voice": "{name}"}} gönderin'}
 
 
 class LipsyncResponse(BaseModel):
