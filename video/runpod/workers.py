@@ -778,22 +778,33 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
 def _tts_worker(
     text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
     tts_script: str, tts_py: str = None, ref_path: str = None, stil: str = None,
+    motor: str = "oto",
 ):
     """TTS subprocess. Thread'de çalışır.
 
-    Önce VoxCPM2 (48 kHz, referans sesi klonlar, stil = duygu tarifi); kurulu değilse ya da
-    başarısız olursa Chatterbox (exaggeration/cfg) yedeği.
+    motor="oto": ref_path varsa VoxCPM2'yi dener; kurulu değil/başarısız olursa Chatterbox yedeği.
+    motor="voxcpm2"/"trendyol": sadece o motoru dener, başarısız olursa hata döner.
+    motor="chatterbox": doğrudan Chatterbox.
     """
-    if config.TTS_MOTOR == "voxcpm2" and os.path.exists(config.VOXCPM_PYTHON):
+    use_voxcpm = (
+        motor in ("oto", "voxcpm2", "trendyol")
+        and os.path.exists(config.VOXCPM_PYTHON)
+    )
+    if use_voxcpm:
+        secilen_motor = motor if motor != "oto" else "voxcpm2"
         cmd = [config.VOXCPM_PYTHON, tts_script, "--text", text, "--out", out_path,
-               "--lang", lang, "--motor", "voxcpm2"]
+               "--lang", lang, "--motor", secilen_motor]
         if ref_path and os.path.exists(ref_path):
             cmd += ["--ses", ref_path]
         if stil:
             cmd += ["--stil", stil]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0:
-            print("[tts] VoxCPM2 (48 kHz)" + (f" ref={os.path.basename(ref_path)}" if ref_path else ""))
+            label = f"VoxCPM2/{secilen_motor} (48 kHz)"
+            print("[tts]", label + (f" ref={os.path.basename(ref_path)}" if ref_path else ""))
+            return r
+        if motor in ("voxcpm2", "trendyol"):
+            # Kullanıcı açıkça bu motoru seçti; fallback yok
             return r
         print(f"[tts] VoxCPM2 başarısız, Chatterbox'a düşülüyor: {(r.stderr or '')[-200:]}")
     exe = tts_py if (tts_py and os.path.exists(tts_py)) else (
@@ -808,7 +819,7 @@ def _tts_worker(
         "--motor", "chatterbox",
     ]
     if ref_path and os.path.exists(ref_path):
-        cmd += ["--ref", ref_path]
+        cmd += ["--ses" if os.path.basename(ref_path).endswith(".wav") else "--ref", ref_path]
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
