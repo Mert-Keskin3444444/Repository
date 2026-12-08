@@ -8,6 +8,7 @@ MODEL_I2V_ID  = "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers"  # USE_I2V=1 ile karakter
 LORA_DIR     = "/workspace/loras"
 LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"
+LORA_I2V     = os.getenv("LORA_I2V_PATH", "/workspace/loras/wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors")
 OUTPUT_DIR   = "/root/outputs"
 HF_HOME      = "/workspace/hf"
 # HF_HOME, huggingface_hub İLK import edildiğinde sabitlenir (constants.HF_HUB_CACHE).

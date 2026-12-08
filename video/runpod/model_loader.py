@@ -238,6 +238,28 @@ def _load_i2v_model():
     _yerlesim_i2v = _hizlandir_i2v.yerlestir(pipe, "auto")
     # T2V yolu ile aynı: SageAttention 2 + torch.compile (I2V'de eksikti). Offload'da derleme yok:
     # enable_model_cpu_offload kancaları her adımda ağırlık taşır, derlenmiş blokları yeniden izletir.
+    # I2V LoRA fuse: T2V ile aynı desen — yerlestir sonrası, sage_ac/derle öncesi
+    state.USING_LORA = False
+    state.FUSED_LORA_PATH = None
+    state.FUSED_LORA_NORM = False
+    _i2v_lora = config.LORA_I2V if os.path.exists(config.LORA_I2V) else None
+    if _i2v_lora:
+        try:
+            _norm_once = _norm_ornegi(pipe)
+            pipe.load_lora_weights(_i2v_lora)
+            pipe.fuse_lora(lora_scale=1.0)
+            pipe.unload_lora_weights()
+            state.USING_LORA = True
+            state.FUSED_LORA_PATH = _i2v_lora
+            _norm_sonra = _norm_ornegi(pipe)
+            state.FUSED_LORA_NORM = bool(
+                _norm_once is not None and _norm_sonra is not None
+                and not torch.equal(_norm_once, _norm_sonra))
+            print(f"[server] I2V LightX2V LoRA fuse edildi: {_i2v_lora}")
+        except Exception as e:
+            print(f"[server] I2V LoRA yüklenemedi, standart devam: {e}")
+    else:
+        print("[server] I2V LoRA bulunamadı, standart modelle devam")
     _hizlandir_i2v.sage_ac(pipe)
     if _yerlesim_i2v == "gpu":
         _hizlandir_i2v.derle(pipe)

@@ -985,8 +985,8 @@ def _wan_cpu_offload_worker():
     I2V modunda atlanır: enable_model_cpu_offload() hook'ları .to() çağrısıyla bozulur.
     RAM, Wan + alt süreç payını (ALT_SUREC_RAM_PAYI) karşılamıyorsa CPU'ya taşımak sunucuyu
     OOM-kill ettirir: bu durumda PIPE tamamen boşaltılır, _wan_gpu_reload_worker diskten yükler."""
-    if state.PIPE_IS_I2V:
-        print("[vram] I2V modu: cpu offload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+    if _offload_hook_var(state.PIPE):
+        print("[vram] CPU offload hook'ları aktif: cpu offload atlandı")
         return
     gerek = _pipe_gpu_bayt(state.PIPE)
     bos = _kullanilabilir_ram()
@@ -1007,9 +1007,6 @@ def _wan_gpu_reload_worker():
     if state.PIPE is None:
         # _wan_cpu_offload_worker RAM yetmediği için PIPE'ı boşalttı: diskten (snapshot) yükle
         _wan_lipsync_reload_worker()
-        return
-    if state.PIPE_IS_I2V:
-        print("[vram] I2V modu: gpu reload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
         return
     if _offload_hook_var(state.PIPE):
         # hizlandir.calistir OOM sonrası enable_model_cpu_offload'a geçmiş olabilir: .to('cuda')

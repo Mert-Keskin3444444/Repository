@@ -146,6 +146,38 @@ def test_pipe_silinirken_dynamo_onbellegi_temizlenir(workers, monkeypatch):
     assert cagri == ["reset"]
 
 
+def test_i2v_hook_varsa_cpu_offload_atlanir(workers, monkeypatch):
+    """I2V: enable_model_cpu_offload hook'ları aktifken _wan_cpu_offload_worker .to('cpu') çağırmamalı."""
+    pipe = _Pipe()
+    # _hf_hook ekleyerek hook'ların aktif olduğunu simüle et
+    pipe.components["transformer"]._hf_hook = object()
+    monkeypatch.setattr(workers.state, "PIPE", pipe, raising=False)
+    monkeypatch.setattr(workers, "_kullanilabilir_ram", lambda: 300 * GB)
+    workers._wan_cpu_offload_worker()
+    assert pipe.to_cagrilari == [], "Hook'lar aktifken CPU'ya taşınmamalı"
+
+
+def test_i2v_hook_yoksa_cpu_offload_calisiyor(workers, monkeypatch):
+    """I2V ama hook'lar aktif değilse (A40, yerlestir='gpu') CPU offload çalışmalı."""
+    pipe = _Pipe()
+    # _hf_hook YOK — A40'ta yerlestir="gpu" senaryosu
+    monkeypatch.setattr(workers.state, "PIPE", pipe, raising=False)
+    monkeypatch.setattr(workers, "_pipe_gpu_bayt", lambda p: 28 * GB)
+    monkeypatch.setattr(workers, "_kullanilabilir_ram", lambda: 300 * GB)
+    workers._wan_cpu_offload_worker()
+    assert pipe.to_cagrilari == ["cpu"], "Hook'lar yokken CPU'ya taşınmalı"
+
+
+def test_i2v_hook_varsa_gpu_reload_atlanir(workers, monkeypatch):
+    """I2V: enable_model_cpu_offload hook'ları aktifken _wan_gpu_reload_worker .to('cuda') çağırmamalı."""
+    pipe = _Pipe()
+    pipe.components["transformer"]._hf_hook = object()
+    monkeypatch.setattr(workers.state, "PIPE", pipe, raising=False)
+    # GPU reload çağrısı .to() yapmaz; sadece geçmesini doğrula (istisna yok)
+    workers._wan_gpu_reload_worker()
+    assert pipe.to_cagrilari == [], "Hook'lar aktifken GPU'ya .to() çağrılmamalı"
+
+
 def test_derlenmis_modul_silinince_serbest_kalir(workers, monkeypatch):
     """Gerçek torch.compile ile: PIPE silindikten sonra derlenmiş bloğun ağırlığı yaşamamalı."""
     import gc
