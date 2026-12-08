@@ -113,9 +113,11 @@ def test_qc_istisnasi_uretimi_durdurmaz(sm, monkeypatch):
     monkeypatch.setattr(qc_kapisi, "run_vision_qc", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("bozuk")))
     monkeypatch.setenv("MERT_VISION_CLIP", "0")
     monkeypatch.setattr(sm.workers, "_VISION_SKORLAYICI", None)
-    v = sm.workers._vision_qc_worker("yok.mp4", "p")
-    assert v["pass"] and not v["reroll"] and v["skipped"]
-    assert not sm.workers.vision_reroll(v, 1)
+    v = sm.workers._vision_qc_worker("yok.mp4", "p")   # istisna fırlatmaz (üretim durmaz) ...
+    # ... ama Mert kararı (V3.1): QC hatası sessizce geçmez -> RED + reroll hakkı varsa yeniden üret
+    assert not v["pass"] and v["reroll"] and v["errors"][0].startswith("vision_qc_error: RuntimeError")
+    son = sm.workers.vision_max_deneme()
+    assert sm.workers.vision_reroll(v, 1) and not sm.workers.vision_reroll(v, son)   # deneme sınırı aşılmaz
 
 
 def test_kapatilabilir(sm, monkeypatch):

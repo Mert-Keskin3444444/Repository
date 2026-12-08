@@ -128,7 +128,7 @@ fi
 
 # Tum modulleri GitHub'dan cek (modüler split: app.py giriş noktası)
 echo "[sunucu] Modüller indiriliyor..."
-for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py server.py konu_genislet.py; do
+for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py konu_genislet.py; do
     echo "  -> $MODULE"
     curl -fsSL "$BASE_URL/$MODULE" -o "$DEST/$MODULE"
 done
@@ -192,6 +192,9 @@ export HF_HOME=/workspace/hf
 export PYTHONPATH="/root:/workspace/video:$PYTHONPATH"
 # GPU bellek parçalanmasını önler; OOM riskini düşürür
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# SageAttention2 varsayılan olarak açık (hiz_kurulum.sh önceden çalıştırılmışsa etkin olur;
+# kurulu değilse hizlandir.sage_ac() sessizce atlar). Pod'da kapatmak için: STUDYO_HIZ=eski
+export STUDYO_HIZ="${STUDYO_HIZ:-turbo}"
 
 # BUG-8 FIX: Paralel pod acilistaki /workspace/hf yarisini onle.
 # Modeller cachede varsa Python atlayacak (salt okunur, guvenli).

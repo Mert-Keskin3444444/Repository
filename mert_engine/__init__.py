@@ -1,38 +1,13 @@
-"""
-Mert Engine — unified AI video production platform.
+"""Mert Engine — canlı video sunucusunun (video/runpod/server_main.py) kullandığı ince kütüphane.
 
-Quick start:
-    from mert_engine import MertEngine, MertConfig
+Yalnızca iki modül taşır (tek kod tabanı planı, adım 3; Mert kararı 7 Ara: ince kütüphane):
+  * mert_engine.prompt.parser — tek-prompt ayrıştırma (sahneler, konuşma, SES/SFX, kaçınılacaklar)
+  * mert_engine.audio.sfx     — SFX kataloğu ve videoya karıştırma (sfx_miks.py kullanır)
 
-    cfg = MertConfig(prompt="A red fox in a snowy forest, cinematic")
-    engine = MertEngine(cfg)
-    result = engine.run()
-    print(result.video_path)
+Üretim, TTS, lipsync, renk, büyütme ve QC'nin tek uygulaması video/runpod altındadır.
 """
 
-from mert_engine.version import VERSION, ENGINE_NAME, BRAND
-
-# MertEngine/MertConfig tembel yüklenir: canlı sunucu yalnızca prompt.parser ve
-# audio.sfx'i kullanır, paket içe aktarımı engine/enricher/tts zincirini çekmemeli.
-_TEMBEL = {
-    "MertConfig": "mert_engine.core.config",
-    "MertEngine": "mert_engine.core.engine",
-}
+from mert_engine.version import BRAND, ENGINE_NAME, VERSION
 
 __version__ = VERSION
-__all__ = ["MertEngine", "MertConfig", "VERSION", "ENGINE_NAME", "BRAND"]
-
-
-def __getattr__(name):
-    """Alt modülü yalnızca ilgili ad ilk kez istendiğinde yükler (PEP 562)."""
-    modul = _TEMBEL.get(name)
-    if modul is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    import importlib
-    deger = getattr(importlib.import_module(modul), name)
-    globals()[name] = deger
-    return deger
-
-
-def __dir__():
-    return sorted(set(globals()) | set(_TEMBEL))
+__all__ = ["VERSION", "ENGINE_NAME", "BRAND"]

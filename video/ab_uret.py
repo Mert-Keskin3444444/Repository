@@ -123,7 +123,7 @@ def main():
         urllib.request.urlopen(f"{SERVER}/estimate?duration=1", timeout=10)
     except Exception as e:
         print(f"[HATA] Sunucu erişilemiyor ({SERVER}): {e}")
-        print("Server.py çalışıyor mu? 'ps aux | grep server.py' ile kontrol edin.")
+        print("Sunucu çalışıyor mu? 'ps aux | grep server_main.py' ile kontrol edin.")
         return
 
     with open(LISTE, encoding="utf-8") as f:

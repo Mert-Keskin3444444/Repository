@@ -54,6 +54,55 @@ Web arayüzünde (`arayuz`) de "Ses" listesinden kayıtlı sesinizi seçebilirsi
 "iki bin yirmi altıda üç video, yüzde yirmi indirim, üç virgül beş kat, on dört otuz" diye okunur.
 Kısaltmaları (TL, AB, vb.) okunduğu gibi yazmak en garantisidir: "TL" yerine "lira".
 
+## 3) API üzerinden ses klonlama
+
+Sunucu çalışırken (port 7860) HTTP ile de kullanabilirsiniz:
+
+```bash
+# Kayıtlı sesleri listele
+curl http://localhost:7860/tts/voices
+
+# Ses profili yükle (telefon kaydı da olur)
+curl -X POST http://localhost:7860/tts/voices/mert \
+  -F "file=@kaydim.m4a"
+
+# Sesinizle seslendirme
+curl -X POST http://localhost:7860/tts \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Merhaba, bu bir deneme.", "voice": "mert", "motor": "voxcpm2"}' \
+  -o ses.wav
+```
+
+Desteklenen `motor` değerleri: `oto` (varsayılan), `voxcpm2`, `trendyol`, `chatterbox`.
+`stil` parametresiyle konuşma tonu değiştirilebilir: `"sakin belgesel anlatıcısı"`, `"neşeli ve enerjik"` vb.
+
+---
+
+## 4) Profesyonel klon: LoRA ince ayarı (ElevenLabs'e en yakın sonuç)
+
+Anında klon iyi çalışır (~0.88 benzerlik). 5-10 dakikalık ses verisinden LoRA ince ayarı benzerliği
+belirgin artırır (~2 dk eğitim A40'ta).
+
+```bash
+# Adım 1: kayıtlarınızı hazırlayın (klasördeki tüm wav/mp3/m4a işlenir)
+python ses_lora.py --hazirla --ses-klasoru /yol/kayitlarim/ --isim mert
+
+# Adım 2: LoRA eğitimi (~2 dk A40'ta, ~8 GB VRAM)
+python ses_lora.py --egit --veri /workspace/lora_veri/mert/ --isim mert --adim 300
+
+# Adım 3: LoRA ile seslendir
+python ses_lora.py --seslendir --lora /workspace/video/sesler/mert_lora.pt \
+  --text "Merhaba, bugün size yeni projemi anlatacağım." --out outputs/anlatim.wav
+
+# Tek adımda kurulum (hazırla + eğit + test):
+python ses_lora.py --kurulum --ses-klasoru /yol/kayitlarim/ --isim mert
+```
+
+**İdeal kayıt süresi:** 5-10 dakika toplam. 30 saniye de çalışır ama benzerlik daha düşük.
+**Kayıt kalitesi:** sessiz oda, 15-20 cm mesafe, arka plan gürültüsü kapalı.
+
+---
+
 ## Kurulum
 `guncelle` komutu eksikse kendisi kurar. Elle kurmak için: `bash /workspace/video/ses_kurulum.sh`
 (~10 GB indirme, 5-10 dk; `/workspace/envs/voxcpm` ortamı, modeller `/workspace/hf` içinde). A40'ta ~8 GB GPU belleği kullanır,

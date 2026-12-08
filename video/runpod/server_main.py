@@ -14,6 +14,7 @@ import gc
 import math
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -272,6 +273,13 @@ async def _run_tts_lipsync_pipeline(
     return path, lipsync_warning
 
 
+def _ses_bekleniyor(req) -> bool:
+    """Videoda ses akışı olmalı mı? SFX ya da konuşma (TTS/lipsync) istenmişse evet: ses adımı sessizce
+    düşerse QC P0 AUDIO_STREAM_ZERO ile reddeder (eskiden yalnız sfx_events bakılıyordu; konuşma ve
+    senkron /generate yolu kapsam dışıydı)."""
+    return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip())
+
+
 async def _apply_qc(path: str, duration_secs: float, resolution: str,
                     audio_bekleniyor: bool = False) -> dict:
     if not _QC_OK:
@@ -279,9 +287,13 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str,
     try:
         req_dur = duration_secs if duration_secs > 0 else None
         qc = await workers._in_thread(_run_qc, path, req_dur, resolution,
-                                      audio_bekleniyor=audio_bekleniyor)
+                                      audio_bekleniyor=audio_bekleniyor,
+                                      target_fps=workers.uretim_fps(resolution))
         summary = {
             "pass":         qc["pass"],
+            "karar":        qc.get("karar"),
+            "p0":           qc.get("p0", []),
+            "p1":           qc.get("p1", []),
             "errors":       qc.get("errors", []),
             "elapsed_secs": qc.get("elapsed_secs"),
         }
@@ -471,13 +483,23 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
 
         job["stage"]    = "video uretiliyor"
         job["progress"] = 10
-        path, _ = await _uret_birlestir_vision(
+        job["_retry_count"] = 0
+        _t0_diffusion = time.time()
+        # load_sn: işin başından üretime kadar hazırlık (prompt + TTS ön sesi); model yüklemesi sunucu
+        # açılışındadır, işe dahil değil. Eskiden _t_load hiç yazılmıyordu (timing.load_sn hep None).
+        job["_t_load"] = round(_t0_diffusion - t0, 1)
+        path, _vision = await _uret_birlestir_vision(
             final_prompt, negative, width, height, clip_frames, n_clips,
             req.steps, req.guidance, req.seed, ts, uid, job, req, path, actual_dur, f"job:{jid[:8]}",
         )
+        job["_t_diffusion"] = round(time.time() - _t0_diffusion, 1)
+        # re-roll sayısı: _uret_birlestir_vision job["vision_qc"]["deneme"]'ye son denemeyi yazar
+        # (eskiden hiç yazılmayan job["_deneme"] okunuyordu: retry_sayisi hep 0'dı)
+        job["_retry_count"] = max(0, int((job.get("vision_qc") or {}).get("deneme") or 1) - 1)
         if req.resolution in workers.BUYUTME_HEDEFI:
             job["stage"]    = f"{req.resolution} buyutuluyor"
             job["progress"] = 76
+            _t0_upscale = time.time()
             async with state._GPU_LOCK:
                 # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
                 pipe_was_loaded = state.PIPE is not None
@@ -488,9 +510,13 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_gpu_reload_worker)
+            job["_t_upscale"] = round(time.time() - _t0_upscale, 1)
+        else:
+            job["_t_upscale"] = None
 
         # --- Lipsync + ses gömme ---
         lipsync_warning = None
+        _t0_ses_mux = time.time()
         if req.speech:
             path, lipsync_warning = await _run_tts_lipsync_pipeline(
                 req.speech, req.voice, req.lang, req.emotion,
@@ -511,11 +537,12 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events)
             if _sfx_uyari:
                 job["warning"] = "; ".join(filter(None, [job.get("warning"), _sfx_uyari]))
+        job["_t_ses_mux"] = round(time.time() - _t0_ses_mux, 1)
 
         # --- QC kapısı ---
         t_qc = time.time()
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
-                                    audio_bekleniyor=bool(req.sfx_events))
+                                    audio_bekleniyor=_ses_bekleniyor(req))
         t_qc_sure = round(time.time() - t_qc, 1)
         if qc_result:
             job["qc"] = qc_result
@@ -533,12 +560,20 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         job["result"]   = os.path.basename(path)
         # ERR-FOX-05: 6-kalem süre dökümü (profiling)
         job["timing"] = {
+            "load_sn":        job.get("_t_load"),
             "diffusion_sn":   job.get("_t_diffusion"),
             "upscale_sn":     job.get("_t_upscale"),
             "ses_mux_sn":     job.get("_t_ses_mux"),
             "qc_sn":          t_qc_sure,
+            "retry_sayisi":   job.get("_retry_count", 0),
             "toplam_sn":      elapsed,
         }
+        print(
+            f"[job:{jid[:8]}] TIMING"
+            f" load={job.get('_t_load')} | diff={job.get('_t_diffusion')}"
+            f" | upscale={job.get('_t_upscale')} | sfx_mux={job.get('_t_ses_mux')}"
+            f" | qc={t_qc_sure} | retry={job.get('_retry_count', 0)} | toplam={elapsed}"
+        )
 
     except Exception as e:
         job["status"]  = "error"
@@ -849,7 +884,15 @@ async def _sfx_uygula(path, olaylar):
     """Prompttaki SES tarifine göre efektleri üretip videoya karıştırır. (yeni yol, uyarı) döner."""
     out = path.replace(".mp4", "_sfx.mp4")
     async with state._GPU_LOCK:
-        r = await workers._in_thread(workers._sfx_worker, path, olaylar, out)
+        # Wan14B GPU'dan boşalt (~39GB VRAM serbest kalır) → SFX modeli (MMAudio/AudioLDM2) yükleyebilsin
+        pipe_yukluydu = state.PIPE is not None
+        if pipe_yukluydu:
+            await workers._in_thread(workers._wan_cpu_offload_worker)
+        try:
+            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out)
+        finally:
+            if pipe_yukluydu:
+                await workers._in_thread(workers._wan_gpu_reload_worker)
     if r is not None and r.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 0:
         try:
             os.remove(path)
@@ -1092,7 +1135,8 @@ async def generate(req: GenerateRequest):
             path, sfx_uyari = await _sfx_uygula(path, req.sfx_events)
 
         # --- QC kapısı ---
-        qc_result = await _apply_qc(path, actual_dur, req.resolution)
+        qc_result = await _apply_qc(path, actual_dur, req.resolution,
+                                    audio_bekleniyor=_ses_bekleniyor(req))
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")
@@ -1114,7 +1158,13 @@ async def generate(req: GenerateRequest):
         if qc_result:
             resp_headers["X-QC"] = "pass" if qc_result.get("pass") else "fail"
             if not qc_result.get("pass") and qc_result.get("errors"):
-                resp_headers["X-QC-Warning"] = "; ".join(qc_result["errors"])[:200]
+                # Latin-1 dışı karakter (ı, ç ...) başlıkta 500'e yol açar (BUG-4 ile aynı sınıf)
+                resp_headers["X-QC-Warning"] = urllib.parse.quote("; ".join(qc_result["errors"])[:200])
+            if qc_result.get("karar"):
+                resp_headers["X-QC-Karar"] = qc_result["karar"]
+                veto = qc_result.get("p0", []) + qc_result.get("p1", [])
+                if veto:
+                    resp_headers["X-QC-Veto"] = ",".join(veto)
 
         return FileResponse(
             path,
@@ -1301,14 +1351,37 @@ async def get_audio(filename: str):
 
 class TTSRequest(BaseModel):
     text:         str
-    lang:         str   = "tr"
-    exaggeration: float = 0.5
-    cfg:          float = 0.5
+    lang:         str            = "tr"
+    voice:        Optional[str]  = None   # kayıtlı ses profili adı (örn. "mert"); yoksa hazır ses
+    motor:        str            = "oto"  # oto|voxcpm2|trendyol|chatterbox
+    stil:         Optional[str]  = None   # konuşma tarzı (voxcpm2): "sakin belgesel" vs.
+    exaggeration: float          = 0.5    # Chatterbox duygu yoğunluğu
+    cfg:          float          = 0.5    # Chatterbox/VoxCPM kılavuz ağırlığı
 
 
 class TTSResponse(BaseModel):
     path:    str
     elapsed: float
+    voice:   Optional[str] = None
+    motor:   Optional[str] = None
+
+
+def _resolve_voice_ref(voice: Optional[str]) -> Optional[str]:
+    """Ses adından mutlak .wav yolunu döndürür; bulunamazsa None."""
+    if not voice:
+        return None
+    # config.VOICE_REFS sabitlerini kontrol et
+    ref = config.VOICE_REFS.get(voice.lower().strip())
+    if ref and os.path.exists(ref):
+        return ref
+    # Sesler klasöründe ara: mert -> sesler/mert.wav
+    candidate = os.path.join(config.SES_KLASORU, voice + ".wav")
+    if os.path.exists(candidate):
+        return candidate
+    # Tam yol olarak verilmiş olabilir
+    if os.path.isabs(voice) and os.path.exists(voice):
+        return voice
+    return None
 
 
 @app.post("/tts", response_model=TTSResponse)
@@ -1323,19 +1396,24 @@ async def tts(req: TTSRequest):
     if req.cfg < 0 or req.cfg > 2:
         raise HTTPException(400, "cfg 0-2 arasinda olmali")
 
+    ref_path = _resolve_voice_ref(req.voice)
+    if req.voice and not ref_path:
+        raise HTTPException(404, f"'{req.voice}' adli ses profili bulunamadi. /tts/voices ile mevcut profilleri listeleyin.")
+
     os.makedirs(config.OUTPUT_DIR, exist_ok=True)
     uid        = uuid.uuid4().hex[:8]
     out_path   = os.path.join(config.OUTPUT_DIR, f"tts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.wav")
     tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
     tts_py     = config.TTS_PYTHON if os.path.exists(config.TTS_PYTHON) else sys.executable
     t0 = time.time()
-    print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}")
+    print(f"[tts] metin: {text_stripped[:60]}  lang={req.lang}  voice={req.voice or '(varsayilan)'}  motor={req.motor}")
 
-    # Chatterbox subprocess device="cuda" ile GPU kullanir; kilit olmadan video uretimi ile VRAM OOM riski var
+    # GPU kilidi: VoxCPM2 ~8 GB VRAM kullanır; Chatterbox da GPU ister
     async with state._GPU_LOCK:
         result = await workers._in_thread(
             workers._tts_worker, text_stripped, out_path, req.lang,
-            req.exaggeration, req.cfg, tts_script, tts_py, None,
+            req.exaggeration, req.cfg, tts_script, tts_py, ref_path, req.stil,
+            req.motor,
         )
 
     if result.returncode != 0:
@@ -1343,8 +1421,82 @@ async def tts(req: TTSRequest):
         raise HTTPException(500, f"TTS hatasi: {result.stderr[-300:]}")
 
     elapsed = time.time() - t0
-    print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)")
-    return TTSResponse(path=out_path, elapsed=elapsed)
+    print(f"[tts] Bitti: {out_path}  ({elapsed:.0f} s)  voice={req.voice or '(varsayilan)'}")
+    return TTSResponse(path=out_path, elapsed=elapsed, voice=req.voice, motor=req.motor)
+
+
+@app.get("/tts/voices")
+async def list_voices():
+    """Kayıtlı ses profillerini listeler. Yeni profil eklemek için POST /tts/voices/{name}."""
+    voices = {}
+    # config.VOICE_REFS içindeki sabit profiller
+    for name, path in config.VOICE_REFS.items():
+        if os.path.exists(path):
+            voices[name] = {"path": path, "type": "sabit", "size_kb": round(os.path.getsize(path) / 1024)}
+    # sesler/ klasöründeki dinamik profiller
+    if os.path.isdir(config.SES_KLASORU):
+        for fname in sorted(os.listdir(config.SES_KLASORU)):
+            if fname.endswith(".wav"):
+                name = fname[:-4]
+                if name not in voices:
+                    fpath = os.path.join(config.SES_KLASORU, fname)
+                    voices[name] = {"path": fpath, "type": "kullanici", "size_kb": round(os.path.getsize(fpath) / 1024)}
+    return {"voices": voices, "dir": config.SES_KLASORU,
+            "kullanim": "POST /tts ile {\"text\": \"...\", \"voice\": \"<ad>\"} gönderin"}
+
+
+@app.post("/tts/voices/{name}")
+async def upload_voice(name: str, file: UploadFile = File(...)):
+    """Ses profili yükler ve kaydeder. Dosya: wav/mp3/m4a/ogg, 5-30 sn, sessiz ortam.
+
+    Yükleme sonrası /tts endpoint'inde voice="{name}" ile kullanılabilir.
+    tts.py --ref ile yapılan referans hazırlama ve kalite uyarıları CLI'da aynı şekilde çalışır.
+    """
+    import re as _re
+    if not _re.match(r"^[a-zA-Z0-9_-]{1,32}$", name):
+        raise HTTPException(400, "Ses adı: 1-32 harf/rakam/_/- içerebilir")
+    allowed = {".wav", ".mp3", ".m4a", ".ogg", ".flac"}
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in allowed:
+        raise HTTPException(400, f"Desteklenen formatlar: {', '.join(allowed)}")
+
+    content = await file.read()
+    if len(content) > 50 * 1024 * 1024:
+        raise HTTPException(400, "Dosya 50 MB'ı geçemez")
+
+    os.makedirs(config.SES_KLASORU, exist_ok=True)
+    # Geçici dosyaya yaz, sonra tts.py --ref ile işle (gürültü kırpma, normalleştirme)
+    tmp_in  = os.path.join(config.SES_KLASORU, f"_upload_{uuid.uuid4().hex[:8]}{ext}")
+    out_wav = os.path.join(config.SES_KLASORU, f"{name}.wav")
+    try:
+        with open(tmp_in, "wb") as f:
+            f.write(content)
+        tts_script = os.path.join(config.RUNPOD_DIR, "tts.py")
+        tts_py     = config.VOXCPM_PYTHON if os.path.exists(config.VOXCPM_PYTHON) else (
+                     config.TTS_PYTHON   if os.path.exists(config.TTS_PYTHON)   else sys.executable)
+        # --ref --kaydet: referansı hazırlar (kırpar, normalize eder), adıyla kaydeder
+        r = await workers._in_thread(
+            subprocess.run,
+            [tts_py, tts_script, "--ref", tmp_in, "--kaydet", name, "--out", "/dev/null"],
+            capture_output=True, text=True,
+        )
+        if r.returncode != 0 or not os.path.exists(out_wav):
+            # Yedek: ham dosyayı ffmpeg ile wav'a çevir
+            r2 = await workers._in_thread(
+                subprocess.run,
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", tmp_in, "-ac", "1", "-ar", "16000", out_wav],
+                capture_output=True,
+            )
+            if r2.returncode != 0 or not os.path.exists(out_wav):
+                raise HTTPException(500, f"Ses dosyası işlenemedi: {r.stderr[-300:]}")
+    finally:
+        if os.path.exists(tmp_in):
+            os.remove(tmp_in)
+
+    size_kb = round(os.path.getsize(out_wav) / 1024)
+    print(f"[tts/voices] '{name}' profili kaydedildi: {out_wav} ({size_kb} KB)")
+    return {"name": name, "path": out_wav, "size_kb": size_kb,
+            "kullanim": f'POST /tts ile {{"text": "...", "voice": "{name}"}} gönderin'}
 
 
 class LipsyncResponse(BaseModel):

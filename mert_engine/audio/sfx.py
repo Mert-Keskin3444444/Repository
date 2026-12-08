@@ -92,6 +92,9 @@ SFX_CATALOG: dict[str, Tuple[str, str]] = {
     "punch_hit":         ("punch impact hit sound",              "punch hit"),
     "footsteps":         ("footsteps walking on floor",          "footsteps"),
     "footsteps_running": ("footsteps running fast",              "footsteps running"),
+    "clock_tick":        ("mechanical clock ticking steadily",   "clock ticking"),
+    "dance_steps":       ("rhythmic dance footsteps and shoe squeaks on a wooden studio floor", "dance footsteps"),
+    "trampoline_bounce": ("trampoline springs creaking with rhythmic bouncing thuds", "trampoline bounce"),
     # Cinematic / action
     "sword_clash":       ("sword clashing metal impact",         "sword clash"),
     "arrow_whoosh":      ("arrow whooshing through air",         "arrow whoosh"),

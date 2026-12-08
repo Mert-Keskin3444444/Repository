@@ -36,6 +36,7 @@ class ParsedPrompt:
     # ses QC'si (qc_kapisi.check_audio_content yasak=) aynı listeyi kullanır (Anayasa md. 2).
     ses_yasak: List[str] = field(default_factory=list)
     sessiz: bool = False  # kullanıcı "sessiz/silent" dedi: hiç efekt/ortam sesi üretilmez
+    ses_bekleniyor: bool = False  # sfx_triggers boş değilken True; sessiz mux fallback yasağı
 
 
 # ─── Narration / speech markers ─────────────────────────────────────────────
@@ -63,6 +64,9 @@ SFX_KEYWORDS: dict[str, str] = {
     "köpek havlaması": "dog_bark",
     "köpek sesi": "dog_bark",
     "havlama": "dog_bark",
+    "havlıyor": "dog_bark",
+    "havlayan": "dog_bark",
+    "havladı": "dog_bark",
     "kedi": "cat_meow",
     "miyavlama": "cat_meow",
     "at": "horse_neigh",
@@ -117,6 +121,9 @@ SFX_KEYWORDS: dict[str, str] = {
     "sağanak": "heavy_rain",
     "fırtına": "storm",
     "gök gürültüsü": "thunder",
+    "gürlüyor": "thunder",
+    "gürledi": "thunder",
+    "gürleyen": "thunder",
     "şimşek": "thunder",
     "rüzgar": "wind",
     "esen rüzgar": "wind_light",
@@ -124,9 +131,12 @@ SFX_KEYWORDS: dict[str, str] = {
     "deniz": "ocean_waves",
     "dalgalar": "ocean_waves",
     "nehir": "river_stream",
+    "dere": "river_stream",
     "şelale": "waterfall",
     "ateş": "fire_crackling",
     "yangın": "fire_crackling",
+    "şömine": "fire_crackling",
+    "kamp ateşi": "fire_crackling",
     "yaprak": "leaves_rustle",
     "orman": "forest_ambience",
     "kar": "snow_wind",
@@ -165,18 +175,40 @@ SFX_KEYWORDS: dict[str, str] = {
     "telefon": "phone_ring",
     "klavye": "keyboard_typing",
     "kahkaha": "laughter",
+    "gülüyor": "laughter",
+    "gülen": "laughter",
+    "güldü": "laughter",
+    "gülüşme": "laughter",
     "ağlama": "crying",
+    "ağlıyor": "crying",
+    "ağlayan": "crying",
+    "ağladı": "crying",
+    "hıçkır": "crying",
     "çocuk sesi": "children_playing",
+    "çocuklar oynuyor": "children_playing",
+    "oynayan çocuklar": "children_playing",
+    "tik tak": "clock_tick",
     "para": "coins_jingle",
     "cam": "glass_break",
     "patlatma": "explosion",
     "patlama": "explosion",
+    "patlıyor": "explosion",
+    "patladı": "explosion",
+    "bomba": "explosion",
     "silah": "gunshot",
     "silahlı çatışma": "gunshots_multiple",
     "bıçak": "knife_slice",
     "yumruk": "punch_hit",
     "adım": "footsteps",
+    "adımlar": "footsteps",
+    "adımla": "footsteps",
     "koşma": "footsteps_running",
+    # İnsan hareketi (Mert, 7 Ara: kapalı mekânda yalnız hareket sesi, ortam sesi yok)
+    "dans": "dance_steps",
+    "dansçı": "dance_steps",
+    "trambolin": "trampoline_bounce",
+    "bale": "dance_steps",
+    "balerin": "dance_steps",
     # Urban / environment — English
     "traffic": "city_traffic",
     "car": "car_engine",
@@ -195,6 +227,14 @@ SFX_KEYWORDS: dict[str, str] = {
     "phone": "phone_ring",
     "keyboard": "keyboard_typing",
     "laughter": "laughter",
+    "laughing": "laughter",
+    "laughs": "laughter",
+    "fireplace": "fire_crackling",
+    "campfire": "fire_crackling",
+    "honking": "car_horn",
+    "shatter": "glass_break",
+    "clock ticking": "clock_tick",
+    "ticking clock": "clock_tick",
     "crying": "crying",
     "children": "children_playing",
     "coins": "coins_jingle",
@@ -203,6 +243,13 @@ SFX_KEYWORDS: dict[str, str] = {
     "gunshot": "gunshot",
     "footsteps": "footsteps",
     "running": "footsteps_running",
+    "dance": "dance_steps",
+    "dancing": "dance_steps",
+    "dancer": "dance_steps",
+    "breakdance": "dance_steps",
+    "ballet": "dance_steps",
+    "ballerina": "dance_steps",
+    "trampoline": "trampoline_bounce",
     # Action / cinematic
     "kılıç": "sword_clash",
     "ok": "arrow_whoosh",
@@ -233,15 +280,15 @@ SFX_KEYWORDS: dict[str, str] = {
 # Yalnızca Türkçe olan anahtarlar: İngilizce metinde aranmaz (dil-duyarlı eşleme).
 # "at eye level" -> at (horse), "ok" -> ok (arrow) gibi edat/ünlem çakışmalarını önler.
 _TURKCE_ANAHTARLAR = frozenset({
-    "adım", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
-    "at kişnemesi", "ateş", "ağlama", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
-    "cam", "cırcır böceği", "dalgalar", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
-    "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "helikopter", "horoz",
+    "adım", "adımlar", "adımla", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
+    "at kişnemesi", "ateş", "ağlama", "bomba", "dere", "gülüyor", "gülen", "güldü", "gülüşme", "gürlüyor", "gürledi", "gürleyen", "kamp ateşi", "patlıyor", "patladı", "şömine", "tik tak", "çocuklar oynuyor", "oynayan çocuklar", "ağlıyor", "ağlayan", "ağladı", "hıçkır", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
+    "bale", "balerin", "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
+    "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "havlıyor", "havlayan", "havladı", "helikopter", "horoz",
     "hüzünlü", "inek", "kahkaha", "kalabalık", "kapı", "kapı zili", "kar", "kartal", "kedi",
     "klavye", "korna", "koşma", "kurbağa", "kurt", "kurt uluması", "kuş", "kuş sesi", "köpek",
     "köpek havlaması", "köpek sesi", "kılıç", "lazer", "macera", "metro", "miyavlama", "nehir",
     "neşeli", "ok", "orman", "para", "patlama", "patlatma", "rüzgar", "sağanak", "silah",
-    "silahlı çatışma", "siren", "tavuk", "telefon", "trafik", "tren", "uzay", "uçak", "volkan",
+    "silahlı çatışma", "siren", "tavuk", "telefon", "trafik", "trambolin", "tren", "uzay", "uçak", "volkan",
     "yangın", "yaprak", "yağmur", "yumruk", "yunus", "çocuk sesi", "şelale", "şimşek",
 })
 
@@ -496,11 +543,34 @@ def _konusma_ayikla(text: str):
 # anahtarlar aranmaya devam eder (kullanıcılar "robot", "laser" gibi sözcükleri karıştırır).
 _EN_IPUCU = re.compile(r'(?<!\w)(?:the|and|with|of|is|are|in|on|from|into|while)(?!\w)', re.I)
 _TR_HARF = re.compile(r'[çğıöşüÇĞİÖŞÜ]')
+# ASCII Türkçe tespiti: Türkçe işlev sözcükleri ve güçlü Türkçe ekler (P0, 7 Ara)
+_TR_ISLEV_PARSER = frozenset({
+    "ve", "bir", "ile", "gibi", "cok", "bu", "su", "icin", "icinde", "uzerinde", "altinda",
+    "yaninda", "onunde", "arkasinda", "dogru", "sonra", "once", "kadar", "hem", "ya", "veya",
+    "ama", "fakat", "cunku", "olan", "olarak", "eden", "yapan", "giden", "gelen",
+})
+_TR_GUCLU_EK_PARSER = re.compile(
+    r"(?:[iu]yor(?:lar|du|dum|sun|uz|um)?|yor(?:lar|du)?|[ae]rken|[iu]yordu|m[ae]y[ae]|"
+    r"l[ae]r[iu](?:n|nda|nde)?|s[iu]nd[ae]|[iu]nd[ae]|[iu]nd[ae]n|y[ae]r[ae]k|[ae]r[ae]k|m[iu]s)$"
+)
+
+
+def _ascii_turkce_mi_parser(metin: str) -> bool:
+    """ASCII Türkçe tespiti: Türkçe harf yok ama Türkçe sözcük/ek içeriyor."""
+    if _TR_HARF.search(metin):
+        return False
+    kelimeler = [w for w in re.findall(r"[a-z]+", metin.lower()) if len(w) >= 2]
+    if not kelimeler:
+        return False
+    tr = sum(1 for w in kelimeler if w in _TR_ISLEV_PARSER or (len(w) >= 5 and _TR_GUCLU_EK_PARSER.search(w)))
+    return tr >= 2 or (len(kelimeler) <= 3 and tr >= 1 and tr * 2 >= len(kelimeler))
 
 
 def _ingilizce_mi(metin: str) -> bool:
-    """Kaba dil ipucu: en az iki İngilizce işlev sözcüğü var ve Türkçe harf yok."""
-    return not _TR_HARF.search(metin) and len(_EN_IPUCU.findall(metin)) >= 2
+    """Dil tespiti: Türkçe harf varsa, ya da ASCII Türkçe ise False; en az iki İngilizce işlev sözcüğü varsa True."""
+    if _TR_HARF.search(metin) or _ascii_turkce_mi_parser(metin):
+        return False
+    return len(_EN_IPUCU.findall(metin)) >= 2
 
 
 # Türkçe kısa anahtar olup yaygın bir İngilizce kelimeyle aynı yazılanlar: yalnızca Türkçe cümlede
@@ -514,11 +584,58 @@ _IFADE_HARIC = re.compile(r'(?<!\w)(?:magic hour|golden hour|blue hour|negative 
                           r'colour space|digital space|open space|empty space|screen space|'
                           r'living space|work ?space|office space|dramatic (?:light\w*|shadow\w*|'
                           r'contrast|sky|clouds?|angle|composition|framing|pose)|dramatik (?:ışık\w*|'
-                          r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*))', re.I)
+                          r'gölge\w*|kontrast\w*|gökyüzü\w*|açı\w*)|'
+                          # müzik türü olarak 'dance' hareket sesi değildir (müzik sözcüğü kalır)
+                          r'dans\w*(?=\s+müzi)|danc\w*(?=\s+(?:music|track|beat|song|tune|pop))|'
+                          # 'ağlamaklı' sıfattır (hüzünlü); 'ağlıyor gibi' benzetmesi ses istemez
+                          r'ağlamaklı\w*|\w+(?:[ıiuü]?yor|[ay][ae]n|[ae]n)\s+gibi(?!\w)|'
+                          # ad benzetmesi ses kaynağı değil: "Köpek kurt gibi uluyor" (kurt yok)
+                          r'\w+\s+gibi(?=\s+\w)|(?<=\w\s)like\s+an?\s+\w+|'
+                          r'gül[ae][nr] yüz\w*)', re.I)   # "gülen yüzlü" gülümsemedir, kahkaha değil
 _RUZGAR_ULUMA = re.compile(r'(?<!\w)(wind\w*)\s+howl\w*|(?<!\w)howl\w*\s+(?=wind)')
 # Müzik ruh hâli anahtarları (dramatik, neşeli ...) yalnızca müzik açıkça istenmişse
 _MUZIK_ISTEK = re.compile(r'(?<!\w)(?:müzi\w*|music\w*|soundtrack|score|melodi\w*|melody|şarkı\w*|song)',
                           re.I)
+
+
+# Türkçe olumsuz fiil çekimi (-mıyor/-miyor/-muyor/-müyor, -maz/-mez, -madı/-medi, değil). Yalnız SFX
+# eşlemesinde kullanılır: görsel prompttaki olumsuzluk kapsamı (_OLUMSUZ) değişmez.
+_FIIL_OLUMSUZ = re.compile(r'(?<!\w)(?:\w{2,}m[ıiuü]yor\w*|\w{2,}m[ae]d[ıi](?:lar|ler)?|'
+                           r'\w{2,}m[ae]m[ıi]ş\w*|değil\w*|'
+                           # olumsuz sıfat-fiil: "dans etmeyen", "zıplamayan", "havlamadığı"
+                           r'\w{2,}m[ae]y[ae]n(?:lar|ler)?\w*|\w{2,}m[ae]d[ıi]ğ\w*)(?!\w)', re.I)
+# -maz/-mez bilerek yok: "Yılmaz", "Sönmez", "bitmez tükenmez" ad/sıfat olarak çok yaygın
+# Durmayı olumsuzlamak sesi sürdürür: "yağmur dinmedi", "köpek susmuyor", "alkış kesilmiyor"
+_DURMA_KOKU = re.compile(r'(?:din|dur|kesil|bit|sus|azal|yatış|sön|dindi|hafifle)', re.I)
+
+
+def _fiil_olumsuz_mu(parca: str) -> bool:
+    return any(not _DURMA_KOKU.match(m.group(0)) for m in _FIIL_OLUMSUZ.finditer(parca))
+
+
+# Sıfat-fiil ("dans eden", "zıplayan", "koşan"): öncesi öznenin niteliğidir, yüklemin olumsuzluğu onu kapsamaz
+_SIFAT_FIIL = re.compile(r'(?<!\w)(?!(?:neden|beden|zaman|insan|orman|meydan|bazen|aslan|yılan|tavan|liman)(?!\w))'
+                         r'\w{2,}(?:[ae]n|y[ae]n)(?!\w)', re.I)
+
+
+def _olumsuz_fiil_kapsami_disi(parca: str) -> str:
+    """Olumsuz fiilin kapsamı dışında kalan kısım: kapsam, son sıfat-fiilden sonra başlayıp olumsuz
+    fiilde biter. "Dans eden kadın hiç gülmüyor" -> "Dans eden"; "Köpek havlamıyor" -> ""."""
+    kalan, bas = [], 0
+    for m in _FIIL_OLUMSUZ.finditer(parca):
+        if _DURMA_KOKU.match(m.group(0)):
+            continue
+        onek = parca[bas:m.start()]
+        sf = list(_SIFAT_FIIL.finditer(onek))
+        if sf:
+            kalan.append(onek[:sf[-1].end()])
+        bas = m.end()
+        if re.search(r'(?:y[ae]n(?:lar|ler)?|ğ\w*)$', m.group(0), re.I):
+            # olumsuz sıfat-fiil nitelediği adı da kapsar: "havlamayan köpek"
+            sonraki = re.match(r'\W*\w+', parca[bas:])
+            bas += sonraki.end() if sonraki else 0
+    kalan.append(parca[bas:])
+    return " ".join(k for k in kalan if k.strip())
 
 
 def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
@@ -532,6 +649,12 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
             cumle = _olumlu_kisim(cumle)
             if not cumle:
                 continue
+        if olumsuzlari_atla and _fiil_olumsuz_mu(cumle):
+            # "Köpek havlamıyor, sadece yatıyor": olumsuz fiilli yan cümle ses istemez
+            cumle = ", ".join(_olumsuz_fiil_kapsami_disi(p) for p in _YAN_AYRAC.split(cumle) if p and p.strip())
+            cumle = re.sub(r'(?:,\s*)+', ', ', cumle).strip(" ,")
+            if not cumle:
+                continue
         turkce = bool(_TURKCE_CUMLE.search(cumle))
         muzik = bool(_MUZIK_ISTEK.search(cumle))
         lower_text = _tr_kucuk(_IFADE_HARIC.sub(" ", cumle)).replace("â", "a").replace("î", "i").replace("û", "u")
@@ -543,8 +666,13 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
             canon = SFX_KEYWORDS[kw]
             if canon.startswith("music_") and not muzik:
                 continue
-            if canon not in found_sfx and desen.search(haric_temiz):
-                found_sfx.append(canon)
+            if desen.search(haric_temiz):
+                if canon not in found_sfx:
+                    found_sfx.append(canon)
+                if " " in kw:   # "kapı zili", "araba kornası": içindeki kısa anahtar ayrıca sayılmaz
+                    haric_temiz = desen.sub(" ", haric_temiz)
+    if "ambulance_siren" in found_sfx and "police_siren" in found_sfx:   # "ambulans sireni" tek sirendir
+        found_sfx.remove("police_siren")
     return found_sfx
 
 
@@ -588,8 +716,61 @@ def _sfx_bul(metin: str) -> List[str]:
 
 # ─── Ses yasakları (Mert, 6 Ara): görüntüye ait doğal ses açık; sahneyle alakasız ses ve
 # kullanıcının kapattığı ses üretilmez ────────────────────────────────────────────────────
-_SESSIZ = re.compile(r'(?<!\w)(?:sessiz|sessizce|silent|no sound|without sound|ses(?:siz)? olsun|'
-                     r'(?<!başka )ses olmasın|ses istemiyorum|hiç ses)(?!\w)', re.I)
+# ERR-FOX-01 düzeltmesi: tekil (?<!başka ) lookbehind silindi; bağlamsal _sessiz_mi() ile değiştirildi.
+# Mutlak sessizlik ifadeleri (istisna bağlamı gerekmez):
+_SESSIZ_MUTLAK = re.compile(
+    r'(?<!\w)(?:sessiz|sessizce|tamamen sessiz|silent|soundless|mute|no audio|no sound|without sound'
+    r'|ses(?:siz)? olsun)(?!\w)',
+    re.I,
+)
+# "ses olmasın / sesli olmasın / hiç ses olmasın / ses istemiyorum" için bağlamsal analiz:
+_SES_OLMASIN_RE = re.compile(
+    r'(?<!\w)(?:hiç ses olmasın|ses(?:li)? olmasın|ses istemiyorum|hiç ses(?!\w))',
+    re.I,
+)
+# İstisna kelime kümeleri (büyük/küçük harf bağımsız karşılaştırma için küçük harf):
+_SES_ISTISNA_KELIMELERI = frozenset({
+    "başka", "diğer", "ek", "fazladan", "harici", "yabancı", "ekstra", "ayrıca",
+    "other", "extra", "additional", "another", "foreign", "external",
+})
+_SES_HARIC_KELIMELER = frozenset({"dışında", "hariç", "except", "excluding", "besides"})
+_HAYVAN_SES_LISTESI = frozenset({
+    "kuş", "bird", "ateş", "fire", "yağmur", "rain", "müzik", "music",
+    "araba", "car", "insan", "human", "rüzgar", "su", "water",
+    "dere", "nehir", "deniz", "okyanus", "kar",
+})
+
+
+_CUMLE_SINIRI = re.compile(r'[.!?;:\n—–]')
+_KELIME = re.compile(r'\w+')
+
+
+def _sessiz_mi(metin: str) -> bool:
+    """Kullanıcı tam sessizlik mi istedi? (ERR-FOX-01 bağlamsal analiz)
+
+    "ses olmasın" yalnız AYNI cümlecik içinde ve hemen önündeki sözcüklerle istisnalaşır:
+    "başka/ek/diğer (bir) ses olmasın", "kuş ses olmasın", "X dışında/hariç ... ses olmasın".
+    Alt dize değil sözcük karşılaştırması: "erkek" içindeki "ek", "karanlık" içindeki "kar",
+    önceki cümledeki "kuş" istisna sayılmaz (eskiden "Bir erkek koşuyor, ses olmasın" sessiz değildi).
+    """
+    if _SESSIZ_MUTLAK.search(metin):
+        return True
+    tr = metin.lower()
+    for m in _SES_OLMASIN_RE.finditer(tr):
+        once = tr[:m.start()]
+        sinirlar = list(_CUMLE_SINIRI.finditer(once))
+        cumlecik = once[sinirlar[-1].end():] if sinirlar else once
+        kelimeler = _KELIME.findall(cumlecik)
+        # "başka bir ses", "kuş sesi"nden farklı olarak "kuş ses": son 2 sözcük ("bir" dolgu)
+        son = [k for k in kelimeler[-2:] if k not in ("bir", "a", "any", "hiçbir")]
+        if any(k in _SES_ISTISNA_KELIMELERI or k in _HAYVAN_SES_LISTESI for k in son[-1:]):
+            continue
+        if any(k in _SES_HARIC_KELIMELER for k in kelimeler):
+            continue
+        return True
+    return False
+
+
 _SIZ_EKI = re.compile(r'(?<!\w)(\w+?)(?:s[ıiuü]z)(?:l[ıiuü]k)?(?:\w{0,3})(?!\w)')
 _MUZIK = re.compile(r'(?<!\w)(?:müzik\w*|muzik\w*|music)(?!\w)', re.I)
 # Açık hava ambiyansı: kapalı mekânda, kullanıcı açıkça istemedikçe üretilmez.
@@ -634,7 +815,7 @@ def ses_yasaklari(metin: str, istenen: List[str], kacin: str = "") -> Tuple[List
         yasak.append("music")
     if kapali and not any(c in istenen for c in _ACIK_HAVA):
         yasak.append("outdoor ambience")
-    return yasak, bool(_SESSIZ.search(metin))
+    return yasak, _sessiz_mi(metin)
 
 
 def _aileden(canon: str, yasak_canon: List[str], muzik: bool) -> bool:
@@ -651,6 +832,7 @@ def _ses_kurallari(pp: "ParsedPrompt", metin: str) -> "ParsedPrompt":
     pp.ses_yasak, pp.sessiz = ses_yasaklari(metin, pp.sfx_triggers, pp.avoid_text)
     if pp.sessiz:
         pp.sfx_triggers, pp.sfx_events = [], []
+        pp.ses_bekleniyor = False
         return pp
     kullanici, muzik = _kullanici_yasaklari(metin, pp.avoid_text)
     # Yalnız AİLE düşer: "rüzgârsız" + "kar" -> snow_wind düşer; açıkça istenen sesin kendisi kalır.
@@ -661,10 +843,13 @@ def _ses_kurallari(pp: "ParsedPrompt", metin: str) -> "ParsedPrompt":
     if pp.ses_yasak:
         for o in pp.sfx_events:
             o["yasak"] = list(pp.ses_yasak[:12])
+    # Sessiz mux fallback yasağı: ses niyeti varsa ses_bekleniyor=True (Anayasa md. FOX-01)
+    pp.ses_bekleniyor = bool(pp.sfx_triggers or pp.sfx_events)
     return pp
 
 
-_AN_ISARET = re.compile(r'(?<!\w)(?:anında|anda|an\b|sırasında|ile birlikte|indiği|çaktığı|düştüğü|'
+# 'an' yalnız 'o/bu/şu an' olarak: tek başına İngilizce tanımlığıyla ('an energetic') çakışıyordu
+_AN_ISARET = re.compile(r'(?<!\w)(?:anında|anda|(?:o|bu|şu)\s+an\b|sırasında|ile birlikte|indiği|çaktığı|düştüğü|'
                         r'patladığı|vurduğu|tek bir|bir kez|at the moment|when|as soon as|single|once)', re.I)
 _HAFIF = re.compile(r'(?<!\w)(?:kısık|hafif|uzak\w*|alçak|yumuşak|soft|faint|distant|quiet|subtle|gentle)', re.I)
 # Tek seferlik sesin görselde hangi olayla eşleşeceği (sahne metninde aranır)

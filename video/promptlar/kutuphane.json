@@ -2251,17 +2251,27 @@
     "fizik_zeminler": [
       {
         "zemin_anahtar": [
-          "kar",
-          "snow",
+          "=kar",
+          "karda",
           "karlı",
-          "buz"
+          "karla",
+          "kardan",
+          "=karın",
+          "snow",
+          "=buz",
+          "buzda",
+          "buzlu",
+          "buz üstünde"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
           "atlayan",
+          "atlıyor",
           "zıplayan",
+          "zıplıyor",
           "yürüyen",
           "yürüyor"
         ],
@@ -2270,34 +2280,51 @@
       {
         "zemin_anahtar": [
           "çamur",
-          "mud",
-          "çamurlu"
+          "mud"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
           "atlayan",
-          "yürüyen"
+          "atlıyor",
+          "zıplayan",
+          "yürüyen",
+          "yürüyor"
         ],
         "fizik_ek": "mud splashes spray up from each step, droplets catching the light"
       },
       {
         "zemin_anahtar": [
-          "su",
+          "=su",
+          "suda",
+          "suya",
+          "sudan",
+          "suyun",
+          "suyu",
           "water",
           "nehir",
           "ırmak",
-          "göl",
+          "=göl",
+          "gölde",
+          "göle",
+          "gölün",
+          "gölden",
           "okyanus",
-          "deniz"
+          "deniz",
+          "dere",
+          "sığ"
         ],
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
           "koşarak",
+          "koştu",
           "atlayan",
-          "zıplayan"
+          "atlıyor",
+          "zıplayan",
+          "zıplıyor"
         ],
         "fizik_ek": "water splashes and spray arc outward from each footfall"
       },
@@ -2311,11 +2338,261 @@
         "hareket_anahtar": [
           "koşan",
           "koşuyor",
+          "koşarak",
+          "koştu",
           "atlayan",
-          "yakın"
+          "atlıyor",
+          "yakın",
+          "yanında"
         ],
         "fizik_ek": "embers and sparks drift upward, carried by the heat shimmer"
+      },
+      {
+        "zemin_anahtar": [
+          "duman",
+          "smoke"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "koştu",
+          "yakın",
+          "yanında",
+          "içinde",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "geçen",
+          "geçiyor"
+        ],
+        "fizik_ek": "smoke curls and drifts around the moving figure, tendrils catching the light"
+      },
+      {
+        "zemin_anahtar": [
+          "=sis",
+          "=siste",
+          "sisli",
+          "sisin",
+          "fog",
+          "mist",
+          "pus"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "koştu",
+          "içinde",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "geçen",
+          "geçiyor"
+        ],
+        "fizik_ek": "wisps of mist swirl and part around the moving figure"
+      },
+      {
+        "zemin_anahtar": [
+          "yaprak",
+          "leaf",
+          "leaves"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "koştu",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "zıplayan",
+          "dönüyor",
+          "dönen"
+        ],
+        "fizik_ek": "fallen leaves swirl up in the wake of movement"
+      },
+      {
+        "zemin_anahtar": [
+          "rüzgar",
+          "rüzgâr",
+          "wind"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "koştu",
+          "yürüyen",
+          "yürüyor",
+          "atlayan",
+          "zıplayan"
+        ],
+        "fizik_ek": "the wind visibly pushes against the moving subject"
+      },
+      {
+        "zemin_anahtar": [
+          "=kum",
+          "kumda",
+          "kumlu",
+          "kumsal",
+          "=kuma",
+          "kumun",
+          "kumdan",
+          "sand",
+          "=toz",
+          "tozlu",
+          "tozun",
+          "dust",
+          "çöl"
+        ],
+        "hareket_anahtar": [
+          "koşan",
+          "koşuyor",
+          "koşarak",
+          "koştu",
+          "atlayan",
+          "atlıyor",
+          "zıplayan",
+          "yürüyen",
+          "yürüyor"
+        ],
+        "fizik_ek": "dust and sand spray outward from each footfall, catching the light"
       }
     ]
+  },
+  "genre_profilleri": {
+    "sinematik": {
+      "anahtar": ["sinematik", "film", "sahne", "dramatik", "epik", "sinema"],
+      "cekim": "cinematic wide shot",
+      "kamera": "slow dolly push-in",
+      "kamera_i2v": "gentle parallax drift",
+      "isik": "dramatic golden-hour rim lighting, deep shadows, high contrast",
+      "lens": "anamorphic 35mm, lens flares, shallow depth of field",
+      "doku": "film grain, cinematic color grading",
+      "negatif": "gercekci",
+      "sfx_ipucu": "ambient score, subtle environmental audio"
+    },
+    "belgesel": {
+      "anahtar": ["belgesel", "gerçek", "doğal", "otantik", "röportaj", "haber"],
+      "cekim": "natural handheld medium shot",
+      "kamera": "subtle handheld sway, observational movement",
+      "kamera_i2v": "slow pan reveal",
+      "isik": "natural daylight, soft diffused shadows",
+      "lens": "50mm prime, natural perspective, minimal distortion",
+      "doku": "natural color palette, minimal post-processing",
+      "negatif": "gercekci",
+      "sfx_ipucu": "ambient environment sound, natural audio"
+    },
+    "korku": {
+      "anahtar": ["korku", "gerilim", "kabus", "karanlık", "korkunç", "dehşet", "ürpertici"],
+      "cekim": "low angle extreme close-up",
+      "kamera": "slow creep forward, unsettling tilt",
+      "kamera_i2v": "slow zoom toward subject",
+      "isik": "harsh shadows, single motivated light source, deep blacks",
+      "lens": "wide angle 24mm, slight distortion, vignette",
+      "doku": "desaturated, cold blue tones, film grain",
+      "negatif": "gercekci",
+      "sfx_ipucu": "eerie silence, distant unsettling sound"
+    },
+    "fantastik": {
+      "anahtar": ["fantastik", "büyü", "ejderha", "sihir", "efsane", "orta çağ", "cadı", "elf"],
+      "cekim": "heroic wide angle establishing shot",
+      "kamera": "sweeping arc reveal, overhead drift",
+      "kamera_i2v": "grand slow push-in",
+      "isik": "magical golden glows, volumetric light rays, ethereal atmosphere",
+      "lens": "ultra-wide 18mm, epic scale, dramatic perspective",
+      "doku": "painterly color grading, lush saturation",
+      "negatif": "gercekci",
+      "sfx_ipucu": "orchestral score, magical ambient tones"
+    },
+    "bilim_kurgu": {
+      "anahtar": ["bilim kurgu", "uzay", "robot", "gelecek", "siborg", "yapay zeka", "galaksi", "uzay gemisi"],
+      "cekim": "clean wide shot with architectural depth",
+      "kamera": "smooth tracking reveal, orbital drone",
+      "kamera_i2v": "slow parallax float",
+      "isik": "neon rim lighting, cool blue-white practical lights, holographic glows",
+      "lens": "32mm standard, clean and precise, minimal aberration",
+      "doku": "sleek metallic surfaces, cool color temperature",
+      "negatif": "gercekci",
+      "sfx_ipucu": "electronic hum, synthesized ambient audio"
+    },
+    "aksiyon": {
+      "anahtar": ["aksiyon", "dövüş", "kovalama", "patlama", "kavga", "yarış", "macera"],
+      "cekim": "dynamic low angle tracking shot",
+      "kamera": "fast whip pan, quick handheld, rapid tracking",
+      "kamera_i2v": "energetic follow cam",
+      "isik": "high contrast, motivated dramatic lighting, impact flashes",
+      "lens": "24-35mm wide, slight motion blur, kinetic energy",
+      "doku": "punchy color grade, high contrast, vivid",
+      "negatif": "gercekci",
+      "sfx_ipucu": "intense impact sounds, dynamic score"
+    },
+    "romantik": {
+      "anahtar": ["romantik", "aşk", "sevgi", "çift", "öpücük", "evlilik", "kalbim"],
+      "cekim": "intimate medium close-up",
+      "kamera": "gentle slow push-in, soft arc",
+      "kamera_i2v": "tender slow drift",
+      "isik": "warm golden hour, soft bokeh, dreamy diffusion",
+      "lens": "85mm portrait, beautiful bokeh, flattering perspective",
+      "doku": "warm peach tones, soft glow, slightly lifted blacks",
+      "negatif": "karakter",
+      "sfx_ipucu": "soft piano score, gentle ambient sound"
+    },
+    "spor": {
+      "anahtar": ["spor", "maç", "gol", "koşu", "atlet", "stadyum", "futbol", "basketbol"],
+      "cekim": "dynamic tracking action shot",
+      "kamera": "fast follow cam, wide establishing, quick cuts implied",
+      "kamera_i2v": "energetic tracking movement",
+      "isik": "stadium lighting, bright even exposure, vivid colors",
+      "lens": "70-200mm telephoto, compressed perspective, motion freeze",
+      "doku": "vibrant saturated colors, sharp contrast",
+      "negatif": "gercekci",
+      "sfx_ipucu": "crowd ambience, sports action audio"
+    },
+    "doga": {
+      "anahtar": ["doğa", "orman", "dağ", "okyanus", "vahşi", "bitki", "fauna", "flora"],
+      "cekim": "sweeping aerial wide establishing",
+      "kamera": "slow aerial drift, gentle crane",
+      "kamera_i2v": "slow nature reveal pan",
+      "isik": "natural dappled light, golden hour rays, atmospheric haze",
+      "lens": "ultra-wide 16mm, immersive scale, natural perspective",
+      "doku": "natural lush greens, earth tones, organic texture",
+      "negatif": "gercekci",
+      "sfx_ipucu": "natural soundscape, wind and wildlife audio"
+    },
+    "kent": {
+      "anahtar": ["şehir", "kentsel", "sokak", "metro", "bina", "şehir merkezi", "kalabalık"],
+      "cekim": "street level wide shot with depth",
+      "kamera": "steady tracking walk, slow pull-back reveal",
+      "kamera_i2v": "urban drift pan",
+      "isik": "urban mixed lighting, neon reflections, golden street lamps",
+      "lens": "28mm street wide, human perspective, natural distortion",
+      "doku": "urban grit, desaturated with warm highlights",
+      "negatif": "gercekci",
+      "sfx_ipucu": "city ambience, traffic and crowd audio"
+    },
+    "dans": {
+      "anahtar": ["dans", "koreografi", "bale", "hip-hop", "performans", "hareket", "ritim"],
+      "cekim": "full body wide shot capturing full movement",
+      "kamera": "smooth arc around dancer, low angle",
+      "kamera_i2v": "rhythmic arc movement",
+      "isik": "stage spotlighting, dramatic shadows, colored gels",
+      "lens": "35mm balanced, full figure, slight wide",
+      "doku": "vibrant performance color, high contrast drama",
+      "negatif": "karakter",
+      "sfx_ipucu": "rhythmic musical score, movement audio"
+    },
+    "yemek": {
+      "anahtar": ["yemek", "yiyecek", "restoran", "pişirme", "mutfak", "tarif", "lezzetli"],
+      "cekim": "macro close-up overhead food shot",
+      "kamera": "slow push-in macro, overhead drift",
+      "kamera_i2v": "intimate slow reveal",
+      "isik": "soft diffused natural light, warm tones, food-flattering highlights",
+      "lens": "macro 100mm, extreme close-up detail, beautiful bokeh",
+      "doku": "warm appetizing tones, fresh vibrant colors",
+      "negatif": "gercekci",
+      "sfx_ipucu": "ambient kitchen sounds, sizzle audio"
+    }
   }
 }

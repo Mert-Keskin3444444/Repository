@@ -513,6 +513,8 @@ def _generate_clips_worker(
     if zincir and not _zincir_aktif:
         print("[generate] zincir istendi ama I2V karakter görseli yok ya da tek klip; normal üretim")
 
+    # Çok adımlı modda (sinema / LoRA'sız) isteğe bağlı First Block Cache (HIZ_ONBELLEK); turbo'ya dokunmaz.
+    _onbellek = hizlandir.adim_onbellegi_ac(state.PIPE, steps)
     try:
         if _zincir_aktif:
             klipler = _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,
@@ -611,6 +613,7 @@ def _generate_clips_worker(
                           clip_60_paths, intermediates)
 
     finally:
+        hizlandir.adim_onbellegi_kapat(_onbellek)
         if _norm_yedek:
             _turbo_norm_geri(state.PIPE, _norm_yedek)
         if _turbo_iptal:
@@ -682,7 +685,10 @@ def uretim_fps(resolution: str) -> int:
 
 
 def _hd60_worker(path: str, resolution: str = "1080p") -> str:
-    """1080p/60 ya da 4K/24 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı."""
+    """1080p/60 ya da 4K/24 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı.
+    ERR-FOX-05 paralel ses+mux analizi: hd60 (ESRGAN/RIFE GPU) ve TTS/SFX aynı GPU'yu paylaşır;
+    paralel çalıştırma VRAM OOM riskini (A40 48 GB dolu) artırır, bu nedenle SIRAYLA (sequential) bırakıldı.
+    Ses üretimi (Chatterbox/VoxCPM2) CPU tabanlıysa ileride paralele alınabilir."""
     hedef, fps = BUYUTME_HEDEFI[resolution]
     hd60_out = path.replace(".mp4", f"_{hedef}{fps}.mp4")
     print(f"[generate] {hedef}/{fps} pipeline basliyor: {path} -> {hd60_out}")
@@ -772,22 +778,33 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
 def _tts_worker(
     text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
     tts_script: str, tts_py: str = None, ref_path: str = None, stil: str = None,
+    motor: str = "oto",
 ):
     """TTS subprocess. Thread'de çalışır.
 
-    Önce VoxCPM2 (48 kHz, referans sesi klonlar, stil = duygu tarifi); kurulu değilse ya da
-    başarısız olursa Chatterbox (exaggeration/cfg) yedeği.
+    motor="oto": ref_path varsa VoxCPM2'yi dener; kurulu değil/başarısız olursa Chatterbox yedeği.
+    motor="voxcpm2"/"trendyol": sadece o motoru dener, başarısız olursa hata döner.
+    motor="chatterbox": doğrudan Chatterbox.
     """
-    if config.TTS_MOTOR == "voxcpm2" and os.path.exists(config.VOXCPM_PYTHON):
+    use_voxcpm = (
+        motor in ("oto", "voxcpm2", "trendyol")
+        and os.path.exists(config.VOXCPM_PYTHON)
+    )
+    if use_voxcpm:
+        secilen_motor = motor if motor != "oto" else "voxcpm2"
         cmd = [config.VOXCPM_PYTHON, tts_script, "--text", text, "--out", out_path,
-               "--lang", lang, "--motor", "voxcpm2"]
+               "--lang", lang, "--motor", secilen_motor]
         if ref_path and os.path.exists(ref_path):
             cmd += ["--ses", ref_path]
         if stil:
             cmd += ["--stil", stil]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0:
-            print("[tts] VoxCPM2 (48 kHz)" + (f" ref={os.path.basename(ref_path)}" if ref_path else ""))
+            label = f"VoxCPM2/{secilen_motor} (48 kHz)"
+            print("[tts]", label + (f" ref={os.path.basename(ref_path)}" if ref_path else ""))
+            return r
+        if motor in ("voxcpm2", "trendyol"):
+            # Kullanıcı açıkça bu motoru seçti; fallback yok
             return r
         print(f"[tts] VoxCPM2 başarısız, Chatterbox'a düşülüyor: {(r.stderr or '')[-200:]}")
     exe = tts_py if (tts_py and os.path.exists(tts_py)) else (
@@ -802,7 +819,7 @@ def _tts_worker(
         "--motor", "chatterbox",
     ]
     if ref_path and os.path.exists(ref_path):
-        cmd += ["--ref", ref_path]
+        cmd += ["--ses" if os.path.basename(ref_path).endswith(".wav") else "--ref", ref_path]
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
@@ -979,8 +996,8 @@ def _wan_cpu_offload_worker():
     I2V modunda atlanır: enable_model_cpu_offload() hook'ları .to() çağrısıyla bozulur.
     RAM, Wan + alt süreç payını (ALT_SUREC_RAM_PAYI) karşılamıyorsa CPU'ya taşımak sunucuyu
     OOM-kill ettirir: bu durumda PIPE tamamen boşaltılır, _wan_gpu_reload_worker diskten yükler."""
-    if state.PIPE_IS_I2V:
-        print("[vram] I2V modu: cpu offload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
+    if _offload_hook_var(state.PIPE):
+        print("[vram] CPU offload hook'ları aktif: cpu offload atlandı")
         return
     gerek = _pipe_gpu_bayt(state.PIPE)
     bos = _kullanilabilir_ram()
@@ -1001,9 +1018,6 @@ def _wan_gpu_reload_worker():
     if state.PIPE is None:
         # _wan_cpu_offload_worker RAM yetmediği için PIPE'ı boşalttı: diskten (snapshot) yükle
         _wan_lipsync_reload_worker()
-        return
-    if state.PIPE_IS_I2V:
-        print("[vram] I2V modu: gpu reload atlandı (enable_model_cpu_offload hook'ları korunuyor)")
         return
     if _offload_hook_var(state.PIPE):
         # hizlandir.calistir OOM sonrası enable_model_cpu_offload'a geçmiş olabilir: .to('cuda')
@@ -1153,9 +1167,10 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
         import qc_kapisi
         sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
                                         scorer=_vision_skorlayici(), poz=_vision_poz())
-    except Exception as exc:
-        print(f"[vision-qc] beklenmedik hata, atlanıyor: {exc}")
-        return {"pass": True, "reroll": False, "skipped": True, "reason": f"hata: {exc}"[:200], "errors": []}
+    except Exception as exc:   # Mert kararı (V3.1): QC hatası sessizce geçmez -> RED + reroll
+        print(f"[vision-qc] beklenmedik hata: {exc}")
+        return {"pass": False, "reroll": True, "reason": f"hata: {exc}"[:200],
+                "errors": [f"vision_qc_error: {type(exc).__name__}: {exc}"[:200]]}
     print(f"[vision-qc] {'GEÇTİ' if sonuc.get('pass') else 'KALDI'} {sonuc.get('errors') or ''} "
           f"({sonuc.get('elapsed_secs')} sn)")
     return sonuc
