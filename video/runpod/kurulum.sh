@@ -11,6 +11,7 @@ VIRTUAL_ENV=$W/envs/video uv pip install torchvision torchaudio "diffusers>=0.36
   sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft "gradio>=6,<7" "opentelemetry-api<1.46" spandrel gguf faster-whisper
 HF=$W/envs/video/bin/hf
 mkdir -p $W/loras && $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras > $L/dl_lora.log 2>&1
+[ -f $W/loras/wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors ] || $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras >> $L/dl_lora.log 2>&1
 [ -f $W/loras/RealESRGAN_x2plus.pth ] || curl -fsSL -o $W/loras/RealESRGAN_x2plus.pth \
   https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth  # hd60.py (1080p büyütme)
 
