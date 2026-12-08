@@ -376,6 +376,50 @@ video{width:100%;display:block}
     </div>
   </div>
 
+  <!-- Ses Ayarları -->
+  <div class="card" id="ses-kart">
+    <div class="sec">🎙 Ses Ayarları</div>
+
+    <div class="field">
+      <label class="lbl">TTS Motoru</label>
+      <div class="dur-pills" id="motor-row">
+        <label class="dur-pill active" data-val="oto"><input type="radio" name="motor" value="oto" checked><span class="dur-num" style="font-size:.8rem">Oto</span></label>
+        <label class="dur-pill" data-val="voxcpm2"><input type="radio" name="motor" value="voxcpm2"><span class="dur-num" style="font-size:.8rem">VoxCPM2</span></label>
+        <label class="dur-pill" data-val="trendyol"><input type="radio" name="motor" value="trendyol"><span class="dur-num" style="font-size:.8rem">Trendyol</span></label>
+        <label class="dur-pill" data-val="chatterbox"><input type="radio" name="motor" value="chatterbox"><span class="dur-num" style="font-size:.8rem">Chatterbox</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="lbl">Ses Profili</label>
+      <select id="ses-profil" style="width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:10px 12px;font-size:.9rem;font-family:inherit;outline:none;cursor:pointer;appearance:none;-webkit-appearance:none">
+        <option value="" style="background:#1a1a2e">Varsayılan (nötr)</option>
+      </select>
+    </div>
+
+    <div class="field" id="stil-alan" style="display:none">
+      <label class="lbl">Stil <span style="color:var(--text-3);font-weight:400">(isteğe bağlı)</span></label>
+      <input type="text" id="tts-stil" placeholder="örn: sakin belgesel, heyecanlı anlatım…"
+        style="width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:10px 12px;font-size:.9rem;font-family:inherit;outline:none">
+    </div>
+
+    <hr class="divider">
+    <div class="field">
+      <label class="lbl">Ses Profili Yükle <span style="color:var(--text-3);font-weight:400">(wav/mp3/m4a · 5-30 sn)</span></label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="ses-ad" placeholder="profil-adı (harf/rakam/_/-)" maxlength="32"
+          style="flex:1;min-width:120px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:10px 12px;font-size:.85rem;font-family:inherit;outline:none">
+        <label style="cursor:pointer;padding:10px 14px;background:rgba(124,106,247,.12);border:1px solid rgba(124,106,247,.3);border-radius:var(--radius-sm);font-size:.85rem;color:var(--accent-2);white-space:nowrap">
+          📂 Seç
+          <input type="file" id="ses-dosya" accept=".wav,.mp3,.m4a,.ogg" style="display:none">
+        </label>
+        <button onclick="sesProfilYukle()" style="padding:10px 16px;background:var(--accent);border:none;border-radius:var(--radius-sm);color:#fff;font-size:.85rem;font-family:inherit;cursor:pointer;white-space:nowrap">Yükle</button>
+      </div>
+      <div id="ses-dosya-ad" style="font-size:.78rem;color:var(--text-3);margin-top:5px"></div>
+      <div id="ses-yukle-durum" style="font-size:.8rem;color:var(--text-2);margin-top:6px;display:none"></div>
+    </div>
+  </div>
+
   <!-- Action -->
   <div style="margin-top:12px">
     <button class="btn" id="btn" onclick="generate()">
@@ -409,10 +453,20 @@ video{width:100%;display:block}
 <script>
 (function(){
   // Duration pills
-  document.querySelectorAll('.dur-pill').forEach(pill=>{
+  document.querySelectorAll('#dur-pills .dur-pill').forEach(pill=>{
     pill.addEventListener('click',()=>{
-      document.querySelectorAll('.dur-pill').forEach(p=>p.classList.remove('active'));
+      document.querySelectorAll('#dur-pills .dur-pill').forEach(p=>p.classList.remove('active'));
       pill.classList.add('active');
+    });
+  });
+
+  // Motor pills
+  document.querySelectorAll('#motor-row .dur-pill').forEach(pill=>{
+    pill.addEventListener('click',()=>{
+      document.querySelectorAll('#motor-row .dur-pill').forEach(p=>p.classList.remove('active'));
+      pill.classList.add('active');
+      document.getElementById('stil-alan').style.display=
+        (pill.dataset.val==='voxcpm2')?'block':'none';
     });
   });
 
@@ -423,6 +477,53 @@ video{width:100%;display:block}
       card.classList.add('active');
     });
   });
+
+  // Show selected filename
+  document.getElementById('ses-dosya').addEventListener('change',function(){
+    const ad=document.getElementById('ses-dosya-ad');
+    ad.textContent=this.files[0]?'📄 '+this.files[0].name:'';
+  });
+
+  // Load voice profiles into dropdown
+  async function loadVoices(){
+    try{
+      const r=await fetch('/tts/voices');
+      if(!r.ok) return;
+      const d=await r.json();
+      const sel=document.getElementById('ses-profil');
+      while(sel.options.length>1) sel.remove(1);
+      Object.entries(d.voices||{}).forEach(([ad,info])=>{
+        const opt=document.createElement('option');
+        opt.value=ad;
+        opt.textContent=ad+(info.type==='kullanici'?' ✦':'')+' ('+info.size_kb+'KB)';
+        opt.style.background='#1a1a2e';
+        sel.appendChild(opt);
+      });
+    }catch(_){}
+  }
+  loadVoices();
+
+  window.sesProfilYukle=async function(){
+    const ad=document.getElementById('ses-ad').value.trim();
+    const dosya=document.getElementById('ses-dosya').files[0];
+    const durum=document.getElementById('ses-yukle-durum');
+    if(!ad){durum.textContent='Profil adı giriniz.';durum.style.color='var(--accent)';durum.style.display='block';return;}
+    if(!dosya){durum.textContent='Dosya seçiniz.';durum.style.color='var(--accent)';durum.style.display='block';return;}
+    durum.textContent='Yükleniyor…';durum.style.color='var(--text-2)';durum.style.display='block';
+    const fd=new FormData();
+    fd.append('file',dosya);
+    try{
+      const r=await fetch('/tts/voices/'+encodeURIComponent(ad),{method:'POST',body:fd});
+      const data=await r.json();
+      if(!r.ok){durum.textContent='Hata: '+(data.detail||r.statusText);durum.style.color='#f87171';return;}
+      durum.textContent='✓ '+ad+' profili yüklendi!';durum.style.color='#4ade80';
+      document.getElementById('ses-ad').value='';
+      document.getElementById('ses-dosya').value='';
+      document.getElementById('ses-dosya-ad').textContent='';
+      await loadVoices();
+      document.getElementById('ses-profil').value=ad;
+    }catch(e){durum.textContent='Hata: '+e.message;durum.style.color='#f87171';}
+  };
 
   let _prevUrl=null,_jobId=null,_pollTimer=null;
 
@@ -453,7 +554,12 @@ video{width:100%;display:block}
     setStatus('Kuyrukta…');
 
     try{
-      const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999)};
+      const motor=document.querySelector('input[name="motor"]:checked')?.value||'oto';
+      const sesProfilVal=document.getElementById('ses-profil').value;
+      const ttsStiVal=document.getElementById('tts-stil').value.trim();
+      const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999),
+        motor, voice:sesProfilVal||'nötr',
+        ...(ttsStiVal&&{tts_stil:ttsStiVal})};
       if(dikeyKutu&&dikeyKutu.checked)body.dikey=true;  // işaretsizse sunucu prompttan anlar
       const resp=await fetch('/jobs/generate',{
         method:'POST',

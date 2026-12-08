@@ -140,6 +140,8 @@ async def _run_tts_lipsync_pipeline(
     job=None,
     pre_audio_path: str = None,
     lipsync: bool = True,
+    motor: str = "oto",
+    tts_stil: Optional[str] = None,
 ):
     """
     TTS uretir (veya onceden uretilmis dosyayi kullanir), lipsync uygular, ses gomme fallback yapar.
@@ -176,7 +178,8 @@ async def _run_tts_lipsync_pipeline(
                 req_speech, audio_path, req_lang,
                 emo["exaggeration"], emo["cfg"],
                 tts_script, tts_py, ref_path,
-                stil=config.EMOTION_STIL.get(emo_key),
+                stil=tts_stil if tts_stil else config.EMOTION_STIL.get(emo_key),
+                motor=motor,
             )
         if tts_result.returncode != 0:
             try:
@@ -433,7 +436,8 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                     req.speech, audio_path_pre, req.lang,
                     emo["exaggeration"], emo["cfg"],
                     tts_script, tts_py, ref_path,
-                    stil=config.EMOTION_STIL.get(emo_key),
+                    stil=req.tts_stil if req.tts_stil else config.EMOTION_STIL.get(emo_key),
+                    motor=req.motor,
                 )
             if tts_pre.returncode != 0:
                 try:
@@ -493,6 +497,8 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 actual_dur, path, ts, uid, job,
                 pre_audio_path=audio_path_pre,
                 lipsync=req.lipsync is not False,
+                motor=req.motor,
+                tts_stil=req.tts_stil,
             )
             if lipsync_warning:
                 # Türkçe karakterleri koru; sadece satırsonlarını boşluğa çevir
@@ -591,6 +597,8 @@ class GenerateRequest(BaseModel):
     topic:   Optional[str] = None    # kısa konu → genişletilir; tam metinse aynen okunur
     speech:  Optional[str] = None    # hazır seslendirme metni (aynen okunur)
     voice:   str           = "nötr"
+    motor:   str           = "oto"   # oto|voxcpm2|trendyol|chatterbox
+    tts_stil: Optional[str] = None   # konuşma tarzı (voxcpm2)
     lang:    str           = "tr"
     emotion: str           = "nötr"
     lora_path:  Optional[str] = None
@@ -1010,7 +1018,8 @@ async def generate(req: GenerateRequest):
                     req.speech, audio_path_pre, req.lang,
                     emo["exaggeration"], emo["cfg"],
                     tts_script, tts_py, ref_path,
-                    stil=config.EMOTION_STIL.get(emo_key),
+                    stil=req.tts_stil if req.tts_stil else config.EMOTION_STIL.get(emo_key),
+                    motor=req.motor,
                 )
             if tts_pre.returncode != 0:
                 try:
@@ -1072,6 +1081,8 @@ async def generate(req: GenerateRequest):
                     actual_dur, path, ts, uid,
                     pre_audio_path=audio_path_pre,
                     lipsync=req.lipsync is not False,
+                    motor=req.motor,
+                    tts_stil=req.tts_stil,
                 )
             except RuntimeError as e:
                 raise HTTPException(500, str(e))
