@@ -243,7 +243,10 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
         if audio_bekleniyor:
             return {"pass": False, "has_audio": False,
                     "error": "audio_stream_missing: ses eklenmesi beklendi ama video'da ses akışı yok (0 audio streams)"}
-        return {"pass": False, "has_audio": False, "error": "ses_eksik"}
+        # Ses istenmediyse (Mert 6 Ara: "sessiz" isteği, ses anahtarı olmayan sahne) sessiz video meşrudur.
+        # #187 bunu da FAIL yapıyordu: veto ONAYLANDI derken run_qc pass=False ve X-QC: fail dönüyordu.
+        # Ses bekleniyorsa yukarıdaki audio_stream_missing + P0 AUDIO_STREAM_ZERO zaten reddeder.
+        return {"pass": True, "has_audio": False, "skipped": "no_audio_stream"}
 
     lufs_min = thr.get("audio_lufs_min", -23.0)
     lufs_max = thr.get("audio_lufs_max", -9.0)
