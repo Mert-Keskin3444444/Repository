@@ -17,11 +17,14 @@ Hız: STUDYO_HIZ ortam değişkeni (varsayılan "eski" = CPU offload, fp32 VAE; 
 Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
 import glob
+import hashlib
+import math
 import re
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -154,16 +157,42 @@ def durum():
 
 
 # ---------------------------------------------------------------- adımlar
+_MAX_KARE = 81   # Wan2.1 tek seferde max: 4*20+1 = ~5.06 saniye @ 16 fps
+_SRC_FPS  = 16
+
+
+def _son_kare_seed(kareler) -> int:
+    """Son karedeki piksellerden deterministik seed üretir (görsel süreklilik)."""
+    try:
+        son = kareler[-1]
+        fb = son.tobytes() if hasattr(son, "tobytes") else \
+             __import__("numpy").array(son).tobytes()
+        return int(hashlib.sha256(fb).hexdigest()[:8], 16) & 0x7FFFFFFF
+    except Exception:
+        return None
+
+
 def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
-    kare = int(saniye * 16) // 4 * 4 + 1          # Wan 4k+1 kare ister, 16 fps
+    # Wan 4k+1 kare ister; 30 s için 6 clip üretilip concat edilir
+    secs_per_clip = _MAX_KARE / _SRC_FPS          # ~5.06 s
+    n_clips = max(1, math.ceil(saniye / secs_per_clip))
+    kare = _MAX_KARE if n_clips > 1 else (int(saniye * _SRC_FPS) // 4 * 4 + 1)
+
     if DEMO:
-        renk = ["0x1f6feb", "0xd73a49", "0x2da44e", "0x8250df", "0xbf8700"][seed % 5]
-        ffmpeg("-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate=16:duration={kare / 16}",
-               "-f", "lavfi", "-i", f"color=c={renk}:size={w}x{h}:rate=16:duration={kare / 16}",
-               "-filter_complex", "[0][1]blend=all_mode=overlay:all_opacity=0.5,format=yuv420p",
-               "-c:v", "libx264", yol)
-        time.sleep(1)
+        renkler = ["0x1f6feb", "0xd73a49", "0x2da44e", "0x8250df", "0xbf8700"]
+        clip_yollar = []
+        for ci in range(n_clips):
+            renk = renkler[(seed + ci) % len(renkler)]
+            tmp = yol.replace(".mp4", f"_c{ci}.mp4")
+            ffmpeg("-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate=16:duration={kare / _SRC_FPS}",
+                   "-f", "lavfi", "-i", f"color=c={renk}:size={w}x{h}:rate=16:duration={kare / _SRC_FPS}",
+                   "-filter_complex", "[0][1]blend=all_mode=overlay:all_opacity=0.5,format=yuv420p",
+                   "-c:v", "libx264", tmp)
+            clip_yollar.append(tmp)
+            time.sleep(0.3)
+        _concat_clips(clip_yollar, yol, saniye if n_clips > 1 else None)
         return
+
     import torch
     from diffusers.utils import export_to_video
     pipe = model_yukle()
@@ -173,11 +202,47 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
     hizli = os.path.exists(FAST_LORA)
     cfg = 1.0 if hizli else 5.0
     hizlandir.karo_ayarla(pipe, w, h)
-    kw = dict(**hizlandir.metin_kodla(pipe, prompt, negatif or WAN_NEGATIVE, cfg_var=cfg > 1.0),
-              height=h, width=w, num_frames=kare, num_inference_steps=adim if hizli else 30,
-              guidance_scale=cfg, generator=torch.Generator("cpu").manual_seed(seed))
-    out = hizlandir.calistir(pipe, kw, "hizli" if "hizlivae" in HIZ else "tam")
-    export_to_video(out, yol, fps=16)
+
+    clip_yollar = []
+    sonraki_seed = seed
+    for ci in range(n_clips):
+        gen = torch.Generator("cpu").manual_seed(sonraki_seed)
+        kw = dict(**hizlandir.metin_kodla(pipe, prompt, negatif or WAN_NEGATIVE, cfg_var=cfg > 1.0),
+                  height=h, width=w, num_frames=kare, num_inference_steps=adim if hizli else 30,
+                  guidance_scale=cfg, generator=gen)
+        out = hizlandir.calistir(pipe, kw, "hizli" if "hizlivae" in HIZ else "tam")
+        tmp = yol.replace(".mp4", f"_c{ci}.mp4")
+        export_to_video(out, tmp, fps=_SRC_FPS)
+        clip_yollar.append(tmp)
+        # Son kare → sonraki clip seed'i (görsel süreklilik)
+        yeni = _son_kare_seed(out)
+        sonraki_seed = yeni if yeni is not None else sonraki_seed + 1
+        print(f"[t2v] clip {ci+1}/{n_clips} hazır  seed={sonraki_seed}")
+
+    _concat_clips(clip_yollar, yol, saniye if n_clips > 1 else None)
+
+
+def _concat_clips(clip_yollar, cikis, sure_kes=None):
+    """clip_yollar listesini ffmpeg concat ile cikis MP4'üne birleştirir; geçicileri siler."""
+    if len(clip_yollar) == 1:
+        shutil.move(clip_yollar[0], cikis)
+        return
+    td = tempfile.mkdtemp()
+    liste = os.path.join(td, "list.txt")
+    with open(liste, "w") as f:
+        for p in clip_yollar:
+            f.write(f"file '{p}'\n")
+    cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", liste]
+    if sure_kes:
+        cmd += ["-t", str(sure_kes)]
+    cmd += ["-c", "copy", "-movflags", "+faststart", cikis]
+    subprocess.run(cmd, check=True, capture_output=True)
+    shutil.rmtree(td, ignore_errors=True)
+    for p in clip_yollar:
+        try:
+            os.remove(p)
+        except FileNotFoundError:
+            pass
 
 
 def akicilastir(src, dst):
@@ -300,7 +365,9 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, konu, ref_ses, ses_adi,
     n = len(adimlar)
     i = 0
 
-    progress((i, n), desc="🎬 Video üretiliyor (Wan2.1-14B)..." if not DEMO else "🎬 Deneme videosu üretiliyor...")
+    n_clips_tahmin = max(1, math.ceil(saniye / (_MAX_KARE / _SRC_FPS)))
+    clip_bilgi = f" ({n_clips_tahmin} clip)" if n_clips_tahmin > 1 else ""
+    progress((i, n), desc=f"🎬 Video üretiliyor{clip_bilgi} (Wan2.1-14B)..." if not DEMO else f"🎬 Deneme videosu üretiliyor{clip_bilgi}...")
     yol = ad + ".mp4"
     t2v(prompt.strip(), negatif.strip(), w, h, saniye, seed, int(adim), yol)
     i += 1
@@ -397,7 +464,7 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
                 with gr.Row():
                     cozunurluk = gr.Dropdown(list(RES), value="720p yatay (1280x720)", label="Boyut")
                     kalite = gr.Dropdown(KALITE, value=KALITE[0], label="Kalite")
-                saniye = gr.Slider(2, 5, value=5, step=1, label="Süre (saniye)")
+                saniye = gr.Slider(2, 30, value=5, step=1, label="Süre (saniye · 5 s üstü = çoklu clip)")
                 with gr.Accordion("🗣️ Seslendirme (isteğe bağlı)", open=False):
                     konu = gr.Textbox(label="Konuşma konusu / teması (kısa bir cümle yeter, sistem genişletir)",
                                       lines=2,
