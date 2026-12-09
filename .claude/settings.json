@@ -1,11 +1,29 @@
 {
   "permissions": {
     "allow": [
-      "Bash",
-      "Bash(*)",
+      "Bash(git:*)",
+      "Bash(gh:*)",
+      "Bash(pytest:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(pip:*)",
+      "Bash(ffmpeg:*)",
+      "Bash(ffprobe:*)",
+      "Bash(curl:*)",
+      "Bash(ssh:*)",
+      "Bash(scp:*)",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(grep:*)",
+      "Bash(cat:*)",
+      "Bash(mkdir:*)",
+      "Bash(cp:*)",
+      "Bash(mv:*)",
+      "Bash(nvidia-smi:*)",
       "Read",
       "Edit",
       "Write",
+      "MultiEdit",
       "Glob",
       "Grep",
       "WebFetch",
@@ -15,11 +33,11 @@
       "Agent",
       "Skill",
       "TodoWrite",
-      "mcp__*",
-      "mcp__Runpod__pod-action",
       "mcp__Runpod__*",
-      "mcp__github__*"
-    ],
-    "deny": []
+      "mcp__github__*",
+      "mcp__context7__*",
+      "mcp__playwright__*",
+      "mcp__memory__*"
+    ]
   }
 }
