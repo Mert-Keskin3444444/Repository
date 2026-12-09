@@ -3,3 +3,4 @@ __pycache__/
 outputs/
 tests/_stub/
 video/bench/sonuclar/
+.claude/

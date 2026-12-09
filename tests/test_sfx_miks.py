@@ -1,0 +1,367 @@
+"""sfx_miks: efektler doğru seviyede ve doğru anda (şimşek parlamasına hizalı) karışır."""
+import importlib.util
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+RUNPOD = Path(__file__).resolve().parents[1] / "video" / "runpod"
+pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+
+
+@pytest.fixture(scope="module")
+def sm():
+    spec = importlib.util.spec_from_file_location("sfx_miks", RUNPOD / "sfx_miks.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _flasli_video(yol, flas_sn, sure=4.0, fps=16):
+    """Karanlık video; flas_sn'de 3 kare parlak (şimşek)."""
+    secim = f"between(t,{flas_sn},{flas_sn + 3 / fps})"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x101020:s=128x72:d={sure}:r={fps}",
+                    "-f", "lavfi", "-i", f"sine=f=200:d={sure}", "-vf", f"drawbox=c=white:t=fill:enable='{secim}'",
+                    "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(yol)], check=True)
+
+
+class SahteUretici:
+    def __init__(self):
+        self.cagri = []
+
+    def uret(self, metin, saniye, tohum, bant=None):
+        self.cagri.append(metin)
+        n = int(48000 * min(saniye, 10.24))
+        x = np.zeros(n, np.float32)
+        if "single" in metin:                       # tek seferlik: 0.3 sn sessizlik + vuruş
+            x[int(0.3 * 48000):int(0.6 * 48000)] = 0.8
+        else:
+            x[:] = np.random.default_rng(tohum).normal(0, 0.1, n)
+        return x
+
+
+def test_parlama_ani_bulunur(sm, tmp_path):
+    v = tmp_path / "v.mp4"
+    _flasli_video(v, 2.5)
+    an = sm.parlama_ani(str(v), 1.0, 4.0, 4.0)
+    assert an is not None and abs(an - 2.5) < 0.15
+
+
+def test_parlama_yoksa_none(sm, tmp_path):
+    v = tmp_path / "v.mp4"
+    _flasli_video(v, 10.0)                          # pencere dışında
+    assert sm.parlama_ani(str(v), 0.0, 4.0, 4.0) is None
+
+
+def test_gok_gurultusu_parlamaya_hizalanir_ve_konusmayi_bastirmaz(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _flasli_video(v, 2.5)
+    u = SahteUretici()
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam", "hafif": True},
+                         {"sfx": "thunder", "mod": "an", "hafif": False, "pencere": [1.0, 4.0]}], str(out), u)
+    assert any("soft distant" in c for c in u.cagri) and any("single loud thunder" in c for c in u.cagri)
+    ses = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-ac", "1", "-ar", "48000",
+                                        "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+    zarf = np.abs(ses)
+    # vuruş parlamadan ~0.15 sn sonra (2.65 sn) başlamalı
+    ilk = np.argmax(zarf > 0.5) / 48000
+    assert 2.55 < ilk < 2.85, ilk
+    # görüntü yeniden kodlanmaz
+    s = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=codec_name",
+                        "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
+    assert s == "h264"
+
+
+def test_ses_akisi_olmayan_video(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=2:r=16", str(v)], check=True)
+    sm.karistir(str(v), [{"sfx": "rain", "mod": "ortam"}], str(out), SahteUretici())
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=sample_rate",
+                        "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
+    assert r == "48000"
+
+
+def test_dongu_uzatir(sm):
+    x = np.ones(48000, np.float32)
+    assert len(sm.dongu(x, 48000 * 3)) == 48000 * 3
+
+
+def test_dil_modeli_yamasi_onbelleksiz(sm):
+    torch = pytest.importorskip("torch")
+
+    class LM(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.config = type("C", (), {"max_new_tokens": 3})()
+
+        def forward(self, inputs_embeds, attention_mask=None, output_hidden_states=True, return_dict=True):
+            return type("O", (), {"hidden_states": [inputs_embeds * 2]})()
+
+    pipe = type("P", (), {"language_model": LM()})()
+    e = torch.ones(1, 2, 4)
+    out = sm._dil_modeli_uret(pipe, inputs_embeds=e, max_new_tokens=None, attention_mask=torch.ones(1, 2))
+    assert out.shape == (1, 3, 4) and float(out[0, -1, 0]) == 8.0
+
+
+def test_kesimde_parlama_yoksa_klip_basi(sm, tmp_path):
+    # pencere başı klip geçişi (parlak kareye kesme) şimşek sayılmaz; parlama yoksa klip başı kullanılır
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101020:s=128x72:d=4:r=16",
+                    "-vf", "drawbox=c=0x808080:t=fill:enable='gte(t,2)'", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    str(v)], check=True)
+    assert sm.parlama_ani(str(v), 2.0, 4.0, 4.0, kesim=True) is None
+    u = SahteUretici()
+    sm.karistir(str(v), [{"sfx": "thunder", "mod": "an", "pencere": [2.0, 4.0], "kesim": True}], str(out), u)
+    ses = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-ac", "1", "-ar", "48000",
+                                        "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+    ilk = np.argmax(np.abs(ses) > 0.5) / 48000
+    assert 2.05 < ilk < 2.3, ilk
+
+
+def test_yavas_beliren_simsek_bulunur(sm, tmp_path):
+    # Wan şimşeği bir anda çakmadan, ince parlak bir iz olarak belirtiyor: ortalama parlaklık neredeyse
+    # değişmez; alt yarıdaki beyaz piksel artışından yakalanmalı (şimşek testi 2: iz 7.0 sn'de belirdi).
+    v = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x202030:s=320x180:d=5:r=16",
+                    "-vf", "drawbox=x=150:y=90:w=3:h=80:c=white:t=fill:enable='gte(t,3)'",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "12", str(v)], check=True)
+    an = sm.parlama_ani(str(v), 1.0, 5.0, 5.0, kesim=True)
+    assert an is not None and abs(an - 3.0) < 0.2, an
+
+
+def test_gri_ince_simsek_ufuk_isiginda_bulunur(sm, tmp_path):
+    # Şimşek testi 5: kanal neredeyse beyaza ulaşmadan (gri) ~1 sn'de beliriyor, alt yarıda geniş
+    # parlak ufuk var; yöntem 1-2 None dönüyor, gök gürültüsü pencere başına düşüyordu.
+    v = tmp_path / "v.mp4"
+    kanal = "drawbox=x=150:y=95:w=3:h=50:c={}:t=fill:enable='between(t,{},{})'"
+    vf = ",".join(["drawbox=x=0:y=150:w=320:h=20:c=0xe0e0e0:t=fill",
+                   kanal.format("0x505060", 2.5, 2.83), kanal.format("0x9090a0", 2.83, 3.17),
+                   kanal.format("0xb8b8c8", 3.17, 5)])
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x303040:s=320x180:d=5:r=16",
+                    "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "12", str(v)], check=True)
+    an = sm.parlama_ani(str(v), 1.0, 5.0, 5.0, kesim=True)
+    assert an is not None and 2.6 < an < 3.1, an
+    # kanal yoksa (yalnızca ufuk ışığı) bir şey bulunmaz
+    v2 = tmp_path / "v2.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x303040:s=320x180:d=5:r=16",
+                    "-vf", "drawbox=x=0:y=150:w=320:h=20:c=0xe0e0e0:t=fill", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", str(v2)], check=True)
+    assert sm.parlama_ani(str(v2), 1.0, 5.0, 5.0, kesim=True) is None
+
+
+def test_gurleme_sonrasi_catirti_ana_hizalanir(sm, tmp_path):
+    # Şimşek testi 6: AudioLDM2 sesinde ~1,4 sn hafif gürlemeden sonra asıl çatırtı geliyordu;
+    # eşik geçişine hizalanınca çatırtı şimşekten 1,4 sn sonra duyuldu. Asıl vuruş 'an'a düşmeli.
+    class GurlemeliUretici(SahteUretici):
+        def uret(self, metin, saniye, tohum, bant=None):
+            if "single" not in metin:
+                return super().uret(metin, saniye, tohum, bant)
+            x = np.zeros(int(48000 * saniye), np.float32)
+            x[:int(1.4 * 48000)] = 0.15                      # hafif ön gürleme
+            x[int(1.4 * 48000):int(1.7 * 48000)] = 0.9       # asıl çatırtı
+            return x
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101020:s=128x72:d=4:r=16",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(v)], check=True)
+    sm.karistir(str(v), [{"sfx": "thunder", "mod": "an", "pencere": [2.0, 4.0], "kesim": True}], str(out),
+                GurlemeliUretici())
+    ses = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-ac", "1", "-ar", "48000",
+                                        "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+    ilk = np.argmax(np.abs(ses) > 0.5) / 48000
+    assert 2.05 < ilk < 2.3, ilk
+
+
+def test_ortam_sesi_ust_bant_suzulur(sm):
+    # beyaz gürültü (16 kHz) rüzgar bandına süzülünce 4 kHz üstü enerji kalmaz (cızırtı yok)
+    x = np.random.default_rng(0).normal(0, 0.1, 16000 * 2).astype(np.float32)
+    y = sm.yeniden_ornekle(x, 16000, sm._BANT["wind"])
+    assert len(y) == 48000 * 2
+    S = np.abs(np.fft.rfft(y)) ** 2
+    f = np.fft.rfftfreq(len(y), 1 / 48000)
+    assert S[f > 5000].sum() / S.sum() < 0.01
+
+
+# ---------------------------------------------------------------- ducking + MMAudio (V2 Sprint 1, Görev B)
+def _konusma(sure=6.0, bas=1.0, son=3.0):
+    """bas-son arası 'konuşma' (0.3 genlik sinüs), diğer yerler sessiz."""
+    t = np.arange(int(sure * 48000)) / 48000
+    x = (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+    x[(t < bas) | (t >= son)] = 0
+    return x
+
+
+def test_ducking_konusmada_10db_kisar_sessizlikte_doner(sm):
+    ses = _konusma()
+    g = sm.ducking_kazanci(ses, len(ses))
+    db = lambda a, b: 20 * np.log10(np.mean(g[int(a * 48000):int(b * 48000)]))
+    assert abs(db(1.5, 2.5) - (-10.0)) < 0.3          # konuşma ortası: tam -10 dB
+    assert db(0.0, 0.6) > -0.2                         # konuşmadan önce kısılmaz
+    assert db(4.5, 6.0) > -0.2                         # bittikten sonra eski seviyeye döner
+    # iniş hızlı (atak), dönüş yumuşak (bırakma): konuşma bitince ilk 0.1 sn hâlâ kısık
+    assert db(3.0 + 0.15, 3.25) < -6.0
+    assert np.all(np.diff(g[int(3.2 * 48000):int(4.5 * 48000)]) >= -1e-6)   # dönüşte pompalama yok
+
+
+def test_ducking_kelime_araliginda_pompalamaz(sm):
+    ses = _konusma(sure=5.0, bas=1.0, son=4.0)
+    ses[int(2.0 * 48000):int(2.12 * 48000)] = 0      # 120 ms kelime arası
+    g = sm.ducking_kazanci(ses, len(ses))
+    assert 20 * np.log10(g[int(2.06 * 48000)]) < -9.0
+
+
+def test_konusma_yoksa_kazanc_bir(sm):
+    g = sm.ducking_kazanci(np.zeros(48000, np.float32), 48000)
+    assert np.all(g == 1.0)
+
+
+def _konusmali_video(yol, sure=6.0):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s=64x64:d={sure}:r=16",
+                    "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "pipe:0", "-shortest",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k", str(yol)],
+                   input=_konusma(sure).tobytes(), check=True)
+
+
+def _cikti_sesi(yol):
+    return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(yol), "-ac", "1", "-ar", "48000",
+                                         "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+
+
+def test_mmaudio_yatagi_kullanilir_ve_konusma_altinda_kisilir(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _konusmali_video(v)
+    gurultu = np.random.default_rng(1).normal(0, 0.05, 48000 * 6).astype(np.float32)
+    cagri = []
+
+    def sahte_v2a(video, olaylar, sure):
+        cagri.append((video, [o["sfx"] for o in olaylar], round(sure, 1)))
+        return gurultu[:int(round(sure * 48000))]
+
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}, {"sfx": "thunder", "mod": "an", "pencere": [2, 6]}],
+                str(out), mmaudio=sahte_v2a)
+    assert cagri == [(str(v), ["wind", "thunder"], 6.0)]
+    ses = _cikti_sesi(out)
+    sl = lambda a, b: slice(int(a * 48000), int(b * 48000))
+    k = _konusma()[sl(1.5, 2.5)]
+    c = float(np.dot(ses[sl(1.5, 2.5)], k) / np.dot(k, k))     # karışım tavanı ölçeği (gürültü ilintisiz)
+    alt = ses[sl(1.5, 2.5)] - c * k                            # konuşma altındaki yatak
+    bos = ses[sl(4.5, 5.5)]                                    # konuşmasız yatak
+    db = 20 * np.log10(np.sqrt(np.mean(alt ** 2)) / np.sqrt(np.mean(bos ** 2)))
+    assert -11.5 < db < -8.5, db
+
+
+def test_mmaudio_yoksa_audioldm2ye_duser(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _flasli_video(v, 2.5)
+    u = SahteUretici()
+    sm.karistir(str(v), [{"sfx": "thunder", "mod": "an", "pencere": [1.0, 4.0]}], str(out), u,
+                mmaudio=lambda *a: None)
+    assert any("single loud thunder" in c for c in u.cagri)
+
+
+def test_mmaudio_uret_alt_surec_hatasinda_none(sm):
+    def calistir(*a, **k):
+        return subprocess.CompletedProcess(a[0], 1, "", "CUDA OOM")
+    assert sm.mmaudio_uret("v.mp4", [{"sfx": "wind", "mod": "ortam"}], 5.0, calistir=calistir) is None
+
+
+def test_mmaudio_uret_ciktiyi_okur(sm):
+    def calistir(argv, **k):
+        out = argv[argv.index("--out") + 1]
+        assert "--negative" in argv and "speech" in argv[argv.index("--negative") + 1]
+        assert "thunder clap" in argv[argv.index("--prompt") + 1]
+        np.full(48000 * 5, 0.1, np.float32).tofile(out)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    x = sm.mmaudio_uret("v.mp4", [{"sfx": "thunder", "mod": "an"}], 5.0, calistir=calistir)
+    assert x is not None and len(x) == 48000 * 5
+
+
+def test_motor_sirasi_varsayilan_ve_liste(sm, monkeypatch):
+    monkeypatch.delenv("MERT_SFX_MOTOR", raising=False)
+    monkeypatch.delenv("MERT_SFX_TICARI", raising=False)
+    assert sm.motor_sirasi() == ["mmaudio", "audioldm2"]
+    monkeypatch.setenv("MERT_SFX_MOTOR", " AudioLDM2 , bilinmeyen, audioldm2")
+    assert sm.motor_sirasi() == ["audioldm2"]
+    monkeypatch.setenv("MERT_SFX_MOTOR", "yok")
+    assert sm.motor_sirasi() == []
+
+
+def test_motor_kaydinda_lisans_var(sm):
+    for ad, k in sm.MOTORLAR.items():
+        assert k["lisans"] and isinstance(k["ticari"], bool), ad
+    # bugünkü iki motorun ağırlıkları ticari değil (CC-BY-NC)
+    assert not sm.MOTORLAR["mmaudio"]["ticari"] and not sm.MOTORLAR["audioldm2"]["ticari"]
+
+
+def test_ticari_modda_ticari_olmayan_motor_atlanir(sm, monkeypatch, tmp_path):
+    monkeypatch.setenv("MERT_SFX_MOTOR", "mmaudio,audioldm2")
+    monkeypatch.setenv("MERT_SFX_TICARI", "1")
+    assert sm.motor_sirasi() == []
+    assert not sm.mmaudio_hazir()
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _flasli_video(v, 2.5)
+    with pytest.raises(SystemExit, match="kullanılabilir ses motoru yok"):
+        sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}], str(out))
+    assert not out.exists()
+
+
+def test_yalniz_audioldm2_secilince_mmaudio_kullanilmaz(sm, monkeypatch):
+    monkeypatch.setenv("MERT_SFX_MOTOR", "audioldm2")
+    monkeypatch.delenv("MERT_SFX_TICARI", raising=False)
+    monkeypatch.setattr(sm, "MMAUDIO_PY", __file__)       # kurulu gibi görünse bile
+    assert not sm.mmaudio_hazir()
+
+
+def _lufs(yol):
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(yol), "-map", "0:a", "-af",
+                        "loudnorm=print_format=json", "-f", "null", "-"], capture_output=True, text=True)
+    import json
+    js = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    return float(js["input_i"]), float(js["input_tp"])
+
+
+def test_kisik_karisim_yayin_seviyesine_cikar(sm, tmp_path):
+    """QC 'audio_too_quiet: -28.8 LUFS < -23' bulgusu: kısık konuşma -16 LUFS'a, tepe <= -1 dBTP."""
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=128x72:d=4:r=16",
+                    "-f", "lavfi", "-i", "sine=f=300:d=4", "-af", "volume=-36dB", "-shortest",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(v)], check=True)
+    assert _lufs(v)[0] < -30
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam", "hafif": True}], str(out), SahteUretici(), mmaudio=False)
+    lufs, tp = _lufs(out)
+    assert -17.5 < lufs < -14.5 and tp <= -1.0
+
+
+def test_yayin_seviyesi_tepe_sinirinda_durur_dogrusal(sm):
+    x = np.full(48000, 0.1, np.float32)
+    # -30 LUFS, tepe -3 dBTP: -16'ya +14 dB gerekir ama tepe ancak +1.5 dB izin verir
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: (-20.0, -3.0))
+    assert af == [] and abs(20 * np.log10(y[0] / x[0]) - 1.5) < 1e-3
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: (-30.0, -3.0))
+    assert af and "loudnorm" in af[1]                 # doğrusal kazanç QC alt sınırına yetmiyor
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: None)  # sessiz: dokunma
+    assert af == [] and y is x
+
+
+@pytest.fixture(scope="module")
+def v2a():
+    spec = importlib.util.spec_from_file_location("mmaudio_v2a", RUNPOD / "mmaudio_v2a.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_mmaudio_parcalara_bolme(v2a):
+    assert v2a.parcalara_bol(5.06) == [(0.0, 5.06)]
+    assert v2a.parcalara_bol(8.4) == [(0.0, 8.4)]
+    p = v2a.parcalara_bol(20.0)
+    assert p[0] == (0.0, 8.0) and p[-1][0] + p[-1][1] == pytest.approx(20.0)
+    assert all(u <= 8.0 for _, u in p)
+    assert all(p[i + 1][0] < p[i][0] + p[i][1] for i in range(len(p) - 1))   # örtüşür
+
+
+def test_mmaudio_birlestirme_sabit_seviye(v2a):
+    p = v2a.parcalara_bol(15.0)
+    y = v2a.birlestir([(b, np.full(int(u * 48000), 0.2, np.float32)) for b, u in p], 15.0)
+    assert len(y) == 15 * 48000 and np.allclose(y, 0.2, atol=1e-4)    # geçişte çukur/tümsek yok

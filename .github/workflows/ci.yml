@@ -1,0 +1,65 @@
+name: CI — Video Altyapısı Denetimleri
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "video/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+      - "tools/**"
+      - "mert_engine/**"
+  pull_request:
+    paths:
+      - "video/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+      - "tools/**"
+      - "mert_engine/**"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  denetim:
+    name: Lint & Kural Denetimleri (GPU'suz)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: pytest + test bağımlılıkları kur (CPU torch)
+        # Bunlar olmadan sunucu/model_loader/generate testleri importorskip ile
+        # sessizce ATLANIYORDU (CI'da "2 skipped" = hiç koşmayan güvenlik testleri).
+        run: |
+          # ffmpeg yoksa ses/video testleri (sfx_miks, ses seviyesi, ducking) sessizce ATLANIYORDU
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install pytest
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          # opentelemetry-api 1.46 + fastapi 0.165: get_logger TypeError, her istek 500 (sunucu_baslat.sh ile aynı sabit)
+          pip install numpy pillow fastapi "opentelemetry-api<1.46" uvicorn httpx python-multipart \
+            diffusers transformers accelerate peft safetensors imageio imageio-ffmpeg \
+            opencv-python-headless  # hd60.py uçtan uca testi (tests/test_hd60_hiz.py)
+          # fastapi>=0.165 introduced native telemetry that calls opentelemetry-api's
+          # get_logger() with incompatible arguments, breaking TestClient-based tests.
+
+      - name: Denetimleri çalıştır
+        run: pytest tests/ -v --tb=short --color=yes -rs
+
+      - name: shellcheck (hata seviyesi)
+        if: always()
+        run: |
+          if command -v shellcheck &>/dev/null; then
+            find video/runpod -name "*.sh" -print0 \
+              | xargs -0 shellcheck --severity=error --shell=bash
+          else
+            echo "[i] shellcheck kurulu değil, bash -n ile test edildi"
+          fi

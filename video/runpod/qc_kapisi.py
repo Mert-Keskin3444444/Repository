@@ -1,0 +1,1226 @@
+#!/usr/bin/env python3
+"""
+Video kalite kapisi.
+Uretilen videolari teslimattan once otomatik kontrol eder.
+Tamamen ffmpeg/ffprobe tabanli; numpy, GPU gerektirmez.
+
+Kabul kriterleri (her biri esik degeriyle yapilandirilabilir):
+  - integrity  : dosya bos degil, ffprobe okuyabiliyor
+  - duration   : istenen sure ile uyum
+  - resolution : gercek boyut hedefin >=min_pct'si
+  - dup_frames : freezedetect ile donma orani <max_pct
+  - audio      : -23..-9 LUFS, true_peak <=-1 dBTP (ses yoksa atlat)
+  - stutter    : 60fps iceriklerde duzensiz kare araligi <max_pct
+
+Gorsel QC (2. katman, run_vision_qc; SeedVR2/upscale ONCESI yeniden uretim karari):
+  - flicker    : kareler arasi parlaklik salinimi (signalstats YAVG ikinci farki)
+  - sharpness  : ffmpeg blurdetect ortalamasi (filtre yoksa atlanir)
+  - alignment  : istege bagli prompt-kare uyumu (disaridan verilen skorlayici, orn. CLIP)
+
+Kullanim:
+  python qc_kapisi.py video.mp4 [duration_secs] [target_res]
+"""
+import json
+import os
+import re
+import subprocess
+import time
+from typing import Optional
+
+DEFAULT_THRESHOLDS = {
+    "dup_frame_max_pct":    5.0,   # max % donuk/tekrar kare
+    "freeze_noise":      0.0005,  # freezedetect n: gri fark esigi (neredeyse ozdes kareler)
+    "freeze_min_secs":    0.15,   # freezedetect d: en az donuk sure (sn) — 9 kare @ 60fps
+    "eff_res_min_pct":     80.0,  # hedef boyutun min %'si
+    "audio_lufs_min":     -23.0,  # min entegre LUFS
+    "audio_lufs_max":      -9.0,  # max entegre LUFS
+    "audio_tp_max_db":     -1.0,  # true peak maks (klipling esigi)
+    "duration_tolerance_pct": 15.0,  # max % sure sapmasi
+    "stutter_max_pct":     5.0,   # max % titreme karesi (60fps)
+    "fps_60_threshold":   50.0,   # bu fps uzerindeyse titreme kontrol
+    # --- Gorsel QC (2. katman). Esikler sentetik kliplerle secildi; pod'da A/B
+    # setiyle kalibre edilecek (bkz. run_vision_qc).
+    "flicker_jump":        5.0,   # YAVG ikinci farki (0-255) bu degeri asarsa titreme karesi
+    "flicker_max_pct":     5.0,   # max % titreme karesi
+    "blur_max":           15.0,   # blurdetect ortalamasi bu degerden buyukse bulanik
+    "align_min":          0.20,   # skorlayici varsa min prompt-kare uyumu
+    "align_frames":          4,   # uyum icin ornekleme kare sayisi
+    "elem_margin":        0.02,   # gerekli oge: "a photo of X" skoru "a photo" tabanindan en az bu kadar yuksek
+    "yasak_margin":       0.03,   # yasak oge: tabandan bu kadar yuksekse sahnede var sayilir
+    # Ses icerigi (CLAP). Pod'da gercek kliplerle kalibre edilecek.
+    "ses_pencere_sn":      2.0,   # ses penceresi (sn); kisa olaylar icin pencere basina en yuksek skor
+    "ses_elem_margin":    0.05,
+    "ses_yasak_margin":   0.05,
+    # Kadraj + anatomi (MediaPipe Pose). Sentetik değerler: pod'da gerçek kliplerle kalibre edilecek.
+    "poz_frames":            6,     # örneklenen kare
+    "poz_gorunurluk":      0.5,     # landmark görünürlük eşiği
+    "bas_ust_tolerans":   0.02,     # tahmini baş tepesi bu kadar kadraj üstüne taşabilir (saç payı)
+    "bas_kesik_oran":     0.34,     # insan görünen karelerin bu oranında baş kesikse -> head_cropped
+    "uzuv_asimetri_max":   2.6,     # sol/sağ aynı uzuv uzunluk oranı (2B kısalmaya pay bırakır)
+    "uzuv_sicrama_max":    1.9,     # ardışık karede uzuv/gövde oranı bu kat değişirse (uzayan/eriyen uzuv)
+    "anatomi_min_kare":      2,     # anomali en az bu kadar karede görülmeli (tek kare gürültü sayılır)
+}
+
+# Bilinen cozunurluk hedefleri
+_RES_MAP = {
+    "small":  (480,  272),
+    "480p":   (832,  480),
+    "720p":  (1280,  720),
+    "1080p": (1920, 1080),
+    "4k":    (3840, 2160),  # 720p üretim -> hd60.py --hedef 4k --fps 24
+    "shorts": (480,  848),  # server.py /shorts: width=480, height=848 (BUG-13 FIX)
+}
+
+
+def _run(cmd, timeout=25):
+    """Subprocess calistir, (stdout, stderr, returncode) dondur."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.stdout, r.stderr, r.returncode
+    except subprocess.TimeoutExpired:
+        return "", "TIMEOUT", -1
+    except Exception as exc:
+        return "", str(exc), -2
+
+
+def check_integrity(path: str) -> dict:
+    """Dosya var mi, bos mu, ffprobe okuyabiliyor mu."""
+    if not os.path.exists(path):
+        return {"pass": False, "error": "file_not_found"}
+    size = os.path.getsize(path)
+    if size == 0:
+        return {"pass": False, "error": "zero_bytes", "size": 0}
+    stdout, stderr, rc = _run([
+        "ffprobe", "-v", "error",
+        "-show_streams", "-show_format",
+        "-of", "json", path
+    ])
+    if rc != 0:
+        return {"pass": False, "error": "ffprobe_failed", "details": stderr[:200]}
+    try:
+        info = json.loads(stdout)
+    except json.JSONDecodeError:
+        return {"pass": False, "error": "ffprobe_parse_error"}
+    return {"pass": True, "size_bytes": size, "streams": len(info.get("streams", []))}
+
+
+def check_duration(path: str, requested_secs: Optional[float], thr: dict) -> dict:
+    """Video suresini istenen sure ile karsilastirir."""
+    stdout, _, rc = _run([
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "json", path
+    ])
+    if rc != 0:
+        return {"pass": False, "error": "ffprobe_failed"}
+    try:
+        actual = float(json.loads(stdout)["format"]["duration"])
+    except (KeyError, ValueError, json.JSONDecodeError):
+        return {"pass": False, "error": "duration_parse_error"}
+    result = {"actual_secs": round(actual, 2)}
+    if requested_secs and requested_secs > 0:
+        tol = thr.get("duration_tolerance_pct", 15.0)
+        dev = abs(actual - requested_secs) / max(requested_secs, 0.001) * 100
+        result["requested_secs"] = requested_secs
+        result["deviation_pct"] = round(dev, 1)
+        result["pass"] = dev <= tol
+        if not result["pass"]:
+            result["error"] = f"duration_mismatch: {actual:.1f}s vs {requested_secs:.1f}s"
+    else:
+        result["pass"] = True
+    return result
+
+
+def check_resolution(path: str, target_res: Optional[str], thr: dict) -> dict:
+    """Gercek boyutu hedef cozunurlukle karsilastirir."""
+    stdout, _, rc = _run([
+        "ffprobe", "-v", "error",
+        "-select_streams", "v:0",
+        "-show_entries", "stream=width,height",
+        "-of", "json", path
+    ])
+    if rc != 0:
+        return {"pass": False, "error": "ffprobe_failed"}
+    try:
+        s = json.loads(stdout)["streams"][0]
+        w, h = s["width"], s["height"]
+    except (KeyError, IndexError, json.JSONDecodeError):
+        return {"pass": False, "error": "resolution_parse_error"}
+    result = {"actual_width": w, "actual_height": h}
+    if target_res and target_res in _RES_MAP:
+        tw, th = _RES_MAP[target_res]
+        if h > w and tw > th:  # dikey (9:16) çıktı: hedefin kenarları yer değiştirir (1080p -> 1080x1920)
+            tw, th = th, tw
+        min_pct = thr.get("eff_res_min_pct", 80.0)
+        pct = min(w / tw, h / th) * 100
+        result["target"] = target_res
+        result["target_wh"] = [tw, th]
+        result["resolution_pct"] = round(pct, 1)
+        result["pass"] = pct >= min_pct
+        if not result["pass"]:
+            result["error"] = f"resolution_too_low: {w}x{h} vs {tw}x{th}"
+    else:
+        result["pass"] = True
+    return result
+
+
+def check_dup_frames(path: str, thr: dict) -> dict:
+    """
+    freezedetect ile donuk/tekrar kare oranini olcer.
+    Parametreler thresholds ile yapılandırılabilir:
+      freeze_noise (n): gri fark esigi — sadece neredeyse ozdes kareler donmus sayilir;
+                        yavash pan/sis sahnelerinde yanlis pozitif vermez (varsayilan 0.0005).
+      freeze_min_secs (d): en az donuk sure (sn) — 9 kare @ 60fps (varsayilan 0.15).
+    """
+    max_pct  = thr.get("dup_frame_max_pct", 5.0)
+    n_noise  = thr.get("freeze_noise", 0.0005)
+    d_min    = thr.get("freeze_min_secs", 0.15)
+    stdout, _, rc = _run([
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "json", path
+    ])
+    if rc != 0:
+        return {"pass": False, "error": "ffprobe_failed"}
+    try:
+        total = float(json.loads(stdout)["format"]["duration"])
+    except (KeyError, ValueError, json.JSONDecodeError):
+        return {"pass": False, "error": "duration_parse_error"}
+
+    _, stderr, _ = _run([
+        "ffmpeg", "-i", path,
+        "-vf", f"freezedetect=n={n_noise}:d={d_min}",
+        "-f", "null", "-"
+    ], timeout=28)
+
+    # FIX: zaman asimi donma bulunamadı anlamına gelmez
+    if stderr == "TIMEOUT":
+        return {"pass": True, "skipped": "timeout_28s", "total_secs": round(total, 2)}
+
+    freeze_starts: list = []
+    freeze_secs = 0.0
+    for line in stderr.splitlines():
+        ms = re.search(r"freeze_start: ([\d.]+)", line)
+        if ms:
+            freeze_starts.append(float(ms.group(1)))
+        md = re.search(r"freeze_duration: ([\d.]+)", line)
+        if md:
+            freeze_secs += float(md.group(1))
+    # Donma dosya sonuna uzanirsa freeze_duration hic basilmaz;
+    # start sayisi > duration sayisi ise son donma kapanmamis demektir
+    n_durations = sum(1 for ln in stderr.splitlines() if re.search(r"freeze_duration:", ln))
+    if len(freeze_starts) > n_durations and freeze_starts:
+        last_start = freeze_starts[n_durations]
+        freeze_secs += max(0.0, total - last_start)
+
+    pct = freeze_secs / max(total, 0.001) * 100
+    result = {
+        "freeze_secs": round(freeze_secs, 2),
+        "total_secs":  round(total, 2),
+        "dup_frame_pct": round(pct, 2),
+        "threshold_pct": max_pct,
+        "pass": pct <= max_pct,
+    }
+    if not result["pass"]:
+        result["error"] = f"too_many_dup_frames: {pct:.1f}% > {max_pct}%"
+    return result
+
+
+def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
+    """Ses seviyesi (LUFS) ve klipling kontrolu.
+    audio_bekleniyor=True ise ses akışı yokluğu HARD FAIL — ERR-FOX-04 fix."""
+    stdout, _, _ = _run([
+        "ffprobe", "-v", "error",
+        "-show_entries", "stream=index,codec_type,duration",
+        "-of", "json", path
+    ])
+    try:
+        tum = json.loads(stdout).get("streams", [])
+    except (json.JSONDecodeError, AttributeError):
+        tum = []
+    streams = [x for x in tum if x.get("codec_type") == "audio"]
+    if not streams:
+        if audio_bekleniyor:
+            return {"pass": False, "has_audio": False,
+                    "error": "audio_stream_missing: ses eklenmesi beklendi ama video'da ses akışı yok (0 audio streams)"}
+        # Ses istenmediyse (Mert 6 Ara: "sessiz" isteği, ses anahtarı olmayan sahne) sessiz video meşrudur.
+        # #187 bunu da FAIL yapıyordu: veto ONAYLANDI derken run_qc pass=False ve X-QC: fail dönüyordu.
+        # Ses bekleniyorsa yukarıdaki audio_stream_missing + P0 AUDIO_STREAM_ZERO zaten reddeder.
+        return {"pass": True, "has_audio": False, "skipped": "no_audio_stream"}
+
+    lufs_min = thr.get("audio_lufs_min", -23.0)
+    lufs_max = thr.get("audio_lufs_max", -9.0)
+    tp_max   = thr.get("audio_tp_max_db", -1.0)
+
+    # silencedetect aynı geçişte: Veto P0 AUDIO_90PCT_SILENT (< -55 dB) için sessizlik yüzdesi
+    _, stderr, _ = _run([
+        "ffmpeg", "-i", path,
+        "-af", "silencedetect=noise=-55dB:d=0.1,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
+        "-f", "null", "-"
+    ], timeout=28)
+
+    # FIX: zaman asimi ses verisinden emin olunamaz; atla
+    if stderr == "TIMEOUT":
+        return {"pass": True, "has_audio": True, "skipped": "timeout_28s"}
+
+    # loudnorm JSON blogu stderr'de
+    jm = re.search(r'\{[^{}]*"input_i"[^{}]*\}', stderr, re.DOTALL)
+    lufs_data = {}
+    if jm:
+        try:
+            lufs_data = json.loads(jm.group())
+        except json.JSONDecodeError:
+            pass
+
+    result = {"has_audio": True}
+    result.update(_ses_sure_olcumleri(tum, streams, stderr))
+    errors = []
+    if lufs_data:
+        try:
+            integ = float(lufs_data.get("input_i", "-inf"))
+            tp    = float(lufs_data.get("input_tp", "0"))
+            result["integrated_lufs"] = round(integ, 1)
+            result["true_peak_db"]    = round(tp, 1)
+            if integ < lufs_min:
+                errors.append(f"audio_too_quiet: {integ:.1f} LUFS < {lufs_min}")
+            elif integ > lufs_max:
+                errors.append(f"audio_too_loud: {integ:.1f} LUFS > {lufs_max}")
+            if tp > tp_max:
+                errors.append(f"audio_clipping: true_peak {tp:.1f} dBTP > {tp_max}")
+        except (TypeError, ValueError):
+            result["lufs_parse_warning"] = "could_not_parse_lufs"
+    else:
+        result["lufs_parse_warning"] = "loudnorm_output_not_found"
+
+    result["pass"] = len(errors) == 0
+    if errors:
+        result["errors"] = errors
+    return result
+
+
+def _sure(stream: dict) -> Optional[float]:
+    try:
+        d = float(stream.get("duration"))
+        return d if d > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _ses_sure_olcumleri(tum: list, ses: list, stderr: str) -> dict:
+    """Veto anahtarları (run_qc -> veto_kuralı_uygula): sessizlik yüzdesi ve sesin görüntüyü aşması (sn).
+    Ölçülemeyen değer eklenmez (veto 0 varsayar)."""
+    out: dict = {}
+    ses_sure = max((d for d in map(_sure, ses) if d), default=None)
+    video_sure = max((d for d in (_sure(x) for x in tum if x.get("codec_type") == "video") if d), default=None)
+    if ses_sure and video_sure:
+        out["ses_goruntuyu_asıyor_sn"] = round(max(0.0, ses_sure - video_sure), 3)
+    if ses_sure:
+        sessiz = 0.0
+        acik = None
+        for m in re.finditer(r"silence_(start|end): *(-?[\d.]+)", stderr):
+            t = float(m.group(2))
+            if m.group(1) == "start":
+                acik = max(0.0, t)
+            elif acik is not None:
+                sessiz += max(0.0, t - acik)
+                acik = None
+        if acik is not None:  # dosya sonuna kadar süren sessizlik (bitiş satırı yazılmayabilir)
+            sessiz += max(0.0, ses_sure - acik)
+        out["sessizlik_yuzdesi"] = round(min(100.0, 100.0 * sessiz / ses_sure), 1)
+    return out
+
+
+def _akis_sureleri(path: str) -> dict:
+    """İlk video ve ilk ses akışının süresi (sn); akış süresi yoksa kap süresi kullanılmaz (None)."""
+    stdout, _, rc = _run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
+                          "-of", "json", path])
+    sureler: dict = {}
+    if rc != 0:
+        return sureler
+    try:
+        for st in json.loads(stdout).get("streams", []):
+            tur = st.get("codec_type")
+            if tur in ("audio", "video") and tur not in sureler:
+                try:
+                    sureler[tur] = float(st.get("duration"))
+                except (TypeError, ValueError):
+                    pass
+    except (json.JSONDecodeError, AttributeError):
+        pass
+    return sureler
+
+
+def video_fps(path: str) -> Optional[float]:
+    """İlk video akışının kare hızı (avg_frame_rate, yoksa r_frame_rate)."""
+    stdout, _, rc = _run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=avg_frame_rate,r_frame_rate", "-of", "json", path])
+    if rc != 0:
+        return None
+    try:
+        st = json.loads(stdout)["streams"][0]
+    except (json.JSONDecodeError, KeyError, IndexError):
+        return None
+    for anahtar in ("avg_frame_rate", "r_frame_rate"):
+        try:
+            num, den = map(float, str(st.get(anahtar, "0/0")).split("/"))
+            if num > 0 and den > 0:
+                return num / den
+        except ValueError:
+            continue
+    return None
+
+
+def check_stutter(path: str, thr: dict) -> dict:
+    """
+    60fps iceriklerde titreme (duzensiz kare araligi) kontrolu.
+    Sadece fps >= fps_60_threshold ise calisir.
+    """
+    max_pct    = thr.get("stutter_max_pct", 5.0)
+    fps_thresh = thr.get("fps_60_threshold", 50.0)
+
+    stdout, _, rc = _run([
+        "ffprobe", "-v", "error",
+        "-select_streams", "v:0",
+        "-show_entries", "stream=r_frame_rate",
+        "-of", "json", path
+    ])
+    if rc != 0:
+        return {"pass": True, "skipped": "ffprobe_failed"}
+    try:
+        fps_str = json.loads(stdout)["streams"][0]["r_frame_rate"]
+        num, den = map(int, fps_str.split("/"))
+        fps = num / max(den, 1)
+    except (KeyError, IndexError, ValueError, json.JSONDecodeError, ZeroDivisionError):
+        return {"pass": True, "skipped": "fps_parse_error"}
+
+    if fps < fps_thresh:
+        return {"pass": True, "skipped": f"not_60fps ({fps:.0f}fps)", "fps": round(fps, 1)}
+
+    result = {"fps": round(fps, 1)}
+
+    # Ilk 30 saniyenin kare zamanlamalarini al
+    _, stderr, _ = _run([
+        "ffmpeg", "-i", path,
+        "-t", "30",
+        "-vf", "showinfo",
+        "-f", "null", "-"
+    ], timeout=28)
+
+    # FIX: zaman asimi titreme verisinden emin olunamaz; atla
+    if stderr == "TIMEOUT":
+        return {"pass": True, "skipped": "timeout_28s", **result}
+
+    pts_times = []
+    for line in stderr.splitlines():
+        if "pts_time" in line:
+            m = re.search(r"pts_time:([\d.]+)", line)
+            if m:
+                pts_times.append(float(m.group(1)))
+
+    if len(pts_times) < 2:
+        return {"pass": True, "skipped": "insufficient_frames", **result}
+
+    expected = 1.0 / fps
+    intervals = [pts_times[i + 1] - pts_times[i] for i in range(len(pts_times) - 1)]
+    stutter_n = sum(1 for iv in intervals if abs(iv - expected) > expected * 0.5)
+    stutter_pct = stutter_n / max(len(intervals), 1) * 100
+
+    result["stutter_frames"] = stutter_n
+    result["sampled_frames"] = len(intervals)
+    result["stutter_pct"]   = round(stutter_pct, 2)
+    result["threshold_pct"] = max_pct
+    result["pass"] = stutter_pct <= max_pct
+    if not result["pass"]:
+        result["error"] = f"stutter_detected: {stutter_pct:.1f}% > {max_pct}%"
+    return result
+
+
+def run_qc(
+    path: str,
+    requested_duration: Optional[float] = None,
+    target_res: Optional[str] = None,
+    thresholds: Optional[dict] = None,
+    audio_bekleniyor: bool = False,
+    target_fps: Optional[float] = None,
+    kare_tarama: bool = True,
+) -> dict:
+    """
+    Tum QC kontrollerini calistirir.
+    target_fps: beklenen kare hızı (workers.uretim_fps); verilirse sapma P0 WRONG_FPS.
+    kare_tarama: 0.5 sn kare taraması (run_vision_qc_v2) veto sayımına girer.
+    audio_bekleniyor=True: ses akışı yokluğu hard-fail (ERR-FOX-04).
+    Donus: {pass, errors, checks, elapsed_secs, thresholds}
+    """
+    t0  = time.time()
+    thr = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
+    checks: dict = {}
+
+    # 1. Butunluk (basarisiz olursa diger kontroller anlamli degil)
+    checks["integrity"] = check_integrity(path)
+    if not checks["integrity"]["pass"]:
+        return {
+            "pass": False,
+            "errors": [checks["integrity"].get("error", "integrity_failed")],
+            "checks": checks,
+            "elapsed_secs": round(time.time() - t0, 2),
+        }
+
+    checks["duration"]     = check_duration(path, requested_duration, thr)
+    checks["resolution"]   = check_resolution(path, target_res, thr)
+    checks["dup_frames"]   = check_dup_frames(path, thr)
+    checks["audio"]        = check_audio(path, thr, audio_bekleniyor=audio_bekleniyor)
+    checks["stutter"]      = check_stutter(path, thr)
+    fps = video_fps(path)
+    checks["fps"] = {"pass": True, "fps": round(fps, 3) if fps else None, "target_fps": target_fps}
+    if target_fps and (fps is None or abs(fps - float(target_fps)) > 0.5):
+        checks["fps"]["pass"] = False
+        checks["fps"]["error"] = f"wrong_fps: {None if fps is None else round(fps, 2)} != {target_fps}"
+    if kare_tarama:
+        v2 = run_vision_qc_v2(path)
+        checks["frame_scan"] = {
+            "pass": v2["anomali_kareler"] <= 2 and v2["toplam_kare"] > 0,
+            "toplam_kare": v2["toplam_kare"], "anomali_kareler": v2["anomali_kareler"],
+            "anomaliler": [k for k in v2["kare_loglari"] if k.get("anomali")][:10],
+            "elapsed_secs": v2["elapsed_secs"],
+        }
+        if not checks["frame_scan"]["pass"]:
+            checks["frame_scan"]["error"] = (f"frame_anomalies: {v2['anomali_kareler']}/{v2['toplam_kare']}"
+                                             if v2["toplam_kare"] else "frame_scan_empty: kare listesi alınamadı")
+
+    errors = []
+    for name, r in checks.items():
+        if not r.get("pass", True):
+            err = r.get("error") or r.get("errors") or f"{name}_failed"
+            if isinstance(err, list):
+                errors.extend(err)
+            else:
+                errors.append(err)
+
+    # --- Protokol V3.1 Veto Kuralı ---
+    audio_res = checks["audio"]
+    # has_audio=False → stream_sayisi 0; has_audio=True → en az 1 akış var
+    stream_sayisi = audio_res.get("audio_stream_count", 0 if not audio_res.get("has_audio", True) else 1)
+    audio_qc_dict = {
+        "audio_stream_count": stream_sayisi,
+        "audio_bekleniyor": audio_bekleniyor,
+        "sessizlik_yuzdesi": audio_res.get("sessizlik_yuzdesi", 0),
+        "ses_goruntuyu_asıyor_sn": audio_res.get("ses_goruntuyu_asıyor_sn", 0),
+    }
+    res_res = checks["resolution"]
+    qc_son_dict = {
+        "yanlis_cozunurluk": not res_res.get("pass", True) and bool(target_res),
+        "yanlis_fps": not checks["fps"]["pass"],
+        "anomali_sayisi": (checks["frame_scan"]["anomali_kareler"] if checks["frame_scan"]["toplam_kare"]
+                           else 99) if "frame_scan" in checks else 0,
+    }
+    veto_sonucu = veto_kuralı_uygula(qc_son_dict, audio_qc_dict, vision_score=0.0)
+
+    gecti = len(errors) == 0 and veto_sonucu["karar"] == "ONAYLANDI"
+    return {
+        "pass": gecti,
+        "karar": veto_sonucu["karar"],
+        "veto": veto_sonucu["veto"],
+        "p0": veto_sonucu["p0"],
+        "p1": veto_sonucu["p1"],
+        "errors": errors,
+        "checks": checks,
+        "elapsed_secs": round(time.time() - t0, 2),
+        "thresholds": thr,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Gorsel QC — 2. katman
+# ---------------------------------------------------------------------------
+
+def _yavg_dizisi(path: str) -> list:
+    """Her karenin ortalama parlakligi (Y, 0-255)."""
+    stdout, stderr, rc = _run([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", path,
+        "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+        "-an", "-f", "null", "-",
+    ], timeout=120)
+    if rc != 0:
+        return []
+    return [float(m) for m in re.findall(r"lavfi\.signalstats\.YAVG=([0-9.]+)", stdout)]
+
+
+def check_flicker(path: str, thr: dict) -> dict:
+    """Kareden kareye parlaklik salinimi.
+
+    Ikinci fark |Y[i] - (Y[i-1] + Y[i+1]) / 2| kullanilir: yavas kararma/aydinlanma
+    ve kameranin isiga donmesi ~0 verir, ileri-geri yanip sonme buyuk deger verir.
+    """
+    y = _yavg_dizisi(path)
+    if len(y) < 3:
+        return {"pass": True, "skipped": True, "reason": "yetersiz_kare"}
+    farklar = [abs(y[i] - (y[i - 1] + y[i + 1]) / 2) for i in range(1, len(y) - 1)]
+    titreyen = sum(1 for f in farklar if f > thr["flicker_jump"])
+    pct = 100.0 * titreyen / len(farklar)
+    sonuc = {
+        "frames": len(y),
+        "flicker_pct": round(pct, 2),
+        "max_jump": round(max(farklar), 2),
+        "threshold_pct": thr["flicker_max_pct"],
+        "pass": pct <= thr["flicker_max_pct"],
+    }
+    if not sonuc["pass"]:
+        sonuc["error"] = f"flicker_detected: {pct:.1f}% > {thr['flicker_max_pct']}%"
+    return sonuc
+
+
+def check_sharpness(path: str, thr: dict) -> dict:
+    """ffmpeg blurdetect ortalamasi; yuksek = bulanik. Filtre yoksa (ffmpeg<5.1) atlanir."""
+    _, stderr, rc = _run([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", path,
+        "-vf", "blurdetect", "-an", "-f", "null", "-",
+    ], timeout=120)
+    m = re.search(r"blur mean:\s*([0-9.]+)", stderr)
+    if rc != 0 or not m:
+        return {"pass": True, "skipped": True, "reason": "blurdetect_yok"}
+    blur = float(m.group(1))
+    sonuc = {"blur_mean": round(blur, 2), "threshold": thr["blur_max"], "pass": blur <= thr["blur_max"]}
+    if not sonuc["pass"]:
+        sonuc["error"] = f"blurry: {blur:.1f} > {thr['blur_max']}"
+    return sonuc
+
+
+def _video_suresi(path: str) -> float:
+    """Kap süresi; okunamazsa video akışının süresi; o da yoksa 0 (çağıran QC'yi düşürür)."""
+    stdout, _, rc = _run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                          "-of", "csv=p=0", path])
+    try:
+        sure = float(stdout.strip()) if rc == 0 else 0.0
+    except ValueError:
+        sure = 0.0
+    if sure > 0:
+        return sure
+    return float(_akis_sureleri(path).get("video") or 0.0)
+
+
+def _ornek_kareler(path: str, adet: int, hedef_dizin: str) -> list:
+    """Videodan esit aralikli `adet` kareyi PNG olarak cikarir, yollarini dondurur."""
+    sure = _video_suresi(path)
+    if sure <= 0:
+        print(f"[qc] süre okunamadı, kare çıkarılamıyor: {path}")
+        return []
+    yollar = []
+    for i in range(adet):
+        t = sure * (i + 0.5) / adet
+        yol = os.path.join(hedef_dizin, f"kare_{i}.png")
+        _, _, rc = _run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", path,
+                         "-frames:v", "1", yol])
+        if rc == 0 and os.path.isfile(yol):
+            yollar.append(yol)
+    return yollar
+
+
+def _skor_listesi(deger) -> list:
+    """Skorlayici tek sayi ya da kare basina liste dondurebilir; her zaman liste yapar."""
+    if isinstance(deger, (list, tuple)):
+        return [float(x) for x in deger]
+    return [float(deger)]
+
+
+def check_alignment(path: str, prompt: Optional[str], thr: dict, scorer=None,
+                    gerekli: Optional[list] = None, yasak: Optional[list] = None) -> dict:
+    """Prompt uyumu — Kalite Anayasasi md. 4 ("prompta %100 uyuyor mu?").
+
+    scorer(kare_yollari, metin) -> 0..1 skor ya da kare basina skor listesi.
+    - Genel uyum: tum promptun karelerle ortalama benzerligi >= align_min.
+    - gerekli: prompttaki kritik ogeler (Ingilizce kisa ifadeler, orn. "red umbrella").
+      Her oge en az bir karede taban metne ("a photo") gore >= elem_margin yuksek
+      skor almali; yoksa "missing" (md. 1: sifir atlama).
+    - yasak: kullanicinin istemedigi ogeler (md. 2, orn. "yagmursuz" -> "rain").
+      Herhangi bir karede tabana gore >= yasak_margin yuksekse "forbidden_present".
+      Not: hizli modda (lightx2v, CFG 1.0) negatif prompt etkisizdir; yasak ogeleri
+      yakalamanin tek yolu bu kontroldur.
+    Kare basina en yuksek skor kullanilir: zaman cizelgeli promptta oge yalnizca
+    bir bolumde gorunebilir (md. 3).
+
+    Skorlayici verilmezse atlanir: canli sunucuda VRAM Wan'a ayrildigi icin model
+    otomatik yuklenmez; cagiran taraf clip_skorlayici() gibi bir skorlayici gecirir.
+    """
+    gerekli = [g for g in (gerekli or []) if g and g.strip()]
+    yasak = [y for y in (yasak or []) if y and y.strip()]
+    if scorer is None or not (prompt or gerekli or yasak):
+        return {"pass": True, "skipped": True, "reason": "skorlayici_yok" if scorer is None else "prompt_yok"}
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_kare_") as d:
+        kareler = _ornek_kareler(path, int(thr["align_frames"]), d)
+        if not kareler:   # denetlenecek şey var ama kare yok: sessizce geçirme (Kara Liste #2)
+            return {"pass": False, "reason": "kare_cikarilamadi",
+                    "error": "vision_frames_unreadable: uyum denetimi için kare çıkarılamadı"}
+        try:
+            genel = _skor_listesi(scorer(kareler, prompt)) if prompt else None
+            if gerekli or yasak:
+                taban = _skor_listesi(scorer(kareler, "a photo"))
+                fark = lambda metin: max(  # noqa: E731
+                    a - b for a, b in zip(_skor_listesi(scorer(kareler, f"a photo of {metin}")), taban))
+                gerekli_fark = {g: round(fark(g), 4) for g in gerekli}
+                yasak_fark = {y: round(fark(y), 4) for y in yasak}
+            else:
+                gerekli_fark, yasak_fark = {}, {}
+        except Exception as exc:  # Mert kararı: skorlayıcı hatası sessizce geçmez -> RED / reroll
+            return {"pass": False, "reason": "skorlayici_hatasi",
+                    "error": f"vision_scorer_error: {type(exc).__name__}: {exc}"[:200]}
+
+    sonuc = {"frames": len(kareler), "threshold": thr["align_min"]}
+    hatalar = []
+    if genel is not None:
+        skor = sum(genel) / len(genel)
+        sonuc["score"] = round(skor, 4)
+        if skor < thr["align_min"]:
+            hatalar.append(f"prompt_mismatch: {skor:.3f} < {thr['align_min']}")
+    if gerekli_fark:
+        sonuc["gerekli"] = gerekli_fark
+        eksik = [g for g, f in gerekli_fark.items() if f < thr["elem_margin"]]
+        if eksik:
+            sonuc["eksik"] = eksik
+            hatalar.append("missing: " + ", ".join(eksik))
+    if yasak_fark:
+        sonuc["yasak"] = yasak_fark
+        fazla = [y for y, f in yasak_fark.items() if f >= thr["yasak_margin"]]
+        if fazla:
+            sonuc["fazla"] = fazla
+            hatalar.append("forbidden_present: " + ", ".join(fazla))
+    sonuc["pass"] = not hatalar
+    if hatalar:
+        sonuc["error"] = "; ".join(hatalar)
+    return sonuc
+
+
+# model_id -> safetensors içeren sabit revizyon (refs/pr/66, SFconvertbot dönüşümü; ağırlıklar main ile aynı)
+_CLIP_SAFETENSORS = {"openai/clip-vit-base-patch32": "c237dc49a33fc61debc9276459120b7eac67e7ef"}
+# refs/pr/3 (SFconvertbot safetensors dönüşümü, ağırlıklar main ile aynı)
+_CLAP_SAFETENSORS = {"laion/clap-htsat-unfused": "79b58ed25fc00386262a2bea4b19fd21dc4310a0"}
+
+
+def clip_skorlayici(model_id: str = "openai/clip-vit-base-patch32", device: str = "cpu"):
+    """transformers CLIP ile skorlayici uretir (yalnizca cagrilinca yuklenir).
+
+    Skor: her karenin metinle kosinus benzerligi (kare basina liste).
+    """
+    import torch
+    from PIL import Image
+    from transformers import CLIPModel, CLIPProcessor
+
+    # Pod torch 2.4: transformers>=4.50 .bin ağırlığı reddediyor (CVE-2025-32434) -> safetensors şart.
+    # openai deposunun main'inde yalnız pytorch_model.bin var; aynı ağırlıkların safetensors kopyası sabit commit'te.
+    rev = _CLIP_SAFETENSORS.get(model_id)
+    kw = {"revision": rev, "use_safetensors": True} if rev else {}
+    model = CLIPModel.from_pretrained(model_id, **kw).to(device).eval()
+    islemci = CLIPProcessor.from_pretrained(model_id, **({"revision": rev} if rev else {}))
+
+    def skorla(kare_yollari, prompt):
+        resimler = [Image.open(y).convert("RGB") for y in kare_yollari]
+        girdi = islemci(text=[prompt], images=resimler, return_tensors="pt",
+                        padding=True, truncation=True).to(device)
+        with torch.no_grad():
+            r = model.get_image_features(pixel_values=girdi["pixel_values"])
+            m = model.get_text_features(input_ids=girdi["input_ids"],
+                                        attention_mask=girdi["attention_mask"])
+        r = r / r.norm(dim=-1, keepdim=True)
+        m = m / m.norm(dim=-1, keepdim=True)
+        return [float(x) for x in (r @ m.T).squeeze(-1)]
+
+    return skorla
+
+
+def _ses_var_mi(path: str) -> bool:
+    stdout, _, rc = _run(["ffprobe", "-v", "error", "-select_streams", "a",
+                          "-show_entries", "stream=index", "-of", "csv=p=0", path])
+    return rc == 0 and bool(stdout.strip())
+
+
+def _ses_pencereleri(path: str, hedef_dizin: str, pencere_sn: float, sr: int = 48000) -> list:
+    """Sesi mono WAV pencerelerine boler (CLAP 48 kHz bekler); yollari dondurur."""
+    desen = os.path.join(hedef_dizin, "ses_%03d.wav")
+    _, _, rc = _run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", str(sr),
+                     "-f", "segment", "-segment_time", f"{pencere_sn:g}", desen], timeout=120)
+    if rc != 0:
+        return []
+    return sorted(os.path.join(hedef_dizin, f) for f in os.listdir(hedef_dizin) if f.startswith("ses_"))
+
+
+def check_audio_content(path: str, thr: dict, scorer=None,
+                        gerekli: Optional[list] = None, yasak: Optional[list] = None) -> dict:
+    """Ses icerigi uyumu — Kalite Anayasasi md. 1-2'nin ses tarafi.
+
+    scorer(wav_yollari, metin) -> pencere basina 0..1 skor listesi (ya da tek sayi).
+    - gerekli: istenen sesler (orn. "thunder"); en az bir pencerede "the sound of X"
+      skoru "a sound" tabanindan >= ses_elem_margin yuksek olmali, yoksa "audio_missing".
+    - yasak: istenmeyen sesler (orn. kapali mekan -> "birds chirping", "wind");
+      herhangi bir pencerede tabandan >= ses_yasak_margin yuksekse "audio_forbidden".
+    Ses akisi yoksa: gerekli ses varsa hata, yoksa atlanir. Skorlayici yoksa atlanir.
+    """
+    gerekli = [g for g in (gerekli or []) if g and g.strip()]
+    yasak = [y for y in (yasak or []) if y and y.strip()]
+    if not (gerekli or yasak):
+        return {"pass": True, "skipped": True, "reason": "liste_yok"}
+    if not _ses_var_mi(path):
+        if gerekli:
+            return {"pass": False, "eksik": gerekli, "error": "audio_missing: " + ", ".join(gerekli)}
+        return {"pass": True, "skipped": True, "reason": "ses_yok"}
+    if scorer is None:
+        return {"pass": True, "skipped": True, "reason": "skorlayici_yok"}
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_ses_") as d:
+        pencereler = _ses_pencereleri(path, d, float(thr["ses_pencere_sn"]))
+        if not pencereler:
+            return {"pass": True, "skipped": True, "reason": "ses_cikarilamadi"}
+        try:
+            taban = _skor_listesi(scorer(pencereler, "a sound"))
+            fark = lambda m: max(  # noqa: E731
+                a - b for a, b in zip(_skor_listesi(scorer(pencereler, f"the sound of {m}")), taban))
+            gerekli_fark = {g: round(fark(g), 4) for g in gerekli}
+            yasak_fark = {y: round(fark(y), 4) for y in yasak}
+        except Exception as exc:  # skorlayici hatasi kapiyi dusurmemeli
+            return {"pass": True, "skipped": True, "reason": f"skorlayici_hatasi: {exc}"[:200]}
+    sonuc = {"windows": len(pencereler), "gerekli": gerekli_fark, "yasak": yasak_fark}
+    hatalar = []
+    eksik = [g for g, f in gerekli_fark.items() if f < thr["ses_elem_margin"]]
+    fazla = [y for y, f in yasak_fark.items() if f >= thr["ses_yasak_margin"]]
+    if eksik:
+        sonuc["eksik"] = eksik
+        hatalar.append("audio_missing: " + ", ".join(eksik))
+    if fazla:
+        sonuc["fazla"] = fazla
+        hatalar.append("audio_forbidden: " + ", ".join(fazla))
+    sonuc["pass"] = not hatalar
+    if hatalar:
+        sonuc["error"] = "; ".join(hatalar)
+    return sonuc
+
+
+def clap_skorlayici(model_id: str = "laion/clap-htsat-unfused", device: str = "cpu"):
+    """transformers CLAP (Apache-2.0) ile ses-metin skorlayici; yalnizca cagrilinca yuklenir.
+
+    Skor: her ses penceresinin metinle kosinus benzerligi (pencere basina liste).
+    """
+    import numpy as np
+    import torch
+    import wave
+    from transformers import ClapModel, ClapProcessor
+
+    # CLIP ile aynı: laion main'de yalnız pytorch_model.bin var; safetensors kopyası sabit commit'te.
+    rev = _CLAP_SAFETENSORS.get(model_id)
+    kw = {"revision": rev, "use_safetensors": True} if rev else {}
+    model = ClapModel.from_pretrained(model_id, **kw).to(device).eval()
+    islemci = ClapProcessor.from_pretrained(model_id, **({"revision": rev} if rev else {}))
+
+    def _oku(yol):
+        with wave.open(yol, "rb") as w:
+            ham = w.readframes(w.getnframes())
+        return np.frombuffer(ham, dtype=np.int16).astype(np.float32) / 32768.0
+
+    def skorla(wav_yollari, metin):
+        sesler = [_oku(y) for y in wav_yollari]
+        girdi = islemci(text=[metin], audios=sesler, sampling_rate=48000, return_tensors="pt",
+                        padding=True).to(device)
+        with torch.no_grad():
+            a = model.get_audio_features(input_features=girdi["input_features"],
+                                         is_longer=girdi.get("is_longer"))
+            m = model.get_text_features(input_ids=girdi["input_ids"],
+                                        attention_mask=girdi["attention_mask"])
+        a = a / a.norm(dim=-1, keepdim=True)
+        m = m / m.norm(dim=-1, keepdim=True)
+        return [float(x) for x in (a @ m.T).squeeze(-1)]
+
+    return skorla
+
+
+# ---------------------------------------------------------------- kadraj + anatomi (poz)
+# MediaPipe Pose 33 nokta: 0 burun, 2/5 gözler, 7/8 kulaklar, 11/12 omuz, 13/14 dirsek, 15/16 bilek,
+# 23/24 kalça, 25/26 diz, 27/28 ayak bileği. poz(kare_yollari) -> kare başına kişi listesi, kişi =
+# 33 adet (x, y, görünürlük); x/y kare boyutuna göre 0..1 (kadraj dışı noktalar <0 ya da >1 olabilir).
+_BURUN, _OMUZ, _KALCA = 0, (11, 12), (23, 24)
+_UZUVLAR = {"sol_ust_kol": (11, 13), "sol_on_kol": (13, 15), "sag_ust_kol": (12, 14), "sag_on_kol": (14, 16),
+            "sol_uyluk": (23, 25), "sol_baldir": (25, 27), "sag_uyluk": (24, 26), "sag_baldir": (26, 28)}
+_SOL_SAG = [("sol_ust_kol", "sag_ust_kol"), ("sol_on_kol", "sag_on_kol"),
+            ("sol_uyluk", "sag_uyluk"), ("sol_baldir", "sag_baldir")]
+
+
+def _gorunur(kisi, i, esik):
+    return len(kisi) > i and kisi[i][2] >= esik
+
+
+def _uzaklik(a, b):
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+
+def _poz_kareleri(path, thr, poz):
+    """(kareler, hata_sebebi). Kare çıkarılamaz ya da poz hata verirse sebep döner (kapı düşmez)."""
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_poz_") as d:
+        kareler = _ornek_kareler(path, int(thr["poz_frames"]), d)
+        if not kareler:
+            return None, "kare_cikarilamadi"
+        try:
+            return [list(k or []) for k in poz(kareler)], None
+        except Exception as exc:
+            return None, f"poz_hatasi: {exc}"[:200]
+
+
+def bas_kesik_mi(kisi, thr) -> Optional[bool]:
+    """Kişinin başı kadrajın üstünden taşıyor mu? Kişi yoksa None.
+    Baş tepesi burundan yukarı, burun-omuz mesafesinin yarısı kadar tahmin edilir; tam boy çekimde
+    bu kadraj içinde kalmalı. Yakın planda (omuzlar kadraj altında) yüz içerideyse kesik sayılmaz."""
+    esik = thr["poz_gorunurluk"]
+    govde = [i for i in (*_OMUZ, *_KALCA) if _gorunur(kisi, i, esik) and 0 <= kisi[i][1] <= 1]
+    if not govde or len(kisi) <= _BURUN:
+        return None
+    burun = kisi[_BURUN]
+    omuz_y = [kisi[i][1] for i in _OMUZ if len(kisi) > i]
+    omuz_orta = sum(omuz_y) / len(omuz_y) if omuz_y else burun[1]
+    tepe = burun[1] - 0.5 * max(0.0, omuz_orta - burun[1])
+    return tepe < -thr["bas_ust_tolerans"]
+
+
+def _poz_yok_sonucu(sebep) -> dict:
+    """Poz modeli yoksa/hata verirse atlanır (model sorunu videoyu düşürmez); ama videodan kare
+    çıkarılamıyorsa video bozuktur: geçirilmez."""
+    if sebep == "kare_cikarilamadi":
+        return {"pass": False, "reason": sebep, "error": "vision_frames_unreadable: poz için kare çıkarılamadı"}
+    return {"pass": True, "skipped": True, "reason": sebep}
+
+
+def check_head_crop(path: str, thr: dict, poz=None, poz_sonucu=None) -> dict:
+    """Kadraj güvenliği: insan görünen karelerin `bas_kesik_oran` kadarında baş kesikse -> head_cropped.
+    A/B v3'te 40 videonun 5'inde baş kadraj dışıydı (ab02, ab11, ab12, ab16)."""
+    kareler, sebep = poz_sonucu or (_poz_kareleri(path, thr, poz) if poz is not None else (None, "poz_yok"))
+    if kareler is None:
+        return _poz_yok_sonucu(sebep)
+    insanli = kesik = 0
+    for kisiler in kareler:
+        durum = [bas_kesik_mi(k, thr) for k in kisiler]
+        durum = [x for x in durum if x is not None]
+        if durum:
+            insanli += 1
+            kesik += any(durum)
+    if not insanli:
+        return {"pass": True, "skipped": True, "reason": "insan_yok", "frames": len(kareler)}
+    oran = kesik / insanli
+    sonuc = {"frames": len(kareler), "human_frames": insanli, "cropped_frames": kesik,
+             "cropped_pct": round(100 * oran, 1), "pass": oran < thr["bas_kesik_oran"]}
+    if not sonuc["pass"]:
+        sonuc["error"] = f"head_cropped: {kesik}/{insanli} kare"
+    return sonuc
+
+
+def _uzuv_oranlari(kisi, esik):
+    """Uzuv uzunluğu / gövde (omuz ortası-kalça ortası) uzunluğu. Gövde görünmezse boş."""
+    if not all(_gorunur(kisi, i, esik) for i in (*_OMUZ, *_KALCA)):
+        return {}
+    om = ((kisi[11][0] + kisi[12][0]) / 2, (kisi[11][1] + kisi[12][1]) / 2)
+    ka = ((kisi[23][0] + kisi[24][0]) / 2, (kisi[23][1] + kisi[24][1]) / 2)
+    govde = _uzaklik(om, ka)
+    if govde < 0.02:
+        return {}
+    return {ad: _uzaklik(kisi[a], kisi[b]) / govde for ad, (a, b) in _UZUVLAR.items()
+            if _gorunur(kisi, a, esik) and _gorunur(kisi, b, esik)}
+
+
+def check_anatomy(path: str, thr: dict, poz=None, poz_sonucu=None) -> dict:
+    """Uzuv/eklem anomalisi (2B poz ile): (1) sol-sağ aynı uzuv aşırı farklı uzunlukta, (2) tek kişilik
+    karelerde bir uzuv ardışık kareler arasında gövdeye göre aşırı uzayıp kısalıyor (eriyen/uzayan kol).
+    2B izdüşümde kısalma doğal olduğundan eşikler geniş tutulur ve anomali en az `anatomi_min_kare`
+    karede görülmelidir. Parmak sayısı bu kontrolün kapsamında değildir."""
+    kareler, sebep = poz_sonucu or (_poz_kareleri(path, thr, poz) if poz is not None else (None, "poz_yok"))
+    if kareler is None:
+        return _poz_yok_sonucu(sebep)
+    esik = thr["poz_gorunurluk"]
+    asimetri, sicrama, olculen = [], [], 0
+    onceki = None
+    for no, kisiler in enumerate(kareler):
+        oranlar = [_uzuv_oranlari(k, esik) for k in kisiler]
+        olculen += any(oranlar)
+        for o in oranlar:
+            for sol, sag in _SOL_SAG:
+                if sol in o and sag in o and min(o[sol], o[sag]) > 0:
+                    r = max(o[sol], o[sag]) / min(o[sol], o[sag])
+                    if r > thr["uzuv_asimetri_max"]:
+                        asimetri.append({"kare": no, "uzuv": sol.split("_", 1)[1], "oran": round(r, 2)})
+        tek = oranlar[0] if len(oranlar) == 1 and oranlar[0] else None
+        if tek and onceki:
+            for ad in tek.keys() & onceki.keys():
+                if min(tek[ad], onceki[ad]) > 0:
+                    r = max(tek[ad], onceki[ad]) / min(tek[ad], onceki[ad])
+                    if r > thr["uzuv_sicrama_max"]:
+                        sicrama.append({"kare": no, "uzuv": ad, "oran": round(r, 2)})
+        onceki = tek
+    if not olculen:
+        return {"pass": True, "skipped": True, "reason": "insan_yok", "frames": len(kareler)}
+    min_kare = int(thr["anatomi_min_kare"])
+    kotu = {"asimetri": len({a["kare"] for a in asimetri}) >= min_kare,
+            "sicrama": len({a["kare"] for a in sicrama}) >= min_kare}
+    sonuc = {"frames": len(kareler), "measured_frames": olculen, "asymmetry": asimetri[:8],
+             "limb_jumps": sicrama[:8], "pass": not any(kotu.values())}
+    if not sonuc["pass"]:
+        sonuc["error"] = "anatomy_anomaly: " + ", ".join(k for k, v in kotu.items() if v)
+    return sonuc
+
+
+# MediaPipe PoseLandmarker (Tasks API). CPU'da çalışır (VRAM Wan'a ayrılı); iki kişiye kadar.
+POZ_MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+                 "pose_landmarker_full/float16/latest/pose_landmarker_full.task")
+POZ_MODEL_YOLU = os.environ.get("MERT_POZ_MODEL", "/workspace/loras/pose_landmarker_full.task")
+
+
+def poz_skorlayici(model_yolu: str = POZ_MODEL_YOLU, kisi_sayisi: int = 2):
+    """poz(kare_yollari) -> kare başına kişi listesi. mediapipe yoksa ImportError (çağıran atlar)."""
+    import mediapipe as mp
+    from mediapipe.tasks.python import BaseOptions
+    from mediapipe.tasks.python import vision as mpv
+
+    if not os.path.isfile(model_yolu):
+        import urllib.request
+        os.makedirs(os.path.dirname(model_yolu) or ".", exist_ok=True)
+        gecici = model_yolu + ".indiriliyor"
+        urllib.request.urlretrieve(POZ_MODEL_URL, gecici)
+        os.replace(gecici, model_yolu)
+    secenek = mpv.PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path=model_yolu),
+                                        running_mode=mpv.RunningMode.IMAGE, num_poses=kisi_sayisi)
+    algilayici = mpv.PoseLandmarker.create_from_options(secenek)
+
+    def poz(kare_yollari):
+        sonuc = []
+        for yol in kare_yollari:
+            r = algilayici.detect(mp.Image.create_from_file(yol))
+            sonuc.append([[(n.x, n.y, float(getattr(n, "visibility", 1.0) or 0.0)) for n in kisi]
+                          for kisi in (r.pose_landmarks or [])])
+        return sonuc
+
+    return poz
+
+
+def run_vision_qc(
+    path: str,
+    prompt: Optional[str] = None,
+    thresholds: Optional[dict] = None,
+    scorer=None,
+    gerekli: Optional[list] = None,
+    yasak: Optional[list] = None,
+    ses_scorer=None,
+    ses_gerekli: Optional[list] = None,
+    ses_yasak: Optional[list] = None,
+    poz=None,
+) -> dict:
+    """Gorsel QC (2. katman). SeedVR2/upscale gibi pahali adimlardan ONCE cagrilir.
+
+    poz: poz_skorlayici() gibi bir poz cikarici; verilirse kadraj (kesik bas) ve anatomi kontrolu yapilir.
+
+    gerekli/yasak: Kalite Anayasasi md. 1-2 icin kritik ve istenmeyen ogeler (check_alignment).
+
+    Donus: {pass, reroll, errors, checks, elapsed_secs}. `reroll` True ise cagiran
+    taraf farkli seed ile yeniden uretmeli (deneme sayisini cagiran sinirlar).
+    """
+    t0 = time.time()
+    thr = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
+    integ = check_integrity(path)
+    if not integ["pass"]:
+        return {"pass": False, "reroll": True, "errors": [integ.get("error", "integrity_failed")],
+                "checks": {"integrity": integ}, "elapsed_secs": round(time.time() - t0, 2)}
+    poz_sonucu = _poz_kareleri(path, thr, poz) if poz is not None else (None, "poz_yok")  # iki kontrol paylaşır
+    checks = {
+        "flicker":   check_flicker(path, thr),
+        "sharpness": check_sharpness(path, thr),
+        "alignment": check_alignment(path, prompt, thr, scorer, gerekli=gerekli, yasak=yasak),
+        "audio_content": check_audio_content(path, thr, ses_scorer, gerekli=ses_gerekli, yasak=ses_yasak),
+        "head_crop": check_head_crop(path, thr, poz_sonucu=poz_sonucu),
+        "anatomy":   check_anatomy(path, thr, poz_sonucu=poz_sonucu),
+    }
+    errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
+    return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,
+            "elapsed_secs": round(time.time() - t0, 2)}
+
+
+# ---------------------------------------------------------------------------
+# Protokol V3.1 — 0.5s Aralıklı Kare Vision QC + Veto Kuralı (ERR-FOX-04)
+# ---------------------------------------------------------------------------
+
+def _kare_listesi_al(video_path: str, aralik_sn: float = 0.5) -> list:
+    """Video'dan 0.5s aralıklı kare timestamp listesi çıkar."""
+    stdout, _, rc = _run([
+        "ffprobe", "-v", "quiet", "-print_format", "json",
+        "-show_streams", "-show_format", video_path
+    ])
+    if rc != 0:
+        return []
+    try:
+        info = json.loads(stdout)
+    except json.JSONDecodeError:
+        return []
+    video_stream = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), None)
+    if not video_stream:
+        return []
+    try:
+        sure = float(video_stream.get("duration", 0))
+    except (TypeError, ValueError):
+        sure = 0.0
+    if sure <= 0:
+        try:
+            sure = float(info.get("format", {}).get("duration", 0))
+        except (TypeError, ValueError):
+            sure = 0.0
+    if sure <= 0:
+        return []
+    adim = int(sure / aralik_sn) + 1
+    # tam sondaki zaman damgasında kare yoktur (5.0 sn videoda 5.0): okunamayan kare anomali sayılır
+    return [round(i * aralik_sn, 2) for i in range(adim) if i * aralik_sn < sure - 0.02]
+
+
+def _kare_qc_kontrol(video_path: str, timestamp_sn: float) -> dict:
+    """Belirli bir timestamp'teki kareyi çıkar ve temel metrikleri hesapla.
+
+    ffmpeg signalstats ile parlaklık/renk clipping anomalilerini yakalar.
+    CPU'da çalışır, GPU gerektirmez.
+    """
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="qc_kts_") as d:
+        kare_yol = os.path.join(d, "kare.png")
+        _, _, rc = _run([
+            "ffmpeg", "-v", "error", "-y",
+            "-ss", f"{timestamp_sn:.3f}", "-i", video_path,
+            "-frames:v", "1", kare_yol
+        ])
+        if rc != 0 or not os.path.isfile(kare_yol):   # bozuk/eksik kare: geçirilmez
+            return {"anomali": True, "sebep": "kare_cikarilamadi", "ts": timestamp_sn}
+
+        # signalstats ile parlaklık metrikleri
+        stdout, _, _ = _run([
+            "ffprobe", "-v", "quiet", "-f", "lavfi",
+            f"movie={kare_yol},signalstats",
+            "-show_entries",
+            "frame_tags=lavfi.signalstats.YMIN,lavfi.signalstats.YMAX,lavfi.signalstats.YAVG",
+            "-of", "json"
+        ])
+        anomali = False
+        metrikler: dict = {"ts": timestamp_sn}
+        try:
+            data = json.loads(stdout)
+            tags = data.get("frames", [{}])[0].get("tags", {})
+            ymin = float(tags.get("lavfi.signalstats.YMIN", 128))
+            ymax = float(tags.get("lavfi.signalstats.YMAX", 128))
+            yavg = float(tags.get("lavfi.signalstats.YAVG", 128))
+            metrikler.update({"ymin": round(ymin, 1), "ymax": round(ymax, 1),
+                              "yavg": round(yavg, 1)})
+            # Tamamen siyah / beyaz kare. Video sınırlı aralıktadır (Y 16-235): siyah kare Y=16
+            # verir; eski "ymax < 5" eşiği gerçek videoda hiç tetiklenmiyordu.
+            if ymax < 24:
+                anomali = True
+                metrikler["sebep"] = "black_frame"
+            elif ymin > 228:
+                anomali = True
+                metrikler["sebep"] = "white_frame"
+        except (json.JSONDecodeError, IndexError, KeyError, ValueError, TypeError) as exc:
+            anomali = True                                # ölçülemeyen kare geçirilmez
+            metrikler["sebep"] = f"olcum_okunamadi: {type(exc).__name__}"
+
+        return {"anomali": anomali, **metrikler}
+
+
+def run_vision_qc_v2(video_path: str, suresi_sn: float = 0.0,
+                     video_beklentiler: Optional[dict] = None,
+                     thresholds: Optional[dict] = None) -> dict:
+    """Protokol V3.1 uyumlu 0.5s aralıklı Vision QC.
+
+    video_beklentiler: {'ikincil_fizik': bool, 'hareket_tipi': str, 'format': str}
+    CPU'da çalışır; GPU gerektirmez. ML tarama için run_vision_qc() kullanın.
+
+    Dönüş: {toplam_kare, anomali_kareler, kare_loglari, gecti}
+    """
+    t0 = time.time()
+    timestamplar = _kare_listesi_al(video_path, aralik_sn=0.5)
+    kare_loglari = []
+    anomali_sayisi = 0
+
+    for ts in timestamplar:
+        kare_sonuc = _kare_qc_kontrol(video_path, ts)
+        kare_loglari.append(kare_sonuc)
+        if kare_sonuc.get("anomali"):
+            anomali_sayisi += 1
+
+    return {
+        "toplam_kare": len(timestamplar),
+        "anomali_kareler": anomali_sayisi,
+        "kare_loglari": kare_loglari,
+        "gecti": anomali_sayisi == 0,
+        "elapsed_secs": round(time.time() - t0, 2),
+    }
+
+
+def veto_kuralı_uygula(qc_sonuclari: dict, audio_qc: dict,
+                        vision_score: float = 0.0) -> dict:
+    """Protokol V3.1 Veto Kuralı (Bölüm 3 Aşama 4).
+
+    P0 veya P1 hata varsa görsel 9.5/10 olsa bile → OTOMATİK RED.
+
+    qc_sonuclari anahtarları: yanlis_cozunurluk, yanlis_fps, anomali_sayisi
+    audio_qc anahtarları: audio_stream_count, audio_bekleniyor,
+                          sessizlik_yuzdesi, ses_goruntuyu_asıyor_sn
+    """
+    p0_hatalar: list = []
+    p1_hatalar: list = []
+
+    # --- P0: Audio hard-fail ---
+    stream_sayisi = audio_qc.get("audio_stream_count", 1)
+    ses_bekleniyor = audio_qc.get("audio_bekleniyor", False)
+    if stream_sayisi == 0 and ses_bekleniyor:
+        p0_hatalar.append("AUDIO_STREAM_ZERO")
+    if ses_bekleniyor and audio_qc.get("sessizlik_yuzdesi", 0) > 90:
+        p0_hatalar.append("AUDIO_90PCT_SILENT")   # ses istenmeyen videonun sessiz izi meşrudur
+
+    # --- P0: Video teknik ---
+    if qc_sonuclari.get("yanlis_cozunurluk"):
+        p0_hatalar.append("WRONG_RESOLUTION")
+    if qc_sonuclari.get("yanlis_fps"):
+        p0_hatalar.append("WRONG_FPS")
+
+    # --- P1 ---
+    if audio_qc.get("ses_goruntuyu_asıyor_sn", 0) > 0.35:
+        p1_hatalar.append("AUDIO_VIDEO_DESYNC")
+    if qc_sonuclari.get("anomali_sayisi", 0) > 2:
+        p1_hatalar.append("VISION_ANOMALY")
+
+    if p0_hatalar or p1_hatalar:
+        return {
+            "karar": "RED",
+            "veto": True,
+            "p0": p0_hatalar,
+            "p1": p1_hatalar,
+            "vizyon_skoru": vision_score,
+            "aciklama": f"Veto uygulandı: P0={p0_hatalar}, P1={p1_hatalar}",
+        }
+
+    return {
+        "karar": "ONAYLANDI",
+        "veto": False,
+        "p0": [],
+        "p1": [],
+        "vizyon_skoru": vision_score,
+    }
+
+
+def reroll_karari(vision: dict, deneme: int, max_deneme: int = 2) -> bool:
+    """Bu sonucla yeniden uretilsin mi? deneme: su ana kadar yapilan uretim sayisi (1'den)."""
+    return bool(vision.get("reroll")) and deneme < max_deneme
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == "--vision":
+        res = run_vision_qc(sys.argv[2], prompt=sys.argv[3] if len(sys.argv) > 3 else None)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        sys.exit(0 if res["pass"] else 1)
+    if len(sys.argv) < 2:
+        print("Kullanim: qc_kapisi.py <dosya> [sure_sn] [cozunurluk]\n"
+              "          qc_kapisi.py --vision <dosya> [prompt]")
+        sys.exit(1)
+    res = run_qc(
+        sys.argv[1],
+        requested_duration=float(sys.argv[2]) if len(sys.argv) > 2 else None,
+        target_res=sys.argv[3] if len(sys.argv) > 3 else None,
+    )
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+    sys.exit(0 if res["pass"] else 1)

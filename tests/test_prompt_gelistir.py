@@ -4,13 +4,35 @@
 Çeviri modeli (transformers) bilerek devre dışı bırakılır: testler sözlük yolunu ve kuralları sınar.
 """
 import os
+import re
 import sys
 
-sys.modules["transformers"] = None  # çeviri modelini yükleme -> sözlük yedeğine düşsün
+try:
+    import pytest
+except ImportError:  # kontrol.yml dosyayı pytest olmadan doğrudan çalıştırıyor
+    pytest = None
+
+if __name__ == "__main__":
+    sys.modules["transformers"] = None  # betik modunda: çeviri modelini yükleme
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "video"))
 import prompt_gelistir as g  # noqa: E402
 
 KUT = g.kutuphane()
+
+
+def _ceviri_modeli_kapali(monkeypatch):
+    """Çeviri modelini yükleme -> sözlük yedeğine düşsün.
+
+    Eskiden modül düzeyinde sys.modules["transformers"] = None yapılıyordu; bu, toplama
+    anında TÜM test oturumunda transformers'ı kapatıyor ve diffusers/transformers
+    kullanan başka testleri sessizce bozuyordu. Artık yalnızca bu dosyanın testlerinde.
+    """
+    monkeypatch.setitem(sys.modules, "transformers", None)
+    monkeypatch.setattr(g, "_ceviri", None)
+
+
+if pytest is not None:
+    _ceviri_modeli_kapali = pytest.fixture(autouse=True)(_ceviri_modeli_kapali)
 
 
 def test_kutuphane_yapisi():
@@ -28,7 +50,8 @@ def test_tur_algilama():
     assert g.kural_gelistir("sisli dağlar")["tur"] == "manzara"
     assert g.kural_gelistir("dumanı tüten kahve fincanı")["tur"] == "urun"
     assert g.kural_gelistir("gece otoyolda giden araba")["tur"] == "arac"
-    assert g.kural_gelistir("soyut renkli şekiller")["tur"] == "genel"
+    assert g.kural_gelistir("soyut renkli şekiller")["tur"] == "soyut"
+    assert g.kural_gelistir("belirsiz bir sahne")["tur"] == "genel"
 
 
 def test_kelime_siniri():
@@ -38,7 +61,7 @@ def test_kelime_siniri():
     assert g.eslesir(" büyük atı ", "=atı") and not g.eslesir(" atış ", "=atı")
     assert g.kural_gelistir("kızıl saçlı adam")["tur"] == "insan"
     assert g.kural_gelistir("kızıl tilki")["tur"] == "hayvan"     # "kız" tam kelime
-    assert g.kural_gelistir("ağaçların gölgesinde uyuyan kedi")["tur"] == "hayvan"  # "göl" gölgeyi tutmaz
+    assert g.kural_gelistir("ağaçların gölgesinde uyuyan kedi")["tur"] == "evcil"  # kedi evcile düşer; "göl" gölgeyi tutmaz
 
 
 def test_formul_ve_uzunluk():
@@ -100,6 +123,33 @@ def test_llm_hatasi_kurala_duser():
     assert s["yontem"].startswith("kural")
 
 
+def test_evcil_tur():
+    assert g.kural_gelistir("çimende koşan köpek")["tur"] == "evcil"
+    assert g.kural_gelistir("uyuyan kedi")["tur"] == "evcil"
+    assert g.kural_gelistir("golden retriever parkta")["tur"] == "evcil"
+    # yabani hayvanlar hâlâ hayvan türüne düşmeli
+    assert g.kural_gelistir("karda koşan tilki")["tur"] == "hayvan"
+    assert g.kural_gelistir("ormandaki aslan")["tur"] == "hayvan"
+    # evcil prompta düşük kamera seviyesi olmalı
+    p = g.kural_gelistir("uyuyan kedi")["prompt"].lower()
+    assert "eye level" in p or "low" in p
+
+
+def test_yeni_isik():
+    p_bulutlu = g.gelistir("bulutlu havada yürüyen adam")["prompt"]
+    assert "overcast" in p_bulutlu
+    p_mavi = g.gelistir("mavi saat şehir manzarası")["prompt"]
+    assert "blue hour" in p_mavi or "twilight" in p_mavi
+    p_spot = g.gelistir("sahne ışığında dans eden dansçı")["prompt"]
+    assert "spotlight" in p_spot.lower()
+
+
+def test_lens_override_makro():
+    p = g.gelistir("makro çiçek fotoğrafı")["prompt"]
+    assert "macro" in p.lower()
+    assert "100mm" in p
+
+
 def test_bos_girdi():
     try:
         g.gelistir("  ")
@@ -108,7 +158,284 @@ def test_bos_girdi():
     raise AssertionError("boş girdi hata vermeli")
 
 
+def test_bilesik_hayvan_adlari_evcil_degil():
+    # "köpek"/"kedi" ile başlayan yabani hayvanlar evcil türüne ve "dog"/"cat" çevirisine düşmemeli
+    for p in ("köpek balığı okyanusta yüzüyor", "köpekbalığı mercanlar arasında", "kedi balığı nehirde",
+              "deniz aslanı kayada"):
+        assert g.kural_gelistir(p)["tur"] == "hayvan", p
+    s = g.gelistir("köpek balığı okyanusta yüzüyor")["prompt"]
+    assert "shark" in s and "dog" not in s
+    # gerçek evcil hayvanlar etkilenmemeli
+    assert g.kural_gelistir("köpek yavrusu bahçede")["tur"] == "evcil"
+
+
+def test_mavi_saat_urun_degil():
+    # "saat" ürün tetikleyicisi "mavi saat"/"altın saat" ışık ifadesinde ürün şablonu açmamalı
+    for p in ("mavi saat şehir manzarası", "mavi saatte deniz kenarı", "altın saatte tarla"):
+        assert g.kural_gelistir(p)["tur"] != "urun", p
+        assert "product" not in g.gelistir(p)["prompt"].lower(), p
+    assert g.kural_gelistir("kol saati yakın çekim")["tur"] == "urun"
+
+
+def test_insan_hareketi_eyleme_uygun():
+    # Genel insan hareket bloğu yürüyüşe özgü olmamalı: oturan/dans eden birine
+    # "her adımda topuktan parmağa, her adımda kalça salınımı" yazmak Wan'ı yanlış
+    # harekete iter (70d6582 regresyonu).
+    for p in ("sandalyede oturan kadın kitap okuyor", "çatıda dans eden kız", "masada yazı yazan adam"):
+        s = g.gelistir(p)["prompt"].lower()
+        for yuruyus in ("heel-to-toe", "each stride", "each step"):
+            assert yuruyus not in s, (p, yuruyus)
+        # Tam boy dans çekiminde yüz küçük kalır; mimik/nefes ayrıntısı yerine sürekli hareket istenir (A/B ab07)
+        if "dans" not in p:
+            assert "breathing" in s, p
+            assert "micro-expressions" in s, p
+
+
+def test_insansi_hareket():
+    # yürüyen insan → walking aktivite (heel/gait)
+    p_yuru = g.gelistir("yağmurda yürüyen yaşlı adam")["prompt"].lower()
+    assert "walks" in p_yuru or "gait" in p_yuru or "stepping" in p_yuru, "yürüme hareketi eksik"
+    # koşan insan → running aktivite
+    p_kos = g.gelistir("parkta koşan genç kadın")["prompt"].lower()
+    assert "run" in p_kos or "stride" in p_kos or "athletic" in p_kos, "koşma hareketi eksik"
+    # dans eden → dance aktivite
+    p_dans = g.gelistir("çatıda dans eden kız")["prompt"].lower()
+    assert "danc" in p_dans or "rhythm" in p_dans or "sway" in p_dans, "dans hareketi eksik"
+    # hayvan aktivite ile karışmamalı: insan yürüme kalıpları hayvana uygulanmamalı
+    p_hayvan = g.gelistir("karda yürüyen tilki")["prompt"].lower()
+    assert "heel" not in p_hayvan and "gait" not in p_hayvan, "hayvan aktivite ile karışmamalı"
+
+
+def test_aktivite_yanlis_pozitif():
+    # "oturma odası" oturan aktivitesini tetiklememeli; "oturma" ≠ "oturan"
+    p_oda = g.gelistir("oturma odasında kitap okuyan çocuk")["prompt"].lower()
+    assert "postural micro-adjustments" not in p_oda, "oturma odası yanlış aktivite tetikledi"
+    # "gerilim" kelimesi germe aktivitesini tetiklememeli; "=gerinen" ≠ "gerilim"
+    p_gerilim = g.gelistir("gerilim dolu bir sahne karanlık odada")["prompt"].lower()
+    assert "spine lengthening" not in p_gerilim, "gerilim yanlış aktivite tetikledi"
+    # "esnek" kelimesi esniyor aktivitesini tetiklememeli; "=esniyor" ≠ "esnek"
+    p_esnek = g.gelistir("esnek jimnastikçi sahne üzerinde")["prompt"].lower()
+    assert "spine lengthening" not in p_esnek, "esnek yanlış aktivite tetikledi"
+    # "atlar" (hayvan/çoğul) atlama aktivitesini tetiklememeli; "=atlayan" ≠ "atlar"
+    p_atlar = g.gelistir("çayırda koşan atlar gün batımında")["prompt"].lower()
+    assert "biomechanics" not in p_atlar, "atlar yanlış aktivite tetikledi"
+    # aktivite yalnız insan türüne uygulanmalı: robot yürürken insan yürüyüş kalıpları çıkmamalı
+    p_robot = g.gelistir("fabrikada yürüyen robot")["prompt"].lower()
+    assert "heel-to-toe" not in p_robot and "gait" not in p_robot, "robot yanlış aktivite aldı"
+    # koşullar (conditions) koşma aktivitesini tetiklememeli
+    p_kosul = g.gelistir("zor koşullarda çalışan işçiler")["prompt"].lower()
+    assert "forward lean" not in p_kosul, "koşullar yanlış aktivite tetikledi"
+
+
+def test_genis_aci_balik_gozu_degil():
+    # "geniş açılı bir açılış planı" -> 8mm fisheye distorsiyonu çıkıyordu (şimşek videosu)
+    p = g.gelistir("geniş açılı bir planda ovanın üzerinde fırtına bulutu")["prompt"]
+    assert "Wide establishing shot" in p and "isheye" not in p
+    assert "Fisheye" in g.gelistir("balık gözü lensle sokak")["prompt"]
+
+
+def test_doga_sahnesine_insan_ve_sehir_sizmaz():
+    p = g.gelistir("alacakaranlıkta ovada fırtına bulutu")["prompt"]
+    assert "hair" not in p and "fabric" not in p and "city lights" not in p
+    assert "Stormy sky" in p and "Blue hour" in p
+    # "sahnelerde" spot ışığı tetiklemez
+    assert "spotlight" not in g.gelistir("tüm sahnelerde aynı orman")["prompt"]
+
+
+def test_anlatici_sesi_portre_acmaz():
+    assert g.gelistir("ovada fırtına bulutu, Türkçe anlatıcı sesi")["lipsync"] is False
+    assert g.gelistir("dış ses eşliğinde deniz kenarı")["lipsync"] is False
+    assert g.gelistir("kameraya konuşan kadın")["lipsync"] is True
+    assert g.gelistir("anlatıcı kameraya bakıp anlatıyor")["lipsync"] is True
+    assert g.gelistir("kameraya konuşan kadın. İnsan, hayvan veya bina olmasın")["lipsync"] is False
+
+
+def test_ceviri_parcalari():
+    say = lambda t: len(t.split())  # noqa: E731
+    metin = "Bir iki üç. Dört beş altı. " + " ".join(["kelime"] * 70) + ". Son."
+    parcalar = g._ceviri_parcalari(metin, say, sinir=10)
+    assert parcalar[0] == "Bir iki üç. Dört beş altı."
+    assert parcalar[-1] == "Son." and len(parcalar) == 3
+
+
+def test_olumsuz_yuklem_yarim_cumle_birakmaz():
+    # Pod çıktısı (şimşek testi 3): "do not change" silinince "The shape ... of the cloud ." kalıyordu.
+    t = g.olumlu_yap("The shape, size, and texture of the cloud do not change during the video. The movements are fluid.")
+    assert t == "The shape, size, and texture of the cloud remain unchanged during the video. The movements are fluid."
+    assert g.olumlu_yap("The camera never moves.") == "The camera remains still."
+    # yüklemi olumsuz ve karşılığı bilinmeyen cümle tümden düşer, yarım kalmaz
+    assert g.olumlu_yap("No people are visible. Rain falls.") == "Rain falls."
+    # "with no X" ve noktalı virgüllü liste temiz kalır
+    assert g.olumlu_yap("A street with no cars, quiet.") == "A street, quiet."
+    assert g.olumlu_yap("A road; no cars; empty.") == "A road; empty."
+    for t in ("The cloud does not change. Calm sea, without waves.", "Wind, no rain."):
+        s = g.olumlu_yap(t)
+        assert " ." not in s and ",." not in s and "  " not in s
+
+
+def test_ceviri_oncesi_abartisiz():
+    # opus-mt "abartısız"ı "non-existent"/"literally" diye çeviriyor: anlamdaşıyla değiştir.
+    assert g.ceviri_oncesi_duzelt("zengin ama abartısız renkler") == "zengin ama doğal renkler"
+    assert g.ceviri_oncesi_duzelt("Abartısız bir ışık.") == "Doğal bir ışık."
+    assert g.ceviri_oncesi_duzelt("abartısızlık") == "abartısızlık"  # başka kelimeye dokunmaz
+
+
+def test_yokluk_eki_sablon_tetiklemez():
+    # Şimşek testi 4: "Yağmursuz kuru bir fırtına" yağmur damlası şablonunu ekletiyordu.
+    assert not g.eslesir("yağmursuz kuru bir fırtına", "yağmur")
+    assert not g.eslesir("sessiz bir oda", "ses")
+    assert g.eslesir("yağmurlu bir sokak", "yağmur")
+    p = g.gelistir("Yağmursuz kuru bir fırtına; hava kuru ve berraktır. Alacakaranlıkta şimşek.")["prompt"]
+    assert "Raindrops" not in p and "wet ground" not in p
+    assert "Raindrops" in g.gelistir("yağmurlu bir sokak")["prompt"]
+
+
+def test_niteleyici_olumsuzluk_cumleyi_dusurmez():
+    # "without rain" bir isim öbeğini niteler: yalnız o kısım silinir, cümle kalır.
+    assert g.olumlu_yap("A dry storm without rain; the air is dry and clear.") == "A dry storm; the air is dry and clear."
+    # yüklemin parçası olan "no" cümleyi düşürür (yarım "There are" kalmaz)
+    assert g.olumlu_yap("There are no people. Rain falls.") == "Rain falls."
+
+
+def test_olumsuz_obek_baglacta_biter():
+    # Şimşek testi 5: "A dry storm without rain and the air is dry and clear." -> "A dry storm ."
+    assert g.olumlu_yap("A dry storm without rain and the air is dry and clear.") == "A dry storm, the air is dry and clear."
+    assert g.olumlu_yap("No people and no cars, a calm street.") == "A calm street."
+    t = g.olumlu_yap("A dry storm without rain. Calm sea, without waves.")
+    assert " ." not in t and t == "A dry storm. Calm sea."
+
+
+# --- A/B v3 (Madde 3A/3B): dans donması ve kesik baş ---------------------------------------
+_DONDURAN = ("relaxed groove", "unhurried", "simple weight shifts", "gentle bounce", "stable motion")
+
+
+def test_hareketli_sahne_donduran_kalip_yok():
+    """A/B v3 ab07/ab17: 'relaxed groove, unhurried, smooth stable motion' kişiyi ayakta bıraktı."""
+    for fikir in ("stüdyoda dans eden kadın", "sokakta dans eden iki genç",
+                  "trambolinde zıplayan çocuk", "parkta koşan genç kadın"):
+        s = g.gelistir(fikir)["prompt"].lower()
+        for kalip in _DONDURAN:
+            assert kalip not in s, (fikir, kalip)
+
+
+def test_dans_eylemi_basta_ve_surekli():
+    s = g.gelistir("stüdyoda dans eden kadın")["prompt"].lower()
+    assert "dances energetically" in s and "keeps moving" in s
+
+
+def test_insan_sahnesinde_kadraj_guvenligi():
+    """A/B v3: 40 videonun 5'inde baş kadraj dışıydı. Pozitif ipucu (CFG 1.0'da tek etkili yol) + negatif."""
+    for fikir in ("gün batımında sahilde yürüyen kadın", "trambolinde zıplayan çocuk",
+                  "stüdyoda dans eden kadın", "kameraya konuşan sunucu", "yaşlı balıkçı teknede ip sarıyor"):
+        r = g.gelistir(fikir)
+        assert "full head visible with generous headroom" in r["prompt"].lower(), fikir
+        assert "head out of frame" in r["negatif_ek"], fikir
+
+
+def test_insansiz_sahnede_kadraj_ipucu_yok():
+    for fikir in ("sisli kayalık sahil dalgaları", "kahve fincanı makro çekim", "soyut neon partikül akışı"):
+        r = g.gelistir(fikir)
+        assert "headroom" not in r["prompt"].lower() and not r["negatif_ek"], fikir
+
+
+def test_ziplama_kamera_cumlesi_olumlu_yap_ile_silinmez():
+    """'never leaves the frame' olumlu_yap'ta silinip kamera cümlesi kayboluyordu."""
+    s = g.gelistir("trambolinde zıplayan çocuk")["prompt"].lower()
+    assert "headroom above the highest point of the jump" in s
+
+
+def test_kadraj_negatifi_kutuphane_setlerinde():
+    neg = g.kutuphane()["negatifler"]
+    for k in ("karakter", "dikey", "lipsync"):
+        assert "cropped head" in neg[k] and "head out of frame" in neg[k], k
+
+
+# --- Madde 3D: uydurma yok, olumsuzluk pozitiften silinip negatife -------------------------
+def test_olumsuz_oge_pozitife_girmez_negatife_gider():
+    r = g.gelistir("karlı ormanda yürüyen adam, yağmur olmasın")
+    p = r["prompt"].lower()
+    assert not re.search(r"\brain\b", p) and "yağmur" not in p and "olmasın" not in p, p
+    assert "rain" in r["negatif_ek"]
+
+
+def test_insan_yasagi_sahneyi_insan_turune_sokmaz():
+    """'insan veya hayvan olmasın' önceden türü insan yapıp insan hareketi/kadraj kalıbı ekliyordu."""
+    r = g.gelistir("boş bir sahil, insan veya hayvan olmasın")
+    assert r["tur"] != "insan" and "the person" not in r["prompt"].lower()
+    assert "headroom" not in r["prompt"].lower()
+    assert "people" in r["negatif_ek"] and "animals" in r["negatif_ek"]
+
+
+def test_siz_eki_ve_ingilizce_olumsuzluk():
+    r = g.gelistir("yağmursuz bir bulutlu gökyüzü")
+    assert "rain" in r["negatif_ek"] and "yağmur" not in r["prompt"].lower()
+    assert not re.search(r"\brain\b", r["prompt"].lower())
+    r = g.gelistir("a quiet street at night without cars")
+    assert "cars" in r["negatif_ek"] and "cars" not in r["prompt"].lower()
+
+
+def test_olumsuz_liste_onceki_tumceyi_yasaklamaz():
+    assert g.olumsuzlari_ayikla("karlı ormanda yürüyen adam, yağmur olmasın") == ("karlı ormanda yürüyen adam", ["yağmur"])
+    assert g.olumsuzlari_ayikla("boş bir sahil, insan veya hayvan olmasın") == ("boş bir sahil", ["insan", "hayvan"])
+    assert g.olumsuzlari_ayikla("İnsan, hayvan, bina veya araç olmasın. Gece çöl.") == (
+        "Gece çöl.", ["İnsan", "hayvan", "bina", "araç"])
+    assert g.olumsuzlari_ayikla("sessiz bir kütüphane") == ("sessiz bir kütüphane", [])
+
+
+def test_ingilizce_fikirde_at_edati_hayvan_turu_degil():
+    """'street at night' -> Türkçe 'at' (horse) sahneyi hayvan türüne sokuyordu."""
+    assert g.gelistir("a quiet street at night")["tur"] != "hayvan"
+    assert g.gelistir("çayırda koşan at")["tur"] == "hayvan"
+
+
+def test_llm_uydurma_denetimi():
+    """A/B v3: ab07 tişört+kot, ab08 çıplak gövde, ab06 dökme/karaf kullanıcı yazmadan eklendi."""
+    assert g.uydurmalar("çatıda dans eden genç a young man dancing on a rooftop",
+                        "a young man in a white oversized t-shirt and wide-leg black jeans dances") == ["t-shirt", "jeans"]
+    assert g.uydurmalar("yaşlı balıkçı an elderly fisherman", "a shirtless elderly fisherman") == ["shirtless"]
+    assert g.uydurmalar("kahve fincanı a coffee cup", "espresso pours from a carafe") == ["pours", "carafe"]
+    assert g.uydurmalar("kırmızı elbiseli kadın a woman in a red dress", "a woman in a red dress walks") == []
+
+
+def test_llm_sistem_promptu_uydurma_istemiyor():
+    assert "clothing, features ONLY if the user wrote them" in g.SISTEM
+    assert "NEVER invent clothing" in g.SISTEM
+
+
+class _SahteLLM:
+    """Betik modunda (pytest yok) da çalışsın diye LLM elle değiştirilir."""
+    def __init__(self, cikti):
+        self.cikti, self.eski = cikti, None
+
+    def __enter__(self):
+        self.eski, g.llm_gelistir = g.llm_gelistir, (lambda *a, **k: self.cikti)
+
+    def __exit__(self, *a):
+        g.llm_gelistir = self.eski
+
+
+def test_llm_uydurma_ciktisi_reddedilir():
+    uydurma = ("Cinematic full shot, a young man in a white oversized t-shirt and wide-leg black jeans dances "
+               "energetically on a city rooftop at sunset, stepping and turning in big continuous moves. Fixed "
+               "camera at chest height, the whole body in frame. Warm orange sky behind him, low sun from the side "
+               "with a subtle rim light. Shot on 35mm lens, moderate depth of field, natural colors, lively motion.")
+    with _SahteLLM(uydurma):
+        r = g.gelistir("çatıda dans eden genç adam", llm=True)
+    assert "jeans" not in r["prompt"] and r["yontem"].startswith("kural")
+
+
+def test_llm_yasakli_oge_ciktisi_reddedilir():
+    cikti = ("Cinematic wide establishing shot, an empty beach at dawn where gentle waves roll onto the sand. "
+             "A few people walk along the waterline in the distance. The camera glides slowly forward at a low "
+             "height. Soft pink morning light, pale blue sky, light mist over the water. Shot on 24mm lens, deep "
+             "focus, subtle film grain, natural colors, calm and quiet documentary realism, smooth motion.")
+    with _SahteLLM(cikti):
+        r = g.gelistir("boş bir sahil, insan olmasın", llm=True)
+    assert "people" not in r["prompt"].lower() and r["yontem"].startswith("kural")
+
+
 if __name__ == "__main__":
+    # Dosyanın SONUNDA olmalı: ortadaki eski blok kendinden sonra tanımlanan testleri atlıyordu.
     testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     for ad, fn in testler:
         fn()

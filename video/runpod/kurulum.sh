@@ -8,9 +8,10 @@ step(){ echo; echo "=== $1 ($(date +%T))"; }
 step "1) Video ortamı (Wan2.1 / CogVideoX / RIFE)"
 [ -x $W/envs/video/bin/python ] || uv venv --system-site-packages -p /usr/bin/python3 $W/envs/video
 VIRTUAL_ENV=$W/envs/video uv pip install torchvision torchaudio "diffusers>=0.36.0" "transformers>=4.49.0,<5" "accelerate>=1.1.0" \
-  sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft "gradio>=6,<7" spandrel gguf faster-whisper
+  sentencepiece ftfy imageio imageio-ffmpeg "huggingface_hub[cli,hf_xet]" hf_transfer opencv-python-headless tqdm peft "gradio>=6,<7" "opentelemetry-api<1.46" spandrel gguf faster-whisper
 HF=$W/envs/video/bin/hf
 mkdir -p $W/loras && $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras > $L/dl_lora.log 2>&1
+[ -f $W/loras/wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors ] || $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras >> $L/dl_lora.log 2>&1
 [ -f $W/loras/RealESRGAN_x2plus.pth ] || curl -fsSL -o $W/loras/RealESRGAN_x2plus.pth \
   https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth  # hd60.py (1080p büyütme)
 
@@ -43,12 +44,9 @@ for n in z.namelist():
       $W/apps/rife_models/zip/RIFE_v$v.zip $d; }
 done
 
-step "4) LatentSync 1.6 (dudak senkronu)"
-[ -d $W/apps/LatentSync ] || git clone -q https://github.com/bytedance/LatentSync $W/apps/LatentSync
-[ -x $W/envs/latentsync/bin/python ] || uv venv -p 3.10 $W/envs/latentsync
-VIRTUAL_ENV=$W/envs/latentsync uv pip install --index-strategy unsafe-best-match -r $W/apps/LatentSync/requirements.txt
-$HF download ByteDance/LatentSync-1.6 whisper/tiny.pt latentsync_unet.pt --local-dir $W/apps/LatentSync/checkpoints > $L/dl_ls.log 2>&1
-$HF download stabilityai/sd-vae-ft-mse config.json diffusion_pytorch_model.safetensors >> $L/dl_ls.log 2>&1
+step "4) LatentSync 1.6 (dudak senkronu) — kalıcı kurulum"
+# latentsync_kurulum.sh idempotent: zaten kuruluysa saniyeler içinde döner
+bash $W/video/latentsync_kurulum.sh 2>&1 | tee $L/kurulum_ls.log
 
 step "5) Chatterbox TTS (çok dilli, Türkçe dahil)"
 [ -x $W/envs/tts/bin/python ] || uv venv -p 3.11 $W/envs/tts
@@ -65,7 +63,7 @@ fi
 
 step "6) İndirmelerin bitmesi bekleniyor"
 wait
-# torch < 2.6 ile transformers .bin yüklemeyi reddeder: çeviri modelini bir kez safetensors'a çevir
+# torch < 2.6 ile transformers .bin yüklemeyı reddeder: çeviri modelini bir kez safetensors'a çevir
 /workspace/envs/video/bin/python - <<'PY' || true
 import glob, os, torch
 from safetensors.torch import save_file

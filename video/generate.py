@@ -15,6 +15,11 @@ Görüntüden video (gerçekçi ilk kare):
   python generate.py --image foto.jpg --prompt "she turns and smiles, handheld camera"
   python generate.py --ilk-kare --prompt "..."          # ilk kareyi Z-Image-Turbo üretir
   python generate.py --model wan22-i2v --ilk-kare --prompt "..."   # Wan2.2 (GGUF Q8)
+  python generate.py --model wan22 --prompt "..."       # Wan2.2-T2V-A14B (GGUF Q8; eski adı wan22-14b)
+
+Kalite:
+  python generate.py --hd60s --prompt "..."             # bitince SeedVR2 ile 1080p + 60 fps
+  python generate.py --maks --prompt "..."              # --yavas --steps 50 --hd60s
 
 Kısa Türkçe fikirden otomatik ayrıntılı prompt (prompt_gelistir.py, CPU'da, VRAM kullanmaz):
   python generate.py --gelistir --prompt "karda koşan kırmızı tilki"
@@ -35,62 +40,80 @@ import time
 import torch
 
 import hizlandir
+import wan_yukleyici as _wy
+from wan_yukleyici import (  # noqa: F401  (dışa aktarım: app.py, bench.py bunları generate'ten alır)
+    BOUNDARY, FAST_LORA, FAST_LORAS, FIRST_FRAME_MODEL, I2V_MODELS, LORA_DIR, MODEL_TAKMA_AD, MODELS, WAN14B_YEREL,
+    WEIGHTS, apply_fast_lora, fetch, load_transformer, uzman_gecis_adimi,
+)
 
-FAST_LORA = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 
-LORA_DIR = "/workspace/loras"
-
-MODELS = {
-    "wan14b": "Wan-AI/Wan2.1-T2V-14B-Diffusers",
-    "wan1.3b": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
-    "cogvideox2b": "THUDM/CogVideoX-2b",
-    # Aşağıdakiler yalnızca dönüştürücü/LoRA dosyasını indirir; metin kodlayıcı, tokenizer ve VAE
-    # diskte zaten olan Wan2.1-T2V-14B'den alınır (disk tasarrufu).
-    "wan14b-i2v": "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers",  # görüntüden video, bf16 tek dosya (~33 GB)
-    "wan22": "Wan-AI/Wan2.2-T2V-A14B-Diffusers",  # metinden video, iki uzman GGUF Q8 (~31 GB)
-    "wan22-i2v": "Wan-AI/Wan2.2-I2V-A14B-Diffusers",  # görüntüden video, iki uzman GGUF Q8 (~31 GB)
-}
-I2V_MODELS = ("wan14b-i2v", "wan22-i2v")
-
-# Pod'da runpod/bf16_donustur.py çalıştırıldıysa Wan2.1-T2V-14B yerel bf16 kopyadan yüklenir
-# (39 GB, ~2 kat hızlı yükleme; HF önbelleğindeki fp32 kopya silinmiş olur).
-WAN14B_YEREL = os.environ.get("WAN14B_YEREL", "/workspace/models/Wan2.1-T2V-14B-bf16")
-if os.path.exists(os.path.join(WAN14B_YEREL, "transformer", "config.json")):
-    MODELS["wan14b"] = WAN14B_YEREL
-
-# Dönüştürücü ağırlıkları: (HF deposu, dosya). Wan2.1-I2V: çıktı her zaman 720p; 720p ağırlığı (~33 GB indirme)
-# yalnızca --i2v-720p ile açılır, varsayılan diskteki 480P ağırlığıdır.
-WEIGHTS = {
-    "wan14b-i2v": {
-        "480p": ("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/diffusion_models/wan2.1_i2v_480p_14B_bf16.safetensors"),
-        "720p": ("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/diffusion_models/wan2.1_i2v_720p_14B_bf16.safetensors"),
+# Topluluk kalite LoRA'ları — --kalite-lora ile seçilir, varsayılan olarak devre dışı
+QUALITY_LORAS = {
+    "detay": {
+        "repo": "DeepBeepMeep/Wan2.1",
+        "file": "loras_accelerators/DetailEnhancerV1.safetensors",
+        "local": "DetailEnhancerV1.safetensors",
+        "scale": 0.6,
+        "trigger": "",
+        "models": ["wan14b"],
+        "desc": "Doku ve detay artırıcı — strength 0.4–0.7 önerilir",
+        "license": "WanGP projesi (kişisel/iş kullanımı ücretsiz)",
     },
-    "wan22": {
-        "high": ("QuantStack/Wan2.2-T2V-A14B-GGUF", "HighNoise/Wan2.2-T2V-A14B-HighNoise-Q8_0.gguf"),
-        "low": ("QuantStack/Wan2.2-T2V-A14B-GGUF", "LowNoise/Wan2.2-T2V-A14B-LowNoise-Q8_0.gguf"),
+    "realism": {
+        "repo": "vrgamedevgirl84/Wan14BT2VFusioniX",
+        "file": "OtherLoRa's/Wan14B_RealismBoost.safetensors",
+        "local": "Wan14B_RealismBoost.safetensors",
+        "scale": 0.8,
+        "trigger": "cinemoraX",
+        "models": ["wan14b"],
+        "desc": "Gerçekçilik artırıcı — 'cinemoraX' tetikleyicisi gerekli, strength 0.6–1.0",
+        "license": "Apache-2.0 (CausVid bileşeni CC-BY-NC-SA 4.0 — ticari kullanımda dikkat)",
     },
-    "wan22-i2v": {
-        "high": ("QuantStack/Wan2.2-I2V-A14B-GGUF", "HighNoise/Wan2.2-I2V-A14B-HighNoise-Q8_0.gguf"),
-        "low": ("QuantStack/Wan2.2-I2V-A14B-GGUF", "LowNoise/Wan2.2-I2V-A14B-LowNoise-Q8_0.gguf"),
+    "fusionx": {
+        "repo": "vrgamedevgirl84/Wan14BT2VFusioniX",
+        "file": "FusionX_LoRa/Wan2.1_T2V_14B_FusionX_LoRA.safetensors",
+        "local": "Wan2.1_T2V_14B_FusionX_LoRA.safetensors",
+        "scale": 1.0,
+        "trigger": "",
+        "models": ["wan14b"],
+        "desc": "FusionX kalite+hız karışımı — CFG=1, 8–10 adım, strength 1.0–2.0",
+        "license": "Apache-2.0 (CausVid bileşeni CC-BY-NC-SA 4.0 — ticari kullanımda dikkat)",
+    },
+    # Wan2.2 kalite LoRA'ları
+    "polyhedron": {
+        "repo": "SlimTwenty/noplasticwan",
+        "file": "wan2.2_polyhedron_all_high_noise_FULL.safetensors",
+        "local": "wan2.2_polyhedron_all_high_noise_FULL.safetensors",
+        "scale": 0.8,
+        "trigger": "perfect skin perfect hands perfect eyes detailed skin skin imperfections",
+        "models": ["wan22"],
+        "desc": "Wan2.2 cilt/el/göz gerçekçiliği — trigger gerekli, strength 0.6–1.0",
+        "license": "Yazar belirtmedi (CivitAI: 1947995); ticari kullanımda dikkat",
+    },
+    "instareal": {
+        "repo": "Instara/instareal-wan-2.2",
+        "file": "Instareal_high.safetensors",
+        "file_low": "Instareal_low.safetensors",
+        "local": "Instareal_high.safetensors",
+        "local_low": "Instareal_low.safetensors",
+        "scale": 0.9,
+        "trigger": "Instareal",
+        "models": ["wan22"],
+        "desc": "Wan2.2 gerçekçilik artırıcı (çift uzman) — 'Instareal' trigger, strength 0.8–1.0",
+        "license": "Instara Fair Use License — kişisel/ticari ücretsiz, yeniden satış yasak",
+    },
+    "vintage_sinematik": {
+        "repo": "artificialguybr/Vintage-Cinematic-Redmond-Wan22",
+        "file": "Vintage-Cinematic-Redmond-WAN22.safetensors",
+        "local": "Vintage-Cinematic-Redmond-WAN22.safetensors",
+        "scale": 0.85,
+        "trigger": "Vintage Cinematic Color",
+        "models": ["wan22"],
+        "desc": "Wan2.2 vintage sinematik renk gradyanı — 'Vintage Cinematic Color' trigger, strength 0.7–1.0",
+        "license": "cc0-1.0",
     },
 }
 
-# lightx2v 4 adım LoRA'ları (Wan2.2'de her uzmana ayrı dosya)
-FAST_LORAS = {
-    "wan14b-i2v": [("lightx2v/Wan2.1-Distill-Loras", "wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors")],
-    "wan22": [
-        ("lightx2v/Wan2.2-Distill-Loras", "wan2.2_t2v_A14b_high_noise_lora_rank64_lightx2v_4step_1217.safetensors"),
-        ("lightx2v/Wan2.2-Distill-Loras", "wan2.2_t2v_A14b_low_noise_lora_rank64_lightx2v_4step_1217.safetensors"),
-    ],
-    "wan22-i2v": [
-        ("lightx2v/Wan2.2-Distill-Loras", "wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors"),
-        ("lightx2v/Wan2.2-Distill-Loras", "wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors"),
-    ],
-}
-# MoE uzman değişim noktası (her deponun model_index.json dosyasından)
-BOUNDARY = {"wan22": 0.875, "wan22-i2v": 0.9}
-
-FIRST_FRAME_MODEL = "Tongyi-MAI/Z-Image-Turbo"  # Apache 2.0, ~33 GB indirme, foto-gerçekçi
 
 # Wan'ın önerdiği negatif prompt (bulanıklık, bozuk el/yüz vb. engeller)
 WAN_NEGATIVE = (
@@ -99,7 +122,19 @@ WAN_NEGATIVE = (
     "compression residue, ugly, incomplete, extra fingers, poorly drawn hands, "
     "poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, "
     "still picture, messy background, three legs, many people in the background, "
-    "walking backwards"
+    "walking backwards, "
+    # El/kol/eklem bozulmaları (Mert denetimi). Not: yalnız CFG > 1'de etkili; hızlı modda
+    # (LightX2V, CFG 1.0) negatif prompt kullanılmaz, orada anatomi QC + re-roll devrede.
+    "twisted wrists, backwards elbows, unnaturally bent arms, extra joints, melting hands, "
+    "morphing limbs, stiff straight legs, extra arms, missing hands"
+)
+
+# Wan2.2 MoE: zamansal tutarsızlık ve ek artefakt terimleriyle genişletilmiş negatif (runpod/generate.py'den).
+# Yalnız CFG > 1'de (--yavas) etkili; Wan2.1 negatifindeki el/eklem terimleri de korunur.
+WAN22_NEGATIVE = WAN_NEGATIVE + (
+    ", flickering, strobing, temporal inconsistency, jitter, overexposed highlights, crushed blacks, "
+    "lens flare, chromatic aberration, grainy, noisy, watermark, text, logo, bad anatomy, "
+    "blurry motion, motion artifacts, compression artifacts, low resolution"
 )
 
 
@@ -110,6 +145,10 @@ def vram_gb():
 
 
 def pick_model(requested):
+    if requested in MODEL_TAKMA_AD:
+        yeni = MODEL_TAKMA_AD[requested]
+        print(f"[i] --model {requested} -> {yeni} (aynı Wan2.2-T2V-A14B, GGUF Q8; 48 GB'a takassız sığar)")
+        return yeni
     if requested != "auto":
         return requested
     v = vram_gb()
@@ -124,99 +163,69 @@ def half_dtype():
     return torch.bfloat16 if major >= 8 else torch.float16
 
 
-def fetch(repo, filename):
-    """Dosyayı indirir (varsa diskteki kopyayı kullanır) ve yolunu döndürür."""
+def fetch_quality_lora(preset_name):
+    """Kalite LoRA'sını LORA_DIR'e indirir, yerel yolu döndürür; pod dışında None.
+
+    Çift uzman LoRA (file_low varsa): (yüksek_yol, düşük_yol) demeti; aksi hâlde str.
+    """
     from huggingface_hub import hf_hub_download
+    import shutil
 
-    if repo.startswith("lightx2v/"):
-        local = os.path.join(LORA_DIR, filename)
-        if os.path.exists(local):
-            return local
-        if os.path.isdir("/workspace"):
-            os.makedirs(LORA_DIR, exist_ok=True)
-            return hf_hub_download(repo, filename, local_dir=LORA_DIR)
-    return hf_hub_download(repo, filename)
+    preset = QUALITY_LORAS[preset_name]
+    local_path = os.path.join(LORA_DIR, preset["local"])
 
+    if preset.get("file_low"):
+        local_path_low = os.path.join(LORA_DIR, preset["local_low"])
+        if os.path.exists(local_path) and os.path.exists(local_path_low):
+            return (local_path, local_path_low)
+        if not os.path.isdir("/workspace"):
+            return None
+        os.makedirs(LORA_DIR, exist_ok=True)
+        print(f"[+] Kalite LoRA indiriliyor: {preset['local']} ({preset['repo']}) ...")
+        dl_hi = hf_hub_download(preset["repo"], filename=preset["file"], local_dir=LORA_DIR)
+        if os.path.abspath(dl_hi) != os.path.abspath(local_path):
+            shutil.copy2(dl_hi, local_path)
+        print(f"[+] Kalite LoRA (düşük gürültü) indiriliyor: {preset['local_low']} ...")
+        dl_lo = hf_hub_download(preset["repo"], filename=preset["file_low"], local_dir=LORA_DIR)
+        if os.path.abspath(dl_lo) != os.path.abspath(local_path_low):
+            shutil.copy2(dl_lo, local_path_low)
+        return (local_path, local_path_low)
 
-def load_transformer(model_key, part, args, dtype):
-    """Tek dosyalık (bf16 safetensors veya GGUF) dönüştürücüyü diffusers biçiminde yükler."""
-    from diffusers import GGUFQuantizationConfig, WanTransformer3DModel
-
-    repo, filename = WEIGHTS[model_key][part]
-    path = fetch(repo, filename)
-    subfolder = "transformer_2" if part == "low" else "transformer"
-    kw = {}
-    if filename.endswith(".gguf"):
-        # A40'ta (Ampere) fp8/GGUF hız kazandırmaz, sadece bellek ve disk kazandırır.
-        kw["quantization_config"] = GGUFQuantizationConfig(compute_dtype=dtype)
-    print(f"[+] {os.path.basename(filename)} yükleniyor ...")
-    return WanTransformer3DModel.from_single_file(
-        path, config=MODELS[model_key], subfolder=subfolder, torch_dtype=dtype, **kw
-    )
+    if os.path.exists(local_path):
+        return local_path
+    if not os.path.isdir("/workspace"):
+        return None
+    os.makedirs(LORA_DIR, exist_ok=True)
+    print(f"[+] Kalite LoRA indiriliyor: {preset['local']} ({preset['repo']}) ...")
+    dl = hf_hub_download(preset["repo"], filename=preset["file"], local_dir=LORA_DIR)
+    if os.path.abspath(dl) != os.path.abspath(local_path):
+        shutil.copy2(dl, local_path)
+    return local_path
 
 
 def build_wan_pipe(model_key, args, dtype):
-    """Wan2.1-I2V ve Wan2.2 boru hattını, ortak parçaları Wan2.1-T2V-14B'den alarak kurar."""
-    from diffusers import AutoencoderKLWan, UniPCMultistepScheduler, WanImageToVideoPipeline, WanPipeline
-    from transformers import AutoTokenizer, CLIPImageProcessor, CLIPVisionModel, UMT5EncoderModel
-
-    base = MODELS["wan14b"]
-    common = dict(
-        tokenizer=AutoTokenizer.from_pretrained(base, subfolder="tokenizer"),
-        text_encoder=UMT5EncoderModel.from_pretrained(base, subfolder="text_encoder", torch_dtype=dtype),
-        vae=AutoencoderKLWan.from_pretrained(base, subfolder="vae", torch_dtype=torch.float32),
-        scheduler=UniPCMultistepScheduler.from_pretrained(base, subfolder="scheduler"),
-    )
-    if model_key == "wan14b-i2v":
-        repo = MODELS[model_key]
-        return WanImageToVideoPipeline(
-            **common,
-            image_encoder=CLIPVisionModel.from_pretrained(repo, subfolder="image_encoder", torch_dtype=torch.float32),
-            image_processor=CLIPImageProcessor.from_pretrained(repo, subfolder="image_processor"),
-            transformer=load_transformer(model_key, "720p" if args.i2v_720p else "480p", args, dtype),
-        )
-    # Wan2.2 A14B: yüksek gürültü uzmanı (kompozisyon) + düşük gürültü uzmanı (detay)
-    experts = dict(
-        transformer=load_transformer(model_key, "high", args, dtype),
-        transformer_2=load_transformer(model_key, "low", args, dtype),
-        boundary_ratio=BOUNDARY[model_key],
-    )
-    if model_key == "wan22-i2v":
-        return WanImageToVideoPipeline(**common, **experts)
-    return WanPipeline(**common, **experts)
+    """Geriye uyumluluk: argparse args ile çağıranlar için (bench.py). Asıl kod wan_yukleyici'de."""
+    return _wy.build_wan_pipe(model_key, dtype, i2v_720p=bool(getattr(args, "i2v_720p", False)),
+                              sinir_orani=getattr(args, "sinir_orani", 0.0) or None)
 
 
-def apply_fast_lora(pipe, model_key):
-    if model_key in ("wan14b", "wan1.3b"):
-        if model_key != "wan14b" or not os.path.exists(FAST_LORA):
-            return False
-        files = [FAST_LORA]
-    elif model_key in FAST_LORAS:
+def adaptor_ekle(pipe, adlar, agirliklar):
+    """LoRA adaptörlerini mevcut etkin adaptörleri KORUYARAK etkinleştirir.
+
+    pipe.set_adapters listeyi değiştirir, eklemez: Wan2.2 hızlı modunda lightx2v adaptörleri
+    birleştirilmeden (GGUF) durur; kalite LoRA'sı tek başına set_adapters ile açılınca lightx2v
+    kapanır ve 4 adımlık üretim damıtma LoRA'sı olmadan bozuk çıkar (runpod/generate.py düzeltmesi).
+    """
+    agirlik = getattr(pipe, "_adaptor_agirlik", None)
+    if agirlik is None:
         try:
-            files = [fetch(r, f) for r, f in FAST_LORAS[model_key]]
-        except Exception as e:  # ağ yoksa yavaş moda düş
-            print(f"[!] Hızlı mod LoRA'sı indirilemedi ({e}); 50 adımla devam ediliyor.")
-            return False
-    else:
-        return False
-
-    # lightx2v adım+CFG damıtma LoRA'sı: 50 adım yerine 4 adım, CFG yok -> ~20 kat hızlı
-    print("[+] Hızlı mod: lightx2v 4 adım LoRA yükleniyor ...")
-    if len(files) == 1:
-        pipe.load_lora_weights(os.path.dirname(files[0]), weight_name=os.path.basename(files[0]), adapter_name="lightx2v")
-        pipe.set_adapters(["lightx2v"], adapter_weights=[1.0])
-        if model_key == "wan14b" or model_key == "wan14b-i2v":
-            pipe.fuse_lora(lora_scale=1.0)
-            pipe.unload_lora_weights()
-    else:
-        # Wan2.2: ilk dosya yüksek gürültü uzmanına, ikincisi düşük gürültü uzmanına (transformer_2).
-        # GGUF ağırlıklarda LoRA birleştirilemez (fuse), adaptör olarak kalır.
-        hi, lo = files
-        pipe.load_lora_weights(os.path.dirname(hi), weight_name=os.path.basename(hi), adapter_name="lightx2v")
-        pipe.load_lora_weights(os.path.dirname(lo), weight_name=os.path.basename(lo), adapter_name="lightx2v_2",
-                               load_into_transformer_2=True)
-        pipe.set_adapters(["lightx2v", "lightx2v_2"], adapter_weights=[1.0, 1.0])
-    return True
+            agirlik = {a: 1.0 for a in pipe.get_active_adapters()}  # önceden yalnız lightx2v (1.0)
+        except Exception:
+            agirlik = {}
+    for ad, w in zip(adlar, agirliklar):
+        agirlik[ad] = w
+    pipe._adaptor_agirlik = agirlik
+    pipe.set_adapters(list(agirlik), adapter_weights=list(agirlik.values()))
 
 
 def apply_speedups(pipe, args):
@@ -300,6 +309,47 @@ def load_wan(model_key, args):
             print(f"[i] VRAM {vram_gb():.0f} GB < {need} GB -> CPU offload açık (daha hızlı için: --yerlesim gpu)")
     hizlandir.yerlestir(pipe, yerlesim, fp8=args.fp8)
     apply_speedups(pipe, args)
+
+    # Kalite artırıcı LoRA preset (--kalite-lora ile etkinleşir; varsayılan kapalı)
+    kalite_preset = getattr(args, "kalite_lora", "")
+    if kalite_preset:
+        preset = QUALITY_LORAS[kalite_preset]
+        if model_key not in preset["models"]:
+            print(f"[!] '{kalite_preset}' LoRA'sı {model_key} ile uyumsuz, atlanıyor.")
+        else:
+            try:
+                lp = fetch_quality_lora(kalite_preset)
+                if lp:
+                    kscale = getattr(args, "kalite_scale", 0.0) or preset["scale"]
+                    trigger = preset.get("trigger", "")
+                    if trigger and trigger not in args.prompt:
+                        print(f"[i] İpucu: '{trigger}' tetikleyicisini promptunuza ekleyin.")
+                    if isinstance(lp, tuple):
+                        # Çift uzman (Wan2.2 high+low noise) LoRA
+                        hi_path, lo_path = lp
+                        print(f"[+] Kalite LoRA (çift uzman): {os.path.basename(hi_path)} + {os.path.basename(lo_path)}  (scale={kscale})")
+                        pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(hi_path), adapter_name="quality_hi")
+                        pipe.load_lora_weights(LORA_DIR, weight_name=os.path.basename(lo_path), adapter_name="quality_lo",
+                                               load_into_transformer_2=True)
+                        adaptor_ekle(pipe, ["quality_hi", "quality_lo"], [kscale, kscale])
+                    elif os.path.exists(lp):
+                        if model_key.startswith("wan22"):
+                            # Wan2.2 MoE: renk/stil low-noise uzmanında (transformer_2) oluşur.
+                            # Tek dosyalı LoRA her iki uzmana da yüklenir.
+                            print(f"[+] Kalite LoRA (wan22, her iki uzman): {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality_2",
+                                                   load_into_transformer_2=True)
+                            adaptor_ekle(pipe, ["quality", "quality_2"], [kscale, kscale])
+                        else:
+                            print(f"[+] Kalite LoRA: {preset['local']}  (scale={kscale})")
+                            pipe.load_lora_weights(LORA_DIR, weight_name=preset["local"], adapter_name="quality")
+                            adaptor_ekle(pipe, ["quality"], [kscale])
+                    else:
+                        print("[!] Kalite LoRA dosyası bulunamadı (pod dışı?), atlanıyor.")
+            except Exception as e:
+                print(f"[!] Kalite LoRA yüklenemedi ({e}), atlanıyor.")
+
     print(f"[i] Model hazır ({time.time() - t0:.0f} sn)")
     _YUKLU.clear()
     _YUKLU[model_key] = (pipe, fast)
@@ -331,22 +381,68 @@ def run_wan(model_key, args, image=None):
     if args.negative and cfg <= 1.0:
         print("[!] Uyarı: CFG 1.0 (hızlı mod) iken negatif prompt etkisizdir. Etkili olması için --yavas kullanın.")
     cfg2 = args.guidance or (1.0 if fast else 3.0)
+
+    n_steps = args.steps or (4 if fast else 40 if is22 else 50)
+    if getattr(args, "degisken_cfg", False) and not fast:
+        if is22:
+            # Wan2.2 MoE: boundary_ratio zaten adımları ikiye böler.
+            # Yüksek gürültü uzmanı (transformer) → CFG'li, düşük gürültü uzmanı (transformer_2) → CFG'siz.
+            kw_cfg = {"guidance_scale": cfg, "guidance_scale_2": 1.0}
+            print(f"[i] Değişken CFG: Wan2.2 yüksek gürültü {cfg:.1f}, düşük gürültü 1.0")
+        else:
+            print("[!] --degisken-cfg yalnızca Wan2.2 (A14B) ile çalışır; Wan2.1 için atlanıyor.")
+            kw_cfg = {"guidance_scale": cfg}
+    else:
+        kw_cfg = {"guidance_scale": cfg}
+    if is22:
+        try:  # bilgi: kaç adımın yüksek gürültü uzmanında çalışacağı (pipe aynı set_timesteps'i yeniden yapar)
+            pipe.scheduler.set_timesteps(n_steps)
+            gecis = uzman_gecis_adimi(pipe.scheduler.timesteps, pipe.config.boundary_ratio,
+                                      pipe.scheduler.config.num_train_timesteps)
+            print(f"[i] Wan2.2 uzman geçişi: {gecis}/{n_steps} adım yüksek gürültü uzmanında")
+        except Exception:
+            pass
     kw = dict(
-        **hizlandir.metin_kodla(pipe, args.prompt, args.negative or WAN_NEGATIVE,
+        **hizlandir.metin_kodla(pipe, args.prompt, args.negative or (WAN22_NEGATIVE if is22 else WAN_NEGATIVE),
                                 cfg_var=cfg > 1.0 or (is22 and cfg2 > 1.0)),
         height=height,
         width=width,
         num_frames=frames,
-        num_inference_steps=args.steps or (4 if fast else 40 if is22 else 50),
-        guidance_scale=cfg,
+        num_inference_steps=n_steps,
         generator=gen,
+        **kw_cfg,
     )
-    if is22:
+    if is22 and "guidance_scale_2" not in kw:
         kw["guidance_scale_2"] = cfg2
     if image is not None:
         kw["image"] = image
     out = hizlandir.calistir(pipe, kw, args.vae)
     return out, 16
+
+
+def _kare_uint8(f):
+    """Tek kareyi H x W x 3 uint8'e çevirir.
+
+    diffusers Wan/CogVideoX varsayılan çıktısı output_type="np": [0, 1] float. Doğrudan uint8'e
+    cast edilirse tüm değerler 0'a iner ve video siyah çıkar; LightTAE (--vae hizli) çıktısı da
+    [0, 1] dışına taşabilir (export_to_video kırpmaz, taşma renk bozar). PIL ve uint8 aynen geçer.
+    """
+    import numpy as np
+
+    a = np.asarray(f)
+    if np.issubdtype(a.dtype, np.floating):
+        a = (np.clip(a, 0.0, 1.0) * 255.0).round()
+    return a.astype("uint8")
+
+
+def kareleri_kaydet(frames, path, fps):
+    """Kareleri MP4'e yazar; float/uint8/PIL karışık girdiyi güvenle uint8 PIL'e çevirir."""
+    from diffusers.utils import export_to_video
+    from PIL import Image
+
+    export_to_video([Image.fromarray(_kare_uint8(f)) for f in frames], path, fps=fps)
+    if not os.path.exists(path) or os.path.getsize(path) < 1000:
+        raise RuntimeError(f"Video kaydedilemedi veya dosya bozuk: {path}")
 
 
 def run_cogvideox(args):
@@ -415,6 +511,10 @@ def gelistir_uygula(args):
     args.prompt = s["prompt"]
     if not args.negative:
         args.negative = sablon_yukle()["negatifler"][args.negatif_turu or s["negatif_turu"]]
+        # kullanıcının "olmasın" dediği öğeler + kadraj negatifi (yalnız CFG > 1'de etkili)
+        ek = [x.strip() for x in s.get("negatif_ek", "").split(",") if x.strip() and x.strip() not in args.negative]
+        if ek:
+            args.negative = f"{args.negative}, {', '.join(ek)}"
     gc.collect()
 
 
@@ -435,20 +535,19 @@ def uret_ve_kaydet(model_key, args):
         from PIL import Image as _I
         frames = [f.resize((round(f.width * 720 / f.height) // 2 * 2, 720), _I.LANCZOS) for f in frames]
 
-    from diffusers.utils import export_to_video
-
     os.makedirs(args.out, exist_ok=True)
     path = os.path.join(args.out, f"{model_key}_{time.strftime('%Y%m%d_%H%M%S')}_seed{args.seed}.mp4")
-    export_to_video(frames, path, fps=fps)
+    kareleri_kaydet(frames, path, fps)
     print(f"[✓] Video hazır: {path}  ({time.time() - t0:.0f} sn)")
     if args.akici:
         import subprocess, sys
         rife = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
         subprocess.run([sys.executable, rife, "--video", path, "--multi", "2"], check=False)
-    if args.hd60:
+    if args.hd60 or args.hd60s:
         import subprocess, sys
         hd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hd60.py")
-        subprocess.run([sys.executable, hd, "--video", path], check=False)
+        upscaler = "seedvr2" if args.hd60s else "esrgan"
+        subprocess.run([sys.executable, hd, "--video", path, "--upscaler", upscaler], check=False)
 
     return path
 
@@ -464,18 +563,28 @@ def main():
     p.add_argument("--dikey", action="store_true", help="9:16 dikey video (Shorts/Reels/TikTok)")
     p.add_argument("--liste", action="store_true", help="Hazır şablonları listele ve çık")
     p.add_argument("--negative", default="", help="İstenmeyen şeyler (boş = varsayılan)")
-    p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys()])
+    p.add_argument("--model", default="auto", choices=["auto", *MODELS.keys(), *MODEL_TAKMA_AD],
+                   help="auto: VRAM'e göre seçer. wan22-14b eski addır, wan22 ile aynıdır")
     p.add_argument("--resolution", default=None, choices=["720p", "1080p"],
                    help="720p (varsayılan) ya da 1080p (720p üretim + Real-ESRGAN büyütme ve 60 fps, --hd60 ile aynı)")
     p.add_argument("--frames", type=int, default=0, help="Kare sayısı (0 = modelin varsayılanı)")
     p.add_argument("--steps", type=int, default=0, help="Adım sayısı (0 = varsayılan: hızlı modda 4, normalde 50)")
     p.add_argument("--guidance", type=float, default=0.0, help="CFG ölçeği (0 = modelin varsayılanı)")
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--kalite-lora", dest="kalite_lora", default="",
+                   choices=list(QUALITY_LORAS.keys()),
+                   help="Topluluk kalite LoRA'sı: detay|realism|fusionx (Wan2.1) veya polyhedron|instareal|vintage_sinematik (Wan2.2)")
+    p.add_argument("--kalite-scale", dest="kalite_scale", type=float, default=0.0,
+                   help="Kalite LoRA ağırlığı (0 = ön tanımlı; detay≈0.6, realism≈0.8, fusionx≈1.0)")
     p.add_argument("--yavas", dest="fast", action="store_false", help="Hızlı modu kapat (eski 50 adımlı üretim)")
     p.add_argument("--i2v-720p", dest="i2v_720p", action="store_true",
                    help="Wan2.1-I2V için 720P ağırlığını kullan (~33 GB bf16 ek indirme). Varsayılan ağırlık 480p'de eğitildi; "
                         "720p çıktıda kalite kaybı olabilir, bu bayrak daha iyi sonuç verir")
     p.add_argument("--hd60", action="store_true", help="Bitince 1080p + sabit 60 fps yap (Real-ESRGAN + RIFE, yalnızca RunPod)")
+    p.add_argument("--hd60s", action="store_true",
+                   help="Bitince SeedVR2 ile 1080p + 60 fps yap (maksimum kalite, ~5 kat yavaş; önce seedvr2_kurulum.sh)")
+    p.add_argument("--maks", action="store_true",
+                   help="Maksimum kalite ön ayarı: --yavas --steps 50 --hd60s (720p üretim + SeedVR2 1080p)")
     p.add_argument("--akici", action="store_true", help="Bitince RIFE ile 32 fps'e akıcılaştır")
     p.add_argument("--image", default="", help="İlk kare görüntüsü (verilirse görüntüden video yapılır)")
     p.add_argument("--ilk-kare", dest="ilk_kare", action="store_true",
@@ -494,11 +603,22 @@ def main():
     p.add_argument("--vae", default="tam", choices=["tam", "bf16", "hizli"],
                    help="tam: fp32 Wan VAE | bf16: aynı VAE daha hızlı | hizli: LightTAE (önizleme, kalite biraz düşer)")
     p.add_argument("--karo", default="oto", choices=["oto", "acik", "kapali"], help="VAE karolama (oto: yalnızca 720p'de)")
+    p.add_argument("--degisken-cfg", dest="degisken_cfg", action="store_true",
+                   help="Değişken CFG zamanlaması: ilk yarı yüksek CFG → ikinci yarı 1.0 (daha doğal hareket, 50 adım gerekir)")
+    p.add_argument("--sinir-orani", dest="sinir_orani", type=float, default=0.0,
+                   help="Wan2.2 MoE sınır oranı: yüksek/düşük gürültü uzmanı geçiş noktası (0 = varsayılan: T2V 0.875, I2V 0.9). "
+                        "Artırmak (ör. 0.95) daha fazla adımı düşük gürültü uzmanına verir → daha yumuşak hareket.")
     p.add_argument("--turbo", action="store_true",
                    help="Kalite kaybı olmayan/çok az olan hızlandırmalar: --yerlesim auto --sage --vae bf16")
     p.add_argument("--toplu", default="", help="Her satırı ayrı prompt olan metin dosyası; model bir kez yüklenir")
     p.add_argument("--out", default="outputs", help="Çıktı klasörü")
     args = p.parse_args()
+    if args.sinir_orani and not (0.0 < args.sinir_orani < 1.0):
+        raise SystemExit(f"--sinir-orani {args.sinir_orani} geçersiz: 0 < değer < 1 olmalı (örn. 0.95)")
+    if args.maks:  # elle verilen --steps korunur
+        args.fast = False
+        args.steps = args.steps or 50
+        args.hd60s = True
     if args.turbo:
         if args.yerlesim == "offload":
             args.yerlesim = "auto"

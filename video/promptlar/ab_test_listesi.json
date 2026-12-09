@@ -1,0 +1,178 @@
+{
+  "aciklama": "20 kör A/B testi için prompt çifti. Her çiftte 'eski' (v1 kural tabanlı) ve 'yeni' (v2 iyileştirilmiş) prompt bulunur. Pod'da aynı seed ile her ikisi üretilir; bağımsız değerlendirici hangisinin daha iyi olduğunu belirtir. Kabul ölçütü: >=20 değerlendirmede %80 'yeni' tercihi.",
+  "surum": 3,
+  "testler": [
+    {
+      "id": "ab01",
+      "baslik": "Kameraya konuşan sunucu (lipsync temel)",
+      "kategori": "lipsync",
+      "eski": "Cinematic medium shot, a man in his thirties looks directly into the camera and speaks calmly. The camera slowly pushes in at eye level. Soft natural light from the side. Shot on 85mm lens, shallow depth of field, realistic skin texture. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Medium close-up portrait shot, a man in his mid-thirties with short dark hair and a neatly trimmed beard looks directly at the camera and speaks with calm, natural delivery, with subtle lip movements, slight head sway and occasional blinking. Fixed camera at eye level, perfectly still throughout the shot. Soft frontal key light from slightly above and to the left, gentle fill light to eliminate deep shadows under the nose and chin, the entire mouth area is evenly and clearly lit. Shot on 85mm lens, shallow depth of field, the face in sharp focus with the background softly blurred. Realistic skin texture with natural lip color and clearly defined teeth, consistent face identity throughout the whole shot.",
+      "not": "Yeni prompt: lipsync modu — sabit kamera, ağız aydınlatması, 40-60% yüz dolumu, net diş/dudak ayrıntısı."
+    },
+    {
+      "id": "ab02",
+      "baslik": "Gün batımında sahilde yürüyen kadın",
+      "kategori": "insan",
+      "eski": "Cinematic medium shot, a young woman walks on a beach at sunset. The body moves naturally and fluidly with realistic weight and timing. The camera slowly pushes in at eye level. Low golden hour sun creates warm backlight, a soft rim light and long shadows. Shot on 85mm lens, shallow depth of field, the face in sharp focus. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wide shot, a young woman in a loose cream linen dress walks barefoot along the wet sand of an empty beach at golden hour, her arms hanging relaxed at her sides, the hem of her dress and strands of her hair lifted gently by the sea breeze. The camera slowly tracks sideways alongside her at eye level. Shallow waves wash over her bare feet. Low warm sun just above the horizon behind her creates a soft orange rim light, long shadows stretch across the sand, and a warm golden haze fills the air. Shot on 35mm lens, shallow depth of field, natural skin tones, subtle film grain, calm nostalgic mood.",
+      "not": "Yeni prompt: özgün fiziksel detay (elbise rengi, kumaş, ayak), sinematik ışık terminolojisi (rim light, golden haze), lens ve çekim ölçeği netleştirildi."
+    },
+    {
+      "id": "ab03",
+      "baslik": "Karda koşan kırmızı tilki",
+      "kategori": "hayvan",
+      "eski": "Cinematic wildlife shot, a red fox runs in the snow. It moves with natural, fluid animal motion and realistic weight. The camera tracks smoothly alongside at a low angle. Snowflakes drift gently through the cold air. Soft natural light from the side, gentle contrast. Shot on 200mm telephoto lens, shallow depth of field, the animal in sharp focus. Detailed natural fur and feather texture, realistic anatomy, documentary nature film style. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wildlife close-up, a red fox with a thick winter coat and a white-tipped tail runs in a burst across a snowy clearing, its paws kicking up small puffs of powder snow with each stride. The camera is low to the ground and tracks smoothly alongside the fox at a matching pace. Bare birch trees stand in the soft-focus background. Overcast diffused winter light, blue-white shadows on the snow, the fox's orange fur contrasting sharply against the white ground. Shot on 300mm telephoto lens, very shallow depth of field, individual fur strands visible, natural colors, BBC nature documentary style.",
+      "not": "Yeni prompt: somut fiziksel detay (kalın kış tüyü, beyaz kuyruk ucu), spesifik arka plan (kayın ağaçları), kontrast renk bilgisi, daha uzun lens."
+    },
+    {
+      "id": "ab04",
+      "baslik": "Gece yağmurlu neon sokak (araç)",
+      "kategori": "arac",
+      "eski": "Cinematic tracking shot, a car drives forward smoothly at a steady speed with realistic motion blur on the wheels and background. The camera tracks alongside it at the same speed. Raindrops fall steadily and the wet ground reflects the surrounding light. Night scene lit by warm practical lights and cool moonlight, deep shadows with soft glowing highlights. Shot on 35mm anamorphic lens, shallow depth of field. Realistic reflections on metal and glass, accurate physics, high detail. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Low-angle tracking shot, a black sports car drives at steady pace along a narrow rain-slicked city street at night, red tail lights leaving elongated streaks in the wet asphalt, neon signs in deep teal and magenta reflecting in overlapping pools of light on the ground. The camera follows from behind and slightly to the right at bumper height, keeping pace with the car. Light steam rises from a drain cover near the curb. Anamorphic 2.39:1 lens, oval bokeh on background lights, blue-black shadows and warm orange highlights on the car body, teal-orange cinematic color grade, realistic metal reflections.",
+      "not": "Yeni prompt: açısal yükseklik (bumper height), spesifik neon renkleri (teal + magenta), anamorfik oval bokeh, sinematik renk tonlaması."
+    },
+    {
+      "id": "ab05",
+      "baslik": "Sabah sisli dağlar üzerinde drone çekimi",
+      "kategori": "manzara",
+      "eski": "Cinematic wide establishing shot, a misty mountain range is in the scene. Natural elements in the scene move slowly and realistically. The camera glides slowly forward. Thin layers of mist drift slowly through the scene. Soft early morning light from the side with a gentle warm haze. Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon. Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Aerial drone shot, the camera glides slowly forward and slightly downward over a dense pine forest blanketed in morning mist, then crests a ridge to reveal a jagged mountain range with snow-capped peaks stretching to the horizon under a pale pink-orange sunrise sky. Low cloud layers flow through the valley below in slow motion, individual pine treetops sway gently. Soft sunrise light from the right, warm amber rays breaking through the cloud gaps and catching the mist, long shadows on the mountain faces. Wide-angle 20mm lens, crisp foreground detail, atmospheric haze fading to blue in the distance, epic nature documentary style.",
+      "not": "Yeni prompt: drone kamera hareketi (forward + tilt down), spesifik ağaç türü, gün doğumu renk paleti, bulut akışı, ışık açısı."
+    },
+    {
+      "id": "ab06",
+      "baslik": "Kahve fincanı makro ürün çekimi",
+      "kategori": "urun",
+      "eski": "Cinematic close-up macro shot, a coffee cup is in the scene. The motion is slow and smooth, almost slow motion. The camera slowly orbits around it. Soft natural light from the side, gentle contrast. Shot on 100mm macro lens, very shallow depth of field, creamy bokeh background. Crisp surface detail, realistic reflections and highlights, rich natural colors, commercial product film style. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Extreme close-up macro shot, dark espresso pours in a slow controlled stream from a matte black carafe into a thick white ceramic cup on a rough slate surface, swirling golden crema forming on the surface and tiny bubbles rising at the edges. The camera is fixed at a slight 15° overhead angle. Warm morning window light from the left side, casting a soft shadow to the right, thin white steam curling upward, background blurred into smooth warm brown bokeh. Shot on 100mm macro lens, very shallow depth of field, rich dark brown tones, crisp foam texture, premium coffee commercial cinematography.",
+      "not": "Yeni prompt: döküm hareketi (kamera değil nesne hareket eder), spesifik kap malzemeleri, ışık açısı ve gölge yönü, buhar, bokeh rengi."
+    },
+    {
+      "id": "ab07",
+      "baslik": "Dans eden genç (dikey, shorts)",
+      "kategori": "shorts",
+      "eski": "Vertical video, full shot, a young man dances energetically on a city rooftop at sunset. Fixed camera at waist height. Warm orange sky behind him, city buildings in the background. Realistic body motion, natural lighting, social media dance video look, sharp focus on the dancer.",
+      "yeni": "Vertical video, full shot, a young man in a white oversized t-shirt and wide-leg black jeans dances a relaxed groove on a concrete city rooftop at sunset, simple weight shifts from foot to foot, a gentle bounce in the knees and loose natural arm swings, the whole body moving in one clear, unhurried rhythm. Fixed camera at chest height, the whole body stays in frame from head to feet. Warm orange and amber sky fills the upper part of the vertical frame, the city skyline behind him, the dancer's shadow stretches across the rooftop. Low sun from the side, a subtle warm rim light on his shoulders. Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail, natural skin tones, social media dance video look.",
+      "not": "v3: koreografi sadeleştirildi (body-roll/arc yok); 85mm/sığ alan yerine 35mm orta alan derinliği ve tüm vücut odakta, sabit kamera göğüs hizasında tam boy. Önceki yeni (v2) keskinlikte eskiye kaybetmişti (127 vs 239).",
+      "revizyon": 3
+    },
+    {
+      "id": "ab08",
+      "baslik": "Belgesel: yaşlı balıkçı portresi",
+      "kategori": "karakter",
+      "eski": "Cinematic medium shot, an elderly fisherman with a weathered face sits on a wooden boat slowly coiling a wet rope while looking at the sea. The camera slowly orbits a little to the right around him. Early morning soft light. Realistic deep wrinkles, detailed textures of rope and wool, documentary portrait style, muted natural colors.",
+      "yeni": "Documentary medium shot, an elderly fisherman with deep-set wrinkles, white stubble and sun-darkened skin sits on the bow of a weathered wooden fishing boat at a small harbor, slowly coiling a heavy wet rope with practiced hands, pausing to look out at the calm grey water with a distant expression. The camera performs a slow, almost imperceptible orbit clockwise around him over the course of the shot. Early morning overcast light, cool diffused illumination with no harsh shadows, mist still on the water surface, the faint silhouette of other boats in the background. Shot on 50mm lens, medium depth of field, muted desaturated colors, authentic cinéma-vérité documentary style.",
+      "not": "Yeni prompt: somut fiziksel detay (balıkçı cildi, el becerisi), kamera orbiti hız nitelendirmesi ('almost imperceptible'), sis ve arka plan atmosferi, sinemaverite nitelendirmesi."
+    },
+    {
+      "id": "ab09",
+      "baslik": "Fırtınalı deniz dalgaları (doğa)",
+      "kategori": "manzara",
+      "eski": "Cinematic wide establishing shot, ocean waves crash against rocks. Natural elements in the scene move slowly and realistically. The camera glides slowly forward. A strong breeze moves hair, fabric and leaves. Soft natural light from the side, gentle contrast. Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon. Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood.",
+      "yeni": "Wide shot, heavy storm waves roll in at a steady rhythm and break against a cluster of dark basalt sea stacks on a rugged North Atlantic coastline, white foam rising moderately around the rocks and settling back into the water. Fixed camera on a tripod at the cliff edge, the frame stays perfectly still. Heavy overcast sky, uniform steel-grey light, the light and exposure stay even and consistent from frame to frame, the water surface a deep cold green-grey, white sea-foam trailing in the wind. Shot on 24mm lens, deep focus from foreground rocks to the distant horizon, high detail in water and foam texture, BBC nature documentary cinematography.",
+      "not": "v3: 'köpük kayaların iki katı yüksekliğe patlıyor' kaldırıldı — çerçeveyi kaplayıp geri çekilen beyaz sprey kare parlaklığını salladı (flicker 2.22). Yerine düzenli dalga ritmi, ölçülü köpük ve sabit pozlama. Sabit tripod korundu.",
+      "revizyon": 3
+    },
+    {
+      "id": "ab10",
+      "baslik": "Soyut neon partikül akışı",
+      "kategori": "soyut",
+      "eski": "Cinematic medium shot, colorful abstract shapes are in the scene. The motion is slow, smooth and natural. The camera slowly pushes in. Soft natural light from the side, gentle contrast. Shot on 35mm lens, shallow depth of field, the subject in sharp focus. Realistic textures, natural colors, high detail.",
+      "yeni": "Abstract macro close-up, thousands of luminous cyan and violet particles stream and swirl in smooth continuous vortex formations against a deep black void, the streams accelerating through the center and fanning out at the edges into slow-moving tendrils. The camera drifts slowly forward through the particle field. Volumetric neon light emanates from within the streams, casting soft colored halos that bloom and fade. No physical environment, pure abstract digital space. Shot with a wide macro lens, varying depth of field that shifts focus between near and far particle clusters, vivid saturated cyan-violet-magenta palette, contemporary motion graphics art direction.",
+      "not": "Yeni prompt: soyut tip için doğru çekim ölçeği ve kamera, partikül hareketi (vortex formasyonları), neon renk paleti, boşlukta ışık fiziği."
+    },
+    {
+      "id": "ab11",
+      "baslik": "Gün batımında sahilde yürüyen kadın (seed 7)",
+      "kategori": "insan",
+      "eski": "Cinematic medium shot, a young woman walks on a beach at sunset. The body moves naturally and fluidly with realistic weight and timing. The camera slowly pushes in at eye level. Low golden hour sun creates warm backlight, a soft rim light and long shadows. Shot on 85mm lens, shallow depth of field, the face in sharp focus. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wide shot, a young woman in a loose cream linen dress walks barefoot along the wet sand of an empty beach at golden hour, her arms hanging relaxed at her sides, the hem of her dress and strands of her hair lifted gently by the sea breeze. The camera slowly tracks sideways alongside her at eye level. Shallow waves wash over her bare feet. Low warm sun just above the horizon behind her creates a soft orange rim light, long shadows stretch across the sand, and a warm golden haze fills the air. Shot on 35mm lens, shallow depth of field, natural skin tones, subtle film grain, calm nostalgic mood.",
+      "not": "ab02 çiftinin seed 7 tekrarı (seed varyansı kontrolü).",
+      "seed": 7
+    },
+    {
+      "id": "ab12",
+      "baslik": "Gün batımında sahilde yürüyen kadın (seed 123)",
+      "kategori": "insan",
+      "eski": "Cinematic medium shot, a young woman walks on a beach at sunset. The body moves naturally and fluidly with realistic weight and timing. The camera slowly pushes in at eye level. Low golden hour sun creates warm backlight, a soft rim light and long shadows. Shot on 85mm lens, shallow depth of field, the face in sharp focus. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wide shot, a young woman in a loose cream linen dress walks barefoot along the wet sand of an empty beach at golden hour, her arms hanging relaxed at her sides, the hem of her dress and strands of her hair lifted gently by the sea breeze. The camera slowly tracks sideways alongside her at eye level. Shallow waves wash over her bare feet. Low warm sun just above the horizon behind her creates a soft orange rim light, long shadows stretch across the sand, and a warm golden haze fills the air. Shot on 35mm lens, shallow depth of field, natural skin tones, subtle film grain, calm nostalgic mood.",
+      "not": "ab02 çiftinin seed 123 tekrarı (seed varyansı kontrolü).",
+      "seed": 123
+    },
+    {
+      "id": "ab13",
+      "baslik": "Karda koşan kırmızı tilki (seed 7)",
+      "kategori": "hayvan",
+      "eski": "Cinematic wildlife shot, a red fox runs in the snow. It moves with natural, fluid animal motion and realistic weight. The camera tracks smoothly alongside at a low angle. Snowflakes drift gently through the cold air. Soft natural light from the side, gentle contrast. Shot on 200mm telephoto lens, shallow depth of field, the animal in sharp focus. Detailed natural fur and feather texture, realistic anatomy, documentary nature film style. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wildlife close-up, a red fox with a thick winter coat and a white-tipped tail runs in a burst across a snowy clearing, its paws kicking up small puffs of powder snow with each stride. The camera is low to the ground and tracks smoothly alongside the fox at a matching pace. Bare birch trees stand in the soft-focus background. Overcast diffused winter light, blue-white shadows on the snow, the fox's orange fur contrasting sharply against the white ground. Shot on 300mm telephoto lens, very shallow depth of field, individual fur strands visible, natural colors, BBC nature documentary style.",
+      "not": "ab03 çiftinin seed 7 tekrarı (seed varyansı kontrolü).",
+      "seed": 7
+    },
+    {
+      "id": "ab14",
+      "baslik": "Karda koşan kırmızı tilki (seed 123)",
+      "kategori": "hayvan",
+      "eski": "Cinematic wildlife shot, a red fox runs in the snow. It moves with natural, fluid animal motion and realistic weight. The camera tracks smoothly alongside at a low angle. Snowflakes drift gently through the cold air. Soft natural light from the side, gentle contrast. Shot on 200mm telephoto lens, shallow depth of field, the animal in sharp focus. Detailed natural fur and feather texture, realistic anatomy, documentary nature film style. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wildlife close-up, a red fox with a thick winter coat and a white-tipped tail runs in a burst across a snowy clearing, its paws kicking up small puffs of powder snow with each stride. The camera is low to the ground and tracks smoothly alongside the fox at a matching pace. Bare birch trees stand in the soft-focus background. Overcast diffused winter light, blue-white shadows on the snow, the fox's orange fur contrasting sharply against the white ground. Shot on 300mm telephoto lens, very shallow depth of field, individual fur strands visible, natural colors, BBC nature documentary style.",
+      "not": "ab03 çiftinin seed 123 tekrarı (seed varyansı kontrolü).",
+      "seed": 123
+    },
+    {
+      "id": "ab15",
+      "baslik": "Parkta koşan kadın",
+      "kategori": "insan_hareket",
+      "fikir": "parkta koşan genç kadın",
+      "eski": "Cinematic medium shot, the young woman running in the park. The person runs with a natural athletic forward lean, arms pumping in rhythmic opposition, feet striking and springing off the ground with realistic impact; stride cadence is steady and human, breath rhythmically visible in the effort. The camera slowly pushes in at eye level. Soft natural light from the side, gentle contrast. Shot on 85mm lens, shallow depth of field, the face in sharp focus. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic full shot, the young woman running in the park. The person runs with a natural athletic forward lean, arms pumping in rhythmic opposition, feet striking and springing off the ground with realistic impact; stride cadence is steady and human, breath rhythmically visible in the effort. The camera tracks alongside at the same speed, keeping the whole body in frame. Soft natural light from the side, gentle contrast. Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "not": "prompt_gelistir.py çıktısı: eski = main, yeni = tam boy hareket/dalga ön ayarları (v3)."
+    },
+    {
+      "id": "ab16",
+      "baslik": "Trambolinde zıplayan çocuk",
+      "kategori": "insan_hareket",
+      "fikir": "trambolinde zıplayan çocuk",
+      "eski": "Cinematic medium shot, the boy who jumps on the trampoline. The person jumps with natural biomechanics — legs bending to load, the whole body coiling then releasing upward, arms rising instinctively; at the apex a brief moment of weightlessness, then a natural landing absorption through knees and ankles. The camera slowly pushes in at eye level. Soft natural light from the side, gentle contrast. Shot on 85mm lens, shallow depth of field, the face in sharp focus. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic full shot, the boy who jumps on the trampoline. The person jumps with natural biomechanics — legs bending to load, the whole body coiling then releasing upward, arms rising instinctively; at the apex a brief moment of weightlessness, then a natural landing absorption through knees and ankles. Fixed camera at waist height, framed wide enough to keep the whole jump in frame. Soft natural light from the side, gentle contrast. Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "not": "prompt_gelistir.py çıktısı: eski = main, yeni = tam boy hareket/dalga ön ayarları (v3)."
+    },
+    {
+      "id": "ab17",
+      "baslik": "Stüdyoda dans eden kadın (dikey)",
+      "kategori": "shorts",
+      "fikir": "stüdyoda dans eden kadın",
+      "eski": "Vertical video, cinematic medium shot, the woman dancing in the studio. The person dances with organic full-body rhythm — the torso leads each phrase, hips and shoulders sway in natural counterpoint, arms trace fluid paths with momentum; weight shifts musically foot to foot with human timing and slight natural imperfection, breathing in sync with the movement, the face showing subtle micro-expressions of expressive emotion. The camera slowly pushes in at eye level. The subject stays centered in the vertical frame. Soft studio key light from the left with a gentle rim light. Shot on 85mm lens, shallow depth of field, the face in sharp focus. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Vertical video, cinematic full shot, the woman dancing in the studio. The person dances with a steady, relaxed groove — simple weight shifts from foot to foot, a gentle bounce in the knees and loose natural arm swings, breathing naturally, the whole body moving in one clear, unhurried rhythm. Fixed camera at chest height, the whole body stays in frame from head to feet. The subject stays centered in the vertical frame. Soft studio key light from the left with a gentle rim light. Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "not": "prompt_gelistir.py çıktısı: eski = main, yeni = tam boy hareket/dalga ön ayarları (v3)."
+    },
+    {
+      "id": "ab18",
+      "baslik": "Sokakta dans eden iki genç",
+      "kategori": "insan_hareket",
+      "fikir": "sokakta dans eden iki genç",
+      "eski": "Cinematic medium shot, two young people dancing in the street. The person dances with organic full-body rhythm — the torso leads each phrase, hips and shoulders sway in natural counterpoint, arms trace fluid paths with momentum; weight shifts musically foot to foot with human timing and slight natural imperfection, breathing in sync with the movement, the face showing subtle micro-expressions of expressive emotion. The camera slowly pushes in at eye level. Soft natural light from the side, gentle contrast. Shot on 85mm lens, shallow depth of field, the face in sharp focus. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic full shot, two young people dancing in the street. The person dances with a steady, relaxed groove — simple weight shifts from foot to foot, a gentle bounce in the knees and loose natural arm swings, breathing naturally, the whole body moving in one clear, unhurried rhythm. Fixed camera at chest height, the whole body stays in frame from head to feet. Soft natural light from the side, gentle contrast. Shot on 35mm lens, moderate depth of field, the whole body in sharp focus with crisp clothing detail. Realistic skin texture with fine pores, natural facial expression, well-proportioned hands, consistent identity throughout. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "not": "prompt_gelistir.py çıktısı: eski = main, yeni = tam boy hareket/dalga ön ayarları (v3)."
+    },
+    {
+      "id": "ab19",
+      "baslik": "Gün batımında sahil dalgaları",
+      "kategori": "manzara",
+      "fikir": "gün batımında sahile vuran dalgalar",
+      "eski": "Cinematic wide establishing shot, the waves that hit the beach at sunset. Natural elements in the scene move slowly and realistically. The camera glides slowly forward. Low golden hour sun creates warm backlight, a soft rim light and long shadows. Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon. Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wide establishing shot, the waves that hit the beach at sunset. The waves roll in at a steady rhythm and break against the shore, the white spray rising moderately and settling back; the light and exposure stay even and consistent from frame to frame. The camera glides slowly forward. Low golden hour sun creates warm backlight, a soft rim light and long shadows. Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon. Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "not": "prompt_gelistir.py çıktısı: eski = main, yeni = tam boy hareket/dalga ön ayarları (v3)."
+    },
+    {
+      "id": "ab20",
+      "baslik": "Sisli kayalık sahil dalgaları",
+      "kategori": "manzara",
+      "fikir": "sisli bir sabahta kayalık sahile çarpan dalgalar",
+      "eski": "Cinematic wide establishing shot, waves crashing against the rocky shore on a foggy morning. Natural elements in the scene move slowly and realistically. The camera glides slowly forward. Thin layers of mist drift slowly through the scene. Soft early morning light from the side with a gentle warm haze. Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon. Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "yeni": "Cinematic wide establishing shot, waves crashing against the rocky shore on a foggy morning. The waves roll in at a steady rhythm and break against the shore, the white spray rising moderately and settling back; the light and exposure stay even and consistent from frame to frame. The camera glides slowly forward. Thin layers of mist drift slowly through the scene. Soft early morning light from the side with a gentle warm haze. Shot on 24mm wide lens, deep focus, sharp details from foreground to horizon. Rich natural detail, atmospheric depth, realistic scale, epic but realistic mood. Subtle film grain, natural colors, smooth stable motion, documentary realism.",
+      "not": "prompt_gelistir.py çıktısı: eski = main, yeni = tam boy hareket/dalga ön ayarları (v3)."
+    }
+  ]
+}

@@ -1,1 +1,412 @@
-IyBWaWRlbyDDnHJldGljaSDigJQgS3VsbGFuxLFtIFJlaGJlcmkKCsOcY3JldHNpeiwga2VuZGkgc3VudWN1bnV6ZGEgw6dhbMSxxZ9hbiBBSSB2aWRlbyBzaXN0ZW1pLiBSdW5Qb2Qgw7x6ZXJpbmRlIGlzdGXEn2UgYmHEn2zEsSBhw6fEsWxhbiBiaXIgQTQwIEdQVSBrdWxsYW7EsXI7IGthcGFsxLF5a2VuIHNhZGVjZSBkaXNrIMO8Y3JldGkgKOKJiCAwLDAxNCAkL3NhYXQpIGnFn2xlci4KCi0tLQoKIyMgMS4gUG9kJ3UgQcOnbWEgdmUgS2FwYW1hCgoqKkHDp21hazoqKgoxLiBbcnVucG9kLmlvXShodHRwczovL3J1bnBvZC5pbykg4oaSIFBvZHMg4oaSIGB2aWRlby11cmV0aWNpYCDihpIgKipTdGFydCoqLgoyLiBQb2QgIlJ1bm5pbmciIGR1cnVtdW5hIGdlw6dlbmUga2FkYXIgYmVrbGV5aW4gKGdlbmVsbGlrbGUgMeKAkzIgZGFraWthKS4KMy4gR1BVIGRvbHV5c2EgYmHFn2xhbWF6OyBiaXJrYcOnIGRha2lrYSBzb25yYSB0ZWtyYXIgZGVuZXlpbi4KCioqS2FwYXRtYWsgKMO2bmVtbGkpOioqCi0gxLDFn2luaXogYml0aW5jZSBtdXRsYWthICoqU3RvcCoqIGVkaW4uIEHDp8SxayBwb2Qgc2FhdHRlIOKJiCAwLDU5ICQgacWfbGVyLgotIENsYXVkZSdhICJwb2QndSBkdXJkdXIiIGRlbWVuaXogZGUgeWV0ZXJsaS4KCi0tLQoKIyMgMi4gU3R1ZGlvIEFyYXnDvHrDvG7DvCBBw6dtYSAow5ZuZXJpbGVuIFlvbCkKCkFyYXnDvHosIHRhcmF5xLFjxLFuxLF6ZGEgw6dhbMSxxZ9hbiBiaXIgR3JhZGlvIHBhbmVsaWRpciAocG9ydCA3ODYwKS4KCjEuIFBvZCBhw6fEsWsgZHVydW1kYXlrZW4gUnVuUG9kIOKGkiAqKkNvbm5lY3Qg4oaSIFdlYiBUZXJtaW5hbCoqIHTEsWtsYXnEsW4uCjIuIFRlcm1pbmFsZGUgxZ91bnUgeWF6xLFuOgogICBgYGBiYXNoCiAgIGJhc2ggL3dvcmtzcGFjZS92aWRlby9hcmF5dXouc2gKICAgYGBgCjMuIMOHxLFrdMSxICJBcmF5w7x6IGHDp8SxbMSxeW9yICh+MyBkaykiIGRpeWVjZWsuIE1vZGVsIGlsayBhw6fEsWzEscWfdGEgecO8a2xlbml5b3IuCjQuIFJ1blBvZCDihpIgKipDb25uZWN0IOKGkiBIVFRQIFNlcnZpY2UgW1BvcnQgNzg2MF0qKiB0xLFrbGF5xLFuLiBUYXJhecSxY8SxZGEgU3R1ZGlvIGHDp8SxbMSxci4KCj4gKipOb3Q6KiogQXJhecO8eiBhcmthIHBsYW5kYSDDp2FsxLHFn8Sxci4gVGVybWluYWwgcGVuY2VyZXNpIGthcGF0xLFsc2EgYmlsZSBkZXZhbSBlZGVyLgo+IEfDvG5sw7xrOiBgdGFpbCAtZiAvd29ya3NwYWNlL2xvZ3MvYXJheXV6LmxvZ2AKCi0tLQoKIyMgMy4gxLBsayBWaWRlb251enUgw5xyZXRtZWsKClN0dWRpbyBhw6fEsWtrZW46Cgp8IEFsYW4gfCBOZSB5YXphY2Frc8SxbsSxeiB8CnwtLS18LS0tfAp8ICoqVmlkZW8gYcOnxLFrbGFtYXPEsSoqIHwgxLBuZ2lsaXpjZSBwcm9tcHQgKGHFn2HEn8SxZGEgw7ZybmVrbGVyIHZhcikgfAp8ICoqw4fDtnrDvG5sw7xyw7xrKiogfCA3MjBwICh2YXJzYXnEsWxhbikgdmV5YSAxMDgwcCArIDYwIGZwcyAoYC0taGQ2MGAgaWxlKSB8CnwgKipTw7xyZSoqIHwgMuKAkzUgc2FuaXllIHwKfCAqKkFrxLFjxLFsYcWfdMSxcioqIHwgxLDFn2FyZXRsaSBixLFyYWvEsW4g4oaSIDMyIGZwcydlIHnDvGtzZWx0aXIgfAp8ICoqVMO8cmvDp2Ugc2VzbGVuZGlybWUqKiB8IEJvxZ8gYsSxcmFrxLFyc2FuxLF6IHNlcyBla2xlbm1leiB8CnwgKipTZWVkKiogfCAtMSA9IHJhc3RnZWxlOyBheW7EsSBzZWVkICsgYXluxLEgcHJvbXB0ID0gYXluxLEgdmlkZW8gfAoKKipWaWRlbyDDvHJldCoqIGJ1dG9udW5hIHTEsWtsYXnEsW4uIFNvbnXDpyBzYcSfZGFraSB2aWRlbyBrdXR1c3VuZGEgb3luYXIgdmUgaW5kaXJpbGViaWxpci4KCiMjIyDEsHlpIFByb21wdCBOYXPEsWwgWWF6xLFsxLFyPwoKxZ5hYmxvbnUgZG9sZHVydW46IGBbw7Z6bmVdICsgW2hhcmVrZXRdICsgW29ydGFtXSArIFvEscWfxLFrXSArIFtrYW1lcmFdYAoKYGBgCkEgcmVkIGZveCBydW5uaW5nIHRocm91Z2ggYSBzbm93eSBmb3Jlc3QgYXQgc3VucmlzZSwgZ29sZGVuIGxpZ2h0LCBzbG93IG1vdGlvbiBjYW1lcmEgcHVsbC1iYWNrCkFuIGVsZGVybHkgY3JhZnRzbWFuIGNhcnZpbmcgd29vZCBpbiBhIHN1bmxpdCB3b3Jrc2hvcCwgY2xvc2UtdXAsIHNoYWxsb3cgZGVwdGggb2YgZmllbGQKQSBmdXR1cmlzdGljIGNpdHkgYXQgbmlnaHQgd2l0aCBuZW9uIHJlZmxlY3Rpb25zIG9uIHdldCBzdHJlZXRzLCBhZXJpYWwgZHJvbmUgc2hvdApgYGAKCi0tLQoKIyMgNC4gVGVybWluYWwgS29tdXRsYXLEsSAoR2VsacWfbWnFnykKClN0dWRpbyB5ZXJpbmUgZG/En3J1ZGFuIHRlcm1pbmFsIGt1bGxhbm1hayBpc3RlcnNlbml6OgoKYGBgYmFzaAojIDEpIE9ydGFtxLEgecO8a2xlIChoZXIgdGVybWluYWxkZSBiaXIga2V6IHlhcMSxbikKc291cmNlIC93b3Jrc3BhY2UvdmlkZW8vb3J0YW0uc2gKCiMgMikgVGVtZWwgdmlkZW8gw7xyZXRpbWkgKDcyMHAgdmFyc2F5xLFsYW4pCnZpZGVvIC0tcHJvbXB0ICJBIHJlZCBmb3ggcnVubmluZyB0aHJvdWdoIGEgc25vd3kgZm9yZXN0IGF0IHN1bnJpc2UsIGNpbmVtYXRpYyIKCiMgMykgNzIwcCwgNSBzYW5peWUKdmlkZW8gLS1wcm9tcHQgIi4uLiIgLS1yZXNvbHV0aW9uIDcyMHAKCiMgNCkgMTA4MHAgKyA2MCBmcHMgKFJlYWwtRVNSR0FOIGLDvHnDvHRtZSArIFJJRkUpCnZpZGVvIC0tcHJvbXB0ICIuLi4iIC0taGQ2MAoKIyA1KSBNYWtzaW11bSBrYWxpdGUgMTA4MHAgNjBmcHMgKFNlZWRWUjIg4oCUIGRhaGEgeWF2YcWfLCDDtm5jZSBrdXJ1bHVtIGdlcmVraXIpCmhkNjAgLS11cHNjYWxlciBzZWVkdnIyIC0tdmlkZW8gb3V0cHV0cy92aWRlby5tcDQKCiMgNikgVMO8cmvDp2Ugc2VzbGVuZGlybWUKc2VzbGVuZGlyIC0tdGV4dCAiTWVyaGFiYSwgYnUgYmlyIGRlbmVtZSB2aWRlb3N1LiIgLS1vdXQgb3V0cHV0cy9zZXMud2F2CgojIDcpIFNlcyBrbG9ubGFtYSAoa2VuZGkgc2VzaW5pejogNeKAkzEwIHNuIHRlbWl6IFdBViBrYXlkxLEpCnNlc2xlbmRpciAtLXRleHQgIlPDtnlsZW5lY2VrIG1ldGluIiAtLXJlZiBiZW5pbV9zZXNpbS53YXYgLS1vdXQgb3V0cHV0cy9zZXMud2F2CgojIDgpIER1ZGFrIHNlbmtyb251CmR1ZGFrIG91dHB1dHMveXV6Lm1wNCBvdXRwdXRzL3Nlcy53YXYgb3V0cHV0cy9rb251c2FuLm1wNAoKIyA5KSBZYWxuxLF6Y2EgYWvEsWPEsWxhxZ90xLFybWEgKDE2IGZwcyDihpIgMzIgZnBzKQpha2ljaWxhc3RpciAtLXZpZGVvIG91dHB1dHMvdmlkZW8ubXA0IC0tbXVsdGkgMgpgYGAKCsOHxLFrdMSxbGFyOiBgL3dvcmtzcGFjZS92aWRlby9vdXRwdXRzL2AgKEp1cHl0ZXIgc29sIHBhbmVsaW5kZW4gaW5kaXJpbGViaWxpcikuCgotLS0KCiMjIDUuIFNlcyBLbG9ubGFtYSAoQ2hhdHRlcmJveCkKClNpc3RlbWRlIGlraSBzZXMgbW9kdSB2YXJkxLFyOgoKKipWYXJzYXnEsWxhbiBzZXMgKENoYXR0ZXJib3ggeWVybGXFn2lrKToqKgpgYGBiYXNoCnNlc2xlbmRpciAtLXRleHQgIlPDtnlsZW5lY2VrIG1ldGluIFTDvHJrw6dlIG9sYWJpbGlyLiIgLS1vdXQgb3V0cHV0cy9zZXMud2F2CmBgYAoKKipLZW5kaSBzZXNpbml6aSBrbG9ubGFtYToqKgoxLiA14oCTMTAgc2FuaXllbGlrIHRlbWl6IGJpciBzZXMga2F5ZMSxIHlhcMSxbiAoV0FWIHZleWEgTVAzLCBnw7xyw7xsdMO8c8O8eikuCjIuIERvc3lhecSxIHBvZCdhIHnDvGtsZXlpbiAoSnVweXRlciDihpIgVXBsb2FkIHZleWEgYHNjcGApLgozLiBgLS1yZWZgIGlsZSBrdWxsYW7EsW46CiAgIGBgYGJhc2gKICAgc2VzbGVuZGlyIC0tdGV4dCAiTWVyaGFiYSwgYnUgYmVuaW0gc2VzaW1sZSBvbHXFn3R1cnVsZHUuIiBcCiAgICAgICAgICAgICAtLXJlZiAvd29ya3NwYWNlL3ZpZGVvL3Nlc2ltLndhdiBcCiAgICAgICAgICAgICAtLW91dCBvdXRwdXRzL2tsb25sYW5taXMud2F2CiAgIGBgYAoKRGlsaSBvdG9tYXRpayBhbGfEsWxhcjsgYC0tbGFuZyB0cmAgaWxlIFTDvHJrw6dlIHpvcnVubHUga8SxbGFiaWxpcnNpbml6LgoKLS0tCgojIyA2LiBEdWRhayBTZW5rcm9udSAoTGF0ZW50U3luYykKCktvbnXFn2FuIGJpciBrYXJha3RlciB2aWRlb3N1bnUgc2VzIGRvc3lhc8SxeWxhIHNlbmtyb25pemUgZWRlci4KCmBgYGJhc2gKIyBUZW1lbCBrdWxsYW7EsW0KZHVkYWsgaW5wdXRzL3l1el92aWRlb3N1Lm1wNCBvdXRwdXRzL3Nlcy53YXYgb3V0cHV0cy9zb251Yy5tcDQKCiMgVGFtIGFrxLHFnyDDtnJuZcSfaTogw7ZuY2Ugc2VzIMO8cmV0LCBzb25yYSBkdWRha2xhcsSxIHNlbmtyb25pemUgZXQKc2VzbGVuZGlyIC0tdGV4dCAiQnUgdmlkZW8geWFwYXkgemVrYSBpbGUgw7xyZXRpbGRpLiIgLS1vdXQgb3V0cHV0cy9zZXMud2F2CmR1ZGFrIG91dHB1dHMva2FyYWt0ZXIubXA0IG91dHB1dHMvc2VzLndhdiBvdXRwdXRzL2ZpbmFsLm1wNApgYGAKCioqR2VyZWtzaW5pbWxlcjoqKgotIFnDvHogdmlkZW9zdTogecO8eiBuZXQgZ8O2csO8bm1lbGksIGNpZGRpIHNhcG1hL29jY2x1c2lvbiBvbG1hbWFsxLEuCi0gU2VzOiBXQVYgZm9ybWF0xLEgw7ZuZXJpbGlyOyBraXJsaSBrYXnEsXRsYXJkYSBzb251w6cgYm96dWx1ci4KCi0tLQoKIyMgNy4gMTA4MHAgKyA2MCBmcHMgKEhEIFnDvGtzZWx0bWUpCgojIyMgSMSxemzEsSB5b2wg4oCUIFJlYWwtRVNSR0FOICh2YXJzYXnEsWxhbikKCmBgYGJhc2gKIyBWaWRlbyDDvHJldGltaW5kZW4gaGVtZW4gc29ucmEKdmlkZW8gLS1wcm9tcHQgIi4uLiIgLS1oZDYwCgojIERhaGEgw7ZuY2Ugw7xyZXRpbG1pxZ8gYmlyIHZpZGVvIGnDp2luCmhkNjAgLS12aWRlbyBvdXRwdXRzL3ZpZGVvLm1wNApgYGAKCsOHxLFrdMSxOiBgb3V0cHV0cy92aWRlb18xMDgwcDYwLm1wNGAKCiMjIyBNYWtzaW11bSBrYWxpdGUg4oCUIFNlZWRWUjIgKG9wc2l5b25lbCkKClNlZWRWUjIgZGFoYSBpeWkgZG9rdSB2ZSBkYWhhIGF6IHRpdHJlxZ9pbSBzYcSfbGFyOyBSZWFsLUVTUkdBTidkYW4gYmVsaXJnaW4gxZ9la2lsZGUgeWF2YcWfdMSxciAodGFobWluaSB+M+KAkzcgZGsgLyA1IHNuIGtsaXApLgoKKipCaXIga2V6IGt1cnVsdW0gKOKJiCA3LjQgR0IgaW5kaXJpciwgcG9kIHRocmVhZCdpIHlhcGFyKToqKgpgYGBiYXNoCmJhc2ggL3dvcmtzcGFjZS92aWRlby9zZWVkdnIyX2t1cnVsdW0uc2gKYGBgCgoqKkt1bGxhbsSxbToqKgpgYGBiYXNoCmhkNjAgLS11cHNjYWxlciBzZWVkdnIyIC0tdmlkZW8gb3V0cHV0cy92aWRlby5tcDQKIyB2ZXlhIGvEsXNhIHlvbDoKaGQ2MHMgLS12aWRlbyBvdXRwdXRzL3ZpZGVvLm1wNApgYGAKCj4gS3VydWx1IGRlxJ9pbHNlIG90b21hdGlrIG9sYXJhayBSZWFsLUVTUkdBTidhIGTDvMWfZXIsIGhhdGEgdmVybWV6LgoKLS0tCgojIyA4LiBZb3VUdWJlIFNob3J0cwoKU2hvcnRzIGnDp2luIGRpa2V5ICg5OjE2KSDDp8Sxa3TEsSDDvHJldG1layBpc3RpeW9yc2FuxLF6IGAtLWRpa2V5YCBiYXlyYcSfxLFuxLEga3VsbGFuxLFuOgoKYGBgYmFzaAojIERpa2V5IDcyMHAgdmlkZW8gw7xyZXQgKDcyMHgxMjgwKQp2aWRlbyAtLXByb21wdCAiVmVydGljYWwgdmlkZW8gb2YgYSB3YXRlcmZhbGwsIHRhbGwgZnJhbWluZyIgXAogICAgICAtLWRpa2V5CgojIE1ldmN1dCB5YXRheSB2aWRlb3l1IGRpa2V5IG9sYXJhayBrxLFycApmZm1wZWcgLWkgb3V0cHV0cy92aWRlby5tcDQgXAogICAgICAgLXZmICJjcm9wPWloKjkvMTY6aWg6KGl3LWloKjkvMTYpLzI6MCIgXAogICAgICAgb3V0cHV0cy9zaG9ydC5tcDQKYGBgCgpTdHVkaW8nZGFraSAiQWvEsWPEsWxhxZ90xLFyIiBzZcOnZW5lxJ9peWxlIDMyIGZwcydlIHnDvGtzZWx0aXAgc2VzbGVuZGlybWUgZWtsZXllYmlsaXJzaW5pei4KCi0tLQoKIyMgOS4gSMSxeiB2ZSBLYWxpdGUgTW9kbGFyxLEKCnwgTW9kIHwgS29tdXQgLyBBeWFyIHwgVGFobWluaSBTw7xyZSAoNSBzbikgfCBLYWxpdGUgfAp8LS0tfC0tLXwtLS18LS0tfAp8IFZhcnNhecSxbGFuICg3MjBwKSB8IGB2aWRlbyAtLXByb21wdCAiLi4uImAgfCB+MTXigJMyMCBkayB8IFnDvGtzZWsgfAp8IEhEIDYwZnBzIHwgYC0taGQ2MGAgZWtsZW5lcmVrIHwgK34x4oCTMiBkayB8IMOHb2sgeceO8a3NlayB8CnwgSEQgNjBmcHMgTWF4IHwgYGhkNjBzYCB8ICt+M+KAkzcgZGsgfCBFbiB5w7xrc2VrIHwKCj4gU8O8cmVsZXIgdGFobWluaWRpcjsgQTQwIEdQVSBvdHVydW11bmRhbiBzb25yYSBnZXLDp2VrIMO2bMOnw7xtbGVybGUgZ8O8bmNlbGxlbmVjZWsuCgo+IDcyMHAgbW9kLCBsaWdodHgydiBMb1JBIGlsZSA0IGFkxLFtZGEgw7xyZXRpci4KCi0tLQoKIyMgMTAuIFNvcnVuIEdpZGVybWUKCiMjIyAiUG9kIGJhxZ9sYW3EsXlvciIKLSBHUFUgZG9sdXlzYSA14oCTMTAgZGFraWthIGJla2xleWlwIHRla3JhciBkZW5leWluLgotIEZhcmtsxLEgYmlyIGRhdGEgY2VudGVyIHNlw6dpbiAoUnVuUG9kIOKGkiBwb2QgYXlhcmxhcsSxIOKGkiAiRWRpdCIpLgoKIyMjICJDVURBIG91dCBvZiBtZW1vcnkiIGhhdGFzxLEKLSBPZmZsb2FkIG1vZHVudSBkZW5leWluOiBgLS15ZXJsZXNpbSBvZmZsb2FkYAotIEJhxZ9rYSBiaXIgc8O8cmXDpyBHUFUgdHV0dXlvcnNhOiBgZnVzZXIgLWsgL2Rldi9udmlkaWEqYAoKIyMjICJBcmF5w7x6IGHDp8SxbG3EsXlvciAocG9ydCA3ODYwKSIKYGBgYmFzaAp0YWlsIC01MCAvd29ya3NwYWNlL2xvZ3MvYXJheXV6LmxvZyAgICMgaGF0YSBtZXNhasSxbsSxIGfDtnLDvG4KYmFzaCAvd29ya3NwYWNlL3ZpZGVvL2FyYXl1ei5zaCAgICAgICAjIHllbmlkZW4gYmHFn2xhdMSxbgpgYGAKCiMjIyAiU2VzIHNlbmtyb25zdXoiCi0gU2VzIGRvc3lhc8SxbsSxbiBXQVYgdmUgMTYga0h6IG9sZHXEn3VuZGFuIGVtaW4gb2x1bjoKICBgYGBiYXNoCiAgZmZtcGVnIC1pIHNlcy53YXYgLWFyIDE2MDAwIHNlc18xNmsud2F2CiAgZHVkYWsgdmlkZW8ubXA0IHNlc18xNmsud2F2IGNpa3RpLm1wNAogIGBgYAoKIyMjICJLdXJ1bHVtIGVrc2lrIC8ga29tdXRsYXIgw6dhbMSxxZ9txLF5b3IiCmBgYGJhc2gKYmFzaCAvd29ya3NwYWNlL3ZpZGVvL2t1cnVsdW0uc2gKYGBgCgojIyMgIlBvZCDDp29rIHBhaGFsxLF5YSBtYWwgb2xkdSIKLSBLdWxsYW5kxLFrw6dhIMO2ZGU6IGhlciDDp2FsxLHFn21hIG90dXJ1bXVuZGFuIHNvbnJhICoqU3RvcCoqIGVkaW4uCi0gQ2xhdWRlJ2EgInBvZCBrYXBhbMSxIG3EsT8iIGRpeWUgc29yYWJpbGlyc2luaXouCgotLS0KCiMjIEjEsXpsxLEgQmHFn3Z1cnUgS2FydMSxCgpgYGAKUG9kIGHDpyAgICDihpIgcnVucG9kLmlvIOKAuiB2aWRlby11cmV0aWNpIOKAuiBTdGFydApBcmF5w7x6ICAgIOKGkiBiYXNoIC93b3Jrc3BhY2UvdmlkZW8vYXJheXV6LnNoICDihpIgIFBvcnQgNzg2MApPcnRhbSAgICAg4oaSIHNvdXJjZSAvd29ya3NwYWNlL3ZpZGVvL29ydGFtLnNoClZpZGVvICAgICDihpIgdmlkZW8gLS1wcm9tcHQgIi4uLiIgWy0tcmVzb2x1dGlvbiA3MjBwXSBbLS1oZDYwXSBbLS1kaWtleV0KU2VzICAgICAgIOKGkiBzZXNsZW5kaXIgLS10ZXh0ICIuLi4iIFstLXJlZiBzZXMud2F2XQpEdWRhayAgICAg4oaSIGR1ZGFrIHZpZGVvLm1wNCBzZXMud2F2IGNpa3RpLm1wNAoxMDgwcCA2MCAg4oaSIGhkNjAgLS12aWRlbyBvdXRwdXRzL3gubXA0ClNob3J0cyAgICDihpIgdmlkZW8gLS1kaWtleSAgVkVZQSAgZmZtcGVnIGNyb3AgaWxlIGvEsXJwCsOHxLFrdMSxbGFyICDihpIgL3dvcmtzcGFjZS92aWRlby9vdXRwdXRzLwpQb2Qga2FwYXQg4oaSIHJ1bnBvZC5pbyDigLogdmlkZW8tdXJldGljaSDigLogU3RvcApgYGAK
+# Video Üretici — Kullanım Rehberi
+
+Ücretsiz, kendi sunucunuzda çalışan AI video sistemi. RunPod üzerinde isteğe bağlı açılan bir A40 GPU kullanır; kapalıyken sadece disk ücreti (≈ 0,07 $/saat) işler.
+
+---
+
+## 1. Pod'u Açma ve Kapama
+
+**Açmak:**
+1. [runpod.io](https://runpod.io) → Pods → `video-uretici` → **Start**.
+2. Pod "Running" durumuna geçene kadar bekleyin (genellikle 1–2 dakika).
+3. GPU doluysa başlamaz; birkaç dakika sonra tekrar deneyin.
+
+**Kapatmak (önemli):**
+- İşiniz bitince mutlaka **Stop** edin. Açık pod saatte ≈ 0,59 $ işler.
+- Claude'a "pod'u durdur" demeniz de yeterli.
+
+---
+
+## 2. Studio Arayüzünü Açma (Önerilen Yol)
+
+Arayüz, tarayıcınızda çalışan bir Gradio panelidir (port 7860).
+
+1. Pod açık durumdayken RunPod → **Connect → Web Terminal** tıklayın.
+2. Terminalde şunu yazın:
+   ```bash
+   bash /workspace/video/arayuz.sh
+   ```
+3. Çıktı "Arayüz açılıyor (~3 dk)" diyecek. Model ilk açılışta yükleniyor.
+4. RunPod → **Connect → HTTP Service [Port 7860]** tıklayın. Tarayıcıda Studio açılır.
+
+> **Not:** Arayüz arka planda çalışır. Terminal penceresi kapatılsa bile devam eder.
+> Günlük: `tail -f /workspace/logs/arayuz.log`
+
+---
+
+## 3. İlk Videonuzu Üretmek
+
+Studio açıkken:
+
+| Alan | Ne yazacaksınız |
+|---|---|
+| **Video açıklaması** | İngilizce prompt (aşağıda örnekler var) |
+| **Çözünürlük** | 480p (hızlı, ~3–5 dk) veya 720p (daha kaliteli, ~15–20 dk) |
+| **Süre** | 2–5 saniye |
+| **Akıcılaştır** | İşaretli bırakın → 32 fps'e yükseltir |
+| **Türkçe seslendirme** | Boş bırakırsanız ses eklenmez |
+| **Seed** | -1 = rastgele; aynı seed + aynı prompt = aynı video |
+
+**Video üret** butonuna tıklayın. Sonuç sağdaki video kutusunda oynar ve indirilebilir.
+
+### İyi Prompt Nasıl Yazılır?
+
+Şablonu doldurun: `[özne] + [hareket] + [ortam] + [ışık] + [kamera]`
+
+```
+A red fox running through a snowy forest at sunrise, golden light, slow motion camera pull-back
+An elderly craftsman carving wood in a sunlit workshop, close-up, shallow depth of field
+A futuristic city at night with neon reflections on wet streets, aerial drone shot
+```
+
+---
+
+## 4. Terminal Komutları (Gelişmiş)
+
+Studio yerine doğrudan terminal kullanmak isterseniz:
+
+```bash
+# 1) Ortamı yükle (her terminalde bir kez yapın)
+source /workspace/video/ortam.sh
+
+# 2) Temel video üretimi
+video --prompt "A red fox running through a snowy forest at sunrise, cinematic"
+
+# 3) 720p, 5 saniye
+video --prompt "..." --resolution 720p
+
+# 4) 1080p + 60 fps (Real-ESRGAN büyütme + RIFE)
+video --prompt "..." --hd60
+
+# 5) Maksimum kalite 1080p 60fps (SeedVR2 — daha yavaş, önce kurulum gerekir)
+hd60 --upscaler seedvr2 --video outputs/video.mp4
+
+# 6) Türkçe seslendirme
+seslendir --text "Merhaba, bu bir deneme videosu." --out outputs/ses.wav
+
+# 7) Ses klonlama (kendi sesiniz: 5–10 sn temiz WAV kaydı)
+seslendir --text "Söylenecek metin" --ref benim_sesim.wav --out outputs/ses.wav
+
+# 8) Dudak senkronu
+dudak outputs/yuz.mp4 outputs/ses.wav outputs/konusan.mp4
+
+# 9) Yalnızca akıcılaştırma (16 fps → 32 fps)
+akicilastir --video outputs/video.mp4 --multi 2
+```
+
+Çıktılar: `/workspace/video/outputs/` (Jupyter sol panelinden indirilebilir).
+
+---
+
+## 5. API Uçları (curl / HTTP)
+
+Sunucu port **7860**'ta çalışır. RunPod → **Connect → HTTP Service [Port 7860]** adresiyle erişilir.
+
+### Video Üretimi — Asenkron (Önerilen)
+
+RunPod'un 524 proxy timeout sınırını aşmak için yeni asenkron sistem kullanılır:
+
+```bash
+# Adım 1: İş başlat — anında job_id döner (<1 sn)
+curl -s -X POST http://POD_ADRES:7860/jobs/generate \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"A red fox running in snow, cinematic", "resolution":"480p", "duration":5}'
+# → {"job_id": "a3f7b2c1d4e5f6a7b8c9d0e1f2a3b4c5"}
+
+# Adım 2: Durum sorgula (3–5 saniyede bir)
+curl -s http://POD_ADRES:7860/status/a3f7b2c1d4e5f6a7b8c9d0e1f2a3b4c5
+# → {"status":"running", "stage":"klip 1/1 uretiliyor", "progress":45, "elapsed":32.1, ...}
+
+# Adım 3: Tamamlandığında video indir
+# "status":"done" olunca — result alanındaki dosya adıyla:
+curl -s http://POD_ADRES:7860/video/DOSYA_ADI --output video.mp4
+```
+
+**`/status/{job_id}` yanıt alanları:**
+
+| Alan | Açıklama |
+|---|---|
+| `status` | `queued` / `running` / `done` / `error` |
+| `stage` | İnsan okunabilir aşama adı (örn. "klip 1/1 uretiliyor") |
+| `progress` | 0–100 ilerleme yüzdesi |
+| `result` | Tamamlandığında dosya adı (GET /video/{result} ile indirilir) |
+| `elapsed` | Geçen süre (saniye) |
+| `enhanced_prompt` | Otomatik zenginleştirilen prompt (URL-encoded) |
+| `lipsync_warning` | Lipsync başarısız olup ses gömme fallback'e geçilirse mesaj |
+| `qc` | Kalite kontrol sonucu: `{"pass": true/false, "errors": [...], "elapsed_secs": N}` |
+| `error` | Hata durumunda mesaj |
+
+### Video Üretimi — Senkron (Geriye Dönük Uyumluluk)
+
+> **Not:** Kısa işler (<60 sn) için kullanılabilir. Uzun üretimlerde RunPod 524 timeout verebilir; bunun yerine `/jobs/generate` tercih edin.
+
+```bash
+curl -s -X POST http://POD_ADRES:7860/generate \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"A fox in snow", "resolution":"480p"}' \
+  --output video.mp4
+```
+
+Senkron yanıt header'ları:
+- `X-Elapsed` — üretim süresi (saniye)
+- `X-Enhanced-Prompt` — zenginleştirilen prompt (URL-encoded)
+- `X-QC` — kalite kontrol sonucu: `pass` veya `fail`
+- `X-QC-Warning` — QC hataları (yalnızca fail durumunda, `;` ile ayrılmış)
+- `X-Lipsync-Warning` — lipsync başarısız olup ses gömme fallback'e geçilirse mesaj
+
+### Diğer Uçlar
+
+> **Önemli:** `/tts`, `/lipsync`, `/upscale`, `/shorts` uçları doğrudan dosya değil, `{path, elapsed}` içeren **JSON** döndürür. İndirmek için ikinci bir istek gerekir (aşağıdaki örneklere bakın).
+
+| Uç | Yöntem | Açıklama |
+|---|---|---|
+| `/tts` | POST JSON | Türkçe/İngilizce TTS (Chatterbox). `{text, lang, exaggeration, cfg}` → JSON `{path}` |
+| `/lipsync` | POST form-data | Dudak senkronu (LatentSync). `video` + `audio` dosya yükleme → JSON `{path}` |
+| `/upscale` | POST form-data | Video büyütme (SeedVR2 veya ESRGAN). `video` dosya yükleme → JSON `{path, upscaler}` |
+| `/shorts` | POST JSON | YouTube Shorts üretimi (9:16, 60fps). `{prompt, duration}` → JSON `{path}` |
+| `/estimate` | GET | Tahmini üretim süresi. `?duration=5&resolution=480p` |
+| `/loras` | GET | Kullanılabilir LoRA dosyalarını listeler (`{loras:[{name, path, size_mb}], dir}`) |
+| `/health` | GET | Sunucu durumu, model, kuyruk bilgisi |
+| `/video/{dosya}` | GET | Üretilmiş video dosyasını indir |
+| `/audio/{dosya}` | GET | Üretilmiş ses dosyasını indir |
+
+#### TTS örneği (iki adım):
+```bash
+# Adım 1: Ses üret, path al
+RESP=$(curl -s -X POST http://POD_ADRES:7860/tts \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Bu bir deneme metnidir.", "lang":"tr"}')
+# → {"path":"/root/outputs/tts_20261130_..._a1b2.wav", "elapsed":3.4}
+
+# Adım 2: Dosya adını path'ten çek, GET /audio ile indir
+DOSYA=$(echo $RESP | python3 -c "import sys,json; print(json.load(sys.stdin)['path'].split('/')[-1])")
+curl -s http://POD_ADRES:7860/audio/$DOSYA -o cikti.wav
+```
+
+#### Lipsync örneği (iki adım):
+```bash
+# Adım 1: Dudak senkronu işlemi, path al
+RESP=$(curl -s -X POST http://POD_ADRES:7860/lipsync \
+  -F "video=@yuz.mp4" \
+  -F "audio=@ses.wav")
+# → {"path":"/root/outputs/lipsync_..._a1b2.mp4", "elapsed":18.2}
+
+# Adım 2: Dosya adını çek, GET /video ile indir
+DOSYA=$(echo $RESP | python3 -c "import sys,json; print(json.load(sys.stdin)['path'].split('/')[-1])")
+curl -s http://POD_ADRES:7860/video/$DOSYA -o sonuc.mp4
+```
+
+#### Upscale örneği (iki adım):
+```bash
+# Adım 1: Upscale işlemi, path al
+RESP=$(curl -s -X POST http://POD_ADRES:7860/upscale \
+  -F "video=@video_480p.mp4")
+# → {"path":"/root/outputs/upscaled_..._a1b2.mp4", "upscaler":"esrgan", "elapsed":65.0}
+
+# Adım 2: Dosya adını çek, GET /video ile indir
+DOSYA=$(echo $RESP | python3 -c "import sys,json; print(json.load(sys.stdin)['path'].split('/')[-1])")
+curl -s http://POD_ADRES:7860/video/$DOSYA -o video_1080p60.mp4
+```
+
+### LoRA Parametreleri
+
+`/jobs/generate` ve `/generate` uçlarına isteğe bağlı LoRA desteği eklenmiştir:
+
+| Alan | Tür | Varsayılan | Açıklama |
+|---|---|---|---|
+| `lora_path` | string | — | LoRA dosya adı (sadece dosya adı, dizin yolu değil; `.safetensors` uzantılı) |
+| `lora_scale` | float | `1.0` | LoRA ağırlığı (0.0 = devre dışı, 2.0 = maksimum etki) |
+
+Kullanılabilir LoRA'lar: `GET /loras` → `{"loras": [{"name": "detay_v1.safetensors", "path": "/workspace/loras/detay_v1.safetensors", "size_mb": 307.2}], "dir": "/workspace/loras"}`
+
+```bash
+# Mevcut LoRA'ları listele
+curl http://POD_ADRES:7860/loras
+
+# LoRA ile video üret
+curl -s -X POST http://POD_ADRES:7860/jobs/generate \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "prompt": "A cinematic portrait, ultra-detailed skin",
+    "resolution": "720p",
+    "lora_path": "detay_v1.safetensors",
+    "lora_scale": 0.8
+  }'
+```
+
+> **Not:** `lora_path` değeri yalnızca `/workspace/loras/` dizinindeki dosya adı olabilir. Dizin yolu veya `..` içeren değerler reddedilir.
+
+---
+
+## 6. Ses Klonlama (Chatterbox)
+
+Sistemde iki ses modu vardır:
+
+**Varsayılan ses (Chatterbox yerleşik):**
+```bash
+seslendir --text "Söylenecek metin Türkçe olabilir." --out outputs/ses.wav
+```
+
+**Kendi sesinizi klonlama:**
+1. 5–10 saniyelik temiz bir ses kaydı yapın (WAV veya MP3, gürültüsüz).
+2. Dosyayı pod'a yükleyin (Jupyter → Upload veya `scp`).
+3. `--ref` ile kullanın:
+   ```bash
+   seslendir --text "Merhaba, bu benim sesimle oluşturuldu." \
+             --ref /workspace/video/sesim.wav \
+             --out outputs/klonlanmis.wav
+   ```
+
+Dili otomatik algılar; `--lang tr` ile Türkçe zorunlu kılabilirsiniz.
+
+---
+
+## 7. Dudak Senkronu (LatentSync)
+
+Konuşan bir karakter videosunu ses dosyasıyla senkronize eder.
+
+> **Her zaman açık:** `speech` alanı dolu olduğunda lipsync otomatik uygulanır — ayrıca bir komut vermek gerekmez. Lipsync başarısız olursa sistem ses gömme (audio embed) fallback'e geçer; bu durumda `/status` yanıtında `lipsync_warning` alanı veya senkron `/generate` cevabında `X-Lipsync-Warning` header'ı dolu gelir.
+
+```bash
+# Temel kullanım
+dudak inputs/yuz_videosu.mp4 outputs/ses.wav outputs/sonuc.mp4
+
+# Tam akış örneği: önce ses üret, sonra dudakları senkronize et
+seslendir --text "Bu video yapay zeka ile üretildi." --out outputs/ses.wav
+dudak outputs/karakter.mp4 outputs/ses.wav outputs/final.mp4
+```
+
+**Gereksinimler:**
+- Yüz videosu: yüz net görünmeli, ciddi sapma/occlusion olmamalı.
+- Ses: WAV formatı önerilir; kirli kayıtlarda sonuç bozulur.
+
+---
+
+## 8. 1080p + 60 fps (HD Yükseltme)
+
+### Hızlı yol — Real-ESRGAN (varsayılan)
+
+```bash
+# Video üretiminden hemen sonra
+video --prompt "..." --hd60
+
+# Daha önce üretilmiş bir video için
+hd60 --video outputs/video.mp4
+```
+
+Çıktı: `outputs/video_1080p60.mp4`
+
+### Maksimum kalite — SeedVR2 (opsiyonel)
+
+SeedVR2 daha iyi doku ve daha az titreşim sağlar; Real-ESRGAN'dan belirgin şekilde yavaştır (~3–7 dk / 5 sn klip).
+
+**Bir kez kurulum (≈ 7.4 GB indirir, pod thread'i yapar):**
+```bash
+bash /workspace/video/seedvr2_kurulum.sh
+```
+
+**Kullanım:**
+```bash
+hd60 --upscaler seedvr2 --video outputs/video.mp4
+# veya kısa yol:
+hd60s --video outputs/video.mp4
+```
+
+> Kurulu değilse otomatik olarak Real-ESRGAN'a düşer, hata vermez.
+
+---
+
+## 9. YouTube Shorts
+
+Shorts için dikey (9:16) çıktı üretmek istiyorsanız çözünürlüğü uygun seçin ve ffmpeg ile kırpın:
+
+```bash
+# Video üret (480p dikey: 480x832)
+video --prompt "Vertical video of a waterfall, tall framing" \
+      --resolution 480p
+
+# Mevcut yatay videoyu dikey olarak kırp
+ffmpeg -i outputs/video.mp4 \
+       -vf "crop=ih*9/16:ih:(iw-ih*9/16)/2:0" \
+       outputs/short.mp4
+```
+
+Studio'daki "Akıcılaştır" seçeneğiyle 32 fps'e yükseltip seslendirme ekleyebilirsiniz.
+
+---
+
+## 10. Hız ve Kalite Modları
+
+| Mod | Komut / Ayar | Süre (5 sn) | Kalite |
+|---|---|---|---|
+| En hızlı | `resolution=small` (480x272) | ~1–2 dk | Temel |
+| Hızlı (varsayılan) | `video --prompt "..."` | 480p ≈ 3–5 dk | İyi |
+| Kaliteli | `video --prompt "..." --resolution 720p --yavas` | 15–30+ dk | Yüksek |
+| HD 60fps | `--hd60` eklenerek | +1–2 dk | Çok yüksek |
+| HD 60fps Max | `hd60s` | +3–7 dk | En yüksek |
+
+> Hızlı mod, lightx2v LoRA ile 4 adımda üretir. Kalite farkı çoğu kullanımda fark edilmez.
+
+---
+
+## 11. Sorun Giderme
+
+### "Pod başlamıyor"
+- GPU doluysa 5–10 dakika bekleyip tekrar deneyin.
+- Farklı bir data center seçin (RunPod → pod ayarları → "Edit").
+
+### "CUDA out of memory" hatası
+- 480p ile deneyin.
+- Terminal ile çalışıyorsanız `--yavas` yerine hızlı modu kullanın (4 adım daha az bellek almaz, ama offload açıktır).
+- Başka bir süreç GPU tutuyorsa: `fuser -k /dev/nvidia*`
+
+### "Arayüz açılmıyor (port 7860)"
+```bash
+tail -50 /workspace/logs/arayuz.log   # hata mesajını görün
+bash /workspace/video/arayuz.sh       # yeniden başlatın
+```
+
+### "Ses senkronsuz"
+- Ses dosyasının WAV ve 16 kHz olduğundan emin olun:
+  ```bash
+  ffmpeg -i ses.wav -ar 16000 ses_16k.wav
+  dudak video.mp4 ses_16k.wav cikti.mp4
+  ```
+
+### "Kurulum eksik / komutlar çalışmıyor"
+```bash
+bash /workspace/video/kurulum.sh
+```
+
+### "/jobs/generate isteği takılıp kaldı"
+- `/status/{job_id}` ile ilerlemeyi kontrol edin.
+- `status=error` ise `error` alanındaki mesajı inceleyin.
+- Kuyruk doluysa (8 eşzamanlı iş) birkaç saniye bekleyin.
+
+### "Pod çok pahalıya mal oldu"
+- Kullandıkça öde: her çalışma oturumundan sonra **Stop** edin.
+- Claude'a "pod kapalı mı?" diye sorabilirsiniz.
+
+---
+
+## Hızlı Başvuru Kartı
+
+```
+Pod aç    → runpod.io › video-uretici › Start
+Arayüz    → bash /workspace/video/arayuz.sh  →  Port 7860
+Ortam     → source /workspace/video/ortam.sh
+Video     → video --prompt "..." [--resolution 720p] [--hd60]
+Ses       → seslendir --text "..." [--ref ses.wav]
+Dudak     → dudak video.mp4 ses.wav cikti.mp4
+1080p 60  → hd60 --video outputs/x.mp4
+Shorts    → ffmpeg -i x.mp4 -vf "crop=ih*9/16:ih:(iw-ih*9/16)/2:0" short.mp4
+Çıktılar  → /workspace/video/outputs/
+Pod kapat → runpod.io › video-uretici › Stop
+
+API (async):  POST /jobs/generate → job_id  |  GET /status/{job_id} → ilerleme/sonuç
+API (sync):   POST /generate → doğrudan video dosyası (kısa işler için)
+TTS:          POST /tts → JSON{path}  |  GET /audio/{dosya} → WAV indir
+Lipsync:      POST /lipsync → JSON{path}  |  GET /video/{dosya} → MP4 indir
+Upscale:      POST /upscale → JSON{path}  |  GET /video/{dosya} → MP4 indir
+Sağlık:       GET /health
+```

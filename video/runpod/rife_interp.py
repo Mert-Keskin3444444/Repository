@@ -13,7 +13,7 @@ Nasıl çalışır:
   * Kareler akış halinde işlenir (RAM'e tüm video yüklenmez), çıkış ffmpeg'e ham olarak borulanır
     (ara mp4v sıkıştırma kaybı yok). GPU'da fp16 + kare çiftindeki tüm ara anlar tek seferde.
 """
-import argparse, importlib.util, math, os, queue, subprocess, sys, threading, time
+import argparse, atexit, importlib.util, math, os, queue, subprocess, sys, threading, time
 from fractions import Fraction
 import cv2, numpy as np, torch
 from torch.nn import functional as F
@@ -77,6 +77,9 @@ def main():
     p.add_argument("--fp32", action="store_true", help="GPU'da fp16 yerine fp32 (daha yavaş, neredeyse aynı)")
     p.add_argument("--crf", type=int, default=18); p.add_argument("--preset", default="medium")
     p.add_argument("--ses", default=None, help="Sesin alınacağı dosya (varsayılan: --video)")
+    p.add_argument("--vf", default=None,
+                   help="Son kodlamada uygulanacak ffmpeg video filtresi (hd60 renk düzeltmesi: ayrı bir "
+                        "yeniden kodlama geçişi ve onun kalite kaybı olmasın)")
     p.add_argument("--cpu", action="store_true", help="Test için CPU'da çalıştır")
     a = p.parse_args()
 
@@ -100,11 +103,18 @@ def main():
     print(f"[i] {w}x{h} {float(src):g} fps -> {float(dst):g} fps | RIFE {a.model} "
           f"scale={scale} {'fp16' if half else 'fp32'} {dev.type}")
 
-    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
-                           "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
-                           "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
-                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart", a.out],
-                          stdin=subprocess.PIPE)
+    # Ses videodan uzun olduğunda AAC kodlayıcı gecikmesi -shortest'ı atlatabilir; açıkça süre sınırla.
+    _ff_args = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
+                "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
+                "-map", "0:v", "-map", "1:a?", *(["-vf", a.vf] if a.vf else []), "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
+    if n > 0:
+        _ff_args += ["-t", f"{n / float(src):.6f}"]
+    # Önce geçici dosyaya: ffmpeg/RIFE yarıda kalırsa a.out adında kırpık ama geçerli görünen mp4 kalmasın
+    gecici = os.path.splitext(a.out)[0] + ".rife_yarim.mp4"
+    _ff_args.append(gecici)
+    atexit.register(lambda: os.path.exists(gecici) and os.remove(gecici))  # istisnada da temizle
+    ff = subprocess.Popen(_ff_args, stdin=subprocess.PIPE)
     wq = queue.Queue(maxsize=64)
 
     # Ses kısaysa apad ile sessizlikle videonun sonuna kadar uzar; -shortest böylece videoyu değil sesi keser.
@@ -166,7 +176,10 @@ def main():
         I0 = I1  # hesaplanmadıysa bir sonraki çiftte gerekirse hesaplanır
         f0, f1 = f1, rq.get(); i += 1
     wq.put(None); wt.join(); rc = ff.wait()
-    if rc != 0: sys.exit(f"[x] ffmpeg hata kodu {rc}")
+    if rc != 0:
+        if os.path.exists(gecici): os.remove(gecici)
+        sys.exit(f"[x] ffmpeg hata kodu {rc}")
+    os.replace(gecici, a.out)
     print(f"[✓] {j} kare ({uretilen} ara kare, {kesme} sahne kesmesi) {float(dst):g} fps: {a.out}  ({time.time()-t0:.1f} sn)")
 
 
