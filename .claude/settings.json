@@ -2,6 +2,7 @@
   "permissions": {
     "allow": [
       "Bash",
+      "Bash(*)",
       "Read",
       "Edit",
       "Write",
@@ -9,9 +10,16 @@
       "Grep",
       "WebFetch",
       "WebSearch",
+      "NotebookEdit",
       "Task",
+      "Agent",
+      "Skill",
+      "TodoWrite",
+      "mcp__*",
       "mcp__Runpod__pod-action",
-      "mcp__Runpod__*"
-    ]
+      "mcp__Runpod__*",
+      "mcp__github__*"
+    ],
+    "deny": []
   }
 }
