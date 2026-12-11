@@ -20,10 +20,11 @@ RUNPOD = Path(__file__).resolve().parent.parent / "video" / "runpod"
 
 
 @pytest.fixture(scope="module")
-def app():
-    import os
+def app(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("STUDYO_DEMO", "1")
+    # app.py içe aktarılırken STUDYO_OUT'u (varsayılan /workspace/...) oluşturur; CI'da /workspace yazılamaz
+    mp.setenv("STUDYO_OUT", str(tmp_path_factory.mktemp("studyo_out")))
     mp.syspath_prepend(str(RUNPOD.parent))
     mp.syspath_prepend(str(RUNPOD))
     import importlib.util
