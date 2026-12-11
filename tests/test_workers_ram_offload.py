@@ -119,7 +119,8 @@ def test_server_main_geri_yuklemeyi_bayraga_baglar():
     """Offload PIPE'ı None yapabildiği için geri yükleme 'state.PIPE is not None' ile
     korunursa model hiç geri yüklenmez; her geri yükleme bayrakla korunmalı."""
     kaynak = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
-    assert kaynak.count("workers._wan_cpu_offload_worker)") == 3
+    # 4 yer: 1080p/4K büyütme (iki akış), SFX (#202) ve /upscale
+    assert kaynak.count("workers._wan_cpu_offload_worker)") == 4
     bulunan = 0
     for dugum in ast.walk(ast.parse(kaynak)):
         if not isinstance(dugum, ast.Try):
@@ -127,9 +128,9 @@ def test_server_main_geri_yuklemeyi_bayraga_baglar():
         for ifade in dugum.finalbody:
             metin = ast.unparse(ifade)
             if isinstance(ifade, ast.If) and "_wan_gpu_reload_worker" in metin:
-                assert ast.unparse(ifade.test) == "pipe_was_loaded", metin
+                assert ast.unparse(ifade.test) in ("pipe_was_loaded", "pipe_yukluydu"), metin
                 bulunan += 1
-    assert bulunan == 3
+    assert bulunan == 4
 
 
 def test_pipe_silinirken_dynamo_onbellegi_temizlenir(workers, monkeypatch):

@@ -17,14 +17,12 @@ Hız: STUDYO_HIZ ortam değişkeni (varsayılan "eski" = CPU offload, fp32 VAE; 
 Gradio 6 gerekir (launch(css=, theme=) sözdizimi).
 """
 import glob
-import hashlib
 import math
 import re
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import traceback
@@ -157,92 +155,169 @@ def durum():
 
 
 # ---------------------------------------------------------------- adımlar
-_MAX_KARE = 81   # Wan2.1 tek seferde max: 4*20+1 = ~5.06 saniye @ 16 fps
+_MAX_KARE = 81   # Wan2.1 tek seferde en çok 4*20+1 kare (~5.06 sn @ 16 fps)
 _SRC_FPS  = 16
+# Uzun videoda 2. klipten itibaren Wan2.1-I2V önceki klibin son karesinden devam eder (zincir.py).
+# T2V ile aynı metin kodlayıcı ve VAE paylaşılır; yalnız I2V transformer + görüntü kodlayıcı ek yüklenir.
+I2V_ID = os.environ.get("STUDYO_I2V_ID", "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers")
+I2V_LORA = os.environ.get("LORA_I2V_PATH", "/workspace/loras/wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors")
+_i2v, _i2v_err = None, None
 
 
-def _son_kare_seed(kareler) -> int:
-    """Son karedeki piksellerden deterministik seed üretir (görsel süreklilik)."""
+def kare_plani(saniye, zincir=True):
+    """-> (hedef_kare, klip başına kare listesi). Her klip Wan'ın 4k+1 kuralına uyar, en çok 81 kare.
+    Kareler kliplere EŞİT dağıtılır: eskiden her klip 81 kareydi, 6 sn isteyince 10.1 sn üretilip 4.1 sn
+    atılıyordu. Zincirde 2. klipten itibaren ilk kare önceki son kareyle aynı olduğu için atılır."""
+    hedef = int(round(float(saniye) * _SRC_FPS))
+    if hedef <= _MAX_KARE:  # tek klip: eski davranış (ör. 5 sn -> 81 kare)
+        k = int(float(saniye) * _SRC_FPS) // 4 * 4 + 1
+        return k, [k]
+    if zincir:  # toplam = 1 + n*(k-1)
+        n = math.ceil((hedef - 1) / (_MAX_KARE - 1))
+        k = math.ceil((hedef - 1) / n / 4) * 4 + 1
+    else:       # bağımsız klipler: toplam = n*k
+        n = math.ceil(hedef / _MAX_KARE)
+        k = math.ceil((math.ceil(hedef / n) - 1) / 4) * 4 + 1
+    return hedef, [k] * n
+
+
+def kareleri_yaz(kareler, yol, fps=_SRC_FPS):
+    """uint8 RGB kareleri tek geçişte mp4'e yazar (kare sayısı tam; ffmpeg concat + "-t -c copy" anahtar
+    kareye yuvarlayıp 6 sn yerine 6.125 sn veriyordu). Önce geçici dosyaya, başarıda yerine."""
+    import numpy as np
+    h, w = kareler[0].shape[:2]
+    gecici = os.path.splitext(yol)[0] + ".yarim.mp4"
+    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                           "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium",
+                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", gecici],
+                          stdin=subprocess.PIPE)
     try:
-        son = kareler[-1]
-        fb = son.tobytes() if hasattr(son, "tobytes") else \
-             __import__("numpy").array(son).tobytes()
-        return int(hashlib.sha256(fb).hexdigest()[:8], 16) & 0x7FFFFFFF
-    except Exception:
-        return None
+        for f in kareler:
+            ff.stdin.write(np.ascontiguousarray(f[..., :3]).tobytes())
+    finally:
+        ff.stdin.close()
+        rc = ff.wait()
+    if rc != 0:
+        if os.path.exists(gecici):
+            os.remove(gecici)
+        raise RuntimeError(f"ffmpeg kare yazma hatası (kod {rc})")
+    os.replace(gecici, yol)
+
+
+def _demo_klip(k, bas, n_kare, w, h, seed):
+    """Deneme modu (GPU yok): başlangıç karesinden süren hareketli sahte klip; zincir akışı aynen çalışır."""
+    import numpy as np
+    if bas is None:  # ilk klip: renkli gradyan
+        y, x = np.mgrid[0:h, 0:w]
+        r = (seed * 37) % 255
+        bas = np.stack([(x * 255 // max(w - 1, 1) + r) % 256, y * 255 // max(h - 1, 1),
+                        np.full_like(x, (seed * 91) % 256)], -1).astype(np.uint8)
+    return [np.roll(bas, 2 * i, axis=1) for i in range(n_kare)]
+
+
+def i2v_yukle(t2v_pipe):
+    """Wan2.1-I2V (zincir için). T2V'nin metin kodlayıcı ve VAE'si paylaşılır. Yüklenemezse None."""
+    global _i2v, _i2v_err
+    with _pipe_lock:
+        if _i2v is not None or _i2v_err:
+            return _i2v
+        try:
+            import torch
+            from diffusers import UniPCMultistepScheduler, WanImageToVideoPipeline
+            import hizlandir
+            print(f"[+] {I2V_ID} yükleniyor (uzun video zinciri, yalnızca bir kez) ...", flush=True)
+            p = WanImageToVideoPipeline.from_pretrained(
+                I2V_ID, vae=t2v_pipe.vae, text_encoder=t2v_pipe.text_encoder, tokenizer=t2v_pipe.tokenizer,
+                torch_dtype=torch.bfloat16)
+            if os.path.exists(I2V_LORA):
+                p.load_lora_weights(os.path.dirname(I2V_LORA), weight_name=os.path.basename(I2V_LORA),
+                                    adapter_name="lightx2v")
+                p.fuse_lora(lora_scale=1.0)
+                p.unload_lora_weights()
+            p.scheduler = UniPCMultistepScheduler.from_config(p.scheduler.config, flow_shift=5.0)
+            # İki 14B transformer aynı anda GPU'ya sığmaz: I2V her zaman offload kancalarıyla çalışır
+            hizlandir.yerlestir(p, "offload")
+            _i2v = p
+        except Exception as e:
+            _i2v_err = f"{type(e).__name__}: {e}"
+            traceback.print_exc()
+        return _i2v
 
 
 def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
-    # Wan 4k+1 kare ister; 30 s için 6 clip üretilip concat edilir
-    secs_per_clip = _MAX_KARE / _SRC_FPS          # ~5.06 s
-    n_clips = max(1, math.ceil(saniye / secs_per_clip))
-    kare = _MAX_KARE if n_clips > 1 else (int(saniye * _SRC_FPS) // 4 * 4 + 1)
-
+    """Videoyu üretir; kullanıcıya gösterilecek uyarıyı (yoksa "") döndürür.
+    5 sn'den uzun videoda klip 1 T2V, sonraki her klip bir öncekinin son karesinden I2V ile devam eder
+    (zincir.zincir_uret + bağlantı noktası renk eşleme). Eskiden her klip bağımsız T2V'ydi ve "son kare
+    hash'i -> seed" yalnız gürültüyü değiştiriyordu: her ~5 sn'de sahne/karakter sıçraması oluyordu."""
+    import zincir as _zincir
+    uyari = ""
     if DEMO:
-        renkler = ["0x1f6feb", "0xd73a49", "0x2da44e", "0x8250df", "0xbf8700"]
-        clip_yollar = []
-        for ci in range(n_clips):
-            renk = renkler[(seed + ci) % len(renkler)]
-            tmp = yol.replace(".mp4", f"_c{ci}.mp4")
-            ffmpeg("-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate=16:duration={kare / _SRC_FPS}",
-                   "-f", "lavfi", "-i", f"color=c={renk}:size={w}x{h}:rate=16:duration={kare / _SRC_FPS}",
-                   "-filter_complex", "[0][1]blend=all_mode=overlay:all_opacity=0.5,format=yuv420p",
-                   "-c:v", "libx264", tmp)
-            clip_yollar.append(tmp)
-            time.sleep(0.3)
-        _concat_clips(clip_yollar, yol, saniye if n_clips > 1 else None)
-        return
+        hedef, plan = kare_plani(saniye, zincir=True)
+        klipler = _zincir.zincir_uret(lambda k, bas, d: _demo_klip(k, None if k == 0 else bas, plan[k], w, h, seed),
+                                      len(plan), capa=lambda k: _demo_klip(0, None, 1, w, h, seed)[0], log=print)
+        kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol)
+        time.sleep(0.3)
+        return uyari
 
     import torch
-    from diffusers.utils import export_to_video
     pipe = model_yukle()
     if pipe is None:
         raise gr.Error(f"Model yüklenemedi: {_pipe_err}", duration=None)
     import hizlandir
     hizli = os.path.exists(FAST_LORA)
     cfg = 1.0 if hizli else 5.0
+    vae_turu = "hizli" if "hizlivae" in HIZ else "tam"
+    neg = negatif or WAN_NEGATIVE
     hizlandir.karo_ayarla(pipe, w, h)
 
-    clip_yollar = []
-    sonraki_seed = seed
-    for ci in range(n_clips):
-        gen = torch.Generator("cpu").manual_seed(sonraki_seed)
-        kw = dict(**hizlandir.metin_kodla(pipe, prompt, negatif or WAN_NEGATIVE, cfg_var=cfg > 1.0),
-                  height=h, width=w, num_frames=kare, num_inference_steps=adim if hizli else 30,
-                  guidance_scale=cfg, generator=gen)
-        out = hizlandir.calistir(pipe, kw, "hizli" if "hizlivae" in HIZ else "tam")
-        tmp = yol.replace(".mp4", f"_c{ci}.mp4")
-        export_to_video(out, tmp, fps=_SRC_FPS)
-        clip_yollar.append(tmp)
-        # Son kare → sonraki clip seed'i (görsel süreklilik)
-        yeni = _son_kare_seed(out)
-        sonraki_seed = yeni if yeni is not None else sonraki_seed + 1
-        print(f"[t2v] clip {ci+1}/{n_clips} hazır  seed={sonraki_seed}")
+    i2v = None
+    if kare_plani(saniye)[0] > _MAX_KARE:
+        i2v = i2v_yukle(pipe)
+        if i2v is None:
+            uyari = (f"⚠️ Uzun video zinciri için I2V modeli yüklenemedi ({_i2v_err}); klipler bağımsız üretildi, "
+                     "her ~5 sn'de sahne geçişi olabilir.\n\n")
+    hedef, plan = kare_plani(saniye, zincir=i2v is not None)
+    # Metin bir kez kodlanır (önbellekli); eskiden her klipte yeniden kodlanıyordu
+    metin = hizlandir.metin_kodla(pipe, prompt, neg, cfg_var=cfg > 1.0)
+    if i2v is not None:
+        i2v_hizli = os.path.exists(I2V_LORA)
+        i2v_cfg = 1.0 if i2v_hizli else 5.0
+        i2v_metin = hizlandir.metin_kodla(i2v, prompt, neg, cfg_var=i2v_cfg > 1.0)
+        hizlandir.karo_ayarla(i2v, w, h)
 
-    _concat_clips(clip_yollar, yol, saniye if n_clips > 1 else None)
+    # turbo düzeninde T2V transformer GPU'da kalır (~28 GB); I2V transformer'ı da gelince A40 dolar.
+    # Zincirin I2V kısmında T2V transformer CPU'ya alınır, sonunda geri konur.
+    tasindi = []
 
+    def uret_klip(k, bas, deneme):
+        if k > 0 and i2v is not None and getattr(pipe, "_metin_mekik", False) and not tasindi:
+            pipe.transformer.to("cpu"); torch.cuda.empty_cache(); tasindi.append(True)
+        tohum = seed + k + 1000003 * deneme
+        gen = torch.Generator("cpu").manual_seed(tohum)
+        if k == 0 or i2v is None:
+            kw = dict(**metin, height=h, width=w, num_frames=plan[k],
+                      num_inference_steps=adim if hizli else 30, guidance_scale=cfg, generator=gen)
+            out = hizlandir.calistir(pipe, kw, vae_turu)
+        else:
+            from PIL import Image
+            kw = dict(**i2v_metin, image=Image.fromarray(_zincir.kareye(bas)), height=h, width=w,
+                      num_frames=plan[k], num_inference_steps=adim if i2v_hizli else 30,
+                      guidance_scale=i2v_cfg, generator=gen)
+            out = hizlandir.calistir(i2v, kw, vae_turu)
+        print(f"[t2v] klip {k + 1}/{len(plan)} hazır ({plan[k]} kare, "
+              f"{'T2V' if k == 0 or i2v is None else 'I2V zincir'}, seed {tohum})", flush=True)
+        return out
 
-def _concat_clips(clip_yollar, cikis, sure_kes=None):
-    """clip_yollar listesini ffmpeg concat ile cikis MP4'üne birleştirir; geçicileri siler."""
-    if len(clip_yollar) == 1:
-        shutil.move(clip_yollar[0], cikis)
-        return
-    td = tempfile.mkdtemp()
-    liste = os.path.join(td, "list.txt")
-    with open(liste, "w") as f:
-        for p in clip_yollar:
-            f.write(f"file '{p}'\n")
-    cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", liste]
-    if sure_kes:
-        cmd += ["-t", str(sure_kes)]
-    cmd += ["-c", "copy", "-movflags", "+faststart", cikis]
-    subprocess.run(cmd, check=True, capture_output=True)
-    shutil.rmtree(td, ignore_errors=True)
-    for p in clip_yollar:
-        try:
-            os.remove(p)
-        except FileNotFoundError:
-            pass
+    # Zincir yoksa her klip "kesim": zincir_uret ilk kareyi atmaz, renk eşlemez (bağımsız klip)
+    kesimler = None if i2v is not None else [True] * len(plan)
+    try:
+        klipler = _zincir.zincir_uret(uret_klip, len(plan), capa=lambda k: _zincir.kareye([[[0, 0, 0]]]),
+                                      kesimler=kesimler, log=print)
+    finally:
+        if tasindi:
+            torch.cuda.empty_cache(); pipe.transformer.to("cuda")
+    kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol)
+    return uyari
 
 
 def akicilastir(src, dst):
@@ -365,15 +440,15 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, konu, ref_ses, ses_adi,
     n = len(adimlar)
     i = 0
 
-    n_clips_tahmin = max(1, math.ceil(saniye / (_MAX_KARE / _SRC_FPS)))
-    clip_bilgi = f" ({n_clips_tahmin} clip)" if n_clips_tahmin > 1 else ""
+    n_clips_tahmin = len(kare_plani(saniye)[1])
+    clip_bilgi = f" ({n_clips_tahmin} klip, zincirli)" if n_clips_tahmin > 1 else ""
     progress((i, n), desc=f"🎬 Video üretiliyor{clip_bilgi} (Wan2.1-14B)..." if not DEMO else f"🎬 Deneme videosu üretiliyor{clip_bilgi}...")
     yol = ad + ".mp4"
-    t2v(prompt.strip(), negatif.strip(), w, h, saniye, seed, int(adim), yol)
+    zincir_uyari = t2v(prompt.strip(), negatif.strip(), w, h, saniye, seed, int(adim), yol)
     i += 1
 
     ses = None
-    dudak_uyari = ""
+    dudak_uyari = zincir_uyari or ""
     if seslendirme.strip():
         progress((i, n), desc="🗣️ Türkçe seslendirme hazırlanıyor...")
         ses = ad + ".wav"
