@@ -189,7 +189,8 @@ def test_konusma_uyarisi_job_durumunda(sunucu, monkeypatch):
     t = time.time()
     while c.get(f"/status/{jid}").json()["status"] not in ("done", "error") and time.time() - t < 5:
         time.sleep(0.05)
-    assert "sessiz" in (c.get(f"/status/{jid}").json()["warning"] or "")
+    uyari = c.get(f"/status/{jid}").json()["warning"] or ""
+    assert "konuşmasız" in uyari and "ortam sesi" in uyari  # metin yok: TTS atlanır, ortam sesi eklenir
 
 
 def test_720p_latent_decode_wan_normalizasyonunu_uygular(modul):
