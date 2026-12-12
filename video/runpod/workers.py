@@ -818,7 +818,7 @@ def _shorts_encode_worker(frames, path: str):
                 ["ffmpeg", "-y", "-framerate", "16",
                  "-i", os.path.join(tmpdir, "%05d.png"),
                  "-vf", "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
-                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path],
+                 "-c:v", "libx264", "-preset", ARA_PRESET, "-pix_fmt", "yuv420p", "-crf", ARA_CRF, path],
                 check=True, capture_output=True
             )
         except subprocess.CalledProcessError as e:
