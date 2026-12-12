@@ -466,12 +466,13 @@ def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_cl
         torch.cuda.empty_cache()
         return kareler
 
-    def qc(k, kareler):
+    def qc(k, kareler, prompt=None):
+        # prompt: zincir_uret scene_prompts verirse sahne prompt'u; yoksa klibin kendi prompt'u
         with tempfile.NamedTemporaryFile(prefix=f"zincir_qc_k{k}_", suffix=".mp4", delete=False) as f:
             yol = f.name
         try:
             _frames_to_mp4_pipe(kareler, yol, width, height)
-            return _vision_qc_worker(yol, klip_promptlari[min(k, len(klip_promptlari) - 1)])
+            return _vision_qc_worker(yol, prompt or klip_promptlari[min(k, len(klip_promptlari) - 1)])
         except Exception as exc:  # QC üretimi durdurmaz
             print(f"[zincir] klip {k + 1} QC atlandı: {exc}")
             return {"pass": True, "reroll": False, "skipped": True, "errors": []}
@@ -1211,9 +1212,10 @@ def _ortam_acik(ad: str, varsayilan: str = "1") -> bool:
     return os.environ.get(ad, varsayilan).strip().lower() not in ("0", "false", "hayir", "hayır", "off", "")
 
 
-# Toplam üretim sayısı: ilk üretim + en çok 3 re-roll (V2 emri, Madde 4). Re-roll büyütmeden (SeedVR2)
-# ÖNCE olur; her deneme 480p/5 sn'de ~1-2 dk GPU.
-VISION_MAX_DENEME = 4
+# Toplam üretim sayısı = qc_kapisi.MAX_RETRY (Mert kararı, 12 Ara: sabit sınır 2 = ilk üretim + 1 re-roll;
+# eskiden 4'tü, 2-3 dk hedefinde re-roll başına ~1-2 dk GPU). Hiçbiri geçmezse best-of-N (server_main).
+# MERT_VISION_MAX_DENEME ile hâlâ değiştirilebilir.
+VISION_MAX_DENEME = 2
 
 
 def vision_max_deneme() -> int:

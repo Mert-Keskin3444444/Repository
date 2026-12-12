@@ -1,6 +1,6 @@
 """Görsel QC (2. katman) üretim akışına bağlı: Wan üretimi sonrası, büyütmeden (ESRGAN/SeedVR2) önce.
 
-- QC re-roll derse farklı seed ile yeniden üretilir; MERT_VISION_MAX_DENEME (varsayılan 4: ilk üretim + 3 re-roll) aşılmaz.
+- QC re-roll derse farklı seed ile yeniden üretilir; MERT_VISION_MAX_DENEME (varsayılan 2 = qc_kapisi.MAX_RETRY: ilk üretim + 1 re-roll) aşılmaz.
 - QC hatası/istisnası üretimi asla durdurmaz.
 - Büyütme yalnız QC'den çıkan klibe uygulanır (kaynakta sıra).
 """
@@ -96,7 +96,7 @@ def test_deneme_siniri_asilmaz_ve_teslim_edilir(sm, monkeypatch, tmp_path):
     c = _kur(sm, monkeypatch, tmp_path, [KALDI] * 6)
     job = {}
     path, v = _calistir(sm, tmp_path, job)
-    assert len(c["seed"]) == 4  # varsayılan: ilk üretim + en çok 3 re-roll (Madde 4)
+    assert len(c["seed"]) == 2  # varsayılan: ilk üretim + en çok 1 re-roll (MAX_RETRY=2, Mert 12 Ara)
     assert not v["pass"] and job["vision_qc"]["errors"] == ["blurry"]
     assert Path(path).exists()
 
@@ -278,3 +278,79 @@ def test_poz_yuklenemezse_bir_daha_denenmez_ve_worker_gecirir(sm, monkeypatch):
                         gelen.update(poz=poz) or GECTI)
     sm.workers._vision_qc_worker("v.mp4", "p")
     assert gelen["poz"] is sahte_poz
+
+
+# --- best-of-N (MAX_RETRY=2, LOW_QUALITY_MIN_SCORE=0.17) ------------------------------------------
+
+def _kaldi(skor):
+    return {"pass": False, "reroll": True, "errors": ["alignment"],
+            "checks": {"alignment": {"pass": False, "score": skor}}}
+
+
+def _kur_dosyali(sm, monkeypatch, tmp_path, sonuclar):
+    """Her deneme kendi dosyasına kendi içeriğini yazar; hangisinin teslim edildiği içerikten anlaşılır."""
+    c = _kur(sm, monkeypatch, tmp_path, sonuclar)
+    sayac = {"n": 0}
+
+    def birlestir(klipler, ara, path, dur, ts, uid, res):
+        sayac["n"] += 1
+        Path(path).write_bytes(f"deneme{sayac['n']}".encode())
+        c.setdefault("yollar", []).append(path)
+        return path
+
+    monkeypatch.setattr(sm.workers, "_concat_and_postprocess_worker", birlestir)
+    return c
+
+
+def test_varsayilan_deneme_max_retry_ile_ayni(sm, monkeypatch):
+    import qc_kapisi
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    assert sm.workers.vision_max_deneme() == qc_kapisi.MAX_RETRY == 2
+
+
+def test_best_of_n_en_yuksek_skorlu_deneme_uyariyla_teslim(sm, monkeypatch, tmp_path):
+    """İki deneme de kalırsa skoru yüksek olan (ilk) teslim edilir, diğeri silinir, iş uyarı alır."""
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    c = _kur_dosyali(sm, monkeypatch, tmp_path, [_kaldi(0.24), _kaldi(0.19)])
+    job = {}
+    path, v = _calistir(sm, tmp_path, job)
+    assert Path(path).read_bytes() == b"deneme1"
+    assert v["status"] == "low_quality_warning" and v["best_score"] == 0.24 and v["best_deneme"] == 1
+    assert job["vision_qc"]["status"] == "low_quality_warning" and job["vision_qc"]["deneme"] == 2
+    assert "en iyi deneme" in job["warning"]
+    assert len(set(c["yollar"])) == 2                      # denemeler birbirinin üstüne yazmıyor
+    assert [p for p in c["yollar"] if Path(p).exists()] == [path]  # teslim edilmeyen silindi
+
+
+def test_best_of_n_ikinci_deneme_daha_iyiyse_o_teslim(sm, monkeypatch, tmp_path):
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    c = _kur_dosyali(sm, monkeypatch, tmp_path, [_kaldi(0.18), _kaldi(0.27)])
+    path, v = _calistir(sm, tmp_path, {})
+    assert Path(path).read_bytes() == b"deneme2" and v["best_deneme"] == 2
+    assert not Path(c["yollar"][0]).exists()
+
+
+def test_esik_altindaysa_son_deneme_uyarisiz_teslim(sm, monkeypatch, tmp_path):
+    """En iyi skor < 0.17: best-of-N uyarısı yok, eski davranış (son deneme) korunur."""
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    c = _kur_dosyali(sm, monkeypatch, tmp_path, [_kaldi(0.16), _kaldi(0.10)])
+    job = {}
+    path, v = _calistir(sm, tmp_path, job)
+    assert Path(path).read_bytes() == b"deneme2" and "status" not in v and "warning" not in job
+    assert not Path(c["yollar"][0]).exists()
+
+
+def test_skorsuz_kalinca_son_deneme(sm, monkeypatch, tmp_path):
+    """CLIP yoksa (skor None) best-of-N seçemez: son deneme teslim edilir."""
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    _kur_dosyali(sm, monkeypatch, tmp_path, [KALDI, KALDI])
+    path, v = _calistir(sm, tmp_path, {})
+    assert Path(path).read_bytes() == b"deneme2" and "status" not in v
+
+
+def test_ikinci_denemede_gecerse_ilk_silinir(sm, monkeypatch, tmp_path):
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    c = _kur_dosyali(sm, monkeypatch, tmp_path, [_kaldi(0.30), GECTI])
+    path, v = _calistir(sm, tmp_path, {})
+    assert v["pass"] and Path(path).read_bytes() == b"deneme2"
+    assert not Path(c["yollar"][0]).exists()

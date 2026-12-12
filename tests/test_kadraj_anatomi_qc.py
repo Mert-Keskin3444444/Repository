@@ -156,9 +156,9 @@ def test_buyutmeden_once_calisir():
 
 
 def test_workers_poz_baglantisi_ve_deneme_siniri():
-    """Tüm akış workers'a bağlı: _vision_qc_worker poz çıkarıcıyı geçirir; varsayılan 1 + 3 re-roll."""
+    """Tüm akış workers'a bağlı: _vision_qc_worker poz çıkarıcıyı geçirir; varsayılan 1 + 1 re-roll (MAX_RETRY=2)."""
     s = (Path(q.__file__).parent / "workers.py").read_text(encoding="utf-8")
     assert "scorer=_vision_skorlayici(), poz=_vision_poz())" in s
-    assert "VISION_MAX_DENEME = 4" in s
+    assert "VISION_MAX_DENEME = 2" in s
     govde = s[s.index("def _vision_poz("):s.index("def _vision_qc_metni(")]
     assert 'MERT_VISION_POZ' in govde and "_VISION_POZ = False" in govde  # kapatılabilir, hata önbelleklenir
