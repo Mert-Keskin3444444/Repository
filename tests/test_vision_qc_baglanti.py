@@ -172,12 +172,12 @@ def test_clip_safetensors_revizyonu_sabit():
     assert "use_safetensors" in govde and "revision" in govde
 
 
-def test_4kda_dogrudan_24fps_uretilir(sm, monkeypatch, tmp_path):
-    """16->60->24 çift ara kare (el/kol hayaleti) yerine 4K'da doğrudan 16->24."""
+def test_4kda_dogrudan_60fps_uretilir(sm, monkeypatch, tmp_path):
+    """4K de tek geçişte doğrudan 16->60 (çift ara kare yok; #221: tüm çözünürlükler 60 fps)."""
     c = _kur(sm, monkeypatch, tmp_path, [GECTI])
     _calistir(sm, tmp_path, {})
-    assert c["fps"] == [24]
-    assert sm.workers.uretim_fps("1080p") == 60 and sm.workers.uretim_fps("720p") == 60
+    assert c["fps"] == [60]
+    assert all(sm.workers.uretim_fps(r) == 60 for r in ("720p", "1080p", "4k"))
 
 
 def test_qc_gpu_kilidi_icinde_calisir(sm, monkeypatch, tmp_path):

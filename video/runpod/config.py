@@ -86,12 +86,12 @@ WAN_NEGATIVE = (
 )
 
 MAX_UPLOAD_BYTES   = 500 * 1024 * 1024
-_VALID_RESOLUTIONS = {"small", "480p", "720p", "1080p", "4k"}
+_VALID_RESOLUTIONS = {"480p", "720p", "1080p", "4k"}
 
 # Üretim boyutu (genişlik, yükseklik), Wan 16'nın katı ister. 1080p/4k düşük çözünürlükte üretilip
 # hd60 ile büyütülür; hd60 yönü kaynaktan alır (dikeyde 480x848 -> 1080x1920, 720x1280 -> 2160x3840).
 # A/B v3: "dikey" istenen videolar 832x480 yatay üretiliyordu (ab07, ab17), çünkü boyut hep yataydı.
-_URETIM_BOYUTU = {"small": (480, 272), "480p": (832, 480), "720p": (1280, 720),
+_URETIM_BOYUTU = {"480p": (832, 480), "720p": (1280, 720),
                   "1080p": (832, 480), "4k": (1280, 720)}
 _DIKEY_RE = re.compile(
     r"(?<!\w)(?:dikey\s+(?:video|format\w*|çekim\w*|kadraj\w*)|\(\s*dikey\b|9\s*:\s*16|"
@@ -107,7 +107,7 @@ def dikey_mi(metin: str) -> bool:
 
 def uretim_boyutu(resolution: str, dikey: bool = False) -> tuple:
     """Çözünürlük + yön -> Wan üretim boyutu (genişlik, yükseklik). Dikeyde kenarlar yer değiştirir."""
-    w, h = _URETIM_BOYUTU.get(resolution, _URETIM_BOYUTU["small"])
+    w, h = _URETIM_BOYUTU.get(resolution, _URETIM_BOYUTU["480p"])
     if dikey and resolution in ("480p", "1080p"):
         return 480, 848  # 832x480'in dikeyi 480x832 değil: Shorts'ta test edilmiş 480x848 (BUG-13)
     return (h, w) if dikey else (w, h)

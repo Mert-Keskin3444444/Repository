@@ -367,7 +367,7 @@ def _sil(*yollar) -> None:
 
 
 def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates):
-    """Tek klibin karelerini 60 fps (ya da 4K'da 24) MP4'e yazar; listeleri yerinde günceller."""
+    """Tek klibin karelerini 60 fps MP4'e yazar; listeleri yerinde günceller."""
     pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
     path_60 = pfx + "_60fps.mp4"
     t_clip  = time.time()
@@ -458,7 +458,7 @@ def _generate_clips_worker(
     zincir: bool = False,
 ):
     """GPU uretim dongusu + RIFE. Event loop'u bloke etmemek icin thread'de calisir.
-    dst_fps: RIFE hedefi (16 fps kaynaktan). 4K'da 24: 16->60->24 çift ara kare (el/kol hayaleti) yerine
+    dst_fps: RIFE hedefi (16 fps kaynaktan). Tüm çözünürlüklerde 60 fps.
     doğrudan 16->24 (kare başına en çok 1 ara kare).
     zincir: I2V sunucuda (USE_I2V=1) çok klipli üretimde kare zincirleme (zincir.py): her klip bir
     öncekinin son karesinden başlar, klip bazlı görsel QC kusurlu klibi sonraki klip başlamadan yeniden
@@ -585,7 +585,7 @@ def _generate_clips_worker(
 
                 # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
                 # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
-                # geri alınarak decode edilir. Normal modda (480p/small) hizlandir.calistir devam eder.
+                # geri alınarak decode edilir. Normal modda (480p) hizlandir.calistir devam eder.
                 _use_latent_mode = (width >= 1280 and hasattr(state.PIPE, "vae")
                                     and state.PIPE.vae is not None and not state.PIPE_IS_I2V)
                 if _use_latent_mode:
@@ -737,17 +737,17 @@ def _concat_and_postprocess_worker(
     return path
 
 
-# Büyütme hedefleri: çözünürlük -> (hd60.py --hedef, --fps). 4K sinema standardı 24 fps.
-BUYUTME_HEDEFI = {"1080p": ("1080p", 60), "4k": ("4k", 24)}
+# Büyütme hedefleri: çözünürlük -> (hd60.py --hedef, --fps). Tüm çözünürlükler 60 fps.
+BUYUTME_HEDEFI = {"1080p": ("1080p", 60), "4k": ("4k", 60)}
 
 
 def uretim_fps(resolution: str) -> int:
-    """Üretim sonrası RIFE hedefi: büyütme hedefinin fps'i (4K: 24), yoksa 60."""
+    """Üretim sonrası RIFE hedefi: büyütme hedefinin fps'i, yoksa 60."""
     return BUYUTME_HEDEFI.get(resolution, (None, 60))[1]
 
 
 def _hd60_worker(path: str, resolution: str = "1080p") -> tuple:
-    """1080p/60 ya da 4K/24 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı.
+    """1080p/60 ya da 4K/60 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı.
     ERR-FOX-05 paralel ses+mux analizi: hd60 (ESRGAN/RIFE GPU) ve TTS/SFX aynı GPU'yu paylaşır;
     paralel çalıştırma VRAM OOM riskini (A40 48 GB dolu) artırır, bu nedenle SIRAYLA (sequential) bırakıldı.
     Ses üretimi (Chatterbox/VoxCPM2) CPU tabanlıysa ileride paralele alınabilir.
