@@ -226,11 +226,12 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
         else:
             if os.path.exists(gecici2):
                 os.remove(gecici2)
-            # Metadata gömme başarısız → videoyu metadatasız teslim et (kayıp olmaz)
-            print(f"[WARN] ffmpeg metadata gömme başarısız (kod {r.returncode}), "
-                  f"video metadatasız kaydediliyor: "
-                  + r.stderr.decode(errors="replace")[:200], flush=True)
-            os.replace(gecici, yol)
+            if os.path.exists(gecici):
+                os.remove(gecici)
+            raise RuntimeError(
+                f"ffmpeg metadata gömme hatası (kod {r.returncode}): "
+                + r.stderr.decode(errors="replace")[:400]
+            )
     else:
         os.replace(gecici, yol)
 
