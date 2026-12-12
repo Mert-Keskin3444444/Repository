@@ -494,8 +494,35 @@ _SAHNE_SATIRI = re.compile(
 )
 
 
+# "Sahne 1 manzara | Sahne 2 yakın çekim": zamansız, dikey çizgiyle ayrılmış sahneler. Eskiden tek
+# prompt olarak (çizgi ve "Sahne 1" etiketiyle) modele gidiyordu; her sahne ayrı klip olmalı.
+_SAHNE_AYRAC = "|"
+_SAHNE_ETIKETI = re.compile(r'^\s*(?:sahne|scene|shot|çekim|plan)\s*\d+\s*[:.)\-–—]?\s*', re.IGNORECASE)
+
+
+def ayracli_sahneler(metin: str) -> List[str]:
+    """'|' ile ayrılmış sahne metinleri (etiketsiz). En az 2 anlamlı parça yoksa []."""
+    if _SAHNE_AYRAC not in metin:
+        return []
+    parcalar = [_SAHNE_ETIKETI.sub("", p).strip(" \t\n,.;") for p in metin.split(_SAHNE_AYRAC)]
+    parcalar = [p for p in parcalar if p]
+    if len(parcalar) < 2 or any(len(p) < 3 for p in parcalar):
+        return []
+    return parcalar
+
+
+def _ayracli_gorsel(parca: str) -> str:
+    """Sahne parçasından konuşma (tırnak / 'der: ...') ve artık konuşma fiilini çıkarır."""
+    g = _COLON_SPEECH_RE.sub("", parca)
+    if _QUOTE_RE.search(g):
+        g = _BARE_VERB_RE.sub("", _QUOTE_RE.sub("", g))
+    return re.sub(r'\s{2,}', " ", g).strip(" ,.") or parca
+
+
 def sahneleri_ayir(metin: str) -> List[Tuple[float, float, str]]:
-    """'0-3. saniye: ...' biçimindeki satırları (başlangıç, bitiş, metin) listesine çevirir."""
+    """'0-3. saniye: ...' biçimindeki satırları (başlangıç, bitiş, metin) listesine çevirir.
+    Zamanlı satır yoksa '|' ile ayrılmış sahneler eşit süreli (i, i+1) sahnelere çevrilir;
+    sunucu zaman çizelgesini video süresine ölçekler."""
     sahneler: List[List] = []
     for satir in metin.splitlines():
         m = _SAHNE_SATIRI.match(satir)
@@ -506,6 +533,8 @@ def sahneleri_ayir(metin: str) -> List[Tuple[float, float, str]]:
                 continue
         if sahneler and satir.strip():
             sahneler[-1][2] += " " + satir.strip()
+    if not sahneler:
+        sahneler = [[float(i), float(i + 1), _ayracli_gorsel(p)] for i, p in enumerate(ayracli_sahneler(metin))]
     return [(b, e, _olumlu_cumleler(t) or t) for b, e, t in sahneler]
 
 
@@ -898,6 +927,8 @@ def parse(raw_prompt: str) -> ParsedPrompt:
     """
     text = raw_prompt.strip()
     bolumler = bolumlere_ayir(text)
+    if not bolumler and ayracli_sahneler(text):
+        bolumler = {"sahne": text}  # başlıksız "Sahne 1 ... | Sahne 2 ...": sahne akışı gibi işlenir
     if bolumler:
         return _bolumlu_parse(text, bolumler, raw_prompt)
 
