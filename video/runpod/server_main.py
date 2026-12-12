@@ -25,10 +25,13 @@ from typing import Optional
 import torch
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, PrivateAttr
 
 # Yerel modüller
+import bosta_bekci
 import config
 import jobs as jobs_module
 import model_loader
@@ -105,6 +108,12 @@ async def lifespan(app: FastAPI):
     _cleanup_task = asyncio.create_task(jobs_module.cleanup_jobs_loop())
     state._background_tasks.add(_cleanup_task)
     _cleanup_task.add_done_callback(state._background_tasks.discard)
+    # Bakiye koruma: GPU uzun süre boşta kalırsa uyar (BOSTA_DURDUR=1 ise pod'u durdur)
+    global _BEKCI
+    _BEKCI = bosta_bekci.Bekci(state)
+    _bekci_task = asyncio.create_task(_BEKCI.dongu())
+    state._background_tasks.add(_bekci_task)
+    _bekci_task.add_done_callback(state._background_tasks.discard)
     yield
     gc.collect()
     torch.cuda.empty_cache()
@@ -139,7 +148,22 @@ def _trigger_background_reload():
     state._RELOAD_TASK.add_done_callback(state._background_tasks.discard)
 
 
+_BEKCI = None  # bosta_bekci.Bekci; lifespan'da kurulur
+
 app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def _dogrulama_hatasi(request, exc: RequestValidationError):
+    """FastAPI'nin varsayılan 422 gövdesi aynen korunur; bilinmeyen alan varsa Türkçe ipucu eklenir."""
+    hatalar = jsonable_encoder(exc.errors())
+    govde = {"detail": hatalar}
+    bilinmeyen = [str(h["loc"][-1]) for h in hatalar if h.get("type") == "extra_forbidden" and h.get("loc")]
+    if bilinmeyen:
+        govde["ipucu"] = (f"Bilinmeyen alan(lar): {', '.join(bilinmeyen)}. Süre için 'duration' (saniye); konuşma "
+                          f"için 'speech' (okunacak metin) ya da 'topic'; ses seçimi için 'voice', 'motor', "
+                          f"'tts_stil' kullanın.")
+    return JSONResponse(status_code=422, content=govde)
 
 
 # ---------------------------------------------------------------------------
@@ -459,6 +483,8 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         if _ku:
             job["warning"] = _ku
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
+        if req._oto_ortam:
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), OTO_ORTAM_UYARISI]))
 
         # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
@@ -687,6 +713,10 @@ async def estimate(duration: float = 5.0, resolution: str = "480p"):
 
 
 class GenerateRequest(BaseModel):
+    # Bilinmeyen alan 422 ile reddedilir: eskiden sessizce yok sayılıyordu (pod testi 12 Ara:
+    # num_frames=81 / ses_turu="tts_erkek" gönderildi; ikisi de alan değil -> varsayılan süreyle ~1 sn,
+    # sessiz video üretildi, hata dönmedi). Süre: duration (sn); konuşma: speech / topic; ses: voice, motor.
+    model_config = ConfigDict(extra="forbid")
     prompt:     str
     negative:   Optional[str]  = None
     resolution: str            = "480p"
@@ -722,6 +752,8 @@ class GenerateRequest(BaseModel):
     # Kare zincirleme (zincir.py): her klip öncekinin son karesinden başlar, klip bazlı QC + re-roll.
     # Yalnız I2V sunucuda (USE_I2V=1). None: I2V sunucuda çok klipli üretimde açık; False: kapalı.
     zincir:        Optional[bool] = None
+    # Sunucu iç durumu (istemci gönderemez): konuşma metni de efekt de yokken otomatik ortam sesi eklendi mi
+    _oto_ortam:    bool           = PrivateAttr(default=False)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -782,6 +814,7 @@ def _validate_generate_request(req: GenerateRequest):
         except Exception as _pp:
             print(f"[server] prompt ayristirma hatasi, orijinal kullaniliyor: {_pp}")
     _sahne_ve_sfx_dogrula(req)
+    _oto_ortam_sesi(req)
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
     if req.lora_path is not None:
@@ -858,6 +891,30 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
                           "yasak": [str(w)[:40] for w in (e.get("yasak") or [])[:12]
                                     if isinstance(w, str) and w.strip()]})
         req.sfx_events = temiz or None
+
+
+OTO_ORTAM_UYARISI = ("konuşma metni yok (speech/topic ya da prompt içinde tırnaklı konuşma verilmedi): "
+                     "TTS atlandı, videoya yalnız otomatik ortam sesi eklendi")
+
+
+def _oto_ortam_sesi(req) -> bool:
+    """Ne konuşma metni ne ses efekti varsa videoya prompttan otomatik ortam sesi ekle (sessiz video gitmesin).
+
+    sfx_events'i açıkça gönderen istemciye dokunulmaz ([] = bilinçli sessiz). OTO_ORTAM_SESI=0 kapatır.
+    Ortam sesi mevcut SFX yoluyla (MMAudio, yoksa AudioLDM2) görsel prompttan üretilir.
+    """
+    if os.environ.get("OTO_ORTAM_SESI", "1").strip().lower() in ("0", "false", "hayir", "hayır", "off"):
+        return False
+    if (req.speech or "").strip() or req.sfx_events or "sfx_events" in req.model_fields_set:
+        return False
+    metin = " ".join((req.prompt or "").split())[:80]
+    if not metin:
+        return False
+    req.sfx_events = [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None, "kesim": False,
+                       "mekan": None, "yasak": []}]
+    req._oto_ortam = True
+    print(f"[server] UYARI: {OTO_ORTAM_UYARISI} (ortam: '{metin[:60]}')")
+    return True
 
 
 def _klip_sahneleri(sahneler, n_clips, secs_per_clip):
@@ -1000,8 +1057,8 @@ def _konusma_uyarisi(prompt: str, speech: Optional[str]):
     if speech or not _KONUSMA_NIYETI.search(prompt or ""):
         return None
     if not _PROMPT_PARSER_OK:
-        return "Konuşma istendi ama tek-prompt ayrıştırıcı yüklü değil; video sessiz üretildi"
-    return ('Konuşma istendi ama okunacak metin yok; video sessiz üretildi. '
+        return "Konuşma istendi ama tek-prompt ayrıştırıcı yüklü değil; video konuşmasız üretildi"
+    return ('Konuşma istendi ama okunacak metin yok; video konuşmasız üretildi. '
             'Söylenecek cümleyi tırnak içinde yazın, örn: "Merhaba!" diyen adam')
 
 
@@ -1229,7 +1286,7 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         _ku = _konusma_uyarisi(prompt_stripped, req.speech)
-        _uyarilar = "; ".join(filter(None, [_ku, sfx_uyari]))
+        _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari]))
         if _uyarilar:
             resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
         if enhanced_prompt:
@@ -1273,6 +1330,10 @@ async def generate(req: GenerateRequest):
 
 
 class ShortsRequest(BaseModel):
+    # Bilinmeyen alan 422 ile reddedilir: eskiden sessizce yok sayılıyordu (pod testi 12 Ara:
+    # num_frames=81 / ses_turu="tts_erkek" gönderildi; ikisi de alan değil -> varsayılan süreyle ~1 sn,
+    # sessiz video üretildi, hata dönmedi). Süre: duration (sn); konuşma: speech / topic; ses: voice, motor.
+    model_config = ConfigDict(extra="forbid")
     prompt:    str
     negative:  Optional[str] = None
     duration:  float         = 5.0
@@ -1777,6 +1838,7 @@ async def health():
         "qc_enabled":  _QC_OK,
         "load_error":  state._LOAD_ERROR or None,
         "disk":        _disk_durumu(),
+        "bosta_sn":    round(_BEKCI.bosta_sn(), 1) if _BEKCI else None,
     }
 
 
