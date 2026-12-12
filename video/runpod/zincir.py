@@ -114,7 +114,11 @@ def zincir_uret(
             frames = kareler(uret_klip(k, bas, deneme))
             if len(frames) < 2:
                 raise RuntimeError(f"klip {k + 1}: boru hattı {len(frames)} kare döndürdü (en az 2 gerekir)")
-            karar = qc(k, frames) if qc else {}
+            try:
+                karar = (qc(k, frames) if qc else {}) or {}
+            except Exception as exc:  # QC üretimi durdurmaz (workers sarmalayıcısı da böyle; diğer çağıranlar için)
+                log(f"[zincir] klip {k + 1} QC hatası, atlandı: {exc}")
+                karar = {}
             if not karar.get("reroll") or deneme == max_deneme - 1:
                 break
             log(f"[zincir] klip {k + 1} QC reddetti ({', '.join(karar.get('errors', [])) or 'neden yok'}); "
