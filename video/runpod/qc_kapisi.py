@@ -61,6 +61,16 @@ DEFAULT_THRESHOLDS = {
     "anatomi_min_kare":      2,     # anomali en az bu kadar karede görülmeli (tek kare gürültü sayılır)
 }
 
+# Tam-video çözme gerektiren kontrollerin zaman aşımı (sn). 30 sn 4K60 (1800 kare) yalnız çözme ~16 sn
+# (4 çekirdek); 28 sn sınırı 4K60'ta kıl payıydı.
+QC_COZME_SURESI = 120
+# Parlaklık ortalaması (YAVG) küçük karede aynı kalır (area ölçekleme ortalamayı korur): 1080p60 örnekte
+# tam/480p YAVG farkı <= 0.08, titreme ikinci farkı <= 0.005 (eşik 5.0). 4K60'ta 91.6 sn -> ~çözme süresi.
+TITREME_OLCEK = "scale=480:-2:flags=area"
+# blurdetect kare başına ölçer, sonuç ortalamadır: saniyede 5 kare örneklemek eşiği değiştirmez.
+# 4K60 30 sn'de tüm karelerde 120 sn'yi aşıp zaman aşımıyla "atlanıyordu".
+BULANIKLIK_ORNEK_FPS = 5
+
 # Bilinen cozunurluk hedefleri
 _RES_MAP = {
     "480p":   (832,  480),
@@ -187,14 +197,14 @@ def check_dup_frames(path: str, thr: dict) -> dict:
         return {"pass": False, "error": "duration_parse_error"}
 
     _, stderr, _ = _run([
-        "ffmpeg", "-i", path,
+        "ffmpeg", "-i", path, "-an",
         "-vf", f"freezedetect=n={n_noise}:d={d_min}",
         "-f", "null", "-"
-    ], timeout=28)
+    ], timeout=QC_COZME_SURESI)
 
     # FIX: zaman asimi donma bulunamadı anlamına gelmez
     if stderr == "TIMEOUT":
-        return {"pass": True, "skipped": "timeout_28s", "total_secs": round(total, 2)}
+        return {"pass": True, "skipped": f"timeout_{QC_COZME_SURESI}s", "total_secs": round(total, 2)}
 
     freeze_starts: list = []
     freeze_secs = 0.0
@@ -399,24 +409,24 @@ def check_stutter(path: str, thr: dict) -> dict:
 
     result = {"fps": round(fps, 1)}
 
-    # Ilk 30 saniyenin kare zamanlamalarini al
-    _, stderr, _ = _run([
-        "ffmpeg", "-i", path,
-        "-t", "30",
-        "-vf", "showinfo",
-        "-f", "null", "-"
-    ], timeout=28)
+    # İlk 30 saniyenin kare zamanları: paket sunum zamanlarından (çözme yok). Eskiden showinfo ile tüm
+    # kareler çözülüyordu: 30 sn 4K60'ta 23.7 sn, 28 sn zaman aşımına kıl payı. B-kareler kod sırasında
+    # gelir, sıralanır.
+    stdout, stderr, rc = _run([
+        "ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+30",
+        "-show_entries", "packet=pts_time", "-of", "csv=p=0", path
+    ], timeout=QC_COZME_SURESI)
 
-    # FIX: zaman asimi titreme verisinden emin olunamaz; atla
     if stderr == "TIMEOUT":
-        return {"pass": True, "skipped": "timeout_28s", **result}
+        return {"pass": True, "skipped": f"timeout_{QC_COZME_SURESI}s", **result}
 
     pts_times = []
-    for line in stderr.splitlines():
-        if "pts_time" in line:
-            m = re.search(r"pts_time:([\d.]+)", line)
-            if m:
-                pts_times.append(float(m.group(1)))
+    for satir in stdout.splitlines():
+        try:
+            pts_times.append(float(satir.strip().strip(",")))
+        except ValueError:
+            continue
+    pts_times.sort()
 
     if len(pts_times) < 2:
         return {"pass": True, "skipped": "insufficient_frames", **result}
@@ -538,9 +548,11 @@ def _yavg_dizisi(path: str) -> list:
     """Her karenin ortalama parlakligi (Y, 0-255)."""
     stdout, stderr, rc = _run([
         "ffmpeg", "-hide_banner", "-nostats", "-i", path,
-        "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+        "-vf", f"{TITREME_OLCEK},signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
         "-an", "-f", "null", "-",
-    ], timeout=120)
+    ], timeout=QC_COZME_SURESI)
+    if stderr == "TIMEOUT":
+        return None
     if rc != 0:
         return []
     return [float(m) for m in re.findall(r"lavfi\.signalstats\.YAVG=([0-9.]+)", stdout)]
@@ -553,6 +565,8 @@ def check_flicker(path: str, thr: dict) -> dict:
     ve kameranin isiga donmesi ~0 verir, ileri-geri yanip sonme buyuk deger verir.
     """
     y = _yavg_dizisi(path)
+    if y is None:
+        return {"pass": True, "skipped": True, "reason": f"timeout_{QC_COZME_SURESI}s"}
     if len(y) < 3:
         return {"pass": True, "skipped": True, "reason": "yetersiz_kare"}
     farklar = [abs(y[i] - (y[i - 1] + y[i + 1]) / 2) for i in range(1, len(y) - 1)]
@@ -574,8 +588,10 @@ def check_sharpness(path: str, thr: dict) -> dict:
     """ffmpeg blurdetect ortalamasi; yuksek = bulanik. Filtre yoksa (ffmpeg<5.1) atlanir."""
     _, stderr, rc = _run([
         "ffmpeg", "-hide_banner", "-nostats", "-i", path,
-        "-vf", "blurdetect", "-an", "-f", "null", "-",
-    ], timeout=120)
+        "-vf", f"fps={BULANIKLIK_ORNEK_FPS},blurdetect", "-an", "-f", "null", "-",
+    ], timeout=QC_COZME_SURESI)
+    if stderr == "TIMEOUT":  # eskiden "blurdetect_yok" yazıyordu: atlanmanın gerçek sebebi gizleniyordu
+        return {"pass": True, "skipped": True, "reason": f"timeout_{QC_COZME_SURESI}s"}
     m = re.search(r"blur mean:\s*([0-9.]+)", stderr)
     if rc != 0 or not m:
         return {"pass": True, "skipped": True, "reason": "blurdetect_yok"}
