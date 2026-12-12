@@ -1,39 +1,70 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 12 Aralık 2026, 21:54
+- **Son Güncelleme (TR):** 12 Aralık 2026, 22:22
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
 
 - **Çalışıyor:** 5 (GM, Yönetici 1, Yönetici 2, Hata Ayıklayıcı, PR Merge Yöneticisi)
-- **Sizi Bekleyenler:** 1 (#217 CI kırmızı + DRAFT — yazar düzeltmeli)
+- **Sizi Bekleyenler:** 0
 - **Boşta:** 2 (Denetle PR'ları, Kural Uyum Denetçisi)
 
 ## Şu An Çalışan Ajanlar
 
-- `PR Merge Yöneticisi` — Tüm açık PR'lar merge edildi; #217 (DRAFT+dirty) hâlâ bekliyor
-- `Hata Ayıklayıcı (H1/H2/Y2)` — Yeni PR'lar hazırlanabilir
-- `Genel Müdür` — Koordinasyon ve görev dağıtımı
+- `PR Merge Yöneticisi` — Tüm açık PR'lar merge edildi; yeni PR bekleniyor
+- `Hata Ayıklayıcı (H1/H2/Y2)` — Yeni PR'lar için hazır
+- `Genel Müdür` — Koordinasyon, Turbo 2-3 dk hedefi koordinasyonu
 - `Yönetici 1` — Hız ve darboğaz takibi
 - `Yönetici 2` — Karar kalitesi ve risk denetimi
 
 ## Onay / İzin Bekleyenler (Sizi Bekleyenler)
 
-- `PR #217` — CI kırmızı (Lint + kontrol başarısız), DRAFT+dirty; yazar (Y1) çakışmayı çözüp CI'ı düzeltmeli
+*(Yok)*
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
-- `#228` (MERGED) — feat: QC best-of-N fallback, MAX_RETRY sabiti, per-scene CLIP fix
-- `#223` (MERGED) — perf(qc): 4K60'ta kontroller zaman aşımına düşüp sessizce atlanmasın
-- `#222` (MERGED) — fix(workers): yedek yollarda zincir geçişinde 3 karelik donma
-- `#221` (MERGED) — feat: tüm çözünürlüklerde 60fps, 480×272 kaldırıldı
-- `#219` (MERGED) — fix(zincir,server): pipeline metadata + server_main denetimi
+- `#228` (MERGED ~21:54) — feat: QC best-of-N fallback, MAX_RETRY sabiti, per-scene CLIP fix
+- `#227` (MERGED ~21:25) — fix(torch-cache): hizlandir.py yolu düzelt, sınırları artır
+- `#226` (MERGED ~21:13) — feat(sunucu_baslat): torch/triton önbelleklerini network volume'e taşı
+- `#223` (MERGED ~19:10) — perf(qc): 4K60'ta kontroller zaman aşımına düşüp sessizce atlanmasın
+- `#221` (MERGED ~19:05) — feat: tüm çözünürlük 60fps sabit, 480×272 kaldırıldı
 
 ## RunPod & Test Çıktı Durumu
 
-- **Pod:** `bkimc7u0cpyfka` — `EXITED`
-- **Son Test Videosu / Faz:** Bilgi güncellenmedi — koordinatörden talep edilebilir
+- **Pod:** `nsfw56lzsbf8pd` — `EXITED`
+- **Pod çalışma süresi:** 17:02–19:18 UTC (~2 saat 16 dakika), A40 $0.59/saat → **~$1.34 yakıldı**
+- **Son Test Videosu:** `wan_20261212_171245_48189394_4k60_sesli.mp4` (87.7 MB, 3840×2160, 60fps, 10.034s, H.264+AAC) — **KAYIP** (aşağıya bak)
+
+## Son Olaylar Günlüğü (Kronolojik — Son 1 Saat)
+
+| Saat (TR) | Olay |
+|-----------|------|
+| ~21:09 | Pod `nsfw56lzsbf8pd` üzerinde 4K60+sesli test pipeline başladı (job: 093189e2) |
+| ~21:13 | PR #226 merge edildi — torch/triton cache → network volume |
+| ~21:25 | PR #227 merge edildi — hizlandir.py yolu ve sınır düzeltmeleri |
+| ~21:54 | PR #228 merge edildi — QC best-of-N fallback + per-scene CLIP fix |
+| ~22:05 | Pipeline bitti: 4 QC denemesi (skor: 0.185/0.199/0.191/0.171), hepsi 0.20 eşiğini geçemedi, VISION_MAX_DENEME=4 limiti devreye girdi, pipeline otomatik teslim etti. Y1, `wan_20261212_171245_48189394_4k60_sesli.mp4` (87.7 MB, 3840×2160 60fps 10s AAC) hazır olduğunu bildirdi |
+| **~22:05:58** | **⚠️ KRİTİK HATA:** Koordinatör, indirme linkini alır almaz "iş bitince pod durdur" kuralını uyguladı — dosyayı indirmeden önce pod durduruldu |
+| ~22:06:31 | Koordinatör dosyayı kurtarmak için pod'u yeniden başlattı — container'ın geçici (ephemeral) diski sıfırlandığından dosya kalıcı olarak gitmişti |
+| ~22:16 | Y1 pod'a SSH bağlandı: `/root/outputs/` boş, `/workspace`'te dosya yok — kayıp teyit edildi |
+| ~22:16 | Mert: "hiçbir şey yapmayın, haber bekleyin" |
+| ~22:18 | Mert talimatıyla pod `nsfw56lzsbf8pd` durduruldu → EXITED |
+| ~22:22 | Mert STOP direktifi verdi — tüm aktif işler durduruldu |
+
+## 87.7 MB Video Neden Silindi? — Kök Neden Analizi
+
+**Kim veya ne sildi?** Hiçbir kod, temizlik scripti veya agent aktif olarak dosyayı silmedi. Sorumlu: **koordinatör** + output path'in ephemeral olması.
+
+**Mekanizma:**
+- Video `/root/outputs/` dizinine yazıldı — bu container'ın geçici (ephemeral) diski, `/workspace` kalıcı network volume'u DEĞİL.
+- Koordinatör, standart "iş bitince pod durdur" kuralını dosyayı indirmeden önce uyguladı.
+- Pod durduğunda container'ın geçici diski sıfırlandı → dosya kalıcı olarak silindi.
+
+**Bir daha yaşanmaması için kalıcı düzeltme:**
+1. Video çıktıları production kodunda `/workspace/outputs/` (kalıcı network volume) altına yazılmalı, `/root/outputs/` değil.
+2. Pod durdurulmadan önce dosyanın `/workspace` altında var olduğu doğrulanmalı.
+3. (#226/#227 ile torch/triton cache zaten network volume'a taşındı; output path'in de taşınması gerekiyor.)
 
 ## En Son Koordinatör Özeti
 
-12 Aralık 2026 yoğun geliştirme fazı: bugün toplam 12+ PR merge edildi. #228 (QC best-of-N + per-scene CLIP fix) az önce merge edildi. Tek bloker #217 (server_main tuple unpack) CI kırmızı + DRAFT. Pod EXITED, iş yükü geldiğinde yeniden başlatılabilir.
+12 Aralık akşamı: torch/triton cache network volume'e taşındı (#226/#227), QC best-of-N eklendi (#228). 4K60+sesli test videosu QC eşiğini geçemedi (0.199 max, eşik 0.20), teslim edildi ve hazırdı; fakat koordinatör indirmeden önce pod'u durdurdu → ephemeral disk kaybı. Pod `nsfw56lzsbf8pd`, ~2s 16dk çalıştı, ~$1.34 harcandı, şu an EXITED. Yeni hedef: "Turbo 2-3 dk" ve output path'i kalıcı storage'a taşımak.
