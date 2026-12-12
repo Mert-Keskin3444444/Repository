@@ -203,9 +203,12 @@ export TORCHINDUCTOR_CACHE_DIR=/workspace/.cache/torchinductor
 export TRITON_CACHE_DIR=/workspace/.cache/triton
 export CUDA_CACHE_PATH=/workspace/.cache/nv_compute
 export TORCHINDUCTOR_FX_GRAPH_CACHE=1
+export TORCHINDUCTOR_AUTOGRAD_CACHE=1
 
 # Klasörler yoksa oluştur; büyüyen cache 600GB volume'u doldurmasın.
-# Dizin belirtilen GB sınırını aşmışsa temizlenir (bir sonraki çalışmada yeniden oluşur).
+# Dizin belirtilen GB sınırını aşmışsa temizlenir (sunucu_baslat pod açılışında çalışır, henüz
+# hiçbir derleme çalışmadığından rm -rf güvenlidir; bir sonraki kullanımda yeniden derlenir).
+# Wan 14B Triton kernelleri ölçülmedi; sınırlar geniş tutuldu (toplam ~7GB, 600GB volume'un %1'i).
 _cache_hazirla() {
     local dir=$1 limit_gb=$2
     if [ -d "$dir" ]; then
@@ -217,8 +220,8 @@ _cache_hazirla() {
     fi
     mkdir -p "$dir"
 }
-_cache_hazirla /workspace/.cache/torchinductor 2
-_cache_hazirla /workspace/.cache/triton 1
+_cache_hazirla /workspace/.cache/torchinductor 3
+_cache_hazirla /workspace/.cache/triton 3
 _cache_hazirla /workspace/.cache/nv_compute 1
 unset -f _cache_hazirla
 echo "[sunucu] Torch/Triton cache dizinleri: $TORCHINDUCTOR_CACHE_DIR, $TRITON_CACHE_DIR, $CUDA_CACHE_PATH"
