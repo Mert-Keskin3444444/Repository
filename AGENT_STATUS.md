@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 13 Aralık 2026, 00:05 (güncellendi: Faz A+B tamamlandı)
+- **Son Güncelleme (TR):** 13 Aralık 2026, 00:49 (Y1: 4K60 test videosu tamamlandı)
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -41,9 +41,14 @@
 
 ## RunPod & Test Çıktı Durumu
 
-- **Pod:** `nsfw56lzsbf8pd` — `EXITED`
-- **Pod çalışma süresi:** 17:02–19:18 UTC (~2 saat 16 dakika), A40 $0.59/saat → **~$1.34 yakıldı**
-- **Son Test Videosu:** `wan_20261212_171245_48189394_4k60_sesli.mp4` (87.7 MB, 3840×2160, 60fps, 10.034s, H.264+AAC) — **KAYIP** (aşağıya bak)
+- **Pod:** `qm0ul1vwnt72hc` — `EXITED` (iş bitti, durduruldu 22:49 UTC)
+- **Son Test Videosu:** `wan_20261212_221634_9aa9a160_r2_4k60_sesli.mp4` ✅
+  - **Yol (kalıcı):** `/workspace/outputs/wan_20261212_221634_9aa9a160_r2_4k60_sesli.mp4`
+  - **ffprobe doğrulandı:** 3840×2160, 60fps, h264+AAC, 10.000s, ~90 MB
+  - **Prompt:** "Dağ zirvesinde gün batımı / Şehir ışıkları geceleri köprüden" (2 sahne, `|` ayırıcı)
+  - **Süre dökümü:** Clip 1 diff 4:34, Clip 2 diff 4:17, QC fail → re-roll diff 4:17+4:18, QC warn, 4K pipeline ~7dk, ses 3.68s
+  - **Vision QC:** 2 deneme (0.190→0.194 < 0.20) — low_quality_warning ile teslim
+  - **Lipsync:** yüz tespit edilemedi, AAC gömme fallback
 
 ## Son Olaylar Günlüğü (Kronolojik — Son 1 Saat)
 
@@ -77,7 +82,7 @@
 
 ## En Son Koordinatör Özeti
 
-12 Aralık akşamı: torch/triton cache network volume'e taşındı (#226/#227), QC best-of-N eklendi (#228). 4K60+sesli test videosu QC eşiğini geçemedi (0.199 max, eşik 0.20), teslim edildi ve hazırdı; fakat koordinatör indirmeden önce pod'u durdurdu → ephemeral disk kaybı. Pod `nsfw56lzsbf8pd`, ~2s 16dk çalıştı, ~$1.34 harcandı, şu an EXITED. Yeni hedef: "Turbo 2-3 dk" ve output path'i kalıcı storage'a taşımak.
+12 Aralık gece: Faz A+B tamamlandı (#235-#242). Y1, pod `qm0ul1vwnt72hc` üzerinde 4K60+sesli test videosu üretti — `wan_20261212_221634_9aa9a160_r2_4k60_sesli.mp4`, 90MB, /workspace/outputs/ içinde kalıcı, ffprobe doğrulandı (3840×2160, 60fps, h264+AAC, 10s). Vision QC 0.194 skoruyla geçemedi (eşik 0.20), low_quality_warning ile teslim. Pod durduruldu. Video kalıcı, kayıp yok.
 
 ## Faz Durumu
 
