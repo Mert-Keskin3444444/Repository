@@ -703,7 +703,8 @@ def _hd60_worker(path: str, resolution: str = "1080p") -> tuple:
         stderr = (e.stderr or b"").decode(errors="replace")[-500:]
         raise RuntimeError(f"{hedef} upscale hatasi: {stderr}")
     _upscaler_name = "esrgan"
-    for line in (result.stdout or b"").decode(errors="replace").splitlines():
+    _stdout = getattr(result, "stdout", None)
+    for line in (_stdout or b"").decode(errors="replace").splitlines():
         if line.startswith("UPSCALER="):
             _upscaler_name = line.split("=", 1)[1].strip()
             break
