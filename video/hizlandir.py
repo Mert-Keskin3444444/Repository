@@ -7,8 +7,9 @@ Ayarlar ve TAHMİNİ etkileri (A40'ta ölçülmedi; kesin sayı kıyaslamadan ge
   yerlesim="gpu"   Dönüştürücü + VAE sürekli GPU'da, UMT5 metin kodlayıcı CPU'da durur ve yalnızca
                    prompt kodlanırken birkaç saniye GPU'ya gelir. Eski enable_model_cpu_offload her
                    videoda 14B ağırlığı (~28 GB) CPU->GPU taşıyordu. Kalite etkisi: yok.
-  sage=True        SageAttention 2 (int8 QK + fp16 PV CUDA çekirdeği, sm86). 720p'de dikkat
-                   hesabı sürenin çoğu olduğu için en büyük kazanç burada beklenir. Kalite: çok az.
+  sage=True        SageAttention 2 (int8 QK + fp16 PV). sm86'da sageattn kendiliğinden Triton çekirdeğini
+                   seçer; CUDA çekirdeği ölçümle seçilir (bkz. sage_cekirdegi, runpod/sage_bench.py).
+                   720p'de dikkat hesabı sürenin çoğu. Kalite: çok az.
   derle=True       torch.compile (tekrarlanan bloklar). İlk videoda derleme süresi eklenir; derleme
                    önbelleği /workspace'e yazılır, pod yeniden açılınca tekrar derlemez. Kalite: yok.
   fp8=True         Ağırlıklar VRAM'de fp8 saklanır, hesap bf16 yapılır (A40'ta fp8 çekirdeği yok:
@@ -227,6 +228,59 @@ def metin_kodla(pipe, prompt, negative, cfg_var, max_len=512):
 
 
 # ------------------------------------------------------------------ dikkat ve derleme
+# Faz C Görev 4: diffusers'ın "sage" arka ucu sageattention.sageattn'ı çağırır; sabitlenen v2.2.0'da
+# (eb615cf6, core.py) sm86 dalı sageattn_qk_int8_pv_fp16_TRITON'a gider. Yani A40'ta hiz_kurulum.sh'nin
+# 5-15 dk derlediği SageAttention 2 CUDA çekirdeği hiç kullanılmıyordu. Hangisinin A40'ta daha hızlı ve
+# doğru olduğu ölçümle seçilir: runpod/sage_bench.py Wan 720p şekliyle (L=75600, 40 kafa, d=128) her
+# çekirdeği SDPA'ya karşı süre + doğruluk (kosinüs) ölçer ve SAGE_SECIM'e yazar. Ölçüm yoksa davranış
+# eskisi gibi ("sage"). Elle: HIZ_SAGE_CEKIRDEK=sage|triton|cuda|cuda_fp16fp32 (auto: ölçüme göre).
+SAGE_SECIM = os.path.join(os.environ.get("HIZ_SAGE_SECIM_DIR", "/workspace/.cache"), "sage_secim.json")
+SAGE_CEKIRDEKLERI = {  # ad -> (diffusers arka ucu, sageattn_qk_int8_pv_fp16_cuda pv_accum_dtype)
+    "sage": ("sage", None),
+    "triton": ("_sage_qk_int8_pv_fp16_triton", None),
+    "cuda": ("_sage_qk_int8_pv_fp16_cuda", "fp32"),
+    "cuda_fp16fp32": ("_sage_qk_int8_pv_fp16_cuda", "fp16+fp32"),
+}
+
+
+def _gpu_adi():
+    try:
+        return torch.cuda.get_device_name(0) if torch.cuda.is_available() else ""
+    except Exception:
+        return ""
+
+
+def sage_cekirdegi():
+    """Kullanılacak çekirdek adı (SAGE_CEKIRDEKLERI anahtarı) ve nedeni."""
+    istek = os.environ.get("HIZ_SAGE_CEKIRDEK", "auto").strip().lower()
+    if istek in SAGE_CEKIRDEKLERI:
+        return istek, "HIZ_SAGE_CEKIRDEK"
+    try:
+        import json
+
+        with open(SAGE_SECIM) as f:
+            olcum = json.load(f)
+        secim = olcum.get("secim")
+        if secim in SAGE_CEKIRDEKLERI and olcum.get("gpu") == _gpu_adi():
+            return secim, f"ölçüm ({SAGE_SECIM})"
+    except (OSError, ValueError):
+        pass
+    return "sage", "varsayılan (ölçüm yok)"
+
+
+def _pv_birikim_ayarla(pv):
+    """diffusers'ın _sage_qk_int8_pv_fp16_cuda arka ucu pv_accum_dtype geçirmez (çekirdek varsayılanı "fp32");
+    istenen birikimi modül düzeyindeki çağrıyı sararak verir. Aynı değerle ikinci çağrı bir şey yapmaz."""
+    import functools
+
+    from diffusers.models import attention_dispatch as ad
+
+    asil = getattr(ad.sageattn_qk_int8_pv_fp16_cuda, "_asil", ad.sageattn_qk_int8_pv_fp16_cuda)
+    sarmal = functools.partial(asil, pv_accum_dtype=pv)
+    sarmal._asil = asil
+    ad.sageattn_qk_int8_pv_fp16_cuda = sarmal
+
+
 def sage_ac(pipe):
     try:
         from importlib.metadata import version
@@ -237,9 +291,20 @@ def sage_ac(pipe):
         if int(surum.split(".")[0]) < 2:
             print(f"[!] SageAttention {surum} kurulu; Ampere'de asıl kazanç 2.x'in CUDA çekirdeğinde. "
                   "Kurmak için: bash /workspace/video/hiz_kurulum.sh")
-        for t in _parcalar(pipe):
-            t.set_attention_backend("sage")  # diffusers sm86'da int8 QK + fp16 PV çekirdeğini seçer
-        print(f"[+] SageAttention {surum} açık")
+        ad, neden = sage_cekirdegi()
+        arka, pv = SAGE_CEKIRDEKLERI[ad]
+        try:
+            if pv:
+                _pv_birikim_ayarla(pv)
+            for t in _parcalar(pipe):
+                t.set_attention_backend(arka)
+        except Exception as e:  # CUDA uzantısı yok / diffusers tanımıyor: SageAttention'ın kendi seçimi
+            print(f"[!] Sage çekirdeği '{ad}' açılamadı ({e}); 'sage' ile devam")
+            ad, neden = "sage", f"geri dönüş ({type(e).__name__})"
+            for t in _parcalar(pipe):
+                t.set_attention_backend("sage")
+        pipe._sage_cekirdek = ad
+        print(f"[+] SageAttention {surum} açık, çekirdek={ad} ({neden})")
         return True
     except Exception as e:
         print(f"[!] SageAttention kullanılamadı ({e}); varsayılan dikkat ile devam ediliyor.")
@@ -256,6 +321,10 @@ def derle(pipe):
         # tam grafikte izleyemiyor: fullgraph=True ilk üretimde "Unsupported call_method SetVariable"
         # ile düşüyor (torch 2.4.1 + diffusers 0.36'da yeniden üretildi). Orada grafik kırılmasına izin ver.
         tam = _torch_surum() >= (2, 5)
+        # Sage CUDA çekirdeğinin nicemleme adımları (sageattention._fused) torch.library'ye kayıtlı değil,
+        # pybind: dynamo onları tam grafikte izleyemez. CUDA çekirdeği seçildiyse grafik kırılmasına izin ver.
+        if SAGE_CEKIRDEKLERI.get(getattr(pipe, "_sage_cekirdek", "sage"), (None, None))[1]:
+            tam = False
         for t in _parcalar(pipe):
             t.compile_repeated_blocks(fullgraph=tam)
         if not tam:
