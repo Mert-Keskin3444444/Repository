@@ -112,7 +112,7 @@ def zincir_uret(
                    qc callable'ı keyword arg olarak `prompt` almayı desteklemelidir.
     """
     # qc_kapisi.LOW_QUALITY_MIN_SCORE ile senkron tutulmalı
-    _LOW_QUALITY_MIN_SCORE = 0.17
+    _LOW_QUALITY_MIN_SCORE = 0.12
 
     kesimler = list(kesimler or [])
     max_deneme = max(1, int(max_deneme))   # 0/negatif: klip hiç üretilmeyip UnboundLocalError veriyordu
