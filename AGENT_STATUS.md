@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 13 Aralık 2026, 00:07
+- **Son Güncelleme (TR):** 13 Aralık 2026, 00:16
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -23,6 +23,7 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#237` (MERGED ~00:16) — feat: '|' sahne ayırıcı destegi
 - `#235` (MERGED ~00:07) — fix: ses/unknown field 422 + Türkçe ipucu (extra="forbid")
 - `#234` (MERGED ~23:38) — fix(qc): best-of-N fallback + /shorts mod alanı
 - `#233` (MERGED ~23:28) — feat: disk uyarısı + P2/P3 temizleme
