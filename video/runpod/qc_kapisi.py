@@ -43,7 +43,13 @@ DEFAULT_THRESHOLDS = {
     "flicker_jump":        5.0,   # YAVG ikinci farki (0-255) bu degeri asarsa titreme karesi
     "flicker_max_pct":     5.0,   # max % titreme karesi
     "blur_max":           15.0,   # blurdetect ortalamasi bu degerden buyukse bulanik
-    "align_min":          0.20,   # skorlayici varsa min prompt-kare uyumu
+    # 0.20 -> 0.15 (FAZ C, 12 Ara): sinema kalitesindeki gercek klipler 0.190-0.194 alip gereksiz yere
+    # re-roll ediliyordu. CLIP ViT-B/32 kare-prompt kosinusu iyi eslesmede bile ~0.18-0.30 araligindadir.
+    "align_min":          0.15,   # skorlayici varsa min prompt-kare uyumu
+    # Cokmus video (siyah/beyaz ekran): parlaklik dizisinden (titreme olcumuyle ayni cozme) hesaplanir.
+    "siyah_yavg_max":     20.0,   # sinirli aralik (Y 16-235): siyah kare YAVG ~16
+    "beyaz_yavg_min":    230.0,   # beyaz kare YAVG ~235
+    "cokus_kare_pct":     50.0,   # karelerin bu %'si siyah/beyazsa video cokmus sayilir
     "align_frames":          4,   # uyum icin ornekleme kare sayisi
     "elem_margin":        0.02,   # gerekli oge: "a photo of X" skoru "a photo" tabanindan en az bu kadar yuksek
     "yasak_margin":       0.03,   # yasak oge: tabandan bu kadar yuksekse sahnede var sayilir
@@ -66,8 +72,16 @@ DEFAULT_THRESHOLDS = {
 QC_COZME_SURESI = 120
 
 # Yeniden üretim sınırı ve düşük-kalite eşiği (best-of-N fallback için)
-MAX_RETRY: int = 2       # reroll_karari / zincir_uret varsayılan maksimum yeniden üretim sayısı
-LOW_QUALITY_MIN_SCORE: float = 0.17  # tüm denemeler başarısız olsa bile bu CLIP skoru >= ise uyarıyla teslim edilir
+MAX_RETRY: int = 2       # reroll_karari / zincir_uret varsayılan maksimum yeniden üretim sayısı (ilk üretim + 1 re-roll)
+# Tüm denemeler başarısız olsa bile bu CLIP skoru >= ise uyarıyla teslim edilir. align_min'in 0.03 altında
+# tutulur (0.20/0.17 -> 0.15/0.12): eşik üstü skorlu ama başka nedenle (bulanık vb.) kalan video qc_failed olmasın.
+LOW_QUALITY_MIN_SCORE: float = 0.12
+# Turbo mod (FAZ C, 12 Ara): en çok TURBO_MAX_RETRY re-roll, ve YALNIZ kritik hatada (kırık dosya, siyah/beyaz
+# ekran = çökmüş video). CLIP uyumu/bulanıklık/titreme/kadraj turbo'da re-roll ettirmez: video uyarıyla teslim
+# edilir. Sinema modu değişmedi (MAX_RETRY, her QC hatası re-roll ettirir).
+TURBO_MAX_RETRY: int = 1
+KRITIK_HATA_ONEKLERI = ("file_not_found", "zero_bytes", "ffprobe_failed", "ffprobe_parse_error",
+                        "integrity_failed", "black_screen", "white_screen")
 # Parlaklık ortalaması (YAVG) küçük karede aynı kalır (area ölçekleme ortalamayı korur): 1080p60 örnekte
 # tam/480p YAVG farkı <= 0.08, titreme ikinci farkı <= 0.005 (eşik 5.0). 4K60'ta 91.6 sn -> ~çözme süresi.
 TITREME_OLCEK = "scale=480:-2:flags=area"
@@ -574,17 +588,37 @@ def check_flicker(path: str, thr: dict) -> dict:
     if len(y) < 3:
         return {"pass": True, "skipped": True, "reason": "yetersiz_kare"}
     farklar = [abs(y[i] - (y[i - 1] + y[i + 1]) / 2) for i in range(1, len(y) - 1)]
+    siyah_pct = 100.0 * sum(1 for v in y if v <= thr.get("siyah_yavg_max", 20.0)) / len(y)
+    beyaz_pct = 100.0 * sum(1 for v in y if v >= thr.get("beyaz_yavg_min", 230.0)) / len(y)
     titreyen = sum(1 for f in farklar if f > thr["flicker_jump"])
     pct = 100.0 * titreyen / len(farklar)
     sonuc = {
         "frames": len(y),
         "flicker_pct": round(pct, 2),
         "max_jump": round(max(farklar), 2),
+        "black_pct": round(siyah_pct, 2),
+        "white_pct": round(beyaz_pct, 2),
         "threshold_pct": thr["flicker_max_pct"],
         "pass": pct <= thr["flicker_max_pct"],
     }
     if not sonuc["pass"]:
         sonuc["error"] = f"flicker_detected: {pct:.1f}% > {thr['flicker_max_pct']}%"
+    return sonuc
+
+
+def check_collapse(flicker: dict, thr: dict) -> dict:
+    """Çökmüş video: karelerin çoğu siyah ya da beyaz. Ayrı çözme yapmaz, check_flicker'ın parlaklık
+    dizisinden (black_pct/white_pct) okur; ölçüm yoksa (zaman aşımı/az kare) atlanır."""
+    siyah, beyaz = flicker.get("black_pct"), flicker.get("white_pct")
+    if siyah is None or beyaz is None:
+        return {"pass": True, "skipped": True, "reason": "parlaklik_olcumu_yok"}
+    esik = thr.get("cokus_kare_pct", 50.0)
+    sonuc = {"black_pct": siyah, "white_pct": beyaz, "threshold_pct": esik,
+             "pass": siyah < esik and beyaz < esik}
+    if siyah >= esik:
+        sonuc["error"] = f"black_screen: {siyah:.0f}% kare siyah"
+    elif beyaz >= esik:
+        sonuc["error"] = f"white_screen: {beyaz:.0f}% kare beyaz"
     return sonuc
 
 
@@ -1043,8 +1077,10 @@ def run_vision_qc(
         return {"pass": False, "reroll": True, "errors": [integ.get("error", "integrity_failed")],
                 "checks": {"integrity": integ}, "elapsed_secs": round(time.time() - t0, 2)}
     poz_sonucu = _poz_kareleri(path, thr, poz) if poz is not None else (None, "poz_yok")  # iki kontrol paylaşır
+    titreme = check_flicker(path, thr)
     checks = {
-        "flicker":   check_flicker(path, thr),
+        "collapse":  check_collapse(titreme, thr),
+        "flicker":   titreme,
         "sharpness": check_sharpness(path, thr),
         "alignment": check_alignment(path, prompt, thr, scorer, gerekli=gerekli, yasak=yasak),
         "audio_content": check_audio_content(path, thr, ses_scorer, gerekli=ses_gerekli, yasak=ses_yasak),
@@ -1223,8 +1259,17 @@ def veto_kuralı_uygula(qc_sonuclari: dict, audio_qc: dict,
     }
 
 
-def reroll_karari(vision: dict, deneme: int, max_deneme: int = MAX_RETRY) -> bool:
-    """Bu sonucla yeniden uretilsin mi? deneme: su ana kadar yapilan uretim sayisi (1'den)."""
+def kritik_hata_var(vision: dict) -> bool:
+    """Kırık dosya ya da çökmüş (siyah/beyaz) video mu? Turbo modda yalnız bunlar re-roll ettirir."""
+    return any(str(e).startswith(KRITIK_HATA_ONEKLERI) for e in (vision.get("errors") or []))
+
+
+def reroll_karari(vision: dict, deneme: int, max_deneme: int = MAX_RETRY, turbo: bool = False) -> bool:
+    """Bu sonucla yeniden uretilsin mi? deneme: su ana kadar yapilan uretim sayisi (1'den).
+
+    turbo=True: yalniz kritik hatada (kritik_hata_var) ve en cok TURBO_MAX_RETRY re-roll."""
+    if turbo:
+        return bool(vision.get("reroll")) and kritik_hata_var(vision) and deneme < 1 + TURBO_MAX_RETRY
     return bool(vision.get("reroll")) and deneme < max_deneme
 
 
