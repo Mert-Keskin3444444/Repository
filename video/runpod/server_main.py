@@ -31,6 +31,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 # Yerel modüller
+import bosta_bekci
 import config
 import jobs as jobs_module
 import model_loader
@@ -107,6 +108,12 @@ async def lifespan(app: FastAPI):
     _cleanup_task = asyncio.create_task(jobs_module.cleanup_jobs_loop())
     state._background_tasks.add(_cleanup_task)
     _cleanup_task.add_done_callback(state._background_tasks.discard)
+    # Bakiye koruma: GPU uzun süre boşta kalırsa uyar (BOSTA_DURDUR=1 ise pod'u durdur)
+    global _BEKCI
+    _BEKCI = bosta_bekci.Bekci(state)
+    _bekci_task = asyncio.create_task(_BEKCI.dongu())
+    state._background_tasks.add(_bekci_task)
+    _bekci_task.add_done_callback(state._background_tasks.discard)
     yield
     gc.collect()
     torch.cuda.empty_cache()
@@ -140,6 +147,8 @@ def _trigger_background_reload():
     state._background_tasks.add(state._RELOAD_TASK)
     state._RELOAD_TASK.add_done_callback(state._background_tasks.discard)
 
+
+_BEKCI = None  # bosta_bekci.Bekci; lifespan'da kurulur
 
 app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
 
@@ -1800,6 +1809,7 @@ async def health():
         "qc_enabled":  _QC_OK,
         "load_error":  state._LOAD_ERROR or None,
         "disk":        _disk_durumu(),
+        "bosta_sn":    round(_BEKCI.bosta_sn(), 1) if _BEKCI else None,
     }
 
 
