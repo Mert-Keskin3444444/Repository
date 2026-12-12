@@ -6,7 +6,7 @@ set -euo pipefail
 
 V=$(realpath "$1")
 A=$(realpath "$2")
-O=$(realpath -m "${3:-/root/outputs/lipsync.mp4}")
+O=$(realpath -m "${3:-/workspace/outputs/lipsync.mp4}")
 
 LATENTSYNC_DIR=/workspace/apps/LatentSync
 VENV=/workspace/envs/latentsync

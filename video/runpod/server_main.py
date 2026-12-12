@@ -24,9 +24,8 @@ from typing import Optional
 
 import torch
 import uvicorn
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from starlette.background import BackgroundTask
 from pydantic import BaseModel
 
 # Yerel modüller
@@ -84,6 +83,13 @@ except Exception as _qc_e:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     state._GPU_LOCK = asyncio.Lock()
+    # Kalıcı çıktı klasörü (network volume) açılışta hazır olsun; /video ve /audio buradan servis eder.
+    # Oluşturulamazsa (volume bağlı değil / izin yok) sunucu yine açılır: her üretim yolu yazmadan önce
+    # makedirs'i kendisi çağırıyor, hata orada anlamlı mesajla döner.
+    try:
+        os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+    except OSError as e:
+        print(f"[sunucu] UYARI: çıktı klasörü oluşturulamadı ({config.OUTPUT_DIR}): {e}")
     # Model arka planda yuklenir; sunucu hemen HTTP isteklerine acilir.
     # /health "loading" doner, model hazir olunca "ready" gecer.
     loop = asyncio.get_event_loop()
@@ -1197,13 +1203,12 @@ async def generate(req: GenerateRequest):
                 if veto:
                     resp_headers["X-QC-Veto"] = ",".join(veto)
 
-        # Gönderim bitince silinir (/video ile aynı): eskiden senkron çıktılar diskte kalıyordu.
+        # Teslim edilen video SİLİNMEZ: çıktılar kalıcı OUTPUT_DIR'da (/workspace/outputs) saklanır.
         yanit = FileResponse(
             path,
             media_type="video/mp4",
             filename=os.path.basename(path),
             headers=resp_headers,
-            background=BackgroundTask(_delete_file_bg, path),
         )
         teslim = True
         return yanit
@@ -1330,14 +1335,14 @@ def _delete_file_bg(path: str):
 
 
 @app.get("/video/{filename}")
-async def get_video(filename: str, background_tasks: BackgroundTasks):
+async def get_video(filename: str):
     safe_name = os.path.basename(filename)
     if not safe_name or safe_name != filename:
         raise HTTPException(400, "Gecersiz dosya adi")
     path = os.path.join(config.OUTPUT_DIR, safe_name)
     if not os.path.isfile(path):
         raise HTTPException(404, "Dosya bulunamadi")
-    background_tasks.add_task(_delete_file_bg, path)
+    # İndirme sonrası silinmez: video kalıcı OUTPUT_DIR'da kalır, tekrar indirilebilir.
     return FileResponse(path, media_type="video/mp4")
 
 

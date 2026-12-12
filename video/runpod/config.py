@@ -9,7 +9,9 @@ LORA_DIR     = "/workspace/loras"
 LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
 LORA_1B3     = "/workspace/loras/wan2.1_t2v_1.3b_lora_rank64_lightx2v_4step.safetensors"
 LORA_I2V     = os.getenv("LORA_I2V_PATH", "/workspace/loras/wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors")
-OUTPUT_DIR   = "/root/outputs"
+# Çıktılar network volume'da (kalıcı): /root konteyner diskidir, pod kapanınca/yeniden yaratılınca
+# videolar kayboluyordu. OUTPUT_DIR ortam değişkeniyle değiştirilebilir.
+OUTPUT_DIR   = os.getenv("OUTPUT_DIR", "/workspace/outputs")
 HF_HOME      = "/workspace/hf"
 # HF_HOME, huggingface_hub İLK import edildiğinde sabitlenir (constants.HF_HUB_CACHE).
 # load_model() içinde ayarlamak geç kalıyordu: server_main daha önce transformers'ı

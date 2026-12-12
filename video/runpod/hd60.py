@@ -129,11 +129,20 @@ def renk_vf():
 DOGRUDAN = bool(src_fps) and abs(src_fps - a.fps) < 0.01
 
 
+def _video_kodlayici(crf, preset):
+    """kodlayici.video_kodlayici (NVENC varsa GPU); modül bulunamazsa eski libx264 argümanları."""
+    try:
+        from kodlayici import video_kodlayici
+    except ImportError:
+        return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
+    return video_kodlayici(crf, preset)
+
+
 def son_kodlama(giris_args, n_kare, vf):
     """Son mp4 kodlaması için ffmpeg komutu (rife_interp ile aynı ses kuralları: apad + -shortest + -t)."""
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *giris_args, "-i", a.video,
            "-map", "0:v:0", "-map", "1:a?", *(["-vf", vf] if vf else []),
-           "-c:v", "libx264", "-preset", a.preset, "-crf", "16", "-pix_fmt", "yuv420p",
+           *_video_kodlayici(16, a.preset), "-pix_fmt", "yuv420p",
            "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n_kare > 0 and src_fps:
         cmd += ["-t", f"{n_kare / src_fps:.6f}"]

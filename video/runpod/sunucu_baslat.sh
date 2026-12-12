@@ -138,12 +138,12 @@ done
 # (sonraki tüm sözlük/tür düzeltmeleri prod'a ulaşmıyordu). Geçici dosyaya indir +
 # atomik mv: paylaşılan volume'de aynı anda açılan pod'lar yarım dosya görmesin.
 RAW_ROOT="${BASE_URL%/video/runpod}"
-mkdir -p /workspace/video/promptlar /workspace/video/runpod
+mkdir -p /workspace/video/promptlar /workspace/video/runpod /workspace/outputs
 # Sunucunun alt süreç olarak çağırdığı yardımcı betikler (config.RUNPOD_DIR=/workspace/video/runpod).
 # Bunlar da hiç indirilmiyordu: A40'ta 6 Ara'da hd60/lipsync/tts/rife_interp 28-30.11 kopyalarıydı,
 # renk_duzenle.py hiç yoktu; bu dosyalara merge edilen düzeltmeler prod'a ulaşmıyordu.
 YARDIMCI=""
-for B in hd60.py renk_duzenle.py rife_interp.py tts.py tts_duygu.py lipsync.sh yuz_kontrol.py sfx_miks.py mmaudio_v2a.py; do
+for B in hd60.py kodlayici.py renk_duzenle.py rife_interp.py tts.py tts_duygu.py lipsync.sh yuz_kontrol.py sfx_miks.py mmaudio_v2a.py; do
     YARDIMCI="$YARDIMCI video/runpod/$B"
 done
 # shellcheck disable=SC2086  # YARDIMCI bilinçli olarak kelimelere bölünüyor (boşluksuz yollar)
