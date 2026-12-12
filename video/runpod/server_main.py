@@ -730,7 +730,8 @@ class GenerateRequest(BaseModel):
     negative:   Optional[str]  = None
     resolution: str            = "480p"
     frames:     int            = 17
-    duration:   float          = 0.0
+    # Varsayılan 5 sn (eskiden 0: alan unutulunca tek 17 karelik klip, ~1 sn video). 0 = frames modu.
+    duration:   float          = 5.0
     steps:      int            = TURBO_ADIM
     guidance:   float          = 1.0
     seed:       int            = 42
@@ -767,6 +768,9 @@ class GenerateRequest(BaseModel):
 
 def _validate_generate_request(req: GenerateRequest):
     """Ortak girdi dogrulamasi; hata varsa HTTPException firlatir."""
+    # Yalnız frames verilip duration verilmediyse eski kare modu korunur (duration=0 -> tek klip, frames kare)
+    if "frames" in req.model_fields_set and "duration" not in req.model_fields_set:
+        req.duration = 0.0
     prompt_stripped = req.prompt.strip()
     if not prompt_stripped:
         raise HTTPException(400, "prompt bos olamaz")
