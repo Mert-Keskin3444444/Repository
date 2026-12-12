@@ -80,9 +80,14 @@ def vram_gb():
 
 
 def derleme_onbellegi():
-    """torch.compile sonuçlarını kalıcı diske yazar (pod yeniden açılınca tekrar derlemesin)."""
-    d = os.path.join(CACHE_DIR, "inductor")
-    if os.path.isdir(os.path.dirname(d)) or os.path.isdir("/workspace"):
+    """torch.compile sonuçlarını kalıcı diske yazar (pod yeniden açılınca tekrar derlemesin).
+
+    sunucu_baslat.sh TORCHINDUCTOR_CACHE_DIR'ı Python başlamadan export eder; bu fonksiyon
+    setdefault ile aynı değeri onaylar ve klasörü oluşturur. Yol: /workspace/.cache/torchinductor.
+    """
+    d = os.environ.get("TORCHINDUCTOR_CACHE_DIR",
+                       os.path.join("/workspace/.cache", "torchinductor"))
+    if os.path.isdir("/workspace"):
         os.makedirs(d, exist_ok=True)
         os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", d)
         os.environ.setdefault("TORCHINDUCTOR_FX_GRAPH_CACHE", "1")
