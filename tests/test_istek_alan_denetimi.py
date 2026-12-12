@@ -39,6 +39,20 @@ def test_bilinmeyen_alan_422_ve_ipucu(sm, yol):
     assert "ses_turu" in j["ipucu"] and "speech" in j["ipucu"]
 
 
+def test_pod_testindeki_istek_iki_alani_da_adlandirir(sm):
+    """Pod testi gövdesi (num_frames + ses_turu): ikisi de raporlanır, ipucu süre alanını da gösterir."""
+    r = _istemci(sm).post("/jobs/generate", json={"prompt": "x", "num_frames": 81, "ses_turu": "tts_erkek"})
+    assert r.status_code == 422
+    assert {h["loc"][-1] for h in r.json()["detail"] if h["type"] == "extra_forbidden"} == {"num_frames", "ses_turu"}
+    assert "duration" in r.json()["ipucu"]
+
+
+def test_ab_uret_yalniz_gecerli_alan_gonderir(sm):
+    ab = (RUNPOD.parent / "ab_uret.py").read_text(encoding="utf-8")
+    yuk = re.search(r"payload = json\.dumps\(\{(.*?)\}\)", ab, re.S).group(1)
+    assert set(re.findall(r'"(\w+)":', yuk)) <= set(sm.GenerateRequest.model_fields)
+
+
 def test_shorts_bilinmeyen_alan_422(sm):
     r = _istemci(sm).post("/shorts", json={"prompt": "kedi", "ses_turu": "tts_erkek"})
     assert r.status_code == 422 and "ses_turu" in r.json()["ipucu"]

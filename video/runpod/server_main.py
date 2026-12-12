@@ -151,8 +151,9 @@ async def _dogrulama_hatasi(request, exc: RequestValidationError):
     govde = {"detail": hatalar}
     bilinmeyen = [str(h["loc"][-1]) for h in hatalar if h.get("type") == "extra_forbidden" and h.get("loc")]
     if bilinmeyen:
-        govde["ipucu"] = (f"Bilinmeyen alan(lar): {', '.join(bilinmeyen)}. Konuşma için 'speech' (okunacak metin) "
-                          f"ya da 'topic'; ses seçimi için 'voice', 'motor', 'tts_stil' kullanın.")
+        govde["ipucu"] = (f"Bilinmeyen alan(lar): {', '.join(bilinmeyen)}. Süre için 'duration' (saniye); konuşma "
+                          f"için 'speech' (okunacak metin) ya da 'topic'; ses seçimi için 'voice', 'motor', "
+                          f"'tts_stil' kullanın.")
     return JSONResponse(status_code=422, content=govde)
 
 
@@ -702,8 +703,8 @@ async def estimate(duration: float = 5.0, resolution: str = "480p"):
 
 class GenerateRequest(BaseModel):
     # Bilinmeyen alan 422 ile reddedilir: eskiden sessizce yok sayılıyordu (pod testi 12 Ara:
-    # ses_turu="tts_erkek" gönderildi, alan olmadığı için ses hiç üretilmedi, hata da dönmedi).
-    # Konuşma için speech (metin) / topic, ses için voice, motor, tts_stil kullanılır.
+    # num_frames=81 / ses_turu="tts_erkek" gönderildi; ikisi de alan değil -> varsayılan süreyle ~1 sn,
+    # sessiz video üretildi, hata dönmedi). Süre: duration (sn); konuşma: speech / topic; ses: voice, motor.
     model_config = ConfigDict(extra="forbid")
     prompt:     str
     negative:   Optional[str]  = None
@@ -1292,8 +1293,8 @@ async def generate(req: GenerateRequest):
 
 class ShortsRequest(BaseModel):
     # Bilinmeyen alan 422 ile reddedilir: eskiden sessizce yok sayılıyordu (pod testi 12 Ara:
-    # ses_turu="tts_erkek" gönderildi, alan olmadığı için ses hiç üretilmedi, hata da dönmedi).
-    # Konuşma için speech (metin) / topic, ses için voice, motor, tts_stil kullanılır.
+    # num_frames=81 / ses_turu="tts_erkek" gönderildi; ikisi de alan değil -> varsayılan süreyle ~1 sn,
+    # sessiz video üretildi, hata dönmedi). Süre: duration (sn); konuşma: speech / topic; ses: voice, motor.
     model_config = ConfigDict(extra="forbid")
     prompt:    str
     negative:  Optional[str] = None
