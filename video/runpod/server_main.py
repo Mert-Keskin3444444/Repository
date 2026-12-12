@@ -84,7 +84,12 @@ except Exception as _qc_e:
 async def lifespan(app: FastAPI):
     state._GPU_LOCK = asyncio.Lock()
     # Kalıcı çıktı klasörü (network volume) açılışta hazır olsun; /video ve /audio buradan servis eder.
-    os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+    # Oluşturulamazsa (volume bağlı değil / izin yok) sunucu yine açılır: her üretim yolu yazmadan önce
+    # makedirs'i kendisi çağırıyor, hata orada anlamlı mesajla döner.
+    try:
+        os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+    except OSError as e:
+        print(f"[sunucu] UYARI: çıktı klasörü oluşturulamadı ({config.OUTPUT_DIR}): {e}")
     # Model arka planda yuklenir; sunucu hemen HTTP isteklerine acilir.
     # /health "loading" doner, model hazir olunca "ready" gecer.
     loop = asyncio.get_event_loop()

@@ -74,3 +74,20 @@ def test_lifespan_cikti_klasorunu_olusturur(sm, monkeypatch):
             assert os.path.isdir(sm.config.OUTPUT_DIR)
     monkeypatch.setattr(sm.torch.cuda, "empty_cache", lambda: None)
     asyncio.run(_calis())
+
+
+def test_lifespan_klasor_olusturulamazsa_sunucu_acilir(sm, monkeypatch, tmp_path):
+    """OUTPUT_DIR oluşturulamazsa (izin yok / volume yok) lifespan çökmez, uyarı basar."""
+    engel = tmp_path / "dosya"
+    engel.write_text("x")
+    monkeypatch.setattr(sm.config, "OUTPUT_DIR", str(engel / "outputs"))  # dosyanın altına klasör açılamaz
+    monkeypatch.setattr(sm.model_loader, "load_model_tracked", lambda: None)
+    async def _bos():
+        return None
+    monkeypatch.setattr(sm.jobs_module, "cleanup_jobs_loop", _bos)
+    monkeypatch.setattr(sm.torch.cuda, "empty_cache", lambda: None)
+
+    async def _calis():
+        async with sm.lifespan(sm.app):
+            pass
+    asyncio.run(_calis())
