@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 12 Aralık 2026, 23:28
+- **Son Güncelleme (TR):** 13 Aralık 2026, 00:07
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -23,11 +23,11 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#235` (MERGED ~00:07) — fix: ses/unknown field 422 + Türkçe ipucu (extra="forbid")
 - `#234` (MERGED ~23:38) — fix(qc): best-of-N fallback + /shorts mod alanı
 - `#233` (MERGED ~23:28) — feat: disk uyarısı + P2/P3 temizleme
 - `#232` (MERGED ~23:28) — feat: Turbo/Sinema mod seçici
 - `#231` (MERGED ~22:49) — fix(qc): ana akışta best-of-N + deneme sınırı MAX_RETRY
-- `#230` (MERGED ~22:45) — feat: GPU encode h264_nvenc
 - `#229` (MERGED ~22:44) — feat: kalıcı output yolu /workspace/outputs, download fix
 - `#228` (MERGED ~21:54) — feat: QC best-of-N fallback, MAX_RETRY sabiti, per-scene CLIP fix
 - `#227` (MERGED ~21:25) — fix(torch-cache): hizlandir.py yolu düzelt, sınırları artır
