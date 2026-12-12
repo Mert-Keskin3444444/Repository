@@ -23,6 +23,8 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#248` (MERGED ~02:40) — fix: bekçi async hotfix
+- `#246` (MERGED ~02:40) — feat: 4K renk zinciri GPU (FAZ C)
 - `#245` (MERGED ~02:32) — feat: WAN_FLOW_SHIFT env var (FAZ C)
 - `#243` (MERGED ~02:24) — fix(qc): QC kalibrasyon CLIP 0.20→0.15, Turbo MAX_RETRY=1
 - `#242` (MERGED ~00:40) — feat: reklam şablonu + I2V ürün kilidi, Bug 7
