@@ -90,6 +90,10 @@ async def lifespan(app: FastAPI):
         os.makedirs(config.OUTPUT_DIR, exist_ok=True)
     except OSError as e:
         print(f"[sunucu] UYARI: çıktı klasörü oluşturulamadı ({config.OUTPUT_DIR}): {e}")
+    _disk = _disk_durumu()
+    if _disk and _disk["uyari"]:
+        print(f"[sunucu] UYARI: çıktı diski %{_disk['dolu_yuzde']} dolu ({_disk['bos_gb']} GB boş, "
+              f"eşik %{_disk['esik_yuzde']}). Çıktılar otomatik silinmez; yer açmak elle yapılmalı.")
     # Model arka planda yuklenir; sunucu hemen HTTP isteklerine acilir.
     # /health "loading" doner, model hazir olunca "ready" gecer.
     loop = asyncio.get_event_loop()
@@ -1190,7 +1194,7 @@ async def generate(req: GenerateRequest):
                 if veto:
                     resp_headers["X-QC-Veto"] = ",".join(veto)
 
-        # Teslim edilen video SİLİNMEZ: çıktılar kalıcı OUTPUT_DIR'da (/workspace/outputs) saklanır.
+        # Teslim edilen video SİLİNMEZ: çıktılar kalıcı config.OUTPUT_DIR'da saklanır (env ile değişebilir).
         yanit = FileResponse(
             path,
             media_type="video/mp4",
@@ -1656,6 +1660,37 @@ async def list_loras():
     return {"loras": files, "dir": config.LORA_DIR}
 
 
+def _disk_esigi() -> float:
+    try:
+        return float(os.environ.get("DISK_UYARI_YUZDE", "85"))
+    except ValueError:
+        return 85.0
+
+
+def _disk_durumu(yol: Optional[str] = None) -> Optional[dict]:
+    """Çıktı diskinin doluluğu (bilgi amaçlı, hiçbir dosya silinmez). Ölçülemezse None.
+
+    Teslim edilen videolar artık silinmediği için volume dolabilir; eşik (DISK_UYARI_YUZDE, varsayılan 85)
+    aşılınca açılışta loga ve /health'e uyarı düşer. Yol yoksa en yakın var olan üst dizin ölçülür.
+    """
+    yol = yol or config.OUTPUT_DIR
+    olcu = yol
+    while olcu and not os.path.isdir(olcu):
+        ust = os.path.dirname(olcu)
+        if ust == olcu:
+            break
+        olcu = ust
+    try:
+        import shutil as _shutil
+        u = _shutil.disk_usage(olcu or "/")
+    except OSError:
+        return None
+    esik = _disk_esigi()
+    yuzde = round(100.0 * u.used / u.total, 1) if u.total else 0.0
+    return {"yol": yol, "toplam_gb": round(u.total / 1e9, 1), "bos_gb": round(u.free / 1e9, 1),
+            "dolu_yuzde": yuzde, "esik_yuzde": esik, "uyari": yuzde >= esik}
+
+
 @app.get("/health")
 async def health():
     if state._PIPE_RELOAD_FAILED:
@@ -1678,6 +1713,7 @@ async def health():
         "jobs":        jobs_module.jobs_count(),
         "qc_enabled":  _QC_OK,
         "load_error":  state._LOAD_ERROR or None,
+        "disk":        _disk_durumu(),
     }
 
 
