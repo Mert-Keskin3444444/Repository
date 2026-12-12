@@ -134,6 +134,30 @@ def test_kontrol_hatasi_donguyu_dusurmez(monkeypatch):
     assert any("kontrol hatası" in m for m in loglar)
 
 
+def test_durdurma_event_loopu_bloklamaz(monkeypatch):
+    """runpodctl (subprocess, 60 sn'ye kadar) çalışırken diğer istekler beklemesin (KK P1)."""
+    import time
+    monkeypatch.setenv("BOSTA_DURDUR", "1")
+    monkeypatch.setenv("BOSTA_UYARI_DK", "1")
+    saat = _Saat()
+    durdurmalar = []
+    b = bb.Bekci(_state(), saat=saat, log=lambda m: None,
+                 durdur=lambda log: time.sleep(0.5) or durdurmalar.append(1) or True)
+    saat.t += 61
+    tikler = []
+
+    async def _k():
+        t = asyncio.create_task(b.dongu(aralik=0.01))
+        for _ in range(20):                    # durdurma sürerken loop dönmeye devam etmeli
+            await asyncio.sleep(0.01)
+            tikler.append(time.monotonic())
+        await asyncio.sleep(0.6)
+        t.cancel()
+    asyncio.run(_k())
+    assert durdurmalar == [1] and b.durduruldu
+    assert tikler[-1] - tikler[0] < 0.45, tikler[-1] - tikler[0]   # bloklasaydı >= 0.5 sn
+
+
 def test_sunucu_baglantisi():
     sm = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     assert "_BEKCI = bosta_bekci.Bekci(state)" in sm and '"bosta_sn":' in sm
