@@ -27,6 +27,15 @@ MODELS = {"4.26": os.path.join(RIFE_REPO, "train_log"),
 VARSAYILAN_MODEL = "4.26"
 
 
+def _video_kodlayici(crf, preset):
+    """kodlayici.video_kodlayici (NVENC varsa GPU); modül bulunamazsa eski libx264 argümanları."""
+    try:
+        from kodlayici import video_kodlayici
+    except ImportError:
+        return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
+    return video_kodlayici(crf, preset)
+
+
 def model_yukle(ad_veya_yol, dev):
     d = MODELS.get(ad_veya_yol, ad_veya_yol)
     if not os.path.exists(os.path.join(d, "flownet.pkl")) and ad_veya_yol == VARSAYILAN_MODEL:
@@ -106,7 +115,7 @@ def main():
     # Ses videodan uzun olduğunda AAC kodlayıcı gecikmesi -shortest'ı atlatabilir; açıkça süre sınırla.
     _ff_args = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
                 "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
-                "-map", "0:v", "-map", "1:a?", *(["-vf", a.vf] if a.vf else []), "-c:v", "libx264", "-preset", a.preset, "-crf", str(a.crf),
+                "-map", "0:v", "-map", "1:a?", *(["-vf", a.vf] if a.vf else []), *_video_kodlayici(a.crf, a.preset),
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n > 0:
         _ff_args += ["-t", f"{n / float(src):.6f}"]
