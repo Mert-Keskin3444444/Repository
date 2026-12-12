@@ -421,7 +421,7 @@ async def _uret_birlestir_vision(
             job["vision_qc"] = workers.vision_ozet(vision, deneme)
         skor = ((vision.get("checks") or {}).get("alignment") or {}).get("score")
         denemeler.append((cikis, vision, skor))
-        if not workers.vision_reroll(vision, deneme):
+        if not workers.vision_reroll(vision, deneme, turbo=not bool(getattr(req, "sinema", False))):
             if not vision.get("pass", True):
                 # Net teslim kuralı (hiçbir deneme geçmedi; iş asla düşürülmez, her durum işaretlenir):
                 #  - en iyi skor >= LOW_QUALITY_MIN_SCORE: en iyi deneme, status=low_quality_warning
@@ -764,10 +764,14 @@ class GenerateRequest(BaseModel):
     zincir:        Optional[bool] = None
     # Sunucu iç durumu (istemci gönderemez): konuşma metni de efekt de yokken otomatik ortam sesi eklendi mi
     _oto_ortam:    bool           = PrivateAttr(default=False)
+    # İstemcinin gerçekten gönderdiği alanlar: doğrulamada req.x = ... atamaları model_fields_set'e
+    # eklendiği için (ayrıştırıcının sfx_events'i vb.) doğrulama başında dondurulur.
+    _istemci_alanlari: frozenset  = PrivateAttr(default=frozenset())
 
 
 def _validate_generate_request(req: GenerateRequest):
     """Ortak girdi dogrulamasi; hata varsa HTTPException firlatir."""
+    req._istemci_alanlari = frozenset(req.model_fields_set)
     # Yalnız frames verilip duration verilmediyse eski kare modu korunur (duration=0 -> tek klip, frames kare)
     if "frames" in req.model_fields_set and "duration" not in req.model_fields_set:
         req.duration = 0.0
@@ -910,23 +914,45 @@ OTO_ORTAM_UYARISI = ("konuşma metni yok (speech/topic ya da prompt içinde tır
                      "TTS atlandı, videoya yalnız otomatik ortam sesi eklendi")
 
 
-def _oto_ortam_sesi(req) -> bool:
-    """Ne konuşma metni ne ses efekti varsa videoya prompttan otomatik ortam sesi ekle (sessiz video gitmesin).
+def _mekan(metin):
+    """Ortam yatağı için mekân izi ('ic'/'dis'/None): kapalı mekânda dış ortam sesi (kuş, rüzgâr) yasaklanır."""
+    try:
+        from mert_engine.prompt.parser import mekan_bul
+        return mekan_bul(metin)
+    except Exception:
+        return None
 
+
+def _oto_ortam_sesi(req) -> bool:
+    """Videonun tamamına prompttan otomatik ortam yatağı ekle: hiçbir an sessiz kalmasın (FAZ C, 12 Ara).
+
+    - Ne konuşma ne efekt varsa: yalnız ortam sesi + açık uyarı (req._oto_ortam).
+    - Konuşma varsa da eklenir: TTS bittikten sonra (ör. 3.7 sn konuşma, 10 sn video) kalan kısım sessiz
+      kalıyordu. Yatak tüm süreye döşenir; sfx_miks konuşma sırasında DUCK_DB (-18 dB) kısar, konuşma bitince
+      eski seviyesine döner, son 0.5 sn'de söner.
+    - Ayrıştırıcının bulduğu efektlerde ortam ("ortam" modlu) olay yoksa (yalnız tek seferlik "an") yatak eklenir.
     sfx_events'i açıkça gönderen istemciye dokunulmaz ([] = bilinçli sessiz). OTO_ORTAM_SESI=0 kapatır.
     Ortam sesi mevcut SFX yoluyla (MMAudio, yoksa AudioLDM2) görsel prompttan üretilir.
     """
     if os.environ.get("OTO_ORTAM_SESI", "1").strip().lower() in ("0", "false", "hayir", "hayır", "off"):
         return False
-    if (req.speech or "").strip() or req.sfx_events or "sfx_events" in req.model_fields_set:
+    if "sfx_events" in (req._istemci_alanlari or req.model_fields_set):
+        return False
+    olaylar = list(req.sfx_events or [])
+    if any(o.get("mod", "ortam") == "ortam" for o in olaylar) or len(olaylar) >= 12:
         return False
     metin = " ".join((req.prompt or "").split())[:80]
     if not metin:
         return False
-    req.sfx_events = [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None, "kesim": False,
-                       "mekan": None, "yasak": []}]
-    req._oto_ortam = True
-    print(f"[server] UYARI: {OTO_ORTAM_UYARISI} (ortam: '{metin[:60]}')")
+    req.sfx_events = olaylar + [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None, "kesim": False,
+                                 "mekan": _mekan(metin), "yasak": []}]
+    konusma = bool((req.speech or "").strip())
+    if not konusma and not olaylar:
+        req._oto_ortam = True
+        print(f"[server] UYARI: {OTO_ORTAM_UYARISI} (ortam: '{metin[:60]}')")
+    else:
+        print(f"[server] tam süre ortam yatağı eklendi ({'konuşma altında kısılır' if konusma else 'efektlerin altında'}): "
+              f"'{metin[:60]}'")
     return True
 
 

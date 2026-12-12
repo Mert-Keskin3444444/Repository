@@ -27,8 +27,9 @@ Motor katmanı modülerdir (MOTORLAR kaydı, her motorun lisansıyla):
   da sonuç vermezse sıradaki kullanılır ve kırmızı uyarı işe yazılır.
 
 Seviyeler (dinamik miks / ducking): arka plan konuşma yokken anlatıcının ~6 dB (hafifse ~12 dB)
-altında; anlatıcı konuşurken 10 dB daha kısılır (30 ms atak, 150 ms tutma, 400 ms bırakma), konuşma
-bitince eski seviyesine döner. Tek seferlik olaylar ("an") kısılmaz. Son karışım doğrusal kazançla
+altında; anlatıcı konuşurken 18 dB daha kısılır (30 ms atak, 150 ms tutma, 400 ms bırakma), konuşma
+bitince eski seviyesine döner. Ortam yatağı videonun tamamına döşenir: 50 ms'de girer (baştaki tık
+olmasın, sessiz giriş olmasın), son 0.5 sn'de söner. Tek seferlik olaylar ("an") kısılmaz. Son karışım doğrusal kazançla
 -16 LUFS'a (tepe <= -1.5 dBTP) getirilir (QC: -23..-9 LUFS). Çıktı 48 kHz AAC 192k; görüntü yeniden
 kodlanmaz.
 """
@@ -89,7 +90,9 @@ def motor_sirasi():
     return sira
 
 # Ducking: arka plan konuşma altında bu kadar kısılır; konuşmasız taban seviyeleri (anlatıcı RMS'ine göre)
-DUCK_DB = -10.0
+DUCK_DB = -18.0   # FAZ C (12 Ara): -10 dB'de ortam konuşmanın altında hâlâ belirgindi
+YATAK_GIRIS_SN = 0.05   # ortam yatağının girişi: tık olmasın, ama ilk yarım saniye sessiz kalmasın
+YATAK_SOLMA_SN = 0.5    # ortam yatağı videonun son 0.5 sn'sinde söner
 TABAN_DB = {False: -6.0, True: -12.0}   # hafif değil / hafif
 
 # Kanonik ad -> AudioLDM2 tarifi (mert_engine.audio.sfx.SFX_CATALOG varsa o kullanılır)
@@ -774,6 +777,18 @@ def yayin_seviyesi(mix, olc=ses_olc):
     return mix, []
 
 
+def yatak_rampalari(x):
+    """Ortam yatağı: YATAK_GIRIS_SN'de girer, son YATAK_SOLMA_SN'de söner (kısa videoda çeyreğini aşmaz)."""
+    x = np.array(x, dtype=np.float32, copy=True)
+    n = len(x)
+    giris, solma = min(n // 4, int(YATAK_GIRIS_SN * SR)), min(n // 4, int(YATAK_SOLMA_SN * SR))
+    if giris:
+        x[:giris] *= np.linspace(0, 1, giris, dtype=np.float32)
+    if solma:
+        x[-solma:] *= np.linspace(1, 0, solma, dtype=np.float32)
+    return x
+
+
 def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     sure = ffprobe_sure(video)
     if sure <= 0:
@@ -799,10 +814,7 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
         hafif = all(o.get("hafif") for o in olaylar if o.get("mod", "ortam") == "ortam") and \
             any(o.get("mod", "ortam") == "ortam" for o in olaylar)
         # tepe/RMS oranını koru: gök gürültüsü vuruşu ortamdan baskın kalsın, RMS hedefe çekilir
-        yatak = v2a * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(v2a) or 1.0))
-        rampa = min(n // 4, int(0.05 * SR))
-        yatak[:rampa] *= np.linspace(0, 1, rampa, dtype=np.float32)
-        yatak[-rampa:] *= np.linspace(1, 0, rampa, dtype=np.float32)
+        yatak = yatak_rampalari(v2a * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(v2a) or 1.0)))
         mekan = "iç mekân" if ic_mekan(olaylar) else "mekân açık/belirsiz"
         print(f"[sfx] MMAudio (videodan ses, {sure:.2f} sn, {mekan}): {mmaudio_tarifi(olaylar)}")
         olaylar_audioldm = []
@@ -847,11 +859,7 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
             print(f"[sfx] {sfx} (an) {an:.2f} sn ({kaynak}): {metin}")
         else:
             x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k, _BANT.get(sfx)), n)
-            x = x * (arka_plan_hedefi(ses, konusma_var, hafif) / rms(x))
-            rampa = min(n // 4, SR // 2)
-            x[:rampa] *= np.linspace(0, 1, rampa, dtype=np.float32)
-            x[-rampa:] *= np.linspace(1, 0, rampa, dtype=np.float32)
-            yatak += x
+            yatak += yatak_rampalari(x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0)))
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
     mix, af = yayin_seviyesi(mix)

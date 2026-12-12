@@ -32,13 +32,48 @@ def test_metin_ve_efekt_yoksa_ortam_sesi_eklenir(sm):
     r = _req(sm)
     assert r._oto_ortam is True
     assert r.sfx_events == [{"sfx": "karlı ormanda koşan bir tilki, rüzgar", "mod": "ortam", "hafif": False,
-                             "pencere": None, "kesim": False, "mekan": None, "yasak": []}]
+                             "pencere": None, "kesim": False, "mekan": sm._mekan(r.prompt), "yasak": []}]
     assert sm._ses_bekleniyor(r)  # QC artık ses kanalı bekler: sessiz çıktı yakalanır
 
 
-def test_konusma_varsa_eklenmez(sm):
+def test_konusma_varsa_da_tam_sure_yatak_eklenir_uyarisiz(sm):
+    """FAZ C: TTS 3.7 sn'de bitip 10 sn videonun kalanı sessiz kalıyordu: konuşmada da ortam yatağı eklenir."""
     r = _req(sm, speech="Merhaba")
-    assert r._oto_ortam is False and not r.sfx_events
+    assert r._oto_ortam is False                         # 'konuşma yok' uyarısı verilmez
+    assert len(r.sfx_events) == 1 and r.sfx_events[0]["mod"] == "ortam"
+    assert r.sfx_events[0]["sfx"] == "karlı ormanda koşan bir tilki, rüzgar"
+
+
+def test_yalniz_an_efekti_varsa_yatak_eklenir(sm, monkeypatch):
+    # ayrıştırıcının bulduğu tek seferlik efekt (istemci göndermedi): aralar sessiz kalmasın
+    def sahte_dogrula(req):
+        req.sfx_events = [{"sfx": "thunder", "mod": "an", "hafif": False, "pencere": None, "kesim": False,
+                           "mekan": None, "yasak": []}]
+    monkeypatch.setattr(sm, "_sahne_ve_sfx_dogrula", sahte_dogrula)
+    r = _req(sm)
+    assert [e["mod"] for e in r.sfx_events] == ["an", "ortam"] and r._oto_ortam is False
+
+
+def test_ortam_efekti_zaten_varsa_ikinci_yatak_eklenmez(sm, monkeypatch):
+    def sahte_dogrula(req):
+        req.sfx_events = [{"sfx": "rain", "mod": "ortam", "hafif": False, "pencere": None, "kesim": False,
+                           "mekan": None, "yasak": []}]
+    monkeypatch.setattr(sm, "_sahne_ve_sfx_dogrula", sahte_dogrula)
+    r = _req(sm, speech="Merhaba")
+    assert [e["sfx"] for e in r.sfx_events] == ["rain"]
+
+
+def test_ic_mekan_yatagi_mekan_izi_tasir(sm):
+    r = sm.GenerateRequest(prompt="stüdyoda dans eden kadın", duration=5, speech="Merhaba")
+    sm._validate_generate_request(r)
+    assert r.sfx_events[-1]["mekan"] in ("ic", None)    # ayrıştırıcı varsa 'ic' (dış ortam sesi yasaklanır)
+
+
+def test_mekan_izi(sm):
+    if sm._mekan("ormanda") is None:
+        pytest.skip("mert_engine ayrıştırıcısı yok")
+    assert sm._mekan("stüdyoda dans eden kadın") == "ic"
+    assert sm._mekan("karlı ormanda koşan bir tilki") == "dis"
 
 
 def test_istemci_efekt_verdiyse_dokunulmaz(sm):
