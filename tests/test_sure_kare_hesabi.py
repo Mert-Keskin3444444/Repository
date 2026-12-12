@@ -1,7 +1,7 @@
 """Süre -> kare hesabı (pod testi 12 Ara "1 saniye" bulgusu). GPU'suz.
 
 Pod testindeki ~1 sn video kodda bir latent hesap hatasından değil istekten çıktı: gövdede num_frames=81
-vardı (böyle bir alan yok, artık 422) ve duration yoktu -> duration=0 -> tek klip frames=17 (~1 sn).
+vardı (böyle bir alan yok, artık 422) ve duration yoktu -> duration=0 -> tek klip frames=17 (~1 sn); varsayılan artık 5 sn.
 duration=10 verilince 2 klip x 81 kare üretilir ve birleştirme 10 sn'ye (60 fps'te 600 kare) kesilir.
 """
 import asyncio
@@ -56,9 +56,19 @@ def test_duration_klip_ve_kare_sayisi(sm, monkeypatch, sure):
     assert g["actual_dur"] == sure               # birleştirme bu süreye kesilir
 
 
-def test_duration_yoksa_tek_kisa_klip(sm, monkeypatch):
-    """duration verilmezse (0) eski davranış: frames=17 tek klip (~1 sn). Pod testindeki çıktı buydu."""
+def test_duration_verilmezse_varsayilan_5_sn(sm, monkeypatch):
+    """duration unutulursa artık 5 sn (eskiden 0 -> tek 17 karelik klip, ~1 sn; pod testindeki çıktı)."""
     g = _yakala(sm, monkeypatch, {"prompt": "karlı orman", "sfx_events": []})
+    assert (g["n_clips"], g["clip_frames"], g["actual_dur"]) == (1, 81, 5.0)
+
+
+def test_yalniz_frames_verilirse_kare_modu_korunur(sm, monkeypatch):
+    g = _yakala(sm, monkeypatch, {"prompt": "karlı orman", "frames": 33, "sfx_events": []})
+    assert (g["n_clips"], g["clip_frames"], g["actual_dur"]) == (1, 33, 0.0)
+
+
+def test_duration_sifir_acikca_kare_modu(sm, monkeypatch):
+    g = _yakala(sm, monkeypatch, {"prompt": "karlı orman", "duration": 0, "sfx_events": []})
     assert (g["n_clips"], g["clip_frames"]) == (1, 17)
 
 
