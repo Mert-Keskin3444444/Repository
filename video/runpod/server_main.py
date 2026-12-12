@@ -11,6 +11,7 @@ Tüm iş mantığı ayrı modüllere bölünmüştür:
 """
 import asyncio
 import gc
+import json
 import math
 import os
 import re
@@ -69,6 +70,14 @@ try:
 except Exception as _ppe:
     print(f"[server] mert_engine.prompt.parser yuklenemedi: {_ppe}  (tek-prompt ayristirma devre disi)")
     _PROMPT_PARSER_OK = False
+
+try:
+    import reklam as _reklam
+    _REKLAM_OK = True
+except Exception as _rke:
+    print(f"[server] reklam sablonu yuklenemedi: {_rke}  (/jobs/reklam devre disi)")
+    _reklam = None
+    _REKLAM_OK = False
 
 try:
     from qc_kapisi import run_qc as _run_qc
@@ -1114,6 +1123,66 @@ async def jobs_generate(req: GenerateRequest):
     task.add_done_callback(state._background_tasks.discard)
 
     return JSONResponse({"job_id": jid})
+
+
+class ReklamRequest(BaseModel):
+    """Reklam şablonu (reklam.py): Hook -> ürün yakın çekim -> kullanım -> logo/slogan."""
+    model_config = ConfigDict(extra="forbid")
+
+    urun:     str                     # ürün tarifi (TR ya da EN), ör. "mat siyah çelik termos"
+    kullanim: Optional[str]  = None   # kullanım bağlamı, ör. "dağ yürüyüşünde"
+    slogan:   Optional[str]  = None   # videoya çizilmez (Wan yazı çizemez), yanıtta taşınır
+    marka:    Optional[str]  = None
+    # USE_I2V=1: ürün fotoğrafı. Verilirse her klip bu kareden başlar (zincir kapalı: ürün kilidi).
+    reference_image_b64: Optional[str] = None
+    resolution: Optional[str] = None  # None: sinema varsayılanı (4k)
+    dikey:    Optional[bool] = None
+    mod:      Optional[str]  = None   # None: sinema (20 adım); "turbo" hızlı önizleme
+    zincir:   Optional[bool] = None   # None: ürün fotoğrafı varsa kapalı
+    speech:   Optional[str]  = None
+    voice:    str            = "nötr"
+    motor:    str            = "oto"
+    lang:     str            = "tr"
+    seed:     int            = 42
+
+
+@app.get("/sablonlar")
+async def sablonlar():
+    """Hazır video şablonları ve alanları."""
+    if not _REKLAM_OK:
+        return {}
+    return _reklam.SABLONLAR
+
+
+async def _ingilizceye(metin):
+    """Ürün/kullanım metni Türkçeyse sahne kalıbına girmeden İngilizceye çevrilir (kalıplar İngilizce)."""
+    if not metin or not _GELISTIR_OK:
+        return metin
+    try:
+        return (await asyncio.to_thread(_cevir, metin))[0] or metin
+    except Exception as e:
+        print(f"[reklam] ceviri basarisiz, ham metin: {e}")
+        return metin
+
+
+@app.post("/jobs/reklam")
+async def jobs_reklam(req: ReklamRequest):
+    """4 sahnelik reklam videosu işi başlatır; /jobs/generate ile aynı iş akışı ve /status."""
+    if not _REKLAM_OK:
+        raise HTTPException(503, "Reklam şablonu modülü yüklenemedi")
+    try:
+        slogan = _reklam.slogan_temizle(req.slogan)
+        for alan in ("urun", "kullanim", "marka"):  # çeviriden önce ham girdi sınırları
+            _reklam._temiz(getattr(req, alan), alan, zorunlu=alan == "urun")
+        govde = _reklam.reklam_istegi(await _ingilizceye(req.urun), await _ingilizceye(req.kullanim),
+                                      req.marka, urun_gorseli=bool(req.reference_image_b64))
+    except _reklam.SablonHatasi as e:
+        raise HTTPException(400, str(e)) from None
+    govde.update(req.model_dump(exclude={"urun", "kullanim", "slogan", "marka"}, exclude_none=True))
+    yanit = await jobs_generate(GenerateRequest(**govde))
+    veri = json.loads(yanit.body)
+    veri.update(sablon="reklam", sahneler=[s[2] for s in govde["scenes"]], slogan=slogan or None)
+    return JSONResponse(veri)
 
 
 @app.get("/status/{job_id}")

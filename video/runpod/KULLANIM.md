@@ -94,6 +94,16 @@ curl -X POST http://<POD_IP>:7860/lipsync \
 
 ---
 
+### Reklam şablonu — `POST /jobs/reklam`
+4 sahne (Hook → ürün yakın çekim → kullanım → logo/slogan boş alanı), Sinema modu (20 adım), 20 sn = 4 klip,
+her sahne kendi klibinde. Ürün fotoğrafı verilirse (I2V sunucu) her klip o kareden başlar (ürün kilidi).
+```bash
+curl -X POST $POD/jobs/reklam -H 'Content-Type: application/json' \
+  -d '{"urun":"mat siyah çelik termos","kullanim":"dağ yürüyüşünde","marka":"Acme","slogan":"Hep sıcak"}'
+# {"job_id":"...","sablon":"reklam","sahneler":[...4 metin...],"slogan":"Hep sıcak"}  -> GET /status/{job_id}
+```
+Alanlar: `GET /sablonlar`. Slogan videoya çizilmez (Wan yazı çizemez), yanıtta döner. Hızlı önizleme: `"mod":"turbo"`.
+
 ## Süre Tahminleri (RTX 4090)
 | Süre | 1.3B model | 14B model |
 |---|---|---|
