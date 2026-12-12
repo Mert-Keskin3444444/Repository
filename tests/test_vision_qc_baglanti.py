@@ -28,6 +28,8 @@ def sm(monkeypatch):
 
 
 class _Req:
+    # Re-roll davranışı sinema modunda (her QC hatası re-roll ettirir). Turbo testleri: _TurboReq.
+    sinema = True
     lora_path = None
     lora_scale = 1.0
     reference_image_b64 = None
@@ -58,11 +60,15 @@ def _kur(sm, monkeypatch, tmp_path, sonuclar):
     return cagri
 
 
-def _calistir(sm, tmp_path, job):
+class _TurboReq(_Req):
+    sinema = False
+
+
+def _calistir(sm, tmp_path, job, req=None):
     async def _k():
         sm.state._GPU_LOCK = asyncio.Lock()  # lifespan'da kurulur; testte elle
         return await sm._uret_birlestir_vision(
-            "a red car", "neg", 1280, 720, 81, 1, 4, 1.0, 42, "ts", "u1", job, _Req(),
+            "a red car", "neg", 1280, 720, 81, 1, 4, 1.0, 42, "ts", "u1", job, req or _Req(),
             str(tmp_path / "v.mp4"), 5.0, "test")
     return asyncio.run(_k())
 
@@ -99,6 +105,33 @@ def test_deneme_siniri_asilmaz_ve_teslim_edilir(sm, monkeypatch, tmp_path):
     assert len(c["seed"]) == 2  # varsayılan: ilk üretim + en çok 1 re-roll (MAX_RETRY=2, Mert 12 Ara)
     assert not v["pass"] and job["vision_qc"]["errors"] == ["blurry"]
     assert Path(path).exists()
+
+
+# --- Turbo mod (FAZ C): yalnız kritik hata (kırık/siyah/beyaz ekran) re-roll ettirir, en çok 1 kez ---
+SIYAH = {"pass": False, "reroll": True, "errors": ["black_screen: 100% kare siyah"]}
+
+
+def test_turbo_kritik_olmayan_hata_reroll_ettirmez(sm, monkeypatch, tmp_path):
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    c = _kur(sm, monkeypatch, tmp_path, [KALDI, GECTI])
+    job = {}
+    path, v = _calistir(sm, tmp_path, job, _TurboReq())
+    assert c["seed"] == [42]                     # bulanık: turbo'da tek üretim, uyarıyla teslim
+    assert not v["pass"] and Path(path).exists()
+
+
+def test_turbo_siyah_ekran_bir_kez_yeniden_uretilir(sm, monkeypatch, tmp_path):
+    monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
+    c = _kur(sm, monkeypatch, tmp_path, [SIYAH, GECTI])
+    path, v = _calistir(sm, tmp_path, {}, _TurboReq())
+    assert c["seed"] == [42, 42 + sm.workers.REROLL_SEED_ADIMI] and v["pass"]
+
+
+def test_turbo_en_cok_bir_reroll(sm, monkeypatch, tmp_path):
+    monkeypatch.setenv("MERT_VISION_MAX_DENEME", "5")   # ortam yükseltse de turbo sınırı 1 re-roll
+    c = _kur(sm, monkeypatch, tmp_path, [SIYAH] * 6)
+    path, v = _calistir(sm, tmp_path, {}, _TurboReq())
+    assert len(c["seed"]) == 2 and Path(path).exists()
 
 
 def test_max_deneme_ortamdan(sm, monkeypatch, tmp_path):
@@ -280,7 +313,7 @@ def test_poz_yuklenemezse_bir_daha_denenmez_ve_worker_gecirir(sm, monkeypatch):
     assert gelen["poz"] is sahte_poz
 
 
-# --- best-of-N (MAX_RETRY=2, LOW_QUALITY_MIN_SCORE=0.17) ------------------------------------------
+# --- best-of-N (MAX_RETRY=2, LOW_QUALITY_MIN_SCORE=0.12) ------------------------------------------
 
 def _kaldi(skor):
     return {"pass": False, "reroll": True, "errors": ["alignment"],
@@ -331,13 +364,13 @@ def test_best_of_n_ikinci_deneme_daha_iyiyse_o_teslim(sm, monkeypatch, tmp_path)
 
 
 def test_esik_altindaysa_yine_en_iyi_deneme_qc_failed(sm, monkeypatch, tmp_path):
-    """En iyi skor < 0.17: yine en iyi deneme teslim edilir (sondan iyi), status=qc_failed + uyarı."""
+    """En iyi skor < 0.12: yine en iyi deneme teslim edilir (sondan iyi), status=qc_failed + uyarı."""
     monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
-    c = _kur_dosyali(sm, monkeypatch, tmp_path, [_kaldi(0.16), _kaldi(0.10)])
+    c = _kur_dosyali(sm, monkeypatch, tmp_path, [_kaldi(0.11), _kaldi(0.09)])
     job = {}
     path, v = _calistir(sm, tmp_path, job)
     assert Path(path).read_bytes() == b"deneme1"
-    assert v["status"] == "qc_failed" and v["best_score"] == 0.16 and v["best_deneme"] == 1
+    assert v["status"] == "qc_failed" and v["best_score"] == 0.11 and v["best_deneme"] == 1
     assert job["vision_qc"]["status"] == "qc_failed" and "eşik altında" in job["warning"]
     assert not Path(c["yollar"][1]).exists()
 

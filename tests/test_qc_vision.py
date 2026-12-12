@@ -82,7 +82,7 @@ def test_skorlayici_hatasi_sessizce_gecmez(klipler):
 @ffmpeg_yok
 def test_run_vision_qc_ve_reroll(klipler):
     iyi = q.run_vision_qc(klipler["duz"])
-    assert iyi["pass"] and not iyi["reroll"] and set(iyi["checks"]) == {"flicker", "sharpness", "alignment", "audio_content",
+    assert iyi["pass"] and not iyi["reroll"] and set(iyi["checks"]) == {"collapse", "flicker", "sharpness", "alignment", "audio_content",
                                                                        "head_crop", "anatomy"}
     kotu = q.run_vision_qc(klipler["titrek"])
     assert not kotu["pass"] and kotu["reroll"]
