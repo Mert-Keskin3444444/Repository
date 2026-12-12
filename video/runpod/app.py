@@ -189,9 +189,11 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
     import numpy as np
     h, w = kareler[0].shape[:2]
     gecici = os.path.splitext(yol)[0] + ".yarim.mp4"
+    # meta varsa remux geçişinde faststart eklenecek; yoksa doğrudan encode'a ekle
+    encode_flags = [] if meta else ["-movflags", "+faststart"]
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium",
-                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", gecici],
+                           "-crf", "16", "-pix_fmt", "yuv420p"] + encode_flags + [gecici],
                           stdin=subprocess.PIPE)
     try:
         for f in kareler:
@@ -204,11 +206,11 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
             os.remove(gecici)
         raise RuntimeError(f"ffmpeg kare yazma hatası (kod {rc})")
     if meta:
-        meta_args = [item for k, v in meta.items() for item in ["-metadata", f"{k}={str(v)[:1024]}"]]
+        meta_args = [item for k, v in meta.items() for item in ["-metadata:g", f"{k}={str(v)[:1024]}"]]
         gecici2 = os.path.splitext(yol)[0] + ".meta.mp4"
         r = subprocess.run(
             ["ffmpeg", "-y", "-loglevel", "error", "-i", gecici, "-c", "copy",
-             "-movflags", "+faststart"] + meta_args + [gecici2],
+             "-map_metadata", "-1", "-movflags", "+faststart"] + meta_args + [gecici2],
             capture_output=True,
         )
         if r.returncode == 0 and os.path.exists(gecici2):

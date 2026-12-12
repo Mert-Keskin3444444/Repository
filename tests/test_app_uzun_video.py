@@ -63,8 +63,11 @@ def test_6_saniye_bosa_uretim_yok(app):
 
 
 def _probe(yol):
-    r = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries",
-                        "stream=width,height,r_frame_rate,nb_read_frames:format=duration,tags", "-of", "json", str(yol)],
+    r = subprocess.run(["ffprobe", "-v", "error", "-count_frames",
+                        "-show_entries", "stream=width,height,r_frame_rate,nb_read_frames",
+                        "-show_entries", "format=duration",
+                        "-show_entries", "format_tags",
+                        "-of", "json", str(yol)],
                        capture_output=True, text=True, check=True)
     return json.loads(r.stdout)
 
