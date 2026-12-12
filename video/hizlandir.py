@@ -21,7 +21,7 @@ Ayarlar ve TAHMİNİ etkileri (A40'ta ölçülmedi; kesin sayı kıyaslamadan ge
 
 Önbellek tipi hızlandırmalar (TeaCache / MagCache / FirstBlockCache) 4 adımlı damıtılmış (turbo) modda
 bilerek YOK: atlanacak adım kalmıyor, tek adım atlamak bile %25 hesabı ve görünür kaliteyi götürür.
-Turbo mod 6 adımda da (ONBELLEK_MIN_ADIM altında) önbellek açılmaz. Çok adımlı modlarda:
+Turbo mod 4 adımda (ONBELLEK_MIN_ADIM altında) önbellek açılmaz. Çok adımlı modlarda:
   sinema (20 adım + CFG 5)  First Block Cache varsayılan AÇIK, dengeli eşik SINEMA_ONBELLEK_ESIGI (0.05):
                    yalnız ardışık adımlarda ilk blok çıktısı %5'ten az değişirse kalan bloklar atlanır.
   LoRA'sız 50 adım  varsayılan KAPALI.

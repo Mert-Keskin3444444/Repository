@@ -316,7 +316,7 @@ def _zincir_istek(req) -> bool:
 # Üretim modları (istemci steps/guidance verirse onunki geçer):
 #   turbo  : fuse edilmiş LightX2V LoRA + TURBO_ADIM adım, CFG 1 (+ SageAttention). Varsayılan.
 #   sinema : turbo LoRA iptal, SINEMA_ADIM adım, CFG 5, First Block Cache (hizlandir.SINEMA_ONBELLEK_ESIGI).
-TURBO_ADIM = 6
+TURBO_ADIM = 4  # Mert kararı: 4 adım + CFG 1 sabit, artırılmaz
 SINEMA_ADIM, SINEMA_CFG = 20, 5.0
 URETIM_MODLARI = ("turbo", "sinema")
 

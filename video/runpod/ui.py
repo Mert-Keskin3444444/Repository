@@ -367,10 +367,10 @@ video{width:100%;display:block}
     <div class="field">
       <label class="lbl">Üretim modu</label>
       <div class="dur-pills" id="mod-row">
-        <label class="dur-pill active" data-val="turbo" data-desc="6 adım, hızlı (LightX2V + SageAttention)"><input type="radio" name="mod" value="turbo" checked><span class="dur-num" style="font-size:.8rem">Turbo</span></label>
+        <label class="dur-pill active" data-val="turbo" data-desc="4 adım, hızlı (LightX2V + SageAttention)"><input type="radio" name="mod" value="turbo" checked><span class="dur-num" style="font-size:.8rem">Turbo</span></label>
         <label class="dur-pill" data-val="sinema" data-desc="20 adım, en yüksek kalite, çok daha yavaş (insan/hareket sahneleri)"><input type="radio" name="mod" value="sinema"><span class="dur-num" style="font-size:.8rem">Sinema</span></label>
       </div>
-      <div class="res-desc" id="mod-aciklama" style="margin-top:6px">6 adım, hızlı (LightX2V + SageAttention)</div>
+      <div class="res-desc" id="mod-aciklama" style="margin-top:6px">4 adım, hızlı (LightX2V + SageAttention)</div>
     </div>
   </div>
 

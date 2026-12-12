@@ -30,8 +30,8 @@ def _dogrula(sm, **kw):
     return r
 
 
-def test_varsayilan_turbo_6_adim_cfg1(sm):
-    assert 6 <= sm.TURBO_ADIM <= 8
+def test_varsayilan_turbo_4_adim_cfg1(sm):
+    assert sm.TURBO_ADIM == 4  # Mert kararı: turbo 4 adım + CFG 1, yavaşlatılmaz
     r = _dogrula(sm)
     assert (r.mod, r.sinema, r.steps, r.guidance) == ("turbo", False, sm.TURBO_ADIM, 1.0)
 
@@ -96,10 +96,10 @@ class _Pipe:
         self.transformer = _T()
 
 
-def test_turbo_6_adimda_onbellek_acilmaz_sinemada_acilir(hz):
+def test_turbo_4_adimda_onbellek_acilmaz_sinemada_acilir(hz):
     pytest.importorskip("diffusers.hooks")
     p = _Pipe()
-    assert hz.adim_onbellegi_ac(p, 6, esik=hz.SINEMA_ONBELLEK_ESIGI) == []
+    assert hz.adim_onbellegi_ac(p, 4, esik=hz.SINEMA_ONBELLEK_ESIGI) == []
     assert hz.adim_onbellegi_ac(p, 20, esik=hz.SINEMA_ONBELLEK_ESIGI) == [p.transformer]
     assert p.transformer.acildi[0].threshold == hz.SINEMA_ONBELLEK_ESIGI
 
