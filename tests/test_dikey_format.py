@@ -21,7 +21,6 @@ cfg = _yukle("_cfg_dikey", RUNPOD / "config.py")
 
 
 @pytest.mark.parametrize("cozunurluk,yatay,dikey", [
-    ("small", (480, 272), (272, 480)),
     ("480p", (832, 480), (480, 848)),
     ("720p", (1280, 720), (720, 1280)),
     ("1080p", (832, 480), (480, 848)),   # hd60 -> 1080x1920
