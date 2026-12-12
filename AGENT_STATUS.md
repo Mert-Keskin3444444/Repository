@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 12 Aralık 2026, 21:54
+- **Son Güncelleme (TR):** 12 Aralık 2026, 22:05
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -31,9 +31,14 @@
 
 ## RunPod & Test Çıktı Durumu
 
-- **Pod:** `bkimc7u0cpyfka` — `EXITED`
-- **Son Test Videosu / Faz:** Bilgi güncellenmedi — koordinatörden talep edilebilir
+- **Pod:** `nsfw56lzsbf8pd` (reymantis-a40, A40, $0.59/hr) — `RUNNING` → **DURDURULSUN** (iş bitti)
+- **Son Test Videosu:** `wan_20261212_171245_48189394_4k60_sesli.mp4`
+  - Çözünürlük: 3840×2160 (4K), FPS: 60, Süre: 10.034s, Boyut: 87.7 MB
+  - Codec: H.264 video + AAC ses
+  - Vision QC: 4 deneme (0.185 → 0.199 → 0.191 → 0.171) — eşik geçilemedi, VISION_MAX_DENEME=4 → pipeline otomatik devam etti
+  - Lipsync: yüz tespit edilemedi, AAC gömme fallback uygulandı
+  - İndirme: `https://nsfw56lzsbf8pd-7860.proxy.runpod.net/video/wan_20261212_171245_48189394_4k60_sesli.mp4`
 
 ## En Son Koordinatör Özeti
 
-12 Aralık 2026 yoğun geliştirme fazı: bugün toplam 12+ PR merge edildi. #228 (QC best-of-N + per-scene CLIP fix) az önce merge edildi. Tek bloker #217 (server_main tuple unpack) CI kırmızı + DRAFT. Pod EXITED, iş yükü geldiğinde yeniden başlatılabilir.
+12 Aralık 2026 yoğun geliştirme fazı: 4K 60fps zincirli test videosu tamamlandı (Y1 tarafından). ffprobe doğrulandı: 3840×2160, 60fps, AAC ses, 87.7MB. Vision QC 4 denemede geçemedi ama pipeline devam etti. Pod nsfw56lzsbf8pd hemen durdurulmalı (GM → Koordinatör). PR görevleri hazır: MAX_RETRY=2 sabit, Best-of-N fallback, per-scene CLIP, startup inductor temizliği.
