@@ -609,7 +609,7 @@ async def index():
 
 
 @app.get("/estimate")
-async def estimate(duration: float = 5.0, resolution: str = "small"):
+async def estimate(duration: float = 5.0, resolution: str = "480p"):
     secs_per_clip = config.MAX_FRAMES / config.SRC_FPS
     n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
     is_1b3  = state.ACTIVE_MODEL and "1.3B" in state.ACTIVE_MODEL
@@ -632,7 +632,7 @@ async def estimate(duration: float = 5.0, resolution: str = "small"):
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    resolution: str            = "small"
+    resolution: str            = "480p"
     frames:     int            = 17
     duration:   float          = 0.0
     steps:      int            = 4

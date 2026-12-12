@@ -63,11 +63,10 @@ DEFAULT_THRESHOLDS = {
 
 # Bilinen cozunurluk hedefleri
 _RES_MAP = {
-    "small":  (480,  272),
     "480p":   (832,  480),
     "720p":  (1280,  720),
     "1080p": (1920, 1080),
-    "4k":    (3840, 2160),  # 720p üretim -> hd60.py --hedef 4k --fps 24
+    "4k":    (3840, 2160),  # 720p üretim -> hd60.py --hedef 4k --fps 60
     "shorts": (480,  848),  # server.py /shorts: width=480, height=848 (BUG-13 FIX)
 }
 

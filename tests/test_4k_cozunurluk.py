@@ -1,7 +1,7 @@
-"""4K/24 çözünürlük desteği uçtan uca tutarlı olmalı.
+"""4K çözünürlük (#221 sonrası 60 fps) desteği uçtan uca tutarlı olmalı.
 
 Yalnızca doğrulama listesine "4k" eklemek hata üretirdi: server_main bilinmeyen çözünürlüğü
-480x272 üretip QC'de 3840x2160'a karşı düşürürdü. 4k: 720p üretim -> hd60.py --hedef 4k --fps 24.
+480x272 üretip QC'de 3840x2160'a karşı düşürürdü. 4k: 720p üretim -> hd60.py --hedef 4k --fps 60.
 """
 import ast
 import importlib.util
@@ -53,8 +53,8 @@ def test_hd60_worker_hedef_ve_fps_gecirir(monkeypatch, tmp_path):
     giris = tmp_path / "v.mp4"
     giris.write_bytes(b"x")
     path_4k, _ = workers._hd60_worker(str(giris), "4k")
-    assert path_4k.endswith("_4k24.mp4")
-    assert cagri[-1][-4:] == ["--hedef", "4k", "--fps", "24"]
+    assert path_4k.endswith("_4k60.mp4")
+    assert cagri[-1][-4:] == ["--hedef", "4k", "--fps", "60"]
     giris.write_bytes(b"x")
     path_1080p, _ = workers._hd60_worker(str(giris))
     assert path_1080p.endswith("_1080p60.mp4")  # varsayılan davranış aynı
