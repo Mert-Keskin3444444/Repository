@@ -499,7 +499,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
         width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
 
-        negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
+        negative = _kacin_negatif(req, req.negative or config.varsayilan_negatif(prompt_stripped))
 
         final_prompt    = prompt_stripped
         job["stage"]    = "prompt hazirlaniyor"
@@ -1231,7 +1231,7 @@ async def generate(req: GenerateRequest):
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
         width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
 
-        negative = _kacin_negatif(req, req.negative or config.WAN_NEGATIVE)
+        negative = _kacin_negatif(req, req.negative or config.varsayilan_negatif(prompt_stripped))
         steps    = req.steps
         guidance = req.guidance
 
@@ -1467,7 +1467,7 @@ async def generate_shorts(req: ShortsRequest):
 
         steps    = req.steps    or (TURBO_ADIM if state.USING_LORA else 50)
         guidance = req.guidance or (1.0 if state.USING_LORA else 5.0)
-        negative = req.negative or config.WAN_NEGATIVE
+        negative = req.negative or config.varsayilan_negatif(prompt_stripped)
 
         t0 = time.time()
         print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
