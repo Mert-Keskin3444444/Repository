@@ -69,11 +69,14 @@ def test_uyum_skorlayicisiz_atlanir_skorlayici_ile_karar_verir(klipler):
 
 
 @ffmpeg_yok
-def test_skorlayici_hatasi_kapiyi_dusurmez(klipler):
+def test_skorlayici_hatasi_sessizce_gecmez(klipler):
+    """Mert kararı (V3.1, Kara Liste #2): skorlayıcı hatası videoyu geçirmez, RED + reroll."""
     def bozuk(k, p):
         raise RuntimeError("cuda oom")
     r = q.check_alignment(klipler["duz"], "x", THR, scorer=bozuk)
-    assert r["pass"] and r["skipped"]
+    assert not r["pass"] and "vision_scorer_error: RuntimeError: cuda oom" in r["error"]
+    v = q.run_vision_qc(klipler["duz"], prompt="x", scorer=bozuk)
+    assert not v["pass"] and v["reroll"]
 
 
 @ffmpeg_yok
@@ -192,3 +195,17 @@ def test_istenen_ses_eksikse_ve_ses_yoksa(sesli_klip, klipler):
 def test_ses_listesi_yoksa_atlanir(sesli_klip):
     assert q.check_audio_content(sesli_klip, THR, _sahte_clap({}))["skipped"]
     assert q.check_audio_content(sesli_klip, THR, None, yasak=["birds"])["reason"] == "skorlayici_yok"
+
+
+@ffmpeg_yok
+def test_ses_istenmeyen_sessiz_video_qc_gecer(klipler):
+    """#187 gerilemesi: ses istenmeyen (sessiz) video run_qc'de pass=False/ses_eksik alıyordu,
+    veto ise ONAYLANDI diyordu. Ses bekleniyorsa yine reddedilir."""
+    r = q.check_audio(klipler["duz"], THR, audio_bekleniyor=False)
+    assert r["pass"] and r["has_audio"] is False
+    r = q.check_audio(klipler["duz"], THR, audio_bekleniyor=True)
+    assert not r["pass"] and "audio_stream_missing" in r["error"]
+    sonuc = q.run_qc(klipler["duz"], audio_bekleniyor=False, kare_tarama=False)
+    assert "ses_eksik" not in sonuc["errors"]
+    sonuc = q.run_qc(klipler["duz"], audio_bekleniyor=True, kare_tarama=False)
+    assert not sonuc["pass"] and "AUDIO_STREAM_ZERO" in sonuc["p0"]

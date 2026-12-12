@@ -119,7 +119,8 @@ def test_server_main_geri_yuklemeyi_bayraga_baglar():
     """Offload PIPE'ı None yapabildiği için geri yükleme 'state.PIPE is not None' ile
     korunursa model hiç geri yüklenmez; her geri yükleme bayrakla korunmalı."""
     kaynak = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
-    assert kaynak.count("workers._wan_cpu_offload_worker)") == 3
+    # 4 yer: 1080p/4K büyütme (iki akış), SFX (#202) ve /upscale
+    assert kaynak.count("workers._wan_cpu_offload_worker)") == 4
     bulunan = 0
     for dugum in ast.walk(ast.parse(kaynak)):
         if not isinstance(dugum, ast.Try):
@@ -127,9 +128,9 @@ def test_server_main_geri_yuklemeyi_bayraga_baglar():
         for ifade in dugum.finalbody:
             metin = ast.unparse(ifade)
             if isinstance(ifade, ast.If) and "_wan_gpu_reload_worker" in metin:
-                assert ast.unparse(ifade.test) == "pipe_was_loaded", metin
+                assert ast.unparse(ifade.test) in ("pipe_was_loaded", "pipe_yukluydu"), metin
                 bulunan += 1
-    assert bulunan == 3
+    assert bulunan == 4
 
 
 def test_pipe_silinirken_dynamo_onbellegi_temizlenir(workers, monkeypatch):
@@ -144,6 +145,38 @@ def test_pipe_silinirken_dynamo_onbellegi_temizlenir(workers, monkeypatch):
     workers._wan_lipsync_offload_worker()
     assert workers.state.PIPE is None
     assert cagri == ["reset"]
+
+
+def test_i2v_hook_varsa_cpu_offload_atlanir(workers, monkeypatch):
+    """I2V: enable_model_cpu_offload hook'ları aktifken _wan_cpu_offload_worker .to('cpu') çağırmamalı."""
+    pipe = _Pipe()
+    # _hf_hook ekleyerek hook'ların aktif olduğunu simüle et
+    pipe.components["transformer"]._hf_hook = object()
+    monkeypatch.setattr(workers.state, "PIPE", pipe, raising=False)
+    monkeypatch.setattr(workers, "_kullanilabilir_ram", lambda: 300 * GB)
+    workers._wan_cpu_offload_worker()
+    assert pipe.to_cagrilari == [], "Hook'lar aktifken CPU'ya taşınmamalı"
+
+
+def test_i2v_hook_yoksa_cpu_offload_calisiyor(workers, monkeypatch):
+    """I2V ama hook'lar aktif değilse (A40, yerlestir='gpu') CPU offload çalışmalı."""
+    pipe = _Pipe()
+    # _hf_hook YOK — A40'ta yerlestir="gpu" senaryosu
+    monkeypatch.setattr(workers.state, "PIPE", pipe, raising=False)
+    monkeypatch.setattr(workers, "_pipe_gpu_bayt", lambda p: 28 * GB)
+    monkeypatch.setattr(workers, "_kullanilabilir_ram", lambda: 300 * GB)
+    workers._wan_cpu_offload_worker()
+    assert pipe.to_cagrilari == ["cpu"], "Hook'lar yokken CPU'ya taşınmalı"
+
+
+def test_i2v_hook_varsa_gpu_reload_atlanir(workers, monkeypatch):
+    """I2V: enable_model_cpu_offload hook'ları aktifken _wan_gpu_reload_worker .to('cuda') çağırmamalı."""
+    pipe = _Pipe()
+    pipe.components["transformer"]._hf_hook = object()
+    monkeypatch.setattr(workers.state, "PIPE", pipe, raising=False)
+    # GPU reload çağrısı .to() yapmaz; sadece geçmesini doğrula (istisna yok)
+    workers._wan_gpu_reload_worker()
+    assert pipe.to_cagrilari == [], "Hook'lar aktifken GPU'ya .to() çağrılmamalı"
 
 
 def test_derlenmis_modul_silinince_serbest_kalir(workers, monkeypatch):

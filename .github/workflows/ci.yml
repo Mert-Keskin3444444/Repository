@@ -46,7 +46,8 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           # opentelemetry-api 1.46 + fastapi 0.165: get_logger TypeError, her istek 500 (sunucu_baslat.sh ile aynı sabit)
           pip install numpy pillow fastapi "opentelemetry-api<1.46" uvicorn httpx python-multipart \
-            diffusers transformers accelerate peft safetensors imageio imageio-ffmpeg
+            diffusers transformers accelerate peft safetensors imageio imageio-ffmpeg \
+            opencv-python-headless "gradio>=6,<7"  # hd60 + Video Stüdyosu uzun video testleri
           # fastapi>=0.165 introduced native telemetry that calls opentelemetry-api's
           # get_logger() with incompatible arguments, breaking TestClient-based tests.
 

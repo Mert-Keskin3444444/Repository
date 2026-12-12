@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash",
+      "Bash(*)",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "NotebookEdit",
+      "Task",
+      "Agent",
+      "Skill",
+      "TodoWrite",
+      "mcp__*",
+      "mcp__Runpod__pod-action",
+      "mcp__Runpod__*",
+      "mcp__github__*"
+    ],
+    "deny": []
+  }
+}
