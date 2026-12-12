@@ -253,8 +253,10 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
     tp_max   = thr.get("audio_tp_max_db", -1.0)
 
     # silencedetect aynı geçişte: Veto P0 AUDIO_90PCT_SILENT (< -55 dB) için sessizlik yüzdesi
+    # -vn: yalnız ses çözülür. Eskiden görüntü de çözülüyordu (30 sn 1080p60'ta ~7 sn boşa; 28 sn
+    # zaman aşımına yaklaşınca ölçüm "skipped" ile sessizce geçiyordu).
     _, stderr, _ = _run([
-        "ffmpeg", "-i", path,
+        "ffmpeg", "-i", path, "-vn",
         "-af", "silencedetect=noise=-55dB:d=0.1,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
         "-f", "null", "-"
     ], timeout=28)
