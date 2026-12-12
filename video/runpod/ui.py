@@ -145,7 +145,6 @@ input[type=checkbox]:checked~.toggle-label{color:var(--text)}
 
 /* ── Resolution cards ── */
 .res-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
-.res-card.res-genis{grid-column:1/-1}
 .res-card{
   display:flex;flex-direction:column;gap:6px;
   padding:14px 16px;
@@ -356,7 +355,7 @@ video{width:100%;display:block}
             <span class="res-name">4K 60fps</span>
             <span class="res-check">✓</span>
           </div>
-          <div class="res-desc">4K büyütme (ESRGAN) · En yavaş</div>
+          <div class="res-desc">ESRGAN + RIFE · En yavaş</div>
           <div class="speed-dots">
             <span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span>
           </div>
