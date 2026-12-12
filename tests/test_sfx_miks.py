@@ -192,11 +192,12 @@ def _konusma(sure=6.0, bas=1.0, son=3.0):
     return x
 
 
-def test_ducking_konusmada_10db_kisar_sessizlikte_doner(sm):
+def test_ducking_konusmada_18db_kisar_sessizlikte_doner(sm):
+    assert sm.DUCK_DB == -18.0                          # FAZ C (12 Ara): -10 -> -18 dB
     ses = _konusma()
     g = sm.ducking_kazanci(ses, len(ses))
     db = lambda a, b: 20 * np.log10(np.mean(g[int(a * 48000):int(b * 48000)]))
-    assert abs(db(1.5, 2.5) - (-10.0)) < 0.3          # konuşma ortası: tam -10 dB
+    assert abs(db(1.5, 2.5) - (-18.0)) < 0.3          # konuşma ortası: tam -18 dB
     assert db(0.0, 0.6) > -0.2                         # konuşmadan önce kısılmaz
     assert db(4.5, 6.0) > -0.2                         # bittikten sonra eski seviyeye döner
     # iniş hızlı (atak), dönüş yumuşak (bırakma): konuşma bitince ilk 0.1 sn hâlâ kısık
@@ -248,7 +249,38 @@ def test_mmaudio_yatagi_kullanilir_ve_konusma_altinda_kisilir(sm, tmp_path):
     alt = ses[sl(1.5, 2.5)] - c * k                            # konuşma altındaki yatak
     bos = ses[sl(4.5, 5.5)]                                    # konuşmasız yatak
     db = 20 * np.log10(np.sqrt(np.mean(alt ** 2)) / np.sqrt(np.mean(bos ** 2)))
-    assert -11.5 < db < -8.5, db
+    assert -19.5 < db < -16.5, db                    # DUCK_DB -18
+
+
+def test_tts_bitince_kalan_sure_sessiz_kalmaz_ve_sonda_soner(sm, tmp_path):
+    """FAZ C Görev 2: 10 sn video, konuşma 1.0-3.68 sn (TTS 3.68 sn'de bitti). Yatak tüm süreye döşenir:
+    konuşma bitince eski seviyesine döner (4-9.4 sn sessiz değil), son 0.5 sn'de söner."""
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    sure = 10.0
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s=64x64:d={sure}:r=16",
+                    "-f", "f32le", "-ar", "48000", "-ac", "1", "-i", "pipe:0", "-shortest",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k", str(v)],
+                   input=_konusma(sure, 1.0, 3.68).tobytes(), check=True)
+    gurultu = np.random.default_rng(2).normal(0, 0.05, int(48000 * sure)).astype(np.float32)
+    sm.karistir(str(v), [{"sfx": "forest ambience", "mod": "ortam"}], str(out),
+                mmaudio=lambda video, olaylar, s: gurultu[:int(round(s * 48000))])
+    ses = _cikti_sesi(out)
+    r = lambda a, b: float(np.sqrt(np.mean(ses[int(a * 48000):int(b * 48000)] ** 2)))
+    konusma = r(1.5, 3.5)
+    for a in np.arange(4.5, 9.4, 0.5):                 # TTS sonrası her yarım saniye duyulur ortam var
+        assert r(a, a + 0.5) > konusma * 10 ** (-20 / 20), (a, r(a, a + 0.5), konusma)
+    assert r(0.06, 0.9) > konusma * 10 ** (-20 / 20)   # baştan itibaren (50 ms giriş) sessiz değil
+    orta, son = r(8.0, 9.0), r(9.93, 10.0)
+    assert son < orta * 0.25, (son, orta)              # son 0.5 sn'de sönmüş
+
+
+def test_yatak_rampalari(sm):
+    x = sm.yatak_rampalari(np.ones(48000 * 4, np.float32))
+    assert x[0] == 0 and x[int(0.05 * 48000)] == pytest.approx(1.0)        # 50 ms giriş
+    assert x[-1] == 0 and x[-int(0.25 * 48000)] == pytest.approx(0.5, abs=0.01)   # 0.5 sn doğrusal solma
+    assert x[int(3.4 * 48000)] == 1.0
+    k = sm.yatak_rampalari(np.ones(48000, np.float32))   # 1 sn: rampa çeyreği aşmaz
+    assert k[int(0.5 * 48000)] == 1.0
 
 
 def test_mmaudio_yoksa_audioldm2ye_duser(sm, tmp_path):
