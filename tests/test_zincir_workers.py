@@ -105,7 +105,7 @@ def test_wan22_ikinci_rehberlik(workers, monkeypatch):
 
 def _yazilanlar(workers, monkeypatch):
     yazilan = []
-    monkeypatch.setattr(workers, "_klip_yaz", lambda kareler, i, n, *a: yazilan.append((i, len(kareler))))
+    monkeypatch.setattr(workers, "_klip_yaz", lambda kareler, i, n, *a, **k: yazilan.append((i, len(kareler))))
     monkeypatch.setattr(workers.model_loader, "_i2v_size", lambda img: (W, H), raising=False)
     return yazilan
 
