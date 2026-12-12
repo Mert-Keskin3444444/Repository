@@ -317,21 +317,10 @@ video{width:100%;display:block}
     <div class="field">
       <label class="lbl">Çözünürlük</label>
       <div class="res-grid" id="res-grid">
-        <label class="res-card" data-val="small">
-          <input type="radio" name="res" value="small">
-          <div class="res-top">
-            <span class="res-name">480×272</span>
-            <span class="res-check">✓</span>
-          </div>
-          <div class="res-desc">En hızlı</div>
-          <div class="speed-dots">
-            <span class="sdot on"></span><span class="sdot"></span><span class="sdot"></span><span class="sdot"></span>
-          </div>
-        </label>
         <label class="res-card active" data-val="480p">
           <input type="radio" name="res" value="480p" checked>
           <div class="res-top">
-            <span class="res-name">480p</span>
+            <span class="res-name">480p 60fps</span>
             <span class="res-check">✓</span>
           </div>
           <div class="res-desc">Hızlı</div>
@@ -342,7 +331,7 @@ video{width:100%;display:block}
         <label class="res-card" data-val="720p">
           <input type="radio" name="res" value="720p">
           <div class="res-top">
-            <span class="res-name">720p</span>
+            <span class="res-name">720p 60fps</span>
             <span class="res-check">✓</span>
           </div>
           <div class="res-desc">HD · Yavaş</div>
@@ -364,7 +353,7 @@ video{width:100%;display:block}
         <label class="res-card res-genis" data-val="4k">
           <input type="radio" name="res" value="4k">
           <div class="res-top">
-            <span class="res-name">4K 24fps</span>
+            <span class="res-name">4K 60fps</span>
             <span class="res-check">✓</span>
           </div>
           <div class="res-desc">720p üretim + büyütme · En yavaş</div>

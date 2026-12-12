@@ -609,7 +609,7 @@ async def index():
 
 
 @app.get("/estimate")
-async def estimate(duration: float = 5.0, resolution: str = "small"):
+async def estimate(duration: float = 5.0, resolution: str = "480p"):
     secs_per_clip = config.MAX_FRAMES / config.SRC_FPS
     n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
     is_1b3  = state.ACTIVE_MODEL and "1.3B" in state.ACTIVE_MODEL
@@ -632,7 +632,7 @@ async def estimate(duration: float = 5.0, resolution: str = "small"):
 class GenerateRequest(BaseModel):
     prompt:     str
     negative:   Optional[str]  = None
-    resolution: str            = "small"
+    resolution: str            = "480p"
     frames:     int            = 17
     duration:   float          = 0.0
     steps:      int            = 4
@@ -1126,7 +1126,7 @@ async def generate(req: GenerateRequest):
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        path = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                        path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_gpu_reload_worker)
