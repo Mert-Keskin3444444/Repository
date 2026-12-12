@@ -589,8 +589,11 @@ def _generate_clips_worker(
     if zincir and not _zincir_aktif:
         print("[generate] zincir istendi ama I2V karakter görseli yok ya da tek klip; normal üretim")
 
-    # Çok adımlı modda (sinema / LoRA'sız) isteğe bağlı First Block Cache (HIZ_ONBELLEK); turbo'ya dokunmaz.
-    _onbellek = hizlandir.adim_onbellegi_ac(state.PIPE, steps)
+    # Çok adımlı modda First Block Cache: sinemada varsayılan dengeli eşik, LoRA'sızda yalnız HIZ_ONBELLEK
+    # ile. Turbo (4 adım < ONBELLEK_MIN_ADIM) hiç dokunulmaz.
+    _onbellek = hizlandir.adim_onbellegi_ac(
+        state.PIPE, steps,
+        esik=hizlandir.onbellek_esigi(hizlandir.SINEMA_ONBELLEK_ESIGI if turbo_kapali else None))
     try:
         if _zincir_aktif:
             klipler = _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,

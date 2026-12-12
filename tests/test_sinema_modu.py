@@ -1,4 +1,4 @@
-"""Sinema kalite modu (isteğe bağlı): turbo LoRA iptal, 25 adım, CFG 5, 480p üretim + 4K/24 büyütme.
+"""Sinema kalite modu (isteğe bağlı): turbo LoRA iptal, 20 adım, CFG 5, 480p üretim + 4K/24 büyütme.
 
 Turbo (LightX2V) LoRA ağırlıklara fuse edildiği için kapatılamaz; sinema isteğinde aynı LoRA -1 ağırlıklı
 adaptör olarak eklenir (W_fuse - BA = W) ve istek sonunda mutlaka kaldırılır (kalırsa sonraki hızlı
@@ -30,7 +30,7 @@ def test_varsayilanlar(sm, monkeypatch):
     monkeypatch.setattr(sm.state, "USING_LORA", True)
     r = sm.GenerateRequest(prompt="iki dansçı stüdyoda dans ediyor", sinema=True)
     sm._validate_generate_request(r)
-    assert (r.steps, r.guidance, r.resolution) == (25, 5.0, "4k")
+    assert (r.steps, r.guidance, r.resolution) == (20, 5.0, "4k")
 
 
 def test_istemci_degerleri_korunur(sm, monkeypatch):
@@ -44,7 +44,7 @@ def test_varsayilan_kapali_hizli_mod_degismez(sm, monkeypatch):
     monkeypatch.setattr(sm.state, "USING_LORA", True)
     r = sm.GenerateRequest(prompt="x")
     sm._validate_generate_request(r)
-    assert not r.sinema and r.steps == 4 and r.guidance == 1.0
+    assert not r.sinema and r.mod == "turbo" and r.steps == sm.TURBO_ADIM and r.guidance == 1.0
 
 
 def test_kaynak_480p_uretim_iki_yolda():

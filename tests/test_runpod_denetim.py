@@ -130,11 +130,11 @@ def test_lorasiz_modelde_varsayilan_adim_yukseltilir(sunucu):
     req = server_main.GenerateRequest(prompt="kedi", steps=4, guidance=1.0)
     server_main._validate_generate_request(req)
     assert (req.steps, req.guidance) == (4, 1.0)
-    # LoRA varken varsayılan 4/1.0 kalır
+    # LoRA varken turbo varsayılanı (TURBO_ADIM / CFG 1.0) kalır
     state.USING_LORA = True
     req = server_main.GenerateRequest(prompt="kedi")
     server_main._validate_generate_request(req)
-    assert (req.steps, req.guidance) == (4, 1.0)
+    assert (req.steps, req.guidance) == (server_main.TURBO_ADIM, 1.0)
 
 
 def test_status_uyariyi_dondurur(sunucu):
