@@ -333,6 +333,69 @@ def ceviri_oncesi_duzelt(metin):
     return re.sub(desen, degistir, metin, flags=re.I)
 
 
+# opus-mt-tr-en altyazı verisiyle eğitilmiş: "süzülmek" fiilini bağlamdan bağımsız hep "float" diye
+# çeviriyor (pod dışı ölçüm, 12 Ara): "kartal süzülüyor" -> "eagle floats", "ışık ağaçların arasından
+# süzülüyor" -> "light is floating through the trees", "bal kaşıktan süzülüyor" -> "honey floats".
+# Wan "float"u havada asılı/suda yüzen nesne olarak çiziyor. Doğru fiil kaynaktaki özneye göre seçilir.
+_SUZUL = re.compile(r"(?<!\w)süzül\w*", re.I)
+_SUZUL_SINIFLARI = (  # (kaynakta geçen özne, İngilizce fiil kökü); ilk eşleşen kazanır
+    (re.compile(r"(?<!\w)(?:ışı\w*|ışık\w*|huzme\w*|güneş\w*|gün ışığı\w*|ay ışığı\w*)", re.I), "filter"),
+    (re.compile(r"(?<!\w)(?:damla\w*|gözyaş\w*|yaş(?:lar)?ı?\b|bal\b|balı\b|su(?:yu|lar\w*)?\b|yağmur\w*|"
+                r"ter\b|teri\b|kan\b|kanı\b|şarap\w*|yağ\b|yağı\b)", re.I), "trickle"),
+    (re.compile(r"(?<!\w)(?:sis\w*|duman\w*|bulut\w*|buhar\w*|pus\w*|toz\w*|kar tane\w*)", re.I), "drift"),
+)
+_FLOAT = re.compile(r"\b(float)(s|ing|ed)?\b", re.I)
+_FIIL_EKLERI = {"filter": ("filters", "filtering", "filtered"), "trickle": ("trickles", "trickling", "trickled"),
+                "drift": ("drifts", "drifting", "drifted"), "glide": ("glides", "gliding", "glided")}
+# "Kelebek çiçeğe konuyor" -> "The butterfly is placed on the flower" (konmak = to land)
+_KONMAK = re.compile(r"(?<!\w)kon(?:uyor\w*|ar\b|du\w*|muş\w*|acak\w*|an\b|arken\b)", re.I)
+_PLACED_ON = ((re.compile(r"\bis being placed on\b|\bis placed on\b", re.I), "lands on"),
+              (re.compile(r"\bare being placed on\b|\bare placed on\b", re.I), "land on"))
+
+
+def _suzul_fiili(kaynak):
+    for desen, fiil in _SUZUL_SINIFLARI:
+        if desen.search(kaynak):
+            return fiil
+    return "glide"  # kuş, planör, drone, kamera, dansçı, kayık, kuğu, yaprak...
+
+
+def _cumle_bol(metin):
+    return [c for c in re.split(r"(?<=[.!?;])\s+", metin.strip()) if c.strip()]
+
+
+def _cumle_duzelt(kaynak, ceviri):
+    if _SUZUL.search(kaynak):
+        # Her "süzül-" geçişinin fiili kendi kaynak cümlesinin öznesinden; opus-mt iki cümleyi tek
+        # cümlede birleştirse de "float" geçişleri kaynaktaki sırayla eşlenir.
+        kokler = [_suzul_fiili(c) for c in _cumle_bol(kaynak) if _SUZUL.search(c)] or ["glide"]
+        sira = iter(range(10 ** 6))
+
+        def degistir(m):
+            kok = kokler[min(next(sira), len(kokler) - 1)]
+            ekler = dict(zip(("s", "ing", "ed"), _FIIL_EKLERI[kok]))
+            yeni = ekler.get((m.group(2) or "").lower(), kok)
+            return yeni[:1].upper() + yeni[1:] if m.group(1)[:1].isupper() else yeni
+        ceviri = _FLOAT.sub(degistir, ceviri)
+    # "Kamera yukarıdan aşağı(ya) süzülüyor/kayıyor" -> "... down the stairs": kaynakta merdiven yoksa uydurma
+    if not re.search(r"(?<!\w)merdiven\w*|(?<!\w)basamak\w*", kaynak, re.I):
+        ceviri = re.sub(r"\b(down|up) the stairs\b", lambda m: m.group(1) + "ward", ceviri, flags=re.I)
+    if _KONMAK.search(kaynak):
+        for desen, yeni in _PLACED_ON:
+            ceviri = desen.sub(yeni, ceviri)
+    return ceviri
+
+
+def ceviri_sonrasi_duzelt(kaynak, ceviri):
+    """opus-mt çıktısındaki bilinen bağlam hatalarını kaynak Türkçe cümleye bakarak düzeltir;
+    altyazı kalıntısı nota işaretlerini (♪) siler. Cümle sayıları tutarsa cümle cümle eşler."""
+    ceviri = re.sub(r"\s{2,}", " ", re.sub(r"[♪♫]", "", ceviri)).strip()
+    kc, ec = _cumle_bol(kaynak), _cumle_bol(ceviri)
+    if len(kc) == len(ec) and len(kc) > 1:
+        return " ".join(_cumle_duzelt(k, e) for k, e in zip(kc, ec))
+    return _cumle_duzelt(kaynak, ceviri)
+
+
 def cevir(metin, cihaz="cpu"):
     """Türkçe -> İngilizce. Model yoksa sözlükle kaba çeviri. (çeviri, yöntem) döndürür."""
     metin = turkce_harf_onar(metin)  # ASCII Türkçe ("kosarken") -> Türkçe harfli; opus-mt Türkçe harf bekler
@@ -358,7 +421,8 @@ def cevir(metin, cihaz="cpu"):
         with torch.inference_mode():
             girdi = tok(parcalar, return_tensors="pt", padding=True, truncation=True, max_length=256)
             cikti = model.generate(**girdi, num_beams=4, max_new_tokens=256)
-        return " ".join(tok.decode(c, skip_special_tokens=True).strip() for c in cikti), "opus-mt"
+        return " ".join(ceviri_sonrasi_duzelt(p, tok.decode(c, skip_special_tokens=True).strip())
+                        for p, c in zip(parcalar, cikti)), "opus-mt"
     except Exception as e:  # model indirilmemiş / torch yok: sözlüğe düş
         print(f"[i] Çeviri modeli kullanılamadı ({type(e).__name__}); sözlükle devam ediliyor.")
         return sozluk_cevir(metin), "sözlük"
