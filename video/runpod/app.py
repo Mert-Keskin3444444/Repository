@@ -217,7 +217,12 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
         else:
             if os.path.exists(gecici2):
                 os.remove(gecici2)
-            os.replace(gecici, yol)
+            if os.path.exists(gecici):
+                os.remove(gecici)
+            raise RuntimeError(
+                f"ffmpeg metadata gömme hatası (kod {r.returncode}): "
+                + r.stderr.decode(errors="replace")[:400]
+            )
     else:
         os.replace(gecici, yol)
 
