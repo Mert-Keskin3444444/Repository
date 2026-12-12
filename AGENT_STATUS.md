@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 12 Aralık 2026, 22:22
+- **Son Güncelleme (TR):** 12 Aralık 2026, 22:45
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -23,11 +23,11 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#230` (MERGED ~22:45) — feat: GPU encode h264_nvenc
+- `#229` (MERGED ~22:44) — feat: kalıcı output yolu /workspace/outputs, download fix
 - `#228` (MERGED ~21:54) — feat: QC best-of-N fallback, MAX_RETRY sabiti, per-scene CLIP fix
 - `#227` (MERGED ~21:25) — fix(torch-cache): hizlandir.py yolu düzelt, sınırları artır
 - `#226` (MERGED ~21:13) — feat(sunucu_baslat): torch/triton önbelleklerini network volume'e taşı
-- `#223` (MERGED ~19:10) — perf(qc): 4K60'ta kontroller zaman aşımına düşüp sessizce atlanmasın
-- `#221` (MERGED ~19:05) — feat: tüm çözünürlük 60fps sabit, 480×272 kaldırıldı
 
 ## RunPod & Test Çıktı Durumu
 
