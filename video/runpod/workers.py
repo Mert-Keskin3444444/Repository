@@ -85,6 +85,26 @@ def _rife_plani(n: int, dst_fps: int, ilk_atla: bool = False) -> list:
     return plan
 
 
+def _kucuk_gri(x):
+    """(H, W, 3) uint8 tensör -> (36, 64) gri küçük kare (rife_interp.sahne_farki ile aynı ölçek)."""
+    g = x.float().permute(2, 0, 1)
+    g = (0.299 * g[0] + 0.587 * g[1] + 0.114 * g[2])[None, None]
+    return F.adaptive_avg_pool2d(g, (36, 64))[0, 0] / 255.
+
+
+def _sahne_kesmeleri(fr, plan, esik):
+    """Ara kare istenen (i, i+1) çiftlerinden sahne farkı esik'i aşanların i kümesi (bkz. config.RIFE_SAHNE_ESIGI)."""
+    if esik <= 0:
+        return set()
+    gerekli = sorted({i for i, t in plan if t})
+    kucuk = {}
+    for i in gerekli:
+        for k in (i, i + 1):
+            if k not in kucuk:
+                kucuk[k] = _kucuk_gri(torch.from_numpy(fr[k]).cuda())
+    return {i for i in gerekli if float((kucuk[i] - kucuk[i + 1]).abs().mean()) > esik}
+
+
 def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps: int = 60,
                    ilk_atla: bool = False) -> bool:
     """
@@ -100,6 +120,9 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
     sl = [16.0, 8.0, 4.0, 2.0, 1.0]
     fr = [_to_arr(f) for f in frames_data]
     plan = _rife_plani(len(fr), dst_fps, ilk_atla)
+    kesmeler = _sahne_kesmeleri(fr, plan, config.RIFE_SAHNE_ESIGI)
+    if kesmeler:
+        print(f"[rife] {len(kesmeler)} sahne kesmesi: bu aralıklarda ara kare yerine en yakın kaynak kare")
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{width}x{height}", "-r", str(dst_fps), "-i", "-",
@@ -118,6 +141,9 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
             for i, t_val in plan:
                 if t_val == 0.0:
                     ff.stdin.write(fr[i].tobytes())
+                    continue
+                if i in kesmeler:  # kesme boyunca biçim dönüşümü (morph) yerine temiz kesme
+                    ff.stdin.write((fr[i] if t_val < 0.5 else fr[i + 1]).tobytes())
                     continue
                 if i != onceki_i:
                     pair = torch.cat([to_t(fr[i]), to_t(fr[i + 1])], 1)  # [1, 6, ph, pw]

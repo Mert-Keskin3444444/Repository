@@ -71,6 +71,11 @@ EMOTION_PARAMS: dict = {
 RIFE_SCRIPT = os.path.join(RUNPOD_DIR, "rife_interp.py")
 # In-process RIFE repo (PR #39: startup'ta bir kez yuklenir)
 RIFE_REPO   = "/workspace/apps/Practical-RIFE"
+# Sahne kesmesi eşiği (Faz C Görev 6c): iki kaynak kare arasındaki küçültülmüş gri ortalama mutlak fark
+# (0-1) bunu aşarsa RIFE ara kare SENTEZLEMEZ, en yakın kaynak kare kullanılır (kesme boyunca biçim
+# eriyerek birbirine dönüşmesin). rife_interp.py --sahne varsayılanıyla aynı (0.2); in-process yolda yoktu.
+# Ölçüm (16 fps Wan klipleri): normal hareket en çok 0.013, şimşek çakması 0.22-0.29. 0 kapatır.
+RIFE_SAHNE_ESIGI = float(os.environ.get("RIFE_SAHNE_ESIGI", "0.2"))
 SRC_FPS     = 16
 MAX_FRAMES  = 81
 
