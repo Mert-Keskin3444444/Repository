@@ -87,6 +87,11 @@ def renk_esle(frames: Sequence, ref, gecis: int = RENK_GECIS) -> list:
     return out
 
 
+def _alignment_skoru(karar: dict) -> Optional[float]:
+    """QC sonucundan CLIP alignment skorunu çıkarır (yoksa None)."""
+    return karar.get("checks", {}).get("alignment", {}).get("score")
+
+
 def zincir_uret(
     uret_klip: Callable[[int, np.ndarray, int], Sequence],
     n_klip: int,
@@ -96,35 +101,63 @@ def zincir_uret(
     max_deneme: int = 2,
     renk: bool = True,
     log: Callable[[str], None] = print,
+    scene_prompts: Optional[Sequence[Optional[str]]] = None,
 ) -> list:
     """Klipleri zincirleme üretir. -> her klip için uint8 kare listesi (zincirli kliplerde ilk kare atılmış).
 
     uret_klip(k, baslangic_karesi, deneme) -> kareler   (deneme 0'dan; tohumu değiştirmek için)
     capa(k) -> başlangıç karesi (k=0 ve kesim olan klipler)
-    qc(k, kareler) -> {"reroll": bool, ...}  (qc_kapisi.run_vision_qc sonucu biçiminde)
+    qc(k, kareler, **kwargs) -> {"reroll": bool, ...}  (qc_kapisi.run_vision_qc sonucu biçiminde)
+    scene_prompts: her klip için sahne-bazlı CLIP prompt'u (None ise global prompt kullanılır).
+                   qc callable'ı keyword arg olarak `prompt` almayı desteklemelidir.
     """
+    # qc_kapisi.LOW_QUALITY_MIN_SCORE ile senkron tutulmalı
+    _LOW_QUALITY_MIN_SCORE = 0.17
+
     kesimler = list(kesimler or [])
     max_deneme = max(1, int(max_deneme))   # 0/negatif: klip hiç üretilmeyip UnboundLocalError veriyordu
+    scene_prompts = list(scene_prompts) if scene_prompts else []
     sonuc: list = []
     onceki = None
     for k in range(n_klip):
         zincirli = k > 0 and not (k < len(kesimler) and kesimler[k])
         bas = son_kare(onceki) if zincirli else kareye(capa(k))
+        en_iyi_skor: Optional[float] = None
+        en_iyi_frames = None
+        en_iyi_karar: dict = {}
+        sahne_prompt = scene_prompts[k] if k < len(scene_prompts) else None
         for deneme in range(max_deneme):
             frames = kareler(uret_klip(k, bas, deneme))
             if len(frames) < 2:
                 raise RuntimeError(f"klip {k + 1}: boru hattı {len(frames)} kare döndürdü (en az 2 gerekir)")
             try:
-                karar = (qc(k, frames) if qc else {}) or {}
+                qc_kwargs = {}
+                if sahne_prompt is not None:
+                    qc_kwargs["prompt"] = sahne_prompt
+                karar = (qc(k, frames, **qc_kwargs) if qc else {}) or {}
             except Exception as exc:  # QC üretimi durdurmaz (workers sarmalayıcısı da böyle; diğer çağıranlar için)
                 log(f"[zincir] klip {k + 1} QC hatası, atlandı: {exc}")
                 karar = {}
+            # best-of-N: en yüksek CLIP skorlu denemeyi takip et
+            skor = _alignment_skoru(karar)
+            if skor is not None and (en_iyi_skor is None or skor > en_iyi_skor):
+                en_iyi_skor = skor
+                en_iyi_frames = frames
+                en_iyi_karar = karar
             if not karar.get("reroll") or deneme == max_deneme - 1:
                 break
             log(f"[zincir] klip {k + 1} QC reddetti ({', '.join(karar.get('errors', [])) or 'neden yok'}); "
                 f"yeniden üretiliyor ({deneme + 2}/{max_deneme})")
         if karar.get("reroll"):
-            log(f"[zincir] klip {k + 1} QC'den {max_deneme} denemede geçemedi; en son üretimle devam")
+            # best-of-N fallback: tüm denemeler başarısız → en yüksek skorlu denemeyi kullan (eşik altı)
+            if en_iyi_skor is not None and en_iyi_skor >= _LOW_QUALITY_MIN_SCORE and en_iyi_frames is not None:
+                frames = en_iyi_frames
+                karar = {**en_iyi_karar, "status": "low_quality_warning",
+                         "best_score": round(en_iyi_skor, 4)}
+                log(f"[zincir] klip {k + 1} QC'den {max_deneme} denemede geçemedi; "
+                    f"best-of-N fallback: skor={en_iyi_skor:.3f} (uyarı ile teslim)")
+            else:
+                log(f"[zincir] klip {k + 1} QC'den {max_deneme} denemede geçemedi; en son üretimle devam")
         if zincirli:
             if renk:
                 frames = renk_esle(frames, bas)
