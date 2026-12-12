@@ -40,6 +40,9 @@ def test_server_4k_720p_uretir_ve_buyutur():
     assert 'req.resolution == "1080p"' not in s
     assert s.count("in workers.BUYUTME_HEDEFI") == 2
     assert s.count("workers._hd60_worker, path, req.resolution)") == 2
+    # _hd60_worker tuple (path, upscaler_name) döndürür — her iki çağıran da unpack etmeli
+    assert s.count("path = await workers._in_thread(workers._hd60_worker") == 0, \
+        "Tuple unpack eksik: 'path, ...' olmalı, 'path =' değil"
 
 
 def test_hd60_worker_hedef_ve_fps_gecirir(monkeypatch, tmp_path):

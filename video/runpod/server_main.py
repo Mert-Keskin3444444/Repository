@@ -1126,7 +1126,7 @@ async def generate(req: GenerateRequest):
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        path = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                        path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_gpu_reload_worker)
