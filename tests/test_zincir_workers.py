@@ -166,3 +166,19 @@ def test_sunucu_baglantisi_ve_dagitim():
     assert 'if getattr(req, "zincir", None) and not state.PIPE_IS_I2V:' in s
     sh = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
     assert " zincir.py " in sh.split("for MODULE in", 1)[1].split("; do", 1)[0] + " "
+
+
+def test_zincir_sahne_promptu_qc_ye_ulasir(workers, monkeypatch):
+    """zincir_uret qc'yi prompt= ile çağırırsa (scene_prompts) workers sarmalayıcısı TypeError ile QC'yi
+    sessizce atlamamalı; sahne prompt'u CLIP'e gitmeli."""
+    gelen = []
+    monkeypatch.setattr(workers, "_vision_qc_worker",
+                        lambda yol, p=None: gelen.append(p) or {"pass": True, "reroll": False})
+    import zincir
+    asil = zincir.zincir_uret
+
+    def sahneli(*a, **k):
+        return asil(*a, **{**k, "scene_prompts": ["sahne bir", None]})
+    monkeypatch.setattr(zincir, "zincir_uret", sahneli)
+    workers._zincir_klipleri(["a", "b"], "neg", W, H, F, 2, 4, 1.0, 1, Image.fromarray(_kare(40)))
+    assert gelen == ["sahne bir", "b"]  # verilen sahne prompt'u; None ise klibin kendi prompt'u
