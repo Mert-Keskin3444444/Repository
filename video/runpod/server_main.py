@@ -26,7 +26,7 @@ import torch
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # Yerel modüller
 import config
@@ -687,6 +687,11 @@ async def estimate(duration: float = 5.0, resolution: str = "480p"):
 
 
 class GenerateRequest(BaseModel):
+    # Bilinmeyen alan 422 ile reddedilir. Sessizce yok sayılınca pod testinde num_frames=81 / ses_turu
+    # gönderilen istek varsayılan frames=17 ile ~1 sn sessiz video üretti (12 Ara); doğru alanlar
+    # duration (saniye) ve speech (seslendirme metni).
+    model_config = ConfigDict(extra="forbid")
+
     prompt:     str
     negative:   Optional[str]  = None
     resolution: str            = "480p"
@@ -1273,6 +1278,11 @@ async def generate(req: GenerateRequest):
 
 
 class ShortsRequest(BaseModel):
+    # Bilinmeyen alan 422 ile reddedilir. Sessizce yok sayılınca pod testinde num_frames=81 / ses_turu
+    # gönderilen istek varsayılan frames=17 ile ~1 sn sessiz video üretti (12 Ara); doğru alanlar
+    # duration (saniye) ve speech (seslendirme metni).
+    model_config = ConfigDict(extra="forbid")
+
     prompt:    str
     negative:  Optional[str] = None
     duration:  float         = 5.0
