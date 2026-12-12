@@ -484,6 +484,18 @@ def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_cl
                                max_deneme=vision_max_deneme(), log=print)
 
 
+def _flow_shift_uygula(pipe, width, height):
+    """WAN_FLOW_SHIFT verildiyse zamanlayıcının flow_shift'ini bu üretimin boyutuna göre ayarla
+    (config.flow_shift_sec). Değer aynıysa zamanlayıcı yeniden kurulmaz. Varsayılan: dokunulmaz."""
+    x = config.flow_shift_sec(width, height)
+    if x is None or pipe is None or getattr(pipe, "scheduler", None) is None:
+        return None
+    if float(pipe.scheduler.config.get("flow_shift", -1)) != x:
+        pipe.scheduler = type(pipe.scheduler).from_config(pipe.scheduler.config, flow_shift=x)
+        print(f"[generate] flow_shift={x} ({width}x{height}, WAN_FLOW_SHIFT)")
+    return x
+
+
 def _generate_clips_worker(
     final_prompt: str, negative: str,
     width: int, height: int, clip_frames: int, n_clips: int,
@@ -511,6 +523,7 @@ def _generate_clips_worker(
     else:
         klip_promptlari = [final_prompt]
 
+    _flow_shift_uygula(state.PIPE, width, height)
     for _p in dict.fromkeys(klip_promptlari):
         _kesilme = _prompt_kesilme_uyarisi(_p)
         if _kesilme:
@@ -827,6 +840,7 @@ def _shorts_inference_worker(
     width: int, height: int, n_frames: int, steps: int, guidance: float, seed: int,
 ):
     """Shorts icin GPU uretimi. Thread'de calisir."""
+    _flow_shift_uygula(state.PIPE, width, height)
     gen = torch.Generator("cpu").manual_seed(seed)
     _metin_kw = hizlandir.metin_kodla(state.PIPE, prompt, negative, cfg_var=guidance > 1.0)
     _kw = {
