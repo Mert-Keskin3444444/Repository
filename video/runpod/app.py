@@ -183,19 +183,37 @@ def kare_plani(saniye, zincir=True):
     return hedef, [k] * n
 
 
+def meta_gom(yol, meta):
+    """mp4'e genel etiket (title/comment ...) gömer; yerinde, yeniden kodlamadan (-c copy).
+    Başarısızlık videoyu ASLA silmez: etiketsiz video kalır, False döner (eskiden RuntimeError fırlatıp
+    dakikalarca GPU ile üretilmiş videoyu siliyordu)."""
+    if not meta or not os.path.isfile(yol):
+        return False
+    meta_args = [x for k, v in meta.items() for x in ("-metadata:g", f"{k}={str(v)[:1024]}")]
+    gecici = os.path.splitext(yol)[0] + ".meta.mp4"
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", yol, "-map", "0", "-c", "copy",
+                        "-map_metadata", "-1", "-movflags", "+faststart", *meta_args, gecici],
+                       capture_output=True)
+    if r.returncode == 0 and os.path.isfile(gecici) and os.path.getsize(gecici) > 0:
+        os.replace(gecici, yol)
+        return True
+    if os.path.exists(gecici):
+        os.remove(gecici)
+    print(f"[meta] etiket gömülemedi, video etiketsiz teslim: {r.stderr.decode(errors='replace')[-300:]}",
+          flush=True)
+    return False
+
+
 def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
     """uint8 RGB kareleri tek geçişte mp4'e yazar (kare sayısı tam; ffmpeg concat + "-t -c copy" anahtar
     kareye yuvarlayıp 6 sn yerine 6.125 sn veriyordu). Önce geçici dosyaya, başarıda yerine.
-    meta: {key: value} dict ise ayrı bir remux geçişiyle mp4'e gömülür (stdin encode'da bazı ffmpeg
-    sürümleri -metadata'yı düşürdüğü için iki aşamalı yöntem kullanılır)."""
+    meta verilirse ayrı remux geçişiyle gömülür (meta_gom; başarısızlık videoyu kaybettirmez)."""
     import numpy as np
     h, w = kareler[0].shape[:2]
     gecici = os.path.splitext(yol)[0] + ".yarim.mp4"
-    # meta varsa remux geçişinde faststart eklenecek; yoksa doğrudan encode'a ekle
-    encode_flags = [] if meta else ["-movflags", "+faststart"]
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium",
-                           "-crf", "16", "-pix_fmt", "yuv420p"] + encode_flags + [gecici],
+                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", gecici],
                           stdin=subprocess.PIPE)
     try:
         for f in kareler:
@@ -212,28 +230,9 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
         if os.path.exists(gecici):
             os.remove(gecici)
         raise RuntimeError(f"ffmpeg kare yazma hatası (kod {rc})")
+    os.replace(gecici, yol)
     if meta:
-        meta_args = [item for k, v in meta.items() for item in ["-metadata:g", f"{k}={str(v)[:1024]}"]]
-        gecici2 = os.path.splitext(yol)[0] + ".meta.mp4"
-        r = subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", gecici, "-c", "copy",
-             "-map_metadata", "-1", "-movflags", "+faststart"] + meta_args + [gecici2],
-            capture_output=True,
-        )
-        if r.returncode == 0 and os.path.exists(gecici2):
-            os.remove(gecici)
-            os.replace(gecici2, yol)
-        else:
-            if os.path.exists(gecici2):
-                os.remove(gecici2)
-            if os.path.exists(gecici):
-                os.remove(gecici)
-            raise RuntimeError(
-                f"ffmpeg metadata gömme hatası (kod {r.returncode}): "
-                + r.stderr.decode(errors="replace")[:400]
-            )
-    else:
-        os.replace(gecici, yol)
+        meta_gom(yol, meta)
 
 
 def _demo_klip(k, bas, n_kare, w, h, seed):
@@ -536,6 +535,11 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, konu, ref_ses, ses_adi,
 
     final = ad + "_SON.mp4"
     shutil.copy(yol, final)
+    # Etiket son dosyaya yeniden gömülür: hd60/RIFE kareleri stdin'den kodladığı için ffmpeg genel etiketi
+    # ilk girdiden (boru) alır ve ilk klipte gömülen title/comment 1080p/60 ve 32 fps'te düşüyordu.
+    meta_gom(final, {"title": prompt[:200],
+                     "comment": f"seed={seed} dim={w}x{h} saniye={saniye} kalite={kalite}"
+                                + (f" büyütücü={kullanilan}" if kullanilan else "")})
     with open(ad + ".txt", "w", encoding="utf-8") as f:
         f.write(f"prompt: {prompt}\nseed: {seed}\nçözünürlük: {cozunurluk}\nkalite: {kalite}\nbüyütücü: {kullanilan or '-'}\nseslendirme: {seslendirme}\n")
     bilgi = dudak_uyari + uyari + (f"✅ **Hazır** · {time.time() - t0:.0f} sn · seed `{seed}` · {sure(final):.1f} sn video\n\n"
