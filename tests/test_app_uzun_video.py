@@ -129,3 +129,16 @@ def test_gercek_yol_zincir_ve_tek_metin_kodlama(monkeypatch, app, tmp_path):
     uyari = app.t2v("fox", "", 64, 48, 11, 7, 4, str(yol))
     assert "I2V" in uyari and [c[0] for c in cagri] == ["t2v", "t2v", "t2v"]
     assert int(_probe(yol)["streams"][0]["nb_read_frames"]) == 176
+
+
+@pytest.mark.parametrize("saniye", [6, 11])
+def test_per_klip_progress_cb_cagrilir(app, tmp_path, saniye):
+    """t2v() progress_cb'yi her klip bittikten sonra (k_bitti, n_klip) ile çağırmalı."""
+    yol = tmp_path / "v.mp4"
+    cagrilar = []
+    app.t2v("fox", "", 64, 48, saniye, 7, 4, str(yol),
+            progress_cb=lambda k, n: cagrilar.append((k, n)))
+    _, plan = app.kare_plani(saniye, zincir=True)
+    n_klip = len(plan)
+    assert len(cagrilar) == n_klip
+    assert cagrilar == [(k + 1, n_klip) for k in range(n_klip)]

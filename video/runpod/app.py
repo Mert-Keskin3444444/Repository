@@ -244,7 +244,7 @@ def i2v_yukle(t2v_pipe):
         return _i2v
 
 
-def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
+def t2v(prompt, negatif, w, h, saniye, seed, adim, yol, progress_cb=None):
     """Videoyu üretir; kullanıcıya gösterilecek uyarıyı (yoksa "") döndürür.
     5 sn'den uzun videoda klip 1 T2V, sonraki her klip bir öncekinin son karesinden I2V ile devam eder
     (zincir.zincir_uret + bağlantı noktası renk eşleme). Eskiden her klip bağımsız T2V'ydi ve "son kare
@@ -253,7 +253,13 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
     uyari = ""
     if DEMO:
         hedef, plan = kare_plani(saniye, zincir=True)
-        klipler = _zincir.zincir_uret(lambda k, bas, d: _demo_klip(k, None if k == 0 else bas, plan[k], w, h, seed),
+        def demo_uret_klip(k, bas, d):
+            out = _demo_klip(k, None if k == 0 else bas, plan[k], w, h, seed)
+            if progress_cb:
+                progress_cb(k + 1, len(plan))
+            return out
+
+        klipler = _zincir.zincir_uret(demo_uret_klip,
                                       len(plan), capa=lambda k: _demo_klip(0, None, 1, w, h, seed)[0], log=print)
         kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol)
         time.sleep(0.3)
@@ -306,6 +312,8 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol):
             out = hizlandir.calistir(i2v, kw, vae_turu)
         print(f"[t2v] klip {k + 1}/{len(plan)} hazır ({plan[k]} kare, "
               f"{'T2V' if k == 0 or i2v is None else 'I2V zincir'}, seed {tohum})", flush=True)
+        if progress_cb:
+            progress_cb(k + 1, len(plan))
         return out
 
     # Zincir yoksa her klip "kesim": zincir_uret ilk kareyi atmaz, renk eşlemez (bağımsız klip)
@@ -444,7 +452,16 @@ def uret(prompt, negatif, cozunurluk, saniye, kalite, konu, ref_ses, ses_adi,
     clip_bilgi = f" ({n_clips_tahmin} klip, zincirli)" if n_clips_tahmin > 1 else ""
     progress((i, n), desc=f"🎬 Video üretiliyor{clip_bilgi} (Wan2.1-14B)..." if not DEMO else f"🎬 Deneme videosu üretiliyor{clip_bilgi}...")
     yol = ad + ".mp4"
-    zincir_uyari = t2v(prompt.strip(), negatif.strip(), w, h, saniye, seed, int(adim), yol)
+
+    def per_klip_progress(k_bitti, n_klip):
+        pct = (i + k_bitti / n_klip) / n
+        kalan = n_klip - k_bitti
+        desc = (f"🎬 Klip {k_bitti}/{n_klip} hazır{', ' + str(kalan) + ' klip kaldı' if kalan else ', tüm klipler tamam'}..."
+                if not DEMO else f"🎬 Deneme klip {k_bitti}/{n_klip}...")
+        progress(pct, desc=desc)
+
+    zincir_uyari = t2v(prompt.strip(), negatif.strip(), w, h, saniye, seed, int(adim), yol,
+                       progress_cb=per_klip_progress)
     i += 1
 
     ses = None
