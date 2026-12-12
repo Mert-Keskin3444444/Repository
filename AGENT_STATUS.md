@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 13 Aralık 2026, 00:35
+- **Son Güncelleme (TR):** 13 Aralık 2026, 00:40
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -23,6 +23,7 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#242` (MERGED ~00:40) — feat: reklam şablonu + I2V ürün kilidi, Bug 7
 - `#239` (MERGED ~00:35) — test: duration/frame hesabı testleri
 - `#241` (MERGED ~00:28) — fix: çeviri kalitesi, Bug 4
 - `#240` (MERGED ~00:25) — feat: boşta bekçi auto-stop (Bug 6)
