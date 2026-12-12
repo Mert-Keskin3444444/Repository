@@ -184,17 +184,14 @@ def kare_plani(saniye, zincir=True):
 def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
     """uint8 RGB kareleri tek geçişte mp4'e yazar (kare sayısı tam; ffmpeg concat + "-t -c copy" anahtar
     kareye yuvarlayıp 6 sn yerine 6.125 sn veriyordu). Önce geçici dosyaya, başarıda yerine.
-    meta: {key: value} dict ise ffmpeg -metadata olarak gömülür (ASCII > 1024 karakter kırpılır)."""
+    meta: {key: value} dict ise ayrı bir remux geçişiyle mp4'e gömülür (stdin encode'da bazı ffmpeg
+    sürümleri -metadata'yı düşürdüğü için iki aşamalı yöntem kullanılır)."""
     import numpy as np
     h, w = kareler[0].shape[:2]
     gecici = os.path.splitext(yol)[0] + ".yarim.mp4"
-    meta_args = []
-    if meta:
-        for k, v in meta.items():
-            meta_args += ["-metadata", f"{k}={str(v)[:1024]}"]
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium",
-                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] + meta_args + [gecici],
+                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", gecici],
                           stdin=subprocess.PIPE)
     try:
         for f in kareler:
@@ -206,7 +203,23 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
         if os.path.exists(gecici):
             os.remove(gecici)
         raise RuntimeError(f"ffmpeg kare yazma hatası (kod {rc})")
-    os.replace(gecici, yol)
+    if meta:
+        meta_args = [item for k, v in meta.items() for item in ["-metadata", f"{k}={str(v)[:1024]}"]]
+        gecici2 = os.path.splitext(yol)[0] + ".meta.mp4"
+        r = subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", gecici, "-c", "copy",
+             "-movflags", "+faststart"] + meta_args + [gecici2],
+            capture_output=True,
+        )
+        if r.returncode == 0 and os.path.exists(gecici2):
+            os.remove(gecici)
+            os.replace(gecici2, yol)
+        else:
+            if os.path.exists(gecici2):
+                os.remove(gecici2)
+            os.replace(gecici, yol)
+    else:
+        os.replace(gecici, yol)
 
 
 def _demo_klip(k, bas, n_kare, w, h, seed):
