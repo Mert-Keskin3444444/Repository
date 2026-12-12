@@ -23,6 +23,7 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#244` (MERGED ~02:46) — feat: tam süre ortam yatağı + ducking (FAZ C)
 - `#248` (MERGED ~02:40) — fix: bekçi async hotfix
 - `#246` (MERGED ~02:40) — feat: 4K renk zinciri GPU (FAZ C)
 - `#245` (MERGED ~02:32) — feat: WAN_FLOW_SHIFT env var (FAZ C)
