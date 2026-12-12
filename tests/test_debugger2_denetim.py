@@ -248,3 +248,31 @@ def test_uretim_patlarsa_onceki_klipler_silinir(w, monkeypatch, tmp_path):
         w._generate_clips_worker("p", "n", 32, 16, 5, 4, 4, 1.0, 1, "ts", "u")
     assert sayac["n"] == 3
     assert list(tmp_path.glob("*.mp4")) == []  # klip 1 ve 2 silindi
+
+
+# --- QC kapısı: ses ölçümü görüntüyü çözmez ---------------------------------------------------------
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+def test_qc_ses_olcumu_goruntu_cozmez_sonuc_ayni(sm, tmp_path, monkeypatch):
+    import qc_kapisi
+    v = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x240:r=30:d=3",
+                    "-f", "lavfi", "-i", "sine=f=440:d=3", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", str(v)], check=True)
+    gercek = qc_kapisi._run
+    komutlar = []
+
+    def izle(cmd, timeout=25):
+        komutlar.append(cmd)
+        return gercek(cmd, timeout)
+
+    monkeypatch.setattr(qc_kapisi, "_run", izle)
+    yeni = qc_kapisi.check_audio(str(v), dict(qc_kapisi.DEFAULT_THRESHOLDS), audio_bekleniyor=True)
+    ff = next(c for c in komutlar if c[0] == "ffmpeg")
+    assert "-vn" in ff
+    # aynı ölçüm görüntü çözülerek (eski komut) yapılınca sonuç değişmemeli
+    eski_cmd = [x for x in ff if x != "-vn"]
+    _, stderr, _ = gercek(eski_cmd, 25)
+    import re as _re
+    eski_i = float(_re.search(r'"input_i" : "(-?[\d.]+)"', stderr).group(1))
+    assert yeni["has_audio"] and yeni["integrated_lufs"] == round(eski_i, 1)
