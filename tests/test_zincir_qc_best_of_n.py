@@ -55,7 +55,7 @@ def test_low_quality_min_score_sabiti(qc_mod):
 
 
 # ---------------------------------------------------------------------------
-# 3. Best-of-N: skor LOW_QUALITY_MIN_SCORE (0.17) üzerindeyse status=low_quality_warning
+# 3. Best-of-N: skor LOW_QUALITY_MIN_SCORE (0.12) üzerindeyse status=low_quality_warning
 # ---------------------------------------------------------------------------
 def test_best_of_n_low_quality_warning(z):
     """Tüm denemeler reroll=True; skor 0.18 → best-of-N fallback uyarısıyla devam."""
@@ -84,11 +84,11 @@ def test_best_of_n_low_quality_warning(z):
 
 
 # ---------------------------------------------------------------------------
-# 4. Best-of-N: skor LOW_QUALITY_MIN_SCORE (0.17) altındaysa da en iyi deneme (qc_failed); skor yoksa son
+# 4. Best-of-N: skor LOW_QUALITY_MIN_SCORE (0.12) altındaysa da en iyi deneme (qc_failed); skor yoksa son
 # ---------------------------------------------------------------------------
 def test_best_of_n_esik_altinda_en_iyi_deneme_qc_failed(z):
-    """Skorlar 0.12 ve 0.10 — eşik altı: yine en iyi (ilk) deneme teslim edilir, qc_failed loglanır."""
-    skorlar = iter([0.12, 0.10])
+    """Skorlar 0.11 ve 0.09 — eşik altı: yine en iyi (ilk) deneme teslim edilir, qc_failed loglanır."""
+    skorlar = iter([0.11, 0.09])
 
     def qc(k, frames, **kwargs):
         return {"reroll": True, "errors": ["prompt_mismatch"],
@@ -106,7 +106,7 @@ def test_best_of_n_esik_altinda_en_iyi_deneme_qc_failed(z):
                           max_deneme=2, log=logs.append)
     assert uretilen == [0, 1]
     assert int(sonuc[0][0][0, 0, 0]) == 10          # ilk (skoru yüksek) denemenin kareleri
-    assert any("qc_failed" in m and "0.120" in m for m in logs), logs
+    assert any("qc_failed" in m and "0.110" in m for m in logs), logs
 
 
 def test_best_of_n_skor_yoksa_son_deneme(z):
