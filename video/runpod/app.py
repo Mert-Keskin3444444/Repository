@@ -231,7 +231,6 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
                   f"video metadatasız kaydediliyor: "
                   + r.stderr.decode(errors="replace")[:200], flush=True)
             os.replace(gecici, yol)
-            )
     else:
         os.replace(gecici, yol)
 
