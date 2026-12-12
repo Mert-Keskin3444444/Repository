@@ -136,7 +136,8 @@ def test_per_klip_progress_cb_cagrilir(app, tmp_path, saniye):
     """t2v() progress_cb'yi her klip bittikten sonra (k_bitti, n_klip) ile çağırmalı."""
     yol = tmp_path / "v.mp4"
     cagrilar = []
-    app.t2v("fox", "", 64, 48, saniye, 7, 4, str(yol), progress_cb=cagrilar.append)
+    app.t2v("fox", "", 64, 48, saniye, 7, 4, str(yol),
+            progress_cb=lambda k, n: cagrilar.append((k, n)))
     _, plan = app.kare_plani(saniye, zincir=True)
     n_klip = len(plan)
     assert len(cagrilar) == n_klip
