@@ -509,13 +509,15 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
-                    path = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                    path, _upscaler_name = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_gpu_reload_worker)
-            job["_t_upscale"] = round(time.time() - _t0_upscale, 1)
+            job["_t_upscale"]    = round(time.time() - _t0_upscale, 1)
+            job["_upscaler_name"] = _upscaler_name
         else:
-            job["_t_upscale"] = None
+            job["_t_upscale"]    = None
+            job["_upscaler_name"] = None
 
         # --- Lipsync + ses gömme ---
         lipsync_warning = None
@@ -566,6 +568,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             "load_sn":        job.get("_t_load"),
             "diffusion_sn":   job.get("_t_diffusion"),
             "upscale_sn":     job.get("_t_upscale"),
+            "upscaler":       job.get("_upscaler_name"),
             "ses_mux_sn":     job.get("_t_ses_mux"),
             "qc_sn":          t_qc_sure,
             "retry_sayisi":   job.get("_retry_count", 0),

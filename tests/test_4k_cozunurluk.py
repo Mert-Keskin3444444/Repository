@@ -52,10 +52,12 @@ def test_hd60_worker_hedef_ve_fps_gecirir(monkeypatch, tmp_path):
     monkeypatch.setattr(workers.subprocess, "run", lambda cmd, **kw: cagri.append(cmd))
     giris = tmp_path / "v.mp4"
     giris.write_bytes(b"x")
-    assert workers._hd60_worker(str(giris), "4k").endswith("_4k24.mp4")
+    path_4k, _ = workers._hd60_worker(str(giris), "4k")
+    assert path_4k.endswith("_4k24.mp4")
     assert cagri[-1][-4:] == ["--hedef", "4k", "--fps", "24"]
     giris.write_bytes(b"x")
-    assert workers._hd60_worker(str(giris)).endswith("_1080p60.mp4")  # varsayılan davranış aynı
+    path_1080p, _ = workers._hd60_worker(str(giris))
+    assert path_1080p.endswith("_1080p60.mp4")  # varsayılan davranış aynı
     assert cagri[-1][-4:] == ["--hedef", "1080p", "--fps", "60"]
 
 
