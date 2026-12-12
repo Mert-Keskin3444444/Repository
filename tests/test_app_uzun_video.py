@@ -63,8 +63,11 @@ def test_6_saniye_bosa_uretim_yok(app):
 
 
 def _probe(yol):
-    r = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries",
-                        "stream=width,height,r_frame_rate,nb_read_frames:format=duration", "-of", "json", str(yol)],
+    r = subprocess.run(["ffprobe", "-v", "error", "-count_frames",
+                        "-show_entries", "stream=width,height,r_frame_rate,nb_read_frames",
+                        "-show_entries", "format=duration",
+                        "-show_entries", "format_tags",
+                        "-of", "json", str(yol)],
                        capture_output=True, text=True, check=True)
     return json.loads(r.stdout)
 
@@ -129,6 +132,19 @@ def test_gercek_yol_zincir_ve_tek_metin_kodlama(monkeypatch, app, tmp_path):
     uyari = app.t2v("fox", "", 64, 48, 11, 7, 4, str(yol))
     assert "I2V" in uyari and [c[0] for c in cagri] == ["t2v", "t2v", "t2v"]
     assert int(_probe(yol)["streams"][0]["nb_read_frames"]) == 176
+
+
+def test_demo_video_meta_gomulu(app, tmp_path):
+    """t2v() DEMO modunda title ve comment meta-etiketlerini mp4'e gömer."""
+    yol = tmp_path / "m.mp4"
+    app.t2v("red fox running", "", 64, 48, 6, 42, 4, str(yol))
+    p = _probe(yol)
+    tags = p.get("format", {}).get("tags", {})
+    # ffmpeg büyük harf de yazabilir; büyük/küçük harf yok say
+    tags_lower = {k.lower(): v for k, v in tags.items()}
+    assert "title" in tags_lower and "red fox" in tags_lower["title"]
+    comment = tags_lower.get("comment", "")
+    assert "seed=42" in comment and "dim=64x48" in comment and "saniye=6" in comment
 
 
 @pytest.mark.parametrize("saniye", [6, 11])
