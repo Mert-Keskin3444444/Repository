@@ -276,7 +276,7 @@ video{width:100%;display:block}
         <span class="toggle-label">Promptu otomatik geliştir</span>
         <span class="toggle-badge">AI</span>
       </label>
-      <label class="toggle-row" for="dikey">
+      <label class="toggle-row" style="margin-top:12px" for="dikey">
         <input type="checkbox" id="dikey">
         <span class="toggle-track"></span>
         <span class="toggle-label">Dikey video (9:16 · Shorts/Reels)</span>
@@ -350,13 +350,13 @@ video{width:100%;display:block}
             <span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span>
           </div>
         </label>
-        <label class="res-card res-genis" data-val="4k">
+        <label class="res-card" data-val="4k">
           <input type="radio" name="res" value="4k">
           <div class="res-top">
             <span class="res-name">4K 60fps</span>
             <span class="res-check">✓</span>
           </div>
-          <div class="res-desc">720p üretim + büyütme · En yavaş</div>
+          <div class="res-desc">4K büyütme (ESRGAN) · En yavaş</div>
           <div class="speed-dots">
             <span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span>
           </div>
