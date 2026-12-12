@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 13 Aralık 2026, 00:40
+- **Son Güncelleme (TR):** 13 Aralık 2026, 00:05 (güncellendi: Faz A+B tamamlandı)
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -78,3 +78,9 @@
 ## En Son Koordinatör Özeti
 
 12 Aralık akşamı: torch/triton cache network volume'e taşındı (#226/#227), QC best-of-N eklendi (#228). 4K60+sesli test videosu QC eşiğini geçemedi (0.199 max, eşik 0.20), teslim edildi ve hazırdı; fakat koordinatör indirmeden önce pod'u durdurdu → ephemeral disk kaybı. Pod `nsfw56lzsbf8pd`, ~2s 16dk çalıştı, ~$1.34 harcandı, şu an EXITED. Yeni hedef: "Turbo 2-3 dk" ve output path'i kalıcı storage'a taşımak.
+
+## Faz Durumu
+
+**Faz A + Faz B tamamlandı, gerçek 10 sn 4K60 sesli Turbo testi için hazır**
+
+Son merge edilen PR'lar (Faz A+B): #235, #237, #238, #239, #240, #241, #242 — hepsi CI yeşil, squash merge edildi.
