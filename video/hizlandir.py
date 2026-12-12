@@ -21,10 +21,13 @@ Ayarlar ve TAHMİNİ etkileri (A40'ta ölçülmedi; kesin sayı kıyaslamadan ge
 
 Önbellek tipi hızlandırmalar (TeaCache / MagCache / FirstBlockCache) 4 adımlı damıtılmış (turbo) modda
 bilerek YOK: atlanacak adım kalmıyor, tek adım atlamak bile %25 hesabı ve görünür kaliteyi götürür.
-Çok adımlı modlarda (sinema 25 adım + CFG, LoRA'sız 50 adım) First Block Cache isteğe bağlıdır:
-  HIZ_ONBELLEK=<eşik>  (ör. 0.05) yalnızca adım >= ONBELLEK_MIN_ADIM olan üretimlerde açılır, istek
-                   bitince kapanır. Varsayılan KAPALI: kalite etkisi pod'da aynı seed A/B ile ölçülmeden
-                   açılmaz. Eşik büyüdükçe daha çok adım atlanır (daha hızlı, kalite riski artar).
+Turbo mod 6 adımda da (ONBELLEK_MIN_ADIM altında) önbellek açılmaz. Çok adımlı modlarda:
+  sinema (20 adım + CFG 5)  First Block Cache varsayılan AÇIK, dengeli eşik SINEMA_ONBELLEK_ESIGI (0.05):
+                   yalnız ardışık adımlarda ilk blok çıktısı %5'ten az değişirse kalan bloklar atlanır.
+  LoRA'sız 50 adım  varsayılan KAPALI.
+  HIZ_ONBELLEK=<eşik>  ikisini de ezer (ör. 0.08 daha hızlı); HIZ_ONBELLEK=0 hepsini kapatır.
+                   Yalnızca adım >= ONBELLEK_MIN_ADIM olan üretimlerde açılır, istek bitince kapanır.
+                   Eşik büyüdükçe daha çok adım atlanır (daha hızlı, kalite riski artar).
 """
 import contextlib
 import os
@@ -100,12 +103,17 @@ def _parcalar(pipe):
 
 
 ONBELLEK_MIN_ADIM = 10
+SINEMA_ONBELLEK_ESIGI = 0.05  # sinema modunda First Block Cache (HIZ_ONBELLEK verilmemişse)
 
 
-def onbellek_esigi():
-    """HIZ_ONBELLEK ortam değişkeninden First Block Cache eşiği. Boş / 0 / geçersiz -> None (kapalı)."""
+def onbellek_esigi(varsayilan=None):
+    """HIZ_ONBELLEK ortam değişkeninden First Block Cache eşiği. 0 / off / geçersiz -> None (kapalı).
+    Değişken hiç verilmemişse (boş) `varsayilan` döner: sinema modu kendi dengeli eşiğini verir,
+    HIZ_ONBELLEK=0 ile pod'da kapatılabilir."""
     deger = os.environ.get("HIZ_ONBELLEK", "").strip().lower()
-    if deger in ("", "0", "off", "kapali", "kapalı"):
+    if deger == "":
+        return varsayilan if varsayilan and varsayilan > 0 else None
+    if deger in ("0", "off", "kapali", "kapalı"):
         return None
     try:
         esik = float(deger)

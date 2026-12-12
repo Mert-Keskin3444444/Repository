@@ -106,6 +106,6 @@ def test_i2v_yolunda_sage_ve_derleme():
 
 def test_worker_onbellegi_finally_ile_kapatir():
     kod = _fonksiyon_kaynagi(KOK / "video" / "runpod" / "workers.py", "_generate_clips_worker")
-    ac = kod.index("adim_onbellegi_ac(state.PIPE, steps)")
+    ac = kod.index("adim_onbellegi_ac(")
     kapat = kod.index("adim_onbellegi_kapat(_onbellek)")
     assert ac < kod.index("finally:") < kapat

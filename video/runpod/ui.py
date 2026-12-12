@@ -362,6 +362,16 @@ video{width:100%;display:block}
         </label>
       </div>
     </div>
+
+    <!-- Üretim modu -->
+    <div class="field">
+      <label class="lbl">Üretim modu</label>
+      <div class="dur-pills" id="mod-row">
+        <label class="dur-pill active" data-val="turbo" data-desc="6 adım, hızlı (LightX2V + SageAttention)"><input type="radio" name="mod" value="turbo" checked><span class="dur-num" style="font-size:.8rem">Turbo</span></label>
+        <label class="dur-pill" data-val="sinema" data-desc="20 adım, en yüksek kalite, çok daha yavaş (insan/hareket sahneleri)"><input type="radio" name="mod" value="sinema"><span class="dur-num" style="font-size:.8rem">Sinema</span></label>
+      </div>
+      <div class="res-desc" id="mod-aciklama" style="margin-top:6px">6 adım, hızlı (LightX2V + SageAttention)</div>
+    </div>
   </div>
 
   <!-- Ses Ayarları -->
@@ -445,6 +455,15 @@ video{width:100%;display:block}
     pill.addEventListener('click',()=>{
       document.querySelectorAll('#dur-pills .dur-pill').forEach(p=>p.classList.remove('active'));
       pill.classList.add('active');
+    });
+  });
+
+  // Üretim modu pills (Turbo / Sinema)
+  document.querySelectorAll('#mod-row .dur-pill').forEach(pill=>{
+    pill.addEventListener('click',()=>{
+      document.querySelectorAll('#mod-row .dur-pill').forEach(p=>p.classList.remove('active'));
+      pill.classList.add('active');
+      document.getElementById('mod-aciklama').textContent=pill.dataset.desc||'';
     });
   });
 
@@ -545,7 +564,8 @@ video{width:100%;display:block}
       const motor=document.querySelector('input[name="motor"]:checked')?.value||'oto';
       const sesProfilVal=document.getElementById('ses-profil').value;
       const ttsStiVal=document.getElementById('tts-stil').value.trim();
-      const body={prompt,resolution,duration,enhance,seed:Math.floor(Math.random()*99999),
+      const mod=document.querySelector('input[name="mod"]:checked')?.value||'turbo';
+      const body={prompt,resolution,duration,enhance,mod,seed:Math.floor(Math.random()*99999),
         motor, voice:sesProfilVal||'nötr',
         ...(ttsStiVal&&{tts_stil:ttsStiVal})};
       if(dikeyKutu&&dikeyKutu.checked)body.dikey=true;  // işaretsizse sunucu prompttan anlar

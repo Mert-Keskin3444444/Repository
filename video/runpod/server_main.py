@@ -313,7 +313,12 @@ def _zincir_istek(req) -> bool:
     return bool(state.PIPE_IS_I2V) if z is None else bool(z) and bool(state.PIPE_IS_I2V)
 
 
-SINEMA_ADIM, SINEMA_CFG = 25, 5.0  # sinema kalite modu varsayılanları (istemci verirse onunki)
+# Üretim modları (istemci steps/guidance verirse onunki geçer):
+#   turbo  : fuse edilmiş LightX2V LoRA + TURBO_ADIM adım, CFG 1 (+ SageAttention). Varsayılan.
+#   sinema : turbo LoRA iptal, SINEMA_ADIM adım, CFG 5, First Block Cache (hizlandir.SINEMA_ONBELLEK_ESIGI).
+TURBO_ADIM = 6
+SINEMA_ADIM, SINEMA_CFG = 20, 5.0
+URETIM_MODLARI = ("turbo", "sinema")
 
 async def _uret_birlestir_vision(
     final_prompt, negative, width, height, clip_frames, n_clips, steps, guidance, seed,
@@ -403,7 +408,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             job["warning"] = _ku
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
 
-        # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme; 4k: 720p üretilip hd60 ile
+        # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
         width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
 
@@ -635,10 +640,11 @@ class GenerateRequest(BaseModel):
     resolution: str            = "480p"
     frames:     int            = 17
     duration:   float          = 0.0
-    steps:      int            = 4
+    steps:      int            = TURBO_ADIM
     guidance:   float          = 1.0
     seed:       int            = 42
     enhance:    bool           = True
+    mod:        Optional[str]  = None    # "turbo" (varsayılan) | "sinema"; None: sinema alanından
     topic:   Optional[str] = None    # kısa konu → genişletilir; tam metinse aynen okunur
     speech:  Optional[str] = None    # hazır seslendirme metni (aynen okunur)
     voice:   str           = "nötr"
@@ -656,8 +662,9 @@ class GenerateRequest(BaseModel):
     avoid:         Optional[str]  = None   # kaçınılacaklar (CFG > 1 iken negatif prompta eklenir)
     sfx_events:    Optional[list] = None   # [{"sfx","mod":"ortam"|"an","hafif","pencere"}]
     lipsync:       Optional[bool] = None   # None: otomatik; False: ekran dışı anlatım (dudak senkronu yok)
-    # Sinema kalite modu (Mert kararı, isteğe bağlı): turbo LoRA kapalı, 25 adım, CFG 5, 480p üretim
-    # + 4K/24 büyütme. İnsan/hareket sahnelerinde el/kol bozulmasını azaltır; 5 sn klip ~15-20 dk sürer.
+    # Sinema kalite modu (Mert kararı, isteğe bağlı): turbo LoRA kapalı, 20 adım, CFG 5, First Block
+    # Cache, 480p üretim + büyütme. İnsan/hareket sahnelerinde el/kol bozulmasını azaltır, çok daha yavaş.
+    # Eski istemciler için korunur; mod="sinema" ile aynı.
     sinema:        bool           = False
     dikey:         Optional[bool] = None   # 9:16; None: prompttan ("dikey video", "9:16", "shorts"...)
     # Kare zincirleme (zincir.py): her klip öncekinin son karesinden başlar, klip bazlı QC + re-roll.
@@ -678,6 +685,10 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, f"frames 1-{config.MAX_FRAMES} arasinda olmali")
     if req.steps < 1 or req.steps > 100:
         raise HTTPException(400, "steps 1-100 arasinda olmali")
+    if req.mod is not None and req.mod not in URETIM_MODLARI:
+        raise HTTPException(400, f"mod şunlardan biri olmali: {', '.join(URETIM_MODLARI)}")
+    if req.mod == "turbo" and req.sinema:
+        raise HTTPException(400, "mod='turbo' ile sinema=true birlikte verilemez")
     if req.guidance < 0 or req.guidance > 30:
         raise HTTPException(400, "guidance 0-30 arasinda olmali")
     if req.topic and len(req.topic.strip()) > 400:
@@ -745,16 +756,18 @@ def _validate_generate_request(req: GenerateRequest):
                                  "her klip bir önceki klibin son karesinden başlar, bu da görüntüden video ister")
     if state.PIPE_IS_I2V:
         _validate_reference_image(req.reference_image_b64)
-    # Damitma (LightX2V) LoRA'si yoksa 4 adim / CFG 1.0 eksik ornekleme -> bulanik cikti.
+    # Mod normalizasyonu: aşağı akış (turbo_kapali, 480p üretim) req.sinema'ya bakar.
+    req.mod = req.mod or ("sinema" if req.sinema else "turbo")
+    req.sinema = req.mod == "sinema"
+    verilen = req.model_fields_set
+    # Damitma (LightX2V) LoRA'si yoksa turbo adim / CFG 1.0 eksik ornekleme -> bulanik cikti.
     # Yalnizca istemci adim/CFG belirtmediyse tam kalite varsayilanina gec (/shorts ile ayni).
     if not state.USING_LORA:
-        verilen = req.model_fields_set
         if "steps" not in verilen:
             req.steps = 50
         if "guidance" not in verilen:
             req.guidance = 5.0
     if req.sinema:
-        verilen = req.model_fields_set
         if "steps" not in verilen:
             req.steps = SINEMA_ADIM
         if "guidance" not in verilen:
@@ -1032,7 +1045,7 @@ async def generate(req: GenerateRequest):
     path = None
     teslim = False
     try:
-        # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme; 4k: 720p üretilip hd60 ile
+        # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
         width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
 
@@ -1259,7 +1272,7 @@ async def generate_shorts(req: ShortsRequest):
         # BUG-1 FIX: Wan2.1 max 81 kare destekler
         n_frames = min(n_frames, config.MAX_FRAMES)
 
-        steps    = req.steps    or (4 if state.USING_LORA else 50)
+        steps    = req.steps    or (TURBO_ADIM if state.USING_LORA else 50)
         guidance = req.guidance or (1.0 if state.USING_LORA else 5.0)
         negative = req.negative or config.WAN_NEGATIVE
 
