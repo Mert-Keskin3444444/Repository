@@ -150,14 +150,18 @@ def zincir_uret(
                 f"yeniden üretiliyor ({deneme + 2}/{max_deneme})")
         if karar.get("reroll"):
             # best-of-N fallback: tüm denemeler başarısız → en yüksek skorlu denemeyi kullan (eşik altı)
-            if en_iyi_skor is not None and en_iyi_skor >= _LOW_QUALITY_MIN_SCORE and en_iyi_frames is not None:
+            # Net kural (server_main._uret_birlestir_vision ile aynı): skor varsa her zaman en iyi deneme;
+            # eşik üstü low_quality_warning, altı qc_failed. Skor yoksa son deneme (qc_failed).
+            if en_iyi_skor is not None and en_iyi_frames is not None:
                 frames = en_iyi_frames
-                karar = {**en_iyi_karar, "status": "low_quality_warning",
-                         "best_score": round(en_iyi_skor, 4)}
+                durum = "low_quality_warning" if en_iyi_skor >= _LOW_QUALITY_MIN_SCORE else "qc_failed"
+                karar = {**en_iyi_karar, "status": durum, "best_score": round(en_iyi_skor, 4)}
                 log(f"[zincir] klip {k + 1} QC'den {max_deneme} denemede geçemedi; "
-                    f"best-of-N fallback: skor={en_iyi_skor:.3f} (uyarı ile teslim)")
+                    f"best-of-N: en iyi deneme skor={en_iyi_skor:.3f} ({durum}, uyarı ile teslim)")
             else:
-                log(f"[zincir] klip {k + 1} QC'den {max_deneme} denemede geçemedi; en son üretimle devam")
+                karar = {**karar, "status": "qc_failed"}
+                log(f"[zincir] klip {k + 1} QC'den {max_deneme} denemede geçemedi; uyum skoru yok, "
+                    f"en son üretimle devam (qc_failed)")
         if zincirli:
             if renk:
                 frames = renk_esle(frames, bas)

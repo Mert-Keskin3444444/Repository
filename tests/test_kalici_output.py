@@ -155,3 +155,35 @@ def test_lifespan_disk_doluysa_uyari_basar(sm, monkeypatch, capsys):
             pass
     asyncio.run(_calis())
     assert "çıktı diski" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("mod,kod", [("sinema", 400), ("bozuk", 400)])
+def test_shorts_mod_sessizce_yok_sayilmaz(sm, monkeypatch, mod, kod):
+    """/shorts mod alanı: sinema/bilinmeyen mod açıkça reddedilir (eskiden yok sayılıp turbo üretiliyordu)."""
+    monkeypatch.setattr(sm.state, "PIPE", object())
+    from fastapi.testclient import TestClient
+    r = TestClient(sm.app).post("/shorts", json={"prompt": "a cat", "mod": mod})
+    assert r.status_code == kod
+    if mod == "sinema":
+        assert "/jobs/generate" in r.json()["detail"]
+
+
+def test_shorts_turbo_modu_kabul_edilir(sm, monkeypatch):
+    monkeypatch.setattr(sm.state, "PIPE", object())
+    monkeypatch.setattr(sm.state, "_GPU_LOCK", asyncio.Lock(), raising=False)
+    gelen = {}
+
+    def inference(prompt, neg, w, h, n, steps, g, seed):
+        gelen["steps"] = steps
+        return ["kare"]
+
+    def encode(frames, path):
+        Path(path).write_bytes(b"\x00" * 32)
+
+    monkeypatch.setattr(sm.workers, "_shorts_inference_worker", inference)
+    monkeypatch.setattr(sm.workers, "_shorts_encode_worker", encode)
+    monkeypatch.setattr(sm.state, "USING_LORA", True)
+    from fastapi.testclient import TestClient
+    r = TestClient(sm.app).post("/shorts", json={"prompt": "a cat", "mod": "turbo"})
+    assert r.status_code == 200, r.text
+    assert gelen["steps"] == sm.TURBO_ADIM

@@ -330,22 +330,27 @@ def test_best_of_n_ikinci_deneme_daha_iyiyse_o_teslim(sm, monkeypatch, tmp_path)
     assert not Path(c["yollar"][0]).exists()
 
 
-def test_esik_altindaysa_son_deneme_uyarisiz_teslim(sm, monkeypatch, tmp_path):
-    """En iyi skor < 0.17: best-of-N uyarısı yok, eski davranış (son deneme) korunur."""
+def test_esik_altindaysa_yine_en_iyi_deneme_qc_failed(sm, monkeypatch, tmp_path):
+    """En iyi skor < 0.17: yine en iyi deneme teslim edilir (sondan iyi), status=qc_failed + uyarı."""
     monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
     c = _kur_dosyali(sm, monkeypatch, tmp_path, [_kaldi(0.16), _kaldi(0.10)])
     job = {}
     path, v = _calistir(sm, tmp_path, job)
-    assert Path(path).read_bytes() == b"deneme2" and "status" not in v and "warning" not in job
-    assert not Path(c["yollar"][0]).exists()
+    assert Path(path).read_bytes() == b"deneme1"
+    assert v["status"] == "qc_failed" and v["best_score"] == 0.16 and v["best_deneme"] == 1
+    assert job["vision_qc"]["status"] == "qc_failed" and "eşik altında" in job["warning"]
+    assert not Path(c["yollar"][1]).exists()
 
 
-def test_skorsuz_kalinca_son_deneme(sm, monkeypatch, tmp_path):
-    """CLIP yoksa (skor None) best-of-N seçemez: son deneme teslim edilir."""
+def test_skorsuz_kalinca_son_deneme_qc_failed(sm, monkeypatch, tmp_path):
+    """CLIP yoksa (skor None) best-of-N seçemez: son deneme, status=qc_failed + uyarı."""
     monkeypatch.delenv("MERT_VISION_MAX_DENEME", raising=False)
     _kur_dosyali(sm, monkeypatch, tmp_path, [KALDI, KALDI])
-    path, v = _calistir(sm, tmp_path, {})
-    assert Path(path).read_bytes() == b"deneme2" and "status" not in v
+    job = {}
+    path, v = _calistir(sm, tmp_path, job)
+    assert Path(path).read_bytes() == b"deneme2"
+    assert v["status"] == "qc_failed" and v["best_score"] is None and v["best_deneme"] == 2
+    assert "uyum skoru yok" in job["warning"]
 
 
 def test_ikinci_denemede_gecerse_ilk_silinir(sm, monkeypatch, tmp_path):
