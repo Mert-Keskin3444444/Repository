@@ -68,10 +68,29 @@ def _to_arr(frame):
     return arr
 
 
-def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps: int = 60) -> bool:
+def _rife_plani(n: int, dst_fps: int, ilk_atla: bool = False) -> list:
+    """n kaynak kareden (SRC_FPS) dst_fps çıkışın planı: çıkış başına (i, t). t == 0 ise kaynak kare i
+    olduğu gibi, değilse i ile i+1 arasında t konumunda RIFE ara karesi. ilk_atla: ilk çıkış karesi
+    (kaynak kare 0) yazılmaz; zincirde kare 0 bir önceki klibin son karesidir, zaten yazıldı."""
+    total_out = math.ceil((n - 1) * dst_fps / config.SRC_FPS) + 1
+    plan = []
+    for j in range(1 if ilk_atla else 0, total_out):
+        p = j * config.SRC_FPS / dst_fps
+        i = int(p + 1e-6)
+        if i >= n - 1:
+            plan.append((n - 1, 0.0))
+            continue
+        t = p - i
+        plan.append((i, 0.0 if t < 1e-6 else t))
+    return plan
+
+
+def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps: int = 60,
+                   ilk_atla: bool = False) -> bool:
     """
     In-process RIFE ile kareler -> 60fps MP4 (rawvideo pipe, PNG yok, tek ffmpeg gecisi).
     state.RIFE_NET None ise False doner (subprocess fallback'e gecer).
+    ilk_atla: bkz. _rife_plani (zincirde klip sınırı boyunca ara kare üretmek için).
     """
     if state.RIFE_NET is None:
         return False
@@ -80,8 +99,7 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
     pw = math.ceil(width  / al) * al
     sl = [16.0, 8.0, 4.0, 2.0, 1.0]
     fr = [_to_arr(f) for f in frames_data]
-    n  = len(fr)
-    total_out = math.ceil((n - 1) * dst_fps / config.SRC_FPS) + 1
+    plan = _rife_plani(len(fr), dst_fps, ilk_atla)
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{width}x{height}", "-r", str(dst_fps), "-i", "-",
@@ -96,37 +114,21 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
 
     try:
         with torch.no_grad():
-            j = 0
-            for i in range(n - 1):
-                exact_ts  = []
-                interp_ts = []
-                while j < total_out:
-                    p = j * config.SRC_FPS / dst_fps
-                    if p >= i + 1:
-                        break
-                    t = p - i
-                    if t < 1e-6:
-                        exact_ts.append(j)
-                    else:
-                        interp_ts.append(t)
-                    j += 1
-                for _ in exact_ts:
+            onceki_i, pair = None, None
+            for i, t_val in plan:
+                if t_val == 0.0:
                     ff.stdin.write(fr[i].tobytes())
-                if interp_ts:
-                    I0   = to_t(fr[i])
-                    I1   = to_t(fr[i + 1])
-                    pair = torch.cat([I0, I1], 1)  # [1, 6, ph, pw]
-                    for t_val in interp_ts:
-                        tt_s = torch.tensor([[[[t_val]]]], device="cuda")
-                        with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
-                            out = state.RIFE_NET(pair, tt_s, sl)[2][-1]
-                        fm = (
-                            out[0, :, :height, :width].clamp(0, 1) * 255
-                        ).round().byte().permute(1, 2, 0).cpu().numpy()
-                        ff.stdin.write(fm.tobytes())
-            while j < total_out:
-                ff.stdin.write(fr[-1].tobytes())
-                j += 1
+                    continue
+                if i != onceki_i:
+                    pair = torch.cat([to_t(fr[i]), to_t(fr[i + 1])], 1)  # [1, 6, ph, pw]
+                    onceki_i = i
+                tt_s = torch.tensor([[[[t_val]]]], device="cuda")
+                with torch.autocast("cuda", dtype=torch.float16, enabled=state.RIFE_HALF):
+                    out = state.RIFE_NET(pair, tt_s, sl)[2][-1]
+                fm = (
+                    out[0, :, :height, :width].clamp(0, 1) * 255
+                ).round().byte().permute(1, 2, 0).cpu().numpy()
+                ff.stdin.write(fm.tobytes())
     except (BrokenPipeError, OSError):
         pass
     except Exception as _rife_err:
@@ -203,7 +205,10 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
         raise RuntimeError(f"ffmpeg MP4 yazma hatasi: {stderr}") from e
 
 
-def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60) -> bool:
+_ILK_KARE_AT = "trim=start_frame=1,setpts=PTS-STARTPTS"
+
+
+def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60, ilk_atla: bool = False) -> bool:
     """Subprocess RIFE geri dönüşü: 16 fps klip -> dst_fps (1080p: 60, 4K: 24).
 
     Eskiden 2x RIFE (32 fps) + ffmpeg fps=60 ile kare KOPYALIYORDU (32->60 düzensiz tekrar = takılma) ve
@@ -216,7 +221,7 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60) ->
         subprocess.run(
             [sys.executable, config.RIFE_SCRIPT,
              "--video", path_raw, "--fps", str(dst_fps), "--out", path_60,
-             "--crf", ARA_CRF, "--preset", ARA_PRESET],
+             "--crf", ARA_CRF, "--preset", ARA_PRESET, *(["--vf", _ILK_KARE_AT] if ilk_atla else [])],
             check=True, capture_output=True
         )
         return os.path.isfile(path_60) and os.path.getsize(path_60) > 0
@@ -226,11 +231,11 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60) ->
         return False
 
 
-def _fps_kopyala(path_in: str, path_out: str, dst_fps: int) -> None:
+def _fps_kopyala(path_in: str, path_out: str, dst_fps: int, ilk_atla: bool = False) -> None:
     """RIFE hiç çalışmazsa son çare: kare tekrarıyla dst_fps'e çevirir. Birleştirilen tüm klipler aynı fps'te
     olmalı (concat -c copy farklı fps'li klipleri bozuk zamanlamayla birleştirir)."""
     subprocess.run(
-        ["ffmpeg", "-y", "-i", path_in, "-vf", f"fps={dst_fps}",
+        ["ffmpeg", "-y", "-i", path_in, "-vf", f"fps={dst_fps}" + (f",{_ILK_KARE_AT}" if ilk_atla else ""),
          "-c:v", "libx264", "-preset", ARA_PRESET, "-crf", ARA_CRF, "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", path_out],
         check=True, capture_output=True,
@@ -366,23 +371,32 @@ def _sil(*yollar) -> None:
             print(f"[temizlik] silinemedi: {p}: {exc}")
 
 
-def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates):
-    """Tek klibin karelerini 60 fps (ya da 4K'da 24) MP4'e yazar; listeleri yerinde günceller."""
+def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates,
+              onceki_kare=None):
+    """Tek klibin karelerini 60 fps (ya da 4K'da 24) MP4'e yazar; listeleri yerinde günceller.
+
+    onceki_kare: zincirde bir önceki klibin son karesi. Klip başına eklenip RIFE sınır boyunca da ara
+    kare üretir, sonra bu kare (zaten önceki klipte yazıldı) çıkıştan atılır. Eskiden her klip ayrı
+    ara karelendiği için sınırda 1/16 sn'lik hareket tek 1/60 sn'lik adıma sıkışıyordu (her geçişte
+    3.75 kat hız sıçraması = takılma) ve her geçişte ~0.046 sn kayboluyordu."""
     pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
     path_60 = pfx + "_60fps.mp4"
     t_clip  = time.time()
+    ilk_atla = onceki_kare is not None
+    if ilk_atla:
+        frames_data = [onceki_kare, *frames_data]
 
-    if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps):
+    if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps, ilk_atla=ilk_atla):
         clip_60_paths.append(path_60)
     else:
         path_raw = pfx + "_raw16.mp4"
         path_32  = pfx + "_32fps.mp4"
         intermediates.extend([path_raw, path_32])
         _frames_to_mp4_pipe(frames_data, path_raw, width, height)
-        if not _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps):
+        if not _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps, ilk_atla=ilk_atla):
             print(f"[generate] RIFE yok/başarısız: klip {clip_idx+1} kare tekrarıyla {dst_fps} fps'e çevriliyor")
             try:
-                _fps_kopyala(path_raw, path_60, dst_fps)
+                _fps_kopyala(path_raw, path_60, dst_fps, ilk_atla=ilk_atla)
             except BaseException:
                 _sil(path_60)
                 raise
@@ -557,8 +571,10 @@ def _generate_clips_worker(
             klipler = _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,
                                        steps, guidance, seed, _ref_image, job)
             for clip_idx, frames_data in enumerate(klipler):
+                # zincirde klip k, k-1'in son karesinden devam eder (kesim yok): sınır da ara karelenir
                 _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
-                          clip_60_paths, intermediates)
+                          clip_60_paths, intermediates,
+                          onceki_kare=klipler[clip_idx - 1][-1] if clip_idx else None)
         else:
             for clip_idx in range(n_clips):
                 if job is not None:

@@ -199,7 +199,7 @@ def test_rife_yoksa_klip_yine_hedef_fpste(w, monkeypatch, tmp_path):
     monkeypatch.setattr(w, "_frames_to_mp4_pipe", lambda k, yol, a, b: Path(yol).write_bytes(b"raw"))
     monkeypatch.setattr(w, "_rife_to_60", lambda *a, **k: False)
     fpsler = []
-    monkeypatch.setattr(w, "_fps_kopyala", lambda gir, cik, fps: (fpsler.append(fps), Path(cik).write_bytes(b"x")))
+    monkeypatch.setattr(w, "_fps_kopyala", lambda gir, cik, fps, **k: (fpsler.append(fps), Path(cik).write_bytes(b"x")))
     yollar, ara = [], []
     w._klip_yaz([], 0, 1, "ts", "u", 32, 16, 24, yollar, ara)
     assert fpsler == [24]  # eskiden 16 fps ham klip olduğu gibi taşınıyordu (concat'ta fps karışır)
