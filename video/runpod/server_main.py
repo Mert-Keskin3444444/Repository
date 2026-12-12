@@ -26,6 +26,7 @@ import torch
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel
 
 # Yerel modüller
@@ -262,6 +263,7 @@ async def _run_tts_lipsync_pipeline(
             except FileNotFoundError:
                 pass
         else:
+            _delete_file_bg(out_sesli)
             stderr2 = r2.stderr.decode(errors="replace")[-200:]
             print(f"[pipeline] Ses gomme hatasi: {stderr2}")
 
@@ -393,6 +395,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
     """
     t0 = time.time()
     audio_path_pre = None
+    path = None
     try:
         prompt_stripped = req.prompt.strip()
         _ku = _konusma_uyarisi(prompt_stripped, req.speech)
@@ -583,6 +586,10 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         job["error"]   = str(e)
         job["elapsed"] = round(time.time() - t0, 1)
         print(f"[job:{jid[:8]}] hata: {e}")
+        # Büyütme/ses/QC adımı patlarsa o ana kadarki video (wan_*.mp4, *_4k24.mp4 ...) kimseye teslim
+        # edilmiyor: silinmezse çıktı klasöründe birikir.
+        if path:
+            _delete_file_bg(path)
     finally:
         state._pending_gpu_requests -= 1
         if audio_path_pre:
@@ -675,6 +682,11 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, "guidance 0-30 arasinda olmali")
     if req.topic and len(req.topic.strip()) > 400:
         raise HTTPException(400, "topic en fazla 400 karakter olabilir")
+    # Konuşmalı işte geçersiz motor/dil tts.py argparse'ında düşüp GPU sırası beklendikten SONRA 500 veriyordu
+    if req.motor not in _TTS_MOTORLARI:
+        raise HTTPException(400, f"motor şunlardan biri olmali: {', '.join(_TTS_MOTORLARI)}")
+    if not _DIL_KODU.match(req.lang or ""):
+        raise HTTPException(400, "lang gecersiz (ornek: tr, en, pt-BR)")
     # topic verilmişse (ve speech yoksa) konuşma metnine çevir (#74; modüler sunucuya taşındı)
     if req.topic and req.topic.strip() and not req.speech:
         req.speech = _genislet_konu(req.topic.strip())
@@ -905,6 +917,7 @@ async def _sfx_uygula(path, olaylar):
         uyari = "; ".join(s[len("SFX_UYARI="):] for s in (r.stdout or "").splitlines()
                           if s.startswith("SFX_UYARI=")) or None
         return out, uyari
+    _delete_file_bg(out)  # yarım kalan efektli çıktı
     hata = "efekt betiği yok" if r is None else (r.stderr or "").strip()[-200:]
     print(f"[sfx] efektler eklenemedi, video efektsiz teslim ediliyor: {hata}")
     return path, "Ses efektleri eklenemedi; video efektsiz teslim edildi"
@@ -1016,6 +1029,8 @@ async def generate(req: GenerateRequest):
     state._pending_gpu_requests += 1
 
     audio_path_pre = None
+    path = None
+    teslim = False
     try:
         # sinema: 480p üretim (25 adım CFG 5 720p'de ~50 dk) + büyütme; 4k: 720p üretilip hd60 ile
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
@@ -1169,16 +1184,22 @@ async def generate(req: GenerateRequest):
                 if veto:
                     resp_headers["X-QC-Veto"] = ",".join(veto)
 
-        return FileResponse(
+        # Gönderim bitince silinir (/video ile aynı): eskiden senkron çıktılar diskte kalıyordu.
+        yanit = FileResponse(
             path,
             media_type="video/mp4",
             filename=os.path.basename(path),
             headers=resp_headers,
+            background=BackgroundTask(_delete_file_bg, path),
         )
+        teslim = True
+        return yanit
 
     except RuntimeError as e:
         raise HTTPException(500, str(e))
     finally:
+        if path and not teslim:
+            _delete_file_bg(path)
         state._pending_gpu_requests -= 1
         if audio_path_pre:
             try:
@@ -1273,6 +1294,21 @@ async def generate_shorts(req: ShortsRequest):
         state._pending_gpu_requests -= 1
 
 
+async def _yukleme_oku(dosya: UploadFile, sinir: int, mesaj: str, kod: int = 413) -> bytes:
+    """Yüklemeyi parça parça okur; sınır aşılır aşılmaz keser. `await file.read()` tamamını belleğe
+    alıp SONRA ölçüyordu: 500 MB sınırlı uç noktaya 5 GB gönderilince 5 GB RAM tüketiliyordu."""
+    parcalar, toplam = [], 0
+    while True:
+        parca = await dosya.read(1 << 20)
+        if not parca:
+            break
+        toplam += len(parca)
+        if toplam > sinir:
+            raise HTTPException(kod, mesaj)
+        parcalar.append(parca)
+    return b"".join(parcalar)
+
+
 def _delete_file_bg(path: str):
     try:
         os.remove(path)
@@ -1300,9 +1336,9 @@ class UpscaleResponse(BaseModel):
 
 @app.post("/upscale", response_model=UpscaleResponse)
 async def upscale(video: UploadFile = File(...)):
-    content = await video.read()
-    if len(content) > config.MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Dosya boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
+    content = await _yukleme_oku(
+        video, config.MAX_UPLOAD_BYTES,
+        f"Dosya boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
 
     uid    = uuid.uuid4().hex[:8]
     import tempfile as _tempfile
@@ -1369,21 +1405,30 @@ class TTSResponse(BaseModel):
     motor:   Optional[str] = None
 
 
+# /tts girdi doğrulaması: bilinmeyen motor sessizce Chatterbox'a düşüyordu (kullanıcı farkı görmüyordu).
+_TTS_MOTORLARI = ("oto", "voxcpm2", "trendyol", "chatterbox")
+_DIL_KODU = re.compile(r"^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$")
+_SES_ADI = re.compile(r"^[a-zA-Z0-9_-]{1,32}$")  # upload_voice ile aynı kural
+
+
 def _resolve_voice_ref(voice: Optional[str]) -> Optional[str]:
-    """Ses adından mutlak .wav yolunu döndürür; bulunamazsa None."""
+    """Ses adından mutlak .wav yolunu döndürür; bulunamazsa None.
+
+    Yalnız kayıtlı ad kabul edilir. Eskiden mutlak yol (voice="/etc/...") ve "../" içeren ad da kabul
+    ediliyordu: sunucudaki herhangi bir dosya TTS referansı olarak okunabiliyordu."""
     if not voice:
         return None
     # config.VOICE_REFS sabitlerini kontrol et
     ref = config.VOICE_REFS.get(voice.lower().strip())
     if ref and os.path.exists(ref):
         return ref
+    if not _SES_ADI.match(voice):
+        return None
     # Sesler klasöründe ara: mert -> sesler/mert.wav
-    candidate = os.path.join(config.SES_KLASORU, voice + ".wav")
-    if os.path.exists(candidate):
+    klasor = os.path.realpath(config.SES_KLASORU)
+    candidate = os.path.realpath(os.path.join(klasor, voice + ".wav"))
+    if os.path.dirname(candidate) == klasor and os.path.isfile(candidate):
         return candidate
-    # Tam yol olarak verilmiş olabilir
-    if os.path.isabs(voice) and os.path.exists(voice):
-        return voice
     return None
 
 
@@ -1398,6 +1443,10 @@ async def tts(req: TTSRequest):
         raise HTTPException(400, "exaggeration 0-2 arasinda olmali")
     if req.cfg < 0 or req.cfg > 2:
         raise HTTPException(400, "cfg 0-2 arasinda olmali")
+    if req.motor not in _TTS_MOTORLARI:
+        raise HTTPException(400, f"motor şunlardan biri olmali: {', '.join(_TTS_MOTORLARI)}")
+    if not _DIL_KODU.match(req.lang or ""):
+        raise HTTPException(400, "lang gecersiz (ornek: tr, en, pt-BR)")
 
     ref_path = _resolve_voice_ref(req.voice)
     if req.voice and not ref_path:
@@ -1420,6 +1469,7 @@ async def tts(req: TTSRequest):
         )
 
     if result.returncode != 0:
+        _delete_file_bg(out_path)
         print(f"[tts] hata: {result.stderr[-500:]}")
         raise HTTPException(500, f"TTS hatasi: {result.stderr[-300:]}")
 
@@ -1463,9 +1513,7 @@ async def upload_voice(name: str, file: UploadFile = File(...)):
     if ext not in allowed:
         raise HTTPException(400, f"Desteklenen formatlar: {', '.join(allowed)}")
 
-    content = await file.read()
-    if len(content) > 50 * 1024 * 1024:
-        raise HTTPException(400, "Dosya 50 MB'ı geçemez")
+    content = await _yukleme_oku(file, 50 * 1024 * 1024, "Dosya 50 MB'ı geçemez", kod=400)
 
     os.makedirs(config.SES_KLASORU, exist_ok=True)
     # Geçici dosyaya yaz, sonra tts.py --ref ile işle (gürültü kırpma, normalleştirme)
@@ -1512,12 +1560,12 @@ async def lipsync(
     video: UploadFile = File(...),
     audio: UploadFile = File(...),
 ):
-    video_content = await video.read()
-    if len(video_content) > config.MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Video boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
-    audio_content = await audio.read()
-    if len(audio_content) > config.MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Ses dosyasi boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
+    video_content = await _yukleme_oku(
+        video, config.MAX_UPLOAD_BYTES,
+        f"Video boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
+    audio_content = await _yukleme_oku(
+        audio, config.MAX_UPLOAD_BYTES,
+        f"Ses dosyasi boyutu {config.MAX_UPLOAD_BYTES // 1024 // 1024} MB sinirini asiyor")
 
     if state._MODEL_LOADING:
         raise HTTPException(503, "Model yukleniyor; LatentSync ayni anda calisirsa VRAM yetmez, kisa sure sonra tekrar deneyin")
@@ -1542,40 +1590,44 @@ async def lipsync(
     audio_path = os.path.join(config.OUTPUT_DIR, f"ls_in_a_{ts}_{uid}.wav")
     out_path   = os.path.join(config.OUTPUT_DIR, f"lipsync_{ts}_{uid}.mp4")
 
-    with open(video_path, "wb") as f:
-        f.write(video_content)
-    with open(audio_path, "wb") as f:
-        f.write(audio_content)
-
     t0 = time.time()
     print(f"[lipsync] video={video_path}  audio={audio_path}")
+    basarili = False
+    try:
+        with open(video_path, "wb") as f:
+            f.write(video_content)
+        with open(audio_path, "wb") as f:
+            f.write(audio_content)
+        del video_content, audio_content  # 2x500 MB'a kadar; GPU işi boyunca bellekte tutulmasın
 
-    # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
-    async with state._GPU_LOCK:
-        # Onceki reload hatasi varsa yeniden yukle (baslangic yuklemesi surerken
-        # ikinci bir load_model baslatma: iki model VRAM'e sigmaz)
-        if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:
-            await workers._in_thread(model_loader.load_model_tracked)
-            state._PIPE_RELOAD_FAILED = False
-        pipe_was_loaded = state.PIPE is not None
-        if pipe_was_loaded:
-            await workers._in_thread(workers._wan_lipsync_offload_worker)
-        try:
-            result = await workers._in_thread(workers._lipsync_worker, video_path, audio_path, out_path, lipsync_script)
-        finally:
+        # VRAM FIX: LatentSync ~28 GiB gerektirir; .to("cpu") yeterli degil — PIPE tamamen silinmeli.
+        async with state._GPU_LOCK:
+            # Onceki reload hatasi varsa yeniden yukle (baslangic yuklemesi surerken
+            # ikinci bir load_model baslatma: iki model VRAM'e sigmaz)
+            if state.PIPE is None and state._PIPE_RELOAD_FAILED and not state._MODEL_LOADING:
+                await workers._in_thread(model_loader.load_model_tracked)
+                state._PIPE_RELOAD_FAILED = False
+            pipe_was_loaded = state.PIPE is not None
             if pipe_was_loaded:
-                await workers._in_thread(workers._wan_lipsync_reload_worker)
+                await workers._in_thread(workers._wan_lipsync_offload_worker)
+            try:
+                result = await workers._in_thread(workers._lipsync_worker, video_path, audio_path, out_path, lipsync_script)
+            finally:
+                if pipe_was_loaded:
+                    await workers._in_thread(workers._wan_lipsync_reload_worker)
 
-    for p in (video_path, audio_path):
-        try:
-            os.remove(p)
-        except FileNotFoundError:
-            pass
-
-    if result.returncode != 0:
-        err = result.stderr[-500:] or result.stdout[-500:]
-        print(f"[lipsync] hata: {err}")
-        raise HTTPException(500, f"Lipsync hatasi: {(result.stderr or result.stdout)[-300:]}")
+        if result.returncode != 0:
+            err = result.stderr[-500:] or result.stdout[-500:]
+            print(f"[lipsync] hata: {err}")
+            raise HTTPException(500, f"Lipsync hatasi: {(result.stderr or result.stdout)[-300:]}")
+        basarili = True
+    finally:
+        # Girdi dosyaları her durumda (yükleme yeniden denemesi/istisna dahil) silinir; eskiden istisnada
+        # çıktı klasöründe kalıyordu. Başarısız işin yarım çıktısı da silinir.
+        _delete_file_bg(video_path)
+        _delete_file_bg(audio_path)
+        if not basarili:
+            _delete_file_bg(out_path)
 
     elapsed = time.time() - t0
     print(f"[lipsync] Bitti: {out_path}  ({elapsed:.0f} s)")

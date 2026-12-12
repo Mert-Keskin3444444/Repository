@@ -49,6 +49,14 @@ async def _in_thread(func, *args, **kwargs):
 # In-process RIFE yardimci fonksiyonlari (PR #39: hiz optimizasyonu)
 # ---------------------------------------------------------------------------
 
+# Ara (ve 720p'de son) kodlama kalitesi. Üretim kareleri bu MP4'e yazılır; 1080p/4K'da ESRGAN/SeedVR2
+# bu dosyayı okuyup büyütür, yani buradaki sıkıştırma kusuru büyütmede de büyür. crf 18/fast yerine
+# crf 12/medium: wan14b örnek klibinde (1280x720, 81 kare) PSNR 45.9 -> 49.0 dB, SSIM 0.9917 -> 0.9949,
+# kodlama süresi aynı (2.2 s -> 2.4 s, 4 çekirdek), dosya ~1.6 kat.
+ARA_CRF = "12"
+ARA_PRESET = "medium"
+
+
 def _to_arr(frame):
     """PIL Image veya numpy array'i uint8 HWC numpy array'e donusturur."""
     import numpy as _np
@@ -77,7 +85,7 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{width}x{height}", "-r", str(dst_fps), "-i", "-",
-         "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+         "-c:v", "libx264", "-preset", ARA_PRESET, "-crf", ARA_CRF,
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", path_out],
         stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
     )
@@ -140,7 +148,14 @@ def _clip_to_60fps(frames_data, path_out: str, width: int, height: int, dst_fps:
             ff.stdin.close()
         except (BrokenPipeError, OSError):
             pass
-    return ff.wait() == 0
+    if ff.wait() == 0:
+        return True
+    # ffmpeg düştü (boru kırıldı vb.): yarım dosya geri dönüş yoluna karışmasın
+    try:
+        os.remove(path_out)
+    except OSError:
+        pass
+    return False
 
 
 def _frames_to_mp4_pipe(frames_data, path_out: str, width: int, height: int):
@@ -148,7 +163,7 @@ def _frames_to_mp4_pipe(frames_data, path_out: str, width: int, height: int):
     cmd = [
         "ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{width}x{height}", "-r", str(config.SRC_FPS), "-i", "-",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out,
+        "-c:v", "libx264", "-preset", ARA_PRESET, "-crf", ARA_CRF, "-pix_fmt", "yuv420p", path_out,
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
@@ -179,7 +194,7 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
         subprocess.run(
             ["ffmpeg", "-y", "-framerate", str(config.SRC_FPS),
              "-i", os.path.join(tmpdir, "%05d.png"),
-             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", path_out],
+             "-c:v", "libx264", "-preset", ARA_PRESET, "-crf", ARA_CRF, "-pix_fmt", "yuv420p", path_out],
             check=True, capture_output=True
         )
     except subprocess.CalledProcessError as e:
@@ -188,29 +203,38 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
         raise RuntimeError(f"ffmpeg MP4 yazma hatasi: {stderr}") from e
 
 
-def _rife_to_60(path_raw: str, path_32: str, path_60: str) -> bool:
+def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60) -> bool:
+    """Subprocess RIFE geri dönüşü: 16 fps klip -> dst_fps (1080p: 60, 4K: 24).
+
+    Eskiden 2x RIFE (32 fps) + ffmpeg fps=60 ile kare KOPYALIYORDU (32->60 düzensiz tekrar = takılma) ve
+    dst_fps'i yok sayıp 4K'da da 60 fps veriyordu; birleştirmede klipler arası fps uyuşmazlığı doğar.
+    rife_interp.py --fps hedefe tek geçişte gerçek ara kare üretir. path_32 artık kullanılmıyor (uyumluluk)."""
     if not os.path.exists(config.RIFE_SCRIPT):
         print(f"[rife] Script bulunamadi: {config.RIFE_SCRIPT}")
         return False
     try:
         subprocess.run(
             [sys.executable, config.RIFE_SCRIPT,
-             "--video", path_raw, "--multi", "2", "--out", path_32],
+             "--video", path_raw, "--fps", str(dst_fps), "--out", path_60,
+             "--crf", ARA_CRF, "--preset", ARA_PRESET],
             check=True, capture_output=True
         )
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", path_32,
-             "-vf", "fps=60",
-             "-c:v", "libx264", "-preset", "fast",
-             "-crf", "18", "-pix_fmt", "yuv420p",
-             "-movflags", "+faststart", path_60],
-            check=True, capture_output=True
-        )
-        return True
+        return os.path.isfile(path_60) and os.path.getsize(path_60) > 0
     except subprocess.CalledProcessError as e:
         stderr = (e.stderr or b"").decode(errors="replace")[-400:]
         print(f"[rife] Hata: {stderr}")
         return False
+
+
+def _fps_kopyala(path_in: str, path_out: str, dst_fps: int) -> None:
+    """RIFE hiç çalışmazsa son çare: kare tekrarıyla dst_fps'e çevirir. Birleştirilen tüm klipler aynı fps'te
+    olmalı (concat -c copy farklı fps'li klipleri bozuk zamanlamayla birleştirir)."""
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", path_in, "-vf", f"fps={dst_fps}",
+         "-c:v", "libx264", "-preset", ARA_PRESET, "-crf", ARA_CRF, "-pix_fmt", "yuv420p",
+         "-movflags", "+faststart", path_out],
+        check=True, capture_output=True,
+    )
 
 
 def _audio_duration(path: str) -> float:
@@ -332,6 +356,16 @@ def _turbo_norm_geri(pipe, yedek: dict) -> None:
         print(f"[generate] HATA: norm ağırlıkları geri yüklenemedi: {exc}")
 
 
+def _sil(*yollar) -> None:
+    for p in yollar:
+        try:
+            os.remove(p)
+        except (FileNotFoundError, TypeError):
+            pass
+        except OSError as exc:
+            print(f"[temizlik] silinemedi: {p}: {exc}")
+
+
 def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates):
     """Tek klibin karelerini 60 fps (ya da 4K'da 24) MP4'e yazar; listeleri yerinde günceller."""
     pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
@@ -345,11 +379,14 @@ def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, c
         path_32  = pfx + "_32fps.mp4"
         intermediates.extend([path_raw, path_32])
         _frames_to_mp4_pipe(frames_data, path_raw, width, height)
-        if _rife_to_60(path_raw, path_32, path_60):
-            clip_60_paths.append(path_60)
-        else:
-            shutil.move(path_raw, path_60)
-            clip_60_paths.append(path_60)
+        if not _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps):
+            print(f"[generate] RIFE yok/başarısız: klip {clip_idx+1} kare tekrarıyla {dst_fps} fps'e çevriliyor")
+            try:
+                _fps_kopyala(path_raw, path_60, dst_fps)
+            except BaseException:
+                _sil(path_60)
+                raise
+        clip_60_paths.append(path_60)
 
     print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
 
@@ -611,7 +648,11 @@ def _generate_clips_worker(
                 torch.cuda.empty_cache()
                 _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
                           clip_60_paths, intermediates)
-
+    except BaseException:
+        # Klip 3/4'te OOM vb.: önceki kliplerin MP4'leri çağırana hiç dönmüyor, burada silinmezse
+        # /workspace/outputs'ta birikiyordu (ağ diski 600 GB, faturalı).
+        _sil(*clip_60_paths, *intermediates)
+        raise
     finally:
         hizlandir.adim_onbellegi_kapat(_onbellek)
         if _norm_yedek:
@@ -638,40 +679,61 @@ def _generate_clips_worker(
     return clip_60_paths, intermediates
 
 
+def _video_fps(path: str) -> float:
+    """İlk video akışının kare hızı (r_frame_rate); okunamazsa 0."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+         "-of", "default=nw=1:nk=1", path],
+        capture_output=True, text=True,
+    )
+    try:
+        pay, _, payda = (r.stdout or "").strip().partition("/")
+        return float(pay) / float(payda or 1)
+    except (ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def _concat_satiri(p: str) -> str:
+    """ffmpeg concat listesi satırı; yoldaki tek tırnak '\\'' ile kaçırılır (yoksa liste bozulur)."""
+    return "file '" + p.replace("'", "'\\''") + "'\n"
+
+
 def _concat_and_postprocess_worker(
     clip_60_paths: list, intermediates: list,
     path: str, duration: float, ts: str, uid: str, resolution: str,
 ):
-    """Concat (GPU kullanmaz). Thread'de çalışır. 1080p büyütme ayrı: _hd60_worker (GPU kilidi içinde)."""
+    """Concat (GPU kullanmaz). Thread'de çalışır. 1080p büyütme ayrı: _hd60_worker (GPU kilidi içinde).
+
+    Süre kesimi kare sayısıyla yapılır (-frames:v): "-t süre -c copy" paket sınırına yuvarlıyor ve
+    istenenden fazla kare bırakıyordu (2x3.5 s klip, -t 6 -> 362 kare / 6.033 s; -frames:v 360 -> 6.000 s)."""
     if len(clip_60_paths) == 1:
         shutil.move(clip_60_paths[0], path)
-        for p in intermediates:
-            try:
-                os.remove(p)
-            except FileNotFoundError:
-                pass
-    else:
-        concat_txt = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
+        _sil(*intermediates)
+        return path
+
+    concat_txt = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_list.txt")
+    all_intermediates = list(intermediates) + [concat_txt] + list(clip_60_paths)
+    try:
         with open(concat_txt, 'w') as f:
             for p in clip_60_paths:
-                f.write(f"file '{p}'\n")
-        all_intermediates = list(intermediates) + [concat_txt] + list(clip_60_paths)
+                f.write(_concat_satiri(p))
 
         concat_cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt]
         if duration > 0:
-            concat_cmd += ["-t", str(duration)]
+            fps = _video_fps(clip_60_paths[0])
+            if fps > 0:
+                concat_cmd += ["-frames:v", str(int(round(duration * fps)))]
+            else:
+                concat_cmd += ["-t", str(duration)]
         concat_cmd += ["-c", "copy", "-movflags", "+faststart", path]
         try:
             subprocess.run(concat_cmd, check=True, capture_output=True)
         except subprocess.CalledProcessError as e:
+            _sil(path)
             stderr = (e.stderr or b"").decode(errors="replace")[-400:]
             raise RuntimeError(f"Video birlestirme hatasi: {stderr}")
-
-        for p in all_intermediates:
-            try:
-                os.remove(p)
-            except FileNotFoundError:
-                pass
+    finally:
+        _sil(*all_intermediates)
     return path
 
 

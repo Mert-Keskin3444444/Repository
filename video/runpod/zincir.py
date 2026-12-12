@@ -104,6 +104,7 @@ def zincir_uret(
     qc(k, kareler) -> {"reroll": bool, ...}  (qc_kapisi.run_vision_qc sonucu biçiminde)
     """
     kesimler = list(kesimler or [])
+    max_deneme = max(1, int(max_deneme))   # 0/negatif: klip hiç üretilmeyip UnboundLocalError veriyordu
     sonuc: list = []
     onceki = None
     for k in range(n_klip):
