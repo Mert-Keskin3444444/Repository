@@ -196,6 +196,33 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 # kurulu değilse hizlandir.sage_ac() sessizce atlar). Pod'da kapatmak için: STUDYO_HIZ=eski
 export STUDYO_HIZ="${STUDYO_HIZ:-turbo}"
 
+# torch.compile / inductor / Triton önbelleklerini network volume'a yönlendir.
+# Varsayılan /tmp pod'a özgüdür; yeni pod açılınca sıfırdan derleme (25-30 dk) oluyordu.
+# /workspace kalıcı olduğu için önbellek pod'lar arası paylaşılır.
+export TORCHINDUCTOR_CACHE_DIR=/workspace/.cache/torchinductor
+export TRITON_CACHE_DIR=/workspace/.cache/triton
+export CUDA_CACHE_PATH=/workspace/.cache/nv_compute
+export TORCHINDUCTOR_FX_GRAPH_CACHE=1
+
+# Klasörler yoksa oluştur; büyüyen cache 600GB volume'u doldurmasın.
+# Dizin belirtilen GB sınırını aşmışsa temizlenir (bir sonraki çalışmada yeniden oluşur).
+_cache_hazirla() {
+    local dir=$1 limit_gb=$2
+    if [ -d "$dir" ]; then
+        local kb; kb=$(du -s "$dir" 2>/dev/null | cut -f1 || echo 0)
+        if [ "$(( kb / 1048576 ))" -ge "$limit_gb" ]; then
+            echo "[sunucu] Cache $dir boyutu $((kb/1024))MB >= ${limit_gb}GB — eski cache siliniyor"
+            rm -rf "$dir"
+        fi
+    fi
+    mkdir -p "$dir"
+}
+_cache_hazirla /workspace/.cache/torchinductor 2
+_cache_hazirla /workspace/.cache/triton 1
+_cache_hazirla /workspace/.cache/nv_compute 1
+unset -f _cache_hazirla
+echo "[sunucu] Torch/Triton cache dizinleri: $TORCHINDUCTOR_CACHE_DIR, $TRITON_CACHE_DIR, $CUDA_CACHE_PATH"
+
 # BUG-8 FIX: Paralel pod acilistaki /workspace/hf yarisini onle.
 # Modeller cachede varsa Python atlayacak (salt okunur, guvenli).
 # Yoksa: flock ile tek pod indiriyor, digerleri bekliyor (maks 10 dk).
