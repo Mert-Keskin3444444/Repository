@@ -142,3 +142,30 @@ def uretim_boyutu(resolution: str, dikey: bool = False) -> tuple:
         return 480, 848  # 832x480'in dikeyi 480x832 değil: Shorts'ta test edilmiş 480x848 (BUG-13)
     return (h, w) if dikey else (w, h)
 _QUEUE_MAX         = 8
+
+
+# --- Wan örnekleyici flow_shift (FAZ C Görev 6d, 12 Ara) -------------------------------------------
+# Yükleme 3.0 kurar (model_loader). Wan önerisi: 480p -> 3.0, 720p -> 5.0. 4K/720p turbo 720p ürettiği
+# halde 3.0 kullanıyor; görsel etkisi pod'da A/B ile kanıtlanmadan varsayılan DEĞİŞMEZ.
+#   WAN_FLOW_SHIFT boş/yok : dokunulmaz (yüklemedeki 3.0)
+#   WAN_FLOW_SHIFT=oto     : kısa kenar >= 720 -> 5.0, değilse 3.0
+#   WAN_FLOW_SHIFT=<sayı>  : her üretimde o değer (0.5-20)
+FLOW_SHIFT_480P, FLOW_SHIFT_720P = 3.0, 5.0
+
+
+def flow_shift_sec(width: int, height: int):
+    """Bu üretim için flow_shift; None = değiştirme. Geçersiz değer uyarıyla yok sayılır."""
+    deger = os.environ.get("WAN_FLOW_SHIFT", "").strip().lower()
+    if not deger:
+        return None
+    if deger == "oto":
+        return FLOW_SHIFT_720P if min(int(width), int(height)) >= 720 else FLOW_SHIFT_480P
+    try:
+        x = float(deger)
+    except ValueError:
+        print(f"[config] UYARI: WAN_FLOW_SHIFT={deger!r} geçersiz (boş, 'oto' ya da sayı); yok sayıldı")
+        return None
+    if not 0.5 <= x <= 20.0:
+        print(f"[config] UYARI: WAN_FLOW_SHIFT={x} 0.5-20 dışında; yok sayıldı")
+        return None
+    return x

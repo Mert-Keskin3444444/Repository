@@ -430,7 +430,7 @@ def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, c
 
 
 def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,
-                     steps, guidance, seed, ref_image, job=None):
+                     steps, guidance, seed, ref_image, job=None, turbo=False):
     """Kare zincirleme (zincir.zincir_uret) ile I2V klipleri. -> klip başına uint8 kare listesi.
 
     Klip 0 karakter görselinden (çapa), sonraki her klip bir öncekinin kayıpsız son karesinden başlar.
@@ -472,7 +472,12 @@ def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_cl
             yol = f.name
         try:
             _frames_to_mp4_pipe(kareler, yol, width, height)
-            return _vision_qc_worker(yol, prompt or klip_promptlari[min(k, len(klip_promptlari) - 1)])
+            sonuc = _vision_qc_worker(yol, prompt or klip_promptlari[min(k, len(klip_promptlari) - 1)])
+            if turbo and sonuc.get("reroll"):
+                # Turbo: yalnız kritik hata (kırık/siyah/beyaz) re-roll ettirir; diğerleri uyarıyla geçer
+                import qc_kapisi
+                sonuc = {**sonuc, "reroll": qc_kapisi.kritik_hata_var(sonuc)}
+            return sonuc
         except Exception as exc:  # QC üretimi durdurmaz
             print(f"[zincir] klip {k + 1} QC atlandı: {exc}")
             return {"pass": True, "reroll": False, "skipped": True, "errors": []}
@@ -480,8 +485,22 @@ def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_cl
             if os.path.exists(yol):
                 os.remove(yol)
 
+    import qc_kapisi
+    max_deneme = min(vision_max_deneme(), 1 + qc_kapisi.TURBO_MAX_RETRY) if turbo else vision_max_deneme()
     return _zincir.zincir_uret(uret_klip, n_clips, capa=lambda k: ref_image, qc=qc,
-                               max_deneme=vision_max_deneme(), log=print)
+                               max_deneme=max_deneme, log=print)
+
+
+def _flow_shift_uygula(pipe, width, height):
+    """WAN_FLOW_SHIFT verildiyse zamanlayıcının flow_shift'ini bu üretimin boyutuna göre ayarla
+    (config.flow_shift_sec). Değer aynıysa zamanlayıcı yeniden kurulmaz. Varsayılan: dokunulmaz."""
+    x = config.flow_shift_sec(width, height)
+    if x is None or pipe is None or getattr(pipe, "scheduler", None) is None:
+        return None
+    if float(pipe.scheduler.config.get("flow_shift", -1)) != x:
+        pipe.scheduler = type(pipe.scheduler).from_config(pipe.scheduler.config, flow_shift=x)
+        print(f"[generate] flow_shift={x} ({width}x{height}, WAN_FLOW_SHIFT)")
+    return x
 
 
 def _generate_clips_worker(
@@ -511,6 +530,7 @@ def _generate_clips_worker(
     else:
         klip_promptlari = [final_prompt]
 
+    _flow_shift_uygula(state.PIPE, width, height)
     for _p in dict.fromkeys(klip_promptlari):
         _kesilme = _prompt_kesilme_uyarisi(_p)
         if _kesilme:
@@ -597,7 +617,7 @@ def _generate_clips_worker(
     try:
         if _zincir_aktif:
             klipler = _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_clips,
-                                       steps, guidance, seed, _ref_image, job)
+                                       steps, guidance, seed, _ref_image, job, turbo=not turbo_kapali)
             for clip_idx, frames_data in enumerate(klipler):
                 # zincirde klip k, k-1'in son karesinden devam eder (kesim yok): sınır da ara karelenir
                 _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
@@ -827,6 +847,7 @@ def _shorts_inference_worker(
     width: int, height: int, n_frames: int, steps: int, guidance: float, seed: int,
 ):
     """Shorts icin GPU uretimi. Thread'de calisir."""
+    _flow_shift_uygula(state.PIPE, width, height)
     gen = torch.Generator("cpu").manual_seed(seed)
     _metin_kw = hizlandir.metin_kodla(state.PIPE, prompt, negative, cfg_var=guidance > 1.0)
     _kw = {
@@ -1291,11 +1312,14 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
     return sonuc
 
 
-def vision_reroll(vision: dict, deneme: int) -> bool:
-    """Bu sonuçla yeniden üretilsin mi? deneme: şu ana kadarki üretim sayısı (1'den)."""
+def vision_reroll(vision: dict, deneme: int, turbo: bool = False) -> bool:
+    """Bu sonuçla yeniden üretilsin mi? deneme: şu ana kadarki üretim sayısı (1'den).
+
+    turbo=True: yalnız kritik hatada (kırık dosya / siyah-beyaz ekran) ve en çok 1 re-roll
+    (qc_kapisi.TURBO_MAX_RETRY); sinema modu (turbo=False) eskisi gibi her QC hatasında re-roll."""
     try:
         import qc_kapisi
-        return qc_kapisi.reroll_karari(vision, deneme, max_deneme=vision_max_deneme())
+        return qc_kapisi.reroll_karari(vision, deneme, max_deneme=vision_max_deneme(), turbo=turbo)
     except Exception:
         return False
 

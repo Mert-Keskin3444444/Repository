@@ -113,14 +113,39 @@ a.preset = a.preset or os.environ.get("HD60_PRESET") or SON_PRESET[a.hedef]
 _yapilacak_renk = lambda: (not a.no_renk) and (a.renk_duzelt or a.yukseltici == "seedvr2" or a.hedef == "4k")
 
 
-def renk_vf():
-    """Son kodlamaya eklenecek renk filtresi (renk_duzenle.renk_filtreleri ile aynı zincir) ya da None."""
+def _renk_filtreleri():
+    """renk_duzenle.renk_filtreleri zinciri (liste) ya da renk kapalıysa None."""
     if not _yapilacak_renk():
         return None
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import renk_duzenle
     profil = renk_duzenle.PROFILLER.get(a.renk_guc, renk_duzenle.PROFILLER[renk_duzenle.VARSAYILAN_PROFIL])
-    return ",".join(renk_duzenle.renk_filtreleri(profil, a.gren))
+    return renk_duzenle.renk_filtreleri(profil, a.gren)
+
+
+def renk_vf():
+    """Son kodlamaya eklenecek renk filtresi (renk_duzenle.renk_filtreleri ile aynı zincir) ya da None."""
+    f = _renk_filtreleri()
+    return ",".join(f) if f else None
+
+
+# Faz C Görev 3 (4K hız): DOGRUDAN 4K yolunda renk zinciri ffmpeg -vf yerine GPU'da (renk_gpu.RenkGPU),
+# kareler de rgb24 yerine GPU'da yuv420p'ye çevrilip boruya yazılır. Ölçüm (4 çekirdek, 60 adet 4K kare):
+# -vf zinciri ~8.5 sn CPU (colorbalance 3.8, unsharp 2.0, araya giren rgb<->yuv dönüşümleri), rgb24->yuv420p
+# ~0.7 sn; 600 karede ~90 sn CPU ve 15 GB boru. GPU karşılığı ffmpeg'e ffmpeg'in kendi 8/16 bit farkından
+# daha yakın (tests/test_renk_gpu.py). RenkGPU kurulamazsa (bilinmeyen filtre vb.) eski -vf yoluna düşülür.
+# Kapatmak için HD60_RENK_GPU=0.
+def renk_gpu_kur():
+    f = _renk_filtreleri()
+    if not f or os.environ.get("HD60_RENK_GPU", "1").strip().lower() in ("0", "false", "off", "hayir", "hayır"):
+        return None
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from renk_gpu import RenkGPU
+        return RenkGPU(f, cihaz="cpu")
+    except Exception as e:  # ffmpeg ölçümü/ayrıştırma hatası: davranış eskisi gibi (-vf)
+        print(f"[!] Renk GPU kurulamadı ({type(e).__name__}: {e}); ffmpeg -vf zinciri kullanılacak")
+        return None
 
 
 # Hedef fps kaynağa eşitse (4K/24: üretim zaten 24 fps; ya da fps yukarıda RIFE ile düşürüldüyse) RIFE'ın
@@ -134,8 +159,11 @@ def _video_kodlayici(crf, preset):
     try:
         from kodlayici import video_kodlayici
     except ImportError:
-        return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
-    return video_kodlayici(crf, preset)
+        k = ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
+    else:
+        k = video_kodlayici(crf, preset)
+    print(f"KODLAYICI={k[k.index('-c:v') + 1]}")  # NVENC gerçekten kullanıldı mı: pod günlüğünden okunur
+    return k
 
 
 def son_kodlama(giris_args, n_kare, vf):
@@ -154,9 +182,11 @@ def _kare_sayisi(yol):
     return n
 
 
-def esrgan(hedef_cmd):
+def esrgan(hedef_cmd, renk=None, yuv=False):
     """Real-ESRGAN x2 + boyutlandırma. Okuma, GPU ve ffmpeg'e yazma ayrı iş parçacıklarında örtüşür:
-    eskiden GPU, ffmpeg 4K kareyi kodlayıp boruyu boşaltana kadar boşta bekliyordu."""
+    eskiden GPU, ffmpeg 4K kareyi kodlayıp boruyu boşaltana kadar boşta bekliyordu.
+    renk: RenkGPU (renk zinciri GPU'da); yuv: boruya yuv420p yaz (hedef_cmd buna göre kurulmuş olmalı).
+    Sonda aşama süreleri yazılır: okuma bekleme / GPU / ffmpeg (kodlama) bekleme -> darboğaz görünür."""
     from spandrel import ModelLoader
     torch.backends.cudnn.benchmark = True
     m = ModelLoader().load_from_file(W).cuda().eval().half()
@@ -194,31 +224,62 @@ def esrgan(hedef_cmd):
 
     to = threading.Thread(target=okuyucu, daemon=True); to.start()
     ty = threading.Thread(target=yazici, daemon=True); ty.start()
+    sure = {"okuma_bekleme": 0.0, "gpu": 0.0, "kodlama_bekleme": 0.0}
+    n_kare = 0
+    t_bas = time.time()
     try:
-        while (fr := oq.get()) is not None:
+        while True:
+            t = time.time(); fr = oq.get(); sure["okuma_bekleme"] += time.time() - t
+            if fr is None:
+                break
+            t = time.time()
             # BGR -> RGB GPU'da (CPU'da [:, :, ::-1] kopyası yok)
             b = torch.from_numpy(fr).cuda(non_blocking=True).permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.
             y = m(b).clamp(0, 1).float()
             y = torch.nn.functional.interpolate(y, size=(th, tw), mode="bicubic", antialias=True).clamp(0, 1)
-            yq.put((y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy())
+            if renk is not None:
+                if torch.device(renk.cihaz) != y.device:
+                    renk.to(y.device)
+                y = renk(y)
+            if yuv:
+                from renk_gpu import yuv420p
+                cikti = yuv420p(y).cpu().numpy()
+            else:
+                cikti = (y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
+            sure["gpu"] += time.time() - t  # .cpu() eşzamanlar: GPU işi bu sürenin içinde biter
+            n_kare += len(fr)
+            t = time.time(); yq.put(cikti); sure["kodlama_bekleme"] += time.time() - t
             if kirik:  # ffmpeg kapandı: kalan kareleri boşuna büyütme
                 break
     finally:
-        yq.put(None); ty.join()
+        yq.put(None)
+        t = time.time(); ty.join()
         # BUG-5 FIX: çıkış kodu kontrol edilir; disk doluysa kırık çıktı sonraki adıma geçmesin
-        rc = ff.wait()
+        rc = ff.wait(); sure["kodlama_bekleme"] += time.time() - t
         del m; torch.cuda.empty_cache()
+        top = time.time() - t_bas
+        print(f"[zaman] esrgan {n_kare} kare {top:.1f} sn ({n_kare / max(top, 1e-6):.1f} kare/sn): "
+              + ", ".join(f"{k} {v:.1f} sn" for k, v in sure.items())
+              + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if '-vf' in hedef_cmd else 'yok'}"
+              + f" | boru {'yuv420p' if yuv else 'rgb24'}")
+        print("HD60_ZAMAN=" + ",".join(f"{k}:{v:.1f}" for k, v in sure.items()))
     if rc != 0 or kirik:
         raise subprocess.CalledProcessError(rc or 1, "ffmpeg")
 
 
-def ham_giris():
-    return ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{tw}x{th}", "-r", str(src_fps), "-i", "-"]
+def ham_giris(pix_fmt="rgb24"):
+    return ["-f", "rawvideo", "-pix_fmt", pix_fmt, "-s", f"{tw}x{th}", "-r", str(src_fps), "-i", "-"]
 
 
 def esrgan_calistir():
     if DOGRUDAN:
-        esrgan(son_kodlama(ham_giris(), _kare_sayisi(kaynak), renk_vf()))
+        renk = renk_gpu_kur()
+        yuv = renk is not None and tw % 2 == 0 and th % 2 == 0  # yuv420p çift boyut ister (hedefler hep çift)
+        if renk is not None:
+            print(f"[i] Renk zinciri GPU'da ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}); boru "
+                  f"{'yuv420p' if yuv else 'rgb24'}")
+        esrgan(son_kodlama(ham_giris("yuv420p" if yuv else "rgb24"), _kare_sayisi(kaynak),
+                           None if renk is not None else renk_vf()), renk=renk, yuv=yuv)
     else:
         esrgan(["ffmpeg", "-y", "-loglevel", "error", *ham_giris(), *KAYIPSIZ, up])
 
