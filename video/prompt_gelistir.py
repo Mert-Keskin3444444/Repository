@@ -687,6 +687,35 @@ def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
     return ""
 
 
+def _nesne_fizigi(tr_kucuk):
+    """Faz C Görev 6a: araç/yapı/nesne fizik ipuçları (liste, 0-2 öğe).
+    Tekerlekli araç + hareket bağlamı -> tekerlek dönüşü/çekiş; araç ya da nesne + durma bağlamı, ya da
+    sahnede yapı -> zemine oturma + temas gölgesi. Bağlam yoksa (yalnız "araba") ek yok: yanlış ipucu
+    (hareket eden araca "stationary") vermektense hiç vermemek güvenli.
+    """
+    k = kutuphane()["gelistirici"].get("nesne_fizigi")
+    if not k:
+        return []
+    ekler = []
+    tekerlekli = herhangi(tr_kucuk, k["tekerlekli"])
+    if tekerlekli and herhangi(tr_kucuk, k["hareket"]):
+        ekler.append(k["hareket_ek"])
+    duran = (tekerlekli or herhangi(tr_kucuk, k["nesne"])) and herhangi(tr_kucuk, k["duran"])
+    if duran or herhangi(tr_kucuk, k["yapi"]):
+        ekler.append(k["duran_ek"])
+    return ekler
+
+
+def _duran_arac_uygula(t, tur_adi, tr_kucuk):
+    """Araç türü şablonu hep "ilerliyor + tekerlekte hareket bulanıklığı + kamera yanında izliyor" diyordu;
+    "park etmiş duruyor" isteğinde bu, 6a'nın "stationary" ekiyle çelişir ve aracı kaydırır. Araç duruyorsa
+    (durma bağlamı var, hareket bağlamı yok) çekim/hareket/kamera duran araç önayarıyla değişir. t yerinde."""
+    k = kutuphane()["gelistirici"].get("nesne_fizigi")
+    if (k and tur_adi == "arac" and herhangi(tr_kucuk, k["duran"])
+            and not herhangi(tr_kucuk, k["hareket"]) and "duran_arac" in k):
+        t.update(k["duran_arac"])
+
+
 # ERR-FOX-03: Türkçe hareket fiillerinin İngilizce çeviride yumuşamamasını engelle.
 # Türkçe kökler çekimli ve çoğul biçimleriyle (koşuyorlar, zıplayarak...) tanınır. İngilizce değişim
 # biçimi korur (walks->runs, walking->running, walked->ran): "The person walks" -> "The person runs",
@@ -771,6 +800,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
                 if k in akt:
                     t[k] = akt[k]
             break
+    _duran_arac_uygula(t, tur_adi, tr)
     ezilen = set()
     for istek in g["kamera_istekleri"]:  # kullanıcının açıkça istediği kamera/çekim varsayılanı ezer (ilk eşleşen)
         if herhangi(tr, istek["anahtar"]):
@@ -814,10 +844,12 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
         hareket_en = _hareket_fiili_koru(tr, t["hareket"])
         # ERR-FOX-02: ikincil fizik zenginleştirmesi (kar tozu, çamur sıçraması vb.)
         fizik_ek = _fizik_zenginlestir(tr, tur_adi, ozne)
+        nesne_ek = _nesne_fizigi(tr)
         parcalar = [
             f"{t['cekim']}, {ozne}",
             hareket_en,
             fizik_ek or None,
+            *nesne_ek,
             t["kamera"],
             kadraj.get("pozitif"),
             *hava,
@@ -827,7 +859,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             t.get("son", g["ortak_son"]),
         ]
         if dikey:
-            parcalar.insert(3, g["dikey_kadraj"])
+            parcalar.insert(3 + len(nesne_ek), g["dikey_kadraj"])  # kameranın önüne (eskisi gibi)
         negatif = "dikey" if dikey else t["negatif"]
 
     prompt = " ".join(cumle(p) for p in parcalar if p)
@@ -1030,6 +1062,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
     g = kut["gelistirici"]
     tur_adi = temel["tur"]
     t = dict(g["turler"].get(tur_adi, g["turler"].get("genel", {})))
+    _duran_arac_uygula(t, tur_adi, tr)
     lens_k2 = profil.get("lens") or t.get("lens", "")
     cekim_k2 = profil.get("cekim") or t.get("cekim", "")
 
@@ -1046,6 +1079,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
     # K5: Fizik/Malzeme
     hareket_k5 = _hareket_fiili_koru(tr, t.get("hareket", ""))
     fizik_k5 = _fizik_zenginlestir(tr, tur_adi, ozne)
+    nesne_k5 = _nesne_fizigi(tr)
     doku_k5 = profil.get("doku") or t.get("doku", "")
 
     # K6: Ses Tasarımı/Negasyon
@@ -1059,6 +1093,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         f"{cekim_k2}, {ozne}",
         hareket_k5 or None,
         fizik_k5 or None,
+        *nesne_k5,
         kamera_k3 or None,
         kadraj.get("pozitif") or None,
         *hava_k4,
@@ -1070,7 +1105,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
     ]
 
     if dikey:
-        parcalar.insert(3, g.get("dikey_kadraj", ""))
+        parcalar.insert(3 + len(nesne_k5), g.get("dikey_kadraj", ""))  # kameranın önüne (eskisi gibi)
 
     prompt = " ".join(cumle(p) for p in parcalar if p)
     if dikey and not temel.get("lipsync"):

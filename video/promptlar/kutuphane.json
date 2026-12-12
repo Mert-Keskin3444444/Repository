@@ -2460,7 +2460,18 @@
         ],
         "fizik_ek": "dust and sand spray outward from each footfall, catching the light"
       }
-    ]
+    ],
+    "nesne_fizigi": {
+      "aciklama": "Faz C Görev 6a: tekerlekli araç hareket ediyorsa tekerlek/çekiş fiziği; araç/nesne duruyorsa ya da sahnede yapı varsa zemine oturma. Turbo (CFG 1) negatif prompt kullanmadığı için zemin/tekerlek bozulmasına karşı pozitif ipucu şart.",
+      "tekerlekli": ["araba", "otomobil", "=araç", "aracı", "aracın", "araçlar", "kamyon", "otobüs", "minibüs", "bisiklet", "motosiklet", "motorsiklet", "=tır", "tırlar", "=taksi", "taksiye", "taksinin", "taksiler", "=cip", "=cipi", "=cipin", "=jip", "traktör", "=tren", "treni", "trenin", "trenler", "=car", "=cars", "truck", "=bus", "=buses", "bicycle", "=bike", "bikes", "motorcycle", "vehicle", "=taxi", "tractor", "=jeep", "=train"],
+      "hareket": ["gidiyor", "giden", "gitti", "ilerliyor", "ilerleyen", "ilerleyerek", "sürüyor", "sürülen", "süratle", "hızla", "hızlı giden", "yarış", "virajı", "viraj", "yokuş", "kayarak", "geçiyor", "geçen bir", "hareket eden", "driving", "drives", "=drive", "moving", "speeding", "racing", "rolling", "riding", "rides", "=ride", "cruising", "=turns", "turning"],
+      "duran": ["duruyor", "=duran", "durmuş", "park etmiş", "park edilmiş", "park halinde", "hareketsiz", "sabit duran", "bekliyor", "bekleyen", "stationary", "parked", "standing still", "=sits", "sitting on", "=rests", "resting on"],
+      "yapi": ["bina", "=ev", "=evi", "=evin", "evler", "kule", "köprü", "gökdelen", "=kale", "kalesi", "kilise", "=cami", "camii", "saray", "tapınak", "building", "=house", "=houses", "tower", "bridge", "skyscraper", "castle", "church", "temple"],
+      "nesne": ["heykel", "=masa", "masada", "masaya", "masanın", "masadaki", "masalar", "sandalye", "=kutu", "kutusu", "şişe", "ürün", "vazo", "bardak", "fincan", "lamba", "=kaya", "kayalar", "=taş", "=taşın", "taşlar", "statue", "bottle", "=box", "table", "chair", "vase", "=cup", "product", "=rock", "=rocks", "=lamp", "=stone"],
+      "hareket_ek": "consistent physical motion, realistic wheel rotation and traction",
+      "duran_ek": "firmly grounded, stationary on solid surface, realistic weight and contact shadows",
+      "duran_arac": {"cekim": "Cinematic slow dolly shot", "hareket": "It stands completely still, parked and motionless", "kamera": "The camera slowly glides around it"}
+    }
   },
   "genre_profilleri": {
     "sinematik": {

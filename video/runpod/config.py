@@ -84,8 +84,36 @@ WAN_NEGATIVE = (
     # El/kol/eklem bozulmaları (Mert denetimi). Not: yalnız CFG > 1'de etkili; hızlı modda
     # (LightX2V, CFG 1.0) negatif prompt kullanılmaz, orada anatomi QC + re-roll devrede.
     "twisted wrists, backwards elbows, unnaturally bent arms, extra joints, melting hands, "
-    "morphing limbs, stiff straight legs, extra arms, missing hands"
+    "morphing limbs, stiff straight legs, extra arms, missing hands, "
+    # Fizik/zemin (Faz C Görev 6b): araç/bina/nesne zemine gömülme, tekerlek bozulması, yazı bozulması.
+    # Yalnız CFG > 1'de (Sinema modu) etkili; Turbo'da (CFG 1) karşılığı pozitif prompttaki fizik ekleri.
+    "sinking into ground, clipping through surface, morphing wheels, floating objects, sliding in place, "
+    "unnatural physics, distorted geometry, warping architecture, gibberish text, deformed signs, "
+    "melting textures"
 )
+
+# Fizik negatifleri istenen sahneyle çelişmesin: "balon havada süzülüyor" isteğinde "floating objects",
+# kayak/kaykayda "sliding in place", batan gemide "sinking into ground" negatifte kalırsa CFG 5 (Sinema)
+# tam istenen hareketi bastırır. Prompt (Türkçe ya da İngilizce) bu sahneleri anıyorsa o terim çıkarılır.
+_FIZIK_CELISKI = {
+    "floating objects": re.compile(
+        r"(?<!\w)(?:s[üu]z[üu]l|u[çc](?:uyor|u[şs]|an|ak|ar\b|arak|tu|ma)|havada|balon|uzay|astronot|yer[çc]ekimsiz|"
+        r"su\s?alt|y[üu]z(?:[üu]yor|en\b|erek)|float|hover|levitat|fl(?:y|ies|ying|ew)\b|glid|drift|balloon|"
+        r"space|astronaut|zero.gravity|underwater|swim|bubble|kite|u[çc]urtma)", re.I),
+    "sliding in place": re.compile(
+        r"(?<!\w)(?:kay(?:ak|kay|[ıi]yor|an\b|arak)|patin|s[öo]rf|k[ıi]zak|ski|skat|slid|surf|sled)", re.I),
+    "sinking into ground": re.compile(
+        r"(?<!\w)(?:bat(?:[ıi]yor|an\b|arak|t[ıi])|batakl|sink|sank|sunk|quicksand|swamp)", re.I),
+}
+
+
+def varsayilan_negatif(prompt=""):
+    """WAN_NEGATIVE; prompt bilerek süzülme/kayma/batma istiyorsa çelişen fizik terimi çıkarılmış hâli."""
+    neg = WAN_NEGATIVE
+    for terim, desen in _FIZIK_CELISKI.items():
+        if prompt and desen.search(prompt):
+            neg = neg.replace(f", {terim}", "")
+    return neg
 
 MAX_UPLOAD_BYTES   = 500 * 1024 * 1024
 _VALID_RESOLUTIONS = {"480p", "720p", "1080p", "4k"}
