@@ -98,6 +98,8 @@ class Bekci:
         while True:
             await asyncio.sleep(aralik)
             try:
-                self.kontrol()
+                # kontrol() BOSTA_DURDUR=1'de runpodctl'i (subprocess, en çok 60 sn) çağırabilir:
+                # event loop'u bloklamasın diye iş parçacığında çalışır.
+                await asyncio.to_thread(self.kontrol)
             except Exception as e:  # bekçi asla sunucuyu düşürmez
                 self.log(f"[bekci] kontrol hatası: {e}")
