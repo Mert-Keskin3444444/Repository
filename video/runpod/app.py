@@ -181,15 +181,20 @@ def kare_plani(saniye, zincir=True):
     return hedef, [k] * n
 
 
-def kareleri_yaz(kareler, yol, fps=_SRC_FPS):
+def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
     """uint8 RGB kareleri tek geçişte mp4'e yazar (kare sayısı tam; ffmpeg concat + "-t -c copy" anahtar
-    kareye yuvarlayıp 6 sn yerine 6.125 sn veriyordu). Önce geçici dosyaya, başarıda yerine."""
+    kareye yuvarlayıp 6 sn yerine 6.125 sn veriyordu). Önce geçici dosyaya, başarıda yerine.
+    meta: {key: value} dict ise ffmpeg -metadata olarak gömülür (ASCII > 1024 karakter kırpılır)."""
     import numpy as np
     h, w = kareler[0].shape[:2]
     gecici = os.path.splitext(yol)[0] + ".yarim.mp4"
+    meta_args = []
+    if meta:
+        for k, v in meta.items():
+            meta_args += ["-metadata", f"{k}={str(v)[:1024]}"]
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium",
-                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", gecici],
+                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] + meta_args + [gecici],
                           stdin=subprocess.PIPE)
     try:
         for f in kareler:
@@ -261,7 +266,8 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol, progress_cb=None):
 
         klipler = _zincir.zincir_uret(demo_uret_klip,
                                       len(plan), capa=lambda k: _demo_klip(0, None, 1, w, h, seed)[0], log=print)
-        kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol)
+        _meta = {"title": prompt[:200], "comment": f"seed={seed} dim={w}x{h} saniye={saniye} demo=1"}
+        kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol, meta=_meta)
         time.sleep(0.3)
         return uyari
 
@@ -324,7 +330,8 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol, progress_cb=None):
     finally:
         if tasindi:
             torch.cuda.empty_cache(); pipe.transformer.to("cuda")
-    kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol)
+    _meta = {"title": prompt[:200], "comment": f"seed={seed} dim={w}x{h} saniye={saniye}"}
+    kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol, meta=_meta)
     return uyari
 
 
