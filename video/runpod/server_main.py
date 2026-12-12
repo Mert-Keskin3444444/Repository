@@ -421,7 +421,7 @@ async def _uret_birlestir_vision(
             job["vision_qc"] = workers.vision_ozet(vision, deneme)
         skor = ((vision.get("checks") or {}).get("alignment") or {}).get("score")
         denemeler.append((cikis, vision, skor))
-        if not workers.vision_reroll(vision, deneme):
+        if not workers.vision_reroll(vision, deneme, turbo=not bool(getattr(req, "sinema", False))):
             if not vision.get("pass", True):
                 # Net teslim kuralı (hiçbir deneme geçmedi; iş asla düşürülmez, her durum işaretlenir):
                 #  - en iyi skor >= LOW_QUALITY_MIN_SCORE: en iyi deneme, status=low_quality_warning
