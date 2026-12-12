@@ -91,3 +91,67 @@ def test_lifespan_klasor_olusturulamazsa_sunucu_acilir(sm, monkeypatch, tmp_path
         async with sm.lifespan(sm.app):
             pass
     asyncio.run(_calis())
+
+
+def test_senkron_generate_teslimde_dosyayi_silmez(sm, monkeypatch):
+    """Senkron /generate de (async /video gibi) teslim edilen videoyu silmemeli."""
+    os.makedirs(sm.config.OUTPUT_DIR, exist_ok=True)
+    teslim = {}
+
+    async def uret(final_prompt, negative, w, h, cf, n, steps, g, seed, ts, uid, job, req, path, dur, etiket):
+        Path(path).write_bytes(b"\x00" * 64)
+        teslim["yol"] = path
+        return path, {}
+
+    async def qc_yok(*a, **k):
+        return None
+
+    monkeypatch.setattr(sm, "_uret_birlestir_vision", uret)
+    monkeypatch.setattr(sm, "_apply_qc", qc_yok)
+    monkeypatch.setattr(sm.state, "PIPE", object())
+    monkeypatch.setattr(sm.state, "_GPU_LOCK", asyncio.Lock(), raising=False)
+    from fastapi.testclient import TestClient
+    c = TestClient(sm.app)
+    r = c.post("/generate", json={"prompt": "a red car", "resolution": "480p", "enhance": False})
+    assert r.status_code == 200, r.text
+    assert r.content == b"\x00" * 64
+    assert Path(teslim["yol"]).exists()
+
+
+def test_disk_durumu_esik_ve_eksik_yol(sm, monkeypatch, tmp_path):
+    """Doluluk bilgi amaçlı ölçülür; yol yoksa üst dizin ölçülür, eşik env'den gelir. Hiçbir şey silinmez."""
+    (tmp_path / "x.bin").write_bytes(b"1")
+    monkeypatch.setenv("DISK_UYARI_YUZDE", "0")
+    d = sm._disk_durumu(str(tmp_path / "olmayan" / "outputs"))
+    assert d is not None and d["uyari"] is True and d["esik_yuzde"] == 0.0
+    assert 0.0 <= d["dolu_yuzde"] <= 100.0 and d["toplam_gb"] > 0
+    monkeypatch.setenv("DISK_UYARI_YUZDE", "100.1")
+    assert sm._disk_durumu(str(tmp_path))["uyari"] is False
+    monkeypatch.setenv("DISK_UYARI_YUZDE", "bozuk")
+    assert sm._disk_durumu(str(tmp_path))["esik_yuzde"] == 85.0
+    assert (tmp_path / "x.bin").exists()
+
+
+def test_health_disk_bilgisi_doner(sm, monkeypatch):
+    monkeypatch.setattr(sm.state, "_GPU_LOCK", asyncio.Lock(), raising=False)
+    from fastapi.testclient import TestClient
+    r = TestClient(sm.app).get("/health")
+    assert r.status_code == 200
+    assert "disk" in r.json()
+    d = r.json()["disk"]
+    assert d is None or {"dolu_yuzde", "bos_gb", "uyari"} <= set(d)
+
+
+def test_lifespan_disk_doluysa_uyari_basar(sm, monkeypatch, capsys):
+    monkeypatch.setattr(sm.model_loader, "load_model_tracked", lambda: None)
+    async def _bos():
+        return None
+    monkeypatch.setattr(sm.jobs_module, "cleanup_jobs_loop", _bos)
+    monkeypatch.setattr(sm.torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setenv("DISK_UYARI_YUZDE", "0")
+
+    async def _calis():
+        async with sm.lifespan(sm.app):
+            pass
+    asyncio.run(_calis())
+    assert "çıktı diski" in capsys.readouterr().out
