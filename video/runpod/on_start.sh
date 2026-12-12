@@ -5,6 +5,10 @@
 
 set -e
 
+# ffmpeg pod image'inda yok; imageio_ffmpeg binary'sini sisteme bagla.
+ln -sf /workspace/envs/video/lib/python3.12/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v9.0.2 /usr/local/bin/ffmpeg
+echo "[on_start] ffmpeg symlink olusturuldu: $(ffmpeg -version 2>&1 | head -1 || echo 'ffmpeg bulunamadi')"
+
 # BUG-9 FIX: Eski kisisel branch hardcoded'di; yeni pod'lar eski server.py cekiyordu.
 BRANCH="main"
 BASE="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/${BRANCH}/video/runpod"
