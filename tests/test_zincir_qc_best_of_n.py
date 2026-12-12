@@ -84,28 +84,43 @@ def test_best_of_n_low_quality_warning(z):
 
 
 # ---------------------------------------------------------------------------
-# 4. Best-of-N: skor LOW_QUALITY_MIN_SCORE (0.17) altındaysa klasik fallback (en son üretimle devam)
+# 4. Best-of-N: skor LOW_QUALITY_MIN_SCORE (0.17) altındaysa da en iyi deneme (qc_failed); skor yoksa son
 # ---------------------------------------------------------------------------
-def test_best_of_n_esik_altinda_klasik_fallback(z):
-    """Skor 0.10 — 0.17 altında olduğu için klasik 'en son üretimle devam' loglanır."""
+def test_best_of_n_esik_altinda_en_iyi_deneme_qc_failed(z):
+    """Skorlar 0.12 ve 0.10 — eşik altı: yine en iyi (ilk) deneme teslim edilir, qc_failed loglanır."""
+    skorlar = iter([0.12, 0.10])
+
     def qc(k, frames, **kwargs):
-        return {
-            "reroll": True,
-            "errors": ["prompt_mismatch"],
-            "checks": {"alignment": {"score": 0.10}},
-        }
+        return {"reroll": True, "errors": ["prompt_mismatch"],
+                "checks": {"alignment": {"score": next(skorlar)}}}
+
+    uretilen = []
+
+    def boru(k, bas, deneme):
+        kareler = [np.full((8, 8, 3), 10 * (deneme + 1), np.uint8) for _ in range(3)]
+        uretilen.append(deneme)
+        return kareler
 
     logs = []
-    z.zincir_uret(
-        uret_klip=_boru(),
-        n_klip=1,
-        capa=lambda k: _kare(),
-        qc=qc,
-        max_deneme=2,
-        log=logs.append,
-    )
-    assert any("en son üretimle devam" in msg for msg in logs), \
-        f"Klasik fallback logu bekleniyor; alınan: {logs}"
+    sonuc = z.zincir_uret(uret_klip=boru, n_klip=1, capa=lambda k: _kare(), qc=qc,
+                          max_deneme=2, log=logs.append)
+    assert uretilen == [0, 1]
+    assert int(sonuc[0][0][0, 0, 0]) == 10          # ilk (skoru yüksek) denemenin kareleri
+    assert any("qc_failed" in m and "0.120" in m for m in logs), logs
+
+
+def test_best_of_n_skor_yoksa_son_deneme(z):
+    def qc(k, frames, **kwargs):
+        return {"reroll": True, "errors": ["blurry"]}
+
+    def boru(k, bas, deneme):
+        return [np.full((8, 8, 3), 10 * (deneme + 1), np.uint8) for _ in range(3)]
+
+    logs = []
+    sonuc = z.zincir_uret(uret_klip=boru, n_klip=1, capa=lambda k: _kare(), qc=qc,
+                          max_deneme=2, log=logs.append)
+    assert int(sonuc[0][0][0, 0, 0]) == 20          # son deneme
+    assert any("en son üretimle devam (qc_failed)" in m for m in logs), logs
 
 
 # ---------------------------------------------------------------------------

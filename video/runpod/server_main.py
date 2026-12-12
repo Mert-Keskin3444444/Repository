@@ -339,7 +339,8 @@ async def _uret_birlestir_vision(
     ya da deneme hakkı biten klibe yapılır. Dönüş: (path, vision_sonucu).
 
     best-of-N: her deneme ayrı dosyaya yazılır ve saklanır. Hiçbiri geçmezse en yüksek CLIP uyum skorlu
-    deneme (skor >= qc_kapisi.LOW_QUALITY_MIN_SCORE ise) "low_quality_warning" ile teslim edilir; eskiden
+    deneme teslim edilir: skor >= qc_kapisi.LOW_QUALITY_MIN_SCORE ise "low_quality_warning", altındaysa
+    "qc_failed" (skor yoksa son deneme, "qc_failed"); her durumda iş uyarısı yazılır. Eskiden
     re-roll önceki denemeyi siliyor, daha iyi olsa bile hep SON deneme teslim ediliyordu."""
     import qc_kapisi
     deneme = 1
@@ -389,24 +390,32 @@ async def _uret_birlestir_vision(
         denemeler.append((cikis, vision, skor))
         if not workers.vision_reroll(vision, deneme):
             if not vision.get("pass", True):
+                # Net teslim kuralı (hiçbir deneme geçmedi; iş asla düşürülmez, her durum işaretlenir):
+                #  - en iyi skor >= LOW_QUALITY_MIN_SCORE: en iyi deneme, status=low_quality_warning
+                #  - en iyi skor <  eşik:                  yine en iyi deneme, status=qc_failed
+                #  - hiç skor yok (CLIP kapalı/yüklenemedi): son deneme, status=qc_failed
                 puanli = [d for d in denemeler if d[2] is not None]
-                en_iyi = max(puanli, key=lambda d: d[2]) if puanli else None
-                if en_iyi is not None and en_iyi[2] >= qc_kapisi.LOW_QUALITY_MIN_SCORE:
-                    cikis = en_iyi[0]
-                    vision = {**en_iyi[1], "status": "low_quality_warning", "best_score": round(en_iyi[2], 4),
-                              "best_deneme": denemeler.index(en_iyi) + 1}
-                    print(f"[{etiket}] gorsel QC {deneme} denemede gecmedi — best-of-N: deneme "
-                          f"{vision['best_deneme']} (skor {en_iyi[2]:.3f}) uyariyla teslim ediliyor")
-                    if job is not None:
-                        job["vision_qc"] = {**workers.vision_ozet(vision, deneme),
-                                            "status": "low_quality_warning",
-                                            "best_score": vision["best_score"],
-                                            "best_deneme": vision["best_deneme"]}
-                        job["warning"] = "; ".join(filter(None, [
-                            job.get("warning"),
-                            f"görsel QC geçilemedi; en iyi deneme (CLIP {en_iyi[2]:.2f}) teslim edildi"]))
+                en_iyi = max(puanli, key=lambda d: d[2]) if puanli else denemeler[-1]
+                cikis = en_iyi[0]
+                best_deneme = denemeler.index(en_iyi) + 1
+                if en_iyi[2] is not None and en_iyi[2] >= qc_kapisi.LOW_QUALITY_MIN_SCORE:
+                    durum = "low_quality_warning"
+                    uyari = f"görsel QC geçilemedi; en iyi deneme (CLIP {en_iyi[2]:.2f}) teslim edildi"
+                elif en_iyi[2] is not None:
+                    durum = "qc_failed"
+                    uyari = (f"görsel QC geçilemedi; en iyi deneme bile eşik altında (CLIP {en_iyi[2]:.2f} < "
+                             f"{qc_kapisi.LOW_QUALITY_MIN_SCORE}), kalite düşük olabilir")
                 else:
-                    print(f"[{etiket}] gorsel QC basarisiz, deneme hakki bitti — video yine de teslim ediliyor")
+                    durum = "qc_failed"
+                    uyari = "görsel QC geçilemedi (uyum skoru yok); son deneme teslim edildi"
+                vision = {**en_iyi[1], "status": durum, "best_deneme": best_deneme,
+                          "best_score": round(en_iyi[2], 4) if en_iyi[2] is not None else None}
+                print(f"[{etiket}] gorsel QC {deneme} denemede gecmedi — {durum}: deneme {best_deneme} "
+                      f"teslim ediliyor (skor {vision['best_score']})")
+                if job is not None:
+                    job["vision_qc"] = {**workers.vision_ozet(vision, deneme), "status": durum,
+                                        "best_score": vision["best_score"], "best_deneme": best_deneme}
+                    job["warning"] = "; ".join(filter(None, [job.get("warning"), uyari]))
             _sec(cikis)
             return cikis, vision
         print(f"[{etiket}] gorsel QC re-roll ({vision.get('errors')}): deneme {deneme + 1}, "
@@ -1270,6 +1279,9 @@ class ShortsRequest(BaseModel):
     steps:     int           = 0
     guidance:  float         = 0.0
     seed:      int           = 42
+    # Üretim modu: /shorts yalnız "turbo" destekler. Eskiden alan yoktu; istemcinin gönderdiği
+    # mod="sinema" sessizce yok sayılıp turbo üretiliyordu. Artık açıkça reddedilir.
+    mod:       Optional[str] = None
 
 
 class ShortsResponse(BaseModel):
@@ -1294,6 +1306,11 @@ async def generate_shorts(req: ShortsRequest):
         raise HTTPException(400, "steps 0-200 arasinda olmali (0 = otomatik)")
     if req.guidance < 0 or req.guidance > 30:
         raise HTTPException(400, "guidance 0-30 arasinda olmali (0 = otomatik)")
+    if req.mod is not None and req.mod not in URETIM_MODLARI:
+        raise HTTPException(400, f"mod şunlardan biri olmali: {', '.join(URETIM_MODLARI)}")
+    if req.mod == "sinema":
+        raise HTTPException(400, "/shorts yalnız turbo modunu destekler; sinema kalitesinde dikey video için "
+                                 "/jobs/generate ile mod='sinema' ve dikey=true kullanın")
     if state.PIPE_IS_I2V:
         raise HTTPException(400, "Shorts I2V modunda desteklenmez (referans görsel gerekir); /jobs/generate kullanın")
 
