@@ -126,7 +126,12 @@ WAN_NEGATIVE = (
     # El/kol/eklem bozulmaları (Mert denetimi). Not: yalnız CFG > 1'de etkili; hızlı modda
     # (LightX2V, CFG 1.0) negatif prompt kullanılmaz, orada anatomi QC + re-roll devrede.
     "twisted wrists, backwards elbows, unnaturally bent arms, extra joints, melting hands, "
-    "morphing limbs, stiff straight legs, extra arms, missing hands"
+    "morphing limbs, stiff straight legs, extra arms, missing hands, "
+    # Fizik/zemin (Faz C Görev 6b): araç/bina/nesne zemine gömülme, tekerlek bozulması, yazı bozulması.
+    # Yalnız CFG > 1'de (Sinema modu) etkili; Turbo'da (CFG 1) karşılığı pozitif prompttaki fizik ekleri.
+    "sinking into ground, clipping through surface, morphing wheels, floating objects, sliding in place, "
+    "unnatural physics, distorted geometry, warping architecture, gibberish text, deformed signs, "
+    "melting textures"
 )
 
 # Wan2.2 MoE: zamansal tutarsızlık ve ek artefakt terimleriyle genişletilmiş negatif (runpod/generate.py'den).
