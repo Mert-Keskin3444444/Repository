@@ -1,6 +1,6 @@
 # Ücretsiz AI Video Altyapısı — Canlı Ajan Durumu
 
-- **Son Güncelleme (TR):** 12 Aralık 2026, 22:45
+- **Son Güncelleme (TR):** 12 Aralık 2026, 22:49
 - **Genel Durum:** Aktif
 
 ## Ajan Sayıları (Canlı)
@@ -23,6 +23,7 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#231` (MERGED ~22:49) — fix(qc): ana akışta best-of-N + deneme sınırı MAX_RETRY
 - `#230` (MERGED ~22:45) — feat: GPU encode h264_nvenc
 - `#229` (MERGED ~22:44) — feat: kalıcı output yolu /workspace/outputs, download fix
 - `#228` (MERGED ~21:54) — feat: QC best-of-N fallback, MAX_RETRY sabiti, per-scene CLIP fix
