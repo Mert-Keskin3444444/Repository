@@ -86,8 +86,10 @@ def sh(cmd, **kw):
     """Komutu çalıştırır; hata olursa son satırları kullanıcıya gösterir."""
     r = subprocess.run(cmd, capture_output=True, text=True, **kw)
     if r.returncode != 0:
-        kuyruk = "\n".join((r.stderr or r.stdout).strip().splitlines()[-8:])
-        raise gr.Error(f"Adım başarısız: {os.path.basename(str(cmd[1] if len(cmd) > 1 else cmd[0]))}\n{kuyruk}", duration=None)
+        kuyruk = "\n".join((r.stderr or r.stdout or "").strip().splitlines()[-8:])
+        # python/bash betik çalıştırıyorsa betiğin adı, değilse programın adı (eskiden ffmpeg için "-y" yazıyordu)
+        ad = cmd[1] if len(cmd) > 1 and os.path.basename(str(cmd[0])).startswith(("python", "bash")) else cmd[0]
+        raise gr.Error(f"Adım başarısız: {os.path.basename(str(ad))}\n{kuyruk}", duration=None)
     return r
 
 
@@ -194,8 +196,13 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS):
     try:
         for f in kareler:
             ff.stdin.write(np.ascontiguousarray(f[..., :3]).tobytes())
+    except (BrokenPipeError, OSError):
+        pass  # ffmpeg erken kapandı: asıl hata aşağıda çıkış koduyla bildirilir (ham BrokenPipe değil)
     finally:
-        ff.stdin.close()
+        try:
+            ff.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
         rc = ff.wait()
     if rc != 0:
         if os.path.exists(gecici):
@@ -380,6 +387,7 @@ def dudak(video, ses, dst):
 BOSTA_DK = float(os.environ.get("STUDYO_BOSTA_DK", "20"))
 _son_is = time.time()
 _aktif = 0
+_aktif_kilit = threading.Lock()
 
 
 def bekci():
@@ -404,12 +412,14 @@ def izle(fn):
     @functools.wraps(fn)
     def sar(*a, **k):
         global _aktif, _son_is
-        _aktif += 1
+        with _aktif_kilit:
+            _aktif += 1
         try:
             return fn(*a, **k)
         finally:
-            _aktif -= 1
-            _son_is = time.time()
+            with _aktif_kilit:
+                _aktif -= 1
+                _son_is = time.time()
     return sar
 
 
@@ -605,10 +615,12 @@ with gr.Blocks(title="Video Stüdyosu") as ui:
 
     btn.click(uret, [prompt, negatif, cozunurluk, saniye, kalite, konu, ref_ses, ses_adi,
                      exaggeration, ses_motoru, ses_stil, seed, adim],
-              [video, indir, bilgi, gal])
+              [video, indir, bilgi, gal], concurrency_id="gpu")
     gelistir_btn.click(gelistir_ui, [prompt, cozunurluk], [prompt, gelistir_md], api_name="gelistir",
                        concurrency_id="gelistir", concurrency_limit=2)   # CPU işi: video kuyruğunu beklemez
-    btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2, ses_adi2], [video2, bilgi2, gal])
+    # Video üretimi ve konuşan yüz aynı GPU kuyruğunu paylaşır: Gradio 4+ eşzamanlılık sınırı olay başınadır,
+    # ayrı kuyrukta Wan2.1-14B ile LatentSync aynı anda çalışıp GPU belleğini taşırıyordu.
+    btn2.click(konusan_yuz, [yuz, ses_d, metin, ref2, ses_adi2], [video2, bilgi2, gal], concurrency_id="gpu")
     yenile.click(gecmis, None, gal)
     gr.Timer(10).tick(durum, None, durum_md)
 
