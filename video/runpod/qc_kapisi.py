@@ -64,6 +64,10 @@ DEFAULT_THRESHOLDS = {
 # Tam-video çözme gerektiren kontrollerin zaman aşımı (sn). 30 sn 4K60 (1800 kare) yalnız çözme ~16 sn
 # (4 çekirdek); 28 sn sınırı 4K60'ta kıl payıydı.
 QC_COZME_SURESI = 120
+
+# Yeniden üretim sınırı ve düşük-kalite eşiği (best-of-N fallback için)
+MAX_RETRY: int = 2       # reroll_karari / zincir_uret varsayılan maksimum yeniden üretim sayısı
+LOW_QUALITY_MIN_SCORE: float = 0.17  # tüm denemeler başarısız olsa bile bu CLIP skoru >= ise uyarıyla teslim edilir
 # Parlaklık ortalaması (YAVG) küçük karede aynı kalır (area ölçekleme ortalamayı korur): 1080p60 örnekte
 # tam/480p YAVG farkı <= 0.08, titreme ikinci farkı <= 0.005 (eşik 5.0). 4K60'ta 91.6 sn -> ~çözme süresi.
 TITREME_OLCEK = "scale=480:-2:flags=area"
@@ -1219,7 +1223,7 @@ def veto_kuralı_uygula(qc_sonuclari: dict, audio_qc: dict,
     }
 
 
-def reroll_karari(vision: dict, deneme: int, max_deneme: int = 2) -> bool:
+def reroll_karari(vision: dict, deneme: int, max_deneme: int = MAX_RETRY) -> bool:
     """Bu sonucla yeniden uretilsin mi? deneme: su ana kadar yapilan uretim sayisi (1'den)."""
     return bool(vision.get("reroll")) and deneme < max_deneme
 
