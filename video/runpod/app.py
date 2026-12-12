@@ -183,15 +183,19 @@ def kare_plani(saniye, zincir=True):
     return hedef, [k] * n
 
 
-def kareleri_yaz(kareler, yol, fps=_SRC_FPS):
+def kareleri_yaz(kareler, yol, fps=_SRC_FPS, meta=None):
     """uint8 RGB kareleri tek geçişte mp4'e yazar (kare sayısı tam; ffmpeg concat + "-t -c copy" anahtar
-    kareye yuvarlayıp 6 sn yerine 6.125 sn veriyordu). Önce geçici dosyaya, başarıda yerine."""
+    kareye yuvarlayıp 6 sn yerine 6.125 sn veriyordu). Önce geçici dosyaya, başarıda yerine.
+    meta: {key: value} dict ise ayrı bir remux geçişiyle mp4'e gömülür (stdin encode'da bazı ffmpeg
+    sürümleri -metadata'yı düşürdüğü için iki aşamalı yöntem kullanılır)."""
     import numpy as np
     h, w = kareler[0].shape[:2]
     gecici = os.path.splitext(yol)[0] + ".yarim.mp4"
+    # meta varsa remux geçişinde faststart eklenecek; yoksa doğrudan encode'a ekle
+    encode_flags = [] if meta else ["-movflags", "+faststart"]
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium",
-                           "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", gecici],
+                           "-crf", "16", "-pix_fmt", "yuv420p"] + encode_flags + [gecici],
                           stdin=subprocess.PIPE)
     try:
         for f in kareler:
@@ -208,7 +212,28 @@ def kareleri_yaz(kareler, yol, fps=_SRC_FPS):
         if os.path.exists(gecici):
             os.remove(gecici)
         raise RuntimeError(f"ffmpeg kare yazma hatası (kod {rc})")
-    os.replace(gecici, yol)
+    if meta:
+        meta_args = [item for k, v in meta.items() for item in ["-metadata:g", f"{k}={str(v)[:1024]}"]]
+        gecici2 = os.path.splitext(yol)[0] + ".meta.mp4"
+        r = subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", gecici, "-c", "copy",
+             "-map_metadata", "-1", "-movflags", "+faststart"] + meta_args + [gecici2],
+            capture_output=True,
+        )
+        if r.returncode == 0 and os.path.exists(gecici2):
+            os.remove(gecici)
+            os.replace(gecici2, yol)
+        else:
+            if os.path.exists(gecici2):
+                os.remove(gecici2)
+            if os.path.exists(gecici):
+                os.remove(gecici)
+            raise RuntimeError(
+                f"ffmpeg metadata gömme hatası (kod {r.returncode}): "
+                + r.stderr.decode(errors="replace")[:400]
+            )
+    else:
+        os.replace(gecici, yol)
 
 
 def _demo_klip(k, bas, n_kare, w, h, seed):
@@ -268,7 +293,8 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol, progress_cb=None):
 
         klipler = _zincir.zincir_uret(demo_uret_klip,
                                       len(plan), capa=lambda k: _demo_klip(0, None, 1, w, h, seed)[0], log=print)
-        kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol)
+        _meta = {"title": prompt[:200], "comment": f"seed={seed} dim={w}x{h} saniye={saniye} demo=1"}
+        kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol, meta=_meta)
         time.sleep(0.3)
         return uyari
 
@@ -331,7 +357,8 @@ def t2v(prompt, negatif, w, h, saniye, seed, adim, yol, progress_cb=None):
     finally:
         if tasindi:
             torch.cuda.empty_cache(); pipe.transformer.to("cuda")
-    kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol)
+    _meta = {"title": prompt[:200], "comment": f"seed={seed} dim={w}x{h} saniye={saniye}"}
+    kareleri_yaz([f for kl in klipler for f in kl][:hedef], yol, meta=_meta)
     return uyari
 
 
