@@ -332,11 +332,28 @@ async def _uret_birlestir_vision(
 ):
     """Wan üretimi + birleştirme, ardından görsel QC (2. katman). QC re-roll derse (bozuk/bulanık/prompta
     uymayan) farklı seed ile yeniden üretir; büyütme (ESRGAN/SeedVR2) bu fonksiyondan SONRA, yalnız geçen
-    ya da deneme hakkı biten klibe yapılır. Dönüş: (path, vision_sonucu)."""
+    ya da deneme hakkı biten klibe yapılır. Dönüş: (path, vision_sonucu).
+
+    best-of-N: her deneme ayrı dosyaya yazılır ve saklanır. Hiçbiri geçmezse en yüksek CLIP uyum skorlu
+    deneme (skor >= qc_kapisi.LOW_QUALITY_MIN_SCORE ise) "low_quality_warning" ile teslim edilir; eskiden
+    re-roll önceki denemeyi siliyor, daha iyi olsa bile hep SON deneme teslim ediliyordu."""
+    import qc_kapisi
     deneme = 1
+    denemeler = []  # (cikis, vision, skor): teslim edilmeyenler sonunda silinir
+    kok, uzanti = os.path.splitext(path)
+
+    def _sec(secilen):
+        for d_yol, _v, _s in denemeler:
+            if d_yol != secilen:
+                try:
+                    os.remove(d_yol)
+                except FileNotFoundError:
+                    pass
+
     while True:
         d_seed = seed + workers.REROLL_SEED_ADIMI * (deneme - 1)
         d_uid = uid if deneme == 1 else f"{uid}r{deneme}"
+        d_path = path if deneme == 1 else f"{kok}_r{deneme}{uzanti}"
         async with state._GPU_LOCK:
             clip_60_paths, intermediates = await workers._in_thread(
                 workers._generate_clips_worker,
@@ -353,7 +370,7 @@ async def _uret_birlestir_vision(
             job["progress"] = 72
         cikis = await workers._in_thread(
             workers._concat_and_postprocess_worker,
-            clip_60_paths, intermediates, path, actual_dur, ts, d_uid, req.resolution,
+            clip_60_paths, intermediates, d_path, actual_dur, ts, d_uid, req.resolution,
         )
         if job is not None:
             job["stage"] = "gorsel kalite kontrolu"
@@ -364,16 +381,32 @@ async def _uret_birlestir_vision(
             vision = await workers._in_thread(workers._vision_qc_worker, cikis, final_prompt)
         if job is not None:
             job["vision_qc"] = workers.vision_ozet(vision, deneme)
+        skor = ((vision.get("checks") or {}).get("alignment") or {}).get("score")
+        denemeler.append((cikis, vision, skor))
         if not workers.vision_reroll(vision, deneme):
             if not vision.get("pass", True):
-                print(f"[{etiket}] gorsel QC basarisiz, deneme hakki bitti — video yine de teslim ediliyor")
+                puanli = [d for d in denemeler if d[2] is not None]
+                en_iyi = max(puanli, key=lambda d: d[2]) if puanli else None
+                if en_iyi is not None and en_iyi[2] >= qc_kapisi.LOW_QUALITY_MIN_SCORE:
+                    cikis = en_iyi[0]
+                    vision = {**en_iyi[1], "status": "low_quality_warning", "best_score": round(en_iyi[2], 4),
+                              "best_deneme": denemeler.index(en_iyi) + 1}
+                    print(f"[{etiket}] gorsel QC {deneme} denemede gecmedi — best-of-N: deneme "
+                          f"{vision['best_deneme']} (skor {en_iyi[2]:.3f}) uyariyla teslim ediliyor")
+                    if job is not None:
+                        job["vision_qc"] = {**workers.vision_ozet(vision, deneme),
+                                            "status": "low_quality_warning",
+                                            "best_score": vision["best_score"],
+                                            "best_deneme": vision["best_deneme"]}
+                        job["warning"] = "; ".join(filter(None, [
+                            job.get("warning"),
+                            f"görsel QC geçilemedi; en iyi deneme (CLIP {en_iyi[2]:.2f}) teslim edildi"]))
+                else:
+                    print(f"[{etiket}] gorsel QC basarisiz, deneme hakki bitti — video yine de teslim ediliyor")
+            _sec(cikis)
             return cikis, vision
         print(f"[{etiket}] gorsel QC re-roll ({vision.get('errors')}): deneme {deneme + 1}, "
               f"seed {seed + workers.REROLL_SEED_ADIMI * deneme}")
-        try:
-            os.remove(cikis)
-        except FileNotFoundError:
-            pass
         deneme += 1
         if job is not None:
             job["stage"]    = f"yeniden uretiliyor (deneme {deneme})"
