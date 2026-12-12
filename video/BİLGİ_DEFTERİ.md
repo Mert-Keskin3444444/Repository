@@ -172,7 +172,7 @@ ffmpeg -i ara.mkv ... -c:v libx264 -crf 18 son.mp4
 1. **GPU kilidi dışında yalnızca GPU kullanmayan işler:** `ffmpeg` concat, ses gömme, dosya kopyalama. ESRGAN, RIFE, TTS, LatentSync GPU kullanır — bunlar kilitli bölgede olmalı.
 2. **`local_files_only=True` yalnızca model önbellekte kesinse kullanılır.** Yedek model (14B) boş volume'da olmayabilir.
 3. **ffmpeg `-shortest`** ses gömme sırasında videoyu kısaltır. Ses video'dan kısaysa `apad` filtresini kullan.
-4. **OUTPUT_DIR=/root/outputs** konteyner diskinde; uzun oturumlarda dolabilir. Periyodik temizlik veya ağ diskine taşıma gerekir.
+4. **OUTPUT_DIR=/workspace/outputs** (network volume, kalıcı; `OUTPUT_DIR` env ile değiştirilebilir). Teslim edilen videolar silinmez; disk dolulu takip edilmeli.
 5. **Kullanıcı girdisi işlem süresini uzatabiliyorsa** (TTS metni uzun), süre sınırını uzatılmış değere de uygula.
 
 ---
