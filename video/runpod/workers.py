@@ -208,7 +208,26 @@ def _frames_to_mp4(frames_data, path_out: str, tmpdir: str):
 _ILK_KARE_AT = "trim=start_frame=1,setpts=PTS-STARTPTS"
 
 
-def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60, ilk_atla: bool = False) -> bool:
+def _kirp_filtresi(ilk_atla: bool = False, kuyruk_kare=None):
+    """Yedek yollar için klip sınırı kırpması (ffmpeg -vf), gerek yoksa None.
+
+    ilk_atla: ilk çıkış karesi (önceki klibin son karesi, zaten yazıldı) atılır.
+    kuyruk_kare: klip bu çıkış karesinde (son kaynak karenin tam anı) biter. ffmpeg fps filtresi ve
+    rife_interp süreyi kaynakla eşitlemek için son kaynak kareyi ~4 kare (1/16 sn) tutar; zincirde
+    sonraki klip o kareden devam ettiği için bu tutma geçişte 3 karelik donma olurdu."""
+    if kuyruk_kare:
+        bas = ":start_frame=1" if ilk_atla else ""
+        return f"trim=end_frame={int(kuyruk_kare)}{bas},setpts=PTS-STARTPTS"
+    return _ILK_KARE_AT if ilk_atla else None
+
+
+def _kuyruk_karesi(n: int, dst_fps: int) -> int:
+    """n kaynak karelik klipte son kaynak karenin çıkış indeksi + 1 (in-process plan ile aynı uzunluk)."""
+    return math.ceil((n - 1) * dst_fps / config.SRC_FPS) + 1
+
+
+def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60, ilk_atla: bool = False,
+                kuyruk_kare=None) -> bool:
     """Subprocess RIFE geri dönüşü: 16 fps klip -> dst_fps (1080p: 60, 4K: 24).
 
     Eskiden 2x RIFE (32 fps) + ffmpeg fps=60 ile kare KOPYALIYORDU (32->60 düzensiz tekrar = takılma) ve
@@ -217,11 +236,12 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60, il
     if not os.path.exists(config.RIFE_SCRIPT):
         print(f"[rife] Script bulunamadi: {config.RIFE_SCRIPT}")
         return False
+    vf = _kirp_filtresi(ilk_atla, kuyruk_kare)
     try:
         subprocess.run(
             [sys.executable, config.RIFE_SCRIPT,
              "--video", path_raw, "--fps", str(dst_fps), "--out", path_60,
-             "--crf", ARA_CRF, "--preset", ARA_PRESET, *(["--vf", _ILK_KARE_AT] if ilk_atla else [])],
+             "--crf", ARA_CRF, "--preset", ARA_PRESET, *(["--vf", vf] if vf else [])],
             check=True, capture_output=True
         )
         return os.path.isfile(path_60) and os.path.getsize(path_60) > 0
@@ -231,11 +251,12 @@ def _rife_to_60(path_raw: str, path_32: str, path_60: str, dst_fps: int = 60, il
         return False
 
 
-def _fps_kopyala(path_in: str, path_out: str, dst_fps: int, ilk_atla: bool = False) -> None:
+def _fps_kopyala(path_in: str, path_out: str, dst_fps: int, ilk_atla: bool = False, kuyruk_kare=None) -> None:
     """RIFE hiç çalışmazsa son çare: kare tekrarıyla dst_fps'e çevirir. Birleştirilen tüm klipler aynı fps'te
     olmalı (concat -c copy farklı fps'li klipleri bozuk zamanlamayla birleştirir)."""
     subprocess.run(
-        ["ffmpeg", "-y", "-i", path_in, "-vf", f"fps={dst_fps}" + (f",{_ILK_KARE_AT}" if ilk_atla else ""),
+        ["ffmpeg", "-y", "-i", path_in, "-vf", ",".join(filter(None, [f"fps={dst_fps}",
+                                                                       _kirp_filtresi(ilk_atla, kuyruk_kare)])),
          "-c:v", "libx264", "-preset", ARA_PRESET, "-crf", ARA_CRF, "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", path_out],
         check=True, capture_output=True,
@@ -372,19 +393,22 @@ def _sil(*yollar) -> None:
 
 
 def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates,
-              onceki_kare=None):
+              onceki_kare=None, kuyruk_kes=False):
     """Tek klibin karelerini 60 fps MP4'e yazar; listeleri yerinde günceller.
 
     onceki_kare: zincirde bir önceki klibin son karesi. Klip başına eklenip RIFE sınır boyunca da ara
     kare üretir, sonra bu kare (zaten önceki klipte yazıldı) çıkıştan atılır. Eskiden her klip ayrı
     ara karelendiği için sınırda 1/16 sn'lik hareket tek 1/60 sn'lik adıma sıkışıyordu (her geçişte
-    3.75 kat hız sıçraması = takılma) ve her geçişte ~0.046 sn kayboluyordu."""
+    3.75 kat hız sıçraması = takılma) ve her geçişte ~0.046 sn kayboluyordu.
+    kuyruk_kes: zincirde arkasından klip gelecekse yedek yollarda (RIFE'sız / subprocess RIFE) klip son
+    kaynak karede biter (bkz. _kirp_filtresi). In-process plan zaten orada biter."""
     pfx     = os.path.join(config.OUTPUT_DIR, f"wan_{ts}_{uid}_c{clip_idx}")
     path_60 = pfx + "_60fps.mp4"
     t_clip  = time.time()
     ilk_atla = onceki_kare is not None
     if ilk_atla:
         frames_data = [onceki_kare, *frames_data]
+    kuyruk = _kuyruk_karesi(len(frames_data), dst_fps) if kuyruk_kes else None
 
     if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps, ilk_atla=ilk_atla):
         clip_60_paths.append(path_60)
@@ -393,10 +417,10 @@ def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, c
         path_32  = pfx + "_32fps.mp4"
         intermediates.extend([path_raw, path_32])
         _frames_to_mp4_pipe(frames_data, path_raw, width, height)
-        if not _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps, ilk_atla=ilk_atla):
+        if not _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps, ilk_atla=ilk_atla, kuyruk_kare=kuyruk):
             print(f"[generate] RIFE yok/başarısız: klip {clip_idx+1} kare tekrarıyla {dst_fps} fps'e çevriliyor")
             try:
-                _fps_kopyala(path_raw, path_60, dst_fps, ilk_atla=ilk_atla)
+                _fps_kopyala(path_raw, path_60, dst_fps, ilk_atla=ilk_atla, kuyruk_kare=kuyruk)
             except BaseException:
                 _sil(path_60)
                 raise
@@ -574,7 +598,8 @@ def _generate_clips_worker(
                 # zincirde klip k, k-1'in son karesinden devam eder (kesim yok): sınır da ara karelenir
                 _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
                           clip_60_paths, intermediates,
-                          onceki_kare=klipler[clip_idx - 1][-1] if clip_idx else None)
+                          onceki_kare=klipler[clip_idx - 1][-1] if clip_idx else None,
+                          kuyruk_kes=clip_idx < len(klipler) - 1)
         else:
             for clip_idx in range(n_clips):
                 if job is not None:

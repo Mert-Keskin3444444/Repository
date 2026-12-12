@@ -96,7 +96,7 @@ def test_zincir_uretimi_onceki_son_kareyi_gecirir(w, monkeypatch):
     klipler = [[np.full((4, 4, 3), v, np.uint8) for v in (k * 10, k * 10 + 1, k * 10 + 2)] for k in range(3)]
     monkeypatch.setattr(w, "_zincir_klipleri", lambda *a, **k: klipler)
     gelen = []
-    monkeypatch.setattr(w, "_klip_yaz", lambda fr, k, *a, onceki_kare=None: gelen.append(onceki_kare))
+    monkeypatch.setattr(w, "_klip_yaz", lambda fr, k, *a, onceki_kare=None, **kw: gelen.append(onceki_kare))
     monkeypatch.setattr(w.state, "PIPE", object(), raising=False)
     monkeypatch.setattr(w.state, "PIPE_IS_I2V", True, raising=False)
     monkeypatch.setattr(w.state, "USING_LORA", False, raising=False)
@@ -143,3 +143,71 @@ def test_kare_tekrari_yedegi_ilk_kareyi_atlar(w, tmp_path):
     w._fps_kopyala(str(raw), str(tmp_path / "a.mp4"), 60)
     w._fps_kopyala(str(raw), str(tmp_path / "b.mp4"), 60, ilk_atla=True)
     assert kare(tmp_path / "b.mp4") == kare(tmp_path / "a.mp4") - 1
+
+
+def _gri_klip(yol, degerler, W=64, H=48):
+    p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W}x{H}",
+                          "-r", "16", "-i", "-", "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv444p", str(yol)],
+                         stdin=subprocess.PIPE)
+    for v in degerler:
+        p.stdin.write(np.full((H, W), v, np.uint8).tobytes())
+    p.stdin.close()
+    assert p.wait() == 0
+
+
+def _kaynak_dizisi(yol, W=64, H=48):
+    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(yol), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                       capture_output=True, check=True)
+    return [int(round(x / 10)) for x in np.frombuffer(r.stdout, np.uint8).reshape(-1, H * W)[:, 0]]
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+@pytest.mark.parametrize("dst", [60, 24])
+def test_kare_tekrari_yedeginde_gecis_kadansi_esit(w, tmp_path, dst):
+    """H1 bulgusu: fps filtresi son kaynak kareyi ~1/16 sn tutar; zincirde sonraki klip o kareden başladığı
+    için ilk_atla tek başına yetmiyordu (60 fps'te sınır karesi 7 kare = ~0.12 sn donma, normali 3-4)."""
+    import itertools
+    # 3 zincirli klip, kaynak kare değerleri global indeks*10: klip0 0..4, klip1 (4)+5..8, klip2 (8)+9..12.
+    # Gerçekte de klip başına 80 aralık (çift): 24 fps'te klip içi 2-1 deseni klip sınırında faz kaydırmaz.
+    klipler = [list(range(0, 5)), list(range(4, 9)), list(range(8, 13))]
+    dizi = []
+    for k, kl in enumerate(klipler):
+        raw, cik = tmp_path / f"r{k}.mp4", tmp_path / f"c{k}.mp4"
+        _gri_klip(raw, [10 * v for v in kl])
+        son = k == len(klipler) - 1
+        w._fps_kopyala(str(raw), str(cik), dst, ilk_atla=k > 0,
+                       kuyruk_kare=None if son else w._kuyruk_karesi(len(kl), dst))
+        dizi += _kaynak_dizisi(cik)
+    tutma = [(v, len(list(g))) for v, g in itertools.groupby(dizi)]
+    assert [v for v, _ in tutma] == list(range(13))               # hiçbir kare atlanmadı/tekrar dönmedi
+    oran = dst / 16
+    ic = [n for _, n in tutma[:-1]]                                 # son kare süre eşitleme için tutulur
+    assert max(ic) <= math.ceil(oran) and min(ic) >= math.floor(oran), tutma
+    assert sum(ic) == pytest.approx(12 * oran, abs=1)              # toplam süre kaynakla aynı
+
+
+def test_kirp_filtresi(w):
+    assert w._kirp_filtresi() is None
+    assert w._kirp_filtresi(ilk_atla=True) == w._ILK_KARE_AT
+    assert w._kirp_filtresi(kuyruk_kare=301) == "trim=end_frame=301,setpts=PTS-STARTPTS"
+    assert w._kirp_filtresi(True, 301) == "trim=end_frame=301:start_frame=1,setpts=PTS-STARTPTS"
+    assert w._kuyruk_karesi(81, 60) == len(w._rife_plani(81, 60))
+
+
+def test_zincirde_son_klip_haric_kuyruk_kesilir(w, monkeypatch):
+    klipler = [[np.zeros((4, 4, 3), np.uint8)] * 3 for _ in range(3)]
+    monkeypatch.setattr(w, "_zincir_klipleri", lambda *a, **k: klipler)
+    gelen = []
+    monkeypatch.setattr(w, "_klip_yaz", lambda fr, k, *a, onceki_kare=None, kuyruk_kes=False: gelen.append(kuyruk_kes))
+    monkeypatch.setattr(w.state, "PIPE", object(), raising=False)
+    monkeypatch.setattr(w.state, "PIPE_IS_I2V", True, raising=False)
+    monkeypatch.setattr(w.state, "USING_LORA", False, raising=False)
+    monkeypatch.setattr(w.model_loader, "_i2v_size", lambda im: (4, 4))
+    import base64
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.fromarray(np.zeros((4, 4, 3), np.uint8)).save(buf, format="PNG")
+    w._generate_clips_worker("p", "n", 4, 4, 5, 3, 4, 1.0, 1, "ts", "u",
+                             reference_image_b64=base64.b64encode(buf.getvalue()).decode(), zincir=True)
+    assert gelen == [True, True, False]
