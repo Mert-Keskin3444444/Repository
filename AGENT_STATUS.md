@@ -23,6 +23,7 @@
 
 ## Son Tamamlanan İşler & PR'lar (Son 5)
 
+- `#234` (MERGED ~23:38) — fix(qc): best-of-N fallback + /shorts mod alanı
 - `#233` (MERGED ~23:28) — feat: disk uyarısı + P2/P3 temizleme
 - `#232` (MERGED ~23:28) — feat: Turbo/Sinema mod seçici
 - `#231` (MERGED ~22:49) — fix(qc): ana akışta best-of-N + deneme sınırı MAX_RETRY
