@@ -27,6 +27,15 @@ MODELS = {"4.26": os.path.join(RIFE_REPO, "train_log"),
 VARSAYILAN_MODEL = "4.26"
 
 
+def _kodlama_ffmpeg():
+    """Son kodlamanın ffmpeg ikilisi (kodlayici.kodlama_ffmpeg: NVENC yapabilen); modül yoksa PATH'teki."""
+    try:
+        from kodlayici import kodlama_ffmpeg
+    except ImportError:
+        return "ffmpeg"
+    return kodlama_ffmpeg()
+
+
 def _video_kodlayici(crf, preset):
     """kodlayici.video_kodlayici (NVENC varsa GPU); modül bulunamazsa eski libx264 argümanları."""
     try:
@@ -113,7 +122,7 @@ def main():
           f"scale={scale} {'fp16' if half else 'fp32'} {dev.type}")
 
     # Ses videodan uzun olduğunda AAC kodlayıcı gecikmesi -shortest'ı atlatabilir; açıkça süre sınırla.
-    _ff_args = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
+    _ff_args = [_kodlama_ffmpeg(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
                 "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
                 "-map", "0:v", "-map", "1:a?", *(["-vf", a.vf] if a.vf else []), *_video_kodlayici(a.crf, a.preset),
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
