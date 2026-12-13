@@ -568,15 +568,16 @@ def sesli_tarif_mi(metin):
 _ZEMIN = (
     ("on wet pavement", r"(?:\b(?:wet|rain\w*|puddle)\b|ıslak|yağmur\w*)[^.]*?"
                         r"(?:\b(?:pavement|asphalt|sidewalk|street|road)\b|asfalt|kaldırım|cadde|sokak)"),
+    # "parke zemin" (ahşap) kaldırım desenine düşmesin: ahşap/karo önce denenir, TR "park" tokenı dar.
+    ("on a wooden floor", r"\b(?:wooden|wood|parquet|deck|stage)\b|ahşap|parke\b|parkede|parkeden|sahne\w*"),
+    ("on a tile floor", r"\b(?:tile|marble|corridor|hallway|lobby)\b|mermer|karo|koridor\w*"),
     ("on pavement", r"\b(?:pavement|asphalt|sidewalk|street|road|city|urban|crosswalk|park|boardwalk|"
-                    r"promenade|plaza)\b|asfalt|kaldırım|cadde|sokak|park\w*"),
+                    r"promenade|plaza)\b|asfalt|kaldırım|cadde|sokak|park(?:ta|tan|ın|a|ı|lar\w*)?(?!\w)"),
     ("in snow", r"\b(?:snow|snowy|blizzard)\b|\bkar(?:da|lı|ın)?\b|tipi"),
     ("on sand", r"\b(?:sand|sandy|beach|shore|dune)\b|kum\w*|sahil\w*|plaj\w*"),
     ("on dry leaves", r"\b(?:leaves|leaf|forest|woods|woodland)\b|orman\w*|yaprak\w*"),
     ("on grass", r"\b(?:grass|meadow|lawn|field)\b|çim\w*|çayır\w*"),
     ("on gravel", r"\b(?:gravel|pebble|trail|path)\b|çakıl\w*|patika\w*"),
-    ("on a wooden floor", r"\b(?:wooden|wood|parquet|deck|stage)\b|ahşap|parke|sahne\w*"),
-    ("on a tile floor", r"\b(?:tile|marble|corridor|hallway|lobby)\b|mermer|karo|koridor\w*"),
 )
 _ADIM = {"footsteps": "footsteps", "footsteps_running": "running footsteps"}
 

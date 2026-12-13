@@ -555,6 +555,8 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
         if req._oto_ortam:
             job["warning"] = "; ".join(filter(None, [job.get("warning"), OTO_ORTAM_UYARISI]))
+        if ETIKET_UYARISI["metin"]:
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), ETIKET_UYARISI["metin"]]))
 
         # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
@@ -843,6 +845,7 @@ class GenerateRequest(BaseModel):
 def _validate_generate_request(req: GenerateRequest):
     """Ortak girdi dogrulamasi; hata varsa HTTPException firlatir."""
     req._istemci_alanlari = frozenset(req.model_fields_set)
+    ETIKET_UYARISI["metin"] = None
     # Yalnız frames verilip duration verilmediyse eski kare modu korunur (duration=0 -> tek klip, frames kare)
     if "frames" in req.model_fields_set and "duration" not in req.model_fields_set:
         req.duration = 0.0
@@ -988,12 +991,29 @@ OTO_ORTAM_UYARISI = ("konuşma metni yok (speech/topic ya da prompt içinde tır
                      "TTS atlandı, videoya yalnız otomatik ortam sesi eklendi")
 
 
+ETIKET_UYARISI = {"metin": None}
+
+
+def _etiket_uyar(metin):
+    """Ses etiketi türetilemedi: sessizce yutulmaz. CLAP gerekli listesi bu etiketlerden kurulduğu için
+    boş dönmek kapıyı her şeyi onaylar hâle getirir (Faz F'de ayak sesi tam böyle kayboldu)."""
+    print(f"[server] \u26a0 UYARI: {metin}")
+    print(f"SFX_UYARI={metin}")
+    ETIKET_UYARISI["metin"] = metin
+
+
 def _ses_etiketleri(metin):
-    """Görsel tariften türetilen kanonik ses etiketleri (footsteps, ocean_waves ...). Ayrıştırıcı yoksa []."""
+    """Görsel tariften türetilen kanonik ses etiketleri (footsteps, ocean_waves ...).
+
+    Ayrıştırıcı import edilemez ya da patlarsa boş liste döner AMA sessiz kalmaz: bu, CLAP gerekli
+    listesini boşaltıp denetimi etkisiz bırakan hata sınıfının ta kendisidir (KK, #278 incelemesi).
+    """
     try:
         from mert_engine.prompt.parser import ses_etiketleri
         return ses_etiketleri(metin)
-    except Exception:
+    except Exception as exc:
+        _etiket_uyar(f"ses etiketleri türetilemedi ({type(exc).__name__}: {str(exc)[:160]}); "
+                     f"CLAP gerekli listesi boş kalacak, ses denetimi bu sahnede etkisiz")
         return []
 
 
@@ -1043,10 +1063,20 @@ def _oto_ortam_sesi(req) -> bool:
         # düşer. Sahne tarifleri dışında da istenen ses (ör. "SES: arka planda kısık rüzgâr") tüm
         # süreye serilmeye devam eder; "an" olayları hiç elenmez.
         sahne_etiketleri = {e for o in sahne for e in (o.get("etiket") or [])}
-        disi = req.prompt or ""
+        # Sahne metni promptta birebir geçmeyebilir (çift boşluk, _ayracli_gorsel/_olumlu_cumleler tırnaklı
+        # konuşmayı ayıklar). Boşluklar önce normalize edilir; yine de eşleşmezse "sahne dışı" metin
+        # güvenilmez demektir ve varsayım TERSİNE çevrilir: sahne yatakları kurulur, genel yatak düşer.
+        # Aksi hâlde tırnaklı konuşma içeren (TTS'li) her sahnede eski hata geri gelirdi (Y2, #278).
+        disi = " ".join((req.prompt or "").split())
         for s in req.scenes or []:
-            if len(s) > 2 and s[2]:
-                disi = disi.replace(str(s[2]), " ")
+            metin_s = " ".join(str(s[2]).split()) if len(s) > 2 and s[2] else ""
+            if not metin_s:
+                continue
+            if metin_s in disi:
+                disi = disi.replace(metin_s, " ")
+            else:
+                disi = ""
+                break
         disinda = set(_ses_etiketleri(disi))
         atilan = [o for o in olaylar
                   if o.get("mod", "ortam") == "ortam" and not o.get("pencere")
@@ -1587,7 +1617,8 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         _ku = _konusma_uyarisi(prompt_stripped, req.speech)
-        _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari]))
+        _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari,
+                                            ETIKET_UYARISI["metin"]]))
         if _uyarilar:
             resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
         if enhanced_prompt:

@@ -671,3 +671,12 @@ def test_oto_yatak_clap_listesi_yalniz_etiketten(sm):
     # istemcinin/ayrıştırıcının verdiği gerçek etiket adları eskisi gibi aranır
     gerekli, _ = sm.ses_qc_listeleri([{"sfx": "thunder", "mod": "an"}])
     assert gerekli == ["thunder"]
+
+
+def test_zemin_parke_kaldirima_dusmez(sm):
+    """KK P2 (#278): TR 'park\\w*' deseni 'parke'yi yutuyordu."""
+    assert sm._zemin("parke zeminde yürüyen bir adam") == "on a wooden floor"
+    assert sm._zemin("parkta yürüyen adam") == "on pavement"
+    assert sm._zemin("parkların içinde") == "on pavement"
+    assert sm._zemin("mermer koridorda") == "on a tile floor"
+    assert sm._zemin("ormanda yaprakların üstünde") == "on dry leaves"

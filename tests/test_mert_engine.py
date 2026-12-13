@@ -338,3 +338,14 @@ def test_ses_etiketleri_kanonik_etiket_verir():
     assert ses_etiketleri("parkta yürüyen bir adam") == ["footsteps"]
     assert "ocean_waves" in ses_etiketleri("sahilde kırılan dalgalar")
     assert ses_etiketleri("batan güneş, kızıl gökyüzü") == []   # görsel cümle -> etiket yok
+
+
+def test_insan_kapisi_sifat_govdeleriyle_delinmez():
+    """KK (#278): 'kız\\w*' sıfatları yutuyordu — kızıl/kızgın; 'yaşlı' ağacı da niteliyordu."""
+    from mert_engine.prompt.parser import parse
+    for p in ("kızıl tilki karda koşuyor", "yaşlı ağacın altında koşan köpek", "kızgın bir boğa koşuyor"):
+        s = parse(p).sfx_triggers
+        assert "footsteps" not in s and "footsteps_running" not in s, (p, s)
+    # gerçek insan sözcükleri çekim ekleriyle hâlâ geçer
+    for p in ("kızın parkta yürüyor", "kızlar sahilde koşuyor", "yaşlı adam yürüyor", "kadının yürüyüşü"):
+        assert any(t.startswith("footsteps") for t in parse(p).sfx_triggers), (p, parse(p).sfx_triggers)

@@ -337,8 +337,14 @@ _HAREKET_ANAHTARLARI = frozenset({
     "koşuyor", "koşan", "koşarak", "koşma",
     "walk", "walking", "walks", "stroll", "strolling", "running", "runs",
 })
+# "kız\w*" gibi açık uçlu gövdeler sıfatları yutuyordu: "kızıl tilki koşuyor", "kızgın boğa koşuyor" ve
+# "yaşlı ağacın altında koşan köpek" hayvan olmasına rağmen ayak sesi alıyordu (KK, #278 incelemesi).
+# Kısa gövdeler sınırlı Türkçe ek kümesiyle yazıldı; "genç"/"yaşlı" sıfat olarak insan dışını da niteleyebildiği
+# için listeden çıkarıldı (insan sahnesi zaten adı geçen ismi taşır: "yaşlı adam").
+# Bilinen sınır: kapı cümle bazlıdır, Türkçede özne düşmesinde ("Bir adam parkta. Yürüyor.") tetiklenmez.
+_EK = r'(?:[ıiuü]|[ae]|[ıiuü]n|d[ae]|t[ae]|d[ae]n|t[ae]n|l[ae]|yl[ae]|l[ae]r\w*)?(?!\w)'
 _INSAN_SOZ = re.compile(
-    r'(?<!\w)(?:adam\w*|kadın\w*|kız\w*|oğlan\w*|çocuk\w*|bebek\w*|insan\w*|kişi\w*|genç\w*|yaşlı\w*|'
+    r'(?<!\w)(?:adam' + _EK + r'|kadın' + _EK + r'|kız' + _EK + r'|oğlan\w*|çocuk\w*|bebek\w*|insan\w*|kişi\w*|'
     r'asker\w*|işçi\w*|öğrenci\w*|anne\w*|baba\w*|turist\w*|yolcu\w*|sporcu\w*|dansçı\w*|koşucu\w*|'
     r'man|men|woman|women|girl|girls|boy|boys|child|children|kid|kids|person|people|human|humans|'
     r'guy|lady|teen\w*|hiker|hikers|runner|runners|jogger|joggers|athlete|athletes|dancer|dancers|'
