@@ -985,10 +985,13 @@ def _oto_ortam_sesi(req) -> bool:
     if any(o.get("mod", "ortam") == "ortam" for o in olaylar) or len(olaylar) >= 12:
         return False
     metin = _ortam_tarifi(req.prompt, req.speech)
-    if not metin:
+    sahne = _sahne_ortamlari(req.scenes, req.speech)
+    if not metin and not sahne:
         return False
-    req.sfx_events = olaylar + [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None, "kesim": False,
-                                 "mekan": _mekan(metin), "yasak": []}]
+    req.sfx_events = olaylar + (sahne or [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None,
+                                            "kesim": False, "mekan": _mekan(metin), "yasak": []}])
+    if sahne:
+        metin = " | ".join(o["sfx"] for o in sahne)
     konusma = bool((req.speech or "").strip())
     if not konusma and not olaylar:
         req._oto_ortam = True
@@ -997,6 +1000,53 @@ def _oto_ortam_sesi(req) -> bool:
         print(f"[server] tam süre ortam yatağı eklendi ({'konuşma altında kısılır' if konusma else 'efektlerin altında'}): "
               f"'{metin[:60]}'")
     return True
+
+
+def _sahne_ortamlari(scenes, speech):
+    """Çok sahneli videoda sahne başına ortam olayı (Faz E PR-A): tek yatak tüm videoya tek tarifle
+    üretilince 1. sahnenin sesi (ayak sesi) 2. sahneye sızıyordu. "sahne" = sahne indisi; pencere sahne
+    saniyeleri (klip eşlemesi _sfx_pencerelerini_klibe_esle'de). Tek sahne ya da tarifsiz sahne: [] (tek yatak)."""
+    if not scenes or len(scenes) < 2:
+        return []
+    sonuc = []
+    for j, (bas, son, metin) in enumerate(scenes):
+        t = _ortam_tarifi(metin, speech)
+        if not t:
+            return []
+        sonuc.append({"sfx": t, "mod": "ortam", "hafif": False, "pencere": [float(bas), float(son)],
+                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j})
+    return sonuc
+
+
+def _sahne_ortamlarini_klibe_esle(sfx_events, klipler, secs_per_clip):
+    """Sahne ortamlarını videonun gerçek içeriğine hizalar: aynı sahne kümesini gösteren ardışık klipler bir
+    ses bölümü olur (bölüm sınırı = klip sınırı, görüntünün değiştiği an). Klip birden çok sahne gösteriyorsa
+    tarifleri birleşir. Tek bölüm kalırsa (ör. tek klip) tam süreli tek yatağa döner."""
+    sahne = {e["sahne"]: e for e in sfx_events if e.get("mod") == "ortam" and e.get("sahne") is not None}
+    if len(sahne) < 2:
+        return sfx_events
+    diger = [e for e in sfx_events if not (e.get("mod") == "ortam" and e.get("sahne") is not None)]
+    bolumler = []
+    for i, idx in enumerate(klipler):
+        anahtar = tuple(j for j in idx if j in sahne)
+        if not anahtar:
+            continue
+        if bolumler and bolumler[-1][0] == anahtar and bolumler[-1][2] == i - 1:
+            bolumler[-1][2] = i
+        else:
+            bolumler.append([anahtar, i, i])
+    yeni = []
+    for anahtar, a, b in bolumler:
+        tarifler = list(dict.fromkeys(sahne[j]["sfx"] for j in anahtar))
+        yeni.append({**sahne[anahtar[0]], "sfx": ", ".join(tarifler)[:160],
+                     "mekan": "ic" if any(sahne[j].get("mekan") == "ic" for j in anahtar) else sahne[anahtar[0]].get("mekan"),
+                     "pencere": [a * secs_per_clip, (b + 1) * secs_per_clip], "sahne": len(yeni)})
+    if len(yeni) < 2:
+        tarifler = list(dict.fromkeys(e["sfx"] for e in sahne.values()))
+        tek = {**sahne[min(sahne)], "sfx": ", ".join(tarifler)[:160], "pencere": None}
+        tek.pop("sahne", None)
+        return diger + [tek]
+    return diger + yeni
 
 
 def _klip_sahneleri(sahneler, n_clips, secs_per_clip):
@@ -1032,6 +1082,7 @@ def _sfx_pencerelerini_klibe_esle(sfx_events, sahneler, n_clips, secs_per_clip):
     if not sfx_events or not sahneler:
         return sfx_events
     klipler = _klip_sahneleri(sahneler, n_clips, secs_per_clip)
+    sfx_events = _sahne_ortamlarini_klibe_esle(sfx_events, klipler, secs_per_clip)
     sonuc = []
     for e in sfx_events:
         e = dict(e)

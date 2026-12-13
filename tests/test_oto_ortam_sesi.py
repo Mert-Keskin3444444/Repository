@@ -132,3 +132,37 @@ def test_turkce_ses_tarifi_ingilizceye_cevrilir(sm, monkeypatch):
 
     monkeypatch.setattr(sm, "_cevir", lambda m: (_ for _ in ()).throw(RuntimeError("model yok")))
     assert sm._ses_tarifleri_ingilizce(olaylar[:1])[0]["sfx"] == "şehir merkezinde yürüyen bir adam"
+
+
+# --- Faz E PR-A: sahne bazlı ayrı ortam sesi -------------------------------------------------
+def test_cok_sahnede_sahne_basina_ortam_olayi(sm):
+    r = _req(sm, scenes=[[0, 5, "ormanda yürüyen adam, yaprak hışırtısı"], [5, 10, "sahilde kırılan dalgalar"]])
+    ortam = [e for e in r.sfx_events if e["mod"] == "ortam"]
+    assert [(e["sfx"], e["pencere"], e["sahne"]) for e in ortam] == [
+        ("ormanda yürüyen adam, yaprak hışırtısı", [0.0, 5.0], 0), ("sahilde kırılan dalgalar", [5.0, 10.0], 1)]
+
+
+def test_tek_sahnede_tek_tam_sure_yatak(sm):
+    r = _req(sm, scenes=[[0, 10, "ormanda yürüyen adam"]])
+    assert len(r.sfx_events) == 1 and r.sfx_events[0]["pencere"] is None and "sahne" not in r.sfx_events[0]
+
+
+def test_sahne_ortamlari_klip_sinirina_hizalanir(sm):
+    olaylar = sm._sahne_ortamlari([[0, 3, "orman"], [3, 10, "sahil dalgaları"]], None)
+    # 2 klip x 5 sn: 0-3 sn sahne klip 0'ın %60'ı, 3-10 sn sahne klip 0'ın %40'ı + klip 1
+    esli = sm._sfx_pencerelerini_klibe_esle(olaylar, [[0, 3, "orman"], [3, 10, "sahil dalgaları"]], 2, 5.0)
+    assert [(e["sfx"], e["pencere"], e["sahne"]) for e in esli] == [
+        ("orman, sahil dalgaları", [0.0, 5.0], 0), ("sahil dalgaları", [5.0, 10.0], 1)]
+
+
+def test_tek_klipte_sahne_ortamlari_tek_yataga_doner(sm):
+    sahneler = [[0, 2.5, "orman"], [2.5, 5, "sahil"]]
+    esli = sm._sfx_pencerelerini_klibe_esle(sm._sahne_ortamlari(sahneler, None), sahneler, 1, 5.0)
+    assert len(esli) == 1 and esli[0]["pencere"] is None and "sahne" not in esli[0]
+    assert esli[0]["sfx"] == "orman, sahil"
+
+
+def test_sahne_tarifinden_konusma_cikar(sm):
+    olaylar = sm._sahne_ortamlari([[0, 5, 'adam "Merhaba dostlar" diyor, şehir'], [5, 10, "gece yağmur"]],
+                                  "Merhaba dostlar")
+    assert "Merhaba" not in olaylar[0]["sfx"] and olaylar[1]["sfx"] == "gece yağmur"
