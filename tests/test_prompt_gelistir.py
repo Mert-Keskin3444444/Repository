@@ -434,6 +434,46 @@ def test_llm_yasakli_oge_ciktisi_reddedilir():
     assert "people" not in r["prompt"].lower() and r["yontem"].startswith("kural")
 
 
+# --- Araç/Sürücü Ölçek Düzeltmesi: minyatür oyuncak araba ve dev insanlar engellenecek --------
+def test_arac_sahnesinde_olcek_pozitifi_var():
+    """H3 — araç sahnelerinde full-size ölçek ipucu pozitif prompta girmeli."""
+    r = g.gelistir("dağ zirvesinde yol alan araba")
+    p = r["prompt"].lower()
+    assert r["tur"] == "arac", f"tur araba olmalı: {r['tur']}"
+    assert "full-size" in p or "realistic vehicle" in p or "real-world scale" in p, (
+        f"araç ölçek ipucu yok: {p[:300]}")
+    assert "driver" in p or "cabin" in p or "windshield" in p, (
+        f"sürücü/kabin ipucu yok: {p[:300]}")
+
+
+def test_arac_sahnesinde_olcek_negatifi_var():
+    """H3 — araç sahnelerinde minyatür/oyuncak araba negatifte olmalı."""
+    r = g.gelistir("dağ zirvesinde yol alan araba")
+    neg = r["negatif_ek"].lower()
+    assert "miniature" in neg or "toy car" in neg or "rc car" in neg, (
+        f"minyatür araba negatifi yok: {neg}")
+    assert "giant people" in neg or "car roof" in neg or "driver outside cabin" in neg, (
+        f"sürücü ölçek negatifi yok: {neg}")
+
+
+def test_insan_sahnesinde_arac_olcek_yok():
+    """H3 — insan sahnelerinde araç ölçek ipucu girmemeli."""
+    r = g.gelistir("parkta yürüyen adam")
+    p = r["prompt"].lower()
+    neg = r["negatif_ek"].lower()
+    assert "full-size realistic vehicle" not in p, f"insan sahnesine araç ölçeği girdi: {p[:200]}"
+    assert "miniature toy car" not in neg, f"insan sahnesine araç negatifi girdi: {neg}"
+
+
+def test_v40_arac_sahnesinde_olcek_pozitifi_var():
+    """H3 — v40_derle yolunda da araç ölçek ipucu olmalı."""
+    r = g.v40_derle("köyde duran kamyon")
+    p = r["prompt"].lower()
+    assert r["tur"] == "arac", f"tur araç olmalı: {r['tur']}"
+    assert "full-size" in p or "realistic vehicle" in p or "real-world scale" in p, (
+        f"v40 araç ölçek ipucu yok: {p[:300]}")
+
+
 if __name__ == "__main__":
     # Dosyanın SONUNDA olmalı: ortadaki eski blok kendinden sonra tanımlanan testleri atlıyordu.
     testler = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
