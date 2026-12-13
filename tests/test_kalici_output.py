@@ -112,7 +112,7 @@ def test_senkron_generate_teslimde_dosyayi_silmez(sm, monkeypatch):
     monkeypatch.setattr(sm.state, "_GPU_LOCK", asyncio.Lock(), raising=False)
     from fastapi.testclient import TestClient
     c = TestClient(sm.app)
-    r = c.post("/generate", json={"prompt": "a red car", "resolution": "480p", "enhance": False})
+    r = c.post("/generate", json={"prompt": "a red car", "resolution": "720p", "enhance": False})
     assert r.status_code == 200, r.text
     assert r.content == b"\x00" * 64
     assert Path(teslim["yol"]).exists()
