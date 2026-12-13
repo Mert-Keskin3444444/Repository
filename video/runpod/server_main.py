@@ -1068,12 +1068,17 @@ def _ses_etiketleri(metin, req=None):
         return []
 
 
-def _mekan(metin):
-    """Ortam yatağı için mekân izi ('ic'/'dis'/None): kapalı mekânda dış ortam sesi (kuş, rüzgâr) yasaklanır."""
+def _mekan(metin, req=None):
+    """Ortam yatağı için mekân izi ('ic'/'dis'/None): kapalı mekânda dış ortam sesi (kuş, rüzgâr) yasaklanır.
+
+    Ayrıştırıcı patlarsa None döner AMA sessiz kalmaz: mekân izi kaybolunca iç mekân sahnesinde yasak ses
+    listesi boşalır ve sahne dışarı sesi alabilir (sessizce yutulan hata sınıfı, bkz. _ses_etiketleri)."""
     try:
         from mert_engine.prompt.parser import mekan_bul
         return mekan_bul(metin)
-    except Exception:
+    except Exception as exc:
+        _etiket_uyar(f"mekân izi belirlenemedi ({type(exc).__name__}: {str(exc)[:120]}); iç mekân sahnesinde "
+                     f"dış ortam sesi engellenemeyebilir", req)
         return None
 
 
@@ -1146,7 +1151,7 @@ def _oto_ortam_sesi(req) -> bool:
     if not metin and not sahne:
         return False
     req.sfx_events = olaylar + (sahne or [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None,
-                                            "kesim": False, "mekan": _mekan(metin), "yasak": [], "oto": True,
+                                            "kesim": False, "mekan": _mekan(metin, req), "yasak": [], "oto": True,
                                             "etiket": _ses_etiketleri(req.prompt, req)}])
     if sahne:
         metin = " | ".join(o["sfx"] for o in sahne)
@@ -1172,7 +1177,7 @@ def _sahne_ortamlari(scenes, speech, req=None):
         if not t:
             return []
         sonuc.append({"sfx": t, "mod": "ortam", "hafif": False, "pencere": [float(bas), float(son)],
-                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j, "oto": True,
+                      "kesim": False, "mekan": _mekan(t, req), "yasak": [], "sahne": j, "oto": True,
                       "etiket": _ses_etiketleri(metin, req)})
     return sonuc
 

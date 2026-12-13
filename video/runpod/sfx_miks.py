@@ -131,11 +131,7 @@ def tarif(sfx, mod, hafif, baglam=""):
     if t is None:
         t = _TARIF.get(sfx)
     if t is None:
-        try:
-            from mert_engine.audio.sfx import SFX_CATALOG
-            t = SFX_CATALOG.get(sfx, (None,))[0]
-        except Exception:
-            t = None
+        t = sfx_katalogu().get(sfx, (None,))[0]
         t = t or saf_ortam_metni(sfx.replace("_", " ")) or "ambient background"
     if hafif and mod != "an":
         t = f"soft distant {t}, quiet background ambience"
@@ -232,6 +228,23 @@ def ince_parlak_iz(yol, bas, son, w=320, h=180):
 
 def rms(x):
     return float(np.sqrt(np.mean(np.square(x)) + 1e-12))
+
+
+_KATALOG_UYARILDI = []
+
+
+def sfx_katalogu():
+    """mert_engine ses kataloğu; yüklenemezse boş sözlük ve TEK SEFERLİK uyarı (eskiden her çağrıda
+    sessizce etiket adına düşülüyordu, kimse kataloğun yüklenmediğini bilmiyordu)."""
+    try:
+        from mert_engine.audio.sfx import SFX_CATALOG
+        return SFX_CATALOG
+    except Exception as exc:
+        if not _KATALOG_UYARILDI:
+            _KATALOG_UYARILDI.append(True)
+            uyar(f"ses kataloğu yüklenemedi ({type(exc).__name__}: {str(exc)[:120]}); etiket adları ham "
+                 f"kullanılacak, tarif ve CLAP hedefleri zayıflayacak")
+        return {}
 
 
 # Başarısız (neredeyse sessiz) bir üretimi tam seviyeye yükseltmeyi önleyen sağlık eşikleri.
@@ -720,11 +733,7 @@ def etiket_tarifi(etiket, metin=""):
         return f"{_ADIM[etiket]}{' ' + zemin if zemin else ''}, shoe steps, clear step transients"
     t = _TARIF.get(etiket)
     if t is None:
-        try:
-            from mert_engine.audio.sfx import SFX_CATALOG
-            t = SFX_CATALOG.get(etiket, (None,))[0]
-        except Exception:
-            t = None
+        t = sfx_katalogu().get(etiket, (None,))[0]
     return t or etiket.replace("_", " ")
 
 
@@ -732,11 +741,7 @@ def etiket_clap_adi(etiket):
     """CLAP hedef metni: kanonik etiketin kısa ses adı ("footsteps"), görsel cümle değil."""
     if etiket in _CLAP_AD:
         return _CLAP_AD[etiket]
-    try:
-        from mert_engine.audio.sfx import SFX_CATALOG
-        ad = SFX_CATALOG.get(etiket, (None, None))[1]
-    except Exception:
-        ad = None
+    ad = sfx_katalogu().get(etiket, (None, None))[1]
     return ad or etiket.replace("_", " ")
 
 
@@ -880,7 +885,7 @@ def ses_denetleyici():
         kontrol, yukle = qc_kapisi.check_audio_content, qc_kapisi.clap_skorlayici
         esik = dict(qc_kapisi.DEFAULT_THRESHOLDS)
     except (ImportError, AttributeError) as exc:
-        print(f"[sfx] CLAP ses denetimi yok ({exc}); atlanıyor")
+        uyar(f"CLAP ses denetimi yüklenemedi ({exc}); ses içerik denetimi bu işte hiç yapılmayacak")
         return None
 
     def denetle(x, olaylar):
@@ -890,7 +895,7 @@ def ses_denetleyici():
                 import torch
                 _CLAP["skorla"] = yukle(device="cuda" if torch.cuda.is_available() else "cpu")
             except Exception as exc:     # model inemezse üretim sürer, denetim atlanır
-                print(f"[sfx] CLAP yüklenemedi ({str(exc)[:200]}); ses denetimi atlanıyor")
+                uyar(f"CLAP yüklenemedi ({str(exc)[:200]}); ses içerik denetimi bu işte hiç yapılmayacak")
                 _CLAP["skorla"] = None
         if _CLAP["skorla"] is None:
             return {"pass": True, "skipped": True, "reason": "clap_yok"}
@@ -995,7 +1000,15 @@ def denetimli_v2a(mmaudio, video, olaylar, sure, denetle, ek_deneme=None):
             print(f"[sfx] ses denetimi hatası ({str(exc)[:200]}); yatak denetimsiz kullanılıyor")
             return x
         ceza = _qc_cezasi(sonuc)
-        durum = "geçti" if sonuc.get("pass", True) else sonuc.get("error", "düştü")
+        if sonuc.get("skipped"):
+            # Kapı hiçbir şey denetlemediği hâlde "geçti" yazıyordu: Faz F raporundaki "CLAP her iki
+            # sahnede de tek denemede geçti" satırı gerçekte liste_yok'tu (hiçbir ses aranmadı).
+            sebep = sonuc.get("reason") or "bilinmiyor"
+            durum = f"ATLANDI ({sebep})"
+            if sebep != "liste_yok":        # boş liste kasıtlı olabilir (salt görsel sahne); diğerleri arıza
+                uyar(f"CLAP ses denetimi yapılamadı ({sebep}): yatak denetimsiz kullanılıyor")
+        else:
+            durum = "geçti" if sonuc.get("pass", True) else sonuc.get("error", "düştü")
         print(f"[sfx] CLAP ses denetimi (deneme {k + 1}, tohum {tohum}): {durum}"
               f" gerekli={sonuc.get('gerekli')} yasak={sonuc.get('yasak')}")
         if en_iyi is None or ceza < en_iyi[0]:
@@ -1067,6 +1080,10 @@ def yayin_seviyesi(mix, olc=ses_olc):
     ffmpeg loudnorm (true peak limitli) devreye girer. -> (mix, ek ffmpeg -af argümanları)"""
     olcum = olc(mix)
     if olcum is None:
+        # Ölçüm ayrıştırılamadıysa ya da karışım -70 LUFS altındaysa seviye hiç ayarlanmıyordu ve bu
+        # hiçbir yere yazılmıyordu: çıktı hedefin altında kalıyor, kimse fark etmiyordu.
+        uyar(f"yayın seviyesi ölçülemedi (karışım rms={rms(mix):.6f}); seviye ayarlanmadan geçiliyor, "
+             f"çıktı {HEDEF_LUFS:.0f} LUFS hedefinin altında kalabilir")
         return mix, []
     lufs, tp = olcum
     kazanc = min(HEDEF_LUFS - lufs, TAVAN_DBTP - tp)
@@ -1089,12 +1106,15 @@ def ses_filtresi(af):
 
 
 def video_baslangici(video):
-    """Video akışının start_time'ı (sn); okunamazsa 0."""
+    """Video akışının start_time'ı (sn); okunamazsa 0 ama sessizce değil: "hizalı" varsayımı ölçüme
+    değil okunamayan bir değere dayanıyorsa bunu bilmek gerekir."""
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time",
                         "-of", "csv=p=0", video], capture_output=True, text=True)
     try:
         return float(r.stdout.strip().splitlines()[0])
     except (ValueError, IndexError):
+        uyar(f"video başlangıç zamanı okunamadı ({os.path.basename(video)}); ses 0'dan hizalanıyor, "
+             f"görüntüyle kayma varsa yakalanamaz")
         return 0.0
 
 
