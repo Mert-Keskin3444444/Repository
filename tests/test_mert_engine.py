@@ -90,8 +90,8 @@ def test_parser_tirnak_ve_iki_nokta_konusma():
 def test_parser_sfx_kelime_ici_eslesmez():
     """'film'->fil, 'yatakta'->at, 'smooth'->moo, 'window'->wind, 'karanlık'->kar gibi alt dize eşleşmeleri yok."""
     from mert_engine.prompt.parser import parse
-    for p in ("yatakta uzanan sarı saçlı kadın, film sahnesi", "karanlık sokakta yürüyen adam",
-              "A smooth cinematic shot of a window, been there", "ağaçların arasında yürüyen çocuk",
+    for p in ("yatakta uzanan sarı saçlı kadın, film sahnesi", "karanlık sokakta duran adam",
+              "A smooth cinematic shot of a window, been there", "ağaçların arasında duran çocuk",
               "kahve fincanı masada, camii önünde", "Katil kaçıyor, kurtarma ekibi geliyor"):
         assert parse(p).sfx_triggers == [], (p, parse(p).sfx_triggers)
     # gerçek anahtarlar çekim/çoğul ekleriyle hâlâ yakalanır
@@ -176,7 +176,8 @@ def test_ses_kurallari_mert_karari():
     r = parse("karda koşan tilki, rüzgârsız bir sabah")
     assert r.sfx_triggers == [] and r.ses_yasak == ["wind"]
     r = parse("yağmursuz sokakta yürüyen adam, köpek havlıyor")
-    assert r.sfx_triggers == ["dog_bark"] and r.ses_yasak == ["rain"]
+    # yürüyen insan ayak sesi de üretir (#271): "yağmursuz" yalnız rain'i düşürür
+    assert r.sfx_triggers == ["dog_bark", "footsteps"] and r.ses_yasak == ["rain"]
     assert parse("neşeli bir parkta çocuklar, müziksiz").ses_yasak == ["music"]
     # sessiz: hiç efekt yok
     r = parse("sessiz bir ormanda yürüyen adam, kuşlar ötüyor")
@@ -306,3 +307,45 @@ def test_ses_katalogu_tarama_eksikleri():
     for p, b in beklenen.items():
         assert parse(p).sfx_triggers == b, (p, parse(p).sfx_triggers)
     assert "car_horn" in parse("a car honking").sfx_triggers
+
+
+# --- Faz F: yürüyen insan -> ayak sesi (#271) -------------------------------------------------
+def test_parser_yuruyus_ayak_sesi_uretir():
+    """Kök neden: 'yürü-' gövdesi tetikleyici haritasında yoktu, MMAudio prompt'una 'footsteps'
+    hiç girmiyordu (sunset testinde ayak sesi yok, korelasyon r=0.037)."""
+    from mert_engine.prompt.parser import parse
+    for p in ("parkta yürüyen bir adam", "kadın sokakta yürüyor", "yürüyerek eve dönen çocuk",
+              "a man walking in the park", "the woman strolls along the street"):
+        assert "footsteps" in parse(p).sfx_triggers, (p, parse(p).sfx_triggers)
+    for p in ("sahilde koşan adam", "a man runs down the street"):
+        assert "footsteps_running" in parse(p).sfx_triggers, (p, parse(p).sfx_triggers)
+    # açıkça istenen ses de aynı etikete düşer
+    assert "footsteps" in parse("ormanda ayak sesi").sfx_triggers
+
+
+def test_parser_ayak_sesi_yalniz_insan_sahnesinde():
+    """Hayvan/araç yürüyüşü ayakkabı sesi almaz; 'ayakta durmak' ya da 'ayakkabı' tetiklemez."""
+    from mert_engine.prompt.parser import parse
+    for p in ("karda koşan kırmızı tilki", "köpek parkta koşuyor", "tilki yürüyor",
+              "ayakta duran adam", "ayakkabı reklamı", "walkway view", "sidewalk cafe"):
+        s = parse(p).sfx_triggers
+        assert "footsteps" not in s and "footsteps_running" not in s, (p, s)
+
+
+def test_ses_etiketleri_kanonik_etiket_verir():
+    """server_main görsel tarifi ses etiketine çevirir: CLAP listesi bu etiketlerden kurulur."""
+    from mert_engine.prompt.parser import ses_etiketleri
+    assert ses_etiketleri("parkta yürüyen bir adam") == ["footsteps"]
+    assert "ocean_waves" in ses_etiketleri("sahilde kırılan dalgalar")
+    assert ses_etiketleri("batan güneş, kızıl gökyüzü") == []   # görsel cümle -> etiket yok
+
+
+def test_insan_kapisi_sifat_govdeleriyle_delinmez():
+    """KK (#278): 'kız\\w*' sıfatları yutuyordu — kızıl/kızgın; 'yaşlı' ağacı da niteliyordu."""
+    from mert_engine.prompt.parser import parse
+    for p in ("kızıl tilki karda koşuyor", "yaşlı ağacın altında koşan köpek", "kızgın bir boğa koşuyor"):
+        s = parse(p).sfx_triggers
+        assert "footsteps" not in s and "footsteps_running" not in s, (p, s)
+    # gerçek insan sözcükleri çekim ekleriyle hâlâ geçer
+    for p in ("kızın parkta yürüyor", "kızlar sahilde koşuyor", "yaşlı adam yürüyor", "kadının yürüyüşü"):
+        assert any(t.startswith("footsteps") for t in parse(p).sfx_triggers), (p, parse(p).sfx_triggers)

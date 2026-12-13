@@ -32,7 +32,8 @@ def test_metin_ve_efekt_yoksa_ortam_sesi_eklenir(sm):
     r = _req(sm)
     assert r._oto_ortam is True
     assert r.sfx_events == [{"sfx": "karlı ormanda koşan bir tilki, rüzgar", "mod": "ortam", "hafif": False,
-                             "pencere": None, "kesim": False, "mekan": sm._mekan(r.prompt), "yasak": [], "oto": True}]
+                             "pencere": None, "kesim": False, "mekan": sm._mekan(r.prompt), "yasak": [],
+                             "oto": True, "etiket": ["wind", "forest_ambience"]}]
     assert sm._ses_bekleniyor(r)  # QC artık ses kanalı bekler: sessiz çıktı yakalanır
 
 
@@ -173,3 +174,97 @@ def test_oto_ortam_olaylari_isaretli(sm):
     assert all(e.get("oto") is True for e in r.sfx_events)
     esli = sm._sfx_pencerelerini_klibe_esle(r.sfx_events, r.scenes, 2, 5.0)
     assert all(e.get("oto") is True for e in esli)
+
+
+# --- Faz F: erken dönüş hatası + ses etiketi taşınması (#271) ----------------------------------
+def test_sahne_yataklari_tek_ortam_olayina_ezilmez(sm, monkeypatch):
+    """HATA: ayrıştırıcı tek bir sahneden ortam olayı bulduğunda (2. sahnedeki "dalgalar")
+    _oto_ortam_sesi erken dönüyordu: sahne bazlı yataklar hiç kurulmuyor, tüm videoya o tek yatak
+    gidiyordu, yani park sahnesi de dalga sesi alıyordu."""
+    def sahte_dogrula(req):
+        req.sfx_events = [{"sfx": "ocean_waves", "mod": "ortam", "hafif": False, "pencere": None,
+                           "kesim": False, "mekan": None, "yasak": []}]
+    monkeypatch.setattr(sm, "_sahne_ve_sfx_dogrula", sahte_dogrula)
+    r = sm.GenerateRequest(prompt="parkta yürüyen adam | sahilde dalgalar", duration=10,
+                           scenes=[[0, 5, "parkta yürüyen adam"], [5, 10, "sahilde dalgalar"]])
+    sm._validate_generate_request(r)
+    ortam = [e for e in r.sfx_events if e["mod"] == "ortam"]
+    assert [(e["sfx"], e["pencere"]) for e in ortam] == [
+        ("parkta yürüyen adam", [0.0, 5.0]), ("sahilde dalgalar", [5.0, 10.0])]
+    park = ortam[0]
+    assert "dalga" not in park["sfx"] and "ocean_waves" not in (park.get("etiket") or [])
+    assert park["etiket"] == ["footsteps"] and "ocean_waves" in ortam[1]["etiket"]
+
+
+def test_sahne_ortam_olaylari_ses_etiketi_tasir(sm):
+    r = _req(sm, scenes=[[0, 5, "parkta yürüyen adam"], [5, 10, "batan güneş"]])
+    esli = sm._sfx_pencerelerini_klibe_esle(r.sfx_events, r.scenes, 2, 5.0)
+    assert [e.get("etiket") for e in esli] == [["footsteps"], []]   # görsel cümleden etiket çıkmaz
+
+
+def test_etiket_turetilemezse_sessiz_kalinmaz(sm, monkeypatch, capsys):
+    """KK engelleyicisi (#278): ayrıştırıcı patlarsa etiket boş döner, CLAP gerekli listesi boşalır ve
+    kapı her şeyi onaylar. Sessizce yutulmaz: log + SFX_UYARI= + istek üzerinde uyarı."""
+    import mert_engine.prompt.parser as P
+    def patla(metin):
+        raise RuntimeError("ayrıştırıcı çöktü")
+    monkeypatch.setattr(P, "ses_etiketleri", patla)
+    req = sm.GenerateRequest(prompt="parkta yürüyen adam", duration=5)
+    assert sm._ses_etiketleri("parkta yürüyen adam", req) == []
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "ses etiketleri türetilemedi" in kayit
+    assert "RuntimeError" in req._etiket_uyarisi
+    assert "CLAP gerekli listesi boş kalacak" in req._etiket_uyarisi
+
+
+def test_esanli_istekler_etiket_uyarisini_paylasmiyor(sm, monkeypatch):
+    """H4 engelleyicisi (#278): ETIKET_UYARISI modül global'iydi, eşzamanlı isteklerde B'nin
+    validate()'i A'nın henüz okunmamış uyarısını ezebiliyordu. Şimdi uyarı istek başına
+    (req._etiket_uyarisi PrivateAttr): iki ayrı req birbirinin uyarısını görmez."""
+    import mert_engine.prompt.parser as P
+
+    cagri_sayisi = [0]
+    def bazen_patla(metin):
+        cagri_sayisi[0] += 1
+        if cagri_sayisi[0] <= 1:
+            raise RuntimeError("ilk istek patladı")
+        return ["footsteps"]
+    monkeypatch.setattr(P, "ses_etiketleri", bazen_patla)
+
+    req_a = sm.GenerateRequest(prompt="parkta yürüyen adam", duration=5)
+    req_b = sm.GenerateRequest(prompt="sahilde koşan kadın", duration=5)
+
+    sm._ses_etiketleri("parkta yürüyen adam", req_a)
+    sm._ses_etiketleri("sahilde koşan kadın", req_b)
+
+    assert req_a._etiket_uyarisi is not None, "A'nın uyarısı kaybolmamalı"
+    assert "RuntimeError" in req_a._etiket_uyarisi
+    assert req_b._etiket_uyarisi is None, "B hatasız; A'nın uyarısını taşımamalı"
+
+
+def test_sahne_metni_promptta_birebir_yoksa_sahne_yataklari_kazanir(sm, monkeypatch):
+    """Y2 (#278): prompt çift boşluk ya da tırnaklı konuşma taşıdığında sahne metni promptta birebir
+    bulunmuyordu; eski kodda sahne yatakları hiç kurulmuyor, tek yatak tüm videoya yayılıyordu."""
+    def sahte_dogrula(req):
+        req.sfx_events = [{"sfx": "ocean_waves", "mod": "ortam", "hafif": False, "pencere": None,
+                           "kesim": False, "mekan": None, "yasak": []}]
+    monkeypatch.setattr(sm, "_sahne_ve_sfx_dogrula", sahte_dogrula)
+    r = sm.GenerateRequest(prompt='parkta yürüyen adam "Merhaba dostlar" diyor | sahilde dalgalar', duration=10,
+                           scenes=[[0, 5, "parkta yürüyen adam diyor"], [5, 10, "sahilde  dalgalar"]])
+    sm._validate_generate_request(r)
+    ortam = [e for e in r.sfx_events if e["mod"] == "ortam"]
+    assert [e["pencere"] for e in ortam] == [[0.0, 5.0], [5.0, 10.0]]
+    assert "ocean_waves" not in (ortam[0].get("etiket") or [])
+
+
+def test_cift_bosluklu_sahne_metni_eslesir(sm, monkeypatch):
+    def sahte_dogrula(req):
+        req.sfx_events = [{"sfx": "wind", "mod": "ortam", "hafif": False, "pencere": None,
+                           "kesim": False, "mekan": None, "yasak": []}]
+    monkeypatch.setattr(sm, "_sahne_ve_sfx_dogrula", sahte_dogrula)
+    # "SES" bölümünde açıkça istenen rüzgâr: sahne metinleri (boşluk normalize edilerek) eşleşir,
+    # rüzgâr sahne dışından geldiği için tüm süreye serilir ve sahne yatakları eklenmez
+    r = sm.GenerateRequest(prompt="ormanda  yürüyen adam | dağ manzarası. SES: kısık rüzgâr sesi", duration=10,
+                           scenes=[[0, 5, "ormanda yürüyen adam"], [5, 10, "dağ manzarası"]])
+    sm._validate_generate_request(r)
+    assert [e["sfx"] for e in r.sfx_events] == ["wind"] and r.sfx_events[0]["pencere"] is None

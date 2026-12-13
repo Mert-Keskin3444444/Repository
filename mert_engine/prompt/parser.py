@@ -199,10 +199,24 @@ SFX_KEYWORDS: dict[str, str] = {
     "silahlı çatışma": "gunshots_multiple",
     "bıçak": "knife_slice",
     "yumruk": "punch_hit",
+    "ayak sesi": "footsteps",
+    "ayak sesleri": "footsteps",
     "adım": "footsteps",
     "adımlar": "footsteps",
     "adımla": "footsteps",
+    # Yürüme (Faz F): "yürüyen adam" hiç ses olayı üretmiyordu, MMAudio'ya yalnız görsel cümle gidiyor ve
+    # adıma kilitli ayak sesi yerine ortam uğultusu üretiliyordu (KK ölçümü: 4-10 kHz payı %4).
+    "yürüyor": "footsteps",
+    "yürüyen": "footsteps",
+    "yürüyerek": "footsteps",
+    "yürüdü": "footsteps",
+    "yürüme": "footsteps",
+    "yürüyüş": "footsteps",
+    "adımlıyor": "footsteps",
     "koşma": "footsteps_running",
+    "koşuyor": "footsteps_running",
+    "koşan": "footsteps_running",
+    "koşarak": "footsteps_running",
     # İnsan hareketi (Mert, 7 Ara: kapalı mekânda yalnız hareket sesi, ortam sesi yok)
     "dans": "dance_steps",
     "dansçı": "dance_steps",
@@ -242,7 +256,13 @@ SFX_KEYWORDS: dict[str, str] = {
     "explosion": "explosion",
     "gunshot": "gunshot",
     "footsteps": "footsteps",
+    "walk": "footsteps",
+    "walking": "footsteps",
+    "walks": "footsteps",
+    "stroll": "footsteps",
+    "strolling": "footsteps",
     "running": "footsteps_running",
+    "runs": "footsteps_running",
     "dance": "dance_steps",
     "dancing": "dance_steps",
     "dancer": "dance_steps",
@@ -280,7 +300,8 @@ SFX_KEYWORDS: dict[str, str] = {
 # Yalnızca Türkçe olan anahtarlar: İngilizce metinde aranmaz (dil-duyarlı eşleme).
 # "at eye level" -> at (horse), "ok" -> ok (arrow) gibi edat/ünlem çakışmalarını önler.
 _TURKCE_ANAHTARLAR = frozenset({
-    "adım", "adımlar", "adımla", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
+    "ayak sesi", "ayak sesleri", "adım", "adımlar", "adımla", "adımlıyor", "yürüyor", "yürüyen", "yürüyerek", "yürüdü",
+    "yürüme", "yürüyüş", "koşuyor", "koşan", "koşarak", "alkış", "ambulans", "araba", "araba kornası", "arı", "aslan", "aslan kükreyişi", "at",
     "at kişnemesi", "ateş", "ağlama", "bomba", "dere", "gülüyor", "gülen", "güldü", "gülüşme", "gürlüyor", "gürledi", "gürleyen", "kamp ateşi", "patlıyor", "patladı", "şömine", "tik tak", "çocuklar oynuyor", "oynayan çocuklar", "ağlıyor", "ağlayan", "ağladı", "hıçkır", "balık", "baykuş", "bilgisayar", "bora", "büyü", "bıçak",
     "bale", "balerin", "cam", "cırcır böceği", "dalgalar", "dans", "dansçı", "deniz", "deprem", "domuz", "dramatik", "esen rüzgar",
     "eşek", "fil", "fırtına", "gerilim", "gök gürültüsü", "havlama", "havlıyor", "havlayan", "havladı", "helikopter", "horoz",
@@ -307,6 +328,28 @@ _KISA_EKLER = (r'(?:s|es|ing|ed|lar|ler|ları|leri|ı|i|u|ü|a|e|ya|ye|yı|yi|yu
 _KISA_HARIC = {"cami", "camii", "camiye", "camide", "kara", "karada", "ata", "ate", "fili",
                "kare", "kareler", "karı", "sade", "sada", "oku", "oka", "okun", "ata", "atı",
                "ati", "arıa", "cate", "kurtu"}
+
+
+# Hareket fiilinden türeyen adım sesi yalnız insanlı cümlede üretilir: "köpek koşuyor" ya da "karda koşan
+# tilki" ayakkabı sesi almasın (KK şartı 4). Açıkça istenen "adım"/"footsteps" anahtarı bu kapıya takılmaz.
+_HAREKET_ANAHTARLARI = frozenset({
+    "yürüyor", "yürüyen", "yürüyerek", "yürüdü", "yürüme", "yürüyüş", "adımlıyor",
+    "koşuyor", "koşan", "koşarak", "koşma",
+    "walk", "walking", "walks", "stroll", "strolling", "running", "runs",
+})
+# "kız\w*" gibi açık uçlu gövdeler sıfatları yutuyordu: "kızıl tilki koşuyor", "kızgın boğa koşuyor" ve
+# "yaşlı ağacın altında koşan köpek" hayvan olmasına rağmen ayak sesi alıyordu (KK, #278 incelemesi).
+# Kısa gövdeler sınırlı Türkçe ek kümesiyle yazıldı; "genç"/"yaşlı" sıfat olarak insan dışını da niteleyebildiği
+# için listeden çıkarıldı (insan sahnesi zaten adı geçen ismi taşır: "yaşlı adam").
+# Bilinen sınır: kapı cümle bazlıdır, Türkçede özne düşmesinde ("Bir adam parkta. Yürüyor.") tetiklenmez.
+_EK = r'(?:[ıiuü]|[ae]|[ıiuü]n|d[ae]|t[ae]|d[ae]n|t[ae]n|l[ae]|yl[ae]|l[ae]r\w*)?(?!\w)'
+_INSAN_SOZ = re.compile(
+    r'(?<!\w)(?:adam' + _EK + r'|kadın' + _EK + r'|kız' + _EK + r'|oğlan\w*|çocuk\w*|bebek\w*|insan\w*|kişi\w*|'
+    r'asker\w*|işçi\w*|öğrenci\w*|anne\w*|baba\w*|turist\w*|yolcu\w*|sporcu\w*|dansçı\w*|koşucu\w*|'
+    r'man|men|woman|women|girl|girls|boy|boys|child|children|kid|kids|person|people|human|humans|'
+    r'guy|lady|teen\w*|hiker|hikers|runner|runners|jogger|joggers|athlete|athletes|dancer|dancers|'
+    r'soldier|soldiers|worker|workers|student|students|tourist|tourists|couple|crowd|pedestrian\w*)(?!\w)',
+    re.IGNORECASE)
 
 
 def _sfx_desen(kw: str) -> "re.Pattern[str]":
@@ -695,6 +738,8 @@ def _anahtar_bul(metin: str, olumsuzlari_atla: bool = False) -> List[str]:
             canon = SFX_KEYWORDS[kw]
             if canon.startswith("music_") and not muzik:
                 continue
+            if kw in _HAREKET_ANAHTARLARI and not _INSAN_SOZ.search(cumle):
+                continue      # hayvan/araç sahnesinde hareket fiilinden adım sesi türetilmez
             if desen.search(haric_temiz):
                 if canon not in found_sfx:
                     found_sfx.append(canon)
@@ -741,6 +786,13 @@ def _siz_temizle(metin: str) -> str:
 def _sfx_bul(metin: str) -> List[str]:
     """Olumsuz cümleler, yokluk sözcükleri ve konuşma metni dışında kalan kısımlarda SFX anahtarları."""
     return _anahtar_bul(_siz_temizle(_QUOTE_RE.sub(" ", metin)), olumsuzlari_atla=True)
+
+
+def ses_etiketleri(metin: str) -> List[str]:
+    """Metindeki kanonik ses etiketleri (footsteps, ocean_waves ...). Sunucu, otomatik ortam yatağının
+    görsel tarifinden duyulabilir ses etiketi türetmek ve CLAP denetimini bu etiketlere dayandırmak için
+    kullanır: görsel cümlenin kendisi ("a man walking in the park") CLAP'ta hiçbir sesle eşleşmez."""
+    return _sfx_bul(metin or "")
 
 
 # ─── Ses yasakları (Mert, 6 Ara): görüntüye ait doğal ses açık; sahneyle alakasız ses ve
