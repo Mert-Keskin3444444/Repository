@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 03:00
+**Son Güncelleme:** 13 Aralık 2026, 03:13
 **Genel Durum:** 🟢 Aktif — Yoğun geliştirme modu (Faz C devam)
 
 ---
@@ -39,11 +39,11 @@
 
 | PR | Başlık | Durum | Zaman |
 |----|--------|-------|-------|
+| #252 | feat: MMAudio 720p proxy + negative_prompt | ✅ MERGED | ~03:13 |
+| #251 | perf: NVENC + hiz_kurulum.sh (Faz D) | ✅ MERGED | ~03:13 |
 | #250 | perf(hizlandir): Sage dikkat çekirdeği A40'ta ölçümle seçilir | ✅ MERGED | ~03:00 |
 | #249 | feat: RIFE sahne kesmesi koruması | ✅ MERGED | ~02:55 |
 | #247 | feat: fizik prompt CFG çakışma koruması | ✅ MERGED | ~02:55 |
-| #244 | feat: tam süre ortam yatağı + ducking (FAZ C) | ✅ MERGED | ~02:46 |
-| #248 | fix: bekçi async hotfix | ✅ MERGED | ~02:40 |
 
 ---
 
@@ -60,8 +60,8 @@
 ## Faz C Özeti
 
 Faz A + Faz B tamamlandı. Faz C devam ediyor:
-- **Merge edilen:** #235, #237, #238, #239, #240, #241, #242, #243, #244, #245, #246, #247, #248, #249, #250
-- **Bekleyen:** Yok — Faz C merge tamamlandı
+- **Merge edilen:** #235, #237, #238, #239, #240, #241, #242, #243, #244, #245, #246, #247, #248, #249, #250, #251, #252
+- **Bekleyen:** #253 (H1 düzeltiyor), #254 (draft), #255 (CI)
 
 ### Hedefler (merge tamamlanınca)
 1. Koordinatörden A40 pod ister
