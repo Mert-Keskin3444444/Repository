@@ -154,6 +154,15 @@ def renk_gpu_kur():
 DOGRUDAN = bool(src_fps) and abs(src_fps - a.fps) < 0.01
 
 
+def _kodlama_ffmpeg():
+    """Son kodlamanın ffmpeg ikilisi (kodlayici.kodlama_ffmpeg: NVENC yapabilen); modül yoksa PATH'teki."""
+    try:
+        from kodlayici import kodlama_ffmpeg
+    except ImportError:
+        return "ffmpeg"
+    return kodlama_ffmpeg()
+
+
 def _video_kodlayici(crf, preset):
     """kodlayici.video_kodlayici (NVENC varsa GPU); modül bulunamazsa eski libx264 argümanları."""
     try:
@@ -162,13 +171,14 @@ def _video_kodlayici(crf, preset):
         k = ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
     else:
         k = video_kodlayici(crf, preset)
-    print(f"KODLAYICI={k[k.index('-c:v') + 1]}")  # NVENC gerçekten kullanıldı mı: pod günlüğünden okunur
+    # NVENC gerçekten kullanıldı mı ve hangi ffmpeg ile: pod günlüğünden okunur
+    print(f"KODLAYICI={k[k.index('-c:v') + 1]} ffmpeg={_kodlama_ffmpeg()}")
     return k
 
 
 def son_kodlama(giris_args, n_kare, vf):
     """Son mp4 kodlaması için ffmpeg komutu (rife_interp ile aynı ses kuralları: apad + -shortest + -t)."""
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", *giris_args, "-i", a.video,
+    cmd = [_kodlama_ffmpeg(), "-y", "-loglevel", "error", *giris_args, "-i", a.video,
            "-map", "0:v:0", "-map", "1:a?", *(["-vf", vf] if vf else []),
            *_video_kodlayici(16, a.preset), "-pix_fmt", "yuv420p",
            "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]

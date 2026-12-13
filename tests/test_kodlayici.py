@@ -14,7 +14,9 @@ import kodlayici  # noqa: E402
 @pytest.fixture(autouse=True)
 def _temiz(monkeypatch):
     monkeypatch.delenv("STUDYO_NVENC", raising=False)
+    monkeypatch.setenv("STUDYO_FFMPEG_ADAY", "")  # makinedeki /usr/bin/ffmpeg testleri etkilemesin
     kodlayici._nvenc_onbellek.cache_clear()
+    kodlayici._uyar_bir_kez.cache_clear()
     yield
     kodlayici._nvenc_onbellek.cache_clear()
 
@@ -58,7 +60,7 @@ def test_ffmpeg_yoksa_dusmez():
 def test_secilen_argumanlar_gercekten_kodlar(tmp_path):
     """Bu makinede hangisi seçilirse (GPU'suz CI: libx264) gerçek bir kodlama başarılı olmalı."""
     out = tmp_path / "o.mp4"
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+    r = subprocess.run([kodlayici.kodlama_ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i",
                         "testsrc=size=320x240:rate=60:d=0.5", *kodlayici.video_kodlayici(16, "ultrafast"),
                         "-pix_fmt", "yuv420p", str(out)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
@@ -74,3 +76,82 @@ def test_son_kodlamalar_kodlayiciyi_kullanir():
     assert '"-c:v", "libx264", "-preset", a.preset' not in hd + ri
     sh = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
     assert "kodlayici.py" in next(s for s in sh.splitlines() if s.startswith("for B in hd60.py"))
+
+
+def _calistirilabilir(yol):
+    yol.write_text("#!/bin/sh\nexit 0\n")
+    yol.chmod(0o755)
+    return str(yol)
+
+
+def test_path_ffmpeg_nvenc_yapamazsa_aday_ffmpeg_secilir(monkeypatch, tmp_path):
+    """Pod: /usr/local/bin/ffmpeg (statik ffmpeg 9) sürücü 595'te NVENC açamaz, /usr/bin/ffmpeg açar."""
+    aday = _calistirilabilir(tmp_path / "ffmpeg_sistem")
+    monkeypatch.setenv("STUDYO_FFMPEG_ADAY", f"/olmayan/ffmpeg:{aday}")
+    cagri = []
+    monkeypatch.setattr(kodlayici, "_nvenc_dene", lambda ff: cagri.append(ff) or ff == aday)
+    assert kodlayici.kodlama_ffmpeg() == aday
+    assert kodlayici.video_kodlayici(16, "medium")[:2] == ["-c:v", "h264_nvenc"]
+    assert cagri == ["ffmpeg", aday]  # her ikili süreç başına bir kez denenir
+
+
+def test_hic_aday_nvenc_yapamazsa_path_ffmpeg_ve_libx264(monkeypatch, tmp_path, capsys):
+    aday = _calistirilabilir(tmp_path / "ffmpeg_sistem")
+    monkeypatch.setenv("STUDYO_FFMPEG_ADAY", aday)
+    monkeypatch.setattr(kodlayici, "_nvenc_dene", lambda ff: False)
+    assert kodlayici.kodlama_ffmpeg() == "ffmpeg"
+    assert kodlayici.video_kodlayici(16, "medium") == ["-c:v", "libx264", "-preset", "medium", "-crf", "16"]
+    out = capsys.readouterr().out
+    assert out.count("NVENC yok") == 1  # açık uyarı, süreç başına bir kez
+
+
+def test_calistirilamayan_aday_denenmez(monkeypatch, tmp_path):
+    aday = tmp_path / "ffmpeg_sistem"
+    aday.write_text("x")  # çalıştırma izni yok
+    monkeypatch.setenv("STUDYO_FFMPEG_ADAY", str(aday))
+    cagri = []
+    monkeypatch.setattr(kodlayici, "_nvenc_dene", lambda ff: cagri.append(ff) or False)
+    assert kodlayici.kodlama_ffmpeg() == "ffmpeg"
+    assert cagri == ["ffmpeg"]
+
+
+def test_path_ile_ayni_ikili_tekrar_denenmez(monkeypatch, tmp_path):
+    aday = _calistirilabilir(tmp_path / "ffmpeg")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("STUDYO_FFMPEG_ADAY", aday)
+    cagri = []
+    monkeypatch.setattr(kodlayici, "_nvenc_dene", lambda ff: cagri.append(ff) or False)
+    assert kodlayici.kodlama_ffmpeg() == "ffmpeg"
+    assert cagri == ["ffmpeg"]
+
+
+def test_nvenc_kapaliyken_aday_aranmaz(monkeypatch, tmp_path):
+    aday = _calistirilabilir(tmp_path / "ffmpeg_sistem")
+    monkeypatch.setenv("STUDYO_FFMPEG_ADAY", aday)
+    monkeypatch.setenv("STUDYO_NVENC", "0")
+    cagri = []
+    monkeypatch.setattr(kodlayici, "_nvenc_dene", lambda ff: cagri.append(ff) or True)
+    assert kodlayici.kodlama_ffmpeg() == "ffmpeg"
+    assert cagri == []
+
+
+def test_deneme_gercek_argumanlarla_yapilir(monkeypatch):
+    """Eski ffmpeg bir NVENC seçeneğini tanımazsa denemede düşmeli, son kodlamada değil."""
+    goru = {}
+
+    def sahte_run(cmd, **kw):
+        goru["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(kodlayici.subprocess, "run", sahte_run)
+    assert kodlayici._nvenc_dene("ffmpeg") is True
+    cmd = goru["cmd"]
+    i = cmd.index("-c:v")
+    assert cmd[i:i + len(kodlayici._nvenc_argumanlari(20))] == kodlayici._nvenc_argumanlari(20)
+
+
+def test_son_kodlamalar_secilen_ffmpeg_ikilisini_kullanir():
+    hd = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
+    ri = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
+    assert "cmd = [_kodlama_ffmpeg(), \"-y\"" in hd
+    assert "_ff_args = [_kodlama_ffmpeg(), \"-y\"" in ri
