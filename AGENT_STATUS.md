@@ -1,7 +1,7 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 04:02
-**Genel Durum:** 🟢 Aktif — Yoğun geliştirme modu (Faz E devam)
+**Son Güncelleme:** 13 Aralık 2026, 04:21
+**Genel Durum:** 🟢 Aktif — Faz F PR'ları merge edildi, pod KAPALI (Mert "test" diyene kadar açılmayacak)
 
 ---
 
@@ -38,9 +38,9 @@
 
 | PR | Başlık | Durum | Zaman |
 |----|--------|-------|-------|
+| #270 | feat(kalite): 3. kol engeli, insansı doğal hareket, köşe gölgesi (Faz F Görev 3) | ✅ MERGED | ~04:21 |
+| #269 | fix(ses): Faz F Görev 1 — CLAP döngüsü, 1 ek deneme, adım-ses senkronu | ✅ MERGED | ~04:21 |
 | #268 | revert: Seçenek A (#265) — upscale süresi Faz D'den yavaş | ✅ MERGED | ~04:02 |
-| #265 | perf(4k): ESRGAN Seçenek A — RIFE büyütmeden önce | ✅ MERGED | ~03:23 |
-| #267 | fix(kalite): H 'he' okunuşu + konuşma sahnesinde hız ipucu yok | ✅ MERGED | ~03:08 |
 | #266 | feat(ses): sahne SFX crossfade | ✅ MERGED | ~03:08 |
 | #264 | fix: ağır çekim yok, gerçek zamanlı 1x hız | ✅ MERGED | ~02:57 |
 
