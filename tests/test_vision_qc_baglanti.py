@@ -206,15 +206,11 @@ def test_clip_safetensors_revizyonu_sabit():
 
 
 def test_4kda_dogrudan_60fps_uretilir(sm, monkeypatch, tmp_path):
-    """Seçenek A: 4K klip yazma SRC_FPS (16) hedefler; RIFE hd60.py içinde 4K'da çalışır.
-    qc_fps her zaman 60 döner (QC final videoyu kontrol eder, klip aşamasını değil)."""
+    """4K de tek geçişte doğrudan 16->60 (çift ara kare yok; #221: tüm çözünürlükler 60 fps)."""
     c = _kur(sm, monkeypatch, tmp_path, [GECTI])
     _calistir(sm, tmp_path, {})
-    assert c["fps"] == [sm.config.SRC_FPS]  # 4K klip aşaması: SRC_FPS (16)
-    # 720p/1080p hâlâ 60fps (RIFE klip aşamasında); 4K: hd60.py içinde 4K'da RIFE
-    assert all(sm.workers.uretim_fps(r) == 60 for r in ("720p", "1080p"))
-    assert sm.workers.uretim_fps("4k") == sm.config.SRC_FPS
-    assert all(sm.workers.qc_fps(r) == 60 for r in ("720p", "1080p", "4k"))
+    assert c["fps"] == [60]
+    assert all(sm.workers.uretim_fps(r) == 60 for r in ("720p", "1080p", "4k"))
 
 
 def test_qc_gpu_kilidi_icinde_calisir(sm, monkeypatch, tmp_path):

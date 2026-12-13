@@ -168,38 +168,8 @@ _RIFE_REPO = next((p for p in (os.environ.get("RIFE_REPO"), "/tmp/rife_test/Prac
 
 
 def test_4k_fps_yukseltme_buyutmeden_once_kaynakta():
-    # Seçenek A: 4K için başlangıç RIFE kaldırıldı (workers.py 16fps klip gönderir,
-    # ESRGAN önce 81 kareyi büyütür, RIFE hd60.py içinde 4K'da çalışır)
     h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    assert '(a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)' not in h
-    assert "Seçenek A" in h
-
-
-def test_kesmeler_hd60_rife_interp_baglantisi():
-    """hd60.py --kesmeler argümanı rife_interp.py'e geçirilmeli (Seçenek A klip sınırı hard cut)."""
-    h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    r = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
-    w = (RUNPOD / "workers.py").read_text(encoding="utf-8")
-    # hd60.py --kesmeler argümanı tanımlı ve rife_interp'e iletiliyor
-    assert '"--kesmeler"' in h
-    assert "a.kesmeler" in h
-    # rife_interp.py --kesmeler argümanı tanımlı ve kullanılıyor
-    assert '"--kesmeler"' in r
-    assert "_kesmeler" in r
-    # workers._hd60_worker kesmeler parametresi kabul ediyor ve geçiriyor
-    assert "kesmeler" in w
-    assert '"--kesmeler"' in w
-
-
-def test_kesmeler_zincir_modda_gonderilmez():
-    """Zincir modda _kesmeler hesaplanmamalı — sınırlar zincirleme ile köprülenir, kesmeler judder yaratır."""
-    sm = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
-    # Her iki çağrı noktasında da _zincir_istek(req) kontrolü olmalı
-    assert sm.count("_zincir_istek(req)") >= 2, "_zincir_istek kontrolü her iki kesmeler hesabında olmalı"
-    # Kontrol, 4k ve n_clips koşulunun yanında AND ile bağlanmalı
-    import ast, textwrap
-    # Söz dizimi doğruluğu — server_main.py parse edilebilmeli
-    ast.parse(sm)
+    assert '(a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)' in h
 
 
 @pytest.mark.skipif(_RIFE_REPO is None, reason="RIFE modeli yok (tests/rife_60fps.sh indirir)")

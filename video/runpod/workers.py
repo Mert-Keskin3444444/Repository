@@ -436,14 +436,6 @@ def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, c
         frames_data = [onceki_kare, *frames_data]
     kuyruk = _kuyruk_karesi(len(frames_data), dst_fps) if kuyruk_kes else None
 
-    if dst_fps <= config.SRC_FPS:
-        # 4K Seçenek A: RIFE burada atlanır — ESRGAN önce 720p kareleri büyütür, RIFE 4K'da hd60.py içinde çalışır
-        to_write = frames_data[1:] if ilk_atla else frames_data
-        _frames_to_mp4_pipe(to_write, path_60, width, height)
-        clip_60_paths.append(path_60)
-        print(f"[generate] Clip {clip_idx+1}/{n_clips} hazir ({time.time()-t_clip:.1f}s)")
-        return
-
     if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps, ilk_atla=ilk_atla):
         clip_60_paths.append(path_60)
     else:
@@ -842,34 +834,23 @@ BUYUTME_HEDEFI = {"1080p": ("1080p", 60), "4k": ("4k", 60)}
 
 
 def uretim_fps(resolution: str) -> int:
-    """Klip yazma RIFE hedefi. 4K Seçenek A: kaynak fps döner (hd60.py içinde ESRGAN→RIFE).
-    4K için _klip_yaz RIFE'ı atlar; ESRGAN büyütme + RIFE hd60.py alt süreci içinde yapılır."""
-    if resolution == "4k":
-        return config.SRC_FPS  # RIFE atlanır, hd60.py içinde 4K'da yapılır
+    """Üretim sonrası RIFE hedefi: büyütme hedefinin fps'i, yoksa 60."""
     return BUYUTME_HEDEFI.get(resolution, (None, 60))[1]
 
 
-def qc_fps(resolution: str) -> int:
-    """Final video QC hedef fps. Her zaman 60 (büyütücü ne olursa olsun)."""
-    return BUYUTME_HEDEFI.get(resolution, (None, 60))[1]
-
-
-def _hd60_worker(path: str, resolution: str = "1080p", kesmeler: list | None = None) -> tuple:
+def _hd60_worker(path: str, resolution: str = "1080p") -> tuple:
     """1080p/60 ya da 4K/60 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı.
     ERR-FOX-05 paralel ses+mux analizi: hd60 (ESRGAN/RIFE GPU) ve TTS/SFX aynı GPU'yu paylaşır;
     paralel çalıştırma VRAM OOM riskini (A40 48 GB dolu) artırır, bu nedenle SIRAYLA (sequential) bırakıldı.
     Ses üretimi (Chatterbox/VoxCPM2) CPU tabanlıysa ileride paralele alınabilir.
-    kesmeler: 4K Seçenek A klip sınırı frame indeksleri (ör. [81, 162]) — rife_interp.py'e --kesmeler olarak geçer.
     Döner: (hd60_out_path, upscaler_name) — upscaler_name hd60.py'den UPSCALER= satırı (düşme dahil)."""
     hedef, fps = BUYUTME_HEDEFI[resolution]
     hd60_out = path.replace(".mp4", f"_{hedef}{fps}.mp4")
     print(f"[generate] {hedef}/{fps} pipeline basliyor: {path} -> {hd60_out}")
-    _kesmeler_arg = [",".join(str(k) for k in kesmeler)] if kesmeler else []
     try:
         result = subprocess.run(
             [sys.executable, config.HD60_PY, "--video", path, "--out", hd60_out,
-             "--hedef", hedef, "--fps", str(fps),
-             *(["--kesmeler", *_kesmeler_arg] if _kesmeler_arg else [])],
+             "--hedef", hedef, "--fps", str(fps)],
             check=True, capture_output=True
         )
     except subprocess.CalledProcessError as e:
