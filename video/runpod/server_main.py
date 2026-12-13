@@ -261,7 +261,7 @@ async def _run_tts_lipsync_pipeline(
             print("[pipeline] Ekran dışı anlatım: dudak senkronu uygulanmıyor, ses gömülecek")
         elif yuz is False:
             r = None
-            print("[pipeline] Videoda yüz yok: lipsync atlandı, Wan VRAM'de kaldı")
+            print("[pipeline] Videonun bazı/tüm karelerinde yüz yok: lipsync atlandı, Wan VRAM'de kaldı")
         else:
             pipe_was_loaded = state.PIPE is not None
             if pipe_was_loaded:
@@ -292,7 +292,7 @@ async def _run_tts_lipsync_pipeline(
         if r is None and not lipsync:
             lipsync_warning = None
         elif r is None:
-            lipsync_warning = "Videoda yüz tespit edilemedi; dudak senkronu atlandı, ses gömüldü"
+            lipsync_warning = "Videonun bazı/tüm karelerinde yüz yok; dudak senkronu atlandı, ses gömüldü"
         else:
             warn_raw = r.stderr[-200:].strip() if r.stderr else ""
             lipsync_warning = warn_raw or "Lipsync basarisiz, ses gomme kullanildi"
@@ -473,9 +473,39 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
     """
     if state._IS_SIRASI is None:
         state._IS_SIRASI = asyncio.Lock()
-    async with state._IS_SIRASI:
-        job["status"] = "running"
-        await _run_generate_job_ic(jid, job, req)
+    try:
+        async with state._IS_SIRASI:
+            job["status"] = "running"
+            await _run_generate_job_ic(jid, job, req)
+    finally:
+        # İş bitti (done/error): büyütme/lipsync/SFX için boşaltılan Wan işin İÇİNDE geri yüklenmedi
+        # (tembel yükleme). Sunucu boştayken arka planda hazırlanır ki sonraki iş yükleme beklemesin.
+        _wan_on_isit()
+
+
+def _wan_on_isit():
+    """Tembel bırakılan Wan'ı iş bittikten sonra arka planda GPU kilidiyle geri getirir.
+    WAN_IS_SONU_ISIT=0: yalnız sonraki üretim yükler (_wan_hazirla). Tek kopya çalışır."""
+    if not state._WAN_TEMBEL_BIRAKILDI:
+        return
+    if os.environ.get("WAN_IS_SONU_ISIT", "1").strip().lower() in ("0", "false", "hayir", "hayır", "off"):
+        return
+    t = state._RELOAD_TASK
+    if t is not None and not t.done():
+        return
+
+    async def _isit():
+        async with state._GPU_LOCK:
+            if not state._WAN_TEMBEL_BIRAKILDI:
+                return  # arada başka bir üretim zaten yükledi
+            try:
+                await workers._in_thread(workers._wan_hazirla)
+            except Exception as exc:  # sonraki üretim yeniden dener; /health reload_failed gösterir
+                print(f"[vram] iş sonu Wan ısıtma başarısız: {exc}")
+
+    state._RELOAD_TASK = asyncio.create_task(_isit())
+    state._background_tasks.add(state._RELOAD_TASK)
+    state._RELOAD_TASK.add_done_callback(state._background_tasks.discard)
 
 
 async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):

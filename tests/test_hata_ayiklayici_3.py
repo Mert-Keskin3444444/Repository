@@ -160,7 +160,7 @@ class TestBug3LipsyncPipe(unittest.TestCase):
         self.assertIn("pipe_was_loaded = state.PIPE is not None\n"
                       "            if pipe_was_loaded:\n"
                       "                await workers._in_thread(workers._wan_lipsync_offload_worker)", blok)
-        self.assertIn("if pipe_was_loaded:\n                    await workers._in_thread(workers._wan_lipsync_reload_worker)",
+        self.assertIn("if pipe_was_loaded:\n                    await workers._in_thread(workers._wan_lipsync_is_sonu_worker)",
                       blok)
 
     def test_eski_server_py_yok(self):
