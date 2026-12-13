@@ -788,3 +788,57 @@ def test_tek_sahneli_sessiz_yatak_da_yakalanir(sm, tmp_path, capsys):
                 mmaudio=lambda video, olaylar, sure, tohum=42: _ugultu(int(round(sure * 48000))))
     kayit = capsys.readouterr().out
     assert "SFX_UYARI=" in kayit and "MMAudio yatağı" in kayit and u.cagri
+
+
+# --- Faz F: sessizce geçen katmanları görünür kıl ---------------------------------------------
+def test_atlanan_clap_denetimi_gecti_diye_yazilmaz(sm, capsys):
+    """Faz F raporundaki 'CLAP her iki sahnede de tek denemede geçti' satırı gerçekte liste_yok'tu:
+    kapı hiçbir sesi aramamıştı. Atlananlar artık ATLANDI diye yazılıyor."""
+    import numpy as np
+    x = np.random.default_rng(1).normal(0, 0.05, 48000).astype(np.float32)
+    sm.denetimli_v2a(lambda *a, **k: x, "v.mp4", [{"sfx": "wind", "mod": "ortam"}], 1.0,
+                     lambda y, o: {"pass": True, "skipped": True, "reason": "liste_yok"})
+    kayit = capsys.readouterr().out
+    assert "ATLANDI (liste_yok)" in kayit and "geçti" not in kayit
+    assert "SFX_UYARI=" not in kayit                 # boş liste kasıtlı olabilir: uyarı değil
+
+    sm.denetimli_v2a(lambda *a, **k: x, "v.mp4", [{"sfx": "wind", "mod": "ortam"}], 1.0,
+                     lambda y, o: {"pass": True, "skipped": True, "reason": "skorlayici_hatasi: cuda"})
+    kayit = capsys.readouterr().out
+    assert "ATLANDI (skorlayici_hatasi: cuda)" in kayit
+    assert "SFX_UYARI=" in kayit                     # arıza: iş uyarısına geçer
+
+
+def test_seviye_olculemezse_uyarir(sm, capsys):
+    import numpy as np
+    x = np.random.default_rng(2).normal(0, 0.05, 4800).astype(np.float32)
+    mix, af = sm.yayin_seviyesi(x, olc=lambda _: None)
+    assert af == [] and np.array_equal(mix, x)
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "yayın seviyesi ölçülemedi" in kayit
+
+
+def test_video_baslangici_okunamazsa_uyarir(sm, tmp_path, capsys):
+    bozuk = tmp_path / "bozuk.mp4"
+    bozuk.write_bytes(b"degil")
+    assert sm.video_baslangici(str(bozuk)) == 0.0
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "başlangıç zamanı okunamadı" in kayit
+
+
+def test_katalog_yuklenemezse_tek_sefer_uyarir(sm, monkeypatch, capsys):
+    import builtins
+    gercek = builtins.__import__
+
+    def sahte(ad, *a, **k):
+        if ad == "mert_engine.audio.sfx":
+            raise ImportError("katalog yok")
+        return gercek(ad, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", sahte)
+    monkeypatch.setattr(sm, "_KATALOG_UYARILDI", [])
+    assert sm.sfx_katalogu() == {}
+    assert sm.sfx_katalogu() == {}
+    kayit = capsys.readouterr().out
+    assert kayit.count("SFX_UYARI=") == 1 and "ses kataloğu yüklenemedi" in kayit
+    assert sm.etiket_clap_adi("ocean_waves") == "ocean waves"      # etiket adına düşer, patlamaz

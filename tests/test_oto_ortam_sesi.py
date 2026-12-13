@@ -303,3 +303,15 @@ def test_sfx_kaynagi_saklanamazsa_uyarir(sm, tmp_path, monkeypatch, capsys):
 def test_sfx_kaynagi_yoksa_none(sm, tmp_path):
     assert sm._sfx_kaynagi_sakla(str(tmp_path / "yok.mp4")) is None
     sm._sfx_kaynagini_birak(None)                      # hata vermemeli
+
+
+def test_mekan_belirlenemezse_sessiz_kalinmaz(sm, monkeypatch, capsys):
+    import mert_engine.prompt.parser as P
+    def patla(metin):
+        raise RuntimeError("mekân çöktü")
+    monkeypatch.setattr(P, "mekan_bul", patla)
+    req = sm.GenerateRequest(prompt="x")
+    assert sm._mekan("stüdyoda dans eden kadın", req) is None
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "mekân izi belirlenemedi" in kayit
+    assert req._etiket_uyarisi
