@@ -2,10 +2,11 @@
 # Wan2.1 API sunucusunu baslatir.
 # Pod her yeniden basladiginda bu script yeterli — pip kurar, kodu ceker, sunucuyu acar.
 #
-# Kullanim:
-#   bash <(curl -fsSL "https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod/sunucu_baslat.sh")
-# veya /workspace'e kopyalandiysa:
-#   bash /workspace/video/runpod/sunucu_baslat.sh
+# Repo ozel (private) oldugu icin kimliksiz raw.githubusercontent.com/codeload.github.com erisimi
+# calismiyor (404): moduller artik pod'daki yerel git klonundan ($LOCAL_REPO) kopyalanir.
+# Kullanim (once bir kez, pod'da kimlik dogrulamali git ile):
+#   git clone https://github.com/Mert-Keskin3444444/Repository /workspace/Repository
+#   bash /workspace/Repository/video/runpod/sunucu_baslat.sh
 #
 # OTO-BASLAT (bir kez ayarla, her pod acilisinda calisssin):
 #   RunPod pod ayarlarinda "Container Start Command" alani:
@@ -17,7 +18,9 @@ LOG=/tmp/server.log
 PID_FILE=/tmp/server.pid
 PORT=7860
 DEST=/root
-BASE_URL="https://raw.githubusercontent.com/Mert-Keskin3444444/Repository/main/video/runpod"
+# Repo private: kimliksiz raw.githubusercontent.com/codeload.github.com 404 doner (13 Ara, Mert).
+# Moduller pod'daki kimlik dogrulamali yerel git klonundan kopyalanir.
+LOCAL_REPO="${LOCAL_REPO:-/workspace/Repository}"
 
 # Zaten calisiyor mu?
 if [ -f "$PID_FILE" ] && kill -0 "$(cat $PID_FILE)" 2>/dev/null; then
@@ -126,18 +129,29 @@ fi
 # Torch'un imajdaki surum oldugunu dogrula (gölgelenme olmamali)
 "$PY" -c "import torch; print('[sunucu] torch', torch.__version__, 'cuda', torch.cuda.is_available())" || true
 
-# Tum modulleri GitHub'dan cek (modüler split: app.py giriş noktası)
-echo "[sunucu] Modüller indiriliyor..."
+# Tum modulleri yerel git klonundan kopyala (modüler split: app.py giriş noktası).
+if [ ! -d "$LOCAL_REPO/.git" ]; then
+    echo "[sunucu] HATA: $LOCAL_REPO yok ya da git klonu degil (repo private, raw.githubusercontent.com" >&2
+    echo "  erisimi kaldirildi). Once: git clone https://github.com/Mert-Keskin3444444/Repository $LOCAL_REPO" >&2
+    exit 1
+fi
+# KK bulgusu (13 Ara, #287): klon yalnizca BIR KEZ yapilip hic guncellenmezse "kodu ceker" vaadi
+# tutulmaz, pod sessizce eski koda doner (sessiz bayatlama — Kapi 2 ihlali). --ff-only: beklenmedik
+# merge/rebase yapmaz; offline/auth suresi dolmussa hata vermez AMA goze carpan bir UYARI basar ve
+# mevcut klonla devam eder (set -e altinda script'i durdurmaz).
+if ! git -C "$LOCAL_REPO" pull --ff-only 2>&1; then
+    echo "[sunucu] UYARI: $LOCAL_REPO guncellenemedi (offline/auth?); mevcut (bayat olabilir) klon kullanilacak" >&2
+fi
+echo "[sunucu] Moduller kopyalaniyor ($LOCAL_REPO)..."
 for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py konu_genislet.py bosta_bekci.py reklam.py; do
     echo "  -> $MODULE"
-    curl -fsSL "$BASE_URL/$MODULE" -o "$DEST/$MODULE"
+    cp "$LOCAL_REPO/video/runpod/$MODULE" "$DEST/$MODULE"
 done
 
 # Prompt geliştirici + kütüphane: server_main /workspace/video'dan import ediyor.
 # Önceden hiç güncellenmiyordu: canlı site 28.11 tarihli eski kopyayı kullanıyordu
 # (sonraki tüm sözlük/tür düzeltmeleri prod'a ulaşmıyordu). Geçici dosyaya indir +
 # atomik mv: paylaşılan volume'de aynı anda açılan pod'lar yarım dosya görmesin.
-RAW_ROOT="${BASE_URL%/video/runpod}"
 mkdir -p /workspace/video/promptlar /workspace/video/runpod "${OUTPUT_DIR:-/workspace/outputs}"
 # Sunucunun alt süreç olarak çağırdığı yardımcı betikler (config.RUNPOD_DIR=/workspace/video/runpod).
 # Bunlar da hiç indirilmiyordu: A40'ta 6 Ara'da hd60/lipsync/tts/rife_interp 28-30.11 kopyalarıydı,
@@ -149,42 +163,37 @@ done
 # shellcheck disable=SC2086  # YARDIMCI bilinçli olarak kelimelere bölünüyor (boşluksuz yollar)
 for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json video/hizlandir.py video/wan_yukleyici.py $YARDIMCI; do
     HEDEF="/workspace/$REL"
-    if curl -fsSL "$RAW_ROOT/$REL" -o "$HEDEF.tmp.$$"; then
+    if cp "$LOCAL_REPO/$REL" "$HEDEF.tmp.$$" 2>/dev/null; then
         mv -f "$HEDEF.tmp.$$" "$HEDEF"
         echo "  -> $REL"
     else
         rm -f "$HEDEF.tmp.$$"
-        echo "[sunucu] UYARI: $REL indirilemedi, mevcut kopya kullanilacak"
+        echo "[sunucu] UYARI: $REL yerel kopyada yok, mevcut kopya kullanilacak"
     fi
 done
 
 # mert_engine paketi: server_main tek-prompt ayrıştırıcısını (mert_engine.prompt.parser)
 # buradan import ediyor; paket hiç indirilmediği için tek-prompt modu prod'da kapalıydı.
-ME_REF="${BASE_URL#*/Repository/}"; ME_REF="${ME_REF%/video/runpod}"
-ME_TMP=$(mktemp -d)
-if curl -fsSL "https://codeload.github.com/Mert-Keskin3444444/Repository/tar.gz/$ME_REF" 2>/dev/null \
-        | tar -xz -C "$ME_TMP" --wildcards "*/mert_engine/*" 2>/dev/null \
-        && compgen -G "$ME_TMP/*/mert_engine/__init__.py" >/dev/null; then
+if [ -f "$LOCAL_REPO/mert_engine/__init__.py" ]; then
     rm -rf "$DEST/mert_engine"
-    mv "$ME_TMP"/*/mert_engine "$DEST/mert_engine"
+    cp -r "$LOCAL_REPO/mert_engine" "$DEST/mert_engine"
     echo "  -> mert_engine/"
 else
-    echo "[sunucu] UYARI: mert_engine indirilemedi (tek-prompt ayristirma devre disi kalir)"
+    echo "[sunucu] UYARI: mert_engine yerel kopyada yok (tek-prompt ayristirma devre disi kalir)"
 fi
-rm -rf "$ME_TMP"
 
 # QC kapisi modulu (workspace/video altında prompt_gelistir ile birlikte)
 # set -e altında çıplak curl, GitHub'a anlık erişilemezse TÜM başlatmayı durduruyordu
 # (sunucu QC'siz de çalışabilir). Geçici dosya + atomik mv; hata olursa mevcut kopya kalır.
-QC_URL="$BASE_URL/qc_kapisi.py"
+QC_KAYNAK="$LOCAL_REPO/video/runpod/qc_kapisi.py"
 QC_HEDEF="/workspace/video/qc_kapisi.py"
-echo "[sunucu] qc_kapisi.py indiriliyor..."
+echo "[sunucu] qc_kapisi.py kopyalaniyor..."
 mkdir -p "$(dirname "$QC_HEDEF")"
-if curl -fsSL "$QC_URL" -o "$QC_HEDEF.tmp.$$"; then
+if cp "$QC_KAYNAK" "$QC_HEDEF.tmp.$$" 2>/dev/null; then
     mv -f "$QC_HEDEF.tmp.$$" "$QC_HEDEF"
 else
     rm -f "$QC_HEDEF.tmp.$$"
-    echo "[sunucu] UYARI: qc_kapisi.py indirilemedi; mevcut kopya kullanılıyor (yoksa QC devre dışı)"
+    echo "[sunucu] UYARI: qc_kapisi.py yerel kopyada yok; mevcut kopya kullanılıyor (yoksa QC devre dışı)"
 fi
 
 # 4K buyutme agirligi: x4plus ile 5120x2880'e cikip 0.75x kuculturuz (x2plus 1440p'de bitip bicubic
