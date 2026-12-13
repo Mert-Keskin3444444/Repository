@@ -961,7 +961,6 @@ def _anatomi(insanli, cekim="", lipsync=False, fikir=""):
         a = ANATOMI_ORTA
     else:
         a = ANATOMI
-    yakin = a is not ANATOMI          # orta/yakın plan ve lipsync: bacak ve eşya ipucu kadrajı genişletir
     pozitif, negatif = [a["pozitif"]], [a["negatif"]]
     if not _ROBOTIK_ISTEK.search(fikir or ""):
         if not lipsync:  # lipsync baş-omuz: gövde hareketi istemek LatentSync yüz kadrajını oynatır
@@ -969,7 +968,7 @@ def _anatomi(insanli, cekim="", lipsync=False, fikir=""):
         negatif.append(DOGAL_HAREKET["negatif"])
         if a is not ANATOMI_YAKIN and _YURUYUS.search(fikir or "") and not _DURAGAN.search(fikir or ""):
             pozitif.append(YURUYUS_POZITIF)
-    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif), "yakin": yakin}
+    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif)}
 
 
 def _kiyafet(g, insanli, cekim="", lipsync=False):
