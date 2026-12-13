@@ -168,8 +168,11 @@ _RIFE_REPO = next((p for p in (os.environ.get("RIFE_REPO"), "/tmp/rife_test/Prac
 
 
 def test_4k_fps_yukseltme_buyutmeden_once_kaynakta():
+    # Seçenek A: 4K için başlangıç RIFE kaldırıldı (workers.py 16fps klip gönderir,
+    # ESRGAN önce 81 kareyi büyütür, RIFE hd60.py içinde 4K'da çalışır)
     h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    assert '(a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)' in h
+    assert '(a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)' not in h
+    assert "Seçenek A" in h
 
 
 @pytest.mark.skipif(_RIFE_REPO is None, reason="RIFE modeli yok (tests/rife_60fps.sh indirir)")
