@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 22:30 UTC
+**Son Güncelleme:** 13 Aralık 2026, 23:24 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,8 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #293 | feat(ses): fon müziği kütüphanesi (CC0) + 3 katmanlı ducking miksi (Faz I-1) | 23:24 |
+| #294 | feat(shorts): kalın üst başlık + dinamik altyazı (viral shorts, Faz I Madde 2) | 23:23 |
 | #291 | fix(kare+esrgan): tam 600 kare/10.000 sn kilidi + ESRGAN uzak plan yüz doğallığı | 22:30 |
 | #290 | fix(prompt): yavaş yürüyüş isteği daraltıldı + kıyafet devamlılığı kök çakışma düzeltmesi | 22:30 |
 | #289 | feat(ses): adım sesi gerçek ayak temas anlarına kilitli (Faz H-1) | 22:30 |
@@ -437,3 +439,5 @@ Tüm Faz G PR'ları (#277-#288) main'de. Pod'da tek koşu ile final doğrulama y
 Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayacak kuralı geçerli).
 
 **22:30 UTC:** #292, #289, #290, #291 main'e merge edildi (sırayla, main HEAD 0e83f829). Faz H-1 (adım-ses senkron), prompt daraltma + kıyafet devamlılığı, 600 kare kilidi + ESRGAN yüz doğallığı, NAG P0 çökme düzeltmesi. **KK+Y2'nin standing uyarısı: bu dört PR'ın kusurları henüz KAPANMADI** — hepsi pod'da gerçek kare/NVENC/GOP ile doğrulanmadan "düzeltildi" denmeyecek: (a) #289 eşikleri (ENERJI_TABAN/GUVEN_TABAN) sentetik videoda doğrulandı, gerçek 4K karede değil; (b) #290 gerçek zamanlı yürüyüş + kıyafet sabitliği görsel teyit bekliyor; (c) #291 kare kilidi NVENC/B-frame/GOP ile pod'da denenmedi (test libx264 varsayılanı), ESRGAN antialias=False da ölçülmedi; (d) #292 sonrası önceki NAG A/B ölçümü geçersiz, yeniden koşulmalı. Açık PR yok. Pod kapalı ($0).
+
+**23:24 UTC:** #294 ve #293 main'e merge edildi (main HEAD 3662d2b4). Faz I başladı: viral shorts başlık/altyazı (#294) ve fon müziği kütüphanesi + ducking miksi (#293). **Kapanmayan kusurlar (pod'da doğrulanmalı):** #294'ün kelime_zamanlari() gerçek ASR değil, karakter sayısına orantılı zaman paylaştırıyor — çok cümleli TTS'te kelime-altyazı kayması riski var; ALTYAZI_FONTS boşsa sessizce ffmpeg varsayılan fontuna düşüyor. #293'ün mix/ducking matematiği pod-ölçümsüz, yalnız sentetik testle doğrulandı. Açık PR yok. Pod kapalı ($0).
