@@ -345,8 +345,7 @@ def test_insan_sahnesinde_kiyafet_tutarliligi():
         assert "consistent clothing and matching shoe colors throughout" in r["prompt"].lower(), fikir
         assert "mismatched shoes, changing clothing colors" in r["negatif_ek"], fikir
         v = g.v40_derle(fikir)
-        assert "consistent clothing and matching shoe colors throughout" in v["prompt"].lower(), fikir
-        assert "mismatched shoes" in v["negatif_ek"], fikir
+        assert "consistent clothing" in v["prompt"].lower(), fikir   # v40 çekimi orta plansa ayakkabısız
 
 
 def test_lipsync_yakin_planda_ayakkabi_istenmez():
@@ -359,6 +358,15 @@ def test_lipsync_yakin_planda_ayakkabi_istenmez():
     assert "shoe" not in g.v40_derle("kameraya konuşan sunucu")["prompt"].lower()
     assert g._kiyafet({}, True, "Medium close-up portrait")["pozitif"] == "consistent clothing colors throughout"
     assert "shoe" in g._kiyafet({}, True, "Cinematic full shot")["pozitif"]
+
+
+def test_orta_planda_ayakkabi_istenmez():
+    """Bel/diz üstü kadrajda ayak görünmez: ayakkabı istemek kadrajı genişletir (H2 bulgusu)."""
+    for cekim in ("Cinematic medium shot", "natural handheld medium shot", "Medium wide shot — knees up"):
+        assert "shoe" not in g._kiyafet({}, True, cekim)["pozitif"], cekim
+    p = g.gelistir("yaşlı balıkçı teknede ip sarıyor")["prompt"].lower()
+    assert p.startswith("cinematic medium shot") and "consistent clothing colors throughout" in p and "shoe" not in p
+    assert "matching shoe colors" in g.gelistir("gün batımında sahilde yürüyen kadın")["prompt"].lower()
 
 
 def test_insansiz_sahnede_kiyafet_eki_yok():
