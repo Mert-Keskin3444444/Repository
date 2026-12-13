@@ -794,18 +794,30 @@ def _hareket_fiili_koru(tr_kucuk: str, en_prompt: str) -> str:
     return en_prompt
 
 
-# Gerçek zamanlı hız (FAZ E PR-B): şablonlardaki "slowly/slow" (kamera ve doğa hareketi) Wan'da tüm sahneyi
-# ağır çekime çekiyordu (test videolarında yürüme/koşma 0.5x hissi). Kullanıcı açıkça yavaşlık / ağır çekim
-# istemedikçe bu sözcükler "steady" olur ve pozitif 1x hız ipucu eklenir (hızlı modda CFG 1.0: negatif yok
-# sayılır, pozitif şart). "yavaşla-" (hızını düşürmek) ağır çekim isteği değildir.
+# Gerçek zamanlı hız (FAZ E PR-B, Faz H Madde 2 ile daraltıldı): şablonlardaki "slowly/slow" (kamera ve
+# doğa hareketi) Wan'da tüm sahneyi ağır çekime çekiyordu (test videolarında yürüme/koşma 0.5x hissi).
+# Kullanıcı açıkça AĞIR ÇEKİM istemedikçe bu sözcükler "steady" olur ve pozitif 1x hız ipucu eklenir
+# (hızlı modda CFG 1.0: negatif yok sayılır, pozitif şart). "yavaşla-" (hızını düşürmek) ağır çekim
+# isteği değildir. FAZ H bulgusu (Mert): bare "yavaş" da (örn. "yavaş yürüyen adam") bu regex'e
+# yakalanıp ağır çekim sayılıyordu — model "yavaş yürüyen"i 0.5x slow-motion'a çevirip adamı yerinde
+# sektiriyordu. Artık yalnız AÇIKÇA ağır çekim/slow-motion isteyen kalıplar sayılır; bare "yavaş/sakin
+# yürüyen" _SAKIN_YURUME_ISTEK'e düşer (aşağıda), gerçek zamanlı ama sakin yürüyüş ipucu alır.
 HIZ_IPUCU = "Real-time 1x speed, brisk natural motion"
 _CIFT_HAREKET = re.compile(r",\s*lively natural motion\b", re.I)  # ipucuyla aynı anlam; kelime bütçesi
 _YAVAS_ISTEK = re.compile(
-    r"(?<!\w)(?:yavaş(?!la|lı)\w*|ağır\s*çekim\w*|slow(?:ly)?(?![a-z])|slow[- ]?mo(?:tion)?|slo[- ]?mo)",
-    re.IGNORECASE)
-_SLOW_MOTION = re.compile(r"\b(?:in\s+)?(?:(?:a|smooth|slight)\s+)*slow[- ]?mo(?:tion)?(?:\s+feel)?\b", re.I)
-_SLOWLY = re.compile(r"\bslowly\b", re.I)
-_SLOW = re.compile(r"\bslow\b", re.I)
+    r"(?<!\w)(?:yava[şs]\s*[çc]ekim\w*|a[ğg][ıi]r\s*[çc]ekim\w*|slow[- ]?mo(?:tion)?\b|slo[- ]?mo\b|0\.5x|"
+    r"yava[şs](?:ça)?\s+ko[şs](?!ul|um)\w*)",  # "yavaşça koşan": koşuyu yavaşlatmak fiziksel değil, zaten
+    re.IGNORECASE)  # ağır çekim demek (_TR_YAVAS_KOS ile aynı kalıp) — "yavaş yürüyen" bu kapıya girmez.
+# "not slow motion" (HIZ_IPUCU_YAVAS_YURUYUS'un kendi olumsuzlaması) burada kazara temizlenmesin diye
+# negatif lookbehind: bilerek eklenen olumsuzlama, şablondan kaçan istenmeyen "slow motion" değildir.
+_SLOW_MOTION = re.compile(r"(?<!not\s)(?<!never\s)\b(?:in\s+)?(?:(?:a|smooth|slight)\s+)*slow[- ]?mo(?:tion)?(?:\s+feel)?\b", re.I)
+_SLOWLY = re.compile(r"(?<!not\s)(?<!never\s)\bslowly\b", re.I)
+_SLOW = re.compile(r"(?<!not\s)(?<!never\s)\bslow\b", re.I)
+# Ağır çekim DEĞİL, yalnız sakin tempolu yürüyüş isteği ("yavaş yürüyen", "sakin yürüyor"). _YAVAS_ISTEK
+# yukarıda daraltıldığı için "yavaş çekim/ağır çekim" ile çakışmaz (o zaten kendi dalında ele alınır).
+_SAKIN_YURUME_ISTEK = re.compile(r"(?<!\w)(?:yava[şs]\w*|sakin\w*|a[ğg][ıi]r\s+a[ğg][ıi]r)", re.IGNORECASE)
+HIZ_IPUCU_YAVAS_YURUYUS = ("real-time 1x camera speed, natural fluid relaxed strolling gait, "
+                           "continuous forward stride, not slow motion")
 
 
 HIZ_IPUCU_SAKIN = "Real-time 1x speed"   # manzara / duran özne: "brisk" çelişir (H2 review)
@@ -827,9 +839,12 @@ _KONUSAN = re.compile(r"(?<!\w)(?:konuş\w*|anlat(?:an|ıyor|ır)\w*|sunum\w*|r�
 
 def hiz_ipucu(tr_kucuk, tur_adi, hareket_metni="", lipsync=False, yavas=False):
     """Sahneye uygun 1x hız ipucu ya da None: ağır çekim istenmiş, lipsync portre ya da duran araç/nesne
-    sahnesinde yok; manzara ve kıpırtısız duran/oturan özneyde yalnız "Real-time 1x speed"."""
+    sahnesinde yok; manzara ve kıpırtısız duran/oturan özneyde yalnız "Real-time 1x speed". Sakin tempolu
+    yürüyüş isteğinde ("yavaş yürüyen") AĞIR ÇEKİM değil, gerçek zamanlı sakin yürüyüş ipucu (Faz H M2)."""
     if yavas or lipsync or _duran_sahne(tr_kucuk) or _KONUSAN.search(tr_kucuk):
         return None
+    if _YURUYUS.search(tr_kucuk) and not _DURAGAN.search(tr_kucuk) and _SAKIN_YURUME_ISTEK.search(tr_kucuk):
+        return HIZ_IPUCU_YAVAS_YURUYUS
     if tur_adi == "manzara" or re.search(r"\bstill\b|motionless", hareket_metni or "", re.I):
         return HIZ_IPUCU_SAKIN
     return HIZ_IPUCU
@@ -900,8 +915,12 @@ DOGAL_HAREKET = {
     "negatif": "robotic movement, stiff gait, unnatural puppet motion, jittery limbs",
 }
 # Yalnız yürüyüşte; koşu/dansa "walking" yazmak hareketi yürüyüşe çevirir (ERR-FOX-03), oturan/duran
-# özneyi yürütür, yakın plan ve lipsync'te kadrajı genişletir.
-YURUYUS_POZITIF = "realistic walking kinetics, natural arm swing"
+# özneyi yürütür, yakın plan ve lipsync'te kadrajı genişletir. Faz H M2: "continuous forward stride"
+# eklendi — model yerinde sekme/topallama kalıbına (yavaş yürüyüşü ağır çekimle karıştırınca görülen
+# "ayakları öne gitmiyor" hissi) karşı güçlendirilmiş kalıp. "natural weight transfer"/"smooth" eklenmedi:
+# DOGAL_HAREKET zaten "weight shift" diyor, kelime bütçesi ışık/hava cümlesini sondan kırptırıyordu
+# (bkz. _butce_denetle, Y2 #270 regresyon testi) — yalnız yeni bilgi (ileri adım) eklenir.
+YURUYUS_POZITIF = "realistic walking kinetics, natural arm swing, continuous forward stride"
 _YURUYUS = re.compile(r"(?<!\w)(?:y[üu]r[üu]|walk|stroll)", re.IGNORECASE)
 _DURAGAN = re.compile(r"(?<!\w)(?:otur|uzan|yat[ıi]yor|ayakta\s+duran|hareketsiz|sit|seated|lying|standing\s+still)",
                       re.IGNORECASE)
