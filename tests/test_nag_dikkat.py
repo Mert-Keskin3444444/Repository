@@ -337,3 +337,65 @@ def test_nag_acik_negatif_bossa_uyarir():
     src = (_VIDEO / "hizlandir.py").read_text()
     govde = src[src.index("def metin_kodla"):src.index("# ---", src.index("def metin_kodla"))]
     assert "NAG UYGULANMIYOR" in govde
+
+
+# ──────────────────── TEST: negatif gömme, transformer'ın metin projeksiyonundan geçmeli ────────────
+def test_nag_negatif_kodla_projekte_eder(monkeypatch):
+    """_nag_negatif_kodla, encode_prompt'un ham çıktısını condition_embedder.text_embedder'dan
+    geçirmeden döndürmemeli — aksi halde attn2.to_k/to_v boyut uyumsuzluğuyla çöker
+    (H4, pod ölçümünde bulundu: "mat1 and mat2 shapes cannot be multiplied (512x4096 and 5120x5120)")."""
+    ns = _nag_ns()
+
+    ham_ne = mock.MagicMock(name="ham_negatif_gomme")
+    projekte_ne = mock.MagicMock(name="projekte_negatif_gomme")
+
+    sahte_text_embedder = mock.MagicMock(return_value=projekte_ne)
+    sahte_condition_embedder = mock.MagicMock()
+    sahte_condition_embedder.text_embedder = sahte_text_embedder
+    sahte_transformer = mock.MagicMock()
+    sahte_transformer.condition_embedder = sahte_condition_embedder
+
+    sahte_pipe = mock.MagicMock()
+    sahte_pipe.transformer = sahte_transformer
+    sahte_pipe._metin_mekik = False
+    sahte_pipe.text_encoder = mock.MagicMock()
+    sahte_pipe.encode_prompt.return_value = (mock.MagicMock(name="pozitif"), ham_ne)
+
+    sonuc = ns["_nag_negatif_kodla"](sahte_pipe, "kötü kalite", 512)
+
+    sahte_text_embedder.assert_called_once_with(ham_ne)
+    assert sonuc is projekte_ne
+
+
+def test_nag_metin_projektoru_yoksa_hata():
+    """transformer.condition_embedder.text_embedder bulunamazsa sessizce devam edilmez,
+    RuntimeError fırlatılır (projesinin 'sessiz bozulma yok' kuralı)."""
+    ns = _nag_ns()
+
+    sahte_condition_embedder = mock.MagicMock()
+    sahte_condition_embedder.text_embedder = None
+    sahte_transformer = mock.MagicMock()
+    sahte_transformer.condition_embedder = sahte_condition_embedder
+
+    sahte_pipe = mock.MagicMock()
+    sahte_pipe.transformer = sahte_transformer
+
+    with pytest.raises(RuntimeError, match="text_embedder"):
+        ns["_nag_metin_projektoru"](sahte_pipe)
+
+
+def test_nag_negatif_kodla_projektor_yoksa_hatayi_yutmaz():
+    """_nag_negatif_kodla, projeksiyon katmanı yoksa hatayı yutup ham gömmeyi döndürmemeli."""
+    ns = _nag_ns()
+
+    sahte_transformer = mock.MagicMock()
+    sahte_transformer.condition_embedder.text_embedder = None
+
+    sahte_pipe = mock.MagicMock()
+    sahte_pipe.transformer = sahte_transformer
+    sahte_pipe._metin_mekik = False
+    sahte_pipe.text_encoder = mock.MagicMock()
+    sahte_pipe.encode_prompt.return_value = (mock.MagicMock(), mock.MagicMock())
+
+    with pytest.raises(RuntimeError, match="text_embedder"):
+        ns["_nag_negatif_kodla"](sahte_pipe, "kötü kalite", 512)

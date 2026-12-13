@@ -329,8 +329,27 @@ def _nag_islemciler(pipe):
     return sonuc
 
 
+def _nag_metin_projektoru(pipe):
+    """pipe.encode_prompt ham T5 gömmesini (text_embed_dim, örn. 4096) döndürür; ancak
+    WanTransformer3DModel.forward() kendi encoder_hidden_states'ini attn2'ye vermeden ÖNCE
+    condition_embedder.text_embedder ile dönüştürücünün iç boyutuna (örn. 5120) projekte eder
+    (transformer_wan.py: self.text_embedder(encoder_hidden_states)). NAG bu projeksiyonun
+    DIŞINDA, doğrudan attn2.processor seviyesinde devreye girdiği için negatif gömme de aynı
+    projeksiyondan geçmezse attn.to_k/to_v boyut uyumsuzluğuyla çöker (H4, pod ölçümünde bulundu:
+    "mat1 and mat2 shapes cannot be multiplied" — pozitif gömme projekteli, negatif değildi)."""
+    t = getattr(pipe, "transformer", None)
+    ce = getattr(t, "condition_embedder", None)
+    proj = getattr(ce, "text_embedder", None)
+    if proj is None:
+        raise RuntimeError("NAG_ACIK=1 ama transformer.condition_embedder.text_embedder bulunamadı; "
+                            "negatif gömme projekte edilemez")
+    return proj
+
+
 def _nag_negatif_kodla(pipe, negative, max_len=512):
-    """Negatif prompt'u kodlar (NAG için, CFG durumundan bağımsız)."""
+    """Negatif prompt'u kodlar (NAG için, CFG durumundan bağımsız) ve dönüştürücünün metin
+    projeksiyonundan geçirir (bkz. _nag_metin_projektoru) — aksi halde attn2'de pozitif/negatif
+    gömme boyutu uyuşmaz."""
     te = getattr(pipe, "text_encoder", None)
     if te is None:
         raise RuntimeError("NAG_ACIK=1 ama metin kodlayıcı yok; negatif prompt kodlanamaz")
@@ -346,6 +365,7 @@ def _nag_negatif_kodla(pipe, negative, max_len=512):
                 max_sequence_length=max_len,
                 device=cihaz,
             )
+            ne = _nag_metin_projektoru(pipe)(ne)
     finally:
         if mekik:
             te.to("cpu")
