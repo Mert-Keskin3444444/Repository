@@ -1094,7 +1094,7 @@
             "koşturan kalabalık"
           ],
           "uyari": "Very fast or chaotic motion produces motion blur artifacts and frame inconsistency.",
-          "oneri": "Slow the action: use 'slow motion feel' or 'steady rhythmic movement'."
+          "oneri": "Simplify the action: use 'steady rhythmic movement' at natural real-time speed."
         },
         {
           "anahtar": [
@@ -1115,8 +1115,8 @@
             "kuş uçuşu spin",
             "çılgın kamera"
           ],
-          "uyari": "Rapid camera pans cause motion streaking; prefer slow measured movements.",
-          "oneri": "Replace with 'slow pan' or a static establishing shot."
+          "uyari": "Rapid camera pans cause motion streaking; prefer steady measured movements.",
+          "oneri": "Replace with a steady measured pan or a static establishing shot."
         }
       ]
     },

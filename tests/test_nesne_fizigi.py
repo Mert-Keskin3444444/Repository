@@ -78,7 +78,7 @@ def test_giden_araba_tekerlek_eki_ve_sablon(ceviri):
 def test_dikey_kadraj_yine_kameradan_once(ceviri):
     ceviri("an old car parked in the street")
     p = pg.kural_gelistir("eski bir araba sokakta park etmiş duruyor", dikey=True)["prompt"]
-    assert p.index("Firmly grounded") < p.index("vertical frame") < p.index("The camera slowly glides")
+    assert p.index("Firmly grounded") < p.index("vertical frame") < p.index("The camera steadily glides")
 
 
 def test_v40_de_ekler(ceviri):
