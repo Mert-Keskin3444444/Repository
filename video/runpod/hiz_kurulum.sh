@@ -6,7 +6,12 @@
 # Gereksinim (README): python>=3.9, torch>=2.3.0, triton>=3.0.0, nvcc CUDA >= 12.0 (sm86 için ek şart yok).
 # Kurulu torch'a dokunmaz: --no-deps --no-build-isolation ile derlenir, sonra torch sürümü değişmedi mi kontrol edilir.
 set -euo pipefail
-PY=/workspace/envs/video/bin/python
+# Hangi python ortamına kurulacağı: sunucu (server_main) /workspace/pyenv'de çalışır, bench (oturum.sh)
+# /workspace/envs/video'da. Varsayılan eskisi gibi envs/video; sunucu için:
+#   HIZ_PY=/workspace/pyenv/bin/python bash hiz_kurulum.sh
+# (Faz C, 13 Ara: Sage yalnızca envs/video'ya kuruluydu, sunucu "No module named sageattention" ile SDPA'da kaldı.)
+PY="${HIZ_PY:-/workspace/envs/video/bin/python}"
+[ -x "$PY" ] || { echo "[!] python bulunamadı: $PY (HIZ_PY ile verin)"; exit 1; }
 SAGE_TAG=v2.2.0
 SAGE_COMMIT=eb615cf6cf4d221338033340ee2de1c37fbdba4a
 if $PY -c "from importlib.metadata import version; import sys; sys.exit(0 if int(version('sageattention').split('.')[0]) >= 2 else 1)" 2>/dev/null; then
