@@ -1278,6 +1278,14 @@ def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
 
 
 ADIM_SENKRON = os.environ.get("MERT_ADIM_SENKRON", "1") != "0"
+# Adım sesi tek seferlik dramatik olay (patlama) değil, sık ve periyodik: konuşmanın üstüne binmesin diye
+# konuşma sırasında kısılır (ortam yatağı kadar derin değil: yürüyüş duyulur kalsın, söz maskelenmesin).
+ADIM_DUCK_DB = float(os.environ.get("MERT_ADIM_DUCK_DB", "-9"))
+# Basma tepesi, adımsız karışımın RMS'inin en fazla bu kadar üstünde: sabit tepe (0.5) sessiz bir yatak+konuşma
+# üstünde karışımı +20 dB tepe/RMS'e çıkarıyordu; yayın seviyesi doğrusal kazanca izin vermeyip dinamik
+# loudnorm'a düşüyor ve ducking oranını eziyordu (ölçüldü: -9 dB kısma -1,6 dB'ye düşüyordu).
+ADIM_TEPE_ARTI_DB = float(os.environ.get("MERT_ADIM_TEPE_ARTI_DB", "14"))
+ADIM_TEPE_ASGARI_DB = 8.0     # tepe tavanı daha az pay bırakırsa bile adım karışım RMS'inin bu kadar üstünde kalır
 
 
 def adim_olayi_mi(o):
@@ -1373,8 +1381,6 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
     if denetle is None:
         denetle = ses_denetleyici() if (mmaudio is mmaudio_uret) else False
     adim_izi = adim_hazirla(video, olaylar, sure, uretici)
-    if adim_izi is not None:
-        efekt += adim_izi
     v2a = None
     if mmaudio:
         import tempfile
@@ -1458,6 +1464,21 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
         yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))
     t_mux = time.time()
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
+    if adim_izi is not None:
+        ref = rms(mix)
+        tepe = float(np.max(np.abs(adim_izi))) or 1.0
+        hedef_tepe = min(tepe, 0.3)
+        if ref > 1e-4:
+            hedef_tepe = min(tepe, ref * 10 ** (ADIM_TEPE_ARTI_DB / 20))
+            # doğrusal kazancın tepe tavanına (TAVAN_DBTP) çarpmayacağı en yüksek adım tepesi: aksi halde
+            # yayın seviyesi dinamik loudnorm'a düşer ve konuşma altındaki kısmayı eziyordu
+            olcum = ses_olc(mix)
+            if olcum is not None:
+                izin = 10 ** ((TAVAN_DBTP - (HEDEF_LUFS - olcum[0])) / 20) - float(np.max(np.abs(mix)))
+                hedef_tepe = min(hedef_tepe, max(izin, ref * 10 ** (ADIM_TEPE_ASGARI_DB / 20)))
+        print(f"[sfx] adım izi tepesi {tepe:.2f} -> {hedef_tepe:.3f} (adımsız karışım rms {ref:.4f}), "
+              f"konuşma altında {ADIM_DUCK_DB:g} dB")
+        mix = mix + adim_izi * (hedef_tepe / tepe) * ducking_kazanci(ses, n, azalt_db=ADIM_DUCK_DB)
     mix, af = yayin_seviyesi(mix)
     # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
     bas_pts = video_baslangici(video)

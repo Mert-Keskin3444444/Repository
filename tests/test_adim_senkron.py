@@ -141,7 +141,9 @@ class _AdimUretici:
 
     def uret(self, metin, saniye, tohum, bant=None, kategori=None, tip=None):
         self.cagri.append((metin, kategori, tip))
-        return _darbe(n=1.0)
+        if kategori == "footsteps":
+            return _darbe(n=1.0)
+        return np.random.default_rng(tohum).normal(0, 0.02, int(48000 * min(saniye, 10.24))).astype(np.float32)
 
 
 def test_karistir_adimi_temasa_kilitler_ve_yataktan_cikarir(sm, tmp_path, capsys):
@@ -173,7 +175,7 @@ def test_karistir_adimi_temasa_kilitler_ve_yataktan_cikarir(sm, tmp_path, capsys
         yakin = zarf[c - 2400:c + 2400]
         ani = c - 2400 + int(np.argmax(yakin))
         assert abs(ani - c) < 48000 * 0.02, (b, (ani - c) / 48)    # çıktıda da <= 20 ms (AAC gecikmesi dahil)
-        assert yakin.max() > 3 * np.median(zarf)
+        assert yakin.max() > 2 * np.median(zarf)       # adım yataktan belirgin: +14 dB tepe tavanı
 
 
 def test_temas_bulunamazsa_gorunur_uyari_ve_mmaudio_adimi_kalir(sm, tmp_path, capsys):
@@ -192,3 +194,46 @@ def test_temas_bulunamazsa_gorunur_uyari_ve_mmaudio_adimi_kalir(sm, tmp_path, ca
     assert "SFX_UYARI=" in kayit and "adım temasları görüntüden çıkarılamadı" in kayit
     assert "footsteps" in gorulen["tarif"]             # eski davranış: MMAudio adımı üretir
     assert not olay.get("adim_ayri")
+
+
+def _konusmali_video(yol):
+    """Yürüyüş videosu + ilk 2 sn'de 'konuşma' (güçlü 220 Hz ton), sonrası sessiz."""
+    sade = yol.parent / "sade.mp4"
+    _video(sade)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(sade), "-f", "lavfi", "-i",
+                    "sine=f=220:d=2,volume=1.0,apad=whole_dur=4", "-c:v", "copy", "-c:a", "aac", "-shortest",
+                    str(yol)], check=True)
+
+
+def test_konusma_varken_adim_kisilir_konusmasiz_aralikta_tam(sm, tmp_path, monkeypatch, capsys):
+    """KK/Y2 (#289): adım darbesi 'kısılmaz' kovada konuşmanın üstüne biniyordu. Konuşma altındaki adımlar
+    ADIM_DUCK_DB kadar kısılır, konuşmasız aralıktakiler tam seviyede kalır; ölçülen oran raporlanır."""
+    v = tmp_path / "konusmali.mp4"
+    _konusmali_video(v)
+    olay = {"sfx": "wind_light", "mod": "ortam", "hafif": True, "oto": True,
+            "etiket": ["footsteps"], "pencere": None}
+    sessiz = lambda video, olaylar, sure, tohum=42: np.random.default_rng(2).normal(
+        0, 0.02, int(round(sure * 48000))).astype(np.float32)
+
+    def tepeler(out):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-f", "f32le", "-ar", "48000", "-ac", "1",
+                            "-af", "highpass=f=1500", "-"], capture_output=True, check=True)
+        ses = np.frombuffer(r.stdout, np.float32)       # 1.5 kHz üstü: 220 Hz konuşma tonu süzülür, adım kalır
+        zarf = np.convolve(np.abs(ses), np.ones(96) / 96, mode="same")
+        return [float(zarf[int(b * 48000) - 1200:int(b * 48000) + 2400].max()) for _, _, b in SALLANMALAR]
+
+    out = tmp_path / "o.mp4"
+    sm.karistir(str(v), [dict(olay)], str(out), _AdimUretici(), mmaudio=sessiz)
+    kayit = capsys.readouterr().out
+    assert "limitli loudnorm" not in kayit, kayit     # adım tepesi seviye ayarını dinamik loudnorm'a itmemeli
+    t = tepeler(out)
+    konusmali, serbest = np.mean(t[:3]), np.mean(t[4:])      # basmalar 0.62/1.12/1.62 konuşmada; 2.62/3.12 serbest (bırakma bitti)
+    oran_db = 20 * np.log10(konusmali / serbest)
+    print(f"[olcum] konuşma altı / serbest adım tepesi: {oran_db:.1f} dB (hedef {sm.ADIM_DUCK_DB:g} dB)")
+    assert sm.ADIM_DUCK_DB - 3 < oran_db < sm.ADIM_DUCK_DB + 3
+    # kısma kapatılırsa (eski davranış) oran ~0 dB: test gerçekten kısmayı ölçüyor
+    monkeypatch.setattr(sm, "ADIM_DUCK_DB", 0.0)
+    out2 = tmp_path / "o2.mp4"
+    sm.karistir(str(v), [dict(olay)], str(out2), _AdimUretici(), mmaudio=sessiz)
+    t2 = tepeler(out2)
+    assert abs(20 * np.log10(np.mean(t2[:3]) / np.mean(t2[4:]))) < 3
