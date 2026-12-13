@@ -50,7 +50,7 @@ def _kur(sm, monkeypatch, tmp_path, sonuclar):
 
     it = iter(sonuclar)
 
-    def qc(path, prompt):
+    def qc(path, prompt, ses_bekleniyor=None):
         cagri["qc_prompt"].append(prompt)
         return next(it)
 
@@ -218,7 +218,7 @@ def test_qc_gpu_kilidi_icinde_calisir(sm, monkeypatch, tmp_path):
     _kur(sm, monkeypatch, tmp_path, [GECTI])
     kilitli = []
 
-    def qc(path, prompt):
+    def qc(path, prompt, ses_bekleniyor=None):
         kilitli.append(sm.state._GPU_LOCK.locked())
         return GECTI
 

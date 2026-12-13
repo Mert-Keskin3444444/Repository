@@ -1430,7 +1430,7 @@ def _vision_qc_metni(prompt) -> str:
     return str(prompt or "")
 
 
-def _vision_qc_worker(path: str, prompt=None) -> dict:
+def _vision_qc_worker(path: str, prompt=None, ses_bekleniyor=None) -> dict:
     """qc_kapisi.run_vision_qc sarmalayıcısı. ASLA istisna fırlatmaz: QC hatası üretimi durdurmamalı
     (sonuç {"pass": True, "reroll": False, "skipped": True, ...} olur)."""
     if not _ortam_acik("MERT_VISION_QC"):
@@ -1438,6 +1438,7 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
     try:
         import qc_kapisi
         sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
+                                        ses_bekleniyor=ses_bekleniyor,
                                         scorer=_vision_skorlayici(), poz=_vision_poz())
     except Exception as exc:   # Mert kararı (V3.1): QC hatası sessizce geçmez -> RED + reroll
         print(f"[vision-qc] beklenmedik hata: {exc}")
@@ -1445,6 +1446,8 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
                 "errors": [f"vision_qc_error: {type(exc).__name__}: {exc}"[:200]]}
     print(f"[vision-qc] {'GEÇTİ' if sonuc.get('pass') else 'KALDI'} {sonuc.get('errors') or ''} "
           f"({sonuc.get('elapsed_secs')} sn)")
+    if sonuc.get("uyarilar"):
+        print(f"[vision-qc] UYARI: {'; '.join(sonuc['uyarilar'])}")
     return sonuc
 
 
@@ -1464,4 +1467,6 @@ def vision_ozet(vision: dict, deneme: int) -> dict:
     """/status için kısa özet."""
     return {"pass": bool(vision.get("pass", True)), "errors": list(vision.get("errors") or []),
             "deneme": deneme, "skipped": bool(vision.get("skipped")),
-            "elapsed_secs": vision.get("elapsed_secs")}
+            "elapsed_secs": vision.get("elapsed_secs"),
+            "uyarilar": list(vision.get("uyarilar") or []),
+            "ses_icerigi_denetlendi": vision.get("ses_icerigi_denetlendi")}

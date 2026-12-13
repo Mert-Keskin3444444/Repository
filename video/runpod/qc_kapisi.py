@@ -854,6 +854,26 @@ def _ses_pencereleri(path: str, hedef_dizin: str, pencere_sn: float, sr: int = 4
     return sorted(os.path.join(hedef_dizin, f) for f in os.listdir(hedef_dizin) if f.startswith("ses_"))
 
 
+SES_DENETIM_KODU = "AUDIO_CONTENT_UNCHECKED"
+
+
+def _ses_atlandi(neden: str) -> dict:
+    """Ses içeriği HİÇ ölçülmedi. pass=True kalır (üretimi durdurmaz) ama denetlendi=False ile 'geçti'den ayrılır."""
+    return {"pass": True, "skipped": True, "denetlendi": False, "reason": neden}
+
+
+def ses_denetimi_uyarisi(sonuc, ses_bekleniyor: bool = True):
+    """check_audio_content sonucu hiç denetim yapmadan geçtiyse iş uyarısı metni, yoksa None.
+    Sessiz 'geçti' yasağı: liste_yok / ses_yok / skorlayici_yok / ses_cikarilamadi / skorlayici_hatasi
+    (ve sfx_miks.ses_denetleyici'nin clap_yok'u) ses içeriğinin denetlenmediği anlamına gelir."""
+    if not sonuc or sonuc.get("denetlendi", not sonuc.get("skipped")):
+        return None
+    neden = str(sonuc.get("reason") or "bilinmiyor")
+    if neden in ("ses_yok", "liste_yok") and not ses_bekleniyor:
+        return None
+    return f"QC: ses içeriği DENETLENMEDİ ({SES_DENETIM_KODU}: {neden}); 'geçti' sayılmaz"
+
+
 def check_audio_content(path: str, thr: dict, scorer=None,
                         gerekli: Optional[list] = None, yasak: Optional[list] = None) -> dict:
     """Ses icerigi uyumu — Kalite Anayasasi md. 1-2'nin ses tarafi.
@@ -868,18 +888,19 @@ def check_audio_content(path: str, thr: dict, scorer=None,
     gerekli = [g for g in (gerekli or []) if g and g.strip()]
     yasak = [y for y in (yasak or []) if y and y.strip()]
     if not (gerekli or yasak):
-        return {"pass": True, "skipped": True, "reason": "liste_yok"}
+        return _ses_atlandi("liste_yok")
     if not _ses_var_mi(path):
         if gerekli:
-            return {"pass": False, "eksik": gerekli, "error": "audio_missing: " + ", ".join(gerekli)}
-        return {"pass": True, "skipped": True, "reason": "ses_yok"}
+            return {"pass": False, "denetlendi": True, "eksik": gerekli,
+                    "error": "audio_missing: " + ", ".join(gerekli)}
+        return _ses_atlandi("ses_yok")
     if scorer is None:
-        return {"pass": True, "skipped": True, "reason": "skorlayici_yok"}
+        return _ses_atlandi("skorlayici_yok")
     import tempfile
     with tempfile.TemporaryDirectory(prefix="qc_ses_") as d:
         pencereler = _ses_pencereleri(path, d, float(thr["ses_pencere_sn"]))
         if not pencereler:
-            return {"pass": True, "skipped": True, "reason": "ses_cikarilamadi"}
+            return _ses_atlandi("ses_cikarilamadi")
         try:
             taban = _skor_listesi(scorer(pencereler, "a sound"))
             fark = lambda m: max(  # noqa: E731
@@ -887,8 +908,8 @@ def check_audio_content(path: str, thr: dict, scorer=None,
             gerekli_fark = {g: round(fark(g), 4) for g in gerekli}
             yasak_fark = {y: round(fark(y), 4) for y in yasak}
         except Exception as exc:  # skorlayici hatasi kapiyi dusurmemeli
-            return {"pass": True, "skipped": True, "reason": f"skorlayici_hatasi: {exc}"[:200]}
-    sonuc = {"windows": len(pencereler), "gerekli": gerekli_fark, "yasak": yasak_fark}
+            return _ses_atlandi(f"skorlayici_hatasi: {exc}"[:200])
+    sonuc = {"windows": len(pencereler), "gerekli": gerekli_fark, "yasak": yasak_fark, "denetlendi": True}
     hatalar = []
     eksik = [g for g, f in gerekli_fark.items() if f < thr["ses_elem_margin"]]
     fazla = [y for y, f in yasak_fark.items() if f >= thr["ses_yasak_margin"]]
@@ -1116,6 +1137,7 @@ def run_vision_qc(
     ses_gerekli: Optional[list] = None,
     ses_yasak: Optional[list] = None,
     poz=None,
+    ses_bekleniyor: Optional[bool] = None,
 ) -> dict:
     """Gorsel QC (2. katman). SeedVR2/upscale gibi pahali adimlardan ONCE cagrilir.
 
@@ -1144,7 +1166,11 @@ def run_vision_qc(
         "anatomy":   check_anatomy(path, thr, poz_sonucu=poz_sonucu),
     }
     errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
+    ses = checks["audio_content"]
+    uyarilar = [u for u in [ses_denetimi_uyarisi(
+        ses, ses_bekleniyor=bool(ses_gerekli) if ses_bekleniyor is None else bool(ses_bekleniyor))] if u]
     return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,
+            "ses_icerigi_denetlendi": bool(ses.get("denetlendi")), "uyarilar": uyarilar,
             "elapsed_secs": round(time.time() - t0, 2)}
 
 

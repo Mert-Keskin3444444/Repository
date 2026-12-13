@@ -449,9 +449,13 @@ async def _uret_birlestir_vision(
         # (accelerate init_empty_weights global yaması) çakışınca parametreler meta'da kalıyordu
         # (pod 6 Ara: "Cannot copy out of meta tensor"). QC 5-8 sn; seri çalışması güvenli.
         async with state._GPU_LOCK:
-            vision = await workers._in_thread(workers._vision_qc_worker, cikis, final_prompt)
+            vision = await workers._in_thread(workers._vision_qc_worker, cikis, final_prompt,
+                                              False)  # ses bu aşamada yok; ses içeriği sfx aşamasında denetlenir
         if job is not None:
             job["vision_qc"] = workers.vision_ozet(vision, deneme)
+            for _u in (vision.get("uyarilar") or []):
+                if _u not in (job.get("warning") or ""):
+                    job["warning"] = "; ".join(filter(None, [job.get("warning"), _u]))
         skor = ((vision.get("checks") or {}).get("alignment") or {}).get("score")
         denemeler.append((cikis, vision, skor))
         if not workers.vision_reroll(vision, deneme, turbo=not bool(getattr(req, "sinema", False))):
