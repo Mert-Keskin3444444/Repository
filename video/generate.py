@@ -251,8 +251,8 @@ def i2v_size(image, resolution, mod=16):
     """Görüntünün en-boy oranını koruyarak üretim alanına sığan, 16'nın katı boyut.
 
     `resolution` yalnız alanı seçer: 480p 832x480, diğerleri (720p/1080p/4k) 1280x720 üretir;
-    1080p ve 4k bu üretimden hd60 ile büyütülür. Arayüzde 480p yoktur, API'de kalır (Sinema
-    modu içeriden "480p" geçer), o yüzden burada da karşılığı duruyor.
+    1080p ve 4k bu üretimden hd60 ile büyütülür. Bu fonksiyon yalnızca CLI (generate.py)
+    yolunda kullanılır; sunucu (server_main.py) model_loader._i2v_size kullanır.
     """
     import math
 

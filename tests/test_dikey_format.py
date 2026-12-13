@@ -21,7 +21,7 @@ cfg = _yukle("_cfg_dikey", RUNPOD / "config.py")
 
 
 @pytest.mark.parametrize("cozunurluk,yatay,dikey", [
-    ("480p", (832, 480), (480, 848)),
+    ("sinema", (832, 480), (480, 848)),
     ("720p", (1280, 720), (720, 1280)),
     ("1080p", (1280, 720), (720, 1280)),  # hd60 -> 1080x1920 (0,75x kücültme)
     ("4k", (1280, 720), (720, 1280)),    # hd60 -> 2160x3840
@@ -58,7 +58,7 @@ def test_prompttan_dikey_algilama(metin, beklenen):
 def test_sunucu_istek_alani_ve_otomatik_algilama():
     s = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     assert "dikey:         Optional[bool] = None" in s
-    assert s.count('config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))') == 2
+    assert s.count('config.uretim_boyutu("sinema" if req.sinema else req.resolution, _dikey_istek(req))') == 2
     assert "width, height = 832, 480" not in s and "width, height = 1280, 720" not in s
 
 

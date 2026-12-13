@@ -47,10 +47,10 @@ def test_varsayilan_kapali_hizli_mod_degismez(sm, monkeypatch):
     assert not r.sinema and r.mod == "turbo" and r.steps == sm.TURBO_ADIM and r.guidance == 1.0
 
 
-def test_kaynak_480p_uretim_iki_yolda():
+def test_kaynak_sinema_uretim_iki_yolda():
     s = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
-    # sinema iki üretim yolunda da 480p boyutundan üretir (dikeyde 480x848)
-    assert s.count('config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))') == 2
+    # sinema iki üretim yolunda da SINEMA_URETIM_BOYUTU (832x480) boyutundan üretir (dikeyde 480x848)
+    assert s.count('config.uretim_boyutu("sinema" if req.sinema else req.resolution, _dikey_istek(req))') == 2
     assert "turbo_kapali=bool(getattr(req, \"sinema\", False))" in s
 
 

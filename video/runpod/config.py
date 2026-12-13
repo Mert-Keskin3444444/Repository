@@ -141,7 +141,11 @@ def varsayilan_negatif(prompt=""):
     return neg
 
 MAX_UPLOAD_BYTES   = 500 * 1024 * 1024
-_VALID_RESOLUTIONS = {"480p", "720p", "1080p", "4k"}
+# API şemasında (kullanıcı çözünürlük seçimi) yalnız bu dördü geçerli. "480p" kullanıcıya KAPALI
+# (GM, 13 Ara, Faz G) — arayüzde kart yok, /generate ve /jobs/generate buna HTTP 400 döner
+# (server_main.py _VALID_RESOLUTIONS kontrolü). Sinema modunun kendi iç üretim boyutu bu şemanın
+# DIŞINDA, ayrı `SINEMA_URETIM_BOYUTU` anahtarıyla tutulur — aşağıya bakınız.
+_VALID_RESOLUTIONS = {"720p", "1080p", "4k"}
 
 # Üretim boyutu (genişlik, yükseklik), Wan 16'nın katı ister. 1080p/4k düşük çözünürlükte üretilip
 # hd60 ile büyütülür; hd60 yönü kaynaktan alır (dikeyde 720x1280 -> 1080x1920 / 2160x3840).
@@ -150,9 +154,16 @@ _VALID_RESOLUTIONS = {"480p", "720p", "1080p", "4k"}
 # oradan 1920x1080'e 1,15x BÜYÜTÜLÜYORDU (bicubic gerdirme, yumuşak çıktı). Artık x2 -> 2560x1440,
 # oradan 1920x1080'e 0,75x KÜÇÜLTME (antialias'lı) — büyütme yönü tersine döndü, kalite ödünü yok.
 # VRAM tavanı artmaz: 1280x720 üretim ve 2560x1440 ESRGAN ara boyutu 720p/4k yollarında zaten var.
-# "480p" anahtarı API'de kalır (Sinema modu server_main'de içeriden "480p" geçer), arayüzde yoktur.
-_URETIM_BOYUTU = {"480p": (832, 480), "720p": (1280, 720),
-                  "1080p": (1280, 720), "4k": (1280, 720)}
+_URETIM_BOYUTU = {"720p": (1280, 720), "1080p": (1280, 720), "4k": (1280, 720)}
+
+# Sinema modunun kendi üretim boyutu: 20 adım + CFG 5, 1280x720'de çok yavaş olduğu için kullanıcının
+# seçtiği çözünürlükten BAĞIMSIZ her zaman bu boyutta üretilip hd60 ile büyütülür (server_main.py,
+# "sinema: ... üretim + büyütme" yorumu). KASITLI karar, unutulmuş miras DEĞİL — iki çağrı noktasında
+# (server_main.py:595, :1452) tutarlı ve kodda belgeli. ÖLÇÜLMEMİŞ olan: 1280x720'de 20 adım/CFG 5'in
+# A40'ta gerçekten "çok yavaş" mı yoksa artık kabul edilebilir mi olduğu — bunu söylemek için pod'da
+# A/B gerekir, burada iddia edilmez. Eskiden `_URETIM_BOYUTU["480p"]` ile aynı sözlükteydi; kullanıcı
+# API şemasından "480p" kaldırılınca (Faz G) o anahtar bu şemanın dışına, kendi sabitine taşındı.
+SINEMA_URETIM_BOYUTU = (832, 480)
 _DIKEY_RE = re.compile(
     r"(?<!\w)(?:dikey\s+(?:video|format\w*|çekim\w*|kadraj\w*)|\(\s*dikey\b|9\s*:\s*16|"
     r"vertical\s+(?:video|format)|portrait\s+(?:video|format)|shorts|reels|tiktok)(?!\w)",
@@ -166,9 +177,14 @@ def dikey_mi(metin: str) -> bool:
 
 
 def uretim_boyutu(resolution: str, dikey: bool = False) -> tuple:
-    """Çözünürlük + yön -> Wan üretim boyutu (genişlik, yükseklik). Dikeyde kenarlar yer değiştirir."""
-    w, h = _URETIM_BOYUTU.get(resolution, _URETIM_BOYUTU["4k"])
-    if dikey and (w, h) == (832, 480):
+    """Çözünürlük + yön -> Wan üretim boyutu (genişlik, yükseklik). Dikeyde kenarlar yer değiştirir.
+
+    `resolution="sinema"` Sinema modunun kendi sabit üretim boyutunu döndürür (kullanıcının seçtiği
+    çözünürlükten bağımsız); `_VALID_RESOLUTIONS` şemasının dışındadır, server_main bunu kullanıcıdan
+    almaz, yalnız sinema dalında kendi geçer.
+    """
+    w, h = SINEMA_URETIM_BOYUTU if resolution == "sinema" else _URETIM_BOYUTU.get(resolution, _URETIM_BOYUTU["4k"])
+    if dikey and (w, h) == SINEMA_URETIM_BOYUTU:
         return 480, 848  # 832x480'in dikeyi 480x832 değil: Shorts'ta test edilmiş 480x848 (BUG-13)
     return (h, w) if dikey else (w, h)
 _QUEUE_MAX         = 8

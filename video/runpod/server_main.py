@@ -590,9 +590,10 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         if req._oto_ortam:
             job["warning"] = "; ".join(filter(None, [job.get("warning"), OTO_ORTAM_UYARISI]))
 
-        # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
-        # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
-        width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
+        # sinema: kendi sabit üretim boyutu (config.SINEMA_URETIM_BOYUTU; çok adım + CFG 5, 1280x720'de
+        # çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür. Dikeyde kenarlar yer
+        # değiştirir (480x848, 720x1280). "sinema" anahtarı kullanıcı şemasının (_VALID_RESOLUTIONS) dışında.
+        width, height = config.uretim_boyutu("sinema" if req.sinema else req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.varsayilan_negatif(prompt_stripped))
 
@@ -1447,9 +1448,10 @@ async def generate(req: GenerateRequest):
     path = None
     teslim = False
     try:
-        # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
-        # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
-        width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
+        # sinema: kendi sabit üretim boyutu (config.SINEMA_URETIM_BOYUTU; çok adım + CFG 5, 1280x720'de
+        # çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür. Dikeyde kenarlar yer
+        # değiştirir (480x848, 720x1280). "sinema" anahtarı kullanıcı şemasının (_VALID_RESOLUTIONS) dışında.
+        width, height = config.uretim_boyutu("sinema" if req.sinema else req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.varsayilan_negatif(prompt_stripped))
         steps    = req.steps
