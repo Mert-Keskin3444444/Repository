@@ -326,14 +326,15 @@ def _ses_bekleniyor(req) -> bool:
 
 
 # 60 fps kuralı (Mert): RIFE_FALLBACK varsa iş BAŞARILI dönmez (diğer QC hataları uyarıyla teslim edilir).
-# FRAME_DUPLICATION_16FPS (videodan ölçülen kadans) pod'da gerçek 4K60 çıktılarla kalibre edilene kadar
-# yalnız P0 + iş uyarısı; işi reddetmesi QC_TEKRAR_VETO=1 ile açılır (KK/GM kararı, 13 Ara).
+# FRAME_DUPLICATION_16FPS (videodan ölçülen kadans) de işi reddeder: Faz F pod testinde (13 Ara) iki gerçek
+# 4K60 çıktıda da kapsam 0.0 / ayni_kare_pct 0.0 ölçüldü, yani yanlış pozitif riski ölçülerek elendi.
+# QC_TEKRAR_VETO=0 ile yalnız P0 raporu + iş uyarısına düşürülebilir.
 QC_IS_REDDI = ("RIFE_FALLBACK",)
 QC_TEKRAR_KODU = "FRAME_DUPLICATION_16FPS"
 
 
 def _qc_tekrar_veto() -> bool:
-    return os.environ.get("QC_TEKRAR_VETO", "0").strip().lower() in ("1", "true", "evet", "on", "yes")
+    return os.environ.get("QC_TEKRAR_VETO", "1").strip().lower() not in ("0", "false", "hayir", "hayır", "off")
 
 
 def _qc_is_reddi(qc_result) -> list:
@@ -514,12 +515,45 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
         _wan_on_isit()
 
 
+def _isitma_acik() -> bool:
+    """İş sonu Wan ısıtması yapılsın mı?
+
+    Isıtma yalnızca pod bir sonraki işi beklerken AÇIK kalacaksa kazanç sağlar: Wan'ı diskten geri okumak
+    A40 + network volume'da ~81 sn (Faz F ölçümü, 13 Ara) ve bu süre GPU faturasına yazılır. Pod boşta
+    kendini durduracak şekilde kurulmuşsa (BOSTA_DURDUR=1 ya da app.py'nin STUDYO_BOSTA_DK sayacı) ya da
+    operatör her işten sonra pod'u durduruyorsa, ısıtma tamamen boşa gider: model yüklenir ve hemen
+    ardından pod kapanır. Bu yüzden boşta otomatik durdurma açıkken varsayılan KAPALI.
+    WAN_IS_SONU_ISIT açıkça verilirse (1/0) her zaman o kazanır."""
+    deger = os.environ.get("WAN_IS_SONU_ISIT", "").strip().lower()
+    if deger:
+        return deger not in ("0", "false", "hayir", "hayır", "off")
+    return not _pod_bosta_duruyor()
+
+
+def _pod_bosta_duruyor() -> bool:
+    """Pod boşta kalınca kendini durduracak mı (bosta_bekci BOSTA_DURDUR / app.py STUDYO_BOSTA_DK)?
+
+    Burada STUDYO_BOSTA_DK varsayılanı bilerek 0 ("durdurma yok"), app.py:413'teki 20 dk DEĞİL (Y2 notu):
+    app.py bu pod'da çalışmıyor olabilir, 20 varsaymak o zaman ısıtmayı gereksiz kapatırdı. Yani değişkeni
+    kimse vermemişken app.py ayrı bir süreç olarak çalışıyorsa pod 20 dk sonra kapanacağı hâlde burası
+    "durdurma yok" görür. Bu belirsizliğe güvenilmez: pod'un ısıtma kararı açık değere dayanır
+    (sunucu_baslat.sh WAN_IS_SONU_ISIT=0 verir); bu otomatik karar yalnızca yedek bir sinyaldir."""
+    if bosta_bekci.durdurma_acik():
+        return True
+    try:
+        return float(os.environ.get("STUDYO_BOSTA_DK", "0")) > 0
+    except ValueError:
+        return False
+
+
 def _wan_on_isit():
     """Tembel bırakılan Wan'ı iş bittikten sonra arka planda GPU kilidiyle geri getirir.
-    WAN_IS_SONU_ISIT=0: yalnız sonraki üretim yükler (_wan_hazirla). Tek kopya çalışır."""
+    Isıtma kapalıysa (bkz. _isitma_acik) yalnız sonraki üretim yükler (_wan_hazirla). Tek kopya çalışır."""
     if not state._WAN_TEMBEL_BIRAKILDI:
         return
-    if os.environ.get("WAN_IS_SONU_ISIT", "1").strip().lower() in ("0", "false", "hayir", "hayır", "off"):
+    if not _isitma_acik():
+        print("[vram] iş sonu Wan ısıtması atlandı (pod boşta durduruluyor ya da WAN_IS_SONU_ISIT=0); "
+              "Wan bir sonraki üretimde yüklenecek")
         return
     t = state._RELOAD_TASK
     if t is not None and not t.done():

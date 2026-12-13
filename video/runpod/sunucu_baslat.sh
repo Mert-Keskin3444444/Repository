@@ -195,6 +195,10 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 # SageAttention2 varsayılan olarak açık (hiz_kurulum.sh önceden çalıştırılmışsa etkin olur;
 # kurulu değilse hizlandir.sage_ac() sessizce atlar). Pod'da kapatmak için: STUDYO_HIZ=eski
 export STUDYO_HIZ="${STUDYO_HIZ:-turbo}"
+# İş sonu Wan ısıtması KAPALI (H4, Faz F 13 Ara): bu pod düzeninde pod her işten sonra durduruluyor,
+# ısıtma Wan'ı network volume'dan ~81 sn geri okuyup hemen kapanmaya bırakıyordu (~0,013 $ boşa).
+# Wan'ı bir sonraki üretim yükler. Pod'u uzun süre açık tutup ardı ardına iş alacaksanız: WAN_IS_SONU_ISIT=1.
+export WAN_IS_SONU_ISIT="${WAN_IS_SONU_ISIT:-0}"
 
 # torch.compile / inductor / Triton önbelleklerini network volume'a yönlendir.
 # Varsayılan /tmp pod'a özgüdür; yeni pod açılınca sıfırdan derleme (25-30 dk) oluyordu.
