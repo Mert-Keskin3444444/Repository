@@ -871,7 +871,7 @@ def _hd60_worker(path: str, resolution: str = "1080p") -> tuple:
     ERR-FOX-05 paralel ses+mux analizi: hd60 (ESRGAN/RIFE GPU) ve TTS/SFX aynı GPU'yu paylaşır;
     paralel çalıştırma VRAM OOM riskini (A40 48 GB dolu) artırır, bu nedenle SIRAYLA (sequential) bırakıldı.
     Ses üretimi (Chatterbox/VoxCPM2) CPU tabanlıysa ileride paralele alınabilir.
-    Döner: (hd60_out_path, upscaler_name) — upscaler_name hd60.py'den UPSCALER= satırı (düşme dahil)."""
+    Döner: (hd60_out_path, upscaler_name, esrgan_uyari|None)."""
     hedef, fps = BUYUTME_HEDEFI[resolution]
     hd60_out = path.replace(".mp4", f"_{hedef}{fps}.mp4")
     print(f"[generate] {hedef}/{fps} pipeline basliyor: {path} -> {hd60_out}")
@@ -885,16 +885,18 @@ def _hd60_worker(path: str, resolution: str = "1080p") -> tuple:
         stderr = (e.stderr or b"").decode(errors="replace")[-500:]
         raise RuntimeError(f"{hedef} upscale hatasi: {stderr}")
     _upscaler_name = "esrgan"
+    _esrgan_uyari = None
     _stdout = getattr(result, "stdout", None)
     for line in (_stdout or b"").decode(errors="replace").splitlines():
         if line.startswith("UPSCALER="):
             _upscaler_name = line.split("=", 1)[1].strip()
-            break
+        elif line.startswith("ESRGAN_YEDEK="):
+            _esrgan_uyari = line.split("=", 1)[1].strip()
     try:
         os.remove(path)
     except FileNotFoundError:
         pass
-    return hd60_out, _upscaler_name
+    return hd60_out, _upscaler_name, _esrgan_uyari
 
 
 def _shorts_inference_worker(

@@ -51,7 +51,7 @@ def test_timing_sozlugu_alti_anahtar():
 # ---------------------------------------------------------------------------
 
 def test_hd60_batch_boyutu_min_8():
-    """hd60.py ESRGAN batch boyutu >= 8 olmalı (ERR-FOX-05 optimizasyonu)."""
+    """hd60.py ESRGAN batch boyutu: x2 >= 8 (ölçülmüş), x4 1-4 arası (tutucu, ölçülmemiş)."""
     src = (pathlib.Path(__file__).parent.parent / "video" / "runpod" / "hd60.py").read_text()
     # `while len(fr) < N` kalıbını bul
     tree = ast.parse(src)
@@ -68,10 +68,16 @@ def test_hd60_batch_boyutu_min_8():
                     len(test.comparators) == 1 and isinstance(test.comparators[0], ast.Constant)):
                 bulunan_esikler.append(test.comparators[0].value)
 
-    assert bulunan_esikler, "hd60.py içinde `while len(fr) < N` kalıbı bulunamadı"
-    # Tüm batch eşikleri >= 8 olmalı
-    for esik in bulunan_esikler:
-        assert esik >= 8, f"ESRGAN batch boyutu {esik} < 8 (A40 optimizasyonu eksik)"
+    sozluk = [n for n in ast.walk(tree) if isinstance(n, ast.Assign)
+              and any(getattr(t, "id", "") == "ESRGAN_KARE_TOPU" for t in n.targets)]
+    assert bulunan_esikler or sozluk, "hd60.py'de parti boyutu bulunamadı"
+    for n in sozluk:
+        anahtarlar = [k.value for k in n.value.keys if isinstance(k, ast.Constant)]
+        degerler = [v.value for v in n.value.values if isinstance(v, ast.Constant)]
+        sozluk_dict = dict(zip(anahtarlar, degerler))
+        assert sozluk_dict.get("x2", 0) >= 8, "x2 batch < 8 (ölçülmüş A40 optimizasyonu eksik)"
+        x4_val = sozluk_dict.get("x4", 0)
+        assert 1 <= x4_val <= 4, f"x4 batch {x4_val} güvenli aralıkta değil (1-4; ölçülmemiş)"
 
 
 # ---------------------------------------------------------------------------

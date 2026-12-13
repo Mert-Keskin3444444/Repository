@@ -592,9 +592,10 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         if req._etiket_uyarisi:
             job["warning"] = "; ".join(filter(None, [job.get("warning"), req._etiket_uyarisi]))
 
-        # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
-        # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
-        width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
+        # sinema: kendi sabit üretim boyutu (config.SINEMA_URETIM_BOYUTU; çok adım + CFG 5, 1280x720'de
+        # çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür. Dikeyde kenarlar yer
+        # değiştirir (480x848, 720x1280). "sinema" anahtarı kullanıcı şemasının (_VALID_RESOLUTIONS) dışında.
+        width, height = config.uretim_boyutu("sinema" if req.sinema else req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.varsayilan_negatif(prompt_stripped))
 
@@ -703,12 +704,14 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
-                    path, _upscaler_name = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                    path, _upscaler_name, _esrgan_uyari = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_is_sonu_worker)
             job["_t_upscale"]    = round(time.time() - _t0_upscale, 1)
             job["_upscaler_name"] = _upscaler_name
+            if _esrgan_uyari:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), _esrgan_uyari]))
         else:
             job["_t_upscale"]    = None
             job["_upscaler_name"] = None
@@ -813,7 +816,7 @@ async def index():
 
 
 @app.get("/estimate")
-async def estimate(duration: float = 5.0, resolution: str = "480p"):
+async def estimate(duration: float = 5.0, resolution: str = "1080p"):
     secs_per_clip = config.MAX_FRAMES / config.SRC_FPS
     n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
     is_1b3  = state.ACTIVE_MODEL and "1.3B" in state.ACTIVE_MODEL
@@ -840,7 +843,7 @@ class GenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt:     str
     negative:   Optional[str]  = None
-    resolution: str            = "480p"
+    resolution: str            = "1080p"   # arayüzde 480p yok; varsayılan 1080p (Mert, 13 Ara)
     frames:     int            = 17
     # Varsayılan 5 sn (eskiden 0: alan unutulunca tek 17 karelik klip, ~1 sn video). 0 = frames modu.
     duration:   float          = 5.0
@@ -1525,9 +1528,10 @@ async def generate(req: GenerateRequest):
     path = None
     teslim = False
     try:
-        # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
-        # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
-        width, height = config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))
+        # sinema: kendi sabit üretim boyutu (config.SINEMA_URETIM_BOYUTU; çok adım + CFG 5, 1280x720'de
+        # çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile 3840x2160/24'e büyütülür. Dikeyde kenarlar yer
+        # değiştirir (480x848, 720x1280). "sinema" anahtarı kullanıcı şemasının (_VALID_RESOLUTIONS) dışında.
+        width, height = config.uretim_boyutu("sinema" if req.sinema else req.resolution, _dikey_istek(req))
 
         negative = _kacin_negatif(req, req.negative or config.varsayilan_negatif(prompt_stripped))
         steps    = req.steps
@@ -1619,7 +1623,7 @@ async def generate(req: GenerateRequest):
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                        path, _, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_is_sonu_worker)

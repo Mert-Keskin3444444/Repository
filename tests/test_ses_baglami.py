@@ -127,7 +127,7 @@ def test_sunucu_mekan_ve_yasak_alanlarini_korur(monkeypatch):
     for m in ("server_main", "workers", "model_loader", "state", "jobs", "config", "ui"):
         sys.modules.pop(m, None)
     srv = importlib.import_module("server_main")
-    req = srv.GenerateRequest(prompt="x", resolution="480p", duration=10, sfx_events=[{"sfx": "wind", "mekan": "ic", "yasak": ["birds", 3]},
+    req = srv.GenerateRequest(prompt="x", resolution="720p", duration=10, sfx_events=[{"sfx": "wind", "mekan": "ic", "yasak": ["birds", 3]},
                                                       {"sfx": "rain", "mekan": "uydurma"}])
     srv._sahne_ve_sfx_dogrula(req)
     assert req.sfx_events[0]["mekan"] == "ic" and req.sfx_events[0]["yasak"] == ["birds"]
