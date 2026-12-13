@@ -123,8 +123,10 @@ _AN_TARIF = {
 }
 
 
-def tarif(sfx, mod, hafif):
+def tarif(sfx, mod, hafif, baglam=""):
     t = _AN_TARIF.get(sfx) if mod == "an" else None
+    if t is None and mod != "an" and sfx in _ADIM:
+        t = etiket_tarifi(sfx, baglam or sfx)       # adım sesi: zemin ipucuyla betimlenir
     if t is None:
         t = _TARIF.get(sfx)
     if t is None:
@@ -559,12 +561,76 @@ def sesli_tarif_mi(metin):
     return bool(_SESLI.search(metin or ""))
 
 
+# Görsel tariften türetilen ses etiketleri (server_main "etiket" alanı, parser.ses_etiketleri): görsel cümle
+# ("a man walking in the park") MMAudio'ya ne duyulacağını söylemiyordu, model adıma kilitli ayak sesi yerine
+# ortam uğultusu üretiyordu (KK ölçümü: görsel yürüyüş periyoduyla ses onset zarfı korelasyonu r=0,037).
+# Zemin ipucu varsa adım sesi ona göre betimlenir (asfaltta tiz, karda boğuk).
+_ZEMIN = (
+    ("on wet pavement", r"(?:\b(?:wet|rain\w*|puddle)\b|ıslak|yağmur\w*)[^.]*?"
+                        r"(?:\b(?:pavement|asphalt|sidewalk|street|road)\b|asfalt|kaldırım|cadde|sokak)"),
+    ("on pavement", r"\b(?:pavement|asphalt|sidewalk|street|road|city|urban|crosswalk|park|boardwalk|"
+                    r"promenade|plaza)\b|asfalt|kaldırım|cadde|sokak|park\w*"),
+    ("in snow", r"\b(?:snow|snowy|blizzard)\b|\bkar(?:da|lı|ın)?\b|tipi"),
+    ("on sand", r"\b(?:sand|sandy|beach|shore|dune)\b|kum\w*|sahil\w*|plaj\w*"),
+    ("on dry leaves", r"\b(?:leaves|leaf|forest|woods|woodland)\b|orman\w*|yaprak\w*"),
+    ("on grass", r"\b(?:grass|meadow|lawn|field)\b|çim\w*|çayır\w*"),
+    ("on gravel", r"\b(?:gravel|pebble|trail|path)\b|çakıl\w*|patika\w*"),
+    ("on a wooden floor", r"\b(?:wooden|wood|parquet|deck|stage)\b|ahşap|parke|sahne\w*"),
+    ("on a tile floor", r"\b(?:tile|marble|corridor|hallway|lobby)\b|mermer|karo|koridor\w*"),
+)
+_ADIM = {"footsteps": "footsteps", "footsteps_running": "running footsteps"}
+
+
+def _zemin(metin):
+    for ad, desen in _ZEMIN:
+        if re.search(desen, metin or "", re.I):
+            return ad
+    return ""
+
+
+def etiket_tarifi(etiket, metin=""):
+    """Bir ses etiketinin MMAudio metni. Adım sesinde zemin ipucu eklenir ("footsteps on pavement,
+    shoe steps"), diğerlerinde katalog betimlemesi kullanılır."""
+    if etiket in _ADIM:
+        zemin = _zemin(metin)
+        return f"{_ADIM[etiket]}{' ' + zemin if zemin else ''}, shoe steps, clear step transients"
+    t = _TARIF.get(etiket)
+    if t is None:
+        try:
+            from mert_engine.audio.sfx import SFX_CATALOG
+            t = SFX_CATALOG.get(etiket, (None,))[0]
+        except Exception:
+            t = None
+    return t or etiket.replace("_", " ")
+
+
+def etiket_clap_adi(etiket):
+    """CLAP hedef metni: kanonik etiketin kısa ses adı ("footsteps"), görsel cümle değil."""
+    if etiket in _CLAP_AD:
+        return _CLAP_AD[etiket]
+    try:
+        from mert_engine.audio.sfx import SFX_CATALOG
+        ad = SFX_CATALOG.get(etiket, (None, None))[1]
+    except Exception:
+        ad = None
+    return ad or etiket.replace("_", " ")
+
+
+def olay_etiketleri(olay):
+    """Olaydan türetilen ses etiketleri (yalnız otomatik görsel tarifli yataklarda doludur)."""
+    return [t for t in (olay.get("etiket") or []) if t]
+
+
 def mmaudio_tarifi(olaylar):
     """Olaylardan MMAudio metin koşulu: görüntü zamanlamayı verir, metin hangi seslerin
     beklendiğini söyler ("thunder clap, wind ...")."""
     parcalar = []
+    etiketli = False
+    baglam = " ".join(o.get("sfx") or "" for o in olaylar)
     for o in olaylar:
         t = _AN_TARIF.get(o["sfx"]) if o.get("mod") == "an" else _TARIF.get(o["sfx"])
+        if t is None and o.get("mod") != "an" and o["sfx"] in _ADIM:
+            t = etiket_tarifi(o["sfx"], baglam)
         t = t or saf_ortam_metni(o["sfx"].replace("_", " "))
         if not t:
             continue
@@ -572,10 +638,16 @@ def mmaudio_tarifi(olaylar):
             t = f"soft distant {t}"
         if t not in parcalar:
             parcalar.append(t)
+        # görsel tarifin yanına ne duyulacağını söyleyen açık ses terimleri
+        for e in olay_etiketleri(o):
+            etiketli = True
+            et = etiket_tarifi(e, baglam)
+            if et not in parcalar:
+                parcalar.append(et)
     # "natural ambience" eki MMAudio'yu açık hava ortamına (kuş, rüzgâr) itiyordu: iç mekânda oda sesi
     son = "quiet indoor room acoustics, realistic" if ic_mekan(olaylar) else "realistic, high quality"
     # yalnız sesi olmayan görsel tarif varsa (batan güneş) açık havada duyulabilir hafif ortam ipucu
-    if (not ic_mekan(olaylar) and parcalar and all(o.get("oto") for o in olaylar)
+    if (not ic_mekan(olaylar) and parcalar and not etiketli and all(o.get("oto") for o in olaylar)
             and not any(sesli_tarif_mi(p) for p in parcalar)):
         parcalar.append(SESSIZ_GORSEL_IPUCU)
     return ", ".join(parcalar + [son])
@@ -659,6 +731,11 @@ def ses_qc_listeleri(olaylar):
     gerekli = []
     for o in olaylar:
         if o.get("oto"):
+            # Görsel cümle CLAP'ta hiçbir sesle eşleşmez; yalnız ondan türetilen ses etiketleri aranır.
+            for e in olay_etiketleri(o):
+                ad = etiket_clap_adi(e)
+                if ad not in gerekli:
+                    gerekli.append(ad)
             continue
         ad = _CLAP_AD.get(o["sfx"], o["sfx"].replace("_", " "))
         if ad not in gerekli:

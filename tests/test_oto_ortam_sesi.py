@@ -32,7 +32,8 @@ def test_metin_ve_efekt_yoksa_ortam_sesi_eklenir(sm):
     r = _req(sm)
     assert r._oto_ortam is True
     assert r.sfx_events == [{"sfx": "karlı ormanda koşan bir tilki, rüzgar", "mod": "ortam", "hafif": False,
-                             "pencere": None, "kesim": False, "mekan": sm._mekan(r.prompt), "yasak": [], "oto": True}]
+                             "pencere": None, "kesim": False, "mekan": sm._mekan(r.prompt), "yasak": [],
+                             "oto": True, "etiket": ["wind", "forest_ambience"]}]
     assert sm._ses_bekleniyor(r)  # QC artık ses kanalı bekler: sessiz çıktı yakalanır
 
 
@@ -173,3 +174,29 @@ def test_oto_ortam_olaylari_isaretli(sm):
     assert all(e.get("oto") is True for e in r.sfx_events)
     esli = sm._sfx_pencerelerini_klibe_esle(r.sfx_events, r.scenes, 2, 5.0)
     assert all(e.get("oto") is True for e in esli)
+
+
+# --- Faz F: erken dönüş hatası + ses etiketi taşınması (#271) ----------------------------------
+def test_sahne_yataklari_tek_ortam_olayina_ezilmez(sm, monkeypatch):
+    """HATA: ayrıştırıcı tek bir sahneden ortam olayı bulduğunda (2. sahnedeki "dalgalar")
+    _oto_ortam_sesi erken dönüyordu: sahne bazlı yataklar hiç kurulmuyor, tüm videoya o tek yatak
+    gidiyordu, yani park sahnesi de dalga sesi alıyordu."""
+    def sahte_dogrula(req):
+        req.sfx_events = [{"sfx": "ocean_waves", "mod": "ortam", "hafif": False, "pencere": None,
+                           "kesim": False, "mekan": None, "yasak": []}]
+    monkeypatch.setattr(sm, "_sahne_ve_sfx_dogrula", sahte_dogrula)
+    r = sm.GenerateRequest(prompt="parkta yürüyen adam | sahilde dalgalar", duration=10,
+                           scenes=[[0, 5, "parkta yürüyen adam"], [5, 10, "sahilde dalgalar"]])
+    sm._validate_generate_request(r)
+    ortam = [e for e in r.sfx_events if e["mod"] == "ortam"]
+    assert [(e["sfx"], e["pencere"]) for e in ortam] == [
+        ("parkta yürüyen adam", [0.0, 5.0]), ("sahilde dalgalar", [5.0, 10.0])]
+    park = ortam[0]
+    assert "dalga" not in park["sfx"] and "ocean_waves" not in (park.get("etiket") or [])
+    assert park["etiket"] == ["footsteps"] and "ocean_waves" in ortam[1]["etiket"]
+
+
+def test_sahne_ortam_olaylari_ses_etiketi_tasir(sm):
+    r = _req(sm, scenes=[[0, 5, "parkta yürüyen adam"], [5, 10, "batan güneş"]])
+    esli = sm._sfx_pencerelerini_klibe_esle(r.sfx_events, r.scenes, 2, 5.0)
+    assert [e.get("etiket") for e in esli] == [["footsteps"], []]   # görsel cümleden etiket çıkmaz

@@ -630,3 +630,44 @@ def test_karisim_sesi_sifirdan_baslar(sm, tmp_path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time",
                         "-of", "csv=p=0", str(out)], capture_output=True, text=True)
     assert float(r.stdout.strip()) == pytest.approx(0.0, abs=0.03)
+
+
+# --- Faz F: adım sesi tarifi + CLAP listesi etiketten (#271) -----------------------------------
+def test_etiket_tarifi_zemin_ipucu_ekler(sm):
+    assert sm.etiket_tarifi("footsteps", "parkta yürüyen adam, asfalt yol") == \
+        "footsteps on pavement, shoe steps, clear step transients"
+    assert sm.etiket_tarifi("footsteps", "karda yürüyen adam").startswith("footsteps in snow,")
+    assert sm.etiket_tarifi("footsteps_running", "sahilde koşan adam").startswith("running footsteps on sand,")
+    # zemin bilinmiyorsa yalın adım tarifi
+    assert sm.etiket_tarifi("footsteps") == "footsteps, shoe steps, clear step transients"
+    # adım dışı etiketler katalog betimlemesini kullanır
+    assert "wave" in sm.etiket_tarifi("ocean_waves", "sahilde dalgalar").lower()
+
+
+def test_etiket_clap_adi_kisa_ses_adi(sm):
+    assert sm.etiket_clap_adi("footsteps") == "footsteps"
+    assert sm.etiket_clap_adi("footsteps_running") == "footsteps running"   # katalogdaki kısa ses adı
+    assert sm.etiket_clap_adi("ocean_waves") == "ocean waves"
+
+
+def test_oto_yatak_tarifine_adim_sesi_girer(sm):
+    """Kök neden: otomatik yatağın MMAudio metni yalnız görsel cümleydi ('parkta yürüyen bir adam'),
+    içinde 'footsteps' geçmiyordu; MMAudio adım sesi üretmiyordu (r=0.037)."""
+    olaylar = [{"sfx": "parkta yürüyen bir adam", "mod": "ortam", "oto": True, "etiket": ["footsteps"]}]
+    t = sm.mmaudio_tarifi(olaylar)
+    assert "footsteps on pavement" in t and "parkta yürüyen bir adam" in t
+    assert "gentle breeze" not in t          # etiket varken nötr ipucu eklenmez
+
+
+def test_oto_yatak_clap_listesi_yalniz_etiketten(sm):
+    """Görsel cümle CLAP'ta hiçbir sesle eşleşmez: gerekli liste yalnız türetilen etiketlerden kurulur,
+    etiket yoksa boş kalır (kapı her denemeyi 'eksik' sayıp süreyi 3 katına çıkarıyordu)."""
+    gerekli, _ = sm.ses_qc_listeleri([{"sfx": "parkta yürüyen bir adam", "mod": "ortam", "oto": True,
+                                       "etiket": ["footsteps"]}])
+    assert gerekli == ["footsteps"]
+    gerekli, _ = sm.ses_qc_listeleri([{"sfx": "batan güneş, kızıl gökyüzü", "mod": "ortam", "oto": True,
+                                       "etiket": []}])
+    assert gerekli == []
+    # istemcinin/ayrıştırıcının verdiği gerçek etiket adları eskisi gibi aranır
+    gerekli, _ = sm.ses_qc_listeleri([{"sfx": "thunder", "mod": "an"}])
+    assert gerekli == ["thunder"]

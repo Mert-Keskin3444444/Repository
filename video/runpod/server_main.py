@@ -973,16 +973,28 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
                 pencere = [float(pencere[0]), float(pencere[1])] if pencere else None
             except (TypeError, ValueError, IndexError):
                 pencere = None
+            etiket = [str(t)[:40] for t in (e.get("etiket") or [])[:8] if isinstance(t, str) and t.strip()]
             temiz.append({"sfx": e["sfx"].strip()[:80], "mod": "an" if e.get("mod") == "an" else "ortam",
                           "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim")),
                           "mekan": e.get("mekan") if e.get("mekan") in ("ic", "dis") else None,
                           "yasak": [str(w)[:40] for w in (e.get("yasak") or [])[:12]
-                                    if isinstance(w, str) and w.strip()]})
+                                    if isinstance(w, str) and w.strip()],
+                          **({"etiket": etiket} if etiket else {}),
+                          **({"oto": True} if e.get("oto") else {})})
         req.sfx_events = temiz or None
 
 
 OTO_ORTAM_UYARISI = ("konuşma metni yok (speech/topic ya da prompt içinde tırnaklı konuşma verilmedi): "
                      "TTS atlandı, videoya yalnız otomatik ortam sesi eklendi")
+
+
+def _ses_etiketleri(metin):
+    """Görsel tariften türetilen kanonik ses etiketleri (footsteps, ocean_waves ...). Ayrıştırıcı yoksa []."""
+    try:
+        from mert_engine.prompt.parser import ses_etiketleri
+        return ses_etiketleri(metin)
+    except Exception:
+        return []
 
 
 def _mekan(metin):
@@ -1023,14 +1035,38 @@ def _oto_ortam_sesi(req) -> bool:
     if "sfx_events" in (req._istemci_alanlari or req.model_fields_set):
         return False
     olaylar = list(req.sfx_events or [])
-    if any(o.get("mod", "ortam") == "ortam" for o in olaylar) or len(olaylar) >= 12:
+    sahne = _sahne_ortamlari(req.scenes, req.speech)
+    if sahne:
+        # Ayrıştırıcı tek sahneden ortam sesi bulduysa (2. sahnede "dalgalar") eskiden sahne modu hiç
+        # açılmıyor, tüm videoya o tek yatak gidiyordu: park sahnesi de dalga sesi alıyordu. Kaynağı
+        # YALNIZ bir sahne tarifi olan penceresiz ortam olayı o sahnenin yatağında zaten karşılanır,
+        # düşer. Sahne tarifleri dışında da istenen ses (ör. "SES: arka planda kısık rüzgâr") tüm
+        # süreye serilmeye devam eder; "an" olayları hiç elenmez.
+        sahne_etiketleri = {e for o in sahne for e in (o.get("etiket") or [])}
+        disi = req.prompt or ""
+        for s in req.scenes or []:
+            if len(s) > 2 and s[2]:
+                disi = disi.replace(str(s[2]), " ")
+        disinda = set(_ses_etiketleri(disi))
+        atilan = [o for o in olaylar
+                  if o.get("mod", "ortam") == "ortam" and not o.get("pencere")
+                  and o["sfx"] in sahne_etiketleri and o["sfx"] not in disinda]
+        kalan = [o for o in olaylar if o not in atilan]
+        if any(o.get("mod", "ortam") == "ortam" and not o.get("pencere") for o in kalan):
+            sahne = []          # tüm süreye açıkça istenen yatak var: sahne yatakları eklenmez
+        else:
+            olaylar = kalan
+            if atilan:
+                print(f"[server] sahne bazlı ortam: genel yatak(lar) sahne tarifine katıldı "
+                      f"({', '.join(o['sfx'] for o in atilan)})")
+    if not sahne and (any(o.get("mod", "ortam") == "ortam" for o in olaylar) or len(olaylar) >= 12):
         return False
     metin = _ortam_tarifi(req.prompt, req.speech)
-    sahne = _sahne_ortamlari(req.scenes, req.speech)
     if not metin and not sahne:
         return False
     req.sfx_events = olaylar + (sahne or [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None,
-                                            "kesim": False, "mekan": _mekan(metin), "yasak": [], "oto": True}])
+                                            "kesim": False, "mekan": _mekan(metin), "yasak": [], "oto": True,
+                                            "etiket": _ses_etiketleri(req.prompt)}])
     if sahne:
         metin = " | ".join(o["sfx"] for o in sahne)
     konusma = bool((req.speech or "").strip())
@@ -1055,7 +1091,8 @@ def _sahne_ortamlari(scenes, speech):
         if not t:
             return []
         sonuc.append({"sfx": t, "mod": "ortam", "hafif": False, "pencere": [float(bas), float(son)],
-                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j, "oto": True})
+                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j, "oto": True,
+                      "etiket": _ses_etiketleri(metin)})
     return sonuc
 
 
@@ -1080,11 +1117,13 @@ def _sahne_ortamlarini_klibe_esle(sfx_events, klipler, secs_per_clip):
     for anahtar, a, b in bolumler:
         tarifler = list(dict.fromkeys(sahne[j]["sfx"] for j in anahtar))
         yeni.append({**sahne[anahtar[0]], "sfx": ", ".join(tarifler)[:160],
+                     "etiket": list(dict.fromkeys(e for j in anahtar for e in sahne[j].get("etiket") or [])),
                      "mekan": "ic" if any(sahne[j].get("mekan") == "ic" for j in anahtar) else sahne[anahtar[0]].get("mekan"),
                      "pencere": [a * secs_per_clip, (b + 1) * secs_per_clip], "sahne": len(yeni)})
     if len(yeni) < 2:
         tarifler = list(dict.fromkeys(e["sfx"] for e in sahne.values()))
-        tek = {**sahne[min(sahne)], "sfx": ", ".join(tarifler)[:160], "pencere": None}
+        tek = {**sahne[min(sahne)], "sfx": ", ".join(tarifler)[:160], "pencere": None,
+               "etiket": list(dict.fromkeys(e for o in sahne.values() for e in o.get("etiket") or []))}
         tek.pop("sahne", None)
         return diger + [tek]
     return diger + yeni
