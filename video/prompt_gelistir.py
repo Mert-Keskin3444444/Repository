@@ -919,10 +919,25 @@ _ATILABILIR = ("son", "sfx", "doku", "lens")
 KURAL_MAX_KELIME = 150  # Wan umT5 512 token; 150 kelime ≈ 200 token
 
 
+# Pozlama kayması (Faz F P1, KK ölçümü): parlaklık tek çekim içinde monoton yükseliyor (sahne 1 ortalama
+# 83.9 -> 142.5, kırık beyaz %0.4 -> %7.0; sahne 2 106.0 -> 144.4), klip sınırında sıfırlanıyor — sahneye
+# özgü değil sistematik. WAN_NEGATIVE'in başındaki "Bright tones, overexposed" bunu engellemeliydi ama
+# Turbo'da negatif hiç uygulanmıyor, bu yüzden olumlu karşılık şart.
+POZLAMA_KARARLI = "steady exposure throughout"   # kısa tutuldu: bütçe sıfır toplamlı (Y2 review)
+# Işığın bilerek değiştiği sahnede (şimşek, havai fişek, yanıp sönen ışık) kararlılık ifadesi çelişir.
+_DEGISEN_ISIK = re.compile(
+    r"(?<!\w)(?:[şs]im[şs]ek|y[ıi]ld[ıi]r[ıi]m|havai\s?fi[şs]ek|yan[ıi]p\s?s[öo]n|strobo|lightning|firework|"
+    r"strobe|flicker|flash(?:ing)?|blinking|pulsing)", re.I)
+
+
 def _ek_ipucu(anatomi, fikir="", karanlik=False):
-    """Anatomi + doğal hareket + köşe ipucu tek cümle (kelime/cümle bütçesi)."""
-    kose = None if (karanlik or _KARANLIK_STIL.search(fikir or "")) else KOSE_POZITIF
-    return ", ".join(x for x in (anatomi.get("pozitif"), kose) if x) or None
+    """Anatomi + doğal hareket + köşe + pozlama ipuçları tek cümlede (kelime/cümle bütçesi)."""
+    parcalar = [anatomi.get("pozitif")]
+    if not (karanlik or _KARANLIK_STIL.search(fikir or "")):
+        parcalar.append(KOSE_POZITIF)
+    if not _DEGISEN_ISIK.search(fikir or ""):
+        parcalar.append(POZLAMA_KARARLI)
+    return ", ".join(x for x in parcalar if x) or None
 
 
 def _oncelikli_derle(parcalar, kur, max_k):
@@ -1032,8 +1047,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             _ek_ipucu(anatomi, tr),
             kiyafet.get("pozitif"),
             ls["isik"],
-            ls["lens"],
-            ls["doku"],
+            ("lens", ls["lens"]),
+            ("doku", ls["doku"]),
         ]
         negatif = ls["negatif"]
     else:
