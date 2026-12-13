@@ -113,3 +113,22 @@ def test_ortam_tarifine_konusma_metni_girmez(sm):
         == "sahilde koşan adam"
     r = _req(sm, speech="Bugün hava çok güzel")
     assert "güzel" not in r.sfx_events[-1]["sfx"]
+
+
+def test_turkce_ses_tarifi_ingilizceye_cevrilir(sm, monkeypatch):
+    """MMAudio/CLAP İngilizce: Türkçe tarif CLAP'ta 0.0998 aldı (Faz C). Kanonik/İngilizce tarif dokunulmaz."""
+    if not sm._GELISTIR_OK:
+        pytest.skip("prompt_gelistir yok")
+    cagri = []
+    monkeypatch.setattr(sm, "_cevir", lambda m: (cagri.append(m) or "a man walking in the city center", "sahte"))
+    olaylar = [{"sfx": "şehir merkezinde yürüyen bir adam", "mod": "ortam", "mekan": "dis"},
+               {"sfx": "forest_ambience", "mod": "ortam"}, {"sfx": "thunder", "mod": "an"},
+               {"sfx": "rain on a tin roof", "mod": "ortam"}]
+    s = sm._ses_tarifleri_ingilizce(olaylar)
+    assert [o["sfx"] for o in s] == ["a man walking in the city center", "forest_ambience", "thunder",
+                                     "rain on a tin roof"]
+    assert s[0]["mekan"] == "dis" and cagri == ["şehir merkezinde yürüyen bir adam"]
+    assert olaylar[0]["sfx"] == "şehir merkezinde yürüyen bir adam"      # girdi değişmez
+
+    monkeypatch.setattr(sm, "_cevir", lambda m: (_ for _ in ()).throw(RuntimeError("model yok")))
+    assert sm._ses_tarifleri_ingilizce(olaylar[:1])[0]["sfx"] == "şehir merkezinde yürüyen bir adam"
