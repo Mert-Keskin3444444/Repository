@@ -69,7 +69,9 @@ def test_formul_ve_uzunluk():
                   "masada dumanı tüten kahve", "çatıda dans eden genç kız"]:
         s = g.gelistir(fikir)
         n = g.kelime_sayisi(s["prompt"])
-        assert 60 <= n <= 130, f"{fikir}: {n} kelime"
+        # 140: insan sahnesine Faz F anatomi ipucu (10 kelime) eklendi; Wan T5 sınırı 512 token (~140 kelime
+        # ≈ 190 token), v40 derleyicisi ayrıca 120 kelime bütçesi uygular
+        assert 60 <= n <= 140, f"{fikir}: {n} kelime"
         p = s["prompt"].lower()
         assert "camera" in p and "lens" in p and "light" in p, fikir
 
@@ -595,3 +597,26 @@ def test_lipsync_disi_konusma_sahnesi_hiz_ipucu_almaz():
     for fikir in ("yakın plan konuşan kadın", "sahilde arkadaşıyla konuşan adam"):
         for r in (g.gelistir(fikir), g.v40_derle(fikir)):
             assert "real-time 1x" not in r["prompt"].lower(), (fikir, r["prompt"])
+
+
+
+# --- Faz F Görev 2: anatomi ipucu ------------------------------------------------------------
+def test_insan_sahnesinde_anatomi_ipucu_ve_negatifi():
+    for fikir in ("çatıda dans eden genç kız", "sahilde koşan adam"):
+        r = g.gelistir(fikir)
+        assert "Strictly two arms and two legs, anatomically correct human body." in r["prompt"], fikir
+        for r in (r, g.v40_derle(fikir)):   # v40 medium shot'ta bacaksız sürüm (yakın çekim kuralı)
+            assert "anatomically correct human body" in r["prompt"].lower(), fikir
+            assert "three arms" in r["negatif_ek"] and "fused limbs" in r["negatif_ek"], fikir
+
+
+def test_yakin_plan_ve_lipsyncte_bacaksiz_anatomi_ipucu():
+    for fikir in ("kameraya konuşan kadın", "yakın plan portre gülümseyen adam"):
+        p = g.gelistir(fikir)["prompt"]
+        assert "anatomically correct human body" in p.lower() and "two legs" not in p.lower(), (fikir, p)
+
+
+def test_insansiz_sahnede_anatomi_yok():
+    for fikir in ("sisli kayalık sahil dalgaları", "karda koşan kırmızı tilki"):
+        r = g.gelistir(fikir)
+        assert "anatomically" not in r["prompt"].lower() and "three arms" not in r["negatif_ek"], fikir

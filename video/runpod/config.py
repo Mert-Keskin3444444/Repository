@@ -97,7 +97,10 @@ WAN_NEGATIVE = (
     "melting textures, "
     # Arka plan titreşimi (Faz E PR-C): pencere/jaluzi ışığı kareden kareye kıpırdıyor, sahnede olmayan
     # asılı kumaş beliriyordu. Yalnız CFG > 1'de (Sinema modu) etkili.
-    "background window shimmer, flickering blinds, random hanging cloth"
+    "background window shimmer, flickering blinds, random hanging cloth, "
+    # Köşe artefaktı (Faz F Görev 2): kenardan sızan siyah gölge, koyu köşeler, havada süzülen kumaş.
+    "dark corner artifacts, black shadow creeping from edge, heavy vignetting, phantom dark shapes, "
+    "random floating cloth"
 )
 
 # Fizik negatifleri istenen sahneyle çelişmesin: "balon havada süzülüyor" isteğinde "floating objects",
@@ -114,6 +117,9 @@ _FIZIK_CELISKI = {
         r"(?<!\w)(?:bat(?:[ıi]yor|an\b|arak|t[ıi])|batakl|sink|sank|sunk|quicksand|swamp)", re.I),
     # Perde/çamaşır/bayrak istenen sahnede asılı kumaş negatifi istenen öğeyi bastırır
     "random hanging cloth": re.compile(
+        r"(?<!\w)(?:perde|[çc]ama[şs][ıi]r|bayrak|k[uü]ma[şs]|[çc]ar[şs]af|kilim|havlu|"
+        r"curtain|drape|laundry|flag|banner|cloth(?!ing|e)|fabric|bedsheet|tapestr|towel)", re.I),
+    "random floating cloth": re.compile(
         r"(?<!\w)(?:perde|[çc]ama[şs][ıi]r|bayrak|k[uü]ma[şs]|[çc]ar[şs]af|kilim|havlu|"
         r"curtain|drape|laundry|flag|banner|cloth(?!ing|e)|fabric|bedsheet|tapestr|towel)", re.I),
 }

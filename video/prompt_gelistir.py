@@ -875,6 +875,25 @@ KIYAFET_YAKIN = {
 _YAKIN_CEKIM = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot|medium", re.IGNORECASE)
 
 
+# Anatomi (Faz F Görev 2): insan sahnelerinde üç kol / fazla el görülüyordu. Pozitif ipucu her modda
+# (Turbo CFG 1'de negatif yok sayılır), negatif Sinema'da. Yakın plan/lipsync'te bacak görünmez: "two legs"
+# ipucu kadrajı genişletmesin diye kısa sürüm.
+ANATOMI = {
+    "pozitif": "strictly two arms and two legs, anatomically correct human body",
+    "negatif": "extra arms, three arms, extra limbs, duplicate limbs, extra hands, mutated anatomy, fused limbs",
+}
+ANATOMI_YAKIN = {
+    "pozitif": "anatomically correct human body",
+    "negatif": ANATOMI["negatif"],
+}
+
+
+def _anatomi(insanli, cekim="", lipsync=False):
+    if not insanli:
+        return {}
+    return ANATOMI_YAKIN if (lipsync or _YAKIN_CEKIM.search(cekim or "")) else ANATOMI
+
+
 def _kiyafet(g, insanli, cekim="", lipsync=False):
     """İnsanlı sahnede kıyafet tutarlılığı ipucu; yakın plan/lipsync'te ayakkabısız sürüm."""
     if not insanli:
@@ -939,6 +958,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     kadraj = g.get("kadraj_guvenligi", {}) if (tur_adi == "insan" or lipsync_mod) else {}
     kiyafet = _kiyafet(g, tur_adi == "insan" or lipsync_mod,
                        g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod)
+    anatomi = _anatomi(tur_adi == "insan" or lipsync_mod,
+                       g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod)
     arac_olcek = _arac_olcek(tur_adi, g)
     if lipsync_mod:
         ls = g["lipsync"]
@@ -946,6 +967,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             f"{ls['cekim']}, {ozne}",
             ls["kamera"],
             kadraj.get("pozitif"),
+            anatomi.get("pozitif"),
             kiyafet.get("pozitif"),
             ls["isik"],
             ls["lens"],
@@ -966,6 +988,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             *nesne_ek,
             t["kamera"],
             kadraj.get("pozitif"),
+            anatomi.get("pozitif"),
             kiyafet.get("pozitif"),
             arac_olcek.get("pozitif"),
             *hava,
@@ -984,7 +1007,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     uyarilar = _risk_uyanisi(tr)
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
             "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar,
-            "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), kiyafet.get("negatif", ""),
+            "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), anatomi.get("negatif", ""),
+                                                 kiyafet.get("negatif", ""),
                                                  arac_olcek.get("negatif", ""),
                                                  *yasaklari_cevir(yasak, cihaz)] if x),
             "yasak": yasak}
@@ -1110,6 +1134,10 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
                            metin.split(",")[0], bool(sonuc.get("lipsync")))
             if kiy.get("pozitif") and "consistent clothing" not in metin.lower():  # LLM de kıyafeti sabit tutsun
                 metin = f"{metin.rstrip(' .')}. {kiy['pozitif'][:1].upper()}{kiy['pozitif'][1:]}."
+            ana = _anatomi(sonuc.get("tur") == "insan" or sonuc.get("lipsync"), metin.split(",")[0],
+                           bool(sonuc.get("lipsync")))
+            if ana.get("pozitif") and "anatomically correct" not in metin.lower():  # LLM de üç kol üretmesin
+                metin = f"{metin.rstrip(' .')}. {ana['pozitif'][:1].upper()}{ana['pozitif'][1:]}."
             sonuc.update(prompt=metin, yontem=f"LLM ({LLM_MODELI})")
         else:
             print(f"[i] LLM çıktısı uygun değil ({n} kelime); kural tabanlı sonuç kullanılıyor.")
@@ -1219,6 +1247,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
 
     kadraj = g.get("kadraj_guvenligi", {}) if tur_adi == "insan" else {}
     kiyafet = _kiyafet(g, tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")))
+    anatomi = _anatomi(tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")))
     arac_olcek = _arac_olcek(tur_adi, g)
 
     parcalar = [
@@ -1229,6 +1258,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         *nesne_k5,
         kamera_k3 or None,
         kadraj.get("pozitif") or None,
+        anatomi.get("pozitif") or None,
         kiyafet.get("pozitif") or None,
         arac_olcek.get("pozitif") or None,
         *hava_k4,

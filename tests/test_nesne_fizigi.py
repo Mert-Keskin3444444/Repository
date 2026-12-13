@@ -163,3 +163,22 @@ def test_istenen_kumasta_asili_kumas_negatifi_cikar(prompt):
                                     "ofiste çalışan adam"])
 def test_kumas_celiskisi_yanlis_tetiklenmez(prompt):
     assert config.varsayilan_negatif(prompt) == config.WAN_NEGATIVE
+
+
+
+# --- Faz F Görev 2: köşe artefaktı negatifi ---------------------------------------------------
+KOSE_NEG = ("dark corner artifacts", "black shadow creeping from edge", "heavy vignetting", "phantom dark shapes",
+            "random floating cloth")
+
+
+def test_kose_artefakt_terimleri_iki_kopyada():
+    neg = _negatif(KOK / "video" / "runpod" / "config.py")
+    assert neg == _negatif(KOK / "video" / "generate.py")
+    for t in KOSE_NEG:
+        assert t in neg, t
+
+
+def test_istenen_kumasta_suzulen_kumas_negatifi_de_cikar():
+    neg = config.varsayilan_negatif("rüzgarda dalgalanan beyaz perde")
+    assert "random floating cloth" not in neg and "random hanging cloth" not in neg
+    assert "dark corner artifacts" in neg and ", ," not in neg and not neg.rstrip().endswith(",")
