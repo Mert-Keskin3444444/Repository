@@ -760,7 +760,10 @@ def mmaudio_tarifi(olaylar):
         t = _AN_TARIF.get(o["sfx"]) if o.get("mod") == "an" else _TARIF.get(o["sfx"])
         if t is None and o.get("mod") != "an" and o["sfx"] in _ADIM:
             t = etiket_tarifi(o["sfx"], baglam)
-        t = t or saf_ortam_metni(o["sfx"].replace("_", " "))
+        if o.get("adim_ayri") and o["sfx"] in _ADIM:
+            t = None       # adım sesi görüntüdeki temas anlarına kilitli ayrı izden gelir, yatakta olmaz
+        elif t is None:
+            t = saf_ortam_metni(o["sfx"].replace("_", " "))
         if not t:
             continue
         if o.get("hafif") and o.get("mod") != "an":
@@ -769,10 +772,14 @@ def mmaudio_tarifi(olaylar):
             parcalar.append(t)
         # görsel tarifin yanına ne duyulacağını söyleyen açık ses terimleri
         for e in olay_etiketleri(o):
+            if o.get("adim_ayri") and e in _ADIM:
+                continue
             etiketli = True
             et = etiket_tarifi(e, baglam)
             if et not in parcalar:
                 parcalar.append(et)
+    if not parcalar and any(o.get("adim_ayri") for o in olaylar):
+        parcalar.append("quiet subtle ambience, no footsteps")
     # "natural ambience" eki MMAudio'yu açık hava ortamına (kuş, rüzgâr) itiyordu: iç mekânda oda sesi
     son = "quiet indoor room acoustics, realistic" if ic_mekan(olaylar) else "realistic, high quality"
     # yalnız sesi olmayan görsel tarif varsa (batan güneş) açık havada duyulabilir hafif ortam ipucu
@@ -800,9 +807,13 @@ SAHNE_YASAK = {
 }
 
 
+ADIM_NEGATIFI = "footsteps, footstep sounds, walking sounds, shoe steps, stepping"
+
+
 def mmaudio_negatifi(olaylar):
     """Temel negatif + kapalı mekânda dış ortam sesleri + sahne kilidi + prompt yasağı (açıkça istenenler hariç)."""
-    return ", ".join([MMAUDIO_NEGATIF, *yasak_sesler(olaylar)])
+    ek = [ADIM_NEGATIFI] if any(o.get("adim_ayri") for o in olaylar) else []
+    return ", ".join([MMAUDIO_NEGATIF, *ek, *yasak_sesler(olaylar)])
 
 
 # İstenen sesin doğal parçası olan sesler yasaklanmaz: yağmur sudur, dalga sudur (kapalı mekânda
@@ -862,9 +873,13 @@ def ses_qc_listeleri(olaylar):
         if o.get("oto"):
             # Görsel cümle CLAP'ta hiçbir sesle eşleşmez; yalnız ondan türetilen ses etiketleri aranır.
             for e in olay_etiketleri(o):
+                if o.get("adim_ayri") and e in _ADIM:
+                    continue
                 ad = etiket_clap_adi(e)
                 if ad not in gerekli:
                     gerekli.append(ad)
+            continue
+        if o.get("adim_ayri") and o["sfx"] in _ADIM:
             continue
         ad = _CLAP_AD.get(o["sfx"], o["sfx"].replace("_", " "))
         if ad not in gerekli:
@@ -1262,6 +1277,70 @@ def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
     return sahne_birlestir(parcalar, sinir, int(round(sure * SR)))
 
 
+ADIM_SENKRON = os.environ.get("MERT_ADIM_SENKRON", "1") != "0"
+
+
+def adim_olayi_mi(o):
+    return o.get("mod", "ortam") == "ortam" and (
+        o.get("sfx") in _ADIM or any(e in _ADIM for e in olay_etiketleri(o)))
+
+
+def adim_hazirla(video, olaylar, sure, uretici=None):
+    """Adım/yürüyüş sahnelerinde 'rastgele döngü' yok: görüntüdeki gerçek ayak temas anlarını (kalkış/basma)
+    bulur, adım sesini o anlara kilitler ve MMAudio yatağından çıkarır. İz (n örnek) ya da None döner.
+    Güvenilir temas bulunamazsa/örnek üretilemezse None + GÖRÜNÜR uyarı: olaylara dokunulmaz, adım sesi
+    eskisi gibi MMAudio'dan gelir (senkron garantisi yok, günlükte yazar)."""
+    adimli = [o for o in olaylar if adim_olayi_mi(o)]
+    if not adimli or not ADIM_SENKRON:
+        return None
+    import adim_senkron as AS
+    t0 = time.time()
+    temaslar, guven, fps = AS.adim_temaslari(video, sure)
+    if not temaslar:
+        uyar(f"adım temasları görüntüden çıkarılamadı (güven {guven:.2f}, taban {AS.GUVEN_TABAN:g}, "
+             f"fps {fps}); adım sesi MMAudio'nun çıkarımına bırakıldı, adım-ses senkronu GARANTİ DEĞİL")
+        return None
+    sahne = sahne_olaylari(olaylar)
+    sinir = sahne_sinirlari(sahne, sure) if sahne else None
+    pencereler = []
+    for o in adimli:
+        if any(o is s for s in sahne):
+            pencereler.append(sahne_araligi(sinir, next(j for j, s in enumerate(sahne) if s is o), sure))
+        else:
+            pencereler.append((0.0, sure))
+    baglam = " ".join(o.get("sfx") or "" for o in olaylar)
+    try:
+        ur = uretici
+        if ur is None:
+            motorlar = [m for m in motor_sirasi() if m in METIN_MOTORLARI]
+            if not motorlar:
+                raise RuntimeError("adım örneği için kullanılabilir metin motoru yok")
+            ur = MotorZinciri(motorlar)
+        ornekler = []
+        for j in range(3):
+            x = _uret(ur, etiket_tarifi("footsteps", baglam), 3.0, 4000 + j, None, "footsteps", "nokta")
+            if x is None or len(x) < SR // 10 or rms(x) < SES_TABAN_RMS:
+                continue
+            ornekler.append(AS.tek_adim(x))
+        if not ornekler:
+            raise RuntimeError("adım örneği üretilemedi (sessiz/boş çıktı)")
+    except Exception as exc:
+        uyar(f"adım örneği üretilemedi ({type(exc).__name__}: {str(exc)[:150]}); adım sesi MMAudio'nun "
+             f"çıkarımına bırakıldı, adım-ses senkronu GARANTİ DEĞİL")
+        return None
+    iz, yazilan = AS.adim_izi(int(round(sure * SR)), temaslar, ornekler, pencereler)
+    if len(yazilan) < AS.EN_AZ_ADIM:
+        uyar(f"adım penceresinde yalnız {len(yazilan)} temas var; adım sesi MMAudio'ya bırakıldı")
+        return None
+    for o in adimli:
+        o["adim_ayri"] = True
+    basmalar = ", ".join("%.3f" % t["basma"] for t in yazilan)
+    kalkislar = ", ".join("%.3f" % t["kalkis"] for t in yazilan)
+    print(f"[sfx] ADIM_SENKRON: {len(yazilan)} temas, güven {guven:.2f}, {fps:g} fps, "
+          f"{time.time() - t0:.1f} s | basma sn: {basmalar} | kalkış sn: {kalkislar}")
+    return iz
+
+
 def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kaynak=None):
     """video: sesin karıştırılacağı (teslim edilen) dosya. kaynak: MMAudio'ya koşullandırma olarak
     verilecek video; verilmezse video'nun kendisi. Büyütülmüş 4K çıktıyı koşullandırmaya vermek
@@ -1293,6 +1372,9 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
     # denetle: None -> üretimde (enjekte motor yoksa) CLAP denetimi; False -> kapalı; çağrılabilir -> (x, olaylar)
     if denetle is None:
         denetle = ses_denetleyici() if (mmaudio is mmaudio_uret) else False
+    adim_izi = adim_hazirla(video, olaylar, sure, uretici)
+    if adim_izi is not None:
+        efekt += adim_izi
     v2a = None
     if mmaudio:
         import tempfile
@@ -1331,6 +1413,8 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
     sinir = sahne_sinirlari(sahne, sure) if sahne else None
     sahne_parcalari = {}
     for k, o in enumerate(olaylar_audioldm):
+        if o.get("adim_ayri") and o["sfx"] in _ADIM:
+            continue       # adım sesi temas anlarına kilitli ayrı izden geliyor, döngüyle üretilmez
         sfx, mod, hafif = o["sfx"], o.get("mod", "ortam"), bool(o.get("hafif"))
         metin = tarif(sfx, mod, hafif)
         if mod == "an":
