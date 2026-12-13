@@ -820,10 +820,15 @@ def _duran_sahne(tr_kucuk):
     return bool(ozne and herhangi(tr_kucuk, k["duran"]) and not herhangi(tr_kucuk, k["hareket"]))
 
 
+# Lipsync moduna girmeyen konuşma sahnesi de ("yakın plan konuşan kadın") hız ipucu almaz (H2 review)
+_KONUSAN = re.compile(r"(?<!\w)(?:konuş\w*|anlat(?:an|ıyor|ır)\w*|sunum\w*|röportaj\w*|talking|speaking|speaks)",
+                      re.IGNORECASE)
+
+
 def hiz_ipucu(tr_kucuk, tur_adi, hareket_metni="", lipsync=False, yavas=False):
     """Sahneye uygun 1x hız ipucu ya da None: ağır çekim istenmiş, lipsync portre ya da duran araç/nesne
     sahnesinde yok; manzara ve kıpırtısız duran/oturan özneyde yalnız "Real-time 1x speed"."""
-    if yavas or lipsync or _duran_sahne(tr_kucuk):
+    if yavas or lipsync or _duran_sahne(tr_kucuk) or _KONUSAN.search(tr_kucuk):
         return None
     if tur_adi == "manzara" or re.search(r"\bstill\b|motionless", hareket_metni or "", re.I):
         return HIZ_IPUCU_SAKIN

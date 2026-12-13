@@ -60,10 +60,10 @@ def test_saat_bitisik_ek(tts, metin, beklenen):
     ("4K videoyu 1080p yerine 4K60 ürettik.", "dört Ka videoyu bin seksen pe yerine dört Ka altmış ürettik."),
     ("8K, 4K'da çalışır", "sekiz Ka, dört Ka'da çalışır"),
     ("ABD'ye gitti, NATO toplandı.", "A be de'ye gitti, NATO toplandı."),
-    ("TRT ve THY, 3D film, 5G ağı", "Te re te ve Te ha ye, üç De film, beş Ge ağı"),
+    ("TRT ve THY, 3D film, 5G ağı", "Te re te ve Te he ye, üç De film, beş Ge ağı"),
     ("Faz D'de PR açıldı", "Faz De'de Pe re açıldı"),
     ("ODTÜ ve İTÜ öğrencileri USB taktı", "O de te ü ve İ te ü öğrencileri U se be taktı"),
-    ("Bu ÇOK güzel ama CHP ve AKP toplandı", "Bu ÇOK güzel ama Ce ha pe ve A ka pe toplandı"),
+    ("Bu ÇOK güzel ama CHP ve AKP toplandı", "Bu ÇOK güzel ama Ce he pe ve A ka pe toplandı"),
 ])
 def test_kisaltma_harf_adiyla_okunur(tts, girdi, beklenen):
     assert tts.metni_hazirla(girdi) == beklenen
