@@ -1429,7 +1429,7 @@ def _vision_qc_metni(prompt) -> str:
     return str(prompt or "")
 
 
-def _vision_qc_worker(path: str, prompt=None) -> dict:
+def _vision_qc_worker(path: str, prompt=None, ses_bekleniyor=None) -> dict:
     """qc_kapisi.run_vision_qc sarmalayıcısı. ASLA istisna fırlatmaz: QC hatası üretimi durdurmamalı
     (sonuç {"pass": True, "reroll": False, "skipped": True, ...} olur)."""
     if not _ortam_acik("MERT_VISION_QC"):
@@ -1437,7 +1437,8 @@ def _vision_qc_worker(path: str, prompt=None) -> dict:
     try:
         import qc_kapisi
         sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
-                                        scorer=_vision_skorlayici(), poz=_vision_poz())
+                                        scorer=_vision_skorlayici(), poz=_vision_poz(),
+                                        ses_bekleniyor=ses_bekleniyor)
     except Exception as exc:   # Mert kararı (V3.1): QC hatası sessizce geçmez -> RED + reroll
         print(f"[vision-qc] beklenmedik hata: {exc}")
         return {"pass": False, "reroll": True, "reason": f"hata: {exc}"[:200],

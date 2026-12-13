@@ -52,3 +52,16 @@ def test_skorlayici_hatasi_denetlenmedi(monkeypatch):
     r = q.check_audio_content("x.mp4", THR, patlar, gerekli=["thunder"])
     assert r["pass"] is True and r["denetlendi"] is False and "cuda oom" in r["reason"]
     assert q.ses_denetimi_uyarisi(r) is not None
+
+
+def test_liste_yok_ses_istenmediyse_uyarmaz():
+    assert q.ses_denetimi_uyarisi(q._ses_atlandi("liste_yok"), ses_bekleniyor=False) is None
+    assert q.ses_denetimi_uyarisi(q._ses_atlandi("liste_yok"), ses_bekleniyor=True) is not None
+
+
+def test_sunucu_vision_uyarisini_ise_yazar_ve_ses_bekleniyor_gecirir():
+    kok = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "video", "runpod")
+    srv = open(os.path.join(kok, "server_main.py"), encoding="utf-8").read()
+    wrk = open(os.path.join(kok, "workers.py"), encoding="utf-8").read()
+    assert 'vision.get("uyarilar")' in srv and "_ses_bekleniyor(req))" in srv
+    assert "ses_bekleniyor=ses_bekleniyor" in wrk

@@ -869,7 +869,7 @@ def ses_denetimi_uyarisi(sonuc, ses_bekleniyor: bool = True):
     if not sonuc or sonuc.get("denetlendi", not sonuc.get("skipped")):
         return None
     neden = str(sonuc.get("reason") or "bilinmiyor")
-    if neden == "ses_yok" and not ses_bekleniyor:
+    if neden in ("ses_yok", "liste_yok") and not ses_bekleniyor:
         return None
     return f"QC: ses içeriği DENETLENMEDİ ({SES_DENETIM_KODU}: {neden}); 'geçti' sayılmaz"
 
@@ -1137,6 +1137,7 @@ def run_vision_qc(
     ses_gerekli: Optional[list] = None,
     ses_yasak: Optional[list] = None,
     poz=None,
+    ses_bekleniyor: Optional[bool] = None,
 ) -> dict:
     """Gorsel QC (2. katman). SeedVR2/upscale gibi pahali adimlardan ONCE cagrilir.
 
@@ -1166,7 +1167,8 @@ def run_vision_qc(
     }
     errors = [r["error"] for r in checks.values() if not r.get("pass", True) and r.get("error")]
     ses = checks["audio_content"]
-    uyarilar = [u for u in [ses_denetimi_uyarisi(ses, ses_bekleniyor=bool(ses_gerekli))] if u]
+    uyarilar = [u for u in [ses_denetimi_uyarisi(
+        ses, ses_bekleniyor=bool(ses_gerekli) if ses_bekleniyor is None else bool(ses_bekleniyor))] if u]
     return {"pass": not errors, "reroll": bool(errors), "errors": errors, "checks": checks,
             "ses_icerigi_denetlendi": bool(ses.get("denetlendi")), "uyarilar": uyarilar,
             "elapsed_secs": round(time.time() - t0, 2)}
