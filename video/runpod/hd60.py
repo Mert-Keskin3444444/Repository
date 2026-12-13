@@ -81,7 +81,9 @@ KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "
 # 1080p/60 değişmedi: orada RIFE büyütülmüş 1080p karede (tam ölçek akış) daha ayrıntılı ara kare üretir.
 kaynak = a.video
 _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
-if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
+# Seçenek A: 4K için başlangıç RIFE kaldırıldı — workers.py 16fps klip gönderir, ESRGAN önce 81
+# kareyi 720p→4K büyütür, ardından RIFE 4K'da çalışır (aşağıda DOGRUDAN=False dalı).
+if src_fps and a.fps < src_fps - 0.5:
     kaynak = os.path.join(tmp, "fps.mp4")
     subprocess.run([sys.executable, _RIFE, "--video", a.video, "--out", kaynak, "--fps", str(a.fps),
                     "--model", a.rife_model, "--crf", "0", "--preset", "ultrafast"], check=True)

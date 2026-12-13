@@ -333,7 +333,7 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str,
         req_dur = duration_secs if duration_secs > 0 else None
         qc = await workers._in_thread(_run_qc, path, req_dur, resolution,
                                       audio_bekleniyor=audio_bekleniyor,
-                                      target_fps=workers.uretim_fps(resolution))
+                                      target_fps=workers.qc_fps(resolution))
         summary = {
             "pass":         qc["pass"],
             "karar":        qc.get("karar"),
