@@ -37,11 +37,16 @@ runpy.run_path(%r, run_name="__main__")
 """ % str(RUNPOD / "hd60.py")
 
 
+def _oran(fps):
+    from fractions import Fraction
+    return float(Fraction(str(fps)))
+
+
 def _kaynak(yol, w=320, h=180, fps=24, n=12, ses=True):
     girdi = ["-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate={fps}"]
     if ses:
         girdi += ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *girdi, "-frames:v", str(n), "-t", f"{n / fps}",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *girdi, "-frames:v", str(n), "-t", f"{n / _oran(fps)}",
                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-pix_fmt", "yuv420p",
                     *(["-c:a", "aac", "-shortest"] if ses else []), str(yol)], check=True)
 
@@ -182,3 +187,18 @@ def test_4k_16fps_kaynak_tek_gecis_24fps(tmp_path):
     assert int(v["nb_read_frames"]) == 12                # 8 kare 16 fps = 0.5 sn -> 24 fps'te 12 kare
     assert any(s["codec_type"] == "audio" for s in p["streams"])
     assert abs(float(p["format"]["duration"]) - 0.5) < 0.06
+
+
+@pytest.mark.parametrize("hedef", ["1080p", "4k"])
+def test_hedefe_cok_yakin_kaynak_tam_60fps_cikar(tmp_path, hedef):
+    """Faz D pod testi (13 Ara): birleştirilmiş 60 fps klipler cv2'de 59.998 okundu, çıktı
+    r_frame_rate=983068/16385 oldu. Kural 60 fps kesin: hedefe 0.01'den yakın kaynak hedefe sabitlenir."""
+    giris, cikis = tmp_path / "k.mp4", tmp_path / "k_60.mp4"
+    _kaynak(giris, w=192, h=108, fps="983068/16385", n=12)
+    _calistir(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", hedef, "--fps", "60")
+    p = _probe(cikis)
+    v = next(s for s in p["streams"] if s["codec_type"] == "video")
+    n_kaynak = int(next(s for s in _probe(giris)["streams"] if s["codec_type"] == "video")["nb_read_frames"])
+    assert v["r_frame_rate"] == "60/1"
+    assert int(v["nb_read_frames"]) == n_kaynak                 # kare atılmadı/çoğaltılmadı
+    assert abs(float(p["format"]["duration"]) - n_kaynak / 60) < 0.03
