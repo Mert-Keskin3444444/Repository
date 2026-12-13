@@ -1,7 +1,7 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 03:19
-**Genel Durum:** 🟢 Aktif — Yoğun geliştirme modu (Faz C devam)
+**Son Güncelleme:** 13 Aralık 2026, 03:08
+**Genel Durum:** 🟢 Aktif — Yoğun geliştirme modu (Faz E devam)
 
 ---
 
@@ -31,7 +31,7 @@
 
 | PR | Başlık | Durum |
 |----|--------|-------|
-
+| #265 | perf(4k): ESRGAN Seçenek A — RIFE büyütmeden önce | ⚠️ BEKLEMEDE — H3 bug düzeltiyor |
 
 ---
 
@@ -39,11 +39,11 @@
 
 | PR | Başlık | Durum | Zaman |
 |----|--------|-------|-------|
-| #253 | feat: kıyafet/ayakkabı tutarlılığı insanlı sahnelerde | ✅ MERGED | ~03:19 |
-| #252 | feat: MMAudio 720p proxy + negative_prompt | ✅ MERGED | ~03:13 |
-| #251 | perf: NVENC + hiz_kurulum.sh (Faz D) | ✅ MERGED | ~03:13 |
-| #250 | perf(hizlandir): Sage dikkat çekirdeği A40'ta ölçümle seçilir | ✅ MERGED | ~03:00 |
-| #249 | feat: RIFE sahne kesmesi koruması | ✅ MERGED | ~02:55 |
+| #267 | fix(kalite): H 'he' okunuşu + konuşma sahnesinde hız ipucu yok | ✅ MERGED | ~03:08 |
+| #266 | feat(ses): sahne SFX crossfade | ✅ MERGED | ~03:08 |
+| #264 | fix: ağır çekim yok, gerçek zamanlı 1x hız | ✅ MERGED | ~02:57 |
+| #263 | fix: arka plan titreşimi negatifi + TTS kısaltma okunuşu | ✅ MERGED | ~02:57 |
+| #262 | fix: 4K60 çıktısı tam 60/1 fps | ✅ MERGED | ~02:36 |
 
 ---
 
