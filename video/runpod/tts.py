@@ -90,9 +90,52 @@ def sira_yaz(n: int) -> str:
     return " ".join(kelimeler)
 
 
+# Kısaltma okunuşu (Faz E PR-C): TTS "Faz D"yi "Faz d", "4K"yı "dört k" diye yutuyordu. Tek başına büyük harf
+# kısaltmalar (en çok 3 harf ya da hiç ünlüsü yok) harf adlarıyla okunur: D -> De, ABD -> A be de, 4K -> dört Ka.
+# Ünlüsü olan 4+ harfli kısaltmalar (NATO, NASA) kelime gibi okunur, dokunulmaz. Tamamı büyük harf yazılmış
+# metinde (DİKKAT BU ÇOK ÖNEMLİ) kelimeler kısaltma sayılmaz; yalnız rakam bitişik olanlar (4K, 3D) çözülür.
+_HARF_ADI = {"A": "a", "B": "be", "C": "ce", "Ç": "çe", "D": "de", "E": "e", "F": "fe", "G": "ge",
+             "Ğ": "yumuşak ge", "H": "ha", "I": "ı", "İ": "i", "J": "je", "K": "ka", "L": "le", "M": "me",
+             "N": "ne", "O": "o", "Ö": "ö", "P": "pe", "Q": "kü", "R": "re", "S": "se", "Ş": "şe", "T": "te",
+             "U": "u", "Ü": "ü", "V": "ve", "W": "çift ve", "X": "iks", "Y": "ye", "Z": "ze"}
+_BUYUK_HARF = "A-ZÇĞİÖŞÜ"
+_KISALTMA = re.compile(rf"(?<![\w'])([{_BUYUK_HARF}]+)(?![a-zçğıöşü\d])")
+_RAKAM_HARF = re.compile(rf"(\d)([{_BUYUK_HARF}]{{1,3}})(?![{_BUYUK_HARF}a-zçğıöşü])(\d?)")
+_OZEL_OKUNUS = {"TL": "lira"}  # para birimi harf harf okunmaz
+_ROMA = re.compile(r"^[IVX]{2,}$")  # II, IV; tek harf (Faz C, X) harf adıyla okunur
+_COZUNURLUK = re.compile(r"\b(360|480|540|720|1080|1440|2160)p\b")
+
+
+def _harfle(k: str) -> str:
+    okunus = " ".join(_HARF_ADI[h] for h in k)
+    return okunus[:1].upper() + okunus[1:]
+
+
+def kisaltmalari_oku(t: str) -> str:
+    """Büyük harf kısaltmaları Türkçe harf adlarıyla yazar (TTS doğru okusun)."""
+    t = _COZUNURLUK.sub(r"\1 pe", t)                                           # 1080p -> 1080 pe
+    t = _RAKAM_HARF.sub(lambda m: f"{m.group(1)} {_harfle(m.group(2))}{' ' if m.group(3) else ''}{m.group(3)}",
+                        t)  # 4K -> 4 Ka, 4K60 -> 4 Ka 60
+    harfler = [c for c in t if c.isalpha()]
+    if harfler and sum(c.isupper() for c in harfler) > len(harfler) / 2:
+        return t  # tamamı büyük harf metin: kelimeler kısaltma değil
+
+    def degis(m):
+        k = m.group(1)
+        if k in _OZEL_OKUNUS:
+            return _OZEL_OKUNUS[k]
+        unlu = any(c in "AEIİOÖUÜ" for c in k)
+        roma = _ROMA.match(k) or (k in "IVX" and t[m.end():m.end() + 1] == ".")  # II. / V. Karl
+        if roma or (unlu and len(k) > 3) or len(k) > 5:
+            return k
+        return _harfle(k)
+    return _KISALTMA.sub(degis, t)
+
+
 def metni_hazirla(t: str) -> str:
     """Rakamları Türkçe okunuşa çevirir; sayıya bitişik ek korunur: 2026'da -> iki bin yirmi altıda."""
     t = t.replace("\u2019", "'")
+    t = kisaltmalari_oku(t)
     t = re.sub(r"%\s?(\d+(?:[.,]\d+)?)", r"yüzde \1", t)            # %20 -> yüzde 20
     t = re.sub(r"(\d+(?:[.,]\d+)?)\s?%", r"yüzde \1", t)            # 20% -> yüzde 20
     t = re.sub(r"\b(\d{1,3}(?:\.\d{3})+)\b", lambda m: m.group(1).replace(".", ""), t)  # 1.250 -> 1250
