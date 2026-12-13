@@ -789,13 +789,13 @@ KIYAFET_TUTARLILIGI = {
     "pozitif": "consistent clothing and matching shoe colors throughout",
     "negatif": "mismatched shoes, changing clothing colors",
 }
-# Yakın plan / lipsync (baş-omuz kadrajı): ayakkabı istemek modeli kadrajı genişletmeye iter, LatentSync'in
+# Yakın/orta plan / lipsync (baş-omuz, bel ya da diz üstü kadraj; ayak görünmez): ayakkabı istemek modeli kadrajı genişletmeye iter, LatentSync'in
 # yüz boyutu küçülür. Bu çekimlerde yalnız kıyafet rengi istenir.
 KIYAFET_YAKIN = {
     "pozitif": "consistent clothing colors throughout",
     "negatif": "changing clothing colors",
 }
-_YAKIN_CEKIM = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot", re.IGNORECASE)
+_YAKIN_CEKIM = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot|medium", re.IGNORECASE)
 
 
 def _kiyafet(g, insanli, cekim="", lipsync=False):
