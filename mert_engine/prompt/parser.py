@@ -578,7 +578,57 @@ def sahneleri_ayir(metin: str) -> List[Tuple[float, float, str]]:
             sahneler[-1][2] += " " + satir.strip()
     if not sahneler:
         sahneler = [[float(i), float(i + 1), _ayracli_gorsel(p)] for i, p in enumerate(ayracli_sahneler(metin))]
-    return [(b, e, _olumlu_cumleler(t) or t) for b, e, t in sahneler]
+    sonuc = [(b, e, _olumlu_cumleler(t) or t) for b, e, t in sahneler]
+    return kiyafet_devamliligini_tasi(sonuc)
+
+
+# Kıyafet/aksesuar devamlılığı (Faz H Madde 3): çok sahneli ('|') tek-karakter videolarda bir sahnede
+# açıkça geçen giysi/ayakkabı/aksesuar tarifi, kendi tarifi olmayan sonraki sahnelerde model tarafından
+# unutuluyor ve rastgele değişiyor (Mert'in bulgusu: 1. sahne siyah spor ayakkabı + kargo pantolon,
+# 2. sahne aniden kahverengi deri bot + kot). Kıyafet UYDURMAZ: yalnız ÖNCEDEN GEÇEN tarifi, kendi
+# tarifi olmayan sonraki sahnelere aynen taşır. Çok kişili sahnede kilitlenmez (yanlış kişiye
+# yapıştırma riski) — _COK_KISI eşleşirse dokunulmaz.
+_COK_KISI = re.compile(
+    r'(?<!\w)(?:iki(?:si)?\s+(?:kişi|kadın|erkek|adam|çocuk)|birkaç\s+kişi|birden\s+fazla\s+kişi|'
+    r'grup\w*|kalabalık\w*|insanlar\w*|ikili\w*|çift(?:ler)?\w*|'
+    r'\btwo\s+people\b|\bgroup\b|\bcrowd\b|\bthey\b|\bthem\b|\bcouple\b)',
+    re.IGNORECASE)
+_GIYIM_RENK = (r'siyah|beyaz|k[ıi]rm[ıi]z[ıi]|mavi|yeşil|sarı|kahverengi|gri|lacivert|pembe|mor|'
+               r'turuncu|bej|bordo|altın\w*|gümüş\w*|black|white|red|blue|green|yellow|brown|gray|grey|'
+               r'navy|pink|purple|orange|beige|golden|silver')
+_GIYIM_ESYA = (r'ayakkab[ıi]\w*|bot\w*|spor\s*ayakkab[ıi]\w*|sneaker\w*|çizme\w*|terlik\w*|'
+               r'pantolon\w*|kot\w*|şort\w*|kargo\s*pantolon\w*|jean\w*|trouser\w*|'
+               r'ceket\w*|mont\w*|kaban\w*|palto\w*|hırka\w*|jacket\w*|coat\w*|'
+               r'gömlek\w*|tişört\w*|t-?shirt\w*|kazak\w*|sweater\w*|elbise\w*|dress\w*|'
+               r'şapka\w*|hat\w*|cap\w*|gözlük\w*|glasses\w*|sunglasses\w*|çanta\w*|bag\w*|'
+               r'eldiven\w*|glove\w*|atkı\w*|scarf\w*|kemer\w*|belt\w*|shoe\w*|boot\w*')
+_GIYIM_IFADE = re.compile(
+    rf'(?<!\w)(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA})'
+    rf'(?:\s+(?:ve|and)\s+(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA}))*',
+    re.IGNORECASE)
+
+
+def kiyafet_devamliligini_tasi(sahneler: List[Tuple[float, float, str]]) -> List[Tuple[float, float, str]]:
+    """Bir sahnede geçen kıyafet/ayakkabı/aksesuar tarifini, kendi tarifi olmayan sonraki sahnelere taşır.
+
+    Tek karakterli (çok kişi ifadesi geçmeyen) çok sahneli videoda geçerli. Kıyafet uydurmaz, yalnız
+    daha önce geçen tarifi aynen taşır (Faz H Madde 3)."""
+    if len(sahneler) < 2:
+        return sahneler
+    if _COK_KISI.search(" ".join(s[2] for s in sahneler)):
+        return sahneler
+    sonuc = []
+    son_giyim: Optional[str] = None
+    for bas, son, metin in sahneler:
+        bulunan = [m.group(0) for m in _GIYIM_IFADE.finditer(metin)]
+        if bulunan:
+            son_giyim = ", ".join(bulunan)
+            sonuc.append((bas, son, metin))
+        elif son_giyim:
+            sonuc.append((bas, son, f"{metin.rstrip(' .')}, hâlâ {son_giyim} giyiyor"))
+        else:
+            sonuc.append((bas, son, metin))
+    return sonuc
 
 
 # ─── Ses cinsiyeti / ekranda konuşan ─────────────────────────────────────────

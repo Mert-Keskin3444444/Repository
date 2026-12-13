@@ -557,6 +557,42 @@ def test_agir_cekim_olmasin_istek_sayilmaz():
     assert "slow" not in p.lower() and "real-time 1x" in p.lower(), p
 
 
+def test_yavas_yuruyen_agir_cekim_degil():
+    """Faz H M2 (Mert): 'yavaş/sakin yürüyen' ASLA ağır çekim sayılmaz — gerçek zamanlı sakin yürüyüş
+    ipucu alır, model bunu 0.5x slow-motion'a çevirip yerinde sektirmesin."""
+    for fikir in ("yavaş yürüyen yaşlı adam", "sakin yürüyen kadın", "parkta yavaşça yürüyen çocuk"):
+        assert not g.yavas_istendi(fikir), fikir
+        p = g.gelistir(fikir)["prompt"]
+        # "not slow motion" bilerek eklenen olumsuzlama (HIZ_IPUCU_YAVAS_YURUYUS); onun dışında hiçbir
+        # "slow"/"slowly"/"slow motion" kalıntısı kalmamalı.
+        kalinti = re.sub(r"\bnot\s+slow[- ]?motion\b", "", p, flags=re.I)
+        assert not re.search(r"\bslow(ly)?\b|slow[- ]?motion", kalinti, re.I), (fikir, p)
+        assert "not slow motion" in p.lower() and "continuous forward stride" in p.lower(), p
+
+
+def test_yavas_yuruyen_gercek_zamanli_hiz_ipucu():
+    assert g.hiz_ipucu(" yavaş yürüyen adam ", "insan", "walking") == g.HIZ_IPUCU_YAVAS_YURUYUS
+    assert g.hiz_ipucu(" sakin yürüyen kadın ", "insan", "walking") == g.HIZ_IPUCU_YAVAS_YURUYUS
+    # koşuda "yavaş" kalıbı bu kapıya girmez: koşuyu yavaşlatmak ağır çekim demektir (ayrı dal)
+    assert g.hiz_ipucu(" yavaş koşan adam ", "insan", "running", yavas=True) is None
+
+
+def test_yavasca_kosan_hala_agir_cekim():
+    """'yavaşça koşan' bare 'yavaş yürüyen'den farklı: koşu fiziksel olarak yavaşlatılamaz, zaten
+    ağır çekim isteği sayılır (_TR_YAVAS_KOS ile aynı kalıp, Faz H'den önceki davranış korunur)."""
+    assert g.yavas_istendi("yavaşça koşan adam")
+    p = g.gelistir("yavaşça koşan adam")["prompt"]
+    assert "slow-motion running gait" in p and "real-time 1x" not in p.lower()
+
+
+def test_sadece_acik_agir_cekim_kaliplari_sayilir():
+    """Yalnız 'yavaş çekim/ağır çekim/slow motion/0.5x' açık istek sayılır (Mert, Faz H M2)."""
+    for fikir in ("ağır çekim su damlası", "yavaş çekim patlama", "slow motion explosion", "0.5x hızında araba"):
+        assert g.yavas_istendi(fikir), fikir
+    for fikir in ("yavaş yürüyen adam", "yavaşlayan araba", "sakin bir sahil"):
+        assert not g.yavas_istendi(fikir), fikir
+
+
 def test_lipsync_hiz_ipucu_almaz():
     p = g.gelistir("kameraya konuşan kadın")["prompt"]
     assert "real-time 1x" not in p.lower() and "slow" not in p.lower()

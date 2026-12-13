@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNPOD = ROOT / "video" / "runpod"
 sys.path.insert(0, str(ROOT))
 
-from mert_engine.prompt.parser import ayracli_sahneler, parse, sahneleri_ayir  # noqa: E402
+from mert_engine.prompt.parser import ayracli_sahneler, kiyafet_devamliligini_tasi, parse, sahneleri_ayir  # noqa: E402
 
 IKI = "Sahne 1 manzara: karlı dağlar, gün doğumu | Sahne 2 yakın çekim: bir kartal süzülüyor"
 
@@ -60,6 +60,35 @@ def sm(monkeypatch):
     for m in ("server_main", "workers", "model_loader", "state", "jobs", "config", "ui"):
         sys.modules.pop(m, None)
     return importlib.import_module("server_main")
+
+
+def test_kiyafet_devamliligi_sonraki_sahnelere_tasinir():
+    """Faz H M3 (Mert): 1. sahnede geçen kıyafet/ayakkabı, kendi tarifi olmayan sonraki sahnelere taşınır
+    (bulgu: sahne 1 siyah spor ayakkabı + kargo pantolon, sahne 2 aniden kahverengi bot + kot)."""
+    metin = ("Sahne 1: siyah spor ayakkabı ve kargo pantolon giyen adam parkta yürüyor | "
+             "Sahne 2: adam koşuyor | Sahne 3: aynı adam bankta oturuyor")
+    p = parse(metin)
+    assert len(p.scenes) == 3
+    assert "siyah spor ayakkabı" in p.scenes[0][2]
+    for _, _, t in p.scenes[1:]:
+        assert "siyah spor ayakkabı" in t and "kargo pantolon" in t
+
+
+def test_kiyafet_devamliligi_kendi_tarifi_olan_sahneye_dokunmaz():
+    metin = "Sahne 1: siyah ayakkabılı adam yürüyor | Sahne 2: adam artık kahverengi bot giyiyor"
+    sahneler = sahneleri_ayir(metin)
+    assert "siyah ayakkabı" in sahneler[0][2]
+    assert "kahverengi bot" in sahneler[1][2] and "siyah ayakkabı" not in sahneler[1][2]
+
+
+def test_kiyafet_devamliligi_cok_kisili_sahnede_kilitlenmez():
+    metin = "Sahne 1: siyah ayakkabılı iki kişi yürüyor | Sahne 2: ikisi koşuyor"
+    sahneler = sahneleri_ayir(metin)
+    assert "siyah ayakkabı" not in sahneler[1][2]
+
+
+def test_kiyafet_devamliligini_tasi_tek_sahnede_dokunmaz():
+    assert kiyafet_devamliligini_tasi([(0.0, 1.0, "tek sahne")]) == [(0.0, 1.0, "tek sahne")]
 
 
 def test_10_sn_iki_sahne_iki_klip_her_klip_kendi_sahnesi(sm):
