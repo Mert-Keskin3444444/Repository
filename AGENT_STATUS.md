@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 04:35
+**Son Güncelleme:** 13 Aralık 2026, 04:42
 **Genel Durum:** 🟢 Aktif — Faz F PR'ları merge edildi, pod KAPALI (Mert "test" diyene kadar açılmayacak)
 
 ---
@@ -38,6 +38,7 @@
 
 | PR | Başlık | Durum | Zaman |
 |----|--------|-------|-------|
+| #272 | fix(60fps): RIFE düşerse iş uyarısı + rife_yedek, 1 yeniden deneme (H4) | ✅ MERGED | ~04:42 |
 | #271 | fix(kodlama): crf 0 ara dosya NVENC'te gerçekten kayıpsız + ses 192k (H4) | ✅ MERGED | ~04:35 |
 | #270 | feat(kalite): 3. kol engeli, insansı doğal hareket, köşe gölgesi (Faz F Görev 3) | ✅ MERGED | ~04:21 |
 | #269 | fix(ses): Faz F Görev 1 — CLAP döngüsü, 1 ek deneme, adım-ses senkronu | ✅ MERGED | ~04:21 |
