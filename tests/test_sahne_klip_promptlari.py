@@ -42,7 +42,7 @@ def test_klip_metinleri_tek_klip_ve_uzayan_sure(sm):
 
 
 def _istek(sm, **kw):
-    req = sm.GenerateRequest(prompt=SIMSEK, resolution="480p", duration=10, **kw)
+    req = sm.GenerateRequest(prompt=SIMSEK, resolution="720p", duration=10, **kw)
     sm._validate_generate_request(req)
     return req
 
