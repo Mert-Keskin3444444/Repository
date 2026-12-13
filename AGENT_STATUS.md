@@ -1,7 +1,7 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 13:21 UTC
-**Genel Durum:** 🟢 Aktif — Faz G başladı, pod kapalı ($0), PR'lar sırayla merge ediliyor
+**Son Güncelleme:** 13 Aralık 2026, 13:56 UTC
+**Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
 > diye işaretlidir. Çelişen ölçümler tek sayıya indirilmez, ikisi de yazılır.
@@ -340,6 +340,10 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #280 | 4K büyütme: ESRGAN x4plus + 0,75x küçültme (x4 batch=2) | 13:55 |
+| #281 | 480p kaldırıldı, 3 kademe 720p/1080p/4K 60fps, varsayılan 1080p | 13:55 |
+| #279 | CC0 ses efekti kütüphanesi (225 kategori, varsayılan kapalı) | 13:37 |
+| #278 | Yürüyen insana ayak sesi: etiket, zemin tarifi, CLAP hedefi | 13:37 |
 | #277 | fix(kalite): pozlama kararlılığı pozitifi + Turbo negatif uyarısı | 13:21 |
 | #276 | perf(vram): pod boşta durdurulacaksa iş sonu Wan ısıtması yapılmaz (H4 B7) | 09:48 |
 | #275 | fix(qc): kare tekrarı vetosu varsayılan açık (Faz F ölçümü: kapsam 0.0) | 09:32 |
@@ -387,23 +391,11 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 ---
 
-## 12. Bekleyen İşler — Faz G merge kuyruğu
+## 12. Bekleyen İşler — Faz G
 
-**Main HEAD:** 7d3be36 (#277 merge sonrası)
-**Model kadrosu:** Herkes Opus 4.6 (claude-opus-4-6), önceki kadro geçersiz.
+**Main HEAD:** 7f5e2b6 (#280 merge sonrası). Model kadrosu güncel: GM/KK/H4 Opus, diğerleri Sonnet (Mert 13:42 emri).
 
-| Sıra | PR | Durum | Bloke eden |
-|------|----|-------|------------|
-| 1 | #281 (G1+G2a: 480p kaldır, 1080p=720p üretim, varsayılan 1080p 60fps) | CI çalışıyor (head 934f6c43, main merge sonrası) | KK + Y2 onayı bekliyor; GM şartları: (a) `_VALID_RESOLUTIONS`'tan 480p kalkmış olacak, (b) KK VRAM/karolama denetimi |
-| 2 | ~~#277~~ | ✅ Merge edildi 13:21 UTC | — |
-| 3 | #279 (ses kütüphanesi) | H1'den tek satır düzeltme bekliyor (`_kutuphane_motoru` satır 448: `print` → `uyar`) | Y2 onayı düzeltmeden sonra; KK docstring şartı da kontrol edilecek |
-| 4 | H1 normalize → koşullandırma → görünürlük | Henüz açılmadı | H1 yazıyor |
-| 5 | PR-G4 (H2, Kademe 1 zamanlama) | Henüz açılmadı | H2 yazıyor |
-| 6 | H4 NAG + ses seviyesi | Henüz açılmadı | H4 yazıyor |
+Merge edilenler: #277, #278, #279, #281, #280.
+**Henüz açılmamış / bekleyen PR'lar:** H1 normalize → koşullandırma kaynağı → görünürlük; PR-G4 (H2, Kademe 1 zamanlama); H4 NAG (NAG_ACIK=False) + ses seviyesi.
 
-**Kuyruğun DIŞINDA (geri gönderildi):**
-- **#278** — Y2 + KK `ETIKET_UYARISI` eşzamanlılık hatası buldu, H1 düzeltiyor
-- **#280** — KK VRAM bloker (x4plus batch=8 ölçülmemiş, OOM riski), H4 düzeltiyor
-
-**Pod kuralı:** Tüm Faz G PR'ları (1–6) merge + CI yeşil olana kadar pod AÇILMAZ ($0).
-Merge sonrası tek pod: 720p A/B + NAG + final doğrulama.
+**Pod kuralı:** Hepsi merge + CI yeşil olana kadar pod KAPALI ($0). Sonra tek pod: 720p A/B + NAG + final doğrulama.
