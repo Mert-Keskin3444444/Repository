@@ -7,6 +7,16 @@ Büyütücü: esrgan (varsayılan, hızlı, kare kare) ya da seedvr2 (maksimum k
 import argparse, atexit, os, queue, shutil, subprocess, sys, tempfile, threading, time
 import cv2, numpy as np, torch
 W = "/workspace/loras/RealESRGAN_x2plus.pth"
+W_X4 = "/workspace/loras/RealESRGAN_x4plus.pth"
+# H2 P2-C ölçümü (13 Ara): 4K'da gerçek ayrıntı 1440p'de bitiyordu. x2plus 720p'yi 2560x1440 yapıyor,
+# sonra bicubic 1.5x gererek 3840x2160'a çıkıyorduk; ışıma tayfı tam f=0.667'de (1440/2160) düzleşiyor,
+# yani 4K'nın üst üçte biri interpolasyon. Çözüm: x4plus ile 5120x2880'e çık, sonra 0.75x KÜÇÜLT —
+# küçültme ayrıntıyı 4K Nyquist'ine kadar korur. Süre ve VRAM pod'da ölçülecek (H2 tahmini +%20-40;
+# gövde hâlâ 720p girdide çalışıyor, yalnız büyütme kuyruğu büyüyor). Eski yol: MERT_ESRGAN_OLCEK=x2.
+# Bir GPU partisindeki kare sayısı (ERR-FOX-05: A40'ta 8). x4'te çıkış karesi 4 kat büyük (5120x2880);
+# H2'nin hesabı 8 kare fp16 için ~0.7 GB, A40 48 GB'ta sorun beklenmiyor — ama bu bir HESAP, ölçüm değil.
+# Pod ölçümünde VRAM sıkışırsa düşürmek için: MERT_ESRGAN_TOP=4 (hız düşer, kalite değişmez).
+ESRGAN_KARE_TOPU = {"x2": 8, "x4": 8}
 HEDEFLER = {"1080p": (1920, 1080), "4k": (3840, 2160)}  # yatay (genişlik, yükseklik); dikeyde yer değişir
 # Hedefe göre renk varsayılanı (profil, gren). 4K: orta + hafif 35mm gren (karar 7 Ara: seedance cildi ve
 # CFG 5 sinema çıktısını kırmızı-turuncuya yakıyordu; seedance yalnız --renk-guc/MERT_RENK_PROFIL ile),
@@ -197,23 +207,46 @@ def _kare_sayisi(yol):
     return n
 
 
-def esrgan(hedef_cmd, renk=None, yuv=False):
+def esrgan_agirligi(hedef, env=None, varsa=os.path.isfile):
+    """(ağırlık yolu, ölçek adı): 4K'da x4plus + 0.75x küçültme, 1080p'de x2plus (zaten küçültme).
+    MERT_ESRGAN_OLCEK=x2|x4|auto ile zorlanır. x4 istendi ama ağırlık yoksa SESSİZCE düşmez: ne
+    yapılacağını yazıp x2plus ile devam eder (çıktı yine üretilir, ama üst üçte bir interpolasyondur)."""
+    istek = ((env or os.environ).get("MERT_ESRGAN_OLCEK") or "auto").strip().lower()
+    if istek not in ("x2", "x4", "auto"):
+        print(f"[!] MERT_ESRGAN_OLCEK={istek!r} tanınmadı (x2|x4|auto); auto varsayıldı")
+        istek = "auto"
+    if istek == "x2":
+        return W, "x2"
+    if istek == "auto" and hedef != "4k":
+        return W, "x2"
+    if varsa(W_X4):
+        return W_X4, "x4"
+    print(f"[!] {W_X4} yok: 4K'nın üst üçte biri interpolasyon kalacak (H2 P2-C). İndirmek için: "
+          f"curl -fsSL -o {W_X4} https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/"
+          f"RealESRGAN_x4plus.pth — şimdilik x2plus ile devam.")
+    return W, "x2"
+
+
+def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
     """Real-ESRGAN x2 + boyutlandırma. Okuma, GPU ve ffmpeg'e yazma ayrı iş parçacıklarında örtüşür:
     eskiden GPU, ffmpeg 4K kareyi kodlayıp boruyu boşaltana kadar boşta bekliyordu.
     renk: RenkGPU (renk zinciri GPU'da); yuv: boruya yuv420p yaz (hedef_cmd buna göre kurulmuş olmalı).
     Sonda aşama süreleri yazılır: okuma bekleme / GPU / ffmpeg (kodlama) bekleme -> darboğaz görünür."""
     from spandrel import ModelLoader
     torch.backends.cudnn.benchmark = True
-    m = ModelLoader().load_from_file(W).cuda().eval().half()
+    agirlik, olcek = esrgan_agirligi(hedef if hedef is not None else "4k")
+    top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
+    print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
+    m = ModelLoader().load_from_file(agirlik).cuda().eval().half()
     ff = subprocess.Popen(hedef_cmd, stdin=subprocess.PIPE)
     oq, yq = queue.Queue(maxsize=3), queue.Queue(maxsize=3)
 
     def okuyucu():
         cap = cv2.VideoCapture(kaynak)
         try:
-            while True:  # ERR-FOX-05: 8'er kare (A40 48 GB güvenli; eski: 4); tüm video RAM'e alınmaz
+            while True:  # ERR-FOX-05: parti parti (A40 48 GB güvenli); tüm video RAM'e alınmaz
                 fr = []
-                while len(fr) < 8:
+                while len(fr) < top:
                     ok, f = cap.read()
                     if not ok: break
                     fr.append(f)
@@ -294,9 +327,9 @@ def esrgan_calistir():
             print(f"[i] Renk zinciri GPU'da ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}); boru "
                   f"{'yuv420p' if yuv else 'rgb24'}")
         esrgan(son_kodlama(ham_giris("yuv420p" if yuv else "rgb24"), _kare_sayisi(kaynak),
-                           None if renk is not None else renk_vf()), renk=renk, yuv=yuv)
+                           None if renk is not None else renk_vf()), renk=renk, yuv=yuv, hedef=a.hedef)
     else:
-        esrgan(["ffmpeg", "-y", "-loglevel", "error", *ham_giris(), *KAYIPSIZ, up])
+        esrgan(["ffmpeg", "-y", "-loglevel", "error", *ham_giris(), *KAYIPSIZ, up], hedef=a.hedef)
 
 
 t1 = time.time()

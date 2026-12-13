@@ -14,6 +14,9 @@ mkdir -p $W/loras && $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_t2v_14b_l
 [ -f $W/loras/wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors ] || $HF download lightx2v/Wan2.1-Distill-Loras wan2.1_i2v_lora_rank64_lightx2v_4step.safetensors --local-dir $W/loras >> $L/dl_lora.log 2>&1
 [ -f $W/loras/RealESRGAN_x2plus.pth ] || curl -fsSL -o $W/loras/RealESRGAN_x2plus.pth \
   https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth  # hd60.py (1080p büyütme)
+# 4K: x4plus ile 5120x2880'e çıkıp 0.75x küçültülür (x2plus 1440p'de bitip bicubic gerilirdi, H2 P2-C)
+[ -f $W/loras/RealESRGAN_x4plus.pth ] || curl -fsSL -o $W/loras/RealESRGAN_x4plus.pth \
+  https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
 
 # Shorts altyazı fontu: kalıcı diske kopyala (apt kurulumu pod yeniden başlayınca silinir)
 mkdir -p $W/fonts; ls $W/fonts/*.ttf >/dev/null 2>&1 || { (apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1 || true); cp /usr/share/fonts/truetype/dejavu/DejaVuSans*.ttf $W/fonts/ 2>/dev/null || true; }

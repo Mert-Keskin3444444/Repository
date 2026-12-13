@@ -68,10 +68,17 @@ def test_hd60_batch_boyutu_min_8():
                     len(test.comparators) == 1 and isinstance(test.comparators[0], ast.Constant)):
                 bulunan_esikler.append(test.comparators[0].value)
 
-    assert bulunan_esikler, "hd60.py içinde `while len(fr) < N` kalıbı bulunamadı"
-    # Tüm batch eşikleri >= 8 olmalı
+    # Parti boyutu artık ölçeğe göre sözlükten geliyor (x2/x4); sabit kalıp varsa o da >= 8 olmalı.
     for esik in bulunan_esikler:
         assert esik >= 8, f"ESRGAN batch boyutu {esik} < 8 (A40 optimizasyonu eksik)"
+    sozluk = [n for n in ast.walk(tree) if isinstance(n, ast.Assign)
+              and any(getattr(t, "id", "") == "ESRGAN_KARE_TOPU" for t in n.targets)]
+    assert bulunan_esikler or sozluk, "hd60.py'de parti boyutu bulunamadı"
+    for n in sozluk:
+        degerler = [v.value for v in n.value.values if isinstance(v, ast.Constant)]
+        assert degerler, "ESRGAN_KARE_TOPU sabit değer taşımıyor"
+        for d in degerler:
+            assert d >= 8, f"ESRGAN batch boyutu {d} < 8 (A40 optimizasyonu eksik)"
 
 
 # ---------------------------------------------------------------------------
