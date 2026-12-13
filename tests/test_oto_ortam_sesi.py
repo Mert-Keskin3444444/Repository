@@ -32,7 +32,7 @@ def test_metin_ve_efekt_yoksa_ortam_sesi_eklenir(sm):
     r = _req(sm)
     assert r._oto_ortam is True
     assert r.sfx_events == [{"sfx": "karlı ormanda koşan bir tilki, rüzgar", "mod": "ortam", "hafif": False,
-                             "pencere": None, "kesim": False, "mekan": sm._mekan(r.prompt), "yasak": []}]
+                             "pencere": None, "kesim": False, "mekan": sm._mekan(r.prompt), "yasak": [], "oto": True}]
     assert sm._ses_bekleniyor(r)  # QC artık ses kanalı bekler: sessiz çıktı yakalanır
 
 
@@ -166,3 +166,10 @@ def test_sahne_tarifinden_konusma_cikar(sm):
     olaylar = sm._sahne_ortamlari([[0, 5, 'adam "Merhaba dostlar" diyor, şehir'], [5, 10, "gece yağmur"]],
                                   "Merhaba dostlar")
     assert "Merhaba" not in olaylar[0]["sfx"] and olaylar[1]["sfx"] == "gece yağmur"
+
+
+def test_oto_ortam_olaylari_isaretli(sm):
+    r = _req(sm, scenes=[[0, 5, "batan güneş"], [5, 10, "sahilde dalgalar"]])
+    assert all(e.get("oto") is True for e in r.sfx_events)
+    esli = sm._sfx_pencerelerini_klibe_esle(r.sfx_events, r.scenes, 2, 5.0)
+    assert all(e.get("oto") is True for e in esli)

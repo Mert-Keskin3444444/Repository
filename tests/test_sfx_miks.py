@@ -519,3 +519,38 @@ def test_sahne_modu_metin_motorunda_da_ayri(sm, tmp_path):
     sm.karistir(str(v), [_sahne("footsteps on leaves", 0, 2, 0), _sahne("ocean waves", 2, 4, 1)], str(out), u,
                 mmaudio=False)
     assert out.exists() and os.path.getsize(out) > 0
+
+
+# ---------------------------------------------------------------- Faz E: sessiz görsel sahne
+def test_oto_ortam_gorsel_tarifi_clap_gereklisine_girmez(sm):
+    """'the sound of sunset over the sea' hiçbir yatakla eşleşmez: 3 deneme boşa gidiyordu (168 -> 463 sn)."""
+    oto = {"sfx": "sunset over the sea", "mod": "ortam", "oto": True, "mekan": "dis"}
+    gerekli, _ = sm.ses_qc_listeleri([oto, {"sfx": "thunder", "mod": "an"}])
+    assert gerekli == ["thunder"]
+    gerekli, yasak = sm.ses_qc_listeleri([{**oto, "sfx": "ocean_waves", "oto": False}])
+    assert gerekli == ["ocean waves"]
+
+
+def test_sessiz_gorsel_tarife_duyulabilir_ortam_ipucu(sm):
+    t = sm.mmaudio_tarifi([{"sfx": "sunset over the sea, golden light", "mod": "ortam", "oto": True, "mekan": "dis"}])
+    assert sm.SESSIZ_GORSEL_IPUCU in t
+    for o in ({"sfx": "waves crashing on the beach", "mod": "ortam", "oto": True, "mekan": "dis"},   # sesli
+              {"sfx": "candle on a table", "mod": "ortam", "oto": True, "mekan": "ic"},              # iç mekân
+              {"sfx": "golden sunset", "mod": "ortam", "mekan": "dis"}):                             # istemci
+        assert sm.SESSIZ_GORSEL_IPUCU not in sm.mmaudio_tarifi([o]), o
+
+
+def test_sessiz_gorsel_sahnede_tek_mmaudio_denemesi(sm):
+    """CLAP gerekli listesi boş + yasak yok: denetim atlanır, ek deneme yapılmaz."""
+    cagri = []
+
+    def sahte_v2a(video, olaylar, sure, tohum=42):
+        cagri.append(tohum)
+        return np.full(int(sure * 48000), 0.1, np.float32)
+
+    def denetle(x, olaylar):
+        gerekli, yasak = sm.ses_qc_listeleri(olaylar)
+        return {"pass": not gerekli, "eksik": gerekli} if gerekli or yasak else {"pass": True, "skipped": True}
+
+    sm.denetimli_v2a(sahte_v2a, "v.mp4", [{"sfx": "sunset", "mod": "ortam", "oto": True}], 2.0, denetle)
+    assert cagri == [42]

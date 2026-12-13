@@ -540,6 +540,21 @@ def saf_ortam_metni(metin):
     return " ".join(_TIRNAKLI.sub(" ", metin or "").split()).strip(" ,.;:-")
 
 
+# Sesi olmayan görsel tarif ("sunset over the sea", "still mountain landscape"): MMAudio'ya duyulabilir
+# bir ortam ipucu verilir, yoksa model sessizliği ya da rastgele sesi seçiyordu.
+_SESLI = re.compile(
+    r"\b(?:wind|breez|gust|water|wave|ocean|sea\s+surf|surf|river|stream|rain|storm|thunder|fire|crackl|"
+    r"footstep|step|walk|run|traffic|car|engine|crowd|people|voice|bird|insect|cricket|dog|bark|cat|horse|"
+    r"bell|music|splash|rustl|leaves|city|street|market|cafe|kitchen|machine|clock|knock|door|snow|ice|"
+    r"applause|cheer|laugh|talk|speak|sing|drum|guitar|piano|motor|train|plane|helicopter|boat|ship|"
+    r"rüzgar|rüzgâr|dalga|yağmur|şimşek|ateş|adım|kalabalık|kuş|köpek|trafik|müzik|su\b)", re.I)
+SESSIZ_GORSEL_IPUCU = "gentle outdoor ambience, soft evening breeze"
+
+
+def sesli_tarif_mi(metin):
+    return bool(_SESLI.search(metin or ""))
+
+
 def mmaudio_tarifi(olaylar):
     """Olaylardan MMAudio metin koşulu: görüntü zamanlamayı verir, metin hangi seslerin
     beklendiğini söyler ("thunder clap, wind ...")."""
@@ -555,6 +570,10 @@ def mmaudio_tarifi(olaylar):
             parcalar.append(t)
     # "natural ambience" eki MMAudio'yu açık hava ortamına (kuş, rüzgâr) itiyordu: iç mekânda oda sesi
     son = "quiet indoor room acoustics, realistic" if ic_mekan(olaylar) else "realistic, high quality"
+    # yalnız sesi olmayan görsel tarif varsa (batan güneş) açık havada duyulabilir hafif ortam ipucu
+    if (not ic_mekan(olaylar) and parcalar and all(o.get("oto") for o in olaylar)
+            and not any(sesli_tarif_mi(p) for p in parcalar)):
+        parcalar.append(SESSIZ_GORSEL_IPUCU)
     return ", ".join(parcalar + [son])
 
 
@@ -629,9 +648,14 @@ _CLAP_AD = {
 
 
 def ses_qc_listeleri(olaylar):
-    """(gerekli, yasak): istenen her efektin kısa adı ve sahnede olmaması gereken sesler."""
+    """(gerekli, yasak): istenen her efektin kısa adı ve sahnede olmaması gereken sesler.
+    Otomatik ortam yatağının tarifi ("oto") görsel prompttur, ses etiketi değil: "the sound of sunset over the
+    sea" CLAP'ta hiçbir yatakla eşleşmez, her deneme "eksik" düşüp sfx süresini 3 katına çıkarıyordu (Faz E
+    testi: 168 -> 463 sn). Bu olaylar gerekli listesine girmez; yasak ses denetimi sürer."""
     gerekli = []
     for o in olaylar:
+        if o.get("oto"):
+            continue
         ad = _CLAP_AD.get(o["sfx"], o["sfx"].replace("_", " "))
         if ad not in gerekli:
             gerekli.append(ad)

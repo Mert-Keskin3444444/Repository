@@ -993,7 +993,7 @@ def _oto_ortam_sesi(req) -> bool:
     if not metin and not sahne:
         return False
     req.sfx_events = olaylar + (sahne or [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None,
-                                            "kesim": False, "mekan": _mekan(metin), "yasak": []}])
+                                            "kesim": False, "mekan": _mekan(metin), "yasak": [], "oto": True}])
     if sahne:
         metin = " | ".join(o["sfx"] for o in sahne)
     konusma = bool((req.speech or "").strip())
@@ -1018,7 +1018,7 @@ def _sahne_ortamlari(scenes, speech):
         if not t:
             return []
         sonuc.append({"sfx": t, "mod": "ortam", "hafif": False, "pencere": [float(bas), float(son)],
-                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j})
+                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j, "oto": True})
     return sonuc
 
 
