@@ -179,3 +179,51 @@ def test_reroll_onceki_isareti_temizler():
     finally:
         workers._wan_hazirla = orj
     assert "rife_yedek" not in job
+
+
+# --- Neredeyse durağan sahne (GM): "hareket yok" tekrar sanılmamalı ----------------------------------
+
+def test_durgun_rife_bloklari_gecer():
+    """RIFE'ta bir kaynak aralığının ara kareleri birbirine eşit farklıdır: değişim ya bütün aralıkta
+    (ardışık kareler, aralık 1) ya hiç görülür. Çok yavaş harekette bazı aralıklar eşiğin altında kalsa da
+    izole 3-4 kare arası 'değişim' deseni oluşmaz."""
+    farklar = []
+    for k in range(80):
+        f = 0.12 if k % 3 == 0 else 0.03  # 3 aralıktan biri eşiğin hemen üstünde, hepsi neredeyse durağan
+        farklar += [f] * 4
+    r = qc_kapisi.kare_tekrari_analizi(_stderr(farklar[:299]), 60.0, 5.0, THR)
+    assert r["pass"] is True and r["kapsam"] == 0.0
+
+
+def _yakin_cekim(yol, son_filtre):
+    """Durağan arka plan + küçük hareketli bölge (dudak senkronu yakın çekimi benzeri), 16 fps kaynak."""
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y",
+                    "-f", "lavfi", "-i", "color=c=0x556677:s=640x360:r=16:d=3",
+                    "-f", "lavfi", "-i", "color=c=white:s=40x20:r=16:d=3",
+                    "-filter_complex", f"[0][1]overlay=x=300:y='170+8*sin(2*PI*t*2)',noise=alls=1:allf=t,{son_filtre}",
+                    "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(yol)], check=True)
+    return str(yol)
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+def test_durgun_yakin_cekim_ara_kareli_gecer(tmp_path):
+    # ara kareli (RIFE yerine ffmpeg blend): ardışık farkların hepsi ~0, kadans yok -> geçer
+    yol = _yakin_cekim(tmp_path / "ara.mp4", "minterpolate=fps=60:mi_mode=blend")
+    r = qc_kapisi.check_dup_frames(yol, THR)["kare_tekrari"]
+    assert r["pass"] is True and r["kapsam"] == 0.0
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+def test_durgun_yakin_cekim_tekrarli_yakalanir(tmp_path):
+    # aynı sahne kare tekrarıyla: küçük hareketli bölge bile 1/16 sn kadansını ele verir
+    r = qc_kapisi.check_dup_frames(_yakin_cekim(tmp_path / "tekrar.mp4", "fps=60"), THR)["kare_tekrari"]
+    assert r["pass"] is False
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+def test_durgun_manzara_gecer(tmp_path):
+    yol = tmp_path / "manzara.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=60:d=3",
+                    "-vf", "select=eq(n\\,0),loop=179:1:0,setpts=N/60/TB,noise=alls=2:allf=t",
+                    "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(yol)], check=True)
+    assert qc_kapisi.check_dup_frames(str(yol), THR)["kare_tekrari"]["pass"] is True
