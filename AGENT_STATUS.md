@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 14:33 UTC
+**Son Güncelleme:** 13 Aralık 2026, 14:42 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #286 | fix(qc): ses içeriği denetlenmediyse 'geçti' sayma (vision/ses_bekleniyor düzeltmesi) | 14:42 |
 | #285 | feat(nag): CFG-free negatif prompt desteği, NAG_ACIK=False varsayılan | 14:33 |
 | #284 | fix(ses): sessizce geçen beş ses katmanını görünür kıl | 14:30 |
 | #283 | fix(ses): MMAudio koşullandırmasını büyütme öncesi videodan al + fps normalize | 14:22 |
@@ -407,3 +408,5 @@ Merge edilenler: #277, #278, #279, #281, #280.
 **14:15 UTC:** #282 merge edildi (main e400030). #283 ve #284 #282 üstüne yığılı dallar, squash sonrası merge conflict veriyor; H1'in main'i dallara merge etmesi gerek (KK+Y2 onaylı idi, yeniden onay şart). #285 Y2 onaylı, CI yeşil, KK bekleniyor. #286 Mert'in listesinde yok, dokunulmadı.
 
 **14:33 UTC:** #283, #284, #285 de main'e merge edildi (main d5064a0). #286 Mert'in merge listesinde yok — Y2 bir düzeltme istiyor (vision QC yanlış yerde, ses_bekleniyor kaynağı hatalı), H4 düzeltmeden dokunulmayacak. Faz G'nin H1/H2/H4 geri kalan PR'ları (normalize, koşullandırma kaynağı, görünürlük, Kademe 1 zamanlama) zaten #282-285 içinde kapandı — kalan: H2 PR-G4 (Kademe 1 zamanlama, ön-TTS kritik yoldan çıkar + ses üretimi paralel). Pod kapalı ($0), Mert "başla" demeden açılmayacak.
+
+**14:42 UTC:** #286 de main'e merge edildi (main 0daf93a4). Mert'in listesindeki tüm PR'lar (#277-#286) kapandı. Faz G'de açık PR kalmadı; H2'nin Kademe 1 zamanlama PR'ı (PR-G4) henüz açılmadı. Pod kapalı ($0), Mert "başla" demeden açılmayacak.
