@@ -234,6 +234,57 @@ def rms(x):
     return float(np.sqrt(np.mean(np.square(x)) + 1e-12))
 
 
+# Başarısız (neredeyse sessiz) bir üretimi tam seviyeye yükseltmeyi önleyen sağlık eşikleri.
+# Faz F ölçümü (10 sn, 2 sahne): sağlıklı sahnede 250 Hz üstü enerji payı %37-58 ve tayf tavanı
+# 16,6 kHz; bozuk sahnede %0,13-0,63, tayf ağırlık merkezi 48-69 Hz. İki küme arasında üç kat
+# büyüklük var; sınır ikisinin arasına, %5'e çizildi. Kazanç tavanı mutlak bir emniyet sınırıdır:
+# sağlıklı üretimde bağlamaz (tipik kazanç 1-10), yalnız sessizliği yükseltmeye çalışan yolu keser.
+SES_TABAN_RMS = float(os.environ.get("MERT_SFX_TABAN_RMS", "1e-4"))
+SES_UST_BANT_ESIK = float(os.environ.get("MERT_SFX_UST_BANT", "0.05"))
+NORMALIZE_TAVANI = float(os.environ.get("MERT_SFX_KAZANC_TAVANI", "20.0"))
+UST_BANT_KESIM = 250.0
+
+
+def ust_bant_payi(x, kesim=UST_BANT_KESIM):
+    """Toplam enerjinin kesim (Hz) üstünde kalan oranı: uğultudan ibaret yatağı ayırt eder."""
+    x = np.asarray(x, dtype=np.float64)
+    if len(x) < 64:
+        return 0.0
+    P = np.abs(np.fft.rfft(x - x.mean())) ** 2
+    toplam = float(P.sum())
+    if toplam <= 0.0:
+        return 0.0
+    f = np.fft.rfftfreq(len(x), 1.0 / SR)
+    return float(P[f >= kesim].sum() / toplam)
+
+
+def ses_sagligi(x):
+    """(saglikli, rms, ust_bant_payi). Sessiz ya da yalnız DC/infrases taşıyan üretim sağlıksızdır:
+    normalize edilirse gürültü tabanı tam seviyeye çıkar (Faz F sahne 2: %99,4 enerji 150 Hz altında)."""
+    r = rms(x)
+    pay = ust_bant_payi(x)
+    return bool(r >= SES_TABAN_RMS and pay >= SES_UST_BANT_ESIK), r, pay
+
+
+def olcekle(x, hedef):
+    """RMS'i hedefe çeker, kazanca NORMALIZE_TAVANI sınırını koyarak: hiçbir yol sessizliği
+    yükseltemez (yedek metin motoru yolu da dahil)."""
+    r = rms(x)
+    kazanc = min(hedef / r, NORMALIZE_TAVANI) if r > 0 else 0.0
+    return np.asarray(x, dtype=np.float32) * np.float32(kazanc)
+
+
+def ses_sagligi_uyarisi(ad, x):
+    """Sağlıksız üretimi sessizce yutma: günlüğe ve işin uyarısına yaz, True dön."""
+    saglikli, r, pay = ses_sagligi(x)
+    if saglikli:
+        return False
+    uyar(f"{ad} sesi üretilemedi (sessiz ya da yalnız uğultu): rms={r:.6f} (taban {SES_TABAN_RMS:g}), "
+         f"{UST_BANT_KESIM:.0f} Hz üstü enerji %{pay * 100:.2f} (eşik %{SES_UST_BANT_ESIK * 100:g}); "
+         f"yatak yükseltilmiyor, yedek metin motoruna düşülüyor")
+    return True
+
+
 # Efekt türüne göre bant: AudioLDM2 (16 kHz) çıktısının üst bandı doğal rüzgar/gök gürültüsü değil,
 # tıslama ("cızırtı") olarak duyuluyordu (test 1: konuşma sonrası boşlukta 4-12 kHz baskın).
 _BANT = {"wind": (60, 3500), "wind_light": (60, 3500), "wind_storm": (50, 4000),
@@ -1143,7 +1194,9 @@ def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
         if x is None:
             return None
         print(f"[sfx] sahne {i + 1}/{len(sahne)} ({a:.2f}-{b:.2f} sn): {mmaudio_tarifi(s_olaylar)}")
-        parcalar.append(x / (rms(x) or 1.0))
+        if ses_sagligi_uyarisi(f"sahne {i + 1}/{len(sahne)} ({a:.2f}-{b:.2f} sn)", x):
+            return None
+        parcalar.append(olcekle(x, 1.0))
     return sahne_birlestir(parcalar, sinir, int(round(sure * SR)))
 
 
@@ -1198,7 +1251,7 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
         hafif = all(o.get("hafif") for o in olaylar if o.get("mod", "ortam") == "ortam") and \
             any(o.get("mod", "ortam") == "ortam" for o in olaylar)
         # tepe/RMS oranını koru: gök gürültüsü vuruşu ortamdan baskın kalsın, RMS hedefe çekilir
-        yatak = yatak_rampalari(v2a * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(v2a) or 1.0)))
+        yatak = yatak_rampalari(olcekle(v2a, arka_plan_hedefi(ses, konusma_var, hafif)))
         mekan = "iç mekân" if ic_mekan(olaylar) else "mekân açık/belirsiz"
         print(f"[sfx] MMAudio (videodan ses, {sure:.2f} sn, {mekan}): {mmaudio_tarifi(olaylar)}")
         olaylar_audioldm = []
@@ -1249,11 +1302,11 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
             a, b = sahne_araligi(sinir, i, sure)
             m = int(round((b - a) * SR))
             x = dongu(_uret(uretici, metin, b - a + 0.5, 2000 + k, _BANT.get(sfx), sfx, "ortam"), m)
-            sahne_parcalari[i] = x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0))
+            sahne_parcalari[i] = olcekle(x, arka_plan_hedefi(ses, konusma_var, hafif))
             print(f"[sfx] {sfx} (sahne {i + 1}/{len(sahne)}, {a:.2f}-{b:.2f} sn): {metin}")
         else:
             x = dongu(_uret(uretici, metin, sure + 0.5, 2000 + k, _BANT.get(sfx), sfx, "ortam"), n)
-            yatak += yatak_rampalari(x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0)))
+            yatak += yatak_rampalari(olcekle(x, arka_plan_hedefi(ses, konusma_var, hafif)))
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     if sahne_parcalari:
         yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))

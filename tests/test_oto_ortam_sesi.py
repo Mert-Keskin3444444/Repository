@@ -293,11 +293,11 @@ def test_sfx_kaynagi_saklanamazsa_uyarir(sm, tmp_path, monkeypatch, capsys):
         raise OSError("cross-device link")
     monkeypatch.setattr(sm.os, "link", patla)
     monkeypatch.setattr(sm.shutil, "copy2", patla)
-    sm.ETIKET_UYARISI["metin"] = None
-    assert sm._sfx_kaynagi_sakla(str(v)) is None
+    req = sm.GenerateRequest(prompt="x")
+    assert sm._sfx_kaynagi_sakla(str(v), req) is None
     kayit = capsys.readouterr().out
     assert "SFX_UYARI=" in kayit and "koşullandırma kaynağı saklanamadı" in kayit
-    assert sm.ETIKET_UYARISI["metin"]                  # iş uyarısına da taşınır
+    assert req._etiket_uyarisi                         # iş uyarısına da taşınır
 
 
 def test_sfx_kaynagi_yoksa_none(sm, tmp_path):

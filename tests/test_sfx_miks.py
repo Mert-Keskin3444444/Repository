@@ -689,3 +689,76 @@ def test_zemin_parke_kaldirima_dusmez(sm):
     assert sm._zemin("parkların içinde") == "on pavement"
     assert sm._zemin("mermer koridorda") == "on a tile floor"
     assert sm._zemin("ormanda yaprakların üstünde") == "on dry leaves"
+
+# --- Faz F: sessiz üretimi yükseltme (normalize) koruması -------------------------------------
+def _ugultu(n, seed=5):
+    """Faz F sahne 2'nin taklidi: enerjisinin tamamına yakını 80 Hz altında, çok kısık."""
+    t = np.arange(n) / 48000.0
+    g = np.random.default_rng(seed).normal(0, 1, n)
+    # 30 Hz civarına indirgenmiş gürültü + çok alçak taban
+    y = np.convolve(g, np.ones(2400) / 2400, mode="same") * 0.004
+    return (y + 0.0005 * np.sin(2 * np.pi * 30 * t)).astype(np.float32)
+
+
+def test_ses_sagligi_ugultuyu_ayirt_eder(sm):
+    saglikli = np.random.default_rng(1).normal(0, 0.05, 48000 * 2).astype(np.float32)
+    ok, r, pay = sm.ses_sagligi(saglikli)
+    assert ok and pay > 0.5, (r, pay)
+    ok, r, pay = sm.ses_sagligi(_ugultu(48000 * 2))
+    assert not ok and pay < 0.05, (r, pay)             # 250 Hz üstü enerji yok
+    ok, r, pay = sm.ses_sagligi(np.zeros(48000, np.float32))
+    assert not ok and r < sm.SES_TABAN_RMS
+
+
+def test_olcekle_sessizligi_yukseltmez(sm):
+    sessiz = np.full(48000, 1e-6, np.float32)
+    assert sm.rms(sm.olcekle(sessiz, 0.1)) == pytest.approx(1e-6 * sm.NORMALIZE_TAVANI, rel=0.01)
+    saglikli = np.random.default_rng(3).normal(0, 0.05, 48000).astype(np.float32)
+    assert sm.rms(sm.olcekle(saglikli, 0.02)) == pytest.approx(0.02, rel=0.02)   # hedefe çekilir
+    assert float(np.abs(sm.olcekle(np.zeros(4800, np.float32), 0.1)).max()) == 0.0
+
+
+def test_sessiz_sahne_yukseltilmez_yedege_duser(sm, tmp_path, capsys):
+    """HATA: sahne_v2a her sahneyi kendi RMS'ine bölüyordu; sessiz çıkan sahnenin DC/infrases tabanı
+    tam seviyeye yükseliyordu (Faz F sahne 2: enerjinin %99,4'ü 150 Hz altında, duyulmaz uğultu)."""
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=4:r=16", str(v)],
+                   check=True)
+    u = SahteUretici()
+
+    def sahte_v2a(video, olaylar, sure, tohum=42):
+        n = int(round(sure * 48000))
+        if "ocean" in olaylar[0]["sfx"]:
+            return _ugultu(n)                                   # 2. sahne üretilemedi
+        return np.random.default_rng(1).normal(0, 0.05, n).astype(np.float32)
+
+    sm.karistir(str(v), [_sahne("footsteps on leaves", 0, 2, 0), _sahne("ocean waves", 2, 4, 1)], str(out),
+                u, mmaudio=sahte_v2a)
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "üretilemedi" in kayit     # sessizce yutulmaz, işin uyarısına geçer
+    assert u.cagri, "yedek metin motoruna düşülmedi"            # katalog motoru devreye girdi
+    assert out.exists() and os.path.getsize(out) > 0
+
+
+def test_saglikli_sahneler_yedege_dusmez(sm, tmp_path, capsys):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=4:r=16", str(v)],
+                   check=True)
+    u = SahteUretici()
+    sm.karistir(str(v), [_sahne("footsteps on leaves", 0, 2, 0), _sahne("ocean waves", 2, 4, 1)], str(out), u,
+                mmaudio=lambda video, olaylar, sure, tohum=42:
+                    np.random.default_rng(2).normal(0, 0.05, int(round(sure * 48000))).astype(np.float32))
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" not in kayit and u.cagri == []          # MMAudio yatağı olduğu gibi kullanıldı
+    assert out.exists() and os.path.getsize(out) > 0
+
+
+def test_tek_sahneli_sessiz_yatak_da_yakalanir(sm, tmp_path, capsys):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=3:r=16", str(v)],
+                   check=True)
+    u = SahteUretici()
+    sm.karistir(str(v), [{"sfx": "ocean_waves", "mod": "ortam"}], str(out), u,
+                mmaudio=lambda video, olaylar, sure, tohum=42: _ugultu(int(round(sure * 48000))))
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "MMAudio yatağı" in kayit and u.cagri

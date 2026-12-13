@@ -695,7 +695,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         # re-roll sayısı: _uret_birlestir_vision job["vision_qc"]["deneme"]'ye son denemeyi yazar
         # (eskiden hiç yazılmayan job["_deneme"] okunuyordu: retry_sayisi hep 0'dı)
         job["_retry_count"] = max(0, int((job.get("vision_qc") or {}).get("deneme") or 1) - 1)
-        _sfx_kaynak = _sfx_kaynagi_sakla(path) if req.sfx_events else None
+        _sfx_kaynak = _sfx_kaynagi_sakla(path, req) if req.sfx_events else None
         if req.resolution in workers.BUYUTME_HEDEFI:
             job["stage"]    = f"{req.resolution} buyutuluyor"
             job["progress"] = 76
@@ -1331,7 +1331,7 @@ def _ses_tarifleri_ingilizce(olaylar):
     return sonuc
 
 
-def _sfx_kaynagi_sakla(path):
+def _sfx_kaynagi_sakla(path, req=None):
     """Büyütme öncesi videoyu MMAudio koşullandırması için canlı tut.
 
     workers._hd60_worker (workers.py:893) büyütme biter bitmez girdiyi siliyor; SFX ise büyütmeden
@@ -1354,7 +1354,7 @@ def _sfx_kaynagi_sakla(path):
             return hedef
         except OSError as exc2:
             _etiket_uyar(f"ses koşullandırma kaynağı saklanamadı ({exc2}); MMAudio büyütülmüş videoyla "
-                         f"koşullandırılacak")
+                         f"koşullandırılacak", req)
             return None
 
 
@@ -1654,7 +1654,7 @@ async def generate(req: GenerateRequest):
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 steps, guidance, req.seed, ts, uid, None, req, path, actual_dur, "generate",
             )
-            _sfx_kaynak = _sfx_kaynagi_sakla(path) if req.sfx_events else None
+            _sfx_kaynak = _sfx_kaynagi_sakla(path, req) if req.sfx_events else None
             if req.resolution in workers.BUYUTME_HEDEFI:
                 async with state._GPU_LOCK:
                     # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
