@@ -91,6 +91,16 @@ def test_kiyafet_devamliligini_tasi_tek_sahnede_dokunmaz():
     assert kiyafet_devamliligini_tasi([(0.0, 1.0, "tek sahne")]) == [(0.0, 1.0, "tek sahne")]
 
 
+def test_kiyafet_turkce_yanlis_pozitif_olmaz():
+    """KK incelemesi (#290): kısa kökler (hat/cap/bag/bot/kot/mont/kaban/kemer) gerçek Türkçe/İngilizce
+    kelimelerle yanlış eşleşmesin — SFX anahtar kelime çakışmasıyla aynı hata sınıfı."""
+    for cumle in ("tren hattı boyunca yürüyen adam", "arabanın bagajını açan adam",
+                  "capture the moment", "video montajı yapan editör",
+                  "botanik bahçesinde yürüyen kadın", "kota aşan kullanıcı",
+                  "kemerde tatil yapan aile", "kabanada oturan çocuk"):
+        assert kiyafet_devamliligini_tasi([(0.0, 1.0, cumle), (1.0, 2.0, "ikinci sahne")])[1][2] == "ikinci sahne"
+
+
 def test_10_sn_iki_sahne_iki_klip_her_klip_kendi_sahnesi(sm):
     if not sm._PROMPT_PARSER_OK:
         pytest.skip("mert_engine yok")

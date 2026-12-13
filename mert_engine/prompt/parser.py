@@ -596,12 +596,25 @@ _COK_KISI = re.compile(
 _GIYIM_RENK = (r'siyah|beyaz|k[ıi]rm[ıi]z[ıi]|mavi|yeşil|sarı|kahverengi|gri|lacivert|pembe|mor|'
                r'turuncu|bej|bordo|altın\w*|gümüş\w*|black|white|red|blue|green|yellow|brown|gray|grey|'
                r'navy|pink|purple|orange|beige|golden|silver')
-_GIYIM_ESYA = (r'ayakkab[ıi]\w*|bot\w*|spor\s*ayakkab[ıi]\w*|sneaker\w*|çizme\w*|terlik\w*|'
-               r'pantolon\w*|kot\w*|şort\w*|kargo\s*pantolon\w*|jean\w*|trouser\w*|'
-               r'ceket\w*|mont\w*|kaban\w*|palto\w*|hırka\w*|jacket\w*|coat\w*|'
+#   olmuyordu: "tren hattı"->hat (şapka), "arabanın bagajını"->bag (çanta), "capture"->cap (şapka),
+#   "video montajı"->mont (ceket), "botanik bahçesi"->bot (ayakkabı), "kota aşan"->kot (pantolon),
+#   "kemerde tatil"->kemer (kemer), "kabanada oturan"->kaban (kaban) — hepsi gerçek, farklı anlamlı
+#   Türkçe/İngilizce sözcükler, kısa kök + açık uçlu \w* yüzünden yutuluyordu (SFX anahtar kelime
+#   çakışmasıyla aynı hata sınıfı, bkz. _KISA_HARIC). Kısa/çok anlamlı kökler burada \b ile TAM KELİME
+#   eşleşir (yalnız bilinen, güvenli çekim ekleri eklendi), açık uçlu \w* yalnız uzun/tekil-anlamlı
+#   köklerde kalır.
+_GIYIM_ESYA = (r'ayakkab[ıi]\w*|spor\s*ayakkab[ıi]\w*|sneaker\w*|çizme\w*|terlik\w*|'
+               r'pantolon\w*|şort\w*|kargo\s*pantolon\w*|jean\w*|trouser\w*|'
+               r'palto\w*|hırka\w*|jacket\w*|'
                r'gömlek\w*|tişört\w*|t-?shirt\w*|kazak\w*|sweater\w*|elbise\w*|dress\w*|'
-               r'şapka\w*|hat\w*|cap\w*|gözlük\w*|glasses\w*|sunglasses\w*|çanta\w*|bag\w*|'
-               r'eldiven\w*|glove\w*|atkı\w*|scarf\w*|kemer\w*|belt\w*|shoe\w*|boot\w*')
+               r'şapka\w*|gözlük\w*|glasses\w*|sunglasses\w*|çanta\w*|'
+               r'eldiven\w*|glove\w*|atkı\w*|scarf\w*|'
+               r'bot(?:u(?:n[ua]|dan)?|lar[ıi]?[nm]?[ıi]?|lu|tan)?\b|'
+               r'kot(?:u(?:n[ua]|dan)?|lar[ıi]?[nm]?[ıi]?|lu|tan)?\b|'
+               r'mont(?:u(?:n[ua]|dan)?|lar[ıi]?[nm]?[ıi]?|lu|tan)?\b|'
+               r'kaban(?:ı(?:n[ıa])?|lar[ıi]?[nm]?[ıi]?|dan)?\b|'
+               r'kemer(?:i(?:n[ie])?|ler[ıi]?[nm]?[ıi]?|den)?\b|'
+               r'hat\b|cap\b|bag\b|coat\b|coats\b|shoe\b|shoes\b|boot\b|boots\b|belt\b|belts\b')
 _GIYIM_IFADE = re.compile(
     rf'(?<!\w)(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA})'
     rf'(?:\s+(?:ve|and)\s+(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA}))*',
