@@ -30,7 +30,7 @@ def test_config_ve_qc_4k_biliyor():
 def test_server_4k_720p_uretir_ve_buyutur():
     s = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     # iki üretim yolu da boyutu ortak tablodan alır; 4k 720p boyutuna eşlenir (480x272'ye düşmez)
-    assert s.count('config.uretim_boyutu("480p" if req.sinema else req.resolution, _dikey_istek(req))') == 2
+    assert s.count('config.uretim_boyutu("sinema" if req.sinema else req.resolution, _dikey_istek(req))') == 2
     import importlib.util
     spec = importlib.util.spec_from_file_location("_cfg4k", RUNPOD / "config.py")
     cfg = importlib.util.module_from_spec(spec)
@@ -52,11 +52,11 @@ def test_hd60_worker_hedef_ve_fps_gecirir(monkeypatch, tmp_path):
     monkeypatch.setattr(workers.subprocess, "run", lambda cmd, **kw: cagri.append(cmd))
     giris = tmp_path / "v.mp4"
     giris.write_bytes(b"x")
-    path_4k, _ = workers._hd60_worker(str(giris), "4k")
+    path_4k, _, _ = workers._hd60_worker(str(giris), "4k")
     assert path_4k.endswith("_4k60.mp4")
     assert cagri[-1][-4:] == ["--hedef", "4k", "--fps", "60"]
     giris.write_bytes(b"x")
-    path_1080p, _ = workers._hd60_worker(str(giris))
+    path_1080p, _, _ = workers._hd60_worker(str(giris))
     assert path_1080p.endswith("_1080p60.mp4")  # varsayılan davranış aynı
     assert cagri[-1][-4:] == ["--hedef", "1080p", "--fps", "60"]
 
@@ -80,5 +80,34 @@ def test_hd60_argumanlari_ayristirir():
 
 
 def test_arayuzde_4k_secenegi():
+    """4K kartı seçilebilir duruyor; VARSAYILAN 1080p (Mert, 13 Ara). 480p kartı kaldırıldı."""
     s = (RUNPOD / "ui.py").read_text(encoding="utf-8")
     assert '<input type="radio" name="res" value="4k">' in s
+    assert '<input type="radio" name="res" value="1080p" checked>' in s
+    assert '<label class="res-card active" data-val="1080p">' in s
+    assert 'name="res" value="480p"' not in s and 'data-val="480p"' not in s
+    assert "?.value||'1080p';" in s       # JS yedeği de 1080p
+    for v in ("720p", "1080p", "4k"):     # üç kart da duruyor
+        assert f'name="res" value="{v}"' in s
+
+
+def test_1080p_buyutme_yonu_kucultme():
+    """1080p üretim 1280x720: ESRGAN x2 -> 2560x1440, oradan 1920x1080'e KÜÇÜLTÜLÜR.
+
+    Eski 832x480 üretimde x2 -> 1664x960 çıkıyor ve 1920x1080'e 1,15x gerdiriliyordu
+    (bicubic büyütme, yumuşak çıktı). Bu test yönün bir daha tersine dönmesini engeller.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_cfg_yon", RUNPOD / "config.py")
+    cfg = importlib.util.module_from_spec(spec); spec.loader.exec_module(cfg)
+    w, h = cfg.uretim_boyutu("1080p")
+    assert (w, h) == (1280, 720)
+    assert w * 2 >= 1920 and h * 2 >= 1080, "ESRGAN x2 sonrası hedeften küçük kalmamalı"
+
+
+def test_arayuzde_uc_cozunurluk_karti():
+    """480p kaldırıldıktan sonra geriye tam üç kart kalır: 720p, 1080p, 4K."""
+    s = (RUNPOD / "ui.py").read_text(encoding="utf-8")
+    assert s.count('<input type="radio" name="res"') == 3
+    assert s.count('name="res" value="1080p" checked') == 1
+    assert s.count('class="res-card active"') == 1   # tek varsayılan kart
