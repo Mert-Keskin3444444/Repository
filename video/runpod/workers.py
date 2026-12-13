@@ -919,23 +919,19 @@ def _shorts_inference_worker(
     return frames
 
 
-def _shorts_encode_worker(frames, path: str):
-    """Kare listesini 60fps MP4'e kodlar. Thread'de calisir."""
+SHORTS_YEDEK_UYARISI = ("RIFE ara kare üretilemedi: shorts ffmpeg minterpolate ile 60 fps'e çevrildi "
+                        "(hareket kenarlarında bükülme olabilir)")
+
+
+def _shorts_minterpolate(frames, path: str):
+    """Son çare: ffmpeg minterpolate (hareket telafili ara kare; RIFE'tan belirgin kötü, bükülme yapar)."""
     tmpdir = tempfile.mkdtemp()
     try:
         for i, fr in enumerate(frames):
-            if hasattr(fr, 'save'):
-                img = fr
-            else:
-                import numpy as _np
-                arr = _np.array(fr)
-                if arr.dtype != _np.uint8:
-                    arr = (arr.clip(0, 1) * 255).astype(_np.uint8)
-                img = Image.fromarray(arr)
-            img.save(os.path.join(tmpdir, f"{i:05d}.png"))
+            Image.fromarray(_to_arr(fr)).save(os.path.join(tmpdir, f"{i:05d}.png"))
         try:
             subprocess.run(
-                ["ffmpeg", "-y", "-framerate", "16",
+                ["ffmpeg", "-y", "-framerate", str(config.SRC_FPS),
                  "-i", os.path.join(tmpdir, "%05d.png"),
                  "-vf", "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:vsbmc=1",
                  "-c:v", "libx264", "-preset", ARA_PRESET, "-pix_fmt", "yuv420p", "-crf", ARA_CRF, path],
@@ -946,6 +942,38 @@ def _shorts_encode_worker(frames, path: str):
             raise RuntimeError(f"Shorts ffmpeg hatasi: {stderr}")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def _shorts_encode_worker(frames, path: str):
+    """Kare listesini 60 fps MP4'e kodlar (GPU kilidi İÇİNDE çağrılmalı: RIFE GPU kullanır).
+
+    Ana üretimle aynı ara kare: önce in-process RIFE, olmazsa subprocess RIFE (+1 yeniden deneme).
+    Eskiden doğrudan ffmpeg minterpolate kullanılıyordu (H4 bulgu 5): hareket kenarlarında bükülme/
+    hayalet. O artık yalnız son çare. Döner: None ya da yedeğe düşüldüyse uyarı metni."""
+    if not frames:
+        raise RuntimeError("Shorts uretimi basarisiz: kare yok")
+    h, w = _to_arr(frames[0]).shape[:2]
+    if _clip_to_60fps(frames, path, w, h, dst_fps=60):
+        return None
+    raw = os.path.splitext(path)[0] + "_raw16.mp4"
+    try:
+        _frames_to_mp4_pipe(frames, raw, w, h)
+        for deneme in range(2):
+            if _rife_to_60(raw, None, path, dst_fps=60):
+                return None
+            _sil(path)
+            if deneme == 0 and os.path.exists(config.RIFE_SCRIPT):
+                print("[shorts] RIFE başarısız, bellek boşaltılıp bir kez yeniden deneniyor")
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            else:
+                break
+    finally:
+        _sil(raw)
+    print(f"[shorts] UYARI: {SHORTS_YEDEK_UYARISI}")
+    _shorts_minterpolate(frames, path)
+    return SHORTS_YEDEK_UYARISI
 
 
 def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
