@@ -11,13 +11,17 @@ Her klip için kataloğa kaynak URL + kaynak id + lisans yazılır (denetim izi)
 Kaynak kaydı olmayan klibi çalışma anı yükleyicisi zaten reddeder.
 
 Kaynaklar:
-  freesound  — Freesound APIv2, `filter=license:"Creative Commons 0"`.
-               API anahtarı gerekir (FREESOUND_TOKEN). Freesound'un API şartları
-               API'nin ticari kullanımını kısıtladığı için toplama TEK SEFERLİK ve
-               ÇEVRİMDIŞI yapılır: üründe canlı API çağrısı yoktur. Hız sınırı
-               60 istek/dk, 2000 istek/gün — betik kendini buna göre yavaşlatır.
-  opengameart — OpenGameArt, yalnız CC0 süzgeci (anahtar gerekmez).
+Kaynakların hepsi ANAHTARSIZ ve ÜYELİKSİZDİR (Mert'in kararı, 2026-12-13): Freesound
+kullanılmaz, üyelik/API anahtarı gerektiren hiçbir kaynak kullanılmaz.
+
+  hf          — Hugging Face'teki CC0 lisanslı ses dataset'leri. Lisans dataset'in
+                kendi `cardData.license` alanından doğrulanır; cc0-1.0 değilse
+                dataset'e hiç dokunulmaz.
+  oga_dump    — nyuuzyou/OpenGameArt-CC0 dataset'inin Sound_Effect zip paketleri
+                (~4 GB, tamamı CC0, jsonl manifestli). Toplu iniş, hız sınırı yok.
   commons     — Wikimedia Commons, yalnız CC0 / kamu malı ses dosyaları.
+  archive     — Internet Archive, yalnız CC0 / kamu malı ses öğeleri.
+  opengameart — OpenGameArt sitesi, yalnız CC0 süzgeci (oga_dump'a göre yavaş).
 
 Kullanım:
   python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane \
@@ -54,6 +58,15 @@ KABUL_LISANS = {
     "public domain": "CC0-1.0",
     "publicdomain": "CC0-1.0",
 }
+# Public Domain Mark AYRI tutulur: CC0 bir HAK FERAGATİDİR, PDM ise "bilinen telif
+# yok" BEYANIDIR. Internet Archive'daki alan kaydı arşivlerinin (ör. radio aporee)
+# çoğu PDM taşıyor ve kayıtçı adı belli. Denetlenebilir kalsın diye kataloğa kendi
+# kodu ile yazılır; MERT_SFX_PDM=0 ile tamamen dışlanabilir.
+PDM_LISANS = {
+    "http://creativecommons.org/publicdomain/mark/1.0/": "PDM-1.0",
+    "https://creativecommons.org/publicdomain/mark/1.0/": "PDM-1.0",
+    "public domain mark": "PDM-1.0",
+}
 KULLANICI_ADI = "reymantis-sfx-toplayici/1.0"   # kişisel bilgi taşımaz
 EN_UZUN_SANIYE = 120.0
 EN_KISA_SANIYE = 0.2
@@ -63,8 +76,13 @@ def _lisans_kodu(ham):
     """Kaynağın yazdığı lisans metnini kanonik koda çevirir; tanımadıysa None."""
     if not ham:
         return None
-    s = str(ham).strip().lower().rstrip("/") + ("/" if str(ham).strip().endswith("/") else "")
-    return KABUL_LISANS.get(str(ham).strip().lower()) or KABUL_LISANS.get(s)
+    anahtar = str(ham).strip().lower()
+    kod = KABUL_LISANS.get(anahtar)
+    if kod:
+        return kod
+    if os.environ.get("MERT_SFX_PDM", "1") == "1":
+        return PDM_LISANS.get(anahtar)
+    return None
 
 
 def _istek(url, basliklar=None, bayt=False, deneme=4):
@@ -112,32 +130,97 @@ class HizFreni:
 
 # ───────────────────────────── kaynaklar ────────────────────────────────────
 
-def freesound_ara(terim, adet, fren, token):
-    """CC0 süzgeçli arama. Dönen her kayıt {ad, url, id, lisans, indir, sure, etiketler}."""
-    alanlar = "id,name,license,duration,tags,previews,url,channels,samplerate"
-    q = urllib.parse.urlencode({
-        "query": terim, "page_size": min(150, max(15, adet * 3)), "fields": alanlar,
-        "filter": f'license:"Creative Commons 0" duration:[{EN_KISA_SANIYE} TO {EN_UZUN_SANIYE}]',
-        "sort": "rating_desc", "token": token})
+# Hugging Face'te lisansı doğrulanmış CC0 ses dataset'leri. Her biri için
+# `cardData.license` çalışma anında yeniden denetlenir; cc0-1.0 değilse atlanır.
+HF_DATASETLERI = (
+    "cueharbor/sound-library",      # ~2850 ses, oyun/UI/vurmalı, cc0-1.0
+    "wyzowl/sfx-kit",               # ~320 ses, metadata.jsonl ile tarifli, cc0-1.0
+    "cueharbor/starter-instruments",
+)
+HF_SES_UZANTILARI = (".wav", ".flac", ".ogg", ".mp3")
+
+
+def hf_dosya_listesi(dataset, fren):
+    """(indirme_url, yol) listesi. Dataset'in lisansı CC0 değilse boş döner."""
     fren.bekle()
     try:
-        veri = _istek(f"https://freesound.org/apiv2/search/text/?{q}")
+        bilgi = _istek(f"https://huggingface.co/api/datasets/{dataset}")
     except Exception as exc:
-        print(f"  ! freesound arama hatası ({terim}): {str(exc)[:160]}")
+        print(f"  ! hf {dataset}: {str(exc)[:140]}")
+        return []
+    lisans = str((bilgi.get("cardData") or {}).get("license") or "")
+    if _lisans_kodu(lisans) is None:
+        print(f"  - hf {dataset} atlandı: lisans '{lisans}' CC0 değil")
         return []
     cikti = []
-    for s in veri.get("results", []):
-        kod = _lisans_kodu(s.get("license"))
-        if kod is None:                     # süzgece rağmen CC0 olmayan kayıt: atla
-            print(f"  - atlandı (lisans '{s.get('license')}'): {s.get('name')}")
+    for s in bilgi.get("siblings") or []:
+        yol = s.get("rfilename", "")
+        if yol.lower().endswith(HF_SES_UZANTILARI):
+            cikti.append((f"https://huggingface.co/datasets/{dataset}/resolve/main/"
+                          + urllib.parse.quote(yol), yol))
+    return cikti
+
+
+_HF_ONBELLEK = {}
+
+
+def hf_ara(terim, adet, fren):
+    """Dataset dosya yollarında terim kelimelerini arar (yollar tarifsel:
+    one-shots/fx/whoosh-fast.wav gibi)."""
+    if not _HF_ONBELLEK:
+        for ds in HF_DATASETLERI:
+            _HF_ONBELLEK[ds] = hf_dosya_listesi(ds, fren)
+    # Kelime sınırıyla eşleşme: alt dizi araması "cat" -> "catalogs/" gibi yanlış
+    # pozitifler üretiyordu. Yol kelimelere bölünüp küme kesişimine bakılır.
+    kelimeler = {k for k in re.split(r"[^a-z0-9]+", terim.lower()) if len(k) > 2}
+    cikti = []
+    for ds, dosyalar in _HF_ONBELLEK.items():
+        for url, yol in dosyalar:
+            kucuk = yol.lower()
+            yol_kelimeleri = {w for w in re.split(r"[^a-z0-9]+", kucuk) if len(w) > 2}
+            if kelimeler and kelimeler <= yol_kelimeleri:
+                cikti.append({"ad": os.path.basename(yol), "lisans": "CC0-1.0",
+                              "url": f"https://huggingface.co/datasets/{ds}/blob/main/{yol}",
+                              "id": f"hf:{ds}:{yol}", "indir": url, "sure": 0.0,
+                              "etiketler": [w for w in re.split(r"[^a-z0-9]+", kucuk) if len(w) > 2]})
+    return cikti[:max(adet * 3, 10)]
+
+
+def archive_ara(terim, adet, fren):
+    """Internet Archive: yalnız CC0 / kamu malı ses öğeleri."""
+    q = urllib.parse.urlencode({
+        "q": f'mediatype:audio AND ({terim}) AND (licenseurl:*publicdomain* OR '
+             f'rights:"public domain" OR licenseurl:*zero*)',
+        "fl[]": "identifier", "rows": min(20, max(5, adet)), "output": "json"})
+    fren.bekle()
+    try:
+        veri = _istek(f"https://archive.org/advancedsearch.php?{q}")
+    except Exception as exc:
+        print(f"  ! archive arama hatası ({terim}): {str(exc)[:140]}")
+        return []
+    cikti = []
+    for doc in (veri.get("response", {}).get("docs") or [])[:adet]:
+        kimlik = doc.get("identifier")
+        if not kimlik:
             continue
-        onizleme = (s.get("previews") or {}).get("preview-hq-ogg") or \
-                   (s.get("previews") or {}).get("preview-hq-mp3")
-        if not onizleme:
+        fren.bekle()
+        try:
+            meta = _istek(f"https://archive.org/metadata/{kimlik}")
+        except Exception:
             continue
-        cikti.append({"ad": s.get("name", ""), "url": s.get("url", ""),
-                      "id": f"freesound:{s.get('id')}", "lisans": kod, "indir": onizleme,
-                      "sure": float(s.get("duration") or 0), "etiketler": s.get("tags") or []})
+        m = meta.get("metadata") or {}
+        kod = _lisans_kodu(m.get("licenseurl") or m.get("rights") or "")
+        if kod is None:
+            continue
+        for dosya in meta.get("files") or []:
+            ad = dosya.get("name", "")
+            if ad.lower().endswith(HF_SES_UZANTILARI):
+                cikti.append({"ad": ad, "lisans": kod,
+                              "url": f"https://archive.org/details/{kimlik}",
+                              "id": f"archive:{kimlik}:{ad}",
+                              "indir": f"https://archive.org/download/{kimlik}/"
+                                       + urllib.parse.quote(ad),
+                              "sure": 0.0, "etiketler": terim.split()})
     return cikti
 
 
@@ -265,10 +348,6 @@ def topla(cikti, kaynak, toplam, kuru=False, yalniz=None, fren=None):
                 katalog = katalog.get("klipler", [])
     gorulen = {k.get("kaynak_id") for k in katalog}
 
-    token = os.environ.get("FREESOUND_TOKEN", "")
-    if kaynak == "freesound" and not token and not kuru:
-        raise SystemExit("FREESOUND_TOKEN tanımlı değil. Anahtar: https://freesound.org/apiv2/apply "
-                         "(tek seferlik çevrimdışı toplama için; üründe canlı API çağrısı yok).")
     fren = fren or HizFreni()
     plan = olcekle(toplam)
     if yalniz:
@@ -282,8 +361,10 @@ def topla(cikti, kaynak, toplam, kuru=False, yalniz=None, fren=None):
         print(f"[{kategori}] {var}/{hedef} ({tip})")
         adaylar = []
         for terim in terimler:
-            if kaynak == "freesound":
-                adaylar += freesound_ara(terim, hedef - var, fren, token)
+            if kaynak == "hf":
+                adaylar += hf_ara(terim, hedef - var, fren)
+            elif kaynak == "archive":
+                adaylar += archive_ara(terim, hedef - var, fren)
             elif kaynak == "commons":
                 adaylar += commons_ara(terim, hedef - var, fren)
             elif kaynak == "opengameart":
@@ -330,7 +411,8 @@ def topla(cikti, kaynak, toplam, kuru=False, yalniz=None, fren=None):
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("--cikti", required=True, help="kütüphane dizini (ör. /workspace/sfx_kutuphane)")
-    a.add_argument("--kaynak", default="freesound", choices=["freesound", "commons", "opengameart"])
+    a.add_argument("--kaynak", default="hf",
+                   choices=["hf", "archive", "commons", "opengameart"])
     a.add_argument("--toplam", type=int, default=5100, help="hedeflenen toplam klip sayısı")
     a.add_argument("--yalniz", nargs="*", help="yalnız bu kategoriler")
     a.add_argument("--kuru", action="store_true", help="indirme, yalnız ne inecekti yaz")

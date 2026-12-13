@@ -377,3 +377,77 @@ def test_taksonomi_parser_kanonik_adlariyla_ortusuyor(araclar):
     kanonik = set(SFX_KEYWORDS.values())
     ortak = kanonik & adlar
     assert len(ortak) >= 55, f"yalnız {len(ortak)} kanonik ad karşılanıyor"
+
+
+def test_kazanc_tavani_sessizce_baglanmaz(kutuphane_dizini, sk):
+    """KK'nin bulgusu: tavana çarpıp hedefe 15 dB uzak kalan klip 'kullanıldı'
+    görünüyordu. Artık uyarı yazılıyor ve 6 dB'den fazla eksikse klip kullanılmıyor."""
+    _, eksik = sk.seviyele(np.full(4800, 0.1, np.float32), -20.0, -18.0)
+    assert eksik == pytest.approx(0.0)
+    _, eksik = sk.seviyele(np.full(4800, 0.1, np.float32), -33.0, -18.0)
+    assert eksik == pytest.approx(3.0)          # 15 dB gerekiyordu, 12 verildi
+    _, eksik = sk.seviyele(np.full(4800, 0.1, np.float32), -44.9, -18.0)
+    assert eksik == pytest.approx(14.9)
+
+    dizin, kayitlar = kutuphane_dizini
+    for k in kayitlar:
+        k["lufs"] = -44.0                        # elenmeyecek kadar yüksek, hedeften çok uzak
+    _clap_kutuphanesi(dizin, kayitlar, [0, 1, 2])
+    hedef = np.zeros(512, np.float32)
+    hedef[0] = 1.0
+    kut = sk.Kutuphane.yukle(str(dizin), metin_gomme=lambda m: hedef)
+    assert kut.uret("footsteps", saniye=2.0, tohum=0, kategori="footsteps", tip="nokta") is None
+    assert any(sk.KOD_KAZANC_TAVANI in u for u in kut.uyarilar), kut.uyarilar
+
+
+def test_eleme_uyari_kodu_grep_edilebilir(tmp_path, sk):
+    """KK'nin bulgusu: kod 'KUT_KATALOGELENDI' olarak üretiliyordu (alt çizgi eksik)."""
+    assert sk.KOD_ELENDI == "KUT_KATALOG_ELENDI"
+    _wav(tmp_path / "a.wav", "sine=f=440")
+    _wav(tmp_path / "b.wav", "sine=f=440")
+    lufs = sk.olc_lufs(str(tmp_path / "a.wav"))
+    (tmp_path / "katalog.json").write_text(json.dumps([
+        _kayit("a.wav", "x", ["x"], lufs=lufs),
+        _kayit("b.wav", "x", ["x"], lisans="CC-BY-4.0", lufs=lufs)]), encoding="utf-8")
+    kat = sk.Katalog.yukle(str(tmp_path))
+    assert any(u.startswith(sk.KOD_ELENDI) for u in kat.uyarilar), kat.uyarilar
+
+
+def test_pdm_lisansi_ayri_kodla_kabul(tmp_path, sk, araclar):
+    """PDM bir hak feragati değil beyandır: CC0 ile aynı koda KARIŞMAMALI."""
+    topla, _ = araclar
+    assert topla._lisans_kodu("https://creativecommons.org/publicdomain/mark/1.0/") == "PDM-1.0"
+    assert topla._lisans_kodu("Creative Commons 0") == "CC0-1.0"
+    _wav(tmp_path / "p.wav", "sine=f=440")
+    lufs = sk.olc_lufs(str(tmp_path / "p.wav"))
+    (tmp_path / "katalog.json").write_text(
+        json.dumps([_kayit("p.wav", "x", ["x"], lisans="PDM-1.0", lufs=lufs)]), encoding="utf-8")
+    assert len(sk.Katalog.yukle(str(tmp_path))) == 1
+
+
+def test_motor_kaydi_yeni_modulu_kullanir(kutuphane_dizini, sk, monkeypatch):
+    """KK'nin 1. engelleyicisi: modülü hiçbir şey çağırmıyordu. Artık sfx_miks'in
+    `kutuphane` motoru yeni kataloğu kullanıyor ve uyarıları işe taşıyor."""
+    dizin, kayitlar = kutuphane_dizini
+    _clap_kutuphanesi(dizin, kayitlar, [0, 1, 2])
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(RUNPOD))
+    spec = importlib.util.spec_from_file_location("sfx_miks_t", RUNPOD / "sfx_miks.py")
+    sm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sm)
+    monkeypatch.setattr(sm, "KUTUPHANE", str(dizin))
+    hedef = np.zeros(512, np.float32)
+    hedef[1] = 1.0
+    monkeypatch.setattr(sk, "clap_metin_gommeleyici", lambda *a, **kw: (lambda m: hedef))
+
+    motor = sm._kutuphane_motoru()
+    assert isinstance(motor, sm.KatalogUretici), "eski kutuphane.json yoluna düştü"
+    assert motor.kategori_alir is True
+    x = motor.uret("wind ambience", 5.0, 7, None, kategori="wind", tip="ortam")
+    assert x is not None and len(x) == int(5.0 * sk.SR)
+
+    # MotorZinciri kategoriyi geçirebiliyor mu
+    zincir = sm.MotorZinciri(["kutuphane"], {"kutuphane": lambda: motor})
+    y = zincir.uret("wind ambience", 3.0, 1, None, kategori="wind", tip="ortam")
+    assert y is not None and len(y) == int(3.0 * sk.SR)

@@ -42,7 +42,11 @@ import numpy as np
 SR = 48000
 
 # sfx_miks.KUTUPHANE_LISANSLAR ile aynı anlam; burada yazım farkları da kabul edilir.
-LISANS_BEYAZ = {"cc0", "cc0-1.0", "cc0 1.0", "cc01.0", "public domain", "kendi"}
+LISANS_BEYAZ = {"cc0", "cc0-1.0", "cc0 1.0", "cc01.0", "public domain", "kendi",
+                # PDM-1.0: Public Domain Mark. CC0 bir hak feragati, PDM ise "bilinen
+                # telif yok" beyanıdır — ayrı kodla tutulur ki denetlenebilsin ve
+                # gerekirse tek sorguyla ayıklanabilsin (MERT_SFX_PDM=0 toplamaz).
+                "pdm-1.0"}
 # 2. kademe: ürüne gömülü ticari kullanıma izinli ama CC0 olmayan kaynaklar
 # (ör. Sonniss GDC bundle: gömülü dağıtım serbest, kliplerin tek tek yeniden
 # dağıtımı yasak). Varsayılan KAPALI; MERT_SFX_KUTUPHANE_KADEME2=1 ile açılır.
@@ -69,6 +73,9 @@ TOP_K = int(os.environ.get("MERT_SFX_KUTUPHANE_TOPK", "5"))
 HEDEF_LUFS = {"ortam": -26.0, "nokta": -18.0, "dongu": -20.0}
 EN_FAZLA_KAZANC_DB = 12.0   # sessiz klibi zorla yükseltmemek için tavan
 EN_AZ_LUFS = -45.0          # bundan sessiz klip kataloğa girmez / kullanılmaz
+# Kazanç tavanından sonra hedefe bu kadardan fazla uzak kalan klip kullanılmaz:
+# "kullanıldı" görünüp duyulmayan klip, sessizce idare etmenin başka bir hâli.
+EN_FAZLA_EKSIK_DB = 6.0
 
 # Uyarı kodları. Her başarısızlık yolu AYRI kodla bildirilir: üçünün çözümü farklı
 # (katalog üretilmemiş / CLAP indirilememiş / tarif kütüphanede karşılıksız).
@@ -82,6 +89,8 @@ KOD_ADAY_YOK = "KUT_ADAY_YOK"              # kategori/tip süzgecinden klip çı
 KOD_ZAYIF_KATEGORI = "KUT_ZAYIF_KATEGORI"  # kategori otorite ama içindeki klipler tarife zayıf uyuyor
 KOD_OKUNAMADI = "KUT_KLIP_OKUNAMADI"       # seçilen dosya ffmpeg ile çözülemedi
 KOD_LUFS_YOK = "KUT_LUFS_OLCULEMEDI"       # LUFS ne katalogda var ne ölçülebildi
+KOD_ELENDI = "KUT_KATALOG_ELENDI"          # katalogdaki bazı kayıtlar elendi
+KOD_KAZANC_TAVANI = "KUT_KAZANC_TAVANI"    # klip hedef seviyeye çıkarılamadı (tavan bağlandı)
 
 
 class KutuphaneHatasi(RuntimeError):
@@ -132,14 +141,16 @@ def olc_lufs(yol):
 
 def seviyele(x, lufs, hedef_lufs, en_fazla_db=EN_FAZLA_KAZANC_DB):
     """Klibi ölçülmüş LUFS'undan hedefe getirir. Yükseltme `en_fazla_db` ile
-    sınırlı; kısma sınırsız. Ölçüm yoksa (None) dokunmaz."""
+    sınırlı; kısma sınırsız. Ölçüm yoksa (None) dokunmaz.
+
+    (ses, eksik_db) döndürür. `eksik_db` > 0 ise kazanç tavanı bağlanmış ve klip
+    hedeften o kadar sessiz kalmıştır — çağıran bunu SESSİZCE geçemez."""
     x = np.asarray(x, dtype=np.float32)
     if lufs is None or not np.isfinite(lufs) or not len(x):
-        return x
+        return x, 0.0
     fark = float(hedef_lufs) - float(lufs)
-    if fark > en_fazla_db:
-        fark = en_fazla_db
-    return (x * kazanc(fark)).astype(np.float32)
+    eksik = max(0.0, fark - float(en_fazla_db))
+    return (x * kazanc(min(fark, float(en_fazla_db)))).astype(np.float32), eksik
 
 
 def dongule(x, hedef_uzunluk, capraz=0.25, sr=SR):
@@ -279,7 +290,7 @@ class Katalog:
                 f"kütüphanede kullanılabilir klip yok ({dizin}); katalogdaki {len(ham)} kaydın "
                 f"tamamı elendi (ilk sebepler: {'; '.join(s for _, s in atlanan[:3]) or 'katalog boş'})")
         if atlanan:
-            uyarilar.append(f"{KOD_KATALOG_BOS[:-4]}ELENDI: {len(atlanan)}/{len(ham)} klip elendi "
+            uyarilar.append(f"{KOD_ELENDI}: {len(atlanan)}/{len(ham)} klip elendi "
                             f"(ilk sebep: {atlanan[0][1]})")
 
         gomme = None
@@ -306,7 +317,7 @@ class Katalog:
         return cls(kayitlar, gomme, dizin, uyarilar)
 
     # ── süzgeçler ──
-    def adaylar(self, kategori=None, tip=None, en_az_sure=None):
+    def adaylar(self, kategori=None, tip=None, ortam_suresi=False):
         """Kategori / tip / süre süzgecinden geçen kayıt indeksleri."""
         if kategori:
             idx = list(self._kategori_dizini.get(str(kategori).strip().lower(), []))
@@ -316,7 +327,7 @@ class Katalog:
             idx = list(range(len(self.kayitlar)))
         if tip:
             idx = [i for i in idx if (self.kayitlar[i].get("tip") or "nokta") == tip]
-        if en_az_sure:
+        if ortam_suresi:
             # Nokta efekt kısa olabilir; ortam katmanı döngüleneceği için süre şartı
             # yalnız "çok kısa ortam"ı eler (çapraz geçiş için en az 1 sn gerekir).
             idx = [i for i in idx
@@ -377,9 +388,9 @@ class Kutuphane:
         """(kayit, skor, yontem) döndürür. Eşleşme eşiğin altındaysa (None, skor, sebep)."""
         kategori_var = bool(kategori) and bool(
             self.katalog._kategori_dizini.get(str(kategori).strip().lower()))
-        idx = self.katalog.adaylar(kategori=kategori, tip=tip, en_az_sure=True)
+        idx = self.katalog.adaylar(kategori=kategori, tip=tip, ortam_suresi=True)
         if not idx and kategori:
-            idx = self.katalog.adaylar(tip=tip, en_az_sure=True)
+            idx = self.katalog.adaylar(tip=tip, ortam_suresi=True)
             kategori_var = False
             if idx:
                 self._uyar(f"{KOD_ADAY_YOK}: '{kategori}' kategorisinde klip yok, "
@@ -442,7 +453,8 @@ class Kutuphane:
             self._uyar(yontem)        # yontem burada kodlu sebep metni
             return None
 
-        x = _oku(kayit["yol"])
+        # Nokta efektte tüm dosyayı çözmeye gerek yok: yalnız gereken kadarı okunur.
+        x = _oku(kayit["yol"], None if tip in ("ortam", "dongu") else float(saniye) + 0.1)
         if x is None or not len(x):
             self._uyar(f"{KOD_OKUNAMADI}: {kayit.get('dosya')} ffmpeg ile çözülemedi")
             return None
@@ -451,8 +463,16 @@ class Kutuphane:
         if lufs is None:              # yükleyici eleyeceği için buraya düşmemeli
             self._uyar(f"{KOD_LUFS_YOK}: {kayit.get('dosya')} seviyelenemedi, klip kullanılmadı")
             return None
-        x = seviyele(x, lufs, hedef_lufs if hedef_lufs is not None
-                     else HEDEF_LUFS.get(tip, -20.0))
+        hedef = hedef_lufs if hedef_lufs is not None else HEDEF_LUFS.get(tip, -20.0)
+        x, eksik_db = seviyele(x, lufs, hedef)
+        if eksik_db > EN_FAZLA_EKSIK_DB:
+            self._uyar(f"{KOD_KAZANC_TAVANI}: {kayit.get('dosya')} {lufs:.1f} LUFS, hedef "
+                       f"{hedef:.1f}; 12 dB tavandan sonra {eksik_db:.1f} dB eksik kalıyor "
+                       f"(duyulmayacak) → klip KULLANILMADI")
+            return None
+        if eksik_db > 0.0:
+            self._uyar(f"{KOD_KAZANC_TAVANI}: {kayit.get('dosya')} hedeften {eksik_db:.1f} dB "
+                       "sessiz kaldı (kazanç tavanı bağlandı)")
         n = int(round(float(saniye) * SR))
         x = dongule(x, n) if tip in ("ortam", "dongu") else x[:n].copy()
         self.secimler.append({"tarif": metin, "dosya": kayit.get("dosya"), "skor": round(skor, 4),

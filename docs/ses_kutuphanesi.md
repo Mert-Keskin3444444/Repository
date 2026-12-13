@@ -15,13 +15,25 @@ Lisans üç kez denetlenir: kaynak sorgusunda süzgeç, indirmeden önce
 
 | Kaynak | Lisans | Durum |
 |---|---|---|
-| Freesound (yalnız `license:"Creative Commons 0"` süzgeci) | CC0-1.0 | Birincil kaynak. `FREESOUND_TOKEN` gerekir. |
-| Wikimedia Commons (yalnız CC0 / kamu malı) | CC0-1.0 | Verimi düşük (sorgu başına 1-2 klip), tamamlayıcı. |
-| OpenGameArt (yalnız CC0 süzgeci) | CC0-1.0 | Oyun/UI efektleri için iyi. |
+| Internet Archive (yalnız CC0 / kamu malı beyanlı öğeler) | CC0-1.0 / PDM-1.0 | Birincil: gerçek dünya alan kayıtları burada (radio aporee gibi, kayıtçı adı belli). |
+| nyuuzyou/OpenGameArt-CC0 (Sound_Effect paketleri) | CC0-1.0 | Birincil: ~1.700 dosya, oyun/darbe/UI/ayak sesi. |
+| Hugging Face CC0 ses dataset'leri | CC0-1.0 | Dar: oyun/UI/vurmalı ağırlıklı. Lisans `cardData.license`'tan doğrulanır. |
+| Wikimedia Commons (yalnız CC0 / kamu malı) | CC0-1.0 | Verimi düşük (sorgu başına 1-2 klip). |
+| OpenGameArt sitesi (CC0 süzgeci) | CC0-1.0 | oga_dump'a göre yavaş, yedek. |
 | Kendi kayıtlarımız | `kendi` | Serbest. |
-| **BBC Sound Effects (RemArc)** | — | **ALINMAZ.** Ticari kullanıma kapalı; BBC para kazanmayı ve reklam gelirini ticari sayıyor, ticari kullanım Pro Sound Effects lisansı istiyor. |
-| Pixabay, Mixkit, ZapSplat | kendi lisansları | Alınmaz: CC0 değil, yeniden dağıtım kısıtlı / atıf yükümlülüğü var. |
-| Sonniss GDC Game Audio Bundle | Sonniss royalty-free | 2. kademe, **varsayılan kapalı**. Ürüne gömülü ticari kullanım serbest, klipleri tek tek yeniden dağıtmak yasak. `MERT_SFX_KUTUPHANE_KADEME2=1` ile açılır. |
+| **Freesound** | CC0 (sesler) | **KULLANILMIYOR** — Mert üyelik/API anahtarı vermiyor (2026-12-13). Kod yolu kaldırıldı. |
+| **BBC Sound Effects (RemArc)** | — | **ALINMAZ.** Ticari kullanıma kapalı. |
+| Pixabay, Mixkit, ZapSplat | kendi lisansları | Alınmaz: CC0 değil, yeniden dağıtım kısıtlı / atıf yükümlülüğü. |
+| Sonniss GDC bundle | Sonniss royalty-free | 2. kademe, varsayılan KAPALI (`MERT_SFX_KUTUPHANE_KADEME2=1`). |
+
+### CC0 ile PDM farkı (önemli)
+
+**CC0 bir hak feragatidir**, **Public Domain Mark (PDM) ise bir beyandır**: "bu eserde
+bilinen telif hakkı yok". Internet Archive'daki alan kaydı arşivlerinin çoğu PDM
+taşıyor ve kayıtçı adı belli. İkisi kataloğa **ayrı kodlarla** (`CC0-1.0`, `PDM-1.0`)
+yazılır, böylece PDM'li klipler tek sorguyla ayıklanabilir. `MERT_SFX_PDM=0` ile
+PDM'li hiçbir klip toplanmaz. Bu bir hukuki yorum, kesinlik değil: PDM'li kaynaklara
+güvenip güvenmemek kalite kontrol ve Y2'nin kararıdır.
 
 Freesound'un **sesleri** CC0'dır, ama Freesound **API'sinin** şartları API'nin ticari
 kullanımını kısıtlar. Bu yüzden toplama **tek seferlik ve çevrimdışıdır**: üründe
@@ -35,11 +47,10 @@ eksik olan klibi çalışma anı yükleyicisi reddeder (denetim izi zorunlu).
 
 ```bash
 # 1) Topla (tek seferlik, çevrimdışı; kesintide kaldığı yerden devam eder)
-export FREESOUND_TOKEN=...            # https://freesound.org/apiv2/apply
-python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane \
-    --kaynak freesound --toplam 5100
-python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane --kaynak opengameart
-python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane --kaynak commons
+for K in archive hf commons opengameart; do
+  python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane \
+      --kaynak "$K" --toplam 5100
+done
 
 # 2) Ölç + gömme indeksi üret (GPU'da hızlı)
 python tools/ses_kutuphanesi/indeksle.py --dizin /workspace/sfx_kutuphane
