@@ -1,0 +1,110 @@
+# Hazır ses efekti kütüphanesi ve otomatik eşleştirme
+
+Üretim motorları (MMAudio / AudioLDM2 / Stable Audio) bazen işe yarar ses üretmiyor.
+13 Aralık Faz F testinde sahne 1'de ayak sesi hiç istenmedi, sahne 2'nin üretimi
+neredeyse sessiz çıktı ve karıştırıcı o sessizliği kendi RMS'ine bölerek tam seviyeye
+yükseltti. Bu kütüphane o boşluğun **tabanıdır**: lisansı belgelenmiş hazır
+kayıtlardan sahneye uygun olanı seçer. Üretim yolunu kaldırmaz.
+
+## Lisans kuralı
+
+Yalnızca **kaynağın kendi üst verisinde açıkça CC0 / kamu malı** yazan dosyalar
+alınır. Lisansı belirsiz, eksik ya da başka bir CC türü olan dosya indirilmez.
+Lisans üç kez denetlenir: kaynak sorgusunda süzgeç, indirmeden önce
+`topla._lisans_kodu`, çalışma anında `Katalog.yukle`.
+
+| Kaynak | Lisans | Durum |
+|---|---|---|
+| Freesound (yalnız `license:"Creative Commons 0"` süzgeci) | CC0-1.0 | Birincil kaynak. `FREESOUND_TOKEN` gerekir. |
+| Wikimedia Commons (yalnız CC0 / kamu malı) | CC0-1.0 | Verimi düşük (sorgu başına 1-2 klip), tamamlayıcı. |
+| OpenGameArt (yalnız CC0 süzgeci) | CC0-1.0 | Oyun/UI efektleri için iyi. |
+| Kendi kayıtlarımız | `kendi` | Serbest. |
+| **BBC Sound Effects (RemArc)** | — | **ALINMAZ.** Ticari kullanıma kapalı; BBC para kazanmayı ve reklam gelirini ticari sayıyor, ticari kullanım Pro Sound Effects lisansı istiyor. |
+| Pixabay, Mixkit, ZapSplat | kendi lisansları | Alınmaz: CC0 değil, yeniden dağıtım kısıtlı / atıf yükümlülüğü var. |
+| Sonniss GDC Game Audio Bundle | Sonniss royalty-free | 2. kademe, **varsayılan kapalı**. Ürüne gömülü ticari kullanım serbest, klipleri tek tek yeniden dağıtmak yasak. `MERT_SFX_KUTUPHANE_KADEME2=1` ile açılır. |
+
+Freesound'un **sesleri** CC0'dır, ama Freesound **API'sinin** şartları API'nin ticari
+kullanımını kısıtlar. Bu yüzden toplama **tek seferlik ve çevrimdışıdır**: üründe
+canlı Freesound API çağrısı yoktur, çalışma anında yalnız yerel dosyalar okunur.
+Hız sınırına (60 istek/dk, 2000 istek/gün) `topla.HizFreni` uyar.
+
+Her klip için kataloğa **kaynak URL + kaynak id + lisans** yazılır. Bu üçlüsü
+eksik olan klibi çalışma anı yükleyicisi reddeder (denetim izi zorunlu).
+
+## Kurulum
+
+```bash
+# 1) Topla (tek seferlik, çevrimdışı; kesintide kaldığı yerden devam eder)
+export FREESOUND_TOKEN=...            # https://freesound.org/apiv2/apply
+python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane \
+    --kaynak freesound --toplam 5100
+python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane --kaynak opengameart
+python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane --kaynak commons
+
+# 2) Ölç + gömme indeksi üret (GPU'da hızlı)
+python tools/ses_kutuphanesi/indeksle.py --dizin /workspace/sfx_kutuphane
+
+# 3) Eşiği ÖLÇÜMLE belirle, sonucu ses_kutuphanesi.VARSAYILAN_ESIK'e işle
+python tools/ses_kutuphanesi/kalibre.py --dizin /workspace/sfx_kutuphane \
+    --rapor /mnt/project-files/ses_kutuphanesi/ESIK_KALIBRASYON.md
+```
+
+Depolama: 48 kHz 16-bit FLAC, ~5.100 klip ≈ 3,2 GB. Gömme indeksi ~10 MB.
+
+## Taksonomi
+
+`tools/ses_kutuphanesi/taksonomi.py`: 225 kategori, hedef adetlerle. Kategori adları
+`mert_engine.prompt.parser.SFX_KEYWORDS` kanonik adlarıyla aynıdır (var olduğu
+yerde), böylece parser'ın verdiği ad doğrudan kategoriye düşer. Parser'ın henüz
+üretemediği kategorilere (nefes, havuz, oda tonu, yüzey bazlı ayak sesleri…)
+serbest-kelime CLAP eşleşmesiyle ulaşılır; parser taksonomisini genişletmek ayrı
+iştir.
+
+Tipler: `ortam` (döngülenen yatak), `nokta` (tek olay), `dongu` (tekrar eden
+hareket; olay penceresi boyunca döngülenir).
+
+## Eşleştirme
+
+1. Parser kanonik kategoriyi verdiyse **kategori otoritedir**: arama o kategoriyle
+   sınırlanır ve CLAP yalnız içinden en uygununu **sıralar, veto etmez**. Aksi hâlde
+   "sahnede yürüyen adam var ama CLAP bizim İngilizce tarifimizi beğenmedi" diye
+   ayak sesi hiç konmazdı — Faz F'deki boşluğun aynısı. Kategori içi uyum
+   `MERT_SFX_KUTUPHANE_KATEGORI_TABAN` altındaysa `KUT_ZAYIF_KATEGORI` uyarısı yazılır.
+2. Kategori yoksa tarif metni CLAP ile gömülür, katalog matrisiyle tek çarpımda
+   kosinüs alınır. **Eşiğin altı vetodur**: alakasız klip videoya girmez.
+3. Seçim `argmax` değil **tohumlu top-k**: en iyiden 0,05'ten fazla kopmayanlar
+   havuza girer, tohumla biri seçilir. Aynı tarif her videoda aynı sesi vermez,
+   aynı tohum aynı sonucu verir.
+4. Seviye klibin **ölçülmüş** LUFS'undan hedefe getirilir; yükseltme 12 dB ile
+   sınırlıdır ve LUFS'u olmayan/ölçülemeyen klip kullanılmaz (tahmin yok).
+5. `ortam`/`dongu` eşit güçlü çapraz geçişle sahne süresine döngülenir (kosinüs
+   rampası; doğrusal rampa korelasyonsuz seste dikişte −3 dB çukur bırakır).
+
+## Sessiz hata yok
+
+Her başarısızlık yolu **ayrı kodla** bildirilir, çünkü üçünün çözümü farklıdır:
+
+| Kod | Anlamı | Çözüm |
+|---|---|---|
+| `KUT_KATALOG_YOK` | katalog.json yok/okunamadı | topla.py + indeksle.py koş |
+| `KUT_KATALOG_BOS` | katalog var, tüm kayıtlar elendi | eleme sebeplerine bak (lisans/dosya/sessiz) |
+| `KUT_GOMME_YOK` | gomme.npy yok ya da katalogla uyumsuz | indeksle.py yeniden koş |
+| `KUT_CLAP_YOK` | CLAP modeli yüklenemedi | HF erişimi / disk |
+| `KUT_ESIK_ALTI` | en iyi eşleşme eşiğin altında | kategoriye klip ekle |
+| `KUT_ADAY_YOK` | kategori/tip süzgecinden klip çıkmadı | kategori boşluğu, topla.py |
+| `KUT_ZAYIF_KATEGORI` | kategori otorite ama içi tarife zayıf uyuyor | kategori kalitesi düşük |
+| `KUT_KLIP_OKUNAMADI` | dosya ffmpeg ile çözülemedi | dosya bozuk |
+| `KUT_LUFS_OLCULEMEDI` | LUFS ne katalogda var ne ölçülebildi | indeksle.py |
+
+`Kutuphane.yukle_yumusak()` kütüphane olmadan da çalışmaya izin verir, ama sebebi
+her zaman kodlu bir uyarı olarak döndürür. Uyarılar `kut.uyarilar` listesindedir ve
+işin (job) uyarılarına yazılmalıdır.
+
+## Henüz yapılmadı
+
+* Eşik sayısı (`VARSAYILAN_ESIK = 0.15`) **kalibre edilmedi**; `kalibre.py` gerçek
+  katalog üzerinde koşunca gelecek sayıyla değişecek.
+* `sfx_miks.MOTORLAR` kaydına bağlanması ayrı küçük PR (sfx_miks.py dosya kilidi).
+* Kütüphane öncelikli mi yedek mi olacağı ölçümle kararlaştırılacak: aynı sahneler
+  üzerinde üç kol (yalnız MMAudio / yalnız kütüphane / MMAudio + eksikte kütüphane
+  tabanı), ölçüt ses QC'sinin CLAP skorları.
