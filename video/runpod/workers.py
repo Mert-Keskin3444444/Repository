@@ -318,6 +318,58 @@ def _video_duration(path: str) -> float:
     return 0.0
 
 
+def _video_frame_count(path: str) -> int:
+    """Video akışındaki gerçek kare sayısı (-count_frames: nb_frames metadata'sı çoğu mp4'te yanlış/boş)."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+         "-show_entries", "stream=nb_read_frames", "-of", "default=nw=1:nk=1", path],
+        capture_output=True, text=True,
+    )
+    try:
+        return int((r.stdout or "").strip())
+    except ValueError:
+        return 0
+
+
+def _sure_kilitle_worker(path: str, hedef_sure: float, fps: int = 60) -> str:
+    """Teslimden hemen önceki son güvenlik kilidi (FAZ H Madde 4a): hedef_sure*fps'ten FAZLA kare varsa
+    -frames:v + -t ile tam o sayıya/süreye kırpar (stream copy, GPU yok, yeniden kodlama yok).
+
+    Kök sebep: zincirleme (chain) + RIFE örnekleme (_rife_plani'daki dahil uç nokta) ve hd60/lipsync
+    adımlarındaki kümülatif yuvarlama, 10 sn istekte 602 kare/10.034 sn gibi küçük taşmalar biriktirebilir
+    (FAZ F ölçümü, Y1 kanıtı). Her ara adımı tek tek düzeltmek yerine teslimden önce TEK noktada kilitlenir:
+    kare sayısı hedefin altındaysa dokunulmaz (üretilmeyen kareyi uydurmaz; QC bunu ayrıca yakalar)."""
+    if hedef_sure <= 0 or fps <= 0:
+        return path
+    hedef_kare = round(hedef_sure * fps)
+    if hedef_kare <= 0:
+        return path
+    n = _video_frame_count(path)
+    if n <= 0 or n <= hedef_kare:
+        return path
+    kilitli = path.replace(".mp4", "_kilitli.mp4")
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", path,
+             "-map", "0:v:0", "-map", "0:a?",
+             "-frames:v", str(hedef_kare), "-t", f"{hedef_kare / fps:.6f}",
+             "-c", "copy", "-movflags", "+faststart", kilitli],
+            check=True, capture_output=True,
+        )
+    except subprocess.CalledProcessError as e:
+        stderr = (e.stderr or b"").decode(errors="replace")[-300:]
+        print(f"[kilitle] kare kilidi basarisiz ({n} -> {hedef_kare}), kirpilmamis video teslim: {stderr}")
+        return path
+    if not (os.path.isfile(kilitli) and os.path.getsize(kilitli) > 0):
+        return path
+    print(f"[kilitle] kare sayisi kilitlendi: {n} -> {hedef_kare} kare ({hedef_kare / fps:.3f} sn)")
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    return kilitli
+
+
 # ---------------------------------------------------------------------------
 # GPU uretim is fonksiyonlari
 # ---------------------------------------------------------------------------

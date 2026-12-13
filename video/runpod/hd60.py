@@ -290,7 +290,11 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
             # BGR -> RGB GPU'da (CPU'da [:, :, ::-1] kopyası yok)
             b = torch.from_numpy(fr).cuda(non_blocking=True).permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.
             y = m(b).clamp(0, 1).float()
-            y = torch.nn.functional.interpolate(y, size=(th, tw), mode="bicubic", antialias=True).clamp(0, 1)
+            # antialias=False: x2plus çıktısı zaten ~0.75x (1080p hedef) ila 1.5x (4K hedef) arasında yeniden
+            # boyutlandırılıyor; antialias'ın alçak geçiren filtresi GAN'ın kendi yumuşatmasının üstüne
+            # binip uzak plandaki küçük yüzlerde doku kaybı ("plastik" görünüm) yaratıyordu. Oranlar ılımlı
+            # (aliasing riski düşük) olduğundan antialias kapatmak keskinliği geri verir (H2, FAZ H Madde 4b).
+            y = torch.nn.functional.interpolate(y, size=(th, tw), mode="bicubic", antialias=False).clamp(0, 1)
             if renk is not None:
                 if torch.device(renk.cihaz) != y.device:
                     renk.to(y.device)
