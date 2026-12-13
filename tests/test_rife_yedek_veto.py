@@ -1,0 +1,181 @@
+"""H4: RIFE yedeği (kare tekrarı) 60 fps kuralını çiğner -> QC P0 veto ve iş başarılı dönmez.
+
+İki yol: (1) üretim işareti job["rife_yedek"] -> RIFE_FALLBACK, (2) işaret olmasa da videoda 16 fps kare
+tekrarı kadansı (ardışık kare farkı) -> FRAME_DUPLICATION_16FPS. GPU'suz."""
+import asyncio
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+RUNPOD = Path(__file__).resolve().parent.parent / "video" / "runpod"
+sys.path.insert(0, str(RUNPOD))
+import qc_kapisi  # noqa: E402
+
+THR = dict(qc_kapisi.DEFAULT_THRESHOLDS)
+FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def _stderr(farklar):
+    return "\n".join(f"[Parsed_metadata_6 @ 0x1] lavfi.signalstats.YAVG={f}" for f in farklar)
+
+
+def _tekrar_dizisi(n_kaynak):
+    """16 fps -> 60 fps kare tekrarı: her kaynak kare 3 ya da 4 kez (fps filtresi deseni)."""
+    out = []
+    for j in range(1, n_kaynak * 60 // 16):
+        out.append(0.0 if int(j * 16 / 60) == int((j - 1) * 16 / 60) else 3.1)
+    return out
+
+
+class TestKadans:
+    def test_tekrar_deseni_red(self):
+        r = qc_kapisi.kare_tekrari_analizi(_stderr(_tekrar_dizisi(80)), 60.0, 5.0, THR)
+        assert r["pass"] is False and r["kapsam"] > 0.9
+        assert "16 fps" in r["error"]
+
+    def test_gercek_ara_kare_gecer(self):
+        r = qc_kapisi.kare_tekrari_analizi(_stderr([0.8] * 299), 60.0, 5.0, THR)
+        assert r["pass"] is True and r["kapsam"] == 0.0
+
+    def test_durgun_sahne_gecer(self):
+        # hiç değişen kare yok (tamamen durağan): kadans yok, RED değil
+        r = qc_kapisi.kare_tekrari_analizi(_stderr([0.01] * 299), 60.0, 5.0, THR)
+        assert r["pass"] is True
+
+    def test_duzensiz_degisim_gecer(self):
+        # yavaş sahnede eşik çevresinde düzensiz geçişler: 3-4 kare ardışık dizi oluşmaz
+        farklar = [0.0, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.2, 0.0] * 30
+        assert qc_kapisi.kare_tekrari_analizi(_stderr(farklar), 60.0, 5.0, THR)["pass"] is True
+
+    def test_klibin_yarisi_tekrar_red(self):
+        # 2 klipten biri RIFE'sız: videonun yarısı tekrar kadansında
+        farklar = _tekrar_dizisi(40) + [0.8] * 150
+        r = qc_kapisi.kare_tekrari_analizi(_stderr(farklar), 60.0, 5.0, THR)
+        assert r["pass"] is False and 0.4 < r["kapsam"] < 0.6
+
+    def test_kisa_tekrar_parcasi_esigin_altinda(self):
+        farklar = [0.8] * 250 + _tekrar_dizisi(12)
+        assert qc_kapisi.kare_tekrari_analizi(_stderr(farklar), 60.0, 5.0, THR)["pass"] is True
+
+    def test_60fps_olmayan_video_atlanir(self):
+        r = qc_kapisi.kare_tekrari_analizi(_stderr(_tekrar_dizisi(80)), 24.0, 5.0, THR)
+        assert r["pass"] is True and r["skipped"] == "not_60fps"
+
+
+class TestVeto:
+    def test_rife_yedek_p0(self):
+        v = qc_kapisi.veto_kuralı_uygula({"rife_yedek": True}, {})
+        assert v["karar"] == "RED" and "RIFE_FALLBACK" in v["p0"]
+
+    def test_kare_tekrari_p0(self):
+        v = qc_kapisi.veto_kuralı_uygula({"kare_tekrari": True}, {})
+        assert v["karar"] == "RED" and "FRAME_DUPLICATION_16FPS" in v["p0"]
+
+    def test_temiz_onay(self):
+        assert qc_kapisi.veto_kuralı_uygula({}, {})["karar"] == "ONAYLANDI"
+
+
+def _video(yol, kaynak_fps_tekrar: bool):
+    """Yavaş dönen test görüntüsü: tekrarlı (16 fps kareler tekrarla 60) ya da gerçek 60 fps."""
+    # Kaynak hızında zaman tabanı (lavfi r): 16'da üretilip fps=60 ile tekrarlanır, ya da doğrudan 60'ta.
+    r = 16 if kaynak_fps_tekrar else 60
+    vf = "select=eq(n\\,0),loop={n}:1:0,setpts=N/{r}/TB,rotate=a=t*0.05".format(n=3 * r - 1, r=r)
+    if kaynak_fps_tekrar:
+        vf += ",fps=60"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r={r}:d=1",
+                    "-vf", vf, "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", "-r", "60", str(yol)],
+                   check=True)
+    return str(yol)
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+class TestGercekVideo:
+    def test_tekrarli_video_yakalanir(self, tmp_path):
+        r = qc_kapisi.check_dup_frames(_video(tmp_path / "t.mp4", True), THR)
+        assert r["kare_tekrari"]["pass"] is False
+
+    def test_gercek_60fps_gecer(self, tmp_path):
+        r = qc_kapisi.check_dup_frames(_video(tmp_path / "g.mp4", False), THR)
+        assert r["kare_tekrari"]["pass"] is True
+
+    def test_run_qc_rife_yedek_isareti_red(self, tmp_path):
+        yol = _video(tmp_path / "g.mp4", False)
+        temiz = qc_kapisi.run_qc(yol, kare_tarama=False)
+        assert "RIFE_FALLBACK" not in temiz["p0"] and "FRAME_DUPLICATION_16FPS" not in temiz["p0"]
+        r = qc_kapisi.run_qc(yol, kare_tarama=False, rife_yedek=True)
+        assert r["pass"] is False and "RIFE_FALLBACK" in r["p0"]
+        assert any(str(e).startswith("rife_fallback") for e in r["errors"])
+
+    def test_run_qc_tekrar_isaretsiz_de_red(self, tmp_path):
+        r = qc_kapisi.run_qc(_video(tmp_path / "t.mp4", True), kare_tarama=False)
+        assert r["pass"] is False and "FRAME_DUPLICATION_16FPS" in r["p0"]
+
+
+@pytest.fixture
+def sm(monkeypatch, tmp_path):
+    pytest.importorskip("torch")
+    pytest.importorskip("fastapi")
+    monkeypatch.syspath_prepend(str(RUNPOD.parent))
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    for m in ("server_main", "workers", "model_loader", "state", "jobs", "config", "ui", "qc_kapisi"):
+        sys.modules.pop(m, None)
+    import server_main
+    return server_main
+
+
+def test_is_reddi_yalniz_60fps_kodlari(sm):
+    assert sm._qc_is_reddi({"p0": ["RIFE_FALLBACK", "WRONG_RESOLUTION"]}) == ["RIFE_FALLBACK"]
+    assert sm._qc_is_reddi({"p0": ["FRAME_DUPLICATION_16FPS"]}) == ["FRAME_DUPLICATION_16FPS"]
+    assert sm._qc_is_reddi({"p0": ["WRONG_RESOLUTION"], "p1": ["VISION_ANOMALY"]}) == []
+    assert sm._qc_is_reddi({}) == [] and sm._qc_is_reddi(None) == []
+    msg = sm._qc_red_mesaji(["RIFE_FALLBACK"], "/x/wan_1.mp4")
+    assert "60 fps" in msg and "wan_1.mp4" in msg and "teslim edilmedi" in msg
+
+
+def test_apply_qc_rife_yedek_iletir(sm, monkeypatch):
+    gelen = {}
+
+    def sahte(path, dur, res, **kw):
+        gelen.update(kw)
+        return {"pass": False, "karar": "RED", "p0": ["RIFE_FALLBACK"], "p1": [], "errors": ["rife_fallback"]}
+
+    monkeypatch.setattr(sm, "_QC_OK", True)
+    monkeypatch.setattr(sm, "_run_qc", sahte)
+    sonuc = asyncio.run(sm._apply_qc("x.mp4", 5.0, "4k", rife_yedek=True))
+    assert gelen["rife_yedek"] is True and sonuc["p0"] == ["RIFE_FALLBACK"]
+
+
+def test_is_akisi_red_kodunda_basarisiz(sm):
+    """İş akışı: QC 60 fps reddi gelince RuntimeError ile iş 'error' olur, video silinmez (red_video)."""
+    import inspect
+    kaynak = inspect.getsource(sm)
+    blok = kaynak[kaynak.index("rife_yedek=bool(job.get(\"rife_yedek\"))"):]
+    blok = blok[:blok.index('job["status"]   = "done"')]
+    assert "_qc_is_reddi(qc_result)" in blok and "raise RuntimeError" in blok
+    assert 'job["red_video"]' in blok and "path = None" in blok
+
+
+def test_reroll_onceki_isareti_temizler():
+    pytest.importorskip("torch")
+    sys.path.insert(0, str(RUNPOD.parent))
+    for m in ("workers", "state", "config"):
+        sys.modules.pop(m, None)
+    import workers
+    job = {"rife_yedek": [1]}
+
+    class Dur(Exception):
+        pass
+
+    def dur():
+        raise Dur
+    orj = workers._wan_hazirla
+    workers._wan_hazirla = dur
+    try:
+        with pytest.raises(Dur):
+            workers._generate_clips_worker("p", "n", 4, 4, 5, 1, 4, 1.0, 1, "ts", "u", job=job)
+    finally:
+        workers._wan_hazirla = orj
+    assert "rife_yedek" not in job

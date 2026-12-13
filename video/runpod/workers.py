@@ -575,6 +575,8 @@ def _generate_clips_worker(
     üretir, bağlantı noktasında renk eşlenir. T2V sunucuda başlangıç karesi verilemediği için yok sayılır."""
     clip_60_paths: list = []
     intermediates: list = []
+    if job is not None:
+        job.pop("rife_yedek", None)  # re-roll: önceki denemenin işareti bu denemeye taşınmasın
     _wan_hazirla()  # tembel bırakılan Wan'ı geri getir (WAN_TEMBEL_YUKLEME)
 
     # final_prompt: tek metin (tüm klipler) ya da klip başına liste (sahne akışı)

@@ -325,15 +325,30 @@ def _ses_bekleniyor(req) -> bool:
     return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip())
 
 
+# 60 fps kuralı (Mert): bu P0'lardan biri varsa iş BAŞARILI dönmez (diğer QC hataları uyarıyla teslim edilir)
+QC_IS_REDDI = ("RIFE_FALLBACK", "FRAME_DUPLICATION_16FPS")
+
+
+def _qc_is_reddi(qc_result) -> list:
+    """İşi başarısız saydıran QC P0 kodları (yoksa boş liste)."""
+    return [k for k in ((qc_result or {}).get("p0") or []) if k in QC_IS_REDDI]
+
+
+def _qc_red_mesaji(kodlar, path) -> str:
+    return (f"QC RED ({', '.join(kodlar)}): RIFE ara kare üretemedi ya da video kare tekrarı içeriyor; "
+            f"60 fps kuralı sağlanmadı, video teslim edilmedi. İncelemek için saklandı: {os.path.basename(path)}")
+
+
 async def _apply_qc(path: str, duration_secs: float, resolution: str,
-                    audio_bekleniyor: bool = False) -> dict:
+                    audio_bekleniyor: bool = False, rife_yedek: bool = False) -> dict:
     if not _QC_OK:
         return {}
     try:
         req_dur = duration_secs if duration_secs > 0 else None
         qc = await workers._in_thread(_run_qc, path, req_dur, resolution,
                                       audio_bekleniyor=audio_bekleniyor,
-                                      target_fps=workers.uretim_fps(resolution))
+                                      target_fps=workers.uretim_fps(resolution),
+                                      rife_yedek=rife_yedek)
         summary = {
             "pass":         qc["pass"],
             "karar":        qc.get("karar"),
@@ -669,10 +684,17 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         # --- QC kapısı ---
         t_qc = time.time()
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
-                                    audio_bekleniyor=_ses_bekleniyor(req))
+                                    audio_bekleniyor=_ses_bekleniyor(req),
+                                    rife_yedek=bool(job.get("rife_yedek")))
         t_qc_sure = round(time.time() - t_qc, 1)
         if qc_result:
             job["qc"] = qc_result
+        _red = _qc_is_reddi(qc_result)
+        if _red:
+            job["red_video"] = os.path.basename(path)
+            _mesaj = _qc_red_mesaji(_red, path)
+            path = None  # video silinmez (inceleme için), ama teslim de edilmez
+            raise RuntimeError(_mesaj)
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise RuntimeError("Video uretimi basarisiz: cikti dosyasi bos veya yok")
@@ -1495,6 +1517,9 @@ async def generate(req: GenerateRequest):
         # --- QC kapısı ---
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
                                     audio_bekleniyor=_ses_bekleniyor(req))
+        _red = _qc_is_reddi(qc_result)
+        if _red:
+            raise HTTPException(500, _qc_red_mesaji(_red, path))
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")
