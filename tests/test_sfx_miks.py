@@ -554,3 +554,79 @@ def test_sessiz_gorsel_sahnede_tek_mmaudio_denemesi(sm):
 
     sm.denetimli_v2a(sahte_v2a, "v.mp4", [{"sfx": "sunset", "mod": "ortam", "oto": True}], 2.0, denetle)
     assert cagri == [42]
+
+
+# ---------------------------------------------------------------- Faz F Görev 1: retry + senkron
+def test_clap_ek_deneme_varsayilani_bir(sm):
+    """İstemci efekti (thunder) CLAP'ı hiç geçemezse en çok 2 MMAudio koşusu (eskiden 3)."""
+    assert sm.MAX_SFX_RETRY == 1 and sm.SES_QC_DENEME == 1
+    cagri = []
+
+    def sahte_v2a(video, olaylar, sure, tohum=42):
+        cagri.append(tohum)
+        return np.full(int(sure * 48000), 0.1, np.float32)
+
+    sm.denetimli_v2a(sahte_v2a, "v.mp4", [{"sfx": "thunder", "mod": "an"}], 1.0,
+                     lambda x, o: {"pass": False, "eksik": ["thunder"], "error": "audio_missing"})
+    assert cagri == [42, 42 + sm.SES_QC_SEED_ADIMI]
+
+
+def test_sessiz_ipucu_zaman_ve_su_varsaymaz(sm):
+    ipucu = sm.SESSIZ_GORSEL_IPUCU.lower()
+    assert not any(w in ipucu for w in ("evening", "morning", "night", "water", "no music", "no voice"))
+
+
+@pytest.mark.parametrize("metin,sesli", [
+    ("a cathedral in the valley", False), ("red carpet in a hall", False), ("vast steppe at noon", False),
+    ("icelandic glacier view", False), ("a card on the table", False),
+    ("cars passing on a wet street", True), ("dog barking at the gate", True), ("leaves rustling", True),
+    ("a woman running on the beach", True), ("soft breeze over the hill", True), ("ice cracking", True),
+    ("rüzgarda sallanan ağaçlar", True), ("batan güneş", False), ("su birikintisi", True),
+])
+def test_sesli_tarif_kelime_siniri(sm, metin, sesli):
+    assert sm.sesli_tarif_mi(metin) is sesli
+
+
+def _pts_ofsetli_video(yol, sure=4.0, ofset=0.5, s="1280x720"):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=s={s}:r=16:d={sure}",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-output_ts_offset", str(ofset), str(yol)], check=True)
+
+
+def _akis(yol):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=start_time,duration", "-of", "csv=p=0", str(yol)], capture_output=True, text=True)
+    bas, sure = r.stdout.strip().split(",")[:2]
+    return float(bas), float(sure)
+
+
+def test_sahne_parcasi_sifirdan_baslar_ve_sure_esit(sm, tmp_path):
+    v = tmp_path / "v.mp4"
+    _pts_ofsetli_video(v)
+    assert sm.video_baslangici(str(v)) == pytest.approx(0.5, abs=0.01)
+    yol = sm.sahne_parcasi(str(v), 1.85, 4.0, str(tmp_path / "p.mp4"))
+    bas, sure = _akis(yol)
+    assert bas == pytest.approx(0.0, abs=1e-3) and sure == pytest.approx(2.15, abs=1 / 16 + 1e-3)
+
+
+def test_mmaudio_vekili_sifirdan_baslar(sm, tmp_path):
+    v = tmp_path / "v.mp4"
+    _pts_ofsetli_video(v, s="1920x1080")
+    vekil = sm.mmaudio_kaynagi(str(v), str(tmp_path))
+    assert vekil != str(v)
+    bas, sure = _akis(vekil)
+    assert bas == pytest.approx(0.0, abs=1e-3) and sure == pytest.approx(4.0, abs=0.05)
+
+
+def test_mux_ses_filtresi_sifira_hizalar(sm):
+    assert sm.ses_filtresi([]) == ["-af", "aresample=async=1:first_pts=0"]
+    af = ["-af", "loudnorm=I=-16.0:TP=-1.5:LRA=11,aresample=48000"]
+    assert sm.ses_filtresi(af) == ["-af", af[1] + ",aresample=async=1:first_pts=0"]
+
+
+def test_karisim_sesi_sifirdan_baslar(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _pts_ofsetli_video(v, s="128x72")
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}], str(out), SahteUretici(), mmaudio=False)
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time",
+                        "-of", "csv=p=0", str(out)], capture_output=True, text=True)
+    assert float(r.stdout.strip()) == pytest.approx(0.0, abs=0.03)

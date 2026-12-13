@@ -542,13 +542,17 @@ def saf_ortam_metni(metin):
 
 # Sesi olmayan görsel tarif ("sunset over the sea", "still mountain landscape"): MMAudio'ya duyulabilir
 # bir ortam ipucu verilir, yoksa model sessizliği ya da rastgele sesi seçiyordu.
+# İngilizce: tam kelime + yaygın ekler (carpet/cathedral/steppe/icelandic eşleşmesin); Türkçe: kök + ek.
 _SESLI = re.compile(
-    r"\b(?:wind|breez|gust|water|wave|ocean|sea\s+surf|surf|river|stream|rain|storm|thunder|fire|crackl|"
-    r"footstep|step|walk|run|traffic|car|engine|crowd|people|voice|bird|insect|cricket|dog|bark|cat|horse|"
-    r"bell|music|splash|rustl|leaves|city|street|market|cafe|kitchen|machine|clock|knock|door|snow|ice|"
-    r"applause|cheer|laugh|talk|speak|sing|drum|guitar|piano|motor|train|plane|helicopter|boat|ship|"
-    r"rüzgar|rüzgâr|dalga|yağmur|şimşek|ateş|adım|kalabalık|kuş|köpek|trafik|müzik|su\b)", re.I)
-SESSIZ_GORSEL_IPUCU = "gentle outdoor ambience, soft evening breeze"
+    r"\b(?:(?:wind|gust|water|wave|ocean|surf|river|stream|rain|storm|thunder|fire|footstep|step|walk|run|"
+    r"traffic|car|engine|crowd|voice|bird|insect|cricket|dog|bark|cat|horse|bell|music|splash|leaf|city|"
+    r"street|market|cafe|kitchen|machine|clock|knock|door|snow|ice|applause|cheer|laugh|talk|speak|sing|"
+    r"drum|guitar|piano|motor|train|plane|helicopter|boat|ship)(?:s|es|ing|ed|y)?|running|people|leaves|"
+    r"breez(?:e|es|y)|crackl(?:e|es|ing)|rustl(?:e|es|ing))\b"
+    r"|(?<!\w)(?:rüzg[aâ]r|dalga|yağmur|şimşek|ateş|adım|kalabalık|kuş|köpek|trafik|müzik)\w*|(?<!\w)su\b", re.I)
+# Zaman/su varsaymayan tarif ("evening" öğlen sahnesine, "water" dağ sahnesine yanlış ses yükler). Pozitifte
+# olumsuzluk ("no music") yok: MMAudio'yu tersine iter, MMAUDIO_NEGATIF zaten müzik/konuşmayı dışlıyor.
+SESSIZ_GORSEL_IPUCU = "gentle breeze, peaceful nature ambience"
 
 
 def sesli_tarif_mi(metin):
@@ -713,7 +717,9 @@ def _qc_cezasi(sonuc):
             max(yasak.values(), default=0.0) - min(gerekli.values(), default=0.0))
 
 
-SES_QC_DENEME = int(os.environ.get("MERT_SFX_QC_DENEME", "2"))   # QC düşerse yeni seed ile ek deneme
+# Faz F: CLAP düşerse en çok 1 ek deneme (eskiden 2: sahne başına 3 MMAudio koşusu, +5 dk). Env ile değişir.
+MAX_SFX_RETRY = 1
+SES_QC_DENEME = int(os.environ.get("MERT_SFX_QC_DENEME", str(MAX_SFX_RETRY)))   # QC düşerse yeni seed ile ek deneme
 SES_QC_SEED_ADIMI = 101
 
 
@@ -735,7 +741,8 @@ def mmaudio_kaynagi(video, dizin):
         return video
     vekil = os.path.join(dizin, "mmaudio_kaynak.mp4")
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video, "-an",
-                        "-vf", f"scale=-2:{MMAUDIO_KAYNAK_YUKSEKLIK}:flags=area,fps={MMAUDIO_KAYNAK_FPS}",
+                        "-vf", f"setpts=PTS-STARTPTS,scale=-2:{MMAUDIO_KAYNAK_YUKSEKLIK}:flags=area,"
+                               f"fps={MMAUDIO_KAYNAK_FPS}",
                         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", vekil],
                        capture_output=True, text=True)
     if r.returncode != 0 or not os.path.isfile(vekil):
@@ -849,6 +856,25 @@ def yayin_seviyesi(mix, olc=ses_olc):
     return mix, []
 
 
+SES_HIZALAMA = "aresample=async=1:first_pts=0"   # ses ilk örneği 0'da, zaman damgası boşlukları doldurulur
+
+
+def ses_filtresi(af):
+    """Mux ses filtresi: yayın seviyesi filtresi (varsa) + 0'dan hizalama (tek -af)."""
+    zincir = [af[1]] if len(af) == 2 and af[0] == "-af" else []
+    return ["-af", ",".join(zincir + [SES_HIZALAMA])]
+
+
+def video_baslangici(video):
+    """Video akışının start_time'ı (sn); okunamazsa 0."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time",
+                        "-of", "csv=p=0", video], capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip().splitlines()[0])
+    except (ValueError, IndexError):
+        return 0.0
+
+
 def yatak_rampalari(x):
     """Ortam yatağı: YATAK_GIRIS_SN'de girer, son YATAK_SOLMA_SN'de söner (kısa videoda çeyreğini aşmaz)."""
     x = np.array(x, dtype=np.float32, copy=True)
@@ -924,7 +950,7 @@ def _araliga_duser(o, a, b):
 def sahne_parcasi(kaynak, a, b, yol):
     """Videonun [a, b] aralığı sessiz ayrı dosya (MMAudio girdisi); olmazsa None."""
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", kaynak, "-an",
-                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", yol],
+                        "-vf", "setpts=PTS-STARTPTS", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", yol],
                        capture_output=True, text=True)
     if r.returncode != 0 or not os.path.isfile(yol):
         print(f"[sfx] sahne parçası kesilemedi ({(r.stderr or '')[-200:]})")
@@ -1048,9 +1074,13 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
     mix, af = yayin_seviyesi(mix)
     # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
+    bas_pts = video_baslangici(video)
+    if bas_pts:
+        print(f"[sfx] \u26a0 video akışı {bas_pts:.3f} sn'den başlıyor (edit list / B-frame kayması); "
+              "ses 0'dan hizalanıyor")
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video,
                         "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0",
-                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *af, "-ac", "1", "-c:a", "aac", "-b:a", "192k",
+                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *ses_filtresi(af), "-ac", "1", "-c:a", "aac", "-b:a", "192k",
                         "-ar", str(SR), "-t", f"{sure:.3f}", "-movflags", "+faststart", out],
                        input=mix.astype(np.float32).tobytes(), capture_output=True)
     r.stderr = r.stderr.decode(errors="replace")
