@@ -1,103 +1,397 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 10:14
-**Genel Durum:** 🟢 Aktif — Faz F doğrulama testi bitti, pod kapalı, iki PR incelemede
+**Son Güncelleme:** 13 Aralık 2026, 10:25
+**Genel Durum:** 🟢 Aktif — Faz F doğrulama testi bitti, pod kapalı, kalite kusurları ölçüldü, A/B koşusu planlandı
+
+> **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
+> diye işaretlidir. Çelişen ölçümler tek sayıya indirilmez, ikisi de yazılır.
 
 ---
 
-## Ajan Sayıları
-- **Çalışıyor:** 6 (Y2, PR Merge, GM, H4, KK, Ses efekti kütüphanesi)
-- **Bekleyen (girdi bekliyor):** 1 (H3)
-- **Boşta/tamamlanmış:** 3 (H1, Y1, Kural uyumu)
+## 1. Kalite / Görüntü Kusurları (ölçülmüş, hepsi)
+
+### 1.1 Ağır çekim — KÖK NEDEN BULUNDU
+Kaynak: `hata_ayiklayici_2/AGIR_CEKIM_TESHIS.md` (H2)
+
+- **Gerçek hız normalin 0,41–0,50 katı.** Mert'in "0.5x" tarifiyle birebir.
+- Adım periyodu **1,1–1,2 sn = 49–54 adım/dk**; normal **100–120 adım/dk**.
+  (tepe-tepe 1,17/1,00/1,17 → ort. 1,11 sn; sıfır geçişi 1,225 sn)
+- **Adım boyu TAM NORMAL:** 441 px ayak açıklığı − 1 ayakkabı boyu = 365 px = **0,73 m**;
+  vücut oranı **0,42** (normal ~0,43). Gerçekten yavaş yürüyen biri adımını da kısaltır →
+  bu **"normal yürüyüşün yavaş oynatılması"** imzası.
+- **Zamanlama yolu aklandı:** süre oranı 1,000000; concat 2 kare kırptığı için çıktı mikroskobik olarak
+  *daha hızlı* (0,9877×). Sorun üretimde.
+- **Önerilen mekanizma:** lightx2v few-step damıtmasının hareket genliğini bastırması.
+- Yürüyüş düzensiz: aralıklar 1,00–1,17 sn arası geziniyor, yarım adımlar asimetrik (0,75 / 0,42 sn).
+- Ek etki: kamera yürüyüş hızında yanında kayıyor, özne karede neredeyse sabit → algılanan hız ayrıca düşüyor.
+- **Düzeltilmiş ölçüm:** eski **0,750 sn** rakamı yarım adımdı; ondan türeyen **0,67–0,73×** oranı geçersiz.
+- ⚠️ **Çözülmemiş çelişki — yer hızı:** H2 adım geometrisinden **0,59 m/s** (298 px/sn) hesaplıyor,
+  H3 arka plan paralaksından **0,28 m/s** ama bunu **yalnız alt sınır** olarak veriyor. İki farklı yöntem,
+  uzlaşmadı. H2'nin kuralı: ~298 px/sn ⇒ ayak basıyor, gerçekten yavaş; **600+ px/sn ⇒ ayak kayıyor
+  (paten etkisi), üstüne ayrı bir kusur.** Tek sayı yazılmaz, A/B'de ayak kayması zorunlu metrik.
+
+### 1.2 Zamansal kararsızlık ailesi
+Kaynak: `kk_bulgu/KK_KOL_CEKET_KANIT.md`, `h3_ab_plani/AB_KOSU_PLANI.md`
+
+- **Kol/ceket paneli çökmesi:** koyu iç panel kare 60'ta **3358 px** → kare 130'da **191 px** (**17× düşüş**)
+  → kare 160'ta kısmi dönüş (1963 px). Panel **~0,4–0,7 sn** boyunca kopuk bir yaprağa balonlaşıp
+  ön kolu yutuyor; onunla birlikte ikinci bir el benzeri form belirip kayboluyor.
+  **Sınıf: zamansal giysi kararlılığı, anatomi değil.** Mert'in "kol içine girme, ceket içi" tarifiyle birebir.
+- **Kol saati kayboluyor:** f50–75 arasında var, f215–240 arasında yok (H3).
+- **Ceket rengi soluyor:** doygunluk **%34 → %10**. Seri: kare 20→%30,0 · 60→%36,6 · 100→%34,3 ·
+  150→%28,6 · 200→%21,4 · 240→%18,3 · 290→%10,1. İlk üçte bir düz, dönüm noktası kaynak kare **~27–40**
+  (yaklaşık), sonra tekdüze **~0,48 puan/kaynak kare**.
+- **Ağaç yerinde buharlaşıyor (S2):** arka plan kayması k301→576 = **441 px**, ağaç gövdesinin koyu ağırlık
+  merkezi yalnız **83 px** (arka planın **%19'u**); koyu kaplama **%70→%22**; orta-sağ dal kutusu
+  **%62,3→%0,0** (k575 civarı yok oluyor). Ön plan arka plandan *daha çok* kaymalıydı →
+  kareden çıkmıyor, **yerinde buharlaşıyor**.
+
+### 1.3 Pozlama rampası — VE ondan AYRI olan yumuşama
+Kaynak: `kk_bulgu/KK_600KARE_BULGU.md`
+
+**Pozlama rampası:**
+- Parlaklık: S1 **81,6 → 145,2 DN (+%78)**, S2 **103,6 → 145,8 (+%41)**
+- Beyaza yanma (clipped): S1 **%0,65 → %8,32**, S2 **%0,01 → %1,49**
+- S1 sol üst 600×400 yaması: **84,3 → 253,6 DN** (saf beyaz), doku lap-var **118 → 4**.
+  **Karenin dörtte biri 5 saniyede yanıyor.**
+
+**Yumuşama (ince detay kaybı) — ayrı bir kusur:**
+- Keskinlik (lap-var, dayanıklı ölçüm: ilk 30 / son 30 karenin medyanı): S1 **327→179 (−%45)**,
+  S2 **1066→534 (−%50)**
+- **Kodlayıcı kaynaklı DEĞİL ve rampadan BAĞIMSIZ (kanıt):** clipped (≥248) pikseller ve komşuları
+  dışlanınca düşüş **−%41,9 (S1)** / **−%48,4 (S2)** — yani 45 puanın yalnız ~3'ü yanmadan geliyor.
+  Maske süpürmesi: S1'de maske daraldıkça düşüş **azalmıyor** (−%46,6 maskesiz → −%46,3 <210'da)
+  ⇒ yumuşama tonal sıkışmadan bağımsız. S2'de kısmi bağlantı var (−%49,9 → −%41,1), kalan −%41 bağımsız.
+- H2'nin sabit 1024×1024 kırpmada ölçtüğü **−%23** ile fark gerçek ve açıklandı: H2'nin kırpması
+  tamamen yanmış sol bölgeyi dışarıda bırakıyor.
+- **Geri çekilen sayı: −%61.** İlk/son ham kareye dayanıyordu, k0 kübik uyuma göre **+%33 aykırı değer**.
+  Yerine **−%45 / −%50**.
+- Ölçülemeyen: kenar genişliği metriği bu çözünürlükte 1–2 px'e yuvarlanıyor, **bilerek raporlanmıyor**.
+- Korelasyon uyarısı: ham tam kare r = S1 **−0,855**, S2 **−0,977**, ama iki tekdüze seri zaten
+  korelasyon verir — konuyu korelasyon değil, clipped-dışlamalı ölçüm çözdü.
+- **Yan etki (kritik):** ceket k0'da mavi, k300'de beyazımsı gri okunuyor ⇒
+  **pozlama düzelmeden giysi tutarlılığı ÖLÇÜLEMEZ.** Pozlama maddesi giysi doğrulamasının önünde.
+- GM kararı: ayrı metrik olarak izlenir, ama A/B'de ikisi birlikte düşerse **tek kusur** sayılır.
+
+### 1.4 Asfalttaki yeşil leke
+- Yeşil fazlası G−(R+B)/2, sağ alt asfalt kutusu vs referans asfalt: k0 **−0,03** → k100 **+4,00**
+  → k200 **+8,60** → k300 **+15,25 DN**. Tekdüze, **k40'ta başlıyor**.
+- Lens parlamasına benziyor **ama ışık kaynağı solda, leke sağda** — yanlış taraf.
+
+### 1.5 Dal ucundaki amorf form (S2 sağ üst)
+- Ne odun, ne kabuk, ne yaprak: sivri, alt yüzü turuncu ışıklı, **hayvan kafası benzeri**.
+  Aynı form **k450 ve k599'da** — sahne boyunca (~5 sn) görünür.
+
+### 1.6 4K'nın üst üçte biri boş
+- **KK geniş iddiayı GERİ ÇEKTİ** ("ESRGAN gerçek detay üretmiyor" yanlıştı): H2'nin ölçümü, aynı 720p'den
+  bicubic'e karşı ESRGAN **4,2× lap-var** ve **+8…+14 dB** orta bant veriyor, 1:1'de gözle daha keskin.
+  **Büyütücü işini yapıyor.**
+- **Dar ve kanıtlı iddia (H2):** zincir 720p→1440p büyütüyor, oradan 4K'ya **yalnız 1,5× geriyor**;
+  spektrum tam **f = 1440/2160 = 0,667**'de gürültü tabanına düşüyor ⇒ **4K'mızın üst üçte biri boş.**
+  Rapor: `/mnt/project-files/hata_ayiklayici_2/P2C_ESRGAN_BULGU.md`
 
 ---
 
-## Şu An Çalışan Ajanlar
+## 2. Ses Kusurları — üç katmanlı sessiz başarısızlık
+Kaynak: `h1_ses/H1_SES_ICERIK_BULGULARI.md`, `h1_ses/H1_SES_MOTORU_DENETIMI.md`, `h4_ses/H4_SES_TEKNIK_BULGULAR.md`
 
-| Ajan | Durum | Görev |
-|------|-------|-------|
-| GM (Genel Müdür) | 🟢 Aktif | Koordinasyon, Faz F sonrası görev dağılımı |
-| Y2 (Yönetici 2) | 🟢 Aktif | PR review — #278 onayladı (takip şartıyla), #277 incelemede |
-| KK (Kalite Kontrol) | 🟢 Aktif | #278'i itirazla H1'e geri gönderdi; #277 incelemede |
-| H4 (Hata Ayıklayıcı 4) | 🟢 Aktif | Faz F pod raporu yazıldı; derin kod denetimi sürüyor |
-| H3 (Hata Ayıklayıcı 3) | ⏸️ Girdi bekliyor | A/B koşu planı hazırlandı, onay/çalıştırma bekliyor |
-| Ses efekti kütüphanesi | 🟢 Aktif | SFX kütüphanesi + otomatik eşleştirme kurulumu (yeni thread, 09:58) |
-| PR Merge (bu thread) | 🟢 Aktif | PR merge yönetimi, AGENT_STATUS.md |
-| H1 (Hata Ayıklayıcı 1) | ⚪ Tamamlandı | Son iş teslim edildi; #278 takip PR'ı ona atandı |
-| Y1 (Yönetici 1) | ⚪ Tamamlandı | Son iş teslim edildi |
+**Katman 1 — Sahne 1'de ayak sesi hiç üretilmedi (B2):**
+onset otokorelasyon tepesi 0,704 sn ama değeri yalnız **0,209** (görsel adım periyodu 0,750 sn).
+2–8 kHz'de altı tepe düzensiz aralıklarla (0,032/0,437/0,373/2,816/0,704 sn).
+**Kanıtlanmış kök neden: "footsteps" MMAudio metnine hiç girmemiş.** (Mekanizma: `server_main.py:991`
+sessiz except.) → **#278 bu kısmı kapatıyor.**
 
----
+**Katman 2 — Sahne 2 sessiz çıktı, normalizasyon uğultuyu yükseltti (B1):**
+spektral merkez saniye başına **52/57/48/69/60 Hz**, %95 rolloff **105/105/94/152/152 Hz**,
+>250 Hz enerji **%0,35/%0,07/%0,13/%0,77/%0,67** ⇒ **enerjinin %70–89'u 80 Hz altında.**
+>8 kHz RMS sahne 1'in **onda biri**. 4K orijinalinde de doğrulandı — transcode kaynaklı değil.
+Sahne 1 geniş bantlı (tavan 16,65 kHz, 4–10 kHz payı %7–11), bu da genel bir arızayı eliyor.
+**Mekanizma:** `sfx_miks.py:1054` → `parcalar.append(x / (rms(x) or 1.0))` — her sahne kendi RMS'ine
+bölünüyor, **mutlak taban yok, kazanç tavanı yok**. Neredeyse sessiz bir sahnenin DC/infrases tabanı
+tam seviyeye çıkıyor. **Durum: A9'a göre DÜZELTİLDİ, normalize PR'ı hazır.**
 
-## Onay Bekleyenler / Açık PR'lar
+**Katman 3 — QC boş zorunlu liste ile onayladı:**
+`oto` yatakları için zorunlu ses listesi **#269'dan beri boş**, `denetimli_v2a` boş listeyi "geçti" sayıyor.
 
-| PR | Başlık | Durum |
-|----|--------|-------|
-| #278 | Yürüyen insana ayak sesi: parser etiketi, zemin tarifi, CLAP hedefi | ⚠️ KK itirazıyla geri gönderildi. Y2 onayladı ama takip şartı koştu (boşluk-normalize + etiket geri düşüş yönü). Head 8a09d0f. MERGE EDİLMEDİ |
-| #277 | fix(kalite): pozlama kararlılığı pozitifi + Turbo'da ölü negatif işareti | ⏳ KK/Y2 onayı bekleniyor. Head b4f2ed4. MERGE EDİLMEDİ |
+**⚠️ Önceki raporumdaki hata düzeltildi:** "CLAP her iki sahnede de tek denemede geçti" ifadesi yanlıştı.
+H1 (A4) çürüttü: o "geçti" aslında **`liste_yok`** — yani **hiçbir şey denetlenmedi**.
+`qc_kapisi.py:870-890` beş durumda `{"pass": True, "skipped": True}` dönüyor, `sfx_miks.ses_denetleyici`
+altıncıyı (`clap_yok`) ekliyor ve **altısı da "geçti" diye loglanıyor.**
 
-**Merge kuralı:** CI yeşil + draft değil + clean + KK ve Y2 onayı. Onay PR sahibinden değil, doğrudan KK/Y2'den gelir.
+**Teknik taraf (H4):** entegre **−20,0 LUFS**, hedef **−16,0** ⇒ **4,0 LU düşük, hiç uyarı yok**
+(tepe tavanı −1,5 dBTP kazancı erken kesti, −22,5 LUFS yedek eşiği hiç tetiklenmedi).
+Çıktı tasarımca **mono**. Son **60 ms** sert dijital sessizlik (`np.pad`). Gezinen DC ofset −0,01303/sn.
+**Temiz:** 191.307 bit/s AAC, clipping yok, **A/V hizası +5,3 ms (varsayım değil, ölçüm)**,
+sahne birleşimi temiz, frekans tavanı normal.
 
----
-
-## Merge Edilen PR'lar (Faz F — bugün)
-
-| PR | Başlık | Merge zamanı (UTC) |
-|----|--------|--------------------|
-| #276 | perf(vram): pod boşta durdurulacaksa iş sonu Wan ısıtması yapılmaz (H4 B7) | 09:48 |
-| #275 | fix(qc): kare tekrarı vetosu varsayılan açık (Faz F ölçümü: kapsam 0.0) | 09:32 |
-| #274 | fix(qc): RIFE yedeği / 16 fps kare tekrarı P0 veto, iş başarılı dönmez (H4) | 05:10 |
-| #273 | fix(shorts): 16→60 fps RIFE ile, minterpolate yalnız son çare (H4) | 04:47 |
-| #272 | fix(60fps): RIFE düşerse iş uyarısı + rife_yedek, 1 yeniden deneme (H4) | 04:41 |
-| #271 | fix(kodlama): crf 0 ara dosya NVENC'te gerçekten kayıpsız + ses 192k (H4) | 04:34 |
-| #270 | feat(kalite): 3. kol engeli, insansı doğal hareket, köşe gölgesi | 04:20 |
-| #269 | fix(ses): Faz F Görev 1 — CLAP döngüsü, 1 ek deneme, adım-ses senkronu | 04:20 |
-
-Önceki merge'ler: #268 (Seçenek A revert), #265, #266, #267 — 13 Ara 03:08–04:02 arası.
+**Açık kalan sessiz başarısızlık sınıfları:** A2 `_mekan` sessiz except · A3 MMAudio koşullama
+(ffprobe başarısızsa 4K bütün gönderiliyor; **fps çözünürlüğe göre sessizce değişiyor** — 1080p/4K'da 25 fps,
+480p/720p'de 60 fps) · A5 seviye sessizce uygulanmıyor · A6 `video_baslangici` hatada 0.0 dönüyor ·
+A7 koşullama videosu büyütülmüş kopyadan türetiliyor (720p→4K→720p) · A10 katalog içe aktarımı sessiz yedek
 
 ---
 
-## Pod Durumu
+## 3. Turbo'da Negatif Prompt ÖLÜ (CFG=1)
+Kaynak: `karar/turbo_negatif_karari.md` (Y2), `karar/kk_turbo_negatif_denetimi.md` (KK)
 
-| Pod ID | Durum | Not |
-|--------|-------|-----|
-| 9sbx52knw2ird5 | ❌ EXITED | A40, CA-MTL-1, $0.59/saat. 08:47 açıldı, Faz F testi bitti, durduruldu. Çıktı kalıcı volume'de doğrulandı |
-| nsfw56lzsbf8pd | ❌ EXITED | (12 Ara) ~$1.34 yanık — video /root/outputs (ephemeral) içindeydi, kayıp oldu |
+**İki bağımsız yolda da matematiksel olarak ölü:**
+1. Metin mekiği açıkken `metin_kodla`, `cfg_var=False`'ta `encode_prompt(negative_prompt=None,
+   do_classifier_free_guidance=False)` çağırıyor — negatif sözlüğe hiç girmiyor.
+2. Mekik kapalıyken negatif geçiliyor *ama* `guidance_scale=1.0` olduğu için diffusers Wan hattı
+   CFG'yi içeriden kapatıp düşürüyor.
 
-**KRİTİK:** Çıktı dosyasının /workspace/outputs/ (kalıcı volume) altında olduğu KANITLANMADAN pod durdurulmaz.
+`workers.py:704` → `cfg_var = guidance > 1.0`; Turbo'da `guidance = 1.0`.
+**Guidance yükseltmek seçenek değil** (Mert'in 4 adım + CFG=1 kuralı).
+⇒ **Bugüne dek yazılan TÜM negatifler varsayılan modda etkisiz.** Y2'nin P1-1'i de dahil.
+Çözüm **pozitif prompt tarafında** olmak zorunda.
+
+**NAG araştırması — `video/nag/H4_NAG_FIZIBILITE.md`: "EVET, uygulanabilir."**
+- Dikkat çıktısı uzayında çalışıyor, **CFG'den tamamen bağımsız** ⇒ 4 adım + CFG=1 kuralı bozulmuyor,
+  adım sayısı değişmiyor. Yalnız cross-attention (attn2) dokunuluyor.
+- **SageAttention çakışması YOK ama sessiz tuzak var:** işlemci `_attention_backend` taşımalı ve
+  `dispatch_attention_fn` çağırmalı (ham `F.sdpa` Sage'i sessizce kapatır).
+  **Sıra zorunlu: önce NAG işlemcisi, sonra `hizlandir.sage_ac(pipe)`.** Testle kilitlenmeli.
+- Maliyet: FLOPs ihmal edilebilir; bant genişliği **+0,2–0,3 sn/adım**, **<%1**.
+  Asıl risk **VRAM: +2,5–4 GB geçici tepe** — "bir hesap, ölçüm değil".
+- **Öneri: yazmaya değer, ama bayrakla KAPALI gelmeli** (`NAG_ACIK`/`NAG_SCALE`), bir sonraki test pod'unda
+  VRAM + A/B kalite ölçülmeden açılmamalı. Y2'nin pozitif-eşdeğer listesi bu arada durdurulmamalı.
+- Pod'suz doğrulanamaz: gerçek VRAM tepesi; **kaynaşmış lightx2v ile 4 adımda kalitenin gerçekten
+  artıp artmadığı** (NAG makalesi Wan2.1-14B + 4 adım CausVid üzerinde, lightx2v ölçümü yok —
+  "aynı aile olması kanıt değil").
+
+**Karar sırası (Y2 §6, KK katılıyor):**
+1. **Önce NAG/CFG-free negatif araştırması** — işe yararsa liste tümden geçersiz, tüm negatifler tek PR'da geri gelir.
+2. Olmazsa **tek PR**: P1-1 + P1-2 + P2-4, **~10–15 kelime**, mevcut cümlelere kaynaşmış,
+   şart: ışık/hava cümleleri korunur ve **≤150 kelime**.
+3. P2-3 (parmaklar) ayrı A/B. 4. P3 hiç açılmaz.
+**KK'nın şartı:** araştırmaya süre sınırı — bir oturum; yol bulunamazsa P1 PR'ı **aynı gün** açılır.
+
+**Kelime bütçesi listenin gerçek sınırlayıcısı:** tavan **150**; ölçüm (`gelistir`/`v40_derle`):
+sahilde koşan adam 130/118 · çatıda dans eden kız 148/118 · **yağmurda şemsiyeyle yürüyen kadın, gece
+şehir 150/141**. İnsanlı sahneler **tavanda**. `_oncelikli_derle` zaten `son → sfx → doku → lens`
+sırasıyla cümle düşürüyor ⇒ **net yeni pozitif metin bütçesi sıfıra yakın**: "ne eklenecek" değil,
+"ne neyin yerine geçecek" listesi.
+
+**POZİTİF LİSTENİN SERT TAVANI (en önemli bulgu):** #264'ün gerçek-zaman hız ipucu **pozitif yolda**,
+Faz F'de modele **ulaştı** ve **yürüyüş yine yavaş çıktı** ⇒ **en az bir kusur prompt sözcüklerine
+her iki yönde de bağışık.** Sonuç: A/B başarı ölçütü "kelime prompt'a girdi mi" değil,
+**"kusur azaldı mı"**. Dört kusur birlikte kıpırdamazsa gerçek bulgu **"4 adım bu detay için yetmiyor"**
+olur ve adım sayısı kararı karar kartıyla Mert'e gider.
+
+**KK'nın iki esaslı itirazı:**
+- "well-proportioned hands zaten karşılıyor" **YANLIŞ**: Faz F o şablon kuyruğu *açıkken* koştu ve
+  karşı kalçadaki el yine bozuk çıktı — 4K'da 2-3 parmak benzeri çıkıntı, sonra bilek/manşet/ön kol
+  olmadan lapaya dönüşüyor. **P2-3 artık teorik değil, yukarı alınmalı.**
+- Ceket/astar zamansal çökmesi **P1-2'ye değil P1-1'e ait**; P1-1'in varsaydığı örtü
+  (`random hanging/floating cloth`) Turbo'da ölü ⇒ **P1-1 kâğıtta kapalı, pratikte AÇIK.**
+
+**Yeni kalite kapısı (KK §8):** negatif-tek savunma ekleyen her PR, **hangi modda etkili olduğunu**
+iddia eden bir test içermeli; en azından `cfg_var=False`'ta `metin_kodla`'nın `negative_prompt_embeds`
+üretmediğini gösteren regresyon testi. "Bu iddia yoksa onaylamıyorum."
 
 ---
 
-## Faz F Doğrulama Testi — Sonuç
+## 4. Hız / Darboğaz Tablosu
+Kaynak: `analiz/DARBOGAZ_ANALIZI_FAZ_F.md` (Y1)
 
-İş `ba6a2d5a`, main `2ce00e7` (#269–#274 dahil), A40, SageAttention 2.2.0 açık.
-Prompt: "Parkta yürüyen bir adam | Gün batımında sakin bir göl", 10 sn, 4K, konuşmalı.
+**Faz F gerçek dağılım (iş ba6a2d5a, 1258,3 sn):**
 
 | Aşama | Faz D | Faz E | **Faz F** |
 |---|---|---|---|
-| load | — | — | 104.2 s |
-| diffusion | ~660 s | — | 595.8 s |
-| upscale (4K ESRGAN) | ~288 s | 292.7 s | 247.0 s |
-| sfx_mux (ses) | ~168 s | 463.0 s | 248.0 s |
-| qc | 86 s | — | 63.3 s |
-| **toplam** | **1234 s** | **1514 s** | **1258.3 s** |
+| load | — | — | 104,2 s |
+| diffusion | ~660 s | — | 595,8 s |
+| upscale (4K ESRGAN) | ~288 s | 292,7 s | 247,0 s |
+| sfx_mux (ses) | ~168 s | 463,0 s | 248,0 s |
+| qc | 86 s | — | 63,3 s |
+| **toplam** | **1234 s** | **1514 s** | **1258,3 s** |
 
-- Faz E'ye göre **256 s kazanç**, asıl kazanç seste (463 → 248 s): #269'daki CLAP döngüsü düzeltmesi
-  işe yaradı, CLAP her iki sahnede de tek denemede geçti.
-- ffprobe: `3840x2160`, `60/1` fps, 600 kare, video+ses `start_time=0`, 10.000 s, 151 790 692 bayt.
-- run_qc: ONAYLANDI. Kare tekrarı kapsam **0.0**, ayni_kare_pct **0.0** (599 çift) — yanlış pozitif yok.
-  Bu ölçüm #275'in (veto varsayılan açık) dayanağı oldu.
-- Pod açılışından ilk işe ~4 dk 2 sn.
+Faz E'ye göre **256 sn kazanç**, neredeyse tamamı seste (463→248 sn). Faz D'ye göre 24 sn yavaş.
 
-**Çıktılar:**
-- Pod (kalıcı volume): `/workspace/outputs/wan_20261213_085326_5b9eff13_4k60_sesli_sfx.mp4`
-- Proje dosyaları: `/mnt/project-files/video/fazF/` — 4K ana video (151 MB),
-  `fazF_1080p60_izleme.mp4` (12.5 MB izleme kopyası), `H4_FAZF_RAPOR.md`, kareler ve inceleme klasörleri.
+**Kademe 1 — kaliteye HİÇ dokunmayan üç iş:**
+
+| # | İş | Kazanç |
+|---|----|--------|
+| 1 | Ön-TTS'i kritik yoldan çıkar | ~100 sn |
+| 2 | Ses üretimini büyütmeye paralelle | 120–150 sn |
+| 3 | MMAudio vekilini büyütme öncesi 720p kaynaktan al | 30–50 sn |
+
+**Toplam: 1258 → 916 sn ≈ 15,3 dk** (kazanç 342 sn / 5,7 dk).
+Zincir: diffusion 596 + büyütme 247 + QC 63 + son miks ~10 = 916 sn.
+
+**Kademe 2 — ŞARTLI (ESRGAN Seçenek A):** kazanç **100–150 sn** → **~760–800 sn (13 dk)**.
+**Onaylanmadı:** çıktı pikselleri değişiyor, yalnız süre ölçümü yetmez, **kalite kaybı olmadığını
+kanıtlayan A/B de şart**. (Not: Seçenek A bir kez merge edilip #268 ile geri alındı — upscale süresi
+Faz D'den yavaş çıkmıştı.)
+
+**SONUÇ (Y1, §478): "Kademe 1'den sonra boru hattında kaliteye dokunmayan başka hız işi kalmıyor."**
+*"10 sn 4K60, sıfır kalite ödünü sorusunun cevabı ~15 dakika. Seçenek A A/B'den kalite kaybısız geçerse
+~13 dakika. Daha aşağısı yok."* 10 dk matematiksel olarak imkânsız: tek başına diffusion 596 sn,
+600 sn bütçenin %99'u.
+
+**1080p60 — YALNIZ BİLGİ, seçenek değil:** bugünkü toplam **~630 sn (10–11 dk)**, Kademe 1 sonrası
+**~330 sn (5,5 dk)**. Hız 832×480 üretmekten geliyor, yani detay gerçekten düşük ⇒ Mert'in kuralı altında
+bu bir ödün. **"1080p rakamları hesaptır, ölçüm değildir."**
+**KURAL: Mert kaliteden ödün vermiyor, hedef 4K60.**
+
+⚠️ Çelişki notu: diffusion adım başına Y1 **74,5 sn** ölçüyor, H4'ün NAG raporu **~53 sn** kullanıyor.
+NAG'ın "<%1" sonucu iki durumda da ayakta, ama rakamlar uyuşmuyor.
 
 ---
 
-## Bekleyen İşler
+## 5. Geri Çekilen / Çürütülen Teşhisler
 
-- **H3 A/B koşusu:** plan `/mnt/project-files/video/fazF/h3_ab_plani/` içinde hazır, pod ve onay bekliyor.
-- **#278 takip PR'ı (H1):** boşluk-normalize karşılaştırma + etiket bulunamazsa sahne kaynaklı sayıp düşme.
-  Y2'nin şartı; pod testinden ÖNCE kapatılmalı.
-- **Ses efekti kütüphanesi:** yeni thread 09:58'de açıldı, kurulum sürüyor.
+| Teşhis | Kim iddia etti | Neden geçersiz |
+|---|---|---|
+| **Üçüncü kol** | KK (kendi) | **Yanlış.** Geçersiz kanıt dosyaları `GECERSIZ_` önekiyle saklandı |
+| **Omuz çantası** | H3 | KK'nın kendi ölçümü çürüttü: gömlek patı, mavi yaka, dikiş, gri iç panel — **omuzda kayış yok**. "H3'ün çanta okuması çürüdü; **Mert haklı**" |
+| **Kol salınımı yok** | KK (kendi) | **Yanlış.** 4 fps özet sayfası ~1,5 sn'lik adımı **aliasladı**; izlemeli döşeme ileri→yan→geri→ileri salınımı net gösteriyor. Y2'nin karar satırı **şartlı değil, kapalı** |
+| **Keskinlik −%61** | KK | **Geri çekildi** (H2'nin itirazıyla): ilk/son ham kareye dayanıyordu, k0 **+%33 aykırı değer**. Yerine **−%45 / −%50**. (Silinmedi, yerine geçildi) |
+| **Ses: Nyquist'e yakın enerji / aliasing (S9)** | H4 (kendi) | H1'in doğrudan bant ölçümü çürüttü: 16–24 kHz payı **%0,00**, tavan 16,65 kHz; patlamalar 8–16 kHz'de seyrek, yüksek-crest (28,7 dB) geçişler |
+| **Köşe gölgesi (#270'in hedefi)** | — | **Bu sahnelerde üretilemedi:** S1 eğim **−0,0989/sn**, S2 **+0,1164/sn** (aydınlanıyor). KK'nın ifadesi: *"'Düzeldi' denemez, 'bu sahnelerde çıkmadı' denir."* |
+| **ESRGAN gerçek detay üretmiyor** | KK | **Geniş hâliyle geri çekildi:** ESRGAN bicubic'e karşı 4,2× lap-var, +8…+14 dB. Yalnız dar iddia kaldı: 1440p→4K geriliyor, üst üçte bir boş |
+| **"SageAttention kurulu değil"** | — | **Bu raporlarda yok.** H4_FAZF_RAPOR.md:4 tersini ölçümle söylüyor: SageAttention **2.2.0 açık**, çekirdek `cuda` (`/workspace/.cache/sage_secim.json`) |
+
+**Eskimiş satır uyarısı:** `kk_turbo_negatif_denetimi.md:90` hâlâ 0,750 sn'yi doğrulama diye anıyor,
+`turbo_negatif_karari.md:230` hâlâ geri çekilmiş %61'i anıyor. İkisi de güncel dosyaların içindeki eski satırlar.
+
+---
+
+## 6. Bekleyen Kararlar ve A/B Koşu Planı
+Kaynak: `h3_ab_plani/AB_KOSU_PLANI.md`, `h3_ab_plani/SAPMA_DUZELTME_ONERISI.md` — GM 13 Ara 10:01'de kilitledi
+
+**Sabitler:** aynı prompt, aynı tohum, **480p, tek sahne, büyütme/RIFE yok**.
+*"Varsayılan hiçbir koşuda kalıcı olarak değişmez — ölçmek değiştirmek değildir."*
+
+**Kollar:** A=4 adım/CFG1/lightx2v açık/81 kare (taban) · B=6 · C=8 ·
+**D=8, lightx2v KAPALI** (temiz LoRA ayırıcısı) · E=20 adım/CFG5/kapalı (**üst sınır, ayırıcı DEĞİL** —
+üç değişken birden oynuyor) · **S = tek sahne 10 sn** (gerçek zincir sınırı, sıfırlama ölçümü) ·
+**F = 41 kare** (klip uzunluğu / kare-indeksi birikmesi)
+
+- **S önce koşar.** F'nin anlamı S'nin sonucuna bağlı. Asgari küme **S, A, C, D**;
+  önce E kesilir, sonra B; **F asla kesilmez.** Yürütme sırası **A → F → D → (C) → (B) → (E)** —
+  adım ekseni en sona, çünkü kısaltma zamansal sapmayı doğrudan hedefliyor, adım sayısı hedeflemiyor.
+- **Klip uzunluğu 41, 49 değil** (Y1 maliyetlendirmesi): 10 sn 160 kaynak kare ister;
+  49→4 klip/196 kare = **%23 israf**, 41→4 klip/164 = **%2 israf**. 41'in klip içi sapması da küçük
+  (10,2 vs 13,5 puan), temiz kare oranı daha iyi (%85 vs %83), göreli diffusion maliyeti **0,82×**
+  = bugünkü 81'den **%18 ucuz**. **F=57 yedekte** — S, solmanın sınırda taşındığını gösterirse.
+- **Kısaltmanın getirisi oransal üstü:** 81→49 %40'lık bir kesinti ama ölçülen renk kaybının
+  **~%85'ini** siliyor.
+- **Kısa klibin ek yeri riski ÇÖZÜLDÜ, bekleyen değil:** RENK_GECIS klip uzunluğuyla değil
+  **düzeltme büyüklüğüyle** ölçeklenmeli — bugün 26,5 puan / 16 kare = **1,66 puan/kare**;
+  kural `gecis = clip(buyukluk/1,66, 4, 16)`. *"Kısa klibin '%33'ü geçişte' riski böylece
+  kendiliğinden kalkıyor."* F tek 49 karelik klip, zincirlenmiyor ⇒ Kademe 1 kısaltmanın
+  ek yeri maliyetini **ölçmüyor**; o Kademe 2.
+- **Kademe 2 yalnız F, A'yı kare başına sapmada gerçekten yenerse koşar.** Eşikler veriden ÖNCE sabitlendi:
+  sahne içi |Δort parlaklık| **>2,0 DN kalır** (gözlenen 0,71) · kare farkı **>13 kalır** (8,53) ·
+  zamansal 2. türev **>7,5 kalır** (5,02) · **tek bir tekrarlı (<0,5) veya düşmüş kare = otomatik kalma**
+  (0/600) · renk sınır basamağı sahne içi p99'u aşmamalı. **Varsayılan ancak Kademe 2 de geçerse değişir.**
+- **Sınır sıfırlaması Faz F videosundan cevaplanamaz:** MAX_FRAMES=81 / SRC_FPS=16 → klip 5,06 sn,
+  yani her sahne tek klip; tek sınır (k300→301) **sahne kesmesinin kendisi** ve S2, S1'in **3,26×**
+  seviyesinde başlıyor (1066 vs 327) — 180→1111 sıçraması içerik, sıfırlama değil.
+  **Kod argümanı (H3, `zincir.py:123`):** zincirlenen klip önceki klibin **son — yani en solmuş —
+  karesinden** başlıyor ve `renk_esle` yeni klibi ona eşliyor ⇒ solma **taşınıyor, sıfırlanmıyor**;
+  doğruysa klipleri kısaltmak rampayı çözmez. Kod argümanı, ölçüm değil; Kademe 2 sınıyor.
+
+**Sapma düzeltme önerisi (H3) — UYGULANMADI, Y1 maliyet + Y2 risk onayı bekliyor:**
+klip içi sürekli ters rampa, `onceki = frames` satırından **önce** uygulanır, böylece sonraki klip
+düzeltilmiş kareden tohumlanır — tek müdahale, iki sorun. Dürüst sınırlar: **yanmış beyaz geri gelmez**
+(%0,39→%7,03, doku 118→4; ters rampa "parlak ama boş" yerine "donuk ve boş" verir ⇒ clipped pikseller
+dışlanmalı) · renk gürültüsü aynı **3,4×** katsayıyla ölçeklenir (float'ta, kodlamadan önce düzeltilmeli) ·
+sapma **doğrusal değil** (Y1 segment başına −0,333/−0,554/−0,282/−0,631, **2,2× yayılım**) ⇒ video başına
+ölçülmüş eğri şart · kasıtlı ışık değişimleri mevcut `_DEGISEN_ISIK` regex'iyle kapılanmalı ·
+düzeltme oranı **~%75, %100 değil**. **Saati, çökmüş paneli, ağacı kurtaramaz — onlar geometri.**
+*"Bu bir belirti örtme, kök çözüm değil. Rapor Mert'e böyle gitmeli."*
+
+**Etiketli belirsizlikler:** H4'ün LoRA kanıtı **Wan 2.2 I2V** topluluk çalışması, bizim model
+**2.1 T2V** — hipotez, yerleşik bulgu değil. Dönüm noktası yaklaşık. Yer hızı alt sınır.
+
+**Parmak A/B kabul ölçütleri (KK, veriden önce sabit):** aynı tohum/prompt, yalnız el ifadesi farklı;
+kol başına 10 el-görünür sahne; kareler 2/1/0 puanlanır; **ancak B'nin ortalaması A'yı ≥0,4 puan aşarsa
+VE B'de daha az 0-puanlı klip varsa kabul**; beraberlik eklenmez demektir.
+Maliyet 20 klip — **ayrı pod oturumu yok, sonraki planlı pod testine katlanacak.**
+
+---
+
+## 7. Faz F'de TEMİZ Çıkanlar (kayda değer)
+
+- Bacaklar/ayaklar/ayakkabılar **300 kare boyunca kusursuz**, birbirini geçmesine rağmen
+- Profilde yüz kimliği tutarlı; gömlek hiç kaybolmuyor
+- **Tekrarlı/donmuş kare yok: 600'de 0**, medyan kare farkı 5,05 →
+  **#274/#275 vetosu ilk kez gerçek 4K60 çıktıda doğrulandı**
+- RIFE hayaleti/morph yok, ESRGAN halesi yok, genel titreme yok
+- Sahne sınırı tek karelik sert kesme olarak ölçüldü (k300→301 farkı 70,06)
+- ffprobe: `3840x2160`, `60/1` fps, 600 kare, video+ses `start_time=0`, 10,000 sn, 151 790 692 bayt
+
+---
+
+## 8. Açık PR'lar
+
+| PR | Başlık | Durum |
+|----|--------|-------|
+| #278 | Yürüyen insana ayak sesi: parser etiketi, zemin tarifi, CLAP hedefi | ⚠️ KK itirazıyla geri gönderildi. Y2 onayladı ama takip şartı koştu (boşluk-normalize + etiket geri düşüş yönü). Head 8a09d0f. **MERGE EDİLMEDİ** |
+| #277 | fix(kalite): pozlama kararlılığı pozitifi + Turbo'da ölü negatif işareti | ⏳ KK/Y2 onayı bekleniyor. Head b4f2ed4. **MERGE EDİLMEDİ** |
+
+**Merge kuralı:** CI yeşil + draft değil + clean + KK ve Y2 onayı.
+Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
+
+---
+
+## 9. Merge Edilen PR'lar (bugün)
+
+| PR | Başlık | Merge (UTC) |
+|----|--------|-------------|
+| #276 | perf(vram): pod boşta durdurulacaksa iş sonu Wan ısıtması yapılmaz (H4 B7) | 09:48 |
+| #275 | fix(qc): kare tekrarı vetosu varsayılan açık (Faz F ölçümü: kapsam 0.0) | 09:32 |
+| #274 | fix(qc): RIFE yedeği / 16 fps kare tekrarı P0 veto, iş başarılı dönmez | 05:10 |
+| #273 | fix(shorts): 16→60 fps RIFE ile, minterpolate yalnız son çare | 04:47 |
+| #272 | fix(60fps): RIFE düşerse iş uyarısı + rife_yedek, 1 yeniden deneme | 04:41 |
+| #271 | fix(kodlama): crf 0 ara dosya NVENC'te gerçekten kayıpsız + ses 192k | 04:34 |
+| #270 | feat(kalite): 3. kol engeli, insansı doğal hareket, köşe gölgesi | 04:20 |
+| #269 | fix(ses): Faz F Görev 1 — CLAP döngüsü, 1 ek deneme, adım-ses senkronu | 04:20 |
+
+Öncesi: #265, #266, #267, #268 (Seçenek A revert) — 03:08–04:02 arası.
+**B7 düzeltmesi (#276):** her işten sonra ~81 sn (~0,013 $) boşa Wan yüklemesi kaldırıldı.
+
+---
+
+## 10. Pod Durumu
+
+| Pod ID | Durum | Not |
+|--------|-------|-----|
+| 9sbx52knw2ird5 | ❌ EXITED | A40, CA-MTL-1, $0,59/saat. 08:47 açıldı, Faz F testi bitti, durduruldu. Çıktı kalıcı volume'de doğrulandı |
+| nsfw56lzsbf8pd | ❌ EXITED | (12 Ara) ~$1,34 yanık — video /root/outputs (ephemeral) içindeydi, kayıp oldu |
+
+**KRİTİK:** Çıktı dosyasının `/workspace/outputs/` (kalıcı volume) altında olduğu KANITLANMADAN pod durdurulmaz.
+
+**Çıktılar:**
+- Pod (kalıcı): `/workspace/outputs/wan_20261213_085326_5b9eff13_4k60_sesli_sfx.mp4`
+- Proje: `/mnt/project-files/video/fazF/` — 4K ana video (151 MB), `fazF_1080p60_izleme.mp4` (12,5 MB),
+  `H4_FAZF_RAPOR.md`, kareler + h1_ses / h3_ab_plani / h3_kol_teshis / h4_ses / kk_bulgu klasörleri
+
+---
+
+## 11. Ajanlar
+
+| Ajan | Durum | Görev |
+|------|-------|-------|
+| GM (Genel Müdür) | 🟢 Aktif | Koordinasyon, A/B planını kilitledi |
+| Y2 (Yönetici 2) | 🟢 Aktif | PR review, Turbo negatif karar listesi |
+| KK (Kalite Kontrol) | 🟢 Aktif | 600 kare bulgu raporu, A/B kabul ölçütleri, kalite kapısı |
+| H4 (Hata Ayıklayıcı 4) | 🟢 Aktif | Faz F pod raporu, ses teknik denetimi, NAG fizibilitesi |
+| H3 (Hata Ayıklayıcı 3) | ⏸️ Girdi bekliyor | A/B koşu planı hazır, sapma düzeltme önerisi onay bekliyor |
+| Ses efekti kütüphanesi | 🟢 Aktif | SFX kütüphanesi + otomatik eşleştirme (yeni thread, 09:58) |
+| PR Merge (bu thread) | 🟢 Aktif | PR merge yönetimi, AGENT_STATUS.md |
+| H1 | ⚪ Tamamlandı | Ses içerik/motor denetimi teslim; #278 takip PR'ı ona atandı |
+| Y1 | ⚪ Tamamlandı | Faz F darboğaz analizi teslim |
+
+---
+
+## 12. Bekleyen İşler (özet)
+
+1. **#277 ve #278** — KK/Y2 onayı, sonra merge.
+2. **#278 takip PR'ı (H1):** boşluk-normalize karşılaştırma + etiket bulunamazsa sahne kaynaklı sayıp düş.
+   **Pod testinden ÖNCE kapatılmalı** (Y2 şartı).
+3. **NAG araştırması** — süre sınırlı (KK); sonuç listenin tamamını belirliyor.
+4. **A/B koşusu (S, A, C, D asgari)** — pod ve onay bekliyor.
+5. **Sapma düzeltme önerisi** — Y1 maliyet + Y2 risk onayı bekliyor.
+6. **Pozlama rampası** giysi tutarlılığı doğrulamasının önünde — sıralama şartı.
