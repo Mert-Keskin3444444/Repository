@@ -92,6 +92,8 @@ def main():
     p.add_argument("--model", default=VARSAYILAN_MODEL, help="4.26 (varsayılan) | 4.25 | 4.26-heavy | klasör yolu")
     p.add_argument("--scale", type=float, default=0, help="Akış çözünürlüğü: 0=otomatik (4K'da 0.5), 0.5, 1.0")
     p.add_argument("--sahne", type=float, default=0.2, help="Sahne kesmesi eşiği (0 kapatır)")
+    p.add_argument("--kesmeler", default=None,
+                   help="Zorunlu hard cut frame sınırları: '81,162,243' — klip birleştirme sınırları (Seçenek A)")
     p.add_argument("--fp32", action="store_true", help="GPU'da fp16 yerine fp32 (daha yavaş, neredeyse aynı)")
     p.add_argument("--crf", type=int, default=18); p.add_argument("--preset", default="medium")
     p.add_argument("--ses", default=None, help="Sesin alınacağı dosya (varsayılan: --video)")
@@ -162,6 +164,7 @@ def main():
         x = torch.from_numpy(f).to(dev).permute(2, 0, 1).unsqueeze(0)
         return F.pad(x.float() / 255., (0, pw - w, 0, ph - h))
 
+    _kesmeler = {int(x) for x in a.kesmeler.split(",") if x.strip()} if a.kesmeler else set()
     t0 = time.time(); oran = src / dst  # çıkış karesi başına kaynak kare ilerlemesi
     j = 0; i = 0; uretilen = 0; kesme = 0
     f0 = rq.get(); f1 = rq.get(); I0 = None
@@ -179,7 +182,7 @@ def main():
         if len(ara) < len(ts): wq.put(f0)  # tam kaynak karesine denk gelen an
         I1 = None
         if ara:
-            if a.sahne > 0 and sahne_farki(f0, f1) > a.sahne:
+            if (i + 1) in _kesmeler or (a.sahne > 0 and sahne_farki(f0, f1) > a.sahne):
                 kesme += 1
                 for t in ara: wq.put(f0 if t < 0.5 else f1)
             else:

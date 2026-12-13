@@ -48,6 +48,8 @@ p.add_argument("--renk-guc", dest="renk_guc", default=None,
                help="Renk düzeltme profili (varsayılan 1080p ve 4k: orta; seedance=teal-orange gradyan, isteğe bağlı)")
 p.add_argument("--preset", default=None,
                help="Son x264 kodlama hızı (varsayılan: SON_PRESET[hedef]; ortam: HD60_PRESET)")
+p.add_argument("--kesmeler", default=None,
+               help="Zorunlu hard cut frame sınırları rife_interp'e geç: '81,162' (Seçenek A klip sınırları)")
 a = p.parse_args()
 a.renk_guc, a.gren = renk_ayari(a.hedef, a.renk_guc, a.gren)
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
@@ -81,7 +83,9 @@ KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "
 # 1080p/60 değişmedi: orada RIFE büyütülmüş 1080p karede (tam ölçek akış) daha ayrıntılı ara kare üretir.
 kaynak = a.video
 _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
-if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
+# Seçenek A: 4K için başlangıç RIFE kaldırıldı — workers.py 16fps klip gönderir, ESRGAN önce 81
+# kareyi 720p→4K büyütür, ardından RIFE 4K'da çalışır (aşağıda DOGRUDAN=False dalı).
+if src_fps and a.fps < src_fps - 0.5:
     kaynak = os.path.join(tmp, "fps.mp4")
     subprocess.run([sys.executable, _RIFE, "--video", a.video, "--out", kaynak, "--fps", str(a.fps),
                     "--model", a.rife_model, "--crf", "0", "--preset", "ultrafast"], check=True)
@@ -318,7 +322,8 @@ if not DOGRUDAN:
     # RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar
     subprocess.run([sys.executable, _RIFE,
                     "--video", up, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
-                    "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else [])], check=True)
+                    "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else []),
+                    *(["--kesmeler", a.kesmeler] if a.kesmeler else [])], check=True)
 if _vf:
     print(f"[✓] Renk düzeltme ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}) son kodlamada uygulandı")
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına

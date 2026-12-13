@@ -122,7 +122,7 @@ def test_sunucu_ses_beklentisi_konusmayi_sayar_ve_iki_akista_gecer():
     kaynak = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     # hem iş kuyruğu hem senkron /generate akışı ses beklentisini veriyor
     assert len(re.findall(r"audio_bekleniyor=_ses_bekleniyor\(req\)", kaynak)) == 2
-    assert "target_fps=workers.uretim_fps(resolution)" in kaynak
+    assert "target_fps=workers.qc_fps(resolution)" in kaynak
     assert 'urllib.parse.quote("; ".join(qc_result["errors"])' in kaynak
     pytest.importorskip("torch")
     pytest.importorskip("fastapi")
