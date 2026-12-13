@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 09:33
+**Son Güncelleme:** 13 Aralık 2026, 09:48
 **Genel Durum:** 🟢 Aktif — Faz F PR'ları merge edildi, pod ÇALIŞIYOR (H4 Faz F doğrulama testi)
 
 ---
@@ -31,7 +31,6 @@
 
 | PR | Başlık | Durum |
 |----|--------|-------|
-| #276 | perf: iş sonu Wan ısıtma (pod boşta durduruluyorsa atla) | ⏳ KK onaylı, Y2 onayı ve CI bekleniyor |
 
 ---
 
@@ -39,6 +38,7 @@
 
 | PR | Başlık | Durum | Zaman |
 |----|--------|-------|-------|
+| #276 | perf(vram): pod boşta durdurulacaksa iş sonu Wan ısıtması yapılmaz (H4 B7) | ✅ MERGED | ~09:48 |
 | #275 | fix(qc): kare tekrarı vetosu varsayılan açık (Faz F ölçümü: kapsam 0.0) | ✅ MERGED | ~09:33 |
 | #274 | fix(qc): RIFE yedeği / 16 fps kare tekrarı P0 veto (H4) | ✅ MERGED | ~05:11 |
 | #273 | fix(shorts): 16→60 fps RIFE ile, minterpolate yalnız son çare (H4) | ✅ MERGED | ~04:48 |
