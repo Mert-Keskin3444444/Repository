@@ -752,6 +752,11 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         _sfx_kaynagini_birak(_sfx_kaynak)
         job["_t_ses_mux"] = round(time.time() - _t0_ses_mux, 1)
 
+        # --- Kare/süre kilidi (FAZ H Madde 4a): zincir+RIFE+hd60+lipsync kümülatif yuvarlamasının
+        # teslimden önce son kez kapatıldığı tek nokta (bkz. workers._sure_kilitle_worker docstring) ---
+        path = await workers._in_thread(
+            workers._sure_kilitle_worker, path, actual_dur, workers.uretim_fps(req.resolution))
+
         # --- QC kapısı ---
         t_qc = time.time()
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
@@ -1707,6 +1712,10 @@ async def generate(req: GenerateRequest):
         if req.sfx_events:
             path, sfx_uyari = await _sfx_uygula(path, req.sfx_events, _sfx_kaynak)
         _sfx_kaynagini_birak(_sfx_kaynak)
+
+        # --- Kare/süre kilidi (FAZ H Madde 4a): bkz. workers._sure_kilitle_worker docstring ---
+        path = await workers._in_thread(
+            workers._sure_kilitle_worker, path, actual_dur, workers.uretim_fps(req.resolution))
 
         # --- QC kapısı ---
         qc_result = await _apply_qc(path, actual_dur, req.resolution,

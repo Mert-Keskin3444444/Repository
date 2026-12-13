@@ -3,9 +3,15 @@
 Pod testindeki ~1 sn video kodda bir latent hesap hatasından değil istekten çıktı: gövdede num_frames=81
 vardı (böyle bir alan yok, artık 422) ve duration yoktu -> duration=0 -> tek klip frames=17 (~1 sn); varsayılan artık 5 sn.
 duration=10 verilince 2 klip x 81 kare üretilir ve birleştirme 10 sn'ye (60 fps'te 600 kare) kesilir.
+
+FAZ H Madde 4a (13 Ara, H2): zincir+RIFE+hd60+lipsync'teki kümülatif yuvarlama (_rife_plani'nin dahil
+uç nokta örneklemesi) Faz F ölçümünde 10 sn istekte 602 kare/10.034 sn üretti (Y1 kanıtı). Teslimden
+hemen önce workers._sure_kilitle_worker tek noktada tam hedef kare sayısına kilitler.
 """
 import asyncio
 import math
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,6 +21,7 @@ pytest.importorskip("torch")
 pytest.importorskip("fastapi")
 
 RUNPOD = Path(__file__).resolve().parent.parent / "video" / "runpod"
+FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
 
 
 @pytest.fixture
@@ -99,3 +106,97 @@ def test_birlestirme_10sn_60fps_600_kare(sm, monkeypatch, tmp_path):
     w._concat_and_postprocess_worker(klipler, [], str(tmp_path / "son.mp4"), 10.0, "ts", "u", "4k")
     birlestir = next(c for c in komutlar if "concat" in c)
     assert birlestir[birlestir.index("-frames:v") + 1] == "600"
+
+
+def _testsrc_mp4(path: Path, n_kare: int, fps: int = 60) -> None:
+    """lavfi testsrc ile tam n_kare karelik gerçek bir mp4 üretir (GPU yok, saf ffmpeg)."""
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi",
+         "-i", f"testsrc=size=64x64:rate={fps}", "-frames:v", str(n_kare),
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)],
+        check=True, capture_output=True,
+    )
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg/ffprobe yok")
+def test_sure_kilitle_worker_fazla_kareyi_tam_hedefe_kirpar(sm, tmp_path):
+    """FAZ H Madde 4a: 602 kare/10 sn hedefte -> tam 600 kareye kırpılır (gerçek ffmpeg, GPU'suz kanıt)."""
+    w = sm.workers
+    kaynak = tmp_path / "ham.mp4"
+    _testsrc_mp4(kaynak, 602, fps=60)
+    assert w._video_frame_count(str(kaynak)) == 602
+
+    sonuc = w._sure_kilitle_worker(str(kaynak), 10.0, 60)
+
+    assert sonuc != str(kaynak)
+    assert not kaynak.exists()                      # eski (kırpılmamış) dosya silindi
+    assert w._video_frame_count(sonuc) == 600
+    assert abs(w._video_duration(sonuc) - 10.0) < 0.05
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg/ffprobe yok")
+def test_sure_kilitle_worker_hedef_altindaysa_dokunmaz(sm, tmp_path):
+    """Kare sayısı hedefin altındaysa (üretim eksik kaldıysa) kilit dosyaya dokunmaz; QC bunu yakalar."""
+    w = sm.workers
+    kaynak = tmp_path / "ham.mp4"
+    _testsrc_mp4(kaynak, 598, fps=60)
+
+    sonuc = w._sure_kilitle_worker(str(kaynak), 10.0, 60)
+
+    assert sonuc == str(kaynak)
+    assert kaynak.exists()
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg/ffprobe yok")
+def test_sure_kilitle_worker_tam_hedefteyse_dokunmaz(sm, tmp_path):
+    kaynak = tmp_path / "ham.mp4"
+    _testsrc_mp4(kaynak, 600, fps=60)
+    w = sm.workers
+
+    sonuc = w._sure_kilitle_worker(str(kaynak), 10.0, 60)
+
+    assert sonuc == str(kaynak)
+    assert kaynak.exists()
+
+
+def test_sure_kilitle_worker_cagri_qc_oncesi_sync_generate(sm, monkeypatch):
+    """Sync /generate: _sure_kilitle_worker, _apply_qc'den ÖNCE actual_dur ve uretim_fps ile çağrılır."""
+    sirali = []
+
+    async def sahte_vision(final_prompt, negative, w, h, clip_frames, n_clips, *a):
+        return "yol.mp4", {"pass": True}
+
+    monkeypatch.setattr(sm, "_uret_birlestir_vision", sahte_vision)
+
+    orijinal_in_thread = sm.workers._in_thread
+
+    async def sahte_in_thread(fn, *args, **kwargs):
+        if fn is sm.workers._sure_kilitle_worker:
+            path, hedef_sure, fps = args
+            sirali.append(("kilit", path, hedef_sure, fps))
+            return path
+        return await orijinal_in_thread(fn, *args, **kwargs)
+
+    monkeypatch.setattr(sm.workers, "_in_thread", sahte_in_thread)
+
+    async def sahte_qc(path, actual_dur, resolution, **kw):
+        sirali.append(("qc", path, actual_dur))
+        return {}
+
+    monkeypatch.setattr(sm, "_apply_qc", sahte_qc)
+    monkeypatch.setattr(sm.os.path, "isfile", lambda p: True)
+    monkeypatch.setattr(sm.os.path, "getsize", lambda p: 1)
+
+    from fastapi.testclient import TestClient
+    c = TestClient(sm.app)
+    # Dosya gerçekte yok (FileResponse 500/istisna verebilir); test yalnız kilit/QC çağrı sırasını doğrular.
+    try:
+        c.post("/generate", json={"prompt": "orman", "duration": 10, "resolution": "720p", "sfx_events": []})
+    except Exception:
+        pass
+
+    assert [s[0] for s in sirali].count("kilit") == 1 and [s[0] for s in sirali].count("qc") == 1
+    etiketler = [s[0] for s in sirali]
+    assert etiketler.index("kilit") < etiketler.index("qc")
+    kilit = next(s for s in sirali if s[0] == "kilit")
+    assert kilit[2] == 10.0 and kilit[3] == 60
