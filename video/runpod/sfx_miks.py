@@ -1277,6 +1277,57 @@ def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
     return sahne_birlestir(parcalar, sinir, int(round(sure * SR)))
 
 
+MUZIK_ARA_DB = float(os.environ.get("MERT_MUZIK_ARA_DB", "-14"))         # konuşma yokken müzik, konuşma RMS'inin altında
+MUZIK_KONUSMA_DB = float(os.environ.get("MERT_MUZIK_KONUSMA_DB", "-20"))  # konuşurken müzik, konuşma RMS'inin altında
+MUZIK_SON_FADE_SN = 0.8
+MUZIK_GIRIS_FADE_SN = 0.3
+
+
+def muzik_izi(ses, n, konusma_var, ham):
+    """Fon müziği katmanı (n örnek). Seviyeler konuşmanın etkin-çerçeve RMS'ine göre (ortam yatağıyla aynı
+    kural, konuşma yoksa 0.1 referans): konuşma yokken ARA (-14 dB), konuşurken KONUŞMA (-20 dB). Aradaki
+    fark ducking derinliğidir (6 dB); iniş hızlı, yükseliş yavaş ("doğal yükselme"). Son 0.8 sn'de fade-out,
+    girişte 0.3 sn fade-in (tık yok)."""
+    if konusma_var:
+        aktif, adim = konusma_zarfi(ses)
+        parca = ses[:len(aktif) * adim].reshape(len(aktif), adim)[aktif] if aktif.any() else ses
+        ref = rms(parca)
+    else:
+        ref = 0.1
+    iz = olcekle(ham[:n], ref * 10 ** (MUZIK_ARA_DB / 20))
+    iz = iz * ducking_kazanci(ses, n, azalt_db=MUZIK_KONUSMA_DB - MUZIK_ARA_DB, atak=0.05, tutma=0.25, birakma=0.8)
+    g, f = min(n, int(MUZIK_GIRIS_FADE_SN * SR)), min(n, int(MUZIK_SON_FADE_SN * SR))
+    if g:
+        iz[:g] *= np.linspace(0.0, 1.0, g, dtype=np.float32)
+    if f:
+        iz[-f:] *= np.linspace(1.0, 0.0, f, dtype=np.float32)
+    return iz
+
+
+def muzik_hazirla(muzik_turu, sure, uretici=None):
+    """(ham müzik | None): seçilen türden klip. Kütüphane/klip yoksa None + GÖRÜNÜR uyarı (video müziksiz
+    teslim edilir, iş düşmez)."""
+    if not muzik_turu:
+        return None
+    try:
+        if uretici is None:
+            import muzik_kutuphanesi
+            uretici = muzik_kutuphanesi.parca_uret
+        x, bilgi, uyarilar = uretici(muzik_turu, sure, 0)
+    except Exception as exc:
+        uyar(f"fon müziği eklenemedi ({muzik_turu}: {type(exc).__name__}: {str(exc)[:160]}); video müziksiz "
+             f"teslim ediliyor")
+        return None
+    for u in uyarilar or []:
+        uyar(u)
+    if x is None or len(x) == 0 or rms(x) < SES_TABAN_RMS:
+        uyar(f"fon müziği boş/sessiz çıktı ({muzik_turu}); video müziksiz teslim ediliyor")
+        return None
+    print(f"[sfx] MUZIK: {bilgi.get('tur')} | {bilgi.get('dosya')} | {bilgi.get('lisans')} | "
+          f"{bilgi.get('kaynak_url')} | klip {bilgi.get('klip_sure')} sn -> {sure:.2f} sn")
+    return x
+
+
 ADIM_SENKRON = os.environ.get("MERT_ADIM_SENKRON", "1") != "0"
 # Adım sesi tek seferlik dramatik olay (patlama) değil, sık ve periyodik: konuşmanın üstüne binmesin diye
 # konuşma sırasında kısılır (ortam yatağı kadar derin değil: yürüyüş duyulur kalsın, söz maskelenmesin).
@@ -1349,7 +1400,8 @@ def adim_hazirla(video, olaylar, sure, uretici=None):
     return iz
 
 
-def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kaynak=None):
+def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kaynak=None,
+             muzik_turu=None, muzik_uretici=None):
     """video: sesin karıştırılacağı (teslim edilen) dosya. kaynak: MMAudio'ya koşullandırma olarak
     verilecek video; verilmezse video'nun kendisi. Büyütülmüş 4K çıktıyı koşullandırmaya vermek
     720p -> 4K -> 720p turu demekti: model büyütme ve NVENC artefaktlarından geçmiş görüntü görüyordu."""
@@ -1381,8 +1433,9 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
     if denetle is None:
         denetle = ses_denetleyici() if (mmaudio is mmaudio_uret) else False
     adim_izi = adim_hazirla(video, olaylar, sure, uretici)
+    muzik_ham = muzik_hazirla(muzik_turu, sure, muzik_uretici)
     v2a = None
-    if mmaudio:
+    if mmaudio and olaylar:       # yalnız müzik istenmişse MMAudio'ya boş tarif gönderilmez
         import tempfile
         with tempfile.TemporaryDirectory(prefix="mmaudio_kaynak_") as _d:
             t_v2a = time.time()
@@ -1464,6 +1517,8 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
         yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))
     t_mux = time.time()
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
+    if muzik_ham is not None:
+        mix = mix + muzik_izi(ses, n, konusma_var, muzik_ham)
     if adim_izi is not None:
         ref = rms(mix)
         tepe = float(np.max(np.abs(adim_izi))) or 1.0
@@ -1505,11 +1560,13 @@ def main():
     p.add_argument("--olaylar", required=True, help="JSON liste")
     p.add_argument("--out", required=True)
     p.add_argument("--kaynak", default=None, help="MMAudio koşullandırma videosu (büyütme öncesi kopya)")
+    p.add_argument("--muzik-turu", default=None, help="fon müziği türü (komik_neseli, sinematik_epik, "
+                                                      "gerilim_gizem, sakin_ambiyans); boşsa müzik yok")
     a = p.parse_args()
     olaylar = json.loads(a.olaylar)
-    if not olaylar:
+    if not olaylar and not a.muzik_turu:
         raise SystemExit("[x] olay yok")
-    karistir(a.video, olaylar, a.out, kaynak=a.kaynak)
+    karistir(a.video, olaylar, a.out, kaynak=a.kaynak, muzik_turu=a.muzik_turu)
 
 
 if __name__ == "__main__":

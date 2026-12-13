@@ -37,6 +37,7 @@ import bosta_bekci
 import config
 import jobs as jobs_module
 import model_loader
+import muzik_kutuphanesi
 import state
 import workers
 from ui import _HTML
@@ -319,11 +320,20 @@ async def _run_tts_lipsync_pipeline(
     return path, lipsync_warning
 
 
+def _muzik_turu(req):
+    """İstenen fon müziğinin somut türü ya da None. "oto" prompt/konu/konuşma metninden türetilir; ipucu
+    yoksa duygudan, o da yoksa nötr sakin_ambiyans. İstek alanından saf türetme: modül durumu yok."""
+    metin = " ".join(filter(None, [req.prompt, req.topic, req.speech]))
+    return muzik_kutuphanesi.tur_coz(req.muzik_turu, metin, req.emotion)
+
+
 def _ses_bekleniyor(req) -> bool:
-    """Videoda ses akışı olmalı mı? SFX ya da konuşma (TTS/lipsync) istenmişse evet: ses adımı sessizce
+    """Videoda ses akışı olmalı mı? SFX, konuşma (TTS/lipsync) ya da fon müziği istenmişse evet: ses adımı sessizce
     düşerse QC P0 AUDIO_STREAM_ZERO ile reddeder (eskiden yalnız sfx_events bakılıyordu; konuşma ve
     senkron /generate yolu kapsam dışıydı)."""
-    return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip())
+    muzik = (getattr(req, "muzik_turu", None) or "").strip()
+    return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip()
+                or muzik not in ("", "yok"))
 
 
 # 60 fps kuralı (Mert): RIFE_FALLBACK varsa iş BAŞARILI dönmez (diğer QC hataları uyarıyla teslim edilir).
@@ -748,10 +758,11 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 job["lipsync_warning"] = " ".join(lipsync_warning.split())[:300]
 
         # --- Ses efektleri (prompttaki SES tarifi; zamanlı) ---
-        if req.sfx_events:
+        _muzik = _muzik_turu(req)
+        if req.sfx_events or _muzik:
             job["stage"]    = "ses efektleri ekleniyor"
             job["progress"] = 90
-            path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events, _sfx_kaynak)
+            path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events or [], _sfx_kaynak, _muzik)
             if _sfx_uyari:
                 job["warning"] = "; ".join(filter(None, [job.get("warning"), _sfx_uyari]))
         _sfx_kaynagini_birak(_sfx_kaynak)
@@ -893,6 +904,9 @@ class GenerateRequest(BaseModel):
     shared_visual: Optional[str]  = None   # her sahneye eklenen ortak stil/kamera metni
     avoid:         Optional[str]  = None   # kaçınılacaklar (CFG > 1 iken negatif prompta eklenir)
     sfx_events:    Optional[list] = None   # [{"sfx","mod":"ortam"|"an","hafif","pencere"}]
+    # Fon müziği: "yok" (varsayılan) | "oto" (prompttan türetilir) | komik_neseli | sinematik_epik |
+    # gerilim_gizem | sakin_ambiyans. Yalnız CC0 kütüphaneden (/workspace/muzik); konuşurken kısılır.
+    muzik_turu:    Optional[str]  = None
     lipsync:       Optional[bool] = None   # None: otomatik; False: ekran dışı anlatım (dudak senkronu yok)
     # FAZ I Madde 2 (viral shorts üst başlık + dinamik altyazı). Yalnız 1080p/4K'da uygulanır (hd60.py
     # son NVENC kodlamasında, GPU hızında, 60/1 fps korunarak); 720p'de hd60 çalışmaz, parametre yok sayılır
@@ -942,6 +956,8 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, "mod='turbo' ile sinema=true birlikte verilemez")
     if req.guidance < 0 or req.guidance > 30:
         raise HTTPException(400, "guidance 0-30 arasinda olmali")
+    if not muzik_kutuphanesi.gecerli_deger(req.muzik_turu):
+        raise HTTPException(400, f"muzik_turu şunlardan biri olmali: {', '.join(muzik_kutuphanesi.DEGERLER)}")
     if req.topic and len(req.topic.strip()) > 400:
         raise HTTPException(400, "topic en fazla 400 karakter olabilir")
     # Konuşmalı işte geçersiz motor/dil tts.py argparse'ında düşüp GPU sırası beklendikten SONRA 500 veriyordu
@@ -1409,8 +1425,9 @@ def _sfx_kaynagini_birak(kaynak):
         pass
 
 
-async def _sfx_uygula(path, olaylar, kaynak=None):
-    """Prompttaki SES tarifine göre efektleri üretip videoya karıştırır. (yeni yol, uyarı) döner."""
+async def _sfx_uygula(path, olaylar, kaynak=None, muzik_turu=None):
+    """Prompttaki SES tarifine göre efektleri (ve istenmişse fon müziğini) üretip videoya karıştırır.
+    (yeni yol, uyarı) döner."""
     if _GELISTIR_OK:
         olaylar = await workers._in_thread(_ses_tarifleri_ingilizce, olaylar)
     out = path.replace(".mp4", "_sfx.mp4")
@@ -1420,7 +1437,7 @@ async def _sfx_uygula(path, olaylar, kaynak=None):
         if pipe_yukluydu:
             await workers._in_thread(workers._wan_cpu_offload_worker)
         try:
-            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out, kaynak)
+            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out, kaynak, muzik_turu)
         finally:
             if pipe_yukluydu:
                 await workers._in_thread(workers._wan_is_sonu_worker)
@@ -1733,8 +1750,9 @@ async def generate(req: GenerateRequest):
                 raise HTTPException(500, str(e))
 
         sfx_uyari = None
-        if req.sfx_events:
-            path, sfx_uyari = await _sfx_uygula(path, req.sfx_events, _sfx_kaynak)
+        _muzik = _muzik_turu(req)
+        if req.sfx_events or _muzik:
+            path, sfx_uyari = await _sfx_uygula(path, req.sfx_events or [], _sfx_kaynak, _muzik)
         _sfx_kaynagini_birak(_sfx_kaynak)
 
         # --- Kare/süre kilidi (FAZ H Madde 4a): bkz. workers._sure_kilitle_worker docstring ---
