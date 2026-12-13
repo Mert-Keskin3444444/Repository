@@ -177,21 +177,45 @@ def tr_upper(t):
     return t.replace("i", "İ").replace("ı", "I").upper()
 
 
-def build_ass(words, path, per_line, upper, title, title_secs, font, color):
+def kelime_zamanlari(metin, sure):
+    """Gerçek transkripsiyon (Whisper) olmadan yaklaşık kelime zamanlaması: her kelimenin süresi
+    karakter sayısıyla orantılı pay alır (FAZ I Madde 2 — ana API'de TTS'in kendi kelime zaman damgası
+    yok, bu yüzden metin+toplam ses süresinden türetilir). (start, end, kelime) üçlüleri döner."""
+    kelimeler = metin.split()
+    if not kelimeler or sure <= 0:
+        return []
+    agirliklar = [max(1, len(w)) for w in kelimeler]
+    toplam = sum(agirliklar)
+    zaman, t = [], 0.0
+    for w, ag in zip(kelimeler, agirliklar):
+        d = sure * ag / toplam
+        zaman.append((t, t + d, w))
+        t += d
+    return zaman
+
+
+def build_ass(words, path, per_line, upper, title, title_secs, font, color, width=None, height=None):
     """Shorts tarzı altyazı: büyük, kalın, kalın kontur; o an söylenen kelime renkli.
-    Ekranın alt-ortasında (Shorts arayüzünün üstünde) durur."""
+    Ekranın alt-ortasında (Shorts arayüzünün üstünde) durur. width/height verilmezse modül
+    varsayılanı (dikey 1080x1920) kullanılır — FAZ I Madde 2: hd60.py kendi hedef çözünürlüğünü verir."""
+    width, height = width or W, height or H
+    # Stil değerleri (font/outline/margin) dikey 1080p (1080x1920) için ayarlı; diğer çözünürlüklerde
+    # (4K, yatay) ekrandaki ORANSAL boyutu (ör. üst başlık %12 güvenli marj) korumak için height/1920
+    # ile ölçeklenir (FAZ I Madde 2: 4K'da 2x boyutta ama aynı görece büyüklükte metin).
+    olcek = height / H
+    oc = lambda px: max(1, round(px * olcek))
     hi = {"sari": "&H0000E5FF", "yesil": "&H0066FF66", "kirmizi": "&H004040FF", "beyaz": "&H00FFFFFF"}[color]
     head = f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: {W}
-PlayResY: {H}
+PlayResX: {width}
+PlayResY: {height}
 WrapStyle: 0
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Alt,{font},88,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,2,80,80,560,1
-Style: Baslik,{font},84,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0000000,-1,0,0,0,100,100,0,0,3,18,0,8,70,70,260,1
+Style: Alt,{font},{oc(88)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,{oc(7)},{oc(3)},2,{oc(80)},{oc(80)},{oc(560)},1
+Style: Baslik,{font},{oc(84)},&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0000000,-1,0,0,0,100,100,0,0,3,{oc(18)},0,8,{oc(70)},{oc(70)},{oc(260)},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
