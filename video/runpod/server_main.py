@@ -589,6 +589,8 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             print(f"[job:{jid[:8]}] UYARI: {_ku}")
         if req._oto_ortam:
             job["warning"] = "; ".join(filter(None, [job.get("warning"), OTO_ORTAM_UYARISI]))
+        if req._etiket_uyarisi:
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), req._etiket_uyarisi]))
 
         # sinema: 480p üretim (çok adım + CFG 5, 720p'de çok yavaş) + büyütme; 4k: 720p üretilip hd60 ile
         # 3840x2160/24'e büyütülür. Dikeyde kenarlar yer değiştirir (480x848, 720x1280).
@@ -879,6 +881,10 @@ class GenerateRequest(BaseModel):
     # İstemcinin gerçekten gönderdiği alanlar: doğrulamada req.x = ... atamaları model_fields_set'e
     # eklendiği için (ayrıştırıcının sfx_events'i vb.) doğrulama başında dondurulur.
     _istemci_alanlari: frozenset  = PrivateAttr(default=frozenset())
+    # Ses etiketi türetilemediğinde uyarı: istek başına, modül seviyesi global DEĞİL. Eşzamanlı istekler
+    # aynı event loop'ta çalışır; global olsaydı A kuyrukta kilit beklerken B'nin validate() çağrısı A'nın
+    # henüz okunmamış uyarısını ezebilirdi (H4, #278 ikinci incelemesi — doğrulandı, kanıtlı).
+    _etiket_uyarisi: Optional[str] = PrivateAttr(default=None)
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -1014,16 +1020,46 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
                 pencere = [float(pencere[0]), float(pencere[1])] if pencere else None
             except (TypeError, ValueError, IndexError):
                 pencere = None
+            etiket = [str(t)[:40] for t in (e.get("etiket") or [])[:8] if isinstance(t, str) and t.strip()]
             temiz.append({"sfx": e["sfx"].strip()[:80], "mod": "an" if e.get("mod") == "an" else "ortam",
                           "hafif": bool(e.get("hafif")), "pencere": pencere, "kesim": bool(e.get("kesim")),
                           "mekan": e.get("mekan") if e.get("mekan") in ("ic", "dis") else None,
                           "yasak": [str(w)[:40] for w in (e.get("yasak") or [])[:12]
-                                    if isinstance(w, str) and w.strip()]})
+                                    if isinstance(w, str) and w.strip()],
+                          **({"etiket": etiket} if etiket else {}),
+                          **({"oto": True} if e.get("oto") else {})})
         req.sfx_events = temiz or None
 
 
 OTO_ORTAM_UYARISI = ("konuşma metni yok (speech/topic ya da prompt içinde tırnaklı konuşma verilmedi): "
                      "TTS atlandı, videoya yalnız otomatik ortam sesi eklendi")
+
+
+def _etiket_uyar(metin, req=None):
+    """Ses etiketi türetilemedi: sessizce yutulmaz. CLAP gerekli listesi bu etiketlerden kurulduğu için
+    boş dönmek kapıyı her şeyi onaylar hâle getirir (Faz F'de ayak sesi tam böyle kayboldu).
+
+    req verilirse (normal yol) uyarı İSTEK ÜZERİNDE tutulur, modül global'inde değil: global olsaydı
+    eşzamanlı istekler arasında bir isteğin uyarısını başka isteğinki ezebilirdi."""
+    print(f"[server] \u26a0 UYARI: {metin}")
+    print(f"SFX_UYARI={metin}")
+    if req is not None:
+        req._etiket_uyarisi = metin
+
+
+def _ses_etiketleri(metin, req=None):
+    """Görsel tariften türetilen kanonik ses etiketleri (footsteps, ocean_waves ...).
+
+    Ayrıştırıcı import edilemez ya da patlarsa boş liste döner AMA sessiz kalmaz: bu, CLAP gerekli
+    listesini boşaltıp denetimi etkisiz bırakan hata sınıfının ta kendisidir (KK, #278 incelemesi).
+    """
+    try:
+        from mert_engine.prompt.parser import ses_etiketleri
+        return ses_etiketleri(metin)
+    except Exception as exc:
+        _etiket_uyar(f"ses etiketleri türetilemedi ({type(exc).__name__}: {str(exc)[:160]}); "
+                     f"CLAP gerekli listesi boş kalacak, ses denetimi bu sahnede etkisiz", req)
+        return []
 
 
 def _mekan(metin):
@@ -1064,14 +1100,48 @@ def _oto_ortam_sesi(req) -> bool:
     if "sfx_events" in (req._istemci_alanlari or req.model_fields_set):
         return False
     olaylar = list(req.sfx_events or [])
-    if any(o.get("mod", "ortam") == "ortam" for o in olaylar) or len(olaylar) >= 12:
+    sahne = _sahne_ortamlari(req.scenes, req.speech, req)
+    if sahne:
+        # Ayrıştırıcı tek sahneden ortam sesi bulduysa (2. sahnede "dalgalar") eskiden sahne modu hiç
+        # açılmıyor, tüm videoya o tek yatak gidiyordu: park sahnesi de dalga sesi alıyordu. Kaynağı
+        # YALNIZ bir sahne tarifi olan penceresiz ortam olayı o sahnenin yatağında zaten karşılanır,
+        # düşer. Sahne tarifleri dışında da istenen ses (ör. "SES: arka planda kısık rüzgâr") tüm
+        # süreye serilmeye devam eder; "an" olayları hiç elenmez.
+        sahne_etiketleri = {e for o in sahne for e in (o.get("etiket") or [])}
+        # Sahne metni promptta birebir geçmeyebilir (çift boşluk, _ayracli_gorsel/_olumlu_cumleler tırnaklı
+        # konuşmayı ayıklar). Boşluklar önce normalize edilir; yine de eşleşmezse "sahne dışı" metin
+        # güvenilmez demektir ve varsayım TERSİNE çevrilir: sahne yatakları kurulur, genel yatak düşer.
+        # Aksi hâlde tırnaklı konuşma içeren (TTS'li) her sahnede eski hata geri gelirdi (Y2, #278).
+        disi = " ".join((req.prompt or "").split())
+        for s in req.scenes or []:
+            metin_s = " ".join(str(s[2]).split()) if len(s) > 2 and s[2] else ""
+            if not metin_s:
+                continue
+            if metin_s in disi:
+                disi = disi.replace(metin_s, " ")
+            else:
+                disi = ""
+                break
+        disinda = set(_ses_etiketleri(disi, req))
+        atilan = [o for o in olaylar
+                  if o.get("mod", "ortam") == "ortam" and not o.get("pencere")
+                  and o["sfx"] in sahne_etiketleri and o["sfx"] not in disinda]
+        kalan = [o for o in olaylar if o not in atilan]
+        if any(o.get("mod", "ortam") == "ortam" and not o.get("pencere") for o in kalan):
+            sahne = []          # tüm süreye açıkça istenen yatak var: sahne yatakları eklenmez
+        else:
+            olaylar = kalan
+            if atilan:
+                print(f"[server] sahne bazlı ortam: genel yatak(lar) sahne tarifine katıldı "
+                      f"({', '.join(o['sfx'] for o in atilan)})")
+    if not sahne and (any(o.get("mod", "ortam") == "ortam" for o in olaylar) or len(olaylar) >= 12):
         return False
     metin = _ortam_tarifi(req.prompt, req.speech)
-    sahne = _sahne_ortamlari(req.scenes, req.speech)
     if not metin and not sahne:
         return False
     req.sfx_events = olaylar + (sahne or [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None,
-                                            "kesim": False, "mekan": _mekan(metin), "yasak": [], "oto": True}])
+                                            "kesim": False, "mekan": _mekan(metin), "yasak": [], "oto": True,
+                                            "etiket": _ses_etiketleri(req.prompt, req)}])
     if sahne:
         metin = " | ".join(o["sfx"] for o in sahne)
     konusma = bool((req.speech or "").strip())
@@ -1084,7 +1154,7 @@ def _oto_ortam_sesi(req) -> bool:
     return True
 
 
-def _sahne_ortamlari(scenes, speech):
+def _sahne_ortamlari(scenes, speech, req=None):
     """Çok sahneli videoda sahne başına ortam olayı (Faz E PR-A): tek yatak tüm videoya tek tarifle
     üretilince 1. sahnenin sesi (ayak sesi) 2. sahneye sızıyordu. "sahne" = sahne indisi; pencere sahne
     saniyeleri (klip eşlemesi _sfx_pencerelerini_klibe_esle'de). Tek sahne ya da tarifsiz sahne: [] (tek yatak)."""
@@ -1096,7 +1166,8 @@ def _sahne_ortamlari(scenes, speech):
         if not t:
             return []
         sonuc.append({"sfx": t, "mod": "ortam", "hafif": False, "pencere": [float(bas), float(son)],
-                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j, "oto": True})
+                      "kesim": False, "mekan": _mekan(t), "yasak": [], "sahne": j, "oto": True,
+                      "etiket": _ses_etiketleri(metin, req)})
     return sonuc
 
 
@@ -1121,11 +1192,13 @@ def _sahne_ortamlarini_klibe_esle(sfx_events, klipler, secs_per_clip):
     for anahtar, a, b in bolumler:
         tarifler = list(dict.fromkeys(sahne[j]["sfx"] for j in anahtar))
         yeni.append({**sahne[anahtar[0]], "sfx": ", ".join(tarifler)[:160],
+                     "etiket": list(dict.fromkeys(e for j in anahtar for e in sahne[j].get("etiket") or [])),
                      "mekan": "ic" if any(sahne[j].get("mekan") == "ic" for j in anahtar) else sahne[anahtar[0]].get("mekan"),
                      "pencere": [a * secs_per_clip, (b + 1) * secs_per_clip], "sahne": len(yeni)})
     if len(yeni) < 2:
         tarifler = list(dict.fromkeys(e["sfx"] for e in sahne.values()))
-        tek = {**sahne[min(sahne)], "sfx": ", ".join(tarifler)[:160], "pencere": None}
+        tek = {**sahne[min(sahne)], "sfx": ", ".join(tarifler)[:160], "pencere": None,
+               "etiket": list(dict.fromkeys(e for o in sahne.values() for e in o.get("etiket") or []))}
         tek.pop("sahne", None)
         return diger + [tek]
     return diger + yeni
@@ -1589,7 +1662,8 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         _ku = _konusma_uyarisi(prompt_stripped, req.speech)
-        _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari]))
+        _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari,
+                                            req._etiket_uyarisi]))
         if _uyarilar:
             resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
         if enhanced_prompt:
