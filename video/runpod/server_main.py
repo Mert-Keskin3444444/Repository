@@ -1069,8 +1069,33 @@ def _kacin_negatif(req, negative):
         return negative
 
 
+def _ses_tarifleri_ingilizce(olaylar):
+    """Türkçe ses tarifini İngilizceye çevirir: MMAudio/AudioLDM2/CLAP metin kodlayıcıları İngilizce
+    (Faz C testinde "Şehir merkezinde yürüyen bir adam..." tarifi CLAP'ta 0.0998 aldı). Kanonik anahtarlar
+    (forest_ambience) ve zaten İngilizce tarifler dokunulmaz; çeviri yapılamazsa tarif aynen kalır."""
+    try:
+        from prompt_gelistir import ingilizce_mi
+    except Exception:
+        return olaylar
+    sonuc = []
+    for o in olaylar or []:
+        metin = o.get("sfx") or ""
+        if metin and not ingilizce_mi(metin.replace("_", " ")):
+            try:
+                ceviri = _ortam_tarifi(_cevir(metin)[0])
+                if ceviri:
+                    print(f"[sfx] ses tarifi çevrildi: '{metin[:50]}' -> '{ceviri[:50]}'")
+                    o = {**o, "sfx": ceviri}
+            except Exception as exc:  # çeviri sesi düşürmez
+                print(f"[sfx] ses tarifi çevrilemedi ({exc}); Türkçe kullanılıyor")
+        sonuc.append(o)
+    return sonuc
+
+
 async def _sfx_uygula(path, olaylar):
     """Prompttaki SES tarifine göre efektleri üretip videoya karıştırır. (yeni yol, uyarı) döner."""
+    if _GELISTIR_OK:
+        olaylar = await workers._in_thread(_ses_tarifleri_ingilizce, olaylar)
     out = path.replace(".mp4", "_sfx.mp4")
     async with state._GPU_LOCK:
         # Wan14B GPU'dan boşalt (~39GB VRAM serbest kalır) → SFX modeli (MMAudio/AudioLDM2) yükleyebilsin
