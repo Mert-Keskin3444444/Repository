@@ -333,7 +333,7 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str,
         req_dur = duration_secs if duration_secs > 0 else None
         qc = await workers._in_thread(_run_qc, path, req_dur, resolution,
                                       audio_bekleniyor=audio_bekleniyor,
-                                      target_fps=workers.qc_fps(resolution))
+                                      target_fps=workers.uretim_fps(resolution))
         summary = {
             "pass":         qc["pass"],
             "karar":        qc.get("karar"),
@@ -631,11 +631,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
-                    # Zincir modda klip sınırları zaten zincirleme ile birleşir — kesmeler gönderilmez.
-                    _kesmeler = ([clip_frames * i for i in range(1, n_clips)]
-                                 if req.resolution == "4k" and n_clips > 1 and not _zincir_istek(req)
-                                 else None)
-                    path, _upscaler_name = await workers._in_thread(workers._hd60_worker, path, req.resolution, _kesmeler)
+                    path, _upscaler_name = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_is_sonu_worker)
@@ -1470,11 +1466,7 @@ async def generate(req: GenerateRequest):
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        # Zincir modda klip sınırları zaten zincirleme ile birleşir — kesmeler gönderilmez.
-                        _kesmeler2 = ([clip_frames * i for i in range(1, n_clips)]
-                                      if req.resolution == "4k" and n_clips > 1 and not _zincir_istek(req)
-                                      else None)
-                        path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution, _kesmeler2)
+                        path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_is_sonu_worker)
