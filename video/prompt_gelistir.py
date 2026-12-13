@@ -801,13 +801,13 @@ KIYAFET_TUTARLILIGI = {
     "pozitif": "consistent clothing and matching shoe colors throughout",
     "negatif": "mismatched shoes, changing clothing colors",
 }
-# Yakın plan / lipsync (baş-omuz kadrajı): ayakkabı istemek modeli kadrajı genişletmeye iter, LatentSync'in
+# Yakın/orta plan / lipsync (baş-omuz, bel ya da diz üstü kadraj; ayak görünmez): ayakkabı istemek modeli kadrajı genişletmeye iter, LatentSync'in
 # yüz boyutu küçülür. Bu çekimlerde yalnız kıyafet rengi istenir.
 KIYAFET_YAKIN = {
     "pozitif": "consistent clothing colors throughout",
     "negatif": "changing clothing colors",
 }
-_YAKIN_CEKIM = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot", re.IGNORECASE)
+_YAKIN_CEKIM = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot|medium", re.IGNORECASE)
 
 
 def _kiyafet(g, insanli, cekim="", lipsync=False):
@@ -833,9 +833,15 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     # aktivite çekim/kamera/lens de verebilir. Kullanıcının açık kamera isteği yine de ezer.
     for akt in g.get("aktivite", []):
         if tur_adi in akt.get("turler", ["insan"]) and herhangi(tr, akt["anahtar"]):
-            for k in ("cekim", "hareket", "kamera", "lens", "son"):
+            for k in ("cekim", "kamera", "lens", "son"):
                 if k in akt:
                     t[k] = akt[k]
+            # Tür-özgü hareket anahtarı (ör. hareket_hayvan) varsa onu kullan, yoksa genel hareket
+            hareket_key = f"hareket_{tur_adi}"
+            if hareket_key in akt:
+                t["hareket"] = akt[hareket_key]
+            elif "hareket" in akt:
+                t["hareket"] = akt["hareket"]
             break
     _duran_arac_uygula(t, tur_adi, tr)
     ezilen = set()
