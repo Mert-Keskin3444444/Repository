@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 14:42 UTC
+**Son Güncelleme:** 13 Aralık 2026, 18:41 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #287 | fix(sunucu): repo private olduğu için raw.githubusercontent.com yerine yerel klon + git pull --ff-only | 18:41 |
 | #286 | fix(qc): ses içeriği denetlenmediyse 'geçti' sayma (vision/ses_bekleniyor düzeltmesi) | 14:42 |
 | #285 | feat(nag): CFG-free negatif prompt desteği, NAG_ACIK=False varsayılan | 14:33 |
 | #284 | fix(ses): sessizce geçen beş ses katmanını görünür kıl | 14:30 |
@@ -410,3 +411,5 @@ Merge edilenler: #277, #278, #279, #281, #280.
 **14:33 UTC:** #283, #284, #285 de main'e merge edildi (main d5064a0). #286 Mert'in merge listesinde yok — Y2 bir düzeltme istiyor (vision QC yanlış yerde, ses_bekleniyor kaynağı hatalı), H4 düzeltmeden dokunulmayacak. Faz G'nin H1/H2/H4 geri kalan PR'ları (normalize, koşullandırma kaynağı, görünürlük, Kademe 1 zamanlama) zaten #282-285 içinde kapandı — kalan: H2 PR-G4 (Kademe 1 zamanlama, ön-TTS kritik yoldan çıkar + ses üretimi paralel). Pod kapalı ($0), Mert "başla" demeden açılmayacak.
 
 **14:42 UTC:** #286 de main'e merge edildi (main 0daf93a4). Mert'in listesindeki tüm PR'lar (#277-#286) kapandı. Faz G'de açık PR kalmadı; H2'nin Kademe 1 zamanlama PR'ı (PR-G4) henüz açılmadı. Pod kapalı ($0), Mert "başla" demeden açılmayacak.
+
+**18:41 UTC:** Repo private yapıldı (Mert, 15:23). #287 main'e merge edildi (main 0557cbfd) — sunucu_baslat.sh artık GitHub raw URL yerine yerel klon kullanıyor (repo private olduğundan raw.githubusercontent.com 404 veriyordu), KK'nin git pull --ff-only eklemesiyle birlikte. Açık PR yok. Pod kapalı ($0).
