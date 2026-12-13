@@ -14,6 +14,7 @@ import gc
 import json
 import math
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -581,6 +582,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
     t0 = time.time()
     audio_path_pre = None
     path = None
+    _sfx_kaynak = None
     try:
         prompt_stripped = req.prompt.strip()
         _ku = _konusma_uyarisi(prompt_stripped, req.speech)
@@ -694,6 +696,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         # re-roll sayısı: _uret_birlestir_vision job["vision_qc"]["deneme"]'ye son denemeyi yazar
         # (eskiden hiç yazılmayan job["_deneme"] okunuyordu: retry_sayisi hep 0'dı)
         job["_retry_count"] = max(0, int((job.get("vision_qc") or {}).get("deneme") or 1) - 1)
+        _sfx_kaynak = _sfx_kaynagi_sakla(path, req) if req.sfx_events else None
         if req.resolution in workers.BUYUTME_HEDEFI:
             job["stage"]    = f"{req.resolution} buyutuluyor"
             job["progress"] = 76
@@ -736,9 +739,10 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         if req.sfx_events:
             job["stage"]    = "ses efektleri ekleniyor"
             job["progress"] = 90
-            path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events)
+            path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events, _sfx_kaynak)
             if _sfx_uyari:
                 job["warning"] = "; ".join(filter(None, [job.get("warning"), _sfx_uyari]))
+        _sfx_kaynagini_birak(_sfx_kaynak)
         job["_t_ses_mux"] = round(time.time() - _t0_ses_mux, 1)
 
         # --- QC kapısı ---
@@ -799,6 +803,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             _delete_file_bg(path)
     finally:
         state._pending_gpu_requests -= 1
+        _sfx_kaynagini_birak(_sfx_kaynak)     # hata yolunda sabit bağlantı çıktı klasöründe kalmasın
         if audio_path_pre:
             try:
                 os.remove(audio_path_pre)
@@ -1329,7 +1334,43 @@ def _ses_tarifleri_ingilizce(olaylar):
     return sonuc
 
 
-async def _sfx_uygula(path, olaylar):
+def _sfx_kaynagi_sakla(path, req=None):
+    """Büyütme öncesi videoyu MMAudio koşullandırması için canlı tut.
+
+    workers._hd60_worker (workers.py:893) büyütme biter bitmez girdiyi siliyor; SFX ise büyütmeden
+    SONRA çalışıyordu, dolayısıyla model 720p -> 4K -> 720p turundan geçmiş görüntü görüyordu.
+    Sabit bağlantı (hardlink) ek disk tüketmez ve özgün ad silinse de dosyayı yaşatır.
+    Başarısızlık sessiz kalmaz: uyarı yazılır ve kaynak kullanılmaz (4K'ya sessizce düşme yok).
+    """
+    if not path or not os.path.isfile(path):
+        return None
+    hedef = path.replace(".mp4", "_sfxkaynak.mp4")
+    try:
+        if os.path.exists(hedef):
+            os.remove(hedef)
+        os.link(path, hedef)
+        return hedef
+    except OSError as exc:
+        try:
+            shutil.copy2(path, hedef)
+            print(f"[server] ses koşullandırma kaynağı bağlanamadı ({exc}); kopyalandı: {hedef}")
+            return hedef
+        except OSError as exc2:
+            _etiket_uyar(f"ses koşullandırma kaynağı saklanamadı ({exc2}); MMAudio büyütülmüş videoyla "
+                         f"koşullandırılacak", req)
+            return None
+
+
+def _sfx_kaynagini_birak(kaynak):
+    if not kaynak:
+        return
+    try:
+        os.remove(kaynak)
+    except OSError:
+        pass
+
+
+async def _sfx_uygula(path, olaylar, kaynak=None):
     """Prompttaki SES tarifine göre efektleri üretip videoya karıştırır. (yeni yol, uyarı) döner."""
     if _GELISTIR_OK:
         olaylar = await workers._in_thread(_ses_tarifleri_ingilizce, olaylar)
@@ -1340,7 +1381,7 @@ async def _sfx_uygula(path, olaylar):
         if pipe_yukluydu:
             await workers._in_thread(workers._wan_cpu_offload_worker)
         try:
-            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out)
+            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out, kaynak)
         finally:
             if pipe_yukluydu:
                 await workers._in_thread(workers._wan_is_sonu_worker)
@@ -1611,11 +1652,13 @@ async def generate(req: GenerateRequest):
               f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}  rife={rife_mode}")
         print(f"[generate] prompt: {str(final_prompt)[:80]}")
 
+        _sfx_kaynak = None
         try:
             path, _ = await _uret_birlestir_vision(
                 final_prompt, negative, width, height, clip_frames, n_clips,
                 steps, guidance, req.seed, ts, uid, None, req, path, actual_dur, "generate",
             )
+            _sfx_kaynak = _sfx_kaynagi_sakla(path, req) if req.sfx_events else None
             if req.resolution in workers.BUYUTME_HEDEFI:
                 async with state._GPU_LOCK:
                     # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
@@ -1647,7 +1690,8 @@ async def generate(req: GenerateRequest):
 
         sfx_uyari = None
         if req.sfx_events:
-            path, sfx_uyari = await _sfx_uygula(path, req.sfx_events)
+            path, sfx_uyari = await _sfx_uygula(path, req.sfx_events, _sfx_kaynak)
+        _sfx_kaynagini_birak(_sfx_kaynak)
 
         # --- QC kapısı ---
         qc_result = await _apply_qc(path, actual_dur, req.resolution,
