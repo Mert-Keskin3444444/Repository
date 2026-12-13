@@ -91,11 +91,11 @@ def sira_yaz(n: int) -> str:
 
 
 # Kısaltma okunuşu (Faz E PR-C): TTS "Faz D"yi "Faz d", "4K"yı "dört k" diye yutuyordu. Tek başına büyük harf
-# kısaltmalar (en çok 3 harf ya da hiç ünlüsü yok) harf adlarıyla okunur: D -> De, ABD -> A be de, 4K -> dört Ka.
-# Ünlüsü olan 4+ harfli kısaltmalar (NATO, NASA) kelime gibi okunur, dokunulmaz. Tamamı büyük harf yazılmış
+# kısaltmalar (ünlüsüz ya da UNLULU_KISALTMALAR'da) harf adlarıyla okunur: D -> De, ABD -> A be de, 4K -> dört Ka.
+# Listede olmayan ünlülü büyük harf kelimeler (NATO, ÇOK, BEN) kelime gibi okunur, dokunulmaz. Tamamı büyük harf yazılmış
 # metinde (DİKKAT BU ÇOK ÖNEMLİ) kelimeler kısaltma sayılmaz; yalnız rakam bitişik olanlar (4K, 3D) çözülür.
 _HARF_ADI = {"A": "a", "B": "be", "C": "ce", "Ç": "çe", "D": "de", "E": "e", "F": "fe", "G": "ge",
-             "Ğ": "yumuşak ge", "H": "ha", "I": "ı", "İ": "i", "J": "je", "K": "ka", "L": "le", "M": "me",
+             "Ğ": "yumuşak ge", "H": "he", "I": "ı", "İ": "i", "J": "je", "K": "ka", "L": "le", "M": "me",
              "N": "ne", "O": "o", "Ö": "ö", "P": "pe", "Q": "kü", "R": "re", "S": "se", "Ş": "şe", "T": "te",
              "U": "u", "Ü": "ü", "V": "ve", "W": "çift ve", "X": "iks", "Y": "ye", "Z": "ze"}
 _BUYUK_HARF = "A-ZÇĞİÖŞÜ"
