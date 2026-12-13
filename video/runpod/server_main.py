@@ -325,13 +325,29 @@ def _ses_bekleniyor(req) -> bool:
     return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip())
 
 
-# 60 fps kuralı (Mert): bu P0'lardan biri varsa iş BAŞARILI dönmez (diğer QC hataları uyarıyla teslim edilir)
-QC_IS_REDDI = ("RIFE_FALLBACK", "FRAME_DUPLICATION_16FPS")
+# 60 fps kuralı (Mert): RIFE_FALLBACK varsa iş BAŞARILI dönmez (diğer QC hataları uyarıyla teslim edilir).
+# FRAME_DUPLICATION_16FPS (videodan ölçülen kadans) pod'da gerçek 4K60 çıktılarla kalibre edilene kadar
+# yalnız P0 + iş uyarısı; işi reddetmesi QC_TEKRAR_VETO=1 ile açılır (KK/GM kararı, 13 Ara).
+QC_IS_REDDI = ("RIFE_FALLBACK",)
+QC_TEKRAR_KODU = "FRAME_DUPLICATION_16FPS"
+
+
+def _qc_tekrar_veto() -> bool:
+    return os.environ.get("QC_TEKRAR_VETO", "0").strip().lower() in ("1", "true", "evet", "on", "yes")
 
 
 def _qc_is_reddi(qc_result) -> list:
     """İşi başarısız saydıran QC P0 kodları (yoksa boş liste)."""
-    return [k for k in ((qc_result or {}).get("p0") or []) if k in QC_IS_REDDI]
+    reddeden = QC_IS_REDDI + ((QC_TEKRAR_KODU,) if _qc_tekrar_veto() else ())
+    return [k for k in ((qc_result or {}).get("p0") or []) if k in reddeden]
+
+
+def _qc_tekrar_uyarisi(qc_result):
+    """Kare tekrarı ölçüldü ama iş reddedilmiyorsa (QC_TEKRAR_VETO=0) iş uyarısı metni, yoksa None."""
+    if QC_TEKRAR_KODU in ((qc_result or {}).get("p0") or []) and not _qc_tekrar_veto():
+        return ("QC: videoda 16 fps kare tekrarı deseni ölçüldü (FRAME_DUPLICATION_16FPS); gerçek 60 fps "
+                "olmayabilir")
+    return None
 
 
 def _qc_red_mesaji(kodlar, path) -> str:
@@ -689,6 +705,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         t_qc_sure = round(time.time() - t_qc, 1)
         if qc_result:
             job["qc"] = qc_result
+        _tekrar_uyari = _qc_tekrar_uyarisi(qc_result)
+        if _tekrar_uyari:
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), _tekrar_uyari]))
         _red = _qc_is_reddi(qc_result)
         if _red:
             job["red_video"] = os.path.basename(path)

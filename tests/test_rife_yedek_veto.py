@@ -126,9 +126,9 @@ def sm(monkeypatch, tmp_path):
     return server_main
 
 
-def test_is_reddi_yalniz_60fps_kodlari(sm):
+def test_is_reddi_yalniz_60fps_kodlari(sm, monkeypatch):
+    monkeypatch.delenv("QC_TEKRAR_VETO", raising=False)
     assert sm._qc_is_reddi({"p0": ["RIFE_FALLBACK", "WRONG_RESOLUTION"]}) == ["RIFE_FALLBACK"]
-    assert sm._qc_is_reddi({"p0": ["FRAME_DUPLICATION_16FPS"]}) == ["FRAME_DUPLICATION_16FPS"]
     assert sm._qc_is_reddi({"p0": ["WRONG_RESOLUTION"], "p1": ["VISION_ANOMALY"]}) == []
     assert sm._qc_is_reddi({}) == [] and sm._qc_is_reddi(None) == []
     msg = sm._qc_red_mesaji(["RIFE_FALLBACK"], "/x/wan_1.mp4")
@@ -227,3 +227,40 @@ def test_durgun_manzara_gecer(tmp_path):
                     "-vf", "select=eq(n\\,0),loop=179:1:0,setpts=N/60/TB,noise=alls=2:allf=t",
                     "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(yol)], check=True)
     assert qc_kapisi.check_dup_frames(str(yol), THR)["kare_tekrari"]["pass"] is True
+
+
+# --- QC_TEKRAR_VETO bayrağı (KK/GM, 13 Ara): ölçülen kadans pod kalibrasyonuna kadar yalnız uyarı ---------
+
+@pytest.mark.parametrize("deger", [None, "0", "false", ""])
+def test_tekrar_veto_kapali_uyari_verir_reddetmez(sm, monkeypatch, deger):
+    if deger is None:
+        monkeypatch.delenv("QC_TEKRAR_VETO", raising=False)
+    else:
+        monkeypatch.setenv("QC_TEKRAR_VETO", deger)
+    qc = {"p0": ["FRAME_DUPLICATION_16FPS"]}
+    assert sm._qc_is_reddi(qc) == []
+    assert "FRAME_DUPLICATION_16FPS" in sm._qc_tekrar_uyarisi(qc)
+    # RIFE işareti bayraktan bağımsız her zaman reddeder
+    assert sm._qc_is_reddi({"p0": ["RIFE_FALLBACK", "FRAME_DUPLICATION_16FPS"]}) == ["RIFE_FALLBACK"]
+
+
+@pytest.mark.parametrize("deger", ["1", "true", "on"])
+def test_tekrar_veto_acik_reddeder(sm, monkeypatch, deger):
+    monkeypatch.setenv("QC_TEKRAR_VETO", deger)
+    qc = {"p0": ["FRAME_DUPLICATION_16FPS"]}
+    assert sm._qc_is_reddi(qc) == ["FRAME_DUPLICATION_16FPS"]
+    assert sm._qc_tekrar_uyarisi(qc) is None  # reddedilen işte ayrıca uyarı yazılmaz
+
+
+def test_tekrar_yoksa_uyari_yok(sm, monkeypatch):
+    monkeypatch.delenv("QC_TEKRAR_VETO", raising=False)
+    assert sm._qc_tekrar_uyarisi({"p0": ["WRONG_FPS"]}) is None
+    assert sm._qc_tekrar_uyarisi({}) is None and sm._qc_tekrar_uyarisi(None) is None
+
+
+def test_is_akisi_tekrar_uyarisini_isler(sm):
+    import inspect
+    kaynak = inspect.getsource(sm)
+    blok = kaynak[kaynak.index("rife_yedek=bool(job.get(\"rife_yedek\"))"):]
+    blok = blok[:blok.index("_red = _qc_is_reddi(qc_result)")]
+    assert "_qc_tekrar_uyarisi(qc_result)" in blok and 'job["warning"]' in blok
