@@ -135,6 +135,13 @@ if [ ! -d "$LOCAL_REPO/.git" ]; then
     echo "  erisimi kaldirildi). Once: git clone https://github.com/Mert-Keskin3444444/Repository $LOCAL_REPO" >&2
     exit 1
 fi
+# KK bulgusu (13 Ara, #287): klon yalnizca BIR KEZ yapilip hic guncellenmezse "kodu ceker" vaadi
+# tutulmaz, pod sessizce eski koda doner (sessiz bayatlama — Kapi 2 ihlali). --ff-only: beklenmedik
+# merge/rebase yapmaz; offline/auth suresi dolmussa hata vermez AMA goze carpan bir UYARI basar ve
+# mevcut klonla devam eder (set -e altinda script'i durdurmaz).
+if ! git -C "$LOCAL_REPO" pull --ff-only 2>&1; then
+    echo "[sunucu] UYARI: $LOCAL_REPO guncellenemedi (offline/auth?); mevcut (bayat olabilir) klon kullanilacak" >&2
+fi
 echo "[sunucu] Moduller kopyalaniyor ($LOCAL_REPO)..."
 for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py konu_genislet.py bosta_bekci.py reklam.py; do
     echo "  -> $MODULE"
