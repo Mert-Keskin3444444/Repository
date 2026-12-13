@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 13:56 UTC
+**Son Güncelleme:** 13 Aralık 2026, 14:15 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #282 | fix(ses): sahne sesi sağlık kontrolü, ortanca RMS hedefi | 14:13 |
 | #280 | 4K büyütme: ESRGAN x4plus + 0,75x küçültme (x4 batch=2) | 13:55 |
 | #281 | 480p kaldırıldı, 3 kademe 720p/1080p/4K 60fps, varsayılan 1080p | 13:55 |
 | #279 | CC0 ses efekti kütüphanesi (225 kategori, varsayılan kapalı) | 13:37 |
@@ -399,3 +400,5 @@ Merge edilenler: #277, #278, #279, #281, #280.
 **Henüz açılmamış / bekleyen PR'lar:** H1 normalize → koşullandırma kaynağı → görünürlük; PR-G4 (H2, Kademe 1 zamanlama); H4 NAG (NAG_ACIK=False) + ses seviyesi.
 
 **Pod kuralı:** Hepsi merge + CI yeşil olana kadar pod KAPALI ($0). Sonra tek pod: 720p A/B + NAG + final doğrulama.
+
+**14:15 UTC:** #282 merge edildi (main e400030). #283 ve #284 #282 üstüne yığılı dallar, squash sonrası merge conflict veriyor; H1'in main'i dallara merge etmesi gerek (KK+Y2 onaylı idi, yeniden onay şart). #285 Y2 onaylı, CI yeşil, KK bekleniyor. #286 Mert'in listesinde yok, dokunulmadı.
