@@ -882,16 +882,54 @@ ANATOMI = {
     "pozitif": "strictly two arms and two legs, anatomically correct human body",
     "negatif": "extra arms, three arms, extra limbs, duplicate limbs, extra hands, mutated anatomy, fused limbs",
 }
+# Orta plan (bel/diz üstü): kollar kadrajda, üç kol en sık burada görülüyor; bacak istemek kadrajı genişletir.
+ANATOMI_ORTA = {
+    "pozitif": "strictly two arms, anatomically correct human body",
+    "negatif": ANATOMI["negatif"],
+}
 ANATOMI_YAKIN = {
     "pozitif": "anatomically correct human body",
     "negatif": ANATOMI["negatif"],
 }
+_YAKIN_PLAN = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot", re.IGNORECASE)
+
+# İnsansı doğal hareket (Faz F Görev 3): robotik/kukla gibi sert yürüyüş. Türün hareket cümlesi ve HIZ_IPUCU
+# zaten "natural/fluid motion" diyor; kelime bütçesi için yalnız yeni bilgi (duruş, ağırlık aktarımı) eklenir.
+DOGAL_HAREKET = {
+    "pozitif": "lifelike posture and weight shift",
+    "negatif": "robotic movement, stiff gait, unnatural puppet motion, jittery limbs",
+}
+# Yalnız yürüyüşte; koşu/dansa "walking" yazmak hareketi yürüyüşe çevirir (ERR-FOX-03), oturan/duran
+# özneyi yürütür, yakın plan ve lipsync'te kadrajı genişletir.
+YURUYUS_POZITIF = "realistic walking kinetics, natural arm swing"
+_YURUYUS = re.compile(r"(?<!\w)(?:y[üu]r[üu]|walk|stroll)", re.IGNORECASE)
+_DURAGAN = re.compile(r"(?<!\w)(?:otur|uzan|yat[ıi]yor|ayakta\s+duran|hareketsiz|sit|seated|lying|standing\s+still)",
+                      re.IGNORECASE)
+# Robot/kukla/mekanik dans istenirse "robotic movement" ve "puppet motion" istenen hareketi bastırır.
+_ROBOTIK_ISTEK = re.compile(r"(?<!\w)(?:robot|android|kukla|puppet|marionet|mekanik|mechanical)", re.IGNORECASE)
+
+# Köşe gölgesi (Faz F Görev 3, tüm sahneler): negatif yalnız CFG > 1'de; Turbo'da etki bu pozitiften.
+KOSE_POZITIF = "clean frame corners"
 
 
-def _anatomi(insanli, cekim="", lipsync=False):
+def _anatomi(insanli, cekim="", lipsync=False, fikir=""):
+    """İnsanlı sahnede anatomi + doğal hareket ipucu. fikir: kullanıcı isteği (Türkçe ya da İngilizce)."""
     if not insanli:
         return {}
-    return ANATOMI_YAKIN if (lipsync or _YAKIN_CEKIM.search(cekim or "")) else ANATOMI
+    if lipsync or _YAKIN_PLAN.search(cekim or ""):
+        a = ANATOMI_YAKIN
+    elif _YAKIN_CEKIM.search(cekim or ""):
+        a = ANATOMI_ORTA
+    else:
+        a = ANATOMI
+    pozitif, negatif = [a["pozitif"]], [a["negatif"]]
+    if not _ROBOTIK_ISTEK.search(fikir or ""):
+        if not lipsync:  # lipsync baş-omuz: gövde hareketi istemek LatentSync yüz kadrajını oynatır
+            pozitif.append(DOGAL_HAREKET["pozitif"])
+        negatif.append(DOGAL_HAREKET["negatif"])
+        if a is not ANATOMI_YAKIN and _YURUYUS.search(fikir or "") and not _DURAGAN.search(fikir or ""):
+            pozitif.append(YURUYUS_POZITIF)
+    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif)}
 
 
 def _kiyafet(g, insanli, cekim="", lipsync=False):
@@ -959,7 +997,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     kiyafet = _kiyafet(g, tur_adi == "insan" or lipsync_mod,
                        g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod)
     anatomi = _anatomi(tur_adi == "insan" or lipsync_mod,
-                       g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod)
+                       g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod, tr)
     arac_olcek = _arac_olcek(tur_adi, g)
     if lipsync_mod:
         ls = g["lipsync"]
@@ -969,6 +1007,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             kadraj.get("pozitif"),
             anatomi.get("pozitif"),
             kiyafet.get("pozitif"),
+            KOSE_POZITIF,
             ls["isik"],
             ls["lens"],
             ls["doku"],
@@ -991,6 +1030,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             anatomi.get("pozitif"),
             kiyafet.get("pozitif"),
             arac_olcek.get("pozitif"),
+            KOSE_POZITIF,
             *hava,
             isik,
             t["lens"],
@@ -1135,7 +1175,7 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
             if kiy.get("pozitif") and "consistent clothing" not in metin.lower():  # LLM de kıyafeti sabit tutsun
                 metin = f"{metin.rstrip(' .')}. {kiy['pozitif'][:1].upper()}{kiy['pozitif'][1:]}."
             ana = _anatomi(sonuc.get("tur") == "insan" or sonuc.get("lipsync"), metin.split(",")[0],
-                           bool(sonuc.get("lipsync")))
+                           bool(sonuc.get("lipsync")), hiz_fikri)
             if ana.get("pozitif") and "anatomically correct" not in metin.lower():  # LLM de üç kol üretmesin
                 metin = f"{metin.rstrip(' .')}. {ana['pozitif'][:1].upper()}{ana['pozitif'][1:]}."
             sonuc.update(prompt=metin, yontem=f"LLM ({LLM_MODELI})")
@@ -1247,7 +1287,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
 
     kadraj = g.get("kadraj_guvenligi", {}) if tur_adi == "insan" else {}
     kiyafet = _kiyafet(g, tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")))
-    anatomi = _anatomi(tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")))
+    anatomi = _anatomi(tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")), hiz_fikri)
     arac_olcek = _arac_olcek(tur_adi, g)
 
     parcalar = [
@@ -1261,6 +1301,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         anatomi.get("pozitif") or None,
         kiyafet.get("pozitif") or None,
         arac_olcek.get("pozitif") or None,
+        KOSE_POZITIF,
         *hava_k4,
         isik_k4 or None,
         lens_k2 or None,
