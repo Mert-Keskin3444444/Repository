@@ -175,6 +175,22 @@ def test_4k_fps_yukseltme_buyutmeden_once_kaynakta():
     assert "Seçenek A" in h
 
 
+def test_kesmeler_hd60_rife_interp_baglantisi():
+    """hd60.py --kesmeler argümanı rife_interp.py'e geçirilmeli (Seçenek A klip sınırı hard cut)."""
+    h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
+    r = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
+    w = (RUNPOD / "workers.py").read_text(encoding="utf-8")
+    # hd60.py --kesmeler argümanı tanımlı ve rife_interp'e iletiliyor
+    assert '"--kesmeler"' in h
+    assert "a.kesmeler" in h
+    # rife_interp.py --kesmeler argümanı tanımlı ve kullanılıyor
+    assert '"--kesmeler"' in r
+    assert "_kesmeler" in r
+    # workers._hd60_worker kesmeler parametresi kabul ediyor ve geçiriyor
+    assert "kesmeler" in w
+    assert '"--kesmeler"' in w
+
+
 @pytest.mark.skipif(_RIFE_REPO is None, reason="RIFE modeli yok (tests/rife_60fps.sh indirir)")
 def test_4k_16fps_kaynak_tek_gecis_24fps(tmp_path):
     giris, cikis = tmp_path / "x16.mp4", tmp_path / "x_4k24.mp4"

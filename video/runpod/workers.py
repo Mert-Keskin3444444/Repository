@@ -854,19 +854,22 @@ def qc_fps(resolution: str) -> int:
     return BUYUTME_HEDEFI.get(resolution, (None, 60))[1]
 
 
-def _hd60_worker(path: str, resolution: str = "1080p") -> tuple:
+def _hd60_worker(path: str, resolution: str = "1080p", kesmeler: list | None = None) -> tuple:
     """1080p/60 ya da 4K/60 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı.
     ERR-FOX-05 paralel ses+mux analizi: hd60 (ESRGAN/RIFE GPU) ve TTS/SFX aynı GPU'yu paylaşır;
     paralel çalıştırma VRAM OOM riskini (A40 48 GB dolu) artırır, bu nedenle SIRAYLA (sequential) bırakıldı.
     Ses üretimi (Chatterbox/VoxCPM2) CPU tabanlıysa ileride paralele alınabilir.
+    kesmeler: 4K Seçenek A klip sınırı frame indeksleri (ör. [81, 162]) — rife_interp.py'e --kesmeler olarak geçer.
     Döner: (hd60_out_path, upscaler_name) — upscaler_name hd60.py'den UPSCALER= satırı (düşme dahil)."""
     hedef, fps = BUYUTME_HEDEFI[resolution]
     hd60_out = path.replace(".mp4", f"_{hedef}{fps}.mp4")
     print(f"[generate] {hedef}/{fps} pipeline basliyor: {path} -> {hd60_out}")
+    _kesmeler_arg = [",".join(str(k) for k in kesmeler)] if kesmeler else []
     try:
         result = subprocess.run(
             [sys.executable, config.HD60_PY, "--video", path, "--out", hd60_out,
-             "--hedef", hedef, "--fps", str(fps)],
+             "--hedef", hedef, "--fps", str(fps),
+             *(["--kesmeler", *_kesmeler_arg] if _kesmeler_arg else [])],
             check=True, capture_output=True
         )
     except subprocess.CalledProcessError as e:

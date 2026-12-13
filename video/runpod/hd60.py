@@ -48,6 +48,8 @@ p.add_argument("--renk-guc", dest="renk_guc", default=None,
                help="Renk düzeltme profili (varsayılan 1080p ve 4k: orta; seedance=teal-orange gradyan, isteğe bağlı)")
 p.add_argument("--preset", default=None,
                help="Son x264 kodlama hızı (varsayılan: SON_PRESET[hedef]; ortam: HD60_PRESET)")
+p.add_argument("--kesmeler", default=None,
+               help="Zorunlu hard cut frame sınırları rife_interp'e geç: '81,162' (Seçenek A klip sınırları)")
 a = p.parse_args()
 a.renk_guc, a.gren = renk_ayari(a.hedef, a.renk_guc, a.gren)
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
@@ -320,7 +322,8 @@ if not DOGRUDAN:
     # RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar
     subprocess.run([sys.executable, _RIFE,
                     "--video", up, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
-                    "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else [])], check=True)
+                    "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else []),
+                    *(["--kesmeler", a.kesmeler] if a.kesmeler else [])], check=True)
 if _vf:
     print(f"[✓] Renk düzeltme ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}) son kodlamada uygulandı")
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına
