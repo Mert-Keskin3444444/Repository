@@ -58,6 +58,17 @@ p.add_argument("--renk-guc", dest="renk_guc", default=None,
                help="Renk düzeltme profili (varsayılan 1080p ve 4k: orta; seedance=teal-orange gradyan, isteğe bağlı)")
 p.add_argument("--preset", default=None,
                help="Son x264 kodlama hızı (varsayılan: SON_PRESET[hedef]; ortam: HD60_PRESET)")
+# FAZ I Madde 2 (viral shorts üst başlık + dinamik altyazı): son NVENC kodlama geçişine eklenir,
+# ayrı bir kodlama turu AÇILMAZ (60/1 fps korunur). shorts.py'nin ASS altyazı mekanizması tekrar kullanılır.
+p.add_argument("--baslik", default=None, help="Üstte görünen sahne başlığı/kanca (ör. 'SABAH 08:00')")
+p.add_argument("--baslik-sure", type=float, default=3.0, help="Başlık kaç sn ekranda kalsın")
+p.add_argument("--altyazi-metin", default=None, help="Otomatik altyazı için TTS metni")
+p.add_argument("--altyazi-ses", default=None, help="--altyazi-metin ile eşleşen ses dosyası (süre ölçümü için)")
+p.add_argument("--altyazi-kelime", type=int, default=3, help="Ekranda aynı anda kaç kelime")
+p.add_argument("--altyazi-renk", choices=["sari", "yesil", "kirmizi", "beyaz"], default="sari",
+               help="Söylenen kelimenin rengi")
+p.add_argument("--altyazi-font", default=os.environ.get("ALTYAZI_FONT", "Montserrat ExtraBold"),
+               help="Başlık/altyazı fontu (kurulu değilse ffmpeg en yakınına düşer)")
 a = p.parse_args()
 a.renk_guc, a.gren = renk_ayari(a.hedef, a.renk_guc, a.gren)
 SV_R, SV_M = "/workspace/apps/SeedVR2", "/workspace/models/SEEDVR2"
@@ -77,6 +88,36 @@ if w <= 0 or h <= 0 or not src_fps or src_fps <= 0:  # eskiden ffmpeg "-r 0.0" i
 _uzun, _kisa = HEDEFLER[a.hedef]
 tw, th = (_uzun, _kisa) if w >= h else (_kisa, _uzun)
 tmp = tempfile.mkdtemp(); up = os.path.join(tmp, "up.mkv")
+
+# FAZ I Madde 2: başlık/altyazı ASS'i burada (GPU'dan önce) hazırlanır; tw/th biliniyor olmalı.
+_ALTYAZI_FONTS = os.environ.get("ALTYAZI_FONTS", os.environ.get("SHORTS_FONTS", "/workspace/fonts"))
+_altyazi_ass = None
+if a.baslik or (a.altyazi_metin and a.altyazi_ses):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import shorts as _shorts
+    _sure = _shorts.probe(a.altyazi_ses)[0] if (a.altyazi_metin and a.altyazi_ses) else 0.0
+    _kelimeler = _shorts.kelime_zamanlari(a.altyazi_metin, _sure) if _sure > 0 else []
+    _altyazi_ass = os.path.join(tmp, "altyazi.ass")
+    _shorts.build_ass(_kelimeler, _altyazi_ass, a.altyazi_kelime, True, a.baslik, a.baslik_sure,
+                       a.altyazi_font, a.altyazi_renk, width=tw, height=th)
+    print(f"[i] Başlık/altyazı ASS hazır: {len(_kelimeler)} kelime, başlık={a.baslik!r} ({tw}x{th})")
+
+
+def ustyazi_vf():
+    """Başlık/altyazı ffmpeg -vf parçası (ass filtresi), yoksa None. Renk zincirinden bağımsız: renk
+    GPU'da uygulanmış olsa bile (DOGRUDAN+RenkGPU) bu her zaman ffmpeg -vf olarak son kodlamaya girer."""
+    if not _altyazi_ass:
+        return None
+    return f"ass={_altyazi_ass}" + (f":fontsdir={_ALTYAZI_FONTS}" if os.path.isdir(_ALTYAZI_FONTS) else "")
+
+
+def son_vf(renk_gpuda=False):
+    """Son kodlamaya giden tam -vf: renk (GPU'da uygulanmadıysa) + başlık/altyazı, tek zincirde."""
+    parcalar = [] if renk_gpuda else ([renk_vf()] if renk_vf() else [])
+    u = ustyazi_vf()
+    if u:
+        parcalar.append(u)
+    return ",".join(parcalar) if parcalar else None
 atexit.register(shutil.rmtree, tmp, True)  # kayıpsız 1080p ara dosya GB'larca yer tutar; hata olsa da sil
 atexit.register(lambda: os.path.exists(out_gecici) and os.remove(out_gecici))  # hata: yarım çıktı kalmasın
 # Ara dosya kayıpsız (x264 qp 0): eski mp4v ara kodlaması kaliteyi her adımda düşürüyordu
@@ -337,7 +378,7 @@ def esrgan_calistir():
             print(f"[i] Renk zinciri GPU'da ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}); boru "
                   f"{'yuv420p' if yuv else 'rgb24'}")
         esrgan(son_kodlama(ham_giris("yuv420p" if yuv else "rgb24"), _kare_sayisi(kaynak),
-                           None if renk is not None else renk_vf()), renk=renk, yuv=yuv, hedef=a.hedef)
+                           son_vf(renk_gpuda=renk is not None)), renk=renk, yuv=yuv, hedef=a.hedef)
     else:
         esrgan(["ffmpeg", "-y", "-loglevel", "error", *ham_giris(), *KAYIPSIZ, up], hedef=a.hedef)
 
@@ -351,7 +392,9 @@ if a.yukseltici == "seedvr2":
         a.yukseltici = "esrgan"; torch.cuda.empty_cache(); t1 = time.time(); esrgan_calistir()
 else:
     esrgan_calistir()
-_vf = renk_vf()
+# seedvr2 ve RIFE geçişleri RenkGPU kullanmaz (yalnız DOGRUDAN+ESRGAN'daki GPU renk zinciri ffmpeg -vf'i
+# atlar); bu nedenle burada renk_gpuda=False — renk + başlık/altyazı her ikisi de ffmpeg -vf ile girer.
+_vf = son_vf(renk_gpuda=False)
 if DOGRUDAN and a.yukseltici == "seedvr2":  # SeedVR2 çıktısı (kayıpsız up.mkv) tek geçişte son dosyaya
     subprocess.run(son_kodlama(["-i", up], _kare_sayisi(up), _vf), check=True)
 t_up = time.time() - t1
@@ -363,7 +406,7 @@ if not DOGRUDAN:
                     "--video", up, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
                     "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else [])], check=True)
 if _vf:
-    print(f"[✓] Renk düzeltme ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}) son kodlamada uygulandı")
+    print(f"[✓] Renk/başlık/altyazı son kodlamada uygulandı ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''})")
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına
 print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
 print(f"UPSCALE_SN={t_up:.1f}")

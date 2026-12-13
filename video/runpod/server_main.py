@@ -724,7 +724,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
-                    path, _upscaler_name, _esrgan_uyari = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                    path, _upscaler_name, _esrgan_uyari = await workers._in_thread(
+                        workers._hd60_worker, path, req.resolution, req.baslik, req.baslik_sure,
+                        req.speech if req.altyazi else None, audio_path_pre if req.altyazi else None)
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_is_sonu_worker)
@@ -735,6 +737,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         else:
             job["_t_upscale"]    = None
             job["_upscaler_name"] = None
+            if req.baslik or req.altyazi:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"),
+                    "baslik/altyazi yalnizca 1080p/4K'da uygulanir (720p'de atlandi)"]))
 
         # --- Lipsync + ses gömme ---
         lipsync_warning = None
@@ -903,6 +908,12 @@ class GenerateRequest(BaseModel):
     # gerilim_gizem | sakin_ambiyans. Yalnız CC0 kütüphaneden (/workspace/muzik); konuşurken kısılır.
     muzik_turu:    Optional[str]  = None
     lipsync:       Optional[bool] = None   # None: otomatik; False: ekran dışı anlatım (dudak senkronu yok)
+    # FAZ I Madde 2 (viral shorts üst başlık + dinamik altyazı). Yalnız 1080p/4K'da uygulanır (hd60.py
+    # son NVENC kodlamasında, GPU hızında, 60/1 fps korunarak); 720p'de hd60 çalışmaz, parametre yok sayılır
+    # ve uyarı yazılır. Bindirme asla ayrı bir kodlama geçişi AÇMAZ — mevcut tek NVENC geçişine eklenir.
+    baslik:        Optional[str]  = None   # üstte görünen sahne başlığı/kanca (örn. "SABAH 08:00")
+    baslik_sure:   float          = 3.0    # başlık kaç saniye ekranda kalsın (0.5-15)
+    altyazi:       bool           = False  # speech metninden otomatik zamanlanmış kalın altyazı
     # Sinema kalite modu (Mert kararı, isteğe bağlı): turbo LoRA kapalı, 20 adım, CFG 5, First Block
     # Cache, 480p üretim + büyütme. İnsan/hareket sahnelerinde el/kol bozulmasını azaltır, çok daha yavaş.
     # Eski istemciler için korunur; mod="sinema" ile aynı.
@@ -989,6 +1000,14 @@ def _validate_generate_request(req: GenerateRequest):
     _oto_ortam_sesi(req)
     if req.speech and len(req.speech.strip()) > 400:
         raise HTTPException(400, "speech en fazla 400 karakter olabilir")
+    # FAZ I Madde 2: başlık/altyazı doğrulaması (yalnız 1080p/4K'da uygulanır, 720p'de hd60 hiç
+    # çalışmadığından orada parametre sessizce yok sayılır ve job uyarısına yazılır)
+    if req.baslik is not None and len(req.baslik.strip()) > 80:
+        raise HTTPException(400, "baslik en fazla 80 karakter olabilir")
+    if req.baslik_sure < 0.5 or req.baslik_sure > 15:
+        raise HTTPException(400, "baslik_sure 0.5-15 saniye arasinda olmali")
+    if req.altyazi and not (req.speech and req.speech.strip()):
+        raise HTTPException(400, "altyazi=true icin speech (veya topic'ten turetilen metin) gerekli")
     if req.lora_path is not None:
         lp = req.lora_path.strip()
         if not lp:
@@ -1696,6 +1715,7 @@ async def generate(req: GenerateRequest):
                 steps, guidance, req.seed, ts, uid, None, req, path, actual_dur, "generate",
             )
             _sfx_kaynak = _sfx_kaynagi_sakla(path, req) if req.sfx_events else None
+            _baslik_uyari = None
             if req.resolution in workers.BUYUTME_HEDEFI:
                 async with state._GPU_LOCK:
                     # offload RAM yetmezse PIPE'ı boşaltabilir (None olur); geri yükleme bayrağa bakar
@@ -1703,10 +1723,14 @@ async def generate(req: GenerateRequest):
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        path, _, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                        path, _, _ = await workers._in_thread(
+                            workers._hd60_worker, path, req.resolution, req.baslik, req.baslik_sure,
+                            req.speech if req.altyazi else None, audio_path_pre if req.altyazi else None)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_is_sonu_worker)
+            elif req.baslik or req.altyazi:
+                _baslik_uyari = "baslik/altyazi yalnizca 1080p/4K'da uygulanir (720p'de atlandi)"
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
@@ -1753,7 +1777,8 @@ async def generate(req: GenerateRequest):
         # H4/Y2: qc_result["uyarilar"] (örn. ses seviyesi) iş yolunda job["warning"]'e bağlıydı
         # (satır ~766) ama sync /generate yolunda hiç header'a çıkmıyordu — sessiz kayboluyordu.
         _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari,
-                                            req._etiket_uyarisi, *((qc_result or {}).get("uyarilar") or [])]))
+                                            req._etiket_uyarisi, _baslik_uyari,
+                                            *((qc_result or {}).get("uyarilar") or [])]))
         if _uyarilar:
             resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
         if enhanced_prompt:

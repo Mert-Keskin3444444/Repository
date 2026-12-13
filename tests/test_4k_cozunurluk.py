@@ -39,7 +39,8 @@ def test_server_4k_720p_uretir_ve_buyutur():
     # büyütme 1080p'ye sabit değil: hedef tablosu ve çözünürlük worker'a geçiyor
     assert 'req.resolution == "1080p"' not in s
     assert s.count("in workers.BUYUTME_HEDEFI") == 2
-    assert s.count("workers._hd60_worker, path, req.resolution)") == 2
+    # FAZ I Madde 2: çağrıya başlık/altyazı parametreleri eklendi, ama hâlâ ortak req.resolution geçiyor
+    assert s.count("workers._hd60_worker, path, req.resolution,") == 2
 
 
 def test_hd60_worker_hedef_ve_fps_gecirir(monkeypatch, tmp_path):
