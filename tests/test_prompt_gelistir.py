@@ -698,3 +698,36 @@ def test_korku_stilinde_kose_pozitifi_yok():
         for r in (g.gelistir(fikir), g.v40_derle(fikir)):
             assert "clean frame corners" not in r["prompt"].lower(), (fikir, r["prompt"])
             assert "three arms" in r["negatif_ek"], fikir
+
+
+# --- Faz F: gardırop halüsinasyonu + pozlama kayması ---------------------------------------------
+def test_pozlama_kararliligi_tum_sahnelerde():
+    """Faz F P1: tek çekim içinde parlaklık 83.9 -> 142.5 çıktı. Turbo'da negatif ölü, pozitif şart."""
+    for fikir in ("Parkta yürüyen bir adam", "Gün batımında sakin bir göl", "karda koşan kırmızı tilki",
+                  "kameraya konuşan kadın"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "steady exposure" in r["prompt"].lower(), (fikir, r["prompt"])
+
+
+def test_isigin_degistigi_sahnede_pozlama_kararliligi_yok():
+    for fikir in ("şimşek çakan fırtınalı gökyüzü", "havai fişek gösterisi", "yanıp sönen neon tabela"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "steady exposure" not in r["prompt"].lower(), (fikir, r["prompt"])
+
+
+def test_faz_f_eklerinden_sonra_kelime_tavani_asilmiyor():
+    for fikir in ("Parkta yürüyen bir adam", "kameraya konuşan kadın", "çatıda dans eden genç kız",
+                  "yağmurda şemsiyeyle yürüyen kadın, gece şehir", "karanlık koridorda korku dolu yürüyen kadın"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert g.kelime_sayisi(r["prompt"]) <= 150, (fikir, g.kelime_sayisi(r["prompt"]))
+
+
+def test_faz_f_ekleri_isik_cumlesini_dusurmuyor():
+    """Y2 #270 regresyonu Faz F'te tekrarladı: _oncelikli_derle 120'ye inemeyince _butce_denetle sondan
+    kırpıyor ve ışık cümlesi gidiyordu. Yeni ekler kısa tutuldu; ışık/hava her iki yolda da kalmalı."""
+    fikir = "yağmurda şemsiyeyle yürüyen kadın, gece şehir"
+    for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+        p = r["prompt"].lower()
+        assert "night scene lit" in p, p          # ışık cümlesi
+        assert "raindrops fall" in p, p           # hava cümlesi
+        assert g.kelime_sayisi(r["prompt"]) <= 150
