@@ -87,6 +87,11 @@ if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fp
                     "--model", a.rife_model, "--crf", "0", "--preset", "ultrafast"], check=True)
     print(f"[i] Kaynak {src_fps:.2f} fps -> {a.fps} fps (büyütmeden önce, RIFE)")
     src_fps = float(a.fps)
+# Kaynak hedef fps'e çok yakınsa (birleştirilmiş 60 fps klipler cv2'de 59.998 okunur) tam hedefe sabitlenir:
+# aksi halde ham boru "-r 59.998046938576216" ile kodlanıp çıktı 983068/16385 fps oluyordu (Faz D pod testi,
+# 13 Ara, sistem ffmpeg 4.4). Kural: 60 fps kesin, kesirli 59.998 değil.
+if src_fps and abs(src_fps - a.fps) < 0.01:
+    src_fps = float(a.fps)
 if a.yukseltici == "seedvr2" and not os.path.exists(os.path.join(SV_R, "inference_cli.py")):
     print("[!] SeedVR2 kurulu değil (bash /workspace/video/seedvr2_kurulum.sh). Real-ESRGAN ile devam."); a.yukseltici = "esrgan"
 
