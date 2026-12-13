@@ -531,7 +531,13 @@ def _isitma_acik() -> bool:
 
 
 def _pod_bosta_duruyor() -> bool:
-    """Pod boşta kalınca kendini durduracak mı (bosta_bekci BOSTA_DURDUR / app.py STUDYO_BOSTA_DK)?"""
+    """Pod boşta kalınca kendini durduracak mı (bosta_bekci BOSTA_DURDUR / app.py STUDYO_BOSTA_DK)?
+
+    Burada STUDYO_BOSTA_DK varsayılanı bilerek 0 ("durdurma yok"), app.py:413'teki 20 dk DEĞİL (Y2 notu):
+    app.py bu pod'da çalışmıyor olabilir, 20 varsaymak o zaman ısıtmayı gereksiz kapatırdı. Yani değişkeni
+    kimse vermemişken app.py ayrı bir süreç olarak çalışıyorsa pod 20 dk sonra kapanacağı hâlde burası
+    "durdurma yok" görür. Bu belirsizliğe güvenilmez: pod'un ısıtma kararı açık değere dayanır
+    (sunucu_baslat.sh WAN_IS_SONU_ISIT=0 verir); bu otomatik karar yalnızca yedek bir sinyaldir."""
     if bosta_bekci.durdurma_acik():
         return True
     try:
