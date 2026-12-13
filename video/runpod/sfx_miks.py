@@ -36,6 +36,7 @@ kodlanmaz.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -46,7 +47,14 @@ MODEL = os.environ.get("MERT_SFX_MODEL", "cvssp/audioldm2")
 # MMAudio torch>=2.5.1 istiyor (sunucu venv'i 2.4.1): ayrı venv'de, alt süreçle çalışır.
 MMAUDIO_PY = os.environ.get("MERT_MMAUDIO_PY", "/workspace/envs/mmaudio/bin/python")
 MMAUDIO_BETIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mmaudio_v2a.py")
-MMAUDIO_NEGATIF = "speech, voice, talking, narration, singing, music, low quality, distorted"
+# Konuşma halüsinasyonu engeli (FAZ D Madde 1): MMAudio görüntüde insan görünce anlamsız konuşma/mırıltı
+# üretebiliyor; konuşma yalnız TTS'ten gelir.
+MMAUDIO_NEGATIF = ("speech, talking, voice, human voice, narration, singing, vocals, dialogue, whispering, "
+                   "gibberish, chatter, radio, crowd talking, music, low quality, distorted")
+# MMAudio kareleri zaten 384 px / 8 fps (CLIP) ve 224 px / 25 fps (senkron) okur: 4K60 vermek yalnız
+# çözme süresi ve RAM harcar. Kaynak bu yüksekliği aşıyorsa 720p/25 fps vekil kopya verilir (Madde 4).
+MMAUDIO_KAYNAK_YUKSEKLIK = 720
+MMAUDIO_KAYNAK_FPS = 25
 # Kapalı mekân (olay "mekan": "ic", parser.mekan_bul): dış ortam sesi yasak (ab17: stüdyoda dans
 # eden kadına kuş ve çimen sesi). Prompt açıkça istediyse (ör. pencereden yağmur) yasaktan çıkar.
 IC_MEKAN_NEGATIF = ("birds", "bird chirping", "insects", "crickets", "outdoor ambience", "nature sounds",
@@ -93,7 +101,8 @@ def motor_sirasi():
 DUCK_DB = -18.0   # FAZ C (12 Ara): -10 dB'de ortam konuşmanın altında hâlâ belirgindi
 YATAK_GIRIS_SN = 0.05   # ortam yatağının girişi: tık olmasın, ama ilk yarım saniye sessiz kalmasın
 YATAK_SOLMA_SN = 0.5    # ortam yatağı videonun son 0.5 sn'sinde söner
-TABAN_DB = {False: -6.0, True: -12.0}   # hafif değil / hafif
+# Konuşma bitince ortam en çok anlatıcının 12 dB altında (FAZ D Madde 1; eskiden -6 dB konuşmayla yarışıyordu)
+TABAN_DB = {False: -12.0, True: -18.0}   # hafif değil / hafif
 
 # Kanonik ad -> AudioLDM2 tarifi (mert_engine.audio.sfx.SFX_CATALOG varsa o kullanılır)
 _TARIF = {
@@ -124,7 +133,7 @@ def tarif(sfx, mod, hafif):
             t = SFX_CATALOG.get(sfx, (None,))[0]
         except Exception:
             t = None
-        t = t or sfx.replace("_", " ")
+        t = t or saf_ortam_metni(sfx.replace("_", " ")) or "ambient background"
     if hafif and mod != "an":
         t = f"soft distant {t}, quiet background ambience"
     return f"{t}, high quality, realistic field recording"
@@ -522,13 +531,24 @@ def mmaudio_hazir():
             and os.path.exists(MMAUDIO_PY) and os.path.exists(MMAUDIO_BETIK))
 
 
+_TIRNAKLI = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»|„[^“”]*[“”]')
+
+
+def saf_ortam_metni(metin):
+    """Ses tarifinden tırnaklı konuşma metnini atar: konuşma (TTS metni) MMAudio/AudioLDM2 tarifine
+    girerse model onu seslendirmeye çalışıp anlamsız konuşma üretir."""
+    return " ".join(_TIRNAKLI.sub(" ", metin or "").split()).strip(" ,.;:-")
+
+
 def mmaudio_tarifi(olaylar):
     """Olaylardan MMAudio metin koşulu: görüntü zamanlamayı verir, metin hangi seslerin
     beklendiğini söyler ("thunder clap, wind ...")."""
     parcalar = []
     for o in olaylar:
         t = _AN_TARIF.get(o["sfx"]) if o.get("mod") == "an" else _TARIF.get(o["sfx"])
-        t = t or o["sfx"].replace("_", " ")
+        t = t or saf_ortam_metni(o["sfx"].replace("_", " "))
+        if not t:
+            continue
         if o.get("hafif") and o.get("mod") != "an":
             t = f"soft distant {t}"
         if t not in parcalar:
@@ -673,6 +693,34 @@ SES_QC_DENEME = int(os.environ.get("MERT_SFX_QC_DENEME", "2"))   # QC düşerse 
 SES_QC_SEED_ADIMI = 101
 
 
+def video_yuksekligi(video):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height",
+                        "-of", "csv=p=0", video], capture_output=True, text=True)
+    try:
+        return int(r.stdout.strip().splitlines()[0])
+    except (ValueError, IndexError):
+        return None
+
+
+def mmaudio_kaynagi(video, dizin):
+    """MMAudio'ya verilecek video: yükseklik MMAUDIO_KAYNAK_YUKSEKLIK'i aşıyorsa (4K/1080p) dizin içinde
+    720p/25 fps sessiz vekil kopya, değilse videonun kendisi. Vekil yapılamazsa asıl video (yavaş ama doğru).
+    Ses yalnız üretimde kullanılır: karışım asıl videoya görüntü yeniden kodlanmadan (-c:v copy) eklenir."""
+    y = video_yuksekligi(video)
+    if not y or y <= MMAUDIO_KAYNAK_YUKSEKLIK:
+        return video
+    vekil = os.path.join(dizin, "mmaudio_kaynak.mp4")
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video, "-an",
+                        "-vf", f"scale=-2:{MMAUDIO_KAYNAK_YUKSEKLIK}:flags=area,fps={MMAUDIO_KAYNAK_FPS}",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", vekil],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.isfile(vekil):
+        print(f"[sfx] MMAudio vekil kaynağı yapılamadı ({(r.stderr or '')[-200:]}); asıl video kullanılıyor")
+        return video
+    print(f"[sfx] MMAudio kaynağı: {y}p -> {MMAUDIO_KAYNAK_YUKSEKLIK}p/{MMAUDIO_KAYNAK_FPS} fps vekil")
+    return vekil
+
+
 def denetimli_v2a(mmaudio, video, olaylar, sure, denetle, ek_deneme=None):
     """MMAudio yatağını CLAP ile denetler; sahneye uymayan (yasak) ya da eksik ses varsa yeni seed ile
     yeniden üretir, geçen ilk yatağı ya da en az kusurluyu döner. denetle None ise tek üretim."""
@@ -807,7 +855,12 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     # denetle: None -> üretimde (enjekte motor yoksa) CLAP denetimi; False -> kapalı; çağrılabilir -> (x, olaylar)
     if denetle is None:
         denetle = ses_denetleyici() if (mmaudio is mmaudio_uret) else False
-    v2a = denetimli_v2a(mmaudio, video, olaylar, sure, denetle) if mmaudio else None
+    v2a = None
+    if mmaudio:
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="mmaudio_kaynak_") as _d:
+            kaynak = mmaudio_kaynagi(video, _d)
+            v2a = denetimli_v2a(mmaudio, kaynak, olaylar, sure, denetle)
     if mmaudio and v2a is None and olaylar:
         uyar("MMAudio çalışmadı; efektler yedek metin motoruyla üretiliyor (günlükte neden yazıyor)")
     if v2a is not None:
