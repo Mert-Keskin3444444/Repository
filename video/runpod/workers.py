@@ -1437,8 +1437,8 @@ def _vision_qc_worker(path: str, prompt=None, ses_bekleniyor=None) -> dict:
     try:
         import qc_kapisi
         sonuc = qc_kapisi.run_vision_qc(path, prompt=_vision_qc_metni(prompt) or None,
-                                        scorer=_vision_skorlayici(), poz=_vision_poz(),
-                                        ses_bekleniyor=ses_bekleniyor)
+                                        ses_bekleniyor=ses_bekleniyor,
+                                        scorer=_vision_skorlayici(), poz=_vision_poz())
     except Exception as exc:   # Mert kararı (V3.1): QC hatası sessizce geçmez -> RED + reroll
         print(f"[vision-qc] beklenmedik hata: {exc}")
         return {"pass": False, "reroll": True, "reason": f"hata: {exc}"[:200],
