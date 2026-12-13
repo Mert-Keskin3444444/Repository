@@ -449,7 +449,7 @@ async def _uret_birlestir_vision(
         # (pod 6 Ara: "Cannot copy out of meta tensor"). QC 5-8 sn; seri çalışması güvenli.
         async with state._GPU_LOCK:
             vision = await workers._in_thread(workers._vision_qc_worker, cikis, final_prompt,
-                                              _ses_bekleniyor(req))
+                                              False)  # ses bu aşamada yok; ses içeriği sfx aşamasında denetlenir
         if job is not None:
             job["vision_qc"] = workers.vision_ozet(vision, deneme)
             for _u in (vision.get("uyarilar") or []):

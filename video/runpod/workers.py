@@ -1445,6 +1445,8 @@ def _vision_qc_worker(path: str, prompt=None, ses_bekleniyor=None) -> dict:
                 "errors": [f"vision_qc_error: {type(exc).__name__}: {exc}"[:200]]}
     print(f"[vision-qc] {'GEÇTİ' if sonuc.get('pass') else 'KALDI'} {sonuc.get('errors') or ''} "
           f"({sonuc.get('elapsed_secs')} sn)")
+    if sonuc.get("uyarilar"):
+        print(f"[vision-qc] UYARI: {'; '.join(sonuc['uyarilar'])}")
     return sonuc
 
 
@@ -1464,4 +1466,6 @@ def vision_ozet(vision: dict, deneme: int) -> dict:
     """/status için kısa özet."""
     return {"pass": bool(vision.get("pass", True)), "errors": list(vision.get("errors") or []),
             "deneme": deneme, "skipped": bool(vision.get("skipped")),
-            "elapsed_secs": vision.get("elapsed_secs")}
+            "elapsed_secs": vision.get("elapsed_secs"),
+            "uyarilar": list(vision.get("uyarilar") or []),
+            "ses_icerigi_denetlendi": vision.get("ses_icerigi_denetlendi")}

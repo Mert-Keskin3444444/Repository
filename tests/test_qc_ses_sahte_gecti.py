@@ -59,9 +59,17 @@ def test_liste_yok_ses_istenmediyse_uyarmaz():
     assert q.ses_denetimi_uyarisi(q._ses_atlandi("liste_yok"), ses_bekleniyor=True) is not None
 
 
-def test_sunucu_vision_uyarisini_ise_yazar_ve_ses_bekleniyor_gecirir():
+def test_sunucu_vision_uyarisini_ise_yazar_ve_sessiz_asamada_uyari_istemez():
     kok = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "video", "runpod")
     srv = open(os.path.join(kok, "server_main.py"), encoding="utf-8").read()
     wrk = open(os.path.join(kok, "workers.py"), encoding="utf-8").read()
-    assert 'vision.get("uyarilar")' in srv and "_ses_bekleniyor(req))" in srv
+    assert 'vision.get("uyarilar")' in srv and "False)  # ses bu aşamada yok" in srv
     assert "ses_bekleniyor=ses_bekleniyor" in wrk
+
+
+def test_uyari_vision_ozetinde_gorunur():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "video"))
+    import workers
+    uyari = q.ses_denetimi_uyarisi(q._ses_atlandi("skorlayici_yok"))
+    ozet = workers.vision_ozet({"pass": True, "uyarilar": [uyari], "ses_icerigi_denetlendi": False}, 1)
+    assert ozet["uyarilar"] == [uyari] and ozet["ses_icerigi_denetlendi"] is False
