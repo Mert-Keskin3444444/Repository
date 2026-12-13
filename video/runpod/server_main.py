@@ -1568,6 +1568,7 @@ class ShortsResponse(BaseModel):
     elapsed:  float
     duration: float
     fps:      int
+    warning:  Optional[str] = None  # RIFE düşüp yedek ara kareye geçildiyse
 
 
 @app.post("/shorts", response_model=ShortsResponse)
@@ -1618,20 +1619,20 @@ async def generate_shorts(req: ShortsRequest):
         print(f"[shorts] {width}x{height} 60fps  steps={steps}  frames={n_frames}")
         print(f"[shorts] prompt: {prompt_stripped[:80]}")
 
+        os.makedirs(config.OUTPUT_DIR, exist_ok=True)
+        uid  = uuid.uuid4().hex[:8]
+        path = os.path.join(config.OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
+
+        # 16 -> 60 fps RIFE GPU kullanır: kodlama da GPU kilidinin içinde (H4 bulgu 5)
         async with state._GPU_LOCK:
             frames = await workers._in_thread(
                 workers._shorts_inference_worker,
                 prompt_stripped, negative, width, height, n_frames, steps, guidance, req.seed,
             )
-
-        os.makedirs(config.OUTPUT_DIR, exist_ok=True)
-        uid  = uuid.uuid4().hex[:8]
-        path = os.path.join(config.OUTPUT_DIR, f"shorts_{time.strftime('%Y%m%d_%H%M%S')}_{uid}.mp4")
-
-        try:
-            await workers._in_thread(workers._shorts_encode_worker, frames, path)
-        except RuntimeError as e:
-            raise HTTPException(500, str(e))
+            try:
+                uyari = await workers._in_thread(workers._shorts_encode_worker, frames, path)
+            except RuntimeError as e:
+                raise HTTPException(500, str(e))
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise HTTPException(500, "Shorts uretimi basarisiz: cikti dosyasi bos veya yok")
@@ -1639,7 +1640,8 @@ async def generate_shorts(req: ShortsRequest):
         elapsed = time.time() - t0
         actual_duration = (len(frames) - 1) / 16
         print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
-        return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60)
+        return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60,
+                              warning=uyari if isinstance(uyari, str) else None)
 
     finally:
         state._pending_gpu_requests -= 1
