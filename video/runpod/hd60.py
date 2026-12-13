@@ -186,7 +186,7 @@ def son_kodlama(giris_args, n_kare, vf):
     cmd = [_kodlama_ffmpeg(), "-y", "-loglevel", "error", *giris_args, "-i", a.video,
            "-map", "0:v:0", "-map", "1:a?", *(["-vf", vf] if vf else []),
            *_video_kodlayici(16, a.preset), "-pix_fmt", "yuv420p",
-           "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
+           "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n_kare > 0 and src_fps:
         cmd += ["-t", f"{n_kare / src_fps:.6f}"]
     return cmd + [out_gecici]

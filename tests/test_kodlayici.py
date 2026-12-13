@@ -155,3 +155,30 @@ def test_son_kodlamalar_secilen_ffmpeg_ikilisini_kullanir():
     ri = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
     assert "cmd = [_kodlama_ffmpeg(), \"-y\"" in hd
     assert "_ff_args = [_kodlama_ffmpeg(), \"-y\"" in ri
+
+
+@pytest.mark.parametrize("crf", [0, "0", 0.0])
+def test_crf0_nvenc_olsa_da_gercek_kayipsiz(monkeypatch, crf):
+    """hd60 büyütme öncesi RIFE ara dosyası "--crf 0" ister: h264_nvenc'te -cq 0 'otomatik' (kayıplı)
+    olduğundan NVENC varken de libx264 -qp 0 dönmeli (H4 bulgu 1)."""
+    cagri = []
+    monkeypatch.setattr(kodlayici, "_nvenc_dene", lambda ff: cagri.append(ff) or True)
+    args = kodlayici.video_kodlayici(crf, "ultrafast")
+    assert args == ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0"]
+    assert "h264_nvenc" not in args and "-cq" not in args
+    # crf > 0'da NVENC seçimi değişmedi
+    assert kodlayici.video_kodlayici(16, "medium")[1] == "h264_nvenc"
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_crf0_argumanlari_bit_bit_kayipsiz(tmp_path, monkeypatch):
+    """crf 0 argümanlarıyla kodlanan yuv420p kareler çözülünce kaynağın yuv420p hâliyle bit bit aynı."""
+    monkeypatch.setattr(kodlayici, "_nvenc_dene", lambda ff: True)
+    out = tmp_path / "k.mkv"
+    kaynak = ["-f", "lavfi", "-i", "testsrc2=s=128x72:r=16:d=0.5"]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *kaynak,
+                    *kodlayici.video_kodlayici(0, "ultrafast"), "-pix_fmt", "yuv420p", str(out)], check=True)
+    hash_ = lambda args: subprocess.run(["ffmpeg", "-loglevel", "error", *args, "-pix_fmt", "yuv420p",
+                                         "-f", "framemd5", "-"], capture_output=True, text=True, check=True).stdout
+    sat = lambda t: [s.split(",")[-1].strip() for s in t.splitlines() if s and not s.startswith("#")]
+    assert sat(hash_(["-i", str(out)])) == sat(hash_(kaynak))
