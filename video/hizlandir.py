@@ -225,7 +225,150 @@ def metin_kodla(pipe, prompt, negative, cfg_var, max_len=512):
         if len(pipe._metin_onbellek) > 16:
             pipe._metin_onbellek.clear()
         pipe._metin_onbellek[anahtar] = hazir
+    if getattr(pipe, "_nag_kurulu", False) and not cfg_var and negative:
+        ne = _nag_negatif_kodla(pipe, negative, max_len)
+        _nag_yukle(pipe, ne)
+    elif getattr(pipe, "_nag_kurulu", False):
+        _nag_temizle(pipe)
+
     return dict(hazir)
+
+
+# ------------------------------------------------------------------ NAG (Normalized Attention Guidance)
+# CFG-free negatif prompt: dikkat çıktısı uzayında rehberlik.
+# z_nag = z_pos + alpha * (z_pos - z_neg) / ||z_pos - z_neg||_1
+# Turbo'nun CFG=1 kısıtına uygundur çünkü guidance_scale'a dokunmaz.
+# NAG_ACIK=1 ile açılır (varsayılan kapalı). sage_ac'dan ÖNCE kurulmalıdır.
+
+NAG_ALPHA = float(os.environ.get("NAG_ALPHA", "3.0"))
+
+
+def nag_acik_mi():
+    return os.environ.get("NAG_ACIK", "").strip().lower() in ("1", "true", "acik", "açık")
+
+
+class NAGAttnProcessor:
+    """Çapraz dikkat katmanında NAG uygulayan işlemci.
+
+    Sarmaladığı WanAttnProcessor'ı iki kez çağırır: pozitif ve negatif koşullamayla.
+    _attention_backend özelliği set_attention_backend ile uyumludur (sage_ac sonrası çalışır).
+    _negatif_embeds None iken veya self-attention'da birebir orijinale delege eder (bit-identical).
+    """
+
+    _attention_backend = None
+    _parallel_config = None
+
+    def __init__(self, asil, alpha=3.0):
+        self._asil = asil
+        self.alpha = alpha
+        self._negatif_embeds = None
+
+    def __call__(self, attn, hidden_states, encoder_hidden_states=None,
+                 attention_mask=None, rotary_emb=None):
+        self._asil._attention_backend = self._attention_backend
+        self._asil._parallel_config = self._parallel_config
+
+        if encoder_hidden_states is None or self._negatif_embeds is None:
+            return self._asil(attn, hidden_states, encoder_hidden_states,
+                              attention_mask, rotary_emb)
+
+        z_pos = self._asil(attn, hidden_states, encoder_hidden_states,
+                           attention_mask, rotary_emb)
+        z_neg = self._asil(attn, hidden_states, self._negatif_embeds,
+                           attention_mask, rotary_emb)
+
+        diff = z_pos - z_neg
+        norm = diff.abs().mean(dim=-1, keepdim=True).clamp(min=1e-8)
+        return z_pos + self.alpha * diff / norm
+
+
+def nag_kur(pipe):
+    """NAG işlemcilerini attn2 (çapraz dikkat) katmanlarına takar.
+    sage_ac'dan ÖNCE çağrılmalıdır. Dönüş: kuruldu mu."""
+    if not nag_acik_mi():
+        pipe._nag_kurulu = False
+        return False
+
+    alpha = NAG_ALPHA
+    say = 0
+    for t in _parcalar(pipe):
+        if not hasattr(t, "blocks"):
+            continue
+        for blok in t.blocks:
+            attn2 = getattr(blok, "attn2", None)
+            if attn2 is None:
+                continue
+            asil = attn2.processor
+            attn2.set_processor(NAGAttnProcessor(asil, alpha=alpha))
+            say += 1
+
+    pipe._nag_kurulu = say > 0
+    if say:
+        print(f"[+] NAG açık: {say} çapraz dikkat katmanına takıldı (alpha={alpha})")
+    else:
+        print("[!] NAG: çapraz dikkat katmanı bulunamadı")
+    return pipe._nag_kurulu
+
+
+def _nag_islemciler(pipe):
+    """Pipe'daki tüm NAGAttnProcessor'ları döndürür."""
+    sonuc = []
+    for t in _parcalar(pipe):
+        if not hasattr(t, "blocks"):
+            continue
+        for blok in t.blocks:
+            attn2 = getattr(blok, "attn2", None)
+            if attn2 is not None and isinstance(attn2.processor, NAGAttnProcessor):
+                sonuc.append(attn2.processor)
+    return sonuc
+
+
+def _nag_negatif_kodla(pipe, negative, max_len=512):
+    """Negatif prompt'u kodlar (NAG için, CFG durumundan bağımsız)."""
+    te = getattr(pipe, "text_encoder", None)
+    if te is None:
+        return None
+    mekik = getattr(pipe, "_metin_mekik", False)
+    if mekik:
+        te.to("cuda")
+    try:
+        cihaz = torch.device("cuda") if (mekik or torch.cuda.is_available()) else te.device
+        with torch.no_grad():
+            _, ne = pipe.encode_prompt(
+                prompt="", negative_prompt=negative,
+                do_classifier_free_guidance=True,
+                max_sequence_length=max_len,
+                device=cihaz,
+            )
+    finally:
+        if mekik:
+            te.to("cpu")
+            torch.cuda.empty_cache()
+    return ne
+
+
+def _nag_yukle(pipe, negatif_embeds):
+    """NAG işlemcilerine negatif embeddingleri yükler."""
+    for p in _nag_islemciler(pipe):
+        p._negatif_embeds = negatif_embeds
+
+
+def _nag_temizle(pipe):
+    """NAG işlemcilerinden negatif embeddingleri kaldırır."""
+    for p in _nag_islemciler(pipe):
+        p._negatif_embeds = None
+
+
+@contextlib.contextmanager
+def nag_baglam(pipe, negatif_embeds):
+    """NAG embedding'lerini yükle → işi yap → temizle."""
+    if negatif_embeds is not None:
+        _nag_yukle(pipe, negatif_embeds)
+    try:
+        yield
+    finally:
+        if negatif_embeds is not None:
+            _nag_temizle(pipe)
 
 
 # ------------------------------------------------------------------ dikkat ve derleme
@@ -398,7 +541,8 @@ def _cagir(pipe, kw, vae_turu):
 
 def calistir(pipe, kw, vae_turu="tam"):
     """pipe(**kw) çağrısı; vae_turu="hizli" ise asıl VAE yerine LightTAE ile çözer. Kareleri döndürür.
-    yerlesim="gpu" iken bellek yetmezse (ör. 720p + uzun video) bir kez CPU offload'a geçip tekrar dener."""
+    yerlesim="gpu" iken bellek yetmezse (ör. 720p + uzun video) bir kez CPU offload'a geçip tekrar dener.
+    NAG kuruluysa çıkışta negatif embeddingleri temizler (bir sonraki metin_kodla tekrar yükler)."""
     gen = kw.get("generator")
     durum = gen.get_state() if gen is not None else None
     try:
@@ -417,3 +561,6 @@ def calistir(pipe, kw, vae_turu="tam"):
         if durum is not None:
             gen.set_state(durum)  # aynı seed -> aynı video
         return _cagir(pipe, kw, vae_turu)
+    finally:
+        if getattr(pipe, "_nag_kurulu", False):
+            _nag_temizle(pipe)

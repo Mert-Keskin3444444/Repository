@@ -260,6 +260,7 @@ def _load_i2v_model():
             print(f"[server] I2V LoRA yüklenemedi, standart devam: {e}")
     else:
         print("[server] I2V LoRA bulunamadı, standart modelle devam")
+    _hizlandir_i2v.nag_kur(pipe)
     _hizlandir_i2v.sage_ac(pipe)
     if _yerlesim_i2v == "gpu":
         _hizlandir_i2v.derle(pipe)
@@ -462,6 +463,7 @@ def load_model():
     # istek kabul eder; yerleşim sürerken gelen istek metin kodlayıcı taşınırken pipe'ı çağırırdı.
     import hizlandir
     hizlandir.yerlestir(pipe, "gpu")
+    hizlandir.nag_kur(pipe)
     hizlandir.sage_ac(pipe)
     hizlandir.derle(pipe)
 

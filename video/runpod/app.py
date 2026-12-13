@@ -134,6 +134,7 @@ def model_yukle():
             pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
             hizlandir.yerlestir(pipe, "auto" if turbo else "offload")
             if turbo:
+                hizlandir.nag_kur(pipe)
                 hizlandir.sage_ac(pipe)
             if "derle" in HIZ:
                 hizlandir.derle(pipe)
