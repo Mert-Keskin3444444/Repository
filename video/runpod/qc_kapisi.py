@@ -38,6 +38,17 @@ DEFAULT_THRESHOLDS = {
     "duration_tolerance_pct": 15.0,  # max % sure sapmasi
     "stutter_max_pct":     5.0,   # max % titreme karesi (60fps)
     "fps_60_threshold":   50.0,   # bu fps uzerindeyse titreme kontrol
+    # Kare tekrarı kadansı (H4): RIFE düşüp 16 fps kareler tekrarla 60'a çevrilince ardışık karelerin
+    # çoğu birebir aynıdır (fark ~0) ve "değişen" kareler 3-4 kare arayla (1/16 sn) gelir. Bu aralıkların
+    # en az "tekrar_dizi_min" ardışık olduğu diziler videonun "tekrar_kapsam_max" oranını geçerse etkin
+    # fps 16 sayılır (P0). Gerçek ara kareli videoda hareket varken her kare değişir (aralık 1); durağan
+    # sahnede ya hiç değişen kare yoktur ya da düzensizdir. Fark: 320 px gri, ardışık kare ortalama mutlak
+    # fark (0-255); sentetik ölçüm: tekrar 0.00, gürültülü durağan sahne 0.28, yavaş kaydırma 0.4-2.
+    "tekrar_fark_max":    0.10,     # bu farkın altındaki ardışık kare çifti "aynı kare"
+    "tekrar_aralik_min":     3,     # kare (60 fps'te 16 fps tekrarı: 3 ya da 4)
+    "tekrar_aralik_max":     4,
+    "tekrar_dizi_min":       4,     # ardışık tekrar aralığı (>= 0.25 sn)
+    "tekrar_kapsam_max":  0.25,     # videonun bu oranı tekrar kadansındaysa RED
     # --- Gorsel QC (2. katman). Esikler sentetik kliplerle secildi; pod'da A/B
     # setiyle kalibre edilecek (bkz. run_vision_qc).
     "flicker_jump":        5.0,   # YAVG ikinci farki (0-255) bu degeri asarsa titreme karesi
@@ -214,9 +225,12 @@ def check_dup_frames(path: str, thr: dict) -> dict:
     except (KeyError, ValueError, json.JSONDecodeError):
         return {"pass": False, "error": "duration_parse_error"}
 
+    # Aynı çözmede kare tekrarı kadansı da ölçülür (ayrı geçiş = 4K'da ikinci tam çözme): küçültülmüş
+    # gri karede ardışık kare farkının ortalaması (tblend + signalstats YAVG) her kare için yazılır.
     _, stderr, _ = _run([
-        "ffmpeg", "-i", path, "-an",
-        "-vf", f"freezedetect=n={n_noise}:d={d_min}",
+        "ffmpeg", "-hide_banner", "-nostats", "-i", path, "-an",
+        "-vf", (f"freezedetect=n={n_noise}:d={d_min},scale=320:-2,format=gray,"
+               "tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG"),
         "-f", "null", "-"
     ], timeout=QC_COZME_SURESI)
 
@@ -250,7 +264,40 @@ def check_dup_frames(path: str, thr: dict) -> dict:
     }
     if not result["pass"]:
         result["error"] = f"too_many_dup_frames: {pct:.1f}% > {max_pct}%"
+    result["kare_tekrari"] = kare_tekrari_analizi(stderr, video_fps(path), total, thr)
     return result
+
+
+def kare_tekrari_analizi(stderr: str, fps: Optional[float], total: float, thr: dict) -> dict:
+    """Ardışık kare farklarından (tblend+signalstats YAVG satırları) 16 fps kare tekrarı kadansını bulur.
+
+    Kare tekrarlı 60 fps (RIFE yedeği) videoda değişen kareler 3-4 kare arayla gelir, aradakiler birebir
+    aynıdır. pass=False -> videonun tekrar_kapsam_max'tan fazlası etkin ~16 fps (60 fps kuralı çiğnenmiş)."""
+    if not fps or fps < thr.get("fps_60_threshold", 50.0) or total <= 0:
+        return {"pass": True, "skipped": "not_60fps"}
+    farklar = [float(x) for x in re.findall(r"lavfi\.signalstats\.YAVG=([\d.]+)", stderr)]
+    if len(farklar) < 2:
+        return {"pass": True, "skipped": "fark_yok", "olculen_cift": len(farklar)}
+    eps = thr.get("tekrar_fark_max", 0.10)
+    degisen = [i for i, f in enumerate(farklar) if f >= eps]
+    a_min, a_max = thr.get("tekrar_aralik_min", 3), thr.get("tekrar_aralik_max", 4)
+    dizi_min = thr.get("tekrar_dizi_min", 4)
+    kapsam_kare, dizi = 0, []
+    for ara in [b - a for a, b in zip(degisen, degisen[1:])] + [0]:  # sonda 0: son diziyi kapat
+        if a_min <= ara <= a_max:
+            dizi.append(ara)
+            continue
+        if len(dizi) >= dizi_min:
+            kapsam_kare += sum(dizi)
+        dizi = []
+    kapsam = kapsam_kare / len(farklar)
+    ayni = sum(1 for f in farklar if f < eps)
+    sonuc = {"pass": kapsam <= thr.get("tekrar_kapsam_max", 0.25), "olculen_cift": len(farklar),
+             "ayni_kare_pct": round(100 * ayni / len(farklar), 1), "kapsam": round(kapsam, 3)}
+    if not sonuc["pass"]:
+        sonuc["error"] = (f"frame_duplication_16fps: videonun %{kapsam * 100:.0f}'i kare tekrarı "
+                          f"(etkin ~16 fps, gerçek 60 fps değil)")
+    return sonuc
 
 
 def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
@@ -472,12 +519,14 @@ def run_qc(
     audio_bekleniyor: bool = False,
     target_fps: Optional[float] = None,
     kare_tarama: bool = True,
+    rife_yedek: bool = False,
 ) -> dict:
     """
     Tum QC kontrollerini calistirir.
     target_fps: beklenen kare hızı (workers.uretim_fps); verilirse sapma P0 WRONG_FPS.
     kare_tarama: 0.5 sn kare taraması (run_vision_qc_v2) veto sayımına girer.
     audio_bekleniyor=True: ses akışı yokluğu hard-fail (ERR-FOX-04).
+    rife_yedek=True: üretimde RIFE düştü, kareler tekrarla 60 fps'e çevrildi (workers) -> P0 veto.
     Donus: {pass, errors, checks, elapsed_secs, thresholds}
     """
     t0  = time.time()
@@ -497,6 +546,11 @@ def run_qc(
     checks["duration"]     = check_duration(path, requested_duration, thr)
     checks["resolution"]   = check_resolution(path, target_res, thr)
     checks["dup_frames"]   = check_dup_frames(path, thr)
+    checks["kare_tekrari"] = checks["dup_frames"].pop("kare_tekrari", None) or {"pass": True,
+                                                                              "skipped": "olculemedi"}
+    if rife_yedek:
+        checks["rife_yedek"] = {"pass": False, "error": "rife_fallback: RIFE ara kare üretemedi, kareler "
+                                                        "tekrarla 60 fps'e çevrildi (gerçek 60 fps değil)"}
     checks["audio"]        = check_audio(path, thr, audio_bekleniyor=audio_bekleniyor)
     checks["stutter"]      = check_stutter(path, thr)
     fps = video_fps(path)
@@ -541,6 +595,8 @@ def run_qc(
         "yanlis_fps": not checks["fps"]["pass"],
         "anomali_sayisi": (checks["frame_scan"]["anomali_kareler"] if checks["frame_scan"]["toplam_kare"]
                            else 99) if "frame_scan" in checks else 0,
+        "rife_yedek": rife_yedek,
+        "kare_tekrari": not checks["kare_tekrari"].get("pass", True),
     }
     veto_sonucu = veto_kuralı_uygula(qc_son_dict, audio_qc_dict, vision_score=0.0)
 
@@ -1213,7 +1269,7 @@ def veto_kuralı_uygula(qc_sonuclari: dict, audio_qc: dict,
 
     P0 veya P1 hata varsa görsel 9.5/10 olsa bile → OTOMATİK RED.
 
-    qc_sonuclari anahtarları: yanlis_cozunurluk, yanlis_fps, anomali_sayisi
+    qc_sonuclari anahtarları: yanlis_cozunurluk, yanlis_fps, anomali_sayisi, rife_yedek, kare_tekrari
     audio_qc anahtarları: audio_stream_count, audio_bekleniyor,
                           sessizlik_yuzdesi, ses_goruntuyu_asıyor_sn
     """
@@ -1233,6 +1289,11 @@ def veto_kuralı_uygula(qc_sonuclari: dict, audio_qc: dict,
         p0_hatalar.append("WRONG_RESOLUTION")
     if qc_sonuclari.get("yanlis_fps"):
         p0_hatalar.append("WRONG_FPS")
+    # 60 fps kuralı (Mert): kare tekrarı gerçek 60 fps sayılmaz
+    if qc_sonuclari.get("rife_yedek"):
+        p0_hatalar.append("RIFE_FALLBACK")
+    if qc_sonuclari.get("kare_tekrari"):
+        p0_hatalar.append("FRAME_DUPLICATION_16FPS")
 
     # --- P1 ---
     if audio_qc.get("ses_goruntuyu_asıyor_sn", 0) > 0.35:

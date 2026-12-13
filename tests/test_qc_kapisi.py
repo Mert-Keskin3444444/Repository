@@ -74,7 +74,9 @@ class TestCheckDupFrames:
         _, cmds = self._run_check()
         ffmpeg_cmd = next(c for c in cmds if "ffmpeg" in c[0])
         vf_arg = ffmpeg_cmd[ffmpeg_cmd.index("-vf") + 1]
-        assert "freezedetect=n=0.0005:d=0.15" == vf_arg
+        # ilk filtre freezedetect; ardından aynı çözmede kare tekrarı kadansı ölçümü (H4)
+        assert vf_arg.split(",")[0] == "freezedetect=n=0.0005:d=0.15"
+        assert "tblend=all_mode=difference" in vf_arg
 
     def test_custom_noise_in_filter(self):
         _, cmds = self._run_check({"freeze_noise": 0.001, "freeze_min_secs": 0.3})
