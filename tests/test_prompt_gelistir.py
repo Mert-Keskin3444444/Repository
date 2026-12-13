@@ -340,13 +340,25 @@ def test_insansiz_sahnede_kadraj_ipucu_yok():
 
 def test_insan_sahnesinde_kiyafet_tutarliligi():
     """FAZ D Madde 5: kareler arası ayakkabı/kıyafet rengi değişmesin (pozitif + negatif)."""
-    for fikir in ("gün batımında sahilde yürüyen kadın", "stüdyoda dans eden kadın", "kameraya konuşan sunucu"):
+    for fikir in ("gün batımında sahilde yürüyen kadın", "stüdyoda dans eden kadın"):
         r = g.gelistir(fikir)
         assert "consistent clothing and matching shoe colors throughout" in r["prompt"].lower(), fikir
         assert "mismatched shoes, changing clothing colors" in r["negatif_ek"], fikir
         v = g.v40_derle(fikir)
         assert "consistent clothing and matching shoe colors throughout" in v["prompt"].lower(), fikir
         assert "mismatched shoes" in v["negatif_ek"], fikir
+
+
+def test_lipsync_yakin_planda_ayakkabi_istenmez():
+    """Baş-omuz kadrajında ayakkabı istemek kadrajı genişletir, LatentSync yüzü küçülür (H2 bulgusu)."""
+    r = g.gelistir("kameraya konuşan sunucu")
+    assert r["lipsync"]
+    p = r["prompt"].lower()
+    assert "consistent clothing colors throughout" in p and "shoe" not in p
+    assert "changing clothing colors" in r["negatif_ek"] and "shoes" not in r["negatif_ek"]
+    assert "shoe" not in g.v40_derle("kameraya konuşan sunucu")["prompt"].lower()
+    assert g._kiyafet({}, True, "Medium close-up portrait")["pozitif"] == "consistent clothing colors throughout"
+    assert "shoe" in g._kiyafet({}, True, "Cinematic full shot")["pozitif"]
 
 
 def test_insansiz_sahnede_kiyafet_eki_yok():

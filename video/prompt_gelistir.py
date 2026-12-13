@@ -789,10 +789,22 @@ KIYAFET_TUTARLILIGI = {
     "pozitif": "consistent clothing and matching shoe colors throughout",
     "negatif": "mismatched shoes, changing clothing colors",
 }
+# Yakın plan / lipsync (baş-omuz kadrajı): ayakkabı istemek modeli kadrajı genişletmeye iter, LatentSync'in
+# yüz boyutu küçülür. Bu çekimlerde yalnız kıyafet rengi istenir.
+KIYAFET_YAKIN = {
+    "pozitif": "consistent clothing colors throughout",
+    "negatif": "changing clothing colors",
+}
+_YAKIN_CEKIM = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot", re.IGNORECASE)
 
 
-def _kiyafet(g, insanli):
-    return (g.get("kiyafet_tutarliligi") or KIYAFET_TUTARLILIGI) if insanli else {}
+def _kiyafet(g, insanli, cekim="", lipsync=False):
+    """İnsanlı sahnede kıyafet tutarlılığı ipucu; yakın plan/lipsync'te ayakkabısız sürüm."""
+    if not insanli:
+        return {}
+    if lipsync or _YAKIN_CEKIM.search(cekim or ""):
+        return g.get("kiyafet_tutarliligi_yakin") or KIYAFET_YAKIN
+    return g.get("kiyafet_tutarliligi") or KIYAFET_TUTARLILIGI
 
 
 def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
@@ -841,7 +853,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     # Kadraj güvenliği: insan sahnelerinde baş kadrajda kalsın (A/B v3'te 5/40 videoda baş kesikti).
     # Pozitif ipucu şart: hızlı modda (CFG 1.0) negatif prompt yok sayılır.
     kadraj = g.get("kadraj_guvenligi", {}) if (tur_adi == "insan" or lipsync_mod) else {}
-    kiyafet = _kiyafet(g, tur_adi == "insan" or lipsync_mod)
+    kiyafet = _kiyafet(g, tur_adi == "insan" or lipsync_mod,
+                       g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod)
     if lipsync_mod:
         ls = g["lipsync"]
         parcalar = [
@@ -999,7 +1012,8 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
         if uydurma or yasakli:  # Anayasa md.1-2: uydurma ya da yasaklı öğe -> kural tabanlı sonuç
             print(f"[i] LLM çıktısı reddedildi (uydurma: {uydurma}, yasaklı: {yasakli}); kural tabanlı sonuç kullanılıyor.")
         elif ingilizce_mi(metin) and 50 <= n <= 170:
-            kiy = _kiyafet(kutuphane()["gelistirici"], sonuc.get("tur") == "insan" or sonuc.get("lipsync"))
+            kiy = _kiyafet(kutuphane()["gelistirici"], sonuc.get("tur") == "insan" or sonuc.get("lipsync"),
+                           metin.split(",")[0], bool(sonuc.get("lipsync")))
             if kiy.get("pozitif") and "consistent clothing" not in metin.lower():  # LLM de kıyafeti sabit tutsun
                 metin = f"{metin.rstrip(' .')}. {kiy['pozitif'][:1].upper()}{kiy['pozitif'][1:]}."
             sonuc.update(prompt=metin, yontem=f"LLM ({LLM_MODELI})")
@@ -1108,7 +1122,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
     negatif_turu = profil.get("negatif") or temel["negatif_turu"]
 
     kadraj = g.get("kadraj_guvenligi", {}) if tur_adi == "insan" else {}
-    kiyafet = _kiyafet(g, tur_adi == "insan" or temel.get("lipsync"))
+    kiyafet = _kiyafet(g, tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")))
 
     parcalar = [
         f"{cekim_k2}, {ozne}",
