@@ -284,6 +284,9 @@ def olcekle(x, hedef):
     yükseltemez (yedek metin motoru yolu da dahil)."""
     r = rms(x)
     kazanc = min(hedef / r, NORMALIZE_TAVANI) if r > 0 else 0.0
+    if r > 0 and hedef / r > NORMALIZE_TAVANI:
+        uyar(f"kazanç tavana takıldı: rms={r:.5f} -> hedef {hedef:.4f} için x{hedef / r:.1f} gerekirdi, "
+             f"x{NORMALIZE_TAVANI:g} uygulandı; bu ses hedef seviyenin altında kalıyor")
     return np.asarray(x, dtype=np.float32) * np.float32(kazanc)
 
 
@@ -1203,7 +1206,7 @@ def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
     Sahneler eşit RMS'e çekilir (seviyeyi çağıran ayarlar). Bir sahne bile üretilemezse None."""
     sinir = sahne_sinirlari(sahne, sure)
     genel = [o for o in olaylar if not any(o is s for s in sahne)]
-    parcalar = []
+    ham = []
     for i, o in enumerate(sahne):
         a, b = sahne_araligi(sinir, i, sure)
         parca = sahne_parcasi(kaynak, a, b, os.path.join(dizin, f"sahne_{i}.mp4"))
@@ -1216,7 +1219,11 @@ def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
         print(f"[sfx] sahne {i + 1}/{len(sahne)} ({a:.2f}-{b:.2f} sn): {mmaudio_tarifi(s_olaylar)}")
         if ses_sagligi_uyarisi(f"sahne {i + 1}/{len(sahne)} ({a:.2f}-{b:.2f} sn)", x):
             return None
-        parcalar.append(olcekle(x, 1.0))
+        ham.append(x)
+    # Sahneler birbirine eşitlenir: hedef sabit 1.0 değil, sahnelerin ortanca RMS'i. Sabit hedefte sessize
+    # yakın bir sahne (rms<1/tavan) kazanç tavanına takılıp diğerlerinden sessiz kalıyordu.
+    hedef = float(np.median([rms(x) for x in ham]))
+    parcalar = [olcekle(x, hedef) for x in ham]
     return sahne_birlestir(parcalar, sinir, int(round(sure * SR)))
 
 
