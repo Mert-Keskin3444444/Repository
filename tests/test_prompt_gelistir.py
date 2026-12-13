@@ -332,6 +332,19 @@ def test_insan_sahnesinde_kadraj_guvenligi():
         assert "head out of frame" in r["negatif_ek"], fikir
 
 
+def test_hayvan_kosma_insan_hareketi_almaz():
+    """H3 — aktivite döngüsü hayvan koşmasında hareket_hayvan anahtarını kullanmalı,
+    'The person runs at a steady pace, arms pumping' gibi insan kalıbı vermemeli."""
+    r = g.gelistir("karda koşan kutup tilkisi")
+    p = r["prompt"].lower()
+    assert r["tur"] == "hayvan", "tür hayvan olmalı"
+    assert "the person runs" not in p, f"insan koşma kalıbı hayvana girdi: {p[:200]}"
+    assert "arms pumping" not in p, "insan kol kalıbı hayvana girdi"
+    # hayvan koşma promptunda 'animal' veya 'paw' veya 'stride' gibi bir hayvan terimi olmalı
+    assert any(w in p for w in ("animal", "paw", "stride", "gallop", "wolf", "fox", "kutup")), (
+        f"hayvan hareketi göstergesi yok: {p[:200]}")
+
+
 def test_insansiz_sahnede_kadraj_ipucu_yok():
     for fikir in ("sisli kayalık sahil dalgaları", "kahve fincanı makro çekim", "soyut neon partikül akışı"):
         r = g.gelistir(fikir)
