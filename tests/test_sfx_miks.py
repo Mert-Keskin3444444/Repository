@@ -237,12 +237,15 @@ def test_mmaudio_yatagi_kullanilir_ve_konusma_altinda_kisilir(sm, tmp_path):
     cagri = []
 
     def sahte_v2a(video, olaylar, sure):
-        cagri.append((video, [o["sfx"] for o in olaylar], round(sure, 1)))
+        # vekil geçici dizinde: fps çağrı anında ölçülmeli (karistir dönünce dosya silinir)
+        cagri.append((sm.video_fps(video), [o["sfx"] for o in olaylar], round(sure, 1)))
         return gurultu[:int(round(sure * 48000))]
 
     sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}, {"sfx": "thunder", "mod": "an", "pencere": [2, 6]}],
                 str(out), mmaudio=sahte_v2a)
-    assert cagri == [(str(v), ["wind", "thunder"], 6.0)]
+    # koşullandırma videosu 25 fps'e normalize edilmiş vekildir (kaynak 16 fps)
+    assert [(c[1], c[2]) for c in cagri] == [(["wind", "thunder"], 6.0)]
+    assert cagri[0][0] == pytest.approx(25, abs=0.05)
     ses = _cikti_sesi(out)
     sl = lambda a, b: slice(int(a * 48000), int(b * 48000))
     k = _konusma()[sl(1.5, 2.5)]
@@ -457,10 +460,16 @@ def test_mmaudio_4k_yerine_720p_vekil_alir_final_goruntu_kopyalanir(sm, tmp_path
     assert v_paket == o_paket                           # bit bit aynı video paketleri
 
 
-def test_720p_ve_alti_kaynak_aynen_verilir(sm, tmp_path):
+def test_720p_25fps_kaynak_aynen_verilir(sm, tmp_path):
+    """Hedefteki kaynak (<=720p ve 25 fps) kopyalanmaz; kare hızı farklıysa normalize edilir, çünkü
+    koşullandırma kare hızı çözünürlüğe göre değişmemeli (480p/60 işlerinde 60 fps gidiyordu)."""
     v = tmp_path / "v.mp4"
-    _video(v, 1280, 720)
+    _video(v, 1280, 720, fps=25)
     assert sm.mmaudio_kaynagi(str(v), str(tmp_path)) == str(v)
+    v60 = tmp_path / "v60.mp4"
+    _video(v60, 1280, 720, fps=60)
+    vekil = sm.mmaudio_kaynagi(str(v60), str(tmp_path))
+    assert vekil != str(v60) and sm.video_fps(vekil) == pytest.approx(25, abs=0.05)
 
 
 # ---------------------------------------------------------------- Faz E PR-A: sahne bazlı SFX

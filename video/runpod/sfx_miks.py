@@ -39,6 +39,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 import numpy as np
 
@@ -934,23 +935,45 @@ def video_yuksekligi(video):
         return None
 
 
+def video_fps(video):
+    """Video akışının kare hızı (r_frame_rate); okunamazsa None."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                        "-of", "csv=p=0", video], capture_output=True, text=True)
+    try:
+        pay, bol = (r.stdout.strip().splitlines()[0].split("/") + ["1"])[:2]
+        return float(pay) / float(bol or 1)
+    except (ValueError, IndexError, ZeroDivisionError):
+        return None
+
+
 def mmaudio_kaynagi(video, dizin):
-    """MMAudio'ya verilecek video: yükseklik MMAUDIO_KAYNAK_YUKSEKLIK'i aşıyorsa (4K/1080p) dizin içinde
-    720p/25 fps sessiz vekil kopya, değilse videonun kendisi. Vekil yapılamazsa asıl video (yavaş ama doğru).
+    """MMAudio'ya verilecek video: 720p/25 fps sessiz vekil kopya. Yükseklik ve kare hızı zaten hedefteyse
+    videonun kendisi kullanılır. Vekil yapılamazsa asıl video (yavaş ama doğru).
+
+    Vekil eskiden YALNIZ yükseklik 720'yi aşarsa üretiliyordu, fps normalizasyonu da o dalın içindeydi:
+    workers.uretim_fps tüm çözünürlüklerde 60 döndüğü için 480p/720p işlerinde MMAudio 60 fps, 1080p/4K
+    işlerinde 25 fps görüyordu — koşullandırma kare hızı çözünürlüğe göre sessizce değişiyordu (ölçüldü).
     Ses yalnız üretimde kullanılır: karışım asıl videoya görüntü yeniden kodlanmadan (-c:v copy) eklenir."""
     y = video_yuksekligi(video)
-    if not y or y <= MMAUDIO_KAYNAK_YUKSEKLIK:
+    f = video_fps(video)
+    if y is None or f is None:
+        uyar(f"MMAudio kaynağı ölçülemedi (yükseklik={y}, fps={f}); video olduğu gibi koşullandırmaya "
+             f"veriliyor (çözünürlük/kare hızı normalize edilmedi)")
         return video
+    if y <= MMAUDIO_KAYNAK_YUKSEKLIK and abs(f - MMAUDIO_KAYNAK_FPS) < 0.05:
+        return video
+    olcek = (f"scale=-2:{MMAUDIO_KAYNAK_YUKSEKLIK}:flags=area," if y > MMAUDIO_KAYNAK_YUKSEKLIK else "")
     vekil = os.path.join(dizin, "mmaudio_kaynak.mp4")
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video, "-an",
-                        "-vf", f"setpts=PTS-STARTPTS,scale=-2:{MMAUDIO_KAYNAK_YUKSEKLIK}:flags=area,"
-                               f"fps={MMAUDIO_KAYNAK_FPS}",
+                        "-vf", f"setpts=PTS-STARTPTS,{olcek}fps={MMAUDIO_KAYNAK_FPS}",
                         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", vekil],
                        capture_output=True, text=True)
     if r.returncode != 0 or not os.path.isfile(vekil):
-        print(f"[sfx] MMAudio vekil kaynağı yapılamadı ({(r.stderr or '')[-200:]}); asıl video kullanılıyor")
+        uyar(f"MMAudio vekil kaynağı yapılamadı ({(r.stderr or '')[-200:]}); asıl video ({y}p/{f:.0f} fps) "
+             f"koşullandırmaya veriliyor")
         return video
-    print(f"[sfx] MMAudio kaynağı: {y}p -> {MMAUDIO_KAYNAK_YUKSEKLIK}p/{MMAUDIO_KAYNAK_FPS} fps vekil")
+    print(f"[sfx] MMAudio kaynağı: {y}p/{f:.0f} fps -> "
+          f"{min(y, MMAUDIO_KAYNAK_YUKSEKLIK)}p/{MMAUDIO_KAYNAK_FPS} fps vekil")
     return vekil
 
 
@@ -1191,14 +1214,29 @@ def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
         if x is None:
             return None
         print(f"[sfx] sahne {i + 1}/{len(sahne)} ({a:.2f}-{b:.2f} sn): {mmaudio_tarifi(s_olaylar)}")
-        parcalar.append(x / (rms(x) or 1.0))
+        if ses_sagligi_uyarisi(f"sahne {i + 1}/{len(sahne)} ({a:.2f}-{b:.2f} sn)", x):
+            return None
+        parcalar.append(olcekle(x, 1.0))
     return sahne_birlestir(parcalar, sinir, int(round(sure * SR)))
 
 
-def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
+def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kaynak=None):
+    """video: sesin karıştırılacağı (teslim edilen) dosya. kaynak: MMAudio'ya koşullandırma olarak
+    verilecek video; verilmezse video'nun kendisi. Büyütülmüş 4K çıktıyı koşullandırmaya vermek
+    720p -> 4K -> 720p turu demekti: model büyütme ve NVENC artefaktlarından geçmiş görüntü görüyordu."""
+    t_bas = time.time()
     sure = ffprobe_sure(video)
     if sure <= 0:
         raise SystemExit("[x] video süresi okunamadı")
+    if kaynak and kaynak != video:
+        k_sure = ffprobe_sure(kaynak)
+        if k_sure <= 0 or abs(k_sure - sure) > 0.25:
+            uyar(f"koşullandırma kaynağı kullanılamadı ({kaynak}: süre {k_sure:.2f} sn, video {sure:.2f} sn); "
+                 f"teslim edilen video koşullandırma olarak kullanılıyor")
+            kaynak = None
+        else:
+            print(f"[sfx] koşullandırma kaynağı: {os.path.basename(kaynak)} ({k_sure:.2f} sn, büyütme öncesi)")
+    kosullandirma = kaynak or video
     n = int(round(sure * SR))
     ses = video_sesi(video, sure)
     konusma_var = rms(ses) > 1e-3
@@ -1217,19 +1255,23 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     if mmaudio:
         import tempfile
         with tempfile.TemporaryDirectory(prefix="mmaudio_kaynak_") as _d:
-            kaynak = mmaudio_kaynagi(video, _d)
+            t_v2a = time.time()
+            kaynak = mmaudio_kaynagi(kosullandirma, _d)
             sahne = sahne_olaylari(olaylar)
             if sahne:
                 v2a = sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, _d)
             else:
                 v2a = denetimli_v2a(mmaudio, kaynak, olaylar, sure, denetle)
+                if v2a is not None and ses_sagligi_uyarisi("MMAudio yatağı", v2a):
+                    v2a = None
+            print(f"[sfx] TIMING sfx_mux: v2a={time.time() - t_v2a:.1f} s")
     if mmaudio and v2a is None and olaylar:
         uyar("MMAudio çalışmadı; efektler yedek metin motoruyla üretiliyor (günlükte neden yazıyor)")
     if v2a is not None:
         hafif = all(o.get("hafif") for o in olaylar if o.get("mod", "ortam") == "ortam") and \
             any(o.get("mod", "ortam") == "ortam" for o in olaylar)
         # tepe/RMS oranını koru: gök gürültüsü vuruşu ortamdan baskın kalsın, RMS hedefe çekilir
-        yatak = yatak_rampalari(v2a * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(v2a) or 1.0)))
+        yatak = yatak_rampalari(olcekle(v2a, arka_plan_hedefi(ses, konusma_var, hafif)))
         mekan = "iç mekân" if ic_mekan(olaylar) else "mekân açık/belirsiz"
         print(f"[sfx] MMAudio (videodan ses, {sure:.2f} sn, {mekan}): {mmaudio_tarifi(olaylar)}")
         olaylar_audioldm = []
@@ -1280,14 +1322,15 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
             a, b = sahne_araligi(sinir, i, sure)
             m = int(round((b - a) * SR))
             x = dongu(_uret(uretici, metin, b - a + 0.5, 2000 + k, _BANT.get(sfx), sfx, "ortam"), m)
-            sahne_parcalari[i] = x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0))
+            sahne_parcalari[i] = olcekle(x, arka_plan_hedefi(ses, konusma_var, hafif))
             print(f"[sfx] {sfx} (sahne {i + 1}/{len(sahne)}, {a:.2f}-{b:.2f} sn): {metin}")
         else:
             x = dongu(_uret(uretici, metin, sure + 0.5, 2000 + k, _BANT.get(sfx), sfx, "ortam"), n)
-            yatak += yatak_rampalari(x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0)))
+            yatak += yatak_rampalari(olcekle(x, arka_plan_hedefi(ses, konusma_var, hafif)))
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     if sahne_parcalari:
         yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))
+    t_mux = time.time()
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
     mix, af = yayin_seviyesi(mix)
     # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
@@ -1306,6 +1349,7 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     motor = "MMAudio" if v2a is not None else \
         ("+".join(getattr(uretici, "kullanilan", None) or []) or "metin motoru")
     print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {motor}, ducking {DUCK_DB:.0f} dB, {sure:.2f} sn)")
+    print(f"[sfx] TIMING sfx_mux: mux={time.time() - t_mux:.1f} s | toplam={time.time() - t_bas:.1f} s")
 
 
 def main():
@@ -1313,11 +1357,12 @@ def main():
     p.add_argument("--video", required=True)
     p.add_argument("--olaylar", required=True, help="JSON liste")
     p.add_argument("--out", required=True)
+    p.add_argument("--kaynak", default=None, help="MMAudio koşullandırma videosu (büyütme öncesi kopya)")
     a = p.parse_args()
     olaylar = json.loads(a.olaylar)
     if not olaylar:
         raise SystemExit("[x] olay yok")
-    karistir(a.video, olaylar, a.out)
+    karistir(a.video, olaylar, a.out, kaynak=a.kaynak)
 
 
 if __name__ == "__main__":
