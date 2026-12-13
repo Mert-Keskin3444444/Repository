@@ -808,6 +808,28 @@ _SLOWLY = re.compile(r"\bslowly\b", re.I)
 _SLOW = re.compile(r"\bslow\b", re.I)
 
 
+HIZ_IPUCU_SAKIN = "Real-time 1x speed"   # manzara / duran özne: "brisk" çelişir (H2 review)
+
+
+def _duran_sahne(tr_kucuk):
+    """Araç ya da nesne durma bağlamında (park etmiş, duruyor) ve hareket bağlamı yok: hız ipucu çelişir."""
+    k = kutuphane()["gelistirici"].get("nesne_fizigi")
+    if not k:
+        return False
+    ozne = herhangi(tr_kucuk, k["tekerlekli"]) or herhangi(tr_kucuk, k["nesne"])
+    return bool(ozne and herhangi(tr_kucuk, k["duran"]) and not herhangi(tr_kucuk, k["hareket"]))
+
+
+def hiz_ipucu(tr_kucuk, tur_adi, hareket_metni="", lipsync=False, yavas=False):
+    """Sahneye uygun 1x hız ipucu ya da None: ağır çekim istenmiş, lipsync portre ya da duran araç/nesne
+    sahnesinde yok; manzara ve kıpırtısız duran/oturan özneyde yalnız "Real-time 1x speed"."""
+    if yavas or lipsync or _duran_sahne(tr_kucuk):
+        return None
+    if tur_adi == "manzara" or re.search(r"\bstill\b|motionless", hareket_metni or "", re.I):
+        return HIZ_IPUCU_SAKIN
+    return HIZ_IPUCU
+
+
 def yavas_istendi(fikir: str) -> bool:
     """Kullanıcı açıkça yavaş hareket / ağır çekim istedi mi (Türkçe ya da İngilizce)."""
     return bool(_YAVAS_ISTEK.search(kucuk(fikir or "")))
@@ -817,16 +839,16 @@ def _buyuk_harf_koru(kaynak: str, yeni: str) -> str:
     return yeni[:1].upper() + yeni[1:] if kaynak[:1].isupper() else yeni
 
 
-def gercek_zaman_hizi(metin: str, fikir: str, ipucu: bool = True) -> str:
+def gercek_zaman_hizi(metin: str, fikir: str, ipucu=True) -> str:
     """Kullanıcı yavaşlık istemediyse şablon/LLM kaynaklı ağır çekim sözcüklerini kaldırır ve 1x hız
-    ipucunu (yoksa) ekler. Kullanıcı istediyse metne dokunmaz."""
+    ipucunu (yoksa) ekler; ipucu metinse o ipucu eklenir. Kullanıcı istediyse metne dokunmaz."""
     if not metin or yavas_istendi(fikir):
         return metin
     metin = _SLOW_MOTION.sub(lambda m: _buyuk_harf_koru(m.group(0), "at natural real-time speed"), metin)
     metin = _SLOWLY.sub(lambda m: _buyuk_harf_koru(m.group(0), "steadily"), metin)
     metin = _SLOW.sub(lambda m: _buyuk_harf_koru(m.group(0), "steady"), metin)
     if ipucu and "real-time 1x" not in metin.lower():
-        metin = f"{metin.rstrip(' .')}. {HIZ_IPUCU}."
+        metin = f"{metin.rstrip(' .')}. {ipucu if isinstance(ipucu, str) else HIZ_IPUCU}."
     if HIZ_IPUCU in metin:
         metin = _CIFT_HAREKET.sub("", metin)
     return metin
@@ -934,7 +956,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
         parcalar = [
             f"{t['cekim']}, {ozne}",
             hareket_en,
-            None if yavas else HIZ_IPUCU,
+            hiz_ipucu(tr, tur_adi, hareket_en, yavas=yavas),
             fizik_ek or None,
             *nesne_ek,
             t["kamera"],
@@ -1064,7 +1086,10 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
     try:
         metin = olumlu_yap(llm_gelistir(fikir, dikey, cihaz, seed, sonuc["ceviri"]).strip().strip('"'))
         # LLM de ağır çekim eklemesin (kullanıcı istemediyse); konuşan portrede hız ipucu yok
-        metin = gercek_zaman_hizi(metin, olumsuzlari_ayikla(fikir)[0], ipucu=not sonuc.get("lipsync"))
+        hiz_fikri = olumsuzlari_ayikla(fikir)[0]
+        ipucu = hiz_ipucu(" " + kucuk(hiz_fikri) + " ", sonuc.get("tur", ""), "", bool(sonuc.get("lipsync")),
+                          yavas_istendi(hiz_fikri))
+        metin = gercek_zaman_hizi(metin, hiz_fikri, ipucu=ipucu or False)
         if dikey and not metin.lower().startswith("vertical video"):
             metin = "Vertical video, " + metin[:1].lower() + metin[1:]
         poz = kutuphane()["gelistirici"].get("kadraj_guvenligi", {}).get("pozitif", "")
@@ -1177,7 +1202,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
     # K5: Fizik/Malzeme
     hareket_k5 = _hareket_fiili_koru(tr, t.get("hareket", ""))
     hiz_fikri = olumsuzlari_ayikla(fikir)[0]
-    hiz_k5 = None if (temel.get("lipsync") or yavas_istendi(hiz_fikri)) else HIZ_IPUCU
+    hiz_k5 = hiz_ipucu(tr, tur_adi, hareket_k5, bool(temel.get("lipsync")), yavas_istendi(hiz_fikri))
     fizik_k5 = _fizik_zenginlestir(tr, tur_adi, ozne)
     nesne_k5 = _nesne_fizigi(tr)
     doku_k5 = profil.get("doku") or t.get("doku", "")

@@ -540,7 +540,7 @@ def test_yavas_istenmedikce_agir_cekim_sozcugu_yok():
         for r in (g.gelistir(fikir), g.v40_derle(fikir), g.v40_derle(fikir, dikey=True)):
             p = r["prompt"]
             assert not re.search(r"\bslow(ly)?\b|slow[- ]?motion", p, re.I), (fikir, p)
-            assert p.count("Real-time 1x speed, brisk natural motion") == 1, (fikir, p)
+            assert p.count("Real-time 1x speed") == 1, (fikir, p)   # manzarada "brisk"sız sürüm
 
 
 def test_yavas_istenince_dokunulmaz():
@@ -571,3 +571,21 @@ def test_llm_agir_cekim_ifadesi_temizlenir():
     p = r["prompt"]
     assert not re.search(r"\bslow(ly)?\b|slow[- ]?motion", p, re.I), p
     assert "steadily tracks" in p and "at natural real-time speed" in p and "real-time 1x speed" in p.lower()
+
+
+def test_duran_aracta_hiz_ipucu_yok():
+    for fikir in ("eski bir araba sokakta park etmiş duruyor", "kırmızı araba garajda park halinde duruyor"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            p = r["prompt"].lower()
+            assert "real-time 1x" not in p and "brisk" not in p, (fikir, p)
+
+
+def test_manzarada_sakin_hiz_ipucu():
+    for r in (g.gelistir("gün batımında sisli dağ manzarası"), g.v40_derle("gün batımında sisli dağ manzarası")):
+        p = r["prompt"]
+        assert r["tur"] == "manzara" and "Real-time 1x speed." in p and "brisk" not in p.lower(), p
+
+
+def test_lipsync_v40_hiz_ipucu_almaz():
+    p = g.v40_derle("kameraya konuşan kadın")["prompt"].lower()
+    assert "real-time 1x" not in p
