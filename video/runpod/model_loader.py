@@ -462,6 +462,7 @@ def load_model():
     # istek kabul eder; yerleşim sürerken gelen istek metin kodlayıcı taşınırken pipe'ı çağırırdı.
     import hizlandir
     hizlandir.yerlestir(pipe, "gpu")
+    hizlandir.nag_kur(pipe)
     hizlandir.sage_ac(pipe)
     hizlandir.derle(pipe)
 

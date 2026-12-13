@@ -243,6 +243,7 @@ def adaptor_ekle(pipe, adlar, agirliklar):
 
 def apply_speedups(pipe, args):
     """İsteğe bağlı hızlandırmalar. A40 (Ampere) için uygun olanlar; fp8 çekirdekleri kullanılmaz."""
+    hizlandir.nag_kur(pipe)
     if args.sage:
         hizlandir.sage_ac(pipe)
     if args.derle:
