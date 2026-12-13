@@ -709,6 +709,32 @@ def test_olcekle_sessizligi_yukseltmez(sm):
     assert float(np.abs(sm.olcekle(np.zeros(4800, np.float32), 0.1)).max()) == 0.0
 
 
+def test_olcekle_tavana_takilinca_uyarir(sm, capsys):
+    """Y2 (#282): kazanç tavanı sessizce bağlamasın."""
+    sm.olcekle(np.full(48000, 1e-3, np.float32), 0.1)
+    out = capsys.readouterr().out
+    assert "kazanç tavana takıldı" in out and "SFX_UYARI=" in out
+    sm.olcekle(np.full(48000, 0.05, np.float32), 0.1)       # tavan altı: uyarı yok
+    assert "kazanç tavana takıldı" not in capsys.readouterr().out
+
+
+def test_sahne_esitleme_ortanca_rmse_gore(sm, tmp_path, monkeypatch):
+    """Y2 (#282): sahneler sabit 1.0'a değil ortanca RMS'e eşitlenir; düşük genlikli sahne tavana takılmaz."""
+    rng = np.random.default_rng(5)
+    genlik = [0.004, 0.006]
+    sirayla = iter(rng.normal(0, g, 48000 * 2).astype(np.float32) for g in genlik)
+    monkeypatch.setattr(sm, "sahne_parcasi", lambda *a, **k: "x.mp4")
+    monkeypatch.setattr(sm, "denetimli_v2a", lambda *a, **k: next(sirayla))
+    monkeypatch.setattr(sm, "mmaudio_tarifi", lambda o: "t")
+    yakalanan = {}
+    monkeypatch.setattr(sm, "sahne_birlestir", lambda parcalar, sinir, n: yakalanan.setdefault("p", parcalar))
+    sahne = [{"sfx": "a", "pencere": [0, 2]}, {"sfx": "b", "pencere": [2, 4]}]
+    sm.sahne_v2a(object(), "k.mp4", sahne, sahne, 4.0, False, str(tmp_path))
+    r = [sm.rms(p) for p in yakalanan["p"]]
+    assert r[0] == pytest.approx(r[1], rel=0.02)            # eşitlendi
+    assert r[0] == pytest.approx(0.005, rel=0.1)            # hedef ortanca, 1.0 değil
+
+
 def test_sessiz_sahne_yukseltilmez_yedege_duser(sm, tmp_path, capsys):
     """HATA: sahne_v2a her sahneyi kendi RMS'ine bölüyordu; sessiz çıkan sahnenin DC/infrases tabanı
     tam seviyeye yükseliyordu (Faz F sahne 2: enerjinin %99,4'ü 150 Hz altında, duyulmaz uğultu)."""
