@@ -32,6 +32,7 @@ Turbo mod 4 adımda (ONBELLEK_MIN_ADIM altında) önbellek açılmaz. Çok adım
 """
 import contextlib
 import os
+import sys
 
 import torch
 
@@ -290,7 +291,7 @@ def sage_ac(pipe):
         surum = version("sageattention")
         if int(surum.split(".")[0]) < 2:
             print(f"[!] SageAttention {surum} kurulu; Ampere'de asıl kazanç 2.x'in CUDA çekirdeğinde. "
-                  "Kurmak için: bash /workspace/video/hiz_kurulum.sh")
+                  f"Kurmak için: HIZ_PY={sys.executable} bash /workspace/video/hiz_kurulum.sh")
         ad, neden = sage_cekirdegi()
         arka, pv = SAGE_CEKIRDEKLERI[ad]
         try:
@@ -307,7 +308,9 @@ def sage_ac(pipe):
         print(f"[+] SageAttention {surum} açık, çekirdek={ad} ({neden})")
         return True
     except Exception as e:
-        print(f"[!] SageAttention kullanılamadı ({e}); varsayılan dikkat ile devam ediliyor.")
+        ipucu = (f" Bu ortama kurmak için: HIZ_PY={sys.executable} bash /workspace/video/hiz_kurulum.sh"
+                 if isinstance(e, ImportError) else "")
+        print(f"[!] SageAttention kullanılamadı ({e}); varsayılan dikkat ile devam ediliyor.{ipucu}")
         return False
 
 

@@ -104,3 +104,12 @@ def test_uzun_prompt_80_karaktere_kirpilir(sm):
     r = sm.GenerateRequest(prompt="a " * 100, duration=5)
     sm._validate_generate_request(r)
     assert len(r.sfx_events[0]["sfx"]) <= 80
+
+
+def test_ortam_tarifine_konusma_metni_girmez(sm):
+    """FAZ D Madde 1: TTS metni ses modeline girerse anlamsız konuşma üretir."""
+    assert sm._ortam_tarifi('parkta yürüyen kadın "merhaba dostlar" diyor') == "parkta yürüyen kadın diyor"
+    assert sm._ortam_tarifi("sahilde koşan adam merhaba dostlar nasılsınız", "Merhaba dostlar nasılsınız") \
+        == "sahilde koşan adam"
+    r = _req(sm, speech="Bugün hava çok güzel")
+    assert "güzel" not in r.sfx_events[-1]["sfx"]
