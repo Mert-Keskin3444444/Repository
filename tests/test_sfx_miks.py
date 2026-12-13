@@ -397,3 +397,66 @@ def test_mmaudio_birlestirme_sabit_seviye(v2a):
     p = v2a.parcalara_bol(15.0)
     y = v2a.birlestir([(b, np.full(int(u * 48000), 0.2, np.float32)) for b, u in p], 15.0)
     assert len(y) == 15 * 48000 and np.allclose(y, 0.2, atol=1e-4)    # geçişte çukur/tümsek yok
+
+
+# ---------------------------------------------------------------- FAZ D Madde 1 + 4
+def test_mmaudio_negatifi_konusma_halusinasyonunu_engeller(sm):
+    neg = sm.mmaudio_negatifi([{"sfx": "forest_ambience", "mod": "ortam"}])
+    for w in ("speech", "talking", "voice", "human voice", "narration", "singing", "vocals", "dialogue",
+              "whispering", "gibberish", "chatter", "radio", "crowd talking"):
+        assert w in neg, w
+
+
+def test_tts_metni_ses_tarifine_girmez(sm):
+    o = [{"sfx": 'parkta yürüyen kadın "merhaba bugün hava çok güzel" diyor', "mod": "ortam"}]
+    t = sm.mmaudio_tarifi(o)
+    assert "merhaba" not in t and "güzel" not in t and "parkta yürüyen kadın" in t
+    assert "merhaba" not in sm.tarif(o[0]["sfx"], "ortam", False)
+    assert sm.saf_ortam_metni('"yalnız konuşma"') == ""
+    assert sm.tarif('"yalnız konuşma"', "ortam", False).startswith("ambient background")
+
+
+def test_konusma_bitince_ortam_en_cok_12db_altinda(sm):
+    assert sm.TABAN_DB[False] <= -12.0 and sm.TABAN_DB[True] <= -12.0
+    ses = _konusma()                                   # 0.3 genlik sinüs, 1-3 sn
+    hedef = sm.arka_plan_hedefi(ses, True, False)
+    konusma_rms = 0.3 / np.sqrt(2)
+    assert 20 * np.log10(hedef / konusma_rms) == pytest.approx(-12.0, abs=0.3)
+
+
+def _video(yol, w, h, sure=1.0, fps=60):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=s={w}x{h}:r={fps}:d={sure}",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(yol)], check=True)
+
+
+def _boyut(yol):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height,r_frame_rate,codec_name", "-of", "csv=p=0", str(yol)],
+                       capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def test_mmaudio_4k_yerine_720p_vekil_alir_final_goruntu_kopyalanir(sm, tmp_path):
+    """Madde 4: MMAudio'ya 720p/25 vekil gider; ses asıl (4K60) videoya -c:v copy ile eklenir."""
+    v, out = tmp_path / "v4k.mp4", tmp_path / "o.mp4"
+    _video(v, 3840, 2160)
+    gelen = []
+
+    def sahte_v2a(video, olaylar, sure, **k):
+        gelen.append(_boyut(video))
+        return np.random.default_rng(3).normal(0, 0.05, int(round(sure * 48000))).astype(np.float32)
+
+    sm.karistir(str(v), [{"sfx": "wind", "mod": "ortam"}], str(out), mmaudio=sahte_v2a)
+    assert gelen and gelen[0].startswith("h264,1280,720,25/1"), gelen
+    assert _boyut(out) == _boyut(v)                     # 4K60 görüntü aynen (yeniden kodlanmadı)
+    v_paket = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "packet=size", "-of", "csv=p=0", str(v)], capture_output=True, text=True).stdout
+    o_paket = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "packet=size", "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout
+    assert v_paket == o_paket                           # bit bit aynı video paketleri
+
+
+def test_720p_ve_alti_kaynak_aynen_verilir(sm, tmp_path):
+    v = tmp_path / "v.mp4"
+    _video(v, 1280, 720)
+    assert sm.mmaudio_kaynagi(str(v), str(tmp_path)) == str(v)
