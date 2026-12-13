@@ -10,6 +10,7 @@ ACTIVE_MODEL = None
 _GPU_LOCK: asyncio.Lock = None
 _IS_SIRASI: asyncio.Lock = None  # /jobs/generate işleri FIFO, baştan sona
 _PIPE_RELOAD_FAILED     = False  # Son lipsync reload basarisiz; /health status: reload_failed
+_WAN_TEMBEL_BIRAKILDI   = False  # Wan iş sonunda GPU'ya geri yüklenmedi (WAN_TEMBEL_YUKLEME); sonraki üretim yükler
 _MODEL_LOADING          = False  # load_model() su an calisiyor (baslangic veya reload)
 _LOAD_ERROR: str        = ""     # Son yukleme hatasi; /health status: load_failed
 _RELOAD_TASK            = None   # Arka plan reload gorevi (tek kopya)

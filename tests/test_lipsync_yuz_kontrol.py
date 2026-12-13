@@ -110,14 +110,63 @@ def test_yuz_yoksa_wan_silinmez_ses_gomulur(sm, monkeypatch, tmp_path):
     olaylar, yol, uyari = _pipeline(sm, monkeypatch, tmp_path, yuz=False)
     assert olaylar == ["kontrol", "gom"]
     assert yol.endswith("_sesli.mp4") and Path(yol).exists()
-    assert "yüz tespit edilemedi" in uyari
+    assert "yüz yok" in uyari
 
 
 @pytest.mark.parametrize("yuz", [True, None])
 def test_yuz_varsa_veya_bilinmiyorsa_lipsync_eskisi_gibi(sm, monkeypatch, tmp_path, yuz):
+    monkeypatch.setenv("WAN_TEMBEL_YUKLEME", "0")  # eski davranış: lipsync sonrası hemen diskten yükle
     olaylar, yol, uyari = _pipeline(sm, monkeypatch, tmp_path, yuz=yuz)
     assert olaylar == ["kontrol", "sil", "lipsync", "yukle", "gom"]
     assert uyari is None
+
+
+def test_tembel_yuklemede_lipsync_sonrasi_wan_is_icinde_yuklenmez(sm, monkeypatch, tmp_path):
+    """Faz C: lipsync sonrası ~117 s diskten yükleme işin içinde yapılıyordu; artık iş sonrasına kalır."""
+    monkeypatch.delenv("WAN_TEMBEL_YUKLEME", raising=False)
+    monkeypatch.setattr(sm.state, "_WAN_TEMBEL_BIRAKILDI", False, raising=False)
+    olaylar, yol, uyari = _pipeline(sm, monkeypatch, tmp_path, yuz=True)
+    assert olaylar == ["kontrol", "sil", "lipsync", "gom"]
+    assert sm.state._WAN_TEMBEL_BIRAKILDI is True
+
+
+class _Kare:
+    def asnumpy(self):
+        return self
+
+
+def _yuz_kontrol_calistir(monkeypatch, tmp_path, capsys, yuzlu):
+    """yuz_kontrol.main(): decord ve LatentSync algılayıcısı sahte; yuzlu: yüz bulunan örnek kare sayısı."""
+    m = _yuz_kontrol_modulu()
+    monkeypatch.setattr(m, "LS_DIR", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    decord = types.ModuleType("decord")
+    decord.VideoReader = lambda yol: [_Kare() for _ in range(80)]
+    fd = types.ModuleType("latentsync.utils.face_detector")
+    sayac = {"n": 0}
+
+    class FaceDetector:
+        def __init__(self, device):
+            pass
+
+        def __call__(self, kare):
+            sayac["n"] += 1
+            return ("kutu" if sayac["n"] <= yuzlu else None, None)
+    fd.FaceDetector = FaceDetector
+    for ad, mod in (("decord", decord), ("latentsync", types.ModuleType("latentsync")),
+                    ("latentsync.utils", types.ModuleType("latentsync.utils")),
+                    ("latentsync.utils.face_detector", fd)):
+        monkeypatch.setitem(sys.modules, ad, mod)
+    monkeypatch.setattr(sys, "argv", ["yuz_kontrol.py", str(tmp_path / "v.mp4")])
+    kod = m.main()
+    return kod, capsys.readouterr().out.strip().splitlines()[-1]
+
+
+@pytest.mark.parametrize("yuzlu,kod,satir", [(8, 0, "YUZ=var 8/8"), (4, 2, "YUZ=eksik 4/8"), (0, 2, "YUZ=yok 0/8")])
+def test_lipsync_icin_her_ornek_karede_yuz_gerekir(monkeypatch, tmp_path, capsys, yuzlu, kod, satir):
+    """LatentSync yüzsüz ilk karede düşer. Faz C: 'YUZ=var 4/8' ile lipsync denendi, düştü,
+    Wan boşuna silinip ~117 s'de geri yüklendi. Artık tek yüzsüz örnek kare lipsync'i atlatır."""
+    assert _yuz_kontrol_calistir(monkeypatch, tmp_path, capsys, yuzlu) == (kod, satir)
 
 
 def test_sunucu_baslat_yardimci_betikleri_indirir():

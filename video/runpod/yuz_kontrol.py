@@ -6,9 +6,12 @@ Sunucu bunu ancak Wan'ı VRAM'den silip (~3 s) LatentSync'i çalıştırdıktan 
 geri yükledikten (~100 s) sonra öğreniyordu. Bu betik LatentSync'in KENDİ yüz algılayıcısını
 (aynı insightface modeli, aynı boyut/oran/güven süzgeçleri) birkaç örnek karede çalıştırır.
 
-Çıkış kodu: 0 = en az bir örnek karede yüz var (lipsync denenir)
-            2 = hiçbir örnek karede yüz yok (LatentSync kesin düşerdi: lipsync atlanır)
+Çıkış kodu: 0 = her örnek karede yüz var (lipsync denenir)
+            2 = en az bir örnek karede yüz yok (LatentSync o karede kesin düşerdi: lipsync atlanır)
             1 = kontrol yapılamadı (lipsync eskisi gibi denenir)
+LatentSync yüzü olmayan İLK karede düştüğü için tek bir yüzsüz örnek kare yeterli kanıttır. Eskiden
+"en az bir karede yüz var" yetiyordu: Faz C (13 Ara) iki sahneli videoda (yürüyen adam + gün batımı)
+YUZ=var 4/8 ile lipsync denendi, LatentSync düştü, Wan boşuna silinip ~117 s'de geri yüklendi.
 Kullanım: /workspace/envs/latentsync/bin/python yuz_kontrol.py video.mp4 [--ornek 8]
 """
 import argparse
@@ -50,8 +53,9 @@ def main() -> int:
     except Exception as e:  # kontrol yapılamazsa lipsync'i engelleme
         print(f"YUZ=hata {type(e).__name__}: {e}")
         return 1
-    print(f"YUZ={'var' if bulunan else 'yok'} {bulunan}/{len(idx)}")
-    return 0 if bulunan else 2
+    tam = bulunan == len(idx)
+    print(f"YUZ={'var' if tam else ('eksik' if bulunan else 'yok')} {bulunan}/{len(idx)}")
+    return 0 if tam else 2
 
 
 if __name__ == "__main__":
