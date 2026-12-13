@@ -270,7 +270,7 @@ async def _run_tts_lipsync_pipeline(
                 r = await workers._in_thread(workers._lipsync_worker, path, audio_path, out_sesli, lipsync_script)
             finally:
                 if pipe_was_loaded:
-                    await workers._in_thread(workers._wan_lipsync_reload_worker)
+                    await workers._in_thread(workers._wan_lipsync_is_sonu_worker)
 
     if r is not None and r.returncode == 0:
         out_sesli_aac = out_sesli.replace("_sesli.mp4", "_sesli_aac.mp4")
@@ -604,7 +604,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                     path, _upscaler_name = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                 finally:
                     if pipe_was_loaded:
-                        await workers._in_thread(workers._wan_gpu_reload_worker)
+                        await workers._in_thread(workers._wan_is_sonu_worker)
             job["_t_upscale"]    = round(time.time() - _t0_upscale, 1)
             job["_upscaler_name"] = _upscaler_name
         else:
@@ -1068,7 +1068,7 @@ async def _sfx_uygula(path, olaylar):
             r = await workers._in_thread(workers._sfx_worker, path, olaylar, out)
         finally:
             if pipe_yukluydu:
-                await workers._in_thread(workers._wan_gpu_reload_worker)
+                await workers._in_thread(workers._wan_is_sonu_worker)
     if r is not None and r.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 0:
         try:
             os.remove(path)
@@ -1136,7 +1136,7 @@ async def jobs_generate(req: GenerateRequest):
     """
     _validate_generate_request(req)
 
-    if state.PIPE is None:
+    if state.PIPE is None and not state._WAN_TEMBEL_BIRAKILDI:
         _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
@@ -1242,7 +1242,7 @@ async def generate(req: GenerateRequest):
     _validate_generate_request(req)
     prompt_stripped = req.prompt.strip()
 
-    if state.PIPE is None:
+    if state.PIPE is None and not state._WAN_TEMBEL_BIRAKILDI:
         _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
@@ -1350,7 +1350,7 @@ async def generate(req: GenerateRequest):
                         path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                     finally:
                         if pipe_was_loaded:
-                            await workers._in_thread(workers._wan_gpu_reload_worker)
+                            await workers._in_thread(workers._wan_is_sonu_worker)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
@@ -1474,7 +1474,7 @@ async def generate_shorts(req: ShortsRequest):
     if state.PIPE_IS_I2V:
         raise HTTPException(400, "Shorts I2V modunda desteklenmez (referans görsel gerekir); /jobs/generate kullanın")
 
-    if state.PIPE is None:
+    if state.PIPE is None and not state._WAN_TEMBEL_BIRAKILDI:
         _pipe_unavailable_503()
 
     if state._pending_gpu_requests >= config._QUEUE_MAX:
@@ -1596,7 +1596,7 @@ async def upscale(video: UploadFile = File(...)):
                     upscaler = await workers._in_thread(workers._upscale_worker, input_path, output_path, seedvr2_ready)
                 finally:
                     if pipe_was_loaded:
-                        await workers._in_thread(workers._wan_gpu_reload_worker)
+                        await workers._in_thread(workers._wan_is_sonu_worker)
         except RuntimeError as e:
             raise HTTPException(500, str(e))
 
@@ -1846,7 +1846,7 @@ async def lipsync(
                 result = await workers._in_thread(workers._lipsync_worker, video_path, audio_path, out_path, lipsync_script)
             finally:
                 if pipe_was_loaded:
-                    await workers._in_thread(workers._wan_lipsync_reload_worker)
+                    await workers._in_thread(workers._wan_lipsync_is_sonu_worker)
 
         if result.returncode != 0:
             err = result.stderr[-500:] or result.stdout[-500:]
@@ -1914,20 +1914,31 @@ def _disk_durumu(yol: Optional[str] = None) -> Optional[dict]:
             "dolu_yuzde": yuzde, "esik_yuzde": esik, "uyari": yuzde >= esik}
 
 
+def _wan_yeri() -> str:
+    """/health için Wan'ın yeri: gpu | cpu | bosaltildi (tembel yükleme) | yok."""
+    if state.PIPE is None:
+        return "bosaltildi" if state._WAN_TEMBEL_BIRAKILDI else "yok"
+    try:
+        return "gpu" if workers._wan_gpuda_mi(state.PIPE) else "cpu"
+    except Exception:
+        return "bilinmiyor"
+
+
 @app.get("/health")
 async def health():
     if state._PIPE_RELOAD_FAILED:
         status = "reload_failed"
     elif state.PIPE is None and state._LOAD_ERROR and not state._MODEL_LOADING:
         status = "load_failed"
-    elif state.PIPE is not None:
-        status = "ready"
+    elif state.PIPE is not None or state._WAN_TEMBEL_BIRAKILDI:
+        status = "ready"  # tembel bırakılmış Wan sonraki üretimde yüklenir
     else:
         status = "loading"
     return {
         "status":    status,
         "model":     state.ACTIVE_MODEL,
         "lora":      state.USING_LORA,
+        "wan":       _wan_yeri(),
         "rife_mode": "in-process" if state.RIFE_NET is not None else "subprocess",
         "gpu":       torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none",
         "busy":        state._GPU_LOCK.locked() if state._GPU_LOCK else False,
