@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 20:24 UTC
+**Son Güncelleme:** 13 Aralık 2026, 21:11 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -416,3 +416,18 @@ Merge edilenler: #277, #278, #279, #281, #280.
 **18:41 UTC:** Repo private yapıldı (Mert, 15:23). #287 main'e merge edildi (main 0557cbfd) — sunucu_baslat.sh artık GitHub raw URL yerine yerel klon kullanıyor (repo private olduğundan raw.githubusercontent.com 404 veriyordu), KK'nin git pull --ff-only eklemesiyle birlikte. Açık PR yok. Pod kapalı ($0).
 
 **20:24 UTC:** #288 main'e merge edildi (main 4f1c0a1e). H4'ün S3/S4/S6 ses seviyesi düzeltmeleri (hedef seviyeye çıkarma, DC/rumble filtre, kuyrukta sıfır bırakmama) + Y2'nin sync /generate X-Warning bulgusu kapandı. Açık PR yok. Pod kapalı ($0).
+
+## Faz G Final Doğrulama Testi (13 Ara 21:11 UTC)
+
+Tüm Faz G PR'ları (#277-#288) main'de. Pod'da tek koşu ile final doğrulama yapıldı.
+
+- **Video:** `/workspace/outputs/wan_20261213_203616_0e6c5aa7_4k60_sesli_sfx.mp4` (152,5 MB), 3840×2160, 60/1fps,
+  602 kare / 10,034 s. Kök sebep not: 81 kare/16fps'in RIFE yuvarlaması — Faz G'den önce de var olan
+  deterministik ~%0,33 fazla üretim, bu bir kusur değil.
+- **Ses:** 192353 bps — hedef 192k ile tam uyumlu.
+- ⚠️ **Bulgu (incelemede):** `qc.warning audio_level_off_target` -17,4 LUFS (hedef -16,0±1,0) — tolerans DIŞINDA
+  ama QC PASS döndürmüş. H4 ve KK inceliyor; #288'in seviye düzeltmesinin bu ölçümde neden hedefi
+  tutturmadığı netleşmedi, "hesap, ölçüm değil" değil — gerçek job QC çıktısı.
+- **NAG A/B ölçümü:** ayrıca eklenecek, H4'ten sonuç bekleniyor.
+
+Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayacak kuralı geçerli).
