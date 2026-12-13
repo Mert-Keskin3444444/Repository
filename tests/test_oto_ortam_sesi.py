@@ -204,23 +204,42 @@ def test_sahne_ortam_olaylari_ses_etiketi_tasir(sm):
 
 def test_etiket_turetilemezse_sessiz_kalinmaz(sm, monkeypatch, capsys):
     """KK engelleyicisi (#278): ayrıştırıcı patlarsa etiket boş döner, CLAP gerekli listesi boşalır ve
-    kapı her şeyi onaylar. Sessizce yutulmaz: log + SFX_UYARI= + işin uyarısı."""
+    kapı her şeyi onaylar. Sessizce yutulmaz: log + SFX_UYARI= + istek üzerinde uyarı."""
     import mert_engine.prompt.parser as P
     def patla(metin):
         raise RuntimeError("ayrıştırıcı çöktü")
     monkeypatch.setattr(P, "ses_etiketleri", patla)
-    sm.ETIKET_UYARISI["metin"] = None
-    assert sm._ses_etiketleri("parkta yürüyen adam") == []
+    req = sm.GenerateRequest(prompt="parkta yürüyen adam", duration=5)
+    assert sm._ses_etiketleri("parkta yürüyen adam", req) == []
     kayit = capsys.readouterr().out
     assert "SFX_UYARI=" in kayit and "ses etiketleri türetilemedi" in kayit
-    assert "RuntimeError" in sm.ETIKET_UYARISI["metin"]
-    assert "CLAP gerekli listesi boş kalacak" in sm.ETIKET_UYARISI["metin"]
+    assert "RuntimeError" in req._etiket_uyarisi
+    assert "CLAP gerekli listesi boş kalacak" in req._etiket_uyarisi
 
 
-def test_dogrulama_etiket_uyarisini_sifirlar(sm):
-    sm.ETIKET_UYARISI["metin"] = "eski iş"
-    _req(sm)
-    assert sm.ETIKET_UYARISI["metin"] is None     # önceki işin uyarısı sonraki işe taşınmaz
+def test_esanli_istekler_etiket_uyarisini_paylasmiyor(sm, monkeypatch):
+    """H4 engelleyicisi (#278): ETIKET_UYARISI modül global'iydi, eşzamanlı isteklerde B'nin
+    validate()'i A'nın henüz okunmamış uyarısını ezebiliyordu. Şimdi uyarı istek başına
+    (req._etiket_uyarisi PrivateAttr): iki ayrı req birbirinin uyarısını görmez."""
+    import mert_engine.prompt.parser as P
+
+    cagri_sayisi = [0]
+    def bazen_patla(metin):
+        cagri_sayisi[0] += 1
+        if cagri_sayisi[0] <= 1:
+            raise RuntimeError("ilk istek patladı")
+        return ["footsteps"]
+    monkeypatch.setattr(P, "ses_etiketleri", bazen_patla)
+
+    req_a = sm.GenerateRequest(prompt="parkta yürüyen adam", duration=5)
+    req_b = sm.GenerateRequest(prompt="sahilde koşan kadın", duration=5)
+
+    sm._ses_etiketleri("parkta yürüyen adam", req_a)
+    sm._ses_etiketleri("sahilde koşan kadın", req_b)
+
+    assert req_a._etiket_uyarisi is not None, "A'nın uyarısı kaybolmamalı"
+    assert "RuntimeError" in req_a._etiket_uyarisi
+    assert req_b._etiket_uyarisi is None, "B hatasız; A'nın uyarısını taşımamalı"
 
 
 def test_sahne_metni_promptta_birebir_yoksa_sahne_yataklari_kazanir(sm, monkeypatch):
