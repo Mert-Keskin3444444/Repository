@@ -325,3 +325,15 @@ def test_nag_i2v_yukleyicisine_takilmaz():
     src = (_VIDEO / "runpod" / "model_loader.py").read_text()
     i2v = src[src.index("def _load_i2v_model"):src.index("def load_model")]
     assert "nag_kur" not in i2v
+
+
+def test_nag_varsayilan_alpha_tutarli(monkeypatch):
+    ns = _nag_ns()
+    import inspect
+    assert inspect.signature(ns["NAGAttnProcessor"].__init__).parameters["alpha"].default == ns["NAG_ALPHA"]
+
+
+def test_nag_acik_negatif_bossa_uyarir():
+    src = (_VIDEO / "hizlandir.py").read_text()
+    govde = src[src.index("def metin_kodla"):src.index("# ---", src.index("def metin_kodla"))]
+    assert "NAG UYGULANMIYOR" in govde

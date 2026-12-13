@@ -230,6 +230,8 @@ def metin_kodla(pipe, prompt, negative, cfg_var, max_len=512):
         _nag_yukle(pipe, ne)
     elif getattr(pipe, "_nag_kurulu", False):
         _nag_temizle(pipe)
+        if not cfg_var:
+            print("[!] NAG açık ama negatif prompt boş: bu istekte NAG UYGULANMIYOR (CFG=1'de negatif başka yolla etki etmez)")
 
     return dict(hazir)
 
@@ -261,7 +263,7 @@ class NAGAttnProcessor:
     _attention_backend = None
     _parallel_config = None
 
-    def __init__(self, asil, alpha=3.0):
+    def __init__(self, asil, alpha=NAG_ALPHA):
         self._asil = asil
         self.alpha = alpha
         self._negatif_embeds = None
