@@ -1,4 +1,5 @@
 """sfx_miks: efektler doğru seviyede ve doğru anda (şimşek parlamasına hizalı) karışır."""
+import os
 import importlib.util
 import shutil
 import subprocess
@@ -460,3 +461,61 @@ def test_720p_ve_alti_kaynak_aynen_verilir(sm, tmp_path):
     v = tmp_path / "v.mp4"
     _video(v, 1280, 720)
     assert sm.mmaudio_kaynagi(str(v), str(tmp_path)) == str(v)
+
+
+# ---------------------------------------------------------------- Faz E PR-A: sahne bazlı SFX
+def _sahne(sfx, a, b, j):
+    return {"sfx": sfx, "mod": "ortam", "hafif": False, "pencere": [a, b], "kesim": False, "mekan": None,
+            "yasak": [], "sahne": j}
+
+
+def test_sahne_sinirlari_sureye_olceklenir(sm):
+    s = [_sahne("forest", 0, 5, 0), _sahne("ocean waves", 5, 10, 1)]
+    assert sm.sahne_sinirlari(s, 10.0) == [0.0, 5.0, 10.0]
+    assert sm.sahne_sinirlari(s, 12.0) == pytest.approx([0.0, 6.0, 12.0])      # TTS uzattı
+    assert sm.sahne_olaylari([s[0]]) == []                                      # tek sahne: sahne modu yok
+
+
+def test_sahne_birlestirme_sabit_guc_ve_sizma_yok(sm):
+    n, sinir = 10 * 48000, [0.0, 5.0, 10.0]
+    rng = np.random.default_rng(3)
+    p = []
+    for i in range(2):
+        a, b = sm.sahne_araligi(sinir, i, 10.0)
+        p.append(rng.normal(0, 1, int(round((b - a) * 48000))).astype(np.float32))
+    assert sm.sahne_araligi(sinir, 0, 10.0) == (0.0, pytest.approx(5.15))
+    y = sm.sahne_birlestir(p, sinir, n)
+    # 1. sahnenin sesi geçiş bittikten (5.15 sn) sonra hiç yok; 2. sahnenin sesi 4.85 sn'den önce yok
+    a1, _ = sm.sahne_araligi(sinir, 1, 10.0)
+    ia = int(round(a1 * 48000))
+    assert np.allclose(y[:ia], p[0][:ia]) and np.allclose(y[int(5.15 * 48000) + 1:], p[1][int(0.3 * 48000) + 1:])
+    g = lambda x: float(np.sqrt(np.mean(x ** 2)))
+    gecis = y[int(4.9 * 48000):int(5.1 * 48000)]
+    assert 0.85 < g(gecis) < 1.15                                              # eşit güç: çukur/tümsek yok
+
+
+def test_sahne_basina_ayri_mmaudio_cagrisi(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=4:r=16", str(v)],
+                   check=True)
+    cagri = []
+
+    def sahte_v2a(video, olaylar, sure):
+        cagri.append(([o["sfx"] for o in olaylar], round(sure, 2), os.path.basename(video)))
+        return np.random.default_rng(len(cagri)).normal(0, 0.05, int(round(sure * 48000))).astype(np.float32)
+
+    sm.karistir(str(v), [_sahne("footsteps on leaves", 0, 2, 0), _sahne("ocean waves", 2, 4, 1),
+                         {"sfx": "thunder", "mod": "an", "pencere": [2.5, 4.0]}], str(out), mmaudio=sahte_v2a)
+    assert cagri == [(["footsteps on leaves"], 2.15, "sahne_0.mp4"),
+                     (["ocean waves", "thunder"], 2.15, "sahne_1.mp4")]
+    assert out.exists() and os.path.getsize(out) > 0
+
+
+def test_sahne_modu_metin_motorunda_da_ayri(sm, tmp_path):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=4:r=16", str(v)],
+                   check=True)
+    u = SahteUretici()
+    sm.karistir(str(v), [_sahne("footsteps on leaves", 0, 2, 0), _sahne("ocean waves", 2, 4, 1)], str(out), u,
+                mmaudio=False)
+    assert out.exists() and os.path.getsize(out) > 0
