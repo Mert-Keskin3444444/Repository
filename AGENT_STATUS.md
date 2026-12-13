@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 18:41 UTC
+**Son Güncelleme:** 13 Aralık 2026, 20:24 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #288 | fix(ses): H4 ses seviyesi bulguları — hedef seviye, DC/rumble temizleme, kuyruk sıfırı yok (S3/S4/S6) | 20:24 |
 | #287 | fix(sunucu): repo private olduğu için raw.githubusercontent.com yerine yerel klon + git pull --ff-only | 18:41 |
 | #286 | fix(qc): ses içeriği denetlenmediyse 'geçti' sayma (vision/ses_bekleniyor düzeltmesi) | 14:42 |
 | #285 | feat(nag): CFG-free negatif prompt desteği, NAG_ACIK=False varsayılan | 14:33 |
@@ -413,3 +414,5 @@ Merge edilenler: #277, #278, #279, #281, #280.
 **14:42 UTC:** #286 de main'e merge edildi (main 0daf93a4). Mert'in listesindeki tüm PR'lar (#277-#286) kapandı. Faz G'de açık PR kalmadı; H2'nin Kademe 1 zamanlama PR'ı (PR-G4) henüz açılmadı. Pod kapalı ($0), Mert "başla" demeden açılmayacak.
 
 **18:41 UTC:** Repo private yapıldı (Mert, 15:23). #287 main'e merge edildi (main 0557cbfd) — sunucu_baslat.sh artık GitHub raw URL yerine yerel klon kullanıyor (repo private olduğundan raw.githubusercontent.com 404 veriyordu), KK'nin git pull --ff-only eklemesiyle birlikte. Açık PR yok. Pod kapalı ($0).
+
+**20:24 UTC:** #288 main'e merge edildi (main 4f1c0a1e). H4'ün S3/S4/S6 ses seviyesi düzeltmeleri (hedef seviyeye çıkarma, DC/rumble filtre, kuyrukta sıfır bırakmama) + Y2'nin sync /generate X-Warning bulgusu kapandı. Açık PR yok. Pod kapalı ($0).
