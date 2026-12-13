@@ -80,5 +80,34 @@ def test_hd60_argumanlari_ayristirir():
 
 
 def test_arayuzde_4k_secenegi():
+    """4K kartı seçilebilir duruyor; VARSAYILAN 1080p (Mert, 13 Ara). 480p kartı kaldırıldı."""
     s = (RUNPOD / "ui.py").read_text(encoding="utf-8")
     assert '<input type="radio" name="res" value="4k">' in s
+    assert '<input type="radio" name="res" value="1080p" checked>' in s
+    assert '<label class="res-card active" data-val="1080p">' in s
+    assert 'name="res" value="480p"' not in s and 'data-val="480p"' not in s
+    assert "?.value||'1080p';" in s       # JS yedeği de 1080p
+    for v in ("720p", "1080p", "4k"):     # üç kart da duruyor
+        assert f'name="res" value="{v}"' in s
+
+
+def test_1080p_buyutme_yonu_kucultme():
+    """1080p üretim 1280x720: ESRGAN x2 -> 2560x1440, oradan 1920x1080'e KÜÇÜLTÜLÜR.
+
+    Eski 832x480 üretimde x2 -> 1664x960 çıkıyor ve 1920x1080'e 1,15x gerdiriliyordu
+    (bicubic büyütme, yumuşak çıktı). Bu test yönün bir daha tersine dönmesini engeller.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_cfg_yon", RUNPOD / "config.py")
+    cfg = importlib.util.module_from_spec(spec); spec.loader.exec_module(cfg)
+    w, h = cfg.uretim_boyutu("1080p")
+    assert (w, h) == (1280, 720)
+    assert w * 2 >= 1920 and h * 2 >= 1080, "ESRGAN x2 sonrası hedeften küçük kalmamalı"
+
+
+def test_arayuzde_uc_cozunurluk_karti():
+    """480p kaldırıldıktan sonra geriye tam üç kart kalır: 720p, 1080p, 4K."""
+    s = (RUNPOD / "ui.py").read_text(encoding="utf-8")
+    assert s.count('<input type="radio" name="res"') == 3
+    assert s.count('name="res" value="1080p" checked') == 1
+    assert s.count('class="res-card active"') == 1   # tek varsayılan kart

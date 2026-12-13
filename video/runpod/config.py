@@ -144,10 +144,15 @@ MAX_UPLOAD_BYTES   = 500 * 1024 * 1024
 _VALID_RESOLUTIONS = {"480p", "720p", "1080p", "4k"}
 
 # Üretim boyutu (genişlik, yükseklik), Wan 16'nın katı ister. 1080p/4k düşük çözünürlükte üretilip
-# hd60 ile büyütülür; hd60 yönü kaynaktan alır (dikeyde 480x848 -> 1080x1920, 720x1280 -> 2160x3840).
+# hd60 ile büyütülür; hd60 yönü kaynaktan alır (dikeyde 720x1280 -> 1080x1920 / 2160x3840).
 # A/B v3: "dikey" istenen videolar 832x480 yatay üretiliyordu (ab07, ab17), çünkü boyut hep yataydı.
+# 1080p 832x480'den 1280x720'ye çıkarıldı (Mert, 13 Ara): eskiden ESRGAN x2 -> 1664x960 çıkıyor,
+# oradan 1920x1080'e 1,15x BÜYÜTÜLÜYORDU (bicubic gerdirme, yumuşak çıktı). Artık x2 -> 2560x1440,
+# oradan 1920x1080'e 0,75x KÜÇÜLTME (antialias'lı) — büyütme yönü tersine döndü, kalite ödünü yok.
+# VRAM tavanı artmaz: 1280x720 üretim ve 2560x1440 ESRGAN ara boyutu 720p/4k yollarında zaten var.
+# "480p" anahtarı API'de kalır (Sinema modu server_main'de içeriden "480p" geçer), arayüzde yoktur.
 _URETIM_BOYUTU = {"480p": (832, 480), "720p": (1280, 720),
-                  "1080p": (832, 480), "4k": (1280, 720)}
+                  "1080p": (1280, 720), "4k": (1280, 720)}
 _DIKEY_RE = re.compile(
     r"(?<!\w)(?:dikey\s+(?:video|format\w*|çekim\w*|kadraj\w*)|\(\s*dikey\b|9\s*:\s*16|"
     r"vertical\s+(?:video|format)|portrait\s+(?:video|format)|shorts|reels|tiktok)(?!\w)",
@@ -162,8 +167,8 @@ def dikey_mi(metin: str) -> bool:
 
 def uretim_boyutu(resolution: str, dikey: bool = False) -> tuple:
     """Çözünürlük + yön -> Wan üretim boyutu (genişlik, yükseklik). Dikeyde kenarlar yer değiştirir."""
-    w, h = _URETIM_BOYUTU.get(resolution, _URETIM_BOYUTU["480p"])
-    if dikey and resolution in ("480p", "1080p"):
+    w, h = _URETIM_BOYUTU.get(resolution, _URETIM_BOYUTU["4k"])
+    if dikey and (w, h) == (832, 480):
         return 480, 848  # 832x480'in dikeyi 480x832 değil: Shorts'ta test edilmiş 480x848 (BUG-13)
     return (h, w) if dikey else (w, h)
 _QUEUE_MAX         = 8

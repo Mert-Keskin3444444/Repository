@@ -806,7 +806,7 @@ async def index():
 
 
 @app.get("/estimate")
-async def estimate(duration: float = 5.0, resolution: str = "480p"):
+async def estimate(duration: float = 5.0, resolution: str = "1080p"):
     secs_per_clip = config.MAX_FRAMES / config.SRC_FPS
     n_clips = math.ceil(max(duration, 0.1) / secs_per_clip)
     is_1b3  = state.ACTIVE_MODEL and "1.3B" in state.ACTIVE_MODEL
@@ -833,7 +833,7 @@ class GenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt:     str
     negative:   Optional[str]  = None
-    resolution: str            = "480p"
+    resolution: str            = "1080p"   # arayüzde 480p yok; varsayılan 1080p (Mert, 13 Ara)
     frames:     int            = 17
     # Varsayılan 5 sn (eskiden 0: alan unutulunca tek 17 karelik klip, ~1 sn video). 0 = frames modu.
     duration:   float          = 5.0

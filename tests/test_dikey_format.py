@@ -23,7 +23,7 @@ cfg = _yukle("_cfg_dikey", RUNPOD / "config.py")
 @pytest.mark.parametrize("cozunurluk,yatay,dikey", [
     ("480p", (832, 480), (480, 848)),
     ("720p", (1280, 720), (720, 1280)),
-    ("1080p", (832, 480), (480, 848)),   # hd60 -> 1080x1920
+    ("1080p", (1280, 720), (720, 1280)),  # hd60 -> 1080x1920 (0,75x kücültme)
     ("4k", (1280, 720), (720, 1280)),    # hd60 -> 2160x3840
 ])
 def test_uretim_boyutu(cozunurluk, yatay, dikey):
