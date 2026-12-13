@@ -202,3 +202,11 @@ def test_kose_negatifi_normal_sahnede_kalir(prompt):
     neg = config.varsayilan_negatif(prompt)
     for t in KOSE_KARANLIK:
         assert t in neg, (prompt, t)
+
+
+def test_wan_negatifi_turboda_olu_uyarisi_var():
+    """Faz F: Turbo'da (CFG 1) negatif hiç uygulanmıyor. Yeni ölü negatif yazılmasın diye uyarı şart."""
+    for yol in (KOK / "video" / "runpod" / "config.py", KOK / "video" / "generate.py"):
+        s = yol.read_text(encoding="utf-8")
+        bas = s.index("WAN_NEGATIVE = (")
+        assert "Turbo" in s[max(0, bas - 1200):bas], yol

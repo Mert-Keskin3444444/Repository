@@ -919,10 +919,50 @@ _ATILABILIR = ("son", "sfx", "doku", "lens")
 KURAL_MAX_KELIME = 150  # Wan umT5 512 token; 150 kelime ≈ 200 token
 
 
+# Gardırop/eşya halüsinasyonu (Faz F, KK bulgusu 13 Ara): "Parkta yürüyen bir adam" isteğinde model
+# omuzdan çapraz askılı çanta uydurdu — istenmeyen eşya. Anatomi hatası DEĞİL, bu yüzden anatomi ipucu
+# güçlendirmek işe yaramaz. "no bag" gibi olumsuz ifade CFG 1'de tam tersini çağırır (ve olumlu_yap siler),
+# bu yüzden yalnız olumlu tarif: eller boş, gövde örtüsüz.
+GARDIROP_SADE = {
+    "pozitif": "outfit exactly as described, empty hands",   # kısa: bütçe sıfır toplamlı (Y2)
+    # Yalnız Sinema'da (CFG > 1) etkili; Turbo'da negatif hiç uygulanmaz (bkz. config.WAN_NEGATIVE notu).
+    "negatif": "shoulder bag, crossbody strap, backpack, handbag, sleeve without a hand",
+}
+# Kullanıcı gerçekten bir eşya istediyse sade gardırop ifadesi istenen öğeyi bastırır.
+_TASIMA_ISTEK = re.compile(
+    r"(?<!\w)(?:[çc]anta|bavul|valiz|[şs]emsiye|po[şs]et|sepet|tut(?:an|uyor)|ta[şs][ıi]yan|elinde|kucakl|"
+    r"bag|backpack|purse|handbag|suitcase|luggage|umbrella|basket|briefcase|satchel|tote|holding|carrying)",
+    re.I)
+
+# Pozlama kayması (Faz F P1, KK ölçümü): parlaklık tek çekim içinde monoton yükseliyor (sahne 1 ortalama
+# 83.9 -> 142.5, kırık beyaz %0.4 -> %7.0; sahne 2 106.0 -> 144.4), klip sınırında sıfırlanıyor — sahneye
+# özgü değil sistematik. WAN_NEGATIVE'in başındaki "Bright tones, overexposed" bunu engellemeliydi ama
+# Turbo'da negatif hiç uygulanmıyor, bu yüzden olumlu karşılık şart.
+POZLAMA_KARARLI = "steady exposure throughout"   # kısa tutuldu: bütçe sıfır toplamlı (Y2 review)
+# Işığın bilerek değiştiği sahnede (şimşek, havai fişek, yanıp sönen ışık) kararlılık ifadesi çelişir.
+_DEGISEN_ISIK = re.compile(
+    r"(?<!\w)(?:[şs]im[şs]ek|y[ıi]ld[ıi]r[ıi]m|havai\s?fi[şs]ek|yan[ıi]p\s?s[öo]n|strobo|lightning|firework|"
+    r"strobe|flicker|flash(?:ing)?|blinking|pulsing)", re.I)
+
+
+def _gardirop_negatif(anatomi, fikir=""):
+    """İnsanlı sahnede uydurma eşya negatifi; kullanıcı eşya istediyse boş.
+    Kadraj (yakin) yalnız POZİTİFİ kısıtlar — pozitif ifade kadrajı genişletebilir, negatif genişletmez."""
+    if not anatomi or _TASIMA_ISTEK.search(fikir or ""):
+        return ""
+    return GARDIROP_SADE["negatif"]
+
+
 def _ek_ipucu(anatomi, fikir="", karanlik=False):
-    """Anatomi + doğal hareket + köşe ipucu tek cümle (kelime/cümle bütçesi)."""
-    kose = None if (karanlik or _KARANLIK_STIL.search(fikir or "")) else KOSE_POZITIF
-    return ", ".join(x for x in (anatomi.get("pozitif"), kose) if x) or None
+    """Anatomi + doğal hareket + gardırop + köşe + pozlama ipuçları tek cümlede (kelime/cümle bütçesi)."""
+    parcalar = [anatomi.get("pozitif")]
+    if anatomi and not anatomi.get("yakin") and not _TASIMA_ISTEK.search(fikir or ""):
+        parcalar.append(GARDIROP_SADE["pozitif"])
+    if not (karanlik or _KARANLIK_STIL.search(fikir or "")):
+        parcalar.append(KOSE_POZITIF)
+    if not _DEGISEN_ISIK.search(fikir or ""):
+        parcalar.append(POZLAMA_KARARLI)
+    return ", ".join(x for x in parcalar if x) or None
 
 
 def _oncelikli_derle(parcalar, kur, max_k):
@@ -946,6 +986,7 @@ def _anatomi(insanli, cekim="", lipsync=False, fikir=""):
         a = ANATOMI_ORTA
     else:
         a = ANATOMI
+    yakin = a is not ANATOMI          # orta/yakın plan ve lipsync: bacak ve eşya ipucu kadrajı genişletir
     pozitif, negatif = [a["pozitif"]], [a["negatif"]]
     if not _ROBOTIK_ISTEK.search(fikir or ""):
         if not lipsync:  # lipsync baş-omuz: gövde hareketi istemek LatentSync yüz kadrajını oynatır
@@ -953,7 +994,7 @@ def _anatomi(insanli, cekim="", lipsync=False, fikir=""):
         negatif.append(DOGAL_HAREKET["negatif"])
         if a is not ANATOMI_YAKIN and _YURUYUS.search(fikir or "") and not _DURAGAN.search(fikir or ""):
             pozitif.append(YURUYUS_POZITIF)
-    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif)}
+    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif), "yakin": yakin}
 
 
 def _kiyafet(g, insanli, cekim="", lipsync=False):
@@ -1032,8 +1073,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             _ek_ipucu(anatomi, tr),
             kiyafet.get("pozitif"),
             ls["isik"],
-            ls["lens"],
-            ls["doku"],
+            ("lens", ls["lens"]),
+            ("doku", ls["doku"]),
         ]
         negatif = ls["negatif"]
     else:
@@ -1072,6 +1113,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
             "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar,
             "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), anatomi.get("negatif", ""),
+                                                 _gardirop_negatif(anatomi, tr),
                                                  kiyafet.get("negatif", ""),
                                                  arac_olcek.get("negatif", ""),
                                                  *yasaklari_cevir(yasak, cihaz)] if x),
