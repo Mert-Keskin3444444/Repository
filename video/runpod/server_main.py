@@ -704,12 +704,14 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
-                    path, _upscaler_name = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                    path, _upscaler_name, _esrgan_uyari = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_is_sonu_worker)
             job["_t_upscale"]    = round(time.time() - _t0_upscale, 1)
             job["_upscaler_name"] = _upscaler_name
+            if _esrgan_uyari:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), _esrgan_uyari]))
         else:
             job["_t_upscale"]    = None
             job["_upscaler_name"] = None
@@ -1621,7 +1623,7 @@ async def generate(req: GenerateRequest):
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
+                        path, _, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_is_sonu_worker)
