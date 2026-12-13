@@ -1,0 +1,278 @@
+"""Fon müziği: CC0 katalog kapısı, tür çözme, süreye uydurma, 3 katmanlı miks (ducking/fade/seviye), API. GPU'suz."""
+import importlib.util
+import json
+import pathlib
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+RUNPOD = pathlib.Path(__file__).resolve().parent.parent / "video" / "runpod"
+sys.path.insert(0, str(RUNPOD))
+import muzik_kutuphanesi as MK  # noqa: E402
+
+SR = 48000
+
+
+@pytest.fixture(scope="module")
+def sm():
+    spec = importlib.util.spec_from_file_location("sfx_miks", RUNPOD / "sfx_miks.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _flac(yol, sure=20.0, f=330):
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f={f}:d={sure}", "-ar", "48000",
+                    "-ac", "1", "-c:a", "flac", str(yol)], check=True)
+
+
+def _kayit(dosya, tur="sakin_ambiyans", lisans="CC0-1.0", kaynak_url="https://archive.org/details/x",
+           id_="archive:x:1", sure=20.0):
+    return {"dosya": dosya, "tur": tur, "lisans": lisans, "kaynak_url": kaynak_url, "id": id_, "sure": sure}
+
+
+def _kutuphane(tmp_path, kayitlar, dosyalar):
+    for d in dosyalar:
+        _flac(tmp_path / d)
+    (tmp_path / "katalog.json").write_text(json.dumps(kayitlar))
+    return str(tmp_path)
+
+
+# ---------------------------------------------------------------- tür çözme
+
+def test_deger_listesi_ve_gecerlilik():
+    assert MK.DEGERLER == ("yok", "oto", "komik_neseli", "sinematik_epik", "gerilim_gizem", "sakin_ambiyans")
+    assert MK.gecerli_deger(None) and MK.gecerli_deger("OTO") and MK.gecerli_deger("sinematik_epik")
+    assert not MK.gecerli_deger("rock")
+
+
+def test_tur_coz_yok_dogrudan_ve_oto():
+    assert MK.tur_coz(None) is None and MK.tur_coz("yok") is None and MK.tur_coz("") is None
+    assert MK.tur_coz("gerilim_gizem") == "gerilim_gizem"
+    assert MK.tur_coz("oto", "epik bir savaş sahnesi, kahraman ordusu") == "sinematik_epik"
+    assert MK.tur_coz("oto", "komik bir kedi, eğlenceli ve neşeli") == "komik_neseli"
+    assert MK.tur_coz("oto", "karanlık bir malikanede gizem ve gerilim") == "gerilim_gizem"
+    assert MK.tur_coz("oto", "sakin bir sahil, gün batımı") == "sakin_ambiyans"
+    with pytest.raises(ValueError):
+        MK.tur_coz("rock")
+
+
+def test_oto_ipucu_yoksa_duygudan_yoksa_varsayilan():
+    assert MK.tur_coz("oto", "bir masa", "korku") == "gerilim_gizem"
+    assert MK.tur_coz("oto", "bir masa", "nötr") == MK.VARSAYILAN_TUR
+    assert MK.tur_coz("oto", "komik ama epik", "korku") in ("komik_neseli", "sinematik_epik", "gerilim_gizem")
+
+
+# ------------------------------------------------------------- katalog kapısı
+
+def test_katalog_yalniz_cc0_belgeli_dosyali_uzun_kayit_alir(tmp_path):
+    kayitlar = [
+        _kayit("sakin_ambiyans/a.flac", id_="archive:a:1"),
+        _kayit("sakin_ambiyans/pdm.flac", lisans="PDM-1.0", id_="archive:p:1"),
+        _kayit("sakin_ambiyans/ccby.flac", lisans="CC-BY-4.0", id_="archive:c:1"),
+        _kayit("sakin_ambiyans/kaynaksiz.flac", kaynak_url="", id_="archive:k:1"),
+        _kayit("sakin_ambiyans/yok.flac", id_="archive:y:1"),
+        _kayit("sakin_ambiyans/kisa.flac", sure=5.0, id_="archive:s:1"),
+        _kayit("rock/r.flac", tur="rock", id_="archive:r:1"),
+    ]
+    dizin = _kutuphane(tmp_path, kayitlar, ["sakin_ambiyans/a.flac", "sakin_ambiyans/pdm.flac",
+                                           "sakin_ambiyans/ccby.flac", "sakin_ambiyans/kaynaksiz.flac",
+                                           "sakin_ambiyans/kisa.flac", "rock/r.flac"])
+    katalog, uyarilar = MK.katalog_yukle(dizin)
+    assert [k["dosya"] for k in katalog["sakin_ambiyans"]] == ["sakin_ambiyans/a.flac"]
+    assert uyarilar and "2 lisans" in uyarilar[0] and "1 kaynak" in uyarilar[0] and "1 dosya" in uyarilar[0]
+
+
+def test_katalog_yoksa_kodlu_hata(tmp_path):
+    with pytest.raises(MK.MuzikHatasi) as e:
+        MK.katalog_yukle(str(tmp_path))
+    assert e.value.kod == "MUZ_KATALOG_YOK"
+
+
+def test_sec_deterministik_ve_bos_tur_hata(tmp_path):
+    dizin = _kutuphane(tmp_path, [_kayit("sakin_ambiyans/a.flac", id_="a"), _kayit("sakin_ambiyans/b.flac", id_="b")],
+                       ["sakin_ambiyans/a.flac", "sakin_ambiyans/b.flac"])
+    katalog, _ = MK.katalog_yukle(dizin)
+    assert MK.sec(katalog, "sakin_ambiyans", 0)["dosya"] == MK.sec(katalog, "sakin_ambiyans", 0)["dosya"]
+    assert {MK.sec(katalog, "sakin_ambiyans", t)["dosya"] for t in (0, 1)} == {"sakin_ambiyans/a.flac",
+                                                                              "sakin_ambiyans/b.flac"}
+    with pytest.raises(MK.MuzikHatasi) as e:
+        MK.sec(katalog, "komik_neseli", 0)
+    assert e.value.kod == "MUZ_TUR_BOS"
+
+
+# ------------------------------------------------------------ süreye uydurma
+
+def test_kisa_klip_donguyle_tam_sureye_uzar_ve_dikis_tiksiz():
+    t = np.arange(SR * 8) / SR
+    x = (0.4 * np.sin(2 * np.pi * 300 * t)).astype(np.float32)
+    y = MK.sureye_uydur(x, 23.0)
+    assert len(y) == 23 * SR
+    # çapraz geçişli dikişlerde örnekten örneğe sıçrama sinüsün doğal adımından büyük olmamalı
+    dogal = float(np.max(np.abs(np.diff(x))))
+    assert float(np.max(np.abs(np.diff(y)))) < 2.0 * dogal
+    assert float(np.max(np.abs(y))) < 0.85                  # eşit güç geçişi taşma yapmaz
+
+
+def test_uzun_klip_kirpilir():
+    x = np.random.default_rng(0).normal(0, 0.1, SR * 30).astype(np.float32)
+    y = MK.sureye_uydur(x, 10.0, tohum=3)
+    assert len(y) == 10 * SR
+    assert not np.array_equal(MK.sureye_uydur(x, 10.0, tohum=3), MK.sureye_uydur(x, 10.0, tohum=4))
+
+
+def test_parca_uret_uctan_uca(tmp_path):
+    dizin = _kutuphane(tmp_path, [_kayit("sakin_ambiyans/a.flac")], ["sakin_ambiyans/a.flac"])
+    x, bilgi, uyarilar = MK.parca_uret("sakin_ambiyans", 12.0, 0, dizin)
+    assert len(x) == 12 * SR and bilgi["lisans"] == "CC0-1.0" and bilgi["kaynak_url"] and not uyarilar
+    assert float(np.sqrt(np.mean(x ** 2))) > 0.05
+
+
+# --------------------------------------------------------------- 3 katmanlı miks
+
+def _konusmali_video(yol, sure=6.0, konusma_sn=2.0):
+    """6 sn video: ilk 2 sn'de 220 Hz 'konuşma' (TTS yerine ton), sonrası sessiz."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s=64x64:d={sure}:r=25",
+                    "-f", "lavfi", "-i", f"sine=f=220:d={konusma_sn},volume=1.0,apad=whole_dur={sure}",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(yol)], check=True)
+
+
+def _cikti_sesi(yol):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(yol), "-f", "f32le", "-ar", "48000", "-ac", "1", "-"],
+                       capture_output=True, check=True)
+    return np.frombuffer(r.stdout, np.float32)
+
+
+def _genlik(x, f, bas, son):
+    """[bas, son) sn aralığında f Hz bileşeninin genliği (tek bin DFT)."""
+    seg = x[int(bas * SR):int(son * SR)]
+    n = np.arange(len(seg))
+    return 2 * abs(np.sum(seg * np.hanning(len(seg)) * np.exp(-2j * np.pi * f * n / SR))) / np.sum(np.hanning(len(seg)))
+
+
+def _muzik_440(tur, sure, tohum):
+    t = np.arange(int(round(sure * SR))) / SR
+    return (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32), {
+        "tur": tur, "dosya": "sentetik.flac", "lisans": "CC0-1.0", "kaynak_url": "test://x", "klip_sure": 6.0}, []
+
+
+def test_miks_ducking_fade_ve_yayin_seviyesi(sm, tmp_path, capsys):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _konusmali_video(v)
+    sm.karistir(str(v), [], str(out), muzik_turu="sakin_ambiyans", muzik_uretici=_muzik_440)
+    kayit = capsys.readouterr().out
+    assert "MUZIK: sakin_ambiyans" in kayit and "CC0-1.0" in kayit
+    assert "limitli loudnorm" not in kayit, kayit              # doğrusal kazanç yetmeli: oranlar bozulmaz
+    y = _cikti_sesi(out)
+    konusma = _genlik(y, 220, 0.4, 1.8)                        # konuşma genliği (referans)
+    muzik_konusma = _genlik(y, 440, 0.6, 1.7)                  # konuşurken müzik
+    muzik_ara = _genlik(y, 440, 3.0, 4.5)                      # konuşma bitti, ducking toparlandı
+    db = lambda a, b: 20 * np.log10(a / b)
+    print(f"[olcum] müzik/konuşma: konuşurken {db(muzik_konusma, konusma):.1f} dB (hedef {sm.MUZIK_KONUSMA_DB:g}), "
+          f"aralarda {db(muzik_ara, konusma):.1f} dB (hedef {sm.MUZIK_ARA_DB:g})")
+    assert abs(db(muzik_konusma, konusma) - sm.MUZIK_KONUSMA_DB) < 2.5
+    assert abs(db(muzik_ara, konusma) - sm.MUZIK_ARA_DB) < 2.5
+    assert db(muzik_ara, muzik_konusma) > 3.0                  # konuşma bitince müzik DOĞAL YÜKSELİR
+    # 0.8 sn fade-out: son 0.2 sn, fade başlamadan önceki 0.6 sn'den en az 12 dB kısık; son örnek ~0
+    assert db(_genlik(y, 440, 5.8, 5.98), _genlik(y, 440, 4.4, 5.0)) < -12.0
+    assert float(np.max(np.abs(y[-96:]))) < 0.02 * float(np.max(np.abs(y)))
+    # yayın seviyesi: -16 LUFS (±1), tepe -1.5 dBTP, kırpma yok
+    lufs, tp = sm.ses_olc(y)
+    print(f"[olcum] çıktı {lufs:.2f} LUFS, {tp:.2f} dBTP, tepe {float(np.max(np.abs(y))):.3f}")
+    assert abs(lufs - sm.HEDEF_LUFS) <= 1.0 and tp <= -1.4
+    assert float(np.max(np.abs(y))) < 0.99 and int(np.sum(np.abs(y) >= 0.999)) == 0
+
+
+def test_kutuphane_yoksa_gorunur_uyari_video_muziksiz_teslim(sm, tmp_path, capsys, monkeypatch):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _konusmali_video(v)
+    monkeypatch.setattr(MK, "VARSAYILAN_DIZIN", str(tmp_path / "yok"))
+    sm.karistir(str(v), [], str(out), muzik_turu="komik_neseli")
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "fon müziği eklenemedi" in kayit and "MUZ_KATALOG_YOK" in kayit
+    assert out.exists() and out.stat().st_size > 0
+
+
+def test_muzik_yokken_karisim_degismez(sm, tmp_path, capsys):
+    v = tmp_path / "v.mp4"
+    _konusmali_video(v)
+    assert sm.muzik_hazirla(None, 6.0) is None
+    assert sm.muzik_hazirla("", 6.0) is None
+
+
+def test_cli_olay_yoksa_ve_muzik_yoksa_reddeder(sm, tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["sfx_miks.py", "--video", "x", "--olaylar", "[]", "--out", "y"])
+    with pytest.raises(SystemExit) as e:
+        sm.main()
+    assert "olay yok" in str(e.value)
+
+
+# ------------------------------------------------------------------------ API
+
+@pytest.fixture
+def srv(monkeypatch):
+    pytest.importorskip("torch")
+    pytest.importorskip("fastapi")
+    monkeypatch.syspath_prepend(str(RUNPOD.parent))
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    for m in ("server_main", "workers", "model_loader", "state", "jobs", "config", "ui", "qc_kapisi"):
+        sys.modules.pop(m, None)
+    import server_main
+    monkeypatch.setattr(server_main, "_PROMPT_PARSER_OK", False)
+    return server_main
+
+
+def test_api_gecersiz_muzik_turu_400(srv):
+    from fastapi import HTTPException
+    r = srv.GenerateRequest(prompt="bir kedi", duration=10, muzik_turu="rock")
+    with pytest.raises(HTTPException) as e:
+        srv._validate_generate_request(r)
+    assert e.value.status_code == 400 and "muzik_turu" in str(e.value.detail)
+
+
+@pytest.mark.parametrize("deger,beklenen", [
+    (None, None), ("yok", None), ("sinematik_epik", "sinematik_epik"), ("gerilim_gizem", "gerilim_gizem")])
+def test_api_muzik_turu_cozumu(srv, deger, beklenen):
+    r = srv.GenerateRequest(prompt="bir kedi", duration=10, muzik_turu=deger)
+    srv._validate_generate_request(r)
+    assert srv._muzik_turu(r) == beklenen
+
+
+def test_api_oto_prompttan_turetir(srv):
+    r = srv.GenerateRequest(prompt="epik bir savaş, kahraman ordusu ilerliyor", duration=10, muzik_turu="oto")
+    srv._validate_generate_request(r)
+    assert srv._muzik_turu(r) == "sinematik_epik"
+
+
+def test_api_muzik_sfx_olmadan_da_calisir_ve_worker_argumani_gecer(srv, monkeypatch):
+    import asyncio
+    cagri = {}
+
+    async def sahte_in_thread(fn, *a):
+        if fn is srv.workers._sfx_worker:
+            cagri["args"] = a
+            return None
+        return fn(*a)
+    monkeypatch.setattr(srv.workers, "_in_thread", sahte_in_thread)
+    monkeypatch.setattr(srv, "_GELISTIR_OK", False)
+    monkeypatch.setattr(srv.state, "PIPE", None)
+    monkeypatch.setattr(srv.state, "_GPU_LOCK", asyncio.Lock())
+    yol, uyari = asyncio.run(srv._sfx_uygula("/tmp/x.mp4", [], None, "gerilim_gizem"))
+    assert cagri["args"][-1] == "gerilim_gizem" and cagri["args"][1] == []
+
+
+def test_worker_komut_satirina_muzik_turu_eklenir(srv, monkeypatch, tmp_path):
+    kayit = {}
+
+    def sahte_run(cmd, **kw):
+        kayit["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(srv.workers.subprocess, "run", sahte_run)
+    monkeypatch.setattr(srv.workers.os.path, "exists", lambda p: True)
+    srv.workers._sfx_worker("v.mp4", [], "o.mp4", None, "sakin_ambiyans")
+    assert kayit["cmd"][-2:] == ["--muzik-turu", "sakin_ambiyans"]
+    srv.workers._sfx_worker("v.mp4", [], "o.mp4", None, None)
+    assert "--muzik-turu" not in kayit["cmd"]
