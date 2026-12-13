@@ -589,3 +589,9 @@ def test_manzarada_sakin_hiz_ipucu():
 def test_lipsync_v40_hiz_ipucu_almaz():
     p = g.v40_derle("kameraya konuşan kadın")["prompt"].lower()
     assert "real-time 1x" not in p
+
+
+def test_lipsync_disi_konusma_sahnesi_hiz_ipucu_almaz():
+    for fikir in ("yakın plan konuşan kadın", "sahilde arkadaşıyla konuşan adam"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "real-time 1x" not in r["prompt"].lower(), (fikir, r["prompt"])
