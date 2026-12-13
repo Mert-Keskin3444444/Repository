@@ -418,8 +418,23 @@ def _sil(*yollar) -> None:
             print(f"[temizlik] silinemedi: {p}: {exc}")
 
 
+RIFE_YEDEK_UYARISI = ("RIFE ara kare üretilemedi: klip {klip} kare tekrarıyla {fps} fps'e çevrildi "
+                      "(gerçek {fps} fps hareket değil, 16 fps akıcılığında)")
+
+
+def _rife_yedek_isaretle(job, clip_idx, dst_fps) -> None:
+    """RIFE düşüp kare tekrarına geçildiğini işe yazar: 60 fps kuralı (Mert) kare tekrarıyla sağlanmış
+    sayılmaz ve QC bunu göremez (check_stutter yalnız PTS düzenine, freezedetect >= 0.15 sn donmaya bakar)."""
+    uyari = RIFE_YEDEK_UYARISI.format(klip=clip_idx + 1, fps=dst_fps)
+    print(f"[generate] UYARI: {uyari}")
+    if job is None:
+        return
+    job["rife_yedek"] = sorted({*job.get("rife_yedek", []), clip_idx + 1})
+    job["warning"] = "; ".join(filter(None, [job.get("warning"), uyari]))
+
+
 def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates,
-              onceki_kare=None, kuyruk_kes=False):
+              onceki_kare=None, kuyruk_kes=False, job=None):
     """Tek klibin karelerini 60 fps MP4'e yazar; listeleri yerinde günceller.
 
     onceki_kare: zincirde bir önceki klibin son karesi. Klip başına eklenip RIFE sınır boyunca da ara
@@ -443,8 +458,19 @@ def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, c
         path_32  = pfx + "_32fps.mp4"
         intermediates.extend([path_raw, path_32])
         _frames_to_mp4_pipe(frames_data, path_raw, width, height)
-        if not _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps, ilk_atla=ilk_atla, kuyruk_kare=kuyruk):
-            print(f"[generate] RIFE yok/başarısız: klip {clip_idx+1} kare tekrarıyla {dst_fps} fps'e çevriliyor")
+        rife_ok = _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps, ilk_atla=ilk_atla, kuyruk_kare=kuyruk)
+        if not rife_ok and os.path.exists(config.RIFE_SCRIPT):
+            # Geçici hata (çoğunlukla CUDA belleği): önbelleği boşaltıp bir kez daha dene. Kare tekrarı
+            # 60 fps kuralını çiğner; tek ek deneme klip başına birkaç saniye.
+            print(f"[generate] RIFE klip {clip_idx+1} başarısız, bellek boşaltılıp bir kez yeniden deneniyor")
+            _sil(path_60)
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            rife_ok = _rife_to_60(path_raw, path_32, path_60, dst_fps=dst_fps, ilk_atla=ilk_atla,
+                                  kuyruk_kare=kuyruk)
+        if not rife_ok:
+            _rife_yedek_isaretle(job, clip_idx, dst_fps)
             try:
                 _fps_kopyala(path_raw, path_60, dst_fps, ilk_atla=ilk_atla, kuyruk_kare=kuyruk)
             except BaseException:
@@ -650,7 +676,7 @@ def _generate_clips_worker(
                 _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
                           clip_60_paths, intermediates,
                           onceki_kare=klipler[clip_idx - 1][-1] if clip_idx else None,
-                          kuyruk_kes=clip_idx < len(klipler) - 1)
+                          kuyruk_kes=clip_idx < len(klipler) - 1, job=job)
         else:
             for clip_idx in range(n_clips):
                 if job is not None:
@@ -739,7 +765,7 @@ def _generate_clips_worker(
                 gc.collect()
                 torch.cuda.empty_cache()
                 _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
-                          clip_60_paths, intermediates)
+                          clip_60_paths, intermediates, job=job)
     except BaseException:
         # Klip 3/4'te OOM vb.: önceki kliplerin MP4'leri çağırana hiç dönmüyor, burada silinmezse
         # /workspace/outputs'ta birikiyordu (ağ diski 600 GB, faturalı).

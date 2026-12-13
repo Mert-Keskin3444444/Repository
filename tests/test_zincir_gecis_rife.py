@@ -198,7 +198,7 @@ def test_zincirde_son_klip_haric_kuyruk_kesilir(w, monkeypatch):
     klipler = [[np.zeros((4, 4, 3), np.uint8)] * 3 for _ in range(3)]
     monkeypatch.setattr(w, "_zincir_klipleri", lambda *a, **k: klipler)
     gelen = []
-    monkeypatch.setattr(w, "_klip_yaz", lambda fr, k, *a, onceki_kare=None, kuyruk_kes=False: gelen.append(kuyruk_kes))
+    monkeypatch.setattr(w, "_klip_yaz", lambda fr, k, *a, onceki_kare=None, kuyruk_kes=False, job=None: gelen.append(kuyruk_kes))
     monkeypatch.setattr(w.state, "PIPE", object(), raising=False)
     monkeypatch.setattr(w.state, "PIPE_IS_I2V", True, raising=False)
     monkeypatch.setattr(w.state, "USING_LORA", False, raising=False)
