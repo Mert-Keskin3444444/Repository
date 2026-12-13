@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 03:08
+**Son Güncelleme:** 13 Aralık 2026, 03:23
 **Genel Durum:** 🟢 Aktif — Yoğun geliştirme modu (Faz E devam)
 
 ---
@@ -31,7 +31,6 @@
 
 | PR | Başlık | Durum |
 |----|--------|-------|
-| #265 | perf(4k): ESRGAN Seçenek A — RIFE büyütmeden önce | ⚠️ BEKLEMEDE — H3 bug düzeltiyor |
 
 ---
 
@@ -39,11 +38,11 @@
 
 | PR | Başlık | Durum | Zaman |
 |----|--------|-------|-------|
+| #265 | perf(4k): ESRGAN Seçenek A — RIFE büyütmeden önce | ✅ MERGED | ~03:23 |
 | #267 | fix(kalite): H 'he' okunuşu + konuşma sahnesinde hız ipucu yok | ✅ MERGED | ~03:08 |
 | #266 | feat(ses): sahne SFX crossfade | ✅ MERGED | ~03:08 |
 | #264 | fix: ağır çekim yok, gerçek zamanlı 1x hız | ✅ MERGED | ~02:57 |
 | #263 | fix: arka plan titreşimi negatifi + TTS kısaltma okunuşu | ✅ MERGED | ~02:57 |
-| #262 | fix: 4K60 çıktısı tam 60/1 fps | ✅ MERGED | ~02:36 |
 
 ---
 
