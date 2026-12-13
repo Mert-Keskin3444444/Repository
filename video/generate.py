@@ -116,6 +116,8 @@ QUALITY_LORAS = {
 
 
 # Wan'ın önerdiği negatif prompt (bulanıklık, bozuk el/yüz vb. engeller)
+# UYARI: Turbo'da (LightX2V, CFG 1) bu negatif HİÇ uygulanmaz — ayrıntı için config.py'deki aynı sabitin
+# üstündeki not. Gerçek etki isteyen kural prompt_gelistir.py'de olumlu tarafa yazılmalı.
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
     "paintings, images, static, overall gray, worst quality, low quality, JPEG "

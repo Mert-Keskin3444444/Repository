@@ -671,6 +671,11 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         if isinstance(final_prompt, list):
             job["enhanced_prompt"] = urllib.parse.quote(" | ".join(final_prompt)[:1500])
         print(f"[job:{jid[:8]}] {width}x{height} steps={req.steps} frames={clip_frames} n_clips={n_clips}")
+        if req.guidance <= 1.0:
+            # Faz F: negatif prompt CFG 1'de hiç uygulanmıyor (bkz. config.WAN_NEGATIVE üstündeki not).
+            # Log'da görünsün ki kimse "negatife terim ekledim" diye ölü düzeltme yazmasın.
+            print(f"[job:{jid[:8]}] NOT: guidance={req.guidance} -> negatif prompt UYGULANMIYOR "
+                  f"(yalnız Sinema/CFG>1'de etkili); kalite kuralları olumlu promptta olmalı")
 
         job["stage"]    = "video uretiliyor"
         job["progress"] = 10

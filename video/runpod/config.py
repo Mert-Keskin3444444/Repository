@@ -79,6 +79,14 @@ RIFE_SAHNE_ESIGI = float(os.environ.get("RIFE_SAHNE_ESIGI", "0.2"))
 SRC_FPS     = 16
 MAX_FRAMES  = 81
 
+# UYARI — BU NEGATİF VARSAYILAN MODDA (Turbo) HİÇ UYGULANMAZ.
+# workers.py hizlandir.metin_kodla(..., cfg_var=guidance > 1.0) çağırır; Turbo'da guidance=1.0 olduğu için
+# cfg_var False olur ve hizlandir.py encode_prompt'a negative_prompt=None, do_classifier_free_guidance=False
+# geçer, negative_prompt_embeds hiç kurulmaz. _metin_mekik kapalı yolda negatif pipe'a gitse bile
+# guidance_scale=1.0'da CFG matematiksel olarak kapalıdır: sonuç aynı.
+# Yani buraya terim eklemek Turbo'da HİÇBİR ŞEY yapmaz — yalnız Sinema'da (CFG 5) çalışır.
+# Faz F kanıtı: "Bright tones, overexposed" en başta duruyor olmasına rağmen tek çekim içinde parlaklık
+# 83.9 -> 142.5 çıktı. Gerçek etki isteyen her kural prompt_gelistir.py'de OLUMLU tarafa yazılmalı.
 WAN_NEGATIVE = (
     "Bright tones, overexposed, static, blurred details, subtitles, style, works, "
     "paintings, images, static, overall gray, worst quality, low quality, JPEG "
