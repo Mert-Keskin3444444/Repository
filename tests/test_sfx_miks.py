@@ -680,3 +680,130 @@ def test_zemin_parke_kaldirima_dusmez(sm):
     assert sm._zemin("parkların içinde") == "on pavement"
     assert sm._zemin("mermer koridorda") == "on a tile floor"
     assert sm._zemin("ormanda yaprakların üstünde") == "on dry leaves"
+
+# --- Faz F: sessiz üretimi yükseltme (normalize) koruması -------------------------------------
+def _ugultu(n, seed=5):
+    """Faz F sahne 2'nin taklidi: enerjisinin tamamına yakını 80 Hz altında, çok kısık."""
+    t = np.arange(n) / 48000.0
+    g = np.random.default_rng(seed).normal(0, 1, n)
+    # 30 Hz civarına indirgenmiş gürültü + çok alçak taban
+    y = np.convolve(g, np.ones(2400) / 2400, mode="same") * 0.004
+    return (y + 0.0005 * np.sin(2 * np.pi * 30 * t)).astype(np.float32)
+
+
+def test_ses_sagligi_ugultuyu_ayirt_eder(sm):
+    saglikli = np.random.default_rng(1).normal(0, 0.05, 48000 * 2).astype(np.float32)
+    ok, r, pay = sm.ses_sagligi(saglikli)
+    assert ok and pay > 0.5, (r, pay)
+    ok, r, pay = sm.ses_sagligi(_ugultu(48000 * 2))
+    assert not ok and pay < 0.05, (r, pay)             # 250 Hz üstü enerji yok
+    ok, r, pay = sm.ses_sagligi(np.zeros(48000, np.float32))
+    assert not ok and r < sm.SES_TABAN_RMS
+
+
+def test_olcekle_sessizligi_yukseltmez(sm):
+    sessiz = np.full(48000, 1e-6, np.float32)
+    assert sm.rms(sm.olcekle(sessiz, 0.1)) == pytest.approx(1e-6 * sm.NORMALIZE_TAVANI, rel=0.01)
+    saglikli = np.random.default_rng(3).normal(0, 0.05, 48000).astype(np.float32)
+    assert sm.rms(sm.olcekle(saglikli, 0.02)) == pytest.approx(0.02, rel=0.02)   # hedefe çekilir
+    assert float(np.abs(sm.olcekle(np.zeros(4800, np.float32), 0.1)).max()) == 0.0
+
+
+def test_sessiz_sahne_yukseltilmez_yedege_duser(sm, tmp_path, capsys):
+    """HATA: sahne_v2a her sahneyi kendi RMS'ine bölüyordu; sessiz çıkan sahnenin DC/infrases tabanı
+    tam seviyeye yükseliyordu (Faz F sahne 2: enerjinin %99,4'ü 150 Hz altında, duyulmaz uğultu)."""
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=4:r=16", str(v)],
+                   check=True)
+    u = SahteUretici()
+
+    def sahte_v2a(video, olaylar, sure, tohum=42):
+        n = int(round(sure * 48000))
+        if "ocean" in olaylar[0]["sfx"]:
+            return _ugultu(n)                                   # 2. sahne üretilemedi
+        return np.random.default_rng(1).normal(0, 0.05, n).astype(np.float32)
+
+    sm.karistir(str(v), [_sahne("footsteps on leaves", 0, 2, 0), _sahne("ocean waves", 2, 4, 1)], str(out),
+                u, mmaudio=sahte_v2a)
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "üretilemedi" in kayit     # sessizce yutulmaz, işin uyarısına geçer
+    assert u.cagri, "yedek metin motoruna düşülmedi"            # katalog motoru devreye girdi
+    assert out.exists() and os.path.getsize(out) > 0
+
+
+def test_saglikli_sahneler_yedege_dusmez(sm, tmp_path, capsys):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=4:r=16", str(v)],
+                   check=True)
+    u = SahteUretici()
+    sm.karistir(str(v), [_sahne("footsteps on leaves", 0, 2, 0), _sahne("ocean waves", 2, 4, 1)], str(out), u,
+                mmaudio=lambda video, olaylar, sure, tohum=42:
+                    np.random.default_rng(2).normal(0, 0.05, int(round(sure * 48000))).astype(np.float32))
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" not in kayit and u.cagri == []          # MMAudio yatağı olduğu gibi kullanıldı
+    assert out.exists() and os.path.getsize(out) > 0
+
+
+def test_tek_sahneli_sessiz_yatak_da_yakalanir(sm, tmp_path, capsys):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=3:r=16", str(v)],
+                   check=True)
+    u = SahteUretici()
+    sm.karistir(str(v), [{"sfx": "ocean_waves", "mod": "ortam"}], str(out), u,
+                mmaudio=lambda video, olaylar, sure, tohum=42: _ugultu(int(round(sure * 48000))))
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "MMAudio yatağı" in kayit and u.cagri
+
+
+# --- Faz F: sessizce geçen katmanları görünür kıl ---------------------------------------------
+def test_atlanan_clap_denetimi_gecti_diye_yazilmaz(sm, capsys):
+    """Faz F raporundaki 'CLAP her iki sahnede de tek denemede geçti' satırı gerçekte liste_yok'tu:
+    kapı hiçbir sesi aramamıştı. Atlananlar artık ATLANDI diye yazılıyor."""
+    import numpy as np
+    x = np.random.default_rng(1).normal(0, 0.05, 48000).astype(np.float32)
+    sm.denetimli_v2a(lambda *a, **k: x, "v.mp4", [{"sfx": "wind", "mod": "ortam"}], 1.0,
+                     lambda y, o: {"pass": True, "skipped": True, "reason": "liste_yok"})
+    kayit = capsys.readouterr().out
+    assert "ATLANDI (liste_yok)" in kayit and "geçti" not in kayit
+    assert "SFX_UYARI=" not in kayit                 # boş liste kasıtlı olabilir: uyarı değil
+
+    sm.denetimli_v2a(lambda *a, **k: x, "v.mp4", [{"sfx": "wind", "mod": "ortam"}], 1.0,
+                     lambda y, o: {"pass": True, "skipped": True, "reason": "skorlayici_hatasi: cuda"})
+    kayit = capsys.readouterr().out
+    assert "ATLANDI (skorlayici_hatasi: cuda)" in kayit
+    assert "SFX_UYARI=" in kayit                     # arıza: iş uyarısına geçer
+
+
+def test_seviye_olculemezse_uyarir(sm, capsys):
+    import numpy as np
+    x = np.random.default_rng(2).normal(0, 0.05, 4800).astype(np.float32)
+    mix, af = sm.yayin_seviyesi(x, olc=lambda _: None)
+    assert af == [] and np.array_equal(mix, x)
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "yayın seviyesi ölçülemedi" in kayit
+
+
+def test_video_baslangici_okunamazsa_uyarir(sm, tmp_path, capsys):
+    bozuk = tmp_path / "bozuk.mp4"
+    bozuk.write_bytes(b"degil")
+    assert sm.video_baslangici(str(bozuk)) == 0.0
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "başlangıç zamanı okunamadı" in kayit
+
+
+def test_katalog_yuklenemezse_tek_sefer_uyarir(sm, monkeypatch, capsys):
+    import builtins
+    gercek = builtins.__import__
+
+    def sahte(ad, *a, **k):
+        if ad == "mert_engine.audio.sfx":
+            raise ImportError("katalog yok")
+        return gercek(ad, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", sahte)
+    monkeypatch.setattr(sm, "_KATALOG_UYARILDI", [])
+    assert sm.sfx_katalogu() == {}
+    assert sm.sfx_katalogu() == {}
+    kayit = capsys.readouterr().out
+    assert kayit.count("SFX_UYARI=") == 1 and "ses kataloğu yüklenemedi" in kayit
+    assert sm.etiket_clap_adi("ocean_waves") == "ocean waves"      # etiket adına düşer, patlamaz

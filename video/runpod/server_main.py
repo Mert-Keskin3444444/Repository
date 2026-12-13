@@ -1061,11 +1061,16 @@ def _ses_etiketleri(metin, req=None):
 
 
 def _mekan(metin):
-    """Ortam yatağı için mekân izi ('ic'/'dis'/None): kapalı mekânda dış ortam sesi (kuş, rüzgâr) yasaklanır."""
+    """Ortam yatağı için mekân izi ('ic'/'dis'/None): kapalı mekânda dış ortam sesi (kuş, rüzgâr) yasaklanır.
+
+    Ayrıştırıcı patlarsa None döner AMA sessiz kalmaz: mekân izi kaybolunca iç mekân sahnesinde yasak ses
+    listesi boşalır ve sahne dışarı sesi alabilir (sessizce yutulan hata sınıfı, bkz. _ses_etiketleri)."""
     try:
         from mert_engine.prompt.parser import mekan_bul
         return mekan_bul(metin)
-    except Exception:
+    except Exception as exc:
+        _etiket_uyar(f"mekân izi belirlenemedi ({type(exc).__name__}: {str(exc)[:120]}); iç mekân sahnesinde "
+                     f"dış ortam sesi engellenemeyebilir")
         return None
 
 

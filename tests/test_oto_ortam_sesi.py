@@ -268,3 +268,49 @@ def test_cift_bosluklu_sahne_metni_eslesir(sm, monkeypatch):
                            scenes=[[0, 5, "ormanda yürüyen adam"], [5, 10, "dağ manzarası"]])
     sm._validate_generate_request(r)
     assert [e["sfx"] for e in r.sfx_events] == ["wind"] and r.sfx_events[0]["pencere"] is None
+
+
+# --- Faz F: MMAudio koşullandırma kaynağı büyütme öncesinden ------------------------------------
+def test_sfx_kaynagi_buyutme_silmesine_dayanir(sm, tmp_path):
+    """workers._hd60_worker büyütme biter bitmez girdiyi siliyor (workers.py:893): sabit bağlantı
+    olmadan koşullandırma kaynağı SFX çağrıldığı anda diskte olmuyordu."""
+    v = tmp_path / "wan.mp4"
+    v.write_bytes(b"x" * 64)
+    kaynak = sm._sfx_kaynagi_sakla(str(v))
+    assert kaynak and kaynak.endswith("_sfxkaynak.mp4") and os.path.isfile(kaynak)
+    os.remove(str(v))                                  # büyütme girdiyi sildi
+    assert os.path.isfile(kaynak) and os.path.getsize(kaynak) == 64
+    sm._sfx_kaynagini_birak(kaynak)
+    assert not os.path.exists(kaynak)
+
+
+def test_sfx_kaynagi_saklanamazsa_uyarir(sm, tmp_path, monkeypatch, capsys):
+    """Şart 3: sessizce büyütülmüş videoya düşme yok."""
+    v = tmp_path / "wan.mp4"
+    v.write_bytes(b"x" * 8)
+    def patla(*a, **k):
+        raise OSError("cross-device link")
+    monkeypatch.setattr(sm.os, "link", patla)
+    monkeypatch.setattr(sm.shutil, "copy2", patla)
+    sm.ETIKET_UYARISI["metin"] = None
+    assert sm._sfx_kaynagi_sakla(str(v)) is None
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "koşullandırma kaynağı saklanamadı" in kayit
+    assert sm.ETIKET_UYARISI["metin"]                  # iş uyarısına da taşınır
+
+
+def test_sfx_kaynagi_yoksa_none(sm, tmp_path):
+    assert sm._sfx_kaynagi_sakla(str(tmp_path / "yok.mp4")) is None
+    sm._sfx_kaynagini_birak(None)                      # hata vermemeli
+
+
+def test_mekan_belirlenemezse_sessiz_kalinmaz(sm, monkeypatch, capsys):
+    import mert_engine.prompt.parser as P
+    def patla(metin):
+        raise RuntimeError("mekân çöktü")
+    monkeypatch.setattr(P, "mekan_bul", patla)
+    sm.ETIKET_UYARISI["metin"] = None
+    assert sm._mekan("stüdyoda dans eden kadın") is None
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "mekân izi belirlenemedi" in kayit
+    assert sm.ETIKET_UYARISI["metin"]

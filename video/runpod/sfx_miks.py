@@ -130,11 +130,7 @@ def tarif(sfx, mod, hafif, baglam=""):
     if t is None:
         t = _TARIF.get(sfx)
     if t is None:
-        try:
-            from mert_engine.audio.sfx import SFX_CATALOG
-            t = SFX_CATALOG.get(sfx, (None,))[0]
-        except Exception:
-            t = None
+        t = sfx_katalogu().get(sfx, (None,))[0]
         t = t or saf_ortam_metni(sfx.replace("_", " ")) or "ambient background"
     if hafif and mod != "an":
         t = f"soft distant {t}, quiet background ambience"
@@ -231,6 +227,74 @@ def ince_parlak_iz(yol, bas, son, w=320, h=180):
 
 def rms(x):
     return float(np.sqrt(np.mean(np.square(x)) + 1e-12))
+
+
+_KATALOG_UYARILDI = []
+
+
+def sfx_katalogu():
+    """mert_engine ses kataloğu; yüklenemezse boş sözlük ve TEK SEFERLİK uyarı (eskiden her çağrıda
+    sessizce etiket adına düşülüyordu, kimse kataloğun yüklenmediğini bilmiyordu)."""
+    try:
+        from mert_engine.audio.sfx import SFX_CATALOG
+        return SFX_CATALOG
+    except Exception as exc:
+        if not _KATALOG_UYARILDI:
+            _KATALOG_UYARILDI.append(True)
+            uyar(f"ses kataloğu yüklenemedi ({type(exc).__name__}: {str(exc)[:120]}); etiket adları ham "
+                 f"kullanılacak, tarif ve CLAP hedefleri zayıflayacak")
+        return {}
+
+
+# Başarısız (neredeyse sessiz) bir üretimi tam seviyeye yükseltmeyi önleyen sağlık eşikleri.
+# Faz F ölçümü (10 sn, 2 sahne): sağlıklı sahnede 250 Hz üstü enerji payı %37-58 ve tayf tavanı
+# 16,6 kHz; bozuk sahnede %0,13-0,63, tayf ağırlık merkezi 48-69 Hz. İki küme arasında üç kat
+# büyüklük var; sınır ikisinin arasına, %5'e çizildi. Kazanç tavanı mutlak bir emniyet sınırıdır:
+# sağlıklı üretimde bağlamaz (tipik kazanç 1-10), yalnız sessizliği yükseltmeye çalışan yolu keser.
+SES_TABAN_RMS = float(os.environ.get("MERT_SFX_TABAN_RMS", "1e-4"))
+SES_UST_BANT_ESIK = float(os.environ.get("MERT_SFX_UST_BANT", "0.05"))
+NORMALIZE_TAVANI = float(os.environ.get("MERT_SFX_KAZANC_TAVANI", "20.0"))
+UST_BANT_KESIM = 250.0
+
+
+def ust_bant_payi(x, kesim=UST_BANT_KESIM):
+    """Toplam enerjinin kesim (Hz) üstünde kalan oranı: uğultudan ibaret yatağı ayırt eder."""
+    x = np.asarray(x, dtype=np.float64)
+    if len(x) < 64:
+        return 0.0
+    P = np.abs(np.fft.rfft(x - x.mean())) ** 2
+    toplam = float(P.sum())
+    if toplam <= 0.0:
+        return 0.0
+    f = np.fft.rfftfreq(len(x), 1.0 / SR)
+    return float(P[f >= kesim].sum() / toplam)
+
+
+def ses_sagligi(x):
+    """(saglikli, rms, ust_bant_payi). Sessiz ya da yalnız DC/infrases taşıyan üretim sağlıksızdır:
+    normalize edilirse gürültü tabanı tam seviyeye çıkar (Faz F sahne 2: %99,4 enerji 150 Hz altında)."""
+    r = rms(x)
+    pay = ust_bant_payi(x)
+    return bool(r >= SES_TABAN_RMS and pay >= SES_UST_BANT_ESIK), r, pay
+
+
+def olcekle(x, hedef):
+    """RMS'i hedefe çeker, kazanca NORMALIZE_TAVANI sınırını koyarak: hiçbir yol sessizliği
+    yükseltemez (yedek metin motoru yolu da dahil)."""
+    r = rms(x)
+    kazanc = min(hedef / r, NORMALIZE_TAVANI) if r > 0 else 0.0
+    return np.asarray(x, dtype=np.float32) * np.float32(kazanc)
+
+
+def ses_sagligi_uyarisi(ad, x):
+    """Sağlıksız üretimi sessizce yutma: günlüğe ve işin uyarısına yaz, True dön."""
+    saglikli, r, pay = ses_sagligi(x)
+    if saglikli:
+        return False
+    uyar(f"{ad} sesi üretilemedi (sessiz ya da yalnız uğultu): rms={r:.6f} (taban {SES_TABAN_RMS:g}), "
+         f"{UST_BANT_KESIM:.0f} Hz üstü enerji %{pay * 100:.2f} (eşik %{SES_UST_BANT_ESIK * 100:g}); "
+         f"yatak yükseltilmiyor, yedek metin motoruna düşülüyor")
+    return True
 
 
 # Efekt türüne göre bant: AudioLDM2 (16 kHz) çıktısının üst bandı doğal rüzgar/gök gürültüsü değil,
@@ -665,11 +729,7 @@ def etiket_tarifi(etiket, metin=""):
         return f"{_ADIM[etiket]}{' ' + zemin if zemin else ''}, shoe steps, clear step transients"
     t = _TARIF.get(etiket)
     if t is None:
-        try:
-            from mert_engine.audio.sfx import SFX_CATALOG
-            t = SFX_CATALOG.get(etiket, (None,))[0]
-        except Exception:
-            t = None
+        t = sfx_katalogu().get(etiket, (None,))[0]
     return t or etiket.replace("_", " ")
 
 
@@ -677,11 +737,7 @@ def etiket_clap_adi(etiket):
     """CLAP hedef metni: kanonik etiketin kısa ses adı ("footsteps"), görsel cümle değil."""
     if etiket in _CLAP_AD:
         return _CLAP_AD[etiket]
-    try:
-        from mert_engine.audio.sfx import SFX_CATALOG
-        ad = SFX_CATALOG.get(etiket, (None, None))[1]
-    except Exception:
-        ad = None
+    ad = sfx_katalogu().get(etiket, (None, None))[1]
     return ad or etiket.replace("_", " ")
 
 
@@ -825,7 +881,7 @@ def ses_denetleyici():
         kontrol, yukle = qc_kapisi.check_audio_content, qc_kapisi.clap_skorlayici
         esik = dict(qc_kapisi.DEFAULT_THRESHOLDS)
     except (ImportError, AttributeError) as exc:
-        print(f"[sfx] CLAP ses denetimi yok ({exc}); atlanıyor")
+        uyar(f"CLAP ses denetimi yüklenemedi ({exc}); ses içerik denetimi bu işte hiç yapılmayacak")
         return None
 
     def denetle(x, olaylar):
@@ -835,7 +891,7 @@ def ses_denetleyici():
                 import torch
                 _CLAP["skorla"] = yukle(device="cuda" if torch.cuda.is_available() else "cpu")
             except Exception as exc:     # model inemezse üretim sürer, denetim atlanır
-                print(f"[sfx] CLAP yüklenemedi ({str(exc)[:200]}); ses denetimi atlanıyor")
+                uyar(f"CLAP yüklenemedi ({str(exc)[:200]}); ses içerik denetimi bu işte hiç yapılmayacak")
                 _CLAP["skorla"] = None
         if _CLAP["skorla"] is None:
             return {"pass": True, "skipped": True, "reason": "clap_yok"}
@@ -918,7 +974,15 @@ def denetimli_v2a(mmaudio, video, olaylar, sure, denetle, ek_deneme=None):
             print(f"[sfx] ses denetimi hatası ({str(exc)[:200]}); yatak denetimsiz kullanılıyor")
             return x
         ceza = _qc_cezasi(sonuc)
-        durum = "geçti" if sonuc.get("pass", True) else sonuc.get("error", "düştü")
+        if sonuc.get("skipped"):
+            # Kapı hiçbir şey denetlemediği hâlde "geçti" yazıyordu: Faz F raporundaki "CLAP her iki
+            # sahnede de tek denemede geçti" satırı gerçekte liste_yok'tu (hiçbir ses aranmadı).
+            sebep = sonuc.get("reason") or "bilinmiyor"
+            durum = f"ATLANDI ({sebep})"
+            if sebep != "liste_yok":        # boş liste kasıtlı olabilir (salt görsel sahne); diğerleri arıza
+                uyar(f"CLAP ses denetimi yapılamadı ({sebep}): yatak denetimsiz kullanılıyor")
+        else:
+            durum = "geçti" if sonuc.get("pass", True) else sonuc.get("error", "düştü")
         print(f"[sfx] CLAP ses denetimi (deneme {k + 1}, tohum {tohum}): {durum}"
               f" gerekli={sonuc.get('gerekli')} yasak={sonuc.get('yasak')}")
         if en_iyi is None or ceza < en_iyi[0]:
@@ -990,6 +1054,10 @@ def yayin_seviyesi(mix, olc=ses_olc):
     ffmpeg loudnorm (true peak limitli) devreye girer. -> (mix, ek ffmpeg -af argümanları)"""
     olcum = olc(mix)
     if olcum is None:
+        # Ölçüm ayrıştırılamadıysa ya da karışım -70 LUFS altındaysa seviye hiç ayarlanmıyordu ve bu
+        # hiçbir yere yazılmıyordu: çıktı hedefin altında kalıyor, kimse fark etmiyordu.
+        uyar(f"yayın seviyesi ölçülemedi (karışım rms={rms(mix):.6f}); seviye ayarlanmadan geçiliyor, "
+             f"çıktı {HEDEF_LUFS:.0f} LUFS hedefinin altında kalabilir")
         return mix, []
     lufs, tp = olcum
     kazanc = min(HEDEF_LUFS - lufs, TAVAN_DBTP - tp)
@@ -1012,12 +1080,15 @@ def ses_filtresi(af):
 
 
 def video_baslangici(video):
-    """Video akışının start_time'ı (sn); okunamazsa 0."""
+    """Video akışının start_time'ı (sn); okunamazsa 0 ama sessizce değil: "hizalı" varsayımı ölçüme
+    değil okunamayan bir değere dayanıyorsa bunu bilmek gerekir."""
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time",
                         "-of", "csv=p=0", video], capture_output=True, text=True)
     try:
         return float(r.stdout.strip().splitlines()[0])
     except (ValueError, IndexError):
+        uyar(f"video başlangıç zamanı okunamadı ({os.path.basename(video)}); ses 0'dan hizalanıyor, "
+             f"görüntüyle kayma varsa yakalanamaz")
         return 0.0
 
 
