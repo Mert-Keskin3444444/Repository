@@ -137,3 +137,29 @@ def test_sunucu_varsayilan_negatifi_kullanir():
     kod = (KOK / "video" / "runpod" / "server_main.py").read_text(encoding="utf-8")
     assert "or config.WAN_NEGATIVE" not in kod
     assert kod.count("config.varsayilan_negatif(prompt_stripped)") == 3
+
+
+# --- Faz E PR-C: arka plan titreşimi negatifi ------------------------------------------------
+TITRESIM_NEG = ("background window shimmer", "flickering blinds", "random hanging cloth")
+
+
+def test_arka_plan_titresim_terimleri_iki_kopyada():
+    neg = _negatif(KOK / "video" / "runpod" / "config.py")
+    assert neg == _negatif(KOK / "video" / "generate.py")
+    for t in TITRESIM_NEG:
+        assert t in neg, t
+
+
+@pytest.mark.parametrize("prompt", ["rüzgarda dalgalanan beyaz perde", "balkonda asılı çamaşırlar",
+                                    "a red flag waving on the pole", "silk curtains in the morning breeze"])
+def test_istenen_kumasta_asili_kumas_negatifi_cikar(prompt):
+    neg = config.varsayilan_negatif(prompt)
+    assert "random hanging cloth" not in neg
+    assert "background window shimmer" in neg and "flickering blinds" in neg
+    assert ", ," not in neg and not neg.rstrip().endswith(",")
+
+
+@pytest.mark.parametrize("prompt", ["a woman with crisp clothing detail walks", "close the door slowly",
+                                    "ofiste çalışan adam"])
+def test_kumas_celiskisi_yanlis_tetiklenmez(prompt):
+    assert config.varsayilan_negatif(prompt) == config.WAN_NEGATIVE

@@ -131,7 +131,10 @@ WAN_NEGATIVE = (
     # Yalnız CFG > 1'de (Sinema modu) etkili; Turbo'da (CFG 1) karşılığı pozitif prompttaki fizik ekleri.
     "sinking into ground, clipping through surface, morphing wheels, floating objects, sliding in place, "
     "unnatural physics, distorted geometry, warping architecture, gibberish text, deformed signs, "
-    "melting textures"
+    "melting textures, "
+    # Arka plan titreşimi (Faz E PR-C): pencere/jaluzi ışığı kareden kareye kıpırdıyor, sahnede olmayan
+    # asılı kumaş beliriyordu. Yalnız CFG > 1'de (Sinema modu) etkili.
+    "background window shimmer, flickering blinds, random hanging cloth"
 )
 
 # Wan2.2 MoE: zamansal tutarsızlık ve ek artefakt terimleriyle genişletilmiş negatif (runpod/generate.py'den).
