@@ -782,6 +782,19 @@ def _hareket_fiili_koru(tr_kucuk: str, en_prompt: str) -> str:
     return en_prompt
 
 
+# Kıyafet tutarlılığı (FAZ D Madde 5): insan sahnelerinde kareler arası ayakkabı/kıyafet rengi değişiyordu
+# (sol-sağ ayakkabı farklı renk). Pozitif ipucu şart: hızlı modda (CFG 1.0) negatif yok sayılır.
+# Kıyafet UYDURMAZ: yalnız tutarlılık ister. kutuphane.json'da "kiyafet_tutarliligi" varsa o geçer.
+KIYAFET_TUTARLILIGI = {
+    "pozitif": "consistent clothing and matching shoe colors throughout",
+    "negatif": "mismatched shoes, changing clothing colors",
+}
+
+
+def _kiyafet(g, insanli):
+    return (g.get("kiyafet_tutarliligi") or KIYAFET_TUTARLILIGI) if insanli else {}
+
+
 def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     """Fikri kurallara göre genişletir. Sözlük döndürür: prompt, negatif_turu, tur, ceviri, yontem, uyarilar."""
     g = kutuphane()["gelistirici"]
@@ -828,12 +841,14 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     # Kadraj güvenliği: insan sahnelerinde baş kadrajda kalsın (A/B v3'te 5/40 videoda baş kesikti).
     # Pozitif ipucu şart: hızlı modda (CFG 1.0) negatif prompt yok sayılır.
     kadraj = g.get("kadraj_guvenligi", {}) if (tur_adi == "insan" or lipsync_mod) else {}
+    kiyafet = _kiyafet(g, tur_adi == "insan" or lipsync_mod)
     if lipsync_mod:
         ls = g["lipsync"]
         parcalar = [
             f"{ls['cekim']}, {ozne}",
             ls["kamera"],
             kadraj.get("pozitif"),
+            kiyafet.get("pozitif"),
             ls["isik"],
             ls["lens"],
             ls["doku"],
@@ -852,6 +867,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             *nesne_ek,
             t["kamera"],
             kadraj.get("pozitif"),
+            kiyafet.get("pozitif"),
             *hava,
             isik,
             t["lens"],
@@ -868,7 +884,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     uyarilar = _risk_uyanisi(tr)
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
             "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar,
-            "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), *yasaklari_cevir(yasak, cihaz)] if x),
+            "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), kiyafet.get("negatif", ""),
+                                            *yasaklari_cevir(yasak, cihaz)] if x),
             "yasak": yasak}
 
 
@@ -982,6 +999,9 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
         if uydurma or yasakli:  # Anayasa md.1-2: uydurma ya da yasaklı öğe -> kural tabanlı sonuç
             print(f"[i] LLM çıktısı reddedildi (uydurma: {uydurma}, yasaklı: {yasakli}); kural tabanlı sonuç kullanılıyor.")
         elif ingilizce_mi(metin) and 50 <= n <= 170:
+            kiy = _kiyafet(kutuphane()["gelistirici"], sonuc.get("tur") == "insan" or sonuc.get("lipsync"))
+            if kiy.get("pozitif") and "consistent clothing" not in metin.lower():  # LLM de kıyafeti sabit tutsun
+                metin = f"{metin.rstrip(' .')}. {kiy['pozitif'][:1].upper()}{kiy['pozitif'][1:]}."
             sonuc.update(prompt=metin, yontem=f"LLM ({LLM_MODELI})")
         else:
             print(f"[i] LLM çıktısı uygun değil ({n} kelime); kural tabanlı sonuç kullanılıyor.")
@@ -1088,6 +1108,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
     negatif_turu = profil.get("negatif") or temel["negatif_turu"]
 
     kadraj = g.get("kadraj_guvenligi", {}) if tur_adi == "insan" else {}
+    kiyafet = _kiyafet(g, tur_adi == "insan" or temel.get("lipsync"))
 
     parcalar = [
         f"{cekim_k2}, {ozne}",
@@ -1096,6 +1117,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         *nesne_k5,
         kamera_k3 or None,
         kadraj.get("pozitif") or None,
+        kiyafet.get("pozitif") or None,
         *hava_k4,
         isik_k4 or None,
         lens_k2 or None,

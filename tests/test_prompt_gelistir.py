@@ -338,6 +338,23 @@ def test_insansiz_sahnede_kadraj_ipucu_yok():
         assert "headroom" not in r["prompt"].lower() and not r["negatif_ek"], fikir
 
 
+def test_insan_sahnesinde_kiyafet_tutarliligi():
+    """FAZ D Madde 5: kareler arası ayakkabı/kıyafet rengi değişmesin (pozitif + negatif)."""
+    for fikir in ("gün batımında sahilde yürüyen kadın", "stüdyoda dans eden kadın", "kameraya konuşan sunucu"):
+        r = g.gelistir(fikir)
+        assert "consistent clothing and matching shoe colors throughout" in r["prompt"].lower(), fikir
+        assert "mismatched shoes, changing clothing colors" in r["negatif_ek"], fikir
+        v = g.v40_derle(fikir)
+        assert "consistent clothing and matching shoe colors throughout" in v["prompt"].lower(), fikir
+        assert "mismatched shoes" in v["negatif_ek"], fikir
+
+
+def test_insansiz_sahnede_kiyafet_eki_yok():
+    for fikir in ("sisli kayalık sahil dalgaları", "kahve fincanı makro çekim", "karda koşan kutup tilkisi"):
+        r = g.gelistir(fikir)
+        assert "consistent clothing" not in r["prompt"].lower() and "mismatched shoes" not in r["negatif_ek"], fikir
+
+
 def test_ziplama_kamera_cumlesi_olumlu_yap_ile_silinmez():
     """'never leaves the frame' olumlu_yap'ta silinip kamera cümlesi kayboluyordu."""
     s = g.gelistir("trambolinde zıplayan çocuk")["prompt"].lower()
