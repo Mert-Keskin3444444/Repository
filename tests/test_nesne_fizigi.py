@@ -163,3 +163,42 @@ def test_istenen_kumasta_asili_kumas_negatifi_cikar(prompt):
                                     "ofiste çalışan adam"])
 def test_kumas_celiskisi_yanlis_tetiklenmez(prompt):
     assert config.varsayilan_negatif(prompt) == config.WAN_NEGATIVE
+
+
+
+# --- Faz F Görev 2: köşe artefaktı negatifi ---------------------------------------------------
+KOSE_NEG = ("dark corner artifacts", "black shadow creeping from edge", "heavy vignetting", "phantom dark shapes",
+            "random floating cloth")
+
+
+def test_kose_artefakt_terimleri_iki_kopyada():
+    neg = _negatif(KOK / "video" / "runpod" / "config.py")
+    assert neg == _negatif(KOK / "video" / "generate.py")
+    for t in KOSE_NEG:
+        assert t in neg, t
+
+
+def test_istenen_kumasta_suzulen_kumas_negatifi_de_cikar():
+    neg = config.varsayilan_negatif("rüzgarda dalgalanan beyaz perde")
+    assert "random floating cloth" not in neg and "random hanging cloth" not in neg
+    assert "dark corner artifacts" in neg and ", ," not in neg and not neg.rstrip().endswith(",")
+
+
+KOSE_KARANLIK = ("dark corner artifacts", "black shadow creeping from edge", "heavy vignetting", "phantom dark shapes")
+
+
+@pytest.mark.parametrize("prompt", ["low angle extreme close-up, harsh shadows, single motivated light source, deep blacks",
+                                    "wide angle 24mm, slight distortion, vignette", "karanlık koridorda korku",
+                                    "eerie haunted house at night", "film noir detective", "eski film vinyet efekti"])
+def test_korku_stilinde_kose_negatifi_cikar(prompt):
+    neg = config.varsayilan_negatif(prompt)
+    for t in KOSE_KARANLIK:
+        assert t not in neg, (prompt, t)
+    assert "random floating cloth" in neg and ", ," not in neg and not neg.rstrip().endswith(",")
+
+
+@pytest.mark.parametrize("prompt", ["güneşli parkta yürüyen adam", "a woman walking on a sunny beach"])
+def test_kose_negatifi_normal_sahnede_kalir(prompt):
+    neg = config.varsayilan_negatif(prompt)
+    for t in KOSE_KARANLIK:
+        assert t in neg, (prompt, t)

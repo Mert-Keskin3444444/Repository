@@ -875,6 +875,87 @@ KIYAFET_YAKIN = {
 _YAKIN_CEKIM = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot|medium", re.IGNORECASE)
 
 
+# Anatomi (Faz F Görev 2): insan sahnelerinde üç kol / fazla el görülüyordu. Pozitif ipucu her modda
+# (Turbo CFG 1'de negatif yok sayılır), negatif Sinema'da. Yakın plan/lipsync'te bacak görünmez: "two legs"
+# ipucu kadrajı genişletmesin diye kısa sürüm.
+ANATOMI = {
+    "pozitif": "strictly two arms and two legs, anatomically correct human body",
+    "negatif": "extra arms, three arms, extra limbs, duplicate limbs, extra hands, mutated anatomy, fused limbs",
+}
+# Orta plan (bel/diz üstü): kollar kadrajda, üç kol en sık burada görülüyor; bacak istemek kadrajı genişletir.
+ANATOMI_ORTA = {
+    "pozitif": "strictly two arms, anatomically correct human body",
+    "negatif": ANATOMI["negatif"],
+}
+ANATOMI_YAKIN = {
+    "pozitif": "anatomically correct human body",
+    "negatif": ANATOMI["negatif"],
+}
+_YAKIN_PLAN = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot", re.IGNORECASE)
+
+# İnsansı doğal hareket (Faz F Görev 3): robotik/kukla gibi sert yürüyüş. Türün hareket cümlesi ve HIZ_IPUCU
+# zaten "natural/fluid motion" diyor; kelime bütçesi için yalnız yeni bilgi (duruş, ağırlık aktarımı) eklenir.
+DOGAL_HAREKET = {
+    "pozitif": "lifelike posture and weight shift",
+    "negatif": "robotic movement, stiff gait, unnatural puppet motion, jittery limbs",
+}
+# Yalnız yürüyüşte; koşu/dansa "walking" yazmak hareketi yürüyüşe çevirir (ERR-FOX-03), oturan/duran
+# özneyi yürütür, yakın plan ve lipsync'te kadrajı genişletir.
+YURUYUS_POZITIF = "realistic walking kinetics, natural arm swing"
+_YURUYUS = re.compile(r"(?<!\w)(?:y[üu]r[üu]|walk|stroll)", re.IGNORECASE)
+_DURAGAN = re.compile(r"(?<!\w)(?:otur|uzan|yat[ıi]yor|ayakta\s+duran|hareketsiz|sit|seated|lying|standing\s+still)",
+                      re.IGNORECASE)
+# Robot/kukla/mekanik dans istenirse "robotic movement" ve "puppet motion" istenen hareketi bastırır.
+_ROBOTIK_ISTEK = re.compile(r"(?<!\w)(?:robot|android|kukla|puppet|marionet|mekanik|mechanical)", re.IGNORECASE)
+
+# Köşe gölgesi (Faz F Görev 3, tüm sahneler): negatif yalnız CFG > 1'de; Turbo'da etki bu pozitiften.
+KOSE_POZITIF = "clean frame corners"
+# Korku/gerilim/noir: karanlık köşe ve vinyet istenen görünüm, köşe ipucu çelişir (config._KARANLIK_STIL ile aynı).
+_KARANLIK_STIL = re.compile(
+    r"(?<!\w)(?:korku|gerilim|kabus|karanl[ıi]k|korkun[çc]|deh[şs]et|[üu]rperti|vinyet|horror|eerie|creepy|"
+    r"haunted|nightmare|thriller|noir|vignett?e|deep blacks|harsh shadows)", re.I)
+# Kelime bütçesi aşılırsa sondan değil bu sırayla atılır: ışık/hava/anatomi en son kalır (Y2 review #270).
+_ATILABILIR = ("son", "sfx", "doku", "lens")
+KURAL_MAX_KELIME = 150  # Wan umT5 512 token; 150 kelime ≈ 200 token
+
+
+def _ek_ipucu(anatomi, fikir="", karanlik=False):
+    """Anatomi + doğal hareket + köşe ipucu tek cümle (kelime/cümle bütçesi)."""
+    kose = None if (karanlik or _KARANLIK_STIL.search(fikir or "")) else KOSE_POZITIF
+    return ", ".join(x for x in (anatomi.get("pozitif"), kose) if x) or None
+
+
+def _oncelikli_derle(parcalar, kur, max_k):
+    """parcalar: (anahtar, metin) listesi; kur(metinler) -> prompt. Bütçe aşılırsa _ATILABILIR sırasıyla atar."""
+    for at in (None, *_ATILABILIR):
+        if at:
+            parcalar = [(k, m) for k, m in parcalar if k != at]
+        prompt = kur([m for _, m in parcalar if m])
+        if kelime_sayisi(prompt) <= max_k:
+            break
+    return prompt
+
+
+def _anatomi(insanli, cekim="", lipsync=False, fikir=""):
+    """İnsanlı sahnede anatomi + doğal hareket ipucu. fikir: kullanıcı isteği (Türkçe ya da İngilizce)."""
+    if not insanli:
+        return {}
+    if lipsync or _YAKIN_PLAN.search(cekim or ""):
+        a = ANATOMI_YAKIN
+    elif _YAKIN_CEKIM.search(cekim or ""):
+        a = ANATOMI_ORTA
+    else:
+        a = ANATOMI
+    pozitif, negatif = [a["pozitif"]], [a["negatif"]]
+    if not _ROBOTIK_ISTEK.search(fikir or ""):
+        if not lipsync:  # lipsync baş-omuz: gövde hareketi istemek LatentSync yüz kadrajını oynatır
+            pozitif.append(DOGAL_HAREKET["pozitif"])
+        negatif.append(DOGAL_HAREKET["negatif"])
+        if a is not ANATOMI_YAKIN and _YURUYUS.search(fikir or "") and not _DURAGAN.search(fikir or ""):
+            pozitif.append(YURUYUS_POZITIF)
+    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif)}
+
+
 def _kiyafet(g, insanli, cekim="", lipsync=False):
     """İnsanlı sahnede kıyafet tutarlılığı ipucu; yakın plan/lipsync'te ayakkabısız sürüm."""
     if not insanli:
@@ -939,6 +1020,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     kadraj = g.get("kadraj_guvenligi", {}) if (tur_adi == "insan" or lipsync_mod) else {}
     kiyafet = _kiyafet(g, tur_adi == "insan" or lipsync_mod,
                        g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod)
+    anatomi = _anatomi(tur_adi == "insan" or lipsync_mod,
+                       g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod, tr)
     arac_olcek = _arac_olcek(tur_adi, g)
     if lipsync_mod:
         ls = g["lipsync"]
@@ -946,6 +1029,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             f"{ls['cekim']}, {ozne}",
             ls["kamera"],
             kadraj.get("pozitif"),
+            _ek_ipucu(anatomi, tr),
             kiyafet.get("pozitif"),
             ls["isik"],
             ls["lens"],
@@ -966,25 +1050,29 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             *nesne_ek,
             t["kamera"],
             kadraj.get("pozitif"),
+            _ek_ipucu(anatomi, tr),
             kiyafet.get("pozitif"),
             arac_olcek.get("pozitif"),
             *hava,
             isik,
-            t["lens"],
-            t["doku"],
-            t.get("son", g["ortak_son"]),
+            ("lens", t["lens"]),
+            ("doku", t["doku"]),
+            ("son", t.get("son", g["ortak_son"])),
         ]
         if dikey:
             parcalar.insert(4 + len(nesne_ek), g["dikey_kadraj"])  # kameranın önüne (eskisi gibi)
         negatif = "dikey" if dikey else t["negatif"]
 
-    prompt = gercek_zaman_hizi(" ".join(cumle(p) for p in parcalar if p), fikir, ipucu=False)
-    if dikey and not lipsync_mod:
-        prompt = f"{g['dikey_on']} {prompt[:1].lower()}{prompt[1:]}"
+    def kur(metinler):
+        p = gercek_zaman_hizi(" ".join(cumle(m) for m in metinler), fikir, ipucu=False)
+        return f"{g['dikey_on']} {p[:1].lower()}{p[1:]}" if dikey and not lipsync_mod else p
+
+    prompt = _oncelikli_derle([x if isinstance(x, tuple) else (None, x) for x in parcalar], kur, KURAL_MAX_KELIME)
     uyarilar = _risk_uyanisi(tr)
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
             "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar,
-            "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), kiyafet.get("negatif", ""),
+            "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), anatomi.get("negatif", ""),
+                                                 kiyafet.get("negatif", ""),
                                                  arac_olcek.get("negatif", ""),
                                                  *yasaklari_cevir(yasak, cihaz)] if x),
             "yasak": yasak}
@@ -1110,6 +1198,10 @@ def gelistir(fikir, dikey=False, llm=False, cihaz="cpu", seed=0):
                            metin.split(",")[0], bool(sonuc.get("lipsync")))
             if kiy.get("pozitif") and "consistent clothing" not in metin.lower():  # LLM de kıyafeti sabit tutsun
                 metin = f"{metin.rstrip(' .')}. {kiy['pozitif'][:1].upper()}{kiy['pozitif'][1:]}."
+            ana = _anatomi(sonuc.get("tur") == "insan" or sonuc.get("lipsync"), metin.split(",")[0],
+                           bool(sonuc.get("lipsync")), hiz_fikri)
+            if ana.get("pozitif") and "anatomically correct" not in metin.lower():  # LLM de üç kol üretmesin
+                metin = f"{metin.rstrip(' .')}. {ana['pozitif'][:1].upper()}{ana['pozitif'][1:]}."
             sonuc.update(prompt=metin, yontem=f"LLM ({LLM_MODELI})")
         else:
             print(f"[i] LLM çıktısı uygun değil ({n} kelime); kural tabanlı sonuç kullanılıyor.")
@@ -1219,6 +1311,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
 
     kadraj = g.get("kadraj_guvenligi", {}) if tur_adi == "insan" else {}
     kiyafet = _kiyafet(g, tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")))
+    anatomi = _anatomi(tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")), hiz_fikri)
     arac_olcek = _arac_olcek(tur_adi, g)
 
     parcalar = [
@@ -1229,27 +1322,31 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         *nesne_k5,
         kamera_k3 or None,
         kadraj.get("pozitif") or None,
+        _ek_ipucu(anatomi, hiz_fikri, genre_adi == "korku"),
         kiyafet.get("pozitif") or None,
         arac_olcek.get("pozitif") or None,
         *hava_k4,
         isik_k4 or None,
-        lens_k2 or None,
-        doku_k5 or None,
-        sfx_ipucu or None,
-        t.get("son") or g.get("ortak_son", "") or None,
+        ("lens", lens_k2 or None),
+        ("doku", doku_k5 or None),
+        ("sfx", sfx_ipucu or None),
+        ("son", t.get("son") or g.get("ortak_son", "") or None),
     ]
 
     if dikey:
         parcalar.insert(4 + len(nesne_k5), g.get("dikey_kadraj", ""))  # kameranın önüne (eskisi gibi)
 
-    prompt = gercek_zaman_hizi(" ".join(cumle(p) for p in parcalar if p), hiz_fikri, ipucu=False)
-    if dikey and not temel.get("lipsync"):
+    def kur(metinler):
+        p = gercek_zaman_hizi(" ".join(cumle(m) for m in metinler), hiz_fikri, ipucu=False)
         on = g.get("dikey_on", "")
-        if on:
-            prompt = f"{on} {prompt[:1].lower()}{prompt[1:]}"
+        if dikey and not temel.get("lipsync") and on:
+            p = f"{on} {p[:1].lower()}{p[1:]}"
+        return olumlu_yap(p)
 
-    prompt = olumlu_yap(prompt)
-    prompt = _butce_denetle(prompt)
+    # 120 hedef: önce lens/doku/sfx/son atılır. Yine aşarsa ışık/hava cümleleri sondan kırpılmasın diye
+    # tavan KURAL_MAX_KELIME (insan sahnesinde anatomi + hareket ipuçları ~20 kelime ekliyor).
+    prompt = _oncelikli_derle([x if isinstance(x, tuple) else (None, x) for x in parcalar], kur, 120)
+    prompt = _butce_denetle(prompt, max_k=KURAL_MAX_KELIME)
 
     return {
         "prompt": prompt,

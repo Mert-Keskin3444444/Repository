@@ -1045,7 +1045,7 @@
       "kamera": "Fixed camera at eye level, perfectly still throughout the shot",
       "lens": "Shot on 85mm lens, shallow depth of field, the face in sharp focus with the background softly blurred",
       "isik": "Soft frontal key light from slightly above and to the left, gentle fill light to eliminate deep shadows under the nose and chin, the entire mouth area is evenly and clearly lit",
-      "doku": "Realistic skin texture with natural lip color and clearly defined teeth, consistent face identity throughout the whole shot, subtle natural micro-expressions while speaking, slight head sway allowed but no large head turns",
+      "doku": "Realistic skin texture with natural lip color and clearly defined teeth, consistent face identity throughout the whole shot, subtle natural micro-expressions while speaking, slight head sway only, the head stays turned toward the camera",
       "kurallar": [
         "Face fills 40-60% of the frame; mouth and chin must be fully visible and unobstructed throughout",
         "One speaker only; any second person is off-frame or blurred far in background",
