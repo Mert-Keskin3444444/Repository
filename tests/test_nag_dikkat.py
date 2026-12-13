@@ -318,3 +318,10 @@ def test_nag_acik_ama_katman_yoksa_patlar(monkeypatch):
     ns["_parcalar"] = lambda pipe: []
     with pytest.raises(RuntimeError, match="NAG_ACIK"):
         ns["nag_kur"](types.SimpleNamespace())
+
+
+def test_nag_i2v_yukleyicisine_takilmaz():
+    """I2V attn2'si görüntü bağlamı da taşır; negatif gömme onu içermez, NAG yalnız T2V'de."""
+    src = (_VIDEO / "runpod" / "model_loader.py").read_text()
+    i2v = src[src.index("def _load_i2v_model"):src.index("def load_model")]
+    assert "nag_kur" not in i2v
