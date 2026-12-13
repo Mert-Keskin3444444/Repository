@@ -549,6 +549,7 @@ def _generate_clips_worker(
     üretir, bağlantı noktasında renk eşlenir. T2V sunucuda başlangıç karesi verilemediği için yok sayılır."""
     clip_60_paths: list = []
     intermediates: list = []
+    _wan_hazirla()  # tembel bırakılan Wan'ı geri getir (WAN_TEMBEL_YUKLEME)
 
     # final_prompt: tek metin (tüm klipler) ya da klip başına liste (sahne akışı)
     if isinstance(final_prompt, (list, tuple)):
@@ -873,6 +874,7 @@ def _shorts_inference_worker(
     width: int, height: int, n_frames: int, steps: int, guidance: float, seed: int,
 ):
     """Shorts icin GPU uretimi. Thread'de calisir."""
+    _wan_hazirla()  # tembel bırakılan Wan'ı geri getir (WAN_TEMBEL_YUKLEME)
     _flow_shift_uygula(state.PIPE, width, height)
     gen = torch.Generator("cpu").manual_seed(seed)
     _metin_kw = hizlandir.metin_kodla(state.PIPE, prompt, negative, cfg_var=guidance > 1.0)
@@ -1244,6 +1246,55 @@ def _wan_lipsync_reload_worker():
     except Exception as exc:
         state._PIPE_RELOAD_FAILED = True
         print(f"[vram] HATA: Wan diskten yeniden yukleme basarisiz: {exc}; sonraki istek yeniden deneyecek")
+
+
+def tembel_yukleme() -> bool:
+    """WAN_TEMBEL_YUKLEME (varsayılan açık): büyütme/lipsync/SFX için VRAM'den çıkarılan Wan iş bitmeden
+    geri yüklenmez; bir sonraki üretim (_wan_hazirla) yükler. Eskiden tek işte 3 kez yükleniyordu
+    (büyütme sonrası GPU'ya, lipsync sonrası diskten ~100 sn, SFX sonrası GPU'ya). 0 = eski davranış."""
+    return os.environ.get("WAN_TEMBEL_YUKLEME", "1").strip().lower() not in ("0", "false", "hayir", "hayır", "off")
+
+
+def _wan_gpuda_mi(pipe) -> bool:
+    """Wan'ın ağır bileşeni (transformer) GPU'da mı? (metin kodlayıcı mekik düzeninde CPU'da durabilir)"""
+    m = getattr(pipe, "transformer", None)
+    if not isinstance(m, torch.nn.Module):
+        return True  # bilinmiyorsa dokunma
+    for t in m.parameters():
+        return bool(t.is_cuda)
+    return True
+
+
+def _wan_is_sonu_worker():
+    """Büyütme/SFX sonrası (_wan_cpu_offload_worker'ın karşılığı): tembel modda yükleme bir sonraki üretime kalır."""
+    if tembel_yukleme():
+        state._WAN_TEMBEL_BIRAKILDI = True
+        print("[vram] Wan VRAM dışında bırakıldı (tembel yükleme): bir sonraki üretimde yüklenecek")
+        return
+    _wan_gpu_reload_worker()
+
+
+def _wan_lipsync_is_sonu_worker():
+    """Lipsync sonrası (_wan_lipsync_offload_worker'ın karşılığı): tembel modda diskten yükleme sonraki üretime kalır."""
+    if tembel_yukleme():
+        state._WAN_TEMBEL_BIRAKILDI = True
+        print("[vram] Wan silindi, diskten yükleme bir sonraki üretime bırakıldı (tembel yükleme)")
+        return
+    _wan_lipsync_reload_worker()
+
+
+def _wan_hazirla():
+    """Üretimden hemen önce (GPU kilidi içinde, iş parçacığında): tembel bırakılan Wan'ı geri getirir.
+    PIPE yoksa diskten, CPU'daysa GPU'ya taşır. Wan zaten GPU'daysa hiçbir şey yapmaz."""
+    if state.PIPE is None:
+        if not (state._WAN_TEMBEL_BIRAKILDI or state._PIPE_RELOAD_FAILED):
+            return  # başlangıç yüklemesi sürüyor/başarısız: çağıran 503 yolunu zaten ele alır
+        _wan_lipsync_reload_worker()
+        if state.PIPE is None:
+            raise RuntimeError("Wan diskten yeniden yüklenemedi (bkz. günlük); sonraki istek yeniden dener")
+    elif not _offload_hook_var(state.PIPE) and not _wan_gpuda_mi(state.PIPE):
+        _wan_gpu_reload_worker()
+    state._WAN_TEMBEL_BIRAKILDI = False
 
 
 # ---------------------------------------------------------------------------
