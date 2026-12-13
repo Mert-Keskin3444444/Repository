@@ -701,38 +701,6 @@ def test_korku_stilinde_kose_pozitifi_yok():
 
 
 # --- Faz F: gardırop halüsinasyonu + pozlama kayması ---------------------------------------------
-def test_gardirop_sade_genis_insan_sahnesinde():
-    """Faz F: 'Parkta yürüyen bir adam' isteğinde model çapraz askılı çanta uydurdu (KK bulgusu)."""
-    r = g.gelistir("Parkta yürüyen bir adam")
-    assert "empty hands" in r["prompt"].lower() and "outfit exactly as described" in r["prompt"].lower()
-    for t in ("shoulder bag", "crossbody strap", "backpack", "handbag"):
-        assert t in r["negatif_ek"], t
-
-
-def test_kullanici_esya_isterse_sade_gardirop_yok():
-    """Çanta/şemsiye istenen sahnede 'empty hands' istenen öğeyi bastırır."""
-    for fikir in ("çantasıyla yürüyen kadın", "yağmurda şemsiyeyle yürüyen kadın",
-                  "elinde kahve tutan adam", "sırt çantasıyla yürüyen genç"):
-        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
-            assert "empty hands" not in r["prompt"].lower(), (fikir, r["prompt"])
-            assert "shoulder bag" not in r["negatif_ek"], fikir
-
-
-def test_yakin_plan_ve_lipsyncte_sade_gardirop_pozitifi_yok():
-    """Yakın plan/lipsync: 'empty hands' eli kadraja sokup çekimi genişletir (KIYAFET_YAKIN ile aynı gerekçe).
-    Negatif kadrajı genişletmediği için orada kalır."""
-    for fikir in ("kameraya konuşan kadın", "yakın plan portre gülümseyen adam"):
-        r = g.gelistir(fikir)
-        assert "empty hands" not in r["prompt"].lower(), (fikir, r["prompt"])
-        assert "shoulder bag" in r["negatif_ek"], fikir
-
-
-def test_insansiz_sahnede_gardirop_yok():
-    for fikir in ("karda koşan kırmızı tilki", "sisli kayalık sahil dalgaları"):
-        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
-            assert "empty hands" not in r["prompt"].lower() and "shoulder bag" not in r["negatif_ek"], fikir
-
-
 def test_pozlama_kararliligi_tum_sahnelerde():
     """Faz F P1: tek çekim içinde parlaklık 83.9 -> 142.5 çıktı. Turbo'da negatif ölü, pozitif şart."""
     for fikir in ("Parkta yürüyen bir adam", "Gün batımında sakin bir göl", "karda koşan kırmızı tilki",
