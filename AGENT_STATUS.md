@@ -1,7 +1,7 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 05:11
-**Genel Durum:** 🟢 Aktif — Faz F PR'ları merge edildi, pod KAPALI (Mert "test" diyene kadar açılmayacak)
+**Son Güncelleme:** 13 Aralık 2026, 08:58
+**Genel Durum:** 🟢 Aktif — Faz F PR'ları merge edildi, pod ÇALIŞIYOR (H4 Faz F doğrulama testi)
 
 ---
 
@@ -54,9 +54,10 @@
 
 | Pod ID | Durum | Not |
 |--------|-------|-----|
+| 9sbx52knw2ird5 | 🟢 RUNNING | A40 — H4 Faz F doğrulama testini koşuyor (Mert "test" dedi) |
 | nsfw56lzsbf8pd | ❌ EXITED | ~$1.34 yanık — video /root/outputs (ephemeral) içindeydi, kayıp oldu |
 
-**NOT:** Yeni pod açılmayacak — PR'lar tamamen merge+CI yeşil olana kadar pod kapalı kalacak (kural: Mert 2026-12-12 19:29).
+**KRİTİK:** Çıktı dosyasının /workspace/outputs/ (kalıcı volume) altında olduğu KANITLANMADAN pod durdurulmayacak.
 
 ---
 
