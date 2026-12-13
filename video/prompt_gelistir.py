@@ -687,6 +687,18 @@ def _fizik_zenginlestir(tr_kucuk, tur_adi, ozne_en):
     return ""
 
 
+# Araç/sürücü ölçek tutarlılığı: model araçları minyatür oyuncak araba boyutunda, insanları da
+# araç tavanına oturmuş şekilde üretiyordu. Pozitif ipucu şart: hızlı modda (CFG 1.0) negatif yok sayılır.
+ARAC_OLCEK = {
+    "pozitif": "full-size realistic vehicle with accurate real-world scale, driver properly seated inside the enclosed cabin behind the windshield, realistic human-to-car size ratio",
+    "negatif": "miniature toy car, RC car scale, tiny vehicle, giant people on small car, people sitting on car roof or hood, driver outside cabin, tilt-shift miniature effect, unreadable gibberish license plate",
+}
+
+
+def _arac_olcek(tur_adi, g):
+    return (g.get("arac_olcek") or ARAC_OLCEK) if tur_adi == "arac" else {}
+
+
 def _nesne_fizigi(tr_kucuk):
     """Faz C Görev 6a: araç/yapı/nesne fizik ipuçları (liste, 0-2 öğe).
     Tekerlekli araç + hareket bağlamı -> tekerlek dönüşü/çekiş; araç ya da nesne + durma bağlamı, ya da
@@ -861,6 +873,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     kadraj = g.get("kadraj_guvenligi", {}) if (tur_adi == "insan" or lipsync_mod) else {}
     kiyafet = _kiyafet(g, tur_adi == "insan" or lipsync_mod,
                        g["lipsync"]["cekim"] if lipsync_mod else t.get("cekim", ""), lipsync_mod)
+    arac_olcek = _arac_olcek(tur_adi, g)
     if lipsync_mod:
         ls = g["lipsync"]
         parcalar = [
@@ -887,6 +900,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             t["kamera"],
             kadraj.get("pozitif"),
             kiyafet.get("pozitif"),
+            arac_olcek.get("pozitif"),
             *hava,
             isik,
             t["lens"],
@@ -904,7 +918,8 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     return {"prompt": olumlu_yap(prompt), "negatif_turu": negatif, "tur": tur_adi, "ceviri": ozne,
             "yontem": f"kural + çeviri: {yontem}", "lipsync": lipsync_mod, "uyarilar": uyarilar,
             "negatif_ek": ", ".join(x for x in [kadraj.get("negatif", ""), kiyafet.get("negatif", ""),
-                                            *yasaklari_cevir(yasak, cihaz)] if x),
+                                                 arac_olcek.get("negatif", ""),
+                                                 *yasaklari_cevir(yasak, cihaz)] if x),
             "yasak": yasak}
 
 
@@ -1129,6 +1144,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
 
     kadraj = g.get("kadraj_guvenligi", {}) if tur_adi == "insan" else {}
     kiyafet = _kiyafet(g, tur_adi == "insan" or temel.get("lipsync"), cekim_k2, bool(temel.get("lipsync")))
+    arac_olcek = _arac_olcek(tur_adi, g)
 
     parcalar = [
         f"{cekim_k2}, {ozne}",
@@ -1138,6 +1154,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         kamera_k3 or None,
         kadraj.get("pozitif") or None,
         kiyafet.get("pozitif") or None,
+        arac_olcek.get("pozitif") or None,
         *hava_k4,
         isik_k4 or None,
         lens_k2 or None,
