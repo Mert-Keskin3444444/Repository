@@ -414,13 +414,69 @@ class KutuphaneUretici:
         return yeniden_ornekle(x, SR, bant) if bant else x
 
 
+class KatalogUretici:
+    """`kutuphane` motorunun yeni yolu: ses_kutuphanesi modülünü kullanır (önceden
+    hesaplanmış CLAP gömmeleri, tohumlu top-k seçimi, ölçülmüş LUFS'a göre seviye,
+    döngüleme). Modülün ürettiği KUT_* uyarıları `uyar()` ile işin uyarısına taşınır,
+    böylece hiçbir eksik sessizce geçmez.
+
+    Katalog (`katalog.json`) yoksa yüklenmez ve motor zinciri eski `kutuphane.json`
+    yoluna (KutuphaneUretici) düşer."""
+
+    kategori_alir = True      # MotorZinciri kanonik sfx adını bu motora geçirebilir
+
+    def __init__(self, dizin=None):
+        import ses_kutuphanesi
+        self._sk = ses_kutuphanesi
+        self._kut = ses_kutuphanesi.Kutuphane.yukle(dizin or KUTUPHANE)
+        self._bildirilen = 0
+        self._uyarilari_tasi()
+
+    def _uyarilari_tasi(self):
+        for u in self._kut.uyarilar[self._bildirilen:]:
+            uyar(f"ses kütüphanesi: {u}")
+        self._bildirilen = len(self._kut.uyarilar)
+
+    def uret(self, metin, saniye, tohum, bant=None, kategori=None, tip=None):
+        try:
+            x = self._kut.uret(metin, saniye, tohum=tohum, kategori=kategori, tip=tip)
+        finally:
+            self._uyarilari_tasi()
+        if x is None or bant is None:
+            return x
+        return yeniden_ornekle(x, self._sk.SR, bant)
+
+
+def _kutuphane_motoru():
+    """Yeni katalog varsa onu, yoksa eski kutuphane.json yolunu kullanır.
+
+    KK'nin şartı: katalog hiç ÜRETİLMEMİŞSE (KUT_KATALOG_YOK) bu normaldir, yalnız
+    günlüğe yazılır. Ama katalog ÜRETİLMİŞ de BOZUKSA (gömme uyumsuz, CLAP patlamış,
+    tamamı elenmiş...) eski yola sessizce düşmek, argmax tekrarını ve eşiksizliği
+    geri getirir ve kimse bilmez — tam bu modülün kapatmaya çalıştığı sessiz hata.
+    O yüzden KOD_KATALOG_YOK dışındaki her sebepte iş uyarısına da yazılır."""
+    try:
+        return KatalogUretici()
+    except Exception as exc:
+        import ses_kutuphanesi
+        kod = getattr(exc, "kod", None)
+        mesaj = f"[sfx] yeni ses kütüphanesi kataloğu kullanılamadı ({str(exc)[:200]}); eski kutuphane.json yolu deneniyor"
+        if kod == ses_kutuphanesi.KOD_KATALOG_YOK:
+            print(mesaj)                 # henüz üretilmemiş katalog: normal durum
+        else:
+            uyar(mesaj)                  # üretilmiş ama BOZUK katalog: sessizce geçme
+        return KutuphaneUretici()
+
+
 _URETICI_SINIFLARI = {"audioldm2": lambda: Uretici(), "stable_audio": lambda: StableAudioUretici(),
-                      "kutuphane": lambda: KutuphaneUretici()}
+                      "kutuphane": _kutuphane_motoru}
 
 
 class MotorZinciri:
     """Metinden ses motorlarını sırayla dener: yüklenemeyen ya da sonuç vermeyen motordan sonrakine
     geçer (kırmızı uyarıyla). Motorlar ilk ihtiyaçta yüklenir."""
+
+    kategori_alir = True      # kanonik sfx adını kabul eder, destekleyen motora iletir
 
     def __init__(self, adlar, siniflar=None):
         self.adlar = list(adlar)
@@ -437,13 +493,16 @@ class MotorZinciri:
                 self.yuklu[ad] = None
         return self.yuklu[ad]
 
-    def uret(self, metin, saniye, tohum, bant=None):
+    def uret(self, metin, saniye, tohum, bant=None, kategori=None, tip=None):
+        """`kategori` parser'ın kanonik sfx adıdır. Yalnız onu kullanabilen motora
+        (kategori_alir=True) geçirilir; diğer motorların imzası değişmez."""
         for ad in self.adlar:
             m = self._motor(ad)
             if m is None:
                 continue
             try:
-                x = m.uret(metin, saniye, tohum, bant)
+                x = (m.uret(metin, saniye, tohum, bant, kategori=kategori, tip=tip)
+                     if getattr(m, "kategori_alir", False) else m.uret(metin, saniye, tohum, bant))
             except Exception as exc:
                 uyar(f"ses motoru {ad} üretemedi ({str(exc)[:200]}); sıradaki motor deneniyor")
                 x = None
@@ -452,6 +511,15 @@ class MotorZinciri:
                     self.kullanilan.append(ad)
                 return x
         raise SystemExit(f"[x] hiçbir ses motoru efekt üretemedi ({', '.join(self.adlar)}): {metin}")
+
+
+def _uret(uretici, metin, saniye, tohum, bant, kategori, tip):
+    """Kanonik kategoriyi yalnız kabul eden üreticiye geçirir. `karistir` dışarıdan
+    enjekte edilen üreticileri de alıyor (testler, eski çağrılar); onların imzası
+    (metin, saniye, tohum, bant) olduğu gibi kalır."""
+    if getattr(uretici, "kategori_alir", False):
+        return uretici.uret(metin, saniye, tohum, bant, kategori=kategori, tip=tip)
+    return uretici.uret(metin, saniye, tohum, bant)
 
 
 def dongu(x, n, capraz=SR // 2):
@@ -1123,7 +1191,7 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
                 an, kaynak = (float(pencere[0]) + min(sure, float(pencere[1]))) / 2, "sahne ortası"
             # gök gürültüsü yakın düşen şimşekte parlamadan ~0.15 sn sonra duyulur
             an = min(max(0.0, an + (0.15 if sfx == "thunder" else 0.0)), sure - 0.1)
-            x = uretici.uret(metin, 5.0, 1000 + k, _AN_BANT.get(sfx))
+            x = _uret(uretici, metin, 5.0, 1000 + k, _AN_BANT.get(sfx), sfx, "nokta")
             kirp, vurus = vurus_bul(x)
             x = x[kirp:].copy()
             giris = min(len(x), int(0.03 * SR))  # kırpılan baştaki tık olmasın
@@ -1140,11 +1208,11 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
             i = next(j for j, s in enumerate(sahne) if s is o)
             a, b = sahne_araligi(sinir, i, sure)
             m = int(round((b - a) * SR))
-            x = dongu(uretici.uret(metin, b - a + 0.5, 2000 + k, _BANT.get(sfx)), m)
+            x = dongu(_uret(uretici, metin, b - a + 0.5, 2000 + k, _BANT.get(sfx), sfx, "ortam"), m)
             sahne_parcalari[i] = x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0))
             print(f"[sfx] {sfx} (sahne {i + 1}/{len(sahne)}, {a:.2f}-{b:.2f} sn): {metin}")
         else:
-            x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k, _BANT.get(sfx)), n)
+            x = dongu(_uret(uretici, metin, sure + 0.5, 2000 + k, _BANT.get(sfx), sfx, "ortam"), n)
             yatak += yatak_rampalari(x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0)))
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     if sahne_parcalari:
