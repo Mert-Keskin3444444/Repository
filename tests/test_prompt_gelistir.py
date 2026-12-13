@@ -672,3 +672,29 @@ def test_kose_pozitifi_tum_sahnelerde():
 def test_lipsync_doku_cumlesi_yarim_kalmaz():
     p = g.gelistir("kameraya konuşan kadın")["prompt"]
     assert not re.search(r"\b(?:but|and|or)\.", p), p
+
+
+def test_butce_isik_ve_havayi_korur():
+    """Y2 #270: bütçe aşılınca sondan değil önce lens/doku/sfx/son atılır; gece + yağmur ışığı kalır."""
+    fikir = "yağmurda şemsiyeyle yürüyen kadın, gece şehir"
+    for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+        p = r["prompt"]
+        assert "raindrops fall" in p.lower() and "night scene lit" in p.lower(), p
+        assert "two arms" in p.lower() and "walking kinetics" in p.lower(), p
+        assert g.kelime_sayisi(p) <= 150, g.kelime_sayisi(p)
+
+
+def test_oncelikli_derle_atma_sirasi():
+    parca = [(None, "Alpha beta gamma"), ("lens", "Lens " * 5), ("son", "Son " * 5), (None, "Light delta")]
+    kur = lambda ms: " ".join(ms)
+    p = g._oncelikli_derle(parca, kur, 10)
+    assert "Son" not in p and "Lens" in p and p.endswith("Light delta"), p
+    p = g._oncelikli_derle(parca, kur, 5)
+    assert "Son" not in p and "Lens" not in p and "Light delta" in p, p
+
+
+def test_korku_stilinde_kose_pozitifi_yok():
+    for fikir in ("karanlık koridorda korku dolu yürüyen kadın", "gerilim dolu gece sokakta koşan adam"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "clean frame corners" not in r["prompt"].lower(), (fikir, r["prompt"])
+            assert "three arms" in r["negatif_ek"], fikir
