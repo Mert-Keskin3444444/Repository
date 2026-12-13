@@ -1,6 +1,9 @@
 name: CI — Video Altyapısı Denetimleri
 
 on:
+  # pr-drift-sync.yml, PR dalını main ile güncelledikten sonra bu iş akışını workflow_dispatch ile
+  # başlatır: github-actions[bot]'un açtığı pull_request koşuları "action_required"da (elle onay) kalıyordu.
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
