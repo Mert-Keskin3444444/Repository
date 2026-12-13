@@ -278,13 +278,32 @@ def test_tts_bitince_kalan_sure_sessiz_kalmaz_ve_sonda_soner(sm, tmp_path):
     assert son < orta * 0.25, (son, orta)              # son 0.5 sn'de sönmüş
 
 
+def _rampa_kazanci(sm, giris, cikis, i, pencere=960):
+    """[i, i+pencere) aralığında çıkış/giriş RMS oranı: rampanın o andaki kazancı."""
+    a = np.sqrt((cikis[i:i + pencere].astype(np.float64) ** 2).mean())
+    b = np.sqrt((giris[i:i + pencere].astype(np.float64) ** 2).mean())
+    return float(a / b) if b else 0.0
+
+
 def test_yatak_rampalari(sm):
-    x = sm.yatak_rampalari(np.ones(48000 * 4, np.float32))
-    assert x[0] == 0 and x[int(0.05 * 48000)] == pytest.approx(1.0)        # 50 ms giriş
-    assert x[-1] == 0 and x[-int(0.25 * 48000)] == pytest.approx(0.5, abs=0.01)   # 0.5 sn doğrusal solma
-    assert x[int(3.4 * 48000)] == 1.0
-    k = sm.yatak_rampalari(np.ones(48000, np.float32))   # 1 sn: rampa çeyreği aşmaz
-    assert k[int(0.5 * 48000)] == 1.0
+    # Sabit 1.0 değil sinüs: yatak artık DC/gürültü süzgecinden geçiyor (H4 S6), DC tamamen alınır.
+    t = np.arange(48000 * 4) / 48000
+    g = np.sin(2 * np.pi * 300 * t).astype(np.float32)
+    x = sm.yatak_rampalari(g)
+    assert x[0] == 0 and x[-1] == 0
+    assert _rampa_kazanci(sm, g, x, int(0.06 * 48000)) == pytest.approx(1.0, abs=0.02)   # 50 ms giriş bitti
+    assert _rampa_kazanci(sm, g, x, int(3.75 * 48000)) == pytest.approx(0.5, abs=0.03)   # 0.5 sn doğrusal solma
+    assert _rampa_kazanci(sm, g, x, int(3.4 * 48000)) == pytest.approx(1.0, abs=0.02)
+    k = sm.yatak_rampalari(g[:48000])                 # 1 sn: rampa çeyreği aşmaz
+    assert _rampa_kazanci(sm, g[:48000], k, int(0.5 * 48000)) == pytest.approx(1.0, abs=0.02)
+
+
+def test_yatak_dc_tasimaz(sm):
+    """Faz F S6: yatak 3. saniyeden sonra -0.013'e varan DC taşıyordu, tepe payını yiyordu."""
+    t = np.arange(48000 * 4) / 48000
+    g = (np.sin(2 * np.pi * 300 * t) * 0.3 - 0.2).astype(np.float32)
+    x = sm.yatak_rampalari(g)
+    assert abs(float(x[48000:96000].mean())) < 1e-3
 
 
 def test_mmaudio_yoksa_audioldm2ye_duser(sm, tmp_path):
@@ -369,13 +388,16 @@ def test_kisik_karisim_yayin_seviyesine_cikar(sm, tmp_path):
     assert -17.5 < lufs < -14.5 and tp <= -1.0
 
 
-def test_yayin_seviyesi_tepe_sinirinda_durur_dogrusal(sm):
+def test_yayin_seviyesi_tepe_sinirinda_limitli_loudnorma_duser(sm):
+    """H4 S3: tepe tavanı doğrusal kazancı kesiyorsa hedefin 1 LU altına düşülmez, limitlenir.
+    Faz F'te bu yüzden çıktı -20.0 LUFS geldi (hedef -16.0) ve hiçbir şey uyarmadı."""
     x = np.full(48000, 0.1, np.float32)
-    # -30 LUFS, tepe -3 dBTP: -16'ya +14 dB gerekir ama tepe ancak +1.5 dB izin verir
-    y, af = sm.yayin_seviyesi(x, olc=lambda _: (-20.0, -3.0))
-    assert af == [] and abs(20 * np.log10(y[0] / x[0]) - 1.5) < 1e-3
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: (-20.0, -3.0))     # +1.5 dB izin: -18.5 LUFS, hedefin 2.5 LU altı
+    assert af and "loudnorm" in af[1] and abs(20 * np.log10(y[0] / x[0]) - 1.5) < 1e-3
     y, af = sm.yayin_seviyesi(x, olc=lambda _: (-30.0, -3.0))
-    assert af and "loudnorm" in af[1]                 # doğrusal kazanç QC alt sınırına yetmiyor
+    assert af and "loudnorm" in af[1]                 # doğrusal kazanç hedefe hiç yetmiyor
+    y, af = sm.yayin_seviyesi(x, olc=lambda _: (-20.0, -8.0))     # +4 dB izin: tam hedef, limitleme yok
+    assert af == []
     y, af = sm.yayin_seviyesi(x, olc=lambda _: None)  # sessiz: dokunma
     assert af == [] and y is x
 

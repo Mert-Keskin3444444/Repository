@@ -34,6 +34,8 @@ DEFAULT_THRESHOLDS = {
     "eff_res_min_pct":     80.0,  # hedef boyutun min %'si
     "audio_lufs_min":     -23.0,  # min entegre LUFS
     "audio_lufs_max":      -9.0,  # max entegre LUFS
+    "audio_lufs_hedef":   -16.0,  # hedef entegre LUFS (sfx_miks.HEDEF_LUFS ile aynı)
+    "audio_lufs_tolerans":  1.0,  # hedeften bu kadar LU sapma uyarı verir (Faz F: -20.0 geldi, kapı sustu)
     "audio_tp_max_db":     -1.0,  # true peak maks (klipling esigi)
     "duration_tolerance_pct": 15.0,  # max % sure sapmasi
     "stutter_max_pct":     5.0,   # max % titreme karesi (60fps)
@@ -361,6 +363,14 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
                 errors.append(f"audio_too_quiet: {integ:.1f} LUFS < {lufs_min}")
             elif integ > lufs_max:
                 errors.append(f"audio_too_loud: {integ:.1f} LUFS > {lufs_max}")
+            # Faz F (H4): çıktı -20.0 LUFS geldi, hedef -16.0. -23..-9 penceresi hedefe göre çok geniş
+            # olduğu için kapı "geçti" dedi ve 4 LU eksik seviye sessizce yayına gitti. Hedeften sapma
+            # işi reddetmez (dinamik kararı miks tarafında) ama rapora ve iş uyarısına düşer.
+            hedef = thr.get("audio_lufs_hedef")
+            tolerans = float(thr.get("audio_lufs_tolerans", 1.0))
+            if hedef is not None and abs(integ - float(hedef)) > tolerans:
+                result["seviye_uyarisi"] = (f"audio_level_off_target: {integ:.1f} LUFS, hedef {float(hedef):.1f} "
+                                            f"(±{tolerans:.1f} LU)")
             if tp > tp_max:
                 errors.append(f"audio_clipping: true_peak {tp:.1f} dBTP > {tp_max}")
         except (TypeError, ValueError):
@@ -601,8 +611,11 @@ def run_qc(
     veto_sonucu = veto_kuralı_uygula(qc_son_dict, audio_qc_dict, vision_score=0.0)
 
     gecti = len(errors) == 0 and veto_sonucu["karar"] == "ONAYLANDI"
+    # Reddetmeyen ama raporlanması gereken sapmalar (Faz F: hedeften 4 LU düşük seviye sessizce geçmişti).
+    uyarilar = [u for u in (checks.get("audio", {}).get("seviye_uyarisi"),) if u]
     return {
         "pass": gecti,
+        "uyarilar": uyarilar,
         "karar": veto_sonucu["karar"],
         "veto": veto_sonucu["veto"],
         "p0": veto_sonucu["p0"],

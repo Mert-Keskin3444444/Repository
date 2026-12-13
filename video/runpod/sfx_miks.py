@@ -1058,6 +1058,11 @@ def mmaudio_uret(video, olaylar, sure, calistir=subprocess.run, tohum=42):
 HEDEF_LUFS = -16.0
 TAVAN_DBTP = -1.5      # AAC kodlaması tepeyi ~0.5 dB artırabilir; QC -1 dBTP için pay
 QC_MIN_LUFS = -23.0
+# Faz F ölçümü (H4): çıktı -20.0 LUFS geldi, hedef -16.0. Doğrusal kazanç tepe tavanında kesilmişti ve
+# limitli loudnorm'a düşme koşulu QC alt sınırına (-22.5) bağlı olduğu için 4.0 LU eksik seviye sessizce
+# yayına gitti; QC de -23..-9 aralığını istediği için "geçti" dedi. Hedeften bu kadar sapma kabul edilmez.
+SEVIYE_TOLERANS = 1.0  # hedefin bu kadar LU altına düşülürse limitli loudnorm devreye girer
+DC_KESIM_HZ = 25.0     # DC + bu frekansın altındaki gürültü süzgeci (yüksek geçiren)
 
 
 def ses_olc(x):
@@ -1074,10 +1079,33 @@ def ses_olc(x):
     return None if i < -70 else (i, tp)
 
 
+def dc_rumble_temizle(x, kesim=DC_KESIM_HZ):
+    """DC ofsetini ve kesim frekansının (25 Hz) altını alır: birinci derece yüksek geçiren.
+    Faz F ölçümü (H4, S6): yatak 3. saniyeden sonra -0.013'e varan DC taşıyordu ve en güçlü bant
+    0-100 Hz'di; ikisi de tepe payını yiyip seviye kazancını erken kesiyordu.
+    scipy yok, hareketli ortalama çıkarmak ise tarak etkisiyle 300 Hz'i +0.5 dB bozuyor (ölçüldü),
+    bu yüzden klasik tek kutuplu özyineleme: y[n] = a*(y[n-1] + x[n] - x[n-1]). 10 sn ses ~0.2 sn."""
+    x = np.asarray(x, np.float32)
+    if x.ndim != 1 or len(x) < 2:
+        return x
+    a = float(1.0 / (1.0 + 2.0 * np.pi * float(kesim) / SR))
+    y = np.empty(len(x), np.float32)
+    onceki_x = float(x[0])
+    onceki_y = 0.0
+    y[0] = 0.0
+    for i in range(1, len(x)):
+        simdiki = float(x[i])
+        onceki_y = a * (onceki_y + simdiki - onceki_x)
+        onceki_x = simdiki
+        y[i] = onceki_y
+    return y
+
+
 def yayin_seviyesi(mix, olc=ses_olc):
     """Karışımı doğrusal kazançla HEDEF_LUFS'a getirir (dinamik bozulmaz, ducking oranı korunur).
-    Tepe sınırı izin vermezse kazanç TAVAN_DBTP'de durur; sonuç QC alt sınırının altında kalırsa
-    ffmpeg loudnorm (true peak limitli) devreye girer. -> (mix, ek ffmpeg -af argümanları)"""
+    Tepe sınırı doğrusal kazanca izin vermiyor ve sonuç hedefin SEVIYE_TOLERANS LU altına düşüyorsa
+    ffmpeg loudnorm (true peak limitli) devreye girer: hedefe varmak için sert kırpma değil limitleme.
+    -> (mix, ek ffmpeg -af argümanları)"""
     olcum = olc(mix)
     if olcum is None:
         # Ölçüm ayrıştırılamadıysa ya da karışım -70 LUFS altındaysa seviye hiç ayarlanmıyordu ve bu
@@ -1089,8 +1117,9 @@ def yayin_seviyesi(mix, olc=ses_olc):
     kazanc = min(HEDEF_LUFS - lufs, TAVAN_DBTP - tp)
     mix = mix * np.float32(10 ** (kazanc / 20))
     sonuc = lufs + kazanc
-    if sonuc < QC_MIN_LUFS + 0.5:
-        print(f"[sfx] seviye {lufs:.1f} LUFS, tepe {tp:.1f} dBTP: doğrusal kazanç yetmiyor, limitli loudnorm")
+    if sonuc < HEDEF_LUFS - SEVIYE_TOLERANS:
+        print(f"[sfx] seviye {lufs:.1f} LUFS, tepe {tp:.1f} dBTP: doğrusal kazanç hedefe yetmiyor "
+              f"({sonuc:.1f} LUFS), limitli loudnorm")
         return mix, ["-af", f"loudnorm=I={HEDEF_LUFS}:TP={TAVAN_DBTP}:LRA=11,aresample={SR}"]
     print(f"[sfx] seviye {lufs:.1f} -> {sonuc:.1f} LUFS ({kazanc:+.1f} dB), tepe {tp + kazanc:.1f} dBTP")
     return mix, []
@@ -1119,8 +1148,10 @@ def video_baslangici(video):
 
 
 def yatak_rampalari(x):
-    """Ortam yatağı: YATAK_GIRIS_SN'de girer, son YATAK_SOLMA_SN'de söner (kısa videoda çeyreğini aşmaz)."""
-    x = np.array(x, dtype=np.float32, copy=True)
+    """Ortam yatağı: DC/gürültü süzgecinden geçer, YATAK_GIRIS_SN'de girer, son YATAK_SOLMA_SN'de söner
+    (kısa videoda çeyreğini aşmaz). Süzgeç yalnız yatağa uygulanır: konuşma ve tek seferlik efektler
+    dokunulmadan kalır (Faz F S6: DC yatakla birlikte 3. saniyeden sonra geliyordu)."""
+    x = np.array(dc_rumble_temizle(x), dtype=np.float32, copy=True)
     n = len(x)
     giris, solma = min(n // 4, int(YATAK_GIRIS_SN * SR)), min(n // 4, int(YATAK_SOLMA_SN * SR))
     if giris:
@@ -1174,7 +1205,11 @@ def sahne_birlestir(parcalar, sinir, n, gecis=SAHNE_GECIS_SN):
             continue
         x = np.asarray(x, np.float32)[:m]
         if len(x) < m:
-            x = np.pad(x, (0, m - len(x)))
+            # Faz F ölçümü (H4, S4): kısa gelen son parça sıfırla doldurulunca videonun son 60 ms'i
+            # birebir dijital sessizlik oluyordu (içerik 9.9400 s'de -29 dBFS'ten tek örnekte sıfıra
+            # düşüyordu). Yansımalı dolgu ortamı sürdürür; parça çok kısaysa sıfıra düşülür.
+            eksik = m - len(x)
+            x = np.pad(x, (0, eksik), mode="reflect" if len(x) > eksik else "constant")
         t = np.arange(ia, ib) / SR
         w = np.ones(m, np.float32)
         if i > 0:

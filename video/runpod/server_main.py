@@ -373,10 +373,13 @@ async def _apply_qc(path: str, duration_secs: float, resolution: str,
             "p0":           qc.get("p0", []),
             "p1":           qc.get("p1", []),
             "errors":       qc.get("errors", []),
+            "uyarilar":     qc.get("uyarilar", []),
             "elapsed_secs": qc.get("elapsed_secs"),
         }
         if not qc["pass"]:
             print("[qc] UYARI: kalite basarisiz — video yine de teslim ediliyor")
+        for _u in summary["uyarilar"]:
+            print(f"[qc] UYARI: {_u}")
         return summary
     except Exception as _qce:
         print(f"[qc] beklenmedik hata, atlaniyor: {_qce}")
@@ -760,6 +763,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         _tekrar_uyari = _qc_tekrar_uyarisi(qc_result)
         if _tekrar_uyari:
             job["warning"] = "; ".join(filter(None, [job.get("warning"), _tekrar_uyari]))
+        for _qc_u in (qc_result.get("uyarilar") or []):
+            if _qc_u not in (job.get("warning") or ""):
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), _qc_u]))
         _red = _qc_is_reddi(qc_result)
         if _red:
             job["red_video"] = os.path.basename(path)
@@ -1717,8 +1723,10 @@ async def generate(req: GenerateRequest):
 
         resp_headers = {"X-Elapsed": str(round(elapsed, 1))}
         _ku = _konusma_uyarisi(prompt_stripped, req.speech)
+        # H4/Y2: qc_result["uyarilar"] (örn. ses seviyesi) iş yolunda job["warning"]'e bağlıydı
+        # (satır ~766) ama sync /generate yolunda hiç header'a çıkmıyordu — sessiz kayboluyordu.
         _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari,
-                                            req._etiket_uyarisi]))
+                                            req._etiket_uyarisi, *((qc_result or {}).get("uyarilar") or [])]))
         if _uyarilar:
             resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
         if enhanced_prompt:
