@@ -265,3 +265,35 @@ def test_is_akisi_tekrar_uyarisini_isler(sm):
     blok = kaynak[kaynak.index("rife_yedek=bool(job.get(\"rife_yedek\"))"):]
     blok = blok[:blok.index("_red = _qc_is_reddi(qc_result)")]
     assert "_qc_tekrar_uyarisi(qc_result)" in blok and 'job["warning"]' in blok
+
+
+def test_apply_qc_uyarilari_tasir(sm, monkeypatch):
+    """qc_kapisi.run_qc'nin üretebildiği (örn. ses seviyesi hedeften saptı) uyarıları _apply_qc
+    özetine taşır ve loglar (KK kuralı: sessizce başarısız olabilen her yol logda ve iş uyarısında
+    görünür olmalı)."""
+    def sahte(path, dur, res, **kw):
+        return {"pass": True, "karar": "ONAYLANDI", "p0": [], "p1": [], "errors": [],
+                "uyarilar": ["audio_level_off_target: -20.0 LUFS, hedef -16.0 (±1.0 LU)"]}
+
+    monkeypatch.setattr(sm, "_QC_OK", True)
+    monkeypatch.setattr(sm, "_run_qc", sahte)
+    sonuc = asyncio.run(sm._apply_qc("x.mp4", 5.0, "1080p"))
+    assert sonuc["uyarilar"] == ["audio_level_off_target: -20.0 LUFS, hedef -16.0 (±1.0 LU)"]
+
+
+def test_apply_qc_uyari_yoksa_bos_liste(sm, monkeypatch):
+    def sahte(path, dur, res, **kw):
+        return {"pass": True, "karar": "ONAYLANDI", "p0": [], "p1": [], "errors": []}
+
+    monkeypatch.setattr(sm, "_QC_OK", True)
+    monkeypatch.setattr(sm, "_run_qc", sahte)
+    sonuc = asyncio.run(sm._apply_qc("x.mp4", 5.0, "1080p"))
+    assert sonuc["uyarilar"] == []
+
+
+def test_qc_uyarilari_is_uyarisina_baglanir():
+    """server_main._run_generate_job_ic içinde qc_result["uyarilar"] job["warning"]'e yazılmalı
+    (KK kuralı: sessizce başarısız olabilen her yol hem loga hem iş uyarısına çıkmalı)."""
+    src = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
+    govde = src[src.index('qc_result = await _apply_qc('):src.index("_red = _qc_is_reddi(qc_result)")]
+    assert 'qc_result.get("uyarilar")' in govde and 'job["warning"]' in govde
