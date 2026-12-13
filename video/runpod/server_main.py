@@ -953,6 +953,19 @@ def _mekan(metin):
         return None
 
 
+_TIRNAKLI = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»|„[^“”]*[“”]')
+
+
+def _ortam_tarifi(prompt, speech=None) -> str:
+    """Ortam yatağı tarifi: görsel prompt, konuşma metni ÇIKARILMIŞ (FAZ D Madde 1). TTS metni ses modeline
+    girerse (MMAudio/AudioLDM2) onu seslendirmeye çalışıp anlamsız konuşma üretir."""
+    metin = _TIRNAKLI.sub(" ", prompt or "")
+    konusma = " ".join((speech or "").split())
+    if len(konusma) >= 4:
+        metin = re.sub(re.escape(konusma), " ", " ".join(metin.split()), flags=re.IGNORECASE)
+    return " ".join(metin.split()).strip(" ,.;:-")[:80]
+
+
 def _oto_ortam_sesi(req) -> bool:
     """Videonun tamamına prompttan otomatik ortam yatağı ekle: hiçbir an sessiz kalmasın (FAZ C, 12 Ara).
 
@@ -971,7 +984,7 @@ def _oto_ortam_sesi(req) -> bool:
     olaylar = list(req.sfx_events or [])
     if any(o.get("mod", "ortam") == "ortam" for o in olaylar) or len(olaylar) >= 12:
         return False
-    metin = " ".join((req.prompt or "").split())[:80]
+    metin = _ortam_tarifi(req.prompt, req.speech)
     if not metin:
         return False
     req.sfx_events = olaylar + [{"sfx": metin, "mod": "ortam", "hafif": False, "pencere": None, "kesim": False,
