@@ -1,5 +1,7 @@
 name: Kontrol (GPU'suz)
 on:
+  # pr-drift-sync.yml bot güncellemesinden sonra workflow_dispatch ile başlatır (bkz. ci.yml).
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]

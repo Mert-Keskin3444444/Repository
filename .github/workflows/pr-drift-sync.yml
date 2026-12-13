@@ -8,40 +8,59 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write   # CI iş akışlarını workflow_dispatch ile başlatmak için
 
 jobs:
   sync-open-prs:
     name: "claude/* PR'larını main ile güncelle"
     runs-on: ubuntu-latest
     steps:
-      - name: Açık claude/* PR'larını güncelle
+      - name: Açık claude/* PR'larını güncelle ve CI'ı başlat
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const { data: pulls } = await github.rest.pulls.list({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 100,
-            });
+            // GITHUB_TOKEN ile yapılan updateBranch, PR'da github-actions[bot] adına "synchronize"
+            // olayı üretir; bu olayın pull_request koşuları "action_required"da (elle onay) kalıyor ve
+            // PR'ın yeni HEAD'i CI'sız bekliyordu (13 Ara: #255 ve ses-tarifi PR'ı). workflow_dispatch
+            // GITHUB_TOKEN ile de koşu başlatabilen tek olay türü: güncellenen dalın yeni HEAD'i için
+            // CI iş akışları açıkça başlatılır, sonuçlar aynı commit'e (dolayısıyla PR'a) yazılır.
+            const CI_ISLERI = ['ci.yml', 'kontrol.yml'];
+            const { owner, repo } = context.repo;
+            const bekle = ms => new Promise(r => setTimeout(r, ms));
 
-            const claudePRs = pulls.filter(pr =>
-              pr.head.ref.startsWith('claude/') && !pr.draft
-            );
-
+            const { data: pulls } = await github.rest.pulls.list({ owner, repo, state: 'open', per_page: 100 });
+            const claudePRs = pulls.filter(pr => pr.head.ref.startsWith('claude/') && !pr.draft
+                                                 && pr.head.repo && pr.head.repo.full_name === `${owner}/${repo}`);
             console.log(`Güncelleme adayı ${claudePRs.length} PR bulundu.`);
 
             for (const pr of claudePRs) {
+              const eskiSha = pr.head.sha;
               try {
-                await github.rest.pulls.updateBranch({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: pr.number,
-                });
-                console.log(`#${pr.number} (${pr.head.ref}) güncellendi.`);
+                await github.rest.pulls.updateBranch({ owner, repo, pull_number: pr.number, expected_head_sha: eskiSha });
               } catch (err) {
                 // Zaten güncel veya conflict — atla, merge yöneticisi halleder
                 console.log(`#${pr.number} atlandı: ${err.message}`);
+                continue;
+              }
+              // updateBranch eşzamansız (202): yeni HEAD görünene kadar en çok ~60 sn bekle
+              let yeniSha = eskiSha;
+              for (let i = 0; i < 20 && yeniSha === eskiSha; i++) {
+                await bekle(3000);
+                const { data } = await github.rest.pulls.get({ owner, repo, pull_number: pr.number });
+                yeniSha = data.head.sha;
+              }
+              if (yeniSha === eskiSha) {
+                console.log(`#${pr.number} (${pr.head.ref}): yeni HEAD görünmedi, CI başlatılmadı`);
+                continue;
+              }
+              console.log(`#${pr.number} (${pr.head.ref}) güncellendi: ${eskiSha.slice(0, 7)} -> ${yeniSha.slice(0, 7)}`);
+              for (const is of CI_ISLERI) {
+                try {
+                  await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: is, ref: pr.head.ref });
+                  console.log(`  ${is} başlatıldı`);
+                } catch (err) {
+                  core.warning(`#${pr.number} ${is} başlatılamadı: ${err.message}`);
+                }
               }
             }
