@@ -26,14 +26,25 @@ Lisans üç kez denetlenir: kaynak sorgusunda süzgeç, indirmeden önce
 | Pixabay, Mixkit, ZapSplat | kendi lisansları | Alınmaz: CC0 değil, yeniden dağıtım kısıtlı / atıf yükümlülüğü. |
 | Sonniss GDC bundle | Sonniss royalty-free | 2. kademe, varsayılan KAPALI (`MERT_SFX_KUTUPHANE_KADEME2=1`). |
 
-### CC0 ile PDM farkı (önemli)
+### CC0 ile PDM farkı (önemli) — GM'nin 3 şartlı kararı
 
-**CC0 bir hak feragatidir**, **Public Domain Mark (PDM) ise bir beyandır**: "bu eserde
-bilinen telif hakkı yok". Internet Archive'daki alan kaydı arşivlerinin çoğu PDM
-taşıyor ve kayıtçı adı belli. İkisi kataloğa **ayrı kodlarla** (`CC0-1.0`, `PDM-1.0`)
-yazılır, böylece PDM'li klipler tek sorguyla ayıklanabilir. `MERT_SFX_PDM=0` ile
-PDM'li hiçbir klip toplanmaz. Bu bir hukuki yorum, kesinlik değil: PDM'li kaynaklara
-güvenip güvenmemek kalite kontrol ve Y2'nin kararıdır.
+**CC0 bir hak feragatidir** (hak sahibinin kendi beyanı). **Public Domain Mark (PDM)**
+ise çoğunlukla **üçüncü kişinin** "bu zaten kamuya ait" beyanıdır; Internet Archive'da
+bunu genelde yükleyen koyar, yükleyen hak sahibi olmayabilir.
+
+KK (10:39) PDM'yi varsayılan dışla dedi: ticari üründe yanlış etiketli tek klip geri
+alınamaz bir talep riski taşır. GM (13:14) bunu ölçümle (PDM kapalıyken Archive.org
+10 sorguda 368→156 dosyaya düşüyor) üç şartla **varsayılan AÇIK**'a çevirdi:
+
+1. PDM klipleri kataloğa `yukleyen` + `beyan` (ham lisans metni) alanlarıyla girer —
+   bu ikisi okunamayan öğe PDM olarak da kataloğa **girmez** (`archive_ara`).
+2. PDM klipleri ayrıca `pdm_manifest.json`'a yazılır.
+3. `python tools/ses_kutuphanesi/topla.py --cikti <dizin> --pdm-temizle` tek komutla
+   PDM kliplerini katalogdan ve diskten çıkarır — KK'nin önerdiği davranışa dönüş.
+
+`MERT_SFX_PDM=0` ile toplama anında PDM hiç kabul edilmez (KK'nin eski varsayılanı).
+CC0 hiçbir koşulda etkilenmez, her zaman kabul edilir. İkisi kataloğa **ayrı
+kodlarla** (`CC0-1.0`, `PDM-1.0`) yazılır.
 
 Freesound'un **sesleri** CC0'dır, ama Freesound **API'sinin** şartları API'nin ticari
 kullanımını kısıtlar. Bu yüzden toplama **tek seferlik ve çevrimdışıdır**: üründe

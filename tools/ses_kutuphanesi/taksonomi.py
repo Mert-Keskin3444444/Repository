@@ -277,13 +277,38 @@ def kategori_haritasi():
     return {ad: (terimler, tip, hedef) for ad, terimler, tip, hedef in TAKSONOMI}
 
 
+# GM'nin kararı (2026-12-13 13:14): 5.100 hedefi anahtarsız kaynaklarla tutmuyor
+# (bkz. KAYNAK_KAPSAMI.md), ama Mert'in en çok önemsediği gerçek dünya kategorileri
+# taban 8'le yetersiz kalır. Bu kategorilerde taban 20'ye çıkar; geri kalanında 8.
+ONCELIKLI_KATEGORILER = {
+    # yüzey bazlı ayak sesleri
+    "footsteps", "footsteps_running", "footsteps_gravel", "footsteps_grass",
+    "footsteps_wood", "footsteps_snow", "footsteps_sand", "footsteps_water",
+    "footsteps_stairs", "footsteps_heels", "footsteps_boots",
+    # nefes
+    "breathing", "breathing_heavy", "breath_single",
+    # su
+    "water_splash", "swimming_pool", "swimming_strokes", "river_stream",
+    "waterfall", "ocean_waves", "underwater", "lake_shore",
+    # rüzgârın çeşitleri
+    "wind", "wind_light", "wind_storm", "snow_wind", "wind_through_trees", "wind_desert",
+    # orman, trafik, kalabalık
+    "forest_ambience", "city_traffic", "crowd_chatter",
+}
+TABAN_KATEGORI = 8
+TABAN_ONCELIKLI = 20
+
+
 def olcekle(toplam):
-    """Hedef adetleri verilen toplama göre orantılı ölçekler (kategori başına en az 8:
-    tohumlu top-k seçiminin tekrar üretmemesi için gereken taban). Döndürdüğü toplam
-    tabanlar yüzünden istenen toplamdan biraz sapabilir."""
+    """Hedef adetleri verilen toplama göre orantılı ölçekler. Taban kategori başına
+    8 (tohumlu top-k seçiminin tekrar üretmemesi için gereken asgari); Mert'in en
+    çok önemsediği gerçek dünya kategorilerinde (ÖNCELIKLI_KATEGORILER) taban 20.
+    Döndürdüğü toplam tabanlar yüzünden istenen toplamdan biraz sapabilir."""
     taban = toplam_hedef()
     carpan = float(toplam) / taban if taban else 1.0
-    return [(ad, terimler, tip, max(8, int(round(hedef * carpan))))
+    return [(ad, terimler, tip,
+             max(TABAN_ONCELIKLI if ad in ONCELIKLI_KATEGORILER else TABAN_KATEGORI,
+                 int(round(hedef * carpan))))
             for ad, terimler, tip, hedef in TAKSONOMI]
 
 

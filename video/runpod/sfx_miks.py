@@ -446,12 +446,23 @@ class KatalogUretici:
 
 
 def _kutuphane_motoru():
-    """Yeni katalog varsa onu, yoksa eski kutuphane.json yolunu kullanır."""
+    """Yeni katalog varsa onu, yoksa eski kutuphane.json yolunu kullanır.
+
+    KK'nin şartı: katalog hiç ÜRETİLMEMİŞSE (KUT_KATALOG_YOK) bu normaldir, yalnız
+    günlüğe yazılır. Ama katalog ÜRETİLMİŞ de BOZUKSA (gömme uyumsuz, CLAP patlamış,
+    tamamı elenmiş...) eski yola sessizce düşmek, argmax tekrarını ve eşiksizliği
+    geri getirir ve kimse bilmez — tam bu modülün kapatmaya çalıştığı sessiz hata.
+    O yüzden KOD_KATALOG_YOK dışındaki her sebepte iş uyarısına da yazılır."""
     try:
         return KatalogUretici()
     except Exception as exc:
-        print(f"[sfx] yeni ses kütüphanesi kataloğu kullanılamadı ({str(exc)[:200]}); "
-              "eski kutuphane.json yolu deneniyor")
+        import ses_kutuphanesi
+        kod = getattr(exc, "kod", None)
+        mesaj = f"[sfx] yeni ses kütüphanesi kataloğu kullanılamadı ({str(exc)[:200]}); eski kutuphane.json yolu deneniyor"
+        if kod == ses_kutuphanesi.KOD_KATALOG_YOK:
+            print(mesaj)                 # henüz üretilmemiş katalog: normal durum
+        else:
+            uyar(mesaj)                  # üretilmiş ama BOZUK katalog: sessizce geçme
         return KutuphaneUretici()
 
 

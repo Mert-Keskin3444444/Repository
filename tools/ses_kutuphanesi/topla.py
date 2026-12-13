@@ -17,16 +17,16 @@ kullanılmaz, üyelik/API anahtarı gerektiren hiçbir kaynak kullanılmaz.
   hf          — Hugging Face'teki CC0 lisanslı ses dataset'leri. Lisans dataset'in
                 kendi `cardData.license` alanından doğrulanır; cc0-1.0 değilse
                 dataset'e hiç dokunulmaz.
-  oga_dump    — nyuuzyou/OpenGameArt-CC0 dataset'inin Sound_Effect zip paketleri
-                (~4 GB, tamamı CC0, jsonl manifestli). Toplu iniş, hız sınırı yok.
+  archive     — Internet Archive, CC0 / kamu malı ses öğeleri (PDM dahil, bkz.
+                PDM_LISANS yorumu; `--pdm-temizle` ile geri alınabilir).
   commons     — Wikimedia Commons, yalnız CC0 / kamu malı ses dosyaları.
-  archive     — Internet Archive, yalnız CC0 / kamu malı ses öğeleri.
-  opengameart — OpenGameArt sitesi, yalnız CC0 süzgeci (oga_dump'a göre yavaş).
+  opengameart — OpenGameArt sitesi, yalnız CC0 süzgeci.
 
 Kullanım:
   python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane \
-      --kaynak freesound --toplam 5100
+      --kaynak archive --toplam 5100
   python tools/ses_kutuphanesi/topla.py --cikti /tmp/kut --kaynak opengameart --kuru
+  python tools/ses_kutuphanesi/topla.py --cikti /workspace/sfx_kutuphane --pdm-temizle
 
 İndirilen dosyalar güvenilmez veridir: her biri kendi dizinine iner, ffprobe ile
 doğrulanır, ffmpeg ile 48 kHz FLAC'a yeniden kodlanır (ham dosya saklanmaz).
@@ -58,10 +58,21 @@ KABUL_LISANS = {
     "public domain": "CC0-1.0",
     "publicdomain": "CC0-1.0",
 }
-# Public Domain Mark AYRI tutulur: CC0 bir HAK FERAGATİDİR, PDM ise "bilinen telif
-# yok" BEYANIDIR. Internet Archive'daki alan kaydı arşivlerinin (ör. radio aporee)
-# çoğu PDM taşıyor ve kayıtçı adı belli. Denetlenebilir kalsın diye kataloğa kendi
-# kodu ile yazılır; MERT_SFX_PDM=0 ile tamamen dışlanabilir.
+# Public Domain Mark AYRI tutulur: CC0 bir HAK FERAGATİDİR (hak sahibinin kendi
+# beyanı); PDM ise genellikle ÜÇÜNCÜ KİŞİNİN "bu zaten kamuya ait" BEYANIDIR ve
+# Internet Archive'da çoğu zaman yükleyen koyar — yükleyen hak sahibi olmayabilir.
+#
+# KK (2026-12-13 10:39) PDM'yi varsayılan DIŞLA dedi: ticari üründe yanlış etiketli
+# tek klip geri alınamaz bir talep riski taşır. GM (13:14) bunu ÜÇ ŞARTLA AÇIK'a
+# çevirdi: dışlamak gerçek dünya kapsamasını öldürüyor (ölçüm: KAYNAK_KAPSAMI.md,
+# PDM kapalıyken Archive.org 10 sorguda 368->156 dosyaya düşüyor). Şartlar:
+#   (a) PDM klipleri kataloğa `yukleyen` + `beyan` (ham lisans metni) alanlarıyla
+#       girer — denetim izi CC0'dan daha kalın tutulur;
+#   (b) bu iki alan okunamayan öğe PDM olarak da kataloğa GİRMEZ (archive_ara);
+#   (c) PDM klipleri ayrıca `pdm_manifest.json`'a yazılır (bkz. `topla()`), tek
+#       komutla (`temizle_pdm_manifesti`) katalogdan ve diskten çıkarılabilsin diye.
+# Bu GM'nin KK'yi bu tek noktada override ettiği bir karardır; KK'ye bildirildi.
+# MERT_SFX_PDM=0 ile eski (KK'nin) davranışa dönülebilir.
 PDM_LISANS = {
     "http://creativecommons.org/publicdomain/mark/1.0/": "PDM-1.0",
     "https://creativecommons.org/publicdomain/mark/1.0/": "PDM-1.0",
@@ -187,7 +198,13 @@ def hf_ara(terim, adet, fren):
 
 
 def archive_ara(terim, adet, fren):
-    """Internet Archive: yalnız CC0 / kamu malı ses öğeleri."""
+    """Internet Archive: CC0 / kamu malı ses öğeleri.
+
+    PDM (Public Domain Mark) kabul edildiğinde (MERT_SFX_PDM=1) GM'nin üç şartı
+    uygulanır: (a) PDM klipleri kataloğa `yukleyen` + `beyan` alanlarıyla girer,
+    (b) bu iki alanı okunamayan öğe PDM olarak da ALINMAZ — beyansız "kamu malı"
+    iddiası denetlenebilir değildir, (c) toplayıcı tarafında ayrı manifest
+    (`pdm_manifest.json`, bkz. `topla()`) tek komutla temizlenebilsin diye yazılır."""
     q = urllib.parse.urlencode({
         "q": f'mediatype:audio AND ({terim}) AND (licenseurl:*publicdomain* OR '
              f'rights:"public domain" OR licenseurl:*zero*)',
@@ -209,18 +226,28 @@ def archive_ara(terim, adet, fren):
         except Exception:
             continue
         m = meta.get("metadata") or {}
-        kod = _lisans_kodu(m.get("licenseurl") or m.get("rights") or "")
+        beyan_metni = str(m.get("licenseurl") or m.get("rights") or "").strip()
+        kod = _lisans_kodu(beyan_metni)
         if kod is None:
+            continue
+        yukleyen = str(m.get("uploader") or m.get("publisher") or "").strip()
+        if kod == "PDM-1.0" and not (yukleyen and beyan_metni):
+            print(f"  - archive {kimlik} atlandı: PDM ama yükleyen/beyan okunamadı "
+                  "(denetlenemeyen 'kamu malı' iddiası kabul edilmez)")
             continue
         for dosya in meta.get("files") or []:
             ad = dosya.get("name", "")
             if ad.lower().endswith(HF_SES_UZANTILARI):
-                cikti.append({"ad": ad, "lisans": kod,
-                              "url": f"https://archive.org/details/{kimlik}",
-                              "id": f"archive:{kimlik}:{ad}",
-                              "indir": f"https://archive.org/download/{kimlik}/"
-                                       + urllib.parse.quote(ad),
-                              "sure": 0.0, "etiketler": terim.split()})
+                aday = {"ad": ad, "lisans": kod,
+                        "url": f"https://archive.org/details/{kimlik}",
+                        "id": f"archive:{kimlik}:{ad}",
+                        "indir": f"https://archive.org/download/{kimlik}/"
+                                 + urllib.parse.quote(ad),
+                        "sure": 0.0, "etiketler": terim.split()}
+                if kod == "PDM-1.0":
+                    aday["yukleyen"] = yukleyen
+                    aday["beyan"] = beyan_metni[:300]
+                cikti.append(aday)
     return cikti
 
 
@@ -337,6 +364,41 @@ def _dosya_adi(kategori, sira, ad):
     return f"{kategori}/{kategori}_{sira:03d}_{temiz}.flac"
 
 
+def pdm_manifest_yolu(cikti):
+    return os.path.join(cikti, "pdm_manifest.json")
+
+
+def temizle_pdm_manifesti(cikti):
+    """GM'nin (c) şartı: PDM klipleri tek komutla katalogdan ve diskten çıkar.
+    `pdm_manifest.json`'daki dosya yolları kataloktan silinir ve diskten kaldırılır;
+    manifest de temizlenir. Katalogda hiç PDM yoksa (MERT_SFX_PDM=0 ile toplandıysa)
+    sessizce no-op."""
+    m_yolu = pdm_manifest_yolu(cikti)
+    if not os.path.exists(m_yolu):
+        print(f"[pdm-temizle] manifest yok ({m_yolu}): temizlenecek bir şey yok")
+        return 0
+    with open(m_yolu, encoding="utf-8") as f:
+        pdm_dosyalar = set(json.load(f))
+    katalog_yolu = os.path.join(cikti, "katalog.json")
+    katalog = []
+    if os.path.exists(katalog_yolu):
+        with open(katalog_yolu, encoding="utf-8") as f:
+            katalog = json.load(f)
+            if isinstance(katalog, dict):
+                katalog = katalog.get("klipler", [])
+    kalan = [k for k in katalog if k.get("dosya") not in pdm_dosyalar]
+    silinen = len(katalog) - len(kalan)
+    with open(katalog_yolu, "w", encoding="utf-8") as f:
+        json.dump(kalan, f, ensure_ascii=False, indent=1)
+    for dosya in pdm_dosyalar:
+        tam = os.path.join(cikti, dosya)
+        if os.path.isfile(tam):
+            os.remove(tam)
+    os.remove(m_yolu)
+    print(f"[pdm-temizle] {silinen} PDM kaydı katalogdan ve diskten çıkarıldı")
+    return silinen
+
+
 def topla(cikti, kaynak, toplam, kuru=False, yalniz=None, fren=None):
     os.makedirs(cikti, exist_ok=True)
     katalog_yolu = os.path.join(cikti, "katalog.json")
@@ -347,6 +409,11 @@ def topla(cikti, kaynak, toplam, kuru=False, yalniz=None, fren=None):
             if isinstance(katalog, dict):
                 katalog = katalog.get("klipler", [])
     gorulen = {k.get("kaynak_id") for k in katalog}
+    m_yolu = pdm_manifest_yolu(cikti)
+    pdm_dosyalar = set()
+    if os.path.exists(m_yolu):
+        with open(m_yolu, encoding="utf-8") as f:
+            pdm_dosyalar = set(json.load(f))
 
     fren = fren or HizFreni()
     plan = olcekle(toplam)
@@ -393,17 +460,27 @@ def topla(cikti, kaynak, toplam, kuru=False, yalniz=None, fren=None):
                                   os.path.join(cikti, ".ham", aday["id"].replace("/", "_")[:80]))
             if sure is None:
                 continue
-            katalog.append({"dosya": dosya, "lisans": aday["lisans"], "kaynak": aday["url"],
-                            "kaynak_id": aday["id"], "kategori": kategori,
-                            "etiketler": list(dict.fromkeys(
-                                [kategori.replace("_", " "), *terimler,
-                                 *[str(e) for e in aday.get("etiketler") or []]]))[:24],
-                            "tip": tip, "sure": round(sure, 3), "sr": 48000})
+            kayit = {"dosya": dosya, "lisans": aday["lisans"], "kaynak": aday["url"],
+                    "kaynak_id": aday["id"], "kategori": kategori,
+                    "etiketler": list(dict.fromkeys(
+                        [kategori.replace("_", " "), *terimler,
+                         *[str(e) for e in aday.get("etiketler") or []]]))[:24],
+                    "tip": tip, "sure": round(sure, 3), "sr": 48000}
+            if aday["lisans"] == "PDM-1.0":              # GM şart (a): denetim izi kalın
+                kayit["yukleyen"] = aday.get("yukleyen", "")
+                kayit["beyan"] = aday.get("beyan", "")
+                pdm_dosyalar.add(dosya)
+                with open(m_yolu, "w", encoding="utf-8") as f:    # GM şart (c): ayrı manifest
+                    json.dump(sorted(pdm_dosyalar), f, ensure_ascii=False, indent=1)
+            katalog.append(kayit)
             var += 1
             eklenen += 1
             with open(katalog_yolu, "w", encoding="utf-8") as f:   # her klipte kaydet: kesinti kayıpsız
                 json.dump(katalog, f, ensure_ascii=False, indent=1)
     print(f"\nbitti: +{eklenen} klip, katalogda {len(katalog)} kayıt -> {katalog_yolu}")
+    if pdm_dosyalar:
+        print(f"  ({len(pdm_dosyalar)} kayıt PDM; tek komutla çıkarmak için "
+              "--pdm-temizle, bkz. pdm_manifest.json)")
     print("sonraki adım: python tools/ses_kutuphanesi/indeksle.py --dizin", cikti)
     return katalog
 
@@ -416,7 +493,12 @@ def main(argv=None):
     a.add_argument("--toplam", type=int, default=5100, help="hedeflenen toplam klip sayısı")
     a.add_argument("--yalniz", nargs="*", help="yalnız bu kategoriler")
     a.add_argument("--kuru", action="store_true", help="indirme, yalnız ne inecekti yaz")
+    a.add_argument("--pdm-temizle", action="store_true",
+                   help="PDM klipleri (pdm_manifest.json) katalogdan ve diskten çıkar, çık")
     n = a.parse_args(argv)
+    if n.pdm_temizle:
+        temizle_pdm_manifesti(n.cikti)
+        return
     topla(n.cikti, n.kaynak, n.toplam, kuru=n.kuru, yalniz=n.yalniz)
 
 

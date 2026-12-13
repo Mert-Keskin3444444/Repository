@@ -413,16 +413,28 @@ def test_eleme_uyari_kodu_grep_edilebilir(tmp_path, sk):
     assert any(u.startswith(sk.KOD_ELENDI) for u in kat.uyarilar), kat.uyarilar
 
 
-def test_pdm_lisansi_ayri_kodla_kabul(tmp_path, sk, araclar):
-    """PDM bir hak feragati değil beyandır: CC0 ile aynı koda KARIŞMAMALI."""
+def test_pdm_varsayilan_acik_ama_mert_sfx_pdm_ile_kapanabilir(araclar, monkeypatch):
+    """PDM bir hak feragati değil ÜÇÜNCÜ KİŞİNİN beyanı. KK (10:39) varsayılan
+    dışlanmasını istedi; GM (13:14) bunu üç şartla (yukleyen+beyan zorunlu, ayrı
+    manifest, tek komutla temizlenebilir) VARSAYILAN AÇIK'a çevirdi, çünkü dışlamak
+    gerçek dünya kapsamasını 368->156 dosyaya düşürüyor (ölçüldü). MERT_SFX_PDM=0
+    ile KK'nin eski davranışına dönülebilir. CC0 bundan hiç etkilenmez."""
     topla, _ = araclar
+    monkeypatch.delenv("MERT_SFX_PDM", raising=False)
     assert topla._lisans_kodu("https://creativecommons.org/publicdomain/mark/1.0/") == "PDM-1.0"
-    assert topla._lisans_kodu("Creative Commons 0") == "CC0-1.0"
+    assert topla._lisans_kodu("Creative Commons 0") == "CC0-1.0"   # CC0 her zaman kabul
+    monkeypatch.setenv("MERT_SFX_PDM", "0")
+    assert topla._lisans_kodu("https://creativecommons.org/publicdomain/mark/1.0/") is None
+
+
+def test_pdm_lisansi_ayri_kodla_kabul(tmp_path, sk):
+    """PDM, açıldığında bile CC0 ile aynı koda KARIŞMAZ: katalogda ayrı değer."""
     _wav(tmp_path / "p.wav", "sine=f=440")
     lufs = sk.olc_lufs(str(tmp_path / "p.wav"))
     (tmp_path / "katalog.json").write_text(
         json.dumps([_kayit("p.wav", "x", ["x"], lisans="PDM-1.0", lufs=lufs)]), encoding="utf-8")
-    assert len(sk.Katalog.yukle(str(tmp_path))) == 1
+    kayit = sk.Katalog.yukle(str(tmp_path)).kayitlar[0]
+    assert kayit["lisans"] == "PDM-1.0" != "CC0-1.0"
 
 
 def test_motor_kaydi_yeni_modulu_kullanir(kutuphane_dizini, sk, monkeypatch):
@@ -451,3 +463,110 @@ def test_motor_kaydi_yeni_modulu_kullanir(kutuphane_dizini, sk, monkeypatch):
     zincir = sm.MotorZinciri(["kutuphane"], {"kutuphane": lambda: motor})
     y = zincir.uret("wind ambience", 3.0, 1, None, kategori="wind", tip="ortam")
     assert y is not None and len(y) == int(3.0 * sk.SR)
+
+
+def _sfx_miks_modulu(monkeypatch, dizin):
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(RUNPOD))
+    spec = importlib.util.spec_from_file_location("sfx_miks_t2", RUNPOD / "sfx_miks.py")
+    sm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sm)
+    monkeypatch.setattr(sm, "KUTUPHANE", str(dizin))
+    return sm
+
+
+def test_katalog_yokken_eski_yola_sessizce_duser(tmp_path, monkeypatch, capsys):
+    """KK'nin şartı, birinci yarı: katalog HİÇ ÜRETİLMEMİŞSE (KUT_KATALOG_YOK) bu
+    normaldir, yalnız günlüğe yazılır — iş uyarısına TAŞINMAZ."""
+    sm = _sfx_miks_modulu(monkeypatch, tmp_path / "hic_olusturulmamis")
+    monkeypatch.setattr(sm, "KutuphaneUretici", lambda *a, **kw: object())
+    sm._kutuphane_motoru()
+    cikti = capsys.readouterr().out
+    assert "SFX_UYARI=" not in cikti, cikti
+
+
+def test_katalog_bozukken_iş_uyarisina_tasinir(kutuphane_dizini, monkeypatch, capsys):
+    """KK'nin şartı, ikinci yarı: katalog ÜRETİLMİŞ ama BOZUKSA (burada: kayıtların
+    hepsi silinmiş → tamamı elenir, KUT_KATALOG_BOS) eski yola SESSİZCE düşülmez;
+    `uyar()` ile SFX_UYARI= satırına, oradan iş uyarısına taşınır."""
+    dizin, _ = kutuphane_dizini
+    for dosya in dizin.glob("*.wav"):
+        dosya.unlink()                      # katalog var, kayıtlı dosyalar yok → KOD_KATALOG_BOS
+    sm = _sfx_miks_modulu(monkeypatch, dizin)
+    monkeypatch.setattr(sm, "KutuphaneUretici", lambda *a, **kw: object())
+    sm._kutuphane_motoru()
+    cikti = capsys.readouterr().out
+    assert "SFX_UYARI=" in cikti, cikti
+    assert "kullanılamadı" in cikti
+
+
+# ──────────────── GM kararı: PDM koşullu dahil + manifest temizliği ─────────
+
+def test_pdm_koşullu_kabul_yukleyen_beyan_eksikse_atlanir(araclar, monkeypatch):
+    """GM'nin şart (b)'si: PDM beyan eden ama yükleyen/beyan metni okunamayan
+    öğe PDM olarak da kataloğa girmez. archive_ara bunu kendi içinde eler."""
+    topla, _ = araclar
+    monkeypatch.setenv("MERT_SFX_PDM", "1")
+
+    cagrilar = {"n": 0}
+
+    def sahte_istek(url, *a, **kw):
+        cagrilar["n"] += 1
+        if "advancedsearch" in url:
+            return {"response": {"docs": [{"identifier": "eksikbeyan"},
+                                          {"identifier": "tambeyan"}]}}
+        if url.endswith("/eksikbeyan"):
+            return {"metadata": {"licenseurl": "https://creativecommons.org/publicdomain/mark/1.0/",
+                                 "uploader": ""}}                      # yükleyen boş
+        if url.endswith("/tambeyan"):
+            return {"metadata": {"licenseurl": "https://creativecommons.org/publicdomain/mark/1.0/",
+                                 "uploader": "radio@aporee.org"},
+                    "files": [{"name": "field.wav"}]}
+        return {}
+
+    monkeypatch.setattr(topla, "_istek", sahte_istek)
+    fren = topla.HizFreni()
+    sonuc = topla.archive_ara("test", 5, fren)
+    assert [a["id"] for a in sonuc] == ["archive:tambeyan:field.wav"]
+    assert sonuc[0]["yukleyen"] == "radio@aporee.org" and sonuc[0]["beyan"]
+
+
+def test_pdm_manifest_tek_komutla_temizlenir(tmp_path, sk):
+    """GM'nin şart (c)'si: PDM klipleri ayrı manifestte, tek komutla katalogdan
+    ve diskten çıkarılabilir."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "ses_kutuphanesi"))
+    import topla
+
+    _wav(tmp_path / "cc0.wav", "sine=f=440")
+    _wav(tmp_path / "pdm.wav", "sine=f=440")
+    lufs = sk.olc_lufs(str(tmp_path / "cc0.wav"))
+    katalog = [_kayit("cc0.wav", "x", ["x"], lufs=lufs),
+               dict(_kayit("pdm.wav", "x", ["x"], lisans="PDM-1.0", lufs=lufs),
+                    yukleyen="radio@aporee.org", beyan="Public Domain Mark")]
+    (tmp_path / "katalog.json").write_text(json.dumps(katalog), encoding="utf-8")
+    (tmp_path / "pdm_manifest.json").write_text(json.dumps(["pdm.wav"]), encoding="utf-8")
+
+    silinen = topla.temizle_pdm_manifesti(str(tmp_path))
+    assert silinen == 1
+    assert not (tmp_path / "pdm.wav").exists()
+    assert not (tmp_path / "pdm_manifest.json").exists()
+    kalan = json.loads((tmp_path / "katalog.json").read_text(encoding="utf-8"))
+    assert [k["dosya"] for k in kalan] == ["cc0.wav"]
+
+
+def test_temizle_pdm_manifest_yokken_noop(tmp_path, araclar):
+    topla, _ = araclar
+    assert topla.temizle_pdm_manifesti(str(tmp_path)) == 0
+
+
+def test_oncelikli_kategorilerde_taban_20(araclar):
+    """GM: Mert'in en çok önemsediği gerçek dünya kategorilerinde taban 20, diğer
+    kategorilerde 8."""
+    _, taksonomi = araclar
+    olcekli = {ad: hedef for ad, _, _, hedef in taksonomi.olcekle(1)}   # toplam çok küçük: taban hâkim
+    for ad in taksonomi.ONCELIKLI_KATEGORILER:
+        assert olcekli[ad] >= 20, (ad, olcekli[ad])
+    sira_disi = [a for a, _, _, _ in taksonomi.TAKSONOMI if a not in taksonomi.ONCELIKLI_KATEGORILER][0]
+    assert olcekli[sira_disi] == 8
