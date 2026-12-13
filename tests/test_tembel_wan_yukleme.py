@@ -220,3 +220,12 @@ def test_bosta_durdurma_acikken_gorev_baslatilmaz(sm, olaylar, monkeypatch):
     sm.state._WAN_TEMBEL_BIRAKILDI = True
     assert _on_isit(sm) is None
     assert olaylar == [] and sm.state._WAN_TEMBEL_BIRAKILDI is True  # sonraki üretim yükler
+
+
+def test_sunucu_baslat_isitmayi_kapatir():
+    """Bu pod düzeninde pod her işten sonra durduruluyor: başlatma betiği ısıtmayı kapalı veriyor
+    (ezilebilir varsayılan), yoksa server_main'in otomatik kararı eski davranışa düşerdi."""
+    from pathlib import Path
+    sh = (Path(__file__).resolve().parent.parent / "video" / "runpod"
+          / "sunucu_baslat.sh").read_text(encoding="utf-8")
+    assert 'export WAN_IS_SONU_ISIT="${WAN_IS_SONU_ISIT:-0}"' in sh
