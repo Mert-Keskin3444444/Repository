@@ -821,9 +821,15 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
     # aktivite çekim/kamera/lens de verebilir. Kullanıcının açık kamera isteği yine de ezer.
     for akt in g.get("aktivite", []):
         if tur_adi in akt.get("turler", ["insan"]) and herhangi(tr, akt["anahtar"]):
-            for k in ("cekim", "hareket", "kamera", "lens", "son"):
+            for k in ("cekim", "kamera", "lens", "son"):
                 if k in akt:
                     t[k] = akt[k]
+            # Tür-özgü hareket anahtarı (ör. hareket_hayvan) varsa onu kullan, yoksa genel hareket
+            hareket_key = f"hareket_{tur_adi}"
+            if hareket_key in akt:
+                t["hareket"] = akt[hareket_key]
+            elif "hareket" in akt:
+                t["hareket"] = akt["hareket"]
             break
     _duran_arac_uygula(t, tur_adi, tr)
     ezilen = set()
