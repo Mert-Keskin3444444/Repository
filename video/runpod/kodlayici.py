@@ -94,7 +94,13 @@ def video_kodlayici(crf, preset: str = "medium", ffmpeg=None) -> list:
     NVENC: -cq, x264 -crf ile aynı değer (sabit kalite, -b:v 0 ile bit hızı tavanı yok), p5 + hq ayar,
     uzamsal/zamansal AQ açık. Yoksa: libx264 -preset preset -crf crf (eski davranış).
     ffmpeg verilmezse kodlama_ffmpeg() seçimi kullanılır; komut da aynı ikiliyle kurulmalıdır.
+
+    crf <= 0 kayıpsız ara dosya demektir (hd60 büyütme öncesi RIFE: "--crf 0"): h264_nvenc'te -cq 0
+    "otomatik kalite" anlamına gelir, kayıpsız DEĞİL (sürücü varsayılan bit hızıyla kayıplı kodlar ve
+    kusur sonraki ESRGAN büyütmesinde büyür). Bu yüzden NVENC olsa da libx264 -qp 0 (gerçek kayıpsız).
     """
+    if float(crf) <= 0:
+        return ["-c:v", "libx264", "-preset", preset, "-qp", "0"]
     if nvenc_var(kodlama_ffmpeg() if ffmpeg is None else ffmpeg):
         return _nvenc_argumanlari(crf)
     return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
