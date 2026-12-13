@@ -631,7 +631,10 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 if pipe_was_loaded:
                     await workers._in_thread(workers._wan_cpu_offload_worker)
                 try:
-                    _kesmeler = [clip_frames * i for i in range(1, n_clips)] if req.resolution == "4k" and n_clips > 1 else None
+                    # Zincir modda klip sınırları zaten zincirleme ile birleşir — kesmeler gönderilmez.
+                    _kesmeler = ([clip_frames * i for i in range(1, n_clips)]
+                                 if req.resolution == "4k" and n_clips > 1 and not _zincir_istek(req)
+                                 else None)
                     path, _upscaler_name = await workers._in_thread(workers._hd60_worker, path, req.resolution, _kesmeler)
                 finally:
                     if pipe_was_loaded:
@@ -1467,7 +1470,10 @@ async def generate(req: GenerateRequest):
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_cpu_offload_worker)
                     try:
-                        _kesmeler2 = [clip_frames * i for i in range(1, n_clips)] if req.resolution == "4k" and n_clips > 1 else None
+                        # Zincir modda klip sınırları zaten zincirleme ile birleşir — kesmeler gönderilmez.
+                        _kesmeler2 = ([clip_frames * i for i in range(1, n_clips)]
+                                      if req.resolution == "4k" and n_clips > 1 and not _zincir_istek(req)
+                                      else None)
                         path, _ = await workers._in_thread(workers._hd60_worker, path, req.resolution, _kesmeler2)
                     finally:
                         if pipe_was_loaded:

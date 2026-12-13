@@ -191,6 +191,17 @@ def test_kesmeler_hd60_rife_interp_baglantisi():
     assert '"--kesmeler"' in w
 
 
+def test_kesmeler_zincir_modda_gonderilmez():
+    """Zincir modda _kesmeler hesaplanmamalı — sınırlar zincirleme ile köprülenir, kesmeler judder yaratır."""
+    sm = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
+    # Her iki çağrı noktasında da _zincir_istek(req) kontrolü olmalı
+    assert sm.count("_zincir_istek(req)") >= 2, "_zincir_istek kontrolü her iki kesmeler hesabında olmalı"
+    # Kontrol, 4k ve n_clips koşulunun yanında AND ile bağlanmalı
+    import ast, textwrap
+    # Söz dizimi doğruluğu — server_main.py parse edilebilmeli
+    ast.parse(sm)
+
+
 @pytest.mark.skipif(_RIFE_REPO is None, reason="RIFE modeli yok (tests/rife_60fps.sh indirir)")
 def test_4k_16fps_kaynak_tek_gecis_24fps(tmp_path):
     giris, cikis = tmp_path / "x16.mp4", tmp_path / "x_4k24.mp4"
