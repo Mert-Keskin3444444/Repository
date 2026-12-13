@@ -97,7 +97,10 @@ WAN_NEGATIVE = (
     "melting textures, "
     # Arka plan titreşimi (Faz E PR-C): pencere/jaluzi ışığı kareden kareye kıpırdıyor, sahnede olmayan
     # asılı kumaş beliriyordu. Yalnız CFG > 1'de (Sinema modu) etkili.
-    "background window shimmer, flickering blinds, random hanging cloth"
+    "background window shimmer, flickering blinds, random hanging cloth, "
+    # Köşe artefaktı (Faz F Görev 2): kenardan sızan siyah gölge, koyu köşeler, havada süzülen kumaş.
+    "dark corner artifacts, black shadow creeping from edge, heavy vignetting, phantom dark shapes, "
+    "random floating cloth"
 )
 
 # Fizik negatifleri istenen sahneyle çelişmesin: "balon havada süzülüyor" isteğinde "floating objects",
@@ -116,7 +119,17 @@ _FIZIK_CELISKI = {
     "random hanging cloth": re.compile(
         r"(?<!\w)(?:perde|[çc]ama[şs][ıi]r|bayrak|k[uü]ma[şs]|[çc]ar[şs]af|kilim|havlu|"
         r"curtain|drape|laundry|flag|banner|cloth(?!ing|e)|fabric|bedsheet|tapestr|towel)", re.I),
+    "random floating cloth": re.compile(
+        r"(?<!\w)(?:perde|[çc]ama[şs][ıi]r|bayrak|k[uü]ma[şs]|[çc]ar[şs]af|kilim|havlu|"
+        r"curtain|drape|laundry|flag|banner|cloth(?!ing|e)|fabric|bedsheet|tapestr|towel)", re.I),
 }
+# Korku/gerilim/noir: karanlık köşe ve vinyet istenen görünümdür (korku stili "deep blacks", "vignette" ister);
+# köşe artefaktı negatifi Sinema'da (CFG 5) bunu bastırır. TR fikir ya da EN son prompt.
+_KARANLIK_STIL = re.compile(
+    r"(?<!\w)(?:korku|gerilim|kabus|karanl[ıi]k|korkun[çc]|deh[şs]et|[üu]rperti|vinyet|horror|eerie|creepy|haunted|"
+    r"nightmare|thriller|noir|vignett?e|deep blacks|harsh shadows)", re.I)
+_FIZIK_CELISKI.update({t: _KARANLIK_STIL for t in (
+    "dark corner artifacts", "black shadow creeping from edge", "heavy vignetting", "phantom dark shapes")})
 
 
 def varsayilan_negatif(prompt=""):

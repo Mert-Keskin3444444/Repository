@@ -125,7 +125,7 @@ def main():
     _ff_args = [_kodlama_ffmpeg(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
                 "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
                 "-map", "0:v", "-map", "1:a?", *(["-vf", a.vf] if a.vf else []), *_video_kodlayici(a.crf, a.preset),
-                "-pix_fmt", "yuv420p", "-c:a", "aac", "-af", "apad", "-shortest", "-movflags", "+faststart"]
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n > 0:
         _ff_args += ["-t", f"{n / float(src):.6f}"]
     # Önce geçici dosyaya: ffmpeg/RIFE yarıda kalırsa a.out adında kırpık ama geçerli görünen mp4 kalmasın

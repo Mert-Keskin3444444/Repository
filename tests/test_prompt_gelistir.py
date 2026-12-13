@@ -69,7 +69,9 @@ def test_formul_ve_uzunluk():
                   "masada dumanı tüten kahve", "çatıda dans eden genç kız"]:
         s = g.gelistir(fikir)
         n = g.kelime_sayisi(s["prompt"])
-        assert 60 <= n <= 130, f"{fikir}: {n} kelime"
+        # 150: insan sahnesine Faz F anatomi + doğal hareket + köşe ipucu (~18 kelime) eklendi; Wan umT5 metin
+        # sınırı 512 token (150 kelime ≈ 200 token), v40 derleyicisi ayrıca 120 kelime bütçesi uygular
+        assert 60 <= n <= 150, f"{fikir}: {n} kelime"
         p = s["prompt"].lower()
         assert "camera" in p and "lens" in p and "light" in p, fikir
 
@@ -595,3 +597,104 @@ def test_lipsync_disi_konusma_sahnesi_hiz_ipucu_almaz():
     for fikir in ("yakın plan konuşan kadın", "sahilde arkadaşıyla konuşan adam"):
         for r in (g.gelistir(fikir), g.v40_derle(fikir)):
             assert "real-time 1x" not in r["prompt"].lower(), (fikir, r["prompt"])
+
+
+
+# --- Faz F Görev 2: anatomi ipucu ------------------------------------------------------------
+def test_insan_sahnesinde_anatomi_ipucu_ve_negatifi():
+    for fikir in ("çatıda dans eden genç kız", "sahilde koşan adam"):
+        r = g.gelistir(fikir)
+        assert "Strictly two arms and two legs, anatomically correct human body" in r["prompt"], fikir
+        for r in (r, g.v40_derle(fikir)):   # v40 medium shot'ta bacaksız sürüm (yakın çekim kuralı)
+            assert "anatomically correct human body" in r["prompt"].lower(), fikir
+            assert "three arms" in r["negatif_ek"] and "fused limbs" in r["negatif_ek"], fikir
+
+
+def test_yakin_plan_ve_lipsyncte_bacaksiz_anatomi_ipucu():
+    for fikir in ("kameraya konuşan kadın", "yakın plan portre gülümseyen adam"):
+        p = g.gelistir(fikir)["prompt"]
+        assert "anatomically correct human body" in p.lower() and "two legs" not in p.lower(), (fikir, p)
+
+
+def test_insansiz_sahnede_anatomi_yok():
+    for fikir in ("sisli kayalık sahil dalgaları", "karda koşan kırmızı tilki"):
+        r = g.gelistir(fikir)
+        assert "anatomically" not in r["prompt"].lower() and "three arms" not in r["negatif_ek"], fikir
+
+
+# --- Faz F Görev 3: insansı doğal hareket + köşe gölgesi ------------------------------------------
+def test_insan_sahnesinde_dogal_hareket_ipucu_ve_negatifi():
+    for fikir in ("sahilde koşan adam", "çatıda dans eden genç kız", "bankta oturan kadın"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "lifelike posture and weight shift" in r["prompt"].lower(), (fikir, r["prompt"])
+            for t in ("robotic movement", "stiff gait", "unnatural puppet motion", "jittery limbs"):
+                assert t in r["negatif_ek"], (fikir, t)
+
+
+def test_yuruyus_kinetigi_yalniz_yuruyuste():
+    for r in (g.gelistir("parkta yürüyen yaşlı adam"), g.v40_derle("parkta yürüyen yaşlı adam")):
+        assert "walking kinetics" in r["prompt"].lower() and "arm swing" in r["prompt"].lower(), r["prompt"]
+    # koşu/dans "walking"e dönmesin (ERR-FOX-03); oturan özne yürümesin; lipsync kadrajı genişlemesin
+    for fikir in ("sahilde koşan adam", "çatıda dans eden genç kız", "bankta oturan kadın", "kameraya konuşan kadın",
+                  "yürüyüş yolunda bankta oturan adam"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "walking kinetics" not in r["prompt"].lower(), (fikir, r["prompt"])
+
+
+def test_lipsyncte_govde_hareketi_ipucu_yok():
+    r = g.gelistir("kameraya konuşan kadın")
+    assert r["lipsync"] and "weight shift" not in r["prompt"].lower(), r["prompt"]
+    assert "robotic movement" in r["negatif_ek"]
+
+
+def test_robot_kukla_isteginde_hareket_negatifi_cikar():
+    for fikir in ("robot gibi dans eden adam", "kukla gibi hareket eden kadın"):
+        r = g.gelistir(fikir)
+        assert "robotic movement" not in r["negatif_ek"] and "puppet" not in r["negatif_ek"], fikir
+        assert "three arms" in r["negatif_ek"], fikir                # anatomi engeli yine geçerli
+
+
+def test_hayvan_ve_insansiz_sahnede_insan_hareketi_yok():
+    for fikir in ("çayırda yürüyen at", "karda koşan kırmızı tilki", "parkta yürüyen köpek", "sisli kayalık sahil dalgaları"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            p = r["prompt"].lower()
+            assert "two legs" not in p and "two arms" not in p and "walking kinetics" not in p, (fikir, p)
+            assert "weight shift" not in p and "robotic movement" not in r["negatif_ek"], fikir
+
+
+def test_kose_pozitifi_tum_sahnelerde():
+    for fikir in ("sisli kayalık sahil dalgaları", "karda koşan kırmızı tilki", "sahilde koşan adam",
+                  "kameraya konuşan kadın", "masada dumanı tüten kahve"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "clean frame corners" in r["prompt"].lower(), (fikir, r["prompt"])
+
+
+def test_lipsync_doku_cumlesi_yarim_kalmaz():
+    p = g.gelistir("kameraya konuşan kadın")["prompt"]
+    assert not re.search(r"\b(?:but|and|or)\.", p), p
+
+
+def test_butce_isik_ve_havayi_korur():
+    """Y2 #270: bütçe aşılınca sondan değil önce lens/doku/sfx/son atılır; gece + yağmur ışığı kalır."""
+    fikir = "yağmurda şemsiyeyle yürüyen kadın, gece şehir"
+    for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+        p = r["prompt"]
+        assert "raindrops fall" in p.lower() and "night scene lit" in p.lower(), p
+        assert "two arms" in p.lower() and "walking kinetics" in p.lower(), p
+        assert g.kelime_sayisi(p) <= 150, g.kelime_sayisi(p)
+
+
+def test_oncelikli_derle_atma_sirasi():
+    parca = [(None, "Alpha beta gamma"), ("lens", "Lens " * 5), ("son", "Son " * 5), (None, "Light delta")]
+    kur = lambda ms: " ".join(ms)
+    p = g._oncelikli_derle(parca, kur, 10)
+    assert "Son" not in p and "Lens" in p and p.endswith("Light delta"), p
+    p = g._oncelikli_derle(parca, kur, 5)
+    assert "Son" not in p and "Lens" not in p and "Light delta" in p, p
+
+
+def test_korku_stilinde_kose_pozitifi_yok():
+    for fikir in ("karanlık koridorda korku dolu yürüyen kadın", "gerilim dolu gece sokakta koşan adam"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir)):
+            assert "clean frame corners" not in r["prompt"].lower(), (fikir, r["prompt"])
+            assert "three arms" in r["negatif_ek"], fikir

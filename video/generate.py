@@ -134,7 +134,10 @@ WAN_NEGATIVE = (
     "melting textures, "
     # Arka plan titreşimi (Faz E PR-C): pencere/jaluzi ışığı kareden kareye kıpırdıyor, sahnede olmayan
     # asılı kumaş beliriyordu. Yalnız CFG > 1'de (Sinema modu) etkili.
-    "background window shimmer, flickering blinds, random hanging cloth"
+    "background window shimmer, flickering blinds, random hanging cloth, "
+    # Köşe artefaktı (Faz F Görev 2): kenardan sızan siyah gölge, koyu köşeler, havada süzülen kumaş.
+    "dark corner artifacts, black shadow creeping from edge, heavy vignetting, phantom dark shapes, "
+    "random floating cloth"
 )
 
 # Wan2.2 MoE: zamansal tutarsızlık ve ek artefakt terimleriyle genişletilmiş negatif (runpod/generate.py'den).
