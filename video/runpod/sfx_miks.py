@@ -837,6 +837,97 @@ def yatak_rampalari(x):
     return x
 
 
+# Sahne bazlı ortam (Faz E PR-A): çok sahneli videoda tek MMAudio yatağı tüm süreye tek tarifle üretiliyordu;
+# 1. sahnenin ayak sesi 2. sahneye sızıyordu. Sunucu her sahne (klip grubu) için ayrı "sahne" ortam olayı
+# gönderir; her sahnenin sesi kendi video parçasından kendi tarifiyle üretilir, sınırlarda 0.3 sn eşit güçlü
+# çapraz geçişle birleşir.
+SAHNE_GECIS_SN = 0.3
+
+
+def sahne_olaylari(olaylar):
+    """Pencereli sahne ortam olayları (başlangıca göre sıralı); 2'den azsa sahne modu yok ([])."""
+    s = [o for o in olaylar if o.get("mod", "ortam") == "ortam" and o.get("sahne") is not None
+         and o.get("pencere")]
+    return sorted(s, key=lambda o: float(o["pencere"][0])) if len(s) >= 2 else []
+
+
+def sahne_sinirlari(sahne, sure):
+    """[0, g1, ..., sure]: ardışık sahnelerin geçiş anları. Pencereler videonun gerçek süresine ölçeklenir
+    (TTS videoyu uzatmış olabilir); boşluk/örtüşme varsa geçiş ortadadır."""
+    son_max = max(float(o["pencere"][1]) for o in sahne)
+    olcek = sure / son_max if son_max > 0 else 1.0
+    sinir = [0.0]
+    for a, b in zip(sahne, sahne[1:]):
+        g = (float(a["pencere"][1]) + float(b["pencere"][0])) / 2 * olcek
+        sinir.append(min(sure, max(sinir[-1], g)))
+    return sinir + [sure]
+
+
+def sahne_araligi(sinir, i, sure, gecis=SAHNE_GECIS_SN):
+    """i. sahne parçasının üretileceği aralık: geçişin yarısı kadar komşuya taşar (çapraz geçiş payı)."""
+    return max(0.0, sinir[i] - gecis / 2), min(sure, sinir[i + 1] + gecis / 2)
+
+
+def sahne_birlestir(parcalar, sinir, n, gecis=SAHNE_GECIS_SN):
+    """parcalar[i] sahne_araligi(i) uzunluğunda; sınırlarda eşit güçlü (sin/cos) çapraz geçiş.
+    İlintisiz ortam seslerinde güç sabit kalır: geçişte çukur ya da tümsek olmaz."""
+    sure = n / SR
+    out = np.zeros(n, np.float32)
+    for i, x in enumerate(parcalar):
+        a, b = sahne_araligi(sinir, i, sure, gecis)
+        ia, ib = int(round(a * SR)), min(n, int(round(b * SR)))
+        m = ib - ia
+        if m <= 0:
+            continue
+        x = np.asarray(x, np.float32)[:m]
+        if len(x) < m:
+            x = np.pad(x, (0, m - len(x)))
+        t = np.arange(ia, ib) / SR
+        w = np.ones(m, np.float32)
+        if i > 0:
+            w *= np.sin(np.clip((t - (sinir[i] - gecis / 2)) / gecis, 0, 1) * np.pi / 2)
+        if i < len(parcalar) - 1:
+            w *= np.cos(np.clip((t - (sinir[i + 1] - gecis / 2)) / gecis, 0, 1) * np.pi / 2)
+        out[ia:ib] += x * w
+    return out
+
+
+def _araliga_duser(o, a, b):
+    p = o.get("pencere")
+    return not p or (float(p[0]) < b and float(p[1]) > a)
+
+
+def sahne_parcasi(kaynak, a, b, yol):
+    """Videonun [a, b] aralığı sessiz ayrı dosya (MMAudio girdisi); olmazsa None."""
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", kaynak, "-an",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", yol],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.isfile(yol):
+        print(f"[sfx] sahne parçası kesilemedi ({(r.stderr or '')[-200:]})")
+        return None
+    return yol
+
+
+def sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, dizin):
+    """Her sahne için ayrı MMAudio yatağı (kendi video parçası + kendi tarifi), çapraz geçişle tek yatak.
+    Sahneler eşit RMS'e çekilir (seviyeyi çağıran ayarlar). Bir sahne bile üretilemezse None."""
+    sinir = sahne_sinirlari(sahne, sure)
+    genel = [o for o in olaylar if not any(o is s for s in sahne)]
+    parcalar = []
+    for i, o in enumerate(sahne):
+        a, b = sahne_araligi(sinir, i, sure)
+        parca = sahne_parcasi(kaynak, a, b, os.path.join(dizin, f"sahne_{i}.mp4"))
+        if parca is None:
+            return None
+        s_olaylar = [o] + [e for e in genel if _araliga_duser(e, a, b)]
+        x = denetimli_v2a(mmaudio, parca, s_olaylar, b - a, denetle)
+        if x is None:
+            return None
+        print(f"[sfx] sahne {i + 1}/{len(sahne)} ({a:.2f}-{b:.2f} sn): {mmaudio_tarifi(s_olaylar)}")
+        parcalar.append(x / (rms(x) or 1.0))
+    return sahne_birlestir(parcalar, sinir, int(round(sure * SR)))
+
+
 def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
     sure = ffprobe_sure(video)
     if sure <= 0:
@@ -860,7 +951,11 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
         import tempfile
         with tempfile.TemporaryDirectory(prefix="mmaudio_kaynak_") as _d:
             kaynak = mmaudio_kaynagi(video, _d)
-            v2a = denetimli_v2a(mmaudio, kaynak, olaylar, sure, denetle)
+            sahne = sahne_olaylari(olaylar)
+            if sahne:
+                v2a = sahne_v2a(mmaudio, kaynak, olaylar, sahne, sure, denetle, _d)
+            else:
+                v2a = denetimli_v2a(mmaudio, kaynak, olaylar, sure, denetle)
     if mmaudio and v2a is None and olaylar:
         uyar("MMAudio çalışmadı; efektler yedek metin motoruyla üretiliyor (günlükte neden yazıyor)")
     if v2a is not None:
@@ -881,6 +976,9 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
                              f"{os.environ.get('MERT_SFX_TICARI', '0')!r}); efekt eklenmedi")
     if olaylar_audioldm and uretici is None:
         uretici = MotorZinciri(metin_motorlari)
+    sahne = sahne_olaylari(olaylar_audioldm)
+    sinir = sahne_sinirlari(sahne, sure) if sahne else None
+    sahne_parcalari = {}
     for k, o in enumerate(olaylar_audioldm):
         sfx, mod, hafif = o["sfx"], o.get("mod", "ortam"), bool(o.get("hafif"))
         metin = tarif(sfx, mod, hafif)
@@ -910,10 +1008,19 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None):
             sonma[-min(m, SR // 4):] = np.linspace(1, 0, min(m, SR // 4))
             efekt[bas:bas + m] += x[:m] * sonma
             print(f"[sfx] {sfx} (an) {an:.2f} sn ({kaynak}): {metin}")
+        elif any(o is s for s in sahne):
+            i = next(j for j, s in enumerate(sahne) if s is o)
+            a, b = sahne_araligi(sinir, i, sure)
+            m = int(round((b - a) * SR))
+            x = dongu(uretici.uret(metin, b - a + 0.5, 2000 + k, _BANT.get(sfx)), m)
+            sahne_parcalari[i] = x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0))
+            print(f"[sfx] {sfx} (sahne {i + 1}/{len(sahne)}, {a:.2f}-{b:.2f} sn): {metin}")
         else:
             x = dongu(uretici.uret(metin, sure + 0.5, 2000 + k, _BANT.get(sfx)), n)
             yatak += yatak_rampalari(x * (arka_plan_hedefi(ses, konusma_var, hafif) / (rms(x) or 1.0)))
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
+    if sahne_parcalari:
+        yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
     mix, af = yayin_seviyesi(mix)
     # karışım ffmpeg'e ham float olarak verilir (soundfile bağımlılığı yok, ara dosya yok)
