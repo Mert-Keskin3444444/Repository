@@ -326,14 +326,15 @@ def _ses_bekleniyor(req) -> bool:
 
 
 # 60 fps kuralı (Mert): RIFE_FALLBACK varsa iş BAŞARILI dönmez (diğer QC hataları uyarıyla teslim edilir).
-# FRAME_DUPLICATION_16FPS (videodan ölçülen kadans) pod'da gerçek 4K60 çıktılarla kalibre edilene kadar
-# yalnız P0 + iş uyarısı; işi reddetmesi QC_TEKRAR_VETO=1 ile açılır (KK/GM kararı, 13 Ara).
+# FRAME_DUPLICATION_16FPS (videodan ölçülen kadans) de işi reddeder: Faz F pod testinde (13 Ara) iki gerçek
+# 4K60 çıktıda da kapsam 0.0 / ayni_kare_pct 0.0 ölçüldü, yani yanlış pozitif riski ölçülerek elendi.
+# QC_TEKRAR_VETO=0 ile yalnız P0 raporu + iş uyarısına düşürülebilir.
 QC_IS_REDDI = ("RIFE_FALLBACK",)
 QC_TEKRAR_KODU = "FRAME_DUPLICATION_16FPS"
 
 
 def _qc_tekrar_veto() -> bool:
-    return os.environ.get("QC_TEKRAR_VETO", "0").strip().lower() in ("1", "true", "evet", "on", "yes")
+    return os.environ.get("QC_TEKRAR_VETO", "1").strip().lower() not in ("0", "false", "hayir", "hayır", "off")
 
 
 def _qc_is_reddi(qc_result) -> list:
