@@ -41,6 +41,34 @@ def test_riskli_mi(tp, ad, yaratici, riskli):
     assert tp.riskli_mi(ad, yaratici) is riskli
 
 
+@pytest.mark.parametrize("ek,riskli", [
+    ("subject: audiobook, fiction", True), ("A vinyl rip of the record", True), ("harsh noise wall", True),
+    ("featuring Some Artist", True), ("© 2020 Label, all rights reserved", True),
+    ("field recording of a forest", True), ("An ambient piano piece I composed.", False)])
+def test_riskli_mi_aciklama_ve_subject_taranir(tp, ek, riskli):
+    assert tp.riskli_mi("Parca", "Besteci", ek) is riskli
+
+
+def test_riskli_koleksiyon_ve_sure_adayken_elenir(tp, monkeypatch, tmp_path):
+    def istek(url, basliklar=None, bayt=False, deneme=4):
+        if "advancedsearch" in url:
+            return {"response": {"docs": [{"identifier": "kitap"}, {"identifier": "uzun"}, {"identifier": "tamam"}]}}
+        kimlik = url.rsplit("/", 1)[-1]
+        z = "http://creativecommons.org/publicdomain/zero/1.0/"
+        if kimlik == "kitap":
+            return {"metadata": {"title": "T", "creator": "C", "licenseurl": z, "collection": ["librivoxaudio"]},
+                    "files": [{"name": "a.mp3", "size": 1000, "length": "120"}]}
+        if kimlik == "uzun":
+            return {"metadata": {"title": "T", "creator": "C", "licenseurl": z},
+                    "files": [{"name": "a.mp3", "size": 1000, "length": "5000"}, {"name": "b.mp3", "size": 1000, "length": "90"}]}
+        return {"metadata": {"title": "Sakin", "creator": "C", "licenseurl": z, "description": "Kendi bestem.",
+                             "subject": ["ambient"]}, "files": [{"name": "a.mp3", "size": 1000, "length": "200"}]}
+    monkeypatch.setattr(tp.sfx_topla, "_istek", istek)
+    ids = [a["id"] for a in tp.archive_ara("ambient", 5, _Fren())]
+    assert "archive:kitap:a.mp3" not in ids and "archive:uzun:a.mp3" not in ids   # koleksiyon / 5000 sn
+    assert "archive:uzun:b.mp3" in ids and "archive:tamam:a.mp3" in ids
+
+
 def _sahte_istek(tp, monkeypatch):
     def istek(url, basliklar=None, bayt=False, deneme=4):
         if "advancedsearch" in url:
@@ -78,3 +106,11 @@ def test_cli_onaysiz_indirme_reddeder(tp, tmp_path):
     with pytest.raises(SystemExit) as e:
         tp.main(["--cikti", str(tmp_path), "--kaynak", "archive"])
     assert "--onay" in str(e.value)
+
+
+def test_oga_sayfa_yalniz_acik_cc0(tp):
+    cc0 = ("<title>Calm Pad | OpenGameArt.org</title><a class=\"username\" href=\"/u/x\">Besteci</a>"
+           "<div class='license-name'>CC0</div><a href=\"https://opengameart.org/sites/default/files/a_0.ogg\">")
+    assert tp.oga_sayfa_coz(cc0) == ("Calm Pad", "Besteci", ["https://opengameart.org/sites/default/files/a_0.ogg"])
+    cc_by = cc0.replace("CC0", "CC-BY-SA 4.0")
+    assert tp.oga_sayfa_coz(cc_by) is None
