@@ -144,7 +144,7 @@ input[type=checkbox]:checked~.toggle-label{color:var(--text)}
 .dur-pill.active .dur-unit{color:var(--accent)}
 
 /* ── Resolution cards ── */
-.res-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
 .res-card{
   display:flex;flex-direction:column;gap:6px;
   padding:14px 16px;
@@ -316,17 +316,6 @@ video{width:100%;display:block}
     <div class="field">
       <label class="lbl">Çözünürlük</label>
       <div class="res-grid" id="res-grid">
-        <label class="res-card active" data-val="480p">
-          <input type="radio" name="res" value="480p" checked>
-          <div class="res-top">
-            <span class="res-name">480p 60fps</span>
-            <span class="res-check">✓</span>
-          </div>
-          <div class="res-desc">Hızlı</div>
-          <div class="speed-dots">
-            <span class="sdot on"></span><span class="sdot on"></span><span class="sdot"></span><span class="sdot"></span>
-          </div>
-        </label>
         <label class="res-card" data-val="720p">
           <input type="radio" name="res" value="720p">
           <div class="res-top">
@@ -338,8 +327,8 @@ video{width:100%;display:block}
             <span class="sdot on"></span><span class="sdot on"></span><span class="sdot on"></span><span class="sdot"></span>
           </div>
         </label>
-        <label class="res-card" data-val="1080p">
-          <input type="radio" name="res" value="1080p">
+        <label class="res-card active" data-val="1080p">
+          <input type="radio" name="res" value="1080p" checked>
           <div class="res-top">
             <span class="res-name">1080p 60fps</span>
             <span class="res-check">✓</span>
@@ -538,7 +527,7 @@ video{width:100%;display:block}
     const prompt=document.getElementById('prompt').value.trim();
     if(!prompt){setStatus('Prompt giriniz.','error');return;}
     const duration=parseInt(document.querySelector('input[name="dur"]:checked')?.value||10);
-    const resolution=document.querySelector('input[name="res"]:checked')?.value||'480p';
+    const resolution=document.querySelector('input[name="res"]:checked')?.value||'1080p';
     const enhance=document.getElementById('enhance').checked;
     const dikeyKutu=document.getElementById('dikey');
 

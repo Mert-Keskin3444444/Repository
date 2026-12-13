@@ -187,6 +187,19 @@ else
     echo "[sunucu] UYARI: qc_kapisi.py indirilemedi; mevcut kopya kullanılıyor (yoksa QC devre dışı)"
 fi
 
+# 4K buyutme agirligi: x4plus ile 5120x2880'e cikip 0.75x kuculturuz (x2plus 1440p'de bitip bicubic
+# geriliyordu: 4K'nin ust ucte biri interpolasyondu, H2 P2-C olcumu). kurulum.sh bunu indiriyor ama eski
+# volume'lerde yok; burada bir kez indirilir (varsa dokunulmaz). Indirilemezse hd60 x2plus ile devam eder.
+if [ ! -f /workspace/loras/RealESRGAN_x4plus.pth ]; then
+    mkdir -p /workspace/loras
+    echo "[sunucu] RealESRGAN_x4plus.pth indiriliyor (4K buyutme)..."
+    curl -fsSL -o /workspace/loras/RealESRGAN_x4plus.pth.tmp.$$ \
+      https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth \
+      && mv /workspace/loras/RealESRGAN_x4plus.pth.tmp.$$ /workspace/loras/RealESRGAN_x4plus.pth \
+      || { rm -f /workspace/loras/RealESRGAN_x4plus.pth.tmp.$$
+           echo "[sunucu] UYARI: RealESRGAN_x4plus.pth indirilemedi; 4K buyutme x2plus ile yapilacak" >&2; }
+fi
+
 echo "[sunucu] Baslatiliyor -> log: $LOG"
 export HF_HOME=/workspace/hf
 export PYTHONPATH="/root:/workspace/video:$PYTHONPATH"

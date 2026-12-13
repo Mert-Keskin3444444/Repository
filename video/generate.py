@@ -250,10 +250,15 @@ def apply_speedups(pipe, args):
 
 
 def i2v_size(image, resolution, mod=16):
-    """Görüntünün en-boy oranını koruyarak 720p alanına sığan, 16'nın katı boyut."""
+    """Görüntünün en-boy oranını koruyarak üretim alanına sığan, 16'nın katı boyut.
+
+    `resolution` yalnız alanı seçer: 480p 832x480, diğerleri (720p/1080p/4k) 1280x720 üretir;
+    1080p ve 4k bu üretimden hd60 ile büyütülür. Bu fonksiyon yalnızca CLI (generate.py)
+    yolunda kullanılır; sunucu (server_main.py) model_loader._i2v_size kullanır.
+    """
     import math
 
-    area = 1280 * 720  # 480p kaldırıldı; 1080p = 720p üretim + büyütme
+    area = (832 * 480) if resolution == "480p" else (1280 * 720)
     aspect = image.height / image.width
     h = round(math.sqrt(area * aspect)) // mod * mod
     w = round(math.sqrt(area / aspect)) // mod * mod
