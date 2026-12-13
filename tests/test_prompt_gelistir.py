@@ -531,3 +531,43 @@ if __name__ == "__main__":
         fn()
         print(f"ok  {ad}")
     print(f"{len(testler)} test geçti")
+
+
+# --- FAZ E PR-B: gerçek zamanlı (1x) hareket hızı ---------------------------------------------
+def test_yavas_istenmedikce_agir_cekim_sozcugu_yok():
+    for fikir in ("sahilde yürüyen kadın", "sisli orman manzarası", "ürün şişesi dönüyor",
+                  "köpek parkta koşuyor sonra yavaşlıyor"):
+        for r in (g.gelistir(fikir), g.v40_derle(fikir), g.v40_derle(fikir, dikey=True)):
+            p = r["prompt"]
+            assert not re.search(r"\bslow(ly)?\b|slow[- ]?motion", p, re.I), (fikir, p)
+            assert p.count("Real-time 1x speed, brisk natural motion") == 1, (fikir, p)
+
+
+def test_yavas_istenince_dokunulmaz():
+    r = g.gelistir("ağır çekim su damlası")
+    assert "slow motion" in r["prompt"] and "real-time 1x" not in r["prompt"].lower()
+    r = g.gelistir("yavaşça koşan adam")
+    assert "slow-motion running gait" in r["prompt"] and "real-time 1x" not in r["prompt"].lower()
+
+
+def test_agir_cekim_olmasin_istek_sayilmaz():
+    p = g.gelistir("ağır çekim olmasın, sahilde koşan adam")["prompt"]
+    assert "slow" not in p.lower() and "real-time 1x" in p.lower(), p
+
+
+def test_lipsync_hiz_ipucu_almaz():
+    p = g.gelistir("kameraya konuşan kadın")["prompt"]
+    assert "real-time 1x" not in p.lower() and "slow" not in p.lower()
+
+
+def test_llm_agir_cekim_ifadesi_temizlenir():
+    cikti = ("Cinematic full shot, a woman walks barefoot along the wet sand of an empty beach at golden hour, "
+             "shown in smooth slow motion. The camera slowly tracks sideways alongside her at eye level. Gentle "
+             "waves roll in behind her, warm low sun from the side with a soft rim light on her hair. Shot on "
+             "35mm lens, moderate depth of field, natural colors, subtle film grain, calm documentary realism.")
+    with _SahteLLM(cikti):
+        r = g.gelistir("sahilde yürüyen kadın", llm=True)
+    assert r["yontem"].startswith("LLM"), r["yontem"]
+    p = r["prompt"]
+    assert not re.search(r"\bslow(ly)?\b|slow[- ]?motion", p, re.I), p
+    assert "steadily tracks" in p and "at natural real-time speed" in p and "real-time 1x speed" in p.lower()
