@@ -514,12 +514,39 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
         _wan_on_isit()
 
 
+def _isitma_acik() -> bool:
+    """İş sonu Wan ısıtması yapılsın mı?
+
+    Isıtma yalnızca pod bir sonraki işi beklerken AÇIK kalacaksa kazanç sağlar: Wan'ı diskten geri okumak
+    A40 + network volume'da ~81 sn (Faz F ölçümü, 13 Ara) ve bu süre GPU faturasına yazılır. Pod boşta
+    kendini durduracak şekilde kurulmuşsa (BOSTA_DURDUR=1 ya da app.py'nin STUDYO_BOSTA_DK sayacı) ya da
+    operatör her işten sonra pod'u durduruyorsa, ısıtma tamamen boşa gider: model yüklenir ve hemen
+    ardından pod kapanır. Bu yüzden boşta otomatik durdurma açıkken varsayılan KAPALI.
+    WAN_IS_SONU_ISIT açıkça verilirse (1/0) her zaman o kazanır."""
+    deger = os.environ.get("WAN_IS_SONU_ISIT", "").strip().lower()
+    if deger:
+        return deger not in ("0", "false", "hayir", "hayır", "off")
+    return not _pod_bosta_duruyor()
+
+
+def _pod_bosta_duruyor() -> bool:
+    """Pod boşta kalınca kendini durduracak mı (bosta_bekci BOSTA_DURDUR / app.py STUDYO_BOSTA_DK)?"""
+    if bosta_bekci.durdurma_acik():
+        return True
+    try:
+        return float(os.environ.get("STUDYO_BOSTA_DK", "0")) > 0
+    except ValueError:
+        return False
+
+
 def _wan_on_isit():
     """Tembel bırakılan Wan'ı iş bittikten sonra arka planda GPU kilidiyle geri getirir.
-    WAN_IS_SONU_ISIT=0: yalnız sonraki üretim yükler (_wan_hazirla). Tek kopya çalışır."""
+    Isıtma kapalıysa (bkz. _isitma_acik) yalnız sonraki üretim yükler (_wan_hazirla). Tek kopya çalışır."""
     if not state._WAN_TEMBEL_BIRAKILDI:
         return
-    if os.environ.get("WAN_IS_SONU_ISIT", "1").strip().lower() in ("0", "false", "hayir", "hayır", "off"):
+    if not _isitma_acik():
+        print("[vram] iş sonu Wan ısıtması atlandı (pod boşta durduruluyor ya da WAN_IS_SONU_ISIT=0); "
+              "Wan bir sonraki üretimde yüklenecek")
         return
     t = state._RELOAD_TASK
     if t is not None and not t.done():

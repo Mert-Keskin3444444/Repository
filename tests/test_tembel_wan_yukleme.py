@@ -177,3 +177,46 @@ def test_is_icinde_dogrudan_yeniden_yukleme_cagrisi_kalmadi():
     src = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     assert "workers._wan_gpu_reload_worker)" not in src
     assert "workers._wan_lipsync_reload_worker)" not in src
+
+
+# --- İş sonu ısıtma kararı (H4, Faz F): pod boşta duracaksa ısıtma boşa gider ----------------------
+
+def test_isitma_varsayilan_acik_sunucu_acik_kalirken(sm, monkeypatch):
+    for ad in ("WAN_IS_SONU_ISIT", "BOSTA_DURDUR", "STUDYO_BOSTA_DK"):
+        monkeypatch.delenv(ad, raising=False)
+    assert sm._isitma_acik() is True and sm._pod_bosta_duruyor() is False
+
+
+@pytest.mark.parametrize("ad,deger", [("BOSTA_DURDUR", "1"), ("BOSTA_DURDUR", "true"),
+                                      ("STUDYO_BOSTA_DK", "20"), ("STUDYO_BOSTA_DK", "0.5")])
+def test_pod_bosta_duruyorsa_isitma_kapali(sm, monkeypatch, ad, deger):
+    monkeypatch.delenv("WAN_IS_SONU_ISIT", raising=False)
+    monkeypatch.setenv(ad, deger)
+    assert sm._pod_bosta_duruyor() is True
+    assert sm._isitma_acik() is False
+
+
+@pytest.mark.parametrize("ad,deger", [("BOSTA_DURDUR", "0"), ("STUDYO_BOSTA_DK", "0"),
+                                      ("STUDYO_BOSTA_DK", "abc")])
+def test_otomatik_durdurma_kapaliysa_isitma_acik(sm, monkeypatch, ad, deger):
+    monkeypatch.delenv("WAN_IS_SONU_ISIT", raising=False)
+    monkeypatch.setenv(ad, deger)
+    assert sm._isitma_acik() is True
+
+
+def test_acik_ortam_degeri_otomatik_karari_ezer(sm, monkeypatch):
+    monkeypatch.setenv("BOSTA_DURDUR", "1")
+    monkeypatch.setenv("WAN_IS_SONU_ISIT", "1")
+    assert sm._isitma_acik() is True   # operatör ısıtmayı açıkça istedi
+    monkeypatch.delenv("BOSTA_DURDUR", raising=False)
+    monkeypatch.setenv("WAN_IS_SONU_ISIT", "0")
+    assert sm._isitma_acik() is False  # açıkça kapatıldı
+
+
+def test_bosta_durdurma_acikken_gorev_baslatilmaz(sm, olaylar, monkeypatch):
+    monkeypatch.setattr(sm.state, "PIPE", None)
+    monkeypatch.delenv("WAN_IS_SONU_ISIT", raising=False)
+    monkeypatch.setenv("BOSTA_DURDUR", "1")
+    sm.state._WAN_TEMBEL_BIRAKILDI = True
+    assert _on_isit(sm) is None
+    assert olaylar == [] and sm.state._WAN_TEMBEL_BIRAKILDI is True  # sonraki üretim yükler
