@@ -236,11 +236,14 @@ def metin_kodla(pipe, prompt, negative, cfg_var, max_len=512):
 
 # ------------------------------------------------------------------ NAG (Normalized Attention Guidance)
 # CFG-free negatif prompt: dikkat çıktısı uzayında rehberlik.
-# z_nag = z_pos + alpha * (z_pos - z_neg) / ||z_pos - z_neg||_1
+# Referans (ChenDarYen/Normalized-Attention-Guidance): z_g = s*z_pos - (s-1)*z_neg; L1 oranı r=|z_g|/|z_pos|
+# tau'yu aşarsa z_g küçültülür; çıkış = alpha*z_g + (1-alpha)*z_pos. Değerler ölçülmedi, pod A/B'de ayarlanır.
 # Turbo'nun CFG=1 kısıtına uygundur çünkü guidance_scale'a dokunmaz.
 # NAG_ACIK=1 ile açılır (varsayılan kapalı). sage_ac'dan ÖNCE kurulmalıdır.
 
-NAG_ALPHA = float(os.environ.get("NAG_ALPHA", "3.0"))
+NAG_ALPHA = float(os.environ.get("NAG_ALPHA", "0.25"))
+NAG_SCALE = float(os.environ.get("NAG_SCALE", "5.0"))
+NAG_TAU = float(os.environ.get("NAG_TAU", "2.5"))
 
 
 def nag_acik_mi():
@@ -277,9 +280,10 @@ class NAGAttnProcessor:
         z_neg = self._asil(attn, hidden_states, self._negatif_embeds,
                            attention_mask, rotary_emb)
 
-        diff = z_pos - z_neg
-        norm = diff.abs().mean(dim=-1, keepdim=True).clamp(min=1e-8)
-        return z_pos + self.alpha * diff / norm
+        z_g = z_pos * NAG_SCALE - z_neg * (NAG_SCALE - 1.0)
+        oran = z_g.abs().sum(-1, keepdim=True) / z_pos.abs().sum(-1, keepdim=True).clamp(min=1e-8)
+        z_g = z_g * (oran.clamp(max=NAG_TAU) / oran.clamp(min=1e-8))
+        return z_g * self.alpha + z_pos * (1.0 - self.alpha)
 
 
 def nag_kur(pipe):
@@ -306,7 +310,7 @@ def nag_kur(pipe):
     if say:
         print(f"[+] NAG açık: {say} çapraz dikkat katmanına takıldı (alpha={alpha})")
     else:
-        print("[!] NAG: çapraz dikkat katmanı bulunamadı")
+        raise RuntimeError("NAG_ACIK=1 ama çapraz dikkat (attn2) katmanı bulunamadı; sessizce kapatılmaz")
     return pipe._nag_kurulu
 
 
@@ -327,7 +331,7 @@ def _nag_negatif_kodla(pipe, negative, max_len=512):
     """Negatif prompt'u kodlar (NAG için, CFG durumundan bağımsız)."""
     te = getattr(pipe, "text_encoder", None)
     if te is None:
-        return None
+        raise RuntimeError("NAG_ACIK=1 ama metin kodlayıcı yok; negatif prompt kodlanamaz")
     mekik = getattr(pipe, "_metin_mekik", False)
     if mekik:
         te.to("cuda")

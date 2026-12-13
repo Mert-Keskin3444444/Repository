@@ -39,6 +39,10 @@ def _nag_ns(monkeypatch=None):
 @pytest.fixture(autouse=True)
 def _stub_torch(monkeypatch):
     """GPU'suz ortamda torch stub'ı."""
+    try:
+        import torch  # noqa: F401
+    except ImportError:
+        pass
     if "torch" not in sys.modules:
         stub = types.ModuleType("torch")
         stub.cuda = types.SimpleNamespace(
@@ -271,3 +275,46 @@ def test_nag_baglam_temizlik(monkeypatch):
     with ns["nag_baglam"](sahte_pipe, neg_embeds):
         assert nag_p._negatif_embeds is neg_embeds
     assert nag_p._negatif_embeds is None
+
+
+# ───────────────────────────── TEST 11-13: matematik + sessiz düşme yasağı ────
+def _sahte_asil(torch, z_pos, z_neg):
+    def asil(attn, hs, enc, mask=None, rot=None):
+        return z_pos if enc is not None and enc == "pos" else z_neg
+    return asil
+
+
+def test_nag_referans_formulu(monkeypatch):
+    torch = pytest.importorskip("torch")
+    if not hasattr(torch, "randn"):
+        pytest.skip("gerçek torch yok")
+    monkeypatch.setenv("NAG_ACIK", "1")
+    ns = _nag_ns()
+    zp, zn = torch.randn(1, 4, 8), torch.randn(1, 4, 8)
+    nag = ns["NAGAttnProcessor"](_sahte_asil(torch, zp, zn), alpha=0.25)
+    nag._negatif_embeds = "neg"
+    cikti = nag(None, None, "pos")
+    s, tau = ns["NAG_SCALE"], ns["NAG_TAU"]
+    zg = zp * s - zn * (s - 1)
+    oran = zg.abs().sum(-1, keepdim=True) / zp.abs().sum(-1, keepdim=True)
+    zg = zg * (oran.clamp(max=tau) / oran)
+    assert torch.allclose(cikti, zg * 0.25 + zp * 0.75, atol=1e-5)
+    assert (cikti.abs().sum(-1) <= (0.25 * tau + 0.75) * zp.abs().sum(-1) + 1e-4).all()
+
+
+def test_nag_negatif_yokken_birebir_pozitif(monkeypatch):
+    torch = pytest.importorskip("torch")
+    if not hasattr(torch, "randn"):
+        pytest.skip("gerçek torch yok")
+    ns = _nag_ns()
+    zp = torch.randn(1, 4, 8)
+    nag = ns["NAGAttnProcessor"](lambda *a, **k: zp, alpha=0.25)
+    assert nag(None, None, "pos") is zp
+
+
+def test_nag_acik_ama_katman_yoksa_patlar(monkeypatch):
+    monkeypatch.setenv("NAG_ACIK", "1")
+    ns = _nag_ns()
+    ns["_parcalar"] = lambda pipe: []
+    with pytest.raises(RuntimeError, match="NAG_ACIK"):
+        ns["nag_kur"](types.SimpleNamespace())
