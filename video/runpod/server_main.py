@@ -328,10 +328,12 @@ def _muzik_turu(req):
 
 
 def _ses_bekleniyor(req) -> bool:
-    """Videoda ses akışı olmalı mı? SFX ya da konuşma (TTS/lipsync) istenmişse evet: ses adımı sessizce
+    """Videoda ses akışı olmalı mı? SFX, konuşma (TTS/lipsync) ya da fon müziği istenmişse evet: ses adımı sessizce
     düşerse QC P0 AUDIO_STREAM_ZERO ile reddeder (eskiden yalnız sfx_events bakılıyordu; konuşma ve
     senkron /generate yolu kapsam dışıydı)."""
-    return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip())
+    muzik = (getattr(req, "muzik_turu", None) or "").strip()
+    return bool(getattr(req, "sfx_events", None) or (getattr(req, "speech", None) or "").strip()
+                or muzik not in ("", "yok"))
 
 
 # 60 fps kuralı (Mert): RIFE_FALLBACK varsa iş BAŞARILI dönmez (diğer QC hataları uyarıyla teslim edilir).

@@ -276,3 +276,15 @@ def test_worker_komut_satirina_muzik_turu_eklenir(srv, monkeypatch, tmp_path):
     assert kayit["cmd"][-2:] == ["--muzik-turu", "sakin_ambiyans"]
     srv.workers._sfx_worker("v.mp4", [], "o.mp4", None, None)
     assert "--muzik-turu" not in kayit["cmd"]
+
+
+def test_ses_bekleniyor_yalniz_muzik_istenince_de_true():
+    """Yalniz muzik istenip muzik sessizce dusse QC AUDIO_STREAM_ZERO ile reddetmeli (KK/Y2 bulgusu)."""
+    from types import SimpleNamespace
+    import server_main
+    mk = lambda m: SimpleNamespace(sfx_events=None, speech=None, muzik_turu=m)
+    assert server_main._ses_bekleniyor(mk("oto")) is True
+    assert server_main._ses_bekleniyor(mk("gerilim_gizem")) is True
+    assert server_main._ses_bekleniyor(mk("yok")) is False
+    assert server_main._ses_bekleniyor(mk(None)) is False
+    assert server_main._ses_bekleniyor(mk("")) is False
