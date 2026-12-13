@@ -305,7 +305,16 @@ def test_sync_generate_qc_uyarilari_x_warning_header():
     yolda sessizce kayboluyordu (#284/#286 ile aynı eksik sınıfı)."""
     src = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     govde = src[src.index('resp_headers = {"X-Elapsed"'):src.index('resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)')]
-    assert 'qc_result.get("uyarilar")' in govde
+    assert '(qc_result or {}).get("uyarilar")' in govde
+
+
+def test_sync_generate_uyarilar_none_qc_result_cokmez():
+    """qc_result None olabilir (örn. _apply_qc monkeypatch'lenmiş/beklenmedik durum) — header
+    birleştirmesi bu durumda patlamamalı (test_kalici_output.py'deki qc_yok() senaryosuyla aynı)."""
+    qc_result = None
+    _uyarilar = "; ".join(filter(None, [None, None, None, None,
+                                        *((qc_result or {}).get("uyarilar") or [])]))
+    assert _uyarilar == ""
 
 
 def test_sync_generate_qc_uyari_gercekten_header_metninde(monkeypatch):

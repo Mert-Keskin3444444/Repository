@@ -1726,7 +1726,7 @@ async def generate(req: GenerateRequest):
         # H4/Y2: qc_result["uyarilar"] (örn. ses seviyesi) iş yolunda job["warning"]'e bağlıydı
         # (satır ~766) ama sync /generate yolunda hiç header'a çıkmıyordu — sessiz kayboluyordu.
         _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari,
-                                            req._etiket_uyarisi, *(qc_result.get("uyarilar") or [])]))
+                                            req._etiket_uyarisi, *((qc_result or {}).get("uyarilar") or [])]))
         if _uyarilar:
             resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
         if enhanced_prompt:
