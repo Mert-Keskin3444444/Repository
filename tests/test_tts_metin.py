@@ -62,12 +62,15 @@ def test_saat_bitisik_ek(tts, metin, beklenen):
     ("ABD'ye gitti, NATO toplandı.", "A be de'ye gitti, NATO toplandı."),
     ("TRT ve THY, 3D film, 5G ağı", "Te re te ve Te ha ye, üç De film, beş Ge ağı"),
     ("Faz D'de PR açıldı", "Faz De'de Pe re açıldı"),
+    ("ODTÜ ve İTÜ öğrencileri USB taktı", "O de te ü ve İ te ü öğrencileri U se be taktı"),
+    ("Bu ÇOK güzel ama CHP ve AKP toplandı", "Bu ÇOK güzel ama Ce ha pe ve A ka pe toplandı"),
 ])
 def test_kisaltma_harf_adiyla_okunur(tts, girdi, beklenen):
     assert tts.metni_hazirla(girdi) == beklenen
 
 
 @pytest.mark.parametrize("girdi", ["O da geldi. A, bu ne?", "II. Dünya Savaşı ve V. Karl",
-                                   "DİKKAT BU ÇOK ÖNEMLİ", "NASA ve NATO", "iPhone aldım"])
+                                   "DİKKAT BU ÇOK ÖNEMLİ", "NASA ve NATO", "iPhone aldım",
+                                   "Bu ÇOK güzel oldu", "Bunu BEN yaptım", "Sen NE dedin?", "Hadi GEL buraya"])
 def test_kisaltma_olmayan_dokunulmaz(tts, girdi):
     assert tts.metni_hazirla(girdi) == girdi

@@ -102,13 +102,21 @@ _BUYUK_HARF = "A-ZÇĞİÖŞÜ"
 _KISALTMA = re.compile(rf"(?<![\w'])([{_BUYUK_HARF}]+)(?![a-zçğıöşü\d])")
 _RAKAM_HARF = re.compile(rf"(\d)([{_BUYUK_HARF}]{{1,3}})(?![{_BUYUK_HARF}a-zçğıöşü])(\d?)")
 _OZEL_OKUNUS = {"TL": "lira"}  # para birimi harf harf okunmaz
+# Ünlülü kısaltmalar yalnız bu listedeyse harflenir: "ÇOK", "BEN", "NE" gibi vurgu için büyük yazılmış
+# kelimeler kelime olarak okunur (H2 review). Ünlüsüz olanlar (TRT, CHP, PR, D) her zaman harflenir.
+UNLULU_KISALTMALAR = frozenset({
+    "AB", "ABD", "AKP", "AVM", "AİHM", "AYM", "AÖF", "AI", "API", "CPU", "GPU", "HDR", "IBAN", "İBB", "İTÜ",
+    "MEB", "ODTÜ", "ÖSYM", "SEO", "UI", "URL", "USB", "VİP", "YÖK", "AGİT", "DEAŞ", "AA", "BAE", "İHA", "SİHA",
+    "AFAD", "EFT", "HES", "OSB", "TÜİK", "AHL", "ATM", "BDDK", "EYT", "KYK", "MİT", "OECD", "SGK", "TBMM",
+})
 _ROMA = re.compile(r"^[IVX]{2,}$")  # II, IV; tek harf (Faz C, X) harf adıyla okunur
 _COZUNURLUK = re.compile(r"\b(360|480|540|720|1080|1440|2160)p\b")
 
 
 def _harfle(k: str) -> str:
     okunus = " ".join(_HARF_ADI[h] for h in k)
-    return okunus[:1].upper() + okunus[1:]
+    ilk = {"i": "İ", "ı": "I"}.get(okunus[:1], okunus[:1].upper())   # Türkçe büyük harf (i -> İ)
+    return ilk + okunus[1:]
 
 
 def kisaltmalari_oku(t: str) -> str:
@@ -126,8 +134,10 @@ def kisaltmalari_oku(t: str) -> str:
             return _OZEL_OKUNUS[k]
         unlu = any(c in "AEIİOÖUÜ" for c in k)
         roma = _ROMA.match(k) or (k in "IVX" and t[m.end():m.end() + 1] == ".")  # II. / V. Karl
-        if roma or (unlu and len(k) > 3) or len(k) > 5:
+        if roma or len(k) > 5:
             return k
+        if unlu and k not in UNLULU_KISALTMALAR:
+            return k   # ÇOK, BEN, NE, NATO: kelime olarak okunur (tek ünlü harf zaten kendi adıyla okunur)
         return _harfle(k)
     return _KISALTMA.sub(degis, t)
 
