@@ -14,9 +14,9 @@ W_X4 = "/workspace/loras/RealESRGAN_x4plus.pth"
 # küçültme ayrıntıyı 4K Nyquist'ine kadar korur. Süre ve VRAM pod'da ölçülecek (H2 tahmini +%20-40;
 # gövde hâlâ 720p girdide çalışıyor, yalnız büyütme kuyruğu büyüyor). Eski yol: MERT_ESRGAN_OLCEK=x2.
 # Bir GPU partisindeki kare sayısı (ERR-FOX-05: A40'ta 8). x4'te çıkış karesi 4 kat büyük (5120x2880);
-# H2'nin hesabı 8 kare fp16 için ~0.7 GB, A40 48 GB'ta sorun beklenmiyor — ama bu bir HESAP, ölçüm değil.
-# Pod ölçümünde VRAM sıkışırsa düşürmek için: MERT_ESRGAN_TOP=4 (hız düşer, kalite değişmez).
-ESRGAN_KARE_TOPU = {"x2": 8, "x4": 8}
+# x2/batch8/4K = 33.3 GB VRAM ölçüldü (11 Ara SeedVR2 A/B); x4 henüz ÖLÇÜLMEDİ — varsayılan
+# tutucu 2 (OOM riski düşük), pod ölçümünden sonra yükseltilecek. MERT_ESRGAN_TOP ile zorlanır.
+ESRGAN_KARE_TOPU = {"x2": 8, "x4": 2}
 HEDEFLER = {"1080p": (1920, 1080), "4k": (3840, 2160)}  # yatay (genişlik, yükseklik); dikeyde yer değişir
 # Hedefe göre renk varsayılanı (profil, gren). 4K: orta + hafif 35mm gren (karar 7 Ara: seedance cildi ve
 # CFG 5 sinema çıktısını kırmızı-turuncuya yakıyordu; seedance yalnız --renk-guc/MERT_RENK_PROFIL ile),
@@ -207,24 +207,30 @@ def _kare_sayisi(yol):
     return n
 
 
+ESRGAN_YEDEK_UYARISI = ("ESRGAN x4plus ağırlığı ({yol}) yok: 4K büyütme x2plus ile yapılıyor, "
+                        "üst üçte bir interpolasyon kalacak (H2 P2-C). İndirmek için: "
+                        "curl -fsSL -o {yol} https://github.com/xinntao/Real-ESRGAN/releases/"
+                        "download/v0.1.0/RealESRGAN_x4plus.pth")
+
+
 def esrgan_agirligi(hedef, env=None, varsa=os.path.isfile):
-    """(ağırlık yolu, ölçek adı): 4K'da x4plus + 0.75x küçültme, 1080p'de x2plus (zaten küçültme).
-    MERT_ESRGAN_OLCEK=x2|x4|auto ile zorlanır. x4 istendi ama ağırlık yoksa SESSİZCE düşmez: ne
-    yapılacağını yazıp x2plus ile devam eder (çıktı yine üretilir, ama üst üçte bir interpolasyondur)."""
+    """(ağırlık yolu, ölçek adı, uyarı|None): 4K'da x4plus + 0.75x küçültme, 1080p'de x2plus.
+    MERT_ESRGAN_OLCEK=x2|x4|auto ile zorlanır. x4 istendi ama ağırlık yoksa SESSİZCE düşmez:
+    iş uyarısı üretip x2plus ile devam eder (çıktı yine üretilir, ama üst üçte bir interpolasyondur)."""
     istek = ((env or os.environ).get("MERT_ESRGAN_OLCEK") or "auto").strip().lower()
     if istek not in ("x2", "x4", "auto"):
         print(f"[!] MERT_ESRGAN_OLCEK={istek!r} tanınmadı (x2|x4|auto); auto varsayıldı")
         istek = "auto"
     if istek == "x2":
-        return W, "x2"
+        return W, "x2", None
     if istek == "auto" and hedef != "4k":
-        return W, "x2"
+        return W, "x2", None
     if varsa(W_X4):
-        return W_X4, "x4"
-    print(f"[!] {W_X4} yok: 4K'nın üst üçte biri interpolasyon kalacak (H2 P2-C). İndirmek için: "
-          f"curl -fsSL -o {W_X4} https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/"
-          f"RealESRGAN_x4plus.pth — şimdilik x2plus ile devam.")
-    return W, "x2"
+        return W_X4, "x4", None
+    uyari = ESRGAN_YEDEK_UYARISI.format(yol=W_X4)
+    print(f"[!] {uyari}")
+    print(f"ESRGAN_YEDEK={uyari}")
+    return W, "x2", uyari
 
 
 def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
@@ -234,7 +240,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
     Sonda aşama süreleri yazılır: okuma bekleme / GPU / ffmpeg (kodlama) bekleme -> darboğaz görünür."""
     from spandrel import ModelLoader
     torch.backends.cudnn.benchmark = True
-    agirlik, olcek = esrgan_agirligi(hedef if hedef is not None else "4k")
+    agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
     top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
     print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
     m = ModelLoader().load_from_file(agirlik).cuda().eval().half()

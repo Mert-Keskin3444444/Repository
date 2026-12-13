@@ -20,7 +20,10 @@ def hd60(tmp_path_factory):
     kaynak = open(HD60).read()
     bas = kaynak.index("W = \"/workspace/loras/RealESRGAN_x2plus.pth\"")
     son = kaynak.index("def esrgan(", kaynak.index("def esrgan_agirligi("))
-    govde = kaynak[bas:kaynak.index("\n", kaynak.index("ESRGAN_KARE_TOPU"))] + "\n\n" + \
+    kare_topu_sonu = kaynak.index("\n", kaynak.index("ESRGAN_KARE_TOPU"))
+    uyari_bas = kaynak.index("ESRGAN_YEDEK_UYARISI")
+    uyari_son = kaynak.index("\n\n", uyari_bas)
+    govde = kaynak[bas:kare_topu_sonu] + "\n" + kaynak[uyari_bas:uyari_son] + "\n\n" + \
         kaynak[kaynak.index("def esrgan_agirligi("):son]
     mod = type(sys)("hd60_agirlik")
     mod.__dict__["os"] = os
@@ -33,14 +36,14 @@ def _agirlik(hd60, hedef, env, x4_var=True):
 
 
 def test_4k_varsayilan_x4plus(hd60):
-    yol, olcek = _agirlik(hd60, "4k", {})
-    assert olcek == "x4" and yol == hd60.W_X4
+    yol, olcek, uyari = _agirlik(hd60, "4k", {})
+    assert olcek == "x4" and yol == hd60.W_X4 and uyari is None
 
 
 def test_1080p_x2plus_kalir(hd60):
     """1080p'de 720p -> 2560x1440 -> 1920x1080 zaten küçültme; x4'e gerek yok."""
-    yol, olcek = _agirlik(hd60, "1080p", {})
-    assert olcek == "x2" and yol == hd60.W
+    yol, olcek, uyari = _agirlik(hd60, "1080p", {})
+    assert olcek == "x2" and yol == hd60.W and uyari is None
 
 
 def test_eski_yol_bayrakla_geri_gelir(hd60):
@@ -48,22 +51,25 @@ def test_eski_yol_bayrakla_geri_gelir(hd60):
     assert _agirlik(hd60, "1080p", {"MERT_ESRGAN_OLCEK": "x4"})[1] == "x4"
 
 
-def test_agirlik_yoksa_sessizce_dusmez(hd60, capsys):
-    yol, olcek = _agirlik(hd60, "4k", {}, x4_var=False)
+def test_agirlik_yoksa_is_uyarisi_doner(hd60, capsys):
+    """x4plus yoksa x2'ye düşer ve iş uyarısı döner (sessiz değil)."""
+    yol, olcek, uyari = _agirlik(hd60, "4k", {}, x4_var=False)
     assert (yol, olcek) == (hd60.W, "x2")
+    assert uyari is not None and "x4plus" in uyari
     cikti = capsys.readouterr().out
-    assert "RealESRGAN_x4plus.pth" in cikti and "curl" in cikti
+    assert "ESRGAN_YEDEK=" in cikti
 
 
 def test_bilinmeyen_bayrak_uyarir_ve_auto_olur(hd60, capsys):
-    yol, olcek = _agirlik(hd60, "4k", {"MERT_ESRGAN_OLCEK": "x3"})
+    yol, olcek, _uyari = _agirlik(hd60, "4k", {"MERT_ESRGAN_OLCEK": "x3"})
     assert olcek == "x4"
     assert "MERT_ESRGAN_OLCEK" in capsys.readouterr().out
 
 
-def test_parti_boyutu_a40_optimizasyonunu_korur(hd60):
-    """ERR-FOX-05'in 8'lik partisi x4'te de korunuyor (hız tavizi yok); VRAM sıkışırsa MERT_ESRGAN_TOP."""
-    assert hd60.ESRGAN_KARE_TOPU["x2"] >= 8 and hd60.ESRGAN_KARE_TOPU["x4"] >= 8
+def test_parti_boyutu_a40_guvenli(hd60):
+    """x2: 8 (ölçülmüş, 33.3 GB), x4: 2 (tutucu, ölçülmemiş — pod ölçümünden sonra yükseltilebilir)."""
+    assert hd60.ESRGAN_KARE_TOPU["x2"] >= 8
+    assert 1 <= hd60.ESRGAN_KARE_TOPU["x4"] <= 4
 
 
 def test_1440tan_germek_ust_bandi_bosaltir():
@@ -95,4 +101,4 @@ def test_kurulum_ve_baslatma_x4plus_indiriyor():
     baslat = open(os.path.join(KOK, "video", "runpod", "sunucu_baslat.sh")).read()
     for metin in (kurulum, baslat):
         assert "RealESRGAN_x4plus.pth" in metin
-    assert "RealESRGAN_x4plus.pth.tmp" in baslat, "yarım indirme kalıcı dosya olmamalı"
+        assert "RealESRGAN_x4plus.pth.tmp" in metin, "yarım indirme kalıcı dosya olmamalı (tmp+mv)"
