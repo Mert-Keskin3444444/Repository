@@ -879,23 +879,45 @@ def video_yuksekligi(video):
         return None
 
 
+def video_fps(video):
+    """Video akışının kare hızı (r_frame_rate); okunamazsa None."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                        "-of", "csv=p=0", video], capture_output=True, text=True)
+    try:
+        pay, bol = (r.stdout.strip().splitlines()[0].split("/") + ["1"])[:2]
+        return float(pay) / float(bol or 1)
+    except (ValueError, IndexError, ZeroDivisionError):
+        return None
+
+
 def mmaudio_kaynagi(video, dizin):
-    """MMAudio'ya verilecek video: yükseklik MMAUDIO_KAYNAK_YUKSEKLIK'i aşıyorsa (4K/1080p) dizin içinde
-    720p/25 fps sessiz vekil kopya, değilse videonun kendisi. Vekil yapılamazsa asıl video (yavaş ama doğru).
+    """MMAudio'ya verilecek video: 720p/25 fps sessiz vekil kopya. Yükseklik ve kare hızı zaten hedefteyse
+    videonun kendisi kullanılır. Vekil yapılamazsa asıl video (yavaş ama doğru).
+
+    Vekil eskiden YALNIZ yükseklik 720'yi aşarsa üretiliyordu, fps normalizasyonu da o dalın içindeydi:
+    workers.uretim_fps tüm çözünürlüklerde 60 döndüğü için 480p/720p işlerinde MMAudio 60 fps, 1080p/4K
+    işlerinde 25 fps görüyordu — koşullandırma kare hızı çözünürlüğe göre sessizce değişiyordu (ölçüldü).
     Ses yalnız üretimde kullanılır: karışım asıl videoya görüntü yeniden kodlanmadan (-c:v copy) eklenir."""
     y = video_yuksekligi(video)
-    if not y or y <= MMAUDIO_KAYNAK_YUKSEKLIK:
+    f = video_fps(video)
+    if y is None or f is None:
+        uyar(f"MMAudio kaynağı ölçülemedi (yükseklik={y}, fps={f}); video olduğu gibi koşullandırmaya "
+             f"veriliyor (çözünürlük/kare hızı normalize edilmedi)")
         return video
+    if y <= MMAUDIO_KAYNAK_YUKSEKLIK and abs(f - MMAUDIO_KAYNAK_FPS) < 0.05:
+        return video
+    olcek = (f"scale=-2:{MMAUDIO_KAYNAK_YUKSEKLIK}:flags=area," if y > MMAUDIO_KAYNAK_YUKSEKLIK else "")
     vekil = os.path.join(dizin, "mmaudio_kaynak.mp4")
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video, "-an",
-                        "-vf", f"setpts=PTS-STARTPTS,scale=-2:{MMAUDIO_KAYNAK_YUKSEKLIK}:flags=area,"
-                               f"fps={MMAUDIO_KAYNAK_FPS}",
+                        "-vf", f"setpts=PTS-STARTPTS,{olcek}fps={MMAUDIO_KAYNAK_FPS}",
                         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", vekil],
                        capture_output=True, text=True)
     if r.returncode != 0 or not os.path.isfile(vekil):
-        print(f"[sfx] MMAudio vekil kaynağı yapılamadı ({(r.stderr or '')[-200:]}); asıl video kullanılıyor")
+        uyar(f"MMAudio vekil kaynağı yapılamadı ({(r.stderr or '')[-200:]}); asıl video ({y}p/{f:.0f} fps) "
+             f"koşullandırmaya veriliyor")
         return video
-    print(f"[sfx] MMAudio kaynağı: {y}p -> {MMAUDIO_KAYNAK_YUKSEKLIK}p/{MMAUDIO_KAYNAK_FPS} fps vekil")
+    print(f"[sfx] MMAudio kaynağı: {y}p/{f:.0f} fps -> "
+          f"{min(y, MMAUDIO_KAYNAK_YUKSEKLIK)}p/{MMAUDIO_KAYNAK_FPS} fps vekil")
     return vekil
 
 

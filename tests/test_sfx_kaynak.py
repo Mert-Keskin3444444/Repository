@@ -19,7 +19,7 @@ def sm():
     return m
 
 
-def _video(yol, s="854x480", sure=2.0, fps=60):
+def _video(yol, s="854x480", sure=2.0, fps=25):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=gray:s={s}:d={sure}:r={fps}",
                     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(yol)], check=True)
     return str(yol)
@@ -87,3 +87,25 @@ def test_cli_kaynak_parametresi_tasir(sm, monkeypatch, tmp_path):
                                          "--out", "o.mp4", "--kaynak", "k.mp4"])
     sm.main()
     assert cagri["kw"]["kaynak"] == "k.mp4"
+
+
+def test_vekil_kare_hizini_her_cozunurlukte_normalize_eder(sm, tmp_path):
+    """Ölçülen kusur: 480p/60 işlerinde vekil hiç üretilmiyordu, MMAudio 60 fps görüyordu; 4K'da 25.
+    Koşullandırma kare hızı çözünürlüğe göre değişmemeli."""
+    for ad, boyut in (("480p", "854x480"), ("4k", "1280x720")):
+        v = _video(tmp_path / f"{ad}.mp4", s=boyut, fps=60)
+        k = sm.mmaudio_kaynagi(v, str(tmp_path))
+        assert k != v, (ad, "vekil üretilmedi")
+        assert sm.video_fps(k) == pytest.approx(25, abs=0.05), (ad, sm.video_fps(k))
+        assert _yukseklik(k) <= 720
+    # zaten 720p/25 ise kopya çıkarılmaz
+    hazir = _video(tmp_path / "hazir.mp4", s="1280x720", fps=25)
+    assert sm.mmaudio_kaynagi(hazir, str(tmp_path)) == hazir
+
+
+def test_kaynak_olculemezse_uyarir(sm, tmp_path, capsys):
+    bozuk = tmp_path / "bozuk.mp4"
+    bozuk.write_bytes(b"not a video")
+    assert sm.mmaudio_kaynagi(str(bozuk), str(tmp_path)) == str(bozuk)
+    kayit = capsys.readouterr().out
+    assert "SFX_UYARI=" in kayit and "MMAudio kaynağı ölçülemedi" in kayit
