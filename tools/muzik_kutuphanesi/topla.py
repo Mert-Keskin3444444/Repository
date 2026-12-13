@@ -75,7 +75,13 @@ def archive_ara(terim, adet, fren):
         yaratici = m.get("creator") or ""
         yaratici = ", ".join(yaratici) if isinstance(yaratici, list) else str(yaratici)
         baslik = m.get("title") or kimlik
-        if riskli_mi(str(baslik), yaratici):
+        koleksiyon = {c.lower() for c in (m.get("collection") if isinstance(m.get("collection"), list)
+                                           else [m.get("collection") or ""])}
+        if koleksiyon & RISKLI_KOLEKSIYON:
+            continue
+        ek = " ".join([_metin(m.get("description")), _metin(m.get("subject")), _metin(m.get("rights")),
+                       _metin(m.get("notes"))])
+        if riskli_mi(str(baslik), yaratici, re.sub(r"<[^>]+>", " ", ek)):
             continue
         # aynı parçanın mp3/ogg/flac/wav kopyaları tek aday olur (küçük biçim önce: mp3 > ogg > flac > wav)
         sira = {u: i for i, u in enumerate((".mp3", ".ogg", ".flac", ".wav"))}
@@ -86,6 +92,12 @@ def archive_ara(terim, adet, fren):
             govde = os.path.splitext(ad)[0]
             if govde in goruldu:
                 continue
+            try:
+                uzunluk = float(d.get("length") or 0)
+            except ValueError:
+                uzunluk = 0.0
+            if uzunluk and not (EN_KISA_SN <= uzunluk <= EN_UZUN_SN):
+                continue            # süre biliniyorsa daha adayken ele (indirip sonra reddetme)
             if ad.lower().endswith(SES_UZANTILARI) and int(d.get("size") or 0) <= EN_BUYUK_BAYT:
                 goruldu.add(govde)
                 cikti.append({"ad": f"{baslik} / {ad}", "yaratici": yaratici, "lisans": "CC0-1.0",
@@ -126,9 +138,22 @@ def commons_ara(terim, adet, fren):
     return cikti
 
 
+def oga_sayfa_coz(html):
+    """OpenGameArt içerik sayfası -> (baslik, yazar, [dosya url]) ya da None. Yalnız sayfada CC0 lisansı AÇIKÇA
+    listeliyse (çift lisanslı 'OGA-BY + CC0' dahil); dosyalar mutlak ya da göreli URL olabilir."""
+    if "license-name'>CC0<" not in html and 'license-name">CC0<' not in html:
+        return None
+    baslik = (re.findall(r"<title>([^<|]+)", html) or [""])[0].strip()
+    yazar = (re.findall(r'class="username"[^>]*>([^<]+)<', html) or [""])[0].strip()   # ilk kullanıcı = yükleyen
+    dosyalar = []
+    for u in re.findall(r'href="((?:https?://opengameart\.org)?/sites/default/files/[^"]+\.(?:mp3|ogg|wav|flac))"', html):
+        dosyalar.append(urllib.parse.urljoin("https://opengameart.org/", u))
+    return baslik, yazar, list(dict.fromkeys(dosyalar))
+
+
 def opengameart_ara(terim, adet, fren):
     q = urllib.parse.urlencode({"keys": terim, "field_art_type_tid[]": "12",         # 12 = Music
-                                "field_art_licenses_tid[]": "17982"})               # 17982 = CC0
+                                "field_art_licenses_tid[]": "4"})                    # 4 = CC0 (sayfada yine doğrulanır)
     fren.bekle()
     try:
         sayfa = sfx_topla._istek(f"https://opengameart.org/art-search-advanced?{q}", bayt=True).decode(
@@ -137,10 +162,20 @@ def opengameart_ara(terim, adet, fren):
         print(f"  ! opengameart arama hatası ({terim}): {str(exc)[:160]}")
         return []
     cikti = []
-    for yol in list(dict.fromkeys(re.findall(r'href="(/content/[^"#?]+)"', sayfa)))[:adet * 2]:
-        for url in sfx_topla.opengameart_dosyalari(f"https://opengameart.org{yol}", fren):
-            cikti.append({"ad": yol.rsplit("/", 1)[-1], "yaratici": "opengameart.org (sayfada yazar)",
-                          "lisans": "CC0-1.0",
+    for yol in [y for y in dict.fromkeys(re.findall(r'href="(/content/[^"#?]+)"', sayfa)) if y != "/content/faq"][:adet]:
+        fren.bekle()
+        try:
+            html = sfx_topla._istek(f"https://opengameart.org{yol}", bayt=True).decode("utf-8", "replace")
+        except Exception:
+            continue
+        cozum = oga_sayfa_coz(html)
+        if not cozum:
+            continue
+        baslik, yazar, dosyalar = cozum
+        if riskli_mi(baslik, yazar):
+            continue
+        for url in dosyalar:
+            cikti.append({"ad": f"{baslik} / {url.rsplit('/', 1)[-1]}", "yaratici": yazar, "lisans": "CC0-1.0",
                           "url": f"https://opengameart.org{yol}", "id": f"opengameart:{yol}#{url.rsplit('/', 1)[-1]}",
                           "indir": url})
     return cikti
@@ -154,8 +189,26 @@ RISKLI = re.compile(r"\b(?:cover|remix|reimagin\w*|ai\b|a\.i\.|suno|udio|style o
                     r"eleven labs|tts|jessica|podcast|radio|interview|audiobook|sample pack|stem)\b", re.I)
 
 
-def riskli_mi(ad, yaratici=""):
-    return bool(RISKLI.search(f"{ad} {yaratici}")) or not str(yaratici or "").strip()
+# Kırmızı bayraklar çoğu zaman başlıkta değil açıklama/etiket (subject) alanında: sesli kitap, vinil rip, saha kaydı,
+# gürültü etiketi, bilinen ticari sanatçı/albüm ("featuring", "singer-songwriter"), telif ibaresi. KK incelemesinde
+# 41 adayın 38'i bu yüzden elendi (hepsi başlık/yaratıcı süzgecinden geçmişti).
+RISKLI_META = re.compile(
+    r"audiobook|audio book|librivox|podcast|lecture|sermon|vinyl|\brip\b|\bripped\b|field recording|wildlife|"
+    r"nature sounds?|bird ?song|\bnoise\b|\bharsh\b|singer[- ]songwriter|\bfeaturing\b|\bfeat\.|"
+    r"all rights reserved|©|\bcopyright(?!ed? free)\b|\bsample ?pack\b|\bstems?\b|\bremaster\w*|"
+    r"\bbootleg\b|\blive (?:at|in|from)\b|\bconcert\b|\bmixtape\b", re.I)
+RISKLI_KOLEKSIYON = {"librivoxaudio", "audio_bookspoetry", "podcasts", "radioprograms", "etree", "oldtimeradio",
+                     "audio_religion", "audio_news", "audio_foreign", "78rpm", "vinyl", "audio_tech"}
+
+
+def riskli_mi(ad, yaratici="", ek=""):
+    """ad/yaratıcı + (varsa) açıklama/subject metni. Yaratıcı yoksa denetlenemez: riskli."""
+    return (bool(RISKLI.search(f"{ad} {yaratici}")) or bool(RISKLI_META.search(f"{ad} {yaratici} {ek}"))
+            or not str(yaratici or "").strip())
+
+
+def _metin(v):
+    return " ".join(str(x) for x in v) if isinstance(v, (list, tuple)) else str(v or "")
 
 
 ARAMA = {"archive": archive_ara, "commons": commons_ara, "opengameart": opengameart_ara}
