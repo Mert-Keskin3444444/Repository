@@ -726,7 +726,8 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 try:
                     path, _upscaler_name, _esrgan_uyari = await workers._in_thread(
                         workers._hd60_worker, path, req.resolution, req.baslik, req.baslik_sure,
-                        req.speech if req.altyazi else None, audio_path_pre if req.altyazi else None)
+                        req.speech if req.altyazi else None, audio_path_pre if req.altyazi else None,
+                        req.baslik_listesi)
                 finally:
                     if pipe_was_loaded:
                         await workers._in_thread(workers._wan_is_sonu_worker)
@@ -737,7 +738,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
         else:
             job["_t_upscale"]    = None
             job["_upscaler_name"] = None
-            if req.baslik or req.altyazi:
+            if req.baslik or req.altyazi or req.baslik_listesi:
                 job["warning"] = "; ".join(filter(None, [job.get("warning"),
                     "baslik/altyazi yalnizca 1080p/4K'da uygulanir (720p'de atlandi)"]))
 
@@ -914,6 +915,12 @@ class GenerateRequest(BaseModel):
     baslik:        Optional[str]  = None   # üstte görünen sahne başlığı/kanca (örn. "SABAH 08:00")
     baslik_sure:   float          = 3.0    # başlık kaç saniye ekranda kalsın (0.5-15)
     altyazi:       bool           = False  # speech metninden otomatik zamanlanmış kalın altyazı
+    # FAZ I Madde 4: çoklu zamanlanmış sahne başlığı (ör. "SABAH 08:00" -> "ÖĞLE 12:00"), her biri
+    # kendi anında/süresince gösterilir. [[başlangıç_sn, "metin", süre_sn], ...]. Verilirse
+    # baslik/baslik_sure YOK SAYILIR (ikisi birden basılmasın diye). scenes varsa ve istemci
+    # kendi baslik_listesi'ni vermediyse, sahne başına [BASLIK: ...] etiketinden (#297'nin
+    # scene_titles alanı, henüz mevcutsa) otomatik türetilir.
+    baslik_listesi: Optional[list] = None
     # Sinema kalite modu (Mert kararı, isteğe bağlı): turbo LoRA kapalı, 20 adım, CFG 5, First Block
     # Cache, 480p üretim + büyütme. İnsan/hareket sahnelerinde el/kol bozulmasını azaltır, çok daha yavaş.
     # Eski istemciler için korunur; mod="sinema" ile aynı.
@@ -983,11 +990,19 @@ def _validate_generate_request(req: GenerateRequest):
             if parsed.scenes and "scenes" not in verilen:
                 req.scenes = [list(sc) for sc in parsed.scenes]
                 req.shared_visual = req.shared_visual or parsed.shared_visual
-            # Faz I Madde 3: prompt içi "[BASLIK: ...]" etiketi. hd60/shorts şu an yalnız TEK
-            # global başlık uyguluyor (çoklu zamanlanmış başlık desteklenmiyor) — ilk sahnenin
-            # etiketi, kullanıcı kendi `baslik` alanını vermediyse otomatik doldurulur.
+                # FAZ I Madde 4: sahne başına [BASLIK: ...] etiketi (#297'nin scene_titles alanı).
+                # Yalnız BİRDEN FAZLA sahnede başlık varsa çoklu zamanlanmış listeyi kur — tek
+                # başlık autofill'i aşağıdaki #297 mantığına bırakılır (çakışma olmasın).
+                _scene_titles = getattr(parsed, "scene_titles", None)
+                if (_scene_titles and "baslik_listesi" not in verilen and req.baslik_listesi is None
+                        and sum(1 for b in _scene_titles if b) > 1):
+                    req.baslik_listesi = [[sc[0], bl[:80], req.baslik_sure]
+                                           for sc, bl in zip(parsed.scenes, _scene_titles) if bl]
+            # Faz I Madde 3: prompt içi "[BASLIK: ...]" etiketi. Yalnızca TEK sahnede başlık varsa
+            # (çoklu durum yukarıda baslik_listesi'ne gider) kullanıcı kendi `baslik` alanını
+            # vermediyse ilk/tek etiket otomatik doldurulur.
             if (getattr(parsed, "scene_titles", None) and "baslik" not in verilen
-                    and req.baslik is None):
+                    and req.baslik is None and req.baslik_listesi is None):
                 ilk_baslik = next((b for b in parsed.scene_titles if b), None)
                 if ilk_baslik:
                     req.baslik = ilk_baslik[:80]
@@ -1016,6 +1031,21 @@ def _validate_generate_request(req: GenerateRequest):
         raise HTTPException(400, "baslik_sure 0.5-15 saniye arasinda olmali")
     if req.altyazi and not (req.speech and req.speech.strip()):
         raise HTTPException(400, "altyazi=true icin speech (veya topic'ten turetilen metin) gerekli")
+    # FAZ I Madde 4: çoklu zamanlanmış başlık doğrulaması (verilince baslik/baslik_sure yok sayılır)
+    if req.baslik_listesi is not None:
+        if not isinstance(req.baslik_listesi, list) or len(req.baslik_listesi) > 20:
+            raise HTTPException(400, "baslik_listesi en fazla 20 öğeli bir liste olmali")
+        temiz = []
+        try:
+            for og in req.baslik_listesi:
+                bas, metin, sure = float(og[0]), str(og[1]).strip(), float(og[2])
+                if bas < 0 or bas > 60 or not metin or len(metin) > 80 or not (0.5 <= sure <= 15):
+                    raise ValueError
+                temiz.append([bas, metin[:80], sure])
+        except (TypeError, IndexError, ValueError):
+            raise HTTPException(400, "baslik_listesi öğeleri [başlangıç_sn(0-60), metin(1-80 karakter), "
+                                     "süre_sn(0.5-15)] olmali")
+        req.baslik_listesi = temiz
     if req.lora_path is not None:
         lp = req.lora_path.strip()
         if not lp:
@@ -1321,6 +1351,23 @@ def _sfx_pencerelerini_klibe_esle(sfx_events, sahneler, n_clips, secs_per_clip):
     return sonuc
 
 
+def _baslik_listesini_klibe_esle(baslik_listesi, sahneler, n_clips, secs_per_clip):
+    """FAZ I Madde 4: çoklu başlığın sahne başlangıç saniyesini, o sahnenin GERÇEKTEN üretildiği
+    klip sınırına çevirir (bkz. _sfx_pencerelerini_klibe_esle — aynı sahne/klip saniye uyuşmazlığı
+    başlıkta da var). Yalnız req.scenes'ten türetilen (tam saniye eşleşen) öğeler kayar; istemcinin
+    kendi verdiği, sahne saniyesiyle eşleşmeyen bir başlangıç saniyesi olduğu gibi bırakılır."""
+    if not baslik_listesi or not sahneler:
+        return baslik_listesi
+    klipler = _klip_sahneleri(sahneler, n_clips, secs_per_clip)
+    sonuc = []
+    for bas_sn, metin, sure_sn in baslik_listesi:
+        j = next((k for k, (b, _, _) in enumerate(sahneler) if abs(b - bas_sn) < 1e-6), None)
+        icinde = [i for i, idx in enumerate(klipler) if j in idx] if j is not None else []
+        yeni_bas = icinde[0] * secs_per_clip if icinde else bas_sn
+        sonuc.append([yeni_bas, metin, sure_sn])
+    return sonuc
+
+
 def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     """Sahne akışı varsa klip başına (geliştirilmiş) prompt listesi, yoksa final_prompt.
 
@@ -1330,6 +1377,7 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     if not req.scenes:
         return final_prompt
     req.sfx_events = _sfx_pencerelerini_klibe_esle(req.sfx_events, req.scenes, n_clips, secs_per_clip)
+    req.baslik_listesi = _baslik_listesini_klibe_esle(req.baslik_listesi, req.scenes, n_clips, secs_per_clip)
     metinler = _klip_metinleri(req.scenes, (req.shared_visual or "").strip(), n_clips, secs_per_clip)
     if not (req.enhance and _GELISTIR_OK):
         return metinler
@@ -1733,11 +1781,12 @@ async def generate(req: GenerateRequest):
                     try:
                         path, _, _ = await workers._in_thread(
                             workers._hd60_worker, path, req.resolution, req.baslik, req.baslik_sure,
-                            req.speech if req.altyazi else None, audio_path_pre if req.altyazi else None)
+                            req.speech if req.altyazi else None, audio_path_pre if req.altyazi else None,
+                            req.baslik_listesi)
                     finally:
                         if pipe_was_loaded:
                             await workers._in_thread(workers._wan_is_sonu_worker)
-            elif req.baslik or req.altyazi:
+            elif req.baslik or req.altyazi or req.baslik_listesi:
                 _baslik_uyari = "baslik/altyazi yalnizca 1080p/4K'da uygulanir (720p'de atlandi)"
         except RuntimeError as e:
             raise HTTPException(500, str(e))
