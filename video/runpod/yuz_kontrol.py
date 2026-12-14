@@ -12,7 +12,8 @@ geri yükledikten (~100 s) sonra öğreniyordu. Bu betik LatentSync'in KENDİ y�
 LatentSync yüzü olmayan İLK karede düştüğü için tek bir yüzsüz örnek kare yeterli kanıttır. Eskiden
 "en az bir karede yüz var" yetiyordu: Faz C (13 Ara) iki sahneli videoda (yürüyen adam + gün batımı)
 YUZ=var 4/8 ile lipsync denendi, LatentSync düştü, Wan boşuna silinip ~117 s'de geri yüklendi.
-Kullanım: /workspace/envs/latentsync/bin/python yuz_kontrol.py video.mp4 [--ornek 8]
+Kullanım: /workspace/envs/latentsync/bin/python yuz_kontrol.py video.mp4 [--ornek N]
+(--ornek verilmezse kare sayısına göre otomatik ölçeklenir, bkz. varsayilan_ornek_sayisi)
 """
 import argparse
 import os
