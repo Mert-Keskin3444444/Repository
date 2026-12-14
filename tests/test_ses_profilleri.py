@@ -370,3 +370,31 @@ def test_profil_dogal_birlestirmeyi_acar_varsayilan_acmaz(tts, monkeypatch):
     assert cagri == [tts.sp.PROFILLER["akici_kadin"].ara]
     tts.calistir("--ses", "erkek", "--dogal")
     assert cagri[-1] == 0.25
+
+
+def test_tasarim_seed_kabul_etmeyen_voxcpm_surumunde_tekrar_dener(sp, tmp_path, monkeypatch):
+    """Pod A/B (14 Ara): generate(**kwargs) seed'i iç _generate()'e geçirip TypeError veriyordu;
+    iki tasarım kolu da düştü. Artık seed'siz tekrar denenir, tohum torch/numpy'a verilir."""
+    monkeypatch.setitem(sys.modules, "soundfile", SahteSF())
+    cagri = []
+
+    class KwargsModel:
+        def generate(self, **kw):
+            cagri.append(dict(kw))
+            if "seed" in kw:
+                raise TypeError("VoxCPM._generate() got an unexpected keyword argument 'seed'")
+            return _konusma_benzeri(sure=6.0)
+
+    yol = sp.tasarim_referansi_uret(KwargsModel(), sp.PROFILLER["kalin_erkek"], str(tmp_path), SR)
+    assert os.path.isfile(yol) and len(cagri) == 2 and "seed" in cagri[0] and "seed" not in cagri[1]
+
+
+def test_tasarim_baska_typeerror_yutulmaz(sp, tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "soundfile", SahteSF())
+
+    class Bozuk:
+        def generate(self, **kw):
+            raise TypeError("başka hata")
+
+    with pytest.raises(TypeError, match="başka hata"):
+        sp.tasarim_referansi_uret(Bozuk(), sp.PROFILLER["ince_erkek"], str(tmp_path), SR)
