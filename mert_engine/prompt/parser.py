@@ -26,6 +26,8 @@ class ParsedPrompt:
     # Sunucu/overlay (hd60/shorts) şu an TEK global başlık uyguluyor; çoklu zamanlanmış başlık
     # henüz desteklenmiyor — ilk eleman mevcut `baslik` alanına otomatik düşer (bkz. server_main).
     scene_titles: List[Optional[str]] = field(default_factory=list)
+    # Faz J Madde 5: sahnenin KENDİ konuşması [(başlangıç sn, metin), ...] (yalnız konuşması olan sahneler).
+    scene_speech: List[Tuple[float, str]] = field(default_factory=list)
     shared_visual: str = ""        # her sahneye eklenecek ortak görsel metin (stil + kamera)
     avoid_text: str = ""           # kaçınılacaklar (negatif prompt adayı)
     voice_gender: Optional[str] = None   # "kadın" / "erkek" / None (belirtilmemiş)
@@ -598,7 +600,9 @@ def sahne_basliklariyla_ayir(metin: str) -> Tuple[List[Tuple[float, float, str]]
     return [(b, e, t) for b, e, t, _ in tam], [bl for _, _, _, bl in tam]
 
 
-def _sahneleri_basliklariyla_ayir(metin: str) -> List[Tuple[float, float, str, Optional[str]]]:
+def _ham_sahneler(metin: str, konusmayi_cikar: bool = True) -> List[List]:
+    """[[başlangıç, bitiş, metin], ...] sahne parçaları. konusmayi_cikar=False: '|' ayracında konuşma
+    tırnakları yerinde bırakılır (sahne konuşmasını ayıklamak için)."""
     sahneler: List[List] = []
     for satir in metin.splitlines():
         m = _SAHNE_SATIRI.match(satir)
@@ -610,7 +614,24 @@ def _sahneleri_basliklariyla_ayir(metin: str) -> List[Tuple[float, float, str, O
         if sahneler and satir.strip():
             sahneler[-1][2] += " " + satir.strip()
     if not sahneler:
-        sahneler = [[float(i), float(i + 1), _ayracli_gorsel(p)] for i, p in enumerate(ayracli_sahneler(metin))]
+        sahneler = [[float(i), float(i + 1), _ayracli_gorsel(p) if konusmayi_cikar else p]
+                    for i, p in enumerate(ayracli_sahneler(metin))]
+    return sahneler
+
+
+def sahne_konusmalari(metin: str) -> List[Tuple[float, str]]:
+    """Her sahnenin KENDİ konuşması: [(başlangıç sn, konuşma metni), ...] (konuşması olmayan sahne atlanır).
+    Faz J Madde 5: TTS tek parça üretilip 0. sn'den çalınca 1. sahnenin repliği 2. sahnenin görüntüsüne taşıyordu."""
+    sonuc = []
+    for bas, _son, ham in _ham_sahneler(metin, konusmayi_cikar=False):
+        parcalar = _konusma_ayikla(ham)
+        if parcalar:
+            sonuc.append((bas, " ".join(parcalar)))
+    return sonuc
+
+
+def _sahneleri_basliklariyla_ayir(metin: str) -> List[Tuple[float, float, str, Optional[str]]]:
+    sahneler = _ham_sahneler(metin)
     basliksiz_ve_basliklar = [_sahne_basligini_ayikla(t) for _, _, t in sahneler]
     sonuc = [(b, e, _olumlu_cumleler(temiz) or temiz, baslik)
              for (b, e, _), (temiz, baslik) in zip(sahneler, basliksiz_ve_basliklar)]
@@ -1223,6 +1244,11 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
 
     konusan = [c for c in _cumleler(ses or text) if _QUOTE_RE.search(c) or _BARE_VERB_RE.search(c)]
     ekran_disi = bool(_EKRAN_DISI.search(ses or text))
+    # Sahne başına konuşma yalnız TÜM konuşma sahnelerin içindeyse güvenilir (SES bölümündeki ayrı bir
+    # konuşma metniyle çelişirse eski tek parça davranışına dönülür).
+    sahne_konusma = sahne_konusmalari(sahne_metni) if len(sahneler) >= 2 else []
+    if sahne_konusma and " ".join(t for _, t in sahne_konusma) != speech_text:
+        sahne_konusma = []
     return _ses_kurallari(ParsedPrompt(
         visual_prompt=visual or text,
         speech_text=speech_text,
@@ -1230,6 +1256,7 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
         raw=raw_prompt,
         scenes=sahneler,
         scene_titles=sahne_basliklari,
+        scene_speech=sahne_konusma,
         shared_visual=ortak,
         avoid_text=". ".join(filter(None, [bolumler.get("kacin", "").strip(" ."), *_gorsel_olumsuzlar(
             " ".join(bolumler.get(k, "") for k in ("sahne", "giris", "stil", "kamera")))])),
