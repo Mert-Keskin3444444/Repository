@@ -288,3 +288,34 @@ def test_ses_bekleniyor_yalniz_muzik_istenince_de_true():
     assert server_main._ses_bekleniyor(mk("yok")) is False
     assert server_main._ses_bekleniyor(mk(None)) is False
     assert server_main._ses_bekleniyor(mk("")) is False
+
+
+class _Ton880:
+    """Ortam (yatak) katmanı yerine geçen 880 Hz sentetik üretici."""
+    def uret(self, metin, saniye, tohum, bant=None):
+        t = np.arange(int(round(saniye * SR))) / SR
+        return (0.3 * np.sin(2 * np.pi * 880 * t)).astype(np.float32)
+
+
+def test_uc_katman_gomulu_ve_muzik_a_b_farki_olculur(sm, tmp_path):
+    """Faz J Madde 1 kanıtı: konuşma (220 Hz) + ortam yatağı (880 Hz) + müzik (440 Hz) AYNI dosyada duyulur;
+    müzik açıkken 440 Hz bandı müziksiz koşuya göre en az 25 dB yüksek (spektrum farkı), konuşma bandı bozulmaz."""
+    v = tmp_path / "v.mp4"
+    _konusmali_video(v)
+    olay = [{"sfx": "rüzgar", "mod": "ortam"}]
+    a, b = tmp_path / "muziksiz.mp4", tmp_path / "muzikli.mp4"
+    sm.karistir(str(v), olay, str(a), _Ton880(), mmaudio=False, denetle=False)
+    sm.karistir(str(v), olay, str(b), _Ton880(), mmaudio=False, denetle=False,
+                muzik_turu="komik_neseli", muzik_uretici=_muzik_440)
+    ya, yb = _cikti_sesi(a), _cikti_sesi(b)
+    db = lambda p, q: 20 * np.log10(max(p, 1e-9) / max(q, 1e-9))
+    # 3 katman da var (müzikli dosyada)
+    assert _genlik(yb, 220, 0.4, 1.8) > 0.05                       # konuşma
+    assert _genlik(yb, 880, 3.0, 4.5) > 0.002                      # ortam yatağı
+    assert _genlik(yb, 440, 3.0, 4.5) > 0.01                       # müzik, konuşma aralarında
+    # A/B spektrum farkı: müzik bandı müziksizde yok denecek kadar az, müzikli koşuda belirgin
+    fark = db(_genlik(yb, 440, 3.0, 4.5), _genlik(ya, 440, 3.0, 4.5))
+    print(f"[olcum] 440 Hz bandı müzikli/müziksiz: +{fark:.1f} dB")
+    assert fark >= 25.0
+    # müzik konuşmayı gömmez: konuşurken müzik konuşmadan en az 15 dB kısık
+    assert db(_genlik(yb, 440, 0.6, 1.7), _genlik(yb, 220, 0.4, 1.8)) < -15.0

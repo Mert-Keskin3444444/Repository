@@ -908,6 +908,15 @@ ANATOMI_YAKIN = {
 }
 _YAKIN_PLAN = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot", re.IGNORECASE)
 
+# Netlik/el anatomisi (Faz J Madde 4, Keko Shorts final izleme): modelde yumuşak/bulanık kareler ve
+# bozuk parmak/el görülüyordu. Pozitif her modda etki eder (CFG 1'de negatif yok sayılır), negatif
+# yalnız Sinema'da (CFG>1). El ipuçları yakın plan DIŞINDA eklenir (YURUYUS_POZITIF ile aynı mantık):
+# yakın planda eller kadraj dışında kalabilir, "sharp hands" istemek kadrajı genişletip yüzü küçültür.
+KESKINLIK_POZITIF = "crisp sharp focus, zero motion blur"
+KESKINLIK_NEGATIF = "motion blur, soft focus, hazy, blurry"
+EL_POZITIF = "sharp well-defined hands and fingers"
+EL_NEGATIF = "blurry hands, morphing fingers, fused fingers, mutated hands"
+
 # İnsansı doğal hareket (Faz F Görev 3): robotik/kukla gibi sert yürüyüş. Türün hareket cümlesi ve HIZ_IPUCU
 # zaten "natural/fluid motion" diyor; kelime bütçesi için yalnız yeni bilgi (duruş, ağırlık aktarımı) eklenir.
 DOGAL_HAREKET = {
@@ -948,9 +957,47 @@ _DEGISEN_ISIK = re.compile(
     r"(?<!\w)(?:[şs]im[şs]ek|y[ıi]ld[ıi]r[ıi]m|havai\s?fi[şs]ek|yan[ıi]p\s?s[öo]n|strobo|lightning|firework|"
     r"strobe|flicker|flash(?:ing)?|blinking|pulsing)", re.I)
 
+# Mekan/tabela gerçekçiliği (Faz J Madde 6, Keko Shorts final izleme): tabela/yazı geçen sahnelerde
+# model okunaksız/bozuk "AI harfleri" üretiyordu (dönerci tabelası örneği). Yalnız tetikleyici kelime
+# geçince eklenir — her sahneye yazmak kelime bütçesini boşuna tüketir.
+_TABELA_ISTEK = re.compile(
+    r"(?<!\w)(?:tabela\w*|levha\w*|d[üu]kkan\w*|ma[ğg]aza\w*|d[üu]kk[aâ]n\w*|"
+    r"sign\w*|storefront\w*|shopfront\w*|signage\w*)", re.I)
+# "no gibberish text" yazılmaz: olumlu_yap() CFG 1'de "no X" kalıplarını siliyor (proje kuralı,
+# bkz. olumlu_yap/_olumsuz_temizle) — saf olumlu ifade gerekir.
+TABELA_POZITIF = "clean legible shop signage, crisp readable lettering, sharp well-formed text"
+
+# Döner/kebap sahnesi (aynı bulgu): model döner eti kulesini soyut bir "sebze kulesi" şekline
+# benzetiyordu. Yalnız bu tetikleyiciler geçince eklenir.
+_DONER_ISTEK = re.compile(r"(?<!\w)(?:d[öo]ner\w*|kebap\w*|[şs]avurma\w*|gyro\w*)", re.I)
+DONER_POZITIF = "authentic stacked vertical doner meat spit, realistic shop background, clean lighting"
+
+
+def _netlik_ipucu(anatomi):
+    """Faz J Madde 4: netlik + (insanlıysa) el ipucu — "doku" etiketiyle, bütçe zorlarsa diğer
+    doku öğeleriyle birlikte düşer (bütçe sıfır toplamlı, bkz. _ek_ipucu notu)."""
+    parcalar = [KESKINLIK_POZITIF]
+    if anatomi.get("eller"):
+        parcalar.append(EL_POZITIF)
+    return ", ".join(parcalar)
+
+
+def _mekan_ipucu(tr):
+    """Tabela/yazı ve döner/kebap tetikleyicileri geçince gerçekçilik ipucu (Faz J Madde 6)."""
+    parcalar = []
+    if _TABELA_ISTEK.search(tr or ""):
+        parcalar.append(TABELA_POZITIF)
+    if _DONER_ISTEK.search(tr or ""):
+        parcalar.append(DONER_POZITIF)
+    return ", ".join(parcalar) or None
+
 
 def _ek_ipucu(anatomi, fikir="", karanlik=False):
-    """Anatomi + doğal hareket + köşe + pozlama ipuçları tek cümlede (kelime/cümle bütçesi)."""
+    """Anatomi + doğal hareket + köşe + pozlama ipuçları tek cümlede (kelime/cümle bütçesi).
+
+    KESKINLIK_POZITIF/EL_POZITIF burada DEĞİL — bütçe sıfır toplamlı (Y2 #270), bu yüzden
+    "doku" etiketiyle ayrı eklenir: _netlik_ipucu() çağıran yer, bütçe zorlarsa doğal olarak
+    diğer doku öğeleriyle birlikte düşer (ışık/hava cümlesi sondan kırpılmaz)."""
     parcalar = [anatomi.get("pozitif")]
     if not (karanlik or _KARANLIK_STIL.search(fikir or "")):
         parcalar.append(KOSE_POZITIF)
@@ -980,14 +1027,15 @@ def _anatomi(insanli, cekim="", lipsync=False, fikir=""):
         a = ANATOMI_ORTA
     else:
         a = ANATOMI
-    pozitif, negatif = [a["pozitif"]], [a["negatif"]]
+    pozitif, negatif = [a["pozitif"]], [a["negatif"], EL_NEGATIF, KESKINLIK_NEGATIF]
     if not _ROBOTIK_ISTEK.search(fikir or ""):
         if not lipsync:  # lipsync baş-omuz: gövde hareketi istemek LatentSync yüz kadrajını oynatır
             pozitif.append(DOGAL_HAREKET["pozitif"])
         negatif.append(DOGAL_HAREKET["negatif"])
         if a is not ANATOMI_YAKIN and _YURUYUS.search(fikir or "") and not _DURAGAN.search(fikir or ""):
             pozitif.append(YURUYUS_POZITIF)
-    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif)}
+    return {"pozitif": ", ".join(pozitif), "negatif": ", ".join(negatif),
+            "eller": a is not ANATOMI_YAKIN}  # yakın planda eller kadraj dışında kalabilir
 
 
 def _kiyafet(g, insanli, cekim="", lipsync=False):
@@ -1066,8 +1114,10 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             _ek_ipucu(anatomi, tr),
             kiyafet.get("pozitif"),
             ls["isik"],
+            ("son", _mekan_ipucu(tr)),
             ("lens", ls["lens"]),
             ("doku", ls["doku"]),
+            ("doku", _netlik_ipucu(anatomi)),
         ]
         negatif = ls["negatif"]
     else:
@@ -1091,7 +1141,9 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             isik,
             ("lens", t["lens"]),
             ("doku", t["doku"]),
+            ("doku", _netlik_ipucu(anatomi)),
             ("son", t.get("son", g["ortak_son"])),
+            ("son", _mekan_ipucu(tr)),
         ]
         if dikey:
             parcalar.insert(4 + len(nesne_ek), g["dikey_kadraj"])  # kameranın önüne (eskisi gibi)
@@ -1363,8 +1415,10 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         isik_k4 or None,
         ("lens", lens_k2 or None),
         ("doku", doku_k5 or None),
+        ("doku", _netlik_ipucu(anatomi)),
         ("sfx", sfx_ipucu or None),
         ("son", t.get("son") or g.get("ortak_son", "") or None),
+        ("son", _mekan_ipucu(tr)),
     ]
 
     if dikey:

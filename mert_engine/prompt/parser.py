@@ -26,6 +26,8 @@ class ParsedPrompt:
     # Sunucu/overlay (hd60/shorts) şu an TEK global başlık uyguluyor; çoklu zamanlanmış başlık
     # henüz desteklenmiyor — ilk eleman mevcut `baslik` alanına otomatik düşer (bkz. server_main).
     scene_titles: List[Optional[str]] = field(default_factory=list)
+    # Faz J Madde 5: sahnenin KENDİ konuşması [(başlangıç sn, metin), ...] (yalnız konuşması olan sahneler).
+    scene_speech: List[Tuple[float, str]] = field(default_factory=list)
     shared_visual: str = ""        # her sahneye eklenecek ortak görsel metin (stil + kamera)
     avoid_text: str = ""           # kaçınılacaklar (negatif prompt adayı)
     voice_gender: Optional[str] = None   # "kadın" / "erkek" / None (belirtilmemiş)
@@ -598,7 +600,9 @@ def sahne_basliklariyla_ayir(metin: str) -> Tuple[List[Tuple[float, float, str]]
     return [(b, e, t) for b, e, t, _ in tam], [bl for _, _, _, bl in tam]
 
 
-def _sahneleri_basliklariyla_ayir(metin: str) -> List[Tuple[float, float, str, Optional[str]]]:
+def _ham_sahneler(metin: str, konusmayi_cikar: bool = True) -> List[List]:
+    """[[başlangıç, bitiş, metin], ...] sahne parçaları. konusmayi_cikar=False: '|' ayracında konuşma
+    tırnakları yerinde bırakılır (sahne konuşmasını ayıklamak için)."""
     sahneler: List[List] = []
     for satir in metin.splitlines():
         m = _SAHNE_SATIRI.match(satir)
@@ -610,7 +614,24 @@ def _sahneleri_basliklariyla_ayir(metin: str) -> List[Tuple[float, float, str, O
         if sahneler and satir.strip():
             sahneler[-1][2] += " " + satir.strip()
     if not sahneler:
-        sahneler = [[float(i), float(i + 1), _ayracli_gorsel(p)] for i, p in enumerate(ayracli_sahneler(metin))]
+        sahneler = [[float(i), float(i + 1), _ayracli_gorsel(p) if konusmayi_cikar else p]
+                    for i, p in enumerate(ayracli_sahneler(metin))]
+    return sahneler
+
+
+def sahne_konusmalari(metin: str) -> List[Tuple[float, str]]:
+    """Her sahnenin KENDİ konuşması: [(başlangıç sn, konuşma metni), ...] (konuşması olmayan sahne atlanır).
+    Faz J Madde 5: TTS tek parça üretilip 0. sn'den çalınca 1. sahnenin repliği 2. sahnenin görüntüsüne taşıyordu."""
+    sonuc = []
+    for bas, _son, ham in _ham_sahneler(metin, konusmayi_cikar=False):
+        parcalar = _konusma_ayikla(ham)
+        if parcalar:
+            sonuc.append((bas, " ".join(parcalar)))
+    return sonuc
+
+
+def _sahneleri_basliklariyla_ayir(metin: str) -> List[Tuple[float, float, str, Optional[str]]]:
+    sahneler = _ham_sahneler(metin)
     basliksiz_ve_basliklar = [_sahne_basligini_ayikla(t) for _, _, t in sahneler]
     sonuc = [(b, e, _olumlu_cumleler(temiz) or temiz, baslik)
              for (b, e, _), (temiz, baslik) in zip(sahneler, basliksiz_ve_basliklar)]
@@ -643,6 +664,7 @@ _GIYIM_ESYA = (r'ayakkab[ıi]\w*|spor\s*ayakkab[ıi]\w*|sneaker\w*|çizme\w*|ter
                r'pantolon\w*|şort\w*|kargo\s*pantolon\w*|jean\w*|trouser\w*|'
                r'palto\w*|hırka\w*|jacket\w*|'
                r'gömlek\w*|tişört\w*|t-?shirt\w*|kazak\w*|sweater\w*|elbise\w*|dress\w*|'
+               r'e[şs]ofman\w*|sweatshirt\w*|hoodie\w*|tracksuit\w*|'
                r'şapka\w*|gözlük\w*|glasses\w*|sunglasses\w*|çanta\w*|'
                r'eldiven\w*|glove\w*|atkı\w*|scarf\w*|'
                r'bot(?:u(?:n[ua]|dan)?|lar[ıi]?[nm]?[ıi]?|lu|tan)?\b|'
@@ -651,10 +673,17 @@ _GIYIM_ESYA = (r'ayakkab[ıi]\w*|spor\s*ayakkab[ıi]\w*|sneaker\w*|çizme\w*|ter
                r'kaban(?:ı(?:n[ıa])?|lar[ıi]?[nm]?[ıi]?|dan)?\b|'
                r'kemer(?:i(?:n[ie])?|ler[ıi]?[nm]?[ıi]?|den)?\b|'
                r'hat\b|cap\b|bag\b|coat\b|coats\b|shoe\b|shoes\b|boot\b|boots\b|belt\b|belts\b')
+# Faz J Madde 3 (Mert, Keko Shorts): "sahne 1 sade siyah 3 çizgili eşofman, sahne 2 zebra/hapishane
+# çizgili takıma dönmüş" — desenli giysiler modelin en çok kaydığı yer. Desen sözcüğü (çizgili say.) +
+# isteğe bağlı önündeki sayı (ör. "3 çizgili") yakalanır; _cizgili_mi() ile tespit edilip gerçekçilik
+# çıpası eklenir (bkz. kiyafet_devamliligini_tasi).
+_GIYIM_DESEN = r'(?:\d+\s+)?(?:çizgili\w*|kareli\w*|desenli\w*|noktal[ıi]\w*|d[üu]z\w*|'\
+               r'striped\w*|plaid\w*|checkered\w*|plain\w*)'
 _GIYIM_IFADE = re.compile(
-    rf'(?<!\w)(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA})'
-    rf'(?:\s+(?:ve|and)\s+(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA}))*',
+    rf'(?<!\w)(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_DESEN}\s+)?(?:{_GIYIM_ESYA})'
+    rf'(?:\s+(?:ve|and)\s+(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_DESEN}\s+)?(?:{_GIYIM_ESYA}))*',
     re.IGNORECASE)
+_CIZGILI = re.compile(r'çizgili\w*|striped\w*', re.IGNORECASE)
 
 # Faz I Madde 3 genişlemesi: "TEK karakter kıyafet/YÜZ devamlılığı" — kıyafetle aynı sorun yüz/kimlik
 # tarifinde de var (sahne 1 sarışın+mavi gözlü, sahne 2 sebepsizce esmer+yeşil gözlü). Aynı mekanizma:
@@ -698,6 +727,11 @@ def kiyafet_devamliligini_tasi(sahneler: List[Tuple[float, float, str]]) -> List
             ekler.append(f"hâlâ {son_giyim} giyiyor")
         if not yuz_bulunan and son_yuz:
             ekler.append(f"hâlâ {son_yuz}")
+        # Faz J Madde 3 (Mert): desenli/çizgili giysi modelin en çok kaydığı yer (sade 3 çizgili
+        # eşofman -> zebra/hapishane deseni). Desen geçen HER sahnede (kendi tarifi ya da taşınmış
+        # fark etmez) kısa bir gerçekçilik çıpası eklenir.
+        if son_giyim and _CIZGILI.search(son_giyim):
+            ekler.append("gerçekçi kumaş dokusu, hayvan deseni değil")
         if ekler:
             sonuc.append((bas, son, f"{metin.rstrip(' .')}, " + ", ".join(ekler)))
         else:
@@ -1210,6 +1244,11 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
 
     konusan = [c for c in _cumleler(ses or text) if _QUOTE_RE.search(c) or _BARE_VERB_RE.search(c)]
     ekran_disi = bool(_EKRAN_DISI.search(ses or text))
+    # Sahne başına konuşma yalnız TÜM konuşma sahnelerin içindeyse güvenilir (SES bölümündeki ayrı bir
+    # konuşma metniyle çelişirse eski tek parça davranışına dönülür).
+    sahne_konusma = sahne_konusmalari(sahne_metni) if len(sahneler) >= 2 else []
+    if sahne_konusma and " ".join(t for _, t in sahne_konusma) != speech_text:
+        sahne_konusma = []
     return _ses_kurallari(ParsedPrompt(
         visual_prompt=visual or text,
         speech_text=speech_text,
@@ -1217,6 +1256,7 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
         raw=raw_prompt,
         scenes=sahneler,
         scene_titles=sahne_basliklari,
+        scene_speech=sahne_konusma,
         shared_visual=ortak,
         avoid_text=". ".join(filter(None, [bolumler.get("kacin", "").strip(" ."), *_gorsel_olumsuzlar(
             " ".join(bolumler.get(k, "") for k in ("sahne", "giris", "stil", "kamera")))])),
