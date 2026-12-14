@@ -22,6 +22,10 @@ class ParsedPrompt:
     raw: str
     # Bölümlü promptlar (SAHNE AKIŞI / GÖRSEL STİL / KAMERA / SES / KAÇINILACAKLAR) için:
     scenes: List[Tuple[float, float, str]] = field(default_factory=list)  # (başlangıç sn, bitiş sn, görsel metin)
+    # Faz I Madde 3: sahne başına [BASLIK: ...] etiketi (scenes ile aynı indeks, yoksa None).
+    # Sunucu/overlay (hd60/shorts) şu an TEK global başlık uyguluyor; çoklu zamanlanmış başlık
+    # henüz desteklenmiyor — ilk eleman mevcut `baslik` alanına otomatik düşer (bkz. server_main).
+    scene_titles: List[Optional[str]] = field(default_factory=list)
     shared_visual: str = ""        # her sahneye eklenecek ortak görsel metin (stil + kamera)
     avoid_text: str = ""           # kaçınılacaklar (negatif prompt adayı)
     voice_gender: Optional[str] = None   # "kadın" / "erkek" / None (belirtilmemiş)
@@ -562,10 +566,39 @@ def _ayracli_gorsel(parca: str) -> str:
     return re.sub(r'\s{2,}', " ", g).strip(" ,.") or parca
 
 
+# Faz I Madde 3: çok sahneli skeçte her sahne kendi üst başlığıyla gelebilir
+# ("[BASLIK: SABAH 08:00] bir adam..."). Etiket video modeline GÖRSEL olarak gitmemeli
+# (köşeli parantezli literal metni Wan'a göndermek prompt'u bozar) — bu yüzden her koşulda
+# sahne metninden çıkarılır; sunucu tarafı (hd60/shorts) çoklu zamanlanmış başlığı henüz
+# desteklemiyorsa bile en azından kirlenme önlenmiş olur.
+_BASLIK_ETIKETI = re.compile(r'\[\s*ba[şs]l[ıi]k\s*:\s*([^\]]+)\]', re.IGNORECASE)
+
+
+def _sahne_basligini_ayikla(metin: str) -> Tuple[str, Optional[str]]:
+    """Metinden [BASLIK: ...] etiketini çıkarır. (temiz_metin, başlık_veya_None) döner."""
+    m = _BASLIK_ETIKETI.search(metin)
+    if not m:
+        return metin, None
+    temiz = re.sub(r'\s{2,}', " ", _BASLIK_ETIKETI.sub("", metin)).strip(" ,.")
+    return temiz, m.group(1).strip()
+
+
 def sahneleri_ayir(metin: str) -> List[Tuple[float, float, str]]:
     """'0-3. saniye: ...' biçimindeki satırları (başlangıç, bitiş, metin) listesine çevirir.
     Zamanlı satır yoksa '|' ile ayrılmış sahneler eşit süreli (i, i+1) sahnelere çevrilir;
-    sunucu zaman çizelgesini video süresine ölçekler."""
+    sunucu zaman çizelgesini video süresine ölçekler. Sahne başına [BASLIK: ...] etiketi varsa
+    (bkz. sahne_basliklariyla_ayir) görsel metinden çıkarılmıştır."""
+    return [(b, e, t) for b, e, t, _ in _sahneleri_basliklariyla_ayir(metin)]
+
+
+def sahne_basliklariyla_ayir(metin: str) -> Tuple[List[Tuple[float, float, str]], List[Optional[str]]]:
+    """sahneleri_ayir ile aynı ama her sahnenin [BASLIK: ...] etiketini de (sahneler, başlıklar)
+    olarak ayrıca döner — başlık yoksa ilgili indekste None."""
+    tam = _sahneleri_basliklariyla_ayir(metin)
+    return [(b, e, t) for b, e, t, _ in tam], [bl for _, _, _, bl in tam]
+
+
+def _sahneleri_basliklariyla_ayir(metin: str) -> List[Tuple[float, float, str, Optional[str]]]:
     sahneler: List[List] = []
     for satir in metin.splitlines():
         m = _SAHNE_SATIRI.match(satir)
@@ -578,8 +611,11 @@ def sahneleri_ayir(metin: str) -> List[Tuple[float, float, str]]:
             sahneler[-1][2] += " " + satir.strip()
     if not sahneler:
         sahneler = [[float(i), float(i + 1), _ayracli_gorsel(p)] for i, p in enumerate(ayracli_sahneler(metin))]
-    sonuc = [(b, e, _olumlu_cumleler(t) or t) for b, e, t in sahneler]
-    return kiyafet_devamliligini_tasi(sonuc)
+    basliksiz_ve_basliklar = [_sahne_basligini_ayikla(t) for _, _, t in sahneler]
+    sonuc = [(b, e, _olumlu_cumleler(temiz) or temiz, baslik)
+             for (b, e, _), (temiz, baslik) in zip(sahneler, basliksiz_ve_basliklar)]
+    tasindi = kiyafet_devamliligini_tasi([(b, e, t) for b, e, t, _ in sonuc])
+    return [(b, e, t, baslik) for (b, e, t), (_, _, _, baslik) in zip(tasindi, sonuc)]
 
 
 # Kıyafet/aksesuar devamlılığı (Faz H Madde 3): çok sahneli ('|') tek-karakter videolarda bir sahnede
@@ -620,25 +656,50 @@ _GIYIM_IFADE = re.compile(
     rf'(?:\s+(?:ve|and)\s+(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA}))*',
     re.IGNORECASE)
 
+# Faz I Madde 3 genişlemesi: "TEK karakter kıyafet/YÜZ devamlılığı" — kıyafetle aynı sorun yüz/kimlik
+# tarifinde de var (sahne 1 sarışın+mavi gözlü, sahne 2 sebepsizce esmer+yeşil gözlü). Aynı mekanizma:
+# yalnız önceden GEÇEN tarifi, kendi tarifi olmayan sonraki sahnelere taşır, uydurmaz. Uzun/tekil-anlamlı
+# kökler (saçlı/gözlü/sakallı/tenli) açık \w* ile, "kel"/"bald" gibi kısa kökler \b ile sınırlı.
+# "bald eagle"/"bearded dragon" (tür adı)/"bıyıklı balina" (baleen whale) gibi hayvan türü
+# adlarıyla çakışmaması için o belirli ikili kalıplar negatif lookahead ile hariç tutulur
+# (kıyafet düzeltmesindeki "hat"/"cap"/"bag" hayvan-değil ama gerçek-kelime çakışmasıyla aynı sınıf).
+_YUZ_RENK = _GIYIM_RENK + r'|kumral\w*|kızıl\w*|auburn\w*|ginger\w*'
+_YUZ_OZELLIK = (r'saçl[ıi]\w*|saçs[ıi]z\w*|gözl[üu]\w*|sakall[ıi]\w*|sakals[ıi]z\w*|'
+                r'b[ıi]y[ıi]kl[ıi]\w*(?!\s+(?:balina\w*|whale\w*))|tenli\w*|sar[ıi]ş[ıi]n\w*|esmer\w*|'
+                r'blonde\w*|brunette\w*|bearded\w*(?!\s+dragon\w*)|kel\b(?!\s+kedi\w*)|bald\b(?!\s+eagle\w*)')
+_YUZ_IFADE = re.compile(
+    rf'(?<!\w)(?:(?:{_YUZ_RENK})\s+)?(?:{_YUZ_OZELLIK})'
+    rf'(?:\s+(?:ve|and)\s+(?:(?:{_YUZ_RENK})\s+)?(?:{_YUZ_OZELLIK}))*',
+    re.IGNORECASE)
+
 
 def kiyafet_devamliligini_tasi(sahneler: List[Tuple[float, float, str]]) -> List[Tuple[float, float, str]]:
-    """Bir sahnede geçen kıyafet/ayakkabı/aksesuar tarifini, kendi tarifi olmayan sonraki sahnelere taşır.
+    """Bir sahnede geçen kıyafet/ayakkabı/aksesuar VE yüz/saç/göz tarifini, kendi tarifi olmayan
+    sonraki sahnelere taşır.
 
-    Tek karakterli (çok kişi ifadesi geçmeyen) çok sahneli videoda geçerli. Kıyafet uydurmaz, yalnız
-    daha önce geçen tarifi aynen taşır (Faz H Madde 3)."""
+    Tek karakterli (çok kişi ifadesi geçmeyen) çok sahneli videoda geçerli. Hiçbir şey uydurmaz, yalnız
+    daha önce geçen tarifi aynen taşır (Faz H Madde 3: kıyafet; Faz I Madde 3: yüz/kimlik genişlemesi)."""
     if len(sahneler) < 2:
         return sahneler
     if _COK_KISI.search(" ".join(s[2] for s in sahneler)):
         return sahneler
     sonuc = []
     son_giyim: Optional[str] = None
+    son_yuz: Optional[str] = None
     for bas, son, metin in sahneler:
-        bulunan = [m.group(0) for m in _GIYIM_IFADE.finditer(metin)]
-        if bulunan:
-            son_giyim = ", ".join(bulunan)
-            sonuc.append((bas, son, metin))
-        elif son_giyim:
-            sonuc.append((bas, son, f"{metin.rstrip(' .')}, hâlâ {son_giyim} giyiyor"))
+        giyim_bulunan = [m.group(0) for m in _GIYIM_IFADE.finditer(metin)]
+        yuz_bulunan = [m.group(0) for m in _YUZ_IFADE.finditer(metin)]
+        if giyim_bulunan:
+            son_giyim = ", ".join(giyim_bulunan)
+        if yuz_bulunan:
+            son_yuz = ", ".join(yuz_bulunan)
+        ekler = []
+        if not giyim_bulunan and son_giyim:
+            ekler.append(f"hâlâ {son_giyim} giyiyor")
+        if not yuz_bulunan and son_yuz:
+            ekler.append(f"hâlâ {son_yuz}")
+        if ekler:
+            sonuc.append((bas, son, f"{metin.rstrip(' .')}, " + ", ".join(ekler)))
         else:
             sonuc.append((bas, son, metin))
     return sonuc
@@ -1126,7 +1187,7 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
     speech_text = " ".join(speech_parts)
 
     sahne_metni = bolumler.get("sahne", "")
-    sahneler = sahneleri_ayir(sahne_metni)
+    sahneler, sahne_basliklari = sahne_basliklariyla_ayir(sahne_metni)
     ortak = " ".join(filter(None, (_olumlu_cumleler(bolumler.get("stil", "")),
                                    _olumlu_cumleler(bolumler.get("kamera", "")))))
     ortak = " ".join(filter(None, (ortak, _kacin_olumlu(bolumler.get("kacin", ""), " ".join(
@@ -1155,6 +1216,7 @@ def _bolumlu_parse(text: str, bolumler: Dict[str, str], raw_prompt: str) -> Pars
         sfx_triggers=found_sfx,
         raw=raw_prompt,
         scenes=sahneler,
+        scene_titles=sahne_basliklari,
         shared_visual=ortak,
         avoid_text=". ".join(filter(None, [bolumler.get("kacin", "").strip(" ."), *_gorsel_olumsuzlar(
             " ".join(bolumler.get(k, "") for k in ("sahne", "giris", "stil", "kamera")))])),

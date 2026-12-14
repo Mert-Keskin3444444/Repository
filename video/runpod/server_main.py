@@ -990,15 +990,22 @@ def _validate_generate_request(req: GenerateRequest):
             if parsed.scenes and "scenes" not in verilen:
                 req.scenes = [list(sc) for sc in parsed.scenes]
                 req.shared_visual = req.shared_visual or parsed.shared_visual
-                # FAZ I Madde 4: sahne başına [BASLIK: ...] etiketi (#297'nin scene_titles alanı;
-                # o PR henüz birleşmediyse getattr varsayılanıyla sessizce atlanır, hata vermez).
+                # FAZ I Madde 4: sahne başına [BASLIK: ...] etiketi (#297'nin scene_titles alanı).
                 # Yalnız BİRDEN FAZLA sahnede başlık varsa çoklu zamanlanmış listeyi kur — tek
-                # başlık autofill'i #297'nin kendi req.baslik mantığına bırakılır (çakışma olmasın).
+                # başlık autofill'i aşağıdaki #297 mantığına bırakılır (çakışma olmasın).
                 _scene_titles = getattr(parsed, "scene_titles", None)
                 if (_scene_titles and "baslik_listesi" not in verilen and req.baslik_listesi is None
                         and sum(1 for b in _scene_titles if b) > 1):
                     req.baslik_listesi = [[sc[0], bl[:80], req.baslik_sure]
                                            for sc, bl in zip(parsed.scenes, _scene_titles) if bl]
+            # Faz I Madde 3: prompt içi "[BASLIK: ...]" etiketi. Yalnızca TEK sahnede başlık varsa
+            # (çoklu durum yukarıda baslik_listesi'ne gider) kullanıcı kendi `baslik` alanını
+            # vermediyse ilk/tek etiket otomatik doldurulur.
+            if (getattr(parsed, "scene_titles", None) and "baslik" not in verilen
+                    and req.baslik is None and req.baslik_listesi is None):
+                ilk_baslik = next((b for b in parsed.scene_titles if b), None)
+                if ilk_baslik:
+                    req.baslik = ilk_baslik[:80]
             if parsed.avoid_text and "avoid" not in verilen:
                 req.avoid = parsed.avoid_text
             if parsed.sfx_events and "sfx_events" not in verilen:
