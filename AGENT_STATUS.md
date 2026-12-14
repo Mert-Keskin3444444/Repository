@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 14 Aralık 2026, 04:18 UTC
+**Son Güncelleme:** 14 Aralık 2026, 04:31 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #304 | fix(lipsync): LatentSync yüz-kontrol örnekleme ölçekli (kare sayısına göre, kör nokta kapandı) | 04:31 |
 | #302 | fix(sunucu): sunucu_baslat.sh kopya listesi dinamik glob'a çevrildi | 04:18 |
 | #301 | feat(ses): müzik kurulumu (nohup kurulum.sh) + sahne TTS senkronu | 03:52 |
 | #300 | feat(prompt): karakter kimlik kilidi + kıyafet/netlik/mekan gerçekçiliği (Faz J M2/M3/M4/M6) | 03:51 |
@@ -464,3 +465,5 @@ Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayaca
 **03:52 UTC:** #300 ve #301 main'e merge edildi (main HEAD dacea00c). #302 (sunucu_baslat.sh glob refactor) sırada — #301'den SONRA merge edilecek, CI tamamlanıyor. Merge sonrası sunucu_baslat.sh'de glob mekanizması + nohup kurulum.sh satırının birlikte durduğu elle doğrulanacak (KK+Y2 ortak uyarısı). #305 (Ses Tınısı UI) kasıtlı olarak kırmızı, merge EDİLMEYECEK — backend ses_profili alanı eklenene kadar.
 
 **04:18 UTC:** #302 main'e merge edildi (main HEAD 822c5262). #301/#302 çakışması H4 tarafından çözüldü; elle doğruladım: sunucu_baslat.sh'de glob mekanizması (satır 160, 182) VE #301'in nohup müzik kurulum.sh satırı (satır 204) ikisi de duruyor, eski manuel dosya listesi kalıntısı yok. Faz J'nin kalan açık PR'ı yok. #305 (Ses Tınısı UI) merge EDİLMİYOR — backend ses_profili alanı server_main.py'ye eklenene kadar. Pod kapalı ($0).
+
+**04:31 UTC:** #304 main'e merge edildi (main HEAD f0761243). Faz J TAMAMLANDI (#299-#304): NVENC preset, kimlik kilidi+kıyafet/netlik/mekan, müzik kurulumu+TTS senkron, sunucu_baslat.sh glob, ses profilleri/çeşitliliği, LatentSync örnekleme kör noktası. #305 (Ses Tınısı UI) bilerek merge edilmedi — backend ses_profili alanı server_main.py'ye eklenene kadar bekliyor. Açık PR yok. Pod kapalı ($0).
