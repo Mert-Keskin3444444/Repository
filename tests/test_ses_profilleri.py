@@ -316,10 +316,10 @@ def test_worker_profilsiz_komut_degismedi_profilde_ses_yerine_profil(w, monkeypa
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(w.subprocess, "run", run)
-    w._tts_worker("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice")
+    w._tts_worker_ham("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice")
     assert cagrilar[0][3:] == ["merhaba", "--out", str(out), "--lang", "tr", "--motor", "voxcpm2",
                                "--ses", str(ref), "--stil", "calm voice"]
-    w._tts_worker("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice",
+    w._tts_worker_ham("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice",
                   profil="asmr_kadin")
     c = cagrilar[1]
     assert c[c.index("--profil") + 1] == "asmr_kadin" and "--ses" not in c
