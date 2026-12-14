@@ -161,5 +161,8 @@ def test_durdurma_event_loopu_bloklamaz(monkeypatch):
 def test_sunucu_baglantisi():
     sm = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
     assert "_BEKCI = bosta_bekci.Bekci(state)" in sm and '"bosta_sn":' in sm
+    # Dinamik kopya (13 Ara, Mert kuralı): tek tek isim yazılmıyor, video/runpod/*.py glob'u
+    # bosta_bekci.py'yi otomatik kapsar — dosyanın o dizinde olduğunu doğrulamak yeterli.
     sh = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
-    assert "bosta_bekci.py" in next(l for l in sh.splitlines() if l.startswith("for MODULE in"))
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in sh
+    assert (RUNPOD / "bosta_bekci.py").is_file()

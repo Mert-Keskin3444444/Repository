@@ -120,6 +120,8 @@ def test_jobs_reklam_gecersiz(sm, govde):
 
 
 def test_sunucu_baslat_reklam_modulunu_indirir():
+    # Dinamik kopya (13 Ara, Mert kuralı): tek tek isim yazılmıyor, video/runpod/*.py glob'u
+    # reklam.py'yi otomatik kapsar — dosyanın o dizinde olduğunu doğrulamak yeterli.
     sh = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
-    satir = next(x for x in sh.splitlines() if x.startswith("for MODULE in server_main.py"))
-    assert " reklam.py" in satir
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in sh
+    assert (RUNPOD / "reklam.py").is_file()

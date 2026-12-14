@@ -29,16 +29,29 @@ def test_local_repo_degiskeni_tanimli_ve_kontrol_edilir():
 
 
 def test_moduller_yerel_klondan_kopyalanir():
+    """13 Ara 2026, Mert'in kalıcı kuralı: tek tek dosya adı yazmak YASAK — video/runpod/*.py
+    dinamik glob ile hem $DEST'e hem /workspace/video/runpod'a kopyalanır (bkz. aşağıdaki
+    test_yeni_modul_dosyasi_script_degismeden_kopyalanir — gerçek davranışı kanıtlar)."""
     sh = _oku()
-    satir = next(x for x in sh.splitlines() if x.startswith("for MODULE in server_main.py"))
-    assert "bosta_bekci.py" in satir and "reklam.py" in satir
-    assert 'cp "$LOCAL_REPO/video/runpod/$MODULE" "$DEST/$MODULE"' in sh
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in sh
+    assert 'cp "$SRC" "$DEST/$AD"' in sh
+    assert 'for SRC in "$LOCAL_REPO"/video/*.py' in sh
 
 
 def test_mert_engine_ve_qc_kapisi_yerel_kopyalanir():
     sh = _oku()
     assert 'cp -r "$LOCAL_REPO/mert_engine" "$DEST/mert_engine"' in sh
     assert 'QC_KAYNAK="$LOCAL_REPO/video/runpod/qc_kapisi.py"' in sh
+
+
+def test_muzik_kutuphanesi_ve_adim_senkron_ve_shorts_ve_ses_kutuphanesi_mevcut():
+    """Y1 bulgusu (13 Ara, #298 sonrası, enumerasyon döneminde): server_main.py "import
+    muzik_kutuphanesi" (düz/bare), sfx_miks.py "import muzik_kutuphanesi" + "import adim_senkron
+    as AS" + "import ses_kutuphanesi", hd60.py "import shorts" yapıyor — dördü de o zamanki
+    MODULE/YARDIMCI listelerinde yoktu (ModuleNotFoundError). Artık dinamik glob'la otomatik
+    kapsanıyorlar; burada yalnız dosyaların video/runpod/ altında var olduğu doğrulanıyor."""
+    for ad in ("muzik_kutuphanesi.py", "adim_senkron.py", "shorts.py", "ses_kutuphanesi.py"):
+        assert os.path.isfile(os.path.join(RUNPOD, ad)), f"{ad} video/runpod/ altında yok"
 
 
 def test_esrgan_x4plus_indirmesi_dokunulmadi():
@@ -52,7 +65,7 @@ def test_local_repo_git_pull_ile_guncellenir():
     sh = _oku()
     assert 'git -C "$LOCAL_REPO" pull --ff-only' in sh
     # pull, modül kopyalama döngüsünden ÖNCE çalışmalı
-    assert sh.index('git -C "$LOCAL_REPO" pull --ff-only') < sh.index("for MODULE in server_main.py")
+    assert sh.index('git -C "$LOCAL_REPO" pull --ff-only') < sh.index('for SRC in "$LOCAL_REPO"/video/runpod/*.py')
 
 
 def test_git_pull_basarisizligi_scripti_durdurmaz():
@@ -103,3 +116,52 @@ echo BITTI
         r2 = subprocess.run(["bash", "-c", betik], capture_output=True, text=True)
         assert r2.returncode == 0 and "BITTI" in r2.stdout
         assert "UYARI" in r2.stderr
+
+
+def test_yeni_modul_dosyasi_script_degismeden_kopyalanir():
+    """Mert'in kalıcı kuralı (13 Ara 2026, 01:45): "dosya unutma" çökmesi bir daha olmasın —
+    LOCAL_REPO'ya eklenen HİÇBİR yeni video/runpod/*.py veya video/*.py modülü için
+    sunucu_baslat.sh'e dokunmak gerekmemeli. Bu test script'teki GERÇEK kopya bloğunu
+    (enumerasyon değil, dinamik glob) senkron bir LOCAL_REPO üzerinde çalıştırır ve script'i hiç
+    değiştirmeden, script yazıldıktan SONRA eklenmiş uydurma bir modülün hedeflere ulaştığını
+    kanıtlar."""
+    sh = _oku()
+    basla = sh.index('mkdir -p /workspace/video/promptlar /workspace/video/runpod')
+    bitis = sh.index('# mert_engine paketi')
+    kopya_blogu = sh[basla:bitis]
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in kopya_blogu
+    assert 'for SRC in "$LOCAL_REPO"/video/*.py' in kopya_blogu
+
+    with tempfile.TemporaryDirectory() as tmp:
+        local_repo = os.path.join(tmp, "Repository")
+        dest = os.path.join(tmp, "root")
+        workspace = os.path.join(tmp, "workspace")
+        os.makedirs(os.path.join(local_repo, "video", "runpod"))
+        os.makedirs(os.path.join(local_repo, "video", "promptlar"))
+        os.makedirs(dest)
+        os.makedirs(workspace)
+
+        # Script YAZILDIKTAN SONRA eklenmiş, hiçbir listede/isimde geçmeyen uydurma bir modül.
+        open(os.path.join(local_repo, "video", "runpod", "yeni_test_modulu_hic_bilinmeyen.py"), "w").write("X = 1\n")
+        open(os.path.join(local_repo, "video", "runpod", "lipsync.sh"), "w").write("#!/bin/sh\n")
+        open(os.path.join(local_repo, "video", "yeni_ust_seviye_modul.py"), "w").write("Y = 2\n")
+        open(os.path.join(local_repo, "video", "promptlar", "kutuphane.json"), "w").write("{}")
+
+        betik = (
+            f'set -e\nLOCAL_REPO="{local_repo}"\nDEST="{dest}"\ncd "{workspace}"\n'
+            + kopya_blogu.replace("/workspace/", f"{workspace}/")
+        )
+        r = subprocess.run(["bash", "-c", betik], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+
+        assert os.path.isfile(os.path.join(dest, "yeni_test_modulu_hic_bilinmeyen.py")), (
+            "yeni video/runpod/*.py dosyası $DEST'e ulaşmadı — dinamik kopya bozuldu"
+        )
+        assert os.path.isfile(os.path.join(workspace, "video", "runpod", "yeni_test_modulu_hic_bilinmeyen.py")), (
+            "yeni video/runpod/*.py dosyası /workspace/video/runpod'a ulaşmadı — dinamik kopya bozuldu"
+        )
+        assert os.path.isfile(os.path.join(workspace, "video", "yeni_ust_seviye_modul.py")), (
+            "yeni video/*.py (üst seviye) dosyası /workspace/video'ya ulaşmadı — dinamik kopya bozuldu"
+        )
+        assert os.path.isfile(os.path.join(workspace, "video", "runpod", "lipsync.sh"))
+        assert os.path.isfile(os.path.join(workspace, "video", "promptlar", "kutuphane.json"))
