@@ -72,6 +72,17 @@ def test_istenen_tum_ses_turleri_tanimli(sp):
     assert sp.PROFILLER["asmr_kadin"].dsp == "asmr" and sp.PROFILLER["asmr_kadin"].stil_kilit
 
 
+def test_enerjik_komedi_profilleri(sp):
+    """Faz K M6: komedi/Shorts için canlı-tempolu profil: normal profillerden daha ifadeli (cfg) ve daha sıkı tempo (ara)."""
+    for ad, taban in (("enerjik_erkek", "erkek"), ("enerjik_kadin", "kadin")):
+        p = sp.PROFILLER[ad]
+        assert p.taban == taban and p.dsp is None and not p.stil_kilit   # duygu stili eklenebilir, ASMR DSP yok
+        assert "energetic" in p.stil and "comedic" in p.stil
+        assert p.cfg == 2.2 and p.ara == 0.15
+        assert p.cfg > sp.PROFILLER["akici_" + taban].cfg and p.ara < sp.PROFILLER["akici_" + taban].ara
+        assert sp.profil_al(ad) is p and sp.profil_al(ad.upper()) is p
+
+
 def test_profil_adi_normallesir_ve_bilinmeyen_sessiz_dusmez(sp):
     assert sp.profil_al(None) is None and sp.profil_al("") is None and sp.profil_al("yok") is None
     assert sp.profil_al("Akıcı Kadın").ad == "akici_kadin"
@@ -418,8 +429,10 @@ def test_ab_kollari_sira_ve_suzgec(sp):
     adlar = [a for a, _ in sp.ab_kollari()]
     assert adlar[:4] == ["00_varsayilan_erkek", "00_varsayilan_kadin", "01_varsayilan_erkek_dogal",
                          "01_varsayilan_kadin_dogal"]
-    assert len(adlar) == 4 + 2 * len(sp.PROFILLER) and adlar == sorted(adlar)
-    assert [a for a, _ in sp.ab_kollari(("ref",), ["asmr"])] == ["18_asmr_kadin", "19_asmr_erkek"]
+    assert len(adlar) == 4 + 2 * len(sp.PROFILLER) and adlar[:14] == sorted(adlar[:14])   # ilk 10 profil: eski sıra
+    assert [a for a, _ in sp.ab_kollari(("ref",), ["asmr"])] == ["18_asmr_kadin", "19_asmr_erkek"]   # eski adlar korunur
+    assert [a for a, _ in sp.ab_kollari(("ref",), ["enerjik"])] == ["30_enerjik_erkek", "31_enerjik_kadin"]
+    assert len(set(adlar)) == len(adlar)                                                            # çakışma yok
 
 
 def test_rapor_md_hata_satiri_tek_hucre(sp):
