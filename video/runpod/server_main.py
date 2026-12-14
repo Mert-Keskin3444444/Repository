@@ -38,6 +38,7 @@ import config
 import jobs as jobs_module
 import model_loader
 import muzik_kutuphanesi
+import sahne_ses
 import state
 import workers
 from ui import _HTML
@@ -180,6 +181,93 @@ async def _dogrulama_hatasi(request, exc: RequestValidationError):
 # ---------------------------------------------------------------------------
 # Ortak TTS + Lipsync pipeline yardimcisi
 # ---------------------------------------------------------------------------
+
+def _sahneli_konusma(req):
+    """Sahne başına konuşma planı [(sahne_indeksi, metin), ...] ya da None (tek parça TTS).
+    Yalnız scene_speech scenes ile TAM eşleşiyor ve birleşimi req.speech'e eşitse kullanılır: istemci
+    speech'i sonradan değiştirdiyse sahne metinleri eskimiştir, eski tek parça davranışına dönülür."""
+    ss, sahneler = req.scene_speech, req.scenes
+    if not ss or len(ss) < 2 or not sahneler or len(sahneler) < 2 or not (req.speech or "").strip():
+        return None
+    plan = []
+    for bas, metin in ss:
+        j = next((k for k, sc in enumerate(sahneler) if abs(sc[0] - float(bas)) < 1e-6), None)
+        if j is None:
+            return None
+        plan.append((j, str(metin).strip()))
+    if " ".join(m for _, m in plan) != req.speech.strip():
+        return None
+    return plan
+
+
+def _sahne_baslangic_sn(sahneler, n_clips, spc):
+    """Her sahnenin GERÇEKTEN üretildiği ilk klibin başlangıç saniyesi (başlık/SFX ile aynı kural)."""
+    klipler = _klip_sahneleri(sahneler, n_clips, spc)
+    sonuc = []
+    for j, (bas, son, _) in enumerate(sahneler):
+        i = next((k for k, idx in enumerate(klipler) if j in idx), None)
+        if i is not None:
+            sonuc.append(i * spc)
+        else:
+            toplam = max(sn for _, sn, _ in sahneler)
+            sonuc.append(bas * (n_clips * spc) / toplam if toplam > 0 else bas)
+    return sonuc
+
+
+async def _tts_pre_uret(req, audio_path, emo, emo_key, tts_script, tts_py, ref_path):
+    """Video öncesi TTS. Sahneli planda her replik ayrı üretilir, kendi sahne penceresine sığdırılır
+    (Faz J Madde 5: 1. sahne konuşması 2. sahnenin görüntüsüne taşıyordu); aksi halde tek parça.
+    CompletedProcess benzeri (returncode/stderr) döner; sığdırma uyarısı req._tts_uyarisi'ne yazılır."""
+    stil = req.tts_stil if req.tts_stil else config.EMOTION_STIL.get(emo_key)
+    plan = _sahneli_konusma(req)
+    async with state._GPU_LOCK:
+        if not plan:
+            return await workers._in_thread(
+                workers._tts_worker, req.speech, audio_path, req.lang, emo["exaggeration"], emo["cfg"],
+                tts_script, tts_py, ref_path, stil=stil, motor=req.motor)
+        ham = []
+        gecici = []
+        try:
+            for k, (j, metin) in enumerate(plan):
+                tmp = f"{audio_path}.sahne{k}.wav"
+                gecici.append(tmp)
+                r = await workers._in_thread(
+                    workers._tts_worker, metin, tmp, req.lang, emo["exaggeration"], emo["cfg"],
+                    tts_script, tts_py, ref_path, stil=stil, motor=req.motor)
+                if r.returncode != 0:
+                    return r
+                ham.append((j, await workers._in_thread(sahne_ses.oku, tmp)))
+        finally:
+            for tmp in gecici:
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+    spc = config.MAX_FRAMES / config.SRC_FPS
+    n = max(1, math.ceil(req.duration / spc))
+    n_enfazla = math.ceil(30.0 / spc)
+    for _ in range(8):
+        bas = _sahne_baslangic_sn(req.scenes, n, spc)
+        parcalar = {}
+        for j, x in ham:        # aynı klibe düşen ardışık sahnelerin repliği art arda eklenir
+            if bas[j] in parcalar:
+                parcalar[bas[j]] = [sahne_ses.art_arda(parcalar[bas[j]][0], x)]
+            else:
+                parcalar[bas[j]] = [x]
+        sirali = sorted((b, v[0]) for b, v in parcalar.items())
+        y, bilgiler = sahne_ses.sahneli_ses(sirali, sorted(set(bas)))
+        n2 = min(math.ceil((len(y) / sahne_ses.SR) / spc), n_enfazla)
+        if n2 <= n:
+            break
+        n = n2
+    await workers._in_thread(sahne_ses.yaz, y, audio_path)
+    req._tts_uyarisi = sahne_ses.uyari_metni(bilgiler)
+    print(f"[pipeline] TTS sahne senkronu: {len(sirali)} replik, sahne başları "
+          f"{[round(b, 2) for b, _ in sirali]}, toplam {len(y) / sahne_ses.SR:.2f} sn"
+          + (f" | {req._tts_uyarisi}" if req._tts_uyarisi else ""))
+    import types
+    return types.SimpleNamespace(returncode=0, stderr="")
+
 
 async def _run_tts_lipsync_pipeline(
     req_speech: str, req_voice: str, req_lang: str, req_emotion: str,
@@ -654,15 +742,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
             job["stage"]    = "ses uretiliyor (TTS)"
             job["progress"] = 6
 
-            async with state._GPU_LOCK:
-                tts_pre = await workers._in_thread(
-                    workers._tts_worker,
-                    req.speech, audio_path_pre, req.lang,
-                    emo["exaggeration"], emo["cfg"],
-                    tts_script, tts_py, ref_path,
-                    stil=req.tts_stil if req.tts_stil else config.EMOTION_STIL.get(emo_key),
-                    motor=req.motor,
-                )
+            tts_pre = await _tts_pre_uret(req, audio_path_pre, emo, emo_key, tts_script, tts_py, ref_path)
+            if req._tts_uyarisi:
+                job["warning"] = "; ".join(filter(None, [job.get("warning"), req._tts_uyarisi]))
             if tts_pre.returncode != 0:
                 try:
                     os.remove(audio_path_pre)
@@ -905,6 +987,9 @@ class GenerateRequest(BaseModel):
     shared_visual: Optional[str]  = None   # her sahneye eklenen ortak stil/kamera metni
     avoid:         Optional[str]  = None   # kaçınılacaklar (CFG > 1 iken negatif prompta eklenir)
     sfx_events:    Optional[list] = None   # [{"sfx","mod":"ortam"|"an","hafif","pencere"}]
+    # Çok sahneli videoda her sahnenin KENDİ konuşması: [[sahne_başlangıç_sn, "metin"], ...] (scenes'teki
+    # başlangıçla eşleşir). Verilirse her replik kendi sahne penceresine sığdırılır (bkz. sahne_ses.py).
+    scene_speech:  Optional[list] = None
     # Fon müziği: "yok" (varsayılan) | "oto" (prompttan türetilir) | komik_neseli | sinematik_epik |
     # gerilim_gizem | sakin_ambiyans. Yalnız CC0 kütüphaneden (/workspace/muzik); konuşurken kısılır.
     muzik_turu:    Optional[str]  = None
@@ -938,6 +1023,7 @@ class GenerateRequest(BaseModel):
     # aynı event loop'ta çalışır; global olsaydı A kuyrukta kilit beklerken B'nin validate() çağrısı A'nın
     # henüz okunmamış uyarısını ezebilirdi (H4, #278 ikinci incelemesi — doğrulandı, kanıtlı).
     _etiket_uyarisi: Optional[str] = PrivateAttr(default=None)
+    _tts_uyarisi: Optional[str] = PrivateAttr(default=None)   # sahne senkronu: hızlandırma/kesme bildirimi
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -990,6 +1076,8 @@ def _validate_generate_request(req: GenerateRequest):
             if parsed.scenes and "scenes" not in verilen:
                 req.scenes = [list(sc) for sc in parsed.scenes]
                 req.shared_visual = req.shared_visual or parsed.shared_visual
+                if getattr(parsed, "scene_speech", None) and "scene_speech" not in verilen and not speech_verildi:
+                    req.scene_speech = [[b, m] for b, m in parsed.scene_speech]
                 # FAZ I Madde 4: sahne başına [BASLIK: ...] etiketi (#297'nin scene_titles alanı).
                 # Yalnız BİRDEN FAZLA sahnede başlık varsa çoklu zamanlanmış listeyi kur — tek
                 # başlık autofill'i aşağıdaki #297 mantığına bırakılır (çakışma olmasın).
@@ -1104,6 +1192,15 @@ def _sahne_ve_sfx_dogrula(req: "GenerateRequest"):
         if len(temiz) > 12:
             raise HTTPException(400, "scenes en fazla 12 sahne olabilir")
         req.scenes = sorted(temiz) or None
+    if req.scene_speech is not None:
+        try:
+            ss = [[float(b), str(m).strip()] for b, m in req.scene_speech]
+            if not ss or len(ss) > 12 or any(not m or len(m) > 400 for _, m in ss):
+                raise ValueError
+        except (TypeError, ValueError):
+            raise HTTPException(400, "scene_speech [[sahne_başlangıç_sn, \"metin\"], ...] biçiminde olmalı "
+                                     "(en fazla 12, metin 1-400 karakter)") from None
+        req.scene_speech = ss
     if req.sfx_events is not None:
         temiz = []
         for e in req.sfx_events[:12]:
@@ -1723,15 +1820,7 @@ async def generate(req: GenerateRequest):
             if not (ref_path and os.path.exists(ref_path)):
                 ref_path = None
 
-            async with state._GPU_LOCK:
-                tts_pre = await workers._in_thread(
-                    workers._tts_worker,
-                    req.speech, audio_path_pre, req.lang,
-                    emo["exaggeration"], emo["cfg"],
-                    tts_script, tts_py, ref_path,
-                    stil=req.tts_stil if req.tts_stil else config.EMOTION_STIL.get(emo_key),
-                    motor=req.motor,
-                )
+            tts_pre = await _tts_pre_uret(req, audio_path_pre, emo, emo_key, tts_script, tts_py, ref_path)
             if tts_pre.returncode != 0:
                 try:
                     os.remove(audio_path_pre)
@@ -1834,7 +1923,7 @@ async def generate(req: GenerateRequest):
         # H4/Y2: qc_result["uyarilar"] (örn. ses seviyesi) iş yolunda job["warning"]'e bağlıydı
         # (satır ~766) ama sync /generate yolunda hiç header'a çıkmıyordu — sessiz kayboluyordu.
         _uyarilar = "; ".join(filter(None, [_ku, OTO_ORTAM_UYARISI if req._oto_ortam else None, sfx_uyari,
-                                            req._etiket_uyarisi, _baslik_uyari,
+                                            req._etiket_uyarisi, req._tts_uyarisi, _baslik_uyari,
                                             *((qc_result or {}).get("uyarilar") or [])]))
         if _uyarilar:
             resp_headers["X-Warning"] = urllib.parse.quote(_uyarilar)
