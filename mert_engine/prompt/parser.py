@@ -740,6 +740,15 @@ def kiyafet_devamliligini_tasi(sahneler: List[Tuple[float, float, str]]) -> List
         if son_giyim and _CIZGILI.search(son_giyim):
             ekler.append("gerçekçi kumaş dokusu, hayvan deseni değil")
             ekler.append("çizgiler kumaş kıvrımını doğal takip ediyor, düz baskı desen")
+            # Faz K Madde 1 (Mert, Keko v2 viralite incelemesi sonrası): "sade 3 çizgili eşofman"
+            # istendiğinde model çizgiyi gövdenin TAMAMINA yayıp zebra/hakem forması deseni üretiyordu
+            # (yalnız çapraz-sahne/kumaş-kıvrım sınırının dışında, ayrı bir aşırı-yayılma kusuru).
+            # Gövdenin düz/mat kalıp çizginin yalnız kol/yan şeritlerle sınırlı kalacağı açıkça belirtilir.
+            ekler.append(
+                "realistic everyday Turkish streetwear fabric, solid matte torso with subtle thin "
+                "stripes only along sleeves and sides, clean stitched pockets and zipper, "
+                "zero zebra/referee stripes, zero smeared ink/paint artifacts"
+            )
         if ekler:
             sonuc.append((bas, son, f"{metin.rstrip(' .')}, " + ", ".join(ekler)))
         else:
