@@ -1062,7 +1062,7 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
     return upscaler
 
 
-def _tts_worker(
+def _tts_worker_ham(
     text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
     tts_script: str, tts_py: str = None, ref_path: str = None, stil: str = None,
     motor: str = "oto", profil: str = None,
@@ -1114,6 +1114,56 @@ def _tts_worker(
     elif ref_path and os.path.exists(ref_path):
         cmd += ["--ses" if os.path.basename(ref_path).endswith(".wav") else "--ref", ref_path]
     return subprocess.run(cmd, capture_output=True, text=True)
+
+
+# TTS çıktı seviyesi: motor/profil değişince çıktı seviyesi 6-7 dB oynuyordu (ses_profilleri RAPOR.md: varsayılan erkek
+# -18.4, kadın -24.6, ASMR kadın -27.2 LUFS). Sonraki adımların (lipsync, gömme, /tts) hepsi aynı seviyeyi görsün diye
+# her TTS çıktısı aynı hedefe doğrusal kazançla çekilir; son yayın seviyesi (-16 LUFS) ayrıca gömmede ayarlanır.
+TTS_HEDEF_LUFS = float(os.environ.get("MERT_TTS_HEDEF_LUFS", "-18.0"))
+TTS_KAZANC_ARALIK_DB = 12.0   # bundan fazlası ölçüm hatası/bozuk üretim sayılır, uygulanmaz
+TTS_TAVAN_DBTP = -1.5
+
+
+def _tts_kazanci(olcum, hedef=None):
+    """Ölçüme (lufs, tp) göre dB kazanç; ölçüm yoksa ya da kazanç makul aralık dışındaysa 0.0.
+    Tepe -1.5 dBTP'yi geçmeyecek biçimde sınırlanır."""
+    if olcum is None:
+        return 0.0
+    lufs, tp = olcum
+    kazanc = min((TTS_HEDEF_LUFS if hedef is None else hedef) - lufs, TTS_TAVAN_DBTP - tp)
+    return kazanc if abs(kazanc) <= TTS_KAZANC_ARALIK_DB else 0.0
+
+
+def _tts_seviye_esitle(out_path: str):
+    """out_path'teki TTS wav'ını TTS_HEDEF_LUFS'a doğrusal kazançla getirir (yerinde). (once, sonra) LUFS ya da None."""
+    olcum = _ses_olc_dosya(out_path)
+    kazanc = _tts_kazanci(olcum)
+    if olcum is None or abs(kazanc) < 0.3:
+        return None
+    tmp = out_path + ".seviye.wav"
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", out_path, "-af", f"volume={kazanc:.2f}dB",
+                        "-c:a", "pcm_s16le", tmp], capture_output=True)
+    if r.returncode != 0 or not os.path.exists(tmp):
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return None
+    os.replace(tmp, out_path)
+    print(f"[tts] seviye eşitlendi: {olcum[0]:.1f} -> {olcum[0] + kazanc:.1f} LUFS ({kazanc:+.1f} dB)")
+    return olcum[0], olcum[0] + kazanc
+
+
+def _tts_worker(*args, **kw):
+    """_tts_worker_ham + çıktı seviyesi eşitleme (başarılıysa)."""
+    r = _tts_worker_ham(*args, **kw)
+    out_path = args[1] if len(args) > 1 else kw.get("out_path")
+    if getattr(r, "returncode", 1) == 0 and out_path and os.path.exists(out_path):
+        try:
+            _tts_seviye_esitle(out_path)
+        except Exception as exc:  # seviye eşitleme TTS'i asla düşürmemeli
+            print(f"[tts] seviye eşitleme atlandı: {exc}")
+    return r
 
 
 # Yayın seviyesi (sfx_miks.py ile aynı değerler; test eşitliği denetler). Efekt eklenmeyen işler de
