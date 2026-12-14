@@ -40,6 +40,7 @@ import karakter_kutuphanesi
 import model_loader
 import muzik_kutuphanesi
 import sahne_ses
+import ses_profilleri
 import state
 import workers
 from ui import _HTML
@@ -220,12 +221,13 @@ async def _tts_pre_uret(req, audio_path, emo, emo_key, tts_script, tts_py, ref_p
     (Faz J Madde 5: 1. sahne konuşması 2. sahnenin görüntüsüne taşıyordu); aksi halde tek parça.
     CompletedProcess benzeri (returncode/stderr) döner; sığdırma uyarısı req._tts_uyarisi'ne yazılır."""
     stil = req.tts_stil if req.tts_stil else config.EMOTION_STIL.get(emo_key)
+    pkw = _profil_kw(req)
     plan = _sahneli_konusma(req)
     async with state._GPU_LOCK:
         if not plan:
             return await workers._in_thread(
                 workers._tts_worker, req.speech, audio_path, req.lang, emo["exaggeration"], emo["cfg"],
-                tts_script, tts_py, ref_path, stil=stil, motor=req.motor)
+                tts_script, tts_py, ref_path, stil=stil, motor=req.motor, **pkw)
         ham = []
         gecici = []
         try:
@@ -234,7 +236,7 @@ async def _tts_pre_uret(req, audio_path, emo, emo_key, tts_script, tts_py, ref_p
                 gecici.append(tmp)
                 r = await workers._in_thread(
                     workers._tts_worker, metin, tmp, req.lang, emo["exaggeration"], emo["cfg"],
-                    tts_script, tts_py, ref_path, stil=stil, motor=req.motor)
+                    tts_script, tts_py, ref_path, stil=stil, motor=req.motor, **pkw)
                 if r.returncode != 0:
                     return r
                 ham.append((j, await workers._in_thread(sahne_ses.oku, tmp)))
@@ -278,6 +280,7 @@ async def _run_tts_lipsync_pipeline(
     lipsync: bool = True,
     motor: str = "oto",
     tts_stil: Optional[str] = None,
+    ses_profili: Optional[str] = None,
 ):
     """
     TTS uretir (veya onceden uretilmis dosyayi kullanir), lipsync uygular, ses gomme fallback yapar.
@@ -316,6 +319,7 @@ async def _run_tts_lipsync_pipeline(
                 tts_script, tts_py, ref_path,
                 stil=tts_stil if tts_stil else config.EMOTION_STIL.get(emo_key),
                 motor=motor,
+                **({"profil": ses_profili} if ses_profili else {}),
             )
         if tts_result.returncode != 0:
             try:
@@ -836,6 +840,7 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
                 lipsync=req.lipsync is not False,
                 motor=req.motor,
                 tts_stil=req.tts_stil,
+                ses_profili=req.ses_profili,
             )
             if lipsync_warning:
                 # Türkçe karakterleri koru; sadece satırsonlarını boşluğa çevir
@@ -977,6 +982,7 @@ class GenerateRequest(BaseModel):
     voice:   str           = "nötr"
     motor:   str           = "oto"   # oto|voxcpm2|trendyol|chatterbox
     tts_stil: Optional[str] = None   # konuşma tarzı (voxcpm2)
+    ses_profili: Optional[str] = None  # ses_profilleri.PROFILLER (ince/kalın, akıcı, huzurlu, ASMR); None: bugünkü ses
     lang:    str           = "tr"
     emotion: str           = "nötr"
     lora_path:  Optional[str] = None
@@ -1057,6 +1063,7 @@ def _validate_generate_request(req: GenerateRequest):
     # Konuşmalı işte geçersiz motor/dil tts.py argparse'ında düşüp GPU sırası beklendikten SONRA 500 veriyordu
     if req.motor not in _TTS_MOTORLARI:
         raise HTTPException(400, f"motor şunlardan biri olmali: {', '.join(_TTS_MOTORLARI)}")
+    _ses_profili_dogrula(req)
     if not _DIL_KODU.match(req.lang or ""):
         raise HTTPException(400, "lang gecersiz (ornek: tr, en, pt-BR)")
     # topic verilmişse (ve speech yoksa) konuşma metnine çevir (#74; modüler sunucuya taşındı)
@@ -1904,6 +1911,7 @@ async def generate(req: GenerateRequest):
                     lipsync=req.lipsync is not False,
                     motor=req.motor,
                     tts_stil=req.tts_stil,
+                    ses_profili=req.ses_profili,
                 )
             except RuntimeError as e:
                 raise HTTPException(500, str(e))
@@ -2180,6 +2188,7 @@ class TTSRequest(BaseModel):
     voice:        Optional[str]  = None   # kayıtlı ses profili adı (örn. "mert"); yoksa hazır ses
     motor:        str            = "oto"  # oto|voxcpm2|trendyol|chatterbox
     stil:         Optional[str]  = None   # konuşma tarzı (voxcpm2): "sakin belgesel" vs.
+    ses_profili:  Optional[str]  = None   # ses_profilleri.PROFILLER adı; verilince voice yerine profil sesi
     exaggeration: float          = 0.5    # Chatterbox duygu yoğunluğu
     cfg:          float          = 0.5    # Chatterbox/VoxCPM kılavuz ağırlığı
 
@@ -2193,6 +2202,22 @@ class TTSResponse(BaseModel):
 
 # /tts girdi doğrulaması: bilinmeyen motor sessizce Chatterbox'a düşüyordu (kullanıcı farkı görmüyordu).
 _TTS_MOTORLARI = ("oto", "voxcpm2", "trendyol", "chatterbox")
+
+
+def _ses_profili_dogrula(req) -> None:
+    """ses_profili'ni kanonik ada çevirir ("Akıcı Kadın" -> akici_kadin, "yok" -> None). Bilinmeyen ad,
+    GPU sırası beklendikten SONRA tts.py argparse'ında 500 olmasın diye burada 400 verir."""
+    try:
+        p = ses_profilleri.profil_al(req.ses_profili)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    req.ses_profili = p.ad if p else None
+
+
+def _profil_kw(req) -> dict:
+    """_tts_worker'a yalnız profil seçildiyse profil= geçer: profilsiz çağrı imzası birebir eskisi."""
+    ad = getattr(req, "ses_profili", None)
+    return {"profil": ad} if ad else {}
 _DIL_KODU = re.compile(r"^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$")
 _SES_ADI = re.compile(r"^[a-zA-Z0-9_-]{1,32}$")  # upload_voice ile aynı kural
 
@@ -2233,6 +2258,7 @@ async def tts(req: TTSRequest):
         raise HTTPException(400, f"motor şunlardan biri olmali: {', '.join(_TTS_MOTORLARI)}")
     if not _DIL_KODU.match(req.lang or ""):
         raise HTTPException(400, "lang gecersiz (ornek: tr, en, pt-BR)")
+    _ses_profili_dogrula(req)
 
     ref_path = _resolve_voice_ref(req.voice)
     if req.voice and not ref_path:
@@ -2251,7 +2277,7 @@ async def tts(req: TTSRequest):
         result = await workers._in_thread(
             workers._tts_worker, text_stripped, out_path, req.lang,
             req.exaggeration, req.cfg, tts_script, tts_py, ref_path, req.stil,
-            req.motor,
+            req.motor, **_profil_kw(req),
         )
 
     if result.returncode != 0:
