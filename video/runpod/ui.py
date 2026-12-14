@@ -275,11 +275,15 @@ video{width:100%;display:block}
         <span class="toggle-label">Promptu otomatik geliştir</span>
         <span class="toggle-badge">AI</span>
       </label>
-      <label class="toggle-row" style="margin-top:12px" for="dikey">
-        <input type="checkbox" id="dikey">
-        <span class="toggle-track"></span>
-        <span class="toggle-label">Dikey video (9:16 · Shorts/Reels)</span>
-      </label>
+    </div>
+
+    <!-- Format (16:9 Yatay / 9:16 Shorts) -->
+    <div class="field">
+      <label class="lbl">Format</label>
+      <div class="dur-pills" id="format-row">
+        <label class="dur-pill active" data-val="yatay"><input type="radio" name="format" value="yatay" checked><span class="dur-num" style="font-size:.8rem">16:9 Yatay</span></label>
+        <label class="dur-pill" data-val="dikey"><input type="radio" name="format" value="dikey"><span class="dur-num" style="font-size:.8rem">9:16 Shorts</span></label>
+      </div>
     </div>
 
     <hr class="divider">
@@ -360,6 +364,49 @@ video{width:100%;display:block}
         <label class="dur-pill" data-val="sinema" data-desc="20 adım, en yüksek kalite, çok daha yavaş (insan/hareket sahneleri)"><input type="radio" name="mod" value="sinema"><span class="dur-num" style="font-size:.8rem">Sinema</span></label>
       </div>
       <div class="res-desc" id="mod-aciklama" style="margin-top:6px">4 adım, hızlı (LightX2V + SageAttention)</div>
+    </div>
+
+    <!-- Karakter LoRA -->
+    <div class="field">
+      <label class="lbl">Karakter</label>
+      <select id="lora-secim" style="width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:10px 12px;font-size:.9rem;font-family:inherit;outline:none;cursor:pointer;appearance:none;-webkit-appearance:none">
+        <option value="" style="background:#1a1a2e">Yok (varsayılan)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Başlık & Altyazı -->
+  <div class="card">
+    <div class="sec">💬 Başlık &amp; Altyazı</div>
+
+    <div class="field">
+      <label class="lbl" for="baslik">Sahne başlığı <span style="color:var(--text-3);font-weight:400">(isteğe bağlı, en fazla 80 karakter)</span></label>
+      <input type="text" id="baslik" maxlength="80" placeholder="örn: SABAH 08:00"
+        style="width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:10px 12px;font-size:.9rem;font-family:inherit;outline:none">
+    </div>
+
+    <div class="field">
+      <label class="toggle-row" for="altyazi">
+        <input type="checkbox" id="altyazi">
+        <span class="toggle-track"></span>
+        <span class="toggle-label">Otomatik altyazı</span>
+      </label>
+      <div class="prompt-hint">
+        <span class="hint-icon">i</span>
+        <span>Başlık ve altyazı yalnız 1080p/4K'da uygulanır; altyazı için promptta konuşma (replik) olmalı.</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="muzik-turu">Fon müziği</label>
+      <select id="muzik-turu" style="width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:10px 12px;font-size:.9rem;font-family:inherit;outline:none;cursor:pointer;appearance:none;-webkit-appearance:none">
+        <option value="" style="background:#1a1a2e">Yok (varsayılan)</option>
+        <option value="oto" style="background:#1a1a2e">Otomatik (prompttan)</option>
+        <option value="komik_neseli" style="background:#1a1a2e">Komik / Neşeli</option>
+        <option value="sinematik_epik" style="background:#1a1a2e">Sinematik / Epik</option>
+        <option value="gerilim_gizem" style="background:#1a1a2e">Gerilim / Gizem</option>
+        <option value="sakin_ambiyans" style="background:#1a1a2e">Sakin Ambiyans</option>
+      </select>
     </div>
   </div>
 
@@ -447,6 +494,14 @@ video{width:100%;display:block}
     });
   });
 
+  // Format pills (16:9 Yatay / 9:16 Shorts)
+  document.querySelectorAll('#format-row .dur-pill').forEach(pill=>{
+    pill.addEventListener('click',()=>{
+      document.querySelectorAll('#format-row .dur-pill').forEach(p=>p.classList.remove('active'));
+      pill.classList.add('active');
+    });
+  });
+
   // Üretim modu pills (Turbo / Sinema)
   document.querySelectorAll('#mod-row .dur-pill').forEach(pill=>{
     pill.addEventListener('click',()=>{
@@ -499,6 +554,25 @@ video{width:100%;display:block}
   }
   loadVoices();
 
+  // Load character LoRA list into dropdown (sabit Turbo/I2V hızlandırma LoRA'ları hariç)
+  async function loadLoras(){
+    try{
+      const r=await fetch('/loras');
+      if(!r.ok) return;
+      const d=await r.json();
+      const sel=document.getElementById('lora-secim');
+      while(sel.options.length>1) sel.remove(1);
+      (d.loras||[]).filter(l=>!/lightx2v/i.test(l.name)).forEach(l=>{
+        const opt=document.createElement('option');
+        opt.value=l.name;
+        opt.textContent=l.name.replace(/\.(safetensors|pt|bin)$/i,'')+' ('+l.size_mb+'MB)';
+        opt.style.background='#1a1a2e';
+        sel.appendChild(opt);
+      });
+    }catch(_){}
+  }
+  loadLoras();
+
   window.sesProfilYukle=async function(){
     const ad=document.getElementById('ses-ad').value.trim();
     const dosya=document.getElementById('ses-dosya').files[0];
@@ -529,7 +603,7 @@ video{width:100%;display:block}
     const duration=parseInt(document.querySelector('input[name="dur"]:checked')?.value||10);
     const resolution=document.querySelector('input[name="res"]:checked')?.value||'1080p';
     const enhance=document.getElementById('enhance').checked;
-    const dikeyKutu=document.getElementById('dikey');
+    const format=document.querySelector('input[name="format"]:checked')?.value||'yatay';
 
     const btn=document.getElementById('btn');
     const spinner=document.getElementById('spinner');
@@ -554,10 +628,18 @@ video{width:100%;display:block}
       const sesProfilVal=document.getElementById('ses-profil').value;
       const ttsStiVal=document.getElementById('tts-stil').value.trim();
       const mod=document.querySelector('input[name="mod"]:checked')?.value||'turbo';
+      const loraVal=document.getElementById('lora-secim').value;
+      const baslikVal=document.getElementById('baslik').value.trim();
+      const altyaziVal=document.getElementById('altyazi').checked;
+      const muzikVal=document.getElementById('muzik-turu').value;
       const body={prompt,resolution,duration,enhance,mod,seed:Math.floor(Math.random()*99999),
         motor, voice:sesProfilVal||'nötr',
-        ...(ttsStiVal&&{tts_stil:ttsStiVal})};
-      if(dikeyKutu&&dikeyKutu.checked)body.dikey=true;  // işaretsizse sunucu prompttan anlar
+        ...(ttsStiVal&&{tts_stil:ttsStiVal}),
+        ...(loraVal&&{lora_path:loraVal}),
+        ...(baslikVal&&{baslik:baslikVal}),
+        ...(altyaziVal&&{altyazi:true}),
+        ...(muzikVal&&{muzik_turu:muzikVal})};
+      if(format==='dikey')body.dikey=true;  // işaretsizse sunucu prompttan anlar
       const resp=await fetch('/jobs/generate',{
         method:'POST',
         headers:{'Content-Type':'application/json'},

@@ -68,8 +68,10 @@ def test_ab_uret_dikey_gonderir():
 
 
 def test_arayuz_dikey_kutusu():
+    """Faz I: eski tek checkbox yerine Format segmented pill (16:9 Yatay / 9:16 Shorts)."""
     s = (RUNPOD / "ui.py").read_text(encoding="utf-8")
-    assert 'id="dikey"' in s and "body.dikey=true" in s
+    assert 'name="format"' in s and 'value="dikey"' in s and 'value="yatay"' in s
+    assert "body.dikey=true" in s
 
 
 @pytest.mark.parametrize("cozunurluk,w,h", [("1080p", 1080, 1920), ("4k", 2160, 3840), ("480p", 480, 848)])
