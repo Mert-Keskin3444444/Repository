@@ -24,7 +24,16 @@ MODEL_ROOT = os.environ.get("RIFE_MODELS", "/workspace/apps/rife_models")
 MODELS = {"4.26": os.path.join(RIFE_REPO, "train_log"),
           "4.25": os.path.join(MODEL_ROOT, "4.25"),
           "4.26-heavy": os.path.join(MODEL_ROOT, "4.26-heavy")}
-VARSAYILAN_MODEL = "4.26"
+# 4.26-heavy, ince/hızlı hareketlerde (el, parmak) 4.26'dan daha az ghosting/blur üretir (daha
+# yüksek ağ kapasitesi, FAZ K Madde 3). Her pod'da kurulu olmayabileceği için model_yukle() her
+# zaman mevcut olan "4.26" (train_log, kurulumla birlikte gelir) güvenli yedeğe düşer.
+VARSAYILAN_MODEL = "4.26-heavy"
+RIFE_MODEL_YEDEK_UYARISI = ("RIFE modeli {ad} ({yol}) yok: interpolasyon 4.26 ile yapılıyor, "
+                      "hızlı/ince hareketlerde (el vb.) biraz daha fazla ghosting kalabilir (FAZ K-3). "
+                      "Kurmak için rife_models/{ad}/ altına ilgili ağırlıkları kopyalayın.")
+# Not: bu, iş akışındaki job["rife_yedek"] (RIFE subprocess ÇÖKTÜĞÜNDE kare tekrarına düşme, QC P0 veto)
+# ile KARIŞTIRILMAMALI — burası yalnız istenen MODEL DOSYASI kurulu değilse başka (yine gerçek
+# interpolasyon yapan) bir RIFE modeline düşmeyi anlatır; video kalitesi/60fps'i bozmaz, veto gerekmez.
 
 
 def _kodlama_ffmpeg():
@@ -46,10 +55,18 @@ def _video_kodlayici(crf, preset):
 
 
 def model_yukle(ad_veya_yol, dev):
-    d = MODELS.get(ad_veya_yol, ad_veya_yol)
-    if not os.path.exists(os.path.join(d, "flownet.pkl")) and ad_veya_yol == VARSAYILAN_MODEL:
-        print(f"[!] {d} bulunamadı, 4.26'ya dönülüyor (kurulum.sh'yi tekrar çalıştırın)")
-        d = MODELS["4.26"]
+    """(net, model_dizini, yedek_uyarisi|None) döner. İstenen model kurulu değilse, her zaman
+    kurulumla birlikte gelen "4.26"ya güvenli şekilde düşer (sys.exit yerine) — ESRGAN x4plus/x2plus
+    yedek deseniyle aynı (hd60.esrgan_agirligi): yalnız kurulu olmayan pod'larda görülür, varsayılan
+    (4.26-heavy kurulu) akışı asla bozmaz."""
+    ad = ad_veya_yol
+    d = MODELS.get(ad, ad)
+    uyari = None
+    if not os.path.exists(os.path.join(d, "flownet.pkl")) and d != MODELS["4.26"]:
+        uyari = RIFE_MODEL_YEDEK_UYARISI.format(ad=ad, yol=d)
+        print(f"[!] {uyari}")
+        print(f"RIFE_MODEL_YEDEK={uyari}")
+        ad, d = "4.26", MODELS["4.26"]
     if not os.path.exists(os.path.join(d, "flownet.pkl")):
         sys.exit(f"[x] RIFE modeli yok: {d}")
     sys.path.insert(0, RIFE_REPO)  # model/warplayer.py
@@ -65,7 +82,7 @@ def model_yukle(ad_veya_yol, dev):
         net.load_state_dict(sd, strict=True)
     except RuntimeError as e:
         sys.exit(f"[x] {d}/flownet.pkl bu IFNet_HDv3.py ile uyumsuz:\n{str(e)[:600]}")
-    return net.eval().to(dev), d
+    return net.eval().to(dev), d, uyari
 
 
 def sahne_farki(a, b):
@@ -116,7 +133,7 @@ def main():
     if a.out is None:
         a.out = os.path.splitext(a.video)[0] + (f"_{float(dst):g}fps.mp4" if a.fps > 0 else f"_{a.multi}x.mp4")
     scale = a.scale or (0.5 if w * h > 2560 * 1440 else 1.0)
-    m, mdir = model_yukle(a.model, dev)
+    m, mdir, _ = model_yukle(a.model, dev)
     al = max(64, int(64 / scale)); ph, pw = math.ceil(h / al) * al, math.ceil(w / al) * al
     print(f"[i] {w}x{h} {float(src):g} fps -> {float(dst):g} fps | RIFE {a.model} "
           f"scale={scale} {'fp16' if half else 'fp32'} {dev.type}")

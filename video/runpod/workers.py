@@ -930,7 +930,8 @@ def _hd60_worker(path: str, resolution: str = "1080p", baslik: str = None, basli
     TTS'in önceden üretilmiş ses dosyası (süresi hd60.py'de ffprobe ile ölçülüp kelime zamanlarına bölünür).
     baslik_listesi (FAZ I Madde 4): [[başlangıç_sn, "metin", süre_sn], ...] çoklu zamanlanmış başlık;
     verilirse baslik/baslik_sure YOK SAYILIR (hd60.py tarafında, ikisi birden basılmasın diye).
-    Döner: (hd60_out_path, upscaler_name, esrgan_uyari|None)."""
+    Döner: (hd60_out_path, upscaler_name, uyari|None) — uyari, ESRGAN x4plus ve/veya RIFE model
+    yedek düşmelerini "; " ile birleştirir (ikisi de olmayabilir, biri ya da ikisi birden olabilir)."""
     hedef, fps = BUYUTME_HEDEFI[resolution]
     hd60_out = path.replace(".mp4", f"_{hedef}{fps}.mp4")
     print(f"[generate] {hedef}/{fps} pipeline basliyor: {path} -> {hd60_out}")
@@ -952,12 +953,16 @@ def _hd60_worker(path: str, resolution: str = "1080p", baslik: str = None, basli
         raise RuntimeError(f"{hedef} upscale hatasi: {stderr}")
     _upscaler_name = "esrgan"
     _esrgan_uyari = None
+    _rife_uyari = None
     _stdout = getattr(result, "stdout", None)
     for line in (_stdout or b"").decode(errors="replace").splitlines():
         if line.startswith("UPSCALER="):
             _upscaler_name = line.split("=", 1)[1].strip()
         elif line.startswith("ESRGAN_YEDEK="):
             _esrgan_uyari = line.split("=", 1)[1].strip()
+        elif line.startswith("RIFE_MODEL_YEDEK="):
+            _rife_uyari = line.split("=", 1)[1].strip()
+    _esrgan_uyari = "; ".join(filter(None, [_esrgan_uyari, _rife_uyari])) or None
     try:
         os.remove(path)
     except FileNotFoundError:
