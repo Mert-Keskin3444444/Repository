@@ -919,7 +919,7 @@ def uretim_fps(resolution: str) -> int:
 
 
 def _hd60_worker(path: str, resolution: str = "1080p", baslik: str = None, baslik_sure: float = 3.0,
-                 altyazi_metin: str = None, altyazi_ses: str = None) -> tuple:
+                 altyazi_metin: str = None, altyazi_ses: str = None, baslik_listesi: list = None) -> tuple:
     """1080p/60 ya da 4K/60 büyütme (Real-ESRGAN/SeedVR2 + RIFE). İKİSİ DE GPU kullanır: GPU kilidi İÇİNDE çağrılmalı.
     ERR-FOX-05 paralel ses+mux analizi: hd60 (ESRGAN/RIFE GPU) ve TTS/SFX aynı GPU'yu paylaşır;
     paralel çalıştırma VRAM OOM riskini (A40 48 GB dolu) artırır, bu nedenle SIRAYLA (sequential) bırakıldı.
@@ -928,12 +928,16 @@ def _hd60_worker(path: str, resolution: str = "1080p", baslik: str = None, basli
     baslik/baslik_sure/altyazi_metin/altyazi_ses (FAZ I Madde 2): üst başlık + dinamik altyazı, hd60.py'nin
     TEK NVENC son kodlama geçişine eklenir (ayrı bir kodlama turu AÇILMAZ, 60/1 fps korunur). altyazi_ses
     TTS'in önceden üretilmiş ses dosyası (süresi hd60.py'de ffprobe ile ölçülüp kelime zamanlarına bölünür).
+    baslik_listesi (FAZ I Madde 4): [[başlangıç_sn, "metin", süre_sn], ...] çoklu zamanlanmış başlık;
+    verilirse baslik/baslik_sure YOK SAYILIR (hd60.py tarafında, ikisi birden basılmasın diye).
     Döner: (hd60_out_path, upscaler_name, esrgan_uyari|None)."""
     hedef, fps = BUYUTME_HEDEFI[resolution]
     hd60_out = path.replace(".mp4", f"_{hedef}{fps}.mp4")
     print(f"[generate] {hedef}/{fps} pipeline basliyor: {path} -> {hd60_out}")
     ek_args = []
-    if baslik:
+    if baslik_listesi:
+        ek_args += ["--baslik-listesi", _json.dumps(baslik_listesi, ensure_ascii=False)]
+    elif baslik:
         ek_args += ["--baslik", baslik, "--baslik-sure", str(baslik_sure)]
     if altyazi_metin and altyazi_ses:
         ek_args += ["--altyazi-metin", altyazi_metin, "--altyazi-ses", altyazi_ses]

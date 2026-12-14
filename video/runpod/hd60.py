@@ -62,6 +62,11 @@ p.add_argument("--preset", default=None,
 # ayrı bir kodlama turu AÇILMAZ (60/1 fps korunur). shorts.py'nin ASS altyazı mekanizması tekrar kullanılır.
 p.add_argument("--baslik", default=None, help="Üstte görünen sahne başlığı/kanca (ör. 'SABAH 08:00')")
 p.add_argument("--baslik-sure", type=float, default=3.0, help="Başlık kaç sn ekranda kalsın")
+# FAZ I Madde 4: çoklu zamanlanmış sahne başlığı (ör. "SABAH 08:00" -> "ÖĞLE 12:00"), her biri
+# kendi anında kendi süresince. JSON liste: [[baslangic_sn, "metin", sure_sn], ...]. Verilirse
+# --baslik/--baslik-sure YOK SAYILIR (ikisi birden basılmasın diye).
+p.add_argument("--baslik-listesi", default=None,
+               help='Çoklu zamanlanmış başlık, JSON: [[baslangic_sn,"metin",sure_sn],...]')
 p.add_argument("--altyazi-metin", default=None, help="Otomatik altyazı için TTS metni")
 p.add_argument("--altyazi-ses", default=None, help="--altyazi-metin ile eşleşen ses dosyası (süre ölçümü için)")
 p.add_argument("--altyazi-kelime", type=int, default=3, help="Ekranda aynı anda kaç kelime")
@@ -89,18 +94,24 @@ _uzun, _kisa = HEDEFLER[a.hedef]
 tw, th = (_uzun, _kisa) if w >= h else (_kisa, _uzun)
 tmp = tempfile.mkdtemp(); up = os.path.join(tmp, "up.mkv")
 
-# FAZ I Madde 2: başlık/altyazı ASS'i burada (GPU'dan önce) hazırlanır; tw/th biliniyor olmalı.
+# FAZ I Madde 2/4: başlık/altyazı ASS'i burada (GPU'dan önce) hazırlanır; tw/th biliniyor olmalı.
 _ALTYAZI_FONTS = os.environ.get("ALTYAZI_FONTS", os.environ.get("SHORTS_FONTS", "/workspace/fonts"))
 _altyazi_ass = None
-if a.baslik or (a.altyazi_metin and a.altyazi_ses):
+_baslik_listesi = None
+if a.baslik_listesi:
+    import json as _json
+    _baslik_listesi = [(float(b), str(m), float(s)) for b, m, s in _json.loads(a.baslik_listesi)]
+if _baslik_listesi or a.baslik or (a.altyazi_metin and a.altyazi_ses):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import shorts as _shorts
     _sure = _shorts.probe(a.altyazi_ses)[0] if (a.altyazi_metin and a.altyazi_ses) else 0.0
     _kelimeler = _shorts.kelime_zamanlari(a.altyazi_metin, _sure) if _sure > 0 else []
     _altyazi_ass = os.path.join(tmp, "altyazi.ass")
-    _shorts.build_ass(_kelimeler, _altyazi_ass, a.altyazi_kelime, True, a.baslik, a.baslik_sure,
-                       a.altyazi_font, a.altyazi_renk, width=tw, height=th)
-    print(f"[i] Başlık/altyazı ASS hazır: {len(_kelimeler)} kelime, başlık={a.baslik!r} ({tw}x{th})")
+    _shorts.build_ass(_kelimeler, _altyazi_ass, a.altyazi_kelime, True,
+                       None if _baslik_listesi else a.baslik, a.baslik_sure,
+                       a.altyazi_font, a.altyazi_renk, width=tw, height=th, titles=_baslik_listesi)
+    print(f"[i] Başlık/altyazı ASS hazır: {len(_kelimeler)} kelime, "
+          f"başlık={(_baslik_listesi or a.baslik)!r} ({tw}x{th})")
 
 
 def ustyazi_vf():

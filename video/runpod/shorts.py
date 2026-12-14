@@ -194,10 +194,16 @@ def kelime_zamanlari(metin, sure):
     return zaman
 
 
-def build_ass(words, path, per_line, upper, title, title_secs, font, color, width=None, height=None):
+def build_ass(words, path, per_line, upper, title, title_secs, font, color, width=None, height=None,
+              titles=None):
     """Shorts tarzı altyazı: büyük, kalın, kalın kontur; o an söylenen kelime renkli.
     Ekranın alt-ortasında (Shorts arayüzünün üstünde) durur. width/height verilmezse modül
-    varsayılanı (dikey 1080x1920) kullanılır — FAZ I Madde 2: hd60.py kendi hedef çözünürlüğünü verir."""
+    varsayılanı (dikey 1080x1920) kullanılır — FAZ I Madde 2: hd60.py kendi hedef çözünürlüğünü verir.
+
+    titles (FAZ I Madde 4 — çoklu zamanlanmış sahne başlığı): isteğe bağlı (başlangıç_sn, metin,
+    süre_sn) üçlüleri listesi; verilirse her biri kendi anında/süresince gösterilir ve tekil
+    title/title_secs YOK SAYILIR (ikisi birden basılmasın diye). Verilmezse eski tek-başlık
+    davranışı (t=0'dan title_secs sn) aynen korunur — geriye dönük uyumlu."""
     width, height = width or W, height or H
     # Stil değerleri (font/outline/margin) dikey 1080p (1080x1920) için ayarlı; diğer çözünürlüklerde
     # (4K, yatay) ekrandaki ORANSAL boyutu (ör. üst başlık %12 güvenli marj) korumak için height/1920
@@ -221,7 +227,13 @@ Style: Baslik,{font},{oc(84)},&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0000000,-1,0,0
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     ev = []
-    if title:
+    if titles:
+        for bas_sn, metin, sure_sn in titles:
+            if not metin:
+                continue
+            ev.append(f"Dialogue: 1,{ass_time(bas_sn)},{ass_time(bas_sn + sure_sn)},Baslik,,0,0,0,,"
+                       f"{{\\fad(150,300)}}{esc(metin)}")
+    elif title:
         ev.append(f"Dialogue: 1,{ass_time(0)},{ass_time(title_secs)},Baslik,,0,0,0,,{{\\fad(150,300)}}{esc(title)}")
     # kelimeleri gruplara böl; cümle sonu (.?!) veya uzun sessizlik grubu erken bitirir
     groups, cur = [], []
