@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 14 Aralık 2026, 17:15 UTC
+**Son Güncelleme:** 14 Aralık 2026, 17:42 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #310 | fix(ses): TTS çıktı seviyesi motor/profilden bağımsız eşitlenir (-18 LUFS) | 17:30 |
 | #309 | feat(ses): uzun metinli ses A/B + tasarım referansına kalite kapısı | 17:15 |
 | #308 | fix(ses): MUZIK_YOK kapısı (teslimde müzik ölçümü) + sahne-TTS otomatik bölme | 15:56 |
 | #307 | fix(prompt): çizgili kumaş-kıvrım + yumruk ipucu (Faz J M3 takip) | 15:56 |
@@ -477,3 +478,7 @@ Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayaca
 **15:56 UTC:** #306, #307, #308 main'e merge edildi (main HEAD b31a5b42). #306 ile #305 (Ses Tınısı UI) artık serbest — main'e senkronlanıp CI'ı tekrar koşturulacak. KK onayları bu üçü için GitHub PR review'ı üzerinden doğrudan geldi (Mert-Keskin3444444 hesabı altında, "KK incelemesi"/"ONAY" başlıklı). Açık PR: yalnız #305 (bekliyor). Pod ob9klecw38pgvp 18:45-18:56 arası açıktı (GM'in işleri için), 18:56'da durduruldu (EXITED), /workspace/outputs doğrulandı. Şu an pod kapalı ($0).
 
 **17:15 UTC:** #309 main'e merge edildi (main HEAD b1af5881) — uzun metinli ses A/B aracı + tasarım referansı kalite kapısı, üretim yoluna dokunmuyor. #310 (TTS çıktı seviyesi eşitleme -18 LUFS) Y2 onaylı, CI koşuyor, KK bekleniyor. Pod kapalı ($0).
+
+**17:42 UTC — Faz K başladı:** #310 main'e merge edildi (main HEAD 8ba8c174). #311 (ZINCIR_HAM_SAKLA debug aracı, Y2 onaylı), #312 (Faz K M1-4: kıyafet normalizasyonu, kare-0 netlik, el bulanıklığı, kimlik uyarısı, KK+Y2 onaylı) CI'da, merge sırada.
+
+**#314 RET (önemli, kayda değer):** #314 (RIFE yedek genelleme + varsayılan 4.26-heavy) ilk turda Y2 tarafından onaylanmıştı, ama KK'nin GitHub review'ı gerçek bir çelişkiyi ortaya çıkardı: faz_j.md'de "RIFE 4.26-heavy A/B SONUÇ (14 Ara 15:53): GEÇİLMESİN" kaydı var — Y1'in pod ölçümü netlik/ghosting farkının ölçüm gürültüsü altında (%0.1) kaldığını, süresinin ~3x+ arttığını gösterdi. Y2 bu ölçümden habersiz onay vermişti (sandbox'ta erişimi yoktu), KK'nin uyarısı üzerine onayını GERİ ÇEKTİ. Karar: yedek-genelleştirme kısmı (model_yukle genel düşme) sağlam, tutulacak; VARSAYILAN_MODEL "4.26"da KALACAK, "4.26-heavy"ye çekilmeyecek. H4'ten düzeltme/yeniden gönderme bekleniyor. **Ders: Y2'nin onayı projenin diğer bulgu kayıtlarıyla (faz_j.md, faz_k.md vb.) çapraz kontrol edilmeden mutlak sayılmamalı — bu sefer KK'nin bağımsız kontrolü yanlış onayı yakaladı.**
