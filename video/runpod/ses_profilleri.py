@@ -205,38 +205,101 @@ def _tohumla(tohum: int) -> None:
         pass
 
 
-def tasarim_referansi_uret(model, profil: SesProfili, ses_klasoru: str, sr: int) -> str:
-    """VoxCPM2 voice design: tariften BİR kez, sabit tohumla referans üretir ve diske kilitler.
-    Sonraki çağrılar dosyayı yeniden kullanır (profil sesi videodan videoya aynı kalır)."""
-    hedef = tasarim_yolu(profil, ses_klasoru)
-    if os.path.isfile(hedef):
-        return hedef
-    import soundfile as sf
+# Tasarım referansı kalite kapısı (14 Ara pod A/B'si): ince erkek tasarımı F0 201 Hz ile kadın aralığına
+# kaçtı, kalın kadın tasarımından klonlanan ses 0,92 sn duraklar ve 67 sn'lik (ref yolunda ~40 sn) çıktı
+# verdi. Model tarifi her tohumda farklı yorumluyor; kapıdan geçmeyen referans KİLİTLENMEZ.
+F0_ARALIK = {"erkek": (70.0, 165.0), "kadin": (150.0, 330.0)}   # konuşma F0 medyanı (Hz)
+TASARIM_SURE = (4.0, 14.0)            # TASARIM_METNI (~37 hece) için makul okuma süresi (sn)
+TASARIM_DURAK_MAKS = 0.7              # referanstaki en uzun iç durak (sn); uzun duraklar klona taşınıyor
+TASARIM_DENEME = 3                    # TASARIM_TOHUM, +1, +2
+
+
+class TasarimReddedildi(RuntimeError):
+    """Hiçbir tohum kalite kapısından geçmedi; çağıran ref yöntemine düşmeli."""
+
+
+def tasarim_denetle(wav: np.ndarray, sr: int, profil: SesProfili) -> str | None:
+    """Tasarım referansını denetler; sorun varsa Türkçe sebep, yoksa None."""
+    wav = np.asarray(wav, dtype=np.float64)
+    if wav.size == 0 or not np.all(np.isfinite(wav)) or float(np.sqrt(np.mean(wav ** 2))) < 1e-3:
+        return "boş/sessiz ya da geçersiz örnek"
+    sure = len(wav) / sr
+    if not TASARIM_SURE[0] <= sure <= TASARIM_SURE[1]:
+        return f"süre {sure:.1f} sn ({TASARIM_SURE[0]:.0f}-{TASARIM_SURE[1]:.0f} dışında)"
+    f0 = _f0_medyan(wav, sr)
+    alt, ust = F0_ARALIK[profil.taban]
+    if not np.isfinite(f0) or not alt <= f0 <= ust:
+        return f"F0 medyanı {f0:.0f} Hz ({profil.taban} aralığı {alt:.0f}-{ust:.0f} Hz dışında)"
+    d = duraksama_olc(wav, sr)
+    if d.get("durak_maks_sn", 0.0) > TASARIM_DURAK_MAKS:
+        return f"en uzun durak {d['durak_maks_sn']:.2f} sn (> {TASARIM_DURAK_MAKS} sn)"
+    return None
+
+
+def _tasarim_uret(model, profil: SesProfili, tohum: int):
     kw = _destekli(model.generate, dict(text=f"({profil.tasarim}){TASARIM_METNI}", cfg_value=2.0,
-                                       inference_timesteps=10, seed=TASARIM_TOHUM, retry_badcase=True))
+                                       inference_timesteps=10, seed=tohum, retry_badcase=True))
     try:
-        wav = model.generate(**kw)
+        return model.generate(**kw)
     except TypeError as e:
         # Pod'daki voxcpm: generate(**kwargs) imzası seed'i kabul ediyor görünüp iç _generate()'e
         # geçirince TypeError veriyor (14 Ara pod A/B'si). Tohumu torch'a verip seed'siz tekrar dene.
         if "seed" not in str(e) or "seed" not in kw:
             raise
         kw.pop("seed")
-        _tohumla(TASARIM_TOHUM)
-        wav = model.generate(**kw)
-    wav = np.asarray(wav, dtype=np.float32)
-    sure = len(wav) / sr
-    if not np.all(np.isfinite(wav)) or sure < 3.0 or float(np.sqrt(np.mean(wav ** 2))) < 1e-3:
-        raise RuntimeError(f"'{profil.ad}' tasarım referansı geçersiz ({sure:.1f} sn); dosya kilitlenmedi")
-    wav = wav * (10 ** (-20 / 20) / (np.sqrt(np.mean(wav ** 2)) + 1e-9))   # tts.referansi_hazirla ile aynı -20 dBFS
-    os.makedirs(os.path.dirname(hedef), exist_ok=True)
-    gecici = hedef + ".tmp.wav"
-    sf.write(gecici, np.clip(wav, -0.98, 0.98), sr)
-    os.replace(gecici, hedef)
-    with open(hedef[:-4] + ".txt", "w", encoding="utf-8") as f:
-        f.write(TASARIM_METNI)
-    print(f"[profil] {profil.ad}: tasarım referansı kilitlendi ({sure:.1f} sn) -> {hedef}")
-    return hedef
+        _tohumla(tohum)
+        return model.generate(**kw)
+
+
+def tasarim_onbellek_gecerli(yol: str, profil: SesProfili) -> bool:
+    """Diskteki kilitli tasarım referansı kapıdan geçiyor mu? Kapı öncesi kilitlenmiş kötü dosyalar
+    (ör. 14 Ara'daki 201 Hz ince erkek) böylece kendiliğinden yenilenir."""
+    if not os.path.isfile(yol):
+        return False
+    try:
+        import soundfile as sf
+        y, sr = sf.read(yol, dtype="float32", always_2d=False)
+    except Exception as e:   # okunamayan dosya da geçersiz: yeniden üretilsin, sessizce kullanılmasın
+        print(f"[profil] {profil.ad}: kilitli tasarım okunamadı ({type(e).__name__}); yenilenecek", file=sys.stderr)
+        return False
+    if y.ndim > 1:
+        y = y.mean(axis=1)
+    sebep = tasarim_denetle(y, sr, profil)
+    if sebep:
+        print(f"[profil] {profil.ad}: kilitli tasarım referansı kapıdan geçmiyor ({sebep}); yenilenecek",
+              file=sys.stderr)
+    return sebep is None
+
+
+def tasarim_referansi_uret(model, profil: SesProfili, ses_klasoru: str, sr: int) -> str:
+    """VoxCPM2 voice design: tariften referans üretir, KALİTE KAPISINDAN geçeni diske kilitler.
+    Tohumlar sırayla denenir (TASARIM_DENEME); hiçbiri geçmezse TasarimReddedildi (çağıran ref'e düşer).
+    Sonraki çağrılar geçerli kilidi yeniden kullanır (profil sesi videodan videoya aynı kalır)."""
+    hedef = tasarim_yolu(profil, ses_klasoru)
+    if tasarim_onbellek_gecerli(hedef, profil):
+        return hedef
+    import soundfile as sf
+    sebepler = []
+    for k in range(TASARIM_DENEME):
+        tohum = TASARIM_TOHUM + k
+        wav = np.asarray(_tasarim_uret(model, profil, tohum), dtype=np.float32)
+        sebep = tasarim_denetle(wav, sr, profil)
+        if sebep:
+            sebepler.append(f"tohum {tohum}: {sebep}")
+            print(f"[profil] {profil.ad}: tasarım reddedildi ({sebepler[-1]})", file=sys.stderr)
+            continue
+        sure = len(wav) / sr
+        wav = wav * (10 ** (-20 / 20) / (np.sqrt(np.mean(wav ** 2)) + 1e-9))   # tts.referansi_hazirla ile aynı -20 dBFS
+        os.makedirs(os.path.dirname(hedef), exist_ok=True)
+        gecici = hedef + ".tmp.wav"
+        sf.write(gecici, np.clip(wav, -0.98, 0.98), sr)
+        os.replace(gecici, hedef)
+        with open(hedef[:-4] + ".txt", "w", encoding="utf-8") as f:
+            f.write(TASARIM_METNI)
+        print(f"[profil] {profil.ad}: tasarım referansı kilitlendi (tohum {tohum}, {sure:.1f} sn) -> {hedef}")
+        return hedef
+    raise TasarimReddedildi(f"'{profil.ad}' tasarımı {TASARIM_DENEME} tohumda da kapıdan geçmedi: "
+                            + "; ".join(sebepler))
 
 
 def tasarim_metni(ref_yolu: str) -> str | None:

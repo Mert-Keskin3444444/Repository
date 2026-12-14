@@ -32,11 +32,16 @@ class SahteSF(types.ModuleType):
         self.depo = {}
 
     def write(self, yol, y, sr):
-        Path(yol).write_bytes(b"RIFF")
-        self.depo[os.path.abspath(yol)] = (np.asarray(y, dtype=np.float32), sr)
+        # Veri dosyanın içine yazılır: os.replace ile taşınan (atomik yazım) dosya da okunabilsin
+        y = np.asarray(y, dtype=np.float32)
+        with open(yol, "wb") as f:
+            np.save(f, np.concatenate([[float(sr)], y]).astype(np.float64))
+        self.depo[os.path.abspath(yol)] = (y, sr)
 
     def read(self, yol, dtype="float32", always_2d=False):
-        return self.depo[os.path.abspath(yol)]
+        with open(yol, "rb") as f:
+            v = np.load(f)
+        return v[1:].astype(np.float32), int(v[0])
 
 
 def _konusma_benzeri(sure=3.0, f0=120.0, sr=SR, tohum=0):
@@ -155,9 +160,9 @@ def test_tasarim_referansi_bir_kez_kilitlenir_seed_desteksizse_atilir(sp, tmp_pa
 
 def test_gecersiz_tasarim_kilitlenmez(sp, tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "soundfile", SahteSF())
-    with pytest.raises(RuntimeError, match="geçersiz"):
-        sp.tasarim_referansi_uret(SahteModel(sure=1.0), sp.PROFILLER["ince_kadin"], str(tmp_path), SR)
-    assert not os.path.exists(sp.tasarim_yolu(sp.PROFILLER["ince_kadin"], str(tmp_path)))
+    with pytest.raises(sp.TasarimReddedildi, match="süre 1.0 sn"):
+        sp.tasarim_referansi_uret(SahteModel(sure=1.0), sp.PROFILLER["ince_erkek"], str(tmp_path), SR)
+    assert not os.path.exists(sp.tasarim_yolu(sp.PROFILLER["ince_erkek"], str(tmp_path)))
 
 
 # --------------------------------------------------------------------------- ölçüm + ASMR
@@ -263,7 +268,7 @@ def test_asmr_profili_son_islemi_uygular_digerleri_uygulamaz(tts, monkeypatch):
     gercek = tts.sp.son_islem
     monkeypatch.setattr(tts.sp, "son_islem", lambda p, w, sr: cagrilan.append(p.ad) or gercek(p, w, sr))
     tts.calistir("--profil", "asmr_kadin")
-    tts.calistir("--profil", "kalin_kadin", "--profil-yontem", "tasarim")
+    tts.calistir("--profil", "akici_erkek", "--profil-yontem", "tasarim")
     tts.calistir("--ses", "kadin")
     assert cagrilan == ["asmr_kadin"]
 
@@ -440,3 +445,73 @@ def test_ornekler_tek_surecte_model_bir_kez_yuklenir_ve_devam_eder(tts, tmp_path
     sp.main(argv + ["--devam"])
     assert tts.model.cagri == []                               # başarılı kollar tekrar koşmadı
     assert "| 18_asmr_kadin |" in (out / "RAPOR.md").read_text(encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- tasarım kalite kapısı
+def test_tasarim_denetle_f0_kacisi_uzun_durak_ve_sure(sp):
+    erkek = sp.PROFILLER["ince_erkek"]
+    assert sp.tasarim_denetle(_konusma_benzeri(6.0, f0=120), SR, erkek) is None
+    assert "F0" in sp.tasarim_denetle(_konusma_benzeri(6.0, f0=201), SR, erkek)   # 14 Ara: ince erkek 201 Hz
+    assert sp.tasarim_denetle(_konusma_benzeri(6.0, f0=201), SR, sp.PROFILLER["ince_kadin"]) is None
+    duraklı = np.concatenate([_konusma_benzeri(3.0), np.zeros(SR, np.float32), _konusma_benzeri(3.0)])
+    assert "durak" in sp.tasarim_denetle(duraklı, SR, erkek)                       # 14 Ara: 0,92 sn duraklar
+    assert "süre" in sp.tasarim_denetle(_konusma_benzeri(20.0), SR, erkek)
+    assert "sessiz" in sp.tasarim_denetle(np.zeros(SR * 6, np.float32), SR, erkek)
+
+
+class TohumluModel:
+    """Tohuma göre farklı ses: ilk tohum(lar) kadın aralığında (kapıdan geçmez)."""
+
+    def __init__(self, kotu_sayisi):
+        self.kotu, self.cagri = kotu_sayisi, []
+
+    def generate(self, text, seed=None, **k):
+        self.cagri.append(seed)
+        f0 = 210.0 if len(self.cagri) <= self.kotu else 120.0
+        return _konusma_benzeri(6.0, f0=f0)
+
+
+def test_tasarim_kotu_tohumu_atlar_iyisini_kilitler(sp, tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "soundfile", SahteSF())
+    m = TohumluModel(kotu_sayisi=1)
+    yol = sp.tasarim_referansi_uret(m, sp.PROFILLER["ince_erkek"], str(tmp_path), SR)
+    assert m.cagri == [sp.TASARIM_TOHUM, sp.TASARIM_TOHUM + 1] and os.path.isfile(yol)
+
+
+def test_tasarim_hic_gecmezse_kilitlemez_reddeder(sp, tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "soundfile", SahteSF())
+    m = TohumluModel(kotu_sayisi=99)
+    with pytest.raises(sp.TasarimReddedildi, match="3 tohumda"):
+        sp.tasarim_referansi_uret(m, sp.PROFILLER["kalin_erkek"], str(tmp_path), SR)
+    assert len(m.cagri) == sp.TASARIM_DENEME
+    assert not os.path.exists(sp.tasarim_yolu(sp.PROFILLER["kalin_erkek"], str(tmp_path)))
+
+
+def test_kapi_oncesi_kilitlenmis_kotu_referans_yenilenir(sp, tmp_path, monkeypatch):
+    sf = SahteSF()
+    monkeypatch.setitem(sys.modules, "soundfile", sf)
+    p = sp.PROFILLER["ince_erkek"]
+    yol = sp.tasarim_yolu(p, str(tmp_path))
+    os.makedirs(os.path.dirname(yol))
+    sf.write(yol, _konusma_benzeri(6.0, f0=201), SR)                    # 14 Ara pod'unda kilitlenen dosya
+    assert not sp.tasarim_onbellek_gecerli(yol, p)
+    m = TohumluModel(kotu_sayisi=0)
+    sp.tasarim_referansi_uret(m, p, str(tmp_path), SR)
+    assert len(m.cagri) == 1 and sp.tasarim_onbellek_gecerli(yol, p)
+
+
+def test_tts_tasarim_reddedilince_ref_yontemine_duser(tts, capsys):
+    gercek = tts.model.generate
+
+    def hep_kadin(text, **k):                                           # tasarım çağrısı kadın aralığında
+        if "reference_wav_path" not in k:
+            tts.model.cagri.append(dict(text=text, ref=None, prompt_text=None, cfg=None, adim=None))
+            return _konusma_benzeri(6.0, f0=220)
+        return gercek(text, **k)
+    tts.model.generate = hep_kadin
+    try:
+        cagri, _ = tts.calistir("--profil", "akici_erkek", "--profil-yontem", "tasarim")
+    finally:
+        tts.model.generate = gercek
+    assert cagri[-1]["ref"] == str(tts.sesler / "erkek.wav") and cagri[-1]["prompt_text"] is None
+    assert "ref' yöntemine düşülüyor" in capsys.readouterr().err
