@@ -36,6 +36,7 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr
 import bosta_bekci
 import config
 import jobs as jobs_module
+import karakter_kutuphanesi
 import model_loader
 import muzik_kutuphanesi
 import state
@@ -1368,6 +1369,18 @@ def _baslik_listesini_klibe_esle(baslik_listesi, sahneler, n_clips, secs_per_cli
     return sonuc
 
 
+def _kimlik_kilidi_uygula(metin_veya_liste, req):
+    """Faz J Madde 2: karakter LoRA seçiliyse tetikleyici kelime + sabit fiziksel kimlik tarifi
+    HER sahnenin İngilizce promptunun EN BAŞINA kilitlenir — aksi halde model her sahnede
+    "benzer ama farklı" bir yüze kayıyor (bkz. karakter_kutuphanesi.kimlik_onek)."""
+    onek = karakter_kutuphanesi.kimlik_onek(getattr(req, "lora_path", None))
+    if not onek:
+        return metin_veya_liste
+    if isinstance(metin_veya_liste, list):
+        return [karakter_kutuphanesi.onek_uygula(m, onek) for m in metin_veya_liste]
+    return karakter_kutuphanesi.onek_uygula(metin_veya_liste, onek)
+
+
 def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     """Sahne akışı varsa klip başına (geliştirilmiş) prompt listesi, yoksa final_prompt.
 
@@ -1375,12 +1388,12 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
     gibi bir akış hiç uygulanmıyordu.
     """
     if not req.scenes:
-        return final_prompt
+        return _kimlik_kilidi_uygula(final_prompt, req)
     req.sfx_events = _sfx_pencerelerini_klibe_esle(req.sfx_events, req.scenes, n_clips, secs_per_clip)
     req.baslik_listesi = _baslik_listesini_klibe_esle(req.baslik_listesi, req.scenes, n_clips, secs_per_clip)
     metinler = _klip_metinleri(req.scenes, (req.shared_visual or "").strip(), n_clips, secs_per_clip)
     if not (req.enhance and _GELISTIR_OK):
-        return metinler
+        return _kimlik_kilidi_uygula(metinler, req)
     sonuc = []
     for i, m in enumerate(metinler):
         try:
@@ -1390,7 +1403,7 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
         except Exception as _ge:
             print(f"[{etiket}] klip {i + 1} prompt gelistirme basarisiz, ham metin: {_ge}")
             sonuc.append(m)
-    return sonuc
+    return _kimlik_kilidi_uygula(sonuc, req)
 
 
 def _dikey_istek(req) -> bool:

@@ -1,0 +1,125 @@
+"""Faz J Madde 2 (Mert, Keko Shorts final izleme): keko_v1 LoRA seçiliyken tetikleyici kelime +
+sabit fiziksel kimlik bloğu sahne promptlarının başına basılmıyordu, model her sahnede farklı bir
+yüze kayıyordu."""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNPOD = ROOT / "video" / "runpod"
+sys.path.insert(0, str(RUNPOD))
+
+import karakter_kutuphanesi as kk  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _onbellek_temiz():
+    kk._onbellegi_temizle()
+    yield
+    kk._onbellegi_temizle()
+
+
+@pytest.fixture
+def katalog_dizini(tmp_path):
+    katalog = {
+        "keko_v1.safetensors": {
+            "tetikleyici": "keko_v1",
+            "kimlik": ("fair Mediterranean skin, straight dark short hair, thin mustache, "
+                       "young Turkish man, exact same face"),
+        }
+    }
+    (tmp_path / "karakterler.json").write_text(json.dumps(katalog), encoding="utf-8")
+    return tmp_path
+
+
+def test_kimlik_onek_kayitli_karakter_icin_tetikleyici_ve_kimlik_doner(katalog_dizini):
+    onek = kk.kimlik_onek(str(katalog_dizini / "keko_v1.safetensors"))
+    assert onek.startswith("keko_v1,")
+    assert "young Turkish man" in onek and "exact same face" in onek
+
+
+def test_kimlik_onek_kayitsiz_karakter_bos_doner(katalog_dizini):
+    assert kk.kimlik_onek(str(katalog_dizini / "baska_karakter.safetensors")) == ""
+
+
+def test_kimlik_onek_lora_yoksa_bos_doner(katalog_dizini):
+    assert kk.kimlik_onek(None) == ""
+    assert kk.kimlik_onek("") == ""
+
+
+def test_kimlik_onek_katalog_dosyasi_olmayan_dizinde_sessizce_bos_doner(tmp_path):
+    assert kk.kimlik_onek(str(tmp_path / "keko_v1.safetensors")) == ""
+
+
+def test_onek_uygula_metnin_basina_ekler():
+    onek = "keko_v1, young Turkish man, exact same face"
+    sonuc = kk.onek_uygula("a man walks down the street", onek)
+    assert sonuc.startswith("keko_v1, young Turkish man, exact same face, a man walks")
+
+
+def test_onek_uygula_tetikleyici_zaten_varsa_cifte_eklemez():
+    onek = "keko_v1, young Turkish man, exact same face"
+    metin = "keko_v1 walks down the street"
+    assert kk.onek_uygula(metin, onek) == metin
+
+
+def test_onek_uygula_onek_bossa_metni_aynen_doner():
+    assert kk.onek_uygula("a man walks", "") == "a man walks"
+
+
+def _yukle(ad, yol):
+    spec = importlib.util.spec_from_file_location(ad, yol)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+@pytest.fixture
+def sm(monkeypatch, tmp_path, katalog_dizini):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("torch")
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    for m in ("server_main", "workers", "model_loader", "state", "jobs", "config", "ui",
+              "karakter_kutuphanesi"):
+        sys.modules.pop(m, None)
+    mod = importlib.import_module("server_main")
+    monkeypatch.setattr(mod.config, "LORA_DIR", str(katalog_dizini))
+    (katalog_dizini / "keko_v1.safetensors").write_bytes(b"\x00")
+    return mod
+
+
+def test_coklu_sahnede_her_klibin_basina_kimlik_kilidi_eklenir(sm):
+    """Çok sahneli (|) videoda HER sahnenin promptunun en başına aynı kimlik kilitlenir
+    (Faz J Madde 2) — tek seferlik değil, sahne sayısı kadar tekrar."""
+    if not sm._PROMPT_PARSER_OK:
+        pytest.skip("mert_engine yok")
+    req = sm.GenerateRequest(
+        prompt="Sahne 1: bir adam parkta yürüyor | Sahne 2: aynı adam bankta oturuyor",
+        duration=10, enhance=False, lora_path="keko_v1.safetensors", lora_scale=0.9,
+    )
+    sm._validate_generate_request(req)
+    spc = sm.config.MAX_FRAMES / sm.config.SRC_FPS
+    n_clips = -(-10 // spc)
+    m = sm._klip_promptlari(req, req.prompt, int(n_clips), spc, False, "test")
+    assert len(m) == 2
+    for klip in m:
+        assert klip.startswith("keko_v1, fair Mediterranean skin")
+    assert req.lora_scale == 0.9
+
+
+def test_lora_secili_degilse_kimlik_kilidi_eklenmez(sm):
+    if not sm._PROMPT_PARSER_OK:
+        pytest.skip("mert_engine yok")
+    req = sm.GenerateRequest(
+        prompt="Sahne 1: bir adam parkta yürüyor | Sahne 2: aynı adam bankta oturuyor",
+        duration=10, enhance=False,
+    )
+    sm._validate_generate_request(req)
+    spc = sm.config.MAX_FRAMES / sm.config.SRC_FPS
+    n_clips = -(-10 // spc)
+    m = sm._klip_promptlari(req, req.prompt, int(n_clips), spc, False, "test")
+    for klip in m:
+        assert "keko_v1" not in klip
