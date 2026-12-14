@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 14 Aralık 2026, 03:31 UTC
+**Son Güncelleme:** 14 Aralık 2026, 03:52 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,8 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #301 | feat(ses): müzik kurulumu (nohup kurulum.sh) + sahne TTS senkronu | 03:52 |
+| #300 | feat(prompt): karakter kimlik kilidi + kıyafet/netlik/mekan gerçekçiliği (Faz J M2/M3/M4/M6) | 03:51 |
 | #303 | feat(ses): Ses Çeşitliliği — ses_profilleri.py + --profil hook (ASMR DSP, LUFS ölçümü) | 03:31 |
 | #299 | fix(kodlama): NVENC son kodlama preset isteği yok sayıyordu (Faz J Madde 4) | 03:17 |
 | #298 | feat(prompt): çoklu zamanlanmış sahne başlığı (baslik_listesi) | 01:24 |
@@ -457,3 +459,5 @@ Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayaca
 **01:24 UTC:** #298 main'e merge edildi (main HEAD 1671a38a) — çoklu zamanlanmış sahne başlığı (baslik_listesi), #297'nin scene_titles alanına savunmacı bağlı. Faz I'in tüm PR'ları (#293-#298) kapandı. Açık PR yok. Pod kapalı ($0). Y2'nin küçük notu: baslik_listesi 0-60sn doğrulaması aslında 0-30sn (video süre tavanı) olmalı — şu an zararsız (duration zaten 30sn'de sınırlı) ama ileride duration tavanı değişirse sessiz 400 kaynağı olabilir.
 
 **03:31 UTC:** Faz J başladı. #299 (NVENC preset bug fix) ve #303 (ses profilleri/çeşitliliği) main'e merge edildi (main HEAD 5d3582da). #300 (kimlik kilidi, KK'nin önek_uygula dedup bulgusu düzeltildi, yeniden review bekliyor), #301 (müzik kurulumu + sahne TTS senkron), #302 (sunucu_baslat.sh glob refactor) sırada — **KRİTİK: #301 önce, #302 sonra merge edilecek, sonrasında sunucu_baslat.sh'de hem glob mekanizması hem nohup kurulum.sh satırının birlikte durduğu elle doğrulanacak** (Y2+KK ortak uyarısı, aksi halde sessiz kayıp riski).
+
+**03:52 UTC:** #300 ve #301 main'e merge edildi (main HEAD dacea00c). #302 (sunucu_baslat.sh glob refactor) sırada — #301'den SONRA merge edilecek, CI tamamlanıyor. Merge sonrası sunucu_baslat.sh'de glob mekanizması + nohup kurulum.sh satırının birlikte durduğu elle doğrulanacak (KK+Y2 ortak uyarısı). #305 (Ses Tınısı UI) kasıtlı olarak kırmızı, merge EDİLMEYECEK — backend ses_profili alanı eklenene kadar.
