@@ -9,6 +9,14 @@ SH = (KOK / "video" / "runpod" / "sunucu_baslat.sh").read_text(encoding="utf-8")
 RUNPOD = KOK / "video" / "runpod"
 
 
+GLOB = 'for SRC in "$LOCAL_REPO"/video/runpod/*.py'     # #302: dinamik glob tüm modülleri kapsar
+
+
+def _kopyalanir(ad):
+    """Modül ya adıyla listede ya da dinamik glob kopyasıyla kapsanıyor (iki mekanizma da geçerli)."""
+    return ad in SH or GLOB in SH
+
+
 def _yerel_importlar(dosya):
     metin = (RUNPOD / dosya).read_text(encoding="utf-8")
     adlar = set(re.findall(r"^\s*(?:import|from)\s+(\w+)", metin, re.M))
@@ -16,13 +24,13 @@ def _yerel_importlar(dosya):
 
 
 def test_sfx_miks_in_yerel_modulleri_pod_a_kopyalanir():
-    eksik = [m for m in _yerel_importlar("sfx_miks.py") if f"{m}.py" not in SH]
+    eksik = [m for m in _yerel_importlar("sfx_miks.py") if not _kopyalanir(f"{m}.py")]
     assert not eksik, f"sunucu_baslat.sh kopyalamıyor: {eksik}"
 
 
 def test_server_main_in_muzik_modulu_kopyalanir():
-    assert "muzik_kutuphanesi.py" in SH
-    assert "adim_senkron.py" in SH and "ses_kutuphanesi.py" in SH
+    assert all(_kopyalanir(a) for a in ("muzik_kutuphanesi.py", "sahne_ses.py", "adim_senkron.py",
+                                         "ses_kutuphanesi.py"))
 
 
 def test_muzik_kurulumu_arka_planda_ve_idempotent():
@@ -42,5 +50,5 @@ def test_onayli_idler_gecerli_ve_tekrarsiz():
 
 def test_server_main_in_yerel_modulleri_pod_a_kopyalanir():
     # (ui, workers... da dâhil): server_main'in import ettiği her yerel modül $DEST'e kopyalanmalı
-    eksik = [m for m in _yerel_importlar("server_main.py") if f"{m}.py" not in SH]
+    eksik = [m for m in _yerel_importlar("server_main.py") if not _kopyalanir(f"{m}.py")]
     assert not eksik, f"sunucu_baslat.sh kopyalamıyor: {eksik}"
