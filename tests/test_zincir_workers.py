@@ -164,8 +164,11 @@ def test_sunucu_baglantisi_ve_dagitim():
     assert "zincir:        Optional[bool] = None" in s
     assert "zincir=_zincir_istek(req)," in s
     assert 'if getattr(req, "zincir", None) and not state.PIPE_IS_I2V:' in s
+    # Dinamik kopya (13 Ara, Mert kuralı): tek tek isim yazılmıyor, video/runpod/*.py glob'u
+    # zincir.py'yi otomatik kapsar — dosyanın o dizinde olduğunu doğrulamak yeterli.
     sh = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
-    assert " zincir.py " in sh.split("for MODULE in", 1)[1].split("; do", 1)[0] + " "
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in sh
+    assert (RUNPOD / "zincir.py").is_file()
 
 
 def test_zincir_sahne_promptu_qc_ye_ulasir(workers, monkeypatch):
