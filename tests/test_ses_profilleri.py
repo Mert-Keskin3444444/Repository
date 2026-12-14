@@ -398,3 +398,45 @@ def test_tasarim_baska_typeerror_yutulmaz(sp, tmp_path, monkeypatch):
 
     with pytest.raises(TypeError, match="başka hata"):
         sp.tasarim_referansi_uret(Bozuk(), sp.PROFILLER["ince_erkek"], str(tmp_path), SR)
+
+
+# --------------------------------------------------------------------------- A/B betiği (pod'da koşan)
+def test_uzun_ab_metni_cok_parcali(sp, monkeypatch):
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    import tts
+    parcalar = tts.parcala(tts.metni_hazirla(sp.UZUN_AB_METNI))
+    assert len(parcalar) >= 3                                  # doğal birleştirme ancak böyle ölçülür
+    assert len(tts.parcala(tts.metni_hazirla(sp.AB_METNI))) == 1
+
+
+def test_ab_kollari_sira_ve_suzgec(sp):
+    adlar = [a for a, _ in sp.ab_kollari()]
+    assert adlar[:4] == ["00_varsayilan_erkek", "00_varsayilan_kadin", "01_varsayilan_erkek_dogal",
+                         "01_varsayilan_kadin_dogal"]
+    assert len(adlar) == 4 + 2 * len(sp.PROFILLER) and adlar == sorted(adlar)
+    assert [a for a, _ in sp.ab_kollari(("ref",), ["asmr"])] == ["18_asmr_kadin", "19_asmr_erkek"]
+
+
+def test_rapor_md_hata_satiri_tek_hucre(sp):
+    md = sp.rapor_md({"a": {"lufs": -18.0}, "b": {"hata": "TypeError('x')"}}, "m")
+    assert "| b | HATA: TypeError('x') |" in md and md.count("TypeError") == 1
+
+
+def test_ornekler_tek_surecte_model_bir_kez_yuklenir_ve_devam_eder(tts, tmp_path, monkeypatch):
+    sp = tts.sp
+    yuklenme = []
+    vox = sys.modules["voxcpm"]
+    vox.VoxCPM = types.SimpleNamespace(from_pretrained=lambda **k: yuklenme.append(k) or tts.model)
+    monkeypatch.setattr(sp, "_mp3", lambda wav: None)
+    out = tmp_path / "ab"
+    argv = ["ornekler", "--out", str(out), "--uzun", "--yontemler", "ref", "--sadece", "varsayilan", "asmr_kadin"]
+    sp.main(argv)
+    rapor = __import__("json").loads((out / "rapor.json").read_text(encoding="utf-8"))
+    assert list(rapor) == ["00_varsayilan_erkek", "00_varsayilan_kadin", "01_varsayilan_erkek_dogal",
+                           "01_varsayilan_kadin_dogal", "18_asmr_kadin"]
+    assert all("hata" not in m and m["parca"] >= 3 for m in rapor.values()), rapor
+    assert len(yuklenme) == 1                                  # 5 kol, tek model yüklemesi
+    tts.model.cagri.clear()
+    sp.main(argv + ["--devam"])
+    assert tts.model.cagri == []                               # başarılı kollar tekrar koşmadı
+    assert "| 18_asmr_kadin |" in (out / "RAPOR.md").read_text(encoding="utf-8")
