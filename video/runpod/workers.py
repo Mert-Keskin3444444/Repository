@@ -485,6 +485,28 @@ def _rife_yedek_isaretle(job, clip_idx, dst_fps) -> None:
     job["warning"] = "; ".join(filter(None, [job.get("warning"), uyari]))
 
 
+def _zincir_ham_sakla() -> bool:
+    return os.environ.get("ZINCIR_HAM_SAKLA", "0").strip().lower() in ("1", "true", "acik", "açık")
+
+
+def _ham_klip_sakla(frames_data, pfx, width, height, clip_idx, job=None) -> None:
+    """ZINCIR_HAM_SAKLA=1: ham 16 fps klibi (in-process RIFE başarılı olsa da) kalıcı çıktı olarak
+    yazar. workers.py B4/H4 bulgusu: _clip_to_60fps başarılı olduğunda path_raw hiç üretilmiyordu,
+    yalnız RIFE düştüğü yedek yolda üretiliyordu — "silme" yetmez, başarı yolunda hiç yazılmıyordu.
+    Varsayılan kapalı: çağrılmazsa davranış/çıktı bit-bit aynı kalır. Yazma hatası işi düşürmez,
+    log + iş uyarısı üretir (sessiz başarısızlık yasağı, KK deseni)."""
+    if not _zincir_ham_sakla():
+        return
+    path_ham = pfx + "_ham16fps.mp4"
+    try:
+        _frames_to_mp4_pipe(frames_data, path_ham, width, height)
+    except Exception as exc:
+        uyari = f"ZINCIR_HAM_SAKLA: klip {clip_idx + 1} ham kare yazılamadı: {exc}"[:300]
+        print(f"[generate] UYARI: {uyari}")
+        if job is not None:
+            job["warning"] = "; ".join(filter(None, [job.get("warning"), uyari]))
+
+
 def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, clip_60_paths, intermediates,
               onceki_kare=None, kuyruk_kes=False, job=None):
     """Tek klibin karelerini 60 fps MP4'e yazar; listeleri yerinde günceller.
@@ -503,6 +525,7 @@ def _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps, c
         frames_data = [onceki_kare, *frames_data]
     kuyruk = _kuyruk_karesi(len(frames_data), dst_fps) if kuyruk_kes else None
 
+    _ham_klip_sakla(frames_data, pfx, width, height, clip_idx, job=job)
     if _clip_to_60fps(frames_data, path_60, width, height, dst_fps=dst_fps, ilk_atla=ilk_atla):
         clip_60_paths.append(path_60)
     else:
