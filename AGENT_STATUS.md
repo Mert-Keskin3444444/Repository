@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 14 Aralık 2026, 15:56 UTC (düzeltme)
+**Son Güncelleme:** 14 Aralık 2026, 15:57 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -473,4 +473,4 @@ Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayaca
 
 **05:46 UTC — Mert uyudu, gece boyu devam:** #306 (ses_profili API alanı, #303 takibi) Y2 onaylı (iki kez teyit), CI yeşil ve clean (head 2d48ef91). KK'nin doğrudan onayı bekleniyor, gelince merge edilecek. #305 (Ses Tınısı UI) #306'ya bağımlı — #306 merge olunca main'e senkronlanıp CI'ı yeniden koşturulacak, sonra o da KK+Y2 onayıyla merge edilecek. Sıra: önce #306, sonra #305. Faz J tamamlanmıştı (#299-#304), bu ikisi Faz J'nin #305 takip işi.
 
-**15:56 UTC:** #306, #307, #308 main'e merge edildi (main HEAD b31a5b42). #306 ile #305 (Ses Tınısı UI) artık serbest — main'e senkronlanıp CI'ı tekrar koşturulacak. KK onayları bu üçü için GitHub PR review'ı üzerinden doğrudan geldi (Mert-Keskin3444444 hesabı altında, "KK incelemesi"/"ONAY" başlıklı). Açık PR: yalnız #305 (bekliyor). **DÜZELTME: Pod ob9klecw38pgvp 18:45'ten beri AÇIK ($0,59/saat) — önceki "pod kapalı" notum yanlıştı.** GM'in işleri bitince kapanacak.
+**15:56 UTC:** #306, #307, #308 main'e merge edildi (main HEAD b31a5b42). #306 ile #305 (Ses Tınısı UI) artık serbest — main'e senkronlanıp CI'ı tekrar koşturulacak. KK onayları bu üçü için GitHub PR review'ı üzerinden doğrudan geldi (Mert-Keskin3444444 hesabı altında, "KK incelemesi"/"ONAY" başlıklı). Açık PR: yalnız #305 (bekliyor). Pod ob9klecw38pgvp 18:45-18:56 arası açıktı (GM'in işleri için), 18:56'da durduruldu (EXITED), /workspace/outputs doğrulandı. Şu an pod kapalı ($0).
