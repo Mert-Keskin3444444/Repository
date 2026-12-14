@@ -1,0 +1,320 @@
+"""Ses profilleri (ince/kalın, akıcı, huzurlu, ASMR): varsayılan VoxCPM2 yolu BİREBİR aynı kalır,
+profil yalnız referans + stil + cfg/adım/ara düğmelerini değiştirir; ASMR son işlemi seviyeyi korur.
+
+GPU/VoxCPM gerekmez: voxcpm ve soundfile sahte modülle değiştirilir (CI'da yalnız numpy var)."""
+import importlib
+import os
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+RUNPOD = Path(__file__).resolve().parents[1] / "video" / "runpod"
+SR = 48000
+
+
+@pytest.fixture
+def sp(monkeypatch):
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    sys.modules.pop("ses_profilleri", None)
+    return importlib.import_module("ses_profilleri")
+
+
+# --------------------------------------------------------------------------- sahte soundfile / voxcpm
+class SahteSF(types.ModuleType):
+    """Dosyaya gerçekten yazar (isfile/mtime çalışsın), diziyi bellekte tutar."""
+
+    def __init__(self):
+        super().__init__("soundfile")
+        self.depo = {}
+
+    def write(self, yol, y, sr):
+        Path(yol).write_bytes(b"RIFF")
+        self.depo[os.path.abspath(yol)] = (np.asarray(y, dtype=np.float32), sr)
+
+    def read(self, yol, dtype="float32", always_2d=False):
+        return self.depo[os.path.abspath(yol)]
+
+
+def _konusma_benzeri(sure=3.0, f0=120.0, sr=SR, tohum=0):
+    """Harmonik + tiz gürültü (sibilan) + hece zarfı: gerçek konuşmaya yakın spektrum."""
+    rng = np.random.default_rng(tohum)
+    t = np.arange(int(sure * sr)) / sr
+    x = sum(np.sin(2 * np.pi * f0 * k * t) / k for k in range(1, 15))
+    sib = rng.standard_normal(len(t))
+    sib = np.convolve(sib, [1, -1], mode="same")       # tize kayık gürültü
+    zarf = 0.5 * (1 + np.sin(2 * np.pi * 4 * t))       # 4 Hz hece ritmi
+    y = 0.25 * x * zarf + 0.05 * sib * (zarf > 1.2) + 0.05 * sib * (np.sin(2 * np.pi * 1.3 * t) > 0.8)
+    return (y / np.max(np.abs(y)) * 0.8).astype(np.float32)
+
+
+# --------------------------------------------------------------------------- profil tanımları
+def test_istenen_tum_ses_turleri_tanimli(sp):
+    ad = set(sp.PROFILLER)
+    # Mert: ince ses, kalın ses, akıcı kadın, ince erkek, sakin/huzurlu ASMR
+    assert {"ince_erkek", "kalin_erkek", "ince_kadin", "kalin_kadin", "akici_kadin",
+            "asmr_kadin", "asmr_erkek", "huzurlu_kadin", "huzurlu_erkek"} <= ad
+    for p in sp.PROFILLER.values():
+        assert p.taban in ("erkek", "kadin") and p.yontem in sp.YONTEMLER
+        assert abs(p.perde) <= sp.PERDE_SINIR, "faz-vokoder izi klona taşınmasın"
+        assert p.cfg is None or 1.5 <= p.cfg <= 2.5, "tts.py yardımı: 2.5+ önerilmez"
+        assert p.stil and p.tasarim
+    assert sp.PROFILLER["ince_erkek"].perde > 0 > sp.PROFILLER["kalin_erkek"].perde
+    assert sp.PROFILLER["ince_kadin"].perde > 0 > sp.PROFILLER["kalin_kadin"].perde
+    assert sp.PROFILLER["asmr_kadin"].dsp == "asmr" and sp.PROFILLER["asmr_kadin"].stil_kilit
+
+
+def test_profil_adi_normallesir_ve_bilinmeyen_sessiz_dusmez(sp):
+    assert sp.profil_al(None) is None and sp.profil_al("") is None and sp.profil_al("yok") is None
+    assert sp.profil_al("Akıcı Kadın").ad == "akici_kadin"
+    assert sp.profil_al("ince-erkek").ad == "ince_erkek"
+    with pytest.raises(ValueError, match="bilinmeyen ses profili"):
+        sp.profil_al("robot")
+
+
+def test_stil_birlestirme(sp):
+    akici = sp.PROFILLER["akici_kadin"]
+    assert sp.stil_birlestir(akici, None) == akici.stil
+    assert sp.stil_birlestir(akici, "warm voice") == akici.stil + ", warm voice"
+    asmr = sp.PROFILLER["asmr_kadin"]
+    assert sp.stil_birlestir(asmr, "tense, angry and forceful voice") == asmr.stil   # kilitli
+
+
+# --------------------------------------------------------------------------- referans
+def test_perde_sifirsa_taban_dosya_aynen(sp, tmp_path):
+    (tmp_path / "kadin.wav").write_bytes(b"x")
+    assert sp.ref_referansi(sp.PROFILLER["akici_kadin"], str(tmp_path)) == str(tmp_path / "kadin.wav")
+
+
+def test_perde_kaydirma_onbellekli_ve_atomik(sp, tmp_path, monkeypatch):
+    sf = SahteSF()
+    monkeypatch.setitem(sys.modules, "soundfile", sf)
+    taban = tmp_path / "erkek.wav"
+    sf.write(str(taban), _konusma_benzeri(sr=16000), 16000)
+    cagri = []
+
+    def kaydir(y, sr, n):
+        cagri.append(n)
+        return y * 0.5
+
+    p = sp.PROFILLER["kalin_erkek"]
+    yol = sp.ref_referansi(p, str(tmp_path), kaydirici=kaydir)
+    assert yol == str(tmp_path / "profiller" / "kalin_erkek.wav") and cagri == [p.perde]
+    assert not list((tmp_path / "profiller").glob("*.tmp*"))
+    assert sp.ref_referansi(p, str(tmp_path), kaydirici=kaydir) == yol and len(cagri) == 1   # önbellek
+    os.utime(taban, (os.path.getmtime(yol) + 10,) * 2)                                     # taban yenilendi
+    sp.ref_referansi(p, str(tmp_path), kaydirici=kaydir)
+    assert len(cagri) == 2
+
+
+def test_taban_yoksa_acik_hata(sp, tmp_path):
+    with pytest.raises(FileNotFoundError, match="taban referansı yok"):
+        sp.ref_referansi(sp.PROFILLER["ince_erkek"], str(tmp_path))
+
+
+def test_gercek_perde_kaydirma_f0_yonu(sp):
+    pytest.importorskip("librosa")
+    y = _konusma_benzeri(sure=2.0, f0=120.0, sr=16000)
+    ince = sp.perde_kaydir(y, 16000, 2.5)
+    kalin = sp.perde_kaydir(y, 16000, -2.5)
+    f_ince, f0, f_kalin = (sp._f0_medyan(v.astype(np.float64), 16000) for v in (ince, y, kalin))
+    assert f_kalin < f0 < f_ince
+    assert abs(f_ince / f0 - 2 ** (2.5 / 12)) < 0.05
+    rms = lambda v: np.sqrt(np.mean(v.astype(np.float64) ** 2))  # noqa: E731
+    assert abs(20 * np.log10(rms(ince) / rms(y))) < 0.5          # seviye korunur
+    with pytest.raises(ValueError):
+        sp.perde_kaydir(y, 16000, 6)
+
+
+class SahteModel:
+    def __init__(self, sure=6.0):
+        self.cagri = []
+        self.sure = sure
+
+    def generate(self, text, cfg_value=2.0, inference_timesteps=10, retry_badcase=True,
+                 reference_wav_path=None, prompt_wav_path=None, prompt_text=None, denoise=False):
+        self.cagri.append(dict(text=text, ref=reference_wav_path, prompt_text=prompt_text,
+                               cfg=cfg_value, adim=inference_timesteps))
+        return _konusma_benzeri(sure=self.sure)
+
+
+def test_tasarim_referansi_bir_kez_kilitlenir_seed_desteksizse_atilir(sp, tmp_path, monkeypatch):
+    sf = SahteSF()
+    monkeypatch.setitem(sys.modules, "soundfile", sf)
+    m = SahteModel()
+    p = sp.PROFILLER["ince_erkek"]
+    yol = sp.tasarim_referansi_uret(m, p, str(tmp_path), SR)
+    assert m.cagri[0]["text"].startswith(f"({p.tasarim})") and m.cagri[0]["ref"] is None
+    assert sp.tasarim_metni(yol) == sp.TASARIM_METNI
+    sp.tasarim_referansi_uret(m, p, str(tmp_path), SR)
+    assert len(m.cagri) == 1                                    # ikinci çağrı diskteki kilidi kullanır
+
+
+def test_gecersiz_tasarim_kilitlenmez(sp, tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "soundfile", SahteSF())
+    with pytest.raises(RuntimeError, match="geçersiz"):
+        sp.tasarim_referansi_uret(SahteModel(sure=1.0), sp.PROFILLER["ince_kadin"], str(tmp_path), SR)
+    assert not os.path.exists(sp.tasarim_yolu(sp.PROFILLER["ince_kadin"], str(tmp_path)))
+
+
+# --------------------------------------------------------------------------- ölçüm + ASMR
+def test_lufs_bs1770_referans_degeri(sp):
+    t = np.arange(SR * 3) / SR
+    sinus = np.sin(2 * np.pi * 997 * t)                         # BS.1770: 0 dBFS 997 Hz sinüs = -3.01 LUFS
+    assert abs(sp.yukseklik_lufs(sinus, SR) + 3.01) < 0.1
+    assert abs(sp.yukseklik_lufs(0.1 * sinus, SR) + 23.01) < 0.1
+
+
+def test_asmr_seviye_korur_sibilani_yumusatir_kirpmaz(sp):
+    x = _konusma_benzeri(sure=4.0)
+    y = sp.asmr_isle(x, SR)
+    o, s = sp.olc(x, SR), sp.olc(y, SR)
+    assert y.dtype == np.float32 and len(y) == len(x) and np.all(np.isfinite(y))
+    assert abs(s["lufs"] - o["lufs"]) < 0.5                     # aşağı akış miksi aynı seviyeyi görür
+    assert s["tepe_dbfs"] <= -0.4 and s["kirpilma_orani"] == 0
+    assert s["tiz_orani_5k"] < o["tiz_orani_5k"]                # sert 'sss' yumuşadı
+    assert abs(s["f0_medyan_hz"] - o["f0_medyan_hz"]) < 3       # perde/tını değişmedi
+
+
+def test_asmr_sessiz_ve_kisa_girdide_patlamaz(sp):
+    assert not np.any(sp.asmr_isle(np.zeros(SR, dtype=np.float32), SR))
+    assert len(sp.asmr_isle(np.ones(100, dtype=np.float32) * 0.1, SR)) == 100
+
+
+def test_son_islem_profilsiz_ve_dspsiz_dokunmaz(sp):
+    x = _konusma_benzeri(sure=1.0)
+    assert sp.son_islem(None, x, SR) is x
+    assert sp.son_islem(sp.PROFILLER["kalin_erkek"], x, SR) is x
+
+
+# --------------------------------------------------------------------------- tts.py entegrasyonu
+@pytest.fixture
+def tts(monkeypatch, tmp_path):
+    """tts.py'yi sahte voxcpm + soundfile ile yükler; generate çağrılarını kaydeder."""
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    sesler = tmp_path / "sesler"
+    sesler.mkdir()
+    monkeypatch.setenv("SES_KLASORU", str(sesler))
+    sf = SahteSF()
+    monkeypatch.setitem(sys.modules, "soundfile", sf)
+    model = SahteModel(sure=4.0)
+    model.tts_model = types.SimpleNamespace(sample_rate=SR)
+    vox = types.ModuleType("voxcpm")
+    vox.VoxCPM = types.SimpleNamespace(from_pretrained=lambda **k: model)
+    monkeypatch.setitem(sys.modules, "voxcpm", vox)
+    for m in ("tts", "ses_profilleri"):
+        sys.modules.pop(m, None)
+    t = importlib.import_module("tts")
+    for ad in ("erkek", "kadin"):
+        sf.write(str(sesler / f"{ad}.wav"), _konusma_benzeri(sr=16000), 16000)
+    t.sesler, t.model, t.sf = sesler, model, sf
+
+    def calistir(*arg):
+        monkeypatch.setattr(sys, "argv", ["tts.py", "--motor", "voxcpm2", "--text", "Merhaba dünya.",
+                                          "--out", str(tmp_path / "o.wav"), *arg])
+        model.cagri.clear()
+        t.main()
+        return model.cagri, sf.depo[os.path.abspath(tmp_path / "o.wav")]
+    t.calistir = calistir
+    return t
+
+
+def test_profilsiz_yol_birebir_ayni(tts):
+    """REGRESYON KİLİDİ: profil verilmeyince generate argümanları bugünküyle aynı (ref, cfg 2.0, adım 10)."""
+    cagri, (wav, sr) = tts.calistir("--ses", "erkek", "--stil", "calm voice")
+    assert cagri == [dict(text="(calm voice)Merhaba dünya.", ref=str(tts.sesler / "erkek.wav"),
+                          prompt_text=None, cfg=2.0, adim=10)]
+    assert sr == SR and np.max(np.abs(wav)) <= 0.95 + 1e-6
+
+
+def test_profil_referans_stil_ve_ayarlari_uygular(tts):
+    cagri, _ = tts.calistir("--profil", "akici_kadin", "--stil", "warm voice")
+    p = tts.sp.PROFILLER["akici_kadin"]
+    assert cagri[0]["ref"] == str(tts.sesler / "kadin.wav")
+    assert cagri[0]["text"] == f"({p.stil}, warm voice)Merhaba dünya." and cagri[0]["cfg"] == 1.8
+
+
+def test_kullanici_cfg_profil_cfgsini_ezer(tts):
+    cagri, _ = tts.calistir("--profil", "asmr_erkek", "--cfg", "2.2", "--adim", "14")
+    assert cagri[0]["cfg"] == 2.2 and cagri[0]["adim"] == 14
+
+
+def test_profil_voice_referansinin_yerine_gecer(tts, capsys):
+    cagri, _ = tts.calistir("--profil", "akici_erkek", "--ses", "kadin")
+    assert cagri[0]["ref"] == str(tts.sesler / "erkek.wav")
+    assert "yok sayılıyor" in capsys.readouterr().err
+
+
+def test_tasarim_yontemi_ilk_calismada_kilitler_sonra_tam_klon(tts):
+    cagri, _ = tts.calistir("--profil", "ince_erkek", "--profil-yontem", "tasarim")
+    p = tts.sp.PROFILLER["ince_erkek"]
+    kilit = str(tts.sesler / "profiller" / "ince_erkek_tasarim.wav")
+    assert cagri[0]["text"].startswith(f"({p.tasarim})") and cagri[0]["ref"] is None   # tasarım üretimi
+    assert cagri[1]["ref"] == kilit and cagri[1]["prompt_text"] == tts.sp.TASARIM_METNI
+    cagri, _ = tts.calistir("--profil", "ince_erkek", "--profil-yontem", "tasarim")
+    assert len(cagri) == 1 and cagri[0]["ref"] == kilit                                 # ikinci kez üretmez
+
+
+def test_asmr_profili_son_islemi_uygular_digerleri_uygulamaz(tts, monkeypatch):
+    cagrilan = []
+    gercek = tts.sp.son_islem
+    monkeypatch.setattr(tts.sp, "son_islem", lambda p, w, sr: cagrilan.append(p.ad) or gercek(p, w, sr))
+    tts.calistir("--profil", "asmr_kadin")
+    tts.calistir("--profil", "kalin_kadin", "--profil-yontem", "tasarim")
+    tts.calistir("--ses", "kadin")
+    assert cagrilan == ["asmr_kadin"]
+
+
+def test_bilinmeyen_profil_ve_ref_cakismasi_argparse_hatasi(tts):
+    with pytest.raises(SystemExit):
+        tts.calistir("--profil", "robot")
+    with pytest.raises(SystemExit):
+        tts.calistir("--profil", "asmr_kadin", "--ref", "kayit.m4a")
+
+
+def test_ses_profilleri_yoksa_varsayilan_tts_calisir(monkeypatch, tmp_path):
+    """Eski kopya düzeni (kardeş modül kopyalanmamış): tts.py import'ta çökmemeli."""
+    kopya = tmp_path / "kopya"
+    kopya.mkdir()
+    (kopya / "tts.py").write_text((RUNPOD / "tts.py").read_text(encoding="utf-8"), encoding="utf-8")
+    r = subprocess.run([sys.executable, "-I", str(kopya / "tts.py"), "--help"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert "ses_profilleri.py yok" in r.stdout
+
+
+# --------------------------------------------------------------------------- workers._tts_worker
+@pytest.fixture
+def w(monkeypatch, tmp_path):
+    pytest.importorskip("torch")
+    monkeypatch.syspath_prepend(str(RUNPOD))
+    for m in ("workers", "config", "state", "model_loader"):
+        sys.modules.pop(m, None)
+    workers = importlib.import_module("workers")
+    vox = tmp_path / "voxpy"
+    vox.write_text("")
+    monkeypatch.setattr(workers.config, "VOXCPM_PYTHON", str(vox))
+    return workers
+
+
+def test_worker_profilsiz_komut_degismedi_profilde_ses_yerine_profil(w, monkeypatch, tmp_path):
+    cagrilar = []
+    out = tmp_path / "o.wav"
+    ref = tmp_path / "erkek.wav"
+    ref.write_bytes(b"x")
+
+    def run(cmd, **k):
+        cagrilar.append(cmd)
+        out.write_bytes(b"RIFF")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(w.subprocess, "run", run)
+    w._tts_worker("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice")
+    assert cagrilar[0][3:] == ["merhaba", "--out", str(out), "--lang", "tr", "--motor", "voxcpm2",
+                               "--ses", str(ref), "--stil", "calm voice"]
+    w._tts_worker("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice",
+                  profil="asmr_kadin")
+    c = cagrilar[1]
+    assert c[c.index("--profil") + 1] == "asmr_kadin" and "--ses" not in c

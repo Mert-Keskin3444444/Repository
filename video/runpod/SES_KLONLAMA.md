@@ -54,6 +54,21 @@ Web arayüzünde (`arayuz`) de "Ses" listesinden kayıtlı sesinizi seçebilirsi
 "iki bin yirmi altıda üç video, yüzde yirmi indirim, üç virgül beş kat, on dört otuz" diye okunur.
 Kısaltmaları (TL, AB, vb.) okunduğu gibi yazmak en garantisidir: "TL" yerine "lira".
 
+## 2b) Ses profilleri: ince/kalın, akıcı, huzurlu, ASMR
+
+Mevcut erkek/kadın referansını bozmadan farklı sesler (`ses_profilleri.py`). Profil verilmezse ses birebir eskisi gibidir.
+
+```bash
+python ses_profilleri.py liste                                   # profiller
+seslendir --profil ince_erkek  --text "Merhaba."                 # referans +2.5 yarım ton (önbellekli)
+seslendir --profil asmr_kadin  --text "Derin bir nefes alın."    # sakin stil + yumuşak son işlem
+seslendir --profil kalin_erkek --profil-yontem tasarim --text "…" # VoxCPM2 tarifinden kilitli referans
+python ses_profilleri.py ornekler --python /workspace/envs/voxcpm/bin/python \
+    --out /workspace/outputs/ses_profilleri_ab/                   # varsayılan + tüm profiller, RAPOR.md
+```
+
+Profiller: `kalin_erkek, ince_erkek, kalin_kadin, ince_kadin, akici_kadin, akici_erkek, huzurlu_kadin, huzurlu_erkek, asmr_kadin, asmr_erkek`.
+
 ## 3) API üzerinden ses klonlama
 
 Sunucu çalışırken (port 7860) HTTP ile de kullanabilirsiniz:

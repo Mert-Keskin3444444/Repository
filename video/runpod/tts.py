@@ -24,6 +24,11 @@ import time
 
 import numpy as np
 
+try:   # kardeş modül; eski kopya düzenlerinde yoksa varsayılan TTS yolu yine çalışır (yalnız --profil kapanır)
+    import ses_profilleri as sp
+except ImportError:
+    sp = None
+
 W = os.environ.get("VIDEO_KOK", "/workspace")   # testler için değiştirilebilir
 SES_KLASORU = os.environ.get("SES_KLASORU", f"{W}/video/sesler")
 VOXCPM_PY = f"{W}/envs/voxcpm/bin/python"
@@ -276,6 +281,11 @@ def voxcpm_uret(motor, parcalar, ref, a):
     adim = a.adim or (16 if motor == "trendyol" else 10)
     cfg = a.cfg if a.cfg is not None else 2.0
     sesler, ara = [], np.zeros(int(sr * a.ara), dtype=np.float32)
+    ref_metin = a.ref_metin
+    tasarim = getattr(a, "_tasarim_profili", None)
+    if tasarim is not None:     # profil tasarım referansı: bir kez üret, diske kilitle, sonra klonla
+        ref = sp.tasarim_referansi_uret(model, tasarim, SES_KLASORU, sr)
+        ref_metin = ref_metin or sp.tasarim_metni(ref)
     for i, p in enumerate(parcalar, 1):
         print(f"[{motor}] {i}/{len(parcalar)}: {p[:70]}{'…' if len(p) > 70 else ''}")
         kw = dict(text=f"({a.stil}){p}" if a.stil else p, cfg_value=cfg, inference_timesteps=adim,
@@ -283,8 +293,8 @@ def voxcpm_uret(motor, parcalar, ref, a):
         if ref:
             # Her parça orijinal referansa bağlanır (zincirleme yapılmaz: ses kaymasın)
             kw["reference_wav_path"] = ref
-            if a.ref_metin:   # "tam klon": kısa (5-12 sn) referansta en yüksek benzerlik
-                kw.update(prompt_wav_path=ref, prompt_text=a.ref_metin)
+            if ref_metin:   # "tam klon": kısa (5-12 sn) referansta en yüksek benzerlik
+                kw.update(prompt_wav_path=ref, prompt_text=ref_metin)
         sesler += [model.generate(**kw).astype(np.float32), ara]
     return np.concatenate(sesler[:-1]), sr
 
@@ -309,6 +319,9 @@ def uret(motor, parcalar, ref, cikti, a):
         wav, sr = chatterbox_uret(parcalar, ref, a)
     else:
         wav, sr = voxcpm_uret(motor, parcalar, ref, a)
+    profil = getattr(a, "_profil", None)
+    if profil is not None and profil.dsp:
+        wav = sp.son_islem(profil, wav, sr)
     tepe = float(np.max(np.abs(wav))) or 1.0
     if tepe > 0.95:
         wav = wav * (0.95 / tepe)
@@ -346,7 +359,12 @@ def main():
     p.add_argument("--exaggeration", type=float, default=0.5, help="Chatterbox duygu yoğunluğu")
     p.add_argument("--cfg", type=float, default=None, help="Varsayılan: chatterbox 0.5, voxcpm 2.0 (1.5 daha doğal; 2.5+ önerilmez)")
     p.add_argument("--adim", type=int, default=0, help="VoxCPM difüzyon adımı (varsayılan voxcpm2=10, trendyol=16)")
-    p.add_argument("--ara", type=float, default=0.25, help="Parçalar arası sessizlik (sn)")
+    p.add_argument("--ara", type=float, default=None, help="Parçalar arası sessizlik (sn, varsayılan 0.25)")
+    p.add_argument("--profil", help="Ses profili (ince/kalın, akıcı, huzurlu, ASMR): "
+                   + (", ".join(sp.PROFILLER) if sp else "(ses_profilleri.py yok)")
+                   + ". Verilmezse bugünkü ses birebir aynı kalır")
+    p.add_argument("--profil-yontem", choices=("ref", "tasarim"), default=None,
+                   help="ref: mevcut erkek/kadin referansı (+perde); tasarim: VoxCPM2 tarifinden kilitli referans")
     p.add_argument("--temizle", action="store_true", help="VoxCPM: referanstaki gürültüyü yapay zekayla temizler")
     p.add_argument("--derle", action="store_true", help="VoxCPM torch.compile: ilk açılış yavaş, uzun işlerde hızlı")
     p.add_argument("--ham-metin", action="store_true", help="Rakamları yazıya çevirmeyi kapatır")
@@ -356,8 +374,17 @@ def main():
         p.error("--kaydet için --ref ile bir kayıt verin")
     if not (a.text or a.metin_dosyasi or a.kaydet):
         p.error("--text veya --metin-dosyasi verin")
+    if a.profil and sp is None:
+        p.error("--profil için ses_profilleri.py tts.py ile aynı klasörde olmalı")
+    try:
+        profil = sp.profil_al(a.profil) if sp else None
+    except ValueError as e:
+        p.error(str(e))
+    if profil is not None and (a.ref or a.kaydet):
+        p.error("--profil kendi referansını seçer; --ref/--kaydet ile birlikte verilmez")
+    a._profil, a._tasarim_profili = profil, None
 
-    klon = bool(a.ref or a.ses)
+    klon = bool(a.ref or a.ses or profil)
     if a.karsilastir:
         motorlar = ["voxcpm2", "trendyol", "chatterbox"]
     elif a.motor == "oto":
@@ -374,7 +401,7 @@ def main():
             _diger_ortamda_calistir(tek)
 
     ref = None
-    if a.ses:
+    if a.ses and profil is None:
         ref = a.ses if a.ses.endswith(".wav") and os.path.exists(a.ses) else os.path.join(SES_KLASORU, a.ses + ".wav")
         if not os.path.exists(ref):
             mevcut = sorted(f[:-4] for f in os.listdir(SES_KLASORU) if f.endswith(".wav")) if os.path.isdir(SES_KLASORU) else []
@@ -384,6 +411,10 @@ def main():
         ref = referansi_hazirla(a.ref, hedef)
         if a.kaydet:
             print(f"[✓] Sesiniz '{a.kaydet}' adıyla kaydedildi. Kullanım: seslendir --ses {a.kaydet} --text \"...\"")
+    if profil is not None:
+        ref, a.stil = profil_uygula(profil, a)
+    if a.ara is None:
+        a.ara = 0.25
     if not (a.text or a.metin_dosyasi):
         return
 
@@ -410,6 +441,34 @@ def main():
         r = subprocess.run([py, os.path.abspath(__file__)] + arg)
         if r.returncode:
             uyar(f"{motor} başarısız oldu (çıkış kodu {r.returncode})")
+
+
+def profil_uygula(profil, a):
+    """Profili argümanlara işler: referans yolu + stil; cfg/adım/ara yalnız kullanıcı vermediyse.
+    --ses verilmişse (sunucu 'voice' referansı) profil tabanı yerine geçmez: profil sesi tanımlar."""
+    if a.ses:
+        uyar(f"--profil {profil.ad} verildi; --ses {a.ses} yok sayılıyor (profil kendi referansını kullanır)")
+    if a.cfg is None and profil.cfg is not None:
+        a.cfg = profil.cfg
+    if not a.adim and profil.adim:
+        a.adim = profil.adim
+    if a.ara is None and profil.ara is not None:
+        a.ara = profil.ara
+    yontem = a.profil_yontem or profil.yontem
+    stil = sp.stil_birlestir(profil, a.stil)
+    if yontem == "tasarim":
+        yol = sp.tasarim_yolu(profil, SES_KLASORU)
+        if os.path.isfile(yol):
+            if not a.ref_metin:
+                a.ref_metin = sp.tasarim_metni(yol)
+            return yol, stil
+        a._tasarim_profili = profil       # model yüklenince voxcpm_uret üretip kilitler
+        return None, stil
+    try:
+        return sp.ref_referansi(profil, SES_KLASORU), stil
+    except FileNotFoundError as e:
+        raise SystemExit(f"[x] {e}. Mevcut erkek/kadin referansını {SES_KLASORU} altına koyun "
+                         f"ya da --profil-yontem tasarim kullanın.")
 
 
 def _chatterbox_var():
