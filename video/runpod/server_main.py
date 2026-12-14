@@ -183,13 +183,60 @@ async def _dogrulama_hatasi(request, exc: RequestValidationError):
 # Ortak TTS + Lipsync pipeline yardimcisi
 # ---------------------------------------------------------------------------
 
+_CUMLE_BOL = re.compile(r"(?<=[.!?…])\s+")
+_TIRNAK_ICI = re.compile(r'["“„«]([^"”“»]{2,})["”“»]')
+
+
+def _sahne_konusmasini_otomatik_bol(req):
+    """scene_speech VERİLMEDİYSE speech'i sahnelere atar: [(sahne_indeksi, metin), ...] ya da None.
+    1) Sahne metinleri kendi tırnaklı repliklerini taşıyorsa ve birleşimleri speech'e eşitse onlar.
+    2) Aksi halde speech cümlelere bölünür; her cümle, orta noktasının speech içindeki oransal konumuna
+    denk gelen SÜRELİ sahneye (başlangıç-bitiş oranı) atanır. Böylece caller doğru alanı vermese de her
+    sahnenin konuşması kendi penceresine sığdırılır (taşma: Keko v2, sahne 1 sesi sahne 2'ye biniyordu)."""
+    sahneler = req.scenes
+    norm = " ".join((req.speech or "").split())
+    if not norm or not sahneler or len(sahneler) < 2:
+        return None
+    tirnakli = [(j, " ".join(m.group(1).split())) for j, sc in enumerate(sahneler) for m in _TIRNAK_ICI.finditer(str(sc[2]))]
+    if len({j for j, _ in tirnakli}) >= 2 and " ".join(m for _, m in tirnakli) == norm:
+        return tirnakli
+    cumleler = [c for c in _CUMLE_BOL.split(norm) if c.strip()]
+    if len(cumleler) < 2:
+        return None
+    sureler = [max(float(sc[1]) - float(sc[0]), 1e-6) for sc in sahneler]
+    toplam_sure = sum(sureler)
+    sinirlar, kumul = [], 0.0
+    for d in sureler:
+        kumul += d
+        sinirlar.append(kumul / toplam_sure)
+    toplam_kar = sum(len(c) for c in cumleler)
+    atama, onceki = [], 0
+    for c in cumleler:
+        orta = (onceki + len(c) / 2) / toplam_kar
+        onceki += len(c)
+        j = next((k for k, b in enumerate(sinirlar) if orta <= b + 1e-9), len(sahneler) - 1)
+        if atama and atama[-1][0] == j:
+            atama[-1] = (j, atama[-1][1] + " " + c)
+        else:
+            atama.append((j, c))
+    if len({j for j, _ in atama}) < 2:
+        return None
+    return atama
+
+
 def _sahneli_konusma(req):
     """Sahne başına konuşma planı [(sahne_indeksi, metin), ...] ya da None (tek parça TTS).
-    Yalnız scene_speech scenes ile TAM eşleşiyor ve birleşimi req.speech'e eşitse kullanılır: istemci
-    speech'i sonradan değiştirdiyse sahne metinleri eskimiştir, eski tek parça davranışına dönülür."""
+    scene_speech verilmişse (prompt ayrıştırma ya da istemci) scenes ile TAM eşleşmeli ve birleşimi req.speech'e
+    eşit olmalı: istemci speech'i sonradan değiştirdiyse sahne metinleri eskimiştir. scene_speech yoksa
+    speech otomatik bölünür (_sahne_konusmasini_otomatik_bol); plan sonuçta req._sahne_konusma_otomatik'e yazılır."""
+    req._sahne_konusma_otomatik = False
     ss, sahneler = req.scene_speech, req.scenes
-    if not ss or len(ss) < 2 or not sahneler or len(sahneler) < 2 or not (req.speech or "").strip():
+    if not (req.speech or "").strip() or not sahneler or len(sahneler) < 2:
         return None
+    if not ss or len(ss) < 2:
+        plan = _sahne_konusmasini_otomatik_bol(req)
+        req._sahne_konusma_otomatik = plan is not None
+        return plan
     plan = []
     for bas, metin in ss:
         j = next((k for k, sc in enumerate(sahneler) if abs(sc[0] - float(bas)) < 1e-6), None)
@@ -262,7 +309,10 @@ async def _tts_pre_uret(req, audio_path, emo, emo_key, tts_script, tts_py, ref_p
             break
         n = n2
     await workers._in_thread(sahne_ses.yaz, y, audio_path)
-    req._tts_uyarisi = sahne_ses.uyari_metni(bilgiler)
+    req._tts_uyarisi = "; ".join(filter(None, [
+        "TTS sahne senkronu: scene_speech verilmediği için konuşma sahne sürelerine göre otomatik bölündü"
+        if req._sahne_konusma_otomatik else None,
+        sahne_ses.uyari_metni(bilgiler)])) or None
     print(f"[pipeline] TTS sahne senkronu: {len(sirali)} replik, sahne başları "
           f"{[round(b, 2) for b, _ in sirali]}, toplam {len(y) / sahne_ses.SR:.2f} sn"
           + (f" | {req._tts_uyarisi}" if req._tts_uyarisi else ""))
@@ -1024,7 +1074,8 @@ class GenerateRequest(BaseModel):
     # aynı event loop'ta çalışır; global olsaydı A kuyrukta kilit beklerken B'nin validate() çağrısı A'nın
     # henüz okunmamış uyarısını ezebilirdi (H4, #278 ikinci incelemesi — doğrulandı, kanıtlı).
     _etiket_uyarisi: Optional[str] = PrivateAttr(default=None)
-    _tts_uyarisi: Optional[str] = PrivateAttr(default=None)   # sahne senkronu: hızlandırma/kesme bildirimi
+    _tts_uyarisi: Optional[str] = PrivateAttr(default=None)
+    _sahne_konusma_otomatik: bool = PrivateAttr(default=False)   # speech sahnelere otomatik bölündü   # sahne senkronu: hızlandırma/kesme bildirimi
 
 
 def _validate_generate_request(req: GenerateRequest):
@@ -1591,6 +1642,19 @@ def _sfx_kaynagini_birak(kaynak):
         pass
 
 
+def muzik_zorunlu() -> bool:
+    """İstenen fon müziği teslimde ölçülemezse iş reddedilir (varsayılan). MERT_MUZIK_ZORUNLU=0: yalnız uyarı."""
+    return os.environ.get("MERT_MUZIK_ZORUNLU", "1") != "0"
+
+
+def muzik_yok_mesaji(muzik_turu, sonuc, stdout, hata=None):
+    nedenler = [s[len("SFX_UYARI="):] for s in (stdout or "").splitlines() if s.startswith("SFX_UYARI=")]
+    ayrinti = sonuc or hata or "doğrulama satırı yok (sfx_miks eski sürüm olabilir)"
+    return (f"MUZIK_YOK: fon müziği istendi ({muzik_turu}) ama teslim edilen videoda ölçülemedi: {ayrinti}"
+            + (f" | {'; '.join(nedenler)}" if nedenler else "")
+            + ". Video teslim edilmedi (MERT_MUZIK_ZORUNLU=0 ile yalnız uyarı olur).")
+
+
 async def _sfx_uygula(path, olaylar, kaynak=None, muzik_turu=None):
     """Prompttaki SES tarifine göre efektleri (ve istenmişse fon müziğini) üretip videoya karıştırır.
     (yeni yol, uyarı) döner."""
@@ -1608,6 +1672,14 @@ async def _sfx_uygula(path, olaylar, kaynak=None, muzik_turu=None):
             if pipe_yukluydu:
                 await workers._in_thread(workers._wan_is_sonu_worker)
     if r is not None and r.returncode == 0 and os.path.isfile(out) and os.path.getsize(out) > 0:
+        # Fon müziği istendiyse TESLİM EDİLEN dosyada ölçülmüş olmalı (Keko v2: müzik yoktu, QC "pass" dedi).
+        # sfx_miks çıktıyı müzik referansıyla korele eder ve MUZIK_DOGRULA=OK|YOK satırı basar.
+        if muzik_turu:
+            sonuc = next((s[len("MUZIK_DOGRULA="):] for s in reversed((r.stdout or "").splitlines())
+                          if s.startswith("MUZIK_DOGRULA=")), None)
+            if (sonuc is None or not sonuc.startswith("OK")) and muzik_zorunlu():
+                _delete_file_bg(out)
+                raise RuntimeError(muzik_yok_mesaji(muzik_turu, sonuc, r.stdout))
         try:
             os.remove(path)
         except FileNotFoundError:
@@ -1617,6 +1689,9 @@ async def _sfx_uygula(path, olaylar, kaynak=None, muzik_turu=None):
                           if s.startswith("SFX_UYARI=")) or None
         return out, uyari
     _delete_file_bg(out)  # yarım kalan efektli çıktı
+    if muzik_turu and muzik_zorunlu():
+        hata = "efekt betiği yok" if r is None else (r.stderr or "").strip()[-200:]
+        raise RuntimeError(muzik_yok_mesaji(muzik_turu, None, None, hata))
     hata = "efekt betiği yok" if r is None else (r.stderr or "").strip()[-200:]
     print(f"[sfx] efektler eklenemedi, video efektsiz teslim ediliyor: {hata}")
     return path, "Ses efektleri eklenemedi; video efektsiz teslim edildi"

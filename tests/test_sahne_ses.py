@@ -182,3 +182,65 @@ def test_scene_speech_yoksa_tek_parca_tts(srv, monkeypatch, tmp_path):
     monkeypatch.setattr(srv.state, "_GPU_LOCK", asyncio.Lock())
     asyncio.run(srv._tts_pre_uret(req, str(tmp_path / "a.wav"), srv.config.EMOTION_PARAMS["nötr"], "nötr", "t", "p", None))
     assert cagrilar == ["Merhaba dünya."] and req._tts_uyarisi is None
+
+
+# ------------------------------------------- scene_speech VERİLMEDEN otomatik bölme (Keko v2 regresyonu)
+
+KEKO_KONUSMA = ("Selam dostlar, ben Keko. Bugün size mutfaktaki en büyük sırrı anlatacağım. "
+                "Peki ya akşam olunca parkta ne oluyor? Gelin birlikte bakalım. Kimse bunu beklemiyordu!")
+
+
+def test_scene_speech_yokken_speech_sahne_surelerine_gore_bolunur(srv):
+    req = srv.GenerateRequest(prompt="x", duration=10, speech=KEKO_KONUSMA,
+                              scenes=[[0.0, 5.0, "mutfakta kahve"], [5.0, 10.0, "parkta oturuyor"]])
+    plan = srv._sahneli_konusma(req)
+    assert plan and [j for j, _ in plan] == [0, 1]
+    assert " ".join(m for _, m in plan) == KEKO_KONUSMA        # hiçbir cümle kaybolmaz / tekrarlanmaz
+    assert plan[0][1].startswith("Selam dostlar") and req._sahne_konusma_otomatik is True
+
+
+def test_sahne_metnindeki_tirnakli_replikler_oncelikli(srv):
+    req = srv.GenerateRequest(prompt="x", duration=10, speech="Günaydın dostlar. İyi akşamlar dostlar.",
+                              scenes=[[0.0, 5.0, 'adam "Günaydın dostlar." diyor'],
+                                      [5.0, 10.0, 'adam "İyi akşamlar dostlar." diyor']])
+    assert srv._sahneli_konusma(req) == [(0, "Günaydın dostlar."), (1, "İyi akşamlar dostlar.")]
+
+
+def test_tek_cumle_ya_da_tek_sahne_bolunmez(srv):
+    r1 = srv.GenerateRequest(prompt="x", duration=10, speech="Tek uzun cümle ama bölünemez",
+                             scenes=[[0.0, 5.0, "a"], [5.0, 10.0, "b"]])
+    assert srv._sahneli_konusma(r1) is None
+    r2 = srv.GenerateRequest(prompt="x", duration=5, speech=KEKO_KONUSMA, scenes=[[0.0, 5.0, "a"]])
+    assert srv._sahneli_konusma(r2) is None and r2._sahne_konusma_otomatik is False
+
+
+def test_otomatik_bolme_sure_orani_dengesiz_sahnelerde_de_siralidir(srv):
+    req = srv.GenerateRequest(prompt="x", duration=10, speech=KEKO_KONUSMA,
+                              scenes=[[0.0, 2.0, "kısa"], [2.0, 10.0, "uzun"]])
+    plan = srv._sahneli_konusma(req)
+    assert plan is None or ([j for j, _ in plan] == sorted(j for j, _ in plan) and
+                            " ".join(m for _, m in plan) == KEKO_KONUSMA)
+
+
+def test_otomatik_bolunmus_konusma_pencereye_sigdirilir_ve_uyari_yazar(srv, monkeypatch, tmp_path):
+    spc = srv.config.MAX_FRAMES / srv.config.SRC_FPS
+    req = srv.GenerateRequest(prompt="x", duration=10, speech=KEKO_KONUSMA,
+                              scenes=[[0.0, 5.0, "bir"], [5.0, 10.0, "iki"]])
+
+    def sahte_tts(metin, out, lang, exag, cfg, script, py, ref, stil=None, motor="oto"):
+        f, sure = (220, 6.5) if metin.startswith("Selam") else (440, 3.0)      # 1. parça pencereyi aşıyor
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f={f}:d={sure}:r=24000", out],
+                       check=True)
+        return types.SimpleNamespace(returncode=0, stderr="")
+
+    async def sahte_in_thread(fn, *a, **k):
+        return fn(*a, **k)
+    monkeypatch.setattr(srv.workers, "_tts_worker", sahte_tts)
+    monkeypatch.setattr(srv.workers, "_in_thread", sahte_in_thread)
+    monkeypatch.setattr(srv.state, "_GPU_LOCK", asyncio.Lock())
+    cikti = tmp_path / "t.wav"
+    asyncio.run(srv._tts_pre_uret(req, str(cikti), srv.config.EMOTION_PARAMS["nötr"], "nötr", "t", "p", None))
+    y = SS.oku(str(cikti))
+    # 1. sahne sesi 2. sahne başlangıcından (5.06) önce biter; ardından 2. sahne başlar
+    assert float(np.max(np.abs(y[int((spc - 0.12) * SR):int(spc * SR)]))) < 0.02
+    assert "otomatik bölündü" in req._tts_uyarisi and "sahne 1" in req._tts_uyarisi
