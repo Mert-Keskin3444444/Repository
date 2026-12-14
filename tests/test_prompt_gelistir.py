@@ -370,6 +370,8 @@ def test_netlik_ve_el_ipucu_butce_yeterliyse_eklenir():
     p = r["prompt"].lower()
     assert "crisp sharp focus" in p and "zero motion blur" in p
     assert "sharp well-defined hands and fingers" in p
+    # Faz K Madde 3: hareket sırasında eller bulanıklaşıyordu — motion-blur'a özel karşı-ipucu
+    assert "zero hand motion blur" in p and "even during fast movement" in p
     assert "blurry hands" in r["negatif_ek"] and "morphing fingers" in r["negatif_ek"]
 
 
@@ -810,3 +812,21 @@ def test_faz_f_ekleri_isik_cumlesini_dusurmuyor():
         assert "night scene lit" in p, p          # ışık cümlesi
         assert "raindrops fall" in p, p           # hava cümlesi
         assert g.kelime_sayisi(r["prompt"]) <= 150
+
+
+def test_isik_netlik_ipucu_yalniz_haze_mist_iceren_isikta_eklenir():
+    """Faz K Madde 2 (Mert, Keko v2 viralite incelemesi sonrası): kütüphanedeki sabah/şafak ışık
+    tarifi 'gentle warm haze' içeriyor, bu kare 0'dan itibaren tül/sis bulanıklığına dönüşüyordu.
+    Yalnız haze/mist geçen ışık tarifinde kare-0 netlik karşı-ipucu eklenir."""
+    assert g._isik_netlik_ipucu("Soft early morning light from the side with a gentle warm haze")
+    assert g._isik_netlik_ipucu("Bright natural daylight with soft shadows and clear sky") is None
+    assert g._isik_netlik_ipucu("") is None
+    assert g._isik_netlik_ipucu(None) is None
+
+    r = g.gelistir("sabah")
+    p = r["prompt"].lower()
+    assert "crystal clear unobstructed camera lens from the very first frame" in p
+    assert "zero foreground haze" in p
+
+    r2 = g.gelistir("öğle vakti")
+    assert "crystal clear unobstructed camera lens" not in r2["prompt"].lower()

@@ -178,6 +178,8 @@ def test_cizgili_kiyafet_gercekcilik_cipasi_tum_sahnelere_eklenir():
     for _, _, t in sahneler:
         assert "gerçekçi kumaş dokusu" in t and "hayvan deseni değil" in t
         assert "kumaş kıvrımını doğal takip ediyor" in t
+        # Faz K Madde 1: çizgi gövdenin tamamına yayılıp zebra/hakem forması olmasın
+        assert "zero zebra/referee stripes" in t
     assert "eşofman" in sahneler[0][2]
     assert "hâlâ siyah 3 çizgili eşofman giyiyor" in sahneler[1][2]
 
