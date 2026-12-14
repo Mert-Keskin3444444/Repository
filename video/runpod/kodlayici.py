@@ -20,10 +20,26 @@ _KAPALI = {"0", "false", "hayir", "hayır", "kapali", "kapalı", "off", "no"}
 
 _VARSAYILAN_ADAYLAR = "/usr/bin/ffmpeg"
 
+# FAZ J Madde 4: libx264 preset adını (hd60 SON_PRESET: 1080p="slow", 4k="medium") NVENC p1-p7'ye
+# çevirir. Eskiden NVENC yolu preset'i YOK SAYIP HER ZAMAN "p5" kullanıyordu — 1080p'nin "slow" (yüksek
+# kalite/daha iyi hareket kestirimi) niyeti NVENC'te sessizce buharlaşıyordu (genel bulanıklık + hızlı el
+# hareketinde morphing şikâyetinin bir parçası: hareket kestirimi zayıf kalınca motion-compensated tahmin
+# kötüleşip karmaşık/hızlı hareketi bulanıklaştırıyor). p1 en hızlı/düşük kalite, p7 en yavaş/en iyi hareket
+# kestirimi; A40'ta p5->p7 fark GERÇEK ZAMAN olarak saniyeler mertebesinde (ölçüm: pod testinde).
+_NVENC_PRESET_ESLEME = {
+    "ultrafast": "p1", "superfast": "p1", "veryfast": "p2", "faster": "p3",
+    "fast": "p4", "medium": "p5", "slow": "p6", "slower": "p7", "veryslow": "p7",
+}
 
-def _nvenc_argumanlari(crf) -> list:
-    return ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", str(crf),
-            "-b:v", "0", "-spatial-aq", "1", "-temporal-aq", "1", "-profile:v", "high"]
+
+def _nvenc_preset(x264_preset: str) -> str:
+    """x264 preset adını NVENC p1-p7'ye çevirir; tanınmayan/zaten pN olan değer olduğu gibi geçer."""
+    return _NVENC_PRESET_ESLEME.get((x264_preset or "medium").strip().lower(), x264_preset or "p5")
+
+
+def _nvenc_argumanlari(crf, preset: str = "medium") -> list:
+    return ["-c:v", "h264_nvenc", "-preset", _nvenc_preset(preset), "-tune", "hq", "-rc", "vbr",
+            "-cq", str(crf), "-b:v", "0", "-spatial-aq", "1", "-temporal-aq", "1", "-profile:v", "high"]
 
 
 def _nvenc_dene(ffmpeg: str) -> bool:
@@ -91,8 +107,10 @@ def _uyar_bir_kez(mesaj: str) -> None:
 def video_kodlayici(crf, preset: str = "medium", ffmpeg=None) -> list:
     """Sabit kalite video kodlama argümanları (-pix_fmt hariç).
 
-    NVENC: -cq, x264 -crf ile aynı değer (sabit kalite, -b:v 0 ile bit hızı tavanı yok), p5 + hq ayar,
-    uzamsal/zamansal AQ açık. Yoksa: libx264 -preset preset -crf crf (eski davranış).
+    NVENC: -cq, x264 -crf ile aynı değer (sabit kalite, -b:v 0 ile bit hızı tavanı yok), preset
+    _nvenc_preset ile p1-p7'ye çevrilir (bkz. _NVENC_PRESET_ESLEME — FAZ J Madde 4: eskiden NVENC
+    her zaman "p5" kullanıp çağıranın preset niyetini yok sayıyordu), + hq ayar, uzamsal/zamansal AQ
+    açık. Yoksa: libx264 -preset preset -crf crf (eski davranış).
     ffmpeg verilmezse kodlama_ffmpeg() seçimi kullanılır; komut da aynı ikiliyle kurulmalıdır.
 
     crf <= 0 kayıpsız ara dosya demektir (hd60 büyütme öncesi RIFE: "--crf 0"): h264_nvenc'te -cq 0
@@ -102,5 +120,5 @@ def video_kodlayici(crf, preset: str = "medium", ffmpeg=None) -> list:
     if float(crf) <= 0:
         return ["-c:v", "libx264", "-preset", preset, "-qp", "0"]
     if nvenc_var(kodlama_ffmpeg() if ffmpeg is None else ffmpeg):
-        return _nvenc_argumanlari(crf)
+        return _nvenc_argumanlari(crf, preset)
     return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
