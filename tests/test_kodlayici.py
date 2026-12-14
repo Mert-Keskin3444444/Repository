@@ -32,8 +32,25 @@ def test_nvenc_varsa_sabit_kalite_gpu(monkeypatch):
     assert args[:2] == ["-c:v", "h264_nvenc"]
     assert args[args.index("-cq") + 1] == "18"
     assert args[args.index("-b:v") + 1] == "0"  # bit hızı tavanı yok: gerçek sabit kalite
-    assert args[args.index("-preset") + 1] == "p5"
+    # FAZ J Madde 4: "slow" artık p5'e sabitlenmiyor, p6'ya çevriliyor (bkz. _NVENC_PRESET_ESLEME) —
+    # eskiden NVENC "slow" isteğini yok sayıp her zaman p5 kullanıyordu.
+    assert args[args.index("-preset") + 1] == "p6"
     assert "libx264" not in args and "-crf" not in args
+
+
+def test_nvenc_preset_eslemesi_x264_isimlerini_cevirir():
+    """_NVENC_PRESET_ESLEME: x264 preset adı -> NVENC p1-p7, hız arttıkça kalite artar (monoton)."""
+    sira = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"]
+    cevrilmis = [int(kodlayici._nvenc_preset(ad)[1]) for ad in sira]
+    assert cevrilmis == sorted(cevrilmis)  # yavaş x264 preset'i hiçbir zaman daha düşük NVENC kalitesine düşmez
+    assert kodlayici._nvenc_preset("medium") == "p5"
+    assert kodlayici._nvenc_preset("slow") == "p6"
+    assert kodlayici._nvenc_preset("veryslow") == "p7"
+
+
+def test_nvenc_preset_tanimsiz_deger_oldugu_gibi_gecer():
+    assert kodlayici._nvenc_preset("p3") == "p3"  # zaten NVENC adıysa dokunulmaz
+    assert kodlayici._nvenc_preset(None) == "p5"  # varsayılan "medium"
 
 
 def test_ortamla_kapatilir_deneme_yapilmaz(monkeypatch):
