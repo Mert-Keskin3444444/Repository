@@ -130,4 +130,8 @@ def test_sage_bench_secim_ve_yol():
     kod = (KOK / "video" / "runpod" / "sage_bench.py").read_text(encoding="utf-8")
     assert "75600" in kod or "21 * 45 * 80" in kod  # Wan 720p 81 kare belirteç sayısı
     assert "hizlandir.SAGE_SECIM" in kod and "ESIK_KOS" in kod
-    assert "sage_bench.py" in (KOK / "video" / "runpod" / "sunucu_baslat.sh").read_text(encoding="utf-8")
+    # Dinamik kopya (13 Ara, Mert kuralı): tek tek isim yazılmıyor, video/runpod/*.py glob'u
+    # sage_bench.py'yi otomatik kapsar.
+    sh = (KOK / "video" / "runpod" / "sunucu_baslat.sh").read_text(encoding="utf-8")
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in sh
+    assert (KOK / "video" / "runpod" / "sage_bench.py").is_file()

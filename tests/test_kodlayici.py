@@ -91,8 +91,11 @@ def test_son_kodlamalar_kodlayiciyi_kullanir():
     assert '*_video_kodlayici(16, a.preset), "-pix_fmt"' in hd
     assert "*_video_kodlayici(a.crf, a.preset)," in ri
     assert '"-c:v", "libx264", "-preset", a.preset' not in hd + ri
+    # Dinamik kopya (13 Ara, Mert kuralı): tek tek isim yazılmıyor, video/runpod/*.py glob'u
+    # kodlayici.py'yi otomatik kapsar — dosyanın o dizinde olduğunu doğrulamak yeterli.
     sh = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
-    assert "kodlayici.py" in next(s for s in sh.splitlines() if s.startswith("for B in hd60.py"))
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in sh
+    assert (RUNPOD / "kodlayici.py").is_file()
 
 
 def _calistirilabilir(yol):

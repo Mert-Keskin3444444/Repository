@@ -170,8 +170,11 @@ def test_lipsync_icin_her_ornek_karede_yuz_gerekir(monkeypatch, tmp_path, capsys
 
 
 def test_sunucu_baslat_yardimci_betikleri_indirir():
+    """Dinamik kopya (13 Ara, Mert kuralı): tek tek isim yazılmıyor, video/runpod/*.py glob'u
+    .py betiklerini otomatik kapsar; lipsync.sh (.py değil) tek açık istisna olarak kalıyor."""
     metin = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
+    assert 'for SRC in "$LOCAL_REPO"/video/runpod/*.py' in metin
+    assert 'cp "$LOCAL_REPO/video/runpod/lipsync.sh"' in metin
     for b in ("hd60.py", "renk_duzenle.py", "rife_interp.py", "tts.py", "tts_duygu.py",
               "lipsync.sh", "yuz_kontrol.py"):
-        assert b in metin.split("for B in", 1)[1].split("\n", 1)[0], b
         assert (RUNPOD / b).exists(), b

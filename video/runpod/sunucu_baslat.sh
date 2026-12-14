@@ -143,35 +143,60 @@ if ! git -C "$LOCAL_REPO" pull --ff-only 2>&1; then
     echo "[sunucu] UYARI: $LOCAL_REPO guncellenemedi (offline/auth?); mevcut (bayat olabilir) klon kullanilacak" >&2
 fi
 echo "[sunucu] Moduller kopyalaniyor ($LOCAL_REPO)..."
-for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py konu_genislet.py bosta_bekci.py reklam.py muzik_kutuphanesi.py sahne_ses.py; do
-    echo "  -> $MODULE"
-    cp "$LOCAL_REPO/video/runpod/$MODULE" "$DEST/$MODULE"
-done
-
-# Prompt geliştirici + kütüphane: server_main /workspace/video'dan import ediyor.
-# Önceden hiç güncellenmiyordu: canlı site 28.11 tarihli eski kopyayı kullanıyordu
-# (sonraki tüm sözlük/tür düzeltmeleri prod'a ulaşmıyordu). Geçici dosyaya indir +
-# atomik mv: paylaşılan volume'de aynı anda açılan pod'lar yarım dosya görmesin.
+# Mert'in kalici kurali (13 Ara 2026, 01:45): tek tek dosya adi yazmayi BIRAK — her yeni modul
+# dosyasi bu script'e dokunulmadan calismali ("dosya unutma" cokmesi tekrar olmasin). Onceki
+# enumerasyon en az DORT dosyayi unutmustu: muzik_kutuphanesi.py/adim_senkron.py (Y1 bulgusu, #298
+# sonrasi), shorts.py (hd60.py "import shorts" yapiyor), ses_kutuphanesi.py (sfx_miks.py
+# "import ses_kutuphanesi" yapiyor) ve karakter_kutuphanesi.py (server_main.py "import
+# karakter_kutuphanesi" yapiyor, #300 sonrasi #301'in enumerasyonuna da eklenmemisti — main'de
+# CI'yi kirmisti, bu PR'in glob mekanizmasi bunu kalici olarak cozer). Artik LOCAL_REPO'daki
+# video/runpod/*.py icindeki HER dosya, tek tek adlandirilmadan, hem $DEST'e (server_main.py vb.
+# duz/bare import icin, orada calisir) hem /workspace/video/runpod'a (sfx_miks.py/hd60.py gibi alt
+# surec olarak calisan betiklerin ayni dizindeki kardes moduller icin, sys.path[0]=betigin kendi
+# dizini) kopyalanir. Paylasilan volume'de yarim dosya gorulmesin diye /workspace/video/runpod
+# hedefi gecici dosya + atomik mv ile yazilir; $DEST zaten pod-yerel (tek surec), atomik mv gerekmez.
 mkdir -p /workspace/video/promptlar /workspace/video/runpod "${OUTPUT_DIR:-/workspace/outputs}"
-# Sunucunun alt süreç olarak çağırdığı yardımcı betikler (config.RUNPOD_DIR=/workspace/video/runpod).
-# Bunlar da hiç indirilmiyordu: A40'ta 6 Ara'da hd60/lipsync/tts/rife_interp 28-30.11 kopyalarıydı,
-# renk_duzenle.py hiç yoktu; bu dosyalara merge edilen düzeltmeler prod'a ulaşmıyordu.
-YARDIMCI=""
-for B in hd60.py kodlayici.py renk_duzenle.py renk_gpu.py rife_interp.py tts.py tts_duygu.py lipsync.sh yuz_kontrol.py sfx_miks.py mmaudio_v2a.py sage_bench.py \
-         adim_senkron.py muzik_kutuphanesi.py ses_kutuphanesi.py; do
-    YARDIMCI="$YARDIMCI video/runpod/$B"
+SAYAC=0
+for SRC in "$LOCAL_REPO"/video/runpod/*.py; do
+    AD="$(basename "$SRC")"
+    cp "$SRC" "$DEST/$AD"
+    cp "$SRC" "/workspace/video/runpod/$AD.tmp.$$" && mv -f "/workspace/video/runpod/$AD.tmp.$$" "/workspace/video/runpod/$AD"
+    SAYAC=$((SAYAC + 1))
 done
-# shellcheck disable=SC2086  # YARDIMCI bilinçli olarak kelimelere bölünüyor (boşluksuz yollar)
-for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json video/hizlandir.py video/wan_yukleyici.py $YARDIMCI; do
-    HEDEF="/workspace/$REL"
-    if cp "$LOCAL_REPO/$REL" "$HEDEF.tmp.$$" 2>/dev/null; then
-        mv -f "$HEDEF.tmp.$$" "$HEDEF"
-        echo "  -> $REL"
-    else
-        rm -f "$HEDEF.tmp.$$"
-        echo "[sunucu] UYARI: $REL yerel kopyada yok, mevcut kopya kullanilacak"
-    fi
+echo "  -> video/runpod/*.py: $SAYAC dosya (\$DEST + /workspace/video/runpod)"
+# lipsync.sh tek .sh istisnasi: server_main.py config.RUNPOD_DIR icinde bu dosyayi ariyor
+# (diger .sh'ler kurulum/bekci betikleri, pod acilisinda LOCAL_REPO'dan elle calistirilir,
+# calisma-zamaninda kopyalanmasi gerekmez — glob'a dahil edilmedi).
+if cp "$LOCAL_REPO/video/runpod/lipsync.sh" "/workspace/video/runpod/lipsync.sh.tmp.$$" 2>/dev/null; then
+    mv -f "/workspace/video/runpod/lipsync.sh.tmp.$$" "/workspace/video/runpod/lipsync.sh"
+    echo "  -> video/runpod/lipsync.sh"
+else
+    rm -f "/workspace/video/runpod/lipsync.sh.tmp.$$"
+    echo "[sunucu] UYARI: lipsync.sh yerel kopyada yok, mevcut kopya kullanilacak"
+fi
+
+# video/*.py (ust seviye, runpod/ haric): server_main.py vb. bunlari /workspace/video'dan import
+# ediyor (hizlandir.py, wan_yukleyici.py, prompt_gelistir.py...). Ayni dinamik mantik: tek tek
+# isim yazilmaz, LOCAL_REPO'ya her eklenen ust seviye video/*.py dosyasi otomatik gelir.
+SAYAC=0
+for SRC in "$LOCAL_REPO"/video/*.py; do
+    AD="$(basename "$SRC")"
+    cp "$SRC" "/workspace/video/$AD.tmp.$$" && mv -f "/workspace/video/$AD.tmp.$$" "/workspace/video/$AD"
+    SAYAC=$((SAYAC + 1))
 done
+echo "  -> video/*.py (ust seviye): $SAYAC dosya (/workspace/video)"
+
+# Prompt kütüphanesi (veri dosyası, .py degil, glob'a girmez): önceden hiç güncellenmiyordu — canlı
+# site 28.11 tarihli eski kopyayı kullanıyordu (sonraki tüm sözlük/tür düzeltmeleri prod'a
+# ulaşmıyordu). Geçici dosyaya indir + atomik mv.
+KUTUPHANE_HEDEF="/workspace/video/promptlar/kutuphane.json"
+if cp "$LOCAL_REPO/video/promptlar/kutuphane.json" "$KUTUPHANE_HEDEF.tmp.$$" 2>/dev/null; then
+    mv -f "$KUTUPHANE_HEDEF.tmp.$$" "$KUTUPHANE_HEDEF"
+    echo "  -> video/promptlar/kutuphane.json"
+else
+    rm -f "$KUTUPHANE_HEDEF.tmp.$$"
+    echo "[sunucu] UYARI: kutuphane.json yerel kopyada yok, mevcut kopya kullanilacak"
+fi
 
 # Fon müziği kütüphanesi (CC0): kalıcı volume'de yoksa arka planda onaylı id listesinden kurar
 # (Keko testi, 14 Ara: /workspace/muzik hiç yoktu -> MUZ_KATALOG_YOK, final videoda müzik yoktu).
