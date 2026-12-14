@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 14 Aralık 2026, 00:57 UTC
+**Son Güncelleme:** 14 Aralık 2026, 01:24 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #298 | feat(prompt): çoklu zamanlanmış sahne başlığı (baslik_listesi) | 01:24 |
 | #297 | feat(prompt): skeç [BASLIK:...] ayrıştırma + yüz/kimlik devamlılığı (Faz I Madde 3) | 00:57 |
 | #296 | feat(ui): Format/Karakter LoRA/Fon Müziği/Başlık-Altyazı (Faz I Madde 4) | 00:47 |
 | #295 | fix(ses): müzik aday süzgeci (telif aklama taraması) + OpenGameArt CC0 ayrıştırma düzeltmesi | 23:38 |
@@ -450,3 +451,5 @@ Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayaca
 **00:47 UTC:** #296 main'e merge edildi (main HEAD 09dce567) — Faz I Madde 4, UI wiring (LoRA/fon müziği/başlık-altyazı alanları). #297 (BASLIK ayrıştırma + yüz devamlılığı, Madde 3) main'e rebase edildi, yeni head b333c7aa, CI tekrar koşuyor, merge sırada.
 
 **00:57 UTC:** #297 main'e merge edildi (main HEAD 8ed424d1). #298 (çoklu zamanlanmış başlık, #297'ye bağımlı) CI tamamlanması bekleniyor, Y2 onaylı, merge sırada.
+
+**01:24 UTC:** #298 main'e merge edildi (main HEAD 1671a38a) — çoklu zamanlanmış sahne başlığı (baslik_listesi), #297'nin scene_titles alanına savunmacı bağlı. Faz I'in tüm PR'ları (#293-#298) kapandı. Açık PR yok. Pod kapalı ($0). Y2'nin küçük notu: baslik_listesi 0-60sn doğrulaması aslında 0-30sn (video süre tavanı) olmalı — şu an zararsız (duration zaten 30sn'de sınırlı) ama ileride duration tavanı değişirse sessiz 400 kaynağı olabilir.
