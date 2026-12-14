@@ -1,6 +1,6 @@
 # AGENT STATUS — Reymantis Projesi
 
-**Son Güncelleme:** 13 Aralık 2026, 23:38 UTC
+**Son Güncelleme:** 14 Aralık 2026, 00:47 UTC
 **Genel Durum:** 🟢 Aktif — Faz G: #277/#278/#279/#280/#281 merge edildi, pod kapalı ($0), kalan işler H1/H2/H4 PR'ları
 
 > **Rapor kuralı:** Bu dosyadaki her sayı bir rapordan/ölçümden gelir. Hesap olan yerler "hesap, ölçüm değil"
@@ -340,6 +340,7 @@ Onay PR sahibinden değil, **doğrudan KK/Y2'den** gelir.
 
 | PR | Başlık | Merge (UTC) |
 |----|--------|-------------|
+| #296 | feat(ui): Format/Karakter LoRA/Fon Müziği/Başlık-Altyazı (Faz I Madde 4) | 00:47 |
 | #295 | fix(ses): müzik aday süzgeci (telif aklama taraması) + OpenGameArt CC0 ayrıştırma düzeltmesi | 23:38 |
 | #293 | feat(ses): fon müziği kütüphanesi (CC0) + 3 katmanlı ducking miksi (Faz I-1) | 23:24 |
 | #294 | feat(shorts): kalın üst başlık + dinamik altyazı (viral shorts, Faz I Madde 2) | 23:23 |
@@ -444,3 +445,5 @@ Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayaca
 **23:24 UTC:** #294 ve #293 main'e merge edildi (main HEAD 3662d2b4). Faz I başladı: viral shorts başlık/altyazı (#294) ve fon müziği kütüphanesi + ducking miksi (#293). **Kapanmayan kusurlar (pod'da doğrulanmalı):** #294'ün kelime_zamanlari() gerçek ASR değil, karakter sayısına orantılı zaman paylaştırıyor — çok cümleli TTS'te kelime-altyazı kayması riski var; ALTYAZI_FONTS boşsa sessizce ffmpeg varsayılan fontuna düşüyor. #293'ün mix/ducking matematiği pod-ölçümsüz, yalnız sentetik testle doğrulandı. Açık PR yok. Pod kapalı ($0).
 
 **23:38 UTC:** #295 main'e merge edildi (main HEAD 511c899c) — tools/ offline toplayıcıda telif aklama taraması (RISKLI_META genişletildi: audiobook/vinyl rip/field recording/featuring/copyright/remaster/bootleg/live) + OpenGameArt sayfa-içi CC0 doğrulaması (yalnız arama filtresine güvenmeden). Üretim yoluna dokunmuyor, offline araç. Açık PR yok. Pod kapalı ($0).
+
+**00:47 UTC:** #296 main'e merge edildi (main HEAD 09dce567) — Faz I Madde 4, UI wiring (LoRA/fon müziği/başlık-altyazı alanları). #297 (BASLIK ayrıştırma + yüz devamlılığı, Madde 3) main'e rebase edildi, yeni head b333c7aa, CI tekrar koşuyor, merge sırada.
