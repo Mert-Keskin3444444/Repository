@@ -1065,9 +1065,11 @@ def _upscale_worker(input_path: str, output_path: str, seedvr2_ready: bool):
 def _tts_worker(
     text: str, out_path: str, lang: str, exaggeration: float, cfg: float,
     tts_script: str, tts_py: str = None, ref_path: str = None, stil: str = None,
-    motor: str = "oto",
+    motor: str = "oto", profil: str = None,
 ):
     """TTS subprocess. Thread'de çalışır.
+
+    profil: ses_profilleri.PROFILLER adı (ince/kalın, akıcı, huzurlu, ASMR). None -> bugünkü komut birebir.
 
     motor="oto": ref_path varsa VoxCPM2'yi dener; kurulu değil/başarısız olursa Chatterbox yedeği.
     motor="voxcpm2"/"trendyol": sadece o motoru dener, başarısız olursa hata döner.
@@ -1081,7 +1083,9 @@ def _tts_worker(
         secilen_motor = motor if motor != "oto" else "voxcpm2"
         cmd = [config.VOXCPM_PYTHON, tts_script, "--text", text, "--out", out_path,
                "--lang", lang, "--motor", secilen_motor]
-        if ref_path and os.path.exists(ref_path):
+        if profil:   # profil kendi referansını seçer (voice referansının yerine geçer)
+            cmd += ["--profil", profil]
+        elif ref_path and os.path.exists(ref_path):
             cmd += ["--ses", ref_path]
         if stil:
             cmd += ["--stil", stil]
@@ -1105,7 +1109,9 @@ def _tts_worker(
         "--cfg", str(cfg),
         "--motor", "chatterbox",
     ]
-    if ref_path and os.path.exists(ref_path):
+    if profil:   # profil kendi referansını seçer (--ref ile birlikte verilemez)
+        cmd += ["--profil", profil]
+    elif ref_path and os.path.exists(ref_path):
         cmd += ["--ses" if os.path.basename(ref_path).endswith(".wav") else "--ref", ref_path]
     return subprocess.run(cmd, capture_output=True, text=True)
 
