@@ -730,8 +730,16 @@ def kiyafet_devamliligini_tasi(sahneler: List[Tuple[float, float, str]]) -> List
         # Faz J Madde 3 (Mert): desenli/çizgili giysi modelin en çok kaydığı yer (sade 3 çizgili
         # eşofman -> zebra/hapishane deseni). Desen geçen HER sahnede (kendi tarifi ya da taşınmış
         # fark etmez) kısa bir gerçekçilik çıpası eklenir.
+        # Faz J takip (Mert, Keko Shorts ccccc.mp4 kare-kare incelemesi, 14 Ara): çapraz-sahne
+        # deseni değişmese bile TEK sahne İÇİNDE (kesme yok) yatan/kıvrılan vücutta çizgi deseni
+        # kumaş kıvrımını fiziksel takip etmek yerine kırılıp bulanık lekeye dönüşüyordu (kanıt:
+        # /mnt/project-files/video/fazJ_analiz/shirt_bed.jpg, t=2.0s — 15 ardışık native kare
+        # incelendi, bozulma kare kare SABİT/akmıyordu, yani RIFE/upscale kaynaklı değil, difüzyon
+        # modelinin desenin kumaş yüzeyini doğru haritalamaması). Ayrı bir kıvrım-tutarlılığı
+        # ipucu eklenir — sade "gerçekçi kumaş" çıpası bunu zaten kapsamıyordu.
         if son_giyim and _CIZGILI.search(son_giyim):
             ekler.append("gerçekçi kumaş dokusu, hayvan deseni değil")
+            ekler.append("çizgiler kumaş kıvrımını doğal takip ediyor, düz baskı desen")
         if ekler:
             sonuc.append((bas, son, f"{metin.rstrip(' .')}, " + ", ".join(ekler)))
         else:
