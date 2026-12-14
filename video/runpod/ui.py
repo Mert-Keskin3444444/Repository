@@ -143,6 +143,32 @@ input[type=checkbox]:checked~.toggle-label{color:var(--text)}
 .dur-pill.active .dur-num{color:var(--accent-2)}
 .dur-pill.active .dur-unit{color:var(--accent)}
 
+/* ── Voice chips (Ses Tınısı) ── */
+.voice-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.voice-chip{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 12px;
+  background:rgba(255,255,255,.03);
+  border:1px solid var(--border);
+  border-radius:10px;
+  cursor:pointer;user-select:none;
+  font-size:.82rem;color:var(--text-2);
+  transition:border-color .15s,background .15s,box-shadow .15s,color .15s,transform .1s;
+}
+.voice-chip:hover{background:rgba(255,255,255,.055);border-color:rgba(124,106,247,.3);transform:translateY(-1px)}
+.voice-chip.active{
+  background:rgba(124,106,247,.12);
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent),0 4px 16px rgba(124,106,247,.2);
+  color:var(--text);
+}
+.voice-chip-ico{
+  width:20px;height:20px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.06);font-size:.72rem;font-weight:700;color:var(--text-3);
+}
+.voice-chip.active .voice-chip-ico{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+
 /* ── Resolution cards ── */
 .res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
 .res-card{
@@ -425,10 +451,27 @@ video{width:100%;display:block}
     </div>
 
     <div class="field">
-      <label class="lbl">Ses Profili</label>
+      <label class="lbl">Ses Profili <span style="color:var(--text-3);font-weight:400">(kendi kaydettiğin ses)</span></label>
       <select id="ses-profil" style="width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:10px 12px;font-size:.9rem;font-family:inherit;outline:none;cursor:pointer;appearance:none;-webkit-appearance:none">
         <option value="" style="background:#1a1a2e">Varsayılan (nötr)</option>
       </select>
+    </div>
+
+    <div class="field">
+      <label class="lbl">Ses Tınısı <span style="color:var(--text-3);font-weight:400">(isteğe bağlı, hazır karakterler)</span></label>
+      <div class="voice-grid" id="ses-tini-grid" data-val="yok">
+        <div class="voice-chip active" data-val="yok"><span class="voice-chip-ico">∅</span><span>Yok</span></div>
+        <div class="voice-chip" data-val="ince_kadin"><span class="voice-chip-ico">♀</span><span>İnce Kadın</span></div>
+        <div class="voice-chip" data-val="kalin_kadin"><span class="voice-chip-ico">♀</span><span>Kalın Kadın</span></div>
+        <div class="voice-chip" data-val="akici_kadin"><span class="voice-chip-ico">♀</span><span>Akıcı Kadın</span></div>
+        <div class="voice-chip" data-val="huzurlu_kadin"><span class="voice-chip-ico">♀</span><span>Huzurlu Kadın</span></div>
+        <div class="voice-chip" data-val="asmr_kadin"><span class="voice-chip-ico">♀</span><span>ASMR Kadın</span></div>
+        <div class="voice-chip" data-val="ince_erkek"><span class="voice-chip-ico">♂</span><span>İnce Erkek</span></div>
+        <div class="voice-chip" data-val="kalin_erkek"><span class="voice-chip-ico">♂</span><span>Kalın Erkek</span></div>
+        <div class="voice-chip" data-val="akici_erkek"><span class="voice-chip-ico">♂</span><span>Akıcı Erkek</span></div>
+        <div class="voice-chip" data-val="huzurlu_erkek"><span class="voice-chip-ico">♂</span><span>Huzurlu Erkek</span></div>
+        <div class="voice-chip" data-val="asmr_erkek"><span class="voice-chip-ico">♂</span><span>ASMR Erkek</span></div>
+      </div>
     </div>
 
     <div class="field" id="stil-alan" style="display:none">
@@ -518,6 +561,15 @@ video{width:100%;display:block}
       pill.classList.add('active');
       document.getElementById('stil-alan').style.display=
         (pill.dataset.val==='voxcpm2')?'block':'none';
+    });
+  });
+
+  // Ses tınısı chips (Faz: Ses Çeşitliliği — ses_profili)
+  document.querySelectorAll('#ses-tini-grid .voice-chip').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      document.querySelectorAll('#ses-tini-grid .voice-chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      document.getElementById('ses-tini-grid').dataset.val=chip.dataset.val;
     });
   });
 
@@ -626,6 +678,7 @@ video{width:100%;display:block}
     try{
       const motor=document.querySelector('input[name="motor"]:checked')?.value||'oto';
       const sesProfilVal=document.getElementById('ses-profil').value;
+      const sesTiniVal=document.getElementById('ses-tini-grid').dataset.val||'yok';
       const ttsStiVal=document.getElementById('tts-stil').value.trim();
       const mod=document.querySelector('input[name="mod"]:checked')?.value||'turbo';
       const loraVal=document.getElementById('lora-secim').value;
@@ -634,6 +687,7 @@ video{width:100%;display:block}
       const muzikVal=document.getElementById('muzik-turu').value;
       const body={prompt,resolution,duration,enhance,mod,seed:Math.floor(Math.random()*99999),
         motor, voice:sesProfilVal||'nötr',
+        ...(sesTiniVal&&sesTiniVal!=='yok'&&{ses_profili:sesTiniVal}),
         ...(ttsStiVal&&{tts_stil:ttsStiVal}),
         ...(loraVal&&{lora_path:loraVal}),
         ...(baslikVal&&{baslik:baslikVal}),
