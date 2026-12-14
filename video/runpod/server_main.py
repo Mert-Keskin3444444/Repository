@@ -898,10 +898,11 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
 
         # --- Ses efektleri (prompttaki SES tarifi; zamanlı) ---
         _muzik = _muzik_turu(req)
-        if req.sfx_events or _muzik:
+        _gecis = _gecis_anlari(req)
+        if req.sfx_events or _muzik or _gecis:
             job["stage"]    = "ses efektleri ekleniyor"
             job["progress"] = 90
-            path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events or [], _sfx_kaynak, _muzik)
+            path, _sfx_uyari = await _sfx_uygula(path, req.sfx_events or [], _sfx_kaynak, _muzik, _gecis)
             if _sfx_uyari:
                 job["warning"] = "; ".join(filter(None, [job.get("warning"), _sfx_uyari]))
         _sfx_kaynagini_birak(_sfx_kaynak)
@@ -1080,6 +1081,7 @@ class GenerateRequest(BaseModel):
     # aynı event loop'ta çalışır; global olsaydı A kuyrukta kilit beklerken B'nin validate() çağrısı A'nın
     # henüz okunmamış uyarısını ezebilirdi (H4, #278 ikinci incelemesi — doğrulandı, kanıtlı).
     _etiket_uyarisi: Optional[str] = PrivateAttr(default=None)
+    _gecis_sn: Optional[list] = PrivateAttr(default=None)   # sahne kesim anları (geçiş SFX'i)
     _tts_uyarisi: Optional[str] = PrivateAttr(default=None)
     _sahne_konusma_otomatik: bool = PrivateAttr(default=False)   # speech sahnelere otomatik bölündü   # sahne senkronu: hızlandırma/kesme bildirimi
 
@@ -1546,6 +1548,7 @@ def _klip_promptlari(req, final_prompt, n_clips, secs_per_clip, dikey, etiket):
         return _kimlik_kilidi_uygula(final_prompt, req)
     req.sfx_events = _sfx_pencerelerini_klibe_esle(req.sfx_events, req.scenes, n_clips, secs_per_clip)
     req.baslik_listesi = _baslik_listesini_klibe_esle(req.baslik_listesi, req.scenes, n_clips, secs_per_clip)
+    req._gecis_sn = _gecis_hesapla(req.scenes, n_clips, secs_per_clip)
     metinler = _klip_metinleri(req.scenes, (req.shared_visual or "").strip(), n_clips, secs_per_clip)
     if not (req.enhance and _GELISTIR_OK):
         return _kimlik_kilidi_uygula(metinler, req)
@@ -1662,7 +1665,25 @@ def muzik_yok_mesaji(muzik_turu, sonuc, stdout, hata=None):
             + ". Video teslim edilmedi (MERT_MUZIK_ZORUNLU=0 ile yalnız uyarı olur).")
 
 
-async def _sfx_uygula(path, olaylar, kaynak=None, muzik_turu=None):
+def gecis_sfx_acik():
+    """Sahne geçiş SFX'i (Faz K M5) varsayılan AÇIK; MERT_GECIS_SFX=0 kapatır."""
+    return os.environ.get("MERT_GECIS_SFX", "1").strip().lower() not in ("0", "false", "hayir", "hayır", "off")
+
+
+def _gecis_hesapla(sahneler, n_clips, spc):
+    """Sahne kesim anları (sn): ilk sahne hariç her sahnenin GERÇEKTEN başladığı klip sınırı, tekilleştirilmiş.
+    Tek sahneli iş ya da kapalı bayrak: None."""
+    if not gecis_sfx_acik() or not sahneler or len(sahneler) < 2:
+        return None
+    anlar = sorted({round(b, 3) for b in _sahne_baslangic_sn(sahneler, n_clips, spc)[1:] if b > 0.2})
+    return anlar or None
+
+
+def _gecis_anlari(req):
+    return getattr(req, "_gecis_sn", None) if gecis_sfx_acik() else None
+
+
+async def _sfx_uygula(path, olaylar, kaynak=None, muzik_turu=None, gecis_sn=None):
     """Prompttaki SES tarifine göre efektleri (ve istenmişse fon müziğini) üretip videoya karıştırır.
     (yeni yol, uyarı) döner."""
     if _GELISTIR_OK:
@@ -1670,11 +1691,12 @@ async def _sfx_uygula(path, olaylar, kaynak=None, muzik_turu=None):
     out = path.replace(".mp4", "_sfx.mp4")
     async with state._GPU_LOCK:
         # Wan14B GPU'dan boşalt (~39GB VRAM serbest kalır) → SFX modeli (MMAudio/AudioLDM2) yükleyebilsin
-        pipe_yukluydu = state.PIPE is not None
+        # Efekt olayı yoksa (yalnız müzik / geçiş SFX'i) ses modeli yüklenmez: Wan'ı boşaltıp geri yüklemek (~100 sn) gereksiz
+        pipe_yukluydu = state.PIPE is not None and bool(olaylar)
         if pipe_yukluydu:
             await workers._in_thread(workers._wan_cpu_offload_worker)
         try:
-            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out, kaynak, muzik_turu)
+            r = await workers._in_thread(workers._sfx_worker, path, olaylar, out, kaynak, muzik_turu, gecis_sn)
         finally:
             if pipe_yukluydu:
                 await workers._in_thread(workers._wan_is_sonu_worker)
@@ -1993,8 +2015,9 @@ async def generate(req: GenerateRequest):
 
         sfx_uyari = None
         _muzik = _muzik_turu(req)
-        if req.sfx_events or _muzik:
-            path, sfx_uyari = await _sfx_uygula(path, req.sfx_events or [], _sfx_kaynak, _muzik)
+        _gecis = _gecis_anlari(req)
+        if req.sfx_events or _muzik or _gecis:
+            path, sfx_uyari = await _sfx_uygula(path, req.sfx_events or [], _sfx_kaynak, _muzik, _gecis)
         _sfx_kaynagini_birak(_sfx_kaynak)
 
         # --- Kare/süre kilidi (FAZ H Madde 4a): bkz. workers._sure_kilitle_worker docstring ---
