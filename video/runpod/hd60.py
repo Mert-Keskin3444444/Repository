@@ -42,7 +42,7 @@ def renk_ayari(hedef, renk_guc=None, gren=None, env=None):
 p = argparse.ArgumentParser(); p.add_argument("--video", required=True); p.add_argument("--out", default=None)
 p.add_argument("--fps", type=int, default=60)
 p.add_argument("--hedef", choices=list(HEDEFLER), default="1080p", help="Çıktı boyutu: 1080p (1920x1080) | 4k (3840x2160)")
-p.add_argument("--rife-model", default=os.environ.get("RIFE_MODEL", "4.26-heavy"), help="4.26-heavy (varsayılan, ince/hızlı hareket) | 4.26 | 4.25")
+p.add_argument("--rife-model", default=os.environ.get("RIFE_MODEL", "4.26"), help="4.26 (varsayılan) | 4.25 | 4.26-heavy (pod A/B: fayda yok, ~3x+ yavaş — elle seçilir, varsayılan değil)")
 p.add_argument("--upscaler", "--yukseltici", dest="yukseltici", choices=["esrgan", "seedvr2"],
                default=os.environ.get("HD60_UPSCALER", "esrgan"), help="esrgan = hızlı (varsayılan), seedvr2 = maksimum kalite")
 p.add_argument("--seedvr2-batch", type=int, default=33, help="SeedVR2 birlikte işlenen kare (4n+1). Büyük = daha tutarlı, daha çok VRAM")

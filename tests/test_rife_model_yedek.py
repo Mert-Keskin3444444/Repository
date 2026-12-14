@@ -1,12 +1,16 @@
-"""FAZ K Madde 3 (RIFE kısmı): model_yukle genel yedek düşmesi ve yeni varsayılan model.
+"""FAZ K Madde 3 (RIFE kısmı): model_yukle genel yedek düşmesi.
 
-Daha önce model_yukle yalnız VARSAYILAN_MODEL'in (o zamanki "4.26") kendi adı istenip de dosyası
-eksikse (pratikte hiçbir zaman gerçek bir düşme olmayan, neredeyse no-op bir dal) yedeğe düşüyordu;
-"4.25" ya da "4.26-heavy" gibi BAŞKA bir model istenip kurulu değilse sys.exit ile süreç çöküyordu.
-Artık ANY eksik model (kurulumla her zaman gelen "4.26" hariç) ESRGAN x4plus/x2plus deseniyle aynı
-şekilde "[!]"+"RIFE_MODEL_YEDEK=" uyarısıyla "4.26"ya güvenle düşer. Varsayılan model de artık
-"4.26-heavy" (ince/hızlı hareketlerde daha az ghosting) — bu yedek sayesinde risksiz. GPU'suz: gerçek
-IFNet/flownet yerine parametresiz sahte bir ağ ve boş state_dict kullanılır."""
+Daha önce model_yukle yalnız VARSAYILAN_MODEL'in ("4.26") kendi adı istenip de dosyası eksikse
+(pratikte hiçbir zaman gerçek bir düşme olmayan, neredeyse no-op bir dal) yedeğe düşüyordu; "4.25"
+ya da "4.26-heavy" gibi BAŞKA bir model istenip kurulu değilse sys.exit ile süreç çöküyordu. Artık
+ANY eksik model (kurulumla her zaman gelen "4.26" hariç) ESRGAN x4plus/x2plus deseniyle aynı şekilde
+"[!]"+"RIFE_MODEL_YEDEK=" uyarısıyla "4.26"ya güvenle düşer.
+
+Not: varsayılan modeli "4.26-heavy"ye yükseltmek de denendi, ama pod A/B'si (Y1, 14 Ara, faz_j.md)
+netlik/ghosting farkının ölçüm gürültüsü altında (~%0.1) ve ~3x+ daha yavaş olduğunu gösterdi —
+kanıtsız varsayılan değişikliği geri alındı, VARSAYILAN_MODEL "4.26" kalıyor; "4.26-heavy" yalnız
+--rife-model ile ELLE seçilebilir, artık kurulu değilse de sys.exit yerine güvenle düşer. GPU'suz:
+gerçek IFNet/flownet yerine parametresiz sahte bir ağ ve boş state_dict kullanılır."""
 import importlib
 import sys
 from pathlib import Path
@@ -40,8 +44,9 @@ def _sahte_model_klasoru(kok, ad):
     return d
 
 
-def test_varsayilan_model_artik_4_26_heavy(ri):
-    assert ri.VARSAYILAN_MODEL == "4.26-heavy"
+def test_varsayilan_model_hala_4_26(ri):
+    """Pod A/B'si (faz_j.md) 4.26-heavy'ye geçişi reddetti: varsayılan değişmedi."""
+    assert ri.VARSAYILAN_MODEL == "4.26"
 
 
 def test_eksik_4_26_heavy_guvenle_4_26ya_duser(ri, monkeypatch, tmp_path, capsys):
@@ -133,4 +138,4 @@ def test_hd60_rife_model_varsayilani_senkron():
     """hd60.py'nin --rife-model argparse varsayılanı rife_interp.VARSAYILAN_MODEL ile aynı olmalı,
     ikisi ileride tekrar ayrışmasın diye kaynaktan okunur (statik, GPU'suz)."""
     kaynak = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    assert '"--rife-model", default=os.environ.get("RIFE_MODEL", "4.26-heavy")' in kaynak
+    assert '"--rife-model", default=os.environ.get("RIFE_MODEL", "4.26")' in kaynak

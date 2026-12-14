@@ -24,10 +24,11 @@ MODEL_ROOT = os.environ.get("RIFE_MODELS", "/workspace/apps/rife_models")
 MODELS = {"4.26": os.path.join(RIFE_REPO, "train_log"),
           "4.25": os.path.join(MODEL_ROOT, "4.25"),
           "4.26-heavy": os.path.join(MODEL_ROOT, "4.26-heavy")}
-# 4.26-heavy, ince/hızlı hareketlerde (el, parmak) 4.26'dan daha az ghosting/blur üretir (daha
-# yüksek ağ kapasitesi, FAZ K Madde 3). Her pod'da kurulu olmayabileceği için model_yukle() her
-# zaman mevcut olan "4.26" (train_log, kurulumla birlikte gelir) güvenli yedeğe düşer.
-VARSAYILAN_MODEL = "4.26-heavy"
+# 4.26-heavy'ye varsayılan olarak geçiş denendi ama pod A/B'si (Y1, 14 Ara) reddetti: netlik/ghosting
+# farkı ölçüm gürültüsü altında (~%0.1), süre heavy'de ~3x+ yavaş — maliyet/fayda negatif (faz_j.md).
+# VARSAYILAN "4.26" kalıyor; --rife-model 4.26-heavy / 4.25 ile elle seçilebilir, artık kurulu
+# değilse sys.exit yerine aşağıdaki genel yedek düşmesiyle güvenle "4.26"ya döner.
+VARSAYILAN_MODEL = "4.26"
 RIFE_MODEL_YEDEK_UYARISI = ("RIFE modeli {ad} ({yol}) yok: interpolasyon 4.26 ile yapılıyor, "
                       "hızlı/ince hareketlerde (el vb.) biraz daha fazla ghosting kalabilir (FAZ K-3). "
                       "Kurmak için rife_models/{ad}/ altına ilgili ağırlıkları kopyalayın.")
