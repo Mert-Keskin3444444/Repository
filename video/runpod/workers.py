@@ -1227,7 +1227,8 @@ LATENTSYNC_PY = "/workspace/envs/latentsync/bin/python"
 SFX_PY = "/workspace/pyenv/bin/python"
 
 
-def _sfx_worker(video_path: str, olaylar: list, out_path: str, kaynak: str = None, muzik_turu: str = None):
+def _sfx_worker(video_path: str, olaylar: list, out_path: str, kaynak: str = None, muzik_turu: str = None,
+                gecis_sn=None):
     """Prompttaki ses tarifinden efekt üretip (AudioLDM2) videoya karıştırır. Betik yoksa None."""
     betik = os.path.join(config.RUNPOD_DIR, "sfx_miks.py")
     py = SFX_PY if os.path.exists(SFX_PY) else sys.executable
@@ -1236,7 +1237,8 @@ def _sfx_worker(video_path: str, olaylar: list, out_path: str, kaynak: str = Non
     try:
         r = subprocess.run([py, betik, "--video", video_path, "--olaylar", _json.dumps(olaylar, ensure_ascii=False),
                             "--out", out_path] + (["--kaynak", kaynak] if kaynak else [])
-                           + (["--muzik-turu", muzik_turu] if muzik_turu else []),
+                           + (["--muzik-turu", muzik_turu] if muzik_turu else [])
+                           + (["--gecis", ",".join(f"{float(g):.3f}" for g in gecis_sn)] if gecis_sn else []),
                            capture_output=True, text=True, timeout=900)
     except (subprocess.TimeoutExpired, OSError) as exc:
         return subprocess.CompletedProcess([betik], 1, "", f"sfx_miks çalıştırılamadı: {exc}")
