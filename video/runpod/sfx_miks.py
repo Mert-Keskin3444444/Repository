@@ -1328,6 +1328,51 @@ def muzik_hazirla(muzik_turu, sure, uretici=None):
     return x
 
 
+MUZIK_KORELASYON_ESIGI = float(os.environ.get("MERT_MUZIK_KORELASYON_ESIGI", "0.05"))
+
+
+def muzik_korelasyonu(cikti_ses, ref, sr=SR, kaydirma_sn=0.25):
+    """Teslim edilen sesin içinde müzik referansının VARLIĞINI ölçer: normalleştirilmiş çapraz korelasyonun
+    tepesi (kodek gecikmesi için ±kaydirma_sn). Müzik karışımda payı f ise ~sqrt(f); müzik yoksa ~0.
+    Karışım ölçeğinden (kazanç, loudnorm) bağımsızdır. (korelasyon, müzik payı dB) döner."""
+    n = min(len(cikti_ses), len(ref))
+    if n < sr // 2:
+        return 0.0, -120.0
+    y = np.asarray(cikti_ses[:n], np.float64)
+    m = np.asarray(ref[:n], np.float64)
+    ey, em = float(np.dot(y, y)), float(np.dot(m, m))
+    if ey < 1e-12 or em < 1e-12:
+        return 0.0, -120.0
+    nfft = 1 << int(np.ceil(np.log2(2 * n)))
+    xc = np.fft.irfft(np.fft.rfft(y, nfft) * np.conj(np.fft.rfft(m, nfft)), nfft)
+    k = int(kaydirma_sn * sr)
+    pencere = np.concatenate([xc[:k + 1], xc[-k:]]) if k else xc[:1]
+    c = float(np.max(np.abs(pencere)) / np.sqrt(ey * em))
+    return c, 20 * float(np.log10(max(c, 1e-6)))
+
+
+def muzik_dogrula_bildir(out, muzik_ref, muzik_turu):
+    """Teslim dosyasında istenen fon müziğini ÖLÇER ve sonucu MUZIK_DOGRULA=OK|YOK satırıyla bildirir
+    (sunucu, istenen müzik yoksa işi reddeder: "sessiz pass" sınıfı hata, Keko v2). Müzik üretilemediyse
+    (kütüphane/klip yok) doğrulama yapılmadan YOK döner."""
+    if muzik_ref is None:
+        print(f"MUZIK_DOGRULA=YOK {muzik_turu}: fon müziği miks'e hiç girmedi (kütüphane/klip yok)")
+        return False
+    try:
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", out, "-vn", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"],
+                           capture_output=True)
+        y = np.frombuffer(r.stdout, np.float32)
+        c, db = muzik_korelasyonu(y, muzik_ref)
+    except Exception as exc:
+        print(f"MUZIK_DOGRULA=YOK {muzik_turu}: ölçülemedi ({type(exc).__name__}: {str(exc)[:100]})")
+        return False
+    ok = c >= MUZIK_KORELASYON_ESIGI
+    print(f"[sfx] MUZIK doğrulama: korelasyon {c:.3f} (eşik {MUZIK_KORELASYON_ESIGI:g}), "
+          f"çıktıda müzik payı ~{db:.0f} dB -> {'VAR' if ok else 'YOK'}")
+    print(f"MUZIK_DOGRULA={'OK' if ok else 'YOK'} {muzik_turu}: korelasyon {c:.3f}")
+    return ok
+
+
 ADIM_SENKRON = os.environ.get("MERT_ADIM_SENKRON", "1") != "0"
 # Adım sesi tek seferlik dramatik olay (patlama) değil, sık ve periyodik: konuşmanın üstüne binmesin diye
 # konuşma sırasında kısılır (ortam yatağı kadar derin değil: yürüyüş duyulur kalsın, söz maskelenmesin).
@@ -1517,8 +1562,10 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
         yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))
     t_mux = time.time()
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
+    muzik_ref = None
     if muzik_ham is not None:
-        mix = mix + muzik_izi(ses, n, konusma_var, muzik_ham)
+        muzik_ref = muzik_izi(ses, n, konusma_var, muzik_ham)
+        mix = mix + muzik_ref
     if adim_izi is not None:
         ref = rms(mix)
         tepe = float(np.max(np.abs(adim_izi))) or 1.0
@@ -1548,6 +1595,8 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
     r.stderr = r.stderr.decode(errors="replace")
     if r.returncode != 0:
         raise SystemExit(f"[x] ffmpeg: {r.stderr[-300:]}")
+    if muzik_turu:
+        muzik_dogrula_bildir(out, muzik_ref, muzik_turu)
     motor = "MMAudio" if v2a is not None else \
         ("+".join(getattr(uretici, "kullanilan", None) or []) or "metin motoru")
     print(f"[sfx] tamam: {out}  ({len(olaylar)} efekt, {motor}, ducking {DUCK_DB:.0f} dB, {sure:.2f} sn)")

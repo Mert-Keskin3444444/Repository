@@ -380,6 +380,19 @@ def test_netlik_ipucu_insansiz_sahnede_de_eklenir_el_olmadan():
     assert "sharp well-defined hands and fingers" not in p
 
 
+def test_yumruk_ipucu_yalniz_yumruk_gecince_eklenir():
+    """Faz J takip (KK, Keko Shorts ccccc.mp4 kare 370+ kanıtı): kapalı yumruk boğum/parmak
+    ayrımı olmadan düz 'blob' render ediliyordu, aynı karede açık el doğruydu — EL_POZITIF
+    yumruk pozuna özgü değildi. Yalnız 'yumruk' geçince eklenir."""
+    r = g.gelistir("bir adam sıkılı yumrukla duruyor")
+    p = r["prompt"].lower()
+    assert "sharp well-defined hands and fingers" in p
+    assert "clenched fist with visible knuckle creases" in p
+
+    r2 = g.gelistir("bir adam parkta oturuyor")
+    assert "clenched fist" not in r2["prompt"].lower()
+
+
 def test_tabela_ve_doner_ipuclari_tetiklenince_eklenir():
     """Faz J Madde 6 (Mert): tabela/yazı geçen sahnelerde okunaksız 'AI harfleri', döner eti kulesi
     soyut bir şekle dönüşüyordu. Yalnız ilgili tetikleyici geçince eklenir."""

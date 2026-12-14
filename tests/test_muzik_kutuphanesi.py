@@ -260,6 +260,7 @@ def test_api_muzik_sfx_olmadan_da_calisir_ve_worker_argumani_gecer(srv, monkeypa
     monkeypatch.setattr(srv, "_GELISTIR_OK", False)
     monkeypatch.setattr(srv.state, "PIPE", None)
     monkeypatch.setattr(srv.state, "_GPU_LOCK", asyncio.Lock())
+    monkeypatch.setenv("MERT_MUZIK_ZORUNLU", "0")      # worker None döner: zorunlu modda iş reddedilir (aşağıdaki test)
     yol, uyari = asyncio.run(srv._sfx_uygula("/tmp/x.mp4", [], None, "gerilim_gizem"))
     assert cagri["args"][-1] == "gerilim_gizem" and cagri["args"][1] == []
 
@@ -319,3 +320,107 @@ def test_uc_katman_gomulu_ve_muzik_a_b_farki_olculur(sm, tmp_path):
     assert fark >= 25.0
     # müzik konuşmayı gömmez: konuşurken müzik konuşmadan en az 15 dB kısık
     assert db(_genlik(yb, 440, 0.6, 1.7), _genlik(yb, 220, 0.4, 1.8)) < -15.0
+
+
+# ------------------------------------------------- çıktıda müzik doğrulaması (Keko v2 "sessiz pass")
+
+def test_korelasyon_muzik_varken_yuksek_yokken_sifira_yakin(sm):
+    rng = np.random.default_rng(1)
+    konusma = (0.3 * np.sin(2 * np.pi * 220 * np.arange(6 * SR) / SR) * (np.arange(6 * SR) < 2 * SR)).astype(np.float32)
+    muzik = rng.normal(0, 0.05, 6 * SR).astype(np.float32)
+    c_var, _ = sm.muzik_korelasyonu(konusma + muzik, muzik)
+    c_yok, db_yok = sm.muzik_korelasyonu(konusma + rng.normal(0, 0.05, 6 * SR).astype(np.float32), muzik)
+    assert c_var > 0.3 and c_yok < 0.01 and db_yok < -40
+    # AAC/ffmpeg gecikmesi (~2048 örnek) ölçümü bozmaz
+    gecikmeli = np.concatenate([np.zeros(2048, np.float32), konusma + muzik])[:6 * SR]
+    assert sm.muzik_korelasyonu(gecikmeli, muzik)[0] > 0.25
+
+
+def test_karistir_muzikli_cikti_dogrulanir_OK(sm, tmp_path, capsys):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _konusmali_video(v)
+    sm.karistir(str(v), [], str(out), muzik_turu="komik_neseli", muzik_uretici=_muzik_440)
+    kayit = capsys.readouterr().out
+    satir = [x for x in kayit.splitlines() if x.startswith("MUZIK_DOGRULA=")]
+    assert satir and satir[-1].startswith("MUZIK_DOGRULA=OK"), kayit
+
+
+def test_keko_v2_senaryosu_muziksiz_cikti_YOK_der(sm, tmp_path, capsys):
+    """Müzik miks'e hiç girmediyse (kütüphane yok / çıktı müziksiz) doğrulama YOK döner."""
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _konusmali_video(v)
+    sm.karistir(str(v), [], str(out), muzik_turu=None)
+    ref, _, _ = _muzik_440("komik_neseli", 6.0, 0)
+    capsys.readouterr()
+    assert sm.muzik_dogrula_bildir(str(out), ref, "komik_neseli") is False      # müziksiz dosya + referans
+    assert "MUZIK_DOGRULA=YOK" in capsys.readouterr().out
+    assert sm.muzik_dogrula_bildir(str(out), None, "komik_neseli") is False     # müzik hiç üretilemedi
+    assert "hiç girmedi" in capsys.readouterr().out
+
+
+def test_kutuphane_yoksa_dogrulama_YOK_basar(sm, tmp_path, capsys, monkeypatch):
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    _konusmali_video(v)
+    monkeypatch.setattr(MK, "VARSAYILAN_DIZIN", str(tmp_path / "yok"))
+    sm.karistir(str(v), [], str(out), muzik_turu="komik_neseli")
+    kayit = capsys.readouterr().out
+    assert "MUZIK_DOGRULA=YOK" in kayit and "SFX_UYARI=" in kayit
+
+
+def _sfx_sahte(srv, monkeypatch, tmp_path, sonuc, stdout="", rc=0):
+    import asyncio
+    import types
+    out = tmp_path / "x_sfx.mp4"
+
+    async def sahte_in_thread(fn, *a):
+        if fn is srv.workers._sfx_worker:
+            if sonuc is None:
+                return None
+            out.write_bytes(b"x" * 100)
+            return types.SimpleNamespace(returncode=rc, stdout=stdout, stderr="hata")
+        return fn(*a)
+    monkeypatch.setattr(srv.workers, "_in_thread", sahte_in_thread)
+    monkeypatch.setattr(srv, "_GELISTIR_OK", False)
+    monkeypatch.setattr(srv.state, "PIPE", None)
+    monkeypatch.setattr(srv.state, "_GPU_LOCK", asyncio.Lock())
+    (tmp_path / "x.mp4").write_bytes(b"v" * 100)
+    return str(tmp_path / "x.mp4")
+
+
+def test_sunucu_istenen_muzik_olculemezse_isi_reddeder(srv, monkeypatch, tmp_path):
+    import asyncio
+    yol = _sfx_sahte(srv, monkeypatch, tmp_path, True, stdout="MUZIK_DOGRULA=YOK komik_neseli: korelasyon 0.001\n")
+    with pytest.raises(RuntimeError, match="MUZIK_YOK"):
+        asyncio.run(srv._sfx_uygula(yol, [], None, "komik_neseli"))
+
+
+def test_sunucu_dogrulama_satiri_yoksa_da_reddeder(srv, monkeypatch, tmp_path):
+    import asyncio
+    yol = _sfx_sahte(srv, monkeypatch, tmp_path, True, stdout="[sfx] tamam\n")      # eski sfx_miks: sessiz pass olmasın
+    with pytest.raises(RuntimeError, match="doğrulama satırı yok"):
+        asyncio.run(srv._sfx_uygula(yol, [], None, "komik_neseli"))
+
+
+def test_sunucu_worker_yoksa_veya_basarisizsa_muzik_istenen_is_reddedilir(srv, monkeypatch, tmp_path):
+    import asyncio
+    yol = _sfx_sahte(srv, monkeypatch, tmp_path, None)
+    with pytest.raises(RuntimeError, match="MUZIK_YOK"):
+        asyncio.run(srv._sfx_uygula(yol, [], None, "komik_neseli"))
+
+
+def test_sunucu_dogrulama_OK_ise_gecer_ve_zorunlu_kapaliysa_yalniz_uyarir(srv, monkeypatch, tmp_path):
+    import asyncio
+    yol = _sfx_sahte(srv, monkeypatch, tmp_path, True, stdout="MUZIK_DOGRULA=OK komik_neseli: korelasyon 0.4\n")
+    cikti, uyari = asyncio.run(srv._sfx_uygula(yol, [], None, "komik_neseli"))
+    assert cikti.endswith("_sfx.mp4")
+    monkeypatch.setenv("MERT_MUZIK_ZORUNLU", "0")
+    yol = _sfx_sahte(srv, monkeypatch, tmp_path, True, stdout="MUZIK_DOGRULA=YOK komik_neseli: x\n")
+    cikti, uyari = asyncio.run(srv._sfx_uygula(yol, [], None, "komik_neseli"))
+    assert cikti.endswith("_sfx.mp4")
+
+
+def test_muzik_istenmediyse_dogrulama_aranmaz(srv, monkeypatch, tmp_path):
+    import asyncio
+    yol = _sfx_sahte(srv, monkeypatch, tmp_path, True, stdout="")
+    cikti, uyari = asyncio.run(srv._sfx_uygula(yol, [{"sfx": "rain", "mod": "ortam"}], None, None))
+    assert cikti.endswith("_sfx.mp4")

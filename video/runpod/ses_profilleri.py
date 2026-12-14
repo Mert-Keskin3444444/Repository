@@ -190,6 +190,19 @@ def _destekli(fn, kw: dict) -> dict:
     return {k: v for k, v in kw.items() if k in params}
 
 
+def _tohumla(tohum: int) -> None:
+    import random
+    random.seed(tohum)
+    np.random.seed(tohum)
+    try:
+        import torch
+        torch.manual_seed(tohum)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(tohum)
+    except ImportError:
+        pass
+
+
 def tasarim_referansi_uret(model, profil: SesProfili, ses_klasoru: str, sr: int) -> str:
     """VoxCPM2 voice design: tariften BİR kez, sabit tohumla referans üretir ve diske kilitler.
     Sonraki çağrılar dosyayı yeniden kullanır (profil sesi videodan videoya aynı kalır)."""
@@ -199,7 +212,17 @@ def tasarim_referansi_uret(model, profil: SesProfili, ses_klasoru: str, sr: int)
     import soundfile as sf
     kw = _destekli(model.generate, dict(text=f"({profil.tasarim}){TASARIM_METNI}", cfg_value=2.0,
                                        inference_timesteps=10, seed=TASARIM_TOHUM, retry_badcase=True))
-    wav = np.asarray(model.generate(**kw), dtype=np.float32)
+    try:
+        wav = model.generate(**kw)
+    except TypeError as e:
+        # Pod'daki voxcpm: generate(**kwargs) imzası seed'i kabul ediyor görünüp iç _generate()'e
+        # geçirince TypeError veriyor (14 Ara pod A/B'si). Tohumu torch'a verip seed'siz tekrar dene.
+        if "seed" not in str(e) or "seed" not in kw:
+            raise
+        kw.pop("seed")
+        _tohumla(TASARIM_TOHUM)
+        wav = model.generate(**kw)
+    wav = np.asarray(wav, dtype=np.float32)
     sure = len(wav) / sr
     if not np.all(np.isfinite(wav)) or sure < 3.0 or float(np.sqrt(np.mean(wav ** 2))) < 1e-3:
         raise RuntimeError(f"'{profil.ad}' tasarım referansı geçersiz ({sure:.1f} sn); dosya kilitlenmedi")

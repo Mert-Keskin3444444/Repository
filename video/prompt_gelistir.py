@@ -916,6 +916,13 @@ KESKINLIK_POZITIF = "crisp sharp focus, zero motion blur"
 KESKINLIK_NEGATIF = "motion blur, soft focus, hazy, blurry"
 EL_POZITIF = "sharp well-defined hands and fingers"
 EL_NEGATIF = "blurry hands, morphing fingers, fused fingers, mutated hands"
+# Faz J takip (KK, Keko Shorts ccccc.mp4 kare 370+ kanıtı): EL_POZITIF açık el/parmak pozları için
+# yazılmıştı, kapalı yumruk pozuna özgü değil — aynı karede açık el (işaret parmağı) doğru render
+# olurken kapalı yumruk boğum/parmak ayrımı olmayan düz "blob" oluyordu. Yalnız yumruk geçince eklenir.
+# Mert #307 onay notu (14 Ara): "fist\w*" açık \w* "fistül/fistula" kelimesini de yakalıyordu;
+# yalnız "fist(s)" kelimesini kelime sınırıyla eşleştirecek şekilde daraltıldı.
+_YUMRUK_ISTEK = re.compile(r"(?<!\w)(?:yumru[kğ]\w*|fists?\b)", re.I)
+YUMRUK_POZITIF = "clenched fist with visible knuckle creases and separated fingers"
 
 # İnsansı doğal hareket (Faz F Görev 3): robotik/kukla gibi sert yürüyüş. Türün hareket cümlesi ve HIZ_IPUCU
 # zaten "natural/fluid motion" diyor; kelime bütçesi için yalnız yeni bilgi (duruş, ağırlık aktarımı) eklenir.
@@ -973,12 +980,14 @@ _DONER_ISTEK = re.compile(r"(?<!\w)(?:d[öo]ner\w*|kebap\w*|[şs]avurma\w*|gyro\
 DONER_POZITIF = "authentic stacked vertical doner meat spit, realistic shop background, clean lighting"
 
 
-def _netlik_ipucu(anatomi):
+def _netlik_ipucu(anatomi, tr=""):
     """Faz J Madde 4: netlik + (insanlıysa) el ipucu — "doku" etiketiyle, bütçe zorlarsa diğer
     doku öğeleriyle birlikte düşer (bütçe sıfır toplamlı, bkz. _ek_ipucu notu)."""
     parcalar = [KESKINLIK_POZITIF]
     if anatomi.get("eller"):
         parcalar.append(EL_POZITIF)
+        if _YUMRUK_ISTEK.search(tr or ""):
+            parcalar.append(YUMRUK_POZITIF)
     return ", ".join(parcalar)
 
 
@@ -1117,7 +1126,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             ("son", _mekan_ipucu(tr)),
             ("lens", ls["lens"]),
             ("doku", ls["doku"]),
-            ("doku", _netlik_ipucu(anatomi)),
+            ("doku", _netlik_ipucu(anatomi, tr)),
         ]
         negatif = ls["negatif"]
     else:
@@ -1141,7 +1150,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             isik,
             ("lens", t["lens"]),
             ("doku", t["doku"]),
-            ("doku", _netlik_ipucu(anatomi)),
+            ("doku", _netlik_ipucu(anatomi, tr)),
             ("son", t.get("son", g["ortak_son"])),
             ("son", _mekan_ipucu(tr)),
         ]
@@ -1415,7 +1424,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         isik_k4 or None,
         ("lens", lens_k2 or None),
         ("doku", doku_k5 or None),
-        ("doku", _netlik_ipucu(anatomi)),
+        ("doku", _netlik_ipucu(anatomi, tr)),
         ("sfx", sfx_ipucu or None),
         ("son", t.get("son") or g.get("ortak_son", "") or None),
         ("son", _mekan_ipucu(tr)),
