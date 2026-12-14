@@ -20,6 +20,8 @@ Komutlar:
   python ses_profilleri.py ornekler --out /workspace/outputs/ses_profilleri_ab/
         # Varsayılan (profilsiz) + her profil aynı metinle üretilir, rapor.json + RAPOR.md yazılır.
         # Regresyon kanıtı: "varsayilan" satırı bugünkü yolla birebir aynı komuttur.
+  /workspace/envs/voxcpm/bin/python ses_profilleri.py ornekler --uzun --out /workspace/outputs/ses_profilleri_ab_uzun/
+        # Çok parçalı metin: doğal birleştirmenin parça arası etkisi (durak std/maks) burada ölçülür.
 
 Bağımlılık: yalnız numpy (CI'da sınanır). Perde kaydırma librosa ister (voxcpm ortamında var).
 """
@@ -203,38 +205,101 @@ def _tohumla(tohum: int) -> None:
         pass
 
 
-def tasarim_referansi_uret(model, profil: SesProfili, ses_klasoru: str, sr: int) -> str:
-    """VoxCPM2 voice design: tariften BİR kez, sabit tohumla referans üretir ve diske kilitler.
-    Sonraki çağrılar dosyayı yeniden kullanır (profil sesi videodan videoya aynı kalır)."""
-    hedef = tasarim_yolu(profil, ses_klasoru)
-    if os.path.isfile(hedef):
-        return hedef
-    import soundfile as sf
+# Tasarım referansı kalite kapısı (14 Ara pod A/B'si): ince erkek tasarımı F0 201 Hz ile kadın aralığına
+# kaçtı, kalın kadın tasarımından klonlanan ses 0,92 sn duraklar ve 67 sn'lik (ref yolunda ~40 sn) çıktı
+# verdi. Model tarifi her tohumda farklı yorumluyor; kapıdan geçmeyen referans KİLİTLENMEZ.
+F0_ARALIK = {"erkek": (70.0, 165.0), "kadin": (150.0, 330.0)}   # konuşma F0 medyanı (Hz)
+TASARIM_SURE = (4.0, 14.0)            # TASARIM_METNI (~37 hece) için makul okuma süresi (sn)
+TASARIM_DURAK_MAKS = 0.7              # referanstaki en uzun iç durak (sn); uzun duraklar klona taşınıyor
+TASARIM_DENEME = 3                    # TASARIM_TOHUM, +1, +2
+
+
+class TasarimReddedildi(RuntimeError):
+    """Hiçbir tohum kalite kapısından geçmedi; çağıran ref yöntemine düşmeli."""
+
+
+def tasarim_denetle(wav: np.ndarray, sr: int, profil: SesProfili) -> str | None:
+    """Tasarım referansını denetler; sorun varsa Türkçe sebep, yoksa None."""
+    wav = np.asarray(wav, dtype=np.float64)
+    if wav.size == 0 or not np.all(np.isfinite(wav)) or float(np.sqrt(np.mean(wav ** 2))) < 1e-3:
+        return "boş/sessiz ya da geçersiz örnek"
+    sure = len(wav) / sr
+    if not TASARIM_SURE[0] <= sure <= TASARIM_SURE[1]:
+        return f"süre {sure:.1f} sn ({TASARIM_SURE[0]:.0f}-{TASARIM_SURE[1]:.0f} dışında)"
+    f0 = _f0_medyan(wav, sr)
+    alt, ust = F0_ARALIK[profil.taban]
+    if not np.isfinite(f0) or not alt <= f0 <= ust:
+        return f"F0 medyanı {f0:.0f} Hz ({profil.taban} aralığı {alt:.0f}-{ust:.0f} Hz dışında)"
+    d = duraksama_olc(wav, sr)
+    if d.get("durak_maks_sn", 0.0) > TASARIM_DURAK_MAKS:
+        return f"en uzun durak {d['durak_maks_sn']:.2f} sn (> {TASARIM_DURAK_MAKS} sn)"
+    return None
+
+
+def _tasarim_uret(model, profil: SesProfili, tohum: int):
     kw = _destekli(model.generate, dict(text=f"({profil.tasarim}){TASARIM_METNI}", cfg_value=2.0,
-                                       inference_timesteps=10, seed=TASARIM_TOHUM, retry_badcase=True))
+                                       inference_timesteps=10, seed=tohum, retry_badcase=True))
     try:
-        wav = model.generate(**kw)
+        return model.generate(**kw)
     except TypeError as e:
         # Pod'daki voxcpm: generate(**kwargs) imzası seed'i kabul ediyor görünüp iç _generate()'e
         # geçirince TypeError veriyor (14 Ara pod A/B'si). Tohumu torch'a verip seed'siz tekrar dene.
         if "seed" not in str(e) or "seed" not in kw:
             raise
         kw.pop("seed")
-        _tohumla(TASARIM_TOHUM)
-        wav = model.generate(**kw)
-    wav = np.asarray(wav, dtype=np.float32)
-    sure = len(wav) / sr
-    if not np.all(np.isfinite(wav)) or sure < 3.0 or float(np.sqrt(np.mean(wav ** 2))) < 1e-3:
-        raise RuntimeError(f"'{profil.ad}' tasarım referansı geçersiz ({sure:.1f} sn); dosya kilitlenmedi")
-    wav = wav * (10 ** (-20 / 20) / (np.sqrt(np.mean(wav ** 2)) + 1e-9))   # tts.referansi_hazirla ile aynı -20 dBFS
-    os.makedirs(os.path.dirname(hedef), exist_ok=True)
-    gecici = hedef + ".tmp.wav"
-    sf.write(gecici, np.clip(wav, -0.98, 0.98), sr)
-    os.replace(gecici, hedef)
-    with open(hedef[:-4] + ".txt", "w", encoding="utf-8") as f:
-        f.write(TASARIM_METNI)
-    print(f"[profil] {profil.ad}: tasarım referansı kilitlendi ({sure:.1f} sn) -> {hedef}")
-    return hedef
+        _tohumla(tohum)
+        return model.generate(**kw)
+
+
+def tasarim_onbellek_gecerli(yol: str, profil: SesProfili) -> bool:
+    """Diskteki kilitli tasarım referansı kapıdan geçiyor mu? Kapı öncesi kilitlenmiş kötü dosyalar
+    (ör. 14 Ara'daki 201 Hz ince erkek) böylece kendiliğinden yenilenir."""
+    if not os.path.isfile(yol):
+        return False
+    try:
+        import soundfile as sf
+        y, sr = sf.read(yol, dtype="float32", always_2d=False)
+    except Exception as e:   # okunamayan dosya da geçersiz: yeniden üretilsin, sessizce kullanılmasın
+        print(f"[profil] {profil.ad}: kilitli tasarım okunamadı ({type(e).__name__}); yenilenecek", file=sys.stderr)
+        return False
+    if y.ndim > 1:
+        y = y.mean(axis=1)
+    sebep = tasarim_denetle(y, sr, profil)
+    if sebep:
+        print(f"[profil] {profil.ad}: kilitli tasarım referansı kapıdan geçmiyor ({sebep}); yenilenecek",
+              file=sys.stderr)
+    return sebep is None
+
+
+def tasarim_referansi_uret(model, profil: SesProfili, ses_klasoru: str, sr: int) -> str:
+    """VoxCPM2 voice design: tariften referans üretir, KALİTE KAPISINDAN geçeni diske kilitler.
+    Tohumlar sırayla denenir (TASARIM_DENEME); hiçbiri geçmezse TasarimReddedildi (çağıran ref'e düşer).
+    Sonraki çağrılar geçerli kilidi yeniden kullanır (profil sesi videodan videoya aynı kalır)."""
+    hedef = tasarim_yolu(profil, ses_klasoru)
+    if tasarim_onbellek_gecerli(hedef, profil):
+        return hedef
+    import soundfile as sf
+    sebepler = []
+    for k in range(TASARIM_DENEME):
+        tohum = TASARIM_TOHUM + k
+        wav = np.asarray(_tasarim_uret(model, profil, tohum), dtype=np.float32)
+        sebep = tasarim_denetle(wav, sr, profil)
+        if sebep:
+            sebepler.append(f"tohum {tohum}: {sebep}")
+            print(f"[profil] {profil.ad}: tasarım reddedildi ({sebepler[-1]})", file=sys.stderr)
+            continue
+        sure = len(wav) / sr
+        wav = wav * (10 ** (-20 / 20) / (np.sqrt(np.mean(wav ** 2)) + 1e-9))   # tts.referansi_hazirla ile aynı -20 dBFS
+        os.makedirs(os.path.dirname(hedef), exist_ok=True)
+        gecici = hedef + ".tmp.wav"
+        sf.write(gecici, np.clip(wav, -0.98, 0.98), sr)
+        os.replace(gecici, hedef)
+        with open(hedef[:-4] + ".txt", "w", encoding="utf-8") as f:
+            f.write(TASARIM_METNI)
+        print(f"[profil] {profil.ad}: tasarım referansı kilitlendi (tohum {tohum}, {sure:.1f} sn) -> {hedef}")
+        return hedef
+    raise TasarimReddedildi(f"'{profil.ad}' tasarımı {TASARIM_DENEME} tohumda da kapıdan geçmedi: "
+                            + "; ".join(sebepler))
 
 
 def tasarim_metni(ref_yolu: str) -> str | None:
@@ -495,40 +560,117 @@ AB_METNI = ("Bugün sizlere küçük bir kasabanın hikâyesini anlatacağım. S
             "kokusu yayılır, insanlar birbirine gülümseyerek selam verirdi. 2026 yılında her şey değişti.")
 
 
+# Çok parçalı (tts.parcala 250 karakter sınırı) metin: doğal birleştirmenin parça-arası etkisi ancak
+# bununla ölçülür (14 Ara pod A/B'sinde AB_METNI tek parçaydı, --dogal kolu ölçülemedi).
+UZUN_AB_METNI = (
+    "Yıllar önce, dağların eteğinde küçük bir köy vardı. Köyün insanları sabah erkenden kalkar, tarlalarına "
+    "gider, akşam olunca da meydandaki çınarın altında toplanırdı. Yaşlılar hikâyeler anlatır, çocuklar "
+    "gülerek koşuşturur, kadınlar ise sıcak çaylarını yudumlayarak günün yorgunluğunu atardı. "
+    "Bir gün köye uzaklardan bir yolcu geldi. Üzerinde eski bir palto, elinde de tahta bir sandık vardı. "
+    "Kimse onun kim olduğunu bilmiyordu, ama gözlerindeki sakinlik herkese güven veriyordu. "
+    "Yolcu, çınarın altına oturdu ve sandığını yavaşça açtı. İçinden çıkan şey, köyün kaderini "
+    "sonsuza dek değiştirecekti. Derin bir nefes aldı, gülümsedi ve anlatmaya başladı.")
+
+
+def ab_kollari(yontemler=("ref", "tasarim"), sadece=None):
+    """(ad, tts.py ek argümanları). Sıra no'lu adlar: dinlerken dosyalar aynı sırada dizilir."""
+    kollar = [("00_varsayilan_erkek", ["--ses", "erkek"]), ("00_varsayilan_kadin", ["--ses", "kadin"]),
+              ("01_varsayilan_erkek_dogal", ["--ses", "erkek", "--dogal"]),
+              ("01_varsayilan_kadin_dogal", ["--ses", "kadin", "--dogal"])]
+    kollar += [(f"1{i}_{ad}", ["--profil", ad]) for i, ad in enumerate(PROFILLER)]
+    if "tasarim" in yontemler:
+        kollar += [(f"2{i}_{ad}_tasarim", ["--profil", ad, "--profil-yontem", "tasarim"])
+                   for i, (ad, p) in enumerate(PROFILLER.items()) if p.yontem != "tasarim"]
+    if sadece:
+        kollar = [k for k in kollar if any(s in k[0] for s in sadece)]
+    return kollar
+
+
+AB_ALANLAR = ["parca", "sure_sn", "lufs", "tepe_dbfs", "f0_medyan_hz", "spektral_merkez_hz", "tiz_orani_5k",
+              "durak_sayisi", "durak_ort_sn", "durak_maks_sn", "durak_std_sn", "hece_sn", "uretim_sn"]
+
+
+def rapor_md(rapor: dict, metin: str) -> str:
+    satir = ["| kol | " + " | ".join(AB_ALANLAR) + " |", "|" + "---|" * (len(AB_ALANLAR) + 1)]
+    for ad, m in rapor.items():
+        if "hata" in m:
+            satir.append(f"| {ad} | HATA: {m['hata']} |")
+        else:
+            satir.append(f"| {ad} | " + " | ".join(str(m.get(k, "")) for k in AB_ALANLAR) + " |")
+    return f"# Ses profilleri A/B (VoxCPM2)\n\nMetin: {metin}\n\n" + "\n".join(satir) + "\n"
+
+
+def _model_onbellegi():
+    """tts.main()'i aynı süreçte kol kol çağırırken VoxCPM2'nin her kolda yeniden yüklenmemesi için
+    from_pretrained'i önbelleğe sarar (16 kol: ~16×35 sn yükleme yerine bir kez)."""
+    import voxcpm
+    asil, depo = voxcpm.VoxCPM.from_pretrained, {}
+
+    def onbellekli(**k):
+        anahtar = (k.get("hf_model_id"), k.get("load_denoiser"), k.get("optimize"))
+        if anahtar not in depo:
+            depo[anahtar] = asil(**k)
+        return depo[anahtar]
+    voxcpm.VoxCPM.from_pretrained = staticmethod(onbellekli)
+
+
+def _mp3(wav: str) -> None:
+    """Dinleme kopyası (mp3/ alt klasörü, 96 kbps); ffmpeg yoksa sessizce atlanmaz, uyarır."""
+    hedef = os.path.join(os.path.dirname(wav), "mp3", os.path.basename(wav)[:-4] + ".mp3")
+    os.makedirs(os.path.dirname(hedef), exist_ok=True)
+    ff = "/usr/bin/ffmpeg" if os.path.isfile("/usr/bin/ffmpeg") else "ffmpeg"   # pod: conda ffmpeg'de lame yok olabilir
+    r = subprocess.run([ff, "-v", "error", "-y", "-i", wav, "-c:a", "libmp3lame", "-b:a", "96k", hedef],
+                       capture_output=True, text=True)
+    if r.returncode:
+        print(f"[!] mp3 kopyası yazılamadı ({os.path.basename(wav)}): {r.stderr[-200:]}", file=sys.stderr)
+
+
 def _ornekler(a):
-    tts = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts.py")
-    py = a.python or sys.executable
+    import time
+    metin = UZUN_AB_METNI if a.uzun else a.text
     os.makedirs(a.out, exist_ok=True)
-    kollar = [("varsayilan_erkek", ["--ses", "erkek"]), ("varsayilan_kadin", ["--ses", "kadin"]),
-              ("varsayilan_erkek_dogal", ["--ses", "erkek", "--dogal"]),
-              ("varsayilan_kadin_dogal", ["--ses", "kadin", "--dogal"])]
-    for ad, p in PROFILLER.items():
-        kollar.append((ad, ["--profil", ad]))
-        if "tasarim" in a.yontemler and p.yontem != "tasarim":
-            kollar.append((ad + "_tasarim", ["--profil", ad, "--profil-yontem", "tasarim"]))
-    rapor = {}
-    for ad, ek in kollar:
-        if a.sadece and not any(s in ad for s in a.sadece):
+    tts_yolu = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts.py")
+    tek_surec = not a.python
+    if tek_surec:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        _model_onbellegi()
+        import tts as tts_mod
+    parca = len(tts_mod.parcala(tts_mod.metni_hazirla(metin))) if tek_surec else None
+    rj = os.path.join(a.out, "rapor.json")
+    rapor = json.load(open(rj, encoding="utf-8")) if a.devam and os.path.isfile(rj) else {}
+    for ad, ek in ab_kollari(a.yontemler, a.sadece):
+        if a.devam and ad in rapor and "hata" not in rapor[ad]:
             continue
         cikti = os.path.join(a.out, ad + ".wav")
-        komut = [py, tts, "--motor", "voxcpm2", "--text", a.text, "--out", cikti] + ek
-        print("[ab]", " ".join(komut[2:]))
-        r = subprocess.run(komut)
-        if r.returncode or not os.path.isfile(cikti):
-            rapor[ad] = {"hata": f"çıkış kodu {r.returncode}"}
-            continue
-        rapor[ad] = olc(*_oku(cikti), metin=a.text)
-    with open(os.path.join(a.out, "rapor.json"), "w", encoding="utf-8") as f:
-        json.dump(rapor, f, ensure_ascii=False, indent=2)
-    alanlar = ["sure_sn", "lufs", "tepe_dbfs", "kirpilma_orani", "f0_medyan_hz", "spektral_merkez_hz",
-               "tiz_orani_5k", "sessizlik_orani", "durak_sayisi", "durak_ort_sn", "durak_maks_sn",
-               "durak_std_sn", "hece_sn"]
-    satir = ["| kol | " + " | ".join(alanlar) + " |", "|" + "---|" * (len(alanlar) + 1)]
-    for ad, m in rapor.items():
-        satir.append(f"| {ad} | " + " | ".join(str(m.get(k, m.get("hata", ""))) for k in alanlar) + " |")
-    with open(os.path.join(a.out, "RAPOR.md"), "w", encoding="utf-8") as f:
-        f.write(f"# Ses profilleri A/B\n\nMetin: {a.text}\n\n" + "\n".join(satir) + "\n")
-    print("\n".join(satir))
+        arg = ["--motor", "voxcpm2", "--text", metin, "--out", cikti] + ek
+        print("[ab]", ad, " ".join(ek), flush=True)
+        t0 = time.time()
+        try:
+            if tek_surec:
+                eski = sys.argv
+                sys.argv = ["tts.py"] + arg
+                try:
+                    tts_mod.main()
+                finally:
+                    sys.argv = eski
+            else:
+                r = subprocess.run([a.python, tts_yolu] + arg)
+                if r.returncode:
+                    raise RuntimeError(f"çıkış kodu {r.returncode}")
+            m = olc(*_oku(cikti), metin=metin)
+            m.update(parca=parca, uretim_sn=round(time.time() - t0, 1))
+            rapor[ad] = {k: (float(v) if isinstance(v, np.floating) else v) for k, v in m.items()}
+            _mp3(cikti)
+        except BaseException as e:   # SystemExit dahil: bir kol düşse de diğerleri koşsun
+            if isinstance(e, KeyboardInterrupt):
+                raise
+            rapor[ad] = {"hata": repr(e)[:200]}
+        print("[ab]", ad, rapor[ad], flush=True)
+        with open(rj, "w", encoding="utf-8") as f:            # her koldan sonra: yarıda kalırsa --devam
+            json.dump(rapor, f, ensure_ascii=False, indent=1)
+        with open(os.path.join(a.out, "RAPOR.md"), "w", encoding="utf-8") as f:
+            f.write(rapor_md(rapor, metin))
+    print(rapor_md(rapor, metin))
 
 
 def main(argv=None):
@@ -540,7 +682,10 @@ def main(argv=None):
     e = alt.add_parser("ornekler")
     e.add_argument("--out", required=True)
     e.add_argument("--text", default=AB_METNI)
-    e.add_argument("--python", help="voxcpm ortamının python'u (varsayılan: bu python)")
+    e.add_argument("--python", help="kolları bu python'la ayrı süreçte koştur (yavaş: her kol modeli yeniden "
+                   "yükler). Verilmezse bu süreçte, model bir kez yüklenerek koşar (voxcpm ortamından çalıştırın)")
+    e.add_argument("--uzun", action="store_true", help="çok parçalı uzun metin (doğal birleştirme A/B'si)")
+    e.add_argument("--devam", action="store_true", help="rapor.json'da başarılı kolları atla, kalanları koş")
     e.add_argument("--yontemler", nargs="+", default=["ref", "tasarim"], choices=YONTEMLER)
     e.add_argument("--sadece", nargs="*", help="yalnız adında bu parçalar geçen kollar")
     a = p.parse_args(argv)
