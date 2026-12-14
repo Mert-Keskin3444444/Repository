@@ -919,7 +919,9 @@ EL_NEGATIF = "blurry hands, morphing fingers, fused fingers, mutated hands"
 # Faz J takip (KK, Keko Shorts ccccc.mp4 kare 370+ kanıtı): EL_POZITIF açık el/parmak pozları için
 # yazılmıştı, kapalı yumruk pozuna özgü değil — aynı karede açık el (işaret parmağı) doğru render
 # olurken kapalı yumruk boğum/parmak ayrımı olmayan düz "blob" oluyordu. Yalnız yumruk geçince eklenir.
-_YUMRUK_ISTEK = re.compile(r"(?<!\w)(?:yumru[kğ]\w*|fist\w*)", re.I)
+# Mert #307 onay notu (14 Ara): "fist\w*" açık \w* "fistül/fistula" kelimesini de yakalıyordu;
+# yalnız "fist(s)" kelimesini kelime sınırıyla eşleştirecek şekilde daraltıldı.
+_YUMRUK_ISTEK = re.compile(r"(?<!\w)(?:yumru[kğ]\w*|fists?\b)", re.I)
 YUMRUK_POZITIF = "clenched fist with visible knuckle creases and separated fingers"
 
 # İnsansı doğal hareket (Faz F Görev 3): robotik/kukla gibi sert yürüyüş. Türün hareket cümlesi ve HIZ_IPUCU
