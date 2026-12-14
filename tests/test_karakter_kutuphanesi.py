@@ -60,9 +60,19 @@ def test_onek_uygula_metnin_basina_ekler():
     assert sonuc.startswith("keko_v1, young Turkish man, exact same face, a man walks")
 
 
-def test_onek_uygula_tetikleyici_zaten_varsa_cifte_eklemez():
+def test_onek_uygula_tetikleyici_metnin_ortasinda_gecse_bile_kimlik_kilidi_dusmez():
+    """KK incelemesi (#300): kullanıcı sahne promptunda karakteri kendi tetikleyici adıyla
+    anarsa ("keko_v1 bir kafede oturuyor" gibi — en gerçekçi senaryo) eski kod kimlik bloğunun
+    TAMAMINI atlıyordu. _kimlik_kilidi_uygula istek başına tam bir kez çağrıldığı için
+    idempotency kontrolüne gerek yok; önek her zaman eklenir."""
     onek = "keko_v1, young Turkish man, exact same face"
     metin = "keko_v1 walks down the street"
+    assert kk.onek_uygula(metin, onek) == f"{onek}, {metin}"
+
+
+def test_onek_uygula_onek_zaten_basta_varsa_tekrar_eklemez():
+    onek = "keko_v1, young Turkish man, exact same face"
+    metin = f"{onek}, a man walks down the street"
     assert kk.onek_uygula(metin, onek) == metin
 
 

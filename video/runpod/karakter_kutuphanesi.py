@@ -61,12 +61,20 @@ def kimlik_onek(lora_path, lora_dir=None):
 
 def onek_uygula(metin, onek):
     """onek'i metnin EN BAŞINA ekler; onek boşsa metni, metin boşsa öneki aynen döner.
-    Tetikleyici kelime zaten metinde geçiyorsa çifte eklemeyi önler."""
+
+    KK incelemesi (#300): eskiden "tetikleyici kelime metinde HERHANGİ bir yerde geçiyorsa
+    önek tamamen atlanır" kontrolü vardı — bu, kullanıcının sahne promptunda karakteri kendi
+    tetikleyici adıyla anması gibi en gerçekçi senaryoda kimlik bloğunun TAMAMEN düşmesine
+    sebep oluyordu (PR'ın çözmeye çalıştığı hatayı tam da bu durumda çözmüyordu).
+    `_kimlik_kilidi_uygula` (server_main.py) zaten istek başına TAM OLARAK BİR KEZ çağrılıyor
+    (üç dönüş yolundan yalnız biri çalışır, hiçbiri tekrar/iç içe çağırmaz) — yani zaten-önek-
+    eklenmiş bir metin üzerinde ikinci kez çalışma riski yok, idempotency kontrolüne gerek yok.
+    Yalnızca onek metnin BAŞINDA zaten varsa (örn. üst katman tarafından önceden eklenmişse)
+    tekrar eklenmez; metnin ortasında geçen tetikleyici önekin eklenmesini engellemez."""
     if not onek:
         return metin
     if not metin:
         return onek
-    ilk_sozcuk = onek.split(",")[0].strip().lower()
-    if ilk_sozcuk and ilk_sozcuk in metin.lower():
+    if metin.lower().startswith(onek.lower()):
         return metin
     return f"{onek}, {metin}"
