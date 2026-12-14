@@ -169,6 +169,62 @@ def test_lipsync_icin_her_ornek_karede_yuz_gerekir(monkeypatch, tmp_path, capsys
     assert _yuz_kontrol_calistir(monkeypatch, tmp_path, capsys, yuzlu) == (kod, satir)
 
 
+@pytest.mark.parametrize("n,beklenen", [(81, 8), (80, 8), (300, 20), (600, 40), (2000, 64), (5, 8)])
+def test_varsayilan_ornek_sayisi_kare_sayisiyla_olceklenir(n, beklenen):
+    """Mert bulgusu (14 Ara, dikey 9:16 4K): sabit 8 örnek 4K60 (600 kare) gibi uzun videolarda
+    çok seyrek kalıp LatentSync'in arada çöktüğü kareyi kaçırıyordu ("YUZ=var 8/8" denip sonra
+    yine de "Face not detected" ile düşmüş, Wan boşuna ~100 s'de geri yüklenmiş). Artık kare
+    sayısına orantılı örnekleniyor (81/Turbo'da eskisi gibi 8, 600/4K60'ta 40, 64'te tavanlı)."""
+    assert _yuz_kontrol_modulu().varsayilan_ornek_sayisi(n) == beklenen
+
+
+def test_uzun_videoda_eski_sabit_8_ornek_kacirdigi_karede_artik_yakalar(monkeypatch, tmp_path, capsys):
+    """600 kareli (4K60 10 sn) bir videoda yüzsüz TEK kare kare 300'de (eski sabit 8 örnekten
+    (0,86,171,257,343,429,514,600'e yakın indislerden) tamamen kaçan bir konum) — yeni (40
+    örnek) ölçekleme bunu yakalamalı, eski sabit-8 yakalamazdı."""
+    m = _yuz_kontrol_modulu()
+    monkeypatch.setattr(m, "LS_DIR", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    n = 600
+
+    class _KareIdx:
+        def __init__(self, i):
+            self.i = i
+
+        def asnumpy(self):
+            return self
+
+    decord = types.ModuleType("decord")
+    decord.VideoReader = lambda yol: [_KareIdx(i) for i in range(n)]
+    fd = types.ModuleType("latentsync.utils.face_detector")
+
+    class FaceDetector:
+        def __init__(self, device):
+            pass
+
+        def __call__(self, kare):
+            # Kare 350-420 arası yüzsüz: eski 8-örnek indisleri (0,86,171,257,342,428,513,599)
+            # bu aralığı 342/428 ile çevreliyor ama HİÇBİRİ içine düşmüyor (86 karelik kör nokta).
+            return (None if kare.i in range(350, 421) else "kutu", None)
+    fd.FaceDetector = FaceDetector
+    for ad, mod in (("decord", decord), ("latentsync", types.ModuleType("latentsync")),
+                    ("latentsync.utils", types.ModuleType("latentsync.utils")),
+                    ("latentsync.utils.face_detector", fd)):
+        monkeypatch.setitem(sys.modules, ad, mod)
+
+    eski_indisler = m.ornek_indisleri(n, 8)
+    assert not (set(range(350, 421)) & set(eski_indisler)), "eski sabit-8 örnek zaten kaçırmıyorsa test anlamsız"
+    yeni_indisler = m.ornek_indisleri(n, m.varsayilan_ornek_sayisi(n))
+    assert set(range(350, 421)) & set(yeni_indisler), "yeni otomatik örnekleme de kaçırıyorsa test anlamsız"
+
+    monkeypatch.setattr(sys, "argv", ["yuz_kontrol.py", str(tmp_path / "v.mp4")])
+    kod = m.main()
+    satir = capsys.readouterr().out.strip().splitlines()[-1]
+    assert kod == 2 and satir.startswith("YUZ=eksik"), (
+        f"yeni otomatik ölçekli örnekleme (40) 600 kareli videoda eksik yüzü yakalayamadı: {satir}"
+    )
+
+
 def test_sunucu_baslat_yardimci_betikleri_indirir():
     metin = (RUNPOD / "sunucu_baslat.sh").read_text(encoding="utf-8")
     for b in ("hd60.py", "renk_duzenle.py", "rife_interp.py", "tts.py", "tts_duygu.py",
