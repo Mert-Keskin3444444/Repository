@@ -1445,8 +1445,49 @@ def adim_hazirla(video, olaylar, sure, uretici=None):
     return iz
 
 
+# Sahne geçiş SFX'i (Faz K M5): çok sahneli Shorts'ta her sahne kesim anına kısa, yumuşak bir "whoosh".
+# Üretici model gerekmez: tohumlu gürültü + yükselen alçak geçiren + Hann zarfı (0.28 sn). Seviye konuşmanın
+# RMS'ine göre GECIS_DB (-12 dB); konuşma yoksa sabit referans. Tek seferlik olay gibi kısılmaz.
+GECIS_SN = 0.28
+GECIS_DB = -12.0
+GECIS_REF_RMS = 0.08
+
+
+def gecis_sesi(sr=SR, sure=GECIS_SN, tohum=77):
+    """Birim RMS'li yumuşak geçiş sesi: dizi uzunluğu sure*sr. Başı ve sonu sıfıra iner (tık yok)."""
+    n = int(round(sure * sr))
+    g = np.random.RandomState(tohum).standard_normal(n).astype(np.float64)
+    t = np.linspace(0.0, 1.0, n)
+    fc = 250.0 * (14.0 ** t)                    # 250 Hz -> 3.5 kHz süpürme
+    a = 1.0 - np.exp(-2.0 * np.pi * fc / sr)
+    y = np.empty(n)
+    d = 0.0
+    for i in range(n):
+        d += a[i] * (g[i] - d)
+        y[i] = d
+    y *= np.hanning(n) ** 1.5
+    y -= y.mean()
+    return (y / (np.sqrt(np.mean(y ** 2)) or 1.0)).astype(np.float32)
+
+
+def gecis_izi(ses, n, gecis_sn, konusma_var, sr=SR):
+    """Her kesim anına (sn) geçiş sesini yerleştirir: tepe kesimden ~0.04 sn önce biter, yeni sahne temiz başlar.
+    Seviye: konuşma RMS'i + GECIS_DB (konuşma yoksa GECIS_REF_RMS + GECIS_DB). Çıktı n örnek."""
+    iz = np.zeros(n, np.float32)
+    ref = rms(ses) if konusma_var else GECIS_REF_RMS
+    hedef = ref * 10 ** (GECIS_DB / 20)
+    w = gecis_sesi(sr) * hedef
+    for an in sorted({round(float(a), 3) for a in gecis_sn if 0.2 < float(a) < n / sr - 0.1}):
+        bas = max(0, int(round((an - GECIS_SN + 0.04) * sr)))
+        m = min(len(w), n - bas)
+        if m > 0:
+            iz[bas:bas + m] += w[:m]
+        print(f"[sfx] geçiş SFX {an:.2f} sn (whoosh {GECIS_SN:.2f} sn, {GECIS_DB:g} dB re konuşma)")
+    return iz
+
+
 def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kaynak=None,
-             muzik_turu=None, muzik_uretici=None):
+             muzik_turu=None, muzik_uretici=None, gecis_sn=None):
     """video: sesin karıştırılacağı (teslim edilen) dosya. kaynak: MMAudio'ya koşullandırma olarak
     verilecek video; verilmezse video'nun kendisi. Büyütülmüş 4K çıktıyı koşullandırmaya vermek
     720p -> 4K -> 720p turu demekti: model büyütme ve NVENC artefaktlarından geçmiş görüntü görüyordu."""
@@ -1560,6 +1601,8 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     if sahne_parcalari:
         yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))
+    if gecis_sn:
+        efekt = efekt + gecis_izi(ses, n, gecis_sn, konusma_var)
     t_mux = time.time()
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
     muzik_ref = None
@@ -1611,11 +1654,13 @@ def main():
     p.add_argument("--kaynak", default=None, help="MMAudio koşullandırma videosu (büyütme öncesi kopya)")
     p.add_argument("--muzik-turu", default=None, help="fon müziği türü (komik_neseli, sinematik_epik, "
                                                       "gerilim_gizem, sakin_ambiyans); boşsa müzik yok")
+    p.add_argument("--gecis", default=None, help="sahne kesim anları (sn, virgülle): her birine hafif geçiş SFX'i konur")
     a = p.parse_args()
     olaylar = json.loads(a.olaylar)
-    if not olaylar and not a.muzik_turu:
+    gecis = [float(v) for v in a.gecis.split(",") if v.strip()] if a.gecis else None
+    if not olaylar and not a.muzik_turu and not gecis:
         raise SystemExit("[x] olay yok")
-    karistir(a.video, olaylar, a.out, kaynak=a.kaynak, muzik_turu=a.muzik_turu)
+    karistir(a.video, olaylar, a.out, kaynak=a.kaynak, muzik_turu=a.muzik_turu, gecis_sn=gecis)
 
 
 if __name__ == "__main__":
