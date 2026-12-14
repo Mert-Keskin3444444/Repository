@@ -17,10 +17,24 @@ eskisi gibi davranılır)."""
 import json
 import logging
 import os
+import re
 
 log = logging.getLogger(__name__)
 
 KATALOG_ADI = "karakterler.json"
+
+# Faz K Madde 4 (Mert, Keko v2 viralite incelemesi sonrası): çok sahneli yüz devamlılığı ~%75 —
+# kimlik tarifi çok genel kalınca ("young Turkish man, exact same face" gibi) model tek bir
+# geometrik yüz yerine "o tipe benzeyen" farklı yüzler üretiyor. Beş yüz çapası kategorisinden en
+# az ikisi tarif edilmemişse log.warning ile görünür kılınır (kayıtsız-LoRA uyarısıyla aynı sınıf:
+# sessizce zayıf kilit, fark edilmeden düşük yüz tutarlılığına yol açar).
+_YUZ_CAPASI_KATEGORILERI = {
+    "çene hattı": re.compile(r"jaw\w*|chin\w*", re.I),
+    "burun": re.compile(r"\bnose\w*", re.I),
+    "kaş": re.compile(r"eyebrow\w*|brow\w*", re.I),
+    "bıyık/sakal kalınlığı": re.compile(r"mustache\w*|moustache\w*|beard\w*|stubble\w*", re.I),
+    "saç ayrımı": re.compile(r"hair\w*", re.I),
+}
 
 _onbellek = None
 _onbellek_yol = None
@@ -63,7 +77,21 @@ def kimlik_onek(lora_path, lora_dir=None):
         return ""
     tetikleyici = (kayit.get("tetikleyici") or "").strip().strip(",")
     kimlik = (kayit.get("kimlik") or "").strip().strip(",")
+    _kimlik_zayifligini_denetle(ad, kimlik)
     return ", ".join(p for p in (tetikleyici, kimlik) if p)
+
+
+def _kimlik_zayifligini_denetle(ad, kimlik):
+    """Faz K Madde 4: kimlik tarifi beş yüz çapası kategorisinden (çene hattı, burun, kaş,
+    bıyık/sakal kalınlığı, saç ayrımı) ikiden azını belirtiyorsa uyarı loglanır — çok genel bir
+    tarif ("exact same face" gibi) tek başına tutarlı yüz üretimi için yeterli bir çapa değildir."""
+    eksik = [ad_kat for ad_kat, desen in _YUZ_CAPASI_KATEGORILERI.items() if not desen.search(kimlik or "")]
+    bulunan_sayisi = len(_YUZ_CAPASI_KATEGORILERI) - len(eksik)
+    if bulunan_sayisi < 2:
+        log.warning(
+            "[karakter_kutuphanesi] '%s' kimlik tarifi zayıf (yalnız %d/%d yüz çapası kategorisi "
+            "var, eksik: %s) - çok sahneli yüz tutarlılığı düşük olabilir.",
+            ad, bulunan_sayisi, len(_YUZ_CAPASI_KATEGORILERI), ", ".join(eksik))
 
 
 def onek_uygula(metin, onek):

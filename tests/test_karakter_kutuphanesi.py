@@ -69,6 +69,24 @@ def test_kimlik_onek_lora_secilmemisse_uyari_loglanmaz(katalog_dizini, caplog):
     assert caplog.records == []
 
 
+def test_kimlik_onek_zayif_tarif_icin_uyari_loglar(tmp_path, caplog):
+    """Faz K Madde 4 (Mert): çok genel bir kimlik tarifi ('young man, exact same face' gibi, yüz
+    çapası yok) çok sahneli yüz tutarlılığını düşürüyor — ikiden az çapa kategorisi varsa uyarı."""
+    katalog = {"zayif.safetensors": {"tetikleyici": "zayif_v1", "kimlik": "young man, exact same face"}}
+    (tmp_path / "karakterler.json").write_text(json.dumps(katalog), encoding="utf-8")
+    with caplog.at_level("WARNING", logger="karakter_kutuphanesi"):
+        kk.kimlik_onek(str(tmp_path / "zayif.safetensors"))
+    assert any("zayif.safetensors" in r.message and "kimlik tarifi zayıf" in r.message
+               for r in caplog.records)
+
+
+def test_kimlik_onek_yeterli_tarif_icin_uyari_loglanmaz(katalog_dizini, caplog):
+    """keko_v1 fixture'ı saç + bıyık çapalarını içeriyor (2/5) - uyarı eşiğinin altında kalmaz."""
+    with caplog.at_level("WARNING", logger="karakter_kutuphanesi"):
+        kk.kimlik_onek(str(katalog_dizini / "keko_v1.safetensors"))
+    assert not any("kimlik tarifi zayıf" in r.message for r in caplog.records)
+
+
 def test_onek_uygula_metnin_basina_ekler():
     onek = "keko_v1, young Turkish man, exact same face"
     sonuc = kk.onek_uygula("a man walks down the street", onek)

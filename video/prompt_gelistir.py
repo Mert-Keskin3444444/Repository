@@ -914,7 +914,12 @@ _YAKIN_PLAN = re.compile(r"close[- ]?up|portrait|head and shoulders|headshot", r
 # yakın planda eller kadraj dışında kalabilir, "sharp hands" istemek kadrajı genişletip yüzü küçültür.
 KESKINLIK_POZITIF = "crisp sharp focus, zero motion blur"
 KESKINLIK_NEGATIF = "motion blur, soft focus, hazy, blurry"
-EL_POZITIF = "sharp well-defined hands and fingers"
+# Faz K Madde 3 (Mert, Keko v2 viralite incelemesi sonrası): el/parmak hareketi sırasında (el
+# sallama, selam verme vb.) sahnenin geri kalanı net kalırken eller motion-blur'a giriyordu —
+# EL_POZITIF yalnız statik keskinlik diyordu, hızlı hareket sırasında netliği açıkça istemiyordu.
+# Kısa tutuldu (bütçe sıfır toplamlı, Y2 #270): "even during fast movement" eski metne eklendi,
+# ayrı cümle değil.
+EL_POZITIF = "sharp well-defined hands and fingers even during fast movement, zero hand motion blur"
 EL_NEGATIF = "blurry hands, morphing fingers, fused fingers, mutated hands"
 # Faz J takip (KK, Keko Shorts ccccc.mp4 kare 370+ kanıtı): EL_POZITIF açık el/parmak pozları için
 # yazılmıştı, kapalı yumruk pozuna özgü değil — aynı karede açık el (işaret parmağı) doğru render
@@ -999,6 +1004,23 @@ def _mekan_ipucu(tr):
     if _DONER_ISTEK.search(tr or ""):
         parcalar.append(DONER_POZITIF)
     return ", ".join(parcalar) or None
+
+
+# Faz K Madde 2 (Mert, Keko v2 viralite incelemesi sonrası): kütüphanedeki "sabah/şafak" ışık tarifi
+# "gentle warm haze" ifadesini içeriyor — bu kelime kare 0'dan itibaren ~0.8sn tül/toz/sis
+# bulanıklığına dönüşüyordu. Yalnız ışık tarifi haze/mist içerdiğinde karşı-ipucu eklenir, her ışıkta
+# değil (ör. "bulutlu gün"deki diffused light haze değildir, gereksiz yere eklenmez).
+_ISIK_BULANIK = re.compile(r"\bhaze\b|\bmist\b", re.I)
+LENS_NETLIK_POZITIF = ("crystal clear unobstructed camera lens from the very first frame, "
+                       "zero foreground haze, zero floating dust/veil/fog blur, "
+                       "instant razor-sharp focus on subject from frame 0")
+
+
+def _isik_netlik_ipucu(isik_metni):
+    """Işık tarifi haze/mist içeriyorsa kare-0 netlik karşı-ipucu döndürür, aksi halde None."""
+    if isik_metni and _ISIK_BULANIK.search(isik_metni):
+        return LENS_NETLIK_POZITIF
+    return None
 
 
 def _ek_ipucu(anatomi, fikir="", karanlik=False):
@@ -1125,6 +1147,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             ls["isik"],
             ("son", _mekan_ipucu(tr)),
             ("lens", ls["lens"]),
+            ("lens", _isik_netlik_ipucu(ls["isik"])),
             ("doku", ls["doku"]),
             ("doku", _netlik_ipucu(anatomi, tr)),
         ]
@@ -1149,6 +1172,7 @@ def kural_gelistir(fikir, dikey=False, cihaz="cpu"):
             *hava,
             isik,
             ("lens", t["lens"]),
+            ("lens", _isik_netlik_ipucu(isik)),
             ("doku", t["doku"]),
             ("doku", _netlik_ipucu(anatomi, tr)),
             ("son", t.get("son", g["ortak_son"])),
@@ -1423,6 +1447,7 @@ def v40_derle(fikir: str, mod: str = "t2v", dikey: bool = False,
         *hava_k4,
         isik_k4 or None,
         ("lens", lens_k2 or None),
+        ("lens", _isik_netlik_ipucu(isik_k4)),
         ("doku", doku_k5 or None),
         ("doku", _netlik_ipucu(anatomi, tr)),
         ("sfx", sfx_ipucu or None),
