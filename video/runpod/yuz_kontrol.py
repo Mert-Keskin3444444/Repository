@@ -31,10 +31,23 @@ def ornek_indisleri(n: int, k: int) -> list:
     return sorted({round(i * (n - 1) / (k - 1)) for i in range(k)})
 
 
+def varsayilan_ornek_sayisi(n: int) -> int:
+    """Mert bulgusu (14 Ara, dikey 9:16 4K): sabit 8 örnek uzun videolarda (4K60 10 sn = 600 kare)
+    çok seyrek kalıyordu — "YUZ=var 8/8" raporlanıp LatentSync yine de arada bir karede yüz
+    bulamayıp "Face not detected" ile düşüyordu, Wan boşuna VRAM'den silinip ~100 s'de geri
+    yükleniyordu (bkz. modül docstring'indeki Faz C olayı — bu aynı sınıf, daha büyük ölçekte).
+    Kare sayısıyla orantılı, üst sınırlı örnekleme: 81 kare (Turbo) için eskisi gibi 8 (kapsam
+    %9.9, değişmedi), 600 kare (4K60 10 sn) için 40 (kapsam %1.3 → %6.7), 64'te tavanlanır —
+    GPU maliyeti (aynı tek-kare yüz algılayıcı, birkaç saniye) LatentSync'in kendisinin çöküp
+    Wan'ı boşa yüklemesinden çok daha ucuz."""
+    return max(8, min(64, n // 15))
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("video")
-    p.add_argument("--ornek", type=int, default=8)
+    p.add_argument("--ornek", type=int, default=None,
+                   help="Örnek kare sayısı (varsayılan: kare sayısına göre otomatik, bkz. varsayilan_ornek_sayisi)")
     a = p.parse_args()
     try:
         video = os.path.abspath(a.video)
@@ -44,7 +57,8 @@ def main() -> int:
         from latentsync.utils.face_detector import FaceDetector
 
         vr = VideoReader(video)
-        idx = ornek_indisleri(len(vr), a.ornek)
+        k = a.ornek if a.ornek is not None else varsayilan_ornek_sayisi(len(vr))
+        idx = ornek_indisleri(len(vr), k)
         if not idx:
             print("YUZ=hata kare yok")
             return 1
