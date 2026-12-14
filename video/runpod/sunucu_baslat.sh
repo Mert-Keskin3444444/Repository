@@ -143,7 +143,7 @@ if ! git -C "$LOCAL_REPO" pull --ff-only 2>&1; then
     echo "[sunucu] UYARI: $LOCAL_REPO guncellenemedi (offline/auth?); mevcut (bayat olabilir) klon kullanilacak" >&2
 fi
 echo "[sunucu] Moduller kopyalaniyor ($LOCAL_REPO)..."
-for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py konu_genislet.py bosta_bekci.py reklam.py; do
+for MODULE in server_main.py config.py state.py model_loader.py workers.py zincir.py jobs.py ui.py konu_genislet.py bosta_bekci.py reklam.py muzik_kutuphanesi.py sahne_ses.py; do
     echo "  -> $MODULE"
     cp "$LOCAL_REPO/video/runpod/$MODULE" "$DEST/$MODULE"
 done
@@ -157,7 +157,8 @@ mkdir -p /workspace/video/promptlar /workspace/video/runpod "${OUTPUT_DIR:-/work
 # Bunlar da hiç indirilmiyordu: A40'ta 6 Ara'da hd60/lipsync/tts/rife_interp 28-30.11 kopyalarıydı,
 # renk_duzenle.py hiç yoktu; bu dosyalara merge edilen düzeltmeler prod'a ulaşmıyordu.
 YARDIMCI=""
-for B in hd60.py kodlayici.py renk_duzenle.py renk_gpu.py rife_interp.py tts.py tts_duygu.py lipsync.sh yuz_kontrol.py sfx_miks.py mmaudio_v2a.py sage_bench.py; do
+for B in hd60.py kodlayici.py renk_duzenle.py renk_gpu.py rife_interp.py tts.py tts_duygu.py lipsync.sh yuz_kontrol.py sfx_miks.py mmaudio_v2a.py sage_bench.py \
+         adim_senkron.py muzik_kutuphanesi.py ses_kutuphanesi.py; do
     YARDIMCI="$YARDIMCI video/runpod/$B"
 done
 # shellcheck disable=SC2086  # YARDIMCI bilinçli olarak kelimelere bölünüyor (boşluksuz yollar)
@@ -171,6 +172,15 @@ for REL in video/prompt_gelistir.py video/promptlar/kutuphane.json video/hizland
         echo "[sunucu] UYARI: $REL yerel kopyada yok, mevcut kopya kullanilacak"
     fi
 done
+
+# Fon müziği kütüphanesi (CC0): kalıcı volume'de yoksa arka planda onaylı id listesinden kurar
+# (Keko testi, 14 Ara: /workspace/muzik hiç yoktu -> MUZ_KATALOG_YOK, final videoda müzik yoktu).
+if [ -f "$LOCAL_REPO/tools/muzik_kutuphanesi/kurulum.sh" ]; then
+    nohup bash "$LOCAL_REPO/tools/muzik_kutuphanesi/kurulum.sh" "$PY" > "${MUZIK_LOG:-/tmp/muzik_kurulum.log}" 2>&1 &
+    echo "  -> muzik kütüphanesi kontrolü (log: ${MUZIK_LOG:-/tmp/muzik_kurulum.log})"
+else
+    echo "[sunucu] UYARI: muzik kurulum betiği yerel kopyada yok; fon müziği kütüphanesi kurulmayacak" >&2
+fi
 
 # mert_engine paketi: server_main tek-prompt ayrıştırıcısını (mert_engine.prompt.parser)
 # buradan import ediyor; paket hiç indirilmediği için tek-prompt modu prod'da kapalıydı.
