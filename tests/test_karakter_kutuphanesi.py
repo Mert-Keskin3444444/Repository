@@ -54,6 +54,21 @@ def test_kimlik_onek_katalog_dosyasi_olmayan_dizinde_sessizce_bos_doner(tmp_path
     assert kk.kimlik_onek(str(tmp_path / "keko_v1.safetensors")) == ""
 
 
+def test_kimlik_onek_kayitsiz_karakter_icin_uyari_loglar(katalog_dizini, caplog):
+    """GM takip isteği (2026-12-14): kayıt yoksa artık sessiz değil, log.warning ile görünür."""
+    with caplog.at_level("WARNING", logger="karakter_kutuphanesi"):
+        kk.kimlik_onek(str(katalog_dizini / "baska_karakter.safetensors"))
+    assert any("baska_karakter.safetensors" in r.message and "kimlik kilidi" in r.message.lower()
+               for r in caplog.records)
+
+
+def test_kimlik_onek_lora_secilmemisse_uyari_loglanmaz(katalog_dizini, caplog):
+    with caplog.at_level("WARNING", logger="karakter_kutuphanesi"):
+        kk.kimlik_onek(None)
+        kk.kimlik_onek("")
+    assert caplog.records == []
+
+
 def test_onek_uygula_metnin_basina_ekler():
     onek = "keko_v1, young Turkish man, exact same face"
     sonuc = kk.onek_uygula("a man walks down the street", onek)

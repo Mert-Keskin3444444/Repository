@@ -15,7 +15,10 @@ Dosya yoksa ya da kayıt bulunamazsa onek boş string döner — sessizce atlan�
 (yalnızca bilinen/kataloglanmış karakterler için kilitlenir; kataloglanmamış bir LoRA seçilirse
 eskisi gibi davranılır)."""
 import json
+import logging
 import os
+
+log = logging.getLogger(__name__)
 
 KATALOG_ADI = "karakterler.json"
 
@@ -44,15 +47,19 @@ def _onbellegi_temizle():
 
 
 def kimlik_onek(lora_path, lora_dir=None):
-    """Seçili LoRA için 'tetikleyici, kimlik' önekini döner; kayıt yoksa "" (sessiz atlama).
-
-    lora_path: tam dosya yolu ya da bare dosya adı (server_main zaten tam yola çözüyor)."""
+    """Seçili LoRA için 'tetikleyici, kimlik' önekini döner; kayıt yoksa "" (sessiz atlama,
+    ama GM'in isteği üzerine (2026-12-14) artık log.warning ile görünür kılınıyor — bir
+    karakter LoRA seçilmişken katalogda kaydı yoksa kimlik kilidi fark edilmeden devre dışı
+    kalmasın diye)."""
     if not lora_path:
         return ""
     ad = os.path.basename(lora_path)
     dizin = lora_dir or os.path.dirname(lora_path) or "/workspace/loras"
     kayit = _katalog_yukle(dizin).get(ad)
     if not kayit:
+        log.warning(
+            "[karakter_kutuphanesi] '%s' icin karakterler.json'da kayit bulunamadi "
+            "(dizin: %s) - kimlik kilidi bu LoRA icin DEVRE DISI.", ad, dizin)
         return ""
     tetikleyici = (kayit.get("tetikleyici") or "").strip().strip(",")
     kimlik = (kayit.get("kimlik") or "").strip().strip(",")
