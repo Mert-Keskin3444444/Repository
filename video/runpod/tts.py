@@ -283,9 +283,13 @@ def voxcpm_uret(motor, parcalar, ref, a):
     sesler, ara = [], np.zeros(int(sr * a.ara), dtype=np.float32)
     ref_metin = a.ref_metin
     tasarim = getattr(a, "_tasarim_profili", None)
-    if tasarim is not None:     # profil tasarım referansı: bir kez üret, diske kilitle, sonra klonla
-        ref = sp.tasarim_referansi_uret(model, tasarim, SES_KLASORU, sr)
-        ref_metin = ref_metin or sp.tasarim_metni(ref)
+    if tasarim is not None:     # profil tasarım referansı: bir kez üret, kapıdan geçerse kilitle, klonla
+        try:
+            ref = sp.tasarim_referansi_uret(model, tasarim, SES_KLASORU, sr)
+            ref_metin = ref_metin or sp.tasarim_metni(ref)
+        except sp.TasarimReddedildi as e:
+            uyar(f"{e}. Güvenilir 'ref' yöntemine düşülüyor.")
+            ref = sp.ref_referansi(tasarim, SES_KLASORU)
     for i, p in enumerate(parcalar, 1):
         print(f"[{motor}] {i}/{len(parcalar)}: {p[:70]}{'…' if len(p) > 70 else ''}")
         kw = dict(text=f"({a.stil}){p}" if a.stil else p, cfg_value=cfg, inference_timesteps=adim,
@@ -465,7 +469,7 @@ def profil_uygula(profil, a):
     stil = sp.stil_birlestir(profil, a.stil)
     if yontem == "tasarim":
         yol = sp.tasarim_yolu(profil, SES_KLASORU)
-        if os.path.isfile(yol):
+        if sp.tasarim_onbellek_gecerli(yol, profil):
             if not a.ref_metin:
                 a.ref_metin = sp.tasarim_metni(yol)
             return yol, stil
