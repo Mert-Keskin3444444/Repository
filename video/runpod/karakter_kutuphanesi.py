@@ -28,11 +28,15 @@ KATALOG_ADI = "karakterler.json"
 # geometrik yüz yerine "o tipe benzeyen" farklı yüzler üretiyor. Beş yüz çapası kategorisinden en
 # az ikisi tarif edilmemişse log.warning ile görünür kılınır (kayıtsız-LoRA uyarısıyla aynı sınıf:
 # sessizce zayıf kilit, fark edilmeden düşük yüz tutarlılığına yol açar).
+# Mert #312 onay notu (14 Ara): "chin\w*" kelime sınırı yok, "Chinese" kelimesiyle de eşleşiyordu
+# (yanlış pozitif -> uyarı eşiği yanlışlıkla aşılıp zayıf kimlik fark edilmeyebilirdi); "beard\w*"
+# da "bearded dragon" gibi hayvan türü adlarıyla çakışabilir (#290/#297'deki kısa-kök sınıfı).
 _YUZ_CAPASI_KATEGORILERI = {
-    "çene hattı": re.compile(r"jaw\w*|chin\w*", re.I),
+    "çene hattı": re.compile(r"jaw\w*|\bchin\b", re.I),
     "burun": re.compile(r"\bnose\w*", re.I),
     "kaş": re.compile(r"eyebrow\w*|brow\w*", re.I),
-    "bıyık/sakal kalınlığı": re.compile(r"mustache\w*|moustache\w*|beard\w*|stubble\w*", re.I),
+    "bıyık/sakal kalınlığı": re.compile(
+        r"mustache\w*|moustache\w*|bearded\w*(?!\s+dragon\w*)|\bbeard\b|stubble\w*", re.I),
     "saç ayrımı": re.compile(r"hair\w*", re.I),
 }
 

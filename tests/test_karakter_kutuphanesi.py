@@ -80,6 +80,15 @@ def test_kimlik_onek_zayif_tarif_icin_uyari_loglar(tmp_path, caplog):
                for r in caplog.records)
 
 
+def test_yuz_capasi_kisa_kok_yanlis_pozitif_olmaz():
+    """Mert #312 onay notu: 'chin\\w*' önceden 'Chinese' ile, 'beard\\w*' ise 'bearded dragon'
+    tür adıyla yanlış eşleşiyordu (#290/#297'deki kısa-kök sınıfı)."""
+    assert not kk._YUZ_CAPASI_KATEGORILERI["çene hattı"].search("Chinese man, exact same face")
+    assert kk._YUZ_CAPASI_KATEGORILERI["çene hattı"].search("strong chin and jawline")
+    assert not kk._YUZ_CAPASI_KATEGORILERI["bıyık/sakal kalınlığı"].search("a bearded dragon lizard")
+    assert kk._YUZ_CAPASI_KATEGORILERI["bıyık/sakal kalınlığı"].search("thin mustache, bearded man")
+
+
 def test_kimlik_onek_yeterli_tarif_icin_uyari_loglanmaz(katalog_dizini, caplog):
     """keko_v1 fixture'ı saç + bıyık çapalarını içeriyor (2/5) - uyarı eşiğinin altında kalmaz."""
     with caplog.at_level("WARNING", logger="karakter_kutuphanesi"):
