@@ -37,7 +37,7 @@ def test_voxcpm_once_referans_ve_stil(w, monkeypatch, tmp_path):
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(w.subprocess, "run", run)
-    w._tts_worker("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice")
+    w._tts_worker_ham("merhaba", str(out), "tr", 0.5, 0.5, "tts.py", None, str(ref), stil="calm voice")
     assert len(cagrilar) == 1
     c = cagrilar[0]
     assert c[c.index("--motor") + 1] == "voxcpm2" and c[c.index("--ses") + 1] == str(ref)
@@ -52,7 +52,7 @@ def test_voxcpm_basarisizsa_chatterbox(w, monkeypatch, tmp_path):
         return subprocess.CompletedProcess(cmd, 1 if "voxcpm2" in cmd else 0, "", "hata")
 
     monkeypatch.setattr(w.subprocess, "run", run)
-    r = w._tts_worker("merhaba", str(tmp_path / "o.wav"), "tr", 0.5, 0.5, "tts.py")
+    r = w._tts_worker_ham("merhaba", str(tmp_path / "o.wav"), "tr", 0.5, 0.5, "tts.py")
     assert r.returncode == 0 and len(cagrilar) == 2
     assert cagrilar[1][cagrilar[1].index("--motor") + 1] == "chatterbox"
 
