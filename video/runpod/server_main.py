@@ -983,6 +983,14 @@ def _validate_generate_request(req: GenerateRequest):
             if parsed.scenes and "scenes" not in verilen:
                 req.scenes = [list(sc) for sc in parsed.scenes]
                 req.shared_visual = req.shared_visual or parsed.shared_visual
+            # Faz I Madde 3: prompt içi "[BASLIK: ...]" etiketi. hd60/shorts şu an yalnız TEK
+            # global başlık uyguluyor (çoklu zamanlanmış başlık desteklenmiyor) — ilk sahnenin
+            # etiketi, kullanıcı kendi `baslik` alanını vermediyse otomatik doldurulur.
+            if (getattr(parsed, "scene_titles", None) and "baslik" not in verilen
+                    and req.baslik is None):
+                ilk_baslik = next((b for b in parsed.scene_titles if b), None)
+                if ilk_baslik:
+                    req.baslik = ilk_baslik[:80]
             if parsed.avoid_text and "avoid" not in verilen:
                 req.avoid = parsed.avoid_text
             if parsed.sfx_events and "sfx_events" not in verilen:

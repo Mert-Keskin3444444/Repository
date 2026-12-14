@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNPOD = ROOT / "video" / "runpod"
 sys.path.insert(0, str(ROOT))
 
-from mert_engine.prompt.parser import ayracli_sahneler, kiyafet_devamliligini_tasi, parse, sahneleri_ayir  # noqa: E402
+from mert_engine.prompt.parser import (  # noqa: E402
+    ayracli_sahneler, kiyafet_devamliligini_tasi, parse, sahne_basliklariyla_ayir, sahneleri_ayir,
+)
 
 IKI = "Sahne 1 manzara: karlı dağlar, gün doğumu | Sahne 2 yakın çekim: bir kartal süzülüyor"
 
@@ -101,6 +103,36 @@ def test_kiyafet_turkce_yanlis_pozitif_olmaz():
         assert kiyafet_devamliligini_tasi([(0.0, 1.0, cumle), (1.0, 2.0, "ikinci sahne")])[1][2] == "ikinci sahne"
 
 
+def test_yuz_devamliligi_sonraki_sahnelere_tasinir():
+    """Faz I Madde 3 genişlemesi: kıyafet gibi yüz/saç/göz tarifi de taşınır."""
+    metin = "Sahne 1: sarışın, mavi gözlü kadın kahve içiyor | Sahne 2: kadın artık sokakta yürüyor"
+    sahneler = sahneleri_ayir(metin)
+    assert "sarışın" in sahneler[0][2] and "mavi gözlü" in sahneler[0][2]
+    assert "hâlâ" in sahneler[1][2] and "sarışın" in sahneler[1][2] and "mavi gözlü" in sahneler[1][2]
+
+
+def test_yuz_devamliligi_hayvan_turu_adiyla_yanlis_tetiklenmez():
+    """'bald eagle'/'bearded dragon'/'bıyıklı balina' tür adları insan yüz tarifi sayılmaz."""
+    for cumle in ("bald eagle flying over the canyon", "a bearded dragon lizard on a rock",
+                  "bıyıklı balina okyanusta yüzüyor"):
+        assert kiyafet_devamliligini_tasi([(0.0, 1.0, cumle), (1.0, 2.0, "ikinci sahne")])[1][2] == "ikinci sahne"
+
+
+def test_sahne_basligi_etiketi_ayiklanir_ve_gorselden_cikar():
+    metin = ("[BASLIK: SABAH 08:00] bir adam kahve içerken pencereden dışarı bakıyor | "
+             "[BASLIK: ÖĞLE 12:00] aynı adam parkta yürüyor")
+    sahneler, basliklar = sahne_basliklariyla_ayir(metin)
+    assert basliklar == ["SABAH 08:00", "ÖĞLE 12:00"]
+    assert "BASLIK" not in sahneler[0][2] and "[" not in sahneler[0][2]
+    assert "BASLIK" not in sahneler[1][2] and "[" not in sahneler[1][2]
+
+
+def test_sahne_basligi_etiketi_olmayinca_none_doner():
+    sahneler, basliklar = sahne_basliklariyla_ayir(IKI)
+    assert basliklar == [None, None]
+    assert len(sahneler) == 2
+
+
 def test_10_sn_iki_sahne_iki_klip_her_klip_kendi_sahnesi(sm):
     if not sm._PROMPT_PARSER_OK:
         pytest.skip("mert_engine yok")
@@ -113,3 +145,24 @@ def test_10_sn_iki_sahne_iki_klip_her_klip_kendi_sahnesi(sm):
     assert len(m) == 2
     assert "dağlar" in m[0] and "kartal" not in m[0]
     assert "kartal" in m[1] and "dağlar" not in m[1]
+
+
+def test_sahne_basligi_etiketi_req_baslik_alanini_otomatik_doldurur(sm):
+    """Faz I Madde 3: prompt içi [BASLIK: ...] etiketi, kullanıcı kendi baslik alanını
+    vermediyse req.baslik'i otomatik doldurur (hd60/shorts şu an tek global başlık uyguluyor)."""
+    if not sm._PROMPT_PARSER_OK:
+        pytest.skip("mert_engine yok")
+    metin = "[BASLIK: SABAH 08:00] bir adam kahve içiyor | aynı adam yürüyor"
+    req = sm.GenerateRequest(prompt=metin, duration=10, enhance=False)
+    sm._validate_generate_request(req)
+    assert req.baslik == "SABAH 08:00"
+    assert "BASLIK" not in (req.prompt or "")
+
+
+def test_sahne_basligi_kullanicinin_kendi_baslik_alanini_ezmez(sm):
+    if not sm._PROMPT_PARSER_OK:
+        pytest.skip("mert_engine yok")
+    metin = "[BASLIK: SABAH 08:00] bir adam kahve içiyor | aynı adam yürüyor"
+    req = sm.GenerateRequest(prompt=metin, duration=10, enhance=False, baslik="KENDİ BAŞLIĞIM")
+    sm._validate_generate_request(req)
+    assert req.baslik == "KENDİ BAŞLIĞIM"
