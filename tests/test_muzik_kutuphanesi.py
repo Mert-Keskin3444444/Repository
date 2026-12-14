@@ -262,7 +262,7 @@ def test_api_muzik_sfx_olmadan_da_calisir_ve_worker_argumani_gecer(srv, monkeypa
     monkeypatch.setattr(srv.state, "_GPU_LOCK", asyncio.Lock())
     monkeypatch.setenv("MERT_MUZIK_ZORUNLU", "0")      # worker None döner: zorunlu modda iş reddedilir (aşağıdaki test)
     yol, uyari = asyncio.run(srv._sfx_uygula("/tmp/x.mp4", [], None, "gerilim_gizem"))
-    assert cagri["args"][-1] == "gerilim_gizem" and cagri["args"][1] == []
+    assert cagri["args"][-2] == "gerilim_gizem" and cagri["args"][1] == []
 
 
 def test_worker_komut_satirina_muzik_turu_eklenir(srv, monkeypatch, tmp_path):
