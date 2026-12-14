@@ -643,6 +643,7 @@ _GIYIM_ESYA = (r'ayakkab[ıi]\w*|spor\s*ayakkab[ıi]\w*|sneaker\w*|çizme\w*|ter
                r'pantolon\w*|şort\w*|kargo\s*pantolon\w*|jean\w*|trouser\w*|'
                r'palto\w*|hırka\w*|jacket\w*|'
                r'gömlek\w*|tişört\w*|t-?shirt\w*|kazak\w*|sweater\w*|elbise\w*|dress\w*|'
+               r'e[şs]ofman\w*|sweatshirt\w*|hoodie\w*|tracksuit\w*|'
                r'şapka\w*|gözlük\w*|glasses\w*|sunglasses\w*|çanta\w*|'
                r'eldiven\w*|glove\w*|atkı\w*|scarf\w*|'
                r'bot(?:u(?:n[ua]|dan)?|lar[ıi]?[nm]?[ıi]?|lu|tan)?\b|'
@@ -651,10 +652,17 @@ _GIYIM_ESYA = (r'ayakkab[ıi]\w*|spor\s*ayakkab[ıi]\w*|sneaker\w*|çizme\w*|ter
                r'kaban(?:ı(?:n[ıa])?|lar[ıi]?[nm]?[ıi]?|dan)?\b|'
                r'kemer(?:i(?:n[ie])?|ler[ıi]?[nm]?[ıi]?|den)?\b|'
                r'hat\b|cap\b|bag\b|coat\b|coats\b|shoe\b|shoes\b|boot\b|boots\b|belt\b|belts\b')
+# Faz J Madde 3 (Mert, Keko Shorts): "sahne 1 sade siyah 3 çizgili eşofman, sahne 2 zebra/hapishane
+# çizgili takıma dönmüş" — desenli giysiler modelin en çok kaydığı yer. Desen sözcüğü (çizgili say.) +
+# isteğe bağlı önündeki sayı (ör. "3 çizgili") yakalanır; _cizgili_mi() ile tespit edilip gerçekçilik
+# çıpası eklenir (bkz. kiyafet_devamliligini_tasi).
+_GIYIM_DESEN = r'(?:\d+\s+)?(?:çizgili\w*|kareli\w*|desenli\w*|noktal[ıi]\w*|d[üu]z\w*|'\
+               r'striped\w*|plaid\w*|checkered\w*|plain\w*)'
 _GIYIM_IFADE = re.compile(
-    rf'(?<!\w)(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA})'
-    rf'(?:\s+(?:ve|and)\s+(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_ESYA}))*',
+    rf'(?<!\w)(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_DESEN}\s+)?(?:{_GIYIM_ESYA})'
+    rf'(?:\s+(?:ve|and)\s+(?:(?:{_GIYIM_RENK})\s+)?(?:{_GIYIM_DESEN}\s+)?(?:{_GIYIM_ESYA}))*',
     re.IGNORECASE)
+_CIZGILI = re.compile(r'çizgili\w*|striped\w*', re.IGNORECASE)
 
 # Faz I Madde 3 genişlemesi: "TEK karakter kıyafet/YÜZ devamlılığı" — kıyafetle aynı sorun yüz/kimlik
 # tarifinde de var (sahne 1 sarışın+mavi gözlü, sahne 2 sebepsizce esmer+yeşil gözlü). Aynı mekanizma:
@@ -698,6 +706,11 @@ def kiyafet_devamliligini_tasi(sahneler: List[Tuple[float, float, str]]) -> List
             ekler.append(f"hâlâ {son_giyim} giyiyor")
         if not yuz_bulunan and son_yuz:
             ekler.append(f"hâlâ {son_yuz}")
+        # Faz J Madde 3 (Mert): desenli/çizgili giysi modelin en çok kaydığı yer (sade 3 çizgili
+        # eşofman -> zebra/hapishane deseni). Desen geçen HER sahnede (kendi tarifi ya da taşınmış
+        # fark etmez) kısa bir gerçekçilik çıpası eklenir.
+        if son_giyim and _CIZGILI.search(son_giyim):
+            ekler.append("gerçekçi kumaş dokusu, hayvan deseni değil")
         if ekler:
             sonuc.append((bas, son, f"{metin.rstrip(' .')}, " + ", ".join(ekler)))
         else:

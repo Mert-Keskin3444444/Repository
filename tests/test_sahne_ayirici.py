@@ -166,3 +166,23 @@ def test_sahne_basligi_kullanicinin_kendi_baslik_alanini_ezmez(sm):
     req = sm.GenerateRequest(prompt=metin, duration=10, enhance=False, baslik="KENDİ BAŞLIĞIM")
     sm._validate_generate_request(req)
     assert req.baslik == "KENDİ BAŞLIĞIM"
+
+
+def test_cizgili_kiyafet_gercekcilik_cipasi_tum_sahnelere_eklenir():
+    """Faz J Madde 3 (Mert, Keko Shorts): 'sade siyah 3 çizgili eşofman' sahne 2'de zebra/hapishane
+    desenine kayıyordu. Desen geçen her sahneye (kendi tarifi ya da taşınmış) kısa bir gerçekçilik
+    çıpası eklenir."""
+    metin = ("Sahne 1: sade siyah 3 çizgili eşofman giyen genç adam yürüyor | "
+             "Sahne 2: adam koşuyor | Sahne 3: aynı adam oturuyor")
+    sahneler = sahneleri_ayir(metin)
+    for _, _, t in sahneler:
+        assert "gerçekçi kumaş dokusu" in t and "hayvan deseni değil" in t
+    assert "eşofman" in sahneler[0][2]
+    assert "hâlâ siyah 3 çizgili eşofman giyiyor" in sahneler[1][2]
+
+
+def test_desensiz_kiyafette_cizgili_cipasi_eklenmez():
+    metin = "Sahne 1: siyah ayakkabılı adam yürüyor | Sahne 2: adam koşuyor"
+    sahneler = sahneleri_ayir(metin)
+    for _, _, t in sahneler:
+        assert "gerçekçi kumaş dokusu" not in t

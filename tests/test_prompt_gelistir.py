@@ -363,6 +363,36 @@ def test_insan_sahnesinde_kiyafet_tutarliligi():
         assert "consistent clothing" in v["prompt"].lower(), fikir   # v40 çekimi orta plansa ayakkabısız
 
 
+def test_netlik_ve_el_ipucu_butce_yeterliyse_eklenir():
+    """Faz J Madde 4 (Mert, Keko Shorts final izleme): yumuşak/bulanık kareler ve bozuk el/parmak.
+    Bütçe yeterliyse pozitif prompta eklenir; EL ipucu yalnız insanlı/yakın-plan-dışı sahnede."""
+    r = g.gelistir("bir adam parkta oturuyor")
+    p = r["prompt"].lower()
+    assert "crisp sharp focus" in p and "zero motion blur" in p
+    assert "sharp well-defined hands and fingers" in p
+    assert "blurry hands" in r["negatif_ek"] and "morphing fingers" in r["negatif_ek"]
+
+
+def test_netlik_ipucu_insansiz_sahnede_de_eklenir_el_olmadan():
+    r = g.gelistir("sisli kayalık sahil dalgaları")
+    p = r["prompt"].lower()
+    assert "crisp sharp focus" in p
+    assert "sharp well-defined hands and fingers" not in p
+
+
+def test_tabela_ve_doner_ipuclari_tetiklenince_eklenir():
+    """Faz J Madde 6 (Mert): tabela/yazı geçen sahnelerde okunaksız 'AI harfleri', döner eti kulesi
+    soyut bir şekle dönüşüyordu. Yalnız ilgili tetikleyici geçince eklenir."""
+    r = g.gelistir("dönerci tabelası")
+    p = r["prompt"].lower()
+    assert "clean legible shop signage" in p and "crisp readable lettering" in p
+    assert "authentic stacked vertical doner meat spit" in p
+
+    r2 = g.gelistir("bir adam parkta oturuyor")
+    p2 = r2["prompt"].lower()
+    assert "shop signage" not in p2 and "doner meat spit" not in p2
+
+
 def test_lipsync_yakin_planda_ayakkabi_istenmez():
     """Baş-omuz kadrajında ayakkabı istemek kadrajı genişletir, LatentSync yüzü küçülür (H2 bulgusu)."""
     r = g.gelistir("kameraya konuşan sunucu")
