@@ -318,3 +318,55 @@ def test_worker_profilsiz_komut_degismedi_profilde_ses_yerine_profil(w, monkeypa
                   profil="asmr_kadin")
     c = cagrilar[1]
     assert c[c.index("--profil") + 1] == "asmr_kadin" and "--ses" not in c
+
+
+# --------------------------------------------------------------------------- doğal birleştirme (akıcılık)
+def _parca(sure, bas_sessiz, son_sessiz, tohum=0):
+    return np.concatenate([np.zeros(int(bas_sessiz * SR), np.float32), _konusma_benzeri(sure, tohum=tohum),
+                           np.zeros(int(son_sessiz * SR), np.float32)])
+
+
+def test_parca_kirp_sessizligi_atar_pay_birakir(sp):
+    p = _parca(1.0, 0.4, 0.7)
+    k = sp.parca_kirp(p, SR)
+    assert abs(len(k) / SR - (1.0 + 2 * sp.KENAR_PAY_SN)) < 0.03
+    assert len(sp.parca_kirp(np.zeros(SR, np.float32), SR)) == SR       # tamamen sessiz: dokunma
+
+
+def test_dogal_birlestir_duzensiz_boslugu_esitler_noktalamaya_gore_durur(sp):
+    """Model parçaları farklı sessizlikle döndürünce ham birleştirmede cümle araları 0,35-1,25 sn
+    arasında oynuyordu (yapay duraksama); doğal birleştirmede cümle sonu = ara, virgül = 0,6×ara."""
+    parcalar = [_parca(1.0, 0.05, 0.9, 1), _parca(1.0, 0.3, 0.1, 2), _parca(1.0, 0.0, 0.5, 3), _parca(1.0, 0.2, 0.0, 4)]
+    metinler = ["Birinci cümle.", "ikinci kısım,", "üçüncü cümle!", "son"]
+    ham = np.concatenate(sum([[p, np.zeros(int(0.25 * SR), np.float32)] for p in parcalar], [])[:-1])
+    dogal = sp.dogal_birlestir(parcalar, metinler, SR, 0.4)
+    o_ham, o_dog = sp.duraksama_olc(ham, SR), sp.duraksama_olc(dogal, SR)
+    assert o_dog["durak_std_sn"] < o_ham["durak_std_sn"] / 2
+    assert o_dog["durak_maks_sn"] < 0.55 < o_ham["durak_maks_sn"]
+    beklenen = 4 * (1.0 + 2 * sp.KENAR_PAY_SN) + 0.4 + 0.24 + 0.4
+    assert abs(len(dogal) / SR - beklenen) < 0.1     # zarf kenarındaki zayıf kısım da kırpılabilir
+
+
+def test_dogal_birlestir_kenarlarda_tik_yok(sp):
+    p = (np.ones(SR // 2, np.float32) * 0.5)                             # sert başlayıp biten parça
+    y = sp.dogal_birlestir([p, p], ["a.", "b."], SR, 0.3)
+    assert abs(y[0]) < 1e-3 and np.max(np.abs(np.diff(y))) < 0.01
+
+
+def test_duraksama_hece_hizi(sp):
+    x = np.concatenate([_konusma_benzeri(2.0), np.zeros(SR // 2, np.float32), _konusma_benzeri(2.0)])
+    o = sp.duraksama_olc(x, SR, "merhaba nasılsın")                      # 6 ünlü
+    assert o["durak_sayisi"] >= 1 and 0.4 <= o["durak_maks_sn"] <= 0.6
+    assert o["hece_sn"] == round(6 / o["konusma_sn"], 2)
+
+
+def test_profil_dogal_birlestirmeyi_acar_varsayilan_acmaz(tts, monkeypatch):
+    cagri = []
+    gercek = tts.sp.dogal_birlestir
+    monkeypatch.setattr(tts.sp, "dogal_birlestir", lambda *a: cagri.append(a[3]) or gercek(*a))
+    tts.calistir("--ses", "erkek")
+    assert cagri == []                                                    # varsayılan yol: ham birleştirme
+    tts.calistir("--profil", "akici_kadin")
+    assert cagri == [tts.sp.PROFILLER["akici_kadin"].ara]
+    tts.calistir("--ses", "erkek", "--dogal")
+    assert cagri[-1] == 0.25

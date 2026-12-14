@@ -67,6 +67,8 @@ python ses_profilleri.py ornekler --python /workspace/envs/voxcpm/bin/python \
     --out /workspace/outputs/ses_profilleri_ab/                   # varsayılan + tüm profiller, RAPOR.md
 ```
 
+Akıcılık: profiller parçaları `--dogal` ile birleştirir (parça baş/son sessizliği kırpılır, 15 ms yumuşak geçiş, cümle sonunda `ara`, virgülde 0,6×`ara`). Profilsiz yolda da `--dogal` ile denenebilir; varsayılan, pod A/B'si kanıtlayana kadar değişmez.
+
 Profiller: `kalin_erkek, ince_erkek, kalin_kadin, ince_kadin, akici_kadin, akici_erkek, huzurlu_kadin, huzurlu_erkek, asmr_kadin, asmr_erkek`.
 
 ## 3) API üzerinden ses klonlama

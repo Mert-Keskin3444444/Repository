@@ -55,6 +55,7 @@ class SesProfili:
     ara: float | None = None     # None: tts.py varsayılanı (0.25 sn)
     dsp: str | None = None       # None | "asmr"
     stil_kilit: bool = False     # True: kullanıcı/duygu stili eklenmez (ör. ASMR'ye "angry" karışmasın)
+    dogal: bool = True           # dogal_birlestir: kırpılmış parçalar + noktalamaya göre ara (ara = GERÇEK sessizlik)
     yontem: str = "ref"          # varsayılan kaynak: "ref" | "tasarim"
 
 
@@ -72,29 +73,31 @@ PROFILLER: dict[str, SesProfili] = {p.ad: p for p in [
                "bright, light and higher-pitched young female voice, clear",
                "A young woman with a bright, light and higher-pitched clear voice", perde=2.0),
     SesProfili("akici_kadin", "Akıcı kadın", "kadin",
-               "fluent, smooth and natural female voice, steady pace, connected phrasing without hesitation",
+               "fluent, smooth and natural female voice, warm conversational intonation like a real person talking, "
+               "steady pace, connected phrasing without hesitation",
                "A young woman with a smooth, fluent and natural voice, steady and confident",
-               cfg=1.8, ara=0.15),
+               cfg=1.8, ara=0.3),
     SesProfili("akici_erkek", "Akıcı erkek", "erkek",
-               "fluent, smooth and natural male voice, steady pace, connected phrasing without hesitation",
+               "fluent, smooth and natural male voice, warm conversational intonation like a real person talking, "
+               "steady pace, connected phrasing without hesitation",
                "A young man with a smooth, fluent and natural voice, steady and confident",
-               cfg=1.8, ara=0.15),
+               cfg=1.8, ara=0.3),
     SesProfili("huzurlu_kadin", "Huzurlu anlatıcı (kadın)", "kadin",
                "very calm, peaceful and steady female narrator, slow even pace, soft and warm",
                "A woman with a very calm, peaceful, soft and warm narrator voice, slow and steady",
-               cfg=1.8, adim=12, ara=0.4, stil_kilit=True),
+               cfg=1.8, adim=12, ara=0.5, stil_kilit=True),
     SesProfili("huzurlu_erkek", "Huzurlu anlatıcı (erkek)", "erkek",
                "very calm, peaceful and steady male narrator, slow even pace, soft and warm",
                "A man with a very calm, peaceful, soft and warm narrator voice, slow and steady",
-               cfg=1.8, adim=12, ara=0.4, stil_kilit=True),
+               cfg=1.8, adim=12, ara=0.5, stil_kilit=True),
     SesProfili("asmr_kadin", "ASMR (kadın)", "kadin",
                "soft-spoken ASMR, gentle and quiet close-mic voice, slow, relaxing, stable and soothing",
                "A young woman speaking softly and gently in a quiet, intimate ASMR style, slow and soothing",
-               cfg=1.8, adim=12, ara=0.5, dsp="asmr", stil_kilit=True),
+               cfg=1.8, adim=12, ara=0.6, dsp="asmr", stil_kilit=True),
     SesProfili("asmr_erkek", "ASMR (erkek)", "erkek",
                "soft-spoken ASMR, gentle and quiet close-mic voice, slow, relaxing, stable and soothing",
                "A man speaking softly and gently in a quiet, intimate ASMR style, slow and soothing",
-               cfg=1.8, adim=12, ara=0.5, dsp="asmr", stil_kilit=True),
+               cfg=1.8, adim=12, ara=0.6, dsp="asmr", stil_kilit=True),
 ]}
 
 YONTEMLER = ("ref", "tasarim")
@@ -321,6 +324,98 @@ def son_islem(profil: SesProfili | None, wav: np.ndarray, sr: int) -> np.ndarray
 
 
 # ---------------------------------------------------------------------------
+# Doğal birleştirme: parça sınırlarında sert kesik / düzensiz boşluk olmasın
+# ---------------------------------------------------------------------------
+KENAR_PAY_SN = 0.03       # kırpmada konuşmanın önünde/arkasında bırakılan pay (nefes/ünsüz kuyruğu kesilmesin)
+YUMUSAK_SN = 0.015        # parça kenarlarında yükseltilmiş kosinüs geçişi (tık/kesik sesi olmasın)
+DURAK_KATSAYI = {"son": 1.0, "virgul": 0.6, "yok": 0.5}   # noktalama -> ara çarpanı
+
+
+def parca_kirp(x: np.ndarray, sr: int, esik_db: float = -45.0) -> np.ndarray:
+    """Parçanın baş/son sessizliğini (tepeye göre esik_db altı) kırpar, KENAR_PAY_SN pay bırakır.
+    VoxCPM parçaları farklı uzunlukta sessizlikle başlayıp bitebiliyor: kırpılmazsa cümle arası
+    boşluklar düzensizleşir (yapay duraksama)."""
+    x = np.asarray(x, dtype=np.float32)
+    if not x.size or not np.any(x):
+        return x
+    pen = max(1, int(0.01 * sr))
+    k = len(x) // pen
+    if k < 3:
+        return x
+    rms = np.sqrt(np.mean(x[:k * pen].reshape(k, pen).astype(np.float64) ** 2, axis=1) + 1e-12)
+    aktif = np.where(20 * np.log10(rms / (rms.max() + 1e-12)) > esik_db)[0]
+    if not aktif.size:
+        return x
+    pay = int(KENAR_PAY_SN * sr)
+    bas = max(0, aktif[0] * pen - pay)
+    son = min(len(x), (aktif[-1] + 1) * pen + pay)
+    return x[bas:son]
+
+
+def _durak_turu(metin: str) -> str:
+    m = (metin or "").rstrip().rstrip("\"')»”")
+    if m.endswith((".", "!", "?", "…")):
+        return "son"
+    if m.endswith((",", ";", ":")):
+        return "virgul"
+    return "yok"
+
+
+def dogal_birlestir(parcalar: list, metinler: list, sr: int, ara: float) -> np.ndarray:
+    """Parçaları kırpar, kenarlarını YUMUSAK_SN ile yumuşatır ve noktalamaya göre ara koyar:
+    cümle sonu = ara, virgül = 0,6×ara, noktalamasız kesik = 0,5×ara. Böylece her cümle arası aynı
+    uzunlukta olur ve virgülde nefes kadar durulur (sabit 'ara' + ham parça yerine)."""
+    if not parcalar:
+        return np.zeros(0, dtype=np.float32)
+    yum = max(1, int(YUMUSAK_SN * sr))
+    rampa = (0.5 - 0.5 * np.cos(np.linspace(0, np.pi, yum))).astype(np.float32)
+    cikti = []
+    for i, (p, m) in enumerate(zip(parcalar, metinler)):
+        p = parca_kirp(p, sr).copy()
+        if len(p) > 2 * yum:
+            p[:yum] *= rampa
+            p[-yum:] *= rampa[::-1]
+        cikti.append(p)
+        if i < len(parcalar) - 1:
+            cikti.append(np.zeros(int(sr * ara * DURAK_KATSAYI[_durak_turu(m)]), dtype=np.float32))
+    return np.concatenate(cikti).astype(np.float32)
+
+
+def duraksama_olc(x: np.ndarray, sr: int, metin: str | None = None) -> dict:
+    """Konuşma içi duraksamalar (>=120 ms, tepeye göre -40 dB altı) ve konuşma hızı.
+    hece_sn: Türkçede hece sayısı = ünlü sayısı; yalnız aktif konuşma süresine bölünür."""
+    x = np.asarray(x, dtype=np.float64)
+    pen = max(1, int(0.01 * sr))
+    k = len(x) // pen
+    if k < 3:
+        return {}
+    rms = np.sqrt(np.mean(x[:k * pen].reshape(k, pen) ** 2, axis=1) + 1e-12)
+    aktif = 20 * np.log10(rms / (rms.max() + 1e-12)) > -40
+    idx = np.where(aktif)[0]
+    if not idx.size:
+        return {}
+    ic = aktif[idx[0]:idx[-1] + 1]
+    duraklar, say = [], 0
+    for a in ic:
+        if not a:
+            say += 1
+        else:
+            if say >= 12:
+                duraklar.append(say / 100)
+            say = 0
+    konusma_sn = float(np.sum(ic)) / 100
+    r = {"durak_sayisi": len(duraklar),
+         "durak_ort_sn": round(float(np.mean(duraklar)), 3) if duraklar else 0.0,
+         "durak_maks_sn": round(float(np.max(duraklar)), 3) if duraklar else 0.0,
+         "durak_std_sn": round(float(np.std(duraklar)), 3) if duraklar else 0.0,
+         "konusma_sn": round(konusma_sn, 2)}
+    if metin:
+        hece = sum(ch in "aeıioöuüâîûAEIİOÖUÜ" for ch in metin)
+        r["hece_sn"] = round(hece / konusma_sn, 2) if konusma_sn else 0.0
+    return r
+
+
+# ---------------------------------------------------------------------------
 # Ölçüm (regresyon kanıtı)
 # ---------------------------------------------------------------------------
 def _f0_medyan(x, sr):
@@ -344,7 +439,7 @@ def _f0_medyan(x, sr):
     return float(np.median(f0)) if f0 else float("nan")
 
 
-def olc(x: np.ndarray, sr: int) -> dict:
+def olc(x: np.ndarray, sr: int, metin: str | None = None) -> dict:
     x = np.asarray(x, dtype=np.float64)
     if x.ndim > 1:
         x = x.mean(axis=1)
@@ -360,6 +455,7 @@ def olc(x: np.ndarray, sr: int) -> dict:
         "spektral_merkez_hz": round(float(np.sum(f * sp) / top), 0),
         "tiz_orani_5k": round(float(np.sum(sp[f >= 5000]) / top), 4),
         "sessizlik_orani": round(float(np.mean(np.abs(x) < 10 ** (-50 / 20))), 3),
+        **duraksama_olc(x, sr, metin),
     }
 
 
@@ -380,7 +476,9 @@ def _ornekler(a):
     tts = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tts.py")
     py = a.python or sys.executable
     os.makedirs(a.out, exist_ok=True)
-    kollar = [("varsayilan_erkek", ["--ses", "erkek"]), ("varsayilan_kadin", ["--ses", "kadin"])]
+    kollar = [("varsayilan_erkek", ["--ses", "erkek"]), ("varsayilan_kadin", ["--ses", "kadin"]),
+              ("varsayilan_erkek_dogal", ["--ses", "erkek", "--dogal"]),
+              ("varsayilan_kadin_dogal", ["--ses", "kadin", "--dogal"])]
     for ad, p in PROFILLER.items():
         kollar.append((ad, ["--profil", ad]))
         if "tasarim" in a.yontemler and p.yontem != "tasarim":
@@ -396,11 +494,12 @@ def _ornekler(a):
         if r.returncode or not os.path.isfile(cikti):
             rapor[ad] = {"hata": f"çıkış kodu {r.returncode}"}
             continue
-        rapor[ad] = olc(*_oku(cikti))
+        rapor[ad] = olc(*_oku(cikti), metin=a.text)
     with open(os.path.join(a.out, "rapor.json"), "w", encoding="utf-8") as f:
         json.dump(rapor, f, ensure_ascii=False, indent=2)
     alanlar = ["sure_sn", "lufs", "tepe_dbfs", "kirpilma_orani", "f0_medyan_hz", "spektral_merkez_hz",
-               "tiz_orani_5k", "sessizlik_orani"]
+               "tiz_orani_5k", "sessizlik_orani", "durak_sayisi", "durak_ort_sn", "durak_maks_sn",
+               "durak_std_sn", "hece_sn"]
     satir = ["| kol | " + " | ".join(alanlar) + " |", "|" + "---|" * (len(alanlar) + 1)]
     for ad, m in rapor.items():
         satir.append(f"| {ad} | " + " | ".join(str(m.get(k, m.get("hata", ""))) for k in alanlar) + " |")

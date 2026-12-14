@@ -296,6 +296,8 @@ def voxcpm_uret(motor, parcalar, ref, a):
             if ref_metin:   # "tam klon": kısa (5-12 sn) referansta en yüksek benzerlik
                 kw.update(prompt_wav_path=ref, prompt_text=ref_metin)
         sesler += [model.generate(**kw).astype(np.float32), ara]
+    if getattr(a, "dogal", False):
+        return sp.dogal_birlestir(sesler[::2], parcalar, sr, a.ara), sr
     return np.concatenate(sesler[:-1]), sr
 
 
@@ -309,6 +311,8 @@ def chatterbox_uret(parcalar, ref, a):
         print(f"[chatterbox] {i}/{len(parcalar)}: {p[:70]}{'…' if len(p) > 70 else ''}")
         wav = m.generate(p, language_id=a.lang, audio_prompt_path=ref, exaggeration=a.exaggeration, cfg_weight=cfg)
         sesler += [wav.squeeze(0).cpu().numpy().astype(np.float32), ara]
+    if getattr(a, "dogal", False):
+        return sp.dogal_birlestir(sesler[::2], parcalar, m.sr, a.ara), m.sr
     return np.concatenate(sesler[:-1]), m.sr
 
 
@@ -363,6 +367,8 @@ def main():
     p.add_argument("--profil", help="Ses profili (ince/kalın, akıcı, huzurlu, ASMR): "
                    + (", ".join(sp.PROFILLER) if sp else "(ses_profilleri.py yok)")
                    + ". Verilmezse bugünkü ses birebir aynı kalır")
+    p.add_argument("--dogal", action="store_true",
+                   help="Parça sınırlarını kırp+yumuşat, noktalamaya göre ara koy (profillerde hep açık)")
     p.add_argument("--profil-yontem", choices=("ref", "tasarim"), default=None,
                    help="ref: mevcut erkek/kadin referansı (+perde); tasarim: VoxCPM2 tarifinden kilitli referans")
     p.add_argument("--temizle", action="store_true", help="VoxCPM: referanstaki gürültüyü yapay zekayla temizler")
@@ -374,7 +380,7 @@ def main():
         p.error("--kaydet için --ref ile bir kayıt verin")
     if not (a.text or a.metin_dosyasi or a.kaydet):
         p.error("--text veya --metin-dosyasi verin")
-    if a.profil and sp is None:
+    if (a.profil or a.dogal) and sp is None:
         p.error("--profil için ses_profilleri.py tts.py ile aynı klasörde olmalı")
     try:
         profil = sp.profil_al(a.profil) if sp else None
@@ -454,6 +460,7 @@ def profil_uygula(profil, a):
         a.adim = profil.adim
     if a.ara is None and profil.ara is not None:
         a.ara = profil.ara
+    a.dogal = a.dogal or profil.dogal
     yontem = a.profil_yontem or profil.yontem
     stil = sp.stil_birlestir(profil, a.stil)
     if yontem == "tasarim":
