@@ -100,6 +100,18 @@ PROFILLER: dict[str, SesProfili] = {p.ad: p for p in [
                "soft-spoken ASMR, gentle and quiet close-mic voice, slow, relaxing, stable and soothing",
                "A man speaking softly and gently in a quiet, intimate ASMR style, slow and soothing",
                cfg=1.8, adim=12, ara=0.6, dsp="asmr", stil_kilit=True),
+    # Faz K M6: komedi/Shorts anlatıcısı. Canlı, tempolu, vurgulu; cfg biraz yüksek (daha ifadeli), ara kısa (nefes
+    # payı küçük: kısa videoda tempo). stil_kilit=False: duygu stili (excited/…) üstüne eklenebilir.
+    SesProfili("enerjik_erkek", "Enerjik komedi anlatıcı (erkek)", "erkek",
+               "energetic, lively and upbeat comedic male narrator, fast-paced with expressive emphasis and playful "
+               "intonation, like a viral short-video storyteller, punchy delivery, smiling voice",
+               "A young man with an energetic, lively and playful comedic storyteller voice, upbeat and expressive",
+               perde=1.0, cfg=2.2, ara=0.15),
+    SesProfili("enerjik_kadin", "Enerjik komedi anlatıcı (kadın)", "kadin",
+               "energetic, lively and upbeat comedic female narrator, fast-paced with expressive emphasis and playful "
+               "intonation, like a viral short-video storyteller, punchy delivery, smiling voice",
+               "A young woman with an energetic, lively and playful comedic storyteller voice, upbeat and expressive",
+               perde=1.0, cfg=2.2, ara=0.15),
 ]}
 
 YONTEMLER = ("ref", "tasarim")
@@ -572,14 +584,20 @@ UZUN_AB_METNI = (
     "sonsuza dek değiştirecekti. Derin bir nefes aldı, gülümsedi ve anlatmaya başladı.")
 
 
+def _kol_no(grup: int, i: int) -> str:
+    """A/B kol numarası: ilk 10 profil eski adlarını korur (1x ref, 2x tasarım: pod'daki mevcut sonuçlar/--devam bozulmaz);
+    10. profilden sonrası 3x (ref) / 4x (tasarım) ile iki haneli ve benzersiz kalır."""
+    return f"{grup}{i}" if i < 10 else f"{grup + 2}{i - 10}"
+
+
 def ab_kollari(yontemler=("ref", "tasarim"), sadece=None):
     """(ad, tts.py ek argümanları). Sıra no'lu adlar: dinlerken dosyalar aynı sırada dizilir."""
     kollar = [("00_varsayilan_erkek", ["--ses", "erkek"]), ("00_varsayilan_kadin", ["--ses", "kadin"]),
               ("01_varsayilan_erkek_dogal", ["--ses", "erkek", "--dogal"]),
               ("01_varsayilan_kadin_dogal", ["--ses", "kadin", "--dogal"])]
-    kollar += [(f"1{i}_{ad}", ["--profil", ad]) for i, ad in enumerate(PROFILLER)]
+    kollar += [(f"{_kol_no(1, i)}_{ad}", ["--profil", ad]) for i, ad in enumerate(PROFILLER)]
     if "tasarim" in yontemler:
-        kollar += [(f"2{i}_{ad}_tasarim", ["--profil", ad, "--profil-yontem", "tasarim"])
+        kollar += [(f"{_kol_no(2, i)}_{ad}_tasarim", ["--profil", ad, "--profil-yontem", "tasarim"])
                    for i, (ad, p) in enumerate(PROFILLER.items()) if p.yontem != "tasarim"]
     if sadece:
         kollar = [k for k in kollar if any(s in k[0] for s in sadece)]
