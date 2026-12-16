@@ -54,6 +54,11 @@ KAFA_KURALI = 'a smooth rounded bare head top'
 # baglamak belirsizligi azaltir ama sorunu cozdugu kanitlanmis degil --
 # uzuv rengini klip klip saymaya devam edin.
 UZUV_KURALI = 'arms and feet in the same glossy burnt-orange as the body'
+
+# Kanonda anten YOK.  Eski tasarimdan kalma "antenna bulb pulsing" gibi eylem
+# cumleleri 3 klipte duruyordu; sozcugun kendisi prompta girdigi anda model
+# anteni ciziyor.  Isik vurgusu goze tasindi ("its cyan eyes pulsing brighter").
+ANTEN_SOZCUGU = re.compile(r'\bantenna\b|\bantennae\b', re.I)
 AY_KURALI = 'a soft pale moon of gentle glow'
 
 # Yasak: cizgi film gibi parlak ay.  Kanonu bozan eski ifadeler.
@@ -91,6 +96,7 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
     varyantlar: dict[str, list[str]] = {}
     abartili_ay = []
     olumsuz = []
+    antenli = []
 
     for k in klipler:
         cid, p = k['id'], k['prompt']
@@ -107,6 +113,8 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
             abartili_ay.append(cid)
         if OLUMSUZ_SOZCUK.search(p):
             olumsuz.append(cid)
+        if ANTEN_SOZCUGU.search(p):
+            antenli.append(cid)
 
     eksik = sorted(set(pitli) - set(tam))
     hata = 0
@@ -117,6 +125,7 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
     yaz('Pit gecmeyen (tarifsiz): %d' % len(tarifsiz))
     yaz('farkli tarif varyanti  : %d (1 olmali)' % len(varyantlar))
     yaz('olumsuz sozcuklu klip  : %d (0 olmali)' % len(olumsuz))
+    yaz('anten gecen klip       : %d (0 olmali)' % len(antenli))
 
     if len(varyantlar) > 1:
         hata = 1
@@ -134,10 +143,14 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
         hata = 1
         yaz('[X] Pozitif promptta olumsuz sozcuk (CFG=1 iken ters teper): %s'
             % ', '.join(olumsuz))
+    if antenli:
+        hata = 1
+        yaz('[X] "antenna" sozcugu geciyor (kanonda anten yok): %s'
+            % ', '.join(antenli))
 
     if not hata:
         yaz('[OK] Kanon tek ve butun: tarif 1 varyant, eksik yok, ay yumusak, '
-            'olumsuz sozcuk yok.')
+            'olumsuz sozcuk yok, anten yok.')
     return hata
 
 

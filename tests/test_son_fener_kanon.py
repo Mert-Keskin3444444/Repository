@@ -63,6 +63,12 @@ def test_pozitif_promptta_olumsuz_sozcuk_yok(kanon, klipler):
                       % ', '.join(kotu[:10]))
 
 
+def test_anten_sozcugu_gecmiyor(kanon, klipler):
+    """Kanonda anten yok; sozcuk prompta girdigi anda model anteni ciziyor."""
+    kotu = [k['id'] for k in klipler if kanon.ANTEN_SOZCUGU.search(k['prompt'])]
+    assert not kotu, 'anten gecen klipler: %s' % ', '.join(kotu)
+
+
 def test_abartili_ay_yok(kanon, klipler):
     kotu = [k['id'] for k in klipler if kanon.ABARTILI_AY.search(k['prompt'])]
     assert not kotu, 'parlak/cizgi film ay ifadesi kalmis: %s' % ', '.join(kotu)
