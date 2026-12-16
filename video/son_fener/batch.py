@@ -19,7 +19,7 @@ Kullanim:
     python3 batch.py --prompts prompts.json --out /workspace/out \
         --only s1,s2,s3,s4 --derle --qc qc.py
 """
-import argparse, json, os, subprocess, sys, time, types, collections
+import argparse, collections, gc, json, os, subprocess, sys, time, types
 
 # Parcalanmayi azaltir, sayisal sonucu etkilemez
 os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
@@ -184,6 +184,10 @@ def main():
     planlar = collections.OrderedDict()
     for c in clips:
         planlar.setdefault(c['shot'], []).append(c)
+    if not planlar:
+        print('! --only "%s" ile eslesen plan yok; prompts.json icindeki plan '
+              'adlarini kontrol edin.' % a.only, flush=True)
+        return 1
     for v in planlar.values():
         v.sort(key=lambda c: c['part'])
     enfazla = max(len(v) for v in planlar.values())
@@ -231,7 +235,6 @@ def main():
     # SONRA yapiyor; yani burada temizlemezsek Asama B'nin ilk yuklemesinde iki
     # 14B model birden VRAM'de olur (~28+28 GB) ve A40'in 46 GB'inda OOM gelir.
     gen._YUKLU.clear()
-    import gc
     if a.derle:
         # torch.compile acikken Dynamo/Inductor derlenmis grafi kendi global
         # onbelleginde tutuyor, transformer'a referans kaliyor; sozluk
@@ -282,6 +285,16 @@ def main():
 
     # --- Asama C: buyutme ---
     if a.buyut:
+        # hd60.py RealESRGAN + RIFE'i ayri surecte acar; I2V agirligi hala
+        # VRAM'deyse o surec OOM alir.
+        gen._YUKLU.clear()
+        if a.derle:
+            import torch._dynamo
+            torch._dynamo.reset()
+        gc.collect(); torch.cuda.empty_cache()
+        print('[i] Asama C oncesi VRAM: %.1f GB ayrilmis, %.1f GB havuz'
+              % (torch.cuda.memory_allocated() / 2**30,
+                 torch.cuda.memory_reserved() / 2**30), flush=True)
         hd = os.path.join(VIDEO_DIR, 'hd60.py')
         hepsi = [c['id'] for cs in planlar.values() for c in cs]
         print('\n===== ASAMA C: %d klip 1080p60 buyutme =====' % len(hepsi), flush=True)
@@ -291,8 +304,12 @@ def main():
                 continue
             dst = os.path.join(a.out, cid + '_1080p60.mp4')
             t0 = time.time()
-            subprocess.run([sys.executable, hd, '--video', src, '--out', dst,
-                            '--upscaler', 'esrgan'], check=False)
+            r = subprocess.run([sys.executable, hd, '--video', src, '--out', dst,
+                                '--upscaler', 'esrgan'], check=False)
+            if r.returncode != 0 or not os.path.exists(dst):
+                print('   ! %s BUYUTULEMEDI (hd60.py cikis kodu %d), ham klip '
+                      'duruyor' % (cid, r.returncode), flush=True)
+                continue
             print('   %s buyutuldu (%.0f sn)' % (cid, time.time() - t0), flush=True)
             if qc is not None and os.path.exists(dst):
                 os.environ['QC_RES'] = '1080x1920'
