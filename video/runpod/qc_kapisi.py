@@ -39,6 +39,10 @@ DEFAULT_THRESHOLDS = {
     "audio_tp_max_db":     -1.0,  # true peak maks (klipling esigi)
     "duration_tolerance_pct": 15.0,  # max % sure sapmasi
     "stutter_max_pct":     5.0,   # max % titreme karesi (60fps)
+    # Hareket hizi (check_motion_rate): zaman basina ortalama kare farki (0-255).
+    # Sentetik olcum: normal akis 2.56, 5 kat yavaslatilmis 0.58, cok hafif kaydirma 0.27, donuk 0.00.
+    "hareket_min":        0.35,   # bunun altinda klip normal hizda akmiyor sayilir
+    "hareket_suphe":      1.20,   # bu araliktaki klip "gozle dogrula" uyarisi alir
     "fps_60_threshold":   50.0,   # bu fps uzerindeyse titreme kontrol
     # Kare tekrarı kadansı (H4): RIFE düşüp 16 fps kareler tekrarla 60'a çevrilince ardışık karelerin
     # çoğu birebir aynıdır (fark ~0) ve "değişen" kareler 3-4 kare arayla (1/16 sn) gelir. Bu aralıkların
@@ -93,6 +97,10 @@ LOW_QUALITY_MIN_SCORE: float = 0.12
 # ekran = çökmüş video). CLIP uyumu/bulanıklık/titreme/kadraj turbo'da re-roll ettirmez: video uyarıyla teslim
 # edilir. Sinema modu değişmedi (MAX_RETRY, her QC hatası re-roll ettirir).
 TURBO_MAX_RETRY: int = 1
+# Sonucu rapora yazilan ama tek basina QC'yi DUSURMEYEN kontroller. motion_rate sakin
+# planlarda da dusuk cikabilir; otomatik yeniden uretimi tetiklemesi bosa GPU harcar,
+# karar sürücüye/insana birakilir (uyarilar listesinde gorunur).
+RAPOR_ONLY_KONTROLLER = ("motion_rate",)
 KRITIK_HATA_ONEKLERI = ("file_not_found", "zero_bytes", "ffprobe_failed", "ffprobe_parse_error",
                         "integrity_failed", "black_screen", "white_screen")
 # Parlaklık ortalaması (YAVG) küçük karede aynı kalır (area ölçekleme ortalamayı korur): 1080p60 örnekte
@@ -563,6 +571,7 @@ def run_qc(
                                                         "tekrarla 60 fps'e çevrildi (gerçek 60 fps değil)"}
     checks["audio"]        = check_audio(path, thr, audio_bekleniyor=audio_bekleniyor)
     checks["stutter"]      = check_stutter(path, thr)
+    checks["motion_rate"]  = check_motion_rate(path, thr)
     fps = video_fps(path)
     checks["fps"] = {"pass": True, "fps": round(fps, 3) if fps else None, "target_fps": target_fps}
     if target_fps and (fps is None or abs(fps - float(target_fps)) > 0.5):
@@ -582,6 +591,8 @@ def run_qc(
 
     errors = []
     for name, r in checks.items():
+        if name in RAPOR_ONLY_KONTROLLER:
+            continue   # sonucu raporlanir, QC'yi dusurmez (bkz. RAPOR_ONLY_KONTROLLER)
         if not r.get("pass", True):
             err = r.get("error") or r.get("errors") or f"{name}_failed"
             if isinstance(err, list):
@@ -612,7 +623,9 @@ def run_qc(
 
     gecti = len(errors) == 0 and veto_sonucu["karar"] == "ONAYLANDI"
     # Reddetmeyen ama raporlanması gereken sapmalar (Faz F: hedeften 4 LU düşük seviye sessizce geçmişti).
-    uyarilar = [u for u in (checks.get("audio", {}).get("seviye_uyarisi"),) if u]
+    uyarilar = [u for u in (checks.get("audio", {}).get("seviye_uyarisi"),
+                            checks.get("motion_rate", {}).get("error"),
+                            checks.get("motion_rate", {}).get("warning")) if u]
     return {
         "pass": gecti,
         "uyarilar": uyarilar,
@@ -706,6 +719,62 @@ def check_sharpness(path: str, thr: dict) -> dict:
     sonuc = {"blur_mean": round(blur, 2), "threshold": thr["blur_max"], "pass": blur <= thr["blur_max"]}
     if not sonuc["pass"]:
         sonuc["error"] = f"blurry: {blur:.1f} > {thr['blur_max']}"
+    return sonuc
+
+
+HAREKET_ORNEK_FPS = 12          # hareket ölçümü için saniyede örneklenen kare
+
+
+def check_motion_rate(path: str, thr: dict) -> dict:
+    """İstenmeyen yavaş çekim: içerik normal hızda mı akıyor?
+
+    Neden ayrı bir kontrol: check_dup_frames ve kare_tekrari donmuş ya da tekrar
+    eden kareyi yakalar, ama model gerçek ara kareler üretip sahneyi ağır çekim
+    oynattığında kareler birbirinden farklıdır — o kontroller temiz geçer.
+    Burada ölçülen, ZAMAN başına hareket: klip HAREKET_ORNEK_FPS'e yeniden
+    örneklenir, ardışık kare farkının ortalama parlaklığı alınır. Kap fps'inden
+    bağımsızdır, bu yüzden 60 fps'e yükseltilmiş videoda da anlamlıdır (ham kare
+    farkına bakmak orada yanıltır: interpolasyon ardışık kareleri benzetir).
+
+    Sentetik ölçüm (540x960, 5 sn, aynı kaynak):
+        normal akış            2.56
+        5 kat yavaşlatılmış    0.58
+        çok hafif kaydırma     0.27
+        tamamen donuk          0.00
+
+    Sakin bir plan da düşük değer verir, bu yüzden eşik bilerek düşük tutuldu ve
+    bu kontrol veto listesinde DEĞİL: raporlar, karar insana/sürücüye bırakılır.
+    """
+    stdout, stderr, rc = _run([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", path,
+        "-vf", (f"fps={HAREKET_ORNEK_FPS},{TITREME_OLCEK},tblend=all_mode=difference,"
+                "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-"),
+        "-an", "-f", "null", "-",
+    ], timeout=QC_COZME_SURESI)
+    if stderr == "TIMEOUT":
+        return {"pass": True, "skipped": True, "reason": f"timeout_{QC_COZME_SURESI}s"}
+    if rc != 0:
+        return {"pass": True, "skipped": True, "reason": "olculemedi"}
+    # ilk kare tblend'de kendisiyle harmanlanır (fark 0), ölçüme katılmaz
+    degerler = [float(m) for m in re.findall(r"lavfi\.signalstats\.YAVG=([0-9.]+)", stdout)][1:]
+    if len(degerler) < 2:
+        return {"pass": True, "skipped": True, "reason": "yetersiz_kare"}
+    hareket = sum(degerler) / len(degerler)
+    alt, ust = thr["hareket_min"], thr["hareket_suphe"]
+    sonuc = {
+        "motion_per_sample": round(hareket, 3),
+        "samples": len(degerler),
+        "sample_fps": HAREKET_ORNEK_FPS,
+        "threshold": alt,
+        "suspect_below": ust,
+        "pass": hareket >= alt,
+    }
+    if hareket < alt:
+        sonuc["error"] = (f"slow_motion: zaman başına hareket {hareket:.2f} < {alt} "
+                          f"(klip normal hızda akmıyor)")
+    elif hareket < ust:
+        sonuc["warning"] = (f"slow_motion_suspect: {hareket:.2f} < {ust}; sakin planda normal "
+                            f"olabilir, gözle doğrula")
     return sonuc
 
 
