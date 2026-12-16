@@ -41,16 +41,17 @@ ISIK_KILIDI = {
     'masal': {
         'gunduz': 'warm golden late-afternoon sunlight with soft volumetric haze, rich cinematic '
                   'Pixar-like 3D shading and soft rim lighting',
-        'gece': 'dark midnight indigo sky, dim silver moonlight, warm golden lantern glow casting long '
-                'shadows, moody cinematic Pixar-like 3D film lighting with soft rim light'},
+        'gece': 'dark midnight indigo sky, a soft pale moon with a gentle glow, warm golden lantern '
+                'glow as the main light casting long shadows, moody cinematic Pixar-like 3D film '
+                'lighting with soft rim light'},
     'komedi': {
         'gunduz': 'bright warm cheerful daylight with soft shadows, rich Pixar-like 3D shading and '
                   'soft rim lighting',
-        'gece': 'dark midnight indigo sky, dim moonlight and warm cozy lamp glow casting long shadows, '
-                'rich Pixar-like 3D film lighting with soft rim light'},
+        'gece': 'dark midnight indigo sky, a soft pale moon with a gentle glow, warm cozy lamp glow as '
+                'the main light casting long shadows, rich Pixar-like 3D film lighting with soft rim light'},
     'korku': {
-        'gece': 'dark midnight sky, cold blue-green dim moonlight, thick fog and warm flashlight beams '
-                'casting long shadows, deep moody cinematic 3D film lighting'},
+        'gece': 'dark midnight sky, a soft pale moon behind thin clouds, thick fog and warm flashlight '
+                'beams as the main light casting long shadows, deep moody cinematic 3D film lighting'},
     'bilimkurgu': {
         'uzay': 'deep black space lit by cool blue starlight, teal neon and warm orange highlights, '
                 'rich cinematic 3D film lighting with soft rim light'},
@@ -68,7 +69,19 @@ ZEMIN_KURALI = ('The ground is one single continuous connected surface running u
                 "hero's feet to the foot of the main landmark.")
 ZEMIN_UZAK = 'The whole landscape is one single continuous connected place.'
 GIRIS_KURALI = ('At the first frame the hero is already standing on the ground inside the scene, or '
-                'walks in on foot from the edge of the frame or through a doorway.')
+                'walks straight forward on foot from the edge of the frame or out through a doorway '
+                'during the first half of the clip, then keeps walking fully in view for the second half.')
+GOVDE_KURALI = ("The hero's body keeps its exact shape and proportions the entire time, solid, rigid "
+                'and intact in every frame.')
+# Zincirleme I2V klipleri bir oncekinin son karesinden basladigi icin yuz ifadesi
+# her klipte AYNI pozitif tarifle kilitlenir (bozuk ifade zincire yayilmasin).
+IFADE = {
+    'masal': 'eyes are always wide, round and friendly with a cheerful curious expression',
+    'komedi': 'eyes are always wide, round and friendly with a cheerful playful expression',
+    'korku': 'eyes are always wide, round and alert with a worried but brave expression',
+    'bilimkurgu': 'eyes are always bright, round and friendly with a focused curious expression',
+}
+ABARTILI_ISIK = r'glowing full moon|bright full moon|huge full moon|giant moon|blazing moon'
 HAREKET_KURALI = ('The action and the forward camera movement keep flowing steadily through all five '
                   'seconds, from the first frame to the last frame.')
 # CFG>1 kullanilirsa yine de ise yarar; turbo modda zararsiz.
@@ -168,7 +181,7 @@ TEMALAR = {
                      'oversized ears and a tiny blue bow tie'),
         dunya_en='a messy cartoon kitchen full of stacked pots, pans and rolling fruit',
         stil=('Stylized 3D cartoon comedy short, bright playful Pixar-quality render, punchy '
-              'saturated colors, squash-and-stretch cartoon animation, '
+              'saturated colors, lively expressive cartoon acting, '
               'vertical 9:16 composition, smooth stable camera motion'),
         isik=['cheerful soft highlights', 'a sudden comic spotlight accent',
               'playful colorful bounce-light accents', 'confetti sparkle accents'],
@@ -1112,14 +1125,17 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
     zaman = SABIT_ZAMAN.get(tema) or ('gece' if coz['gece'] else 'gunduz')
     kilit = ISIK_KILIDI[tema][zaman]
     vurgu = list(T['isik'])
+    ifade = "%s's %s." % (_ascii_ad(ad), IFADE[tema])
     neg = ', '.join([NEGATIF_TEMEL, NEGATIF_KARAKTER, NEGATIF_SUREKLILIK, T['neg_ek']])
 
     # --- prompts.json
     klipler = []
     for pi in range(PLAN_SAYISI):
         if 'planlar' in llm_out:
-            yer = llm_out['planlar'][pi]['yer_en']
-            eylemler = llm_out['planlar'][pi]['klipler_en']
+            yer = re.sub(ABARTILI_ISIK, 'soft pale moon with a gentle glow',
+                         llm_out['planlar'][pi]['yer_en'], flags=re.I)
+            eylemler = [re.sub(ABARTILI_ISIK, 'soft pale moon with a gentle glow', e, flags=re.I)
+                        for e in llm_out['planlar'][pi]['klipler_en']]
         else:
             yer = dunya
             # mekan ayrica 'Setting:' olarak yaziliyor; eylemde tekrarlama
@@ -1148,10 +1164,11 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
                 # genis planda da kimlik kurulur (sonraki I2V klipleri bundan devam eder):
                 # tarifin kisa hali, ilk iki ozellik
                 kisa = ','.join(kar_en.split(',')[:3]).rstrip('.')
-                karakter_metni = 'The hero, small in the frame: %s.' % kisa
+                karakter_metni = 'The hero, small in the frame: %s. %s %s' % (kisa, ifade, GOVDE_KURALI)
                 zemin = ZEMIN_KURALI
             else:
-                karakter_metni = 'Main character (keep identical in every frame): %s.' % kar_en.rstrip('.')
+                karakter_metni = 'Main character (keep identical in every frame): %s. %s %s' % (
+                    kar_en.rstrip('.'), ifade, GOVDE_KURALI)
                 zemin = ZEMIN_KURALI
             prompt = ' '.join(x for x in [
                 ZAMAN_BASI[zaman], '%s; accents: %s.' % (kilit, vurgu[pi]), KILIT_KURALI, zemin,
@@ -1267,6 +1284,11 @@ def dogrula(plan):
             h.append('%s: bagli zemin kurali eksik' % c['id'])
         if c['part'] == 1 and kd != 'uzak' and GIRIS_KURALI not in c['prompt']:
             h.append('%s: mantikli giris kurali eksik' % c['id'])
+        if kd != 'uzak' and (GOVDE_KURALI not in c['prompt']
+                             or not any(v in c['prompt'] for v in IFADE.values())):
+            h.append('%s: govde/yuz ifadesi kilidi eksik' % c['id'])
+        if re.search(ABARTILI_ISIK, c['prompt'], re.I):
+            h.append('%s: abartili parlak ay tarifi var (yumusak ay olmali)' % c['id'])
         if kd == 'uzak' and 'Main character' in c['prompt']:
             h.append('%s: uzak cekimde karakter tarifi var (bosluktan firlatir)' % c['id'])
         if kd == 'yakin' and re.search(r'floating|hovering|island above', c['prompt'].split('Setting:')[-1].split('Mood:')[0]):
