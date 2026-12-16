@@ -133,6 +133,39 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
     return dst
 
 
+def kuru_plan(a, planlar, enfazla):
+    """--dry-run: uretim yapmadan plani yazdirir."""
+    ref = bool(a.ref_kare)
+    a_model = a.model_i2v if ref else a.model_t2v
+    print('=== KURU CALISMA (hicbir sey uretilmez) ===')
+    print('cikti klasoru : %s' % a.out)
+    print('plan sayisi   : %d, en uzun plan %d klip' % (len(planlar), enfazla))
+    print('cozunurluk    : %s (QC_RES=%s)'
+          % (a.resolution, os.environ.get('QC_RES')))
+    print('Asama A modeli: %s%s'
+          % (a_model, ' <- %s' % a.ref_kare if ref else ' (T2V, metinden)'))
+    if ref and not os.path.exists(a.ref_kare):
+        print('! referans kare bulunamadi: %s' % a.ref_kare)
+    print('Asama B modeli: %s (plan ici zincir)' % a.model_i2v)
+    print('Asama C       : %s' % ('1080p60 buyutme acik' if a.buyut else 'kapali'))
+    toplam = 0
+    for shot, cs in planlar.items():
+        for i, c in enumerate(cs):
+            toplam += 1
+            var = os.path.exists(os.path.join(a.out, c['id'] + '.mp4'))
+            if i == 0:
+                kaynak = a.ref_kare if ref else '(metin)'
+                asama = 'A'
+            else:
+                kaynak = cs[i - 1]['id'] + '.mp4 son karesi'
+                asama = 'B tur %d' % i
+            print('  %-8s asama %-8s tohum %-6s %s%s'
+                  % (c['id'], asama, c['seed'], kaynak,
+                     '   [zaten var, atlanir]' if var else ''))
+    print('toplam %d klip' % toplam)
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--prompts', required=True)
@@ -154,6 +187,16 @@ def main():
                     help="uretim cozunurlugu. I2V agirligi (Wan2.1-I2V-14B-480P) "
                          "480p'de egitildi; 480p hem daha hizli hem agirligin "
                          "kendi cozunurlugu. Buyutme Asama C'de yapilir.")
+    ap.add_argument('--ref-kare', dest='ref_kare', default='',
+                    help='Asama A icin referans kare (PNG). Verilirse planlarin '
+                         'ILK klibi de T2V yerine bu kareden I2V ile uretilir. '
+                         'DIKKAT: Wan I2V\'de baslangic karesi KADRAJI belirler, '
+                         'karakter referansi gibi davranmaz -- plan kompozisyonu '
+                         'bu kareden devam eder.')
+    ap.add_argument('--dry-run', dest='dry_run', action='store_true',
+                    help='Hicbir sey uretmez: plani (hangi klip, hangi asama, '
+                         'hangi model, hangi referans/zincir karesi) yazdirip '
+                         'cikar. Model yuklenmez, GPU kullanilmaz.')
     ap.add_argument('--buyut', action='store_true',
                     help='uretim bitince 1080p60 buyutmeyi de calistir')
     a = ap.parse_args()
@@ -195,6 +238,9 @@ def main():
         v.sort(key=lambda c: c['part'])
     enfazla = max(len(v) for v in planlar.values())
 
+    if a.dry_run:
+        return kuru_plan(a, planlar, enfazla)
+
     sys.path.insert(0, VIDEO_DIR)
     os.chdir(VIDEO_DIR)          # generate.py promptlar/ gibi gorece yollar kullanir
     import generate as gen
@@ -219,8 +265,22 @@ def main():
     t_hepsi = time.time()
     uretilen, atlanan = [], 0
 
-    # --- Asama A: her planin ilk klibi, T2V ---
-    print('\n===== ASAMA A: %d plan, T2V (%s) =====' % (len(planlar), a.model_t2v), flush=True)
+    # --- Asama A: her planin ilk klibi ---
+    # Varsayilan T2V. --ref-kare verilirse ilk klipler de I2V ile o kareden
+    # baslar: olculdu ki ayni karakter metniyle T2V her plani sifirdan cizip
+    # Pit'i yeniden icat ediyor (3 klip = 3 farkli uzuv rengi), plan ICINDEKI
+    # tutarliligi ise zaten I2V zinciri sagliyor.  Bedeli kompozisyon:
+    # baslangic karesi kadraji belirledigi icin plan o kareden devam eder.
+    asama_a_i2v = bool(a.ref_kare)
+    if asama_a_i2v and not os.path.exists(a.ref_kare):
+        print('! referans kare bulunamadi: %s' % a.ref_kare, flush=True)
+        return 1
+    a_model = a.model_i2v if asama_a_i2v else a.model_t2v
+    print('\n===== ASAMA A: %d plan, %s (%s) ====='
+          % (len(planlar), 'I2V <- referans kare' if asama_a_i2v else 'T2V',
+             a_model), flush=True)
+    if asama_a_i2v:
+        print('[i] Referans kare: %s' % a.ref_kare, flush=True)
     print('[i] Not: generate.py T2V yolunda cozunurlugu 1280x720 olarak sabit tutuyor '
           '(--resolution yalnizca I2V yolunda i2v_size uzerinden etkili). Yani Asama A '
           '720x1280, Asama B %s cikar; ikisi de Asama C de 1080x1920 e esitlenir.'
@@ -232,8 +292,10 @@ def main():
             print('= %s zaten var' % c['id'], flush=True)
             atlanan += 1
             continue
-        print('\n--- %s [T2V]' % c['id'], flush=True)
-        if uret(gen, a.model_t2v, c, a, c['prompt'], c['seed'], None, log, qc, a.retry):
+        print('\n--- %s [%s]' % (c['id'], 'I2V-ref' if asama_a_i2v else 'T2V'),
+              flush=True)
+        if uret(gen, a_model, c, a, c['prompt'], c['seed'],
+                a.ref_kare if asama_a_i2v else None, log, qc, a.retry):
             uretilen.append(c['id'])
 
     # --- Asama B: zincir turlari, I2V ---
@@ -241,14 +303,19 @@ def main():
     # koymadan once _YUKLU.clear() cagiriyor, ama bunu pipe tamamen kurulduktan
     # SONRA yapiyor; yani burada temizlemezsek Asama B'nin ilk yuklemesinde iki
     # 14B model birden VRAM'de olur (~28+28 GB) ve A40'in 46 GB'inda OOM gelir.
-    gen._YUKLU.clear()
-    if a.derle:
-        # torch.compile acikken Dynamo/Inductor derlenmis grafi kendi global
-        # onbelleginde tutuyor, transformer'a referans kaliyor; sozluk
-        # temizligi tek basina yetmez.
-        import torch._dynamo
-        torch._dynamo.reset()
-    gc.collect(); torch.cuda.empty_cache()
+    if a_model != a.model_i2v:
+        gen._YUKLU.clear()
+        if a.derle:
+            # torch.compile acikken Dynamo/Inductor derlenmis grafi kendi global
+            # onbelleginde tutuyor, transformer'a referans kaliyor; sozluk
+            # temizligi tek basina yetmez.
+            import torch._dynamo
+            torch._dynamo.reset()
+        gc.collect(); torch.cuda.empty_cache()
+    else:
+        # Asama A zaten I2V ile calisti: ayni agirlik, bosaltip yeniden
+        # yuklemenin anlami yok (~250 sn kazanc).
+        print('[i] Asama A da I2V idi, model VRAM de kaliyor', flush=True)
     print('[i] Asama A sonrasi VRAM: %.1f GB ayrilmis, %.1f GB havuz'
           % (torch.cuda.memory_allocated() / 2**30,
              torch.cuda.memory_reserved() / 2**30), flush=True)
