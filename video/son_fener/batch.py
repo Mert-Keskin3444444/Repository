@@ -296,8 +296,16 @@ def main():
               % (torch.cuda.memory_allocated() / 2**30,
                  torch.cuda.memory_reserved() / 2**30), flush=True)
         hd = os.path.join(VIDEO_DIR, 'hd60.py')
-        hepsi = [c['id'] for cs in planlar.values() for c in cs]
-        print('\n===== ASAMA C: %d klip 1080p60 buyutme =====' % len(hepsi), flush=True)
+        if not os.path.exists(hd):
+            hd = os.path.join(VIDEO_DIR, 'runpod', 'hd60.py')
+        if not os.path.exists(hd):
+            print('! hd60.py bulunamadi (%s), Asama C atlandi; ham klipler duruyor'
+                  % VIDEO_DIR, flush=True)
+            hepsi = []
+        else:
+            hepsi = [c['id'] for cs in planlar.values() for c in cs]
+            print('\n===== ASAMA C: %d klip 1080p60 buyutme ====='
+                  % len(hepsi), flush=True)
         for cid in hepsi:
             src = os.path.join(a.out, cid + '.mp4')
             if not os.path.exists(src) or os.path.exists(os.path.join(a.out, cid + '_1080p60.mp4')):
