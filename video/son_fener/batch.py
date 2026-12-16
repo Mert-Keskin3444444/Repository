@@ -82,6 +82,7 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
             return dst
         r = qc.check(dst, c['id'])
         r['attempt'] = attempt
+        r['asama'] = 'AB-ham'
         log.write(json.dumps(r, ensure_ascii=False) + '\n')
         log.flush()
         qc.report(r)
@@ -116,6 +117,15 @@ def main():
     ap.add_argument('--buyut', action='store_true',
                     help='uretim bitince 1080p60 buyutmeyi de calistir')
     a = ap.parse_args()
+    # os.chdir(VIDEO_DIR) yapilacagi icin gorece yollar sessizce baska yere duser
+    a.out = os.path.abspath(a.out)
+    a.prompts = os.path.abspath(a.prompts)
+    if a.qc:
+        a.qc = os.path.abspath(a.qc)
+
+    # Uretim asamasinda klipler ham 720x1280; buyutme Asama C'de. qc.py'ye
+    # denetim cozunurlugunu soyle, yoksa her klibi hatali sayar.
+    os.environ.setdefault('QC_RES', '720x1280')
 
     qc = None
     if a.qc:
@@ -220,10 +230,18 @@ def main():
             src = os.path.join(a.out, cid + '.mp4')
             if not os.path.exists(src) or os.path.exists(os.path.join(a.out, cid + '_1080p60.mp4')):
                 continue
+            dst = os.path.join(a.out, cid + '_1080p60.mp4')
             t0 = time.time()
-            subprocess.run([sys.executable, hd, '--video', src, '--upscaler', 'esrgan'],
-                           check=False)
+            subprocess.run([sys.executable, hd, '--video', src, '--out', dst,
+                            '--upscaler', 'esrgan'], check=False)
             print('   %s buyutuldu (%.0f sn)' % (cid, time.time() - t0), flush=True)
+            if qc is not None and os.path.exists(dst):
+                os.environ['QC_RES'] = '1080x1920'
+                r = qc.check(dst, cid)
+                r['asama'] = 'C-buyutme'
+                with open(os.path.join(a.out, 'qc.jsonl'), 'a', encoding='utf-8') as f:
+                    f.write(json.dumps(r, ensure_ascii=False) + '\n')
+                qc.report(r)
 
     print('\n[✓] hepsi bitti (%.0f dk toplam)' % ((time.time() - t_hepsi) / 60), flush=True)
     return 0

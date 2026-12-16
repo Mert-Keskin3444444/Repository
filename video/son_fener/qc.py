@@ -79,10 +79,12 @@ def check(path, cid):
     ok = []
     met = {}
 
-    if (s['width'], s['height']) != (1080, 1920):
-        out.append('COZUNURLUK: %dx%d, beklenen 1080x1920 (9:16 dikey)' % (s['width'], s['height']))
+    bw, bh = (int(x) for x in os.environ.get('QC_RES', '1080x1920').split('x'))
+    if (s['width'], s['height']) != (bw, bh):
+        out.append('COZUNURLUK: %dx%d, beklenen %dx%d (9:16 dikey)'
+                   % (s['width'], s['height'], bw, bh))
     else:
-        ok.append('cozunurluk 1080x1920')
+        ok.append('cozunurluk %dx%d' % (bw, bh))
     if s['width'] > s['height']:
         out.append('YATAY VIDEO: dikey olmali')
     if exp:
