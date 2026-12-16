@@ -31,6 +31,46 @@ HIZ_IPUCU = (' The motion is continuous and plays at natural real-time speed, '
 # cekime karsi asil engel POZITIF prompttaki bu ifadeler.
 HIZ_POZITIF = ('Brisk, lively, energetic movement with clear visible action in every '
                'second, natural real-time pacing.')
+# --- studyo tutarlilik kurallari ---------------------------------------------
+# Son Fener 1. bolumde gorulen gercek hatalardan cikarildi (s1_01 / s2_01):
+#  - plan degisince gece -> parlak gunduz + duz "mobil oyun" gorunumu
+#  - karakterin bosluktan firlamasi, 5 sn'nin ikinci yarisinda hareketin sonmesi
+#  - on planda kopuk zemin, arkada ayri yuzen ada (perspektif hatasi)
+# Isik/zaman BOLUM BOYU kilitlidir: plan basina yalnizca zamandan bagimsiz vurgu degisir.
+ISIK_KILIDI = {
+    'masal': {
+        'gunduz': 'warm golden late-afternoon sunlight with soft volumetric haze, rich cinematic '
+                  'Pixar-like 3D shading and soft rim lighting',
+        'gece': 'deep indigo night sky with a glowing full moon, warm golden volumetric lantern light, '
+                'rich cinematic Pixar-like 3D shading and soft rim lighting'},
+    'komedi': {
+        'gunduz': 'bright warm cheerful daylight with soft shadows, rich Pixar-like 3D shading and '
+                  'soft rim lighting',
+        'gece': 'cozy night with warm lamp light and cool moonlight, rich Pixar-like 3D shading and '
+                'soft rim lighting'},
+    'korku': {
+        'gece': 'cold blue-green moonlit night with thick fog and warm flashlight accents, deep '
+                'cinematic shadows and soft rim lighting'},
+    'bilimkurgu': {
+        'uzay': 'cool blue starlight with teal neon and warm orange highlights, rich cinematic 3D '
+                'shading and soft rim lighting'},
+}
+SABIT_ZAMAN = {'korku': 'gece', 'bilimkurgu': 'uzay'}
+KILIT_KURALI = ('Same lighting, time of day and art style in every shot of this episode, never '
+                'switching between day and night, never flat lighting, never a plastic mobile-game look.')
+ZEMIN_KURALI = ('Foreground and background are one continuous connected environment: the hero stands '
+                'and moves on the same ground as the main landmark, no separate floating piece of land, '
+                'no gap between foreground and background.')
+GIRIS_KURALI = ('The hero is already in the scene or enters naturally by walking in from the frame edge '
+                'or through a doorway, never popping out of empty space or leaping up from below the ground.')
+HAREKET_KURALI = ('The action continues through all five seconds from the first frame to the last with '
+                  'steady forward camera movement; the motion never fades out or stops in the second half.')
+NEGATIF_SUREKLILIK = ('day-night switch, sudden lighting change, time of day change, flat lighting, '
+                      'plastic mobile game look, floating island, disconnected ground, gap between '
+                      'foreground and background, character popping out of nowhere, teleporting, '
+                      'motion stopping, static ending')
+EN_FAZLA_KELIME = 380    # umT5 512 token sinirini asmasin
+
 NEGATIF_TEMEL = ('text, letters, watermark, logo, subtitles, signature, blurry, low quality, '
                  'jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal '
                  'letterbox, oversaturated, ugly, cropped head, '
@@ -63,10 +103,10 @@ TEMALAR = {
                      'red knitted scarf'),
         dunya_en='an enchanted meadow beside a sparkling stream, giant colorful flowers and drifting fireflies',
         stil=('Stylized 3D animated fairy-tale short film, soft clay-like Pixar-quality render, '
-              'warm golden storybook lighting, gentle volumetric haze, rich saturated colors, '
+              'rich saturated colors, '
               'shallow depth of field, vertical 9:16 composition, smooth stable camera motion'),
-        isik=['soft warm morning sunlight', 'glowing golden magical light',
-              'dramatic purple twilight with bright magical glow', 'warm golden sunset light'],
+        isik=['soft magical sparkle accents', 'glowing golden magical light accents',
+              'dramatic magical glow accents', 'warm triumphant magical glow accents'],
         neg_ek='scary, horror, gore, blood, dark grim mood, weapon',
         muzik='sakin_ambiyans', profil='huzurlu_kadin',
         tts_stil='warm, gentle fairy-tale storyteller with a soft smile in the voice, lively but tender',
@@ -76,7 +116,7 @@ TEMALAR = {
              'frame, walking happily and looking around with wonder.',
              'Medium shot: the hero skips forward along a winding path, swinging its arms '
              'cheerfully while flowers and leaves sway in the breeze.',
-             'Close-up: the hero stops, smiles and looks up with big curious eyes as glowing '
+             'Close-up: the hero keeps walking, smiles and looks up with big curious eyes as glowing '
              'magic sparkles drift quickly past its face.'],
             ['A sudden magical event: a bright swirl of golden light bursts open in front of the '
              'hero, who jumps back in surprise.',
@@ -84,18 +124,18 @@ TEMALAR = {
              'toward the camera with an excited expression.',
              'The hero starts running quickly after the drifting light, the camera tracking '
              'alongside at the same speed.'],
-            ['The sky turns deep purple; the hero bravely pushes forward against a strong wind, '
+            ['A strong magical wind rises; the hero bravely pushes forward against it, '
              'leaves whipping past.',
              'Dynamic low-angle shot: the hero climbs over a big mossy rock, slips once, then '
              'pulls itself up with determination.',
              "Close-up on the hero's determined face as it reaches out with both hands toward "
              'the bright magical light.'],
-            ['Warm golden light floods the whole scene; colorful flowers bloom all around the hero '
-             'in a quick rippling wave.',
+            ['Colorful flowers bloom all around the hero in a quick rippling wave of magic sparkles '
+             'as the hero spins happily.',
              'Medium shot: the hero dances happily in a circle while friendly little animals hop '
              'around it.',
              'Final wide shot: the camera rises smoothly while the hero waves goodbye toward the '
-             'camera under a glowing sunset sky.'],
+             'camera.'],
         ],
         anlatim=[
             ['Bir varmış, bir yokmuş; uzak bir diyarda {ad} adında {tanim} yaşarmış.',
@@ -121,10 +161,10 @@ TEMALAR = {
                      'oversized ears and a tiny blue bow tie'),
         dunya_en='a bright messy cartoon kitchen full of stacked pots, pans and rolling fruit',
         stil=('Stylized 3D cartoon comedy short, bright playful Pixar-quality render, punchy '
-              'saturated colors, squash-and-stretch cartoon animation, clean soft lighting, '
+              'saturated colors, squash-and-stretch cartoon animation, '
               'vertical 9:16 composition, smooth stable camera motion'),
-        isik=['bright cheerful daylight', 'bright daylight with a sudden spotlight',
-              'flashing colorful party lights', 'warm cheerful light with confetti sparkle'],
+        isik=['cheerful soft highlights', 'a sudden comic spotlight accent',
+              'playful colorful bounce-light accents', 'confetti sparkle accents'],
         neg_ek='scary, horror, gore, blood, violence, sad mood',
         muzik='komik_neseli', profil='enerjik_erkek',
         tts_stil='energetic, playful comedy narrator with perfect comic timing and a grin in the voice',
@@ -134,7 +174,7 @@ TEMALAR = {
              'confident walk.',
              'Medium shot: the hero shows off a silly trick, spinning around quickly and striking '
              'a funny pose.',
-             'Close-up: the hero winks at the camera with a big smug grin.'],
+             'Close-up: the hero winks at the camera with a big smug grin while bouncing on its feet.'],
             ['Suddenly something goes wrong: a bouncing object flies into frame and bonks the hero, '
              'who wobbles comically.',
              'The hero looks around in confusion with wide eyes, then shrugs with an exaggerated '
@@ -176,8 +216,8 @@ TEMALAR = {
         stil=('Stylized 3D animated horror short, moody cinematic render, deep shadows, cold '
               'blue-green color grading with warm flashlight accents, volumetric fog, film grain, '
               'vertical 9:16 composition, smooth stable camera motion'),
-        isik=['cold moonlight with thick fog', 'flickering flashlight in darkness',
-              'rapidly flickering light bulbs in deep shadow', 'pale blue dawn light'],
+        isik=['thick rolling fog accents', 'flickering flashlight beam accents',
+              'rapidly flickering light bulb accents', 'steadying warm flashlight accents'],
         neg_ek='gore, blood, wounds, cute cartoon, bright cheerful colors',
         muzik='gerilim_gizem', profil='kalin_erkek',
         tts_stil='low, hushed and suspenseful storyteller, tense pauses, chilling but clear',
@@ -186,18 +226,18 @@ TEMALAR = {
             ['Wide shot of {dunya} at night, thick fog rolling quickly along the ground; the hero '
              'walks forward carefully holding a flashlight.',
              'Medium tracking shot: the hero glances over the shoulder nervously as shadows shift '
-             'across the walls.',
+             'all around.',
              "Close-up: the hero's wide worried eyes, the flashlight beam flickering across the face."],
             ['A dark shadow darts across the background behind the hero, who spins around quickly.',
              'The hero steps back breathing fast, the flashlight beam sweeping across empty darkness.',
              'A door creaks open by itself and cold mist pours out quickly toward the hero.'],
             ['The hero runs fast through a narrow dark corridor, the camera tracking right behind.',
              'Lights flicker rapidly; a tall dark silhouette appears at the end of the hall and the '
-             'hero skids to a stop.',
-             'Close-up: the hero presses against a wall, chest heaving, eyes darting around.'],
-            ['Dawn light breaks through the windows; the fog retreats quickly and the hero exhales '
-             'in relief.',
-             'The hero walks briskly away toward the light, looking back once.',
+             'hero skids, turns and sprints the other way.',
+             'Close-up: the hero edges quickly sideways along a wall, chest heaving, eyes darting around.'],
+            ['The flickering lights steady and the fog retreats quickly; the hero exhales in relief '
+             'and starts walking.',
+             'The hero walks briskly toward the exit door, looking back once.',
              'Final shot: behind the hero, unnoticed, a pair of glowing eyes blinks in the darkness.'],
         ],
         anlatim=[
@@ -212,7 +252,7 @@ TEMALAR = {
              'Kapı kendiliğinden kapandı ve bütün ışıklar bir anda söndü.'],
             ['Nefesini tuttu, çünkü karanlıkta bir şey ona yaklaşıyordu.',
              'Kalbi göğsünde deli gibi çarpıyordu.'],
-            ['Sabah olduğunda her şey sessizdi, hem de fazlasıyla sessiz.',
+            ['Sonunda her şey sustu, hem de fazlasıyla sessiz.',
              '{ad} kurtulduğunu sandı, ama çok yanılıyordu.'],
             ['Devamı bir sonraki bölümde; eğer cesaretin varsa.',
              'Sakın ışıkları kapatma, çünkü devamı çok yakında.'],
@@ -226,24 +266,28 @@ TEMALAR = {
         stil=('Cinematic 3D animated science-fiction short, high-end Pixar-quality render, sleek '
               'futuristic design, teal and orange color grading, glowing holograms, volumetric '
               'light beams, vertical 9:16 composition, smooth stable camera motion'),
-        isik=['cool blue starlight with neon accents', 'pulsing cyan signal glow',
-              'flashing red alarm lights and sparks', 'calm blue light with warm nebula glow'],
+        isik=['teal neon accents', 'pulsing cyan signal glow accents',
+              'flashing red alarm light and spark accents', 'calm blue glow accents'],
         neg_ek='medieval, fantasy castle, gore, blood, cartoonish flat style',
         muzik='sinematik_epik', profil='akici_erkek',
         tts_stil='confident cinematic sci-fi trailer narrator, crisp and dramatic',
         hashtag=['#bilimkurgu', '#uzay', '#scifi', '#animasyon', '#gelecek'],
         planlar=[
-            ['Epic wide shot of {dunya}; a sleek spacecraft streaks across the frame trailing blue light.',
-             'Interior of a high-tech control room: the hero works quickly at glowing holographic screens.',
-             'Close-up: the hero looks up sharply as a red alert light starts pulsing.'],
-            ['A mysterious signal: a pulsing wave of cyan energy ripples across space toward the camera.',
+            ['Wide shot of {dunya}; the hero walks briskly out of an airlock door onto a glass-walled '
+             'observation deck while a sleek spacecraft streaks past outside trailing blue light.',
+             'On the same deck, the hero works quickly at glowing holographic screens.',
+             'Close-up: the hero turns sharply as a red alert light starts pulsing.'],
+            ['On the observation deck, a pulsing wave of cyan energy ripples across space outside the '
+             'window toward the hero, who leans in quickly.',
              'The hero swipes through floating holograms rapidly, scanning the strange signal.',
              'The hero rushes down a bright corridor as automatic doors slide open ahead.'],
             ['Intense action: sparks fly from consoles as the hero dodges and races to the main reactor.',
              'The hero grabs a glowing energy core with both hands and slams it into place; energy surges.',
              "Close-up: the hero's visor reflects flashing red lights as power returns."],
-            ['The station lights turn calm blue; the hero relaxes and looks out a large window at the stars.',
-             'Wide shot: the spacecraft glides away past a glowing nebula.',
+            ['The station lights settle to calm blue; the hero strolls along a large window, gazing '
+             'out at the stars.',
+             'The camera pushes past the hero toward the window as the spacecraft glides away past '
+             'a glowing nebula outside.',
              'Final shot: far away, the mysterious cyan signal pulses again as the camera pushes in.'],
         ],
         anlatim=[
@@ -1001,12 +1045,11 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
     log('[planlayici] konu: %s' % konu)
 
     dunya = coz['mekan_en'] or T['dunya_en']
-    isik = list(T['isik'])
-    if coz['gece'] and tema != 'korku':
-        dunya += ' at night'
-        isik = ['cool moonlight with a soft night glow', 'moonlit night with a bright magical glow',
-                'dark night with dramatic glowing highlights', 'soft blue pre-dawn light']
-    neg = ', '.join([NEGATIF_TEMEL, NEGATIF_KARAKTER, T['neg_ek']])
+    # bolum boyu isik/zaman kilidi: gece<->gunduz planlar arasinda asla degismez
+    zaman = SABIT_ZAMAN.get(tema) or ('gece' if coz['gece'] else 'gunduz')
+    kilit = ISIK_KILIDI[tema][zaman]
+    vurgu = list(T['isik'])
+    neg = ', '.join([NEGATIF_TEMEL, NEGATIF_KARAKTER, NEGATIF_SUREKLILIK, T['neg_ek']])
 
     # --- prompts.json
     klipler = []
@@ -1022,10 +1065,13 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
             no = pi * KLIP_PLAN + ki
             devam = '' if ki == 0 else 'Continuous follow-up of the same shot, same place, same character. '
             hikaye = '' if 'planlar' in llm_out else 'Story: the hero %s. ' % olay_en
-            prompt = ('%s%s %sSetting: %s. Lighting: %s. Mood: %s. Main character (keep identical '
-                      'in every frame): %s. %s %s No on-screen text.%s'
-                      % (devam, eylemler[ki], hikaye, yer.rstrip('.'), isik[pi], duygu_en,
-                         kar_en.rstrip('.'), T['stil'] + '.', HIZ_POZITIF, HIZ_IPUCU))
+            giris = (GIRIS_KURALI + ' ') if ki == 0 else ''
+            prompt = ('%s%s %s%sSetting: %s. %s Lighting (locked for the whole episode): %s, with %s. '
+                      '%s Mood: %s. Main character (keep identical in every frame): %s. %s %s %s '
+                      'No on-screen text.%s'
+                      % (devam, eylemler[ki], giris, hikaye, yer.rstrip('.'), ZEMIN_KURALI, kilit,
+                         vurgu[pi], KILIT_KURALI, duygu_en, kar_en.rstrip('.'), T['stil'] + '.',
+                         HIZ_POZITIF, HAREKET_KURALI, HIZ_IPUCU))
             klipler.append(dict(
                 id='s%d_%02d' % (pi + 1, ki + 1), shot='s%d' % (pi + 1), part=ki + 1,
                 parts=KLIP_PLAN, start=round(no * KLIP_SN, 3), dur=KLIP_SN,
@@ -1096,7 +1142,7 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
                 duygu=duygu_tr, mekan_tr=coz['mekan_tr'], daginik_girdi=coz['daginik'],
                 tema_puan=coz['tema_puan'], karakter=karakter, ad=ad, karakter_en=kar_en,
                 bolum_no=bolum_no, tohum=tohum, kaynak=kaynak, dunya_en=dunya,
-                muzik_turu=T['muzik'], tts_profil=T['profil'], tts_stil=T['tts_stil'],
+                zaman=zaman, isik_kilidi=kilit, muzik_turu=T['muzik'], tts_profil=T['profil'], tts_stil=T['tts_stil'],
                 sure_sn=TOPLAM_SN, uyarilar=uyarilar)
     return dict(prompts=klipler, captions=caps, youtube=youtube, meta=meta)
 
@@ -1123,8 +1169,24 @@ def dogrula(plan):
             h.append('%s: yavas cekim engelleyici eksik' % c['id'])
         if 'duplicate character' not in c['negative']:
             h.append('%s: karakter negatifi eksik' % c['id'])
+        if 'day-night switch' not in c['negative']:
+            h.append('%s: sureklilik negatifi eksik' % c['id'])
+        for ad, kural in (('zemin', ZEMIN_KURALI), ('hareket', HAREKET_KURALI),
+                          ('isik/stil kilidi', KILIT_KURALI)):
+            if kural not in c['prompt']:
+                h.append('%s: %s kurali eksik' % (c['id'], ad))
+        if c['part'] == 1 and GIRIS_KURALI not in c['prompt']:
+            h.append('%s: mantikli giris kurali eksik' % c['id'])
+        if len(c['prompt'].split()) > EN_FAZLA_KELIME:
+            h.append('%s: prompt %d kelime (metin kodlayici siniri ~%d)'
+                     % (c['id'], len(c['prompt'].split()), EN_FAZLA_KELIME))
         if c['part'] == 1 and c.get('mod') != 't2v' or c['part'] > 1 and c.get('mod') != 'i2v':
             h.append('%s: T2V/I2V zinciri yanlis' % c['id'])
+    kilitler = {re.search(r'Lighting \(locked for the whole episode\): (.*?), with ', c['prompt'])
+                and re.search(r'Lighting \(locked for the whole episode\): (.*?), with ', c['prompt']).group(1)
+                for c in ps}
+    if len(kilitler) != 1 or None in kilitler:
+        h.append('isik kilidi bolum boyunca tek degil: %d farkli' % len(kilitler))
     caps = plan['captions']
     son = 0.0
     for c in caps['captions']:
