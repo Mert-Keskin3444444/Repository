@@ -48,4 +48,4 @@ CAPTIONS = [
     (533, 541, "Ve fener yeniden yandı."),
     (552, 559.5, "Işığını veren,\nkaranlıkta kalmaz."),
 ]
-TITLES = [(3.5, 10, "SON FENER", "özgün bir kısa film"), (591.5, 599, "SON", "Blender + Python ile üretildi")]
+TITLES = [(3.5, 10, "SON FENER", "özgün bir kısa film"), (591.5, 599, "SON", "Mert Engine")]

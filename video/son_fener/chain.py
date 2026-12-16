@@ -32,8 +32,9 @@ def last_frame(clip, png, dry):
     cmd = ['ffmpeg', '-v', 'error', '-y', '-sseof', '-0.2', '-i', clip,
            '-update', '1', '-q:v', '2', png]
     if run(cmd, dry) != 0 or (not dry and not os.path.exists(png)):
-        # -sseof kisa kliplerde bos donebilir; tum klibi tarayip son kareyi al
-        run(['ffmpeg', '-v', 'error', '-y', '-i', clip, '-vf', 'select=eq(n\\,0)+1',
+        # -sseof kisa kliplerde bos donebilir; yedek olarak tum kareler ayni
+        # dosyaya yazilir (-update 1 ustune yazar), geriye SON kare kalir.
+        run(['ffmpeg', '-v', 'error', '-y', '-i', clip, '-vsync', '0',
              '-update', '1', '-q:v', '2', png], dry)
     return png
 

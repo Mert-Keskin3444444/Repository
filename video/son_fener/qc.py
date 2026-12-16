@@ -10,7 +10,17 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROMPTS = os.path.join(HERE, '..', 'ai', 'prompts.json')
+def _prompts_yolu():
+    """prompts.json qc.py ile ayni klasorde (repo) ya da ../ai/ altinda
+    (paylasilan proje klasoru) olabilir; ikisini de dene."""
+    for c in (os.path.join(HERE, 'prompts.json'),
+              os.path.join(HERE, '..', 'ai', 'prompts.json')):
+        if os.path.exists(c):
+            return c
+    return os.environ.get('QC_PROMPTS', '')
+
+
+PROMPTS = _prompts_yolu()
 NS = 24          # ornek kare sayisi
 TW = 320         # ornek genisligi
 
@@ -53,11 +63,13 @@ def read(path, w, h, fps=None):
 
 
 def frames(path, w, h, n=NS):
+    """Ornek kareleri ve okunan HAM tamponu birlikte doner; boylece check()
+    ayni videoyu ikinci kez bastan sona decode etmek zorunda kalmaz."""
     buf, th, nf = read(path, w, h)
     if buf is None:
-        return None, th, 0
+        return None, th, 0, None
     idx = np.unique(np.linspace(0, nf - 1, min(n, nf)).astype(int))
-    return buf[idx], th, nf
+    return buf[idx], th, nf, buf
 
 
 def expected(cid):
@@ -95,7 +107,7 @@ def check(path, cid):
         else:
             ok.append('sure %.2f s plana uygun' % s['duration'])
 
-    fr, th, nf = frames(path, s['width'], s['height'])
+    fr, th, nf, ham = frames(path, s['width'], s['height'])
     if fr is None:
         out.append('KARE OKUNAMADI: dosya bozuk ya da bos')
         return dict(id=cid, path=path, ok=False, issues=out, warnings=warn, notes=ok,
@@ -128,9 +140,9 @@ def check(path, cid):
         gg = gb.mean(axis=3).astype(np.float32)
         gd = np.abs(np.diff(gg, axis=0)).mean(axis=(1, 2))
         mps = float(gd.mean())                       # 1/12 s basina ortalama hareket
-        nb, _, nn = read(path, s['width'], s['height'])
-        if nb is not None and nn > 2:
-            nd = np.abs(np.diff(nb.mean(axis=3).astype(np.float32), axis=0)).mean(axis=(1, 2))
+        # ham kare farki: yukarida okunan tampon yeniden kullaniliyor
+        if ham is not None and nf > 2:
+            nd = np.abs(np.diff(ham.mean(axis=3).astype(np.float32), axis=0)).mean(axis=(1, 2))
             dup = float((nd < 0.25).mean())          # neredeyse ayni ardisik kare orani
         if mps < 1.0:
             out.append('YAVAS CEKIM / DURGUN: 1/12 s basina hareket %.2f (normal akis icin >2 beklenir). '

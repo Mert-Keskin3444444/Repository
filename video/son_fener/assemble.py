@@ -2,9 +2,9 @@
 """SON FENER - kurgu: klipleri birlestir, sesi ve altyaziyi koy.
 
     python3 assemble.py --clips /workspace/out --prompts prompts.json \\
-        --audio audio.wav --out son_fener.mp4 [--fps 24] [--upscale] [--no-subs]
+        --audio audio.wav --out son_fener.mp4 [--fps 0] [--upscale] [--no-subs]
 
-Sira onemli:  birlestir -> (buyut) -> fps -> ses + altyazi
+Sira onemli:  birlestir -> (buyut) -> fps + ses + altyazi (tek gecis)
 Buyutme HAM kare hizinda yapilir; once fps yukseltip sonra buyutmek
 kat kat fazla kare isler.
 
@@ -101,7 +101,9 @@ def main():
     ap.add_argument('--prompts', required=True)
     ap.add_argument('--audio', default='', help='audio.py ciktisi wav')
     ap.add_argument('--out', default='son_fener.mp4')
-    ap.add_argument('--fps', type=int, default=24)
+    ap.add_argument('--fps', type=int, default=0,
+                    help='cikis kare hizi; 0 = kaynaginki korunur '
+                         '(1080p60 kliplerde 60 fps kalir)')
     ap.add_argument('--upscale-cmd', default='', help='ham videoyu buyuten komut: {in} {out}')
     ap.add_argument('--no-subs', action='store_true')
     ap.add_argument('--captions', default='', help='captions.json (varsayilan: prompts.json yaninda)')
@@ -156,14 +158,8 @@ def main():
         sh(cmd.split(), a.dry_run)
         cur = up
 
-    # 4) kare hizi
-    fixed = os.path.join(work, 'fps.mp4')
-    sh(['ffmpeg', '-v', 'error', '-y', '-i', cur, '-r', str(a.fps),
-        '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium',
-        fixed], a.dry_run)
-    cur = fixed
-
-    # 5) altyazi + ses
+    # 4) kare hizi + altyazi + ses: TEK libx264 gecisi
+    #    (ayri bir fps gecisi fazladan bir nesil kalite kaybi demekti)
     vf = []
     if not a.no_subs:
         capf = a.captions or os.path.join(os.path.dirname(os.path.abspath(a.prompts)),
@@ -184,6 +180,8 @@ def main():
         cmd += ['-i', a.audio]
     if vf:
         cmd += ['-vf', ','.join(vf)]
+    if a.fps:
+        cmd += ['-r', str(a.fps)]
     cmd += ['-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium']
     if a.audio:
         # sosyal medya icin algilanan ses duzeyi normalizasyonu
