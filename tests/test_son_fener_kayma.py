@@ -101,14 +101,21 @@ def test_model_import_edilmeden_yuklenmiyor():
     for agir in ("import torch", "from transformers", "from PIL"):
         assert agir not in bas, "agir import modul duzeyinde: %s" % agir
 
-def test_vsync_bayragi_kullanilmiyor():
-    """-vsync FFmpeg 7/8'de kaldirildi; geri sizarsa kare cikarma coker."""
-    for dosya in ("kayma.py", "chain.py"):
-        kaynak = (SF / dosya).read_text(encoding="utf-8")
-        for satir in kaynak.splitlines():
+def test_vsync_bayragi_hicbir_yerde_kullanilmiyor():
+    """-vsync FFmpeg 7/8'de kaldirildi; geri sizarsa ffmpeg cagrisi coker.
+
+    mert dort yerde bildirmisti (kayma.py x2, chain.py, yuz_restore.py);
+    tek tek degil, video/ agacinin tamaminda ariyoruz ki yenisi eklenemesin.
+    """
+    kok = SF.parent                                   # video/
+    suclular = []
+    for yol in sorted(kok.rglob("*.py")):
+        for no, satir in enumerate(yol.read_text(encoding="utf-8").splitlines(), 1):
             if satir.lstrip().startswith("#"):
                 continue
-            assert "'-vsync'" not in satir and '"-vsync"' not in satir, (dosya, satir)
+            if "'-vsync'" in satir or '"-vsync"' in satir or '"-vsync",' in satir:
+                suclular.append("%s:%d" % (yol.relative_to(kok), no))
+    assert not suclular, "-vsync kullanan yerler: %s" % ", ".join(suclular)
 
 
 @pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")

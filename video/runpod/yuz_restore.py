@@ -100,8 +100,12 @@ def restore(video_path: str, output_path: str, fidelity_weight: float, bg: bool)
 
         # 1) Karelere ayır
         print("[+] Kareler çıkarılıyor...")
+        # -vsync FFmpeg 7/8'de kaldirildi ("Unrecognized option 'vsync'").
+        # Yerine -fps_mode koymuyoruz: o da FFmpeg 5 oncesinde yok ve bu
+        # betik her surumde calismali. Kaynak Wan ciktisi sabit 16 fps (CFR)
+        # oldugu icin bayraksiz cikarim da kare duplikasyonu/dusmesi yapmaz.
         subprocess.run(
-            ["ffmpeg", "-i", video_path, "-vsync", "0", f"{frames_in}/%06d.png"],
+            ["ffmpeg", "-i", video_path, f"{frames_in}/%06d.png"],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

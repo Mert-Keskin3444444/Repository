@@ -40,7 +40,7 @@ def test_restore_codeformer_buyutmez_ve_kaynak_boyuta_doner(tmp_path, monkeypatc
 
     def sahte_run(cmd, **kw):
         komutlar.append(cmd)
-        if cmd[0] == "ffmpeg" and "-vsync" in cmd:
+        if cmd[0] == "ffmpeg" and "%06d" in cmd[-1]:
             Path(cmd[-1].replace("%06d", "000001")).write_bytes(b"x")
         elif cmd[1].endswith("inference_codeformer.py"):
             out = Path(cmd[cmd.index("--output_path") + 1]) / "final_results"
