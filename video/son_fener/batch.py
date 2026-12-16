@@ -214,9 +214,22 @@ def main():
             uretilen.append(c['id'])
 
     # --- Asama B: zincir turlari, I2V ---
-    gen._YUKLU.clear()           # T2V agirligini VRAM'den birak
+    # T2V agirligini VRAM'den birak. generate.py:373 de yeni modeli onbellege
+    # koymadan once _YUKLU.clear() cagiriyor, ama bunu pipe tamamen kurulduktan
+    # SONRA yapiyor; yani burada temizlemezsek Asama B'nin ilk yuklemesinde iki
+    # 14B model birden VRAM'de olur (~28+28 GB) ve A40'in 46 GB'inda OOM gelir.
+    gen._YUKLU.clear()
     import gc
+    if a.derle:
+        # torch.compile acikken Dynamo/Inductor derlenmis grafi kendi global
+        # onbelleginde tutuyor, transformer'a referans kaliyor; sozluk
+        # temizligi tek basina yetmez.
+        import torch._dynamo
+        torch._dynamo.reset()
     gc.collect(); torch.cuda.empty_cache()
+    print('[i] Asama A sonrasi VRAM: %.1f GB ayrilmis, %.1f GB havuz'
+          % (torch.cuda.memory_allocated() / 2**30,
+             torch.cuda.memory_reserved() / 2**30), flush=True)
 
     for tur in range(1, enfazla):
         isler = [(s, cs[tur]) for s, cs in planlar.items() if len(cs) > tur]
