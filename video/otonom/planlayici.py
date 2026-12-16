@@ -41,33 +41,40 @@ ISIK_KILIDI = {
     'masal': {
         'gunduz': 'warm golden late-afternoon sunlight with soft volumetric haze, rich cinematic '
                   'Pixar-like 3D shading and soft rim lighting',
-        'gece': 'deep indigo night sky with a glowing full moon, warm golden volumetric lantern light, '
-                'rich cinematic Pixar-like 3D shading and soft rim lighting'},
+        'gece': 'dark midnight indigo sky, dim silver moonlight, warm golden lantern glow casting long '
+                'shadows, moody cinematic Pixar-like 3D film lighting with soft rim light'},
     'komedi': {
         'gunduz': 'bright warm cheerful daylight with soft shadows, rich Pixar-like 3D shading and '
                   'soft rim lighting',
-        'gece': 'cozy night with warm lamp light and cool moonlight, rich Pixar-like 3D shading and '
-                'soft rim lighting'},
+        'gece': 'dark midnight indigo sky, dim moonlight and warm cozy lamp glow casting long shadows, '
+                'rich Pixar-like 3D film lighting with soft rim light'},
     'korku': {
-        'gece': 'cold blue-green moonlit night with thick fog and warm flashlight accents, deep '
-                'cinematic shadows and soft rim lighting'},
+        'gece': 'dark midnight sky, cold blue-green dim moonlight, thick fog and warm flashlight beams '
+                'casting long shadows, deep moody cinematic 3D film lighting'},
     'bilimkurgu': {
-        'uzay': 'cool blue starlight with teal neon and warm orange highlights, rich cinematic 3D '
-                'shading and soft rim lighting'},
+        'uzay': 'deep black space lit by cool blue starlight, teal neon and warm orange highlights, '
+                'rich cinematic 3D film lighting with soft rim light'},
 }
 SABIT_ZAMAN = {'korku': 'gece', 'bilimkurgu': 'uzay'}
-KILIT_KURALI = ('Same lighting, time of day and art style in every shot of this episode, never '
-                'switching between day and night, never flat lighting, never a plastic mobile-game look.')
-ZEMIN_KURALI = ('Foreground and background are one continuous connected environment: the hero stands '
-                'and moves on the same ground as the main landmark, no separate floating piece of land, '
-                'no gap between foreground and background.')
-GIRIS_KURALI = ('The hero is already in the scene or enters naturally by walking in from the frame edge '
-                'or through a doorway, never popping out of empty space or leaping up from below the ground.')
-HAREKET_KURALI = ('The action continues through all five seconds from the first frame to the last with '
-                  'steady forward camera movement; the motion never fades out or stops in the second half.')
-NEGATIF_SUREKLILIK = ('day-night switch, sudden lighting change, time of day change, flat lighting, '
-                      'plastic mobile game look, floating island, disconnected ground, gap between '
-                      'foreground and background, character popping out of nowhere, teleporting, '
+# Turbo/hizli modda CFG=1 ve NEGATIF PROMPT ETKISIZ (generate.py uyarisi; Son Fener'de
+# canli goruldu). Bu yuzden butun kisitlar POZITIF cumleler olarak ve isik kilidi
+# promptun EN BASINDA yazilir; "no/never X" yazmak X'i cagirir, kullanilmaz.
+ZAMAN_BASI = {'gece': 'Strictly a night scene from the first frame to the last:',
+              'gunduz': 'Strictly a daytime scene from the first frame to the last:',
+              'uzay': 'Strictly a deep-space scene from the first frame to the last:'}
+KILIT_KURALI = ('Every shot of this episode shares this exact same lighting, time of day and rich '
+                'cinematic 3D film look.')
+ZEMIN_KURALI = ('The ground is one single continuous connected surface running unbroken from the '
+                "hero's feet to the foot of the main landmark.")
+ZEMIN_UZAK = 'The whole landscape is one single continuous connected place.'
+GIRIS_KURALI = ('At the first frame the hero is already standing on the ground inside the scene, or '
+                'walks in on foot from the edge of the frame or through a doorway.')
+HAREKET_KURALI = ('The action and the forward camera movement keep flowing steadily through all five '
+                  'seconds, from the first frame to the last frame.')
+# CFG>1 kullanilirsa yine de ise yarar; turbo modda zararsiz.
+NEGATIF_SUREKLILIK = ('day-night switch, bright daylight at night, sudden lighting change, flat lighting, '
+                      'plastic mobile game look, bright green cartoon grass, floating island, second '
+                      'island, disconnected ground, character popping out of nowhere, teleporting, '
                       'motion stopping, static ending')
 EN_FAZLA_KELIME = 380    # umT5 512 token sinirini asmasin
 
@@ -159,7 +166,7 @@ TEMALAR = {
         ad='Bobi',
         karakter_en=('Bobi, a clumsy chubby orange tabby cat with a round belly, big green eyes, '
                      'oversized ears and a tiny blue bow tie'),
-        dunya_en='a bright messy cartoon kitchen full of stacked pots, pans and rolling fruit',
+        dunya_en='a messy cartoon kitchen full of stacked pots, pans and rolling fruit',
         stil=('Stylized 3D cartoon comedy short, bright playful Pixar-quality render, punchy '
               'saturated colors, squash-and-stretch cartoon animation, '
               'vertical 9:16 composition, smooth stable camera motion'),
@@ -327,22 +334,69 @@ MEKANLAR = [
     (r'orman|agac', 'an enchanted deep green forest with tall mossy trees and drifting fireflies', 'ormanda'),
     (r'sehir|kent\b|sokak|cadde', 'a cozy city street with warm shop windows and string lights', 'şehrin sokaklarında'),
     (r'\bkoy(de|un|e|u|ler)?\b|ciftlik', 'a peaceful village with red-roofed cottages, green hills and a little farm', 'bir köyde'),
-    (r'\bdag(da|a|i|in|lar)?\b|zirve', 'majestic snowy mountain peaks under a wide clear sky', 'karlı dağlarda'),
+    (r'\bdag(da|a|i|in|lar)?\b|zirve', 'majestic snowy mountain peaks', 'karlı dağlarda'),
     (r'\bcol(de|e|un|u)?\b|\bkum\b', 'golden desert dunes with rippling sand and a distant oasis', 'çölde'),
     (r'\bkar\b|kar yag|kardan|\bkis(in|ın)?\b|\bbuz', 'a snowy winter landscape with soft falling snowflakes and frosted pines', 'karlı bir kış gününde'),
-    (r'okul|sinif', 'a bright colorful school classroom with big windows', 'okulda'),
-    (r'mutfak|yemek|pasta|\bkek', 'a bright cozy kitchen full of pots, pans and baking ingredients', 'mutfakta'),
+    (r'okul|sinif', 'a colorful school classroom with big windows', 'okulda'),
+    (r'mutfak|yemek|pasta|\bkek', 'a cozy kitchen full of pots, pans and baking ingredients', 'mutfakta'),
     (r'\bkale|saray|sato|prenses|\bkral', 'a grand fairy-tale castle with tall towers and colorful flags', 'bir masal şatosunda'),
     (r'nehir|irmak|\bgol(de|e|un|u)?\b', 'a calm blue river winding through green meadows', 'nehir kenarında'),
     (r'magara', 'a glowing crystal cave with shimmering blue stalactites', 'bir mağarada'),
-    (r'gemi|korsan', 'the wooden deck of a pirate ship sailing on a bright blue sea', 'bir korsan gemisinde'),
+    (r'gemi|korsan', 'the wooden deck of a pirate ship sailing on the open sea', 'bir korsan gemisinde'),
     (r'laboratuvar|bilim insan|deney', 'a futuristic science laboratory full of glowing machines', 'bir laboratuvarda'),
-    (r'bulut|gokyuzu|\bgok\b', 'high above a soft sea of white clouds in a bright blue sky', 'bulutların üstünde'),
+    (r'bulut|gokyuzu|\bgok\b', 'high above a soft sea of fluffy clouds', 'bulutların üstünde'),
     (r'\bada(da|ya|si|nin)?\b', 'a small tropical island with palm trees and turquoise water', 'ıssız bir adada'),
-    (r'park|bahce', 'a sunny flower garden with a little fountain and butterflies', 'bir bahçede'),
+    (r'park|bahce', 'a flower garden with a little fountain and butterflies', 'bir bahçede'),
     (r'kutuphane|kitap', 'a cozy old library with towering bookshelves and floating dust motes', 'eski bir kütüphanede'),
     (r'\bev(de|e|i|ine)?\b|\boda(da|ya|si|nin)?\b', 'a cozy wooden house interior with warm lamps', 'evde'),
 ]
+
+# Yakin/orta planlarda UZAK mekan tarifi tekrarlanmaz (model on plana ikinci bir
+# ada/zemin ciziyordu); onun yerine karakterin bastigi YEREL zemin yazilir.
+YAKIN_ZEMIN = {
+    'the bright interior of a futuristic spaceship with glowing control panels': 'the metal floor of the spaceship corridor right beside the glowing control panels',
+    'deep outer space near a colorful ringed planet, glittering stars and nebula': 'the metal walkway of a small space platform with the ringed planet behind it',
+    'the silvery surface of the moon with soft craters and the blue Earth in the sky': 'the dusty grey moon ground right beside a small crater',
+    'a white lighthouse on a rocky island above the sea': 'the rocky grassy ground directly in front of the white lighthouse base',
+    'a sparkling turquoise sea coast with gentle rolling waves and golden sand': "the wet golden sand right at the water's edge",
+    'a misty old graveyard with crooked tombstones and bare trees': 'the damp grassy path right between the crooked tombstones',
+    'an old abandoned wooden house with creaking floors and dusty furniture': 'the creaking wooden floorboards of the dusty hallway',
+    'an empty dim hospital corridor with flickering lights': 'the tiled floor of the dim hospital corridor',
+    'an enchanted deep green forest with tall mossy trees and drifting fireflies': 'the mossy forest floor right at the foot of the tall trees',
+    'a cozy city street with warm shop windows and string lights': 'the cobblestone sidewalk right in front of the warm shop windows',
+    'a peaceful village with red-roofed cottages, green hills and a little farm': 'the grassy dirt path right in front of a red-roofed cottage',
+    'majestic snowy mountain peaks': 'the snowy rocky ledge right at the foot of the mountain peak',
+    'golden desert dunes with rippling sand and a distant oasis': 'the rippling sand on the crest of a dune',
+    'a snowy winter landscape with soft falling snowflakes and frosted pines': 'the soft snowy ground right beside the frosted pines',
+    'a colorful school classroom with big windows': 'the classroom floor right between the desks',
+    'a cozy kitchen full of pots, pans and baking ingredients': 'the kitchen floor right in front of the counters',
+    'a grand fairy-tale castle with tall towers and colorful flags': 'the stone courtyard right at the foot of the castle tower',
+    'a calm blue river winding through green meadows': "the grassy riverbank right at the water's edge",
+    'a glowing crystal cave with shimmering blue stalactites': 'the rocky cave floor right beside the glowing crystals',
+    'the wooden deck of a pirate ship sailing on the open sea': 'the wooden deck of the pirate ship right beside the main mast',
+    'a futuristic science laboratory full of glowing machines': 'the laboratory floor right beside the glowing machines',
+    'high above a soft sea of fluffy clouds': 'the soft top of a thick fluffy cloud bank',
+    'a small tropical island with palm trees and turquoise water': 'the sandy ground right under the palm trees',
+    'a flower garden with a little fountain and butterflies': 'the garden path right beside the little fountain',
+    'a cozy old library with towering bookshelves and floating dust motes': 'the wooden library floor right between the tall bookshelves',
+    'a cozy wooden house interior with warm lamps': 'the wooden floor of the cozy living room',
+    'an enchanted meadow beside a sparkling stream, giant colorful flowers and drifting fireflies': 'the flowery meadow ground right beside the sparkling stream',
+    'a messy cartoon kitchen full of stacked pots, pans and rolling fruit': 'the kitchen floor right in front of the stacked pots and pans',
+    'an old abandoned wooden house at the edge of a foggy village': 'the creaking porch boards right at the front door of the old house',
+    'a futuristic space station orbiting a giant ringed planet, glittering stars and nebula': 'the metal deck of the space station right beside a large window',
+}
+
+
+def kadraj_bul(eylem, adlar=()):
+    """'uzak': karakter yok (hava/genel cekim) | 'genis': karakter kucuk | 'yakin'."""
+    t = eylem.lower()
+    karakter_var = 'hero' in t or any(a and a.lower() in t for a in adlar)
+    if not karakter_var and re.search(r'aerial|far away|establishing|wide|landscape|skyline|exterior|camera', t):
+        return 'uzak'
+    if re.match(r'\s*(continuous follow-up[^.]*\.\s*)?(epic |final |extreme )?(wide|aerial|establishing)', t):
+        return 'genis'
+    return 'yakin'
+
 
 
 # --- yardimcilar ------------------------------------------------------------
@@ -857,7 +911,9 @@ JSON semasi:
  "baslik": "en fazla 55 karakterlik merak uyandiran Turkce baslik",
  "karakter_en": "karakterin INGILIZCE gorsel tarifi (renkler, kiyafet, oran) tek cumle",
  "planlar": [
-   {{"yer_en": "INGILIZCE sinematik mekan tarifi", "klipler_en": ["INGILIZCE eylem 1", "eylem 2", "eylem 3"]}}
+   {{"yer_en": "INGILIZCE sinematik mekan tarifi (genis plan)",
+     "zemin_en": "INGILIZCE: yakin planda karakterin bastigi YEREL zemin, or. 'the rocky grassy ground directly in front of the lighthouse base'",
+     "klipler_en": ["INGILIZCE eylem 1", "eylem 2", "eylem 3"]}}
    ... toplam 4 plan
  ],
  "anlatim": ["8 adet akici Turkce anlatici repligi, her biri en fazla 12 kelime, rakam yok"],
@@ -934,6 +990,8 @@ def vllm_icerik(url, model, konu, tema, karakter, bolum, tohum, log=print, ipucu
             and all(isinstance(c, str) and 10 <= len(c) <= 400 for c in x['klipler_en'])
             for x in p)):
         out['planlar'] = [dict(yer_en=x['yer_en'].strip(),
+                               zemin_en=(x.get('zemin_en') or '').strip()
+                               if isinstance(x.get('zemin_en'), str) else '',
                                klipler_en=[c.strip() for c in x['klipler_en']]) for x in p]
     a = ham.get('anlatim')
     if isinstance(a, list) and len(a) == len(PENCERELER) and all(isinstance(x, str) for x in a):
@@ -1009,10 +1067,15 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
         tur = kar['tur']
         ozellik = [en for _, en, t in coz['sifatlar'] if t in ('boy', 'huy')]
         renk = [en for _, en, t in coz['sifatlar'] if t == 'renk']
-        kar_en = '%s, %s%s%s' % (_ascii_ad(ad), (' '.join(ozellik) + ' ') if ozellik else '',
-                                 kar['en'][2:] if kar['en'].startswith('a ') else kar['en'],
-                                 (', main color %s' % renk[0]) if renk else '')
-        kar_en = re.sub(r'^(\S+), (?=[a-z])', r'\1, a ', kar_en)
+        tarif = kar['en'][2:] if kar['en'].startswith('a ') else kar['en']
+        if renk:
+            # tarifteki ilk rengi kullanicinin rengiyle degistir (celiskili "white ... orange" olmasin)
+            renkler = (r'\b(white|orange|brown|green|blue|yellow|red|grey|purple|pink|black|golden)\b'
+                       r'(?= (body|fur|feathers|shell|skin|coat|suit|hoodie))')
+            tarif, n = re.subn(renkler, renk[0], tarif, count=1)
+            if not n:
+                tarif = '%s %s' % (renk[0], tarif)
+        kar_en = '%s, a %s%s' % (_ascii_ad(ad), (' '.join(ozellik) + ' ') if ozellik else '', tarif)
     else:
         ad = coz['ad'] or T['ad']
         tur = TEMA_TUR[tema]
@@ -1063,19 +1126,42 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
             eylemler = [e.format(dunya='the setting') for e in T['planlar'][pi]]
         for ki in range(KLIP_PLAN):
             no = pi * KLIP_PLAN + ki
-            devam = '' if ki == 0 else 'Continuous follow-up of the same shot, same place, same character. '
-            hikaye = '' if 'planlar' in llm_out else 'Story: the hero %s. ' % olay_en
-            giris = (GIRIS_KURALI + ' ') if ki == 0 else ''
-            prompt = ('%s%s %s%sSetting: %s. %s Lighting (locked for the whole episode): %s, with %s. '
-                      '%s Mood: %s. Main character (keep identical in every frame): %s. %s %s %s '
-                      'No on-screen text.%s'
-                      % (devam, eylemler[ki], giris, hikaye, yer.rstrip('.'), ZEMIN_KURALI, kilit,
-                         vurgu[pi], KILIT_KURALI, duygu_en, kar_en.rstrip('.'), T['stil'] + '.',
-                         HIZ_POZITIF, HAREKET_KURALI, HIZ_IPUCU))
+            eylem = eylemler[ki]
+            kadraj = kadraj_bul(eylem, (ad, _ascii_ad(ad)))
+            devam = '' if ki == 0 else ('Continuous follow-up of the same shot, same place%s. '
+                                        % ('' if kadraj == 'uzak' else ', same character'))
+            hikaye = '' if ('planlar' in llm_out or kadraj == 'uzak') else 'Story: the hero %s. ' % olay_en
+            giris = (GIRIS_KURALI + ' ') if (ki == 0 and kadraj != 'uzak') else ''
+            # cekim tipine gore: uzak -> karakter tarifi YOK; yakin -> uzak mekan YOK, yerel zemin
+            if kadraj == 'yakin':
+                yerel = YAKIN_ZEMIN.get(yer, '')
+                if 'planlar' in llm_out:
+                    yerel = llm_out['planlar'][pi].get('zemin_en', '')
+                if not yerel or re.search(r'floating|hovering|island above', yerel):
+                    yerel = 'the ground right in front of the main landmark'
+                mekan = 'Setting: %s.' % yerel.rstrip('.')
+            else:
+                mekan = 'Setting: %s.' % yer.rstrip('.')
+            if kadraj == 'uzak':
+                karakter_metni, zemin = '', ZEMIN_UZAK
+            elif kadraj == 'genis':
+                # genis planda da kimlik kurulur (sonraki I2V klipleri bundan devam eder):
+                # tarifin kisa hali, ilk iki ozellik
+                kisa = ','.join(kar_en.split(',')[:3]).rstrip('.')
+                karakter_metni = 'The hero, small in the frame: %s.' % kisa
+                zemin = ZEMIN_KURALI
+            else:
+                karakter_metni = 'Main character (keep identical in every frame): %s.' % kar_en.rstrip('.')
+                zemin = ZEMIN_KURALI
+            prompt = ' '.join(x for x in [
+                ZAMAN_BASI[zaman], '%s; accents: %s.' % (kilit, vurgu[pi]), KILIT_KURALI, zemin,
+                devam + eylem, giris + hikaye + mekan, 'Mood: %s.' % duygu_en, karakter_metni,
+                T['stil'] + '.', HIZ_POZITIF, HAREKET_KURALI, 'Clean uncluttered frame.' + HIZ_IPUCU,
+            ] if x)
             klipler.append(dict(
                 id='s%d_%02d' % (pi + 1, ki + 1), shot='s%d' % (pi + 1), part=ki + 1,
                 parts=KLIP_PLAN, start=round(no * KLIP_SN, 3), dur=KLIP_SN,
-                mod='t2v' if ki == 0 else 'i2v',
+                mod='t2v' if ki == 0 else 'i2v', kadraj=kadraj,
                 prompt=re.sub(r'\s+', ' ', prompt).strip(), negative=neg,
                 seed=tohum + (pi + 1) * 101 + (ki + 1) * 7, caption_tr=[]))
 
@@ -1171,20 +1257,28 @@ def dogrula(plan):
             h.append('%s: karakter negatifi eksik' % c['id'])
         if 'day-night switch' not in c['negative']:
             h.append('%s: sureklilik negatifi eksik' % c['id'])
-        for ad, kural in (('zemin', ZEMIN_KURALI), ('hareket', HAREKET_KURALI),
-                          ('isik/stil kilidi', KILIT_KURALI)):
+        if not any(c['prompt'].startswith(z) for z in ZAMAN_BASI.values()):
+            h.append('%s: isik/zaman kilidi promptun basinda degil' % c['id'])
+        for ad, kural in (('hareket', HAREKET_KURALI), ('isik/stil kilidi', KILIT_KURALI)):
             if kural not in c['prompt']:
                 h.append('%s: %s kurali eksik' % (c['id'], ad))
-        if c['part'] == 1 and GIRIS_KURALI not in c['prompt']:
+        kd = c.get('kadraj', 'yakin')
+        if kd != 'uzak' and ZEMIN_KURALI not in c['prompt']:
+            h.append('%s: bagli zemin kurali eksik' % c['id'])
+        if c['part'] == 1 and kd != 'uzak' and GIRIS_KURALI not in c['prompt']:
             h.append('%s: mantikli giris kurali eksik' % c['id'])
+        if kd == 'uzak' and 'Main character' in c['prompt']:
+            h.append('%s: uzak cekimde karakter tarifi var (bosluktan firlatir)' % c['id'])
+        if kd == 'yakin' and re.search(r'floating|hovering|island above', c['prompt'].split('Setting:')[-1].split('Mood:')[0]):
+            h.append('%s: yakin cekimde uzak/yuzen mekan tarifi var' % c['id'])
+        if re.search(r'\b(never|no|without)\b', c['prompt'].replace(HIZ_IPUCU, '')):
+            h.append('%s: pozitif promptta olumsuz kisit var (CFG=1de ters teper)' % c['id'])
         if len(c['prompt'].split()) > EN_FAZLA_KELIME:
             h.append('%s: prompt %d kelime (metin kodlayici siniri ~%d)'
                      % (c['id'], len(c['prompt'].split()), EN_FAZLA_KELIME))
         if c['part'] == 1 and c.get('mod') != 't2v' or c['part'] > 1 and c.get('mod') != 'i2v':
             h.append('%s: T2V/I2V zinciri yanlis' % c['id'])
-    kilitler = {re.search(r'Lighting \(locked for the whole episode\): (.*?), with ', c['prompt'])
-                and re.search(r'Lighting \(locked for the whole episode\): (.*?), with ', c['prompt']).group(1)
-                for c in ps}
+    kilitler = {c['prompt'].split('; accents:', 1)[0] for c in ps}
     if len(kilitler) != 1 or None in kilitler:
         h.append('isik kilidi bolum boyunca tek degil: %d farkli' % len(kilitler))
     caps = plan['captions']
