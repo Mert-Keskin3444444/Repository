@@ -100,3 +100,34 @@ def test_model_import_edilmeden_yuklenmiyor():
     bas = kaynak.split("def clip_gomucu", 1)[0]
     for agir in ("import torch", "from transformers", "from PIL"):
         assert agir not in bas, "agir import modul duzeyinde: %s" % agir
+
+def test_vsync_bayragi_kullanilmiyor():
+    """-vsync FFmpeg 7/8'de kaldirildi; geri sizarsa kare cikarma coker."""
+    for dosya in ("kayma.py", "chain.py"):
+        kaynak = (SF / dosya).read_text(encoding="utf-8")
+        for satir in kaynak.splitlines():
+            if satir.lstrip().startswith("#"):
+                continue
+            assert "'-vsync'" not in satir and '"-vsync"' not in satir, (dosya, satir)
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+def test_son_kare_gercekten_sonuncu(tmp_path):
+    """Her karesi farkli bir klipte son kare SONUNCU olmali, sondan ikinci degil."""
+    n = 24
+    buf = bytearray()
+    for i in range(n):
+        f = np.zeros((H, W, 3), np.uint8)
+        f[:, :, 0] = i * 10
+        buf += f.tobytes()
+    yol = tmp_path / "num.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                    "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "4", "-crf", "5", str(yol)],
+                   input=bytes(buf), check=True)
+    from PIL import Image
+    ilk, son = kayma.kare_cikar(str(yol), str(tmp_path))
+    r_ilk = np.asarray(Image.open(ilk).convert("RGB")).mean(axis=(0, 1))[0]
+    r_son = np.asarray(Image.open(son).convert("RGB")).mean(axis=(0, 1))[0]
+    assert r_ilk < 5, "ilk kare 0. kare olmali"
+    assert r_son > (n - 2) * 10 - 5, "son kare sonuncu olmali (sondan ikinci degil)"

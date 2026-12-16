@@ -44,12 +44,20 @@ def kare_cikar(klip: str, hedef_dizin: str) -> tuple[str, str]:
     ad = os.path.splitext(os.path.basename(klip))[0]
     ilk = os.path.join(hedef_dizin, ad + '_ilk.png')
     son = os.path.join(hedef_dizin, ad + '_son.png')
+    # -vsync FFmpeg 7/8'de kaldirildi ("Unrecognized option 'vsync'"), kullanilmaz:
+    # -frames:v 1 zaten tek kare aliyor, -update 1 da ayni dosyanin ustune yaziyor.
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', klip,
-                    '-vf', 'select=eq(n\\,0)', '-vsync', '0', '-update', '1',
+                    '-vf', 'select=eq(n\\,0)', '-update', '1',
                     '-frames:v', '1', ilk], check=True)
-    # -sseof: sondan geriye sar; -update 1 ile son kare dosyada kalir
+    # -sseof: sondan geriye sar, kalan kareleri ayni dosyaya yaz; -update 1
+    # ustune yazdigi icin geriye SON kare kalir.  -frames:v 1 BURADA
+    # KULLANILMAZ: pencereye iki kare dusebilir ve ilki secilirdi.
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-sseof', '-0.08', '-i', klip,
-                    '-vsync', '0', '-update', '1', '-frames:v', '1', son], check=True)
+                    '-update', '1', son], check=True)
+    if not os.path.exists(son):
+        # cok kisa kliplerde -sseof bos donebilir: tum kareleri yaz, son kare kalir
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', klip,
+                        '-update', '1', son], check=True)
     return ilk, son
 
 
