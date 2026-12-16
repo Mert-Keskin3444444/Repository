@@ -34,8 +34,8 @@ PIT_TARIFI = (
     'that always keeps its exact shape and proportions, solid, rigid and '
     'intact in every frame, matte black visor face, two glowing cyan '
     'rounded eyes that are always wide, round and friendly with a '
-    'cheerful curious expression, short orange arms and feet, and a smooth '
-    'rounded bare head top. '
+    'cheerful curious expression, short arms and feet in the same glossy '
+    'burnt-orange as the body, and a smooth rounded bare head top. '
 )
 
 # --- Kanonun parcalari (planlayici.py gibi genel ureticiler icin) ----------
@@ -48,6 +48,10 @@ IFADE_KURALI = ('eyes that are always wide, round and friendly with a cheerful '
 # (metin kodlayici "no"yu tasimiyor, "antenna"yi tasiyor).  Istenmeyeni hic
 # adlandirmadan, olumlu bir tarifle disarida birakiyoruz.
 KAFA_KURALI = 'a smooth rounded bare head top'
+# Uzuv rengi kayiyordu (s2_01'de kollar/bacaklar SIYAH cikti): "matte black
+# visor face" tarifin icinde hemen yakininda durdugu icin siyah uzuvlara
+# tasiniyor.  Rengi govdenin rengine birebir baglayarak sabitliyoruz.
+UZUV_KURALI = 'arms and feet in the same glossy burnt-orange as the body'
 AY_KURALI = 'a soft pale moon of gentle glow'
 
 # Yasak: cizgi film gibi parlak ay.  Kanonu bozan eski ifadeler.
