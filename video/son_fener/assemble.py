@@ -51,8 +51,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: alt,%(font)s,%(fs)d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,%(out)d,2,2,%(ml)d,%(ml)d,%(mv)d,1
-Style: bas,%(font)s,%(tfs)d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,%(tout)d,0,5,%(ml)d,%(ml)d,0,1
+Style: alt,%(font)s,%(fs)d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,%(out)d,2,2,%(ml)d,%(ml)d,%(mv)d,1
+Style: bas,%(font)s,%(tfs)d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,%(tout)d,0,8,%(ml)d,%(ml)d,%(tmv)d,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -74,11 +74,15 @@ def write_ass(caps, titles, path, w, h, font='DejaVu Sans'):
     ekrani tasar (test edildi, oyle oldu). ASS'te PlayRes'i kendimiz verince
     olculer gercek piksel olur.
     """
-    fs = max(20, int(h * 0.024))        # ~46 px @1920
-    tfs = max(32, int(h * 0.045))       # ~86 px @1920
+    fs = max(24, int(h * 0.030))        # ~57 px @1920, kalin
+    tfs = max(36, int(h * 0.050))       # ~96 px @1920, kalin
     par = dict(w=w, h=h, font=font, fs=fs, tfs=tfs,
-               out=max(2, int(h * 0.0016)), tout=max(1, int(h * 0.0012)),
-               ml=int(w * 0.075), mv=int(h * 0.075))
+               out=max(3, int(h * 0.0034)), tout=max(3, int(h * 0.0030)),
+               ml=int(w * 0.075),
+               # YouTube Shorts/Reels arayuzu alt ~%22'yi kapatir: altyazi %24 yukarida
+               mv=int(h * 0.24),
+               # baslik ust-orta (Alignment 8), Pit'in yuzunun ustunde kalir
+               tmv=int(h * 0.09))
     rows = []
     for it in sorted(caps, key=lambda x: x['t0']):
         rows.append(('alt', it['t0'], it['t1'], it['text'].replace('\n', '\\N')))
@@ -238,7 +242,7 @@ def main():
     cmd += ['-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium']
     if a.audio:
         # sosyal medya icin algilanan ses duzeyi normalizasyonu
-        cmd += ['-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k',
+        cmd += ['-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k',
                 '-shortest']
     cmd += [a.out]
     sh(cmd, a.dry_run)
