@@ -151,17 +151,17 @@ TEMALAR = {
              'around it.'],
         ],
         anlatim=[
-            ['Tanışın: bu {ad}. Kendine göre çok ciddi biri.',
-             'Bu {ad}. Planları hep mükemmel; kâğıt üstünde.'],
+            ['Tanışın, bu gördüğünüz {ad}; kendine göre çok ciddi biri.',
+             'İşte karşınızda {ad}, planları hep mükemmel; ama sadece kâğıt üstünde.'],
             ['Ama evren her zaman başka fikirdedir.',
-             'Ne ters gidebilir ki? Değil mi?'],
+             'Sizce ne ters gidebilir ki, değil mi?'],
             None,
             ['Tabii ki hiçbir şey planlandığı gibi gitmedi.',
              'Ve işler tam burada karıştı.'],
-            ['{ad} sakin kalmaya çalıştı. Çalıştı diyoruz.',
+            ['{ad} sakin kalmaya çalıştı; evet, sadece çalıştı diyoruz.',
              'Plan B devreye girdi. Plan B de çöktü.'],
             ['Bir saniye, bu da neydi şimdi?',
-             'Kaos, resmen tam gaz!'],
+             'Ortalık bir anda resmen tam gaz kaosa döndü!'],
             ['Sonunda her şey bir şekilde yoluna girdi.',
              'Ve {ad}, kazara da olsa kahraman oldu.'],
             ['Takipte kal, yarın daha da karışık!',
@@ -204,18 +204,18 @@ TEMALAR = {
             ['Kasabada herkes o yerden uzak durur.',
              '{ad} o gece eve tek başına dönüyordu.'],
             ['Ama {ad} uyarıları hiç dinlemedi.',
-             'Rüzgâr sustu. Sokak lambaları titredi.'],
+             'Rüzgâr bir anda sustu, sokak lambaları titremeye başladı.'],
             None,
             ['Ve o andan sonra hiçbir şey eskisi gibi olmadı.',
              'Arkasından bir ses geldi. Ama orada kimse yoktu.'],
-            ['{ad} koşmaya başladı. Gölgeler daha hızlıydı.',
-             'Kapı kendiliğinden kapandı. Işıklar söndü.'],
-            ['Nefesini tuttu. Bir şey yaklaşıyordu.',
-             'Kalbi deli gibi çarpıyordu.'],
-            ['Sabah olduğunda her şey sessizdi; fazla sessiz.',
-             '{ad} kurtulduğunu sandı. Yanılıyordu.'],
+            ['{ad} var gücüyle koşmaya başladı, ama gölgeler daha hızlıydı.',
+             'Kapı kendiliğinden kapandı ve bütün ışıklar bir anda söndü.'],
+            ['Nefesini tuttu, çünkü karanlıkta bir şey ona yaklaşıyordu.',
+             'Kalbi göğsünde deli gibi çarpıyordu.'],
+            ['Sabah olduğunda her şey sessizdi, hem de fazlasıyla sessiz.',
+             '{ad} kurtulduğunu sandı, ama çok yanılıyordu.'],
             ['Devamı bir sonraki bölümde; eğer cesaretin varsa.',
-             'Işıkları kapatma. Devamı yakında.'],
+             'Sakın ışıkları kapatma, çünkü devamı çok yakında.'],
         ],
     ),
     'bilimkurgu': dict(
@@ -247,21 +247,21 @@ TEMALAR = {
              'Final shot: far away, the mysterious cyan signal pulses again as the camera pushes in.'],
         ],
         anlatim=[
-            ['Yıl iki bin yüz kırk yedi. İnsanlık yıldızlara yayılmıştı.',
+            ['Yıl iki bin yüz kırk yedi; insanlık çoktan yıldızlara yayılmıştı.',
              '{ad}, galaksinin en ücra köşesinde nöbetteydi.'],
             ['Her şey sakindi; sensörler bir sinyal yakalayana dek.',
-             'Sistemler kusursuz çalışıyordu. Şimdilik.'],
+             'Bütün sistemler kusursuz çalışıyordu, en azından şimdilik.'],
             None,
             ['Ama hiçbir şey göründüğü gibi değildi.',
-             'Ve geri sayım başladı.'],
-            ['Enerji azalıyordu. {ad} son bir hamle yaptı.',
+             'Ve tam o anda geri sayım başladı.'],
+            ['Enerji hızla azalırken {ad} son bir hamle yaptı.',
              'Alarm sesleri arasında {ad} kararını verdi.'],
-            ['Ya şimdi, ya hiç.',
+            ['Ya şimdi başaracaktı, ya da asla.',
              'Tek bir hata, her şeyin sonu demekti.'],
             ['Ve ekranda tek bir kelime belirdi: başarı.',
              'Yıldızlar bir kez daha sessizliğe gömüldü.'],
             ['Ama bu sadece başlangıçtı. Devamı bir sonraki bölümde!',
-             'Sinyal yeniden geliyor. Devamı yakında!'],
+             'Sinyal yeniden geliyor; devamı çok yakında burada!'],
         ],
     ),
 }
@@ -362,6 +362,18 @@ def dunya_bul(konu, varsayilan):
     return mekan_bul(konu)[0] or varsayilan
 
 
+MIN_KELIME = 4   # TTS cok kisa cumlelerde kekeliyor/tekrarliyor (1. bolumde "Adi Pit'ti." gibi)
+
+
+def kisa_cumle(s, en_az=MIN_KELIME):
+    """Replik ya da icindeki herhangi bir cumle en_az kelimeden kisaysa True."""
+    cumleler = [c for c in re.split(r'(?<=[.!?…])\s+', (s or '').strip()) if c.strip()]
+    return not cumleler or any(len(re.findall(KELIME_TR, c)) < en_az for c in cumleler)
+
+
+KELIME_TR = r"[0-9A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû']+"
+
+
 def konu_bol(konu, p1, p2):
     """Konu cumlesi tek pencereye sigmazsa ikiye boler (iki replik olur)."""
     if konusma_sn(konu) <= (p1[1] - p1[0]) * ATEMPO_MAX * 0.95:
@@ -373,6 +385,10 @@ def konu_bol(konu, p1, p2):
     for i, w in enumerate(kel[:-1]):
         poz += len(w) + 1
         adaylar.append((i + 1, poz / float(toplam), w.endswith(',')))
+    # her iki parca da en az MIN_KELIME kelime olsun (kisa replik TTS'te kekeler)
+    adaylar = [x for x in adaylar if x[0] >= MIN_KELIME and len(kel) - x[0] >= MIN_KELIME]
+    if not adaylar:
+        return [konu]
     virgul = [x for x in adaylar if x[2] and 0.2 <= x[1] <= 0.8]
     havuz = virgul or adaylar or [(max(1, len(kel) // 2), 0.5, False)]
     en_iyi = min(havuz, key=lambda x: abs(x[1] - 0.5))[0]
@@ -975,8 +991,9 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
         konu = konu_tr
     else:
         konu = cumle(ham)            # zaten duzgun cumle: kullanicinin sozu korunur
-        konu_replik = konu
         baslik_tr = ''
+        if not kisa_cumle(konu):
+            konu_replik = konu       # (kisa cumle iceriyorsa uretilmis replik kalir)
     duygu_tr, duygu_en = coz['duygu'] or TEMA_DUYGU[tema]
     log('[planlayici] cozumleme: tema=%s (%s) | karakter=%s (%s) | mekan=%s | duygu=%s%s'
         % (tema, tema_kaynak, ad, tur, coz['mekan_tr'] or '(tema varsayilani)', duygu_tr,
@@ -1019,6 +1036,13 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
     # --- anlatim replikleri
     if 'anlatim' in llm_out:
         satirlar = list(llm_out['anlatim'])
+        for i, slot in enumerate(T['anlatim']):
+            if kisa_cumle(satirlar[i]):
+                yedek = konu_replik if slot is None else \
+                    rnd.choice(slot).format(ad=ad, tanim=_tanim(coz['sifatlar'], tur))
+                log('[planlayici] vLLM repligi cok kisa (TTS kekeler), sablonla degisti: %r -> %r'
+                    % (satirlar[i], yedek))
+                satirlar[i] = yedek
     else:
         satirlar = []
         for slot in T['anlatim']:
@@ -1110,6 +1134,9 @@ def dogrula(plan):
             h.append('altyazilar ust uste biniyor: %s' % c['text'][:30])
         if not c['text'].strip():
             h.append('bos altyazi')
+        elif kisa_cumle(c['text']):
+            h.append('replik ya da icindeki bir cumle %d kelimeden kisa (TTS kekeler): %s'
+                     % (MIN_KELIME, c['text']))
         son = c['t1']
     if not any(KAPANIS_METNI in (x.get('text', '') + x.get('sub', '')) for x in caps['titles']):
         h.append('"%s" kapanisi yok' % KAPANIS_METNI)
