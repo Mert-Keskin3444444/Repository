@@ -107,11 +107,27 @@ def main():
     ap.add_argument('--upscale-cmd', default='', help='ham videoyu buyuten komut: {in} {out}')
     ap.add_argument('--no-subs', action='store_true')
     ap.add_argument('--captions', default='', help='captions.json (varsayilan: prompts.json yaninda)')
+    ap.add_argument('--only', default='',
+                    help='virgulle plan listesi, or. s1,s2,s3,s4 = 1. bolum. '
+                         'Ses o araliga kirpilir, altyazi zamanlari kaydirilir.')
     ap.add_argument('--work', default='', help='gecici klasor')
     ap.add_argument('--dry-run', action='store_true')
     a = ap.parse_args()
 
     clips = json.load(open(a.prompts))
+    only = [x.strip() for x in a.only.split(',') if x.strip()]
+    kaydir, bolum_sure = 0.0, 0.0
+    if only:
+        secili = [c for c in clips if c['shot'] in only]
+        if not secili:
+            print('! --only "%s" ile eslesen plan yok' % a.only)
+            return 1
+        # captions.json mutlak zaman tasiyor; bolum kendi sifirindan baslasin
+        kaydir = min(c['start'] for c in secili)
+        bolum_sure = sum(c['dur'] for c in secili)
+        clips = secili
+        print('bolum: %d plan, %d klip, %.2f s (filmin %.2f s noktasindan)'
+              % (len(only), len(clips), bolum_sure, kaydir))
     work = a.work or os.path.join(a.clips, '_kurgu')
     os.makedirs(work, exist_ok=True)
 
@@ -168,15 +184,35 @@ def main():
             print('! captions.json yok (%s), altyazisiz devam ediliyor' % capf)
         else:
             cj = json.load(open(capf, encoding='utf-8'))
+            caps, titles = cj['captions'], cj.get('titles', [])
+            if only:
+                son = kaydir + bolum_sure
+
+                def _kes(xs):
+                    r = []
+                    for it in xs:
+                        if it['t1'] <= kaydir or it['t0'] >= son:
+                            continue          # bu bolumde gorunmuyor
+                        y = dict(it)
+                        y['t0'] = max(0.0, it['t0'] - kaydir)
+                        y['t1'] = min(bolum_sure, it['t1'] - kaydir)
+                        r.append(y)
+                    return r
+                caps, titles = _kes(caps), _kes(titles)
+                print('altyazi: bolume dusen %d satir, %d baslik'
+                      % (len(caps), len(titles)))
             vw, vh = res_of(cur) if not a.dry_run else (1080, 1920)
             ass = os.path.join(work, 'altyazi.ass')
-            n, fs, tfs = write_ass(cj['captions'], cj.get('titles', []), ass, vw, vh)
+            n, fs, tfs = write_ass(caps, titles, ass, vw, vh)
             print('altyazi+baslik: %d satir -> %s  (%dx%d, punto %d/%d)'
                   % (n, ass, vw, vh, fs, tfs))
             vf.append("subtitles='%s'" % ass)
 
     cmd = ['ffmpeg', '-v', 'error', '-y', '-i', cur]
     if a.audio:
+        # ses filmin tamamina gore uretildi; bolum kendi araligini alir
+        if only and (kaydir > 0 or bolum_sure > 0):
+            cmd += ['-ss', '%.3f' % kaydir, '-t', '%.3f' % bolum_sure]
         cmd += ['-i', a.audio]
     if vf:
         cmd += ['-vf', ','.join(vf)]
