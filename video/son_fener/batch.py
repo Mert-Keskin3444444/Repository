@@ -165,7 +165,10 @@ def main():
 
     # Uretim asamasinda klipler ham 720x1280; buyutme Asama C'de. qc.py'ye
     # denetim cozunurlugunu soyle, yoksa her klibi hatali sayar.
-    os.environ.setdefault('QC_RES', '480x832' if a.resolution == '480p' else '720x1280')
+    # 480p dikey cikti gercekte 464x832 oluyor: i2v_size alan uydurmasi yapip
+    # 16'ya yuvarliyor, 480x832 degil. Yine de asil guvence asagisi: beklenen
+    # cozunurluk ILK uretilen klipten ffprobe ile sabitleniyor.
+    os.environ.setdefault('QC_RES', '464x832' if a.resolution == '480p' else '720x1280')
 
     qc = None
     if a.qc:
