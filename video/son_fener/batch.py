@@ -21,6 +21,9 @@ Kullanim:
 """
 import argparse, json, os, subprocess, sys, time, types, collections
 
+# Parcalanmayi azaltir, sayisal sonucu etkilemez
+os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
+
 VIDEO_DIR = os.environ.get('VIDEO_DIR', '/workspace/video')
 
 
@@ -71,7 +74,8 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
         args = mkargs(prompt=prompt, negative=neg, dikey=True,
                       negatif_turu='karakter',
                       resolution=a.resolution, frames=frames, seed=seed, out=a.out,
-                      derle=a.derle, sage=a.sage, yerlesim=a.yerlesim, vae=a.vae,
+                      derle=a.derle, sage=a.sage, vae=a.vae,
+                      yerlesim=(a.yerlesim_i2v if 'i2v' in model_key else a.yerlesim),
                       image=image or '', model=model_key)
         t0 = time.time()
         try:
@@ -136,7 +140,11 @@ def main():
     ap.add_argument('--retry', type=int, default=1)
     ap.add_argument('--derle', action='store_true')
     ap.add_argument('--sage', action='store_true')
-    ap.add_argument('--yerlesim', default='gpu')
+    ap.add_argument('--yerlesim', default='gpu',
+                    help='T2V yerlesimi (A40 icin gpu)')
+    ap.add_argument('--yerlesim-i2v', dest='yerlesim_i2v', default='auto',
+                    help="I2V yerlesimi. I2V'de goruntu kodlayicisi da var, "
+                         "hepsi GPU'da kalirsa A40'in 44 GB'i yetmiyor (olculdu: OOM).")
     ap.add_argument('--vae', default='bf16')
     ap.add_argument('--resolution', default='480p', choices=['480p', '720p'],
                     help="uretim cozunurlugu. I2V agirligi (Wan2.1-I2V-14B-480P) "

@@ -7,6 +7,9 @@ kaliteyi karsilastirmak icin iki klibi de birakir.
 """
 import os, sys, time, types, subprocess
 
+# Parcalanmayi azaltir, kaliteyi etkilemez
+os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
+
 VIDEO_DIR = '/workspace/video'
 OUT = '/workspace/son_fener/ab480'
 SRC = sys.argv[1]
@@ -30,7 +33,7 @@ def mkargs(**kw):
         guidance=0.0, seed=42, kalite_lora='', kalite_scale=0.0, fast=True,
         i2v_720p=False, hd60=False, hd60s=False, maks=False, akici=False,
         image='', ilk_kare=False, ilk_kare_prompt='', gelistir=False,
-        gelistir_llm=False, sage=False, derle=True, yerlesim='gpu',
+        gelistir_llm=False, sage=False, derle=True, yerlesim='auto',
         fp8=False, vae='bf16', karo='oto', degisken_cfg=False, sinir_orani=0.0,
         turbo=False, toplu='', out=OUT)
     for k, v in kw.items():
