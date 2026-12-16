@@ -138,3 +138,37 @@ def test_son_kare_gercekten_sonuncu(tmp_path):
     r_son = np.asarray(Image.open(son).convert("RGB")).mean(axis=(0, 1))[0]
     assert r_ilk < 5, "ilk kare 0. kare olmali"
     assert r_son > (n - 2) * 10 - 5, "son kare sonuncu olmali (sondan ikinci degil)"
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg yok")
+def test_ayni_adli_klipler_birbirini_ezmiyor(tmp_path, sahte_gomucu):
+    """bolum1/s2_01.mp4 ile deney_ref/s2_01.mp4 ayni anda taranabilmeli.
+
+    Yasandi: kareler dosya ADIna gore yazildigi icin ikincisi birincinin
+    karelerini ezdi ve iki satir birebir ayni degerleri aldi.
+    """
+    a = tmp_path / "bolum1"
+    b = tmp_path / "deney_ref"
+    a.mkdir()
+    b.mkdir()
+    _klip((255, 140, 0), a / "s2_01.mp4")        # turuncu kalir
+    _klip((0, 0, 255), b / "s2_01.mp4")          # maviye kayar
+
+    satirlar = kayma.tara([str(a / "s2_01.mp4"), str(b / "s2_01.mp4")],
+                          gomucu=sahte_gomucu)
+    assert len({s["id"] for s in satirlar}) == 2, "adlar ayirt edilmeli"
+    assert len({s["ic"] for s in satirlar}) == 2, "degerler ezilmis"
+    bak = {s["id"]: s["ic"] for s in satirlar}
+    assert bak["bolum1/s2_01"] > bak["deney_ref/s2_01"]
+
+
+def test_referans_varsa_ref_sutununa_gore_siralanir():
+    """Bilinen vakalarda ayristiran sutun 'ref'ti; siralama ona gore olmali."""
+    satirlar = [
+        {"id": "kaymamis", "ic": 0.70, "ref": 0.99},   # ic dusuk ama kanona yakin
+        {"id": "kaymis", "ic": 0.97, "ref": 0.84},     # ic yuksek ama kanondan uzak
+    ]
+    assert [s["id"] for s in kayma.sirala(satirlar)] == ["kaymis", "kaymamis"]
+    # referans yoksa ic'e duser
+    ref_siz = [{"id": s["id"], "ic": s["ic"], "ref": None} for s in satirlar]
+    assert [s["id"] for s in kayma.sirala(ref_siz)] == ["kaymamis", "kaymis"]

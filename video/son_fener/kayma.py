@@ -39,9 +39,14 @@ SAFETENSORS_REV = {'openai/clip-vit-base-patch32':
                    'c237dc49a33fc61debc9276459120b7eac67e7ef'}
 
 
-def kare_cikar(klip: str, hedef_dizin: str) -> tuple[str, str]:
-    """Klibin ilk ve son karesini PNG olarak yazar, yollarini doner."""
-    ad = os.path.splitext(os.path.basename(klip))[0]
+def kare_cikar(klip: str, hedef_dizin: str, onek: str = '') -> tuple[str, str]:
+    """Klibin ilk ve son karesini PNG olarak yazar, yollarini doner.
+
+    onek: ayni adli kliplerin (bolum1/s2_01.mp4 ile deney_ref/s2_01.mp4)
+    birbirinin karelerini EZMEMESI icin benzersiz bir on ek.  Bu yasandi:
+    ezilen klip digerinin degerlerini aldi ve iki satir ayni cikti.
+    """
+    ad = onek + os.path.splitext(os.path.basename(klip))[0]
     ilk = os.path.join(hedef_dizin, ad + '_ilk.png')
     son = os.path.join(hedef_dizin, ad + '_son.png')
     # -vsync FFmpeg 7/8'de kaldirildi ("Unrecognized option 'vsync'"), kullanilmaz:
@@ -94,6 +99,24 @@ def kosinus(a, b) -> float:
     return nokta / (na * nb)
 
 
+def _cakisan_adlar(klipler) -> set:
+    """Birden fazla klipte tekrarlayan dosya adlari."""
+    sayac = {}
+    for k in klipler:
+        ad = os.path.splitext(os.path.basename(k))[0]
+        sayac[ad] = sayac.get(ad, 0) + 1
+    return {ad for ad, n in sayac.items() if n > 1}
+
+
+def _gosterim_adi(klip: str, cakisan: set) -> str:
+    """Ad cakisiyorsa ust klasoru de goster: deney_ref/s2_01."""
+    ad = os.path.splitext(os.path.basename(klip))[0]
+    if ad not in cakisan:
+        return ad
+    ust = os.path.basename(os.path.dirname(os.path.abspath(klip)))
+    return '%s/%s' % (ust, ad)
+
+
 def tara(klipler, referans=None, gomucu=None, cihaz='cpu'):
     """Her klip icin ic ve ref benzerliklerini doner (siralanmamis)."""
     if gomucu is None:
@@ -101,10 +124,11 @@ def tara(klipler, referans=None, gomucu=None, cihaz='cpu'):
     satirlar = []
     with tempfile.TemporaryDirectory() as d:
         yollar, isimler = [], []
-        for k in klipler:
-            ilk, son = kare_cikar(k, d)
+        cakisan = _cakisan_adlar(klipler)
+        for i, k in enumerate(klipler):
+            ilk, son = kare_cikar(k, d, onek='%03d_' % i)
             yollar += [ilk, son]
-            isimler.append(os.path.splitext(os.path.basename(k))[0])
+            isimler.append(_gosterim_adi(k, cakisan))
         if referans:
             yollar.append(referans)
         v = gomucu(yollar)
@@ -119,13 +143,34 @@ def tara(klipler, referans=None, gomucu=None, cihaz='cpu'):
     return satirlar
 
 
+def sirala(satirlar):
+    """En cok kayandan en aza; referans varsa ONA gore siralanir.
+
+    Bolum 1'in bilinen alti vakasiyla olculdu (2026-12-16):
+      ref  s2_03 0.8475 (uzgun goz) < s4_01 0.8758 (altin panel + isik) <
+           s3_01 0.8906 (beyaz panel) < ... < s1_02 0.9364
+           -> bilinen sapmalarin HEPSINI dogru sirada basa aldi.
+      ic   s1_01'i 0.7487 ile EN BASA koydu; oysa o klipte kayma yok,
+           Pit kadraja sonradan giriyor ve kamera iceri dalıyor (yanlis
+           alarm).  s3_01'i ise 0.9714 ile en sona koydu, oysa govde
+           paneli beyaz (kacirma).
+    Yani 'ic' klip ICINDEKI degisimi olcuyor ve kadraj degisiminden
+    ayirt edemiyor; 'ref' kanondan uzaklasmayi olcuyor ve bizim
+    sorunumuz tam olarak o.  Siralama 'ref'e gore, 'ic' bilgi olarak
+    kalıyor (plan ici kaymayi o gosteriyor).
+    """
+    if any(s.get('ref') is not None for s in satirlar):
+        return sorted(satirlar, key=lambda s: (s['ref'] is None, s['ref'], s['ic']))
+    return sorted(satirlar, key=lambda s: s['ic'])
+
+
 def yazdir(satirlar, yaz=print):
     """En cok kayandan en aza dogru siralar; dusuk deger = cok kaymis."""
-    sirali = sorted(satirlar, key=lambda s: s['ic'])
-    yaz('%-10s %8s %8s   (dusuk = cok kaymis; hukum degil, siralama)'
+    sirali = sirala(satirlar)
+    yaz('%-22s %8s %8s   (dusuk = cok kaymis; hukum degil, siralama)'
         % ('klip', 'ic', 'ref'))
     for s in sirali:
-        yaz('%-10s %8.4f %8s' % (s['id'], s['ic'],
+        yaz('%-22s %8.4f %8s' % (s['id'], s['ic'],
                                  '-' if s['ref'] is None else '%.4f' % s['ref']))
 
 
