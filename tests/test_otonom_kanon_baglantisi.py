@@ -101,3 +101,16 @@ def test_uretilen_promptta_olumsuz_kisit_yok(P):
     for tema in ("masal", "komedi", "korku", "bilimkurgu"):
         for metin in (P.GOVDE_KURALI, P.IFADE[tema]):
             assert not re.search(r"\b(never|no|not|without)\b", metin), metin
+
+
+def test_masal_gece_fener_isigi_kanondan(P, kanon):
+    """Fener isigi ay gibi devlesmesin: planlayici kompakt parilti + ince isin kuralini kanondan alir."""
+    assert kanon.FENER_GENEL in P.ISIK_KILIDI["masal"]["gece"]
+    assert "warm golden lantern" not in P.ISIK_KILIDI["masal"]["gece"]
+
+
+def test_uretilen_prompt_kanon_kafa_ve_renk_kurallarini_tasiyor(P, kanon):
+    plan = P.planla("Bir robot gece fenerin isigini takip eder", tema="masal",
+                    karakter="Pit, turuncu kucuk robot", bolum_no=1, llm="kapali",
+                    log=lambda *a, **k: None)
+    assert P.dogrula(plan) == []

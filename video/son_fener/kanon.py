@@ -32,10 +32,11 @@ import sys
 PIT_TARIFI = (
     'Pit, a small round orange robot: glossy burnt-orange egg-shaped body '
     'that always keeps its exact shape and proportions, solid, rigid and '
-    'intact in every frame, matte black visor face, two glowing cyan '
-    'rounded eyes that are always wide, round and friendly with a '
+    'intact in every frame, with head and body in the same single bright '
+    'glossy orange from top to bottom, matte black visor face, two glowing '
+    'cyan rounded eyes that are always wide, round and friendly with a '
     'cheerful curious expression, short arms and feet in the same glossy '
-    'burnt-orange as the body, and a smooth rounded bare head top. '
+    'burnt-orange as the body, and a completely smooth round orange dome top. '
 )
 
 # --- Kanonun parcalari (planlayici.py gibi genel ureticiler icin) ----------
@@ -47,7 +48,18 @@ IFADE_KURALI = ('eyes that are always wide, round and friendly with a cheerful '
 # Anten sapmasini "no antenna" diye yazmak CFG=1'de tam tersini cagiriyor
 # (metin kodlayici "no"yu tasimiyor, "antenna"yi tasiyor).  Istenmeyeni hic
 # adlandirmadan, olumlu bir tarifle disarida birakiyoruz.
-KAFA_KURALI = 'a smooth rounded bare head top'
+KAFA_KURALI = 'a completely smooth round orange dome top'
+# Kafa kabugu krem/beyaza kayiyordu (s1_02 son kare) ve kafa ustunde kucuk top/anten
+# cikintisi olusuyordu (s4_02).  Kafa ve govde ayni tek parlak turuncu olarak, kafa tepesi
+# de pozitif bir "kubbe" tarifiyle sabitlenir; bu da tarifin icinde gecer.
+BAS_GOVDE_RENGI = ('with head and body in the same single bright glossy orange from top '
+                   'to bottom')
+# Fener isigi ay gibi devlesiyordu (s3_01-s3_02: fener arkasinda buyuk dokulu disk).
+# Isik camli odanin icinde kompakt bir parilti + ince keskin bir isin olarak sinirlanir.
+FENER_ODASI = ('a compact warm lantern glow inside the glass room with a thin crisp '
+               'light beam')
+FENER_GENEL = 'a compact warm lantern glow with a thin crisp light beam'
+ESKI_FENER = re.compile(r'volumetric light pouring', re.I)
 # Uzuv rengi kayiyor: s2_01'de kollar/bacaklar SIYAH cikti, s1_01'de turuncu.
 # DIKKAT, sebep metin DEGIL: iki klip de birebir ayni tarifi kullandi, yani
 # fark ornekleme varyansindan geliyor.  Rengi govdenin rengine birebir
@@ -77,7 +89,7 @@ PIT_ADI = re.compile(r'\bPit\b')
 # Tarif benzeri her blogu yakalar; birden fazla varyant cikarsa kanon catlamis
 # demektir.  Bitis sozcukleri tarifin su anki ve eski sonlarini kapsar.
 TARIF_DESENI = re.compile(
-    r'Pit, a small round orange robot.*?(?:head top|antenna|feet)\.', re.S)
+    r'Pit, a small round orange robot.*?(?:dome top|head top|antenna|feet)\.', re.S)
 
 VARSAYILAN_PROMPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   'prompts.json')
@@ -97,6 +109,7 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
     abartili_ay = []
     olumsuz = []
     antenli = []
+    eski_fener = []
 
     for k in klipler:
         cid, p = k['id'], k['prompt']
@@ -115,6 +128,8 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
             olumsuz.append(cid)
         if ANTEN_SOZCUGU.search(p):
             antenli.append(cid)
+        if ESKI_FENER.search(p):
+            eski_fener.append(cid)
 
     eksik = sorted(set(pitli) - set(tam))
     hata = 0
@@ -126,10 +141,11 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
     yaz('farkli tarif varyanti  : %d (1 olmali)' % len(varyantlar))
     yaz('olumsuz sozcuklu klip  : %d (0 olmali)' % len(olumsuz))
     yaz('anten gecen klip       : %d (0 olmali)' % len(antenli))
+    yaz('genis fener isigi      : %d (0 olmali)' % len(eski_fener))
 
-    if len(varyantlar) > 1:
+    if pitli and len(varyantlar) != 1:
         hata = 1
-        yaz('[X] Birden fazla Pit tarifi var:')
+        yaz('[X] Pit tarifi tam 1 varyant olmali, %d var:' % len(varyantlar))
         for v, idler in varyantlar.items():
             yaz('    %2d klip -> %s...' % (len(idler), v[:72]))
     if eksik:
@@ -143,6 +159,10 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
         hata = 1
         yaz('[X] Pozitif promptta olumsuz sozcuk (CFG=1 iken ters teper): %s'
             % ', '.join(olumsuz))
+    if eski_fener:
+        hata = 1
+        yaz('[X] Genis fener isigi ifadesi var (ay gibi devlesiyor): %s'
+            % ', '.join(eski_fener))
     if antenli:
         hata = 1
         yaz('[X] "antenna" sozcugu geciyor (kanonda anten yok): %s'

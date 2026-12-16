@@ -89,8 +89,8 @@ ISIK_KILIDI = {
     'masal': {
         'gunduz': 'warm golden late-afternoon sunlight with soft volumetric haze, rich cinematic '
                   'Pixar-like 3D shading and soft rim lighting',
-        'gece': 'dark midnight indigo sky, ' + kanon.AY_KURALI + ', warm golden lantern '
-                'glow as the main light casting long shadows, moody cinematic Pixar-like 3D film '
+        'gece': 'dark midnight indigo sky, ' + kanon.AY_KURALI + ', ' + kanon.FENER_GENEL +
+                ' as the main light casting long shadows, moody cinematic Pixar-like 3D film '
                 'lighting with soft rim light'},
     'komedi': {
         'gunduz': 'bright warm cheerful daylight with soft shadows, rich Pixar-like 3D shading and '

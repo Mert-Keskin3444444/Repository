@@ -69,6 +69,23 @@ def test_anten_sozcugu_gecmiyor(kanon, klipler):
     assert not kotu, 'anten gecen klipler: %s' % ', '.join(kotu)
 
 
+def test_kafa_ve_govde_ayni_turuncu_kubbe_tepe(kanon):
+    """s1_02 son karede kafa krem/beyaza kaydi, s4_02'de kafa ustunde top cikti."""
+    assert kanon.BAS_GOVDE_RENGI in kanon.PIT_TARIFI
+    assert kanon.KAFA_KURALI in kanon.PIT_TARIFI
+
+
+def test_fener_isigi_kompakt_ve_ince_isin(kanon, klipler):
+    """s3_01-s3_02'de fener isigi ay gibi devlesti; 'volumetric light pouring' yasak."""
+    kotu = [k['id'] for k in klipler if kanon.ESKI_FENER.search(k['prompt'])]
+    assert not kotu, 'genis fener isigi ifadesi kalmis: %s' % ', '.join(kotu)
+    # acik gece kilidi (yumusak ay) tasiyan klipler: fener isigi kompakt tariflenmeli
+    gece = [k for k in klipler if kanon.AY_KURALI in k['prompt']]
+    assert gece
+    eksik = [k['id'] for k in gece if kanon.FENER_ODASI not in k['prompt']]
+    assert not eksik, 'kompakt fener isigi eksik: %s' % ', '.join(eksik)
+
+
 def test_abartili_ay_yok(kanon, klipler):
     kotu = [k['id'] for k in klipler if kanon.ABARTILI_AY.search(k['prompt'])]
     assert not kotu, 'parlak/cizgi film ay ifadesi kalmis: %s' % ', '.join(kotu)
@@ -86,7 +103,7 @@ def test_dogrula_bozuk_dosyayi_yakalar(kanon, klipler, tmp_path):
     for k in bozuk:
         if kanon.PIT_TARIFI.strip() in k['prompt']:
             k['prompt'] = k['prompt'].replace(
-                'a smooth rounded bare head top', 'a thin antenna')
+                'a completely smooth round orange dome top', 'a thin antenna')
             break
     yol = tmp_path / 'bozuk.json'
     yol.write_text(json.dumps(bozuk), encoding='utf-8')
