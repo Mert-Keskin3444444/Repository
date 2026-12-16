@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Son Fener klip denetimi.  Kullanim:  python3 qc.py <klip.mp4> [klip_id]
+
+Teknik kontrol (ffprobe + kare ornekleme) yapar, bulgulari yazar ve
+gorsel denetim icin bir contact sheet uretir: <klip>.sheet.jpg
+Pahali degildir: 24 kare orneklenir, 320px genislige kuculturulur.
+"""
+import json, os, subprocess, sys
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROMPTS = os.path.join(HERE, '..', 'ai', 'prompts.json')
+NS = 24          # ornek kare sayisi
+TW = 320         # ornek genisligi
+
+
+def probe(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                        'stream=width,height,avg_frame_rate,nb_frames,codec_name,pix_fmt',
+                        '-show_entries', 'format=duration', '-of', 'json', path],
+                       capture_output=True, text=True, check=True)
+    j = json.loads(r.stdout)
+    s = j['streams'][0]
+    num, den = (s['avg_frame_rate'].split('/') + ['1'])[:2]
+    s['fps'] = float(num) / float(den) if float(den) else 0.0
+    s['duration'] = float(j['format']['duration'])
+    r2 = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0',
+                         '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', path],
+                        capture_output=True, text=True)
+    s['audio'] = r2.stdout.strip() or None
+    return s
+
+
+GRID = 12.0      # hareket olcumu icin saniyede kac kare orneklenir
+
+
+def read(path, w, h, fps=None):
+    """Kareleri kucultulmus okur. fps verilirse o hizda yeniden orneklenir,
+    boylece hareket container fps'inden bagimsiz, ZAMAN basina olculur."""
+    th = max(2, int(round(TW * h / w)) // 2 * 2)
+    vf = 'scale=%d:%d' % (TW, th)
+    if fps:
+        vf = 'fps=%g,' % fps + vf
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf', vf,
+                        '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True)
+    buf = np.frombuffer(r.stdout, dtype=np.uint8)
+    fsz = TW * th * 3
+    nf = len(buf) // fsz
+    if nf == 0:
+        return None, th, 0
+    return buf[:nf * fsz].reshape(nf, th, TW, 3), th, nf
+
+
+def frames(path, w, h, n=NS):
+    buf, th, nf = read(path, w, h)
+    if buf is None:
+        return None, th, 0
+    idx = np.unique(np.linspace(0, nf - 1, min(n, nf)).astype(int))
+    return buf[idx], th, nf
+
+
+def expected(cid):
+    if not os.path.exists(PROMPTS):
+        return None
+    for c in json.load(open(PROMPTS)):
+        if c['id'] == cid:
+            return c
+    return None
+
+
+def check(path, cid):
+    """Klibi denetler. Doner: dict(ok=bool, issues=[...], notes=[...], info={...}).
+    pipeline/chain bu sonuca bakip otomatik yeniden uretim karari verebilir."""
+    s = probe(path)
+    exp = expected(cid)
+    out = []     # kesin hata: yeniden uretim gerektirir
+    warn = []    # suphe: gozle bakilmali, otomatik yeniden uretim tetiklemez
+    ok = []
+    met = {}
+
+    if (s['width'], s['height']) != (1080, 1920):
+        out.append('COZUNURLUK: %dx%d, beklenen 1080x1920 (9:16 dikey)' % (s['width'], s['height']))
+    else:
+        ok.append('cozunurluk 1080x1920')
+    if s['width'] > s['height']:
+        out.append('YATAY VIDEO: dikey olmali')
+    if exp:
+        d = exp['dur']
+        if abs(s['duration'] - d) > 0.35:
+            warn.append('SURE: %.2f s, kurguda gereken %.2f s -> ffmpeg -t %.2f ile kirp'
+                        % (s['duration'], d, d))
+        else:
+            ok.append('sure %.2f s plana uygun' % s['duration'])
+
+    fr, th, nf = frames(path, s['width'], s['height'])
+    if fr is None:
+        out.append('KARE OKUNAMADI: dosya bozuk ya da bos')
+        return dict(id=cid, path=path, ok=False, issues=out, warnings=warn, notes=ok,
+                    info=dict(codec=s['codec_name'], pix_fmt=s['pix_fmt'], audio=s['audio']),
+                    metrics=met, sheet=None)
+    g = fr.mean(axis=3).astype(np.float32)          # (n, h, w) gri
+    lum = g.mean(axis=(1, 2))
+    diff = np.abs(np.diff(g, axis=0)).mean(axis=(1, 2))
+
+    if lum.min() < 8:
+        out.append('SIYAH KARE: en karanlik ornek parlaklik %.1f/255 (kare ~%d)'
+                   % (lum.min(), int(lum.argmin() / (len(lum) - 1) * nf)))
+    if lum.max() > 245:
+        out.append('YANMIS KARE: en parlak ornek %.1f/255' % lum.max())
+    if len(diff) and diff.max() > 42:
+        k = int(diff.argmax())
+        out.append('SERT KESME/SAHNE DEGISIMI: ornek %d-%d arasi fark %.1f (T2V klibinde olmamali)'
+                   % (k, k + 1, diff.max()))
+    if len(diff) and diff.mean() < 1.2:
+        out.append('DONUK GORUNTU: ortalama kare farki %.2f, hareket yok gibi' % diff.mean())
+    # --- yavas cekim kontrolu ---------------------------------------------
+    # Hareket, container fps'inden bagimsiz olarak ZAMAN basina olculur:
+    # klip 12 fps'e yeniden orneklenip ardisik kareler karsilastirilir.
+    # RIFE 60 fps interpolasyonu ardisik kareleri birbirine benzetir, bu yuzden
+    # ham kare farkina bakmak yaniltir.
+    gb, _, gn = read(path, s['width'], s['height'], fps=GRID)
+    mps = 0.0
+    dup = 0.0
+    if gb is not None and gn > 2:
+        gg = gb.mean(axis=3).astype(np.float32)
+        gd = np.abs(np.diff(gg, axis=0)).mean(axis=(1, 2))
+        mps = float(gd.mean())                       # 1/12 s basina ortalama hareket
+        nb, _, nn = read(path, s['width'], s['height'])
+        if nb is not None and nn > 2:
+            nd = np.abs(np.diff(nb.mean(axis=3).astype(np.float32), axis=0)).mean(axis=(1, 2))
+            dup = float((nd < 0.25).mean())          # neredeyse ayni ardisik kare orani
+        if mps < 1.0:
+            out.append('YAVAS CEKIM / DURGUN: 1/12 s basina hareket %.2f (normal akis icin >2 beklenir). '
+                       'Klip normal hizda akmiyor; prompt a hiz ifadesi eklenmeli ya da '
+                       'ffmpeg setpts=%.2f*PTS ile hizlandirilmali' % (mps, max(0.25, mps / 3.0)))
+        elif mps < 2.0:
+            warn.append('HAFIF YAVAS CEKIM SUPHESI: 1/12 s basina hareket %.2f, akis agir. '
+                        'Sakin bir planda normal olabilir, sheet e bakip karar ver; '
+                        'gercekten yavassa negatif prompt a "slow motion" ekle, '
+                        'gerekirse setpts=0.6*PTS' % mps)
+        if dup > 0.92 and mps < 1.0:
+            out.append('TEKRAR EDEN KARE: karelerin %%%d i bir oncekiyle neredeyse ayni '
+                       've hareket de yok: klip gercekte donuk.' % (dup * 100))
+        elif dup > 0.5:
+            warn.append('TEKRAR EDEN KARE: karelerin %%%d i bir oncekiyle neredeyse ayni. '
+                        'Yuksek fps interpolasyonunda bir olcude normaldir; '
+                        'hareket degeri de dusukse sahte akicilik olabilir.' % (dup * 100))
+        ok.append('zaman basina hareket %.2f, tekrar kare %%%d' % (mps, dup * 100))
+
+    sat = (fr.max(axis=3).astype(np.float32) - fr.min(axis=3)).mean()
+    if sat < 10:
+        warn.append('RENKSIZ: ortalama doygunluk %.1f, gri/soluk gorunuyor' % sat)
+    ok.append('parlaklik %.0f-%.0f, hareket %.1f, doygunluk %.0f'
+              % (lum.min(), lum.max(), diff.mean() if len(diff) else 0, sat))
+
+    cols = 6
+    rows = int(np.ceil(len(fr) / cols))
+    sheet = Image.new('RGB', (cols * TW, rows * th), (0, 0, 0))
+    for i, f in enumerate(fr):
+        sheet.paste(Image.fromarray(f), (i % cols * TW, i // cols * th))
+    sp = os.path.splitext(path)[0] + '.sheet.jpg'
+    sheet.save(sp, quality=88)
+    # exec-pod stdout siniri 1 MiB; base64 ~1.37x buyutur, 600 KB ustu tasiyamaz
+    q = 88
+    while os.path.getsize(sp) > 600000 and q > 45:
+        q -= 12
+        sheet.save(sp, quality=q)
+
+    met.update(lum_min=round(float(lum.min()), 1), lum_max=round(float(lum.max()), 1),
+               motion_per_frame=round(float(diff.mean()) if len(diff) else 0.0, 2),
+               motion_per_time=round(mps, 2), dup_ratio=round(dup, 3),
+               saturation=round(float(sat), 1), frames=nf,
+               duration=round(s['duration'], 2), fps=round(s['fps'], 3),
+               width=s['width'], height=s['height'])
+    return dict(id=cid, path=path, ok=not out, issues=out, warnings=warn, notes=ok,
+                info=dict(codec=s['codec_name'], pix_fmt=s['pix_fmt'], audio=s['audio']),
+                metrics=met, sheet=sp)
+
+
+def report(r):
+    print('== %s (%s)' % (r['id'], r['path']))
+    m = r['metrics']
+    if m:
+        print('   %dx%d  %.3f fps  %.2f s  %s %s  ses: %s'
+              % (m['width'], m['height'], m['fps'], m['duration'],
+                 r['info'].get('codec'), r['info'].get('pix_fmt'), r['info'].get('audio')))
+    if r['sheet']:
+        print('   contact sheet: %s (%d kare, %d KB)'
+              % (r['sheet'], m.get('frames', 0), os.path.getsize(r['sheet']) // 1024))
+    for x in r['notes']:
+        print('   + ' + x)
+    for x in r.get('warnings', []):
+        print('   ? ' + x)
+    for x in r['issues']:
+        print('   ! ' + x)
+    if r['ok']:
+        print('   TEKNIK KONTROL TEMIZ%s -- gorsel denetim icin sheet e bak'
+              % (' (uyarilar var)' if r.get('warnings') else ''))
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != '--json']
+    as_json = '--json' in sys.argv
+    path = args[0]
+    cid = args[1] if len(args) > 1 else os.path.splitext(os.path.basename(path))[0]
+    r = check(path, cid)
+    if as_json:
+        print(json.dumps(r, ensure_ascii=False))
+    else:
+        report(r)
+    return 0 if r['ok'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

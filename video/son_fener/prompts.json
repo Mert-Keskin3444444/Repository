@@ -1,0 +1,1855 @@
+[
+ {
+  "id": "s1_01",
+  "shot": "s1",
+  "part": 1,
+  "parts": 3,
+  "start": 0,
+  "dur": 5,
+  "prompt": "Opening shot, very high aerial view: far below, a tiny lighthouse island floats alone on an endless moonlit sea of clouds, its lantern a small warm spark. The camera begins a slow smooth descent. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4252,
+  "caption_tr": []
+ },
+ {
+  "id": "s1_02",
+  "shot": "s1",
+  "part": 2,
+  "parts": 3,
+  "start": 5,
+  "dur": 5,
+  "prompt": "The camera keeps descending toward the island; the lighthouse grows larger and two long soft beams of light sweep slowly across the starry sky and over the clouds. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4253,
+  "caption_tr": []
+ },
+ {
+  "id": "s1_03",
+  "shot": "s1",
+  "part": 3,
+  "parts": 3,
+  "start": 10,
+  "dur": 4,
+  "prompt": "The descent settles into a calm wide view of the island: the lit lantern turning, Pit standing tiny beside the lighthouse door, the cloud sea rolling gently below. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4254,
+  "caption_tr": []
+ },
+ {
+  "id": "s2_01",
+  "shot": "s2",
+  "part": 1,
+  "parts": 3,
+  "start": 14,
+  "dur": 5,
+  "prompt": "Low camera near the grass, beginning a slow orbit around the floating island; Pit walks into frame along the grassy rim with small happy steps. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4262,
+  "caption_tr": [
+   {
+    "t0": 15,
+    "t1": 21,
+    "text": "Bulut denizinin ortasında küçük bir fener bekçisi yaşardı."
+   }
+  ]
+ },
+ {
+  "id": "s2_02",
+  "shot": "s2",
+  "part": 2,
+  "parts": 3,
+  "start": 19,
+  "dur": 5,
+  "prompt": "The orbit continues; Pit walks steadily along the edge of the island, the rotating lighthouse beam passing overhead and lighting its glossy orange body. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4263,
+  "caption_tr": [
+   {
+    "t0": 15,
+    "t1": 21,
+    "text": "Bulut denizinin ortasında küçük bir fener bekçisi yaşardı."
+   }
+  ]
+ },
+ {
+  "id": "s2_03",
+  "shot": "s2",
+  "part": 3,
+  "parts": 3,
+  "start": 24,
+  "dur": 4,
+  "prompt": "The orbit finishes on the far side; Pit slows near the lighthouse base, the cloud sea rolling softly below, the beam sweeping away into the night. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4264,
+  "caption_tr": []
+ },
+ {
+  "id": "s3_01",
+  "shot": "s3",
+  "part": 1,
+  "parts": 3,
+  "start": 28,
+  "dur": 5,
+  "prompt": "Low-angle shot from the grass: Pit stands with its back to the camera and slowly tilts its head back to look up at the tall white lighthouse above it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4272,
+  "caption_tr": [
+   {
+    "t0": 29,
+    "t1": 35,
+    "text": "Adı Pıt'tı."
+   }
+  ]
+ },
+ {
+  "id": "s3_02",
+  "shot": "s3",
+  "part": 2,
+  "parts": 3,
+  "start": 33,
+  "dur": 5,
+  "prompt": "Steep low angle up the tower: the lantern room glows and the rotating beams pass directly over the camera, the red stripes bright in the light. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4273,
+  "caption_tr": [
+   {
+    "t0": 29,
+    "t1": 35,
+    "text": "Adı Pıt'tı."
+   },
+   {
+    "t0": 36,
+    "t1": 41.5,
+    "text": "Her gece feneri yakar, yolunu kaybedenlere yol gösterirdi."
+   }
+  ]
+ },
+ {
+  "id": "s3_03",
+  "shot": "s3",
+  "part": 3,
+  "parts": 3,
+  "start": 38,
+  "dur": 4,
+  "prompt": "Over-the-shoulder view close behind Pit's head: it raises one thin arm and waves happily up at the glowing lantern, antenna bulb blinking. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4274,
+  "caption_tr": [
+   {
+    "t0": 36,
+    "t1": 41.5,
+    "text": "Her gece feneri yakar, yolunu kaybedenlere yol gösterirdi."
+   }
+  ]
+ },
+ {
+  "id": "s4_01",
+  "shot": "s4",
+  "part": 1,
+  "parts": 4,
+  "start": 42,
+  "dur": 5,
+  "prompt": "Over-the-shoulder shot from close behind Pit, who stands at the island rim looking out over the moonlit cloud sea; the beam sweeps out across the clouds. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4282,
+  "caption_tr": [
+   {
+    "t0": 44,
+    "t1": 51,
+    "text": "Gökyüzü gezginleri onun ışığıyla evlerini bulurdu."
+   }
+  ]
+ },
+ {
+  "id": "s4_02",
+  "shot": "s4",
+  "part": 2,
+  "parts": 4,
+  "start": 47,
+  "dur": 5,
+  "prompt": "The camera holds behind Pit; far out in the night, small warm orange glowing lights drift slowly through the sky like distant lanterns. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4283,
+  "caption_tr": [
+   {
+    "t0": 44,
+    "t1": 51,
+    "text": "Gökyüzü gezginleri onun ışığıyla evlerini bulurdu."
+   }
+  ]
+ },
+ {
+  "id": "s4_03",
+  "shot": "s4",
+  "part": 3,
+  "parts": 4,
+  "start": 52,
+  "dur": 5,
+  "prompt": "The distant glowing travellers follow the sweeping beam, turning gently in its path, their reflections shimmering on the clouds. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4284,
+  "caption_tr": []
+ },
+ {
+  "id": "s4_04",
+  "shot": "s4",
+  "part": 4,
+  "parts": 4,
+  "start": 57,
+  "dur": 1,
+  "prompt": "Pit lifts its left arm and waves slowly to the distant lights, its antenna bulb pulsing; the lights drift on past the island. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4285,
+  "caption_tr": []
+ },
+ {
+  "id": "s5_01",
+  "shot": "s5",
+  "part": 1,
+  "parts": 4,
+  "start": 58,
+  "dur": 5,
+  "prompt": "Medium shot from the side: Pit sits down at the very edge of the floating island, its short legs dangling over the cloud sea. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4292,
+  "caption_tr": []
+ },
+ {
+  "id": "s5_02",
+  "shot": "s5",
+  "part": 2,
+  "parts": 4,
+  "start": 63,
+  "dur": 5,
+  "prompt": "Pit sits still, head swaying gently from side to side, watching the clouds; the lighthouse beam passes rhythmically above it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4293,
+  "caption_tr": []
+ },
+ {
+  "id": "s5_03",
+  "shot": "s5",
+  "part": 3,
+  "parts": 4,
+  "start": 68,
+  "dur": 5,
+  "prompt": "The camera begins a slow pull back and rise; small glowing travellers float past far behind Pit in the starry night. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4294,
+  "caption_tr": []
+ },
+ {
+  "id": "s5_04",
+  "shot": "s5",
+  "part": 4,
+  "parts": 4,
+  "start": 73,
+  "dur": 2,
+  "prompt": "Wide serene view: the whole little island with its lit lighthouse and the tiny seated robot, alone above an endless silver cloud sea. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4295,
+  "caption_tr": []
+ },
+ {
+  "id": "s6_01",
+  "shot": "s6",
+  "part": 1,
+  "parts": 3,
+  "start": 75,
+  "dur": 5,
+  "prompt": "The starry sky above the island begins to darken; thin clouds race in and the distant glowing travellers dim and scatter away. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The light gradually shifts: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4302,
+  "caption_tr": [
+   {
+    "t0": 77,
+    "t1": 83,
+    "text": "Ama bir gece fırtına geldi."
+   }
+  ]
+ },
+ {
+  "id": "s6_02",
+  "shot": "s6",
+  "part": 2,
+  "parts": 3,
+  "start": 80,
+  "dur": 5,
+  "prompt": "Pit stands up quickly from the island edge and turns around, looking up at the darkening sky; the cloud sea below starts to churn. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The light gradually shifts: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4303,
+  "caption_tr": [
+   {
+    "t0": 77,
+    "t1": 83,
+    "text": "Ama bir gece fırtına geldi."
+   }
+  ]
+ },
+ {
+  "id": "s6_03",
+  "shot": "s6",
+  "part": 3,
+  "parts": 3,
+  "start": 85,
+  "dur": 5,
+  "prompt": "Wind rises; Pit hurries across the grass toward the lighthouse, looking over its shoulder as the first heavy raindrops begin to fall. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The light gradually shifts: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4304,
+  "caption_tr": []
+ },
+ {
+  "id": "s7_01",
+  "shot": "s7",
+  "part": 1,
+  "parts": 4,
+  "start": 90,
+  "dur": 5,
+  "prompt": "Low-angle telephoto shot in heavy rain: Pit stands small on the wet grass, looking up at the tall lighthouse, rain streaking through the frame. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4312,
+  "caption_tr": []
+ },
+ {
+  "id": "s7_02",
+  "shot": "s7",
+  "part": 2,
+  "parts": 4,
+  "start": 95,
+  "dur": 5,
+  "prompt": "A flash of lightning lights the whole tower white for an instant; the lantern at the top flickers unsteadily. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4313,
+  "caption_tr": []
+ },
+ {
+  "id": "s7_03",
+  "shot": "s7",
+  "part": 3,
+  "parts": 4,
+  "start": 100,
+  "dur": 5,
+  "prompt": "The lantern flickers harder, its beams stuttering and breaking apart as rain lashes the glass. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4314,
+  "caption_tr": []
+ },
+ {
+  "id": "s7_04",
+  "shot": "s7",
+  "part": 4,
+  "parts": 4,
+  "start": 105,
+  "dur": 3,
+  "prompt": "Pit stands motionless in the downpour, water running down its orange body, staring up at the failing light. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4315,
+  "caption_tr": []
+ },
+ {
+  "id": "s8_01",
+  "shot": "s8",
+  "part": 1,
+  "parts": 3,
+  "start": 108,
+  "dur": 5,
+  "prompt": "Close shot of the lighthouse lantern room in the storm: the lamp inside flickers violently, rain hammering the glass, beams stuttering. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4322,
+  "caption_tr": []
+ },
+ {
+  "id": "s8_02",
+  "shot": "s8",
+  "part": 2,
+  "parts": 3,
+  "start": 113,
+  "dur": 5,
+  "prompt": "A bright jagged lightning bolt strikes the lantern room in a blinding white flash, sparks bursting outward from the glass. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4323,
+  "caption_tr": []
+ },
+ {
+  "id": "s8_03",
+  "shot": "s8",
+  "part": 3,
+  "parts": 3,
+  "start": 118,
+  "dur": 2,
+  "prompt": "The sparks die, the lamp goes black, the beams vanish; only the dark silhouette of the tower remains against the storm. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4324,
+  "caption_tr": []
+ },
+ {
+  "id": "s9_01",
+  "shot": "s9",
+  "part": 1,
+  "parts": 3,
+  "start": 120,
+  "dur": 5,
+  "prompt": "Heavy rain, the lighthouse now completely dark. Pit runs across the wet grass toward the base of the tower, splashing. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4332,
+  "caption_tr": [
+   {
+    "t0": 122,
+    "t1": 127,
+    "text": "Fener söndü."
+   }
+  ]
+ },
+ {
+  "id": "s9_02",
+  "shot": "s9",
+  "part": 2,
+  "parts": 3,
+  "start": 125,
+  "dur": 5,
+  "prompt": "Pit reaches the tower and stops, slowly lifting one small hand to touch the cold wet stone wall. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4333,
+  "caption_tr": [
+   {
+    "t0": 122,
+    "t1": 127,
+    "text": "Fener söndü."
+   }
+  ]
+ },
+ {
+  "id": "s9_03",
+  "shot": "s9",
+  "part": 3,
+  "parts": 3,
+  "start": 130,
+  "dur": 5,
+  "prompt": "Pit tilts its head far back and stares up at the dead black lantern room, its two cyan eyes the only light in the frame. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4334,
+  "caption_tr": []
+ },
+ {
+  "id": "s10_01",
+  "shot": "s10",
+  "part": 1,
+  "parts": 3,
+  "start": 135,
+  "dur": 5,
+  "prompt": "Wide shot pulling slowly away from the small island; the unlit lighthouse is a dark silhouette as the storm begins to thin. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4342,
+  "caption_tr": [
+   {
+    "t0": 137,
+    "t1": 145,
+    "text": "Işık olmayınca gezginler yollarını kaybetti."
+   }
+  ]
+ },
+ {
+  "id": "s10_02",
+  "shot": "s10",
+  "part": 2,
+  "parts": 3,
+  "start": 140,
+  "dur": 5,
+  "prompt": "The camera keeps rising and retreating; the rain stops and the sky clears into a cold starry night, the island small and dark. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4343,
+  "caption_tr": [
+   {
+    "t0": 137,
+    "t1": 145,
+    "text": "Işık olmayınca gezginler yollarını kaybetti."
+   }
+  ]
+ },
+ {
+  "id": "s10_03",
+  "shot": "s10",
+  "part": 3,
+  "parts": 3,
+  "start": 145,
+  "dur": 5,
+  "prompt": "Far out over the cloud sea, tiny glowing travellers drift in aimless circles, scattering apart with no beam to guide them. Slow fade toward black. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4344,
+  "caption_tr": []
+ },
+ {
+  "id": "s11_01",
+  "shot": "s11",
+  "part": 1,
+  "parts": 4,
+  "start": 150,
+  "dur": 5,
+  "prompt": "Pre-dawn twilight. Close shot from behind Pit, who sits slumped at the island edge looking at the purple horizon. Lighting: pre-dawn twilight, purple sky with pink horizon. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4352,
+  "caption_tr": []
+ },
+ {
+  "id": "s11_02",
+  "shot": "s11",
+  "part": 2,
+  "parts": 4,
+  "start": 155,
+  "dur": 5,
+  "prompt": "A bright star suddenly streaks across the sky in a long glittering arc, trailing sparks above the cloud sea. Lighting: pre-dawn twilight, purple sky with pink horizon. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4353,
+  "caption_tr": [
+   {
+    "t0": 158,
+    "t1": 166,
+    "text": "O sabah Pıt, ufka düşen bir yıldız gördü."
+   }
+  ]
+ },
+ {
+  "id": "s11_03",
+  "shot": "s11",
+  "part": 3,
+  "parts": 4,
+  "start": 160,
+  "dur": 5,
+  "prompt": "The falling star drops toward a faraway island on the horizon and lands with a soft distant flash of golden light. Lighting: pre-dawn twilight, purple sky with pink horizon. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4354,
+  "caption_tr": [
+   {
+    "t0": 158,
+    "t1": 166,
+    "text": "O sabah Pıt, ufka düşen bir yıldız gördü."
+   }
+  ]
+ },
+ {
+  "id": "s11_04",
+  "shot": "s11",
+  "part": 4,
+  "parts": 4,
+  "start": 165,
+  "dur": 3,
+  "prompt": "Pit straightens up sharply, points one arm at the horizon and hops up and down with excitement, antenna bulb flashing. Lighting: pre-dawn twilight, purple sky with pink horizon. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4355,
+  "caption_tr": [
+   {
+    "t0": 158,
+    "t1": 166,
+    "text": "O sabah Pıt, ufka düşen bir yıldız gördü."
+   }
+  ]
+ },
+ {
+  "id": "s12_01",
+  "shot": "s12",
+  "part": 1,
+  "parts": 4,
+  "start": 168,
+  "dur": 5,
+  "prompt": "Golden dawn. Pit walks briskly across the grass toward a small hot-air balloon lying folded on the island. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4362,
+  "caption_tr": [
+   {
+    "t0": 170,
+    "t1": 177,
+    "text": "Belki fener yeniden yanabilirdi."
+   }
+  ]
+ },
+ {
+  "id": "s12_02",
+  "shot": "s12",
+  "part": 2,
+  "parts": 4,
+  "start": 173,
+  "dur": 5,
+  "prompt": "The balloon envelope slowly swells and inflates, glowing warmly from the burner inside, ropes tightening. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4363,
+  "caption_tr": [
+   {
+    "t0": 170,
+    "t1": 177,
+    "text": "Belki fener yeniden yanabilirdi."
+   }
+  ]
+ },
+ {
+  "id": "s12_03",
+  "shot": "s12",
+  "part": 3,
+  "parts": 4,
+  "start": 178,
+  "dur": 5,
+  "prompt": "The balloon stands fully inflated and glowing; Pit walks up to the wicker basket and grips its rim. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4364,
+  "caption_tr": []
+ },
+ {
+  "id": "s12_04",
+  "shot": "s12",
+  "part": 4,
+  "parts": 4,
+  "start": 183,
+  "dur": 3,
+  "prompt": "Pit hops up into the basket, steadies itself, then raises both arms high with excitement. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4365,
+  "caption_tr": []
+ },
+ {
+  "id": "s13_01",
+  "shot": "s13",
+  "part": 1,
+  "parts": 4,
+  "start": 186,
+  "dur": 5,
+  "prompt": "Low static camera on the grass: the glowing balloon lifts off the island, ropes going taut, Pit visible in the basket. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4372,
+  "caption_tr": [
+   {
+    "t0": 189,
+    "t1": 196,
+    "text": "Küçük balonuna bindi ve yola çıktı."
+   }
+  ]
+ },
+ {
+  "id": "s13_02",
+  "shot": "s13",
+  "part": 2,
+  "parts": 4,
+  "start": 191,
+  "dur": 5,
+  "prompt": "The balloon rises steadily into the golden dawn sky, the little island shrinking below it. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4373,
+  "caption_tr": [
+   {
+    "t0": 189,
+    "t1": 196,
+    "text": "Küçük balonuna bindi ve yola çıktı."
+   }
+  ]
+ },
+ {
+  "id": "s13_03",
+  "shot": "s13",
+  "part": 3,
+  "parts": 4,
+  "start": 196,
+  "dur": 5,
+  "prompt": "Pit leans over the basket rim and waves goodbye down at the island and its dark lighthouse. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4374,
+  "caption_tr": []
+ },
+ {
+  "id": "s13_04",
+  "shot": "s13",
+  "part": 4,
+  "parts": 4,
+  "start": 201,
+  "dur": 3,
+  "prompt": "The balloon drifts higher and away, becoming a small bright shape against the wide dawn sky. Lighting: golden dawn, warm low sun. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4375,
+  "caption_tr": []
+ },
+ {
+  "id": "s14_01",
+  "shot": "s14",
+  "part": 1,
+  "parts": 5,
+  "start": 204,
+  "dur": 5,
+  "prompt": "Wide side tracking shot: the small balloon drifts across a vast sea of soft clouds in the golden dawn light. Lighting: golden dawn, warm low sun. The light gradually shifts: bright clear blue day sky, soft sunlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4382,
+  "caption_tr": []
+ },
+ {
+  "id": "s14_02",
+  "shot": "s14",
+  "part": 2,
+  "parts": 5,
+  "start": 209,
+  "dur": 5,
+  "prompt": "The sky brightens; the balloon glides steadily onward, its striped envelope catching the rising sun. Lighting: golden dawn, warm low sun. The light gradually shifts: bright clear blue day sky, soft sunlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4383,
+  "caption_tr": []
+ },
+ {
+  "id": "s14_03",
+  "shot": "s14",
+  "part": 3,
+  "parts": 5,
+  "start": 214,
+  "dur": 5,
+  "prompt": "Distant floating islands with tiny pine trees slide past far below the balloon. Lighting: golden dawn, warm low sun. The light gradually shifts: bright clear blue day sky, soft sunlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4384,
+  "caption_tr": []
+ },
+ {
+  "id": "s14_04",
+  "shot": "s14",
+  "part": 4,
+  "parts": 5,
+  "start": 219,
+  "dur": 5,
+  "prompt": "Full daylight now, a clear blue sky; the balloon crosses a bright field of towering white clouds. Lighting: golden dawn, warm low sun. The light gradually shifts: bright clear blue day sky, soft sunlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4385,
+  "caption_tr": []
+ },
+ {
+  "id": "s14_05",
+  "shot": "s14",
+  "part": 5,
+  "parts": 5,
+  "start": 224,
+  "dur": 1,
+  "prompt": "The camera drifts closer to the balloon as it sails on through the sunlit sky. Lighting: golden dawn, warm low sun. The light gradually shifts: bright clear blue day sky, soft sunlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4386,
+  "caption_tr": []
+ },
+ {
+  "id": "s15_01",
+  "shot": "s15",
+  "part": 1,
+  "parts": 4,
+  "start": 225,
+  "dur": 5,
+  "prompt": "Close shot from beside the basket in bright daylight: Pit stands at the rim looking out, clouds sliding past behind it. Lighting: bright clear blue day sky, soft sunlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4392,
+  "caption_tr": []
+ },
+ {
+  "id": "s15_02",
+  "shot": "s15",
+  "part": 2,
+  "parts": 4,
+  "start": 230,
+  "dur": 5,
+  "prompt": "Pit turns its head slowly from side to side, taking in the view, its visor reflecting the blue sky. Lighting: bright clear blue day sky, soft sunlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4393,
+  "caption_tr": []
+ },
+ {
+  "id": "s15_03",
+  "shot": "s15",
+  "part": 3,
+  "parts": 4,
+  "start": 235,
+  "dur": 5,
+  "prompt": "Pit spots something far away, leans forward over the rim and stares intently. Lighting: bright clear blue day sky, soft sunlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4394,
+  "caption_tr": []
+ },
+ {
+  "id": "s15_04",
+  "shot": "s15",
+  "part": 4,
+  "parts": 4,
+  "start": 240,
+  "dur": 5,
+  "prompt": "Pit raises one arm and waves cheerfully at the distant thing, then settles back, swaying with the basket. Lighting: bright clear blue day sky, soft sunlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4395,
+  "caption_tr": []
+ },
+ {
+  "id": "s16_01",
+  "shot": "s16",
+  "part": 1,
+  "parts": 5,
+  "start": 245,
+  "dur": 5,
+  "prompt": "Low camera on a floating island beside a ruined ancient stone arch, bright daylight, the sky empty behind it. Lighting: bright clear blue day sky, soft sunlight. The light gradually shifts: orange-pink sunset dusk. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4402,
+  "caption_tr": [
+   {
+    "t0": 247,
+    "t1": 256,
+    "text": "Günlerce uçtu. Hiç görmediği adaların yanından geçti."
+   }
+  ]
+ },
+ {
+  "id": "s16_02",
+  "shot": "s16",
+  "part": 2,
+  "parts": 5,
+  "start": 250,
+  "dur": 5,
+  "prompt": "The small balloon drifts slowly into view, framed perfectly inside the ruined stone arch. Lighting: bright clear blue day sky, soft sunlight. The light gradually shifts: orange-pink sunset dusk. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4403,
+  "caption_tr": [
+   {
+    "t0": 247,
+    "t1": 256,
+    "text": "Günlerce uçtu. Hiç görmediği adaların yanından geçti."
+   }
+  ]
+ },
+ {
+  "id": "s16_03",
+  "shot": "s16",
+  "part": 3,
+  "parts": 5,
+  "start": 255,
+  "dur": 5,
+  "prompt": "The camera leaves the arch and follows the balloon out over open sky as the light begins to warm. Lighting: bright clear blue day sky, soft sunlight. The light gradually shifts: orange-pink sunset dusk. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4404,
+  "caption_tr": [
+   {
+    "t0": 247,
+    "t1": 256,
+    "text": "Günlerce uçtu. Hiç görmediği adaların yanından geçti."
+   }
+  ]
+ },
+ {
+  "id": "s16_04",
+  "shot": "s16",
+  "part": 4,
+  "parts": 5,
+  "start": 260,
+  "dur": 5,
+  "prompt": "The sky turns deep orange and pink; the balloon sails on, its envelope glowing in the sunset. Lighting: bright clear blue day sky, soft sunlight. The light gradually shifts: orange-pink sunset dusk. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4405,
+  "caption_tr": []
+ },
+ {
+  "id": "s16_05",
+  "shot": "s16",
+  "part": 5,
+  "parts": 5,
+  "start": 265,
+  "dur": 5,
+  "prompt": "The last sunset light fades behind the balloon as it drifts toward the darkening horizon. Lighting: bright clear blue day sky, soft sunlight. The light gradually shifts: orange-pink sunset dusk. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4406,
+  "caption_tr": []
+ },
+ {
+  "id": "s17_01",
+  "shot": "s17",
+  "part": 1,
+  "parts": 4,
+  "start": 270,
+  "dur": 5,
+  "prompt": "View from behind and above the balloon at dusk, looking forward over an endless darkening cloud sea. Lighting: orange-pink sunset dusk. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4412,
+  "caption_tr": [
+   {
+    "t0": 273,
+    "t1": 281,
+    "text": "Sonunda ışıldayan bir adaya vardı."
+   }
+  ]
+ },
+ {
+  "id": "s17_02",
+  "shot": "s17",
+  "part": 2,
+  "parts": 4,
+  "start": 275,
+  "dur": 5,
+  "prompt": "The sky deepens into night; stars appear above the balloon as it glides onward. Lighting: orange-pink sunset dusk. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4413,
+  "caption_tr": [
+   {
+    "t0": 273,
+    "t1": 281,
+    "text": "Sonunda ışıldayan bir adaya vardı."
+   }
+  ]
+ },
+ {
+  "id": "s17_03",
+  "shot": "s17",
+  "part": 3,
+  "parts": 4,
+  "start": 280,
+  "dur": 5,
+  "prompt": "Far ahead in the darkness, a dark island covered in glowing cyan and violet crystals comes into view. Lighting: orange-pink sunset dusk. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4414,
+  "caption_tr": [
+   {
+    "t0": 273,
+    "t1": 281,
+    "text": "Sonunda ışıldayan bir adaya vardı."
+   }
+  ]
+ },
+ {
+  "id": "s17_04",
+  "shot": "s17",
+  "part": 4,
+  "parts": 4,
+  "start": 285,
+  "dur": 3,
+  "prompt": "The camera pushes in toward the crystal island; a faint golden glow pulses somewhere at its centre. Lighting: orange-pink sunset dusk. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4415,
+  "caption_tr": []
+ },
+ {
+  "id": "s18_01",
+  "shot": "s18",
+  "part": 1,
+  "parts": 4,
+  "start": 288,
+  "dur": 5,
+  "prompt": "Wide slow orbit at night: the balloon descends toward the dark glowing crystal island, crystals lighting the clouds below. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4422,
+  "caption_tr": []
+ },
+ {
+  "id": "s18_02",
+  "shot": "s18",
+  "part": 2,
+  "parts": 4,
+  "start": 293,
+  "dur": 5,
+  "prompt": "The balloon settles down onto the island ground, the envelope dimming, basket rocking gently as it lands. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4423,
+  "caption_tr": []
+ },
+ {
+  "id": "s18_03",
+  "shot": "s18",
+  "part": 3,
+  "parts": 4,
+  "start": 298,
+  "dur": 5,
+  "prompt": "Pit climbs over the basket rim and hops down onto the dark ground between the glowing crystals. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4424,
+  "caption_tr": []
+ },
+ {
+  "id": "s18_04",
+  "shot": "s18",
+  "part": 4,
+  "parts": 4,
+  "start": 303,
+  "dur": 2,
+  "prompt": "Pit stands still and turns slowly in place, looking around in awe at the towering coloured crystals. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4425,
+  "caption_tr": []
+ },
+ {
+  "id": "s19_01",
+  "shot": "s19",
+  "part": 1,
+  "parts": 4,
+  "start": 305,
+  "dur": 5,
+  "prompt": "Tracking side shot: Pit starts walking carefully along a curving path between tall glowing crystal spikes. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4432,
+  "caption_tr": []
+ },
+ {
+  "id": "s19_02",
+  "shot": "s19",
+  "part": 2,
+  "parts": 4,
+  "start": 310,
+  "dur": 5,
+  "prompt": "The camera tracks with Pit as it walks deeper in; cyan and violet light reflects across its glossy orange body. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4433,
+  "caption_tr": []
+ },
+ {
+  "id": "s19_03",
+  "shot": "s19",
+  "part": 3,
+  "parts": 4,
+  "start": 315,
+  "dur": 5,
+  "prompt": "Tiny green fireflies drift around Pit as it picks its way between the crystals, head turning. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4434,
+  "caption_tr": []
+ },
+ {
+  "id": "s19_04",
+  "shot": "s19",
+  "part": 4,
+  "parts": 4,
+  "start": 320,
+  "dur": 5,
+  "prompt": "Pit slows and stops as the crystals ahead grow taller and brighter, their glow filling the frame. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4435,
+  "caption_tr": []
+ },
+ {
+  "id": "s20_01",
+  "shot": "s20",
+  "part": 1,
+  "parts": 4,
+  "start": 325,
+  "dur": 5,
+  "prompt": "Medium shot: Pit stands before a cage of tall slanted crystal spikes, something faint glowing inside it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4442,
+  "caption_tr": [
+   {
+    "t0": 328,
+    "t1": 337,
+    "text": "Yıldız oradaydı. Kristallerin arasına sıkışmış, sönmek üzereydi."
+   }
+  ]
+ },
+ {
+  "id": "s20_02",
+  "shot": "s20",
+  "part": 2,
+  "parts": 4,
+  "start": 330,
+  "dur": 5,
+  "prompt": "Inside the cage floats the small star, very dim, its light pulsing weakly as if dying. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4443,
+  "caption_tr": [
+   {
+    "t0": 328,
+    "t1": 337,
+    "text": "Yıldız oradaydı. Kristallerin arasına sıkışmış, sönmek üzereydi."
+   }
+  ]
+ },
+ {
+  "id": "s20_03",
+  "shot": "s20",
+  "part": 3,
+  "parts": 4,
+  "start": 335,
+  "dur": 5,
+  "prompt": "Pit tilts its head, staring at the trapped star, its own cyan eyes bright against the dark. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4444,
+  "caption_tr": [
+   {
+    "t0": 328,
+    "t1": 337,
+    "text": "Yıldız oradaydı. Kristallerin arasına sıkışmış, sönmek üzereydi."
+   }
+  ]
+ },
+ {
+  "id": "s20_04",
+  "shot": "s20",
+  "part": 4,
+  "parts": 4,
+  "start": 340,
+  "dur": 5,
+  "prompt": "Pit slowly reaches one small hand out toward the crystal cage, almost touching it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4445,
+  "caption_tr": []
+ },
+ {
+  "id": "s21_01",
+  "shot": "s21",
+  "part": 1,
+  "parts": 4,
+  "start": 345,
+  "dur": 5,
+  "prompt": "Pit steps up to the crystal cage, plants both feet and places both hands against a thick crystal spike. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4452,
+  "caption_tr": [
+   {
+    "t0": 349,
+    "t1": 357,
+    "text": "Pıt ne kadar uğraştıysa da onu kurtaramadı."
+   }
+  ]
+ },
+ {
+  "id": "s21_02",
+  "shot": "s21",
+  "part": 2,
+  "parts": 4,
+  "start": 350,
+  "dur": 5,
+  "prompt": "Pit pushes hard against the crystal, leaning into it, body rocking back and forth with the effort. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4453,
+  "caption_tr": [
+   {
+    "t0": 349,
+    "t1": 357,
+    "text": "Pıt ne kadar uğraştıysa da onu kurtaramadı."
+   }
+  ]
+ },
+ {
+  "id": "s21_03",
+  "shot": "s21",
+  "part": 3,
+  "parts": 4,
+  "start": 355,
+  "dur": 5,
+  "prompt": "The crystals tremble slightly but do not move; Pit strains harder, feet slipping on the dark ground. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4454,
+  "caption_tr": [
+   {
+    "t0": 349,
+    "t1": 357,
+    "text": "Pıt ne kadar uğraştıysa da onu kurtaramadı."
+   }
+  ]
+ },
+ {
+  "id": "s21_04",
+  "shot": "s21",
+  "part": 4,
+  "parts": 4,
+  "start": 360,
+  "dur": 5,
+  "prompt": "Pit gives up, steps back, lets its arms drop and sits down heavily on the ground, head bowed. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4455,
+  "caption_tr": []
+ },
+ {
+  "id": "s22_01",
+  "shot": "s22",
+  "part": 1,
+  "parts": 4,
+  "start": 365,
+  "dur": 5,
+  "prompt": "Pit stands up slowly from the ground, looks at the dim trapped star and lifts one hand toward it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4462,
+  "caption_tr": [
+   {
+    "t0": 368,
+    "t1": 376,
+    "text": "Sonra kendi ışığını yıldıza verdi."
+   }
+  ]
+ },
+ {
+  "id": "s22_02",
+  "shot": "s22",
+  "part": 2,
+  "parts": 4,
+  "start": 370,
+  "dur": 5,
+  "prompt": "A thin stream of glowing light particles begins to flow from Pit's hand through the crystal toward the star. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4463,
+  "caption_tr": [
+   {
+    "t0": 368,
+    "t1": 376,
+    "text": "Sonra kendi ışığını yıldıza verdi."
+   }
+  ]
+ },
+ {
+  "id": "s22_03",
+  "shot": "s22",
+  "part": 3,
+  "parts": 4,
+  "start": 375,
+  "dur": 5,
+  "prompt": "The stream grows stronger; Pit's cyan eyes dim steadily while the star inside the cage brightens. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4464,
+  "caption_tr": [
+   {
+    "t0": 368,
+    "t1": 376,
+    "text": "Sonra kendi ışığını yıldıza verdi."
+   }
+  ]
+ },
+ {
+  "id": "s22_04",
+  "shot": "s22",
+  "part": 4,
+  "parts": 4,
+  "start": 380,
+  "dur": 5,
+  "prompt": "The star blazes bright, the crystal cage opens outward like flower petals, and the freed star rises shining into the air. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4465,
+  "caption_tr": []
+ },
+ {
+  "id": "s23_01",
+  "shot": "s23",
+  "part": 1,
+  "parts": 3,
+  "start": 385,
+  "dur": 5,
+  "prompt": "The freed star flies up out of the opened crystal cage, bright and shining, trailing sparks. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4472,
+  "caption_tr": []
+ },
+ {
+  "id": "s23_02",
+  "shot": "s23",
+  "part": 2,
+  "parts": 3,
+  "start": 390,
+  "dur": 5,
+  "prompt": "The star swoops down and loops playfully around Pit, drawing glittering circles in the air. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4473,
+  "caption_tr": []
+ },
+ {
+  "id": "s23_03",
+  "shot": "s23",
+  "part": 3,
+  "parts": 3,
+  "start": 395,
+  "dur": 5,
+  "prompt": "Pit, its eyes now dim, jumps up and down with both arms raised while the star circles above it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The crystal island: a dark floating island covered in tall glowing crystal spikes in cyan, violet and pink, with tiny green fireflies drifting. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4474,
+  "caption_tr": []
+ },
+ {
+  "id": "s24_01",
+  "shot": "s24",
+  "part": 1,
+  "parts": 4,
+  "start": 400,
+  "dur": 5,
+  "prompt": "Night: the balloon lifts off from the crystal island, the bright star hovering close beside it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4482,
+  "caption_tr": [
+   {
+    "t0": 402,
+    "t1": 410,
+    "text": "Yıldız uyandı. Birlikte eve doğru yola çıktılar."
+   }
+  ]
+ },
+ {
+  "id": "s24_02",
+  "shot": "s24",
+  "part": 2,
+  "parts": 4,
+  "start": 405,
+  "dur": 5,
+  "prompt": "The balloon rises above the glowing crystals; the star circles playfully around the envelope. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4483,
+  "caption_tr": [
+   {
+    "t0": 402,
+    "t1": 410,
+    "text": "Yıldız uyandı. Birlikte eve doğru yola çıktılar."
+   }
+  ]
+ },
+ {
+  "id": "s24_03",
+  "shot": "s24",
+  "part": 3,
+  "parts": 4,
+  "start": 410,
+  "dur": 5,
+  "prompt": "Pit stands in the basket with dim eyes, head turning to follow the star as it loops past. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4484,
+  "caption_tr": []
+ },
+ {
+  "id": "s24_04",
+  "shot": "s24",
+  "part": 4,
+  "parts": 4,
+  "start": 415,
+  "dur": 3,
+  "prompt": "The balloon and the star climb away together, the crystal island shrinking into the dark below. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4485,
+  "caption_tr": []
+ },
+ {
+  "id": "s25_01",
+  "shot": "s25",
+  "part": 1,
+  "parts": 5,
+  "start": 418,
+  "dur": 5,
+  "prompt": "Wide night shot: the balloon flies steadily across the moonlit cloud sea, the glowing star leading just ahead of it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4492,
+  "caption_tr": []
+ },
+ {
+  "id": "s25_02",
+  "shot": "s25",
+  "part": 2,
+  "parts": 5,
+  "start": 423,
+  "dur": 5,
+  "prompt": "The star weaves gently from side to side ahead of the balloon, leaving a sparkling trail in the night air. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4493,
+  "caption_tr": []
+ },
+ {
+  "id": "s25_03",
+  "shot": "s25",
+  "part": 3,
+  "parts": 5,
+  "start": 428,
+  "dur": 5,
+  "prompt": "The camera drifts alongside; the balloon follows the star faithfully through the starry sky. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4494,
+  "caption_tr": []
+ },
+ {
+  "id": "s25_04",
+  "shot": "s25",
+  "part": 4,
+  "parts": 5,
+  "start": 433,
+  "dur": 5,
+  "prompt": "Far below, the cloud sea rolls past; the pair fly on toward the distant horizon. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4495,
+  "caption_tr": []
+ },
+ {
+  "id": "s25_05",
+  "shot": "s25",
+  "part": 5,
+  "parts": 5,
+  "start": 438,
+  "dur": 2,
+  "prompt": "The balloon and its little guiding star become small bright shapes in the vast night. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4496,
+  "caption_tr": []
+ },
+ {
+  "id": "s26_01",
+  "shot": "s26",
+  "part": 1,
+  "parts": 4,
+  "start": 440,
+  "dur": 5,
+  "prompt": "The clear night sky ahead of the balloon begins to darken; clouds thicken and the first wind hits the envelope. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The light gradually shifts: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4502,
+  "caption_tr": [
+   {
+    "t0": 442,
+    "t1": 450,
+    "text": "Ama Pıt'ın ışığı azalmıştı ve fırtına geri dönmüştü."
+   }
+  ]
+ },
+ {
+  "id": "s26_02",
+  "shot": "s26",
+  "part": 2,
+  "parts": 4,
+  "start": 445,
+  "dur": 5,
+  "prompt": "Rain starts; the balloon shakes and sways hard, the basket swinging, the star pressing close in front of it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The light gradually shifts: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4503,
+  "caption_tr": [
+   {
+    "t0": 442,
+    "t1": 450,
+    "text": "Ama Pıt'ın ışığı azalmıştı ve fırtına geri dönmüştü."
+   }
+  ]
+ },
+ {
+  "id": "s26_03",
+  "shot": "s26",
+  "part": 3,
+  "parts": 4,
+  "start": 450,
+  "dur": 5,
+  "prompt": "Lightning flashes across the storm; inside the basket Pit's dim cyan eyes flicker weakly. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The light gradually shifts: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4504,
+  "caption_tr": []
+ },
+ {
+  "id": "s26_04",
+  "shot": "s26",
+  "part": 4,
+  "parts": 4,
+  "start": 455,
+  "dur": 3,
+  "prompt": "The storm worsens around the struggling balloon, the star darting anxiously just ahead of it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The light gradually shifts: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4505,
+  "caption_tr": []
+ },
+ {
+  "id": "s27_01",
+  "shot": "s27",
+  "part": 1,
+  "parts": 4,
+  "start": 458,
+  "dur": 5,
+  "prompt": "In the storm the balloon's warm glow begins to fade, the envelope going dull as rain batters it. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4512,
+  "caption_tr": []
+ },
+ {
+  "id": "s27_02",
+  "shot": "s27",
+  "part": 2,
+  "parts": 4,
+  "start": 463,
+  "dur": 5,
+  "prompt": "The balloon starts sinking toward the churning clouds below, losing height steadily. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4513,
+  "caption_tr": []
+ },
+ {
+  "id": "s27_03",
+  "shot": "s27",
+  "part": 3,
+  "parts": 4,
+  "start": 468,
+  "dur": 5,
+  "prompt": "Pit's cyan eyes flicker once and go out; it slumps forward over the basket rim, motionless. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4514,
+  "caption_tr": []
+ },
+ {
+  "id": "s27_04",
+  "shot": "s27",
+  "part": 4,
+  "parts": 4,
+  "start": 473,
+  "dur": 1,
+  "prompt": "The star circles the sinking balloon anxiously, flaring brighter as the clouds rise around it. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4515,
+  "caption_tr": []
+ },
+ {
+  "id": "s28_01",
+  "shot": "s28",
+  "part": 1,
+  "parts": 4,
+  "start": 474,
+  "dur": 5,
+  "prompt": "The star stops circling, hovers above the dull balloon envelope, then dives straight down into it. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4522,
+  "caption_tr": [
+   {
+    "t0": 478,
+    "t1": 486,
+    "text": "Bu kez yıldız onu bırakmadı."
+   }
+  ]
+ },
+ {
+  "id": "s28_02",
+  "shot": "s28",
+  "part": 2,
+  "parts": 4,
+  "start": 479,
+  "dur": 5,
+  "prompt": "The envelope bursts into brilliant golden light from within, glowing like a lantern in the storm. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4523,
+  "caption_tr": [
+   {
+    "t0": 478,
+    "t1": 486,
+    "text": "Bu kez yıldız onu bırakmadı."
+   }
+  ]
+ },
+ {
+  "id": "s28_03",
+  "shot": "s28",
+  "part": 3,
+  "parts": 4,
+  "start": 484,
+  "dur": 5,
+  "prompt": "Low-angle heroic shot: the glowing golden balloon surges upward, tearing up through the rain and dark clouds. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4524,
+  "caption_tr": [
+   {
+    "t0": 478,
+    "t1": 486,
+    "text": "Bu kez yıldız onu bırakmadı."
+   }
+  ]
+ },
+ {
+  "id": "s28_04",
+  "shot": "s28",
+  "part": 4,
+  "parts": 4,
+  "start": 489,
+  "dur": 3,
+  "prompt": "The balloon breaks out above the storm into clear starry sky, shining gold against the night. Lighting: dark stormy sky, heavy rain streaks, turbulent churning cloud sea. The light gradually shifts: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4525,
+  "caption_tr": []
+ },
+ {
+  "id": "s29_01",
+  "shot": "s29",
+  "part": 1,
+  "parts": 4,
+  "start": 492,
+  "dur": 5,
+  "prompt": "The storm falls away behind; the glowing golden balloon sails over calming moonlit clouds. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4532,
+  "caption_tr": []
+ },
+ {
+  "id": "s29_02",
+  "shot": "s29",
+  "part": 2,
+  "parts": 4,
+  "start": 497,
+  "dur": 5,
+  "prompt": "The balloon flies on steadily, its golden light reflecting on the cloud tops below. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4533,
+  "caption_tr": []
+ },
+ {
+  "id": "s29_03",
+  "shot": "s29",
+  "part": 3,
+  "parts": 4,
+  "start": 502,
+  "dur": 5,
+  "prompt": "Far ahead, the small home island appears on the horizon, its lighthouse still dark. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4534,
+  "caption_tr": []
+ },
+ {
+  "id": "s29_04",
+  "shot": "s29",
+  "part": 4,
+  "parts": 4,
+  "start": 507,
+  "dur": 3,
+  "prompt": "The camera swings around the golden balloon as it closes in on the dark island. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4535,
+  "caption_tr": []
+ },
+ {
+  "id": "s30_01",
+  "shot": "s30",
+  "part": 1,
+  "parts": 4,
+  "start": 510,
+  "dur": 5,
+  "prompt": "The golden balloon descends toward the home island and draws level with the top of the dark lighthouse. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4542,
+  "caption_tr": []
+ },
+ {
+  "id": "s30_02",
+  "shot": "s30",
+  "part": 2,
+  "parts": 4,
+  "start": 515,
+  "dur": 5,
+  "prompt": "The balloon hovers beside the black lantern room, its golden glow lighting the tower's white stone. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4543,
+  "caption_tr": []
+ },
+ {
+  "id": "s30_03",
+  "shot": "s30",
+  "part": 3,
+  "parts": 4,
+  "start": 520,
+  "dur": 5,
+  "prompt": "The star rises out of the balloon envelope, bright and sharp, and hangs in the air beside the lantern. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4544,
+  "caption_tr": []
+ },
+ {
+  "id": "s30_04",
+  "shot": "s30",
+  "part": 4,
+  "parts": 4,
+  "start": 525,
+  "dur": 3,
+  "prompt": "The star curves through the air in a gentle arc and slips into the dark lantern room. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The star: a small fallen star: a spiky five-pointed golden-orange crystal star, glowing warmly, leaving a short sparkling trail. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4545,
+  "caption_tr": []
+ },
+ {
+  "id": "s31_01",
+  "shot": "s31",
+  "part": 1,
+  "parts": 4,
+  "start": 528,
+  "dur": 5,
+  "prompt": "The dark lantern room suddenly ignites in a burst of warm golden light, filling the glass. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4552,
+  "caption_tr": []
+ },
+ {
+  "id": "s31_02",
+  "shot": "s31",
+  "part": 2,
+  "parts": 4,
+  "start": 533,
+  "dur": 5,
+  "prompt": "The two long beams spring back to life and begin sweeping out across the night sky and clouds. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4553,
+  "caption_tr": [
+   {
+    "t0": 533,
+    "t1": 541,
+    "text": "Ve fener yeniden yandı."
+   }
+  ]
+ },
+ {
+  "id": "s31_03",
+  "shot": "s31",
+  "part": 3,
+  "parts": 4,
+  "start": 538,
+  "dur": 5,
+  "prompt": "The camera pulls back from the shining lighthouse as its beams rotate steadily over the island. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4554,
+  "caption_tr": [
+   {
+    "t0": 533,
+    "t1": 541,
+    "text": "Ve fener yeniden yandı."
+   }
+  ]
+ },
+ {
+  "id": "s31_04",
+  "shot": "s31",
+  "part": 4,
+  "parts": 4,
+  "start": 543,
+  "dur": 2,
+  "prompt": "Wide view: the balloon descends gently onto the grass beside the newly lit tower. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4555,
+  "caption_tr": []
+ },
+ {
+  "id": "s32_01",
+  "shot": "s32",
+  "part": 1,
+  "parts": 3,
+  "start": 545,
+  "dur": 5,
+  "prompt": "Close shot inside the basket: Pit lies slumped over the rim with dark eyes, then its two cyan eyes flicker, stutter and light up again. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4562,
+  "caption_tr": []
+ },
+ {
+  "id": "s32_02",
+  "shot": "s32",
+  "part": 2,
+  "parts": 3,
+  "start": 550,
+  "dur": 5,
+  "prompt": "Pit climbs out of the basket onto the grass and turns to look up at the shining lighthouse. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4563,
+  "caption_tr": [
+   {
+    "t0": 552,
+    "t1": 559.5,
+    "text": "Işığını veren, karanlıkta kalmaz."
+   }
+  ]
+ },
+ {
+  "id": "s32_03",
+  "shot": "s32",
+  "part": 3,
+  "parts": 3,
+  "start": 555,
+  "dur": 5,
+  "prompt": "Pit raises both arms high and waves with joy at the turning beams above it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The balloon: a small hot-air balloon with an orange-and-cream striped envelope and a square brown wicker basket with ropes. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4564,
+  "caption_tr": [
+   {
+    "t0": 552,
+    "t1": 559.5,
+    "text": "Işığını veren, karanlıkta kalmaz."
+   }
+  ]
+ },
+ {
+  "id": "s33_01",
+  "shot": "s33",
+  "part": 1,
+  "parts": 4,
+  "start": 560,
+  "dur": 5,
+  "prompt": "The lighthouse beams sweep out over the clouds; small glowing travellers begin drifting back toward the island. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4572,
+  "caption_tr": []
+ },
+ {
+  "id": "s33_02",
+  "shot": "s33",
+  "part": 2,
+  "parts": 4,
+  "start": 565,
+  "dur": 5,
+  "prompt": "The camera rises slowly; more travellers gather around the island, following the sweeping light. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4573,
+  "caption_tr": []
+ },
+ {
+  "id": "s33_03",
+  "shot": "s33",
+  "part": 3,
+  "parts": 4,
+  "start": 570,
+  "dur": 5,
+  "prompt": "Far across the vast cloud sea, distant lighthouses begin lighting up one by one, their beams turning. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4574,
+  "caption_tr": []
+ },
+ {
+  "id": "s33_04",
+  "shot": "s33",
+  "part": 4,
+  "parts": 4,
+  "start": 575,
+  "dur": 3,
+  "prompt": "High wide aerial view: a whole night sea of clouds dotted with turning lights, Pit a tiny figure on its island. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4575,
+  "caption_tr": []
+ },
+ {
+  "id": "s34_01",
+  "shot": "s34",
+  "part": 1,
+  "parts": 3,
+  "start": 578,
+  "dur": 5,
+  "prompt": "Medium-wide shot: Pit sits peacefully at the island edge again, legs dangling over the cloud sea. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4582,
+  "caption_tr": []
+ },
+ {
+  "id": "s34_02",
+  "shot": "s34",
+  "part": 2,
+  "parts": 3,
+  "start": 583,
+  "dur": 5,
+  "prompt": "The lighthouse beam passes rhythmically overhead; glowing travellers float calmly past in the night. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4583,
+  "caption_tr": []
+ },
+ {
+  "id": "s34_03",
+  "shot": "s34",
+  "part": 3,
+  "parts": 3,
+  "start": 588,
+  "dur": 2,
+  "prompt": "Pit's head sways gently as it watches the lights drift by, the tower shining steadily behind it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4584,
+  "caption_tr": []
+ },
+ {
+  "id": "s35_01",
+  "shot": "s35",
+  "part": 1,
+  "parts": 2,
+  "start": 590,
+  "dur": 5,
+  "prompt": "Final shot: the camera sits behind Pit at the island edge, the lit lighthouse turning beside it. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4592,
+  "caption_tr": []
+ },
+ {
+  "id": "s35_02",
+  "shot": "s35",
+  "part": 2,
+  "parts": 2,
+  "start": 595,
+  "dur": 5,
+  "prompt": "The camera tilts slowly upward away from Pit into the deep starry night sky as the beam sweeps past. Slow fade to black. Lighting: deep blue night sky full of twinkling stars, cool moonlight. Pit, a small cute round robot about knee-high: glossy burnt-orange egg-shaped body with a grey metal belt, round orange head with a black glass visor, two glowing cyan eyes, a thin antenna topped by a small glowing cyan bulb, thin grey stick arms ending in round orange hands, short grey legs with flat oval orange feet, a small glowing cyan dot on its belly. The lighthouse island: a tiny floating rock island with green grass and three small cone-shaped pine trees, hovering above an endless sea of soft white clouds; on it a stout white lighthouse with two red stripes, black railed gallery, cone-shaped red roof, and a glowing lantern room. Stylized 3D animated short film, soft clay-like Pixar-quality render, warm cinematic lighting, gentle volumetric haze, shallow depth of field, rich color grading, vertical 9:16 composition, smooth stable camera motion, 24fps film look.",
+  "negative": "realistic human, people, text, watermark, logo, subtitles, deformed robot, extra limbs, extra eyes, mouth, teeth, blurry, low quality, jpeg artifacts, flicker, morphing, fast cuts, scene change, horizontal letterbox, oversaturated, ugly, cropped head, slow motion, frozen frame, static image",
+  "seed": 4593,
+  "caption_tr": []
+ }
+]

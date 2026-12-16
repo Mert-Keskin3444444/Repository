@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""SON FENER - kurgu: klipleri birlestir, sesi ve altyaziyi koy.
+
+    python3 assemble.py --clips /workspace/out --prompts prompts.json \\
+        --audio audio.wav --out son_fener.mp4 [--fps 24] [--upscale] [--no-subs]
+
+Sira onemli:  birlestir -> (buyut) -> fps -> ses + altyazi
+Buyutme HAM kare hizinda yapilir; once fps yukseltip sonra buyutmek
+kat kat fazla kare isler.
+
+Her klip prompts.json'daki sureye gore kirpilir, boylece toplam 600 s
+tutar ve ses/altyazi ile senkron kalir. Eksik klip varsa durur ve
+hangilerinin eksik oldugunu soyler.
+"""
+import argparse, json, os, subprocess, sys
+
+
+def sh(cmd, dry=False):
+    print('$ ' + ' '.join(cmd), flush=True)
+    if dry:
+        return
+    subprocess.run(cmd, check=True)
+
+
+def res_of(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                        '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x',
+                        path], capture_output=True, text=True, check=True)
+    w, h = r.stdout.strip().split('x')[:2]
+    return int(w), int(h)
+
+
+def dur_of(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                        '-of', 'csv=p=0', path], capture_output=True, text=True, check=True)
+    return float(r.stdout.strip())
+
+
+def srt_time(t):
+    h, r = divmod(t, 3600)
+    m, s = divmod(r, 60)
+    return '%02d:%02d:%06.3f' % (h, m, s)
+
+
+ASS_HEAD = """[Script Info]
+ScriptType: v4.00+
+PlayResX: %(w)d
+PlayResY: %(h)d
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: alt,%(font)s,%(fs)d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,%(out)d,2,2,%(ml)d,%(ml)d,%(mv)d,1
+Style: bas,%(font)s,%(tfs)d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,%(tout)d,0,5,%(ml)d,%(ml)d,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def ass_time(t):
+    h, r = divmod(t, 3600)
+    m, s = divmod(r, 60)
+    return '%d:%02d:%05.2f' % (h, m, s)
+
+
+def write_ass(caps, titles, path, w, h, font='DejaVu Sans'):
+    """ASS yazar ve PlayRes'i videonun GERCEK cozunurlugune esitler.
+
+    Neden SRT degil: libass, SRT icin varsayilan olarak PlayResY=288 kullanir,
+    yani force_style'daki FontSize ve MarginV 288'lik sanal bir tuvale gore
+    olceklenir. 1080x1920'de FontSize=16 yaklasik 107 piksel olur ve yazi
+    ekrani tasar (test edildi, oyle oldu). ASS'te PlayRes'i kendimiz verince
+    olculer gercek piksel olur.
+    """
+    fs = max(20, int(h * 0.024))        # ~46 px @1920
+    tfs = max(32, int(h * 0.045))       # ~86 px @1920
+    par = dict(w=w, h=h, font=font, fs=fs, tfs=tfs,
+               out=max(2, int(h * 0.0016)), tout=max(1, int(h * 0.0012)),
+               ml=int(w * 0.075), mv=int(h * 0.075))
+    rows = []
+    for it in sorted(caps, key=lambda x: x['t0']):
+        rows.append(('alt', it['t0'], it['t1'], it['text'].replace('\n', '\\N')))
+    for t in titles:
+        if not t['text']:
+            continue
+        txt = t['text'] + ('\\N' + t['sub'] if t.get('sub') else '')
+        rows.append(('bas', t['t0'], t['t1'], txt))
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(ASS_HEAD % par)
+        for st, a, b, txt in rows:
+            f.write('Dialogue: 0,%s,%s,%s,,0,0,0,,%s\n'
+                    % (ass_time(a), ass_time(b), st, txt))
+    return len(rows), fs, tfs
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--clips', required=True, help='klip klasoru (s1_01.mp4 ...)')
+    ap.add_argument('--prompts', required=True)
+    ap.add_argument('--audio', default='', help='audio.py ciktisi wav')
+    ap.add_argument('--out', default='son_fener.mp4')
+    ap.add_argument('--fps', type=int, default=24)
+    ap.add_argument('--upscale-cmd', default='', help='ham videoyu buyuten komut: {in} {out}')
+    ap.add_argument('--no-subs', action='store_true')
+    ap.add_argument('--captions', default='', help='captions.json (varsayilan: prompts.json yaninda)')
+    ap.add_argument('--work', default='', help='gecici klasor')
+    ap.add_argument('--dry-run', action='store_true')
+    a = ap.parse_args()
+
+    clips = json.load(open(a.prompts))
+    work = a.work or os.path.join(a.clips, '_kurgu')
+    os.makedirs(work, exist_ok=True)
+
+    missing = [c['id'] for c in clips if not os.path.exists(os.path.join(a.clips, c['id'] + '.mp4'))]
+    if missing:
+        print('! eksik klip (%d): %s' % (len(missing), ', '.join(missing[:12])
+                                         + (' ...' if len(missing) > 12 else '')))
+        return 1
+
+    # 1) her klibi plan suresine kirp, ayni kodek/parametreyle yeniden yaz
+    parts = []
+    short = []
+    for c in clips:
+        src = os.path.join(a.clips, c['id'] + '.mp4')
+        dst = os.path.join(work, c['id'] + '_cut.mp4')
+        have = dur_of(src) if not a.dry_run else c['dur']
+        if have < c['dur'] - 0.05:
+            short.append((c['id'], round(have, 2), c['dur']))
+        parts.append(dst)
+        sh(['ffmpeg', '-v', 'error', '-y', '-i', src, '-t', '%.3f' % c['dur'],
+            '-an', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16',
+            '-preset', 'medium', dst], a.dry_run)
+    if short:
+        print('! plan suresinden KISA klipler (kurguda bosluk olur):')
+        for i, h, w in short:
+            print('   %s: %.2f s var, %.2f s gerekli' % (i, h, w))
+        print('  Bu klipler yeniden uretilmeli ya da komsu klip uzatilmali.')
+
+    # 2) birlestir (ham cozunurluk ve kare hizinda)
+    lst = os.path.join(work, 'liste.txt')
+    if not a.dry_run:
+        with open(lst, 'w') as f:
+            for p in parts:
+                f.write("file '%s'\n" % os.path.abspath(p))
+    raw = os.path.join(work, 'ham.mp4')
+    sh(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst,
+        '-c', 'copy', raw], a.dry_run)
+
+    # 3) buyutme - HAM kare hizinda, fps yukseltmeden ONCE
+    cur = raw
+    if a.upscale_cmd:
+        up = os.path.join(work, 'buyuk.mp4')
+        cmd = a.upscale_cmd.replace('{in}', cur).replace('{out}', up)
+        sh(cmd.split(), a.dry_run)
+        cur = up
+
+    # 4) kare hizi
+    fixed = os.path.join(work, 'fps.mp4')
+    sh(['ffmpeg', '-v', 'error', '-y', '-i', cur, '-r', str(a.fps),
+        '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium',
+        fixed], a.dry_run)
+    cur = fixed
+
+    # 5) altyazi + ses
+    vf = []
+    if not a.no_subs:
+        capf = a.captions or os.path.join(os.path.dirname(os.path.abspath(a.prompts)),
+                                          'captions.json')
+        if not os.path.exists(capf):
+            print('! captions.json yok (%s), altyazisiz devam ediliyor' % capf)
+        else:
+            cj = json.load(open(capf, encoding='utf-8'))
+            vw, vh = res_of(cur) if not a.dry_run else (1080, 1920)
+            ass = os.path.join(work, 'altyazi.ass')
+            n, fs, tfs = write_ass(cj['captions'], cj.get('titles', []), ass, vw, vh)
+            print('altyazi+baslik: %d satir -> %s  (%dx%d, punto %d/%d)'
+                  % (n, ass, vw, vh, fs, tfs))
+            vf.append("subtitles='%s'" % ass)
+
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-i', cur]
+    if a.audio:
+        cmd += ['-i', a.audio]
+    if vf:
+        cmd += ['-vf', ','.join(vf)]
+    cmd += ['-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium']
+    if a.audio:
+        # sosyal medya icin algilanan ses duzeyi normalizasyonu
+        cmd += ['-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k',
+                '-shortest']
+    cmd += [a.out]
+    sh(cmd, a.dry_run)
+
+    if not a.dry_run:
+        print('\nbitti: %s (%.2f s)' % (a.out, dur_of(a.out)))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
