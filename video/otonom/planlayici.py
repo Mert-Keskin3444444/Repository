@@ -131,6 +131,33 @@ IFADE = {
 ABARTILI_ISIK = kanon.ABARTILI_AY.pattern
 HAREKET_KURALI = ('The action and the forward camera movement keep flowing steadily through all five '
                   'seconds, from the first frame to the last frame.')
+# KAMERA HAREKETI promptun ORTASINA gomulmez: isik kilidinden hemen sonra, en basta durur.
+# Wan 2.1 metin kodlayicisi basa yakin sozcuklere daha fazla agirlik veriyor; Son Fener
+# 1. bolumde "kamera iniyor" cumlesi eylem metninin icinde kaldigi icin uygulanmadi
+# (kamera sabit genis plan cikti).  Eylem cumlelerinden kamera iceren cumleler cekilip
+# KILIT_KURALI'ndan hemen sonraya tasinir; hic yoksa cekim tipine gore varsayilan eklenir.
+KAMERA_DESENI = (r'\b(camera|drone|push-in|pushes in|tracking shot|orbit\w*|dolly|crane shot|'
+                 r'zoom\w*|aerial|over-the-shoulder|close-up|wide shot)\b')
+KAMERA_VARSAYILAN = {
+    'uzak': 'The camera makes a slow aerial drone descent toward the scene.',
+    'genis': 'The camera makes a slow steady push-in toward the hero.',
+    'yakin': 'The camera makes a slow tracking orbit around the hero.',
+}
+
+
+def kamera_one_al(eylem, kadraj):
+    """Eylem metnini (kamera_cumleleri, kalan_eylem) olarak boler.
+
+    Kamera iceren cumleler basa tasinir; icermiyorsa cekim tipine gore varsayilan
+    kamera cumlesi verilir.  Cumle sirasi korunur, hicbir cumle kaybolmaz."""
+    cumleler = [c for c in re.split(r'(?<=[.!?])\s+', (eylem or '').strip()) if c]
+    kamera = [c for c in cumleler if re.search(KAMERA_DESENI, c, re.I)]
+    kalan = [c for c in cumleler if c not in kamera]
+    if not kamera:
+        kamera = [KAMERA_VARSAYILAN.get(kadraj, KAMERA_VARSAYILAN['yakin'])]
+    return ' '.join(kamera), ' '.join(kalan)
+
+
 # CFG>1 kullanilirsa yine de ise yarar; turbo modda zararsiz.
 NEGATIF_SUREKLILIK = ('day-night switch, bright daylight at night, sudden lighting change, flat lighting, '
                       'plastic mobile game look, bright green cartoon grass, floating island, second '
@@ -1217,9 +1244,11 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
                 karakter_metni = 'Main character (keep identical in every frame): %s. %s %s' % (
                     kar_en.rstrip('.'), ifade, GOVDE_KURALI)
                 zemin = ZEMIN_KURALI
+            kamera, eylem_kalan = kamera_one_al(eylem, kadraj)
             prompt = ' '.join(x for x in [
-                ZAMAN_BASI[zaman], '%s; accents: %s.' % (kilit, vurgu[pi]), KILIT_KURALI, zemin,
-                devam + eylem, giris + hikaye + mekan, 'Mood: %s.' % duygu_en, karakter_metni,
+                ZAMAN_BASI[zaman], '%s; accents: %s.' % (kilit, vurgu[pi]), KILIT_KURALI,
+                kamera, zemin,
+                devam + eylem_kalan, giris + hikaye + mekan, 'Mood: %s.' % duygu_en, karakter_metni,
                 T['stil'] + '.', HIZ_POZITIF, HAREKET_KURALI, 'Clean uncluttered frame.' + HIZ_IPUCU,
             ] if x)
             klipler.append(dict(
@@ -1327,6 +1356,10 @@ def dogrula(plan):
             if kural not in c['prompt']:
                 h.append('%s: %s kurali eksik' % (c['id'], ad))
         kd = c.get('kadraj', 'yakin')
+        # kamera hareketi isik kilidinden hemen sonra, en basta olmali (ortada gomulu degil)
+        kilit_sonrasi = c['prompt'].split(KILIT_KURALI, 1)[-1][:300]
+        if KILIT_KURALI not in c['prompt'] or not re.search(KAMERA_DESENI, kilit_sonrasi, re.I):
+            h.append('%s: kamera hareketi isik kilidinden hemen sonra degil (ortaya gomulmus)' % c['id'])
         if kd != 'uzak' and ZEMIN_KURALI not in c['prompt']:
             h.append('%s: bagli zemin kurali eksik' % c['id'])
         if c['part'] == 1 and kd != 'uzak' and GIRIS_KURALI not in c['prompt']:
