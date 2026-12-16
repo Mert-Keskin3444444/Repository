@@ -41,8 +41,7 @@ def klipler(kanon):
 def test_tarif_tek_varyant(kanon, klipler):
     varyantlar = set()
     for k in klipler:
-        for m in re.finditer(r'Pit, a small round orange robot.*?(?:antenna|feet)\.',
-                             k['prompt'], re.S):
+        for m in kanon.TARIF_DESENI.finditer(k['prompt']):
             varyantlar.add(m.group(0))
     assert len(varyantlar) == 1, (
         'Pit icin %d farkli tarif var, 1 olmali' % len(varyantlar))
@@ -53,6 +52,15 @@ def test_pit_gecen_her_klipte_tarif_var(kanon, klipler):
              if kanon.PIT_ADI.search(k['prompt'])
              and kanon.PIT_TARIFI.strip() not in k['prompt']]
     assert not eksik, 'tarifi eksik klipler: %s' % ', '.join(eksik)
+
+
+def test_pozitif_promptta_olumsuz_sozcuk_yok(kanon, klipler):
+    """CFG=1'de "no antenna" modele "antenna", "never angry" ise "angry" diye
+    okunuyor; kanonun tamami bu yuzden olumlu yazilir."""
+    kotu = [k['id'] for k in klipler
+            if kanon.OLUMSUZ_SOZCUK.search(k['prompt'])]
+    assert not kotu, ('pozitif promptta olumsuz sozcuk var: %s'
+                      % ', '.join(kotu[:10]))
 
 
 def test_abartili_ay_yok(kanon, klipler):
@@ -72,7 +80,7 @@ def test_dogrula_bozuk_dosyayi_yakalar(kanon, klipler, tmp_path):
     for k in bozuk:
         if kanon.PIT_TARIFI.strip() in k['prompt']:
             k['prompt'] = k['prompt'].replace(
-                'never narrowed and never angry', 'narrowed angry eyes')
+                'a smooth rounded bare head top', 'a thin antenna')
             break
     yol = tmp_path / 'bozuk.json'
     yol.write_text(json.dumps(bozuk), encoding='utf-8')

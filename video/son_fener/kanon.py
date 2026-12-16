@@ -9,7 +9,9 @@ eder ve CI'da sifir disi kodla duser.
 Neden pozitif ve promptun BASINDA: hizli/turbo modda CFG=1.0 ve CFG<=1 iken
 negatif prompt etkisizdir (generate.py bunu her koşuda uyariyor).  Bu yuzden
 "no angry eyes" gibi olumsuz yazmak ise yaramaz, hatta istenmeyeni cagirir;
-kisit olumlu cumleyle ve basta yazilir.
+kisit olumlu cumleyle ve basta yazilir.  Bu kural kanonun KENDISI icin de
+gecerli: tarifte tek bir "no/never/not/without" bile bulunmamali, cunku metin
+kodlayici olumsuzlugu tasimiyor, yalnizca yanindaki sozcugu tasiyor.
 
 Kullanim:
     python3 kanon.py                 # prompts.json'u dogrula
@@ -29,18 +31,23 @@ import sys
 # yoksa model bos goge ikinci bir robot cizmeye calisiyor.
 PIT_TARIFI = (
     'Pit, a small round orange robot: glossy burnt-orange egg-shaped body '
-    'that always stays rigid and intact with no squashing or stretching, '
-    'matte black visor face, two glowing cyan triangular eyes that are '
-    'always wide, round and friendly with a cheerful curious expression, '
-    'never narrowed and never angry, short orange arms and feet, no antenna. '
+    'that always keeps its exact shape and proportions, solid, rigid and '
+    'intact in every frame, matte black visor face, two glowing cyan '
+    'rounded eyes that are always wide, round and friendly with a '
+    'cheerful curious expression, short orange arms and feet, and a smooth '
+    'rounded bare head top. '
 )
 
 # --- Kanonun parcalari (planlayici.py gibi genel ureticiler icin) ----------
 # Pit'e ozel olmayan projelerde ayni kurallar bu parcalarla kurulur.
-GOVDE_KURALI = ('body that always stays rigid and intact with no squashing or '
-                'stretching')
+GOVDE_KURALI = ('body that always keeps its exact shape and proportions, solid, '
+                'rigid and intact in every frame')
 IFADE_KURALI = ('eyes that are always wide, round and friendly with a cheerful '
-                'curious expression, never narrowed and never angry')
+                'curious expression')
+# Anten sapmasini "no antenna" diye yazmak CFG=1'de tam tersini cagiriyor
+# (metin kodlayici "no"yu tasimiyor, "antenna"yi tasiyor).  Istenmeyeni hic
+# adlandirmadan, olumlu bir tarifle disarida birakiyoruz.
+KAFA_KURALI = 'a smooth rounded bare head top'
 AY_KURALI = 'a soft pale moon of gentle glow'
 
 # Yasak: cizgi film gibi parlak ay.  Kanonu bozan eski ifadeler.
@@ -48,8 +55,18 @@ ABARTILI_AY = re.compile(
     r'glowing full moon|bright full moon|huge full moon|giant moon|blazing moon',
     re.I)
 
+# Hizli modda CFG=1 oldugu icin pozitif promptta olumsuz sozcuk ARAMIYORUZ,
+# YASAKLIYORUZ: "no antenna" yazmak modele "antenna" diye okutuyor, "never
+# angry" ise "angry" diye.  Kanonun tamami bu yuzden olumlu yazilir.
+OLUMSUZ_SOZCUK = re.compile(r'\b(never|no|not|without)\b', re.I)
+
 # Pit'in adi gectigi halde tarifin eksik oldugu klipleri yakalamak icin.
 PIT_ADI = re.compile(r'\bPit\b')
+
+# Tarif benzeri her blogu yakalar; birden fazla varyant cikarsa kanon catlamis
+# demektir.  Bitis sozcukleri tarifin su anki ve eski sonlarini kapsar.
+TARIF_DESENI = re.compile(
+    r'Pit, a small round orange robot.*?(?:head top|antenna|feet)\.', re.S)
 
 VARSAYILAN_PROMPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   'prompts.json')
@@ -67,6 +84,7 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
     tam, pitli, tarifsiz = [], [], []
     varyantlar: dict[str, list[str]] = {}
     abartili_ay = []
+    olumsuz = []
 
     for k in klipler:
         cid, p = k['id'], k['prompt']
@@ -77,11 +95,12 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
         else:
             tarifsiz.append(cid)
         # Tarif benzeri her blogu topla: birden fazla varyant cikmamali.
-        for m in re.finditer(r'Pit, a small round orange robot.*?(?:antenna|feet)\.',
-                             p, re.S):
+        for m in TARIF_DESENI.finditer(p):
             varyantlar.setdefault(m.group(0), []).append(cid)
         if ABARTILI_AY.search(p):
             abartili_ay.append(cid)
+        if OLUMSUZ_SOZCUK.search(p):
+            olumsuz.append(cid)
 
     eksik = sorted(set(pitli) - set(tam))
     hata = 0
@@ -91,6 +110,7 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
     yaz('tam kanon iceren       : %d' % len(tam))
     yaz('Pit gecmeyen (tarifsiz): %d' % len(tarifsiz))
     yaz('farkli tarif varyanti  : %d (1 olmali)' % len(varyantlar))
+    yaz('olumsuz sozcuklu klip  : %d (0 olmali)' % len(olumsuz))
 
     if len(varyantlar) > 1:
         hata = 1
@@ -104,9 +124,14 @@ def dogrula(yol: str = VARSAYILAN_PROMPTS, yaz=print) -> int:
         hata = 1
         yaz('[X] Abartili/cizgi film ay ifadesi kalmis: %s'
             % ', '.join(abartili_ay))
+    if olumsuz:
+        hata = 1
+        yaz('[X] Pozitif promptta olumsuz sozcuk (CFG=1 iken ters teper): %s'
+            % ', '.join(olumsuz))
 
     if not hata:
-        yaz('[OK] Kanon tek ve butun: tarif 1 varyant, eksik yok, ay yumusak.')
+        yaz('[OK] Kanon tek ve butun: tarif 1 varyant, eksik yok, ay yumusak, '
+            'olumsuz sozcuk yok.')
     return hata
 
 
