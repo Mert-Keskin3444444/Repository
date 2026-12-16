@@ -120,7 +120,9 @@ def main():
 
         first = (c['shot'] != prev_shot or prev_clip is None
                  or not (a.dry_run or os.path.exists(prev_clip)))
-        prompt, seed, got = c['prompt'], c['seed'], None
+        # Yavas cekime karsi BASTAN onlem: hiz ipucu yalnizca 2. denemede
+        # degil, ilk uretimde ve her klipte promptun sonunda duruyor.
+        prompt, seed, got = c['prompt'] + HIZ_IPUCU, c['seed'], None
 
         for attempt in range(a.retry + 1):
             got = generate(a, c, prompt, seed, first, prev_clip, base, extra)
@@ -137,14 +139,12 @@ def main():
                           % (c['id'], attempt + 1), flush=True)
                     failed += 1
                 break
-            # yeniden uret: tohumu degistir, yavas cekimse prompt a hiz ipucu ekle
+            # yeniden uret: tohumu degistir (hiz ipucu zaten promptta)
             yavas = any('YAVAS' in i or 'DONUK' in i or 'TEKRAR EDEN' in i for i in r['issues'])
-            seed += 1000
-            if yavas and HIZ_IPUCU not in prompt:
-                prompt += HIZ_IPUCU
+            seed += 1000   # hiz ipucu zaten ilk denemeden beri promptta
             os.rename(got, got + '.red%d' % attempt)
             print('   ~ %s yeniden uretiliyor (tohum %d%s)'
-                  % (c['id'], seed, ', hiz ipucu eklendi' if yavas else ''), flush=True)
+                  % (c['id'], seed, ', yavas cekim' if yavas else ''), flush=True)
             fixed += 1
 
         if got is None:

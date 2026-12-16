@@ -44,6 +44,18 @@ def probe(path):
 
 GRID = 12.0      # hareket olcumu icin saniyede kac kare orneklenir
 
+# --- yavas cekim esikleri -------------------------------------------------
+# GERCEK Wan klibi uzerinde kalibre edildi (720x1280, 81 kare, 16 fps; ayni
+# klip setpts ile yavaslatilip olculdu, olcum qc.py nin kendi metrigiyle):
+#   1.0x (normal) mps=4.04 | 1.5x 2.93 | 2.0x 2.38 | 2.5x 1.91 | 3.0x 1.59 | 5.0x 0.96
+# Eski 1.0 esigi ancak 5 kat yavasi yakaliyordu, 2-3 kat yavas klipler
+# siziyordu.  MPS_RED=1.8 ~2.6 kat ve uzerini otomatik reddeder;
+# MPS_SUPHE=2.9 ~1.4 kattan itibaren gozle denetime isaret birakir.
+# Yeniden uretim ~6-7 dk GPU oldugu icin red esigi bilerek bandin ustunde degil.
+MPS_RED = 1.8       # kesin hata: otomatik yeniden uretim
+MPS_SUPHE = 2.9     # suphe: rapor edilir, yeniden uretim tetiklemez
+MPS_NORMAL = 4.0    # kalibrasyondaki saglikli klip degeri (mesajlarda referans)
+
 
 def read(path, w, h, fps=None):
     """Kareleri kucultulmus okur. fps verilirse o hizda yeniden orneklenir,
@@ -144,16 +156,18 @@ def check(path, cid):
         if ham is not None and nf > 2:
             nd = np.abs(np.diff(ham.mean(axis=3).astype(np.float32), axis=0)).mean(axis=(1, 2))
             dup = float((nd < 0.25).mean())          # neredeyse ayni ardisik kare orani
-        if mps < 1.0:
-            out.append('YAVAS CEKIM / DURGUN: 1/12 s basina hareket %.2f (normal akis icin >2 beklenir). '
-                       'Klip normal hizda akmiyor; prompt a hiz ifadesi eklenmeli ya da '
-                       'ffmpeg setpts=%.2f*PTS ile hizlandirilmali' % (mps, max(0.25, mps / 3.0)))
-        elif mps < 2.0:
-            warn.append('HAFIF YAVAS CEKIM SUPHESI: 1/12 s basina hareket %.2f, akis agir. '
-                        'Sakin bir planda normal olabilir, sheet e bakip karar ver; '
-                        'gercekten yavassa negatif prompt a "slow motion" ekle, '
-                        'gerekirse setpts=0.6*PTS' % mps)
-        if dup > 0.92 and mps < 1.0:
+        kat = MPS_NORMAL / mps if mps > 0.01 else 99.0   # kabaca kac kat yavas
+        if mps < MPS_RED:
+            out.append('YAVAS CEKIM / DURGUN: 1/12 s basina hareket %.2f, saglikli klipte ~%.1f '
+                       '(yaklasik %.1f kat yavas). Klip normal hizda akmiyor; yeniden uretilmeli, '
+                       'kurtarilacaksa ffmpeg setpts=%.2f*PTS ile hizlandirilabilir'
+                       % (mps, MPS_NORMAL, kat, max(0.25, 1.0 / kat)))
+        elif mps < MPS_SUPHE:
+            warn.append('HAFIF YAVAS CEKIM SUPHESI: 1/12 s basina hareket %.2f, saglikli klipte ~%.1f '
+                        '(yaklasik %.1f kat yavas). Sakin bir planda normal olabilir, sheet e bakip '
+                        'karar ver; gercekten yavassa yeniden uretim ya da setpts=%.2f*PTS'
+                        % (mps, MPS_NORMAL, kat, max(0.25, 1.0 / kat)))
+        if dup > 0.92 and mps < MPS_RED:
             out.append('TEKRAR EDEN KARE: karelerin %%%d i bir oncekiyle neredeyse ayni '
                        've hareket de yok: klip gercekte donuk.' % (dup * 100))
         elif dup > 0.5:

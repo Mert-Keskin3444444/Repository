@@ -70,6 +70,11 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
     # args.negative'i okur, negatif_turu'nu main() cozuyor, o yuzden burada
     # hazir seti elle acmak gerekiyor.
     neg = c.get('negative') or NEGATIF_KARAKTER
+    # Yavas cekime karsi BASTAN onlem: hiz ipucu yalnizca 2. denemede degil,
+    # ilk uretimde ve her klipte promptun sonunda duruyor. Negatif promptta
+    # zaten 'slow motion, sluggish motion, frozen frame, static image' var.
+    if HIZ_IPUCU not in prompt:
+        prompt += HIZ_IPUCU
     for attempt in range(retry + 1):
         args = mkargs(prompt=prompt, negative=neg, dikey=True,
                       negatif_turu='karakter',
@@ -121,8 +126,7 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
             return dst
         yavas = any('YAVAS' in i or 'DONUK' in i or 'TEKRAR EDEN' in i for i in r['issues'])
         seed += 1000
-        if yavas and HIZ_IPUCU not in prompt:
-            prompt += HIZ_IPUCU
+        # hiz ipucu zaten ilk denemeden beri promptta
         os.rename(dst, dst + '.red%d' % attempt)
         print('   ~ %s yeniden uretiliyor (tohum %d%s)'
               % (c['id'], seed, ', hiz ipucu' if yavas else ''), flush=True)
