@@ -56,6 +56,22 @@ MPS_RED = 1.8       # kesin hata: otomatik yeniden uretim
 MPS_SUPHE = 2.9     # suphe: rapor edilir, yeniden uretim tetiklemez
 MPS_NORMAL = 4.0    # kalibrasyondaki saglikli klip degeri (mesajlarda referans)
 
+# --- saniye bazinda taban ------------------------------------------------
+# Klip ORTALAMASI olu bir acilisi ya da sonda sonen hareketi gizliyor.
+# Bolum 1'in gercek klipleri, ayni metrikle 1 s'lik pencerelerde (0.5 s kayan):
+#   s1_01 (yeni)  mps 4.79  pencereler 2.46 2.45 2.57 2.97 3.24 3.70 6.82 9.48 8.88
+#   s1_01 (eski)  mps 9.81  en dusuk 7.86   |  s2_01 mps 7.85  en dusuk 5.24
+#   s3_01         mps 6.85  en dusuk 5.53   |  s4_01 mps 4.89  en dusuk 2.00
+# s4_01 ortalamasiyla geciyor ama hareketi 8.70'ten 2.00'a dusuyor: mert'in
+# "ikinci yarida sonup sabitlesiyor" dedigi hata tam olarak bu ve ortalama
+# metrik onu hic gormuyor.  Saglikli kliplerin en dusuk penceresi 5.24-7.86,
+# bozuk olanlarinki 2.00-2.45; esikler bu araliga gore ve ihtiyatli secildi.
+PENCERE_SN = 1.0    # pencere uzunlugu (saniye)
+PENCERE_RED = 2.1   # bir tam saniye bunun altindaysa: kesin hata
+PENCERE_SUPHE = 2.9  # bir tam saniye bunun altindaysa: uyari
+# Sonda sonme: son saniye ilk saniyenin bu oraninin altina duserse uyari.
+SONME_ORANI = 0.40
+
 
 def read(path, w, h, fps=None):
     """Kareleri kucultulmus okur. fps verilirse o hizda yeniden orneklenir,
@@ -174,6 +190,31 @@ def check(path, cid):
             warn.append('TEKRAR EDEN KARE: karelerin %%%d i bir oncekiyle neredeyse ayni. '
                         'Yuksek fps interpolasyonunda bir olcude normaldir; '
                         'hareket degeri de dusukse sahte akicilik olabilir.' % (dup * 100))
+        # --- saniye bazinda taban: ortalamanin arkasina saklanan olu anlar ---
+        W = max(2, int(round(GRID * PENCERE_SN)))
+        adim = max(1, W // 2)
+        pencere = [(i / GRID, float(gd[i:i + W].mean()))
+                   for i in range(0, len(gd) - W + 1, adim)]
+        if pencere:
+            t_min, v_min = min(pencere, key=lambda x: x[1])
+            met['motion_min_window'] = round(v_min, 2)
+            met['motion_min_window_t'] = round(t_min, 2)
+            if v_min < PENCERE_RED:
+                out.append('OLU SANIYE: %.1f-%.1f s arasi hareket %.2f (klip ortalamasi %.2f). '
+                           'Bir tam saniye boyunca neredeyse hicbir sey olmuyor; ortalama '
+                           'gecse de izleyici bunu donma olarak gorur, yeniden uretilmeli'
+                           % (t_min, t_min + PENCERE_SN, v_min, mps))
+            elif v_min < PENCERE_SUPHE:
+                warn.append('DURGUN SANIYE: %.1f-%.1f s arasi hareket %.2f (klip ortalamasi %.2f). '
+                            'Sakin bir plan icin normal olabilir, sheet e bakip karar ver'
+                            % (t_min, t_min + PENCERE_SN, v_min, mps))
+            ilk, son = pencere[0][1], pencere[-1][1]
+            met['motion_first_window'] = round(ilk, 2)
+            met['motion_last_window'] = round(son, 2)
+            if ilk > 0.01 and son < ilk * SONME_ORANI:
+                warn.append('HAREKET SONDA SONUYOR: ilk saniye %.2f, son saniye %.2f '
+                            '(%%%d ine dusmus). Klip basta canli, sonda sabitleniyor'
+                            % (ilk, son, son / ilk * 100))
         ok.append('zaman basina hareket %.2f, tekrar kare %%%d' % (mps, dup * 100))
 
     sat = (fr.max(axis=3).astype(np.float32) - fr.min(axis=3)).mean()

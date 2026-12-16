@@ -25,6 +25,9 @@ MUZIK_DUS = -9.0      # konusma altinda fon kac dB kisilir
 ATAK_SN = 0.25        # kisilmaya inis suresi
 BIRAKMA_SN = 0.60     # konusma bitince geri cikis suresi
 ON_PAY_SN = 0.15      # konusmadan once kismaya baslama payi
+KUYRUK_BOSLUK = 0.60   # bu kadar uzun sessizlikten sonrasi TTS artigi sayilir
+KUYRUK_ESIK = -50.0    # dBFS: bunun altindaki pencere sessiz sayilir
+TAVAN = 0.89         # ~-1 dBFS tepe payi (dogrudan dinlemede de guvenli)
 HEDEF_USTUNLUK = 10.0  # konusma, altindaki kisik fondan kac dB yukarida dursun
 ATEMPO_MAX = 1.25     # pencereye sigdirmak icin en fazla bu kadar hizlandirilir
 SONUM_SN = 0.08
@@ -60,6 +63,55 @@ def hizlandir(x, oran, sr=SR):
     if r.returncode != 0:
         raise RuntimeError('atempo basarisiz: %s' % r.stderr.decode(errors='replace')[-200:])
     return np.frombuffer(r.stdout, np.float32).copy()
+
+
+def kuyruk_artigi_kirp(x, sr=SR, bosluk_sn=KUYRUK_BOSLUK, esik_db=KUYRUK_ESIK):
+    """TTS'in replik bittikten sonra urettigi tekrar/yanki artigini atar.
+
+    Kisa cumlelerde (ozellikle 1 sn altinda) motor cumleyi bitirip uzun bir
+    sessizligin ardindan onu BIR DAHA soyleyebiliyor; tekrar cogu zaman asil
+    repligten daha yuksek cikiyor. Olculen ornek ("Adi Pit'ti."): gercek replik
+    0.05-0.72 s, sonra 0.72-1.65 s TAM sessizlik, sonra 1.65-2.02 s ikinci
+    patlama, tepe -9.9 dB (asil replik -11.8 dB).
+
+    Kural: bosluk_sn den UZUN bir sessizligin ardindan gelen her sey atilir.
+    Dogal anlatimda tek bir altyazi repliginin icinde bu kadar uzun duraklama
+    olmuyor, o yuzden yanlis kirpma riski dusuk. (y, bilgi) doner.
+    """
+    win = max(1, int(0.02 * sr))
+    n = len(x) // win
+    if n < 3:
+        return x, {'kirpildi': False}
+    g = np.abs(x[:n * win].reshape(n, win)).max(axis=1)
+    sessiz = g < 10 ** (esik_db / 20.0)
+    kb = max(1, int(round(bosluk_sn / 0.02)))     # kac pencere = bosluk esigi
+    son = n
+    i = n - 1
+    while i >= 0:
+        if not sessiz[i]:
+            j = i
+            while j >= 0 and sessiz[j - 1] if j > 0 else False:
+                j -= 1
+            # i: sesin bulundugu pencere; oncesindeki sessizlik dizisini say
+            k = i - 1
+            adet = 0
+            while k >= 0 and sessiz[k]:
+                adet += 1; k -= 1
+            if adet >= kb and k >= 0:
+                son = k + 1          # uzun sessizlikten oncesini tut
+                break
+            i = k
+        else:
+            i -= 1
+    if son >= n:
+        return x, {'kirpildi': False}
+    kes = min(len(x), son * win + int(0.08 * sr))      # 80 ms nefes payi
+    y = x[:kes].copy()
+    f = min(len(y), int(0.03 * sr))
+    if f:
+        y[-f:] *= np.linspace(1.0, 0.0, f, dtype=np.float32)   # tik olmasin
+    return y, {'kirpildi': True, 'once_sn': round(len(x) / sr, 2),
+               'sonra_sn': round(len(y) / sr, 2)}
 
 
 def pencereye_sigdir(x, pencere_sn, sr=SR):
@@ -138,6 +190,11 @@ def cmd_miksle(a):
             print('! %d.wav yok, atlaniyor: %s' % (c['sira'], c['text'][:40]))
             continue
         x = oku(yol)
+        if not a.kuyruk_birak:
+            x, kb = kuyruk_artigi_kirp(x)
+            if kb['kirpildi']:
+                print('   ~ %d.wav: replik sonrasi TTS artigi atildi (%.2f -> %.2f s)'
+                      % (c['sira'], kb['once_sn'], kb['sonra_sn']))
         pencere = c['t1'] - c['t0']
         y, bilgi = pencereye_sigdir(x, pencere)
         i = int(round((c['t0'] - a.bas) * SR))
@@ -171,11 +228,11 @@ def cmd_miksle(a):
 
     mix = kisik + anlatim
     pk = float(np.max(np.abs(mix)))
-    if pk > 0.97:
+    if pk > TAVAN:
         # Dogrusal kucultme: tanh gibi tum dosyayi ezmez, sadece seviyeyi indirir.
-        mix *= 0.97 / pk
+        mix *= TAVAN / pk
         print('tepe %.2f idi, miks dogrusal olarak %.2f kat kuculdu (bozulma yok)'
-              % (pk, 0.97 / pk))
+              % (pk, TAVAN / pk))
     yaz(mix, a.out)
     if a.zarf:
         yaz(g.astype(np.float32), a.zarf)
@@ -203,6 +260,8 @@ def main():
     p2.add_argument('--son', type=float, default=1e9)
     p2.add_argument('--out', required=True)
     p2.add_argument('--rapor', default='')
+    p2.add_argument('--kuyruk-birak', action='store_true',
+                    help='replik sonrasi TTS artigini kirpma')
     p2.add_argument('--zarf', default='', help='ducking kazanc zarfini WAV olarak yazar (denetim icin)')
     p2.set_defaults(fn=cmd_miksle)
     a = ap.parse_args()
