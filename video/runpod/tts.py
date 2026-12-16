@@ -13,6 +13,8 @@ Ayrıntılar ve araştırma: SES_KLONLAMA.md
   seslendir --ses mert --text "2026'da 3 yeni video çektik." --out outputs/anlatim.wav
   seslendir --ses mert --metin-dosyasi senaryo.txt --out outputs/senaryo.wav
   seslendir --ses mert --text "Karşılaştırma cümlesi." --karsilastir         # üç motoru yan yana dinleyin
+  seslendir --motor trendyol --profil huzurlu_kadin --toplu replikler.json  # model 1 kez yüklenir, N replik
+    (replikler.json: [{"text": "...", "out": "ses/1.wav"}, ...])
 """
 import argparse
 import os
@@ -274,9 +276,22 @@ def _voxcpm_var():
         return False
 
 
+# Süreç içi model önbelleği: --toplu ile N replik üretilirken model bir kez yüklenir.
+_MODELLER = {}
+
+
+def _model_al(anahtar, yukle):
+    if anahtar not in _MODELLER:
+        t0 = time.time()
+        _MODELLER[anahtar] = yukle()
+        print(f"[i] Model yüklendi: {anahtar[0]} ({time.time() - t0:.0f} sn)")
+    return _MODELLER[anahtar]
+
+
 def voxcpm_uret(motor, parcalar, ref, a):
     from voxcpm import VoxCPM
-    model = VoxCPM.from_pretrained(hf_model_id=MOTORLAR[motor], load_denoiser=a.temizle, optimize=a.derle)
+    model = _model_al((motor, bool(a.temizle), bool(a.derle)), lambda: VoxCPM.from_pretrained(
+        hf_model_id=MOTORLAR[motor], load_denoiser=a.temizle, optimize=a.derle))
     sr = model.tts_model.sample_rate
     adim = a.adim or (16 if motor == "trendyol" else 10)
     cfg = a.cfg if a.cfg is not None else 2.0
@@ -290,6 +305,10 @@ def voxcpm_uret(motor, parcalar, ref, a):
         except sp.TasarimReddedildi as e:
             uyar(f"{e}. Güvenilir 'ref' yöntemine düşülüyor.")
             ref = sp.ref_referansi(tasarim, SES_KLASORU)
+        # --toplu: sonraki replikler aynı referansı kullansın, yeniden tasarlanmasın
+        a._tasarim_profili, a._tasarim_ref = None, (ref, ref_metin)
+    elif getattr(a, "_tasarim_ref", None) and not ref:
+        ref, ref_metin = a._tasarim_ref
     for i, p in enumerate(parcalar, 1):
         print(f"[{motor}] {i}/{len(parcalar)}: {p[:70]}{'…' if len(p) > 70 else ''}")
         kw = dict(text=f"({a.stil}){p}" if a.stil else p, cfg_value=cfg, inference_timesteps=adim,
@@ -308,7 +327,8 @@ def voxcpm_uret(motor, parcalar, ref, a):
 def chatterbox_uret(parcalar, ref, a):
     import torch
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
-    m = ChatterboxMultilingualTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
+    m = _model_al(("chatterbox",), lambda: ChatterboxMultilingualTTS.from_pretrained(
+        device="cuda" if torch.cuda.is_available() else "cpu"))
     cfg = a.cfg if a.cfg is not None else 0.5
     sesler, ara = [], np.zeros(int(m.sr * a.ara), dtype=np.float32)
     for i, p in enumerate(parcalar, 1):
@@ -338,6 +358,43 @@ def uret(motor, parcalar, ref, cikti, a):
     print(f"[✓] Ses hazır ({motor}, {len(wav) / sr:.1f} sn, {time.time() - t0:.0f} sn sürdü): {cikti}")
 
 
+def toplu_oku(yol, hata):
+    """--toplu JSON'u: liste ya da {"replikler": [...]}; her öğe {"text", "out"}."""
+    import json
+    try:
+        with open(yol, encoding="utf-8") as f:
+            veri = json.load(f)
+    except (OSError, ValueError) as e:
+        hata(f"--toplu okunamadı ({yol}): {e}")
+    if isinstance(veri, dict):
+        veri = veri.get("replikler")
+    if not isinstance(veri, list) or not veri:
+        hata("--toplu boş olmayan bir liste olmalı: [{\"text\": ..., \"out\": ...}]")
+    temel = os.path.dirname(os.path.abspath(yol))
+    isler = []
+    for i, x in enumerate(veri, 1):
+        if not isinstance(x, dict) or not str(x.get("text", "")).strip() or not x.get("out"):
+            hata(f"--toplu {i}. öğe geçersiz: 'text' ve 'out' gerekli")
+        out = x["out"] if os.path.isabs(x["out"]) else os.path.join(temel, x["out"])
+        isler.append((str(x["text"]), out))
+    return isler
+
+
+def toplu_uret(motor, isler, ref, a):
+    """Tüm replikleri TEK süreçte üretir: model ilk replikte yüklenir, sonra önbellekten."""
+    t0 = time.time()
+    for i, (metin, out) in enumerate(isler, 1):
+        if a.lang == "tr" and not a.ham_metin:
+            metin = metni_hazirla(metin)
+        parcalar = parcala(metin)
+        if not parcalar:
+            raise SystemExit(f"[x] --toplu {i}. öğenin metni boş.")
+        print(f"\n[toplu] {i}/{len(isler)} -> {out}")
+        uret(motor, parcalar, ref, out, a)
+    print(f"[✓] Toplu üretim bitti: {len(isler)} replik, {time.time() - t0:.0f} sn, "
+          f"{len(_MODELLER)} model yüklemesi")
+
+
 def _diger_ortamda_calistir(motor):
     """Bu Python'da motor yoksa betiği doğru ortamda yeniden başlatır (seslendir hep aynı komut kalsın)."""
     hedef = VOXCPM_PY if motor in MOTORLAR else f"{W}/envs/tts/bin/python"
@@ -357,6 +414,8 @@ def main():
     m = p.add_mutually_exclusive_group()
     m.add_argument("--text", help="Seslendirilecek metin")
     m.add_argument("--metin-dosyasi", help="Uzun metin için .txt (UTF-8)")
+    m.add_argument("--toplu", help="Toplu mod: [{\"text\": ..., \"out\": ...}] JSON listesi. Model bir kez "
+                                   "yüklenir, her replik kendi WAV'ına yazılır (--out yok sayılır)")
     p.add_argument("--out", default="outputs/ses.wav")
     p.add_argument("--motor", choices=["oto", "voxcpm2", "trendyol", "chatterbox"], default="oto",
                    help="oto: referans varsa voxcpm2 (kuruluysa), yoksa chatterbox")
@@ -382,8 +441,11 @@ def main():
 
     if a.kaydet and not a.ref:
         p.error("--kaydet için --ref ile bir kayıt verin")
-    if not (a.text or a.metin_dosyasi or a.kaydet):
-        p.error("--text veya --metin-dosyasi verin")
+    if not (a.text or a.metin_dosyasi or a.kaydet or a.toplu):
+        p.error("--text, --metin-dosyasi veya --toplu verin")
+    if a.toplu and a.karsilastir:
+        p.error("--toplu ile --karsilastir birlikte verilmez")
+    toplu = toplu_oku(a.toplu, p.error) if a.toplu else None
     if (a.profil or a.dogal) and sp is None:
         p.error("--profil için ses_profilleri.py tts.py ile aynı klasörde olmalı")
     try:
@@ -403,7 +465,7 @@ def main():
         motorlar = [a.motor]
 
     # Tek motor isteniyorsa ve bu Python'da yoksa, doğru ortamda yeniden başlat
-    if len(motorlar) == 1 and not (a.kaydet and not (a.text or a.metin_dosyasi)):
+    if len(motorlar) == 1 and not (a.kaydet and not (a.text or a.metin_dosyasi or a.toplu)):
         tek = motorlar[0]
         var = _voxcpm_var() if tek in MOTORLAR else _chatterbox_var()
         if not var:
@@ -425,6 +487,9 @@ def main():
         ref, a.stil = profil_uygula(profil, a)
     if a.ara is None:
         a.ara = 0.25
+    if toplu is not None:
+        toplu_uret(motorlar[0], toplu, ref, a)
+        return
     if not (a.text or a.metin_dosyasi):
         return
 

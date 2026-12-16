@@ -3,6 +3,7 @@ profil yalnız referans + stil + cfg/adım/ara düğmelerini değiştirir; ASMR 
 
 GPU/VoxCPM gerekmez: voxcpm ve soundfile sahte modülle değiştirilir (CI'da yalnız numpy var)."""
 import importlib
+import json
 import os
 import subprocess
 import sys
@@ -528,3 +529,35 @@ def test_tts_tasarim_reddedilince_ref_yontemine_duser(tts, capsys):
         tts.model.generate = gercek
     assert cagri[-1]["ref"] == str(tts.sesler / "erkek.wav") and cagri[-1]["prompt_text"] is None
     assert "ref' yöntemine düşülüyor" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- --toplu (otonom hat)
+def test_toplu_model_bir_kez_yuklenir_her_replik_kendi_dosyasina(tts, tmp_path, monkeypatch):
+    yuklenme = []
+    sys.modules["voxcpm"].VoxCPM = types.SimpleNamespace(
+        from_pretrained=lambda **k: yuklenme.append(k) or tts.model)
+    tts._MODELLER.clear()
+    isler = [{"text": "Bir varmış, bir yokmuş.", "out": "ses/1.wav"},
+             {"text": "Pamuk 2. kez denedi.", "out": str(tmp_path / "ses" / "2.wav")},
+             {"text": "Devamı bir sonraki bölümde!", "out": "ses/3.wav"}]
+    js = tmp_path / "replikler.json"
+    js.write_text(json.dumps(isler, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["tts.py", "--motor", "voxcpm2", "--profil", "huzurlu_kadin",
+                                      "--toplu", str(js)])
+    tts.model.cagri.clear()
+    tts.main()
+    assert len(yuklenme) == 1                                   # 3 replik, tek model yüklemesi
+    for i in (1, 2, 3):
+        assert os.path.abspath(tmp_path / "ses" / f"{i}.wav") in tts.sf.depo
+    metinler = " ".join(c["text"] for c in tts.model.cagri)
+    assert "ikinci kez" in metinler                             # Türkçe metin hazırlama toplu modda da çalışır
+    assert len(tts.model.cagri) >= 3
+
+
+def test_toplu_gecersiz_json_anlasilir_hata(tts, tmp_path, monkeypatch, capsys):
+    js = tmp_path / "bozuk.json"
+    js.write_text('[{"text": "eksik out"}]', encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["tts.py", "--motor", "voxcpm2", "--toplu", str(js)])
+    with pytest.raises(SystemExit):
+        tts.main()
+    assert "'text' ve 'out' gerekli" in capsys.readouterr().err

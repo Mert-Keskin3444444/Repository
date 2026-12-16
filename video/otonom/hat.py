@@ -254,13 +254,17 @@ class Hat(object):
                             self.p('captions.json'), '--bas', '0', '--son', '%g' % m['sure_sn'],
                             '--json-out', os.path.join(self.d['ses'], 'replikler.json')],
                       cikti=[os.path.join(self.d['ses'], 'replikler.json')]))
-        for i, c in enumerate(self.plan['captions']['captions'], 1):
-            tts = [self.py, self.araclar['tts'], '--text', c['text'],
-                   '--out', os.path.join(self.d['tts'], '%d.wav' % i),
-                   '--motor', 'trendyol', '--profil', m['tts_profil'], '--stil', m['tts_stil']]
-            L.append(Adim(3, 'tts %d/%d' % (i, len(self.plan['captions']['captions'])),
-                          cwd=RUNPOD, gpu=True, argv=self._gpu_sar('otonom_tts', tts),
-                          cikti=[os.path.join(self.d['tts'], '%d.wav' % i)]))
+        # TTS toplu mod: model (Trendyol-TTS) TEK kez yuklenir, tum replikler ayni surecte.
+        # Is listesi calisma aninda yazilir: yalnizca eksik WAV'lar (--yeniden: hepsi).
+        isler_json = os.path.join(self.d['ses'], 'tts_isler.json')
+        wavlar = [os.path.join(self.d['tts'], '%d.wav' % i)
+                  for i in range(1, len(self.plan['captions']['captions']) + 1)]
+        L.append(Adim(3, 'tts is listesi', aciklama='eksik replikler -> ' + isler_json,
+                      fn=lambda: self._tts_isleri_yaz(isler_json, wavlar)))
+        tts = [self.py, self.araclar['tts'], '--toplu', isler_json,
+               '--motor', 'trendyol', '--profil', m['tts_profil'], '--stil', m['tts_stil']]
+        L.append(Adim(3, 'tts: %d replik, tek model yuklemesi' % len(wavlar), cwd=RUNPOD, gpu=True,
+                      argv=self._gpu_sar('otonom_tts', tts), cikti=wavlar))
         fon = os.path.join(self.d['ses'], 'fon.wav')
         L.append(Adim(3, 'fon muzigi (%s)' % m['muzik_turu'], cikti=[fon],
                       aciklama='CC0 kutuphane ya da yerel sentez -> ' + fon,
@@ -279,6 +283,17 @@ class Hat(object):
                             '--fps', '60', '--work', self.d['kurgu'], '--out', self.final]))
         sec = set(a.asamalar)
         return [x for x in L if x.asama in sec]
+
+    def _tts_isleri_yaz(self, yol, wavlar):
+        os.makedirs(os.path.dirname(yol), exist_ok=True)
+        os.makedirs(self.d['tts'], exist_ok=True)
+        isler = [dict(text=c['text'], out=w)
+                 for c, w in zip(self.plan['captions']['captions'], wavlar)
+                 if self.a.yeniden or not os.path.exists(w)]
+        with open(yol, 'w', encoding='utf-8') as f:
+            json.dump(isler, f, ensure_ascii=False, indent=1)
+        self.log('[tts] %d/%d replik uretilecek -> %s' % (len(isler), len(wavlar), yol))
+        return isler
 
     # --- calistirma
     def on_kontrol(self, adimlar):
@@ -418,6 +433,22 @@ class Hat(object):
                     hatalar.append('anlatim.py %d replik gordu, plan %d' % (n, beklenen))
                 else:
                     ok('anlatim.py plan: %d replik, pencereler tutuyor' % n)
+            # tts.py --toplu is listesini tts.py'nin kendi okuyucusuyla dogrula (model yuklemeden)
+            ij = os.path.join(tmp, 'tts_isler.json')
+            n = len(self.plan['captions']['captions'])
+            with open(ij, 'w', encoding='utf-8') as f:
+                json.dump([dict(text=c['text'], out=os.path.join(tmp, 'tts', '%d.wav' % i))
+                           for i, c in enumerate(self.plan['captions']['captions'], 1)], f,
+                          ensure_ascii=False)
+            kod = ('import sys; sys.path.insert(0, %r); import tts; '
+                   'print(len(tts.toplu_oku(%r, lambda m: sys.exit(m))))'
+                   % (os.path.dirname(self.araclar['tts']), ij))
+            r = subprocess.run([sys.executable, '-c', kod], capture_output=True, text=True,
+                               cwd=os.path.dirname(self.araclar['tts']))
+            if r.returncode != 0 or r.stdout.strip() != str(n):
+                hatalar.append('tts.py --toplu is listesi okunamadi: ' + (r.stderr or r.stdout)[-300:])
+            else:
+                ok('tts.py --toplu: %d replik tek oturumda (model 1 kez yuklenir)' % n)
             if not ffm:
                 uyarilar.append('ffmpeg yok: ses miksi provasi atlandi')
             else:
