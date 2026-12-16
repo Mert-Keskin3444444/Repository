@@ -50,6 +50,8 @@ def son_kare(clip, png):
     return png if os.path.exists(png) else None
 
 
+SURELER = []   # (klip_id, saniye) - kural 5: kiyas ve kanit
+
 HIZ_IPUCU = (' The motion is continuous and plays at natural real-time speed, '
              'never slow motion, never a frozen still.')
 
@@ -69,7 +71,9 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
         except Exception as e:
             print('! %s uretilemedi: %s' % (c['id'], e), flush=True)
             return None
-        print('   -> %s (%.0f sn)' % (os.path.basename(path), time.time() - t0), flush=True)
+        sn = time.time() - t0
+        SURELER.append((c['id'], sn))
+        print('   -> %s (%.0f sn)' % (os.path.basename(path), sn), flush=True)
         if os.path.exists(dst):
             os.remove(dst)
         os.rename(path, dst)
@@ -137,6 +141,16 @@ def main():
     sys.path.insert(0, VIDEO_DIR)
     os.chdir(VIDEO_DIR)          # generate.py promptlar/ gibi gorece yollar kullanir
     import generate as gen
+    import torch
+
+    # Kayipsiz CUDA ayarlari. TF32 yalnizca fp32 matmul'u etkiler (model zaten
+    # bf16), cudnn.benchmark ise sadece cekirdek secimini onbellege alir;
+    # ikisi de uretimin sayisal sonucunu bozmaz.
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+    torch.backends.cudnn.benchmark = True
+    print('[+] kayipsiz ayarlar: TF32 acik, cudnn.benchmark acik, dikkat=SDPA',
+          flush=True)
 
     log = open(os.path.join(a.out, 'qc.jsonl'), 'a', encoding='utf-8')
     t_hepsi = time.time()
@@ -157,7 +171,7 @@ def main():
 
     # --- Asama B: zincir turlari, I2V ---
     gen._YUKLU.clear()           # T2V agirligini VRAM'den birak
-    import gc, torch
+    import gc
     gc.collect(); torch.cuda.empty_cache()
 
     for tur in range(1, enfazla):
@@ -188,6 +202,14 @@ def main():
     log.close()
     print('\n[=] uretim bitti: %d yeni, %d atlandi, %.0f dk'
           % (len(uretilen), atlanan, (time.time() - t_hepsi) / 60), flush=True)
+    if SURELER:
+        ort = sum(s for _, s in SURELER) / len(SURELER)
+        print('\n--- kural 5: klip basina sure ---', flush=True)
+        for cid, s in SURELER:
+            print('    %-8s %6.0f sn' % (cid, s), flush=True)
+        print('    ORTALAMA %.0f sn/klip  (yukleme haric)' % ort, flush=True)
+        print('    131 klip tahmini: %.1f saat (2 model yuklemesi dahil)'
+              % ((131 * ort + 2 * 251) / 3600), flush=True)
 
     # --- Asama C: buyutme ---
     if a.buyut:
