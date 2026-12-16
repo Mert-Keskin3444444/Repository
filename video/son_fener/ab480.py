@@ -53,6 +53,7 @@ for res in ('480p', '720p'):
     print('\n===== I2V %s =====' % res, flush=True)
     a = mkargs(prompt=PROMPT, negative=NEG, resolution=res, frames=81,
                seed=42, image=png)
+    yuklu_onceden = 'wan14b-i2v' in gen._YUKLU
     t0 = time.time()
     p = gen.uret_ve_kaydet('wan14b-i2v', a)
     sn = time.time() - t0
@@ -61,11 +62,14 @@ for res in ('480p', '720p'):
     probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
                             '-show_entries', 'stream=width,height,nb_frames',
                             '-of', 'csv=p=0', hedef], capture_output=True, text=True).stdout.strip()
-    print('[=] %s: %.0f sn, %s' % (res, sn, probe), flush=True)
-    sonuc.append((res, sn, probe))
+    print('[=] %s: %.0f sn, model onceden yuklu: %s, %s'
+          % (res, sn, 'evet' if yuklu_onceden else 'hayir', probe), flush=True)
+    sonuc.append((res, sn, probe, yuklu_onceden))
 
 print('\n--- I2V A/B SONUC ---', flush=True)
-for res, sn, probe in sonuc:
-    print('  %-5s %6.0f sn  (adim basina %.0f sn)  %s' % (res, sn, sn / 4, probe), flush=True)
-if len(sonuc) == 2:
-    print('  480p hizlanma: %.2f kat' % (sonuc[1][1] / sonuc[0][1]), flush=True)
+print('  NOT: toplam sureye, model o kosuda ilk kez yuklendiyse ~250-330 sn yukleme', flush=True)
+print('  de dahildir. Adim suresini motorun kendi ilerleme cubugundan okuyun,', flush=True)
+print('  toplam/4 bolerek DEGIL - o rakam yaniltici olur.', flush=True)
+for res, sn, probe, yuk in sonuc:
+    print('  %-5s %6.0f sn toplam  %s  %s'
+          % (res, sn, 'yukleme haric' if yuk else 'YUKLEME DAHIL', probe), flush=True)
