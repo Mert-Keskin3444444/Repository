@@ -17,6 +17,54 @@ koddan gelir; LLM bunlari bozamaz.
 """
 import hashlib, json, os, random, re, unicodedata, urllib.error, urllib.request
 
+# --- Pit/isik kanonu: TEK KAYNAK --------------------------------------------
+# Karakter tarifi, govde katiligi, yuz ifadesi ve ayin yumusakligi
+# video/son_fener/kanon.py'de BIR KEZ tanimlanir.  Burada elle tekrar
+# yazilmaz, oradan alinir; iki yerde farkli tarif kalmasin (mert'in kurali).
+# sys.path kirletmemek icin dosya yolundan yuklenir.
+import importlib.util as _ilu
+
+_KANON_YOL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          'son_fener', 'kanon.py')
+
+
+def _kanonu_yukle(yol=_KANON_YOL):
+    spec = _ilu.spec_from_file_location('son_fener_kanon', yol)
+    if spec is None or spec.loader is None:          # pragma: no cover
+        raise ImportError('kanon.py yuklenemedi: %s' % yol)
+    mod = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+kanon = _kanonu_yukle()
+
+
+def _cumle(parca):
+    """Kanondaki sifat yan cumlesini bagimsiz cumleye cevirir.
+
+    kanon parcalari PIT_TARIFI'nin icine girecek sekilde yazilmistir
+    ("eyes THAT ARE always wide..."); planlayici bunlari kendi basina
+    cumle olarak kullanir ("Pit's eyes ARE always wide...").  Tek fark
+    baglac oldugu icin metni kopyalamak yerine baglaci dusuruyoruz --
+    boylece kanon degisince burasi da kendiliginden degisir.
+    """
+    if ' that ' not in parca:
+        raise ValueError('kanon parcasi beklenen bicimde degil: %r' % parca)
+    return parca.replace(' that ', ' ', 1)
+
+
+def _ifade_varyanti(sifatlar, ruh):
+    """Kanonun ifade kuralini temayla degisen iki sozcukte turetir."""
+    metin = _cumle(kanon.IFADE_KURALI)
+    for eski, yeni in (('wide, round and friendly', sifatlar),
+                       ('cheerful curious', ruh)):
+        if eski not in metin:
+            raise ValueError('kanon IFADE_KURALI degismis, %r bulunamadi' % eski)
+        metin = metin.replace(eski, yeni, 1)
+    return metin
+
+
 # --- sabit yapi -------------------------------------------------------------
 PLAN_SAYISI = 4
 KLIP_PLAN = 3
@@ -41,16 +89,16 @@ ISIK_KILIDI = {
     'masal': {
         'gunduz': 'warm golden late-afternoon sunlight with soft volumetric haze, rich cinematic '
                   'Pixar-like 3D shading and soft rim lighting',
-        'gece': 'dark midnight indigo sky, a soft pale moon with a gentle glow, warm golden lantern '
+        'gece': 'dark midnight indigo sky, ' + kanon.AY_KURALI + ', warm golden lantern '
                 'glow as the main light casting long shadows, moody cinematic Pixar-like 3D film '
                 'lighting with soft rim light'},
     'komedi': {
         'gunduz': 'bright warm cheerful daylight with soft shadows, rich Pixar-like 3D shading and '
                   'soft rim lighting',
-        'gece': 'dark midnight indigo sky, a soft pale moon with a gentle glow, warm cozy lamp glow as '
+        'gece': 'dark midnight indigo sky, ' + kanon.AY_KURALI + ', warm cozy lamp glow as '
                 'the main light casting long shadows, rich Pixar-like 3D film lighting with soft rim light'},
     'korku': {
-        'gece': 'dark midnight sky, a soft pale moon behind thin clouds, thick fog and warm flashlight '
+        'gece': 'dark midnight sky, ' + kanon.AY_KURALI + ' behind thin clouds, thick fog and warm flashlight '
                 'beams as the main light casting long shadows, deep moody cinematic 3D film lighting'},
     'bilimkurgu': {
         'uzay': 'deep black space lit by cool blue starlight, teal neon and warm orange highlights, '
@@ -71,17 +119,16 @@ ZEMIN_UZAK = 'The whole landscape is one single continuous connected place.'
 GIRIS_KURALI = ('At the first frame the hero is already standing on the ground inside the scene, or '
                 'walks straight forward on foot from the edge of the frame or out through a doorway '
                 'during the first half of the clip, then keeps walking fully in view for the second half.')
-GOVDE_KURALI = ("The hero's body keeps its exact shape and proportions the entire time, solid, rigid "
-                'and intact in every frame.')
+GOVDE_KURALI = "The hero's %s." % _cumle(kanon.GOVDE_KURALI)
 # Zincirleme I2V klipleri bir oncekinin son karesinden basladigi icin yuz ifadesi
 # her klipte AYNI pozitif tarifle kilitlenir (bozuk ifade zincire yayilmasin).
 IFADE = {
-    'masal': 'eyes are always wide, round and friendly with a cheerful curious expression',
-    'komedi': 'eyes are always wide, round and friendly with a cheerful playful expression',
-    'korku': 'eyes are always wide, round and alert with a worried but brave expression',
-    'bilimkurgu': 'eyes are always bright, round and friendly with a focused curious expression',
+    'masal': _cumle(kanon.IFADE_KURALI),
+    'komedi': _ifade_varyanti('wide, round and friendly', 'cheerful playful'),
+    'korku': _ifade_varyanti('wide, round and alert', 'worried but brave'),
+    'bilimkurgu': _ifade_varyanti('bright, round and friendly', 'focused curious'),
 }
-ABARTILI_ISIK = r'glowing full moon|bright full moon|huge full moon|giant moon|blazing moon'
+ABARTILI_ISIK = kanon.ABARTILI_AY.pattern
 HAREKET_KURALI = ('The action and the forward camera movement keep flowing steadily through all five '
                   'seconds, from the first frame to the last frame.')
 # CFG>1 kullanilirsa yine de ise yarar; turbo modda zararsiz.
@@ -1132,9 +1179,9 @@ def planla(konu, tema=None, karakter='', bolum_no=1, karakter_en='', llm='oto',
     klipler = []
     for pi in range(PLAN_SAYISI):
         if 'planlar' in llm_out:
-            yer = re.sub(ABARTILI_ISIK, 'soft pale moon with a gentle glow',
+            yer = re.sub(ABARTILI_ISIK, kanon.AY_KURALI,
                          llm_out['planlar'][pi]['yer_en'], flags=re.I)
-            eylemler = [re.sub(ABARTILI_ISIK, 'soft pale moon with a gentle glow', e, flags=re.I)
+            eylemler = [re.sub(ABARTILI_ISIK, kanon.AY_KURALI, e, flags=re.I)
                         for e in llm_out['planlar'][pi]['klipler_en']]
         else:
             yer = dunya
