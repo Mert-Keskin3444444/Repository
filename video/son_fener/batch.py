@@ -100,7 +100,7 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
         # 480p'de gercek boyut alan uydurmayla cikar (ornegin 480x832 degil
         # 496x816 olabilir), o yuzden beklenen cozunurlugu ILK uretilen klipten
         # sabitliyoruz. Dikeylik kontrolu qc.py'de ayrica duruyor.
-        if not os.environ.get('QC_RES_PINNED'):
+        if os.environ.get('QC_RES_PINNED') != model_key:
             try:
                 wh = subprocess.run(
                     ['ffprobe', '-v', 'error', '-select_streams', 'v:0',
@@ -108,9 +108,9 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
                     capture_output=True, text=True).stdout.strip()
                 if 'x' in wh:
                     os.environ['QC_RES'] = wh
-                    os.environ['QC_RES_PINNED'] = '1'
-                    print('   [i] denetim cozunurlugu ilk klipten sabitlendi: %s' % wh,
-                          flush=True)
+                    os.environ['QC_RES_PINNED'] = model_key
+                    print('   [i] denetim cozunurlugu %s icin sabitlendi: %s'
+                          % (model_key, wh), flush=True)
             except Exception as e:
                 print('   ! cozunurluk sabitlenemedi (%s)' % e, flush=True)
         r = qc.check(dst, c['id'])
@@ -221,6 +221,10 @@ def main():
 
     # --- Asama A: her planin ilk klibi, T2V ---
     print('\n===== ASAMA A: %d plan, T2V (%s) =====' % (len(planlar), a.model_t2v), flush=True)
+    print('[i] Not: generate.py T2V yolunda cozunurlugu 1280x720 olarak sabit tutuyor '
+          '(--resolution yalnizca I2V yolunda i2v_size uzerinden etkili). Yani Asama A '
+          '720x1280, Asama B %s cikar; ikisi de Asama C de 1080x1920 e esitlenir.'
+          % a.resolution, flush=True)
     for shot, cs in planlar.items():
         c = cs[0]
         dst = os.path.join(a.out, c['id'] + '.mp4')

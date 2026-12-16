@@ -131,7 +131,16 @@ def main():
     work = a.work or os.path.join(a.clips, '_kurgu')
     os.makedirs(work, exist_ok=True)
 
-    missing = [c['id'] for c in clips if not os.path.exists(os.path.join(a.clips, c['id'] + '.mp4'))]
+    def klip_yolu(cid):
+        """Buyutulmus surum varsa onu kullan.
+
+        Asama A (T2V) 720x1280, Asama B (I2V) 464x832 uretiyor; ham hallerini
+        birlestirmek concat'i bozar. Asama C ikisini de 1080x1920'ye esitliyor.
+        """
+        up = os.path.join(a.clips, cid + '_1080p60.mp4')
+        return up if os.path.exists(up) else os.path.join(a.clips, cid + '.mp4')
+
+    missing = [c['id'] for c in clips if not os.path.exists(klip_yolu(c['id']))]
     if missing:
         print('! eksik klip (%d): %s' % (len(missing), ', '.join(missing[:12])
                                          + (' ...' if len(missing) > 12 else '')))
@@ -141,7 +150,7 @@ def main():
     parts = []
     short = []
     for c in clips:
-        src = os.path.join(a.clips, c['id'] + '.mp4')
+        src = klip_yolu(c['id'])
         dst = os.path.join(work, c['id'] + '_cut.mp4')
         have = dur_of(src) if not a.dry_run else c['dur']
         if have < c['dur'] - 0.05:
@@ -155,6 +164,14 @@ def main():
         for i, h, w in short:
             print('   %s: %.2f s var, %.2f s gerekli' % (i, h, w))
         print('  Bu klipler yeniden uretilmeli ya da komsu klip uzatilmali.')
+
+    if not a.dry_run:
+        boyutlar = {res_of(klip_yolu(c['id'])) for c in clips}
+        if len(boyutlar) > 1:
+            print('! KLIPLER FARKLI COZUNURLUKTE: %s' % sorted(boyutlar))
+            print('  concat bunu birlestiremez. Once batch.py --buyut ile hepsini')
+            print('  1080x1920 ye esitleyin.')
+            return 1
 
     # 2) birlestir (ham cozunurluk ve kare hizinda)
     lst = os.path.join(work, 'liste.txt')
