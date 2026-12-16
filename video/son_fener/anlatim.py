@@ -25,6 +25,7 @@ MUZIK_DUS = -9.0      # konusma altinda fon kac dB kisilir
 ATAK_SN = 0.25        # kisilmaya inis suresi
 BIRAKMA_SN = 0.60     # konusma bitince geri cikis suresi
 ON_PAY_SN = 0.15      # konusmadan once kismaya baslama payi
+TAVAN = 0.89         # ~-1 dBFS tepe payi (dogrudan dinlemede de guvenli)
 HEDEF_USTUNLUK = 10.0  # konusma, altindaki kisik fondan kac dB yukarida dursun
 ATEMPO_MAX = 1.25     # pencereye sigdirmak icin en fazla bu kadar hizlandirilir
 SONUM_SN = 0.08
@@ -171,11 +172,11 @@ def cmd_miksle(a):
 
     mix = kisik + anlatim
     pk = float(np.max(np.abs(mix)))
-    if pk > 0.97:
+    if pk > TAVAN:
         # Dogrusal kucultme: tanh gibi tum dosyayi ezmez, sadece seviyeyi indirir.
-        mix *= 0.97 / pk
+        mix *= TAVAN / pk
         print('tepe %.2f idi, miks dogrusal olarak %.2f kat kuculdu (bozulma yok)'
-              % (pk, 0.97 / pk))
+              % (pk, TAVAN / pk))
     yaz(mix, a.out)
     if a.zarf:
         yaz(g.astype(np.float32), a.zarf)
