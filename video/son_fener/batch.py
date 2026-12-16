@@ -45,12 +45,14 @@ def son_kare(clip, png):
     r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-sseof', '-0.2', '-i', clip,
                         '-update', '1', '-q:v', '2', png])
     if r.returncode != 0 or not os.path.exists(png):
+        # yedek: klibi ters cevirip ilk kareyi al = gercek son kare
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', clip,
-                        '-vf', "select='eq(n,0)+1'", '-update', '1', '-q:v', '2', png])
+                        '-vf', 'reverse', '-frames:v', '1', '-q:v', '2', png])
     return png if os.path.exists(png) else None
 
 
 SURELER = []   # (klip_id, saniye) - kural 5: kiyas ve kanit
+NEGATIF_KARAKTER = ''   # main() icinde motorun hazir 'karakter' setinden doldurulur
 
 HIZ_IPUCU = (' The motion is continuous and plays at natural real-time speed, '
              'never slow motion, never a frozen still.')
@@ -60,9 +62,15 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
     """Tek klip uretir, denetler, gerekirse yeniden uretir. Klip yolunu doner."""
     dst = os.path.join(a.out, c['id'] + '.mp4')
     frames = max(5, int(round(c['dur'] * 16)) + 1)
+    # prompts.json klip basina negatif tasir; yoksa 'karakter' hazir setine dus
+    # (eski chain.py --negatif-turu karakter veriyordu). uret_ve_kaydet yalnizca
+    # args.negative'i okur, negatif_turu'nu main() cozuyor, o yuzden burada
+    # hazir seti elle acmak gerekiyor.
+    neg = c.get('negative') or NEGATIF_KARAKTER
     for attempt in range(retry + 1):
-        args = mkargs(prompt=prompt, negative=c.get('negative', ''), dikey=True,
-                      resolution='720p', frames=frames, seed=seed, out=a.out,
+        args = mkargs(prompt=prompt, negative=neg, dikey=True,
+                      negatif_turu='karakter',
+                      resolution=a.resolution, frames=frames, seed=seed, out=a.out,
                       derle=a.derle, sage=a.sage, yerlesim=a.yerlesim, vae=a.vae,
                       image=image or '', model=model_key)
         t0 = time.time()
@@ -80,6 +88,22 @@ def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
 
         if qc is None:
             return dst
+        # 480p'de gercek boyut alan uydurmayla cikar (ornegin 480x832 degil
+        # 496x816 olabilir), o yuzden beklenen cozunurlugu ILK uretilen klipten
+        # sabitliyoruz. Dikeylik kontrolu qc.py'de ayrica duruyor.
+        if not os.environ.get('QC_RES_PINNED'):
+            try:
+                wh = subprocess.run(
+                    ['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                     '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', dst],
+                    capture_output=True, text=True).stdout.strip()
+                if 'x' in wh:
+                    os.environ['QC_RES'] = wh
+                    os.environ['QC_RES_PINNED'] = '1'
+                    print('   [i] denetim cozunurlugu ilk klipten sabitlendi: %s' % wh,
+                          flush=True)
+            except Exception as e:
+                print('   ! cozunurluk sabitlenemedi (%s)' % e, flush=True)
         r = qc.check(dst, c['id'])
         r['attempt'] = attempt
         r['asama'] = 'AB-ham'
@@ -114,6 +138,10 @@ def main():
     ap.add_argument('--sage', action='store_true')
     ap.add_argument('--yerlesim', default='gpu')
     ap.add_argument('--vae', default='bf16')
+    ap.add_argument('--resolution', default='480p', choices=['480p', '720p'],
+                    help="uretim cozunurlugu. I2V agirligi (Wan2.1-I2V-14B-480P) "
+                         "480p'de egitildi; 480p hem daha hizli hem agirligin "
+                         "kendi cozunurlugu. Buyutme Asama C'de yapilir.")
     ap.add_argument('--buyut', action='store_true',
                     help='uretim bitince 1080p60 buyutmeyi de calistir')
     a = ap.parse_args()
@@ -125,7 +153,7 @@ def main():
 
     # Uretim asamasinda klipler ham 720x1280; buyutme Asama C'de. qc.py'ye
     # denetim cozunurlugunu soyle, yoksa her klibi hatali sayar.
-    os.environ.setdefault('QC_RES', '720x1280')
+    os.environ.setdefault('QC_RES', '480x832' if a.resolution == '480p' else '720x1280')
 
     qc = None
     if a.qc:
@@ -161,6 +189,12 @@ def main():
     torch.backends.cudnn.benchmark = True
     print('[+] kayipsiz ayarlar: TF32 acik, cudnn.benchmark acik, dikkat=SDPA',
           flush=True)
+
+    global NEGATIF_KARAKTER
+    try:
+        NEGATIF_KARAKTER = gen.sablon_yukle()['negatifler']['karakter']
+    except Exception as e:
+        print('! hazir karakter negatifi okunamadi (%s)' % e, flush=True)
 
     log = open(os.path.join(a.out, 'qc.jsonl'), 'a', encoding='utf-8')
     t_hepsi = time.time()
