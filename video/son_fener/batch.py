@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""SON FENER - asamali toplu uretim surucusu (pod uzerinde calisir).
+
+chain.py her klip icin generate.py'yi bastan baslatiyordu; bu da klip basina
+~251 sn model yukleme demekti (131 klip = ~9 saat sadece yukleme). Bu surucu
+generate.py'yi kutuphane gibi kullanir ve modeli SURECTE bir kez yukler.
+
+Asamalar:
+  A) Her planin ILK klibi T2V (wan14b) ile uretilir  -> 1 model yuklemesi
+  B) Sonraki klipler, ayni planin bir onceki klibinin son karesinden I2V
+     (wan14b-i2v) ile uretilir. Planlar birbirinden bagimsiz oldugu icin
+     "her planin 2. klibi", sonra "her planin 3. klibi" seklinde turlar
+     halinde gidilir -> yine tek model yuklemesi.
+
+Toplam 2 model yuklemesi. Buyutme (1080p60) varsayilan olarak ERTELENIR;
+--buyut ile uretim bitince ayri bir asamada toplu yapilir.
+
+Kullanim:
+    python3 batch.py --prompts prompts.json --out /workspace/out \
+        --only s1,s2,s3,s4 --derle --qc qc.py
+"""
+import argparse, json, os, subprocess, sys, time, types, collections
+
+VIDEO_DIR = os.environ.get('VIDEO_DIR', '/workspace/video')
+
+
+def mkargs(**kw):
+    """generate.py'nin argparse ad alanini birebir taklit eder."""
+    a = types.SimpleNamespace(
+        prompt='', sablon='', ek='', negatif_turu='', dikey=False, liste=False,
+        negative='', model='auto', resolution='720p', frames=0, steps=0,
+        guidance=0.0, seed=42, kalite_lora='', kalite_scale=0.0, fast=True,
+        i2v_720p=False, hd60=False, hd60s=False, maks=False, akici=False,
+        image='', ilk_kare=False, ilk_kare_prompt='', gelistir=False,
+        gelistir_llm=False, sage=False, derle=False, yerlesim='offload',
+        fp8=False, vae='tam', karo='oto', degisken_cfg=False, sinir_orani=0.0,
+        turbo=False, toplu='', out='outputs')
+    for k, v in kw.items():
+        setattr(a, k, v)
+    return a
+
+
+def son_kare(clip, png):
+    """Klibin son karesini PNG olarak cikarir (I2V girdisi)."""
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-sseof', '-0.2', '-i', clip,
+                        '-update', '1', '-q:v', '2', png])
+    if r.returncode != 0 or not os.path.exists(png):
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', clip,
+                        '-vf', "select='eq(n,0)+1'", '-update', '1', '-q:v', '2', png])
+    return png if os.path.exists(png) else None
+
+
+HIZ_IPUCU = (' The motion is continuous and plays at natural real-time speed, '
+             'never slow motion, never a frozen still.')
+
+
+def uret(gen, model_key, c, a, prompt, seed, image, log, qc, retry):
+    """Tek klip uretir, denetler, gerekirse yeniden uretir. Klip yolunu doner."""
+    dst = os.path.join(a.out, c['id'] + '.mp4')
+    frames = max(5, int(round(c['dur'] * 16)) + 1)
+    for attempt in range(retry + 1):
+        args = mkargs(prompt=prompt, negative=c.get('negative', ''), dikey=True,
+                      resolution='720p', frames=frames, seed=seed, out=a.out,
+                      derle=a.derle, sage=a.sage, yerlesim=a.yerlesim, vae=a.vae,
+                      image=image or '', model=model_key)
+        t0 = time.time()
+        try:
+            path = gen.uret_ve_kaydet(model_key, args)
+        except Exception as e:
+            print('! %s uretilemedi: %s' % (c['id'], e), flush=True)
+            return None
+        print('   -> %s (%.0f sn)' % (os.path.basename(path), time.time() - t0), flush=True)
+        if os.path.exists(dst):
+            os.remove(dst)
+        os.rename(path, dst)
+
+        if qc is None:
+            return dst
+        r = qc.check(dst, c['id'])
+        r['attempt'] = attempt
+        log.write(json.dumps(r, ensure_ascii=False) + '\n')
+        log.flush()
+        qc.report(r)
+        if r['ok'] or attempt == retry:
+            if not r['ok']:
+                print('   ! %s denetimden kaldi, %d denemede birakildi'
+                      % (c['id'], attempt + 1), flush=True)
+            return dst
+        yavas = any('YAVAS' in i or 'DONUK' in i or 'TEKRAR EDEN' in i for i in r['issues'])
+        seed += 1000
+        if yavas and HIZ_IPUCU not in prompt:
+            prompt += HIZ_IPUCU
+        os.rename(dst, dst + '.red%d' % attempt)
+        print('   ~ %s yeniden uretiliyor (tohum %d%s)'
+              % (c['id'], seed, ', hiz ipucu' if yavas else ''), flush=True)
+    return dst
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--prompts', required=True)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--only', default='', help='virgulle plan listesi, or. s1,s2')
+    ap.add_argument('--model-t2v', default='wan14b')
+    ap.add_argument('--model-i2v', default='wan14b-i2v')
+    ap.add_argument('--qc', default='')
+    ap.add_argument('--retry', type=int, default=1)
+    ap.add_argument('--derle', action='store_true')
+    ap.add_argument('--sage', action='store_true')
+    ap.add_argument('--yerlesim', default='gpu')
+    ap.add_argument('--vae', default='bf16')
+    ap.add_argument('--buyut', action='store_true',
+                    help='uretim bitince 1080p60 buyutmeyi de calistir')
+    a = ap.parse_args()
+
+    qc = None
+    if a.qc:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(a.qc)))
+        try:
+            import qc as qc
+        except Exception as e:
+            print('! qc yuklenemedi (%s), denetimsiz devam' % e, flush=True)
+
+    clips = json.load(open(a.prompts, encoding='utf-8'))
+    only = [x.strip() for x in a.only.split(',') if x.strip()]
+    if only:
+        clips = [c for c in clips if c['shot'] in only]
+    os.makedirs(a.out, exist_ok=True)
+
+    planlar = collections.OrderedDict()
+    for c in clips:
+        planlar.setdefault(c['shot'], []).append(c)
+    for v in planlar.values():
+        v.sort(key=lambda c: c['part'])
+    enfazla = max(len(v) for v in planlar.values())
+
+    sys.path.insert(0, VIDEO_DIR)
+    os.chdir(VIDEO_DIR)          # generate.py promptlar/ gibi gorece yollar kullanir
+    import generate as gen
+
+    log = open(os.path.join(a.out, 'qc.jsonl'), 'a', encoding='utf-8')
+    t_hepsi = time.time()
+    uretilen, atlanan = [], 0
+
+    # --- Asama A: her planin ilk klibi, T2V ---
+    print('\n===== ASAMA A: %d plan, T2V (%s) =====' % (len(planlar), a.model_t2v), flush=True)
+    for shot, cs in planlar.items():
+        c = cs[0]
+        dst = os.path.join(a.out, c['id'] + '.mp4')
+        if os.path.exists(dst):
+            print('= %s zaten var' % c['id'], flush=True)
+            atlanan += 1
+            continue
+        print('\n--- %s [T2V]' % c['id'], flush=True)
+        if uret(gen, a.model_t2v, c, a, c['prompt'], c['seed'], None, log, qc, a.retry):
+            uretilen.append(c['id'])
+
+    # --- Asama B: zincir turlari, I2V ---
+    gen._YUKLU.clear()           # T2V agirligini VRAM'den birak
+    import gc, torch
+    gc.collect(); torch.cuda.empty_cache()
+
+    for tur in range(1, enfazla):
+        isler = [(s, cs[tur]) for s, cs in planlar.items() if len(cs) > tur]
+        if not isler:
+            continue
+        print('\n===== ASAMA B tur %d: %d klip, I2V (%s) ====='
+              % (tur, len(isler), a.model_i2v), flush=True)
+        for shot, c in isler:
+            dst = os.path.join(a.out, c['id'] + '.mp4')
+            if os.path.exists(dst):
+                print('= %s zaten var' % c['id'], flush=True)
+                atlanan += 1
+                continue
+            onceki = os.path.join(a.out, planlar[shot][tur - 1]['id'] + '.mp4')
+            if not os.path.exists(onceki):
+                print('! %s atlandi: onceki klip (%s) yok'
+                      % (c['id'], os.path.basename(onceki)), flush=True)
+                continue
+            png = son_kare(onceki, os.path.join(a.out, c['id'] + '_in.png'))
+            if not png:
+                print('! %s atlandi: son kare cikarilamadi' % c['id'], flush=True)
+                continue
+            print('\n--- %s [I2V <- %s]' % (c['id'], os.path.basename(onceki)), flush=True)
+            if uret(gen, a.model_i2v, c, a, c['prompt'], c['seed'], png, log, qc, a.retry):
+                uretilen.append(c['id'])
+
+    log.close()
+    print('\n[=] uretim bitti: %d yeni, %d atlandi, %.0f dk'
+          % (len(uretilen), atlanan, (time.time() - t_hepsi) / 60), flush=True)
+
+    # --- Asama C: buyutme ---
+    if a.buyut:
+        hd = os.path.join(VIDEO_DIR, 'hd60.py')
+        hepsi = [c['id'] for cs in planlar.values() for c in cs]
+        print('\n===== ASAMA C: %d klip 1080p60 buyutme =====' % len(hepsi), flush=True)
+        for cid in hepsi:
+            src = os.path.join(a.out, cid + '.mp4')
+            if not os.path.exists(src) or os.path.exists(os.path.join(a.out, cid + '_1080p60.mp4')):
+                continue
+            t0 = time.time()
+            subprocess.run([sys.executable, hd, '--video', src, '--upscaler', 'esrgan'],
+                           check=False)
+            print('   %s buyutuldu (%.0f sn)' % (cid, time.time() - t0), flush=True)
+
+    print('\n[✓] hepsi bitti (%.0f dk toplam)' % ((time.time() - t_hepsi) / 60), flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
