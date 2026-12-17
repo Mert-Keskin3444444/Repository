@@ -1,5 +1,6 @@
 """Instagram Reels (Instagram Login ile Graph API).
 
+Video ASLA silinmez/tasinmaz: yalnizca KOPYALANIR (yukle_komutu da kopyalayan olmali: rclone copy, tasiyan "move"/"sync" degil).
 Kisit: video dosyasi yuklenmez; Instagram videoyu HERKESE ACIK bir URL'den kendisi ceker
 (resumable upload yalnizca Facebook Login'de var). Bu yuzden video once herkese acik bir yere konur:
   ayar: video_url_taban (or. https://cdn.ornek.com/shorts/)  +  kopya_dizin (yerel senkron klasoru)
@@ -27,7 +28,12 @@ def yerlestir(mp4, pa, log=print, kuru=False):
         return
     if pa.get('kopya_dizin'):
         os.makedirs(pa['kopya_dizin'], exist_ok=True)
-        shutil.copy2(mp4, os.path.join(pa['kopya_dizin'], os.path.basename(mp4)))
+        hedef = os.path.join(pa['kopya_dizin'], os.path.basename(mp4))
+        if os.path.exists(hedef):       # asla uzerine yazma: farkli bir video silinmis olurdu
+            if os.path.getsize(hedef) == os.path.getsize(mp4):
+                return
+            raise AgHatasi('%s zaten var ve farkli bir video; ustune yazilmadi, dosyayi yeniden adlandirin' % hedef)
+        shutil.copy2(mp4, hedef)
     elif pa.get('yukle_komutu'):
         subprocess.run([a.replace('{dosya}', mp4) for a in pa['yukle_komutu']], check=True, timeout=1800)
     else:
