@@ -1,0 +1,18 @@
+{
+  "gorunen_ad": "Keko",
+  "dil": "tr",
+  "onay": true,
+  "saat": "20:00",
+  "saat_dilimi": "Europe/Istanbul",
+  "gunluk_adet": 1,
+  "bolum_klasoru": "video/outputs/keko",
+  "baslik_sablonu": "{baslik}",
+  "aciklama_sablonu": "{ozet}\n\nKeko ile her gün yeni bir macera!\n\n{hashtagler}",
+  "sabit_etiketler": ["keko", "komik animasyon", "kısa video"],
+  "sabit_hashtagler": ["#Keko", "#Komik"],
+  "platformlar": {
+    "youtube":   {"acik": true, "gizlilik": "public", "kategori_id": "23", "zamanli_yayin": true},
+    "tiktok":    {"acik": true, "mod": "taslak"},
+    "instagram": {"acik": false, "video_url_taban": ""}
+  }
+}
