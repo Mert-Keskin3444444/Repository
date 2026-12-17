@@ -3,6 +3,19 @@
 Hat: bitmiş bölüm mp4 → başlık/açıklama/etiket → kuyruk → (onay) → YouTube / TikTok / Instagram.
 Kanal başına ayar: `video/yayin/kanallar/<kanal>.json` (şu an `son_fener`, `keko`).
 
+## Video silinmez kuralı
+Hat hiçbir videoyu silmez, taşımaz, üstüne yazmaz (yükleme sonrası temizlik adımı yok; testle korunuyor:
+`tests/test_yayin_silme_yok.py`). Instagram için dosya yalnızca kopyalanır; aynı adlı farklı video varsa hata verir.
+`yukle_komutu` kullanırsan kopyalayan komut seç (`rclone copy`), taşıyan/silen (`move`, `sync`) seçme.
+Instagram için videolar Runpod pod'undan servis edilecekse: pod'u hat kapatmaz, zamanlayıcı da yok. Tüm yüklemeler bitince
+pod'u Mert'in onayıyla yalnızca **durdurulur** (disk ve /workspace silinmez, `delete-pod` kullanılmaz).
+
+## Pod kapanınca silinme (kalıcılık)
+Pod yeniden başlayınca kök disk (`/root`, `/tmp`) silinir, `/workspace` kalır. Bu yüzden `/workspace` varsa hat kuyruğu
+`/workspace/yayin/kuyruk.json`, jetonları `/workspace/.mert_yayin/` altına yazar (kök diske hiçbir şey yazmaz; `dogrula` dışarıda kalan yolu uyarır).
+Bölüm klasörü de `/workspace` altında olmalı (`bolum_klasoru`). Ayrıca `tara`/`ekle` her videoyu ikinci kopya olarak
+`/mnt/project-files/yayin/<kanal>/` içine koyar (`yedek_dizin`, boş = kapalı). Kopyalar eski dosyanın üstüne yazmaz.
+
 ## Hesapsız hazırlık (bitti, test edildi)
 ```
 python3 video/yayinla.py kanallar

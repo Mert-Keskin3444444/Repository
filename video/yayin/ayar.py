@@ -9,6 +9,7 @@ VARSAYILAN = {
     'gorunen_ad': '', 'dil': 'tr', 'onay': True,           # onay=True: Mert onaylamadan hicbir sey yayinlanmaz
     'saat': '18:00', 'saat_dilimi': 'Europe/Istanbul', 'gunluk_adet': 1,
     'bolum_klasoru': 'video/outputs/otonom',
+    'yedek_dizin': '/mnt/project-files/yayin',   # her bitmis videonun 2. kopyasi; '' = kapali
     'baslik_sablonu': '{baslik}',
     'aciklama_sablonu': '{ozet}\n\n{hashtagler}',
     'sabit_etiketler': [], 'sabit_hashtagler': [],

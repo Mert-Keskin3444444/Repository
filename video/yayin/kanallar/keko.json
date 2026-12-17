@@ -6,6 +6,7 @@
   "saat_dilimi": "Europe/Istanbul",
   "gunluk_adet": 1,
   "bolum_klasoru": "video/outputs/keko",
+  "yedek_dizin": "/mnt/project-files/yayin",
   "baslik_sablonu": "{baslik}",
   "aciklama_sablonu": "{ozet}\n\nKeko ile her gün yeni bir macera!\n\n{hashtagler}",
   "sabit_etiketler": ["keko", "komik animasyon", "kısa video"],

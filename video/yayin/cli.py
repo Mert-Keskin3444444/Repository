@@ -13,7 +13,7 @@
 """
 import argparse, datetime, getpass, glob, os, sys
 
-from . import __version__, ayar as A, hat, kimlik, metin
+from . import __version__, ayar as A, hat, kimlik, metin, yedek
 from .ag import Ag, KuruAg
 from .kuyruk import Kuyruk, UTC, VARSAYILAN_YOL, _zd
 
@@ -81,6 +81,10 @@ def _calistir(a, log, ag):
         log('ayar: tamam (%s, her gun %s, onay=%s)' % (ay['gorunen_ad'], ay['saat'], ay['onay']))
         for p, d in kimlik.durum(a.kanal).items():
             log('  %-10s %s%s' % (p, d, '' if ay['platformlar'][p]['acik'] else '  (kapali)'))
+        if os.path.isdir('/workspace'):
+            for ad, yol in (('kuyruk', os.path.abspath(a.kuyruk)), ('bolum_klasoru', os.path.abspath(ay['bolum_klasoru']))):
+                if not yol.startswith('/workspace/'):
+                    log('  UYARI %s /workspace disinda (%s): pod yeniden baslayinca silinebilir' % (ad, yol))
         ig = ay['platformlar']['instagram']
         if ig['acik'] and not ig['video_url_taban']:
             log('  UYARI instagram.video_url_taban bos: videoyu herkese acik URL\'ye koymak gerekir')
@@ -97,6 +101,7 @@ def _calistir(a, log, ag):
             if not os.path.isfile(f):
                 raise KeyError('video yok: %s' % f)
             z = datetime.datetime.fromisoformat(a.zaman) if getattr(a, 'zaman', None) else None
+            yedek.kopyala(f, ay, log)
             o = q.ekle(ay, f, metin.uret(f, ay, getattr(a, 'bolum_no', None)), zaman=z)
             if o:
                 yeni += 1
