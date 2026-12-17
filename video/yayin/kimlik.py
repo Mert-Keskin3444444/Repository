@@ -1,6 +1,6 @@
 """Kimlik/OAuth. Sifre HICBIR ZAMAN istenmez; yalnizca kullanicinin kendi tarayicisinda verdigi izinle gelen jeton saklanir.
 
-Jetonlar depoya GIRMEZ: ~/.mert_yayin/<kanal>/<platform>.json (chmod 600) ya da $YAYIN_KIMLIK_DIZIN.
+Jetonlar depoya GIRMEZ: /workspace/.mert_yayin (pod'da) ya da ~/.mert_yayin /<kanal>/<platform>.json (chmod 600), ya da $YAYIN_KIMLIK_DIZIN.
 Uygulama anahtarlari (client id/secret) ayni dizinde uygulama_<platform>.json ya da ortam degiskenlerinde:
   YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET, TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET.
 """
@@ -20,7 +20,9 @@ class KimlikHatasi(RuntimeError):
 
 
 def dizin(kanal):
-    kok = os.environ.get('YAYIN_KIMLIK_DIZIN') or os.path.join(os.path.expanduser('~'), '.mert_yayin')
+    kok = os.environ.get('YAYIN_KIMLIK_DIZIN')
+    if not kok:     # pod'da /root silinir; /workspace kalir
+        kok = '/workspace/.mert_yayin' if os.path.isdir('/workspace') else os.path.join(os.path.expanduser('~'), '.mert_yayin')
     return os.path.join(kok, kanal)
 
 
