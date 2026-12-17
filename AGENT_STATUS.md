@@ -492,3 +492,5 @@ Bitince pod durdurulacak (kalıcı volume'de dosya doğrulanmadan durdurulmayaca
 **18:48 UTC:** #314 main'e merge edildi (RIFE yedek-düşme genelleme, VARSAYILAN_MODEL "4.26"da korunuyor — KK'nin ilk RET'inden sonra H4 düzeltti, KK ikinci turda ONAY verdi). Faz K'nın yalnız #315 (enerjik komedi ses profilleri) kaldı, KK+Y2 ONAY verdi, CI doğrulanıyor (rebase/drift-sync nedeniyle head sık değişiyor).
 
 **20:50 UTC — FAZ K HAZIR:** #315 main'e merge edildi (enerjik komedi anlatıcı ses profilleri, Faz K Madde 6 — CI'ı takılmıştı, Mert manuel re-trigger etti, yeşil oldu, merge edildi). Faz K'nın 6 PR'ının (#310,#311,#312,#313,#314,#315) HEPSİ main'de, hepsi KK+Y2 onaylı. Açık PR kalmadı.
+
+**2026-12-17 10:41 UTC:** #305 main'e merge edildi (Ses Tınısı UI chip seçici — ses_profili alanı, H3). Backend bağımlılığı (#306'nın ses_profili alanı) Faz K'dan önce main'e girmişti, PR artık mergeable'dı. KK+Y2 ONAY (bloklayıcı olmayan not: #315'in enerjik_erkek/enerjik_kadin profilleri chip listesinde yok, istenirse ayrı takip PR'ı). CI yeşildi. Açık PR kalmadı.
