@@ -6,6 +6,7 @@
   "saat_dilimi": "Europe/Istanbul",
   "gunluk_adet": 1,
   "bolum_klasoru": "video/outputs/otonom",
+  "yedek_dizin": "/mnt/project-files/yayin",
   "baslik_sablonu": "{baslik}",
   "aciklama_sablonu": "{ozet}\n\nSon Fener — her gün yeni bir bölüm. Küçük robot Pit ve sönen fenerin hikâyesi.\nBölüm {bolum}\n\n{hashtagler}",
   "sabit_etiketler": ["son fener", "pit robot", "animasyon", "kısa film", "yapay zeka animasyon"],

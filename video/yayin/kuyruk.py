@@ -5,7 +5,18 @@ Her platformun sonucu ayri tutulur: bir platform patlarsa digerleri tekrar yukle
 import datetime, hashlib, json, os, tempfile
 
 KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-VARSAYILAN_YOL = os.path.join(KOK, 'video', 'outputs', 'yayin', 'kuyruk.json')
+CALISMA = '/workspace'      # Runpod: yalnizca burasi pod yeniden baslayinca kalir; kok disk (/root, /tmp) silinir
+
+
+def varsayilan_yol():
+    if os.environ.get('YAYIN_KUYRUK_YOLU'):
+        return os.environ['YAYIN_KUYRUK_YOLU']
+    if os.path.isdir(CALISMA):
+        return os.path.join(CALISMA, 'yayin', 'kuyruk.json')
+    return os.path.join(KOK, 'video', 'outputs', 'yayin', 'kuyruk.json')
+
+
+VARSAYILAN_YOL = varsayilan_yol()
 UTC = datetime.timezone.utc
 EN_COK_DENEME = 3
 
