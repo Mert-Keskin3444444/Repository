@@ -12,8 +12,7 @@ if [ ! -d "$REPO_DIR/.git" ]; then
   git clone --branch "$REPO_BRANCH" --single-branch "$REPO_URL" "$REPO_DIR" > /workspace/logs/git_clone.log 2>&1 || true
 else
   git -C "$REPO_DIR" fetch origin "$REPO_BRANCH" > /workspace/logs/git_pull.log 2>&1 || true
-  git -C "$REPO_DIR" checkout "$REPO_BRANCH" >> /workspace/logs/git_pull.log 2>&1 || true
-  git -C "$REPO_DIR" pull --ff-only origin "$REPO_BRANCH" >> /workspace/logs/git_pull.log 2>&1 || true
+  git -C "$REPO_DIR" checkout -B "$REPO_BRANCH" "origin/$REPO_BRANCH" >> /workspace/logs/git_pull.log 2>&1 || true
 fi
 
 cd "$REPO_DIR"
@@ -37,7 +36,7 @@ fi
 
 # 4) Otonom kuyruk daemon'ini baslat
 if [ -f "video/otonom_daemon.py" ]; then
-  nohup python3 video/otonom_daemon.py > /workspace/logs/otonom_daemon.log 2>&1 &
+  nohup env PYTHONUNBUFFERED=1 python3 video/otonom_daemon.py > /workspace/logs/otonom_daemon.log 2>&1 &
   echo "otonom_daemon baslatildi (PID=$!)"
 fi
 
