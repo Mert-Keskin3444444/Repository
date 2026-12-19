@@ -272,6 +272,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/start" || cmd === "/panel") {
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+      chat_id: chatId,
+      text: "⚡ Hızlı tuşlar alt barda sabitlendi (yazmana bile gerek yok!):",
+      reply_markup: {
+        keyboard: [
+          [{ text: "/panel" }, { text: "/podlar" }],
+          [{ text: "/kat_video" }, { text: "/kat_yt" }],
+        ],
+        resize_keyboard: true,
+        is_persistent: true,
+      },
+    });
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
