@@ -971,7 +971,7 @@ function detectNaturalIntent(text) {
   return null;
 }
 
-async function analyzeTelegramPhoto(env, fileId, captionText) {
+async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
   const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
   const filePath = fInfo?.result?.file_path;
   if (!filePath) return "Görsel Telegram'dan alınamadı.";
@@ -988,13 +988,15 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   const b64 = btoa(binary);
   const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
 
-  // 1. Aşama: Bağımsız Cloudflare Workers AI ile İngilizce, halüsinasyonsuz görsel okuma
+  // 1. Aşama: Bağımsız Cloudflare Workers AI ile İngilizce, halüsinasyonsuz teknik görsel okuma
   let debugErr = "";
   let rawVision = "";
   const visionPrompt =
-    "Describe factually and accurately everything visible in this image. " +
-    "Read any visible text, UI elements, code, buttons, numbers, or error messages verbatim. " +
-    "Do not invent or roleplay. Be concise and technical.";
+    "Carefully analyze this image with high precision. " +
+    "1) Describe the exact layout, windows, objects, or scenes visible. " +
+    "2) Transcribe any readable text, titles, error messages, numbers, or code verbatim. " +
+    "3) If it is a video frame or contact sheet, note visual consistency, lighting, or artifacts. " +
+    "Never invent details that are not clearly visible.";
 
   if (env.AI) {
     const imgDataUrl = `data:image/jpeg;base64,${b64}`;
@@ -1040,18 +1042,34 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
     }
   }
 
-  // 2. Aşama: Görsel açıklamayı Groq 120B ile zeki Türkçe mühendis analizine çevir
+  // 2. Aşama: Görsel açıklamayı Groq 120B ile zeki Türkçe mühendis analizine çevir ve hafızaya kaydet
   if (rawVision) {
+    let finalReply = rawVision;
     if (env.GROQ_API_KEY) {
-      const userQ = captionText?.trim() || "Bu görselde ne var? Hata veya önemli bir detay varsa söyle.";
+      const userQ = captionText?.trim() || "Bu görselde ne var? Hata veya önemli bir detay varsa net söyle.";
       const engReply = await askGroq(
         env,
         `Kullanıcının sorusu: "${userQ}"\n\nGörselin teknik tarifi (İngilizce):\n${rawVision}\n\nBu tarife sadık kalarak uydurmadan, kısa ve net bir mühendis gibi Türkçe yanıtla.`,
         []
       );
-      if (engReply) return engReply;
+      if (engReply) finalReply = engReply;
     }
-    return rawVision;
+    if (chatId && env.CHAT_MEMORY) {
+      const memKey = `chat:${chatId}`;
+      try {
+        const saved = await env.CHAT_MEMORY.get(memKey, { type: "json" });
+        const history = Array.isArray(saved) ? saved.slice(-6) : [];
+        const updated = [
+          ...history,
+          { role: "user", parts: [{ text: `[Görsel gönderildi] ${captionText || "Analiz et"}` }] },
+          { role: "model", parts: [{ text: finalReply.slice(0, 800) }] },
+        ].slice(-10);
+        await env.CHAT_MEMORY.put(memKey, JSON.stringify(updated));
+      } catch {
+        // hafıza hatası yanıtı engellemez
+      }
+    }
+    return finalReply;
   }
 
   // İkincil yedek: OpenRouter Vision (2026 canlı modeller)
@@ -1152,13 +1170,14 @@ export default {
     const messageId = cb ? msg?.message_id : null;
     const senderId = String((cb?.from || msg?.from)?.id ?? "");
     const photos = msg?.photo;
+    const docImg = msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null;
     const caption = String(msg?.caption || "").trim();
     const text = String(cb?.data || msg?.text || "").trim();
 
     if (cb?.id) {
       await tgCall(env.TELEGRAM_BOT_TOKEN, "answerCallbackQuery", { callback_query_id: cb.id });
     }
-    if (!chatId || (!text && (!Array.isArray(photos) || !photos.length))) {
+    if (!chatId || (!text && !docImg && (!Array.isArray(photos) || !photos.length))) {
       return new Response("ok", { status: 200 });
     }
     if (senderId !== String(env.TELEGRAM_USER_ID)) {
@@ -1168,9 +1187,9 @@ export default {
 
     const work = (async () => {
       try {
-        if (Array.isArray(photos) && photos.length > 0) {
-          const best = photos[photos.length - 1];
-          const reply = await analyzeTelegramPhoto(env, best.file_id, caption);
+        if ((Array.isArray(photos) && photos.length > 0) || docImg) {
+          const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
+          const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
           await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
         } else {
           await runCommand(text, env, chatId, messageId);
