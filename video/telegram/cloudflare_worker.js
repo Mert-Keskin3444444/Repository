@@ -25,7 +25,7 @@ const FINANCE_MENU = {
   inline_keyboard: [
     [
       { text: "💰 Bakiye", callback_data: "/bakiye" },
-      { text: "💸 A40 Fiyat", callback_data: "/fiyat" },
+      { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
     ],
     [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
   ],
@@ -83,7 +83,7 @@ async function runpodGql(apiKey, query, variables = null) {
 async function renderPodMenu(env, chatId, messageId, header = "") {
   const d = await runpodGql(
     env.RUNPOD_API_KEY,
-    "{ myself { clientBalance pods { id name desiredStatus } } }"
+    "{ myself { clientBalance pods { id name desiredStatus machine { gpuDisplayName } } } }"
   );
   const me = d?.data?.myself || {};
   const bal = Number(me.clientBalance || 0).toFixed(2);
@@ -92,30 +92,63 @@ async function renderPodMenu(env, chatId, messageId, header = "") {
 
   const rows = pods.map((p) => {
     const isRun = p.desiredStatus === "RUNNING";
+    const gpu = p.machine?.gpuDisplayName || "GPU";
     return [
       {
         text: isRun
-          ? `🟢 ${p.name} (${p.id.slice(0, 6)}) → Kapat`
-          : `⚪ ${p.name} (${p.id.slice(0, 6)}) → Aç`,
+          ? `🟢 ${p.name} • ${gpu} → Kapat`
+          : `⚪ ${p.name} • ${gpu} → Aç`,
         callback_data: isRun ? `/kapat ${p.id}` : `/ac ${p.id}`,
       },
     ];
   });
   rows.push([
+    { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
     { text: "🔄 Yenile", callback_data: "/podlar" },
-    { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
   ]);
-  rows.push([{ text: "⬅ Ana Menü", callback_data: "/panel" }]);
+  rows.push([
+    { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
+    { text: "⬅ Ana Menü", callback_data: "/panel" },
+  ]);
 
   const text = [
     header,
     `🖥 PODLAR (${running}/${pods.length} açık) | 💰 $${bal}`,
-    "Tek tıkla aç veya kapat:",
+    "Dokun → tek tıkla aç veya kapat:",
   ]
     .filter(Boolean)
     .join("\n");
 
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, text, { inline_keyboard: rows });
+}
+
+async function renderGpuList(env, chatId, messageId) {
+  const d = await runpodGql(
+    env.RUNPOD_API_KEY,
+    "{ gpuTypes { displayName memoryInGb communityPrice securePrice } }"
+  );
+  const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
+  const all = d?.data?.gpuTypes || [];
+  const picked = all.filter((g) => wanted.some((w) => String(g.displayName || "").includes(w)));
+
+  const lines = ["💸 CANLI RUNPOD GPU FİYATLARI (saatlik):"];
+  for (const g of picked.slice(0, 10)) {
+    const p = g.securePrice || g.communityPrice;
+    const priceStr = p ? `$${Number(p).toFixed(2)}/sa` : "—";
+    lines.push(`• ${g.displayName} (${g.memoryInGb} GB): ${priceStr}`);
+  }
+  lines.push("");
+  lines.push("Not: Mevcut 600 GB diskin CA-MTL-1 A40'a bağlıdır.");
+
+  await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
+    inline_keyboard: [
+      [
+        { text: "🖥 Podlar", callback_data: "/podlar" },
+        { text: "🔄 Yenile", callback_data: "/gpulist" },
+      ],
+      [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+    ],
+  });
 }
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -140,7 +173,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "💰 Finans & Maliyet\nBir işlem seç:",
+      "💰 Finans & GPU Fiyatları\nBir işlem seç:",
       FINANCE_MENU
     );
     return;
@@ -159,6 +192,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/podlar" || cmd === "/durum") {
     await renderPodMenu(env, chatId, messageId);
+    return;
+  }
+
+  if (cmd === "/gpulist" || cmd === "/fiyat") {
+    await renderGpuList(env, chatId, messageId);
     return;
   }
 
@@ -182,22 +220,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
       chatId,
       messageId,
       `💰 Bakiye: $${bal.toFixed(2)}\n⏱ Kalan A40: ~${hrs} saat ($${A40_HOURLY}/saat)`,
-      FINANCE_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/fiyat") {
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      [
-        "💸 NVIDIA A40 (48 GB):",
-        `• Saatlik: $${A40_HOURLY.toFixed(2)}`,
-        `• 24 saat: $${(A40_HOURLY * 24).toFixed(2)}`,
-        `• 1 dk Shorts: ~$0.15–$0.20`,
-      ].join("\n"),
       FINANCE_MENU
     );
     return;
@@ -307,13 +329,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  await tgRender(
-    env.TELEGRAM_BOT_TOKEN,
-    chatId,
-    messageId,
-    "Kategori seç:",
-    BACK_MENU
-  );
+  await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kategori seç:", BACK_MENU);
 }
 
 export default {
