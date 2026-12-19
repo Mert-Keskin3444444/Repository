@@ -44,12 +44,13 @@ const SYSTEM_MENU = {
     ],
     [
       { text: "🔗 Video Linki", callback_data: "/link" },
-      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
+      { text: "🎥 Video Motoru", callback_data: "/video_durum" },
     ],
     [
+      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
       { text: "🏓 Ping", callback_data: "/ping" },
-      { text: "⬅ Ana Menü", callback_data: "/panel" },
     ],
+    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
   ],
 };
 
@@ -222,7 +223,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
         "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
         "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
-        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /unut",
+        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /video_durum • /unut",
         "🧬 Otonom Evrim: /evrim <istek> → GitHub'da PR aç + otomatik squash merge",
         "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
         "",
@@ -551,6 +552,43 @@ async function runCommand(cmdText, env, chatId, messageId) {
       `🔗 Video Sunucusu:\nhttps://${podId}-8080.proxy.runpod.net/`,
       SYSTEM_MENU
     );
+    return;
+  }
+
+  if (cmd === "/video_durum") {
+    const url = `https://${podId}-8080.proxy.runpod.net/`;
+    let online = false;
+    let code = 0;
+    const tStart = Date.now();
+    try {
+      const r = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
+      code = r.status;
+      online = r.status < 500;
+    } catch {
+      online = false;
+    }
+    const ms = Date.now() - tStart;
+    const msgLines = [
+      "🎥 MERT ENGINE VİDEO MOTORU",
+      `• Pod: ${podId}`,
+      online ? `• Durum: 🟢 ÇEVRİMİÇİ (HTTP ${code}, ${ms} ms)` : "• Durum: ⚪ UYKUDA / KAPALI ($0/saat)",
+      `• URL: ${url}`,
+    ];
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, msgLines.join("\n"), {
+      inline_keyboard: [
+        [
+          online
+            ? { text: "🛑 Podu Kapat", callback_data: `/kapat ${podId}` }
+            : { text: "🟢 Podu Aç", callback_data: `/ac ${podId}` },
+          { text: "🔄 Yenile", callback_data: `/video_durum ${podId}` },
+        ],
+        [
+          { text: "🎬 Üretim Kuyruğu", callback_data: "/uret_liste" },
+          { text: "🖥 Podlar", callback_data: "/podlar" },
+        ],
+        [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+      ],
+    });
     return;
   }
 
