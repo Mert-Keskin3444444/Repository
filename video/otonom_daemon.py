@@ -135,6 +135,35 @@ def process_job(job: dict, yt_mode: str) -> None:
     )
 
 
+def has_live_activity(window_sec: int = 180) -> bool:
+    """Pod icinde aktif render/yukleme sureci veya yeni yazilan dosya var mi canli kontrol eder."""
+    now = time.time()
+    # 1) Calisan video/ffmpeg/youtube surecleri
+    try:
+        out = subprocess.check_output(
+            ["pgrep", "-f", "generate.py|yayinla.py|ffmpeg"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if out:
+            return True
+    except Exception:
+        pass
+    # 2) Son window_sec icinde degisen cikti dosyalari
+    for d in ("/workspace/outputs", "/workspace/video/outputs", "outputs"):
+        if not os.path.isdir(d):
+            continue
+        try:
+            for root, _dirs, files in os.walk(d):
+                for fn in files:
+                    fp = os.path.join(root, fn)
+                    if (now - os.path.getmtime(fp)) < window_sec:
+                        return True
+        except Exception:
+            pass
+    return False
+
+
 def main() -> None:
     if not RUNPOD_API_KEY:
         raise SystemExit("RUNPOD_API_KEY ortam degiskeni eksik!")
@@ -145,14 +174,15 @@ def main() -> None:
             queue = data.get("queue") or []
             yt_mode = str(data.get("yt_upload_mode", "auto"))
             oto = str(data.get("otofabrika", "off"))
-            if queue:
+            if queue or has_live_activity(IDLE_STOP_SEC):
                 idle_since = None
-                process_job(queue[0], yt_mode)
+                if queue:
+                    process_job(queue[0], yt_mode)
             else:
                 if idle_since is None:
                     idle_since = time.time()
                 elif oto != "on" and (time.time() - idle_since) >= IDLE_STOP_SEC:
-                    notify_done("", f"🧹 Kuyruk {IDLE_STOP_SEC} sn boş kaldı (aktif işlem yok). Pod otomatik kapatılıp siliniyor (esp5gmxb9r diski güvende).")
+                    notify_done("", f"🧹 {IDLE_STOP_SEC} sn boyunca kuyruk boş ve podda aktif üretim/dosya/yükleme yok. Pod otomatik kapatılıp siliniyor (esp5gmxb9r diski güvende).")
                     terminate_self_pod()
                     return
         except urllib.error.HTTPError as exc:
