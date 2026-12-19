@@ -817,66 +817,153 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   let queryText = cmdText;
-  const looksLikeQuestion =
-    /\?/.test(cmdText) ||
-    (cmdText.split(/\s+/).length >= 3 &&
-      /\b(kim|nedir|nasil|nerede|neden|kac|ne zaman|fiyat|kur|dolar|euro|altin|hava|haber|mac|skor|guncel|bugun|yarin|son|yeni|kac tl|kac dolar)\b/i.test(
-        cmdText
-          .toLowerCase()
-          .replace(/ı/g, "i")
-          .replace(/ğ/g, "g")
-          .replace(/ü/g, "u")
-          .replace(/ş/g, "s")
-          .replace(/ö/g, "o")
-          .replace(/ç/g, "c")
-      ));
-  if (looksLikeQuestion) {
-    const norm = cmdText
-      .toLowerCase()
-      .replace(/ı/g, "i")
-      .replace(/ğ/g, "g")
-      .replace(/ü/g, "u")
-      .replace(/ş/g, "s")
-      .replace(/ö/g, "o")
-      .replace(/ç/g, "c");
-    let hits = "";
-    const isFollowUp =
-      /\b(bu|su|o)\s*(video|videonun|kac|izlen|begeni|yorum)?\b/.test(norm) ||
-      /\b(sadece\s*kac|izlenmesini|izlendini|izlenmis|begenisi|yorumu)\b/.test(norm);
-    if (isFollowUp && env.CHAT_MEMORY) {
-      try {
-        const saved = await env.CHAT_MEMORY.get(`chat:${chatId}`, { type: "json" });
-        const joined = Array.isArray(saved)
-          ? saved.map((m) => m.parts?.[0]?.text || "").join("\n")
-          : "";
-        const vidMatches = [...joined.matchAll(/(?:youtu\.be\/|shorts\/|v=)([a-zA-Z0-9_-]{11})/g)];
-        const lastVid = vidMatches.length ? vidMatches[vidMatches.length - 1][1] : "";
-        if (lastVid) {
-          const token = await ytAccessToken(env);
-          if (token) {
-            const sMap = await ytVideoStatsMap(token, [lastVid]);
-            const st = sMap[lastVid];
-            if (st) {
-              hits = `Son konuşulan video canlı istatistikleri:\n- ${st.title} (${st.channel}, ${st.date})\n  👁 ${st.views} izlenme | 👍 ${st.likes} beğeni | 💬 ${st.comments} yorum | https://youtu.be/${lastVid}`;
-            }
+  let routeHits = "";
+  const norm = cmdText
+    .toLowerCase()
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c");
+
+  // 1) Önce takip sorusu ("bu video", "sadece kaç izlendi") kontrolü
+  const isFollowUp =
+    /\b(bu|su|o)\s*(video|videonun|kac|izlen|begeni|yorum)?\b/.test(norm) ||
+    /\b(sadece\s*kac|izlenmesini|izlendini|izlenmis|begenisi|yorumu)\b/.test(norm);
+  if (isFollowUp && env.CHAT_MEMORY) {
+    try {
+      const saved = await env.CHAT_MEMORY.get(`chat:${chatId}`, { type: "json" });
+      const joined = Array.isArray(saved)
+        ? saved.map((m) => m.parts?.[0]?.text || "").join("\n")
+        : "";
+      const vidMatches = [...joined.matchAll(/(?:youtu\.be\/|shorts\/|v=)([a-zA-Z0-9_-]{11})/g)];
+      const lastVid = vidMatches.length ? vidMatches[vidMatches.length - 1][1] : "";
+      if (lastVid) {
+        const token = await ytAccessToken(env);
+        if (token) {
+          const sMap = await ytVideoStatsMap(token, [lastVid]);
+          const st = sMap[lastVid];
+          if (st) {
+            routeHits = `Son konuşulan video canlı istatistikleri:\n- ${st.title} (${st.channel}, ${st.date})\n  👁 ${st.views} izlenme | 👍 ${st.likes} beğeni | 💬 ${st.comments} yorum | https://youtu.be/${lastVid}`;
           }
         }
-      } catch {
-        // normal aramaya düş
+      }
+    } catch {
+      // sonraki adıma geç
+    }
+  }
+
+  // 2) Akıllı LLM Yönlendirici: Kullanıcı ne derse desin (doğal Türkçe) doğru aracı/aksiyonu seç
+  if (!routeHits && cmdText.split(/\s+/).length >= 2 && env.GROQ_API_KEY) {
+    const route = await smartRoute(env, cmdText);
+    if (route && route.action && route.action !== "none") {
+      const directCmds = {
+        podlar: "/podlar",
+        bakiye: "/bakiye",
+        depolama: "/depolama",
+        gpulist: "/gpulist",
+        ozet: "/ozet",
+        arge: "/arge",
+        repo: "/repo",
+        kanal: "/kanal",
+        sonvideolar: "/sonvideolar",
+        yorumlar: "/yorumlar",
+        ac: "/ac",
+        kapat: "/kapat",
+        hepsinikapat: "/hepsinikapat",
+        yeni_pod: "/yeni_pod",
+        sil_liste: "/sil_liste",
+        uret_liste: "/uret_liste",
+        link: "/link",
+        ping: "/ping",
+        panel: "/panel",
+        unut: "/unut",
+      };
+      if (directCmds[route.action]) {
+        await runCommand(directCmds[route.action], env, chatId, messageId);
+        return;
+      }
+      if (route.action === "uret" && route.query) {
+        await runCommand(`/uret ${route.query}`, env, chatId, messageId);
+        return;
+      }
+      if (route.action === "senaryo" && route.query) {
+        await runCommand(`/senaryo ${route.query}`, env, chatId, messageId);
+        return;
+      }
+      if (route.action === "yt_search") {
+        routeHits = await ytSearch(env, route.query || cmdText);
+      } else if (route.action === "web_search") {
+        routeHits = await webSearch(route.query || cmdText);
       }
     }
-    if (!hits && /\b(video|videosu|youtube|kanal|shorts|izlen|izlendi|izlenmis|begeni|begenisi|yorum|yorumu|abone)\b/.test(norm)) {
-      hits = await ytSearch(env, cmdText);
+  }
+
+  // 3) Yedek regex arama tetikleyicisi
+  if (
+    !routeHits &&
+    (/\?/.test(cmdText) ||
+      /\b(video|videosu|youtube|kanal|shorts|izlen|izlendi|izlenmis|begeni|begenisi|yorum|yorumu|abone|kim|nedir|nasil|nerede|neden|kac|fiyat|kur|dolar|euro|altin|hava|haber|mac|skor|guncel|son|yeni)\b/.test(
+        norm
+      ))
+  ) {
+    if (/\b(video|videosu|youtube|kanal|shorts|izlen|izlendi|izlenmis|begeni|begenisi|yorum|yorumu|abone)\b/.test(norm)) {
+      routeHits = await ytSearch(env, cmdText);
     }
-    if (!hits) {
-      hits = await webSearch(cmdText);
+    if (!routeHits) {
+      routeHits = await webSearch(cmdText);
     }
-    if (hits) {
-      queryText = `${cmdText}\n\n[Canlı internet/YouTube arama sonuçları:\n${hits}\n]\nYukarıdaki canlı sonuçlara dayanarak doğrudan ve net Türkçe cevap ver.`;
-    }
+  }
+
+  if (routeHits) {
+    queryText = `${cmdText}\n\n[Canlı internet/YouTube arama sonuçları:\n${routeHits}\n]\nYukarıdaki canlı sonuçlara dayanarak doğrudan, net ve uydurmadan Türkçe cevap ver.`;
   }
   const aiReply = await askGemini(env, queryText, chatId, true);
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
+}
+
+async function smartRoute(env, userText) {
+  try {
+    const sys =
+      "Sen bir JSON intent yönlendiricisisin. SADECE tek bir JSON objesi döndür, başka hiçbir yazı yazma.\n" +
+      'Format: {"action":"...","query":"..."}\n' +
+      "Geçerli action değerleri:\n" +
+      "- none: normal sohbet, selamlaşma, fikir alışverişi\n" +
+      "- podlar: pod/sunucu durumunu görmek\n" +
+      "- ac / kapat / hepsinikapat / yeni_pod / sil_liste: RunPod işlemleri\n" +
+      "- bakiye / depolama / gpulist / ozet / arge / repo / link / ping / panel / unut\n" +
+      "- kanal / sonvideolar / yorumlar: Mert'in kendi YouTube kanalı\n" +
+      "- yt_search: herhangi bir YouTube kanalı veya video araması/istatistiği (query=aranacak kanal veya video adı)\n" +
+      "- web_search: güncel internet araması (hava, dolar, haber, skor, fiyat, tarih dışı güncel bilgi) (query=arama kelimesi)\n" +
+      "- uret: üretim kuyruğuna video eklemek (query=konu)\n" +
+      "- senaryo: Shorts senaryosu yazmak (query=konu)\n" +
+      "- uret_liste: üretim kuyruğunu görmek";
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      signal: AbortSignal.timeout(6000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${env.GROQ_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        messages: [
+          { role: "system", content: sys },
+          { role: "user", content: userText },
+        ],
+        temperature: 0,
+        max_tokens: 120,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    const raw = data?.choices?.[0]?.message?.content?.trim() || "";
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    return JSON.parse(m[0]);
+  } catch {
+    return null;
+  }
 }
 
 function istanbulNow() {
