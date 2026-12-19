@@ -22,7 +22,7 @@ RUNPOD_API_KEY = os.environ.get("RUNPOD_API_KEY", "").strip()
 RUNPOD_POD_ID = os.environ.get("RUNPOD_POD_ID", "").strip()
 POLL_SEC = int(os.environ.get("MERT_POLL_SEC", "5"))
 IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "180"))
-RENDER_TIMEOUT_SEC = int(os.environ.get("MERT_RENDER_TIMEOUT_SEC", "1200"))
+RENDER_TIMEOUT_SEC = int(os.environ.get("MERT_RENDER_TIMEOUT_SEC", "3600"))
 
 
 def _http_json(url: str, method: str = "GET", payload: dict | None = None, headers: dict | None = None) -> dict:
@@ -247,6 +247,11 @@ def process_job(job: dict, yt_mode: str) -> None:
     render_ok = True
     # A40 (44 GB) OOM korumasi: Wan 2.1 native 720p uretip --hd60 ile 1080p60'a buyutulur
     gen_res = "720p"
+    import re as _re_p
+    m_en = _re_p.search(r"(?:İngilizce|Ingilizce|English)[^:\n]*:\s*([^\n]+)", prompt_text, _re_p.IGNORECASE)
+    if m_en and len(m_en.group(1).strip()) > 30:
+        prompt_text = m_en.group(1).strip()
+
     is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
     if os.path.exists("video/generate.py"):
         # Wan 2.1 16 fps uretir: 5sn=81, 10sn=161, 15sn=241, 20sn=321, 30sn=481 kare (4k+1)
