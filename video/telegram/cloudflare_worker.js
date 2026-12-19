@@ -406,6 +406,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
           name: "mert-engine-auto",
           imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
           ports: "8080/http,19123/http",
+          env: [{ key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY }],
         },
       }
     );
@@ -602,6 +603,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
           name: "mert-engine-a40-auto",
           imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
           ports: "8080/http,19123/http",
+          env: [{ key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY }],
           dockerArgs: "bash -c '[ -f /workspace/Repository/video/start_otonom.sh ] || git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository; exec bash /workspace/Repository/video/start_otonom.sh'",
         },
       }
@@ -1193,6 +1195,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
                   name: "mert-engine-a40-auto",
                   imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
                   ports: "8080/http,19123/http",
+          env: [{ key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY }],
                   dockerArgs: "bash -c '[ -f /workspace/Repository/video/start_otonom.sh ] || git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository; exec bash /workspace/Repository/video/start_otonom.sh'",
                 },
               }
