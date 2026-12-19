@@ -526,6 +526,29 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (cmd === "/senaryo") {
+    const konu = parts.slice(1).join(" ").trim();
+    if (!konu) {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        "Kullanım: /senaryo <konu>\nÖrnek: /senaryo Küçük robot Pıt fırtınada kayıp yıldızı bulur",
+        MAIN_MENU
+      );
+      return;
+    }
+    const prompt =
+      `Şu konu için 60 saniyelik YouTube Shorts paketi hazırla: "${konu}"\n\n` +
+      `Format (kısa ve net Türkçe):\n` +
+      `1) BAŞLIK (merak uyandıran + #Shorts)\n` +
+      `2) AÇIKLAMA + 5 HASHTAG\n` +
+      `3) 4 SAHNE (her sahnede 1 kısa Türkçe anlatıcı cümlesi + 1 İngilizce Wan 2.1 görsel promptu)`;
+    const sonuc = await askGemini(env, prompt);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, sonuc, MAIN_MENU);
+    return;
+  }
+
   if (cmd === "/repo") {
     const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/commits?per_page=3`, {
       headers: { "User-Agent": "MertEngineBot" },
@@ -628,6 +651,9 @@ function detectNaturalIntent(text) {
   if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
   if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
   if (/\b(ozet|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
+  if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && t.split(/\s+/).length >= 2) {
+    return `/senaryo ${text.split(/\s+/).slice(1).join(" ")}`;
+  }
   if (/\b(link|indir|sunucu\s*url|video\s*url|8080)\b/.test(t)) return "/link";
   if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 5) return "/panel";
   return null;
