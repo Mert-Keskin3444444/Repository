@@ -87,6 +87,11 @@ def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "
     }
     valid_motor = motor if motor in ("oto", "voxcpm2", "trendyol", "chatterbox") else "oto"
     try:
+        tts_env = {
+            **os.environ,
+            "HF_HOME": "/workspace/hf",
+            "MODELSCOPE_CACHE": "/workspace/cache/modelscope",
+        }
         proc = subprocess.run(
             [
                 tts_py, tts_script,
@@ -99,6 +104,7 @@ def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "
             capture_output=True,
             text=True,
             timeout=180,
+            env=tts_env,
         )
         return proc.returncode == 0 and os.path.isfile(out_wav)
     except Exception:
