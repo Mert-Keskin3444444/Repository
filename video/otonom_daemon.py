@@ -76,6 +76,44 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
         return 1, f"{type(exc).__name__}: {exc}"
 
 
+def _latest_mp4_fps() -> float | None:
+    """En yeni uretilen mp4 dosyasinin fps degerini ffprobe ile olcer."""
+    newest_path = None
+    newest_mtime = 0.0
+    for d in ("outputs", "/workspace/Repository/outputs", "/workspace/outputs"):
+        if not os.path.isdir(d):
+            continue
+        try:
+            for fn in os.listdir(d):
+                if fn.lower().endswith(".mp4"):
+                    fp = os.path.join(d, fn)
+                    mt = os.path.getmtime(fp)
+                    if mt > newest_mtime:
+                        newest_mtime = mt
+                        newest_path = fp
+        except Exception:
+            pass
+    if not newest_path:
+        return None
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=avg_frame_rate",
+                "-of", "default=noprint_wrappers=1:nokey=1", newest_path,
+            ],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+        ).strip()
+        if "/" in out:
+            num, den = out.split("/", 1)
+            return float(num) / float(den) if float(den) else None
+        return float(out)
+    except Exception:
+        return None
+
+
 def process_job(job: dict, yt_mode: str) -> None:
     jid = str(job.get("id", ""))
     konu = str(job.get("konu", "Bilinmeyen konu"))
@@ -135,8 +173,12 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append(f"api hata: {exc}")
 
     if yt_mode == "auto" and os.path.exists("video/yayinla.py"):
-        rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
-        notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
+        fps = _latest_mp4_fps()
+        if "60" in res and fps is not None and fps < 50:
+            notes.append(f"youtube ENGELLENDİ: video {fps:.1f} fps (60 fps değil)")
+        else:
+            rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
+            notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
 
     elapsed = round(time.time() - t0, 1)
     title = "✅ VDS ÜRETİM TAMAMLANDI" if render_ok else "❌ VDS ÜRETİM HATASI"
