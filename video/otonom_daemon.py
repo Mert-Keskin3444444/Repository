@@ -245,7 +245,8 @@ def process_job(job: dict, yt_mode: str) -> None:
 
     notes: list[str] = []
     render_ok = True
-    gen_res = "720p" if "720" in res else "1080p"
+    # A40 (44 GB) OOM korumasi: Wan 2.1 native 720p uretip --hd60 ile 1080p60'a buyutulur
+    gen_res = "720p"
     is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
     if os.path.exists("video/generate.py"):
         # Wan 2.1 16 fps uretir: 5sn=81, 10sn=161, 15sn=241, 20sn=321, 30sn=481 kare (4k+1)
@@ -272,6 +273,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                 "HF_HUB_OFFLINE": "1",
                 "HF_HUB_DISABLE_XET": "1",
                 "TRANSFORMERS_OFFLINE": "1",
+                "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
             },
         )
         render_ok = (rc == 0)
