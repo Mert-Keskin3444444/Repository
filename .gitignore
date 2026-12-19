@@ -4,3 +4,4 @@ outputs/
 tests/_stub/
 video/bench/sonuclar/
 .claude/settings.local.json
+.wrangler/
