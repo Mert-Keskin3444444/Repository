@@ -2240,23 +2240,62 @@ export default {
       );
       const me = d?.data?.myself || {};
       const running = (me.pods || []).filter((p) => p.desiredStatus === "RUNNING");
-      if (running.length === 0) return;
-      const bal = Number(me.clientBalance || 0).toFixed(2);
-      const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");
-      await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
-        chat_id: env.TELEGRAM_USER_ID,
-        text: `⚠️ AÇIK POD ALARMI (${running.length} pod çalışıyor!)\n💰 Bakiye: $${bal}\n${names}\n\nUnuttuysan tek tıkla kapat:`,
-        reply_markup: {
-          inline_keyboard: [
-            [
-              { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
-              { text: "🖥 Podlar", callback_data: "/podlar" },
+      if (running.length > 0) {
+        const bal = Number(me.clientBalance || 0).toFixed(2);
+        const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");
+        await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+          chat_id: env.TELEGRAM_USER_ID,
+          text: `⚠️ AÇIK POD ALARMI (${running.length} pod çalışıyor!)\n💰 Bakiye: $${bal}\n${names}\n\nUnuttuysan tek tıkla kapat:`,
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
+                { text: "🖥 Podlar", callback_data: "/podlar" },
+              ],
             ],
-          ],
-        },
-      });
+          },
+        });
+      }
     } catch {
-      // Cron uyarısı sessizce geçilir
+      // Pod alarmı sessizce geçilir
+    }
+
+    // Otomatik GitHub "Kırık Kod" Nöbetçisi & Self-Heal (sonsuz döngü korumalı)
+    try {
+      if (env.GITHUB_TOKEN && env.CHAT_MEMORY) {
+        const ghHeaders = {
+          Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "MertEngineBot",
+        };
+        const runsRes = await fetch(
+          `https://api.github.com/repos/${GITHUB_REPO}/actions/runs?branch=feat/evrim-motoru&per_page=1`,
+          { signal: AbortSignal.timeout(8000), headers: ghHeaders }
+        )
+          .then((r) => r.json())
+          .catch(() => ({}));
+        const latest = runsRes?.workflow_runs?.[0];
+        if (latest && latest.status === "completed" && latest.conclusion === "failure") {
+          const runId = String(latest.id);
+          const lastHealed = await env.CHAT_MEMORY.get("selfheal_last_run_id").catch(() => null);
+          if (lastHealed !== runId) {
+            await env.CHAT_MEMORY.put("selfheal_last_run_id", runId).catch(() => {});
+            const healRes = await runSelfEvolution(
+              env,
+              `GitHub Actions workflow başarısız oldu (${latest.name} - ${latest.display_title}). Olası sözdizimi veya çalışma hatasını düzelt.`
+            );
+            const msg = healRes.ok
+              ? `🛡️ SELF-HEAL DEVREDE!\nKırmızı düşen workflow: ${latest.name}\n🔗 ${latest.html_url}\n\n🧬 Otomatik yama PR #${healRes.prNumber} ${healRes.merged ? "MERGE EDİLDİ ✅" : "açıldı"}\n🔗 ${healRes.prUrl}`
+              : `🚨 WORKFLOW HATASI: ${latest.name}\n🔗 ${latest.html_url}\nSelf-heal denenemedi: ${healRes.error}`;
+            await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+              chat_id: env.TELEGRAM_USER_ID,
+              text: msg,
+            });
+          }
+        }
+      }
+    } catch {
+      // Self-heal nöbetçisi sessizce geçilir
     }
   },
 };
