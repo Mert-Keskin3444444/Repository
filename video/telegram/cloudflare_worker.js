@@ -1273,13 +1273,38 @@ async function runCommand(cmdText, env, chatId, messageId) {
     }
     const lines = ["🎬 ÜRETİM KUYRUĞU:"];
     if (!kuyruk.length) {
-      lines.push("Kuyruk boş. Eklemek için: /uret <konu>");
+      lines.push("Kuyruk boş. Eklemek için: /uret <konu> veya /uret_sihirbaz");
     } else {
       for (const k of kuyruk.slice(-10)) {
         lines.push(`• #${k.id} (${k.tarih}): ${k.konu}`);
       }
     }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), SYSTEM_MENU);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
+      inline_keyboard: [
+        [
+          { text: "🪄 Sihirbazla Ekle", callback_data: "/uret_sihirbaz" },
+          { text: "🗑 Kuyruğu Temizle", callback_data: "/uret_temizle" },
+        ],
+        [
+          { text: "🔄 Yenile", callback_data: "/uret_liste" },
+          { text: "⬅ Video Menüsü", callback_data: "/kat_video" },
+        ],
+      ],
+    });
+    return;
+  }
+
+  if (cmd === "/uret_temizle") {
+    if (env.CHAT_MEMORY) {
+      await env.CHAT_MEMORY.delete("uret_kuyruk").catch(() => {});
+    }
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      "🗑 Üretim kuyruğu tamamen temizlendi (0 öğe).",
+      VIDEO_MENU
+    );
     return;
   }
 
