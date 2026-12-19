@@ -227,7 +227,10 @@ const YT_MENU = {
       { text: "💬 Yorumlar", callback_data: "/yorumlar" },
       { text: "🌍 8 Dilde Çevir", callback_data: "/ceviri" },
     ],
-    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+    [
+      { text: "🚀 Yayın Modu (Oto/Manuel)", callback_data: "/yayin_mod" },
+      { text: "⬅ Ana Menü", callback_data: "/panel" },
+    ],
   ],
 };
 
@@ -247,7 +250,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "",
         "🖥 RunPod Kontrol: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
         "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
-        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt) • /ceviri (8 dilde global)",
+        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt) • /ceviri (8 dilde global) • /yayin_mod (Oto/Manuel)",
         "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
         "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
         "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
@@ -1047,6 +1050,48 @@ async function runCommand(cmdText, env, chatId, messageId) {
         YT_MENU
       );
     }
+    return;
+  }
+
+  if (cmd === "/yayin_mod") {
+    const choice = String(parts[1] || "").toLowerCase();
+    let mode = "manuel";
+    if (env.CHAT_MEMORY) {
+      if (choice === "auto" || choice === "otomatik") {
+        await env.CHAT_MEMORY.put("yt_upload_mode", "auto").catch(() => {});
+        mode = "auto";
+      } else if (choice === "manuel" || choice === "manual") {
+        await env.CHAT_MEMORY.put("yt_upload_mode", "manuel").catch(() => {});
+        mode = "manuel";
+      } else {
+        mode = (await env.CHAT_MEMORY.get("yt_upload_mode").catch(() => null)) || "manuel";
+      }
+    }
+    const isAuto = mode === "auto";
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      [
+        "🚀 YOUTUBE YAYIN MODU",
+        `• Şu anki mod: ${isAuto ? "🟢 OTOMATİK (render bitince kapak/başlık/açıklama + YouTube yükleme)" : "⚪ MANUEL (senin onayını bekler)"}`,
+        "",
+        "Tek dokunuşla değiştir:",
+      ].join("\n"),
+      {
+        inline_keyboard: [
+          [
+            { text: isAuto ? "✅ Otomatik (Aktif)" : "🟢 Otomatik Yap", callback_data: "/yayin_mod auto" },
+            { text: !isAuto ? "✅ Manuel (Aktif)" : "⚪ Manuel Yap", callback_data: "/yayin_mod manuel" },
+          ],
+          [
+            { text: "🎬 Video Menüsü", callback_data: "/kat_video" },
+            { text: "📺 YouTube", callback_data: "/kat_yt" },
+          ],
+          [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+        ],
+      }
+    );
     return;
   }
 
