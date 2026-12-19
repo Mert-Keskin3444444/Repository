@@ -104,13 +104,14 @@ async function renderPodMenu(env, chatId, messageId, header = "") {
     ];
   });
   rows.push([
+    { text: "➕ Yeni Pod Aç", callback_data: "/yeni_pod" },
     { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
-    { text: "🔄 Yenile", callback_data: "/podlar" },
   ]);
   rows.push([
+    { text: "🔄 Yenile", callback_data: "/podlar" },
     { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
-    { text: "⬅ Ana Menü", callback_data: "/panel" },
   ]);
+  rows.push([{ text: "⬅ Ana Menü", callback_data: "/panel" }]);
 
   const text = [
     header,
@@ -188,6 +189,85 @@ async function runCommand(cmdText, env, chatId, messageId) {
       "📦 Sistem & Bağlantılar\nBir işlem seç:",
       SYSTEM_MENU
     );
+    return;
+  }
+
+  if (cmd === "/yeni_pod") {
+    const g = await runpodGql(
+      env.RUNPOD_API_KEY,
+      "{ gpuTypes { id displayName memoryInGb securePrice communityPrice } }"
+    );
+    const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
+    const picked = (g?.data?.gpuTypes || []).filter((x) =>
+      wanted.some((w) => String(x.displayName || "").includes(w))
+    );
+    const rows = picked.slice(0, 6).map((x) => {
+      const pr = x.securePrice || x.communityPrice;
+      const ps = pr ? `$${Number(pr).toFixed(2)}/sa` : "—";
+      return [
+        {
+          text: `${x.displayName} (${x.memoryInGb}GB) • ${ps}`,
+          callback_data: `/onay_pod ${x.id}`,
+        },
+      ];
+    });
+    rows.push([{ text: "⬅ Podlara Dön", callback_data: "/podlar" }]);
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      "➕ YENİ POD OLUŞTUR\nGPU seç (onay ekranı açılır):",
+      { inline_keyboard: rows }
+    );
+    return;
+  }
+
+  if (cmd === "/onay_pod") {
+    const gpuTypeId = parts.slice(1).join(" ");
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      `⚠️ YENİ POD ONAYI\nGPU: ${gpuTypeId}\nDisk: mevcut 600 GB (esp5gmxb9r)\n\nBaşlatılsın mı?`,
+      {
+        inline_keyboard: [
+          [
+            { text: "✅ Evet, Aç", callback_data: `/olustur_pod ${gpuTypeId}` },
+            { text: "❌ İptal", callback_data: "/podlar" },
+          ],
+        ],
+      }
+    );
+    return;
+  }
+
+  if (cmd === "/olustur_pod") {
+    const gpuTypeId = parts.slice(1).join(" ");
+    const d = await runpodGql(
+      env.RUNPOD_API_KEY,
+      `mutation($input: PodFindAndDeployOnDemandInput!) {
+        podFindAndDeployOnDemand(input: $input) { id name desiredStatus }
+      }`,
+      {
+        input: {
+          cloudType: "SECURE",
+          gpuCount: 1,
+          gpuTypeId,
+          volumeInGb: 0,
+          containerDiskInGb: 20,
+          networkVolumeId: "esp5gmxb9r",
+          name: "mert-engine-auto",
+          imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
+          ports: "8080/http,19123/http",
+        },
+      }
+    );
+    const created = d?.data?.podFindAndDeployOnDemand;
+    const errMsg = d?.errors?.[0]?.message;
+    const note = created
+      ? `✅ Pod açıldı: ${created.name} (${created.id}) — ${created.desiredStatus}`
+      : `❌ Pod açılamadı: ${errMsg || "stok/bölge uygun değil"}`;
+    await renderPodMenu(env, chatId, messageId, note);
     return;
   }
 
