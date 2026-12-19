@@ -1107,7 +1107,7 @@ function detectNaturalIntent(text) {
   if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
   if (/\b(ozet|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
   if (/^(kanal|yt|youtube|abone|izlenme|istatistik)$/.test(t)) return "/kanal";
-  if (/^(son videolar|videolarim|videolar|son video|shorts|begeniler)$/.test(t)) return "/sonvideolar";
+  if (/^(son videolar|videolarim|videolar|son video|en son video|en son videom|son videom|benim son video|benim son videom|shorts|begeniler)$/.test(t) || /\b(benim|kanalimin|son yukledigim)\b.*\b(video|videom|shorts)\b/.test(t)) return "/sonvideolar";
   if (/^(yorum|yorumlar|son yorumlar)$/.test(t)) return "/yorumlar";
   if (/^(kuyruk|uret liste|liste uretim|kuyu)$/.test(t)) return "/uret_liste";
   if (/^(unut|sifirla|hafiza sil|temizle hafiza)$/.test(t)) return "/unut";
