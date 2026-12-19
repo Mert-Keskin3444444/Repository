@@ -161,6 +161,36 @@ async function renderGpuList(env, chatId, messageId) {
   });
 }
 
+async function ytAccessToken(env) {
+  if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.YOUTUBE_REFRESH_TOKEN) {
+    return null;
+  }
+  const tr = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.YOUTUBE_CLIENT_ID,
+      client_secret: env.YOUTUBE_CLIENT_SECRET,
+      refresh_token: env.YOUTUBE_REFRESH_TOKEN,
+      grant_type: "refresh_token",
+    }),
+  }).then((r) => r.json());
+  return tr.access_token || null;
+}
+
+const YT_MENU = {
+  inline_keyboard: [
+    [
+      { text: "📈 Kanal", callback_data: "/kanal" },
+      { text: "🎬 Son Videolar", callback_data: "/sonvideolar" },
+    ],
+    [
+      { text: "💬 Yorumlar", callback_data: "/yorumlar" },
+      { text: "⬅ Ana Menü", callback_data: "/panel" },
+    ],
+  ],
+};
+
 async function runCommand(cmdText, env, chatId, messageId) {
   const t0 = Date.now();
   const parts = cmdText.trim().split(/\s+/);
@@ -555,37 +585,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/kanal") {
-    if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.YOUTUBE_REFRESH_TOKEN) {
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        messageId,
-        "📈 YouTube İstatistikleri\n\nCanlı okuma için youtube.readonly izniyle YOUTUBE_REFRESH_TOKEN bağlanması gerekiyor (yarın tek komutla aktif edilecek).",
-        SYSTEM_MENU
-      );
-      return;
-    }
-    const tr = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: env.YOUTUBE_CLIENT_ID,
-        client_secret: env.YOUTUBE_CLIENT_SECRET,
-        refresh_token: env.YOUTUBE_REFRESH_TOKEN,
-        grant_type: "refresh_token",
-      }),
-    }).then((r) => r.json());
-    if (!tr.access_token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube jetonu yenilenemedi.", SYSTEM_MENU);
+    const token = await ytAccessToken(env);
+    if (!token) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik veya yenilenemedi.", SYSTEM_MENU);
       return;
     }
     const ch = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
-      { headers: { Authorization: `Bearer ${tr.access_token}` } }
+      { headers: { Authorization: `Bearer ${token}` } }
     ).then((r) => r.json());
     const item = ch?.items?.[0];
     if (!item) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal bilgisi alınamadı (youtube.readonly izni gerekli).", SYSTEM_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal bilgisi alınamadı.", SYSTEM_MENU);
       return;
     }
     const st = item.statistics || {};
@@ -599,8 +610,76 @@ async function runCommand(cmdText, env, chatId, messageId) {
         `👁 Toplam İzlenme: ${st.viewCount || "0"}`,
         `🎬 Video Sayısı: ${st.videoCount || "0"}`,
       ].join("\n"),
-      SYSTEM_MENU
+      YT_MENU
     );
+    return;
+  }
+
+  if (cmd === "/sonvideolar") {
+    const token = await ytAccessToken(env);
+    if (!token) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", SYSTEM_MENU);
+      return;
+    }
+    const ch = await fetch(
+      "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true",
+      { headers: { Authorization: `Bearer ${token}` } }
+    ).then((r) => r.json());
+    const uploadsId = ch?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if (!uploadsId) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yükleme listesi bulunamadı.", YT_MENU);
+      return;
+    }
+    const pl = await fetch(
+      `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=5`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    ).then((r) => r.json());
+    const ids = (pl?.items || []).map((i) => i.snippet?.resourceId?.videoId).filter(Boolean);
+    if (!ids.length) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Henüz video yok.", YT_MENU);
+      return;
+    }
+    const vids = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(",")}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    ).then((r) => r.json());
+    const lines = ["🎬 SON 5 YOUTUBE VİDEON:"];
+    for (const v of vids?.items || []) {
+      const s = v.statistics || {};
+      lines.push(
+        `\n• ${v.snippet?.title || "Video"}\n  👁 ${s.viewCount || 0} | 👍 ${s.likeCount || 0} | 💬 ${s.commentCount || 0}\n  https://youtube.com/shorts/${v.id}`
+      );
+    }
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), YT_MENU);
+    return;
+  }
+
+  if (cmd === "/yorumlar") {
+    const token = await ytAccessToken(env);
+    if (!token) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", SYSTEM_MENU);
+      return;
+    }
+    const ch = await fetch(
+      "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true",
+      { headers: { Authorization: `Bearer ${token}` } }
+    ).then((r) => r.json());
+    const chId = ch?.items?.[0]?.id;
+    const cm = await fetch(
+      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId=${chId}&maxResults=5&order=time`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    ).then((r) => r.json());
+    const items = cm?.items || [];
+    const lines = ["💬 SON YORUMLAR:"];
+    if (!items.length) {
+      lines.push("Henüz yorum yok.");
+    } else {
+      for (const c of items) {
+        const sn = c.snippet?.topLevelComment?.snippet || {};
+        lines.push(`• ${sn.authorDisplayName || "İzleyici"}: ${String(sn.textOriginal || "").slice(0, 120)}`);
+      }
+    }
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), YT_MENU);
     return;
   }
 
@@ -877,6 +956,8 @@ function detectNaturalIntent(text) {
   if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
   if (/\b(ozet|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
   if (/^(kanal|yt|youtube|abone|izlenme|istatistik)$/.test(t)) return "/kanal";
+  if (/^(son videolar|videolarim|videolar|son video|shorts|begeniler)$/.test(t)) return "/sonvideolar";
+  if (/^(yorum|yorumlar|son yorumlar)$/.test(t)) return "/yorumlar";
   if (/^(kuyruk|uret liste|liste uretim|kuyu)$/.test(t)) return "/uret_liste";
   if (/^(unut|sifirla|hafiza sil|temizle hafiza)$/.test(t)) return "/unut";
   if (/^(uret|video yap|bolum yap)\b/.test(t) && t.split(/\s+/).length >= 2) {
