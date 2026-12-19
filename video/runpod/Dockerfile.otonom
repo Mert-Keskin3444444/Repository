@@ -5,7 +5,10 @@ RUN pip install --no-cache-dir fastapi uvicorn
 RUN printf '%s\n' \
   '#!/usr/bin/env bash' \
   'mkdir -p /workspace/logs /workspace/queue /workspace/outputs' \
-  'if [ ! -f /workspace/Repository/video/start_otonom.sh ]; then' \
+  'if [ -d /workspace/Repository/.git ]; then' \
+  '  git -C /workspace/Repository fetch origin feat/evrim-motoru >> /workspace/logs/git_pull.log 2>&1 || true' \
+  '  git -C /workspace/Repository checkout -B feat/evrim-motoru origin/feat/evrim-motoru >> /workspace/logs/git_pull.log 2>&1 || true' \
+  'elif [ ! -f /workspace/Repository/video/start_otonom.sh ]; then' \
   '  git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository > /workspace/logs/git_clone.log 2>&1 || true' \
   'fi' \
   'if [ -f /workspace/Repository/video/start_otonom.sh ]; then' \
