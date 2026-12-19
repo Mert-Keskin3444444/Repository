@@ -76,8 +76,8 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
         return 1, f"{type(exc).__name__}: {exc}"
 
 
-def _latest_mp4_fps() -> float | None:
-    """En yeni uretilen mp4 dosyasinin fps degerini ffprobe ile olcer."""
+def _latest_mp4_path() -> str | None:
+    """En yeni uretilen mp4 dosyasinin yolunu dondurur."""
     newest_path = None
     newest_mtime = 0.0
     for d in ("outputs", "/workspace/Repository/outputs", "/workspace/outputs"):
@@ -93,6 +93,12 @@ def _latest_mp4_fps() -> float | None:
                         newest_path = fp
         except Exception:
             pass
+    return newest_path
+
+
+def _latest_mp4_fps() -> float | None:
+    """En yeni uretilen mp4 dosyasinin fps degerini ffprobe ile olcer."""
+    newest_path = _latest_mp4_path()
     if not newest_path:
         return None
     try:
@@ -112,6 +118,64 @@ def _latest_mp4_fps() -> float | None:
         return float(out)
     except Exception:
         return None
+
+
+def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tuple[bool, str]:
+    """YOUTUBE_REFRESH_TOKEN ile access_token alip mp4'u dogrudan YouTube'a yukler (stdlib)."""
+    cid = os.environ.get("YOUTUBE_CLIENT_ID", "").strip()
+    csec = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
+    rtok = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
+    if not (cid and csec and rtok):
+        return False, "YouTube OAuth env eksik"
+    if not os.path.isfile(video_path):
+        return False, f"Dosya yok: {video_path}"
+    try:
+        import urllib.parse
+        tok_data = urllib.parse.urlencode({
+            "client_id": cid,
+            "client_secret": csec,
+            "refresh_token": rtok,
+            "grant_type": "refresh_token",
+        }).encode("utf-8")
+        req = urllib.request.Request("https://oauth2.googleapis.com/token", data=tok_data, method="POST")
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            access_token = json.loads(resp.read().decode("utf-8"))["access_token"]
+
+        privacy = os.environ.get("MERT_YT_PRIVACY", "public").strip() or "public"
+        meta = json.dumps({
+            "snippet": {
+                "title": title[:95] or "Mert Engine AI Video",
+                "description": description[:4500],
+                "categoryId": "22",
+            },
+            "status": {"privacyStatus": privacy},
+        }).encode("utf-8")
+        with open(video_path, "rb") as f:
+            video_bytes = f.read()
+
+        boundary = "===MertEngineUploadBoundary==="
+        body = (
+            f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode("utf-8")
+            + meta
+            + f"\r\n--{boundary}\r\nContent-Type: video/mp4\r\n\r\n".encode("utf-8")
+            + video_bytes
+            + f"\r\n--{boundary}--\r\n".encode("utf-8")
+        )
+        ureq = urllib.request.Request(
+            "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=multipart&part=snippet,status",
+            data=body,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": f"multipart/related; boundary={boundary}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(ureq, timeout=600) as uresp:
+            res = json.loads(uresp.read().decode("utf-8"))
+        vid = res.get("id", "")
+        return (bool(vid), f"https://youtu.be/{vid}" if vid else str(res)[:200])
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
 
 
 def process_job(job: dict, yt_mode: str) -> None:
@@ -172,11 +236,15 @@ def process_job(job: dict, yt_mode: str) -> None:
         except Exception as exc:
             notes.append(f"api hata: {exc}")
 
-    if yt_mode == "auto" and os.path.exists("video/yayinla.py"):
+    if yt_mode == "auto":
         fps = _latest_mp4_fps()
+        mp4_path = _latest_mp4_path()
         if "60" in res and fps is not None and fps < 50:
             notes.append(f"youtube ENGELLENDİ: video {fps:.1f} fps (60 fps değil)")
-        else:
+        elif render_ok and mp4_path:
+            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, konu, prompt_text)
+            notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
+        elif os.path.exists("video/yayinla.py"):
             rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
             notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
 
