@@ -217,6 +217,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar",
         "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
         "👁 Görsel Analiz: fotoğraf veya ekran görüntüsü at → teknik Türkçe analiz",
+        "🎙 Sesli Mesaj: ses kaydı at → Groq Whisper yazıya çevirip çalıştırır",
         "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
         "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /unut",
         "🧬 Kendi Kendini Geliştirme: /evrim <istek> → GitHub'da PR aç + tek tıkla Merge",
@@ -1711,6 +1712,38 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
     : "Görsel şu an analiz edilemedi, birazdan tekrar dener misin?";
 }
 
+async function transcribeTelegramVoice(env, fileId) {
+  if (!env.GROQ_API_KEY) return "";
+  try {
+    const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
+    const filePath = fInfo?.result?.file_path;
+    if (!filePath) return "";
+
+    const audioRes = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${filePath}`, {
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!audioRes.ok) return "";
+    const audioBlob = await audioRes.blob();
+
+    const ext = String(filePath).split(".").pop() || "ogg";
+    const form = new FormData();
+    form.append("file", audioBlob, `voice.${ext}`);
+    form.append("model", "whisper-large-v3-turbo");
+    form.append("language", "tr");
+
+    const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+      method: "POST",
+      signal: AbortSignal.timeout(15000),
+      headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
+      body: form,
+    });
+    const data = await trRes.json().catch(() => ({}));
+    return String(data?.text || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method !== "POST") {
@@ -1729,6 +1762,7 @@ export default {
     const messageId = cb ? msg?.message_id : null;
     const senderId = String((cb?.from || msg?.from)?.id ?? "");
     const photos = msg?.photo;
+    const voice = msg?.voice || msg?.audio || null;
     const docImg = msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null;
     const caption = String(msg?.caption || "").trim();
     const text = String(cb?.data || msg?.text || "").trim();
@@ -1736,7 +1770,7 @@ export default {
     if (cb?.id) {
       await tgCall(env.TELEGRAM_BOT_TOKEN, "answerCallbackQuery", { callback_query_id: cb.id });
     }
-    if (!chatId || (!text && !docImg && (!Array.isArray(photos) || !photos.length))) {
+    if (!chatId || (!text && !docImg && !voice && (!Array.isArray(photos) || !photos.length))) {
       return new Response("ok", { status: 200 });
     }
     if (senderId !== String(env.TELEGRAM_USER_ID)) {
@@ -1750,6 +1784,14 @@ export default {
           const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
           const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
           await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
+        } else if (voice?.file_id) {
+          const transcript = await transcribeTelegramVoice(env, voice.file_id);
+          if (!transcript) {
+            await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, "🎙 Ses kaydı çözümlenemedi, tekrar dener misin?");
+          } else {
+            await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `🎙 Anladım: "${transcript}"`);
+            await runCommand(transcript, env, chatId, null);
+          }
         } else {
           await runCommand(text, env, chatId, messageId);
         }
