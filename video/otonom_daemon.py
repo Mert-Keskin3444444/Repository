@@ -1,13 +1,15 @@
-"""Mert Engine — RunPod VDS Otonom Kuyruk & Render Daemonu.
+"""Mert Engine — RunPod VDS Otonom Kuyruk, Render & YouTube Yayin Daemonu.
 
 Cloudflare Worker (/kuyruk_api) uzerinden uret_kuyruk JSON'unu 1'er 1'er ceker,
-sure/sahneler/cozunurluk/tts ayarlarina gore isi calistirir, sonucu Telegram'a
-bildirir ve kuyruk bos kaldiginda podu otomatik durdurur ($0/saat).
+gercek video/generate.py ile render alir, yt_upload_mode == "auto" ise
+video/yayinla.py calistir ile YouTube'a yukler, sonucu Telegram'a bildirir
+ve kuyruk bos kaldiginda podu otomatik durdurur ($0/saat).
 """
 from __future__ import annotations
 
 import json
 import os
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -20,6 +22,7 @@ RUNPOD_API_KEY = os.environ.get("RUNPOD_API_KEY", "").strip()
 RUNPOD_POD_ID = os.environ.get("RUNPOD_POD_ID", "fw1rvzdzx1grxk").strip()
 POLL_SEC = int(os.environ.get("MERT_POLL_SEC", "15"))
 IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "100"))
+RENDER_TIMEOUT_SEC = int(os.environ.get("MERT_RENDER_TIMEOUT_SEC", "1200"))
 
 
 def _http_json(url: str, method: str = "GET", payload: dict | None = None, headers: dict | None = None) -> dict:
@@ -31,6 +34,11 @@ def _http_json(url: str, method: str = "GET", payload: dict | None = None, heade
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _pick_python() -> str:
+    venv_py = "/workspace/envs/video/bin/python"
+    return venv_py if os.path.exists(venv_py) else "python3"
 
 
 def fetch_queue() -> dict:
@@ -57,6 +65,15 @@ def stop_self_pod() -> None:
     )
 
 
+def _run_step(cmd: list[str], timeout: int) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()[-350:]
+        return proc.returncode, tail or "ok"
+    except Exception as exc:
+        return 1, f"{type(exc).__name__}: {exc}"
+
+
 def process_job(job: dict, yt_mode: str) -> None:
     jid = str(job.get("id", ""))
     konu = str(job.get("konu", "Bilinmeyen konu"))
@@ -64,6 +81,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     sahneler = int(job.get("sahneler", 2))
     res = str(job.get("cozunurluk", "720p60"))
     tts = str(job.get("tts", "oto"))
+    py_bin = _pick_python()
 
     t0 = time.time()
     notify_done(
@@ -73,33 +91,45 @@ def process_job(job: dict, yt_mode: str) -> None:
         f"• Ayarlar: {sure}sn • {sahneler} sahne • {res} • TTS: {tts}\n"
         f"• Yayın modu: {yt_mode}",
     )
-    # Yerel :8080 video motoru ucu (MERT_RENDER_URL ile ozellestirilebilir)
-    render_url = os.environ.get("MERT_RENDER_URL", "http://127.0.0.1:8080/generate").strip()
-    render_note = ""
-    try:
-        res_data = _http_json(
-            render_url,
-            method="POST",
-            payload={
-                "prompt": konu,
-                "duration": sure,
-                "scenes": sahneler,
-                "resolution": res,
-                "tts": tts,
-                "auto_upload": yt_mode == "auto",
-            },
-        )
-        render_note = str(res_data.get("status") or res_data.get("output") or "ok")
-    except Exception as exc:
-        render_note = f"render ucu yanit vermedi: {exc}"
+
+    notes: list[str] = []
+    gen_res = "720p" if "720" in res else "1080p"
+    if os.path.exists("video/generate.py"):
+        cmd = [py_bin, "video/generate.py", "--prompt", konu, "--resolution", gen_res]
+        if "60" in res and gen_res == "1080p":
+            cmd.append("--hd60")
+        rc, out = _run_step(cmd, RENDER_TIMEOUT_SEC)
+        notes.append(f"render rc={rc}: {out[:160]}")
+    else:
+        render_url = os.environ.get("MERT_RENDER_URL", "http://127.0.0.1:8080/generate").strip()
+        try:
+            res_data = _http_json(
+                render_url,
+                method="POST",
+                payload={
+                    "prompt": konu,
+                    "duration": sure,
+                    "scenes": sahneler,
+                    "resolution": res,
+                    "tts": tts,
+                    "auto_upload": yt_mode == "auto",
+                },
+            )
+            notes.append(f"api: {res_data.get('status') or 'ok'}")
+        except Exception as exc:
+            notes.append(f"api hata: {exc}")
+
+    if yt_mode == "auto" and os.path.exists("video/yayinla.py"):
+        rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
+        notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
 
     elapsed = round(time.time() - t0, 1)
     notify_done(
         jid,
-        f"✅ VDS KUYRUK İŞİ TAMAMLANDI (#{jid})\n"
+        f"✅ VDS KUYRUK İŞİ BİTTİ (#{jid})\n"
         f"• Konu: {konu}\n"
         f"• Ayar: {sure}sn • {res} • TTS: {tts}\n"
-        f"• Sonuç: {render_note}\n"
+        f"• Sonuç: {' | '.join(notes)}\n"
         f"• Süre: {elapsed} sn • Yayın modu: {yt_mode}",
     )
 
@@ -121,11 +151,13 @@ def main() -> None:
                 if idle_since is None:
                     idle_since = time.time()
                 elif oto != "on" and (time.time() - idle_since) >= IDLE_STOP_SEC:
-                    notify_done("", f"🛑 Kuyruk boş ({IDLE_STOP_SEC}sn) — pod otomatik kapatılıyor ($0/saat).")
+                    notify_done("", f"💤 Kuyruk {IDLE_STOP_SEC} sn boş kaldı; pod otomatik durduruluyor ($0/saat).")
                     stop_self_pod()
-                    break
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            print(f"[daemon] gecici hata: {exc}", flush=True)
+                    return
+        except urllib.error.HTTPError as exc:
+            print(f"[daemon] HTTP {exc.code}: {exc.reason}")
+        except Exception as exc:
+            print(f"[daemon] hata: {exc}")
         time.sleep(POLL_SEC)
 
 
