@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set +e
 
 # Mert Engine — RunPod VDS otomatik kurulum ve baslangic scripti
 REPO_URL="https://github.com/Mert-Keskin3444444/Repository.git"
