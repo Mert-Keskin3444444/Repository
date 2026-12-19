@@ -1078,7 +1078,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       {
         inline_keyboard: [
           [
-            { text: "📝 Senaryo Çıkar", callback_data: `/senaryo ${konu.slice(0, 40)}` },
+            { text: "📝 Senaryo Çıkar", callback_data: `/senaryo ${konu.slice(0, 22)}` },
             { text: "🎥 Video Motoru", callback_data: "/video_durum" },
           ],
           [
