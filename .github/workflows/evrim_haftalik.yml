@@ -1,0 +1,21 @@
+name: Haftalık Evrim ve Sağlık Kontrolü
+
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Her Pazartesi 09:00 UTC
+  workflow_dispatch:
+
+jobs:
+  evrim-kontrol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Pytest kurulumu
+        run: python -m pip install --upgrade pip pytest
+      - name: Evrim ve Telegram testlerini çalıştır
+        run: python -m pytest tests/test_evrim.py tests/test_telegram_bot.py -q
+      - name: Sözdizimi kontrolü
+        run: python -m py_compile video/evrim_analiz.py video/telegram_bot.py video/evrim/*.py video/telegram/*.py
