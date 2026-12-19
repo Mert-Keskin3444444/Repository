@@ -1713,34 +1713,57 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
 }
 
 async function transcribeTelegramVoice(env, fileId) {
-  if (!env.GROQ_API_KEY) return "";
   try {
     const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
     const filePath = fInfo?.result?.file_path;
-    if (!filePath) return "";
+    if (!filePath) return { text: "", error: "Telegram dosya yolu alınamadı" };
 
     const audioRes = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${filePath}`, {
       signal: AbortSignal.timeout(10000),
     });
-    if (!audioRes.ok) return "";
-    const audioBlob = await audioRes.blob();
+    if (!audioRes.ok) return { text: "", error: `Ses indirilemedi (${audioRes.status})` };
+    const buf = await audioRes.arrayBuffer();
 
-    const ext = String(filePath).split(".").pop() || "ogg";
-    const form = new FormData();
-    form.append("file", audioBlob, `voice.${ext}`);
-    form.append("model", "whisper-large-v3-turbo");
-    form.append("language", "tr");
+    // Groq Whisper .oga uzantısını reddeder -> her zaman .ogg + audio/ogg olarak gönder
+    const rawExt = String(filePath).split(".").pop()?.toLowerCase() || "ogg";
+    const allowedExts = ["ogg", "mp3", "wav", "m4a", "webm", "flac", "mp4", "mpeg", "mpga"];
+    const ext = allowedExts.includes(rawExt) ? rawExt : "ogg";
+    const mime = ext === "mp3" ? "audio/mpeg" : ext === "wav" ? "audio/wav" : ext === "m4a" ? "audio/mp4" : "audio/ogg";
 
-    const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-      method: "POST",
-      signal: AbortSignal.timeout(15000),
-      headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: form,
-    });
-    const data = await trRes.json().catch(() => ({}));
-    return String(data?.text || "").trim();
-  } catch {
-    return "";
+    let lastErr = "";
+    if (env.GROQ_API_KEY) {
+      const form = new FormData();
+      form.append("file", new Blob([buf], { type: mime }), `voice.${ext}`);
+      form.append("model", "whisper-large-v3-turbo");
+      form.append("language", "tr");
+
+      const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+        headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
+        body: form,
+      });
+      const data = await trRes.json().catch(() => ({}));
+      const txt = String(data?.text || "").trim();
+      if (txt) return { text: txt, error: "" };
+      lastErr = data?.error?.message || `Groq HTTP ${trRes.status}`;
+    }
+
+    // Yedek: Cloudflare Workers AI Whisper
+    if (env.AI) {
+      try {
+        const res = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+          audio: [...new Uint8Array(buf)],
+        });
+        const txt = String(res?.text || "").trim();
+        if (txt) return { text: txt, error: "" };
+      } catch (e) {
+        lastErr = String(e?.message || e);
+      }
+    }
+    return { text: "", error: lastErr || "Çözümlenemedi" };
+  } catch (e) {
+    return { text: "", error: String(e?.message || e) };
   }
 }
 
@@ -1785,9 +1808,14 @@ export default {
           const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
           await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
         } else if (voice?.file_id) {
-          const transcript = await transcribeTelegramVoice(env, voice.file_id);
+          const { text: transcript, error } = await transcribeTelegramVoice(env, voice.file_id);
           if (!transcript) {
-            await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, "🎙 Ses kaydı çözümlenemedi, tekrar dener misin?");
+            await tgRender(
+              env.TELEGRAM_BOT_TOKEN,
+              chatId,
+              null,
+              `🎙 Ses kaydı çözümlenemedi: ${error || "tekrar dener misin?"}`
+            );
           } else {
             await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `🎙 Anladım: "${transcript}"`);
             await runCommand(transcript, env, chatId, null);
