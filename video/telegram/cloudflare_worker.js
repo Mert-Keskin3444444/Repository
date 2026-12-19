@@ -17,13 +17,13 @@ const GITHUB_REPO = "Mert-Keskin3444444/Repository";
 const PANEL_KEYBOARD = {
   inline_keyboard: [
     [
-      { text: "📊 Durum", callback_data: "/durum" },
-      { text: "💰 Bakiye", callback_data: "/bakiye" },
+      { text: "🖥 Podlar (Aç/Kapat)", callback_data: "/podlar" },
       { text: "⚡ Özet", callback_data: "/ozet" },
     ],
     [
-      { text: "🟢 Pod Aç", callback_data: "/ac" },
-      { text: "⚪ Pod Kapat", callback_data: "/kapat" },
+      { text: "📊 Durum", callback_data: "/durum" },
+      { text: "💰 Bakiye", callback_data: "/bakiye" },
+      { text: "💸 Fiyat", callback_data: "/fiyat" },
     ],
     [
       { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
@@ -31,7 +31,7 @@ const PANEL_KEYBOARD = {
     ],
     [
       { text: "📦 GitHub Son", callback_data: "/repo" },
-      { text: "💸 Fiyat", callback_data: "/fiyat" },
+      { text: "🏓 Ping", callback_data: "/ping" },
     ],
   ],
 };
@@ -60,6 +60,41 @@ async function runpodGql(apiKey, query, variables = null) {
   return res.json();
 }
 
+async function sendPodToggleMenu(env, chatId, headerText = "") {
+  const d = await runpodGql(
+    env.RUNPOD_API_KEY,
+    "{ myself { clientBalance pods { id name desiredStatus } } }"
+  );
+  const me = d?.data?.myself || {};
+  const bal = Number(me.clientBalance || 0).toFixed(2);
+  const pods = me.pods || [];
+
+  const rows = [];
+  for (const p of pods) {
+    const isRunning = p.desiredStatus === "RUNNING";
+    const label = isRunning
+      ? `🟢 ${p.name} (${p.id.slice(0, 6)}) → Kapat`
+      : `⚪ ${p.name} (${p.id.slice(0, 6)}) → Aç`;
+    const action = isRunning ? `/kapat ${p.id}` : `/ac ${p.id}`;
+    rows.push([{ text: label, callback_data: action }]);
+  }
+  rows.push([
+    { text: "🔄 Yenile", callback_data: "/podlar" },
+    { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
+  ]);
+  rows.push([{ text: "⬅ Ana Panel", callback_data: "/panel" }]);
+
+  const title = [
+    headerText,
+    `💰 RunPod Bakiye: $${bal}`,
+    "Dokun → Pod tek tıkla açılsın / kapansın:",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  await tgSend(env.TELEGRAM_BOT_TOKEN, chatId, title, { inline_keyboard: rows });
+}
+
 async function runCommand(cmdText, env, chatId) {
   const t0 = Date.now();
   const parts = cmdText.trim().split(/\s+/);
@@ -73,7 +108,7 @@ async function runCommand(cmdText, env, chatId) {
       [
         "⚡ Mert Engine 7/24 Bulut Kumanda",
         "Butonlara dokun veya komut yaz:",
-        "/panel — Tek tık kontrol paneli",
+        "/podlar — Canlı pod listesi (tek tık Aç/Kapat)",
         "/ozet — Bakiye + Pod + GitHub tek özet",
         "/durum — Tüm podlar ve bakiye",
         "/bakiye — Kalan A40 saati",
@@ -87,6 +122,11 @@ async function runCommand(cmdText, env, chatId) {
       ].join("\n"),
       PANEL_KEYBOARD
     );
+    return;
+  }
+
+  if (cmd === "/podlar") {
+    await sendPodToggleMenu(env, chatId);
     return;
   }
 
@@ -174,7 +214,7 @@ async function runCommand(cmdText, env, chatId) {
       { id: podId }
     );
     const st = d?.data?.podResume?.desiredStatus || "UNKNOWN";
-    await tgSend(env.TELEGRAM_BOT_TOKEN, chatId, `🟢 Pod başlatıldı (${podId}): ${st}`);
+    await sendPodToggleMenu(env, chatId, `🟢 Pod başlatıldı (${podId}): ${st}`);
     return;
   }
 
@@ -185,7 +225,7 @@ async function runCommand(cmdText, env, chatId) {
       { id: podId }
     );
     const st = d?.data?.podStop?.desiredStatus || "UNKNOWN";
-    await tgSend(env.TELEGRAM_BOT_TOKEN, chatId, `⚪ Pod durduruldu (${podId}): ${st} ($0/saat)`);
+    await sendPodToggleMenu(env, chatId, `⚪ Pod durduruldu (${podId}): ${st} ($0/saat)`);
     return;
   }
 
@@ -196,7 +236,7 @@ async function runCommand(cmdText, env, chatId) {
     );
     const running = (d?.data?.myself?.pods || []).filter((p) => p.desiredStatus === "RUNNING");
     if (running.length === 0) {
-      await tgSend(env.TELEGRAM_BOT_TOKEN, chatId, "Zaten çalışan pod yok ($0/saat).");
+      await sendPodToggleMenu(env, chatId, "Zaten çalışan pod yok ($0/saat).");
     } else {
       const stopped = [];
       for (const p of running) {
@@ -207,10 +247,10 @@ async function runCommand(cmdText, env, chatId) {
         );
         stopped.push(`${p.name} (${p.id})`);
       }
-      await tgSend(
-        env.TELEGRAM_BOT_TOKEN,
+      await sendPodToggleMenu(
+        env,
         chatId,
-        `🛑 Tüm çalışan podlar durduruldu ($0/saat):\n- ${stopped.join("\n- ")}`
+        `🛑 Tüm çalışan podlar durduruldu ($0/saat): ${stopped.join(", ")}`
       );
     }
     return;
