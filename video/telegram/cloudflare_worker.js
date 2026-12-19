@@ -32,14 +32,17 @@ const MAIN_MENU = {
 const VIDEO_MENU = {
   inline_keyboard: [
     [
+      { text: "🪄 Sihirbazla Üret (AI)", callback_data: "/uret_sihirbaz" },
       { text: "🎥 Video Motoru", callback_data: "/video_durum" },
-      { text: "📋 Üretim Kuyruğu", callback_data: "/uret_liste" },
     ],
     [
+      { text: "📋 Üretim Kuyruğu", callback_data: "/uret_liste" },
       { text: "🔗 Video Linki", callback_data: "/link" },
-      { text: "🖥 Podlar", callback_data: "/podlar" },
     ],
-    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+    [
+      { text: "🖥 Podlar", callback_data: "/podlar" },
+      { text: "⬅ Ana Menü", callback_data: "/panel" },
+    ],
   ],
 };
 
@@ -133,6 +136,10 @@ async function renderPodMenu(env, chatId, messageId, header = "") {
       },
     ];
   });
+  rows.push([
+    { text: "🪄 Video Üret (AI)", callback_data: "/uret_sihirbaz" },
+    { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+  ]);
   rows.push([
     { text: "➕ Yeni Pod Aç", callback_data: "/yeni_pod" },
     { text: "🗑 Pod Sil", callback_data: "/sil_liste" },
@@ -1110,6 +1117,143 @@ async function runCommand(cmdText, env, chatId, messageId) {
       }
     }
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), SYSTEM_MENU);
+    return;
+  }
+
+  if (cmd === "/uret_sihirbaz") {
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      "🪄 AI VİDEO SİHİRBAZI (1/3)\nNe tarz bir video üretelim? Birini seç (ya da kendi konunu direkt /uret <konu> olarak yaz):",
+      {
+        inline_keyboard: [
+          [
+            { text: "🎬 Sinematik", callback_data: "/uret_tarz sinematik" },
+            { text: "🧸 Pixar 3D", callback_data: "/uret_tarz pixar" },
+          ],
+          [
+            { text: "🎌 Anime", callback_data: "/uret_tarz anime" },
+            { text: "🔥 Viral Shorts", callback_data: "/uret_tarz viral" },
+          ],
+          [
+            { text: "😱 Korku / Gizem", callback_data: "/uret_tarz korku" },
+            { text: "🤖 Son Fener (Pıt)", callback_data: "/uret_tarz fener" },
+          ],
+          [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
+        ],
+      }
+    );
+    return;
+  }
+
+  if (cmd === "/uret_tarz") {
+    const tarz = String(parts[1] || "sinematik").toLowerCase();
+    const tarzLabels = {
+      sinematik: "Sinematik",
+      pixar: "Pixar 3D",
+      anime: "Anime",
+      viral: "Viral Shorts",
+      korku: "Korku / Gizem",
+      fener: "Son Fener (Pıt)",
+    };
+    const label = tarzLabels[tarz] || tarz;
+    let ideas = [
+      `Karanlık ormanda parlayan gizemli kapı (${label})`,
+      `Zamanı durduran eski cep saati (${label})`,
+      `Bulutların üstündeki terk edilmiş şehir (${label})`,
+    ];
+    if (env.GROQ_API_KEY) {
+      const r = await askGroq(
+        env,
+        `"${label}" tarzında YouTube Shorts için 3 farklı, aşırı merak uyandıran tek cümlelik Türkçe video fikri üret. SADECE JSON dizi döndür: ["fikir 1","fikir 2","fikir 3"]`,
+        []
+      );
+      const m = String(r || "").match(/\[[\s\S]*\]/);
+      if (m) {
+        try {
+          const parsed = JSON.parse(m[0]);
+          if (Array.isArray(parsed) && parsed.length >= 2) {
+            ideas = parsed.slice(0, 3).map((x) => String(x).slice(0, 140));
+          }
+        } catch {
+          // varsayılan fikirler kalır
+        }
+      }
+    }
+    const baseKey = String(Date.now()).slice(-7);
+    const rows = [];
+    const lines = [`🪄 AI VİDEO SİHİRBAZI (2/3) — ${label}`, "Bir fikir seç, prompt + kuyruk otomatik oluşsun:", ""];
+    for (let i = 0; i < ideas.length; i++) {
+      const k = `${baseKey}_${i}`;
+      if (env.CHAT_MEMORY) {
+        await env.CHAT_MEMORY.put(
+          `wiz:${k}`,
+          JSON.stringify({ tarz: label, fikir: ideas[i] }),
+          { expirationTtl: 3600 }
+        ).catch(() => {});
+      }
+      lines.push(`${i + 1}) ${ideas[i]}`);
+      rows.push([{ text: `${i + 1}) ${ideas[i].slice(0, 36)}`, callback_data: `/uret_sec ${k}` }]);
+    }
+    rows.push([
+      { text: "🔄 Yeni Fikirler", callback_data: `/uret_tarz ${tarz}` },
+      { text: "⬅ Tarz Seç", callback_data: "/uret_sihirbaz" },
+    ]);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), { inline_keyboard: rows });
+    return;
+  }
+
+  if (cmd === "/uret_sec") {
+    const k = String(parts[1] || "").trim();
+    const item = env.CHAT_MEMORY ? await env.CHAT_MEMORY.get(`wiz:${k}`, { type: "json" }).catch(() => null) : null;
+    if (!item?.fikir) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Fikrin süresi dolmuş, yeniden seç:", VIDEO_MENU);
+      return;
+    }
+    const fullTopic = `[${item.tarz}] ${item.fikir}`;
+    let pkg = "";
+    if (env.GROQ_API_KEY) {
+      pkg = await askGroq(
+        env,
+        `Şu Shorts videosu için hazır üretim paketi yaz: "${fullTopic}"\nFormat (kısa ve net):\n1) BAŞLIK (#Shorts)\n2) AÇIKLAMA + 5 hashtag\n3) Wan 2.1 İNGİLİZCE GÖRSEL PROMPT (tek paragraf, sinematik, yüksek detay)`,
+        []
+      );
+    }
+    let kuyruk = [];
+    if (env.CHAT_MEMORY) {
+      try {
+        const saved = await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" });
+        if (Array.isArray(saved)) kuyruk = saved;
+      } catch {
+        kuyruk = [];
+      }
+      kuyruk.push({
+        id: String(Date.now()).slice(-6),
+        konu: fullTopic,
+        tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
+      });
+      await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify(kuyruk.slice(-30))).catch(() => {});
+      await env.CHAT_MEMORY.delete(`wiz:${k}`).catch(() => {});
+    }
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      `✅ KUYRUĞA EKLENDİ (#${kuyruk.length})\n🎬 ${fullTopic}\n\n${pkg || "Prompt hazır."}`.slice(0, 3900),
+      {
+        inline_keyboard: [
+          [
+            { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+            { text: "🖥 Podlar", callback_data: "/podlar" },
+          ],
+          [
+            { text: "🪄 Yeni Sihirbaz", callback_data: "/uret_sihirbaz" },
+            { text: "📋 Kuyruk", callback_data: "/uret_liste" },
+          ],
+        ],
+      }
+    );
     return;
   }
 
