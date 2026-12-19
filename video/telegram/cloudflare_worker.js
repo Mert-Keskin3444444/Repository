@@ -1121,11 +1121,41 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/uret_sihirbaz") {
+    const forcePrep = String(parts[1] || "").toLowerCase() === "hazirla";
+    let statusBanner = "ℹ️ Sadece fikir/prompt hazırlama modu (GPU kapalı, $0/saat).";
+    if (!forcePrep) {
+      const rp = await runpodGql(
+        env.RUNPOD_API_KEY,
+        "{ myself { pods { id name desiredStatus machine { gpuDisplayName } } } }"
+      );
+      const runningPods = (rp?.data?.myself?.pods || []).filter((p) => p.desiredStatus === "RUNNING");
+      if (!runningPods.length) {
+        await tgRender(
+          env.TELEGRAM_BOT_TOKEN,
+          chatId,
+          messageId,
+          "⏳ SİSTEM HENÜZ AÇIK DEĞİL!\nŞu an çalışan RunPod podu yok ($0/saat).\n\nPodu açıp açıldığını doğruladıktan sonra üretime izin verilir:",
+          {
+            inline_keyboard: [
+              [
+                { text: "🖥 Podlar → Aç", callback_data: "/podlar" },
+                { text: "🔄 Tekrar Kontrol Et", callback_data: "/uret_sihirbaz" },
+              ],
+              [{ text: "📝 Yine de Prompt/Fikir Hazırla", callback_data: "/uret_sihirbaz hazirla" }],
+              [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
+            ],
+          }
+        );
+        return;
+      }
+      const p = runningPods[0];
+      statusBanner = `✅ POD AÇIK & HAZIR: ${p.name} (${p.machine?.gpuDisplayName || "GPU"})`;
+    }
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "🪄 AI VİDEO SİHİRBAZI (1/3)\nNe tarz bir video üretelim? Birini seç (ya da kendi konunu direkt /uret <konu> olarak yaz):",
+      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3)\nNe tarz bir video üretelim? Birini seç:`,
       {
         inline_keyboard: [
           [
