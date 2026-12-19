@@ -76,11 +76,11 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
         return 1, f"{type(exc).__name__}: {exc}"
 
 
-def _latest_mp4_path() -> str | None:
-    """En yeni uretilen mp4 dosyasinin yolunu dondurur."""
+def _latest_mp4_path(min_mtime: float = 0.0) -> str | None:
+    """En yeni uretilen mp4 dosyasinin yolunu dondurur (min_mtime verilince eski dosyalari atlar)."""
     newest_path = None
-    newest_mtime = 0.0
-    for d in ("outputs", "/workspace/Repository/outputs", "/workspace/outputs"):
+    newest_mtime = min_mtime
+    for d in ("outputs", "/workspace/Repository/outputs", "/workspace/outputs", "/workspace/video/outputs"):
         if not os.path.isdir(d):
             continue
         try:
@@ -290,7 +290,7 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append(f"api hata: {exc}")
 
     if render_ok and "4k" in res.lower():
-        mp4_4k_in = _latest_mp4_path()
+        mp4_4k_in = _latest_mp4_path(min_mtime=t0)
         if mp4_4k_in:
             from pathlib import Path as _Path
             _p4 = _Path(mp4_4k_in)
@@ -308,7 +308,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     aud_ok = False
     aud_path = ""
     if render_ok:
-        mp4_raw = _latest_mp4_path()
+        mp4_raw = _latest_mp4_path(min_mtime=t0)
         if mp4_raw:
             try:
                 import sys as _sys
