@@ -816,7 +816,27 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  const aiReply = await askGemini(env, cmdText, chatId, true);
+  let queryText = cmdText;
+  const looksLikeQuestion =
+    /\?/.test(cmdText) ||
+    (cmdText.split(/\s+/).length >= 3 &&
+      /\b(kim|nedir|nasil|nerede|neden|kac|ne zaman|fiyat|kur|dolar|euro|altin|hava|haber|mac|skor|guncel|bugun|yarin|son|yeni|kac tl|kac dolar)\b/i.test(
+        cmdText
+          .toLowerCase()
+          .replace(/ı/g, "i")
+          .replace(/ğ/g, "g")
+          .replace(/ü/g, "u")
+          .replace(/ş/g, "s")
+          .replace(/ö/g, "o")
+          .replace(/ç/g, "c")
+      ));
+  if (looksLikeQuestion) {
+    const hits = await webSearch(cmdText);
+    if (hits) {
+      queryText = `${cmdText}\n\n[Canlı internet arama sonuçları:\n${hits}\n]`;
+    }
+  }
+  const aiReply = await askGemini(env, queryText, chatId, true);
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
 }
 
