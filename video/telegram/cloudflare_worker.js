@@ -1379,9 +1379,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
             { text: curSure === "30" ? "✅ 30s" : "30s", callback_data: "/uret_sure 30" },
           ],
           [
-            { text: curRes === "720p" ? "✅ 720p" : "720p", callback_data: "/uret_res 720p" },
+            { text: curRes === "720p60" ? "✅ 720p 60fps" : "720p 60fps", callback_data: "/uret_res 720p60" },
             { text: curRes === "1080p60" ? "✅ 1080p 60fps" : "1080p 60fps", callback_data: "/uret_res 1080p60" },
-            { text: curRes === "4K24" ? "✅ 4K 24fps" : "4K 24fps", callback_data: "/uret_res 4K24" },
+            { text: curRes === "4K60" ? "✅ 4K 60fps" : "4K 60fps", callback_data: "/uret_res 4K60" },
           ],
           [
             { text: curTts === "oto" ? "✅ Oto" : "Oto", callback_data: "/uret_tts oto" },
