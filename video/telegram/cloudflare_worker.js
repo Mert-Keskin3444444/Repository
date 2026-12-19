@@ -992,7 +992,7 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   let debugErr = "";
   if (env.AI) {
     const imgArray = Array.from(bytes);
-    for (const model of ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/llava-hf/llava-1.5-7b-hf"]) {
+    for (const model of ["@cf/moondream/moondream3.1-9B-A2B", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"]) {
       try {
         const res = await env.AI.run(model, {
           image: imgArray,
