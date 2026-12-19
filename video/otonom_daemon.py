@@ -236,6 +236,19 @@ def process_job(job: dict, yt_mode: str) -> None:
         except Exception as exc:
             notes.append(f"api hata: {exc}")
 
+    if render_ok:
+        mp4_raw = _latest_mp4_path()
+        if mp4_raw:
+            try:
+                import sys as _sys
+                if "video" not in _sys.path:
+                    _sys.path.insert(0, "video")
+                from otonom_audio import mux_mood_audio
+                aud_ok, aud_path, aud_info = mux_mood_audio(mp4_raw, f"{konu} {prompt_text}")
+                notes.append(f"ses {'OK' if aud_ok else 'ATLANDI'}: {aud_info}")
+            except Exception as exc:
+                notes.append(f"ses ATLANDI: {type(exc).__name__}: {exc}")
+
     if yt_mode == "auto":
         fps = _latest_mp4_fps()
         mp4_path = _latest_mp4_path()
