@@ -70,8 +70,29 @@ def build_mood_music(mood: str, duration: float, out_wav: str) -> bool:
         return False
 
 
+def build_turkish_tts(topic_text: str, out_wav: str) -> bool:
+    """RunPod uzerinde /workspace/video/tts.py varsa Turkce seslendirme uretir."""
+    tts_py = "/workspace/envs/tts/bin/python"
+    tts_script = "/workspace/video/tts.py"
+    if not (os.path.exists(tts_py) and os.path.exists(tts_script)):
+        return False
+    clean_text = " ".join((topic_text or "").split())[:280]
+    if not clean_text:
+        return False
+    try:
+        proc = subprocess.run(
+            [tts_py, tts_script, "--text", clean_text, "--out", out_wav],
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        return proc.returncode == 0 and os.path.isfile(out_wav)
+    except Exception:
+        return False
+
+
 def mux_mood_audio(video_path: str, topic_text: str) -> tuple[bool, str, str]:
-    """Videoya mood'a gore muzik gomup yeni _sesli.mp4 yolunu dondurur.
+    """Videoya mood'a gore muzik (ve varsa Turkce TTS seslendirme) gomup yeni _sesli.mp4 dondurur.
 
     Returns: (ok, output_path, info_note)
     """
@@ -81,31 +102,51 @@ def mux_mood_audio(video_path: str, topic_text: str) -> tuple[bool, str, str]:
     dur = probe_duration(video_path)
     p = Path(video_path)
     music_wav = str(p.with_name(f"{p.stem}_{mood}_music.wav"))
+    tts_wav = str(p.with_name(f"{p.stem}_tts.wav"))
     out_mp4 = str(p.with_name(f"{p.stem}_sesli.mp4"))
 
     if not build_mood_music(mood, dur, music_wav):
         return False, video_path, f"muzik uretilemedi (mood={mood})"
 
-    cmd = [
-        "ffmpeg", "-y",
-        "-i", video_path,
-        "-i", music_wav,
-        "-map", "0:v:0",
-        "-map", "1:a:0",
-        "-c:v", "copy",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        "-shortest",
-        out_mp4,
-    ]
+    has_tts = build_turkish_tts(topic_text, tts_wav)
+    if has_tts:
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", video_path,
+            "-i", music_wav,
+            "-i", tts_wav,
+            "-filter_complex", "[1:a]volume=0.22[m];[2:a]volume=1.0[v];[m][v]amix=inputs=2:duration=first:dropout_transition=2[a]",
+            "-map", "0:v:0",
+            "-map", "[a]",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-shortest",
+            out_mp4,
+        ]
+    else:
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", video_path,
+            "-i", music_wav,
+            "-map", "0:v:0",
+            "-map", "1:a:0",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-shortest",
+            out_mp4,
+        ]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
         if proc.returncode == 0 and os.path.isfile(out_mp4):
-            try:
-                os.remove(music_wav)
-            except OSError:
-                pass
-            return True, out_mp4, f"mood={mood} dur={dur:.1f}s"
+            for tmp in (music_wav, tts_wav):
+                try:
+                    if os.path.isfile(tmp):
+                        os.remove(tmp)
+                except OSError:
+                    pass
+            return True, out_mp4, f"mood={mood} tts={'on' if has_tts else 'off'} dur={dur:.1f}s"
         return False, video_path, (proc.stderr or "ffmpeg hata")[-160:]
     except Exception as exc:
         return False, video_path, f"{type(exc).__name__}: {exc}"
