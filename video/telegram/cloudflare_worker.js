@@ -1392,7 +1392,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       const pickA = worlds[Math.floor(Math.random() * worlds.length)];
       const pickB = worlds[Math.floor(Math.random() * worlds.length)];
       const seed = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 999999)}`;
-      for (const model of ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]) {
+      for (const model of ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]) {
         try {
           const gr = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
@@ -1477,7 +1477,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         `3) 4 SAHNE (Sahne 1..4):\n` +
         `   - Türkçe Seslendirme (1 vurucu cümle)\n` +
         `   - İngilizce Wan 2.1 Prompt (kamera, hareket, ışık, doku, atmosfer dahil 35-55 kelimelik detaylı sinematik paragraf; 9:16 vertical format)`;
-      for (const model of ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]) {
+      for (const model of ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]) {
         try {
           const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
