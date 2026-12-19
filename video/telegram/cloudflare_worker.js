@@ -627,12 +627,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/video_durum") {
-    const url = `https://${podId}-8080.proxy.runpod.net/`;
     const rp = await runpodGql(
       env.RUNPOD_API_KEY,
       "{ myself { pods { id name desiredStatus } } }"
     );
-    const podObj = (rp?.data?.myself?.pods || []).find((p) => p.id === podId);
+    const pods = rp?.data?.myself?.pods || [];
+    const activePod =
+      pods.find((p) => p.id === podId && p.desiredStatus === "RUNNING") ||
+      pods.find((p) => p.desiredStatus === "RUNNING");
+    const podObj = activePod || pods.find((p) => p.id === podId);
+    const activePodId = podObj?.id || podId;
+    const url = `https://${activePodId}-8080.proxy.runpod.net/`;
     const podRunning = podObj?.desiredStatus === "RUNNING";
     let online = false;
     let code = 0;
