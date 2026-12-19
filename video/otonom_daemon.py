@@ -246,6 +246,8 @@ def process_job(job: dict, yt_mode: str) -> None:
         except Exception as exc:
             notes.append(f"api hata: {exc}")
 
+    aud_ok = False
+    aud_path = ""
     if render_ok:
         mp4_raw = _latest_mp4_path()
         if mp4_raw:
@@ -260,12 +262,17 @@ def process_job(job: dict, yt_mode: str) -> None:
                 notes.append(f"ses ATLANDI: {type(exc).__name__}: {exc}")
 
     if yt_mode == "auto":
+        import re as _re
+        clean_title = _re.sub(r"^\[[^\]]*\]\s*", "", konu).strip() or konu
         fps = _latest_mp4_fps()
-        mp4_path = _latest_mp4_path()
-        if "60" in res and fps is not None and fps < 50:
-            notes.append(f"youtube ENGELLENDİ: video {fps:.1f} fps (60 fps değil)")
+        mp4_path = aud_path if (aud_ok and aud_path) else _latest_mp4_path()
+        if "60" in res and (fps is None or fps < 50):
+            fps_txt = "ölçülemedi" if fps is None else f"{fps:.1f} fps"
+            notes.append(f"youtube ENGELLENDİ: video {fps_txt} (60 fps zorunlu)")
+        elif not aud_ok:
+            notes.append("youtube ENGELLENDİ: ses/müzik eklenemedi (sessiz video yüklenmez)")
         elif render_ok and mp4_path:
-            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, konu, prompt_text)
+            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, clean_title, prompt_text)
             notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
         elif os.path.exists("video/yayinla.py"):
             rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
