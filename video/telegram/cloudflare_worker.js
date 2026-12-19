@@ -1253,11 +1253,47 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const fullTopic = `[${item.tarz}] ${item.fikir}`;
     let pkg = "";
     if (env.GROQ_API_KEY) {
-      pkg = await askGroq(
-        env,
-        `Şu Shorts videosu için hazır üretim paketi yaz: "${fullTopic}"\nFormat (kısa ve net):\n1) BAŞLIK (#Shorts)\n2) AÇIKLAMA + 5 hashtag\n3) Wan 2.1 İNGİLİZCE GÖRSEL PROMPT (tek paragraf, sinematik, yüksek detay)`,
-        []
-      );
+      const dirSys =
+        "Sen dünya çapında bir YouTube Shorts yönetmeni ve Wan 2.1 prompt mühendisisin. " +
+        "Kısa veya yüzeysel yazma; her sahne için kamera açısı, lens, hareket, ışık, renk paleti ve atmosfer içeren " +
+        "UZUN, SİNEMATİK ve BİREBİR KOPYALA-YAPIŞTIR üretime hazır İngilizce Wan 2.1 promptları yaz.";
+      const dirUser =
+        `Şu Shorts videosu için eksiksiz üretim paketi yaz: "${fullTopic}"\n\n` +
+        `Zorunlu format:\n` +
+        `1) BAŞLIK (merak uyandıran + #Shorts)\n` +
+        `2) AÇIKLAMA + 5 Hashtag\n` +
+        `3) 4 SAHNE (Sahne 1..4):\n` +
+        `   - Türkçe Seslendirme (1 vurucu cümle)\n` +
+        `   - İngilizce Wan 2.1 Prompt (kamera, hareket, ışık, doku, atmosfer dahil 35-55 kelimelik detaylı sinematik paragraf; 9:16 vertical format)`;
+      for (const model of ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]) {
+        try {
+          const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            signal: AbortSignal.timeout(20000),
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${env.GROQ_API_KEY}`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: "system", content: dirSys },
+                { role: "user", content: dirUser },
+              ],
+              temperature: 0.65,
+              max_tokens: 1600,
+            }),
+          });
+          const d = await r.json().catch(() => ({}));
+          const txt = d?.choices?.[0]?.message?.content?.trim() || "";
+          if (txt.length > 80) {
+            pkg = txt;
+            break;
+          }
+        } catch {
+          // sonraki modele geç
+        }
+      }
     }
     let kuyruk = [];
     if (env.CHAT_MEMORY) {
