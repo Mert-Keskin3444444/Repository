@@ -105,13 +105,16 @@ async function renderPodMenu(env, chatId, messageId, header = "") {
   });
   rows.push([
     { text: "➕ Yeni Pod Aç", callback_data: "/yeni_pod" },
-    { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
+    { text: "🗑 Pod Sil", callback_data: "/sil_liste" },
   ]);
   rows.push([
+    { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
     { text: "🔄 Yenile", callback_data: "/podlar" },
-    { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
   ]);
-  rows.push([{ text: "⬅ Ana Menü", callback_data: "/panel" }]);
+  rows.push([
+    { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
+    { text: "⬅ Ana Menü", callback_data: "/panel" },
+  ]);
 
   const text = [
     header,
@@ -267,6 +270,61 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const note = created
       ? `✅ Pod açıldı: ${created.name} (${created.id}) — ${created.desiredStatus}`
       : `❌ Pod açılamadı: ${errMsg || "stok/bölge uygun değil"}`;
+    await renderPodMenu(env, chatId, messageId, note);
+    return;
+  }
+
+  if (cmd === "/sil_liste") {
+    const d = await runpodGql(
+      env.RUNPOD_API_KEY,
+      "{ myself { pods { id name desiredStatus } } }"
+    );
+    const pods = d?.data?.myself?.pods || [];
+    const rows = pods.map((p) => [
+      {
+        text: `🗑 ${p.name} (${p.id.slice(0, 6)}) • ${p.desiredStatus}`,
+        callback_data: `/onay_sil ${p.id}`,
+      },
+    ]);
+    rows.push([{ text: "⬅ Podlara Dön", callback_data: "/podlar" }]);
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      "🗑 POD SİL\n(600 GB esp5gmxb9r ağ diskine DOKUNULMAZ, sadece pod konteyneri silinir):",
+      { inline_keyboard: rows }
+    );
+    return;
+  }
+
+  if (cmd === "/onay_sil") {
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      `⚠️ SON ONAY: ${podId} podu kalıcı silinsin mi?\n(600 GB esp5gmxb9r ağ diski güvende kalır.)`,
+      {
+        inline_keyboard: [
+          [
+            { text: "✅ Evet, Sil", callback_data: `/sil_pod ${podId}` },
+            { text: "❌ İptal", callback_data: "/sil_liste" },
+          ],
+        ],
+      }
+    );
+    return;
+  }
+
+  if (cmd === "/sil_pod") {
+    const d = await runpodGql(
+      env.RUNPOD_API_KEY,
+      "mutation($id: String!) { podTerminate(input: { podId: $id }) }",
+      { id: podId }
+    );
+    const errMsg = d?.errors?.[0]?.message;
+    const note = errMsg
+      ? `❌ Silinemedi (${podId}): ${errMsg}`
+      : `🗑 Pod silindi (${podId}). esp5gmxb9r diski korundu.`;
     await renderPodMenu(env, chatId, messageId, note);
     return;
   }
@@ -481,5 +539,33 @@ export default {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);
     }
     return new Response("ok", { status: 200 });
+  },
+
+  async scheduled(_event, env) {
+    try {
+      const d = await runpodGql(
+        env.RUNPOD_API_KEY,
+        "{ myself { clientBalance pods { id name desiredStatus } } }"
+      );
+      const me = d?.data?.myself || {};
+      const running = (me.pods || []).filter((p) => p.desiredStatus === "RUNNING");
+      if (running.length === 0) return;
+      const bal = Number(me.clientBalance || 0).toFixed(2);
+      const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");
+      await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+        chat_id: env.TELEGRAM_USER_ID,
+        text: `⚠️ AÇIK POD ALARMI (${running.length} pod çalışıyor!)\n💰 Bakiye: $${bal}\n${names}\n\nUnuttuysan tek tıkla kapat:`,
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
+              { text: "🖥 Podlar", callback_data: "/podlar" },
+            ],
+          ],
+        },
+      });
+    } catch {
+      // Cron uyarısı sessizce geçilir
+    }
   },
 };
