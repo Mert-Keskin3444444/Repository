@@ -16,11 +16,15 @@ const MAIN_MENU = {
     ],
     [
       { text: "🎬 Video Üret", callback_data: "/kat_video" },
-      { text: "💰 Finans", callback_data: "/kat_finans" },
+      { text: "📺 YouTube", callback_data: "/kat_yt" },
     ],
     [
+      { text: "💰 Finans", callback_data: "/kat_finans" },
       { text: "📦 Sistem", callback_data: "/kat_sistem" },
+    ],
+    [
       { text: "⚡ Anlık Özet", callback_data: "/ozet" },
+      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
     ],
   ],
 };
@@ -271,6 +275,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
       messageId,
       "🎬 Video Üretim & Motor\nBir işlem seç (ya da düz Türkçe 'video üret <konu>' yaz):",
       VIDEO_MENU
+    );
+    return;
+  }
+
+  if (cmd === "/kat_yt") {
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      "📺 YouTube Yönetim & Analiz\nBir işlem seç (veya herhangi bir kanal adını düz yaz):",
+      YT_MENU
     );
     return;
   }
