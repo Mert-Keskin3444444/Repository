@@ -142,7 +142,9 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
             access_token = json.loads(resp.read().decode("utf-8"))["access_token"]
 
         privacy = os.environ.get("MERT_YT_PRIVACY", "public").strip() or "public"
-        tags = ["shorts", "ai", "yapayzeka", "turkce", "SessizKazanc"]
+        tags = ["ai", "yapayzeka", "turkce", "SessizKazanc"]
+        if "#shorts" in (description or "").lower():
+            tags.insert(0, "shorts")
         meta = json.dumps({
             "snippet": {
                 "title": title[:95] or "Mert Engine AI Video",
@@ -290,7 +292,9 @@ def process_job(job: dict, yt_mode: str) -> None:
     if render_ok and "4k" in res.lower():
         mp4_4k_in = _latest_mp4_path()
         if mp4_4k_in:
-            mp4_4k_out = mp4_4k_in.replace(".mp4", "_4k.mp4")
+            from pathlib import Path as _Path
+            _p4 = _Path(mp4_4k_in)
+            mp4_4k_out = str(_p4.with_name(f"{_p4.stem}_4k.mp4"))
             scale_expr = "scale=2160:3840:flags=lanczos" if is_vertical else "scale=3840:2160:flags=lanczos"
             rc_4k, _ = _run_step(
                 ["ffmpeg", "-y", "-i", mp4_4k_in, "-vf", scale_expr, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "copy", mp4_4k_out],
