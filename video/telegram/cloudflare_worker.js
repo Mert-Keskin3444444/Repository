@@ -210,18 +210,19 @@ async function runCommand(cmdText, env, chatId, messageId) {
       chatId,
       messageId,
       [
-        "📖 MERT ENGINE YARDIM REHBERİ",
+        "📖 MERT ENGINE — TÜM ÖZELLİKLERİM",
         "",
-        "🖥 Podlar: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
-        "   Kısaltma: pdl, pd, drm, ac, kpt, hk, off, yp, sil",
-        "💰 Finans & Disk: /bakiye • /gpulist • /depolama",
-        "   Kısaltma: bky, pr, fyt, gpu, dsk, dep, gb",
-        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /evrim <istek> • /unut",
-        "   Kısaltma: snr, hikaye, fikir, kuyruk, kuyu, evrim, unut",
-        "📦 Sistem: /kanal • /arge • /repo • /link • /ozet • /ping",
-        "   Kısaltma: yt, arg, hf, gh, cmt, lnk, oz, png",
+        "🖥 RunPod Kontrol: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
+        "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
+        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar",
+        "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
+        "👁 Görsel Analiz: fotoğraf veya ekran görüntüsü at → teknik Türkçe analiz",
+        "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
+        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /unut",
+        "🧬 Kendi Kendini Geliştirme: /evrim <istek> → GitHub'da PR aç + tek tıkla Merge",
+        "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
         "",
-        "💡 Slash (/) olmadan normal Türkçe yazarak da kullanabilirsin!",
+        "💡 Slash (/) olmadan normal Türkçe, kısaltma veya devrik yazsan da anlarım!",
       ].join("\n"),
       MAIN_MENU
     );
@@ -1524,6 +1525,7 @@ function detectNaturalIntent(text) {
     return `/senaryo ${text.split(/\s+/).slice(1).join(" ")}`;
   }
   if (/\b(link|indir|sunucu\s*url|video\s*url|8080)\b/.test(t)) return "/link";
+  if (/\b(ozellikler|ozelliklerin|neler yapabil|ne yapabil|ne ise yari|yetenekler|nasıl kullan|nasil kullan)\b/.test(t)) return "/yardim";
   if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 5) return "/panel";
   return null;
 }
