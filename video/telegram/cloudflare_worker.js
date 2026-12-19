@@ -988,27 +988,39 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   const b64 = btoa(binary);
   const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
 
-  // Birincil BAĞIMSIZ görsel beyin: Cloudflare Workers AI (kendi GPU'muz, API key gerekmez!)
+  // 1. Aşama: Bağımsız Cloudflare Workers AI ile İngilizce, halüsinasyonsuz görsel okuma
   let debugErr = "";
+  let rawVision = "";
+  const visionPrompt =
+    "Describe factually and accurately everything visible in this image. " +
+    "Read any visible text, UI elements, code, buttons, numbers, or error messages verbatim. " +
+    "Do not invent or roleplay. Be concise and technical.";
+
   if (env.AI) {
     const imgArray = Array.from(bytes);
     for (const model of ["@cf/moondream/moondream3.1-9B-A2B", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"]) {
       try {
         const res = await env.AI.run(model, {
           image: imgArray,
-          prompt,
+          prompt: visionPrompt,
           max_tokens: 512,
         });
         const txt = String(res?.description || res?.response || "").trim();
-        if (txt) return txt;
+        if (txt) {
+          rawVision = txt;
+          break;
+        }
       } catch (e) {
         const em = String(e?.message || e);
         if (em.toLowerCase().includes("agree") || em.toLowerCase().includes("license")) {
           try {
             await env.AI.run(model, { prompt: "agree" });
-            const res2 = await env.AI.run(model, { image: imgArray, prompt, max_tokens: 512 });
+            const res2 = await env.AI.run(model, { image: imgArray, prompt: visionPrompt, max_tokens: 512 });
             const txt2 = String(res2?.description || res2?.response || "").trim();
-            if (txt2) return txt2;
+            if (txt2) {
+              rawVision = txt2;
+              break;
+            }
           } catch (e2) {
             debugErr = `${model}: ${e2?.message || e2}`;
           }
@@ -1017,6 +1029,20 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
         }
       }
     }
+  }
+
+  // 2. Aşama: Görsel açıklamayı Groq 120B ile zeki Türkçe mühendis analizine çevir
+  if (rawVision) {
+    if (env.GROQ_API_KEY) {
+      const userQ = captionText?.trim() || "Bu görselde ne var? Hata veya önemli bir detay varsa söyle.";
+      const engReply = await askGroq(
+        env,
+        `Kullanıcının sorusu: "${userQ}"\n\nGörselin teknik tarifi (İngilizce):\n${rawVision}\n\nBu tarife sadık kalarak uydurmadan, kısa ve net bir mühendis gibi Türkçe yanıtla.`,
+        []
+      );
+      if (engReply) return engReply;
+    }
+    return rawVision;
   }
 
   // İkincil yedek: OpenRouter Vision (2026 canlı modeller)
