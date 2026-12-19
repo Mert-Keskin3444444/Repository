@@ -5,7 +5,7 @@ set -euo pipefail
 REPO_URL="https://github.com/Mert-Keskin3444444/Repository.git"
 REPO_BRANCH="${MERT_REPO_BRANCH:-feat/evrim-motoru}"
 REPO_DIR="${MERT_REPO_DIR:-/workspace/Repository}"
-mkdir -p /workspace/logs
+mkdir -p /workspace/logs /workspace/queue /workspace/outputs
 
 # 1) Repo yoksa klonla, varsa guncelle
 if [ ! -d "$REPO_DIR/.git" ]; then
@@ -23,15 +23,16 @@ if ! python3 -c "import fastapi, uvicorn" >/dev/null 2>&1; then
   pip install -q fastapi uvicorn > /workspace/logs/pip_api.log 2>&1 || true
 fi
 
-# 3) :8080 render API sunucusunu baslat
+# 3) :8080 render API sunucusunu baslat; cokerse teshis loglarini :8080'de servis et
 if [ -f "docs/deploy/vds_server.py" ]; then
-  mkdir -p /workspace/queue /workspace/outputs
-  nohup env QUEUE_DB=/workspace/queue/jobs.db OUTPUT_DIR=/workspace/outputs \
-    python3 -m uvicorn vds_server:app --app-dir "$REPO_DIR/docs/deploy" --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 &
+  nohup bash -c '
+    QUEUE_DB=/workspace/queue/jobs.db OUTPUT_DIR=/workspace/outputs \
+      python3 -m uvicorn vds_server:app --app-dir "'"$REPO_DIR"'/docs/deploy" --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 \
+      || python3 -m http.server 8080 --directory /workspace/logs
+  ' > /workspace/logs/vds_boot.log 2>&1 &
   echo "vds_server (:8080) baslatildi (PID=$!)"
-elif [ -f "/workspace/video/arayuz.sh" ]; then
-  nohup bash /workspace/video/arayuz.sh > /workspace/logs/arayuz_boot.log 2>&1 &
-  echo "arayuz.sh baslatildi (PID=$!)"
+else
+  nohup python3 -m http.server 8080 --directory /workspace/logs > /workspace/logs/vds_boot.log 2>&1 &
 fi
 
 # 4) Otonom kuyruk daemon'ini baslat
