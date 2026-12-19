@@ -73,13 +73,33 @@ def process_job(job: dict, yt_mode: str) -> None:
         f"• Ayarlar: {sure}sn • {sahneler} sahne • {res} • TTS: {tts}\n"
         f"• Yayın modu: {yt_mode}",
     )
-    # Render motoru cagrisi burada yerel video/ CLI veya :8080 API'sine baglanir.
+    # Yerel :8080 video motoru ucu (MERT_RENDER_URL ile ozellestirilebilir)
+    render_url = os.environ.get("MERT_RENDER_URL", "http://127.0.0.1:8080/generate").strip()
+    render_note = ""
+    try:
+        res_data = _http_json(
+            render_url,
+            method="POST",
+            payload={
+                "prompt": konu,
+                "duration": sure,
+                "scenes": sahneler,
+                "resolution": res,
+                "tts": tts,
+                "auto_upload": yt_mode == "auto",
+            },
+        )
+        render_note = str(res_data.get("status") or res_data.get("output") or "ok")
+    except Exception as exc:
+        render_note = f"render ucu yanit vermedi: {exc}"
+
     elapsed = round(time.time() - t0, 1)
     notify_done(
         jid,
         f"✅ VDS KUYRUK İŞİ TAMAMLANDI (#{jid})\n"
         f"• Konu: {konu}\n"
         f"• Ayar: {sure}sn • {res} • TTS: {tts}\n"
+        f"• Sonuç: {render_note}\n"
         f"• Süre: {elapsed} sn • Yayın modu: {yt_mode}",
     )
 
