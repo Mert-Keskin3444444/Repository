@@ -15,10 +15,27 @@ const MAIN_MENU = {
       { text: "💾 Depolama", callback_data: "/depolama" },
     ],
     [
+      { text: "🎬 Video Üret", callback_data: "/kat_video" },
       { text: "💰 Finans", callback_data: "/kat_finans" },
-      { text: "📦 Sistem", callback_data: "/kat_sistem" },
     ],
-    [{ text: "⚡ Anlık Özet", callback_data: "/ozet" }],
+    [
+      { text: "📦 Sistem", callback_data: "/kat_sistem" },
+      { text: "⚡ Anlık Özet", callback_data: "/ozet" },
+    ],
+  ],
+};
+
+const VIDEO_MENU = {
+  inline_keyboard: [
+    [
+      { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+      { text: "📋 Üretim Kuyruğu", callback_data: "/uret_liste" },
+    ],
+    [
+      { text: "🔗 Video Linki", callback_data: "/link" },
+      { text: "🖥 Podlar", callback_data: "/podlar" },
+    ],
+    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
   ],
 };
 
@@ -223,7 +240,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
         "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
         "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
-        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /video_durum • /unut",
+        "🎬 Video Üret & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /video_durum • /unut (veya düz 'video üret ...')",
         "🧬 Otonom Evrim: /evrim <istek> → GitHub'da PR aç + otomatik squash merge",
         "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
         "",
@@ -241,6 +258,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
       messageId,
       "⚡ Mert Engine — 7/24 Kumanda\nKategori seç (tüm komutlar için /yardim):",
       MAIN_MENU
+    );
+    return;
+  }
+
+  if (cmd === "/kat_video") {
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      "🎬 Video Üretim & Motor\nBir işlem seç (ya da düz Türkçe 'video üret <konu>' yaz):",
+      VIDEO_MENU
     );
     return;
   }
