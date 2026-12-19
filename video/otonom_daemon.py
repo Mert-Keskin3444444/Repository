@@ -227,6 +227,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     res = str(job.get("cozunurluk", "720p60"))
     tts = str(job.get("tts", "oto"))
     py_bin = _pick_python()
+    t0 = time.time()
 
     t0 = time.time()
     notify_done(
