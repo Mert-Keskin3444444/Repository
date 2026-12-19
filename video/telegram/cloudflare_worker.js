@@ -585,27 +585,41 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/video_durum") {
     const url = `https://${podId}-8080.proxy.runpod.net/`;
+    const rp = await runpodGql(
+      env.RUNPOD_API_KEY,
+      "{ myself { pods { id name desiredStatus } } }"
+    );
+    const podObj = (rp?.data?.myself?.pods || []).find((p) => p.id === podId);
+    const podRunning = podObj?.desiredStatus === "RUNNING";
     let online = false;
     let code = 0;
-    const tStart = Date.now();
-    try {
-      const r = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
-      code = r.status;
-      online = r.status < 500;
-    } catch {
-      online = false;
+    let ms = 0;
+    if (podRunning) {
+      const tStart = Date.now();
+      try {
+        const r = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
+        code = r.status;
+        online = r.status >= 200 && r.status < 400;
+      } catch {
+        online = false;
+      }
+      ms = Date.now() - tStart;
     }
-    const ms = Date.now() - tStart;
+    const statusLine = !podRunning
+      ? `• Durum: ⚪ KAPALI (${podObj?.desiredStatus || "EXITED"} • $0/saat)`
+      : online
+      ? `• Durum: 🟢 ÇEVRİMİÇİ (HTTP ${code}, ${ms} ms)`
+      : `• Durum: 🟡 Pod açık ama video sunucusu yanıt vermiyor (${code || "timeout"})`;
     const msgLines = [
       "🎥 MERT ENGINE VİDEO MOTORU",
-      `• Pod: ${podId}`,
-      online ? `• Durum: 🟢 ÇEVRİMİÇİ (HTTP ${code}, ${ms} ms)` : "• Durum: ⚪ UYKUDA / KAPALI ($0/saat)",
+      `• Pod: ${podObj?.name ? `${podObj.name} (${podId})` : podId}`,
+      statusLine,
       `• URL: ${url}`,
     ];
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, msgLines.join("\n"), {
       inline_keyboard: [
         [
-          online
+          podRunning
             ? { text: "🛑 Podu Kapat", callback_data: `/kapat ${podId}` }
             : { text: "🟢 Podu Aç", callback_data: `/ac ${podId}` },
           { text: "🔄 Yenile", callback_data: `/video_durum ${podId}` },
