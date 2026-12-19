@@ -33,10 +33,14 @@ const VIDEO_MENU = {
   inline_keyboard: [
     [
       { text: "🪄 Sihirbazla Üret (AI)", callback_data: "/uret_sihirbaz" },
-      { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+      { text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" },
     ],
     [
+      { text: "🎥 Video Motoru", callback_data: "/video_durum" },
       { text: "📋 Üretim Kuyruğu", callback_data: "/uret_liste" },
+    ],
+    [
+      { text: "🚀 Yayın Modu", callback_data: "/yayin_mod" },
       { text: "🔗 Video Linki", callback_data: "/link" },
     ],
     [
@@ -255,7 +259,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
         "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
         "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
-        "🎬 Video Üret & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /video_durum • /unut (veya düz 'video üret ...')",
+        "🎬 Video Üret & AI: /uret_sihirbaz • /otofabrika • /uret <konu> • /uret_liste • /senaryo • /video_durum • /unut",
         "🧬 Otonom Evrim: /evrim <istek> → PR aç + otomatik squash merge + otomatik Cloudflare deploy",
         "🛡️ Self-Heal Nöbetçi: 15 dk cron'da kırmızı düşen GitHub Actions'ı otomatik tamir eder",
         "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
@@ -1089,6 +1093,51 @@ async function runCommand(cmdText, env, chatId, messageId) {
             { text: "📺 YouTube", callback_data: "/kat_yt" },
           ],
           [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+        ],
+      }
+    );
+    return;
+  }
+
+  if (cmd === "/otofabrika") {
+    const choice = String(parts[1] || "").toLowerCase();
+    let active = false;
+    if (env.CHAT_MEMORY) {
+      if (choice === "ac" || choice === "on") {
+        await env.CHAT_MEMORY.put("otofabrika_mode", "on").catch(() => {});
+        active = true;
+      } else if (choice === "kapat" || choice === "off") {
+        await env.CHAT_MEMORY.put("otofabrika_mode", "off").catch(() => {});
+        active = false;
+      } else {
+        active = (await env.CHAT_MEMORY.get("otofabrika_mode").catch(() => null)) === "on";
+      }
+    }
+    const modeNote = active
+      ? "🟢 ÇALIŞIYOR (sırayla tek tek! Biri bitmeden diğerine geçmez, sıfır çakışma.)"
+      : "⚪ DURDURULDU (sen başlatana kadar otomatik yeni fikir üretmez.)";
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      [
+        "🏭 OTO-FABRİKA MODU",
+        `• Durum: ${modeNote}`,
+        "• Kural: Her seferinde 1 video (çakışma & aşırı yük yok).",
+        "",
+        "Tek dokunuşla yönet:",
+      ].join("\n"),
+      {
+        inline_keyboard: [
+          [
+            { text: active ? "✅ Çalışıyor" : "🟢 Başlat", callback_data: "/otofabrika ac" },
+            { text: !active ? "✅ Durdu" : "🛑 Durdur", callback_data: "/otofabrika kapat" },
+          ],
+          [
+            { text: "🪄 Sihirbaz", callback_data: "/uret_sihirbaz" },
+            { text: "📋 Kuyruk", callback_data: "/uret_liste" },
+          ],
+          [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
         ],
       }
     );
