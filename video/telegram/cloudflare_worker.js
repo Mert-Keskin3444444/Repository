@@ -988,7 +988,25 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   const b64 = btoa(binary);
   const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
 
-  // Birincil hızlı & ücretsiz görsel beyin: OpenRouter Vision (2026 canlı modeller)
+  // Birincil BAĞIMSIZ görsel beyin: Cloudflare Workers AI (kendi GPU'muz, API key gerekmez!)
+  if (env.AI) {
+    const imgArray = Array.from(bytes);
+    for (const model of ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/llava-hf/llava-1.5-7b-hf"]) {
+      try {
+        const res = await env.AI.run(model, {
+          image: imgArray,
+          prompt,
+          max_tokens: 512,
+        });
+        const txt = String(res?.description || res?.response || "").trim();
+        if (txt) return txt;
+      } catch {
+        // sonraki Workers AI modelini veya yedekleri dene
+      }
+    }
+  }
+
+  // İkincil yedek: OpenRouter Vision (2026 canlı modeller)
   if (env.OPENROUTER_API_KEY) {
     const orModels = [
       "google/gemma-4-26b-a4b-it:free",

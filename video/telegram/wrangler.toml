@@ -5,6 +5,9 @@ compatibility_date = "2026-12-01"
 [triggers]
 crons = ["*/15 * * * *"]
 
+[ai]
+binding = "AI"
+
 [[kv_namespaces]]
 binding = "CHAT_MEMORY"
 id = "9c36ccad407e4f1abf029ecf5ea29b0b"
