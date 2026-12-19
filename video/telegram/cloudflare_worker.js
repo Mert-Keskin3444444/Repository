@@ -989,6 +989,7 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
 
   // Birincil BAĞIMSIZ görsel beyin: Cloudflare Workers AI (kendi GPU'muz, API key gerekmez!)
+  let debugErr = "";
   if (env.AI) {
     const imgArray = Array.from(bytes);
     for (const model of ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/llava-hf/llava-1.5-7b-hf"]) {
@@ -1000,8 +1001,20 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
         });
         const txt = String(res?.description || res?.response || "").trim();
         if (txt) return txt;
-      } catch {
-        // sonraki Workers AI modelini veya yedekleri dene
+      } catch (e) {
+        const em = String(e?.message || e);
+        if (em.toLowerCase().includes("agree") || em.toLowerCase().includes("license")) {
+          try {
+            await env.AI.run(model, { prompt: "agree" });
+            const res2 = await env.AI.run(model, { image: imgArray, prompt, max_tokens: 512 });
+            const txt2 = String(res2?.description || res2?.response || "").trim();
+            if (txt2) return txt2;
+          } catch (e2) {
+            debugErr = `${model}: ${e2?.message || e2}`;
+          }
+        } else {
+          debugErr = `${model}: ${em}`;
+        }
       }
     }
   }
@@ -1081,7 +1094,9 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
       }
     }
   }
-  return "Görsel şu an analiz edilemedi, birazdan tekrar dener misin?";
+  return debugErr
+    ? `Görsel analiz edilemedi (${debugErr.slice(0, 180)})`
+    : "Görsel şu an analiz edilemedi, birazdan tekrar dener misin?";
 }
 
 export default {
