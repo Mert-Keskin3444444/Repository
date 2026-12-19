@@ -104,6 +104,8 @@ def process_job(job: dict, yt_mode: str) -> None:
             cmd,
             RENDER_TIMEOUT_SEC,
             extra_env={
+                "HF_HOME": "/workspace/hf",
+                "MODELSCOPE_CACHE": "/workspace/cache/modelscope",
                 "HF_HUB_OFFLINE": "1",
                 "HF_HUB_DISABLE_XET": "1",
                 "TRANSFORMERS_OFFLINE": "1",
