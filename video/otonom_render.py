@@ -189,6 +189,7 @@ def main() -> int:
         flush=True,
     )
 
+    render_t0 = time.time()
     prev_last_frame = None
     for ci in range(max(1, args.chunks)):
         ct = time.time()
@@ -242,7 +243,7 @@ def main() -> int:
                 import json as _json
                 import urllib.request as _ureq
                 elapsed_min = (time.time() - t0) / 60.0
-                avg_chunk = (time.time() - t0) / max(1, ci + 1)
+                avg_chunk = (time.time() - render_t0) / max(1, ci + 1)
                 eta_min = (avg_chunk * max(0, args.chunks - (ci + 1))) / 60.0
                 msg = f"⏳ Parça {ci+1}/{args.chunks} bitti • Geçen: {elapsed_min:.1f} dk • Kalan: ~{eta_min:.1f} dk"
                 data = _json.dumps({"chat_id": tg_chat, "text": msg}).encode("utf-8")

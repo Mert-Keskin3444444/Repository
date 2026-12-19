@@ -193,7 +193,7 @@ def _extract_and_upload_thumbnail(video_path: str, video_id: str, access_token: 
     """Videonun ortasindan JPEG kapak karesi cikarip (varsa baslik yazili) YouTube'a yukler."""
     thumb_path = f"{video_path}.thumb.jpg"
     try:
-        clean_t = " ".join((title or "").split())[:42].replace("'", "").replace(":", " ")
+        clean_t = " ".join((title or "").split())[:42].replace("\\", " ").replace("'", "").replace(":", " ").replace("%", "")
         vf_args: list[str] = []
         if clean_t:
             vf_args = [
