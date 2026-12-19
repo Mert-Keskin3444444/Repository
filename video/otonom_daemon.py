@@ -247,6 +247,42 @@ def _ffmpeg_vcodec_args() -> list[str]:
     return list(_NVENC_CACHE)
 
 
+def _try_rife_60fps(in_mp4: str, out_mp4: str) -> bool:
+    """Pod'da rife-ncnn-vulkan kuruluysa AI frame interpolation dener; yoksa False doner."""
+    import shutil as _shutil
+    if not _shutil.which("rife-ncnn-vulkan"):
+        return False
+    rc, _ = _run_step(
+        ["rife-ncnn-vulkan", "-i", in_mp4, "-o", out_mp4, "-n", "60"],
+        600,
+    )
+    return rc == 0 and os.path.isfile(out_mp4)
+
+
+def _cleanup_intermediate_chunks(chunk_files: list[str]) -> int:
+    """Birlesme/yukleme sonrasi ara parca dosyalarini ve /tmp/mert_out onbellegini temizler."""
+    removed = 0
+    seen: set[str] = set()
+    for fp in chunk_files:
+        if fp and fp not in seen and os.path.isfile(fp) and "otonom_chunk_" in os.path.basename(fp):
+            seen.add(fp)
+            try:
+                os.remove(fp)
+                removed += 1
+            except OSError:
+                pass
+    tmp_dir = "/tmp/mert_out"
+    if os.path.isdir(tmp_dir):
+        for fn in os.listdir(tmp_dir):
+            if fn.startswith("otonom_chunk_") and fn.endswith(".mp4"):
+                try:
+                    os.remove(os.path.join(tmp_dir, fn))
+                    removed += 1
+                except OSError:
+                    pass
+    return removed
+
+
 def process_job(job: dict, yt_mode: str) -> None:
     jid = str(job.get("id", ""))
     konu = str(job.get("konu", "Bilinmeyen konu"))
@@ -399,20 +435,23 @@ def process_job(job: dict, yt_mode: str) -> None:
                 from pathlib import Path as _Path60
                 _p60 = _Path60(mp4_60_in)
                 mp4_60_out = str(_p60.with_name(f"{_p60.stem}_60fps.mp4"))
-                vf_parts = ["fps=60"]
-                if "1080" in res:
-                    vf_parts.append("scale=1080:1920:flags=lanczos" if is_vertical else "scale=1920:1080:flags=lanczos")
-                rc_60, _ = _run_step(
-                    [
-                        "ffmpeg", "-y", "-i", mp4_60_in,
-                        "-vf", ",".join(vf_parts),
-                        *_ffmpeg_vcodec_args(),
-                        "-c:a", "copy",
-                        mp4_60_out,
-                    ],
-                    300,
-                )
-                notes.append(f"60fps fix rc={rc_60}")
+                if "1080" not in res and _try_rife_60fps(mp4_60_in, mp4_60_out):
+                    notes.append("60fps rife OK")
+                else:
+                    vf_parts = ["fps=60"]
+                    if "1080" in res:
+                        vf_parts.append("scale=1080:1920:flags=lanczos" if is_vertical else "scale=1920:1080:flags=lanczos")
+                    rc_60, _ = _run_step(
+                        [
+                            "ffmpeg", "-y", "-i", mp4_60_in,
+                            "-vf", ",".join(vf_parts),
+                            *_ffmpeg_vcodec_args(),
+                            "-c:a", "copy",
+                            mp4_60_out,
+                        ],
+                        300,
+                    )
+                    notes.append(f"60fps fix rc={rc_60}")
 
     if render_ok and "4k" in res.lower():
         mp4_4k_in = _latest_mp4_path(min_mtime=t0)
@@ -472,6 +511,14 @@ def process_job(job: dict, yt_mode: str) -> None:
         elif os.path.exists("video/yayinla.py"):
             rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
             notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
+
+    # Ara parca temizligi (/tmp/mert_out ve otonom_chunk_*.mp4)
+    try:
+        cleaned = _cleanup_intermediate_chunks(locals().get("chunk_files", []))
+        if cleaned:
+            notes.append(f"temizlik: {cleaned} ara dosya silindi")
+    except Exception:
+        pass
 
     elapsed = round(time.time() - t0, 1)
     has_yt_err = any(("ENGELLENDİ" in n or "youtube HATA" in n) for n in notes)

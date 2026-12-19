@@ -189,6 +189,7 @@ def main() -> int:
         flush=True,
     )
 
+    prev_last_frame = None
     for ci in range(max(1, args.chunks)):
         ct = time.time()
         gen = torch.Generator(device="cuda").manual_seed(args.seed + ci)
@@ -201,6 +202,16 @@ def main() -> int:
             "guidance_scale": 1.0,
             "generator": gen,
         }
+        if prev_last_frame is not None:
+            # I2V destekleyen pipeline'larda parca son karesinden kesintisiz devam et
+            import inspect as _inspect
+            try:
+                sig_params = _inspect.signature(pipe.__call__).parameters
+                if "image" in sig_params:
+                    call_kwargs["image"] = prev_last_frame
+                    print(f"[otonom_render] Parca {ci+1} onceki parcanin son karesinden devam ediyor (I2V).", flush=True)
+            except Exception:
+                pass
         if prompt_embeds is not None:
             call_kwargs["prompt_embeds"] = prompt_embeds
             if neg_embeds is not None:
@@ -211,10 +222,16 @@ def main() -> int:
 
         with torch.inference_mode():
             out = pipe(**call_kwargs)
+        frames = out.frames[0]
+        try:
+            if frames is not None and len(frames) > 0:
+                prev_last_frame = frames[-1]
+        except Exception:
+            prev_last_frame = None
         fname = f"otonom_chunk_{int(t0)}_{ci:02d}.mp4"
         tmp_path = os.path.join(local_tmp, fname)
         out_path = os.path.join(args.out_dir, fname)
-        export_to_video(out.frames[0], tmp_path, fps=16)
+        export_to_video(frames, tmp_path, fps=16)
         shutil.copy2(tmp_path, out_path)
         print(f"[otonom_render] Parca {ci+1}/{args.chunks} OK -> {out_path} ({time.time() - ct:.1f}s)", flush=True)
 
