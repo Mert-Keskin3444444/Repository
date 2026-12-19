@@ -1,6 +1,6 @@
-/**
- * Mert Engine — 7/24 Ücretsiz Cloudflare Worker Telegram Uygulama Paneli
- * Kategorili, yerinde güncellenen (editMessageText) tek mesajlı kumanda.
+﻿/**
+ * Mert Engine â€” 7/24 Ãœcretsiz Cloudflare Worker Telegram Uygulama Paneli
+ * Kategorili, yerinde gÃ¼ncellenen (editMessageText) tek mesajlÄ± kumanda.
  */
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
@@ -11,20 +11,20 @@ const GITHUB_REPO = "Mert-Keskin3444444/Repository";
 const MAIN_MENU = {
   inline_keyboard: [
     [
-      { text: "🖥 Podlar", callback_data: "/podlar" },
-      { text: "💾 Depolama", callback_data: "/depolama" },
+      { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
+      { text: "ğŸ’¾ Depolama", callback_data: "/depolama" },
     ],
     [
-      { text: "🎬 Video Üret", callback_data: "/kat_video" },
-      { text: "📺 YouTube", callback_data: "/kat_yt" },
+      { text: "ğŸ¬ Video Ãœret", callback_data: "/kat_video" },
+      { text: "ğŸ“º YouTube", callback_data: "/kat_yt" },
     ],
     [
-      { text: "💰 Finans", callback_data: "/kat_finans" },
-      { text: "📦 Sistem", callback_data: "/kat_sistem" },
+      { text: "ğŸ’° Finans", callback_data: "/kat_finans" },
+      { text: "ğŸ“¦ Sistem", callback_data: "/kat_sistem" },
     ],
     [
-      { text: "⚡ Anlık Özet", callback_data: "/ozet" },
-      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
+      { text: "âš¡ AnlÄ±k Ã–zet", callback_data: "/ozet" },
+      { text: "ğŸ“– TÃ¼m Ã–zellikler", callback_data: "/yardim" },
     ],
   ],
 };
@@ -32,20 +32,20 @@ const MAIN_MENU = {
 const VIDEO_MENU = {
   inline_keyboard: [
     [
-      { text: "🪄 Sihirbazla Üret (AI)", callback_data: "/uret_sihirbaz" },
-      { text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" },
+      { text: "ğŸª„ Sihirbazla Ãœret (AI)", callback_data: "/uret_sihirbaz" },
+      { text: "ğŸ­ Oto-Fabrika", callback_data: "/otofabrika" },
     ],
     [
-      { text: "🎥 Video Motoru", callback_data: "/video_durum" },
-      { text: "📋 Üretim Kuyruğu", callback_data: "/uret_liste" },
+      { text: "ğŸ¥ Video Motoru", callback_data: "/video_durum" },
+      { text: "ğŸ“‹ Ãœretim KuyruÄŸu", callback_data: "/uret_liste" },
     ],
     [
-      { text: "🚀 Yayın Modu", callback_data: "/yayin_mod" },
-      { text: "🔗 Video Linki", callback_data: "/link" },
+      { text: "ğŸš€ YayÄ±n Modu", callback_data: "/yayin_mod" },
+      { text: "ğŸ”— Video Linki", callback_data: "/link" },
     ],
     [
-      { text: "🖥 Podlar", callback_data: "/podlar" },
-      { text: "⬅ Ana Menü", callback_data: "/panel" },
+      { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
+      { text: "â¬… Ana MenÃ¼", callback_data: "/panel" },
     ],
   ],
 };
@@ -53,37 +53,37 @@ const VIDEO_MENU = {
 const FINANCE_MENU = {
   inline_keyboard: [
     [
-      { text: "💰 Bakiye", callback_data: "/bakiye" },
-      { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
+      { text: "ğŸ’° Bakiye", callback_data: "/bakiye" },
+      { text: "ğŸ’¸ GPU FiyatlarÄ±", callback_data: "/gpulist" },
     ],
-    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+    [{ text: "â¬… Ana MenÃ¼", callback_data: "/panel" }],
   ],
 };
 
 const SYSTEM_MENU = {
   inline_keyboard: [
     [
-      { text: "📈 Kanal", callback_data: "/kanal" },
-      { text: "🎬 Üretim Kuyruğu", callback_data: "/uret_liste" },
+      { text: "ğŸ“ˆ Kanal", callback_data: "/kanal" },
+      { text: "ğŸ¬ Ãœretim KuyruÄŸu", callback_data: "/uret_liste" },
     ],
     [
-      { text: "🔬 Ar-Ge Radar", callback_data: "/arge" },
-      { text: "📦 GitHub Son", callback_data: "/repo" },
+      { text: "ğŸ”¬ Ar-Ge Radar", callback_data: "/arge" },
+      { text: "ğŸ“¦ GitHub Son", callback_data: "/repo" },
     ],
     [
-      { text: "🔗 Video Linki", callback_data: "/link" },
-      { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+      { text: "ğŸ”— Video Linki", callback_data: "/link" },
+      { text: "ğŸ¥ Video Motoru", callback_data: "/video_durum" },
     ],
     [
-      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
-      { text: "🏓 Ping", callback_data: "/ping" },
+      { text: "ğŸ“– TÃ¼m Ã–zellikler", callback_data: "/yardim" },
+      { text: "ğŸ“ Ping", callback_data: "/ping" },
     ],
-    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+    [{ text: "â¬… Ana MenÃ¼", callback_data: "/panel" }],
   ],
 };
 
 const BACK_MENU = {
-  inline_keyboard: [[{ text: "⬅ Ana Menü", callback_data: "/panel" }]],
+  inline_keyboard: [[{ text: "â¬… Ana MenÃ¼", callback_data: "/panel" }]],
 };
 
 async function tgCall(token, method, payload) {
@@ -134,33 +134,33 @@ async function renderPodMenu(env, chatId, messageId, header = "") {
     return [
       {
         text: isRun
-          ? `🟢 ${p.name} • ${gpu} → Kapat`
-          : `⚪ ${p.name} • ${gpu} → Aç`,
+          ? `ğŸŸ¢ ${p.name} â€¢ ${gpu} â†’ Kapat`
+          : `âšª ${p.name} â€¢ ${gpu} â†’ AÃ§`,
         callback_data: isRun ? `/kapat ${p.id}` : `/ac ${p.id}`,
       },
     ];
   });
   rows.push([
-    { text: "🪄 Video Üret (AI)", callback_data: "/uret_sihirbaz" },
-    { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+    { text: "ğŸª„ Video Ãœret (AI)", callback_data: "/uret_sihirbaz" },
+    { text: "ğŸ¥ Video Motoru", callback_data: "/video_durum" },
   ]);
   rows.push([
-    { text: "➕ Yeni Pod Aç", callback_data: "/yeni_pod" },
-    { text: "🗑 Pod Sil", callback_data: "/sil_liste" },
+    { text: "â• Yeni Pod AÃ§", callback_data: "/yeni_pod" },
+    { text: "ğŸ—‘ Pod Sil", callback_data: "/sil_liste" },
   ]);
   rows.push([
-    { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
-    { text: "🔄 Yenile", callback_data: "/podlar" },
+    { text: "ğŸ’¸ GPU FiyatlarÄ±", callback_data: "/gpulist" },
+    { text: "ğŸ”„ Yenile", callback_data: "/podlar" },
   ]);
   rows.push([
-    { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
-    { text: "⬅ Ana Menü", callback_data: "/panel" },
+    { text: "ğŸ›‘ Hepsini Kapat", callback_data: "/hepsinikapat" },
+    { text: "â¬… Ana MenÃ¼", callback_data: "/panel" },
   ]);
 
   const text = [
     header,
-    `🖥 PODLAR (${running}/${pods.length} açık) | 💰 $${bal}`,
-    "Dokun → tek tıkla aç veya kapat:",
+    `ğŸ–¥ PODLAR (${running}/${pods.length} aÃ§Ä±k) | ğŸ’° $${bal}`,
+    "Dokun â†’ tek tÄ±kla aÃ§ veya kapat:",
   ]
     .filter(Boolean)
     .join("\n");
@@ -177,22 +177,22 @@ async function renderGpuList(env, chatId, messageId) {
   const all = d?.data?.gpuTypes || [];
   const picked = all.filter((g) => wanted.some((w) => String(g.displayName || "").includes(w)));
 
-  const lines = ["💸 CANLI RUNPOD GPU FİYATLARI (saatlik):"];
+  const lines = ["ğŸ’¸ CANLI RUNPOD GPU FÄ°YATLARI (saatlik):"];
   for (const g of picked.slice(0, 10)) {
     const p = g.securePrice || g.communityPrice;
-    const priceStr = p ? `$${Number(p).toFixed(2)}/sa` : "—";
-    lines.push(`• ${g.displayName} (${g.memoryInGb} GB): ${priceStr}`);
+    const priceStr = p ? `$${Number(p).toFixed(2)}/sa` : "â€”";
+    lines.push(`â€¢ ${g.displayName} (${g.memoryInGb} GB): ${priceStr}`);
   }
   lines.push("");
-  lines.push("Not: Mevcut 600 GB diskin CA-MTL-1 A40'a bağlıdır.");
+  lines.push("Not: Mevcut 600 GB diskin CA-MTL-1 A40'a baÄŸlÄ±dÄ±r.");
 
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
     inline_keyboard: [
       [
-        { text: "🖥 Podlar", callback_data: "/podlar" },
-        { text: "🔄 Yenile", callback_data: "/gpulist" },
+        { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
+        { text: "ğŸ”„ Yenile", callback_data: "/gpulist" },
       ],
-      [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+      [{ text: "â¬… Ana MenÃ¼", callback_data: "/panel" }],
     ],
   });
 }
@@ -224,16 +224,16 @@ async function ytAccessToken(env) {
 const YT_MENU = {
   inline_keyboard: [
     [
-      { text: "📈 Kanal", callback_data: "/kanal" },
-      { text: "🎬 Son Videolar", callback_data: "/sonvideolar" },
+      { text: "ğŸ“ˆ Kanal", callback_data: "/kanal" },
+      { text: "ğŸ¬ Son Videolar", callback_data: "/sonvideolar" },
     ],
     [
-      { text: "💬 Yorumlar", callback_data: "/yorumlar" },
-      { text: "🌍 8 Dilde Çevir", callback_data: "/ceviri" },
+      { text: "ğŸ’¬ Yorumlar", callback_data: "/yorumlar" },
+      { text: "ğŸŒ 8 Dilde Ã‡evir", callback_data: "/ceviri" },
     ],
     [
-      { text: "🚀 Yayın Modu (Oto/Manuel)", callback_data: "/yayin_mod" },
-      { text: "⬅ Ana Menü", callback_data: "/panel" },
+      { text: "ğŸš€ YayÄ±n Modu (Oto/Manuel)", callback_data: "/yayin_mod" },
+      { text: "â¬… Ana MenÃ¼", callback_data: "/panel" },
     ],
   ],
 };
@@ -250,21 +250,21 @@ async function runCommand(cmdText, env, chatId, messageId) {
       chatId,
       messageId,
       [
-        "📖 MERT ENGINE — TÜM ÖZELLİKLERİM",
+        "ğŸ“– MERT ENGINE â€” TÃœM Ã–ZELLÄ°KLERÄ°M",
         "",
-        "🖥 RunPod Kontrol: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
-        "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
-        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt) • /ceviri (8 dilde global) • /yayin_mod (Oto/Manuel)",
-        "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
-        "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
-        "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
-        "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
-        "🎬 Video Üret & AI: /uret_sihirbaz • /otofabrika • /uret <konu> • /uret_liste • /senaryo • /video_durum • /unut",
-        "🧬 Otonom Evrim: /evrim <istek> → PR aç + otomatik squash merge + otomatik Cloudflare deploy",
-        "🛡️ Self-Heal Nöbetçi: 15 dk cron'da kırmızı düşen GitHub Actions'ı otomatik tamir eder",
-        "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
+        "ğŸ–¥ RunPod Kontrol: /podlar â€¢ /ac â€¢ /kapat â€¢ /hepsinikapat â€¢ /yeni_pod â€¢ /sil_liste",
+        "ğŸ’° Finans & Disk: /bakiye â€¢ /gpulist â€¢ /depolama â€¢ /link",
+        "ğŸ“º YouTube (Kendi KanalÄ±n): /kanal â€¢ /sonvideolar â€¢ /yorumlar (AI yanÄ±t) â€¢ /ceviri (8 dilde global) â€¢ /yayin_mod (Oto/Manuel)",
+        "ğŸ“Š YouTube (Herhangi Bir Kanal): kanal/video adÄ±nÄ± yaz â†’ canlÄ± abone, izlenme, beÄŸeni, yorum",
+        "ğŸ‘ GÃ¶rsel Analiz & Wan 2.1: fotoÄŸraf at â†’ TÃ¼rkÃ§e teknik analiz + hazÄ±r Wan 2.1 Ä°ngilizce video promptu",
+        "ğŸ™ Sesli Mesaj: ses kaydÄ± at â†’ Groq/Workers AI Whisper yazÄ±ya Ã§evirip Ã§alÄ±ÅŸtÄ±rÄ±r",
+        "ğŸŒ CanlÄ± Ä°nternet Arama: /ara <soru> (veya dÃ¼z TÃ¼rkÃ§e sor)",
+        "ğŸ¬ Video Ãœret & AI: /uret_sihirbaz â€¢ /otofabrika â€¢ /uret <konu> â€¢ /uret_liste â€¢ /senaryo â€¢ /video_durum â€¢ /unut",
+        "ğŸ§¬ Otonom Evrim: /evrim <istek> â†’ PR aÃ§ + otomatik squash merge + otomatik Cloudflare deploy",
+        "ğŸ›¡ï¸ Self-Heal NÃ¶betÃ§i: 15 dk cron'da kÄ±rmÄ±zÄ± dÃ¼ÅŸen GitHub Actions'Ä± otomatik tamir eder",
+        "ğŸ“¦ Sistem: /arge â€¢ /repo â€¢ /ozet â€¢ /ping â€¢ /panel",
         "",
-        "💡 Slash (/) olmadan normal Türkçe, kısaltma veya devrik yazsan da anlarım!",
+        "ğŸ’¡ Slash (/) olmadan normal TÃ¼rkÃ§e, kÄ±saltma veya devrik yazsan da anlarÄ±m!",
       ].join("\n"),
       MAIN_MENU
     );
@@ -274,12 +274,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/start" || cmd === "/panel") {
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
       chat_id: chatId,
-      text: "⚡ Hızlı tuşlar alt barda sabitlendi (yazmana bile gerek yok!):",
+      text: "âš¡ HÄ±zlÄ± tuÅŸlar alt barda sabitlendi (yazmana bile gerek yok!):",
       reply_markup: {
         keyboard: [
-          [{ text: "⚡ Panel" }, { text: "🖥 Podlar" }],
-          [{ text: "🎬 Video Üret" }, { text: "📋 Kuyruk" }],
-          [{ text: "📺 YouTube" }, { text: "🗑 Kuyruğu Temizle" }],
+          [{ text: "âš¡ Panel" }, { text: "ğŸ–¥ Podlar" }],
+          [{ text: "ğŸ¬ Video Ãœret" }, { text: "ğŸ“‹ Kuyruk" }],
+          [{ text: "ğŸ“º YouTube" }, { text: "ğŸ—‘ KuyruÄŸu Temizle" }],
         ],
         resize_keyboard: true,
         is_persistent: true,
@@ -289,7 +289,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "⚡ Mert Engine — 7/24 Kumanda\nKategori seç (tüm komutlar için /yardim):",
+      "âš¡ Mert Engine â€” 7/24 Kumanda\nKategori seÃ§ (tÃ¼m komutlar iÃ§in /yardim):",
       MAIN_MENU
     );
     return;
@@ -300,7 +300,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "🎬 Video Üretim & Motor\nBir işlem seç (ya da düz Türkçe 'video üret <konu>' yaz):",
+      "ğŸ¬ Video Ãœretim & Motor\nBir iÅŸlem seÃ§ (ya da dÃ¼z TÃ¼rkÃ§e 'video Ã¼ret <konu>' yaz):",
       VIDEO_MENU
     );
     return;
@@ -311,7 +311,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "📺 YouTube Yönetim & Analiz\nBir işlem seç (veya herhangi bir kanal adını düz yaz):",
+      "ğŸ“º YouTube YÃ¶netim & Analiz\nBir iÅŸlem seÃ§ (veya herhangi bir kanal adÄ±nÄ± dÃ¼z yaz):",
       YT_MENU
     );
     return;
@@ -322,7 +322,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "💰 Finans & GPU Fiyatları\nBir işlem seç:",
+      "ğŸ’° Finans & GPU FiyatlarÄ±\nBir iÅŸlem seÃ§:",
       FINANCE_MENU
     );
     return;
@@ -333,7 +333,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "📦 Sistem & Bağlantılar\nBir işlem seç:",
+      "ğŸ“¦ Sistem & BaÄŸlantÄ±lar\nBir iÅŸlem seÃ§:",
       SYSTEM_MENU
     );
     return;
@@ -350,20 +350,20 @@ async function runCommand(cmdText, env, chatId, messageId) {
     );
     const rows = picked.slice(0, 6).map((x) => {
       const pr = x.securePrice || x.communityPrice;
-      const ps = pr ? `$${Number(pr).toFixed(2)}/sa` : "—";
+      const ps = pr ? `$${Number(pr).toFixed(2)}/sa` : "â€”";
       return [
         {
-          text: `${x.displayName} (${x.memoryInGb}GB) • ${ps}`,
+          text: `${x.displayName} (${x.memoryInGb}GB) â€¢ ${ps}`,
           callback_data: `/onay_pod ${x.id}`,
         },
       ];
     });
-    rows.push([{ text: "⬅ Podlara Dön", callback_data: "/podlar" }]);
+    rows.push([{ text: "â¬… Podlara DÃ¶n", callback_data: "/podlar" }]);
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "➕ YENİ POD OLUŞTUR\nGPU seç (onay ekranı açılır):",
+      "â• YENÄ° POD OLUÅTUR\nGPU seÃ§ (onay ekranÄ± aÃ§Ä±lÄ±r):",
       { inline_keyboard: rows }
     );
     return;
@@ -375,12 +375,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ YENİ POD ONAYI\nGPU: ${gpuTypeId}\nDisk: mevcut 600 GB (esp5gmxb9r)\n\nBaşlatılsın mı?`,
+      `âš ï¸ YENÄ° POD ONAYI\nGPU: ${gpuTypeId}\nDisk: mevcut 600 GB (esp5gmxb9r)\n\nBaÅŸlatÄ±lsÄ±n mÄ±?`,
       {
         inline_keyboard: [
           [
-            { text: "✅ Evet, Aç", callback_data: `/olustur_pod ${gpuTypeId}` },
-            { text: "❌ İptal", callback_data: "/podlar" },
+            { text: "âœ… Evet, AÃ§", callback_data: `/olustur_pod ${gpuTypeId}` },
+            { text: "âŒ Ä°ptal", callback_data: "/podlar" },
           ],
         ],
       }
@@ -412,8 +412,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const created = d?.data?.podFindAndDeployOnDemand;
     const errMsg = d?.errors?.[0]?.message;
     const note = created
-      ? `✅ Pod açıldı: ${created.name} (${created.id}) — ${created.desiredStatus}`
-      : `❌ Pod açılamadı: ${errMsg || "stok/bölge uygun değil"}`;
+      ? `âœ… Pod aÃ§Ä±ldÄ±: ${created.name} (${created.id}) â€” ${created.desiredStatus}`
+      : `âŒ Pod aÃ§Ä±lamadÄ±: ${errMsg || "stok/bÃ¶lge uygun deÄŸil"}`;
     await renderPodMenu(env, chatId, messageId, note);
     return;
   }
@@ -426,16 +426,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const pods = d?.data?.myself?.pods || [];
     const rows = pods.map((p) => [
       {
-        text: `🗑 ${p.name} (${p.id.slice(0, 6)}) • ${p.desiredStatus}`,
+        text: `ğŸ—‘ ${p.name} (${p.id.slice(0, 6)}) â€¢ ${p.desiredStatus}`,
         callback_data: `/onay_sil ${p.id}`,
       },
     ]);
-    rows.push([{ text: "⬅ Podlara Dön", callback_data: "/podlar" }]);
+    rows.push([{ text: "â¬… Podlara DÃ¶n", callback_data: "/podlar" }]);
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "🗑 POD SİL\n(600 GB esp5gmxb9r ağ diskine DOKUNULMAZ, sadece pod konteyneri silinir):",
+      "ğŸ—‘ POD SÄ°L\n(600 GB esp5gmxb9r aÄŸ diskine DOKUNULMAZ, sadece pod konteyneri silinir):",
       { inline_keyboard: rows }
     );
     return;
@@ -446,12 +446,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ SON ONAY: ${podId} podu kalıcı silinsin mi?\n(600 GB esp5gmxb9r ağ diski güvende kalır.)`,
+      `âš ï¸ SON ONAY: ${podId} podu kalÄ±cÄ± silinsin mi?\n(600 GB esp5gmxb9r aÄŸ diski gÃ¼vende kalÄ±r.)`,
       {
         inline_keyboard: [
           [
-            { text: "✅ Evet, Sil", callback_data: `/sil_pod ${podId}` },
-            { text: "❌ İptal", callback_data: "/sil_liste" },
+            { text: "âœ… Evet, Sil", callback_data: `/sil_pod ${podId}` },
+            { text: "âŒ Ä°ptal", callback_data: "/sil_liste" },
           ],
         ],
       }
@@ -467,8 +467,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
     );
     const errMsg = d?.errors?.[0]?.message;
     const note = errMsg
-      ? `❌ Silinemedi (${podId}): ${errMsg}`
-      : `🗑 Pod silindi (${podId}). esp5gmxb9r diski korundu.`;
+      ? `âŒ Silinemedi (${podId}): ${errMsg}`
+      : `ğŸ—‘ Pod silindi (${podId}). esp5gmxb9r diski korundu.`;
     await renderPodMenu(env, chatId, messageId, note);
     return;
   }
@@ -486,25 +486,25 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const me = d?.data?.myself || {};
     const vols = me.networkVolumes || [];
     const pods = me.pods || [];
-    const lines = ["💾 DEPOLAMA & DİSKLER:"];
+    const lines = ["ğŸ’¾ DEPOLAMA & DÄ°SKLER:"];
     for (const v of vols) {
-      lines.push(`• Ağ Diski: ${v.name} (${v.id}) — ${v.size} GB @ ${v.dataCenterId}`);
+      lines.push(`â€¢ AÄŸ Diski: ${v.name} (${v.id}) â€” ${v.size} GB @ ${v.dataCenterId}`);
     }
-    if (!vols.length) lines.push("• Ağ diski bulunamadı.");
+    if (!vols.length) lines.push("â€¢ AÄŸ diski bulunamadÄ±.");
     lines.push("");
     lines.push("Pod Diskleri:");
     for (const p of pods) {
-      lines.push(`• ${p.name}: container ${p.containerDiskInGb || 0} GB | vol ${p.volumeInGb || 0} GB`);
+      lines.push(`â€¢ ${p.name}: container ${p.containerDiskInGb || 0} GB | vol ${p.volumeInGb || 0} GB`);
     }
     lines.push("");
-    lines.push("Not: Yeni 600 GB disk açma; mevcut esp5gmxb9r diskini kullan.");
+    lines.push("Not: Yeni 600 GB disk aÃ§ma; mevcut esp5gmxb9r diskini kullan.");
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
       inline_keyboard: [
         [
-          { text: "🖥 Podlar", callback_data: "/podlar" },
-          { text: "🔄 Yenile", callback_data: "/depolama" },
+          { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
+          { text: "ğŸ”„ Yenile", callback_data: "/depolama" },
         ],
-        [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+        [{ text: "â¬… Ana MenÃ¼", callback_data: "/panel" }],
       ],
     });
     return;
@@ -520,7 +520,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `🏓 Pong! Bulut yanıt: ${Date.now() - t0} ms`,
+      `ğŸ“ Pong! Bulut yanÄ±t: ${Date.now() - t0} ms`,
       SYSTEM_MENU
     );
     return;
@@ -534,7 +534,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `💰 Bakiye: $${bal.toFixed(2)}\n⏱ Kalan A40: ~${hrs} saat ($${A40_HOURLY}/saat)`,
+      `ğŸ’° Bakiye: $${bal.toFixed(2)}\nâ± Kalan A40: ~${hrs} saat ($${A40_HOURLY}/saat)`,
       FINANCE_MENU
     );
     return;
@@ -556,18 +556,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const hrs = (bal / A40_HOURLY).toFixed(1);
     const last =
       Array.isArray(ghRes) && ghRes[0]
-        ? `${String(ghRes[0].sha).slice(0, 7)} — ${String(ghRes[0].commit?.message || "").split("\n")[0]}`
-        : "alınamadı";
+        ? `${String(ghRes[0].sha).slice(0, 7)} â€” ${String(ghRes[0].commit?.message || "").split("\n")[0]}`
+        : "alÄ±namadÄ±";
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
       [
-        "⚡ ANLIK ÖZET",
-        `💰 $${bal.toFixed(2)} (~${hrs} sa A40)`,
-        `🖥 Aktif Pod: ${running}/${pods.length}`,
-        `📦 ${last}`,
-        `⏱ ${Date.now() - t0} ms`,
+        "âš¡ ANLIK Ã–ZET",
+        `ğŸ’° $${bal.toFixed(2)} (~${hrs} sa A40)`,
+        `ğŸ–¥ Aktif Pod: ${running}/${pods.length}`,
+        `ğŸ“¦ ${last}`,
+        `â± ${Date.now() - t0} ms`,
       ].join("\n"),
       MAIN_MENU
     );
@@ -581,7 +581,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       { id: podId }
     );
     const st = d?.data?.podResume?.desiredStatus || "UNKNOWN";
-    await renderPodMenu(env, chatId, messageId, `🟢 Açıldı (${podId.slice(0, 6)}): ${st}`);
+    await renderPodMenu(env, chatId, messageId, `ğŸŸ¢ AÃ§Ä±ldÄ± (${podId.slice(0, 6)}): ${st}`);
     return;
   }
 
@@ -592,7 +592,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       { id: podId }
     );
     const st = d?.data?.podStop?.desiredStatus || "UNKNOWN";
-    await renderPodMenu(env, chatId, messageId, `⚪ Durduruldu (${podId.slice(0, 6)}): ${st}`);
+    await renderPodMenu(env, chatId, messageId, `âšª Durduruldu (${podId.slice(0, 6)}): ${st}`);
     return;
   }
 
@@ -610,8 +610,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       );
     }
     const note = running.length
-      ? `🛑 ${running.length} pod durduruldu ($0/saat)`
-      : "Zaten çalışan pod yok ($0/saat).";
+      ? `ğŸ›‘ ${running.length} pod durduruldu ($0/saat)`
+      : "Zaten Ã§alÄ±ÅŸan pod yok ($0/saat).";
     await renderPodMenu(env, chatId, messageId, note);
     return;
   }
@@ -621,7 +621,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `🔗 Video Sunucusu:\nhttps://${podId}-8080.proxy.runpod.net/`,
+      `ğŸ”— Video Sunucusu:\nhttps://${podId}-8080.proxy.runpod.net/`,
       SYSTEM_MENU
     );
     return;
@@ -655,29 +655,29 @@ async function runCommand(cmdText, env, chatId, messageId) {
       ms = Date.now() - tStart;
     }
     const statusLine = !podRunning
-      ? `• Durum: ⚪ KAPALI (${podObj?.desiredStatus || "EXITED"} • $0/saat)`
+      ? `â€¢ Durum: âšª KAPALI (${podObj?.desiredStatus || "EXITED"} â€¢ $0/saat)`
       : online
-      ? `• Durum: 🟢 ÇEVRİMİÇİ (HTTP ${code}, ${ms} ms)`
-      : `• Durum: 🟡 Pod açık ama video sunucusu yanıt vermiyor (${code || "timeout"})`;
+      ? `â€¢ Durum: ğŸŸ¢ Ã‡EVRÄ°MÄ°Ã‡Ä° (HTTP ${code}, ${ms} ms)`
+      : `â€¢ Durum: ğŸŸ¡ Pod aÃ§Ä±k ama video sunucusu yanÄ±t vermiyor (${code || "timeout"})`;
     const msgLines = [
-      "🎥 MERT ENGINE VİDEO MOTORU",
-      `• Pod: ${podObj?.name ? `${podObj.name} (${podId})` : podId}`,
+      "ğŸ¥ MERT ENGINE VÄ°DEO MOTORU",
+      `â€¢ Pod: ${podObj?.name ? `${podObj.name} (${podId})` : podId}`,
       statusLine,
-      `• URL: ${url}`,
+      `â€¢ URL: ${url}`,
     ];
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, msgLines.join("\n"), {
       inline_keyboard: [
         [
           podRunning
-            ? { text: "🛑 Podu Kapat", callback_data: `/kapat ${podId}` }
-            : { text: "🟢 Podu Aç", callback_data: `/ac ${podId}` },
-          { text: "🔄 Yenile", callback_data: `/video_durum ${podId}` },
+            ? { text: "ğŸ›‘ Podu Kapat", callback_data: `/kapat ${podId}` }
+            : { text: "ğŸŸ¢ Podu AÃ§", callback_data: `/ac ${podId}` },
+          { text: "ğŸ”„ Yenile", callback_data: `/video_durum ${podId}` },
         ],
         [
-          { text: "🎬 Üretim Kuyruğu", callback_data: "/uret_liste" },
-          { text: "🖥 Podlar", callback_data: "/podlar" },
+          { text: "ğŸ¬ Ãœretim KuyruÄŸu", callback_data: "/uret_liste" },
+          { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
         ],
-        [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+        [{ text: "â¬… Ana MenÃ¼", callback_data: "/panel" }],
       ],
     });
     return;
@@ -697,28 +697,28 @@ async function runCommand(cmdText, env, chatId, messageId) {
         .then((r) => r.json())
         .catch(() => ({})),
     ]);
-    const lines = ["🔬 CANLI AR-GE RADARI (HuggingFace + GitHub)"];
+    const lines = ["ğŸ”¬ CANLI AR-GE RADARI (HuggingFace + GitHub)"];
     lines.push("");
-    lines.push("🎬 Video Modelleri (Wan):");
+    lines.push("ğŸ¬ Video Modelleri (Wan):");
     if (Array.isArray(hfVid) && hfVid.length) {
-      for (const m of hfVid) lines.push(`• ${m.id} (${m.downloads || 0} ind.)`);
+      for (const m of hfVid) lines.push(`â€¢ ${m.id} (${m.downloads || 0} ind.)`);
     } else {
-      lines.push("• Veri alınamadı");
+      lines.push("â€¢ Veri alÄ±namadÄ±");
     }
     lines.push("");
-    lines.push("🎙 Türkçe TTS Modelleri:");
+    lines.push("ğŸ™ TÃ¼rkÃ§e TTS Modelleri:");
     if (Array.isArray(hfTts) && hfTts.length) {
-      for (const m of hfTts) lines.push(`• ${m.id} (${m.downloads || 0} ind.)`);
+      for (const m of hfTts) lines.push(`â€¢ ${m.id} (${m.downloads || 0} ind.)`);
     } else {
-      lines.push("• Veri alınamadı");
+      lines.push("â€¢ Veri alÄ±namadÄ±");
     }
     lines.push("");
-    lines.push(`⚡ vLLM Son Sürüm: ${vllmRel?.tag_name || "—"}`);
+    lines.push(`âš¡ vLLM Son SÃ¼rÃ¼m: ${vllmRel?.tag_name || "â€”"}`);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
       inline_keyboard: [
         [
-          { text: "🔄 Yenile", callback_data: "/arge" },
-          { text: "⬅ Ana Menü", callback_data: "/panel" },
+          { text: "ğŸ”„ Yenile", callback_data: "/arge" },
+          { text: "â¬… Ana MenÃ¼", callback_data: "/panel" },
         ],
       ],
     });
@@ -728,7 +728,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/kanal") {
     const token = await ytAccessToken(env);
     if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik veya yenilenemedi.", SYSTEM_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube baÄŸlantÄ±sÄ± eksik veya yenilenemedi.", SYSTEM_MENU);
       return;
     }
     const ch = await fetch(
@@ -737,7 +737,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     ).then((r) => r.json());
     const item = ch?.items?.[0];
     if (!item) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal bilgisi alınamadı.", SYSTEM_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal bilgisi alÄ±namadÄ±.", SYSTEM_MENU);
       return;
     }
     const st = item.statistics || {};
@@ -746,10 +746,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
       chatId,
       messageId,
       [
-        `📈 ${item.snippet?.title || "YouTube Kanal"}`,
-        `👥 Abone: ${st.subscriberCount || "0"}`,
-        `👁 Toplam İzlenme: ${st.viewCount || "0"}`,
-        `🎬 Video Sayısı: ${st.videoCount || "0"}`,
+        `ğŸ“ˆ ${item.snippet?.title || "YouTube Kanal"}`,
+        `ğŸ‘¥ Abone: ${st.subscriberCount || "0"}`,
+        `ğŸ‘ Toplam Ä°zlenme: ${st.viewCount || "0"}`,
+        `ğŸ¬ Video SayÄ±sÄ±: ${st.videoCount || "0"}`,
       ].join("\n"),
       YT_MENU
     );
@@ -759,7 +759,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/sonvideolar") {
     const token = await ytAccessToken(env);
     if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", SYSTEM_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube baÄŸlantÄ±sÄ± eksik.", SYSTEM_MENU);
       return;
     }
     const ch = await fetch(
@@ -768,7 +768,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     ).then((r) => r.json());
     const uploadsId = ch?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
     if (!uploadsId) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yükleme listesi bulunamadı.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YÃ¼kleme listesi bulunamadÄ±.", YT_MENU);
       return;
     }
     const pl = await fetch(
@@ -777,18 +777,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
     ).then((r) => r.json());
     const ids = (pl?.items || []).map((i) => i.snippet?.resourceId?.videoId).filter(Boolean);
     if (!ids.length) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Henüz video yok.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "HenÃ¼z video yok.", YT_MENU);
       return;
     }
     const vids = await fetch(
       `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(",")}`,
       { headers: { Authorization: `Bearer ${token}` } }
     ).then((r) => r.json());
-    const lines = ["🎬 SON 5 YOUTUBE VİDEON:"];
+    const lines = ["ğŸ¬ SON 5 YOUTUBE VÄ°DEON:"];
     for (const v of vids?.items || []) {
       const s = v.statistics || {};
       lines.push(
-        `\n• ${v.snippet?.title || "Video"}\n  👁 ${s.viewCount || 0} | 👍 ${s.likeCount || 0} | 💬 ${s.commentCount || 0}\n  https://youtube.com/shorts/${v.id}`
+        `\nâ€¢ ${v.snippet?.title || "Video"}\n  ğŸ‘ ${s.viewCount || 0} | ğŸ‘ ${s.likeCount || 0} | ğŸ’¬ ${s.commentCount || 0}\n  https://youtube.com/shorts/${v.id}`
       );
     }
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), YT_MENU);
@@ -798,7 +798,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/yorumlar") {
     const token = await ytAccessToken(env);
     if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", SYSTEM_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube baÄŸlantÄ±sÄ± eksik.", SYSTEM_MENU);
       return;
     }
     const ch = await fetch(
@@ -809,7 +809,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       .catch(() => ({}));
     const chId = ch?.items?.[0]?.id;
     if (!chId) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal ID alınamadı.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal ID alÄ±namadÄ±.", YT_MENU);
       return;
     }
     const cm = await fetch(
@@ -820,26 +820,26 @@ async function runCommand(cmdText, env, chatId, messageId) {
       .catch(() => ({}));
     const items = cm?.items || [];
     if (!items.length) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "💬 Henüz yeni yorum yok.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "ğŸ’¬ HenÃ¼z yeni yorum yok.", YT_MENU);
       return;
     }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `💬 Son ${items.length} yorum için yanıt taslakları hazırlanıyor...`, YT_MENU);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `ğŸ’¬ Son ${items.length} yorum iÃ§in yanÄ±t taslaklarÄ± hazÄ±rlanÄ±yor...`, YT_MENU);
     for (const c of items) {
       const top = c.snippet?.topLevelComment || {};
       const sn = top.snippet || {};
       const commentId = top.id || "";
-      const author = sn.authorDisplayName || "İzleyici";
+      const author = sn.authorDisplayName || "Ä°zleyici";
       const textOrig = String(sn.textOriginal || "").slice(0, 300);
       if (!commentId || !textOrig) continue;
       let draft = "";
       if (env.GROQ_API_KEY) {
         draft = await askGroq(
           env,
-          `SessizKazanç YouTube kanalına gelen şu yoruma SADECE tek cümlelik samimi, sıcak, doğal bir Türkçe yanıt yaz (tırnak veya açıklama ekleme):\n"${textOrig}"`,
+          `SessizKazanÃ§ YouTube kanalÄ±na gelen ÅŸu yoruma SADECE tek cÃ¼mlelik samimi, sÄ±cak, doÄŸal bir TÃ¼rkÃ§e yanÄ±t yaz (tÄ±rnak veya aÃ§Ä±klama ekleme):\n"${textOrig}"`,
           []
         );
       }
-      if (!draft) draft = "Çok teşekkür ederim, güzel yorumun beni mutlu etti!";
+      if (!draft) draft = "Ã‡ok teÅŸekkÃ¼r ederim, gÃ¼zel yorumun beni mutlu etti!";
       const shortKey = String(Date.now()).slice(-7) + Math.random().toString(36).slice(2, 5);
       if (env.CHAT_MEMORY) {
         await env.CHAT_MEMORY.put(
@@ -852,12 +852,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         null,
-        `💬 ${author}:\n"${textOrig}"\n\n✍️ Taslak Yanıt:\n"${draft}"`,
+        `ğŸ’¬ ${author}:\n"${textOrig}"\n\nâœï¸ Taslak YanÄ±t:\n"${draft}"`,
         {
           inline_keyboard: [
             [
-              { text: "✅ YouTube'a Gönder", callback_data: `/yorum_gonder ${shortKey}` },
-              { text: "❌ Geç", callback_data: `/yorum_gec ${shortKey}` },
+              { text: "âœ… YouTube'a GÃ¶nder", callback_data: `/yorum_gonder ${shortKey}` },
+              { text: "âŒ GeÃ§", callback_data: `/yorum_gec ${shortKey}` },
             ],
           ],
         }
@@ -869,17 +869,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/yorum_gonder") {
     const shortKey = String(parts[1] || "").trim();
     if (!shortKey || !env.CHAT_MEMORY) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yanıt taslağı bulunamadı.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YanÄ±t taslaÄŸÄ± bulunamadÄ±.", YT_MENU);
       return;
     }
     const saved = await env.CHAT_MEMORY.get(`yt_reply:${shortKey}`, { type: "json" }).catch(() => null);
     if (!saved?.commentId || !saved?.draft) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yanıt taslağının süresi dolmuş.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YanÄ±t taslaÄŸÄ±nÄ±n sÃ¼resi dolmuÅŸ.", YT_MENU);
       return;
     }
     const token = await ytAccessToken(env);
     if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı yenilenemedi.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube baÄŸlantÄ±sÄ± yenilenemedi.", YT_MENU);
       return;
     }
     const pr = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", {
@@ -904,7 +904,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        `✅ Yanıt YouTube'a gönderildi!\n\n👤 ${saved.author}\n✍️ "${saved.draft}"`,
+        `âœ… YanÄ±t YouTube'a gÃ¶nderildi!\n\nğŸ‘¤ ${saved.author}\nâœï¸ "${saved.draft}"`,
         YT_MENU
       );
     } else {
@@ -912,7 +912,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        `❌ Gönderilemedi: ${pr?.error?.message || "bilinmeyen hata"}`,
+        `âŒ GÃ¶nderilemedi: ${pr?.error?.message || "bilinmeyen hata"}`,
         YT_MENU
       );
     }
@@ -924,19 +924,19 @@ async function runCommand(cmdText, env, chatId, messageId) {
     if (shortKey && env.CHAT_MEMORY) {
       await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
     }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "⏭ Yorum geçildi.", YT_MENU);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "â­ Yorum geÃ§ildi.", YT_MENU);
     return;
   }
 
   if (cmd === "/ceviri") {
     const token = await ytAccessToken(env);
     if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube baÄŸlantÄ±sÄ± eksik.", YT_MENU);
       return;
     }
     let vidId = String(parts[1] || "").trim();
     if (!vidId) {
-      // Video ID verilmediyse kendi kanalının en son videosunu otomatik seç
+      // Video ID verilmediyse kendi kanalÄ±nÄ±n en son videosunu otomatik seÃ§
       const ch = await fetch(
         "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true",
         { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
@@ -955,7 +955,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       }
     }
     if (!vidId) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Video bulunamadı. Kullanım: /ceviri <videoId>", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Video bulunamadÄ±. KullanÄ±m: /ceviri <videoId>", YT_MENU);
       return;
     }
     const vData = await fetch(
@@ -966,7 +966,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       .catch(() => ({}));
     const vObj = vData?.items?.[0];
     if (!vObj?.snippet) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Video bilgisi alınamadı (${vidId}).`, YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Video bilgisi alÄ±namadÄ± (${vidId}).`, YT_MENU);
       return;
     }
     const origTitle = String(vObj.snippet.title || "");
@@ -986,13 +986,13 @@ async function runCommand(cmdText, env, chatId, messageId) {
           {
             role: "system",
             content:
-              "Sen profesyonel bir YouTube yerelleştirme uzmanısın. Verilen başlık ve açıklamayı tam olarak şu 8 dile doğal ve merak uyandırıcı şekilde çevir: en, de, es, fr, ar, pt, ru, ja. " +
-              'SADECE geçerli bir JSON döndür: {"en":{"title":"...","description":"..."},"de":{...},...}. ' +
-              "Başlıklar en fazla 95 karakter olsun.",
+              "Sen profesyonel bir YouTube yerelleÅŸtirme uzmanÄ±sÄ±n. Verilen baÅŸlÄ±k ve aÃ§Ä±klamayÄ± tam olarak ÅŸu 8 dile doÄŸal ve merak uyandÄ±rÄ±cÄ± ÅŸekilde Ã§evir: en, de, es, fr, ar, pt, ru, ja. " +
+              'SADECE geÃ§erli bir JSON dÃ¶ndÃ¼r: {"en":{"title":"...","description":"..."},"de":{...},...}. ' +
+              "BaÅŸlÄ±klar en fazla 95 karakter olsun.",
           },
           {
             role: "user",
-            content: `Başlık: ${origTitle}\n\nAçıklama: ${origDesc}`,
+            content: `BaÅŸlÄ±k: ${origTitle}\n\nAÃ§Ä±klama: ${origDesc}`,
           },
         ],
         temperature: 0.2,
@@ -1004,14 +1004,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const raw = trRes?.choices?.[0]?.message?.content?.trim() || "";
     const jm = raw.match(/\{[\s\S]*\}/);
     if (!jm) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "❌ Çeviri JSON'ı üretilemedi, tekrar dener misin?", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "âŒ Ã‡eviri JSON'Ä± Ã¼retilemedi, tekrar dener misin?", YT_MENU);
       return;
     }
     let parsed;
     try {
       parsed = JSON.parse(jm[0]);
     } catch {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "❌ Çeviri JSON'ı çözümlenemedi.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "âŒ Ã‡eviri JSON'Ä± Ã§Ã¶zÃ¼mlenemedi.", YT_MENU);
       return;
     }
     const mergedLocs = { ...(vObj.localizations || {}) };
@@ -1027,7 +1027,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       }
     }
     if (!added.length) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "❌ Geçerli çeviri dili çıkmadı.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "âŒ GeÃ§erli Ã§eviri dili Ã§Ä±kmadÄ±.", YT_MENU);
       return;
     }
     const upRes = await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,localizations", {
@@ -1056,10 +1056,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
         chatId,
         messageId,
         [
-          `🌍 8 DİLDE ÇEVİRİ YAYINLANDI!`,
-          `🎬 Video: ${origTitle}`,
-          `🗣 Diller: ${added.join(", ")}`,
-          `🔗 https://youtu.be/${vidId}`,
+          `ğŸŒ 8 DÄ°LDE Ã‡EVÄ°RÄ° YAYINLANDI!`,
+          `ğŸ¬ Video: ${origTitle}`,
+          `ğŸ—£ Diller: ${added.join(", ")}`,
+          `ğŸ”— https://youtu.be/${vidId}`,
         ].join("\n"),
         YT_MENU
       );
@@ -1068,7 +1068,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        `❌ YouTube güncelleme hatası: ${upRes?.error?.message || "bilinmeyen hata"}`,
+        `âŒ YouTube gÃ¼ncelleme hatasÄ±: ${upRes?.error?.message || "bilinmeyen hata"}`,
         YT_MENU
       );
     }
@@ -1095,22 +1095,22 @@ async function runCommand(cmdText, env, chatId, messageId) {
       chatId,
       messageId,
       [
-        "🚀 YOUTUBE YAYIN MODU",
-        `• Şu anki mod: ${isAuto ? "🟢 OTOMATİK (render bitince kapak/başlık/açıklama + YouTube yükleme)" : "⚪ MANUEL (senin onayını bekler)"}`,
+        "ğŸš€ YOUTUBE YAYIN MODU",
+        `â€¢ Åu anki mod: ${isAuto ? "ğŸŸ¢ OTOMATÄ°K (render bitince kapak/baÅŸlÄ±k/aÃ§Ä±klama + YouTube yÃ¼kleme)" : "âšª MANUEL (senin onayÄ±nÄ± bekler)"}`,
         "",
-        "Tek dokunuşla değiştir:",
+        "Tek dokunuÅŸla deÄŸiÅŸtir:",
       ].join("\n"),
       {
         inline_keyboard: [
           [
-            { text: isAuto ? "✅ Otomatik (Aktif)" : "🟢 Otomatik Yap", callback_data: "/yayin_mod auto" },
-            { text: !isAuto ? "✅ Manuel (Aktif)" : "⚪ Manuel Yap", callback_data: "/yayin_mod manuel" },
+            { text: isAuto ? "âœ… Otomatik (Aktif)" : "ğŸŸ¢ Otomatik Yap", callback_data: "/yayin_mod auto" },
+            { text: !isAuto ? "âœ… Manuel (Aktif)" : "âšª Manuel Yap", callback_data: "/yayin_mod manuel" },
           ],
           [
-            { text: "🎬 Video Menüsü", callback_data: "/kat_video" },
-            { text: "📺 YouTube", callback_data: "/kat_yt" },
+            { text: "ğŸ¬ Video MenÃ¼sÃ¼", callback_data: "/kat_video" },
+            { text: "ğŸ“º YouTube", callback_data: "/kat_yt" },
           ],
-          [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+          [{ text: "â¬… Ana MenÃ¼", callback_data: "/panel" }],
         ],
       }
     );
@@ -1125,7 +1125,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       if (choice === "ac" || choice === "on") {
         await env.CHAT_MEMORY.put("otofabrika_mode", "on").catch(() => {});
         active = true;
-        // Otomatik A40 pod başlat / yoksa veya hatalıysa yeni A40 aç (esp5gmxb9r diskiyle)
+        // Otomatik A40 pod baÅŸlat / yoksa veya hatalÄ±ysa yeni A40 aÃ§ (esp5gmxb9r diskiyle)
         const rp = await runpodGql(
           env.RUNPOD_API_KEY,
           "{ myself { pods { id name desiredStatus } } }"
@@ -1133,7 +1133,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         const pods = rp?.data?.myself?.pods || [];
         const running = pods.find((p) => p.desiredStatus === "RUNNING");
         if (running) {
-          podNote = `• Pod: 🟢 Zaten açık (${running.name} • ${running.id})`;
+          podNote = `â€¢ Pod: ğŸŸ¢ Zaten aÃ§Ä±k (${running.name} â€¢ ${running.id})`;
         } else {
           let resumed = null;
           if (pods.length) {
@@ -1146,7 +1146,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
             resumed = rr?.data?.podResume || null;
           }
           if (resumed?.id) {
-            podNote = `• Pod: 🟢 Otomatik başlatıldı (${resumed.name || resumed.id})`;
+            podNote = `â€¢ Pod: ğŸŸ¢ Otomatik baÅŸlatÄ±ldÄ± (${resumed.name || resumed.id})`;
           } else {
             const cr = await runpodGql(
               env.RUNPOD_API_KEY,
@@ -1169,8 +1169,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
             );
             const created = cr?.data?.podFindAndDeployOnDemand;
             podNote = created?.id
-              ? `• Pod: 🟢 Yeni A40 pod açıldı (${created.name} • ${created.id})`
-              : `• Pod: ⏳ A40 stok bekleniyor (${cr?.errors?.[0]?.message || "uygun A40 yok"}) — Yeniden Başlat ile tekrar dene.`;
+              ? `â€¢ Pod: ğŸŸ¢ Yeni A40 pod aÃ§Ä±ldÄ± (${created.name} â€¢ ${created.id})`
+              : `â€¢ Pod: â³ A40 stok bekleniyor (${cr?.errors?.[0]?.message || "uygun A40 yok"}) â€” Yeniden BaÅŸlat ile tekrar dene.`;
           }
         }
       } else if (choice === "kapat" || choice === "off") {
@@ -1181,33 +1181,33 @@ async function runCommand(cmdText, env, chatId, messageId) {
       }
     }
     const modeNote = active
-      ? "🟢 ÇALIŞIYOR (sırayla tek tek! Biri bitmeden diğerine geçmez, sıfır çakışma.)"
-      : "⚪ DURDURULDU (sen başlatana kadar otomatik yeni fikir üretmez.)";
+      ? "ğŸŸ¢ Ã‡ALIÅIYOR (sÄ±rayla tek tek! Biri bitmeden diÄŸerine geÃ§mez, sÄ±fÄ±r Ã§akÄ±ÅŸma.)"
+      : "âšª DURDURULDU (sen baÅŸlatana kadar otomatik yeni fikir Ã¼retmez.)";
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
       [
-        "🏭 OTO-FABRİKA MODU",
-        `• Durum: ${modeNote}`,
+        "ğŸ­ OTO-FABRÄ°KA MODU",
+        `â€¢ Durum: ${modeNote}`,
         podNote,
-        "• Kural: Her seferinde 1 video • Sadece NVIDIA A40 + esp5gmxb9r diski.",
+        "â€¢ Kural: Her seferinde 1 video â€¢ Sadece NVIDIA A40 + esp5gmxb9r diski.",
         "",
-        "Tek dokunuşla yönet:",
+        "Tek dokunuÅŸla yÃ¶net:",
       ]
         .filter(Boolean)
         .join("\n"),
       {
         inline_keyboard: [
           [
-            { text: active ? "🔄 Yeniden Başlat (A40)" : "🟢 Başlat (A40 Oto)", callback_data: "/otofabrika ac" },
-            { text: !active ? "✅ Durdu" : "🛑 Durdur", callback_data: "/otofabrika kapat" },
+            { text: active ? "ğŸ”„ Yeniden BaÅŸlat (A40)" : "ğŸŸ¢ BaÅŸlat (A40 Oto)", callback_data: "/otofabrika ac" },
+            { text: !active ? "âœ… Durdu" : "ğŸ›‘ Durdur", callback_data: "/otofabrika kapat" },
           ],
           [
-            { text: "🪄 Sihirbaz", callback_data: "/uret_sihirbaz" },
-            { text: "📋 Kuyruk", callback_data: "/uret_liste" },
+            { text: "ğŸª„ Sihirbaz", callback_data: "/uret_sihirbaz" },
+            { text: "ğŸ“‹ Kuyruk", callback_data: "/uret_liste" },
           ],
-          [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
+          [{ text: "â¬… Video MenÃ¼sÃ¼", callback_data: "/kat_video" }],
         ],
       }
     );
@@ -1221,7 +1221,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        "Kullanım: /uret <konu>\nÖrnek: /uret Pıt fırtınada kayıp yıldızı bulur",
+        "KullanÄ±m: /uret <konu>\nÃ–rnek: /uret PÄ±t fÄ±rtÄ±nada kayÄ±p yÄ±ldÄ±zÄ± bulur",
         MAIN_MENU
       );
       return;
@@ -1245,16 +1245,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `🎬 Üretim kuyruğuna eklendi (#${kuyruk.length}):\n"${konu}"\n\nPod açıldığında otonom hattan üretilmeye hazır.`,
+      `ğŸ¬ Ãœretim kuyruÄŸuna eklendi (#${kuyruk.length}):\n"${konu}"\n\nPod aÃ§Ä±ldÄ±ÄŸÄ±nda otonom hattan Ã¼retilmeye hazÄ±r.`,
       {
         inline_keyboard: [
           [
-            { text: "📝 Senaryo Çıkar", callback_data: `/senaryo ${konu.slice(0, 22)}` },
-            { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+            { text: "ğŸ“ Senaryo Ã‡Ä±kar", callback_data: `/senaryo ${konu.slice(0, 22)}` },
+            { text: "ğŸ¥ Video Motoru", callback_data: "/video_durum" },
           ],
           [
-            { text: "📋 Kuyruğu Gör", callback_data: "/uret_liste" },
-            { text: "🖥 Podlar", callback_data: "/podlar" },
+            { text: "ğŸ“‹ KuyruÄŸu GÃ¶r", callback_data: "/uret_liste" },
+            { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
           ],
         ],
       }
@@ -1272,23 +1272,23 @@ async function runCommand(cmdText, env, chatId, messageId) {
         kuyruk = [];
       }
     }
-    const lines = ["🎬 ÜRETİM KUYRUĞU:"];
+    const lines = ["ğŸ¬ ÃœRETÄ°M KUYRUÄU:"];
     if (!kuyruk.length) {
-      lines.push("Kuyruk boş. Eklemek için: /uret <konu> veya /uret_sihirbaz");
+      lines.push("Kuyruk boÅŸ. Eklemek iÃ§in: /uret <konu> veya /uret_sihirbaz");
     } else {
       for (const k of kuyruk.slice(-10)) {
-        lines.push(`• #${k.id} (${k.tarih}): ${k.konu}`);
+        lines.push(`â€¢ #${k.id} (${k.tarih}): ${k.konu}`);
       }
     }
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
       inline_keyboard: [
         [
-          { text: "🪄 Sihirbazla Ekle", callback_data: "/uret_sihirbaz" },
-          { text: "🗑 Kuyruğu Temizle", callback_data: "/uret_temizle" },
+          { text: "ğŸª„ Sihirbazla Ekle", callback_data: "/uret_sihirbaz" },
+          { text: "ğŸ—‘ KuyruÄŸu Temizle", callback_data: "/uret_temizle" },
         ],
         [
-          { text: "🔄 Yenile", callback_data: "/uret_liste" },
-          { text: "⬅ Video Menüsü", callback_data: "/kat_video" },
+          { text: "ğŸ”„ Yenile", callback_data: "/uret_liste" },
+          { text: "â¬… Video MenÃ¼sÃ¼", callback_data: "/kat_video" },
         ],
       ],
     });
@@ -1303,7 +1303,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "🗑 Üretim kuyruğu tamamen temizlendi (0 öğe).",
+      "ğŸ—‘ Ãœretim kuyruÄŸu tamamen temizlendi (0 Ã¶ÄŸe).",
       VIDEO_MENU
     );
     return;
@@ -1311,7 +1311,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/uret_sihirbaz") {
     const forcePrep = String(parts[1] || "").toLowerCase() === "hazirla";
-    let statusBanner = "ℹ️ Sadece fikir/prompt hazırlama modu (GPU kapalı, $0/saat).";
+    let statusBanner = "â„¹ï¸ Sadece fikir/prompt hazÄ±rlama modu (GPU kapalÄ±, $0/saat).";
     if (!forcePrep) {
       const rp = await runpodGql(
         env.RUNPOD_API_KEY,
@@ -1323,43 +1323,43 @@ async function runCommand(cmdText, env, chatId, messageId) {
           env.TELEGRAM_BOT_TOKEN,
           chatId,
           messageId,
-          "⏳ SİSTEM HENÜZ AÇIK DEĞİL!\nŞu an çalışan RunPod podu yok ($0/saat).\n\nPodu açıp açıldığını doğruladıktan sonra üretime izin verilir:",
+          "â³ SÄ°STEM HENÃœZ AÃ‡IK DEÄÄ°L!\nÅu an Ã§alÄ±ÅŸan RunPod podu yok ($0/saat).\n\nPodu aÃ§Ä±p aÃ§Ä±ldÄ±ÄŸÄ±nÄ± doÄŸruladÄ±ktan sonra Ã¼retime izin verilir:",
           {
             inline_keyboard: [
               [
-                { text: "🖥 Podlar → Aç", callback_data: "/podlar" },
-                { text: "🔄 Tekrar Kontrol Et", callback_data: "/uret_sihirbaz" },
+                { text: "ğŸ–¥ Podlar â†’ AÃ§", callback_data: "/podlar" },
+                { text: "ğŸ”„ Tekrar Kontrol Et", callback_data: "/uret_sihirbaz" },
               ],
-              [{ text: "📝 Yine de Prompt/Fikir Hazırla", callback_data: "/uret_sihirbaz hazirla" }],
-              [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
+              [{ text: "ğŸ“ Yine de Prompt/Fikir HazÄ±rla", callback_data: "/uret_sihirbaz hazirla" }],
+              [{ text: "â¬… Video MenÃ¼sÃ¼", callback_data: "/kat_video" }],
             ],
           }
         );
         return;
       }
       const p = runningPods[0];
-      statusBanner = `✅ POD AÇIK & HAZIR: ${p.name} (${p.machine?.gpuDisplayName || "GPU"})`;
+      statusBanner = `âœ… POD AÃ‡IK & HAZIR: ${p.name} (${p.machine?.gpuDisplayName || "GPU"})`;
     }
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3)\nNe tarz bir video üretelim? Birini seç:`,
+      `${statusBanner}\n\nğŸª„ AI VÄ°DEO SÄ°HÄ°RBAZI (1/3)\nNe tarz bir video Ã¼retelim? Birini seÃ§:`,
       {
         inline_keyboard: [
           [
-            { text: "🎬 Sinematik", callback_data: "/uret_tarz sinematik" },
-            { text: "🧸 Pixar 3D", callback_data: "/uret_tarz pixar" },
+            { text: "ğŸ¬ Sinematik", callback_data: "/uret_tarz sinematik" },
+            { text: "ğŸ§¸ Pixar 3D", callback_data: "/uret_tarz pixar" },
           ],
           [
-            { text: "🎌 Anime", callback_data: "/uret_tarz anime" },
-            { text: "🔥 Viral Shorts", callback_data: "/uret_tarz viral" },
+            { text: "ğŸŒ Anime", callback_data: "/uret_tarz anime" },
+            { text: "ğŸ”¥ Viral Shorts", callback_data: "/uret_tarz viral" },
           ],
           [
-            { text: "😱 Korku / Gizem", callback_data: "/uret_tarz korku" },
-            { text: "🤖 Son Fener (Pıt)", callback_data: "/uret_tarz fener" },
+            { text: "ğŸ˜± Korku / Gizem", callback_data: "/uret_tarz korku" },
+            { text: "ğŸ¤– Son Fener (PÄ±t)", callback_data: "/uret_tarz fener" },
           ],
-          [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
+          [{ text: "â¬… Video MenÃ¼sÃ¼", callback_data: "/kat_video" }],
         ],
       }
     );
@@ -1374,25 +1374,25 @@ async function runCommand(cmdText, env, chatId, messageId) {
       anime: "Anime",
       viral: "Viral Shorts",
       korku: "Korku / Gizem",
-      fener: "Son Fener (Pıt)",
+      fener: "Son Fener (PÄ±t)",
     };
     const label = tarzLabels[tarz] || tarz;
     let ideas = [
-      `Karanlık ormanda parlayan gizemli kapı (${label})`,
-      `Zamanı durduran eski cep saati (${label})`,
-      `Bulutların üstündeki terk edilmiş şehir (${label})`,
+      `KaranlÄ±k ormanda parlayan gizemli kapÄ± (${label})`,
+      `ZamanÄ± durduran eski cep saati (${label})`,
+      `BulutlarÄ±n Ã¼stÃ¼ndeki terk edilmiÅŸ ÅŸehir (${label})`,
     ];
     if (env.GROQ_API_KEY) {
       const worlds = [
-        "uzay istasyonu", "okyanus dibi", "antik uygarlık", "sibernetik gece şehri",
-        "buzul mağarası", "kızıl çöl", "rüya alemi", "terk edilmiş lunapark",
-        "dev orman", "volkanik ada", "sisli tren garı", "zaman tüneli",
-        "yüzen ada", "yeraltı laboratuvarı", "eski saat kulesi", "neon pazar",
+        "uzay istasyonu", "okyanus dibi", "antik uygarlÄ±k", "sibernetik gece ÅŸehri",
+        "buzul maÄŸarasÄ±", "kÄ±zÄ±l Ã§Ã¶l", "rÃ¼ya alemi", "terk edilmiÅŸ lunapark",
+        "dev orman", "volkanik ada", "sisli tren garÄ±", "zaman tÃ¼neli",
+        "yÃ¼zen ada", "yeraltÄ± laboratuvarÄ±", "eski saat kulesi", "neon pazar",
       ];
       const pickA = worlds[Math.floor(Math.random() * worlds.length)];
       const pickB = worlds[Math.floor(Math.random() * worlds.length)];
       const seed = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 999999)}`;
-      for (const model of ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]) {
+      for (const model of ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]) {
         try {
           const gr = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
@@ -1406,15 +1406,15 @@ async function runCommand(cmdText, env, chatId, messageId) {
               messages: [
                 {
                   role: "system",
-                  content: "Sen aşırı yaratıcı bir YouTube Shorts fikir üreticisisin. Her seferinde daha önce hiç üretilmemiş, bambaşka, çarpıcı fikirler ver. SADECE JSON dizi döndür.",
+                  content: "Sen aÅŸÄ±rÄ± yaratÄ±cÄ± bir YouTube Shorts fikir Ã¼reticisisin. Her seferinde daha Ã¶nce hiÃ§ Ã¼retilmemiÅŸ, bambaÅŸka, Ã§arpÄ±cÄ± fikirler ver. SADECE JSON dizi dÃ¶ndÃ¼r.",
                 },
                 {
                   role: "user",
-                  content: `"${label}" tarzında YouTube Shorts için BİRBİRİNDEN TAMAMEN FARKLI 3 yeni tek cümlelik Türkçe video fikri üret. (Tohum: ${seed}, ortam ilhamı: ${pickA}, ${pickB}). SADECE JSON dizi döndür: ["fikir 1","fikir 2","fikir 3"]`,
+                  content: `"${label}" tarzÄ±nda YouTube Shorts iÃ§in BÄ°RBÄ°RÄ°NDEN TAMAMEN FARKLI 3 yeni tek cÃ¼mlelik TÃ¼rkÃ§e video fikri Ã¼ret. (Tohum: ${seed}, ortam ilhamÄ±: ${pickA}, ${pickB}). SADECE JSON dizi dÃ¶ndÃ¼r: ["fikir 1","fikir 2","fikir 3"]`,
                 },
               ],
               temperature: 1.0,
-              max_tokens: 450,
+              max_tokens: 1200,
             }),
           });
           const gd = await gr.json().catch(() => ({}));
@@ -1428,13 +1428,13 @@ async function runCommand(cmdText, env, chatId, messageId) {
             }
           }
         } catch {
-          // sonraki modele geç
+          // sonraki modele geÃ§
         }
       }
     }
     const baseKey = String(Date.now()).slice(-7);
     const rows = [];
-    const lines = [`🪄 AI VİDEO SİHİRBAZI (2/3) — ${label}`, "Bir fikir seç, prompt + kuyruk otomatik oluşsun:", ""];
+    const lines = [`ğŸª„ AI VÄ°DEO SÄ°HÄ°RBAZI (2/3) â€” ${label}`, "Bir fikir seÃ§, prompt + kuyruk otomatik oluÅŸsun:", ""];
     for (let i = 0; i < ideas.length; i++) {
       const k = `${baseKey}_${i}`;
       if (env.CHAT_MEMORY) {
@@ -1448,8 +1448,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       rows.push([{ text: `${i + 1}) ${ideas[i].slice(0, 36)}`, callback_data: `/uret_sec ${k}` }]);
     }
     rows.push([
-      { text: "🔄 Yeni Fikirler", callback_data: `/uret_tarz ${tarz} ${Math.floor(Math.random() * 99999)}` },
-      { text: "⬅ Tarz Seç", callback_data: "/uret_sihirbaz" },
+      { text: "ğŸ”„ Yeni Fikirler", callback_data: `/uret_tarz ${tarz} ${Math.floor(Math.random() * 99999)}` },
+      { text: "â¬… Tarz SeÃ§", callback_data: "/uret_sihirbaz" },
     ]);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), { inline_keyboard: rows });
     return;
@@ -1459,25 +1459,25 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const k = String(parts[1] || "").trim();
     const item = env.CHAT_MEMORY ? await env.CHAT_MEMORY.get(`wiz:${k}`, { type: "json" }).catch(() => null) : null;
     if (!item?.fikir) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Fikrin süresi dolmuş, yeniden seç:", VIDEO_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Fikrin sÃ¼resi dolmuÅŸ, yeniden seÃ§:", VIDEO_MENU);
       return;
     }
     const fullTopic = `[${item.tarz}] ${item.fikir}`;
     let pkg = "";
     if (env.GROQ_API_KEY) {
       const dirSys =
-        "Sen dünya çapında bir YouTube Shorts yönetmeni ve Wan 2.1 prompt mühendisisin. " +
-        "Kısa veya yüzeysel yazma; her sahne için kamera açısı, lens, hareket, ışık, renk paleti ve atmosfer içeren " +
-        "UZUN, SİNEMATİK ve BİREBİR KOPYALA-YAPIŞTIR üretime hazır İngilizce Wan 2.1 promptları yaz.";
+        "Sen dÃ¼nya Ã§apÄ±nda bir YouTube Shorts yÃ¶netmeni ve Wan 2.1 prompt mÃ¼hendisisin. " +
+        "KÄ±sa veya yÃ¼zeysel yazma; her sahne iÃ§in kamera aÃ§Ä±sÄ±, lens, hareket, Ä±ÅŸÄ±k, renk paleti ve atmosfer iÃ§eren " +
+        "UZUN, SÄ°NEMATÄ°K ve BÄ°REBÄ°R KOPYALA-YAPIÅTIR Ã¼retime hazÄ±r Ä°ngilizce Wan 2.1 promptlarÄ± yaz.";
       const dirUser =
-        `Şu Shorts videosu için eksiksiz üretim paketi yaz: "${fullTopic}"\n\n` +
+        `Åu Shorts videosu iÃ§in eksiksiz Ã¼retim paketi yaz: "${fullTopic}"\n\n` +
         `Zorunlu format:\n` +
-        `1) BAŞLIK (merak uyandıran + #Shorts)\n` +
-        `2) AÇIKLAMA + 5 Hashtag\n` +
+        `1) BAÅLIK (merak uyandÄ±ran + #Shorts)\n` +
+        `2) AÃ‡IKLAMA + 5 Hashtag\n` +
         `3) 4 SAHNE (Sahne 1..4):\n` +
-        `   - Türkçe Seslendirme (1 vurucu cümle)\n` +
-        `   - İngilizce Wan 2.1 Prompt (kamera, hareket, ışık, doku, atmosfer dahil 35-55 kelimelik detaylı sinematik paragraf; 9:16 vertical format)`;
-      for (const model of ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]) {
+        `   - TÃ¼rkÃ§e Seslendirme (1 vurucu cÃ¼mle)\n` +
+        `   - Ä°ngilizce Wan 2.1 Prompt (kamera, hareket, Ä±ÅŸÄ±k, doku, atmosfer dahil 35-55 kelimelik detaylÄ± sinematik paragraf; 9:16 vertical format)`;
+      for (const model of ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]) {
         try {
           const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
@@ -1503,7 +1503,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
             break;
           }
         } catch {
-          // sonraki modele geç
+          // sonraki modele geÃ§
         }
       }
     }
@@ -1527,16 +1527,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `✅ KUYRUĞA EKLENDİ (#${kuyruk.length})\n🎬 ${fullTopic}\n\n${pkg || "Prompt hazır."}`.slice(0, 3900),
+      `âœ… KUYRUÄA EKLENDÄ° (#${kuyruk.length})\nğŸ¬ ${fullTopic}\n\n${pkg || "Prompt hazÄ±r."}`.slice(0, 3900),
       {
         inline_keyboard: [
           [
-            { text: "🎥 Video Motoru", callback_data: "/video_durum" },
-            { text: "🖥 Podlar", callback_data: "/podlar" },
+            { text: "ğŸ¥ Video Motoru", callback_data: "/video_durum" },
+            { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
           ],
           [
-            { text: "🪄 Yeni Sihirbaz", callback_data: "/uret_sihirbaz" },
-            { text: "📋 Kuyruk", callback_data: "/uret_liste" },
+            { text: "ğŸª„ Yeni Sihirbaz", callback_data: "/uret_sihirbaz" },
+            { text: "ğŸ“‹ Kuyruk", callback_data: "/uret_liste" },
           ],
         ],
       }
@@ -1547,17 +1547,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/ara") {
     const q = parts.slice(1).join(" ").trim();
     if (!q) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kullanım: /ara <soru>\nÖrnek: /ara dolar kuru");
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "KullanÄ±m: /ara <soru>\nÃ–rnek: /ara dolar kuru");
       return;
     }
     const hits = await webSearch(q);
     if (!hits) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Canlı aramada sonuç bulunamadı, birazdan tekrar dener misin?");
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "CanlÄ± aramada sonuÃ§ bulunamadÄ±, birazdan tekrar dener misin?");
       return;
     }
     const ans = await askGroq(
       env,
-      `Soru: "${q}"\n\nCanlı internet arama sonuçları:\n${hits}\n\nBu sonuçlara göre kısa, net ve doğru Türkçe cevap ver.`,
+      `Soru: "${q}"\n\nCanlÄ± internet arama sonuÃ§larÄ±:\n${hits}\n\nBu sonuÃ§lara gÃ¶re kÄ±sa, net ve doÄŸru TÃ¼rkÃ§e cevap ver.`,
       []
     );
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, ans || hits);
@@ -1571,17 +1571,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        "Kullanım: /senaryo <konu>\nÖrnek: /senaryo Küçük robot Pıt fırtınada kayıp yıldızı bulur",
+        "KullanÄ±m: /senaryo <konu>\nÃ–rnek: /senaryo KÃ¼Ã§Ã¼k robot PÄ±t fÄ±rtÄ±nada kayÄ±p yÄ±ldÄ±zÄ± bulur",
         MAIN_MENU
       );
       return;
     }
     const prompt =
-      `Şu konu için 60 saniyelik YouTube Shorts paketi hazırla: "${konu}"\n\n` +
-      `Format (kısa ve net Türkçe):\n` +
-      `1) BAŞLIK (merak uyandıran + #Shorts)\n` +
-      `2) AÇIKLAMA + 5 HASHTAG\n` +
-      `3) 4 SAHNE (her sahnede 1 kısa Türkçe anlatıcı cümlesi + 1 İngilizce Wan 2.1 görsel promptu)`;
+      `Åu konu iÃ§in 60 saniyelik YouTube Shorts paketi hazÄ±rla: "${konu}"\n\n` +
+      `Format (kÄ±sa ve net TÃ¼rkÃ§e):\n` +
+      `1) BAÅLIK (merak uyandÄ±ran + #Shorts)\n` +
+      `2) AÃ‡IKLAMA + 5 HASHTAG\n` +
+      `3) 4 SAHNE (her sahnede 1 kÄ±sa TÃ¼rkÃ§e anlatÄ±cÄ± cÃ¼mlesi + 1 Ä°ngilizce Wan 2.1 gÃ¶rsel promptu)`;
     const sonuc = await askGemini(env, prompt);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, sonuc, MAIN_MENU);
     return;
@@ -1594,7 +1594,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        "🧬 Kullanım: /evrim <istek>\nÖrnek: /evrim ping komutuna Türkiye saatini ekle",
+        "ğŸ§¬ KullanÄ±m: /evrim <istek>\nÃ–rnek: /evrim ping komutuna TÃ¼rkiye saatini ekle",
         MAIN_MENU
       );
       return;
@@ -1607,13 +1607,13 @@ async function runCommand(cmdText, env, chatId, messageId) {
         messageId,
         [
           res.merged
-            ? `✅ OTONOM EVRİM TAMAMLANDI (#${res.prNumber} MERGE EDİLDİ!)`
-            : `🧬 EVRİM PR AÇILDI (#${res.prNumber})`,
-          `📝 Özet: ${res.summary}`,
-          `🌿 Branch: ${res.branch}`,
-          res.mergeSha ? `🔗 Merge SHA: ${String(res.mergeSha).slice(0, 7)}` : "",
-          `🔗 ${res.prUrl}`,
-          res.merged ? "" : "\nOnaylarsan canlı feat/evrim-motoru dalına merge edilir:",
+            ? `âœ… OTONOM EVRÄ°M TAMAMLANDI (#${res.prNumber} MERGE EDÄ°LDÄ°!)`
+            : `ğŸ§¬ EVRÄ°M PR AÃ‡ILDI (#${res.prNumber})`,
+          `ğŸ“ Ã–zet: ${res.summary}`,
+          `ğŸŒ¿ Branch: ${res.branch}`,
+          res.mergeSha ? `ğŸ”— Merge SHA: ${String(res.mergeSha).slice(0, 7)}` : "",
+          `ğŸ”— ${res.prUrl}`,
+          res.merged ? "" : "\nOnaylarsan canlÄ± feat/evrim-motoru dalÄ±na merge edilir:",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -1622,14 +1622,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
           : {
               inline_keyboard: [
                 [
-                  { text: `✅ PR #${res.prNumber} Merge Et`, callback_data: `/evrim_merge ${res.prNumber}` },
-                  { text: "⬅ Ana Menü", callback_data: "/panel" },
+                  { text: `âœ… PR #${res.prNumber} Merge Et`, callback_data: `/evrim_merge ${res.prNumber}` },
+                  { text: "â¬… Ana MenÃ¼", callback_data: "/panel" },
                 ],
               ],
             }
       );
     } else {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `❌ Evrim başarısız: ${res.error}`, MAIN_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `âŒ Evrim baÅŸarÄ±sÄ±z: ${res.error}`, MAIN_MENU);
     }
     return;
   }
@@ -1637,7 +1637,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/evrim_merge") {
     const prNum = String(parts[1] || "").trim();
     if (!prNum || !env.GITHUB_TOKEN) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "PR numarası veya GITHUB_TOKEN eksik.", MAIN_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "PR numarasÄ± veya GITHUB_TOKEN eksik.", MAIN_MENU);
       return;
     }
     const mr = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls/${prNum}/merge`, {
@@ -1654,8 +1654,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       .then((r) => r.json())
       .catch(() => ({}));
     const note = mr.merged
-      ? `✅ PR #${prNum} başarıyla merge edildi! (${String(mr.sha || "").slice(0, 7)})`
-      : `❌ PR #${prNum} merge edilemedi: ${mr.message || "bilinmeyen hata"}`;
+      ? `âœ… PR #${prNum} baÅŸarÄ±yla merge edildi! (${String(mr.sha || "").slice(0, 7)})`
+      : `âŒ PR #${prNum} merge edilemedi: ${mr.message || "bilinmeyen hata"}`;
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, note, MAIN_MENU);
     return;
   }
@@ -1665,10 +1665,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
       headers: { "User-Agent": "MertEngineBot" },
     });
     const commits = await res.json();
-    const lines = [`📦 ${GITHUB_REPO}:`];
+    const lines = [`ğŸ“¦ ${GITHUB_REPO}:`];
     if (Array.isArray(commits) && commits.length > 0) {
       for (const c of commits) {
-        lines.push(`• ${String(c.sha || "").slice(0, 7)}: ${String(c.commit?.message || "").split("\n")[0]}`);
+        lines.push(`â€¢ ${String(c.sha || "").slice(0, 7)}: ${String(c.commit?.message || "").split("\n")[0]}`);
       }
     } else {
       lines.push(`https://github.com/${GITHUB_REPO}`);
@@ -1687,7 +1687,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     if (env.CHAT_MEMORY) {
       await env.CHAT_MEMORY.delete(`chat:${chatId}`).catch(() => {});
     }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "🧹 Sohbet hafızası temizlendi.", MAIN_MENU);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "ğŸ§¹ Sohbet hafÄ±zasÄ± temizlendi.", MAIN_MENU);
     return;
   }
 
@@ -1695,14 +1695,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
   let routeHits = "";
   const norm = cmdText
     .toLowerCase()
-    .replace(/ı/g, "i")
-    .replace(/ğ/g, "g")
-    .replace(/ü/g, "u")
-    .replace(/ş/g, "s")
-    .replace(/ö/g, "o")
-    .replace(/ç/g, "c");
+    .replace(/Ä±/g, "i")
+    .replace(/ÄŸ/g, "g")
+    .replace(/Ã¼/g, "u")
+    .replace(/ÅŸ/g, "s")
+    .replace(/Ã¶/g, "o")
+    .replace(/Ã§/g, "c");
 
-  // 1) Önce hafızayı al
+  // 1) Ã–nce hafÄ±zayÄ± al
   let memHistory = [];
   if (env.CHAT_MEMORY) {
     try {
@@ -1713,7 +1713,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     }
   }
 
-  // 2) Akıllı LLM Yönlendirici (HER ZAMAN İLK): Bozuk/devrik/argo/kısaltmalı ne yazılırsa yazılsın anla!
+  // 2) AkÄ±llÄ± LLM YÃ¶nlendirici (HER ZAMAN Ä°LK): Bozuk/devrik/argo/kÄ±saltmalÄ± ne yazÄ±lÄ±rsa yazÄ±lsÄ±n anla!
   if (cmdText.split(/\s+/).length >= 2 && env.GROQ_API_KEY) {
     const route = await smartRoute(env, cmdText, memHistory);
     if (route && route.action && route.action !== "none") {
@@ -1763,7 +1763,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     }
   }
 
-  // 3) Eğer yönlendirici veri döndürmediyse ve "bu video / sadece kaç izlendi" gibi takip sorusuysa hafızadaki son video ID'sini çek
+  // 3) EÄŸer yÃ¶nlendirici veri dÃ¶ndÃ¼rmediyse ve "bu video / sadece kaÃ§ izlendi" gibi takip sorusuysa hafÄ±zadaki son video ID'sini Ã§ek
   const isFollowUp =
     /\b(bu|su|o)\s*(video|videonun|videosunun|kac|izlen|begeni|yorum)?\b/.test(norm) ||
     /\b(sadece\s*kac|izlenmesini|izlendini|izlenmis|begenisi|yorumu)\b/.test(norm);
@@ -1778,12 +1778,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
           const sMap = await ytVideoStatsMap(token, [lastVid]);
           const st = sMap[lastVid];
           if (st) {
-            routeHits = `Son konuşulan video canlı istatistikleri:\n- ${st.title} (${st.channel}, ${st.date})\n  👁 ${st.views} izlenme | 👍 ${st.likes} beğeni | 💬 ${st.comments} yorum | https://youtu.be/${lastVid}`;
+            routeHits = `Son konuÅŸulan video canlÄ± istatistikleri:\n- ${st.title} (${st.channel}, ${st.date})\n  ğŸ‘ ${st.views} izlenme | ğŸ‘ ${st.likes} beÄŸeni | ğŸ’¬ ${st.comments} yorum | https://youtu.be/${lastVid}`;
           }
         }
       }
     } catch {
-      // sonraki adıma geç
+      // sonraki adÄ±ma geÃ§
     }
   }
 
@@ -1804,7 +1804,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (routeHits) {
-    queryText = `${cmdText}\n\n[Canlı internet/YouTube arama sonuçları:\n${routeHits}\n]\nYukarıdaki canlı sonuçlara dayanarak doğrudan, net ve uydurmadan Türkçe cevap ver.`;
+    queryText = `${cmdText}\n\n[CanlÄ± internet/YouTube arama sonuÃ§larÄ±:\n${routeHits}\n]\nYukarÄ±daki canlÄ± sonuÃ§lara dayanarak doÄŸrudan, net ve uydurmadan TÃ¼rkÃ§e cevap ver.`;
   }
   const aiReply = await askGemini(env, queryText, chatId, true, cmdText);
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
@@ -1816,20 +1816,20 @@ async function smartRoute(env, userText, history = []) {
       .map((m) => `${m.role === "user" ? "Mert" : "Bot"}: ${String(m.parts?.[0]?.text || "").slice(0, 180)}`)
       .join("\n");
     const sys =
-      "Sen bir JSON intent yönlendiricisisin. SADECE tek bir JSON objesi döndür, başka hiçbir yazı yazma.\n" +
+      "Sen bir JSON intent yÃ¶nlendiricisisin. SADECE tek bir JSON objesi dÃ¶ndÃ¼r, baÅŸka hiÃ§bir yazÄ± yazma.\n" +
       'Format: {"action":"...","query":"..."}\n' +
-      "Geçerli action değerleri:\n" +
-      "- none: normal sohbet, selamlaşma, fikir alışverişi\n" +
-      "- podlar: pod/sunucu durumunu görmek\n" +
-      "- ac / kapat / hepsinikapat / yeni_pod / sil_liste: RunPod işlemleri\n" +
+      "GeÃ§erli action deÄŸerleri:\n" +
+      "- none: normal sohbet, selamlaÅŸma, fikir alÄ±ÅŸveriÅŸi\n" +
+      "- podlar: pod/sunucu durumunu gÃ¶rmek\n" +
+      "- ac / kapat / hepsinikapat / yeni_pod / sil_liste: RunPod iÅŸlemleri\n" +
       "- bakiye / depolama / gpulist / ozet / arge / repo / link / ping / panel / unut\n" +
-      "- kanal / sonvideolar / yorumlar: Mert'in kendi YouTube kanalı\n" +
-      "- yt_search: herhangi bir YouTube kanalı veya video araması/istatistiği. ÖNEMLİ: query alanına SADECE kanal veya video adını yaz (örn: 'reymantis', 'enes batur', 'sessizkazanç'). Kullanıcı kanal adı vermeden 'beğeni yorumları nasıl' gibi takip sorusu sorarsa önceki sohbetten kanal/video adını alıp query'ye yaz!\n" +
-      "- web_search: güncel internet araması (hava, dolar, haber, skor, fiyat) (query=arama kelimesi)\n" +
-      "- uret: üretim kuyruğuna video eklemek veya video/bölüm üretmek (ör: 'video üret konusu şu, açıklama böyle olsun') (query=konu ve açıklama)\n" +
+      "- kanal / sonvideolar / yorumlar: Mert'in kendi YouTube kanalÄ±\n" +
+      "- yt_search: herhangi bir YouTube kanalÄ± veya video aramasÄ±/istatistiÄŸi. Ã–NEMLÄ°: query alanÄ±na SADECE kanal veya video adÄ±nÄ± yaz (Ã¶rn: 'reymantis', 'enes batur', 'sessizkazanÃ§'). KullanÄ±cÄ± kanal adÄ± vermeden 'beÄŸeni yorumlarÄ± nasÄ±l' gibi takip sorusu sorarsa Ã¶nceki sohbetten kanal/video adÄ±nÄ± alÄ±p query'ye yaz!\n" +
+      "- web_search: gÃ¼ncel internet aramasÄ± (hava, dolar, haber, skor, fiyat) (query=arama kelimesi)\n" +
+      "- uret: Ã¼retim kuyruÄŸuna video eklemek veya video/bÃ¶lÃ¼m Ã¼retmek (Ã¶r: 'video Ã¼ret konusu ÅŸu, aÃ§Ä±klama bÃ¶yle olsun') (query=konu ve aÃ§Ä±klama)\n" +
       "- senaryo: Shorts senaryosu yazmak (query=konu)\n" +
-      "- evrim: bota yeni özellik/kod eklemek veya kendini geliştirmek için GitHub PR açmak (query=istenen özellik)\n" +
-      "- uret_liste: üretim kuyruğunu görmek" +
+      "- evrim: bota yeni Ã¶zellik/kod eklemek veya kendini geliÅŸtirmek iÃ§in GitHub PR aÃ§mak (query=istenen Ã¶zellik)\n" +
+      "- uret_liste: Ã¼retim kuyruÄŸunu gÃ¶rmek" +
       (ctx ? `\n\nSon sohbet:\n${ctx}` : "");
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
@@ -1839,7 +1839,7 @@ async function smartRoute(env, userText, history = []) {
         Authorization: `Bearer ${env.GROQ_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: "qwen/qwen3.8-27b",
         messages: [
           { role: "system", content: sys },
           { role: "user", content: userText },
@@ -1888,7 +1888,7 @@ async function runSelfEvolution(env, requestText) {
   };
 
   try {
-    // 1) Base branch HEAD SHA + güncel dosya içeriğini oku
+    // 1) Base branch HEAD SHA + gÃ¼ncel dosya iÃ§eriÄŸini oku
     const [refRes, fileRes] = await Promise.all([
       fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/ref/heads/${baseBranch}`, {
         signal: AbortSignal.timeout(8000),
@@ -1902,14 +1902,14 @@ async function runSelfEvolution(env, requestText) {
     const baseSha = refRes?.object?.sha;
     const fileSha = fileRes?.sha;
     if (!baseSha || !fileSha || !fileRes?.content) {
-      return { ok: false, error: "GitHub kaynak dosyası veya branch okunamadı." };
+      return { ok: false, error: "GitHub kaynak dosyasÄ± veya branch okunamadÄ±." };
     }
     const content = ghDecodeB64(fileRes.content);
 
-    // 2) Groq 120B ile cerrahi JSON yama üret — istekle en ilgili kod penceresini seç!
+    // 2) Groq 120B ile cerrahi JSON yama Ã¼ret â€” istekle en ilgili kod penceresini seÃ§!
     const kw = requestText
       .toLowerCase()
-      .replace(/[^a-z0-9_ğüşıöç\s]/g, " ")
+      .replace(/[^a-z0-9_ÄŸÃ¼ÅŸÄ±Ã¶Ã§\s]/g, " ")
       .split(/\s+/)
       .filter((w) => w.length >= 3);
     let winStart = 0;
@@ -1934,12 +1934,12 @@ async function runSelfEvolution(env, requestText) {
           {
             role: "system",
             content:
-              "Sen kıdemli bir Cloudflare Worker mühendisisin. Kullanıcının isteğine göre verilen JavaScript kodunda TEK bir cerrahi find/replace yaması üret. " +
-              'SADECE geçerli tek bir JSON objesi döndür: {"summary":"kısa Türkçe özet","find":"dosyada BİREBİR geçen benzersiz kod bloğu","replace":"yeni kod bloğu"}',
+              "Sen kÄ±demli bir Cloudflare Worker mÃ¼hendisisin. KullanÄ±cÄ±nÄ±n isteÄŸine gÃ¶re verilen JavaScript kodunda TEK bir cerrahi find/replace yamasÄ± Ã¼ret. " +
+              'SADECE geÃ§erli tek bir JSON objesi dÃ¶ndÃ¼r: {"summary":"kÄ±sa TÃ¼rkÃ§e Ã¶zet","find":"dosyada BÄ°REBÄ°R geÃ§en benzersiz kod bloÄŸu","replace":"yeni kod bloÄŸu"}',
           },
           {
             role: "user",
-            content: `İstek: "${requestText}"\n\nKod (ilk bölüm):\n\`\`\`js\n${snippet}\n\`\`\``,
+            content: `Ä°stek: "${requestText}"\n\nKod (ilk bÃ¶lÃ¼m):\n\`\`\`js\n${snippet}\n\`\`\``,
           },
         ],
         temperature: 0.1,
@@ -1949,16 +1949,16 @@ async function runSelfEvolution(env, requestText) {
 
     const raw = patchRes?.choices?.[0]?.message?.content?.trim() || "";
     const jm = raw.match(/\{[\s\S]*\}/);
-    if (!jm) return { ok: false, error: "AI geçerli yama JSON'ı üretemedi." };
+    if (!jm) return { ok: false, error: "AI geÃ§erli yama JSON'Ä± Ã¼retemedi." };
     const patch = JSON.parse(jm[0]);
     if (!patch.find || typeof patch.replace !== "string" || !content.includes(patch.find)) {
-      return { ok: false, error: "Üretilen yama dosyada birebir eşleşmedi." };
+      return { ok: false, error: "Ãœretilen yama dosyada birebir eÅŸleÅŸmedi." };
     }
 
     const updated = content.replace(patch.find, patch.replace);
     const newBranch = `evrim/${Date.now().toString().slice(-8)}`;
 
-    // 3) Yeni branch oluştur
+    // 3) Yeni branch oluÅŸtur
     const brRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/refs`, {
       method: "POST",
       signal: AbortSignal.timeout(8000),
@@ -1966,10 +1966,10 @@ async function runSelfEvolution(env, requestText) {
       body: JSON.stringify({ ref: `refs/heads/${newBranch}`, sha: baseSha }),
     }).then((r) => r.json());
     if (!brRes?.ref) {
-      return { ok: false, error: `Branch açılamadı: ${brRes?.message || "bilinmeyen"}` };
+      return { ok: false, error: `Branch aÃ§Ä±lamadÄ±: ${brRes?.message || "bilinmeyen"}` };
     }
 
-    // 4) Dosyayı yeni branch'e commit et
+    // 4) DosyayÄ± yeni branch'e commit et
     const cmRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}`, {
       method: "PUT",
       signal: AbortSignal.timeout(10000),
@@ -1982,26 +1982,26 @@ async function runSelfEvolution(env, requestText) {
       }),
     }).then((r) => r.json());
     if (!cmRes?.commit?.sha) {
-      return { ok: false, error: `Commit başarısız: ${cmRes?.message || "bilinmeyen"}` };
+      return { ok: false, error: `Commit baÅŸarÄ±sÄ±z: ${cmRes?.message || "bilinmeyen"}` };
     }
 
-    // 5) Pull Request aç
+    // 5) Pull Request aÃ§
     const prRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls`, {
       method: "POST",
       signal: AbortSignal.timeout(10000),
       headers: ghHeaders,
       body: JSON.stringify({
-        title: `🧬 Evrim: ${patch.summary || requestText.slice(0, 60)}`,
+        title: `ğŸ§¬ Evrim: ${patch.summary || requestText.slice(0, 60)}`,
         head: newBranch,
         base: baseBranch,
-        body: `Telegram \`/evrim\` komutuyla otonom üretildi.\n\n**İstek:** ${requestText}\n**Özet:** ${patch.summary || "-"}`,
+        body: `Telegram \`/evrim\` komutuyla otonom Ã¼retildi.\n\n**Ä°stek:** ${requestText}\n**Ã–zet:** ${patch.summary || "-"}`,
       }),
     }).then((r) => r.json());
     if (!prRes?.number) {
-      return { ok: false, error: `PR açılamadı: ${prRes?.message || "bilinmeyen"}` };
+      return { ok: false, error: `PR aÃ§Ä±lamadÄ±: ${prRes?.message || "bilinmeyen"}` };
     }
 
-    // 6) Otomatik squash merge (beklemeden feat/evrim-motoru dalına uygula)
+    // 6) Otomatik squash merge (beklemeden feat/evrim-motoru dalÄ±na uygula)
     let merged = false;
     let mergeSha = "";
     try {
@@ -2016,7 +2016,7 @@ async function runSelfEvolution(env, requestText) {
         mergeSha = mRes.sha || "";
       }
     } catch {
-      // merge başarısızsa Telegram'da manuel onay butonu gösterilir
+      // merge baÅŸarÄ±sÄ±zsa Telegram'da manuel onay butonu gÃ¶sterilir
     }
 
     return {
@@ -2073,7 +2073,7 @@ async function ytVideoStatsMap(token, ids) {
       };
     }
   } catch {
-    // sessizce geç
+    // sessizce geÃ§
   }
   return map;
 }
@@ -2084,12 +2084,12 @@ async function ytSearch(env, query) {
     if (!token) return "";
     const cleanQ = query
       .replace(/[?!.,;:()"]/g, " ")
-      .replace(/\b(en son|een son|son|videosu|videosunun|video|videolar|videolari|verileri|veri|istatistik|istatistikleri|durumu|durum|nasil|nasıl|diyorum|kac|kaç|izlendi|izlenmis|izlenmiş|izlenme|begeni|beğeni|begenisi|beğenisi|begenileri|beğenileri|like|yorum|yorumu|yorumlar|yorumlari|yorumları|abone|ne|nedir|dedim|youtube|yeni|kanal|kanali|mi|bu|su|o|analiz|goster|bak|sadece|söyle|soyle|versene|bana|bi|simdi|şimdi|butun|bütün|hepsi)\b/gi, " ")
+      .replace(/\b(en son|een son|son|videosu|videosunun|video|videolar|videolari|verileri|veri|istatistik|istatistikleri|durumu|durum|nasil|nasÄ±l|diyorum|kac|kaÃ§|izlendi|izlenmis|izlenmiÅŸ|izlenme|begeni|beÄŸeni|begenisi|beÄŸenisi|begenileri|beÄŸenileri|like|yorum|yorumu|yorumlar|yorumlari|yorumlarÄ±|abone|ne|nedir|dedim|youtube|yeni|kanal|kanali|mi|bu|su|o|analiz|goster|bak|sadece|sÃ¶yle|soyle|versene|bana|bi|simdi|ÅŸimdi|butun|bÃ¼tÃ¼n|hepsi)\b/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (!cleanQ) return "";
 
-    // 1) En iyi 5 kanal adayını bul, resmi/gerçek kanalı (isim eşleşmesi + en yüksek abone) seç
+    // 1) En iyi 5 kanal adayÄ±nÄ± bul, resmi/gerÃ§ek kanalÄ± (isim eÅŸleÅŸmesi + en yÃ¼ksek abone) seÃ§
     const chSearch = await fetch(
       `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=5&q=${encodeURIComponent(cleanQ)}`,
       { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
@@ -2113,7 +2113,7 @@ async function ytSearch(env, query) {
       const uploadsId = chObj?.contentDetails?.relatedPlaylists?.uploads;
       const chName = chObj?.snippet?.title || cleanQ;
       const chStat = chObj?.statistics || {};
-      const chHeader = `Kanal: ${chName} (Abone: ${fmtNum(chStat.subscriberCount)} | Toplam İzlenme: ${fmtNum(chStat.viewCount)} | Video: ${fmtNum(chStat.videoCount)})`;
+      const chHeader = `Kanal: ${chName} (Abone: ${fmtNum(chStat.subscriberCount)} | Toplam Ä°zlenme: ${fmtNum(chStat.viewCount)} | Video: ${fmtNum(chStat.videoCount)})`;
       if (uploadsId) {
         const pl = await fetch(
           `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=5`,
@@ -2133,8 +2133,8 @@ async function ytSearch(env, query) {
                 const t = st?.title || i.snippet?.title || "";
                 const d = st?.date || String(i.snippet?.publishedAt || "").slice(0, 10);
                 const meta = st
-                  ? `👁 ${st.views} | 👍 ${st.likes} | 💬 ${st.comments}`
-                  : "İstatistik alınamadı";
+                  ? `ğŸ‘ ${st.views} | ğŸ‘ ${st.likes} | ğŸ’¬ ${st.comments}`
+                  : "Ä°statistik alÄ±namadÄ±";
                 return `- ${t} (${d})\n  ${meta} | https://youtu.be/${vid}`;
               })
               .join("\n")
@@ -2143,7 +2143,7 @@ async function ytSearch(env, query) {
       }
     }
 
-    // 2) Kanal bulunamazsa genel video araması + canlı istatistikler
+    // 2) Kanal bulunamazsa genel video aramasÄ± + canlÄ± istatistikler
     const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&maxResults=5&q=${encodeURIComponent(cleanQ)}`;
     const res = await fetch(url, {
       signal: AbortSignal.timeout(7000),
@@ -2161,8 +2161,8 @@ async function ytSearch(env, query) {
         const ch = st?.channel || i.snippet?.channelTitle || "";
         const d = st?.date || String(i.snippet?.publishedAt || "").slice(0, 10);
         const meta = st
-          ? `👁 ${st.views} | 👍 ${st.likes} | 💬 ${st.comments}`
-          : "İstatistik alınamadı";
+          ? `ğŸ‘ ${st.views} | ğŸ‘ ${st.likes} | ğŸ’¬ ${st.comments}`
+          : "Ä°statistik alÄ±namadÄ±";
         return `- ${t} (${ch}, ${d})\n  ${meta} | https://youtu.be/${vid}`;
       })
       .join("\n");
@@ -2198,12 +2198,12 @@ async function askGroq(env, userText, history) {
   if (!env.GROQ_API_KEY) return "";
   const nowStr = istanbulNow();
   const sysMsg =
-    `Sen Mert'in yakın arkadaşı ve 7/24 yanında olan samimi Türkçe yapay zeka dostusun. ` +
-    `ŞU ANKİ GERÇEK TÜRKİYE TARİH VE SAATİ (Europe/Istanbul): ${nowStr}. Tarih veya saat sorulursa bu kesin değeri söyle. ` +
-    "Mesajda [Canlı internet/YouTube arama sonuçları: ...] bloğu varsa bu GERÇEK ve ANLIK veridir; ASLA 'elimde veri yok', 'internete bağlanamıyorum' veya 'YouTube Studio'ya bak' deme. Doğrudan bloktaki sayıları (izlenme, beğeni, yorum, abone, tarih, başlık, link) ver. " +
-    "Tam bir insan gibi doğal, sıcak, kısa ve muhabbetçi konuş. " +
-    "Mert açıkça komut/menü/pod sormadıkça ASLA slash komutu (/panel, /podlar vb.) sayma veya menü önerme. " +
-    "Sadece doğal sohbet et, takıl, fikrine yardımcı ol.";
+    `Sen Mert'in yakÄ±n arkadaÅŸÄ± ve 7/24 yanÄ±nda olan samimi TÃ¼rkÃ§e yapay zeka dostusun. ` +
+    `ÅU ANKÄ° GERÃ‡EK TÃœRKÄ°YE TARÄ°H VE SAATÄ° (Europe/Istanbul): ${nowStr}. Tarih veya saat sorulursa bu kesin deÄŸeri sÃ¶yle. ` +
+    "Mesajda [CanlÄ± internet/YouTube arama sonuÃ§larÄ±: ...] bloÄŸu varsa bu GERÃ‡EK ve ANLIK veridir; ASLA 'elimde veri yok', 'internete baÄŸlanamÄ±yorum' veya 'YouTube Studio'ya bak' deme. DoÄŸrudan bloktaki sayÄ±larÄ± (izlenme, beÄŸeni, yorum, abone, tarih, baÅŸlÄ±k, link) ver. " +
+    "Tam bir insan gibi doÄŸal, sÄ±cak, kÄ±sa ve muhabbetÃ§i konuÅŸ. " +
+    "Mert aÃ§Ä±kÃ§a komut/menÃ¼/pod sormadÄ±kÃ§a ASLA slash komutu (/panel, /podlar vb.) sayma veya menÃ¼ Ã¶nerme. " +
+    "Sadece doÄŸal sohbet et, takÄ±l, fikrine yardÄ±mcÄ± ol.";
   const messages = [{ role: "system", content: sysMsg }];
   for (const m of history) {
     messages.push({
@@ -2213,7 +2213,7 @@ async function askGroq(env, userText, history) {
   }
   messages.push({ role: "user", content: userText });
 
-  for (const model of ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]) {
+  for (const model of ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]) {
     try {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -2232,7 +2232,7 @@ async function askGroq(env, userText, history) {
       const txt = data?.choices?.[0]?.message?.content?.trim();
       if (txt) return txt;
     } catch {
-      // Sonraki modele geç
+      // Sonraki modele geÃ§
     }
   }
   return "";
@@ -2250,7 +2250,7 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
     }
   }
 
-  // Birincil ultra-hızlı beyin: Groq
+  // Birincil ultra-hÄ±zlÄ± beyin: Groq
   let reply = await askGroq(env, userText, history);
 
   // Yedek beyin: Gemini Interactions API
@@ -2260,9 +2260,9 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
       .map((m) => `${m.role === "user" ? "Mert" : "Asistan"}: ${m.parts?.[0]?.text || ""}`)
       .join("\n");
     const fullInput =
-      "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
-      "Kısa, samimi, net ve çözüm odaklı Türkçe konuş.\n" +
-      (ctx ? `\nÖnceki sohbet:\n${ctx}\n` : "") +
+      "Sen Mert'in 7/24 Ã§alÄ±ÅŸan TÃ¼rkÃ§e yapay zeka asistanÄ±sÄ±n (Mert Engine botu). " +
+      "KÄ±sa, samimi, net ve Ã§Ã¶zÃ¼m odaklÄ± TÃ¼rkÃ§e konuÅŸ.\n" +
+      (ctx ? `\nÃ–nceki sohbet:\n${ctx}\n` : "") +
       `\nMert: ${userText}\nAsistan:`;
 
     for (const model of ["gemini-4-hydrogen", "gemini-4-helium", "gemini-3.8-flash"]) {
@@ -2306,30 +2306,30 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
     }
     return reply;
   }
-  return lastErr ? `AI hatası: ${lastErr}` : "Şu an yanıt üretilemedi, tekrar dener misin?";
+  return lastErr ? `AI hatasÄ±: ${lastErr}` : "Åu an yanÄ±t Ã¼retilemedi, tekrar dener misin?";
 }
 
 function detectNaturalIntent(text) {
   const t = text
     .toLowerCase()
-    .replace(/ı/g, "i")
-    .replace(/ğ/g, "g")
-    .replace(/ü/g, "u")
-    .replace(/ş/g, "s")
-    .replace(/ö/g, "o")
-    .replace(/ç/g, "c")
+    .replace(/Ä±/g, "i")
+    .replace(/ÄŸ/g, "g")
+    .replace(/Ã¼/g, "u")
+    .replace(/ÅŸ/g, "s")
+    .replace(/Ã¶/g, "o")
+    .replace(/Ã§/g, "c")
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  // Alt bar temiz Türkçe buton eşleşmeleri (0 ms)
+  // Alt bar temiz TÃ¼rkÃ§e buton eÅŸleÅŸmeleri (0 ms)
   if (t === "panel") return "/panel";
   if (t === "video uret") return "/kat_video";
   if (t === "kuyruk") return "/uret_liste";
   if (t === "youtube") return "/kat_yt";
   if (t === "kuyrugu temizle") return "/uret_temizle";
 
-  // Tek kelimelik veya kısaltmalı ultra-hızlı eşleşmeler
+  // Tek kelimelik veya kÄ±saltmalÄ± ultra-hÄ±zlÄ± eÅŸleÅŸmeler
   if (/^(pdl|pd|pod|podlr|podlar|drm|durm|durum|list|liste|sunucu|sunucular)$/.test(t)) return "/podlar";
   if (/^(bky|bk|para|pr|dolar|usd|bakiye|kac para|ne kadar)$/.test(t)) return "/bakiye";
   if (/^(kpt|kapat|stop|off|durdur|son|kes|bitir)$/.test(t)) return "/kapat";
@@ -2346,7 +2346,7 @@ function detectNaturalIntent(text) {
   if (/^(sil|temizle|kaldir pod|pod sil)$/.test(t)) return "/sil_liste";
   if (/^(yeni|yeni pod|yp|pod kur|pod olustur)$/.test(t)) return "/yeni_pod";
 
-  // Çok kelimelik bozuk / devrik / yazım hatalı Türkçe ifadeler
+  // Ã‡ok kelimelik bozuk / devrik / yazÄ±m hatalÄ± TÃ¼rkÃ§e ifadeler
   if (/\b(heps|tum|butun|all|her\s*sey)\b/.test(t) && /\b(kpt|kap|durdur|off|stop|kes|bitir|kapa)/.test(t)) return "/hepsinikapat";
   if (/\b(pod|pdl|pd|sunucu|makine|vds|gpu|a40|fener)\b/.test(t) && /\b(kpt|kap|durdur|off|stop|kes|kapa)/.test(t)) return "/kapat";
   if (/\b(pod|pdl|pd|sunucu|makine|vds|gpu|a40|fener)\b/.test(t) && /\b(ac|baslat|calistir|on|start|kaldir)/.test(t)) return "/ac";
@@ -2374,7 +2374,7 @@ function detectNaturalIntent(text) {
     return `/senaryo ${text.split(/\s+/).slice(1).join(" ")}`;
   }
   if (/\b(link|indir|sunucu\s*url|video\s*url|8080)\b/.test(t)) return "/link";
-  if (/\b(ozellikler|ozelliklerin|neler yapabil|ne yapabil|ne ise yari|yetenekler|nasıl kullan|nasil kullan)\b/.test(t)) return "/yardim";
+  if (/\b(ozellikler|ozelliklerin|neler yapabil|ne yapabil|ne ise yari|yetenekler|nasÄ±l kullan|nasil kullan)\b/.test(t)) return "/yardim";
   if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 5) return "/panel";
   return null;
 }
@@ -2382,10 +2382,10 @@ function detectNaturalIntent(text) {
 async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
   const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
   const filePath = fInfo?.result?.file_path;
-  if (!filePath) return "Görsel Telegram'dan alınamadı.";
+  if (!filePath) return "GÃ¶rsel Telegram'dan alÄ±namadÄ±.";
 
   const imgRes = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${filePath}`);
-  if (!imgRes.ok) return "Görsel indirilemedi.";
+  if (!imgRes.ok) return "GÃ¶rsel indirilemedi.";
   const buf = await imgRes.arrayBuffer();
   const bytes = new Uint8Array(buf);
   let binary = "";
@@ -2394,9 +2394,9 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
   const b64 = btoa(binary);
-  const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
+  const prompt = captionText?.trim() || "Bu gÃ¶rseli kÄ±sa, samimi ve net TÃ¼rkÃ§e ile analiz et. Ne gÃ¶rÃ¼yorsan sÃ¶yle, varsa hatalarÄ± veya Ã¶nerilerini belirt.";
 
-  // 1. Aşama: Bağımsız Cloudflare Workers AI ile İngilizce, halüsinasyonsuz teknik görsel okuma
+  // 1. AÅŸama: BaÄŸÄ±msÄ±z Cloudflare Workers AI ile Ä°ngilizce, halÃ¼sinasyonsuz teknik gÃ¶rsel okuma
   let debugErr = "";
   let rawVision = "";
   const visionPrompt =
@@ -2408,7 +2408,7 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
 
   if (env.AI) {
     const imgDataUrl = `data:image/jpeg;base64,${b64}`;
-    // 1) OpenAI-uyumlu messages formatı (Llama 4 Scout & Mistral Small 3.1)
+    // 1) OpenAI-uyumlu messages formatÄ± (Llama 4 Scout & Mistral Small 3.1)
     for (const model of ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"]) {
       const payload = {
         messages: [
@@ -2450,16 +2450,16 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
     }
   }
 
-  // 2. Aşama: Görsel açıklamayı Groq 120B ile zeki Türkçe mühendis analizine çevir ve hafızaya kaydet
+  // 2. AÅŸama: GÃ¶rsel aÃ§Ä±klamayÄ± Groq 120B ile zeki TÃ¼rkÃ§e mÃ¼hendis analizine Ã§evir ve hafÄ±zaya kaydet
   if (rawVision) {
     let finalReply = rawVision;
     if (env.GROQ_API_KEY) {
-      const userQ = captionText?.trim() || "Bu görselde ne var? Hata veya önemli bir detay varsa net söyle.";
+      const userQ = captionText?.trim() || "Bu gÃ¶rselde ne var? Hata veya Ã¶nemli bir detay varsa net sÃ¶yle.";
       const engReply = await askGroq(
         env,
-        `Kullanıcının sorusu: "${userQ}"\n\nGörselin teknik tarifi (İngilizce):\n${rawVision}\n\n` +
-          `1) Bu tarife sadık kalarak uydurmadan, kısa ve net bir mühendis gibi Türkçe analiz et.\n` +
-          `2) Altına ayrı bir satırda sadece "🎬 Wan 2.1 Prompt:" yazıp bu görselin ışık, açı ve atmosferini anlatan tek cümlelik İngilizce video üretim promptu ekle.`,
+        `KullanÄ±cÄ±nÄ±n sorusu: "${userQ}"\n\nGÃ¶rselin teknik tarifi (Ä°ngilizce):\n${rawVision}\n\n` +
+          `1) Bu tarife sadÄ±k kalarak uydurmadan, kÄ±sa ve net bir mÃ¼hendis gibi TÃ¼rkÃ§e analiz et.\n` +
+          `2) AltÄ±na ayrÄ± bir satÄ±rda sadece "ğŸ¬ Wan 2.1 Prompt:" yazÄ±p bu gÃ¶rselin Ä±ÅŸÄ±k, aÃ§Ä± ve atmosferini anlatan tek cÃ¼mlelik Ä°ngilizce video Ã¼retim promptu ekle.`,
         []
       );
       if (engReply) finalReply = engReply;
@@ -2471,18 +2471,18 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
         const history = Array.isArray(saved) ? saved.slice(-6) : [];
         const updated = [
           ...history,
-          { role: "user", parts: [{ text: `[Görsel gönderildi] ${captionText || "Analiz et"}` }] },
+          { role: "user", parts: [{ text: `[GÃ¶rsel gÃ¶nderildi] ${captionText || "Analiz et"}` }] },
           { role: "model", parts: [{ text: finalReply.slice(0, 800) }] },
         ].slice(-10);
         await env.CHAT_MEMORY.put(memKey, JSON.stringify(updated));
       } catch {
-        // hafıza hatası yanıtı engellemez
+        // hafÄ±za hatasÄ± yanÄ±tÄ± engellemez
       }
     }
     return finalReply;
   }
 
-  // İkincil yedek: OpenRouter Vision (2026 canlı modeller)
+  // Ä°kincil yedek: OpenRouter Vision (2026 canlÄ± modeller)
   if (env.OPENROUTER_API_KEY) {
     const orModels = [
       "google/gemma-4-26b-a4b-it:free",
@@ -2558,15 +2558,15 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
     }
   }
   return debugErr
-    ? `Görsel analiz edilemedi (${debugErr.slice(0, 180)})`
-    : "Görsel şu an analiz edilemedi, birazdan tekrar dener misin?";
+    ? `GÃ¶rsel analiz edilemedi (${debugErr.slice(0, 180)})`
+    : "GÃ¶rsel ÅŸu an analiz edilemedi, birazdan tekrar dener misin?";
 }
 
 async function transcribeTelegramVoice(env, fileId) {
   try {
     const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
     const filePath = fInfo?.result?.file_path;
-    if (!filePath) return { text: "", error: "Telegram dosya yolu alınamadı" };
+    if (!filePath) return { text: "", error: "Telegram dosya yolu alÄ±namadÄ±" };
 
     const audioRes = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${filePath}`, {
       signal: AbortSignal.timeout(10000),
@@ -2574,7 +2574,7 @@ async function transcribeTelegramVoice(env, fileId) {
     if (!audioRes.ok) return { text: "", error: `Ses indirilemedi (${audioRes.status})` };
     const buf = await audioRes.arrayBuffer();
 
-    // Groq Whisper .oga uzantısını reddeder -> her zaman .ogg + audio/ogg olarak gönder
+    // Groq Whisper .oga uzantÄ±sÄ±nÄ± reddeder -> her zaman .ogg + audio/ogg olarak gÃ¶nder
     const rawExt = String(filePath).split(".").pop()?.toLowerCase() || "ogg";
     const allowedExts = ["ogg", "mp3", "wav", "m4a", "webm", "flac", "mp4", "mpeg", "mpga"];
     const ext = allowedExts.includes(rawExt) ? rawExt : "ogg";
@@ -2611,7 +2611,7 @@ async function transcribeTelegramVoice(env, fileId) {
         lastErr = String(e?.message || e);
       }
     }
-    return { text: "", error: lastErr || "Çözümlenemedi" };
+    return { text: "", error: lastErr || "Ã‡Ã¶zÃ¼mlenemedi" };
   } catch (e) {
     return { text: "", error: String(e?.message || e) };
   }
@@ -2647,7 +2647,7 @@ export default {
       return new Response("ok", { status: 200 });
     }
     if (senderId !== String(env.TELEGRAM_USER_ID)) {
-      await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: "Yetkisiz erişim." });
+      await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: "Yetkisiz eriÅŸim." });
       return new Response("ok", { status: 200 });
     }
 
@@ -2664,10 +2664,10 @@ export default {
               env.TELEGRAM_BOT_TOKEN,
               chatId,
               null,
-              `🎙 Ses kaydı çözümlenemedi: ${error || "tekrar dener misin?"}`
+              `ğŸ™ Ses kaydÄ± Ã§Ã¶zÃ¼mlenemedi: ${error || "tekrar dener misin?"}`
             );
           } else {
-            await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `🎙 Anladım: "${transcript}"`);
+            await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `ğŸ™ AnladÄ±m: "${transcript}"`);
             await runCommand(transcript, env, chatId, null);
           }
         } else {
@@ -2696,25 +2696,25 @@ export default {
       const running = (me.pods || []).filter((p) => p.desiredStatus === "RUNNING");
       if (running.length > 0) {
         const bal = Number(me.clientBalance || 0).toFixed(2);
-        const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");
+        const names = running.map((p) => `â€¢ ${p.name} (${p.id})`).join("\n");
         await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: `⚠️ AÇIK POD ALARMI (${running.length} pod çalışıyor!)\n💰 Bakiye: $${bal}\n${names}\n\nUnuttuysan tek tıkla kapat:`,
+          text: `âš ï¸ AÃ‡IK POD ALARMI (${running.length} pod Ã§alÄ±ÅŸÄ±yor!)\nğŸ’° Bakiye: $${bal}\n${names}\n\nUnuttuysan tek tÄ±kla kapat:`,
           reply_markup: {
             inline_keyboard: [
               [
-                { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
-                { text: "🖥 Podlar", callback_data: "/podlar" },
+                { text: "ğŸ›‘ Hepsini Kapat", callback_data: "/hepsinikapat" },
+                { text: "ğŸ–¥ Podlar", callback_data: "/podlar" },
               ],
             ],
           },
         });
       }
     } catch {
-      // Pod alarmı sessizce geçilir
+      // Pod alarmÄ± sessizce geÃ§ilir
     }
 
-    // Otomatik GitHub "Kırık Kod" Nöbetçisi & Self-Heal (sonsuz döngü korumalı)
+    // Otomatik GitHub "KÄ±rÄ±k Kod" NÃ¶betÃ§isi & Self-Heal (sonsuz dÃ¶ngÃ¼ korumalÄ±)
     try {
       if (env.GITHUB_TOKEN && env.CHAT_MEMORY) {
         const ghHeaders = {
@@ -2736,11 +2736,11 @@ export default {
             await env.CHAT_MEMORY.put("selfheal_last_run_id", runId).catch(() => {});
             const healRes = await runSelfEvolution(
               env,
-              `GitHub Actions workflow başarısız oldu (${latest.name} - ${latest.display_title}). Olası sözdizimi veya çalışma hatasını düzelt.`
+              `GitHub Actions workflow baÅŸarÄ±sÄ±z oldu (${latest.name} - ${latest.display_title}). OlasÄ± sÃ¶zdizimi veya Ã§alÄ±ÅŸma hatasÄ±nÄ± dÃ¼zelt.`
             );
             const msg = healRes.ok
-              ? `🛡️ SELF-HEAL DEVREDE!\nKırmızı düşen workflow: ${latest.name}\n🔗 ${latest.html_url}\n\n🧬 Otomatik yama PR #${healRes.prNumber} ${healRes.merged ? "MERGE EDİLDİ ✅" : "açıldı"}\n🔗 ${healRes.prUrl}`
-              : `🚨 WORKFLOW HATASI: ${latest.name}\n🔗 ${latest.html_url}\nSelf-heal denenemedi: ${healRes.error}`;
+              ? `ğŸ›¡ï¸ SELF-HEAL DEVREDE!\nKÄ±rmÄ±zÄ± dÃ¼ÅŸen workflow: ${latest.name}\nğŸ”— ${latest.html_url}\n\nğŸ§¬ Otomatik yama PR #${healRes.prNumber} ${healRes.merged ? "MERGE EDÄ°LDÄ° âœ…" : "aÃ§Ä±ldÄ±"}\nğŸ”— ${healRes.prUrl}`
+              : `ğŸš¨ WORKFLOW HATASI: ${latest.name}\nğŸ”— ${latest.html_url}\nSelf-heal denenemedi: ${healRes.error}`;
             await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
               chat_id: env.TELEGRAM_USER_ID,
               text: msg,
@@ -2749,7 +2749,7 @@ export default {
         }
       }
     } catch {
-      // Self-heal nöbetçisi sessizce geçilir
+      // Self-heal nÃ¶betÃ§isi sessizce geÃ§ilir
     }
   },
 };
