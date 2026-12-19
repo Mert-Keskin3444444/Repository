@@ -310,10 +310,13 @@ def process_job(job: dict, yt_mode: str) -> None:
                 from pathlib import Path as _Path60
                 _p60 = _Path60(mp4_60_in)
                 mp4_60_out = str(_p60.with_name(f"{_p60.stem}_60fps.mp4"))
+                vf_parts = ["fps=60"]
+                if "1080" in res:
+                    vf_parts.append("scale=1080:1920:flags=lanczos" if is_vertical else "scale=1920:1080:flags=lanczos")
                 rc_60, _ = _run_step(
                     [
                         "ffmpeg", "-y", "-i", mp4_60_in,
-                        "-vf", "fps=60",
+                        "-vf", ",".join(vf_parts),
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
                         "-c:a", "copy",
                         mp4_60_out,
