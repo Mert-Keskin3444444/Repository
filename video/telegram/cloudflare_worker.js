@@ -827,34 +827,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     .replace(/ö/g, "o")
     .replace(/ç/g, "c");
 
-  // 1) Önce takip sorusu ("bu video", "sadece kaç izlendi") kontrolü
-  const isFollowUp =
-    /\b(bu|su|o)\s*(video|videonun|kac|izlen|begeni|yorum)?\b/.test(norm) ||
-    /\b(sadece\s*kac|izlenmesini|izlendini|izlenmis|begenisi|yorumu)\b/.test(norm);
-  if (isFollowUp && env.CHAT_MEMORY) {
-    try {
-      const saved = await env.CHAT_MEMORY.get(`chat:${chatId}`, { type: "json" });
-      const joined = Array.isArray(saved)
-        ? saved.map((m) => m.parts?.[0]?.text || "").join("\n")
-        : "";
-      const vidMatches = [...joined.matchAll(/(?:youtu\.be\/|shorts\/|v=)([a-zA-Z0-9_-]{11})/g)];
-      const lastVid = vidMatches.length ? vidMatches[vidMatches.length - 1][1] : "";
-      if (lastVid) {
-        const token = await ytAccessToken(env);
-        if (token) {
-          const sMap = await ytVideoStatsMap(token, [lastVid]);
-          const st = sMap[lastVid];
-          if (st) {
-            routeHits = `Son konuşulan video canlı istatistikleri:\n- ${st.title} (${st.channel}, ${st.date})\n  👁 ${st.views} izlenme | 👍 ${st.likes} beğeni | 💬 ${st.comments} yorum | https://youtu.be/${lastVid}`;
-          }
-        }
-      }
-    } catch {
-      // sonraki adıma geç
-    }
-  }
-
-  // 2) Akıllı LLM Yönlendirici: Konuşma hafızasıyla beraber doğru aracı/aksiyonu seç
+  // 1) Önce hafızayı al
   let memHistory = [];
   if (env.CHAT_MEMORY) {
     try {
@@ -864,7 +837,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
       memHistory = [];
     }
   }
-  if (!routeHits && cmdText.split(/\s+/).length >= 2 && env.GROQ_API_KEY) {
+
+  // 2) Akıllı LLM Yönlendirici (HER ZAMAN İLK): Bozuk/devrik/argo/kısaltmalı ne yazılırsa yazılsın anla!
+  if (cmdText.split(/\s+/).length >= 2 && env.GROQ_API_KEY) {
     const route = await smartRoute(env, cmdText, memHistory);
     if (route && route.action && route.action !== "none") {
       const directCmds = {
@@ -906,6 +881,30 @@ async function runCommand(cmdText, env, chatId, messageId) {
       } else if (route.action === "web_search") {
         routeHits = await webSearch(route.query || cmdText);
       }
+    }
+  }
+
+  // 3) Eğer yönlendirici veri döndürmediyse ve "bu video / sadece kaç izlendi" gibi takip sorusuysa hafızadaki son video ID'sini çek
+  const isFollowUp =
+    /\b(bu|su|o)\s*(video|videonun|videosunun|kac|izlen|begeni|yorum)?\b/.test(norm) ||
+    /\b(sadece\s*kac|izlenmesini|izlendini|izlenmis|begenisi|yorumu)\b/.test(norm);
+  if (!routeHits && isFollowUp && memHistory.length) {
+    try {
+      const joined = memHistory.map((m) => m.parts?.[0]?.text || "").join("\n");
+      const vidMatches = [...joined.matchAll(/(?:youtu\.be\/|shorts\/|v=)([a-zA-Z0-9_-]{11})/g)];
+      const lastVid = vidMatches.length ? vidMatches[vidMatches.length - 1][1] : "";
+      if (lastVid) {
+        const token = await ytAccessToken(env);
+        if (token) {
+          const sMap = await ytVideoStatsMap(token, [lastVid]);
+          const st = sMap[lastVid];
+          if (st) {
+            routeHits = `Son konuşulan video canlı istatistikleri:\n- ${st.title} (${st.channel}, ${st.date})\n  👁 ${st.views} izlenme | 👍 ${st.likes} beğeni | 💬 ${st.comments} yorum | https://youtu.be/${lastVid}`;
+          }
+        }
+      }
+    } catch {
+      // sonraki adıma geç
     }
   }
 
