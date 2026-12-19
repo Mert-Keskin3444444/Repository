@@ -404,8 +404,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
           containerDiskInGb: 20,
           networkVolumeId: "esp5gmxb9r",
           name: "mert-engine-auto",
-          imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
+          imageName: "ghcr.io/mert-keskin3444444/mert-otonom:latest",
           ports: "8080/http,19123/http",
+          env: [
+            { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
+            { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
+            { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
+            { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
+          ].filter((e) => e.value),
         },
       }
     );
@@ -580,8 +586,43 @@ async function runCommand(cmdText, env, chatId, messageId) {
       "mutation($id: String!) { podResume(input: { podId: $id, gpuCount: 1 }) { id desiredStatus } }",
       { id: podId }
     );
-    const st = d?.data?.podResume?.desiredStatus || "UNKNOWN";
-    await renderPodMenu(env, chatId, messageId, `🟢 Açıldı (${podId.slice(0, 6)}): ${st}`);
+    const st = d?.data?.podResume?.desiredStatus || "";
+    if (st === "RUNNING") {
+      await renderPodMenu(env, chatId, messageId, `🟢 Açıldı (${podId.slice(0, 6)}): ${st}`);
+      return;
+    }
+    const errMsg = d?.errors?.[0]?.message || st || "açılamadı";
+    const cr = await runpodGql(
+      env.RUNPOD_API_KEY,
+      `mutation($input: PodFindAndDeployOnDemandInput!) {
+        podFindAndDeployOnDemand(input: $input) { id name desiredStatus }
+      }`,
+      {
+        input: {
+          cloudType: "SECURE",
+          gpuCount: 1,
+          gpuTypeId: "NVIDIA A40",
+          volumeInGb: 0,
+          containerDiskInGb: 40,
+          networkVolumeId: "esp5gmxb9r",
+          name: "mert-engine-a40-auto",
+          imageName: "ghcr.io/mert-keskin3444444/mert-otonom:latest",
+          ports: "8080/http,19123/http",
+          env: [
+            { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
+            { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
+            { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
+            { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
+          ].filter((e) => e.value),
+          dockerArgs: "",
+        },
+      }
+    );
+    const created = cr?.data?.podFindAndDeployOnDemand;
+    const note = created?.id
+      ? `🟢 Eski pod (${podId.slice(0, 6)}) açılamadı (${errMsg.slice(0, 50)}), yeni A40 pod açıldı: ${created.name} (${created.id})`
+      : `⚠️ Eski pod (${podId.slice(0, 6)}) açılamadı (${errMsg.slice(0, 50)}). Yeni A40 da alınamadı: ${cr?.errors?.[0]?.message || "stok yok"}`;
+    await renderPodMenu(env, chatId, messageId, note);
     return;
   }
 
@@ -1159,11 +1200,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
                   gpuCount: 1,
                   gpuTypeId: "NVIDIA A40",
                   volumeInGb: 0,
-                  containerDiskInGb: 20,
+                  containerDiskInGb: 40,
                   networkVolumeId: "esp5gmxb9r",
                   name: "mert-engine-a40-auto",
-                  imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
+                  imageName: "ghcr.io/mert-keskin3444444/mert-otonom:latest",
                   ports: "8080/http,19123/http",
+          env: [
+            { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
+            { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
+            { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
+            { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
+          ].filter((e) => e.value),
+                  dockerArgs: "",
                 },
               }
             );
@@ -1564,6 +1612,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       kuyruk.push({
         id: String(Date.now()).slice(-6),
         konu: fullTopic,
+        prompt: String(pkg || fullTopic).trim().slice(0, 3000),
         sure: Number(selSure),
         sahneler: sceneCount,
         cozunurluk: selRes,
