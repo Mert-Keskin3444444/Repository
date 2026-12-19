@@ -96,9 +96,9 @@ def _latest_mp4_path(min_mtime: float = 0.0) -> str | None:
     return newest_path
 
 
-def _latest_mp4_fps() -> float | None:
-    """En yeni uretilen mp4 dosyasinin fps degerini ffprobe ile olcer."""
-    newest_path = _latest_mp4_path()
+def _latest_mp4_fps(video_path: str | None = None) -> float | None:
+    """Verilen (veya en yeni) mp4 dosyasinin fps degerini ffprobe ile olcer."""
+    newest_path = video_path or _latest_mp4_path()
     if not newest_path:
         return None
     try:
@@ -321,8 +321,8 @@ def process_job(job: dict, yt_mode: str) -> None:
                 notes.append(f"ses ATLANDI: {type(exc).__name__}: {exc}")
 
     if yt_mode == "auto":
-        fps = _latest_mp4_fps()
-        mp4_path = aud_path if (aud_ok and aud_path) else _latest_mp4_path()
+        mp4_path = aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)
+        fps = _latest_mp4_fps(mp4_path)
         if "60" in res and (fps is None or fps < 50):
             fps_txt = "ölçülemedi" if fps is None else f"{fps:.1f} fps"
             notes.append(f"youtube ENGELLENDİ: video {fps_txt} (60 fps zorunlu)")
