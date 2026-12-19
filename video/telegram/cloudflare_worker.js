@@ -35,6 +35,10 @@ const FINANCE_MENU = {
 const SYSTEM_MENU = {
   inline_keyboard: [
     [
+      { text: "📈 Kanal", callback_data: "/kanal" },
+      { text: "🎬 Üretim Kuyruğu", callback_data: "/uret_liste" },
+    ],
+    [
       { text: "🔬 Ar-Ge Radar", callback_data: "/arge" },
       { text: "📦 GitHub Son", callback_data: "/repo" },
     ],
@@ -523,6 +527,115 @@ async function runCommand(cmdText, env, chatId, messageId) {
         ],
       ],
     });
+    return;
+  }
+
+  if (cmd === "/kanal") {
+    if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.YOUTUBE_REFRESH_TOKEN) {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        "📈 YouTube İstatistikleri\n\nCanlı okuma için youtube.readonly izniyle YOUTUBE_REFRESH_TOKEN bağlanması gerekiyor (yarın tek komutla aktif edilecek).",
+        SYSTEM_MENU
+      );
+      return;
+    }
+    const tr = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: env.YOUTUBE_CLIENT_ID,
+        client_secret: env.YOUTUBE_CLIENT_SECRET,
+        refresh_token: env.YOUTUBE_REFRESH_TOKEN,
+        grant_type: "refresh_token",
+      }),
+    }).then((r) => r.json());
+    if (!tr.access_token) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube jetonu yenilenemedi.", SYSTEM_MENU);
+      return;
+    }
+    const ch = await fetch(
+      "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
+      { headers: { Authorization: `Bearer ${tr.access_token}` } }
+    ).then((r) => r.json());
+    const item = ch?.items?.[0];
+    if (!item) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal bilgisi alınamadı (youtube.readonly izni gerekli).", SYSTEM_MENU);
+      return;
+    }
+    const st = item.statistics || {};
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      [
+        `📈 ${item.snippet?.title || "YouTube Kanal"}`,
+        `👥 Abone: ${st.subscriberCount || "0"}`,
+        `👁 Toplam İzlenme: ${st.viewCount || "0"}`,
+        `🎬 Video Sayısı: ${st.videoCount || "0"}`,
+      ].join("\n"),
+      SYSTEM_MENU
+    );
+    return;
+  }
+
+  if (cmd === "/uret") {
+    const konu = parts.slice(1).join(" ").trim();
+    if (!konu) {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        "Kullanım: /uret <konu>\nÖrnek: /uret Pıt fırtınada kayıp yıldızı bulur",
+        MAIN_MENU
+      );
+      return;
+    }
+    let kuyruk = [];
+    if (env.CHAT_MEMORY) {
+      try {
+        const saved = await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" });
+        if (Array.isArray(saved)) kuyruk = saved;
+      } catch {
+        kuyruk = [];
+      }
+      kuyruk.push({
+        id: String(Date.now()).slice(-6),
+        konu,
+        tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
+      });
+      await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify(kuyruk.slice(-30)));
+    }
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      `🎬 Üretim kuyruğuna eklendi (#${kuyruk.length}):\n"${konu}"\n\nPod açıldığında otonom hattan üretilmeye hazır.`,
+      SYSTEM_MENU
+    );
+    return;
+  }
+
+  if (cmd === "/uret_liste") {
+    let kuyruk = [];
+    if (env.CHAT_MEMORY) {
+      try {
+        const saved = await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" });
+        if (Array.isArray(saved)) kuyruk = saved;
+      } catch {
+        kuyruk = [];
+      }
+    }
+    const lines = ["🎬 ÜRETİM KUYRUĞU:"];
+    if (!kuyruk.length) {
+      lines.push("Kuyruk boş. Eklemek için: /uret <konu>");
+    } else {
+      for (const k of kuyruk.slice(-10)) {
+        lines.push(`• #${k.id} (${k.tarih}): ${k.konu}`);
+      }
+    }
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), SYSTEM_MENU);
     return;
   }
 
