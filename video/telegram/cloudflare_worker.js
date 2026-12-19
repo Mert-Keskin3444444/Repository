@@ -854,9 +854,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
     }
   }
 
-  // 2) Akıllı LLM Yönlendirici: Kullanıcı ne derse desin (doğal Türkçe) doğru aracı/aksiyonu seç
+  // 2) Akıllı LLM Yönlendirici: Konuşma hafızasıyla beraber doğru aracı/aksiyonu seç
+  let memHistory = [];
+  if (env.CHAT_MEMORY) {
+    try {
+      const saved = await env.CHAT_MEMORY.get(`chat:${chatId}`, { type: "json" });
+      if (Array.isArray(saved)) memHistory = saved.slice(-4);
+    } catch {
+      memHistory = [];
+    }
+  }
   if (!routeHits && cmdText.split(/\s+/).length >= 2 && env.GROQ_API_KEY) {
-    const route = await smartRoute(env, cmdText);
+    const route = await smartRoute(env, cmdText, memHistory);
     if (route && route.action && route.action !== "none") {
       const directCmds = {
         podlar: "/podlar",
@@ -923,8 +932,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
 }
 
-async function smartRoute(env, userText) {
+async function smartRoute(env, userText, history = []) {
   try {
+    const ctx = history
+      .map((m) => `${m.role === "user" ? "Mert" : "Bot"}: ${String(m.parts?.[0]?.text || "").slice(0, 180)}`)
+      .join("\n");
     const sys =
       "Sen bir JSON intent yönlendiricisisin. SADECE tek bir JSON objesi döndür, başka hiçbir yazı yazma.\n" +
       'Format: {"action":"...","query":"..."}\n' +
@@ -934,11 +946,12 @@ async function smartRoute(env, userText) {
       "- ac / kapat / hepsinikapat / yeni_pod / sil_liste: RunPod işlemleri\n" +
       "- bakiye / depolama / gpulist / ozet / arge / repo / link / ping / panel / unut\n" +
       "- kanal / sonvideolar / yorumlar: Mert'in kendi YouTube kanalı\n" +
-      "- yt_search: herhangi bir YouTube kanalı veya video araması/istatistiği (query=aranacak kanal veya video adı)\n" +
-      "- web_search: güncel internet araması (hava, dolar, haber, skor, fiyat, tarih dışı güncel bilgi) (query=arama kelimesi)\n" +
+      "- yt_search: herhangi bir YouTube kanalı veya video araması/istatistiği. ÖNEMLİ: query alanına SADECE kanal veya video adını yaz (örn: 'reymantis', 'enes batur', 'sessizkazanç'). Kullanıcı kanal adı vermeden 'beğeni yorumları nasıl' gibi takip sorusu sorarsa önceki sohbetten kanal/video adını alıp query'ye yaz!\n" +
+      "- web_search: güncel internet araması (hava, dolar, haber, skor, fiyat) (query=arama kelimesi)\n" +
       "- uret: üretim kuyruğuna video eklemek (query=konu)\n" +
       "- senaryo: Shorts senaryosu yazmak (query=konu)\n" +
-      "- uret_liste: üretim kuyruğunu görmek";
+      "- uret_liste: üretim kuyruğunu görmek" +
+      (ctx ? `\n\nSon sohbet:\n${ctx}` : "");
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       signal: AbortSignal.timeout(6000),
@@ -1016,7 +1029,8 @@ async function ytSearch(env, query) {
     const token = await ytAccessToken(env);
     if (!token) return "";
     const cleanQ = query
-      .replace(/\b(en son|een son|son|videosu|video|videolar|videolari|kac|izlendi|izlenmis|izlenme|begeni|begenisi|like|yorum|yorumu|abone|ne|nedir|dedim|youtube|yeni|kanal|kanali|mi|bu|su|o|analiz|goster|bak)\b/gi, " ")
+      .replace(/[?!.,;:()"]/g, " ")
+      .replace(/\b(en son|een son|son|videosu|videosunun|video|videolar|videolari|verileri|veri|istatistik|istatistikleri|durumu|durum|nasil|nasıl|diyorum|kac|kaç|izlendi|izlenmis|izlenmiş|izlenme|begeni|beğeni|begenisi|beğenisi|begenileri|beğenileri|like|yorum|yorumu|yorumlar|yorumlari|yorumları|abone|ne|nedir|dedim|youtube|yeni|kanal|kanali|mi|bu|su|o|analiz|goster|bak|sadece|söyle|soyle|versene|bana|bi|simdi|şimdi|butun|bütün|hepsi)\b/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (!cleanQ) return "";
