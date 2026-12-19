@@ -101,7 +101,7 @@ def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "
                 "--lang", "tr",
                 "--stil", stil_map.get(mood, stil_map["sinematik"]),
                 "--dogal",
-                "--exaggeration", "0.72",
+                "--exaggeration", "0.78",
             ],
             capture_output=True,
             text=True,
