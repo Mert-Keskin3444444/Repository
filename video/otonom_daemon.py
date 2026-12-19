@@ -79,6 +79,7 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
 def process_job(job: dict, yt_mode: str) -> None:
     jid = str(job.get("id", ""))
     konu = str(job.get("konu", "Bilinmeyen konu"))
+    prompt_text = str(job.get("prompt") or konu).strip()
     sure = int(job.get("sure", 15))
     sahneler = int(job.get("sahneler", 2))
     res = str(job.get("cozunurluk", "720p60"))
@@ -98,8 +99,8 @@ def process_job(job: dict, yt_mode: str) -> None:
     render_ok = True
     gen_res = "720p" if "720" in res else "1080p"
     if os.path.exists("video/generate.py"):
-        cmd = [py_bin, "video/generate.py", "--prompt", konu, "--resolution", gen_res]
-        if "60" in res and gen_res == "1080p":
+        cmd = [py_bin, "video/generate.py", "--prompt", prompt_text, "--resolution", gen_res]
+        if "60" in res:
             cmd.append("--hd60")
         rc, out = _run_step(
             cmd,

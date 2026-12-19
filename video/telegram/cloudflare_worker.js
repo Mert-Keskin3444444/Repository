@@ -1612,6 +1612,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       kuyruk.push({
         id: String(Date.now()).slice(-6),
         konu: fullTopic,
+        prompt: String(pkg || fullTopic).trim().slice(0, 3000),
         sure: Number(selSure),
         sahneler: sceneCount,
         cozunurluk: selRes,
