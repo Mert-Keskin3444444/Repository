@@ -12,12 +12,13 @@ const MAIN_MENU = {
   inline_keyboard: [
     [
       { text: "🖥 Podlar", callback_data: "/podlar" },
-      { text: "💰 Finans", callback_data: "/kat_finans" },
+      { text: "💾 Depolama", callback_data: "/depolama" },
     ],
     [
+      { text: "💰 Finans", callback_data: "/kat_finans" },
       { text: "📦 Sistem", callback_data: "/kat_sistem" },
-      { text: "⚡ Özet", callback_data: "/ozet" },
     ],
+    [{ text: "⚡ Anlık Özet", callback_data: "/ozet" }],
   ],
 };
 
@@ -192,6 +193,38 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/podlar" || cmd === "/durum") {
     await renderPodMenu(env, chatId, messageId);
+    return;
+  }
+
+  if (cmd === "/depolama") {
+    const d = await runpodGql(
+      env.RUNPOD_API_KEY,
+      "{ myself { networkVolumes { id name size dataCenterId } pods { id name containerDiskInGb volumeInGb } } }"
+    );
+    const me = d?.data?.myself || {};
+    const vols = me.networkVolumes || [];
+    const pods = me.pods || [];
+    const lines = ["💾 DEPOLAMA & DİSKLER:"];
+    for (const v of vols) {
+      lines.push(`• Ağ Diski: ${v.name} (${v.id}) — ${v.size} GB @ ${v.dataCenterId}`);
+    }
+    if (!vols.length) lines.push("• Ağ diski bulunamadı.");
+    lines.push("");
+    lines.push("Pod Diskleri:");
+    for (const p of pods) {
+      lines.push(`• ${p.name}: container ${p.containerDiskInGb || 0} GB | vol ${p.volumeInGb || 0} GB`);
+    }
+    lines.push("");
+    lines.push("Not: Yeni 600 GB disk açma; mevcut esp5gmxb9r diskini kullan.");
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
+      inline_keyboard: [
+        [
+          { text: "🖥 Podlar", callback_data: "/podlar" },
+          { text: "🔄 Yenile", callback_data: "/depolama" },
+        ],
+        [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+      ],
+    });
     return;
   }
 
