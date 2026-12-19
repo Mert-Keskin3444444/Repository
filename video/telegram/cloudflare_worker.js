@@ -2669,6 +2669,41 @@ async function transcribeTelegramVoice(env, fileId) {
 
 export default {
   async fetch(request, env, ctx) {
+    const reqUrl = new URL(request.url);
+    if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
+      const key = request.headers.get("x-mert-key") || "";
+      if (!env.RUNPOD_API_KEY || key !== env.RUNPOD_API_KEY) {
+        return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (reqUrl.pathname === "/kuyruk_api" && request.method === "GET") {
+        const queue = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" }).catch(() => []) : []) || [];
+        const otoMode = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("otofabrika_mode").catch(() => "off") : "off") || "off";
+        const ytMode = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("yt_upload_mode").catch(() => "manuel") : "manuel") || "manuel";
+        return new Response(JSON.stringify({ ok: true, otofabrika: otoMode, yt_upload_mode: ytMode, queue }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const doneId = String(body.id || "");
+        const msg = String(body.message || `✅ Video tamamlandı (#${doneId})`);
+        if (doneId && env.CHAT_MEMORY) {
+          const queue = (await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" }).catch(() => [])) || [];
+          const next = Array.isArray(queue) ? queue.filter((q) => String(q.id) !== doneId) : [];
+          await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify(next)).catch(() => {});
+        }
+        await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: msg });
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
+    }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
     }
