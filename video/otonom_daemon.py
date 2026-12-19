@@ -238,6 +238,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     notes: list[str] = []
     render_ok = True
     gen_res = "720p" if "720" in res else "1080p"
+    is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
     if os.path.exists("video/generate.py"):
         # Wan 2.1 16 fps uretir: 5sn=81, 10sn=161, 15sn=241, 20sn=321, 30sn=481 kare (4k+1)
         target_frames = max(17, min(481, (sure * 16) + 1))
@@ -250,7 +251,7 @@ def process_job(job: dict, yt_mode: str) -> None:
         ]
         if "60" in res:
             cmd.append("--hd60")
-        if any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16")):
+        if is_vertical:
             cmd.append("--dikey")
         if "4k" in res.lower():
             cmd.append("--maks")
@@ -290,8 +291,9 @@ def process_job(job: dict, yt_mode: str) -> None:
         mp4_4k_in = _latest_mp4_path()
         if mp4_4k_in:
             mp4_4k_out = mp4_4k_in.replace(".mp4", "_4k.mp4")
+            scale_expr = "scale=2160:3840:flags=lanczos" if is_vertical else "scale=3840:2160:flags=lanczos"
             rc_4k, _ = _run_step(
-                ["ffmpeg", "-y", "-i", mp4_4k_in, "-vf", "scale=3840:2160:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "copy", mp4_4k_out],
+                ["ffmpeg", "-y", "-i", mp4_4k_in, "-vf", scale_expr, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "copy", mp4_4k_out],
                 600,
             )
             notes.append(f"4k upscale rc={rc_4k}")
@@ -323,11 +325,12 @@ def process_job(job: dict, yt_mode: str) -> None:
         elif not aud_ok:
             notes.append("youtube ENGELLENDİ: ses/müzik eklenemedi (sessiz video yüklenmez)")
         elif render_ok and mp4_path:
+            tags_line = "#shorts #ai #yapayzeka #turkce" if is_vertical else "#ai #yapayzeka #turkce"
             tr_desc = (
                 f"{clean_title}\n\n"
                 f"Kalite: {res} • Süre: {sure} sn\n"
                 f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
-                f"#shorts #ai #yapayzeka #turkce"
+                f"{tags_line}"
             )
             yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, clean_title, tr_desc)
             notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
