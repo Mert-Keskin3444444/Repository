@@ -70,18 +70,32 @@ def build_mood_music(mood: str, duration: float, out_wav: str) -> bool:
         return False
 
 
-def build_turkish_tts(topic_text: str, out_wav: str) -> bool:
+def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "oto") -> bool:
     """RunPod uzerinde /workspace/video/tts.py varsa Turkce seslendirme uretir."""
     tts_py = "/workspace/envs/tts/bin/python"
     tts_script = "/workspace/video/tts.py"
     if not (os.path.exists(tts_py) and os.path.exists(tts_script)):
         return False
-    clean_text = " ".join((topic_text or "").split())[:280]
+    clean_text = " ".join((turkish_text or "").split())[:280]
     if not clean_text:
         return False
+    stil_map = {
+        "korku": "derin, yavaş, gerilimli ve gizemli anlatım",
+        "eglence": "enerjik, biraz hızlı, neşeli anlatım",
+        "uzay": "sakin, etkileyici belgesel anlatımı",
+        "sinematik": "duygulu ve akıcı sinematik anlatım",
+    }
+    valid_motor = motor if motor in ("oto", "voxcpm2", "trendyol", "chatterbox") else "oto"
     try:
         proc = subprocess.run(
-            [tts_py, tts_script, "--text", clean_text, "--out", out_wav],
+            [
+                tts_py, tts_script,
+                "--text", clean_text,
+                "--out", out_wav,
+                "--motor", valid_motor,
+                "--lang", "tr",
+                "--stil", stil_map.get(mood, stil_map["sinematik"]),
+            ],
             capture_output=True,
             text=True,
             timeout=180,
@@ -91,7 +105,7 @@ def build_turkish_tts(topic_text: str, out_wav: str) -> bool:
         return False
 
 
-def mux_mood_audio(video_path: str, topic_text: str) -> tuple[bool, str, str]:
+def mux_mood_audio(video_path: str, topic_text: str, motor: str = "oto") -> tuple[bool, str, str]:
     """Videoya mood'a gore muzik (ve varsa Turkce TTS seslendirme) gomup yeni _sesli.mp4 dondurur.
 
     Returns: (ok, output_path, info_note)
@@ -108,7 +122,7 @@ def mux_mood_audio(video_path: str, topic_text: str) -> tuple[bool, str, str]:
     if not build_mood_music(mood, dur, music_wav):
         return False, video_path, f"muzik uretilemedi (mood={mood})"
 
-    has_tts = build_turkish_tts(topic_text, tts_wav)
+    has_tts = build_turkish_tts(topic_text, mood, tts_wav, motor=motor)
     if has_tts:
         cmd = [
             "ffmpeg", "-y",

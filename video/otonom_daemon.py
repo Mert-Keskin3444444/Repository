@@ -296,6 +296,9 @@ def process_job(job: dict, yt_mode: str) -> None:
             )
             notes.append(f"4k upscale rc={rc_4k}")
 
+    import re as _re
+    clean_title = _re.sub(r"^\[[^\]]*\]\s*", "", konu).strip() or konu
+
     aud_ok = False
     aud_path = ""
     if render_ok:
@@ -306,14 +309,12 @@ def process_job(job: dict, yt_mode: str) -> None:
                 if "video" not in _sys.path:
                     _sys.path.insert(0, "video")
                 from otonom_audio import mux_mood_audio
-                aud_ok, aud_path, aud_info = mux_mood_audio(mp4_raw, f"{konu} {prompt_text}")
+                aud_ok, aud_path, aud_info = mux_mood_audio(mp4_raw, clean_title, motor=tts)
                 notes.append(f"ses {'OK' if aud_ok else 'ATLANDI'}: {aud_info}")
             except Exception as exc:
                 notes.append(f"ses ATLANDI: {type(exc).__name__}: {exc}")
 
     if yt_mode == "auto":
-        import re as _re
-        clean_title = _re.sub(r"^\[[^\]]*\]\s*", "", konu).strip() or konu
         fps = _latest_mp4_fps()
         mp4_path = aud_path if (aud_ok and aud_path) else _latest_mp4_path()
         if "60" in res and (fps is None or fps < 50):
