@@ -1025,7 +1025,7 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
     }
@@ -1056,16 +1056,24 @@ export default {
       return new Response("ok", { status: 200 });
     }
 
-    try {
-      if (Array.isArray(photos) && photos.length > 0) {
-        const best = photos[photos.length - 1];
-        const reply = await analyzeTelegramPhoto(env, best.file_id, caption);
-        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
-      } else {
-        await runCommand(text, env, chatId, messageId);
+    const work = (async () => {
+      try {
+        if (Array.isArray(photos) && photos.length > 0) {
+          const best = photos[photos.length - 1];
+          const reply = await analyzeTelegramPhoto(env, best.file_id, caption);
+          await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
+        } else {
+          await runCommand(text, env, chatId, messageId);
+        }
+      } catch (err) {
+        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);
       }
-    } catch (err) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);
+    })();
+
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(work);
+    } else {
+      await work;
     }
     return new Response("ok", { status: 200 });
   },
