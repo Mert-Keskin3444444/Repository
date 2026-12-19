@@ -339,7 +339,13 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append(f"4k upscale rc={rc_4k}")
 
     import re as _re
+    raw_full_pkg = str(job.get("prompt") or "")
     clean_title = _re.sub(r"^\[[^\]]*\]\s*", "", konu).strip() or konu
+    m_tr_vo = _re.search(r"Vurucu\s+T[uü]rk[cç]e\s+Seslendirme[^:\n]*:\s*[\"“]?([^\"\n”]+)[\"”]?", raw_full_pkg, _re.IGNORECASE)
+    if m_tr_vo and len(m_tr_vo.group(1).strip()) > 10:
+        tts_text = m_tr_vo.group(1).strip()
+    else:
+        tts_text = _re.sub(r"[,;:\-\s]+\S{1,3}$", "", clean_title).strip() or clean_title
 
     aud_ok = False
     aud_path = ""
@@ -351,7 +357,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                 if "video" not in _sys.path:
                     _sys.path.insert(0, "video")
                 from otonom_audio import mux_mood_audio
-                aud_ok, aud_path, aud_info = mux_mood_audio(mp4_raw, clean_title, motor=tts)
+                aud_ok, aud_path, aud_info = mux_mood_audio(mp4_raw, tts_text, motor=tts)
                 notes.append(f"ses {'OK' if aud_ok else 'ATLANDI'}: {aud_info}")
             except Exception as exc:
                 notes.append(f"ses ATLANDI: {type(exc).__name__}: {exc}")
