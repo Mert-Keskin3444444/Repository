@@ -278,12 +278,8 @@ def process_job(job: dict, yt_mode: str) -> None:
                 "--frames", "81",
                 "--seed", str(42 + ci),
             ]
-            if "60" in res:
-                cmd.append("--hd60")
             if is_vertical:
                 cmd.append("--dikey")
-            if "4k" in res.lower():
-                cmd.append("--maks")
             rc, out = _run_step(cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
             last_out = out
             if rc != 0:
