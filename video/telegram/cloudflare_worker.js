@@ -1309,8 +1309,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (cmd === "/uret_sure") {
+    const sn = String(parts[1] || "60").replace(/[^0-9]/g, "") || "60";
+    if (env.CHAT_MEMORY) {
+      await env.CHAT_MEMORY.put("wiz_sure", sn).catch(() => {});
+    }
+    await runCommand("/uret_sihirbaz hazirla", env, chatId, messageId);
+    return;
+  }
+
   if (cmd === "/uret_sihirbaz") {
     const forcePrep = String(parts[1] || "").toLowerCase() === "hazirla";
+    const curSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "60";
     let statusBanner = "ℹ️ Sadece fikir/prompt hazırlama modu (GPU kapalı, $0/saat).";
     if (!forcePrep) {
       const rp = await runpodGql(
@@ -1344,9 +1354,15 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3)\nNe tarz bir video üretelim? Birini seç:`,
+      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3)\n⏱ Seçili Süre: ${curSure} saniye\nNe tarz bir video üretelim?`,
       {
         inline_keyboard: [
+          [
+            { text: curSure === "15" ? "✅ 15sn" : "15sn", callback_data: "/uret_sure 15" },
+            { text: curSure === "30" ? "✅ 30sn" : "30sn", callback_data: "/uret_sure 30" },
+            { text: curSure === "45" ? "✅ 45sn" : "45sn", callback_data: "/uret_sure 45" },
+            { text: curSure === "60" ? "✅ 60sn" : "60sn", callback_data: "/uret_sure 60" },
+          ],
           [
             { text: "🎬 Sinematik", callback_data: "/uret_tarz sinematik" },
             { text: "🧸 Pixar 3D", callback_data: "/uret_tarz pixar" },
@@ -1462,7 +1478,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Fikrin süresi dolmuş, yeniden seç:", VIDEO_MENU);
       return;
     }
-    const fullTopic = `[${item.tarz}] ${item.fikir}`;
+    const selSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "60";
+    const sceneCount = selSure === "15" ? 2 : selSure === "30" ? 3 : selSure === "45" ? 4 : 5;
+    const fullTopic = `[${item.tarz} • ${selSure}sn] ${item.fikir}`;
     let pkg = "";
     if (env.GROQ_API_KEY) {
       const dirSys =
@@ -1470,13 +1488,13 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "Kısa veya yüzeysel yazma; her sahne için kamera açısı, lens, hareket, ışık, renk paleti ve atmosfer içeren " +
         "UZUN, SİNEMATİK ve BİREBİR KOPYALA-YAPIŞTIR üretime hazır İngilizce Wan 2.1 promptları yaz.";
       const dirUser =
-        `Şu Shorts videosu için eksiksiz üretim paketi yaz: "${fullTopic}"\n\n` +
+        `Şu ${selSure} saniyelik Shorts videosu için eksiksiz üretim paketi yaz: "${fullTopic}"\n\n` +
         `Zorunlu format:\n` +
         `1) BAŞLIK (merak uyandıran + #Shorts)\n` +
         `2) AÇIKLAMA + 5 Hashtag\n` +
-        `3) 4 SAHNE (Sahne 1..4):\n` +
-        `   - Türkçe Seslendirme (1 vurucu cümle)\n` +
-        `   - İngilizce Wan 2.1 Prompt (kamera, hareket, ışık, doku, atmosfer dahil 35-55 kelimelik detaylı sinematik paragraf; 9:16 vertical format)`;
+        `3) TOPLAM SÜRE: ${selSure} sn (${sceneCount} sahne):\n` +
+        `   - Her sahne için süre aralığı + vurucu Türkçe seslendirme\n` +
+        `   - İngilizce Wan 2.1 Prompt (kamera, hareket, ışık, doku, atmosfer dahil 40-60 kelimelik detaylı sinematik paragraf; 9:16 vertical format)`;
       for (const model of ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]) {
         try {
           const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
