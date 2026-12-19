@@ -572,14 +572,33 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  const aiReply = await askGemini(env, cmdText);
+  if (cmd === "/unut") {
+    if (env.CHAT_MEMORY) {
+      await env.CHAT_MEMORY.delete(`chat:${chatId}`).catch(() => {});
+    }
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "🧹 Sohbet hafızası temizlendi.", MAIN_MENU);
+    return;
+  }
+
+  const aiReply = await askGemini(env, cmdText, chatId, true);
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply, BACK_MENU);
 }
 
-async function askGemini(env, userText) {
+async function askGemini(env, userText, chatId = null, useMemory = true) {
   if (!env.GEMINI_API_KEY) {
     return "Sohbet beyni (GEMINI_API_KEY) bağlı değil. /panel yazıp butonları kullanabilirsin.";
   }
+  let history = [];
+  const memKey = chatId ? `chat:${chatId}` : null;
+  if (useMemory && memKey && env.CHAT_MEMORY) {
+    try {
+      const saved = await env.CHAT_MEMORY.get(memKey, { type: "json" });
+      if (Array.isArray(saved)) history = saved.slice(-10);
+    } catch {
+      history = [];
+    }
+  }
+  const contents = [...history, { role: "user", parts: [{ text: userText }] }];
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
   const body = {
     system_instruction: {
@@ -588,12 +607,12 @@ async function askGemini(env, userText) {
           text:
             "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
             "Kısa, samimi, net ve çözüm odaklı Türkçe konuş. " +
-            "Kullanıcı isterse /panel, /podlar, /bakiye, /depolama, /gpulist, /hepsinikapat, /arge, /repo komutlarını hatırlatabilirsin. " +
+            "Kullanıcı isterse /panel, /podlar, /bakiye, /depolama, /gpulist, /hepsinikapat, /arge, /repo, /senaryo, /unut komutlarını hatırlatabilirsin. " +
             "Gereksiz uzatma, direkt yardımcı ol.",
         },
       ],
     },
-    contents: [{ role: "user", parts: [{ text: userText }] }],
+    contents,
     generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
   };
   const res = await fetch(url, {
@@ -603,7 +622,18 @@ async function askGemini(env, userText) {
   });
   const data = await res.json().catch(() => ({}));
   const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (reply) return reply.trim();
+  if (reply) {
+    const clean = reply.trim();
+    if (useMemory && memKey && env.CHAT_MEMORY) {
+      const updated = [
+        ...history,
+        { role: "user", parts: [{ text: userText }] },
+        { role: "model", parts: [{ text: clean }] },
+      ].slice(-12);
+      await env.CHAT_MEMORY.put(memKey, JSON.stringify(updated)).catch(() => {});
+    }
+    return clean;
+  }
   const errMsg = data?.error?.message;
   return errMsg ? `Gemini hatası: ${errMsg}` : "Şu an yanıt üretilemedi, tekrar dener misin?";
 }
