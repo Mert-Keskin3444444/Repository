@@ -20,7 +20,7 @@ WORKER_BASE = os.environ.get(
 ).rstrip("/")
 RUNPOD_API_KEY = os.environ.get("RUNPOD_API_KEY", "").strip()
 RUNPOD_POD_ID = os.environ.get("RUNPOD_POD_ID", "fw1rvzdzx1grxk").strip()
-POLL_SEC = int(os.environ.get("MERT_POLL_SEC", "15"))
+POLL_SEC = int(os.environ.get("MERT_POLL_SEC", "5"))
 IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "180"))
 RENDER_TIMEOUT_SEC = int(os.environ.get("MERT_RENDER_TIMEOUT_SEC", "1200"))
 
