@@ -721,10 +721,48 @@ async function runCommand(cmdText, env, chatId, messageId) {
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply, BACK_MENU);
 }
 
-async function askGemini(env, userText, chatId = null, useMemory = true) {
-  if (!env.GEMINI_API_KEY) {
-    return "Sohbet beyni (GEMINI_API_KEY) bağlı değil. /panel yazıp butonları kullanabilirsin.";
+async function askGroq(env, userText, history) {
+  if (!env.GROQ_API_KEY) return "";
+  const sysMsg =
+    "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
+    "Kısa, samimi, net ve çözüm odaklı Türkçe konuş. " +
+    "Kullanıcı isterse /panel, /podlar, /bakiye, /depolama, /gpulist, /hepsinikapat, /arge, /repo, /senaryo, /unut komutlarını hatırlatabilirsin. " +
+    "Gereksiz uzatma, direkt yardımcı ol.";
+  const messages = [{ role: "system", content: sysMsg }];
+  for (const m of history) {
+    messages.push({
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.parts?.[0]?.text || "",
+    });
   }
+  messages.push({ role: "user", content: userText });
+
+  for (const model of ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]) {
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.GROQ_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.7,
+          max_tokens: 700,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const txt = data?.choices?.[0]?.message?.content?.trim();
+      if (txt) return txt;
+    } catch {
+      // Sonraki modele geç
+    }
+  }
+  return "";
+}
+
+async function askGemini(env, userText, chatId = null, useMemory = true) {
   let history = [];
   const memKey = chatId ? `chat:${chatId}` : null;
   if (useMemory && memKey && env.CHAT_MEMORY) {
@@ -735,44 +773,49 @@ async function askGemini(env, userText, chatId = null, useMemory = true) {
       history = [];
     }
   }
-  const ctx = history
-    .map((m) => `${m.role === "user" ? "Mert" : "Asistan"}: ${m.parts?.[0]?.text || ""}`)
-    .join("\n");
-  const fullInput =
-    "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
-    "Kısa, samimi, net ve çözüm odaklı Türkçe konuş.\n" +
-    (ctx ? `\nÖnceki sohbet:\n${ctx}\n` : "") +
-    `\nMert: ${userText}\nAsistan:`;
 
-  const models = ["gemini-4-hydrogen", "gemini-4-helium", "gemini-3.8-flash", "gemini-4-neon"];
+  // Birincil ultra-hızlı beyin: Groq
+  let reply = await askGroq(env, userText, history);
+
+  // Yedek beyin: Gemini Interactions API
   let lastErr = "";
-  let reply = "";
-  for (const model of models) {
-    try {
-      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": env.GEMINI_API_KEY,
-        },
-        body: JSON.stringify({ model, input: fullInput }),
-      });
-      const data = await res.json().catch(() => ({}));
-      const txt =
-        data?.outputs
-          ?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join(""))
-          .join("")
-          .trim() ||
-        data?.output_text ||
-        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        "";
-      if (txt) {
-        reply = txt;
-        break;
+  if (!reply && env.GEMINI_API_KEY) {
+    const ctx = history
+      .map((m) => `${m.role === "user" ? "Mert" : "Asistan"}: ${m.parts?.[0]?.text || ""}`)
+      .join("\n");
+    const fullInput =
+      "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
+      "Kısa, samimi, net ve çözüm odaklı Türkçe konuş.\n" +
+      (ctx ? `\nÖnceki sohbet:\n${ctx}\n` : "") +
+      `\nMert: ${userText}\nAsistan:`;
+
+    for (const model of ["gemini-4-hydrogen", "gemini-4-helium", "gemini-3.8-flash"]) {
+      try {
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY,
+          },
+          body: JSON.stringify({ model, input: fullInput }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const txt =
+          data?.outputs
+            ?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join(""))
+            .join("")
+            .trim() ||
+          data?.output_text ||
+          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+          "";
+        if (txt) {
+          reply = txt;
+          break;
+        }
+        if (data?.error?.message) lastErr = `${model}: ${data.error.message}`;
+      } catch (e) {
+        lastErr = `${model}: ${e?.message || e}`;
       }
-      if (data?.error?.message) lastErr = `${model}: ${data.error.message}`;
-    } catch (e) {
-      lastErr = `${model}: ${e?.message || e}`;
     }
   }
 
@@ -787,7 +830,7 @@ async function askGemini(env, userText, chatId = null, useMemory = true) {
     }
     return reply;
   }
-  return lastErr ? `Gemini hatası: ${lastErr}` : "Şu an yanıt üretilemedi (sunucu meşgul olabilir), tekrar dener misin?";
+  return lastErr ? `AI hatası: ${lastErr}` : "Şu an yanıt üretilemedi, tekrar dener misin?";
 }
 
 function detectNaturalIntent(text) {
