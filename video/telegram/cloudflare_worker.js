@@ -1310,17 +1310,31 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/uret_sure") {
-    const sn = String(parts[1] || "60").replace(/[^0-9]/g, "") || "60";
-    if (env.CHAT_MEMORY) {
-      await env.CHAT_MEMORY.put("wiz_sure", sn).catch(() => {});
-    }
+    const sn = String(parts[1] || "15").replace(/[^0-9]/g, "") || "15";
+    if (env.CHAT_MEMORY) await env.CHAT_MEMORY.put("wiz_sure", sn).catch(() => {});
+    await runCommand("/uret_sihirbaz hazirla", env, chatId, messageId);
+    return;
+  }
+
+  if (cmd === "/uret_res") {
+    const resVal = String(parts[1] || "480p").trim();
+    if (env.CHAT_MEMORY) await env.CHAT_MEMORY.put("wiz_res", resVal).catch(() => {});
+    await runCommand("/uret_sihirbaz hazirla", env, chatId, messageId);
+    return;
+  }
+
+  if (cmd === "/uret_tts") {
+    const ttsVal = String(parts[1] || "oto").trim().toLowerCase();
+    if (env.CHAT_MEMORY) await env.CHAT_MEMORY.put("wiz_tts", ttsVal).catch(() => {});
     await runCommand("/uret_sihirbaz hazirla", env, chatId, messageId);
     return;
   }
 
   if (cmd === "/uret_sihirbaz") {
     const forcePrep = String(parts[1] || "").toLowerCase() === "hazirla";
-    const curSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "60";
+    const curSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "15";
+    const curRes = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_res").catch(() => null) : null) || "480p";
+    const curTts = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_tts").catch(() => null) : null) || "oto";
     let statusBanner = "ℹ️ Sadece fikir/prompt hazırlama modu (GPU kapalı, $0/saat).";
     if (!forcePrep) {
       const rp = await runpodGql(
@@ -1354,14 +1368,26 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3)\n⏱ Seçili Süre: ${curSure} saniye\nNe tarz bir video üretelim?`,
+      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3) — Mert v1.1.0\n⏱ Süre: ${curSure}sn | 📺 Kalite: ${curRes} | 🎙 TTS: ${curTts}\nAyarları seçip tarz butonuna dokun:`,
       {
         inline_keyboard: [
           [
-            { text: curSure === "15" ? "✅ 15sn" : "15sn", callback_data: "/uret_sure 15" },
-            { text: curSure === "30" ? "✅ 30sn" : "30sn", callback_data: "/uret_sure 30" },
-            { text: curSure === "45" ? "✅ 45sn" : "45sn", callback_data: "/uret_sure 45" },
-            { text: curSure === "60" ? "✅ 60sn" : "60sn", callback_data: "/uret_sure 60" },
+            { text: curSure === "5" ? "✅ 5s" : "5s", callback_data: "/uret_sure 5" },
+            { text: curSure === "10" ? "✅ 10s" : "10s", callback_data: "/uret_sure 10" },
+            { text: curSure === "15" ? "✅ 15s" : "15s", callback_data: "/uret_sure 15" },
+            { text: curSure === "20" ? "✅ 20s" : "20s", callback_data: "/uret_sure 20" },
+            { text: curSure === "30" ? "✅ 30s" : "30s", callback_data: "/uret_sure 30" },
+          ],
+          [
+            { text: curRes === "720p" ? "✅ 720p" : "720p", callback_data: "/uret_res 720p" },
+            { text: curRes === "1080p60" ? "✅ 1080p 60fps" : "1080p 60fps", callback_data: "/uret_res 1080p60" },
+            { text: curRes === "4K24" ? "✅ 4K 24fps" : "4K 24fps", callback_data: "/uret_res 4K24" },
+          ],
+          [
+            { text: curTts === "oto" ? "✅ Oto" : "Oto", callback_data: "/uret_tts oto" },
+            { text: curTts === "voxcpm2" ? "✅ VoxCPM2" : "VoxCPM2", callback_data: "/uret_tts voxcpm2" },
+            { text: curTts === "trendyol" ? "✅ Trendyol" : "Trendyol", callback_data: "/uret_tts trendyol" },
+            { text: curTts === "chatterbox" ? "✅ Chatter" : "Chatter", callback_data: "/uret_tts chatterbox" },
           ],
           [
             { text: "🎬 Sinematik", callback_data: "/uret_tarz sinematik" },
@@ -1478,9 +1504,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Fikrin süresi dolmuş, yeniden seç:", VIDEO_MENU);
       return;
     }
-    const selSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "60";
-    const sceneCount = selSure === "15" ? 2 : selSure === "30" ? 3 : selSure === "45" ? 4 : 5;
-    const fullTopic = `[${item.tarz} • ${selSure}sn] ${item.fikir}`;
+    const selSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "15";
+    const selRes = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_res").catch(() => null) : null) || "480p";
+    const selTts = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_tts").catch(() => null) : null) || "oto";
+    const sceneCount = Number(selSure) <= 10 ? 1 : Number(selSure) <= 15 ? 2 : Number(selSure) <= 20 ? 3 : 4;
+    const fullTopic = `[${item.tarz} • ${selSure}sn • ${selRes} • ${selTts}] ${item.fikir}`;
     let pkg = "";
     if (env.GROQ_API_KEY) {
       const dirSys =
@@ -1538,6 +1566,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
         konu: fullTopic,
         sure: Number(selSure),
         sahneler: sceneCount,
+        cozunurluk: selRes,
+        tts: selTts,
         tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
       });
       await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify(kuyruk.slice(-30))).catch(() => {});
