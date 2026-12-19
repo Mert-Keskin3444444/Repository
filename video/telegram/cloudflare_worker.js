@@ -972,8 +972,8 @@ function detectNaturalIntent(text) {
 }
 
 async function analyzeTelegramPhoto(env, fileId, captionText) {
-  if (!env.GROQ_API_KEY) {
-    return "Görsel analiz için GROQ_API_KEY gerekli.";
+  if (!env.GEMINI_API_KEY) {
+    return "Görsel analiz için GEMINI_API_KEY gerekli.";
   }
   const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
   const filePath = fInfo?.result?.file_path;
@@ -991,31 +991,36 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   const b64 = btoa(binary);
   const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: "meta-llama/llama-4-scout-17b-16e-instruct",
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: `data:image/jpeg;base64,${b64}` } },
-          ],
+  for (const model of ["gemini-4-hydrogen", "gemini-4-helium", "gemini-3.8-flash"]) {
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": env.GEMINI_API_KEY,
         },
-      ],
-      temperature: 0.5,
-      max_tokens: 700,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  const txt = data?.choices?.[0]?.message?.content?.trim();
-  if (txt) return txt;
-  return data?.error?.message ? `Görsel analiz hatası: ${data.error.message}` : "Görsel şu an analiz edilemedi.";
+        body: JSON.stringify({
+          model,
+          input: [
+            { type: "text", text: prompt },
+            { type: "image", data: b64, mime_type: "image/jpeg" },
+          ],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const txt =
+        data?.outputs
+          ?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join(""))
+          .join("")
+          .trim() ||
+        data?.output_text ||
+        "";
+      if (txt) return txt;
+    } catch {
+      // sonraki modeli dene
+    }
+  }
+  return "Görsel şu an Gemini yoğunluğu nedeniyle analiz edilemedi, birazdan tekrar dener misin?";
 }
 
 export default {
