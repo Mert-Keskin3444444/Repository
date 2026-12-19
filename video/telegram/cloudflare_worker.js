@@ -1391,21 +1391,44 @@ async function runCommand(cmdText, env, chatId, messageId) {
       ];
       const pickA = worlds[Math.floor(Math.random() * worlds.length)];
       const pickB = worlds[Math.floor(Math.random() * worlds.length)];
-      const seed = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 99999)}`;
-      const r = await askGroq(
-        env,
-        `"${label}" tarzında YouTube Shorts için BİRBİRİNDEN TAMAMEN FARKLI, daha önce hiç söylenmemiş, aşırı yaratıcı ve merak uyandıran 3 yeni tek cümlelik Türkçe video fikri üret. (İlham tohumu: ${seed}, ortamlar: ${pickA}, ${pickB} veya bambaşka özgün dünyalar). SADECE JSON dizi döndür: ["fikir 1","fikir 2","fikir 3"]`,
-        []
-      );
-      const m = String(r || "").match(/\[[\s\S]*\]/);
-      if (m) {
+      const seed = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 999999)}`;
+      for (const model of ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]) {
         try {
-          const parsed = JSON.parse(m[0]);
-          if (Array.isArray(parsed) && parsed.length >= 2) {
-            ideas = parsed.slice(0, 3).map((x) => String(x).slice(0, 140));
+          const gr = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            signal: AbortSignal.timeout(15000),
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${env.GROQ_API_KEY}`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                {
+                  role: "system",
+                  content: "Sen aşırı yaratıcı bir YouTube Shorts fikir üreticisisin. Her seferinde daha önce hiç üretilmemiş, bambaşka, çarpıcı fikirler ver. SADECE JSON dizi döndür.",
+                },
+                {
+                  role: "user",
+                  content: `"${label}" tarzında YouTube Shorts için BİRBİRİNDEN TAMAMEN FARKLI 3 yeni tek cümlelik Türkçe video fikri üret. (Tohum: ${seed}, ortam ilhamı: ${pickA}, ${pickB}). SADECE JSON dizi döndür: ["fikir 1","fikir 2","fikir 3"]`,
+                },
+              ],
+              temperature: 1.0,
+              max_tokens: 450,
+            }),
+          });
+          const gd = await gr.json().catch(() => ({}));
+          const rawTxt = gd?.choices?.[0]?.message?.content?.trim() || "";
+          const m = rawTxt.match(/\[[\s\S]*\]/);
+          if (m) {
+            const parsed = JSON.parse(m[0]);
+            if (Array.isArray(parsed) && parsed.length >= 2) {
+              ideas = parsed.slice(0, 3).map((x) => String(x).slice(0, 140));
+              break;
+            }
           }
         } catch {
-          // varsayılan fikirler kalır
+          // sonraki modele geç
         }
       }
     }
@@ -1425,7 +1448,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       rows.push([{ text: `${i + 1}) ${ideas[i].slice(0, 36)}`, callback_data: `/uret_sec ${k}` }]);
     }
     rows.push([
-      { text: "🔄 Yeni Fikirler", callback_data: `/uret_tarz ${tarz}` },
+      { text: "🔄 Yeni Fikirler", callback_data: `/uret_tarz ${tarz} ${Math.floor(Math.random() * 99999)}` },
       { text: "⬅ Tarz Seç", callback_data: "/uret_sihirbaz" },
     ]);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), { inline_keyboard: rows });
