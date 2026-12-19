@@ -831,9 +831,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
           .replace(/ç/g, "c")
       ));
   if (looksLikeQuestion) {
-    const norm = cmdText.toLowerCase().replace(/ı/g, "i").replace(/ş/g, "s");
+    const norm = cmdText
+      .toLowerCase()
+      .replace(/ı/g, "i")
+      .replace(/ğ/g, "g")
+      .replace(/ü/g, "u")
+      .replace(/ş/g, "s")
+      .replace(/ö/g, "o")
+      .replace(/ç/g, "c");
     let hits = "";
-    if (/\b(video|videosu|youtube|kanal|shorts)\b/.test(norm)) {
+    if (/\b(video|videosu|youtube|kanal|shorts|izlen|izlendi|izlenmis|begeni|begenisi|yorum|yorumu|abone)\b/.test(norm)) {
       hits = await ytSearch(env, cmdText);
     }
     if (!hits) {
@@ -860,17 +867,49 @@ function istanbulNow() {
   });
 }
 
+function fmtNum(n) {
+  const num = Number(n || 0);
+  return Number.isFinite(num) ? num.toLocaleString("tr-TR") : "0";
+}
+
+async function ytVideoStatsMap(token, ids) {
+  const map = {};
+  const cleanIds = ids.filter(Boolean).slice(0, 10);
+  if (!cleanIds.length) return map;
+  try {
+    const res = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${cleanIds.join(",")}`,
+      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+    );
+    const data = await res.json().catch(() => ({}));
+    for (const v of data?.items || []) {
+      const s = v.statistics || {};
+      map[v.id] = {
+        views: fmtNum(s.viewCount),
+        likes: fmtNum(s.likeCount),
+        comments: fmtNum(s.commentCount),
+        title: v.snippet?.title || "",
+        date: String(v.snippet?.publishedAt || "").slice(0, 10),
+        channel: v.snippet?.channelTitle || "",
+      };
+    }
+  } catch {
+    // sessizce geç
+  }
+  return map;
+}
+
 async function ytSearch(env, query) {
   try {
     const token = await ytAccessToken(env);
     if (!token) return "";
     const cleanQ = query
-      .replace(/\b(en son|een son|son|videosu|video|videolar|ne|nedir|dedim|youtube|yeni|kanal|kanali|mi)\b/gi, " ")
+      .replace(/\b(en son|een son|son|videosu|video|videolar|videolari|kac|izlendi|izlenmis|izlenme|begeni|begenisi|like|yorum|yorumu|abone|ne|nedir|dedim|youtube|yeni|kanal|kanali|mi|bu|su|o|analiz|goster|bak)\b/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (!cleanQ) return "";
 
-    // 1) Önce tam kanalı bul, o kanalın GERÇEK en son yüklenen videosunu çek
+    // 1) Önce tam kanalı bul, kanal + GERÇEK en son yüklenen videoların canlı istatistiklerini çek
     const chSearch = await fetch(
       `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=1&q=${encodeURIComponent(cleanQ)}`,
       { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
@@ -878,26 +917,36 @@ async function ytSearch(env, query) {
     const chId = chSearch?.items?.[0]?.id?.channelId;
     if (chId) {
       const chInfo = await fetch(
-        `https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&id=${chId}`,
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&id=${chId}`,
         { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
       ).then((r) => r.json()).catch(() => ({}));
-      const uploadsId = chInfo?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
-      const chName = chInfo?.items?.[0]?.snippet?.title || cleanQ;
+      const chObj = chInfo?.items?.[0];
+      const uploadsId = chObj?.contentDetails?.relatedPlaylists?.uploads;
+      const chName = chObj?.snippet?.title || cleanQ;
+      const chStat = chObj?.statistics || {};
+      const chHeader = `Kanal: ${chName} (Abone: ${fmtNum(chStat.subscriberCount)} | Toplam İzlenme: ${fmtNum(chStat.viewCount)} | Video: ${fmtNum(chStat.videoCount)})`;
       if (uploadsId) {
         const pl = await fetch(
-          `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=3`,
+          `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=5`,
           { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
         ).then((r) => r.json()).catch(() => ({}));
         const items = pl?.items || [];
         if (items.length) {
+          const ids = items.map((i) => i.snippet?.resourceId?.videoId).filter(Boolean);
+          const statsMap = await ytVideoStatsMap(token, ids);
           return (
-            `Kanal: ${chName}\n` +
+            chHeader +
+            "\n" +
             items
               .map((i) => {
-                const t = i.snippet?.title || "";
-                const d = String(i.snippet?.publishedAt || "").slice(0, 10);
                 const vid = i.snippet?.resourceId?.videoId || "";
-                return `- ${t} (${d}) https://youtu.be/${vid}`;
+                const st = statsMap[vid];
+                const t = st?.title || i.snippet?.title || "";
+                const d = st?.date || String(i.snippet?.publishedAt || "").slice(0, 10);
+                const meta = st
+                  ? `👁 ${st.views} | 👍 ${st.likes} | 💬 ${st.comments}`
+                  : "İstatistik alınamadı";
+                return `- ${t} (${d})\n  ${meta} | https://youtu.be/${vid}`;
               })
               .join("\n")
           );
@@ -905,20 +954,27 @@ async function ytSearch(env, query) {
       }
     }
 
-    // 2) Kanal bulunamazsa genel video araması
-    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&maxResults=3&q=${encodeURIComponent(cleanQ)}`;
+    // 2) Kanal bulunamazsa genel video araması + canlı istatistikler
+    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&maxResults=5&q=${encodeURIComponent(cleanQ)}`;
     const res = await fetch(url, {
       signal: AbortSignal.timeout(7000),
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json().catch(() => ({}));
-    return (data?.items || [])
+    const vItems = data?.items || [];
+    const ids = vItems.map((i) => i.id?.videoId).filter(Boolean);
+    const statsMap = await ytVideoStatsMap(token, ids);
+    return vItems
       .map((i) => {
-        const t = i.snippet?.title || "";
-        const ch = i.snippet?.channelTitle || "";
-        const d = String(i.snippet?.publishedAt || "").slice(0, 10);
         const vid = i.id?.videoId || "";
-        return `- ${t} (${ch}, ${d}) https://youtu.be/${vid}`;
+        const st = statsMap[vid];
+        const t = st?.title || i.snippet?.title || "";
+        const ch = st?.channel || i.snippet?.channelTitle || "";
+        const d = st?.date || String(i.snippet?.publishedAt || "").slice(0, 10);
+        const meta = st
+          ? `👁 ${st.views} | 👍 ${st.likes} | 💬 ${st.comments}`
+          : "İstatistik alınamadı";
+        return `- ${t} (${ch}, ${d})\n  ${meta} | https://youtu.be/${vid}`;
       })
       .join("\n");
   } catch {
