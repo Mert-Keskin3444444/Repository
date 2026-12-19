@@ -718,16 +718,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   const aiReply = await askGemini(env, cmdText, chatId, true);
-  await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply, BACK_MENU);
+  await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
 }
 
 async function askGroq(env, userText, history) {
   if (!env.GROQ_API_KEY) return "";
   const sysMsg =
-    "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
-    "Kısa, samimi, net ve çözüm odaklı Türkçe konuş. " +
-    "Kullanıcı isterse /panel, /podlar, /bakiye, /depolama, /gpulist, /hepsinikapat, /arge, /repo, /senaryo, /unut komutlarını hatırlatabilirsin. " +
-    "Gereksiz uzatma, direkt yardımcı ol.";
+    "Sen Mert'in yakın arkadaşı ve 7/24 yanında olan samimi Türkçe yapay zeka dostusun. " +
+    "Tam bir insan gibi doğal, sıcak, kısa ve muhabbetçi konuş. " +
+    "Mert açıkça komut/menü/pod sormadıkça ASLA slash komutu (/panel, /podlar vb.) sayma veya menü önerme. " +
+    "Sadece doğal sohbet et, takıl, fikrine yardımcı ol.";
   const messages = [{ role: "system", content: sysMsg }];
   for (const m of history) {
     messages.push({
