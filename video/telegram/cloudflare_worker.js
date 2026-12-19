@@ -614,7 +614,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
             { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
             { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
           ].filter((e) => e.value),
-          dockerArgs: "bash -c '[ -f /workspace/Repository/video/start_otonom.sh ] || git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository; exec bash /workspace/Repository/video/start_otonom.sh'",
+          dockerArgs: "",
         },
       }
     );
@@ -1211,7 +1211,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
             { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
             { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
           ].filter((e) => e.value),
-                  dockerArgs: "bash -c '[ -f /workspace/Repository/video/start_otonom.sh ] || git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository; exec bash /workspace/Repository/video/start_otonom.sh'",
+                  dockerArgs: "",
                 },
               }
             );
