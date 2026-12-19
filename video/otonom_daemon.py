@@ -254,8 +254,8 @@ def process_job(job: dict, yt_mode: str) -> None:
 
     is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
     if os.path.exists("video/generate.py"):
-        # Wan 2.1 16 fps uretir: 5sn=81, 10sn=161, 15sn=241, 20sn=321, 30sn=481 kare (4k+1)
-        target_frames = max(17, min(481, (sure * 16) + 1))
+        # A40 (44 GB VRAM) guvenli tek-pass tavani: max 161 kare (10 sn @ 16 fps)
+        target_frames = max(17, min(161, (sure * 16) + 1))
         clean_prompt = " ".join(prompt_text.split())[:2500]
         cmd = [
             py_bin, "video/generate.py",
