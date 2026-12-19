@@ -765,7 +765,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
       chatId,
       messageId,
       `🎬 Üretim kuyruğuna eklendi (#${kuyruk.length}):\n"${konu}"\n\nPod açıldığında otonom hattan üretilmeye hazır.`,
-      SYSTEM_MENU
+      {
+        inline_keyboard: [
+          [
+            { text: "📝 Senaryo Çıkar", callback_data: `/senaryo ${konu.slice(0, 40)}` },
+            { text: "🎥 Video Motoru", callback_data: "/video_durum" },
+          ],
+          [
+            { text: "📋 Kuyruğu Gör", callback_data: "/uret_liste" },
+            { text: "🖥 Podlar", callback_data: "/podlar" },
+          ],
+        ],
+      }
     );
     return;
   }
@@ -1074,7 +1085,7 @@ async function smartRoute(env, userText, history = []) {
       "- kanal / sonvideolar / yorumlar: Mert'in kendi YouTube kanalı\n" +
       "- yt_search: herhangi bir YouTube kanalı veya video araması/istatistiği. ÖNEMLİ: query alanına SADECE kanal veya video adını yaz (örn: 'reymantis', 'enes batur', 'sessizkazanç'). Kullanıcı kanal adı vermeden 'beğeni yorumları nasıl' gibi takip sorusu sorarsa önceki sohbetten kanal/video adını alıp query'ye yaz!\n" +
       "- web_search: güncel internet araması (hava, dolar, haber, skor, fiyat) (query=arama kelimesi)\n" +
-      "- uret: üretim kuyruğuna video eklemek (query=konu)\n" +
+      "- uret: üretim kuyruğuna video eklemek veya video/bölüm üretmek (ör: 'video üret konusu şu, açıklama böyle olsun') (query=konu ve açıklama)\n" +
       "- senaryo: Shorts senaryosu yazmak (query=konu)\n" +
       "- evrim: bota yeni özellik/kod eklemek veya kendini geliştirmek için GitHub PR açmak (query=istenen özellik)\n" +
       "- uret_liste: üretim kuyruğunu görmek" +
