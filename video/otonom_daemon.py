@@ -21,7 +21,7 @@ WORKER_BASE = os.environ.get(
 RUNPOD_API_KEY = os.environ.get("RUNPOD_API_KEY", "").strip()
 RUNPOD_POD_ID = os.environ.get("RUNPOD_POD_ID", "fw1rvzdzx1grxk").strip()
 POLL_SEC = int(os.environ.get("MERT_POLL_SEC", "15"))
-IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "100"))
+IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "180"))
 RENDER_TIMEOUT_SEC = int(os.environ.get("MERT_RENDER_TIMEOUT_SEC", "1200"))
 
 
@@ -54,10 +54,11 @@ def notify_done(job_id: str, message: str) -> None:
     )
 
 
-def stop_self_pod() -> None:
+def terminate_self_pod() -> None:
+    """Pod konteynerini siler (esp5gmxb9r 600 GB ag diskine DOKUNMAZ)."""
     if not RUNPOD_API_KEY or not RUNPOD_POD_ID:
         return
-    query = 'mutation($id: String!) { podStop(input: { podId: $id }) { id desiredStatus } }'
+    query = 'mutation($id: String!) { podTerminate(input: { podId: $id }) }'
     _http_json(
         f"https://api.runpod.io/graphql?api_key={RUNPOD_API_KEY}",
         method="POST",
@@ -151,8 +152,8 @@ def main() -> None:
                 if idle_since is None:
                     idle_since = time.time()
                 elif oto != "on" and (time.time() - idle_since) >= IDLE_STOP_SEC:
-                    notify_done("", f"💤 Kuyruk {IDLE_STOP_SEC} sn boş kaldı; pod otomatik durduruluyor ($0/saat).")
-                    stop_self_pod()
+                    notify_done("", f"🧹 Kuyruk {IDLE_STOP_SEC} sn boş kaldı (aktif işlem yok). Pod otomatik kapatılıp siliniyor (esp5gmxb9r diski güvende).")
+                    terminate_self_pod()
                     return
         except urllib.error.HTTPError as exc:
             print(f"[daemon] HTTP {exc.code}: {exc.reason}")
