@@ -813,21 +813,27 @@ async function runCommand(cmdText, env, chatId, messageId) {
         chatId,
         messageId,
         [
-          `🧬 EVRİM PR AÇILDI (#${res.prNumber})`,
+          res.merged
+            ? `✅ OTONOM EVRİM TAMAMLANDI (#${res.prNumber} MERGE EDİLDİ!)`
+            : `🧬 EVRİM PR AÇILDI (#${res.prNumber})`,
           `📝 Özet: ${res.summary}`,
           `🌿 Branch: ${res.branch}`,
+          res.mergeSha ? `🔗 Merge SHA: ${String(res.mergeSha).slice(0, 7)}` : "",
           `🔗 ${res.prUrl}`,
-          "",
-          "Onaylarsan canlı feat/evrim-motoru dalına merge edilir:",
-        ].join("\n"),
-        {
-          inline_keyboard: [
-            [
-              { text: `✅ PR #${res.prNumber} Merge Et`, callback_data: `/evrim_merge ${res.prNumber}` },
-              { text: "⬅ Ana Menü", callback_data: "/panel" },
-            ],
-          ],
-        }
+          res.merged ? "" : "\nOnaylarsan canlı feat/evrim-motoru dalına merge edilir:",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        res.merged
+          ? MAIN_MENU
+          : {
+              inline_keyboard: [
+                [
+                  { text: `✅ PR #${res.prNumber} Merge Et`, callback_data: `/evrim_merge ${res.prNumber}` },
+                  { text: "⬅ Ana Menü", callback_data: "/panel" },
+                ],
+              ],
+            }
       );
     } else {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `❌ Evrim başarısız: ${res.error}`, MAIN_MENU);
@@ -1189,12 +1195,32 @@ async function runSelfEvolution(env, requestText) {
       return { ok: false, error: `PR açılamadı: ${prRes?.message || "bilinmeyen"}` };
     }
 
+    // 6) Otomatik squash merge (beklemeden feat/evrim-motoru dalına uygula)
+    let merged = false;
+    let mergeSha = "";
+    try {
+      const mRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls/${prRes.number}/merge`, {
+        method: "PUT",
+        signal: AbortSignal.timeout(10000),
+        headers: ghHeaders,
+        body: JSON.stringify({ merge_method: "squash" }),
+      }).then((r) => r.json());
+      if (mRes?.merged) {
+        merged = true;
+        mergeSha = mRes.sha || "";
+      }
+    } catch {
+      // merge başarısızsa Telegram'da manuel onay butonu gösterilir
+    }
+
     return {
       ok: true,
       prNumber: prRes.number,
       prUrl: prRes.html_url,
       branch: newBranch,
       summary: patch.summary || requestText,
+      merged,
+      mergeSha,
     };
   } catch (e) {
     return { ok: false, error: String(e?.message || e) };
@@ -1618,7 +1644,9 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
       const userQ = captionText?.trim() || "Bu görselde ne var? Hata veya önemli bir detay varsa net söyle.";
       const engReply = await askGroq(
         env,
-        `Kullanıcının sorusu: "${userQ}"\n\nGörselin teknik tarifi (İngilizce):\n${rawVision}\n\nBu tarife sadık kalarak uydurmadan, kısa ve net bir mühendis gibi Türkçe yanıtla.`,
+        `Kullanıcının sorusu: "${userQ}"\n\nGörselin teknik tarifi (İngilizce):\n${rawVision}\n\n` +
+          `1) Bu tarife sadık kalarak uydurmadan, kısa ve net bir mühendis gibi Türkçe analiz et.\n` +
+          `2) Altına ayrı bir satırda sadece "🎬 Wan 2.1 Prompt:" yazıp bu görselin ışık, açı ve atmosferini anlatan tek cümlelik İngilizce video üretim promptu ekle.`,
         []
       );
       if (engReply) finalReply = engReply;
