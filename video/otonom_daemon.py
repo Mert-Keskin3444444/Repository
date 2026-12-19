@@ -223,6 +223,30 @@ def _extract_and_upload_thumbnail(video_path: str, video_id: str, access_token: 
             pass
 
 
+_NVENC_CACHE: list[str] | None = None
+
+
+def _ffmpeg_vcodec_args() -> list[str]:
+    """GPU h264_nvenc varsa onu secer, yoksa libx264 veryfast fallback kullanir."""
+    global _NVENC_CACHE
+    if _NVENC_CACHE is not None:
+        return list(_NVENC_CACHE)
+    try:
+        out = subprocess.check_output(
+            ["ffmpeg", "-hide_banner", "-encoders"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+        if "h264_nvenc" in out:
+            _NVENC_CACHE = ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "18"]
+            return list(_NVENC_CACHE)
+    except Exception:
+        pass
+    _NVENC_CACHE = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]
+    return list(_NVENC_CACHE)
+
+
 def process_job(job: dict, yt_mode: str) -> None:
     jid = str(job.get("id", ""))
     konu = str(job.get("konu", "Bilinmeyen konu"))
@@ -253,10 +277,11 @@ def process_job(job: dict, yt_mode: str) -> None:
         prompt_text = m_en.group(1).strip()
 
     is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
-    if os.path.exists("video/generate.py"):
+    if os.path.exists("video/otonom_render.py") or os.path.exists("video/generate.py"):
         # Her zaman 5 sn (81 kare) guvenli parcalar halinde uret; N > 1 ise ffmpeg concat ile birlestir
         chunk_count = max(1, min(6, (sure + 4) // 5))
         clean_prompt = " ".join(prompt_text.split())[:2500]
+        neg_prompt = "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts"
         gen_env = {
             "HF_HOME": "/workspace/hf",
             "MODELSCOPE_CACHE": "/workspace/cache/modelscope",
@@ -264,31 +289,70 @@ def process_job(job: dict, yt_mode: str) -> None:
             "HF_HUB_DISABLE_XET": "1",
             "TRANSFORMERS_OFFLINE": "1",
             "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+            "MERT_TEACACHE": "1",
         }
         chunk_files: list[str] = []
-        render_ok = True
+        render_ok = False
         last_out = ""
-        for ci in range(chunk_count):
-            c_start = time.time()
-            cmd = [
-                py_bin, "video/generate.py",
+
+        # 1) Oncelik: Tek model yuklemeli in-process uretici (otonom_render.py)
+        if os.path.exists("video/otonom_render.py"):
+            or_start = time.time()
+            or_cmd = [
+                py_bin, "video/otonom_render.py",
                 "--prompt", clean_prompt,
-                "--negative", "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts",
+                "--negative", neg_prompt,
                 "--resolution", gen_res,
+                "--chunks", str(chunk_count),
                 "--frames", "81",
-                "--seed", str(42 + ci),
+                "--seed", "42",
+                "--out-dir", "outputs",
             ]
             if is_vertical:
-                cmd.append("--dikey")
-            rc, out = _run_step(cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
-            last_out = out
-            if rc != 0:
-                render_ok = False
-                notes.append(f"render parca {ci+1}/{chunk_count} rc={rc}: {out[:500]}")
-                break
-            c_mp4 = _latest_mp4_path(min_mtime=c_start)
-            if c_mp4:
-                chunk_files.append(c_mp4)
+                or_cmd.append("--dikey")
+            rc_or, out_or = _run_step(or_cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
+            last_out = out_or
+            if rc_or == 0:
+                found_chunks: list[str] = []
+                for d in ("outputs", "/workspace/Repository/outputs", "/workspace/outputs"):
+                    if os.path.isdir(d):
+                        for fn in sorted(os.listdir(d)):
+                            fp = os.path.join(d, fn)
+                            if fn.startswith("otonom_chunk_") and fn.endswith(".mp4") and os.path.getmtime(fp) >= or_start - 1:
+                                found_chunks.append(fp)
+                if found_chunks:
+                    chunk_files = found_chunks
+                    render_ok = True
+                else:
+                    notes.append("otonom_render rc=0 ama chunk bulunamadi, fallback generate.py")
+            else:
+                notes.append(f"otonom_render rc={rc_or} fallback generate.py: {out_or[:200]}")
+
+        # 2) Fallback: Parca basi generate.py
+        if not render_ok and os.path.exists("video/generate.py"):
+            render_ok = True
+            chunk_files = []
+            for ci in range(chunk_count):
+                c_start = time.time()
+                cmd = [
+                    py_bin, "video/generate.py",
+                    "--prompt", clean_prompt,
+                    "--negative", neg_prompt,
+                    "--resolution", gen_res,
+                    "--frames", "81",
+                    "--seed", str(42 + ci),
+                ]
+                if is_vertical:
+                    cmd.append("--dikey")
+                rc, out = _run_step(cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
+                last_out = out
+                if rc != 0:
+                    render_ok = False
+                    notes.append(f"render parca {ci+1}/{chunk_count} rc={rc}: {out[:500]}")
+                    break
+                c_mp4 = _latest_mp4_path(min_mtime=c_start)
+                if c_mp4:
+                    chunk_files.append(c_mp4)
 
         if render_ok and len(chunk_files) > 1:
             from pathlib import Path as _PConcat
@@ -342,7 +406,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                     [
                         "ffmpeg", "-y", "-i", mp4_60_in,
                         "-vf", ",".join(vf_parts),
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                        *_ffmpeg_vcodec_args(),
                         "-c:a", "copy",
                         mp4_60_out,
                     ],
@@ -358,7 +422,7 @@ def process_job(job: dict, yt_mode: str) -> None:
             mp4_4k_out = str(_p4.with_name(f"{_p4.stem}_4k.mp4"))
             scale_expr = "scale=2160:3840:flags=lanczos" if is_vertical else "scale=3840:2160:flags=lanczos"
             rc_4k, _ = _run_step(
-                ["ffmpeg", "-y", "-i", mp4_4k_in, "-vf", scale_expr, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "copy", mp4_4k_out],
+                ["ffmpeg", "-y", "-i", mp4_4k_in, "-vf", scale_expr, *_ffmpeg_vcodec_args(), "-c:a", "copy", mp4_4k_out],
                 600,
             )
             notes.append(f"4k upscale rc={rc_4k}")
@@ -431,7 +495,7 @@ def has_live_activity(window_sec: int = 180) -> bool:
     # 1) Calisan video/ffmpeg/youtube surecleri
     try:
         out = subprocess.check_output(
-            ["pgrep", "-f", "generate.py|yayinla.py|ffmpeg"],
+            ["pgrep", "-f", "otonom_render.py|generate.py|yayinla.py|ffmpeg"],
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()

@@ -3,14 +3,130 @@
 Wan 2.1 14B modelini YALNIZCA 1 KEZ yukler ve N x 5sn (81 kare) parcayi ayni
 process icinde pes pese uretir; boylece 30sn videoda ~20 dk model yukleme
 suresi tasarruf edilir.
+
+Aktif hizlandirmalar (kalite kaybi olmadan, tamami guvenli fallback'li):
+- TF32 + cuDNN benchmark (A40 Ampere Tensor Core)
+- Local NVMe (/tmp/mert_out) ara yazim
+- SageAttention / FlashAttention-2 / SDPA Flash otomatik secimi
+- Opsiyonel FP8 agirlik sikistirmasi (MERT_FP8=1 / --fp8)
+- Akilli VRAM/offload: prompt 1 kez encode edilip text_encoder CPU'ya cekilir,
+  transformer VRAM'de sabit tutulur (>=40 GB VRAM GPU'larda)
+- TeaCache / adim onbellegi (diffusers/teacache destekliyorsa otomatik)
 """
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
+
+
+def _enable_fast_attention(pipe, torch) -> str:
+    """SageAttention -> FlashAttention-2 -> SDPA Flash sirasiyla etkinlestir."""
+    transformer = getattr(pipe, "transformer", None)
+    if transformer is None:
+        return "none"
+
+    try:
+        import sageattention  # noqa: F401
+        if hasattr(transformer, "set_attention_backend"):
+            transformer.set_attention_backend("sage")
+            return "sageattention"
+    except Exception:
+        pass
+
+    try:
+        import flash_attn  # noqa: F401
+        if hasattr(transformer, "set_attention_backend"):
+            transformer.set_attention_backend("flash")
+            return "flash_attn_2"
+    except Exception:
+        pass
+
+    try:
+        if hasattr(torch.backends, "cuda"):
+            torch.backends.cuda.enable_flash_sdp(True)
+            torch.backends.cuda.enable_mem_efficient_sdp(True)
+            torch.backends.cuda.enable_math_sdp(True)
+        return "sdpa_flash"
+    except Exception:
+        return "default"
+
+
+def _maybe_enable_fp8(pipe, torch, enabled: bool) -> str:
+    """Guvenli opsiyonel FP8 kuantizasyonu (desteklenmezse bf16'da kalir)."""
+    if not enabled:
+        return "off"
+    transformer = getattr(pipe, "transformer", None)
+    fp8_dtype = getattr(torch, "float8_e4m3fn", None)
+    if transformer is None or fp8_dtype is None:
+        return "unsupported"
+    try:
+        # Sadece agirliklari fp8'e cekmek OOM ve bant genisligi yukunu dusurur
+        transformer.to(dtype=fp8_dtype)
+        return "fp8_e4m3fn"
+    except Exception as exc:
+        print(f"[otonom_render] FP8 fallback (bf16): {exc}", flush=True)
+        return "fallback_bf16"
+
+
+def _maybe_enable_teacache(pipe, enabled: bool) -> str:
+    """Diffusers veya yuklu transformer TeaCache destekliyorsa acar."""
+    if not enabled:
+        return "off"
+    transformer = getattr(pipe, "transformer", None)
+    if transformer is None:
+        return "none"
+    try:
+        if hasattr(transformer, "enable_teacache"):
+            transformer.enable_teacache()
+            return "transformer.enable_teacache"
+    except Exception as exc:
+        print(f"[otonom_render] TeaCache atlandi: {exc}", flush=True)
+    try:
+        from diffusers.hooks import apply_first_block_cache, FirstBlockCacheConfig  # type: ignore
+
+        apply_first_block_cache(transformer, FirstBlockCacheConfig(residual_diff_threshold=0.05))
+        return "first_block_cache"
+    except Exception:
+        pass
+    return "unavailable"
+
+
+def _tune_offload_and_encode(pipe, torch, prompt: str, negative_prompt: str):
+    """40GB+ VRAM GPU'da promptu 1 kez encode edip T5'i CPU'ya alir."""
+    vram_gb = 0.0
+    if torch.cuda.is_available():
+        props = torch.cuda.get_device_properties(0)
+        vram_gb = props.total_memory / (1024 ** 3)
+
+    if vram_gb < 40.0:
+        return None, None, f"default_offload({vram_gb:.1f}GB)"
+
+    if not hasattr(pipe, "encode_prompt") or getattr(pipe, "text_encoder", None) is None:
+        return None, None, f"keep_pipeline({vram_gb:.1f}GB)"
+
+    try:
+        with torch.inference_mode():
+            prompt_embeds, negative_prompt_embeds = pipe.encode_prompt(
+                prompt=prompt,
+                negative_prompt=negative_prompt,
+                do_classifier_free_guidance=False,
+                device=torch.device("cuda"),
+            )
+        # T5 text_encoder'i CPU'ya cekerek ~10 GB VRAM bosalt
+        pipe.text_encoder.to("cpu")
+        if hasattr(pipe, "transformer") and pipe.transformer is not None:
+            pipe.transformer.to("cuda")
+        if hasattr(pipe, "vae") and pipe.vae is not None:
+            pipe.vae.to("cuda")
+        torch.cuda.empty_cache()
+        return prompt_embeds, negative_prompt_embeds, f"resident_transformer+cpu_t5({vram_gb:.1f}GB)"
+    except Exception as exc:
+        print(f"[otonom_render] Akilli offload fallback: {exc}", flush=True)
+        return None, None, "fallback_offload"
 
 
 def main() -> int:
@@ -23,7 +139,12 @@ def main() -> int:
     p.add_argument("--dikey", action="store_true")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--out-dir", default="outputs")
+    p.add_argument("--fp8", action="store_true")
+    p.add_argument("--teacache", action="store_true")
     args = p.parse_args()
+
+    use_fp8 = args.fp8 or os.environ.get("MERT_FP8", "0") == "1"
+    use_teacache = args.teacache or os.environ.get("MERT_TEACACHE", "1") == "1"
 
     repo_root = str(Path(__file__).resolve().parent.parent)
     if repo_root not in sys.path:
@@ -35,7 +156,6 @@ def main() -> int:
     os.makedirs(args.out_dir, exist_ok=True)
     t0 = time.time()
 
-    import shutil
     import torch
     from diffusers.utils import export_to_video
     import wan_yukleyici
@@ -53,24 +173,44 @@ def main() -> int:
     if "480" in args.resolution:
         w, h = (480, 832) if args.dikey else (832, 480)
 
-    print(f"[otonom_render] Model 1 kez yukleniyor ({w}x{h}, {args.chunks}x{args.frames} kare, TF32+NVMe)...", flush=True)
+    print(
+        f"[otonom_render] Model 1 kez yukleniyor ({w}x{h}, {args.chunks}x{args.frames} kare, TF32+NVMe)...",
+        flush=True,
+    )
     pipe = wan_yukleyici.load_pipeline("auto", args.resolution, fast=True)
-    print(f"[otonom_render] Model hazir ({time.time() - t0:.1f}s)", flush=True)
+    attn_mode = _enable_fast_attention(pipe, torch)
+    fp8_mode = _maybe_enable_fp8(pipe, torch, use_fp8)
+    cache_mode = _maybe_enable_teacache(pipe, use_teacache)
+    prompt_embeds, neg_embeds, offload_mode = _tune_offload_and_encode(
+        pipe, torch, args.prompt, args.negative
+    )
+    print(
+        f"[otonom_render] Model hazir ({time.time() - t0:.1f}s) | attn={attn_mode} fp8={fp8_mode} cache={cache_mode} mem={offload_mode}",
+        flush=True,
+    )
 
     for ci in range(max(1, args.chunks)):
         ct = time.time()
         gen = torch.Generator(device="cuda").manual_seed(args.seed + ci)
         print(f"[otonom_render] Parca {ci+1}/{args.chunks} uretiliyor (seed={args.seed + ci})...", flush=True)
-        out = pipe(
-            prompt=args.prompt,
-            negative_prompt=args.negative,
-            height=h,
-            width=w,
-            num_frames=args.frames,
-            num_inference_steps=4,
-            guidance_scale=1.0,
-            generator=gen,
-        )
+        call_kwargs = {
+            "height": h,
+            "width": w,
+            "num_frames": args.frames,
+            "num_inference_steps": 4,
+            "guidance_scale": 1.0,
+            "generator": gen,
+        }
+        if prompt_embeds is not None:
+            call_kwargs["prompt_embeds"] = prompt_embeds
+            if neg_embeds is not None:
+                call_kwargs["negative_prompt_embeds"] = neg_embeds
+        else:
+            call_kwargs["prompt"] = args.prompt
+            call_kwargs["negative_prompt"] = args.negative
+
+        with torch.inference_mode():
+            out = pipe(**call_kwargs)
         fname = f"otonom_chunk_{int(t0)}_{ci:02d}.mp4"
         tmp_path = os.path.join(local_tmp, fname)
         out_path = os.path.join(args.out_dir, fname)
