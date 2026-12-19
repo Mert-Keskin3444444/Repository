@@ -141,10 +141,13 @@ def main() -> int:
     p.add_argument("--out-dir", default="outputs")
     p.add_argument("--fp8", action="store_true")
     p.add_argument("--teacache", action="store_true")
+    p.add_argument("--compile", action="store_true")
     args = p.parse_args()
 
     use_fp8 = args.fp8 or os.environ.get("MERT_FP8", "0") == "1"
     use_teacache = args.teacache or os.environ.get("MERT_TEACACHE", "1") == "1"
+    use_compile = args.compile or os.environ.get("MERT_TORCH_COMPILE", "0") == "1"
+    use_nvme_cache = os.environ.get("MERT_NVME_CACHE", "0") == "1"
 
     repo_root = str(Path(__file__).resolve().parent.parent)
     if repo_root not in sys.path:
@@ -169,6 +172,21 @@ def main() -> int:
     local_tmp = "/tmp/mert_out"
     os.makedirs(local_tmp, exist_ok=True)
 
+    # Opsiyonel lokal NVMe model onbellegi (sadece yeterli bos alan varsa)
+    if use_nvme_cache and os.path.isdir("/workspace/hf"):
+        try:
+            free_gb = shutil.disk_usage("/tmp").free / (1024 ** 3)
+            if free_gb >= 50.0:
+                nvme_hf = "/tmp/mert_hf"
+                if not os.path.isdir(nvme_hf):
+                    print(f"[otonom_render] NVMe onbellek kopyalaniyor ({free_gb:.1f} GB bos)...", flush=True)
+                    shutil.copytree("/workspace/hf", nvme_hf, symlinks=True)
+                os.environ["HF_HOME"] = nvme_hf
+            else:
+                print(f"[otonom_render] NVMe atlandi (yetersiz bos alan: {free_gb:.1f} GB)", flush=True)
+        except Exception as exc:
+            print(f"[otonom_render] NVMe cache fallback: {exc}", flush=True)
+
     w, h = (720, 1280) if args.dikey else (1280, 720)
     if "480" in args.resolution:
         w, h = (480, 832) if args.dikey else (832, 480)
@@ -184,8 +202,17 @@ def main() -> int:
     prompt_embeds, neg_embeds, offload_mode = _tune_offload_and_encode(
         pipe, torch, args.prompt, args.negative
     )
+    compile_mode = "off"
+    if use_compile and getattr(pipe, "transformer", None) is not None and hasattr(torch, "compile"):
+        try:
+            pipe.transformer = torch.compile(pipe.transformer, mode="reduce-overhead")
+            compile_mode = "reduce-overhead"
+        except Exception as exc:
+            print(f"[otonom_render] torch.compile fallback: {exc}", flush=True)
+            compile_mode = "fallback"
+    load_s = time.time() - t0
     print(
-        f"[otonom_render] Model hazir ({time.time() - t0:.1f}s) | attn={attn_mode} fp8={fp8_mode} cache={cache_mode} mem={offload_mode}",
+        f"[otonom_render] Model hazir ({load_s:.1f}s) | attn={attn_mode} fp8={fp8_mode} cache={cache_mode} mem={offload_mode} compile={compile_mode}",
         flush=True,
     )
 
@@ -265,6 +292,12 @@ def main() -> int:
             except Exception:
                 pass
 
+    render_total_s = time.time() - render_t0
+    avg_s = render_total_s / max(1, args.chunks)
+    print(
+        f"[otonom_render] OZET: load={load_s:.1f}s render={render_total_s:.1f}s avg_chunk={avg_s:.1f}s attn={attn_mode} fp8={fp8_mode} cache={cache_mode} mem={offload_mode} compile={compile_mode}",
+        flush=True,
+    )
     return 0
 
 
