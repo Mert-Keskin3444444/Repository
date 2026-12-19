@@ -4,14 +4,18 @@ RUN pip install --no-cache-dir fastapi uvicorn
 
 RUN printf '%s\n' \
   '#!/usr/bin/env bash' \
-  'mkdir -p /workspace/logs' \
+  'mkdir -p /workspace/logs /workspace/queue /workspace/outputs' \
   'if [ ! -f /workspace/Repository/video/start_otonom.sh ]; then' \
   '  git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository > /workspace/logs/git_clone.log 2>&1 || true' \
   'fi' \
   'if [ -f /workspace/Repository/video/start_otonom.sh ]; then' \
   '  MERT_FOREGROUND=0 nohup bash /workspace/Repository/video/start_otonom.sh > /workspace/logs/boot.log 2>&1 &' \
   'fi' \
-  'exec /start.sh' \
+  'if [ -x /start.sh ]; then' \
+  '  exec /start.sh' \
+  'else' \
+  '  exec sleep infinity' \
+  'fi' \
   > /mert_boot.sh && chmod +x /mert_boot.sh
 
-CMD ["/mert_boot.sh"]
+ENTRYPOINT ["/mert_boot.sh"]
