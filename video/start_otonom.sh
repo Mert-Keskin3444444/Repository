@@ -25,7 +25,9 @@ fi
 
 # 3) :8080 render API sunucusunu baslat
 if [ -f "docs/deploy/vds_server.py" ]; then
-  nohup python3 -m uvicorn docs.deploy.vds_server:app --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 &
+  mkdir -p /workspace/queue /workspace/outputs
+  nohup env QUEUE_DB=/workspace/queue/jobs.db OUTPUT_DIR=/workspace/outputs \
+    python3 -m uvicorn vds_server:app --app-dir "$REPO_DIR/docs/deploy" --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 &
   echo "vds_server (:8080) baslatildi (PID=$!)"
 elif [ -f "/workspace/video/arayuz.sh" ]; then
   nohup bash /workspace/video/arayuz.sh > /workspace/logs/arayuz_boot.log 2>&1 &
