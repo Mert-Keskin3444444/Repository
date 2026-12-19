@@ -1207,8 +1207,21 @@ async function runSelfEvolution(env, requestText) {
     }
     const content = ghDecodeB64(fileRes.content);
 
-    // 2) Groq 120B ile cerrahi JSON yama üret (tüm dosyayı yeniden yazıp bozmak yerine!)
-    const snippet = content.slice(0, 12000);
+    // 2) Groq 120B ile cerrahi JSON yama üret — istekle en ilgili kod penceresini seç!
+    const kw = requestText
+      .toLowerCase()
+      .replace(/[^a-z0-9_ğüşıöç\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
+    let winStart = 0;
+    for (const word of kw) {
+      const idx = content.toLowerCase().indexOf(word);
+      if (idx > 6000) {
+        winStart = Math.max(0, idx - 4000);
+        break;
+      }
+    }
+    const snippet = content.slice(winStart, winStart + 16000);
     const patchRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       signal: AbortSignal.timeout(20000),
