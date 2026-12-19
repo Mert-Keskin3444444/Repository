@@ -343,7 +343,11 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
 
     elapsed = round(time.time() - t0, 1)
-    title = "✅ VDS ÜRETİM TAMAMLANDI" if render_ok else "❌ VDS ÜRETİM HATASI"
+    has_yt_err = any(("ENGELLENDİ" in n or "youtube HATA" in n) for n in notes)
+    title = (
+        "❌ VDS ÜRETİM HATASI" if not render_ok
+        else ("⚠️ VDS ÜRETİLDİ (YOUTUBE BEKLEMEDE)" if has_yt_err else "✅ VDS ÜRETİM TAMAMLANDI")
+    )
     notify_done(
         jid,
         f"{title} (#{jid})\n"
@@ -369,7 +373,7 @@ def has_live_activity(window_sec: int = 180) -> bool:
     except Exception:
         pass
     # 2) Son window_sec icinde degisen cikti dosyalari
-    for d in ("/workspace/outputs", "/workspace/video/outputs", "outputs"):
+    for d in ("/workspace/outputs", "/workspace/Repository/outputs", "/workspace/video/outputs", "outputs"):
         if not os.path.isdir(d):
             continue
         try:
