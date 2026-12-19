@@ -831,9 +831,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
           .replace(/ç/g, "c")
       ));
   if (looksLikeQuestion) {
-    const hits = await webSearch(cmdText);
+    const norm = cmdText.toLowerCase().replace(/ı/g, "i").replace(/ş/g, "s");
+    let hits = "";
+    if (/\b(video|videosu|youtube|kanal|shorts)\b/.test(norm)) {
+      hits = await ytSearch(env, cmdText);
+    }
+    if (!hits) {
+      hits = await webSearch(cmdText);
+    }
     if (hits) {
-      queryText = `${cmdText}\n\n[Canlı internet arama sonuçları:\n${hits}\n]`;
+      queryText = `${cmdText}\n\n[Canlı internet/YouTube arama sonuçları:\n${hits}\n]\nYukarıdaki canlı sonuçlara dayanarak doğrudan ve net Türkçe cevap ver.`;
     }
   }
   const aiReply = await askGemini(env, queryText, chatId, true);
@@ -851,6 +858,32 @@ function istanbulNow() {
     minute: "2-digit",
     second: "2-digit",
   });
+}
+
+async function ytSearch(env, query) {
+  try {
+    const token = await ytAccessToken(env);
+    if (!token) return "";
+    const cleanQ = query.replace(/\b(en son|son|videosu|video|ne|nedir|youtube|yeni)\b/gi, " ").replace(/\s+/g, " ").trim() || query;
+    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&maxResults=3&q=${encodeURIComponent(cleanQ)}`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(7000),
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    const items = data?.items || [];
+    return items
+      .map((i) => {
+        const t = i.snippet?.title || "";
+        const ch = i.snippet?.channelTitle || "";
+        const d = String(i.snippet?.publishedAt || "").slice(0, 10);
+        const vid = i.id?.videoId || "";
+        return `- ${t} (${ch}, ${d}) https://youtu.be/${vid}`;
+      })
+      .join("\n");
+  } catch {
+    return "";
+  }
 }
 
 async function webSearch(query) {
