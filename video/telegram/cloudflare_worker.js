@@ -840,7 +840,32 @@ async function runCommand(cmdText, env, chatId, messageId) {
       .replace(/ö/g, "o")
       .replace(/ç/g, "c");
     let hits = "";
-    if (/\b(video|videosu|youtube|kanal|shorts|izlen|izlendi|izlenmis|begeni|begenisi|yorum|yorumu|abone)\b/.test(norm)) {
+    const isFollowUp =
+      /\b(bu|su|o)\s*(video|videonun|kac|izlen|begeni|yorum)?\b/.test(norm) ||
+      /\b(sadece\s*kac|izlenmesini|izlendini|izlenmis|begenisi|yorumu)\b/.test(norm);
+    if (isFollowUp && env.CHAT_MEMORY) {
+      try {
+        const saved = await env.CHAT_MEMORY.get(`chat:${chatId}`, { type: "json" });
+        const joined = Array.isArray(saved)
+          ? saved.map((m) => m.parts?.[0]?.text || "").join("\n")
+          : "";
+        const vidMatches = [...joined.matchAll(/(?:youtu\.be\/|shorts\/|v=)([a-zA-Z0-9_-]{11})/g)];
+        const lastVid = vidMatches.length ? vidMatches[vidMatches.length - 1][1] : "";
+        if (lastVid) {
+          const token = await ytAccessToken(env);
+          if (token) {
+            const sMap = await ytVideoStatsMap(token, [lastVid]);
+            const st = sMap[lastVid];
+            if (st) {
+              hits = `Son konuşulan video canlı istatistikleri:\n- ${st.title} (${st.channel}, ${st.date})\n  👁 ${st.views} izlenme | 👍 ${st.likes} beğeni | 💬 ${st.comments} yorum | https://youtu.be/${lastVid}`;
+            }
+          }
+        }
+      } catch {
+        // normal aramaya düş
+      }
+    }
+    if (!hits && /\b(video|videosu|youtube|kanal|shorts|izlen|izlendi|izlenmis|begeni|begenisi|yorum|yorumu|abone)\b/.test(norm)) {
       hits = await ytSearch(env, cmdText);
     }
     if (!hits) {
