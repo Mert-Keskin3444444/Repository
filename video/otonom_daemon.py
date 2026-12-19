@@ -66,9 +66,10 @@ def terminate_self_pod() -> None:
     )
 
 
-def _run_step(cmd: list[str], timeout: int) -> tuple[int, str]:
+def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = None) -> tuple[int, str]:
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        env = {**os.environ, **(extra_env or {})}
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
         tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()[-350:]
         return proc.returncode, tail or "ok"
     except Exception as exc:
@@ -99,7 +100,15 @@ def process_job(job: dict, yt_mode: str) -> None:
         cmd = [py_bin, "video/generate.py", "--prompt", konu, "--resolution", gen_res]
         if "60" in res and gen_res == "1080p":
             cmd.append("--hd60")
-        rc, out = _run_step(cmd, RENDER_TIMEOUT_SEC)
+        rc, out = _run_step(
+            cmd,
+            RENDER_TIMEOUT_SEC,
+            extra_env={
+                "HF_HUB_OFFLINE": "1",
+                "HF_HUB_DISABLE_XET": "1",
+                "TRANSFORMERS_OFFLINE": "1",
+            },
+        )
         notes.append(f"render rc={rc}: {out[:160]}")
     else:
         render_url = os.environ.get("MERT_RENDER_URL", "http://127.0.0.1:8080/generate").strip()
