@@ -471,6 +471,8 @@ video{width:100%;display:block}
         <div class="voice-chip" data-val="akici_erkek"><span class="voice-chip-ico">♂</span><span>Akıcı Erkek</span></div>
         <div class="voice-chip" data-val="huzurlu_erkek"><span class="voice-chip-ico">♂</span><span>Huzurlu Erkek</span></div>
         <div class="voice-chip" data-val="asmr_erkek"><span class="voice-chip-ico">♂</span><span>ASMR Erkek</span></div>
+        <div class="voice-chip" data-val="enerjik_kadin"><span class="voice-chip-ico">♀</span><span>Enerjik Kadın</span></div>
+        <div class="voice-chip" data-val="enerjik_erkek"><span class="voice-chip-ico">♂</span><span>Enerjik Erkek</span></div>
       </div>
     </div>
 
