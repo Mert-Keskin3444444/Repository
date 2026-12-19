@@ -254,36 +254,64 @@ def process_job(job: dict, yt_mode: str) -> None:
 
     is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
     if os.path.exists("video/generate.py"):
-        # A40 (44 GB VRAM) guvenli tek-pass tavani: max 161 kare (10 sn @ 16 fps)
-        target_frames = max(17, min(161, (sure * 16) + 1))
+        # Her zaman 5 sn (81 kare) guvenli parcalar halinde uret; N > 1 ise ffmpeg concat ile birlestir
+        chunk_count = max(1, min(6, (sure + 4) // 5))
         clean_prompt = " ".join(prompt_text.split())[:2500]
-        cmd = [
-            py_bin, "video/generate.py",
-            "--prompt", clean_prompt,
-            "--negative", "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts",
-            "--resolution", gen_res,
-            "--frames", str(target_frames),
-        ]
-        if "60" in res:
-            cmd.append("--hd60")
-        if is_vertical:
-            cmd.append("--dikey")
-        if "4k" in res.lower():
-            cmd.append("--maks")
-        rc, out = _run_step(
-            cmd,
-            RENDER_TIMEOUT_SEC,
-            extra_env={
-                "HF_HOME": "/workspace/hf",
-                "MODELSCOPE_CACHE": "/workspace/cache/modelscope",
-                "HF_HUB_OFFLINE": "1",
-                "HF_HUB_DISABLE_XET": "1",
-                "TRANSFORMERS_OFFLINE": "1",
-                "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
-            },
-        )
-        render_ok = (rc == 0)
-        notes.append(f"render rc={rc}: {out[:600]}")
+        gen_env = {
+            "HF_HOME": "/workspace/hf",
+            "MODELSCOPE_CACHE": "/workspace/cache/modelscope",
+            "HF_HUB_OFFLINE": "1",
+            "HF_HUB_DISABLE_XET": "1",
+            "TRANSFORMERS_OFFLINE": "1",
+            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+        }
+        chunk_files: list[str] = []
+        render_ok = True
+        last_out = ""
+        for ci in range(chunk_count):
+            c_start = time.time()
+            cmd = [
+                py_bin, "video/generate.py",
+                "--prompt", clean_prompt,
+                "--negative", "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts",
+                "--resolution", gen_res,
+                "--frames", "81",
+                "--seed", str(42 + ci),
+            ]
+            if "60" in res:
+                cmd.append("--hd60")
+            if is_vertical:
+                cmd.append("--dikey")
+            if "4k" in res.lower():
+                cmd.append("--maks")
+            rc, out = _run_step(cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
+            last_out = out
+            if rc != 0:
+                render_ok = False
+                notes.append(f"render parca {ci+1}/{chunk_count} rc={rc}: {out[:500]}")
+                break
+            c_mp4 = _latest_mp4_path(min_mtime=c_start)
+            if c_mp4:
+                chunk_files.append(c_mp4)
+
+        if render_ok and len(chunk_files) > 1:
+            from pathlib import Path as _PConcat
+            concat_txt = f"/workspace/logs/concat_{jid or int(t0)}.txt"
+            os.makedirs("/workspace/logs", exist_ok=True)
+            with open(concat_txt, "w", encoding="utf-8") as cf:
+                for fp in chunk_files:
+                    cf.write(f"file '{fp}'\n")
+            merged_mp4 = str(_PConcat(chunk_files[-1]).with_name(f"merged_{jid or int(t0)}.mp4"))
+            rc_c, out_c = _run_step(
+                ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt, "-c", "copy", merged_mp4],
+                300,
+            )
+            notes.append(f"render rc=0 ({len(chunk_files)}x5sn) concat rc={rc_c}")
+            if rc_c != 0:
+                render_ok = False
+                notes.append(out_c[:300])
+        elif render_ok:
+            notes.append(f"render rc=0 (1x5sn): {last_out[:500]}")
     else:
         render_url = os.environ.get("MERT_RENDER_URL", "http://127.0.0.1:8080/generate").strip()
         try:
