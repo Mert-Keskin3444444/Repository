@@ -744,23 +744,37 @@ async function askGemini(env, userText, chatId = null, useMemory = true) {
     (ctx ? `\nÖnceki sohbet:\n${ctx}\n` : "") +
     `\nMert: ${userText}\nAsistan:`;
 
-  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": env.GEMINI_API_KEY,
-    },
-    body: JSON.stringify({
-      model: "gemini-4-hydrogen",
-      input: fullInput,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  const reply =
-    data?.outputs?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join("")).join("").trim() ||
-    data?.output_text ||
-    data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-    "";
+  const models = ["gemini-4-hydrogen", "gemini-4-helium", "gemini-3.8-flash", "gemini-4-neon"];
+  let lastErr = "";
+  let reply = "";
+  for (const model of models) {
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": env.GEMINI_API_KEY,
+        },
+        body: JSON.stringify({ model, input: fullInput }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const txt =
+        data?.outputs
+          ?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join(""))
+          .join("")
+          .trim() ||
+        data?.output_text ||
+        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+        "";
+      if (txt) {
+        reply = txt;
+        break;
+      }
+      if (data?.error?.message) lastErr = `${model}: ${data.error.message}`;
+    } catch (e) {
+      lastErr = `${model}: ${e?.message || e}`;
+    }
+  }
 
   if (reply) {
     if (useMemory && memKey && env.CHAT_MEMORY) {
@@ -773,8 +787,7 @@ async function askGemini(env, userText, chatId = null, useMemory = true) {
     }
     return reply;
   }
-  const errMsg = data?.error?.message;
-  return errMsg ? `Gemini hatası: ${errMsg}` : "Şu an yanıt üretilemedi (sunucu meşgul olabilir), tekrar dener misin?";
+  return lastErr ? `Gemini hatası: ${lastErr}` : "Şu an yanıt üretilemedi (sunucu meşgul olabilir), tekrar dener misin?";
 }
 
 function detectNaturalIntent(text) {
