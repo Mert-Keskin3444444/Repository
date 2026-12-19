@@ -70,7 +70,7 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
     try:
         env = {**os.environ, **(extra_env or {})}
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
-        tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()[-350:]
+        tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()[-700:]
         return proc.returncode, tail or "ok"
     except Exception as exc:
         return 1, f"{type(exc).__name__}: {exc}"
@@ -95,6 +95,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     )
 
     notes: list[str] = []
+    render_ok = True
     gen_res = "720p" if "720" in res else "1080p"
     if os.path.exists("video/generate.py"):
         cmd = [py_bin, "video/generate.py", "--prompt", konu, "--resolution", gen_res]
@@ -111,7 +112,8 @@ def process_job(job: dict, yt_mode: str) -> None:
                 "TRANSFORMERS_OFFLINE": "1",
             },
         )
-        notes.append(f"render rc={rc}: {out[:160]}")
+        render_ok = (rc == 0)
+        notes.append(f"render rc={rc}: {out[:600]}")
     else:
         render_url = os.environ.get("MERT_RENDER_URL", "http://127.0.0.1:8080/generate").strip()
         try:
@@ -136,9 +138,10 @@ def process_job(job: dict, yt_mode: str) -> None:
         notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
 
     elapsed = round(time.time() - t0, 1)
+    title = "✅ VDS ÜRETİM TAMAMLANDI" if render_ok else "❌ VDS ÜRETİM HATASI"
     notify_done(
         jid,
-        f"✅ VDS KUYRUK İŞİ BİTTİ (#{jid})\n"
+        f"{title} (#{jid})\n"
         f"• Konu: {konu}\n"
         f"• Ayar: {sure}sn • {res} • TTS: {tts}\n"
         f"• Sonuç: {' | '.join(notes)}\n"
