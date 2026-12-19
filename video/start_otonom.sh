@@ -17,9 +17,12 @@ fi
 
 cd "$REPO_DIR"
 
-# 2) :8080 FastAPI/uvicorn eksikse kur
+# 2) :8080 FastAPI/uvicorn ve ffmpeg/ffprobe eksikse kur
 if ! python3 -c "import fastapi, uvicorn" >/dev/null 2>&1; then
   pip install -q fastapi uvicorn > /workspace/logs/pip_api.log 2>&1 || true
+fi
+if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+  (apt-get update -qq && apt-get install -y -qq ffmpeg) > /workspace/logs/apt_ffmpeg.log 2>&1 || true
 fi
 
 # 3) :8080 render API sunucusunu baslat; cokerse teshis loglarini :8080'de servis et
