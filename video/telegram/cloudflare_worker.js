@@ -406,7 +406,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
           name: "mert-engine-auto",
           imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
           ports: "8080/http,19123/http",
-          env: [{ key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY }],
+          env: [
+            { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
+            { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
+            { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
+            { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
+          ].filter((e) => e.value),
         },
       }
     );
@@ -603,7 +608,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
           name: "mert-engine-a40-auto",
           imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
           ports: "8080/http,19123/http",
-          env: [{ key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY }],
+          env: [
+            { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
+            { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
+            { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
+            { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
+          ].filter((e) => e.value),
           dockerArgs: "bash -c '[ -f /workspace/Repository/video/start_otonom.sh ] || git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository; exec bash /workspace/Repository/video/start_otonom.sh'",
         },
       }
@@ -1195,7 +1205,12 @@ async function runCommand(cmdText, env, chatId, messageId) {
                   name: "mert-engine-a40-auto",
                   imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
                   ports: "8080/http,19123/http",
-          env: [{ key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY }],
+          env: [
+            { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
+            { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
+            { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
+            { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
+          ].filter((e) => e.value),
                   dockerArgs: "bash -c '[ -f /workspace/Repository/video/start_otonom.sh ] || git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository; exec bash /workspace/Repository/video/start_otonom.sh'",
                 },
               }
