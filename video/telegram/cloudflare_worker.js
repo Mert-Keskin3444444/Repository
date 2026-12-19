@@ -593,20 +593,43 @@ function detectNaturalIntent(text) {
     .replace(/ü/g, "u")
     .replace(/ş/g, "s")
     .replace(/ö/g, "o")
-    .replace(/ç/g, "c");
+    .replace(/ç/g, "c")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
-  if (/\b(hepsini|tum|butun)\b.*\b(kapat|durdur)/.test(t)) return "/hepsinikapat";
-  if (/\b(pod|podu|podlar|podlari)\b.*\b(kapat|durdur)/.test(t)) return "/kapat";
-  if (/\b(pod|podu|son fener|a40)\b.*\b(ac|baslat|calistir)/.test(t)) return "/ac";
-  if (/\b(pod|podlar|podlari|aktif|calisan)\b/.test(t) && /\b(goster|listele|durum|ne|var|acik|kapali)\b/.test(t)) return "/podlar";
-  if (/\b(bakiye|param|kac dolar|para kaldi)\b/.test(t)) return "/bakiye";
-  if (/\b(depolama|disk|hafiza|volume|alan)\b/.test(t)) return "/depolama";
-  if (/\b(gpu|ekran karti|fiyat|fiyatlar|ucret)\b/.test(t)) return "/gpulist";
-  if (/\b(arge|ar-ge|yeni model|radar|huggingface|vllm)\b/.test(t)) return "/arge";
-  if (/\b(github|repo|commit)\b/.test(t)) return "/repo";
-  if (/\b(ozet|rapor)\b/.test(t)) return "/ozet";
-  if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 4) return "/panel";
-  if (/\b(video link|indirme link|sunucu link)\b/.test(t)) return "/link";
+  // Tek kelimelik veya kısaltmalı ultra-hızlı eşleşmeler
+  if (/^(pdl|pd|pod|podlr|podlar|drm|durm|durum|list|liste|sunucu|sunucular)$/.test(t)) return "/podlar";
+  if (/^(bky|bk|para|pr|dolar|usd|bakiye|kac para|ne kadar)$/.test(t)) return "/bakiye";
+  if (/^(kpt|kapat|stop|off|durdur|son|kes|bitir)$/.test(t)) return "/kapat";
+  if (/^(hk|hepsi off|all off|tum kapat|hepsinikapat|acil|fren)$/.test(t)) return "/hepsinikapat";
+  if (/^(ac|start|on|baslat|calistir|kaldir)$/.test(t)) return "/ac";
+  if (/^(dsk|disk|dep|depo|depolama|alan|gb|vol|volume|hafiza)$/.test(t)) return "/depolama";
+  if (/^(fyt|fiyat|fytlar|gpu|kart|ekran|ucrt|ucret)$/.test(t)) return "/gpulist";
+  if (/^(oz|ozt|ozet|rpr|rapor|info|bilgi|ne var|nasil)$/.test(t)) return "/ozet";
+  if (/^(arg|arge|radar|hf|modeller|model|yeni|tara)$/.test(t)) return "/arge";
+  if (/^(gh|git|github|repo|cmt|commit|kod)$/.test(t)) return "/repo";
+  if (/^(lnk|link|url|video|indir|mp4)$/.test(t)) return "/link";
+  if (/^(pnl|panel|mn|menu|kmt|komut|yrd|yardim|help|btn|buton)$/.test(t)) return "/panel";
+  if (/^(png|ping|hiz|test|check)$/.test(t)) return "/ping";
+  if (/^(sil|temizle|kaldir pod|pod sil)$/.test(t)) return "/sil_liste";
+  if (/^(yeni|yeni pod|yp|pod kur|pod olustur)$/.test(t)) return "/yeni_pod";
+
+  // Çok kelimelik bozuk / devrik / yazım hatalı Türkçe ifadeler
+  if (/\b(heps|tum|butun|all|her\s*sey)\b/.test(t) && /\b(kpt|kap|durdur|off|stop|kes|bitir|kapa)/.test(t)) return "/hepsinikapat";
+  if (/\b(pod|pdl|pd|sunucu|makine|vds|gpu|a40|fener)\b/.test(t) && /\b(kpt|kap|durdur|off|stop|kes|kapa)/.test(t)) return "/kapat";
+  if (/\b(pod|pdl|pd|sunucu|makine|vds|gpu|a40|fener)\b/.test(t) && /\b(ac|baslat|calistir|on|start|kaldir)/.test(t)) return "/ac";
+  if (/\b(yeni|ek|baska)\b.*\b(pod|pdl|vds|makine)\b/.test(t)) return "/yeni_pod";
+  if (/\b(pod|pdl|vds|makine)\b.*\b(sil|temizle|yok et|kaldir)\b/.test(t)) return "/sil_liste";
+  if (/\b(pod|pdl|pd|sunucu|makine|vds|aktif|calisan)\b/.test(t) && /\b(gost|list|durm|durum|ne|var|acik|kapali|bak|kac)/.test(t)) return "/podlar";
+  if (/\b(bakiy|bky|para|dolar|cuzdan|kredi|hesap)\b/.test(t)) return "/bakiye";
+  if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
+  if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t)) return "/gpulist";
+  if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
+  if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
+  if (/\b(ozet|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
+  if (/\b(link|indir|sunucu\s*url|video\s*url|8080)\b/.test(t)) return "/link";
+  if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 5) return "/panel";
   return null;
 }
 
