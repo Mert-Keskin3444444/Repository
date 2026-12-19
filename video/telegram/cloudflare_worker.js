@@ -1536,6 +1536,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       kuyruk.push({
         id: String(Date.now()).slice(-6),
         konu: fullTopic,
+        sure: Number(selSure),
+        sahneler: sceneCount,
         tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
       });
       await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify(kuyruk.slice(-30))).catch(() => {});
