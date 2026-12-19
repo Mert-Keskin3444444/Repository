@@ -277,8 +277,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
       text: "⚡ Hızlı tuşlar alt barda sabitlendi (yazmana bile gerek yok!):",
       reply_markup: {
         keyboard: [
-          [{ text: "/panel" }, { text: "/podlar" }],
-          [{ text: "/kat_video" }, { text: "/kat_yt" }],
+          [{ text: "⚡ Panel" }, { text: "🖥 Podlar" }],
+          [{ text: "🎬 Video Üret" }, { text: "📋 Kuyruk" }],
+          [{ text: "📺 YouTube" }, { text: "🗑 Kuyruğu Temizle" }],
         ],
         resize_keyboard: true,
         is_persistent: true,
@@ -2297,6 +2298,13 @@ function detectNaturalIntent(text) {
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+  // Alt bar temiz Türkçe buton eşleşmeleri (0 ms)
+  if (t === "panel") return "/panel";
+  if (t === "video uret") return "/kat_video";
+  if (t === "kuyruk") return "/uret_liste";
+  if (t === "youtube") return "/kat_yt";
+  if (t === "kuyrugu temizle") return "/uret_temizle";
 
   // Tek kelimelik veya kısaltmalı ultra-hızlı eşleşmeler
   if (/^(pdl|pd|pod|podlr|podlar|drm|durm|durum|list|liste|sunucu|sunucular)$/.test(t)) return "/podlar";
