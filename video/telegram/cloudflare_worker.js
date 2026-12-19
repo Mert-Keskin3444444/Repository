@@ -216,8 +216,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "   Kısaltma: pdl, pd, drm, ac, kpt, hk, off, yp, sil",
         "💰 Finans & Disk: /bakiye • /gpulist • /depolama",
         "   Kısaltma: bky, pr, fyt, gpu, dsk, dep, gb",
-        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /unut",
-        "   Kısaltma: snr, hikaye, fikir, kuyruk, kuyu, unut",
+        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /evrim <istek> • /unut",
+        "   Kısaltma: snr, hikaye, fikir, kuyruk, kuyu, evrim, unut",
         "📦 Sistem: /kanal • /arge • /repo • /link • /ozet • /ping",
         "   Kısaltma: yt, arg, hf, gh, cmt, lnk, oz, png",
         "",
@@ -792,6 +792,73 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (cmd === "/evrim") {
+    const istek = parts.slice(1).join(" ").trim();
+    if (!istek) {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        "🧬 Kullanım: /evrim <istek>\nÖrnek: /evrim ping komutuna Türkiye saatini ekle",
+        MAIN_MENU
+      );
+      return;
+    }
+    const res = await runSelfEvolution(env, istek);
+    if (res.ok) {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        [
+          `🧬 EVRİM PR AÇILDI (#${res.prNumber})`,
+          `📝 Özet: ${res.summary}`,
+          `🌿 Branch: ${res.branch}`,
+          `🔗 ${res.prUrl}`,
+          "",
+          "Onaylarsan canlı feat/evrim-motoru dalına merge edilir:",
+        ].join("\n"),
+        {
+          inline_keyboard: [
+            [
+              { text: `✅ PR #${res.prNumber} Merge Et`, callback_data: `/evrim_merge ${res.prNumber}` },
+              { text: "⬅ Ana Menü", callback_data: "/panel" },
+            ],
+          ],
+        }
+      );
+    } else {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `❌ Evrim başarısız: ${res.error}`, MAIN_MENU);
+    }
+    return;
+  }
+
+  if (cmd === "/evrim_merge") {
+    const prNum = String(parts[1] || "").trim();
+    if (!prNum || !env.GITHUB_TOKEN) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "PR numarası veya GITHUB_TOKEN eksik.", MAIN_MENU);
+      return;
+    }
+    const mr = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls/${prNum}/merge`, {
+      method: "PUT",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "MertEngineBot",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ merge_method: "squash" }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    const note = mr.merged
+      ? `✅ PR #${prNum} başarıyla merge edildi! (${String(mr.sha || "").slice(0, 7)})`
+      : `❌ PR #${prNum} merge edilemedi: ${mr.message || "bilinmeyen hata"}`;
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, note, MAIN_MENU);
+    return;
+  }
+
   if (cmd === "/repo") {
     const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/commits?per_page=3`, {
       headers: { "User-Agent": "MertEngineBot" },
@@ -883,6 +950,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
         await runCommand(`/senaryo ${route.query}`, env, chatId, messageId);
         return;
       }
+      if (route.action === "evrim" && route.query) {
+        await runCommand(`/evrim ${route.query}`, env, chatId, messageId);
+        return;
+      }
       if (route.action === "yt_search") {
         routeHits = await ytSearch(env, route.query || cmdText);
       } else if (route.action === "web_search") {
@@ -956,6 +1027,7 @@ async function smartRoute(env, userText, history = []) {
       "- web_search: güncel internet araması (hava, dolar, haber, skor, fiyat) (query=arama kelimesi)\n" +
       "- uret: üretim kuyruğuna video eklemek (query=konu)\n" +
       "- senaryo: Shorts senaryosu yazmak (query=konu)\n" +
+      "- evrim: bota yeni özellik/kod eklemek veya kendini geliştirmek için GitHub PR açmak (query=istenen özellik)\n" +
       "- uret_liste: üretim kuyruğunu görmek" +
       (ctx ? `\n\nSon sohbet:\n${ctx}` : "");
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -982,6 +1054,148 @@ async function smartRoute(env, userText, history = []) {
     return JSON.parse(m[0]);
   } catch {
     return null;
+  }
+}
+
+function ghDecodeB64(b64) {
+  const bin = atob(String(b64 || "").replace(/\s/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function ghEncodeB64(text) {
+  const bytes = new TextEncoder().encode(String(text));
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function runSelfEvolution(env, requestText) {
+  if (!env.GITHUB_TOKEN) return { ok: false, error: "GITHUB_TOKEN secret eksik." };
+  if (!env.GROQ_API_KEY) return { ok: false, error: "GROQ_API_KEY secret eksik." };
+
+  const baseBranch = "feat/evrim-motoru";
+  const filePath = "video/telegram/cloudflare_worker.js";
+  const ghHeaders = {
+    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "MertEngineBot",
+    "Content-Type": "application/json",
+  };
+
+  try {
+    // 1) Base branch HEAD SHA + güncel dosya içeriğini oku
+    const [refRes, fileRes] = await Promise.all([
+      fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/ref/heads/${baseBranch}`, {
+        signal: AbortSignal.timeout(8000),
+        headers: ghHeaders,
+      }).then((r) => r.json()),
+      fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}?ref=${baseBranch}`, {
+        signal: AbortSignal.timeout(8000),
+        headers: ghHeaders,
+      }).then((r) => r.json()),
+    ]);
+    const baseSha = refRes?.object?.sha;
+    const fileSha = fileRes?.sha;
+    if (!baseSha || !fileSha || !fileRes?.content) {
+      return { ok: false, error: "GitHub kaynak dosyası veya branch okunamadı." };
+    }
+    const content = ghDecodeB64(fileRes.content);
+
+    // 2) Groq 120B ile cerrahi JSON yama üret (tüm dosyayı yeniden yazıp bozmak yerine!)
+    const snippet = content.slice(0, 12000);
+    const patchRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      signal: AbortSignal.timeout(20000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${env.GROQ_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages: [
+          {
+            role: "system",
+            content:
+              "Sen kıdemli bir Cloudflare Worker mühendisisin. Kullanıcının isteğine göre verilen JavaScript kodunda TEK bir cerrahi find/replace yaması üret. " +
+              'SADECE geçerli tek bir JSON objesi döndür: {"summary":"kısa Türkçe özet","find":"dosyada BİREBİR geçen benzersiz kod bloğu","replace":"yeni kod bloğu"}',
+          },
+          {
+            role: "user",
+            content: `İstek: "${requestText}"\n\nKod (ilk bölüm):\n\`\`\`js\n${snippet}\n\`\`\``,
+          },
+        ],
+        temperature: 0.1,
+        max_tokens: 900,
+      }),
+    }).then((r) => r.json());
+
+    const raw = patchRes?.choices?.[0]?.message?.content?.trim() || "";
+    const jm = raw.match(/\{[\s\S]*\}/);
+    if (!jm) return { ok: false, error: "AI geçerli yama JSON'ı üretemedi." };
+    const patch = JSON.parse(jm[0]);
+    if (!patch.find || typeof patch.replace !== "string" || !content.includes(patch.find)) {
+      return { ok: false, error: "Üretilen yama dosyada birebir eşleşmedi." };
+    }
+
+    const updated = content.replace(patch.find, patch.replace);
+    const newBranch = `evrim/${Date.now().toString().slice(-8)}`;
+
+    // 3) Yeni branch oluştur
+    const brRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/refs`, {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: ghHeaders,
+      body: JSON.stringify({ ref: `refs/heads/${newBranch}`, sha: baseSha }),
+    }).then((r) => r.json());
+    if (!brRes?.ref) {
+      return { ok: false, error: `Branch açılamadı: ${brRes?.message || "bilinmeyen"}` };
+    }
+
+    // 4) Dosyayı yeni branch'e commit et
+    const cmRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}`, {
+      method: "PUT",
+      signal: AbortSignal.timeout(10000),
+      headers: ghHeaders,
+      body: JSON.stringify({
+        message: `feat(evrim): ${patch.summary || requestText.slice(0, 60)}`,
+        content: ghEncodeB64(updated),
+        sha: fileSha,
+        branch: newBranch,
+      }),
+    }).then((r) => r.json());
+    if (!cmRes?.commit?.sha) {
+      return { ok: false, error: `Commit başarısız: ${cmRes?.message || "bilinmeyen"}` };
+    }
+
+    // 5) Pull Request aç
+    const prRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls`, {
+      method: "POST",
+      signal: AbortSignal.timeout(10000),
+      headers: ghHeaders,
+      body: JSON.stringify({
+        title: `🧬 Evrim: ${patch.summary || requestText.slice(0, 60)}`,
+        head: newBranch,
+        base: baseBranch,
+        body: `Telegram \`/evrim\` komutuyla otonom üretildi.\n\n**İstek:** ${requestText}\n**Özet:** ${patch.summary || "-"}`,
+      }),
+    }).then((r) => r.json());
+    if (!prRes?.number) {
+      return { ok: false, error: `PR açılamadı: ${prRes?.message || "bilinmeyen"}` };
+    }
+
+    return {
+      ok: true,
+      prNumber: prRes.number,
+      prUrl: prRes.html_url,
+      branch: newBranch,
+      summary: patch.summary || requestText,
+    };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
   }
 }
 
