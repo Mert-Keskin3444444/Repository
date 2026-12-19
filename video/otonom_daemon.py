@@ -302,6 +302,26 @@ def process_job(job: dict, yt_mode: str) -> None:
         except Exception as exc:
             notes.append(f"api hata: {exc}")
 
+    if render_ok and "60" in res:
+        mp4_60_in = _latest_mp4_path(min_mtime=t0)
+        if mp4_60_in:
+            cur_fps = _latest_mp4_fps(mp4_60_in)
+            if cur_fps is not None and cur_fps < 50:
+                from pathlib import Path as _Path60
+                _p60 = _Path60(mp4_60_in)
+                mp4_60_out = str(_p60.with_name(f"{_p60.stem}_60fps.mp4"))
+                rc_60, _ = _run_step(
+                    [
+                        "ffmpeg", "-y", "-i", mp4_60_in,
+                        "-vf", "fps=60",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                        "-c:a", "copy",
+                        mp4_60_out,
+                    ],
+                    300,
+                )
+                notes.append(f"60fps fix rc={rc_60}")
+
     if render_ok and "4k" in res.lower():
         mp4_4k_in = _latest_mp4_path(min_mtime=t0)
         if mp4_4k_in:
