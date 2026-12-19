@@ -543,7 +543,71 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kategori seç:", BACK_MENU);
+  const natural = cmd.startsWith("/") ? null : detectNaturalIntent(cmdText);
+  if (natural) {
+    await runCommand(natural, env, chatId, messageId);
+    return;
+  }
+
+  const aiReply = await askGemini(env, cmdText);
+  await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply, BACK_MENU);
+}
+
+async function askGemini(env, userText) {
+  if (!env.GEMINI_API_KEY) {
+    return "Sohbet beyni (GEMINI_API_KEY) bağlı değil. /panel yazıp butonları kullanabilirsin.";
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+  const body = {
+    system_instruction: {
+      parts: [
+        {
+          text:
+            "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
+            "Kısa, samimi, net ve çözüm odaklı Türkçe konuş. " +
+            "Kullanıcı isterse /panel, /podlar, /bakiye, /depolama, /gpulist, /hepsinikapat, /arge, /repo komutlarını hatırlatabilirsin. " +
+            "Gereksiz uzatma, direkt yardımcı ol.",
+        },
+      ],
+    },
+    contents: [{ role: "user", parts: [{ text: userText }] }],
+    generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
+  };
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (reply) return reply.trim();
+  const errMsg = data?.error?.message;
+  return errMsg ? `Gemini hatası: ${errMsg}` : "Şu an yanıt üretilemedi, tekrar dener misin?";
+}
+
+function detectNaturalIntent(text) {
+  const t = text
+    .toLowerCase()
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c");
+
+  if (/\b(hepsini|tum|butun)\b.*\b(kapat|durdur)/.test(t)) return "/hepsinikapat";
+  if (/\b(pod|podu|podlar|podlari)\b.*\b(kapat|durdur)/.test(t)) return "/kapat";
+  if (/\b(pod|podu|son fener|a40)\b.*\b(ac|baslat|calistir)/.test(t)) return "/ac";
+  if (/\b(pod|podlar|podlari|aktif|calisan)\b/.test(t) && /\b(goster|listele|durum|ne|var|acik|kapali)\b/.test(t)) return "/podlar";
+  if (/\b(bakiye|param|kac dolar|para kaldi)\b/.test(t)) return "/bakiye";
+  if (/\b(depolama|disk|hafiza|volume|alan)\b/.test(t)) return "/depolama";
+  if (/\b(gpu|ekran karti|fiyat|fiyatlar|ucret)\b/.test(t)) return "/gpulist";
+  if (/\b(arge|ar-ge|yeni model|radar|huggingface|vllm)\b/.test(t)) return "/arge";
+  if (/\b(github|repo|commit)\b/.test(t)) return "/repo";
+  if (/\b(ozet|rapor)\b/.test(t)) return "/ozet";
+  if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 4) return "/panel";
+  if (/\b(video link|indirme link|sunucu link)\b/.test(t)) return "/link";
+  return null;
 }
 
 export default {
