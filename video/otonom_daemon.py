@@ -201,16 +201,19 @@ def process_job(job: dict, yt_mode: str) -> None:
     render_ok = True
     gen_res = "720p" if "720" in res else "1080p"
     if os.path.exists("video/generate.py"):
-        # Wan 2.1 16 fps uretir: 5sn=81, 10sn=161, 15sn=241 kare (4k+1)
-        target_frames = max(17, min(321, (sure * 16) + 1))
+        # Wan 2.1 16 fps uretir: 5sn=81, 10sn=161, 15sn=241, 20sn=321, 30sn=481 kare (4k+1)
+        target_frames = max(17, min(481, (sure * 16) + 1))
+        clean_prompt = " ".join(prompt_text.split())[:2500]
         cmd = [
             py_bin, "video/generate.py",
-            "--prompt", prompt_text,
+            "--prompt", clean_prompt,
             "--resolution", gen_res,
             "--frames", str(target_frames),
         ]
         if "60" in res:
             cmd.append("--hd60")
+        if "4k" in res.lower():
+            cmd.append("--maks")
         rc, out = _run_step(
             cmd,
             RENDER_TIMEOUT_SEC,
