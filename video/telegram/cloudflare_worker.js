@@ -35,13 +35,14 @@ const FINANCE_MENU = {
 const SYSTEM_MENU = {
   inline_keyboard: [
     [
+      { text: "🔬 Ar-Ge Radar", callback_data: "/arge" },
       { text: "📦 GitHub Son", callback_data: "/repo" },
-      { text: "🔗 Video Linki", callback_data: "/link" },
     ],
     [
+      { text: "🔗 Video Linki", callback_data: "/link" },
       { text: "🏓 Ping", callback_data: "/ping" },
-      { text: "⬅ Ana Menü", callback_data: "/panel" },
     ],
+    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
   ],
 };
 
@@ -480,6 +481,48 @@ async function runCommand(cmdText, env, chatId, messageId) {
       `🔗 Video Sunucusu:\nhttps://${podId}-8080.proxy.runpod.net/`,
       SYSTEM_MENU
     );
+    return;
+  }
+
+  if (cmd === "/arge") {
+    const [hfVid, hfTts, vllmRel] = await Promise.all([
+      fetch("https://huggingface.co/api/models?search=wan2&sort=downloads&direction=-1&limit=3")
+        .then((r) => r.json())
+        .catch(() => []),
+      fetch("https://huggingface.co/api/models?search=turkish+tts&sort=downloads&direction=-1&limit=3")
+        .then((r) => r.json())
+        .catch(() => []),
+      fetch("https://api.github.com/repos/vllm-project/vllm/releases/latest", {
+        headers: { "User-Agent": "MertEngineBot" },
+      })
+        .then((r) => r.json())
+        .catch(() => ({})),
+    ]);
+    const lines = ["🔬 CANLI AR-GE RADARI (HuggingFace + GitHub)"];
+    lines.push("");
+    lines.push("🎬 Video Modelleri (Wan):");
+    if (Array.isArray(hfVid) && hfVid.length) {
+      for (const m of hfVid) lines.push(`• ${m.id} (${m.downloads || 0} ind.)`);
+    } else {
+      lines.push("• Veri alınamadı");
+    }
+    lines.push("");
+    lines.push("🎙 Türkçe TTS Modelleri:");
+    if (Array.isArray(hfTts) && hfTts.length) {
+      for (const m of hfTts) lines.push(`• ${m.id} (${m.downloads || 0} ind.)`);
+    } else {
+      lines.push("• Veri alınamadı");
+    }
+    lines.push("");
+    lines.push(`⚡ vLLM Son Sürüm: ${vllmRel?.tag_name || "—"}`);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
+      inline_keyboard: [
+        [
+          { text: "🔄 Yenile", callback_data: "/arge" },
+          { text: "⬅ Ana Menü", callback_data: "/panel" },
+        ],
+      ],
+    });
     return;
   }
 
