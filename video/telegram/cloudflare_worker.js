@@ -997,15 +997,24 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
     "Do not invent or roleplay. Be concise and technical.";
 
   if (env.AI) {
-    const imgArray = Array.from(bytes);
-    for (const model of ["@cf/moondream/moondream3.1-9B-A2B", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"]) {
+    const imgDataUrl = `data:image/jpeg;base64,${b64}`;
+    // 1) OpenAI-uyumlu messages formatı (Llama 4 Scout & Mistral Small 3.1)
+    for (const model of ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"]) {
+      const payload = {
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: visionPrompt },
+              { type: "image_url", image_url: { url: imgDataUrl } },
+            ],
+          },
+        ],
+        max_tokens: 512,
+      };
       try {
-        const res = await env.AI.run(model, {
-          image: imgArray,
-          prompt: visionPrompt,
-          max_tokens: 512,
-        });
-        const txt = String(res?.description || res?.response || "").trim();
+        const res = await env.AI.run(model, payload);
+        const txt = String(res?.response || res?.choices?.[0]?.message?.content || res?.description || "").trim();
         if (txt) {
           rawVision = txt;
           break;
@@ -1015,8 +1024,8 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
         if (em.toLowerCase().includes("agree") || em.toLowerCase().includes("license")) {
           try {
             await env.AI.run(model, { prompt: "agree" });
-            const res2 = await env.AI.run(model, { image: imgArray, prompt: visionPrompt, max_tokens: 512 });
-            const txt2 = String(res2?.description || res2?.response || "").trim();
+            const res2 = await env.AI.run(model, payload);
+            const txt2 = String(res2?.response || res2?.choices?.[0]?.message?.content || res2?.description || "").trim();
             if (txt2) {
               rawVision = txt2;
               break;
