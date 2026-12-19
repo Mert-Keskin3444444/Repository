@@ -864,15 +864,55 @@ async function ytSearch(env, query) {
   try {
     const token = await ytAccessToken(env);
     if (!token) return "";
-    const cleanQ = query.replace(/\b(en son|son|videosu|video|ne|nedir|youtube|yeni)\b/gi, " ").replace(/\s+/g, " ").trim() || query;
+    const cleanQ = query
+      .replace(/\b(en son|een son|son|videosu|video|videolar|ne|nedir|dedim|youtube|yeni|kanal|kanali|mi)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!cleanQ) return "";
+
+    // 1) Önce tam kanalı bul, o kanalın GERÇEK en son yüklenen videosunu çek
+    const chSearch = await fetch(
+      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=1&q=${encodeURIComponent(cleanQ)}`,
+      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+    ).then((r) => r.json()).catch(() => ({}));
+    const chId = chSearch?.items?.[0]?.id?.channelId;
+    if (chId) {
+      const chInfo = await fetch(
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&id=${chId}`,
+        { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+      ).then((r) => r.json()).catch(() => ({}));
+      const uploadsId = chInfo?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+      const chName = chInfo?.items?.[0]?.snippet?.title || cleanQ;
+      if (uploadsId) {
+        const pl = await fetch(
+          `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=3`,
+          { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+        ).then((r) => r.json()).catch(() => ({}));
+        const items = pl?.items || [];
+        if (items.length) {
+          return (
+            `Kanal: ${chName}\n` +
+            items
+              .map((i) => {
+                const t = i.snippet?.title || "";
+                const d = String(i.snippet?.publishedAt || "").slice(0, 10);
+                const vid = i.snippet?.resourceId?.videoId || "";
+                return `- ${t} (${d}) https://youtu.be/${vid}`;
+              })
+              .join("\n")
+          );
+        }
+      }
+    }
+
+    // 2) Kanal bulunamazsa genel video araması
     const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&maxResults=3&q=${encodeURIComponent(cleanQ)}`;
     const res = await fetch(url, {
       signal: AbortSignal.timeout(7000),
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json().catch(() => ({}));
-    const items = data?.items || [];
-    return items
+    return (data?.items || [])
       .map((i) => {
         const t = i.snippet?.title || "";
         const ch = i.snippet?.channelTitle || "";
