@@ -175,9 +175,45 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
         with urllib.request.urlopen(ureq, timeout=600) as uresp:
             res = json.loads(uresp.read().decode("utf-8"))
         vid = res.get("id", "")
+        if vid:
+            _extract_and_upload_thumbnail(video_path, vid, access_token)
         return (bool(vid), f"https://youtu.be/{vid}" if vid else str(res)[:200])
     except Exception as exc:
         return False, f"{type(exc).__name__}: {exc}"
+
+
+def _extract_and_upload_thumbnail(video_path: str, video_id: str, access_token: str) -> None:
+    """Videonun ortasindan JPEG kapak karesi cikarip YouTube thumbnails.set ile yukler."""
+    thumb_path = f"{video_path}.thumb.jpg"
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-ss", "1.5", "-i", video_path, "-frames:v", "1", "-q:v", "2", thumb_path],
+            capture_output=True,
+            timeout=30,
+        )
+        if not os.path.isfile(thumb_path):
+            return
+        with open(thumb_path, "rb") as f:
+            jpg = f.read()
+        req = urllib.request.Request(
+            f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={video_id}",
+            data=jpg,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "image/jpeg",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=30) as _:
+            pass
+    except Exception:
+        pass
+    finally:
+        try:
+            if os.path.isfile(thumb_path):
+                os.remove(thumb_path)
+        except OSError:
+            pass
 
 
 def process_job(job: dict, yt_mode: str) -> None:
@@ -214,6 +250,8 @@ def process_job(job: dict, yt_mode: str) -> None:
         ]
         if "60" in res:
             cmd.append("--hd60")
+        if any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16")):
+            cmd.append("--dikey")
         if "4k" in res.lower():
             cmd.append("--maks")
         rc, out = _run_step(
@@ -247,6 +285,16 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append(f"api: {res_data.get('status') or 'ok'}")
         except Exception as exc:
             notes.append(f"api hata: {exc}")
+
+    if render_ok and "4k" in res.lower():
+        mp4_4k_in = _latest_mp4_path()
+        if mp4_4k_in:
+            mp4_4k_out = mp4_4k_in.replace(".mp4", "_4k.mp4")
+            rc_4k, _ = _run_step(
+                ["ffmpeg", "-y", "-i", mp4_4k_in, "-vf", "scale=3840:2160:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "copy", mp4_4k_out],
+                600,
+            )
+            notes.append(f"4k upscale rc={rc_4k}")
 
     aud_ok = False
     aud_path = ""
