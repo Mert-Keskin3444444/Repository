@@ -972,9 +972,6 @@ function detectNaturalIntent(text) {
 }
 
 async function analyzeTelegramPhoto(env, fileId, captionText) {
-  if (!env.GEMINI_API_KEY) {
-    return "Görsel analiz için GEMINI_API_KEY gerekli.";
-  }
   const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
   const filePath = fInfo?.result?.file_path;
   if (!filePath) return "Görsel Telegram'dan alınamadı.";
@@ -991,37 +988,76 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   const b64 = btoa(binary);
   const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
 
-  for (const model of ["gemini-4-hydrogen", "gemini-4-helium", "gemini-3.8-flash"]) {
-    try {
-      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-        method: "POST",
-        signal: AbortSignal.timeout(7000),
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": env.GEMINI_API_KEY,
-        },
-        body: JSON.stringify({
-          model,
-          input: [
-            { type: "text", text: prompt },
-            { type: "image", data: b64, mime_type: "image/jpeg" },
-          ],
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      const txt =
-        data?.outputs
-          ?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join(""))
-          .join("")
-          .trim() ||
-        data?.output_text ||
-        "";
-      if (txt) return txt;
-    } catch {
-      // sonraki modeli dene
+  // Birincil hızlı & ücretsiz görsel beyin: OpenRouter Vision
+  if (env.OPENROUTER_API_KEY) {
+    for (const model of ["google/gemma-3-27b-it:free", "qwen/qwen2.5-vl-32b-instruct:free", "meta-llama/llama-3.2-11b-vision-instruct:free"]) {
+      try {
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          signal: AbortSignal.timeout(15000),
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+            "HTTP-Referer": "https://github.com/Mert-Keskin3444444/Repository",
+            "X-Title": "MertEngineBot",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "text", text: prompt },
+                  { type: "image_url", image_url: { url: `data:image/jpeg;base64,${b64}` } },
+                ],
+              },
+            ],
+            max_tokens: 700,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const txt = data?.choices?.[0]?.message?.content?.trim();
+        if (txt) return txt;
+      } catch {
+        // sonraki modeli dene
+      }
     }
   }
-  return "Görsel şu an Gemini yoğunluğu nedeniyle analiz edilemedi, birazdan tekrar dener misin?";
+
+  // Yedek: Gemini Vision
+  if (env.GEMINI_API_KEY) {
+    for (const model of ["gemini-4-hydrogen", "gemini-4-helium", "gemini-3.8-flash"]) {
+      try {
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          signal: AbortSignal.timeout(7000),
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY,
+          },
+          body: JSON.stringify({
+            model,
+            input: [
+              { type: "text", text: prompt },
+              { type: "image", data: b64, mime_type: "image/jpeg" },
+            ],
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const txt =
+          data?.outputs
+            ?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join(""))
+            .join("")
+            .trim() ||
+          data?.output_text ||
+          "";
+        if (txt) return txt;
+      } catch {
+        // sonraki modeli dene
+      }
+    }
+  }
+  return "Görsel şu an analiz edilemedi, birazdan tekrar dener misin?";
 }
 
 export default {
