@@ -1119,10 +1119,59 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/otofabrika") {
     const choice = String(parts[1] || "").toLowerCase();
     let active = false;
+    let podNote = "";
     if (env.CHAT_MEMORY) {
       if (choice === "ac" || choice === "on") {
         await env.CHAT_MEMORY.put("otofabrika_mode", "on").catch(() => {});
         active = true;
+        // Otomatik A40 pod başlat / yoksa veya hatalıysa yeni A40 aç (esp5gmxb9r diskiyle)
+        const rp = await runpodGql(
+          env.RUNPOD_API_KEY,
+          "{ myself { pods { id name desiredStatus } } }"
+        );
+        const pods = rp?.data?.myself?.pods || [];
+        const running = pods.find((p) => p.desiredStatus === "RUNNING");
+        if (running) {
+          podNote = `• Pod: 🟢 Zaten açık (${running.name} • ${running.id})`;
+        } else {
+          let resumed = null;
+          if (pods.length) {
+            const target = pods.find((p) => p.id === DEFAULT_POD_ID) || pods[0];
+            const rr = await runpodGql(
+              env.RUNPOD_API_KEY,
+              "mutation($id: String!) { podResume(input: { podId: $id, gpuCount: 1 }) { id name desiredStatus } }",
+              { id: target.id }
+            );
+            resumed = rr?.data?.podResume || null;
+          }
+          if (resumed?.id) {
+            podNote = `• Pod: 🟢 Otomatik başlatıldı (${resumed.name || resumed.id})`;
+          } else {
+            const cr = await runpodGql(
+              env.RUNPOD_API_KEY,
+              `mutation($input: PodFindAndDeployOnDemandInput!) {
+                podFindAndDeployOnDemand(input: $input) { id name desiredStatus }
+              }`,
+              {
+                input: {
+                  cloudType: "SECURE",
+                  gpuCount: 1,
+                  gpuTypeId: "NVIDIA A40",
+                  volumeInGb: 0,
+                  containerDiskInGb: 20,
+                  networkVolumeId: "esp5gmxb9r",
+                  name: "mert-engine-a40-auto",
+                  imageName: "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04",
+                  ports: "8080/http,19123/http",
+                },
+              }
+            );
+            const created = cr?.data?.podFindAndDeployOnDemand;
+            podNote = created?.id
+              ? `• Pod: 🟢 Yeni A40 pod açıldı (${created.name} • ${created.id})`
+              : `• Pod: ⏳ A40 stok bekleniyor (${cr?.errors?.[0]?.message || "uygun A40 yok"}) — Yeniden Başlat ile tekrar dene.`;
+          }
+        }
       } else if (choice === "kapat" || choice === "off") {
         await env.CHAT_MEMORY.put("otofabrika_mode", "off").catch(() => {});
         active = false;
@@ -1140,14 +1189,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
       [
         "🏭 OTO-FABRİKA MODU",
         `• Durum: ${modeNote}`,
-        "• Kural: Her seferinde 1 video (çakışma & aşırı yük yok).",
+        podNote,
+        "• Kural: Her seferinde 1 video • Sadece NVIDIA A40 + esp5gmxb9r diski.",
         "",
         "Tek dokunuşla yönet:",
-      ].join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n"),
       {
         inline_keyboard: [
           [
-            { text: active ? "✅ Çalışıyor" : "🟢 Başlat", callback_data: "/otofabrika ac" },
+            { text: active ? "🔄 Yeniden Başlat (A40)" : "🟢 Başlat (A40 Oto)", callback_data: "/otofabrika ac" },
             { text: !active ? "✅ Durdu" : "🛑 Durdur", callback_data: "/otofabrika kapat" },
           ],
           [
