@@ -165,17 +165,24 @@ async function ytAccessToken(env) {
   if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.YOUTUBE_REFRESH_TOKEN) {
     return null;
   }
-  const tr = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: env.YOUTUBE_CLIENT_ID,
-      client_secret: env.YOUTUBE_CLIENT_SECRET,
-      refresh_token: env.YOUTUBE_REFRESH_TOKEN,
-      grant_type: "refresh_token",
-    }),
-  }).then((r) => r.json());
-  return tr.access_token || null;
+  try {
+    const tr = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      signal: AbortSignal.timeout(6000),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: env.YOUTUBE_CLIENT_ID,
+        client_secret: env.YOUTUBE_CLIENT_SECRET,
+        refresh_token: env.YOUTUBE_REFRESH_TOKEN,
+        grant_type: "refresh_token",
+      }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    return tr.access_token || null;
+  } catch {
+    return null;
+  }
 }
 
 const YT_MENU = {
@@ -927,7 +934,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (routeHits) {
     queryText = `${cmdText}\n\n[Canlı internet/YouTube arama sonuçları:\n${routeHits}\n]\nYukarıdaki canlı sonuçlara dayanarak doğrudan, net ve uydurmadan Türkçe cevap ver.`;
   }
-  const aiReply = await askGemini(env, queryText, chatId, true);
+  const aiReply = await askGemini(env, queryText, chatId, true, cmdText);
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
 }
 
@@ -1136,6 +1143,7 @@ async function askGroq(env, userText, history) {
   const sysMsg =
     `Sen Mert'in yakın arkadaşı ve 7/24 yanında olan samimi Türkçe yapay zeka dostusun. ` +
     `ŞU ANKİ GERÇEK TÜRKİYE TARİH VE SAATİ (Europe/Istanbul): ${nowStr}. Tarih veya saat sorulursa bu kesin değeri söyle. ` +
+    "Mesajda [Canlı internet/YouTube arama sonuçları: ...] bloğu varsa bu GERÇEK ve ANLIK veridir; ASLA 'elimde veri yok', 'internete bağlanamıyorum' veya 'YouTube Studio'ya bak' deme. Doğrudan bloktaki sayıları (izlenme, beğeni, yorum, abone, tarih, başlık, link) ver. " +
     "Tam bir insan gibi doğal, sıcak, kısa ve muhabbetçi konuş. " +
     "Mert açıkça komut/menü/pod sormadıkça ASLA slash komutu (/panel, /podlar vb.) sayma veya menü önerme. " +
     "Sadece doğal sohbet et, takıl, fikrine yardımcı ol.";
@@ -1173,7 +1181,7 @@ async function askGroq(env, userText, history) {
   return "";
 }
 
-async function askGemini(env, userText, chatId = null, useMemory = true) {
+async function askGemini(env, userText, chatId = null, useMemory = true, memoryUserText = null) {
   let history = [];
   const memKey = chatId ? `chat:${chatId}` : null;
   if (useMemory && memKey && env.CHAT_MEMORY) {
@@ -1234,7 +1242,7 @@ async function askGemini(env, userText, chatId = null, useMemory = true) {
     if (useMemory && memKey && env.CHAT_MEMORY) {
       const updated = [
         ...history,
-        { role: "user", parts: [{ text: userText }] },
+        { role: "user", parts: [{ text: memoryUserText || userText }] },
         { role: "model", parts: [{ text: reply }] },
       ].slice(-10);
       await env.CHAT_MEMORY.put(memKey, JSON.stringify(updated)).catch(() => {});
