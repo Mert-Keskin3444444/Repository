@@ -260,6 +260,7 @@ def process_job(job: dict, yt_mode: str) -> None:
         cmd = [
             py_bin, "video/generate.py",
             "--prompt", clean_prompt,
+            "--negative", "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts",
             "--resolution", gen_res,
             "--frames", str(target_frames),
         ]
