@@ -235,7 +235,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "",
         "🖥 RunPod Kontrol: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
         "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
-        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar",
+        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt + tek tık gönder)",
         "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
         "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
         "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
@@ -754,24 +754,124 @@ async function runCommand(cmdText, env, chatId, messageId) {
     }
     const ch = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true",
-      { headers: { Authorization: `Bearer ${token}` } }
-    ).then((r) => r.json());
+      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+    )
+      .then((r) => r.json())
+      .catch(() => ({}));
     const chId = ch?.items?.[0]?.id;
     const cm = await fetch(
-      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId=${chId}&maxResults=5&order=time`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    ).then((r) => r.json());
+      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId=${chId}&maxResults=3&order=time`,
+      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+    )
+      .then((r) => r.json())
+      .catch(() => ({}));
     const items = cm?.items || [];
-    const lines = ["💬 SON YORUMLAR:"];
     if (!items.length) {
-      lines.push("Henüz yorum yok.");
-    } else {
-      for (const c of items) {
-        const sn = c.snippet?.topLevelComment?.snippet || {};
-        lines.push(`• ${sn.authorDisplayName || "İzleyici"}: ${String(sn.textOriginal || "").slice(0, 120)}`);
-      }
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "💬 Henüz yeni yorum yok.", YT_MENU);
+      return;
     }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), YT_MENU);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `💬 Son ${items.length} yorum için yanıt taslakları hazırlanıyor...`, YT_MENU);
+    for (const c of items) {
+      const top = c.snippet?.topLevelComment || {};
+      const sn = top.snippet || {};
+      const commentId = top.id || "";
+      const author = sn.authorDisplayName || "İzleyici";
+      const textOrig = String(sn.textOriginal || "").slice(0, 300);
+      if (!commentId || !textOrig) continue;
+      let draft = "";
+      if (env.GROQ_API_KEY) {
+        draft = await askGroq(
+          env,
+          `SessizKazanç YouTube kanalına gelen şu yoruma SADECE tek cümlelik samimi, sıcak, doğal bir Türkçe yanıt yaz (tırnak veya açıklama ekleme):\n"${textOrig}"`,
+          []
+        );
+      }
+      if (!draft) draft = "Çok teşekkür ederim, güzel yorumun beni mutlu etti!";
+      const shortKey = String(Date.now()).slice(-7) + Math.random().toString(36).slice(2, 5);
+      if (env.CHAT_MEMORY) {
+        await env.CHAT_MEMORY.put(
+          `yt_reply:${shortKey}`,
+          JSON.stringify({ commentId, author, textOrig, draft }),
+          { expirationTtl: 86400 }
+        ).catch(() => {});
+      }
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        null,
+        `💬 ${author}:\n"${textOrig}"\n\n✍️ Taslak Yanıt:\n"${draft}"`,
+        {
+          inline_keyboard: [
+            [
+              { text: "✅ YouTube'a Gönder", callback_data: `/yorum_gonder ${shortKey}` },
+              { text: "❌ Geç", callback_data: `/yorum_gec ${shortKey}` },
+            ],
+          ],
+        }
+      );
+    }
+    return;
+  }
+
+  if (cmd === "/yorum_gonder") {
+    const shortKey = String(parts[1] || "").trim();
+    if (!shortKey || !env.CHAT_MEMORY) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yanıt taslağı bulunamadı.", YT_MENU);
+      return;
+    }
+    const saved = await env.CHAT_MEMORY.get(`yt_reply:${shortKey}`, { type: "json" }).catch(() => null);
+    if (!saved?.commentId || !saved?.draft) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yanıt taslağının süresi dolmuş.", YT_MENU);
+      return;
+    }
+    const token = await ytAccessToken(env);
+    if (!token) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı yenilenemedi.", YT_MENU);
+      return;
+    }
+    const pr = await fetch("https://www.googleapis.com/youtube/v3/comments?part=snippet", {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        snippet: {
+          parentId: saved.commentId,
+          textOriginal: saved.draft,
+        },
+      }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
+    if (pr?.id) {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        `✅ Yanıt YouTube'a gönderildi!\n\n👤 ${saved.author}\n✍️ "${saved.draft}"`,
+        YT_MENU
+      );
+    } else {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        `❌ Gönderilemedi: ${pr?.error?.message || "bilinmeyen hata"}`,
+        YT_MENU
+      );
+    }
+    return;
+  }
+
+  if (cmd === "/yorum_gec") {
+    const shortKey = String(parts[1] || "").trim();
+    if (shortKey && env.CHAT_MEMORY) {
+      await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
+    }
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "⏭ Yorum geçildi.", YT_MENU);
     return;
   }
 
