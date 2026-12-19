@@ -995,6 +995,7 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
     try {
       const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
         method: "POST",
+        signal: AbortSignal.timeout(7000),
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": env.GEMINI_API_KEY,
