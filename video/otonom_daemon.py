@@ -151,8 +151,13 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
                 "description": description[:4500],
                 "tags": tags,
                 "categoryId": "24",
+                "defaultLanguage": "tr",
+                "defaultAudioLanguage": "tr",
             },
-            "status": {"privacyStatus": privacy},
+            "status": {
+                "privacyStatus": privacy,
+                "selfDeclaredMadeForKids": False,
+            },
         }).encode("utf-8")
         with open(video_path, "rb") as f:
             video_bytes = f.read()
