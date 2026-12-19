@@ -19,7 +19,7 @@ WORKER_BASE = os.environ.get(
 RUNPOD_API_KEY = os.environ.get("RUNPOD_API_KEY", "").strip()
 RUNPOD_POD_ID = os.environ.get("RUNPOD_POD_ID", "fw1rvzdzx1grxk").strip()
 POLL_SEC = int(os.environ.get("MERT_POLL_SEC", "15"))
-IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "180"))
+IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "100"))
 
 
 def _http_json(url: str, method: str = "GET", payload: dict | None = None, headers: dict | None = None) -> dict:
