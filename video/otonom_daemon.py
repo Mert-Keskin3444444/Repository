@@ -402,7 +402,6 @@ def main() -> None:
             data = fetch_queue()
             queue = data.get("queue") or []
             yt_mode = str(data.get("yt_upload_mode", "auto"))
-            oto = str(data.get("otofabrika", "off"))
             if queue or has_live_activity(IDLE_STOP_SEC):
                 idle_since = None
                 if queue:
