@@ -167,12 +167,36 @@ async function runCommand(cmdText, env, chatId, messageId) {
   const cmd = parts[0].toLowerCase().split("@")[0];
   const podId = parts[1] || env.RUNPOD_POD_ID || DEFAULT_POD_ID;
 
-  if (cmd === "/start" || cmd === "/yardim" || cmd === "/help" || cmd === "/panel") {
+  if (cmd === "/yardim" || cmd === "/help") {
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "⚡ Mert Engine — 7/24 Kumanda\nKategori seç:",
+      [
+        "📖 MERT ENGINE YARDIM REHBERİ",
+        "",
+        "🖥 Podlar: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
+        "   Kısaltma: pdl, pd, drm, ac, kpt, hk, off, yp, sil",
+        "💰 Finans & Disk: /bakiye • /gpulist • /depolama",
+        "   Kısaltma: bky, pr, fyt, gpu, dsk, dep, gb",
+        "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /unut",
+        "   Kısaltma: snr, hikaye, fikir, kuyruk, kuyu, unut",
+        "📦 Sistem: /kanal • /arge • /repo • /link • /ozet • /ping",
+        "   Kısaltma: yt, arg, hf, gh, cmt, lnk, oz, png",
+        "",
+        "💡 Slash (/) olmadan normal Türkçe yazarak da kullanabilirsin!",
+      ].join("\n"),
+      MAIN_MENU
+    );
+    return;
+  }
+
+  if (cmd === "/start" || cmd === "/panel") {
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      "⚡ Mert Engine — 7/24 Kumanda\nKategori seç (tüm komutlar için /yardim):",
       MAIN_MENU
     );
     return;
@@ -794,6 +818,12 @@ function detectNaturalIntent(text) {
   if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
   if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
   if (/\b(ozet|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
+  if (/^(kanal|yt|youtube|abone|izlenme|istatistik)$/.test(t)) return "/kanal";
+  if (/^(kuyruk|uret liste|liste uretim|kuyu)$/.test(t)) return "/uret_liste";
+  if (/^(unut|sifirla|hafiza sil|temizle hafiza)$/.test(t)) return "/unut";
+  if (/^(uret|video yap|bolum yap)\b/.test(t) && t.split(/\s+/).length >= 2) {
+    return `/uret ${text.split(/\s+/).slice(1).join(" ")}`;
+  }
   if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && t.split(/\s+/).length >= 2) {
     return `/senaryo ${text.split(/\s+/).slice(1).join(" ")}`;
   }
