@@ -988,9 +988,15 @@ async function analyzeTelegramPhoto(env, fileId, captionText) {
   const b64 = btoa(binary);
   const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
 
-  // Birincil hızlı & ücretsiz görsel beyin: OpenRouter Vision
+  // Birincil hızlı & ücretsiz görsel beyin: OpenRouter Vision (2026 canlı modeller)
   if (env.OPENROUTER_API_KEY) {
-    for (const model of ["google/gemma-3-27b-it:free", "qwen/qwen2.5-vl-32b-instruct:free", "meta-llama/llama-3.2-11b-vision-instruct:free"]) {
+    const orModels = [
+      "google/gemma-4-26b-a4b-it:free",
+      "google/gemma-4-31b-it:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    ];
+    for (const model of orModels) {
       try {
         const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
