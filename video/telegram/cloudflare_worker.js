@@ -214,8 +214,9 @@ const YT_MENU = {
     ],
     [
       { text: "💬 Yorumlar", callback_data: "/yorumlar" },
-      { text: "⬅ Ana Menü", callback_data: "/panel" },
+      { text: "🌍 8 Dilde Çevir", callback_data: "/ceviri" },
     ],
+    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
   ],
 };
 
@@ -235,7 +236,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "",
         "🖥 RunPod Kontrol: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
         "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
-        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt + tek tık gönder)",
+        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt) • /ceviri (8 dilde global)",
         "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
         "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
         "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
@@ -759,6 +760,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
       .then((r) => r.json())
       .catch(() => ({}));
     const chId = ch?.items?.[0]?.id;
+    if (!chId) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal ID alınamadı.", YT_MENU);
+      return;
+    }
     const cm = await fetch(
       `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId=${chId}&maxResults=3&order=time`,
       { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
@@ -872,6 +877,153 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
     }
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "⏭ Yorum geçildi.", YT_MENU);
+    return;
+  }
+
+  if (cmd === "/ceviri") {
+    const token = await ytAccessToken(env);
+    if (!token) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", YT_MENU);
+      return;
+    }
+    let vidId = String(parts[1] || "").trim();
+    if (!vidId) {
+      // Video ID verilmediyse kendi kanalının en son videosunu otomatik seç
+      const ch = await fetch(
+        "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true",
+        { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+      )
+        .then((r) => r.json())
+        .catch(() => ({}));
+      const uploadsId = ch?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+      if (uploadsId) {
+        const pl = await fetch(
+          `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=1`,
+          { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+        )
+          .then((r) => r.json())
+          .catch(() => ({}));
+        vidId = pl?.items?.[0]?.snippet?.resourceId?.videoId || "";
+      }
+    }
+    if (!vidId) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Video bulunamadı. Kullanım: /ceviri <videoId>", YT_MENU);
+      return;
+    }
+    const vData = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet,localizations&id=${vidId}`,
+      { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
+    )
+      .then((r) => r.json())
+      .catch(() => ({}));
+    const vObj = vData?.items?.[0];
+    if (!vObj?.snippet) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Video bilgisi alınamadı (${vidId}).`, YT_MENU);
+      return;
+    }
+    const origTitle = String(vObj.snippet.title || "");
+    const origDesc = String(vObj.snippet.description || "").slice(0, 1200);
+    const langs = ["en", "de", "es", "fr", "ar", "pt", "ru", "ja"];
+
+    const trRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      signal: AbortSignal.timeout(20000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${env.GROQ_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages: [
+          {
+            role: "system",
+            content:
+              "Sen profesyonel bir YouTube yerelleştirme uzmanısın. Verilen başlık ve açıklamayı tam olarak şu 8 dile doğal ve merak uyandırıcı şekilde çevir: en, de, es, fr, ar, pt, ru, ja. " +
+              'SADECE geçerli bir JSON döndür: {"en":{"title":"...","description":"..."},"de":{...},...}. ' +
+              "Başlıklar en fazla 95 karakter olsun.",
+          },
+          {
+            role: "user",
+            content: `Başlık: ${origTitle}\n\nAçıklama: ${origDesc}`,
+          },
+        ],
+        temperature: 0.2,
+        max_tokens: 2400,
+      }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    const raw = trRes?.choices?.[0]?.message?.content?.trim() || "";
+    const jm = raw.match(/\{[\s\S]*\}/);
+    if (!jm) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "❌ Çeviri JSON'ı üretilemedi, tekrar dener misin?", YT_MENU);
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(jm[0]);
+    } catch {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "❌ Çeviri JSON'ı çözümlenemedi.", YT_MENU);
+      return;
+    }
+    const mergedLocs = { ...(vObj.localizations || {}) };
+    const added = [];
+    for (const code of langs) {
+      const entry = parsed[code];
+      if (entry?.title) {
+        mergedLocs[code] = {
+          title: String(entry.title).slice(0, 100),
+          description: String(entry.description || "").slice(0, 4500),
+        };
+        added.push(code.toUpperCase());
+      }
+    }
+    if (!added.length) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "❌ Geçerli çeviri dili çıkmadı.", YT_MENU);
+      return;
+    }
+    const upRes = await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,localizations", {
+      method: "PUT",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        id: vidId,
+        snippet: {
+          title: origTitle,
+          description: vObj.snippet.description || "",
+          categoryId: vObj.snippet.categoryId || "22",
+          defaultLanguage: vObj.snippet.defaultLanguage || "tr",
+        },
+        localizations: mergedLocs,
+      }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    if (upRes?.id) {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        [
+          `🌍 8 DİLDE ÇEVİRİ YAYINLANDI!`,
+          `🎬 Video: ${origTitle}`,
+          `🗣 Diller: ${added.join(", ")}`,
+          `🔗 https://youtu.be/${vidId}`,
+        ].join("\n"),
+        YT_MENU
+      );
+    } else {
+      await tgRender(
+        env.TELEGRAM_BOT_TOKEN,
+        chatId,
+        messageId,
+        `❌ YouTube güncelleme hatası: ${upRes?.error?.message || "bilinmeyen hata"}`,
+        YT_MENU
+      );
+    }
     return;
   }
 
