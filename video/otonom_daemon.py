@@ -92,7 +92,7 @@ def main() -> None:
         try:
             data = fetch_queue()
             queue = data.get("queue") or []
-            yt_mode = str(data.get("yt_upload_mode", "manuel"))
+            yt_mode = str(data.get("yt_upload_mode", "auto"))
             oto = str(data.get("otofabrika", "off"))
             if queue:
                 idle_since = None

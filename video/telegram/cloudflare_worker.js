@@ -2681,7 +2681,7 @@ export default {
       if (reqUrl.pathname === "/kuyruk_api" && request.method === "GET") {
         const queue = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" }).catch(() => []) : []) || [];
         const otoMode = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("otofabrika_mode").catch(() => "off") : "off") || "off";
-        const ytMode = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("yt_upload_mode").catch(() => "manuel") : "manuel") || "manuel";
+        const ytMode = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("yt_upload_mode").catch(() => "auto") : "auto") || "auto";
         return new Response(JSON.stringify({ ok: true, otofabrika: otoMode, yt_upload_mode: ytMode, queue }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
