@@ -40,3 +40,7 @@ if [ -f "video/otonom_daemon.py" ]; then
   nohup python3 video/otonom_daemon.py > /workspace/logs/otonom_daemon.log 2>&1 &
   echo "otonom_daemon baslatildi (PID=$!)"
 fi
+
+if [ "${MERT_FOREGROUND:-1}" = "1" ]; then
+  exec sleep infinity
+fi
