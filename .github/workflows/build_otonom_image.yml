@@ -1,0 +1,30 @@
+name: Build Mert Otonom Image (GHCR)
+
+on:
+  push:
+    branches: [feat/evrim-motoru, main]
+    paths:
+      - video/runpod/Dockerfile.otonom
+      - .github/workflows/build_otonom_image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: video/runpod
+          file: video/runpod/Dockerfile.otonom
+          push: true
+          tags: ghcr.io/mert-keskin3444444/mert-otonom:latest

@@ -1,11 +1,45 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set +e
 
-# Mert Engine — RunPod VDS otomatik baslangic scripti
+# Mert Engine — RunPod VDS otomatik kurulum ve baslangic scripti
+REPO_URL="https://github.com/Mert-Keskin3444444/Repository.git"
+REPO_BRANCH="${MERT_REPO_BRANCH:-feat/evrim-motoru}"
 REPO_DIR="${MERT_REPO_DIR:-/workspace/Repository}"
+mkdir -p /workspace/logs /workspace/queue /workspace/outputs
+
+# 1) Repo yoksa klonla, varsa guncelle
+if [ ! -d "$REPO_DIR/.git" ]; then
+  git clone --branch "$REPO_BRANCH" --single-branch "$REPO_URL" "$REPO_DIR" > /workspace/logs/git_clone.log 2>&1 || true
+else
+  git -C "$REPO_DIR" fetch origin "$REPO_BRANCH" > /workspace/logs/git_pull.log 2>&1 || true
+  git -C "$REPO_DIR" checkout -B "$REPO_BRANCH" "origin/$REPO_BRANCH" >> /workspace/logs/git_pull.log 2>&1 || true
+fi
+
 cd "$REPO_DIR"
 
+# 2) :8080 FastAPI/uvicorn eksikse kur
+if ! python3 -c "import fastapi, uvicorn" >/dev/null 2>&1; then
+  pip install -q fastapi uvicorn > /workspace/logs/pip_api.log 2>&1 || true
+fi
+
+# 3) :8080 render API sunucusunu baslat; cokerse teshis loglarini :8080'de servis et
+if [ -f "docs/deploy/vds_server.py" ]; then
+  nohup bash -c '
+    QUEUE_DB=/workspace/queue/jobs.db OUTPUT_DIR=/workspace/outputs \
+      python3 -m uvicorn vds_server:app --app-dir "'"$REPO_DIR"'/docs/deploy" --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 \
+      || python3 -m http.server 8080 --directory /workspace/logs
+  ' > /workspace/logs/vds_boot.log 2>&1 &
+  echo "vds_server (:8080) baslatildi (PID=$!)"
+else
+  nohup python3 -m http.server 8080 --directory /workspace/logs > /workspace/logs/vds_boot.log 2>&1 &
+fi
+
+# 4) Otonom kuyruk daemon'ini baslat
 if [ -f "video/otonom_daemon.py" ]; then
-  nohup python3 video/otonom_daemon.py > /workspace/otonom_daemon.log 2>&1 &
+  nohup env PYTHONUNBUFFERED=1 python3 video/otonom_daemon.py > /workspace/logs/otonom_daemon.log 2>&1 &
   echo "otonom_daemon baslatildi (PID=$!)"
+fi
+
+if [ "${MERT_FOREGROUND:-1}" = "1" ]; then
+  exec sleep infinity
 fi
