@@ -742,6 +742,26 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (cmd === "/ara") {
+    const q = parts.slice(1).join(" ").trim();
+    if (!q) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kullanım: /ara <soru>\nÖrnek: /ara dolar kuru");
+      return;
+    }
+    const hits = await webSearch(q);
+    if (!hits) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Canlı aramada sonuç bulunamadı, birazdan tekrar dener misin?");
+      return;
+    }
+    const ans = await askGroq(
+      env,
+      `Soru: "${q}"\n\nCanlı internet arama sonuçları:\n${hits}\n\nBu sonuçlara göre kısa, net ve doğru Türkçe cevap ver.`,
+      []
+    );
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, ans || hits);
+    return;
+  }
+
   if (cmd === "/senaryo") {
     const konu = parts.slice(1).join(" ").trim();
     if (!konu) {
@@ -800,10 +820,48 @@ async function runCommand(cmdText, env, chatId, messageId) {
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
 }
 
+function istanbulNow() {
+  return new Date().toLocaleString("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+async function webSearch(query) {
+  try {
+    const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+      },
+    });
+    const html = await res.text();
+    const snippets = [];
+    const re = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = re.exec(html)) && snippets.length < 5) {
+      const clean = m[1].replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
+      if (clean) snippets.push(`- ${clean}`);
+    }
+    return snippets.join("\n");
+  } catch {
+    return "";
+  }
+}
+
 async function askGroq(env, userText, history) {
   if (!env.GROQ_API_KEY) return "";
+  const nowStr = istanbulNow();
   const sysMsg =
-    "Sen Mert'in yakın arkadaşı ve 7/24 yanında olan samimi Türkçe yapay zeka dostusun. " +
+    `Sen Mert'in yakın arkadaşı ve 7/24 yanında olan samimi Türkçe yapay zeka dostusun. ` +
+    `ŞU ANKİ GERÇEK TÜRKİYE TARİH VE SAATİ (Europe/Istanbul): ${nowStr}. Tarih veya saat sorulursa bu kesin değeri söyle. ` +
     "Tam bir insan gibi doğal, sıcak, kısa ve muhabbetçi konuş. " +
     "Mert açıkça komut/menü/pod sormadıkça ASLA slash komutu (/panel, /podlar vb.) sayma veya menü önerme. " +
     "Sadece doğal sohbet et, takıl, fikrine yardımcı ol.";
@@ -962,6 +1020,9 @@ function detectNaturalIntent(text) {
   if (/^(unut|sifirla|hafiza sil|temizle hafiza)$/.test(t)) return "/unut";
   if (/^(uret|video yap|bolum yap)\b/.test(t) && t.split(/\s+/).length >= 2) {
     return `/uret ${text.split(/\s+/).slice(1).join(" ")}`;
+  }
+  if (/^(ara|arastir|google|bul|internetten)\b/.test(t) && t.split(/\s+/).length >= 2) {
+    return `/ara ${text.split(/\s+/).slice(1).join(" ")}`;
   }
   if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && t.split(/\s+/).length >= 2) {
     return `/senaryo ${text.split(/\s+/).slice(1).join(" ")}`;
