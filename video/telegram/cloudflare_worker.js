@@ -730,49 +730,51 @@ async function askGemini(env, userText, chatId = null, useMemory = true) {
   if (useMemory && memKey && env.CHAT_MEMORY) {
     try {
       const saved = await env.CHAT_MEMORY.get(memKey, { type: "json" });
-      if (Array.isArray(saved)) history = saved.slice(-10);
+      if (Array.isArray(saved)) history = saved.slice(-6);
     } catch {
       history = [];
     }
   }
-  const contents = [...history, { role: "user", parts: [{ text: userText }] }];
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-  const body = {
-    system_instruction: {
-      parts: [
-        {
-          text:
-            "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
-            "Kısa, samimi, net ve çözüm odaklı Türkçe konuş. " +
-            "Kullanıcı isterse /panel, /podlar, /bakiye, /depolama, /gpulist, /hepsinikapat, /arge, /repo, /senaryo, /unut komutlarını hatırlatabilirsin. " +
-            "Gereksiz uzatma, direkt yardımcı ol.",
-        },
-      ],
-    },
-    contents,
-    generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
-  };
-  const res = await fetch(url, {
+  const ctx = history
+    .map((m) => `${m.role === "user" ? "Mert" : "Asistan"}: ${m.parts?.[0]?.text || ""}`)
+    .join("\n");
+  const fullInput =
+    "Sen Mert'in 7/24 çalışan Türkçe yapay zeka asistanısın (Mert Engine botu). " +
+    "Kısa, samimi, net ve çözüm odaklı Türkçe konuş.\n" +
+    (ctx ? `\nÖnceki sohbet:\n${ctx}\n` : "") +
+    `\nMert: ${userText}\nAsistan:`;
+
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": env.GEMINI_API_KEY,
+    },
+    body: JSON.stringify({
+      model: "gemini-4-hydrogen",
+      input: fullInput,
+    }),
   });
   const data = await res.json().catch(() => ({}));
-  const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const reply =
+    data?.outputs?.map((o) => o?.text || (o?.content?.parts || []).map((p) => p?.text || "").join("")).join("").trim() ||
+    data?.output_text ||
+    data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+    "";
+
   if (reply) {
-    const clean = reply.trim();
     if (useMemory && memKey && env.CHAT_MEMORY) {
       const updated = [
         ...history,
         { role: "user", parts: [{ text: userText }] },
-        { role: "model", parts: [{ text: clean }] },
-      ].slice(-12);
+        { role: "model", parts: [{ text: reply }] },
+      ].slice(-10);
       await env.CHAT_MEMORY.put(memKey, JSON.stringify(updated)).catch(() => {});
     }
-    return clean;
+    return reply;
   }
   const errMsg = data?.error?.message;
-  return errMsg ? `Gemini hatası: ${errMsg}` : "Şu an yanıt üretilemedi, tekrar dener misin?";
+  return errMsg ? `Gemini hatası: ${errMsg}` : "Şu an yanıt üretilemedi (sunucu meşgul olabilir), tekrar dener misin?";
 }
 
 function detectNaturalIntent(text) {
