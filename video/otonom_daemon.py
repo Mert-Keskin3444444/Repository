@@ -142,11 +142,13 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
             access_token = json.loads(resp.read().decode("utf-8"))["access_token"]
 
         privacy = os.environ.get("MERT_YT_PRIVACY", "public").strip() or "public"
+        tags = ["shorts", "ai", "yapayzeka", "turkce", "SessizKazanc"]
         meta = json.dumps({
             "snippet": {
                 "title": title[:95] or "Mert Engine AI Video",
                 "description": description[:4500],
-                "categoryId": "22",
+                "tags": tags,
+                "categoryId": "24",
             },
             "status": {"privacyStatus": privacy},
         }).encode("utf-8")
@@ -272,7 +274,13 @@ def process_job(job: dict, yt_mode: str) -> None:
         elif not aud_ok:
             notes.append("youtube ENGELLENDİ: ses/müzik eklenemedi (sessiz video yüklenmez)")
         elif render_ok and mp4_path:
-            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, clean_title, prompt_text)
+            tr_desc = (
+                f"{clean_title}\n\n"
+                f"Kalite: {res} • Süre: {sure} sn\n"
+                f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
+                f"#shorts #ai #yapayzeka #turkce"
+            )
+            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, clean_title, tr_desc)
             notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
         elif os.path.exists("video/yayinla.py"):
             rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
