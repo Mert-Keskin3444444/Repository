@@ -971,6 +971,53 @@ function detectNaturalIntent(text) {
   return null;
 }
 
+async function analyzeTelegramPhoto(env, fileId, captionText) {
+  if (!env.GROQ_API_KEY) {
+    return "Görsel analiz için GROQ_API_KEY gerekli.";
+  }
+  const fInfo = await tgCall(env.TELEGRAM_BOT_TOKEN, "getFile", { file_id: fileId });
+  const filePath = fInfo?.result?.file_path;
+  if (!filePath) return "Görsel Telegram'dan alınamadı.";
+
+  const imgRes = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${filePath}`);
+  if (!imgRes.ok) return "Görsel indirilemedi.";
+  const buf = await imgRes.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  const b64 = btoa(binary);
+  const prompt = captionText?.trim() || "Bu görseli kısa, samimi ve net Türkçe ile analiz et. Ne görüyorsan söyle, varsa hataları veya önerilerini belirt.";
+
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: "meta-llama/llama-4-scout-17b-16e-instruct",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            { type: "image_url", image_url: { url: `data:image/jpeg;base64,${b64}` } },
+          ],
+        },
+      ],
+      temperature: 0.5,
+      max_tokens: 700,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  const txt = data?.choices?.[0]?.message?.content?.trim();
+  if (txt) return txt;
+  return data?.error?.message ? `Görsel analiz hatası: ${data.error.message}` : "Görsel şu an analiz edilemedi.";
+}
+
 export default {
   async fetch(request, env) {
     if (request.method !== "POST") {
@@ -988,12 +1035,14 @@ export default {
     const chatId = msg?.chat?.id;
     const messageId = cb ? msg?.message_id : null;
     const senderId = String((cb?.from || msg?.from)?.id ?? "");
+    const photos = msg?.photo;
+    const caption = String(msg?.caption || "").trim();
     const text = String(cb?.data || msg?.text || "").trim();
 
     if (cb?.id) {
       await tgCall(env.TELEGRAM_BOT_TOKEN, "answerCallbackQuery", { callback_query_id: cb.id });
     }
-    if (!chatId || !text) {
+    if (!chatId || (!text && (!Array.isArray(photos) || !photos.length))) {
       return new Response("ok", { status: 200 });
     }
     if (senderId !== String(env.TELEGRAM_USER_ID)) {
@@ -1002,7 +1051,13 @@ export default {
     }
 
     try {
-      await runCommand(text, env, chatId, messageId);
+      if (Array.isArray(photos) && photos.length > 0) {
+        const best = photos[photos.length - 1];
+        const reply = await analyzeTelegramPhoto(env, best.file_id, caption);
+        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
+      } else {
+        await runCommand(text, env, chatId, messageId);
+      }
     } catch (err) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);
     }
