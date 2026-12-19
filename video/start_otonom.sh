@@ -1,32 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Mert Engine — RunPod VDS otomatik baslangic scripti
+# Mert Engine — RunPod VDS otomatik kurulum ve baslangic scripti
+REPO_URL="https://github.com/Mert-Keskin3444444/Repository.git"
+REPO_BRANCH="${MERT_REPO_BRANCH:-feat/evrim-motoru}"
 REPO_DIR="${MERT_REPO_DIR:-/workspace/Repository}"
 mkdir -p /workspace/logs
 
-if [ -d "$REPO_DIR/.git" ]; then
-  git -C "$REPO_DIR" pull --ff-only >/workspace/logs/git_pull.log 2>&1 || true
+# 1) Repo yoksa klonla, varsa guncelle
+if [ ! -d "$REPO_DIR/.git" ]; then
+  git clone --branch "$REPO_BRANCH" --single-branch "$REPO_URL" "$REPO_DIR" > /workspace/logs/git_clone.log 2>&1 || true
+else
+  git -C "$REPO_DIR" fetch origin "$REPO_BRANCH" > /workspace/logs/git_pull.log 2>&1 || true
+  git -C "$REPO_DIR" checkout "$REPO_BRANCH" >> /workspace/logs/git_pull.log 2>&1 || true
+  git -C "$REPO_DIR" pull --ff-only origin "$REPO_BRANCH" >> /workspace/logs/git_pull.log 2>&1 || true
 fi
 
-if [ -d "$REPO_DIR" ]; then
-  cd "$REPO_DIR"
+cd "$REPO_DIR"
+
+# 2) :8080 FastAPI/uvicorn eksikse kur
+if ! python3 -c "import fastapi, uvicorn" >/dev/null 2>&1; then
+  pip install -q fastapi uvicorn > /workspace/logs/pip_api.log 2>&1 || true
 fi
 
-# 1) :8080 render API sunucusunu baslat (varsa)
-if ! ss -ltn 2>/dev/null | grep -q ':8080 '; then
-  if [ -f "docs/deploy/vds_server.py" ] && command -v uvicorn >/dev/null 2>&1; then
-    nohup uvicorn docs.deploy.vds_server:app --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 &
-    echo "vds_server (:8080) baslatildi (PID=$!)"
-  elif [ -f "/workspace/video/arayuz.sh" ]; then
-    nohup bash /workspace/video/arayuz.sh > /workspace/logs/arayuz_boot.log 2>&1 &
-    echo "arayuz.sh baslatildi (PID=$!)"
-  else
-    echo "UYARI: :8080 vds_server veya /workspace/video/arayuz.sh bulunamadi"
-  fi
+# 3) :8080 render API sunucusunu baslat
+if [ -f "docs/deploy/vds_server.py" ]; then
+  nohup python3 -m uvicorn docs.deploy.vds_server:app --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 &
+  echo "vds_server (:8080) baslatildi (PID=$!)"
+elif [ -f "/workspace/video/arayuz.sh" ]; then
+  nohup bash /workspace/video/arayuz.sh > /workspace/logs/arayuz_boot.log 2>&1 &
+  echo "arayuz.sh baslatildi (PID=$!)"
 fi
 
-# 2) Otonom kuyruk daemon'ini baslat
+# 4) Otonom kuyruk daemon'ini baslat
 if [ -f "video/otonom_daemon.py" ]; then
   nohup python3 video/otonom_daemon.py > /workspace/logs/otonom_daemon.log 2>&1 &
   echo "otonom_daemon baslatildi (PID=$!)"
