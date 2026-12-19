@@ -1194,9 +1194,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
       `Bulutların üstündeki terk edilmiş şehir (${label})`,
     ];
     if (env.GROQ_API_KEY) {
+      const worlds = [
+        "uzay istasyonu", "okyanus dibi", "antik uygarlık", "sibernetik gece şehri",
+        "buzul mağarası", "kızıl çöl", "rüya alemi", "terk edilmiş lunapark",
+        "dev orman", "volkanik ada", "sisli tren garı", "zaman tüneli",
+        "yüzen ada", "yeraltı laboratuvarı", "eski saat kulesi", "neon pazar",
+      ];
+      const pickA = worlds[Math.floor(Math.random() * worlds.length)];
+      const pickB = worlds[Math.floor(Math.random() * worlds.length)];
+      const seed = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 99999)}`;
       const r = await askGroq(
         env,
-        `"${label}" tarzında YouTube Shorts için 3 farklı, aşırı merak uyandıran tek cümlelik Türkçe video fikri üret. SADECE JSON dizi döndür: ["fikir 1","fikir 2","fikir 3"]`,
+        `"${label}" tarzında YouTube Shorts için BİRBİRİNDEN TAMAMEN FARKLI, daha önce hiç söylenmemiş, aşırı yaratıcı ve merak uyandıran 3 yeni tek cümlelik Türkçe video fikri üret. (İlham tohumu: ${seed}, ortamlar: ${pickA}, ${pickB} veya bambaşka özgün dünyalar). SADECE JSON dizi döndür: ["fikir 1","fikir 2","fikir 3"]`,
         []
       );
       const m = String(r || "").match(/\[[\s\S]*\]/);
