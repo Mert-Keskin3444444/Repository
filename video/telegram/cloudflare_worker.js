@@ -44,9 +44,12 @@ const SYSTEM_MENU = {
     ],
     [
       { text: "🔗 Video Linki", callback_data: "/link" },
-      { text: "🏓 Ping", callback_data: "/ping" },
+      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
     ],
-    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+    [
+      { text: "🏓 Ping", callback_data: "/ping" },
+      { text: "⬅ Ana Menü", callback_data: "/panel" },
+    ],
   ],
 };
 
@@ -216,11 +219,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
         "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar",
         "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
-        "👁 Görsel Analiz: fotoğraf veya ekran görüntüsü at → teknik Türkçe analiz",
-        "🎙 Sesli Mesaj: ses kaydı at → Groq Whisper yazıya çevirip çalıştırır",
+        "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
+        "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
         "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
         "🎬 Üretim & AI: /uret <konu> • /uret_liste • /senaryo <konu> • /unut",
-        "🧬 Kendi Kendini Geliştirme: /evrim <istek> → GitHub'da PR aç + tek tıkla Merge",
+        "🧬 Otonom Evrim: /evrim <istek> → GitHub'da PR aç + otomatik squash merge",
         "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
         "",
         "💡 Slash (/) olmadan normal Türkçe, kısaltma veya devrik yazsan da anlarım!",
