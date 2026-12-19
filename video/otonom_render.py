@@ -35,15 +35,25 @@ def main() -> int:
     os.makedirs(args.out_dir, exist_ok=True)
     t0 = time.time()
 
+    import shutil
     import torch
     from diffusers.utils import export_to_video
     import wan_yukleyici
+
+    # A40 Ampere Tensor Core hizlandirma (kalite kaybi sifir)
+    if torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.backends.cudnn.benchmark = True
+
+    local_tmp = "/tmp/mert_out"
+    os.makedirs(local_tmp, exist_ok=True)
 
     w, h = (720, 1280) if args.dikey else (1280, 720)
     if "480" in args.resolution:
         w, h = (480, 832) if args.dikey else (832, 480)
 
-    print(f"[otonom_render] Model 1 kez yukleniyor ({w}x{h}, {args.chunks}x{args.frames} kare)...", flush=True)
+    print(f"[otonom_render] Model 1 kez yukleniyor ({w}x{h}, {args.chunks}x{args.frames} kare, TF32+NVMe)...", flush=True)
     pipe = wan_yukleyici.load_pipeline("auto", args.resolution, fast=True)
     print(f"[otonom_render] Model hazir ({time.time() - t0:.1f}s)", flush=True)
 
@@ -61,8 +71,11 @@ def main() -> int:
             guidance_scale=1.0,
             generator=gen,
         )
-        out_path = os.path.join(args.out_dir, f"otonom_chunk_{int(t0)}_{ci:02d}.mp4")
-        export_to_video(out.frames[0], out_path, fps=16)
+        fname = f"otonom_chunk_{int(t0)}_{ci:02d}.mp4"
+        tmp_path = os.path.join(local_tmp, fname)
+        out_path = os.path.join(args.out_dir, fname)
+        export_to_video(out.frames[0], tmp_path, fps=16)
+        shutil.copy2(tmp_path, out_path)
         print(f"[otonom_render] Parca {ci+1}/{args.chunks} OK -> {out_path} ({time.time() - ct:.1f}s)", flush=True)
 
     return 0
