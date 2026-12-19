@@ -1257,18 +1257,27 @@ async function ytSearch(env, query) {
       .trim();
     if (!cleanQ) return "";
 
-    // 1) Önce tam kanalı bul, kanal + GERÇEK en son yüklenen videoların canlı istatistiklerini çek
+    // 1) En iyi 5 kanal adayını bul, resmi/gerçek kanalı (isim eşleşmesi + en yüksek abone) seç
     const chSearch = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=1&q=${encodeURIComponent(cleanQ)}`,
+      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=5&q=${encodeURIComponent(cleanQ)}`,
       { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
     ).then((r) => r.json()).catch(() => ({}));
-    const chId = chSearch?.items?.[0]?.id?.channelId;
-    if (chId) {
+    const candIds = (chSearch?.items || []).map((i) => i.id?.channelId).filter(Boolean);
+    if (candIds.length) {
       const chInfo = await fetch(
-        `https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&id=${chId}`,
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&id=${candIds.join(",")}`,
         { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
       ).then((r) => r.json()).catch(() => ({}));
-      const chObj = chInfo?.items?.[0];
+      const normQ = cleanQ.toLowerCase().replace(/\s+/g, "");
+      const chList = (chInfo?.items || []).slice().sort((a, b) => {
+        const aTitle = String(a.snippet?.title || "").toLowerCase().replace(/\s+/g, "");
+        const bTitle = String(b.snippet?.title || "").toLowerCase().replace(/\s+/g, "");
+        const aExact = aTitle === normQ ? 1 : aTitle.includes(normQ) ? 0.5 : 0;
+        const bExact = bTitle === normQ ? 1 : bTitle.includes(normQ) ? 0.5 : 0;
+        if (aExact !== bExact) return bExact - aExact;
+        return Number(b.statistics?.subscriberCount || 0) - Number(a.statistics?.subscriberCount || 0);
+      });
+      const chObj = chList[0];
       const uploadsId = chObj?.contentDetails?.relatedPlaylists?.uploads;
       const chName = chObj?.snippet?.title || cleanQ;
       const chStat = chObj?.statistics || {};
