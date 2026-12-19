@@ -247,6 +247,21 @@ def _ffmpeg_vcodec_args() -> list[str]:
     return list(_NVENC_CACHE)
 
 
+def _run_ffmpeg_encode(in_mp4: str, vf_expr: str, out_mp4: str, timeout_sec: int) -> tuple[int, str]:
+    """h264_nvenc ile dener; container'da libnvidia-encode eksikse libx264 ile retry eder."""
+    vargs = _ffmpeg_vcodec_args()
+    rc, out = _run_step(
+        ["ffmpeg", "-y", "-i", in_mp4, "-vf", vf_expr, *vargs, "-c:a", "copy", out_mp4],
+        timeout_sec,
+    )
+    if rc != 0 and "h264_nvenc" in vargs:
+        rc, out = _run_step(
+            ["ffmpeg", "-y", "-i", in_mp4, "-vf", vf_expr, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "copy", out_mp4],
+            timeout_sec,
+        )
+    return rc, out
+
+
 def _try_rife_60fps(in_mp4: str, out_mp4: str) -> bool:
     """Pod'da rife-ncnn-vulkan kuruluysa AI frame interpolation dener; yoksa False doner."""
     import shutil as _shutil
@@ -441,16 +456,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                     vf_parts = ["fps=60"]
                     if "1080" in res:
                         vf_parts.append("scale=1080:1920:flags=lanczos" if is_vertical else "scale=1920:1080:flags=lanczos")
-                    rc_60, _ = _run_step(
-                        [
-                            "ffmpeg", "-y", "-i", mp4_60_in,
-                            "-vf", ",".join(vf_parts),
-                            *_ffmpeg_vcodec_args(),
-                            "-c:a", "copy",
-                            mp4_60_out,
-                        ],
-                        300,
-                    )
+                    rc_60, _ = _run_ffmpeg_encode(mp4_60_in, ",".join(vf_parts), mp4_60_out, 300)
                     notes.append(f"60fps fix rc={rc_60}")
 
     if render_ok and "4k" in res.lower():
@@ -460,10 +466,7 @@ def process_job(job: dict, yt_mode: str) -> None:
             _p4 = _Path(mp4_4k_in)
             mp4_4k_out = str(_p4.with_name(f"{_p4.stem}_4k.mp4"))
             scale_expr = "scale=2160:3840:flags=lanczos" if is_vertical else "scale=3840:2160:flags=lanczos"
-            rc_4k, _ = _run_step(
-                ["ffmpeg", "-y", "-i", mp4_4k_in, "-vf", scale_expr, *_ffmpeg_vcodec_args(), "-c:a", "copy", mp4_4k_out],
-                600,
-            )
+            rc_4k, _ = _run_ffmpeg_encode(mp4_4k_in, scale_expr, mp4_4k_out, 600)
             notes.append(f"4k upscale rc={rc_4k}")
 
     import re as _re
