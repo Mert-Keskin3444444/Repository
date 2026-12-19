@@ -183,21 +183,34 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
             res = json.loads(uresp.read().decode("utf-8"))
         vid = res.get("id", "")
         if vid:
-            _extract_and_upload_thumbnail(video_path, vid, access_token)
+            _extract_and_upload_thumbnail(video_path, vid, access_token, title=title)
         return (bool(vid), f"https://youtu.be/{vid}" if vid else str(res)[:200])
     except Exception as exc:
         return False, f"{type(exc).__name__}: {exc}"
 
 
-def _extract_and_upload_thumbnail(video_path: str, video_id: str, access_token: str) -> None:
-    """Videonun ortasindan JPEG kapak karesi cikarip YouTube thumbnails.set ile yukler."""
+def _extract_and_upload_thumbnail(video_path: str, video_id: str, access_token: str, title: str = "") -> None:
+    """Videonun ortasindan JPEG kapak karesi cikarip (varsa baslik yazili) YouTube'a yukler."""
     thumb_path = f"{video_path}.thumb.jpg"
     try:
-        subprocess.run(
-            ["ffmpeg", "-y", "-ss", "1.5", "-i", video_path, "-frames:v", "1", "-q:v", "2", thumb_path],
+        clean_t = " ".join((title or "").split())[:42].replace("'", "").replace(":", " ")
+        vf_args: list[str] = []
+        if clean_t:
+            vf_args = [
+                "-vf",
+                f"drawtext=text='{clean_t}':fontcolor=white:fontsize=54:box=1:boxcolor=black@0.65:boxborderw=16:x=(w-text_w)/2:y=h-text_h-80",
+            ]
+        rc = subprocess.run(
+            ["ffmpeg", "-y", "-ss", "1.5", "-i", video_path, *vf_args, "-frames:v", "1", "-q:v", "2", thumb_path],
             capture_output=True,
             timeout=30,
-        )
+        ).returncode
+        if rc != 0 or not os.path.isfile(thumb_path):
+            subprocess.run(
+                ["ffmpeg", "-y", "-ss", "1.5", "-i", video_path, "-frames:v", "1", "-q:v", "2", thumb_path],
+                capture_output=True,
+                timeout=30,
+            )
         if not os.path.isfile(thumb_path):
             return
         with open(thumb_path, "rb") as f:
@@ -524,6 +537,11 @@ def process_job(job: dict, yt_mode: str) -> None:
         pass
 
     elapsed = round(time.time() - t0, 1)
+    try:
+        hourly_usd = float(os.environ.get("MERT_GPU_HOURLY_USD", "0.44"))
+    except ValueError:
+        hourly_usd = 0.44
+    est_cost = (elapsed / 3600.0) * hourly_usd
     has_yt_err = any(("ENGELLENDİ" in n or "youtube HATA" in n) for n in notes)
     title = (
         "❌ VDS ÜRETİM HATASI" if not render_ok
@@ -535,7 +553,7 @@ def process_job(job: dict, yt_mode: str) -> None:
         f"• Konu: {konu}\n"
         f"• Ayar: {sure}sn • {res} • TTS: {tts}\n"
         f"• Sonuç: {' | '.join(notes)}\n"
-        f"• Süre: {elapsed} sn • Yayın modu: {yt_mode}",
+        f"• Süre: {elapsed} sn • Tahmini maliyet: ~${est_cost:.3f} • Yayın modu: {yt_mode}",
     )
 
 

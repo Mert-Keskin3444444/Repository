@@ -234,6 +234,28 @@ def main() -> int:
         export_to_video(frames, tmp_path, fps=16)
         shutil.copy2(tmp_path, out_path)
         print(f"[otonom_render] Parca {ci+1}/{args.chunks} OK -> {out_path} ({time.time() - ct:.1f}s)", flush=True)
+        # Canli Telegram ilerleme bildirimi (opsiyonel, hata vermez)
+        tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+        if tg_tok and tg_chat:
+            try:
+                import json as _json
+                import urllib.request as _ureq
+                elapsed_min = (time.time() - t0) / 60.0
+                avg_chunk = (time.time() - t0) / max(1, ci + 1)
+                eta_min = (avg_chunk * max(0, args.chunks - (ci + 1))) / 60.0
+                msg = f"⏳ Parça {ci+1}/{args.chunks} bitti • Geçen: {elapsed_min:.1f} dk • Kalan: ~{eta_min:.1f} dk"
+                data = _json.dumps({"chat_id": tg_chat, "text": msg}).encode("utf-8")
+                req = _ureq.Request(
+                    f"https://api.telegram.org/bot{tg_tok}/sendMessage",
+                    data=data,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with _ureq.urlopen(req, timeout=8):
+                    pass
+            except Exception:
+                pass
 
     return 0
 
