@@ -559,6 +559,32 @@ def process_job(job: dict, yt_mode: str) -> None:
             except Exception as exc:
                 notes.append(f"ses ATLANDI: {type(exc).__name__}: {exc}")
 
+    # Opsiyonel eklentiler: Whisper gomulu Turkce altyazi, filigran ve baslik optimizasyonu
+    _extras_pick_title = None
+    if render_ok:
+        try:
+            import sys as _sys_ex
+            if "video" not in _sys_ex.path:
+                _sys_ex.path.insert(0, "video")
+            from otonom_extras import apply_watermark, burn_turkish_subtitles, pick_best_title
+            _extras_pick_title = pick_best_title
+            _target_mp4 = aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)
+            if _target_mp4 and os.environ.get("MERT_BURNED_SUBS", "0") == "1":
+                sub_ok, sub_out, sub_info = burn_turkish_subtitles(_target_mp4)
+                notes.append(f"altyazi: {sub_info}")
+                if sub_ok:
+                    _target_mp4 = sub_out
+                    if aud_ok:
+                        aud_path = sub_out
+            _wm_text = os.environ.get("MERT_WATERMARK", "").strip()
+            if _target_mp4 and _wm_text:
+                wm_ok, wm_out, wm_info = apply_watermark(_target_mp4, _wm_text)
+                notes.append(f"filigran: {wm_info}")
+                if wm_ok and aud_ok:
+                    aud_path = wm_out
+        except Exception as exc:
+            notes.append(f"eklentiler ATLANDI: {type(exc).__name__}: {exc}")
+
     if yt_mode == "auto":
         mp4_path = aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)
         fps = _latest_mp4_fps(mp4_path)
@@ -568,14 +594,15 @@ def process_job(job: dict, yt_mode: str) -> None:
         elif not aud_ok:
             notes.append("youtube ENGELLENDİ: ses/müzik eklenemedi (sessiz video yüklenmez)")
         elif render_ok and mp4_path:
+            final_title = _extras_pick_title(clean_title) if _extras_pick_title else clean_title
             tags_line = "#shorts #ai #yapayzeka #turkce" if is_vertical else "#ai #yapayzeka #turkce"
             tr_desc = (
-                f"{clean_title}\n\n"
+                f"{final_title}\n\n"
                 f"Kalite: {res} • Süre: {sure} sn\n"
                 f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
                 f"{tags_line}"
             )
-            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, clean_title, tr_desc)
+            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, final_title, tr_desc)
             notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
         elif os.path.exists("video/yayinla.py"):
             rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
