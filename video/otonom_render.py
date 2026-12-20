@@ -215,6 +215,21 @@ def main() -> int:
     attn_mode = _enable_fast_attention(pipe, torch)
     fp8_mode = _maybe_enable_fp8(pipe, torch, use_fp8)
     cache_mode = _maybe_enable_teacache(pipe, use_teacache)
+    lora_path = os.environ.get("MERT_WAN_LORA", "").strip()
+    lora_mode = "off"
+    if lora_path and hasattr(pipe, "load_lora_weights"):
+        try:
+            lora_scale = float(os.environ.get("MERT_LORA_SCALE", "1.0"))
+            pipe.load_lora_weights(lora_path)
+            if hasattr(pipe, "fuse_lora"):
+                pipe.fuse_lora(lora_scale=lora_scale)
+            lora_mode = f"on({lora_scale})"
+        except Exception as exc:
+            print(f"[otonom_render] LoRA fallback (off): {exc}", flush=True)
+            lora_path = ""
+            lora_mode = "fallback"
+    infer_steps = int(os.environ.get("MERT_WAN_STEPS", "8" if lora_path else "30"))
+    cfg_scale = float(os.environ.get("MERT_WAN_CFG", "1.0" if lora_path else "5.0"))
     prompt_embeds, neg_embeds, offload_mode = _tune_offload_and_encode(
         pipe, torch, args.prompt, args.negative
     )
@@ -228,7 +243,7 @@ def main() -> int:
             compile_mode = "fallback"
     load_s = time.time() - t0
     print(
-        f"[otonom_render] Model hazir ({load_s:.1f}s) | attn={attn_mode} fp8={fp8_mode} cache={cache_mode} mem={offload_mode} compile={compile_mode}",
+        f"[otonom_render] Model hazir ({load_s:.1f}s) | attn={attn_mode} fp8={fp8_mode} cache={cache_mode} lora={lora_mode} steps={infer_steps} cfg={cfg_scale} mem={offload_mode} compile={compile_mode}",
         flush=True,
     )
 
@@ -244,8 +259,8 @@ def main() -> int:
             "height": h,
             "width": w,
             "num_frames": args.frames,
-            "num_inference_steps": 4,
-            "guidance_scale": 1.0,
+            "num_inference_steps": infer_steps,
+            "guidance_scale": cfg_scale,
             "generator": gen,
         }
         if prev_last_frame is not None:
