@@ -193,6 +193,12 @@ def main() -> int:
     w, h = (720, 1280) if args.dikey else (1280, 720)
     if "480" in args.resolution:
         w, h = (480, 832) if args.dikey else (832, 480)
+    # Wan 2.2 mimarisi boyutlarin 16'nin tam kati olmasini ister
+    w = max(16, (w // 16) * 16)
+    h = max(16, (h // 16) * 16)
+    export_fps = 24 if wan_model_id else 16
+    if wan_model_id and not args.negative.strip():
+        args.negative = "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的"
 
     print(
         f"[otonom_render] Model 1 kez yukleniyor ({w}x{h}, {args.chunks}x{args.frames} kare, TF32+NVMe, model={wan_model_id or 'wan_yukleyici'})...",
@@ -271,7 +277,7 @@ def main() -> int:
         fname = f"otonom_chunk_{int(t0)}_{ci:02d}.mp4"
         tmp_path = os.path.join(local_tmp, fname)
         out_path = os.path.join(args.out_dir, fname)
-        export_to_video(frames, tmp_path, fps=16)
+        export_to_video(frames, tmp_path, fps=export_fps)
         shutil.copy2(tmp_path, out_path)
         print(f"[otonom_render] Parca {ci+1}/{args.chunks} OK -> {out_path} ({time.time() - ct:.1f}s)", flush=True)
         # Canli Telegram ilerleme bildirimi (Cloudflare Worker /kuyruk_api/done uzerinden)
