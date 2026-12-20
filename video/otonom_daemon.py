@@ -366,6 +366,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     sahneler = int(job.get("sahneler", 2))
     res = str(job.get("cozunurluk", "720p60"))
     tts = str(job.get("tts", "oto"))
+    yayin_turu = str(job.get("yayin_turu", "")).strip().lower()
     py_bin = _pick_python()
     t0 = time.time()
 
@@ -387,9 +388,12 @@ def process_job(job: dict, yt_mode: str) -> None:
     if m_en and len(m_en.group(1).strip()) > 30:
         prompt_text = m_en.group(1).strip()
 
-    is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
+    if yayin_turu in ("short", "video"):
+        is_vertical = yayin_turu == "short"
+    else:
+        is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
     if os.path.exists("video/otonom_render.py") or os.path.exists("video/generate.py"):
-        # Her zaman 5 sn (81 kare) guvenli parcalar halinde uret; N > 1 ise ffmpeg concat ile birlestir
+        # Her zaman 5 sn (121 kare @24fps) guvenli parcalar halinde uret; N > 1 ise ffmpeg concat ile birlestir
         chunk_count = max(1, min(6, (sure + 4) // 5))
         clean_prompt = " ".join(prompt_text.split())[:2500]
         neg_prompt = "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts"
@@ -416,7 +420,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                 "--negative", neg_prompt,
                 "--resolution", gen_res,
                 "--chunks", str(chunk_count),
-                "--frames", "81",
+                "--frames", "121",
                 "--seed", "42",
                 "--out-dir", "outputs",
             ]
@@ -459,7 +463,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                     "--prompt", clean_prompt,
                     "--negative", neg_prompt,
                     "--resolution", gen_res,
-                    "--frames", "81",
+                    "--frames", "121",
                     "--seed", str(42 + ci),
                 ]
                 if is_vertical:
@@ -558,6 +562,18 @@ def process_job(job: dict, yt_mode: str) -> None:
     import re as _re
     raw_full_pkg = str(job.get("prompt") or "")
     clean_title = _re.sub(r"^\[[^\]]*\]\s*", "", konu).strip() or konu
+    # Groq uretim paketinden baslik cikar (format: "1) BASLIK: ..." veya "BAŞLIK: ...")
+    m_title = _re.search(
+        r"(?:1\)\s*)?(?:BA[SŞ]LIK|TITLE)[^:\n]*:\s*(.+)",
+        raw_full_pkg, _re.IGNORECASE,
+    )
+    if m_title:
+        extracted = m_title.group(1).strip().strip('"').strip("'").strip('"').strip('"')
+        extracted = _re.sub(r"\s*#\S+", "", extracted).strip()
+        if 8 < len(extracted) < 90:
+            clean_title = extracted
+    elif len(clean_title) > 80:
+        clean_title = clean_title[:77] + "..."
     m_tr_vo = _re.search(r"Vurucu\s+T[uü]rk[cç]e\s+Seslendirme[^:\n]*:\s*[\"“]?([^\"\n”]+)[\"”]?", raw_full_pkg, _re.IGNORECASE)
     if m_tr_vo and len(m_tr_vo.group(1).strip()) > 10:
         tts_text = m_tr_vo.group(1).strip()
@@ -616,12 +632,30 @@ def process_job(job: dict, yt_mode: str) -> None:
         elif render_ok and mp4_path:
             final_title = _extras_pick_title(clean_title) if _extras_pick_title else clean_title
             tags_line = "#shorts #ai #yapayzeka #turkce" if is_vertical else "#ai #yapayzeka #turkce"
-            tr_desc = (
-                f"{final_title}\n\n"
-                f"Kalite: {res} • Süre: {sure} sn\n"
-                f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
-                f"{tags_line}"
+            # Groq paketinden aciklama cikar (format: "2) AÇIKLAMA: ...")
+            m_desc = _re.search(
+                r"(?:2\)\s*)?(?:A[CÇ]IKLAMA|DESCRIPTION)[^:\n]*:\s*(.+?)(?:\n\s*(?:3\)|TOPLAM|SAHNE)|$)",
+                raw_full_pkg, _re.IGNORECASE | _re.DOTALL,
             )
+            pkg_desc = ""
+            if m_desc:
+                pkg_desc = m_desc.group(1).strip().strip('"').strip("'")
+                pkg_desc = _re.sub(r"\s*#\S+", "", pkg_desc).strip()
+            if pkg_desc and len(pkg_desc) > 15:
+                tr_desc = (
+                    f"{final_title}\n\n"
+                    f"{pkg_desc}\n\n"
+                    f"Kalite: {res} • Süre: {sure} sn\n"
+                    f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
+                    f"{tags_line}"
+                )
+            else:
+                tr_desc = (
+                    f"{final_title}\n\n"
+                    f"Kalite: {res} • Süre: {sure} sn\n"
+                    f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
+                    f"{tags_line}"
+                )
             yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, final_title, tr_desc)
             notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
         elif os.path.exists("video/yayinla.py"):
