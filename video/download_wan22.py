@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
-import sys
 
 MODELS = [
     ("Wan-AI/Wan2.2-TI2V-5B-Diffusers", 25.0),
@@ -22,9 +20,11 @@ def _free_gb(path: str) -> float:
 
 
 def main() -> int:
+    from huggingface_hub import snapshot_download
+
     hf_home = os.environ.get("HF_HOME", "/workspace/hf")
-    os.makedirs(hf_home, exist_ok=True)
-    env = {**os.environ, "HF_HOME": hf_home}
+    cache_dir = os.path.join(hf_home, "hub")
+    os.makedirs(cache_dir, exist_ok=True)
 
     for repo_id, need_gb in MODELS:
         free = _free_gb(hf_home)
@@ -32,14 +32,9 @@ def main() -> int:
         if free < need_gb:
             print(f"[wan22] ATLANDI (yetersiz bos alan): {repo_id}", flush=True)
             continue
-        print(f"[wan22] Indiriliyor: {repo_id} -> {hf_home}", flush=True)
-        rc = subprocess.run(
-            ["huggingface-cli", "download", repo_id, "--resume-download"],
-            env=env,
-        ).returncode
-        print(f"[wan22] Bitti: {repo_id} rc={rc} (kalan bos={_free_gb(hf_home):.1f}GB)", flush=True)
-        if rc != 0:
-            return rc
+        print(f"[wan22] Indiriliyor: {repo_id} -> {cache_dir}", flush=True)
+        snapshot_download(repo_id=repo_id, cache_dir=cache_dir)
+        print(f"[wan22] Bitti: {repo_id} (kalan bos={_free_gb(hf_home):.1f}GB)", flush=True)
     return 0
 
 
