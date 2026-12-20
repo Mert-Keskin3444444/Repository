@@ -37,6 +37,15 @@ else
   nohup python3 -m http.server 8080 --directory /workspace/logs > /workspace/logs/vds_boot.log 2>&1 &
 fi
 
+# 3b) Opsiyonel Wan 2.1 -> Wan 2.2 gocu (yalnizca MERT_MIGRATE_WAN22=1 ise)
+if [ "${MERT_MIGRATE_WAN22:-0}" = "1" ] && [ -f "video/download_wan22.py" ]; then
+  nohup bash -c '
+    rm -rf /workspace/hf/hub/models--Wan-AI--Wan2.1-*
+    HF_HOME=/workspace/hf PYTHONUNBUFFERED=1 python3 video/download_wan22.py
+  ' > /workspace/logs/wan22_dl.log 2>&1 &
+  echo "wan22 migration baslatildi (PID=$!)"
+fi
+
 # 4) Otonom kuyruk daemon'ini baslat
 if [ -f "video/otonom_daemon.py" ]; then
   nohup env PYTHONUNBUFFERED=1 python3 video/otonom_daemon.py > /workspace/logs/otonom_daemon.log 2>&1 &
