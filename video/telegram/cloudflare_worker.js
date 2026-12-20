@@ -256,7 +256,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
         "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt) • /ceviri (8 dilde global) • /yayin_mod (Oto/Manuel)",
         "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
-        "👁 Görsel Analiz & Wan 2.1: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.1 İngilizce video promptu",
+        "👁 Görsel Analiz & Wan 2.2: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.2 İngilizce video promptu",
         "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
         "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
         "🎬 Video Üret & AI: /uret_sihirbaz • /otofabrika • /uret <konu> • /uret_liste • /senaryo • /video_durum • /unut",
@@ -1560,9 +1560,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
     let pkg = "";
     if (env.GROQ_API_KEY) {
       const dirSys =
-        "Sen dünya çapında bir YouTube Shorts yönetmeni ve Wan 2.1 prompt mühendisisin. " +
+        "Sen dünya çapında bir YouTube Shorts yönetmeni ve Wan 2.2 prompt mühendisisin. " +
         "Kısa veya yüzeysel yazma; her sahne için kamera açısı, lens, hareket, ışık, renk paleti ve atmosfer içeren " +
-        "UZUN, SİNEMATİK ve BİREBİR KOPYALA-YAPIŞTIR üretime hazır İngilizce Wan 2.1 promptları yaz.";
+        "UZUN, SİNEMATİK ve BİREBİR KOPYALA-YAPIŞTIR üretime hazır İngilizce Wan 2.2 promptları yaz.";
       const dirUser =
         `Şu ${selSure} saniyelik Shorts videosu için eksiksiz üretim paketi yaz: "${fullTopic}"\n\n` +
         `Zorunlu format:\n` +
@@ -1570,7 +1570,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         `2) AÇIKLAMA + 5 Hashtag\n` +
         `3) TOPLAM SÜRE: ${selSure} sn (${sceneCount} sahne):\n` +
         `   - Her sahne için süre aralığı + vurucu Türkçe seslendirme\n` +
-        `   - İngilizce Wan 2.1 Prompt (kamera, hareket, ışık, doku, atmosfer dahil 40-60 kelimelik detaylı sinematik paragraf; 9:16 vertical format)`;
+        `   - İngilizce Wan 2.2 Prompt (virgüllü etiket yasak; kamera, hareket, ışık, doku, atmosfer dahil 40-60 kelimelik doğal ve detaylı sinematik paragraf; 9:16 vertical format)`;
       for (const model of ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]) {
         try {
           const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -1680,7 +1680,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       `Format (kısa ve net Türkçe):\n` +
       `1) BAŞLIK (merak uyandıran + #Shorts)\n` +
       `2) AÇIKLAMA + 5 HASHTAG\n` +
-      `3) 4 SAHNE (her sahnede 1 kısa Türkçe anlatıcı cümlesi + 1 İngilizce Wan 2.1 görsel promptu)`;
+      `3) 4 SAHNE (her sahnede 1 kısa Türkçe anlatıcı cümlesi + 1 İngilizce Wan 2.2 sinematik paragraf promptu)`;
     const sonuc = await askGemini(env, prompt);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, sonuc, MAIN_MENU);
     return;
