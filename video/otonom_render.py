@@ -142,7 +142,10 @@ def main() -> int:
     p.add_argument("--fp8", action="store_true")
     p.add_argument("--teacache", action="store_true")
     p.add_argument("--compile", action="store_true")
+    p.add_argument("--model", default="")
     args = p.parse_args()
+
+    wan_model_id = (args.model or os.environ.get("MERT_WAN_MODEL", "")).strip()
 
     use_fp8 = args.fp8 or os.environ.get("MERT_FP8", "0") == "1"
     use_teacache = args.teacache or os.environ.get("MERT_TEACACHE", "1") == "1"
@@ -192,10 +195,15 @@ def main() -> int:
         w, h = (480, 832) if args.dikey else (832, 480)
 
     print(
-        f"[otonom_render] Model 1 kez yukleniyor ({w}x{h}, {args.chunks}x{args.frames} kare, TF32+NVMe)...",
+        f"[otonom_render] Model 1 kez yukleniyor ({w}x{h}, {args.chunks}x{args.frames} kare, TF32+NVMe, model={wan_model_id or 'wan_yukleyici'})...",
         flush=True,
     )
-    pipe = wan_yukleyici.load_pipeline("auto", args.resolution, fast=True)
+    if wan_model_id:
+        from diffusers import WanPipeline
+        pipe = WanPipeline.from_pretrained(wan_model_id, torch_dtype=torch.bfloat16)
+        pipe.enable_model_cpu_offload()
+    else:
+        pipe = wan_yukleyici.load_pipeline("auto", args.resolution, fast=True)
     attn_mode = _enable_fast_attention(pipe, torch)
     fp8_mode = _maybe_enable_fp8(pipe, torch, use_fp8)
     cache_mode = _maybe_enable_teacache(pipe, use_teacache)
