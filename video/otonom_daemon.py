@@ -687,7 +687,7 @@ def main() -> None:
             else:
                 if idle_since is None:
                     idle_since = time.time()
-                elif os.environ.get("MERT_AUTO_STOP", "0").strip() == "1" and (time.time() - idle_since) >= IDLE_STOP_SEC:
+                elif os.environ.get("MERT_AUTO_STOP", "1").strip() == "1" and (time.time() - idle_since) >= IDLE_STOP_SEC:
                     notify_done("", f"🧹 {IDLE_STOP_SEC} sn boyunca kuyruk boş ve podda aktif üretim/dosya/yükleme yok. Pod otomatik kapatılıp siliniyor (esp5gmxb9r diski güvende).")
                     terminate_self_pod()
                     return
