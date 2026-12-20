@@ -184,10 +184,17 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
         vid = res.get("id", "")
         if vid:
             _extract_and_upload_thumbnail(video_path, vid, access_token, title=title)
+            import random as _rnd
+            _comment_templates = [
+                f"Bu video hosunuza gittiyse begenmeyi ve abone olmayi unutmayin! Bir sonraki videoda ne gormek istersiniz? Yorumlarda yazin! 👇🔥",
+                f"Yapay zeka ile sinirlar zorlanmaya devam ediyor! Sizce sonraki video hangi konuda olsun? Fikirlerinizi bekliyorum! 💡👇",
+                f"Bu sahneyi nasil buldunuz? Begendiyseniz arkadalarinizla paylasin, bir sonraki videoda gormek istediginiz konuyu yorumlara yazin! 🎬👇",
+                f"Her yeni video daha da iyiye gidiyor! Siz de bu yolculugun parcasi olun — abone olun ve bildirim zilini acin! 🔔✨",
+            ]
             _post_youtube_first_comment(
                 vid,
                 access_token,
-                "Bu sahneyi nasıl buldun? Bir sonraki videoda hangi konuyu yapalım? 👇",
+                _rnd.choice(_comment_templates),
             )
         return (bool(vid), f"https://youtu.be/{vid}" if vid else str(res)[:200])
     except Exception as exc:
