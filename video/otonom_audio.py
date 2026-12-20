@@ -132,7 +132,26 @@ def mux_mood_audio(video_path: str, topic_text: str, motor: str = "oto") -> tupl
 
     has_tts = build_turkish_tts(topic_text, mood, tts_wav, motor=motor)
     if has_tts:
+        duck_filter = (
+            "[1:a]volume=0.14[m];[2:a]volume=1.0,asplit=2[v][sc];"
+            "[m][sc]sidechaincompress=threshold=0.04:ratio=6:attack=40:release=350[md];"
+            "[md][v]amix=inputs=2:duration=first:dropout_transition=2[a]"
+        )
         cmd = [
+            "ffmpeg", "-y",
+            "-i", video_path,
+            "-i", music_wav,
+            "-i", tts_wav,
+            "-filter_complex", duck_filter,
+            "-map", "0:v:0",
+            "-map", "[a]",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-shortest",
+            out_mp4,
+        ]
+        fallback_cmd = [
             "ffmpeg", "-y",
             "-i", video_path,
             "-i", music_wav,
@@ -147,6 +166,7 @@ def mux_mood_audio(video_path: str, topic_text: str, motor: str = "oto") -> tupl
             out_mp4,
         ]
     else:
+        fallback_cmd = None
         cmd = [
             "ffmpeg", "-y",
             "-i", video_path,
@@ -161,6 +181,8 @@ def mux_mood_audio(video_path: str, topic_text: str, motor: str = "oto") -> tupl
         ]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        if proc.returncode != 0 and fallback_cmd is not None:
+            proc = subprocess.run(fallback_cmd, capture_output=True, text=True, timeout=120)
         if proc.returncode == 0 and os.path.isfile(out_mp4):
             for tmp in (music_wav, tts_wav):
                 try:
