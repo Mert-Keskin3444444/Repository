@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Mert Engine — 7/24 Ücretsiz Cloudflare Worker Telegram Uygulama Paneli
  * Kategorili, yerinde güncellenen (editMessageText) tek mesajlı kumanda.
  */
@@ -184,7 +184,7 @@ async function renderGpuList(env, chatId, messageId) {
     lines.push(`• ${g.displayName} (${g.memoryInGb} GB): ${priceStr}`);
   }
   lines.push("");
-  lines.push("Not: Mevcut 600 GB diskin CA-MTL-1 A40'a bağlıdır.");
+  lines.push("Not: Mevcut esp5gmxb9r ağ diskin CA-MTL-1 A40'a bağlıdır.");
 
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
     inline_keyboard: [
@@ -375,7 +375,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ YENİ POD ONAYI\nGPU: ${gpuTypeId}\nDisk: mevcut 600 GB (esp5gmxb9r)\n\nBaşlatılsın mı?`,
+      `⚠️ YENİ POD ONAYI\nGPU: ${gpuTypeId}\nDisk: mevcut esp5gmxb9r ağ diski\n\nBaşlatılsın mı?`,
       {
         inline_keyboard: [
           [
@@ -441,7 +441,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "🗑 POD SİL\n(600 GB esp5gmxb9r ağ diskine DOKUNULMAZ, sadece pod konteyneri silinir):",
+      "🗑 POD SİL\n(esp5gmxb9r ağ diskine DOKUNULMAZ, sadece pod konteyneri silinir):",
       { inline_keyboard: rows }
     );
     return;
@@ -452,7 +452,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ SON ONAY: ${podId} podu kalıcı silinsin mi?\n(600 GB esp5gmxb9r ağ diski güvende kalır.)`,
+      `⚠️ SON ONAY: ${podId} podu kalıcı silinsin mi?\n(esp5gmxb9r ağ diski güvende kalır.)`,
       {
         inline_keyboard: [
           [
@@ -503,7 +503,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       lines.push(`• ${p.name}: container ${p.containerDiskInGb || 0} GB | vol ${p.volumeInGb || 0} GB`);
     }
     lines.push("");
-    lines.push("Not: Yeni 600 GB disk açma; mevcut esp5gmxb9r diskini kullan.");
+    lines.push("Not: Yeni ağ diski açma; mevcut esp5gmxb9r diskini kullan.");
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
       inline_keyboard: [
         [
