@@ -423,6 +423,11 @@ def process_job(job: dict, yt_mode: str) -> None:
                 or_cmd.append("--dikey")
             rc_or, out_or = _run_step(or_cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
             last_out = out_or
+            if rc_or != 0:
+                notes.append(f"otonom_render rc={rc_or} (1x retry): {out_or[:160]}")
+                time.sleep(10)
+                rc_or, out_or = _run_step(or_cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
+                last_out = out_or
             if rc_or == 0:
                 found_chunks: list[str] = []
                 for d in ("outputs", "/workspace/Repository/outputs", "/workspace/outputs"):
@@ -437,7 +442,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                 else:
                     notes.append("otonom_render rc=0 ama chunk bulunamadi, fallback generate.py")
             else:
-                notes.append(f"otonom_render rc={rc_or} fallback generate.py: {out_or[:200]}")
+                notes.append(f"otonom_render retry rc={rc_or} fallback generate.py: {out_or[:160]}")
 
         # 2) Fallback: Parca basi generate.py
         if not render_ok and os.path.exists("video/generate.py"):
