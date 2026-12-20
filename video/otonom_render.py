@@ -202,6 +202,8 @@ def main() -> int:
         from diffusers import WanPipeline
         pipe = WanPipeline.from_pretrained(wan_model_id, torch_dtype=torch.bfloat16)
         pipe.enable_model_cpu_offload()
+        if hasattr(pipe, "vae") and pipe.vae is not None and hasattr(pipe.vae, "enable_tiling"):
+            pipe.vae.enable_tiling()
     else:
         pipe = wan_yukleyici.load_pipeline("auto", args.resolution, fast=True)
     attn_mode = _enable_fast_attention(pipe, torch)
