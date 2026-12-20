@@ -184,9 +184,56 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
         vid = res.get("id", "")
         if vid:
             _extract_and_upload_thumbnail(video_path, vid, access_token, title=title)
+            _post_youtube_first_comment(
+                vid,
+                access_token,
+                "Bu sahneyi nasıl buldun? Bir sonraki videoda hangi konuyu yapalım? 👇",
+            )
         return (bool(vid), f"https://youtu.be/{vid}" if vid else str(res)[:200])
     except Exception as exc:
         return False, f"{type(exc).__name__}: {exc}"
+
+
+def _fetch_runpod_balance() -> float | None:
+    """RunPod GraphQL uzerinden kalan bakiyeyi ($) dondurur; hata olursa None."""
+    if not RUNPOD_API_KEY:
+        return None
+    try:
+        data = _http_json(
+            f"https://api.runpod.io/graphql?api_key={RUNPOD_API_KEY}",
+            method="POST",
+            payload={"query": "query { myself { clientBalance } }"},
+        )
+        val = ((data.get("data") or {}).get("myself") or {}).get("clientBalance")
+        return float(val) if val is not None else None
+    except Exception:
+        return None
+
+
+def _post_youtube_first_comment(video_id: str, access_token: str, text: str) -> None:
+    """YouTube videosuna etkilesim cekici ilk yorumu atar (scope yoksa sessizce gecer)."""
+    try:
+        payload = json.dumps({
+            "snippet": {
+                "videoId": video_id,
+                "topLevelComment": {
+                    "snippet": {"textOriginal": text[:500]}
+                },
+            }
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://www.googleapis.com/youtube/v3/commentThreads?part=snippet",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20):
+            pass
+    except Exception:
+        pass
 
 
 def _extract_and_upload_thumbnail(video_path: str, video_id: str, access_token: str, title: str = "") -> None:
@@ -542,6 +589,11 @@ def process_job(job: dict, yt_mode: str) -> None:
     except ValueError:
         hourly_usd = 0.44
     est_cost = (elapsed / 3600.0) * hourly_usd
+    bal = _fetch_runpod_balance()
+    bal_txt = ""
+    if bal is not None:
+        bal_warn = " ⚠️ DÜŞÜK BAKİYE!" if bal < 2.0 else ""
+        bal_txt = f" • Kalan bakiye: ${bal:.2f}{bal_warn}"
     has_yt_err = any(("ENGELLENDİ" in n or "youtube HATA" in n) for n in notes)
     title = (
         "❌ VDS ÜRETİM HATASI" if not render_ok
@@ -553,7 +605,7 @@ def process_job(job: dict, yt_mode: str) -> None:
         f"• Konu: {konu}\n"
         f"• Ayar: {sure}sn • {res} • TTS: {tts}\n"
         f"• Sonuç: {' | '.join(notes)}\n"
-        f"• Süre: {elapsed} sn • Tahmini maliyet: ~${est_cost:.3f} • Yayın modu: {yt_mode}",
+        f"• Süre: {elapsed} sn • Tahmini maliyet: ~${est_cost:.3f}{bal_txt} • Yayın modu: {yt_mode}",
     )
 
 

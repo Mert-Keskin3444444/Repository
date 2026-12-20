@@ -217,10 +217,12 @@ def main() -> int:
     )
 
     render_t0 = time.time()
+    scene_prompts = [sp.strip() for sp in args.prompt.split("|||") if sp.strip()] or [args.prompt]
     prev_last_frame = None
     for ci in range(max(1, args.chunks)):
         ct = time.time()
         gen = torch.Generator(device="cuda").manual_seed(args.seed + ci)
+        cur_prompt = scene_prompts[ci % len(scene_prompts)]
         print(f"[otonom_render] Parca {ci+1}/{args.chunks} uretiliyor (seed={args.seed + ci})...", flush=True)
         call_kwargs = {
             "height": h,
@@ -245,7 +247,7 @@ def main() -> int:
             if neg_embeds is not None:
                 call_kwargs["negative_prompt_embeds"] = neg_embeds
         else:
-            call_kwargs["prompt"] = args.prompt
+            call_kwargs["prompt"] = cur_prompt
             call_kwargs["negative_prompt"] = args.negative
 
         with torch.inference_mode():
