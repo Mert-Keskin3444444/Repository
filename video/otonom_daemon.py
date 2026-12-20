@@ -184,10 +184,17 @@ def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tupl
         vid = res.get("id", "")
         if vid:
             _extract_and_upload_thumbnail(video_path, vid, access_token, title=title)
+            import random as _rnd
+            _comment_templates = [
+                f"Bu video hosunuza gittiyse begenmeyi ve abone olmayi unutmayin! Bir sonraki videoda ne gormek istersiniz? Yorumlarda yazin! 👇🔥",
+                f"Yapay zeka ile sinirlar zorlanmaya devam ediyor! Sizce sonraki video hangi konuda olsun? Fikirlerinizi bekliyorum! 💡👇",
+                f"Bu sahneyi nasil buldunuz? Begendiyseniz arkadalarinizla paylasin, bir sonraki videoda gormek istediginiz konuyu yorumlara yazin! 🎬👇",
+                f"Her yeni video daha da iyiye gidiyor! Siz de bu yolculugun parcasi olun — abone olun ve bildirim zilini acin! 🔔✨",
+            ]
             _post_youtube_first_comment(
                 vid,
                 access_token,
-                "Bu sahneyi nasıl buldun? Bir sonraki videoda hangi konuyu yapalım? 👇",
+                _rnd.choice(_comment_templates),
             )
         return (bool(vid), f"https://youtu.be/{vid}" if vid else str(res)[:200])
     except Exception as exc:
@@ -366,6 +373,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     sahneler = int(job.get("sahneler", 2))
     res = str(job.get("cozunurluk", "720p60"))
     tts = str(job.get("tts", "oto"))
+    yayin_turu = str(job.get("yayin_turu", "")).strip().lower()
     py_bin = _pick_python()
     t0 = time.time()
 
@@ -387,9 +395,12 @@ def process_job(job: dict, yt_mode: str) -> None:
     if m_en and len(m_en.group(1).strip()) > 30:
         prompt_text = m_en.group(1).strip()
 
-    is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
+    if yayin_turu in ("short", "video"):
+        is_vertical = yayin_turu == "short"
+    else:
+        is_vertical = any(w in (konu + " " + res).lower() for w in ("short", "dikey", "9:16"))
     if os.path.exists("video/otonom_render.py") or os.path.exists("video/generate.py"):
-        # Her zaman 5 sn (81 kare) guvenli parcalar halinde uret; N > 1 ise ffmpeg concat ile birlestir
+        # Her zaman 5 sn (121 kare @24fps) guvenli parcalar halinde uret; N > 1 ise ffmpeg concat ile birlestir
         chunk_count = max(1, min(6, (sure + 4) // 5))
         clean_prompt = " ".join(prompt_text.split())[:2500]
         neg_prompt = "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts"
@@ -416,7 +427,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                 "--negative", neg_prompt,
                 "--resolution", gen_res,
                 "--chunks", str(chunk_count),
-                "--frames", "81",
+                "--frames", "121",
                 "--seed", "42",
                 "--out-dir", "outputs",
             ]
@@ -459,7 +470,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                     "--prompt", clean_prompt,
                     "--negative", neg_prompt,
                     "--resolution", gen_res,
-                    "--frames", "81",
+                    "--frames", "121",
                     "--seed", str(42 + ci),
                 ]
                 if is_vertical:
@@ -558,6 +569,18 @@ def process_job(job: dict, yt_mode: str) -> None:
     import re as _re
     raw_full_pkg = str(job.get("prompt") or "")
     clean_title = _re.sub(r"^\[[^\]]*\]\s*", "", konu).strip() or konu
+    # Groq uretim paketinden baslik cikar (format: "1) BASLIK: ..." veya "BAŞLIK: ...")
+    m_title = _re.search(
+        r"(?:1\)\s*)?(?:BA[SŞ]LIK|TITLE)[^:\n]*:\s*(.+)",
+        raw_full_pkg, _re.IGNORECASE,
+    )
+    if m_title:
+        extracted = m_title.group(1).strip().strip('"').strip("'").strip('"').strip('"')
+        extracted = _re.sub(r"\s*#\S+", "", extracted).strip()
+        if 8 < len(extracted) < 90:
+            clean_title = extracted
+    elif len(clean_title) > 80:
+        clean_title = clean_title[:77] + "..."
     m_tr_vo = _re.search(r"Vurucu\s+T[uü]rk[cç]e\s+Seslendirme[^:\n]*:\s*[\"“]?([^\"\n”]+)[\"”]?", raw_full_pkg, _re.IGNORECASE)
     if m_tr_vo and len(m_tr_vo.group(1).strip()) > 10:
         tts_text = m_tr_vo.group(1).strip()
@@ -615,12 +638,33 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append("youtube ENGELLENDİ: ses/müzik eklenemedi (sessiz video yüklenmez)")
         elif render_ok and mp4_path:
             final_title = _extras_pick_title(clean_title) if _extras_pick_title else clean_title
-            tags_line = "#shorts #ai #yapayzeka #turkce" if is_vertical else "#ai #yapayzeka #turkce"
+            if is_vertical:
+                tags_line = "#shorts #ai #yapayzeka #turkce #sessizkazanc #yapayzekavideosu"
+            else:
+                tags_line = "#ai #yapayzeka #turkce #sessizkazanc #yapayzekavideosu"
+            # Groq paketinden aciklama cikar (format: "2) AÇIKLAMA: ..." veya "5 Hashtag" ile birlikte)
+            m_desc = _re.search(
+                r"(?:2\)\s*)?(?:A[CÇ]IKLAMA|DESCRIPTION)[^:\n]*:\s*(.+?)(?:\n\s*(?:3\)|TOPLAM|SAHNE)|$)",
+                raw_full_pkg, _re.IGNORECASE | _re.DOTALL,
+            )
+            pkg_desc = ""
+            pkg_hashtags = ""
+            if m_desc:
+                raw_desc = m_desc.group(1).strip().strip('"').strip("'")
+                found_tags = _re.findall(r"#\S+", raw_desc)
+                if found_tags:
+                    pkg_hashtags = " ".join(found_tags)
+                pkg_desc = _re.sub(r"\s*#\S+", "", raw_desc).strip()
+            topic_summary = pkg_desc if (pkg_desc and len(pkg_desc) > 15) else final_title
+            all_tags = f"{pkg_hashtags} {tags_line}".strip() if pkg_hashtags else tags_line
+            video_type_label = "Short" if is_vertical else "Video"
             tr_desc = (
-                f"{final_title}\n\n"
-                f"Kalite: {res} • Süre: {sure} sn\n"
-                f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
-                f"{tags_line}"
+                f"{topic_summary}\n\n"
+                f"---\n"
+                f"Bu {video_type_label.lower()}, SessizKazanc AI Video Motoru ile tamamen yapay zeka kullanilarak uretilmistir.\n\n"
+                f"Kalite: {res} | Sure: {sure} sn | Tur: YouTube {video_type_label}\n\n"
+                f"Abone ol ve yapay zekanin sinirlarini zorladigimiz yeni videolari kacirma!\n\n"
+                f"{all_tags}"
             )
             yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, final_title, tr_desc)
             notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")

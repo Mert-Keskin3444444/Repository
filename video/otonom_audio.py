@@ -70,20 +70,32 @@ def build_mood_music(mood: str, duration: float, out_wav: str) -> bool:
         return False
 
 
-def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "oto") -> bool:
+def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "oto", video_duration: float = 0.0) -> bool:
     """RunPod uzerinde /workspace/video/tts.py varsa Turkce seslendirme uretir."""
     tts_py = "/workspace/envs/tts/bin/python"
     tts_script = "/workspace/video/tts.py"
     if not (os.path.exists(tts_py) and os.path.exists(tts_script)):
         return False
-    clean_text = " ".join((turkish_text or "").split())[:280]
-    if not clean_text:
+    raw_text = " ".join((turkish_text or "").split())
+    if not raw_text:
         return False
+    # Video suresiyle orantili metin uzunlugu (ortalama 2.5 kelime/sn Turkce TTS)
+    max_words = max(8, int(video_duration * 2.5)) if video_duration > 0 else 70
+    words = raw_text.split()
+    if len(words) > max_words:
+        words = words[:max_words]
+    clean_text = " ".join(words)
+    # Cumle sinirinda kes (son noktalama isaretinden sonrasini at)
+    import re as _re_tts
+    m_sent = _re_tts.match(r"(.+[.!?…])\s", clean_text)
+    if m_sent and len(m_sent.group(1)) > len(clean_text) * 0.5:
+        clean_text = m_sent.group(1)
+    clean_text = clean_text[:300]
     stil_map = {
-        "korku": "derin, yavaş, gerilimli ve gizemli anlatım",
-        "eglence": "enerjik, biraz hızlı, neşeli anlatım",
-        "uzay": "sakin, etkileyici belgesel anlatımı",
-        "sinematik": "duygulu ve akıcı sinematik anlatım",
+        "korku": "derin, fisiltili, yavas, gerilimli tonda hikaye anlatan bir anlatici gibi konus",
+        "eglence": "enerjik, heyecanli, samimi ve sicak bir arkadas gibi neseyle anlat",
+        "uzay": "sakin, etkileyici, merak uyandiran belgesel anlaticisi gibi derin ve akici konus",
+        "sinematik": "duygulu, dramatik, sinema fragmani anlaticisi gibi etkileyici ve akici konus",
     }
     valid_motor = motor if motor in ("oto", "voxcpm2", "trendyol", "chatterbox") else "oto"
     try:
@@ -101,7 +113,7 @@ def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "
                 "--lang", "tr",
                 "--stil", stil_map.get(mood, stil_map["sinematik"]),
                 "--dogal",
-                "--exaggeration", "0.78",
+                "--exaggeration", "0.92",
             ],
             capture_output=True,
             text=True,
@@ -130,12 +142,13 @@ def mux_mood_audio(video_path: str, topic_text: str, motor: str = "oto") -> tupl
     if not build_mood_music(mood, dur, music_wav):
         return False, video_path, f"muzik uretilemedi (mood={mood})"
 
-    has_tts = build_turkish_tts(topic_text, mood, tts_wav, motor=motor)
+    has_tts = build_turkish_tts(topic_text, mood, tts_wav, motor=motor, video_duration=dur)
     if has_tts:
+        fade_start = max(0.0, dur - 1.5)
         duck_filter = (
-            "[1:a]volume=0.14[m];[2:a]volume=1.0,asplit=2[v][sc];"
-            "[m][sc]sidechaincompress=threshold=0.04:ratio=6:attack=40:release=350[md];"
-            "[md][v]amix=inputs=2:duration=first:dropout_transition=2[a]"
+            f"[1:a]volume=0.14[m];[2:a]volume=1.0,asplit=2[v][sc];"
+            f"[m][sc]sidechaincompress=threshold=0.04:ratio=6:attack=40:release=350[md];"
+            f"[md][v]amix=inputs=2:duration=first:dropout_transition=2,afade=t=out:st={fade_start}:d=1.5[a]"
         )
         cmd = [
             "ffmpeg", "-y",
