@@ -1381,7 +1381,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/uret_sihirbaz") {
     const forcePrep = String(parts[1] || "").toLowerCase() === "hazirla";
     const curSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "15";
-    const curRes = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_res").catch(() => null) : null) || "480p";
+    const curRes = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_res").catch(() => null) : null) || "720p60";
     const curTts = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_tts").catch(() => null) : null) || "oto";
     let statusBanner = "ℹ️ Sadece fikir/prompt hazırlama modu (GPU kapalı, $0/saat).";
     if (!forcePrep) {
@@ -1416,7 +1416,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3) — Mert v1.1.0\n⏱ Süre: ${curSure}sn | 📺 Kalite: ${curRes} | 🎙 TTS: ${curTts}\nAyarları seçip tarz butonuna dokun:`,
+      `${statusBanner}\n\n🪄 AI VİDEO SİHİRBAZI (1/3) — Mert Wan 2.2\n⏱ Süre: ${curSure}sn (5/10/15/20/30s)\n📺 Kalite: ${curRes} (24→60fps)\n🎙 Ses Paketleri (4): ${curTts} (Oto • VoxCPM2 • Trendyol • Chatter)\nAyarları seçip tarz butonuna dokun:`,
       {
         inline_keyboard: [
           [
@@ -1553,7 +1553,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       return;
     }
     const selSure = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_sure").catch(() => null) : null) || "15";
-    const selRes = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_res").catch(() => null) : null) || "480p";
+    const selRes = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_res").catch(() => null) : null) || "720p60";
     const selTts = (env.CHAT_MEMORY ? await env.CHAT_MEMORY.get("wiz_tts").catch(() => null) : null) || "oto";
     const sceneCount = Number(selSure) <= 10 ? 1 : Number(selSure) <= 15 ? 2 : Number(selSure) <= 20 ? 3 : 4;
     const fullTopic = `[${item.tarz} • ${selSure}sn • ${selRes} • ${selTts}] ${item.fikir}`;
