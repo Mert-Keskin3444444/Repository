@@ -401,6 +401,7 @@ def process_job(job: dict, yt_mode: str) -> None:
             "TRANSFORMERS_OFFLINE": "1",
             "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
             "MERT_TEACACHE": "1",
+            "MERT_WAN_MODEL": os.environ.get("MERT_WAN_MODEL", "Wan-AI/Wan2.2-TI2V-5B-Diffusers"),
         }
         chunk_files: list[str] = []
         render_ok = False
