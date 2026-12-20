@@ -430,15 +430,18 @@ def process_job(job: dict, yt_mode: str) -> None:
                 rc_or, out_or = _run_step(or_cmd, RENDER_TIMEOUT_SEC, extra_env=gen_env)
                 last_out = out_or
             if rc_or == 0:
-                found_chunks: list[str] = []
+                found_chunks: dict[str, str] = {}
                 for d in ("outputs", "/workspace/Repository/outputs", "/workspace/outputs"):
                     if os.path.isdir(d):
                         for fn in sorted(os.listdir(d)):
                             fp = os.path.join(d, fn)
                             if fn.startswith("otonom_chunk_") and fn.endswith(".mp4") and os.path.getmtime(fp) >= or_start - 1:
-                                found_chunks.append(fp)
+                                # Ayni fiziksel dosya birden fazla klasor adayindan (ornegin
+                                # "outputs" ve "/workspace/Repository/outputs" ayni dizin)
+                                # gelebilir; gercek yol (realpath) anahtari ile tekillestir.
+                                found_chunks[os.path.realpath(fp)] = fp
                 if found_chunks:
-                    chunk_files = found_chunks
+                    chunk_files = sorted(found_chunks.values())
                     render_ok = True
                 else:
                     notes.append("otonom_render rc=0 ama chunk bulunamadi, fallback generate.py")
@@ -473,6 +476,11 @@ def process_job(job: dict, yt_mode: str) -> None:
 
         if render_ok and len(chunk_files) > 1:
             from pathlib import Path as _PConcat
+            # Guvenlik agi: chunk_files baska bir yoldan (ornegin generate.py fallback'i)
+            # yine ayni dosyayi iki kez eklemis olabilir; gercek yol bazinda tekillestir.
+            chunk_files = list(dict.fromkeys(
+                sorted(chunk_files, key=os.path.realpath)
+            ))
             concat_txt = f"/workspace/logs/concat_{jid or int(t0)}.txt"
             os.makedirs("/workspace/logs", exist_ok=True)
             with open(concat_txt, "w", encoding="utf-8") as cf:
@@ -483,6 +491,18 @@ def process_job(job: dict, yt_mode: str) -> None:
                 ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt, "-c", "copy", merged_mp4],
                 300,
             )
+            if rc_c != 0:
+                # -c copy container/codec uyumsuzlugunda patlayabilir; libx264 ile
+                # yeniden kodlayarak otomatik fallback dene (render_ok'u bosa dusurme).
+                notes.append(f"concat -c copy rc={rc_c}, re-encode fallback deneniyor: {out_c[:200]}")
+                rc_c, out_c = _run_step(
+                    [
+                        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_txt,
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-r", "24",
+                        "-c:a", "aac", merged_mp4,
+                    ],
+                    600,
+                )
             notes.append(f"render rc=0 ({len(chunk_files)}x5sn) concat rc={rc_c}")
             if rc_c != 0:
                 render_ok = False
