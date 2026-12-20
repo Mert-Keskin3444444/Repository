@@ -631,31 +631,34 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append("youtube ENGELLENDİ: ses/müzik eklenemedi (sessiz video yüklenmez)")
         elif render_ok and mp4_path:
             final_title = _extras_pick_title(clean_title) if _extras_pick_title else clean_title
-            tags_line = "#shorts #ai #yapayzeka #turkce" if is_vertical else "#ai #yapayzeka #turkce"
-            # Groq paketinden aciklama cikar (format: "2) AÇIKLAMA: ...")
+            if is_vertical:
+                tags_line = "#shorts #ai #yapayzeka #turkce #sessizkazanc #yapayzekavideosu"
+            else:
+                tags_line = "#ai #yapayzeka #turkce #sessizkazanc #yapayzekavideosu"
+            # Groq paketinden aciklama cikar (format: "2) AÇIKLAMA: ..." veya "5 Hashtag" ile birlikte)
             m_desc = _re.search(
                 r"(?:2\)\s*)?(?:A[CÇ]IKLAMA|DESCRIPTION)[^:\n]*:\s*(.+?)(?:\n\s*(?:3\)|TOPLAM|SAHNE)|$)",
                 raw_full_pkg, _re.IGNORECASE | _re.DOTALL,
             )
             pkg_desc = ""
+            pkg_hashtags = ""
             if m_desc:
-                pkg_desc = m_desc.group(1).strip().strip('"').strip("'")
-                pkg_desc = _re.sub(r"\s*#\S+", "", pkg_desc).strip()
-            if pkg_desc and len(pkg_desc) > 15:
-                tr_desc = (
-                    f"{final_title}\n\n"
-                    f"{pkg_desc}\n\n"
-                    f"Kalite: {res} • Süre: {sure} sn\n"
-                    f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
-                    f"{tags_line}"
-                )
-            else:
-                tr_desc = (
-                    f"{final_title}\n\n"
-                    f"Kalite: {res} • Süre: {sure} sn\n"
-                    f"SessizKazanç — Yapay Zeka ile üretilmiştir.\n\n"
-                    f"{tags_line}"
-                )
+                raw_desc = m_desc.group(1).strip().strip('"').strip("'")
+                found_tags = _re.findall(r"#\S+", raw_desc)
+                if found_tags:
+                    pkg_hashtags = " ".join(found_tags)
+                pkg_desc = _re.sub(r"\s*#\S+", "", raw_desc).strip()
+            topic_summary = pkg_desc if (pkg_desc and len(pkg_desc) > 15) else final_title
+            all_tags = f"{pkg_hashtags} {tags_line}".strip() if pkg_hashtags else tags_line
+            video_type_label = "Short" if is_vertical else "Video"
+            tr_desc = (
+                f"{topic_summary}\n\n"
+                f"---\n"
+                f"Bu {video_type_label.lower()}, SessizKazanc AI Video Motoru ile tamamen yapay zeka kullanilarak uretilmistir.\n\n"
+                f"Kalite: {res} | Sure: {sure} sn | Tur: YouTube {video_type_label}\n\n"
+                f"Abone ol ve yapay zekanin sinirlarini zorladigimiz yeni videolari kacirma!\n\n"
+                f"{all_tags}"
+            )
             yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, final_title, tr_desc)
             notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
         elif os.path.exists("video/yayinla.py"):
