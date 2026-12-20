@@ -569,14 +569,14 @@ def process_job(job: dict, yt_mode: str) -> None:
             from otonom_extras import apply_watermark, burn_turkish_subtitles, pick_best_title
             _extras_pick_title = pick_best_title
             _target_mp4 = aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)
-            if _target_mp4 and os.environ.get("MERT_BURNED_SUBS", "0") == "1":
+            if _target_mp4 and os.environ.get("MERT_BURNED_SUBS", "1") == "1":
                 sub_ok, sub_out, sub_info = burn_turkish_subtitles(_target_mp4)
                 notes.append(f"altyazi: {sub_info}")
                 if sub_ok:
                     _target_mp4 = sub_out
                     if aud_ok:
                         aud_path = sub_out
-            _wm_text = os.environ.get("MERT_WATERMARK", "").strip()
+            _wm_text = os.environ.get("MERT_WATERMARK", "SessizKazanç").strip()
             if _target_mp4 and _wm_text:
                 wm_ok, wm_out, wm_info = apply_watermark(_target_mp4, _wm_text)
                 notes.append(f"filigran: {wm_info}")
