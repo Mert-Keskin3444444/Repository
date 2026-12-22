@@ -356,7 +356,10 @@ async function fikirUret(env, tarzKey, adet, sure) {
 }
 
 const PROMPT_MIN_KELIME = 80;
-const SES_MAX_KELIME = 13; // 5 sn'ye sığan Türkçe anlatım
+// 5 sn'lik sahneyi dolduran Türkçe anlatım: kısası sahne sonunda 2 sn sessizlik bırakır, uzunu sığmaz (ses modeliyle ölçüldü).
+const SES_MIN_KELIME = 10;
+const SES_MAX_KELIME = 13;
+const SES_MAX_HARF = 90;
 
 // Video modeli sahneleri birbirinden habersiz üretir: iki sahne farklı vakit söylerse ışık ve gökyüzü de değişir.
 const VAKITLER = {
@@ -393,7 +396,8 @@ function paketDogrula(p, sahneSayisi, stil = {}) {
   if (new Set(vakitler([gorsel, dunya, ...ham.slice(0, sahneSayisi).map((x) => x.prompt)].join(" "))).size > 1) kusurlar.push("sahnelerde vakit değişiyor");
   if (kelimeSay(dunya) < 8) kusurlar.push("sabit mekân tarifi yok");
   if (sahneler.some((x) => kelimeSay(x.prompt) < PROMPT_MIN_KELIME)) kusurlar.push("kısa prompt");
-  if (sahneler.some((x) => kelimeSay(x.seslendirme) > SES_MAX_KELIME)) kusurlar.push("uzun seslendirme");
+  if (sahneler.some((x) => kelimeSay(x.seslendirme) > SES_MAX_KELIME || x.seslendirme.length > SES_MAX_HARF)) kusurlar.push("uzun seslendirme");
+  if (sahneler.some((x) => kelimeSay(x.seslendirme) < SES_MIN_KELIME)) kusurlar.push("kısa seslendirme");
   if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
   const etiketler = [
     ...new Set((Array.isArray(p?.hashtagler) ? p.hashtagler : []).map((h) => String(h).replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean)),
@@ -413,7 +417,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurSayisi, butce
       "3. Her sahne öncekinin bıraktığı yerden mi sürüyor? Elindeki nesne sebepsiz kaybolup belirmesin.\n" +
       "4. Her seslendirme cümlesi kendi sahnesinde GÖRÜLEN şeyi mi anlatıyor? Bütün cümleler aynı anlatıcı ve aynı zaman kipinde mi?\n" +
       "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor?\n" +
-      `Kurallar: prompt'lar İngilizce ve en az 60 kelime, seslendirmeler Türkçe ve 8-11 kelime kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
+      `Kurallar: prompt'lar İngilizce ve en az 60 kelime, seslendirmeler Türkçe ve 11-13 kelime (65-80 karakter) kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
     {
       maxTokens: 3600,
       temperature: 0.2,
@@ -446,7 +450,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"karakter": kahramanın 18-28 kelimelik İngilizce sabit görünüm tarifi (tür/yaş, yüz veya gövde, saç/renk, her parçasının rengi ve malzemesiyle kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"dunya": 20-30 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi ve rengi; günün TEK vakti, hava durumu, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","prompt"}.\n` +
-    `- seslendirme: 8-11 kelimelik, tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesinde görülen şeyi anlatsın." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
+    `- seslendirme: 11-13 kelimelik (65-80 karakter, 13 kelimeyi ASLA geçme), tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesinde görülen şeyi anlatsın. Cümleler tek nefeste okunan bir anlatı gibi birbirine bağlansın (yerine göre \"Oysa\", \"Ama\", \"O gece\" gibi geçişlerle; aynı bağlacı tekrarlama). Duygu gerektiriyorsa bir soru veya ünlem cümlesi kullan, zorlama." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
     "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekânın bu sahnede görünen köşesi ve ön/arka plan detayları; ışığın yönü; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
     `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
     `Konu açıkça başka yere taşınmıyorsa bütün sahneler dunya alanındaki mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Günün vakti ve hava hiç değişmesin, kıyafet değişmesin, kahramandan başka belirgin kişi olmasın; her sahne öncekinin bıraktığı andan sürsün. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
