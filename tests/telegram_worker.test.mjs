@@ -18,7 +18,7 @@ const paket = (n) => ({
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
 
-function kur({ pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit } = {}) {
+function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit } = {}) {
   const store = new Map(Object.entries(kv));
   const kayit = { tg: [], gql: [], groq: [], yt: [] };
   const env = {
@@ -38,6 +38,7 @@ function kur({ pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit }
       const metod = url.split("/").pop();
       kayit.tg.push({ metod, ...govde });
       if (metod === "editMessageText" && tgEdit) return j(tgEdit);
+      if (metod === "getWebhookInfo") return j({ ok: true, result: { url: "https://w/", max_connections: 40, ...webhook } });
       return j({ ok: true, result: { message_id: 900 } });
     }
     if (url.includes("runpod.io")) {
@@ -237,7 +238,7 @@ test("içeriği değişmeyen ekran yeni mesaj olarak tekrar atılmaz", async () 
 test("üretim sürerken açık pod alarmı susar, pod boştaysa çalar", async () => {
   const mesgul = kur({ pods: [acikPod], kv: { uretim_durum: JSON.stringify({ id: "a", ts: Date.now() }) } });
   await worker.scheduled({}, mesgul.env);
-  assert.equal(mesgul.kayit.tg.length, 0);
+  assert.ok(!mesgul.kayit.tg.some((m) => m.text));
   const bosta = kur({ pods: [acikPod] });
   await worker.scheduled({}, bosta.env);
   assert.match(bosta.son().text, /ALARM/);
@@ -358,4 +359,46 @@ test("sihirbazdaki bütün düğmeler Telegram'ın 64 bayt sınırında ve çal�
   assert.ok(veri.includes("/uret_konu") && veri.includes("/uret_tarz karisik"));
   assert.ok(veri.filter((v) => v.startsWith("/uret_tarz ")).length >= 15);
   assert.ok(veri.every((v) => Buffer.byteLength(v) <= 64));
+});
+
+const sahte = (b, anahtar) =>
+  worker.fetch(
+    new Request("https://w/", {
+      method: "POST",
+      headers: anahtar ? { "X-Telegram-Bot-Api-Secret-Token": anahtar } : {},
+      body: JSON.stringify({ message: { text: "/kapat", from: { id: 42 }, chat: { id: 42 } } }),
+    }),
+    b.env,
+    {}
+  );
+const kayitlar = (b) => b.kayit.tg.filter((m) => m.metod === "setWebhook");
+const saglik = async (b) => (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json();
+
+test("webhook koruması: kurulana dek mesajlar geçer, sonra anahtarsız ve yanlış anahtarlı istek reddedilir", async () => {
+  const b = kur({ pods: [acikPod], webhook: { allowed_updates: ["message", "callback_query"] } });
+  assert.equal((await sahte(b)).status, 200);
+  await worker.scheduled({}, b.env);
+  const [k] = kayitlar(b);
+  assert.equal(k.url, "https://w/");
+  assert.deepEqual(k.allowed_updates, ["message", "callback_query"]);
+  assert.match(k.secret_token, /^[0-9a-f]{64}$/);
+  const once = b.kayit.gql.length;
+  assert.equal((await sahte(b)).status, 401);
+  assert.equal((await sahte(b, "x".repeat(64))).status, 401);
+  assert.equal(b.kayit.gql.length, once);
+  assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
+  assert.equal((await sahte(b, k.secret_token)).status, 200);
+  assert.deepEqual(await saglik(b), { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true });
+  await worker.scheduled({}, b.env);
+  assert.equal(kayitlar(b).length, 1);
+});
+
+test("webhook koruması: Telegram reddedilirse önce onarır, sonra kendini kapatır", async () => {
+  const b = kur({ kv: { webhook_koruma: "on" }, webhook: { last_error_message: "Wrong response from the webhook: 401 Unauthorized", last_error_date: Date.now() / 1000 } });
+  await worker.scheduled({}, b.env);
+  assert.equal(kayitlar(b).length, 1);
+  assert.equal((await sahte(b)).status, 401);
+  await worker.scheduled({}, b.env);
+  assert.equal((await sahte(b)).status, 200);
+  assert.ok(b.kayit.tg.some((m) => /kapatıldı/.test(m.text || "")));
 });

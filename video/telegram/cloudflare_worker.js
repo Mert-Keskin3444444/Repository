@@ -2972,6 +2972,52 @@ async function uretimBildirimi(env, body) {
   await tgCall(token, "sendMessage", mesaj);
 }
 
+// Webhook koruması: Telegram her isteğe bu anahtarı ekler, başkasının gönderdiği sahte güncelleme reddedilir.
+// Anahtar bot token'ından türetilir; ayrıca saklanması veya elle girilmesi gerekmez.
+async function webhookAnahtari(env) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.TELEGRAM_BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const imza = await crypto.subtle.sign("HMAC", key, enc.encode("mert-engine-webhook-v1"));
+  return [...new Uint8Array(imza)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function webhookGecerli(env, request) {
+  if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") === (await webhookAnahtari(env))) {
+    if (!(await kvGet(env, "webhook_dogrulandi"))) await env.CHAT_MEMORY?.put("webhook_dogrulandi", "1").catch(() => {});
+    return true;
+  }
+  // Telegram'a anahtar henüz kaydedilmediyse (ilk kurulum, geri alma) mesajlar eskisi gibi kabul edilir.
+  return (await kvGet(env, "webhook_koruma")) !== "on";
+}
+
+// Cron: anahtarı mevcut webhook adresine kaydeder. Telegram'ın kendi mesajları reddedilmeye başlarsa
+// önce yeniden kaydeder, yine olmazsa korumayı kapatır ki bot kilitli kalmasın.
+async function webhookKoru(env) {
+  if (!env.CHAT_MEMORY) return;
+  const info = (await tgCall(env.TELEGRAM_BOT_TOKEN, "getWebhookInfo", {}))?.result;
+  if (!info?.url) return;
+  const koruma = await kvGet(env, "webhook_koruma");
+  const reddediliyor = /401/.test(String(info.last_error_message || "")) && Date.now() / 1000 - Number(info.last_error_date || 0) < 16 * 60;
+  if (koruma === "kapali" || (koruma === "on" && !reddediliyor)) return;
+  if (koruma === "on" && (await kvGet(env, "webhook_onarim"))) {
+    await env.CHAT_MEMORY.put("webhook_koruma", "kapali");
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+      chat_id: env.TELEGRAM_USER_ID,
+      text: "⚠️ Sahte mesaj koruması Telegram'la uyuşmadı, bot kilitlenmesin diye kapatıldı.",
+    });
+    return;
+  }
+  const r = await tgCall(env.TELEGRAM_BOT_TOKEN, "setWebhook", {
+    url: info.url,
+    secret_token: await webhookAnahtari(env),
+    ...(info.max_connections ? { max_connections: info.max_connections } : {}),
+    ...(info.allowed_updates ? { allowed_updates: info.allowed_updates } : {}),
+  });
+  if (!r?.ok) return;
+  if (koruma === "on") await env.CHAT_MEMORY.put("webhook_onarim", "1", { expirationTtl: 3600 });
+  await env.CHAT_MEMORY.put("webhook_koruma", "on");
+}
+
 // Daemon'u hiç başlamamış ya da ölmüş üretim podlarını durdurur (otomatik kapanmanın yedeği).
 async function sessizPodlariDurdur(env, running) {
   const kalan = [];
@@ -3029,9 +3075,14 @@ export default {
       }
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
+    if (request.method === "GET" && reqUrl.pathname === "/saglik") {
+      const [koruma, dogrulandi] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi")]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi) });
+    }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
     }
+    if (!(await webhookGecerli(env, request))) return new Response("unauthorized", { status: 401 });
     let update;
     try {
       update = await request.json();
@@ -3099,6 +3150,7 @@ export default {
   },
 
   async scheduled(_event, env) {
+    await webhookKoru(env).catch(() => {});
     try {
       const d = await runpodGql(
         env.RUNPOD_API_KEY,
