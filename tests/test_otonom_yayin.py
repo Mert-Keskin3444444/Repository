@@ -271,8 +271,9 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     import otonom_uretim
     isler, giden, yayin = [], [], []
 
-    def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama):
+    def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz):
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
+        assert (anlatici, tarz) == (("huzun", "duygu") if is_id == "short" else ("", ""))      # alanlar eksikse iş düşmez
         parca = tmp_path / f"otonom_chunk_{is_id}_00.mp4"
         parca.write_bytes(b"x")
         isler.append((prompt.count("|||"), seslendirme.count("|||"), dikey, parca))
@@ -285,7 +286,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yayin.append((m, dikey, otomatik)) or
                    {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
     for tur in ("short", "video"):
-        d.process_job({**YENI, "id": tur, "yayin_turu": tur}, mod)
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"anlatici": "huzun", "tarz": "duygu"} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
     assert not any(i[3].exists() for i in isler)            # yayınlanınca ara parçalar silinir
     assert [(x[1], x[2]) for x in yayin] == [(True, mod == "auto"), (False, mod == "auto")]

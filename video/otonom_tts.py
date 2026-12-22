@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "run
 import ses_profilleri as sp  # noqa: E402
 import tts  # noqa: E402
 
-DENEME = 4
+DENEME = 8
 ADIM, CFG = 10, 2.0
 TEK_NEFES = 600                # tek seferde okutulacak en uzun metin (karakter)
 ILK_SES_EN_AZ = 0.1            # devam okumasında ilk heceden önce kalması gereken sessizlik (sn)
