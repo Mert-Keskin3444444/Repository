@@ -9,7 +9,7 @@ const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").diges
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
 
 const sahne = (i) => ({
-  seslendirme: `Bu ${i}. sahnenin anlatıcı cümlesi burada biter.`,
+  seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır.`,
   prompt: `Scene ${i}. ` + "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3),
 });
 const paket = (n) => ({
@@ -533,4 +533,21 @@ test("kapatılıp yeniden açılan üretim podu eski sayaç yüzünden hemen dur
   p.desiredStatus = "RUNNING";
   await worker.scheduled({}, b.env);
   assert.ok(!b.kayit.gql.some((g) => g.query.includes("podStop")));
+});
+
+test("sahneyi doldurmayan veya 5 saniyeye sığmayan seslendirme yeniden yazdırılır, düzelmezse uyarılır", async () => {
+  for (const [cumle, uyari] of [
+    ["Robot ormanda ışık saçan eski kapıya bakar.", /kısa seslendirme/],
+    ["Küçümsenemeyecek büyüklükteki değirmentaşlarının arkasındaki merdivenlerden karanlıktakilere seslenen kahramanımız sonunda umutsuzluğa kapılmaksızın bekledi.", /uzun seslendirme/],
+  ]) {
+    const p = paket(3);
+    p.sahneler[1].seslendirme = cumle;
+    let n = 0;
+    const iyi = kur({ groq: () => (n++ ? paket(3) : p) });
+    await iyi.dokun("/uret kapı");
+    assert.ok(!iyi.kuyruk()[0].seslendirmeler.includes(cumle));
+    const kotu = kur({ groq: () => p });
+    await kotu.dokun("/uret kapı");
+    assert.match(kotu.son().text, uyari);
+  }
 });
