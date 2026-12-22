@@ -315,7 +315,8 @@ def process_job(job: dict, yt_mode: str) -> None:
     from otonom_uretim import uret_video
 
     sonuc = uret_video(jid, metin["prompt"], metin["seslendirme"], sure, res, tts, is_vertical,
-                       f"{konu} {metin['baslik']}", py_bin, _run_step, asama)
+                       f"{konu} {metin['baslik']}", py_bin, _run_step, asama,
+                       anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""))
     if _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
         _cleanup_intermediate_chunks(sonuc["parcalar"])
 

@@ -30,38 +30,65 @@ KELIME_SN = 3.2         # tempo + uzatma ile bile sığmayacak metin eşiği
 VOXCPM_PY = "/workspace/envs/voxcpm/bin/python"
 CHATTERBOX_PY = "/workspace/envs/tts/bin/python"
 
-# Türkçe ekleri kapsasın diye kelime BAŞINDAN eşleşir ("için" içindeki "cin", "dair" içindeki "ai" sayılmaz).
+# Senaryo yazarı tonu seçmediyse metinden bulunur. Türkçe ekleri kapsasın diye kelime BAŞINDAN eşleşir
+# ("için" içindeki "cin", "dair" içindeki "ai" sayılmaz).
 _RUH_IPUCU = {
     "korku": r"kork|karanl[ıi][kğ]|hayalet|mezar|k[aâ]bus|lanet|cin(?:ler|i|in)?\b|gizem|deh[sş]et|gerilim|[uü]rk[uü]t|horror|haunted|ghost|eerie|creepy",
-    "eglence": r"komik|e[gğ]lence|ne[sş]eli|mizah|[sş]aka\b|[sş]akac|pixar|[cç]izgi film|funny|playful|comedy|cheerful|cartoon",
-    "uzay": r"uzay|galaksi|y[ıi]ld[ıi]z|evren|gezegen|astronot|siber|robot|gelece[kğ]|bilim|space|galaxy|planet|astronaut|cyberpunk|futuristic|nebula",
+    "huzun": r"h[uü]z[uü]n|ayr[ıi]l[ıi]k|veda|yaln[ıi]z|[oö]zle[md]|g[oö]zya[sş]|a[gğ]la[dmry]|yas\b|kaybett|sad\b|lonely|grief|farewell|tears",
+    "eglence": r"komik|e[gğ]lence|ne[sş]eli|mizah|[sş]aka\b|[sş]akac|funny|playful|comedy|cheerful",
+    "belgesel": r"uzay|galaksi|y[ıi]ld[ıi]z|evren|gezegen|astronot|siber|robot|gelece[kğ]|bilim|tarih[iît]|imparator|antik|belgesel|space|galaxy|planet|astronaut|cyberpunk|futuristic|nebula|documentary|ancient",
+    "huzur": r"huzur|dingin|sakin|meditasyon|rahatla|nefes al|serene|peaceful|calm\b|tranquil|meditat",
+    "macera": r"macera|sava[sş]|kovala|ka[cç][ıi][sş]|patlama|yar[ıi][sş]|kahraman|ejderha|adventure|battle|chase|explosion|epic\b|warrior",
+    "masal": r"masal|peri\b|periler|minik|tav[sş]an|[cç]ocuk|prenses|pixar|[cç]izgi film|fairy|storybook|cartoon|bunny",
+}
+# Telegram'daki görsel tarz anahtarlarının duygusu (listede olmayanlar konuşmaz).
+_TARZ_RUHU = {
+    "korku": "korku", "duygu": "huzun", "pixar": "masal", "fener": "masal", "mini": "masal", "viral": "eglence", "doga": "belgesel",
+    "bilimkurgu": "belgesel", "tarih": "belgesel", "mitoloji": "macera", "fantastik": "macera", "asmr": "huzur",
 }
 
 
 class Ruh(NamedTuple):
-    profil: str
-    muzik: str
-    stil: str       # anlatıcının ön konuşmasının tonu (kısa tutulur: uzun tarif sesi bozuyor)
-    isinma: str     # ön konuşma: videoda yer almaz, anlatım bunun devamı olarak okunur (bkz. otonom_tts)
+    muzik: tuple[str, ...]      # bu duyguya uyan parçalar (video/muzik altında)
+    soz: str                    # anlaticilar/<ad>.wav kaydında söylenen sözün birebir yazısı
 
 
+# Her tonun kendi anlatıcısı var. Anlatım bu kaydın devamı olarak okunur: ses, ton ve duygu kayıttan gelir, videodan
+# videoya değişmez (bkz. otonom_tts). Kayıtlar VoxCPM2 ile tariften üretildi, gerçek bir kişinin sesi değildir.
+ANLATICILAR = KOK / "anlaticilar"
 RUHLAR = {
-    "korku": Ruh("kalin_erkek", "gerilim_gizem", "low tense male storyteller, suspenseful and haunting",
-                  "Bu anlatacaklarım geceleri uykunuzu kaçırabilir. Sessiz olun! Siz de duydunuz mu? İşte, yine geldi."),
-    "eglence": Ruh("enerjik_erkek", "komik_neseli", "joyful playful male storyteller, laughing and lively",
-                    "Arkadaşlar, buna inanamayacaksınız! O kadar komik ki, anlatırken bile gülüyorum. Hazır mısınız? Başlıyoruz!"),
-    "uzay": Ruh("akici_erkek", "sakin_ambiyans", "warm male narrator, awe-struck and full of wonder",
-                 "Gökyüzüne hiç gerçekten baktınız mı? Orada akıl almaz bir şey var! Ve her şey, işte o gece başladı."),
-    "sinematik": Ruh("akici_erkek", "sinematik_epik", "warm male storyteller, deeply emotional and expressive",
-                      "Bazı hikâyeler vardır, insanın yüreğine dokunur. İşte bu da onlardan biri! Peki, dinlemeye hazır mısınız?"),
+    "korku": Ruh(("gerilim_gizem/0001", "gerilim_gizem/0002", "gerilim_gizem/0003"),
+                 "Bu anlatacaklarım geceleri uykunuzu kaçırabilir. Sessiz olun, sakın kıpırdamayın! Siz de duydunuz mu? İşte, yine geldi."),
+    "huzun": Ruh(("sakin_ambiyans/0006", "sakin_ambiyans/0007", "sakin_ambiyans/0008", "sakin_ambiyans/0009"),
+                 "Ona söyleyemediğim o kadar çok şey vardı ki. Keşke bir kez daha sarılabilseydim! Şimdi beni duyuyor mudur? Bilmiyorum, ama hâlâ bekliyorum."),
+    "eglence": Ruh(("komik_neseli/0001", "komik_neseli/0002", "komik_neseli/0009", "komik_neseli/0010"),
+                   "Arkadaşlar, buna inanamayacaksınız! O kadar komik ki, anlatırken bile gülüyorum. Hazır mısınız? O zaman başlıyoruz!"),
+    "belgesel": Ruh(("sakin_ambiyans/0004", "sakin_ambiyans/0012", "sinematik_epik/0007"),
+                    "Gökyüzüne hiç gerçekten baktınız mı? Orada akıl almaz bir şey var! Ve her şey, işte o gece, tek bir ışıkla başladı."),
+    "huzur": Ruh(("sakin_ambiyans/0001", "sakin_ambiyans/0003", "sakin_ambiyans/0004"),
+                 "Şimdi derin bir nefes alın. Rüzgârın sesini duyuyor musunuz? Acele etmeyin, bugün hiçbir yere yetişmemiz gerekmiyor."),
+    "macera": Ruh(("sinematik_epik/0006", "sinematik_epik/0008"),
+                  "Artık geri dönüş yoktu! Arkamızda alevler, önümüzde uçurum. Atlayacak mıydık? Bir an bile düşünmeden koşmaya başladık!"),
+    "masal": Ruh(("sakin_ambiyans/0010", "sakin_ambiyans/0011"),
+                 "Bir varmış, bir yokmuş. Uzak bir ormanda minicik bir tavşan yaşarmış! Peki, bu tavşanın sırrı neymiş? Gelin, birlikte öğrenelim."),
+    "sinematik": Ruh(("sinematik_epik/0002", "sinematik_epik/0003", "sinematik_epik/0007"),
+                     "Bazı hikâyeler vardır, insanın yüreğine dokunur. İşte bu da onlardan biri! Peki, dinlemeye hazır mısınız?"),
 }
 
 
-def ruh_bul(metin: str) -> str:
+def _ipucu(metin: str) -> str | None:
     t = (metin or "").replace("İ", "i").replace("I", "ı").lower() + " " + (metin or "").lower()
     puan = {r: len(re.findall(r"\b(?:" + d + ")", t)) for r, d in _RUH_IPUCU.items()}
     en = max(puan, key=puan.get)
-    return en if puan[en] else "sinematik"
+    return en if puan[en] else None
+
+
+def ruh_bul(soz: str, prompt: str = "", anlatici: str = "", tarz: str = "") -> str:
+    """Videonun tonu: senaryo yazarının seçimi, yoksa sözlerdeki ipuçları, yoksa görsel tarz, yoksa görüntü promptu."""
+    secim = os.environ.get("MERT_ANLATICI", "").strip() or anlatici
+    if secim in RUHLAR:
+        return secim
+    return _ipucu(soz) or _TARZ_RUHU.get(tarz) or _ipucu(prompt) or "sinematik"
 
 
 # ---------------------------------------------------------------------------
@@ -115,8 +142,7 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
         is_yolu, sonuc_yolu = os.path.join(klasor, f"tts_{m}.json"), os.path.join(klasor, f"tts_{m}_sonuc.json")
         yollar = [os.path.join(klasor, f"tts_{m}_{i:02d}.wav") for i, _ in dolu]
         with open(is_yolu, "w", encoding="utf-8") as f:
-            json.dump({"motor": m, "profil": os.environ.get("MERT_SES_PROFILI") or RUHLAR[ruh].profil, "tohum": tohum,
-                       "stil": RUHLAR[ruh].stil, "isinma": RUHLAR[ruh].isinma,
+            json.dump({"motor": m, "tohum": tohum, "kayit": str(ANLATICILAR / f"{ruh}.wav"), "kayit_sozu": RUHLAR[ruh].soz,
                        "satirlar": [{"metin": s, "out": y} for (_, s), y in zip(dolu, yollar)]}, f, ensure_ascii=False)
         Path(sonuc_yolu).unlink(missing_ok=True)
         rc, cikti = calistir([py, str(KOK / "otonom_tts.py"), "--is", is_yolu, "--sonuc", sonuc_yolu], 900,
@@ -124,7 +150,7 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
         if rc == 0 and os.path.isfile(sonuc_yolu):
             with open(sonuc_yolu, encoding="utf-8") as f:
                 sonuc = json.load(f)
-            notlar.append(f"seslendirme {m}/{RUHLAR[ruh].profil}, {len(dolu)} satır")
+            notlar.append(f"seslendirme {m}, anlatıcı {ruh}, {len(dolu)} satır")
             notlar += sonuc["uyarilar"]
             return [(i, y, d) for (i, _), y, d in zip(dolu, yollar, sonuc["sureler"])], notlar
         notlar.append(f"{m} seslendirmesi başarısız: {cikti[-200:]}")
@@ -166,42 +192,16 @@ def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn:
 # Müzik ve miks
 # ---------------------------------------------------------------------------
 MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
-_GERILIM_AKORLARI = [(38, 45, 50, 53), (36, 43, 48, 51), (34, 41, 46, 50), (33, 40, 45, 49)]   # MIDI, 4 sn'lik ölçüler
-
-
-def gerilim_sentezi(sure: float, tohum: int = 0) -> np.ndarray:
-    """Gerilim yatağı: minör pad + seyrek çan + yankı (48 kHz mono). Seçkide bu türde güvenli CC0 parça yok."""
-    rng = np.random.RandomState(tohum)
-    n, olcu = int(round(sure * SR)), 4.0
-    x = np.zeros(n + 2 * SR, np.float64)
-    for k in range(int(np.ceil(sure / olcu))):
-        akor, bas = _GERILIM_AKORLARI[k % 4], int(k * olcu * SR)
-        m = min(int((olcu + 1.2) * SR), len(x) - bas)
-        t = np.arange(m) / SR
-        zarf = np.minimum(1, t / 0.9) * np.clip((olcu + 1.2 - t) / 1.2, 0, 1)
-        for nota in akor:
-            for ayar in (0.997, 1.0, 1.003):
-                f, faz = 440 * 2 ** ((nota - 69) / 12) * ayar, rng.uniform(0, 2 * np.pi, 4)
-                x[bas:bas + m] += zarf * sum(np.sin(2 * np.pi * f * h * t + faz[h - 1]) / h ** 2 for h in range(1, 5)) / 12
-        b = bas + int(rng.uniform(1, 3) * SR)
-        t = np.arange(min(2 * SR, len(x) - b)) / SR
-        f = 440 * 2 ** ((akor[rng.randint(4)] + 24 - 69) / 12)
-        x[b:b + len(t)] += 0.3 * np.minimum(1, t / 0.005) * np.exp(-2.5 * t) * np.sin(2 * np.pi * f * t)
-    ir_n = int(1.6 * SR)
-    ir = rng.standard_normal(ir_n) * np.exp(-4 * np.arange(ir_n) / SR)
-    boy = 1 << int(np.ceil(np.log2(len(x) + ir_n)))
-    yanki = np.fft.irfft(np.fft.rfft(x, boy) * np.fft.rfft(ir / np.sqrt(np.sum(ir ** 2)), boy), boy)[:len(x)]
-    x = (x + 0.35 * yanki)[:n]
-    return (0.3 * x / np.max(np.abs(x))).astype(np.float32)
 
 
 def muzik_sec(ruh: str, sure: float, tohum: int):
-    if ruh == "korku":
-        return gerilim_sentezi(sure, tohum), "müzik: gerilim yatağı (sentez)"
     import muzik_kutuphanesi as mk
 
-    x, bilgi, _ = mk.parca_uret(RUHLAR[ruh].muzik, sure, tohum, MUZIK_DIZIN)
-    return x, f"müzik {bilgi['dosya']} ({bilgi['lisans']})"
+    katalog, _ = mk.katalog_yukle(MUZIK_DIZIN)
+    klipler = {k["dosya"]: k for tur in katalog.values() for k in tur}
+    secenek = RUHLAR[ruh].muzik
+    k = klipler[secenek[tohum % len(secenek)] + ".opus"]
+    return mk.sureye_uydur(mk.oku(k["yol"]), sure, tohum), f"müzik {k['dosya']} ({k['lisans']})"
 
 
 def _wav_oku(yol: str, tempo: float = 1.0) -> np.ndarray:

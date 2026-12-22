@@ -2,18 +2,17 @@
 """Mert Engine — sahne sahne Türkçe seslendirme (motor ortamında alt süreç olarak çalışır).
 
 Kullanım: <motor python> video/otonom_tts.py --is is.json --sonuc sonuc.json
-is.json   : {"motor": "voxcpm2|trendyol|chatterbox", "profil": "akici_erkek", "tohum": 1, "stil": "...",
-             "isinma": "ön konuşma metni", "satirlar": [{"metin": "...", "out": "/yol/0.wav"}]}
+is.json   : {"motor": "voxcpm2|trendyol|chatterbox", "tohum": 1, "kayit": "anlatıcı.wav",
+             "kayit_sozu": "kayıtta söylenen söz", "satirlar": [{"metin": "...", "out": "/yol/0.wav"}]}
 sonuc.json: {"sureler": [sn, ...], "uyarilar": [...]}
 
-Hikâye tek nefeste, duygulu bir ön konuşmanın devamı olarak okunur, sonra satırlara bölünür: satır satır okuyunca
+Hikâye tek nefeste, anlatıcının duygulu kaydının devamı olarak okunur, sonra satırlara bölünür: satır satır okuyunca
 anlatıcının tonu cümleden cümleye 5-6 yarım ton sıçrıyordu. Kalite kapısından geçmeyen okuma (yarıda kesilmiş, aşırı
-hızlı/yavaş, ilk hecesi sıfırdan başlayan) başka tohumla yenilenir. Referans ve ön konuşma sabittir.
+hızlı/yavaş, ilk hecesi sıfırdan başlayan) başka tohumla yenilenir. Kayıt sabittir.
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import sys
@@ -26,7 +25,7 @@ import ses_profilleri as sp  # noqa: E402
 import tts  # noqa: E402
 
 DENEME = 4
-ISINMA_DENEME = 6
+ADIM, CFG = 10, 2.0
 TEK_NEFES = 600                # tek seferde okutulacak en uzun metin (karakter)
 ILK_SES_EN_AZ = 0.1            # devam okumasında ilk heceden önce kalması gereken sessizlik (sn)
 ON_PAY = 0.12                  # kırpmada ilk heceden önce bırakılan pay: yumuşak ünsüzler (s, f, h) kesilmesin
@@ -55,22 +54,6 @@ def satir_kusuru(wav: np.ndarray, sr: int, metin: str) -> str | None:
     if son > 0.35 * genel:
         return "son hece yarıda kesilmiş"
     return None
-
-
-def referans_sec(motor: str, profil, a) -> str | None:
-    """Profil referansı; ses dosyası yoksa VoxCPM kendi tasarladığı (diske kilitlenen) sese düşer."""
-    try:
-        return sp.ref_referansi(profil, tts.SES_KLASORU)
-    except FileNotFoundError as exc:
-        if motor == "chatterbox":
-            raise
-        print(f"[otonom_tts] {exc}; tasarlanmış ses kullanılacak", file=sys.stderr)
-        yol = sp.tasarim_yolu(profil, tts.SES_KLASORU)
-        if sp.tasarim_onbellek_gecerli(yol, profil):
-            a.ref_metin = sp.tasarim_metni(yol)
-            return yol
-        a._tasarim_profili = profil
-        return None
 
 
 def _chatterbox_onbellegi() -> None:
@@ -121,50 +104,14 @@ def satirlara_bol(wav: np.ndarray, sr: int, metinler: list[str]) -> list[np.ndar
     return None if any(satir_kusuru(p, sr, m) for p, m in zip(parcalar, metinler)) else parcalar
 
 
-def _uret_vox(model, metin: str, ref, onceki, adim: int, cfg: float) -> np.ndarray:
-    """onceki=(wav, metin) verilirse söz onun devamı olarak okunur."""
-    kw = dict(text=metin, cfg_value=cfg, inference_timesteps=adim, retry_badcase=True)
-    if ref:
-        kw["reference_wav_path"] = ref
-    if onceki:
-        kw.update(prompt_wav_path=onceki[0], prompt_text=onceki[1])
-    return np.asarray(model.generate(**kw), np.float32)
-
-
-def isinma_hazirla(model, motor: str, profil, ref: str, stil: str, metin: str, adim: int, sr: int):
-    """Anlatıcının duygulu ön konuşması: (wav, metin). Bir kez üretilir, diske kilitlenir.
+def _uret_vox(model, metin: str, onceki: tuple[str, str], adim: int, cfg: float) -> np.ndarray:
+    """Metni, anlatıcının kaydının (wav yolu, söylediği söz) devamı olarak okutur.
 
     VoxCPM yalnız referansla çağrılınca ilk karede, sessizlik bırakmadan konuşmaya başlıyor ve ilk hece bazen
     bozuk çıkıyor ("Kuklacının" yerine "Tuklacının"). Gerçek bir konuşmanın DEVAMI olarak okuyunca önce nefes payı
-    bırakıyor, ilk hece temiz geliyor; ton ve duygu da ön konuşmadan taşınıyor. Kilitli olduğu için anlatıcı
-    sahneden sahneye ve videodan videoya aynı kalır."""
-    import soundfile as sf
-
-    kimlik = hashlib.sha1(json.dumps([motor, stil, metin, os.path.getsize(ref)]).encode()).hexdigest()[:10]
-    yol = os.path.join(tts.SES_KLASORU, "profiller", f"{profil.ad}_isinma_{kimlik}.wav")
-    if os.path.isfile(yol):
-        return yol, metin
-    x, ref_sr = sf.read(ref, dtype="float32", always_2d=True)
-    hedef_f0 = sp._f0_medyan(x.mean(1), ref_sr)
-    adaylar = []
-    for d in range(ISINMA_DENEME):
-        sp._tohumla(7000 + d)
-        wav = _uret_vox(model, f"({stil}){metin}", ref, None, adim, 2.0)
-        f0 = sp.f0_izi(wav, sr)
-        if satir_kusuru(wav, sr, metin) or f0.size < 20:
-            continue
-        ton = 12 * np.log2(f0 / np.median(f0))
-        sapma = abs(12 * np.log2(np.median(f0) / hedef_f0)) if np.isfinite(hedef_f0) else 0.0
-        # Aynı ses kalsın (en çok 4 yarım ton), içlerinden en canlı ezgili olan seçilsin
-        adaylar.append((sapma <= 4, -sapma if sapma > 4 else np.percentile(ton, 90) - np.percentile(ton, 10), d, wav))
-    if not adaylar:
-        return None
-    wav = max(adaylar, key=lambda a: a[:3])[3]
-    os.makedirs(os.path.dirname(yol), exist_ok=True)
-    sf.write(yol + ".tmp.wav", wav * min(1.0, 0.95 / float(np.max(np.abs(wav)))), sr)
-    os.replace(yol + ".tmp.wav", yol)
-    print(f"[otonom_tts] ön konuşma kilitlendi: {yol}", flush=True)
-    return yol, metin
+    bırakıyor, ilk hece temiz geliyor; ton ve duygu da kayıttan taşınıyor."""
+    return np.asarray(model.generate(text=metin, reference_wav_path=onceki[0], prompt_wav_path=onceki[0], prompt_text=onceki[1],
+                                     cfg_value=cfg, inference_timesteps=adim, retry_badcase=True), np.float32)
 
 
 def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool) -> tuple[list[np.ndarray], list[str]]:
@@ -208,34 +155,25 @@ def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool) -> tuple
 def uret(is_: dict) -> dict:
     import soundfile as sf
 
-    motor, profil = is_["motor"], sp.profil_al(is_["profil"])
-    a = SimpleNamespace(temizle=False, derle=False, adim=profil.adim or 0, cfg=profil.cfg, stil=None, ref_metin=None,
-                        ara=profil.ara or 0.25, dogal=False, lang="tr", exaggeration=0.65, _tasarim_profili=None)
-    ref = referans_sec(motor, profil, a)
+    motor, onceki = is_["motor"], (is_["kayit"], is_["kayit_sozu"])
     metinler = [tts.metni_hazirla(s["metin"]) for s in is_["satirlar"]]
-    onceki = None
     if motor == "chatterbox":
         # 0.92 yoğunluk konuşmayı hızlandırıp bozuyordu; ifadeli okuma için önerilen çift: ~0.7 / cfg ~0.3-0.4
-        a.cfg = 0.4
+        a = SimpleNamespace(ara=0.25, dogal=False, lang="tr", exaggeration=0.65, cfg=0.4)
         _chatterbox_onbellegi()
         from chatterbox.mtl_tts import S3GEN_SR as sr
 
         def uret_(m):
-            return tts.chatterbox_uret([m], ref, a)[0]
+            return tts.chatterbox_uret([m], onceki[0], a)[0]
     else:
         from voxcpm import VoxCPM
         model = VoxCPM.from_pretrained(hf_model_id=tts.MOTORLAR[motor], load_denoiser=False, optimize=False)
-        sr, adim = model.tts_model.sample_rate, a.adim or (16 if motor == "trendyol" else 10)
-        if a._tasarim_profili is not None:
-            ref = sp.tasarim_referansi_uret(model, profil, tts.SES_KLASORU, sr)
-        onceki = isinma_hazirla(model, motor, profil, ref, is_["stil"], is_["isinma"], adim, sr)
+        sr = model.tts_model.sample_rate
 
         def uret_(m):
-            return _uret_vox(model, m, ref, onceki, adim, 2.0)
+            return _uret_vox(model, m, onceki, ADIM, CFG)
 
-    parcalar, uyarilar = anlat(uret_, metinler, sr, int(is_.get("tohum", 1)), onceki is not None)
-    if motor != "chatterbox" and onceki is None:
-        uyarilar.append("ön konuşma üretilemedi, ilk hece garantisi yok")
+    parcalar, uyarilar = anlat(uret_, metinler, sr, int(is_.get("tohum", 1)), motor != "chatterbox")
     sureler = []
     rampa = np.linspace(0, 1, sr // 100, dtype=np.float32)
     tepe = max(0.95, max(float(np.max(np.abs(p))) for p in parcalar)) / 0.95       # tek kazanç: satırların dengesi korunur

@@ -120,12 +120,112 @@
   "sr": 48000
  },
  {
-  "dosya": "sakin_ambiyans/0005.opus",
+  "dosya": "sakin_ambiyans/0006.opus",
   "tur": "sakin_ambiyans",
   "lisans": "CC0-1.0",
-  "kaynak_url": "https://opengameart.org/content/harmony-in-the-mists",
-  "id": "opengameart:/content/harmony-in-the-mists#harmony_in_the_mists_loop.flac",
-  "ad": "Harmony in the Mists / harmony_in_the_mists_loop.flac",
+  "kaynak_url": "https://opengameart.org/content/emotional-piano-0",
+  "id": "opengameart:/content/emotional-piano-0#emotional_piano_2.ogg",
+  "ad": "Emotional Piano / emotional_piano_2.ogg",
+  "sure": 42.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "sakin_ambiyans/0007.opus",
+  "tur": "sakin_ambiyans",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/emotional-piano-loop",
+  "id": "opengameart:/content/emotional-piano-loop#Piano%20Loop.wav",
+  "ad": "Emotional piano loop / Piano%20Loop.wav",
+  "sure": 27.8,
+  "sr": 48000
+ },
+ {
+  "dosya": "sakin_ambiyans/0008.opus",
+  "tur": "sakin_ambiyans",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/sadness",
+  "id": "opengameart:/content/sadness#Sadness_0.ogg",
+  "ad": "Sadness / Sadness_0.ogg",
+  "sure": 25.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "sakin_ambiyans/0009.opus",
+  "tur": "sakin_ambiyans",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/snowfall",
+  "id": "opengameart:/content/snowfall#Snowfall_0.ogg",
+  "ad": "Snowfall / Snowfall_0.ogg",
+  "sure": 42.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "sakin_ambiyans/0010.opus",
+  "tur": "sakin_ambiyans",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/happy-lullaby-song17",
+  "id": "opengameart:/content/happy-lullaby-song17#song17.mp3",
+  "ad": "Happy Lullaby (song17) / song17.mp3",
+  "sure": 39.5,
+  "sr": 48000
+ },
+ {
+  "dosya": "sakin_ambiyans/0011.opus",
+  "tur": "sakin_ambiyans",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/magic-town",
+  "id": "opengameart:/content/magic-town#Magic%20Town_0.mp3",
+  "ad": "Magic Town / Magic%20Town_0.mp3",
+  "sure": 42.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "sakin_ambiyans/0012.opus",
+  "tur": "sakin_ambiyans",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/the-magnificent-cosmos",
+  "id": "opengameart:/content/the-magnificent-cosmos#the_magnificent_cosmos.mp3",
+  "ad": "The Magnificent Cosmos / the_magnificent_cosmos.mp3",
+  "sure": 42.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "sinematik_epik/0008.opus",
+  "tur": "sinematik_epik",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/battle-theme-a",
+  "id": "opengameart:/content/battle-theme-a#battleThemeA.mp3",
+  "ad": "Battle Theme A / battleThemeA.mp3",
+  "sure": 42.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "gerilim_gizem/0001.opus",
+  "tur": "gerilim_gizem",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/creepy-ambient-loop",
+  "id": "opengameart:/content/creepy-ambient-loop#creepyloop-v2_0.ogg",
+  "ad": "Creepy Ambient Loop / creepyloop-v2_0.ogg",
+  "sure": 42.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "gerilim_gizem/0002.opus",
+  "tur": "gerilim_gizem",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/dark-environment-horror-games",
+  "id": "opengameart:/content/dark-environment-horror-games#GoshtPiano2.ogg",
+  "ad": "Dark environment / Horror games / GoshtPiano2.ogg",
+  "sure": 42.0,
+  "sr": 48000
+ },
+ {
+  "dosya": "gerilim_gizem/0003.opus",
+  "tur": "gerilim_gizem",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/deep-space-array",
+  "id": "opengameart:/content/deep-space-array#Spacearray_0.ogg",
+  "ad": "Deep Space Array / Spacearray_0.ogg",
   "sure": 42.0,
   "sr": 48000
  }

@@ -304,7 +304,7 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
 
 
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
-               py: str, calistir, asama) -> dict:
+               py: str, calistir, asama, anlatici: str = "", tarz: str = "") -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...]}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True."""
@@ -326,7 +326,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     asama("1/2 Görüntü bitti, seslendirme yapılıyor")
     video_sn = parca * PARCA_SN
     metinler = oa.sigdir(oa.satirlari_ayir(seslendirme), video_sn)
-    ruh = oa.ruh_bul(f"{konu} {seslendirme} {prompt}")
+    ruh = oa.ruh_bul(f"{konu} {seslendirme}", prompt, anlatici, tarz)
     satirlar, ses_notlari = oa.seslendirme_hazirla(metinler, ruh, tts, klasor, calistir, tohum)
     notlar += ses_notlari
     baslar = sahne_baslari(len(metinler), parca)
