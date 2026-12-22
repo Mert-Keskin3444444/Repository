@@ -24,6 +24,8 @@ YASAK = [
     (r"(?:os\.environ|getenv)\s*[\[(.]\s*(?:get\s*\()?\s*[\"'](?:ANTHROPIC|OPENAI|GEMINI|GOOGLE)_API_KEY",
      "dış LLM API anahtarı okuma"),
 ]
+# Mert'in bilinçli istisnası (PR #321): yalnız Telegram botu Worker'ı Gemini'yi yedek sohbet modeli olarak çağırır.
+ISTISNA = {("video/telegram/cloudflare_worker.js", "generativelanguage.googleapis.com")}
 PAKET = re.compile(r"^\s*[\"']?(anthropic|openai|google-generativeai|google-genai|cohere|mistralai)\b",
                    re.IGNORECASE | re.MULTILINE)
 
@@ -41,6 +43,8 @@ def test_uretim_kodunda_dis_llm_api_yok():
         metin = yol.read_text(encoding="utf-8", errors="replace")
         for desen, ad in YASAK:
             for m in re.finditer(desen, metin, re.MULTILINE):
+                if (yol.relative_to(KOK).as_posix(), m.group(0)) in ISTISNA:
+                    continue
                 satir = metin.count("\n", 0, m.start()) + 1
                 ihlaller.append(f"{yol.relative_to(KOK)}:{satir}: {ad}: {m.group(0).strip()[:60]}")
     assert not ihlaller, "Sıfır Dış Yapay Zekâ Bağımlılığı ihlali:\n" + "\n".join(ihlaller)

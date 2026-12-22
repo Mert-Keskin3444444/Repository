@@ -1,8 +1,8 @@
 """Mert Engine — RunPod VDS Otonom Kuyruk, Render & YouTube Yayin Daemonu.
 
 Cloudflare Worker (/kuyruk_api) uzerinden uret_kuyruk JSON'unu 1'er 1'er ceker,
-gercek video/generate.py ile render alir, yt_upload_mode == "auto" ise
-video/yayinla.py calistir ile YouTube'a yukler, sonucu Telegram'a bildirir
+render alir ve YouTube'a yukler: yt_upload_mode == "auto" ise herkese acik, degilse
+GIZLI (Telegram'daki "Yayinla" butonu herkese acar). Sonucu Telegram'a bildirir
 ve kuyruk bos kaldiginda podu otomatik durdurur ($0/saat).
 """
 from __future__ import annotations
@@ -10,9 +10,14 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from otonom_yayin import is_metinleri, youtube_yayinla  # noqa: E402
 
 WORKER_BASE = os.environ.get(
     "MERT_WORKER_URL",
@@ -23,16 +28,24 @@ RUNPOD_POD_ID = os.environ.get("RUNPOD_POD_ID", "").strip()
 POLL_SEC = int(os.environ.get("MERT_POLL_SEC", "5"))
 IDLE_STOP_SEC = int(os.environ.get("MERT_IDLE_STOP_SEC", "60"))
 RENDER_TIMEOUT_SEC = int(os.environ.get("MERT_RENDER_TIMEOUT_SEC", "3600"))
+# Worker'a hic ulasilamiyorsa pod sonsuza dek ucret yazmasin
+ERISIM_YOK_STOP_SEC = int(os.environ.get("MERT_ERISIM_YOK_STOP_SEC", "600"))
+EN_FAZLA_DENEME = 2
+# Takilan render/ffmpeg podu saatlerce acik tutmasin: bir isin toplam sure siniri
+IS_SINIRI_SEC = int(os.environ.get("MERT_IS_SINIRI_SEC", "10800"))
+NABIZ_SEC = 600
+_is_bitis = float("inf")
+DURUM_DOSYASI = os.environ.get("MERT_DURUM_DOSYASI", "/workspace/queue/otonom_isler.json")
 
 
-def _http_json(url: str, method: str = "GET", payload: dict | None = None, headers: dict | None = None) -> dict:
+def _http_json(url: str, method: str = "GET", payload: dict | None = None, headers: dict | None = None, timeout: int = 20) -> dict:
     hdrs = {"User-Agent": "MertEngineDaemon/1.0", **(headers or {})}
     data = None
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         hdrs["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -42,31 +55,106 @@ def _pick_python() -> str:
 
 
 def fetch_queue() -> dict:
-    return _http_json(f"{WORKER_BASE}/kuyruk_api", headers={"x-mert-key": RUNPOD_API_KEY})
+    # Oto-Fabrika aciksa Worker bu cagrida senaryo yazar; 20 sn yetmez
+    return _http_json(f"{WORKER_BASE}/kuyruk_api", headers={"x-mert-key": RUNPOD_API_KEY}, timeout=60)
 
 
-def notify_done(job_id: str, message: str) -> None:
-    _http_json(
-        f"{WORKER_BASE}/kuyruk_api/done",
-        method="POST",
-        payload={"id": job_id, "message": message},
-        headers={"x-mert-key": RUNPOD_API_KEY},
-    )
+def bildir(payload: dict, deneme: int = 3) -> bool:
+    """Worker'a bildirim gonderir; ASLA exception firlatmaz (ag hatasi isi yeniden baslatmasin)."""
+    for i in range(deneme):
+        try:
+            _http_json(f"{WORKER_BASE}/kuyruk_api/done", method="POST", payload=payload, headers={"x-mert-key": RUNPOD_API_KEY})
+            return True
+        except Exception as exc:
+            print(f"[daemon] bildirim {i + 1}/{deneme} basarisiz: {exc}")
+            if i + 1 < deneme:
+                time.sleep(3 * (i + 1))
+    return False
 
 
-def terminate_self_pod() -> None:
-    """Pod konteynerini siler (esp5gmxb9r 600 GB ag diskine DOKUNMAZ)."""
+def _durum_oku() -> dict:
+    try:
+        with open(DURUM_DOSYASI, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _durum_yaz(durum: dict) -> None:
+    os.makedirs(os.path.dirname(DURUM_DOSYASI), exist_ok=True)
+    gecici = f"{DURUM_DOSYASI}.tmp"
+    with open(gecici, "w", encoding="utf-8") as f:
+        json.dump(dict(list(durum.items())[-200:]), f, ensure_ascii=False)
+    os.replace(gecici, DURUM_DOSYASI)
+
+
+def isi_bitir(payload: dict) -> None:
+    """Isi once diske 'bitti' yazar, sonra bildirir: bildirim dusse bile ayni video tekrar uretilip yuklenmez."""
+    durum = _durum_oku()
+    durum[payload["id"]] = {"bitti": True, "bildirim": payload}
+    _durum_yaz(durum)
+    if bildir(payload):
+        durum[payload["id"]] = {"bitti": True}
+        _durum_yaz(durum)
+
+
+def siradaki_is(queue: list[dict]) -> dict | None:
+    """Bitmis isleri kuyruktan dusurur, tekrar tekrar cokeni birakir, uretilecek ilk isi dondurur."""
+    durum = _durum_oku()
+    for job in queue:
+        jid = str(job.get("id", ""))
+        kayit = durum.get(jid, {})
+        if kayit.get("bitti"):
+            # KV gec tutarli: biten is listede gorunebilir. Ulasmamis bildirim varsa simdi gonder.
+            if bildir(kayit.get("bildirim") or {"id": jid, "sessiz": True}, deneme=1):
+                durum[jid] = {"bitti": True}
+                _durum_yaz(durum)
+            continue
+        if kayit.get("deneme", 0) >= EN_FAZLA_DENEME:
+            isi_bitir({"id": jid, "message": f"❌ ÜRETİM BIRAKILDI: {job.get('baslik') or job.get('konu')}\n"
+                                             f"{EN_FAZLA_DENEME} denemede de tamamlanamadı: {kayit.get('hata', 'pod yarıda kapandı')}"})
+            durum = _durum_oku()
+            continue
+        durum[jid] = {"deneme": kayit.get("deneme", 0) + 1, "hata": kayit.get("hata", "pod yarıda kapandı")}
+        _durum_yaz(durum)
+        return job
+    return None
+
+
+def terminate_self_pod() -> bool:
+    """Pod konteynerini siler (esp5gmxb9r ag diskine DOKUNMAZ). Silinemezse durdurmayi dener."""
     if not RUNPOD_API_KEY or not RUNPOD_POD_ID:
-        return
-    query = 'mutation($id: String!) { podTerminate(input: { podId: $id }) }'
-    _http_json(
-        f"https://api.runpod.io/graphql?api_key={RUNPOD_API_KEY}",
-        method="POST",
-        payload={"query": query, "variables": {"id": RUNPOD_POD_ID}},
-    )
+        return False
+    for query in (
+        "mutation($id: String!) { podTerminate(input: { podId: $id }) }",
+        "mutation($id: String!) { podStop(input: { podId: $id }) { id desiredStatus } }",
+    ):
+        try:
+            yanit = _http_json(
+                f"https://api.runpod.io/graphql?api_key={RUNPOD_API_KEY}",
+                method="POST",
+                payload={"query": query, "variables": {"id": RUNPOD_POD_ID}},
+            )
+            if not yanit.get("errors"):
+                return True
+            print(f"[daemon] pod kapatma reddedildi: {yanit['errors'][0].get('message')}")
+        except Exception as exc:
+            print(f"[daemon] pod kapatma hatasi: {type(exc).__name__}")
+    return False
+
+
+def _nabiz_dongusu() -> None:
+    """Worker'a 'daemon yasiyor' der; nabiz kesilirse Worker podu kendisi durdurur."""
+    while True:
+        bildir({"nabiz": RUNPOD_POD_ID}, deneme=1)
+        time.sleep(NABIZ_SEC)
 
 
 def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = None) -> tuple[int, str]:
+    kalan = _is_bitis - time.time()
+    if kalan <= 0:
+        return 1, f"iş süre sınırı aşıldı ({IS_SINIRI_SEC} sn)"
+    timeout = min(timeout, kalan)
     try:
         env = {**os.environ, **(extra_env or {})}
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
@@ -120,87 +208,6 @@ def _latest_mp4_fps(video_path: str | None = None) -> float | None:
         return None
 
 
-def upload_mp4_to_youtube(video_path: str, title: str, description: str) -> tuple[bool, str]:
-    """YOUTUBE_REFRESH_TOKEN ile access_token alip mp4'u dogrudan YouTube'a yukler (stdlib)."""
-    cid = os.environ.get("YOUTUBE_CLIENT_ID", "").strip()
-    csec = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
-    rtok = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
-    if not (cid and csec and rtok):
-        return False, "YouTube OAuth env eksik"
-    if not os.path.isfile(video_path):
-        return False, f"Dosya yok: {video_path}"
-    try:
-        import urllib.parse
-        tok_data = urllib.parse.urlencode({
-            "client_id": cid,
-            "client_secret": csec,
-            "refresh_token": rtok,
-            "grant_type": "refresh_token",
-        }).encode("utf-8")
-        req = urllib.request.Request("https://oauth2.googleapis.com/token", data=tok_data, method="POST")
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            access_token = json.loads(resp.read().decode("utf-8"))["access_token"]
-
-        privacy = os.environ.get("MERT_YT_PRIVACY", "public").strip() or "public"
-        tags = ["ai", "yapayzeka", "turkce", "SessizKazanc"]
-        if "#shorts" in (description or "").lower():
-            tags.insert(0, "shorts")
-        meta = json.dumps({
-            "snippet": {
-                "title": title[:95] or "Mert Engine AI Video",
-                "description": description[:4500],
-                "tags": tags,
-                "categoryId": "24",
-                "defaultLanguage": "tr",
-                "defaultAudioLanguage": "tr",
-            },
-            "status": {
-                "privacyStatus": privacy,
-                "selfDeclaredMadeForKids": False,
-            },
-        }).encode("utf-8")
-        with open(video_path, "rb") as f:
-            video_bytes = f.read()
-
-        boundary = "===MertEngineUploadBoundary==="
-        body = (
-            f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode("utf-8")
-            + meta
-            + f"\r\n--{boundary}\r\nContent-Type: video/mp4\r\n\r\n".encode("utf-8")
-            + video_bytes
-            + f"\r\n--{boundary}--\r\n".encode("utf-8")
-        )
-        ureq = urllib.request.Request(
-            "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=multipart&part=snippet,status",
-            data=body,
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": f"multipart/related; boundary={boundary}",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(ureq, timeout=600) as uresp:
-            res = json.loads(uresp.read().decode("utf-8"))
-        vid = res.get("id", "")
-        if vid:
-            _extract_and_upload_thumbnail(video_path, vid, access_token, title=title)
-            import random as _rnd
-            _comment_templates = [
-                f"Bu video hosunuza gittiyse begenmeyi ve abone olmayi unutmayin! Bir sonraki videoda ne gormek istersiniz? Yorumlarda yazin! 👇🔥",
-                f"Yapay zeka ile sinirlar zorlanmaya devam ediyor! Sizce sonraki video hangi konuda olsun? Fikirlerinizi bekliyorum! 💡👇",
-                f"Bu sahneyi nasil buldunuz? Begendiyseniz arkadalarinizla paylasin, bir sonraki videoda gormek istediginiz konuyu yorumlara yazin! 🎬👇",
-                f"Her yeni video daha da iyiye gidiyor! Siz de bu yolculugun parcasi olun — abone olun ve bildirim zilini acin! 🔔✨",
-            ]
-            _post_youtube_first_comment(
-                vid,
-                access_token,
-                _rnd.choice(_comment_templates),
-            )
-        return (bool(vid), f"https://youtu.be/{vid}" if vid else str(res)[:200])
-    except Exception as exc:
-        return False, f"{type(exc).__name__}: {exc}"
-
-
 def _fetch_runpod_balance() -> float | None:
     """RunPod GraphQL uzerinden kalan bakiyeyi ($) dondurur; hata olursa None."""
     if not RUNPOD_API_KEY:
@@ -215,79 +222,6 @@ def _fetch_runpod_balance() -> float | None:
         return float(val) if val is not None else None
     except Exception:
         return None
-
-
-def _post_youtube_first_comment(video_id: str, access_token: str, text: str) -> None:
-    """YouTube videosuna etkilesim cekici ilk yorumu atar (scope yoksa sessizce gecer)."""
-    try:
-        payload = json.dumps({
-            "snippet": {
-                "videoId": video_id,
-                "topLevelComment": {
-                    "snippet": {"textOriginal": text[:500]}
-                },
-            }
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "https://www.googleapis.com/youtube/v3/commentThreads?part=snippet",
-            data=payload,
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=20):
-            pass
-    except Exception:
-        pass
-
-
-def _extract_and_upload_thumbnail(video_path: str, video_id: str, access_token: str, title: str = "") -> None:
-    """Videonun ortasindan JPEG kapak karesi cikarip (varsa baslik yazili) YouTube'a yukler."""
-    thumb_path = f"{video_path}.thumb.jpg"
-    try:
-        clean_t = " ".join((title or "").split())[:42].replace("\\", " ").replace("'", "").replace(":", " ").replace("%", "")
-        vf_args: list[str] = []
-        if clean_t:
-            vf_args = [
-                "-vf",
-                f"drawtext=text='{clean_t}':fontcolor=white:fontsize=54:box=1:boxcolor=black@0.65:boxborderw=16:x=(w-text_w)/2:y=h-text_h-80",
-            ]
-        rc = subprocess.run(
-            ["ffmpeg", "-y", "-ss", "1.5", "-i", video_path, *vf_args, "-frames:v", "1", "-q:v", "2", thumb_path],
-            capture_output=True,
-            timeout=30,
-        ).returncode
-        if rc != 0 or not os.path.isfile(thumb_path):
-            subprocess.run(
-                ["ffmpeg", "-y", "-ss", "1.5", "-i", video_path, "-frames:v", "1", "-q:v", "2", thumb_path],
-                capture_output=True,
-                timeout=30,
-            )
-        if not os.path.isfile(thumb_path):
-            return
-        with open(thumb_path, "rb") as f:
-            jpg = f.read()
-        req = urllib.request.Request(
-            f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={video_id}",
-            data=jpg,
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": "image/jpeg",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=30) as _:
-            pass
-    except Exception:
-        pass
-    finally:
-        try:
-            if os.path.isfile(thumb_path):
-                os.remove(thumb_path)
-        except OSError:
-            pass
 
 
 _NVENC_CACHE: list[str] | None = None
@@ -366,9 +300,12 @@ def _cleanup_intermediate_chunks(chunk_files: list[str]) -> int:
 
 
 def process_job(job: dict, yt_mode: str) -> None:
+    global _is_bitis
+    _is_bitis = time.time() + IS_SINIRI_SEC
     jid = str(job.get("id", ""))
     konu = str(job.get("konu", "Bilinmeyen konu"))
-    prompt_text = str(job.get("prompt") or konu).strip()
+    metin = is_metinleri(job)
+    prompt_text = metin["prompt"]
     sure = int(job.get("sure", 15))
     sahneler = int(job.get("sahneler", 2))
     res = str(job.get("cozunurluk", "720p60"))
@@ -377,24 +314,23 @@ def process_job(job: dict, yt_mode: str) -> None:
     py_bin = _pick_python()
     t0 = time.time()
 
-    t0 = time.time()
-    notify_done(
-        "",
-        f"🎬 VDS ÜRETİM BAŞLADI (#{jid})\n"
-        f"• Konu: {konu}\n"
-        f"• Ayarlar: {sure}sn • {sahneler} sahne • {res} • TTS: {tts}\n"
-        f"• Yayın modu: {yt_mode}",
-    )
+    def asama(yazi: str) -> None:
+        bildir({"ilerleme": {"is_id": jid, "baslik": metin["baslik"], "asama": yazi}}, deneme=1)
+
+    asama(f"1/2 Görüntü ve ses üretiliyor ({sure} sn • {res} • Ses: {tts})")
+
+    # Onceki denemede uretilip yuklenemeyen video: yeniden render etmeden yalniz yayinla
+    hazir = str(job.get("hazir_video") or "")
+    if hazir:
+        var = os.path.isfile(hazir)
+        _yayinla_ve_bitir(job, metin, yt_mode, hazir if var else None, yayin_turu != "video", True, t0,
+                          [] if var else [f"dosya bulunamadı: {hazir}"], asama)
+        return
 
     notes: list[str] = []
     render_ok = True
     # A40 (44 GB) OOM korumasi: Wan 2.1 native 720p uretip --hd60 ile 1080p60'a buyutulur
     gen_res = "720p"
-    import re as _re_p
-    m_en = _re_p.search(r"(?:İngilizce|Ingilizce|English)[^:\n]*:\s*([^\n]+)", prompt_text, _re_p.IGNORECASE)
-    if m_en and len(m_en.group(1).strip()) > 30:
-        prompt_text = m_en.group(1).strip()
-
     if yayin_turu in ("short", "video"):
         is_vertical = yayin_turu == "short"
     else:
@@ -402,7 +338,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     if os.path.exists("video/otonom_render.py") or os.path.exists("video/generate.py"):
         # Her zaman 5 sn (121 kare @24fps) guvenli parcalar halinde uret; N > 1 ise ffmpeg concat ile birlestir
         chunk_count = max(1, min(6, (sure + 4) // 5))
-        clean_prompt = " ".join(prompt_text.split())[:2500]
+        clean_prompt = " ".join(prompt_text.split())
         neg_prompt = "distorted anatomy, warped limbs, unnatural physics, deformed objects, flickering, morphing, glitch, blurry, low quality, jittery motion, extra limbs, floating artifacts"
         gen_env = {
             "HF_HOME": "/workspace/hf",
@@ -566,26 +502,7 @@ def process_job(job: dict, yt_mode: str) -> None:
             rc_4k, _ = _run_ffmpeg_encode(mp4_4k_in, scale_expr, mp4_4k_out, 600)
             notes.append(f"4k upscale rc={rc_4k}")
 
-    import re as _re
-    raw_full_pkg = str(job.get("prompt") or "")
-    clean_title = _re.sub(r"^\[[^\]]*\]\s*", "", konu).strip() or konu
-    # Groq uretim paketinden baslik cikar (format: "1) BASLIK: ..." veya "BAŞLIK: ...")
-    m_title = _re.search(
-        r"(?:1\)\s*)?(?:BA[SŞ]LIK|TITLE)[^:\n]*:\s*(.+)",
-        raw_full_pkg, _re.IGNORECASE,
-    )
-    if m_title:
-        extracted = m_title.group(1).strip().strip('"').strip("'").strip('"').strip('"')
-        extracted = _re.sub(r"\s*#\S+", "", extracted).strip()
-        if 8 < len(extracted) < 90:
-            clean_title = extracted
-    elif len(clean_title) > 80:
-        clean_title = clean_title[:77] + "..."
-    m_tr_vo = _re.search(r"Vurucu\s+T[uü]rk[cç]e\s+Seslendirme[^:\n]*:\s*[\"“]?([^\"\n”]+)[\"”]?", raw_full_pkg, _re.IGNORECASE)
-    if m_tr_vo and len(m_tr_vo.group(1).strip()) > 10:
-        tts_text = m_tr_vo.group(1).strip()
-    else:
-        tts_text = _re.sub(r"[,;:\-\s]+\S{1,3}$", "", clean_title).strip() or clean_title
+    tts_text = metin["seslendirme"]
 
     aud_ok = False
     aud_path = ""
@@ -603,14 +520,12 @@ def process_job(job: dict, yt_mode: str) -> None:
                 notes.append(f"ses ATLANDI: {type(exc).__name__}: {exc}")
 
     # Opsiyonel eklentiler: Whisper gomulu Turkce altyazi, filigran ve baslik optimizasyonu
-    _extras_pick_title = None
     if render_ok:
         try:
             import sys as _sys_ex
             if "video" not in _sys_ex.path:
                 _sys_ex.path.insert(0, "video")
-            from otonom_extras import apply_watermark, burn_turkish_subtitles, pick_best_title
-            _extras_pick_title = pick_best_title
+            from otonom_extras import apply_watermark, burn_turkish_subtitles
             _target_mp4 = aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)
             if _target_mp4 and os.environ.get("MERT_BURNED_SUBS", "1") == "1":
                 sub_ok, sub_out, sub_info = burn_turkish_subtitles(_target_mp4)
@@ -628,88 +543,66 @@ def process_job(job: dict, yt_mode: str) -> None:
         except Exception as exc:
             notes.append(f"eklentiler ATLANDI: {type(exc).__name__}: {exc}")
 
-    if yt_mode == "auto":
-        mp4_path = aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)
-        fps = _latest_mp4_fps(mp4_path)
-        if "60" in res and (fps is None or fps < 50):
-            fps_txt = "ölçülemedi" if fps is None else f"{fps:.1f} fps"
-            notes.append(f"youtube ENGELLENDİ: video {fps_txt} (60 fps zorunlu)")
-        elif not aud_ok:
-            notes.append("youtube ENGELLENDİ: ses/müzik eklenemedi (sessiz video yüklenmez)")
-        elif render_ok and mp4_path:
-            final_title = _extras_pick_title(clean_title) if _extras_pick_title else clean_title
-            if is_vertical:
-                tags_line = "#shorts #ai #yapayzeka #turkce #sessizkazanc #yapayzekavideosu"
-            else:
-                tags_line = "#ai #yapayzeka #turkce #sessizkazanc #yapayzekavideosu"
-            # Groq paketinden aciklama cikar (format: "2) AÇIKLAMA: ..." veya "5 Hashtag" ile birlikte)
-            m_desc = _re.search(
-                r"(?:2\)\s*)?(?:A[CÇ]IKLAMA|DESCRIPTION)[^:\n]*:\s*(.+?)(?:\n\s*(?:3\)|TOPLAM|SAHNE)|$)",
-                raw_full_pkg, _re.IGNORECASE | _re.DOTALL,
-            )
-            pkg_desc = ""
-            pkg_hashtags = ""
-            if m_desc:
-                raw_desc = m_desc.group(1).strip().strip('"').strip("'")
-                found_tags = _re.findall(r"#\S+", raw_desc)
-                if found_tags:
-                    pkg_hashtags = " ".join(found_tags)
-                pkg_desc = _re.sub(r"\s*#\S+", "", raw_desc).strip()
-            topic_summary = pkg_desc if (pkg_desc and len(pkg_desc) > 15) else final_title
-            all_tags = f"{pkg_hashtags} {tags_line}".strip() if pkg_hashtags else tags_line
-            video_type_label = "Short" if is_vertical else "Video"
-            tr_desc = (
-                f"{topic_summary}\n\n"
-                f"---\n"
-                f"Bu {video_type_label.lower()}, SessizKazanc AI Video Motoru ile tamamen yapay zeka kullanilarak uretilmistir.\n\n"
-                f"Kalite: {res} | Sure: {sure} sn | Tur: YouTube {video_type_label}\n\n"
-                f"Abone ol ve yapay zekanin sinirlarini zorladigimiz yeni videolari kacirma!\n\n"
-                f"{all_tags}"
-            )
-            yt_ok, yt_info = upload_mp4_to_youtube(mp4_path, final_title, tr_desc)
-            notes.append(f"youtube {'OK' if yt_ok else 'HATA'}: {yt_info}")
-        elif os.path.exists("video/yayinla.py"):
-            rc_yt, out_yt = _run_step([py_bin, "video/yayinla.py", "calistir"], 600)
-            notes.append(f"youtube rc={rc_yt}: {out_yt[:160]}")
+    mp4_path = (aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)) if render_ok else None
+    if _yayinla_ve_bitir(job, metin, yt_mode, mp4_path, is_vertical, aud_ok, t0, notes, asama):
+        _cleanup_intermediate_chunks(locals().get("chunk_files", []))
 
-    # Ara parca temizligi (/tmp/mert_out ve otonom_chunk_*.mp4)
-    try:
-        cleaned = _cleanup_intermediate_chunks(locals().get("chunk_files", []))
-        if cleaned:
-            notes.append(f"temizlik: {cleaned} ara dosya silindi")
-    except Exception:
-        pass
+
+def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None, is_vertical: bool,
+                      aud_ok: bool, t0: float, notes: list[str], asama) -> bool:
+    """Videoyu YouTube'a yukler ve isi kapatir. Yayina ulasmadiysa False doner; dosyalar o zaman SILINMEZ."""
+    jid = str(job.get("id", ""))
+    sure = int(job.get("sure", 15))
+    res = str(job.get("cozunurluk", "720p60"))
+    render_ok = True
+    fps = _latest_mp4_fps(mp4_path) if mp4_path else None
+    yayin: dict = {}
+    if not mp4_path:
+        render_ok = False
+        engel = "video üretilemedi"
+    elif "60" in res and (fps is None or fps < 50):
+        engel = f"video {'fps ölçülemedi' if fps is None else f'{fps:.1f} fps'} (60 fps zorunlu)"
+    elif not aud_ok:
+        engel = "ses eklenemedi (sessiz video yüklenmez)"
+    else:
+        asama("2/2 YouTube'a yükleniyor")
+        yayin = youtube_yayinla(mp4_path, metin, is_vertical, otomatik=yt_mode == "auto")
+        engel = yayin["hata"]
 
     elapsed = round(time.time() - t0, 1)
     try:
-        hourly_usd = float(os.environ.get("MERT_GPU_HOURLY_USD", "0.44"))
+        hourly_usd = float(os.environ.get("MERT_GPU_HOURLY_USD", "0.59"))
     except ValueError:
-        hourly_usd = 0.44
+        hourly_usd = 0.59
     est_cost = (elapsed / 3600.0) * hourly_usd
     bal = _fetch_runpod_balance()
     bal_txt = ""
     if bal is not None:
         bal_warn = " ⚠️ DÜŞÜK BAKİYE!" if bal < 2.0 else ""
         bal_txt = f" • Kalan bakiye: ${bal:.2f}{bal_warn}"
-    has_yt_err = any(("ENGELLENDİ" in n or "youtube HATA" in n) for n in notes)
-    title = (
-        "❌ VDS ÜRETİM HATASI" if not render_ok
-        else ("⚠️ VDS ÜRETİLDİ (YOUTUBE BEKLEMEDE)" if has_yt_err else "✅ VDS ÜRETİM TAMAMLANDI")
-    )
-    notify_done(
-        jid,
-        f"{title} (#{jid})\n"
-        f"• Konu: {konu}\n"
-        f"• Ayar: {sure}sn • {res} • TTS: {tts}\n"
-        f"• Sonuç: {' | '.join(notes)}\n"
-        f"• Süre: {elapsed} sn • Tahmini maliyet: ~${est_cost:.3f}{bal_txt} • Yayın modu: {yt_mode}",
-    )
+    print(f"[daemon] #{jid} notlar: {' | '.join(notes)}")
+    ayrinti = " | ".join(notes)[-900:]
+    if not render_ok:
+        satirlar = [f"❌ ÜRETİM BAŞARISIZ: {metin['baslik']}", ayrinti]
+    elif engel:
+        satirlar = [f"⚠️ VİDEO HAZIR, YOUTUBE'A YÜKLENEMEDİ: {metin['baslik']}", f"Neden: {engel}", f"Dosya: {os.path.abspath(mp4_path)}", ayrinti]
+    elif yt_mode == "auto":
+        satirlar = [f"✅ YAYINDA: {metin['baslik']}", yayin["url"]]
+    else:
+        satirlar = [f"✅ HAZIR, ONAYINI BEKLİYOR: {metin['baslik']}", "YouTube'a gizli yüklendi. İzle, beğenirsen aşağıdan yayınla."]
+    satirlar += [f"⚠️ {u}" for u in yayin.get("uyarilar", [])]
+    satirlar.append(f"{'📱 Short' if is_vertical else '🖥 Video'} • {sure} sn • {res} • {elapsed / 60:.0f} dk sürdü • ~${est_cost:.2f}{bal_txt}")
+    payload = {"id": jid, "message": "\n".join(satirlar)}
+    if yayin.get("ok") and yt_mode != "auto":
+        payload["yayin"] = {"videoId": yayin["video_id"], "yorum": metin["ilk_yorum"], "baslik": metin["baslik"]}
+    if yayin and not yayin["ok"]:
+        payload["tekrar"] = {**job, "hazir_video": os.path.abspath(mp4_path)}
+    isi_bitir(payload)
+    return bool(yayin.get("ok"))
 
 
-def has_live_activity(window_sec: int = 180) -> bool:
-    """Pod icinde aktif render/yukleme sureci veya yeni yazilan dosya var mi canli kontrol eder."""
-    now = time.time()
-    # 1) Calisan video/ffmpeg/youtube surecleri
+def son_aktivite() -> float:
+    """Podda calisan uretim sureci varsa simdiyi, yoksa en son yazilan cikti dosyasinin zamanini dondurur."""
     try:
         out = subprocess.check_output(
             ["pgrep", "-f", "otonom_render.py|generate.py|yayinla.py|download_wan22.py|huggingface-cli|ffmpeg"],
@@ -717,48 +610,55 @@ def has_live_activity(window_sec: int = 180) -> bool:
             stderr=subprocess.DEVNULL,
         ).strip()
         if out:
-            return True
+            return time.time()
     except Exception:
         pass
-    # 2) Son window_sec icinde degisen cikti dosyalari
+    en_yeni = 0.0
     for d in ("/workspace/outputs", "/workspace/Repository/outputs", "/workspace/video/outputs", "outputs"):
-        if not os.path.isdir(d):
-            continue
-        try:
-            for root, _dirs, files in os.walk(d):
-                for fn in files:
-                    fp = os.path.join(root, fn)
-                    if (now - os.path.getmtime(fp)) < window_sec:
-                        return True
-        except Exception:
-            pass
-    return False
+        for root, _dirs, files in os.walk(d):
+            for fn in files:
+                try:
+                    en_yeni = max(en_yeni, os.path.getmtime(os.path.join(root, fn)))
+                except OSError:
+                    pass
+    return min(en_yeni, time.time())
 
 
 def main() -> None:
     if not RUNPOD_API_KEY:
         raise SystemExit("RUNPOD_API_KEY ortam degiskeni eksik!")
-    idle_since: float | None = None
+    son_is = time.time()
+    kapanis_denemesi = 0
+    threading.Thread(target=_nabiz_dongusu, daemon=True).start()
     while True:
+        sinir = IDLE_STOP_SEC
         try:
             data = fetch_queue()
-            queue = data.get("queue") or []
-            yt_mode = str(data.get("yt_upload_mode", "auto"))
-            if queue or has_live_activity(IDLE_STOP_SEC):
-                idle_since = None
-                if queue:
-                    process_job(queue[0], yt_mode)
-            else:
-                if idle_since is None:
-                    idle_since = time.time()
-                elif os.environ.get("MERT_AUTO_STOP", "1").strip() == "1" and (time.time() - idle_since) >= IDLE_STOP_SEC:
-                    notify_done("", f"🧹 {IDLE_STOP_SEC} sn boyunca kuyruk boş ve podda aktif üretim/dosya/yükleme yok. Pod otomatik kapatılıp siliniyor (esp5gmxb9r diski güvende).")
-                    terminate_self_pod()
-                    return
-        except urllib.error.HTTPError as exc:
-            print(f"[daemon] HTTP {exc.code}: {exc.reason}")
+            job = siradaki_is(data.get("queue") or [])
+            if job:
+                try:
+                    process_job(job, str(data.get("yt_upload_mode", "manuel")))
+                except Exception as exc:
+                    print(f"[daemon] is hatasi: {type(exc).__name__}: {exc}")
+                    durum = _durum_oku()
+                    kayit = durum.setdefault(str(job.get("id", "")), {})
+                    if not kayit.get("bitti"):
+                        kayit["hata"] = f"{type(exc).__name__}: {exc}"[:300]
+                        _durum_yaz(durum)
+                son_is = time.time()
+                continue
         except Exception as exc:
-            print(f"[daemon] hata: {exc}")
+            print(f"[daemon] kuyruga ulasilamadi: {type(exc).__name__}: {exc}")
+            sinir = max(IDLE_STOP_SEC, ERISIM_YOK_STOP_SEC)
+        if os.environ.get("MERT_AUTO_STOP", "1").strip() == "1" and time.time() - max(son_is, son_aktivite()) >= sinir:
+            if not kapanis_denemesi:
+                bildir({"kapaniyor": True, "message": f"🧹 Kuyruk bitti, pod {sinir} sn boşta kaldı ve kapatılıyor ($0/saat)."}, deneme=1)
+            if terminate_self_pod():
+                return
+            kapanis_denemesi += 1
+            if kapanis_denemesi % 10 == 1:  # her dakika degil, 10 dakikada bir uyar
+                bildir({"message": "🚨 Pod kendini KAPATAMADI, ücret yazmaya devam ediyor. /podlar ekranından kapat; ben de denemeyi sürdürüyorum."}, deneme=1)
+            time.sleep(60)
         time.sleep(POLL_SEC)
 
 

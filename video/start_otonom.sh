@@ -48,7 +48,13 @@ fi
 
 # 4) Otonom kuyruk daemon'ini baslat
 if [ -f "video/otonom_daemon.py" ]; then
-  nohup env PYTHONUNBUFFERED=1 python3 video/otonom_daemon.py > /workspace/logs/otonom_daemon.log 2>&1 &
+  # Daemon çökerse yeniden başlat: podu boşta kapatan tek şey odur. Temiz çıkış (0) = pod kapatıldı.
+  nohup bash -c '
+    until PYTHONUNBUFFERED=1 python3 video/otonom_daemon.py; do
+      echo "[start] daemon coktu, 15 sn sonra yeniden baslatiliyor"
+      sleep 15
+    done
+  ' > /workspace/logs/otonom_daemon.log 2>&1 &
   echo "otonom_daemon baslatildi (PID=$!)"
 fi
 
