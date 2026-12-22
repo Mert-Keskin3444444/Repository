@@ -9,6 +9,7 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
 const AI_BUTCE_MS = 24000;
 const PARCA_SN = 5;
+const KONU_ISTEMI = "✍️ Videonun konusunu yaz.";
 const OTOFABRIKA_MIN_BAKIYE = 2;
 // Daemon 10 dk'da bir nabız atar; bu süre ses çıkmayan üretim podunu Worker durdurur.
 const NABIZ_SINIR_MS = 25 * 60000;
@@ -264,41 +265,156 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
 }
 
 const tekSatir = (x) => String(x || "").replace(/[*_`<>]/g, "").replace(/\s+/g, " ").trim();
+const ikili = (d) => Array.from({ length: Math.ceil(d.length / 2) }, (_, i) => d.slice(i * 2, i * 2 + 2));
+const kelimeSay = (x) => String(x).split(/\s+/).filter(Boolean).length;
+const rastgele = (dizi) => dizi[Math.floor(Math.random() * dizi.length)];
+
+// yon: fikir ve senaryoya yön verir. gorsel: her sahne prompt'unun sonuna aynen eklenir, sahneler arası görünüm tutarlı kalır.
+const TARZLAR = {
+  sinematik: { ad: "🎬 Sinematik", yon: "gerçekçi, duygusu güçlü kısa film", gorsel: "Photorealistic cinematic film still, anamorphic lens, natural film grain, rich contrast, realistic skin and fabric texture" },
+  pixar: { ad: "🧸 3D Animasyon", yon: "sıcak, esprili aile animasyonu; sevimli bir kahraman", gorsel: "High-end stylized 3D animated feature look, soft subsurface shading, expressive eyes, warm global illumination, clean detailed textures" },
+  anime: { ad: "🎌 Anime", yon: "duygusal veya epik anime anı", gorsel: "Hand-painted anime film look, detailed painted backgrounds, crisp line art, luminous sky, vivid harmonious colors" },
+  viral: { ad: "🔥 Viral", yon: "ilk saniyede şaşırtan, 'bu nasıl olur' dedirten tek bir görsel sürpriz", gorsel: "Ultra-detailed photorealistic look, punchy colors, high contrast, crisp focus on the subject" },
+  korku: { ad: "😱 Korku / Gizem", yon: "kan ve şiddet olmadan, atmosferle geren ve soru işareti bırakan gizem", gorsel: "Moody psychological thriller look, low-key lighting, deep shadows with readable detail, cold desaturated palette, drifting mist" },
+  fener: { ad: "🤖 Son Fener (Pıt)", yon: "Sönmek üzere olan son fenerin başındaki küçük robot Pıt'ın yeni bir macerası; kahraman her zaman Pıt", gorsel: "Stylized 3D animated feature look, warm lantern glow against a cool blue night, soft volumetric fog, tender mood" },
+  bilimkurgu: { ad: "🚀 Bilim Kurgu", yon: "uzay, gelecek veya teknoloji üzerine tek güçlü 'ya olsaydı' fikri", gorsel: "Grounded science fiction film look, practical light sources, volumetric haze, precise hard-surface detail, teal and amber palette" },
+  fantastik: { ad: "🐉 Fantastik", yon: "büyü, efsanevi yaratıklar ve keşif duygusu", gorsel: "Epic fantasy film look, sweeping natural scale, magical rim light, intricate costume and creature detail, golden atmosphere" },
+  mitoloji: { ad: "🏛 Mitoloji", yon: "Türk, Yunan, Mısır veya İskandinav mitlerinden az bilinen bir an; mite sadık kal", gorsel: "Epic mythological film look, monumental scale, dramatic god rays, weathered stone and bronze, painterly clouds" },
+  tarih: { ad: "📜 Tarih", yon: "gerçek bir dönemin günlük yaşamından bir an; uydurma olay, tarih veya rakam verme", gorsel: "Historically grounded period film look, natural window and fire light, authentic materials and clothing, muted earthy palette" },
+  doga: { ad: "🌍 Doğa Belgeseli", yon: "gerçek bir hayvan veya doğa olayı; bilimsel olarak doğru bilgi ver, emin olmadığın bilgiyi yazma", gorsel: "Premium wildlife documentary look, long telephoto lens, shallow depth of field, natural light, fine fur and water detail" },
+  mini: { ad: "🔬 Minyatür Dünya", yon: "günlük eşyaların içinde yaşayan minik insanlar veya dünyalar", gorsel: "Macro miniature diorama look, tilt-shift depth of field, tiny realistic props, soft studio light, tactile textures" },
+  asmr: { ad: "✨ Tatmin Edici", yon: "izlemesi rahatlatıcı, kusursuz tekrar eden veya dönüşen tek bir hareket", gorsel: "Satisfying macro product look, glossy tactile materials, slow precise motion, clean seamless background, soft diffused light" },
+  duygu: { ad: "❤️ Duygusal", yon: "sözsüz de anlaşılan küçük bir iyilik, kavuşma veya cesaret anı", gorsel: "Intimate cinematic drama look, 50mm lens, gentle handheld movement, warm golden hour light, natural skin tones" },
+};
+const tarzBul = (t) => TARZLAR[t] || Object.values(TARZLAR).find((x) => x.ad === t) || null;
+
+// Konu tohumları: 24 kahraman x 24 mekân x 24 olay = 13.824 kombinasyon. AI bunlardan ilham alır;
+// AI'ya ulaşılamazsa cümle doğrudan konu olur, yani konu hiçbir zaman bitmez.
+const KAHRAMANLAR = [
+  "Yaşlı bir saat ustası", "Kayıp bir astronot", "Küçük bir tilki yavrusu", "Paslı bir temizlik robotu", "Gece nöbetçisi bir kız",
+  "Emekli bir deniz feneri bekçisi", "Rüzgârdan korkan bir ejderha", "Uykusuz bir postacı", "Kör bir haritacı", "Yalnız bir balıkçı",
+  "Çöpten oyuncak yapan bir çocuk", "Son arı kovanının bekçisi", "Konuşamayan bir orkestra şefi", "Gölgesini kaybetmiş bir adam", "Cam üfleyen bir usta",
+  "Kanadı kırık bir baykuş", "Zamanda takılı kalmış bir garson", "Tohum toplayan bir gezgin", "Hafızası silinen bir android", "Dev bir kaplumbağa",
+  "Yıldız tamir eden bir teknisyen", "Eski bir kuklacı", "Sokak köpeği Karamel", "Buz üstünde yaşayan bir dansçı",
+];
+const MEKANLAR = [
+  "sisli bir tren garında", "okyanusun dibindeki bir kütüphanede", "yüzen bir adada", "terk edilmiş bir lunaparkta", "bulutların üstündeki bir şehirde",
+  "kızıl bir çölde", "buzdan bir mağarada", "neon ışıklı bir gece pazarında", "yanardağın eteğindeki bir köyde", "dev bir ağacın içinde",
+  "sular altında kalmış bir sarayda", "uzaydaki eski bir istasyonda", "aynalarla dolu bir evde", "yağmurun hiç dinmediği bir sokakta", "Kapadokya vadisinde",
+  "terk edilmiş bir sinemada", "mercanlardan yapılmış bir kasabada", "rüzgâr değirmenleriyle dolu bir ovada", "eski bir saat kulesinde", "kutup ışıklarının altında",
+  "bir çay bardağının içindeki minik dünyada", "yeraltındaki bir laboratuvarda", "ayın karanlık yüzünde", "sonsuz merdivenli bir binada",
+];
+const OLAYLAR = [
+  "zamanı durduran bir anahtar buluyor", "kendisine yazılmış yüz yıllık bir mektup alıyor", "gökyüzünde açılan bir kapı görüyor", "her gece aynı melodiyi duyuyor",
+  "kaybolan renkleri geri getirmeye çalışıyor", "sönen son ışığı yeniden yakıyor", "geleceğini gösteren bir ayna keşfediyor", "dev bir yaratıkla dost oluyor",
+  "düşen bir yıldızı evine götürüyor", "rüyaların satıldığı bir dükkâna giriyor", "yerçekiminin tersine döndüğünü fark ediyor", "kendi çocukluğuyla karşılaşıyor",
+  "bir gecede büyüyen bir orman yetiştiriyor", "kimsenin görmediği bir treni bekliyor", "taş kesilmiş bir devi uyandırıyor", "yağmuru geriye doğru yağdırıyor",
+  "unutulmuş bir şarkıyla kapıları açıyor", "ışıktan yapılmış bir kuş yakalıyor", "herkesin unuttuğu bir sözü tutuyor", "suyun altında yanan bir ateş buluyor",
+  "gölgelerin canlandığını görüyor", "bozuk bir pusulayla doğru yeri buluyor", "dünyanın son çiçeğini koruyor", "bir fotoğrafın içine giriyor",
+];
+const tohumKonu = () => `${rastgele(KAHRAMANLAR)}, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.`;
+
+const sozcukler = (x) => new Set(String(x).toLocaleLowerCase("tr").match(/[\p{L}\p{N}]{4,}/gu) || []);
+function benzer(a, b) {
+  const [x, y] = [sozcukler(a), sozcukler(b)];
+  const ortak = [...x].filter((k) => y.has(k)).length;
+  return ortak >= 3 && ortak / Math.min(x.size, y.size) >= 0.5;
+}
+
+// Daha önce gösterilmiş konulara benzemeyen `adet` fikir döndürür; AI eksik verirse tohumlarla tamamlar.
+async function fikirUret(env, tarzKey, adet, sure) {
+  const gecmis = await kvGet(env, "konu_gecmisi", [], "json");
+  const anahtarlar = Object.keys(TARZLAR).filter((k) => k !== "fener");
+  const tarzlar = Array.from({ length: adet }, () => (TARZLAR[tarzKey] ? tarzKey : rastgele(anahtarlar)));
+  const p = await groqJson(
+    env,
+    "Milyonlarca izlenen kısa videoların yaratıcı yönetmenisin. Klişe fikir vermezsin; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
+    `${adet} ayrı video konusu bul. Sırasıyla tarzları:\n` +
+      tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}. İlham (aynen kullanma): ${tohumKonu()}`).join("\n") +
+      `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân ve merak uyandıran bir dönüm noktası içersin; ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
+      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin.\n" +
+      `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
+    { maxTokens: 1500, temperature: 1, butce: 11000, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
+  );
+  const secilen = [];
+  const yeniMi = (f) => ![...gecmis, ...secilen.map((x) => x.fikir)].some((g) => benzer(f, g));
+  (p || []).slice(0, adet).forEach((ham, i) => {
+    const fikir = tekSatir(ham).slice(0, 300);
+    if (kelimeSay(fikir) >= 6 && yeniMi(fikir)) secilen.push({ fikir, tarz: tarzlar[i] });
+  });
+  for (let i = 0; secilen.length < adet && i < 200; i++) {
+    const fikir = tarzKey === "fener" ? `Küçük robot Pıt, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.` : tohumKonu();
+    if (yeniMi(fikir) || i > 150) secilen.push({ fikir, tarz: tarzlar[secilen.length] });
+  }
+  if (env.CHAT_MEMORY) {
+    await env.CHAT_MEMORY.put("konu_gecmisi", JSON.stringify([...gecmis, ...secilen.map((x) => x.fikir)].slice(-150))).catch(() => {});
+  }
+  return secilen;
+}
+
+const PROMPT_MIN_KELIME = 80;
+const SES_MAX_KELIME = 13; // 5 sn'ye sığan Türkçe anlatım
 
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
-function paketDogrula(p, sahneSayisi) {
+// Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
+function paketDogrula(p, sahneSayisi, gorsel = "") {
   const baslik = tekSatir(p?.baslik).replace(/\s*#\S+/g, "").trim();
   const aciklama = String(p?.aciklama || "").replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
   const yorum = tekSatir(p?.ilk_yorum);
-  const sahneler = (Array.isArray(p?.sahneler) ? p.sahneler : [])
-    .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: tekSatir(x?.prompt).replaceAll("|||", " ").slice(0, 700) }))
+  const karakter = tekSatir(p?.karakter).replace(/\.*$/, "");
+  const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
+    .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: tekSatir(x?.prompt).replaceAll("|||", " ") }))
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
-  if (sahneler.length < sahneSayisi) return null;
+  if (ham.length < sahneSayisi) return null;
+  const sahneler = ham.slice(0, sahneSayisi).map((x) => ({
+    seslendirme: x.seslendirme,
+    // Kahraman tarifi ve görsel stil her sahnede birebir aynı: model kahramanı sahneden sahneye değiştirmesin.
+    prompt: [karakter, x.prompt.replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".",
+  }));
+  // Türkçe sızmış prompt'u video modeli anlamaz.
+  if (sahneler.some((x) => /[ğşıİĞŞ]/.test(x.prompt))) return null;
+  const kusurlar = [];
+  if (sahneler.some((x) => kelimeSay(x.prompt) < PROMPT_MIN_KELIME)) kusurlar.push("kısa prompt");
+  if (sahneler.some((x) => kelimeSay(x.seslendirme) > SES_MAX_KELIME)) kusurlar.push("uzun seslendirme");
+  if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
   const etiketler = [
     ...new Set((Array.isArray(p?.hashtagler) ? p.hashtagler : []).map((h) => String(h).replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean)),
   ].slice(0, 6);
-  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, sahneler: sahneler.slice(0, sahneSayisi) };
+  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, sahneler, kusurlar };
 }
 
-async function uretimPaketi(env, konu, tarz, ayar) {
+async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const dikey = ayar.yayin === "short";
+  const stil = tarzBul(tarz) || TARZLAR.sinematik;
   const system =
-    "Sen Türkçe içerik üreten deneyimli bir YouTube yönetmeni ve Wan 2.2 prompt yazarısın. " +
+    "Sen Türkçe içerik üreten deneyimli bir YouTube yönetmeni, görüntü yönetmeni ve Wan 2.2 prompt yazarısın. " +
     "Türkçe metinler anadili Türkçe olan bir insanın elinden çıkmış gibi doğal olur: çeviri kokan, resmi veya klişe cümle kurma, Türkçe karakterleri eksiksiz kullan. " +
     "SADECE geçerli JSON döndür.";
   const user =
-    `Konu: "${konu}"${tarz ? `\nTarz: ${tarz}` : ""}\n` +
+    `Konu: "${konu}"\nTarz: ${stil.ad} (${stil.yon})\n` +
     `Biçim: ${dikey ? "YouTube Short, dikey 9:16" : "normal YouTube videosu, yatay 16:9"}, ${ayar.sure} saniye, tam ${ayar.sahne} sahne (her biri ${PARCA_SN} sn).\n\n` +
     "JSON alanları:\n" +
     '"baslik": merak uyandıran, tamamlanmış Türkçe başlık; 30-70 karakter, hashtag yok, videoda olmayan bir şey vaat etme.\n' +
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; konuyu anlatsın, sonunda izleyiciye konuyla ilgili bir soru sorsun; hashtag yok.\n' +
     '"hashtagler": konuya özel 5 hashtag (dizi).\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
+    '"karakter": kahramanın 18-28 kelimelik İngilizce sabit görünüm tarifi (tür/yaş, yüz veya gövde, saç/renk, kıyafet, ayırt edici tek detay). Hareket yazma. Kahraman yoksa ana nesneyi tarif et.\n' +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","prompt"}.\n` +
-    '- seslendirme: 8-10 kelimelik, tamamlanmış Türkçe cümle. Sahneler art arda okununca tek bir hikâye olsun; ilk cümle izleyiciyi yakalasın.\n' +
-    `- prompt: 40-60 kelimelik İngilizce sinematik paragraf (özne, hareket, kamera, lens, ışık, atmosfer, ${dikey ? "vertical 9:16 framing" : "widescreen 16:9 framing"}). Aynı karakterin görünümünü her sahnede aynı sözlerle tekrar et; ekranda yazı isteme.`;
-  return groqJson(env, system, user, { gecerli: (p) => paketDogrula(p, ayar.sahne) });
+    `- seslendirme: 8-11 kelimelik, tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
+    "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekân ve ön/arka plan detayları; ışığın yönü ve rengi; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
+    `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter alanı otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
+  let yedek = null;
+  const tam = await groqJson(env, system, user, {
+    maxTokens: 3600,
+    butce,
+    gecerli: (p) => {
+      const paket = paketDogrula(p, ayar.sahne, stil.gorsel);
+      if (paket && (!yedek || paket.kusurlar.length < yedek.kusurlar.length)) yedek = paket;
+      return paket && !paket.kusurlar.length ? paket : null;
+    },
+  });
+  return tam || yedek;
 }
 
 async function isEkle(env, konu, tarz, ayar, paket) {
@@ -357,6 +473,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey) 
       `${yayinAdi(is.yayin_turu)} • ${is.sure} sn • ${is.cozunurluk} • Ses: ${is.tts}`,
       `Yayın: ${mod === "auto" ? "🟢 otomatik, herkese açık" : "⚪ gizli yüklenir, sen onaylayınca yayınlanır"}`,
       "",
+      `🎯 Konu: ${is.konu.slice(0, 300)}`,
       `📌 ${is.baslik}`,
       "",
       is.aciklama,
@@ -365,12 +482,15 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey) 
       `💬 İlk yorum: ${is.ilk_yorum}`,
       "",
       `🎙 ${is.seslendirmeler.join(" ")}`,
+      "",
+      `🎞 ${is.sahneler} sahne promptu hazır (sahne başına ~${Math.round(is.sahne_promptlari.reduce((t, x) => t + kelimeSay(x), 0) / is.sahneler)} kelime)${paket.kusurlar.length ? ` • ⚠️ ${paket.kusurlar.join(", ")}: istersen "Yeniden Yaz"` : ""}`,
     ].join("\n"),
     {
       inline_keyboard: [
         [{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }],
         [
           { text: "🔁 Yeniden Yaz", callback_data: `/uret_yenile ${is.id}` },
+          { text: "🎞 Promptlar", callback_data: `/uret_prompt ${is.id}` },
           { text: "🗑 Bu İşi Sil", callback_data: `/uret_sil ${is.id}` },
         ],
         [
@@ -404,21 +524,13 @@ async function otoFabrikaIs(env) {
     return null;
   }
   const ayar = await sihirbazAyar(env);
-  const gecmis = await kvGet(env, "otofabrika_gecmis", [], "json");
-  const fikir = await groqJson(
-    env,
-    "Türkçe YouTube kanalı için özgün video fikirleri bulursun. SADECE geçerli JSON döndür.",
-    `Tek cümlelik, görsel olarak çarpıcı, ${ayar.sure} saniyede anlatılabilecek yeni bir video fikri ver. ` +
-      `Şunlara benzemesin: ${gecmis.join(" / ") || "-"}\nJSON: {"fikir":"...","tarz":"Sinematik | Pixar 3D | Anime | Korku / Gizem"}`,
-    { maxTokens: 600, temperature: 1, butce: 8000, gecerli: (p) => (tekSatir(p?.fikir).length > 15 ? p : null) }
-  );
-  const paket = fikir && (await uretimPaketi(env, tekSatir(fikir.fikir), tekSatir(fikir.tarz), ayar));
+  const [{ fikir, tarz }] = await fikirUret(env, "", 1, ayar.sure);
+  const paket = await uretimPaketi(env, fikir, tarz, ayar);
   if (!paket) {
     await env.CHAT_MEMORY.put("otofabrika_bekle", "1", { expirationTtl: 60 });
     return null;
   }
-  const { is } = await isEkle(env, tekSatir(fikir.fikir).slice(0, 200), tekSatir(fikir.tarz), ayar, paket);
-  await env.CHAT_MEMORY.put("otofabrika_gecmis", JSON.stringify([...gecmis, is.konu].slice(-15)));
+  const { is } = await isEkle(env, fikir, tarz, ayar, paket);
   await env.CHAT_MEMORY.put("otofabrika_kalan", String(kalan - 1));
   if (kalan === 1) await durdur(`istediğin adet tamamlandı, son video üretiliyor: ${is.baslik}`);
   return is;
@@ -1474,7 +1586,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       );
       return;
     }
-    await paketleVeKuyrugaEkle(env, chatId, messageId, konu.slice(0, 500), "", "");
+    await paketleVeKuyrugaEkle(env, chatId, messageId, konu.slice(0, 1500), "", "");
     return;
   }
 
@@ -1507,6 +1619,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
       return;
     }
     await paketleVeKuyrugaEkle(env, chatId, messageId, is.konu, is.tarz || "", "");
+    return;
+  }
+
+  if (cmd === "/uret_prompt") {
+    const is = (await kuyrukOku(env)).find((k) => String(k.id) === parts[1]);
+    // Her sahne ayrı mesaj: 6 uzun prompt Telegram'ın 4096 karakter sınırına sığmaz.
+    if (!is?.sahne_promptlari) await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, "Bu iş artık kuyrukta değil.", VIDEO_MENU);
+    else for (const [i, p] of is.sahne_promptlari.entries()) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `🎞 Sahne ${i + 1}/${is.sahne_promptlari.length}\n🎙 ${is.seslendirmeler?.[i] || ""}\n\n${p}`);
+    }
     return;
   }
 
@@ -1636,7 +1758,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `🪄 AI VİDEO SİHİRBAZI (1/3)\n\n📤 Tür: ${yayinAdi(curYayin)}\n⏱ Süre: ${curSure} sn (${ayar.sahne} sahne)\n📺 Kalite: ${curRes}\n🎙 Ses: ${curTts}\n\nPod kapalıyken de hazırlayabilirsin ($0). Ayarları seç, sonra bir tarza dokun:`,
+      `🪄 AI VİDEO SİHİRBAZI (1/3)\n\n📤 Tür: ${yayinAdi(curYayin)}\n⏱ Süre: ${curSure} sn (${ayar.sahne} sahne)\n📺 Kalite: ${curRes}\n🎙 Ses: ${curTts}\n\nPod kapalıyken de hazırlayabilirsin ($0). Ayarları seç, sonra bir tarza, rastgele konuya veya kendi konuna dokun:`,
       {
         inline_keyboard: [
           [
@@ -1662,17 +1784,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
             { text: curTts === "chatterbox" ? "✅ Chatter" : "Chatter", callback_data: "/uret_tts chatterbox" },
           ],
           [
-            { text: "🎬 Sinematik", callback_data: "/uret_tarz sinematik" },
-            { text: "🧸 Pixar 3D", callback_data: "/uret_tarz pixar" },
+            { text: "🎲 Rastgele Konu", callback_data: "/uret_tarz karisik" },
+            { text: "✍️ Kendi Konumu Yaz", callback_data: "/uret_konu" },
           ],
-          [
-            { text: "🎌 Anime", callback_data: "/uret_tarz anime" },
-            { text: "🔥 Viral Shorts", callback_data: "/uret_tarz viral" },
-          ],
-          [
-            { text: "😱 Korku / Gizem", callback_data: "/uret_tarz korku" },
-            { text: "🤖 Son Fener (Pıt)", callback_data: "/uret_tarz fener" },
-          ],
+          ...ikili(Object.entries(TARZLAR).map(([k, t]) => ({ text: t.ad, callback_data: `/uret_tarz ${k}` }))),
           [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
         ],
       }
@@ -1680,75 +1795,52 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (cmd === "/uret_konu") {
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+      chat_id: chatId,
+      text: `${KONU_ISTEMI}\nBir cümle de olur, uzun bir hikâye de. Bu mesaja yanıt olarak gönder.`,
+      reply_markup: { force_reply: true, input_field_placeholder: "Örn: Yağmurda kalan küçük robot..." },
+    });
+    return;
+  }
+
   if (cmd === "/uret_tarz") {
-    const tarz = String(parts[1] || "sinematik").toLowerCase();
-    const tarzLabels = {
-      sinematik: "Sinematik",
-      pixar: "Pixar 3D",
-      anime: "Anime",
-      viral: "Viral Shorts",
-      korku: "Korku / Gizem",
-      fener: "Son Fener (Pıt)",
-    };
-    const label = tarzLabels[tarz] || tarz;
-    let ideas = [
-      `Karanlık ormanda parlayan gizemli kapı (${label})`,
-      `Zamanı durduran eski cep saati (${label})`,
-      `Bulutların üstündeki terk edilmiş şehir (${label})`,
-    ];
-    if (env.GROQ_API_KEY) {
-      const worlds = [
-        "uzay istasyonu", "okyanus dibi", "antik uygarlık", "sibernetik gece şehri",
-        "buzul mağarası", "kızıl çöl", "rüya alemi", "terk edilmiş lunapark",
-        "dev orman", "volkanik ada", "sisli tren garı", "zaman tüneli",
-        "yüzen ada", "yeraltı laboratuvarı", "eski saat kulesi", "neon pazar",
-      ];
-      const pickA = worlds[Math.floor(Math.random() * worlds.length)];
-      const pickB = worlds[Math.floor(Math.random() * worlds.length)];
-      const seed = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 999999)}`;
-      const uretilen = await groqJson(
-        env,
-        "Sen aşırı yaratıcı bir YouTube fikir üreticisisin. Her seferinde bambaşka, çarpıcı ve kusursuz Türkçe ile yazılmış fikirler verirsin. SADECE geçerli JSON döndür.",
-        `"${label}" tarzında, birkaç saniyelik görsel bir videoya sığacak, BİRBİRİNDEN TAMAMEN FARKLI 3 tek cümlelik Türkçe video fikri üret. (Tohum: ${seed}, ortam ilhamı: ${pickA}, ${pickB}). JSON: {"fikirler":["...","...","..."]}`,
-        {
-          maxTokens: 1000,
-          temperature: 1,
-          gecerli: (p) => (Array.isArray(p?.fikirler) && p.fikirler.length >= 2 ? p.fikirler.slice(0, 3).map((x) => tekSatir(x).slice(0, 200)) : null),
-        }
-      );
-      if (uretilen) ideas = uretilen;
-    }
-    const baseKey = String(Date.now()).slice(-7);
-    const rows = [];
-    const lines = [`🪄 AI VİDEO SİHİRBAZI (2/3) — ${label}`, "Bir fikir seç; başlık, açıklama, yorum ve sahneler otomatik yazılsın:", ""];
-    for (let i = 0; i < ideas.length; i++) {
-      const k = `${baseKey}_${i}`;
-      if (env.CHAT_MEMORY) {
-        await env.CHAT_MEMORY.put(
-          `wiz:${k}`,
-          JSON.stringify({ tarz: label, fikir: ideas[i] }),
-          { expirationTtl: 3600 }
-        ).catch(() => {});
+    const tarz = TARZLAR[String(parts[1] || "").toLowerCase()] ? parts[1].toLowerCase() : "karisik";
+    const ad = TARZLAR[tarz]?.ad || "🎲 Rastgele";
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⏳ ${ad}: yeni konular bulunuyor...`);
+    const fikirler = await fikirUret(env, tarz, 5, (await sihirbazAyar(env)).sure);
+    const k = Date.now().toString(36);
+    await env.CHAT_MEMORY.put(`wiz:${k}`, JSON.stringify(fikirler), { expirationTtl: 86400 });
+    const satirlar = fikirler.map((f, i) => `${i + 1}) ${tarz === "karisik" ? `${TARZLAR[f.tarz].ad}\n` : ""}${f.fikir}`);
+    await tgRender(
+      env.TELEGRAM_BOT_TOKEN,
+      chatId,
+      messageId,
+      `🪄 KONU SEÇ (2/3) — ${ad}\nNumaraya dokun; başlık, açıklama, yorum ve sahneler yazılsın.\n\n${satirlar.join("\n\n")}`,
+      {
+        inline_keyboard: [
+          fikirler.map((_, i) => ({ text: `${i + 1}`, callback_data: `/uret_sec ${k}.${i}` })),
+          [{ text: "🔄 Başka 5 Konu", callback_data: `/uret_tarz ${tarz}` }],
+          [
+            { text: "✍️ Kendi Konumu Yaz", callback_data: "/uret_konu" },
+            { text: "⬅ Tarz Seç", callback_data: "/uret_sihirbaz" },
+          ],
+        ],
       }
-      lines.push(`${i + 1}) ${ideas[i]}`);
-      rows.push([{ text: `${i + 1}) ${ideas[i].slice(0, 36)}`, callback_data: `/uret_sec ${k}` }]);
-    }
-    rows.push([
-      { text: "🔄 Yeni Fikirler", callback_data: `/uret_tarz ${tarz} ${Math.floor(Math.random() * 99999)}` },
-      { text: "⬅ Tarz Seç", callback_data: "/uret_sihirbaz" },
-    ]);
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), { inline_keyboard: rows });
+    );
     return;
   }
 
   if (cmd === "/uret_sec") {
-    const k = String(parts[1] || "").trim();
-    const item = env.CHAT_MEMORY ? await env.CHAT_MEMORY.get(`wiz:${k}`, { type: "json" }).catch(() => null) : null;
+    // "<liste>.<sıra>" = konu listesinden; "<anahtar>" = yarım kalan işin tekrar denemesi
+    const [k, sira] = String(parts[1] || "").split(".");
+    const kayit = await kvGet(env, `wiz:${k}`, null, "json");
+    const item = Array.isArray(kayit) ? kayit[Number(sira)] : kayit;
     if (!item?.fikir) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Fikrin süresi dolmuş, yeniden seç:", VIDEO_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Bu konunun süresi dolmuş, yenisini seç:", VIDEO_MENU);
       return;
     }
-    await paketleVeKuyrugaEkle(env, chatId, messageId, item.fikir, item.tarz || "", k);
+    await paketleVeKuyrugaEkle(env, chatId, messageId, item.fikir, item.tarz || "", Array.isArray(kayit) ? "" : k);
     return;
   }
 
@@ -2989,7 +3081,9 @@ export default {
             await runCommand(transcript, env, chatId, null);
           }
         } else {
-          await runCommand(text, env, chatId, messageId);
+          // "Kendi Konumu Yaz" istemine verilen yanıt, komut/sohbet değil video konusudur.
+          const konuYaniti = !cb && String(msg?.reply_to_message?.text || "").startsWith(KONU_ISTEMI) && !text.startsWith("/");
+          await runCommand(konuYaniti ? `/uret ${text}` : text, env, chatId, messageId);
         }
       } catch (err) {
         await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);
