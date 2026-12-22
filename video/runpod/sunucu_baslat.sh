@@ -299,6 +299,12 @@ os.environ['HF_HOME'] = '/workspace/hf'
 # BUG-FIX: HuggingFace önbellek yapısı hub/ alt dizini altında
 m1b3 = '/workspace/hf/hub/models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers'
 m14b = '/workspace/hf/hub/models--Wan-AI--Wan2.1-T2V-14B-Diffusers'
+# Wan 2.1 silinmiş, Wan 2.2-5B duruyorsa sunucu 5B ile çalışır (config.SUNUCU_5B): 1.3B indirme.
+import glob
+m5b = '/workspace/hf/hub/models--Wan-AI--Wan2.2-TI2V-5B-Diffusers'
+if glob.glob(m5b + '/snapshots/*/model_index.json'):
+    print('[sunucu] Wan 2.2-5B hazir, on indirme atlaniyor.')
+    sys.exit(0)
 if os.path.isdir(m1b3) or os.path.isdir(m14b):
     print('[sunucu] Model cache tamam, on indirme atlanıyor.')
     sys.exit(0)

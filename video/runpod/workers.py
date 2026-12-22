@@ -471,13 +471,13 @@ def _sil(*yollar) -> None:
 
 
 RIFE_YEDEK_UYARISI = ("RIFE ara kare üretilemedi: klip {klip} kare tekrarıyla {fps} fps'e çevrildi "
-                      "(gerçek {fps} fps hareket değil, 16 fps akıcılığında)")
+                      "(gerçek {fps} fps hareket değil, {kaynak} fps akıcılığında)")
 
 
 def _rife_yedek_isaretle(job, clip_idx, dst_fps) -> None:
     """RIFE düşüp kare tekrarına geçildiğini işe yazar: 60 fps kuralı (Mert) kare tekrarıyla sağlanmış
     sayılmaz ve QC bunu göremez (check_stutter yalnız PTS düzenine, freezedetect >= 0.15 sn donmaya bakar)."""
-    uyari = RIFE_YEDEK_UYARISI.format(klip=clip_idx + 1, fps=dst_fps)
+    uyari = RIFE_YEDEK_UYARISI.format(klip=clip_idx + 1, fps=dst_fps, kaynak=config.SRC_FPS)
     print(f"[generate] UYARI: {uyari}")
     if job is None:
         return
@@ -566,7 +566,7 @@ def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_cl
     """
     import zincir as _zincir
 
-    is_wan22 = "wan2.2" in (state.ACTIVE_MODEL or "").lower()
+    is_wan22 = _moe_mu()
     tek_prompt = len(klip_promptlari) == 1
 
     def uret_klip(k, bas, deneme):
@@ -616,6 +616,32 @@ def _zincir_klipleri(klip_promptlari, negative, width, height, clip_frames, n_cl
     max_deneme = min(vision_max_deneme(), 1 + qc_kapisi.TURBO_MAX_RETRY) if turbo else vision_max_deneme()
     return _zincir.zincir_uret(uret_klip, n_clips, capa=lambda k: ref_image, qc=qc,
                                max_deneme=max_deneme, log=print)
+
+
+def _moe_mu() -> bool:
+    """Yüklü model iki transformerlı Wan2.2-A14B mi? 5B de "Wan2.2" adını taşır ama tek transformerlıdır;
+    diffusers ona guidance_scale_2 verilince ValueError fırlatır."""
+    return "wan2.2" in (state.ACTIVE_MODEL or "").lower() and "5b" not in (state.ACTIVE_MODEL or "").lower()
+
+
+def _model_boyutu(width: int, height: int) -> tuple:
+    """Modelin kabul ettiği üretim boyutu. 5B 32'nin katını ister (1280x720 -> 1280x704)."""
+    return (width // 32 * 32, height // 32 * 32) if config.SUNUCU_5B else (width, height)
+
+
+def _boyuta_getir(kareler, width: int, height: int) -> list:
+    """Kareleri istenen boyuta getirir: oranı bozmadan ortadan kırpar, sonra ölçekler. Boyut zaten
+    doğruysa dokunmaz. MP4 yazıcıları ham bayt basar, boyut tutmazsa görüntü kayar."""
+    sonuc = []
+    for k in kareler:
+        im = k if hasattr(k, "save") else Image.fromarray(_to_arr(k))
+        if im.size != (width, height):
+            w, h = im.size
+            kw, kh = min(w, h * width / height), min(h, w * height / width)
+            x, y = (w - kw) / 2, (h - kh) / 2
+            im = im.resize((width, height), Image.LANCZOS, box=(x, y, x + kw, y + kh))
+        sonuc.append(im)
+    return sonuc
 
 
 def _flow_shift_uygula(pipe, width, height):
@@ -735,6 +761,7 @@ def _generate_clips_worker(
         width, height = rw, rh
         print(f"[generate] I2V karakter görseli: {rw}×{rh}")
 
+    u_w, u_h = _model_boyutu(width, height)
     _zincir_aktif = bool(zincir) and n_clips > 1 and _ref_image is not None
     if zincir and not _zincir_aktif:
         print("[generate] zincir istendi ama I2V karakter görseli yok ya da tek klip; normal üretim")
@@ -768,9 +795,8 @@ def _generate_clips_worker(
 
                 # Wan2.2 MoE: ikinci transformer (düşük gürültü adımları) bağımsız rehberlik ister.
                 # guidance_scale_2=1.0 varsayılanı daha doğal harekete yol açar.
-                _is_wan22 = "Wan2.2" in (state.ACTIVE_MODEL or "") or "wan2.2" in (state.ACTIVE_MODEL or "").lower()
                 _pipe_kwargs = {}
-                if _is_wan22:
+                if _moe_mu():
                     _pipe_kwargs["guidance_scale_2"] = 1.0
                 if _ref_image is not None:
                     _pipe_kwargs["image"] = _ref_image
@@ -781,7 +807,8 @@ def _generate_clips_worker(
                 # 720p + 14B dar VRAM: latent modda çalıştır (VAE decode ayrı adımda yapılır).
                 # Denoising sırasında VAE CPU'ya alınır (~1.5 GB VRAM kazanımı); sonra CUDA'ya
                 # geri alınarak decode edilir. Normal modda (480p) hizlandir.calistir devam eder.
-                _use_latent_mode = (width >= 1280 and hasattr(state.PIPE, "vae")
+                # 5B dikeyde de bu yoldan geçer: VAE float32 kalır ve kareler tek yerden çözülür.
+                _use_latent_mode = ((width >= 1280 or config.SUNUCU_5B) and hasattr(state.PIPE, "vae")
                                     and state.PIPE.vae is not None and not state.PIPE_IS_I2V)
                 if _use_latent_mode:
                     try:
@@ -791,7 +818,7 @@ def _generate_clips_worker(
                         print(f"[generate] VAE CPU offload ({width}x{height}) — latent mod")
                         lat_result = state.PIPE(
                             **_metin_kw,
-                            height=height, width=width,
+                            height=u_h, width=u_w,
                             num_frames=clip_frames,
                             num_inference_steps=steps,
                             guidance_scale=guidance,
@@ -818,7 +845,7 @@ def _generate_clips_worker(
                         torch.cuda.empty_cache()
                         _kw = {
                             **_metin_kw,
-                            "height": height, "width": width,
+                            "height": u_h, "width": u_w,
                             "num_frames": clip_frames,
                             "num_inference_steps": steps,
                             "guidance_scale": guidance,
@@ -830,7 +857,7 @@ def _generate_clips_worker(
                 else:
                     _kw = {
                         **_metin_kw,
-                        "height": height, "width": width,
+                        "height": u_h, "width": u_w,
                         "num_frames": clip_frames,
                         "num_inference_steps": steps,
                         "guidance_scale": guidance,
@@ -841,6 +868,8 @@ def _generate_clips_worker(
                     del _kw
                 gc.collect()
                 torch.cuda.empty_cache()
+                if (u_w, u_h) != (width, height):
+                    frames_data = _boyuta_getir(frames_data, width, height)
                 _klip_yaz(frames_data, clip_idx, n_clips, ts, uid, width, height, dst_fps,
                           clip_60_paths, intermediates, job=job)
     except BaseException:
@@ -1002,9 +1031,10 @@ def _shorts_inference_worker(
     _flow_shift_uygula(state.PIPE, width, height)
     gen = torch.Generator("cpu").manual_seed(seed)
     _metin_kw = hizlandir.metin_kodla(state.PIPE, prompt, negative, cfg_var=guidance > 1.0)
+    u_w, u_h = _model_boyutu(width, height)
     _kw = {
         **_metin_kw,
-        "height": height, "width": width,
+        "height": u_h, "width": u_w,
         "num_frames": n_frames,
         "num_inference_steps": steps,
         "guidance_scale": guidance,
@@ -1012,6 +1042,8 @@ def _shorts_inference_worker(
     }
     frames = hizlandir.calistir(state.PIPE, _kw, vae_turu="bf16")
     del _kw
+    if (u_w, u_h) != (width, height):
+        frames = _boyuta_getir(frames, width, height)
     gc.collect()
     torch.cuda.empty_cache()
     return frames

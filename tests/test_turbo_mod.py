@@ -112,7 +112,7 @@ def test_workers_sinemada_onbellek_esigini_verir():
 
 def test_shorts_turbo_adimini_kullanir():
     s = (RUNPOD / "server_main.py").read_text(encoding="utf-8")
-    assert "(TURBO_ADIM if state.USING_LORA else 50)" in s
+    assert "(TURBO_ADIM if state.USING_LORA else config.LORASIZ_ADIM)" in s
 
 
 def test_ui_mod_secici_ve_istek_alani(sm):

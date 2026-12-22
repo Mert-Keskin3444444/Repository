@@ -550,6 +550,7 @@ def _zincir_istek(req) -> bool:
 #   sinema : turbo LoRA iptal, SINEMA_ADIM adım, CFG 5, First Block Cache (hizlandir.SINEMA_ONBELLEK_ESIGI).
 TURBO_ADIM = 4  # Mert kararı: 4 adım + CFG 1 sabit, artırılmaz
 SINEMA_ADIM, SINEMA_CFG = 20, 5.0
+SINEMA_ADIM_5B = 40  # 5B normal modda zaten 30 adım; 20 adım sinemayı normalden kötü yapardı
 URETIM_MODLARI = ("turbo", "sinema")
 
 async def _uret_birlestir_vision(
@@ -988,6 +989,9 @@ async def _run_generate_job_ic(jid: str, job: dict, req: "GenerateRequest"):
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
+    if config.SUNUCU_5B:  # mod açıklamaları gerçekte çalışan ayarı göstersin
+        return HTMLResponse(_HTML.replace("4 adım, hızlı (LightX2V + SageAttention)", "30 adım, Wan 2.2 5B")
+                            .replace("20 adım, en yüksek kalite", f"{SINEMA_ADIM_5B} adım, en yüksek kalite"))
     return HTMLResponse(_HTML)
 
 
@@ -1227,12 +1231,12 @@ def _validate_generate_request(req: GenerateRequest):
     # Yalnizca istemci adim/CFG belirtmediyse tam kalite varsayilanina gec (/shorts ile ayni).
     if not state.USING_LORA:
         if "steps" not in verilen:
-            req.steps = 50
+            req.steps = config.LORASIZ_ADIM
         if "guidance" not in verilen:
             req.guidance = 5.0
     if req.sinema:
         if "steps" not in verilen:
-            req.steps = SINEMA_ADIM
+            req.steps = SINEMA_ADIM_5B if config.SUNUCU_5B else SINEMA_ADIM
         if "guidance" not in verilen:
             req.guidance = SINEMA_CFG
         if "resolution" not in verilen:
@@ -2143,14 +2147,14 @@ async def generate_shorts(req: ShortsRequest):
     try:
         duration = min(max(req.duration, 1.0), 60.0)
         # BUG-13 FIX: 540 % 16 ≠ 0 → Wan2.1 ValueError; 480x848 test edilmiş, OOM yok
-        width, height = 480, 848
+        width, height = config.uretim_boyutu("720p", True) if config.SUNUCU_5B else (480, 848)
 
-        n_frames = max(int(duration * 16), 17)
+        n_frames = max(int(duration * config.SRC_FPS), 17)
         n_frames = ((n_frames - 1) // 4) * 4 + 1
         # BUG-1 FIX: Wan2.1 max 81 kare destekler
         n_frames = min(n_frames, config.MAX_FRAMES)
 
-        steps    = req.steps    or (TURBO_ADIM if state.USING_LORA else 50)
+        steps    = req.steps    or (TURBO_ADIM if state.USING_LORA else config.LORASIZ_ADIM)
         guidance = req.guidance or (1.0 if state.USING_LORA else 5.0)
         negative = req.negative or config.varsayilan_negatif(prompt_stripped)
 
@@ -2177,7 +2181,7 @@ async def generate_shorts(req: ShortsRequest):
             raise HTTPException(500, "Shorts uretimi basarisiz: cikti dosyasi bos veya yok")
 
         elapsed = time.time() - t0
-        actual_duration = (len(frames) - 1) / 16
+        actual_duration = (len(frames) - 1) / config.SRC_FPS
         print(f"[shorts] Bitti: {path}  ({elapsed:.0f} s)")
         return ShortsResponse(path=path, elapsed=elapsed, duration=actual_duration, fps=60,
                               warning=uyari if isinstance(uyari, str) else None)
