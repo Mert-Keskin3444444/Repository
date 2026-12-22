@@ -1,6 +1,7 @@
 """Otonom üretim hattı: parça süresi, sahne eşleme, sözün kesilmemesi, müzik, gerçek 60 fps ve son video."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -133,8 +134,29 @@ def test_ruh_kelime_parcasina_takilmaz():
     # "için" -> cin(korku), "dair" -> ai(uzay) sayılıyordu
     assert oa.ruh_bul("Annesi için yazdığı son mektuba dair bir hikâye") == "sinematik"
     assert oa.ruh_bul("KARANLIK bir ormanda hayaletler") == "korku"
-    assert oa.ruh_bul("Yıldızların ötesinde bir gezegen") == "uzay"
+    assert oa.ruh_bul("Yıldızların ötesinde bir gezegen") == "belgesel"
     assert oa.ruh_bul("Komik bir kedi") == "eglence"
+
+
+def test_ton_once_senaryonun_seciminden_sonra_sozden_sonra_tarzdan_gelir():
+    assert oa.ruh_bul("Karanlık bir evde", "epic battle", "huzur", "korku") == "huzur"
+    assert oa.ruh_bul("Karanlık bir evde", "epic battle", "bilinmeyen", "pixar") == "korku"
+    assert oa.ruh_bul("Eski bir mektup", "epic battle", "", "duygu") == "huzun"
+    assert oa.ruh_bul("Eski bir mektup", "epic battle", "", "sinematik") == "macera"
+
+
+def test_her_tonun_anlaticisi_ve_muzigi_var():
+    import muzik_kutuphanesi as mk
+    worker = (Path(oa.__file__).parent / "telegram" / "cloudflare_worker.js").read_text(encoding="utf-8")
+    blok = re.search(r"const ANLATICILAR = \{(.*?)\n\};", worker, re.S).group(1)
+    assert set(re.findall(r"^\s*(\w+):", blok, re.M)) == set(oa.RUHLAR)               # senaryo yazarının listesiyle aynı
+    assert set(oa._TARZ_RUHU.values()) | set(oa._RUH_IPUCU) <= set(oa.RUHLAR)
+    katalog, uyarilar = mk.katalog_yukle(oa.MUZIK_DIZIN)
+    var = {k["dosya"] for tur in katalog.values() for k in tur}
+    assert not uyarilar
+    for ad, ruh in oa.RUHLAR.items():
+        assert len(ruh.muzik) >= 2 and {m + ".opus" for m in ruh.muzik} <= var, ad
+        assert (oa.ANLATICILAR / f"{ad}.wav").stat().st_size > 100_000, ad
 
 
 def test_satirlar_okunabilir_hale_gelir():
@@ -216,7 +238,7 @@ def test_bolunemeyen_anlatim_satir_satir_okunur():
     assert len(p) == 3 and "satır satır" in uyari[0]
 
 
-def test_anlatici_on_konusmadan_devam_eder_ve_kilitli_kalir(tmp_path, monkeypatch):
+def test_anlatim_anlatici_kaydinin_devami_olarak_okunur(tmp_path, monkeypatch):
     import types
     sf = pytest.importorskip("soundfile")
     import otonom_tts as t
@@ -227,20 +249,16 @@ def test_anlatici_on_konusmadan_devam_eder_ve_kilitli_kalir(tmp_path, monkeypatc
 
         def generate(self, **k):
             cagri.append(k)
-            return _soz(sr, *HIKAYE) if "prompt_text" in k else _soz(sr, (0.02, 0), (len(oa.RUHLAR["korku"].isinma) / 14, 1), (.3, 0))
+            return _soz(sr, *HIKAYE)
     monkeypatch.setitem(sys.modules, "voxcpm", types.SimpleNamespace(VoxCPM=types.SimpleNamespace(from_pretrained=lambda **k: Model())))
-    monkeypatch.setattr(t.tts, "SES_KLASORU", str(tmp_path))
-    sf.write(tmp_path / "erkek.wav", _soz(sr, (3, 1)), sr)
-    is_ = {"motor": "voxcpm2", "profil": "akici_erkek", "tohum": 1, "stil": "low", "isinma": oa.RUHLAR["korku"].isinma,
+    is_ = {"motor": "voxcpm2", "tohum": 1, "kayit": "korku.wav", "kayit_sozu": "Sessiz olun!",
            "satirlar": [{"metin": m, "out": str(tmp_path / f"{i}.wav")} for i, m in enumerate(CUMLELER)]}
     s = t.uret(is_)
-    assert not s["uyarilar"] and len(cagri) == t.ISINMA_DENEME + 1
-    assert cagri[-1]["prompt_text"] == is_["isinma"] and os.path.isfile(cagri[-1]["prompt_wav_path"])
+    assert not s["uyarilar"] and len(cagri) == 1
+    assert cagri[-1]["prompt_text"] == "Sessiz olun!" and cagri[-1]["prompt_wav_path"] == cagri[-1]["reference_wav_path"] == "korku.wav"
     assert cagri[-1]["text"] == " ".join(CUMLELER)                      # stil tarifi hikâyeye karışmaz, sesli okunmaz
     x, _ = sf.read(tmp_path / "0.wav")
     assert np.max(np.abs(x[:int(.08 * sr)])) < 0.01 < np.max(np.abs(x[int(.1 * sr):int(.2 * sr)]))   # ilk heceden önce pay
-    t.uret(is_)
-    assert len(cagri) == t.ISINMA_DENEME + 2                            # ikinci videoda ön konuşma yeniden üretilmez
 
 
 @FFMPEG
@@ -278,14 +296,6 @@ def test_altyazi_durakta_bekler(tmp_path):
     k = u.altyazi_kelimeleri([(0, yol, 2.92)], ["Aaaa bbbb, cccc dddd"], yer)
     assert k[0][0] == pytest.approx(0.62, abs=0.05)                      # ses başlayınca
     assert k[1][1] <= 1.7 and k[2][0] >= 2.3                             # duraktan önce biter, sonra başlar
-
-
-def test_muzik_seckisi_lisansli_ve_eksiksiz():
-    import muzik_kutuphanesi as mk
-    katalog, uyarilar = mk.katalog_yukle(oa.MUZIK_DIZIN)
-    assert not uyarilar
-    for ruh in ("eglence", "uzay", "sinematik"):
-        assert len(katalog[oa.RUHLAR[ruh].muzik]) >= 3
 
 
 # --- uçtan uca (sahte Wan ve TTS, gerçek ffmpeg) -------------------------------
