@@ -551,3 +551,13 @@ test("sahneyi doldurmayan veya 5 saniyeye sığmayan seslendirme yeniden yazdır
     assert.match(kotu.son().text, uyari);
   }
 });
+
+test("anlatıcı sesi hikâyeye göre seçilip kuyruğa taşınır; geçersizse boş kalır ve paketi düşürmez", async () => {
+  for (const [gelen, beklenen] of [["korku", "korku"], [" Masal ", "masal"], ["robot sesi", ""], ["constructor", ""], [undefined, ""]]) {
+    // Devamlılık editörü alanı unutsa da ilk seçim korunur.
+    const b = kur({ groq: (g) => (editor(g) ? paket(3) : { ...paket(3), anlatici: gelen }) });
+    await b.dokun("/uret kapı");
+    assert.equal(b.kuyruk()[0].anlatici, beklenen);
+    assert.ok(!b.son().text.includes("⚠️"));
+  }
+});

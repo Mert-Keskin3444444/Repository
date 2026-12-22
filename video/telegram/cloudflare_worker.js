@@ -361,6 +361,18 @@ const SES_MIN_KELIME = 10;
 const SES_MAX_KELIME = 13;
 const SES_MAX_HARF = 90;
 
+// Anlatıcı sesi hikâyenin duygusuna göre seçilir; anahtarları pod'daki daemon (job["anlatici"]) sese çevirir.
+const ANLATICILAR = {
+  korku: "kalın, gergin erkek; korku, gerilim, gizem",
+  huzun: "dokunaklı, sıcak kadın; ayrılık, özlem, hüzün",
+  eglence: "neşeli genç erkek; komik, eğlenceli",
+  belgesel: "bilge, güven veren erkek; uzay, bilim, tarih",
+  huzur: "yumuşak, sakin kadın; doğa, meditasyon",
+  macera: "güçlü, heyecanlı erkek; macera, aksiyon",
+  masal: "tatlı, sıcak kadın; çocuk, hayvan, masal",
+  sinematik: "duygulu erkek anlatıcı; diğerleri tam uymuyorsa",
+};
+
 // Video modeli sahneleri birbirinden habersiz üretir: iki sahne farklı vakit söylerse ışık ve gökyüzü de değişir.
 const VAKITLER = {
   gece: /\b(night|midnight|moonlight|moonlit|starlit|starry)\b/i,
@@ -402,7 +414,10 @@ function paketDogrula(p, sahneSayisi, stil = {}) {
   const etiketler = [
     ...new Set((Array.isArray(p?.hashtagler) ? p.hashtagler : []).map((h) => String(h).replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean)),
   ].slice(0, 6);
-  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, sahneler, kusurlar };
+  // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
+  const secilen = tekSatir(p?.anlatici).toLowerCase();
+  const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
+  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, anlatici, sahneler, kusurlar };
 }
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
@@ -449,6 +464,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
     '"karakter": kahramanın 18-28 kelimelik İngilizce sabit görünüm tarifi (tür/yaş, yüz veya gövde, saç/renk, her parçasının rengi ve malzemesiyle kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"dunya": 20-30 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi ve rengi; günün TEK vakti, hava durumu, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
+    `"anlatici": hikâyenin genel duygusuna en uygun anlatıcı sesi; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n` +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","prompt"}.\n` +
     `- seslendirme: 11-13 kelimelik (65-80 karakter, 13 kelimeyi ASLA geçme), tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesinde görülen şeyi anlatsın. Cümleler tek nefeste okunan bir anlatı gibi birbirine bağlansın (yerine göre \"Oysa\", \"Ama\", \"O gece\" gibi geçişlerle; aynı bağlacı tekrarlama). Duygu gerektiriyorsa bir soru veya ünlem cümlesi kullan, zorlama." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
     "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekânın bu sahnede görünen köşesi ve ön/arka plan detayları; ışığın yönü; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
@@ -470,7 +486,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   });
   const paket = tam || yedek;
   if (!paket) return null;
-  return (await tutarlilikDenetimi(env, ham, konu, ayar, stil, paket.kusurlar.length, bitis - Date.now())) || paket;
+  const son = await tutarlilikDenetimi(env, ham, konu, ayar, stil, paket.kusurlar.length, bitis - Date.now());
+  return son ? { ...son, anlatici: paket.anlatici || son.anlatici } : paket;
 }
 
 async function isEkle(env, konu, tarz, ayar, paket) {
@@ -486,6 +503,7 @@ async function isEkle(env, konu, tarz, ayar, paket) {
     aciklama: paket.aciklama,
     etiketler: paket.etiketler,
     ilk_yorum: paket.ilk_yorum,
+    anlatici: paket.anlatici,
     sure: ayar.sure,
     sahneler: ayar.sahne,
     cozunurluk: ayar.res,
