@@ -17,6 +17,7 @@ const paket = (n) => ({
   aciklama: "Sisli bir ormanda yürüyen küçük robot, ışık saçan bir kapı bulur. Sizce kapının ardında ne var? #orman",
   hashtagler: ["#orman", "robot", "gizem"],
   karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
+  dunya: "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows",
   ilk_yorum: "Kapıdan sızan ışığı ilk gördüğünüzde ne düşündünüz?",
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
@@ -82,6 +83,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
   };
 }
 const acikPod = { id: "canli9", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" };
+const editor = (g) => g.messages[0].content.includes("continuity");
 const fikirIstegi = (g) => g.messages[1].content.includes('"fikirler"');
 const dugmeler = (m) => m.reply_markup.inline_keyboard.flat();
 
@@ -106,7 +108,7 @@ for (const [secim, sure, bicim] of [["video", 15, "16:9"], ["short", 30, "9:16"]
     assert.equal(is.seslendirmeler.length, n);
     assert.equal(is.baslik, "Ormandaki Kapı Neden Işık Saçıyor?");
     assert.ok(!is.aciklama.includes("#"));
-    const istek = b.kayit.groq.at(-1).messages[1].content;
+    const istek = b.kayit.groq[0].messages[1].content;
     assert.ok(istek.includes(bicim) && !istek.includes(bicim === "16:9" ? "9:16" : "16:9"));
   });
 }
@@ -298,7 +300,7 @@ test("kısa prompt gelirse sıradaki model denenir, hiçbiri uzun yazmazsa kulla
   let n = 0;
   const iyi = kur({ groq: () => (n++ ? paket(3) : kisa) });
   await iyi.dokun("/uret kapı");
-  assert.equal(iyi.kayit.groq.length, 2);
+  assert.equal(iyi.kayit.groq.filter((g) => !editor(g)).length, 2);
   assert.ok(!iyi.son().text.includes("kısa prompt"));
   const kotu = kur({ groq: () => kisa });
   await kotu.dokun("/uret kapı");
@@ -391,7 +393,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal(b.kayit.gql.length, once);
   assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
   assert.equal((await sahte(b, k.secret_token)).status, 200);
-  assert.deepEqual(await saglik(b), { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true });
+  assert.deepEqual(await saglik(b), { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel" });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -467,4 +469,59 @@ test("Video Linki poda özel kodu taşır; pod kapalıyken son videolara gider",
   const k = kur();
   await k.dokun("/link");
   assert.ok(k.kayit.yt.length > 0);
+});
+
+test("mekân ve ana nesne tarifi her sahneye aynen eklenir; eksikse başka model denenir, yine yoksa uyarılır", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.dokun("/uret kapı");
+  assert.ok(b.kuyruk()[0].sahne_promptlari.every((p) => p.includes(paket(3).dunya)));
+  let n = 0;
+  const iyi = kur({ groq: () => (n++ ? paket(3) : { ...paket(3), dunya: "" }) });
+  await iyi.dokun("/uret kapı");
+  assert.equal(iyi.kayit.groq.filter((g) => !editor(g)).length, 2);
+  assert.ok(!iyi.son().text.includes("sabit mekân"));
+  const kotu = kur({ groq: () => ({ ...paket(3), dunya: "" }) });
+  await kotu.dokun("/uret kapı");
+  assert.match(kotu.son().text, /sabit mekân tarifi yok/);
+});
+
+test("devamlılık editörünün düzeltmesi kullanılır; bozuk ya da daha kötü yanıtı ilk paketi ezmez", async () => {
+  const duzeltilmis = { ...paket(3), baslik: "Robot Işıklı Kapıyı Neden Açtı?" };
+  const b = kur({ groq: (g) => (editor(g) ? duzeltilmis : paket(3)) });
+  await b.dokun("/uret kapı");
+  assert.equal(b.kuyruk()[0].baslik, duzeltilmis.baslik);
+  assert.ok(b.kayit.groq.find(editor).messages[1].content.includes(paket(3).dunya));
+  for (const kotu of [undefined, { ...duzeltilmis, dunya: "" }, { ...duzeltilmis, sahneler: [sahne(1)] }]) {
+    const k = kur({ groq: (g) => (editor(g) ? kotu : paket(3)) });
+    await k.dokun("/uret kapı");
+    assert.equal(k.kuyruk()[0].baslik, paket(3).baslik);
+  }
+});
+
+test("sahneler arasında gece gündüze dönerse yeniden yazdırılır, düzelmezse uyarılır", async () => {
+  const p = paket(3);
+  p.sahneler[0].prompt += " The moonlit night sky glows.";
+  p.sahneler[2].prompt += " Bright midday light fills the clearing.";
+  let n = 0;
+  const iyi = kur({ groq: () => (n++ ? paket(3) : p) });
+  await iyi.dokun("/uret kapı");
+  assert.ok(!iyi.kuyruk()[0].prompt.includes("midday"));
+  const kotu = kur({ groq: () => p });
+  await kotu.dokun("/uret kapı");
+  assert.match(kotu.son().text, /vakit değişiyor/);
+});
+
+test("seri kahramanı Pıt her videoda aynı tarifle üretilir; kahraman tarifi eksikse uyarılır", async () => {
+  const tarif = "A knee-high round robot with a dented brushed-copper body";
+  for (const karakter of ["A tall blue robot with green eyes and long thin silver legs and a hat", ""]) {
+    const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz: "fener", fikir: "Pıt yıldızı arar" }) }, groq: () => ({ ...paket(3), karakter }) });
+    await b.dokun("/uret_sec k1");
+    assert.ok(b.kuyruk()[0].sahne_promptlari.every((x) => x.startsWith(tarif) && !x.includes("tall blue")));
+  }
+  const elle = kur({ groq: () => paket(3) });
+  await elle.dokun("/uret Pıt fırtınada kayıp yıldızı bulur");
+  assert.ok(elle.kuyruk()[0].sahne_promptlari[0].startsWith(tarif));
+  const eksik = kur({ groq: () => ({ ...paket(3), karakter: "robot" }) });
+  await eksik.dokun("/uret kapı");
+  assert.match(eksik.son().text, /sabit kahraman tarifi yok/);
 });

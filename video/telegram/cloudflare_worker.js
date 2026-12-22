@@ -277,7 +277,7 @@ const TARZLAR = {
   anime: { ad: "🎌 Anime", yon: "duygusal veya epik anime anı", gorsel: "Hand-painted anime film look, detailed painted backgrounds, crisp line art, luminous sky, vivid harmonious colors" },
   viral: { ad: "🔥 Viral", yon: "ilk saniyede şaşırtan, 'bu nasıl olur' dedirten tek bir görsel sürpriz", gorsel: "Ultra-detailed photorealistic look, punchy colors, high contrast, crisp focus on the subject" },
   korku: { ad: "😱 Korku / Gizem", yon: "kan ve şiddet olmadan, atmosferle geren ve soru işareti bırakan gizem", gorsel: "Moody psychological thriller look, low-key lighting, deep shadows with readable detail, cold desaturated palette, drifting mist" },
-  fener: { ad: "🤖 Son Fener (Pıt)", yon: "Sönmek üzere olan son fenerin başındaki küçük robot Pıt'ın yeni bir macerası; kahraman her zaman Pıt", gorsel: "Stylized 3D animated feature look, warm lantern glow against a cool blue night, soft volumetric fog, tender mood" },
+  fener: { ad: "🤖 Son Fener (Pıt)", yon: "Sönmek üzere olan son fenerin başındaki küçük robot Pıt'ın yeni bir macerası; kahraman her zaman Pıt", karakter: "A knee-high round robot with a dented brushed-copper body, one large glowing amber eye, two short jointed arms, stubby legs and a frayed red wool scarf", gorsel: "Stylized 3D animated feature look, warm lantern glow against a cool blue night, soft volumetric fog, tender mood" },
   bilimkurgu: { ad: "🚀 Bilim Kurgu", yon: "uzay, gelecek veya teknoloji üzerine tek güçlü 'ya olsaydı' fikri", gorsel: "Grounded science fiction film look, practical light sources, volumetric haze, precise hard-surface detail, teal and amber palette" },
   fantastik: { ad: "🐉 Fantastik", yon: "büyü, efsanevi yaratıklar ve keşif duygusu", gorsel: "Epic fantasy film look, sweeping natural scale, magical rim light, intricate costume and creature detail, golden atmosphere" },
   mitoloji: { ad: "🏛 Mitoloji", yon: "Türk, Yunan, Mısır veya İskandinav mitlerinden az bilinen bir an; mite sadık kal", gorsel: "Epic mythological film look, monumental scale, dramatic god rays, weathered stone and bronze, painterly clouds" },
@@ -285,7 +285,7 @@ const TARZLAR = {
   doga: { ad: "🌍 Doğa Belgeseli", yon: "gerçek bir hayvan veya doğa olayı; bilimsel olarak doğru bilgi ver, emin olmadığın bilgiyi yazma", gorsel: "Premium wildlife documentary look, long telephoto lens, shallow depth of field, natural light, fine fur and water detail" },
   mini: { ad: "🔬 Minyatür Dünya", yon: "günlük eşyaların içinde yaşayan minik insanlar veya dünyalar", gorsel: "Macro miniature diorama look, tilt-shift depth of field, tiny realistic props, soft studio light, tactile textures" },
   asmr: { ad: "✨ Tatmin Edici", yon: "izlemesi rahatlatıcı, kusursuz tekrar eden veya dönüşen tek bir hareket", gorsel: "Satisfying macro product look, glossy tactile materials, slow precise motion, clean seamless background, soft diffused light" },
-  duygu: { ad: "❤️ Duygusal", yon: "sözsüz de anlaşılan küçük bir iyilik, kavuşma veya cesaret anı", gorsel: "Intimate cinematic drama look, 50mm lens, gentle handheld movement, warm golden hour light, natural skin tones" },
+  duygu: { ad: "❤️ Duygusal", yon: "sözsüz de anlaşılan küçük bir iyilik, kavuşma veya cesaret anı", gorsel: "Intimate cinematic drama look, 50mm lens, gentle handheld movement, soft warm light, natural skin tones" },
 };
 const tarzBul = (t) => TARZLAR[t] || Object.values(TARZLAR).find((x) => x.ad === t) || null;
 
@@ -356,13 +356,24 @@ async function fikirUret(env, tarzKey, adet, sure) {
 const PROMPT_MIN_KELIME = 80;
 const SES_MAX_KELIME = 13; // 5 sn'ye sığan Türkçe anlatım
 
+// Video modeli sahneleri birbirinden habersiz üretir: iki sahne farklı vakit söylerse ışık ve gökyüzü de değişir.
+const VAKITLER = {
+  gece: /\b(night|midnight|moonlight|moonlit|starlit|starry)\b/i,
+  alaca: /\b(sunset|sunrise|dusk|dawn|twilight|golden hour|blue hour)\b/i,
+  gunduz: /\b(midday|noon|daylight|daytime|bright sun|afternoon|morning)\b/i,
+};
+const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test(metin));
+
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
-function paketDogrula(p, sahneSayisi, gorsel = "") {
+function paketDogrula(p, sahneSayisi, stil = {}) {
+  const { gorsel = "" } = stil;
   const baslik = tekSatir(p?.baslik).replace(/\s*#\S+/g, "").trim();
   const aciklama = String(p?.aciklama || "").replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
   const yorum = tekSatir(p?.ilk_yorum);
-  const karakter = tekSatir(p?.karakter).replace(/\.*$/, "");
+  // Seri kahramanı (Pıt) her videoda aynı görünür; tarifini AI yazmaz.
+  const karakter = stil.karakter || tekSatir(p?.karakter).replace(/\.*$/, "");
+  const dunya = tekSatir(p?.dunya).replace(/\.*$/, "");
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
     .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: tekSatir(x?.prompt).replaceAll("|||", " ") }))
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
@@ -370,12 +381,15 @@ function paketDogrula(p, sahneSayisi, gorsel = "") {
   if (ham.length < sahneSayisi) return null;
   const sahneler = ham.slice(0, sahneSayisi).map((x) => ({
     seslendirme: x.seslendirme,
-    // Kahraman tarifi ve görsel stil her sahnede birebir aynı: model kahramanı sahneden sahneye değiştirmesin.
-    prompt: [karakter, x.prompt.replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".",
+    // Kahraman, mekân/ana nesne ve görsel stil her sahnede birebir aynı: model bunları sahneden sahneye değiştirmesin.
+    prompt: [karakter, dunya, x.prompt.replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".",
   }));
   // Türkçe sızmış prompt'u video modeli anlamaz.
   if (sahneler.some((x) => /[ğşıİĞŞ]/.test(x.prompt))) return null;
   const kusurlar = [];
+  if (kelimeSay(karakter) < 10) kusurlar.push("sabit kahraman tarifi yok");
+  if (new Set(vakitler([gorsel, dunya, ...ham.slice(0, sahneSayisi).map((x) => x.prompt)].join(" "))).size > 1) kusurlar.push("sahnelerde vakit değişiyor");
+  if (kelimeSay(dunya) < 8) kusurlar.push("sabit mekân tarifi yok");
   if (sahneler.some((x) => kelimeSay(x.prompt) < PROMPT_MIN_KELIME)) kusurlar.push("kısa prompt");
   if (sahneler.some((x) => kelimeSay(x.seslendirme) > SES_MAX_KELIME)) kusurlar.push("uzun seslendirme");
   if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
@@ -385,37 +399,72 @@ function paketDogrula(p, sahneSayisi, gorsel = "") {
   return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, sahneler, kusurlar };
 }
 
+// İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
+async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurSayisi, butce) {
+  if (butce < 6000) return null;
+  return groqJson(
+    env,
+    "Sen film setindeki devamlılık (continuity) editörüsün. Verilen video paketindeki çelişkileri düzeltir, gerisine dokunmazsın. SADECE geçerli JSON döndür.",
+    `Konu: "${konu}"\nPaket:\n${JSON.stringify({ ...ham, ...(stil.karakter ? { karakter: stil.karakter } : {}) })}\n\nŞunları sırayla denetle, çelişeni düzelt:\n` +
+      "1. Her prompt'taki yer, ana nesne, ışık, hava ve vakit dunya alanıyla aynı mı?\n" +
+      "2. Kahramanın kıyafeti, eşyası ve yaşı karakter alanıyla aynı mı? Prompt'lar kıyafet değiştirmesin.\n" +
+      "3. Her sahne öncekinin bıraktığı yerden mi sürüyor? Elindeki nesne sebepsiz kaybolup belirmesin.\n" +
+      "4. Her seslendirme cümlesi kendi sahnesinde GÖRÜLEN şeyi mi anlatıyor? Bütün cümleler aynı anlatıcı ve aynı zaman kipinde mi?\n" +
+      "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor?\n" +
+      `Kurallar: prompt'lar İngilizce ve en az 60 kelime, seslendirmeler Türkçe ve 8-11 kelime kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
+    {
+      maxTokens: 3600,
+      temperature: 0.2,
+      butce,
+      modeller: ["qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
+      gecerli: (p) => {
+        const paket = paketDogrula(p, ayar.sahne, stil);
+        return paket && paket.kusurlar.length <= kusurSayisi ? paket : null;
+      },
+    }
+  );
+}
+
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
+  const bitis = Date.now() + butce;
   const dikey = ayar.yayin === "short";
-  const stil = tarzBul(tarz) || TARZLAR.sinematik;
+  const stil = tarzBul(tarz) || (/(^|\s)Pıt(?![\p{L}])/u.test(konu) ? TARZLAR.fener : TARZLAR.sinematik);
   const system =
     "Sen Türkçe içerik üreten deneyimli bir YouTube yönetmeni, görüntü yönetmeni ve Wan 2.2 prompt yazarısın. " +
     "Türkçe metinler anadili Türkçe olan bir insanın elinden çıkmış gibi doğal olur: çeviri kokan, resmi veya klişe cümle kurma, Türkçe karakterleri eksiksiz kullan. " +
     "SADECE geçerli JSON döndür.";
   const user =
-    `Konu: "${konu}"\nTarz: ${stil.ad} (${stil.yon})\n` +
+    `Konu: "${konu}"\nTarz: ${stil.ad} (${stil.yon})\nHer sahneye aynen eklenen görsel stil (hiçbir alan bununla çelişmesin): ${stil.gorsel}\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}` +
     `Biçim: ${dikey ? "YouTube Short, dikey 9:16" : "normal YouTube videosu, yatay 16:9"}, ${ayar.sure} saniye, tam ${ayar.sahne} sahne (her biri ${PARCA_SN} sn).\n\n` +
     "JSON alanları:\n" +
     '"baslik": merak uyandıran, tamamlanmış Türkçe başlık; 30-70 karakter, hashtag yok, videoda olmayan bir şey vaat etme.\n' +
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; konuyu anlatsın, sonunda izleyiciye konuyla ilgili bir soru sorsun; hashtag yok.\n' +
     '"hashtagler": konuya özel 5 hashtag (dizi).\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
-    '"karakter": kahramanın 18-28 kelimelik İngilizce sabit görünüm tarifi (tür/yaş, yüz veya gövde, saç/renk, kıyafet, ayırt edici tek detay). Hareket yazma. Kahraman yoksa ana nesneyi tarif et.\n' +
+    '"karakter": kahramanın 18-28 kelimelik İngilizce sabit görünüm tarifi (tür/yaş, yüz veya gövde, saç/renk, her parçasının rengi ve malzemesiyle kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman yoksa ana nesneyi tarif et.\n' +
+    '"dunya": 20-30 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi ve rengi; günün TEK vakti, hava durumu, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","prompt"}.\n` +
-    `- seslendirme: 8-11 kelimelik, tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
-    "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekân ve ön/arka plan detayları; ışığın yönü ve rengi; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
-    `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter alanı otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
+    `- seslendirme: 8-11 kelimelik, tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesinde görülen şeyi anlatsın." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
+    "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekânın bu sahnede görünen köşesi ve ön/arka plan detayları; ışığın yönü; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
+    `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
+    `Konu açıkça başka yere taşınmıyorsa bütün sahneler dunya alanındaki mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Günün vakti ve hava hiç değişmesin, kıyafet değişmesin, kahramandan başka belirgin kişi olmasın; her sahne öncekinin bıraktığı andan sürsün. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
   let yedek = null;
+  let ham = null;
   const tam = await groqJson(env, system, user, {
     maxTokens: 3600,
     butce,
     gecerli: (p) => {
-      const paket = paketDogrula(p, ayar.sahne, stil.gorsel);
-      if (paket && (!yedek || paket.kusurlar.length < yedek.kusurlar.length)) yedek = paket;
+      const paket = paketDogrula(p, ayar.sahne, stil);
+      if (paket && (!yedek || paket.kusurlar.length < yedek.kusurlar.length)) {
+        yedek = paket;
+        ham = p;
+      }
       return paket && !paket.kusurlar.length ? paket : null;
     },
   });
-  return tam || yedek;
+  const paket = tam || yedek;
+  if (!paket) return null;
+  return (await tutarlilikDenetimi(env, ham, konu, ayar, stil, paket.kusurlar.length, bitis - Date.now())) || paket;
 }
 
 async function isEkle(env, konu, tarz, ayar, paket) {
@@ -3068,8 +3117,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi")]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi) });
+      const [koruma, dogrulandi, yayin_modu] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env)]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
