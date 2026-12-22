@@ -7,8 +7,11 @@ ve kuyruk bos kaldiginda podu otomatik durdurur ($0/saat).
 """
 from __future__ import annotations
 
+import collections
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -154,13 +157,65 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
     if kalan <= 0:
         return 1, f"iş süre sınırı aşıldı ({IS_SINIRI_SEC} sn)"
     timeout = min(timeout, kalan)
+    ad = " ".join(os.path.basename(p) for p in cmd[:2])
+    t0 = time.time()
     try:
-        env = {**os.environ, **(extra_env or {})}
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
-        tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()[-700:]
-        return proc.returncode, tail or "ok"
-    except Exception as exc:
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", **(extra_env or {})}
+        # Ayri oturum: sure dolunca adimin baslattigi ffmpeg gibi alt surecler de olur. Yalniz ana surec
+        # oldurulurse borusunu acik tutan torun daemon'i kilitliyor, pod da kapanmiyordu.
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                text=True, errors="replace", env=env, start_new_session=True)
+    except OSError as exc:
         return 1, f"{type(exc).__name__}: {exc}"
+    print(f"[adim] {ad} basladi", flush=True)
+    son: collections.deque[str] = collections.deque(maxlen=40)
+    okuyucu = threading.Thread(target=_ciktiyi_aktar, args=(proc.stdout, son), daemon=True)
+    okuyucu.start()
+    try:
+        rc = proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        rc = 1
+        son.append(f"TimeoutExpired: süre sınırı aşıldı ({timeout:.0f} sn), adım durduruldu\n")
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait()
+        okuyucu.join(timeout=10)
+    print(f"[adim] {ad} bitti: rc={rc}, {time.time() - t0:.0f} sn", flush=True)
+    return rc, "".join(son).strip()[-700:] or "ok"
+
+
+def _ciktiyi_aktar(boru, son: collections.deque) -> None:
+    """Adimin ciktisini aninda loga yazar, son satirlarini saklar. Ilerleme cubuklari ("45%|###") atlanir."""
+    for satir in boru:
+        if satir.strip() and "%|" not in satir:
+            son.append(satir)
+            print(satir, end="", flush=True)
+
+
+def eski_ara_dosyalari_sil(klasor: str = "/workspace/outputs", gun: float = 7) -> int:
+    """Yarida kalmis islerin kayipsiz ara dosyalarini siler; bitmis videolara (otonom_<is>_720p60.mp4) dokunmaz."""
+    silinen = 0
+    try:
+        girdiler = list(os.scandir(klasor))
+    except OSError:
+        return 0
+    for g in girdiler:
+        try:
+            if time.time() - g.stat(follow_symlinks=False).st_mtime < gun * 86400:
+                continue
+            if g.name.startswith("otonom_chunk_") and g.is_file(follow_symlinks=False):
+                os.remove(g.path)
+            elif g.name.startswith("ara_") and os.path.isfile(os.path.join(g.path, "parcalar.json")):
+                shutil.rmtree(g.path)
+            else:
+                continue
+            silinen += 1
+        except OSError:
+            pass
+    return silinen
 
 
 def _latest_mp4_fps(newest_path: str) -> float | None:
@@ -329,12 +384,14 @@ def son_aktivite() -> float:
             return time.time()
     except Exception:
         pass
-    en_yeni = 0.0
+    en_yeni, simdi = 0.0, time.time()
     for d in ("/workspace/outputs", "/workspace/Repository/outputs", "/workspace/video/outputs", "outputs"):
         for root, _dirs, files in os.walk(d):
             for fn in files:
                 try:
-                    en_yeni = max(en_yeni, os.path.getmtime(os.path.join(root, fn)))
+                    zaman = os.path.getmtime(os.path.join(root, fn))
+                    if zaman <= simdi + 60:  # saati ileri kalmis dosya podu sonsuza dek acik tutmasin
+                        en_yeni = max(en_yeni, zaman)
                 except OSError:
                     pass
     return min(en_yeni, time.time())
@@ -345,6 +402,10 @@ def main() -> None:
         raise SystemExit("RUNPOD_API_KEY ortam degiskeni eksik!")
     son_is = time.time()
     kapanis_denemesi = 0
+    print(f"[daemon] basladi: pod {RUNPOD_POD_ID or '?'}, bosta {IDLE_STOP_SEC} sn sonra kapanir", flush=True)
+    silinen = eski_ara_dosyalari_sil()
+    if silinen:
+        print(f"[daemon] 7 gunden eski {silinen} ara dosya silindi", flush=True)
     threading.Thread(target=_nabiz_dongusu, daemon=True).start()
     while True:
         sinir = IDLE_STOP_SEC
@@ -352,6 +413,7 @@ def main() -> None:
             data = fetch_queue()
             job = siradaki_is(data.get("queue") or [])
             if job:
+                print(f"[daemon] is basladi: #{job.get('id')} {job.get('baslik') or job.get('konu')}", flush=True)
                 try:
                     process_job(job, str(data.get("yt_upload_mode", "manuel")))
                 except Exception as exc:

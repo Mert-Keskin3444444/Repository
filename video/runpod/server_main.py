@@ -10,7 +10,9 @@ Tüm iş mantığı ayrı modüllere bölünmüştür:
   ui.py           — web arayüzü HTML
 """
 import asyncio
+import base64
 import gc
+import hmac
 import json
 import math
 import os
@@ -165,6 +167,33 @@ def _trigger_background_reload():
 _BEKCI = None  # bosta_bekci.Bekci; lifespan'da kurulur
 
 app = FastAPI(title="Wan2.1 Video API", lifespan=lifespan)
+
+
+class SifreKapisi:
+    """MERT_WEB_SIFRE doluysa dışarıdan gelen her istek "mert" + şifre ister (tarayıcı kendisi sorar).
+
+    RunPod adresi internete açıktır; şifresiz sunucuda adresi bilen herkes GPU'da video üretebiliyor, çıktıları
+    indirebiliyordu. /health açık kalır. Pod'un içinden (vekil başlığı olmadan) gelen istek muaftır."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        sifre = os.environ.get("MERT_WEB_SIFRE", "").strip()
+        if scope["type"] not in ("http", "websocket") or not sifre or scope["path"] == "/health":
+            return await self.app(scope, receive, send)
+        basliklar = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
+        yerel = ((scope.get("client") or ("",))[0] in ("127.0.0.1", "::1")
+                 and not {"x-forwarded-for", "cf-connecting-ip", "cf-ray", "forwarded"} & basliklar.keys())
+        beklenen = "Basic " + base64.b64encode(f"mert:{sifre}".encode()).decode()
+        if yerel or hmac.compare_digest(basliklar.get("authorization", "").encode(), beklenen.encode()):
+            return await self.app(scope, receive, send)
+        if scope["type"] == "websocket":
+            return await send({"type": "websocket.close", "code": 1008})
+        await JSONResponse({"detail": "Giriş gerekli"}, 401, {"WWW-Authenticate": 'Basic realm="Mert Engine"'})(scope, receive, send)
+
+
+app.add_middleware(SifreKapisi)
 
 
 @app.exception_handler(RequestValidationError)

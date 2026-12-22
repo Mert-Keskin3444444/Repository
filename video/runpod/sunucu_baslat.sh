@@ -320,6 +320,14 @@ except Exception as e:
 
 # -u: stdout dosyaya yonlendirilince Python blok tamponlar; "Pipeline hazir"dan sonraki satirlar
 # (hizlandir yerlesimi, RIFE durumu, hatalar) dakikalarca/cokene kadar loga dusmuyordu (A40, 6 Ara).
+# RunPod adresi internete acik: stüdyo ile ayni kullanici (mert) ve ayni sifre dosyasi. Kapatmak icin MERT_WEB_SIFRE="" ver.
+if [ -z "${MERT_WEB_SIFRE+x}" ]; then
+  SIFRE_DOSYASI=/workspace/video/.arayuz_sifre
+  [ -s "$SIFRE_DOSYASI" ] || (umask 077; mkdir -p /workspace/video; python3 -c "import secrets; print(secrets.token_hex(8))" > "$SIFRE_DOSYASI")
+  MERT_WEB_SIFRE="$(cat "$SIFRE_DOSYASI")"
+fi
+export MERT_WEB_SIFRE
+echo "[sunucu] Giris: kullanici mert, sifre /workspace/video/.arayuz_sifre dosyasinda (ya da MERT_WEB_SIFRE)"
 nohup "$PY" -u "$DEST/server_main.py" > "$LOG" 2>&1 &
 
 echo $! > "$PID_FILE"
