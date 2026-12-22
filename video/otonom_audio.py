@@ -19,8 +19,9 @@ KOK = Path(__file__).resolve().parent
 sys.path.insert(0, str(KOK / "runpod"))
 
 SR = 48000
-BAS_PAY = 0.15          # sahne başlayınca ilk söze kadar
-ARA_PAY = 0.18          # taşan satırdan sonra nefes
+ILK_PAY = 0.6           # videonun ilk sözü: oynatıcı sesi açarken ilk hece kaybolmasın, müzik önce duyulsun
+ONCU_PAY = 0.6          # söz yeni sahneden en çok bu kadar önce başlayabilir (cümleler arasında boşluk kalmasın)
+ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
 MAKS_TEMPO = 1.12       # bunun üstü duyulur biçimde hızlanır
 MAKS_UZATMA = 1.12      # kareler 24->60 aradeğerlenirken %12 yavaşlama göze görünmez
@@ -40,14 +41,19 @@ _RUH_IPUCU = {
 class Ruh(NamedTuple):
     profil: str
     muzik: str
-    stil: str
+    stil: str       # anlatıcının ön konuşmasının tonu (kısa tutulur: uzun tarif sesi bozuyor)
+    isinma: str     # ön konuşma: videoda yer almaz, anlatım bunun devamı olarak okunur (bkz. otonom_tts)
 
 
 RUHLAR = {
-    "korku": Ruh("kalin_erkek", "gerilim_gizem", "suspenseful storyteller, low and tense, slow with meaningful pauses"),
-    "eglence": Ruh("enerjik_erkek", "komik_neseli", "joyful and playful, smiling voice, talking to a friend"),
-    "uzay": Ruh("akici_erkek", "sakin_ambiyans", "awe-struck documentary narrator, full of wonder"),
-    "sinematik": Ruh("akici_erkek", "sinematik_epik", "heartfelt cinematic storyteller, emotional and sincere"),
+    "korku": Ruh("kalin_erkek", "gerilim_gizem", "low tense male storyteller, suspenseful and haunting",
+                  "Bu anlatacaklarım geceleri uykunuzu kaçırabilir. Sessiz olun! Siz de duydunuz mu? İşte, yine geldi."),
+    "eglence": Ruh("enerjik_erkek", "komik_neseli", "joyful playful male storyteller, laughing and lively",
+                    "Arkadaşlar, buna inanamayacaksınız! O kadar komik ki, anlatırken bile gülüyorum. Hazır mısınız? Başlıyoruz!"),
+    "uzay": Ruh("akici_erkek", "sakin_ambiyans", "warm male narrator, awe-struck and full of wonder",
+                 "Gökyüzüne hiç gerçekten baktınız mı? Orada akıl almaz bir şey var! Ve her şey, işte o gece başladı."),
+    "sinematik": Ruh("akici_erkek", "sinematik_epik", "warm male storyteller, deeply emotional and expressive",
+                      "Bazı hikâyeler vardır, insanın yüreğine dokunur. İşte bu da onlardan biri! Peki, dinlemeye hazır mısınız?"),
 }
 
 
@@ -87,18 +93,6 @@ def sigdir(satirlar: list[str], sure: float) -> list[str]:
     return satirlar
 
 
-def satir_stili(ruh: str, satir: str, son: bool) -> str:
-    """Ruh hâline satırın kendi duygusunu ekler: soru, ünlem ve kapanış aynı tonda okunmasın."""
-    ek = []
-    if satir.endswith("?"):
-        ek.append("curious questioning intonation")
-    elif satir.endswith("!"):
-        ek.append("excited emphasis")
-    if son:
-        ek.append("concluding the story with a settled falling intonation")
-    return ", ".join([RUHLAR[ruh].stil, *ek])
-
-
 # ---------------------------------------------------------------------------
 # Seslendirme
 # ---------------------------------------------------------------------------
@@ -122,8 +116,8 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
         yollar = [os.path.join(klasor, f"tts_{m}_{i:02d}.wav") for i, _ in dolu]
         with open(is_yolu, "w", encoding="utf-8") as f:
             json.dump({"motor": m, "profil": os.environ.get("MERT_SES_PROFILI") or RUHLAR[ruh].profil, "tohum": tohum,
-                       "satirlar": [{"metin": s, "out": y, "stil": satir_stili(ruh, s, k == len(dolu) - 1)}
-                                    for k, ((_, s), y) in enumerate(zip(dolu, yollar))]}, f, ensure_ascii=False)
+                       "stil": RUHLAR[ruh].stil, "isinma": RUHLAR[ruh].isinma,
+                       "satirlar": [{"metin": s, "out": y} for (_, s), y in zip(dolu, yollar)]}, f, ensure_ascii=False)
         Path(sonuc_yolu).unlink(missing_ok=True)
         rc, cikti = calistir([py, str(KOK / "otonom_tts.py"), "--is", is_yolu, "--sonuc", sonuc_yolu], 900,
                              {"HF_HOME": "/workspace/hf", "MODELSCOPE_CACHE": "/workspace/cache/modelscope"})
@@ -147,8 +141,8 @@ class Yerlesim(NamedTuple):
 
 def _yerlestir(sahne_baslari, sureler, tempo, uzatma):
     baslar, t = [], 0.0
-    for sb, d in zip(sahne_baslari, sureler):
-        b = max(sb * uzatma + BAS_PAY, t)
+    for i, (sb, d) in enumerate(zip(sahne_baslari, sureler)):
+        b = max(sb * uzatma - ONCU_PAY, t) if i else sb * uzatma + ILK_PAY
         baslar.append(b)
         t = b + d / tempo + ARA_PAY
     return baslar, (t - ARA_PAY if sureler else 0.0)
@@ -217,25 +211,78 @@ def _wav_oku(yol: str, tempo: float = 1.0) -> np.ndarray:
     return np.frombuffer(r.stdout, np.float32).copy()
 
 
+def konusma_anlari(x: np.ndarray) -> np.ndarray:
+    """Konuşma olan 10 ms'lik karelerin başlangıç anları (sn); 120 ms'den kısa boşluklar konuşma sayılır."""
+    k = len(x) // (SR // 100)
+    guc = np.sqrt(np.mean(np.square(x[:k * (SR // 100)], dtype=np.float64).reshape(k, -1), axis=1) + 1e-12)
+    sesli = np.flatnonzero(guc > guc.max() * 10 ** (-38 / 20))
+    dolu = [np.arange(a, b if b - a <= 12 else a + 1) for a, b in zip(sesli[:-1], sesli[1:])]
+    return np.concatenate([*dolu, sesli[-1:]]) / 100
+
+
+HEDEF_LUFS, TAVAN_DBTP = -16.0, -1.5
+
+
+def satirlari_dengele(parcalar: list[np.ndarray]) -> list[np.ndarray]:
+    """Konuşmayı ortak seviyeye getirir. Satırlar arası fark 2 dB'e kadar korunur: fısıltı ile haykırış aynı
+    yükseklikte olursa duygu kaybolur, daha büyük fark ise seviye tutarsızlığı gibi duyulur."""
+    import sfx_miks as sm
+
+    def aktif_rms(x):
+        a, adim = sm.konusma_zarfi(x)
+        return sm.rms(x[:len(a) * adim].reshape(len(a), adim)[a]) if a.any() else sm.rms(x)
+    db = np.array([20 * np.log10(aktif_rms(x) + 1e-9) for x in parcalar])
+    orta = np.median(db) if len(db) else 0.0
+    return [x * np.float32(10 ** ((-20 + np.clip(d - orta, -2, 2) - d) / 20)) for x, d in zip(parcalar, db)]
+
+
+def _sinirla(x: np.ndarray, kazanc_db: float) -> np.ndarray:
+    tavan = 10 ** ((TAVAN_DBTP - 0.5) / 20)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af",
+                        f"volume={kazanc_db:.2f}dB,alimiter=limit={tavan:.4f}:attack=5:release=80:level=disabled",
+                        "-f", "f32le", "-"], input=x.astype(np.float32).tobytes(), capture_output=True, check=True)
+    y = np.frombuffer(r.stdout, np.float32)
+    return np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
+
+
+def yayin_seviyesi(mix: np.ndarray, olc=None) -> np.ndarray:
+    """Karışımı -16 LUFS'a getirir, yalnız tepeleri sınırlar. Tek geçişli loudnorm hedefin ~4 dB altında kalıyor
+    ve kazancı zaman içinde oynatıyordu; burada kazanç sabittir."""
+    import sfx_miks as sm
+
+    olc = olc or sm.ses_olc
+    olcum = olc(mix)
+    if olcum is None:
+        print("[otonom_audio] UYARI: ses seviyesi ölçülemedi, ayarlanmadan geçildi", flush=True)
+        return mix
+    kazanc, y = HEDEF_LUFS - olcum[0], mix
+    for _ in range(4):
+        y = _sinirla(mix, kazanc)
+        son = olc(y)
+        if son is None or abs(HEDEF_LUFS - son[0]) < 0.3:
+            break
+        kazanc += HEDEF_LUFS - son[0]
+    return y
+
+
 def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0) -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, -16 LUFS wav yazar; kullanılan müziği döndürür."""
     import sfx_miks as sm
 
     n = int(round(yer.sure * SR))
     ses = np.zeros(n, np.float32)
-    for (_, yol, _), bas in zip(satirlar, yer.baslar):
-        x = _wav_oku(yol, yer.tempo)
-        r = sm.rms(x)
-        x = x * np.float32(0.1 / r if r > 1e-6 else 1.0)       # satırlar arası seviye farkı kalmasın
+    for x, bas in zip(satirlari_dengele([_wav_oku(yol, yer.tempo) for _, yol, _ in satirlar]), yer.baslar):
         b = int(bas * SR)
         x = x[:n - b]
         ses[b:b + len(x)] += x
     muzik, bilgi = muzik_sec(ruh, yer.sure, tohum)
     muzik = np.pad(muzik, (0, max(0, n - len(muzik))))[:n]
     mix = ses + sm.muzik_izi(ses, n, bool(satirlar), muzik)
-    if sahne_kesmeleri:
-        mix = mix + sm.gecis_izi(ses, n, sahne_kesmeleri, bool(satirlar))
-    mix, af = sm.yayin_seviyesi(mix)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", *af,
+    # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın
+    sessiz = [k for k in sahne_kesmeleri if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + 0.12) * SR)]) > 0.01)]
+    if sessiz:
+        mix = mix + sm.gecis_izi(ses, n, sessiz, bool(satirlar))
+    mix = yayin_seviyesi(mix)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
                     "-ac", "2", "-c:a", "pcm_s24le", out_wav], input=mix.astype(np.float32).tobytes(), check=True)
     return bilgi

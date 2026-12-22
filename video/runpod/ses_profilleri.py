@@ -431,8 +431,8 @@ YUMUSAK_SN = 0.015        # parça kenarlarında yükseltilmiş kosinüs geçiş
 DURAK_KATSAYI = {"son": 1.0, "virgul": 0.6, "yok": 0.5}   # noktalama -> ara çarpanı
 
 
-def parca_kirp(x: np.ndarray, sr: int, esik_db: float = -45.0) -> np.ndarray:
-    """Parçanın baş/son sessizliğini (tepeye göre esik_db altı) kırpar, KENAR_PAY_SN pay bırakır.
+def parca_kirp(x: np.ndarray, sr: int, esik_db: float = -45.0, on_pay_sn: float = KENAR_PAY_SN) -> np.ndarray:
+    """Parçanın baş/son sessizliğini (tepeye göre esik_db altı) kırpar; önde on_pay_sn, arkada KENAR_PAY_SN bırakır.
     VoxCPM parçaları farklı uzunlukta sessizlikle başlayıp bitebiliyor: kırpılmazsa cümle arası
     boşluklar düzensizleşir (yapay duraksama)."""
     x = np.asarray(x, dtype=np.float32)
@@ -447,7 +447,7 @@ def parca_kirp(x: np.ndarray, sr: int, esik_db: float = -45.0) -> np.ndarray:
     if not aktif.size:
         return x
     pay = int(KENAR_PAY_SN * sr)
-    bas = max(0, aktif[0] * pen - pay)
+    bas = max(0, aktif[0] * pen - int(on_pay_sn * sr))
     son = min(len(x), (aktif[-1] + 1) * pen + pay)
     return x[bas:son]
 
@@ -518,8 +518,8 @@ def duraksama_olc(x: np.ndarray, sr: int, metin: str | None = None) -> dict:
 # ---------------------------------------------------------------------------
 # Ölçüm (regresyon kanıtı)
 # ---------------------------------------------------------------------------
-def _f0_medyan(x, sr):
-    """Kaba ama kararlı F0 medyanı (otokorelasyon, 60-500 Hz, sesli kareler)."""
+def f0_izi(x, sr) -> np.ndarray:
+    """Sesli karelerin F0'ı (otokorelasyon, 60-500 Hz)."""
     n = int(0.04 * sr)
     h = n // 2
     lo, hi = int(sr / 500), int(sr / 60)
@@ -536,7 +536,12 @@ def _f0_medyan(x, sr):
         j = int(np.argmax(seg))
         if seg[j] / ac[0] > 0.45:
             f0.append(sr / (lo + j))
-    return float(np.median(f0)) if f0 else float("nan")
+    return np.array(f0)
+
+
+def _f0_medyan(x, sr):
+    f0 = f0_izi(x, sr)
+    return float(np.median(f0)) if f0.size else float("nan")
 
 
 def olc(x: np.ndarray, sr: int, metin: str | None = None) -> dict:
