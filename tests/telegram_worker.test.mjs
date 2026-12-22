@@ -247,3 +247,29 @@ test("anahtarsız kuyruk API'si ve yabancı kullanıcı reddedilir", async () =>
   await worker.fetch(new Request("https://w/", { method: "POST", body: JSON.stringify({ message: { text: "/hepsinikapat", from: { id: 1 }, chat: { id: 1 } } }) }), b.env, {});
   assert.equal(b.kayit.gql.length, 0);
 });
+
+test("nabzı kesilen üretim podu durdurulur; yaşayan ve elle açılan podlara dokunulmaz", async () => {
+  const eski = String(Date.now() - 30 * 60000);
+  const pod = (id, name) => ({ id, name, desiredStatus: "RUNNING" });
+  const b = kur({
+    pods: [pod("olu", "mert-engine-a40-auto"), pod("canli", "mert-engine-a40-auto"), pod("elle", "deneme"), pod("yeni", "mert-engine-auto")],
+    kv: { "pod_ilk:olu": eski, "pod_ilk:canli": eski, "pod_ilk:elle": eski },
+  });
+  await b.api("/kuyruk_api/done", { nabiz: "canli" });
+  await worker.scheduled({}, b.env);
+  assert.deepEqual(b.kayit.gql.filter((g) => g.query.includes("podStop")).map((g) => g.variables.id), ["olu"]);
+});
+
+test("kapanış anında kuyruğa düşen iş için pod açma butonu gelir", async () => {
+  const b = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) } });
+  await b.api("/kuyruk_api/done", { kapaniyor: true, message: "kapanıyor" });
+  assert.equal(dugmeler(b.son())[0].callback_data, "/uret_baslat");
+});
+
+test("başarısız YouTube yüklemesi yeniden üretmeden kuyruğa döner", async () => {
+  const b = kur({ pods: [acikPod] });
+  await b.api("/kuyruk_api/done", { id: "a", message: "yüklenemedi", tekrar: { id: "a", konu: "x", hazir_video: "/workspace/o.mp4" } });
+  await b.dokun(dugmeler(b.son())[0].callback_data);
+  assert.equal(b.kuyruk()[0].hazir_video, "/workspace/o.mp4");
+  assert.notEqual(b.kuyruk()[0].id, "a");
+});

@@ -10,6 +10,8 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const AI_BUTCE_MS = 24000;
 const PARCA_SN = 5;
 const OTOFABRIKA_MIN_BAKIYE = 2;
+// Daemon 10 dk'da bir nabız atar; bu süre ses çıkmayan üretim podunu Worker durdurur.
+const NABIZ_SINIR_MS = 25 * 60000;
 const A40_HOURLY = 0.59;
 const GITHUB_REPO = "Mert-Keskin3444444/Repository";
 
@@ -1560,6 +1562,18 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (cmd === "/yukle_tekrar") {
+    const is = await kvGet(env, `yt_tekrar:${parts[1]}`, null, "json");
+    if (!is) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, "Bu yükleme kaydı artık yok.", VIDEO_MENU);
+      return;
+    }
+    await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...(await kuyrukOku(env)), { ...is, id: `${Date.now().toString(36).slice(-6)}y` }]));
+    await env.CHAT_MEMORY.delete(`yt_tekrar:${parts[1]}`).catch(() => {});
+    await runCommand("/uret_baslat", env, chatId, null);
+    return;
+  }
+
   if (cmd === "/yayinla") {
     const videoId = String(parts[1] || "").trim();
     const token = videoId && (await ytAccessToken(env));
@@ -2821,6 +2835,10 @@ async function uretimBildirimi(env, body) {
   const token = env.TELEGRAM_BOT_TOKEN;
   const chat_id = env.TELEGRAM_USER_ID;
   const id = String(body.id || "");
+  if (body.nabiz !== undefined) {
+    if (body.nabiz) await env.CHAT_MEMORY.put(`pod_nabiz:${body.nabiz}`, String(Date.now()), { expirationTtl: 86400 });
+    return;
+  }
   const durum = await kvGet(env, "uretim_durum", null, "json");
   if (body.ilerleme) {
     const { is_id, baslik, asama } = body.ilerleme;
@@ -2851,7 +2869,40 @@ async function uretimBildirimi(env, body) {
       ],
     };
   }
+  if (body.tekrar?.hazir_video) {
+    await env.CHAT_MEMORY.put(`yt_tekrar:${id}`, JSON.stringify(body.tekrar), { expirationTtl: 2592000 });
+    mesaj.reply_markup = { inline_keyboard: [[{ text: "🔁 Yalnız Yüklemeyi Tekrarla", callback_data: `/yukle_tekrar ${id}` }]] };
+  }
+  if (body.kapaniyor && (await kuyrukOku(env)).length) {
+    mesaj.text += "\n\nKapanırken kuyruğa yeni iş düşmüş, o iş bekliyor:";
+    mesaj.reply_markup = { inline_keyboard: [[{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }]] };
+  }
   await tgCall(token, "sendMessage", mesaj);
+}
+
+// Daemon'u hiç başlamamış ya da ölmüş üretim podlarını durdurur (otomatik kapanmanın yedeği).
+async function sessizPodlariDurdur(env, running) {
+  const kalan = [];
+  for (const p of running) {
+    const simdi = Date.now();
+    const ilk = Number(await kvGet(env, `pod_ilk:${p.id}`, "0"));
+    if (!ilk) await env.CHAT_MEMORY.put(`pod_ilk:${p.id}`, String(simdi), { expirationTtl: 604800 });
+    const sonSes = Math.max(ilk || simdi, Number(await kvGet(env, `pod_nabiz:${p.id}`, "0")));
+    if (!String(p.name || "").startsWith("mert-engine") || simdi - sonSes < NABIZ_SINIR_MS) {
+      kalan.push(p);
+      continue;
+    }
+    const { ok, hata } = await podDurdur(env, p.id);
+    if (!ok) kalan.push(p);
+    else await env.CHAT_MEMORY.delete(`pod_ilk:${p.id}`).catch(() => {});
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+      chat_id: env.TELEGRAM_USER_ID,
+      text: ok
+        ? `🛑 ${p.name} (${p.id}) ${Math.round((simdi - sonSes) / 60000)} dakikadır yanıt vermiyordu, bakiyen erimesin diye durdurdum.`
+        : `🚨 ${p.name} (${p.id}) yanıt vermiyor ve DURDURULAMADI: ${hata}`,
+    });
+  }
+  return kalan;
 }
 
 export default {
@@ -2960,7 +3011,7 @@ export default {
         "{ myself { clientBalance pods { id name desiredStatus } } }"
       );
       const me = d?.data?.myself || {};
-      const running = (me.pods || []).filter((p) => p.desiredStatus === "RUNNING");
+      const running = await sessizPodlariDurdur(env, (me.pods || []).filter((p) => p.desiredStatus === "RUNNING"));
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
       const durum = await kvGet(env, "uretim_durum", null, "json");
       const uretiyor = durum && Date.now() - Number(durum.ts || 0) < 40 * 60000;

@@ -131,6 +131,8 @@ def daemon(tmp_path, monkeypatch):
     monkeypatch.setattr(d.time, "sleep", lambda s: None)
     monkeypatch.setattr(d, "RUNPOD_API_KEY", "K")
     monkeypatch.setattr(d, "RUNPOD_POD_ID", "P")
+    monkeypatch.setattr(d, "_nabiz_dongusu", lambda: None)
+    monkeypatch.setattr(d, "_is_bitis", float("inf"))
     return monkeypatch
 
 
@@ -184,7 +186,61 @@ def test_pod_silinemezse_daemon_vazgecmez(daemon):
     daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p["message"]) or True)
     daemon.setattr(d, "terminate_self_pod", lambda: next(sonuc))
     d.main()
-    assert sum("KAPATAMADI" in m for m in giden) == 2
+    assert sum("KAPATAMADI" in m for m in giden) == 1  # iki deneme, tek uyari
+
+
+def test_son_yazilan_dosyadan_itibaren_60_sn_sayilir(daemon):
+    """Tazelik penceresi ust uste binip sureyi 120 sn'ye cikariyordu."""
+    t = _saat(daemon)
+    daemon.setattr(d, "son_aktivite", lambda: 1030.0)
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": []})
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+    daemon.setattr(d, "terminate_self_pod", lambda: True)
+    d.main()
+    assert 1090 <= t[0] <= 1095
+
+
+def test_is_surerken_ve_kuyruk_doluyken_pod_kapanmaz(daemon):
+    t = _saat(daemon)
+    olay = []
+    kuyruklar = iter([[{"id": "a"}], [{"id": "b"}]])
+    daemon.setattr(d, "son_aktivite", lambda: 0.0)
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": next(kuyruklar, [])})
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+
+    def is_yap(job, mod):
+        olay.append(job["id"])
+        t[0] += 3600
+        d.isi_bitir({"id": job["id"], "message": ""})
+
+    daemon.setattr(d, "process_job", is_yap)
+    daemon.setattr(d, "terminate_self_pod", lambda: olay.append("kapat") or True)
+    d.main()
+    assert olay == ["a", "b", "kapat"]
+
+
+def test_takilan_adim_is_sinirinda_kesilir(daemon):
+    daemon.setattr(d, "_is_bitis", d.time.time() + 0.5)
+    rc, not_ = d._run_step(["sleep", "30"], 3600)
+    assert rc == 1 and "TimeoutExpired" in not_
+    assert "süre sınırı" in d._run_step(["true"], 10)[1]
+
+
+def test_yuklenemeyen_video_silinmez_ve_yeniden_render_edilmez(daemon, tmp_path):
+    v = tmp_path / "otonom_chunk_1_00.mp4"
+    v.write_bytes(b"x")
+    giden, sonuc = [], {"ok": False, "video_id": "", "url": "", "hata": "HTTP 401", "uyarilar": []}
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: None)
+    daemon.setattr(d, "_run_step", lambda *a, **k: pytest.fail("yeniden render edildi"))
+    daemon.setattr(d, "youtube_yayinla", lambda *a, **k: dict(sonuc))
+    d.process_job({**YENI, "hazir_video": str(v)}, "auto")
+    tekrar = giden[-1]["tekrar"]
+    assert v.exists() and tekrar["hazir_video"] == str(v) and "HTTP 401" in giden[-1]["message"]
+    sonuc.update(ok=True, video_id="VID", url="https://youtu.be/VID", hata="")
+    d.process_job({**tekrar, "id": "a1y"}, "auto")
+    assert "YAYINDA" in giden[-1]["message"] and "tekrar" not in giden[-1]
 
 
 def test_graphql_hatasi_basari_sayilmaz(daemon):

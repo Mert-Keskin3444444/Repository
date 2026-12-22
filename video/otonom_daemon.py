@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -30,6 +31,10 @@ RENDER_TIMEOUT_SEC = int(os.environ.get("MERT_RENDER_TIMEOUT_SEC", "3600"))
 # Worker'a hic ulasilamiyorsa pod sonsuza dek ucret yazmasin
 ERISIM_YOK_STOP_SEC = int(os.environ.get("MERT_ERISIM_YOK_STOP_SEC", "600"))
 EN_FAZLA_DENEME = 2
+# Takilan render/ffmpeg podu saatlerce acik tutmasin: bir isin toplam sure siniri
+IS_SINIRI_SEC = int(os.environ.get("MERT_IS_SINIRI_SEC", "10800"))
+NABIZ_SEC = 600
+_is_bitis = float("inf")
 DURUM_DOSYASI = os.environ.get("MERT_DURUM_DOSYASI", "/workspace/queue/otonom_isler.json")
 
 
@@ -138,7 +143,18 @@ def terminate_self_pod() -> bool:
     return False
 
 
+def _nabiz_dongusu() -> None:
+    """Worker'a 'daemon yasiyor' der; nabiz kesilirse Worker podu kendisi durdurur."""
+    while True:
+        bildir({"nabiz": RUNPOD_POD_ID}, deneme=1)
+        time.sleep(NABIZ_SEC)
+
+
 def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = None) -> tuple[int, str]:
+    kalan = _is_bitis - time.time()
+    if kalan <= 0:
+        return 1, f"iş süre sınırı aşıldı ({IS_SINIRI_SEC} sn)"
+    timeout = min(timeout, kalan)
     try:
         env = {**os.environ, **(extra_env or {})}
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
@@ -284,6 +300,8 @@ def _cleanup_intermediate_chunks(chunk_files: list[str]) -> int:
 
 
 def process_job(job: dict, yt_mode: str) -> None:
+    global _is_bitis
+    _is_bitis = time.time() + IS_SINIRI_SEC
     jid = str(job.get("id", ""))
     konu = str(job.get("konu", "Bilinmeyen konu"))
     metin = is_metinleri(job)
@@ -300,6 +318,14 @@ def process_job(job: dict, yt_mode: str) -> None:
         bildir({"ilerleme": {"is_id": jid, "baslik": metin["baslik"], "asama": yazi}}, deneme=1)
 
     asama(f"1/2 Görüntü ve ses üretiliyor ({sure} sn • {res} • Ses: {tts})")
+
+    # Onceki denemede uretilip yuklenemeyen video: yeniden render etmeden yalniz yayinla
+    hazir = str(job.get("hazir_video") or "")
+    if hazir:
+        var = os.path.isfile(hazir)
+        _yayinla_ve_bitir(job, metin, yt_mode, hazir if var else None, yayin_turu != "video", True, t0,
+                          [] if var else [f"dosya bulunamadı: {hazir}"], asama)
+        return
 
     notes: list[str] = []
     render_ok = True
@@ -518,6 +544,17 @@ def process_job(job: dict, yt_mode: str) -> None:
             notes.append(f"eklentiler ATLANDI: {type(exc).__name__}: {exc}")
 
     mp4_path = (aud_path if (aud_ok and aud_path) else _latest_mp4_path(min_mtime=t0)) if render_ok else None
+    if _yayinla_ve_bitir(job, metin, yt_mode, mp4_path, is_vertical, aud_ok, t0, notes, asama):
+        _cleanup_intermediate_chunks(locals().get("chunk_files", []))
+
+
+def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None, is_vertical: bool,
+                      aud_ok: bool, t0: float, notes: list[str], asama) -> bool:
+    """Videoyu YouTube'a yukler ve isi kapatir. Yayina ulasmadiysa False doner; dosyalar o zaman SILINMEZ."""
+    jid = str(job.get("id", ""))
+    sure = int(job.get("sure", 15))
+    res = str(job.get("cozunurluk", "720p60"))
+    render_ok = True
     fps = _latest_mp4_fps(mp4_path) if mp4_path else None
     yayin: dict = {}
     if not mp4_path:
@@ -531,14 +568,6 @@ def process_job(job: dict, yt_mode: str) -> None:
         asama("2/2 YouTube'a yükleniyor")
         yayin = youtube_yayinla(mp4_path, metin, is_vertical, otomatik=yt_mode == "auto")
         engel = yayin["hata"]
-
-    # Ara parca temizligi (/tmp/mert_out ve otonom_chunk_*.mp4)
-    try:
-        cleaned = _cleanup_intermediate_chunks(locals().get("chunk_files", []))
-        if cleaned:
-            notes.append(f"temizlik: {cleaned} ara dosya silindi")
-    except Exception:
-        pass
 
     elapsed = round(time.time() - t0, 1)
     try:
@@ -556,7 +585,7 @@ def process_job(job: dict, yt_mode: str) -> None:
     if not render_ok:
         satirlar = [f"❌ ÜRETİM BAŞARISIZ: {metin['baslik']}", ayrinti]
     elif engel:
-        satirlar = [f"⚠️ VİDEO HAZIR, YOUTUBE'A YÜKLENEMEDİ: {metin['baslik']}", f"Neden: {engel}", f"Dosya: {mp4_path}", ayrinti]
+        satirlar = [f"⚠️ VİDEO HAZIR, YOUTUBE'A YÜKLENEMEDİ: {metin['baslik']}", f"Neden: {engel}", f"Dosya: {os.path.abspath(mp4_path)}", ayrinti]
     elif yt_mode == "auto":
         satirlar = [f"✅ YAYINDA: {metin['baslik']}", yayin["url"]]
     else:
@@ -566,7 +595,10 @@ def process_job(job: dict, yt_mode: str) -> None:
     payload = {"id": jid, "message": "\n".join(satirlar)}
     if yayin.get("ok") and yt_mode != "auto":
         payload["yayin"] = {"videoId": yayin["video_id"], "yorum": metin["ilk_yorum"], "baslik": metin["baslik"]}
+    if yayin and not yayin["ok"]:
+        payload["tekrar"] = {**job, "hazir_video": os.path.abspath(mp4_path)}
     isi_bitir(payload)
+    return bool(yayin.get("ok"))
 
 
 def son_aktivite() -> float:
@@ -596,7 +628,8 @@ def main() -> None:
     if not RUNPOD_API_KEY:
         raise SystemExit("RUNPOD_API_KEY ortam degiskeni eksik!")
     son_is = time.time()
-    kapanis_bildirildi = False
+    kapanis_denemesi = 0
+    threading.Thread(target=_nabiz_dongusu, daemon=True).start()
     while True:
         sinir = IDLE_STOP_SEC
         try:
@@ -618,12 +651,13 @@ def main() -> None:
             print(f"[daemon] kuyruga ulasilamadi: {type(exc).__name__}: {exc}")
             sinir = max(IDLE_STOP_SEC, ERISIM_YOK_STOP_SEC)
         if os.environ.get("MERT_AUTO_STOP", "1").strip() == "1" and time.time() - max(son_is, son_aktivite()) >= sinir:
-            if not kapanis_bildirildi:
-                bildir({"message": f"🧹 Kuyruk bitti, pod {sinir} sn boşta kaldı ve kapatılıyor ($0/saat)."}, deneme=1)
-                kapanis_bildirildi = True
+            if not kapanis_denemesi:
+                bildir({"kapaniyor": True, "message": f"🧹 Kuyruk bitti, pod {sinir} sn boşta kaldı ve kapatılıyor ($0/saat)."}, deneme=1)
             if terminate_self_pod():
                 return
-            bildir({"message": "🚨 Pod kendini KAPATAMADI, ücret yazmaya devam ediyor. /podlar ekranından kapat; ben de denemeyi sürdürüyorum."}, deneme=1)
+            kapanis_denemesi += 1
+            if kapanis_denemesi % 10 == 1:  # her dakika degil, 10 dakikada bir uyar
+                bildir({"message": "🚨 Pod kendini KAPATAMADI, ücret yazmaya devam ediyor. /podlar ekranından kapat; ben de denemeyi sürdürüyorum."}, deneme=1)
             time.sleep(60)
         time.sleep(POLL_SEC)
 
