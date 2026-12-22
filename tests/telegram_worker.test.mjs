@@ -525,3 +525,12 @@ test("seri kahramanı Pıt her videoda aynı tarifle üretilir; kahraman tarifi 
   await eksik.dokun("/uret kapı");
   assert.match(eksik.son().text, /sabit kahraman tarifi yok/);
 });
+
+test("kapatılıp yeniden açılan üretim podu eski sayaç yüzünden hemen durdurulmaz", async () => {
+  const p = { ...acikPod, desiredStatus: "EXITED" };
+  const b = kur({ pods: [p], kv: { "pod_ilk:canli9": String(Date.now() - 60 * 60000) } });
+  await worker.scheduled({}, b.env);
+  p.desiredStatus = "RUNNING";
+  await worker.scheduled({}, b.env);
+  assert.ok(!b.kayit.gql.some((g) => g.query.includes("podStop")));
+});

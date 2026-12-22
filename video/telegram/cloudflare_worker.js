@@ -3061,11 +3061,16 @@ async function webhookKoru(env) {
 }
 
 // Daemon'u hiç başlamamış ya da ölmüş üretim podlarını durdurur (otomatik kapanmanın yedeği).
-async function sessizPodlariDurdur(env, running) {
+async function sessizPodlariDurdur(env, pods) {
   const kalan = [];
-  for (const p of running) {
+  for (const p of pods) {
     const simdi = Date.now();
     const ilk = Number(await kvGet(env, `pod_ilk:${p.id}`, "0"));
+    if (p.desiredStatus !== "RUNNING") {
+      // Aynı pod yeniden açılırsa süre sıfırdan sayılsın; eski sayaç onu açılır açılmaz durduruyordu.
+      if (ilk) await env.CHAT_MEMORY.delete(`pod_ilk:${p.id}`);
+      continue;
+    }
     if (!ilk) await env.CHAT_MEMORY.put(`pod_ilk:${p.id}`, String(simdi), { expirationTtl: 604800 });
     const sonSes = Math.max(ilk || simdi, Number(await kvGet(env, `pod_nabiz:${p.id}`, "0")));
     if (!String(p.name || "").startsWith("mert-engine") || simdi - sonSes < NABIZ_SINIR_MS) {
@@ -3202,7 +3207,7 @@ export default {
         "{ myself { clientBalance pods { id name desiredStatus } } }"
       );
       const me = d?.data?.myself || {};
-      const running = await sessizPodlariDurdur(env, (me.pods || []).filter((p) => p.desiredStatus === "RUNNING"));
+      const running = await sessizPodlariDurdur(env, me.pods || []);
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
       const durum = await kvGet(env, "uretim_durum", null, "json");
       const uretiyor = durum && Date.now() - Number(durum.ts || 0) < 40 * 60000;
