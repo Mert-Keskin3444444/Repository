@@ -3,6 +3,8 @@
  * Kategorili, yerinde güncellenen (editMessageText) tek mesajlı kumanda.
  */
 
+import { arsivIstegi } from "./arsiv.js";
+
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
 const NETWORK_VOLUME_ID = "esp5gmxb9r";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -3091,6 +3093,8 @@ async function sessizPodlariDurdur(env, pods) {
 export default {
   async fetch(request, env, ctx) {
     const reqUrl = new URL(request.url);
+    const arsiv = await arsivIstegi(request, env);
+    if (arsiv) return arsiv;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
       const key = request.headers.get("x-mert-key") || "";
       if (!env.RUNPOD_API_KEY || key !== env.RUNPOD_API_KEY) {
