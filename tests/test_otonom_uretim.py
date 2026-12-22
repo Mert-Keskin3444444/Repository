@@ -158,9 +158,11 @@ def test_son_soz_videodan_once_biter(sureler):
         assert (y.tempo, y.uzatma, y.kuyruk) == (1.0, 1.0, 0.0)
 
 
-def test_kapanis_ve_soru_farkli_tonda():
-    assert "questioning" in oa.satir_stili("sinematik", "Neden?", False)
-    assert "falling" in oa.satir_stili("sinematik", "Bitti.", True)
+def test_ilk_soz_basta_pay_birakir_ve_cumleler_kopmaz():
+    y = oa.yerlesim_hesapla([0, 5, 10], [3.9, 4.0, 2.7], 15)
+    assert y.baslar[0] == oa.ILK_PAY >= 0.5
+    for i, d in enumerate([3.9, 4.0]):
+        assert oa.ARA_PAY - 1e-6 <= y.baslar[i + 1] - y.baslar[i] - d < 0.7
 
 
 def test_tts_kesik_son_heceyi_yakalar():
@@ -171,6 +173,111 @@ def test_tts_kesik_son_heceyi_yakalar():
     x[-sr // 4:] *= np.linspace(1, 0, sr // 4)
     assert t.satir_kusuru(x, sr, "yirmi karakterlik bir metin") is None
     assert "hızı" in t.satir_kusuru(x, sr, "a" * 200)
+
+
+def _soz(sr, *bolumler):
+    """(süre, konuşma mı) bölümlerinden hece zarflı yapay konuşma."""
+    out = []
+    for d, sesli in bolumler:
+        t = np.arange(int(d * sr)) / sr
+        zarf = np.minimum(1, np.minimum(t, d - t) / 0.03) * (0.75 + 0.25 * np.sin(2 * np.pi * 4 * t))
+        out.append(0.3 * zarf * np.sin(2 * np.pi * 140 * t) if sesli else np.zeros(len(t)))
+    return np.concatenate(out).astype(np.float32)
+
+
+CUMLELER = ["Kuklacının pusulası kırıldı, gökyüzü sustu.", "Yıllarca aynı kıyıda bekledi.", "Peki ya kaybolan kendisiyse?"]
+HIKAYE = [(.4, 0), (1.3, 1), (.35, 0), (1.2, 1), (.6, 0), (1.9, 1), (.7, 0), (1.8, 1), (.3, 0)]   # virgül durağı sınır sanılmamalı
+
+
+def test_tek_nefes_anlatim_cumle_sinirindan_bolunur():
+    import otonom_tts as t
+    sr = 16000
+    p = t.satirlara_bol(_soz(sr, *HIKAYE), sr, CUMLELER)
+    assert np.allclose(np.cumsum([len(x) / sr for x in p]), [3.55, 6.1, 8.55], atol=0.03)
+    assert t.satirlara_bol(_soz(sr, (.4, 0), (6, 1), (.3, 0)), sr, CUMLELER) is None      # hiç durak yok
+
+
+def test_sifirdan_baslayan_ilk_hece_yeniden_okutulur():
+    import otonom_tts as t
+    sr, istenen = 16000, []
+    iyi, kotu = _soz(sr, *HIKAYE), _soz(sr, *HIKAYE[1:])
+
+    def uret_(m):
+        istenen.append(m)
+        return kotu if len(istenen) == 1 else iyi
+    p, uyari = t.anlat(uret_, CUMLELER, sr, 1, True)
+    assert len(istenen) == 2 and istenen[0] == " ".join(CUMLELER) and not uyari and len(p) == 3
+
+
+def test_bolunemeyen_anlatim_satir_satir_okunur():
+    import otonom_tts as t
+    sr = 16000
+    p, uyari = t.anlat(lambda m: _soz(sr, (.3, 0), (len(m) / 14, 1), (.3, 0)), CUMLELER, sr, 1, True)
+    assert len(p) == 3 and "satır satır" in uyari[0]
+
+
+def test_anlatici_on_konusmadan_devam_eder_ve_kilitli_kalir(tmp_path, monkeypatch):
+    import types
+    sf = pytest.importorskip("soundfile")
+    import otonom_tts as t
+    sr, cagri = 16000, []
+
+    class Model:
+        tts_model = types.SimpleNamespace(sample_rate=sr)
+
+        def generate(self, **k):
+            cagri.append(k)
+            return _soz(sr, *HIKAYE) if "prompt_text" in k else _soz(sr, (0.02, 0), (len(oa.RUHLAR["korku"].isinma) / 14, 1), (.3, 0))
+    monkeypatch.setitem(sys.modules, "voxcpm", types.SimpleNamespace(VoxCPM=types.SimpleNamespace(from_pretrained=lambda **k: Model())))
+    monkeypatch.setattr(t.tts, "SES_KLASORU", str(tmp_path))
+    sf.write(tmp_path / "erkek.wav", _soz(sr, (3, 1)), sr)
+    is_ = {"motor": "voxcpm2", "profil": "akici_erkek", "tohum": 1, "stil": "low", "isinma": oa.RUHLAR["korku"].isinma,
+           "satirlar": [{"metin": m, "out": str(tmp_path / f"{i}.wav")} for i, m in enumerate(CUMLELER)]}
+    s = t.uret(is_)
+    assert not s["uyarilar"] and len(cagri) == t.ISINMA_DENEME + 1
+    assert cagri[-1]["prompt_text"] == is_["isinma"] and os.path.isfile(cagri[-1]["prompt_wav_path"])
+    assert cagri[-1]["text"] == " ".join(CUMLELER)                      # stil tarifi hikâyeye karışmaz, sesli okunmaz
+    x, _ = sf.read(tmp_path / "0.wav")
+    assert np.max(np.abs(x[:int(.08 * sr)])) < 0.01 < np.max(np.abs(x[int(.1 * sr):int(.2 * sr)]))   # ilk heceden önce pay
+    t.uret(is_)
+    assert len(cagri) == t.ISINMA_DENEME + 2                            # ikinci videoda ön konuşma yeniden üretilmez
+
+
+@FFMPEG
+def test_miks_hedef_seviyede_ve_ilk_soz_gecis_altinda_kalmaz(tmp_path, monkeypatch):
+    import sfx_miks as sm
+    yollar = []
+    for i, k in enumerate((1.0, 0.2)):
+        yollar.append(str(tmp_path / f"{i}.wav"))
+        x = _soz(oa.SR, (.12, 0), (3.9, 1)) * k
+        x[oa.SR // 2::oa.SR // 3] = 0.95 * k                             # sivri tepeler: doğrusal kazanç hedefe yetmez
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yollar[-1]],
+                       input=x.tobytes(), check=True)
+    satirlar = [(i, y, 4.02) for i, y in enumerate(yollar)]
+    yer = oa.yerlesim_hesapla([0, 5], [4.02, 4.02], 10)
+    kesmeler = []
+    monkeypatch.setattr(sm, "gecis_izi", lambda ses, n, k, v: kesmeler.extend(k) or np.zeros(n, np.float32))
+    oa.miks_yaz(satirlar, yer, "sinematik", [5.0, 9.6], str(tmp_path / "m.wav"))
+    lufs, tepe = sm.ses_olc(oa._wav_oku(str(tmp_path / "m.wav")))
+    assert abs(lufs + 16) < 0.5 and tepe <= -1.0
+    assert kesmeler == [9.6]
+
+
+def test_satir_dengesi_duyguyu_korur_ucurumu_kapatir():
+    x = _soz(oa.SR, (2, 1))
+    a, b, c = (float(np.sqrt(np.mean(y ** 2))) for y in oa.satirlari_dengele([x, x * 0.84, x * 0.1]))
+    assert 20 * np.log10(b / a) == pytest.approx(-1.5, abs=0.1) and 20 * np.log10(c / a) > -4
+
+
+@FFMPEG
+def test_altyazi_durakta_bekler(tmp_path):
+    yol = str(tmp_path / "s.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yol],
+                   input=_soz(oa.SR, (.12, 0), (1, 1), (.8, 0), (1, 1)).tobytes(), check=True)
+    yer = oa.Yerlesim([0.5], 1.0, 1.0, 0.0, 5.0)
+    k = u.altyazi_kelimeleri([(0, yol, 2.92)], ["Aaaa bbbb, cccc dddd"], yer)
+    assert k[0][0] == pytest.approx(0.62, abs=0.05)                      # ses başlayınca
+    assert k[1][1] <= 1.7 and k[2][0] >= 2.3                             # duraktan önce biter, sonra başlar
 
 
 def test_muzik_seckisi_lisansli_ve_eksiksiz():
@@ -203,6 +310,8 @@ def _calistir(sureler, tts_rc=0):
                 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"sine=f=180:d={d}", s["out"]], check=True)
             Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"sureler": sureler, "uyarilar": []}))
             return 0, "ok"
+        if "gorsel_kurulum.sh" in cmd[1]:
+            return 1, "görsel modeli yok"        # gerçek kurulum 20 GB indirir; bu yol test_otonom_tutarlilik'te sınanıyor
         p = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, **(ortam or {})})
         return p.returncode, (p.stdout + p.stderr)[-700:]
     return f
@@ -221,6 +330,7 @@ def _kostur(tmp_path, monkeypatch, sureler, tts_rc=0):
 def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
     s = _kostur(tmp_path, monkeypatch, [5.2, 5.4])
     assert s["ses_ok"], s["notlar"]
+    assert "ses" in s["notlar"][-1] and "son kurgu" in s["notlar"][-1]
     o = u.olc(s["yol"])
     assert o["fps"] == 60 and o["sure"] > 10 and (o["w"], o["h"]) == (144, 256)
     x = oa._wav_oku(s["yol"])
