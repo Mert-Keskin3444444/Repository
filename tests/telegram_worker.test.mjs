@@ -17,6 +17,7 @@ const paket = (n) => ({
   aciklama: "Sisli bir ormanda yürüyen küçük robot, ışık saçan bir kapı bulur. Sizce kapının ardında ne var? #orman",
   hashtagler: ["#orman", "robot", "gizem"],
   karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
+  dunya: "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows",
   ilk_yorum: "Kapıdan sızan ışığı ilk gördüğünüzde ne düşündünüz?",
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
@@ -391,7 +392,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal(b.kayit.gql.length, once);
   assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
   assert.equal((await sahte(b, k.secret_token)).status, 200);
-  assert.deepEqual(await saglik(b), { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true });
+  assert.deepEqual(await saglik(b), { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel" });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -467,4 +468,18 @@ test("Video Linki poda özel kodu taşır; pod kapalıyken son videolara gider",
   const k = kur();
   await k.dokun("/link");
   assert.ok(k.kayit.yt.length > 0);
+});
+
+test("mekân ve ana nesne tarifi her sahneye aynen eklenir; eksikse başka model denenir, yine yoksa uyarılır", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.dokun("/uret kapı");
+  assert.ok(b.kuyruk()[0].sahne_promptlari.every((p) => p.includes(paket(3).dunya)));
+  let n = 0;
+  const iyi = kur({ groq: () => (n++ ? paket(3) : { ...paket(3), dunya: "" }) });
+  await iyi.dokun("/uret kapı");
+  assert.equal(iyi.kayit.groq.length, 2);
+  assert.ok(!iyi.son().text.includes("sabit mekân"));
+  const kotu = kur({ groq: () => ({ ...paket(3), dunya: "" }) });
+  await kotu.dokun("/uret kapı");
+  assert.match(kotu.son().text, /sabit mekân tarifi yok/);
 });

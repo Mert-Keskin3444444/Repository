@@ -363,6 +363,7 @@ function paketDogrula(p, sahneSayisi, gorsel = "") {
   const aciklama = String(p?.aciklama || "").replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
   const yorum = tekSatir(p?.ilk_yorum);
   const karakter = tekSatir(p?.karakter).replace(/\.*$/, "");
+  const dunya = tekSatir(p?.dunya).replace(/\.*$/, "");
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
     .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: tekSatir(x?.prompt).replaceAll("|||", " ") }))
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
@@ -370,12 +371,13 @@ function paketDogrula(p, sahneSayisi, gorsel = "") {
   if (ham.length < sahneSayisi) return null;
   const sahneler = ham.slice(0, sahneSayisi).map((x) => ({
     seslendirme: x.seslendirme,
-    // Kahraman tarifi ve görsel stil her sahnede birebir aynı: model kahramanı sahneden sahneye değiştirmesin.
-    prompt: [karakter, x.prompt.replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".",
+    // Kahraman, mekân/ana nesne ve görsel stil her sahnede birebir aynı: model bunları sahneden sahneye değiştirmesin.
+    prompt: [karakter, dunya, x.prompt.replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".",
   }));
   // Türkçe sızmış prompt'u video modeli anlamaz.
   if (sahneler.some((x) => /[ğşıİĞŞ]/.test(x.prompt))) return null;
   const kusurlar = [];
+  if (kelimeSay(dunya) < 8) kusurlar.push("sabit mekân tarifi yok");
   if (sahneler.some((x) => kelimeSay(x.prompt) < PROMPT_MIN_KELIME)) kusurlar.push("kısa prompt");
   if (sahneler.some((x) => kelimeSay(x.seslendirme) > SES_MAX_KELIME)) kusurlar.push("uzun seslendirme");
   if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
@@ -401,10 +403,12 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"hashtagler": konuya özel 5 hashtag (dizi).\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
     '"karakter": kahramanın 18-28 kelimelik İngilizce sabit görünüm tarifi (tür/yaş, yüz veya gövde, saç/renk, kıyafet, ayırt edici tek detay). Hareket yazma. Kahraman yoksa ana nesneyi tarif et.\n' +
+    '"dunya": 20-30 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi ve rengi; ışık ve renk paleti. Olay ve kahraman yazma.\n' +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","prompt"}.\n` +
     `- seslendirme: 8-11 kelimelik, tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
-    "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekân ve ön/arka plan detayları; ışığın yönü ve rengi; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
-    `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter alanı otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
+    "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekânın bu sahnede görünen köşesi ve ön/arka plan detayları; ışığın yönü; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
+    `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
+    `Konu açıkça başka yere taşınmıyorsa bütün sahneler dunya alanındaki mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
   let yedek = null;
   const tam = await groqJson(env, system, user, {
     maxTokens: 3600,
@@ -3068,8 +3072,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi")]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi) });
+      const [koruma, dogrulandi, yayin_modu] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env)]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
