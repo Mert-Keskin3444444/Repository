@@ -4,6 +4,7 @@ import re
 MODEL_14B_ID  = "Wan-AI/Wan2.1-T2V-14B-Diffusers"
 MODEL_1B3_ID  = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
 MODEL_22B_ID  = "Wan-AI/Wan2.2-T2V-A14B-Diffusers"   # Wan 2.2 MoE (en yüksek kalite)
+MODEL_5B_ID   = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"    # Telegram hattının modeli; Wan 2.1 yoksa sunucu da bunu kullanır
 MODEL_I2V_ID  = "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers"  # USE_I2V=1 ile karakter tutarlılığı
 LORA_DIR     = "/workspace/loras"
 LORA_14B     = "/workspace/loras/wan2.1_t2v_14b_lora_rank64_lightx2v_4step.safetensors"
@@ -76,8 +77,37 @@ RIFE_REPO   = "/workspace/apps/Practical-RIFE"
 # eriyerek birbirine dönüşmesin). rife_interp.py --sahne varsayılanıyla aynı (0.2); in-process yolda yoktu.
 # Ölçüm (16 fps Wan klipleri): normal hareket en çok 0.013, şimşek çakması 0.22-0.29. 0 kapatır.
 RIFE_SAHNE_ESIGI = float(os.environ.get("RIFE_SAHNE_ESIGI", "0.2"))
-SRC_FPS     = 16
-MAX_FRAMES  = 81
+
+
+def model_indirilmis(model_id: str) -> bool:
+    """Model HF önbelleğinde gerçekten var mı? Silinen modelden kalan boş klasör sayılmaz."""
+    snap = os.path.join(HF_HOME, "hub", "models--" + model_id.replace("/", "--"), "snapshots")
+    try:
+        return any(os.path.isfile(os.path.join(snap, s, "model_index.json")) for s in os.listdir(snap))
+    except OSError:
+        return False
+
+
+def _sunucu_5b_mi() -> bool:
+    """Wan 2.1-14B diskten silindiyse ve Wan2.2-TI2V-5B duruyorsa sunucu 5B ile çalışır.
+
+    Eskiden 14B bulunamayınca açılış betiği Wan 2.1-1.3B'yi indiriyor, web arayüzü de hiçbir uyarı
+    vermeden en düşük kaliteli modelle üretiyordu. WAN_SERVER_MODEL=wan21 / wan22 ve USE_I2V=1 bilinçli
+    seçimdir, dokunulmaz."""
+    if os.environ.get("WAN_SERVER_MODEL", "").strip().lower() in ("wan21", "wan22"):
+        return False
+    if os.environ.get("USE_I2V", "").strip() not in ("", "0", "false", "False"):
+        return False
+    return model_indirilmis(MODEL_5B_ID) and not model_indirilmis(MODEL_14B_ID)
+
+
+# Açılışta bir kez karar verilir: süre planı (SRC_FPS/MAX_FRAMES) istek doğrulanırken, model yüklenmeden
+# önce de okunuyor; ikisi farklı modeli varsayarsa video kısalır ya da ağır çekim olur.
+SUNUCU_5B   = _sunucu_5b_mi()
+SRC_FPS     = 24 if SUNUCU_5B else 16
+MAX_FRAMES  = 121 if SUNUCU_5B else 81
+# Turbo LoRA'sı olmayan modelde istemci adım vermediyse kullanılan adım (5B: Telegram hattıyla aynı)
+LORASIZ_ADIM = 30 if SUNUCU_5B else 50
 
 # UYARI — BU NEGATİF VARSAYILAN MODDA (Turbo) HİÇ UYGULANMAZ.
 # workers.py hizlandir.metin_kodla(..., cfg_var=guidance > 1.0) çağırır; Turbo'da guidance=1.0 olduğu için
@@ -191,6 +221,8 @@ def uretim_boyutu(resolution: str, dikey: bool = False) -> tuple:
     çözünürlükten bağımsız); `_VALID_RESOLUTIONS` şemasının dışındadır, server_main bunu kullanıcıdan
     almaz, yalnız sinema dalında kendi geçer.
     """
+    if SUNUCU_5B and resolution == "sinema":
+        resolution = "720p"  # 5B yalnız 720p için eğitildi; 480p'de görüntü belirgin bozulur
     w, h = SINEMA_URETIM_BOYUTU if resolution == "sinema" else _URETIM_BOYUTU.get(resolution, _URETIM_BOYUTU["4k"])
     if dikey and (w, h) == SINEMA_URETIM_BOYUTU:
         return 480, 848  # 832x480'in dikeyi 480x832 değil: Shorts'ta test edilmiş 480x848 (BUG-13)

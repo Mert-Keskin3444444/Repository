@@ -316,7 +316,11 @@ def load_model():
     vram = torch.cuda.get_device_properties(0).total_memory / 1024**3
     print(f"[server] GPU: {torch.cuda.get_device_name(0)}  VRAM: {vram:.0f} GB  dtype: {dtype}")
 
-    if _hf_model_cached(config.MODEL_1B3_ID):
+    if config.SUNUCU_5B:
+        model_id  = config.MODEL_5B_ID
+        lora_path = None  # 5B için turbo LoRA yok: 30 adım, CFG 5
+        print("[server] Wan 2.1-14B diskte yok, Wan2.2-TI2V-5B kullaniliyor (24 fps, 121 kare)")
+    elif _hf_model_cached(config.MODEL_1B3_ID):
         model_id  = config.MODEL_1B3_ID
         lora_path = config.LORA_1B3 if os.path.exists(config.LORA_1B3) else None
         print("[server] 1.3B modeli bulundu -- hizli mod")
@@ -358,7 +362,7 @@ def load_model():
 
     # --- Hızlı yol: transformer snapshot varsa doğrudan VRAM'e yükle ---
     _snap_tr = None
-    if torch.cuda.is_available():
+    if torch.cuda.is_available() and not config.SUNUCU_5B:  # 5B küçük, ayrıca ~10 GB kopya gerekmez
         if _snap_valid(model_id, lora_path):
             print("[server] Transformer snapshot mevcut, hızlı yükleme deneniyor...")
             _snap_tr = _load_transformer_snap(model_id, dtype, _lfo)
@@ -420,7 +424,7 @@ def load_model():
     # günlüğü yanıltıcıydı, kaldırıldı.
 
     pipe.scheduler = UniPCMultistepScheduler.from_config(
-        pipe.scheduler.config, flow_shift=3.0
+        pipe.scheduler.config, flow_shift=config.FLOW_SHIFT_720P if config.SUNUCU_5B else 3.0
     )
 
     state.USING_LORA = False
