@@ -7,12 +7,13 @@ const ID = "42";
 
 const sahne = (i) => ({
   seslendirme: `Bu ${i}. sahnenin anlatıcı cümlesi burada biter.`,
-  prompt: `Scene ${i}: a small robot walks through a foggy forest, slow dolly shot, warm light`,
+  prompt: `Scene ${i}. ` + "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3),
 });
 const paket = (n) => ({
   baslik: "Ormandaki Kapı Neden Işık Saçıyor?",
   aciklama: "Sisli bir ormanda yürüyen küçük robot, ışık saçan bir kapı bulur. Sizce kapının ardında ne var? #orman",
   hashtagler: ["#orman", "robot", "gizem"],
+  karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
   ilk_yorum: "Kapıdan sızan ışığı ilk gördüğünüzde ne düşündünüz?",
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
@@ -67,7 +68,7 @@ function kur({ pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit }
     await is;
   };
   return {
-    env, store, kayit,
+    env, store, kayit, gonder,
     dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
     yaz: (text) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 } } }),
     api: async (yol, body) => (await worker.fetch(new Request("https://w" + yol, { method: body ? "POST" : "GET", headers: { "x-mert-key": "K" }, body: body && JSON.stringify(body) }), env, {})).json(),
@@ -77,6 +78,7 @@ function kur({ pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit }
   };
 }
 const acikPod = { id: "canli9", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" };
+const fikirIstegi = (g) => g.messages[1].content.includes('"fikirler"');
 const dugmeler = (m) => m.reply_markup.inline_keyboard.flat();
 
 test("Short/Video seçimi pod kapalıyken de sihirbazın ilk ekranında görünür", async () => {
@@ -193,10 +195,10 @@ test("pod hakkında soru sormak pod açmaz veya kapatmaz", async () => {
 });
 
 test("Oto-Fabrika yalnız izin verilen adet kadar iş üretir", async () => {
-  const b = kur({ pods: [acikPod], groq: (g) => (g.messages[1].content.includes('"fikir"') ? { fikir: "Zamanı durduran saat kulesi", tarz: "Anime" } : paket(3)) });
+  const b = kur({ pods: [acikPod], groq: (g) => (fikirIstegi(g) ? { fikirler: ["Paslı saat kulesinin bekçisi bir gece bütün şehrin zamanını durduruyor"] } : paket(3)) });
   await b.dokun("/otofabrika ac 1");
   const [is] = (await b.api("/kuyruk_api")).queue;
-  assert.equal(is.konu, "Zamanı durduran saat kulesi");
+  assert.match(is.konu, /^Paslı saat kulesinin bekçisi/);
   await b.api("/kuyruk_api/done", { id: is.id, sessiz: true });
   assert.equal((await b.api("/kuyruk_api")).queue.length, 0);
 });
@@ -272,4 +274,88 @@ test("başarısız YouTube yüklemesi yeniden üretmeden kuyruğa döner", async
   await b.dokun(dugmeler(b.son())[0].callback_data);
   assert.equal(b.kuyruk()[0].hazir_video, "/workspace/o.mp4");
   assert.notEqual(b.kuyruk()[0].id, "a");
+});
+
+test("her sahne prompt'u uzun, aynı kahraman ve aynı görsel stille yazılır", async () => {
+  const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz: "anime", fikir: "Işık saçan kapı" }) }, groq: () => paket(3) });
+  await b.dokun("/uret_sec k1");
+  const [is] = b.kuyruk();
+  for (const p of is.sahne_promptlari) {
+    assert.ok(p.startsWith("A small round brushed-copper robot") && p.includes("anime film look"));
+    assert.ok(p.split(/\s+/).length >= 80);
+  }
+  await b.dokun(`/uret_prompt ${is.id}`);
+  assert.equal(b.kayit.tg.filter((m) => m.text?.startsWith("🎞 Sahne")).length, 3);
+});
+
+test("kısa prompt gelirse sıradaki model denenir, hiçbiri uzun yazmazsa kullanıcı uyarılır", async () => {
+  const kisa = { ...paket(3), karakter: "robot" };
+  kisa.sahneler = kisa.sahneler.map((x, i) => ({ ...x, prompt: `Robot number ${i} walks in the quiet forest at night` }));
+  let n = 0;
+  const iyi = kur({ groq: () => (n++ ? paket(3) : kisa) });
+  await iyi.dokun("/uret kapı");
+  assert.equal(iyi.kayit.groq.length, 2);
+  assert.ok(!iyi.son().text.includes("kısa prompt"));
+  const kotu = kur({ groq: () => kisa });
+  await kotu.dokun("/uret kapı");
+  assert.match(kotu.son().text, /kısa prompt/);
+});
+
+test("Türkçe sızmış prompt kuyruğa girmez", async () => {
+  const p = paket(3);
+  p.sahneler[1].prompt += " yağmur altında ışık";
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  assert.equal(b.kuyruk().length, 0);
+});
+
+test("AI yokken bile konular tekrar etmez: 20 sayfa, 100 farklı konu", async () => {
+  const b = kur();
+  const hepsi = new Set();
+  for (let i = 0; i < 20; i++) {
+    await b.dokun("/uret_tarz karisik");
+    const liste = JSON.parse([...b.store].filter(([k]) => k.startsWith("wiz:")).at(-1)[1]);
+    assert.equal(liste.length, 5);
+    liste.forEach((x) => hepsi.add(x.fikir));
+    await new Promise((r) => setTimeout(r, 2));
+  }
+  assert.ok(hepsi.size >= 99, String(hepsi.size));
+});
+
+test("AI eskisine benzeyen konu verirse yerine yenisi konur; eski konular istekte yer alır", async () => {
+  const eski = "Paslı saat kulesinin bekçisi bir gece bütün şehrin zamanını durduruyor";
+  const b = kur({ kv: { konu_gecmisi: JSON.stringify([eski]) }, groq: () => ({ fikirler: Array(5).fill(eski + " yine") }) });
+  await b.dokun("/uret_tarz sinematik");
+  assert.ok(b.kayit.groq[0].messages[1].content.includes(eski));
+  assert.ok(!b.son().text.includes(eski));
+  assert.equal(dugmeler(b.son()).filter((d) => d.callback_data.startsWith("/uret_sec")).length, 5);
+});
+
+test("listeden seçilen konu ve tarzı kuyruğa taşınır", async () => {
+  const b = kur({ groq: (g) => (fikirIstegi(g) ? undefined : paket(3)) });
+  await b.dokun("/uret_tarz korku");
+  await b.dokun(dugmeler(b.son())[3].callback_data);
+  const [is] = b.kuyruk();
+  assert.equal(is.tarz, "korku");
+  assert.ok(is.sahne_promptlari[0].includes("psychological thriller"));
+});
+
+test("Kendi Konumu Yaz: yanıt video konusu olur, başka mesajlar etkilenmez", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.dokun("/uret_konu");
+  const istem = b.son();
+  assert.equal(istem.reply_markup.force_reply, true);
+  const yanit = { message: { text: "podu kapatan küçük robot", from: { id: 42 }, chat: { id: 42 }, reply_to_message: { text: istem.text } } };
+  await b.gonder(yanit);
+  assert.equal(b.kuyruk()[0].konu, "podu kapatan küçük robot");
+  assert.ok(!b.kayit.gql.some((g) => g.query.includes("mutation")));
+});
+
+test("sihirbazdaki bütün düğmeler Telegram'ın 64 bayt sınırında ve çalışan bir tarza gider", async () => {
+  const b = kur();
+  await b.dokun("/uret_sihirbaz");
+  const veri = dugmeler(b.son()).map((d) => d.callback_data);
+  assert.ok(veri.includes("/uret_konu") && veri.includes("/uret_tarz karisik"));
+  assert.ok(veri.filter((v) => v.startsWith("/uret_tarz ")).length >= 15);
+  assert.ok(veri.every((v) => Buffer.byteLength(v) <= 64));
 });
