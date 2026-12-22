@@ -11,8 +11,10 @@ mkdir -p /workspace/logs /workspace/queue /workspace/outputs
 if [ ! -d "$REPO_DIR/.git" ]; then
   git clone --branch "$REPO_BRANCH" --single-branch "$REPO_URL" "$REPO_DIR" > /workspace/logs/git_clone.log 2>&1 || true
 else
-  git -C "$REPO_DIR" fetch origin "$REPO_BRANCH" > /workspace/logs/git_pull.log 2>&1 || true
-  git -C "$REPO_DIR" checkout -B "$REPO_BRANCH" "origin/$REPO_BRANCH" >> /workspace/logs/git_pull.log 2>&1 || true
+  # Diskte kalmis yerel degisiklik guncellemeyi sessizce durdurup eski kodu calistirmasin (degisiklik stash'te durur)
+  git -C "$REPO_DIR" -c user.name=pod -c user.email=pod@localhost stash > /workspace/logs/git_pull.log 2>&1 || true
+  # FETCH_HEAD: klon tek dalla alinmissa origin/<dal> referansi guncellenmez, eski kodda kalinir
+  (git -C "$REPO_DIR" fetch origin "$REPO_BRANCH" && git -C "$REPO_DIR" checkout -B "$REPO_BRANCH" FETCH_HEAD) >> /workspace/logs/git_pull.log 2>&1 || true
 fi
 
 cd "$REPO_DIR"
@@ -20,6 +22,9 @@ cd "$REPO_DIR"
 # 2) :8080 FastAPI/uvicorn ve ffmpeg/ffprobe eksikse kur
 if ! python3 -c "import fastapi, uvicorn" >/dev/null 2>&1; then
   pip install -q fastapi uvicorn > /workspace/logs/pip_api.log 2>&1 || true
+fi
+if ! python3 -c "import numpy" >/dev/null 2>&1; then
+  pip install -q numpy > /workspace/logs/pip_numpy.log 2>&1 || true
 fi
 if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
   (apt-get update -qq && apt-get install -y -qq ffmpeg) > /workspace/logs/apt_ffmpeg.log 2>&1 || true

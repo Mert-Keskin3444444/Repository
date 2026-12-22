@@ -37,22 +37,13 @@ def test_worker_testleri():
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-1000:]
 
 
-def test_sahne_destegi_kapaliyken_ayrac_render_ve_sese_sizmaz(monkeypatch):
-    monkeypatch.setattr(y, "SAHNE_DESTEGI", False)
-    m = y.is_metinleri(YENI)
-    assert m["prompt"].startswith("scene one") and "|||" not in m["prompt"] + m["seslendirme"]
-    assert m["seslendirme"] == "Bir. İki. Üç."
-
-
-def test_yeni_is_metinleri_aynen_tasinir(monkeypatch):
-    monkeypatch.setattr(y, "SAHNE_DESTEGI", True)
+def test_yeni_is_metinleri_aynen_tasinir():
     m = y.is_metinleri(YENI)
     assert m["baslik"] == YENI["baslik"] and m["ilk_yorum"] == YENI["ilk_yorum"]
     assert m["prompt"].count("|||") == 2 and m["seslendirme"] == "Bir. ||| İki. ||| Üç."
 
 
-def test_eski_markdown_paket_yarim_kalmaz(monkeypatch):
-    monkeypatch.setattr(y, "SAHNE_DESTEGI", True)
+def test_eski_markdown_paket_yarim_kalmaz():
     m = y.is_metinleri(ESKI)
     assert m["baslik"] == "Bulutların Üstünde Kim Yaşıyordu?"
     assert m["aciklama"] == "Terk edilmiş şehrin sırrı bu gece çözülüyor.\nHazır mısınız?"
@@ -251,21 +242,17 @@ def test_graphql_hatasi_basari_sayilmaz(daemon):
 @pytest.mark.parametrize("mod", ["auto", "manuel"])
 def test_process_job_uctan_uca(daemon, tmp_path, mod):
     """Render/ses sahte; seçim, metinler ve bildirim gerçek akıştan geçer."""
-    daemon.chdir(tmp_path)
-    (tmp_path / "video").mkdir()
-    (tmp_path / "video" / "otonom_render.py").write_text("")
-    (tmp_path / "outputs").mkdir()
-    komutlar, giden, yayin = [], [], []
+    import otonom_uretim
+    isler, giden, yayin = [], [], []
 
-    def adim(cmd, timeout, extra_env=None):
-        komutlar.append(cmd)
-        (tmp_path / "outputs" / "otonom_chunk_1_00.mp4").write_bytes(b"x")
-        return 0, "ok"
+    def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama):
+        assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
+        parca = tmp_path / f"otonom_chunk_{is_id}_00.mp4"
+        parca.write_bytes(b"x")
+        isler.append((prompt.count("|||"), seslendirme.count("|||"), dikey, parca))
+        return {"yol": str(tmp_path / f"{is_id}.mp4"), "ses_ok": True, "parcalar": [str(parca)], "notlar": ["ok"]}
 
-    ses = type(sys)("otonom_audio")
-    ses.mux_mood_audio = lambda v, t, motor: (True, v, "ok")
-    daemon.setitem(sys.modules, "otonom_audio", ses)
-    daemon.setattr(d, "_run_step", adim)
+    daemon.setattr(otonom_uretim, "uret_video", uret)
     daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
     daemon.setattr(d, "_fetch_runpod_balance", lambda: 7.0)
     daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
@@ -273,7 +260,8 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
                    {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
     for tur in ("short", "video"):
         d.process_job({**YENI, "id": tur, "yayin_turu": tur}, mod)
-    assert ("--dikey" in komutlar[0], "--dikey" in komutlar[1]) == (True, False)
+    assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
+    assert not any(i[3].exists() for i in isler)            # yayınlanınca ara parçalar silinir
     assert [(x[1], x[2]) for x in yayin] == [(True, mod == "auto"), (False, mod == "auto")]
     son = giden[-1]
     assert YENI["baslik"] in son["message"] and ("yayin" in son) is (mod == "manuel")
