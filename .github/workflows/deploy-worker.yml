@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "video/telegram/cloudflare_worker.js"
+      - "video/telegram/arsiv.js"
       - "video/telegram/wrangler.toml"
       - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
@@ -28,7 +29,7 @@ jobs:
       - name: Worker testleri
         run: |
           node --check video/telegram/cloudflare_worker.js
-          node --test tests/telegram_worker.test.mjs
+          node --test tests/telegram_worker.test.mjs tests/arsiv_worker.test.mjs
 
       - name: Deploy
         working-directory: video/telegram

@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import arsiv_gonder  # noqa: E402
 from otonom_yayin import is_metinleri, youtube_yayinla  # noqa: E402
 
 WORKER_BASE = os.environ.get(
@@ -353,6 +354,10 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         bal_txt = f" • Kalan bakiye: ${bal:.2f}{bal_warn}"
     print(f"[daemon] #{jid} notlar: {' | '.join(notes)}")
     ayrinti = " | ".join(notes)[-900:]
+    if mp4_path:
+        arsiv_gonder.not_birak(mp4_path, {"is": jid, "baslik": metin["baslik"], "prompt": metin["prompt"],
+                                          "seslendirme": metin["seslendirme"], "notlar": notes, "engel": engel,
+                                          "youtube": yayin.get("url")})
     if not render_ok:
         satirlar = [f"❌ ÜRETİM BAŞARISIZ: {metin['baslik']}", ayrinti]
     elif engel:
@@ -425,6 +430,7 @@ def main() -> None:
                         _durum_yaz(durum)
                 son_is = time.time()
                 continue
+            arsiv_gonder.bekleyenleri_gonder()      # kuyruk boş: üretim ve yayın bitti, boşta sayacı bundan etkilenmez
         except Exception as exc:
             print(f"[daemon] kuyruga ulasilamadi: {type(exc).__name__}: {exc}")
             sinir = max(IDLE_STOP_SEC, ERISIM_YOK_STOP_SEC)
