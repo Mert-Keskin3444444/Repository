@@ -22,6 +22,8 @@ import numpy as np
 KOK = Path(__file__).resolve().parent
 sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
+import numpy as np  # noqa: E402
+
 import otonom_audio as oa  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
@@ -239,18 +241,23 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar) -> str | No
 
 
 def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim) -> list[tuple[float, float, str]]:
-    """Bilinen metinden kelime zamanları (Whisper'ın yanlış duyduğu kelimeler ekrana yazılmasın). Virgül ve
-    nokta duraklarına pay verilir."""
+    """Bilinen metinden kelime zamanları (Whisper'ın yanlış duyduğu kelimeler ekrana yazılmasın). Harfler yalnız
+    satırın gerçekten konuşulan anlarına yayılır: anlatıcı susunca yazı da bekler, ileri kaçmaz."""
     out = []
-    for (no, _, sure), bas in zip(satirlar, yer.baslar):
+    for (no, yol, _), bas in zip(satirlar, yer.baslar):
+        anlar = oa.konusma_anlari(oa._wav_oku(yol, yer.tempo))
         kelimeler = metinler[no].split()
-        agirlik = [len(k) + 1 + (4 if k[-1] in ".!?…" and i < len(kelimeler) - 1 else 2 if k[-1] in ",;:" else 0)
-                   for i, k in enumerate(kelimeler)]
-        t, birim = bas, sure / yer.tempo / sum(agirlik)
-        for k, a in zip(kelimeler, agirlik):
-            durak = 4 if a == len(k) + 5 else 2 if a == len(k) + 3 else 0
-            out.append((t, t + (a - durak) * birim, k))
-            t += a * birim
+        # len + 1: kelime arası; rakamlar okununca uzar (1974 -> bin dokuz yüz...)
+        sinir = np.cumsum([0] + [len(k) + 1 + 5 * sum(c.isdigit() for c in k) for k in kelimeler], dtype=float)
+        sira = sinir / sinir[-1] * (len(anlar) - 1)
+        for d in np.flatnonzero(np.diff(anlar) > 0.12) + 1:     # yakındaki kelime sınırı (önce noktalama) durağa oturur
+            uzak = [abs(sira[i + 1] - d) - 15 * (k[-1] in ",;:.!?…") for i, k in enumerate(kelimeler[:-1])]
+            if uzak and min(uzak) < 25:
+                sira[int(np.argmin(uzak)) + 1] = d
+        sira = np.maximum.accumulate(sira)
+        for i, k in enumerate(kelimeler):
+            t0, t1 = anlar[int(round(sira[i]))], anlar[max(0, int(round(sira[i + 1])) - 1)]
+            out.append((bas + t0, bas + max(t1, t0) + 0.01, k))
     return out
 
 
@@ -309,11 +316,13 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     os.makedirs(klasor, exist_ok=True)
     sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar}
 
+    anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
     parcalar = goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar)
     if not parcalar:
         return sonuc
     sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube")]
 
+    anlar.append(("görüntü", time.time()))
     asama("1/2 Görüntü bitti, seslendirme yapılıyor")
     video_sn = parca * PARCA_SN
     metinler = oa.sigdir(oa.satirlari_ayir(seslendirme), video_sn)
@@ -325,6 +334,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if yer.sure > video_sn:
         notlar.append(f"son söz tamamlansın diye video {video_sn:.0f} -> {yer.sure:.1f} sn")
 
+    anlar.append(("ses", time.time()))
     asama("1/2 60 fps ve son kurgu yapılıyor")
     birlesik = os.path.join(klasor, "birlesik.mp4")
     birlestir(parcalar, yer.uzatma, birlesik)
@@ -332,6 +342,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar)
     if goruntu is None:
         return sonuc
+    anlar.append(("60 fps", time.time()))
     w, h = hedef_boyut(coz, dikey)
     ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
@@ -343,8 +354,10 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if not ok:
         notlar.append(f"son kodlama başarısız: {bilgi}")
         return sonuc
+    anlar.append(("son kurgu", time.time()))
     o = olc(out)
     notlar.append(f"{o['w']}x{o['h']} {o['fps']:.0f} fps {o['sure']:.1f} sn")
+    notlar.append("süreler: " + ", ".join(f"{ad} {t - onceki:.0f} sn" for (_, onceki), (ad, t) in zip(anlar, anlar[1:])))
     shutil.rmtree(klasor, ignore_errors=True)
     sonuc.update(yol=out, ses_ok=bool(satirlar))
     return sonuc
