@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 
 PARCA_SN = 5
-YUKLEME_PARCA = 8 * 1024 * 1024  # YouTube: 256 KB'ın katı olmalı
+YUKLEME_PARCA = 64 * 1024 * 1024  # 256 KB'ın katı olmalı; büyük parça = daha az bekleme, kopan yükleme yine kaldığı bayttan sürer
 SAHNE_AYRACI = " ||| "
 _YORUM_YEDEK = "Sizce bu hikâye nasıl devam etmeli? Yorumlara yazın, en iyi fikri bir sonraki videoda kullanalım."
 
