@@ -30,16 +30,15 @@ if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; 
   (apt-get update -qq && apt-get install -y -qq ffmpeg) > /workspace/logs/apt_ffmpeg.log 2>&1 || true
 fi
 
-# 3) :8080 render API sunucusunu baslat; cokerse teshis loglarini :8080'de servis et
+# 3) :8080 video sunucusunu baslat. Adres herkese acik oldugu icin log klasoru buradan servis EDILMEZ.
 if [ -f "docs/deploy/vds_server.py" ]; then
   nohup bash -c '
-    QUEUE_DB=/workspace/queue/jobs.db OUTPUT_DIR=/workspace/outputs \
-      python3 -m uvicorn vds_server:app --app-dir "'"$REPO_DIR"'/docs/deploy" --host 0.0.0.0 --port 8080 > /workspace/logs/vds_server.log 2>&1 \
-      || python3 -m http.server 8080 --directory /workspace/logs
-  ' > /workspace/logs/vds_boot.log 2>&1 &
+    until QUEUE_DB=/workspace/queue/jobs.db OUTPUT_DIR=/workspace/outputs \
+      python3 -m uvicorn vds_server:app --app-dir "'"$REPO_DIR"'/docs/deploy" --host 0.0.0.0 --port 8080 --no-access-log; do
+      sleep 15
+    done
+  ' > /workspace/logs/vds_server.log 2>&1 &
   echo "vds_server (:8080) baslatildi (PID=$!)"
-else
-  nohup python3 -m http.server 8080 --directory /workspace/logs > /workspace/logs/vds_boot.log 2>&1 &
 fi
 
 # 3b) Opsiyonel Wan 2.1 -> Wan 2.2 gocu (yalnizca MERT_MIGRATE_WAN22=1 ise)
@@ -53,6 +52,8 @@ fi
 
 # 4) Otonom kuyruk daemon'ini baslat
 if [ -f "video/otonom_daemon.py" ]; then
+  # Onceki acilisin logu teshis icin kalsin
+  [ -s /workspace/logs/otonom_daemon.log ] && mv -f /workspace/logs/otonom_daemon.log /workspace/logs/otonom_daemon.onceki.log
   # Daemon çökerse yeniden başlat: podu boşta kapatan tek şey odur. Temiz çıkış (0) = pod kapatıldı.
   nohup bash -c '
     until PYTHONUNBUFFERED=1 python3 video/otonom_daemon.py; do
