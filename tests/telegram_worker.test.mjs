@@ -551,3 +551,32 @@ test("sahneyi doldurmayan veya 5 saniyeye sığmayan seslendirme yeniden yazdır
     assert.match(kotu.son().text, uyari);
   }
 });
+
+test("anlatıcı sesi hikâyeye göre seçilip kuyruğa taşınır; geçersizse boş kalır ve paketi düşürmez", async () => {
+  for (const [gelen, beklenen] of [["korku", "korku"], [" Masal ", "masal"], ["robot sesi", ""], ["constructor", ""], [undefined, ""]]) {
+    // Devamlılık editörü alanı unutsa da ilk seçim korunur.
+    const b = kur({ groq: (g) => (editor(g) ? paket(3) : { ...paket(3), anlatici: gelen }) });
+    await b.dokun("/uret kapı");
+    assert.equal(b.kuyruk()[0].anlatici, beklenen);
+    assert.ok(!b.son().text.includes("⚠️"));
+  }
+});
+
+test("serbest yazılan konuda tarz konuya göre seçilir; kullanıcının seçtiği tarz ve Pıt değişmez", async () => {
+  const uret = async (komut, tarz, kv) => {
+    const b = kur({ kv, groq: (g) => (editor(g) ? paket(3) : { ...paket(3), tarz }) });
+    await b.dokun(komut);
+    return { is: b.kuyruk()[0], son: b.son().text, sorular: b.kayit.groq };
+  };
+  const korku = await uret("/uret terk edilmiş hastanede bir gece", "korku");
+  assert.equal(korku.is.tarz, "korku");
+  assert.ok(korku.is.sahne_promptlari.every((x) => x.includes("Moody psychological thriller look")));
+  assert.match(korku.son, /Korku/);
+  for (const bozuk of [undefined, "yok", "constructor", "fener"]) {
+    assert.equal((await uret("/uret kapı", bozuk)).is.tarz, "sinematik");
+  }
+  const secili = await uret("/uret_sec k1", "korku", { "wiz:k1": JSON.stringify({ tarz: "anime", fikir: "Işık saçan kapı" }) });
+  assert.equal(secili.is.tarz, "anime");
+  assert.ok(secili.is.sahne_promptlari.every((x) => x.includes("anime film look")));
+  assert.equal((await uret("/uret Pıt yıldızı arar", "korku")).is.tarz, "fener");
+});

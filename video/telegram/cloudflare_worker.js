@@ -289,6 +289,9 @@ const TARZLAR = {
   asmr: { ad: "✨ Tatmin Edici", yon: "izlemesi rahatlatıcı, kusursuz tekrar eden veya dönüşen tek bir hareket", gorsel: "Satisfying macro product look, glossy tactile materials, slow precise motion, clean seamless background, soft diffused light" },
   duygu: { ad: "❤️ Duygusal", yon: "sözsüz de anlaşılan küçük bir iyilik, kavuşma veya cesaret anı", gorsel: "Intimate cinematic drama look, 50mm lens, gentle handheld movement, soft warm light, natural skin tones" },
 };
+// Pıt serisi yalnız istenince seçilir. Prototipsiz: AI "constructor" gibi bir ad verirse tarz sayılmasın.
+const OTO_TARZLAR = Object.assign(Object.create(null), TARZLAR, { fener: undefined });
+const tarzAnahtari = (stil) => Object.keys(TARZLAR).find((k) => TARZLAR[k] === stil);
 const tarzBul = (t) => TARZLAR[t] || Object.values(TARZLAR).find((x) => x.ad === t) || null;
 
 // Konu tohumları: 24 kahraman x 24 mekân x 24 olay = 13.824 kombinasyon. AI bunlardan ilham alır;
@@ -361,6 +364,18 @@ const SES_MIN_KELIME = 10;
 const SES_MAX_KELIME = 13;
 const SES_MAX_HARF = 90;
 
+// Anlatıcı sesi hikâyenin duygusuna göre seçilir; anahtarları pod'daki daemon (job["anlatici"]) sese çevirir.
+const ANLATICILAR = {
+  korku: "kalın, gergin erkek; korku, gerilim, gizem",
+  huzun: "dokunaklı, sıcak kadın; ayrılık, özlem, hüzün",
+  eglence: "neşeli genç erkek; komik, eğlenceli",
+  belgesel: "bilge, güven veren erkek; uzay, bilim, tarih",
+  huzur: "yumuşak, sakin kadın; doğa, meditasyon",
+  macera: "güçlü, heyecanlı erkek; macera, aksiyon",
+  masal: "tatlı, sıcak kadın; çocuk, hayvan, masal",
+  sinematik: "duygulu erkek anlatıcı; diğerleri tam uymuyorsa",
+};
+
 // Video modeli sahneleri birbirinden habersiz üretir: iki sahne farklı vakit söylerse ışık ve gökyüzü de değişir.
 const VAKITLER = {
   gece: /\b(night|midnight|moonlight|moonlit|starlit|starry)\b/i,
@@ -371,7 +386,9 @@ const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test
 
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
-function paketDogrula(p, sahneSayisi, stil = {}) {
+function paketDogrula(p, sahneSayisi, secilenStil) {
+  // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
+  const stil = secilenStil || OTO_TARZLAR[tekSatir(p?.tarz).toLowerCase()] || TARZLAR.sinematik;
   const { gorsel = "" } = stil;
   const baslik = tekSatir(p?.baslik).replace(/\s*#\S+/g, "").trim();
   const aciklama = String(p?.aciklama || "").replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
@@ -402,7 +419,10 @@ function paketDogrula(p, sahneSayisi, stil = {}) {
   const etiketler = [
     ...new Set((Array.isArray(p?.hashtagler) ? p.hashtagler : []).map((h) => String(h).replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean)),
   ].slice(0, 6);
-  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, sahneler, kusurlar };
+  // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
+  const secilen = tekSatir(p?.anlatici).toLowerCase();
+  const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
+  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, anlatici, stil, sahneler, kusurlar };
 }
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
@@ -417,6 +437,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurSayisi, butce
       "3. Her sahne öncekinin bıraktığı yerden mi sürüyor? Elindeki nesne sebepsiz kaybolup belirmesin.\n" +
       "4. Her seslendirme cümlesi kendi sahnesinde GÖRÜLEN şeyi mi anlatıyor? Bütün cümleler aynı anlatıcı ve aynı zaman kipinde mi?\n" +
       "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor?\n" +
+      `6. Işık, renk, kahramanın hâli ve anlatım dili hikâyenin duygusuyla ve şu tarzla uyumlu mu: ${stil.yon}?\n` +
       `Kurallar: prompt'lar İngilizce ve en az 60 kelime, seslendirmeler Türkçe ve 11-13 kelime (65-80 karakter) kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
     {
       maxTokens: 3600,
@@ -434,21 +455,28 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurSayisi, butce
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const bitis = Date.now() + butce;
   const dikey = ayar.yayin === "short";
-  const stil = tarzBul(tarz) || (/(^|\s)Pıt(?![\p{L}])/u.test(konu) ? TARZLAR.fener : TARZLAR.sinematik);
+  const stil = tarzBul(tarz) || (/(^|\s)Pıt(?![\p{L}])/u.test(konu) ? TARZLAR.fener : null);
+  const tarzSatiri = stil
+    ? `Tarz: ${stil.ad} (${stil.yon})\nHer sahneye aynen eklenen görsel stil (hiçbir alan bununla çelişmesin): ${stil.gorsel}\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
+    : "Tarz: konuya, duyguya ve kullanıcının istediği görünüme en uygun olanı sen seç, \"tarz\" alanına anahtarını yaz. Parantezdeki görsel stil her sahneye aynen eklenir; hiçbir alan seçtiğin stille çelişmesin:\n" +
+      Object.entries(OTO_TARZLAR).filter(([, t]) => t).map(([k, t]) => `- "${k}": ${t.yon} (${t.gorsel})`).join("\n") + "\n";
   const system =
     "Sen Türkçe içerik üreten deneyimli bir YouTube yönetmeni, görüntü yönetmeni ve Wan 2.2 prompt yazarısın. " +
     "Türkçe metinler anadili Türkçe olan bir insanın elinden çıkmış gibi doğal olur: çeviri kokan, resmi veya klişe cümle kurma, Türkçe karakterleri eksiksiz kullan. " +
     "SADECE geçerli JSON döndür.";
   const user =
-    `Konu: "${konu}"\nTarz: ${stil.ad} (${stil.yon})\nHer sahneye aynen eklenen görsel stil (hiçbir alan bununla çelişmesin): ${stil.gorsel}\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}` +
+    `Konu: "${konu}"\n${tarzSatiri}` +
+    "Başlık, görüntü, ışık, kahramanın hâli, anlatım dili ve anlatıcı sesi AYNI duyguyu taşısın; kullanıcının konuda verdiği ayrıntılara (kişi, yer, renk, dönem, duygu) aynen uy.\n" +
     `Biçim: ${dikey ? "YouTube Short, dikey 9:16" : "normal YouTube videosu, yatay 16:9"}, ${ayar.sure} saniye, tam ${ayar.sahne} sahne (her biri ${PARCA_SN} sn).\n\n` +
     "JSON alanları:\n" +
+    (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
     '"baslik": merak uyandıran, tamamlanmış Türkçe başlık; 30-70 karakter, hashtag yok, videoda olmayan bir şey vaat etme.\n' +
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; konuyu anlatsın, sonunda izleyiciye konuyla ilgili bir soru sorsun; hashtag yok.\n' +
     '"hashtagler": konuya özel 5 hashtag (dizi).\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
     '"karakter": kahramanın 18-28 kelimelik İngilizce sabit görünüm tarifi (tür/yaş, yüz veya gövde, saç/renk, her parçasının rengi ve malzemesiyle kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"dunya": 20-30 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi ve rengi; günün TEK vakti, hava durumu, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
+    `"anlatici": hikâyenin genel duygusuna en uygun anlatıcı sesi; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n` +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","prompt"}.\n` +
     `- seslendirme: 11-13 kelimelik (65-80 karakter, 13 kelimeyi ASLA geçme), tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle merak uyandırsın, ortası gerilimi büyütsün, son cümle duyguyu bağlasın. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesinde görülen şeyi anlatsın. Cümleler tek nefeste okunan bir anlatı gibi birbirine bağlansın (yerine göre \"Oysa\", \"Ama\", \"O gece\" gibi geçişlerle; aynı bağlacı tekrarlama). Duygu gerektiriyorsa bir soru veya ünlem cümlesi kullan, zorlama." : "Tek cümle hem merak uyandırsın hem hikâyeyi bağlasın."}\n` +
     "- prompt: 60-80 kelimelik, akıcı İngilizce paragraf. Sırayla: kahramanın yaptığı TEK ve fiziksel olarak mümkün hareket; mekânın bu sahnede görünen köşesi ve ön/arka plan detayları; ışığın yönü; çekim ölçeği, lens ve TEK kamera hareketi (slow dolly in, tracking shot, orbit...); havadaki hareket (toz, sis, kumaş) ve duygu. " +
@@ -470,14 +498,15 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   });
   const paket = tam || yedek;
   if (!paket) return null;
-  return (await tutarlilikDenetimi(env, ham, konu, ayar, stil, paket.kusurlar.length, bitis - Date.now())) || paket;
+  const son = await tutarlilikDenetimi(env, ham, konu, ayar, paket.stil, paket.kusurlar.length, bitis - Date.now());
+  return son ? { ...son, anlatici: paket.anlatici || son.anlatici } : paket;
 }
 
 async function isEkle(env, konu, tarz, ayar, paket) {
   const is = {
     id: Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4),
     konu,
-    tarz,
+    tarz: tarz || tarzAnahtari(paket.stil),
     // Eski daemon sürümleri için düz metin; yenisi yapısal alanları okur.
     prompt: paket.sahneler.map((x) => x.prompt).join(" ||| "),
     sahne_promptlari: paket.sahneler.map((x) => x.prompt),
@@ -486,6 +515,7 @@ async function isEkle(env, konu, tarz, ayar, paket) {
     aciklama: paket.aciklama,
     etiketler: paket.etiketler,
     ilk_yorum: paket.ilk_yorum,
+    anlatici: paket.anlatici,
     sure: ayar.sure,
     sahneler: ayar.sahne,
     cozunurluk: ayar.res,
@@ -530,6 +560,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey) 
       `Yayın: ${mod === "auto" ? "🟢 otomatik, herkese açık" : "⚪ gizli yüklenir, sen onaylayınca yayınlanır"}`,
       "",
       `🎯 Konu: ${is.konu.slice(0, 300)}`,
+      `🎨 Tarz: ${paket.stil.ad}${is.anlatici ? ` • Anlatıcı: ${ANLATICILAR[is.anlatici].split(";")[0]}` : ""}`,
       `📌 ${is.baslik}`,
       "",
       is.aciklama,
