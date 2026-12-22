@@ -152,7 +152,7 @@ async function yeniPodOlustur(env, gpuTypeId = "NVIDIA A40", name = "mert-engine
         networkVolumeId: NETWORK_VOLUME_ID,
         name,
         imageName: "ghcr.io/mert-keskin3444444/mert-otonom:latest",
-        ports: "8080/http,19123/http",
+        ports: "8080/http",
         env: [
           { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
           { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
@@ -212,7 +212,8 @@ async function yayinModu(env) {
 }
 
 async function kuyrukOku(env) {
-  const k = await kvGet(env, "uret_kuyruk", [], "json");
+  // Okuma hatası "kuyruk boş" sayılmaz: yoksa bekleyen işlerin üstüne yazılır ve pod iş varken kapanır.
+  const k = await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" });
   return Array.isArray(k) ? k : [];
 }
 
@@ -712,7 +713,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
         "🎬 Video Üret & AI: /uret_sihirbaz • /otofabrika • /uret <konu> • /uret_baslat (podu aç + üret) • /uret_liste • /yayinla <videoId> • /senaryo • /video_durum • /unut",
         "🧬 Otonom Evrim: /evrim <istek> → PR aç + otomatik squash merge + otomatik Cloudflare deploy",
-        "🛡️ Self-Heal Nöbetçi: 15 dk cron'da kırmızı düşen GitHub Actions'ı otomatik tamir eder",
+        "🛡️ Self-Heal Nöbetçi: bot güncellemesi kırmızı düşerse yama hazırlar, sen onaylayınca uygulanır",
         "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
         "",
         "💡 Slash (/) olmadan normal Türkçe, kısaltma veya devrik yazsan da anlarım!",
@@ -1058,61 +1059,41 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/link") {
-    const id = podId || (await podListesi(env)).pods.find((p) => p.desiredStatus === "RUNNING")?.id;
+    const pod = (await podListesi(env)).pods.find((p) => p.desiredStatus === "RUNNING");
+    if (!pod) {
+      await runCommand("/sonvideolar", env, chatId, messageId);
+      return;
+    }
+    // Pod adresi herkese açık; videolar yalnız bu kodla listelenir (vds_server.py aynı kodu hesaplar).
+    const kod = (await hmacHex(env.RUNPOD_API_KEY, `mert-video:${pod.id}`)).slice(0, 32);
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      id ? `🔗 Video Sunucusu:\nhttps://${id}-8080.proxy.runpod.net/` : "🔗 Şu an açık pod yok, bu yüzden sunucu linki de yok.",
+      `🔗 Poddaki videolar (pod kapanınca adres de kapanır, kimseyle paylaşma):\nhttps://${pod.id}-8080.proxy.runpod.net/?k=${kod}`,
       SYSTEM_MENU
     );
     return;
   }
 
   if (cmd === "/video_durum") {
-    const rp = await runpodGql(
-      env.RUNPOD_API_KEY,
-      "{ myself { pods { id name desiredStatus } } }"
-    );
-    const pods = rp?.data?.myself?.pods || [];
-    const activePod =
-      pods.find((p) => p.id === podId && p.desiredStatus === "RUNNING") ||
-      pods.find((p) => p.desiredStatus === "RUNNING");
-    const podObj = activePod || pods.find((p) => p.id === podId);
-    const activePodId = podObj?.id || "";
-    const url = `https://${activePodId}-8080.proxy.runpod.net/`;
-    const podRunning = podObj?.desiredStatus === "RUNNING";
-    let online = false;
-    let code = 0;
-    let ms = 0;
-    if (podRunning) {
-      const tStart = Date.now();
-      try {
-        const r = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
-        code = r.status;
-        online = r.status >= 200 && r.status < 400;
-      } catch {
-        online = false;
-      }
-      ms = Date.now() - tStart;
+    const { pods } = await podListesi(env);
+    const pod = pods.find((p) => p.desiredStatus === "RUNNING");
+    const [nabiz, durum] = await Promise.all([pod ? kvGet(env, `pod_nabiz:${pod.id}`) : null, kvGet(env, "uretim_durum", null, "json")]);
+    const dk = (ts) => Math.round((Date.now() - Number(ts)) / 60000);
+    const satirlar = ["🎥 MERT ENGINE VİDEO MOTORU"];
+    if (!pod) satirlar.push("• Durum: ⚪ KAPALI ($0/saat)");
+    else {
+      satirlar.push(`• Pod: ${pod.name} (${pod.id})`);
+      if (!nabiz) satirlar.push("• Durum: 🟡 Pod açık, üretim motoru henüz haber vermedi (açılış birkaç dakika sürebilir)");
+      else if (Date.now() - Number(nabiz) < NABIZ_SINIR_MS) satirlar.push(`• Durum: 🟢 ÇALIŞIYOR (son haber ${dk(nabiz)} dk önce)`);
+      else satirlar.push(`• Durum: 🔴 YANIT YOK (son haber ${dk(nabiz)} dk önce)`);
+      satirlar.push(durum?.id ? `• Üretilen: ${durum.baslik || durum.id}\n  ${durum.asama || ""} (${dk(durum.ts)} dk önce)` : "• Şu an üretilen video yok");
     }
-    const statusLine = !podRunning
-      ? `• Durum: ⚪ KAPALI (${podObj?.desiredStatus || "EXITED"} • $0/saat)`
-      : online
-      ? `• Durum: 🟢 ÇEVRİMİÇİ (HTTP ${code}, ${ms} ms)`
-      : `• Durum: 🟡 Pod açık ama video sunucusu yanıt vermiyor (${code || "timeout"})`;
-    const msgLines = [
-      "🎥 MERT ENGINE VİDEO MOTORU",
-      `• Pod: ${podObj ? `${podObj.name} (${activePodId})` : "yok"}`,
-      statusLine,
-      podRunning ? `• URL: ${url}` : "",
-    ].filter(Boolean);
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, msgLines.join("\n"), {
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, satirlar.join("\n"), {
       inline_keyboard: [
         [
-          podRunning
-            ? { text: "🛑 Podu Kapat", callback_data: `/kapat ${activePodId}` }
-            : { text: "🟢 Podu Aç", callback_data: `/ac ${activePodId}`.trim() },
+          pod ? { text: "🛑 Podu Kapat", callback_data: `/kapat ${pod.id}` } : { text: "🟢 Podu Aç", callback_data: "/ac" },
           { text: "🔄 Yenile", callback_data: "/video_durum" },
         ],
         [
@@ -2039,6 +2020,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
         panel: "/panel",
         unut: "/unut",
       };
+      // AI'ın tahmini para harcatan, üretimi kesen ya da botun kodunu değiştiren işi onaysız başlatamaz.
+      const onayli = { ac: "Pod açılsın mı? (saatlik ücret yazar)", kapat: "Açık pod kapatılsın mı?", hepsinikapat: "Bütün podlar kapatılsın mı?" };
+      if (onayli[route.action]) {
+        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, onayli[route.action], {
+          inline_keyboard: [[{ text: "✅ Evet", callback_data: directCmds[route.action] }, { text: "❌ Vazgeç", callback_data: "/podlar" }]],
+        });
+        return;
+      }
       if (directCmds[route.action]) {
         await runCommand(directCmds[route.action], env, chatId, messageId);
         return;
@@ -2052,7 +2041,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         return;
       }
       if (route.action === "evrim" && route.query) {
-        await runCommand(`/evrim ${route.query}`, env, chatId, messageId);
+        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `🧬 Kodumu değiştirmemi istiyorsan şunu gönder:\n\n/evrim ${route.query}`);
         return;
       }
       if (route.action === "yt_search") {
@@ -2174,7 +2163,7 @@ function ghEncodeB64(text) {
   return btoa(bin);
 }
 
-async function runSelfEvolution(env, requestText) {
+async function runSelfEvolution(env, requestText, otomatikBirlestir = true) {
   if (!env.GITHUB_TOKEN) return { ok: false, error: "GITHUB_TOKEN secret eksik." };
   if (!env.GROQ_API_KEY) return { ok: false, error: "GROQ_API_KEY secret eksik." };
 
@@ -2304,7 +2293,7 @@ async function runSelfEvolution(env, requestText) {
     // 6) Otomatik squash merge (beklemeden feat/evrim-motoru dalına uygula)
     let merged = false;
     let mergeSha = "";
-    try {
+    if (otomatikBirlestir) try {
       const mRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls/${prRes.number}/merge`, {
         method: "PUT",
         signal: AbortSignal.timeout(10000),
@@ -2678,7 +2667,7 @@ function detectNaturalIntent(text) {
   if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && t.split(/\s+/).length >= 2) {
     return `/senaryo ${text.split(/\s+/).slice(1).join(" ")}`;
   }
-  if (/\b(link|indir|sunucu\s*url|video\s*url|8080)\b/.test(t)) return "/link";
+  if (/\b(link|indir|video\s*url)\b/.test(t)) return "/link";
   if (/\b(ozellikler|ozelliklerin|neler yapabil|ne yapabil|ne ise yari|yetenekler|nasıl kullan|nasil kullan)\b/.test(t)) return "/yardim";
   if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 5) return "/panel";
   return null;
@@ -2965,7 +2954,7 @@ async function uretimBildirimi(env, body) {
     await env.CHAT_MEMORY.put(`yt_tekrar:${id}`, JSON.stringify(body.tekrar), { expirationTtl: 2592000 });
     mesaj.reply_markup = { inline_keyboard: [[{ text: "🔁 Yalnız Yüklemeyi Tekrarla", callback_data: `/yukle_tekrar ${id}` }]] };
   }
-  if (body.kapaniyor && (await kuyrukOku(env)).length) {
+  if (body.kapaniyor && (await kuyrukOku(env).catch(() => [])).length) {
     mesaj.text += "\n\nKapanırken kuyruğa yeni iş düşmüş, o iş bekliyor:";
     mesaj.reply_markup = { inline_keyboard: [[{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }]] };
   }
@@ -2974,10 +2963,12 @@ async function uretimBildirimi(env, body) {
 
 // Webhook koruması: Telegram her isteğe bu anahtarı ekler, başkasının gönderdiği sahte güncelleme reddedilir.
 // Anahtar bot token'ından türetilir; ayrıca saklanması veya elle girilmesi gerekmez.
-async function webhookAnahtari(env) {
+const webhookAnahtari = (env) => hmacHex(env.TELEGRAM_BOT_TOKEN, "mert-engine-webhook-v1");
+
+async function hmacHex(anahtar, metin) {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", enc.encode(env.TELEGRAM_BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const imza = await crypto.subtle.sign("HMAC", key, enc.encode("mert-engine-webhook-v1"));
+  const key = await crypto.subtle.importKey("raw", enc.encode(anahtar), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const imza = await crypto.subtle.sign("HMAC", key, enc.encode(metin));
   return [...new Uint8Array(imza)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -2986,8 +2977,8 @@ async function webhookGecerli(env, request) {
     if (!(await kvGet(env, "webhook_dogrulandi"))) await env.CHAT_MEMORY?.put("webhook_dogrulandi", "1").catch(() => {});
     return true;
   }
-  // Telegram'a anahtar henüz kaydedilmediyse (ilk kurulum, geri alma) mesajlar eskisi gibi kabul edilir.
-  return (await kvGet(env, "webhook_koruma")) !== "on";
+  // Yalnız koruma bilerek geri alındıysa anahtarsız mesaj geçer; KV okunamazsa kapı açık kalmaz.
+  return (await kvGet(env, "webhook_koruma")) === "kapali";
 }
 
 // Cron: anahtarı mevcut webhook adresine kaydeder. Telegram'ın kendi mesajları reddedilmeye başlarsa
@@ -3055,7 +3046,8 @@ export default {
         });
       }
       if (reqUrl.pathname === "/kuyruk_api" && request.method === "GET") {
-        let queue = await kuyrukOku(env);
+        let queue = await kuyrukOku(env).catch(() => null);
+        if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
         if (!queue.length) {
           const yeni = await otoFabrikaIs(env).catch(() => null);
           if (yeni) queue = [yeni];
@@ -3191,7 +3183,7 @@ export default {
           "User-Agent": "MertEngineBot",
         };
         const runsRes = await fetch(
-          `https://api.github.com/repos/${GITHUB_REPO}/actions/runs?branch=feat/evrim-motoru&per_page=1`,
+          `https://api.github.com/repos/${GITHUB_REPO}/actions/runs?branch=feat/evrim-motoru&event=push&per_page=1`,
           { signal: AbortSignal.timeout(8000), headers: ghHeaders }
         )
           .then((r) => r.json())
@@ -3204,14 +3196,16 @@ export default {
             await env.CHAT_MEMORY.put("selfheal_last_run_id", runId).catch(() => {});
             const healRes = await runSelfEvolution(
               env,
-              `GitHub Actions workflow başarısız oldu (${latest.name} - ${latest.display_title}). Olası sözdizimi veya çalışma hatasını düzelt.`
+              `GitHub Actions workflow başarısız oldu (${latest.name} - ${latest.display_title}). Olası sözdizimi veya çalışma hatasını düzelt.`,
+              false
             );
             const msg = healRes.ok
-              ? `🛡️ SELF-HEAL DEVREDE!\nKırmızı düşen workflow: ${latest.name}\n🔗 ${latest.html_url}\n\n🧬 Otomatik yama PR #${healRes.prNumber} ${healRes.merged ? "MERGE EDİLDİ ✅" : "açıldı"}\n🔗 ${healRes.prUrl}`
+              ? `🛡️ SELF-HEAL DEVREDE!\nKırmızı düşen workflow: ${latest.name}\n🔗 ${latest.html_url}\n\n🧬 Yama önerisi hazır: PR #${healRes.prNumber}\n🔗 ${healRes.prUrl}\nCanlı bot eski sürümle çalışıyor. Onaylarsan yama birleştirilir.`
               : `🚨 WORKFLOW HATASI: ${latest.name}\n🔗 ${latest.html_url}\nSelf-heal denenemedi: ${healRes.error}`;
             await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
               chat_id: env.TELEGRAM_USER_ID,
               text: msg,
+              ...(healRes.ok ? { reply_markup: { inline_keyboard: [[{ text: `✅ PR #${healRes.prNumber} Merge Et`, callback_data: `/evrim_merge ${healRes.prNumber}` }]] } } : {}),
             });
           }
         }
