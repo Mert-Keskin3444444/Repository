@@ -1,0 +1,224 @@
+"""Otonom daemon + YouTube yayını: başlık/açıklama/yorum, yeniden üretim koruması, pod kapanışı."""
+import io
+import json
+import shutil
+import subprocess
+import sys
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+KOK = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(KOK / "video"))
+
+import otonom_daemon as d  # noqa: E402
+import otonom_yayin as y  # noqa: E402
+
+YENI = {
+    "id": "a1", "konu": "Işık saçan kapı", "baslik": "Ormandaki Kapı Neden Işık Saçıyor?",
+    "aciklama": "Küçük robot bir kapı bulur. Sizce ardında ne var?", "etiketler": ["orman", "robot"],
+    "ilk_yorum": "Kapıyı siz olsanız açar mıydınız?", "sahne_promptlari": ["scene one " * 5, "scene two " * 5, "scene three " * 5],
+    "seslendirmeler": ["Bir.", "İki.", "Üç."], "sure": 15, "yayin_turu": "short", "cozunurluk": "720p60",
+}
+ESKI = {
+    "id": "e1", "sure": 15, "konu": "[Anime • 15sn • 720p60 • oto • short] Bulutların üstündeki terk edilmiş şehir",
+    "prompt": "**1) BAŞLIK**\n**Bulutların Üstünde Kim Yaşıyordu? #Shorts**\n\n**2) AÇIKLAMA + 5 Hashtag**\n"
+              "Terk edilmiş şehrin sırrı bu gece çözülüyor.\nHazır mısınız?\n#gizem #anime\n\n3) TOPLAM SÜRE: 15 sn\n"
+              "- **Vurucu Türkçe Seslendirme:** \"Şehir yüz yıldır sessizdi.\"\n- **İngilizce Wan 2.2 Prompt:** A slow aerial shot over an abandoned city above the clouds\n"
+              "- **Vurucu Türkçe Seslendirme:** \"Ta ki bu geceye kadar.\"\n- **İngilizce Wan 2.2 Prompt:** Close up of a lantern lighting up in a dark window at night\n",
+}
+
+
+def test_worker_testleri():
+    if not shutil.which("node"):
+        pytest.skip("node yok")
+    r = subprocess.run(["node", "--test", str(KOK / "tests/telegram_worker.test.mjs")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-1000:]
+
+
+def test_sahne_destegi_kapaliyken_ayrac_render_ve_sese_sizmaz(monkeypatch):
+    monkeypatch.setattr(y, "SAHNE_DESTEGI", False)
+    m = y.is_metinleri(YENI)
+    assert m["prompt"].startswith("scene one") and "|||" not in m["prompt"] + m["seslendirme"]
+    assert m["seslendirme"] == "Bir. İki. Üç."
+
+
+def test_yeni_is_metinleri_aynen_tasinir(monkeypatch):
+    monkeypatch.setattr(y, "SAHNE_DESTEGI", True)
+    m = y.is_metinleri(YENI)
+    assert m["baslik"] == YENI["baslik"] and m["ilk_yorum"] == YENI["ilk_yorum"]
+    assert m["prompt"].count("|||") == 2 and m["seslendirme"] == "Bir. ||| İki. ||| Üç."
+
+
+def test_eski_markdown_paket_yarim_kalmaz(monkeypatch):
+    monkeypatch.setattr(y, "SAHNE_DESTEGI", True)
+    m = y.is_metinleri(ESKI)
+    assert m["baslik"] == "Bulutların Üstünde Kim Yaşıyordu?"
+    assert m["aciklama"] == "Terk edilmiş şehrin sırrı bu gece çözülüyor.\nHazır mısınız?"
+    assert m["etiketler"] == ["gizem", "anime"]
+    p = m["prompt"].split(" ||| ")
+    assert len(p) == 3 and p[0] == p[1] and "lantern" in p[2]
+    assert "Ta ki bu geceye kadar." in m["seslendirme"]
+
+
+def test_uzun_konu_kelime_ortasindan_kesilmez():
+    konu = "Karanlık ormanda " * 12
+    b = y.is_metinleri({"id": "x", "konu": konu})["baslik"]
+    assert len(b) <= 95 and b.split()[-1] in ("Karanlık", "ormanda")
+
+
+@pytest.mark.parametrize("dikey", [True, False])
+def test_snippet_shorts_etiketi_yalniz_dikeyde(dikey):
+    s = y.youtube_snippet(y.is_metinleri(YENI), dikey)
+    assert ("#shorts" in s["description"]) is dikey and ("shorts" in s["tags"]) is dikey
+    assert s["description"].startswith(YENI["aciklama"])
+
+
+class _Yanit(io.BytesIO):
+    def __init__(self, govde=b"{}", headers=None):
+        super().__init__(govde)
+        self.headers = headers or {}
+
+
+def test_kopan_yukleme_kaldigi_yerden_surer(tmp_path, monkeypatch):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"0123456789")
+    monkeypatch.setattr(y, "YUKLEME_PARCA", 4)
+    araliklar, oturum = [], []
+
+    def istek(url, token, data=None, method="GET", tur="", ek=None, timeout=0):
+        if method == "POST":
+            oturum.append(url)
+            return _Yanit(headers={"Location": "https://oturum"})
+        araliklar.append(ek["Content-Range"])
+        n = len(araliklar)
+        if n == 2:
+            raise urllib.error.URLError("koptu")
+        if ek["Content-Range"].startswith("bytes 8-"):
+            return _Yanit(b'{"id": "VID"}')
+        son = {1: "bytes=0-3", 3: "bytes=0-5", 4: "bytes=0-7"}.get(n, "bytes=0-7")
+        raise urllib.error.HTTPError(url, 308, "", {"Range": son}, None)
+
+    monkeypatch.setattr(y, "_istek", istek)
+    assert y._parcali_yukle(str(v), "t", {}, bekle=lambda s: None) == "VID"
+    assert len(oturum) == 1 and "bytes */10" in araliklar and "bytes 6-9/10" in araliklar
+
+
+@pytest.mark.parametrize("otomatik,gizlilik,yorum", [(True, "public", 1), (False, "private", 0)])
+def test_manuel_modda_gizli_yuklenir(monkeypatch, otomatik, gizlilik, yorum):
+    meta, yorumlar = [], []
+    monkeypatch.delenv("MERT_YT_PRIVACY", raising=False)
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda p, t, m: meta.append(m) or "VID")
+    monkeypatch.setattr(y, "kapak_uret", lambda *a: False)
+    monkeypatch.setattr(y, "ilk_yorum_at", lambda *a: yorumlar.append(a) or "")
+    s = y.youtube_yayinla("v.mp4", y.is_metinleri(YENI), True, otomatik)
+    assert s["ok"] and meta[0]["status"]["privacyStatus"] == gizlilik and len(yorumlar) == yorum
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_kapak_dikey_karede_uretilir(tmp_path):
+    v, k = str(tmp_path / "v.mp4"), str(tmp_path / "k.jpg")
+    subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=s=720x1280:d=2:r=10", v], capture_output=True, check=True)
+    assert y.kapak_uret(v, "Ormandaki Kapı: %100 Gerçek mi, 'Rüya' mı?", k) and y._boyut(k) == (720, 1280)
+    assert all(len(s) <= 20 for s in y._satirlar("Ormandaki Kapı Neden Işık Saçıyor Acaba", 20))
+
+
+@pytest.fixture
+def daemon(tmp_path, monkeypatch):
+    monkeypatch.setattr(d, "DURUM_DOSYASI", str(tmp_path / "q" / "isler.json"))
+    monkeypatch.setattr(d.time, "sleep", lambda s: None)
+    monkeypatch.setattr(d, "RUNPOD_API_KEY", "K")
+    monkeypatch.setattr(d, "RUNPOD_POD_ID", "P")
+    return monkeypatch
+
+
+def test_bildirim_dusse_bile_is_ikinci_kez_uretilmez(daemon):
+    gonderilen = []
+    daemon.setattr(d, "bildir", lambda p, deneme=3: False)
+    d.isi_bitir({"id": "a1", "message": "tamam"})
+    daemon.setattr(d, "bildir", lambda p, deneme=3: gonderilen.append(p) or True)
+    assert d.siradaki_is([{"id": "a1"}, {"id": "b2"}])["id"] == "b2"
+    assert gonderilen == [{"id": "a1", "message": "tamam"}]
+
+
+def test_surekli_coken_is_iki_denemede_birakilir(daemon):
+    giden = []
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    assert d.siradaki_is([{"id": "a1", "konu": "k"}]) and d.siradaki_is([{"id": "a1", "konu": "k"}])
+    assert d.siradaki_is([{"id": "a1", "konu": "k"}]) is None
+    assert "BIRAKILDI" in giden[-1]["message"]
+
+
+def _saat(monkeypatch):
+    t = [1000.0]
+    monkeypatch.setattr(d.time, "time", lambda: t[0])
+    monkeypatch.setattr(d.time, "sleep", lambda s: t.__setitem__(0, t[0] + s))
+    return t
+
+
+@pytest.mark.parametrize("ulasilir,sinir", [(True, 60), (False, 600)])
+def test_bostaki_pod_zamaninda_kapanir(daemon, ulasilir, sinir):
+    t = _saat(daemon)
+    daemon.setattr(d, "son_aktivite", lambda: 0.0)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+
+    def kuyruk():
+        if not ulasilir:
+            raise urllib.error.URLError("yok")
+        return {"queue": []}
+
+    daemon.setattr(d, "fetch_queue", kuyruk)
+    daemon.setattr(d, "terminate_self_pod", lambda: True)
+    d.main()
+    assert sinir <= t[0] - 1000 <= sinir + 5
+
+
+def test_pod_silinemezse_daemon_vazgecmez(daemon):
+    _saat(daemon)
+    sonuc = iter([False, False, True])
+    giden = []
+    daemon.setattr(d, "son_aktivite", lambda: 0.0)
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": []})
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p["message"]) or True)
+    daemon.setattr(d, "terminate_self_pod", lambda: next(sonuc))
+    d.main()
+    assert sum("KAPATAMADI" in m for m in giden) == 2
+
+
+def test_graphql_hatasi_basari_sayilmaz(daemon):
+    daemon.setattr(d, "_http_json", lambda *a, **k: {"errors": [{"message": "x"}]})
+    assert d.terminate_self_pod() is False
+
+
+@pytest.mark.parametrize("mod", ["auto", "manuel"])
+def test_process_job_uctan_uca(daemon, tmp_path, mod):
+    """Render/ses sahte; seçim, metinler ve bildirim gerçek akıştan geçer."""
+    daemon.chdir(tmp_path)
+    (tmp_path / "video").mkdir()
+    (tmp_path / "video" / "otonom_render.py").write_text("")
+    (tmp_path / "outputs").mkdir()
+    komutlar, giden, yayin = [], [], []
+
+    def adim(cmd, timeout, extra_env=None):
+        komutlar.append(cmd)
+        (tmp_path / "outputs" / "otonom_chunk_1_00.mp4").write_bytes(b"x")
+        return 0, "ok"
+
+    ses = type(sys)("otonom_audio")
+    ses.mux_mood_audio = lambda v, t, motor: (True, v, "ok")
+    daemon.setitem(sys.modules, "otonom_audio", ses)
+    daemon.setattr(d, "_run_step", adim)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: 7.0)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yayin.append((m, dikey, otomatik)) or
+                   {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
+    for tur in ("short", "video"):
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur}, mod)
+    assert ("--dikey" in komutlar[0], "--dikey" in komutlar[1]) == (True, False)
+    assert [(x[1], x[2]) for x in yayin] == [(True, mod == "auto"), (False, mod == "auto")]
+    son = giden[-1]
+    assert YENI["baslik"] in son["message"] and ("yayin" in son) is (mod == "manuel")
+    assert json.loads(Path(d.DURUM_DOSYASI).read_text())["video"]["bitti"]
