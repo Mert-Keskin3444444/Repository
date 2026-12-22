@@ -11,18 +11,25 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import numpy as np
 
 KOK = Path(__file__).resolve().parent
 sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
 import otonom_audio as oa  # noqa: E402
+import otonom_render as render  # noqa: E402
+import otonom_renk as renk  # noqa: E402
 
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 PARCA_SN = 5.0
 FPS = 60
+GORSEL_ENV = os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel")
 GPU_PYTHONLARI = ("/workspace/pyenv/bin/python", "/workspace/envs/video/bin/python", sys.executable)
 HF_ORTAM = {
     "HF_HOME": "/workspace/hf", "MODELSCOPE_CACHE": "/workspace/cache/modelscope", "HF_HUB_OFFLINE": "1",
@@ -57,26 +64,97 @@ def sahne_baslari(satir_sayisi: int, parca: int) -> list[float]:
 
 
 def kesme_anlari(prompt: str, parca: int) -> list[float]:
-    from otonom_render import parca_promptlari
-
-    p = parca_promptlari(prompt, parca)
+    p = render.parca_promptlari(prompt, parca)
     return [i * PARCA_SN for i in range(1, parca) if p[i] != p[i - 1]]
 
 
+def gpu_sayisi() -> int:
+    try:
+        return max(1, subprocess.check_output(["nvidia-smi", "-L"], text=True, timeout=20).count("GPU "))
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
+def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar) -> str | None:
+    """Bütün sahnelerin ilk karesini tek ana görselden çizer; sonuç JSON'unun yolu. Olmazsa None: iş düşmez."""
+    sonuc = os.path.join(klasor, "kareler.json")
+    if os.path.isfile(sonuc):                       # yarım kalan işin devamı: aynı kareler, aynı kahraman
+        return sonuc
+    rc, cikti = calistir(["bash", str(KOK / "runpod/gorsel_kurulum.sh")], 1500, {"GORSEL_ENV": GORSEL_ENV})
+    if rc == 0:
+        w, h = render.boyutlar("720p", dikey, render.PROFIL_5B.kat)
+        gecici = sonuc + ".yarim"
+        rc, cikti = calistir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
+                              "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
+                              "--sonuc", gecici], 900, HF_ORTAM)
+        if rc == 0 and os.path.isfile(gecici):
+            os.replace(gecici, sonuc)
+            puan = json.loads(Path(sonuc).read_text(encoding="utf-8"))["benzerlik"]
+            notlar.append(f"{len(puan)} sahne tek ana görselden (benzerlik {min(puan):.2f}-{max(puan):.2f})")
+            return sonuc
+    notlar.append(f"UYARI: ortak ana görsel çizilemedi, sahneler birbirinin son karesinden sürdü: {cikti[-200:]}")
+    return None
+
+
+def renk_esitle(parcalar, prompt, kareler: str | None, notlar) -> None:
+    """Her çekime tek bir sabit LUT yazar (<parça>.cube); birlestir uygular. Hata üretimi durdurmaz."""
+    for p in parcalar:
+        Path(p + ".cube").unlink(missing_ok=True)
+    try:
+        no = render.cekim_gruplari(render.parca_promptlari(prompt, len(parcalar)))
+        if no[-1] == 0:
+            return
+        olcum = [renk.olc(p) for p in parcalar]
+        cekimler = [np.mean([o for o, k in zip(olcum, no) if k == c], axis=0) for c in range(no[-1] + 1)]
+        ilkler = None
+        if kareler:
+            yollar = json.loads(Path(kareler).read_text(encoding="utf-8"))["kareler"]
+            sahne = render.parca_sahneleri(len(yollar), len(parcalar))
+            ilkler = [renk.olc(yollar[sahne[no.index(c)]]) for c in range(no[-1] + 1)]
+        donusumler = [renk.donusum(s, h) for s, h in zip(cekimler, renk.hedefler(cekimler, ilkler))]
+        for p, c in zip(parcalar, no):
+            renk.lut_yaz(donusumler[c], p + ".cube")
+        sonra = [np.stack([s[0] + d[2], s[1]]) for s, d in zip(cekimler, donusumler)]
+        notlar.append(f"sahneler arası renk farkı {renk.fark(cekimler):.1f} -> {renk.fark(sonra):.1f}")
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as exc:
+        for p in parcalar:
+            Path(p + ".cube").unlink(missing_ok=True)
+        notlar.append(f"renk eşitleme atlandı: {type(exc).__name__}: {exc}"[:200])
+
+
 def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar) -> list[str]:
-    """Wan parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste."""
-    liste = os.path.join(klasor, "parcalar.json")
+    """Sahne kareleri + Wan parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste."""
+    # Wan dosyaları, kareler çizilirken diskten belleğe alınır
+    threading.Thread(target=render.on_oku, args=(os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL,
+                                                 HF_ORTAM["HF_HOME"]), daemon=True).start()
+    cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
+    kareler = None
+    if cok_sahneli:
+        render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
+        kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar)
     cmd = [py, str(KOK / "otonom_render.py"), "--prompt", prompt, "--chunks", str(parca), "--seed", str(tohum),
-           "--etiket", is_id, "--out-dir", CIKTI, "--liste", liste] + (["--dikey"] if dikey else [])
-    Path(liste).unlink(missing_ok=True)
+           "--etiket", is_id, "--out-dir", CIKTI] + (["--dikey"] if dikey else [])
+    cmd += ["--kareler", kareler] if kareler else ["--zincir"] if cok_sahneli else []
+    # Zincirde her sahne öncekini bekler; ortak görselden başlayan sahneler GPU'lara bölünebilir
+    n = min(gpu_sayisi(), len(set(render.parca_promptlari(prompt, parca)))) if kareler else 1
+    listeler = [os.path.join(klasor, f"parcalar{i or ''}.json") for i in range(n)]
+
+    def pay_uret(i: int) -> tuple[int, str]:
+        Path(listeler[i]).unlink(missing_ok=True)
+        ortam = {**HF_ORTAM, "CUDA_VISIBLE_DEVICES": str(i)} if n > 1 else HF_ORTAM
+        return calistir([*cmd, "--pay", f"{i}/{n}", "--liste", listeler[i]], 1200 + 1500 * parca, ortam)
+
     for deneme in (1, 2):
-        rc, cikti = calistir(cmd, 1200 + 1500 * parca, HF_ORTAM)
-        if rc == 0 and os.path.isfile(liste):
-            with open(liste, encoding="utf-8") as f:
+        with ThreadPoolExecutor(n) as havuz:
+            sonuclar = list(havuz.map(pay_uret, range(n)))
+        if all(rc == 0 for rc, _ in sonuclar) and all(map(os.path.isfile, listeler)):
+            with open(listeler[0], encoding="utf-8") as f:
                 parcalar = json.load(f)
-            ozet = re.search(r"ÖZET: (.+)", cikti)
-            notlar.append(f"görüntü {len(parcalar)}x5 sn" + (f" ({ozet.group(1)})" if ozet else ""))
+            ozet = re.search(r"ÖZET: (.+)", sonuclar[0][1])
+            notlar.append(f"görüntü {len(parcalar)}x5 sn" + (f", {n} GPU" if n > 1 else "") + (f" ({ozet.group(1)})" if ozet else ""))
+            renk_esitle(parcalar, prompt, kareler, notlar)
             return parcalar
+        rc, cikti = next((x for x in sonuclar if x[0]), sonuclar[0])
         notlar.append(f"görüntü denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:
             time.sleep(10)
@@ -84,10 +162,11 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
 
 
 def birlestir(parcalar: list[str], uzatma: float, out: str) -> None:
-    """Parçaları kayıpsız birleştirir. uzatma > 1 kare hızını düşürür; ara kareleri sonra RIFE doldurur."""
+    """Parçaları kayıpsız birleştirir; <parça>.cube varsa sahnenin renk eşitlemesi de burada uygulanır. uzatma > 1 kare hızını düşürür; ara kareleri sonra RIFE doldurur."""
     fps = olc(parcalar[0])["fps"] / uzatma
     girdiler = [a for p in parcalar for a in ("-i", p)]
-    zincir = ("".join(f"[{i}:v]" for i in range(len(parcalar))) + f"concat=n={len(parcalar)}:v=1,settb=1/90000,"
+    renkli = [f"[{i}:v]{renk.suzgec(p + '.cube')}[r{i}];" if os.path.isfile(p + ".cube") else "" for i, p in enumerate(parcalar)]
+    zincir = ("".join(renkli) + "".join(f"[r{i}]" if r else f"[{i}:v]" for i, r in enumerate(renkli)) + f"concat=n={len(parcalar)}:v=1,settb=1/90000,"
               f"setpts=N/({fps:.6f}*TB)[v]")
     subprocess.run(["ffmpeg", "-y", "-v", "error", *girdiler, "-filter_complex", zincir, "-map", "[v]", "-r", f"{fps:.6f}",
                     "-video_track_timescale", "90000", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", out],
@@ -233,7 +312,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     parcalar = goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar)
     if not parcalar:
         return sonuc
-    sonuc["parcalar"] = parcalar + [p + ".son.png" for p in parcalar]
+    sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube")]
 
     asama("1/2 Görüntü bitti, seslendirme yapılıyor")
     video_sn = parca * PARCA_SN

@@ -1,0 +1,213 @@
+"""Sahneler arası görüntü tutarlılığı: ortak görsel, ilk kare seçimi, renk eşitleme, GPU'lara bölme ve yedek yollar."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+KOK = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod"), str(KOK / "tests")]
+
+import otonom_kareler as k  # noqa: E402
+import otonom_render as r  # noqa: E402
+import otonom_renk as renk  # noqa: E402
+import otonom_uretim as u  # noqa: E402
+from test_otonom_uretim import _minik_pipe  # noqa: E402
+
+FFMPEG = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+KAHRAMAN, DUNYA, STIL = "A tall man in a grey coat", "A ruined city, one brass compass, sunset", "Epic film look, 35mm grain"
+OZEL = ["He opens his hand. Wind blows", "He climbs the stairs", "He looks at the sky. Birds pass"]
+SAHNELER = [". ".join([KAHRAMAN, DUNYA, o, STIL]) + "." for o in OZEL]
+
+
+# --- ortak tarif --------------------------------------------------------------
+def test_worker_promptundan_ortak_tarif_ayrilir():
+    bas, ozel, son = k.ortak_ayir(SAHNELER)
+    assert bas == f"{KAHRAMAN}. {DUNYA}." and son == f"{STIL}."
+    assert ozel == [o + "." for o in OZEL]
+    assert all(x in k.ana_prompt(bas, ozel, son) for x in (KAHRAMAN, DUNYA, STIL)) and OZEL[0] not in k.ana_prompt(bas, ozel, son)
+    for o in ozel:
+        p = k.sahne_promptu(bas, o, son)
+        assert p.startswith(k.KIMLIK) and all(x in p for x in (o, KAHRAMAN, DUNYA, STIL))
+
+
+def test_ortak_tarif_yoksa_ya_da_sahneler_ayniysa_ozel_kisim_bos_kalmaz():
+    assert k.ortak_ayir(["A cat.", "A dog."]) == ("", ["A cat.", "A dog."], "")
+    assert k.ana_prompt(*k.ortak_ayir(["A cat.", "A dog."])) == "A cat."
+    assert all(k.ortak_ayir(["A. B. C.", "A. B. C."])[1])
+    assert k.ortak_ayir(["tek"]) == ("", ["tek"], "")
+
+
+def test_tutmayan_kare_yeniden_cizilir(tmp_path, monkeypatch):
+    Image = pytest.importorskip("PIL.Image")
+    puan = iter([0.30, 0.99, 0.70, 0.20, 0.99, 0.40, 0.10])
+    cizilen = []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: p)
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [next(puan)])
+    monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, t, c, ref=None: cizilen.append((t, bool(ref))) or Image.new("RGB", (w, h), (t % 256, 0, 0)))
+    s = k.kareleri_uret(SAHNELER[:2], 32, 32, 1, 4, str(tmp_path), "cpu")
+    assert s["benzerlik"] == [0.70, 0.40]                       # 3. denemede kabul; ikinci sahnede en iyi, kopya değil
+    assert [t for t, _ in cizilen] == [1, 1, 2, 3, 101, 102, 103, 104]
+    assert [ref for _, ref in cizilen] == [False] + [True] * 7  # her sahne ana görsele bakar
+    assert Image.open(s["kareler"][0]).getpixel((0, 0))[0] == 3 and Image.open(s["kareler"][1]).getpixel((0, 0))[0] == 103
+
+
+# --- render -------------------------------------------------------------------
+def test_ilk_kare_onceligi(tmp_path):
+    y = [str(tmp_path / f"{i}") for i in range(3)]
+    for a in y:
+        Path(a + ".son.png").touch()
+    p = ["a", "a", "b"]
+    assert [r.ilk_kare(i, p, y, ["k0", "k0", "k1"], False)[0] for i in range(3)] == ["k0", y[0] + ".son.png", "k1"]
+    assert [r.ilk_kare(i, p, y, None, True)[0] for i in range(3)] == [None, y[0] + ".son.png", y[1] + ".son.png"]
+    assert [r.ilk_kare(i, p, y, None, False)[0] for i in range(3)] == [None, y[0] + ".son.png", None]
+
+
+def _kareler(yol):
+    return subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+
+
+@FFMPEG
+def test_sahneler_kendi_karesinden_baslar_ve_gpu_bolmesi_ciktiyi_degistirmez(tmp_path):
+    Image = pytest.importorskip("PIL.Image")
+    profil, p = r.Profil(24, 9, 32, 2, 5.0, None), ["a cat", "a cat", "a dog", "a fox"]
+    ilkler = []
+    for i, renk_ in enumerate([(200, 30, 30), (200, 30, 30), (30, 200, 30), (30, 30, 200)]):
+        Image.new("RGB", (128, 64), renk_).save(tmp_path / f"k{i}.png")
+        ilkler.append(str(tmp_path / f"k{i}.png"))
+    ciktilar = {}
+    for ad, paylar in (("tek", [(0, 1)]), ("iki", [(0, 2), (1, 2)])):
+        yollar = [str(tmp_path / f"{ad}{i}.mp4") for i in range(4)]
+        for pay in paylar:
+            r.uret(_minik_pipe(False), profil, p, "bad", 128, 64, 1, yollar, 2, 5.0, None, "cpu", 0, ilkler, False, pay)
+            if pay == (0, 2):       # çekimler: a a | b | c -> 0. GPU a,a,c
+                assert [os.path.isfile(y) for y in yollar] == [True, True, False, True]
+        ciktilar[ad] = [_kareler(y) for y in yollar]
+    assert ciktilar["tek"] == ciktilar["iki"]
+
+
+@FFMPEG
+def test_arka_plan_yazim_hatasi_yutulmaz(tmp_path, monkeypatch):
+    def bozuk(*_):
+        raise OSError("disk dolu")
+    monkeypatch.setattr(r, "video_yaz", bozuk)
+    with pytest.raises(OSError, match="disk dolu"):
+        r.uret(_minik_pipe(False), r.Profil(24, 9, 32, 2, 5.0, None), ["a"], "", 128, 64, 1, [str(tmp_path / "a.mp4")], 2, 5.0, None, "cpu", 0)
+
+
+def test_on_okuma_yalniz_okur(tmp_path):
+    d = tmp_path / "hub/models--x--y/snapshots/s/transformer"
+    d.mkdir(parents=True)
+    (d / "a.safetensors").write_bytes(b"1" * 100)
+    (d / "a.json").write_text("{}")
+    assert r.on_oku("x/y", str(tmp_path)) == 1 and (d / "a.safetensors").read_bytes() == b"1" * 100
+    assert r.on_oku("yok/yok", str(tmp_path)) == 0
+
+
+# --- renk ----------------------------------------------------------------------
+def test_lab_gidis_donus_ve_etkisiz_donusum():
+    x = np.random.default_rng(0).random((500, 3))
+    assert np.abs(renk.rgb(renk.lab(x)) - x).max() < 1e-3
+    s = np.array([[50., 0, 0], [20, 5, 5]])
+    assert np.abs(renk.uygula(x, renk.donusum(s, s)) - x).max() < 1e-3
+
+
+def test_duzeltme_sinirli_ve_uclar_yerinde():
+    d = renk.donusum(np.array([[20., -40, -40], [5, 5, 5]]), np.array([[90., 60, 60], [40, 40, 40]]))
+    assert tuple(d[2]) == (renk.SINIR_L, renk.SINIR_AB, renk.SINIR_AB) and d[1].max() <= 1 + renk.SINIR_YAYILIM
+    assert np.abs(renk.uygula(np.array([[0., 0, 0], [1, 1, 1]]), d) - [[0, 0, 0], [1, 1, 1]]).max() < 2e-3
+
+
+def _klip(yol, rgb_):
+    y, x = np.mgrid[:72, :128]
+    doku = ((x // 8 + y // 8) % 2 * 40 - 20)[..., None]
+    r.video_yaz(np.repeat(np.clip(np.array(rgb_) + doku, 0, 255).astype(np.uint8)[None], 24, 0), str(yol), 24)
+    return str(yol)
+
+
+@FFMPEG
+def test_renk_farki_gercek_videoda_azalir_ve_sahne_icinde_sabittir(tmp_path):
+    parcalar = [_klip(tmp_path / f"p{i}.mp4", c) for i, c in enumerate([(120, 110, 100), (118, 112, 102), (110, 125, 90)])]
+    once = renk.fark([renk.olc(p) for p in parcalar])
+    notlar = []
+    u.renk_esitle(parcalar, "a ||| b ||| c", None, notlar)
+    out = str(tmp_path / "b.mp4")
+    u.birlestir(parcalar, 1.0, out)
+    bolum = []
+    for i in range(3):
+        b = str(tmp_path / f"s{i}.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(i + .01), "-i", out, "-t", "0.95", "-c:v", "libx264", "-qp", "0", b], check=True)
+        bolum.append(renk.olc(b))
+    assert once > 8 and renk.fark(bolum) < 0.6 * once, (once, renk.fark(bolum), notlar)
+    k3 = np.frombuffer(_kareler(str(tmp_path / "s2.mp4")), np.uint8).reshape(-1, 72 * 128 * 3 // 2).mean(1)
+    assert np.ptp(k3) < 0.5                                     # LUT sabit: titreme yok
+
+
+@FFMPEG
+def test_lutsuz_birlestirme_kayipsiz_ve_bozuk_olcum_isi_dusurmez(tmp_path):
+    p = [_klip(tmp_path / "a.mp4", (90, 90, 90)), _klip(tmp_path / "b.mp4", (90, 90, 90))]
+    u.birlestir(p, 1.0, str(tmp_path / "o.mp4"))
+    assert _kareler(str(tmp_path / "o.mp4")) == _kareler(p[0]) + _kareler(p[1])
+    (tmp_path / "bozuk.mp4").write_bytes(b"x")
+    notlar = []
+    u.renk_esitle([p[0], str(tmp_path / "bozuk.mp4")], "a ||| b", None, notlar)
+    assert "atlandı" in notlar[0] and not list(tmp_path.glob("*.cube"))
+
+
+# --- hat -----------------------------------------------------------------------
+def _hat(tmp_path, monkeypatch, prompt, parca, kurulum_rc=0, gpu=1, dusen=()):
+    monkeypatch.setattr(u, "gpu_sayisi", lambda: gpu)
+    monkeypatch.setattr(u, "CIKTI", str(tmp_path))
+    monkeypatch.setattr(u.time, "sleep", lambda _: None)
+    monkeypatch.setattr(u, "renk_esitle", lambda *_: None)
+    cagrilar, dusen = [], list(dusen)
+
+    def calistir(cmd, zaman, ortam):
+        cagrilar.append((cmd, ortam))
+        if cmd[0] == "bash":
+            return kurulum_rc, "kurulum"
+        if "otonom_kareler.py" in cmd[1]:
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"], "benzerlik": [0.8]}))
+            return 0, "ok"
+        if dusen:
+            return dusen.pop(), "düştü"
+        Path(cmd[cmd.index("--liste") + 1]).write_text(json.dumps(["p"] * parca))
+        return 0, "ÖZET: tamam"
+    notlar = []
+    out = u.goruntu_uret(prompt, parca, True, "1", 7, "py", str(tmp_path), calistir, notlar)
+    return out, [c for c in cagrilar if "otonom_render.py" in " ".join(c[0])], cagrilar, notlar
+
+
+def test_hat_kareleri_cizer_ve_rendera_verir(tmp_path, monkeypatch):
+    out, render, hepsi, notlar = _hat(tmp_path, monkeypatch, " ||| ".join(SAHNELER), 3)
+    assert out and "--kareler" in render[0][0] and "--zincir" not in render[0][0] and "tek ana görselden" in notlar[0]
+    # yarım kalan iş: kareler yeniden çizilmez
+    _, _, hepsi2, _ = _hat(tmp_path, monkeypatch, " ||| ".join(SAHNELER), 3)
+    assert not any("otonom_kareler.py" in " ".join(c[0]) for c in hepsi2)
+
+
+def test_gorsel_model_yoksa_zincire_duser_ve_uyarir(tmp_path, monkeypatch):
+    out, render, _, notlar = _hat(tmp_path, monkeypatch, "a ||| b", 2, kurulum_rc=1, gpu=4)
+    assert out and len(render) == 1 and "--zincir" in render[0][0] and "--kareler" not in render[0][0]
+    assert notlar[0].startswith("UYARI")
+
+
+def test_tek_sahnede_ek_adim_yok(tmp_path, monkeypatch):
+    _, render, hepsi, _ = _hat(tmp_path, monkeypatch, "a", 3)
+    assert len(hepsi) == 1 and "--zincir" not in render[0][0]
+
+
+def test_cok_gpu_is_boler_ve_dusen_pay_yeniden_denenir(tmp_path, monkeypatch):
+    out, render, _, _ = _hat(tmp_path, monkeypatch, "a ||| b ||| c", 3, gpu=2, dusen=[1])
+    assert out == ["p"] * 3 and len(render) == 4
+    assert {(c[c.index("--pay") + 1], o["CUDA_VISIBLE_DEVICES"]) for c, o in render} == {("0/2", "0"), ("1/2", "1")}
+
+
+def test_kurulum_surumleri_sabit():
+    m = (KOK / "video/runpod/gorsel_kurulum.sh").read_text(encoding="utf-8")
+    assert all(x in m for x in ("torch==2.6.0", "diffusers==0.43.0", "transformers==5.27.1", "k.MODEL_SURUM", "k.OLCER_SURUM"))

@@ -2,7 +2,9 @@
 
 --prompt parçaları " ||| " ile ayrılır, her öğe bir parçadır. Ardışık AYNI prompt "sahnenin devamı"
 demektir: TI2V-5B'de yeni parça öncekinin son karesinden (görüntüden videoya) sürer, dikiş görünmez.
-Farklı prompt yeni sahnedir ve net kesmeyle başlar.
+Farklı prompt yeni sahnedir. --kareler verilirse her sahne kendi ilk karesinden başlar (otonom_kareler bu kareleri tek
+bir ana görselden türetir: aynı kahraman, nesne ve mekân) ve sahneler birbirinden bağımsız olduğu için birden çok GPU'ya
+bölünebilir. --zincir kareler çizilemediğinde kullanılır: yeni sahne de öncekinin son karesinden sürer.
 
 Kare sayısı ve fps modele bağlıdır; model eğitildiği uzunluğun dışına çıkarılmaz:
   TI2V-5B  : 121 kare @24 fps, boyutlar 32'nin katı (VAE 16x + 2x yama)
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import glob
 import hashlib
 import json
 import os
@@ -21,6 +24,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
@@ -66,10 +70,47 @@ def kirpma_kutusu(w: int, h: int) -> tuple[int, int, int, int]:
     return (w - cw) // 2, (h - ch) // 2, cw, ch
 
 
+def sahnelere_ayir(metin: str) -> list[str]:
+    return [s.strip() for s in metin.split("|||") if s.strip()] or [metin.strip()]
+
+
+def parca_sahneleri(sahne: int, adet: int) -> list[int]:
+    """Her parçanın sahne numarası; sayı tutmazsa sahneler sırayla yayılır (2 sahne, 3 parça: 0 0 1)."""
+    return [i * sahne // adet for i in range(adet)]
+
+
 def parca_promptlari(metin: str, adet: int) -> list[str]:
-    """Her parça için bir prompt; sayı tutmazsa sahneler sırayla yayılır (2 sahne, 3 parça: A A B)."""
-    sahneler = [s.strip() for s in metin.split("|||") if s.strip()] or [metin.strip()]
-    return [sahneler[i * len(sahneler) // adet] for i in range(adet)]
+    sahneler = sahnelere_ayir(metin)
+    return [sahneler[j] for j in parca_sahneleri(len(sahneler), adet)]
+
+
+def cekim_gruplari(promptlar: list[str]) -> list[int]:
+    """Kesintisiz çekim numarası: ardışık aynı prompt aynı çekimdir ve aynı GPU'da sırayla üretilir."""
+    no = [0]
+    for i in range(1, len(promptlar)):
+        no.append(no[-1] + (promptlar[i] != promptlar[i - 1]))
+    return no
+
+
+def on_oku(model_id: str, hf_home: str | None = None) -> int:
+    """Model dosyalarını paralel okuyup işletim sistemi önbelleğine alır; ağ diskinden yükleme beklemesini kısaltır.
+    Yalnız okur: üretilen görüntüye etkisi yoktur. Okunan dosya sayısını döndürür."""
+    kok = os.path.join(hf_home or os.environ.get("HF_HOME", "/workspace/hf"), "hub", "models--" + model_id.replace("/", "--"))
+    dosyalar = sorted({os.path.realpath(y) for y in glob.glob(f"{kok}/snapshots/*/**/*.safetensors", recursive=True)})
+
+    def oku(yol: str) -> int:
+        with open(yol, "rb", buffering=0) as f:
+            tampon = bytearray(16 << 20)
+            while f.readinto(tampon):
+                pass
+        return 1
+
+    try:
+        with ThreadPoolExecutor(4) as havuz:
+            return sum(havuz.map(oku, dosyalar))
+    except OSError as exc:
+        print(f"[otonom_render] ön okuma yarım kaldı: {exc}", flush=True)
+        return 0
 
 
 def lora_ciftini_bul(klasorler=LORA_KLASORLERI) -> tuple[str, str] | None:
@@ -174,14 +215,31 @@ def boru_hatti_yukle(model_id: str):
     return WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=torch.bfloat16)
 
 
+def ilk_kare(i: int, promptlar, yollar, kareler_ilk, zincir: bool) -> tuple[str | None, str]:
+    """(parçanın başlayacağı resim, açıklama). Aynı çekimin devamı > sahnenin kendi karesi > zincir > metin."""
+    son = yollar[i - 1] + ".son.png" if i else ""
+    if i and promptlar[i - 1] == promptlar[i] and os.path.isfile(son):
+        return son, "devam"
+    if kareler_ilk:
+        return kareler_ilk[i], "ortak görselden"
+    if zincir and i and os.path.isfile(son):
+        return son, "önceki sahneden"
+    return None, "metinden"
+
+
 def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: int, seed: int, yollar: list[str],
-         adim: int, cfg: float, cfg_2: float | None, cihaz: str, kart_gb: float) -> None:
-    """Eksik parçaları üretir; diskte tamamlanmış parça varsa atlar (yeniden denemede baştan başlamaz)."""
+         adim: int, cfg: float, cfg_2: float | None, cihaz: str, kart_gb: float, kareler_ilk: list[str] | None = None,
+         zincir: bool = False, pay: tuple[int, int] = (0, 1)) -> None:
+    """Eksik parçaları üretir; diskte tamamlanmış parça varsa atlar (yeniden denemede baştan başlamaz).
+
+    kareler_ilk: parça başına sahnenin ilk karesi. pay (i, n): yalnız i'inci GPU'ya düşen çekimler üretilir."""
     import torch
     from diffusers import WanImageToVideoPipeline
     from PIL import Image
 
-    if all(map(os.path.isfile, yollar)):
+    cekim = cekim_gruplari(promptlar)
+    benim = [i for i in range(len(yollar)) if cekim[i] % pay[1] == pay[0]]
+    if all(os.path.isfile(yollar[i]) for i in benim):
         return
     devam_edebilir = bool(getattr(pipe.config, "expand_timesteps", False))
     yerlesik = cihaz == "cpu" or (devam_edebilir and kart_gb >= 40)
@@ -203,35 +261,44 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
             i2v.set_progress_bar_config(disable=True)
         except TypeError as exc:        # eski diffusers: parçalar bağımsız üretilir, iş düşmez
             print(f"[otonom_render] UYARI: sahne devamı kapalı, diffusers güncel değil: {exc}", flush=True)
+    if i2v is None and (kareler_ilk or zincir):
+        print("[otonom_render] UYARI: bu model ilk kareden başlayamıyor, sahneler yalnız metinden üretiliyor", flush=True)
     pipe.set_progress_bar_config(disable=True)
 
-    t0, uretilen, kalan = time.time(), 0, sum(not os.path.isfile(y) for y in yollar)
-    for i, (prompt, yol) in enumerate(zip(promptlar, yollar)):
-        if os.path.isfile(yol):
-            print(f"[otonom_render] Parça {i + 1}/{len(yollar)} hazır, atlandı", flush=True)
-            continue
-        poz, neg = kodlar[prompt]
-        kw = dict(prompt_embeds=poz, negative_prompt_embeds=neg, height=h, width=w, num_frames=profil.kare,
-                  num_inference_steps=adim, guidance_scale=cfg,
-                  generator=torch.Generator(device=cihaz).manual_seed(seed + i))
-        if cfg_2 is not None and getattr(pipe.config, "boundary_ratio", None) is not None:
-            kw["guidance_scale_2"] = cfg_2
-        son_kare = yollar[i - 1] + ".son.png"
-        devam = i2v is not None and i > 0 and promptlar[i - 1] == prompt and os.path.isfile(son_kare)
-        with torch.inference_mode():
-            if devam:
-                kareler = i2v(image=Image.open(son_kare).convert("RGB"), **kw).frames[0]
-            else:
-                kareler = pipe(**kw).frames[0]
-        if len(kareler) != profil.kare:
-            raise RuntimeError(f"{profil.kare} kare beklenirken {len(kareler)} kare üretildi")
-        # Son kare KIRPILMADAN saklanır: devam parçası modelin ürettiği kadrajla başlamalı.
-        Image.fromarray((kareler[-1].clip(0, 1) * 255).round().astype("uint8")).save(yol + ".son.png")
-        video_yaz(kareler[:-1], yol, profil.fps)
-        uretilen += 1
-        eta = (time.time() - t0) / uretilen * (kalan - uretilen) / 60
-        print(f"[otonom_render] Parça {i + 1}/{len(yollar)} tamam ({'devam' if devam else 'yeni sahne'})", flush=True)
-        ilerleme_bildir(f"1/2 Görüntü: parça {i + 1}/{len(yollar)} bitti" + (f", ~{eta:.0f} dk kaldı" if eta >= 1 else ""))
+    t0, uretilen, kalan = time.time(), 0, sum(not os.path.isfile(yollar[i]) for i in benim)
+    # Dosya yazımı arka planda: GPU sıradaki parçaya hemen başlar. Tek işçi, sıra ve içerik değişmez.
+    with ThreadPoolExecutor(1) as yazici:
+        bekleyen = []
+        for i in benim:
+            prompt, yol = promptlar[i], yollar[i]
+            if os.path.isfile(yol):
+                print(f"[otonom_render] Parça {i + 1}/{len(yollar)} hazır, atlandı", flush=True)
+                continue
+            poz, neg = kodlar[prompt]
+            kw = dict(prompt_embeds=poz, negative_prompt_embeds=neg, height=h, width=w, num_frames=profil.kare,
+                      num_inference_steps=adim, guidance_scale=cfg,
+                      generator=torch.Generator(device=cihaz).manual_seed(seed + i))
+            if cfg_2 is not None and getattr(pipe.config, "boundary_ratio", None) is not None:
+                kw["guidance_scale_2"] = cfg_2
+            baslangic, tur = ilk_kare(i, promptlar, yollar, kareler_ilk, zincir) if i2v is not None else (None, "metinden")
+            with torch.inference_mode():
+                if baslangic:
+                    kareler = i2v(image=Image.open(baslangic).convert("RGB"), **kw).frames[0]
+                else:
+                    kareler = pipe(**kw).frames[0]
+            if len(kareler) != profil.kare:
+                raise RuntimeError(f"{profil.kare} kare beklenirken {len(kareler)} kare üretildi")
+            # Son kare KIRPILMADAN saklanır: devam parçası modelin ürettiği kadrajla başlamalı.
+            Image.fromarray((kareler[-1].clip(0, 1) * 255).round().astype("uint8")).save(yol + ".son.png")
+            for b in bekleyen:
+                b.result()              # yazım hatası sessizce yutulmaz
+            bekleyen = [yazici.submit(video_yaz, kareler[:-1], yol, profil.fps)]
+            uretilen += 1
+            eta = (time.time() - t0) / uretilen * (kalan - uretilen) / 60
+            print(f"[otonom_render] Parça {i + 1}/{len(yollar)} tamam ({tur})", flush=True)
+            ilerleme_bildir(f"1/2 Görüntü: parça {i + 1}/{len(yollar)} bitti" + (f", ~{eta:.0f} dk kaldı" if eta >= 1 else ""))
+        for b in bekleyen:
+            b.result()
 
 
 def main() -> int:
@@ -245,6 +312,9 @@ def main() -> int:
     p.add_argument("--out-dir", default="/workspace/outputs")
     p.add_argument("--etiket", default="", help="Aynı etiket + aynı ayarlar: yarım kalan iş kaldığı parçadan sürer")
     p.add_argument("--model", default="")
+    p.add_argument("--kareler", default="", help="otonom_kareler çıktısı (JSON): sahne başına ilk kare")
+    p.add_argument("--zincir", action="store_true", help="Kare yoksa yeni sahneyi öncekinin son karesinden sürdür")
+    p.add_argument("--pay", default="0/1", help="i/n: n GPU'dan i'incisinin payı")
     p.add_argument("--liste", default="", help="Biten parçaların yolları bu JSON dosyasına yazılır")
     a = p.parse_args()
 
@@ -259,7 +329,13 @@ def main() -> int:
     cfg = float(os.environ.get("MERT_WAN_CFG") or (1.0 if lora else profil.cfg))
     cfg_2 = cfg if lora else profil.cfg_2
 
-    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg]).encode()).hexdigest()[:8]
+    kareler_ilk = None
+    if a.kareler:
+        with open(a.kareler, encoding="utf-8") as f:
+            sahne_kareleri = json.load(f)["kareler"]
+        kareler_ilk = [sahne_kareleri[j] for j in parca_sahneleri(len(sahnelere_ayir(a.prompt)), len(promptlar))]
+    kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in kareler_ilk] if kareler_ilk else a.zincir
+    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak]).encode()).hexdigest()[:8]
     os.makedirs(a.out_dir, exist_ok=True)
     kok = f"otonom_chunk_{a.etiket or int(time.time())}_{ozet}"
     yollar = [os.path.abspath(os.path.join(a.out_dir, f"{kok}_{i:02d}.mp4")) for i in range(len(promptlar))]
@@ -281,7 +357,8 @@ def main() -> int:
     pipe.vae.enable_tiling()
     dikkat = hizli_dikkat(pipe)
     yukleme = time.time() - t0
-    uret(pipe, profil, promptlar, negatif, w, h, a.seed, yollar, adim, cfg, cfg_2, "cuda", kart_gb)
+    uret(pipe, profil, promptlar, negatif, w, h, a.seed, yollar, adim, cfg, cfg_2, "cuda", kart_gb,
+         kareler_ilk, a.zincir, tuple(map(int, a.pay.split("/"))))
     tepe = torch.cuda.max_memory_allocated() / 1024 ** 3
     print(f"[otonom_render] ÖZET: yükleme={yukleme:.0f}s üretim={time.time() - t0 - yukleme:.0f}s dikkat={dikkat} tepe_vram={tepe:.1f}GB")
     if a.liste:
