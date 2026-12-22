@@ -1,209 +1,241 @@
-"""Mert Engine — Konuya gore otomatik muzik + seslendirme + video miks modulu.
+"""Mert Engine — sahne sahne seslendirme, telifsiz müzik ve yayın seviyesinde miks.
 
-Hicbir harici telifli mp3 dosyasina ihtiyac duymadan ffmpeg lavfi ile mood'a
-uygun telifsiz stereo muzik uretir, varsa Turkce TTS seslendirmeyi ekler ve
-video akisini bozmadan (-c:v copy, 60 fps korunur) mp4 icine gomer.
+Akış: seslendirme_hazirla (metin -> satır wav'ları) -> yerlesim_hesapla (hangi satır ne zaman, video uzasın mı)
+-> miks_yaz (konuşma + kısılan müzik + sahne geçişi, -16 LUFS). Konuşma hiçbir yolda ortadan kesilmez.
 """
 from __future__ import annotations
 
+import json
 import os
+import re
 import subprocess
+import sys
 from pathlib import Path
+from typing import NamedTuple
+
+import numpy as np
+
+KOK = Path(__file__).resolve().parent
+sys.path.insert(0, str(KOK / "runpod"))
+
+SR = 48000
+BAS_PAY = 0.15          # sahne başlayınca ilk söze kadar
+ARA_PAY = 0.18          # taşan satırdan sonra nefes
+SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
+MAKS_TEMPO = 1.12       # bunun üstü duyulur biçimde hızlanır
+MAKS_UZATMA = 1.12      # kareler 24->60 aradeğerlenirken %12 yavaşlama göze görünmez
+KELIME_SN = 3.2         # tempo + uzatma ile bile sığmayacak metin eşiği
+
+VOXCPM_PY = "/workspace/envs/voxcpm/bin/python"
+CHATTERBOX_PY = "/workspace/envs/tts/bin/python"
+
+# Türkçe ekleri kapsasın diye kelime BAŞINDAN eşleşir ("için" içindeki "cin", "dair" içindeki "ai" sayılmaz).
+_RUH_IPUCU = {
+    "korku": r"kork|karanl[ıi][kğ]|hayalet|mezar|k[aâ]bus|lanet|cin(?:ler|i|in)?\b|gizem|deh[sş]et|gerilim|[uü]rk[uü]t|horror|haunted|ghost|eerie|creepy",
+    "eglence": r"komik|e[gğ]lence|ne[sş]eli|mizah|[sş]aka\b|[sş]akac|pixar|[cç]izgi film|funny|playful|comedy|cheerful|cartoon",
+    "uzay": r"uzay|galaksi|y[ıi]ld[ıi]z|evren|gezegen|astronot|siber|robot|gelece[kğ]|bilim|space|galaxy|planet|astronaut|cyberpunk|futuristic|nebula",
+}
 
 
-def detect_mood(text: str) -> str:
-    t = (text or "").lower()
-    if any(w in t for w in ("korku", "karanl", "hayalet", "mezar", "kabus", "lanet", "cin", "gizem", "dehset", "dehşet", "gerilim")):
-        return "korku"
-    if any(w in t for w in ("komik", "eglence", "eğlence", "pixar", "anime", "neseli", "neşeli", "mizah", "saka", "şaka", "oyun")):
-        return "eglence"
-    if any(w in t for w in ("uzay", "galaksi", "yildiz", "yıldız", "bilim", "gelecek", "siber", "cyber", "robot", "ai", "evren")):
-        return "uzay"
-    return "sinematik"
+class Ruh(NamedTuple):
+    profil: str
+    muzik: str
+    stil: str
 
 
-def probe_duration(video_path: str) -> float:
-    try:
-        out = subprocess.check_output(
-            [
-                "ffprobe", "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "default=noprint_wrappers=1:nokey=1",
-                video_path,
-            ],
-            text=True,
-            stderr=subprocess.DEVNULL,
-            timeout=15,
-        ).strip()
-        return max(1.0, float(out))
-    except Exception:
-        return 10.0
+RUHLAR = {
+    "korku": Ruh("kalin_erkek", "gerilim_gizem", "suspenseful storyteller, low and tense, slow with meaningful pauses"),
+    "eglence": Ruh("enerjik_erkek", "komik_neseli", "joyful and playful, smiling voice, talking to a friend"),
+    "uzay": Ruh("akici_erkek", "sakin_ambiyans", "awe-struck documentary narrator, full of wonder"),
+    "sinematik": Ruh("akici_erkek", "sinematik_epik", "heartfelt cinematic storyteller, emotional and sincere"),
+}
 
 
-def build_mood_music(mood: str, duration: float, out_wav: str) -> bool:
-    """ffmpeg lavfi ile mood'a gore telifsiz stereo muzik uretir."""
-    dur = max(1.0, round(duration, 2))
-    fade_out_start = max(0.0, dur - 1.2)
-    if mood == "korku":
-        expr = "0.22*sin(2*PI*55*t)+0.16*sin(2*PI*58.3*t)+0.10*sin(2*PI*110*t)*(0.5+0.5*sin(2*PI*0.35*t))"
-        filt = f"lowpass=f=420,afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start}:d=1.2,volume=0.55"
-    elif mood == "eglence":
-        expr = "0.18*sin(2*PI*261.6*t)+0.14*sin(2*PI*329.6*t)*(0.5+0.5*sin(2*PI*2.0*t))+0.12*sin(2*PI*392.0*t)*(0.5+0.5*sin(2*PI*4.0*t))"
-        filt = f"lowpass=f=1800,afade=t=in:st=0:d=0.4,afade=t=out:st={fade_out_start}:d=1.0,volume=0.40"
-    elif mood == "uzay":
-        expr = "0.18*sin(2*PI*110*t)+0.14*sin(2*PI*164.8*t)*(0.6+0.4*sin(2*PI*0.2*t))+0.10*sin(2*PI*220*t)"
-        filt = f"lowpass=f=900,afade=t=in:st=0:d=1.2,afade=t=out:st={fade_out_start}:d=1.2,volume=0.48"
-    else:
-        expr = "0.18*sin(2*PI*130.8*t)+0.14*sin(2*PI*196.0*t)+0.10*sin(2*PI*246.9*t)*(0.7+0.3*sin(2*PI*0.25*t))"
-        filt = f"lowpass=f=1100,afade=t=in:st=0:d=0.8,afade=t=out:st={fade_out_start}:d=1.2,volume=0.45"
-
-    cmd = [
-        "ffmpeg", "-y", "-f", "lavfi",
-        "-i", f"aevalsrc='{expr}|{expr}':s=44100:d={dur}",
-        "-af", filt,
-        out_wav,
-    ]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-        return proc.returncode == 0 and os.path.isfile(out_wav)
-    except Exception:
-        return False
+def ruh_bul(metin: str) -> str:
+    t = (metin or "").replace("İ", "i").replace("I", "ı").lower() + " " + (metin or "").lower()
+    puan = {r: len(re.findall(r"\b(?:" + d + ")", t)) for r, d in _RUH_IPUCU.items()}
+    en = max(puan, key=puan.get)
+    return en if puan[en] else "sinematik"
 
 
-def build_turkish_tts(turkish_text: str, mood: str, out_wav: str, motor: str = "oto", video_duration: float = 0.0) -> bool:
-    """RunPod uzerinde /workspace/video/tts.py varsa Turkce seslendirme uretir."""
-    tts_py = "/workspace/envs/tts/bin/python"
-    tts_script = "/workspace/video/tts.py"
-    if not (os.path.exists(tts_py) and os.path.exists(tts_script)):
-        return False
-    raw_text = " ".join((turkish_text or "").split())
-    if not raw_text:
-        return False
-    # Video suresiyle orantili metin uzunlugu (ortalama 2.5 kelime/sn Turkce TTS)
-    max_words = max(8, int(video_duration * 2.5)) if video_duration > 0 else 70
-    words = raw_text.split()
-    if len(words) > max_words:
-        words = words[:max_words]
-    clean_text = " ".join(words)
-    # Cumle sinirinda kes (son noktalama isaretinden sonrasini at)
-    import re as _re_tts
-    m_sent = _re_tts.match(r"(.+[.!?…])\s", clean_text)
-    if m_sent and len(m_sent.group(1)) > len(clean_text) * 0.5:
-        clean_text = m_sent.group(1)
-    clean_text = clean_text[:300]
-    stil_map = {
-        "korku": "derin, fisiltili, yavas, gerilimli tonda hikaye anlatan bir anlatici gibi konus",
-        "eglence": "enerjik, heyecanli, samimi ve sicak bir arkadas gibi neseyle anlat",
-        "uzay": "sakin, etkileyici, merak uyandiran belgesel anlaticisi gibi derin ve akici konus",
-        "sinematik": "duygulu, dramatik, sinema fragmani anlaticisi gibi etkileyici ve akici konus",
-    }
-    valid_motor = motor if motor in ("oto", "voxcpm2", "trendyol", "chatterbox") else "oto"
-    try:
-        tts_env = {
-            **os.environ,
-            "HF_HOME": "/workspace/hf",
-            "MODELSCOPE_CACHE": "/workspace/cache/modelscope",
-        }
-        proc = subprocess.run(
-            [
-                tts_py, tts_script,
-                "--text", clean_text,
-                "--out", out_wav,
-                "--motor", valid_motor,
-                "--lang", "tr",
-                "--stil", stil_map.get(mood, stil_map["sinematik"]),
-                "--dogal",
-                "--exaggeration", "0.92",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=180,
-            env=tts_env,
-        )
-        return proc.returncode == 0 and os.path.isfile(out_wav)
-    except Exception:
-        return False
+# ---------------------------------------------------------------------------
+# Metin
+# ---------------------------------------------------------------------------
+def satirlari_ayir(metin: str) -> list[str]:
+    """" ||| " ile ayrılmış sahne sözleri; sahne notları, emoji ve etiketler okunmaz, her satır noktayla biter."""
+    satirlar = []
+    for ham in (metin or "").split("|||"):
+        s = re.sub(r"\([^)]*\)|\[[^\]]*\]|#\w+|[*_`~\"“”«»]", " ", ham)
+        s = re.sub(r"^\s*(?:anlatıcı|anlatici|dış ses|dis ses|sahne\s*\d+)\s*:\s*", "", s, flags=re.I)
+        s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—]", " ", s)
+        s = re.sub(r"\s+([.,!?…:;])", r"\1", " ".join(s.split())).strip(" -–—,;:")
+        if s and s[-1] not in ".!?…":
+            s += "."
+        satirlar.append(s if re.search(r"\w", s) else "")
+    return satirlar
 
 
-def mux_mood_audio(video_path: str, topic_text: str, motor: str = "oto") -> tuple[bool, str, str]:
-    """Videoya mood'a gore muzik (ve varsa Turkce TTS seslendirme) gomup yeni _sesli.mp4 dondurur.
+def sigdir(satirlar: list[str], sure: float) -> list[str]:
+    """Metin süreye hiçbir şekilde sığmıyorsa en uzun satırın son CÜMLESİNİ atar; cümle ortasından kesmez."""
+    satirlar = list(satirlar)
+    while sum(len(s.split()) for s in satirlar) > KELIME_SN * sure:
+        cok = [(len(s.split()), i) for i, s in enumerate(satirlar) if len(re.findall(r"[.!?…]+(?:\s|$)", s)) > 1]
+        if not cok:
+            break
+        i = max(cok)[1]
+        satirlar[i] = " ".join(re.split(r"(?<=[.!?…])\s+", satirlar[i])[:-1])
+    return satirlar
 
-    Returns: (ok, output_path, info_note)
-    """
-    if not os.path.isfile(video_path):
-        return False, video_path, "video dosyasi yok"
-    mood = detect_mood(topic_text)
-    dur = probe_duration(video_path)
-    p = Path(video_path)
-    music_wav = str(p.with_name(f"{p.stem}_{mood}_music.wav"))
-    tts_wav = str(p.with_name(f"{p.stem}_tts.wav"))
-    out_mp4 = str(p.with_name(f"{p.stem}_sesli.mp4"))
 
-    if not build_mood_music(mood, dur, music_wav):
-        return False, video_path, f"muzik uretilemedi (mood={mood})"
+def satir_stili(ruh: str, satir: str, son: bool) -> str:
+    """Ruh hâline satırın kendi duygusunu ekler: soru, ünlem ve kapanış aynı tonda okunmasın."""
+    ek = []
+    if satir.endswith("?"):
+        ek.append("curious questioning intonation")
+    elif satir.endswith("!"):
+        ek.append("excited emphasis")
+    if son:
+        ek.append("concluding the story with a settled falling intonation")
+    return ", ".join([RUHLAR[ruh].stil, *ek])
 
-    has_tts = build_turkish_tts(topic_text, mood, tts_wav, motor=motor, video_duration=dur)
-    if has_tts:
-        fade_start = max(0.0, dur - 1.5)
-        duck_filter = (
-            f"[1:a]volume=0.14[m];[2:a]volume=1.0,asplit=2[v][sc];"
-            f"[m][sc]sidechaincompress=threshold=0.04:ratio=6:attack=40:release=350[md];"
-            f"[md][v]amix=inputs=2:duration=first:dropout_transition=2,afade=t=out:st={fade_start}:d=1.5[a]"
-        )
-        cmd = [
-            "ffmpeg", "-y",
-            "-i", video_path,
-            "-i", music_wav,
-            "-i", tts_wav,
-            "-filter_complex", duck_filter,
-            "-map", "0:v:0",
-            "-map", "[a]",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-shortest",
-            out_mp4,
-        ]
-        fallback_cmd = [
-            "ffmpeg", "-y",
-            "-i", video_path,
-            "-i", music_wav,
-            "-i", tts_wav,
-            "-filter_complex", "[1:a]volume=0.08[m];[2:a]volume=1.0[v];[m][v]amix=inputs=2:duration=first:dropout_transition=2[a]",
-            "-map", "0:v:0",
-            "-map", "[a]",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-shortest",
-            out_mp4,
-        ]
-    else:
-        fallback_cmd = None
-        cmd = [
-            "ffmpeg", "-y",
-            "-i", video_path,
-            "-i", music_wav,
-            "-map", "0:v:0",
-            "-map", "1:a:0",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-shortest",
-            out_mp4,
-        ]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-        if proc.returncode != 0 and fallback_cmd is not None:
-            proc = subprocess.run(fallback_cmd, capture_output=True, text=True, timeout=120)
-        if proc.returncode == 0 and os.path.isfile(out_mp4):
-            for tmp in (music_wav, tts_wav):
-                try:
-                    if os.path.isfile(tmp):
-                        os.remove(tmp)
-                except OSError:
-                    pass
-            return True, out_mp4, f"mood={mood} tts={'on' if has_tts else 'off'} dur={dur:.1f}s"
-        return False, video_path, (proc.stderr or "ffmpeg hata")[-160:]
-    except Exception as exc:
-        return False, video_path, f"{type(exc).__name__}: {exc}"
+
+# ---------------------------------------------------------------------------
+# Seslendirme
+# ---------------------------------------------------------------------------
+def motor_sirasi(secim: str) -> list[str]:
+    ilk = secim if secim in ("voxcpm2", "trendyol", "chatterbox") else "voxcpm2"
+    return [ilk] + [m for m in ("voxcpm2", "chatterbox") if m != ilk]
+
+
+def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, calistir, tohum: int = 1):
+    """[(satır no, wav yolu, süre)] ve notlar. Hiçbir motor üretemezse ilk değer boş listedir."""
+    dolu = [(i, s) for i, s in enumerate(satirlar) if s]
+    notlar: list[str] = []
+    if not dolu:
+        return [], ["seslendirme metni boş"]
+    for m in motor_sirasi(motor):
+        py = CHATTERBOX_PY if m == "chatterbox" else VOXCPM_PY
+        if not os.path.exists(py):
+            notlar.append(f"{m} ortamı yok ({py})")
+            continue
+        is_yolu, sonuc_yolu = os.path.join(klasor, f"tts_{m}.json"), os.path.join(klasor, f"tts_{m}_sonuc.json")
+        yollar = [os.path.join(klasor, f"tts_{m}_{i:02d}.wav") for i, _ in dolu]
+        with open(is_yolu, "w", encoding="utf-8") as f:
+            json.dump({"motor": m, "profil": os.environ.get("MERT_SES_PROFILI") or RUHLAR[ruh].profil, "tohum": tohum,
+                       "satirlar": [{"metin": s, "out": y, "stil": satir_stili(ruh, s, k == len(dolu) - 1)}
+                                    for k, ((_, s), y) in enumerate(zip(dolu, yollar))]}, f, ensure_ascii=False)
+        Path(sonuc_yolu).unlink(missing_ok=True)
+        rc, cikti = calistir([py, str(KOK / "otonom_tts.py"), "--is", is_yolu, "--sonuc", sonuc_yolu], 900,
+                             {"HF_HOME": "/workspace/hf", "MODELSCOPE_CACHE": "/workspace/cache/modelscope"})
+        if rc == 0 and os.path.isfile(sonuc_yolu):
+            with open(sonuc_yolu, encoding="utf-8") as f:
+                sonuc = json.load(f)
+            notlar.append(f"seslendirme {m}/{RUHLAR[ruh].profil}, {len(dolu)} satır")
+            notlar += sonuc["uyarilar"]
+            return [(i, y, d) for (i, _), y, d in zip(dolu, yollar, sonuc["sureler"])], notlar
+        notlar.append(f"{m} seslendirmesi başarısız: {cikti[-200:]}")
+    return [], notlar
+
+
+class Yerlesim(NamedTuple):
+    baslar: list[float]     # her satırın başladığı an (sn)
+    tempo: float            # konuşma hızlandırma
+    uzatma: float           # video yavaşlatma çarpanı
+    kuyruk: float           # son karenin tutulacağı ek süre (sn)
+    sure: float             # sonuç video süresi (sn)
+
+
+def _yerlestir(sahne_baslari, sureler, tempo, uzatma):
+    baslar, t = [], 0.0
+    for sb, d in zip(sahne_baslari, sureler):
+        b = max(sb * uzatma + BAS_PAY, t)
+        baslar.append(b)
+        t = b + d / tempo + ARA_PAY
+    return baslar, (t - ARA_PAY if sureler else 0.0)
+
+
+def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn: float) -> Yerlesim:
+    """Son sözün SON_PAY kadar önce bitmesini garanti eder. Sıra: hafif tempo, hafif yavaşlatma, son kareyi tutma."""
+    for tempo in np.linspace(1.0, MAKS_TEMPO, 7):
+        baslar, son = _yerlestir(sahne_baslari, sureler, tempo, 1.0)
+        if son + SON_PAY <= video_sn:
+            return Yerlesim(baslar, float(tempo), 1.0, 0.0, video_sn)
+    for uzatma in np.linspace(1.0, MAKS_UZATMA, 13)[1:]:
+        baslar, son = _yerlestir(sahne_baslari, sureler, MAKS_TEMPO, uzatma)
+        if son + SON_PAY <= video_sn * uzatma:
+            return Yerlesim(baslar, MAKS_TEMPO, float(uzatma), 0.0, video_sn * float(uzatma))
+    kuyruk = son + SON_PAY - video_sn * MAKS_UZATMA
+    return Yerlesim(baslar, MAKS_TEMPO, MAKS_UZATMA, kuyruk, video_sn * MAKS_UZATMA + kuyruk)
+
+
+# ---------------------------------------------------------------------------
+# Müzik ve miks
+# ---------------------------------------------------------------------------
+MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
+_GERILIM_AKORLARI = [(38, 45, 50, 53), (36, 43, 48, 51), (34, 41, 46, 50), (33, 40, 45, 49)]   # MIDI, 4 sn'lik ölçüler
+
+
+def gerilim_sentezi(sure: float, tohum: int = 0) -> np.ndarray:
+    """Gerilim yatağı: minör pad + seyrek çan + yankı (48 kHz mono). Seçkide bu türde güvenli CC0 parça yok."""
+    rng = np.random.RandomState(tohum)
+    n, olcu = int(round(sure * SR)), 4.0
+    x = np.zeros(n + 2 * SR, np.float64)
+    for k in range(int(np.ceil(sure / olcu))):
+        akor, bas = _GERILIM_AKORLARI[k % 4], int(k * olcu * SR)
+        m = min(int((olcu + 1.2) * SR), len(x) - bas)
+        t = np.arange(m) / SR
+        zarf = np.minimum(1, t / 0.9) * np.clip((olcu + 1.2 - t) / 1.2, 0, 1)
+        for nota in akor:
+            for ayar in (0.997, 1.0, 1.003):
+                f, faz = 440 * 2 ** ((nota - 69) / 12) * ayar, rng.uniform(0, 2 * np.pi, 4)
+                x[bas:bas + m] += zarf * sum(np.sin(2 * np.pi * f * h * t + faz[h - 1]) / h ** 2 for h in range(1, 5)) / 12
+        b = bas + int(rng.uniform(1, 3) * SR)
+        t = np.arange(min(2 * SR, len(x) - b)) / SR
+        f = 440 * 2 ** ((akor[rng.randint(4)] + 24 - 69) / 12)
+        x[b:b + len(t)] += 0.3 * np.minimum(1, t / 0.005) * np.exp(-2.5 * t) * np.sin(2 * np.pi * f * t)
+    ir_n = int(1.6 * SR)
+    ir = rng.standard_normal(ir_n) * np.exp(-4 * np.arange(ir_n) / SR)
+    boy = 1 << int(np.ceil(np.log2(len(x) + ir_n)))
+    yanki = np.fft.irfft(np.fft.rfft(x, boy) * np.fft.rfft(ir / np.sqrt(np.sum(ir ** 2)), boy), boy)[:len(x)]
+    x = (x + 0.35 * yanki)[:n]
+    return (0.3 * x / np.max(np.abs(x))).astype(np.float32)
+
+
+def muzik_sec(ruh: str, sure: float, tohum: int):
+    if ruh == "korku":
+        return gerilim_sentezi(sure, tohum), "müzik: gerilim yatağı (sentez)"
+    import muzik_kutuphanesi as mk
+
+    x, bilgi, _ = mk.parca_uret(RUHLAR[ruh].muzik, sure, tohum, MUZIK_DIZIN)
+    return x, f"müzik {bilgi['dosya']} ({bilgi['lisans']})"
+
+
+def _wav_oku(yol: str, tempo: float = 1.0) -> np.ndarray:
+    af = ["-af", f"atempo={tempo:.4f}"] if tempo > 1.001 else []
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, *af, "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"],
+                       capture_output=True, check=True)
+    return np.frombuffer(r.stdout, np.float32).copy()
+
+
+def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0) -> str:
+    """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, -16 LUFS wav yazar; kullanılan müziği döndürür."""
+    import sfx_miks as sm
+
+    n = int(round(yer.sure * SR))
+    ses = np.zeros(n, np.float32)
+    for (_, yol, _), bas in zip(satirlar, yer.baslar):
+        x = _wav_oku(yol, yer.tempo)
+        r = sm.rms(x)
+        x = x * np.float32(0.1 / r if r > 1e-6 else 1.0)       # satırlar arası seviye farkı kalmasın
+        b = int(bas * SR)
+        x = x[:n - b]
+        ses[b:b + len(x)] += x
+    muzik, bilgi = muzik_sec(ruh, yer.sure, tohum)
+    muzik = np.pad(muzik, (0, max(0, n - len(muzik))))[:n]
+    mix = ses + sm.muzik_izi(ses, n, bool(satirlar), muzik)
+    if sahne_kesmeleri:
+        mix = mix + sm.gecis_izi(ses, n, sahne_kesmeleri, bool(satirlar))
+    mix, af = sm.yayin_seviyesi(mix)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", *af,
+                    "-ac", "2", "-c:a", "pcm_s24le", out_wav], input=mix.astype(np.float32).tobytes(), check=True)
+    return bilgi

@@ -1,7 +1,7 @@
 FROM runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04
 
-RUN apt-get update -qq && apt-get install -y -qq openssh-server > /dev/null 2>&1 && mkdir -p /var/run/sshd || true
-RUN pip install --no-cache-dir fastapi uvicorn && (pip install --no-cache-dir sageattention faster-whisper || true) && (apt-get update -qq && apt-get install -y -qq wget unzip libvulkan1 > /dev/null 2>&1 && wget -q https://github.com/nihui/rife-ncnn-vulkan/releases/download/20221029/rife-ncnn-vulkan-20221029-ubuntu.zip -O /tmp/rife.zip && unzip -q /tmp/rife.zip -d /opt && ln -sf /opt/rife-ncnn-vulkan-20221029-ubuntu/rife-ncnn-vulkan /usr/local/bin/rife-ncnn-vulkan && rm -f /tmp/rife.zip || true)
+RUN apt-get update -qq && apt-get install -y -qq openssh-server ffmpeg > /dev/null && mkdir -p /var/run/sshd
+RUN pip install --no-cache-dir fastapi uvicorn && (pip install --no-cache-dir sageattention || true) && (apt-get update -qq && apt-get install -y -qq wget unzip libvulkan1 > /dev/null 2>&1 && wget -q https://github.com/nihui/rife-ncnn-vulkan/releases/download/20221029/rife-ncnn-vulkan-20221029-ubuntu.zip -O /tmp/rife.zip && unzip -q /tmp/rife.zip -d /opt && ln -sf /opt/rife-ncnn-vulkan-20221029-ubuntu/rife-ncnn-vulkan /usr/local/bin/rife-ncnn-vulkan && rm -f /tmp/rife.zip || true)
 
 RUN printf '%s\n' \
   '#!/usr/bin/env bash' \
@@ -9,8 +9,8 @@ RUN printf '%s\n' \
   'if [ -n "${PUBLIC_KEY:-}" ]; then echo "$PUBLIC_KEY" >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys; fi' \
   'service ssh start >/dev/null 2>&1 || /usr/sbin/sshd >/dev/null 2>&1 || true' \
   'if [ -d /workspace/Repository/.git ]; then' \
-  '  git -C /workspace/Repository fetch origin feat/evrim-motoru >> /workspace/logs/git_pull.log 2>&1 || true' \
-  '  git -C /workspace/Repository checkout -B feat/evrim-motoru origin/feat/evrim-motoru >> /workspace/logs/git_pull.log 2>&1 || true' \
+  '  git -C /workspace/Repository -c user.name=pod -c user.email=pod@localhost stash >> /workspace/logs/git_pull.log 2>&1 || true' \
+  '  (git -C /workspace/Repository fetch origin feat/evrim-motoru && git -C /workspace/Repository checkout -B feat/evrim-motoru FETCH_HEAD) >> /workspace/logs/git_pull.log 2>&1 || true' \
   'elif [ ! -f /workspace/Repository/video/start_otonom.sh ]; then' \
   '  git clone --branch feat/evrim-motoru --single-branch https://github.com/Mert-Keskin3444444/Repository.git /workspace/Repository > /workspace/logs/git_clone.log 2>&1 || true' \
   'fi' \

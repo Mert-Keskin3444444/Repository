@@ -18,9 +18,6 @@ import urllib.request
 PARCA_SN = 5
 YUKLEME_PARCA = 8 * 1024 * 1024  # YouTube: 256 KB'ın katı olmalı
 SAHNE_AYRACI = " ||| "
-# otonom_render.py ve otonom_audio.py sahneleri ayrı ayrı işlemeye başlayınca True yapılacak.
-# False iken render tek prompt (ilk sahne), ses ise ayraçsız tek metin alır.
-SAHNE_DESTEGI = False
 _YORUM_YEDEK = "Sizce bu hikâye nasıl devam etmeli? Yorumlara yazın, en iyi fikri bir sonraki videoda kullanalım."
 
 
@@ -77,8 +74,8 @@ def is_metinleri(job: dict) -> dict:
         "aciklama": str(job.get("aciklama") or eski.get("aciklama") or "").replace("<", "").replace(">", "").strip(),
         "etiketler": [re.sub(r"\W", "", str(e)) for e in job.get("etiketler") or eski.get("etiketler") or []],
         "ilk_yorum": _temiz(job.get("ilk_yorum")) or _YORUM_YEDEK,
-        "prompt": SAHNE_AYRACI.join(_dagit(promptlar, adet)) if SAHNE_DESTEGI else promptlar[0],
-        "seslendirme": (SAHNE_AYRACI if SAHNE_DESTEGI else " ").join(sesler),
+        "prompt": SAHNE_AYRACI.join(_dagit(promptlar, adet)),
+        "seslendirme": SAHNE_AYRACI.join(sesler),
     }
 
 
