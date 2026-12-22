@@ -90,7 +90,7 @@ def youtube_snippet(metin: dict, dikey: bool) -> dict:
     ) if p)
     return {
         "title": metin["baslik"][:100],
-        "description": aciklama[:4500],
+        "description": aciklama.encode()[:4900].decode(errors="ignore"),  # YouTube sınırı karakter değil 5000 bayt
         "tags": etiketler[:12],
         "categoryId": "24",
         "defaultLanguage": "tr",
@@ -147,11 +147,12 @@ def _parcali_yukle(yol: str, token: str, meta: dict, bekle=time.sleep) -> str:
                 if exc.code == 308:
                     alinan = exc.headers.get("Range")
                     yeni = int(alinan.rsplit("-", 1)[1]) + 1 if alinan else 0
-                    if yeni > konum:
-                        hata = 0
+                    ilerledi, sorguydu = yeni > konum, sorgula
                     konum, sorgula = yeni, False
-                    continue
-                if exc.code < 500 and exc.code != 429:
+                    if ilerledi or sorguydu:
+                        hata = 0 if ilerledi else hata
+                        continue
+                elif exc.code < 500 and exc.code != 429:
                     raise
                 son = exc
             except (urllib.error.URLError, OSError) as exc:

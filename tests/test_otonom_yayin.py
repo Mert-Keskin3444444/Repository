@@ -217,6 +217,32 @@ def test_takilan_adim_is_sinirinda_kesilir(daemon):
     assert "süre sınırı" in d._run_step(["true"], 10)[1]
 
 
+def test_ilerlemeyen_yukleme_sonsuza_dek_donmez(tmp_path, monkeypatch):
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"x" * 10)
+    istekler, beklemeler = [], []
+
+    class Oturum(io.BytesIO):
+        headers = {"Location": "https://yukle"}
+
+    def istek(url, token, data=None, method="GET", *a):
+        if method == "POST":
+            return Oturum(b"{}")
+        istekler.append(url)
+        assert len(istekler) < 50, "sonsuz döngü"
+        raise urllib.error.HTTPError(url, 308, "Resume", {}, None)
+
+    monkeypatch.setattr(y, "_istek", istek)
+    with pytest.raises(urllib.error.HTTPError):
+        y._parcali_yukle(str(video), "t", {}, bekle=beklemeler.append)
+    assert beklemeler == [2, 4, 8, 16, 32]
+
+
+def test_uzun_turkce_aciklama_youtube_bayt_sinirinda():
+    metin = {"baslik": "B", "aciklama": "ğüşöçı" * 800, "etiketler": []}
+    assert len(y.youtube_snippet(metin, True)["description"].encode()) <= 5000
+
+
 def test_yuklenemeyen_video_silinmez_ve_yeniden_render_edilmez(daemon, tmp_path):
     v = tmp_path / "otonom_chunk_1_00.mp4"
     v.write_bytes(b"x")

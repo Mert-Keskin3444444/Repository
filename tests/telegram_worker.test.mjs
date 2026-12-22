@@ -1,9 +1,12 @@
 // Telegram Worker uçtan uca testleri: gerçek fetch() girişi, sahte Telegram/RunPod/Groq/YouTube.
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 const worker = (await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js")).default;
 const ID = "42";
+const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex");
+const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
 
 const sahne = (i) => ({
   seslendirme: `Bu ${i}. sahnenin anlatıcı cümlesi burada biter.`,
@@ -65,7 +68,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
   };
   const gonder = async (update) => {
     let is;
-    await worker.fetch(new Request("https://w/", { method: "POST", body: JSON.stringify(update) }), env, { waitUntil: (p) => (is = p) });
+    await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify(update) }), env, { waitUntil: (p) => (is = p) });
     await is;
   };
   return {
@@ -247,7 +250,7 @@ test("üretim sürerken açık pod alarmı susar, pod boştaysa çalar", async (
 test("anahtarsız kuyruk API'si ve yabancı kullanıcı reddedilir", async () => {
   const b = kur();
   assert.equal((await worker.fetch(new Request("https://w/kuyruk_api"), b.env, {})).status, 401);
-  await worker.fetch(new Request("https://w/", { method: "POST", body: JSON.stringify({ message: { text: "/hepsinikapat", from: { id: 1 }, chat: { id: 1 } } }) }), b.env, {});
+  await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify({ message: { text: "/hepsinikapat", from: { id: 1 }, chat: { id: 1 } } }) }), b.env, {});
   assert.equal(b.kayit.gql.length, 0);
 });
 
@@ -374,9 +377,9 @@ const sahte = (b, anahtar) =>
 const kayitlar = (b) => b.kayit.tg.filter((m) => m.metod === "setWebhook");
 const saglik = async (b) => (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json();
 
-test("webhook koruması: kurulana dek mesajlar geçer, sonra anahtarsız ve yanlış anahtarlı istek reddedilir", async () => {
+test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı istek reddedilir", async () => {
   const b = kur({ pods: [acikPod], webhook: { allowed_updates: ["message", "callback_query"] } });
-  assert.equal((await sahte(b)).status, 200);
+  assert.equal((await sahte(b)).status, 401);
   await worker.scheduled({}, b.env);
   const [k] = kayitlar(b);
   assert.equal(k.url, "https://w/");
@@ -401,4 +404,67 @@ test("webhook koruması: Telegram reddedilirse önce onarır, sonra kendini kapa
   await worker.scheduled({}, b.env);
   assert.equal((await sahte(b)).status, 200);
   assert.ok(b.kayit.tg.some((m) => /kapatıldı/.test(m.text || "")));
+});
+
+test("KV okunamazsa: sahte mesaj geçmez, kuyruk boş sanılıp üstüne yazılmaz", async () => {
+  const b = kur({ kv: { webhook_koruma: "on", uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) }, groq: () => paket(3) });
+  const get = b.env.CHAT_MEMORY.get;
+  b.env.CHAT_MEMORY.get = async () => { throw new Error("KV limit"); };
+  assert.equal((await sahte(b)).status, 401);
+  const r = await worker.fetch(new Request("https://w/kuyruk_api", { headers: { "x-mert-key": "K" } }), b.env, {});
+  assert.equal(r.status, 503);
+  await b.yaz("/uret kapı");
+  b.env.CHAT_MEMORY.get = get;
+  assert.deepEqual(b.kuyruk().map((k) => k.id), ["a"]);
+});
+
+test("AI yönlendirmesi pod açma, kapatma ve kod değiştirmeyi onaysız yapmaz", async () => {
+  for (const action of ["ac", "kapat", "hepsinikapat", "evrim"]) {
+    const b = kur({ pods: [acikPod], groq: () => ({ action, query: "yeni özellik" }) });
+    await b.yaz("şunu bi hallediversene kanka");
+    assert.ok(!b.kayit.gql.some((g) => g.query.includes("mutation")), action);
+    assert.match(b.son().text, action === "evrim" ? /\/evrim yeni özellik/ : /mı\?|mi\?/);
+  }
+});
+
+test("Video Motoru durumu nabızdan okunur, yeni podda yalnız 8080 açılır", async () => {
+  const b = kur({ pods: [acikPod], kv: { "pod_nabiz:canli9": String(Date.now() - 120000), uretim_durum: JSON.stringify({ id: "a", baslik: "Kapı", asama: "1/2", ts: Date.now() }) } });
+  await b.dokun("/video_durum");
+  assert.match(b.son().text, /ÇALIŞIYOR[\s\S]*Kapı/);
+  const y = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) } });
+  await y.dokun("/uret_baslat");
+  assert.equal(y.kayit.gql.find((g) => g.query.includes("podFindAndDeploy")).variables.input.ports, "8080/http");
+});
+
+test("Self-heal yamayı kendisi birleştirmez, onay butonu gönderir", async () => {
+  const b = kur();
+  b.env.GITHUB_TOKEN = "gh";
+  const asil = globalThis.fetch;
+  const github = [];
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: '{"summary":"s","find":"abc","replace":"abd"}' } }] });
+    if (!url.includes("api.github.com")) return asil(url, init);
+    github.push(`${init.method || "GET"} ${url}`);
+    if (url.includes("/actions/runs")) return Response.json({ workflow_runs: [{ id: 5, status: "completed", conclusion: "failure", path: ".github/workflows/deploy-worker.yml", name: "Deploy", html_url: "h" }] });
+    if (url.includes("/git/ref/")) return Response.json({ object: { sha: "s1" } });
+    if (url.endsWith("/git/refs")) return Response.json({ ref: "r" });
+    if (url.includes("/contents/")) return Response.json(init.method === "PUT" ? { commit: { sha: "c" } } : { sha: "f", content: btoa("abc") });
+    if (url.endsWith("/merge")) return Response.json({ merged: true, sha: "m" });
+    return Response.json({ number: 9, html_url: "p" });
+  };
+  await worker.scheduled({}, b.env);
+  assert.ok(github.some((g) => g.startsWith("POST") && g.endsWith("/pulls")));
+  assert.ok(!github.some((g) => g.endsWith("/merge")));
+  assert.equal(dugmeler(b.son())[0].callback_data, "/evrim_merge 9");
+});
+
+test("Video Linki poda özel kodu taşır; pod kapalıyken son videolara gider", async () => {
+  const b = kur({ pods: [acikPod] });
+  await b.dokun("/link");
+  const kod = createHmac("sha256", "K").update("mert-video:canli9").digest("hex").slice(0, 32);
+  assert.ok(b.son().text.endsWith(`https://canli9-8080.proxy.runpod.net/?k=${kod}`));
+  const k = kur();
+  await k.dokun("/link");
+  assert.ok(k.kayit.yt.length > 0);
 });
