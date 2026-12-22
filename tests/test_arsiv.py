@@ -1,0 +1,136 @@
+"""Video arşivi: pod gönderir, oturum indirir; hata üretimi etkilemez, hiçbir kopya kaybolmaz."""
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+KOK = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK / "video"))
+import arsiv_al  # noqa: E402
+import arsiv_gonder as g  # noqa: E402
+
+
+class Depo:
+    """Worker'ın /arsiv sözleşmesinin bellekteki karşılığı."""
+
+    def __init__(self):
+        self.v, self.hata = {}, None
+
+    def __call__(self, istek, timeout=0):
+        if self.hata:
+            raise self.hata
+        yol, metod = istek.full_url.split("/arsiv", 1)[1].strip("/"), istek.get_method()
+        if metod in ("POST", "PUT"):
+            self.v[yol] = istek.data
+        elif metod == "DELETE":
+            self.v = {k: d for k, d in self.v.items() if k.split("/")[0] != yol}
+        elif not yol:
+            return io.BytesIO(json.dumps({"videolar": [{"id": k, "tamam": json.loads(d).get("tamam", False)}
+                                                       for k, d in self.v.items() if "/" not in k]}).encode())
+        return io.BytesIO(self.v.get(yol, b""))
+
+
+@pytest.fixture
+def depo(tmp_path, monkeypatch):
+    d = Depo()
+    monkeypatch.setattr("urllib.request.urlopen", d)
+    monkeypatch.setattr(g, "CIKTI", str(tmp_path / "outputs"))
+    monkeypatch.setattr(g, "DURUM", str(tmp_path / "queue/arsiv.json"))
+    monkeypatch.setattr(g, "PARCA", 1000)
+    monkeypatch.setattr(g, "_vazgecilen", set())
+    monkeypatch.setenv("RUNPOD_API_KEY", "K")
+    os.makedirs(tmp_path / "outputs")
+    return d
+
+
+def _video(ad, boy=2500):
+    yol = os.path.join(g.CIKTI, ad)
+    Path(yol).write_bytes(os.urandom(boy))
+    return yol
+
+
+def test_uctan_uca_ayni_bayt_ve_ikinci_kez_gonderilmez(depo, tmp_path):
+    yol = _video("otonom_yxxz4868_720p60.mp4")
+    g.not_birak(yol, {"baslik": "Kuklacı", "notlar": ["ses tamam"]})
+    _video("otonom_chunk_yxxz4868_ab_00.mp4")
+    assert g.bekleyenleri_gonder() == 1
+    assert g.bekleyenleri_gonder() == 0 and os.path.isfile(yol)
+    [kimlik] = [k for k in depo.v if "/" not in k]
+    kalici = tmp_path / "kalici"
+    kalici.mkdir()
+    hedef = arsiv_al.indir(kimlik, "Bearer x", str(kalici))
+    assert Path(hedef).read_bytes() == Path(yol).read_bytes()
+    assert json.loads(Path(hedef[:-4] + ".json").read_text())["notlar"]["baslik"] == "Kuklacı"
+    assert depo.v == {}
+
+
+def test_bozuk_inen_dosya_gecici_depodan_silinmez(depo, tmp_path):
+    _video("otonom_a_720p60.mp4")
+    g.bekleyenleri_gonder()
+    [kimlik] = [k for k in depo.v if "/" not in k]
+    depo.v[f"{kimlik}/1"] = b"bozuk"
+    with pytest.raises(RuntimeError):
+        arsiv_al.indir(kimlik, "Bearer x", str(tmp_path))
+    assert kimlik in depo.v
+
+
+@pytest.mark.parametrize("hata", [OSError("ağ yok"), urllib.error.HTTPError("u", 507, "yer yok", {}, None)])
+def test_arsiv_hatasi_sessizce_gecer_ve_sonraki_acilista_yeniden_dener(depo, monkeypatch, hata):
+    a, b = _video("otonom_a_720p60.mp4"), _video("otonom_b_1080p60.mp4")
+    depo.hata = hata
+    assert g.bekleyenleri_gonder() == 0
+    assert g.bekleyenler() == []            # aynı açılışta durmadan denemez: pod boşta kapanabilir
+    assert os.path.isfile(a) and os.path.isfile(b)
+    depo.hata = None
+    monkeypatch.setattr(g, "_vazgecilen", set())
+    assert g.bekleyenleri_gonder() == 2
+
+
+def test_sure_butcesi_dolunca_durur(depo, monkeypatch):
+    _video("otonom_a_720p60.mp4")
+    monkeypatch.setattr(g, "BUTCE_SN", -1)
+    assert g.bekleyenleri_gonder() == 0 and depo.v == {}
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_cok_buyuk_video_1080p_kopya_olarak_gider(depo, monkeypatch):
+    yol = os.path.join(g.CIKTI, "otonom_b_4k60.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=2160x3840:r=60:d=0.2", "-f", "lavfi", "-i",
+                    "sine=d=0.2", "-c:v", "libx264", "-preset", "ultrafast", yol], check=True)
+    monkeypatch.setattr(g, "EN_BUYUK", 10)
+    monkeypatch.setattr(g, "PARCA", 10 ** 7)
+    assert g.bekleyenleri_gonder() == 1
+    boy = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height,avg_frame_rate",
+                          "-of", "csv=p=0", "/tmp/arsiv_1080p60.mp4"], capture_output=True, text=True).stdout.strip()
+    assert boy == "1080,1920,60/1" and os.path.isfile(yol)
+
+
+def test_izin_uzak_dala_yalniz_ozeti_koyar(tmp_path, monkeypatch):
+    def git(*a, cwd):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    git("init", "-q", "--bare", "uzak", cwd=tmp_path)
+    git("clone", "-q", "uzak", "yerel", cwd=tmp_path)
+    y = tmp_path / "yerel"
+    (y / "a.txt").write_text("a")
+    git("checkout", "-q", "-b", "claude/deneme-1", cwd=y)
+    git("add", ".", cwd=y)
+    git("commit", "-qm", "ilk", cwd=y)
+    git("push", "-q", "origin", "HEAD", cwd=y)
+    for ad in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{ad}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{ad}_EMAIL", "t@t")
+    monkeypatch.chdir(y)
+    arsiv_al.izin_al()
+    izin = arsiv_al.izin_al()
+    dal, r = izin.removeprefix("Bearer ").split(":")
+    dosyalar = git("ls-tree", "-r", "--name-only", dal, cwd=tmp_path / "uzak").split()
+    assert dosyalar == [f".arsiv/{hashlib.sha256(r.encode()).hexdigest()}.txt", "a.txt"]
+    assert r not in git("log", "-p", dal, cwd=tmp_path / "uzak")
+    assert git("status", "--porcelain", cwd=y) == ""
