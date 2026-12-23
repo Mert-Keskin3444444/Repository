@@ -18,6 +18,7 @@ const paket = (n) => ({
   hashtagler: ["#orman", "robot", "gizem"],
   karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
   dunya: "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows",
+  kurgu: { amac: "Fener sönmeden kapıya ulaşmalı", engel: "Sis yolu yutuyor", donus: "Kapı kendiliğinden açılır", final: "Işığın kaynağı kendi eski feneridir" },
   ilk_yorum: "Kapıdan sızan ışığı ilk gördüğünüzde ne düşündünüz?",
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
@@ -610,6 +611,29 @@ test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan
   ];
   for (const p of dogal) {
     const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    assert.doesNotMatch(b.son().text, /⚠️/);
+  }
+});
+
+test("yalnız duran veya bakan sahne ve olay örgüsü olmayan senaryo yeniden yazdırılır; hareketli sahneye dokunulmaz", async () => {
+  const sahneli = (metin) => { const p = paket(3); p.sahneler[1].prompt = metin + " Warm lantern light rolls over wet leaves and mossy stones in the forest.".repeat(6); return p; };
+  for (const [p, uyari] of [
+    [sahneli("The robot stands still in front of the stone door and gazes at the amber glow."), /hareketsiz sahne/],
+    [{ ...paket(3), kurgu: undefined }, /olay örgüsü eksik/],
+    [{ ...paket(3), kurgu: { ...paket(3).kurgu, engel: "" } }, /olay örgüsü eksik/],
+  ]) {
+    const kotu = kur({ groq: () => p });
+    await kotu.dokun("/uret kapı");
+    assert.match(kotu.son().text, uyari);
+    assert.match(kotu.kayit.groq.find(editor).messages[1].content, uyari);
+    let n = 0;
+    const iyi = kur({ groq: () => (n++ ? paket(3) : p) });
+    await iyi.dokun("/uret kapı");
+    assert.doesNotMatch(iyi.son().text, uyari);
+  }
+  for (const metin of ["The robot stops looking around, bursts out of the fog and leaps over a fallen trunk.", "It gazes up while the bridge collapses behind it."]) {
+    const b = kur({ groq: () => sahneli(metin) });
     await b.dokun("/uret kapı");
     assert.doesNotMatch(b.son().text, /⚠️/);
   }
