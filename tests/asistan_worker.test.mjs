@@ -21,14 +21,20 @@ const yap = (...islemler) => arac("yap", { islemler });
 const DEGISTIREN = /podFindAndDeploy|podStop|podResume|podTerminate/;
 
 /** yanitlar: asistanın sırayla vereceği yanıtlar; null = model çöktü. */
-function kur({ kv = {}, pods = [], yanitlar = [], senaryo = paket(2), acik = false } = {}) {
+function kur({ kv = {}, pods = [], yanitlar = [], senaryo = paket(2), acik = false, kvSiniri = false } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const kayit = { tg: [], gql: [], ai: [], yt: [] };
+  const sonYazma = new Map();
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
     CHAT_MEMORY: {
       get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
-      put: async (k, v) => void store.set(k, v),
+      put: async (k, v) => {
+        // Gerçek KV sınırı: aynı anahtara saniyede 1 yazma
+        if (kvSiniri && Date.now() - (sonYazma.get(k) || 0) < 1000) throw new Error("KV PUT failed: 429 Too Many Requests");
+        sonYazma.set(k, Date.now());
+        store.set(k, v);
+      },
       delete: async (k) => void store.delete(k),
     },
   };
@@ -135,10 +141,11 @@ test("onay düğmesi saklanan işi bir kez yapar", async () => {
 });
 
 test("geri alınabilir işler tek mesajda sırayla yapılır, olmayan iş uydurulmaz", async () => {
-  const b = kur({ kv: { uret_kuyruk: [is("a1"), is("a2")] }, yanitlar: [yap({ is: "kuyruk_tasi", id: "a2", deger: "bas" }, { is: "kuyruk_kalite", id: "a2", kalite: "4K60" }, { is: "kuyruk_duzenle", id: "a2", alan: "baslik", metin: "Kedi" }, { is: "kuyruk_tasi", id: "yok", deger: "bas" })] });
+  const b = kur({ kvSiniri: true, kv: { uret_kuyruk: [is("a1"), is("a2")] }, yanitlar: [yap({ is: "kuyruk_tasi", id: "a2", deger: "bas" }, { is: "kuyruk_kalite", id: "a2", kalite: "4K60" }, { is: "kuyruk_duzenle", id: "a2", alan: "baslik", metin: "Kedi" }, { is: "kuyruk_tasi", id: "yok", deger: "bas" })] });
   await b.yaz("ikinciyi başa al 4k olsun adı da kedi olsun");
   assert.deepEqual(b.kuyruk().map((k) => [k.id, k.cozunurluk, k.baslik]), [["a2", "4K60", "Kedi"], ["a1", "720p60", "Başlık a1"]]);
   assert.match(b.metinler(), /⚠️ Kuyrukta "yok" kimlikli iş yok/);
+  assert.equal(b.json("chat:42").length, 2, "yanıt da hafızaya yazılır");
 });
 
 test("üretilen iş değiştirilemez", async () => {
