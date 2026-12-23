@@ -662,14 +662,64 @@ test("Rastgele hiçbir şey sormaz: en güçlü adayı, tarzı ve süreyi kendi 
   assert.equal(sus.kuyruk().length, 1);
 });
 
-test("prompt model sınırını aşmaz: sahnenin sonundan tam cümle düşer, görsel stil hiç kesilmez", async () => {
+test("prompt model sınırını aşmaz: ayrıntılardan tam cümle düşer; eylem, kamera ve görsel stil hiç kesilmez", async () => {
   const p = paket(3);
-  p.sahneler[0].prompt = "The robot leaps over a fallen trunk. " + "Wet moss glistens on every stone while thin fog slides between the dark trunks. ".repeat(40);
+  p.sahneler[0].prompt = "The robot leaps over a fallen trunk. " + "Wet moss glistens on every stone while thin fog slides between the dark trunks. ".repeat(40) + "A low tracking shot follows its feet.";
+  p.sahneler[1].prompt = "The robot rolls down the hill. " + "Wet moss glistens on every stone while thin fog slides between the dark trunks. ".repeat(40);
   const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz: "korku", fikir: "Kapı" }) }, groq: () => p });
   await b.dokun("/uret_sec k1");
   const [ilk] = b.kuyruk()[0].sahne_promptlari;
   assert.ok(ilk.length <= 1600 && ilk.length > 1400, String(ilk.length));
-  assert.match(ilk, /leaps over a fallen trunk\. .*dark trunks\. Moody psychological thriller look.*mist\.$/);
+  assert.match(ilk, /leaps over a fallen trunk\. .*dark trunks\. A low tracking shot follows its feet\. Moody psychological thriller look.*mist\.$/);
+  // Kamera hiç yazılmamışsa hazır bir hareket eklenir ve o da sınıra sığar.
+  const ikinci = b.kuyruk()[0].sahne_promptlari[1];
+  assert.ok(ikinci.length <= 1600 && ikinci.length > 1400, String(ikinci.length));
+  assert.match(ikinci, /rolls down the hill\. .*The camera pushes in from a low angle.* Moody psychological/);
+});
+
+test("07vl8b6t: ilk karede donan şimşek promptlardan çıkarılır, eylem ve şimşekle ilgisiz sözler kalır", async () => {
+  const p = paket(3);
+  p.sahneler[0].prompt = "It leaps over the wall as lightning strikes the mast. The view shows the storm raging outside, with lightning flashing in the distance. Lightning splits the sky above. " + p.sahneler[0].prompt;
+  p.sahneler[1].prompt = "It jumps with lightning-fast reflexes. " + p.sahneler[1].prompt;
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  const [a, c] = b.kuyruk()[0].sahne_promptlari;
+  assert.match(a, /It leaps over the wall\. The view shows the storm raging outside\. Scene 1\./);
+  assert.match(c, /lightning-fast reflexes/);
+  assert.doesNotMatch(b.son().text, /şimşek/);
+  p.sahneler[0].prompt = "Lightning strikes the old tower. " + "Warm light rolls over wet leaves and mossy stones. ".repeat(12);
+  const d = kur({ groq: () => p });
+  await d.dokun("/uret kapı");
+  assert.match(d.son().text, /ilk karede donacak şimşek/);
+});
+
+test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük istekle düzelir, görüntü promptları değişmez", async () => {
+  const p = { ...paket(3), baslik: "Fenerin Gizli Gücü" };
+  p.sahneler = p.sahneler.map((x) => ({ ...x, seslendirme: "Merdiven dönüyor, ayağım kayıyor, ama durmak lüks değil." }));
+  const soz = (g) => g.messages[1].content.includes('"seslendirmeler"');
+  const iyi = [
+    "Dev dalga kasabaya yaklaşırken bu eski feneri tek başıma yakmak zorundayım!",
+    "Paslı demir kapı omzumun altında inliyor, peki arkamdaki su beni bekler mi?",
+    "Dönen ıslak merdivende ayağım kayıyor ama artık durup dinlenmeye hiç vaktim yok.",
+  ];
+  const uret = async (cevap) => {
+    const b = kur({ groq: (g) => (soz(g) ? cevap : p) });
+    await b.dokun("/uret kapı");
+    return { is: b.kuyruk()[0], metin: b.son().text, istek: b.kayit.groq.filter(soz) };
+  };
+  const ham = await uret({});
+  assert.match(ham.metin, /kısa seslendirme, tekdüze anlatım, kısa başlık/);
+  const a = await uret({ baslik: "Bu Feneri Kimse Yakmaya Cesaret Edemedi", seslendirmeler: iyi });
+  assert.deepEqual(a.is.seslendirmeler, iyi);
+  assert.equal(a.is.baslik, "Bu Feneri Kimse Yakmaya Cesaret Edemedi");
+  assert.deepEqual(a.is.sahne_promptlari, ham.is.sahne_promptlari);
+  assert.doesNotMatch(a.metin, /⚠️/);
+  assert.equal(a.istek.length, 1);
+  // Eksik ya da daha iyi olmayan yanıt eski sözleri ezmez; kusursuz paket bu isteği hiç atmaz.
+  assert.deepEqual((await uret({ seslendirmeler: iyi.slice(0, 2) })).is.seslendirmeler, ham.is.seslendirmeler);
+  const temiz = kur({ groq: () => paket(3) });
+  await temiz.dokun("/uret kapı");
+  assert.equal(temiz.kayit.groq.filter(soz).length, 0);
 });
 
 test("AI isteği + yanıt payı Groq'un dakikalık 8000 token sınırını aşmaz", async () => {
