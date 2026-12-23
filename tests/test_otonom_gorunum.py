@@ -111,3 +111,12 @@ def test_kapak_en_canli_kareden_uretilir_sonu_gostermez(tmp_path):
     olcu = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(tmp_path / "k.jpg")], text=True)
     assert olcu.strip() == "1280,720" and (tmp_path / "k.jpg").stat().st_size < 2_000_000
     assert not k.uret(v, " .,!", str(tmp_path / "bos.jpg")) or (tmp_path / "bos.jpg").exists()
+
+
+def test_neonda_soylenen_kelime_oncekinin_sonuklugunu_devralmaz(tmp_path):
+    """ASS etiketleri satır boyunca sürer: önceki kelimenin saydamlığı geri alınmazsa parlayan kelime gri kalır."""
+    a.yaz(KELIMELER, 1080, 1920, "", 3.0, str(tmp_path / "a.ass"), "neon", "&H112233&")
+    govde = [x for x in (tmp_path / "a.ass").read_text(encoding="utf-8").splitlines() if x.startswith("Dialogue: 1,")]
+    for etiket in re.findall(r"\{([^}]*)\}", " ".join(govde)):
+        if "3c&H112233&" in etiket:
+            assert "1a&H00&" in etiket

@@ -131,8 +131,8 @@ def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int) -> li
                 yaz(0, t0, t1, boya(f"\\1a&HFF&\\3a&H00&\\4a&HFF&\\3c{renk}\\bord{px(.022)}", gizli), giris)
                 govde = boya(f"\\1c{BEYAZ}\\3c{renk}\\bord{px(.002)}\\4a&HFF&", f"\\1c{BEYAZ}\\3c{SIYAH}\\bord{px(.0065)}")
             elif ad == "neon":      # beyaz çekirdek, renkli tüp; sırası gelmeyen kelime sönük durur
-                govde = boya(f"\\1c{BEYAZ}\\3c{renk}\\bord{px(.004)}\\blur{px(.0012)}",
-                             f"\\1c{BEYAZ}\\1a&H50&\\3c{SIYAH}\\bord{px(.0055)}")
+                govde = boya(f"\\1c{BEYAZ}\\1a&H00&\\3c{renk}\\bord{px(.004)}\\blur{px(.0012)}",
+                             f"\\1c{BEYAZ}\\1a&H50&\\3c{SIYAH}\\bord{px(.0055)}\\blur0")
             elif ad == "tek":       # uzun ve vurgulu kelimeler renkli
                 vurgu = len(re.sub(r"\W", "", ham)) >= 7 or ham[-1:] in "!?"
                 govde = boya(f"\\1c{renk if vurgu else BEYAZ}", "")
