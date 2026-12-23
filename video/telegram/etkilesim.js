@@ -118,6 +118,9 @@ export function yorumOyu(metin, { a, b }) {
   const harfler = new Set([...m.matchAll(/🅰|🅱|(?<![\p{L}\p{N}'’])[AB](?![\p{L}\p{N}])/gu)].map(([x]) => ({ "🅰": "A", "🅱": "B" })[x] || x));
   const bas = k.match(/^[^\p{L}\p{N}]*([ab])(?![\p{L}\p{N}])/u);
   if (bas) harfler.add(bas[1].toUpperCase());
+  // "bence b", "oyum a'ya": küçük harf yalnız oy bildiren sözcükten sonra oydur ("ya bu ne a" değil).
+  const soz = k.match(/(?<!\p{L})(?:bence|oyum|cevap|cevabım|seçimim|seçenek|kesinlikle|tabi+ ki)\s*:?\s*([ab])(?![\p{L}\p{N}])/u);
+  if (soz) harfler.add(soz[1].toUpperCase());
   if (!harfler.size) for (const [h, x] of [["A", a], ["B", b]]) if (k.includes(x)) harfler.add(h);
   return harfler.size === 1 ? [...harfler][0] : "";
 }

@@ -478,7 +478,7 @@ async function bak(o, v, d) {
   return komut ? komutCalistir(o, komut) : "Böyle bir bilgi yok.";
 }
 
-const YAPTIM = /(ekle|sil|yayınla|başlat|aç|kapat|değiştir|zamanla|iptal et|kur)(dim|dım|tim|tım|dum|düm)(?!\p{L})/iu;
+const YAPTIM = /(ekle|sil|yayınla|başlat|aç|kapat|değiştir|zamanla|[iİ]ptal et|kur)(dim|dım|tim|tım|dum|düm)(?!\p{L})/iu;
 
 /**
  * Serbest yazıyı karşılar. Yapay zekâya ulaşılamadıysa false döner; hiçbir iş yapılmamıştır, çağıran yedeğe geçer.

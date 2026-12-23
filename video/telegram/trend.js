@@ -16,6 +16,8 @@ const HASSAS =
 const coz = (x) =>
   String(x || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&(?:apos|#39);/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const kucuk = (x) => String(x).toLocaleLowerCase("tr");
+// Türkçe büyük harf düzenli ifadede küçüğüyle eşleşmez ("İntihar", "SALDIRI"): metin iki hâliyle de aranır.
+const hassasMi = (x) => HASSAS.test(x) || HASSAS.test(kucuk(x));
 const kok = (x) => kucuk(x).slice(0, 5); // "İzmir'de" ile "İzmirli" aynı ad
 
 export function trendleriAyikla(xml) {
@@ -25,13 +27,13 @@ export function trendleriAyikla(xml) {
       arama: coz((x.match(/<ht:approx_traffic>([\s\S]*?)<\/ht:approx_traffic>/) || [])[1]),
       haberler: [...x.matchAll(/<ht:news_item_title>([\s\S]*?)<\/ht:news_item_title>/g)].map((m) => coz(m[1]).slice(0, 140)).slice(0, 2),
     }))
-    .filter((t) => t.ad && !HASSAS.test([t.ad, ...t.haberler].join(" ")));
+    .filter((t) => t.ad && !hassasMi([t.ad, ...t.haberler].join(" ")));
 }
 
 export function vikiAyikla(veri) {
   return (veri?.items?.[0]?.articles || [])
     .map((x) => String(x.article).replace(/_/g, " "))
-    .filter((ad) => ad !== "Anasayfa" && !/^\p{L}+:/u.test(ad) && !HASSAS.test(ad))
+    .filter((ad) => ad !== "Anasayfa" && !/^\p{L}+:/u.test(ad) && !hassasMi(ad))
     .slice(0, 20)
     .map((ad) => ({ ad: ad.slice(0, 80), arama: "", haberler: [] }));
 }
@@ -79,7 +81,7 @@ export async function trendFikirleri(o, liste, butce = 14000) {
     const gorulen = new Set();
     const d = (Array.isArray(x?.fikirler) ? x.fikirler : [])
       .map((f) => ({ fikir: a.tekSatir(f?.fikir).slice(0, 300), tarz: a.tekSatir(f?.tarz).toLowerCase(), bag: a.tekSatir(f?.bag).slice(0, 140), gundem: liste[Number(f?.gundem) - 1]?.ad, puan: Number(f?.puan) || 0 }))
-      .filter((f) => f.gundem && f.fikir.split(" ").length >= 8 && !HASSAS.test(f.fikir) && !adTasiyor(f.fikir, adlar) && a.konuYeni(hafiza.dizin, f.fikir))
+      .filter((f) => f.gundem && f.fikir.split(" ").length >= 8 && !hassasMi(f.fikir) && !adTasiyor(f.fikir, adlar) && a.konuYeni(hafiza.dizin, f.fikir))
       .filter((f) => !gorulen.has(f.fikir) && gorulen.add(f.fikir));
     return d.length ? d : null;
   };
