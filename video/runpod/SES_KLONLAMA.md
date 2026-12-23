@@ -98,21 +98,21 @@ Desteklenen `motor` değerleri: `oto` (varsayılan), `voxcpm2`, `trendyol`, `cha
 ## 4) Profesyonel klon: LoRA ince ayarı (ElevenLabs'e en yakın sonuç)
 
 Anında klon iyi çalışır (~0.88 benzerlik). 5-10 dakikalık ses verisinden LoRA ince ayarı benzerliği
-belirgin artırır (~2 dk eğitim A40'ta).
+belirgin artırır. Eğitimi VoxCPM deposunun kendi betiği yapar; bu adımlar henüz gerçek GPU'da denenmedi.
 
 ```bash
-# Adım 1: kayıtlarınızı hazırlayın (klasördeki tüm wav/mp3/m4a işlenir)
+# Adım 1: kayıtları hazırlayın. Her kaydın yanında aynı adlı .txt dosyasında söylenen metin olmalı
+#         (kayit1.wav + kayit1.txt). Çıktı: /workspace/lora_veri/mert/train.jsonl
 python ses_lora.py --hazirla --ses-klasoru /yol/kayitlarim/ --isim mert
 
-# Adım 2: LoRA eğitimi (~2 dk A40'ta, ~8 GB VRAM)
-python ses_lora.py --egit --veri /workspace/lora_veri/mert/ --isim mert --adim 300
+# Adım 2: eğitim. conf/voxcpm_v2/voxcpm_finetune_lora.yaml içinde pretrained_path (VoxCPM2 klasörü),
+#         train_manifest (yukarıdaki train.jsonl) ve save_path yazılır
+git clone https://github.com/OpenBMB/VoxCPM && cd VoxCPM
+/workspace/envs/voxcpm/bin/python scripts/train_voxcpm_finetune.py --config_path conf/voxcpm_v2/voxcpm_finetune_lora.yaml
 
-# Adım 3: LoRA ile seslendir
-python ses_lora.py --seslendir --lora /workspace/video/sesler/mert_lora.pt \
+# Adım 3: save_path içindeki checkpoint klasörüyle seslendirin
+python ses_lora.py --seslendir --lora /yol/save_path/latest \
   --text "Merhaba, bugün size yeni projemi anlatacağım." --out outputs/anlatim.wav
-
-# Tek adımda kurulum (hazırla + eğit + test):
-python ses_lora.py --kurulum --ses-klasoru /yol/kayitlarim/ --isim mert
 ```
 
 **İdeal kayıt süresi:** 5-10 dakika toplam. 30 saniye de çalışır ama benzerlik daha düşük.
