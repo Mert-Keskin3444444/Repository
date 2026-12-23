@@ -333,3 +333,15 @@ test("RunPod hata döndürünce hiçbir ekran 'pod yok' veya '$0' demez; zamanla
     assert.equal(b.kayit.tg.slice(once).filter((m) => /ulaşamıyorum/.test(m.text || "")).length, 1);
   }
 });
+
+test("yinelenen bildirim ilk kaydın ayrıntısını ve yayın durumunu silmez; düzenleme istemi satır sonlarını korur", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a", { aciklama: "Bir\n\nİki" })] } });
+  await b.dokun("/duzenle aciklama a");
+  assert.ok(b.son().text.includes("<code>Bir\n\nİki</code>"));
+  const body = { id: "a", message: "✅ HAZIR: B\n21 dk sürdü • ~$0.21", yayin: { videoId: VID, yorum: "", baslik: "B" } };
+  await b.bitti(body);
+  await b.dokun(`/yayinla ${VID}`);
+  await b.bitti(body);
+  const [k, ...fazla] = b.json("uretim_gecmis");
+  assert.deepEqual([k.sure, k.res, k.durum, fazla.length], [10, "720p60", "yayinda", 0]);
+});
