@@ -797,3 +797,24 @@ test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {
   await b.dokun("/uret kapıdan geçen ışık");
   assert.deepEqual(JSON.parse(b.store.get("konu_gecmisi")), ["kapıdan geçen ışık"]);
 });
+
+test("hayvan kahramanda el ve kol olumsuz kalıpta bile prompta girmez; insan kahramana dokunulmaz", async () => {
+  const yaz = async (tarif, ek) => {
+    const p = paket(3);
+    p.karakter = tarif;
+    p.sahneler[1].prompt += ek;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].prompt;
+  };
+  const kus = await yaz(
+    "A small brown owl with amber eyes, two feathered wings folded against its body, no human hands, no arms or fingers, on two taloned feet",
+    " It grips the mirror with its talons without any hands or arms, and the clock hands spin backwards."
+  );
+  assert.match(kus, /against its body, on two taloned feet/);
+  assert.match(kus, /with its talons, and the clock hands spin backwards/);
+  assert.doesNotMatch(kus, /human hands|arms|fingers|any hands/);
+  const insan = await yaz("A tall fisherman with a grey beard, rough hands, a yellow raincoat, no gloves and black rubber boots", " He waves without hands on the rail.");
+  assert.match(insan, /rough hands/);
+  assert.match(insan, /without hands on the rail/);
+});
