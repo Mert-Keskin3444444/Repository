@@ -254,3 +254,15 @@ test("dolu kuyruk ve uzun sohbette bile istek Groq'un 8000 token sınırına sı
   const harf = JSON.stringify(g.tools).length + g.messages.reduce((t, m) => t + m.content.length, 0);
   assert.ok(harf / 2.9 + g.max_completion_tokens <= 7900, `${harf} harf ≈ ${Math.round(harf / 2.9)} + ${g.max_completion_tokens}`);
 });
+
+test("sıra ve kalite sonucu doğru anlatılır: senaryodaki söz hata, yapılmayan iş başarı sayılmaz", async () => {
+  const ek = { baslik: "Hazine bulunamadı", seslendirmeler: ["Dinozorlar artık yok."] };
+  const b = kur({ kv: { uret_kuyruk: [is("a", ek), is("b", ek)] }, yanitlar: [yap({ is: "kuyruk_kalite", id: "b", kalite: "4K60" }, { is: "kuyruk_altyazi", id: "b", deger: "karaoke" }, { is: "kuyruk_tasi", id: "a", deger: "yukari" })] });
+  await b.yaz("b'yi 4k karaoke yap, a'yı bir üste al");
+  const m = b.metinler();
+  assert.match(m, /artık 4K60/);
+  assert.match(m, /altyazısı:/);
+  assert.match(m, /Zaten en başta/);
+  assert.doesNotMatch(m, /bir sıra yukarı alındı/);
+  assert.deepEqual(b.kuyruk().map((k) => [k.id, k.cozunurluk]), [["a", "720p60"], ["b", "4K60"]]);
+});

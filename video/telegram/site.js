@@ -6,7 +6,7 @@
  * Giriş: Telegram içinden açılınca Telegram'ın imzası, tarayıcıda /site komutunun verdiği tek kullanımlık bağlantı.
  * Adres herkese açıktır: girişsiz hiçbir uç veri vermez, hiçbir komut çalışmaz.
  */
-import { ALANLAR, ayarlar, duzenlemeYaniti, hesap, kanalOku, kisa, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
+import { ALANLAR, ayarlar, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
 const OTURUM_SN = 30 * 86400;
@@ -23,7 +23,6 @@ const IZINLI = [
   `/yayinla ${VIDEO}`, `/yt_gizle ${VIDEO} evet`, `/zamanla ${VIDEO} (iptal|\\d{10})`,
   "/(rapor_ayar|hatirlat) (9|12|18|21|kapat)", "/uyari (1|2|5|10|kapat)",
 ].map((k) => new RegExp(`^${k}$`));
-const BASARISIZ = /^(❌|⚠️|⏳|🚨|🔴|Hata)|yenilenemedi|bağlanılamadı|yanıt vermiyor|artık (yok|kuyrukta değil)|^Kuyruk boş|bulunamadı/;
 
 const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
@@ -155,7 +154,8 @@ function yakalayan(o) {
 }
 const sonuc = (mesajlar) => {
   const mesaj = mesajlar.at(-1) || "";
-  return { ok: /^✅/.test(mesaj) || !BASARISIZ.test(mesaj), mesaj };
+  const ok = basariliMi(mesaj);
+  return { ok, mesaj: ok ? mesaj : nedeni(mesaj) };
 };
 
 async function komut(o, metin) {

@@ -13,7 +13,7 @@
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
 import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
-import { duzenlemeYaniti, hesap, kanalOku, kisa, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
+import { basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODELLER = [["openai/gpt-oss-20b", "medium"], ["qwen/qwen3.8-27b", "none"], ["openai/gpt-oss-120b", "low"]];
@@ -28,7 +28,6 @@ const ZAMANLAYICIDA = 2;
 const KALITELER = ["720p60", "1080p60", "4K60"];
 const SURELER = [5, 10, 15, 20, 30];
 const ALAN_ADI = { baslik: "Başlık", aciklama: "Açıklama", yorum: "İlk yorum", kapak: "Kapak yazısı" };
-const BASARISIZ = /^(❌|⚠️|⏳|🚨|🔴|Hata)|yenilenemedi|bağlanılamadı|yanıt vermiyor|artık (yok|kuyrukta değil)|bulunamadı/;
 
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
 const sade = (x) => String(x || "").replace(/\*\*|__|^#+ /gm, "").trim();
@@ -383,8 +382,8 @@ const hazirla = async (o, v, d) => (Object.hasOwn(ISLER, v?.is) ? ISLER[v.is].ha
 /** Hazırlanmış kısa işi çalıştırır; Mert'in okuyacağı satırı döndürür. */
 async function calistir(o, h) {
   const sonuc = await (h.calis ? sessiz(o, h.calis) : komutCalistir(o, h.komut)).catch((x) => `Hata: ${x?.message || x}`);
-  const oldu = h.basari ? h.basari.test(sonuc) : /^✅/.test(sonuc) || !BASARISIZ.test(sonuc);
-  return oldu ? { ok: true, satir: h.metin } : { ok: false, satir: kisa(sonuc, 300) || "❌ İş tamamlanamadı." };
+  const oldu = h.basari ? h.basari.test(sonuc) : basariliMi(sonuc);
+  return oldu ? { ok: true, satir: h.metin } : { ok: false, satir: kisa(nedeni(sonuc), 300) || "❌ İş tamamlanamadı." };
 }
 
 /** Senaryo yazan işler. butce: kalan ömür (ms). */
