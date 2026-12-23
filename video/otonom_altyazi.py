@@ -1,0 +1,164 @@
+"""Mert Engine — altyazı stilleri: söylenen kelimeyle birlikte parlayan, büyüyen, renklenen yazılar (ASS üretir).
+
+Kelime zamanları dışarıdan gelir (otonom_uretim.altyazi_kelimeleri). Burada yalnız görünüm vardır; yazı ve filigran
+videoya son kodlamada bir kez basılır. Stil adları Telegram'daki gorunum.js listesiyle aynıdır.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+KOK = Path(__file__).resolve().parent
+sys.path.insert(0, str(KOK / "runpod"))
+
+FONT = "Montserrat ExtraBold"
+BEYAZ, SIYAH = "&HFFFFFF&", "&H000000&"
+
+
+class Stil(NamedTuple):
+    grup: int           # ekranda aynı anda en çok kaç kelime
+    boy: float          # harf boyu / ekranın kısa kenarı (yatayda 0,9 katı)
+    kontur: float       # siyah kontur / kısa kenar
+    girisler: tuple     # satır girişindeki büyüme: ((yüzde, ms), ...) ilk değer başlangıç, sonraki geçişler
+
+
+STILLER = {
+    "klasik": Stil(3, .082, .0065, ((108, 0), (100, 90))),
+    "parlak": Stil(3, .100, .0075, ((112, 0), (100, 110))),
+    "etiket": Stil(3, .094, .0040, ((106, 0), (100, 90))),
+    "neon": Stil(3, .096, .0030, ((104, 0), (100, 120))),
+    "karaoke": Stil(4, .092, .0070, ((104, 0), (100, 120))),
+    "tek": Stil(1, .150, .0100, ((70, 0), (112, 70), (100, 130))),
+    "yok": Stil(1, .1, 0, ((100, 0),)),
+}
+# Videonun tonu -> (kendiliğinden seçilen stil, vurgu rengi &HBBGGRR&)
+TONLAR = {
+    "korku": ("neon", "&H3A3AFF&"), "huzun": ("karaoke", "&HFFC27A&"), "eglence": ("tek", "&H00E5FF&"),
+    "belgesel": ("parlak", "&HFFE04A&"), "huzur": ("karaoke", "&HB4F078&"), "macera": ("tek", "&H1E8CFF&"),
+    "masal": ("etiket", "&HB45AFF&"), "sinematik": ("parlak", "&H00D7FF&"),
+}
+
+
+def stil_sec(istek: str, ruh: str) -> tuple[str, str]:
+    """(stil adı, vurgu rengi). Bilinmeyen ya da "oto" istekte stil videonun tonuna göre seçilir."""
+    oto, renk = TONLAR.get(ruh, TONLAR["sinematik"])
+    return (istek if istek in STILLER else oto), renk
+
+
+def _olcer():
+    """Yazının genişliği / harf boyu. PIL yoksa büyük harfte ölçülen ortalamanın biraz üstü."""
+    try:
+        from PIL import ImageFont
+        font = ImageFont.truetype(str(KOK / "fonts" / "Montserrat-ExtraBold.ttf"), 100)
+    except ImportError:
+        return lambda s: .62 * len(s)
+    return lambda s: font.getlength(s) / sum(font.getmetrics())
+
+
+def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float) -> tuple[int, int]:
+    """(kaçıncı kelimeden sonra alt satıra geçilir ya da 0, harf boyu). Genişlik yazının EN BÜYÜK anına göre ölçülür: libass
+    kendi bölünce kelime büyürken satır atlayıp yazı zıplıyordu. Tek başına sığmayan uzun kelimede harf küçülür."""
+    olcu = _olcer()
+    uzun = lambda d: olcu(" ".join(d)) * boy * buyume
+    k = 0
+    if uzun(kelimeler) > en and len(kelimeler) > 1:
+        k = min(range(1, len(kelimeler)), key=lambda k: max(uzun(kelimeler[:k]), uzun(kelimeler[k:])))
+    enuzun = max(uzun(kelimeler[:k] or kelimeler), uzun(kelimeler[k:]))
+    return k, boy if enuzun <= en else int(boy * en / enuzun)
+
+
+def gruplar(kelimeler, en_cok: int) -> list[list[tuple[float, float, str]]]:
+    """Birlikte görünen kelimeler; cümle sonu ve uzun sessizlik grubu erken bitirir."""
+    out, g = [], []
+    for i, w in enumerate(kelimeler):
+        g.append(w)
+        bosluk = kelimeler[i + 1][0] - w[1] if i + 1 < len(kelimeler) else 99
+        if len(g) >= en_cok or w[2][-1:] in ".?!…" or bosluk > .6:
+            out.append(g)
+            g = []
+    return out
+
+
+def _giris(stil: Stil) -> str:
+    (ilk, _), *gecis = stil.girisler
+    etiket, t = f"\\fscx{ilk}\\fscy{ilk}", 0
+    for yuzde, sure in gecis:
+        etiket += f"\\t({t},{t + sure},\\fscx{yuzde}\\fscy{yuzde})"
+        t += sure
+    return etiket
+
+
+def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int) -> list[str]:
+    """Stilin Dialogue satırları. Işıma ayrı ve alttaki katmandadır; iki katmanın yazısı aynı olduğu için üst üste oturur."""
+    import shorts
+    if ad == "yok":
+        return []
+    stil, buyume, px = STILLER[ad], max(y for y, _ in STILLER[ad].girisler) / 100, lambda x: max(1, round(kisa * x))
+    out, grp = [], gruplar(kelimeler, stil.grup)
+    for gi, g in enumerate(grp):
+        son = grp[gi + 1][0][0] if gi + 1 < len(grp) else g[-1][1] + .5
+        son = max(min(son, g[-1][1] + .5), g[-1][0] + .05)
+        yazilar = [shorts.esc(shorts.tr_upper(w[2])) for w in g]
+        k, fs = satir_bol(yazilar, boy, en, buyume)
+        bas = f"\\fs{fs}" if fs != boy else ""
+
+        def yaz(katman, t0, t1, parcalar, etiket=""):
+            metin = "".join(("" if not i else "\\N" if i == k else " ") + p for i, p in enumerate(parcalar))
+            on = "{" + bas + etiket + "}" if bas + etiket else ""
+            out.append(f"Dialogue: {katman},{shorts.ass_time(t0)},{shorts.ass_time(t1)},Alt,,0,0,0,,{on}{metin}")
+
+        if ad == "karaoke":         # söylenen kelime soldan sağa dolar, renkli kalır
+            kf = [round(100 * ((g[i + 1][0] if i + 1 < len(g) else w[1]) - w[0])) for i, w in enumerate(g)]
+            yaz(1, g[0][0], son, [f"{{\\kf{max(1, s)}}}{y}" for s, y in zip(kf, yazilar)], f"\\1c{renk}\\2c{BEYAZ}" + _giris(stil))
+            continue
+        for wi, (t0, _, ham) in enumerate(g):
+            t1 = max(g[wi + 1][0] if wi + 1 < len(g) else son, t0 + .05)
+            giris = _giris(stil) if wi == 0 else ""
+
+            def boya(aktif, digeri):
+                return [f"{{{aktif if j == wi else digeri}}}{y}" for j, y in enumerate(yazilar)]
+
+            gizli = "\\alpha&HFF&"
+            if ad in ("parlak", "neon", "tek"):
+                # önce parlar, sonra söner: kelime söylendiği an göze çarpsın
+                b0, b1 = (.030, .018) if ad != "neon" else (.034, .024)
+                isik = (f"\\1a&HFF&\\3a&H20&\\4a&HFF&\\3c{renk}\\bord{px(b0)}\\blur{px(.016)}"
+                        f"\\t(0,220,\\bord{px(b1)}\\3a&H50&)")
+                yaz(0, t0, t1, boya(isik, gizli), giris)
+            if ad == "etiket":      # kelimenin arkasında renkli, köşesi yuvarlak zemin
+                yaz(0, t0, t1, boya(f"\\1a&HFF&\\3a&H00&\\4a&HFF&\\3c{renk}\\bord{px(.022)}", gizli), giris)
+                govde = boya(f"\\1c{BEYAZ}\\3c{renk}\\bord{px(.002)}\\4a&HFF&", f"\\1c{BEYAZ}\\3c{SIYAH}\\bord{px(.0065)}")
+            elif ad == "neon":      # beyaz çekirdek, renkli tüp; sırası gelmeyen kelime sönük durur
+                govde = boya(f"\\1c{BEYAZ}\\1a&H00&\\3c{renk}\\bord{px(.004)}\\blur{px(.0012)}",
+                             f"\\1c{BEYAZ}\\1a&H50&\\3c{SIYAH}\\bord{px(.0055)}\\blur0")
+            elif ad == "tek":       # uzun ve vurgulu kelimeler renkli
+                vurgu = len(re.sub(r"\W", "", ham)) >= 7 or ham[-1:] in "!?"
+                govde = boya(f"\\1c{renk if vurgu else BEYAZ}", "")
+            else:
+                govde = boya(f"\\1c{renk}", f"\\1c{BEYAZ}")
+            yaz(1, t0, t1, govde, giris)
+    return out
+
+
+def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1]) -> None:
+    """Altyazı ve filigranı w x h video için ASS dosyasına yazar. Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
+    import shorts
+    dikey, kisa, s = h > w, min(w, h), STILLER[stil]
+    boy, kenar = round(kisa * s.boy * (1 if dikey else .915)), round(h * (.27 if dikey else .09))
+    yan, bicim = round(w * .07), "Style: {},{},{},&H00FFFFFF,&H00FFFFFF,{},0,0,0,0,100,100,0,0,1,{},{},{},{},{},{},1"
+    satirlar = [
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, "
+        "ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        bicim.format("Alt", FONT, boy, "&H00000000,&H80000000", max(2, round(kisa * s.kontur)), max(1, round(kisa * .003)), 2, yan, yan, kenar),
+        f"Style: Filigran,{FONT},{round(kisa * .03)},&H80FFFFFF,&H80FFFFFF,&HA0000000,&HFF000000,0,0,0,0,100,100,0,0,1,"
+        f"{max(1, round(kisa * .002))},0,9,{round(w * .04)},{round(w * .04)},{round(h * .045)},1",
+        "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+        *olaylar(kelimeler, stil, renk, boy, .84 * w, kisa),
+    ]
+    if filigran:
+        satirlar.append(f"Dialogue: 2,{shorts.ass_time(0)},{shorts.ass_time(sure)},Filigran,,0,0,0,,{shorts.esc(filigran)}")
+    Path(yol).write_text("\n".join(satirlar) + "\n", encoding="utf-8")

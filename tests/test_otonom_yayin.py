@@ -271,9 +271,11 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     import otonom_uretim
     isler, giden, yayin = [], [], []
 
-    def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz):
+    def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi):
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
         assert (anlatici, tarz) == (("huzun", "duygu") if is_id == "short" else ("", ""))      # alanlar eksikse iş düşmez
+        assert (altyazi, kapak, dizi) == (("neon", "Kaç!", {"id": "d1", "bolum": 2}) if is_id == "short" else ("oto", YENI["baslik"], None))
+        (tmp_path / f"{is_id}.mp4.kapak.jpg").write_bytes(b"jpg")
         parca = tmp_path / f"otonom_chunk_{is_id}_00.mp4"
         parca.write_bytes(b"x")
         isler.append((prompt.count("|||"), seslendirme.count("|||"), dikey, parca))
@@ -286,11 +288,13 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yayin.append((m, dikey, otomatik)) or
                    {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
     for tur in ("short", "video"):
-        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"anlatici": "huzun", "tarz": "duygu"} if tur == "short" else {})}, mod)
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"anlatici": "huzun", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!",
+                                                                          "dizi": {"id": "d1", "bolum": 2}} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
     assert not any(i[3].exists() for i in isler)            # yayınlanınca ara parçalar silinir
     assert [(x[1], x[2]) for x in yayin] == [(True, mod == "auto"), (False, mod == "auto")]
-    son = giden[-1]
+    son, kapak = giden[-2:]                                 # kapak en son gider: gönderilemezse iş yine bitmiş sayılır
+    assert kapak == {"kapak": {"videoId": "VID", "baslik": YENI["baslik"], "short": False, "jpg": "anBn"}}
     assert YENI["baslik"] in son["message"] and ("yayin" in son) is (mod == "manuel")
     assert json.loads(Path(d.DURUM_DOSYASI).read_text())["video"]["bitti"]
 

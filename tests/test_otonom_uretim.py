@@ -146,15 +146,6 @@ def test_ton_once_senaryonun_seciminden_sonra_sozden_sonra_tarzdan_gelir():
     assert oa.ruh_bul("Eski bir mektup", "epic battle", "", "sinematik") == "macera"
 
 
-def test_altyazi_grup_boyunca_ayni_satirlarda_kalir(tmp_path):
-    k = [(0.0, 0.4, "Baykuş,"), (0.5, 0.9, "kırık"), (1.0, 1.5, "kanatlarını"), (2, 2.4, "Son"), (2.4, 2.8, "anda.")]
-    yol = tmp_path / "a.ass"
-    u.ustyazi_yaz(k, 1080, 1920, "x", 3.0, str(yol))
-    metin = yol.read_text(encoding="utf-8")
-    satir = [re.sub(r"\{[^}]*\}", "", x.split(",,", 2)[-1]) for x in metin.splitlines() if x.startswith("Dialogue: 0")]
-    assert "WrapStyle: 2" in metin and len(set(satir[:3])) == 1 and satir[0].count("\\N") == 1 and "\\N" not in satir[3]
-
-
 def test_buyutme_calismazsa_sebep_nota_yazilir_ve_kesmeler_iletilir(tmp_path, monkeypatch):
     komutlar, notlar = [], []
     monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable,))
@@ -399,13 +390,15 @@ def _kostur(tmp_path, monkeypatch, sureler, tts_rc=0):
     monkeypatch.setattr(oa, "VOXCPM_PY", sys.executable)
     monkeypatch.setattr(u, "hedef_boyut", lambda coz, dikey: (144, 256))
     return u.uret_video("42", "a ||| b", "İlk sahne. ||| Son sahne.", 10, "720p60", "oto", True, "Deniz", sys.executable,
-                        _calistir(sureler, tts_rc), lambda _: None)
+                        _calistir(sureler, tts_rc), lambda _: None, kapak="Bak Şuna!", dizi={"id": "d1", "bolum": 2})
 
 
 @FFMPEG
 def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
     s = _kostur(tmp_path, monkeypatch, [5.2, 5.4])
     assert s["ses_ok"], s["notlar"]
+    kapak = Path(s["yol"] + ".kapak.jpg").read_bytes()
+    assert kapak[:2] == b"\xff\xd8" and "altyazı: parlak" in s["notlar"]
     assert "ses" in s["notlar"][-1] and "son kurgu" in s["notlar"][-1]
     o = u.olc(s["yol"])
     assert o["fps"] == 60 and o["sure"] > 10 and (o["w"], o["h"]) == (144, 256)

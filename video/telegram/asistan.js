@@ -10,7 +10,9 @@
  * kalanı 15 dakikalık zamanlayıcıda yazılır. Kota: Groq ücretsiz sınırı model başınadır; senaryo büyük modeli
  * kullandığından asistan küçükten başlar ve iş yapınca ikinci kez modele sormaz.
  */
+import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
+import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
 import { duzenlemeYaniti, hesap, kanalOku, kisa, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -25,7 +27,7 @@ const IS_SINIRI = 5; // ücretsiz Worker'da çağrı başına 50 alt istek var
 const ZAMANLAYICIDA = 2;
 const KALITELER = ["720p60", "1080p60", "4K60"];
 const SURELER = [5, 10, 15, 20, 30];
-const ALAN_ADI = { baslik: "Başlık", aciklama: "Açıklama", yorum: "İlk yorum" };
+const ALAN_ADI = { baslik: "Başlık", aciklama: "Açıklama", yorum: "İlk yorum", kapak: "Kapak yazısı" };
 const BASARISIZ = /^(❌|⚠️|⏳|🚨|🔴|Hata)|yenilenemedi|bağlanılamadı|yanıt vermiyor|artık (yok|kuyrukta değil)|bulunamadı/;
 
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
@@ -59,12 +61,12 @@ const komutCalistir = (o, komut) => sessiz(o, (s) => o.a.dugmeCalistir(komut, s.
 
 // ───────── Yapay zekânın gördüğü durum ─────────
 async function durumOku(o) {
-  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, wiz] = await Promise.all([
+  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, wiz, diziler] = await Promise.all([
     hesap(o).catch(() => null), oku(o, "uretim_durum"), o.a.kuyrukOku(o.env), oku(o, "uretim_gecmis", []), o.a.yayinModu(o.env),
-    o.a.kvGet(o.env, "otofabrika_mode"), o.a.kvGet(o.env, "otofabrika_kalan", "0"), oku(o, "yayin_plani", []), o.a.sihirbazAyar(o.env),
+    o.a.kvGet(o.env, "otofabrika_mode"), o.a.kvGet(o.env, "otofabrika_kalan", "0"), oku(o, "yayin_plani", []), o.a.sihirbazAyar(o.env), dizileriOku(o),
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.acik.length > 0);
-  return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz };
+  return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz, diziler };
 }
 
 function durumMetni(d) {
@@ -75,11 +77,12 @@ function durumMetni(d) {
     d.u ? `Şu an üretiliyor: ${d.u.id} ${tirnak(d.u.baslik)} %${yuzde(d.u.asama)} (${d.u.asama})` : "Şu an üretim yok.",
     ort ? `Video başına ortalama: ${ort.dk.toFixed(0)} dk, ${para(ort.usd)}` : "",
     `Yayın modu: ${d.mod === "auto" ? "otomatik (biten video herkese açılır)" : "onaylı"}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
-    `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}.`,
+    `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}.`,
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
     ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}`),
     "Son üretilenler (id videoId durum başlık):",
     ...d.gecmis.slice(0, 8).map((k) => `${k.id} ${k.videoId || "-"} ${k.durum} ${kisa(k.baslik, 45)}`),
+    d.diziler.length ? `Diziler (id ad bölüm): ${d.diziler.slice(-8).map((x) => `${x.id} ${kisa(x.ad, 30)} ${x.bolumler.length}`).join("; ")}` : "",
     d.plan.length ? `Zamanlanmış yayın: ${d.plan.map((p) => `${p.videoId} ${saat(p.ts)}`).join("; ")}` : "",
   ].filter(Boolean).join("\n");
 }
@@ -191,11 +194,12 @@ const AYARLAR = {
   sure: { ad: "Yeni video süresi (sn)", komut: "/uret_sure", degerler: SURELER.map(String) },
   kalite: { ad: "Yeni video kalitesi", komut: "/uret_res", degerler: KALITELER },
   bicim: { ad: "Yeni video biçimi", komut: "/uret_yayin", degerler: ["short", "video"] },
+  altyazi: { ad: "Yeni videoların altyazı stili", komut: "/altyazi", degerler: Object.keys(ALTYAZILAR) },
 };
 const EKRANLAR = {
   panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
-  trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
+  dizi: "/dizi", altyazi: "/altyazi", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
 };
 
 const ISLER = {
@@ -230,6 +234,14 @@ const ISLER = {
     hazirla: (o, v, d) => {
       const { hata, k } = degisebilir(d, v);
       return hata || !KALITELER.includes(v.kalite) ? { hata: hata || "Kalite 720p, 1080p veya 4K olabilir." } : { metin: `📺 ${adi(k)} artık ${v.kalite}`, komut: `/is_kalite ${k.id} ${v.kalite}` };
+    },
+  },
+  kuyruk_altyazi: {
+    ne: "işin altyazı stilini değiştirir (id, deger: ayardaki altyazi değerleri)",
+    hazirla: (o, v, d) => {
+      const { hata, k } = degisebilir(d, v);
+      if (hata || !altyaziMi(v.deger) || k.bolumler) return { hata: hata || (k.bolumler ? "Filmin yazıları bölümlerinden gelir, değişmez." : `Altyazı stilleri: ${Object.keys(ALTYAZILAR).join(", ")}.`) };
+      return { metin: `🔤 ${adi(k)} altyazısı: ${altyaziAdi(v.deger)}`, komut: `/is_altyazi ${k.id} ${v.deger}` };
     },
   },
   kuyruk_sil: {
@@ -268,6 +280,17 @@ const ISLER = {
   etkilesimli_video: {
     ne: "A mı B mi diye biten, devamını yorumların seçtiği bölümü kuyruğa yazar (konu)",
     hazirla: (o, v) => ({ metin: `🅰️🅱️ Etkileşimli video: ${v.konu ? tirnak(v.konu) : "hikâyeyi ben kuruyorum"}`, uzun: { is: "etkilesimli_video", konu: String(v.konu || "").trim().slice(0, 1200) } }),
+  },
+  dizi_baslat: {
+    ne: "aynı kahramanla sürecek yeni dizinin 1. bölümünü kuyruğa yazar (konu)",
+    hazirla: (o, v) => ({ metin: `📺 Yeni dizi: ${v.konu ? tirnak(v.konu) : "hikâyeyi ben kuruyorum"}`, uzun: { is: "dizi_baslat", konu: String(v.konu || "").trim().slice(0, 1200) } }),
+  },
+  dizi_bolum: {
+    ne: "dizinin sıradaki bölümünü kuyruğa yazar (id: dizi, konu: yalnız söylediyse)",
+    hazirla: (o, v, d) => {
+      const x = d.diziler.find((y) => y.id === v.id) || (!v.id && d.diziler.at(-1));
+      return x ? { metin: `📺 ${tirnak(x.ad)} dizisinin yeni bölümü`, uzun: { is: "dizi_bolum", id: x.id, konu: String(v.konu || "").trim().slice(0, 1200) } } : { hata: "Böyle bir dizi yok." };
+    },
   },
   seri_durdur: { ne: "seri üretimi durdurur", hazirla: () => ({ metin: "🏭 Seri üretim durduruldu", komut: "/otofabrika kapat" }) },
   pod_kapat: {
@@ -373,6 +396,8 @@ async function uzunIs(o, v, butce) {
     return duzenlemeYaniti({ ...o, a, messageId: kart }, `✏️ Senaryo isteği • #${v.id}\n`, v.metin.replace(/^\/+/, ""));
   }
   if (v.is === "etkilesimli_video") return secimBaslat({ ...o, messageId: kart }, v.konu, bitis - Date.now());
+  if (v.is === "dizi_baslat") return diziBaslat({ ...o, messageId: kart }, v.konu, bitis - Date.now());
+  if (v.is === "dizi_bolum") return diziSurdur({ ...o, messageId: kart }, v.id, v.konu, bitis - Date.now());
   const { env, a } = o;
   try {
     const kayitli = await a.sihirbazAyar(env);

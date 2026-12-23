@@ -74,6 +74,7 @@ def is_metinleri(job: dict) -> dict:
         "aciklama": str(job.get("aciklama") or eski.get("aciklama") or "").replace("<", "").replace(">", "").strip(),
         "etiketler": [re.sub(r"\W", "", str(e)) for e in job.get("etiketler") or eski.get("etiketler") or []],
         "ilk_yorum": _temiz(job.get("ilk_yorum")) or _YORUM_YEDEK,
+        "kapak": _temiz(job.get("kapak")) or baslik,
         "prompt": SAHNE_AYRACI.join(_dagit(promptlar, adet)),
         "seslendirme": SAHNE_AYRACI.join(sesler),
     }
@@ -210,7 +211,13 @@ KAPAK_KENAR = 1280           # YouTube kapakta 2 MB'ı aşan dosyayı reddeder; 
 
 
 def kapak_uret(video: str, baslik: str, cikti: str) -> bool:
-    """Başlığı kareye sığacak satırlara bölüp kapak üretir; yazı basılamazsa yazısız kare alır."""
+    """Bitmiş videodan kapak üretir; tasarımlı kapak olmazsa başlığı düz yazar, o da olmazsa yazısız kare alır."""
+    try:
+        import otonom_kapak
+        if otonom_kapak.uret(video, baslik, cikti):
+            return True
+    except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+        pass
     olcek = f"scale={KAPAK_KENAR}:{KAPAK_KENAR}:force_original_aspect_ratio=decrease:force_divisible_by=2"
     temel = ["ffmpeg", "-y", "-ss", "1.5", "-i", video]
     son = ["-frames:v", "1", "-q:v", "3", cikti]
@@ -258,18 +265,15 @@ def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool) -> dic
         return sonuc
     sonuc.update(ok=True, video_id=vid, url=f"https://youtu.be/{vid}")
 
-    kapak = f"{video}.thumb.jpg"
+    kapak = f"{video}.kapak.jpg"        # üretimde yazısız kareden yapıldıysa hazırdır; daemon bunu Telegram'a da yollar
     try:
-        if kapak_uret(video, metin["baslik"], kapak):
+        if os.path.isfile(kapak) or kapak_uret(video, metin["kapak"], kapak):
             with open(kapak, "rb") as f:
                 _istek(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid}", token, f.read(), "POST", "image/jpeg").close()
         else:
             sonuc["uyarilar"].append("kapak üretilemedi")
     except Exception as exc:
         sonuc["uyarilar"].append(f"kapak yüklenemedi ({_hata_metni(exc)})")
-    finally:
-        if os.path.isfile(kapak):
-            os.remove(kapak)
     if gizlilik == "public":
         hata = ilk_yorum_at(vid, token, metin["ilk_yorum"])
         if hata:
