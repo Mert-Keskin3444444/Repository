@@ -211,3 +211,37 @@ def test_cok_gpu_is_boler_ve_dusen_pay_yeniden_denenir(tmp_path, monkeypatch):
 def test_kurulum_surumleri_sabit():
     m = (KOK / "video/runpod/gorsel_kurulum.sh").read_text(encoding="utf-8")
     assert all(x in m for x in ("torch==2.6.0", "diffusers==0.43.0", "transformers==5.27.1", "k.MODEL_SURUM", "k.OLCER_SURUM"))
+
+
+def test_vae_butun_cozer_bellek_yetmezse_karoya_duser():
+    torch = pytest.importorskip("torch")
+    vae = _minik_pipe(False).vae
+    z = torch.randn(1, 16, 2, 4, 4)
+    with torch.inference_mode():
+        beklenen = vae.decode(z).sample
+        r.karosuz_coz(vae)
+        assert torch.equal(vae.decode(z).sample, beklenen) and not vae.use_tiling
+        vae = _minik_pipe(False).vae
+        asil, cagri = vae.decode, []
+
+        def dar(z, *a, **k):
+            cagri.append(vae.use_tiling)
+            if not vae.use_tiling:
+                raise torch.cuda.OutOfMemoryError("dolu")
+            return asil(z, *a, **k)
+        vae.decode = dar
+        r.karosuz_coz(vae)
+        assert vae.decode(z).sample.shape == beklenen.shape and cagri == [False, True]
+        vae.decode(z)
+        assert cagri == [False, True, True]                     # sonraki parçalarda boşuna yeniden denenmez
+
+
+def test_uzun_promptun_sonu_modele_ulasir(capsys):
+    pipe = _minik_pipe(False)
+    kisa, uzun = "a" * 300 + "x" * 100, "a" * 300 + "y" * 100      # sahte tokenizer: 1 harf = 1 token
+    k_ = r.promptlari_kodla(pipe, [kisa, uzun], "kötü", 5.0, "cpu")
+    assert k_[kisa][0].shape[1] == k_[kisa][1].shape[1] == r.METIN_SINIRI == 512
+    assert not np.allclose(k_[kisa][0][0, 300:400], k_[uzun][0][0, 300:400])
+    assert "UYARI" not in capsys.readouterr().out
+    r.promptlari_kodla(pipe, ["a" * 600], "", 1.0, "cpu")
+    assert "sonu kesilmiş" in capsys.readouterr().out
