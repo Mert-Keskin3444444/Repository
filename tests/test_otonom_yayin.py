@@ -293,3 +293,85 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     son = giden[-1]
     assert YENI["baslik"] in son["message"] and ("yayin" in son) is (mod == "manuel")
     assert json.loads(Path(d.DURUM_DOSYASI).read_text())["video"]["bitti"]
+
+
+def test_disk_dolunca_yuklenen_video_ikinci_kez_yuklenmez(daemon, tmp_path):
+    engel = tmp_path / "dosya"
+    engel.write_text("")
+    daemon.setattr(d, "DURUM_DOSYASI", str(engel / "isler.json"))       # klasör açılamaz: OSError
+    daemon.setattr(d, "_yazilamayan", {})
+    daemon.setattr(d, "bildir", lambda p, deneme=3: False)
+    d.isi_bitir({"id": "a1", "message": "tamam"})
+    assert d.siradaki_is([{"id": "a1"}]) is None
+    daemon.setattr(d, "DURUM_DOSYASI", str(tmp_path / "isler.json"))    # disk açılınca kayıt dosyaya iner
+    d._durum_yaz(d._durum_oku())
+    assert json.loads((tmp_path / "isler.json").read_text())["a1"]["bitti"] and not d._yazilamayan
+
+
+def test_yuklemede_kapanan_pod_videoyu_yeniden_uretmez(daemon, tmp_path):
+    v, giden, yuklenen = tmp_path / "otonom_a1_720p60.mp4", [], []
+    v.write_bytes(b"x")
+    is_ = {**YENI, "id": "a1"}
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: None)
+
+    def kapan(*a, **k):
+        yuklenen.append(a[0])
+        raise KeyboardInterrupt                                         # pod yükleme ortasında gitti
+
+    daemon.setattr(d, "youtube_yayinla", kapan)
+    assert d.siradaki_is([is_])
+    with pytest.raises(KeyboardInterrupt):
+        d._yayinla_ve_bitir(is_, y.is_metinleri(is_), "auto", str(v), True, True, 0.0, [], lambda s: None)
+    daemon.setitem(sys.modules, "otonom_uretim", None)                  # yeniden üretmeye kalkarsa ImportError
+    assert d.siradaki_is([is_])
+    with pytest.raises(KeyboardInterrupt):
+        d.process_job(is_, "auto")
+    assert yuklenen == [str(v), str(v)]
+    assert d.siradaki_is([is_]) is None and giden[-1]["tekrar"]["hazir_video"] == str(v)
+
+
+def test_arsiv_surerken_gelen_is_kapanan_podda_kalmaz(daemon):
+    t, olay = _saat(daemon), []
+    kuyruk = []
+    daemon.setattr(d, "son_aktivite", lambda: 0.0)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": list(kuyruk)})
+
+    def arsiv():
+        if not olay and t[0] > 1050:
+            t[0] += 200
+            olay.append("arsiv")
+            kuyruk.append({"id": "yeni"})
+
+    def is_yap(job, mod):
+        olay.append(job["id"])
+        d.isi_bitir({"id": job["id"], "message": ""})                   # KV gecikir: iş listede kalmaya devam eder
+
+    daemon.setattr(d.arsiv_gonder, "bekleyenleri_gonder", arsiv)
+    daemon.setattr(d, "process_job", is_yap)
+    daemon.setattr(d, "terminate_self_pod", lambda: olay.append("kapat") or True)
+    d.main()
+    assert olay == ["arsiv", "yeni", "kapat"]
+
+
+@pytest.mark.parametrize("kod,deneme", [(503, 3), (400, 1)])
+def test_yalniz_gecici_hata_yeniden_denenir(kod, deneme):
+    n = []
+
+    def is_():
+        n.append(1)
+        raise urllib.error.HTTPError("u", kod, "x", {}, None)
+
+    with pytest.raises(urllib.error.HTTPError):
+        y._yeniden_dene(is_, bekle=lambda s: None)
+    assert len(n) == deneme
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_4k_kapak_youtube_sinirini_asmaz(tmp_path):
+    v, k = str(tmp_path / "v.mp4"), str(tmp_path / "k.jpg")
+    subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=2160x3840:d=2:r=5,noise=alls=12", "-preset", "ultrafast", v],
+                   capture_output=True, check=True)
+    assert y.kapak_uret(v, "Deneme Başlığı", k) and y._boyut(k) == (720, 1280) and Path(k).stat().st_size < 2_000_000
