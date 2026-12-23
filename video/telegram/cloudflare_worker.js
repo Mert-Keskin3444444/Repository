@@ -571,11 +571,13 @@ const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test
 
 // Ana mekân dışında geçen sahnenin yeri. otonom_kareler.py bu cümleyi "Inside"/"Elsewhere" başlangıcından tanır, aynı yerdeki
 // sahneleri de harfi harfine aynı cümleden eşler; bu yüzden biçim burada garantiye alınır.
+// Yalnız gerçek hava: "terrain", "train", "rainforest", "snow globe" ve "storm lantern" yağış değildir.
+const HAVA = /\b(?:thunder|rain|snow)?(storm|rain|snow|fog)(?:s|y|ing|fall|gy)?\b(?![ -](?:globes?|lanterns?|lamps?|barrels?|boots?|gutters?|drains?|shutters?))/i;
 const YER_BASI = /^(?:inside|elsewhere)\b[\s,:]*/i;
 function yerleriKur(sahneler, dunya) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
-  const hava = { storm: "stormy ", rain: "rainy ", snow: "snowy ", fog: "foggy " }[dunya.match(/storm|rain|snow|fog/i)?.[0].toLowerCase()] || "";
+  const hava = { storm: "stormy ", rain: "rainy ", snow: "snowy ", fog: "foggy " }[dunya.match(HAVA)?.[1].toLowerCase()] || "";
   const pencere = { gece: `dark ${hava}night`, alaca: `${hava}${dunya.match(VAKITLER.alaca)?.[0].toLowerCase()}`, gunduz: `${hava}daylight` }[vakit];
   const saat = { gece: "at night", alaca: `at ${dunya.match(VAKITLER.alaca)?.[0].toLowerCase()}`, gunduz: "in daylight" }[vakit];
   const kelimeler = (x) => new Set(x.toLowerCase().match(/[a-z]{3,}/g) || []);

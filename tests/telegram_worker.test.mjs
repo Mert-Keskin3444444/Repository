@@ -735,6 +735,10 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
     ["at night under a violent storm", ", dark stormy night outside the windows", ", at night"],
     ["at sunset", ", sunset outside the windows", ", at sunset"],
     ["in the bright afternoon", ", daylight outside the windows", ", in daylight"],
+    ["on foggy ground at night", ", dark foggy night outside the windows", ", at night"],
+    ["in a thunderstorm at night", ", dark stormy night outside the windows", ", at night"],
+    ["on rocky terrain by a train station at night", ", dark night outside the windows", ", at night"],
+    ["in a rainforest with a snow globe and a storm lantern at night", ", dark night outside the windows", ", at night"],
   ]) {
     const v = await uret(["", ODA, "", ODA, MAGARA], { dunya: `A pine forest with one round mossy stone door, wet roots and tall ferns ${vakit}` });
     assert.deepEqual([v.yer[1], v.yer[3], v.yer[4]], [oda + oda1, oda + oda1, MAGARA + magara]);
