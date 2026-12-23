@@ -239,8 +239,9 @@ def test_kurulum_surumleri_sabit():
     assert all(x in m for x in ("torch==2.6.0", "diffusers==0.43.0", "transformers==5.27.1", "k.MODEL_SURUM", "k.OLCER_SURUM"))
 
 
-def test_vae_butun_cozer_bellek_yetmezse_karoya_duser():
+def test_vae_butun_cozer_bellek_yetmezse_karoya_duser(monkeypatch):
     torch = pytest.importorskip("torch")
+    monkeypatch.setattr(r, "karti_bekle", lambda: None)
     vae = _minik_pipe(False).vae
     z = torch.randn(1, 16, 2, 4, 4)
     with torch.inference_mode():
@@ -257,9 +258,9 @@ def test_vae_butun_cozer_bellek_yetmezse_karoya_duser():
             return asil(z, *a, **k)
         vae.decode = dar
         r.karosuz_coz(vae)
-        assert vae.decode(z).sample.shape == beklenen.shape and cagri == [False, True]
+        assert vae.decode(z).sample.shape == beklenen.shape and cagri == [False, False, True]     # önce bütün yeniden denenir
         vae.decode(z)
-        assert cagri == [False, True, True]                     # sonraki parçalarda boşuna yeniden denenmez
+        assert cagri == [False, False, True, True]                     # sonraki parçalarda boşuna yeniden denenmez
 
 
 def test_uzun_promptun_sonu_modele_ulasir(capsys):

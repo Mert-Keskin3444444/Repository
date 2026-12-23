@@ -28,6 +28,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
+import otonom_dit_hiz
+
 VARSAYILAN_MODEL = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 LORA_KLASORLERI = ("/workspace/hf/loras", "/workspace/loras")
 # Wan ekibinin kendi negatif promptu; metin kodlayıcı en iyi bunu tanıyor.
@@ -222,21 +224,36 @@ def boru_hatti_yukle(model_id: str):
     return WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=torch.bfloat16)
 
 
+def karti_bekle(en_cok: float = 900, ara: float = 5) -> None:
+    """Aynı karttaki başka süreç (anlatım sesi) bitene kadar bekler."""
+    import torch
+
+    bitis = time.time() + en_cok
+    while time.time() < bitis:
+        bos, toplam = torch.cuda.mem_get_info()
+        if toplam - bos - torch.cuda.memory_reserved() < 2 * 1024 ** 3:     # kalan: CUDA'nın kendi payı
+            return
+        time.sleep(ara)
+
+
 def karosuz_coz(vae) -> None:
     """Kareyi bütün olarak çözer. Karolu çözme örtüşen parçaları iki kez hesaplar ve yaklaşık birleştirir: aynı latentte
-    aslına daha uzak ve daha yavaştır (PSNR 29,89 / 29,98 dB). Bellek yetmezse aynı latent karolu çözülür, iş düşmez."""
+    aslına daha uzak ve daha yavaştır (PSNR 29,89 / 29,98 dB). Bellek yetmezse karttaki ses süreci beklenir ve aynı latent yeniden denenir; karolu çözme son çaredir."""
     import torch
 
     asil = vae.decode
 
     def coz(z, *a, **k):
         if not vae.use_tiling:
-            try:
-                return asil(z, *a, **k)
-            except torch.cuda.OutOfMemoryError:
-                print("[otonom_render] UYARI: bellek bütün kareye yetmedi, karolu çözülüyor", flush=True)
-            vae.clear_cache()
-            torch.cuda.empty_cache()
+            for sonraki in ("kart boşalınca yeniden deneniyor", "karolu çözülüyor"):
+                try:
+                    return asil(z, *a, **k)
+                except torch.cuda.OutOfMemoryError:
+                    print(f"[otonom_render] UYARI: bellek bütün kareye yetmedi, {sonraki}", flush=True)
+                vae.clear_cache()
+                torch.cuda.empty_cache()
+                if "yeniden" in sonraki:
+                    karti_bekle()
             vae.enable_tiling()
         return asil(z, *a, **k)
 
@@ -282,6 +299,8 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
         if cihaz == "cuda":
             torch.cuda.empty_cache()
         pipe.to(cihaz)
+        if devam_edebilir:
+            print(f"[otonom_render] çizim hız eki: {'açık' if otonom_dit_hiz.hizlandir(getattr(pipe, 'transformer', None)) else 'kapalı'}", flush=True)
     i2v = None
     if devam_edebilir:
         try:
@@ -388,7 +407,7 @@ def main() -> int:
     uret(pipe, profil, promptlar, negatif, w, h, a.seed, yollar, adim, cfg, cfg_2, "cuda", kart_gb,
          kareler_ilk, a.zincir, tuple(map(int, a.pay.split("/"))))
     tepe = torch.cuda.max_memory_allocated() / 1024 ** 3
-    print(f"[otonom_render] ÖZET: yükleme={yukleme:.0f}s üretim={time.time() - t0 - yukleme:.0f}s dikkat={dikkat} tepe_vram={tepe:.1f}GB")
+    print(f"[otonom_render] ÖZET: yükleme={yukleme:.0f}s üretim={time.time() - t0 - yukleme:.0f}s dikkat={dikkat} tepe_vram={tepe:.1f}GB ayrılan={torch.cuda.max_memory_reserved() / 1024 ** 3:.1f}GB")
     if a.liste:
         with open(a.liste, "w", encoding="utf-8") as f:
             json.dump(yollar, f)
