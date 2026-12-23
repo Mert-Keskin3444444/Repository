@@ -10,8 +10,11 @@ on:
       - "video/telegram/arsiv.js"
       - "video/telegram/asistan.js"
       - "video/telegram/kv.js"
+      - "video/telegram/etkilesim.js"
+      - "video/telegram/film.js"
       - "video/telegram/panel.js"
       - "video/telegram/site.js"
+      - "video/telegram/trend.js"
       - "video/telegram/public/**"
       - "video/telegram/wrangler.toml"
       - ".github/workflows/deploy-worker.yml"
@@ -37,8 +40,11 @@ jobs:
           node --check video/telegram/panel.js
           node --check video/telegram/asistan.js
           node --check video/telegram/site.js
+          node --check video/telegram/trend.js
+          node --check video/telegram/film.js
+          node --check video/telegram/etkilesim.js
           node --check video/telegram/public/site/app.js
-          node --test tests/telegram_worker.test.mjs tests/arsiv_worker.test.mjs tests/panel_worker.test.mjs tests/asistan_worker.test.mjs tests/site_worker.test.mjs
+          node --test tests/telegram_worker.test.mjs tests/arsiv_worker.test.mjs tests/panel_worker.test.mjs tests/asistan_worker.test.mjs tests/site_worker.test.mjs tests/ozellik_worker.test.mjs
 
       - name: Deploy
         working-directory: video/telegram

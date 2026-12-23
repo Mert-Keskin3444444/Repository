@@ -1,0 +1,136 @@
+"""Uzun video: hazır bölümlerin birleştirilmesi (gerçek ffmpeg) ve daemon'un film yolu."""
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+KOK = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(KOK / "video"))
+
+import otonom_daemon as d  # noqa: E402
+import otonom_film as f  # noqa: E402
+
+RENK = {"red": (255, 0, 0), "green": (0, 128, 0), "blue": (0, 0, 255)}
+
+
+def calistir(cmd, zaman, ek=None):
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=zaman)
+    return r.returncode, (r.stdout + r.stderr)[-700:]
+
+
+def bolum(klasor, ad, renk, hz, sn=1.0, boyut="180x320", ses_sn=None, ek=()):
+    yol = klasor / f"otonom_{ad}_720p60.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"color={renk}:s={boyut}:r=60:d={sn}", "-f", "lavfi", "-i",
+                    f"sine=f={hz}:r=48000:d={ses_sn or sn}", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", *ek,
+                    "-c:a", "aac", "-ac", "2", str(yol)], check=True)
+    return yol
+
+
+def piksel(yol, an, w, h, x=None, y=None):
+    ham = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(an), "-i", str(yol), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True, check=True).stdout
+    i = ((y if y is not None else h // 2) * w + (x if x is not None else w // 2)) * 3
+    return tuple(ham[i:i + 3])
+
+
+def frekans(yol, an):
+    ham = subprocess.run(["ffmpeg", "-v", "error", "-i", str(yol), "-ss", str(an), "-t", "0.2", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    np = pytest.importorskip("numpy")
+    x = np.frombuffer(ham, dtype=np.int16).astype(float)
+    return np.abs(np.fft.rfft(x)).argmax() * 8000 / len(x)
+
+
+def yakin(a, b):
+    return all(abs(x - y) < 25 for x, y in zip(a, b))
+
+
+@pytest.fixture
+def cikti(tmp_path, monkeypatch):
+    monkeypatch.setattr(f, "CIKTI", str(tmp_path))
+    return tmp_path
+
+
+def test_ayni_bolumler_kayipsiz_birlesir_ses_kaymaz(cikti):
+    # İlk bölümün sesi görüntüsünden uzun: düzeltilmezse sonraki bölümler geç başlar
+    bolum(cikti, "a", "red", 400, ses_sn=1.3)
+    bolum(cikti, "b", "green", 800, ses_sn=0.7)
+    bolum(cikti, "c", "blue", 1600)
+    notlar = []
+    k = f.bolumleri_bul([{"id": x, "baslik": x} for x in "abc"], notlar)
+    yol = f.film_yap("film_x1", k, True, calistir, notlar)
+    assert yol and Path(yol).name == "film_x1_180p60.mp4" and "kayıpsız" in notlar[-1], notlar
+    o = f.olc(yol)
+    assert o["kare"] == 180
+    for an, renk, hz in ((0.5, "red", 400), (1.05, "green", 800), (1.4, "green", 800), (2.1, "blue", 1600), (2.7, "blue", 1600)):
+        assert yakin(piksel(yol, an, 180, 320), RENK[renk]), an
+        assert abs(frekans(yol, an) - hz) < 15, an
+    assert (cikti / "otonom_a_720p60.mp4").is_file()
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-f", "null", "-"], capture_output=True, text=True)
+    assert r.returncode == 0 and not r.stderr
+
+
+def test_farkli_kodlanmis_ve_farkli_yonlu_bolum_yeniden_kodlanir(cikti):
+    bolum(cikti, "a", "red", 400, sn=2)
+    bolum(cikti, "b", "green", 800, boyut="320x180")
+    bolum(cikti, "c", "blue", 1600, boyut="360x640", ek=("-bf", "0"))
+    notlar = []
+    yol = f.film_yap("film_x2", f.bolumleri_bul([{"id": x, "baslik": x} for x in "abc"], notlar), True, calistir, notlar)
+    assert yol and "yeniden kodlandı" in notlar[-1], notlar
+    o = f.olc(yol)
+    assert (o["w"], o["h"], o["kare"]) == (180, 320, 240)
+    assert yakin(piksel(yol, 2.5, 180, 320), RENK["green"]) and piksel(yol, 2.5, 180, 320, y=10)[1] > 40   # üstü siyah değil, bulanık dolgu
+    assert yakin(piksel(yol, 3.5, 180, 320), RENK["blue"]) and abs(frekans(yol, 3.5) - 1600) < 15
+
+
+def test_eksik_bolum_atlanir_tek_bolumle_film_olmaz(cikti):
+    bolum(cikti, "a", "red", 400)
+    (cikti / "otonom_b_720p60.mp4").write_bytes(b"bozuk")
+    notlar = []
+    k = f.bolumleri_bul([{"id": "a", "baslik": "A"}, {"id": "b", "baslik": "B"}, {"id": "yok", "baslik": "C"}], notlar)
+    assert len(k) == 1 and len(notlar) == 2
+    assert f.film_yap("film_x", k, True, calistir, notlar) is None
+
+
+def test_yuklemesi_yinelenen_bolum_verilen_yoldan_bulunur(cikti):
+    yol = bolum(cikti, "asil", "red", 400)
+    assert f.bolumleri_bul([{"id": "sonray", "baslik": "A", "dosya": str(yol)}], [])[0]["yol"] == str(yol)
+
+
+def test_bolum_listesi_youtube_kuralina_uyar():
+    k = [{"baslik": x, "sure": s} for x, s in (("Bir", 15.4), ("İki", 50), ("Üç", 20))]
+    assert f.bolum_listesi(k) == "Bölümler\n0:00 Bir\n0:15 İki\n1:05 Üç"
+    assert f.bolum_listesi(k[:2]) == "" and f.bolum_listesi([*k, {"baslik": "Kısa", "sure": 9}]) == ""
+
+
+def _daemon(monkeypatch, tmp_path, sureler, is_ek=None):
+    giden, yayin = [], []
+    monkeypatch.setattr(d, "DURUM_DOSYASI", str(tmp_path / "durum.json"))
+    monkeypatch.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    monkeypatch.setattr(d, "_fetch_runpod_balance", lambda: None)
+    monkeypatch.setattr(d, "_latest_mp4_fps", lambda y: 60.0)
+    monkeypatch.setattr(f, "bolumleri_bul", lambda b, n: [{"yol": "x", "baslik": f"B{i}", "sure": s} for i, s in enumerate(sureler)])
+    film = tmp_path / "film_1_720p60.mp4"
+    film.write_bytes(b"x")
+    monkeypatch.setattr(f, "film_yap", lambda *a: str(film))
+    monkeypatch.setitem(sys.modules, "otonom_uretim", None)      # film yolu görüntü üretimine hiç uğramaz
+    monkeypatch.setattr(d, "youtube_yayinla", lambda y, m, dikey, otomatik: yayin.append((m, dikey)) or
+                        {"ok": True, "video_id": "abcdefghijk", "url": "https://youtu.be/abcdefghijk", "hata": "", "uyarilar": []})
+    job = {"id": "film_1", "konu": "Uzun video: 3 bölüm", "baslik": "Haftanın Filmi", "aciklama": "Üç hikâye.", "etiketler": ["a"], "ilk_yorum": "Yorum",
+           "bolumler": [{"id": "a", "baslik": "A"}], "sure": 45, "cozunurluk": "720p60", "yayin_turu": "short", "tts": "yok", **(is_ek or {})}
+    d.process_job(job, "manuel")
+    return giden, yayin
+
+
+def test_daemon_filmi_uretmeden_birlestirip_yukler(monkeypatch, tmp_path):
+    giden, yayin = _daemon(monkeypatch, tmp_path, [60, 70, 80])
+    metin, dikey = yayin[0]
+    assert "0:00 B0\n1:00 B1\n2:10 B2" in metin["aciklama"] and dikey is False      # 3 dakikayı aşan dikey video Short değildir
+    assert giden[-1]["yayin"]["videoId"] == "abcdefghijk" and "210 sn" in giden[-1]["message"]
+
+
+def test_kisa_dikey_film_short_kalir_ve_hazir_film_bolumleriyle_yuklenir(monkeypatch, tmp_path):
+    hazir = tmp_path / "film_1_720p60.mp4"
+    _, yayin = _daemon(monkeypatch, tmp_path, [20, 20, 20], {"hazir_video": str(hazir)})
+    assert yayin[0][1] is True and yayin[0][0]["aciklama"].count("Bölümler") == 1

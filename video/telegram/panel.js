@@ -6,7 +6,9 @@
  * o = { env, chatId, messageId, a }. messageId doluysa ekran yerinde güncellenir.
  * Hiçbir ekran veya zamanlayıcı kendiliğinden pod açmaz.
  */
-const SURUM = "3"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+import { secimKonusu, secimUygula } from "./etkilesim.js";
+
+const SURUM = "4"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -17,6 +19,10 @@ const KALITELER = ["720p60", "1080p60", "4K60"];
 const KOMUTLAR = [
   ["panel", "⚡ Ana ekran"],
   ["yeni", "🪄 Yeni video"],
+  ["trend", "🔥 Gündemden özgün fikirler"],
+  ["secim", "🅰️🅱️ Etkileşimli video"],
+  ["oylar", "🗳 İzleyici oyları"],
+  ["film", "🎞 Uzun video (bölümleri birleştir)"],
   ["site", "🌐 Web sitesi"],
   ["kuyruk", "📋 Üretim kuyruğu"],
   ["gecmis", "🎞 Üretilen videolar"],
@@ -159,7 +165,8 @@ export async function gecmisDurumu(o, videoId, durum) {
 
 /** Aynı kalite ve süredeki, yoksa bütün başarılı üretimlerin ortalaması. Veri yoksa null. */
 export function ortalama(gecmis, is) {
-  const tam = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata");
+  if (is?.bolumler) return null; // film yeni üretim değildir: video ortalaması onun için geçersiz
+  const tam = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata" && !String(k.id).startsWith("film_"));
   const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure)) : [];
   const d = (ayni.length ? ayni : tam).slice(0, 10);
   return d.length ? { dk: topla(d, (k) => k.dk) / d.length, usd: topla(d, (k) => k.usd) / d.length } : null;
@@ -333,17 +340,19 @@ async function isKarti(o, id, not = "") {
     is.aciklama ? `\n📝 ${e(kisa(is.aciklama, 700))}` : null,
     is.etiketler?.length ? e(is.etiketler.map((h) => `#${h}`).join(" ")) : null,
     is.ilk_yorum ? `\n💬 ${e(kisa(is.ilk_yorum, 300))}` : null,
+    is.bolumler ? `\n<blockquote expandable>🎞 ${e(kisa(is.bolumler.map((b, n) => `${n + 1}. ${b.baslik}`).join(" • "), 1500))}</blockquote>` : null,
+    is.secim ? `\n🅰️ ${e(is.secim.a)}\n🅱️ ${e(is.secim.b)}` : null,
     is.seslendirmeler?.length ? `\n<blockquote expandable>🎙 ${e(kisa(is.seslendirmeler.join(" "), 1000))}</blockquote>` : null,
   ];
   if (uretiliyor || is.hazir_video) {
-    return ciz(o, s, [[dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)], uretiliyor ? null : [dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")], [dugme("⬅ Kuyruk", "/kuyruk"), ANA]]);
+    return ciz(o, s, [is.bolumler ? null : [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)], uretiliyor ? null : [dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")], [dugme("⬅ Kuyruk", "/kuyruk"), ANA]]);
   }
   await ciz(o, s, [
     kuyruk.length > 1 ? [i > 0 && dugme("⏫ En Başa", `/is_tasi ${is.id} bas`), i > 0 && dugme("🔼", `/is_tasi ${is.id} yukari`), i < kuyruk.length - 1 && dugme("🔽", `/is_tasi ${is.id} asagi`)].filter(Boolean) : null,
     [dugme("✏️ Başlık", `/duzenle baslik ${is.id}`), dugme("✏️ Açıklama", `/duzenle aciklama ${is.id}`), dugme("✏️ Yorum", `/duzenle yorum ${is.id}`)],
-    KALITELER.map((k) => dugme(`${is.cozunurluk === k ? "✅ " : ""}${k.replace("60", "")}`, `/is_kalite ${is.id} ${k}`)),
-    [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)],
-    [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`), dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")],
+    is.bolumler ? null : KALITELER.map((k) => dugme(`${is.cozunurluk === k ? "✅ " : ""}${k.replace("60", "")}`, `/is_kalite ${is.id} ${k}`)),
+    is.bolumler ? null : [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)],
+    [...(is.bolumler ? [] : [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)]), dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")],
     [dugme("⬅ Kuyruk", "/kuyruk"), ANA],
   ]);
 }
@@ -357,17 +366,22 @@ async function isDegistir(o, id, degistir) {
   return true;
 }
 
+const FILM_NOTU = "⚠️ Film hazır bölümlerden birleşir; senaryosu ve kalitesi değişmez.";
+
 /** Senaryoyu yeniden yazar; yeni paket hazır olmadan eski işe dokunmaz. */
 async function yenidenYaz(o, id, istek = "") {
   const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
   if (!is) return isKarti(o, id);
+  if (is.bolumler) return isKarti(o, id, FILM_NOTU);
   const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
   await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null], []);
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5) };
-  const konu = tumIstek ? `${is.konu}\n\nMert'in özel isteği (mutlaka uygula): ${tumIstek}` : is.konu;
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const asilKonu = is.secim ? secimKonusu(is.konu, is.secim) : is.konu;
+  const konu = tumIstek ? `${asilKonu}\n\nMert'in özel isteği (mutlaka uygula): ${tumIstek}` : asilKonu;
   const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar);
   if (!paket) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
-  const yeni = { ...o.a.isKur(is.konu, is.tarz, ayar, paket), id: is.id, ...(tumIstek ? { istek: tumIstek } : {}) };
+  const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
+  const yeni = { ...(is.secim ? secimUygula(kurulan, is.secim) : kurulan), id: is.id, ...(tumIstek ? { istek: tumIstek } : {}) };
   const var_ = await isDegistir(o, id, (_, kuyruk, i) => void (kuyruk[i] = yeni));
   return isKarti(o, id, var_ ? `✅ Senaryo yenilendi.${paket.kusurlar?.length ? ` ⚠️ ${e(paket.kusurlar.join(", "))}` : ""}` : "");
 }
@@ -407,7 +421,7 @@ async function kayitKarti(o, id) {
     [
       k.videoId ? [baglanti("▶️ İzle", `https://youtu.be/${k.videoId}`), dugme("🛠 Videoyu Yönet", `/yt ${k.videoId}`)] : null,
       tekrar ? [dugme("📤 Yalnız Yüklemeyi Tekrarla", `/yukle_tekrar ${k.id}`, "success")] : null,
-      yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), dugme("➡️ Devamını Yaz", `/devam ${k.id}`)] : null,
+      yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), ...(yedek.bolumler ? [] : [yedek.secim ? dugme("🗳 Oylar", "/oylar") : dugme("➡️ Devamını Yaz", `/devam ${k.id}`)])] : null,
       [dugme("⬅ Geçmiş", "/gecmis"), ANA],
     ]
   );
@@ -687,6 +701,8 @@ const yardimEkrani = (o) =>
       "/kuyruk sırala, düzenle, sil • /uret_baslat podu aç ve üret",
       "/otofabrika seri üretim • /video_durum motor • /link pod videoları",
       "/gecmis üretilenler • /senaryo &lt;konu&gt; yalnız metin",
+      "/trend gündemden özgün fikirler • /film bölümleri uzun videoda birleştir",
+      "/secim &lt;konu&gt; A mı B mi diye biten bölüm • /oylar yorum oyları",
       "",
       "<b>📺 YouTube</b>",
       "/videolar yönet • /onaylar yayın bekleyenler",
@@ -820,6 +836,10 @@ export async function panelKomutu(cmd, parts, o) {
       await isKarti(o, p1);
       return true;
     case "/is_kalite":
+      if ((await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === p1)?.bolumler) {
+        await isKarti(o, p1, FILM_NOTU);
+        return true;
+      }
       if (KALITELER.includes(p2)) await isDegistir(o, p1, (is) => (is.cozunurluk === p2 ? false : void (is.cozunurluk = p2)));
       await isKarti(o, p1);
       return true;
@@ -847,7 +867,7 @@ export async function panelKomutu(cmd, parts, o) {
       const kuyruk = await o.a.kuyrukOku(o.env);
       if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
       const { hazir_video, asil_id, ...temiz } = is; // eski dosyayı yeniden yüklemesin, gerçekten üretsin
-      const yeni = { ...temiz, id: `${Date.now().toString(36).slice(-6)}t` };
+      const yeni = { ...temiz, id: `${is.bolumler ? "film_" : ""}${Date.now().toString(36).slice(-6)}t` };
       await yaz(o, "uret_kuyruk", [...kuyruk, yeni]);
       await isKarti(o, yeni.id, "✅ Aynı senaryo kuyruğa eklendi.");
       return true;
