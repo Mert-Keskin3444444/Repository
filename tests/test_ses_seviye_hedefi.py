@@ -1,6 +1,7 @@
 """Faz F ses ölçümü (H4): çıktı -20.0 LUFS geldi, hedef -16.0.
 S3 seviye hedefi + QC uyarısı, S4 kuyruk sıfırları, S6 DC/rumble."""
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -170,3 +171,15 @@ def test_hedefteki_ses_uyari_vermez(qc, tmp_path):
         pytest.skip("ölçüm atlandı")
     if abs(r.get("integrated_lufs", -99) - (-16.0)) <= 1.0:
         assert "seviye_uyarisi" not in r
+
+
+def test_tamamen_sessiz_iz_json_yanitini_bozmaz(qc, tmp_path):
+    """loudnorm sessiz izde -inf verir; sonuç /status yanıtında JSON'a yazılabilmeli."""
+    v = tmp_path / "sessiz.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=160x120:r=60:d=2",
+                    "-f", "lavfi", "-i", "anullsrc", "-shortest", "-c:a", "aac", str(v)], check=True)
+    r = qc.check_audio(str(v), qc.DEFAULT_THRESHOLDS)
+    if r.get("skipped"):
+        pytest.skip("ölçüm atlandı")
+    assert r["pass"] is False and "audio_too_quiet" in r["errors"][0] and r["integrated_lufs"] is None
+    json.dumps(r, allow_nan=False)

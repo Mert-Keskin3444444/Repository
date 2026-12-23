@@ -161,6 +161,7 @@ test("birden çok video: biri hemen, kalanı zamanlayıcıda yazılır; hiçbiri
     tgCall: async () => ({ ok: true, result: { message_id: 1 } }),
     sihirbazAyar: async () => ({ sure: 15, res: "720p60", tts: "oto", yayin: "short", sahne: 3 }),
     TARZLAR: {},
+    konuKaydet: async () => {},
     uretimPaketi: async () => ({ kusurlar: [] }),
     isEkle: async (e, konu, tarz, ayar) => { yazilan.push([konu, ayar.sahne]); return { is: { ...is("x"), konu }, sira: 1 }; },
   });

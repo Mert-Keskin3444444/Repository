@@ -744,3 +744,47 @@ test("Rastgele hiçbir yoldan konu listesi göstermez: eski düğmeler, menüler
   for (const yol of yollar) await dene((b) => b.dokun(yol));
   for (const yazi of ["🎲 Rastgele", "rasgele", "rastgele konu seç", "Rastgele video yap"]) await dene((b) => b.yaz(yazi));
 });
+
+test("Rastgele eski konuları hatırlar: ekleri değişmiş tekrar elenir, sıradaki modele yeni konu yazdırılır", async () => {
+  const eski = "Emekli marangoz Cem dağ köyündeki eski kulenin çatısında sönen mum ışığını yeniden yakar";
+  const tekrar = "Marangoz Cem emekliliğinde dağ köyünün kulesinde, çatıdaki mumun ışığını yakmaya tırmanır";
+  const taze = "Uçmayı bilmeyen penguen buz pistinde rakip martıyı kızakla geçip kupayı düşürür";
+  const doldur = Array.from({ length: 149 }, (_, i) => `konu${i}a konu${i}b konu${i}c konu${i}d`);
+  let n = 0;
+  const b = kur({
+    kv: { konu_gecmisi: JSON.stringify([eski, ...doldur]), son_tarzlar: JSON.stringify(["korku", "anime"]) },
+    groq: (g) => (kararIstegi(g) ? { adaylar: [aday(n++ ? taze : tekrar, 9, { tarz: "viral" })] } : paket(6)),
+  });
+  await b.dokun("/uret_rastgele");
+  assert.equal(n, 2);
+  assert.equal(b.kuyruk()[0].konu, taze);
+  const gecmis = JSON.parse(b.store.get("konu_gecmisi"));
+  assert.deepEqual([gecmis.length, gecmis.at(-1), gecmis.includes(eski)], [150, taze, false]);
+  // Metin listesinden düşen konu dizinde kalır: aynı hikâye yine elenir.
+  n = 0;
+  await b.dokun("/uret_rastgele");
+  assert.equal(n, 3);
+  assert.notEqual(b.kuyruk()[1].konu, tekrar);
+  assert.deepEqual(JSON.parse(b.store.get("son_tarzlar")).slice(0, 3), ["korku", "anime", "viral"]);
+  const istek = b.kayit.groq.find(kararIstegi).messages[1].content;
+  assert.ok(!istek.includes("- korku:") && istek.includes("- viral:"));
+});
+
+test("aynı cümle kalıbındaki aday, farklı kurulan adaya yenilir; her istekte olay iskeletleri değişir", async () => {
+  const kalip = "Küçük tamirci Ela fırtına balonları patlamadan önce kayıp dişçiyi bulmalı";
+  const farkli = "Uçmayı bilmeyen penguen buz pistinde rakip martıyı kızakla geçip kupayı düşürür";
+  const istekler = new Set();
+  for (let i = 0; i < 5; i++) {
+    const b = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday(kalip, 9), aday(farkli, 7)] } : paket(6)) });
+    await b.dokun("/uret_rastgele");
+    assert.equal(b.kuyruk()[0].konu, farkli);
+    istekler.add(b.kayit.groq.find(kararIstegi).messages[1].content.split("iskeletleri sırasıyla:")[1].split("Kahramanlar")[0]);
+  }
+  assert.equal(istekler.size, 5);
+});
+
+test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.dokun("/uret kapıdan geçen ışık");
+  assert.deepEqual(JSON.parse(b.store.get("konu_gecmisi")), ["kapıdan geçen ışık"]);
+});

@@ -74,3 +74,34 @@ def test_kisaltma_harf_adiyla_okunur(tts, girdi, beklenen):
                                    "Bu ÇOK güzel oldu", "Bunu BEN yaptım", "Sen NE dedin?", "Hadi GEL buraya"])
 def test_kisaltma_olmayan_dokunulmaz(tts, girdi):
     assert tts.metni_hazirla(girdi) == girdi
+
+
+@pytest.mark.parametrize("girdi,beklenen", [
+    ("22.12.2026 tarihinde", "yirmi iki aralık iki bin yirmi altı tarihinde"),
+    ("29/10/1923'te kuruldu", "yirmi dokuz ekim bin dokuz yüz yirmi üçte kuruldu"),
+    ("2026-01-05", "beş ocak iki bin yirmi altı"),
+    ("1. Dünya Savaşı", "birinci Dünya Savaşı"),
+    ("Savaştan sonra 2. Dünya Savaşı çıktı.", "Savaştan sonra ikinci Dünya Savaşı çıktı."),
+    ("Kral 15. Louis öldü.", "Kral on beşinci Louis öldü."),
+    ("Yaşım 25. Sonra geldim.", "Yaşım yirmi beş. Sonra geldim."),
+    ("4'ü kaldı, 4'e indi, 24'ünde, 4'te", "dördü kaldı, dörde indi, yirmi dördünde, dörtte"),
+    ("3-5 kişi", "üç ila beş kişi"),
+    ("1914-1918 arası", "bin dokuz yüz on dört ile bin dokuz yüz on sekiz arası"),
+    ("%20-30 arttı", "yüzde yirmi ila otuz arttı"),
+    ("Maç 2-1 bitti, 7/24 açık", "Maç iki bir bitti, yedi yirmi dört açık"),
+    ("Hava -5 derece", "Hava eksi beş derece"),
+    ("1/2 pay", "bir bölü iki pay"),
+    ("%3,5'i ve 1,4'ü", "yüzde üç virgül beşi ve bir virgül dördü"),
+    ("Apollo-11 indi", "Apollo on bir indi"),
+    ("1939-1945 yılları arasında", "bin dokuz yüz otuz dokuz ile bin dokuz yüz kırk beş yılları arasında"),
+    ("saat 10:00'da, 9:00-17:30", "saat onda, dokuz ila on yedi otuz"),
+    ("-40°C soğuk, 5 km'lik yol, 100 m² alan", "eksi kırk derece soğuk, beş kilometrelik yol, yüz metrekare alan"),
+    ("120 km/sa hızla, 3x hızlı", "saatte yüz yirmi kilometre hızla, üç kat hızlı"),
+    ("$5 milyon, 5₺, 3,5€", "beş milyon dolar, beş lira, üç virgül beş avro"),
+    ("A4 kağıdı, F16 uçağı, 5 masa", "A dört kağıdı, Fe on altı uçağı, beş masa"),
+    ("1000000000000000", "bir katrilyon"),
+    ("1234567890123456789", "bir iki üç dört beş altı yedi sekiz dokuz sıfır bir iki üç dört beş altı yedi sekiz dokuz"),
+    ("10.000-20.000 yıl", "on bin ila yirmi bin yıl"),
+])
+def test_tarih_sira_aralik_eksi_ve_ek(tts, girdi, beklenen):
+    assert tts.metni_hazirla(girdi) == beklenen

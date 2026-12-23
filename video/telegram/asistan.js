@@ -376,6 +376,7 @@ async function uzunIs(o, v, butce) {
     const paket = await a.uretimPaketi(env, konu, tarz, ayar, bitis - Date.now());
     if (!paket) throw new Error("Yapay zekâ senaryoyu tamamlayamadı");
     const { is, sira } = await a.isEkle(env, konu, tarz, ayar, paket);
+    if (v.konu) await a.konuKaydet(env, konu).catch(() => {}); // Mert'in konusu da bir daha önerilmesin
     await gonder(
       o,
       [

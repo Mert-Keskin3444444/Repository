@@ -16,7 +16,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 API_KEY = os.getenv("RUNPOD_API_KEY", "")
 POD_ID  = os.getenv("RUNPOD_POD_ID", "")
@@ -55,7 +55,7 @@ def cmd_wait_ready(timeout: int = 300) -> str:
     while time.time() < deadline:
         try:
             data = _req("GET", f"/pods/{POD_ID}")
-            ports = data.get("runtime", {}).get("ports", [])
+            ports = (data.get("runtime") or {}).get("ports") or []
             for p in ports:
                 if p.get("privatePort") == 7860:
                     ip   = p.get("ip")

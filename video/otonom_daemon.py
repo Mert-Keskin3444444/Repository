@@ -38,6 +38,7 @@ EN_FAZLA_DENEME = 2
 IS_SINIRI_SEC = int(os.environ.get("MERT_IS_SINIRI_SEC", "10800"))
 NABIZ_SEC = 600
 _is_bitis = float("inf")
+_yazilamayan: dict = {}      # disk dolu/salt okunurken yazılamayan iş durumları
 DURUM_DOSYASI = os.environ.get("MERT_DURUM_DOSYASI", "/workspace/queue/otonom_isler.json")
 
 
@@ -78,17 +79,33 @@ def bildir(payload: dict, deneme: int = 3) -> bool:
 def _durum_oku() -> dict:
     try:
         with open(DURUM_DOSYASI, encoding="utf-8") as f:
-            return json.load(f)
+            durum = json.load(f)
     except (OSError, ValueError):
-        return {}
+        durum = {}
+    return {**durum, **_yazilamayan}
 
 
 def _durum_yaz(durum: dict) -> None:
-    os.makedirs(os.path.dirname(DURUM_DOSYASI), exist_ok=True)
+    """Diske yazılamazsa durum bellekte tutulur: exception, YouTube'a yüklenmiş işi baştan ürettirip ikinci kez yükletirdi."""
     gecici = f"{DURUM_DOSYASI}.tmp"
-    with open(gecici, "w", encoding="utf-8") as f:
-        json.dump(dict(list(durum.items())[-200:]), f, ensure_ascii=False)
-    os.replace(gecici, DURUM_DOSYASI)
+    try:
+        os.makedirs(os.path.dirname(DURUM_DOSYASI), exist_ok=True)
+        with open(gecici, "w", encoding="utf-8") as f:
+            json.dump(dict(list(durum.items())[-200:]), f, ensure_ascii=False)
+        os.replace(gecici, DURUM_DOSYASI)
+        _yazilamayan.clear()
+    except OSError as exc:
+        _yazilamayan.update(durum)
+        print(f"[daemon] iş durumu diske yazılamadı, bellekte tutuluyor: {exc}", flush=True)
+
+
+def _bekleyen_is_var() -> bool:
+    """Kapanmadan hemen önce kuyruğa son bakış. Bitmiş ama listeden henüz düşmemiş işler sayılmaz."""
+    try:
+        durum = _durum_oku()
+        return any(not durum.get(str(j.get("id", "")), {}).get("bitti") for j in fetch_queue().get("queue") or [])
+    except Exception:
+        return False
 
 
 def isi_bitir(payload: dict) -> None:
@@ -114,11 +131,13 @@ def siradaki_is(queue: list[dict]) -> dict | None:
                 _durum_yaz(durum)
             continue
         if kayit.get("deneme", 0) >= EN_FAZLA_DENEME:
+            hazir = str(kayit.get("hazir") or "")       # video üretilmiş, yalnız yükleme yarım: emek boşa gitmesin
             isi_bitir({"id": jid, "message": f"❌ ÜRETİM BIRAKILDI: {job.get('baslik') or job.get('konu')}\n"
-                                             f"{EN_FAZLA_DENEME} denemede de tamamlanamadı: {kayit.get('hata', 'pod yarıda kapandı')}"})
+                                             f"{EN_FAZLA_DENEME} denemede de tamamlanamadı: {kayit.get('hata', 'pod yarıda kapandı')}",
+                       **({"tekrar": {**job, "hazir_video": hazir}} if os.path.isfile(hazir) else {})})
             durum = _durum_oku()
             continue
-        durum[jid] = {"deneme": kayit.get("deneme", 0) + 1, "hata": kayit.get("hata", "pod yarıda kapandı")}
+        durum[jid] = {**kayit, "deneme": kayit.get("deneme", 0) + 1, "hata": kayit.get("hata", "pod yarıda kapandı")}
         _durum_yaz(durum)
         return job
     return None
@@ -300,6 +319,9 @@ def process_job(job: dict, yt_mode: str) -> None:
 
     # Onceki denemede uretilip yuklenemeyen video: yeniden render etmeden yalniz yayinla
     hazir = str(job.get("hazir_video") or "")
+    yarim = str(_durum_oku().get(jid, {}).get("hazir") or "")       # pod yükleme sırasında kapanmışsa
+    if not hazir and os.path.isfile(yarim):
+        hazir = yarim
     if hazir:
         var = os.path.isfile(hazir)
         _yayinla_ve_bitir(job, metin, yt_mode, hazir if var else None, yayin_turu != "video", True, t0,
@@ -339,6 +361,9 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         engel = "ses eklenemedi (sessiz video yüklenmez)"
     else:
         asama("2/2 YouTube'a yükleniyor")
+        durum = _durum_oku()
+        durum[jid] = {**durum.get(jid, {}), "hazir": os.path.abspath(mp4_path)}
+        _durum_yaz(durum)
         yayin = youtube_yayinla(mp4_path, metin, is_vertical, otomatik=yt_mode == "auto")
         engel = yayin["hata"]
 
@@ -436,6 +461,10 @@ def main() -> None:
             print(f"[daemon] kuyruga ulasilamadi: {type(exc).__name__}: {exc}")
             sinir = max(IDLE_STOP_SEC, ERISIM_YOK_STOP_SEC)
         if os.environ.get("MERT_AUTO_STOP", "1").strip() == "1" and time.time() - max(son_is, son_aktivite()) >= sinir:
+            # Arşiv gönderimi dakikalar sürebilir; o arada gelen iş kapanan podda kalmasın
+            if sinir == IDLE_STOP_SEC and _bekleyen_is_var():
+                time.sleep(POLL_SEC)
+                continue
             if not kapanis_denemesi:
                 bildir({"kapaniyor": True, "message": f"🧹 Kuyruk bitti, pod {sinir} sn boşta kaldı ve kapatılıyor ($0/saat)."}, deneme=1)
             if terminate_self_pod():

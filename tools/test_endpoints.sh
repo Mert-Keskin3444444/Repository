@@ -61,12 +61,12 @@ else
 fi
 
 # ------------------------------------------------------------------
-# 4. POST /generate (small, 1 clip, 1 step)
+# 4. POST /generate (720p, 1 klip, 1 adım)
 # ------------------------------------------------------------------
 code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 300 \
   -X POST "$HOST/generate" \
   -H "Content-Type: application/json" \
-  -d '{"prompt":"a cat walking","resolution":"small","duration":0,"steps":1,"enhance":false,"seed":1}')
+  -d '{"prompt":"a cat walking","resolution":"720p","duration":0,"steps":1,"enhance":false,"seed":1}')
 case "$code" in
   200) pass "POST /generate → 200 (video üretildi)" ;;
   503) skip "POST /generate → 503 (model hazır değil / kuyruk dolu — normal)" ;;
@@ -137,7 +137,7 @@ fi
 # ------------------------------------------------------------------
 # 9. GET /estimate
 # ------------------------------------------------------------------
-code=$(http_status "$HOST/estimate?duration=5&resolution=small")
+code=$(http_status "$HOST/estimate?duration=5&resolution=720p")
 if [ "$code" = "200" ]; then
   pass "GET /estimate → 200"
 else
