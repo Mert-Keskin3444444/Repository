@@ -714,11 +714,11 @@ test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su k
 });
 
 test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yeniden yazdırılır, sahne sahne ölçek istenir", async () => {
-  const uret = async (ekler) => {
+  const uret = async (ekler, konu = "kapı") => {
     const p = paket(3);
     ekler.forEach((x, i) => { p.sahneler[i].prompt += x; });
     const b = kur({ groq: () => p });
-    await b.dokun("/uret kapı");
+    await b.dokun(`/uret ${konu}`);
     return { metin: b.son().text, istek: b.kayit.groq[0].messages[1].content };
   };
   const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A medium shot drifts."];
@@ -728,6 +728,10 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium shot drifts."])).metin, /⚠️/);
   assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium-wide shot drifts."])).metin, /⚠️/);
+  // Kamera ya da seyirci konunun içindeyse kusur değildir.
+  assert.doesNotMatch((await uret(["It turns the camera over and loads film."])).metin, /kameraya bakıyor/);
+  assert.doesNotMatch((await uret(["It sings, facing the audience."], "Konser gecesi son şarkı")).metin, /kameraya bakıyor/);
+  assert.doesNotMatch((await uret(["It looks at the camera on the table."], "Yaşlı fotoğrafçının son karesi")).metin, /kameraya bakıyor/);
   // Lens, süre ve açı sözcükleri ölçek değildir.
   assert.doesNotMatch((await uret(["A long tracking shot at waist height.", "A wide-angle close-up shot pushes in.", "A wide-aperture medium shot drifts."])).metin, /⚠️/);
   assert.doesNotMatch((await uret(["A long-lens close shot of its face.", "A wide-angle tracking shot.", "A long tracking shot."])).metin, /⚠️/);
