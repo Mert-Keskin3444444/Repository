@@ -34,6 +34,7 @@ function kur({ kv = KV(), pods = [], ytYok = false } = {}) {
     if (url.includes("api.telegram.org")) { tg.push({ metod: url.split("/").pop(), ...b }); return Response.json({ ok: true, result: { url: "https://w/", message_id: 1 } }); }
     if (url.includes("runpod.io")) {
       gql.push(b.query);
+      if (b.query.includes("podFindAndDeploy")) await new Promise((r) => setTimeout(r, 40)); // gerçek açılış anında bitmez
       if (b.query.includes("podStop")) return Response.json({ data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
       if (b.query.includes("podFindAndDeploy")) return Response.json({ data: { podFindAndDeployOnDemand: { id: "y", name: "mert-engine-a40-auto" } } });
       return Response.json({ data: { myself: { clientBalance: 9, currentSpendPerHr: 0.1, pods } } });
