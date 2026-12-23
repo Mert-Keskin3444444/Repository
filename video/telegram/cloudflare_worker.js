@@ -1174,6 +1174,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       const { ok, hata } = await podDurdur(env, p.id);
       if (!ok) kalan.push(`${p.name} (${p.id}): ${hata}`);
     }
+    if (running.length && !kalan.length) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // yarıda kalan iş "üretiliyor" görünüp kilitlenmesin
     const note = kalan.length
       ? `❌ ${kalan.length} pod DURDURULAMADI, ücret yazmaya devam ediyor:\n${kalan.join("\n")}`
       : running.length
@@ -2014,6 +2015,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   let routeHits = "";
   const norm = cmdText
     .toLowerCase()
+    .replace(/\u0307/g, "")
     .replace(/ı/g, "i")
     .replace(/ğ/g, "g")
     .replace(/ü/g, "u")
@@ -2530,9 +2532,13 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
   return lastErr ? `AI hatası: ${lastErr}` : "Şu an yanıt üretilemedi, tekrar dener misin?";
 }
 
+// Konu sayılmayan sözler: "video yap", "fikir ver" konusuz istektir, konusu "yap" olan iş açmamalı; asistan yanıtlar.
+const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun)$/;
+
 function detectNaturalIntent(text) {
   const t = text
     .toLowerCase()
+    .replace(/\u0307/g, "") // "İ" küçülünce ardında birleşen nokta kalır: "İstatistik" tanınmazdı
     .replace(/ı/g, "i")
     .replace(/ğ/g, "g")
     .replace(/ü/g, "u")
@@ -2597,15 +2603,17 @@ function detectNaturalIntent(text) {
   if (/^(yorum|yorumlar|son yorumlar)$/.test(t)) return "/yorumlar";
   if (/^(kuyruk|uret liste|liste uretim|kuyu)$/.test(t)) return "/uret_liste";
   if (/^(unut|sifirla|hafiza sil|temizle hafiza)$/.test(t)) return "/unut";
-  if (/^(uret|video yap|bolum yap)\b/.test(t) && t.split(/\s+/).length >= 2) {
-    return `/uret ${text.split(/\s+/).slice(1).join(" ")}`;
+  const konulu = (atla) => !t.split(" ").slice(atla).every((x) => KONUSUZ.test(x));
+  const kalan = (atla) => text.replace(/^[^\p{L}\p{N}]+/u, "").split(/\s+/).slice(atla).join(" ");
+  const uret = t.match(/^(uret|video yap|bolum yap)\b/)?.[1];
+  if (uret) {
+    const atla = uret.split(" ").length;
+    return konulu(atla) ? `/uret ${kalan(atla)}` : null;
   }
   if (/^(ara|arastir|google|bul|internetten)\b/.test(t) && t.split(/\s+/).length >= 2) {
     return `/ara ${text.split(/\s+/).slice(1).join(" ")}`;
   }
-  if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && t.split(/\s+/).length >= 2) {
-    return `/senaryo ${text.split(/\s+/).slice(1).join(" ")}`;
-  }
+  if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && konulu(1)) return `/senaryo ${kalan(1)}`;
   if (/\b(link|indir|video\s*url)\b/.test(t)) return "/link";
   if (/\b(ozellikler|ozelliklerin|neler yapabil|ne yapabil|ne ise yari|yetenekler|nasıl kullan|nasil kullan)\b/.test(t)) return "/yardim";
   if (/\b(panel|menu|komut|buton|yardim)\b/.test(t) && t.split(/\s+/).length <= 5) return "/panel";
