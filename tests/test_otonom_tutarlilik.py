@@ -55,11 +55,18 @@ def test_baska_yerdeki_sahne_ana_mekani_tasimaz():
     # Yer değişmiyorsa ayrım eskisiyle aynı
     b, o, s = k.ortak_ayir(SAHNELER)
     assert k.yerlere_ayir(SAHNELER) == (b, b, o, s, [""] * 3)
-    # Ana mekânda tek sahne: dünya tarifi yine ana görsele girer
-    _, bas, ozel, _, yerler = k.yerlere_ayir(YERLI[:2])
-    assert DUNYA in bas and yerler[0] == "" and ozel[0]
-    # Bütün sahneler ayrı yerde: hepsi kendi yerinde
-    assert all(k.yerlere_ayir(YERLI[1:3])[4])
+    # Ana mekânda iki sahne yoksa ayrım yapılmaz
+    for x in (YERLI[:2], YERLI[1:3]):
+        b, o, s = k.ortak_ayir(x)
+        assert k.yerlere_ayir(x) == (b, b, o, s, [""] * 2)
+
+
+@pytest.mark.parametrize("adet", [2, 3])
+def test_eski_duzende_inside_ile_baslayan_eylem_yeni_yer_sayilmaz(adet):
+    eylem = ["He runs. Dust rises", "Inside the workshop, he leaps over the bench. Tools fall", "He stops. Wind blows"][:adet]
+    sahneler = [". ".join([KAHRAMAN, DUNYA, e, STIL]) + "." for e in eylem]
+    _, bas, ozel, _, yerler = k.yerlere_ayir(sahneler)
+    assert bas == f"{KAHRAMAN}. {DUNYA}." and ozel == [e + "." for e in eylem] and not any(yerler)
 
 
 def test_yeni_yer_bir_kez_cizilir_sonraki_sahne_ona_bakar(tmp_path, monkeypatch):

@@ -74,13 +74,14 @@ def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[st
     kahraman, ozel, son = ortak_ayir(sahneler)
     yerler = [_cumleler(o)[0] if kahraman and BASKA_YER.match(o) else "" for o in ozel]
     ana = [i for i, y in enumerate(yerler) if not y]
-    if len(ana) in (0, len(ozel)):
-        return kahraman, kahraman, ozel, son, [""] * len(ozel) if ana else yerler
-    # Ana mekânda tek sahne varsa dünya tarifi eylemden ayrılamaz: son cümlesi dışında hepsi ortak baş sayılır
-    ek, kisa, _ = ortak_ayir([ozel[i] for i in (ana if len(ana) > 1 else ana * 2)])
+    ek, kisa, _ = ortak_ayir([ozel[i] for i in ana])
+    # Dünya tarifi bütün sahnelerde varsa ek boş çıkar: "Inside" ile başlayan sahne metni yer cümlesi değil, eylemdir.
+    # Ana mekânda en az iki sahne yoksa dünya tarifi eylemden ayrılamaz. İkisinde de ayrım yapılmaz.
+    if len(ana) == len(ozel) or not ek:
+        return kahraman, kahraman, ozel, son, [""] * len(ozel)
     for i, o in zip(ana, kisa):
         ozel[i] = o
-    return kahraman, " ".join(x for x in (kahraman, ek) if x), ozel, son, yerler
+    return kahraman, f"{kahraman} {ek}", ozel, son, yerler
 
 
 def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
