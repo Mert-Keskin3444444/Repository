@@ -260,6 +260,18 @@ def _latest_mp4_fps(newest_path: str) -> float | None:
         return None
 
 
+def _dikey_mi(mp4_path: str) -> bool | None:
+    """Dosyanin gercek yonu; olculemezse None."""
+    try:
+        out = subprocess.check_output(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", mp4_path],
+            text=True, stderr=subprocess.DEVNULL, timeout=15)
+        en, boy = (int(x) for x in out.strip().split("x")[:2])
+        return boy > en
+    except Exception:
+        return None
+
+
 def _fetch_runpod_balance() -> float | None:
     """RunPod GraphQL uzerinden kalan bakiyeyi ($) dondurur; hata olursa None."""
     if not RUNPOD_API_KEY:
@@ -389,6 +401,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         engel = "video üretilemedi"
     elif "60" in res and (fps is None or fps < 50):
         engel = f"video {'fps ölçülemedi' if fps is None else f'{fps:.1f} fps'} (60 fps zorunlu)"
+    elif (yon := _dikey_mi(mp4_path)) is not None and job.get("yayin_turu") in ("short", "video") and yon != (job["yayin_turu"] == "short"):
+        engel = f"biçim yanlış: {'yatay video' if yon is False else 'dikey Short'} çıktı, {'dikey Short' if yon is False else 'yatay video'} seçilmişti"
     elif not aud_ok:
         engel = "ses eklenemedi (sessiz video yüklenmez)"
     else:

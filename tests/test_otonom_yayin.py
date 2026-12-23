@@ -411,3 +411,26 @@ def test_4k_kapak_youtube_sinirini_asmaz(tmp_path):
     subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=2160x3840:d=2:r=5,noise=alls=12", "-preset", "ultrafast", v],
                    capture_output=True, check=True)
     assert y.kapak_uret(v, "Deneme Başlığı", k) and y._boyut(k) == (720, 1280) and Path(k).stat().st_size < 2_000_000
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+@pytest.mark.parametrize("secim, boyut, yayinlanir", [("short", "90x160", True), ("video", "160x90", True), ("short", "160x90", False), ("video", "90x160", False)])
+def test_yanlis_bicimde_cikan_video_yuklenmez(daemon, tmp_path, secim, boyut, yayinlanir):
+    mp4 = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=s={boyut}:r=60:d=0.2", str(mp4)], check=True)
+    yuklenen, giden = [], []
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: 7.0)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yuklenen.append(dikey) or
+                   {"ok": True, "video_id": "VID", "url": "u", "hata": "", "uyarilar": []})
+    d._yayinla_ve_bitir({**YENI, "id": "a", "yayin_turu": secim}, y.is_metinleri(YENI), "auto", str(mp4), secim == "short", True, 0.0, [], lambda _: None)
+    assert yuklenen == ([secim == "short"] if yayinlanir else [])
+    assert ("biçim yanlış" in giden[0]["message"]) is not yayinlanir
+
+
+@pytest.mark.parametrize("dikey, adres", [(True, "https://www.youtube.com/shorts/VID"), (False, "https://youtu.be/VID")])
+def test_paylasilan_adres_bicime_uyar(monkeypatch, tmp_path, dikey, adres):
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda *a: "VID")
+    monkeypatch.setattr(y, "kapak_uret", lambda *a: False)
+    assert y.youtube_yayinla(str(tmp_path / "v.mp4"), y.is_metinleri(YENI), dikey, False)["url"] == adres

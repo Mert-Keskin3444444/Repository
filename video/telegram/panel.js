@@ -126,6 +126,12 @@ const DURUMLAR = { yayinda: "✅", onay: "🔔", yuklenemedi: "⚠️", hata: "�
 const DURUM_ADI = { yayinda: "Yayında", onay: "Onayını bekliyor", yuklenemedi: "Hazır, YouTube'a yüklenemedi", hata: "Üretilemedi", gizli: "Gizli" };
 const gecmisOku = (o) => oku(o, "uretim_gecmis", []);
 
+/** youtu.be ve watch adresi Short'u da yatay video kutusunda gösterir; Short yalnız /shorts/ adresiyle dikey açılır. */
+export const izlemeAdresi = (videoId, tur) => (tur === "short" ? `https://www.youtube.com/shorts/${videoId}` : `https://youtu.be/${videoId}`);
+export const videoAdresi = async (o, videoId) => izlemeAdresi(videoId, (await gecmisOku(o)).find((k) => k.videoId === videoId)?.tur);
+/** Daemon'un ölçtüğü tür: 3 dakikayı aşan dikey film Short değildir. */
+export const bildirimTuru = (metin) => (/📱 Short/.test(metin) ? "short" : /🖥 Video/.test(metin) ? "video" : "");
+
 /** Biten işi geçmişe yazar. Süre, maliyet ve adres daemon'un bildirim metnindedir (otonom_daemon._yayinla_ve_bitir). */
 export async function gecmiseYaz(o, is, body) {
   const gecmis = await gecmisOku(o);
@@ -137,7 +143,7 @@ export async function gecmiseYaz(o, is, body) {
   const kayit = {
     id: String(body.id),
     baslik: is?.baslik || body.yayin?.baslik || kisa(metin.split("\n")[0].replace(/^.*?:\s*/, ""), 90),
-    tur: is?.yayin_turu || "short",
+    tur: bildirimTuru(metin) || is?.yayin_turu || "short",
     sure: is?.sure || 0,
     res: is?.cozunurluk || "",
     videoId,
@@ -427,10 +433,10 @@ async function kayitKarti(o, id) {
       `${DURUM_ADI[k.durum]} • ${tarih(k.ts)}`,
       `${turu(k.tur)} • ${k.sure || "?"} sn • ${e(k.res || "?")}${k.dk ? ` • ${k.dk} dk • ${para(k.usd)}` : ""}`,
       yedek?.konu ? `\n🎯 ${e(kisa(yedek.konu, 400))}` : null,
-      k.videoId ? `\nhttps://youtu.be/${k.videoId}` : null,
+      k.videoId ? `\n${izlemeAdresi(k.videoId, k.tur)}` : null,
     ],
     [
-      k.videoId ? [baglanti("▶️ İzle", `https://youtu.be/${k.videoId}`), dugme("🛠 Videoyu Yönet", `/yt ${k.videoId}`)] : null,
+      k.videoId ? [baglanti("▶️ İzle", izlemeAdresi(k.videoId, k.tur)), dugme("🛠 Videoyu Yönet", `/yt ${k.videoId}`)] : null,
       tekrar ? [dugme("📤 Yalnız Yüklemeyi Tekrarla", `/yukle_tekrar ${k.id}`, "success")] : null,
       yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), ...(yedek.bolumler ? [] : [yedek.secim ? dugme("🗳 Oylar", "/oylar") : dugme(yedek.dizi ? "➡️ Sonraki Bölüm" : "➡️ Devamını Yaz", `/devam ${k.id}`)])] : null,
       [dugme("⬅ Geçmiş", "/gecmis"), ANA],
@@ -480,6 +486,7 @@ async function videoKarti(o, id, not = "") {
   const g = v.status?.privacyStatus;
   const z = plan.find((p) => p.videoId === id);
   const izl = Number(t.viewCount || 0);
+  const adres = await videoAdresi(o, id);
   await ciz(
     o,
     [
@@ -495,9 +502,9 @@ async function videoKarti(o, id, not = "") {
     ],
     [
       g === "public"
-        ? [baglanti("▶️ İzle", `https://youtu.be/${id}`), dugme("🔒 Gizliye Al", `/yt_gizle ${id}`, "danger")]
+        ? [baglanti("▶️ İzle", adres), dugme("🔒 Gizliye Al", `/yt_gizle ${id}`, "danger")]
         : [dugme("🚀 Herkese Aç", `/yayinla ${id}`, "success"), z ? dugme("⏰ Zamanı İptal Et", `/zamanla ${id} iptal`) : dugme("⏰ Zamanla", `/zamanla ${id}`)],
-      g === "public" ? null : [baglanti("▶️ İzle", `https://youtu.be/${id}`)],
+      g === "public" ? null : [baglanti("▶️ İzle", adres)],
       [dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
       [dugme("🌍 8 Dile Çevir", `/ceviri ${id}`), dugme("🔄 Yenile", `/yt ${id}`)],
       [dugme("⬅ Videolarım", "/videolar"), ANA],

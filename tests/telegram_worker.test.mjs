@@ -633,7 +633,7 @@ test("yalnız duran veya bakan sahne ve olay örgüsü olmayan senaryo yeniden y
 const kararIstegi = (g) => g.messages[1].content.includes('"adaylar"');
 const aday = (fikir, puan, ek = {}) => ({ fikir, tarz: "korku", sure: 30, bicim: "video", neden: "Kapının ardı son saniyeye kadar görünmüyor.", puan: { kanca: puan, merak: puan, duygu: puan, gorsellik: puan, paylasim: puan }, ...ek });
 
-test("Rastgele hiçbir şey sormaz: en güçlü adayı, tarzı, süreyi ve biçimi kendi seçer; pod açmaz", async () => {
+test("Rastgele hiçbir şey sormaz: en güçlü adayı, tarzı ve süreyi kendi seçer; pod açmaz", async () => {
   const zayif = "Yaşlı balıkçı fırtına kopmadan kıyıdaki son tekneyi kurtarmaya çalışır ama ip kopar";
   const guclu = "Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar";
   const eski = "Küçük tilki kuruyan nehirde son su birikintisine yarışarak ulaşmaya çalışır";
@@ -643,7 +643,7 @@ test("Rastgele hiçbir şey sormaz: en güçlü adayı, tarzı, süreyi ve biçi
   });
   await b.dokun("/uret_rastgele");
   const [is] = b.kuyruk();
-  assert.deepEqual([is.konu, is.tarz, is.sure, is.sahneler, is.yayin_turu, is.cozunurluk], [guclu, "korku", 30, 6, "video", "1080p60"]);
+  assert.deepEqual([is.konu, is.tarz, is.sure, is.sahneler, is.yayin_turu, is.cozunurluk], [guclu, "korku", 30, 6, "short", "1080p60"]);
   assert.match(b.son().text, /HER ŞEYE KARAR VERDİM[\s\S]*son saniyeye kadar/);
   assert.ok(!b.acti());
   // "Başkasını bul" önceki işi kuyrukta bırakmaz; AI susarsa da konu bulunur ama yarım paket kuyruğa girmez.
@@ -808,4 +808,27 @@ test("hayvan kahramanda el ve kol olumsuz kalıpta bile prompta girmez; insan ka
   const insan = await yaz("A tall fisherman with a grey beard, rough hands, a yellow raincoat, no gloves and black rubber boots", " He waves without hands on the rail.");
   assert.match(insan, /rough hands/);
   assert.match(insan, /without hands on the rail/);
+});
+
+test("Rastgele'de biçim kullanıcının seçimidir: AI ne derse desin Short dikey, video yatay yazılır", async () => {
+  for (const [secim, digeri, oran] of [["short", "video", "vertical 9:16"], ["video", "short", "widescreen 16:9"]]) {
+    const b = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Uçmayı bilmeyen penguen rakip martıyı kızakla geçip kupayı düşürür", 9, { bicim: digeri })] } : paket(6)) });
+    await b.dokun(`/uret_yayin ${secim}`);
+    await b.dokun("/uret_rastgele");
+    assert.equal(b.kuyruk()[0].yayin_turu, secim);
+    assert.ok(b.kayit.groq.some((g) => g.messages[1].content.includes(oran)));
+    const yedek = kur({ kv: { wiz_yayin: secim }, groq: (g) => (kararIstegi(g) ? undefined : paket(3)) });
+    await yedek.dokun("/uret_rastgele");
+    assert.equal(yedek.kuyruk()[0].yayin_turu, secim);
+  }
+});
+
+test("Short /shorts/ adresiyle, yatay video youtu.be adresiyle paylaşılır", async () => {
+  for (const [tur, ad, adres] of [["short", "📱 Short", "https://www.youtube.com/shorts/abcdefghijk"], ["video", "🖥 Video", "https://youtu.be/abcdefghijk"]]) {
+    const b = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "K", yayin_turu: tur }]) } });
+    await b.api("/kuyruk_api/done", { id: "a", message: `✅ HAZIR\n${ad} • 15 sn`, yayin: { videoId: "abcdefghijk", yorum: "", baslik: "B" } });
+    assert.equal(dugmeler(b.son())[0].url, adres);
+    await b.dokun("/yayinla abcdefghijk");
+    assert.ok(b.son().text.includes(adres));
+  }
 });
