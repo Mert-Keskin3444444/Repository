@@ -52,15 +52,19 @@ BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
 
 # Çekim ölçeği. Yalnız "waist-up shot" ya da "over-the-shoulder shot" yazınca model ana görselin tam boy kadrajını kopyalıyor;
 # neyin kadraj dışında kaldığı promptun başında söylenince gerçekten yaklaşıyor. Ölçek yazılmamışsa hiçbir şey eklenmez.
+# "Close-up of X": X yüz ya da kişi değilse ayrıntı çekimidir, yoksa lamba istenirken kahramanın yüzü çizilir.
+KISI = (r"(?:\W+\w+){0,3}?\W+(?:face|eyes?|gaze|expression|head|man|woman|boy|girl|child|character|hero|him|her(?=\W*(?:[.,;]|$|\bas\b|\bwhile\b)))\b")
 KADRAJLAR = (
     (r"\bover[- ]the[- ]shoulder\b", "Over-the-shoulder shot, camera close behind the character: the back of the head and one shoulder "
      "fill the near side of the frame, everything below the chest is outside the frame."),
-    (r"\bclose-?ups? (?:shot )?of (?:\w+ )?(?:work|object|details?)\b|\b(?:insert|macro)\b[^.]*\bshot\b",
+    (r"\bclose-?ups?(?: shot)? (?:of|on)\b(?!" + KISI + r")|\b(?:insert|macro)\b[^.,;]*\bshot\b",
      "Detail close-up from very near: the point where the action happens fills the frame."),
-    (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.]*\bshot\b|\bprofile shot\b",
+    (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.,;]*\bshot\b|\bprofile shot\b",
      "Medium close-up, the head, shoulders and chest fill the frame and everything below the chest is outside the frame."),
     (r"\bclose-?ups?\b|\b(?:tight|close) shot\b", "Close-up, the head and shoulders fill the frame and everything below the chest is "
      "outside the frame."),
+    (r"\b(?:wide|establishing|full[- ](?:body|length))(?![- ](?:angle|aperture|lens|open|eyed))\b(?:[\s-]+\w+){0,2}[\s-]+shot\b|\blong shot\b"
+     r"|\b(?:starts?|starting|opens?|opening|begins?|beginning)\s+(?:on\s+a\s+|with\s+a\s+)?wide\b", ""),
 )
 
 # Modelin metin sınırı 512 token; bu metinlerde bir token en az 4,5 harf ölçüldü.
@@ -111,8 +115,10 @@ def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
 
 
 def kadraj(ozel: str) -> str:
-    """Sahne metni yakın bir ölçek istiyorsa kadrajı açıkça anlatan cümle, yoksa ""."""
-    return next((c for kalip, c in KADRAJLAR if re.search(kalip, ozel, re.I)), "")
+    """Sahne metni yakın bir ölçek istiyorsa kadrajı açıkça anlatan cümle, yoksa "". Kare sahnenin başıdır: metinde önce
+    geçen ölçek sayılır, "geniş başlar, yüzünde biter" diyen sahne geniş çizilir."""
+    bulunan = [(m.start(), no) for no, (kalip, _) in enumerate(KADRAJLAR) if (m := re.search(kalip, ozel, re.I))]
+    return KADRAJLAR[min(bulunan)[1]][1] if bulunan else ""
 
 
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK) -> str:

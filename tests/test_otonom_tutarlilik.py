@@ -330,7 +330,13 @@ def test_hazir_kaliplar_uzuv_adi_anmaz():
     ("He runs. A waist-up medium tracking shot follows", 2), ("A medium profile shot drifts", 2), ("Medium shot, 50mm lens", 2),
     ("An over-the-shoulder shot follows the action", 0), ("A close-up of the face, 85mm", 3), ("Tight shot on the eyes", 3),
     ("A close-up shot slowly pushes in", 3), ("Extreme closeup", 3), ("A close-up of the work being done", 1),
-    ("A wide full-body shot", None), ("Medium wide shot", None), ("He closes the door", None)])
+    ("A wide full-body shot", None), ("Medium wide shot", None), ("He closes the door", None),
+    ("A close-up of the brass lamp", 1), ("Close-up on his hands as he works", 1), ("Close-up of her lamp near the window", 1),
+    ("Close-up of his weathered face", 3), ("Close-up of the old man, rain falling", 3), ("Close-up on her, 85mm", 3),
+    ("Medium close-up of the lamp", 2), ("The camera starts wide and ends in a close-up of his face", None),
+    ("A wide full-body shot pushes in to a close-up of the face", None), ("An establishing shot, then a medium shot", None),
+    ("A close-up of the face pulls back to a wide shot", 3), ("He takes a medium rope, wide shot at 24mm", None),
+    ("A long tracking shot in close-up", 3), ("A long shot, then a close-up", None), ("A wide-angle close-up of the face", 3)])
 def test_yakin_olcek_kadraj_cumlesiyle_baslar(metin, beklenen):
     p = k.sahne_promptu(f"{KAHRAMAN}.", metin, STIL)
     assert p.startswith(k.KADRAJLAR[beklenen][1] + " " + k.KIMLIK if beklenen is not None else k.KIMLIK) and metin in p
