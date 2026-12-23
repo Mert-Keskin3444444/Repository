@@ -1,0 +1,74 @@
+[
+ {
+  "dosya": "firtina.opus",
+  "tur": "firtina",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/rain-long-thunder",
+  "ad": "Rain and long thunder / rain-thunder.ogg",
+  "sure": 28.0
+ },
+ {
+  "dosya": "yagmur.opus",
+  "tur": "yagmur",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/rain-long-thunder",
+  "ad": "Rain and long thunder / rain-thunder.ogg (gök gürlemeyen baş kısmı)",
+  "sure": 18.0
+ },
+ {
+  "dosya": "dalga.opus",
+  "tur": "dalga",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/sea-and-river-wave-sounds",
+  "ad": "Waves on the Vistula / VistulaShort.mp3",
+  "sure": 40.0
+ },
+ {
+  "dosya": "dere.opus",
+  "tur": "dere",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/park-ambiences",
+  "ad": "Park ambiences / park_ambience_river.wav",
+  "sure": 40.0
+ },
+ {
+  "dosya": "kus.opus",
+  "tur": "kus",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/ambient-bird-sounds",
+  "ad": "Ambient Bird Sounds / isaiah658",
+  "sure": 30.0
+ },
+ {
+  "dosya": "gece.opus",
+  "tur": "gece",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/cricket-sounds",
+  "ad": "Cricket sounds / cricketsounds090613.wav",
+  "sure": 38.5
+ },
+ {
+  "dosya": "trafik.opus",
+  "tur": "trafik",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/high-traffic-road-sounds",
+  "ad": "High traffic road sounds / Crystal Games",
+  "sure": 40.0
+ },
+ {
+  "dosya": "magara.opus",
+  "tur": "magara",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/dripping-water-loop",
+  "ad": "Dripping water loop",
+  "sure": 20.0
+ },
+ {
+  "dosya": "sualti.opus",
+  "tur": "sualti",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/underwater-or-space-engine-rumble",
+  "ad": "Underwater rumble / deep_rumble.ogg",
+  "sure": 40.0
+ }
+]

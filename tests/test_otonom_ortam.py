@@ -1,0 +1,136 @@
+"""Ortam sesi: doğru sahneye doğru ses, emin değilse hiç ses; kayıtlar CC0; söz ve seviye bozulmaz."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+KOK = Path(__file__).resolve().parents[1] / "video"
+sys.path[:0] = [str(KOK), str(KOK / "runpod")]
+import otonom_audio as oa  # noqa: E402
+import otonom_ortam as o  # noqa: E402
+
+HERO = "A young sailor with a weathered face and a storm-grey coat. He wears a red rope around his neck."
+KIYI = "A stone coastal village at night, wooden boats moored in the harbor, heavy rain."
+ODA = "Inside the small round lantern room of the lighthouse, tall panes in iron frames, dark stormy night outside."
+STIL = "Photorealistic cinematic film still, natural film grain."
+
+
+def adlar(yer, eylem=""):
+    return [a for a, _, _ in o.sahne_sesleri(yer, eylem)]
+
+
+@pytest.mark.parametrize("yer,beklenen", [
+    ("A stone coastal village in a violent thunderstorm", ["firtina", "dalga"]),
+    ("A quiet village street in the rain", ["yagmur"]),
+    ("A sunlit pine forest with a small stream", ["dere"]),
+    ("A sunlit pine forest", ["kus"]), ("A dense forest at midnight", ["gece"]),
+    ("A snowy forest at midnight", []), ("A rainforest in heavy rain", ["yagmur"]),
+    ("A coral reef deep underwater, a storm above", ["sualti"]),
+    ("A night street, cold rain down the windows", ["yagmur"]), ("A pier, it is raining", ["yagmur"]), ("Sheets of rain from black clouds", ["yagmur"]),
+    ("A village by a wide river", ["dere"]), ("Lightning strikes the tower", ["firtina"]), ("A modern downtown with heavy traffic", ["trafik"]),
+    ("Inside a wide cavern with wet walls", ["magara"]),
+])
+def test_yere_uyan_ses(yer, beklenen):
+    assert adlar(yer) == beklenen
+
+
+@pytest.mark.parametrize("metin", [
+    "An office where a team has a brainstorm", "Dry terrain with red rocks", "A firefly over a jar", "A train platform",
+    "Sunlight streams from the left", "Late sunlight streams through the window", "A sea of people", "A storm lantern on a table",
+    "A storm of golden sparks", "A field after the rain, no rain now", "A man waves his hand", "A river of light in the hall",
+    "A painting of a stormy sea on a white wall", "Her hair moves like ocean waves", "A sea-green dress", "A snow globe", "A dust storm on Mars",
+    "A red raincoat on a hook", "Rain boots by the door", "A fire truck and a fire station", "A bird house on a desk", "A season of research",
+    "Wooden shelves and a forest green sofa", "A meteor rain of petals", "An empty desert at noon",
+    "Dust rains from the ceiling", "Sparks rain down", "Coins rain from the ceiling", "Arrows rain down on them", "Glowing ash rain down around her",
+    "Embers raining over the square", "He storms out of the room", "He storms the gate", "The soldiers storm the gate", "The thunder of hooves",
+    "Thundering horses", "Hooves thunder past", "Rain has just stopped, puddles on the street", "The storm has passed", "A storm is approaching on the horizon",
+    "Distant thunder", "Storm clouds gather", "A space station above a stormy planet", "The storm chaser's garage", "Lightning crackles around her fingers",
+    "A forest fire tearing through pine trees", "A village by a frozen river", "An aquarium with coral reef decorations", "A deep-sea lab",
+    "Coast Guard headquarters", "A coastal desert, dry air", "An abandoned highway", "A frozen sea", "An air traffic control tower",
+])
+def test_yanlis_eslesme_yok(metin):
+    assert adlar(metin) == [] and adlar("A plain white studio.", metin) == []
+
+
+def test_acik_havada_gok_gurlemez():
+    assert adlar("An abandoned sky-city, midday with bright sun, clear sky", "Its wings beat with distant thunder") == []
+
+
+def test_iceride_hava_boguk_ve_kisik_magara_net():
+    (ad, boguk, db), *_ = o.sahne_sesleri(ODA)
+    assert (ad, boguk) == ("firtina", True) and db <= -6
+    sesler = o.sahne_sesleri("Inside a deep cave, heavy rain outside")
+    assert sesler[0] == ("magara", False, 0.0) and sesler[1][:2] == ("yagmur", True)
+
+
+def test_plan_sahnenin_kendi_yerine_bakar():
+    p = [f"{HERO} {KIYI} He runs along the pier. {STIL}", f"{HERO} {KIYI} Lightning strikes behind him. {STIL}",
+         f"{HERO} Inside a silent library, tall wooden shelves. He opens a book. {STIL}"]
+    kiyi, simsek, kitaplik = o.plan(p)
+    assert [a for a, _, _ in kiyi] == [a for a, _, _ in simsek] == ["firtina", "dalga"]      # film boyunca aynı hava
+    assert kitaplik == []
+    ayni = o.plan([x.replace("Inside a silent library, tall wooden shelves.", KIYI) for x in p])      # hiç yer değişmeyen film
+    assert ayni[2] == ayni[0] == kiyi
+    assert o.plan([p[0], p[0]]) == [[], []]             # kahraman ile yer ayrılamıyorsa ses konmaz ("storm-grey coat")
+
+
+def test_kayitlar_cc0_kaynakli_ve_kucuk():
+    kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
+    assert {k["tur"] for k in kat} == set(o._KELIME)
+    for k in kat:
+        assert k["lisans"] == "CC0-1.0" and re.match(r"https://opengameart\.org/content/", k["kaynak_url"]) and k["ad"]
+        x = oa._wav_oku(str(o.DIZIN / k["dosya"]))
+        assert abs(len(x) / oa.SR - k["sure"]) < 0.1 and np.sqrt(np.mean(x ** 2)) > 0.03
+    assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 5e6
+
+
+def _ses(sn):
+    t = np.arange(int(sn * oa.SR)) / oa.SR
+    x = (0.2 * np.sin(2 * np.pi * 180 * t)).astype(np.float32)
+    x[(t % 5) > 3] = 0                                  # her 5 sn'nin son 2'si boşluk
+    return x
+
+
+def _db(x):
+    return 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)
+
+
+def test_iz_sozun_altinda_kesintisiz_ve_yumusak_gecisli():
+    sahne = [("dalga", False, 0.0)]
+    ses, hep = _ses(20), None
+    hep = o.iz(ses, [sahne] * 4, [0, 5, 10, 15], oa.SR, oa._wav_oku, 3)
+    tek = o.iz(ses, [sahne], [0], oa.SR, oa._wav_oku, 3)
+    assert np.allclose(hep, tek, atol=1e-4)             # süren sahnelerde kayıt baştan başlamaz
+    soz = _db(ses[oa.SR:2 * oa.SR])
+    assert _db(hep[int(6 * oa.SR):int(7.5 * oa.SR)]) < soz - 19
+    bosluk = np.concatenate([hep[int((k + 3.8) * oa.SR):int((k + 4.7) * oa.SR)] for k in (0, 5, 10)])
+    assert soz - 25 < _db(bosluk) < soz - 14          # dalga gelip gider: ortalamaya bakılır
+    yari = o.iz(ses, [sahne, [], [], []], [0, 5, 10, 15], oa.SR, oa._wav_oku, 3)
+    assert np.abs(yari[int(5.7 * oa.SR):]).max() < 1e-4 and np.abs(yari[int(3.8 * oa.SR):int(4.7 * oa.SR)]).max() > 1e-3
+    assert np.abs(np.diff(yari)).max() < 0.05           # tık yok
+
+
+def test_iceride_tiz_kesilir():
+    ses = np.zeros(8 * oa.SR, np.float32)
+    acik, boguk = (o.iz(ses, [[("firtina", b, 0.0)]], [0], oa.SR, oa._wav_oku) for b in (False, True))
+    tiz = lambda x: np.sum(np.abs(np.fft.rfft(x))[int(8 * 2000):] ** 2) / np.sum(np.abs(np.fft.rfft(x)) ** 2)  # noqa: E731
+    assert tiz(boguk) < 0.1 * tiz(acik)
+
+
+@pytest.mark.parametrize("bozuk", [False, True])
+def test_mikste_seviye_korunur_bozuk_kayit_uretimi_durdurmaz(tmp_path, monkeypatch, bozuk):
+    import sfx_miks as sm
+    yol = str(tmp_path / "s.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yol], input=_ses(3).tobytes(), check=True)
+    if bozuk:
+        monkeypatch.setattr(o, "DIZIN", tmp_path)
+    p = [f"{HERO} {KIYI} He runs. {STIL}", f"{HERO} {KIYI} He stops. {STIL}"]
+    yer = oa.yerlesim_hesapla([0, 5], [3.0, 3.0], 10)
+    bilgi = oa.miks_yaz([(0, yol, 3.0), (1, yol, 3.0)], yer, "sinematik", [5.0], str(tmp_path / "m.wav"), 1, p)
+    assert ("ortam sesi atlandı" in bilgi) is bozuk and ("ortam yagmur+dalga" in bilgi) is not bozuk
+    lufs, tepe = sm.ses_olc(oa._wav_oku(str(tmp_path / "m.wav")))
+    assert abs(lufs + 16) < 0.5 and tepe <= -1.0
