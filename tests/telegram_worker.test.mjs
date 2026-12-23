@@ -675,7 +675,7 @@ test("prompt model sınırını aşmaz: ayrıntılardan tam cümle düşer; eyle
   // Kamera hiç yazılmamışsa hazır bir hareket eklenir ve o da sınıra sığar.
   const ikinci = b.kuyruk()[0].sahne_promptlari[1];
   assert.ok(ikinci.length <= 1600 && ikinci.length > 1400, String(ikinci.length));
-  assert.match(ikinci, /rolls down the hill\. .*An over-the-shoulder shot follows.* Moody psychological/);
+  assert.match(ikinci, /rolls down the hill\. .*A close-up shot slowly pushes in.* Moody psychological/);
 });
 
 test("07vl8b6t: ilk karede donan şimşek promptlardan çıkarılır, eylem ve şimşekle ilgisiz sözler kalır", async () => {
@@ -710,7 +710,7 @@ test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su k
   ["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."].forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt + x; });
   const b = kur({ groq: () => p });
   await b.dokun("/uret kapı");
-  assert.deepEqual(b.kuyruk()[0].sahne_promptlari.map((x) => /tracking shot moves|over-the-shoulder shot|close-up shot/i.test(x)), [true, true, false]);
+  assert.deepEqual(b.kuyruk()[0].sahne_promptlari.map((x) => /over-the-shoulder shot|close-up shot/i.test(x)), [true, true, false]);
 });
 
 test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yeniden yazdırılır, sahne sahne ölçek istenir", async () => {
@@ -724,7 +724,7 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A medium shot drifts."];
   const a = await uret(genis);
   assert.match(a.metin, /hiç yakın çekim yok/);
-  assert.match(a.istek, /1\) waist-up medium tracking shot, 2\) over-the-shoulder shot, 3\) close-up of the face;/);
+  assert.match(a.istek, /1\) over-the-shoulder tracking shot, 2\) close-up of the face, 3\) waist-up medium shot;/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium shot drifts."])).metin, /⚠️/);
   assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium-wide shot drifts."])).metin, /⚠️/);
@@ -744,6 +744,20 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   assert.doesNotMatch((await uret([])).metin, /⚠️/);
   for (const bakis of ["It looks directly at the camera.", "It poses for the camera.", "It looks up at the camera.", "Its eyes locked on the camera, it runs.", "It stares back into the lens.", "Its eyes meet the camera.", "It turns, facing the camera."]) assert.match((await uret([bakis])).metin, /kameraya bakıyor/, bakis);
   assert.doesNotMatch((await uret(["It looks at the door while the camera drifts closer."])).metin, /kameraya bakıyor/);
+});
+
+test("gerçekçi tarzların deri dokusu yalnız insan kahramana yazılır", async () => {
+  const uret = async (karakter, tarz = "sinematik") => {
+    const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz, fikir: "Kapı" }) }, groq: () => ({ ...paket(3), karakter }) });
+    await b.dokun("/uret_sec k1");
+    return b.kuyruk()[0].sahne_promptlari;
+  };
+  const adam = await uret("A rugged young man in his mid-twenties with hazel eyes, damp dark hair, a navy canvas jacket and brown boots");
+  assert.ok(adam.every((x) => x.endsWith("visible skin pores, natural film grain, restrained color.")));
+  for (const tarz of ["sinematik", "viral"]) {
+    const baykus = await uret("A small brown owl with amber eyes, two feathered wings folded against its body, on taloned feet, wearing a scarf", tarz);
+    assert.ok(baykus.every((x) => !x.includes("skin") && x.includes("true-to-life surface texture")), tarz);
+  }
 });
 
 test("asıl senaryo isteği bütçenin tamamını kullanır, söz payı yalnız editörden kesilir", async () => {

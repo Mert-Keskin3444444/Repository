@@ -301,10 +301,10 @@ const rastgele = (dizi) => dizi[Math.floor(Math.random() * dizi.length)];
 
 // yon: fikir ve senaryoya yön verir. gorsel: her sahne prompt'unun sonuna aynen eklenir, sahneler arası görünüm tutarlı kalır.
 const TARZLAR = {
-  sinematik: { ad: "🎬 Sinematik", yon: "gerçekçi, duygusu güçlü kısa film", gorsel: "Photorealistic cinematic film still, anamorphic lens, natural film grain, rich contrast, realistic skin and fabric texture" },
+  sinematik: { ad: "🎬 Sinematik", yon: "gerçekçi, duygusu güçlü kısa film", gorsel: "Real live-action film frame shot on 35mm, motivated natural light, soft highlight rolloff, shallow depth of field, visible skin pores, natural film grain, restrained color" },
   pixar: { ad: "🧸 3D Animasyon", yon: "sıcak, esprili aile animasyonu; sevimli bir kahraman", gorsel: "High-end stylized 3D animated feature look, soft subsurface shading, expressive eyes, warm global illumination, clean detailed textures" },
   anime: { ad: "🎌 Anime", yon: "duygusal veya epik anime anı", gorsel: "Hand-painted anime film look, detailed painted backgrounds, crisp line art, luminous sky, vivid harmonious colors" },
-  viral: { ad: "🔥 Viral", yon: "ilk saniyede şaşırtan, 'bu nasıl olur' dedirten tek bir görsel sürpriz", gorsel: "Ultra-detailed photorealistic look, punchy colors, high contrast, crisp focus on the subject" },
+  viral: { ad: "🔥 Viral", yon: "ilk saniyede şaşırtan, 'bu nasıl olur' dedirten tek bir görsel sürpriz", gorsel: "Real live-action film frame, motivated natural light, visible skin and surface texture, natural film grain, crisp focus on the subject" },
   korku: { ad: "😱 Korku / Gizem", yon: "kan ve şiddet olmadan, atmosferle geren ve soru işareti bırakan gizem", gorsel: "Moody psychological thriller look, low-key lighting, deep shadows with readable detail, cold desaturated palette, drifting mist" },
   fener: { ad: "🤖 Son Fener (Pıt)", yon: "Sönmek üzere olan son fenerin başındaki küçük robot Pıt'ın yeni bir macerası; kahraman her zaman Pıt", karakter: "A knee-high round robot with a dented brushed-copper body, one large glowing amber eye, two short jointed arms, stubby legs and a frayed red wool scarf", gorsel: "Stylized 3D animated feature look, warm lantern glow against a cool blue night, soft volumetric fog, tender mood" },
   bilimkurgu: { ad: "🚀 Bilim Kurgu", yon: "uzay, gelecek veya teknoloji üzerine tek güçlü 'ya olsaydı' fikri", gorsel: "Grounded science fiction film look, practical light sources, volumetric haze, precise hard-surface detail, teal and amber palette" },
@@ -635,9 +635,9 @@ const kamerayaBakis = (prompt, dunya, konu) => {
   return Boolean(m) && !((m[1] || m[2]).toLowerCase() === "lens" && MERCEK.test(`${dunya} ${prompt}`));
 };
 const YEDEK_KAMERA = [
-  "A waist-up medium tracking shot moves alongside the action at chest height, the subject in sharp focus",
   "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead",
   "A close-up shot slowly pushes in on the action, shallow depth of field",
+  "A waist-up medium shot moves alongside the action at chest height, the subject in sharp focus",
   "A medium profile shot drifts with the action, the background softly blurred",
 ];
 
@@ -682,7 +682,6 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
   const stil = secilenStil || OTO_TARZLAR[tekSatir(p?.tarz).toLowerCase()] || TARZLAR.sinematik;
-  const { gorsel = "" } = stil;
   const baslik = tekSatir(p?.baslik).replace(/\s*#\S+/g, "").trim();
   const aciklama = String(p?.aciklama || "").replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
   const yorum = tekSatir(p?.ilk_yorum);
@@ -690,6 +689,8 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   const tarif = stil.karakter || tekSatir(p?.karakter).replace(/\.*$/, "");
   const hayvan = hayvanMi(tarif);
   const karakter = hayvan ? uzuvsuz(tarif) : tarif;
+  // Tüylü ya da metal kahramana insan derisi çizilmesin.
+  const gorsel = insanMi(tarif) && !hayvan ? stil.gorsel || "" : (stil.gorsel || "").replace(/visible skin (?:pores|and surface texture)/, "true-to-life surface texture");
   const dunya = suz(tekSatir(p?.dunya)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
     .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: suz(tekSatir(x?.prompt).replaceAll("|||", " ")), yer: x?.yer }))
@@ -824,9 +825,10 @@ async function sozleriDuzelt(env, konu, paket, butce) {
 }
 
 // "Her çekim farklı olsun" yetmedi: fener videosunda altı sahnenin altısı da tam boy ve ortada çıktı. Ölçekler sahne sahne verilir.
-const CEKIMLER = ["waist-up medium tracking shot", "over-the-shoulder shot", "close-up of the face", "medium profile shot", "wide full-body shot", "close-up of the work being done"];
+// Koşan kahramanda bel üstü istense de kare tam boya yakın çıkıyor (gerçek görüntü modeliyle denendi): açılış omuz üstünden takip.
+const CEKIMLER = ["over-the-shoulder tracking shot", "close-up of the face", "waist-up medium shot", "wide full-body shot", "medium profile shot", "close-up of the work being done"];
 const cekimPlani = (n) =>
-  `Çekim ölçekleri sırayla: ${Array.from({ length: n }, (_, i) => `${i + 1}) ${CEKIMLER[i % CEKIMLER.length]}`).join(", ")}; yüzü olmayan kahramanda yüz yerine en önemli ayrıntı; hikâye gerektirirse yerlerini değiştir ama aynı ölçek art arda gelmesin. Tam boy veya geniş çekim en çok ${genisSinir(n)} sahnede olsun, gerisi bel üstü ya da daha yakın: uzakta kalan yüzün gözleri boş çizilir.`;
+  `Çekim ölçekleri sırayla: ${Array.from({ length: n }, (_, i) => `${i + 1}) ${CEKIMLER[i % CEKIMLER.length]}`).join(", ")}; yüzü olmayan kahramanda yüz yerine en önemli ayrıntı; hikâye gerektirirse yerlerini değiştir ama aynı ölçek art arda gelmesin. Tam boy veya geniş çekim en çok ${genisSinir(n)} sahnede olsun, gerisi bel üstü ya da daha yakın: uzakta kalan yüzün gözleri boş çizilir. Bel üstü ve medium çekimi kollar ve gövdeyle yapılan işe ver (halat çekmek, kapı itmek); koşan veya yürüyen kahramanda over-the-shoulder ya da wide yaz. Yüz yakınında ayakları ve bastığı yeri anlatma.`;
 
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const bitis = Date.now() + butce;
