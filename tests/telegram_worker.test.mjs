@@ -320,7 +320,7 @@ test("AI yokken bile konular tekrar etmez: 20 sayfa, 100 farklı konu", async ()
   const b = kur();
   const hepsi = new Set();
   for (let i = 0; i < 20; i++) {
-    await b.dokun("/uret_tarz karisik");
+    await b.dokun("/uret_tarz sinematik");
     const liste = JSON.parse([...b.store].filter(([k]) => k.startsWith("wiz:")).at(-1)[1]);
     assert.equal(liste.length, 5);
     liste.forEach((x) => hepsi.add(x.fikir));
@@ -732,4 +732,24 @@ test("senaryo hatası Oto-Fabrika'yı 60 sn susturmaz; pod yine de kapanırsa ka
   await b.api("/kuyruk_api/done", { kapaniyor: true, message: "Pod kapatılıyor" });
   assert.match(b.son().text, /2 video üretilmedi/);
   assert.equal(dugmeler(b.son())[0].callback_data, "/otofabrika ac 2");
+});
+
+test("Rastgele hiçbir yoldan konu listesi göstermez: eski düğmeler, menüler ve yazılı istek", async () => {
+  const menuler = kur();
+  const yollar = new Set(["/uret_tarz karisik", "/uret_tarz"]);
+  for (const ekran of ["/panel", "/kat_video", "/uret_sihirbaz"]) {
+    await menuler.dokun(ekran);
+    const d = dugmeler(menuler.son()).find((x) => x.text.includes("Rastgele"));
+    assert.ok(d, ekran);
+    yollar.add(d.callback_data);
+  }
+  const dene = async (is) => {
+    const b = kur({ groq: (g) => (kararIstegi(g) ? undefined : paket(3)) });
+    await is(b);
+    assert.equal(b.kuyruk().length, 1);
+    assert.ok(!b.kayit.tg.some((m) => /KONU SEÇ/.test(m.text || "")));
+    assert.ok(!b.acti());
+  };
+  for (const yol of yollar) await dene((b) => b.dokun(yol));
+  for (const yazi of ["🎲 Rastgele", "rasgele", "rastgele konu seç", "Rastgele video yap"]) await dene((b) => b.yaz(yazi));
 });

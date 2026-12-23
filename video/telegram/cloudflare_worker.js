@@ -194,7 +194,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan veya iş ekleyen düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_yenile|yukle_tekrar)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -1683,13 +1683,15 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/uret_tarz") {
-    const tarz = TARZLAR[String(parts[1] || "").toLowerCase()] ? parts[1].toLowerCase() : "karisik";
-    const ad = TARZLAR[tarz]?.ad || "🎲 Rastgele";
+    const tarz = String(parts[1] || "").toLowerCase();
+    // Sohbette duran eski "Rastgele" ve "Başka 5 Konu" düğmeleri de liste göstermez, kararı bot verir.
+    if (!Object.hasOwn(TARZLAR, tarz)) return runCommand("/uret_rastgele", env, chatId, messageId);
+    const { ad } = TARZLAR[tarz];
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⏳ ${ad}: yeni konular bulunuyor...`);
     const fikirler = await fikirUret(env, tarz, 5, (await sihirbazAyar(env)).sure);
     const k = Date.now().toString(36);
     await env.CHAT_MEMORY.put(`wiz:${k}`, JSON.stringify(fikirler), { expirationTtl: 86400 });
-    const satirlar = fikirler.map((f, i) => `${i + 1}) ${tarz === "karisik" ? `${TARZLAR[f.tarz].ad}\n` : ""}${f.fikir}`);
+    const satirlar = fikirler.map((f, i) => `${i + 1}) ${f.fikir}`);
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
@@ -2527,7 +2529,7 @@ function detectNaturalIntent(text) {
   if (/^(onay|onaylar|onay bekleyen|onay bekleyenler)$/.test(t)) return "/onaylar";
   if (/^(sistem|saglik|sistem sagligi)$/.test(t)) return "/sistem";
   if (t === "kuyruk") return "/uret_liste";
-  if (/^(rastgele|rasgele)( (bir )?(video|konu|uret|video uret))?$/.test(t)) return "/uret_rastgele";
+  if (/^(rastgele|rasgele)( bir)?( (video|konu))?( (sec|uret|yap|olustur))?$/.test(t)) return "/uret_rastgele";
   if (t === "youtube") return "/kat_yt";
   if (t === "kuyrugu temizle") return "/uret_temizle";
 
