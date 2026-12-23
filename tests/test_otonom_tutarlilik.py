@@ -57,6 +57,32 @@ def test_tutmayan_kare_yeniden_cizilir(tmp_path, monkeypatch):
     assert Image.open(s["kareler"][0]).getpixel((0, 0))[0] == 3 and Image.open(s["kareler"][1]).getpixel((0, 0))[0] == 103
 
 
+@pytest.mark.parametrize("puanlar,cizim", [([0.40], 1), ([0.99, 0.40], 2)])
+def test_dizinin_yeni_bolumu_ilk_bolumun_kahramanina_bakar(tmp_path, monkeypatch, puanlar, cizim):
+    Image = pytest.importorskip("PIL.Image")
+    Image.new("RGB", (32, 32), (9, 9, 9)).save(tmp_path / "ref.png")
+    puan, cizilen, promptlar = iter([*puanlar, 0.70, 0.70]), [], []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: promptlar.extend(p) or p)
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [next(puan)])
+    monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, t, c, ref=None: cizilen.append(ref[0].getpixel((0, 0))) or Image.new("RGB", (w, h), (50, 0, 0)))
+    k.kareleri_uret(SAHNELER[:2], 32, 32, 1, 4, str(tmp_path / "c"), "cpu", str(tmp_path / "ref.png"))
+    assert cizilen == [(9, 9, 9)] * cizim + [(50, 0, 0)] * 2       # ana görsel diziye, sahneler yeni ana görsele bakar
+    assert promptlar[0].startswith(k.DIZI_KIMLIK) and KAHRAMAN in promptlar[0] and not promptlar[1].startswith(k.DIZI_KIMLIK)
+
+
+def test_dizi_gorseli_yalniz_ilk_bolumden_saklanir(tmp_path, monkeypatch):
+    monkeypatch.setattr(u, "DIZILER", str(tmp_path / "d"))
+    (tmp_path / "kareler").mkdir()
+    for icerik in (b"ilk", b"ikinci"):
+        (tmp_path / "kareler/ana.png").write_bytes(icerik)
+        u.dizi_gorselini_sakla({"id": "dz1", "bolum": 1}, str(tmp_path), [])
+    assert Path(u.dizi_gorseli({"id": "dz1"})).read_bytes() == b"ilk"
+    assert u.dizi_gorseli(None) == "" and u.dizi_gorseli({"id": "../../x"}).startswith(str(tmp_path / "d"))
+    u.dizi_gorselini_sakla(None, str(tmp_path), [])
+    assert [x.name for x in (tmp_path / "d").iterdir()] == ["dz1"]
+
+
 # --- render -------------------------------------------------------------------
 def test_ilk_kare_onceligi(tmp_path):
     y = [str(tmp_path / f"{i}") for i in range(3)]
@@ -250,6 +276,6 @@ def test_uzun_promptun_sonu_modele_ulasir(capsys):
 def test_hazir_kaliplar_uzuv_adi_anmaz():
     """Kalıpta geçen el/kol, olumsuz yazılsa bile hayvan kahramana insan eli çizdiriyordu."""
     import re
-    for metin in (k.KIMLIK, k.ANATOMI, k.ana_prompt("An owl.", ["It flies."], "Film still.")):
+    for metin in (k.KIMLIK, k.ANATOMI, k.ana_prompt("An owl.", ["It flies."], "Film still."), f"{k.DIZI_KIMLIK} {k.ANATOMI}"):
         assert not re.search(r"\b(hands?|arms?|fingers?|human)\b", metin, re.I)
         assert k.ANATOMI in metin

@@ -7,6 +7,7 @@
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, a, b, baslik, teklif, devam }]
 const SECENEK_HARF = 26; // son cümle 90 harf ve 13 kelime sınırına sığsın (cloudflare_worker.js SES_MAX_*)
 const TEKLIF_BEKLEME = 24 * 3600000;
+const TEKLIF_SONU = 14 * 24 * 3600000; // bu kadar gündür oysuz bölüm artık yoklanmaz
 const EN_AZ_SURE = 15;
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
@@ -27,10 +28,11 @@ export function secimUygula(is, s) {
   return {
     ...is,
     seslendirmeler,
+    anlatici: s.anlatici || is.anlatici, // dizinin sesi bölümden bölüme değişmez
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${s.oylandi ? `Geçen bölümün sonunu siz seçtiniz: ${s.oylandi}.\n\n` : ""}${is.aciklama}\n\nSonraki bölümü siz seçiyorsunuz, yoruma A ya da B yazın:\nA: ${s.a}\nB: ${s.b}`,
     ilk_yorum: `Sizce ne yapsın? A: ${s.a}. B: ${s.b}. Harfini yaz, en çok oy alan sonraki bölüm olacak.`,
-    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(s.karakter ? { karakter: s.karakter } : {}) },
+    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(s.karakter ? { karakter: s.karakter } : {}), ...(s.anlatici ? { anlatici: s.anlatici } : {}) },
   };
 }
 
@@ -77,7 +79,7 @@ async function bolumYaz(o, s, butce) {
   await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, is]));
   const liste = await oku(o, KAYIT, []);
   if (s.onceki) for (const x of liste) if (x.id === s.onceki) x.devam = true;
-  liste.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, a: s.a, b: s.b, baslik: is.baslik });
+  liste.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, a: s.a, b: s.b, baslik: is.baslik });
   await env.CHAT_MEMORY.put(KAYIT, JSON.stringify(liste.slice(-60)));
   if (!s.onceki) await a.konuHatirla(env, await a.konuHafizasi(env), [s.fikir]);
   return de(
@@ -110,7 +112,8 @@ export async function secimBaslat(o, konu = "", butce = 27000) {
 // ───────── Oylar ─────────
 /** Bir yorumun oyu: "A", "B" ya da "" (oy değil veya kararsız). */
 export function yorumOyu(metin, { a, b }) {
-  const m = String(metin || "").replace(/\uFE0F/g, "").trim();
+  // "A çok güzel olmuş", "a harika": baştaki A şaşırma sözüdür, oy değil.
+  const m = String(metin || "").replace(/\uFE0F/g, "").trim().replace(/^a[\s,!]+(?=(?:çok|ne|harika|süper|güzel|evet|hayır)(?!\p{L}))/iu, "");
   const k = m.toLocaleLowerCase("tr");
   const harfler = new Set([...m.matchAll(/🅰|🅱|(?<![\p{L}\p{N}'’])[AB](?![\p{L}\p{N}])/gu)].map(([x]) => ({ "🅰": "A", "🅱": "B" })[x] || x));
   const bas = k.match(/^[^\p{L}\p{N}]*([ab])(?![\p{L}\p{N}])/u);
@@ -199,7 +202,7 @@ async function devamYaz(o, id, h) {
     7000
   );
   if (!yeni) return de(o, "⚠️ Yapay zekâ şu an sonraki bölümü kuramadı.", [[{ text: "🔄 Tekrar Dene", callback_data: `/secim_devam ${id} ${h}` }], MENU]);
-  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter: s.karakter, seri: s.seri, bolum: s.bolum + 1, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
+  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter: s.karakter, anlatici: s.anlatici, seri: s.seri, bolum: s.bolum + 1, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
 }
 
 /** Etkileşimli video komutuysa çalıştırıp true döner. */
@@ -227,8 +230,12 @@ export async function secimKomutu(cmd, parts, o) {
 
 /** Yayından bir gün sonra sonucu bir kez bildirir; sonraki bölümü yalnız düğmeyle yazar. gecmis[].ts üretimin bittiği andır. */
 export async function secimZamanlayici(o) {
-  const hazir = (await acikSecimler(o)).filter(({ s, k }) => !s.teklif && k?.durum === "yayinda" && Date.now() - k.ts > TEKLIF_BEKLEME).slice(0, 3);
-  if (!hazir.length) return;
+  const yas = (k) => Date.now() - k.ts;
+  const bekleyen = (await acikSecimler(o)).filter(({ s, k }) => !s.teklif && k?.durum === "yayinda" && yas(k) > TEKLIF_BEKLEME && yas(k) < TEKLIF_SONU);
+  if (!bekleyen.length) return;
+  // Her çalışmada sıradaki üçü yoklanır: oy almayan bölümler ötekilerin yerini tutmasın.
+  const bas = (Math.floor(Date.now() / (15 * 60000)) * 3) % bekleyen.length;
+  const hazir = [...bekleyen.slice(bas), ...bekleyen.slice(0, bas)].slice(0, 3);
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return;
   for (const { s, k } of hazir) {

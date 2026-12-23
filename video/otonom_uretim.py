@@ -25,13 +25,16 @@ sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
 import numpy as np  # noqa: E402
 
+import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
+import otonom_kapak  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
 
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 PARCA_SN = 5.0
 FPS = 60
+DIZILER = os.environ.get("MERT_DIZI_DIR", "/workspace/diziler")
 GORSEL_ENV = os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel")
 GPU_PYTHONLARI = ("/workspace/pyenv/bin/python", "/workspace/envs/video/bin/python", sys.executable)
 HF_ORTAM = {
@@ -78,8 +81,29 @@ def gpu_sayisi() -> int:
         return 1
 
 
-def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar) -> str | None:
-    """Bütün sahnelerin ilk karesini tek ana görselden çizer; sonuç JSON'unun yolu. Olmazsa None: iş düşmez."""
+def dizi_gorseli(dizi: dict | None) -> str:
+    """Dizinin kahramanını gösteren, ilk bölümden saklanan ana görselin yolu; iş bir dizinin bölümü değilse boş."""
+    kimlik = re.sub(r"[^\w-]", "", str((dizi or {}).get("id") or ""))
+    return os.path.join(DIZILER, kimlik, "ana.png") if kimlik else ""
+
+
+def dizi_gorselini_sakla(dizi: dict | None, klasor: str, notlar) -> None:
+    """Hep İLK bölümün görseli saklanır: her bölüm öncekine bakarsa küçük sapmalar birikir, kahraman yavaş yavaş değişir."""
+    hedef, kaynak = dizi_gorseli(dizi), os.path.join(klasor, "kareler", "ana.png")
+    if not hedef or os.path.isfile(hedef) or not os.path.isfile(kaynak):
+        return
+    try:
+        os.makedirs(os.path.dirname(hedef), exist_ok=True)
+        shutil.copyfile(kaynak, hedef + ".tmp")
+        os.replace(hedef + ".tmp", hedef)
+        notlar.append("dizinin kahraman görseli saklandı")
+    except OSError as exc:
+        notlar.append(f"UYARI: dizinin kahraman görseli saklanamadı: {exc}")
+
+
+def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str = "") -> str | None:
+    """Bütün sahnelerin ilk karesini tek ana görselden çizer; sonuç JSON'unun yolu. Olmazsa None: iş düşmez.
+    referans: dizinin saklanan kahraman görseli; varsa ana görsel ona bakılarak çizilir."""
     sonuc = os.path.join(klasor, "kareler.json")
     if os.path.isfile(sonuc):                       # yarım kalan işin devamı: aynı kareler, aynı kahraman
         return sonuc
@@ -89,7 +113,7 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar) -> str | None
         gecici = sonuc + ".yarim"
         rc, cikti = calistir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
                               "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
-                              "--sonuc", gecici], 900, HF_ORTAM)
+                              "--sonuc", gecici, *(["--referans", referans] if os.path.isfile(referans) else [])], 900, HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
             os.replace(gecici, sonuc)
             puan = json.loads(Path(sonuc).read_text(encoding="utf-8"))["benzerlik"]
@@ -125,7 +149,7 @@ def renk_esitle(parcalar, prompt, kareler: str | None, notlar) -> None:
         notlar.append(f"renk eşitleme atlandı: {type(exc).__name__}: {exc}"[:200])
 
 
-def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar) -> list[str]:
+def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None) -> list[str]:
     """Sahne kareleri + Wan parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste."""
     # Wan dosyaları, kareler çizilirken diskten belleğe alınır
     threading.Thread(target=render.on_oku, args=(os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL,
@@ -134,7 +158,7 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     kareler = None
     if cok_sahneli:
         render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
-        kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar)
+        kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi))
     cmd = [py, str(KOK / "otonom_render.py"), "--prompt", prompt, "--chunks", str(parca), "--seed", str(tohum),
            "--etiket", is_id, "--out-dir", CIKTI] + (["--dikey"] if dikey else [])
     cmd += ["--kareler", kareler] if kareler else ["--zincir"] if cok_sahneli else []
@@ -301,44 +325,6 @@ def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim) -> list[tuple[float
     return out
 
 
-def _satir_kir(yazi: str, boy: int, en: float) -> str:
-    """Sığmayan altyazıyı elle böler. libass kendi bölünce ilk kelimenin %108 büyüme anında iki satıra çıkıp
-    90 ms sonra tek satıra dönüyor, yazı zıplıyordu; artık bölme büyümüş hâle göre ve hep aynı."""
-    try:
-        from PIL import ImageFont
-        font = ImageFont.truetype(str(KOK / "fonts" / "Montserrat-ExtraBold.ttf"), 100)
-        olcu = lambda s: font.getlength(s) / sum(font.getmetrics())
-    except ImportError:
-        olcu = lambda s: 0.62 * len(s)          # büyük harfte ölçülen ortalamanın biraz üstü
-    uzun = lambda s: olcu(re.sub(r"\{[^}]*\}", "", s)) * boy * 1.08
-    kelimeler = yazi.split(" ")
-    if uzun(yazi) <= en or len(kelimeler) < 2:
-        return yazi
-    k = min(range(1, len(kelimeler)), key=lambda k: max(uzun(" ".join(kelimeler[:k])), uzun(" ".join(kelimeler[k:]))))
-    return " ".join(kelimeler[:k]) + "\\N" + " ".join(kelimeler[k:])
-
-
-def ustyazi_yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str) -> None:
-    import shorts
-
-    shorts.build_ass(kelimeler, yol, 3, True, None, 0, "Montserrat ExtraBold", "sari", width=w, height=h)
-    metin = Path(yol).read_text(encoding="utf-8")
-    kisa = min(w, h)
-    # Yatay videoda ölçek yüksekliğe göre küçülüyor ve yazı ortada kalıyor: iki yönde de kısa kenara göre kur.
-    boy, kenar = round(kisa * (0.082 if h > w else 0.075)), round(h * (0.27 if h > w else 0.09))
-    metin = re.sub(r"^Style: Alt,.*$", f"Style: Alt,Montserrat ExtraBold,{boy},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,"
-                   f"100,100,0,0,1,{max(2, round(kisa * .0065))},{max(1, round(kisa * .003))},2,{round(w * .07)},{round(w * .07)},{kenar},1",
-                   metin, flags=re.M)
-    if filigran:
-        stil = (f"Style: Filigran,Montserrat ExtraBold,{round(kisa * .03)},&H80FFFFFF,&H80FFFFFF,&HA0000000,&HFF000000,0,0,0,0,100,100,0,0,1,"
-                f"{max(1, round(kisa * .002))},0,9,{round(w * .04)},{round(w * .04)},{round(h * .045)},1")
-        metin = metin.replace("\n[Events]", stil + "\n\n[Events]", 1)
-        bitis = f"{int(sure // 3600)}:{int(sure % 3600 // 60):02d}:{sure % 60:05.2f}"
-        metin += f"Dialogue: 2,0:00:00.00,{bitis},Filigran,,0,0,0,,{shorts.esc(filigran)}\n"
-    metin = re.sub(r"^(Dialogue: 0,.*?,Alt,,0,0,0,,)(.*)$", lambda m: m[1] + _satir_kir(m[2], boy, .84 * w), metin, flags=re.M)
-    Path(yol).write_text(metin.replace("WrapStyle: 0", "WrapStyle: 2"), encoding="utf-8")
-
-
 def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir) -> tuple[bool, str]:
     import kodlayici
 
@@ -362,10 +348,13 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
 
 
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
-               py: str, calistir, asama, anlatici: str = "", tarz: str = "") -> dict:
+               py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
+               dizi: dict | None = None) -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...]}
 
-    calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True."""
+    calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
+    altyazi: otonom_altyazi.STILLER anahtarı ya da "oto". kapak: kapak yazısı; kapak <yol>.kapak.jpg dosyasına yazılır.
+    dizi: {"id", "bolum"}; aynı dizinin bölümleri aynı kahraman görselinden çizilir."""
     notlar: list[str] = []
     is_id = re.sub(r"\W", "", is_id) or str(int(time.time()))
     tohum = zlib.crc32(is_id.encode()) % 100000
@@ -375,7 +364,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar}
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
-    parcalar = goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar)
+    parcalar = goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi)
     if not parcalar:
         return sonuc
     sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube")]
@@ -407,7 +396,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
     notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum))
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer) if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else []
-    ustyazi_yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass)
+    stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
+    altyazi_stili.yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass, stil, renk_)
+    notlar.append(f"altyazı: {stil}")
     out = os.path.abspath(os.path.join(CIKTI, f"otonom_{is_id}_{coz}60.mp4"))
     ok, bilgi = son_kodla(goruntu, ses_wav, ass, w, h, yer, out, calistir)
     if not ok:
@@ -417,6 +408,12 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     o = olc(out)
     notlar.append(f"{o['w']}x{o['h']} {o['fps']:.0f} fps {o['sure']:.1f} sn")
     notlar.append("süreler: " + ", ".join(f"{ad} {t - onceki:.0f} sn" for (_, onceki), (ad, t) in zip(anlar, anlar[1:])))
+    try:                                # yazısız görüntüden: altyazı kapağa karışmaz. Kapak hatası videoyu düşürmez.
+        rozet = f"{int(dizi['bolum'])}. Bölüm" if dizi and dizi.get("bolum") else ""
+        otonom_kapak.uret(goruntu, kapak, out + ".kapak.jpg", renk_, rozet, olcum=birlesik)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
+    dizi_gorselini_sakla(dizi, klasor, notlar)
     shutil.rmtree(klasor, ignore_errors=True)
     sonuc.update(yol=out, ses_ok=bool(satirlar))
     return sonuc

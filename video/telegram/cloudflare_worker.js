@@ -11,6 +11,8 @@ import { siteIstegi, siteKomutu } from "./site.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
+import { diziKomutu, diziYaniti } from "./dizi.js";
+import { altyaziAdi, gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
 const NETWORK_VOLUME_ID = "esp5gmxb9r";
@@ -48,6 +50,10 @@ const VIDEO_MENU = {
     [
       { text: "🅰️🅱️ Etkileşimli Video", callback_data: "/secim" },
       { text: "🗳 Oylar", callback_data: "/oylar" },
+    ],
+    [
+      { text: "📺 Dizi Modu", callback_data: "/dizi" },
+      { text: "🔤 Altyazı Stili", callback_data: "/altyazi" },
     ],
     [
       { text: "📋 Kuyruk", callback_data: "/kuyruk" },
@@ -209,7 +215,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan veya iş ekleyen düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -238,14 +244,15 @@ async function dugmeCalistir(text, env, chatId, messageId) {
 }
 
 async function sihirbazAyar(env) {
-  const [sure, res, tts, yayin] = await Promise.all([
+  const [sure, res, tts, yayin, altyazi] = await Promise.all([
     kvGet(env, "wiz_sure", "15"),
     kvGet(env, "wiz_res", "720p60"),
     kvGet(env, "wiz_tts", "oto"),
     kvGet(env, "wiz_yayin", "short"),
+    kvGet(env, "wiz_altyazi", "oto"),
   ]);
   const sn = Math.min(30, Math.max(PARCA_SN, Number(sure) || 15));
-  return { sure: sn, res, tts, yayin: yayin === "video" ? "video" : "short", sahne: Math.ceil(sn / PARCA_SN) };
+  return { sure: sn, res, tts, yayin: yayin === "video" ? "video" : "short", altyazi, sahne: Math.ceil(sn / PARCA_SN) };
 }
 
 const yayinAdi = (y) => (y === "video" ? "🖥 Video (16:9)" : "📱 Short (9:16)");
@@ -601,13 +608,16 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
     if ([karakter, ...ham.slice(0, sahneSayisi).map((x) => x.prompt)].some((x) => INSAN_UZVU.test(x))) kusurlar.push("hayvanda insan uzvu");
   }
   if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
+  // Kapağa sığmayan yazı kullanılmaz; o zaman pod kapağa başlığı yazar.
+  const kapakYazisi = tekSatir(p?.kapak).replace(/#\S+/g, "").replace(/[."“”]+/g, "").trim();
+  const kapak = kapakYazisi.length >= 3 && kapakYazisi.length <= 32 ? kapakYazisi : "";
   const etiketler = [
     ...new Set((Array.isArray(p?.hashtagler) ? p.hashtagler : []).map((h) => String(h).replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean)),
   ].slice(0, 6);
   // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
   const secilen = tekSatir(p?.anlatici).toLowerCase();
   const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
-  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, anlatici, stil, karakter, sahneler, kusurlar };
+  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, kapak, anlatici, stil, karakter, sahneler, kusurlar };
 }
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
@@ -662,6 +672,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
     '"baslik_adaylari": birbirinden farklı üç açı (merak boşluğu, duygu, şaşırtan ayrıntı) için üç kısa Türkçe başlık.\n' +
     '"baslik": adayların en güçlüsü; 30-60 karakter, en önemli sözcük başta, tamamlanmış ve doğal Türkçe; hashtag, tamamı büyük harf ve videoda olmayan vaat yok.\n' +
+    '"kapak": kapak resmine dev harflerle yazılacak 2-4 kelime (en çok 28 harf); başlığı tekrarlamadan merak ettirsin, sonu ele vermesin.\n' +
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına okununca da merak ettirsin ve insanların arayacağı anahtar sözcüğü doğal biçimde içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel; hepsi videoyla gerçekten ilgili.\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
@@ -718,6 +729,9 @@ function isKur(konu, tarz, ayar, paket) {
     etiketler: paket.etiketler,
     ilk_yorum: paket.ilk_yorum,
     anlatici: paket.anlatici,
+    karakter: paket.karakter,
+    kapak: paket.kapak || "",
+    altyazi: ayar.altyazi || "oto",
     sure: ayar.sure,
     sahneler: ayar.sahne,
     cozunurluk: ayar.res,
@@ -941,6 +955,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await trendKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await filmKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await secimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await diziKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await gorunumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/kat_video") {
     await tgRender(
@@ -1739,7 +1755,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `🪄 AI VİDEO SİHİRBAZI (1/3)\n\n📤 Tür: ${yayinAdi(curYayin)}\n⏱ Süre: ${curSure} sn (${ayar.sahne} sahne)\n📺 Kalite: ${curRes}\n🎙 Ses: ${curTts}\n\nPod kapalıyken de hazırlayabilirsin ($0). Ayarları seç, sonra bir tarza, rastgele konuya veya kendi konuna dokun:`,
+      `🪄 AI VİDEO SİHİRBAZI (1/3)\n\n📤 Tür: ${yayinAdi(curYayin)}\n⏱ Süre: ${curSure} sn (${ayar.sahne} sahne)\n📺 Kalite: ${curRes}\n🎙 Ses: ${curTts}\n🔤 Altyazı: ${altyaziAdi(ayar.altyazi)}\n\nPod kapalıyken de hazırlayabilirsin ($0). Ayarları seç, sonra bir tarza, rastgele konuya veya kendi konuna dokun:`,
       {
         inline_keyboard: [
           [
@@ -1764,6 +1780,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
             { text: curTts === "trendyol" ? "✅ Trendyol" : "Trendyol", callback_data: "/uret_tts trendyol" },
             { text: curTts === "chatterbox" ? "✅ Chatter" : "Chatter", callback_data: "/uret_tts chatterbox" },
           ],
+          [{ text: `🔤 Altyazı: ${altyaziAdi(ayar.altyazi)}`, callback_data: "/altyazi" }],
           [
             { text: "🎲 Rastgele (hepsine sen karar ver)", callback_data: "/uret_rastgele" },
             { text: "✍️ Kendi Konumu Yaz", callback_data: "/uret_konu" },
@@ -2839,6 +2856,7 @@ async function uretimBildirimi(env, body) {
     if (body.nabiz) await env.CHAT_MEMORY.put(`pod_nabiz:${body.nabiz}`, String(Date.now()), { expirationTtl: 86400 });
     return;
   }
+  if (body.kapak) return kapakGeldi(panelOrtami(env, chat_id), body.kapak);
   const durum = await kvGet(env, "uretim_durum", null, "json");
   if (body.ilerleme) {
     const { is_id, baslik, asama } = body.ilerleme;
@@ -3082,6 +3100,7 @@ export default {
         } else {
           // "Kendi Konumu Yaz" istemine verilen yanıt, komut/sohbet değil video konusudur.
           if (!cb && (await duzenlemeYaniti(panelOrtami(env, chatId), msg?.reply_to_message?.text, text))) return;
+          if (!cb && (await diziYaniti(panelOrtami(env, chatId), msg?.reply_to_message?.text, text))) return;
           const konuYaniti = !cb && String(msg?.reply_to_message?.text || "").startsWith(KONU_ISTEMI) && !text.startsWith("/");
           const komut = konuYaniti ? `/uret ${text}` : text;
           await (cb ? dugmeCalistir : runCommand)(komut, env, chatId, messageId);
@@ -3132,6 +3151,7 @@ export default {
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null).catch(() => {});
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
+    await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
 
