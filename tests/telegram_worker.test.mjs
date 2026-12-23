@@ -78,7 +78,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
     dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
     yaz: (text) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 } } }),
     api: async (yol, body) => (await worker.fetch(new Request("https://w" + yol, { method: body ? "POST" : "GET", headers: { "x-mert-key": "K" }, body: body && JSON.stringify(body) }), env, {})).json(),
-    kuyruk: () => JSON.parse(store.get("uret_kuyruk") || "[]"),
+    kuyruk: () => JSON.parse(store.get("uret_kuyruk") || "[]").filter((k) => !JSON.parse(store.get("uret_biten") || "[]").includes(k.id)),
     son: () => kayit.tg.filter((m) => m.text).at(-1),
     acti: () => kayit.gql.some((g) => /podFindAndDeploy|podResume/.test(g.query)),
   };
@@ -320,7 +320,7 @@ test("AI yokken bile konular tekrar etmez: 20 sayfa, 100 farklı konu", async ()
   const b = kur();
   const hepsi = new Set();
   for (let i = 0; i < 20; i++) {
-    await b.dokun("/uret_tarz karisik");
+    await b.dokun("/uret_tarz sinematik");
     const liste = JSON.parse([...b.store].filter(([k]) => k.startsWith("wiz:")).at(-1)[1]);
     assert.equal(liste.length, 5);
     liste.forEach((x) => hepsi.add(x.fikir));
@@ -700,4 +700,56 @@ test("gökyüzü rengi yalnız dünya tarifinden gelir; sahnede farklı renk yaz
   // Dünya tarifindeki renk ve gökyüzüyle ilgisiz renk serbesttir.
   assert.doesNotMatch(await uret(" Deep green clouds of mist roll past."), /gökyüzü/);
   assert.doesNotMatch(await uret(" Its red scarf snaps in the wind."), /gökyüzü/);
+});
+
+test("pod işi bitirirken eklenen iş ezilmez: bitenler ayrı tutulur, kuyruk anahtarına yazılmaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a1", baslik: "Biten" }, { id: "b2", baslik: "Bekleyen" }]) } });
+  const once = b.store.get("uret_kuyruk");
+  await b.api("/kuyruk_api/done", { id: "a1", sessiz: true });
+  assert.equal(b.store.get("uret_kuyruk"), once);
+  assert.deepEqual((await b.api("/kuyruk_api")).queue.map((k) => k.id), ["b2"]);
+  await b.dokun("/uret_sil b2");
+  assert.deepEqual(b.kuyruk(), []);
+});
+
+test("aynı düğmeye çift basmak ikinci işi veya ikinci podu oluşturmaz; sonra yeniden kullanılabilir", async () => {
+  const b = kur({ kv: { "wiz:k1": JSON.stringify([{ fikir: "Işık saçan kapı", tarz: "anime" }]) }, groq: () => paket(3) });
+  const hizli = globalThis.fetch; // gerçek servisler anında yanıt vermez; dokunuşlar üst üste binsin
+  globalThis.fetch = async (...a) => { await new Promise((r) => setTimeout(r, 15)); return hizli(...a); };
+  await Promise.all([b.dokun("/uret_sec k1.0"), b.dokun("/uret_sec k1.0")]);
+  assert.equal(b.kuyruk().length, 1);
+  await Promise.all([b.dokun("/uret_baslat"), b.dokun("/ac")]);
+  assert.equal(b.kayit.gql.filter((g) => g.query.includes("podFindAndDeploy")).length, 1);
+  await b.dokun("/uret_sec k1.0");
+  assert.equal(b.kuyruk().length, 2);
+});
+
+test("senaryo hatası Oto-Fabrika'yı 60 sn susturmaz; pod yine de kapanırsa kalan sayı bildirilir", async () => {
+  const b = kur({ pods: [acikPod], kv: { otofabrika_mode: "on", otofabrika_kalan: "2" } });
+  await b.api("/kuyruk_api");
+  const bekle = Number(b.store.get("otofabrika_bekle")) - Date.now();
+  assert.ok(bekle > 0 && bekle <= 20000, String(bekle));
+  await b.api("/kuyruk_api/done", { kapaniyor: true, message: "Pod kapatılıyor" });
+  assert.match(b.son().text, /2 video üretilmedi/);
+  assert.equal(dugmeler(b.son())[0].callback_data, "/otofabrika ac 2");
+});
+
+test("Rastgele hiçbir yoldan konu listesi göstermez: eski düğmeler, menüler ve yazılı istek", async () => {
+  const menuler = kur();
+  const yollar = new Set(["/uret_tarz karisik", "/uret_tarz"]);
+  for (const ekran of ["/panel", "/kat_video", "/uret_sihirbaz"]) {
+    await menuler.dokun(ekran);
+    const d = dugmeler(menuler.son()).find((x) => x.text.includes("Rastgele"));
+    assert.ok(d, ekran);
+    yollar.add(d.callback_data);
+  }
+  const dene = async (is) => {
+    const b = kur({ groq: (g) => (kararIstegi(g) ? undefined : paket(3)) });
+    await is(b);
+    assert.equal(b.kuyruk().length, 1);
+    assert.ok(!b.kayit.tg.some((m) => /KONU SEÇ/.test(m.text || "")));
+    assert.ok(!b.acti());
+  };
+  for (const yol of yollar) await dene((b) => b.dokun(yol));
+  for (const yazi of ["🎲 Rastgele", "rasgele", "rastgele konu seç", "Rastgele video yap"]) await dene((b) => b.yaz(yazi));
 });

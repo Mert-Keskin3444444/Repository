@@ -28,7 +28,10 @@ const MAIN_MENU = {
 
 const VIDEO_MENU = {
   inline_keyboard: [
-    [{ text: "🪄 Sihirbazla Üret", callback_data: "/uret_sihirbaz", style: "primary" }],
+    [
+      { text: "🎲 Rastgele", callback_data: "/uret_rastgele", style: "primary" },
+      { text: "🪄 Sihirbazla Üret", callback_data: "/uret_sihirbaz" },
+    ],
     [
       { text: "✍️ Kendi Konum", callback_data: "/uret_konu" },
       { text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" },
@@ -179,8 +182,46 @@ async function yayinModu(env) {
 
 async function kuyrukOku(env) {
   // Okuma hatası "kuyruk boş" sayılmaz: yoksa bekleyen işlerin üstüne yazılır ve pod iş varken kapanır.
-  const k = await env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" });
-  return Array.isArray(k) ? k : [];
+  const [k, biten] = await Promise.all([env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" }), env.CHAT_MEMORY.get("uret_biten", { type: "json" })]);
+  return Array.isArray(k) ? k.filter((x) => !(biten || []).includes(String(x.id))) : [];
+}
+
+// Pod biten işi kuyruğa yazarak silmez: KV başka bölgede 60 sn eski kalabilir, o sırada eklenen iş ezilirdi.
+// Bitenleri yalnız pod yazar, kuyruğu yalnız kullanıcı; bitmiş iş kuyruğun bir sonraki yazılışında düşer.
+async function isBitti(env, id) {
+  const is = (await kuyrukOku(env)).find((k) => String(k.id) === id) || null;
+  const biten = (await env.CHAT_MEMORY.get("uret_biten", { type: "json" })) || [];
+  if (!biten.includes(id)) await env.CHAT_MEMORY.put("uret_biten", JSON.stringify([...biten, id].slice(-100)));
+  return is;
+}
+
+// Para harcatan veya iş ekleyen düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod olmasın).
+const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar)\b/;
+const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
+const suren = new Set();
+async function tekSefer(env, anahtar, calis) {
+  const kv = `kilit:${anahtar}`;
+  if (suren.has(kv)) return;
+  suren.add(kv); // ilk await'ten önce: iki dokunuş aynı anda gelirse ikincisi burada durur
+  try {
+    if (await kvGet(env, kv)) return;
+    await env.CHAT_MEMORY?.put(kv, "1", { expirationTtl: 60 }).catch(() => {});
+    try {
+      await calis();
+    } finally {
+      await env.CHAT_MEMORY?.delete(kv).catch(() => {}); // yalnız kilidi alan siler
+    }
+  } finally {
+    suren.delete(kv);
+  }
+}
+
+// Düğmeden (Telegram veya site) gelen komut. Pod açanların kilidi ortaktır: farklı düğmelerden aynı anda iki pod açılmasın.
+async function dugmeCalistir(text, env, chatId, messageId) {
+  const calis = () => runCommand(text, env, chatId, messageId);
+  if (POD_ACAN.test(text)) return tekSefer(env, "pod", calis);
+  if (TEK_SEFERLIK.test(text)) return tekSefer(env, `${messageId}:${text}`, calis);
+  return calis();
 }
 
 async function sihirbazAyar(env) {
@@ -673,7 +714,7 @@ async function kuyruktanSil(env, id) {
 async function otoFabrikaIs(env) {
   if ((await kvGet(env, "otofabrika_mode")) !== "on") return null;
   const kalan = Number(await kvGet(env, "otofabrika_kalan", "0"));
-  if (!(kalan > 0) || (await kvGet(env, "otofabrika_bekle"))) return null;
+  if (!(kalan > 0) || Date.now() < Number(await kvGet(env, "otofabrika_bekle", "0"))) return null;
   const durdur = async (neden) => {
     await env.CHAT_MEMORY.put("otofabrika_mode", "off");
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `🏭 Oto-Fabrika durdu: ${neden}` });
@@ -687,7 +728,8 @@ async function otoFabrikaIs(env) {
   const { fikir, tarz } = await ajansKarari(env, 9000);
   const paket = await uretimPaketi(env, fikir, tarz, ayar);
   if (!paket) {
-    await env.CHAT_MEMORY.put("otofabrika_bekle", "1", { expirationTtl: 60 });
+    // Pod 60 sn boşta kalınca kapanır; ondan önce birkaç kez daha denensin.
+    await env.CHAT_MEMORY.put("otofabrika_bekle", String(Date.now() + 20000), { expirationTtl: 60 });
     return null;
   }
   const { is } = await isEkle(env, fikir, tarz, ayar, paket);
@@ -1644,13 +1686,15 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/uret_tarz") {
-    const tarz = TARZLAR[String(parts[1] || "").toLowerCase()] ? parts[1].toLowerCase() : "karisik";
-    const ad = TARZLAR[tarz]?.ad || "🎲 Rastgele";
+    const tarz = String(parts[1] || "").toLowerCase();
+    // Sohbette duran eski "Rastgele" ve "Başka 5 Konu" düğmeleri de liste göstermez, kararı bot verir.
+    if (!Object.hasOwn(TARZLAR, tarz)) return runCommand("/uret_rastgele", env, chatId, messageId);
+    const { ad } = TARZLAR[tarz];
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⏳ ${ad}: yeni konular bulunuyor...`);
     const fikirler = await fikirUret(env, tarz, 5, (await sihirbazAyar(env)).sure);
     const k = Date.now().toString(36);
     await env.CHAT_MEMORY.put(`wiz:${k}`, JSON.stringify(fikirler), { expirationTtl: 86400 });
-    const satirlar = fikirler.map((f, i) => `${i + 1}) ${tarz === "karisik" ? `${TARZLAR[f.tarz].ad}\n` : ""}${f.fikir}`);
+    const satirlar = fikirler.map((f, i) => `${i + 1}) ${f.fikir}`);
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
@@ -2488,7 +2532,7 @@ function detectNaturalIntent(text) {
   if (/^(onay|onaylar|onay bekleyen|onay bekleyenler)$/.test(t)) return "/onaylar";
   if (/^(sistem|saglik|sistem sagligi)$/.test(t)) return "/sistem";
   if (t === "kuyruk") return "/uret_liste";
-  if (/^(rastgele|rasgele)( (bir )?(video|konu|uret|video uret))?$/.test(t)) return "/uret_rastgele";
+  if (/^(rastgele|rasgele)( bir)?( (video|konu))?( (sec|uret|yap|olustur))?$/.test(t)) return "/uret_rastgele";
   if (t === "youtube") return "/kat_yt";
   if (t === "kuyrugu temizle") return "/uret_temizle";
 
@@ -2807,7 +2851,7 @@ async function uretimBildirimi(env, body) {
     return;
   }
   if (id) {
-    const is = await kuyruktanSil(env, id);
+    const is = await isBitti(env, id);
     if (!body.sessiz) await gecmiseYaz(panelOrtami(env, chat_id), is, body).catch(() => {}); // kayıt hatası bildirimi engellemesin
     await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {});
   } else if (durum) {
@@ -2833,6 +2877,12 @@ async function uretimBildirimi(env, body) {
   if (body.kapaniyor && (await kuyrukOku(env).catch(() => [])).length) {
     mesaj.text += "\n\nKapanırken kuyruğa yeni iş düşmüş, o iş bekliyor:";
     mesaj.reply_markup = { inline_keyboard: [[{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }]] };
+  } else if (body.kapaniyor && (await kvGet(env, "otofabrika_mode")) === "on") {
+    const kalan = Number(await kvGet(env, "otofabrika_kalan", "0"));
+    if (kalan > 0) {
+      mesaj.text += `\n\n🏭 Oto-Fabrika yarım kaldı: ${kalan} video üretilmedi (senaryo yazılamadı). Devam etmek istersen:`;
+      mesaj.reply_markup = { inline_keyboard: [[{ text: `▶️ Podu Aç, ${kalan} videoyu üret`, callback_data: `/otofabrika ac ${kalan}` }]] };
+    }
   }
   await tgCall(token, "sendMessage", mesaj);
 }
@@ -3031,7 +3081,8 @@ export default {
           // "Kendi Konumu Yaz" istemine verilen yanıt, komut/sohbet değil video konusudur.
           if (!cb && (await duzenlemeYaniti(panelOrtami(env, chatId), msg?.reply_to_message?.text, text))) return;
           const konuYaniti = !cb && String(msg?.reply_to_message?.text || "").startsWith(KONU_ISTEMI) && !text.startsWith("/");
-          await runCommand(konuYaniti ? `/uret ${text}` : text, env, chatId, messageId);
+          const komut = konuYaniti ? `/uret ${text}` : text;
+          await (cb ? dugmeCalistir : runCommand)(komut, env, chatId, messageId);
         }
       } catch (err) {
         await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);
