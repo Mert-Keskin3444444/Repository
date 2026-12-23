@@ -38,6 +38,15 @@ DIZI_KIMLIK = ("New episode of the same film series, set in a completely new loc
                "image: same face, age, body proportions, clothes, hair, fur or feathers, with the same colors and materials. Only the "
                "character comes from the reference image; the location, objects, weather, light and background are new, as described here.")
 
+# Aynı filmde başka yerde geçen sahne. KIMLIK burada işe yaramıyor: "fenerin lamba odasında" diyen sahne, dünya tarifi ve
+# "same location" yüzünden hep rıhtımda çizildi; yer açıkça yazılıp dünya tarifi çıkarılınca oda çizildi (23 Aralık denemesi).
+YER_KIMLIK = ("Next shot of the same film, now in a completely different place. Exactly the same character as in the reference image: "
+              "same face, age, body, clothes, hair, fur or feathers, with the same colors and materials. Only the character, the color "
+              "palette and the time of day come from the reference image; the place and everything in the background are new, as described "
+              f"here, at the very first instant of the action below. {ANATOMI} Every object exists only once in the image.")
+# Başka yerde geçen sahnenin düzeni: "kahraman. yer cümlesi. sahne. stil." Dünya tarifi yazılmaz, yer cümlesi bunlardan biriyle başlar.
+BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
+
 
 def _cumleler(metin: str) -> list[str]:
     return [c for c in re.split(r"(?<=[.!?])\s+", metin.strip()) if c]
@@ -59,6 +68,22 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     return " ".join(c[0][:bas]), [" ".join(x[bas:len(x) - son]) for x in c], " ".join(c[0][len(c[0]) - son:])
 
 
+def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
+    """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
+    Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz."""
+    kahraman, ozel, son = ortak_ayir(sahneler)
+    yerler = [_cumleler(o)[0] if kahraman and BASKA_YER.match(o) else "" for o in ozel]
+    ana = [i for i, y in enumerate(yerler) if not y]
+    ek, kisa, _ = ortak_ayir([ozel[i] for i in ana])
+    # Dünya tarifi bütün sahnelerde varsa ek boş çıkar: "Inside" ile başlayan sahne metni yer cümlesi değil, eylemdir.
+    # Ana mekânda en az iki sahne yoksa dünya tarifi eylemden ayrılamaz. İkisinde de ayrım yapılmaz.
+    if len(ana) == len(ozel) or not ek:
+        return kahraman, kahraman, ozel, son, [""] * len(ozel)
+    for i, o in zip(ana, kisa):
+        ozel[i] = o
+    return kahraman, f"{kahraman} {ek}", ozel, son, yerler
+
+
 def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
     if not bas:
         return " ".join(x for x in (ozel[0], son) if x)
@@ -66,8 +91,8 @@ def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
             f"clearly visible exactly once, and the location is recognizable behind it. {ANATOMI} {son}").strip()
 
 
-def sahne_promptu(bas: str, ozel: str, son: str) -> str:
-    return " ".join(x for x in (KIMLIK, ozel, bas, son) if x)
+def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK) -> str:
+    return " ".join(x for x in (kimlik, ozel, bas, son) if x)
 
 
 def kabul(puan: float) -> bool:
@@ -129,9 +154,12 @@ def olcer_yukle(cihaz: str):
 def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str,
                    referans: str = "") -> dict:
     os.makedirs(klasor, exist_ok=True)
-    bas, ozel, son = ortak_ayir(sahneler)
+    kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
+    # Başka yerin ilk sahnesi yeni yer olarak çizilir; aynı yerdeki sonraki sahneler o kareye bakar
+    yeni_yer = [bool(y) and y not in yerler[:i] for i, y in enumerate(yerler)]
     ana_metin = ana_prompt(bas, ozel, son)
-    kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [sahne_promptu(bas, o, son) for o in ozel], cihaz)
+    kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
+        sahne_promptu(kahraman_metni if y else bas, o, son, YER_KIMLIK if yeni else KIMLIK) for o, y, yeni in zip(ozel, yerler, yeni_yer)], cihaz)
     gc.collect()
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
@@ -147,21 +175,25 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         ana = ciz(pipe, kodlar[0], w, h, tohum, cihaz)
     ana_yol = os.path.join(klasor, "ana.png")
     ana.save(ana_yol)
-    kareler, puanlar = [], []
+    kareler, puanlar, adresler = [], [], {}
     for i, kod in enumerate(kodlar[1:]):
         adaylar, p = [], []
+        bakilan = adresler.get(yerler[i], ana)
         for j in range(deneme):
-            adaylar.append(ciz(pipe, kod, w, h, tohum + 100 * i + j, cihaz, [ana]))
-            p += olc(ana, adaylar[-1:])
-            if kabul(p[-1]):
+            adaylar.append(ciz(pipe, kod, w, h, tohum + 100 * i + j, cihaz, [bakilan]))
+            p += olc(bakilan, adaylar[-1:])
+            # Yer değişince tam kadraj benzerliği kahraman aynıyken de düşer (0,14-0,21): alt sınır aranmaz
+            if tamam := p[-1] < KABUL[1] if yeni_yer[i] else kabul(p[-1]):
                 break
-        sec = len(p) - 1 if kabul(p[-1]) else en_iyi(p)
+        sec = len(p) - 1 if tamam else en_iyi(p)
+        if yeni_yer[i]:
+            adresler[yerler[i]] = adaylar[sec]
         yol = os.path.join(klasor, f"sahne_{i:02d}.png")
         adaylar[sec].save(yol)
         kareler.append(yol)
         puanlar.append(round(p[sec], 3))
         print(f"[otonom_kareler] Sahne {i + 1}/{len(ozel)} ilk karesi hazır (benzerlik {p[sec]:.2f}, {len(p)}. deneme)", flush=True)
-    return {"ana": ana_yol, "kareler": kareler, "benzerlik": puanlar}
+    return {"ana": ana_yol, "kareler": kareler, "benzerlik": puanlar, "yeni_yer": yeni_yer}
 
 
 def main() -> int:

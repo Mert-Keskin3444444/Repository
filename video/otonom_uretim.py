@@ -116,8 +116,11 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                               "--sonuc", gecici, *(["--referans", referans] if os.path.isfile(referans) else [])], 900, HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
             os.replace(gecici, sonuc)
-            puan = json.loads(Path(sonuc).read_text(encoding="utf-8"))["benzerlik"]
-            notlar.append(f"{len(puan)} sahne tek ana görselden (benzerlik {min(puan):.2f}-{max(puan):.2f})")
+            cizim = json.loads(Path(sonuc).read_text(encoding="utf-8"))
+            puan, yeni = cizim["benzerlik"], cizim.get("yeni_yer") or []
+            ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1])]    # yeni yerde tam kadraj puanı ölçü değil
+            notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
+                          + (f", {sum(yeni)} yeni yer" if any(yeni) else ""))
             return sonuc
     notlar.append(f"UYARI: ortak ana görsel çizilemedi, sahneler birbirinin son karesinden sürdü: {cikti[-200:]}")
     return None
