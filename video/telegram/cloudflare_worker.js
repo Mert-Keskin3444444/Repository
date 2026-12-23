@@ -557,11 +557,16 @@ const GOK_RENGI = /\b(?:sky|skies|clouds?|horizon)\b(?:\W+\w+){0,3}?\W+(violet|p
 const gokRengiDegisen = (sahne, dunya) => [...sahne.matchAll(GOK_RENGI)].some((m) => !dunya.toLowerCase().includes((m[1] || m[2]).toLowerCase()));
 // Kahraman tarifi her sahneye eklenir: sahne ona iş vermezse model onu kameraya bakıp öylece duran biri olarak çizer.
 const KISI = /\b(he|she|him|his|her|himself|herself)\b/i;
-const insanMi = (tarif) => INSAN.test(tarif.split(/\s+/).slice(0, 8).join(" "));
-const kahramansiz = (sahne) => !KISI.test(sahne) && !INSAN.test(sahne);
+const MESLEK = /\b(astronaut|captain|sailor|pilot|soldier|doctor|nurse|chef|farmer|detective|explorer|scientist|wizard|witch|king|queen|prince|princess|teenager|twins|couple)\b/i;
+// "The waves rise, they crash" dalgayı anlatır: they yalnız kahraman tarifi çoğulsa kahraman sayılır.
+const COGUL = /\b(two|three|twins|couple|pair|boys|girls|brothers|sisters|friends|siblings|men|women|children|kids)\b/i;
+const ONLAR = /\b(they|them|their)\b/i;
+const tarifBasi = (tarif) => tarif.split(/\s+/).slice(0, 8).join(" ");
+const insanMi = (tarif) => [INSAN, KISI, MESLEK].some((r) => r.test(tarifBasi(tarif)));
+const kahramansiz = (sahne, tarif) => ![INSAN, KISI, MESLEK, ...(COGUL.test(tarifBasi(tarif)) ? [ONLAR] : [])].some((r) => r.test(sahne));
 // Mekân tarifi de her sahneye eklenir: sahne içeri girer ama tarif yalnız dışarıyı anlatırsa olay dışarıda çizilir.
 const IC_MEKAN = /\b(room|ceiling|corridor|hallway|chamber|attic|basement|cellar|interior|indoors?)\b/i;
-const IC_DUNYA = /\b(inside|hall|cave|cavern|tunnel|cabin|cockpit|workshop|kitchen|library|laboratory|station|temple|museum|factory)\b/i;
+const IC_DUNYA = /\b(\w*rooms?|inside|hall|cave|cavern|tunnel|cabin|cockpit|workshop|kitchen|library|laboratory|lab|station|temple|museum|factory|bakery|office|spaceship|spacecraft|hospital|apartment|garage|shop|store|studio|submarine|elevator|restaurant|cafe|prison|cell|gym|warehouse|theater|theatre|church|school|bunker|mine|greenhouse)\b/i;
 const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test(metin));
 
 // Sıra: kahraman, dünya, sahne, görsel stil. Sınır aşılırsa sahnenin sonundan TAM cümle atılır; stil hiç kesilmez.
@@ -611,7 +616,7 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   if (sahneler.some((x) => kopukSonlu(x.seslendirme))) kusurlar.push("cümle sonunda kopuk söz");
   if (sahneSayisi >= 3 && !sahneler.some((x) => /[?!]/.test(x.seslendirme))) kusurlar.push("tekdüze anlatım");
   if (ham.slice(0, sahneSayisi).some((x) => durgunSahne(x.prompt))) kusurlar.push("hareketsiz sahne");
-  if (!hayvan && insanMi(karakter) && ham.slice(0, sahneSayisi).some((x) => kahramansiz(x.prompt))) kusurlar.push("kahramanın eylemi olmayan sahne");
+  if (!hayvan && insanMi(karakter) && ham.slice(0, sahneSayisi).some((x) => kahramansiz(x.prompt, karakter))) kusurlar.push("kahramanın eylemi olmayan sahne");
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya) && ham.slice(0, sahneSayisi).some((x) => IC_MEKAN.test(x.prompt))) kusurlar.push("sahne dunya alanında olmayan bir iç mekânda geçiyor");
   if (["amac", "engel", "donus", "final"].some((k) => tekSatir(p?.kurgu?.[k]).length < 5)) kusurlar.push("olay örgüsü eksik");
   if (hayvan) {

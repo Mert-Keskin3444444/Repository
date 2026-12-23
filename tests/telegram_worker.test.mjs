@@ -700,6 +700,15 @@ test("07vl8b6t videosundaki kusurlar: kahramansız dalga sahnesi ve sokak tarifi
   assert.doesNotMatch(await uret(ADAM, SOKAK, "He dives behind the wall. " + DALGA), /eylemi olmayan|iç mekân/);
   assert.doesNotMatch(await uret("A towering ancient stone lighthouse with a rusted iron door, peeling white paint and one round glass lamp", SOKAK, DALGA), /eylemi olmayan/);
   assert.doesNotMatch(await uret(ADAM, "A round lantern room at night with wet stone walls, an iron floor and one huge glass lens in the middle", ODA), /iç mekân/);
+  for (const yer of ["child's bedroom", "village bakery", "spaceship"]) {
+    assert.doesNotMatch(await uret(ADAM, `A small ${yer} at night with worn wooden walls and one brass lamp`, "He leaps across the room and grabs the lamp under the low ceiling."), /iç mekân/);
+  }
+  // they, yalnız kahraman tarifi çoğulsa kahramandır.
+  const ONLAR = "They sprint across the bridge and leap over the broken planks.";
+  const COCUKLAR = "Two young boys with curly black hair, matching yellow raincoats, red rubber boots and small canvas backpacks";
+  assert.doesNotMatch(await uret(COCUKLAR, SOKAK, ONLAR), /eylemi olmayan/);
+  assert.match(await uret(ADAM, SOKAK, "The green waves rise and they crash over the stone wall."), /eylemi olmayan/);
+  assert.match(await uret("A tired astronaut in a scratched white suit with an orange visor, grey gloves and a small blue flag patch", SOKAK, DALGA), /eylemi olmayan/);
 });
 
 test("gökyüzü rengi yalnız dünya tarifinden gelir; sahnede farklı renk yazılırsa yeniden yazdırılır", async () => {
