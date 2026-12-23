@@ -24,10 +24,14 @@ ADIM = 4                    # model 4 adıma damıtılmış
 # bu yöntemin kabul edilen kareleri 0,68-0,92. Üst sınır: ana görselin kopyası, yeni çekim sayılmaz.
 KABUL = (0.55, 0.97)
 
-KIMLIK = ("Keep exactly the same character as in the reference image: same face, hair, age, body and clothes. Keep the same "
-          "key object with the same shape, size and material, the same location, weather, time of day, light direction and "
-          "color palette. There is only one key object in the whole image: when the character holds or uses it, it is in the "
-          "hand and nowhere else. This is the next shot of the same film scene, seen from a new camera position.")
+# Burada el, kol gibi uzuv adı GEÇMESİN, olumsuz kalıpta bile: "nesne elinde" ve "no human hands" yazınca model baykuşa insan
+# eli çizdi, uzuv adı geçmeyen bu olumlu tarifte iki kanat ve iki pençe çıktı (23 Aralık denemeleri).
+ANATOMI = ("Anatomically correct body exactly as this species exists in nature, in its natural posture, with the correct number "
+           "of limbs, each growing from the body.")
+KIMLIK = ("Next shot of the same film scene from a clearly different camera position, distance and angle than the reference image, "
+          "at the very first instant of the action below. Exactly the same character: same face, age, body, clothes, hair, fur or "
+          f"feathers. {ANATOMI} Same objects with the same shape, size and material, same location, weather, time of day, light "
+          "direction and color palette. Every object exists only once in the image.")
 
 
 def _cumleler(metin: str) -> list[str]:
@@ -53,8 +57,8 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
 def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
     if not bas:
         return " ".join(x for x in (ozel[0], son) if x)
-    return (f"{bas} Wide master shot of this single scene: the whole character is visible from head to toe, the key object is "
-            f"clearly visible exactly once, and the location is recognizable behind them. {son}").strip()
+    return (f"{bas} Wide master shot of this single scene: the whole body of the character is visible, the key object is "
+            f"clearly visible exactly once, and the location is recognizable behind it. {ANATOMI} {son}").strip()
 
 
 def sahne_promptu(bas: str, ozel: str, son: str) -> str:
