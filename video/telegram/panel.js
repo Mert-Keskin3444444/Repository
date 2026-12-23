@@ -117,6 +117,9 @@ const gecmisOku = (o) => oku(o, "uretim_gecmis", []);
 
 /** Biten işi geçmişe yazar. Süre, maliyet ve adres daemon'un bildirim metnindedir (otonom_daemon._yayinla_ve_bitir). */
 export async function gecmiseYaz(o, is, body) {
+  const gecmis = await gecmisOku(o);
+  // Daemon ulaşmayan bildirimi yineler: iş kuyruktan düştüyse ilk kayıt (ve sonradan değişen yayın durumu) korunur.
+  if (!is && gecmis.some((k) => k.id === String(body.id))) return;
   const metin = String(body.message || "");
   const [, dk, usd] = metin.match(/(\d+) dk sürdü • ~\$([\d.]+)/) || [];
   const videoId = body.yayin?.videoId || (metin.match(/(?:youtu\.be\/|shorts\/|[?&]v=)([\w-]{11})/) || [])[1] || "";
@@ -133,14 +136,12 @@ export async function gecmiseYaz(o, is, body) {
     ts: Date.now(),
   };
   if (is) await yaz(o, `is_yedek:${kayit.id}`, is, YEDEK_SURESI);
-  const gecmis = await gecmisOku(o);
   // Yalnız yüklemesi tekrarlanan video yeni bir üretim değildir: ilk kaydın yerine geçer, süre ve maliyeti ona eklenir.
   const asil = is?.asil_id && gecmis.find((k) => k.id === is.asil_id);
   if (asil) {
     kayit.dk += asil.dk;
     kayit.usd += asil.usd;
   }
-  // Daemon ulaşmayan bildirimi yineler: aynı iş ikinci kez sayılmasın.
   await yaz(o, "uretim_gecmis", [kayit, ...gecmis.filter((k) => k.id !== kayit.id && k !== asil)].slice(0, GECMIS_SINIRI));
 }
 
@@ -730,9 +731,10 @@ async function duzenleIste(o, alan, id) {
     if (!token) return ytKopuk(o);
     simdiki = (await yt(token, `videos?part=snippet&id=${encodeURIComponent(id)}`))?.items?.[0]?.snippet?.[t.alan];
   }
+  simdiki = String(simdiki || ""); // satır sonları korunur: Mert kopyalayıp düzeltince açıklama tek paragrafa inmesin
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
-    text: `✏️ ${t.ad} • #${id}\nYenisini bu mesaja yanıt olarak yaz (en çok ${t.sinir} karakter).${simdiki ? `\n\nŞu anki (dokununca kopyalanır):\n<code>${e(kisa(simdiki, 3000))}</code>` : ""}`,
+    text: `✏️ ${t.ad} • #${id}\nYenisini bu mesaja yanıt olarak yaz (en çok ${t.sinir} karakter).${simdiki ? `\n\nŞu anki (dokununca kopyalanır):\n<code>${e(simdiki.slice(0, 3500))}</code>${simdiki.length > 3500 ? "\n⚠️ Metin uzun, sonu burada görünmüyor." : ""}` : ""}`,
     parse_mode: "HTML",
     reply_markup: { force_reply: true, input_field_placeholder: t.ornek || `Yeni ${t.ad.toLocaleLowerCase("tr")}` },
   });
