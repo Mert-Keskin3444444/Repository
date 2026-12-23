@@ -732,6 +732,9 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
   assert.doesNotMatch((await uret(["It turns the camera over and loads film."])).metin, /kameraya bakıyor/);
   assert.doesNotMatch((await uret(["It sings, facing the audience."], "Konser gecesi son şarkı")).metin, /kameraya bakıyor/);
   assert.doesNotMatch((await uret(["It looks at the camera on the table."], "Yaşlı fotoğrafçının son karesi")).metin, /kameraya bakıyor/);
+  for (const konu of ["Fener bekçisi. Son sahnede kahraman ikisi arasında kalmış", "Fener bekçisi. 2. sahneyi değiştir, kamera daha yakın olsun"]) {
+    assert.match((await uret(["It looks at the camera."], konu)).metin, /kameraya bakıyor/, konu);
+  }
   // Lens, süre ve açı sözcükleri ölçek değildir.
   assert.doesNotMatch((await uret(["A long tracking shot at waist height.", "A wide-angle close-up shot pushes in.", "A wide-aperture medium shot drifts."])).metin, /⚠️/);
   assert.doesNotMatch((await uret(["A long-lens close shot of its face.", "A wide-angle tracking shot.", "A long tracking shot."])).metin, /⚠️/);

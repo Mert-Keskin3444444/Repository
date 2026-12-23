@@ -626,8 +626,9 @@ const genisSinir = (n) => Math.max(1, Math.floor(n / 3));
 const KAMERAYA_BAKIS = /\b(?:look|star|gaz|glanc|smil|grin|fac|pos|turn)(?:e?s|ing|e)?\s+(?:(?:up|down|back|over|out|right|straight|\w+ly)\s+){0,2}(?:(?<=\bfac(?:es|ing|e)\s+)|(?:at|into|toward|towards|to|for)\s+)the\s+(camera|viewer|audience|lens)\b|\beyes?\s+(?:(?:are|is|stay|stays|remain|remains)\s+)?(?:(?:locked|fixed|trained|set|focused)\s+)?(?:on|meet|meets|meeting)\s+the\s+(camera|viewer|audience|lens)\b/i;
 // Fenerin, teleskobun veya gözlüğün merceğine bakmak kameraya bakmak değildir.
 const MERCEK = /\b(?:lighthouse|lantern room|projector|telescope|microscope|magnif\w+|glasses|binoculars|spyglass)\b/i;
+// "sahne" ve "kamera" tek başına sayılmaz: seçimli video ve "2. sahneyi değiştir" isteği de konu metnine yazılıyor.
 // Konuda gerçek bir seyirci veya fotoğraf makinesi varsa ona bakmak olayın parçasıdır.
-const SAHNE_KONUSU = /\b(?:stage|concert|theat(?:er|re)|photographer|photo studio|film set|circus)\b|sahne|konser|tiyatro|fotoğraf|kamera|şarkıcı|seyirci|sirk/i;
+const SAHNE_KONUSU = /\b(?:stage|concert|theat(?:er|re)|photographer|photo studio|film set|circus)\b|sahneye çık|sahne al|sahne ışı|konser|tiyatro|fotoğraf|kameraman|şarkıcı|seyirci|\bsirk/i;
 const kamerayaBakis = (prompt, dunya, konu) => {
   if (SAHNE_KONUSU.test(`${dunya} ${String(konu).toLocaleLowerCase("tr")}`)) return false;
   const m = prompt.match(KAMERAYA_BAKIS);
