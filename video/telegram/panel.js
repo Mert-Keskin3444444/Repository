@@ -381,12 +381,28 @@ async function isDegistir(o, id, degistir) {
 }
 
 const FILM_NOTU = "⚠️ Film hazır bölümlerden birleşir; senaryosu ve kalitesi değişmez.";
+const HAZIR_NOTU = "⚠️ Bu video hazır, yalnız YouTube'a yüklenecek; senaryosu ve görüntüsü değişmez.";
+const URETIM_NOTU = "⚠️ Bu video şu an üretiliyor, değiştirilemez.";
+const uretilenMi = (durum, id) => uretiyorMu(durum) && String(durum.id) === String(id);
+/** Senaryosu ve görüntüsü artık değişmeyecek işin nedeni; değişebiliyorsa boş. */
+const sabitNotu = async (o, is) => (is?.bolumler ? FILM_NOTU : is?.hazir_video ? HAZIR_NOTU : is && uretilenMi(await oku(o, "uretim_durum"), is.id) ? URETIM_NOTU : "");
+
+const OLDU = /^(✅|🗑|🔒)/u;
+const OLMADI = /^(❌|⚠️|⏳|🚨|🔴|Hata)|yenilenemedi|bağlanılamadı|yanıt vermiyor|artık (yok|kuyrukta değil)|^Kuyruk boş|bulunamadı/u;
+/**
+ * Asistan ve site, komutun sonucunu ekrana gidecek metinden anlar. İş ve video kartında başlık ve senaryo da yazar;
+ * "artık yok" diyen bir senaryo hata sayılmasın diye değişiklik yapan komutun kartı OLDU işaretlerinden biriyle başlar.
+ */
+export const basariliMi = (metin) => Boolean(metin) && (OLDU.test(metin) || !OLMADI.test(metin));
+/** Hata notundan sonra gelen iş kartını atar: asistan ve sitede yalnız neden görünsün. */
+export const nedeni = (metin) => String(metin).split("\n\n🎬")[0];
 
 /** Senaryoyu yeniden yazar; yeni paket hazır olmadan eski işe dokunmaz. */
 async function yenidenYaz(o, id, istek = "") {
   const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
   if (!is) return isKarti(o, id);
-  if (is.bolumler) return isKarti(o, id, FILM_NOTU);
+  const sabit = await sabitNotu(o, is);
+  if (sabit) return isKarti(o, id, sabit);
   const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
   await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null], []);
   const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
@@ -523,13 +539,14 @@ async function zamanla(o, id, secim) {
   const digerleri = plan.filter((p) => p.videoId !== id);
   if (secim === "iptal") {
     await yaz(o, "yayin_plani", digerleri);
-    return videoKarti(o, id, "⏰ Zamanlama iptal edildi.");
+    return videoKarti(o, id, "✅ Zamanlama iptal edildi.");
   }
   const ts = Number(secim) * 1000;
   if (ts > Date.now()) {
     await yaz(o, "yayin_plani", [...digerleri, { videoId: id, ts }]);
     return videoKarti(o, id, `✅ ${tarih(ts)} için zamanlandı.`);
   }
+  if (secim) return videoKarti(o, id, "⚠️ Seçilen saat geçti, zamanlanmadı. Yeni bir saat seç.");
   await ciz(
     o,
     ["⏰ <b>NE ZAMAN YAYINLANSIN?</b>", "Seçtiğin saatte (en geç 15 dakika içinde) herkese açılır ve ilk yorum atılır."],
@@ -794,8 +811,7 @@ export async function duzenlemeYaniti(o, istem, metin) {
     await uyar("⚠️ YouTube < ve > işaretlerini kabul etmiyor. Onları çıkarıp aynı mesaja tekrar yanıtla.");
     return true;
   }
-  const durum = await oku(o, "uretim_durum");
-  if (t.kaynak !== "yt" && uretiyorMu(durum) && durum.id === id) await isKarti(o, id);
+  if (t.kaynak !== "yt" && uretilenMi(await oku(o, "uretim_durum"), id)) await isKarti(o, id, URETIM_NOTU);
   else if (t.kaynak === "istek") await yenidenYaz(o, id, yeni);
   else if (t.kaynak === "is") {
     await isDegistir(o, id, (is) => void (is[t.alan] = yeni));
@@ -847,31 +863,41 @@ export async function panelKomutu(cmd, parts, o) {
     case "/is":
       await isKarti(o, p1);
       return true;
-    case "/is_tasi":
+    case "/is_tasi": {
+      let not = "✅ Sıra değişti.";
       await isDegistir(o, p1, (is, kuyruk, i) => {
         const hedef = p2 === "bas" ? 0 : p2 === "yukari" ? i - 1 : i + 1;
-        if (hedef < 0 || hedef >= kuyruk.length || hedef === i) return false;
+        if (hedef < 0 || hedef >= kuyruk.length || hedef === i) {
+          not = hedef === i ? "✅ Zaten en başta." : `⚠️ Zaten en ${hedef < 0 ? "başta" : "sonda"}.`;
+          return false;
+        }
         kuyruk.splice(i, 1);
         kuyruk.splice(hedef, 0, is);
       });
-      await isKarti(o, p1);
+      await isKarti(o, p1, not);
       return true;
-    case "/is_kalite":
-      if ((await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === p1)?.bolumler) {
-        await isKarti(o, p1, FILM_NOTU);
-        return true;
+    }
+    case "/is_kalite": {
+      let not = await sabitNotu(o, (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === p1));
+      if (!not && KALITELER.includes(p2)) {
+        await isDegistir(o, p1, (is) => (is.cozunurluk === p2 ? false : void (is.cozunurluk = p2)));
+        not = `✅ Kalite ${p2.replace("60", "")}.`;
       }
-      if (KALITELER.includes(p2)) await isDegistir(o, p1, (is) => (is.cozunurluk === p2 ? false : void (is.cozunurluk = p2)));
-      await isKarti(o, p1);
+      await isKarti(o, p1, not);
       return true;
+    }
     case "/is_altyazi": {
       const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === p1);
-      if (is && !is.bolumler && !p2) {
+      let not = await sabitNotu(o, is);
+      if (is && !not && !p2) {
         await altyaziEkrani(o, is.altyazi || "oto", `/is_altyazi ${p1}`, `🔤 ALTYAZI STİLİ\n${kisa(is.baslik || is.konu, 90)}`, [dugme("⬅ Geri", `/is ${p1}`)]);
         return true;
       }
-      if (is && !is.bolumler && altyaziMi(p2)) await isDegistir(o, p1, (k) => void (k.altyazi = p2));
-      await isKarti(o, p1, is?.bolumler ? FILM_NOTU : "");
+      if (is && !not && altyaziMi(p2)) {
+        await isDegistir(o, p1, (k) => void (k.altyazi = p2));
+        not = `✅ Altyazı: ${altyaziAdi(p2)}`;
+      }
+      await isKarti(o, p1, not);
       return true;
     }
     case "/is_sil":

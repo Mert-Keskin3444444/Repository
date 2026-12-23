@@ -205,3 +205,32 @@ test("sayfa dosyaları webhook adresini kapatmaz ve sayfada anahtar yoktur", asy
   const r = await worker.fetch(new Request("https://w/"), b.env, {});
   assert.deepEqual([r.status, r.headers.get("location")], [302, "https://w/site/"]);
 });
+
+test("sonuç, videonun kendi metnine bakılarak yanlış anlaşılmaz", async () => {
+  // Başlık ve senaryo, hata mesajlarında geçen sözleri taşıyor
+  const b = kur({ kv: { ...KV(), uret_kuyruk: [is("a1"), is("a2", { baslik: "Kayıp şehir bulunamadı", konu: "Dinozorlar artık yok", seslendirmeler: ["Robot yanıt vermiyor."] })] } });
+  const o = await b.gir();
+  const kos = async (komut) => b.istek("komut", { komut }, o);
+  for (const komut of ["/is_kalite a2 4K60", "/is_tasi a2 yukari", `/yt_gizle ${VID} evet`, `/zamanla ${VID} iptal`]) assert.ok((await kos(komut)).ok, komut);
+  const r = await kos("/is_tasi a2 yukari"); // zaten başta: taşındı denmez
+  assert.deepEqual([r.ok, r.mesaj], [false, "⚠️ Zaten en başta."]);
+  assert.match((await kos("/is_tasi a1 asagi")).mesaj, /Zaten en sonda/);
+  assert.ok((await kos("/uret_sil a2")).ok);
+  const gec = await kos(`/zamanla ${VID} ${Math.floor(Date.now() / 1000) - 60}`);
+  assert.ok(!gec.ok && /saat geçti/.test(gec.mesaj), gec.mesaj);
+  assert.deepEqual(b.json("yayin_plani"), []);
+});
+
+test("üretilen veya yalnız yüklenecek iş değişmez, değişti de denmez", async () => {
+  const kuyruk = [is("a1"), is("a2", { hazir_video: "/workspace/x.mp4" })];
+  const b = kur({ kv: { ...KV(), uret_kuyruk: kuyruk, uretim_durum: { id: "a1", baslik: "B", asama: "Sahne 1/3", ts: Date.now() } } });
+  const o = await b.gir();
+  for (const id of ["a1", "a2"]) {
+    for (const [uc, v] of [["komut", { komut: `/is_kalite ${id} 4K60` }], ["komut", { komut: `/uret_yenile ${id}` }], ["duzenle", { alan: "istek", id, metin: "daha komik" }]]) {
+      const r = await b.istek(uc, v, o);
+      assert.ok(!r.ok && /^⚠️/.test(r.mesaj), `${id} ${uc}: ${r.mesaj}`);
+    }
+  }
+  assert.equal((await b.istek("duzenle", { alan: "baslik", id: "a1", metin: "Yeni" }, o)).ok, false);
+  assert.deepEqual(b.json("uret_kuyruk"), kuyruk);
+});
