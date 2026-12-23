@@ -20,9 +20,11 @@ sys.path.insert(0, str(KOK / "runpod"))
 
 SR = 48000
 ILK_PAY = 0.6           # videonun ilk sözü: oynatıcı sesi açarken ilk hece kaybolmasın, müzik önce duyulsun
-ONCU_PAY = 0.6          # söz yeni sahneden en çok bu kadar önce başlayabilir (cümleler arasında boşluk kalmasın)
+ONCU_PAY = 0.6          # cümle sahnesine sığmıyorsa sahneden en çok bu kadar önce başlayabilir
+KESME_PAY = 0.08        # sığıyorsa: kaydın başındaki 0,12 sn sessizlikle ilk hece kesmenin hemen ardına düşer
 ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
+MUZIK_ARA_DB = -9.0     # uzun boşlukta müzik sözün bu kadar altına yükselir; söz sürerken seviye değişmez (-20)
 MAKS_TEMPO = 1.12       # bunun üstü duyulur biçimde hızlanır
 MAKS_UZATMA = 1.12      # kareler 24->60 aradeğerlenirken %12 yavaşlama göze görünmez
 KELIME_SN = 3.2         # tempo + uzatma ile bile sığmayacak metin eşiği
@@ -165,7 +167,28 @@ class Yerlesim(NamedTuple):
     sure: float             # sonuç video süresi (sn)
 
 
+def _sahnesine_al(sahne_baslari, sureler, tempo, uzatma, video_sn):
+    """Her sözü kendi sahnesinin başına koyar; yalnız sonraki söze ya da videonun sonuna yer açmak için, gerektiği kadar öne alır."""
+    d = [x / tempo for x in sureler]
+    en_gec, son = [0.0] * len(d), video_sn - SON_PAY
+    for i in reversed(range(len(d))):
+        en_gec[i] = son - d[i]
+        son = en_gec[i] - ARA_PAY
+    baslar, t = [], 0.0
+    for i, sb in enumerate(sahne_baslari):
+        b = ILK_PAY + sb * uzatma
+        if i:
+            b = sb * uzatma - KESME_PAY
+            if i + 1 < len(d):          # sonraki sahneye taşmasın
+                b = min(b, sahne_baslari[i + 1] * uzatma - KESME_PAY - ARA_PAY - d[i])
+            b = max(min(b, en_gec[i]), sb * uzatma - ONCU_PAY, t)
+        baslar.append(b)
+        t = b + d[i] + ARA_PAY
+    return baslar
+
+
 def _yerlestir(sahne_baslari, sureler, tempo, uzatma):
+    """Sözlerin en erken başlayabileceği anlar ve son sözün bitişi: sığıp sığmadığı buna göre bulunur."""
     baslar, t = [], 0.0
     for i, (sb, d) in enumerate(zip(sahne_baslari, sureler)):
         b = max(sb * uzatma - ONCU_PAY, t) if i else sb * uzatma + ILK_PAY
@@ -179,11 +202,12 @@ def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn:
     for tempo in np.linspace(1.0, MAKS_TEMPO, 7):
         baslar, son = _yerlestir(sahne_baslari, sureler, tempo, 1.0)
         if son + SON_PAY <= video_sn:
-            return Yerlesim(baslar, float(tempo), 1.0, 0.0, video_sn)
+            return Yerlesim(_sahnesine_al(sahne_baslari, sureler, tempo, 1.0, video_sn), float(tempo), 1.0, 0.0, video_sn)
     for uzatma in np.linspace(1.0, MAKS_UZATMA, 13)[1:]:
         baslar, son = _yerlestir(sahne_baslari, sureler, MAKS_TEMPO, uzatma)
         if son + SON_PAY <= video_sn * uzatma:
-            return Yerlesim(baslar, MAKS_TEMPO, float(uzatma), 0.0, video_sn * float(uzatma))
+            sure = video_sn * float(uzatma)
+            return Yerlesim(_sahnesine_al(sahne_baslari, sureler, MAKS_TEMPO, uzatma, sure), MAKS_TEMPO, float(uzatma), 0.0, sure)
     kuyruk = son + SON_PAY - video_sn * MAKS_UZATMA
     return Yerlesim(baslar, MAKS_TEMPO, MAKS_UZATMA, kuyruk, video_sn * MAKS_UZATMA + kuyruk)
 
@@ -277,9 +301,9 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         ses[b:b + len(x)] += x
     muzik, bilgi = muzik_sec(ruh, yer.sure, tohum)
     muzik = np.pad(muzik, (0, max(0, n - len(muzik))))[:n]
-    mix = ses + sm.muzik_izi(ses, n, bool(satirlar), muzik)
+    mix = ses + sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB)
     # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın
-    sessiz = [k for k in sahne_kesmeleri if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + 0.12) * SR)]) > 0.01)]
+    sessiz = [k for k in sahne_kesmeleri if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + 0.04) * SR)]) > 0.01)]
     if sessiz:
         mix = mix + sm.gecis_izi(ses, n, sessiz, bool(satirlar))
     mix = yayin_seviyesi(mix)
