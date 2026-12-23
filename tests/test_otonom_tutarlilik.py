@@ -42,6 +42,43 @@ def test_ortak_tarif_yoksa_ya_da_sahneler_ayniysa_ozel_kisim_bos_kalmaz():
     assert k.ortak_ayir(["tek"]) == ("", ["tek"], "")
 
 
+ODA, MERDIVEN = "Inside the small lantern room, tall windows", "Inside the stone stairwell"
+YERLI = [". ".join(x) + "." for x in ((KAHRAMAN, DUNYA, OZEL[0], STIL), (KAHRAMAN, MERDIVEN, OZEL[1], STIL), (KAHRAMAN, ODA, OZEL[2], STIL),
+                                      (KAHRAMAN, DUNYA, "He runs", STIL), (KAHRAMAN, ODA, "He turns the lens", STIL))]
+
+
+def test_baska_yerdeki_sahne_ana_mekani_tasimaz():
+    kahraman, bas, ozel, son, yerler = k.yerlere_ayir(YERLI)
+    assert (kahraman, bas, son) == (f"{KAHRAMAN}.", f"{KAHRAMAN}. {DUNYA}.", f"{STIL}.")
+    assert yerler == ["", f"{MERDIVEN}.", f"{ODA}.", "", f"{ODA}."]
+    assert ozel[0] == f"{OZEL[0]}." and ozel[3] == "He runs." and ozel[4] == f"{ODA}. He turns the lens."
+    # Yer değişmiyorsa ayrım eskisiyle aynı
+    b, o, s = k.ortak_ayir(SAHNELER)
+    assert k.yerlere_ayir(SAHNELER) == (b, b, o, s, [""] * 3)
+    # Ana mekânda tek sahne: dünya tarifi yine ana görsele girer
+    _, bas, ozel, _, yerler = k.yerlere_ayir(YERLI[:2])
+    assert DUNYA in bas and yerler[0] == "" and ozel[0]
+    # Bütün sahneler ayrı yerde: hepsi kendi yerinde
+    assert all(k.yerlere_ayir(YERLI[1:3])[4])
+
+
+def test_yeni_yer_bir_kez_cizilir_sonraki_sahne_ona_bakar(tmp_path, monkeypatch):
+    Image = pytest.importorskip("PIL.Image")
+    puan, cizilen = iter([0.70, 0.15, 0.99, 0.15, 0.70, 0.70]), []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: p)
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [next(puan)])
+    monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, t, c, ref=None: cizilen.append((t, kod, ref and ref[0].getpixel((0, 0))[0]))
+                        or Image.new("RGB", (w, h), (t % 256, 0, 0)))
+    s = k.kareleri_uret(YERLI, 32, 32, 1, 4, str(tmp_path), "cpu")
+    # Düşük puanlı yeni yer kabul (0,15), kopya (0,99) yeniden çizilir; son sahne ana görsele değil odanın karesine (202) bakar
+    assert [(t, ref) for t, _, ref in cizilen] == [(1, None), (1, 1), (101, 1), (201, 1), (202, 1), (301, 1), (401, 202)]
+    assert s["yeni_yer"] == [False, True, True, False, False]
+    for _, kod, _ in cizilen[2:5]:
+        assert kod.startswith(k.YER_KIMLIK) and DUNYA not in kod and KAHRAMAN in kod
+    assert cizilen[-1][1].startswith(k.KIMLIK) and DUNYA not in cizilen[-1][1]
+
+
 def test_tutmayan_kare_yeniden_cizilir(tmp_path, monkeypatch):
     Image = pytest.importorskip("PIL.Image")
     puan = iter([0.30, 0.99, 0.70, 0.20, 0.99, 0.40, 0.10])
@@ -277,6 +314,6 @@ def test_uzun_promptun_sonu_modele_ulasir(capsys):
 def test_hazir_kaliplar_uzuv_adi_anmaz():
     """Kalıpta geçen el/kol, olumsuz yazılsa bile hayvan kahramana insan eli çizdiriyordu."""
     import re
-    for metin in (k.KIMLIK, k.ANATOMI, k.ana_prompt("An owl.", ["It flies."], "Film still."), f"{k.DIZI_KIMLIK} {k.ANATOMI}"):
+    for metin in (k.KIMLIK, k.YER_KIMLIK, k.ANATOMI, k.ana_prompt("An owl.", ["It flies."], "Film still."), f"{k.DIZI_KIMLIK} {k.ANATOMI}"):
         assert not re.search(r"\b(hands?|arms?|fingers?|human)\b", metin, re.I)
         assert k.ANATOMI in metin
