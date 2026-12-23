@@ -711,6 +711,29 @@ test("07vl8b6t videosundaki kusurlar: kahramansız dalga sahnesi ve sokak tarifi
   assert.match(await uret("A tired astronaut in a scratched white suit with an orange visor, grey gloves and a small blue flag patch", SOKAK, DALGA), /eylemi olmayan/);
 });
 
+test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı yer aynı cümleyle geçer, hikâye ana mekânda başlar", async () => {
+  const ODA = "Inside the small round lantern room at the top of the old lighthouse, tall panes in iron frames, one massive glass lens.";
+  const uret = async (yerler, ek = {}) => {
+    const p = { ...paket(yerler.length), ...ek };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, yer: yerler[i] }));
+    const b = kur({ kv: { wiz_sure: String(yerler.length * 5) }, groq: () => p });
+    await b.dokun("/uret kapı");
+    const is = b.kuyruk()[0];
+    assert.equal(is.sahne_promptlari.length, yerler.length);
+    return { metin: b.son().text, yer: is.sahne_promptlari.map((x) => x.split(". ")[1]), dunya: p.dunya };
+  };
+  const a = await uret([ODA, "", ODA, "the small round lantern room on top of the old lighthouse, tall panes in iron frames, one massive glass lens", "On the mossy roof! high above the pine forest.", ""]);
+  const oda = ODA.replace(/\.$/, "");
+  assert.deepEqual(a.yer, [a.dunya, a.dunya, oda, oda, "Elsewhere, On the mossy roof high above the pine forest", a.dunya]);
+  assert.doesNotMatch(a.metin, /⚠️/);
+  const hep = await uret(["", ODA, ODA]);
+  assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);
+  assert.match(hep.metin, /ana mekâna hiç dönmüyor/);
+  // Ana mekân tarifi, yer sanılmasın diye bu iki sözcükle başlamaz.
+  const ic = await uret(["", "", ""], { dunya: "Inside a round lantern room at night with wet stone walls and an iron floor" });
+  assert.equal(ic.yer[0], "Interior of a round lantern room at night with wet stone walls and an iron floor");
+});
+
 test("gökyüzü rengi yalnız dünya tarifinden gelir; sahnede farklı renk yazılırsa yeniden yazdırılır", async () => {
   const uret = async (ek) => {
     const p = paket(3);
