@@ -274,7 +274,8 @@ def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool) -> dic
     except Exception as exc:
         sonuc["hata"] = _hata_metni(exc)
         return sonuc
-    sonuc.update(ok=True, video_id=vid, url=f"https://youtu.be/{vid}")
+    # youtu.be adresi Short'u da yatay video kutusunda gösterir
+    sonuc.update(ok=True, video_id=vid, url=f"https://www.youtube.com/shorts/{vid}" if dikey else f"https://youtu.be/{vid}")
 
     kapak = f"{video}.kapak.jpg"        # üretimde yazısız kareden yapıldıysa hazırdır; daemon bunu Telegram'a da yollar
     try:
