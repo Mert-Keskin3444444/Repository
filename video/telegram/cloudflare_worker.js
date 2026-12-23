@@ -6,6 +6,7 @@
 import { arsivIstegi } from "./arsiv.js";
 import { duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, panelKomutu, panelZamanlayici, podEkrani } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
+import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
@@ -2962,9 +2963,10 @@ async function runpodErisimi(env, tamam) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, hamEnv, ctx) {
+    const env = dayanikliKv(hamEnv);
     const reqUrl = new URL(request.url);
-    const arsiv = await arsivIstegi(request, env);
+    const arsiv = await arsivIstegi(request, hamEnv); // büyük parçalar: her anahtara bir kez yazar
     if (arsiv) return arsiv;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
@@ -3075,7 +3077,8 @@ export default {
     return new Response("ok", { status: 200 });
   },
 
-  async scheduled(_event, env) {
+  async scheduled(_event, hamEnv) {
+    const env = dayanikliKv(hamEnv);
     await webhookKoru(env).catch(() => {});
     const liste = await podListesi(env).catch(() => null);
     try {

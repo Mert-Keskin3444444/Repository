@@ -9,6 +9,7 @@ on:
       - "video/telegram/cloudflare_worker.js"
       - "video/telegram/arsiv.js"
       - "video/telegram/asistan.js"
+      - "video/telegram/kv.js"
       - "video/telegram/panel.js"
       - "video/telegram/site.js"
       - "video/telegram/public/**"
