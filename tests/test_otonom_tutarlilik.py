@@ -346,3 +346,18 @@ def test_uzun_promptta_stil_degil_kahraman_ayrintisi_duser():
     ayrinti = [f"He has detail number {i} described at length." for i in range(40)]
     p = k.sahne_promptu(" ".join([f"{KAHRAMAN}.", *ayrinti, f"{DUNYA}."]), "He runs.", f"{STIL}.")
     assert len(p) <= k.PROMPT_HARF and p.endswith(f"{DUNYA}. {STIL}.") and f"{KAHRAMAN}." in p and ayrinti[0] not in p
+
+
+@pytest.mark.parametrize("kahraman,metin,beklenen", [
+    ("A retired captain with a grey beard.", "Close-up of the captain's weathered face", 3),
+    ("A small brass robot, one blue eye.", "A close-up of the robot's glowing eye", 3),
+    ("A ragged white owl with one cracked silver wing.", "Close-up of the owl", 3),
+    ("A ragged white owl with one cracked silver wing.", "Close-up of the owl's cracked wing", 1),
+    ("A ragged white owl with one cracked silver wing.", "Close-up of its curved beak", 3),
+    ("A thin red fox in a snowy coat.", "A close-up of the fox as it leaps", 3),
+    ("A thin red fox in a snowy coat.", "A close-up of the lamp beside the fox", 1),
+    ("An old lighthouse keeper with a lantern.", "Close-up on the old keeper", 3),
+    ("An old lighthouse keeper with a lantern.", "Close-up on the lighthouse lens", 1),
+    ("A robot named Kiko with round eyes.", "Close-up of Kiko, rain falling", 3)])
+def test_kahramanin_kendisi_esya_sayilmaz(kahraman, metin, beklenen):
+    assert k.sahne_promptu(kahraman, metin, STIL).startswith(k.KADRAJLAR[beklenen][1])
