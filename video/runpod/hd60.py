@@ -286,17 +286,45 @@ def esrgan_agirligi(hedef, env=None, varsa=os.path.isfile):
     return W, "x2", uyari
 
 
+def ag_yukle(agirlik):
+    """Büyütme ağı: spandrel, o açılmazsa aynı çıktıyı veren kendi ağımız (esrgan_ag)."""
+    try:
+        from spandrel import ModelLoader
+        return ModelLoader().load_from_file(agirlik)
+    except Exception as e:
+        print(f"[!] spandrel kullanılamadı ({type(e).__name__}: {e}); yerleşik ESRGAN ağı kullanılıyor", flush=True)
+        import esrgan_ag
+        return esrgan_ag.yukle(agirlik)
+
+
+def buyut(m, b):
+    """Kare partisini büyütüp hedef boyuta getirir. GPU belleği yetmezse partiyi ikiye böler: çıktı aynı, iş düşmez."""
+    try:
+        y = m(b).clamp(0, 1).float()
+        # antialias=False: x2plus çıktısı zaten ~0.75x (1080p hedef) ila 1.5x (4K hedef) arasında yeniden
+        # boyutlandırılıyor; antialias'ın alçak geçiren filtresi GAN'ın kendi yumuşatmasının üstüne
+        # binip uzak plandaki küçük yüzlerde doku kaybı ("plastik" görünüm) yaratıyordu. Oranlar ılımlı
+        # (aliasing riski düşük) olduğundan antialias kapatmak keskinliği geri verir (H2, FAZ H Madde 4b).
+        return torch.nn.functional.interpolate(y, size=(th, tw), mode="bicubic", antialias=False).clamp(0, 1)
+    except torch.cuda.OutOfMemoryError:
+        if len(b) < 2:
+            raise
+    y = None
+    torch.cuda.empty_cache()
+    print(f"[!] ESRGAN: {len(b)} karelik parti belleğe sığmadı, ikiye bölünüyor", flush=True)
+    return torch.cat([buyut(m, x) for x in b.chunk(2)])
+
+
 def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
     """Real-ESRGAN x2 + boyutlandırma. Okuma, GPU ve ffmpeg'e yazma ayrı iş parçacıklarında örtüşür:
     eskiden GPU, ffmpeg 4K kareyi kodlayıp boruyu boşaltana kadar boşta bekliyordu.
     renk: RenkGPU (renk zinciri GPU'da); yuv: boruya yuv420p yaz (hedef_cmd buna göre kurulmuş olmalı).
     Sonda aşama süreleri yazılır: okuma bekleme / GPU / ffmpeg (kodlama) bekleme -> darboğaz görünür."""
-    from spandrel import ModelLoader
     torch.backends.cudnn.benchmark = True
     agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
     top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
     print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
-    m = ModelLoader().load_from_file(agirlik).cuda().eval().half()
+    m = ag_yukle(agirlik).cuda().eval().half()
     ff = subprocess.Popen(hedef_cmd, stdin=subprocess.PIPE)
     oq, yq = queue.Queue(maxsize=3), queue.Queue(maxsize=3)
 
@@ -342,12 +370,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
             t = time.time()
             # BGR -> RGB GPU'da (CPU'da [:, :, ::-1] kopyası yok)
             b = torch.from_numpy(fr).cuda(non_blocking=True).permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.
-            y = m(b).clamp(0, 1).float()
-            # antialias=False: x2plus çıktısı zaten ~0.75x (1080p hedef) ila 1.5x (4K hedef) arasında yeniden
-            # boyutlandırılıyor; antialias'ın alçak geçiren filtresi GAN'ın kendi yumuşatmasının üstüne
-            # binip uzak plandaki küçük yüzlerde doku kaybı ("plastik" görünüm) yaratıyordu. Oranlar ılımlı
-            # (aliasing riski düşük) olduğundan antialias kapatmak keskinliği geri verir (H2, FAZ H Madde 4b).
-            y = torch.nn.functional.interpolate(y, size=(th, tw), mode="bicubic", antialias=False).clamp(0, 1)
+            y = buyut(m, b)
             if renk is not None:
                 if torch.device(renk.cihaz) != y.device:
                     renk.to(y.device)

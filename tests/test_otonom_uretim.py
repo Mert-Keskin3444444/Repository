@@ -1,6 +1,7 @@
 """Otonom üretim hattı: parça süresi, sahne eşleme, sözün kesilmemesi, müzik, gerçek 60 fps ve son video."""
 import json
 import os
+import hashlib
 import re
 import shutil
 import subprocess
@@ -157,15 +158,34 @@ def test_altyazi_grup_boyunca_ayni_satirlarda_kalir(tmp_path):
 def test_buyutme_calismazsa_sebep_nota_yazilir_ve_kesmeler_iletilir(tmp_path, monkeypatch):
     komutlar, notlar = [], []
     monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable,))
-    monkeypatch.setattr(u, "ESRGAN_X2", str(tmp_path / "x2.pth"))
+    monkeypatch.setattr(u, "ESRGAN_KLASOR", str(tmp_path))
     monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0})
 
     def calistir(cmd, zaman, ortam):
         komutlar.append(cmd)
         return (1, "CUDA yok") if any("hd60.py" in str(c) for c in cmd) else (1, "") if cmd[0] == "curl" else (0, "")
     assert u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240])
-    assert "CUDA yok" in notlar[0] and notlar[0].startswith("DİKKAT") and notlar[1] == "60 fps RIFE"
+    assert notlar[0].startswith("ESRGAN ağırlığı yoktu, indirilemedi")
+    assert "CUDA yok" in notlar[1] and notlar[1].startswith("DİKKAT") and notlar[2] == "60 fps RIFE"
     assert all(c[c.index("--kesmeler") + 1] == "120,240" for c in komutlar if any(str(x).endswith(("hd60.py", "rife_interp.py")) for x in c))
+
+
+def test_bozuk_esrgan_agirligi_yenilenir_saglami_ellenmez(tmp_path, monkeypatch):
+    iyi, notlar, inen = b"agirlik", [], []
+    monkeypatch.setattr(u, "ESRGAN_KLASOR", str(tmp_path))
+    monkeypatch.setitem(u.ESRGAN, "1080p", ("x2.pth", "https://ornek/x2.pth", hashlib.sha256(iyi).hexdigest()))
+    (tmp_path / "x2.pth").write_bytes(b"yarim")
+
+    def calistir(cmd, zaman, ortam):
+        inen.append(cmd)
+        Path(cmd[cmd.index("-o") + 1]).write_bytes(b"bozuk" if len(inen) == 1 else iyi)
+        return 0, ""
+    u._buyutme_hazirla("1080p", calistir, notlar)
+    assert (tmp_path / "x2.pth").read_bytes() == b"yarim" and "indirilemedi" in notlar[-1]
+    u._buyutme_hazirla("1080p", calistir, notlar)
+    assert (tmp_path / "x2.pth").read_bytes() == iyi and "bozuktu, yeniden indirildi" in notlar[-1]
+    u._buyutme_hazirla("1080p", calistir, notlar)
+    assert len(inen) == 2 and sorted(p.name for p in tmp_path.iterdir()) == ["x2.pth"]
 
 
 def test_her_tonun_anlaticisi_ve_muzigi_var():

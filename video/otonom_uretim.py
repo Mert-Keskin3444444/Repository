@@ -5,6 +5,7 @@ Görüntü yalnız bir kez kayıplı kodlanır (altyazı, filigran, ölçek, kar
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -206,19 +207,33 @@ def _ncnn_rife(kaynak: str, out: str, sure: float, klasor: str, calistir) -> boo
     return rc == 0
 
 
-ESRGAN_X2 = "/workspace/loras/RealESRGAN_x2plus.pth"
-ESRGAN_X2_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth"
+ESRGAN_KLASOR = "/workspace/loras"
+_ESRGAN_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download"
+ESRGAN = {      # çözünürlük: (ağırlık, adres, sha256)
+    "1080p": ("RealESRGAN_x2plus.pth", f"{_ESRGAN_URL}/v0.2.1/RealESRGAN_x2plus.pth",
+              "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb"),
+    "4k": ("RealESRGAN_x4plus.pth", f"{_ESRGAN_URL}/v0.1.0/RealESRGAN_x4plus.pth",
+           "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"),
+}
 
 
-def _buyutme_hazirla(py: str, calistir) -> None:
-    """ESRGAN'ın eksik parçasını tamamlar. --no-deps: ortamdaki torch sürümü değişmesin."""
-    if not os.path.isfile(ESRGAN_X2):
-        os.makedirs(os.path.dirname(ESRGAN_X2), exist_ok=True)
-        rc, _ = calistir(["curl", "-fsSL", "-o", ESRGAN_X2 + ".tmp", ESRGAN_X2_URL], 300, None)
-        if rc == 0:
-            os.replace(ESRGAN_X2 + ".tmp", ESRGAN_X2)
-    if calistir([py, "-c", "import spandrel"], 120, None)[0] != 0:
-        calistir([py, "-m", "pip", "install", "-q", "--no-deps", "spandrel", "einops", "safetensors"], 300, None)
+def _buyutme_hazirla(coz: str, calistir, notlar) -> None:
+    """ESRGAN ağırlığı eksik ya da yarım inmişse yeniden indirir; dosya sha256 tutmadan yerine konmaz."""
+    ad, adres, ozet = ESRGAN[coz]
+    yol = Path(ESRGAN_KLASOR, ad)
+    saglam = lambda y: y.is_file() and hashlib.sha256(y.read_bytes()).hexdigest() == ozet
+    if saglam(yol):
+        return
+    durum = "bozuktu" if yol.is_file() else "yoktu"
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    gecici = yol.with_name(ad + ".tmp")
+    rc, cikti = calistir(["curl", "-fsSL", "--retry", "3", "-o", str(gecici), adres], 300, None)
+    if rc == 0 and saglam(gecici):
+        os.replace(gecici, yol)
+        notlar.append(f"ESRGAN ağırlığı {durum}, yeniden indirildi")
+    else:
+        gecici.unlink(missing_ok=True)
+        notlar.append(f"ESRGAN ağırlığı {durum}, indirilemedi: {cikti[-120:]}")
 
 
 def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()) -> str | None:
@@ -229,6 +244,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     pyler = [p for p in dict.fromkeys(GPU_PYTHONLARI) if os.path.exists(p)]
     adaylar = []
     if coz != "720p":
+        _buyutme_hazirla(coz, calistir, notlar)
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
                                             "--fps", str(FPS), *kes, "--out", out]) for py in pyler]
     adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
@@ -236,8 +252,6 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     hatalar = []
     for ad, cmd in adaylar:
         Path(out).unlink(missing_ok=True)
-        if ad.startswith("ESRGAN"):
-            _buyutme_hazirla(cmd[0], calistir)
         rc, cikti = calistir(cmd, 3600, None)
         if rc == 0 and _altmis_mi(out, sure):
             if hatalar and coz != "720p" and ad == "RIFE":
