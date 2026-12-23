@@ -27,7 +27,10 @@ const MAIN_MENU = {
 
 const VIDEO_MENU = {
   inline_keyboard: [
-    [{ text: "🪄 Sihirbazla Üret", callback_data: "/uret_sihirbaz", style: "primary" }],
+    [
+      { text: "🎲 Rastgele", callback_data: "/uret_rastgele", style: "primary" },
+      { text: "🪄 Sihirbazla Üret", callback_data: "/uret_sihirbaz" },
+    ],
     [
       { text: "✍️ Kendi Konum", callback_data: "/uret_konu" },
       { text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" },

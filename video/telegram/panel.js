@@ -253,7 +253,7 @@ async function anaEkran(o) {
   } else s.push("🖥 RunPod şu an yanıt vermiyor");
   s.push(`🚀 Yayın: ${mod === "auto" ? "🟢 otomatik" : "⚪ onayınla"}`);
   await ciz(o, s, [
-    [dugme("🪄 Yeni Video", "/kat_video", "primary")],
+    [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("🪄 Yeni Video", "/kat_video")],
     kuyruk?.length && h && !h.acik.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
     onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
     [dugme(`📋 Kuyruk${kuyruk?.length ? ` (${kuyruk.length})` : ""}`, "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")],
