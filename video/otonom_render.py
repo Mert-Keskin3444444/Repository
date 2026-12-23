@@ -224,21 +224,36 @@ def boru_hatti_yukle(model_id: str):
     return WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=torch.bfloat16)
 
 
+def karti_bekle(en_cok: float = 900, ara: float = 5) -> None:
+    """Aynı karttaki başka süreç (anlatım sesi) bitene kadar bekler."""
+    import torch
+
+    bitis = time.time() + en_cok
+    while time.time() < bitis:
+        bos, toplam = torch.cuda.mem_get_info()
+        if toplam - bos - torch.cuda.memory_reserved() < 2 * 1024 ** 3:     # kalan: CUDA'nın kendi payı
+            return
+        time.sleep(ara)
+
+
 def karosuz_coz(vae) -> None:
     """Kareyi bütün olarak çözer. Karolu çözme örtüşen parçaları iki kez hesaplar ve yaklaşık birleştirir: aynı latentte
-    aslına daha uzak ve daha yavaştır (PSNR 29,89 / 29,98 dB). Bellek yetmezse aynı latent karolu çözülür, iş düşmez."""
+    aslına daha uzak ve daha yavaştır (PSNR 29,89 / 29,98 dB). Bellek yetmezse karttaki ses süreci beklenir ve aynı latent yeniden denenir; karolu çözme son çaredir."""
     import torch
 
     asil = vae.decode
 
     def coz(z, *a, **k):
         if not vae.use_tiling:
-            try:
-                return asil(z, *a, **k)
-            except torch.cuda.OutOfMemoryError:
-                print("[otonom_render] UYARI: bellek bütün kareye yetmedi, karolu çözülüyor", flush=True)
-            vae.clear_cache()
-            torch.cuda.empty_cache()
+            for sonraki in ("kart boşalınca yeniden deneniyor", "karolu çözülüyor"):
+                try:
+                    return asil(z, *a, **k)
+                except torch.cuda.OutOfMemoryError:
+                    print(f"[otonom_render] UYARI: bellek bütün kareye yetmedi, {sonraki}", flush=True)
+                vae.clear_cache()
+                torch.cuda.empty_cache()
+                if "yeniden" in sonraki:
+                    karti_bekle()
             vae.enable_tiling()
         return asil(z, *a, **k)
 

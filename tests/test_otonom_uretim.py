@@ -450,3 +450,40 @@ def test_ses_goruntuyle_ayni_anda_uretilir_duserse_yeniden_okunur(tmp_path, monk
 def test_paralel_ses_yalniz_buyuk_kartta(monkeypatch, cikti, olur):
     monkeypatch.setattr(u.subprocess, "check_output", lambda *a, **k: cikti)
     assert u._paralel_ses_olur() is olur
+
+
+@pytest.mark.parametrize("hata,karolu", [(0, False), (1, False), (2, True)])
+def test_bellek_yetmezse_once_ses_beklenir_karo_son_care(monkeypatch, hata, karolu):
+    torch = pytest.importorskip("torch")
+    vae = types.SimpleNamespace(use_tiling=False, clear_cache=lambda: None, kalan=hata)
+    vae.enable_tiling = lambda: setattr(vae, "use_tiling", True)
+
+    def decode(z):
+        if vae.kalan and not vae.use_tiling:
+            vae.kalan -= 1
+            raise torch.cuda.OutOfMemoryError("dolu")
+        return z
+    vae.decode = decode
+    gb, uyku = 1024 ** 3, []
+    dolu = iter([9, 9, 1, 1])                           # ses iki ölçüm boyunca kartta
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: ((48 - 30 - next(dolu)) * gb, 48 * gb))
+    monkeypatch.setattr(torch.cuda, "memory_reserved", lambda: 30 * gb)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setattr(r.time, "sleep", uyku.append)
+    r.karosuz_coz(vae)
+    assert vae.decode("z") == "z" and vae.use_tiling is karolu
+    assert len(uyku) == (2 if hata else 0)
+
+
+def test_ses_bellek_siniri_butun_motorlardan_once(monkeypatch):
+    torch = pytest.importorskip("torch")
+    import otonom_tts
+    pay = []
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "get_device_properties", lambda _: types.SimpleNamespace(total_memory=45 * 2 ** 30))
+    monkeypatch.setattr(torch.cuda, "set_per_process_memory_fraction", pay.append)
+    monkeypatch.delenv("MERT_SES_BELLEK_GB", raising=False)
+    otonom_tts.bellek_siniri()
+    monkeypatch.setenv("MERT_SES_BELLEK_GB", "9")
+    otonom_tts.bellek_siniri()
+    assert pay == [0.2]

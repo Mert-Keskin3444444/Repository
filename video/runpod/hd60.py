@@ -325,7 +325,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
     agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
     top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
     print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
-    m = ag_yukle(agirlik).cuda().eval().half().to(memory_format=torch.channels_last)   # aynı hesap, evrişim için hızlı bellek düzeni
+    m = ag_yukle(agirlik).cuda().eval().half()
     # Birden çok GPU varsa kare partileri sırayla kartlara dağıtılır; çıktı sırası ve içerik değişmez
     aglar = [m] + [copy.deepcopy(m).cuda(i) for i in range(1, torch.cuda.device_count())]
     ff = subprocess.Popen(hedef_cmd, stdin=subprocess.PIPE)
@@ -371,7 +371,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
         ag, renk = aglar[k], renkler[k]
         # BGR -> RGB GPU'da (CPU'da [:, :, ::-1] kopyası yok)
         b = torch.from_numpy(fr).cuda(k, non_blocking=True)
-        b = (b.permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.).contiguous(memory_format=torch.channels_last)
+        b = b.permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.
         y = buyut(ag, b)
         if renk is not None:
             if torch.device(renk.cihaz) != y.device:
