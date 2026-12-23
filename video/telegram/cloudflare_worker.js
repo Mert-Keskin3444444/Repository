@@ -2604,7 +2604,7 @@ function detectNaturalIntent(text) {
   if (/^(kuyruk|uret liste|liste uretim|kuyu)$/.test(t)) return "/uret_liste";
   if (/^(unut|sifirla|hafiza sil|temizle hafiza)$/.test(t)) return "/unut";
   const konulu = (atla) => !t.split(" ").slice(atla).every((x) => KONUSUZ.test(x));
-  const kalan = (atla) => text.trim().split(/\s+/).slice(atla).join(" ");
+  const kalan = (atla) => text.replace(/^[^\p{L}\p{N}]+/u, "").split(/\s+/).slice(atla).join(" ");
   const uret = t.match(/^(uret|video yap|bolum yap)\b/)?.[1];
   if (uret) {
     const atla = uret.split(" ").length;

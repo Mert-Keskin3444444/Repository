@@ -841,7 +841,7 @@ test("konusuz istek konu sayılmaz, büyük İ ile yazılan kısa söz tanınır
     assert.ok(!b.kayit.groq.some((g) => /Konu: "|60 saniyelik/.test(JSON.stringify(g.messages.at(-1)))), soz);
   }
   const b = kur({ groq: () => paket(3) });
-  await b.yaz("video yap ejderha");
+  await b.yaz("🎬 Video yap ejderha");
   assert.equal(JSON.parse(b.store.get("uret_kuyruk"))[0].konu, "ejderha");
   await b.yaz("İstatistik");
   assert.match(b.kayit.tg.at(-1).text, /İSTATİSTİK/);
