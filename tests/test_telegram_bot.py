@@ -28,3 +28,16 @@ def test_kapat_komutu_pod_durdur_cagirir(monkeypatch):
 def test_onayla_arguman_eksik():
     yanit = bot.komut_isle("/onayla")
     assert "Kullanım:" in yanit
+
+
+def test_runpod_hatasi_basari_gibi_gosterilmez(monkeypatch):
+    import io
+    from video.telegram import runpod_kontrol
+
+    yanit = b'{"errors": [{"message": "pod not found"}], "data": {"podStop": null}}'
+    monkeypatch.setattr(runpod_kontrol.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(yanit))
+    monkeypatch.setenv("RUNPOD_API_KEY", "x")
+    for komut in ("/kapat p1", "/durum"):
+        metin = bot.komut_isle(komut)
+        assert "pod not found" in metin
+        assert "$0" not in metin
