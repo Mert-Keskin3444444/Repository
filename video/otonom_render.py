@@ -38,6 +38,10 @@ WAN_NEGATIF = (
 )
 
 
+# Wan'ın kendi değeri. encode_prompt'un varsayılanı (226) uzun promptun sonunu, yani görsel stili sessizce kesiyordu.
+METIN_SINIRI = 512
+
+
 class Profil(NamedTuple):
     fps: int
     kare: int
@@ -164,7 +168,10 @@ def promptlari_kodla(pipe, promptlar: list[str], negatif: str, cfg: float, cihaz
     with torch.inference_mode():
         for p in dict.fromkeys(promptlar):
             poz, n = pipe.encode_prompt(prompt=p, negative_prompt=negatif,
-                                        do_classifier_free_guidance=cfg > 1.0 and neg is None, device=cihaz)
+                                        do_classifier_free_guidance=cfg > 1.0 and neg is None, device=cihaz,
+                                        max_sequence_length=METIN_SINIRI)
+            if poz[0, -1].any():        # kısa metnin sonu sıfırla doldurulur; son sıra doluysa metin sınıra dayanmıştır
+                print(f"[otonom_render] UYARI: prompt {METIN_SINIRI} token sınırında, sonu kesilmiş olabilir: ...{p[-60:]}", flush=True)
             neg = n if n is not None else neg
             sonuc[p] = (poz, neg)
     return sonuc
@@ -213,6 +220,27 @@ def boru_hatti_yukle(model_id: str):
     # VAE float32: bf16'da kod çözme bantlanma ve renk kayması üretiyor (Wan'ın kendi örneği de fp32).
     vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
     return WanPipeline.from_pretrained(model_id, vae=vae, torch_dtype=torch.bfloat16)
+
+
+def karosuz_coz(vae) -> None:
+    """Kareyi bütün olarak çözer. Karolu çözme örtüşen parçaları iki kez hesaplar ve yaklaşık birleştirir: aynı latentte
+    aslına daha uzak ve daha yavaştır (PSNR 29,89 / 29,98 dB). Bellek yetmezse aynı latent karolu çözülür, iş düşmez."""
+    import torch
+
+    asil = vae.decode
+
+    def coz(z, *a, **k):
+        if not vae.use_tiling:
+            try:
+                return asil(z, *a, **k)
+            except torch.cuda.OutOfMemoryError:
+                print("[otonom_render] UYARI: bellek bütün kareye yetmedi, karolu çözülüyor", flush=True)
+            vae.clear_cache()
+            torch.cuda.empty_cache()
+            vae.enable_tiling()
+        return asil(z, *a, **k)
+
+    vae.decode = coz
 
 
 def ilk_kare(i: int, promptlar, yollar, kareler_ilk, zincir: bool) -> tuple[str | None, str]:
@@ -354,7 +382,7 @@ def main() -> int:
     pipe = boru_hatti_yukle(model_id)
     if lora:
         loralari_tak(pipe, lora)
-    pipe.vae.enable_tiling()
+    karosuz_coz(pipe.vae)
     dikkat = hizli_dikkat(pipe)
     yukleme = time.time() - t0
     uret(pipe, profil, promptlar, negatif, w, h, a.seed, yollar, adim, cfg, cfg_2, "cuda", kart_gb,
