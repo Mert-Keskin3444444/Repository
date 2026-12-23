@@ -6,7 +6,7 @@
  * o = { env, chatId, messageId, a }. messageId doluysa ekran yerinde güncellenir.
  * Hiçbir ekran veya zamanlayıcı kendiliğinden pod açmaz.
  */
-const SURUM = "2"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const SURUM = "3"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
 const A40_SAAT = 0.59;
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
@@ -17,6 +17,7 @@ const KALITELER = ["720p60", "1080p60", "4K60"];
 const KOMUTLAR = [
   ["panel", "⚡ Ana ekran"],
   ["yeni", "🪄 Yeni video"],
+  ["site", "🌐 Web sitesi"],
   ["kuyruk", "📋 Üretim kuyruğu"],
   ["gecmis", "🎞 Üretilen videolar"],
   ["onaylar", "🔔 Yayın onayı bekleyenler"],
@@ -43,7 +44,7 @@ const ALT_KLAVYE = {
 
 // ───────── Küçük yardımcılar ─────────
 const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const kisa = (x, n) => {
+export const kisa = (x, n) => {
   const h = [...String(x ?? "").replace(/\s+/g, " ").trim()];
   return h.length > n ? `${h.slice(0, n - 1).join("")}…` : h.join("");
 };
@@ -69,7 +70,7 @@ const once = (ts) => {
 };
 const sureYaz = (saat) => (saat >= 48 ? `${Math.floor(saat / 24)} gün` : `${saat.toFixed(1)} saat`);
 const turu = (y) => (y === "video" ? "🖥 Yatay" : "📱 Short");
-const uretiyorMu = (d) => Boolean(d?.id) && Date.now() - Number(d.ts || 0) < 40 * 60000;
+export const uretiyorMu = (d) => Boolean(d?.id) && Date.now() - Number(d.ts || 0) < 40 * 60000;
 
 /** Üretim aşamasının yaklaşık yüzdesi; metinler otonom_uretim.py ve otonom_render.py'den gelir. */
 export function yuzde(asama) {
@@ -108,7 +109,7 @@ async function ciz(o, satirlar, tuslar) {
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const yaz = (o, k, v, ttl) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v), ttl ? { expirationTtl: ttl } : undefined);
-const ayarlar = async (o) => ({ ...VARSAYILAN_AYAR, ...(await oku(o, "panel_ayar", {})) });
+export const ayarlar = async (o) => ({ ...VARSAYILAN_AYAR, ...(await oku(o, "panel_ayar", {})) });
 
 // ───────── Üretim geçmişi ─────────
 const DURUMLAR = { yayinda: "✅", onay: "🔔", yuklenemedi: "⚠️", hata: "❌", gizli: "🔒" };
@@ -156,7 +157,7 @@ export async function gecmisDurumu(o, videoId, durum) {
 }
 
 /** Aynı kalite ve süredeki, yoksa bütün başarılı üretimlerin ortalaması. Veri yoksa null. */
-function ortalama(gecmis, is) {
+export function ortalama(gecmis, is) {
   const tam = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata");
   const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure)) : [];
   const d = (ayni.length ? ayni : tam).slice(0, 10);
@@ -164,7 +165,7 @@ function ortalama(gecmis, is) {
 }
 
 // ───────── RunPod ve YouTube okumaları ─────────
-async function hesap(o) {
+export async function hesap(o) {
   const d = await o.a
     .runpodGql(
       o.env.RUNPOD_API_KEY,
@@ -187,7 +188,7 @@ async function yt(token, yol, init = {}) {
     .catch((h) => ({ error: { message: String(h?.message || h) } }));
 }
 
-async function kanalOku(o, token) {
+export async function kanalOku(o, token) {
   const k = (await yt(token, "channels?part=snippet,statistics,contentDetails&mine=true"))?.items?.[0];
   if (!k) return null;
   const s = k.statistics || {};
@@ -200,7 +201,7 @@ async function kanalOku(o, token) {
   };
 }
 
-async function sonVideolar(token, liste, adet) {
+export async function sonVideolar(token, liste, adet) {
   if (!liste) return [];
   const pl = await yt(token, `playlistItems?part=contentDetails&playlistId=${liste}&maxResults=${adet}`);
   const ids = (pl?.items || []).map((i) => i.contentDetails?.videoId).filter(Boolean);
@@ -259,7 +260,8 @@ async function anaEkran(o) {
     [dugme(`📋 Kuyruk${kuyruk?.length ? ` (${kuyruk.length})` : ""}`, "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")],
     [dugme("📺 YouTube", "/kat_yt"), dugme("📊 İstatistik", "/istatistik")],
     [dugme("🖥 Podlar", "/podlar"), dugme("💰 Finans", "/bakiye")],
-    [dugme("⚙️ Ayarlar", "/ayarlar"), dugme("🔄 Yenile", "/panel")],
+    [dugme("⚙️ Ayarlar", "/ayarlar"), dugme("🌐 Site", "+/site")],
+    [dugme("🔄 Yenile", "/panel")],
   ]);
 }
 
@@ -708,7 +710,7 @@ const yardimEkrani = (o) =>
 
 // ───────── Yanıtla düzenleme ─────────
 // İstem mesajının ilk satırı hangi alanın düzenlendiğini taşır; ayrıca durum saklanmaz.
-const ALANLAR = {
+export const ALANLAR = {
   baslik: { ad: "Başlık", kaynak: "is", alan: "baslik", sinir: 100 },
   aciklama: { ad: "Açıklama", kaynak: "is", alan: "aciklama", sinir: 3000 },
   yorum: { ad: "İlk yorum", kaynak: "is", alan: "ilk_yorum", sinir: 500 },

@@ -33,7 +33,7 @@ ESKI = {
 def test_worker_testleri():
     if not shutil.which("node"):
         pytest.skip("node yok")
-    r = subprocess.run(["node", "--test", str(KOK / "tests/telegram_worker.test.mjs"), str(KOK / "tests/arsiv_worker.test.mjs")], capture_output=True, text=True)
+    r = subprocess.run(["node", "--test", str(KOK / "tests/telegram_worker.test.mjs"), str(KOK / "tests/arsiv_worker.test.mjs"), str(KOK / "tests/site_worker.test.mjs")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-1000:]
 
 

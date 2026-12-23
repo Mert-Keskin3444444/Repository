@@ -1,0 +1,201 @@
+// Web sitesi uçları: girişsiz erişim, giriş yolları, komut listesi ve sitenin sohbete mesaj düşürmemesi.
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { girisBaglantisi } from "../video/telegram/site.js";
+
+const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const VID = "abcdefghijk";
+const is = (id, ek = {}) => ({ id, konu: `Konu ${id}`, tarz: "anime", baslik: `Başlık ${id} <3`, aciklama: "Açıklama", ilk_yorum: "Yorum", etiketler: ["a"], sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 15, sahneler: 3, cozunurluk: "720p60", tts: "oto", yayin_turu: "short", ...ek });
+const KV = () => ({ uret_kuyruk: [is("a1"), is("a2")], uretim_gecmis: [{ id: "g1", baslik: "V", videoId: VID, durum: "onay", res: "720p60", sure: 15, dk: 20, usd: 0.2, ts: Date.now() }], "is_yedek:g1": is("g1") });
+const paket = {
+  baslik: "Yeni Başlık Işıkla Gelir mi?", aciklama: "Sisli ormanda yürüyen küçük robot ışık saçan bir kapı bulur. Sizce ardında ne var?", hashtagler: ["orman", "robot", "gizem"], ilk_yorum: "Ne dersin?",
+  karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
+  dunya: "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows",
+  kurgu: { amac: "a", engel: "b", donus: "c", final: "d" },
+  sahneler: [1, 2, 3].map((i) => ({ seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır.`, prompt: "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3) })),
+};
+
+function kur({ kv = KV(), pods = [], ytYok = false } = {}) {
+  const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const tg = [], gql = [];
+  const env = {
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
+    CHAT_MEMORY: {
+      get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
+      put: async (k, v) => void store.set(k, v),
+      delete: async (k) => void store.delete(k),
+    },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    const b = typeof init.body === "string" ? JSON.parse(init.body) : null;
+    if (url.includes("api.telegram.org")) { tg.push({ metod: url.split("/").pop(), ...b }); return Response.json({ ok: true, result: { url: "https://w/", message_id: 1 } }); }
+    if (url.includes("runpod.io")) {
+      gql.push(b.query);
+      if (b.query.includes("podFindAndDeploy")) await new Promise((r) => setTimeout(r, 40)); // gerçek açılış anında bitmez
+      if (b.query.includes("podStop")) return Response.json({ data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
+      if (b.query.includes("podFindAndDeploy")) return Response.json({ data: { podFindAndDeployOnDemand: { id: "y", name: "mert-engine-a40-auto" } } });
+      return Response.json({ data: { myself: { clientBalance: 9, currentSpendPerHr: 0.1, pods } } });
+    }
+    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: JSON.stringify(paket) } }] });
+    if (url.includes("oauth2")) return Response.json(ytYok ? {} : { access_token: "t" });
+    if (url.includes("/channels")) return Response.json({ items: [{ snippet: { title: "Kanal" }, statistics: { subscriberCount: "5" }, contentDetails: { relatedPlaylists: { uploads: "U" } } }] });
+    if (url.includes("playlistItems")) return Response.json({ items: [{ contentDetails: { videoId: VID } }] });
+    if (url.includes("commentThreads")) return Response.json({ id: "y" });
+    if (url.includes("googleapis")) return Response.json(init.method === "PUT" ? { id: VID, status: b.status } : { items: [{ id: VID, snippet: { title: "<b>V</b>", publishedAt: "2026-12-20T10:00:00Z" }, status: { privacyStatus: "private" }, statistics: { viewCount: "7" } }] });
+    return Response.json({});
+  };
+  const istek = async (uc, veri, oturum) => {
+    const r = await worker.fetch(new Request(`https://w/site/api/${uc}`, { method: veri ? "POST" : "GET", headers: oturum ? { Authorization: `Bearer ${oturum}` } : {}, body: veri && JSON.stringify(veri) }), env, {});
+    return { status: r.status, ...(await r.json()) };
+  };
+  const gir = async () => (await istek("giris", { kod: (await girisBaglantisi(env)).split("#giris=")[1] })).oturum;
+  const json = (k) => JSON.parse(store.get(k) || "null");
+  return { env, store, tg, gql, istek, gir, json };
+}
+
+function telegramVerisi(id, { token = "T", yas = 0 } = {}) {
+  const p = { auth_date: String(Math.floor(Date.now() / 1000) - yas), query_id: "q", user: JSON.stringify({ id, first_name: "Işık & Co" }) };
+  const metin = Object.keys(p).sort().map((k) => `${k}=${p[k]}`).join("\n");
+  const hash = createHmac("sha256", createHmac("sha256", "WebAppData").update(token).digest()).update(metin).digest("hex");
+  return new URLSearchParams({ ...p, hash }).toString();
+}
+
+test("girişsiz veya sahte oturumla hiçbir uç çalışmaz", async () => {
+  const b = kur();
+  const oturum = await b.gir();
+  const [son, imza] = oturum.split(".");
+  const sahte = ["", "x", `${son}.${"0".repeat(64)}`, `${Number(son) + 1}.${imza}`, `${Math.floor(Date.now() / 1000) - 5}.${createHmac("sha256", "T").update("mert-site-oturum:1").digest("hex")}`];
+  for (const o of sahte) {
+    for (const uc of ["durum", "kanal", "is?id=a1", "kayit?id=g1"]) assert.equal((await b.istek(uc, null, o)).status, 401, uc);
+    for (const [uc, v] of [["komut", { komut: "/uret_baslat" }], ["duzenle", { alan: "baslik", id: "a1", metin: "x" }], ["yeni", { konu: "x" }]]) assert.equal((await b.istek(uc, v, o)).status, 401, uc);
+  }
+  assert.equal(b.gql.length, 0);
+  assert.equal((await b.istek("durum", null, oturum)).status, 200);
+});
+
+test("giriş bağlantısı bir kez kullanılır, süresi dolar, değiştirilemez", async () => {
+  const b = kur();
+  const kod = (await girisBaglantisi(b.env)).split("#giris=")[1];
+  assert.equal((await b.istek("giris", { kod: kod.slice(0, -1) + (kod.endsWith("0") ? "1" : "0") })).status, 401);
+  assert.equal((await b.istek("giris", { kod })).status, 200);
+  assert.equal((await b.istek("giris", { kod })).status, 401);
+  const gercek = Date.now;
+  const eski = (await girisBaglantisi(b.env)).split("#giris=")[1];
+  Date.now = () => gercek() + 11 * 60000;
+  try { assert.equal((await b.istek("giris", { kod: eski })).status, 401); } finally { Date.now = gercek; }
+});
+
+test("Telegram içinden yalnız Mert girer; bayat veya başka botun imzası geçmez", async () => {
+  const b = kur();
+  assert.equal((await b.istek("giris", { telegram: telegramVerisi(42) })).status, 200);
+  for (const v of [telegramVerisi(43), telegramVerisi(42, { token: "X" }), telegramVerisi(42, { yas: 7200 }), telegramVerisi(43).replace("43", "42"), "hash=1", ""]) assert.equal((await b.istek("giris", { telegram: v })).status, 401, v);
+});
+
+test("durum ekranı okurken pod açmaz, sohbete yazmaz, promptları taşımaz", async () => {
+  const b = kur();
+  const o = await b.gir();
+  const d = await b.istek("durum", null, o);
+  assert.equal(d.kuyruk.length, 2);
+  assert.equal(d.pod.bakiye, 9);
+  assert.equal(d.uretim, null);
+  assert.ok(d.tarzlar.every((t) => /^[\p{L}\d]/u.test(t.ad)));
+  assert.ok(!JSON.stringify(d.kuyruk).includes("sahne_promptlari"));
+  assert.equal((await b.istek("kanal", null, o)).videolar[0].baslik, "<b>V</b>");
+  assert.equal((await b.istek("is?id=a1", null, o)).is.sahne_promptlari[0], "p");
+  assert.equal(b.tg.length, 0);
+  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+});
+
+test("siteden verilen komut botla aynı işi yapar ve sohbete mesaj düşmez", async () => {
+  const b = kur({ pods: [{ id: "p1", name: "mert-engine", desiredStatus: "RUNNING", costPerHr: 0.5 }] });
+  const o = await b.gir();
+  const kos = async (komut) => { const r = await b.istek("komut", { komut }, o); assert.ok(r.ok, `${komut}: ${r.mesaj}`); return r; };
+  await kos("/is_tasi a2 bas");
+  assert.deepEqual(b.json("uret_kuyruk").map((k) => k.id), ["a2", "a1"]);
+  await kos("/is_kalite a1 4K60");
+  assert.equal(b.json("uret_kuyruk")[1].cozunurluk, "4K60");
+  await kos("/yayin_mod auto");
+  assert.equal(b.store.get("yt_upload_mode"), "auto");
+  await kos("/uyari 5");
+  await kos("/rapor_ayar kapat");
+  assert.deepEqual([b.json("panel_ayar").uyari, b.json("panel_ayar").rapor], [5, null]);
+  await kos(`/zamanla ${VID} ${Math.floor(Date.now() / 1000) + 9000}`);
+  assert.equal(b.json("yayin_plani").length, 1);
+  await kos(`/yayinla ${VID}`);
+  assert.equal(b.json("uretim_gecmis")[0].durum, "yayinda");
+  await kos("/tekrar g1");
+  await kos("/uret_sil a1");
+  assert.ok(!b.json("uret_kuyruk").some((k) => k.id === "a1"));
+  await kos("/uret_baslat");
+  await kos("/kapat p1 evet");
+  assert.ok(b.gql.some((q) => q.includes("podStop")));
+  assert.match((await kos("/link")).mesaj, /https:\/\/p1-8080\.proxy\.runpod\.net\/\?k=[0-9a-f]{32}/);
+  assert.match((await kos("/sistem")).mesaj, /🟢 Telegram/);
+  assert.deepEqual(b.tg.filter((m) => m.metod !== "getWebhookInfo"), []);
+});
+
+test("aynı anda iki kez başlatmak tek pod açar", async () => {
+  const b = kur();
+  const o = await b.gir();
+  const r = await Promise.all([1, 2].map(() => b.istek("komut", { komut: "/uret_baslat" }, o)));
+  assert.equal(b.gql.filter((q) => q.includes("podFindAndDeploy")).length, 1);
+  assert.equal(r.filter((x) => x.ok).length, 1);
+  assert.match(r.find((x) => !x.ok).mesaj, /zaten sürüyor/);
+});
+
+test("listede olmayan komut çalışmaz; başarısız sonuç başarı gibi görünmez", async () => {
+  const b = kur({ kv: { uret_kuyruk: [] }, ytYok: true });
+  const o = await b.gir();
+  for (const komut of ["/sil_pod p1", "/evrim x", "/evrim_merge 1", "/olustur_pod x", "/uret_baslat x", "/is_tasi a1 bas\n/evrim", "merhaba", ""]) assert.equal((await b.istek("komut", { komut }, o)).mesaj, "Bu işlem siteden yapılamaz.", komut);
+  for (const komut of ["/uret_baslat", `/yayinla ${VID}`, `/yt_gizle ${VID} evet`]) assert.equal((await b.istek("komut", { komut }, o)).ok, false, komut);
+  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+});
+
+test("metin düzenleme kaydeder; sınırı aşan ve bilinmeyen alan reddedilir", async () => {
+  const b = kur();
+  const o = await b.gir();
+  assert.ok((await b.istek("duzenle", { alan: "baslik", id: "a1", metin: "Yepyeni başlık" }, o)).ok);
+  assert.equal(b.json("uret_kuyruk")[0].baslik, "Yepyeni başlık");
+  for (const v of [{ alan: "baslik", id: "a1", metin: "x".repeat(101) }, { alan: "constructor", id: "a1", metin: "x" }, { alan: "baslik", id: "a1", metin: " " }, { alan: "baslik", id: "a1", metin: "/x" }, { alan: "baslik", id: "a1", metin: "<b>" }]) assert.equal((await b.istek("duzenle", v, o)).ok, false, JSON.stringify(v).slice(0, 80));
+  assert.equal(b.json("uret_kuyruk")[0].baslik, "Yepyeni başlık");
+});
+
+test("yeni video seçilen ayarla kuyruğa girer, pod açılmaz", async () => {
+  const b = kur();
+  const o = await b.gir();
+  const r = await b.istek("yeni", { konu: "Işık arayan robot", tarz: "anime", sure: 15, res: "1080p60", yayin: "video" }, o);
+  assert.ok(r.ok, r.mesaj);
+  const yeni = b.json("uret_kuyruk").at(-1);
+  assert.deepEqual([yeni.id, yeni.cozunurluk, yeni.yayin_turu, yeni.sahneler], [r.id, "1080p60", "video", 3]);
+  assert.equal(b.store.get("wiz_res"), "1080p60");
+  assert.equal((await b.istek("yeni", { konu: " " }, o)).ok, false);
+  assert.ok((await b.istek("yeni", { rastgele: true }, o)).ok);
+  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+  assert.equal(b.tg.length, 0);
+});
+
+test("/site komutu Telegram içinde açan düğmeyi ve çalışan giriş bağlantısını yollar", async () => {
+  const b = kur();
+  let p;
+  const gonder = (text) => worker.fetch(new Request("https://w/", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") }, body: JSON.stringify({ message: { text, from: { id: 42 }, chat: { id: 42 } } }) }), b.env, { waitUntil: (x) => (p = x) });
+  for (const t of ["/site", "/start site"]) {
+    await gonder(t);
+    await p;
+    const [[uygulama], [tarayici]] = b.tg.at(-1).reply_markup.inline_keyboard;
+    assert.match(uygulama.web_app.url, /^https:.*\/site\/$/);
+    assert.equal((await b.istek("giris", { kod: tarayici.url.split("#giris=")[1] })).status, 200);
+  }
+});
+
+test("sayfa dosyaları webhook adresini kapatmaz ve sayfada anahtar yoktur", async () => {
+  const kok = new URL("../video/telegram/public/", import.meta.url);
+  assert.deepEqual(readdirSync(kok).sort(), ["_headers", "site"]);
+  const sayfa = readFileSync(new URL("site/index.html", kok), "utf8");
+  for (const [, yol] of sayfa.matchAll(/(?:src|href)="([^"#]+)"/g)) assert.ok(existsSync(new URL(`site/${yol}`, kok)), yol);
+  const b = kur();
+  const r = await worker.fetch(new Request("https://w/"), b.env, {});
+  assert.deepEqual([r.status, r.headers.get("location")], [302, "https://w/site/"]);
+});

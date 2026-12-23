@@ -5,6 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, panelKomutu, panelZamanlayici, podEkrani } from "./panel.js";
+import { siteIstegi, siteKomutu } from "./site.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
 const NETWORK_VOLUME_ID = "esp5gmxb9r";
@@ -62,6 +63,7 @@ const YT_MENU = {
 };
 
 async function tgCall(token, method, payload) {
+  if (typeof token === "function") return token(method, payload); // site: ekran sohbete değil siteye gider
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -902,7 +904,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { tgCall, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, isKur, runCommand, GITHUB_REPO },
+  a: { tgCall, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -910,6 +912,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   const cmd = parts[0].toLowerCase().split("@")[0];
   const podId = parts[1] || "";
 
+  if (await siteKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await panelKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/kat_video") {
@@ -3058,6 +3061,8 @@ export default {
     const reqUrl = new URL(request.url);
     const arsiv = await arsivIstegi(request, env);
     if (arsiv) return arsiv;
+    const site = await siteIstegi(request, env, panelOrtami);
+    if (site) return site;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
       const key = request.headers.get("x-mert-key") || "";
       if (!env.RUNPOD_API_KEY || key !== env.RUNPOD_API_KEY) {
