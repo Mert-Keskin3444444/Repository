@@ -598,7 +598,10 @@ test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan
     cumle("Baykuş aynaya uzanır ve bir anda kapı ardına kadar açılır, içeri girdi."),
     cumle("Böyle bir gecede kimse tek başına yola çıkmak istemezdi zaten, değil mi?"),
     owl("A small brown owl with amber eyes, two feathered wings folded against its body, no arms or hands, on taloned feet"),
-    owl("A 70-year-old fisherman with a grey beard, rough hands, a yellow raincoat and a small dog badge"),
+    oku((p) => {
+      p.karakter = "A 70-year-old fisherman with a grey beard, rough hands, a yellow raincoat and a small dog badge";
+      for (const s of p.sahneler) s.prompt = s.prompt.replaceAll("It walks", "He walks");
+    }),
   ];
   for (const p of dogal) {
     const b = kur({ groq: () => p });
@@ -676,6 +679,27 @@ test("AI isteği + yanıt payı Groq'un dakikalık 8000 token sınırını aşma
     const harf = g.messages.reduce((t, m) => t + m.content.length, 0);
     assert.ok(harf / 2.9 + g.max_tokens <= 7901 && g.max_tokens > 3000, `${harf} ${g.max_tokens}`);
   }
+});
+
+test("07vl8b6t videosundaki kusurlar: kahramansız dalga sahnesi ve sokak tarifiyle içeride geçen sahne yeniden yazdırılır", async () => {
+  const DALGA = "The massive wave rises, its crest turning a deep, ominous green. The lighthouse beam strikes the wave directly, causing the water to shimmer and distort. The wave begins to split, sending shards of water flying in all directions.";
+  const ODA = "He reaches the lighthouse room and twists the massive glass lens with both hands. The heavy glass groans as it aligns.";
+  const SOKAK = "A crumbling stone coastal village at night, featuring wet cobblestone streets and weathered wooden fishing boats moored in the harbor";
+  const ADAM = "A rugged young man in his mid-twenties with hazel eyes, damp dark hair, a navy canvas jacket and sturdy brown boots";
+  const uret = async (karakter, dunya, sahneMetni) => {
+    const p = { ...paket(3), karakter, dunya };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, prompt: (i === 1 ? sahneMetni : "He sprints up the wet stone steps.") + ` Rain number ${i} explodes off the rough stone wall and runs down in thin streams.`.repeat(6) }));
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    const e = b.kayit.groq.find(editor);
+    return b.son().text + e.messages[1].content.split("Şunları sırayla")[0];
+  };
+  assert.match(await uret(ADAM, SOKAK, DALGA), /kahramanın eylemi olmayan sahne/);
+  assert.match(await uret(ADAM, SOKAK, ODA), /iç mekânda geçiyor/);
+  // Kahraman dalgaya karşı bir şey yapınca, kahraman insan değilken ya da dünya tarifi içeriyi anlatınca uyarı yok.
+  assert.doesNotMatch(await uret(ADAM, SOKAK, "He dives behind the wall. " + DALGA), /eylemi olmayan|iç mekân/);
+  assert.doesNotMatch(await uret("A towering ancient stone lighthouse with a rusted iron door, peeling white paint and one round glass lamp", SOKAK, DALGA), /eylemi olmayan/);
+  assert.doesNotMatch(await uret(ADAM, "A round lantern room at night with wet stone walls, an iron floor and one huge glass lens in the middle", ODA), /iç mekân/);
 });
 
 test("gökyüzü rengi yalnız dünya tarifinden gelir; sahnede farklı renk yazılırsa yeniden yazdırılır", async () => {
