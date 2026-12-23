@@ -136,6 +136,15 @@ test("siteden verilen komut botla aynı işi yapar ve sohbete mesaj düşmez", a
   assert.deepEqual(b.tg.filter((m) => m.metod !== "getWebhookInfo"), []);
 });
 
+test("aynı anda iki kez başlatmak tek pod açar", async () => {
+  const b = kur();
+  const o = await b.gir();
+  const r = await Promise.all([1, 2].map(() => b.istek("komut", { komut: "/uret_baslat" }, o)));
+  assert.equal(b.gql.filter((q) => q.includes("podFindAndDeploy")).length, 1);
+  assert.equal(r.filter((x) => x.ok).length, 1);
+  assert.match(r.find((x) => !x.ok).mesaj, /zaten sürüyor/);
+});
+
 test("listede olmayan komut çalışmaz; başarısız sonuç başarı gibi görünmez", async () => {
   const b = kur({ kv: { uret_kuyruk: [] }, ytYok: true });
   const o = await b.gir();

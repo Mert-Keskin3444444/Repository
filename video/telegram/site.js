@@ -161,8 +161,9 @@ const sonuc = (mesajlar) => {
 async function komut(o, metin) {
   if (!IZINLI.some((k) => k.test(metin))) return { ok: false, mesaj: "Bu işlem siteden yapılamaz." };
   const y = yakalayan(o);
-  await o.a.runCommand(metin, y.o.env, o.chatId, 1);
-  return sonuc(y.mesajlar);
+  await o.a.dugmeCalistir(metin, y.o.env, o.chatId, 1);
+  // Hiç yanıt yoksa çift basma kilidi devrededir: aynı işlem Telegram'dan ya da başka sekmeden sürüyor.
+  return y.mesajlar.length ? sonuc(y.mesajlar) : { ok: false, mesaj: "Bu işlem zaten sürüyor, birazdan sonucu görünür." };
 }
 
 async function duzenle(o, { alan, id, metin }) {
