@@ -245,3 +245,11 @@ def test_uzun_promptun_sonu_modele_ulasir(capsys):
     assert "UYARI" not in capsys.readouterr().out
     r.promptlari_kodla(pipe, ["a" * 600], "", 1.0, "cpu")
     assert "sonu kesilmiş" in capsys.readouterr().out
+
+
+def test_hazir_kaliplar_uzuv_adi_anmaz():
+    """Kalıpta geçen el/kol, olumsuz yazılsa bile hayvan kahramana insan eli çizdiriyordu."""
+    import re
+    for metin in (k.KIMLIK, k.ANATOMI, k.ana_prompt("An owl.", ["It flies."], "Film still.")):
+        assert not re.search(r"\b(hands?|arms?|fingers?|human)\b", metin, re.I)
+        assert k.ANATOMI in metin
