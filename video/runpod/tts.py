@@ -147,27 +147,60 @@ def kisaltmalari_oku(t: str) -> str:
     return _KISALTMA.sub(degis, t)
 
 
+_AYLAR = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"]
+# Büyük harften önceki "1." cümle sonu da olabilir ("Yaşım 25. Sonra"). Sıra sayısı sayılması için ya metnin başında
+# olmalı ya da ardından yalnız sıra sayısıyla anılan bir ad gelmeli.
+_SIRALI_AD = (r"(?:Dünya|Haçlı|Yüzyıl|Yüzyılın|Cumhurbaşkanı|Ordu|Kolordu|Tümen|Alay|Filo|Lig|Bölüm|Sezon|Cadde|Sokak|"
+              r"Abdülhami[dt]|Abdülmeci[dt]|Ahme[dt]|Bayezi[dt]|Beyazı[dt]|İbrahim|Mahmu[dt]|Mehme[dt]|Mura[dt]|Mustafa|Osman|Selim|"
+              r"Süleyman|Kılıçarslan|Keykuba[dt]|Alexander|Aleksandr|Charles|Edward|Elizabeth|Friedrich|George|Henry|James|Karl|"
+              r"Katerina|Leopold|Louis|Napol[ey]on|Nikolay?|Petro|Philip|Pius|Ramses|Richard|Wilhelm|William)\b")
+
+
+def _tarih(gun: str, ay: str, yil: str, asil: str) -> str:
+    return f"{int(gun)} {_AYLAR[int(ay) - 1]} {yil}" if 1 <= int(gun) <= 31 and 1 <= int(ay) <= 12 else asil
+
+
+def _aralik(m) -> str:
+    """3-5 -> 3 ila 5; skor ve kalıp (2-1, 7-24) yan yana okunur."""
+    a, b = (float(x.replace(",", ".")) for x in m.groups())
+    return f"{m[1]} {'ila ' if a < b and (a, b) != (7, 24) else ''}{m[2]}"
+
+
+def _ekle(sayi: str, ek: str) -> str:
+    """Sayıya ek: dört + ü -> dördü (ünlüden önce yumuşar)."""
+    return (sayi[:-1] + "d" if sayi.endswith("dört") and ek[:1] in tuple("aeıioöuü") else sayi) + ek
+
+
 def metni_hazirla(t: str) -> str:
     """Rakamları Türkçe okunuşa çevirir; sayıya bitişik ek korunur: 2026'da -> iki bin yirmi altıda."""
     t = t.replace("\u2019", "'")
+    t = re.sub(r"(?<![\d./])(\d{1,2})([./])(\d{1,2})\2(\d{4})(?!\d)", lambda m: _tarih(m[1], m[3], m[4], m[0]), t)   # 22.12.2026
+    t = re.sub(r"(?<![\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])", lambda m: _tarih(m[3], m[2], m[1], m[0]), t)          # 2026-12-22
     t = kisaltmalari_oku(t)
     t = re.sub(r"%\s?(\d+(?:[.,]\d+)?)", r"yüzde \1", t)            # %20 -> yüzde 20
     t = re.sub(r"(\d+(?:[.,]\d+)?)\s?%", r"yüzde \1", t)            # 20% -> yüzde 20
     t = re.sub(r"\b(\d{1,3}(?:\.\d{3})+)\b", lambda m: m.group(1).replace(".", ""), t)  # 1.250 -> 1250
 
+    t = re.sub(r"(?<![\d.,-])(\d+(?:[.,]\d+)?)\s?[-–]\s?(\d+(?:[.,]\d+)?)(?![\d-])", _aralik, t)
+    t = re.sub(r"(?<![\d/])(\d+)/(\d+)(?![\d/])", lambda m: f"{m[1]} {'' if m[0] == '7/24' else 'bölü '}{m[2]}", t)
+    t = re.sub(r"(?<![\w'.,)-])[-−](?=\d|yüzde \d)", "eksi ", t)
+    t = re.sub(r"(?<=\w)[-–](?=\d)", " ", t)                        # Apollo-11, telefon
+
     def ondalik(m):
         kes = m.group(2)
         kes_yazi = " ".join(["sıfır"] * (len(kes) - len(kes.lstrip("0")))) + " " + (sayi_yaz(int(kes)) if kes.strip("0") else "")
-        return f"{sayi_yaz(int(m.group(1)))} virgül {kes_yazi.strip() or 'sıfır'}"
+        return f"{sayi_yaz(int(m.group(1)))} virgül {_ekle(kes_yazi.strip() or 'sıfır', m.group(3) or '')}"
     def saat(m):  # 9:05 -> 9 sıfır 5 ; sondaki (?!\d): bitişik ek ("14:30da") de yakalansın
         dk = m.group(3)
         return f"{m.group(1) or ''}{m.group(2)} {'sıfır ' if dk[0] == '0' and dk != '00' else ''}{int(dk)}"
     t = re.sub(r"()\b(\d{1,2}):(\d{2})(?!\d)", saat, t)                    # 14:30 -> on dört otuz
     t = re.sub(r"(?i)\b(saat\s+)(\d{1,2})\.(\d{2})(?!\d)", saat, t)      # "saat 14.30" ondalık değil
-    t = re.sub(r"(\d+)[,.](\d+)", ondalik, t)                       # 3,5 / 3.5 -> üç virgül beş
+    t = re.sub(r"(\d+)[,.](\d+)(?:'?([a-zçğıöşü]+))?", ondalik, t)                       # 3,5 / 3.5 -> üç virgül beş
     # Sıra sayısı: "2. oldu" -> "ikinci oldu" (nokta + küçük harfle devam eden kelime; cümle sonu değil)
     t = re.sub(r"\b(\d+)\.(?=\s+[a-zçğıöşü])", lambda m: sira_yaz(int(m.group(1))), t)
-    t = re.sub(r"(\d+)'?([a-zçğıöşü]*)", lambda m: sayi_yaz(int(m.group(1))) + m.group(2), t)
+    t = re.sub(rf"(?:^|(?<=\s))(\d{{1,3}})\.(?=\s+{_SIRALI_AD})|^(\d{{1,3}})\.(?=\s+[{_BUYUK_HARF}])",
+               lambda m: sira_yaz(int(m[1] or m[2])), t)
+    t = re.sub(r"(\d+)'?([a-zçğıöşü]*)", lambda m: _ekle(sayi_yaz(int(m.group(1))), m.group(2)), t)
     return re.sub(r"[ \t]+", " ", t).strip()
 
 

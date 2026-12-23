@@ -4,6 +4,7 @@ Kuyruk dispatcher — VDS üzerinde çalışır, her 30 saniyede bir kuyruğu ko
 Bekleyen iş varsa ve GPU pod kapalıysa, RunPod API ile pod'u uyandırır.
 GPU_BACKEND ortam değişkeni ile on-demand pod veya serverless moda geçilir.
 """
+import json
 import logging
 import os
 import sqlite3
@@ -13,7 +14,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -107,7 +108,7 @@ def pod_public_ip(timeout_sec: int = 180) -> str | None:
                 timeout=10,
             )
             data = r.json()
-            ports = data.get("runtime", {}).get("ports", [])
+            ports = (data.get("runtime") or {}).get("ports") or []
             for p in ports:
                 if p.get("privatePort") == 7860:
                     ip   = p.get("ip")
@@ -127,10 +128,7 @@ def dispatch_pod(conn: sqlite3.Connection) -> None:
 
     if status == "RUNNING":
         log.info("Pod zaten çalışıyor, işler gönderiliyor.")
-        flush_jobs(conn)
-        return
-
-    if status in ("EXITED", "UNKNOWN"):
+    elif status in ("EXITED", "UNKNOWN"):
         log.info("Pod uyandırılıyor...")
         if not pod_start():
             return
@@ -174,6 +172,14 @@ def dispatch_serverless(conn: sqlite3.Connection) -> None:
 
 # ── Ortak iş gönderici ─────────────────────────────────────────────────────────
 
+def istek_govdesi(prompt: str, params_json: str | None) -> dict:
+    """Kuyruk kaydını GPU sunucusunun GenerateRequest alanlarına çevirir (480p kaldırıldı, 720p üretilir)."""
+    p = json.loads(params_json or "{}")
+    coz = p.get("resolution")
+    return {"prompt": prompt, "resolution": coz if coz in ("720p", "1080p", "4k") else "720p",
+            "duration": float(p.get("duration_sec") or 5), "seed": int(p.get("seed", 42))}
+
+
 def flush_jobs(conn: sqlite3.Connection, base_url: str = "") -> None:
     """Bekleyen işleri GPU API'ye gönder."""
     rows = conn.execute(
@@ -181,8 +187,10 @@ def flush_jobs(conn: sqlite3.Connection, base_url: str = "") -> None:
     ).fetchall()
     for job_id, prompt, params_json in rows:
         try:
-            url = f"{base_url}/generate" if base_url else "http://localhost:7860/generate"
-            r = httpx.post(url, json={"prompt": prompt}, timeout=10)
+            # /generate video bitene kadar yanıt vermez: 10 sn'de zaman aşımına düşen iş her turda yeniden üretiliyordu
+            url = f"{base_url or 'http://localhost:7860'}/jobs/generate"
+            sifre = os.getenv("MERT_WEB_SIFRE", "").strip()
+            r = httpx.post(url, json=istek_govdesi(prompt, params_json), timeout=30, auth=("mert", sifre) if sifre else None)
             r.raise_for_status()
             conn.execute(
                 "UPDATE jobs SET status='ISLENIYOR', started_at=? WHERE id=?",

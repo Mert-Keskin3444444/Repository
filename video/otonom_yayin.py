@@ -113,23 +113,36 @@ def _hata_metni(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
+def _yeniden_dene(is_, bekle=time.sleep):
+    """Geçici ağ/sunucu hatasında 3 kez dener; kalıcı hata (4xx) hemen yükselir."""
+    for i in range(3):
+        try:
+            return is_()
+        except OSError as exc:          # HTTPError ve URLError da OSError'dur
+            kod = getattr(exc, "code", None)
+            if i == 2 or (kod is not None and kod < 500 and kod != 429):
+                raise
+            bekle(3 * (i + 1))
+
+
 def access_token_al() -> str:
     alanlar = {k: os.environ.get(f"YOUTUBE_{k.upper()}", "").strip() for k in ("client_id", "client_secret", "refresh_token")}
     if not all(alanlar.values()):
         raise RuntimeError("YouTube OAuth env eksik")
     data = urllib.parse.urlencode({**alanlar, "grant_type": "refresh_token"}).encode()
-    with urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=data, method="POST"), timeout=20) as r:
+    istek = urllib.request.Request("https://oauth2.googleapis.com/token", data=data, method="POST")
+    with _yeniden_dene(lambda: urllib.request.urlopen(istek, timeout=20)) as r:
         return json.loads(r.read().decode())["access_token"]
 
 
 def _parcali_yukle(yol: str, token: str, meta: dict, bekle=time.sleep) -> str:
     """Devam ettirilebilir (resumable) yükleme: kopan bağlantı videoyu baştan yüklemez, ikinci kopya açmaz."""
     boyut = os.path.getsize(yol)
-    with _istek(
+    with _yeniden_dene(lambda: _istek(          # oturum açmak video oluşturmaz, yinelemek güvenli
         "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
         token, json.dumps(meta).encode(), "POST", "application/json; charset=UTF-8",
         {"X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(boyut)},
-    ) as r:
+    ), bekle) as r:
         oturum = r.headers["Location"]
     konum, hata, sorgula = 0, 0, False
     with open(yol, "rb") as f:
@@ -193,14 +206,19 @@ def _satirlar(metin: str, genislik: int, en_fazla: int = 4) -> list[str]:
     return satirlar[:en_fazla]
 
 
+KAPAK_KENAR = 1280           # YouTube kapakta 2 MB'ı aşan dosyayı reddeder; 4K kare aşıyordu
+
+
 def kapak_uret(video: str, baslik: str, cikti: str) -> bool:
     """Başlığı kareye sığacak satırlara bölüp kapak üretir; yazı basılamazsa yazısız kare alır."""
+    olcek = f"scale={KAPAK_KENAR}:{KAPAK_KENAR}:force_original_aspect_ratio=decrease:force_divisible_by=2"
     temel = ["ffmpeg", "-y", "-ss", "1.5", "-i", video]
     son = ["-frames:v", "1", "-q:v", "3", cikti]
     with tempfile.TemporaryDirectory() as gecici:
-        denemeler = [[]]
+        denemeler = [["-vf", olcek]]
         try:
             g, y = _boyut(video)
+            g, y = g * KAPAK_KENAR // max(g, y), y * KAPAK_KENAR // max(g, y)
             punto = max(18, min(g, y) // 14)
             filtreler = []
             satirlar = _satirlar(baslik, max(8, int(g * 0.86 / (punto * 0.62))))
@@ -213,7 +231,7 @@ def kapak_uret(video: str, baslik: str, cikti: str) -> bool:
                     f"drawtext=textfile={dosya}:expansion=none:fontcolor=white:fontsize={punto}:box=1:boxcolor=black@0.65:"
                     f"boxborderw={punto // 5}:x=(w-text_w)/2:y={ust}"
                 )
-            denemeler.insert(0, ["-vf", ",".join(filtreler)])
+            denemeler.insert(0, ["-vf", ",".join([olcek, *filtreler])])
         except Exception:
             pass
         for vf in denemeler:
