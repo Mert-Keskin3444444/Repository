@@ -1,0 +1,965 @@
+/**
+ * Telegram yönetim paneli: ekranlar, iş ve video yönetimi, geçmiş, istatistik, ayarlar, günlük rapor.
+ * Senaryo üretimi ve podun kendisi cloudflare_worker.js'tedir; oradaki yardımcılar `o.a` ile gelir
+ * (Worker giriş dosyası işleyici dışında bir şey dışa aktaramaz).
+ *
+ * o = { env, chatId, messageId, a }. messageId doluysa ekran yerinde güncellenir.
+ * Hiçbir ekran veya zamanlayıcı kendiliğinden pod açmaz.
+ */
+const SURUM = "2"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
+const A40_SAAT = 0.59;
+const GECMIS_SINIRI = 200;
+const YEDEK_SURESI = 30 * 86400;
+const SAATLER = [9, 12, 18, 21];
+const VARSAYILAN_AYAR = { rapor: 21, uyari: 2, hatirlat: null };
+const KALITELER = ["720p60", "1080p60", "4K60"];
+
+const KOMUTLAR = [
+  ["panel", "⚡ Ana ekran"],
+  ["yeni", "🪄 Yeni video"],
+  ["kuyruk", "📋 Üretim kuyruğu"],
+  ["gecmis", "🎞 Üretilen videolar"],
+  ["onaylar", "🔔 Yayın onayı bekleyenler"],
+  ["videolar", "📺 YouTube videolarını yönet"],
+  ["yorumlar", "💬 Yorumlara AI ile yanıt"],
+  ["istatistik", "📊 Üretim ve kanal istatistiği"],
+  ["bakiye", "💰 Bakiye ve harcama"],
+  ["podlar", "🖥 Podlar"],
+  ["rapor", "🗞 Günlük rapor"],
+  ["ayarlar", "⚙️ Ayarlar"],
+  ["sistem", "🩺 Sistem sağlığı"],
+  ["yardim", "📖 Bütün komutlar"],
+];
+
+const ALT_KLAVYE = {
+  keyboard: [
+    [{ text: "⚡ Panel" }, { text: "🪄 Yeni Video" }],
+    [{ text: "📋 Kuyruk" }, { text: "🎞 Geçmiş" }],
+    [{ text: "📺 YouTube" }, { text: "💰 Finans" }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+
+// ───────── Küçük yardımcılar ─────────
+const e = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const kisa = (x, n) => {
+  const h = [...String(x ?? "").replace(/\s+/g, " ").trim()];
+  return h.length > n ? `${h.slice(0, n - 1).join("")}…` : h.join("");
+};
+const dugme = (text, komut, style) => ({ text, callback_data: komut, ...(style ? { style } : {}) });
+const baglanti = (text, url) => ({ text, url });
+const ANA = dugme("🏠 Ana Ekran", "/panel");
+const say = (n) => Number(n || 0).toLocaleString("tr-TR");
+const para = (n) => `$${Number(n || 0).toFixed(2)}`;
+const isaretli = (n) => (n > 0 ? `+${say(n)}` : say(n));
+const parcala = (d, n) => Array.from({ length: Math.ceil(d.length / n) }, (_, i) => d.slice(i * n, i * n + n));
+const topla = (d, f) => d.reduce((t, x) => t + (Number(f(x)) || 0), 0);
+const ist = (ts = Date.now()) => new Date(ts + 3 * 3600000); // Türkiye yıl boyu UTC+3; alanlar getUTC* ile okunur
+const gun = (ts) => ist(ts).toISOString().slice(0, 10);
+const saatDk = (ts) => ist(ts).toISOString().slice(11, 16);
+const tarih = (ts) => `${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${saatDk(ts)}`;
+const cubuk = (oran, n = 10) => {
+  const dolu = Math.round(Math.min(1, Math.max(0, oran)) * n);
+  return "▰".repeat(dolu) + "▱".repeat(n - dolu);
+};
+const once = (ts) => {
+  const dk = Math.max(0, Math.round((Date.now() - Number(ts)) / 60000));
+  return dk < 1 ? "şimdi" : dk < 60 ? `${dk} dk önce` : dk < 1440 ? `${Math.floor(dk / 60)} sa önce` : `${Math.floor(dk / 1440)} gün önce`;
+};
+const sureYaz = (saat) => (saat >= 48 ? `${Math.floor(saat / 24)} gün` : `${saat.toFixed(1)} saat`);
+const turu = (y) => (y === "video" ? "🖥 Yatay" : "📱 Short");
+const uretiyorMu = (d) => Boolean(d?.id) && Date.now() - Number(d.ts || 0) < 40 * 60000;
+
+/** Üretim aşamasının yaklaşık yüzdesi; metinler otonom_uretim.py ve otonom_render.py'den gelir. */
+export function yuzde(asama) {
+  const m = String(asama || "");
+  const p = m.match(/parça (\d+)\/(\d+)/);
+  if (/^2\/2/.test(m)) return 95;
+  if (/60 fps/.test(m) && !/üretiliyor/.test(m)) return 85;
+  if (/seslendirme yapılıyor/.test(m)) return 75;
+  if (p) return 10 + Math.round((60 * Number(p[1])) / Math.max(1, Number(p[2])));
+  return 5;
+}
+
+export function ilerlemeMesaji(baslik, asama) {
+  const y = yuzde(asama);
+  return {
+    text: `⚙️ <b>ÜRETİLİYOR</b>\n${e(baslik)}\n\n${cubuk(y / 100)} %${y}\n<i>${e(asama)}</i>`,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("⚡ Panel", "+/panel")]] },
+  };
+}
+
+async function ciz(o, satirlar, tuslar) {
+  const govde = {
+    chat_id: o.chatId,
+    text: satirlar.filter((x) => x !== null && x !== undefined && x !== false).join("\n"),
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    reply_markup: { inline_keyboard: tuslar.filter((s) => s?.length) },
+  };
+  if (o.messageId) {
+    const r = await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "editMessageText", { ...govde, message_id: o.messageId });
+    if (r?.ok || /not modified/i.test(String(r?.description || ""))) return;
+  }
+  await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", govde);
+}
+
+const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
+const yaz = (o, k, v, ttl) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v), ttl ? { expirationTtl: ttl } : undefined);
+const ayarlar = async (o) => ({ ...VARSAYILAN_AYAR, ...(await oku(o, "panel_ayar", {})) });
+
+// ───────── Üretim geçmişi ─────────
+const DURUMLAR = { yayinda: "✅", onay: "🔔", yuklenemedi: "⚠️", hata: "❌", gizli: "🔒" };
+const DURUM_ADI = { yayinda: "Yayında", onay: "Onayını bekliyor", yuklenemedi: "Hazır, YouTube'a yüklenemedi", hata: "Üretilemedi", gizli: "Gizli" };
+const gecmisOku = (o) => oku(o, "uretim_gecmis", []);
+
+/** Biten işi geçmişe yazar. Süre, maliyet ve adres daemon'un bildirim metnindedir (otonom_daemon._yayinla_ve_bitir). */
+export async function gecmiseYaz(o, is, body) {
+  const metin = String(body.message || "");
+  const [, dk, usd] = metin.match(/(\d+) dk sürdü • ~\$([\d.]+)/) || [];
+  const videoId = body.yayin?.videoId || (metin.match(/(?:youtu\.be\/|shorts\/|[?&]v=)([\w-]{11})/) || [])[1] || "";
+  const kayit = {
+    id: String(body.id),
+    baslik: is?.baslik || body.yayin?.baslik || kisa(metin.split("\n")[0].replace(/^.*?:\s*/, ""), 90),
+    tur: is?.yayin_turu || "short",
+    sure: is?.sure || 0,
+    res: is?.cozunurluk || "",
+    videoId,
+    durum: body.yayin ? "onay" : body.tekrar ? "yuklenemedi" : videoId ? "yayinda" : "hata",
+    dk: Number(dk) || 0,
+    usd: Number(usd) || 0,
+    ts: Date.now(),
+  };
+  if (is) await yaz(o, `is_yedek:${kayit.id}`, is, YEDEK_SURESI);
+  const gecmis = await gecmisOku(o);
+  // Yalnız yüklemesi tekrarlanan video yeni bir üretim değildir: ilk kaydın yerine geçer, süre ve maliyeti ona eklenir.
+  const asil = is?.asil_id && gecmis.find((k) => k.id === is.asil_id);
+  if (asil) {
+    kayit.dk += asil.dk;
+    kayit.usd += asil.usd;
+  }
+  // Daemon ulaşmayan bildirimi yineler: aynı iş ikinci kez sayılmasın.
+  await yaz(o, "uretim_gecmis", [kayit, ...gecmis.filter((k) => k.id !== kayit.id && k !== asil)].slice(0, GECMIS_SINIRI));
+}
+
+export async function gecmisDurumu(o, videoId, durum) {
+  const g = await gecmisOku(o);
+  const k = g.find((x) => x.videoId === videoId);
+  if (k && k.durum !== durum) {
+    k.durum = durum;
+    await yaz(o, "uretim_gecmis", g);
+  }
+  const plan = await oku(o, "yayin_plani", []);
+  if (plan.some((p) => p.videoId === videoId)) await yaz(o, "yayin_plani", plan.filter((p) => p.videoId !== videoId));
+}
+
+/** Aynı kalite ve süredeki, yoksa bütün başarılı üretimlerin ortalaması. Veri yoksa null. */
+function ortalama(gecmis, is) {
+  const tam = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata");
+  const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure)) : [];
+  const d = (ayni.length ? ayni : tam).slice(0, 10);
+  return d.length ? { dk: topla(d, (k) => k.dk) / d.length, usd: topla(d, (k) => k.usd) / d.length } : null;
+}
+
+// ───────── RunPod ve YouTube okumaları ─────────
+async function hesap(o) {
+  const d = await o.a
+    .runpodGql(
+      o.env.RUNPOD_API_KEY,
+      "{ myself { clientBalance currentSpendPerHr pods { id name desiredStatus costPerHr machine { gpuDisplayName } runtime { uptimeInSeconds gpus { gpuUtilPercent memoryUtilPercent } } } } }"
+    )
+    .catch(() => null);
+  const me = d?.data?.myself;
+  if (!me) return null;
+  const pods = me.pods || [];
+  return { bakiye: Number(me.clientBalance || 0), saatlik: Number(me.currentSpendPerHr || 0), pods, acik: pods.filter((p) => p.desiredStatus === "RUNNING") };
+}
+
+async function yt(token, yol, init = {}) {
+  return fetch(`https://www.googleapis.com/youtube/v3/${yol}`, {
+    ...init,
+    signal: AbortSignal.timeout(9000),
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  })
+    .then((r) => r.json())
+    .catch((h) => ({ error: { message: String(h?.message || h) } }));
+}
+
+async function kanalOku(o, token) {
+  const k = (await yt(token, "channels?part=snippet,statistics,contentDetails&mine=true"))?.items?.[0];
+  if (!k) return null;
+  const s = k.statistics || {};
+  return {
+    ad: k.snippet?.title || "Kanal",
+    liste: k.contentDetails?.relatedPlaylists?.uploads || "",
+    abone: Number(s.subscriberCount || 0),
+    izlenme: Number(s.viewCount || 0),
+    video: Number(s.videoCount || 0),
+  };
+}
+
+async function sonVideolar(token, liste, adet) {
+  if (!liste) return [];
+  const pl = await yt(token, `playlistItems?part=contentDetails&playlistId=${liste}&maxResults=${adet}`);
+  const ids = (pl?.items || []).map((i) => i.contentDetails?.videoId).filter(Boolean);
+  return ids.length ? (await yt(token, `videos?part=snippet,statistics,status&id=${ids.join(",")}`))?.items || [] : [];
+}
+
+const GIZLILIK = { public: "✅", private: "🔒", unlisted: "🔗" };
+const GIZLILIK_ADI = { public: "Herkese açık", private: "Gizli", unlisted: "Liste dışı" };
+const ytKopuk = (o) => ciz(o, ["📺 <b>YouTube'a bağlanılamadı</b>", "Oturum yenilenemedi. Birazdan tekrar dene; sürerse Sistem Sağlığı ekranı nedeni gösterir."], [[dugme("🩺 Sistem Sağlığı", "/sistem"), ANA]]);
+
+// ───────── Ekranlar ─────────
+async function anaEkran(o) {
+  const [h, durum, kuyruk, gecmis, mod, fabrika, kalan, plan, panelDurum] = await Promise.all([
+    hesap(o),
+    oku(o, "uretim_durum"),
+    o.a.kuyrukOku(o.env).catch(() => null),
+    gecmisOku(o),
+    o.a.yayinModu(o.env),
+    o.a.kvGet(o.env, "otofabrika_mode"),
+    o.a.kvGet(o.env, "otofabrika_kalan", "0"),
+    oku(o, "yayin_plani", []),
+    oku(o, "panel_durum", {}),
+  ]);
+  if (o.klavye || (!o.messageId && panelDurum.klavye !== SURUM)) {
+    await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: "⌨️ Hızlı tuşlar hazır.", reply_markup: ALT_KLAVYE });
+    if (panelDurum.klavye !== SURUM) await yaz(o, "panel_durum", { ...panelDurum, klavye: SURUM });
+  }
+  const onay = gecmis.filter((k) => k.durum === "onay").length;
+  const bugun = gecmis.filter((k) => gun(k.ts) === gun());
+  const ort = ortalama(gecmis);
+  const uretiyor = uretiyorMu(durum) && (!h || h.acik.length > 0); // pod kapandıysa son aşama artık geçerli değil
+  const y = yuzde(durum?.asama);
+  const s = [`⚡ <b>MERT ENGINE</b>  •  ${tarih()}`, ""];
+  if (uretiyor) s.push("🎬 <b>Şu an üretiliyor</b>", e(kisa(durum.baslik, 80)), `${cubuk(y / 100)} %${y}`, `<i>${e(durum.asama)} • ${once(durum.ts)}</i>`);
+  else s.push("🎬 <b>Üretim</b>: boşta");
+  s.push(
+    "",
+    `📋 Kuyruk: <b>${kuyruk ? `${kuyruk.length} iş` : "okunamadı"}</b>`,
+    `🎞 Bugün: <b>${bugun.filter((k) => k.durum !== "hata").length} video</b>${bugun.length ? ` • ${para(topla(bugun, (k) => k.usd))}` : ""}`,
+    onay ? `🔔 Onayını bekleyen: <b>${onay} video</b>` : null,
+    plan.length ? `⏰ Zamanlanmış yayın: <b>${plan.length}</b> (ilki ${tarih(Math.min(...plan.map((p) => p.ts)))})` : null,
+    fabrika === "on" && Number(kalan) > 0 ? `🏭 Oto-Fabrika: <b>${kalan} video daha</b>` : null,
+    ""
+  );
+  if (h) {
+    s.push(
+      h.acik.length ? `🖥 Pod: 🟢 <b>${h.acik.length} açık</b> • ${para(topla(h.acik, (p) => p.costPerHr))}/sa` : "🖥 Pod: ⚪ kapalı",
+      `💰 Bakiye: <b>${para(h.bakiye)}</b>${ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
+    );
+  } else s.push("🖥 RunPod şu an yanıt vermiyor");
+  s.push(`🚀 Yayın: ${mod === "auto" ? "🟢 otomatik" : "⚪ onayınla"}`);
+  await ciz(o, s, [
+    [dugme("🪄 Yeni Video", "/kat_video", "primary")],
+    kuyruk?.length && h && !h.acik.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
+    onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
+    [dugme(`📋 Kuyruk${kuyruk?.length ? ` (${kuyruk.length})` : ""}`, "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")],
+    [dugme("📺 YouTube", "/kat_yt"), dugme("📊 İstatistik", "/istatistik")],
+    [dugme("🖥 Podlar", "/podlar"), dugme("💰 Finans", "/bakiye")],
+    [dugme("⚙️ Ayarlar", "/ayarlar"), dugme("🔄 Yenile", "/panel")],
+  ]);
+}
+
+export async function podEkrani(o, baslik = "") {
+  const h = await hesap(o);
+  if (!h) return ciz(o, [baslik && e(baslik), "🖥 <b>RunPod yanıt vermiyor</b>", "Pod durumu okunamadı, birazdan yenile."], [[dugme("🔄 Yenile", "/podlar"), ANA]]);
+  const s = [baslik ? `${e(baslik)}\n` : null, `🖥 <b>PODLAR</b>  •  ${h.acik.length}/${h.pods.length} açık  •  ${para(h.bakiye)}`];
+  for (const p of h.pods) {
+    const r = p.runtime;
+    const g = r?.gpus?.[0];
+    const acik = p.desiredStatus === "RUNNING";
+    s.push(
+      "",
+      `${acik ? "🟢" : "⚪"} <b>${e(p.name)}</b> <code>${e(p.id)}</code>`,
+      `${e(p.machine?.gpuDisplayName || "GPU")} • ${para(p.costPerHr)}/sa${acik ? (r ? ` • ${sureYaz(Number(r.uptimeInSeconds || 0) / 3600)} açık` : " • açılıyor") : ""}`,
+      g ? `GPU ${cubuk(Number(g.gpuUtilPercent || 0) / 100, 8)} %${g.gpuUtilPercent || 0} • VRAM %${g.memoryUtilPercent || 0}` : null
+    );
+  }
+  if (!h.pods.length) s.push("", "Kayıtlı pod yok. Üretim başlatınca kendiliğinden açılır, iş bitince kapanır.");
+  await ciz(o, s, [
+    ...h.pods.map((p) => (p.desiredStatus === "RUNNING" ? [dugme(`🛑 Kapat: ${kisa(p.name, 28)}`, `/kapat ${p.id}`, "danger")] : [dugme(`🟢 Aç: ${kisa(p.name, 28)}`, `/ac ${p.id}`)])),
+    [dugme("🎥 Video Motoru", "/video_durum"), dugme("🔗 Pod Videoları", "/link")],
+    [dugme("➕ Yeni Pod", "/yeni_pod"), h.pods.length ? dugme("🗑 Pod Sil", "/sil_liste") : dugme("💸 GPU Fiyatları", "/gpulist")],
+    h.acik.length > 1 ? [dugme("🛑 Hepsini Kapat", "/hepsinikapat", "danger")] : null,
+    [dugme("🔄 Yenile", "/podlar"), ANA],
+  ]);
+}
+
+async function kuyrukEkrani(o, sayfa = 0) {
+  const [kuyruk, durum, gecmis] = await Promise.all([o.a.kuyrukOku(o.env), oku(o, "uretim_durum"), gecmisOku(o)]);
+  const uretiyor = uretiyorMu(durum);
+  const N = 8;
+  const son = Math.max(0, Math.ceil(kuyruk.length / N) - 1);
+  const p = Math.min(son, Math.max(0, Number(sayfa) || 0));
+  const s = [`📋 <b>ÜRETİM KUYRUĞU</b>  •  ${kuyruk.length} iş`];
+  const tahmin = kuyruk.map((k) => ortalama(gecmis, k)).filter(Boolean);
+  if (tahmin.length) s.push(`Tahmini: ${Math.round(topla(tahmin, (t) => t.dk))} dk • ${para(topla(tahmin, (t) => t.usd))}`);
+  if (uretiyor) s.push("", `⚙️ <b>${e(kisa(durum.baslik, 80))}</b>`, `${cubuk(yuzde(durum.asama) / 100)} %${yuzde(durum.asama)}`, `<i>${e(durum.asama)} • ${once(durum.ts)}</i>`);
+  if (!kuyruk.length) s.push("", "Kuyruk boş. Yeni Video ile konu seç ya da doğrudan yaz:", "<code>/uret kayıp yıldızı arayan robot</code>");
+  const dilim = kuyruk.slice(p * N, p * N + N);
+  dilim.forEach((k, i) => {
+    s.push("", `<b>${p * N + i + 1}.</b> ${uretiyor && k.id === durum.id ? "⚙️ " : ""}${e(kisa(k.baslik || k.konu, 90))}`, `     ${turu(k.yayin_turu)} • ${k.sure || 15} sn • ${e(k.cozunurluk || "720p60")}`);
+  });
+  if (kuyruk.length) s.push("", "Düzenlemek için numaraya dokun.");
+  await ciz(o, s, [
+    ...parcala(dilim.map((k, i) => dugme(`${p * N + i + 1}`, `/is ${k.id}`)), 4),
+    son ? [p > 0 && dugme("◀️", `/kuyruk ${p - 1}`), dugme(`${p + 1}/${son + 1}`, `/kuyruk ${p}`), p < son && dugme("▶️", `/kuyruk ${p + 1}`)].filter(Boolean) : null,
+    kuyruk.length && !uretiyor ? [dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")] : null,
+    [dugme("🪄 Yeni Video", "/kat_video", kuyruk.length ? undefined : "primary"), dugme("🔄 Yenile", "/kuyruk")],
+    [...(kuyruk.length ? [dugme("🗑 Hepsini Sil", "/uret_temizle", "danger")] : []), ANA],
+  ]);
+}
+
+async function isKarti(o, id, not = "") {
+  const [kuyruk, durum] = await Promise.all([o.a.kuyrukOku(o.env), oku(o, "uretim_durum")]);
+  const i = kuyruk.findIndex((k) => String(k.id) === String(id));
+  const is = kuyruk[i];
+  if (!is) return ciz(o, ["Bu iş artık kuyrukta değil."], [[dugme("📋 Kuyruk", "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")], [ANA]]);
+  const uretiliyor = uretiyorMu(durum) && durum.id === is.id;
+  const s = [
+    not ? `${not}\n` : null,
+    `🎬 <b>${e(kisa(is.baslik || is.konu, 110))}</b>`,
+    `${uretiliyor ? "⚙️ Şu an üretiliyor, değiştirilemez" : `Sıra ${i + 1}/${kuyruk.length}`} • ${turu(is.yayin_turu)} • ${is.sure || 15} sn • ${e(is.cozunurluk || "720p60")}`,
+    [is.tarz && `🎨 ${e(is.tarz)}`, is.anlatici && `🎙 ${e(is.anlatici)}`].filter(Boolean).join(" • ") || null,
+    "",
+    `🎯 ${e(kisa(is.konu, 300))}`,
+    is.istek ? `🪄 İsteğin: ${e(kisa(is.istek, 200))}` : null,
+    is.aciklama ? `\n📝 ${e(kisa(is.aciklama, 700))}` : null,
+    is.etiketler?.length ? e(is.etiketler.map((h) => `#${h}`).join(" ")) : null,
+    is.ilk_yorum ? `\n💬 ${e(kisa(is.ilk_yorum, 300))}` : null,
+    is.seslendirmeler?.length ? `\n<blockquote expandable>🎙 ${e(kisa(is.seslendirmeler.join(" "), 1000))}</blockquote>` : null,
+  ];
+  if (uretiliyor || is.hazir_video) {
+    return ciz(o, s, [[dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)], uretiliyor ? null : [dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")], [dugme("⬅ Kuyruk", "/kuyruk"), ANA]]);
+  }
+  await ciz(o, s, [
+    kuyruk.length > 1 ? [i > 0 && dugme("⏫ En Başa", `/is_tasi ${is.id} bas`), i > 0 && dugme("🔼", `/is_tasi ${is.id} yukari`), i < kuyruk.length - 1 && dugme("🔽", `/is_tasi ${is.id} asagi`)].filter(Boolean) : null,
+    [dugme("✏️ Başlık", `/duzenle baslik ${is.id}`), dugme("✏️ Açıklama", `/duzenle aciklama ${is.id}`), dugme("✏️ Yorum", `/duzenle yorum ${is.id}`)],
+    KALITELER.map((k) => dugme(`${is.cozunurluk === k ? "✅ " : ""}${k.replace("60", "")}`, `/is_kalite ${is.id} ${k}`)),
+    [dugme("🪄 Şunu Değiştir", `/duzenle istek ${is.id}`), dugme("🔁 Yeniden Yaz", `/uret_yenile ${is.id}`)],
+    [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`), dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")],
+    [dugme("⬅ Kuyruk", "/kuyruk"), ANA],
+  ]);
+}
+
+/** Kuyruktaki işi yerinde değiştirir. degistir(is, kuyruk, sira) false dönerse yazmaz. */
+async function isDegistir(o, id, degistir) {
+  const kuyruk = await o.a.kuyrukOku(o.env);
+  const i = kuyruk.findIndex((k) => String(k.id) === String(id));
+  if (i < 0) return false;
+  if (degistir(kuyruk[i], kuyruk, i) !== false) await yaz(o, "uret_kuyruk", kuyruk);
+  return true;
+}
+
+/** Senaryoyu yeniden yazar; yeni paket hazır olmadan eski işe dokunmaz. */
+async function yenidenYaz(o, id, istek = "") {
+  const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
+  if (!is) return isKarti(o, id);
+  const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
+  await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null], []);
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5) };
+  const konu = tumIstek ? `${is.konu}\n\nMert'in özel isteği (mutlaka uygula): ${tumIstek}` : is.konu;
+  const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar);
+  if (!paket) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
+  const yeni = { ...o.a.isKur(is.konu, is.tarz, ayar, paket), id: is.id, ...(tumIstek ? { istek: tumIstek } : {}) };
+  const var_ = await isDegistir(o, id, (_, kuyruk, i) => void (kuyruk[i] = yeni));
+  return isKarti(o, id, var_ ? `✅ Senaryo yenilendi.${paket.kusurlar?.length ? ` ⚠️ ${e(paket.kusurlar.join(", "))}` : ""}` : "");
+}
+
+async function gecmisEkrani(o, sayfa = 0) {
+  const g = await gecmisOku(o);
+  const N = 8;
+  const son = Math.max(0, Math.ceil(g.length / N) - 1);
+  const p = Math.min(son, Math.max(0, Number(sayfa) || 0));
+  const dilim = g.slice(p * N, p * N + N);
+  const s = [`🎞 <b>ÜRETİM GEÇMİŞİ</b>  •  ${g.length} kayıt`];
+  if (!g.length) s.push("", "Kayıt bu güncellemeyle başladı. Bundan sonra biten her video süresi ve maliyetiyle burada görünür; önceki videoların YouTube ekranında.");
+  dilim.forEach((k, i) =>
+    s.push("", `<b>${p * N + i + 1}.</b> ${DURUMLAR[k.durum] || "•"} ${e(kisa(k.baslik, 80))}`, `     ${tarih(k.ts)}${k.dk ? ` • ${k.dk} dk • ${para(k.usd)}` : ""}`)
+  );
+  if (g.length) s.push("", "✅ yayında  🔔 onay  ⚠️ yüklenemedi  ❌ hata  🔒 gizli");
+  await ciz(o, s, [
+    ...parcala(dilim.map((k, i) => dugme(`${p * N + i + 1}`, `/kayit ${k.id}`)), 4),
+    son ? [p > 0 && dugme("◀️", `/gecmis ${p - 1}`), dugme(`${p + 1}/${son + 1}`, `/gecmis ${p}`), p < son && dugme("▶️", `/gecmis ${p + 1}`)].filter(Boolean) : null,
+    [dugme("📺 YouTube Videolarım", "/videolar"), ANA],
+  ]);
+}
+
+async function kayitKarti(o, id) {
+  const [g, yedek, tekrar] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`)]);
+  const k = g.find((x) => x.id === String(id));
+  if (!k) return gecmisEkrani(o);
+  await ciz(
+    o,
+    [
+      `${DURUMLAR[k.durum]} <b>${e(k.baslik)}</b>`,
+      `${DURUM_ADI[k.durum]} • ${tarih(k.ts)}`,
+      `${turu(k.tur)} • ${k.sure || "?"} sn • ${e(k.res || "?")}${k.dk ? ` • ${k.dk} dk • ${para(k.usd)}` : ""}`,
+      yedek?.konu ? `\n🎯 ${e(kisa(yedek.konu, 400))}` : null,
+      k.videoId ? `\nhttps://youtu.be/${k.videoId}` : null,
+    ],
+    [
+      k.videoId ? [baglanti("▶️ İzle", `https://youtu.be/${k.videoId}`), dugme("🛠 Videoyu Yönet", `/yt ${k.videoId}`)] : null,
+      tekrar ? [dugme("📤 Yalnız Yüklemeyi Tekrarla", `/yukle_tekrar ${k.id}`, "success")] : null,
+      yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), dugme("➡️ Devamını Yaz", `/devam ${k.id}`)] : null,
+      [dugme("⬅ Geçmiş", "/gecmis"), ANA],
+    ]
+  );
+}
+
+async function onayEkrani(o) {
+  const [g, plan] = await Promise.all([gecmisOku(o), oku(o, "yayin_plani", [])]);
+  const d = g.filter((k) => k.durum === "onay" && k.videoId).slice(0, 10);
+  const s = [`🔔 <b>ONAYINI BEKLEYENLER</b>  •  ${d.length} video`];
+  if (!d.length) s.push("", "Bekleyen video yok.");
+  d.forEach((k, i) => {
+    const z = plan.find((p) => p.videoId === k.videoId);
+    s.push("", `<b>${i + 1}.</b> ${e(kisa(k.baslik, 90))}`, `     ${z ? `⏰ ${tarih(z.ts)} yayınlanacak` : once(k.ts)}`);
+  });
+  await ciz(o, s, [...parcala(d.map((k, i) => dugme(`${i + 1}`, `/yt ${k.videoId}`)), 5), [dugme("🔄 Yenile", "/onaylar"), ANA]]);
+}
+
+async function videolarEkrani(o) {
+  const token = await o.a.ytAccessToken(o.env);
+  if (!token) return ytKopuk(o);
+  const k = await kanalOku(o, token);
+  const v = k ? await sonVideolar(token, k.liste, 10) : [];
+  const s = [`📺 <b>${e(k?.ad || "YouTube")}</b>`, k ? `👥 ${say(k.abone)} abone • 👁 ${say(k.izlenme)} • 🎬 ${say(k.video)}` : "Kanal bilgisi alınamadı."];
+  v.forEach((x, i) => {
+    const t = x.statistics || {};
+    s.push("", `<b>${i + 1}.</b> ${GIZLILIK[x.status?.privacyStatus] || ""} ${e(kisa(x.snippet?.title, 80))}`, `     👁 ${say(t.viewCount)}  👍 ${say(t.likeCount)}  💬 ${say(t.commentCount)}`);
+  });
+  if (k && !v.length) s.push("", "Henüz video yok.");
+  if (v.length) s.push("", "Yönetmek için numaraya dokun.");
+  await ciz(o, s, [
+    ...parcala(v.map((x, i) => dugme(`${i + 1}`, `/yt ${x.id}`)), 5),
+    [dugme("💬 Yorumlar", "/yorumlar"), dugme("📊 İstatistik", "/istatistik")],
+    [dugme("🔔 Onaylar", "/onaylar"), dugme("🚀 Yayın Modu", "/yayin_mod")],
+    [dugme("🔄 Yenile", "/videolar"), ANA],
+  ]);
+}
+
+async function videoKarti(o, id, not = "") {
+  const token = await o.a.ytAccessToken(o.env);
+  if (!token) return ytKopuk(o);
+  const [d, plan] = await Promise.all([yt(token, `videos?part=snippet,statistics,status&id=${encodeURIComponent(id)}`), oku(o, "yayin_plani", [])]);
+  const v = d?.items?.[0];
+  if (!v) return ciz(o, [`Video bulunamadı: ${e(d?.error?.message || id)}`], [[dugme("⬅ Videolarım", "/videolar"), ANA]]);
+  const t = v.statistics || {};
+  const g = v.status?.privacyStatus;
+  const z = plan.find((p) => p.videoId === id);
+  const izl = Number(t.viewCount || 0);
+  await ciz(
+    o,
+    [
+      not ? `${not}\n` : null,
+      `🎬 <b>${e(v.snippet?.title)}</b>`,
+      `${GIZLILIK[g] || ""} ${GIZLILIK_ADI[g] || e(g)}${v.snippet?.publishedAt ? ` • ${tarih(Date.parse(v.snippet.publishedAt))}` : ""}`,
+      z ? `⏰ ${tarih(z.ts)} kendiliğinden yayınlanacak` : null,
+      "",
+      `👁 ${say(izl)} izlenme`,
+      `👍 ${say(t.likeCount)} beğeni${izl ? ` (%${((100 * Number(t.likeCount || 0)) / izl).toFixed(1)})` : ""}`,
+      `💬 ${say(t.commentCount)} yorum`,
+      v.snippet?.description ? `\n<blockquote expandable>${e(kisa(v.snippet.description, 900))}</blockquote>` : null,
+    ],
+    [
+      g === "public"
+        ? [baglanti("▶️ İzle", `https://youtu.be/${id}`), dugme("🔒 Gizliye Al", `/yt_gizle ${id}`, "danger")]
+        : [dugme("🚀 Herkese Aç", `/yayinla ${id}`, "success"), z ? dugme("⏰ Zamanı İptal Et", `/zamanla ${id} iptal`) : dugme("⏰ Zamanla", `/zamanla ${id}`)],
+      g === "public" ? null : [baglanti("▶️ İzle", `https://youtu.be/${id}`)],
+      [dugme("✏️ Başlık", `/duzenle ytbaslik ${id}`), dugme("✏️ Açıklama", `/duzenle ytaciklama ${id}`)],
+      [dugme("🌍 8 Dile Çevir", `/ceviri ${id}`), dugme("🔄 Yenile", `/yt ${id}`)],
+      [dugme("⬅ Videolarım", "/videolar"), ANA],
+    ]
+  );
+}
+
+/** Şimdiden sonraki ilk `n` yayın saati (İstanbul). */
+function sonrakiSaatler(n, simdi = Date.now()) {
+  const gece = Date.parse(`${gun(simdi)}T00:00:00Z`) - 3 * 3600000;
+  return [0, 1, 2].flatMap((g) => SAATLER.map((s) => gece + (g * 24 + s) * 3600000)).filter((t) => t > simdi + 5 * 60000).slice(0, n);
+}
+
+async function zamanla(o, id, secim) {
+  const plan = await oku(o, "yayin_plani", []);
+  const digerleri = plan.filter((p) => p.videoId !== id);
+  if (secim === "iptal") {
+    await yaz(o, "yayin_plani", digerleri);
+    return videoKarti(o, id, "⏰ Zamanlama iptal edildi.");
+  }
+  const ts = Number(secim) * 1000;
+  if (ts > Date.now()) {
+    await yaz(o, "yayin_plani", [...digerleri, { videoId: id, ts }]);
+    return videoKarti(o, id, `✅ ${tarih(ts)} için zamanlandı.`);
+  }
+  await ciz(
+    o,
+    ["⏰ <b>NE ZAMAN YAYINLANSIN?</b>", "Seçtiğin saatte (en geç 15 dakika içinde) herkese açılır ve ilk yorum atılır."],
+    [...parcala(sonrakiSaatler(6).map((t) => dugme(`${gun(t) === gun() ? "Bugün" : gun(t) === gun(Date.now() + 86400000) ? "Yarın" : tarih(t).slice(0, 5)} ${saatDk(t)}`, `/zamanla ${id} ${t / 1000}`)), 2), [dugme("⬅ Geri", `/yt ${id}`)]]
+  );
+}
+
+async function istatistikEkrani(o) {
+  const [g, token, gunluk] = await Promise.all([gecmisOku(o), o.a.ytAccessToken(o.env), oku(o, "kanal_gunluk", [])]);
+  const k = token ? await kanalOku(o, token) : null;
+  const v = k ? await sonVideolar(token, k.liste, 25) : [];
+  const s = ["📊 <b>İSTATİSTİK</b>", "", "<b>Üretim</b>"];
+  for (const [ad, n] of [["Bugün", 1], ["7 gün", 7], ["30 gün", 30]]) {
+    const sinir = gun(Date.now() - (n - 1) * 86400000);
+    const d = g.filter((x) => gun(x.ts) >= sinir);
+    s.push(`${ad}: ${d.filter((x) => x.durum !== "hata").length} video • ${d.filter((x) => x.durum === "hata").length} hata • ${para(topla(d, (x) => x.usd))}`);
+  }
+  const ort = ortalama(g);
+  if (ort) s.push(`Video başına ortalama: ${ort.dk.toFixed(0)} dk • ${para(ort.usd)}`);
+  const gunler = Array.from({ length: 7 }, (_, i) => gun(Date.now() - (6 - i) * 86400000));
+  const adet = gunler.map((d) => g.filter((x) => gun(x.ts) === d && x.durum !== "hata").length);
+  if (Math.max(...adet)) s.push("", "<pre>" + gunler.map((d, i) => `${d.slice(8)}.${d.slice(5, 7)} ${"█".repeat(Math.round((10 * adet[i]) / Math.max(...adet)))} ${adet[i]}`).join("\n") + "</pre>");
+  s.push("", "<b>Kanal</b>");
+  if (k) {
+    s.push(`👥 ${say(k.abone)} abone • 👁 ${say(k.izlenme)} izlenme • 🎬 ${say(k.video)} video`);
+    for (const [ad, n] of [["Son 24 saat", 1], ["Son 7 gün", 7], ["Son 30 gün", 30]]) {
+      const eski = gunluk.find((x) => x.gun === gun(Date.now() - n * 86400000));
+      if (eski) s.push(`${ad}: ${isaretli(k.abone - eski.abone)} abone • ${isaretli(k.izlenme - eski.izlenme)} izlenme`);
+    }
+    if (!gunluk.some((x) => x.gun < gun())) s.push("Büyüme karşılaştırması yarından itibaren görünür.");
+    const en = v.filter((x) => x.status?.privacyStatus === "public").sort((a, b) => Number(b.statistics?.viewCount || 0) - Number(a.statistics?.viewCount || 0)).slice(0, 3);
+    if (en.length) s.push("", "<b>Son 25 videonun en çok izlenenleri</b>");
+    en.forEach((x, i) => s.push(`${["🥇", "🥈", "🥉"][i]} ${e(kisa(x.snippet?.title, 60))} • 👁 ${say(x.statistics?.viewCount)}`));
+  } else s.push("YouTube verisi alınamadı.");
+  await ciz(o, s, [[dugme("🎞 Geçmiş", "/gecmis"), dugme("📺 Videolarım", "/videolar")], [dugme("🔄 Yenile", "/istatistik"), ANA]]);
+}
+
+async function finansEkrani(o) {
+  const [h, g, ay] = await Promise.all([hesap(o), gecmisOku(o), ayarlar(o)]);
+  if (!h) return ciz(o, ["💰 <b>RunPod yanıt vermiyor</b>", "Bakiye okunamadı, birazdan yenile."], [[dugme("🔄 Yenile", "/bakiye"), ANA]]);
+  const ort = ortalama(g);
+  const son7 = g.filter((k) => k.ts > Date.now() - 7 * 86400000);
+  await ciz(
+    o,
+    [
+      "💰 <b>FİNANS</b>",
+      "",
+      `Bakiye: <b>${para(h.bakiye)}</b>${ay.uyari && h.bakiye < ay.uyari ? " ⚠️" : ""}`,
+      h.saatlik > 0 ? `Şu anki harcama: ${para(h.saatlik)}/saat (disk dahil)` : null,
+      h.saatlik > 0 ? `Bu hızla: <b>${sureYaz(h.bakiye / h.saatlik)}</b> yeter` : null,
+      `A40 üretim: ${(h.bakiye / A40_SAAT).toFixed(1)} saat (${para(A40_SAAT)}/saat)`,
+      "",
+      ort ? `Video başına: ${para(ort.usd)} → yaklaşık <b>${ort.usd ? Math.floor(h.bakiye / ort.usd) : "?"} video</b>` : "Video başına maliyet ilk üretimden sonra hesaplanır.",
+      `Son 7 gün üretim: ${son7.length} iş • ${para(topla(son7, (k) => k.usd))}`,
+      `Düşük bakiye uyarısı: ${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}`,
+    ],
+    [
+      [baglanti("💳 Bakiye Yükle", "https://www.runpod.io/console/user/billing")],
+      [dugme("🔔 Uyarı Sınırı", "/uyari"), dugme("💸 GPU Fiyatları", "/gpulist")],
+      [dugme("🖥 Podlar", "/podlar"), dugme("💾 Depolama", "/depolama")],
+      [dugme("🔄 Yenile", "/bakiye"), ANA],
+    ]
+  );
+}
+
+const saatAdi = (s) => (s === null || s === undefined ? "kapalı" : `${String(s).padStart(2, "0")}:00`);
+
+async function ayarEkrani(o) {
+  const [ay, mod] = await Promise.all([ayarlar(o), o.a.yayinModu(o.env)]);
+  await ciz(
+    o,
+    [
+      "⚙️ <b>AYARLAR</b>",
+      "",
+      `🚀 Yayın modu: <b>${mod === "auto" ? "otomatik" : "onayınla"}</b>`,
+      `🗞 Günlük rapor: <b>${saatAdi(ay.rapor)}</b>`,
+      `🔔 Düşük bakiye uyarısı: <b>${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}</b>`,
+      `⏰ Üretim hatırlatması: <b>${saatAdi(ay.hatirlat)}</b>`,
+    ],
+    [
+      [dugme("🚀 Yayın Modu", "/yayin_mod"), dugme("🗞 Günlük Rapor", "/rapor_ayar")],
+      [dugme("🔔 Bakiye Uyarısı", "/uyari"), dugme("⏰ Hatırlatma", "/hatirlat")],
+      [dugme("🪄 Video Ayarları", "/uret_sihirbaz"), dugme("🏭 Oto-Fabrika", "/otofabrika")],
+      [dugme("🩺 Sistem Sağlığı", "/sistem"), dugme("💾 Depolama", "/depolama")],
+      [dugme("🔬 Ar-Ge Radar", "/arge"), dugme("📦 GitHub", "/repo")],
+      [dugme("📖 Bütün Komutlar", "/yardim"), ANA],
+    ]
+  );
+}
+
+const SECIMLER = {
+  "/rapor_ayar": { alan: "rapor", ad: "🗞 GÜNLÜK RAPOR", ne: "Her gün seçtiğin saatte üretim, harcama, bakiye ve kanal özeti gelir.", degerler: SAATLER, yaz: saatAdi, ek: [dugme("🗞 Şimdi Göster", "/rapor")] },
+  "/hatirlat": { alan: "hatirlat", ad: "⏰ ÜRETİM HATIRLATMASI", ne: "Her gün seçtiğin saatte üretimi başlatma düğmesi gelir. Pod yalnız sen dokununca açılır.", degerler: SAATLER, yaz: saatAdi },
+  "/uyari": { alan: "uyari", ad: "🔔 DÜŞÜK BAKİYE UYARISI", ne: "Bakiye seçtiğin tutarın altına inince bir kez haber verir.", degerler: [1, 2, 5, 10], yaz: (d) => `$${d}` },
+};
+
+async function secimEkrani(o, komut, secim) {
+  const t = SECIMLER[komut];
+  const ay = await ayarlar(o);
+  const deger = secim === "kapat" ? null : Number(secim);
+  if (secim && (deger === null || t.degerler.includes(deger))) {
+    ay[t.alan] = deger;
+    await yaz(o, "panel_ayar", ay);
+  }
+  await ciz(
+    o,
+    [`<b>${t.ad}</b>`, t.ne],
+    [
+      t.degerler.map((d) => dugme(`${ay[t.alan] === d ? "✅ " : ""}${t.yaz(d)}`, `${komut} ${d}`)),
+      [dugme(`${ay[t.alan] === null ? "✅ " : ""}Kapalı`, `${komut} kapat`), ...(t.ek || [])],
+      [dugme("⬅ Ayarlar", "/ayarlar"), ANA],
+    ]
+  );
+}
+
+async function raporGonder(o) {
+  const [h, g, token, kuyruk, gunluk] = await Promise.all([hesap(o), gecmisOku(o), o.a.ytAccessToken(o.env), o.a.kuyrukOku(o.env).catch(() => []), oku(o, "kanal_gunluk", [])]);
+  const k = token ? await kanalOku(o, token) : null;
+  const d = g.filter((x) => gun(x.ts) === gun());
+  const onay = g.filter((x) => x.durum === "onay").length;
+  const dun = gunluk.find((x) => x.gun === gun(Date.now() - 86400000));
+  const ort = ortalama(g);
+  await ciz(
+    o,
+    [
+      `🗞 <b>GÜNLÜK RAPOR</b>  •  ${tarih()}`,
+      "",
+      `🎬 Bugün: <b>${d.filter((x) => x.durum !== "hata").length} video</b>${d.some((x) => x.durum === "hata") ? ` • ${d.filter((x) => x.durum === "hata").length} hata` : ""} • ${para(topla(d, (x) => x.usd))}`,
+      ...d.slice(0, 6).map((x) => `     ${DURUMLAR[x.durum]} ${e(kisa(x.baslik, 60))}`),
+      `📋 Kuyrukta: ${kuyruk.length} iş${onay ? ` • 🔔 ${onay} onay bekliyor` : ""}`,
+      k ? `📺 ${say(k.abone)} abone${dun ? ` (${isaretli(k.abone - dun.abone)})` : ""} • ${say(k.izlenme)} izlenme${dun ? ` (${isaretli(k.izlenme - dun.izlenme)})` : ""}` : "📺 YouTube verisi alınamadı",
+      h ? `💰 ${para(h.bakiye)}${ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "💰 Bakiye okunamadı",
+    ],
+    [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("📊 İstatistik", "+/istatistik")], [dugme("⚡ Panel", "+/panel")]]
+  );
+}
+
+async function sistemEkrani(o) {
+  const { env, a } = o;
+  const olc = async (ad, is) => {
+    const t = Date.now();
+    try {
+      const not = await is();
+      return `🟢 <b>${ad}</b> • ${Date.now() - t} ms${not ? ` • ${e(kisa(not, 80))}` : ""}`;
+    } catch (h) {
+      return `🔴 <b>${ad}</b> • ${e(kisa(h?.message || h, 120))}`;
+    }
+  };
+  const http = async (url, headers) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(7000), headers: { "User-Agent": "MertEngineBot", ...headers } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  };
+  const sonuc = await Promise.all([
+    olc("Telegram", async () => {
+      const w = (await a.tgCall(env.TELEGRAM_BOT_TOKEN, "getWebhookInfo", {}))?.result;
+      if (!w?.url) throw new Error("webhook kayıtlı değil");
+      return w.pending_update_count ? `${w.pending_update_count} mesaj sırada` : "";
+    }),
+    olc("Kayıt deposu", async () => `${(await a.kuyrukOku(env)).length} iş kuyrukta`),
+    olc("RunPod", async () => para((await a.podListesi(env)).bakiye)),
+    olc("YouTube", async () => {
+      const t = await a.ytAccessToken(env);
+      if (!t) throw new Error("oturum yenilenemedi, yeniden yetki gerekebilir");
+      const k = await kanalOku(o, t);
+      if (!k) throw new Error("kanal okunamadı (günlük kota dolmuş olabilir)");
+      return k.ad;
+    }),
+    olc("Groq (senaryo)", async () => `${(await http("https://api.groq.com/openai/v1/models", { Authorization: `Bearer ${env.GROQ_API_KEY}` })).data?.length || 0} model`),
+    olc("Bot güncellemesi", async () => {
+      const r = (await http(`https://api.github.com/repos/${a.GITHUB_REPO}/actions/workflows/deploy-worker.yml/runs?per_page=1`, env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {})).workflow_runs?.[0];
+      if (r?.conclusion === "failure") throw new Error("son güncelleme başarısız, bot eski sürümde");
+      return r ? `${once(Date.parse(r.updated_at))}: ${r.display_title}` : "";
+    }),
+  ]);
+  await ciz(o, ["🩺 <b>SİSTEM SAĞLIĞI</b>", "", ...sonuc], [[dugme("🎥 Video Motoru", "/video_durum"), dugme("📦 GitHub", "/repo")], [dugme("🔄 Yenile", "/sistem"), ANA]]);
+}
+
+const yardimEkrani = (o) =>
+  ciz(
+    o,
+    [
+      "📖 <b>NELER YAPABİLİRİM?</b>",
+      "",
+      "<b>🎬 Üretim</b>",
+      "/yeni yeni video • /uret &lt;konu&gt; doğrudan ekle",
+      "/kuyruk sırala, düzenle, sil • /uret_baslat podu aç ve üret",
+      "/otofabrika seri üretim • /video_durum motor • /link pod videoları",
+      "/gecmis üretilenler • /senaryo &lt;konu&gt; yalnız metin",
+      "",
+      "<b>📺 YouTube</b>",
+      "/videolar yönet • /onaylar yayın bekleyenler",
+      "/yorumlar AI yanıt • /ceviri 8 dil • /yayin_mod",
+      "",
+      "<b>💰 Para ve podlar</b>",
+      "/bakiye • /gpulist • /depolama",
+      "/podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
+      "",
+      "<b>📊 Takip ve ayar</b>",
+      "/istatistik • /rapor • /ayarlar • /sistem",
+      "",
+      "<b>🧠 Diğer</b>",
+      "/ara &lt;soru&gt; internette ara • /unut sohbeti unut",
+      "/evrim &lt;istek&gt; botun kodunu geliştir • /arge • /repo",
+      "📷 Fotoğraf at: analiz ve video promptu",
+      "🎙 Ses kaydı at: söylediğini yaparım",
+      "💬 Komut bilmen gerekmez, düz Türkçe de yazabilirsin.",
+    ],
+    [[dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
+  );
+
+// ───────── Yanıtla düzenleme ─────────
+// İstem mesajının ilk satırı hangi alanın düzenlendiğini taşır; ayrıca durum saklanmaz.
+const ALANLAR = {
+  baslik: { ad: "Başlık", kaynak: "is", alan: "baslik", sinir: 100 },
+  aciklama: { ad: "Açıklama", kaynak: "is", alan: "aciklama", sinir: 3000 },
+  yorum: { ad: "İlk yorum", kaynak: "is", alan: "ilk_yorum", sinir: 500 },
+  istek: { ad: "Senaryo isteği", kaynak: "istek", sinir: 500, ornek: "Örn: daha komik olsun, finalde robot dans etsin" },
+  ytbaslik: { ad: "Video başlığı", kaynak: "yt", alan: "title", sinir: 100 },
+  ytaciklama: { ad: "Video açıklaması", kaynak: "yt", alan: "description", sinir: 4500 },
+};
+
+async function duzenleIste(o, alan, id) {
+  const t = ALANLAR[alan];
+  if (!t || !id) return anaEkran(o);
+  let simdiki = "";
+  if (t.kaynak === "is") {
+    const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === id);
+    if (!is) return isKarti(o, id);
+    simdiki = is[t.alan];
+  } else if (t.kaynak === "yt") {
+    const token = await o.a.ytAccessToken(o.env);
+    if (!token) return ytKopuk(o);
+    simdiki = (await yt(token, `videos?part=snippet&id=${encodeURIComponent(id)}`))?.items?.[0]?.snippet?.[t.alan];
+  }
+  await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+    chat_id: o.chatId,
+    text: `✏️ ${t.ad} • #${id}\nYenisini bu mesaja yanıt olarak yaz (en çok ${t.sinir} karakter).${simdiki ? `\n\nŞu anki (dokununca kopyalanır):\n<code>${e(kisa(simdiki, 3000))}</code>` : ""}`,
+    parse_mode: "HTML",
+    reply_markup: { force_reply: true, input_field_placeholder: t.ornek || `Yeni ${t.ad.toLocaleLowerCase("tr")}` },
+  });
+}
+
+/** Düzenleme istemine verilen yanıtı uygular. Mesaj böyle bir yanıt değilse false döner. */
+export async function duzenlemeYaniti(o, istem, metin) {
+  const [, ad, id] = String(istem || "").match(/^✏️ (.+?) • #([\w-]+)\n/) || [];
+  const t = Object.values(ALANLAR).find((x) => x.ad === ad);
+  if (!t || metin.startsWith("/")) return false;
+  const yeni = metin.trim();
+  const uyar = (m) => o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: m });
+  if ([...yeni].length > t.sinir) {
+    await uyar(`⚠️ ${[...yeni].length} karakter yazdın, sınır ${t.sinir}. Kısaltıp aynı mesaja tekrar yanıtla.`);
+    return true;
+  }
+  if (t.kaynak !== "istek" && /[<>]/.test(yeni)) {
+    await uyar("⚠️ YouTube < ve > işaretlerini kabul etmiyor. Onları çıkarıp aynı mesaja tekrar yanıtla.");
+    return true;
+  }
+  const durum = await oku(o, "uretim_durum");
+  if (t.kaynak !== "yt" && uretiyorMu(durum) && durum.id === id) await isKarti(o, id);
+  else if (t.kaynak === "istek") await yenidenYaz(o, id, yeni);
+  else if (t.kaynak === "is") {
+    await isDegistir(o, id, (is) => void (is[t.alan] = yeni));
+    await isKarti(o, id, `✅ ${t.ad} değişti.`);
+  } else {
+    const token = await o.a.ytAccessToken(o.env);
+    const s = token && (await yt(token, `videos?part=snippet&id=${encodeURIComponent(id)}`))?.items?.[0]?.snippet;
+    if (!s) await ytKopuk(o);
+    else {
+      // videos.update gönderilmeyen alanları siler: mevcut değerlerin hepsi geri yollanır.
+      const snippet = { title: s.title, description: s.description || "", categoryId: s.categoryId || "22", tags: s.tags || [] };
+      for (const alan of ["defaultLanguage", "defaultAudioLanguage"]) if (s[alan]) snippet[alan] = s[alan];
+      snippet[t.alan] = yeni;
+      const r = await yt(token, "videos?part=snippet", { method: "PUT", body: JSON.stringify({ id, snippet }) });
+      await videoKarti(o, id, r?.id ? `✅ ${t.ad} değişti.` : `❌ Değiştirilemedi: ${e(r?.error?.message || "bilinmeyen hata")}`);
+    }
+  }
+  return true;
+}
+
+// ───────── Yönlendirici ─────────
+const onayIste = (o, soru, evet, komut, geri) => ciz(o, soru, [[dugme(evet, komut, "danger"), dugme("Vazgeç", geri)]]);
+
+/** Panel komutuysa çalıştırıp true döner; değilse dokunmaz. */
+export async function panelKomutu(cmd, parts, o) {
+  const [, p1 = "", p2 = ""] = parts;
+  switch (cmd) {
+    case "/start":
+      await anaEkran({ ...o, klavye: true });
+      return true;
+    case "/panel":
+      await anaEkran(o);
+      return true;
+    case "/yardim":
+    case "/help":
+      await yardimEkrani(o);
+      return true;
+    case "/yeni":
+      await o.a.runCommand("/kat_video", o.env, o.chatId, o.messageId);
+      return true;
+    case "/podlar":
+    case "/durum":
+      await podEkrani(o);
+      return true;
+    case "/kuyruk":
+    case "/uret_liste":
+      await kuyrukEkrani(o, p1);
+      return true;
+    case "/is":
+      await isKarti(o, p1);
+      return true;
+    case "/is_tasi":
+      await isDegistir(o, p1, (is, kuyruk, i) => {
+        const hedef = p2 === "bas" ? 0 : p2 === "yukari" ? i - 1 : i + 1;
+        if (hedef < 0 || hedef >= kuyruk.length || hedef === i) return false;
+        kuyruk.splice(i, 1);
+        kuyruk.splice(hedef, 0, is);
+      });
+      await isKarti(o, p1);
+      return true;
+    case "/is_kalite":
+      if (KALITELER.includes(p2)) await isDegistir(o, p1, (is) => (is.cozunurluk === p2 ? false : void (is.cozunurluk = p2)));
+      await isKarti(o, p1);
+      return true;
+    case "/is_sil":
+      await onayIste(o, ["🗑 <b>Bu iş kuyruktan silinsin mi?</b>"], "🗑 Evet, Sil", `/uret_sil ${p1}`, `/is ${p1}`);
+      return true;
+    case "/uret_yenile":
+      await yenidenYaz(o, p1);
+      return true;
+    case "/duzenle":
+      await duzenleIste(o, p1, p2);
+      return true;
+    case "/gecmis":
+      await gecmisEkrani(o, p1);
+      return true;
+    case "/kayit":
+      await kayitKarti(o, p1);
+      return true;
+    case "/tekrar": {
+      const is = await oku(o, `is_yedek:${p1}`);
+      if (!is) {
+        await kayitKarti(o, p1);
+        return true;
+      }
+      const kuyruk = await o.a.kuyrukOku(o.env);
+      if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
+      const { hazir_video, asil_id, ...temiz } = is; // eski dosyayı yeniden yüklemesin, gerçekten üretsin
+      const yeni = { ...temiz, id: `${Date.now().toString(36).slice(-6)}t` };
+      await yaz(o, "uret_kuyruk", [...kuyruk, yeni]);
+      await isKarti(o, yeni.id, "✅ Aynı senaryo kuyruğa eklendi.");
+      return true;
+    }
+    case "/devam": {
+      const is = await oku(o, `is_yedek:${p1}`);
+      if (!is) await kayitKarti(o, p1);
+      else await o.a.runCommand(`/uret Şu hikâyenin devam bölümü, aynı kahramanla yeni bir olay: ${kisa(is.konu, 900)}`, o.env, o.chatId, null);
+      return true;
+    }
+    case "/onaylar":
+      await onayEkrani(o);
+      return true;
+    case "/videolar":
+    case "/sonvideolar":
+    case "/kat_yt":
+      await videolarEkrani(o);
+      return true;
+    case "/yt":
+      await videoKarti(o, p1);
+      return true;
+    case "/yt_gizle": {
+      if (p2 !== "evet") {
+        await onayIste(o, ["🔒 <b>Video gizliye alınsın mı?</b>", "İzleyiciler göremez. İstediğin zaman yeniden açabilirsin."], "🔒 Evet, Gizle", `/yt_gizle ${p1} evet`, `/yt ${p1}`);
+        return true;
+      }
+      const token = await o.a.ytAccessToken(o.env);
+      const hata = token ? await o.a.ytGizlilik(token, p1, "private") : "YouTube bağlantısı yenilenemedi";
+      if (!hata) await gecmisDurumu(o, p1, "gizli");
+      await videoKarti(o, p1, hata ? `❌ Gizlenemedi: ${e(hata)}` : "🔒 Video gizliye alındı.");
+      return true;
+    }
+    case "/zamanla":
+      await zamanla(o, p1, p2);
+      return true;
+    case "/istatistik":
+    case "/kanal":
+      await istatistikEkrani(o);
+      return true;
+    case "/bakiye":
+    case "/kat_finans":
+      await finansEkrani(o);
+      return true;
+    case "/ayarlar":
+    case "/kat_sistem":
+      await ayarEkrani(o);
+      return true;
+    case "/rapor_ayar":
+    case "/hatirlat":
+    case "/uyari":
+      await secimEkrani(o, cmd, p1);
+      return true;
+    case "/rapor":
+    case "/ozet":
+      await raporGonder(o);
+      return true;
+    case "/sistem":
+    case "/ping":
+      await sistemEkrani(o);
+      return true;
+    default:
+      return false;
+  }
+}
+
+// ───────── 15 dakikalık zamanlayıcı ─────────
+/** Zamanlı yayın, düşük bakiye uyarısı, günlük rapor, hatırlatma ve kanal ölçümü. bakiye okunamadıysa null gelir. */
+export async function panelZamanlayici(o, bakiye) {
+  const { env, a } = o;
+  const simdi = Date.now();
+  const bugun = gun(simdi);
+  const saat = ist(simdi).getUTCHours();
+  const [ay, eski, plan] = await Promise.all([ayarlar(o), oku(o, "panel_durum"), oku(o, "yayin_plani", [])]);
+  // İlk çalışmada bugünü yapılmış say: güncelleme gelir gelmez rapor yağmasın.
+  const d = eski?.rapor ? { ...eski } : { ...eski, rapor: bugun, hatirlat: bugun };
+  const isler = [];
+
+  const vakti = plan.filter((p) => p.ts <= simdi);
+  if (vakti.length) {
+    // Önce plandan düş: yayın yarıda kalırsa bot aynı videoyu her 15 dakikada yeniden denemesin, "Tekrar Dene" düğmesi gelir.
+    await yaz(o, "yayin_plani", plan.filter((p) => p.ts > simdi));
+    for (const p of vakti) isler.push(() => a.runCommand(`/yayinla ${p.videoId}`, env, o.chatId, null));
+  }
+  if (bakiye !== null && ay.uyari) {
+    if (bakiye < ay.uyari && !d.uyarildi) {
+      d.uyarildi = true;
+      isler.push(() => ciz(o, ["🔔 <b>BAKİYE AZALDI</b>", `Kalan: <b>${para(bakiye)}</b> (sınırın ${para(ay.uyari)})`], [[baglanti("💳 Bakiye Yükle", "https://www.runpod.io/console/user/billing")], [dugme("💰 Finans", "+/bakiye"), dugme("🔔 Sınırı Değiştir", "+/uyari")]]));
+    } else if (bakiye >= ay.uyari && d.uyarildi) d.uyarildi = false;
+  }
+  if (ay.rapor === saat && d.rapor !== bugun) {
+    d.rapor = bugun;
+    isler.push(() => raporGonder(o));
+  }
+  if (ay.hatirlat === saat && d.hatirlat !== bugun) {
+    d.hatirlat = bugun;
+    isler.push(async () => {
+      const n = (await a.kuyrukOku(env)).length;
+      await ciz(o, ["⏰ <b>ÜRETİM VAKTİ</b>", n ? `Kuyrukta ${n} iş hazır.` : "Kuyruk boş, yeni bir video seçelim mi?"], [n ? [dugme("▶️ Podu Aç ve Üret", "/uret_baslat", "success")] : [dugme("🪄 Yeni Video", "+/kat_video", "primary")], [dugme("🏭 Oto-Fabrika", "+/otofabrika"), dugme("⚡ Panel", "+/panel")]]);
+    });
+  }
+  if (d.kanal !== bugun) {
+    isler.push(async () => {
+      const token = await a.ytAccessToken(env);
+      const k = token && (await kanalOku(o, token));
+      if (!k) return;
+      const g = (await oku(o, "kanal_gunluk", [])).filter((x) => x.gun !== bugun);
+      await yaz(o, "kanal_gunluk", [...g, { gun: bugun, abone: k.abone, izlenme: k.izlenme, video: k.video }].slice(-60));
+      d.kanal = bugun;
+    });
+  }
+  if (d.komut !== SURUM) {
+    isler.push(async () => {
+      const r = await a.tgCall(env.TELEGRAM_BOT_TOKEN, "setMyCommands", { commands: KOMUTLAR.map(([command, description]) => ({ command, description })) });
+      if (r?.ok) d.komut = SURUM;
+    });
+  }
+  for (const is of isler) await is().catch(() => {}); // biri takılırsa diğerleri yine çalışsın
+  if (JSON.stringify(d) !== JSON.stringify(eski)) await yaz(o, "panel_durum", d);
+}

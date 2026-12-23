@@ -4,6 +4,7 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
+import { duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, panelKomutu, panelZamanlayici, podEkrani } from "./panel.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
 const NETWORK_VOLUME_ID = "esp5gmxb9r";
@@ -15,85 +16,46 @@ const KONU_ISTEMI = "✍️ Videonun konusunu yaz.";
 const OTOFABRIKA_MIN_BAKIYE = 2;
 // Daemon 10 dk'da bir nabız atar; bu süre ses çıkmayan üretim podunu Worker durdurur.
 const NABIZ_SINIR_MS = 25 * 60000;
-const A40_HOURLY = 0.59;
 const GITHUB_REPO = "Mert-Keskin3444444/Repository";
 
 const MAIN_MENU = {
   inline_keyboard: [
-    [
-      { text: "🖥 Podlar", callback_data: "/podlar" },
-      { text: "💾 Depolama", callback_data: "/depolama" },
-    ],
-    [
-      { text: "🎬 Video Üret", callback_data: "/kat_video" },
-      { text: "📺 YouTube", callback_data: "/kat_yt" },
-    ],
-    [
-      { text: "💰 Finans", callback_data: "/kat_finans" },
-      { text: "📦 Sistem", callback_data: "/kat_sistem" },
-    ],
-    [
-      { text: "⚡ Anlık Özet", callback_data: "/ozet" },
-      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
-    ],
+    [{ text: "🪄 Yeni Video", callback_data: "/kat_video" }, { text: "📋 Kuyruk", callback_data: "/kuyruk" }],
+    [{ text: "🏠 Ana Ekran", callback_data: "/panel" }],
   ],
 };
 
 const VIDEO_MENU = {
   inline_keyboard: [
+    [{ text: "🪄 Sihirbazla Üret", callback_data: "/uret_sihirbaz", style: "primary" }],
     [
-      { text: "🪄 Sihirbazla Üret (AI)", callback_data: "/uret_sihirbaz" },
+      { text: "✍️ Kendi Konum", callback_data: "/uret_konu" },
       { text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" },
     ],
     [
+      { text: "📋 Kuyruk", callback_data: "/kuyruk" },
       { text: "🎥 Video Motoru", callback_data: "/video_durum" },
-      { text: "📋 Üretim Kuyruğu", callback_data: "/uret_liste" },
     ],
-    [
-      { text: "🚀 Yayın Modu", callback_data: "/yayin_mod" },
-      { text: "🔗 Video Linki", callback_data: "/link" },
-    ],
-    [
-      { text: "🖥 Podlar", callback_data: "/podlar" },
-      { text: "⬅ Ana Menü", callback_data: "/panel" },
-    ],
-  ],
-};
-
-const FINANCE_MENU = {
-  inline_keyboard: [
-    [
-      { text: "💰 Bakiye", callback_data: "/bakiye" },
-      { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
-    ],
-    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+    [{ text: "🏠 Ana Ekran", callback_data: "/panel" }],
   ],
 };
 
 const SYSTEM_MENU = {
   inline_keyboard: [
     [
-      { text: "📈 Kanal", callback_data: "/kanal" },
-      { text: "🎬 Üretim Kuyruğu", callback_data: "/uret_liste" },
+      { text: "⚙️ Ayarlar", callback_data: "/ayarlar" },
+      { text: "🏠 Ana Ekran", callback_data: "/panel" },
     ],
-    [
-      { text: "🔬 Ar-Ge Radar", callback_data: "/arge" },
-      { text: "📦 GitHub Son", callback_data: "/repo" },
-    ],
-    [
-      { text: "🔗 Video Linki", callback_data: "/link" },
-      { text: "🎥 Video Motoru", callback_data: "/video_durum" },
-    ],
-    [
-      { text: "📖 Tüm Özellikler", callback_data: "/yardim" },
-      { text: "🏓 Ping", callback_data: "/ping" },
-    ],
-    [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
   ],
 };
 
-const BACK_MENU = {
-  inline_keyboard: [[{ text: "⬅ Ana Menü", callback_data: "/panel" }]],
+const YT_MENU = {
+  inline_keyboard: [
+    [
+      { text: "📺 Videolarım", callback_data: "/videolar" },
+      { text: "🏠 Ana Ekran", callback_data: "/panel" },
+    ],
+  ],
 };
 
 async function tgCall(token, method, payload) {
@@ -541,8 +503,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   return son ? { ...son, anlatici: paket.anlatici || son.anlatici } : paket;
 }
 
-async function isEkle(env, konu, tarz, ayar, paket) {
-  const is = {
+function isKur(konu, tarz, ayar, paket) {
+  return {
     id: Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4),
     konu,
     tarz: tarz || tarzAnahtari(paket.stil),
@@ -562,6 +524,10 @@ async function isEkle(env, konu, tarz, ayar, paket) {
     yayin_turu: ayar.yayin,
     tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
   };
+}
+
+async function isEkle(env, konu, tarz, ayar, paket) {
+  const is = isKur(konu, tarz, ayar, paket);
   const kuyruk = await kuyrukOku(env);
   if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
   kuyruk.push(is);
@@ -674,7 +640,7 @@ async function ytIlkYorum(token, videoId, metin) {
   return r?.id ? "" : r?.error?.message || "bilinmeyen hata";
 }
 
-async function ytHerkeseAc(token, videoId) {
+async function ytGizlilik(token, videoId, hedef) {
   const basliklar = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const mevcut = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(videoId)}`, {
     signal: AbortSignal.timeout(8000),
@@ -683,7 +649,7 @@ async function ytHerkeseAc(token, videoId) {
   const st = mevcut?.items?.[0]?.status;
   if (!st) return mevcut?.error?.message || "video bulunamadı";
   // videos.update gönderilmeyen alanları sıfırlar; mevcut değerleri geri yolla.
-  const status = { privacyStatus: "public", selfDeclaredMadeForKids: st.selfDeclaredMadeForKids ?? false };
+  const status = { privacyStatus: hedef, selfDeclaredMadeForKids: st.selfDeclaredMadeForKids ?? false };
   for (const alan of ["embeddable", "license", "publicStatsViewable"]) if (st[alan] !== undefined) status[alan] = st[alan];
   const r = await fetch("https://www.googleapis.com/youtube/v3/videos?part=status", {
     method: "PUT",
@@ -691,59 +657,11 @@ async function ytHerkeseAc(token, videoId) {
     headers: basliklar,
     body: JSON.stringify({ id: videoId, status }),
   }).then((x) => x.json());
-  if (r?.status?.privacyStatus === "public") return "";
+  if (r?.status?.privacyStatus === hedef) return "";
   return r?.error?.message || `YouTube videoyu ${r?.status?.privacyStatus || "gizli"} bıraktı`;
 }
 
-async function renderPodMenu(env, chatId, messageId, header = "") {
-  const d = await runpodGql(
-    env.RUNPOD_API_KEY,
-    "{ myself { clientBalance pods { id name desiredStatus machine { gpuDisplayName } } } }"
-  );
-  const me = d?.data?.myself || {};
-  const bal = Number(me.clientBalance || 0).toFixed(2);
-  const pods = me.pods || [];
-  const running = pods.filter((p) => p.desiredStatus === "RUNNING").length;
-
-  const rows = pods.map((p) => {
-    const isRun = p.desiredStatus === "RUNNING";
-    const gpu = p.machine?.gpuDisplayName || "GPU";
-    return [
-      {
-        text: isRun
-          ? `🟢 ${p.name} • ${gpu} → Kapat`
-          : `⚪ ${p.name} • ${gpu} → Aç`,
-        callback_data: isRun ? `/kapat ${p.id}` : `/ac ${p.id}`,
-      },
-    ];
-  });
-  rows.push([
-    { text: "🪄 Video Üret (AI)", callback_data: "/uret_sihirbaz" },
-    { text: "🎥 Video Motoru", callback_data: "/video_durum" },
-  ]);
-  rows.push([
-    { text: "➕ Yeni Pod Aç", callback_data: "/yeni_pod" },
-    { text: "🗑 Pod Sil", callback_data: "/sil_liste" },
-  ]);
-  rows.push([
-    { text: "💸 GPU Fiyatları", callback_data: "/gpulist" },
-    { text: "🔄 Yenile", callback_data: "/podlar" },
-  ]);
-  rows.push([
-    { text: "🛑 Hepsini Kapat", callback_data: "/hepsinikapat" },
-    { text: "⬅ Ana Menü", callback_data: "/panel" },
-  ]);
-
-  const text = [
-    header,
-    `🖥 PODLAR (${running}/${pods.length} açık) | 💰 $${bal}`,
-    "Dokun → tek tıkla aç veya kapat:",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, text, { inline_keyboard: rows });
-}
+const renderPodMenu = (env, chatId, messageId, header = "") => podEkrani(panelOrtami(env, chatId, messageId), header);
 
 async function renderGpuList(env, chatId, messageId) {
   const d = await runpodGql(
@@ -769,7 +687,7 @@ async function renderGpuList(env, chatId, messageId) {
         { text: "🖥 Podlar", callback_data: "/podlar" },
         { text: "🔄 Yenile", callback_data: "/gpulist" },
       ],
-      [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+      [{ text: "🏠 Ana Ekran", callback_data: "/panel" }],
     ],
   });
 }
@@ -798,120 +716,28 @@ async function ytAccessToken(env) {
   }
 }
 
-const YT_MENU = {
-  inline_keyboard: [
-    [
-      { text: "📈 Kanal", callback_data: "/kanal" },
-      { text: "🎬 Son Videolar", callback_data: "/sonvideolar" },
-    ],
-    [
-      { text: "💬 Yorumlar", callback_data: "/yorumlar" },
-      { text: "🌍 8 Dilde Çevir", callback_data: "/ceviri" },
-    ],
-    [
-      { text: "🚀 Yayın Modu (Oto/Manuel)", callback_data: "/yayin_mod" },
-      { text: "⬅ Ana Menü", callback_data: "/panel" },
-    ],
-  ],
-};
+// panel.js'in kullandığı yardımcılar; ekranların hepsi orada.
+const panelOrtami = (env, chatId, messageId = null) => ({
+  env,
+  chatId,
+  messageId,
+  a: { tgCall, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, isKur, runCommand, GITHUB_REPO },
+});
 
 async function runCommand(cmdText, env, chatId, messageId) {
-  const t0 = Date.now();
   const parts = cmdText.trim().split(/\s+/);
   const cmd = parts[0].toLowerCase().split("@")[0];
   const podId = parts[1] || "";
 
-  if (cmd === "/yardim" || cmd === "/help") {
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      [
-        "📖 MERT ENGINE — TÜM ÖZELLİKLERİM",
-        "",
-        "🖥 RunPod Kontrol: /podlar • /ac • /kapat • /hepsinikapat • /yeni_pod • /sil_liste",
-        "💰 Finans & Disk: /bakiye • /gpulist • /depolama • /link",
-        "📺 YouTube (Kendi Kanalın): /kanal • /sonvideolar • /yorumlar (AI yanıt) • /ceviri (8 dilde global) • /yayin_mod (Oto/Manuel)",
-        "📊 YouTube (Herhangi Bir Kanal): kanal/video adını yaz → canlı abone, izlenme, beğeni, yorum",
-        "👁 Görsel Analiz & Wan 2.2: fotoğraf at → Türkçe teknik analiz + hazır Wan 2.2 İngilizce video promptu",
-        "🎙 Sesli Mesaj: ses kaydı at → Groq/Workers AI Whisper yazıya çevirip çalıştırır",
-        "🌐 Canlı İnternet Arama: /ara <soru> (veya düz Türkçe sor)",
-        "🎬 Video Üret & AI: /uret_sihirbaz • /otofabrika • /uret <konu> • /uret_baslat (podu aç + üret) • /uret_liste • /yayinla <videoId> • /senaryo • /video_durum • /unut",
-        "🧬 Otonom Evrim: /evrim <istek> → PR aç + otomatik squash merge + otomatik Cloudflare deploy",
-        "🛡️ Self-Heal Nöbetçi: bot güncellemesi kırmızı düşerse yama hazırlar, sen onaylayınca uygulanır",
-        "📦 Sistem: /arge • /repo • /ozet • /ping • /panel",
-        "",
-        "💡 Slash (/) olmadan normal Türkçe, kısaltma veya devrik yazsan da anlarım!",
-      ].join("\n"),
-      MAIN_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/start" || cmd === "/panel") {
-    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
-      chat_id: chatId,
-      text: "⚡ Hızlı tuşlar alt barda sabitlendi (yazmana bile gerek yok!):",
-      reply_markup: {
-        keyboard: [
-          [{ text: "⚡ Panel" }, { text: "🖥 Podlar" }],
-          [{ text: "🎬 Video Üret" }, { text: "📋 Kuyruk" }],
-          [{ text: "📺 YouTube" }, { text: "🗑 Kuyruğu Temizle" }],
-        ],
-        resize_keyboard: true,
-        is_persistent: true,
-      },
-    });
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      "⚡ Mert Engine — 7/24 Kumanda\nKategori seç (tüm komutlar için /yardim):",
-      MAIN_MENU
-    );
-    return;
-  }
+  if (await panelKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/kat_video") {
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "🎬 Video Üretim & Motor\nBir işlem seç (ya da düz Türkçe 'video üret <konu>' yaz):",
+      "🪄 YENİ VİDEO\nNasıl başlayalım? Konuyu düz Türkçe de yazabilirsin: video üret <konu>",
       VIDEO_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/kat_yt") {
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      "📺 YouTube Yönetim & Analiz\nBir işlem seç (veya herhangi bir kanal adını düz yaz):",
-      YT_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/kat_finans") {
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      "💰 Finans & GPU Fiyatları\nBir işlem seç:",
-      FINANCE_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/kat_sistem") {
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      "📦 Sistem & Bağlantılar\nBir işlem seç:",
-      SYSTEM_MENU
     );
     return;
   }
@@ -1027,11 +853,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  if (cmd === "/podlar" || cmd === "/durum") {
-    await renderPodMenu(env, chatId, messageId);
-    return;
-  }
-
   if (cmd === "/depolama") {
     const d = await runpodGql(
       env.RUNPOD_API_KEY,
@@ -1058,7 +879,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
           { text: "🖥 Podlar", callback_data: "/podlar" },
           { text: "🔄 Yenile", callback_data: "/depolama" },
         ],
-        [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+        [{ text: "🏠 Ana Ekran", callback_data: "/panel" }],
       ],
     });
     return;
@@ -1066,65 +887,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/gpulist" || cmd === "/fiyat") {
     await renderGpuList(env, chatId, messageId);
-    return;
-  }
-
-  if (cmd === "/ping") {
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      `🏓 Pong! Bulut yanıt: ${Date.now() - t0} ms`,
-      SYSTEM_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/bakiye") {
-    const d = await runpodGql(env.RUNPOD_API_KEY, "{ myself { clientBalance } }");
-    const bal = Number(d?.data?.myself?.clientBalance || 0);
-    const hrs = (bal / A40_HOURLY).toFixed(1);
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      `💰 Bakiye: $${bal.toFixed(2)}\n⏱ Kalan A40: ~${hrs} saat ($${A40_HOURLY}/saat)`,
-      FINANCE_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/ozet") {
-    const [rpData, ghRes] = await Promise.all([
-      runpodGql(env.RUNPOD_API_KEY, "{ myself { clientBalance pods { id name desiredStatus } } }"),
-      fetch(`https://api.github.com/repos/${GITHUB_REPO}/commits?per_page=1`, {
-        headers: { "User-Agent": "MertEngineBot" },
-      })
-        .then((r) => r.json())
-        .catch(() => []),
-    ]);
-    const me = rpData?.data?.myself || {};
-    const bal = Number(me.clientBalance || 0);
-    const pods = me.pods || [];
-    const running = pods.filter((p) => p.desiredStatus === "RUNNING").length;
-    const hrs = (bal / A40_HOURLY).toFixed(1);
-    const last =
-      Array.isArray(ghRes) && ghRes[0]
-        ? `${String(ghRes[0].sha).slice(0, 7)} — ${String(ghRes[0].commit?.message || "").split("\n")[0]}`
-        : "alınamadı";
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      [
-        "⚡ ANLIK ÖZET",
-        `💰 $${bal.toFixed(2)} (~${hrs} sa A40)`,
-        `🖥 Aktif Pod: ${running}/${pods.length}`,
-        `📦 ${last}`,
-        `⏱ ${Date.now() - t0} ms`,
-      ].join("\n"),
-      MAIN_MENU
-    );
     return;
   }
 
@@ -1153,7 +915,15 @@ async function runCommand(cmdText, env, chatId, messageId) {
       }
       hedef = acik[0].id;
     }
+    const uretim = await kvGet(env, "uretim_durum", null, "json");
+    if (uretim?.id && Date.now() - Number(uretim.ts || 0) < 40 * 60000 && parts[2] !== "evet") {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⚠️ Şu an video üretiliyor: ${uretim.baslik || uretim.id}\n${uretim.asama || ""}\n\nPodu kapatırsan bu video yarıda kalır.`, {
+        inline_keyboard: [[{ text: "🛑 Yine de Kapat", callback_data: `/kapat ${hedef} evet`, style: "danger" }, { text: "Vazgeç", callback_data: "/podlar" }]],
+      });
+      return;
+    }
     const { ok, hata } = await podDurdur(env, hedef);
+    if (ok && uretim) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // panel yarıda kalan işi "üretiliyor" göstermesin
     await renderPodMenu(
       env,
       chatId,
@@ -1225,7 +995,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
           { text: "🎬 Üretim Kuyruğu", callback_data: "/uret_liste" },
           { text: "🖥 Podlar", callback_data: "/podlar" },
         ],
-        [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+        [{ text: "🏠 Ana Ekran", callback_data: "/panel" }],
       ],
     });
     return;
@@ -1266,80 +1036,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
       inline_keyboard: [
         [
           { text: "🔄 Yenile", callback_data: "/arge" },
-          { text: "⬅ Ana Menü", callback_data: "/panel" },
+          { text: "🏠 Ana Ekran", callback_data: "/panel" },
         ],
       ],
     });
-    return;
-  }
-
-  if (cmd === "/kanal") {
-    const token = await ytAccessToken(env);
-    if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik veya yenilenemedi.", SYSTEM_MENU);
-      return;
-    }
-    const ch = await fetch(
-      "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
-      { headers: { Authorization: `Bearer ${token}` } }
-    ).then((r) => r.json());
-    const item = ch?.items?.[0];
-    if (!item) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kanal bilgisi alınamadı.", SYSTEM_MENU);
-      return;
-    }
-    const st = item.statistics || {};
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      [
-        `📈 ${item.snippet?.title || "YouTube Kanal"}`,
-        `👥 Abone: ${st.subscriberCount || "0"}`,
-        `👁 Toplam İzlenme: ${st.viewCount || "0"}`,
-        `🎬 Video Sayısı: ${st.videoCount || "0"}`,
-      ].join("\n"),
-      YT_MENU
-    );
-    return;
-  }
-
-  if (cmd === "/sonvideolar") {
-    const token = await ytAccessToken(env);
-    if (!token) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "YouTube bağlantısı eksik.", SYSTEM_MENU);
-      return;
-    }
-    const ch = await fetch(
-      "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true",
-      { headers: { Authorization: `Bearer ${token}` } }
-    ).then((r) => r.json());
-    const uploadsId = ch?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
-    if (!uploadsId) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Yükleme listesi bulunamadı.", YT_MENU);
-      return;
-    }
-    const pl = await fetch(
-      `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=5`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    ).then((r) => r.json());
-    const ids = (pl?.items || []).map((i) => i.snippet?.resourceId?.videoId).filter(Boolean);
-    if (!ids.length) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Henüz video yok.", YT_MENU);
-      return;
-    }
-    const vids = await fetch(
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(",")}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    ).then((r) => r.json());
-    const lines = ["🎬 SON 5 YOUTUBE VİDEON:"];
-    for (const v of vids?.items || []) {
-      const s = v.statistics || {};
-      lines.push(
-        `\n• ${v.snippet?.title || "Video"}\n  👁 ${s.viewCount || 0} | 👍 ${s.likeCount || 0} | 💬 ${s.commentCount || 0}\n  https://youtu.be/${v.id}`
-      );
-    }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), YT_MENU);
     return;
   }
 
@@ -1631,7 +1331,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
             { text: "🎬 Video Menüsü", callback_data: "/kat_video" },
             { text: "📺 YouTube", callback_data: "/kat_yt" },
           ],
-          [{ text: "⬅ Ana Menü", callback_data: "/panel" }],
+          [{ text: "🏠 Ana Ekran", callback_data: "/panel" }],
         ],
       }
     );
@@ -1718,16 +1418,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  if (cmd === "/uret_yenile") {
-    const is = await kuyruktanSil(env, parts[1]);
-    if (!is) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Bu iş artık kuyrukta değil.", VIDEO_MENU);
-      return;
-    }
-    await paketleVeKuyrugaEkle(env, chatId, messageId, is.konu, is.tarz || "", "");
-    return;
-  }
-
   if (cmd === "/uret_prompt") {
     const is = (await kuyrukOku(env)).find((k) => String(k.id) === parts[1]);
     // Her sahne ayrı mesaj: 6 uzun prompt Telegram'ın 4096 karakter sınırına sığmaz.
@@ -1741,34 +1431,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/uret_sil") {
     const is = await kuyruktanSil(env, parts[1]);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, is ? `🗑 Kuyruktan silindi: ${is.baslik || is.konu}` : "Bu iş artık kuyrukta değil.", VIDEO_MENU);
-    return;
-  }
-
-  if (cmd === "/uret_liste") {
-    const kuyruk = await kuyrukOku(env);
-    const durum = await kvGet(env, "uretim_durum", null, "json");
-    const lines = ["🎬 ÜRETİM KUYRUĞU"];
-    if (durum?.id) lines.push(`\n⚙️ Şu an: ${durum.baslik || durum.id}\n${durum.asama || ""} (${Math.round((Date.now() - durum.ts) / 60000)} dk önce)`);
-    if (!kuyruk.length) lines.push("\nKuyruk boş. Bir konu yaz (/uret <konu>) ya da sihirbazı aç.");
-    kuyruk.slice(0, 10).forEach((k, i) => {
-      lines.push(`\n${i + 1}) ${k.baslik || k.konu}\n   ${yayinAdi(k.yayin_turu)} • ${k.sure || 15} sn • ${k.cozunurluk || "720p60"}`);
-    });
-    if (kuyruk.length > 10) lines.push(`\n... ve ${kuyruk.length - 10} iş daha`);
-    const bekleyen = kuyruk.filter((k) => k.id !== durum?.id).slice(0, 5);
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
-      inline_keyboard: [
-        ...(kuyruk.length ? [[{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }]] : []),
-        ...bekleyen.map((k) => [{ text: `🗑 Sil: ${String(k.baslik || k.konu).slice(0, 32)}`, callback_data: `/uret_sil ${k.id}` }]),
-        [
-          { text: "🪄 Sihirbazla Ekle", callback_data: "/uret_sihirbaz" },
-          { text: "🔄 Yenile", callback_data: "/uret_liste" },
-        ],
-        [
-          ...(kuyruk.length ? [{ text: "🗑 Hepsini Temizle", callback_data: "/uret_temizle" }] : []),
-          { text: "⬅ Video Menüsü", callback_data: "/kat_video" },
-        ],
-      ],
-    });
     return;
   }
 
@@ -1796,7 +1458,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, "Bu yükleme kaydı artık yok.", VIDEO_MENU);
       return;
     }
-    await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...(await kuyrukOku(env)), { ...is, id: `${Date.now().toString(36).slice(-6)}y` }]));
+    await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...(await kuyrukOku(env)), { ...is, id: `${Date.now().toString(36).slice(-6)}y`, asil_id: is.asil_id || parts[1] }]));
     await env.CHAT_MEMORY.delete(`yt_tekrar:${parts[1]}`).catch(() => {});
     await runCommand("/uret_baslat", env, chatId, null);
     return;
@@ -1809,13 +1471,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, videoId ? "YouTube bağlantısı yenilenemedi." : "Kullanım: /yayinla <videoId>", YT_MENU);
       return;
     }
-    const hata = await ytHerkeseAc(token, videoId);
+    const hata = await ytGizlilik(token, videoId, "public");
     if (hata) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `❌ Yayınlanamadı: ${hata}\nhttps://youtu.be/${videoId}`, {
         inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: `/yayinla ${videoId}` }]],
       });
       return;
     }
+    await gecmisDurumu(panelOrtami(env, chatId), videoId, "yayinda").catch(() => {});
     const onay = await kvGet(env, `yt_onay:${videoId}`, null, "json");
     let yorumNotu = "";
     if (onay?.yorum) {
@@ -2029,7 +1692,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
               inline_keyboard: [
                 [
                   { text: `✅ PR #${res.prNumber} Merge Et`, callback_data: `/evrim_merge ${res.prNumber}` },
-                  { text: "⬅ Ana Menü", callback_data: "/panel" },
+                  { text: "🏠 Ana Ekran", callback_data: "/panel" },
                 ],
               ],
             }
@@ -2738,7 +2401,13 @@ function detectNaturalIntent(text) {
 
   // Alt bar temiz Türkçe buton eşleşmeleri (0 ms)
   if (t === "panel") return "/panel";
-  if (t === "video uret") return "/kat_video";
+  if (t === "video uret" || t === "yeni video") return "/kat_video";
+  if (/^(gecmis|uretilenler|uretim gecmisi)$/.test(t)) return "/gecmis";
+  if (/^(finans|harcama|harcamalar|masraf)$/.test(t)) return "/bakiye";
+  if (/^(istatistik|istatistikler|analiz)$/.test(t)) return "/istatistik";
+  if (/^(ayar|ayarlar)$/.test(t)) return "/ayarlar";
+  if (/^(onay|onaylar|onay bekleyen|onay bekleyenler)$/.test(t)) return "/onaylar";
+  if (/^(sistem|saglik|sistem sagligi)$/.test(t)) return "/sistem";
   if (t === "kuyruk") return "/uret_liste";
   if (t === "youtube") return "/kat_yt";
   if (t === "kuyrugu temizle") return "/uret_temizle";
@@ -3048,17 +2717,18 @@ async function uretimBildirimi(env, body) {
   const durum = await kvGet(env, "uretim_durum", null, "json");
   if (body.ilerleme) {
     const { is_id, baslik, asama } = body.ilerleme;
-    const text = `⚙️ ÜRETİLİYOR: ${baslik}\n${asama}`;
+    const mesaj = { chat_id, ...ilerlemeMesaji(baslik, asama) };
     let message_id = durum?.id === is_id ? durum.message_id : null;
     const r = message_id
-      ? await tgCall(token, "editMessageText", { chat_id, message_id, text })
-      : await tgCall(token, "sendMessage", { chat_id, text });
+      ? await tgCall(token, "editMessageText", { ...mesaj, message_id })
+      : await tgCall(token, "sendMessage", mesaj);
     message_id = message_id || r?.result?.message_id || null;
     await env.CHAT_MEMORY.put("uretim_durum", JSON.stringify({ id: is_id, baslik, asama, message_id, ts: Date.now() }), { expirationTtl: 21600 });
     return;
   }
   if (id) {
-    await kuyruktanSil(env, id);
+    const is = await kuyruktanSil(env, id);
+    if (!body.sessiz) await gecmiseYaz(panelOrtami(env, chat_id), is, body).catch(() => {}); // kayıt hatası bildirimi engellemesin
     await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {});
   } else if (durum) {
     await env.CHAT_MEMORY.put("uretim_durum", JSON.stringify({ ...durum, ts: Date.now() }), { expirationTtl: 21600 });
@@ -3071,7 +2741,8 @@ async function uretimBildirimi(env, body) {
     mesaj.reply_markup = {
       inline_keyboard: [
         [{ text: "▶️ İzle (gizli)", url: `https://youtu.be/${videoId}` }],
-        [{ text: "🚀 Herkese Açık Yayınla", callback_data: `/yayinla ${videoId}` }],
+        [{ text: "🚀 Herkese Açık Yayınla", callback_data: `/yayinla ${videoId}`, style: "success" }],
+        [{ text: "⏰ Zamanla", callback_data: `+/zamanla ${videoId}` }, { text: "✏️ Düzenle", callback_data: `+/yt ${videoId}` }],
       ],
     };
   }
@@ -3217,13 +2888,14 @@ export default {
     const cb = update?.callback_query;
     const msg = cb?.message || update?.message;
     const chatId = msg?.chat?.id;
-    const messageId = cb ? msg?.message_id : null;
+    // "+" ile başlayan düğme ekranı yeni mesaj olarak açar: altındaki bildirim silinmez.
+    const messageId = cb && !String(cb.data || "").startsWith("+") ? msg?.message_id : null;
     const senderId = String((cb?.from || msg?.from)?.id ?? "");
     const photos = msg?.photo;
     const voice = msg?.voice || msg?.audio || null;
     const docImg = msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null;
     const caption = String(msg?.caption || "").trim();
-    const text = String(cb?.data || msg?.text || "").trim();
+    const text = String(cb?.data?.replace(/^\+/, "") || msg?.text || "").trim();
 
     if (cb?.id) {
       await tgCall(env.TELEGRAM_BOT_TOKEN, "answerCallbackQuery", { callback_query_id: cb.id });
@@ -3257,6 +2929,7 @@ export default {
           }
         } else {
           // "Kendi Konumu Yaz" istemine verilen yanıt, komut/sohbet değil video konusudur.
+          if (!cb && (await duzenlemeYaniti(panelOrtami(env, chatId), msg?.reply_to_message?.text, text))) return;
           const konuYaniti = !cb && String(msg?.reply_to_message?.text || "").startsWith(KONU_ISTEMI) && !text.startsWith("/");
           await runCommand(konuYaniti ? `/uret ${text}` : text, env, chatId, messageId);
         }
@@ -3281,6 +2954,7 @@ export default {
         "{ myself { clientBalance pods { id name desiredStatus } } }"
       );
       const me = d?.data?.myself || {};
+      await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), d?.data?.myself ? Number(me.clientBalance || 0) : null).catch(() => {});
       const running = await sessizPodlariDurdur(env, me.pods || []);
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
       const durum = await kvGet(env, "uretim_durum", null, "json");
