@@ -428,8 +428,9 @@ def bekci():
         time.sleep(60)
         if _aktif == 0 and time.time() - _son_is > BOSTA_DK * 60:
             print("[i] Boşta süre doldu, pod durduruluyor ...", flush=True)
-            subprocess.run(["runpodctl", "stop", "pod", pod])
-            return
+            if subprocess.run(["runpodctl", "stop", "pod", pod]).returncode == 0:
+                return
+            print("[!] Pod durdurulamadı, 1 dk sonra yeniden denenecek", flush=True)
 
 
 def izle(fn):

@@ -143,3 +143,13 @@ def test_kacinilacaklar_olumlu_karsiligi(simsek):
     assert "Hava kuru ve berraktır." in p.shared_visual and "fırtına" not in p.shared_visual
     p = parse("SAHNE\nyağmurlu bir sokak\n\nKAÇINILACAKLAR\nyağmur olmasın")
     assert "kuru" not in p.shared_visual      # görsel yağmur istiyorsa çelişen cümle eklenmez
+
+
+@pytest.mark.parametrize("cumle", [
+    "Dünyayı yok eden dev meteor düşüyor.", "Kaçınılmaz son yaklaşıyor.", "Asla durmayan at koşuyor.",
+    "Kadın not yazıyor.", "Elmasın ışığı odaya yayılıyor."])
+def test_olumsuz_gorunen_ama_olmayan_cumle_sahnede_kalir(cumle):
+    # bu cümleler sahneden silinip kaçınılacaklara (negatif) yazılıyordu
+    p = parse(f"SAHNE\n{cumle}\n\nKAÇINILACAKLAR\nyağmur olmasın")
+    assert cumle.rstrip(".") in p.visual_prompt
+    assert cumle.rstrip(".") not in p.avoid_text

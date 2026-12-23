@@ -30,3 +30,7 @@ def test_bos_girdi():
 
 def test_400_karakter_siniri():
     assert len(genislet("a " * 300)) <= 400
+
+
+def test_sozcuk_ortasindan_kesilmez():
+    assert genislet("merhaba " * 60).split()[-1] == "merhaba"

@@ -84,7 +84,7 @@ _FIIL_EKLER = (
 def _sablon_genislet(konu: str) -> str:
     """Kısa konuyu yerel şablonla 2-4 cümlelik konuşmaya çevirir."""
     konu = konu.strip().rstrip(".")
-    konu_duz = konu[0].upper() + konu[1:] if konu else konu
+    konu_duz = konu[:1].replace("i", "İ").upper() + konu[1:]
 
     son_kelime = konu.split()[-1].lower() if konu.split() else ""
     fiilsiz = not any(son_kelime.endswith(e) for e in _FIIL_EKLER)
@@ -144,5 +144,7 @@ def genislet(konu: str, max_chars: int = 400) -> str:
         son_nokta = max(metin.rfind("."), metin.rfind("!"), metin.rfind("?"))
         if son_nokta > max_chars // 2:
             metin = metin[: son_nokta + 1]
+        elif " " in metin:   # cümle sonu yoksa sözcüğün ortasından kesme
+            metin = metin[: metin.rfind(" ")]
 
     return metin.strip()

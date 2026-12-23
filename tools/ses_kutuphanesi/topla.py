@@ -285,7 +285,7 @@ def commons_ara(terim, adet, fren):
 def opengameart_ara(terim, adet, fren):
     """OpenGameArt CC0 süzgeci. OGA'nın JSON API'si yok; arama sayfası ayrıştırılır."""
     q = urllib.parse.urlencode({"keys": terim, "field_art_type_tid[]": "13",      # 13 = Sound Effect
-                                "field_art_licenses_tid[]": "17982"})            # 17982 = CC0
+                                "field_art_licenses_tid[]": "4"})                # 4 = CC0
     fren.bekle()
     try:
         sayfa = _istek(f"https://opengameart.org/art-search-advanced?{q}", bayt=True).decode(
@@ -295,6 +295,8 @@ def opengameart_ara(terim, adet, fren):
         return []
     cikti = []
     for yol in dict.fromkeys(re.findall(r'href="(/content/[^"#?]+)"', sayfa)):
+        if yol == "/content/faq":            # menü bağlantısı, ses değil
+            continue
         cikti.append({"ad": yol.rsplit("/", 1)[-1].replace("-", " "),
                       "url": f"https://opengameart.org{yol}", "id": f"opengameart:{yol}",
                       "lisans": "CC0-1.0", "indir": None, "sure": 0.0,
@@ -310,10 +312,11 @@ def opengameart_dosyalari(sayfa_url, fren):
         html = _istek(sayfa_url, bayt=True).decode("utf-8", "replace")
     except Exception:
         return []
-    if "publicdomain/zero" not in html and "CC0" not in html:
-        return []                            # sayfada CC0 teyidi yoksa dokunma
+    # yalnız lisans alanı sayılır: açıklamada ya da yorumda geçen "CC0" sözü başka lisanslı dosyayı indirtiyordu
+    if not re.search(r"""license-name['"]>\s*CC0\s*<""", html):
+        return []
     return [urllib.parse.urljoin("https://opengameart.org/", y)
-            for y in re.findall(r'href="(/sites/default/files/[^"]+\.(?:wav|ogg|flac|mp3))"', html)]
+            for y in re.findall(r'href="((?:https?://opengameart\.org)?/sites/default/files/[^"]+\.(?:wav|ogg|flac|mp3))"', html)]
 
 
 # ──────────────────────────── indirme + kodlama ─────────────────────────────

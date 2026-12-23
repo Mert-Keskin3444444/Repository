@@ -155,7 +155,7 @@ function yakalayan(o) {
 }
 const sonuc = (mesajlar) => {
   const mesaj = mesajlar.at(-1) || "";
-  return { ok: !BASARISIZ.test(mesaj), mesaj };
+  return { ok: /^✅/.test(mesaj) || !BASARISIZ.test(mesaj), mesaj };
 };
 
 async function komut(o, metin) {
