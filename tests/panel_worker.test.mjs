@@ -1,0 +1,335 @@
+// Yönetim paneli testleri: gerçek Worker girişi, sahte Telegram/RunPod/YouTube. Telegram'ın reddedeceği ekran burada kırılır.
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { yuzde } from "../video/telegram/panel.js";
+
+const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
+const VID = "abcdefghijk";
+const bugun = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+const istSaat = () => new Date(Date.now() + 3 * 3600000).getUTCHours();
+const is = (id, ek = {}) => ({
+  id, konu: `Konu ${id} <b>&`, tarz: "anime", baslik: `Başlık ${id} <3`, aciklama: "Açıklama", etiketler: ["a", "b"], ilk_yorum: "Yorum",
+  sahne_promptlari: ["p1", "p2"], seslendirmeler: ["s1", "s2"], sure: 10, sahneler: 2, cozunurluk: "720p60", tts: "oto", yayin_turu: "short", ...ek,
+});
+const pod = { id: "canli9", name: "mert-engine-a40-auto", desiredStatus: "RUNNING", costPerHr: 0.44, machine: { gpuDisplayName: "A40" }, runtime: { uptimeInSeconds: 3600, gpus: [{ gpuUtilPercent: 90, memoryUtilPercent: 60 }] } };
+const paket = {
+  baslik: "Yeni Başlık Işıkla Gelir mi?", aciklama: "Sisli ormanda yürüyen küçük robot ışık saçan bir kapı bulur. Sizce ardında ne var?", hashtagler: ["orman", "robot", "gizem"], ilk_yorum: "Ne dersin?",
+  karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
+  dunya: "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows",
+  kurgu: { amac: "a", engel: "b", donus: "c", final: "d" },
+  sahneler: [1, 2].map((i) => ({ seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır.`, prompt: "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3) })),
+};
+
+/** Telegram'ın HTML ve düğme kuralları; bozuk ekranda gerçek API 400 döner ve Mert hiçbir şey görmez. */
+function gecerliMesaj(m) {
+  if (m.parse_mode === "HTML") {
+    const yigin = [];
+    for (const [, kapat, ad] of m.text.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) {
+      assert.ok(["b", "i", "code", "pre", "blockquote"].includes(ad), `izinsiz etiket <${ad}>: ${m.text}`);
+      if (!kapat) yigin.push(ad);
+      else assert.equal(yigin.pop(), ad, `kapanmayan etiket: ${m.text}`);
+    }
+    assert.deepEqual(yigin, [], m.text);
+    assert.ok(!/<(?!\/?(b|i|code|pre|blockquote)\b)/.test(m.text) && !/&(?!amp;|lt;|gt;)/.test(m.text), `kaçırılmamış karakter: ${m.text}`);
+  }
+  assert.ok(m.text.length > 0 && m.text.length <= 4096);
+  assert.ok(!/undefined|NaN|null|\[object/.test(m.text), m.text);
+  for (const satir of m.reply_markup?.inline_keyboard || []) {
+    assert.ok(satir.length >= 1 && satir.length <= 8);
+    for (const d of satir) {
+      assert.ok(d.text && Boolean(d.callback_data) !== Boolean(d.url), JSON.stringify(d));
+      if (d.callback_data) assert.ok(Buffer.byteLength(d.callback_data) <= 64, d.callback_data);
+      if (d.style) assert.ok(["primary", "success", "danger"].includes(d.style));
+    }
+  }
+}
+
+function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok = false } = {}) {
+  const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const kayit = { tg: [], gql: [], yt: [], yazma: 0 };
+  const video = { id: VID, status: { privacyStatus: "private", embeddable: true }, statistics: { viewCount: "1200", likeCount: "60", commentCount: "4" }, snippet: { title: "Video <1>", description: "Eski & açıklama", categoryId: "24", tags: ["x", "y"], defaultLanguage: "tr", publishedAt: "2026-12-20T10:00:00Z" } };
+  const env = {
+    TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
+    CHAT_MEMORY: {
+      get: async (k, o) => { const v = store.get(k) ?? null; return v && (o?.type || o) === "json" ? JSON.parse(v) : v; },
+      put: async (k, v) => { kayit.yazma++; store.set(k, v); },
+      delete: async (k) => void store.delete(k),
+    },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    const govde = typeof init.body === "string" ? JSON.parse(init.body) : null;
+    const j = (x) => Response.json(x);
+    if (url.includes("api.telegram.org")) {
+      const m = { metod: url.split("/").pop(), ...govde };
+      kayit.tg.push(m);
+      if (m.text) gecerliMesaj(m);
+      return j({ ok: true, result: m.metod === "getWebhookInfo" ? { url: "https://w/" } : { message_id: 900 } });
+    }
+    if (url.includes("runpod.io")) {
+      if (runpodYok) return runpodYok === "hata" ? j({ errors: [{ message: "Rate limited" }] }) : new Response("bad gateway", { status: 502 });
+      kayit.gql.push(govde);
+      if (govde.query.includes("podStop")) return j({ data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
+      if (govde.query.includes("podFindAndDeploy")) return j({ data: { podFindAndDeployOnDemand: { id: "yeni1", name: "mert-engine-a40-auto" } } });
+      if (govde.query.includes("gpuTypes")) return j({ data: { gpuTypes: [{ id: "NVIDIA A40", displayName: "A40", memoryInGb: 48, securePrice: 0.44 }] } });
+      return j({ data: { myself: { clientBalance: bakiye, currentSpendPerHr: 0.12, pods, networkVolumes: [] } } });
+    }
+    if (url.includes("groq.com/openai/v1/models")) return j({ data: [1, 2] });
+    if (url.includes("groq.com")) { kayit.groq = govde; const c = groq?.(govde); return j({ choices: [{ message: { content: c ? JSON.stringify(c) : "bozuk{" } }] }); }
+    if (url.includes("oauth2.googleapis")) return j(ytYok ? { error: "x" } : { access_token: "tok" });
+    if (url.includes("googleapis.com/youtube")) {
+      kayit.yt.push({ url, metod: init.method || "GET", govde });
+      if (url.includes("commentThreads")) return j(init.method === "POST" ? { id: "y1" } : { items: [] });
+      if (url.includes("channels")) return j({ items: [{ id: "k", snippet: { title: "Kanal & Co" }, statistics: { subscriberCount: "110", viewCount: "5000", videoCount: "9" }, contentDetails: { relatedPlaylists: { uploads: "UU" } } }] });
+      if (url.includes("playlistItems")) return j({ items: [{ contentDetails: { videoId: VID }, snippet: { resourceId: { videoId: VID } } }] });
+      if (init.method === "PUT") { if (govde.status) Object.assign(video.status, govde.status); if (govde.snippet) video.snippet = { ...govde.snippet }; return j(structuredClone(video)); }
+      return j({ items: [structuredClone(video)] });
+    }
+    if (url.includes("api.github.com")) return j(url.includes("/runs") ? { workflow_runs: [{ conclusion: "success", display_title: "son", updated_at: new Date().toISOString() }] } : []);
+    if (url.includes("huggingface.co")) return j([]);
+    throw new Error("beklenmeyen istek: " + url);
+  };
+  const gonder = async (u) => {
+    let p;
+    await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify(u) }), env, { waitUntil: (x) => (p = x) });
+    await p;
+  };
+  return {
+    env, store, kayit, video,
+    dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    yaz: (text, istem) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 }, ...(istem ? { reply_to_message: { text: istem } } : {}) } }),
+    bitti: (body) => worker.fetch(new Request("https://w/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": "K" }, body: JSON.stringify(body) }), env, {}),
+    zaman: () => worker.scheduled({}, env),
+    json: (k) => JSON.parse(store.get(k) || "null"),
+    son: () => kayit.tg.filter((m) => m.text).at(-1),
+    metinler: () => kayit.tg.filter((m) => m.text).map((m) => m.text).join("\n---\n"),
+  };
+}
+const dugmeler = (m) => (m.reply_markup?.inline_keyboard || []).flat();
+const veri = (m) => dugmeler(m).map((d) => d.callback_data).filter(Boolean);
+const gecmisKaydi = (id, durum, ek = {}) => ({ id, baslik: `Video ${id} <>&`, tur: "short", sure: 10, res: "720p60", videoId: durum === "hata" ? "" : VID, durum, dk: durum === "hata" ? 0 : 20, usd: durum === "hata" ? 0 : 0.2, ts: Date.now(), ...ek });
+const HER_SEY = () => ({
+  uret_kuyruk: [is("a1"), is("a2"), is("a3", { hazir_video: "/x.mp4" })],
+  uretim_gecmis: ["yayinda", "onay", "yuklenemedi", "hata", "gizli"].map((d, i) => gecmisKaydi(`g${i}`, d)),
+  "is_yedek:g0": is("g0"), "yt_tekrar:g2": is("g2", { hazir_video: "/x.mp4" }),
+  yayin_plani: [{ videoId: VID, ts: Date.now() + 86400000 }],
+});
+
+test("paneldeki her düğme çalışan bir ekrana gider ve Telegram'ın kabul edeceği mesaj üretir", async () => {
+  // Her düğmeye temiz bir botta dokunulur; çıkan yeni düğmeler de sıraya girer.
+  for (const ortam of [{ pods: [pod] }, { pods: [] }]) {
+    const gorulen = new Set(["/panel", "/ayarlar", "/istatistik", "/yardim"]);
+    for (const komut of gorulen) {
+      const b = kur({ ...ortam, kv: HER_SEY(), groq: () => paket });
+      await b.dokun(komut);
+      const metin = b.metinler();
+      assert.ok(b.son(), `${komut}: hiç yanıt yok`);
+      assert.ok(!/^Hata:/m.test(metin), `${komut}: ${metin}`);
+      for (const m of b.kayit.tg) for (const v of veri(m)) if (!/^\/(uret_(sec|tarz)|olustur_pod|evrim)/.test(v)) gorulen.add(v);
+    }
+    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1"]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
+    assert.ok(gorulen.size > 70, String(gorulen.size));
+  }
+});
+
+test("RunPod ve YouTube çökükken ekranlar kırılmaz, nedenini söyler", async () => {
+  const b = kur({ runpodYok: true, ytYok: true });
+  for (const k of ["/panel", "/podlar", "/bakiye", "/videolar", "/istatistik", "/rapor", "/sistem"]) {
+    await b.dokun(k);
+    assert.ok(!/^Hata:/.test(b.son().text), `${k}: ${b.son().text}`);
+  }
+  assert.match(b.son().text, /🔴 <b>RunPod[\s\S]*🔴 <b>YouTube/);
+});
+
+test("ana ekran canlı durumu gösterir; düğmeyle açılınca sohbete ikinci mesaj atmaz", async () => {
+  const b = kur({ pods: [pod], kv: { ...HER_SEY(), uretim_durum: { id: "a1", baslik: "Kapı", asama: "1/2 Görüntü: parça 1/2 bitti, ~4 dk kaldı", ts: Date.now() } } });
+  await b.dokun("/panel");
+  assert.equal(b.kayit.tg.filter((m) => m.text).length, 1);
+  assert.match(b.son().text, /Kapı[\s\S]*%40[\s\S]*3 iş[\s\S]*1 açık[\s\S]*\$10\.00/);
+  await b.yaz("⚡ Panel");
+  await b.yaz("⚡ Panel");
+  assert.equal(b.kayit.tg.filter((m) => m.reply_markup?.keyboard).length, 1);
+});
+
+test("alt klavyedeki her tuş doğru ekranı açar", async () => {
+  const b = kur({ kv: HER_SEY() });
+  await b.yaz("/start");
+  const tuslar = b.kayit.tg.find((m) => m.reply_markup?.keyboard).reply_markup.keyboard.flat().map((t) => t.text);
+  const beklenen = [/MERT ENGINE/, /YENİ VİDEO/, /ÜRETİM KUYRUĞU/, /GEÇMİŞİ/, /Kanal &amp; Co/, /FİNANS/];
+  for (const [i, t] of tuslar.entries()) {
+    await b.yaz(t);
+    assert.match(b.son().text, beklenen[i], t);
+  }
+});
+
+test("kuyrukta sıra ve kalite değişir, diğer işler bozulmaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a"), is("b"), is("c")] } });
+  const sira = () => b.json("uret_kuyruk").map((k) => k.id).join("");
+  await b.dokun("/is_tasi c bas");
+  assert.equal(sira(), "cab");
+  await b.dokun("/is_tasi a asagi");
+  assert.equal(sira(), "cba");
+  await b.dokun("/is_tasi c yukari"); // zaten başta
+  assert.equal(sira(), "cba");
+  await b.dokun("/is_kalite b 4K60");
+  await b.dokun("/is_kalite b 8K");
+  assert.deepEqual(b.json("uret_kuyruk").map((k) => k.cozunurluk), ["720p60", "4K60", "720p60"]);
+  await b.dokun("/is_sil b");
+  assert.equal(sira(), "cba");
+  await b.dokun(veri(b.son())[0]);
+  assert.equal(sira(), "ca");
+});
+
+test("başlık yanıtla değişir; uzun veya geçersiz metin reddedilir, eski istemler sohbeti bozmaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a")] } });
+  await b.dokun("/duzenle baslik a");
+  const istem = b.son();
+  assert.equal(istem.reply_markup.force_reply, true);
+  await b.yaz("Yepyeni Başlık", istem.text);
+  assert.equal(b.json("uret_kuyruk")[0].baslik, "Yepyeni Başlık");
+  await b.yaz("x".repeat(101), istem.text);
+  await b.yaz("a <b> c", istem.text);
+  assert.equal(b.json("uret_kuyruk")[0].baslik, "Yepyeni Başlık");
+  await b.yaz("/kuyruk", istem.text);
+  assert.match(b.son().text, /ÜRETİM KUYRUĞU/);
+});
+
+test("Şunu Değiştir senaryoyu yerinde yeniler; AI yanıt vermezse eski iş aynen kalır", async () => {
+  const iyi = kur({ kv: { uret_kuyruk: [is("a"), is("b"), is("c")] }, groq: () => paket });
+  await iyi.dokun("/duzenle istek b");
+  await iyi.yaz("daha komik olsun", iyi.son().text);
+  const k = iyi.json("uret_kuyruk");
+  assert.deepEqual(k.map((x) => x.id), ["a", "b", "c"]);
+  assert.deepEqual([k[1].baslik, k[1].konu, k[1].istek, k[1].cozunurluk], [paket.baslik, is("b").konu, "daha komik olsun", "720p60"]);
+  const kotu = kur({ kv: { uret_kuyruk: [is("a")] } });
+  await kotu.dokun("/uret_yenile a");
+  assert.deepEqual(kotu.json("uret_kuyruk"), [is("a")]);
+  assert.match(kotu.son().text, /eski senaryo aynen duruyor/);
+});
+
+test("biten iş süresi, maliyeti ve adresiyle geçmişe düşer; yinelenen bildirim ve yükleme tekrarı çift saymaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a")] } });
+  const mesaj = `✅ YAYINDA: B\nhttps://youtu.be/${VID}\n📱 Short • 10 sn • 720p60 • 21 dk sürdü • ~$0.21 • Kalan bakiye: $9.00`;
+  await b.bitti({ id: "a", message: mesaj });
+  await b.bitti({ id: "a", message: mesaj });
+  const [k, ...fazla] = b.json("uretim_gecmis");
+  assert.equal(fazla.length, 0);
+  assert.deepEqual([k.durum, k.videoId, k.dk, k.usd], ["yayinda", VID, 21, 0.21]);
+  await b.dokun("/tekrar a");
+  assert.equal(b.json("uret_kuyruk").length, 1);
+  assert.notEqual(b.json("uret_kuyruk")[0].id, "a");
+
+  const t = kur({ pods: [pod], kv: { uret_kuyruk: [is("z")] } });
+  await t.bitti({ id: "z", message: "⚠️ VİDEO HAZIR: B\n📱 Short • 20 dk sürdü • ~$0.20", tekrar: is("z", { hazir_video: "/v.mp4" }) });
+  assert.equal(t.json("uretim_gecmis")[0].durum, "yuklenemedi");
+  await t.dokun("/yukle_tekrar z");
+  const yeni = t.json("uret_kuyruk")[0];
+  await t.bitti({ id: yeni.id, message: `✅ YAYINDA: B\nhttps://youtu.be/${VID}\n1 dk sürdü • ~$0.01` });
+  assert.deepEqual(t.json("uretim_gecmis").map((x) => [x.durum, x.dk]), [["yayinda", 21]]);
+});
+
+test("daemon'un bildirim biçimi değişirse geçmiş sessizce boş kalmasın", () => {
+  const daemon = readFileSync(new URL("../video/otonom_daemon.py", import.meta.url), "utf8");
+  assert.ok(daemon.includes("dk sürdü • ~${est_cost:.2f}"));
+  const uretim = readFileSync(new URL("../video/otonom_uretim.py", import.meta.url), "utf8");
+  assert.ok(uretim.includes("seslendirme yapılıyor") && uretim.includes("1/2 60 fps"));
+  assert.deepEqual(["1/2 Görüntü ve ses üretiliyor (15 sn • 720p60 • Ses: oto)", "1/2 Görüntü: parça 2/3 bitti", "1/2 Görüntü bitti, seslendirme yapılıyor", "1/2 60 fps ve son kurgu yapılıyor", "2/2 YouTube'a yükleniyor"].map(yuzde), [5, 50, 75, 85, 95]);
+});
+
+test("video başlığı değişince etiketler ve açıklama korunur; gizleme onay ister", async () => {
+  const b = kur({ kv: { uretim_gecmis: [gecmisKaydi("g", "yayinda")] } });
+  b.video.status.privacyStatus = "public";
+  await b.dokun(`/duzenle ytbaslik ${VID}`);
+  await b.yaz("Yeni Ad", b.son().text);
+  const s = b.kayit.yt.find((y) => y.metod === "PUT").govde.snippet;
+  assert.deepEqual([s.title, s.description, s.tags, s.categoryId, s.defaultLanguage], ["Yeni Ad", "Eski & açıklama", ["x", "y"], "24", "tr"]);
+  await b.dokun(`/yt_gizle ${VID}`);
+  assert.equal(b.video.status.privacyStatus, "public");
+  await b.dokun(`/yt_gizle ${VID} evet`);
+  assert.equal(b.video.status.privacyStatus, "private");
+  assert.equal(b.json("uretim_gecmis")[0].durum, "gizli");
+});
+
+test("zamanlanan video vaktinde bir kez yayınlanır, vakti gelmeyene dokunulmaz", async () => {
+  const b = kur({ kv: { uretim_gecmis: [gecmisKaydi("g", "onay")], [`yt_onay:${VID}`]: { yorum: "Selam", baslik: "B" } } });
+  await b.dokun(`/zamanla ${VID}`);
+  const secenekler = veri(b.son()).filter((v) => /^\/zamanla \S+ \d+$/.test(v));
+  assert.ok(secenekler.length === 6 && secenekler.every((v) => Number(v.split(" ")[2]) * 1000 > Date.now()));
+  await b.dokun(secenekler[0]);
+  await b.zaman();
+  assert.equal(b.video.status.privacyStatus, "private");
+  b.store.set("yayin_plani", JSON.stringify([{ videoId: VID, ts: Date.now() - 1000 }]));
+  await b.zaman();
+  await b.zaman();
+  assert.equal(b.kayit.yt.filter((y) => y.metod === "PUT").length, 1);
+  assert.equal(b.kayit.yt.filter((y) => y.metod === "POST").length, 1);
+  assert.equal(b.json("uretim_gecmis")[0].durum, "yayinda");
+});
+
+test("günlük rapor günde bir kez gelir, kapalıysa ve güncellemenin ilk günü gelmez", async () => {
+  const raporlar = (b) => b.kayit.tg.filter((m) => /GÜNLÜK RAPOR/.test(m.text || "")).length;
+  const ay = { rapor: istSaat(), uyari: 2, hatirlat: istSaat() };
+  const ilk = kur({ kv: { panel_ayar: ay } });
+  await ilk.zaman();
+  assert.equal(raporlar(ilk), 0);
+  const b = kur({ kv: { panel_ayar: ay, panel_durum: { rapor: "2026-01-01", hatirlat: "2026-01-01" } } });
+  await b.zaman();
+  await b.zaman();
+  assert.equal(raporlar(b), 1);
+  assert.equal(b.kayit.tg.filter((m) => /ÜRETİM VAKTİ/.test(m.text || "")).length, 1);
+  assert.equal(b.kayit.tg.filter((m) => m.metod === "setMyCommands").length, 1);
+  assert.equal(b.json("kanal_gunluk")[0].gun, bugun());
+  const onceki = b.kayit.yazma;
+  await b.zaman(); // değişen bir şey yoksa KV'ye yazma yok (günlük sınır 1000)
+  assert.equal(b.kayit.yazma, onceki);
+  const kapali = kur({ kv: { panel_ayar: { rapor: null, uyari: null, hatirlat: null }, panel_durum: { rapor: "2026-01-01" } }, bakiye: 0.1 });
+  await kapali.zaman();
+  assert.equal(kapali.kayit.tg.filter((m) => m.text).length, 0);
+});
+
+test("düşük bakiye bir kez uyarır; RunPod okunamadığında sahte uyarı gelmez", async () => {
+  const b = kur({ bakiye: 1.5 });
+  await b.zaman();
+  await b.zaman();
+  assert.equal(b.kayit.tg.filter((m) => /BAKİYE AZALDI/.test(m.text || "")).length, 1);
+  const yok = kur({ runpodYok: true });
+  await yok.zaman();
+  assert.equal(yok.kayit.tg.filter((m) => m.text).length, 0);
+});
+
+test("panel ve zamanlayıcı kendiliğinden pod açmaz; üretim sürerken kapatma onay ister", async () => {
+  const b = kur({ kv: { ...HER_SEY(), panel_ayar: { hatirlat: istSaat() }, panel_durum: { rapor: "2026-01-01", hatirlat: "2026-01-01" } } });
+  for (const k of ["/panel", "/kuyruk", "/podlar", "/hatirlat 9", "/ayarlar"]) await b.dokun(k);
+  await b.zaman();
+  assert.ok(!b.kayit.gql.some((g) => g.query.includes("mutation")));
+  const u = kur({ pods: [pod], kv: { uretim_durum: { id: "a", baslik: "Kapı", asama: "1/2", ts: Date.now() } } });
+  await u.dokun("/kapat canli9");
+  assert.ok(!u.kayit.gql.some((g) => g.query.includes("podStop")));
+  await u.dokun(veri(u.son())[0]);
+  assert.ok(u.kayit.gql.some((g) => g.query.includes("podStop")));
+});
+
+test("bildirim altındaki '+' düğmesi bildirimi silmeden yeni ekran açar", async () => {
+  const b = kur();
+  await b.dokun("+/panel");
+  assert.ok(!b.kayit.tg.some((m) => m.metod === "editMessageText"));
+  assert.match(b.son().text, /MERT ENGINE/);
+});
+
+test("RunPod hata döndürünce hiçbir ekran 'pod yok' veya '$0' demez; zamanlayıcı bir kez haber verir", async () => {
+  for (const runpodYok of ["hata", "502"]) {
+    const b = kur({ runpodYok, kv: { uret_kuyruk: [is("a")] } });
+    for (const k of ["/panel", "/podlar", "/hepsinikapat", "/kapat", "/ac", "/sil_liste", "/depolama", "/bakiye", "/rapor", "/video_durum", "/link", "/uret_baslat", "/otofabrika ac 1", "/sistem"]) {
+      await b.dokun(k);
+      assert.ok(!/pod yok|Pod: ⚪|KAPALI|0\/0|\$0(\.00)?\b|bulunamadı|POD SİL/i.test(b.son().text), `${k}: ${b.son().text}`);
+    }
+    await b.dokun("/hepsinikapat");
+    assert.match(b.son().text, /KAPATILAMADI/);
+    const once = b.kayit.tg.length;
+    for (let i = 0; i < 4; i++) await b.zaman();
+    assert.equal(b.kayit.tg.slice(once).filter((m) => /ulaşamıyorum/.test(m.text || "")).length, 1);
+  }
+});
