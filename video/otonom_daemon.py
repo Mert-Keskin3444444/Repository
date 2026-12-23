@@ -7,6 +7,7 @@ ve kuyruk bos kaldiginda podu otomatik durdurur ($0/saat).
 """
 from __future__ import annotations
 
+import base64
 import collections
 import json
 import os
@@ -353,11 +354,25 @@ def process_job(job: dict, yt_mode: str) -> None:
     os.environ["MERT_IS_ID"], os.environ["MERT_IS_BASLIK"] = jid, metin["baslik"]   # render ilerlemeyi kendisi bildirir
     from otonom_uretim import uret_video
 
+    secim = job.get("secim") or {}          # etkileşimli dizi de dizidir: bölümleri aynı kahraman görselinden çizilir
+    dizi = {"id": f"secim_{secim['seri']}", "bolum": secim.get("bolum")} if secim.get("seri") else None
     sonuc = uret_video(jid, metin["prompt"], metin["seslendirme"], sure, res, tts, is_vertical,
                        f"{konu} {metin['baslik']}", py_bin, _run_step, asama,
-                       anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""))
+                       anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""),
+                       altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi)
     if _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
         _cleanup_intermediate_chunks(sonuc["parcalar"])
+
+
+def kapagi_gonder(mp4_path: str, video_id: str, baslik: str, dikey: bool) -> None:
+    """Kapağı bota yollar: Mert Telegram'da görür. YouTube, Short'un kapağını video işlenmeden önce kabul etmeyebilir; bunu
+    pod açık bekleyerek değil, bot sonradan yapar."""
+    try:
+        with open(f"{mp4_path}.kapak.jpg", "rb") as f:
+            jpg = base64.b64encode(f.read()).decode()
+    except OSError:
+        return
+    bildir({"kapak": {"videoId": video_id, "baslik": baslik, "short": dikey, "jpg": jpg}}, deneme=2)
 
 
 def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None, is_vertical: bool,
@@ -417,6 +432,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     if yayin and not yayin["ok"]:
         payload["tekrar"] = {**job, "hazir_video": os.path.abspath(mp4_path)}
     isi_bitir(payload)
+    if yayin.get("ok"):
+        kapagi_gonder(mp4_path, yayin["video_id"], metin["baslik"], is_vertical)
     return bool(yayin.get("ok"))
 
 

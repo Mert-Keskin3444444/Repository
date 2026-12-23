@@ -27,10 +27,11 @@ export function secimUygula(is, s) {
   return {
     ...is,
     seslendirmeler,
+    anlatici: s.anlatici || is.anlatici, // dizinin sesi bölümden bölüme değişmez
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${s.oylandi ? `Geçen bölümün sonunu siz seçtiniz: ${s.oylandi}.\n\n` : ""}${is.aciklama}\n\nSonraki bölümü siz seçiyorsunuz, yoruma A ya da B yazın:\nA: ${s.a}\nB: ${s.b}`,
     ilk_yorum: `Sizce ne yapsın? A: ${s.a}. B: ${s.b}. Harfini yaz, en çok oy alan sonraki bölüm olacak.`,
-    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(s.karakter ? { karakter: s.karakter } : {}) },
+    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(s.karakter ? { karakter: s.karakter } : {}), ...(s.anlatici ? { anlatici: s.anlatici } : {}) },
   };
 }
 
@@ -77,7 +78,7 @@ async function bolumYaz(o, s, butce) {
   await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, is]));
   const liste = await oku(o, KAYIT, []);
   if (s.onceki) for (const x of liste) if (x.id === s.onceki) x.devam = true;
-  liste.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, a: s.a, b: s.b, baslik: is.baslik });
+  liste.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, a: s.a, b: s.b, baslik: is.baslik });
   await env.CHAT_MEMORY.put(KAYIT, JSON.stringify(liste.slice(-60)));
   if (!s.onceki) await a.konuHatirla(env, await a.konuHafizasi(env), [s.fikir]);
   return de(
@@ -199,7 +200,7 @@ async function devamYaz(o, id, h) {
     7000
   );
   if (!yeni) return de(o, "⚠️ Yapay zekâ şu an sonraki bölümü kuramadı.", [[{ text: "🔄 Tekrar Dene", callback_data: `/secim_devam ${id} ${h}` }], MENU]);
-  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter: s.karakter, seri: s.seri, bolum: s.bolum + 1, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
+  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter: s.karakter, anlatici: s.anlatici, seri: s.seri, bolum: s.bolum + 1, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
 }
 
 /** Etkileşimli video komutuysa çalıştırıp true döner. */

@@ -33,6 +33,11 @@ KIMLIK = ("Next shot of the same film scene from a clearly different camera posi
           f"feathers. {ANATOMI} Same objects with the same shape, size and material, same location, weather, time of day, light "
           "direction and color palette. Every object exists only once in the image.")
 
+# Dizinin yeni bölümü: yalnız kahraman taşınır, mekân ve ışık yeni metinden gelir (KIMLIK eski mekânı da taşırdı).
+DIZI_KIMLIK = ("New episode of the same film series, set in a completely new location. Exactly the same character as in the reference "
+               "image: same face, age, body proportions, clothes, hair, fur or feathers, with the same colors and materials. Only the "
+               "character comes from the reference image; the location, objects, weather, light and background are new, as described here.")
+
 
 def _cumleler(metin: str) -> list[str]:
     return [c for c in re.split(r"(?<=[.!?])\s+", metin.strip()) if c]
@@ -121,16 +126,27 @@ def olcer_yukle(cihaz: str):
     return benzerlik
 
 
-def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str) -> dict:
+def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str,
+                   referans: str = "") -> dict:
     os.makedirs(klasor, exist_ok=True)
     bas, ozel, son = ortak_ayir(sahneler)
-    kodlar = promptlari_kodla([ana_prompt(bas, ozel, son)] + [sahne_promptu(bas, o, son) for o in ozel], cihaz)
+    ana_metin = ana_prompt(bas, ozel, son)
+    kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [sahne_promptu(bas, o, son) for o in ozel], cihaz)
     gc.collect()
     pipe = cizici_yukle(cihaz)
-    ana = ciz(pipe, kodlar[0], w, h, tohum, cihaz)
+    olc = olcer_yukle(cihaz)
+    if referans:
+        from PIL import Image
+
+        kahraman = Image.open(referans).convert("RGB")
+        for j in range(deneme):         # mekân değiştiği için alt sınır aranmaz; yalnız eski görselin kopyası yeniden çizilir
+            ana = ciz(pipe, kodlar[0], w, h, tohum + j, cihaz, [kahraman])
+            if olc(kahraman, [ana])[0] < KABUL[1]:
+                break
+    else:
+        ana = ciz(pipe, kodlar[0], w, h, tohum, cihaz)
     ana_yol = os.path.join(klasor, "ana.png")
     ana.save(ana_yol)
-    olc = olcer_yukle(cihaz)
     kareler, puanlar = [], []
     for i, kod in enumerate(kodlar[1:]):
         adaylar, p = [], []
@@ -157,6 +173,7 @@ def main() -> int:
     p.add_argument("--deneme", type=int, default=4, help="Tutmayan sahne karesi en çok kaç kez çizilir")
     p.add_argument("--klasor", required=True)
     p.add_argument("--sonuc", required=True)
+    p.add_argument("--referans", default="", help="Dizinin kahramanını gösteren görsel: yeni ana görsel ona bakılarak çizilir")
     a = p.parse_args()
 
     import torch
@@ -164,7 +181,7 @@ def main() -> int:
     t0 = time.time()
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
     sahneler = [s.strip() for s in a.prompt.split("|||") if s.strip()]
-    sonuc = kareleri_uret(sahneler, a.en, a.boy, a.tohum, max(1, a.deneme), a.klasor, cihaz)
+    sonuc = kareleri_uret(sahneler, a.en, a.boy, a.tohum, max(1, a.deneme), a.klasor, cihaz, a.referans)
     with open(a.sonuc, "w", encoding="utf-8") as f:
         json.dump(sonuc, f)
     print(f"[otonom_kareler] ÖZET: {len(sahneler)} sahne tek ana görselden, {time.time() - t0:.0f}s", flush=True)
