@@ -11,7 +11,11 @@ import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 
 const SURUM = "5"; // komut listesi veya alt klavye değişince artır: Telegram'a yeniden kaydedilir
-const A40_SAAT = 0.59;
+export const A40_SAAT = 0.59;
+/** Üretim podunda istenen A40 sayısı. Stok yoksa bot bir eksiğini dener; üretim kodu açılan bütün kartları kullanır. */
+export const KART_SAYISI = 1;
+const URETIM_SAAT = A40_SAAT * KART_SAYISI;
+const KART_ADI = KART_SAYISI > 1 ? `${KART_SAYISI} A40` : "A40";
 const GECMIS_SINIRI = 200;
 const YEDEK_SURESI = 30 * 86400;
 const SAATLER = [9, 12, 18, 21];
@@ -268,7 +272,7 @@ async function anaEkran(o) {
   if (h) {
     s.push(
       h.acik.length ? `🖥 Pod: 🟢 <b>${h.acik.length} açık</b> • ${para(topla(h.acik, (p) => p.costPerHr))}/sa` : "🖥 Pod: ⚪ kapalı",
-      `💰 Bakiye: <b>${para(h.bakiye)}</b>${ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
+      `💰 Bakiye: <b>${para(h.bakiye)}</b>${ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / URETIM_SAAT).toFixed(1)} sa ${KART_ADI}`}`
     );
   } else s.push("🖥 RunPod şu an yanıt vermiyor");
   s.push(`🚀 Yayın: ${mod === "auto" ? "🟢 otomatik" : "⚪ onayınla"}`);
@@ -597,7 +601,7 @@ async function finansEkrani(o) {
       `Bakiye: <b>${para(h.bakiye)}</b>${ay.uyari && h.bakiye < ay.uyari ? " ⚠️" : ""}`,
       h.saatlik > 0 ? `Şu anki harcama: ${para(h.saatlik)}/saat (disk dahil)` : null,
       h.saatlik > 0 ? `Bu hızla: <b>${sureYaz(h.bakiye / h.saatlik)}</b> yeter` : null,
-      `A40 üretim: ${(h.bakiye / A40_SAAT).toFixed(1)} saat (${para(A40_SAAT)}/saat)`,
+      `${KART_ADI} üretim: ${(h.bakiye / URETIM_SAAT).toFixed(1)} saat (${para(URETIM_SAAT)}/saat)`,
       "",
       ort ? `Video başına: ${para(ort.usd)} → yaklaşık <b>${ort.usd ? Math.floor(h.bakiye / ort.usd) : "?"} video</b>` : "Video başına maliyet ilk üretimden sonra hesaplanır.",
       `Son 7 gün üretim: ${son7.length} iş • ${para(topla(son7, (k) => k.usd))}`,

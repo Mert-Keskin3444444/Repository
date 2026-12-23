@@ -48,7 +48,7 @@ jobs:
           node --check video/telegram/dizi.js
           node --check video/telegram/gorunum.js
           node --check video/telegram/public/site/app.js
-          node --test tests/telegram_worker.test.mjs tests/arsiv_worker.test.mjs tests/panel_worker.test.mjs tests/asistan_worker.test.mjs tests/site_worker.test.mjs tests/ozellik_worker.test.mjs tests/dizi_worker.test.mjs
+          node --test tests/telegram_worker.test.mjs tests/arsiv_worker.test.mjs tests/panel_worker.test.mjs tests/asistan_worker.test.mjs tests/site_worker.test.mjs tests/ozellik_worker.test.mjs tests/dizi_worker.test.mjs tests/kart_sayisi.test.mjs
 
       - name: Deploy
         working-directory: video/telegram

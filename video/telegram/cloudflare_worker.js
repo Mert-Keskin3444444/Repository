@@ -4,7 +4,7 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
-import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, videoAdresi } from "./panel.js";
+import { A40_SAAT, KART_SAYISI, bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
@@ -115,7 +115,7 @@ async function runpodGql(apiKey, query, variables = null) {
   return res.json().catch(() => ({ errors: [{ message: `HTTP ${res.status}` }] }));
 }
 
-const POD_LISTE_SORGU = "{ myself { clientBalance pods { id name desiredStatus } } }";
+const POD_LISTE_SORGU = "{ myself { clientBalance pods { id name desiredStatus gpuCount } } }";
 
 async function podListesi(env) {
   const d = await runpodGql(env.RUNPOD_API_KEY, POD_LISTE_SORGU);
@@ -124,43 +124,70 @@ async function podListesi(env) {
   return { bakiye: Number(me.clientBalance || 0), pods: me.pods || [] };
 }
 
-async function yeniPodOlustur(env, gpuTypeId = "NVIDIA A40", name = "mert-engine-a40-auto") {
-  const d = await runpodGql(
-    env.RUNPOD_API_KEY,
-    `mutation($input: PodFindAndDeployOnDemandInput!) {
-      podFindAndDeployOnDemand(input: $input) { id name desiredStatus }
-    }`,
-    {
-      input: {
-        cloudType: "SECURE",
-        gpuCount: 1,
-        gpuTypeId,
-        volumeInGb: 0,
-        containerDiskInGb: 40,
-        networkVolumeId: NETWORK_VOLUME_ID,
-        name,
-        imageName: "ghcr.io/mert-keskin3444444/mert-otonom:latest",
-        ports: "8080/http",
-        env: [
-          { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
-          { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
-          { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
-          { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
-        ].filter((e) => e.value),
-        dockerArgs: "",
-      },
-    }
-  );
-  return { pod: d?.data?.podFindAndDeployOnDemand || null, hata: d?.errors?.[0]?.message || "stok/bölge uygun değil" };
+const A40 = "NVIDIA A40";
+// Yalnız "bu kadar kart boş değil" yanıtında bir eksik kart denenir. Başka hatada (zaman aşımı, yetki, bakiye) pod
+// açılmış olabilir; yeniden istemek ikinci bir pod ve ikinci bir fatura demektir.
+const STOK_YOK = /no longer any instances|does not have the resources|not enough free gpu|no gpu|insufficient (?:capacity|resources|gpu)|supply_constraint/i;
+const stokYok = (hata) => STOK_YOK.test(`${hata?.message || ""} ${hata?.extensions?.code || ""}`);
+const saatlikUcret = (kart) => `${kart} kart • $${(A40_SAAT * kart).toFixed(2)}/saat`;
+
+async function kartKartDene(enCok, enAz, iste) {
+  let hata = null;
+  for (let kart = enCok; kart >= enAz; kart--) {
+    const r = await iste(kart);
+    if (r.pod) return { pod: r.pod, kart };
+    hata = r.hata;
+    if (!stokYok(hata)) break;
+  }
+  return { pod: null, kart: 0, hata: hata?.message || "stok/bölge uygun değil" };
 }
 
-async function podSurdur(env, id) {
-  const d = await runpodGql(
-    env.RUNPOD_API_KEY,
-    "mutation($id: String!) { podResume(input: { podId: $id, gpuCount: 1 }) { id desiredStatus } }",
-    { id }
-  );
-  return { ok: d?.data?.podResume?.desiredStatus === "RUNNING", hata: d?.errors?.[0]?.message || "açılamadı" };
+async function yeniPodOlustur(env, gpuTypeId = A40, name = "mert-engine-a40-auto") {
+  // Başka kart tiplerini Mert elle seçer; çoklu kart yalnız üretimin kullandığı A40 içindir.
+  return kartKartDene(gpuTypeId === A40 ? KART_SAYISI : 1, 1, async (kart) => {
+    const d = await runpodGql(
+      env.RUNPOD_API_KEY,
+      `mutation($input: PodFindAndDeployOnDemandInput!) {
+        podFindAndDeployOnDemand(input: $input) { id name desiredStatus }
+      }`,
+      {
+        input: {
+          cloudType: "SECURE",
+          gpuCount: kart,
+          gpuTypeId,
+          volumeInGb: 0,
+          containerDiskInGb: 40,
+          networkVolumeId: NETWORK_VOLUME_ID,
+          name,
+          imageName: "ghcr.io/mert-keskin3444444/mert-otonom:latest",
+          ports: "8080/http",
+          env: [
+            { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
+            { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
+            { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
+            { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
+            // Daemon videonun maliyetini bununla hesaplar.
+            { key: "MERT_GPU_HOURLY_USD", value: gpuTypeId === A40 ? (A40_SAAT * kart).toFixed(2) : "" },
+          ].filter((e) => e.value),
+          dockerArgs: "",
+        },
+      }
+    );
+    return { pod: d?.data?.podFindAndDeployOnDemand, hata: d?.errors?.[0] };
+  });
+}
+
+async function podSurdur(env, id, enCok = 1, enAz = 1) {
+  const { pod, kart, hata } = await kartKartDene(enCok, enAz, async (adet) => {
+    const d = await runpodGql(
+      env.RUNPOD_API_KEY,
+      "mutation($id: String!, $kart: Int!) { podResume(input: { podId: $id, gpuCount: $kart }) { id desiredStatus } }",
+      { id, kart: adet }
+    );
+    const p = d?.data?.podResume;
+    return { pod: p?.desiredStatus === "RUNNING" ? p : null, hata: d?.errors?.[0] };
+  });
+  return { ok: Boolean(pod), kart, hata: hata || "açılamadı" };
 }
 
 async function podDurdur(env, id) {
@@ -179,13 +206,14 @@ async function uretimPoduAc(env) {
   const acik = pods.find((p) => p.desiredStatus === "RUNNING");
   if (acik) return { ok: true, not: `🟢 Pod zaten açık: ${acik.name} (${acik.id})` };
   const duran = pods.find((p) => String(p.name || "").startsWith("mert-engine"));
-  if (duran && (await podSurdur(env, duran.id)).ok) {
-    return { ok: true, not: `🟢 Pod başlatıldı: ${duran.name} (${duran.id})` };
+  // Az kartlı eski pod, istenen sayıda kart varken üretimi yavaşlatmasın: o durumda yeni pod açılır.
+  if (duran && Number(duran.gpuCount || 1) >= KART_SAYISI && (await podSurdur(env, duran.id, KART_SAYISI, KART_SAYISI)).ok) {
+    return { ok: true, not: `🟢 Pod başlatıldı: ${duran.name} (${duran.id}) • ${saatlikUcret(KART_SAYISI)}` };
   }
-  const { pod, hata } = await yeniPodOlustur(env);
-  return pod?.id
-    ? { ok: true, not: `🟢 Yeni A40 pod açıldı: ${pod.name} (${pod.id})` }
-    : { ok: false, not: `⏳ A40 açılamadı: ${hata}` };
+  const { pod, kart, hata } = await yeniPodOlustur(env);
+  if (!pod?.id) return { ok: false, not: `⏳ A40 açılamadı: ${hata}` };
+  const az = kart < KART_SAYISI ? ` (${KART_SAYISI} kart boş değildi)` : "";
+  return { ok: true, not: `🟢 Yeni A40 pod açıldı: ${pod.name} (${pod.id}) • ${saatlikUcret(kart)}${az}` };
 }
 
 async function kvGet(env, key, varsayilan = null, type = "text") {
@@ -1021,8 +1049,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/olustur_pod") {
-    const { pod, hata } = await yeniPodOlustur(env, parts.slice(1).join(" "), "mert-engine-auto");
-    const note = pod ? `✅ Pod açıldı: ${pod.name} (${pod.id}) — ${pod.desiredStatus}` : `❌ Pod açılamadı: ${hata}`;
+    const { pod, kart, hata } = await yeniPodOlustur(env, parts.slice(1).join(" "), "mert-engine-auto");
+    const note = pod ? `✅ Pod açıldı: ${pod.name} (${pod.id}) — ${pod.desiredStatus} • ${kart} kart` : `❌ Pod açılamadı: ${hata}`;
     await renderPodMenu(env, chatId, messageId, note);
     return;
   }
@@ -1118,7 +1146,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/ac") {
     if (podId) {
-      const { ok, hata } = await podSurdur(env, podId);
+      const { pods } = await podListesi(env);
+      const { ok, hata } = await podSurdur(env, podId, Number(pods.find((p) => p.id === podId)?.gpuCount) || 1);
       if (ok) {
         await renderPodMenu(env, chatId, messageId, `🟢 Açıldı (${podId.slice(0, 6)})`);
         return;
