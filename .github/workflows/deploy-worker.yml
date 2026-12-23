@@ -8,6 +8,7 @@ on:
     paths:
       - "video/telegram/cloudflare_worker.js"
       - "video/telegram/arsiv.js"
+      - "video/telegram/asistan.js"
       - "video/telegram/panel.js"
       - "video/telegram/site.js"
       - "video/telegram/public/**"
@@ -33,9 +34,10 @@ jobs:
         run: |
           node --check video/telegram/cloudflare_worker.js
           node --check video/telegram/panel.js
+          node --check video/telegram/asistan.js
           node --check video/telegram/site.js
           node --check video/telegram/public/site/app.js
-          node --test tests/telegram_worker.test.mjs tests/arsiv_worker.test.mjs tests/panel_worker.test.mjs tests/site_worker.test.mjs
+          node --test tests/telegram_worker.test.mjs tests/arsiv_worker.test.mjs tests/panel_worker.test.mjs tests/asistan_worker.test.mjs tests/site_worker.test.mjs
 
       - name: Deploy
         working-directory: video/telegram
