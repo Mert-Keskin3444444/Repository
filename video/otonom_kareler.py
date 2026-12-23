@@ -20,18 +20,21 @@ MODEL_SURUM = "e7b7dc27f91deacad38e78976d1f2b499d76a294"
 OLCER = "facebook/dinov2-base"
 OLCER_SURUM = "f9e44c814b77203eaa57a6bdbbd535f21ede1415"
 ADIM = 4                    # model 4 adıma damıtılmış
-# DINOv2 benzerliği (ana görsel - sahne). Ölçüm: birbirini tutmayan eski test videosunun sahneleri 0,21-0,33;
-# bu yöntemin kabul edilen kareleri 0,68-0,92. Üst sınır: ana görselin kopyası, yeni çekim sayılmaz.
-KABUL = (0.55, 0.97)
+# DINOv2 benzerliği (ana görsel - sahne). Birbirini tutmayan eski test videosu 0,21-0,33. Doğru çizilmiş yüz yakını 0,48,
+# arkasında dalga yükselen sahne 0,39-0,42 çıktı: sınır 0,55 iken bunlar elenip ana görselin duruşunu kopyalayan kare seçiliyordu.
+# Üst sınır: ana görselin kopyası, yeni çekim sayılmaz.
+KABUL = (0.35, 0.97)
 
 # Burada el, kol gibi uzuv adı GEÇMESİN, olumsuz kalıpta bile: "nesne elinde" ve "no human hands" yazınca model baykuşa insan
 # eli çizdi, uzuv adı geçmeyen bu olumlu tarifte iki kanat ve iki pençe çıktı (23 Aralık denemeleri).
 ANATOMI = ("Anatomically correct body exactly as this species exists in nature, in its natural posture, with the correct number "
            "of limbs, each growing from the body.")
-KIMLIK = ("Next shot of the same film scene from a clearly different camera position, distance and angle than the reference image, "
-          "at the very first instant of the action below. Exactly the same character: same face, age, body, clothes, hair, fur or "
-          f"feathers. {ANATOMI} Same objects with the same shape, size and material, same location, weather, time of day, light "
-          "direction and color palette. Every object exists only once in the image.")
+# Eylemin "ilk anı" istenince kahraman ana görseldeki dik duruşu kopyalıyor, poz veriyordu: kare eylemin ortasından.
+DOGAL = ("The character is caught unposed in mid-action: body turned toward the action, weight shifting, gaze on what is happening "
+         "in the scene.")
+KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "
+          f"reference image. {DOGAL} Exactly the same character: same face, age, body, clothes, hair, fur or feathers. {ANATOMI} Same "
+          "objects, location, weather, time of day, light direction and color palette. Every object exists only once in the image.")
 
 # Dizinin yeni bölümü: yalnız kahraman taşınır, mekân ve ışık yeni metinden gelir (KIMLIK eski mekânı da taşırdı).
 DIZI_KIMLIK = ("New episode of the same film series, set in a completely new location. Exactly the same character as in the reference "
@@ -43,9 +46,25 @@ DIZI_KIMLIK = ("New episode of the same film series, set in a completely new loc
 YER_KIMLIK = ("Next shot of the same film, now in a completely different place. Exactly the same character as in the reference image: "
               "same face, age, body, clothes, hair, fur or feathers, with the same colors and materials. Only the character, the color "
               "palette and the time of day come from the reference image; the place and everything in the background are new, as described "
-              f"here, at the very first instant of the action below. {ANATOMI} Every object exists only once in the image.")
+              f"here. {DOGAL} {ANATOMI} Every object exists only once in the image.")
 # Başka yerde geçen sahnenin düzeni: "kahraman. yer cümlesi. sahne. stil." Dünya tarifi yazılmaz, yer cümlesi bunlardan biriyle başlar.
 BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
+
+# Çekim ölçeği. Yalnız "waist-up shot" ya da "over-the-shoulder shot" yazınca model ana görselin tam boy kadrajını kopyalıyor;
+# neyin kadraj dışında kaldığı promptun başında söylenince gerçekten yaklaşıyor. Ölçek yazılmamışsa hiçbir şey eklenmez.
+KADRAJLAR = (
+    (r"\bover[- ]the[- ]shoulder\b", "Over-the-shoulder shot, camera close behind the character: the back of the head and one shoulder "
+     "fill the near side of the frame, everything below the chest is outside the frame."),
+    (r"\bclose-?ups? (?:shot )?of (?:\w+ )?(?:work|object|details?)\b|\b(?:insert|macro)\b[^.]*\bshot\b",
+     "Detail close-up from very near: the point where the action happens fills the frame."),
+    (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.]*\bshot\b|\bprofile shot\b",
+     "Medium close-up, the head, shoulders and chest fill the frame and everything below the chest is outside the frame."),
+    (r"\bclose-?ups?\b|\b(?:tight|close) shot\b", "Close-up, the head and shoulders fill the frame and everything below the chest is "
+     "outside the frame."),
+)
+
+# Modelin metin sınırı 512 token; bu metinlerde bir token en az 4,5 harf ölçüldü.
+PROMPT_HARF = 2250
 
 
 def _cumleler(metin: str) -> list[str]:
@@ -91,8 +110,20 @@ def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
             f"clearly visible exactly once, and the location is recognizable behind it. {ANATOMI} {son}").strip()
 
 
+def kadraj(ozel: str) -> str:
+    """Sahne metni yakın bir ölçek istiyorsa kadrajı açıkça anlatan cümle, yoksa ""."""
+    return next((c for kalip, c in KADRAJLAR if re.search(kalip, ozel, re.I)), "")
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK) -> str:
-    return " ".join(x for x in (kimlik, ozel, bas, son) if x)
+    """Sınırı aşan metinde kahraman ayrıntıları sondan değil baştan düşer: onları referans görsel zaten gösteriyor.
+    Model sonu kestiği için aksi hâlde stil ve ışık kaybolurdu."""
+    ortak = _cumleler(bas)
+    while True:
+        metin = " ".join(x for x in (kadraj(ozel), kimlik, ozel, *ortak, son) if x)
+        if len(metin) <= PROMPT_HARF or len(ortak) < 3:
+            return metin
+        ortak.pop(1)
 
 
 def kabul(puan: float) -> bool:

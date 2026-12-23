@@ -88,14 +88,14 @@ def test_yeni_yer_bir_kez_cizilir_sonraki_sahne_ona_bakar(tmp_path, monkeypatch)
 
 def test_tutmayan_kare_yeniden_cizilir(tmp_path, monkeypatch):
     Image = pytest.importorskip("PIL.Image")
-    puan = iter([0.30, 0.99, 0.70, 0.20, 0.99, 0.40, 0.10])
+    puan = iter([0.30, 0.99, 0.70, 0.20, 0.99, 0.30, 0.10])
     cizilen = []
     monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: p)
     monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
     monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [next(puan)])
     monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, t, c, ref=None: cizilen.append((t, bool(ref))) or Image.new("RGB", (w, h), (t % 256, 0, 0)))
     s = k.kareleri_uret(SAHNELER[:2], 32, 32, 1, 4, str(tmp_path), "cpu")
-    assert s["benzerlik"] == [0.70, 0.40]                       # 3. denemede kabul; ikinci sahnede en iyi, kopya değil
+    assert s["benzerlik"] == [0.70, 0.30]                       # 3. denemede kabul; ikinci sahnede en iyi, kopya değil
     assert [t for t, _ in cizilen] == [1, 1, 2, 3, 101, 102, 103, 104]
     assert [ref for _, ref in cizilen] == [False] + [True] * 7  # her sahne ana görsele bakar
     assert Image.open(s["kareler"][0]).getpixel((0, 0))[0] == 3 and Image.open(s["kareler"][1]).getpixel((0, 0))[0] == 103
@@ -324,3 +324,19 @@ def test_hazir_kaliplar_uzuv_adi_anmaz():
     for metin in (k.KIMLIK, k.YER_KIMLIK, k.ANATOMI, k.ana_prompt("An owl.", ["It flies."], "Film still."), f"{k.DIZI_KIMLIK} {k.ANATOMI}"):
         assert not re.search(r"\b(hands?|arms?|fingers?|human)\b", metin, re.I)
         assert k.ANATOMI in metin
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("He runs. A waist-up medium tracking shot follows", 2), ("A medium profile shot drifts", 2), ("Medium shot, 50mm lens", 2),
+    ("An over-the-shoulder shot follows the action", 0), ("A close-up of the face, 85mm", 3), ("Tight shot on the eyes", 3),
+    ("A close-up shot slowly pushes in", 3), ("Extreme closeup", 3), ("A close-up of the work being done", 1),
+    ("A wide full-body shot", None), ("Medium wide shot", None), ("He closes the door", None)])
+def test_yakin_olcek_kadraj_cumlesiyle_baslar(metin, beklenen):
+    p = k.sahne_promptu(f"{KAHRAMAN}.", metin, STIL)
+    assert p.startswith(k.KADRAJLAR[beklenen][1] + " " + k.KIMLIK if beklenen is not None else k.KIMLIK) and metin in p
+
+
+def test_uzun_promptta_stil_degil_kahraman_ayrintisi_duser():
+    ayrinti = [f"He has detail number {i} described at length." for i in range(40)]
+    p = k.sahne_promptu(" ".join([f"{KAHRAMAN}.", *ayrinti, f"{DUNYA}."]), "He runs.", f"{STIL}.")
+    assert len(p) <= k.PROMPT_HARF and p.endswith(f"{DUNYA}. {STIL}.") and f"{KAHRAMAN}." in p and ayrinti[0] not in p
