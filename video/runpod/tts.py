@@ -49,7 +49,7 @@ def uyar(m):
 # ---------------------------------------------------------------------------
 _BIR = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
 _ON = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
-_BUYUK = ["", "bin", "milyon", "milyar", "trilyon"]
+_BUYUK = ["", "bin", "milyon", "milyar", "trilyon", "katrilyon"]
 
 
 def _uc_basamak(n):
@@ -69,6 +69,8 @@ def sayi_yaz(n: int) -> str:
         return "sıfır"
     if n < 0:
         return "eksi " + sayi_yaz(-n)
+    if n >= 1000 ** len(_BUYUK):            # adı olmayan büyüklük: rakam rakam
+        return " ".join(sayi_yaz(int(c)) for c in str(n))
     parcalar, i = [], 0
     while n:
         n, k = divmod(n, 1000)
@@ -156,6 +158,21 @@ _SIRALI_AD = (r"(?:Dünya|Haçlı|Yüzyıl|Yüzyılın|Cumhurbaşkanı|Ordu|Kolo
               r"Katerina|Leopold|Louis|Napol[ey]on|Nikolay?|Petro|Philip|Pius|Ramses|Richard|Wilhelm|William)\b")
 
 
+_BIRIM = {"km/sa": "kilometre", "km/h": "kilometre", "km²": "kilometrekare", "m²": "metrekare", "m³": "metreküp", "km": "kilometre",
+          "cm": "santimetre", "mm": "milimetre", "m": "metre", "kg": "kilogram", "gr": "gram", "g": "gram", "mg": "miligram",
+          "ml": "mililitre", "lt": "litre", "L": "litre", "sn": "saniye", "dk": "dakika", "x": "kat",
+          "°C": "derece", "° C": "derece", "°F": "fahrenhayt", "°": "derece", "$": "dolar", "€": "avro", "₺": "lira", "£": "sterlin"}
+_SAYI = r"\d+(?:[.,]\d+)*"
+_BIRIMLI = re.compile(rf"({_SAYI})\s?({'|'.join(sorted(map(re.escape, _BIRIM), key=len, reverse=True))})(?![\w²³/])'?")
+_PARA_ONDE = re.compile(rf"([$€₺£])\s?({_SAYI}(?:\s(?:bin|milyon|milyar|trilyon)\b)?)'?")
+
+
+def birimleri_oku(t: str) -> str:
+    """5 km'lik -> 5 kilometrelik, -40°C -> -40 derece, $5 milyon -> 5 milyon dolar."""
+    t = _PARA_ONDE.sub(lambda m: f"{m[2]} {_BIRIM[m[1]]}", t)
+    return _BIRIMLI.sub(lambda m: ("saatte " if "/" in m[2] else "") + f"{m[1]} {_BIRIM[m[2]]}", t)
+
+
 def _tarih(gun: str, ay: str, yil: str, asil: str) -> str:
     return f"{int(gun)} {_AYLAR[int(ay) - 1]} {yil}" if 1 <= int(gun) <= 31 and 1 <= int(ay) <= 12 else asil
 
@@ -176,12 +193,15 @@ def metni_hazirla(t: str) -> str:
     t = t.replace("\u2019", "'")
     t = re.sub(r"(?<![\d./])(\d{1,2})([./])(\d{1,2})\2(\d{4})(?!\d)", lambda m: _tarih(m[1], m[3], m[4], m[0]), t)   # 22.12.2026
     t = re.sub(r"(?<![\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])", lambda m: _tarih(m[3], m[2], m[1], m[0]), t)          # 2026-12-22
+    t = birimleri_oku(t)
+    t = re.sub(rf"(?<!\w)([{_BUYUK_HARF}]{{1,3}})(?=\d)", r"\1 ", t)       # A4 -> A 4
     t = kisaltmalari_oku(t)
     t = re.sub(r"%\s?(\d+(?:[.,]\d+)?)", r"yüzde \1", t)            # %20 -> yüzde 20
     t = re.sub(r"(\d+(?:[.,]\d+)?)\s?%", r"yüzde \1", t)            # 20% -> yüzde 20
     t = re.sub(r"\b(\d{1,3}(?:\.\d{3})+)\b", lambda m: m.group(1).replace(".", ""), t)  # 1.250 -> 1250
 
     t = re.sub(r"(?<![\d.,-])(\d+(?:[.,]\d+)?)\s?[-–]\s?(\d+(?:[.,]\d+)?)(?![\d-])", _aralik, t)
+    t = re.sub(rf"(?<=\d) ila (?={_SAYI}(?:\s\w+)?\saras)", " ile ", t)     # 1914 ile 1918 (yılları) arasında
     t = re.sub(r"(?<![\d/])(\d+)/(\d+)(?![\d/])", lambda m: f"{m[1]} {'' if m[0] == '7/24' else 'bölü '}{m[2]}", t)
     t = re.sub(r"(?<![\w'.,)-])[-−](?=\d|yüzde \d)", "eksi ", t)
     t = re.sub(r"(?<=\w)[-–](?=\d)", " ", t)                        # Apollo-11, telefon
@@ -192,6 +212,8 @@ def metni_hazirla(t: str) -> str:
         return f"{sayi_yaz(int(m.group(1)))} virgül {_ekle(kes_yazi.strip() or 'sıfır', m.group(3) or '')}"
     def saat(m):  # 9:05 -> 9 sıfır 5 ; sondaki (?!\d): bitişik ek ("14:30da") de yakalansın
         dk = m.group(3)
+        if dk == "00" and int(m.group(2)):          # 10:00'da -> onda
+            return f"{m.group(1) or ''}{m.group(2)}"
         return f"{m.group(1) or ''}{m.group(2)} {'sıfır ' if dk[0] == '0' and dk != '00' else ''}{int(dk)}"
     t = re.sub(r"()\b(\d{1,2}):(\d{2})(?!\d)", saat, t)                    # 14:30 -> on dört otuz
     t = re.sub(r"(?i)\b(saat\s+)(\d{1,2})\.(\d{2})(?!\d)", saat, t)      # "saat 14.30" ondalık değil
