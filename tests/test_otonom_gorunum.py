@@ -113,6 +113,41 @@ def test_kapak_en_canli_kareden_uretilir_sonu_gostermez(tmp_path):
     assert not k.uret(v, " .,!", str(tmp_path / "bos.jpg")) or (tmp_path / "bos.jpg").exists()
 
 
+FENER = [(0, 5, "Dev dalganın gölgesi kasabaya düştüğü an, o feneri yakmak zorundayım."), (5, 10, "Kapı paslı ve ağır, ama arkamdaki su bunu fark etmiyor."),
+         (10, 15, "Işığı yakmak yetmez, aynaları doğru açıya getirmeliyim."), (15, 20, "Dalganın tepesi ışığa ulaştı, şimdi parçalanması gerek.")]
+
+
+def test_kapak_yazisinin_sozunu_ettigi_sahne_bulunur():
+    assert k.ilgili_anlar("DALGAYI DURDUR", FENER) == [(0, 5), (15, 20)]
+    assert k.ilgili_anlar("IŞIĞA ULAŞTI", FENER) == [(15, 20)]          # en çok ortak kök; I/İ Türkçe küçülür
+    assert k.ilgili_anlar("Bunu Kimse Bilmiyor", FENER) == []           # "bunu" bir sahne göstermez
+    assert k.ilgili_anlar("SON ŞANS", FENER) == [] == k.ilgili_anlar("DALGAYI DURDUR", ())
+
+
+@FFMPEG
+def test_kapak_karesi_yazinin_sahnesinden_secilir(tmp_path, monkeypatch):
+    v, secilen = str(tmp_path / "v.mp4"), []
+    # Canlı desen 0-2 sn'de, düz mavi 2-4 sn'de; son iki saniye kapak dışı
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=90x160:d=2:r=24", "-f", "lavfi", "-i",
+                    "color=blue:s=90x160:d=4:r=24", "-filter_complex", "concat=n=2:v=1", v], check=True)
+    yer = k.yazi_yeri
+    monkeypatch.setattr(k, "yazi_yeri", lambda kare: secilen.append(kare.mean((0, 1)).argmax()) or yer(kare))
+    sahneler = [(0, 2, "Kapı paslı ve ağır."), (2, 6, "Dalganın tepesi göründü.")]
+    for yazi, mavi in (("DALGAYI DURDUR", True), ("KAPI KİLİTLİ", False)):
+        assert k.uret(v, yazi, str(tmp_path / "k.jpg"), sahneler=sahneler)
+        assert ((tmp_path / "k.jpg").stat().st_size > 0) and (secilen[-1] == 2) == mavi
+    # Yazının sahnesi yalnız kapak dışı son çeyrekteyse eski seçim sürer
+    assert k.uret(v, "DALGAYI DURDUR", str(tmp_path / "k.jpg"), sahneler=[(0, 5, "Kapı."), (5, 6, "Dalganın tepesi.")])
+    assert secilen[-1] == secilen[-2]
+
+
+def test_dikey_kapakta_ust_yazi_yukari_yaslanir():
+    y = lambda ass: min(int(m) for m in re.findall(r"an5\\pos\(\d+,(\d+)\)", ass))
+    ust = y(k.kapak_ass("DALGAYI DURDUR", (.06, .07, .94, .36), 720, 1280, "&H00FFFF&"))
+    alt = y(k.kapak_ass("DALGAYI DURDUR", (.06, .56, .94, .85), 720, 1280, "&H00FFFF&"))
+    assert ust < 1280 * .16 and alt - ust > 1280 * .5       # alt bantta ortada kalır
+
+
 def test_neonda_soylenen_kelime_oncekinin_sonuklugunu_devralmaz(tmp_path):
     """ASS etiketleri satır boyunca sürer: önceki kelimenin saydamlığı geri alınmazsa parlayan kelime gri kalır."""
     a.yaz(KELIMELER, 1080, 1920, "", 3.0, str(tmp_path / "a.ass"), "neon", "&H112233&")

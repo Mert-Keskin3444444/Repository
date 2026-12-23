@@ -50,6 +50,24 @@ def puanla(kareler: np.ndarray) -> np.ndarray:
     return z @ np.array([1.0, .6, .6, .5])
 
 
+BOS_SOZ = set("bunu buna bunun bunlar şunu onun onu onlar kimse neden nasıl niçin için gibi daha sonra önce şimdi kadar hiçbir sadece yalnız bile".split())
+
+
+def _kokler(metin: str) -> list[str]:
+    return [k for k in re.findall(r"\w+", metin.replace("İ", "i").replace("I", "ı").lower()) if len(k) >= 4 and k not in BOS_SOZ]
+
+
+def ilgili_anlar(yazi: str, sahneler) -> list[tuple[float, float]]:
+    """Sözü kapak yazısıyla en çok ortak kök taşıyan sahnelerin (başlangıç, bitiş) aralıkları. "DALGAYI DURDUR" yazan
+    kapakta dalgasız kapı sahnesi çıkmıştı. sahneler: [(başlangıç, bitiş, söz)]. Ortak kök yoksa boş."""
+    def ortak(a: str, b: str) -> bool:      # dalgayı ~ dalganın: ek değişir, kök aynı kalır
+        n = len(os.path.commonprefix((a, b)))
+        return n >= 4 and n >= .6 * min(len(a), len(b))
+    kok = _kokler(yazi)
+    puan = [sum(any(ortak(k, s) for s in _kokler(soz)) for k in kok) for _, _, soz in sahneler]
+    return [(a, b) for (a, b, _), p in zip(sahneler, puan) if p and p == max(puan)]
+
+
 def yazi_yeri(kare: np.ndarray) -> tuple[float, float, float, float]:
     """Yazı kutusu (sol, üst, sağ, alt; 0-1). Dikeyde üst ya da alt bant, yatayda sol ya da sağ yarı: hangisi sakinse."""
     h, w = kare.shape[:2]
@@ -80,7 +98,8 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
     sol, ust, sag, alt = kutu[0] * w, kutu[1] * h, kutu[2] * w, kutu[3] * h
     satirlar = dizgi(shorts.esc(shorts.tr_upper(yazi)), sag - sol, alt - ust)
     toplam = sum(f for _, f in satirlar) * .92
-    x, y = (sol + sag) / 2, (ust + alt) / 2 - toplam / 2
+    # Dikeyin üst bandında yazı yukarı yaslanır: ortalanınca kısa yazının altı ve gölgesi kahramanın saçına biniyordu.
+    x, y = (sol + sag) / 2, ust if h > w and kutu[1] < .5 else (ust + alt) / 2 - toplam / 2
     olay = lambda katman, metin: f"Dialogue: {katman},0:00:00.00,0:00:10.00,K,,0,0,0,,{metin}"
     pay = .05 * h
     out = [olay(0, f"{{\\an7\\pos(0,0)\\1c&H000000&\\1a&H78&\\bord0\\blur{round(min(w, h) * .09)}\\p1}}"
@@ -106,8 +125,9 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
         "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *out]) + "\n"
 
 
-def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "") -> bool:
-    """Kapağı JPEG olarak yazar. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş)."""
+def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=()) -> bool:
+    """Kapağı JPEG olarak yazar. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
+    sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir."""
     yazi = " ".join(re.sub(r"[^\w\s.,!?…:'’%&+\-–]", " ", yazi).split()).strip(" .,:-–")
     if not yazi:
         return False
@@ -117,7 +137,13 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
     boyut = lambda uzun: tuple(max(2, round(k * uzun / max(g, y) / 2) * 2) for k in (g, y))
     kareler = _kareler(olcum or video, *boyut(KUCUK))
     kareler = kareler[:max(1, int(len(kareler) * SONU_GOSTERME))]
-    sec = int(np.argmax(puanla(kareler)))
+    puan, an = puanla(kareler), np.arange(len(kareler)) / ORNEK_FPS
+    uygun = np.zeros(len(kareler), bool)
+    for bas, son in ilgili_anlar(yazi, sahneler):
+        uygun |= (an >= bas + .25) & (an < son - .25)       # kesmenin hemen yanındaki kare komşu sahneden gelebilir
+    if uygun.any():
+        puan = np.where(uygun, puan, -np.inf)
+    sec = int(np.argmax(puan))
     w, h = boyut(KENAR)
     with tempfile.TemporaryDirectory() as d:
         ass = os.path.join(d, "k.ass")
