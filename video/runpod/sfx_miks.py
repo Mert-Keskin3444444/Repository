@@ -1283,9 +1283,9 @@ MUZIK_SON_FADE_SN = 0.8
 MUZIK_GIRIS_FADE_SN = 0.3
 
 
-def muzik_izi(ses, n, konusma_var, ham):
+def muzik_izi(ses, n, konusma_var, ham, ara_db=MUZIK_ARA_DB):
     """Fon müziği katmanı (n örnek). Seviyeler konuşmanın etkin-çerçeve RMS'ine göre (ortam yatağıyla aynı
-    kural, konuşma yoksa 0.1 referans): konuşma yokken ARA (-14 dB), konuşurken KONUŞMA (-20 dB). Aradaki
+    kural, konuşma yoksa 0.1 referans): konuşma yokken ara_db (-14 dB), konuşurken KONUŞMA (-20 dB). Aradaki
     fark ducking derinliğidir (6 dB); iniş hızlı, yükseliş yavaş ("doğal yükselme"). Son 0.8 sn'de fade-out,
     girişte 0.3 sn fade-in (tık yok)."""
     if konusma_var:
@@ -1294,8 +1294,8 @@ def muzik_izi(ses, n, konusma_var, ham):
         ref = rms(parca)
     else:
         ref = 0.1
-    iz = olcekle(ham[:n], ref * 10 ** (MUZIK_ARA_DB / 20))
-    iz = iz * ducking_kazanci(ses, n, azalt_db=MUZIK_KONUSMA_DB - MUZIK_ARA_DB, atak=0.05, tutma=0.25, birakma=0.8)
+    iz = olcekle(ham[:n], ref * 10 ** (ara_db / 20))
+    iz = iz * ducking_kazanci(ses, n, azalt_db=MUZIK_KONUSMA_DB - ara_db, atak=0.05, tutma=0.25, birakma=0.8)
     g, f = min(n, int(MUZIK_GIRIS_FADE_SN * SR)), min(n, int(MUZIK_SON_FADE_SN * SR))
     if g:
         iz[:g] *= np.linspace(0.0, 1.0, g, dtype=np.float32)

@@ -238,11 +238,20 @@ def test_son_soz_videodan_once_biter(sureler):
         assert (y.tempo, y.uzatma, y.kuyruk) == (1.0, 1.0, 0.0)
 
 
-def test_ilk_soz_basta_pay_birakir_ve_cumleler_kopmaz():
-    y = oa.yerlesim_hesapla([0, 5, 10], [3.9, 4.0, 2.7], 15)
-    assert y.baslar[0] == oa.ILK_PAY >= 0.5
-    for i, d in enumerate([3.9, 4.0]):
-        assert oa.ARA_PAY - 1e-6 <= y.baslar[i + 1] - y.baslar[i] - d < 0.7
+def test_ilk_soz_basta_pay_birakir_ve_her_soz_kendi_sahnesinde_baslar():
+    sureler, sahne = [3.1, 2.9, 3.0, 2.7, 2.8, 2.7], [0, 5, 10, 15, 20, 25]       # fener videosunun cümle boyları
+    y = oa.yerlesim_hesapla(sahne, sureler, 30)
+    assert y.baslar[0] == oa.ILK_PAY >= 0.5 and y.tempo == y.uzatma == 1
+    for b, s in zip(y.baslar[1:], sahne[1:]):
+        assert s < b + 0.12 < s + 0.1                       # kaydın başında 0,12 sn sessizlik var: ses kesmeden sonra
+
+
+def test_uzun_soz_yalniz_gerektigi_kadar_one_alinir():
+    y = oa.yerlesim_hesapla([0, 5, 10], [3.7, 4.95, 2.7], 15)
+    assert 5 - oa.ONCU_PAY <= y.baslar[1] < 4.8             # sığmıyor: öne alındı, sonraki sahneye taşmadı
+    assert abs(y.baslar[2] - (10 - oa.KESME_PAY)) < 1e-6 and y.baslar[2] >= y.baslar[1] + 4.95 + oa.ARA_PAY - 1e-6
+    y = oa.yerlesim_hesapla([0, 5], [3.9, 4.3], 10)         # son söz videonun sonuna yer açmak için öne alınır
+    assert abs(y.baslar[1] + 4.3 + oa.SON_PAY - 10) < 1e-6 and y.tempo == 1
 
 
 def test_tts_kesik_son_heceyi_yakalar():
@@ -336,7 +345,10 @@ def test_miks_hedef_seviyede_ve_ilk_soz_gecis_altinda_kalmaz(tmp_path, monkeypat
     oa.miks_yaz(satirlar, yer, "sinematik", [5.0, 9.6], str(tmp_path / "m.wav"))
     lufs, tepe = sm.ses_olc(oa._wav_oku(str(tmp_path / "m.wav")))
     assert abs(lufs + 16) < 0.5 and tepe <= -1.0
-    assert kesmeler == [9.6]
+    assert kesmeler == [5.0, 9.6] and yer.baslar[1] + 0.12 >= 5.0 + 0.04 - 1e-6     # söz geçiş sesi bitince başlar
+    kesmeler.clear()
+    oa.miks_yaz(satirlar, yer._replace(baslar=[0.6, 4.75]), "sinematik", [5.0, 9.6], str(tmp_path / "m.wav"))
+    assert kesmeler == [9.6]                                                         # öne alınan sözün altına geçiş konmaz
 
 
 def test_satir_dengesi_duyguyu_korur_ucurumu_kapatir():
