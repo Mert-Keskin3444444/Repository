@@ -184,7 +184,7 @@ async function yeniVideo(o, g) {
   let sure = [5, 10, 15, 20, 30].includes(g.sure) ? g.sure : kayitli.sure;
   let yayin = ["short", "video"].includes(g.yayin) ? g.yayin : kayitli.yayin;
   let neden = "";
-  if (g.rastgele) ({ fikir: konu, tarz, sure, yayin, neden } = await a.ajansKarari(env, 8000));
+  if (g.rastgele) ({ fikir: konu, tarz, sure, yayin, neden } = await a.ajansKarari(env, 8000, yayin));
   else {
     if (!konu) return { ok: false, mesaj: "Önce konuyu yaz." };
     // Seçimler Telegram'daki sihirbazla ortaktır; yalnız değişen yazılır (KV'nin günlük yazma sınırı var).

@@ -405,7 +405,7 @@ async function uzunIs(o, v, butce) {
     let tarz = Object.hasOwn(a.TARZLAR, v.tarz) ? v.tarz : "";
     let karar = {};
     if (!konu) {
-      karar = await a.ajansKarari(env, 7000);
+      karar = await a.ajansKarari(env, 7000, v.bicim);
       konu = karar.fikir;
       tarz ||= karar.tarz;
     }

@@ -255,6 +255,9 @@ function baslatKarti() {
 
 const yedekResim = (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 /** Kapak: YouTube kapağı olmayan (henüz işlenen) videoda yer tutucu gri resim gelir, o zaman başlık yazılır. */
+// Short, youtu.be adresiyle yatay oynatıcıda açılır.
+const izleAdresi = (v) => (v.yatay ? `https://youtu.be/${v.videoId}` : `https://www.youtube.com/shorts/${v.videoId}`);
+
 function kapak(sinif, { videoId, resim, baslik, tarz, yatay, no }) {
   const yazili = () => [no ? h("b", { "aria-hidden": "true" }, no) : null, h("i", null, baslik)];
   const el = h(sinif, { "--t1": TONLAR[tarz] || "#4a3218" });
@@ -433,7 +436,7 @@ async function videoAc(id) {
   const yeniden = async () => { if (acikCekmece === `video:${id}`) await videoAc(id); };
   const dene = (metin, tamam) => async (e) => { if ((await videoKomutu(e.currentTarget, metin, tamam))?.ok) await yeniden(); };
   const oynat = v.videoId && h(`button.oynat${v.yatay ? "" : ".dikey"}`, { "aria-label": "Videoyu oynat", onclick: (e) => {
-    if (v.gizlilik !== "public") return window.open(`https://youtu.be/${v.videoId}`, "_blank", "noopener"); // gizli video yalnız YouTube'da, kanal hesabıyla açılır
+    if (v.gizlilik !== "public") return window.open(izleAdresi(v), "_blank", "noopener"); // gizli video yalnız YouTube'da, kanal hesabıyla açılır
     e.currentTarget.replaceWith(h(`.oynat.acik${v.yatay ? "" : ".dikey"}`, null, h("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.videoId}?autoplay=1&rel=0`, allow: "autoplay; encrypted-media; fullscreen", allowfullscreen: true, title: v.baslik })));
   } }, h("img", { alt: "", src: v.resim || yedekResim(v.videoId) }));
   cekmece(`video:${id}`, v.baslik, [DURUM_ADI[v.durum], v.ts && tarih(v.ts), k?.dk && `${k.dk} dakikada ${para(k.usd)} ile üretildi`].filter(Boolean).join(", "),
@@ -442,7 +445,7 @@ async function videoAc(id) {
     v.plan ? h("p", null, `${tarih(v.plan)} için zamanlandı, kendiliğinden yayınlanacak.`) : null,
     h(".dugmeler", null,
       v.videoId && v.durum !== "yayinda" ? h("button.dugme", { onclick: async (e) => { const d = e.currentTarget; if (await sor("Herkese açılsın mı?", "Video YouTube'da herkese görünür olur ve hazırladığın ilk yorum atılır.", "Herkese aç")) dene(`/yayinla ${v.videoId}`)({ currentTarget: d }); } }, "Herkese aç") : null,
-      v.videoId ? h("a.dugme.sade", { href: `https://youtu.be/${v.videoId}`, target: "_blank", rel: "noopener" }, "YouTube'da aç") : null,
+      v.videoId ? h("a.dugme.sade", { href: izleAdresi(v), target: "_blank", rel: "noopener" }, "YouTube'da aç") : null,
       ek.tekrar ? h("button.dugme", { onclick: async (e) => { const d = e.currentTarget; if (await sor("Yükleme tekrarlansın mı?", "Video hazır, yalnız YouTube'a yüklemek için pod kısa süre açılır.", "Podu aç ve yükle")) dene(`/yukle_tekrar ${k.id}`)({ currentTarget: d }); } }, "Yüklemeyi tekrarla") : null,
       ek.yedek ? h("button.dugme.sade", { onclick: dene(`/tekrar ${k.id}`, "Aynı senaryo kuyruğa eklendi.") }, "Aynısını yeniden çek") : null,
       ek.yedek ? h("button.dugme.sade", { onclick: (e) => { haber("Devam bölümü yazılıyor, yarım dakika sürebilir."); dene(`/devam ${k.id}`, "Devam bölümü kuyruğa eklendi.")(e); } }, "Devamını yaz") : null),

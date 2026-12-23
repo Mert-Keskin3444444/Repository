@@ -4,7 +4,7 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
-import { duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, panelKomutu, panelZamanlayici, podEkrani } from "./panel.js";
+import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
@@ -446,10 +446,12 @@ async function fikirUret(env, tarzKey, adet, sure) {
   return secilen;
 }
 
-// "Rastgele": kullanıcıya hiçbir şey sormadan konuya, tarza, süreye ve biçime ajans gibi karar verir.
+// "Rastgele": kullanıcıya hiçbir şey sormadan konuya, tarza ve süreye ajans gibi karar verir.
+// Biçimi AI seçmez: Short (dikey) veya normal video (yatay) kullanıcının seçimidir, sürpriz olmaz.
 // Birkaç aday üretilip puanlanır, eskilere benzemeyen en güçlüsü seçilir. AI yanıt vermezse tohum konuya düşer.
 const KARAR_PUANLARI = ["kanca", "merak", "duygu", "gorsellik", "paylasim"];
-async function ajansKarari(env, butce) {
+async function ajansKarari(env, butce, bicim = "") {
+  const yayin = bicim || (await sihirbazAyar(env)).yayin;
   const hafiza = await konuHafizasi(env);
   const { gecmis, dizin } = hafiza;
   const kaliplar = karistir(KALIPLAR).slice(0, 4);
@@ -464,10 +466,10 @@ async function ajansKarari(env, butce) {
   const adaylar = await groqJson(
     env,
     "Sen milyonluk kanallar büyüten bir sosyal medya ajansının içerik direktörüsün. Klişeyi elersin, kararı kendin verirsin, kimseye seçenek sormazsın; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
-    `Türk izleyici için, bugün yayınlansa kaydırmayı durduracak 4 çok farklı video adayı üret ve her birini acımasızca puanla.\nİlham (aynen kullanma): ${tohumKonu()} ${tohumKonu()}\n` +
+    `Türk izleyici için, bugün yayınlansa kaydırmayı durduracak 4 çok farklı ${yayin === "video" ? "yatay (16:9) YouTube videosu" : "dikey (9:16) YouTube Short"} adayı üret ve her birini acımasızca puanla.\nİlham (aynen kullanma): ${tohumKonu()} ${tohumKonu()}\n` +
       "Tarz anahtarları:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && !sonTarzlar.includes(k)).map(([k, t]) => `- ${k}: ${t.yon}`).join("\n") +
       '\nHer aday: {"fikir": 15-30 kelimelik tek Türkçe cümle (belirli kahraman, belirli mekân, somut AMAÇ, görünür ENGEL veya zamana karşı yarış, sonunu merak ettiren dönüm noktası; koşma, tırmanma, kaçma, kurtarma gibi görünür olay), ' +
-      '"tarz": anahtarlardan biri, "sure": hikâyenin gerektirdiği süre 15, 20 veya 30, "bicim": "short" (dikey, varsayılan) veya yalnız geniş manzara şartsa "video", ' +
+      '"tarz": anahtarlardan biri, "sure": hikâyenin gerektirdiği süre 15, 20 veya 30, ' +
       '"neden": bu videonun neden sonuna kadar izleneceğini anlatan tek kısa cümle, "puan": {"kanca","merak","duygu","gorsellik","paylasim"} her biri 1-10}.\n' +
       `Adayların olay iskeletleri sırasıyla:\n${kaliplar.map((k, i) => `${i + 1}. ${k}`).join("\n")}\n${FARKLILIK} Her adayın tarzı da farklı olsun.\n` +
       "Gerçek kişi, marka, telifli karakter, ekranda okunması gereken yazı ve uydurma bilgi olmasın.\n" +
@@ -478,7 +480,7 @@ async function ajansKarari(env, butce) {
   const secilen = (adaylar || []).sort((a, b) => toplam(b) - toplam(a))[0];
   if (!secilen) {
     const [f] = await fikirUret({ ...env, GROQ_API_KEY: "" }, "", 1, 15);
-    return { ...f, sure: 15, yayin: "short", neden: "" };
+    return { ...f, sure: 15, yayin, neden: "" };
   }
   const tarz = OTO_TARZLAR[tekSatir(secilen.tarz).toLowerCase()] ? tekSatir(secilen.tarz).toLowerCase() : "";
   await konuHatirla(env, hafiza, [secilen.fikir]);
@@ -488,7 +490,7 @@ async function ajansKarari(env, butce) {
     fikir: secilen.fikir,
     tarz,
     sure: [15, 20, 30].includes(Number(secilen.sure)) ? Number(secilen.sure) : 15,
-    yayin: secilen.bicim === "video" ? "video" : "short",
+    yayin,
     neden: tekSatir(secilen.neden).slice(0, 200),
   };
 }
@@ -633,7 +635,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce) {
       "4. Her seslendirme cümlesi kendi sahnesinde GÖRÜLEN şeyi mi anlatıyor? Bütün cümleler aynı anlatıcı ve aynı zaman kipinde mi?\n" +
       "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor?\n" +
       `6. Işık, renk, kahramanın hâli ve anlatım dili hikâyenin duygusuyla ve şu tarzla uyumlu mu: ${stil.yon}?\n` +
-      "7. Her seslendirme, akıcı ve doğal bir Türkçe cümle mi? Virgülden sonra eklenmiş kopuk sıfat veya zarfı (\"ayna bulur, eski.\") cümlenin içine al (\"eski bir ayna bulur\"). Bütün cümleler aynı kalıpta olmasın; en az biri soru, en az biri ünlem olsun.\n" +
+      "7. Her seslendirme, akıcı ve doğal bir Türkçe cümle mi? Virgülden sonra eklenmiş kopuk sıfat veya zarfı (\"ayna bulur, eski.\") cümlenin içine al (\"eski bir ayna bulur\"). Türkçede olmayan veya yanlış türetilmiş sözcüğü doğrusuyla değiştir (\"görüşünü bulutsa da\" değil \"görüşünü kapatsa da\"). Bütün cümleler aynı kalıpta olmasın; en az biri soru, en az biri ünlem olsun.\n" +
       "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
       "9. Sahneler kurgu alanındaki amaç, engel, dönüş ve finali sırayla GÖSTERİYOR mu? Kahramanın yalnız durduğu, baktığı veya beklediği sahneyi, hikâyeyi ilerleten görünür ve bedensel bir olaya çevir; her sahnenin sonunda durum başından farklı olsun.\n" +
       `Kurallar: prompt'lar İngilizce ve 105-130 kelime, seslendirmeler Türkçe ve 11-13 kelime (65-80 karakter) kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
@@ -1510,7 +1512,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
           `🌍 ${added.length} DİLDE ÇEVİRİ YAYINLANDI!`,
           `🎬 Video: ${origTitle}`,
           `🗣 Diller: ${added.join(", ")}`,
-          `🔗 https://youtu.be/${vidId}`,
+          `🔗 ${await videoAdresi(panelOrtami(env, chatId), vidId)}`,
         ].join("\n"),
         YT_MENU
       );
@@ -1699,9 +1701,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, videoId ? "YouTube bağlantısı yenilenemedi." : "Kullanım: /yayinla <videoId>", YT_MENU);
       return;
     }
+    const adres = await videoAdresi(panelOrtami(env, chatId), videoId);
     const hata = await ytGizlilik(token, videoId, "public");
     if (hata) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `❌ Yayınlanamadı: ${hata}\nhttps://youtu.be/${videoId}`, {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `❌ Yayınlanamadı: ${hata}\n${adres}`, {
         inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: `/yayinla ${videoId}` }]],
       });
       return;
@@ -1714,7 +1717,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       yorumNotu = yorumHata ? `\n⚠️ İlk yorum atılamadı: ${yorumHata}` : `\n💬 İlk yorum atıldı: ${onay.yorum}`;
       if (!yorumHata) await env.CHAT_MEMORY.delete(`yt_onay:${videoId}`).catch(() => {});
     }
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `✅ YAYINDA: ${onay?.baslik || ""}\nhttps://youtu.be/${videoId}${yorumNotu}`, YT_MENU);
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `✅ YAYINDA: ${onay?.baslik || ""}\n${adres}${yorumNotu}`, YT_MENU);
     return;
   }
 
@@ -1834,7 +1837,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/uret_rastgele") {
     // Beğenilmeyen önceki rastgele iş, yenisi istenince kuyruktan çıkar.
     if (parts[1]) await kuyruktanSil(env, parts[1]);
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "🎲 Konuya, tarza, süreye ve biçime ben karar veriyorum...");
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "🎲 Konuya, tarza ve süreye ben karar veriyorum...");
     const karar = await ajansKarari(env, 8000);
     await paketleVeKuyrugaEkle(env, chatId, messageId, karar.fikir, karar.tarz, "", karar);
     return;
@@ -2883,7 +2886,7 @@ async function uretimBildirimi(env, body) {
     await env.CHAT_MEMORY.put(`yt_onay:${videoId}`, JSON.stringify({ yorum: body.yayin.yorum || "", baslik: body.yayin.baslik || "" }), { expirationTtl: 2592000 });
     mesaj.reply_markup = {
       inline_keyboard: [
-        [{ text: "▶️ İzle (gizli)", url: `https://youtu.be/${videoId}` }],
+        [{ text: "▶️ İzle (gizli)", url: izlemeAdresi(videoId, bildirimTuru(body.message)) }],
         [{ text: "🚀 Herkese Açık Yayınla", callback_data: `/yayinla ${videoId}`, style: "success" }],
         [{ text: "⏰ Zamanla", callback_data: `+/zamanla ${videoId}` }, { text: "✏️ Düzenle", callback_data: `+/yt ${videoId}` }],
       ],
