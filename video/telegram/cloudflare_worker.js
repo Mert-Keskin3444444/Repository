@@ -504,7 +504,10 @@ const durgunSahne = (prompt) => {
 // Hayvan kahramana insan yaşı veya insan uzvu yazılırsa video modeli insan kollu yaratık çiziyor.
 const HAYVAN = /\b(owl|bird|eagle|falcon|hawk|crow|raven|sparrow|parrot|penguin|duck|swan|fox|wolf|dog|puppy|cat|kitten|lion|tiger|leopard|bear|deer|horse|rabbit|hare|mouse|squirrel|hedgehog|elephant|monkey|turtle|tortoise|frog|fish|whale|dolphin|octopus|snake|lizard|dragon|butterfly|bee|ant)\b/i;
 const INSAN = /(man|woman|men|women|boy|girl|child|kid|person|human|warrior|knight|rider|hunter|keeper)\b/i;
-const INSAN_UZVU = /(?<!\bno )(?<!\bno arms or )(?<!\bwithout )\b(arms?|hands?|fingers?)\b(?!-)/i;
+const INSAN_UZVU = /(?<!\bclock )\b(arms?|hands?|fingers?)\b(?!-)(?! of the clock)/i;
+// Görüntü modeli olumsuzu okumuyor: "no human hands" yazınca baykuşa el çizdi, hiç anılmayınca 4 denemede de doğru çizdi.
+const UZUV_YOK = /,?\s*(?:\b(?:and|with)\s+)?\b(?:no|without(?: any)?)\s+(?:(?:human|visible)\s+)*(?:arms?|hands?|fingers?)\b(?:\s*(?:,\s*(?:or|and|no)?|or|and|nor)\s*(?:(?:no|human|visible)\s+)*(?:arms?|hands?|fingers?)\b)*/gi;
+const uzuvsuz = (metin) => metin.replace(UZUV_YOK, "").replace(/\s+([,.;])/g, "$1").trim();
 const hayvanMi = (karakter) => {
   const bas = karakter.split(/\s+/).slice(0, 10).join(" ");
   return HAYVAN.test(bas) && !INSAN.test(bas);
@@ -551,10 +554,13 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   const aciklama = String(p?.aciklama || "").replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
   const yorum = tekSatir(p?.ilk_yorum);
   // Seri kahramanı (Pıt) her videoda aynı görünür; tarifini AI yazmaz.
-  const karakter = stil.karakter || tekSatir(p?.karakter).replace(/\.*$/, "");
+  const tarif = stil.karakter || tekSatir(p?.karakter).replace(/\.*$/, "");
+  const hayvan = hayvanMi(tarif);
+  const karakter = hayvan ? uzuvsuz(tarif) : tarif;
   const dunya = tekSatir(p?.dunya).replace(/\.*$/, "");
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
     .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: tekSatir(x?.prompt).replaceAll("|||", " ") }))
+    .map((x) => (hayvan ? { ...x, prompt: uzuvsuz(x.prompt) } : x))
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
   if (ham.length < sahneSayisi) return null;
@@ -578,7 +584,7 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   if (sahneSayisi >= 3 && !sahneler.some((x) => /[?!]/.test(x.seslendirme))) kusurlar.push("tekdüze anlatım");
   if (ham.slice(0, sahneSayisi).some((x) => durgunSahne(x.prompt))) kusurlar.push("hareketsiz sahne");
   if (["amac", "engel", "donus", "final"].some((k) => tekSatir(p?.kurgu?.[k]).length < 5)) kusurlar.push("olay örgüsü eksik");
-  if (hayvanMi(karakter)) {
+  if (hayvan) {
     if (/\b\d+[- ]years?[- ]old\b/i.test(karakter)) kusurlar.push("hayvana insan yaşı yazılmış");
     if ([karakter, ...ham.slice(0, sahneSayisi).map((x) => x.prompt)].some((x) => INSAN_UZVU.test(x))) kusurlar.push("hayvanda insan uzvu");
   }
@@ -606,7 +612,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce) {
       "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor?\n" +
       `6. Işık, renk, kahramanın hâli ve anlatım dili hikâyenin duygusuyla ve şu tarzla uyumlu mu: ${stil.yon}?\n` +
       "7. Her seslendirme, akıcı ve doğal bir Türkçe cümle mi? Virgülden sonra eklenmiş kopuk sıfat veya zarfı (\"ayna bulur, eski.\") cümlenin içine al (\"eski bir ayna bulur\"). Bütün cümleler aynı kalıpta olmasın; en az biri soru, en az biri ünlem olsun.\n" +
-      "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı, kolu, eli yok) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
+      "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
       "9. Sahneler kurgu alanındaki amaç, engel, dönüş ve finali sırayla GÖSTERİYOR mu? Kahramanın yalnız durduğu, baktığı veya beklediği sahneyi, hikâyeyi ilerleten görünür ve bedensel bir olaya çevir; her sahnenin sonunda durum başından farklı olsun.\n" +
       `Kurallar: prompt'lar İngilizce ve 105-130 kelime, seslendirmeler Türkçe ve 11-13 kelime (65-80 karakter) kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
     {
@@ -645,7 +651,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına okununca da merak ettirsin ve insanların arayacağı anahtar sözcüğü doğal biçimde içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel; hepsi videoyla gerçekten ilgili.\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
-    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"), insan kolu, eli veya parmağı yazma, eşyayı gagası, pençesi veya patisiyle tutsun; kuş iki ayaklıdır (\"lands on its two feet\", \"grips it in its beak\" yaz, \"slams its claws\" yazma). Kırık kanat gibi vücuttan ayrı bir nesne sanılabilecek parça tarif etme. Kahraman yoksa ana nesneyi tarif et.\n' +
+    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"), İngilizce \"arm\", \"hand\", \"finger\" sözcüklerini hiçbir alanda, \"no hands\" gibi olumsuz kalıpta bile ANMA (model anılanı çizer), eşyayı gagası, pençesi veya patisiyle tutsun (\"grips it with its talons\"); kuş iki ayaklıdır (\"lands on its two feet\", \"grips it in its beak\" yaz, \"slams its claws\" yazma). Kırık kanat gibi vücuttan ayrı bir nesne sanılabilecek parça tarif etme. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"dunya": 38-50 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi, rengi ve aşınması; günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
     '"kurgu": önce hikâyeyi kur, her alan tek kısa Türkçe cümle: {"amac": kahramanın hemen şimdi ulaşmak istediği somut şey ve neden acele ettiği, "engel": yolunu kesen, gözle görülen ve giderek büyüyen şey, "donus": her şeyi değiştiren beklenmedik olay, "final": amacın sonucu ve akılda kalan sürpriz}. Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Konu ne kadar sakin olursa olsun bir olay ve ilerleme bulunsun; bilgi uydurma.\n' +
     `"anlatici": hikâyenin genel duygusuna en uygun anlatıcı sesi; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n` +
