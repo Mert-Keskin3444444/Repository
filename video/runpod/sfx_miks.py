@@ -1600,7 +1600,8 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
             yatak += yatak_rampalari(olcekle(x, arka_plan_hedefi(ses, konusma_var, hafif)))
             print(f"[sfx] {sfx} (ortam, {'hafif' if hafif else 'normal'}): {metin}")
     if sahne_parcalari:
-        yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari[i] for i in range(len(sahne))], sinir, n))
+        # Eksik sahne: yalnız ayrı izdeki adım sesi vardı, yatağı sessiz kalır
+        yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari.get(i, np.zeros(1, np.float32)) for i in range(len(sahne))], sinir, n))
     if gecis_sn:
         efekt = efekt + gecis_izi(ses, n, gecis_sn, konusma_var)
     t_mux = time.time()

@@ -98,6 +98,8 @@ def test_kisaltma_olmayan_dokunulmaz(tts, girdi):
     ("-40°C soğuk, 5 km'lik yol, 100 m² alan", "eksi kırk derece soğuk, beş kilometrelik yol, yüz metrekare alan"),
     ("120 km/sa hızla, 3x hızlı", "saatte yüz yirmi kilometre hızla, üç kat hızlı"),
     ("$5 milyon, 5₺, 3,5€", "beş milyon dolar, beş lira, üç virgül beş avro"),
+    ("5₺'ye aldı, $5'ı verdi, 5 km'deki köy", "beş liraya aldı, beş doları verdi, beş kilometredeki köy"),
+    ("Işık 300.000 km/s, 5 m/s rüzgar", "Işık saniyede üç yüz bin kilometre, saniyede beş metre rüzgar"),
     ("A4 kağıdı, F16 uçağı, 5 masa", "A dört kağıdı, Fe on altı uçağı, beş masa"),
     ("1000000000000000", "bir katrilyon"),
     ("1234567890123456789", "bir iki üç dört beş altı yedi sekiz dokuz sıfır bir iki üç dört beş altı yedi sekiz dokuz"),

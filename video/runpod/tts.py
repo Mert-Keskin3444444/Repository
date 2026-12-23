@@ -158,19 +158,30 @@ _SIRALI_AD = (r"(?:Dünya|Haçlı|Yüzyıl|Yüzyılın|Cumhurbaşkanı|Ordu|Kolo
               r"Katerina|Leopold|Louis|Napol[ey]on|Nikolay?|Petro|Philip|Pius|Ramses|Richard|Wilhelm|William)\b")
 
 
-_BIRIM = {"km/sa": "kilometre", "km/h": "kilometre", "km²": "kilometrekare", "m²": "metrekare", "m³": "metreküp", "km": "kilometre",
+_BIRIM = {"km/sa": "kilometre", "km/h": "kilometre", "km/s": "kilometre", "m/s": "metre", "km²": "kilometrekare", "m²": "metrekare", "m³": "metreküp", "km": "kilometre",
           "cm": "santimetre", "mm": "milimetre", "m": "metre", "kg": "kilogram", "gr": "gram", "g": "gram", "mg": "miligram",
           "ml": "mililitre", "lt": "litre", "L": "litre", "sn": "saniye", "dk": "dakika", "x": "kat",
           "°C": "derece", "° C": "derece", "°F": "fahrenhayt", "°": "derece", "$": "dolar", "€": "avro", "₺": "lira", "£": "sterlin"}
 _SAYI = r"\d+(?:[.,]\d+)*"
-_BIRIMLI = re.compile(rf"({_SAYI})\s?({'|'.join(sorted(map(re.escape, _BIRIM), key=len, reverse=True))})(?![\w²³/])'?")
-_PARA_ONDE = re.compile(rf"([$€₺£])\s?({_SAYI}(?:\s(?:bin|milyon|milyar|trilyon)\b)?)'?")
+_BIRIMLI = re.compile(rf"({_SAYI})\s?({'|'.join(sorted(map(re.escape, _BIRIM), key=len, reverse=True))})(?![\w²³/])(?:'([a-zçğıöşü]+))?")
+_PARA_ONDE = re.compile(rf"([$€₺£])\s?({_SAYI}(?:\s(?:bin|milyon|milyar|trilyon)\b)?)(?:'([a-zçğıöşü]+))?")
+
+
+def _uyumlu(kelime: str, ek: str | None) -> str:
+    """Ek, simgenin okunuşuna uyar: ₺'ye -> liraya. Sondaki -ki değişmez."""
+    if not ek:
+        return kelime
+    genis, dar = {"a": "aı", "ı": "aı", "o": "au", "u": "au", "e": "ei", "i": "ei", "ö": "eü", "ü": "eü"}[
+        next(c for c in reversed(kelime) if c in "aeıioöuü")]
+    govde, ki = (ek[:-2], "ki") if ek.endswith("ki") else (ek, "")
+    return kelime + "".join(genis if c in "ae" else dar if c in "ıiuü" else c for c in govde) + ki
 
 
 def birimleri_oku(t: str) -> str:
     """5 km'lik -> 5 kilometrelik, -40°C -> -40 derece, $5 milyon -> 5 milyon dolar."""
-    t = _PARA_ONDE.sub(lambda m: f"{m[2]} {_BIRIM[m[1]]}", t)
-    return _BIRIMLI.sub(lambda m: ("saatte " if "/" in m[2] else "") + f"{m[1]} {_BIRIM[m[2]]}", t)
+    t = _PARA_ONDE.sub(lambda m: f"{m[2]} {_uyumlu(_BIRIM[m[1]], m[3])}", t)
+    return _BIRIMLI.sub(lambda m: {"s": "saniyede "}.get(m[2].partition("/")[2], "saatte " if "/" in m[2] else "")
+                        + f"{m[1]} {_uyumlu(_BIRIM[m[2]], m[3])}", t)
 
 
 def _tarih(gun: str, ay: str, yil: str, asil: str) -> str:

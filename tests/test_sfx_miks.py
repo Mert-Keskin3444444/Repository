@@ -552,6 +552,19 @@ def test_sahne_modu_metin_motorunda_da_ayri(sm, tmp_path):
     assert out.exists() and os.path.getsize(out) > 0
 
 
+def test_yalniz_adim_sesi_olan_sahne_karisimi_dusurmez(sm, tmp_path, monkeypatch):
+    """Adım sesi ayrı izdeyken o sahnenin yatağı üretilmiyordu: birleştirme KeyError veriyordu."""
+    v, out = tmp_path / "v.mp4", tmp_path / "o.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=4:r=16", str(v)], check=True)
+
+    def adim(video, olaylar, sure, uretici=None):
+        olaylar[0]["adim_ayri"] = True
+        return np.zeros(int(sure * sm.SR), np.float32)
+    monkeypatch.setattr(sm, "adim_hazirla", adim)
+    sm.karistir(str(v), [_sahne("footsteps", 0, 2, 0), _sahne("ocean waves", 2, 4, 1)], str(out), SahteUretici(), mmaudio=False)
+    assert os.path.getsize(out) > 0
+
+
 # ---------------------------------------------------------------- Faz E: sessiz görsel sahne
 def test_oto_ortam_gorsel_tarifi_clap_gereklisine_girmez(sm):
     """'the sound of sunset over the sea' hiçbir yatakla eşleşmez: 3 deneme boşa gidiyordu (168 -> 463 sn)."""
