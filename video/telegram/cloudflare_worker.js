@@ -5,6 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, panelKomutu, panelZamanlayici, podEkrani } from "./panel.js";
+import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { siteIstegi, siteKomutu } from "./site.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
@@ -196,7 +197,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan veya iş ekleyen düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -681,6 +682,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   return son ? { ...son, anlatici: paket.anlatici || son.anlatici } : paket;
 }
 
+const konuKaydet = async (env, konu) => konuHatirla(env, await konuHafizasi(env), [konu]);
+
 function isKur(konu, tarz, ayar, paket) {
   return {
     id: Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4),
@@ -904,7 +907,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { tgCall, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, GITHUB_REPO },
+  a: { tgCall, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -914,6 +917,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (await siteKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await panelKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await asistanKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/kat_video") {
     await tgRender(
@@ -1942,8 +1946,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  // Kısa söz doğrudan ekrana gider. Uzun cümlede tek kelimeye bakmak yanıltır ("para kazanmayı anlatan video ekle"
+  // bakiye, "hepsini bitir demiştim" pod kapatma değildir): onu asistan okur.
   const natural = cmd.startsWith("/") ? null : detectNaturalIntent(cmdText);
-  if (natural) {
+  const hemen = parts.length <= 3 || natural === "/uret_rastgele";
+  if (natural && hemen) {
     await runCommand(natural, env, chatId, messageId);
     return;
   }
@@ -1956,6 +1963,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
+  if (!cmd.startsWith("/") && (await asistanYanitla(panelOrtami(env, chatId), cmdText))) return;
+  if (natural) return runCommand(natural, env, chatId, messageId);
+
+  // Asistana ulaşılamadı: yalnız sohbet ve arama yapan yedek yol.
   let queryText = cmdText;
   let routeHits = "";
   const norm = cmdText
@@ -1978,65 +1989,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     }
   }
 
-  // 2) Akıllı LLM Yönlendirici (HER ZAMAN İLK): Bozuk/devrik/argo/kısaltmalı ne yazılırsa yazılsın anla!
-  if (cmdText.split(/\s+/).length >= 2 && env.GROQ_API_KEY) {
-    const route = await smartRoute(env, cmdText, memHistory);
-    if (route && route.action && route.action !== "none") {
-      const directCmds = {
-        podlar: "/podlar",
-        bakiye: "/bakiye",
-        depolama: "/depolama",
-        gpulist: "/gpulist",
-        ozet: "/ozet",
-        arge: "/arge",
-        repo: "/repo",
-        kanal: "/kanal",
-        sonvideolar: "/sonvideolar",
-        yorumlar: "/yorumlar",
-        ac: "/ac",
-        kapat: "/kapat",
-        hepsinikapat: "/hepsinikapat",
-        yeni_pod: "/yeni_pod",
-        sil_liste: "/sil_liste",
-        uret_liste: "/uret_liste",
-        link: "/link",
-        ping: "/ping",
-        panel: "/panel",
-        unut: "/unut",
-      };
-      // AI'ın tahmini para harcatan, üretimi kesen ya da botun kodunu değiştiren işi onaysız başlatamaz.
-      const onayli = { ac: "Pod açılsın mı? (saatlik ücret yazar)", kapat: "Açık pod kapatılsın mı?", hepsinikapat: "Bütün podlar kapatılsın mı?" };
-      if (onayli[route.action]) {
-        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, onayli[route.action], {
-          inline_keyboard: [[{ text: "✅ Evet", callback_data: directCmds[route.action] }, { text: "❌ Vazgeç", callback_data: "/podlar" }]],
-        });
-        return;
-      }
-      if (directCmds[route.action]) {
-        await runCommand(directCmds[route.action], env, chatId, messageId);
-        return;
-      }
-      if (route.action === "uret" && route.query) {
-        await runCommand(`/uret ${route.query}`, env, chatId, messageId);
-        return;
-      }
-      if (route.action === "senaryo" && route.query) {
-        await runCommand(`/senaryo ${route.query}`, env, chatId, messageId);
-        return;
-      }
-      if (route.action === "evrim" && route.query) {
-        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `🧬 Kodumu değiştirmemi istiyorsan şunu gönder:\n\n/evrim ${route.query}`);
-        return;
-      }
-      if (route.action === "yt_search") {
-        routeHits = await ytSearch(env, route.query || cmdText);
-      } else if (route.action === "web_search") {
-        routeHits = await webSearch(route.query || cmdText);
-      }
-    }
-  }
-
-  // 3) Eğer yönlendirici veri döndürmediyse ve "bu video / sadece kaç izlendi" gibi takip sorusuysa hafızadaki son video ID'sini çek
+  // 2) "bu video / sadece kaç izlendi" gibi takip sorusuysa hafızadaki son video ID'sini çek
   const isFollowUp =
     /\b(bu|su|o)\s*(video|videonun|videosunun|kac|izlen|begeni|yorum)?\b/.test(norm) ||
     /\b(sadece\s*kac|izlenmesini|izlendini|izlenmis|begenisi|yorumu)\b/.test(norm);
@@ -2081,54 +2034,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
   const aiReply = await askGemini(env, queryText, chatId, true, cmdText);
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
-}
-
-async function smartRoute(env, userText, history = []) {
-  try {
-    const ctx = history
-      .map((m) => `${m.role === "user" ? "Mert" : "Bot"}: ${String(m.parts?.[0]?.text || "").slice(0, 180)}`)
-      .join("\n");
-    const sys =
-      "Sen bir JSON intent yönlendiricisisin. SADECE tek bir JSON objesi döndür, başka hiçbir yazı yazma.\n" +
-      'Format: {"action":"...","query":"..."}\n' +
-      "Geçerli action değerleri:\n" +
-      "- none: normal sohbet, selamlaşma, fikir alışverişi\n" +
-      "- podlar: pod/sunucu durumunu görmek\n" +
-      "- ac / kapat / hepsinikapat / yeni_pod / sil_liste: RunPod işlemleri\n" +
-      "- bakiye / depolama / gpulist / ozet / arge / repo / link / ping / panel / unut\n" +
-      "- kanal / sonvideolar / yorumlar: Mert'in kendi YouTube kanalı\n" +
-      "- yt_search: herhangi bir YouTube kanalı veya video araması/istatistiği. ÖNEMLİ: query alanına SADECE kanal veya video adını yaz (örn: 'reymantis', 'enes batur', 'sessizkazanç'). Kullanıcı kanal adı vermeden 'beğeni yorumları nasıl' gibi takip sorusu sorarsa önceki sohbetten kanal/video adını alıp query'ye yaz!\n" +
-      "- web_search: güncel internet araması (hava, dolar, haber, skor, fiyat) (query=arama kelimesi)\n" +
-      "- uret: üretim kuyruğuna video eklemek veya video/bölüm üretmek (ör: 'video üret konusu şu, açıklama böyle olsun') (query=konu ve açıklama)\n" +
-      "- senaryo: Shorts senaryosu yazmak (query=konu)\n" +
-      "- evrim: bota yeni özellik/kod eklemek veya kendini geliştirmek için GitHub PR açmak (query=istenen özellik)\n" +
-      "- uret_liste: üretim kuyruğunu görmek" +
-      (ctx ? `\n\nSon sohbet:\n${ctx}` : "");
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      signal: AbortSignal.timeout(6000),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "qwen/qwen3.8-27b",
-        messages: [
-          { role: "system", content: sys },
-          { role: "user", content: userText },
-        ],
-        temperature: 0,
-        max_tokens: 120,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    const raw = data?.choices?.[0]?.message?.content?.trim() || "";
-    const m = raw.match(/\{[\s\S]*\}/);
-    if (!m) return null;
-    return JSON.parse(m[0]);
-  } catch {
-    return null;
-  }
 }
 
 function ghDecodeB64(b64) {
@@ -3201,6 +3106,7 @@ export default {
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null).catch(() => {});
+    await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
 
     // Self-Heal yalnız Worker deploy hatasında devreye girer: yama sadece bu dosyayı değiştirebilir,
     // başka bir workflow'un hatası için canlı botu körlemesine yamalamasın.

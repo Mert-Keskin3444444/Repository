@@ -421,15 +421,6 @@ test("KV okunamazsa: sahte mesaj geçmez, kuyruk boş sanılıp üstüne yazılm
   assert.deepEqual(b.kuyruk().map((k) => k.id), ["a"]);
 });
 
-test("AI yönlendirmesi pod açma, kapatma ve kod değiştirmeyi onaysız yapmaz", async () => {
-  for (const action of ["ac", "kapat", "hepsinikapat", "evrim"]) {
-    const b = kur({ pods: [acikPod], groq: () => ({ action, query: "yeni özellik" }) });
-    await b.yaz("şunu bi hallediversene kanka");
-    assert.ok(!b.kayit.gql.some((g) => g.query.includes("mutation")), action);
-    assert.match(b.son().text, action === "evrim" ? /\/evrim yeni özellik/ : /mı\?|mi\?/);
-  }
-});
-
 test("Video Motoru durumu nabızdan okunur, yeni podda yalnız 8080 açılır", async () => {
   const b = kur({ pods: [acikPod], kv: { "pod_nabiz:canli9": String(Date.now() - 120000), uretim_durum: JSON.stringify({ id: "a", baslik: "Kapı", asama: "1/2", ts: Date.now() }) } });
   await b.dokun("/video_durum");

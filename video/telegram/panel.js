@@ -704,7 +704,7 @@ const yardimEkrani = (o) =>
       "/evrim &lt;istek&gt; botun kodunu geliştir • /arge • /repo",
       "📷 Fotoğraf at: analiz ve video promptu",
       "🎙 Ses kaydı at: söylediğini yaparım",
-      "💬 Komut bilmen gerekmez, düz Türkçe de yazabilirsin.",
+      "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",
     ],
     [[dugme("⚙️ Ayarlar", "/ayarlar"), ANA]]
   );
