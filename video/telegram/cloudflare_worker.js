@@ -623,10 +623,14 @@ const YAKIN = /\b(?:close-?ups?|close(?:[- ][\w-]+)? shot|tight shot|tight on|ma
 const GENIS = /\b(?:wide|establishing)(?![- ](?:angle|aperture|lens|open|eyed))(?:[\s-]+[\w-]+){0,2}\s+shot\b|\blong shot\b|\bfull[- ](?:body|length)\b/i;
 const genisMi = (prompt) => cumlele(prompt).some((c) => GENIS.test(c) && !YAKIN.test(c) && !/\b(?:medium|waist)\b/i.test(c));
 const genisSinir = (n) => Math.max(1, Math.floor(n / 3));
-const KAMERAYA_BAKIS = /\b(?:look|star|gaz|glanc|smil|grin|fac|pos|turn)(?:e?s|ing|e)?\s+(?:(?:up|down|back|over|out|right|straight|\w+ly)\s+){0,2}(?:(?:at|into|toward|towards|to|for)\s+)?the\s+(camera|viewer|audience|lens)\b|\beyes?\s+(?:(?:are|is|stay|stays|remain|remains)\s+)?(?:(?:locked|fixed|trained|set|focused)\s+)?(?:on|meet|meets|meeting)\s+the\s+(camera|viewer|audience|lens)\b/i;
+const KAMERAYA_BAKIS = /\b(?:look|star|gaz|glanc|smil|grin|fac|pos|turn)(?:e?s|ing|e)?\s+(?:(?:up|down|back|over|out|right|straight|\w+ly)\s+){0,2}(?:(?<=\bfac(?:es|ing|e)\s+)|(?:at|into|toward|towards|to|for)\s+)the\s+(camera|viewer|audience|lens)\b|\beyes?\s+(?:(?:are|is|stay|stays|remain|remains)\s+)?(?:(?:locked|fixed|trained|set|focused)\s+)?(?:on|meet|meets|meeting)\s+the\s+(camera|viewer|audience|lens)\b/i;
 // Fenerin, teleskobun veya gözlüğün merceğine bakmak kameraya bakmak değildir.
 const MERCEK = /\b(?:lighthouse|lantern room|projector|telescope|microscope|magnif\w+|glasses|binoculars|spyglass)\b/i;
-const kamerayaBakis = (prompt, dunya) => {
+// "sahne" ve "kamera" tek başına sayılmaz: seçimli video ve "2. sahneyi değiştir" isteği de konu metnine yazılıyor.
+// Konuda gerçek bir seyirci veya fotoğraf makinesi varsa ona bakmak olayın parçasıdır.
+const SAHNE_KONUSU = /\b(?:stage|concert|theat(?:er|re)|photographer|photo studio|film set|circus)\b|sahneye çık|sahne al|sahne ışı|konser|tiyatro|fotoğraf|kameraman|şarkıcı|seyirci|\bsirk/i;
+const kamerayaBakis = (prompt, dunya, konu) => {
+  if (SAHNE_KONUSU.test(`${dunya} ${String(konu).toLocaleLowerCase("tr")}`)) return false;
   const m = prompt.match(KAMERAYA_BAKIS);
   return Boolean(m) && !((m[1] || m[2]).toLowerCase() === "lens" && MERCEK.test(`${dunya} ${prompt}`));
 };
@@ -719,7 +723,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   const cekim = ham.slice(0, sahneSayisi).map((x) => x.prompt);
   if (sahneSayisi >= 3 && cekim.every((x) => KAMERA.test(x)) && !cekim.some((x) => YAKIN.test(x))) kusurlar.push("hiç yakın çekim yok");
   if (cekim.filter(genisMi).length > genisSinir(sahneSayisi)) kusurlar.push("çok fazla tam boy çekim");
-  if (cekim.some((x) => kamerayaBakis(x, dunya))) kusurlar.push("kahraman kameraya bakıyor");
+  if (cekim.some((x) => kamerayaBakis(x, dunya, konu))) kusurlar.push("kahraman kameraya bakıyor");
   if (!simsekSerbest && ham.slice(0, sahneSayisi).some((x) => SIMSEK.test(x.prompt))) kusurlar.push("ilk karede donacak şimşek");
   if (ham.slice(0, sahneSayisi).some((x) => durgunSahne(x.prompt))) kusurlar.push("hareketsiz sahne");
   if (!hayvan && insanMi(karakter) && ham.slice(0, sahneSayisi).some((x) => kahramansiz(x.prompt, karakter))) kusurlar.push("kahramanın eylemi olmayan sahne");
