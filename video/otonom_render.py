@@ -28,6 +28,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
+import otonom_dit_hiz
+
 VARSAYILAN_MODEL = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 LORA_KLASORLERI = ("/workspace/hf/loras", "/workspace/loras")
 # Wan ekibinin kendi negatif promptu; metin kodlayıcı en iyi bunu tanıyor.
@@ -282,6 +284,8 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
         if cihaz == "cuda":
             torch.cuda.empty_cache()
         pipe.to(cihaz)
+        if devam_edebilir:
+            print(f"[otonom_render] çizim hız eki: {'açık' if otonom_dit_hiz.hizlandir(getattr(pipe, 'transformer', None)) else 'kapalı'}", flush=True)
     i2v = None
     if devam_edebilir:
         try:
