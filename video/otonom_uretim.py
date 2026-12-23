@@ -206,21 +206,42 @@ def _ncnn_rife(kaynak: str, out: str, sure: float, klasor: str, calistir) -> boo
     return rc == 0
 
 
-def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar) -> str | None:
-    """Gerçek ara karelerle 60 fps (kare TEKRARI değil). 1080p/4K'da ESRGAN büyütme de burada yapılır."""
+ESRGAN_X2 = "/workspace/loras/RealESRGAN_x2plus.pth"
+ESRGAN_X2_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth"
+
+
+def _buyutme_hazirla(py: str, calistir) -> None:
+    """ESRGAN'ın eksik parçasını tamamlar. --no-deps: ortamdaki torch sürümü değişmesin."""
+    if not os.path.isfile(ESRGAN_X2):
+        os.makedirs(os.path.dirname(ESRGAN_X2), exist_ok=True)
+        rc, _ = calistir(["curl", "-fsSL", "-o", ESRGAN_X2 + ".tmp", ESRGAN_X2_URL], 300, None)
+        if rc == 0:
+            os.replace(ESRGAN_X2 + ".tmp", ESRGAN_X2)
+    if calistir([py, "-c", "import spandrel"], 120, None)[0] != 0:
+        calistir([py, "-m", "pip", "install", "-q", "--no-deps", "spandrel", "einops", "safetensors"], 300, None)
+
+
+def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()) -> str | None:
+    """Gerçek ara karelerle 60 fps (kare TEKRARI değil). 1080p/4K'da ESRGAN büyütme de burada yapılır.
+    kesmeler: sahnelerin başladığı kare numaraları; iki sahne arasında ara kare uydurulmaz."""
+    kes = ["--kesmeler", ",".join(map(str, kesmeler))]
     sure, out = olc(kaynak)["sure"], os.path.join(klasor, "altmis.mp4")
     pyler = [p for p in dict.fromkeys(GPU_PYTHONLARI) if os.path.exists(p)]
     adaylar = []
     if coz != "720p":
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
-                                            "--fps", str(FPS), "--out", out]) for py in pyler]
+                                            "--fps", str(FPS), *kes, "--out", out]) for py in pyler]
     adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
-                          "--preset", "fast", "--out", out]) for py in pyler]
+                          "--preset", "fast", *kes, "--out", out]) for py in pyler]
     hatalar = []
     for ad, cmd in adaylar:
         Path(out).unlink(missing_ok=True)
+        if ad.startswith("ESRGAN"):
+            _buyutme_hazirla(cmd[0], calistir)
         rc, cikti = calistir(cmd, 3600, None)
         if rc == 0 and _altmis_mi(out, sure):
+            if hatalar and coz != "720p" and ad == "RIFE":
+                notlar.append(f"DİKKAT: {coz} ESRGAN büyütme çalışmadı, düz büyütüldü (" + " / ".join(hatalar)[-400:] + ")")
             notlar.append(f"60 fps {ad}")
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
@@ -261,6 +282,23 @@ def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim) -> list[tuple[float
     return out
 
 
+def _satir_kir(yazi: str, boy: int, en: float) -> str:
+    """Sığmayan altyazıyı elle böler. libass kendi bölünce ilk kelimenin %108 büyüme anında iki satıra çıkıp
+    90 ms sonra tek satıra dönüyor, yazı zıplıyordu; artık bölme büyümüş hâle göre ve hep aynı."""
+    try:
+        from PIL import ImageFont
+        font = ImageFont.truetype(str(KOK / "fonts" / "Montserrat-ExtraBold.ttf"), 100)
+        olcu = lambda s: font.getlength(s) / sum(font.getmetrics())
+    except ImportError:
+        olcu = lambda s: 0.62 * len(s)          # büyük harfte ölçülen ortalamanın biraz üstü
+    uzun = lambda s: olcu(re.sub(r"\{[^}]*\}", "", s)) * boy * 1.08
+    kelimeler = yazi.split(" ")
+    if uzun(yazi) <= en or len(kelimeler) < 2:
+        return yazi
+    k = min(range(1, len(kelimeler)), key=lambda k: max(uzun(" ".join(kelimeler[:k])), uzun(" ".join(kelimeler[k:]))))
+    return " ".join(kelimeler[:k]) + "\\N" + " ".join(kelimeler[k:])
+
+
 def ustyazi_yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str) -> None:
     import shorts
 
@@ -278,7 +316,8 @@ def ustyazi_yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str)
         metin = metin.replace("\n[Events]", stil + "\n\n[Events]", 1)
         bitis = f"{int(sure // 3600)}:{int(sure % 3600 // 60):02d}:{sure % 60:05.2f}"
         metin += f"Dialogue: 2,0:00:00.00,{bitis},Filigran,,0,0,0,,{shorts.esc(filigran)}\n"
-    Path(yol).write_text(metin, encoding="utf-8")
+    metin = re.sub(r"^(Dialogue: 0,.*?,Alt,,0,0,0,,)(.*)$", lambda m: m[1] + _satir_kir(m[2], boy, .84 * w), metin, flags=re.M)
+    Path(yol).write_text(metin.replace("WrapStyle: 0", "WrapStyle: 2"), encoding="utf-8")
 
 
 def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir) -> tuple[bool, str]:
@@ -339,7 +378,8 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     birlesik = os.path.join(klasor, "birlesik.mp4")
     birlestir(parcalar, yer.uzatma, birlesik)
     coz = cozunurluk_bul(res)
-    goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar)
+    kesmeler = np.cumsum([olc(p)["kare"] for p in parcalar])[:-1]
+    goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar, kesmeler)
     if goruntu is None:
         return sonuc
     anlar.append(("60 fps", time.time()))
