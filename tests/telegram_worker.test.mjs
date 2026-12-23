@@ -720,7 +720,7 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
     await b.dokun("/uret kapı");
     const is = b.kuyruk()[0];
     assert.equal(is.sahne_promptlari.length, yerler.length);
-    return { metin: b.son().text, yer: is.sahne_promptlari.map((x) => x.split(". ")[1]), dunya: p.dunya };
+    return { sahneler: is.sahne_promptlari, metin: b.son().text, yer: is.sahne_promptlari.map((x) => x.split(". ")[1]), dunya: p.dunya };
   };
   const a = await uret([ODA, "", ODA, "the small round lantern room on top of the old lighthouse, tall panes in iron frames, one massive glass lens", "On the mossy roof! high above the pine forest.", ""]);
   const oda = ODA.replace(/\.$/, "");
@@ -729,6 +729,8 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   const hep = await uret(["", ODA, ODA]);
   assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);
   assert.match(hep.metin, /ana mekâna hiç dönmüyor/);
+  const bas = await uret(["", "", ""], { sahneler: paket(3).sahneler.map((x) => ({ ...x, prompt: "Inside the tower, it climbs. " + x.prompt })) });
+  assert.ok(bas.sahneler.every((x) => x.includes(". Here inside the tower, it climbs. ")));
   // Ana mekân tarifi, yer sanılmasın diye bu iki sözcükle başlamaz.
   const ic = await uret(["", "", ""], { dunya: "Inside a round lantern room at night with wet stone walls and an iron floor" });
   assert.equal(ic.yer[0], "Interior of a round lantern room at night with wet stone walls and an iron floor");

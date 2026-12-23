@@ -628,7 +628,8 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   const sahneler = ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     // Kahraman, mekân/ana nesne ve görsel stil her sahnede birebir aynı: model bunları sahneden sahneye değiştirmesin.
-    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt, gorsel),
+    // Sahne metni "Inside" ile başlarsa kare kodu onu yer cümlesi sanır.
+    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel),
   }));
   // Türkçe sızmış prompt'u video modeli anlamaz.
   if (sahneler.some((x) => /[ğşıİĞŞ]/.test(x.prompt))) return null;
