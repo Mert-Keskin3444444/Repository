@@ -9,7 +9,7 @@ const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").diges
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
 
 const sahne = (i) => ({
-  seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır.`,
+  seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır${i === 1 ? "!" : "."}`,
   prompt: `Scene ${i}. ` + "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3),
 });
 const paket = (n) => ({
@@ -579,4 +579,38 @@ test("serbest yazılan konuda tarz konuya göre seçilir; kullanıcının seçti
   assert.equal(secili.is.tarz, "anime");
   assert.ok(secili.is.sahne_promptlari.every((x) => x.includes("anime film look")));
   assert.equal((await uret("/uret Pıt yıldızı arar", "korku")).is.tarz, "fener");
+});
+
+test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan kollu hayvan) yeniden yazdırılır ve editöre bildirilir", async () => {
+  const oku = (degistir) => { const p = paket(3); degistir(p); return p; };
+  const cumle = (metin) => oku((p) => { p.sahneler[1].seslendirme = metin; });
+  const owl = (tarif) => oku((p) => { p.karakter = tarif; });
+  const kusurlu = [
+    [cumle("Küçük baykuş ormanın derinliklerinde yürürken yerde bir ayna bulur, eski."), /kopuk söz/],
+    [cumle("Karanlık odanın ortasında duran kırık ayna yeniden canlanır, göz kamaştırıcı."), /kopuk söz/],
+    [oku((p) => { p.sahneler[0].seslendirme = p.sahneler[0].seslendirme.replace("!", "."); }), /tekdüze anlatım/],
+    [owl("A 22-year-old owl with brown feathers, amber eyes and a small round leather satchel across its chest"), /insan yaşı/],
+    [owl("A small brown owl with amber eyes, holding a silver mirror in its hands, wearing a green wool scarf"), /insan uzvu/],
+  ];
+  for (const [p, uyari] of kusurlu) {
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    assert.match(b.son().text, uyari);
+    const e = b.kayit.groq.find(editor);
+    assert.match(e.messages[1].content, uyari);
+    const iyi = kur({ groq: (g) => (editor(g) ? paket(3) : p) });
+    await iyi.dokun("/uret kapı");
+    assert.doesNotMatch(iyi.son().text, uyari);
+  }
+  const dogal = [
+    cumle("Baykuş aynaya uzanır ve bir anda kapı ardına kadar açılır, içeri girdi."),
+    cumle("Böyle bir gecede kimse tek başına yola çıkmak istemezdi zaten, değil mi?"),
+    owl("A small brown owl with amber eyes, two feathered wings folded against its body, no arms or hands, on taloned feet"),
+    owl("A 70-year-old fisherman with a grey beard, rough hands, a yellow raincoat and a small dog badge"),
+  ];
+  for (const p of dogal) {
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    assert.doesNotMatch(b.son().text, /⚠️/);
+  }
 });
