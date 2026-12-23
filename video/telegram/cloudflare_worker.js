@@ -515,7 +515,7 @@ const kopukSonlu = (cumle) => {
 
 // Yalnız duran/bakan sahnede video modeli neredeyse donuk görüntü üretiyor: en az bir belirgin eylem aranır.
 const DURAGAN = /\b(stand(?:s|ing)?|sit(?:s|ting)?|star(?:es?|ing)|gaz(?:es?|ing)|look(?:s|ing)?|wait(?:s|ing)?|watch(?:es|ing)?|remain(?:s|ing)?|pos(?:es|ing)|rest(?:s|ing)?|admir(?:es?|ing)|observ(?:es?|ing))\b/i;
-const EYLEM = /\b(run(?:s|ning)?\b|sprint|dash|rush|race|charg|leap|jump|hop(?:s|ping)\b|climb|scrambl|crawl|chas|flee|escap|div(?:e|ing)|swim|swoop|soar|fl(?:y|ies|ying|ew)|flap|glid|land(?:s|ing)\b|spin|twist|whirl|swing|slid|skid|tumbl|roll|fall(?:s|ing)\b|crash|burst|explod|shatter|crack|break|collaps|crumbl|push|pull|drag|lift|heav|hurl|throw|toss|catch|grab|snatch|seiz|clutch|yank|pry|open(?:s|ing)\b|slam|smash|strik|kick|dodg|duck|stumbl|strid|walk|step(?:s|ping) (?:in|out|on|over|across|through|toward|forward|back)|march|gallop|trot|creep|sneak|turn(?:s|ing)\b|reach|plung|splash|pour|surg|sweep|swirl|rais|unfold|ignit|light(?:s|ing) up|carr(?:y|ies)|row(?:s|ing)\b|rid(?:es|ing)\b|steer|dig(?:s|ging)\b|carv|hammer|build|assembl|cut(?:s|ting)\b|slic|press|squeez|melt|peel|grow(?:s|ing)\b|bloom|hunt|pounc|stalk|slip|grip|haul|brac(?:e|ing)|strain|stagger|wrench|lurch|clamber|scrap)/i;
+const EYLEM = /\b(run(?:s|ning)?\b|sprint|dash|rush|race|charg|leap|jump|hop(?:s|ping)\b|climb|scrambl|crawl|chas|flee|escap|div(?:e|ing)|swim|swoop|soar|fl(?:y|ies|ying|ew)|flap|glid|land(?:s|ing)\b|spin|twist|whirl|swing|slid|skid|tumbl|roll|fall(?:s|ing)\b|crash|burst|explod|shatter|crack|break|collaps|crumbl|push|pull|drag|lift|heav|hurl|throw|toss|catch|grab|snatch|seiz|clutch|yank|pry|open(?:s|ing)\b|slam|smash|strik|kick|dodg|duck|stumbl|strid|walk|step(?:s|ping) (?:in|out|on|over|across|through|toward|forward|back)|march|gallop|trot|creep|sneak|turn(?:s|ing)\b|reach|plung|splash|pour|surg|sweep|swirl|rais|unfold|ignit|light(?:s|ing) up|carr(?:y|ies)|row(?:s|ing)\b|rid(?:es|ing)\b|steer|dig(?:s|ging)\b|carv|hammer|build|assembl|cut(?:s|ting)\b|slic|press|squeez|melt|peel|grow(?:s|ing)\b|bloom|hunt|pounc|stalk|slip(?:s|ped|ping)\b|grip(?:s|ped|ping)\b|haul(?:s|ed|ing)\b|brac(?:es|ed|ing)\b|strain(?:s|ing)\b|stagger(?:s|ed|ing)\b|wrench(?:es|ed|ing)\b|lurch(?:es|ed|ing)\b|clamber|scrap(?:es|ed|ing)\b)/i;
 // İstem gereği hareket ilk cümlededir; sonraki cümlelerdeki "light rolls over" gibi çevre fiilleri kahramanı hareketli göstermesin.
 const durgunSahne = (prompt) => {
   const ilk = prompt.split(/[.!?]\s/)[0];
@@ -617,11 +617,19 @@ const simseksiz = (metin) =>
 
 // Yalnız kamerayı anlatan kalıplar: fenerin merceği (lens), "handheld lantern" ve "water shot out" kamera değildir.
 const KAMERA = /\b(?:camera|close-up|dolly|steadicam|push(?:es|ing)?[- ]in|crane[sd]? (?:up|down)|(?:handheld|tracking) (?:shot|move|movement|framing)|shot(?! (?:out|up|through|across|past|forward|off|into)\b))\b/i;
-const YAKIN = /\b(?:close-?ups?|close shot|tight shot|tight on|macro|insert shot|extreme close)\b/i;
+const YAKIN = /\b(?:close-?ups?|close(?:[- ][\w-]+)? shot|tight shot|tight on|macro|insert shot|extreme close)\b/i;
 // Tam boy kadrajda yüz 1080p'de yaklaşık 110 piksel kalıyor, gözler boş çıkıyor (07vl8b6t videosu).
-const GENIS = /(?<!medium[- ])\b(?:wide|long|establishing|full-?\s?body|full-length)\b[^.]{0,25}\bshot\b|\bfull[- ](?:body|length)\b/i;
+// "wide-angle", "wide-aperture" ve "long tracking shot" ölçek değildir; yakın veya bel üstü denen çekim de tam boy sayılmaz.
+const GENIS = /\b(?:wide|establishing)(?![- ](?:angle|aperture|lens|open|eyed))(?:[\s-]+[\w-]+){0,2}\s+shot\b|\blong shot\b|\bfull[- ](?:body|length)\b/i;
+const genisMi = (prompt) => cumlele(prompt).some((c) => GENIS.test(c) && !YAKIN.test(c) && !/\b(?:medium|waist)\b/i.test(c));
 const genisSinir = (n) => Math.max(1, Math.floor(n / 3));
-const KAMERAYA_BAKIS = /\b(?:look|star|gaz|glanc|smil|fac|pos)(?:e?s|ing|e)?\s+(?:\w+ly\s+|straight\s+|right\s+)?(?:at|into|toward|towards|to|for)?\s*the\s+(?:camera|viewer|audience)\b/i;
+const KAMERAYA_BAKIS = /\b(?:look|star|gaz|glanc|smil|grin|fac|pos|turn)(?:e?s|ing|e)?\s+(?:(?:up|down|back|over|out|right|straight|\w+ly)\s+){0,2}(?:(?:at|into|toward|towards|to|for)\s+)?the\s+(camera|viewer|audience|lens)\b|\beyes?\s+(?:(?:are|is|stay|stays|remain|remains)\s+)?(?:(?:locked|fixed|trained|set|focused)\s+)?(?:on|meet|meets|meeting)\s+the\s+(camera|viewer|audience|lens)\b/i;
+// Fenerin, teleskobun veya gözlüğün merceğine bakmak kameraya bakmak değildir.
+const MERCEK = /\b(?:lighthouse|lantern room|projector|telescope|microscope|magnif\w+|glasses|binoculars|spyglass)\b/i;
+const kamerayaBakis = (prompt, dunya) => {
+  const m = prompt.match(KAMERAYA_BAKIS);
+  return Boolean(m) && !((m[1] || m[2]).toLowerCase() === "lens" && MERCEK.test(`${dunya} ${prompt}`));
+};
 const YEDEK_KAMERA = [
   "A waist-up medium tracking shot moves alongside the action at chest height, the subject in sharp focus",
   "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead",
@@ -710,8 +718,8 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (kelimeSay(dunya) > 65) kusurlar.push("mekân tarifi çok uzun");
   const cekim = ham.slice(0, sahneSayisi).map((x) => x.prompt);
   if (sahneSayisi >= 3 && cekim.every((x) => KAMERA.test(x)) && !cekim.some((x) => YAKIN.test(x))) kusurlar.push("hiç yakın çekim yok");
-  if (cekim.filter((x) => GENIS.test(x)).length > genisSinir(sahneSayisi)) kusurlar.push("çok fazla tam boy çekim");
-  if (cekim.some((x) => KAMERAYA_BAKIS.test(x))) kusurlar.push("kahraman kameraya bakıyor");
+  if (cekim.filter(genisMi).length > genisSinir(sahneSayisi)) kusurlar.push("çok fazla tam boy çekim");
+  if (cekim.some((x) => kamerayaBakis(x, dunya))) kusurlar.push("kahraman kameraya bakıyor");
   if (!simsekSerbest && ham.slice(0, sahneSayisi).some((x) => SIMSEK.test(x.prompt))) kusurlar.push("ilk karede donacak şimşek");
   if (ham.slice(0, sahneSayisi).some((x) => durgunSahne(x.prompt))) kusurlar.push("hareketsiz sahne");
   if (!hayvan && insanMi(karakter) && ham.slice(0, sahneSayisi).some((x) => kahramansiz(x.prompt, karakter))) kusurlar.push("kahramanın eylemi olmayan sahne");
