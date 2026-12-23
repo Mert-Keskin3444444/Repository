@@ -114,3 +114,13 @@ def test_oga_sayfa_yalniz_acik_cc0(tp):
     assert tp.oga_sayfa_coz(cc0) == ("Calm Pad", "Besteci", ["https://opengameart.org/sites/default/files/a_0.ogg"])
     cc_by = cc0.replace("CC0", "CC-BY-SA 4.0")
     assert tp.oga_sayfa_coz(cc_by) is None
+
+
+def test_efekt_toplayici_yalniz_lisans_alanindaki_cc0a_guvenir(monkeypatch):
+    import topla as sfx
+    dosya = '<a href="https://opengameart.org/sites/default/files/ses.wav">'
+    sayfa = {"a": "<div class='license-name'>CC0</div>" + dosya,
+             "b": "<div class='license-name'>CC-BY 3.0</div><p>CC0 değildir</p>" + dosya}
+    monkeypatch.setattr(sfx, "_istek", lambda url, **_: sayfa[url].encode())
+    assert sfx.opengameart_dosyalari("a", _Fren()) == ["https://opengameart.org/sites/default/files/ses.wav"]
+    assert sfx.opengameart_dosyalari("b", _Fren()) == []
