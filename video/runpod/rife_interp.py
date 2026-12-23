@@ -93,6 +93,57 @@ def sahne_farki(a, b):
     return float(np.abs(ka.astype(np.float32) - kb.astype(np.float32)).mean() / 255.)
 
 
+# --- yavaş hareket düzeltmesi -------------------------------------------------
+# RIFE 4.26, kareden kareye ~1-4 piksellik yavaş harekette (kamera kayması) istenen anı tutturamıyor, en yakın gerçek
+# kareye yapışıyor: 0.2/0.4/0.6/0.8 yerine 0.05/0.16/0.86/0.96 (ölçüm 23 Ara). Göz bunu 24 fps takılması olarak görür.
+# Bu bölgelerde hareket piksel altı hassasiyetle ölçülür (Lucas-Kanade, RIFE akışından başlayarak) ve kare o hareketin
+# tam t anına taşınır; hızlı ya da ölçümün tutmadığı bölgede RIFE'ın kendi sonucu kalır.
+YAVAS_PX = 6.0          # bu hızın üstü tamamen RIFE; yarısının altı tamamen ölçülen hareket
+
+
+def _tasi(x, akis):
+    h, w = x.shape[-2:]
+    gy, gx = torch.meshgrid(torch.arange(h, device=x.device, dtype=torch.float32),
+                            torch.arange(w, device=x.device, dtype=torch.float32), indexing="ij")
+    izgara = torch.stack(((gx + akis[:, 0]) * 2 / (w - 1) - 1, (gy + akis[:, 1]) * 2 / (h - 1) - 1), -1)
+    return F.grid_sample(x, izgara, mode="bilinear", padding_mode="border", align_corners=True)
+
+
+def _kutu(x, r=10):
+    return F.avg_pool2d(x, 2 * r + 1, 1, r, count_include_pad=False)
+
+
+def _hareket_olc(I0, I1, H, tur=4):
+    """I0 -> I1 hareketi (piksel, orta an ızgarasında); H başlangıç tahmini."""
+    g0, g1 = I0.mean(1, keepdim=True), I1.mean(1, keepdim=True)
+    for _ in range(tur):
+        a, b = _tasi(g0, -H / 2), _tasi(g1, H / 2)
+        orta, fark = F.avg_pool2d((a + b) / 2, 3, 1, 1), F.avg_pool2d(b - a, 3, 1, 1)
+        dx = F.pad((orta[..., 2:] - orta[..., :-2]) / 2, (1, 1))
+        dy = F.pad((orta[..., 2:, :] - orta[..., :-2, :]) / 2, (0, 0, 1, 1))
+        xx, yy, xy, xf, yf = (_kutu(q) for q in (dx * dx, dy * dy, dx * dy, dx * fark, dy * fark))
+        xx, yy = xx + 1e-6, yy + 1e-6
+        det = xx * yy - xy * xy
+        H = H - torch.cat(((yy * xf - xy * yf) / det, (xx * yf - xy * xf) / det), 1).clamp(-1, 1)
+    return H
+
+
+def esit_aralikli(I0, I1, ts, rife, akis):
+    """rife: ts (n,1,1,1) anlarındaki RIFE kareleri; akis: RIFE'ın t=0.5 akışı (1,4,H,W). Düzeltilmiş (n,3,H,W)."""
+    I0, I1, rife, akis = I0.float(), I1.float(), rife.float(), akis.float()
+    ilk = akis[:, 2:4] - akis[:, :2]
+    H = _hareket_olc(I0, I1, ilk)
+    hata = _kutu((_tasi(I1, H / 2) - _tasi(I0, -H / 2)).abs().mean(1, keepdim=True))
+    rife_hata = _kutu((_tasi(I1, akis[:, 2:4]) - _tasi(I0, akis[:, :2])).abs().mean(1, keepdim=True))
+    pay = ((YAVAS_PX - H.norm(dim=1, keepdim=True)) / (YAVAS_PX / 2)).clamp(0, 1)
+    pay = pay * ((1.15 * rife_hata + 0.004 - hata) / 0.004).clamp(0, 1)          # iki kare RIFE'daki kadar örtüşmeli
+    pay = _kutu(pay * ((H - ilk).norm(dim=1, keepdim=True) < 2), 6)
+    kareler = []
+    for t, r in zip(ts, rife):          # tek tek: 1080p'de bellek taşmasın
+        kareler.append(r[None] * (1 - pay) + pay * (_tasi(I0, -t * H) * (1 - t) + _tasi(I1, (1 - t) * H) * t))
+    return torch.cat(kareler)
+
+
 def kare_okuyucu(yol, q):
     cap = cv2.VideoCapture(yol)
     while True:
@@ -110,6 +161,8 @@ def main():
     p.add_argument("--model", default=VARSAYILAN_MODEL, help="4.26 (varsayılan) | 4.25 | 4.26-heavy | klasör yolu")
     p.add_argument("--scale", type=float, default=0, help="Akış çözünürlüğü: 0=otomatik (4K'da 0.5), 0.5, 1.0")
     p.add_argument("--sahne", type=float, default=0.2, help="Sahne kesmesi eşiği (0 kapatır)")
+    p.add_argument("--kesmeler", default="", help="Bilinen sahne başlangıçları (kaynak kare no, virgülle): benzer sahneler "
+                                                  "arasındaki kesmeyi --sahne eşiği kaçırıp iki sahneyi karıştırıyordu")
     p.add_argument("--fp32", action="store_true", help="GPU'da fp16 yerine fp32 (daha yavaş, neredeyse aynı)")
     p.add_argument("--crf", type=int, default=18); p.add_argument("--preset", default="medium")
     p.add_argument("--ses", default=None, help="Sesin alınacağı dosya (varsayılan: --video)")
@@ -118,6 +171,8 @@ def main():
                         "yeniden kodlama geçişi ve onun kalite kaybı olmasın)")
     p.add_argument("--cpu", action="store_true", help="Test için CPU'da çalıştır")
     a = p.parse_args()
+
+    kesmeler = {int(k) for k in a.kesmeler.split(",") if k}
 
     dev = torch.device("cpu" if a.cpu or not torch.cuda.is_available() else "cuda")
     torch.set_grad_enabled(False)
@@ -197,16 +252,17 @@ def main():
         if len(ara) < len(ts): wq.put(f0)  # tam kaynak karesine denk gelen an
         I1 = None
         if ara:
-            if a.sahne > 0 and sahne_farki(f0, f1) > a.sahne:
+            if i + 1 in kesmeler or a.sahne > 0 and sahne_farki(f0, f1) > a.sahne:
                 kesme += 1
                 for t in ara: wq.put(f0 if t < 0.5 else f1)
             else:
                 if I0 is None: I0 = tens(f0)
                 I1 = tens(f1)
-                x = torch.cat((I0, I1), 1).expand(len(ara), -1, -1, -1)
-                tt = torch.tensor(ara, device=dev).view(-1, 1, 1, 1)
+                x = torch.cat((I0, I1), 1).expand(len(ara) + 1, -1, -1, -1)
+                tt = torch.tensor([*ara, 0.5], device=dev).view(-1, 1, 1, 1)     # sonuncusu hareket ölçümü için
                 with torch.autocast("cuda", dtype=torch.float16, enabled=half):  # grid_sample fp32 kalır
-                    out = m(x, tt, sl)[2][-1]
+                    akis, _, cikan = m(x, tt, sl)
+                out = esit_aralikli(I0, I1, tt[:-1], cikan[-1][:-1], akis[-1][-1:])
                 wq.put((out[:, :, :h, :w].clamp(0, 1) * 255.).round().byte())
                 uretilen += len(ara)
         I0 = I1  # hesaplanmadıysa bir sonraki çiftte gerekirse hesaplanır

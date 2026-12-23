@@ -43,6 +43,7 @@ p = argparse.ArgumentParser(); p.add_argument("--video", required=True); p.add_a
 p.add_argument("--fps", type=int, default=60)
 p.add_argument("--hedef", choices=list(HEDEFLER), default="1080p", help="Çıktı boyutu: 1080p (1920x1080) | 4k (3840x2160)")
 p.add_argument("--rife-model", default=os.environ.get("RIFE_MODEL", "4.26"), help="4.26 (varsayılan) | 4.25 | 4.26-heavy (pod A/B: fayda yok, ~3x+ yavaş — elle seçilir, varsayılan değil)")
+p.add_argument("--kesmeler", default="", help="Bilinen sahne başlangıçları (kaynak kare no, virgülle); RIFE'a aktarılır")
 p.add_argument("--upscaler", "--yukseltici", dest="yukseltici", choices=["esrgan", "seedvr2"],
                default=os.environ.get("HD60_UPSCALER", "esrgan"), help="esrgan = hızlı (varsayılan), seedvr2 = maksimum kalite")
 p.add_argument("--seedvr2-batch", type=int, default=33, help="SeedVR2 birlikte işlenen kare (4n+1). Büyük = daha tutarlı, daha çok VRAM")
@@ -146,7 +147,7 @@ _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py
 if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
     kaynak = os.path.join(tmp, "fps.mp4")
     subprocess.run([sys.executable, _RIFE, "--video", a.video, "--out", kaynak, "--fps", str(a.fps),
-                    "--model", a.rife_model, "--crf", "0", "--preset", "ultrafast"], check=True)
+                    "--model", a.rife_model, "--kesmeler", a.kesmeler, "--crf", "0", "--preset", "ultrafast"], check=True)
     print(f"[i] Kaynak {src_fps:.2f} fps -> {a.fps} fps (büyütmeden önce, RIFE)")
     src_fps = float(a.fps)
 # Kaynak hedef fps'e çok yakınsa (birleştirilmiş 60 fps klipler cv2'de 59.998 okunur) tam hedefe sabitlenir:
@@ -415,6 +416,7 @@ if not DOGRUDAN:
     # RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar
     subprocess.run([sys.executable, _RIFE,
                     "--video", up, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
+                    "--kesmeler", a.kesmeler if kaynak == a.video else "",      # yukarıda fps değiştiyse kare no'lar tutmaz
                     "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else [])], check=True)
 if _vf:
     print(f"[✓] Renk/başlık/altyazı son kodlamada uygulandı ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''})")

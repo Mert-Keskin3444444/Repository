@@ -145,6 +145,29 @@ def test_ton_once_senaryonun_seciminden_sonra_sozden_sonra_tarzdan_gelir():
     assert oa.ruh_bul("Eski bir mektup", "epic battle", "", "sinematik") == "macera"
 
 
+def test_altyazi_grup_boyunca_ayni_satirlarda_kalir(tmp_path):
+    k = [(0.0, 0.4, "Baykuş,"), (0.5, 0.9, "kırık"), (1.0, 1.5, "kanatlarını"), (2, 2.4, "Son"), (2.4, 2.8, "anda.")]
+    yol = tmp_path / "a.ass"
+    u.ustyazi_yaz(k, 1080, 1920, "x", 3.0, str(yol))
+    metin = yol.read_text(encoding="utf-8")
+    satir = [re.sub(r"\{[^}]*\}", "", x.split(",,", 2)[-1]) for x in metin.splitlines() if x.startswith("Dialogue: 0")]
+    assert "WrapStyle: 2" in metin and len(set(satir[:3])) == 1 and satir[0].count("\\N") == 1 and "\\N" not in satir[3]
+
+
+def test_buyutme_calismazsa_sebep_nota_yazilir_ve_kesmeler_iletilir(tmp_path, monkeypatch):
+    komutlar, notlar = [], []
+    monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable,))
+    monkeypatch.setattr(u, "ESRGAN_X2", str(tmp_path / "x2.pth"))
+    monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0})
+
+    def calistir(cmd, zaman, ortam):
+        komutlar.append(cmd)
+        return (1, "CUDA yok") if any("hd60.py" in str(c) for c in cmd) else (1, "") if cmd[0] == "curl" else (0, "")
+    assert u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240])
+    assert "CUDA yok" in notlar[0] and notlar[0].startswith("DİKKAT") and notlar[1] == "60 fps RIFE"
+    assert all(c[c.index("--kesmeler") + 1] == "120,240" for c in komutlar if any(str(x).endswith(("hd60.py", "rife_interp.py")) for x in c))
+
+
 def test_her_tonun_anlaticisi_ve_muzigi_var():
     import muzik_kutuphanesi as mk
     worker = (Path(oa.__file__).parent / "telegram" / "cloudflare_worker.js").read_text(encoding="utf-8")
