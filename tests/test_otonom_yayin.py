@@ -1,4 +1,5 @@
 """Otonom daemon + YouTube yayını: başlık/açıklama/yorum, yeniden üretim koruması, pod kapanışı."""
+import http.client
 import io
 import json
 import shutil
@@ -236,6 +237,37 @@ def test_ilerlemeyen_yukleme_sonsuza_dek_donmez(tmp_path, monkeypatch):
     with pytest.raises(urllib.error.HTTPError):
         y._parcali_yukle(str(video), "t", {}, bekle=beklemeler.append)
     assert beklemeler == [2, 4, 8, 16, 32]
+
+
+@pytest.mark.parametrize("kopuk", [http.client.IncompleteRead(b"{"), b'{"id": "V'])
+def test_yarida_kesilen_yanit_ikinci_kopya_yukletmez(monkeypatch, tmp_path, kopuk):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"0123456789")
+    araliklar = []
+
+    class Yanit(io.BytesIO):
+        headers = {"Location": "oturum"}
+
+        def read(self, *a):
+            if isinstance(kopuk, Exception) and len(araliklar) == 1:
+                raise kopuk
+            return super().read(*a)
+
+    def istek(url, token, data=None, method="GET", tur="", ek=None, timeout=30):
+        if method == "POST":
+            return Yanit(b"")
+        araliklar.append(ek["Content-Range"])
+        return Yanit(kopuk if len(araliklar) == 1 and isinstance(kopuk, bytes) else b'{"id": "VID"}')
+
+    monkeypatch.setattr(y, "_istek", istek)
+    assert y._parcali_yukle(str(v), "t", {}, bekle=lambda s: None) == "VID"
+    assert araliklar == ["bytes 0-9/10", "bytes */10"]
+
+
+def test_etiketler_youtube_toplam_sinirinda():
+    metin = {"baslik": "B", "aciklama": "a", "etiketler": [f"{i}" + "x" * 90 for i in range(8)] + ["kisa"]}
+    t = y.youtube_snippet(metin, True)["tags"]
+    assert sum(len(e) + 1 for e in t) <= 500 and {"shorts", "kisa"} <= set(t)
 
 
 def test_uzun_turkce_aciklama_youtube_bayt_sinirinda():

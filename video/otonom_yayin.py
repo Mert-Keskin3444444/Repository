@@ -5,6 +5,7 @@ Yeni kuyruk işleri metinleri yapısal alanlarda taşır. Eski işlerdeki düz m
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -80,6 +81,16 @@ def is_metinleri(job: dict) -> dict:
     }
 
 
+def _etiket_sigdir(etiketler: list[str], sinir: int = 480) -> list[str]:
+    """YouTube etiketlerin toplamı 500 harfi geçince videoyu hiç kabul etmez; sığmayan etiket atlanır."""
+    out, toplam = [], 0
+    for e in etiketler:
+        if toplam + len(e) + 1 <= sinir:
+            out.append(e)
+            toplam += len(e) + 1
+    return out
+
+
 def youtube_snippet(metin: dict, dikey: bool) -> dict:
     etiketler = list(dict.fromkeys(
         (["shorts"] if dikey else []) + [e for e in metin["etiketler"] if e and e.lower() != "shorts"] + ["yapayzeka", "SessizKazanç"]
@@ -92,7 +103,7 @@ def youtube_snippet(metin: dict, dikey: bool) -> dict:
     return {
         "title": metin["baslik"][:100],
         "description": aciklama.encode()[:4900].decode(errors="ignore"),  # YouTube sınırı karakter değil 5000 bayt
-        "tags": etiketler[:12],
+        "tags": _etiket_sigdir(etiketler[:12]),
         "categoryId": "24",
         "defaultLanguage": "tr",
         "defaultAudioLanguage": "tr",
@@ -169,8 +180,8 @@ def _parcali_yukle(yol: str, token: str, meta: dict, bekle=time.sleep) -> str:
                 elif exc.code < 500 and exc.code != 429:
                     raise
                 son = exc
-            except (urllib.error.URLError, OSError) as exc:
-                son = exc
+            except (OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
+                son = exc           # yanıt yarıda kesildiyse video alınmış olabilir: sorgu aynı videoyu döndürür, ikinci kopya açılmaz
             hata += 1
             if hata > 5:
                 raise son
