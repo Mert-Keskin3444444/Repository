@@ -686,3 +686,18 @@ test("AI isteği + yanıt payı Groq'un dakikalık 8000 token sınırını aşma
     assert.ok(harf / 2.9 + g.max_tokens <= 7901 && g.max_tokens > 3000, `${harf} ${g.max_tokens}`);
   }
 });
+
+test("gökyüzü rengi yalnız dünya tarifinden gelir; sahnede farklı renk yazılırsa yeniden yazdırılır", async () => {
+  const uret = async (ek) => {
+    const p = paket(3);
+    p.sahneler[1].prompt += ek;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.son().text;
+  };
+  assert.match(await uret(" The clouds are tinted violet above the trees."), /gökyüzü rengi değişiyor/);
+  assert.match(await uret(" A pink sky opens above the trees."), /gökyüzü rengi değişiyor/);
+  // Dünya tarifindeki renk ve gökyüzüyle ilgisiz renk serbesttir.
+  assert.doesNotMatch(await uret(" Deep green clouds of mist roll past."), /gökyüzü/);
+  assert.doesNotMatch(await uret(" Its red scarf snaps in the wind."), /gökyüzü/);
+});

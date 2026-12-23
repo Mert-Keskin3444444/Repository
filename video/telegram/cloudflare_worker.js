@@ -450,6 +450,9 @@ const VAKITLER = {
   alaca: /\b(sunset|sunrise|dusk|dawn|twilight|golden hour|blue hour)\b/i,
   gunduz: /\b(midday|noon|daylight|daytime|bright sun|afternoon|morning)\b/i,
 };
+// Sahne metni "clouds tinted violet" deyince gökyüzü yalnız o sahnede mora dönüyor (gerçek görüntü modelinde görüldü).
+const GOK_RENGI = /\b(?:sky|skies|clouds?|horizon)\b(?:\W+\w+){0,3}?\W+(violet|purple|pink|red|crimson|orange|gold|golden|green|teal|turquoise|yellow|magenta)\b|\b(violet|purple|pink|red|crimson|orange|gold|golden|green|teal|turquoise|yellow|magenta)\W+(?:\w+\W+)?(?:sky|skies|clouds?|horizon)\b/gi;
+const gokRengiDegisen = (sahne, dunya) => [...sahne.matchAll(GOK_RENGI)].some((m) => !dunya.toLowerCase().includes((m[1] || m[2]).toLowerCase()));
 const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test(metin));
 
 // Sıra: kahraman, dünya, sahne, görsel stil. Sınır aşılırsa sahnenin sonundan TAM cümle atılır; stil hiç kesilmez.
@@ -487,6 +490,7 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   const kusurlar = [];
   if (kelimeSay(karakter) < 10) kusurlar.push("sabit kahraman tarifi yok");
   if (new Set(vakitler([gorsel, dunya, ...ham.slice(0, sahneSayisi).map((x) => x.prompt)].join(" "))).size > 1) kusurlar.push("sahnelerde vakit değişiyor");
+  if (ham.slice(0, sahneSayisi).some((x) => gokRengiDegisen(x.prompt, dunya))) kusurlar.push("gökyüzü rengi değişiyor");
   if (kelimeSay(dunya) < 8) kusurlar.push("sabit mekân tarifi yok");
   if (sahneler.some((x) => kelimeSay(x.prompt) < PROMPT_MIN_KELIME)) kusurlar.push("kısa prompt");
   if (sahneler.some((x) => x.prompt.length > PROMPT_MAX_HARF)) kusurlar.push("sınırı aşan prompt");
@@ -517,7 +521,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce) {
     env,
     "Sen film setindeki devamlılık (continuity) editörüsün. Verilen video paketindeki çelişkileri düzeltir, gerisine dokunmazsın. SADECE geçerli JSON döndür.",
     `Konu: "${konu}"\nPaket:\n${JSON.stringify({ ...ham, ...(stil.karakter ? { karakter: stil.karakter } : {}) })}\n\n${kusurlar.length ? `Bu pakette bulunan ve mutlaka düzeltmen gereken kusurlar: ${kusurlar.join(", ")}.\n` : ""}Şunları sırayla denetle, çelişeni düzelt:\n` +
-      "1. Her prompt'taki yer, ana nesne, ışık, hava ve vakit dunya alanıyla aynı mı?\n" +
+      "1. Her prompt'taki yer, ana nesne, ışık, hava ve vakit dunya alanıyla aynı mı? Gökyüzü ve bulut rengi yalnız dunya alanında geçsin.\n" +
       "2. Kahramanın kıyafeti, eşyası ve yaşı karakter alanıyla aynı mı? Prompt'lar kıyafet değiştirmesin.\n" +
       "3. Her sahne öncekinin bıraktığı yerden mi sürüyor? Elindeki nesne sebepsiz kaybolup belirmesin.\n" +
       "4. Her seslendirme cümlesi kendi sahnesinde GÖRÜLEN şeyi mi anlatıyor? Bütün cümleler aynı anlatıcı ve aynı zaman kipinde mi?\n" +
@@ -563,8 +567,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına okununca da merak ettirsin ve insanların arayacağı anahtar sözcüğü doğal biçimde içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel; hepsi videoyla gerçekten ilgili.\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
-    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"), insan kolu, eli veya parmağı yazma, eşyayı gagası, pençesi veya patisiyle tutsun. Kırık kanat gibi vücuttan ayrı bir nesne sanılabilecek parça tarif etme. Kahraman yoksa ana nesneyi tarif et.\n' +
-    '"dunya": 38-50 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi, rengi ve aşınması; günün TEK vakti, hava durumu, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
+    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"), insan kolu, eli veya parmağı yazma, eşyayı gagası, pençesi veya patisiyle tutsun; kuş iki ayaklıdır (\"lands on its two feet\", \"grips it in its beak\" yaz, \"slams its claws\" yazma). Kırık kanat gibi vücuttan ayrı bir nesne sanılabilecek parça tarif etme. Kahraman yoksa ana nesneyi tarif et.\n' +
+    '"dunya": 38-50 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi, rengi ve aşınması; günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
     '"kurgu": önce hikâyeyi kur, her alan tek kısa Türkçe cümle: {"amac": kahramanın hemen şimdi ulaşmak istediği somut şey ve neden acele ettiği, "engel": yolunu kesen, gözle görülen ve giderek büyüyen şey, "donus": her şeyi değiştiren beklenmedik olay, "final": amacın sonucu ve akılda kalan sürpriz}. Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Konu ne kadar sakin olursa olsun bir olay ve ilerleme bulunsun; bilgi uydurma.\n' +
     `"anlatici": hikâyenin genel duygusuna en uygun anlatıcı sesi; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n` +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","prompt"}.\n` +
@@ -575,7 +579,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç (sıçrayan su, savrulan yaprak, çöken taş), yönü ve hızıyla.\n" +
     "  4) MİKRO DOKU: o anda en yakında görünen yüzeyin gözle ancak fark edilen ayrıntısı (gözenek, tüy telciği, pas zerresi, su damlasındaki yansıma, ahşabın lifi).\n" +
     "  5) MEKÂN: ön, orta ve arka planda tam olarak ne olduğu ve kahramana göre yeri.\n" +
-    "  6) IŞIK VE HAVA: kaynağı, yönü, sertliği, düşen gölge, yüzeydeki yansıma; havadaki toz, sis veya kıvılcımın akış yönü.\n" +
+    "  6) IŞIK VE HAVA (gökyüzü, bulut ve ışığın RENGİNİ yazma, o yalnız dunya alanında geçer): kaynağı, yönü, sertliği, düşen gölge, yüzeydeki yansıma; havadaki toz, sis veya kıvılcımın akış yönü.\n" +
     "  7) KAMERA: çekim ölçeği, lens, yükseklik ve olayla birlikte akan TEK kamera hareketi (fast tracking shot, low-angle push-in, sweeping orbit, crane up; durağan kamera yok), netliğin nerede olduğu ve duygu.\n" +
     "  Ayrıntılar hareketle aynı anı anlatsın, birbiriyle çelişmesin. " +
     `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
