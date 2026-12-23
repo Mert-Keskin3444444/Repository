@@ -17,52 +17,83 @@ IKINCI_DB, IC_DB = -5.0, -6.0       # aynı sahnedeki ikinci ses / içeriden duy
 IC_KESIM_HZ = 500.0
 GECIS_SN = 0.6                      # sahneler arası yumuşak geçiş (kesmenin iki yanına yayılır)
 
-# Yağmayan yağmur, esmeyen fırtına: eşya adları, benzetmeler, bitmiş ya da olmayan hava, renk adları
-_SAHTE = re.compile(
-    r"\b(?:no|without|not|never|after(?: the| a)?|before(?: the| a)?)\s+(?:\w+\s+)?(?:thunder|rain|snow)?(?:storms?|rain|traffic|fire|flames|waves|birds?)\b"
-    r"|\b(?:storm|rain|fire|thunder)[ -](?:lanterns?|lamps?|doors?|drains?|shutters?|barrels?|boots|coats?|gutters?|soaked|slicked|slick|washed|streaked|trucks?"
-    r"|engines?|escapes?|extinguishers?|hydrants?|stations?)\b"
-    r"|\b(?:solar|dust|sand|snow|magnetic|meteor|ice|fire)[ -]storms?\b|\brains? of \w+|\btraffic (?:lights?|cones?|signs?)\b|\bjungle gyms?\b|\blive[ -]?streams?\b"
-    r"|\bstorms? of (?!rain|thunder|lightning)\w+|\blightning[ -](?:bugs?|fast|speed|quick)\b"
-    r"|\b(?:sea|ocean|forest|river)[ -](?:of|green|blue|foam green|salt|glass|shells?)\b(?: \w+)?|\b(?:streams?|rivers?) of (?!water)\w+"
-    r"|\b(?:beach balls?|river ?beds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b"
-    r"|\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+"
-    r"|\b(?:like|as if) [^.,;]+", re.I)
+# Yağmayan yağmur, esmeyen fırtına: eşya adları, benzetmeler, bitmiş ya da uzaktaki hava, renk adları, fiiller
+_YAGMUR_SIFATI = (r"heavy|hard|light|cold|warm|steady|soft|gentle|torrential|pouring|driving|freezing|thin|fine|thick|dark|icy|fierce|lashing|relentless|endless"
+                  r"|constant|tropical|monsoon|summer|spring|autumn|winter|night|evening|morning|the|of|in|and|with|by|as|while|through|under")
+_UZAK = r"approach\w*|brew\w*|gather\w*|loom\w*|coming|arriv\w*|building|on the horizon|in the distance|far away"
+_BITTI = r"stopp?\w*|end(?:s|ed|ing)|clear(?:s|ed|ing)|pass(?:es|ed|ing)|fad(?:es|ed|ing)|over\b"
+_SAHTE = re.compile("|".join((
+    r"\b(?:no|without|not|never|after(?: the| a)?|before(?: the| a)?)\s+(?:\w+\s+)?(?:thunder|rain|snow)?(?:storms?|rain|traffic|fire|flames|waves|birds?)\b",
+    r"\b(?:storm|rain|fire|thunder|lightning)[ -](?:lanterns?|lamps?|doors?|drains?|shutters?|barrels?|boots|coats?|gutters?|soaked|slicked|slick|washed|streaked"
+    r"|trucks?|engines?|escapes?|extinguishers?|hydrants?|stations?|chas\w+|gr[ae]y|blue|clouds?|troopers?|shaped|bugs?|fast|speed|quick|bolt (?:logo|tattoo|emblem|symbol))\b",
+    r"\b(?:solar|dust|sand|snow|magnetic|meteor|ice|fire)[ -]storms?\b", r"\bstorms? of (?!rain|thunder|lightning)\w+", r"\bstormy (?:eyes|gaze|face|mood|expression|look|temper)\b",
+    # Yağan şey yağmur değil: "sparks rain down", "dust rains from the ceiling", "a rain of petals"
+    r"\brains? of \w+", r"(?<!\bthe )(?<!\bmonsoon )\brains\b", r"\b\w*[^\Ws]s rain\b(?!-)",
+    rf"\b(?!(?:{_YAGMUR_SIFATI})\b)\w+ rain (?:down|from)\b",
+    # Fiil olan storm ve thunder: "he storms out", "they storm the gate", "hooves thunder past", "the thunder of hooves"
+    r"\bstorm (?:the|out|into|through|past|toward\w*|his|her|their|an?)\b", r"\bthunder of (?!the storm|a storm)\w+(?: \w+)?",
+    r"\b\w*[^\Ws]s thunder\b", r"\bthunder (?:past|down|across|along|through|toward\w*|by|over)\b",
+    # Uzaktaki, yaklaşan ya da bitmiş hava duyulmaz
+    rf"\b(?:thunder|rain)?(?:storms?|thunder|lightning|rain) (?:(?:is|was|has|had|just|finally|slowly|now|already|been) )*(?:{_UZAK}|{_BITTI})",
+    r"\b(?:approaching|distant|faraway|far-?off|gathering|coming|looming|brewing|passing|recent)[ ,](?:\w+ )?(?:(?:thunder|rain)?storms?|thunder|lightning|rain)\b",
+    # Elden, kılıçtan çıkan şimşek
+    r"\blightning (?:\w+ ){0,4}(?:hands?|fingers?|fingertips|fists?|palms?|sword|blade|eyes)\b", r"\b(?:hands?|fingers?|fingertips|fists?|palms?|sword|blade|eyes)\b[^.,;]{0,30}\blightning\b",
+    r"\btraffic (?:lights?|cones?|signs?|control\w*)\b", r"\b(?:air|data|network|internet|web) traffic\b", r"\b(?:jungle gyms?|concrete jungle|kelp forests?|live[ -]?streams?)\b",
+    r"\b(?:sea|ocean|forest|river)[ -](?:of|green|blue|foam green|salt|glass|shells?)\b(?: \w+)?", r"\b(?:streams?|rivers?|waves?) of (?!water)\w+",
+    r"\b(?:sea|ocean|beach|forest|jungle|river)[ -](?:levels?|captains?|themed|wallpapers?|murals?|paintings?|posters?|prints?|towels?|balls?|umbrellas?|houses?|beds?|views?)\b",
+    r"\bdeep[ -]sea \w+", r"\bcoast guards?\b", r"\bcaves? in\b", r"\bdr(?:y|ied)[ -](?:up )?(?:river|creek|stream|brook|waterfall)s?\b",
+    r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
+    r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
+    r"\b(?:like|as if) [^.,;]+")), re.I)
 _KELIME = {
     "sualti": r"underwater|undersea|sea ?floor|ocean floor|seabed|coral reefs?|beneath the (?:waves|surface of the (?:sea|ocean))",
-    "firtina": r"thunder(?:storms?|claps?|clouds?|ing|s)?|lightning|storm(?:s|y)?|rainstorms?|hurricane|typhoon|tempest",
-    "yagmur": r"rain(?:s|y|ing|fall|drops?)?|downpour|drizzl\w+",
-    "dalga": r"sea|seas|ocean|seaside|seashore|shoreline|surf|beach|harbou?r|coast|coastal|tidal waves?|(?:crashing|massive|giant|huge|towering) waves?",
-    "dere": r"rivers?|(?:a|the|mountain|forest|rushing|babbling|shallow|narrow|small|clear) (?:\w+ )?stream|creek|brook|waterfalls?|rapids",
+    "firtina": r"thunder(?:storms?|claps?)?|lightning|storm|stormy|rainstorms?|hurricane|typhoon|tempest",
+    "yagmur": r"rain(?:s|y|fall|drops?)?|it(?:'s| is| was) (?:still |now )?raining|downpour|drizzl\w+",
+    "dalga": r"sea|seas|ocean|seaside|seashore|shoreline|surf|beach|harbou?r|coast|coastal (?:\w+ )?(?:village|town|cliffs?|rocks|waters|path)"
+             r"|tidal waves?|(?:crashing|massive|giant|huge|towering) waves?",
+    "dere": r"rivers?|(?:a|the|mountain|forest|rushing|babbling|shallow|narrow|small|clear) (?:\w+ )?(?:stream|brook)|creek|waterfalls?|rapids",
     "magara": r"caves?|caverns?|dungeons?|catacombs?|sewers?",
     "trafik": r"traffic|highway|freeway|taxis?|downtown|busy (?:\w+ )?(?:street|avenue|road)s?",
-    "ates": r"campfires?|bonfires?|fireplaces?|hearth|(?:crackling|roaring) (?:fire|flames)",
     "kus": r"(?:rain)?forests?|woods|woodlands?|jungle|meadows?|birdsong|(?:singing|chirping) birds?",
     "gece": r"crickets",
 }
 _KELIME = {ad: re.compile(rf"\b(?:{k})\b", re.I) for ad, k in _KELIME.items()}
+_UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar)\b", re.I)
+_YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
+_ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
+_AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)
 _GECE = re.compile(r"\b(?:night|midnight|moonlit|moonlight|nighttime)\b", re.I)
 _ACIK = re.compile(r"\b(?:clear|cloudless|sunny|bright blue) (?:\w+ )?sk(?:y|ies)\b|\bbright sun(?:ny|light|shine)?\b|\bsunny\b", re.I)
 _KIS = re.compile(r"\b(?:snow\w*|winter\w*|frozen|icy|blizzard)\b", re.I)
 _IC = re.compile(r"\b(?:\w*rooms?|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
                  r"|corridor|office|bakery|factory|hospital|apartment|spaceship|spacecraft|submarine|warehouse|theat(?:er|re)|church|prison|cell)\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
-_HAVA, _MEKAN = ("firtina", "yagmur"), ("dalga", "dere", "magara", "trafik", "ates", "kus", "gece")
-_ICERIDE_NET = {"ates", "magara", "sualti"}         # sesin kendisi içeride
+_HAVA, _MEKAN = ("firtina", "yagmur"), ("dalga", "dere", "magara", "trafik", "kus", "gece")
+_ICERIDE_NET = {"magara", "sualti"}         # sesin kendisi içeride
 
 
 def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     """[(kayıt, boğuk mu, ek dB)], en çok iki ses. yer: sahnenin geçtiği yerin tarifi, eylem: o sahnede olan."""
     metin = _SAHTE.sub(" ", f"{yer} . {eylem}")
     var = {ad for ad, k in _KELIME.items() if k.search(metin)}
+    if _UZAY.search(metin):
+        return []
+    if _AKVARYUM.search(metin):
+        var -= {"sualti", "dalga"}
+    if _ISSIZ.search(metin):
+        var -= {"trafik"}
     if _ACIK.search(yer):                           # açık havada "thunder" bir benzetme ya da ayak sesidir
         var -= set(_HAVA)
     if "sualti" in var:
         return [("sualti", False, 0.0)]
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
         var = var - {"kus"} | {"gece"}
-    if _KIS.search(metin) or var & set(_HAVA):      # karda ve yağmurda ikisi de susar
+    if _KIS.search(metin) or _YANGIN.search(metin) or var & set(_HAVA):      # karda, yangında ve yağmurda ikisi de susar
         var -= {"kus", "gece"}
+    if _KIS.search(metin):                          # donmuş dere akmaz
+        var -= {"dere"}
+    if re.search(r"\bfrozen\b", metin, re.I):
+        var -= {"dalga"}
     icerde = bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(yer.split(",")[0])))
     sec = [next((a for a in _HAVA if a in var), None), next((a for a in _MEKAN if a in var), None)]
     if icerde:                                      # önce odanın kendi sesi

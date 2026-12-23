@@ -30,7 +30,8 @@ def adlar(yer, eylem=""):
     ("A sunlit pine forest", ["kus"]), ("A dense forest at midnight", ["gece"]),
     ("A snowy forest at midnight", []), ("A rainforest in heavy rain", ["yagmur"]),
     ("A coral reef deep underwater, a storm above", ["sualti"]),
-    ("A campfire on a rocky hill", ["ates"]), ("A modern downtown with heavy traffic", ["trafik"]),
+    ("A night street, cold rain down the windows", ["yagmur"]), ("A pier, it is raining", ["yagmur"]), ("Sheets of rain from black clouds", ["yagmur"]),
+    ("A village by a wide river", ["dere"]), ("Lightning strikes the tower", ["firtina"]), ("A modern downtown with heavy traffic", ["trafik"]),
     ("Inside a wide cavern with wet walls", ["magara"]),
 ])
 def test_yere_uyan_ses(yer, beklenen):
@@ -44,6 +45,12 @@ def test_yere_uyan_ses(yer, beklenen):
     "A painting of a stormy sea on a white wall", "Her hair moves like ocean waves", "A sea-green dress", "A snow globe", "A dust storm on Mars",
     "A red raincoat on a hook", "Rain boots by the door", "A fire truck and a fire station", "A bird house on a desk", "A season of research",
     "Wooden shelves and a forest green sofa", "A meteor rain of petals", "An empty desert at noon",
+    "Dust rains from the ceiling", "Sparks rain down", "Coins rain from the ceiling", "Arrows rain down on them", "Glowing ash rain down around her",
+    "Embers raining over the square", "He storms out of the room", "He storms the gate", "The soldiers storm the gate", "The thunder of hooves",
+    "Thundering horses", "Hooves thunder past", "Rain has just stopped, puddles on the street", "The storm has passed", "A storm is approaching on the horizon",
+    "Distant thunder", "Storm clouds gather", "A space station above a stormy planet", "The storm chaser's garage", "Lightning crackles around her fingers",
+    "A forest fire tearing through pine trees", "A village by a frozen river", "An aquarium with coral reef decorations", "A deep-sea lab",
+    "Coast Guard headquarters", "A coastal desert, dry air", "An abandoned highway", "A frozen sea", "An air traffic control tower",
 ])
 def test_yanlis_eslesme_yok(metin):
     assert adlar(metin) == [] and adlar("A plain white studio.", metin) == []
@@ -53,11 +60,11 @@ def test_acik_havada_gok_gurlemez():
     assert adlar("An abandoned sky-city, midday with bright sun, clear sky", "Its wings beat with distant thunder") == []
 
 
-def test_iceride_hava_boguk_ve_kisik_ates_net():
+def test_iceride_hava_boguk_ve_kisik_magara_net():
     (ad, boguk, db), *_ = o.sahne_sesleri(ODA)
     assert (ad, boguk) == ("firtina", True) and db <= -6
-    sesler = o.sahne_sesleri("Inside a wooden cabin, a fireplace glowing, rain on the window")
-    assert sesler[0] == ("ates", False, 0.0) and sesler[1][:2] == ("yagmur", True)
+    sesler = o.sahne_sesleri("Inside a deep cave, heavy rain outside")
+    assert sesler[0] == ("magara", False, 0.0) and sesler[1][:2] == ("yagmur", True)
 
 
 def test_plan_sahnenin_kendi_yerine_bakar():
@@ -75,7 +82,7 @@ def test_kayitlar_cc0_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
     assert {k["tur"] for k in kat} == set(o._KELIME)
     for k in kat:
-        assert k["lisans"] == "CC0-1.0" and re.match(r"https://(opengameart|freesound)\.org/", k["kaynak_url"]) and k["ad"]
+        assert k["lisans"] == "CC0-1.0" and re.match(r"https://opengameart\.org/content/", k["kaynak_url"]) and k["ad"]
         x = oa._wav_oku(str(o.DIZIN / k["dosya"]))
         assert abs(len(x) / oa.SR - k["sure"]) < 0.1 and np.sqrt(np.mean(x ** 2)) > 0.03
     assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 5e6

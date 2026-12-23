@@ -3,32 +3,32 @@
   "dosya": "firtina.opus",
   "tur": "firtina",
   "lisans": "CC0-1.0",
-  "kaynak_url": "https://freesound.org/people/florianreichelt/sounds/447809/",
-  "ad": "Light rain and thunder / florianreichelt",
-  "sure": 40.0
+  "kaynak_url": "https://opengameart.org/content/rain-long-thunder",
+  "ad": "Rain and long thunder / rain-thunder.ogg",
+  "sure": 28.0
  },
  {
   "dosya": "yagmur.opus",
   "tur": "yagmur",
   "lisans": "CC0-1.0",
-  "kaynak_url": "https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min",
-  "ad": "AustralWaves / 01 Rainy Morning Wyoming",
-  "sure": 40.0
+  "kaynak_url": "https://opengameart.org/content/rain-long-thunder",
+  "ad": "Rain and long thunder / rain-thunder.ogg (gök gürlemeyen baş kısmı)",
+  "sure": 18.0
  },
  {
   "dosya": "dalga.opus",
   "tur": "dalga",
   "lisans": "CC0-1.0",
-  "kaynak_url": "https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min",
-  "ad": "AustralWaves / 05 Ocean Surf Chuburna",
+  "kaynak_url": "https://opengameart.org/content/sea-and-river-wave-sounds",
+  "ad": "Waves on the Vistula / VistulaShort.mp3",
   "sure": 40.0
  },
  {
   "dosya": "dere.opus",
   "tur": "dere",
   "lisans": "CC0-1.0",
-  "kaynak_url": "https://freesound.org/people/EverydayEldritch/sounds/610726/",
-  "ad": "Running stream with rocks / EverydayEldritch",
+  "kaynak_url": "https://opengameart.org/content/park-ambiences",
+  "ad": "Park ambiences / park_ambience_river.wav",
   "sure": 40.0
  },
  {
@@ -43,9 +43,9 @@
   "dosya": "gece.opus",
   "tur": "gece",
   "lisans": "CC0-1.0",
-  "kaynak_url": "https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min",
-  "ad": "AustralWaves / 09 Night River Crickets Frogs",
-  "sure": 40.0
+  "kaynak_url": "https://opengameart.org/content/cricket-sounds",
+  "ad": "Cricket sounds / cricketsounds090613.wav",
+  "sure": 38.5
  },
  {
   "dosya": "trafik.opus",
@@ -53,14 +53,6 @@
   "lisans": "CC0-1.0",
   "kaynak_url": "https://opengameart.org/content/high-traffic-road-sounds",
   "ad": "High traffic road sounds / Crystal Games",
-  "sure": 40.0
- },
- {
-  "dosya": "ates.opus",
-  "tur": "ates",
-  "lisans": "CC0-1.0",
-  "kaynak_url": "https://freesound.org/people/HECKFRICKER/sounds/729395/",
-  "ad": "Campfire 01 / HECKFRICKER",
   "sure": 40.0
  },
  {
