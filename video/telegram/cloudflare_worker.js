@@ -8,6 +8,9 @@ import { duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, panelKomutu,
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
+import { trendKomutu } from "./trend.js";
+import { filmKomutu, filmZamanlayici } from "./film.js";
+import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
 const NETWORK_VOLUME_ID = "esp5gmxb9r";
@@ -37,6 +40,14 @@ const VIDEO_MENU = {
     [
       { text: "✍️ Kendi Konum", callback_data: "/uret_konu" },
       { text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" },
+    ],
+    [
+      { text: "🔥 Trend Avcısı", callback_data: "/trend" },
+      { text: "🎞 Uzun Video", callback_data: "/film" },
+    ],
+    [
+      { text: "🅰️🅱️ Etkileşimli Video", callback_data: "/secim" },
+      { text: "🗳 Oylar", callback_data: "/oylar" },
     ],
     [
       { text: "📋 Kuyruk", callback_data: "/kuyruk" },
@@ -198,7 +209,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan veya iş ekleyen düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -300,7 +311,7 @@ const TARZLAR = {
 };
 // Pıt serisi yalnız istenince seçilir. Prototipsiz: AI "constructor" gibi bir ad verirse tarz sayılmasın.
 const OTO_TARZLAR = Object.assign(Object.create(null), TARZLAR, { fener: undefined });
-const tarzAnahtari = (stil) => Object.keys(TARZLAR).find((k) => TARZLAR[k] === stil);
+const tarzAnahtari = (stil) => Object.keys(TARZLAR).find((k) => TARZLAR[k].ad === stil?.ad);
 const tarzBul = (t) => TARZLAR[t] || Object.values(TARZLAR).find((x) => x.ad === t) || null;
 
 // Konu tohumları: 24 kahraman x 24 mekân x 24 olay = 13.824 kombinasyon. AI bunlardan ilham alır;
@@ -596,7 +607,7 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
   const secilen = tekSatir(p?.anlatici).toLowerCase();
   const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
-  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, anlatici, stil, sahneler, kusurlar };
+  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, anlatici, stil, karakter, sahneler, kusurlar };
 }
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
@@ -632,7 +643,9 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce) {
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const bitis = Date.now() + butce;
   const dikey = ayar.yayin === "short";
-  const stil = tarzBul(tarz) || (/(^|\s)Pıt(?![\p{L}])/u.test(konu) ? TARZLAR.fener : null);
+  const secili = tarzBul(tarz) || (/(^|\s)Pıt(?![\p{L}])/u.test(konu) ? TARZLAR.fener : null);
+  // Dizinin sonraki bölümünde kahraman tarifi önceki bölümden aynen gelir, AI yeniden yazmaz.
+  const stil = secili && ayar.karakter ? { ...secili, karakter: ayar.karakter } : secili;
   const tarzSatiri = stil
     ? `Tarz: ${stil.ad} (${stil.yon})\nHer sahneye aynen eklenen görsel stil (hiçbir alan bununla çelişmesin): ${stil.gorsel}\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
     : "Tarz: konuya, duyguya ve kullanıcının istediği görünüme en uygun olanı sen seç, \"tarz\" alanına anahtarını yaz. Parantezdeki görsel stil her sahneye aynen eklenir; hiçbir alan seçtiğin stille çelişmesin:\n" +
@@ -914,7 +927,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { tgCall, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, GITHUB_REPO },
+  a: { tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -925,6 +938,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await siteKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await panelKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await asistanKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await trendKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await filmKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await secimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/kat_video") {
     await tgRender(
@@ -3115,6 +3131,8 @@ export default {
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null).catch(() => {});
+    await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
+    await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
 
     // Self-Heal yalnız Worker deploy hatasında devreye girer: yama sadece bu dosyayı değiştirebilir,

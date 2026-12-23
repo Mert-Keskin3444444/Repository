@@ -10,6 +10,7 @@
  * kalanı 15 dakikalık zamanlayıcıda yazılır. Kota: Groq ücretsiz sınırı model başınadır; senaryo büyük modeli
  * kullandığından asistan küçükten başlar ve iş yapınca ikinci kez modele sormaz.
  */
+import { secimBaslat } from "./etkilesim.js";
 import { duzenlemeYaniti, hesap, kanalOku, kisa, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -194,7 +195,7 @@ const AYARLAR = {
 const EKRANLAR = {
   panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
-  seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
+  trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
 };
 
 const ISLER = {
@@ -256,6 +257,17 @@ const ISLER = {
       const n = Math.min(5, Math.max(1, Math.round(Number(v.deger)) || 1));
       return { metin: `🏭 Pod açılacak ve konusunu benim seçeceğim ${n} video üretilecek (ücretli)`, komut: `/otofabrika ac ${n}`, onay: `🏭 ${n} Video Üret` };
     },
+  },
+  film_yap: {
+    ne: "son günlerin bitmiş bölümlerini tek uzun videoda birleştirip kuyruğa ekler (deger: gün sayısı, haftalık 7)",
+    hazirla: (o, v) => {
+      const n = Math.min(30, Math.max(1, Math.round(Number(v.deger)) || 7));
+      return { metin: `🎞 Son ${n} günün bölümleri tek filmde kuyruğa eklendi`, komut: `/film_kur ${n}`, basari: /FİLM KUYRUĞA EKLENDİ/ };
+    },
+  },
+  etkilesimli_video: {
+    ne: "A mı B mi diye biten, devamını yorumların seçtiği bölümü kuyruğa yazar (konu)",
+    hazirla: (o, v) => ({ metin: `🅰️🅱️ Etkileşimli video: ${v.konu ? tirnak(v.konu) : "hikâyeyi ben kuruyorum"}`, uzun: { is: "etkilesimli_video", konu: String(v.konu || "").trim().slice(0, 1200) } }),
   },
   seri_durdur: { ne: "seri üretimi durdurur", hazirla: () => ({ metin: "🏭 Seri üretim durduruldu", komut: "/otofabrika kapat" }) },
   pod_kapat: {
@@ -355,11 +367,12 @@ async function calistir(o, h) {
 /** Senaryo yazan işler. butce: kalan ömür (ms). */
 async function uzunIs(o, v, butce) {
   const bitis = Date.now() + butce;
-  const kart = (await gonder(o, v.is === "video_ekle" ? `⏳ Senaryo yazılıyor...\n🎬 ${v.konu || "Konuyu seçiyorum"}` : "⏳ Senaryo yeniden yazılıyor..."))?.result?.message_id;
+  const kart = (await gonder(o, v.is !== "senaryo_degistir" ? `⏳ Senaryo yazılıyor...\n🎬 ${v.konu || "Konuyu seçiyorum"}` : "⏳ Senaryo yeniden yazılıyor..."))?.result?.message_id;
   if (v.is === "senaryo_degistir") {
     const a = { ...o.a, uretimPaketi: (env, konu, tarz, ayar) => o.a.uretimPaketi(env, konu, tarz, ayar, bitis - Date.now()) };
     return duzenlemeYaniti({ ...o, a, messageId: kart }, `✏️ Senaryo isteği • #${v.id}\n`, v.metin.replace(/^\/+/, ""));
   }
+  if (v.is === "etkilesimli_video") return secimBaslat({ ...o, messageId: kart }, v.konu, bitis - Date.now());
   const { env, a } = o;
   try {
     const kayitli = await a.sihirbazAyar(env);

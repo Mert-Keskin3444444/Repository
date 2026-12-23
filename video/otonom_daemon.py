@@ -315,7 +315,19 @@ def process_job(job: dict, yt_mode: str) -> None:
     def asama(yazi: str) -> None:
         bildir({"ilerleme": {"is_id": jid, "baslik": metin["baslik"], "asama": yazi}}, deneme=1)
 
-    asama(f"1/2 Görüntü ve ses üretiliyor ({sure} sn • {res} • Ses: {tts})")
+    kaynaklar, film_notlari, short_mu = [], [], yayin_turu != "video"
+    if job.get("bolumler"):
+        import otonom_film
+
+        kaynaklar = otonom_film.bolumleri_bul(job["bolumler"], film_notlari)
+        toplam = sum(k["sure"] for k in kaynaklar)
+        short_mu = short_mu and 0 < toplam <= otonom_film.SHORT_SN
+        sure = round(toplam) or sure
+        job = {**job, "sure": sure}
+        metin["aciklama"] = "\n\n".join(x for x in (metin["aciklama"], otonom_film.bolum_listesi(kaynaklar)) if x)
+        asama(f"1/2 {len(kaynaklar)} bölüm tek filmde birleştiriliyor")
+    else:
+        asama(f"1/2 Görüntü ve ses üretiliyor ({sure} sn • {res} • Ses: {tts})")
 
     # Onceki denemede uretilip yuklenemeyen video: yeniden render etmeden yalniz yayinla
     hazir = str(job.get("hazir_video") or "")
@@ -324,8 +336,13 @@ def process_job(job: dict, yt_mode: str) -> None:
         hazir = yarim
     if hazir:
         var = os.path.isfile(hazir)
-        _yayinla_ve_bitir(job, metin, yt_mode, hazir if var else None, yayin_turu != "video", True, t0,
+        _yayinla_ve_bitir(job, metin, yt_mode, hazir if var else None, short_mu, True, t0,
                           [] if var else [f"dosya bulunamadı: {hazir}"], asama)
+        return
+
+    if job.get("bolumler"):
+        yol = otonom_film.film_yap(jid, kaynaklar, yayin_turu != "video", _run_step, film_notlari)
+        _yayinla_ve_bitir(job, metin, yt_mode, yol, short_mu, True, t0, film_notlari, asama)
         return
 
     if yayin_turu in ("short", "video"):
