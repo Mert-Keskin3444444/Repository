@@ -32,7 +32,7 @@ import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
 
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
-PARCA_SN = 5.0
+PARCA_SN = oa.PARCA_SN
 FPS = 60
 DIZILER = os.environ.get("MERT_DIZI_DIR", "/workspace/diziler")
 GORSEL_ENV = os.environ.get("MERT_GORSEL_ENV", "/workspace/envs/gorsel")
@@ -420,7 +420,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     w, h = hedef_boyut(coz, dikey)
     ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
-    notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum))
+    notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca)))
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer) if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else []
     stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
     altyazi_stili.yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass, stil, renk_)

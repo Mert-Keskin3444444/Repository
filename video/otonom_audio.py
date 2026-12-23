@@ -21,6 +21,7 @@ sys.path.insert(0, str(KOK / "runpod"))
 SR = 48000
 ILK_PAY = 0.6           # videonun ilk sözü: oynatıcı sesi açarken ilk hece kaybolmasın, müzik önce duyulsun
 ONCU_PAY = 0.6          # cümle sahnesine sığmıyorsa sahneden en çok bu kadar önce başlayabilir
+PARCA_SN = 5.0           # görüntü parçasının boyu (sn)
 KESME_PAY = 0.08        # sığıyorsa: kaydın başındaki 0,12 sn sessizlikle ilk hece kesmenin hemen ardına düşer
 ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
@@ -289,8 +290,10 @@ def yayin_seviyesi(mix: np.ndarray, olc=None) -> np.ndarray:
     return y
 
 
-def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0) -> str:
-    """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, -16 LUFS wav yazar; kullanılan müziği döndürür."""
+def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0,
+             parca_promptlari: list[str] = ()) -> str:
+    """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, -16 LUFS wav yazar; kullanılan müziği ve ortam sesini döndürür.
+    parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir."""
     import sfx_miks as sm
 
     n = int(round(yer.sure * SR))
@@ -302,6 +305,14 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
     muzik, bilgi = muzik_sec(ruh, yer.sure, tohum)
     muzik = np.pad(muzik, (0, max(0, n - len(muzik))))[:n]
     mix = ses + sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB)
+    try:
+        import otonom_ortam
+        ortam = otonom_ortam.plan(list(parca_promptlari)) if parca_promptlari else []
+        if any(ortam):
+            mix = mix + otonom_ortam.iz(ses, ortam, [i * PARCA_SN * yer.uzatma for i in range(len(ortam))], SR, _wav_oku, tohum)
+            bilgi += ", ortam " + "+".join(dict.fromkeys(a for s in ortam for a, _, _ in s))
+    except Exception as exc:        # ortam sesi süstür: kayıt eksik ya da bozuksa video onsuz çıkar
+        bilgi += f", ortam sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
     # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın
     sessiz = [k for k in sahne_kesmeleri if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + 0.04) * SR)]) > 0.01)]
     if sessiz:
