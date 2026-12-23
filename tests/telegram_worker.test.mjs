@@ -729,6 +729,11 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   const hep = await uret(["", ODA, ODA]);
   assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);
   assert.match(hep.metin, /ana mekâna hiç dönmüyor/);
+  for (const [vakit, ek] of [["at night", ", at night"], ["at sunset", ", at sunset"], ["in the bright afternoon", ", in daylight"]]) {
+    const v = await uret(["", ODA, "", ODA], { dunya: `${paket(3).dunya} ${vakit}` });
+    assert.deepEqual([v.yer[1], v.yer[3]], [oda + ek, oda + ek]);
+    assert.doesNotMatch(v.metin, /vakit değişiyor/);
+  }
   const bas = await uret(["", "", ""], { sahneler: paket(3).sahneler.map((x) => ({ ...x, prompt: "Inside the tower, it climbs. " + x.prompt })) });
   assert.ok(bas.sahneler.every((x) => x.includes(". Here inside the tower, it climbs. ")));
   // Ana mekân tarifi, yer sanılmasın diye bu iki sözcükle başlamaz.

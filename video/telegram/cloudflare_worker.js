@@ -572,7 +572,10 @@ const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test
 // Ana mekân dışında geçen sahnenin yeri. otonom_kareler.py bu cümleyi "Inside"/"Elsewhere" başlangıcından tanır, aynı yerdeki
 // sahneleri de harfi harfine aynı cümleden eşler; bu yüzden biçim burada garantiye alınır.
 const YER_BASI = /^(?:inside|elsewhere)\b[\s,:]*/i;
-function yerleriKur(sahneler) {
+function yerleriKur(sahneler, dunya) {
+  // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
+  const [vakit] = vakitler(dunya);
+  const saat = { gece: "at night", alaca: `at ${dunya.match(VAKITLER.alaca)?.[0].toLowerCase()}`, gunduz: "in daylight" }[vakit];
   const kelimeler = (x) => new Set(x.toLowerCase().match(/[a-z]{3,}/g) || []);
   const bilinen = [];
   const yerler = sahneler.map((x, i) => {
@@ -593,7 +596,7 @@ function yerleriKur(sahneler) {
   // Ana görsel en az iki sahnenin ortak mekânından çizilir: hepsi başka yerdeyse hikâye sonda ana mekâna döner.
   const anaYok = sahneler.length >= 3 && yerler.slice(1).every(Boolean);
   if (anaYok) yerler[yerler.length - 1] = "";
-  return { yerler, anaYok };
+  return { yerler: yerler.map((y) => (y && saat && !vakitler(y).length ? `${y}, ${saat}` : y)), anaYok };
 }
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), sahne, görsel stil. Sınır aşılırsa sahnenin sonundan TAM cümle atılır; stil hiç kesilmez.
@@ -624,7 +627,7 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
   if (ham.length < sahneSayisi) return null;
-  const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi));
+  const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya);
   const sahneler = ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     // Kahraman, mekân/ana nesne ve görsel stil her sahnede birebir aynı: model bunları sahneden sahneye değiştirmesin.
