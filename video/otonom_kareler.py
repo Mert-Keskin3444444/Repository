@@ -52,15 +52,19 @@ BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
 
 # Çekim ölçeği. Yalnız "waist-up shot" ya da "over-the-shoulder shot" yazınca model ana görselin tam boy kadrajını kopyalıyor;
 # neyin kadraj dışında kaldığı promptun başında söylenince gerçekten yaklaşıyor. Ölçek yazılmamışsa hiçbir şey eklenmez.
+YUZ = {"face", "eye", "eyes", "gaze", "expression", "head", "beak", "muzzle", "snout"}
+KISI = {"man", "woman", "boy", "girl", "child", "character", "hero"}
 KADRAJLAR = (
     (r"\bover[- ]the[- ]shoulder\b", "Over-the-shoulder shot, camera close behind the character: the back of the head and one shoulder "
      "fill the near side of the frame, everything below the chest is outside the frame."),
-    (r"\bclose-?ups? (?:shot )?of (?:\w+ )?(?:work|object|details?)\b|\b(?:insert|macro)\b[^.]*\bshot\b",
+    (r"\b(?:insert|macro)\b[^.,;]*\bshot\b",
      "Detail close-up from very near: the point where the action happens fills the frame."),
-    (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.]*\bshot\b|\bprofile shot\b",
+    (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.,;]*\bshot\b|\bprofile shot\b",
      "Medium close-up, the head, shoulders and chest fill the frame and everything below the chest is outside the frame."),
     (r"\bclose-?ups?\b|\b(?:tight|close) shot\b", "Close-up, the head and shoulders fill the frame and everything below the chest is "
      "outside the frame."),
+    (r"\b(?:wide|establishing|full[- ](?:body|length))(?![- ](?:angle|aperture|lens|open|eyed))\b(?:[\s-]+\w+){0,2}[\s-]+shot\b|\blong shot\b"
+     r"|\b(?:starts?|starting|opens?|opening|begins?|beginning)\s+(?:on\s+a\s+|with\s+a\s+)?wide\b", ""),
 )
 
 # Modelin metin sınırı 512 token; bu metinlerde bir token en az 4,5 harf ölçüldü.
@@ -110,9 +114,27 @@ def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
             f"clearly visible exactly once, and the location is recognizable behind it. {ANATOMI} {son}").strip()
 
 
-def kadraj(ozel: str) -> str:
-    """Sahne metni yakın bir ölçek istiyorsa kadrajı açıkça anlatan cümle, yoksa ""."""
-    return next((c for kalip, c in KADRAJLAR if re.search(kalip, ozel, re.I)), "")
+def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
+    """ "Close-up of X" çekimi, X yüz ya da kahramanın kendisi değilse: lamba istenirken kahramanın yüzü çizilmesin."""
+    m = re.search(r"\bclose-?ups?(?: shot)? (?:of|on)\s+([^.,;]*)", ozel, re.I)
+    if not m:
+        return None
+    x = re.split(r"\b(?:as|while|in|on|at|by|near|beside|behind|before|under|over|from|with|and)\b", m[1].lower())[0]
+    # Kahramanın adı: tarifin ilk cümlesinde "with", "in" gibi eklerden önceki son sözcük ve büyük harfli özel adlar
+    ilk = (_cumleler(kahraman) or [""])[0]
+    ad = re.findall(r"\w+", re.split(r",|\b(?:with|in|wearing|who|named|called|standing)\b", ilk)[0].lower())[-1:]
+    kisi = KISI | set(ad) | {w.lower() for w in re.findall(r"(?<=\s)[A-Z]\w+", ilk)}
+    sozcukler = re.findall(r"\w+(?:['’]s?)?", x)       # "man's lamp" lambadır, "man's face" yüzdür
+    return None if YUZ & set(sozcukler) or kisi & set(sozcukler) or sozcukler[-1:] in (["him"], ["her"]) else m
+
+
+def kadraj(ozel: str, kahraman: str = "") -> str:
+    """Sahne metni yakın bir ölçek istiyorsa kadrajı açıkça anlatan cümle, yoksa "". Kare sahnenin başıdır: metinde önce
+    geçen ölçek sayılır, "geniş başlar, yüzünde biter" diyen sahne geniş çizilir."""
+    bulunan = [(m.start(), no) for no, (kalip, _) in enumerate(KADRAJLAR) if (m := re.search(kalip, ozel, re.I))]
+    if m := _esya_cekimi(ozel, kahraman):
+        bulunan.append((m.start(), 1))
+    return KADRAJLAR[min(bulunan)[1]][1] if bulunan else ""
 
 
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK) -> str:
@@ -120,7 +142,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK) -> str:
     Model sonu kestiği için aksi hâlde stil ve ışık kaybolurdu."""
     ortak = _cumleler(bas)
     while True:
-        metin = " ".join(x for x in (kadraj(ozel), kimlik, ozel, *ortak, son) if x)
+        metin = " ".join(x for x in (kadraj(ozel, bas), kimlik, ozel, *ortak, son) if x)
         if len(metin) <= PROMPT_HARF or len(ortak) < 3:
             return metin
         ortak.pop(1)
