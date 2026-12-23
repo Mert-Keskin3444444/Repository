@@ -216,7 +216,7 @@ test("en uzun seçeneklerde bile son cümle seslendirme sınırına sığar", ()
 
 test("yorumdan oy: harf, simge veya seçeneğin kendisi sayılır; kararsız ve ilgisiz yorum sayılmaz", async () => {
   const s = { a: "kapıyı açsın", b: "köprüden atlasın" };
-  for (const [m, oy] of [["A", "A"], ["b", "B"], ["B!!", "B"], ["bence B", "B"], ["🅱️", "B"], ["a şıkkı", "A"], ["kesinlikle Kapıyı açsın", "A"], ["A mı B mi bilemedim", ""], ["çok güzel olmuş", ""], ["Ankara'dan selam", ""], ["Bu harika", ""], ["Ali A.Ş. mi", "A"]]) assert.equal(yorumOyu(m, s), oy, m);
+  for (const [m, oy] of [["A", "A"], ["b", "B"], ["B!!", "B"], ["bence B", "B"], ["🅱️", "B"], ["a şıkkı", "A"], ["kesinlikle Kapıyı açsın", "A"], ["A mı B mi bilemedim", ""], ["çok güzel olmuş", ""], ["Ankara'dan selam", ""], ["Bu harika", ""], ["A çok güzel olmuş", ""], ["a harika", ""], ["A nehri geçsin", "A"], ["a, çok merak ettim B", "B"], ["Ali A.Ş. mi", "A"]]) assert.equal(yorumOyu(m, s), oy, m);
   kur({ yorumlar: [["u1", "A"], ["u1", "B"], ["u2", "A"], ["KANAL", "B"], ["u3", "b"]] });
   assert.deepEqual(await oySay("tok", "abcdefghijk", s), { A: 2, B: 1, hata: "" });
 });
@@ -270,6 +270,29 @@ test("oy sonucu yayından bir gün sonra bir kez bildirilir, kuyruğa kendiliği
   assert.equal(b.k.tg.length, 1);
   assert.equal(b.k.tg[0].reply_markup.inline_keyboard[0][0].callback_data, "+/secim_devam s1 a");
   assert.equal(b.json("uret_kuyruk"), null);
+});
+
+test("oy almayan bölümler ötekilerin bildirimini engellemez, iki haftadır oysuz olan yoklanmaz", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1766400000000 });
+  const kv = YAYINDA();
+  const no = (i) => `abcdefghij${i}`;
+  kv.secimler = [0, 1, 2, 3, 4].map((i) => ({ ...kv.secimler[0], id: `s${i}`, baslik: `B${i}` }));
+  kv.uretim_gecmis = kv.secimler.map((s, i) => kayit(s.id, i ? 5 : 15, { durum: "yayinda", videoId: no(i) }));
+  const b = kur({ kv });
+  const asil = globalThis.fetch;
+  const bakilan = new Set();
+  globalThis.fetch = async (url, init) => {
+    const id = String(url).match(/commentThreads.*videoId=([\w-]+)/)?.[1];
+    if (!id) return asil(url, init);
+    bakilan.add(id);
+    return Response.json({ items: id === no(4) ? [{ id: "y", snippet: { channelId: "KANAL", topLevelComment: { snippet: { authorChannelId: { value: "u" }, textOriginal: "A" } } } }] : [] });
+  };
+  for (let i = 0; i < 4; i++) {
+    await secimZamanlayici(zamanOrtami(b));
+    t.mock.timers.tick(15 * 60000);
+  }
+  assert.deepEqual(b.k.tg.map((m) => m.reply_markup.inline_keyboard[0][0].callback_data), ["+/secim_devam s4 a"]);
+  assert.ok(!bakilan.has(no(0)) && bakilan.size === 4);
 });
 
 // ───────── Asistan ─────────

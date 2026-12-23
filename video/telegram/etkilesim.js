@@ -7,6 +7,7 @@
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, a, b, baslik, teklif, devam }]
 const SECENEK_HARF = 26; // son cümle 90 harf ve 13 kelime sınırına sığsın (cloudflare_worker.js SES_MAX_*)
 const TEKLIF_BEKLEME = 24 * 3600000;
+const TEKLIF_SONU = 14 * 24 * 3600000; // bu kadar gündür oysuz bölüm artık yoklanmaz
 const EN_AZ_SURE = 15;
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
@@ -111,7 +112,8 @@ export async function secimBaslat(o, konu = "", butce = 27000) {
 // ───────── Oylar ─────────
 /** Bir yorumun oyu: "A", "B" ya da "" (oy değil veya kararsız). */
 export function yorumOyu(metin, { a, b }) {
-  const m = String(metin || "").replace(/\uFE0F/g, "").trim();
+  // "A çok güzel olmuş", "a harika": baştaki A şaşırma sözüdür, oy değil.
+  const m = String(metin || "").replace(/\uFE0F/g, "").trim().replace(/^a[\s,!]+(?=(?:çok|ne|harika|süper|güzel|evet|hayır)(?!\p{L}))/iu, "");
   const k = m.toLocaleLowerCase("tr");
   const harfler = new Set([...m.matchAll(/🅰|🅱|(?<![\p{L}\p{N}'’])[AB](?![\p{L}\p{N}])/gu)].map(([x]) => ({ "🅰": "A", "🅱": "B" })[x] || x));
   const bas = k.match(/^[^\p{L}\p{N}]*([ab])(?![\p{L}\p{N}])/u);
@@ -228,8 +230,12 @@ export async function secimKomutu(cmd, parts, o) {
 
 /** Yayından bir gün sonra sonucu bir kez bildirir; sonraki bölümü yalnız düğmeyle yazar. gecmis[].ts üretimin bittiği andır. */
 export async function secimZamanlayici(o) {
-  const hazir = (await acikSecimler(o)).filter(({ s, k }) => !s.teklif && k?.durum === "yayinda" && Date.now() - k.ts > TEKLIF_BEKLEME).slice(0, 3);
-  if (!hazir.length) return;
+  const yas = (k) => Date.now() - k.ts;
+  const bekleyen = (await acikSecimler(o)).filter(({ s, k }) => !s.teklif && k?.durum === "yayinda" && yas(k) > TEKLIF_BEKLEME && yas(k) < TEKLIF_SONU);
+  if (!bekleyen.length) return;
+  // Her çalışmada sıradaki üçü yoklanır: oy almayan bölümler ötekilerin yerini tutmasın.
+  const bas = (Math.floor(Date.now() / (15 * 60000)) * 3) % bekleyen.length;
+  const hazir = [...bekleyen.slice(bas), ...bekleyen.slice(0, bas)].slice(0, 3);
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return;
   for (const { s, k } of hazir) {
