@@ -88,7 +88,7 @@ async function runpodGql(apiKey, query, variables = null) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  return res.json();
+  return res.json().catch(() => ({ errors: [{ message: `HTTP ${res.status}` }] }));
 }
 
 const POD_LISTE_SORGU = "{ myself { clientBalance pods { id name desiredStatus } } }";
@@ -799,11 +799,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/sil_liste") {
-    const d = await runpodGql(
-      env.RUNPOD_API_KEY,
-      "{ myself { pods { id name desiredStatus } } }"
-    );
-    const pods = d?.data?.myself?.pods || [];
+    const { pods } = await podListesi(env);
     const rows = pods.map((p) => [
       {
         text: `🗑 ${p.name} (${p.id.slice(0, 6)}) • ${p.desiredStatus}`,
@@ -858,7 +854,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.RUNPOD_API_KEY,
       "{ myself { networkVolumes { id name size dataCenterId } pods { id name containerDiskInGb volumeInGb } } }"
     );
-    const me = d?.data?.myself || {};
+    const me = d?.data?.myself;
+    if (!me) throw new Error(`RunPod yanıt vermedi: ${d?.errors?.[0]?.message || "bilinmeyen hata"}`);
     const vols = me.networkVolumes || [];
     const pods = me.pods || [];
     const lines = ["💾 DEPOLAMA & DİSKLER:"];
@@ -934,11 +931,15 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/hepsinikapat") {
-    const d = await runpodGql(
-      env.RUNPOD_API_KEY,
-      "{ myself { pods { id name desiredStatus } } }"
-    );
-    const running = (d?.data?.myself?.pods || []).filter((p) => p.desiredStatus === "RUNNING");
+    // Okuma hatası "açık pod yok" sayılmaz: Mert kapandı sanır, pod ücret yazmayı sürdürür.
+    const liste = await podListesi(env).catch((h) => h);
+    if (liste instanceof Error) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `🚨 PODLAR KAPATILAMADI\n${liste.message}\n\nAçık pod varsa ücret yazmaya devam ediyor. Tekrar dene ya da RunPod sitesinden kapat.`, {
+        inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: "/hepsinikapat", style: "danger" }], [{ text: "🌐 RunPod Sitesi", url: "https://www.runpod.io/console/pods" }]],
+      });
+      return;
+    }
+    const running = liste.pods.filter((p) => p.desiredStatus === "RUNNING");
     const kalan = [];
     for (const p of running) {
       const { ok, hata } = await podDurdur(env, p.id);
@@ -2835,6 +2836,24 @@ async function sessizPodlariDurdur(env, pods) {
   return kalan;
 }
 
+// RunPod iki kontrol üst üste (yaklaşık 15-30 dk) okunamazsa bir kez haber verir: o sırada açık pod alarmı da çalışamaz.
+async function runpodErisimi(env, tamam) {
+  const hata = Number(await kvGet(env, "runpod_hata", "0"));
+  if (tamam) {
+    if (hata) await env.CHAT_MEMORY.delete("runpod_hata");
+    return;
+  }
+  if (hata >= 2) return;
+  await env.CHAT_MEMORY.put("runpod_hata", String(hata + 1));
+  if (hata === 1) {
+    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+      chat_id: env.TELEGRAM_USER_ID,
+      text: "🚨 RunPod'a ulaşamıyorum. Açık pod varsa şu an göremiyor ve durduramıyorum, RunPod sitesinden kontrol et. Bağlantı gelince denetim kendiliğinden sürer.",
+      reply_markup: { inline_keyboard: [[{ text: "🌐 RunPod Sitesi", url: "https://www.runpod.io/console/pods" }], [{ text: "🖥 Podlar", callback_data: "+/podlar" }]] },
+    });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const reqUrl = new URL(request.url);
@@ -2948,13 +2967,10 @@ export default {
 
   async scheduled(_event, env) {
     await webhookKoru(env).catch(() => {});
+    const liste = await podListesi(env).catch(() => null);
     try {
-      const d = await runpodGql(
-        env.RUNPOD_API_KEY,
-        "{ myself { clientBalance pods { id name desiredStatus } } }"
-      );
-      const me = d?.data?.myself || {};
-      await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), d?.data?.myself ? Number(me.clientBalance || 0) : null).catch(() => {});
+      await runpodErisimi(env, Boolean(liste)).catch(() => {});
+      const me = { clientBalance: liste?.bakiye, pods: liste?.pods };
       const running = await sessizPodlariDurdur(env, me.pods || []);
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
       const durum = await kvGet(env, "uretim_durum", null, "json");
@@ -2978,6 +2994,8 @@ export default {
     } catch {
       // Pod alarmı sessizce geçilir
     }
+    // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
+    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null).catch(() => {});
 
     // Self-Heal yalnız Worker deploy hatasında devreye girer: yama sadece bu dosyayı değiştirebilir,
     // başka bir workflow'un hatası için canlı botu körlemesine yamalamasın.

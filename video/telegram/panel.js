@@ -622,7 +622,7 @@ async function raporGonder(o) {
     [
       `🗞 <b>GÜNLÜK RAPOR</b>  •  ${tarih()}`,
       "",
-      `🎬 Bugün: <b>${d.filter((x) => x.durum !== "hata").length} video</b>${d.some((x) => x.durum === "hata") ? ` • ${d.filter((x) => x.durum === "hata").length} hata` : ""} • ${para(topla(d, (x) => x.usd))}`,
+      `🎬 Bugün: <b>${d.filter((x) => x.durum !== "hata").length} video</b>${d.some((x) => x.durum === "hata") ? ` • ${d.filter((x) => x.durum === "hata").length} hata` : ""}${d.length ? ` • ${para(topla(d, (x) => x.usd))}` : ""}`,
       ...d.slice(0, 6).map((x) => `     ${DURUMLAR[x.durum]} ${e(kisa(x.baslik, 60))}`),
       `📋 Kuyrukta: ${kuyruk.length} iş${onay ? ` • 🔔 ${onay} onay bekliyor` : ""}`,
       k ? `📺 ${say(k.abone)} abone${dun ? ` (${isaretli(k.abone - dun.abone)})` : ""} • ${say(k.izlenme)} izlenme${dun ? ` (${isaretli(k.izlenme - dun.izlenme)})` : ""}` : "📺 YouTube verisi alınamadı",

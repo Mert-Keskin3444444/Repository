@@ -70,7 +70,7 @@ function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok =
       return j({ ok: true, result: m.metod === "getWebhookInfo" ? { url: "https://w/" } : { message_id: 900 } });
     }
     if (url.includes("runpod.io")) {
-      if (runpodYok) return new Response("bad gateway", { status: 502 });
+      if (runpodYok) return runpodYok === "hata" ? j({ errors: [{ message: "Rate limited" }] }) : new Response("bad gateway", { status: 502 });
       kayit.gql.push(govde);
       if (govde.query.includes("podStop")) return j({ data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
       if (govde.query.includes("podFindAndDeploy")) return j({ data: { podFindAndDeployOnDemand: { id: "yeni1", name: "mert-engine-a40-auto" } } });
@@ -317,4 +317,19 @@ test("bildirim altındaki '+' düğmesi bildirimi silmeden yeni ekran açar", as
   await b.dokun("+/panel");
   assert.ok(!b.kayit.tg.some((m) => m.metod === "editMessageText"));
   assert.match(b.son().text, /MERT ENGINE/);
+});
+
+test("RunPod hata döndürünce hiçbir ekran 'pod yok' veya '$0' demez; zamanlayıcı bir kez haber verir", async () => {
+  for (const runpodYok of ["hata", "502"]) {
+    const b = kur({ runpodYok, kv: { uret_kuyruk: [is("a")] } });
+    for (const k of ["/panel", "/podlar", "/hepsinikapat", "/kapat", "/ac", "/sil_liste", "/depolama", "/bakiye", "/rapor", "/video_durum", "/link", "/uret_baslat", "/otofabrika ac 1", "/sistem"]) {
+      await b.dokun(k);
+      assert.ok(!/pod yok|Pod: ⚪|KAPALI|0\/0|\$0(\.00)?\b|bulunamadı|POD SİL/i.test(b.son().text), `${k}: ${b.son().text}`);
+    }
+    await b.dokun("/hepsinikapat");
+    assert.match(b.son().text, /KAPATILAMADI/);
+    const once = b.kayit.tg.length;
+    for (let i = 0; i < 4; i++) await b.zaman();
+    assert.equal(b.kayit.tg.slice(once).filter((m) => /ulaşamıyorum/.test(m.text || "")).length, 1);
+  }
 });
