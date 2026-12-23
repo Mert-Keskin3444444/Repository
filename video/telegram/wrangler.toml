@@ -2,6 +2,10 @@ name = "mert-engine-telegram"
 main = "cloudflare_worker.js"
 compatibility_date = "2026-12-01"
 
+# Web sitesi dosyaları (public/site → /site/). Eşleşmeyen her yol Worker'a gider; public'in köküne dosya koyma, webhook adresini kapatır.
+[assets]
+directory = "./public"
+
 [triggers]
 crons = ["*/15 * * * *"]
 

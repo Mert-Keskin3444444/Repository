@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#080706">
+<title>Mert Engine</title>
+<link rel="icon" href="ikon.svg">
+<link rel="preload" href="font/sofia-sans-extra-condensed-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+<script src="isik.js" defer></script>
+<script src="app.js" type="module"></script>
+</head>
+<body class="yukleniyor">
+<canvas id="isik" aria-hidden="true"></canvas>
+<header class="ust">
+  <a class="marka" lang="en" href="#studyo">Mert Engine</a>
+  <nav class="sekmeler" id="sekmeler" aria-label="Bölümler">
+    <a href="#studyo">Stüdyo</a><a href="#kuyruk">Kuyruk</a><a href="#videolar">Videolar</a><a href="#rakamlar">Rakamlar</a><a href="#ayarlar">Ayarlar</a>
+  </nav>
+  <a class="ust-durum" id="ust-durum" href="#ayarlar"></a>
+</header>
+<main id="icerik" tabindex="-1">
+  <section class="sahne" id="sahne">
+    <div class="sahne-sol">
+      <h1 id="manset">Bugün ne çekiyoruz?</h1>
+      <p class="alt-manset" id="alt-manset"></p>
+      <div id="perde-yeri"></div>
+    </div>
+    <div class="sayac" id="sayac" role="img" aria-label="Üretim durumu">
+      <div class="sayac-supurme"></div>
+      <svg viewBox="0 0 400 400" aria-hidden="true"><path d="M0 200H400M200 0V400"/><circle cx="200" cy="200" r="186"/><circle cx="200" cy="200" r="158"/></svg>
+      <div class="sayac-ic"><strong id="sayac-sayi">3</strong><span id="sayac-yazi"></span></div>
+    </div>
+  </section>
+  <div id="bolum"></div>
+</main>
+<dialog id="cekmece" class="cekmece"></dialog>
+<dialog id="soru" class="soru"></dialog>
+<div id="haber" class="haber" popover="manual" role="status" aria-live="polite"></div>
+</body>
+</html>

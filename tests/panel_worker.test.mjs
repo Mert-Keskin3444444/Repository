@@ -40,7 +40,7 @@ function gecerliMesaj(m) {
   for (const satir of m.reply_markup?.inline_keyboard || []) {
     assert.ok(satir.length >= 1 && satir.length <= 8);
     for (const d of satir) {
-      assert.ok(d.text && Boolean(d.callback_data) !== Boolean(d.url), JSON.stringify(d));
+      assert.ok(d.text && [d.callback_data, d.url, d.web_app?.url].filter(Boolean).length === 1, JSON.stringify(d));
       if (d.callback_data) assert.ok(Buffer.byteLength(d.callback_data) <= 64, d.callback_data);
       if (d.style) assert.ok(["primary", "success", "danger"].includes(d.style));
     }
