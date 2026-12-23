@@ -218,22 +218,27 @@ ESRGAN = {      # çözünürlük: (ağırlık, adres, sha256)
 
 
 def _buyutme_hazirla(coz: str, calistir, notlar) -> None:
-    """ESRGAN ağırlığı eksik ya da yarım inmişse yeniden indirir; dosya sha256 tutmadan yerine konmaz."""
-    ad, adres, ozet = ESRGAN[coz]
-    yol = Path(ESRGAN_KLASOR, ad)
-    saglam = lambda y: y.is_file() and hashlib.sha256(y.read_bytes()).hexdigest() == ozet
-    if saglam(yol):
-        return
-    durum = "bozuktu" if yol.is_file() else "yoktu"
-    yol.parent.mkdir(parents=True, exist_ok=True)
-    gecici = yol.with_name(ad + ".tmp")
-    rc, cikti = calistir(["curl", "-fsSL", "--retry", "3", "-o", str(gecici), adres], 300, None)
-    if rc == 0 and saglam(gecici):
-        os.replace(gecici, yol)
-        notlar.append(f"ESRGAN ağırlığı {durum}, yeniden indirildi")
-    else:
-        gecici.unlink(missing_ok=True)
-        notlar.append(f"ESRGAN ağırlığı {durum}, indirilemedi: {cikti[-120:]}")
+    """ESRGAN ağırlığı eksik ya da yarım inmişse yeniden indirir; dosya sha256 tutmadan yerine konmaz. 4K ağırlığı
+    hazırlanamazsa hd60'ın geçeceği x2plus hazırlanır. Disk hatası üretilmiş sahneleri düşürmez, nota yazılır."""
+    for ad, adres, ozet in dict.fromkeys((ESRGAN[coz], ESRGAN["1080p"])):
+        yol = Path(ESRGAN_KLASOR, ad)
+        gecici = yol.with_name(ad + ".tmp")
+        saglam = lambda y: y.is_file() and hashlib.sha256(y.read_bytes()).hexdigest() == ozet
+        try:
+            if saglam(yol):
+                return
+            durum = "bozuktu" if yol.is_file() else "yoktu"
+            yol.unlink(missing_ok=True)         # bozuk dosya kalırsa hd60 onu var sayar, yedeğe geçmez
+            yol.parent.mkdir(parents=True, exist_ok=True)
+            rc, cikti = calistir(["curl", "-fsSL", "--retry", "3", "-o", str(gecici), adres], 300, None)
+            if rc == 0 and saglam(gecici):
+                os.replace(gecici, yol)
+                notlar.append(f"ESRGAN ağırlığı {ad} {durum}, yeniden indirildi")
+                return
+            gecici.unlink(missing_ok=True)
+            notlar.append(f"ESRGAN ağırlığı {ad} {durum}, indirilemedi: {cikti[-120:]}")
+        except OSError as exc:
+            notlar.append(f"ESRGAN ağırlığı {ad} hazırlanamadı: {exc}")
 
 
 def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()) -> str | None:
