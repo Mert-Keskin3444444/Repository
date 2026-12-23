@@ -21,6 +21,7 @@ Kullanim:
   python qc_kapisi.py video.mp4 [duration_secs] [target_res]
 """
 import json
+import math
 import os
 import re
 import subprocess
@@ -365,8 +366,9 @@ def check_audio(path: str, thr: dict, audio_bekleniyor: bool = False) -> dict:
         try:
             integ = float(lufs_data.get("input_i", "-inf"))
             tp    = float(lufs_data.get("input_tp", "0"))
-            result["integrated_lufs"] = round(integ, 1)
-            result["true_peak_db"]    = round(tp, 1)
+            # Tamamen sessiz iz "-inf" verir; JSON'da sonsuz yoktur, /status bu değerle 500 dönüyordu.
+            result["integrated_lufs"] = round(integ, 1) if math.isfinite(integ) else None
+            result["true_peak_db"]    = round(tp, 1) if math.isfinite(tp) else None
             if integ < lufs_min:
                 errors.append(f"audio_too_quiet: {integ:.1f} LUFS < {lufs_min}")
             elif integ > lufs_max:

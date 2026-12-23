@@ -35,7 +35,10 @@ def _gql(query: str, variables: dict[str, Any] | None = None, api_key: str = "")
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        veri = json.loads(resp.read().decode("utf-8"))
+    if veri.get("errors"):      # GraphQL hatası HTTP 200 ile gelir; yutulursa "pod durduruldu, $0/saat" yalanı çıkar
+        raise RuntimeError("RunPod hatası: " + "; ".join(str(h.get("message", h)) for h in veri["errors"])[:300])
+    return veri
 
 
 def bakiye_ve_podlar(api_key: str = "") -> dict[str, Any]:

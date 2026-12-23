@@ -35,14 +35,23 @@ def jobs_count() -> int:
         return len(state._jobs)
 
 
+def eski_kayitlari_sil(simdi: float) -> int:
+    """Biteli 2 saati gecen is kayitlarini siler, sayisini doner.
+
+    Sure is BITTIKTEN sonra sayilir: acilistan sayilinca kuyrukta bekleyen ya da uzun suren is calisirken
+    siliniyor, /status 404 donuyor ve biten videonun adi ogrenilemiyordu."""
+    with state._jobs_lock:
+        to_del = [jid for jid, j in state._jobs.items()
+                  if j["status"] in ("done", "error") and j.get("bitis", j["created_at"]) < simdi - 7200]
+        for jid in to_del:
+            del state._jobs[jid]
+    return len(to_del)
+
+
 async def cleanup_jobs_loop():
-    """2 saatten eski is kayitlarini her 30 dakikada bir siler."""
+    """Eski is kayitlarini her 30 dakikada bir siler."""
     while True:
         await asyncio.sleep(1800)
-        cutoff = time.time() - 7200
-        with state._jobs_lock:
-            to_del = [jid for jid, j in state._jobs.items() if j["created_at"] < cutoff]
-            for jid in to_del:
-                del state._jobs[jid]
-        if to_del:
-            print(f"[cleanup] {len(to_del)} eski is kaydi silindi")
+        n = eski_kayitlari_sil(time.time())
+        if n:
+            print(f"[cleanup] {n} eski is kaydi silindi")

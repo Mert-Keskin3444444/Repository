@@ -34,7 +34,7 @@ SERVER  = "http://localhost:7860"
 SEED    = 42
 STEPS   = 4
 GUIDANCE = 1.0
-RESOLUTION = "480p"   # 832×480 (dikeyde 480×848), 5 sn
+RESOLUTION = "720p"   # 1280×720 (dikeyde 720×1280); sunucu 480p isteğini 400 ile reddediyor
 DURATION   = 5.0      # saniye
 
 

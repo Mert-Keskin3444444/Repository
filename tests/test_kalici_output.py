@@ -187,3 +187,65 @@ def test_shorts_turbo_modu_kabul_edilir(sm, monkeypatch):
     r = TestClient(sm.app).post("/shorts", json={"prompt": "a cat", "mod": "turbo"})
     assert r.status_code == 200, r.text
     assert gelen["steps"] == sm.TURBO_ADIM
+
+
+def _senkron_uret(sm, monkeypatch, qc_sonucu, istek):
+    """/generate'i sahte üretimle çağırır; ses adımı (SFX) istenirse patlar."""
+    os.makedirs(sm.config.OUTPUT_DIR, exist_ok=True)
+
+    async def uret(final_prompt, negative, w, h, cf, n, steps, g, seed, ts, uid, job, req, path, dur, etiket):
+        Path(path).write_bytes(b"\x00" * 64)
+        return path, {}
+
+    async def qc(*a, **k):
+        return qc_sonucu
+
+    async def sfx_patlar(*a, **k):
+        raise RuntimeError("MUZIK_YOK")
+
+    monkeypatch.setattr(sm, "_uret_birlestir_vision", uret)
+    monkeypatch.setattr(sm, "_apply_qc", qc)
+    monkeypatch.setattr(sm, "_sfx_uygula", sfx_patlar)
+    monkeypatch.setattr(sm.state, "PIPE", object())
+    monkeypatch.setattr(sm.state, "_GPU_LOCK", asyncio.Lock(), raising=False)
+    from fastapi.testclient import TestClient
+    r = TestClient(sm.app).post("/generate", json={"prompt": "a red car", "resolution": "720p",
+                                                   "enhance": False, **istek})
+    return r, sorted(os.listdir(sm.config.OUTPUT_DIR))
+
+
+def test_senkron_generate_qc_reddinde_video_saklanir(sm, monkeypatch):
+    """Hata mesajı "incelemek için saklandı" diyor; dosya gerçekten kalmalı."""
+    r, kalan = _senkron_uret(sm, monkeypatch, {"pass": False, "p0": ["RIFE_FALLBACK"]}, {"sfx_events": []})
+    assert r.status_code == 500 and "saklandı" in r.json()["detail"]
+    assert len(kalan) == 1 and kalan[0] in r.json()["detail"]
+
+
+def test_senkron_generate_ses_hatasinda_cop_kalmaz(sm, monkeypatch):
+    """Ses adımı patlayınca ses için saklanan kopya da silinmeli (diskte görünmeden birikiyordu)."""
+    r, kalan = _senkron_uret(sm, monkeypatch, {}, {"sfx_events": [{"sfx": "rain", "mod": "ortam"}]})
+    assert r.status_code == 500
+    assert kalan == []
+
+
+def test_is_kaydi_calisirken_silinmez(sm):
+    """2 saatten uzun süren/bekleyen işin kaydı durmalı; süre iş bittikten sonra sayılır."""
+    j = sm.jobs_module
+    sm.state._jobs.clear()
+    simdi = 100_000.0
+    kayitlar = {"calisan": ("running", None), "bekleyen": ("queued", None),
+                "yeni_biten": ("done", simdi - 60), "eski_biten": ("error", simdi - 7300)}
+    for ad, (durum, bitis) in kayitlar.items():
+        sm.state._jobs[ad] = {"status": durum, "created_at": simdi - 9000, **({"bitis": bitis} if bitis else {})}
+    assert j.eski_kayitlari_sil(simdi) == 1
+    assert set(sm.state._jobs) == {"calisan", "bekleyen", "yeni_biten"}
+
+
+def test_yardimci_betikler_gecerli_cozunurluk_ister(sm):
+    """Duman testi "small", A/B betiği "480p" istiyordu; sunucu ikisini de 400 ile reddediyor."""
+    import re
+    duman = (KOK / "tools" / "test_endpoints.sh").read_text(encoding="utf-8")
+    ab = (KOK / "video" / "ab_uret.py").read_text(encoding="utf-8")
+    istenen = re.findall(r'"resolution":"(\w+)"', duman) + re.findall(r'^RESOLUTION = "(\w+)"', ab, re.M)
+    assert len(istenen) == 2
+    assert set(istenen) <= sm.config._VALID_RESOLUTIONS

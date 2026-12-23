@@ -701,6 +701,7 @@ async def _run_generate_job(jid: str, job: dict, req: "GenerateRequest"):
             job["status"] = "running"
             await _run_generate_job_ic(jid, job, req)
     finally:
+        job["bitis"] = time.time()   # kayıt temizliği (jobs.cleanup) süreyi buradan sayar
         # İş bitti (done/error): büyütme/lipsync/SFX için boşaltılan Wan işin İÇİNDE geri yüklenmedi
         # (tembel yükleme). Sunucu boştayken arka planda hazırlanır ki sonraki iş yükleme beklemesin.
         _wan_on_isit()
@@ -1926,6 +1927,7 @@ async def generate(req: GenerateRequest):
 
     audio_path_pre = None
     path = None
+    _sfx_kaynak = None
     teslim = False
     try:
         # sinema: kendi sabit üretim boyutu (config.SINEMA_URETIM_BOYUTU; çok adım + CFG 5, 1280x720'de
@@ -2003,7 +2005,6 @@ async def generate(req: GenerateRequest):
               f"n_clips={n_clips}  duration={actual_dur}s  resolution={req.resolution}  rife={rife_mode}")
         print(f"[generate] prompt: {str(final_prompt)[:80]}")
 
-        _sfx_kaynak = None
         try:
             path, _ = await _uret_birlestir_vision(
                 final_prompt, negative, width, height, clip_frames, n_clips,
@@ -2062,7 +2063,9 @@ async def generate(req: GenerateRequest):
                                     audio_bekleniyor=_ses_bekleniyor(req))
         _red = _qc_is_reddi(qc_result)
         if _red:
-            raise HTTPException(500, _qc_red_mesaji(_red, path))
+            _mesaj = _qc_red_mesaji(_red, path)
+            path = None  # mesaj "saklandı" diyor: aşağıdaki finally silmesin (iş yolu ile aynı)
+            raise HTTPException(500, _mesaj)
 
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             raise HTTPException(500, "Video üretimi başarısız: çıktı dosyası boş veya yok")
@@ -2111,6 +2114,7 @@ async def generate(req: GenerateRequest):
     finally:
         if path and not teslim:
             _delete_file_bg(path)
+        _sfx_kaynagini_birak(_sfx_kaynak)     # hata yolunda sabit bağlantı çıktı klasöründe kalmasın
         state._pending_gpu_requests -= 1
         if audio_path_pre:
             try:
