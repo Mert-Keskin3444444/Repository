@@ -729,9 +729,15 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   const hep = await uret(["", ODA, ODA]);
   assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);
   assert.match(hep.metin, /ana mekâna hiç dönmüyor/);
-  for (const [vakit, ek] of [["at night", ", at night"], ["at sunset", ", at sunset"], ["in the bright afternoon", ", in daylight"]]) {
-    const v = await uret(["", ODA, "", ODA], { dunya: `${paket(3).dunya} ${vakit}` });
-    assert.deepEqual([v.yer[1], v.yer[3]], [oda + ek, oda + ek]);
+  // Dünya tarifi düşünce vakit de düşmesin: pencereli odada dışarısı, penceresiz yerde yalnız vakit yazılır.
+  const MAGARA = "Inside a narrow wet cave with rough black walls";
+  for (const [vakit, oda1, magara] of [
+    ["at night under a violent storm", ", dark stormy night outside the windows", ", at night"],
+    ["at sunset", ", sunset outside the windows", ", at sunset"],
+    ["in the bright afternoon", ", daylight outside the windows", ", in daylight"],
+  ]) {
+    const v = await uret(["", ODA, "", ODA, MAGARA], { dunya: `A pine forest with one round mossy stone door, wet roots and tall ferns ${vakit}` });
+    assert.deepEqual([v.yer[1], v.yer[3], v.yer[4]], [oda + oda1, oda + oda1, MAGARA + magara]);
     assert.doesNotMatch(v.metin, /vakit değişiyor/);
   }
   const bas = await uret(["", "", ""], { sahneler: paket(3).sahneler.map((x) => ({ ...x, prompt: "Inside the tower, it climbs. " + x.prompt })) });

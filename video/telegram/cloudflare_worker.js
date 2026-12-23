@@ -575,6 +575,8 @@ const YER_BASI = /^(?:inside|elsewhere)\b[\s,:]*/i;
 function yerleriKur(sahneler, dunya) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
+  const hava = { storm: "stormy ", rain: "rainy ", snow: "snowy ", fog: "foggy " }[dunya.match(/storm|rain|snow|fog/i)?.[0].toLowerCase()] || "";
+  const pencere = { gece: `dark ${hava}night`, alaca: `${hava}${dunya.match(VAKITLER.alaca)?.[0].toLowerCase()}`, gunduz: `${hava}daylight` }[vakit];
   const saat = { gece: "at night", alaca: `at ${dunya.match(VAKITLER.alaca)?.[0].toLowerCase()}`, gunduz: "in daylight" }[vakit];
   const kelimeler = (x) => new Set(x.toLowerCase().match(/[a-z]{3,}/g) || []);
   const bilinen = [];
@@ -596,7 +598,7 @@ function yerleriKur(sahneler, dunya) {
   // Ana görsel en az iki sahnenin ortak mekânından çizilir: hepsi başka yerdeyse hikâye sonda ana mekâna döner.
   const anaYok = sahneler.length >= 3 && yerler.slice(1).every(Boolean);
   if (anaYok) yerler[yerler.length - 1] = "";
-  return { yerler: yerler.map((y) => (y && saat && !vakitler(y).length ? `${y}, ${saat}` : y)), anaYok };
+  return { yerler: yerler.map((y) => (!y || !vakit || vakitler(y).length ? y : `${y}, ${/window|\bpanes?\b/i.test(y) ? `${pencere} outside the windows` : saat}`)), anaYok };
 }
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), sahne, görsel stil. Sınır aşılırsa sahnenin sonundan TAM cümle atılır; stil hiç kesilmez.
@@ -731,7 +733,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"kurgu": önce hikâyeyi kur, her alan tek kısa Türkçe cümle: {"amac": kahramanın hemen şimdi ulaşmak istediği somut şey ve neden acele ettiği, "engel": yolunu kesen, gözle görülen ve giderek büyüyen şey, "donus": her şeyi değiştiren beklenmedik olay, "final": amacın sonucu ve akılda kalan sürpriz}. Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Konu ne kadar sakin olursa olsun bir olay ve ilerleme bulunsun; bilgi uydurma.\n' +
     `"anlatici": hikâyenin genel duygusuna en uygun anlatıcı sesi; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n` +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","yer","prompt"}.\n` +
-    '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek İngilizce cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); aynı yerde geçen sahnelerde harfi harfine aynı. İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
+    '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek İngilizce cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); her yerde mümkünse tek sahne geçsin, iki sahne şartsa cümle harfi harfine aynı olsun. İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     `- seslendirme: 11-13 kelimelik (65-80 karakter, 13 kelimeyi ASLA geçme), tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle olayın tam ortasında başlasın ve kahramanın neyi, neden hemen yapması gerektiğini duyursun; ortadakiler engeli büyütsün ve cevabı sonraki sahnede gelen bir merak bıraksın; son cümle amacın sonucunu ve sürprizi versin. Olayın sırası ve zamanın daraldığı duyulsun. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesindeki eylemle aynı anı anlatsın. Uzunluğu doğal ayrıntı ve yan cümleyle sağla; kelime doldurmak için virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş ormanda bir ayna bulur, eski.\" DOĞRU: \"Baykuş, ormanın derinliklerinde kimsenin bilmediği eski bir ayna bulur.\"). Cümleler tek nefeste okunan bir anlatı gibi birbirine bağlansın (yerine göre \"Oysa\", \"Ama\", \"O gece\" gibi geçişlerle; aynı bağlacı tekrarlama). Cümle kalıpları birbirinden farklı olsun. Ses duyguyu noktalamadan alır: en az bir cümle merak uyandıran bir soru, en az biri ünlem olsun." : "Tek cümle amacı ve engeli duyursun, merak uyandırsın."}\n` +
     "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı İngilizce paragraf. Hiçbir şeyi modele bırakma, sahnede görünen her şeyi en ince ayrıntısına kadar karara bağla. Cümle sırası:\n" +
     "  1) HAREKET: kahramanın bütün bedeniyle yaptığı, belirgin, hızı belli, fiziksel olarak mümkün TEK eylem; güçlü fiiller (\"bursts out of..., leaps over..., lands as...\"), yalnız stands/looks/waits YASAK. Dalga, ışık veya nesnenin öne çıktığı sahnede de ilk cümlenin öznesi kahramandır ve ona karşı bir şey yapar (\"He dives behind the wall as the wave...\"). Bir şeye dokunuyor veya bakıyorsa yüzü ve bedeni ona dönük, ikisi aynı karede (\"facing the mirror, seen in side profile\").\n" +
