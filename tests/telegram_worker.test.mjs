@@ -832,3 +832,25 @@ test("Short /shorts/ adresiyle, yatay video youtu.be adresiyle paylaşılır", a
     assert.ok(b.son().text.includes(adres));
   }
 });
+
+test("konusuz istek konu sayılmaz, büyük İ ile yazılan kısa söz tanınır", async () => {
+  for (const soz of ["Video yap", "bölüm yap", "video yap hemen", "Üret bir video", "fikir ver", "senaryo yaz"]) {
+    const b = kur({ groq: () => paket(3) });
+    await b.yaz(soz);
+    assert.equal(b.store.get("uret_kuyruk"), undefined, soz);
+    assert.ok(!b.kayit.groq.some((g) => /Konu: "|60 saniyelik/.test(JSON.stringify(g.messages.at(-1)))), soz);
+  }
+  const b = kur({ groq: () => paket(3) });
+  await b.yaz("video yap ejderha");
+  assert.equal(JSON.parse(b.store.get("uret_kuyruk"))[0].konu, "ejderha");
+  await b.yaz("İstatistik");
+  assert.match(b.kayit.tg.at(-1).text, /İSTATİSTİK/);
+});
+
+test("hepsini kapatınca yarıda kalan iş üretiliyor görünmez; kapanmadıysa kayıt durur", async () => {
+  for (const stopHata of [false, true]) {
+    const b = kur({ stopHata, pods: [{ id: "p1", name: "mert-engine", desiredStatus: "RUNNING" }], kv: { uretim_durum: JSON.stringify({ id: "a", ts: Date.now() }) } });
+    await b.dokun("/hepsinikapat");
+    assert.equal(b.store.has("uretim_durum"), stopHata);
+  }
+});
