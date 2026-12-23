@@ -208,6 +208,11 @@ test("Şunu Değiştir senaryoyu yerinde yeniler; AI yanıt vermezse eski iş ay
   await kotu.dokun("/uret_yenile a");
   assert.deepEqual(kotu.json("uret_kuyruk"), [is("a")]);
   assert.match(kotu.son().text, /eski senaryo aynen duruyor/);
+  // AI yazarken pod bu işi üretmeye başladı: video eski senaryoyla çıkar, kayıt değişmez.
+  const gec = kur({ kv: { uret_kuyruk: [is("a")] }, groq: () => (gec.store.set("uretim_durum", JSON.stringify({ id: "a", baslik: "B", asama: "1/2", ts: Date.now() })), paket) });
+  await gec.dokun("/uret_yenile a");
+  assert.deepEqual(gec.json("uret_kuyruk"), [is("a")]);
+  assert.match(gec.son().text, /şu an üretiliyor, değiştirilemez/);
 });
 
 test("biten iş süresi, maliyeti ve adresiyle geçmişe düşer; yinelenen bildirim ve yükleme tekrarı çift saymaz", async () => {

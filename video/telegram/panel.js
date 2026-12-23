@@ -412,6 +412,8 @@ async function yenidenYaz(o, id, istek = "") {
   const konu = tumIstek ? `${asilKonu}\n\nMert'in özel isteği (mutlaka uygula): ${tumIstek}` : asilKonu;
   const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar);
   if (!paket) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
+  // Yazım yarım dakika sürer: bu arada pod işi üretmeye başladıysa video eski senaryoyla çıkar, kayıt da öyle kalmalı.
+  if (uretilenMi(await oku(o, "uretim_durum"), id)) return isKarti(o, id, URETIM_NOTU);
   const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
   const yeni = { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(tumIstek ? { istek: tumIstek } : {}) };
   const var_ = await isDegistir(o, id, (_, kuyruk, i) => void (kuyruk[i] = yeni));
