@@ -202,3 +202,19 @@ def test_hedefe_cok_yakin_kaynak_tam_60fps_cikar(tmp_path, hedef):
     assert v["r_frame_rate"] == "60/1"
     assert int(v["nb_read_frames"]) == n_kaynak                 # kare atılmadı/çoğaltılmadı
     assert abs(float(p["format"]["duration"]) - n_kaynak / 60) < 0.03
+
+
+def test_iki_gpu_tek_gpu_ile_ayni_goruntu(tmp_path):
+    """Kareler kartlara dağılınca sıra, sayı ve içerik değişmemeli."""
+    giris = tmp_path / "x.mp4"
+    _kaynak(giris, w=320, h=180, n=12, ses=False)
+    ozet = []
+    for kart in (1, 2):
+        cikis = tmp_path / f"{kart}.mp4"
+        kod = _SAHTE.replace("import sys, types, runpy, torch", f"import sys, types, runpy, torch\ntorch.cuda.device_count = lambda: {kart}")
+        r = subprocess.run([sys.executable, "-c", kod, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24", "--gren", "0"],
+                           capture_output=True, text=True, cwd=tmp_path, timeout=600, env={**os.environ, "MERT_ESRGAN_TOP": "2"})
+        assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+        assert f"{kart} GPU" in r.stdout
+        ozet.append(subprocess.run(["ffmpeg", "-v", "error", "-i", str(cikis), "-f", "framemd5", "-"], capture_output=True, text=True).stdout)
+    assert ozet[0] == ozet[1] and ozet[0].count("\n0,") == 12

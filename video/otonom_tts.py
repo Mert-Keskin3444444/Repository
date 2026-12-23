@@ -166,7 +166,11 @@ def uret(is_: dict) -> dict:
         def uret_(m):
             return tts.chatterbox_uret([m], onceki[0], a)[0]
     else:
+        import torch
         from voxcpm import VoxCPM
+        # Görüntü modeliyle aynı kartta çalışırken: sınır aşılırsa ses düşer (sonra yeniden okunur), görüntü asla
+        if (sinir := float(os.environ.get("MERT_SES_BELLEK_GB") or 0)) and torch.cuda.is_available():
+            torch.cuda.set_per_process_memory_fraction(min(1.0, sinir * 2**30 / torch.cuda.get_device_properties(0).total_memory))
         model = VoxCPM.from_pretrained(hf_model_id=tts.MOTORLAR[motor], load_denoiser=False, optimize=False)
         sr = model.tts_model.sample_rate
 

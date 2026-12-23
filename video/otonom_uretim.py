@@ -347,6 +347,15 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
     return False, cikti[-300:]
 
 
+def _paralel_ses_olur() -> bool:
+    """Ses modeli (~8 GB) çizim modeliyle (tepe 32 GB) aynı karta ancak 40 GB ve üstünde güvenle sığar."""
+    try:
+        cikti = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True, timeout=20)
+        return min(map(int, cikti.split())) >= 40000
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
                dizi: dict | None = None) -> dict:
@@ -364,17 +373,27 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar}
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
-    parcalar = goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi)
+    video_sn = parca * PARCA_SN
+    metinler = oa.sigdir(oa.satirlari_ayir(seslendirme), video_sn)
+    ruh = oa.ruh_bul(f"{konu} {seslendirme}", prompt, anlatici, tarz)
+
+    def seslendir(kart: int | None = None):
+        ortam = {} if kart is None else {"CUDA_VISIBLE_DEVICES": str(kart), "MERT_SES_BELLEK_GB": "9"}
+        return oa.seslendirme_hazirla(metinler, ruh, tts, klasor, lambda c, z, o: calistir(c, z, {**(o or {}), **ortam}), tohum)
+
+    # Ses görüntüye bağlı değil: görüntü çizilirken üretilir (son kartta; ilk kartta sahne kareleri çiziliyor)
+    with ThreadPoolExecutor(1) as havuz:
+        ses_isi = havuz.submit(seslendir, max(0, gpu_sayisi() - 1)) if _paralel_ses_olur() else None
+        parcalar = goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi)
     if not parcalar:
         return sonuc
     sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube")]
 
     anlar.append(("görüntü", time.time()))
     asama("1/2 Görüntü bitti, seslendirme yapılıyor")
-    video_sn = parca * PARCA_SN
-    metinler = oa.sigdir(oa.satirlari_ayir(seslendirme), video_sn)
-    ruh = oa.ruh_bul(f"{konu} {seslendirme}", prompt, anlatici, tarz)
-    satirlar, ses_notlari = oa.seslendirme_hazirla(metinler, ruh, tts, klasor, calistir, tohum)
+    satirlar, ses_notlari = ses_isi.result() if ses_isi else ([], [])
+    if not satirlar or any("başarısız" in n for n in ses_notlari):      # kart doluyken düştüyse boş kartta yeniden
+        satirlar, ses_notlari = seslendir()
     notlar += ses_notlari
     baslar = sahne_baslari(len(metinler), parca)
     yer = oa.yerlesim_hesapla([baslar[no] for no, _, _ in satirlar], [d for _, _, d in satirlar], video_sn)

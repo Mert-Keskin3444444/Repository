@@ -4,7 +4,8 @@
   4K/24: python hd60.py --video x.mp4 --hedef 4k --fps 24
 Büyütücü: esrgan (varsayılan, hızlı, kare kare) ya da seedvr2 (maksimum kalite, kareleri gruplar halinde işler, en yavaş;
 önce bir kez: bash /workspace/video/seedvr2_kurulum.sh)."""
-import argparse, atexit, os, queue, shutil, subprocess, sys, tempfile, threading, time
+import argparse, atexit, collections, copy, os, queue, shutil, subprocess, sys, tempfile, threading, time
+from concurrent.futures import ThreadPoolExecutor
 import cv2, numpy as np, torch
 W = "/workspace/loras/RealESRGAN_x2plus.pth"
 W_X4 = "/workspace/loras/RealESRGAN_x4plus.pth"
@@ -324,7 +325,9 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
     agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
     top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
     print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
-    m = ag_yukle(agirlik).cuda().eval().half()
+    m = ag_yukle(agirlik).cuda().eval().half().to(memory_format=torch.channels_last)   # aynı hesap, evrişim için hızlı bellek düzeni
+    # Birden çok GPU varsa kare partileri sırayla kartlara dağıtılır; çıktı sırası ve içerik değişmez
+    aglar = [m] + [copy.deepcopy(m).cuda(i) for i in range(1, torch.cuda.device_count())]
     ff = subprocess.Popen(hedef_cmd, stdin=subprocess.PIPE)
     oq, yq = queue.Queue(maxsize=3), queue.Queue(maxsize=3)
 
@@ -359,40 +362,58 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
 
     to = threading.Thread(target=okuyucu, daemon=True); to.start()
     ty = threading.Thread(target=yazici, daemon=True); ty.start()
+    renkler = [renk] + [copy.deepcopy(renk) for _ in aglar[1:]]
+    for i, g in enumerate(torch.cuda.default_generators[1:], 1):
+        g.manual_seed(i)            # kartların başlangıç tohumu aynıdır: film greni kareler arasında tekrarlanmasın
+
+    @torch.no_grad()        # grad ayarı iş parçacığına özeldir, dosya başındaki kapatma burada geçmez
+    def isle(k, fr):
+        ag, renk = aglar[k], renkler[k]
+        # BGR -> RGB GPU'da (CPU'da [:, :, ::-1] kopyası yok)
+        b = torch.from_numpy(fr).cuda(k, non_blocking=True)
+        b = (b.permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.).contiguous(memory_format=torch.channels_last)
+        y = buyut(ag, b)
+        if renk is not None:
+            if torch.device(renk.cihaz) != y.device:
+                renk.to(y.device)
+            y = renk(y)
+        if yuv:
+            from renk_gpu import yuv420p
+            return yuv420p(y).cpu().numpy()
+        return (y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
+
     sure = {"okuma_bekleme": 0.0, "gpu": 0.0, "kodlama_bekleme": 0.0}
-    n_kare = 0
+    n_kare = sira = 0
     t_bas = time.time()
+    # Her karta bir işçi: aynı kartın işleri sırayla yürür, biri işlerken diğer kartlar beklemez
+    isciler = [ThreadPoolExecutor(1) for _ in aglar]
+    bekleyen = collections.deque()
     try:
         while True:
-            t = time.time(); fr = oq.get(); sure["okuma_bekleme"] += time.time() - t
-            if fr is None:
+            while len(bekleyen) < len(aglar):
+                t = time.time(); fr = oq.get(); sure["okuma_bekleme"] += time.time() - t
+                if fr is None:
+                    oq.put(None)        # sıradaki okumalar da bitişi görsün
+                    break
+                k = sira % len(aglar); sira += 1; n_kare += len(fr)
+                bekleyen.append(isciler[k].submit(isle, k, fr))
+            if not bekleyen:
                 break
-            t = time.time()
-            # BGR -> RGB GPU'da (CPU'da [:, :, ::-1] kopyası yok)
-            b = torch.from_numpy(fr).cuda(non_blocking=True).permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.
-            y = buyut(m, b)
-            if renk is not None:
-                if torch.device(renk.cihaz) != y.device:
-                    renk.to(y.device)
-                y = renk(y)
-            if yuv:
-                from renk_gpu import yuv420p
-                cikti = yuv420p(y).cpu().numpy()
-            else:
-                cikti = (y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
+            t = time.time(); cikti = bekleyen.popleft().result()
             sure["gpu"] += time.time() - t  # .cpu() eşzamanlar: GPU işi bu sürenin içinde biter
-            n_kare += len(fr)
             t = time.time(); yq.put(cikti); sure["kodlama_bekleme"] += time.time() - t
             if kirik:  # ffmpeg kapandı: kalan kareleri boşuna büyütme
                 break
     finally:
+        for x in isciler:
+            x.shutdown(cancel_futures=True)
         yq.put(None)
         t = time.time(); ty.join()
         # BUG-5 FIX: çıkış kodu kontrol edilir; disk doluysa kırık çıktı sonraki adıma geçmesin
         rc = ff.wait(); sure["kodlama_bekleme"] += time.time() - t
-        del m; torch.cuda.empty_cache()
+        aglar.clear(); del m; torch.cuda.empty_cache()
         top = time.time() - t_bas
-        print(f"[zaman] esrgan {n_kare} kare {top:.1f} sn ({n_kare / max(top, 1e-6):.1f} kare/sn): "
+        print(f"[zaman] esrgan {n_kare} kare {top:.1f} sn ({n_kare / max(top, 1e-6):.1f} kare/sn, {len(isciler)} GPU): "
               + ", ".join(f"{k} {v:.1f} sn" for k, v in sure.items())
               + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if '-vf' in hedef_cmd else 'yok'}"
               + f" | boru {'yuv420p' if yuv else 'rgb24'}")
