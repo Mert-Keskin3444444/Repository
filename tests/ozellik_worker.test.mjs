@@ -216,7 +216,7 @@ test("en uzun seçeneklerde bile son cümle seslendirme sınırına sığar", ()
 
 test("yorumdan oy: harf, simge veya seçeneğin kendisi sayılır; kararsız ve ilgisiz yorum sayılmaz", async () => {
   const s = { a: "kapıyı açsın", b: "köprüden atlasın" };
-  for (const [m, oy] of [["A", "A"], ["b", "B"], ["B!!", "B"], ["bence B", "B"], ["🅱️", "B"], ["a şıkkı", "A"], ["kesinlikle Kapıyı açsın", "A"], ["A mı B mi bilemedim", ""], ["çok güzel olmuş", ""], ["Ankara'dan selam", ""], ["Bu harika", ""], ["A çok güzel olmuş", ""], ["a harika", ""], ["A nehri geçsin", "A"], ["a, çok merak ettim B", "B"], ["Ali A.Ş. mi", "A"]]) assert.equal(yorumOyu(m, s), oy, m);
+  for (const [m, oy] of [["A", "A"], ["b", "B"], ["B!!", "B"], ["bence B", "B"], ["🅱️", "B"], ["a şıkkı", "A"], ["kesinlikle Kapıyı açsın", "A"], ["A mı B mi bilemedim", ""], ["çok güzel olmuş", ""], ["Ankara'dan selam", ""], ["Bu harika", ""], ["A çok güzel olmuş", ""], ["a harika", ""], ["A nehri geçsin", "A"], ["a, çok merak ettim B", "B"], ["Ali A.Ş. mi", "A"], ["bence b", "B"], ["Oyum a'ya", "A"], ["cevap: b 😍", "B"], ["bence a mı B mi", ""], ["ya bu ne a", ""], ["plan b yok", ""]]) assert.equal(yorumOyu(m, s), oy, m);
   kur({ yorumlar: [["u1", "A"], ["u1", "B"], ["u2", "A"], ["KANAL", "B"], ["u3", "b"]] });
   assert.deepEqual(await oySay("tok", "abcdefghijk", s), { A: 2, B: 1, hata: "" });
 });
@@ -317,4 +317,10 @@ test("film kurulamazsa asistan yaptım demez", async () => {
   const b = kur({ json: asistan(arac({ is: "film_yap" }), () => null) });
   await b.yaz("haftalık filmi hazırla bakalım nasıl olacak");
   assert.ok(!b.json("uret_kuyruk") && b.k.tg.some((m) => /en az 2 bitmiş bölüm/.test(m.text || "")));
+});
+
+test("hassas gündem Türkçe büyük harfle yazılsa da elenir", () => {
+  const viki = vikiAyikla({ items: [{ articles: ["İntihar", "İddaa", "CİNAYET", "Işık", "Kazan"].map((article) => ({ article })) }] });
+  assert.deepEqual(viki.map((x) => x.ad), ["Işık", "Kazan"]);
+  assert.deepEqual(trendleriAyikla(`${oge("okul haberi", "SALDIRI sonrası açıklama")}${oge("kar yağışı", "Kar geliyor")}`).map((t) => t.ad), ["kar yağışı"]);
 });

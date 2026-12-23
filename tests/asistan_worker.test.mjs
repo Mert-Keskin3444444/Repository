@@ -208,6 +208,12 @@ test("yapmadığı işi yaptım derse kullanıcı uyarılır; sohbet normal sür
   assert.ok(b.kayit.ai[1].messages.some((m) => m.content === "hadi ekle artık şunu ya"), "önceki mesajı hatırlar");
 });
 
+test("büyük İ ile başlayan 'İptal ettim' de uyarılır", async () => {
+  const b = kur({ yanitlar: ["İptal ettim."] });
+  await b.yaz("hadi vazgeç şundan artık ya");
+  assert.match(b.metinler(), /bir işlem çalıştırmadım/);
+});
+
 test("uzun cümledeki tek kelime ekran açmaz, pod kapatmaz; kısa söz hızlı çalışır", async () => {
   const b = kur({ pods: [pod], yanitlar: ["Anladım."] });
   await b.yaz("bunların hepsini bitir demiştim sana dün para konusunu konuşurken");
