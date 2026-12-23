@@ -515,7 +515,7 @@ const kopukSonlu = (cumle) => {
 
 // Yalnız duran/bakan sahnede video modeli neredeyse donuk görüntü üretiyor: en az bir belirgin eylem aranır.
 const DURAGAN = /\b(stand(?:s|ing)?|sit(?:s|ting)?|star(?:es?|ing)|gaz(?:es?|ing)|look(?:s|ing)?|wait(?:s|ing)?|watch(?:es|ing)?|remain(?:s|ing)?|pos(?:es|ing)|rest(?:s|ing)?|admir(?:es?|ing)|observ(?:es?|ing))\b/i;
-const EYLEM = /\b(run(?:s|ning)?\b|sprint|dash|rush|race|charg|leap|jump|hop(?:s|ping)\b|climb|scrambl|crawl|chas|flee|escap|div(?:e|ing)|swim|swoop|soar|fl(?:y|ies|ying|ew)|flap|glid|land(?:s|ing)\b|spin|twist|whirl|swing|slid|skid|tumbl|roll|fall(?:s|ing)\b|crash|burst|explod|shatter|crack|break|collaps|crumbl|push|pull|drag|lift|heav|hurl|throw|toss|catch|grab|snatch|seiz|clutch|yank|pry|open(?:s|ing)\b|slam|smash|strik|kick|dodg|duck|stumbl|strid|walk|step(?:s|ping) (?:in|out|on|over|across|through|toward|forward|back)|march|gallop|trot|creep|sneak|turn(?:s|ing)\b|reach|plung|splash|pour|surg|sweep|swirl|rais|unfold|ignit|light(?:s|ing) up|carr(?:y|ies)|row(?:s|ing)\b|rid(?:es|ing)\b|steer|dig(?:s|ging)\b|carv|hammer|build|assembl|cut(?:s|ting)\b|slic|press|squeez|melt|peel|grow(?:s|ing)\b|bloom|hunt|pounc|stalk)/i;
+const EYLEM = /\b(run(?:s|ning)?\b|sprint|dash|rush|race|charg|leap|jump|hop(?:s|ping)\b|climb|scrambl|crawl|chas|flee|escap|div(?:e|ing)|swim|swoop|soar|fl(?:y|ies|ying|ew)|flap|glid|land(?:s|ing)\b|spin|twist|whirl|swing|slid|skid|tumbl|roll|fall(?:s|ing)\b|crash|burst|explod|shatter|crack|break|collaps|crumbl|push|pull|drag|lift|heav|hurl|throw|toss|catch|grab|snatch|seiz|clutch|yank|pry|open(?:s|ing)\b|slam|smash|strik|kick|dodg|duck|stumbl|strid|walk|step(?:s|ping) (?:in|out|on|over|across|through|toward|forward|back)|march|gallop|trot|creep|sneak|turn(?:s|ing)\b|reach|plung|splash|pour|surg|sweep|swirl|rais|unfold|ignit|light(?:s|ing) up|carr(?:y|ies)|row(?:s|ing)\b|rid(?:es|ing)\b|steer|dig(?:s|ging)\b|carv|hammer|build|assembl|cut(?:s|ting)\b|slic|press|squeez|melt|peel|grow(?:s|ing)\b|bloom|hunt|pounc|stalk|slip(?:s|ped|ping)\b|grip(?:s|ped|ping)\b|haul(?:s|ed|ing)\b|brac(?:es|ed|ing)\b|strain(?:s|ing)\b|stagger(?:s|ed|ing)\b|wrench(?:es|ed|ing)\b|lurch(?:es|ed|ing)\b|clamber|scrap(?:es|ed|ing)\b)/i;
 // İstem gereği hareket ilk cümlededir; sonraki cümlelerdeki "light rolls over" gibi çevre fiilleri kahramanı hareketli göstermesin.
 const durgunSahne = (prompt) => {
   const ilk = prompt.split(/[.!?]\s/)[0];
@@ -617,11 +617,24 @@ const simseksiz = (metin) =>
 
 // Yalnız kamerayı anlatan kalıplar: fenerin merceği (lens), "handheld lantern" ve "water shot out" kamera değildir.
 const KAMERA = /\b(?:camera|close-up|dolly|steadicam|push(?:es|ing)?[- ]in|crane[sd]? (?:up|down)|(?:handheld|tracking) (?:shot|move|movement|framing)|shot(?! (?:out|up|through|across|past|forward|off|into)\b))\b/i;
+const YAKIN = /\b(?:close-?ups?|close(?:[- ][\w-]+)? shot|tight shot|tight on|macro|insert shot|extreme close)\b/i;
+// Tam boy kadrajda yüz 1080p'de yaklaşık 110 piksel kalıyor, gözler boş çıkıyor (07vl8b6t videosu).
+// "wide-angle", "wide-aperture" ve "long tracking shot" ölçek değildir; yakın veya bel üstü denen çekim de tam boy sayılmaz.
+const GENIS = /\b(?:wide|establishing)(?![- ](?:angle|aperture|lens|open|eyed))(?:[\s-]+[\w-]+){0,2}\s+shot\b|\blong shot\b|\bfull[- ](?:body|length)\b/i;
+const genisMi = (prompt) => cumlele(prompt).some((c) => GENIS.test(c) && !YAKIN.test(c) && !/\b(?:medium|waist)\b/i.test(c));
+const genisSinir = (n) => Math.max(1, Math.floor(n / 3));
+const KAMERAYA_BAKIS = /\b(?:look|star|gaz|glanc|smil|grin|fac|pos|turn)(?:e?s|ing|e)?\s+(?:(?:up|down|back|over|out|right|straight|\w+ly)\s+){0,2}(?:(?:at|into|toward|towards|to|for)\s+)?the\s+(camera|viewer|audience|lens)\b|\beyes?\s+(?:(?:are|is|stay|stays|remain|remains)\s+)?(?:(?:locked|fixed|trained|set|focused)\s+)?(?:on|meet|meets|meeting)\s+the\s+(camera|viewer|audience|lens)\b/i;
+// Fenerin, teleskobun veya gözlüğün merceğine bakmak kameraya bakmak değildir.
+const MERCEK = /\b(?:lighthouse|lantern room|projector|telescope|microscope|magnif\w+|glasses|binoculars|spyglass)\b/i;
+const kamerayaBakis = (prompt, dunya) => {
+  const m = prompt.match(KAMERAYA_BAKIS);
+  return Boolean(m) && !((m[1] || m[2]).toLowerCase() === "lens" && MERCEK.test(`${dunya} ${prompt}`));
+};
 const YEDEK_KAMERA = [
-  "The camera tracks fast alongside the action at knee height, keeping the subject in sharp focus",
-  "The camera pushes in from a low angle toward the action, the subject in sharp focus",
-  "The camera sweeps in a smooth half orbit around the action, the subject in sharp focus",
-  "The camera cranes up and back from the action, revealing the whole place behind the subject",
+  "A waist-up medium tracking shot moves alongside the action at chest height, the subject in sharp focus",
+  "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead",
+  "A close-up shot slowly pushes in on the action, shallow depth of field",
+  "A medium profile shot drifts with the action, the background softly blurred",
 ];
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), sahne, görsel stil. Sınır aşılırsa sahneden TAM cümle atılır.
@@ -703,6 +716,10 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   // Her sahneye eklenen tarifler uzadıkça sahnenin kendi ayrıntılarına yer kalmaz (istenen: 42 ve 50 kelime).
   if (!stil.karakter && kelimeSay(karakter) > 55) kusurlar.push("kahraman tarifi çok uzun");
   if (kelimeSay(dunya) > 65) kusurlar.push("mekân tarifi çok uzun");
+  const cekim = ham.slice(0, sahneSayisi).map((x) => x.prompt);
+  if (sahneSayisi >= 3 && cekim.every((x) => KAMERA.test(x)) && !cekim.some((x) => YAKIN.test(x))) kusurlar.push("hiç yakın çekim yok");
+  if (cekim.filter(genisMi).length > genisSinir(sahneSayisi)) kusurlar.push("çok fazla tam boy çekim");
+  if (cekim.some((x) => kamerayaBakis(x, dunya))) kusurlar.push("kahraman kameraya bakıyor");
   if (!simsekSerbest && ham.slice(0, sahneSayisi).some((x) => SIMSEK.test(x.prompt))) kusurlar.push("ilk karede donacak şimşek");
   if (ham.slice(0, sahneSayisi).some((x) => durgunSahne(x.prompt))) kusurlar.push("hareketsiz sahne");
   if (!hayvan && insanMi(karakter) && ham.slice(0, sahneSayisi).some((x) => kahramansiz(x.prompt, karakter))) kusurlar.push("kahramanın eylemi olmayan sahne");
@@ -742,6 +759,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce) {
       "7. Her seslendirme, akıcı ve doğal bir Türkçe cümle mi? Virgülden sonra eklenmiş kopuk sıfat veya zarfı (\"ayna bulur, eski.\") cümlenin içine al (\"eski bir ayna bulur\"). Türkçede olmayan veya yanlış türetilmiş sözcüğü doğrusuyla değiştir (\"görüşünü bulutsa da\" değil \"görüşünü kapatsa da\"). Bütün cümleler aynı kalıpta olmasın; en az biri soru, en az biri ünlem olsun.\n" +
       "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
       "9. Sahneler kurgu alanındaki amaç, engel, dönüş ve finali sırayla GÖSTERİYOR mu? Kahramanın yalnız durduğu, baktığı, beklediği veya hiç anılmadığı sahneyi, hikâyeyi ilerleten görünür ve bedensel bir olaya çevir; her sahnenin sonunda durum başından farklı olsun.\n" +
+      "10. Hareketler gerçek bir insanın veya hayvanın yapabileceği gibi mi (ağırlık, çaba, toparlanma, işe dönük bakış ve küçük bir yüz ifadesi)? Aksiyon figürü gibi abartılı fiilleri gerçekçi olanla değiştir; poz, kameraya bakış ve elde taşınan dev nesne olmasın. En az bir yakın çekim olsun, çoğu bel üstü ya da daha yakın olsun.\n" +
       `Kurallar: prompt'lar İngilizce ve 105-130 kelime, seslendirmeler Türkçe ve 11-13 kelime (65-80 karakter) kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
     {
       maxTokens: 4200,
@@ -801,6 +819,11 @@ async function sozleriDuzelt(env, konu, paket, butce) {
   };
 }
 
+// "Her çekim farklı olsun" yetmedi: fener videosunda altı sahnenin altısı da tam boy ve ortada çıktı. Ölçekler sahne sahne verilir.
+const CEKIMLER = ["waist-up medium tracking shot", "over-the-shoulder shot", "close-up of the face", "medium profile shot", "wide full-body shot", "close-up of the work being done"];
+const cekimPlani = (n) =>
+  `Çekim ölçekleri sırayla: ${Array.from({ length: n }, (_, i) => `${i + 1}) ${CEKIMLER[i % CEKIMLER.length]}`).join(", ")}; yüzü olmayan kahramanda yüz yerine en önemli ayrıntı; hikâye gerektirirse yerlerini değiştir ama aynı ölçek art arda gelmesin. Tam boy veya geniş çekim en çok ${genisSinir(n)} sahnede olsun, gerisi bel üstü ya da daha yakın: uzakta kalan yüzün gözleri boş çizilir.`;
+
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const bitis = Date.now() + butce;
   const dikey = ayar.yayin === "short";
@@ -835,16 +858,16 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek İngilizce cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); her yerde mümkünse tek sahne geçsin, iki sahne şartsa cümle harfi harfine aynı olsun. İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     `- seslendirme: 11-13 kelimelik (65-80 karakter, 13 kelimeyi ASLA geçme), tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle olayın tam ortasında başlasın ve kahramanın neyi, neden hemen yapması gerektiğini duyursun; ortadakiler engeli büyütsün ve cevabı sonraki sahnede gelen bir merak bıraksın; son cümle amacın sonucunu ve sürprizi versin. Olayın sırası ve zamanın daraldığı duyulsun. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesindeki eylemle aynı anı anlatsın. Uzunluğu doğal ayrıntı ve yan cümleyle sağla; kelime doldurmak için virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş ormanda bir ayna bulur, eski.\" DOĞRU: \"Baykuş, ormanın derinliklerinde kimsenin bilmediği eski bir ayna bulur.\"). Cümleler tek nefeste okunan bir anlatı gibi birbirine bağlansın (yerine göre \"Oysa\", \"Ama\", \"O gece\" gibi geçişlerle; aynı bağlacı tekrarlama). Cümle kalıpları birbirinden farklı olsun. Ses duyguyu noktalamadan alır: en az bir cümle merak uyandıran bir soru, en az biri ünlem olsun." : "Tek cümle amacı ve engeli duyursun, merak uyandırsın."}\n` +
     "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı İngilizce paragraf. Hiçbir şeyi modele bırakma, sahnede görünen her şeyi en ince ayrıntısına kadar karara bağla. Cümle sırası:\n" +
-    "  1) HAREKET: kahramanın bütün bedeniyle yaptığı, belirgin, hızı belli, fiziksel olarak mümkün TEK eylem; güçlü fiiller (\"bursts out of..., leaps over..., lands as...\"), yalnız stands/looks/waits YASAK. Dalga, ışık veya nesnenin öne çıktığı sahnede de ilk cümlenin öznesi kahramandır ve ona karşı bir şey yapar (\"He dives behind the wall as the wave...\"). Bir şeye dokunuyor veya bakıyorsa yüzü ve bedeni ona dönük, ikisi aynı karede (\"facing the mirror, seen in side profile\").\n" +
-    "  2) SÜREÇ: hareketin 5 saniye içinde nasıl başlayıp neye dönüştüğü; ağırlığın hangi ayağa bindiği, kumaşın, saçın veya tüyün nasıl geriden geldiği.\n" +
-    "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç (sıçrayan su, savrulan yaprak, çöken taş), yönü ve hızıyla.\n" +
+    "  1) HAREKET: kahramanın o anki niyetiyle yaptığı, 5 saniyede gerçekten olabilecek TEK eylem. Oyuncu gibi değil, işini yapan gerçek biri gibi: çabalar, ağırlığını verir, zorlanır, toparlanır (\"His boot slips on the wet step, he catches the rail and hauls himself up\"). Süper kahraman fiilleri (bursts, leaps, explodes) yalnız olay gerçekten gerektiriyorsa, en çok bir sahnede; yalnız stands/looks/waits YASAK. Dalga, ışık veya nesne öne çıksa da ilk cümlenin öznesi kahramandır ve ona karşı bir şey yapar.\n" +
+    "  2) SÜREÇ VE YÜZ: hareketin nasıl başlayıp neye dönüştüğü, ağırlığın nereye bindiği, kumaşın, saçın veya tüyün nasıl geriden geldiği; eyleme uyan küçük tek ifade ve bakışın sahnede gittiği yer (\"jaw clenched, eyes narrowed against the rain, fixed on the lamp\"). Bakış ve beden yaptığı işe dönük; kameraya bakmaz, poz vermez.\n" +
+    "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç, yönü ve hızıyla. Nesneler gerçek ağırlığında davranır: dev, sabit veya menteşeli şey yerinden kopmaz, elde taşınmaz; kapı menteşesinde döner, büyük mercek yuvasında çevrilir.\n" +
     "  4) MİKRO DOKU: o anda en yakında görünen yüzeyin gözle ancak fark edilen ayrıntısı (gözenek, tüy telciği, pas zerresi, su damlasındaki yansıma, ahşabın lifi).\n" +
     "  5) MEKÂN: ön, orta ve arka planda tam olarak ne olduğu ve kahramana göre yeri.\n" +
     "  6) IŞIK VE HAVA (gökyüzü, bulut ve ışığın RENGİNİ yazma, o yalnız dunya alanında geçer): kaynağı, yönü, sertliği, düşen gölge, yüzeydeki yansıma; havadaki toz, sis veya kıvılcımın akış yönü.\n" +
-    "  7) KAMERA: çekim ölçeği, lens, yükseklik ve olayla birlikte akan TEK kamera hareketi (fast tracking shot, low-angle push-in, sweeping orbit, crane up; durağan kamera yok), netliğin nerede olduğu ve duygu.\n" +
+    "  7) KAMERA: çekim ölçeği, lens, yükseklik ve olayla akan TEK kamera hareketi (tracking shot, slow push-in, handheld shot; durağan kamera yok), netliğin nerede olduğu.\n" +
     "  Ayrıntılar hareketle aynı anı anlatsın, birbiriyle çelişmesin. " +
-    `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
-    `Sahneler ana mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; yeri yalnız hikâye gerektiriyorsa değiştir; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Günün vakti ve hava hiç değişmesin, kıyafet değişmesin, kahramandan başka belirgin kişi olmasın; her sahne öncekinin bıraktığı andan sürsün ve olayı bir adım ileri taşısın: 1. sahne eylemin ortasında ve en çarpıcı görüntüyle açılsın, sonrakiler gerilimi yükseltsin, dönüş sondan bir önceki sahnede, sonuç son sahnede olsun (az sahnede bunları birleştir). Aynı hareket iki sahnede tekrar etmesin. Ana nesnenin hâli yalnız olayın değiştirdiği sahnede değişsin ve o sahneden sonra her prompt'ta yeni hâli yazılsın ("the lamp now blazing"). Konunun kendisi değilse şimşek, flaş gibi anlık parlamaları yazma: ilk karede donup kalır. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
+    `Kadraj: ${dikey ? "vertical 9:16, kahraman kadrajın içinde kalsın, hep ortada durması gerekmez" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
+    `Sahneler ana mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; yeri yalnız hikâye gerektiriyorsa değiştir; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Günün vakti ve hava hiç değişmesin, kıyafet değişmesin, kahramandan başka belirgin kişi olmasın; her sahne öncekinin bıraktığı andan sürsün ve olayı bir adım ileri taşısın: 1. sahne eylemin ortasında ve en çarpıcı görüntüyle açılsın, sonrakiler gerilimi yükseltsin, dönüş sondan bir önceki sahnede, sonuç son sahnede olsun (az sahnede bunları birleştir). Aynı hareket iki sahnede tekrar etmesin. Ana nesnenin hâli yalnız olayın değiştirdiği sahnede değişsin ve o sahneden sonra her prompt'ta yeni hâli yazılsın ("the lamp now blazing"). Konunun kendisi değilse şimşek, flaş gibi anlık parlamaları yazma: ilk karede donup kalır. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. ${cekimPlani(ayar.sahne)}`;
   let yedek = null;
   let ham = null;
   const tam = await groqJson(env, system, user, {

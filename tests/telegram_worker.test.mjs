@@ -614,6 +614,7 @@ test("yalnız duran veya bakan sahne ve olay örgüsü olmayan senaryo yeniden y
   const sahneli = (metin) => { const p = paket(3); p.sahneler[1].prompt = metin + " Warm lantern light rolls over wet leaves and mossy stones in the forest.".repeat(8); return p; };
   for (const [p, uyari] of [
     [sahneli("The robot stands still in front of the stone door and gazes at the amber glow."), /hareketsiz sahne/],
+    [sahneli("It stands on the slippery rock beside the scrap metal."), /hareketsiz sahne/],
     [{ ...paket(3), kurgu: undefined }, /olay örgüsü eksik/],
     [{ ...paket(3), kurgu: { ...paket(3).kurgu, engel: "" } }, /olay örgüsü eksik/],
   ]) {
@@ -626,7 +627,7 @@ test("yalnız duran veya bakan sahne ve olay örgüsü olmayan senaryo yeniden y
     await iyi.dokun("/uret kapı");
     assert.doesNotMatch(iyi.son().text, uyari);
   }
-  for (const metin of ["The robot stops looking around, bursts out of the fog and leaps over a fallen trunk.", "It gazes up while the bridge collapses behind it."]) {
+  for (const metin of ["The robot stops looking around, bursts out of the fog and leaps over a fallen trunk.", "It gazes up while the bridge collapses behind it.", "It stands up, slips on the wet step and grips the rail."]) {
     const b = kur({ groq: () => sahneli(metin) });
     await b.dokun("/uret kapı");
     assert.doesNotMatch(b.son().text, /⚠️/);
@@ -674,7 +675,7 @@ test("prompt model sınırını aşmaz: ayrıntılardan tam cümle düşer; eyle
   // Kamera hiç yazılmamışsa hazır bir hareket eklenir ve o da sınıra sığar.
   const ikinci = b.kuyruk()[0].sahne_promptlari[1];
   assert.ok(ikinci.length <= 1600 && ikinci.length > 1400, String(ikinci.length));
-  assert.match(ikinci, /rolls down the hill\. .*The camera pushes in from a low angle.* Moody psychological/);
+  assert.match(ikinci, /rolls down the hill\. .*An over-the-shoulder shot follows.* Moody psychological/);
 });
 
 test("07vl8b6t: ilk karede donan şimşek promptlardan çıkarılır, eylem ve şimşekle ilgisiz sözler kalır", async () => {
@@ -709,7 +710,33 @@ test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su k
   ["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."].forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt + x; });
   const b = kur({ groq: () => p });
   await b.dokun("/uret kapı");
-  assert.deepEqual(b.kuyruk()[0].sahne_promptlari.map((x) => /The camera /.test(x)), [true, true, false]);
+  assert.deepEqual(b.kuyruk()[0].sahne_promptlari.map((x) => /tracking shot moves|over-the-shoulder shot|close-up shot/i.test(x)), [true, true, false]);
+});
+
+test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yeniden yazdırılır, sahne sahne ölçek istenir", async () => {
+  const uret = async (ekler) => {
+    const p = paket(3);
+    ekler.forEach((x, i) => { p.sahneler[i].prompt += x; });
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return { metin: b.son().text, istek: b.kayit.groq[0].messages[1].content };
+  };
+  const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A medium shot drifts."];
+  const a = await uret(genis);
+  assert.match(a.metin, /hiç yakın çekim yok/);
+  assert.match(a.istek, /1\) waist-up medium tracking shot, 2\) over-the-shoulder shot, 3\) close-up of the face;/);
+  assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium shot drifts."])).metin, /⚠️/);
+  assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
+  assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium-wide shot drifts."])).metin, /⚠️/);
+  // Lens, süre ve açı sözcükleri ölçek değildir.
+  assert.doesNotMatch((await uret(["A long tracking shot at waist height.", "A wide-angle close-up shot pushes in.", "A wide-aperture medium shot drifts."])).metin, /⚠️/);
+  assert.doesNotMatch((await uret(["A long-lens close shot of its face.", "A wide-angle tracking shot.", "A long tracking shot."])).metin, /⚠️/);
+  // Fenerin merceğine bakmak kameraya bakmak değildir.
+  assert.doesNotMatch((await uret(["In the lighthouse it stares into the lens."])).metin, /kameraya bakıyor/);
+  // Kamera yazılmamış sahnelere eklenen hazır çekimlerde yakın plan zaten var.
+  assert.doesNotMatch((await uret([])).metin, /⚠️/);
+  for (const bakis of ["It looks directly at the camera.", "It poses for the camera.", "It looks up at the camera.", "Its eyes locked on the camera, it runs.", "It stares back into the lens.", "Its eyes meet the camera.", "It turns, facing the camera."]) assert.match((await uret([bakis])).metin, /kameraya bakıyor/, bakis);
+  assert.doesNotMatch((await uret(["It looks at the door while the camera drifts closer."])).metin, /kameraya bakıyor/);
 });
 
 test("asıl senaryo isteği bütçenin tamamını kullanır, söz payı yalnız editörden kesilir", async () => {
