@@ -436,7 +436,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     notlar.append("süreler: " + ", ".join(f"{ad} {t - onceki:.0f} sn" for (_, onceki), (ad, t) in zip(anlar, anlar[1:])))
     try:                                # yazısız görüntüden: altyazı kapağa karışmaz. Kapak hatası videoyu düşürmez.
         rozet = f"{int(dizi['bolum'])}. Bölüm" if dizi and dizi.get("bolum") else ""
-        otonom_kapak.uret(goruntu, kapak, out + ".kapak.jpg", renk_, rozet, olcum=birlesik)
+        anlar_ = [b * yer.uzatma for b in baslar] + [yer.sure]
+        otonom_kapak.uret(goruntu, kapak, out + ".kapak.jpg", renk_, rozet, olcum=birlesik,
+                          sahneler=list(zip(anlar_, anlar_[1:], metinler)))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
     dizi_gorselini_sakla(dizi, klasor, notlar)
