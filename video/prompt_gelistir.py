@@ -497,17 +497,22 @@ def sozluk_cevir(metin):
 # "rain olmasın" olarak pozitifte kalıyor, "insan veya hayvan olmasın" sahneyi insan türüne
 # sokup insan hareketi/kadraj kalıbı ekliyordu. Olumsuz öbek fikirden ayıklanır, öğeleri negatife gider.
 _TR_OLUMSUZ_FIIL = (r"olmasın|olmamalı\w*|bulunmasın|görünmesin|gözükmesin|yer almasın|istemiyorum|"
-                    r"istemem|olmayacak|yoktur|yok")
+                    r"istemem|olmayacak|yoktur|yok(?!\s+(?:ol|ed|et)\w)")   # "yok olan/eden": sahnedeki olay, yasak değil
 _TR_BAGLAC = r"(?:\s*,\s*|\s+(?:ve|veya|ya da|ile|yahut)\s+)"
 _TR_OLUMSUZ_RE = re.compile(
     rf"(?P<oge>[^\s,.;:!?]+(?:\s+[^\s,.;:!?]+)?(?:{_TR_BAGLAC}[^\s,.;:!?]+(?:\s+[^\s,.;:!?]+)?)*)"
     rf"\s+(?:{_TR_OLUMSUZ_FIIL})(?!\w)", re.IGNORECASE)
 _EN_OLUMSUZ_RE = re.compile(r"\b(?:no|without)\s+(?P<oge>[^,.;:!?]+?)(?=\s+(?:and|but|while|in|on|at)\b|[,.;:!?]|$)",
                             re.IGNORECASE)
-# "-sız/-siz/-suz/-süz" yokluk eki: "yağmursuz gökyüzü" -> yasak "yağmur" (sessiz/sınırsız gibi
-# kalıplaşmış sözcükler hariç).
+# "-sız/-siz/-suz/-süz" yokluk eki: "yağmursuz gökyüzü" -> yasak "yağmur". Yalnız gözle görülen öğelerde: hırsız, Fransız,
+# acımasız, hareketsiz gibi sözcükler yokluk değil kişi ya da nitelik bildirir, silinince sahnenin kahramanı kayboluyordu.
 _SIZ_RE = re.compile(r"(?<!\w)(?P<kok>\w{3,}?)(?:sız|siz|suz|süz)(?!\w)", re.IGNORECASE)
-_SIZ_HARIC = {"ses", "sın", "son", "say", "ham", "yal", "tem", "değer", "eş", "mut", "huzur", "akıl", "dur"}
+_SIZ_OGELER = frozenset("""
+    yağmur bulut sis kar duman toz rüzgar rüzgâr fırtına şimşek yıldız ağaç yaprak çiçek çimen bitki dalga kum buz köpük
+    insan çocuk kadın erkek hayvan kuş araç araba bina tabela yazı logo reklam altyazı filigran müzik kalabalık
+    şapka gözlük sakal bıyık maske kask eldiven ceket gömlek kravat ayakkabı çorap çanta kolye küpe şemsiye makyaj dövme
+    mobilya perde pencere kapı gölge süt şeker
+""".split())
 
 
 def _ogeleri_bol(oge):
@@ -549,7 +554,7 @@ def olumsuzlari_ayikla(fikir):
 
     def siz(m):
         kok = m.group("kok")
-        if kucuk(kok) in _SIZ_HARIC:
+        if kucuk(kok) not in _SIZ_OGELER:
             return m.group(0)
         yasak.append(kok)
         return ""

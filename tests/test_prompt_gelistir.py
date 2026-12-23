@@ -830,3 +830,16 @@ def test_isik_netlik_ipucu_yalniz_haze_mist_iceren_isikta_eklenir():
 
     r2 = g.gelistir("öğle vakti")
     assert "crystal clear unobstructed camera lens" not in r2["prompt"].lower()
+
+
+def test_yokluk_eki_kahramani_silmez():
+    # "Hırsız çatıdan atlıyor" -> "çatıdan atlıyor": -sız ile biten kişi ve nitelik sözcükleri siliniyordu
+    for fikir in ("Hırsız çatıdan atlıyor", "Fransız kafesinde oturan kadın", "Kimsesiz çocuk koşuyor", "Hareketsiz duran kartal"):
+        assert g.olumsuzlari_ayikla(fikir) == (fikir, [])
+    assert g.olumsuzlari_ayikla("Yağmursuz gökyüzü") == ("gökyüzü", ["Yağmur"])
+
+
+def test_yok_olmak_ve_yok_etmek_olumsuzluk_degil():
+    for fikir in ("Dünyayı yok eden dev meteor", "Hızla yok olan buzullar", "Savaşta yok edilen şehir"):
+        assert g.olumsuzlari_ayikla(fikir) == (fikir, [])
+    assert g.olumsuzlari_ayikla("sahilde koşan at, bulut yok") == ("sahilde koşan at", ["bulut"])

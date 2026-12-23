@@ -109,6 +109,8 @@ def cift_uret(test, eslesme, uret_fn):
     print(f"\n[{tid}] {test['baslik']}  (seed {seed})")
     for harf, etiket in (("A", A_etiket), ("B", B_etiket)):
         yol = os.path.join(CIKTI, f"{tid}_{harf}.mp4")
+        if yeniden and os.path.exists(yol):   # üretim başarısız olursa eski promptun videosu yeni atamayla kalmasın
+            os.remove(yol)
         if not yeniden and os.path.exists(yol) and os.path.getsize(yol) > 10_000:
             print(f"    {tid}_{harf}.mp4 zaten var, atlanıyor")
         else:

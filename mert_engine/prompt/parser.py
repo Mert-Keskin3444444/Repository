@@ -435,9 +435,10 @@ def bolumlere_ayir(metin: str) -> Dict[str, str]:
 _OLUMSUZ = re.compile(
     r'(?<!\w)(?:olmasın|olmamalı(?:dır)?|olmayacak|olmadan|bulunmasın|bulunmamalı|görünmesin|'
     r'gözükmesin|duyulmasın|yer almasın|kullanılmasın|eklenmesin|istemiyorum|istenmiyor|'
-    r'yok|yoktur|hariç|kaçın\w*|asla|'
-    r'no|not|without|avoid|never|don\'t|do not|none|'
-    r'\w+m[ae]s[ıi]n(?:lar|ler)?|\w+m[ae]m[ae]l[ıi](?:d[ıi]r)?)(?!\w)',
+    # Sahnedeki olay ya da nitelik, yasak değil: "yok eden meteor", "kaçınılmaz son", "asla durmayan at", "not yazan kadın"
+    r'yok(?!\s+(?:ol|ed|et)\w)|yoktur|hariç|kaçın(?!ılmaz)\w*|asla(?![^.,;!?]*m[ae]y[ae]n)|'
+    r'no|not(?!\s+(?:al|yaz|tut|düş|bırak|defter|kağıt|kâğıt)\w*)|without|avoid|never|don\'t|do not|none|'
+    r'(?!(?:elmas|temas|tomas)[ıi]n(?!\w))\w+m[ae]s[ıi]n(?:lar|ler)?|\w+m[ae]m[ae]l[ıi](?:d[ıi]r)?)(?!\w)',
     re.IGNORECASE,
 )
 # Teknik çıktı ayarları görsel prompta yazılmaz (modele anlam taşımaz, token harcar)

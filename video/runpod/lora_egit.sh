@@ -27,7 +27,7 @@ done
 case "$MODEL" in
   1b3|1B3)
     MODEL_DIR="/workspace/hf/hub/models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers/snapshots"
-    MODEL_DIR=$(ls -td "${MODEL_DIR}/"* 2>/dev/null | head -1)
+    MODEL_DIR=$(ls -td "${MODEL_DIR}/"* 2>/dev/null | head -1 || true)
     LR="2e-4"
     RANK=16
     ALPHA=8
@@ -35,7 +35,7 @@ case "$MODEL" in
     ;;
   14b|14B)
     MODEL_DIR="/workspace/hf/hub/models--Wan-AI--Wan2.1-T2V-14B-Diffusers/snapshots"
-    MODEL_DIR=$(ls -td "${MODEL_DIR}/"* 2>/dev/null | head -1)
+    MODEL_DIR=$(ls -td "${MODEL_DIR}/"* 2>/dev/null | head -1 || true)
     LR="1e-4"
     RANK=32
     ALPHA=16

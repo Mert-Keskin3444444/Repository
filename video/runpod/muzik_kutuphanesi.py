@@ -64,7 +64,8 @@ def tur_coz(muzik_turu, metin="", duygu=None):
         return v
     if v != "oto":
         raise ValueError(f"geçersiz muzik_turu: {muzik_turu!r} (geçerli: {', '.join(DEGERLER)})")
-    puan = {t: len(re.findall(d, metin or "", re.I)) for t, d in _IPUCLARI.items()}
+    # yalnız sözcük başında: "düşen" -> şen, "koşuyordu" -> ordu, "performans" -> orman yanlış müzik seçtiriyordu
+    puan = {t: len(re.findall(rf"(?<!\w)(?:{d})", metin or "", re.I)) for t, d in _IPUCLARI.items()}
     en = max(puan.values())
     if en > 0:
         adaylar = [t for t in TURLER if puan[t] == en]

@@ -424,3 +424,9 @@ def test_muzik_istenmediyse_dogrulama_aranmaz(srv, monkeypatch, tmp_path):
     yol = _sfx_sahte(srv, monkeypatch, tmp_path, True, stdout="")
     cikti, uyari = asyncio.run(srv._sfx_uygula(yol, [{"sfx": "rain", "mod": "ortam"}], None, None))
     assert cikti.endswith("_sfx.mp4")
+
+
+def test_tur_coz_sozcuk_ortasinda_ipucu_aramaz():
+    # "düşen" -> şen, "koşuyordu" -> ordu, "performans" -> orman
+    for metin in ("düşen yapraklar", "adam koşuyordu", "sahne performansı"):
+        assert MK.tur_coz("oto", metin, duygu="korku") == "gerilim_gizem"

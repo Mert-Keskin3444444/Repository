@@ -163,6 +163,12 @@ test("metin düzenleme kaydeder; sınırı aşan ve bilinmeyen alan reddedilir",
   assert.equal(b.json("uret_kuyruk")[0].baslik, "Yepyeni başlık");
 });
 
+test("başarılı işin metninde geçen 'bulunamadı' işi başarısız göstermez", async () => {
+  const b = kur();
+  const y = await b.istek("duzenle", { alan: "baslik", id: "a1", metin: "Kayıp şehir hiç bulunamadı" }, await b.gir());
+  assert.equal(y.ok, true, y.mesaj);
+});
+
 test("yeni video seçilen ayarla kuyruğa girer, pod açılmaz", async () => {
   const b = kur();
   const o = await b.gir();

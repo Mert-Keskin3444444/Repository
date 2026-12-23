@@ -360,7 +360,7 @@ const hazirla = async (o, v, d) => (Object.hasOwn(ISLER, v?.is) ? ISLER[v.is].ha
 /** Hazırlanmış kısa işi çalıştırır; Mert'in okuyacağı satırı döndürür. */
 async function calistir(o, h) {
   const sonuc = await (h.calis ? sessiz(o, h.calis) : komutCalistir(o, h.komut)).catch((x) => `Hata: ${x?.message || x}`);
-  const oldu = h.basari ? h.basari.test(sonuc) : !BASARISIZ.test(sonuc);
+  const oldu = h.basari ? h.basari.test(sonuc) : /^✅/.test(sonuc) || !BASARISIZ.test(sonuc);
   return oldu ? { ok: true, satir: h.metin } : { ok: false, satir: kisa(sonuc, 300) || "❌ İş tamamlanamadı." };
 }
 
