@@ -693,6 +693,44 @@ test("07vl8b6t: ilk karede donan şimşek promptlardan çıkarılır, eylem ve �
   assert.match(d.son().text, /ilk karede donacak şimşek/);
 });
 
+test("şimşek konunun kendisiyse promptlarda kalır ve kusur sayılmaz", async () => {
+  const p = paket(3);
+  p.sahneler[0].prompt = "The thunderbolt splits the rock. " + p.sahneler[0].prompt;
+  for (const konu of ["Yıldırım düşen ağaç", "ZEUS'un öfkesi", "Thor'un çekici", "şimşeğin peşinde"]) {
+    const b = kur({ groq: () => p });
+    await b.dokun(`/uret ${konu}`);
+    assert.match(b.kuyruk()[0].sahne_promptlari[0], /thunderbolt splits the rock/, konu);
+    assert.doesNotMatch(b.son().text, /⚠️/, konu);
+  }
+});
+
+test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su kamera değildir, takip çekimi kameradır", async () => {
+  const p = paket(3);
+  ["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."].forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt + x; });
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  assert.deepEqual(b.kuyruk()[0].sahne_promptlari.map((x) => /The camera /.test(x)), [true, true, false]);
+});
+
+test("asıl senaryo isteği bütçenin tamamını kullanır, söz payı yalnız editörden kesilir", async () => {
+  const sureler = [];
+  const asil = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => { sureler.push(ms); return asil.call(AbortSignal, ms); };
+  const saat = Date.now;
+  let simdi = saat();
+  Date.now = () => simdi;
+  try {
+    const b = kur({ groq: (g) => { if (!editor(g)) simdi += 13000; return paket(3); } });
+    sureler.length = 0;
+    await b.dokun("/uret kapı");
+    // 24 sn bütçe: asıl istek 14 sn alır, 13 sn sürerse editöre 24 - 13 - 4 = 7 sn kalır.
+    assert.ok(sureler.includes(14000) && sureler.includes(7000), String(sureler));
+  } finally {
+    AbortSignal.timeout = asil;
+    Date.now = saat;
+  }
+});
+
 test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük istekle düzelir, görüntü promptları değişmez", async () => {
   const p = { ...paket(3), baslik: "Fenerin Gizli Gücü" };
   p.sahneler = p.sahneler.map((x) => ({ ...x, seslendirme: "Merdiven dönüyor, ayağım kayıyor, ama durmak lüks değil." }));

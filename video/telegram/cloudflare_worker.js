@@ -608,13 +608,15 @@ function yerleriKur(sahneler, dunya) {
 const SIMSEK = /\b(?:lightning|thunderbolts?)\b(?![- ](?:fast|quick|speed|bugs?|rods?))/i;
 const SIMSEK_YAN = /,?\s+(?:with|as|while)\s+[^,.;!?]*\b(?:lightning|thunderbolts?)\b(?![- ](?:fast|quick|speed|bugs?|rods?))[^,.;!?]*/gi;
 const cumlele = (metin) => metin.split(/(?<=[.!?])\s+(?=[A-Z])/);
+// Şimşek konunun kendisiyse (yıldırım, Zeus, Thor) kullanıcının istediği olaydır, süzülmez.
+const simsekKonusu = (konu) => /şimşe[kğ]|yıldırım|\bzeus|\bthor|lightning/.test(String(konu).toLocaleLowerCase("tr"));
 const simseksiz = (metin) =>
   SIMSEK.test(metin)
     ? cumlele(metin).map((c) => c.replace(SIMSEK_YAN, "")).filter((c, i) => !i || !SIMSEK.test(c)).join(" ")
     : metin;
 
-// "lens" tek başına sayılmaz: fenerin merceği de lens.
-const KAMERA = /\b(?:camera|shot|close-up|dolly|steadicam|push(?:es|ing)?[- ]in|crane[sd]? (?:up|down)|handheld)\b/i;
+// Yalnız kamerayı anlatan kalıplar: fenerin merceği (lens), "handheld lantern" ve "water shot out" kamera değildir.
+const KAMERA = /\b(?:camera|close-up|dolly|steadicam|push(?:es|ing)?[- ]in|crane[sd]? (?:up|down)|(?:handheld|tracking) (?:shot|move|movement|framing)|shot(?! (?:out|up|through|across|past|forward|off|into)\b))\b/i;
 const YEDEK_KAMERA = [
   "The camera tracks fast alongside the action at knee height, keeping the subject in sharp focus",
   "The camera pushes in from a low angle toward the action, the subject in sharp focus",
@@ -651,12 +653,16 @@ function sesKusurlari(sozler) {
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
 }
+// Denetim bu payı söz düzeltmesine bırakır; asıl senaryo isteği bütçenin tamamını kullanır.
+const SOZ_PAYI_MS = 4000;
 const KISA_BASLIK = "kısa başlık";
 const BASLIK_MIN = 25;
 
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
-function paketDogrula(p, sahneSayisi, secilenStil) {
+function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
+  const simsekSerbest = simsekKonusu(konu);
+  const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
   const stil = secilenStil || OTO_TARZLAR[tekSatir(p?.tarz).toLowerCase()] || TARZLAR.sinematik;
   const { gorsel = "" } = stil;
@@ -667,9 +673,9 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   const tarif = stil.karakter || tekSatir(p?.karakter).replace(/\.*$/, "");
   const hayvan = hayvanMi(tarif);
   const karakter = hayvan ? uzuvsuz(tarif) : tarif;
-  const dunya = simseksiz(tekSatir(p?.dunya)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
+  const dunya = suz(tekSatir(p?.dunya)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
-    .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: simseksiz(tekSatir(x?.prompt).replaceAll("|||", " ")), yer: x?.yer }))
+    .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: suz(tekSatir(x?.prompt).replaceAll("|||", " ")), yer: x?.yer }))
     .map((x) => (hayvan ? { ...x, prompt: uzuvsuz(x.prompt) } : x))
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
@@ -697,7 +703,7 @@ function paketDogrula(p, sahneSayisi, secilenStil) {
   // Her sahneye eklenen tarifler uzadıkça sahnenin kendi ayrıntılarına yer kalmaz (istenen: 42 ve 50 kelime).
   if (!stil.karakter && kelimeSay(karakter) > 55) kusurlar.push("kahraman tarifi çok uzun");
   if (kelimeSay(dunya) > 65) kusurlar.push("mekân tarifi çok uzun");
-  if (ham.slice(0, sahneSayisi).some((x) => SIMSEK.test(x.prompt))) kusurlar.push("ilk karede donacak şimşek");
+  if (!simsekSerbest && ham.slice(0, sahneSayisi).some((x) => SIMSEK.test(x.prompt))) kusurlar.push("ilk karede donacak şimşek");
   if (ham.slice(0, sahneSayisi).some((x) => durgunSahne(x.prompt))) kusurlar.push("hareketsiz sahne");
   if (!hayvan && insanMi(karakter) && ham.slice(0, sahneSayisi).some((x) => kahramansiz(x.prompt, karakter))) kusurlar.push("kahramanın eylemi olmayan sahne");
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya) && ham.slice(0, sahneSayisi).some((x, i) => !yerler[i] && IC_MEKAN.test(x.prompt))) kusurlar.push("sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor");
@@ -743,7 +749,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce) {
       butce,
       modeller: ["qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
       gecerli: (p) => {
-        const paket = paketDogrula(p, ayar.sahne, stil);
+        const paket = paketDogrula(p, ayar.sahne, stil, konu);
         return paket && paket.kusurlar.length <= kusurlar.length ? paket : null;
       },
     }
@@ -796,9 +802,6 @@ async function sozleriDuzelt(env, konu, paket, butce) {
 }
 
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
-  // Son 4 saniye söz düzeltmesine ayrılır.
-  const son = Date.now() + butce;
-  butce -= 4000;
   const bitis = Date.now() + butce;
   const dikey = ayar.yayin === "short";
   const secili = tarzBul(tarz) || (/(^|\s)Pıt(?![\p{L}])/u.test(konu) ? TARZLAR.fener : null);
@@ -841,14 +844,14 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     "  7) KAMERA: çekim ölçeği, lens, yükseklik ve olayla birlikte akan TEK kamera hareketi (fast tracking shot, low-angle push-in, sweeping orbit, crane up; durağan kamera yok), netliğin nerede olduğu ve duygu.\n" +
     "  Ayrıntılar hareketle aynı anı anlatsın, birbiriyle çelişmesin. " +
     `Kadraj: ${dikey ? "vertical 9:16, subject centered" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
-    `Sahneler ana mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; yeri yalnız hikâye gerektiriyorsa değiştir; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Günün vakti ve hava hiç değişmesin, kıyafet değişmesin, kahramandan başka belirgin kişi olmasın; her sahne öncekinin bıraktığı andan sürsün ve olayı bir adım ileri taşısın: 1. sahne eylemin ortasında ve en çarpıcı görüntüyle açılsın, sonrakiler gerilimi yükseltsin, dönüş sondan bir önceki sahnede, sonuç son sahnede olsun (az sahnede bunları birleştir). Aynı hareket iki sahnede tekrar etmesin. Ana nesnenin hâli yalnız olayın değiştirdiği sahnede değişsin ve o sahneden sonra her prompt'ta yeni hâli yazılsın ("the lamp now blazing"). Şimşek, flaş gibi anlık parlamaları yazma: ilk karede donup kalır. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
+    `Sahneler ana mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; yeri yalnız hikâye gerektiriyorsa değiştir; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Günün vakti ve hava hiç değişmesin, kıyafet değişmesin, kahramandan başka belirgin kişi olmasın; her sahne öncekinin bıraktığı andan sürsün ve olayı bir adım ileri taşısın: 1. sahne eylemin ortasında ve en çarpıcı görüntüyle açılsın, sonrakiler gerilimi yükseltsin, dönüş sondan bir önceki sahnede, sonuç son sahnede olsun (az sahnede bunları birleştir). Aynı hareket iki sahnede tekrar etmesin. Ana nesnenin hâli yalnız olayın değiştirdiği sahnede değişsin ve o sahneden sonra her prompt'ta yeni hâli yazılsın ("the lamp now blazing"). Konunun kendisi değilse şimşek, flaş gibi anlık parlamaları yazma: ilk karede donup kalır. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. Her sahnenin çekim ölçeği farklı olsun.`;
   let yedek = null;
   let ham = null;
   const tam = await groqJson(env, system, user, {
     maxTokens: 4200,
     butce,
     gecerli: (p) => {
-      const paket = paketDogrula(p, ayar.sahne, stil);
+      const paket = paketDogrula(p, ayar.sahne, stil, konu);
       if (paket && (!yedek || paket.kusurlar.length < yedek.kusurlar.length)) {
         yedek = paket;
         ham = p;
@@ -858,8 +861,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   });
   const paket = tam || yedek;
   if (!paket) return null;
-  const denetli = await tutarlilikDenetimi(env, ham, konu, ayar, paket.stil, paket.kusurlar, bitis - Date.now());
-  return sozleriDuzelt(env, konu, denetli ? { ...denetli, anlatici: paket.anlatici || denetli.anlatici } : paket, son - Date.now());
+  const denetli = await tutarlilikDenetimi(env, ham, konu, ayar, paket.stil, paket.kusurlar, bitis - Date.now() - SOZ_PAYI_MS);
+  return sozleriDuzelt(env, konu, denetli ? { ...denetli, anlatici: paket.anlatici || denetli.anlatici } : paket, bitis - Date.now());
 }
 
 const konuKaydet = async (env, konu) => konuHatirla(env, await konuHafizasi(env), [konu]);
