@@ -391,7 +391,11 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
 
     anlar.append(("görüntü", time.time()))
     asama("1/2 Görüntü bitti, seslendirme yapılıyor")
-    satirlar, ses_notlari = ses_isi.result() if ses_isi else ([], [])
+    try:
+        satirlar, ses_notlari = ses_isi.result() if ses_isi else ([], [])
+    except Exception as exc:        # disk ya da bozuk sonuç dosyası, hazır görüntüyü düşürmesin
+        print(f"[ses] eşzamanlı okuma düştü: {type(exc).__name__}: {exc}", flush=True)
+        satirlar, ses_notlari = [], []
     if not satirlar or any("başarısız" in n for n in ses_notlari):      # kart doluyken düştüyse boş kartta yeniden
         satirlar, ses_notlari = seslendir()
     notlar += ses_notlari

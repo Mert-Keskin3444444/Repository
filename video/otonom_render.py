@@ -407,7 +407,7 @@ def main() -> int:
     uret(pipe, profil, promptlar, negatif, w, h, a.seed, yollar, adim, cfg, cfg_2, "cuda", kart_gb,
          kareler_ilk, a.zincir, tuple(map(int, a.pay.split("/"))))
     tepe = torch.cuda.max_memory_allocated() / 1024 ** 3
-    print(f"[otonom_render] ÖZET: yükleme={yukleme:.0f}s üretim={time.time() - t0 - yukleme:.0f}s dikkat={dikkat} tepe_vram={tepe:.1f}GB")
+    print(f"[otonom_render] ÖZET: yükleme={yukleme:.0f}s üretim={time.time() - t0 - yukleme:.0f}s dikkat={dikkat} tepe_vram={tepe:.1f}GB ayrılan={torch.cuda.max_memory_reserved() / 1024 ** 3:.1f}GB")
     if a.liste:
         with open(a.liste, "w", encoding="utf-8") as f:
             json.dump(yollar, f)
