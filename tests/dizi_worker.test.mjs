@@ -217,6 +217,22 @@ test("senaryo yazılamazsa kuyruk ve dizi değişmez, Tekrar Dene aynı planla s
   assert.ok(b.k.ai.some((u) => u.includes("denizden korkan küçük korsan")));
 });
 
+test("eski Tekrar Dene, arada yazılan bölümü silmez ve aynı numarayı yeniden kullanmaz", async () => {
+  let bozuk = false;
+  const b = kur({ senaryo: () => (bozuk ? null : paket()) });
+  await b.dokun("/dizi_yeni");
+  const { id } = b.json("diziler")[0];
+  bozuk = true;
+  await b.dokun(`/dizi_bolum ${id}`);
+  const eski = b.tuslar()[0];
+  assert.match(eski, /^\/dizi_yaz /);
+  bozuk = false;
+  await b.dokun(`/dizi_bolum ${id}`);
+  await b.dokun(eski);
+  assert.deepEqual(b.json("uret_kuyruk").map((x) => x.dizi.bolum), [1, 2, 3]);
+  assert.deepEqual(b.json("diziler")[0].bolumler.map((x) => x.id), b.json("uret_kuyruk").map((x) => x.id));
+});
+
 test("dizi adı değişir, silme onay ister ve kuyruğa dokunmaz", async () => {
   const b = kur();
   await b.dokun("/dizi_yeni");
