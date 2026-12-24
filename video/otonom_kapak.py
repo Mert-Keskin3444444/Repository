@@ -1,7 +1,6 @@
 """Mert Engine — tıklatan kapak: videonun en net ve canlı karesi + iri, renkli, az sözcüklü yazı.
 
-Kare, yazı basılmamış görüntüden alınır (altyazı kapağa karışmaz). Yazı karenin en sakin bölgesine konur ki kahramanın
-üstünü kapatmasın. Yalnız ffmpeg ve numpy ister; PIL varsa yazı ölçüsü kesinleşir.
+Kare, yazı basılmamış görüntüden alınır (altyazı kapağa karışmaz). Yazı kahramanın yüzünü kapatmayan bölgeye konur. Yalnız ffmpeg ve numpy ister; PIL varsa yazı ölçüsü kesinleşir.
 """
 from __future__ import annotations
 
@@ -69,10 +68,14 @@ def ilgili_anlar(yazi: str, sahneler) -> list[tuple[float, float]]:
 
 
 def yazi_yeri(kare: np.ndarray) -> tuple[float, float, float, float]:
-    """Yazı kutusu (sol, üst, sağ, alt; 0-1). Dikeyde üst ya da alt bant, yatayda sol ya da sağ yarı: hangisi sakinse."""
+    """Yazı kutusu (sol, üst, sağ, alt; 0-1). Dikeyde hep alt bant, yatayda sol ya da sağ yarı: hangisi sakinse."""
     h, w = kare.shape[:2]
-    # Yatayda sağ alt köşe boş kalır: YouTube oraya süreyi basar. Dikeyde alt uçta arayüz vardır.
-    kutular = ((.06, .07, .94, .36), (.06, .56, .94, .85)) if h > w else ((.04, .12, .53, .84), (.47, .12, .96, .84))
+    # Dikeyde baş hemen her karede üst banttadır ve koyu saç "sakin" ölçülür: Selin videosunda (0x158io7) yazı başı örttü.
+    # Alt uç boş kalır, orada arayüz vardır.
+    if h > w:
+        return .06, .56, .94, .85
+    # Yatayda sağ alt köşe boş kalır: YouTube oraya süreyi basar.
+    kutular = ((.04, .12, .53, .84), (.47, .12, .96, .84))
     a = _ayrinti(kare.astype(np.float32).mean(2))
     return min(kutular, key=lambda k: a[int(k[1] * h):int(k[3] * h), int(k[0] * w):int(k[2] * w)].mean())
 
@@ -98,8 +101,7 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
     sol, ust, sag, alt = kutu[0] * w, kutu[1] * h, kutu[2] * w, kutu[3] * h
     satirlar = dizgi(shorts.esc(shorts.tr_upper(yazi)), sag - sol, alt - ust)
     toplam = sum(f for _, f in satirlar) * .92
-    # Dikeyin üst bandında yazı yukarı yaslanır: ortalanınca kısa yazının altı ve gölgesi kahramanın saçına biniyordu.
-    x, y = (sol + sag) / 2, ust if h > w and kutu[1] < .5 else (ust + alt) / 2 - toplam / 2
+    x, y = (sol + sag) / 2, (ust + alt) / 2 - toplam / 2
     olay = lambda katman, metin: f"Dialogue: {katman},0:00:00.00,0:00:10.00,K,,0,0,0,,{metin}"
     pay = .05 * h
     out = [olay(0, f"{{\\an7\\pos(0,0)\\1c&H000000&\\1a&H78&\\bord0\\blur{round(min(w, h) * .09)}\\p1}}"

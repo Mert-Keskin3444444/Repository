@@ -86,16 +86,21 @@ def test_kapak_yazisi_kutuya_sigar():
         assert all(a._olcer()(s) * f <= 601 for s, f in d)
 
 
-@pytest.mark.parametrize("w,h", [(160, 90), (90, 160)])
-def test_yazi_kahramanin_olmadigi_bolgeye_konur(w, h):
-    kare = np.full((h, w, 3), 90, np.uint8)
+def test_yatay_kapakta_yazi_sakin_yariya_konur():
+    kare = np.full((90, 160, 3), 90, np.uint8)
     gurultu = np.random.default_rng(0).integers(0, 255, kare.shape, np.uint8)
-    for bas in (False, True):
+    for solda in (False, True):
         x = kare.copy()
-        dolu = (slice(None), slice(0, w // 2) if bas else slice(w // 2, None)) if w > h else (slice(0, h // 2) if bas else slice(h // 2, None),)
+        dolu = (slice(None), slice(0, 80) if solda else slice(80, None))
         x[dolu] = gurultu[dolu]
-        sol, ust, *_ = k.yazi_yeri(x)
-        assert ((sol if w > h else ust) > .4) == bas
+        assert (k.yazi_yeri(x)[0] > .4) == solda
+
+
+def test_dikey_kapakta_yazi_basi_ortmez():
+    """Koyu saç gökyüzünden sakin ölçülüyordu: 0x158io7 kapağında "KARANLIK ŞEHİR" kahramanın başını örttü."""
+    x = np.random.default_rng(0).integers(0, 255, (160, 90, 3), np.uint8)
+    x[10:60] = 20                       # üst bant dümdüz koyu, alt taraf çok ayrıntılı
+    assert k.yazi_yeri(x)[1] > .5
 
 
 @FFMPEG
@@ -139,13 +144,6 @@ def test_kapak_karesi_yazinin_sahnesinden_secilir(tmp_path, monkeypatch):
     # Yazının sahnesi yalnız kapak dışı son çeyrekteyse eski seçim sürer
     assert k.uret(v, "DALGAYI DURDUR", str(tmp_path / "k.jpg"), sahneler=[(0, 5, "Kapı."), (5, 6, "Dalganın tepesi.")])
     assert secilen[-1] == secilen[-2]
-
-
-def test_dikey_kapakta_ust_yazi_yukari_yaslanir():
-    y = lambda ass: min(int(m) for m in re.findall(r"an5\\pos\(\d+,(\d+)\)", ass))
-    ust = y(k.kapak_ass("DALGAYI DURDUR", (.06, .07, .94, .36), 720, 1280, "&H00FFFF&"))
-    alt = y(k.kapak_ass("DALGAYI DURDUR", (.06, .56, .94, .85), 720, 1280, "&H00FFFF&"))
-    assert ust < 1280 * .16 and alt - ust > 1280 * .5       # alt bantta ortada kalır
 
 
 def test_neonda_soylenen_kelime_oncekinin_sonuklugunu_devralmaz(tmp_path):
