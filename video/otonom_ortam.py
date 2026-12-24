@@ -119,10 +119,10 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
 
 def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     """Parça başına ortam sesleri. Prompt düzeni: "kahraman. dünya ya da yer. sahne. stil." """
-    from otonom_kareler import yerlere_ayir
+    from otonom_hareket import sahneleri_ayir
 
     sahneler = list(dict.fromkeys(parca_promptlari))
-    kahraman, bas, ozel, _, yerler = yerlere_ayir(sahneler)
+    kahraman, bas, ozel, _, yerler = sahneleri_ayir(sahneler)
     if not kahraman:                                # tek sahnede kahraman, yer ve stil birbirinden ayrılamaz
         return [[] for _ in parca_promptlari]
     dunya = bas[len(kahraman):].strip()

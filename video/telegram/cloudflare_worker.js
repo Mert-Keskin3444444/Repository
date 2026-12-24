@@ -322,7 +322,7 @@ const TARZLAR = {
   tarih: { ad: "📜 Tarih", yon: "gerçek bir dönemin günlük yaşamından bir an; uydurma olay, tarih veya rakam verme", gorsel: "Historically grounded period film look, natural window and fire light, authentic materials and clothing, muted earthy palette" },
   doga: { ad: "🌍 Doğa Belgeseli", yon: "gerçek bir hayvan veya doğa olayı; bilimsel olarak doğru bilgi ver, emin olmadığın bilgiyi yazma", gorsel: "Premium wildlife documentary look, long telephoto lens, shallow depth of field, natural light, fine fur and water detail" },
   mini: { ad: "🔬 Minyatür Dünya", yon: "günlük eşyaların içinde yaşayan minik insanlar veya dünyalar", gorsel: "Macro miniature diorama look, tilt-shift depth of field, tiny realistic props, soft studio light, tactile textures" },
-  asmr: { ad: "✨ Tatmin Edici", yon: "izlemesi rahatlatıcı, kusursuz tekrar eden veya dönüşen tek bir hareket", gorsel: "Satisfying macro product look, glossy tactile materials, slow precise motion, clean seamless background, soft diffused light" },
+  asmr: { ad: "✨ Tatmin Edici", yon: "izlemesi rahatlatıcı, kusursuz tekrar eden veya dönüşen tek bir hareket", gorsel: "Satisfying macro product look, glossy tactile materials, smooth continuous motion, clean seamless background, soft diffused light" },
   duygu: { ad: "❤️ Duygusal", yon: "sözsüz de anlaşılan küçük bir iyilik, kavuşma veya cesaret anı", gorsel: "Intimate cinematic drama look, 50mm lens, gentle handheld movement, soft warm light, natural skin tones" },
 };
 // Pıt serisi yalnız istenince seçilir. Prototipsiz: AI "constructor" gibi bir ad verirse tarz sayılmasın.
@@ -347,11 +347,11 @@ const MEKANLAR = [
   "bir çay bardağının içindeki minik dünyada", "yeraltındaki bir laboratuvarda", "ayın karanlık yüzünde", "sonsuz merdivenli bir binada",
 ];
 const OLAYLAR = [
-  "zamanı durduran bir anahtar buluyor", "kendisine yazılmış yüz yıllık bir mektup alıyor", "gökyüzünde açılan bir kapı görüyor", "her gece aynı melodiyi duyuyor",
+  "zamanı durduran bir anahtar buluyor", "duvarın içinden çıkan paslı bir merdivene tırmanıyor", "gökyüzünde açılan bir kapı görüyor", "kapanan taş kapının altından son anda kayıyor",
   "kaybolan renkleri geri getirmeye çalışıyor", "sönen son ışığı yeniden yakıyor", "geleceğini gösteren bir ayna keşfediyor", "dev bir yaratıkla dost oluyor",
   "düşen bir yıldızı evine götürüyor", "rüyaların satıldığı bir dükkâna giriyor", "yerçekiminin tersine döndüğünü fark ediyor", "kendi çocukluğuyla karşılaşıyor",
-  "bir gecede büyüyen bir orman yetiştiriyor", "kimsenin görmediği bir treni bekliyor", "taş kesilmiş bir devi uyandırıyor", "yağmuru geriye doğru yağdırıyor",
-  "unutulmuş bir şarkıyla kapıları açıyor", "ışıktan yapılmış bir kuş yakalıyor", "herkesin unuttuğu bir sözü tutuyor", "suyun altında yanan bir ateş buluyor",
+  "bir gecede büyüyen bir orman yetiştiriyor", "raylardan kopan boş bir vagonu durdurmaya çalışıyor", "taş kesilmiş bir devi uyandırıyor", "yağmuru geriye doğru yağdırıyor",
+  "dev bir çarkı tek başına çevirip kapıları açıyor", "ışıktan yapılmış bir kuş yakalıyor", "kopan bir köprünün iki yakasını iple bağlıyor", "suyun altında yanan bir ateş buluyor",
   "gölgelerin canlandığını görüyor", "bozuk bir pusulayla doğru yeri buluyor", "dünyanın son çiçeğini koruyor", "bir fotoğrafın içine giriyor",
 ];
 const tohumKonu = () => `${rastgele(KAHRAMANLAR)}, ${rastgele(MEKANLAR)} ${rastgele(OLAYLAR)}.`;
@@ -363,16 +363,22 @@ const KALIPLAR = [
   "yarış: iki rakip aynı hedefe koşar, biri beklenmedik bir seçim yapar", "iz sürme: her ipucu daha tuhaf bir yere götürür",
   "inşa: parçalar tek tek birleşir, ortaya kimsenin beklemediği bir şey çıkar", "kaçış: kapalı bir yerden zekâyla çıkılır",
   "imkânsız dostluk: birbirinden korkan iki canlı aynı sorunu birlikte çözer", "dönüşüm: küçük bir dokunuş bütün mekânı değiştirir",
-  "bedel: istediğini almak için en sevdiği şeyi bırakması gerekir", "zincirleme kaza: ufak bir hata büyüyerek çığ olur",
+  "bedel: karşıya geçmek için elindeki en değerli eşyayı bırakması gerekir", "zincirleme kaza: ufak bir hata büyüyerek çığ olur",
   "ilk deneme: hiç yapmadığı bir şeyi herkesin gözü önünde dener", "eve dönüş: tanıdık yol artık eskisi gibi değildir",
-  "saklanan gerçek: kahraman aslında sandığı kişi değildir", "doğaya karşı: dev bir güç yaklaşır, küçük bir fikir onu yener",
-  "takas: değersiz görünen bir eşya elden ele büyür", "nöbet: tek başına korunan şeye beklenmedik bir misafir gelir",
-  "büyük plan: ince bir düzen son adımda bozulur, doğaçlama başlar", "zaman döngüsü: aynı an tekrarlanır, her seferinde bir ayrıntı değişir",
+  "saklanan gerçek: peşinden koşulan şeyin örtüsü düşer, altından bambaşka bir şey çıkar", "doğaya karşı: dev bir güç yaklaşır, küçük bir fikir onu yener",
+  "taşıma: kırılgan bir şeyi zorlu bir yoldan düşürmeden geçirir", "nöbet: tek başına korunan şeye beklenmedik bir misafir gelir",
+  "büyük plan: ince bir düzen son adımda bozulur, doğaçlama başlar", "son geçit: ilerledikçe arkasındaki yol yıkılır, geri dönüş kalmaz",
   "devler ve minikler: ölçek bir anda tersine döner", "sessiz kahramanlık: kimsenin görmediği iyilik sonunda ortaya çıkar",
   "yanlış kişi: bir karışıklık onu başkasının macerasına sokar", "son parça: yıllardır aranan şey en yakın yerden çıkar",
 ];
 const karistir = (dizi) => [...dizi].map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 const COK_KULLANILAN = /m[ae]d[ae]n önce|zaman daral|ne olur\?|(?:m[ae]l[ıi]|gerekiyor)[.!]*$/iu;
+// Konu baştan çekilemez kurulursa senaryo onu kurtaramaz: 0x158io7'de olay ekrandaki rakama dayanıyordu, model çizemedi.
+const KONU_OLCUSU =
+  "Konu gerçek kamerayla çekilebilsin: olay, bütün bedenle yapılan ve gözle görülen işlerle ilerlesin (tırmanmak, kürek çekmek, ipe asılmak, sürünmek gibi; her konuda başka bir iş). " +
+  "En çok iki kişi, en çok iki mekân ve biçimi belli tek bir ana nesne olsun. Dönüm noktasını ses kapalıyken izleyen de anlasın: mektup, mesaj, şifre, rakam, ses veya anıyla değil, birinin yaptığı ya da bir nesnenin başına gelen şeyle gelsin. ";
+// Uyarıya rağmen okunacak şeye dayanan aday, çekilebilir olana yenilir.
+const OKUNAN_KONU = /(?<!\p{L})(?:mektu[bp]|mesaj|şifre|yazıt|tabela|el ?yazma|günlüğü|gazete|formül)|(?<!\p{L})(?:yazıyı|yazısı|notu|rakam)/iu;
 const FARKLILIK =
   "Kahramanlar birbirinden farklı türde olsun (insan, hayvan, robot, efsanevi varlık, eşya); meslek, yaş ve ad tekrar etmesin. " +
   'Cümleleri farklı kur: "...meden önce ...meli", "zaman daralıyor" ve "... ne olur?" kalıplarını kullanma.';
@@ -431,8 +437,8 @@ async function fikirUret(env, tarzKey, adet, sure) {
     "Milyonlarca izlenen kısa videoların yaratıcı yönetmenisin. Klişe fikir vermezsin; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `${adet} ayrı video konusu bul. Sırasıyla tarzları:\n` +
       tarzlar.map((t, i) => `${i + 1}. ${TARZLAR[t].ad}: ${TARZLAR[t].yon}. Olay iskeleti: ${kaliplar[i % kaliplar.length]}. İlham (aynen kullanma): ${tohumKonu()}`).join("\n") +
-      `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin. "Bakar, düşünür, hisseder" değil; koşma, tırmanma, kovalama, kurtarma, keşfetme gibi görünür bir olay olsun. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
-      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + FARKLILIK + "\n" +
+      `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
+      "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + KONU_OLCUSU + FARKLILIK + "\n" +
       `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
     { maxTokens: 1500, temperature: 1, butce: 11000, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
   );
@@ -458,7 +464,7 @@ async function fikirUret(env, tarzKey, adet, sure) {
 // "Rastgele": kullanıcıya hiçbir şey sormadan konuya, tarza ve süreye ajans gibi karar verir.
 // Biçimi AI seçmez: Short (dikey) veya normal video (yatay) kullanıcının seçimidir, sürpriz olmaz.
 // Birkaç aday üretilip puanlanır, eskilere benzemeyen en güçlüsü seçilir. AI yanıt vermezse tohum konuya düşer.
-const KARAR_PUANLARI = ["kanca", "merak", "duygu", "gorsellik", "paylasim"];
+const KARAR_PUANLARI = ["kanca", "merak", "duygu", "gorsellik", "paylasim", "cekim"];
 async function ajansKarari(env, butce, bicim = "") {
   const yayin = bicim || (await sihirbazAyar(env)).yayin;
   const hafiza = await konuHafizasi(env);
@@ -479,13 +485,13 @@ async function ajansKarari(env, butce, bicim = "") {
       "Tarz anahtarları:\n" + Object.entries(OTO_TARZLAR).filter(([k, t]) => t && !sonTarzlar.includes(k)).map(([k, t]) => `- ${k}: ${t.yon}`).join("\n") +
       '\nHer aday: {"fikir": 15-30 kelimelik tek Türkçe cümle (belirli kahraman, belirli mekân, somut AMAÇ, görünür ENGEL veya zamana karşı yarış, sonunu merak ettiren dönüm noktası; koşma, tırmanma, kaçma, kurtarma gibi görünür olay), ' +
       '"tarz": anahtarlardan biri, "sure": hikâyenin gerektirdiği süre 15, 20 veya 30, ' +
-      '"neden": bu videonun neden sonuna kadar izleneceğini anlatan tek kısa cümle, "puan": {"kanca","merak","duygu","gorsellik","paylasim"} her biri 1-10}.\n' +
-      `Adayların olay iskeletleri sırasıyla:\n${kaliplar.map((k, i) => `${i + 1}. ${k}`).join("\n")}\n${FARKLILIK} Her adayın tarzı da farklı olsun.\n` +
+      '"neden": bu videonun neden sonuna kadar izleneceğini anlatan tek kısa cümle, "puan": {"kanca","merak","duygu","gorsellik","paylasim","cekim": yazısız ve sözsüz, yalnız hareketle anlatılabilirlik} her biri 1-10}.\n' +
+      `Adayların olay iskeletleri sırasıyla:\n${kaliplar.map((k, i) => `${i + 1}. ${k}`).join("\n")}\n${FARKLILIK} ${KONU_OLCUSU}Her adayın tarzı da farklı olsun.\n` +
       "Gerçek kişi, marka, telifli karakter, ekranda okunması gereken yazı ve uydurma bilgi olmasın.\n" +
       `Şu eski konulara benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"adaylar":[...]}`,
     { maxTokens: 1600, temperature: 1, butce, gecerli: yeniAdaylar }
   );
-  const toplam = (a) => KARAR_PUANLARI.reduce((t, k) => t + (Number(a?.puan?.[k]) || 0), 0) - (COK_KULLANILAN.test(a.fikir) ? 15 : 0);
+  const toplam = (a) => KARAR_PUANLARI.reduce((t, k) => t + (Number(a?.puan?.[k]) || 0), 0) - (COK_KULLANILAN.test(a.fikir) ? 15 : 0) - (OKUNAN_KONU.test(a.fikir) ? 15 : 0);
   const secilen = (adaylar || []).sort((a, b) => toplam(b) - toplam(a))[0];
   if (!secilen) {
     const [f] = await fikirUret({ ...env, GROQ_API_KEY: "" }, "", 1, 15);
@@ -1005,7 +1011,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
   const secilen = tekSatir(p?.anlatici).toLowerCase();
   const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
-  return { baslik, aciklama: kes(aciklama, 1500), ilk_yorum: kes(yorum, 400), etiketler, kapak, anlatici, stil, karakter, sahneler, kusurlar };
+  return { baslik, aciklama: kes(aciklama, 1500), ilk_yorum: kes(yorum, 400), etiketler, kapak, anlatici, stil, karakter, dunya, sahneler, kusurlar };
 }
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
@@ -1024,7 +1030,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce, i
       "7. Her seslendirme, akıcı ve doğal bir Türkçe cümle mi? Virgülden sonra eklenmiş kopuk sıfat veya zarfı (\"ayna bulur, eski.\") cümlenin içine al (\"eski bir ayna bulur\"). Türkçede olmayan veya yanlış türetilmiş sözcüğü doğrusuyla değiştir (\"görüşünü bulutsa da\" değil \"görüşünü kapatsa da\"); olmayacak işi düzelt (ışık yankılanmaz, kart katlanmaz). Bütün cümleler aynı kalıpta olmasın; her cümle çekimli fiille bitsin; en az biri gerçek soru (mı, neden, nasıl), en az biri ünlem olsun.\n" +
       "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı, kaslı gövde, zırh ve giysi yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
       "9. Sahneler kurgu alanındaki amaç, engel, dönüş ve finali sırayla GÖSTERİYOR mu? Kahramanın yalnız durduğu, baktığı, beklediği veya hiç anılmadığı sahneyi, hikâyeyi ilerleten görünür ve bedensel bir olaya çevir; her sahnenin sonunda durum başından farklı olsun.\n" +
-      "10. Hareketler gerçek bir insanın veya hayvanın yapabileceği gibi mi (ağırlık, çaba, işe dönük bakış, küçük bir yüz ifadesi)? İlk cümle bütün bedenle yapılan, 5 saniye süren tek ve sürekli eylem mi? Aksiyon figürü gibi abartılı fiilleri gerçekçi olanla değiştir; poz, kameraya bakış ve elde taşınan dev nesne olmasın. En az bir yakın çekim olsun, çoğu bel üstü ya da daha yakın olsun.\n" +
+      "10. Hareketler gerçek bir insanın veya hayvanın yapabileceği gibi mi (ağırlık, çaba, işe dönük bakış, küçük bir yüz ifadesi)? İlk cümle 5 saniye süren tek ve sürekli eylem mi (yüz yakınında yüz, omuz ve nefeste görünen çaba)? Aksiyon figürü gibi abartılı fiilleri gerçekçi olanla değiştir; poz, kameraya bakış ve elde taşınan dev nesne olmasın. En az bir yakın çekim olsun, çoğu bel üstü ya da daha yakın olsun.\n" +
       `Kurallar: prompt'lar İngilizce ve 105-130 kelime, seslendirmeler Türkçe ve 11-13 kelime (65-80 karakter) kalsın; tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
     {
       maxTokens: 4200,
@@ -1103,8 +1109,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     : "Tarz: konuya, duyguya ve kullanıcının istediği görünüme en uygun olanı sen seç, \"tarz\" alanına anahtarını yaz. Parantezdeki görsel stil her sahneye aynen eklenir; hiçbir alan seçtiğin stille çelişmesin:\n" +
       Object.entries(OTO_TARZLAR).filter(([, t]) => t).map(([k, t]) => `- "${k}": ${t.yon} (${t.gorsel})`).join("\n") + "\n";
   const system =
-    "Sen, yıllardır milyonluk kanallar büyüten bir sosyal medya ajansının bütün ekibisin: içerik stratejisti, senarist, görüntü yönetmeni, metin yazarı ve Wan 2.2 prompt uzmanı. Her kararı izleyiciyi ilk saniyede durduracak, sonuna kadar tutacak ve yorum yazdıracak şekilde verirsin; yanıltıcı başlık ve ucuz tık tuzağı kullanmazsın. " +
-    "Türkçe metinler anadili Türkçe olan bir insanın elinden çıkmış gibi doğal olur: çeviri kokan, resmi veya klişe cümle kurma, Türkçe karakterleri eksiksiz kullan. " +
+    "Sen milyonluk kanallar büyüten bir sosyal medya ajansının bütün ekibisin: senarist, görüntü yönetmeni, metin yazarı ve Wan 2.2 prompt uzmanı. Her karar izleyiciyi ilk saniyede durdurur, sonuna kadar tutar ve yorum yazdırır; yanıltıcı başlık kullanmazsın. " +
+    "Türkçen anadili gibi doğal olur: çeviri kokan, resmi veya klişe cümle kurma, Türkçe karakterleri eksiksiz kullan. " +
     "SADECE geçerli JSON döndür.";
   const user =
     `Konu: "${konu}"\n${tarzSatiri}` +
@@ -1118,17 +1124,17 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına merak ettirsin ve aranacak anahtar sözcüğü içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel.\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle; "abone olun" yok.\n' +
-    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). "A man in his ..." gibi cümleyle başla, etiket listesi yazma. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, İngilizce \"arm\", \"hand\", \"finger\" sözcüklerini hiçbir alanda, \"no hands\" gibi olumsuz kalıpta bile ANMA (model anılanı çizer), eşyayı gagası, pençesi veya patisiyle tutsun (\"grips it with its talons\"); kuş iki ayaklıdır (\"lands on its two feet\", \"grips it in its beak\" yaz, \"slams its claws\" yazma); places, gives, hugs gibi el işi yapmaz, konar, kanadını kapatır, başını eğer. Kahraman yoksa ana nesneyi tarif et.\n' +
+    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). "A man in his ..." gibi cümleyle başla, etiket listesi yazma. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, \"arm\", \"hand\", \"finger\" sözcüklerini hiçbir alanda, olumsuz kalıpta bile ANMA (model anılanı çizer); places, gives, hugs gibi el işi yapmasın: konar, kanadını kapatır, eşyayı gagası, pençesi veya patisiyle tutar (\"lands on its two feet\", \"grips it in its beak\"). Kahraman yoksa ana nesneyi tarif et.\n' +
     '"ikinci": hikâyede ikinci kişi yoksa null; varsa {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the shepherd boy"), "tarif": 15-22 kelimelik İngilizce görünüm: yaş, saç, yüz, kahramanınkinden farklı giysi ve renkleri}. Bu tarif geçtiği sahnelere otomatik eklenir.\n' +
-    '"dunya": 38-50 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi, rengi, aşınması ve hikâyenin BAŞINDAKİ hâli (sonradan yakılacak fener: "its lamp dark and unlit"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
+    '"dunya": 38-50 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; hikâyede tekrar eden ana nesne varsa kendi cümlesinde boyu, biçimi, malzemesi, rengi, aşınması ve hikâyenin BAŞINDAKİ hâli (sonradan yakılacak fener: "its lamp dark and unlit"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
     '"nesne": olayın ana nesnesinin kısa İngilizce adı ("control panel"); dunya\'da rengi, malzemesi ve biçimiyle tarif edilsin, prompt\'larda aynen geçsin; yoksa null.\n' +
     '"kurgu": önce hikâyeyi kur, her alan tek kısa Türkçe cümle: {"amac": kahramanın hemen şimdi ulaşmak istediği somut şey ve neden acele ettiği, "engel": yolunu kesen, gözle görülen ve giderek büyüyen şey, "donus": her şeyi değiştiren beklenmedik olay, "final": amacın sonucu ve akılda kalan sürpriz}. Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Konu ne kadar sakin olursa olsun bir olay ve ilerleme bulunsun; bilgi uydurma.\n' +
     `"anlatici": hikâyenin genel duygusuna en uygun anlatıcı sesi; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n` +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","yer","prompt"}.\n` +
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek İngilizce cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); her yerde mümkünse tek sahne geçsin, iki sahne şartsa cümle harfi harfine aynı olsun. Düşerken, uçarken veya su altında zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"). İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     `- seslendirme: 11-13 kelimelik (65-80 karakter, 13 kelimeyi ASLA geçme), tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle olayın tam ortasında başlasın ve kahramanın neyi, neden hemen yapması gerektiğini duyursun; ortadakiler engeli büyütsün ve cevabı sonraki sahnede gelen bir merak bıraksın; son cümle amacın sonucunu ve sürprizi versin. Olayın sırası ve zamanın daraldığı duyulsun. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesindeki eylemle aynı anı anlatsın. Uzunluğu doğal ayrıntıyla sağla; virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\"). Cümleler birbirine bağlansın (yerine göre \"Oysa\", \"Ama\", \"O gece\" gibi geçişlerle; aynı bağlacı tekrarlama). Cümle kalıpları birbirinden farklı olsun. Ses duyguyu noktalamadan alır: en az bir cümle merak uyandıran gerçek bir soru (mı, neden, nasıl, kim), en az biri ünlem olsun; her cümle çekimli fiille bitsin." : "Tek cümle amacı ve engeli duyursun, merak uyandırsın."}\n` +
-    "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı İngilizce paragraf. Sahnede görünen her şeyi en ince ayrıntısına kadar karara bağla. Cümle sırası:\n" +
-    "  1) HAREKET: ilk cümle, kahramanın o anki niyetiyle bütün bedenini kullanarak yaptığı TEK ve sürekli eylem, gerçek hızında ve 5 saniye durmadan (\"He runs up the wet steps, legs driving, boots striking step after step, one hand sliding along the rail\"). Birbirinden ayrı işleri aynı sahneye sıkıştırma, konu istemedikçe slow/slowly yazma. Gerçek biri gibi çabalar, ağırlığını verir. Süper kahraman fiilleri (bursts, leaps) en çok bir sahnede; stands/looks/waits YASAK. İlk cümlenin öznesi hep kahramandır.\n" +
+    "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı İngilizce paragraf. Cümle sırası:\n" +
+    "  1) HAREKET: ilk cümle, kahramanın niyetiyle bütün bedenini kullanarak yaptığı TEK ve sürekli eylem, gerçek hızında ve 5 saniye durmadan (\"He runs up the wet steps, legs driving, boots striking step after step\"; \"She hauls the rope hand over hand, shoulders heaving, heels digging into the sand\"; örnekleri kopyalama, konunun kendi işini yaz). Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür (\"She strains against the rope, jaw set, shoulders shaking\"). Ayrı işleri aynı sahneye sıkıştırma; slow/slowly yazma. Süper kahraman fiilleri (bursts, leaps) en çok bir sahnede; stands/looks/waits YASAK. İlk cümlenin öznesi hep kahramandır.\n" +
     "  2) SÜREÇ VE YÜZ: hareketin nasıl başlayıp neye dönüştüğü, ağırlığın nereye bindiği, kumaşın, saçın veya tüyün nasıl geriden geldiği; eyleme uyan küçük tek ifade ve bakışın sahnede gittiği yer (\"jaw clenched, eyes narrowed against the rain, fixed on the lamp\"). Bakış ve beden yaptığı işe dönük; kameraya bakmaz, poz vermez.\n" +
     "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç, yönü ve hızıyla. Nesneler gerçek ağırlığında davranır: dev, sabit veya menteşeli şey yerinden kopmaz, elde taşınmaz; kapı menteşesinde döner, büyük mercek yuvasında çevrilir.\n" +
     "  4) MİKRO DOKU: o anda en yakında görünen yüzeyin gözle ancak fark edilen ayrıntısı (gözenek, tüy telciği, pas zerresi, su damlasındaki yansıma, ahşabın lifi).\n" +
@@ -1181,6 +1187,7 @@ function isKur(konu, tarz, ayar, paket) {
     ilk_yorum: paket.ilk_yorum,
     anlatici: paket.anlatici,
     karakter: paket.karakter,
+    dunya: paket.dunya,
     kapak: paket.kapak || "",
     // Üretim sonrası incelemede hangi turun neden yetişmediği görülsün.
     kusurlar: paket.kusurlar,
@@ -1395,7 +1402,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, GITHUB_REPO },
+  a: { KONU_OLCUSU, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
