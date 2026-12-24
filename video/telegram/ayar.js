@@ -76,7 +76,7 @@ export const ayarOzeti = (ayar) => ["yayin", "sure", "res"].map((k) => degerAdi(
 
 /** Aynı ayarla üretilmiş videolar varsa süre ve maliyet; yoksa boş, uydurma tahmin gösterilmez. */
 async function tahmin(o, ayar) {
-  const ort = ortalama(await o.a.kvGet(o.env, "uretim_gecmis", [], "json"), { cozunurluk: ayar.res, sure: ayar.sure, kurgu: ayar.kurgu }, true);
+  const ort = ortalama(await o.a.kvGet(o.env, "uretim_gecmis", [], "json"), { cozunurluk: ayar.res, sure: ayar.sure, ara_cekimler: Array(yakinPlan(ayar)) }, true);
   return ort ? `📈 Bu ayarla üretilenlerin ortalaması: ${Math.round(ort.dk)} dk • ${para(ort.usd)}` : null;
 }
 

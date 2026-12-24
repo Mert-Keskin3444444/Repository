@@ -504,3 +504,21 @@ test("yorum yanıtı yalnız izleyicinin yanıtlanmamış yorumuna yazılır; ka
   assert.match(b.metinler(), /metin c3[\s\S]*metin c4/);
   assert.ok(!/metin c[12]/.test(b.metinler()));
 });
+
+test("yakın planı olmayan kısa video sinema kurgusu gibi gösterilmez; süre tahmini yakın planlıyla karışmaz", async () => {
+  const ara = [{ sahne: 2, prompt: "x" }];
+  const gecmis = [gecmisKaydi("g1", "yayinda", { sure: 15, dk: 30, usd: 0.3, kurgu: "sinema" }), gecmisKaydi("g2", "yayinda", { sure: 15, dk: 20 })];
+  const b = kur({ kv: { uret_kuyruk: [is("a", { kurgu: "sinema" }), is("b", { sure: 15, kurgu: "sinema", ara_cekimler: ara })], uretim_gecmis: gecmis } });
+  await b.dokun("/is a");
+  assert.ok(!/kurgu/i.test(b.son().text) && !veri(b.son()).some((v) => v.startsWith("/is_kurgu")));
+  await b.dokun("/is b");
+  assert.ok(/Sinema kurgusu/.test(b.son().text) && veri(b.son()).includes("/is_kurgu b sade"));
+  await b.dokun("/video_ayar");
+  assert.match(b.son().text, /ortalaması: 30 dk/);
+  await b.dokun("/video_ayar kurgu sade");
+  assert.match(b.son().text, /ortalaması: 20 dk/);
+  for (const [id, beklenen] of [["a", undefined], ["b", "sinema"]]) {
+    await b.bitti({ id, message: "✅ hazır" });
+    assert.equal(b.json("uretim_gecmis").find((k) => k.id === id).kurgu, beklenen);
+  }
+});
