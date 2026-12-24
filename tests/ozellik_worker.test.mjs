@@ -209,9 +209,13 @@ test("etkileşimli bölüm: son cümle, açıklama ve ilk yorum aynı iki seçen
 });
 
 test("en uzun seçeneklerde bile son cümle seslendirme sınırına sığar", () => {
-  const x = "abcdefgh abcdefgh abcdesin";
-  const s = secimUygula({ seslendirmeler: ["x"], baslik: "B", aciklama: "A" }, { bolum: 1, a: x, b: x }).seslendirmeler[0];
-  assert.ok(x.length === 26 && s.length <= 90 && s.split(" ").length <= 13, String(s.length));
+  // En yavaş anlatıcı (masal) son sahnede 54 harf okuyabilir; taşınca son kare donuyor.
+  const soz = (a, b) => secimUygula({ seslendirmeler: ["x"], baslik: "B", aciklama: "A" }, { bolum: 1, a, b }).seslendirmeler[0];
+  const x = "abcdefgh ijklmnopsin";
+  assert.equal(x.length, 20);
+  assert.equal(soz(x, x), `Seç: A, ${x}. B, ${x}.`);
+  assert.ok(soz(x, x).length <= 54);
+  assert.equal(soz("kapıyı açsın", "geri dönsün"), "Karar senin: A, kapıyı açsın. B, geri dönsün.");
 });
 
 test("yorumdan oy: harf, simge veya seçeneğin kendisi sayılır; kararsız ve ilgisiz yorum sayılmaz", async () => {
