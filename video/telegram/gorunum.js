@@ -24,7 +24,7 @@ export const altyaziMi = (x) => Object.hasOwn(ALTYAZILAR, x);
 export const altyaziAdi = (x) => ALTYAZILAR[altyaziMi(x) ? x : "oto"].ad;
 
 const d = (text, callback_data) => ({ text, callback_data });
-const MENU = [d("🪄 Video Ayarları", "/uret_sihirbaz"), d("🏠 Ana Ekran", "/panel")];
+const MENU = [d("⬅ Video Ayarları", "/video_ayar"), d("🏠 Ana Ekran", "/panel")];
 
 /** Stil seçme ekranı. komut: seçimi uygulayan komutun başı ("/altyazi" ya da "/is_altyazi <id>"). */
 export async function altyaziEkrani(o, secili, komut, ust, alt) {
