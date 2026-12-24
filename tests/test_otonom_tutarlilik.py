@@ -185,17 +185,53 @@ def test_on_okuma_yalniz_okur(tmp_path):
 
 
 # --- renk ----------------------------------------------------------------------
+def _manzara(mont: float, ek=(0., 0, 0), doygunluk=1.0):
+    """Gökyüzü, deniz, taş, sarı mont ve tenden oluşan kadraj (Lab). mont: montun kadrajdaki payı."""
+    rng = np.random.default_rng(3)
+    yuzeyler = [((82, -1, -4), .45), ((60, -5, -2), .25), ((35, 0, 3), .25), ((62, 16, 14), .05)]
+    x = np.concatenate([rng.normal(r_, 1.5, (int(9216 * pay * (1 - mont)), 3)) for r_, pay in yuzeyler]
+                       + [rng.normal((47, 14, 45), 1.5, (int(9216 * mont), 3))])
+    m = x.mean(0)
+    return (x - m) * [1, doygunluk, doygunluk] + m + ek
+
+
 def test_lab_gidis_donus_ve_etkisiz_donusum():
     x = np.random.default_rng(0).random((500, 3))
     assert np.abs(renk.rgb(renk.lab(x)) - x).max() < 1e-3
-    s = np.array([[50., 0, 0], [20, 5, 5]])
+    s = _manzara(.1)
     assert np.abs(renk.uygula(x, renk.donusum(s, s)) - x).max() < 1e-3
 
 
+def test_kahraman_yaklasinca_rengi_solmaz():
+    # Deneme videosunda montun payı 5 saniyede büyüyordu: ortalamaya bakan ölçü bunu sarıya kayma sanıp montu soldurdu
+    kare, klip = _manzara(.08), np.concatenate([_manzara(p) for p in (.08, .15, .3, .45)])
+    assert (klip.mean(0) - kare.mean(0))[2] > 5
+    m, kazanc, kayma = renk.donusum(klip, kare)
+    assert np.abs(kayma).max() < .3 and np.abs(kazanc - 1).max() < .02
+    # Yakın planı da öteki sahnelerden farklı saymaz; gerçek fark yine bulunur
+    assert np.abs(renk.sahne_farklari([kare, _manzara(.1), _manzara(.5)])).max() < .3
+    assert renk.sahne_farklari([kare, _manzara(.1), _manzara(.5, (-6, 2, 5))])[2] == pytest.approx((-6, 2, 5), abs=1.2)
+    assert renk.fark([kare, _manzara(.1, (0, 0, 6))]) == pytest.approx(3, abs=.3)
+
+
+def test_klip_icindeki_gercek_renk_kaymasi_geri_alinir():
+    kare = _manzara(.1)
+    m, kazanc, kayma = renk.donusum(_manzara(.3, (-3, 2, 4)), kare)
+    assert kayma == pytest.approx((3, -2, -4), abs=.4) and np.abs(kazanc - 1).max() < .03
+    assert 1.05 < renk.donusum(_manzara(.1, doygunluk=.93), kare)[1][2] < 1.09
+
+
 def test_duzeltme_sinirli_ve_uclar_yerinde():
-    d = renk.donusum(np.array([[20., -40, -40], [5, 5, 5]]), np.array([[90., 60, 60], [40, 40, 40]]))
-    assert tuple(d[2]) == (renk.SINIR_L, renk.SINIR_AB, renk.SINIR_AB) and d[1].max() <= 1 + renk.SINIR_YAYILIM
+    d = renk.donusum(_manzara(.1, (-9, -9, -9), .7), _manzara(.1))
+    assert tuple(d[2]) == (renk.SINIR_L, renk.SINIR_AB, renk.SINIR_AB) and d[1].max() == 1 + renk.SINIR_YAYILIM
     assert np.abs(renk.uygula(np.array([[0., 0, 0], [1, 1, 1]]), d) - [[0, 0, 0], [1, 1, 1]]).max() < 2e-3
+
+
+@pytest.mark.parametrize("a,b", [((5, 0, 0), (90, 0, 0)), ((0, 0, 0), (0, 0, 0)), ((50, 60, 60), (50, -60, -60))])
+def test_ortak_rengi_olmayan_goruntu_duzeltilmez(a, b):
+    x, y = (np.tile(np.array(v, float), (9216, 1)) for v in (a, b))
+    m, kazanc, kayma = renk.donusum(x, y)
+    assert not kayma.any() and (kazanc == 1).all() and not renk.sahne_farklari([x, y]).any()
 
 
 def _klip(yol, rgb_):
@@ -208,7 +244,7 @@ def _klip(yol, rgb_):
 @FFMPEG
 def test_renk_farki_gercek_videoda_azalir_ve_sahne_icinde_sabittir(tmp_path):
     parcalar = [_klip(tmp_path / f"p{i}.mp4", c) for i, c in enumerate([(120, 110, 100), (118, 112, 102), (110, 125, 90)])]
-    once = renk.fark([renk.olc(p) for p in parcalar])
+    once = renk.fark([renk.oku(p) for p in parcalar])
     notlar = []
     u.renk_esitle(parcalar, "a ||| b ||| c", None, notlar)
     out = str(tmp_path / "b.mp4")
@@ -217,7 +253,7 @@ def test_renk_farki_gercek_videoda_azalir_ve_sahne_icinde_sabittir(tmp_path):
     for i in range(3):
         b = str(tmp_path / f"s{i}.mp4")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(i + .01), "-i", out, "-t", "0.95", "-c:v", "libx264", "-qp", "0", b], check=True)
-        bolum.append(renk.olc(b))
+        bolum.append(renk.oku(b))
     assert once > 8 and renk.fark(bolum) < 0.6 * once, (once, renk.fark(bolum), notlar)
     k3 = np.frombuffer(_kareler(str(tmp_path / "s2.mp4")), np.uint8).reshape(-1, 72 * 128 * 3 // 2).mean(1)
     assert np.ptp(k3) < 0.5                                     # LUT sabit: titreme yok
