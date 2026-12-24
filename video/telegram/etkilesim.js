@@ -4,6 +4,8 @@
  * Seçenekleri ve son cümleyi kod yerleştirir: ekranda okunan, açıklamada yazan ve ilk yorumda sorulan hep aynıdır.
  * Yorum metni yalnız SAYILIR, yapay zekâya gönderilmez. Pod açılmaz; bölüm kuyruğa girer, üretim Mert'in düğmesiyledir.
  */
+import { bolumNotu, kisileriSabitle } from "./dizi.js";
+
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, a, b, baslik, teklif }]
 const SECENEK_HARF = 26; // son cümle 90 harf ve 13 kelime sınırına sığsın (cloudflare_worker.js SES_MAX_*)
 const TEKLIF_BEKLEME = 24 * 3600000;
@@ -22,27 +24,20 @@ export const secimKonusu = (konu, s) =>
   (s.hafiza
     ? `\nÖNCEKİ BÖLÜM: ${s.hafiza.ozet}${s.hafiza.son ? ` Son karesi: ${s.hafiza.son}` : ""}\nBu bölüm o anın hemen devamıdır: ilk sahnede kahraman seçilen yolu (${s.hafiza.secilen}) uygularken görünür, ilk söz de bunu duyurur; olmuş olay tekrarlanmaz.` +
       (s.hafiza.dunya ? `\nÖnceki dunya: "${s.hafiza.dunya}". Vakit, hava ve ışık aynı kalsın. Hikâye aynı yerde sürüyorsa bu tarifi aynen kullan, yalnız olayın değiştirdiği nesnenin yeni hâlini yaz; kahraman başka yere geçtiyse orayı aynı vakitte ve havada tarif et.` : "") +
-      (s.hafiza.ikinci ? `\nÖnceki ikinci kişi: "${s.hafiza.ikinci}". Bu bölümde de görünürse adı ve tarifi aynen bu olsun.` : "")
+      (s.hafiza.kisiler?.length ? `\nDaha önce görünen kişiler: ${s.hafiza.kisiler.map((k) => `"${k.tarif}"`).join("; ")}. Bu bölümde de görünen olursa adı ve tarifi aynen bu olsun.` : "")
     : "");
 
 /** Bitmiş bölümün sonrakine devrettiği hafıza. Yeniden yazılmış olabileceği için işin kendisinden okunur. */
 export function bolumHafizasi(s, is, h) {
-  const cumleler = (is?.seslendirmeler || []).slice(0, -1); // son cümle "Karar senin..." sorusudur
-  // Uzun bölümde ortası düşer: amacı kuran ilk cümle ile bittiği an hep kalır.
-  while (cumleler.length > 2 && cumleler.join(" ").length > 340) cumleler.splice(1, 1);
-  const sozler = cumleler.join(" ");
-  // Son sahnenin düzeni: "kahraman. dünya. (Second character: ...) eylem ... stil."; başka yerde geçiyorsa dünya yerine o yerin cümlesi.
-  const sil = (metin, bas) => (bas && metin.startsWith(bas) ? metin.slice(bas.length).replace(/^[.\s]+/, "") : "");
-  const sahne = sil(String(is?.sahne_promptlari?.at(-1) || ""), is?.karakter);
-  const [, yer = ""] = sahne.match(/^((?:Inside|Elsewhere)\b[^.]*\.)\s/) || [];
-  const ikinci = (is?.sahne_promptlari || []).map((x) => String(x).match(/\bSecond character:\s*(.+?)[.!?](?=\s|$)/)?.[1]).filter(Boolean).at(-1) || "";
-  const eylem = sil(sahne, yer || is?.dunya).replace(/^Second character:.*?[.!?]\s+/, "").split(/(?<=[.!?])\s/)[0];
   const once = is?.secim?.hafiza;
+  // Son cümle "Karar senin..." sorusudur, olay değildir.
+  const { ozet, son, dunya, kisiler } = bolumNotu({ konu: s.fikir, ...is, seslendirmeler: (is?.seslendirmeler || []).slice(0, -1) });
+  const hepsi = [...(once?.kisiler || []), ...kisiler];
   return {
-    ozet: kisa(`${once ? `(Daha önce: ${kisa(once.ozet.replace(/^\(Daha önce: .*?\) /, ""), 160)}) ` : ""}${sozler || s.fikir}`, 520),
-    son: kisa([yer, eylem].filter(Boolean).join(" "), 260),
-    dunya: is?.dunya || "",
-    ikinci: kisa(ikinci || once?.ikinci || "", 220),
+    ozet: `${once ? `(Daha önce: ${kisa(once.ozet.replace(/^\(Daha önce: .*?\) /, ""), 160)}) ` : ""}${ozet}`,
+    son,
+    dunya,
+    kisiler: hepsi.filter((k, i) => hepsi.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i).slice(-2),
     secilen: s[h],
   };
 }
@@ -55,7 +50,7 @@ export function secimUygula(is, s) {
   // İlk bölüm yeniden yazılınca kahraman da değişebilir: dizi, videoda gerçekten görünen kahramanla sürer.
   const karakter = s.bolum > 1 ? s.karakter : is.karakter || s.karakter;
   return {
-    ...is,
+    ...kisileriSabitle(is, s.hafiza?.kisiler),
     seslendirmeler,
     anlatici: s.anlatici || is.anlatici, // dizinin sesi bölümden bölüme değişmez
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
@@ -254,7 +249,7 @@ async function devamYaz(o, id, h) {
   const oy = token ? await oySay(token, k.videoId, s) : { A: 0, B: 0 };
   const yeni = await sor(
     o,
-    `İzleyicinin yön verdiği dizinin ${s.bolum}. bölümü: ${s.fikir}\nAnlatılanlar: ${hafiza.ozet}\n${karakter ? `Değişmeyen kahraman (İngilizce tarif): ${karakter}\n` : ""}${hafiza.dunya ? `Bölümün geçtiği yer, vakit ve hava (İngilizce): ${hafiza.dunya}\n` : ""}${hafiza.ikinci ? `İkinci kişi (İngilizce): ${hafiza.ikinci}\n` : ""}` +
+    `İzleyicinin yön verdiği dizinin ${s.bolum}. bölümü: ${s.fikir}\nAnlatılanlar: ${hafiza.ozet}\n${karakter ? `Değişmeyen kahraman (İngilizce tarif): ${karakter}\n` : ""}${hafiza.dunya ? `Bölümün geçtiği yer, vakit ve hava (İngilizce): ${hafiza.dunya}\n` : ""}${hafiza.kisiler.length ? `Görünen öteki kişiler (İngilizce): ${hafiza.kisiler.map((k) => k.tarif).join("; ")}\n` : ""}` +
       `Sorulan yollar: A) ${s.a} B) ${s.b}. Seçilen yol: ${s[h]}.\n${s.bolum + 1}. bölümü yaz: önceki bölümün bittiği andan sürsün; aynı kahraman, aynı vakit ve hava, seçilen yolun doğrudan sonucu, yeni bir engel ve önceki ikisine benzemeyen yepyeni bir ikilem. Kahramanın amacı unutulmasın, anlatılanlarla çelişme. ${KURALLAR} ${o.a.KONU_OLCUSU}\n\nJSON: {${ALANLAR}}`,
     7000,
     (p) => ![s.a, s.b].some((y) => y === p.a || y === p.b)
