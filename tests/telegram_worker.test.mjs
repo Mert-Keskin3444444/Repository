@@ -1692,6 +1692,25 @@ test("kahramanın sabit tarifinde o anın yüz ifadesi kalmaz, görünüşü kal
     assert.ok((await tarif(`${BAS} ${kalir}. ${CEKET}.`)).includes(`${kalir}.`), kalir);
 });
 
+test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara yön, ipin iki ucu ve finalin izi söylenir", async () => {
+  const p = paket(3);
+  const DUZEN = "The open water lies on the left, one old brick warehouse stands on the right.";
+  p.dunya = `A narrow stone harbor pier of bare wet granite slabs with broad stone steps leading down into the cold and restless water of the bay. Low waves roll against the worn blocks again and again and leave long streaks of foam behind them. ${DUZEN} Stormy late afternoon, heavy slate-gray clouds, cold diffuse light, a palette of gray, teal and rust`;
+  p.nesne = { ad: "the blue rowboat", tarif: "a man-long wooden rowboat with peeling cobalt-blue planks, a patched gray canvas stretched over its front half like a low tent, held tight by a sailor" };
+  for (const x of p.sahneler) x.prompt = x.prompt.replace(/\.?$/, ". The blue rowboat rocks nearby.");
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  for (const x of b.kuyruk()[0].sahne_promptlari) {
+    assert.ok(x.includes(DUZEN) && !x.includes("Low waves"), x);
+    assert.ok(x.includes("planks, a patched gray canvas stretched over its front half like a low tent.") && !x.includes("sailor"), x);
+  }
+  const istek = b.kayit.groq[1].messages[1].content;
+  for (const kural of [/bir yanda, ana yapı öteki yanda/, /hedefin yazıldığı yana gider/, /iki ucu da yazılır/, /ne kadar yer kapladığı ve biçimiyle/]) assert.match(istek, kural);
+  assert.match(b.kayit.groq[2].messages[1].content, /hedefin yazıldığı yana mı gidiyor/);
+  // Groq'un dakikalık hakkı 8000 token (istek + 4200 yanıt), Türkçe metin 2,9 harf/token.
+  assert.ok(b.kayit.groq[1].messages.map((x) => x.content).join("").length / 2.9 + 4200 < 8000, String(istek.length));
+});
+
 test("sınır aşılınca önce doku ve ön plan düşer, ışık ve finaldeki eşya kalır; yazara gerçekten sığan boy söylenir", async () => {
   const kos = async (ek, metin) => {
     const p = paket(3);
