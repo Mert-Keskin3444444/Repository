@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import collections
+import hashlib
 import json
 import os
 import re
@@ -120,12 +121,27 @@ def isi_bitir(payload: dict) -> None:
         _durum_yaz(durum)
 
 
+# Videonun kendisini değiştirmeyen alanlar: yalnız başlığı düzeltilen işin hazır videosu yeniden üretilmez
+_VIDEOYU_DEGISTIRMEZ = {"baslik", "aciklama", "etiketler", "ilk_yorum", "istek", "kusurlar", "ai_izi", "tarih", "anlatici_elle"}
+
+
+def _uretim_izi(job: dict) -> str:
+    """İşin videoyu belirleyen alanlarının özeti. Listede olmayan yeni bir alan da sayılır: eski videoyu yeni senaryonun
+    başlığıyla yayınlamaktansa yeniden üretmek yeğdir."""
+    alanlar = {k: v for k, v in job.items() if k not in _VIDEOYU_DEGISTIRMEZ}
+    alanlar["kapak"] = job.get("kapak") or job.get("baslik")        # kapak yazısı yoksa kapağa başlık yazılır
+    return hashlib.sha1(json.dumps(alanlar, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def siradaki_is(queue: list[dict]) -> dict | None:
     """Bitmis isleri kuyruktan dusurur, tekrar tekrar cokeni birakir, uretilecek ilk isi dondurur."""
     durum = _durum_oku()
     for job in queue:
         jid = str(job.get("id", ""))
         kayit = durum.get(jid, {})
+        iz = _uretim_izi(job)
+        if not kayit.get("bitti") and kayit.get("iz", iz) != iz:
+            kayit = {}      # pod kapalıyken senaryo ya da ayar değişmiş: hazır video ve denemeler eski hâline ait
         if kayit.get("bitti"):
             # KV gec tutarli: biten is listede gorunebilir. Ulasmamis bildirim varsa simdi gonder.
             if bildir(kayit.get("bildirim") or {"id": jid, "sessiz": True}, deneme=1):
@@ -139,7 +155,7 @@ def siradaki_is(queue: list[dict]) -> dict | None:
                        **({"tekrar": {**job, "hazir_video": hazir}} if os.path.isfile(hazir) else {})})
             durum = _durum_oku()
             continue
-        durum[jid] = {**kayit, "deneme": kayit.get("deneme", 0) + 1, "hata": kayit.get("hata", "pod yarıda kapandı")}
+        durum[jid] = {**kayit, "iz": iz, "deneme": kayit.get("deneme", 0) + 1, "hata": kayit.get("hata", "pod yarıda kapandı")}
         _durum_yaz(durum)
         return job
     return None
@@ -390,6 +406,15 @@ def kapagi_gonder(mp4_path: str, video_id: str, baslik: str, dikey: bool) -> Non
     bildir({"kapak": {"videoId": video_id, "baslik": baslik, "short": dikey, "jpg": jpg}}, deneme=2)
 
 
+def _yayin_modu(bastaki: str) -> str:
+    """Üretim bir saate yakın sürer: Mert bu arada yayın modunu değiştirdiyse son seçimi geçerlidir. Okunamazsa işin başındaki."""
+    try:
+        return str(fetch_queue().get("yt_upload_mode") or bastaki)
+    except Exception as exc:
+        print(f"[daemon] yayın modu yeniden okunamadı, işin başındaki geçerli ({bastaki}): {type(exc).__name__}", flush=True)
+        return bastaki
+
+
 def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None, is_vertical: bool,
                       aud_ok: bool, t0: float, notes: list[str], asama) -> bool:
     """Videoyu YouTube'a yukler ve isi kapatir. Yayina ulasmadiysa False doner; dosyalar o zaman SILINMEZ."""
@@ -413,6 +438,7 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         durum = _durum_oku()
         durum[jid] = {**durum.get(jid, {}), "hazir": os.path.abspath(mp4_path)}
         _durum_yaz(durum)
+        yt_mode = _yayin_modu(yt_mode)
         yayin = youtube_yayinla(mp4_path, metin, is_vertical, otomatik=yt_mode == "auto")
         engel = yayin["hata"]
 

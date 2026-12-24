@@ -108,6 +108,7 @@ def _daemon(monkeypatch, tmp_path, sureler, is_ek=None):
     giden, yayin = [], []
     monkeypatch.setattr(d, "DURUM_DOSYASI", str(tmp_path / "durum.json"))
     monkeypatch.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    monkeypatch.setattr(d, "fetch_queue", lambda: {})
     monkeypatch.setattr(d, "_fetch_runpod_balance", lambda: None)
     monkeypatch.setattr(d, "_latest_mp4_fps", lambda y: 60.0)
     monkeypatch.setattr(f, "bolumleri_bul", lambda b, n: [{"yol": "x", "baslik": f"B{i}", "sure": s} for i, s in enumerate(sureler)])

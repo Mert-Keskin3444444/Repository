@@ -125,6 +125,7 @@ def daemon(tmp_path, monkeypatch):
     monkeypatch.setattr(d, "RUNPOD_POD_ID", "P")
     monkeypatch.setattr(d, "_nabiz_dongusu", lambda: None)
     monkeypatch.setattr(d, "_is_bitis", float("inf"))
+    monkeypatch.setattr(d, "fetch_queue", lambda: {})
     return monkeypatch
 
 
@@ -370,6 +371,52 @@ def test_yuklemede_kapanan_pod_videoyu_yeniden_uretmez(daemon, tmp_path):
         d.process_job(is_, "auto")
     assert yuklenen == [str(v), str(v)]
     assert d.siradaki_is([is_]) is None and giden[-1]["tekrar"]["hazir_video"] == str(v)
+
+
+def test_senaryosu_degisen_is_eski_videoyla_yayinlanmaz(daemon, tmp_path):
+    """Pod yüklemede kapandı, iş aynı kimlikle yeniden yazıldı: eski video yeni başlıkla yüklenmemeli."""
+    v = tmp_path / "otonom_a1_720p60.mp4"
+    v.write_bytes(b"x")
+    is_ = {**YENI, "id": "a1", "kapak": "Kaç!"}
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+
+    def kayit(job):
+        assert d.siradaki_is([job]) == job
+        return d._durum_oku()["a1"]
+
+    kayit(is_)
+    durum = d._durum_oku()
+    durum["a1"]["hazir"] = str(v)
+    d._durum_yaz(durum)
+    yalniz_metin = {**is_, "baslik": "Daha İyi Başlık", "aciklama": "Yeni", "tarih": "2026-12-24 09:00"}
+    assert (k := kayit(yalniz_metin))["hazir"] == str(v) and k["deneme"] == 2       # video aynı, yalnız yazısı düzeldi
+    for degisen in ({"sahne_promptlari": ["başka hikâye"]}, {"cozunurluk": "1080p60"}, {"ileride_gelecek_alan": 1}):
+        k = kayit({**yalniz_metin, **degisen})
+        assert "hazir" not in k and k["deneme"] == 1
+    son = {**yalniz_metin, **degisen}
+    assert kayit(son)["deneme"] == 2 and d.siradaki_is([son]) is None              # artık değişmiyorsa yine iki denemede bırakılır
+
+
+@pytest.mark.parametrize("basta,sonra,herkese_acik", [("auto", "manuel", False), ("manuel", "auto", True), ("auto", None, True), ("manuel", None, False)])
+def test_yayin_modu_yukleme_aninda_okunur(daemon, tmp_path, basta, sonra, herkese_acik):
+    """Üretim bir saate yakın sürer; Mert bu arada modu manuele aldıysa video ona sorulmadan yayınlanmaz."""
+    v, giden, yayin = tmp_path / "v.mp4", [], []
+    v.write_bytes(b"x")
+
+    def kuyruk():
+        if not sonra:
+            raise urllib.error.URLError("bot yanıt vermiyor")
+        return {"queue": [], "yt_upload_mode": sonra}
+
+    daemon.setattr(d, "fetch_queue", kuyruk)
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: None)
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yayin.append(otomatik) or
+                   {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
+    d.process_job({**YENI, "id": "a1", "hazir_video": str(v)}, basta)
+    assert yayin == [herkese_acik] and ("YAYINDA" in giden[-1]["message"]) is herkese_acik
+    assert ("yayin" in giden[-1]) is not herkese_acik                       # gizliyse Telegram'da yayın düğmesi çıkar
 
 
 def test_arsiv_surerken_gelen_is_kapanan_podda_kalmaz(daemon):

@@ -408,8 +408,12 @@ def _kostur(tmp_path, monkeypatch, sureler, tts_rc=0):
 
 @FFMPEG
 def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
+    for ek in ("", ".kapak.jpg"):                              # işin önceki senaryosundan kalan video
+        (tmp_path / f"otonom_42_720p60.mp4{ek}").write_bytes(b"eski" + ek.encode())
     s = _kostur(tmp_path, monkeypatch, [5.2, 5.4])
     assert s["ses_ok"], s["notlar"]
+    eski, = tmp_path.glob("otonom_42-eski-*_720p60.mp4")
+    assert eski.read_bytes() == b"eski" and Path(f"{eski}.kapak.jpg").read_bytes() == b"eski.kapak.jpg"
     kapak = Path(s["yol"] + ".kapak.jpg").read_bytes()
     assert kapak[:2] == b"\xff\xd8" and "altyazı: parlak" in s["notlar"]
     assert "ses" in s["notlar"][-1] and "son kurgu" in s["notlar"][-1]
