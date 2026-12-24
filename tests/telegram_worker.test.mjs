@@ -1538,6 +1538,14 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   assert.deepEqual(k.is.kusurlar, ["finali önceden söyleyen söz"]);
   assert.match(k.istek, /koruyordu! \(FİNALİ ELE VERİYOR: izleyici hâlâ şunu sansın: İzleyici kutuda hastanın ilacı var sanır/);
   assert.equal((await uret(sizan, undefined, { seslendirmeler: [IYI, paket(3).sahneler[1].seslendirme, "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu."] })).is.seslendirmeler[0], IYI);
+  assert.match((await uret(IYI, "Kurye Neden Kendi Kalbini Sırtında Taşıyordu?")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
+  const kapakli = async (kapak) => {
+    const b = kur({ groq: () => ({ ...paket(3), kurgu, kapak }) });
+    await b.dokun("/uret kurye çatılardan koşar");
+    return b.kuyruk()[0].kapak;
+  };
+  assert.equal(await kapakli("KALBİMİ TAŞIYORUM"), "");
+  assert.equal(await kapakli("KURYE DURMADI"), "KURYE DURMADI");
   // Engelin kendisi sır değildir: izleyici uçurumu zaten görüyor.
   Object.assign(kurgu, { engel: "Sis içinde bir uçurum", final: "Aslında köpek onu uçurumdan uzaklaştırıyordu" });
   for (const acik of ["Uçuruma yalnız üç adım kaldı, sis her yeri kapladı!", "Genç kurye uçurumun kenarında son anda durdu!"]) assert.deepEqual((await uret(acik)).is.kusurlar, [], acik);

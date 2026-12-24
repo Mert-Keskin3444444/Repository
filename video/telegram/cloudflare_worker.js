@@ -1004,12 +1004,14 @@ const YABANCI_HARF = /[^\P{L}\p{Script=Latin}]/u;
 const SIRADAN = /^(?:asl[ıi]|eski|yeni|küçü|büyü|yaşl|genç|kend|için|çünk|deği|sade|yaln|bile|kada|gibi|sonr|önce|bütü|şimd|artı|vard|yokt|olan|oldu|olma|etme|ettiğ|yapm)/u;
 const sozKokleri = (x) =>
   new Set((String(x || "").toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).filter((k) => !SIRADAN.test(k)).map((k) => k.slice(0, 4).replace(/[bcdğ]$/, (h) => ({ b: "p", c: "ç", d: "t", ğ: "k" })[h])));
-const finaliSoyler = (metin, kurgu, konu) => {
+// Başlık ve kapak (siki) izleyicinin ilk gördüğü yazıdır: "Kurye Neden Kendi Kalbini Taşıyordu?" soru da olsa sürprizi söyler.
+const finaliSoyler = (metin, kurgu, konu, siki = false) => {
   // Engel, amaç ve yanılgı izleyiciye zaten açıktır: "Uçuruma üç adım kaldı!" sırrı söylemez.
   const bilinen = sozKokleri([konu, ...["kahraman", "amac", "engel", "yanilgi", "soru"].map((k) => kurgu?.[k] || "")].join(" "));
   const gizli = sozKokleri(kurgu?.final);
   const ipucu = sozKokleri(kurgu?.ipucu);
   const ortak = [...sozKokleri(metin)].filter((k) => gizli.has(k) && !bilinen.has(k));
+  if (siki && ipucu.size && ortak.length) return true;
   return ortak.length >= 2 || (ipucu.size > 0 && !/\?\s*$/.test(metin) && ortak.some((k) => !ipucu.has(k)));
 };
 // Seslendirmelerin kusurları ve kaç yerde görüldükleri.
@@ -1051,7 +1053,7 @@ const ilgiliKapak = (kapak, metin) => {
 const SOZDE_KISI = /(?<!\p{L})(?:torun(?:u|lar|ları)?|oğlu|oğlan|kız(?:ı|lar|ları)?|kardeş(?:i|ler|leri)?|anne(?:si)?|baba(?:sı)?|dede(?:si)?|nine(?:si)?|çocu(?:k|ğu|klar|kları)|bebe(?:k|ği)|karısı|kocası|eşi)\s+(?:var|dur|bekl|çık|otur|yat|uyu|gülümsü|saklan)\p{L}*[.!…]*$/u;
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
-const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
+const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu, true) ? SONU_SOYLEYEN : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
 const baslikHarfi = (b) =>
   /\p{Ll}/u.test(b) || (b.match(/\p{Lu}/gu) || []).length < 8
@@ -1170,7 +1172,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
   // Kapağa sığmayan yazı kullanılmaz; o zaman pod kapağa başlığı yazar.
   const kapakYazisi = buyukI(tekSatir(p?.kapak)).replace(/#\S+/g, "").replace(/[."“”]+/g, "").trim();
-  const kapak = kapakYazisi.length >= 3 && kapakYazisi.length <= 32 && ilgiliKapak(kapakYazisi, [konu, baslik, aciklama, ...sahneler.map((x) => x.seslendirme)].join(" ")) ? kapakYazisi : "";
+  const kapak = kapakYazisi.length >= 3 && kapakYazisi.length <= 32 && !finaliSoyler(kapakYazisi, p?.kurgu, konu, true) && ilgiliKapak(kapakYazisi, [konu, baslik, aciklama, ...sahneler.map((x) => x.seslendirme)].join(" ")) ? kapakYazisi : "";
   const etiketler = [
     ...new Set((Array.isArray(p?.hashtagler) ? p.hashtagler : []).map((h) => String(h).replace(/[^\p{L}\p{N}_]/gu, "")).filter((h) => h && !YABANCI_HARF.test(h))),
   ].slice(0, 6);
@@ -1339,7 +1341,7 @@ function hikayeIstegi(konu, stil, ayar) {
     `- seslendirme: çekimli fiille biten, tamamlanmış tek Türkçe cümle. Boyunu sesin okuma hızı belirler; kısası sahneyi sessiz bırakır, uzunu sığmaz: ${
       ton ? sozSiniri(ton, n) : `cümle başına ${kacKelime(SES_HARF_OTO)}; macera ve sinematik seste ${kacKelime(SES_HARF.sinematik)}, masalda ${kacKelime(SES_HARF.masal)}${n > 1 ? "; ilk ve son cümle bir kelime daha kısa" : ""}. 5-6 kelimelik söz yazma.`
     } ` +
-    "Görüntü zaten gösteriyor: söz görüneni TEKRARLAMAZ, görünmeyeni söyler (bedel, kalan süre, sır, yanılgı, karar). KÖTÜ: \"Kartal çocuğu yakalayıp kayanın üstüne bıraktı.\" İYİ: \"O pençelerin bir çocuğu kurtaracağına kimse inanmazdı.\" " +
+    "Görüntü zaten gösteriyor: söz görüneni TEKRARLAMAZ, görünmeyeni söyler (bedel, kalan süre, sır, yanılgı, karar). KÖTÜ: \"Kartal çocuğu yakalayıp kayanın üstüne bıraktı.\" İYİ: \"Köy yıllardır o pençelerden korkuyordu, şimdi çocuk tam altındaydı.\" " +
     (n > 1
       ? "Sözler art arda okununca, görüntüsüz de anlaşılan tek bir hikâye olsun; hepsi aynı anlatıcının ağzından ve aynı zaman kipinde. İlk cümle tehlikenin ortasında başlar, bir çelişki ya da bedel söyler ve soruyu akla düşürür; \"bir gün\", selam ve yer tanıtımı yok. Ortadakiler öncekine \"ama\" ya da \"bu yüzden\" diye bağlanır, umudu bir artırır bir yıkar, cevabı vermez. Son cümle finali söyleyen, ipucunu açıklayan SOMUT sürprizdir; ders, özet ve \"umut doğdu\", \"efsane oldu\" gibi soyut kapanış yok. " +
         "Kalıplar farklı olsun; en az bir cümle gerçek bir soru (mı, neden, nasıl, kim), en az biri ünlem olsun. Virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\").\n"
