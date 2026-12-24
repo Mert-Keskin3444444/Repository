@@ -1571,6 +1571,17 @@ test("kahraman insan mı hayvan mı, tarifin baş isminden anlaşılır; eklenen
     assert.match((await uret(x)).kusurlar.join(), /hayvanda insan uzvu/, x);
   for (const [x, y] of [["FBI officer, 40", "An FBI officer, 40 years old"], ["European man, 30", "A European man, 30 years old"], ["Italian chef, 50", "An Italian chef, 50 years old"], ["unusual man, 40", "An unusual man, 40 years old"], ["university student, 20", "A university student, 20 years old"]])
     assert.ok((await uret(x)).karakter.startsWith(y), x);
+  // Virgülle ayrılan sıfatlar adı saklamasın (zoqp57jf): "A compact" robot değil, "A large" kartal değil sanılıyordu
+  for (const x of ["A large, muscular golden eagle", "A tiny, fluffy, orange kitten"]) {
+    const is = await uret(x);
+    assert.match(is.kusurlar.join(), /hayvanda insan uzvu/, x);
+    assert.ok(is.karakter.startsWith(x.replaceAll(",", "")), x);
+  }
+  for (const [x, y] of [["A compact, silver-copper robot about 30 cm tall", "A compact silver-copper robot about 30 cm tall,"], ["A cat-eyed, thin young woman", "A cat-eyed thin young woman"], ["A robot, small and round", "A robot, small and round"], ["An old luthier, thin man", "An old luthier, thin man"], ["Selin, a tall, thin woman", "Selin, a tall, thin woman"]]) {
+    const is = await uret(x);
+    assert.ok(is.karakter.startsWith(y), `${x} -> ${is.karakter}`);
+    assert.doesNotMatch(is.kusurlar.join(), /hayvan/, x);
+  }
 });
 
 test("dizide bölümün son görüntüsü eylemdir, ana eşyanın tarifi değil", async () => {

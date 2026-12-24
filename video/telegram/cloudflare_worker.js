@@ -870,7 +870,17 @@ const ifadesiz = (tarif) =>
     .filter(Boolean)
     .map((c) => c[0].toUpperCase() + c.slice(1))
     .join(". ");
-const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(ifadesiz(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, ""))));
+const cumleTarif = (tarif) => sifatBirlestir(tamlikEkle(cinsiyetiAc(ifadesiz(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "")))));
+// "A compact, silver-copper robot" (zoqp57jf): kahramanın ne olduğu hep ilk virgülden önce aranır. "A large, muscular golden eagle"
+// hayvan sayılmıyor, kare kodu da kahramanın adını "large" sanıyordu. Addan önceki sıfatların virgülü kalkar.
+const KAHRAMAN_ADI = new RegExp(`(?:${[HAYVAN, INSAN, MESLEK, IS_SOZU, CANSIZ_KAHRAMAN, ROBOT].map((r) => r.source).join("|")})(?![-\u2011])`, "i"); // "cat-eyed" kedi değildir
+const sifatBirlestir = (tarif) => {
+  const parca = tarif.split(/[.;]|\s(?:with|in|on|at|of|from|who|that|whose|holding|carrying|riding|wearing|standing|named|called|about)\s/i)[0].split(/,\s+/);
+  if (!/^(?:an?|the|one|two|three)\s/i.test(tarif) || KAHRAMAN_ADI.test(parca[0]) || /(?<!\b(?:slend|clev|silv|amb|copp|leath|eag|somb))(?:er|or|ist|ian|smith)$/i.test(parca[0])) return tarif;
+  const ad = parca.findIndex((x) => KAHRAMAN_ADI.test(x));
+  const sifat = parca.slice(1, ad + 1).every((x) => x.split(/\s+/).length <= 6 && !/^(?:(?:an?|the|about|his|her|its|one|two)\s|\d)/i.test(x));
+  return ad > 0 && sifat ? parca.slice(0, ad + 1).join(" ") + tarif.slice(parca.slice(0, ad + 1).join(", ").length) : tarif;
+};
 // "Old fisherman, 70s, white beard": başında "an", yaşında "in his" olmayan tarif etiket listesi gibi okunur.
 const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();
