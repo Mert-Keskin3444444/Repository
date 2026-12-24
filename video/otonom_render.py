@@ -265,19 +265,18 @@ def karosuz_coz(vae) -> None:
 
 # Wan, jilet gibi keskin ve donuk bir ilk kare görünce onu ağır çekimin karesi sayıp videoyu yavaş sürdürüyor. Hareketin hızı
 # çizimin ilk adımlarında kararlaşır: o adımlarda ilk kare yumuşatılmış, sonrakilerde asıl keskin hâliyle verilir (ALG
-# yöntemi). Süre ve adım sayısı değişmez. 24 Aralık 2026, aynı kare, metin ve tohumla 30 adım: koşan adam yaklaşık 1,5 kat hızlandı,
-# yürüyen adam gerçek hıza geldi, yüz ve giysi aynı kaldı (hızlı anlarda görüntü hareketle yumuşar). Omuzla açılan kapının dokusu
-# silindi, animede arka plan değişti: bu yüzden yalnız gerçekçi görüntüde yol alan insana uygulanır.
+# yöntemi). Süre ve adım sayısı değişmez. 24 Aralık 2026, aynı kare ve metinle 30 adım: koşan adam yaklaşık 1,5 kat hızlandı, yüzü
+# ve giysisi aynı kaldı, görüntü hızlı anlarda biraz yumuşadı; animede uzanan kadının arka planı ve kolu değişti, üstelik yöntemsiz
+# hâli zaten doğal hızdaydı. Bu yüzden yalnız gerçekçi görüntüde koşan insana uygulanır.
 YUMUSAK_PAY, YUMUSAK_KAT = 0.1, 2.5
-_YOL_ALAN = re.compile(r"\b(?<!that )(?<!which )(?<!who )(?<!his )(?<!her )(?<!the )(?<!a )(?:runs|running|sprints|sprinting|dashes|dashing|jogs|jogging|"
-                       r"walks|walking|strides|striding|marches|marching|strolls|strolling|trudges|trudging)\b", re.I)
+_KOSAN = re.compile(r"\b(?<!that )(?<!which )(?<!who )(?<!his )(?<!her )(?<!the )(?<!a )(?:runs|running|sprints|sprinting|dashes|dashing|jogs|jogging)\b", re.I)
 
 
-def yol_alir(metin: str) -> bool:
-    """Wan metninin ilk cümlesinde gerçekçi bir insan yürüyor ya da koşuyor mu? Yakın plan ve çizim dışarıda kalır."""
+def kosuyor(metin: str) -> bool:
+    """Wan metninin ilk cümlesinde gerçekçi bir insan koşuyor mu? Yakın plan ve çizim dışarıda kalır."""
     h = otonom_hareket
     ilk = h._YAN.split(h._SAHTE_HIZ.sub(" ", (h._cumleler(metin) or [""])[0]))[0]
-    return bool(_YOL_ALAN.search(ilk) and h._INSAN.search(metin) and not CIZIM.search(metin) and not re.search(r"\bclose-up", metin, re.I))
+    return bool(_KOSAN.search(ilk) and h._INSAN.search(metin) and not CIZIM.search(metin) and not re.search(r"\bclose-up", metin, re.I))
 
 
 def ilk_kare_yumusatici(transformer) -> dict:
@@ -371,7 +370,7 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
             with torch.inference_mode():
                 if baslangic:
                     # Süren sahnenin son karesinde hareket zaten var: orası yumuşatılırsa dikiş görünür
-                    yumusak["adim"] = max(1, round(YUMUSAK_PAY * adim)) if tur != "devam" and yol_alir(prompt) else 0
+                    yumusak["adim"] = max(1, round(YUMUSAK_PAY * adim)) if tur != "devam" and kosuyor(prompt) else 0
 
                     def adim_bitti(_pipe, _no, _t, geri):
                         yumusak["adim"] -= 1
