@@ -110,6 +110,20 @@ def test_isler_uzun_sahneyi_surdurur_ve_ozet_girdiye_baglidir(tmp_path):
     assert isler[0]["yol"] != yap()[0]["yol"]
 
 
+def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):
+    """Hızlı, sakin ve sabit kameralı sahne: hepsinde mekân cümlesi bir kez geçer, Wan'ın kamera sözü kalmaz, eylem değişmez."""
+    import otonom_hareket as h
+    eylem = ["He runs along the pier.", "He looks at the sea.", "He runs along the pier. Static camera, wide shot."]
+    prompt = " ||| ".join(f"A man in a red coat. {e} Film look." for e in eylem)
+    wan = h.hareket_metni(prompt.split(" ||| "))
+    assert sum(h.KAMERA_TEMPO in m for m in wan.values()) == 1
+    _kareler(tmp_path, 3)
+    isler = k.isler_yap(prompt, 3, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))
+    for i, m in zip(isler, wan.values()):
+        assert i["metin"].count(k.MEKAN) == 1 and h.KAMERA_TEMPO not in i["metin"]
+        assert i["metin"].replace(k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "")
+
+
 class _Tensor:
     """torch gerektirmeyen (3, T, H, W) sahte çıktı."""
     def __init__(self, d): self.d = d
