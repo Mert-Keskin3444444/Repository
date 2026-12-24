@@ -1103,12 +1103,32 @@ test("cümle uzunluğu anlatıcı sesinin okuma hızına göre denetlenir; ilk v
   assert.equal((await uret("masal", [54, 62, 54])).kusur, "");
   for (const x of [[72, 80, 72], [54, 80, 54], [66, 62, 54], [54, 62, 66]]) assert.match((await uret("masal", x)).kusur, /uzun seslendirme/, x.join());
   assert.match((await uret("sinematik", [72, 45, 72])).kusur, /kısa seslendirme/);
-  assert.match((await uret("masal", [72, 80, 72])).son, /İlk ve son cümle boşluklarıyla en çok 54 harf \(6-8 kelime\), aradakiler en çok 62 harf/);
+  assert.match((await uret("masal", [72, 80, 72])).son, /İlk ve son cümle 6-8 kelime, en çok 54 harf, aradakiler 7-9 kelime, en çok 62 harf/);
   // Ses ayardan seçiliyse model başka ses seçemez ve sınırı baştan bilir.
   const elle = await uret("masal", [60, 68, 60], { wiz_anlatici: "korku" });
   assert.match(elle.istek, /"anlatici": "korku" .*değiştirme/);
-  assert.match(elle.istek, /aradakiler en çok 68 harf/);
+  assert.match(elle.istek, /aradakiler 8-10 kelime, en çok 68 harf/);
   assert.equal(elle.kusur, "");
+  // Dizinin ikinci bölümü yeniden yazılırken ses sabittir.
+  const is = { id: "a", konu: "Tilki köprüyü geçer", tarz: "sinematik", sure: 15, sahneler: 3, yayin_turu: "short", anlatici: "masal", sahne_promptlari: ["x"], seslendirmeler: ["x"], dizi: { id: "d1", ad: "Tilki", bolum: 2, karakter: "A small red fox with a white tail tip", anlatici: "masal" } };
+  const b = kur({ kv: { uret_kuyruk: JSON.stringify([is]) }, groq: () => paket(3) });
+  await b.dokun("/uret_yenile a");
+  assert.match(b.kayit.groq[0].messages[1].content, /"anlatici": "masal" .*değiştirme/);
+});
+
+test("başka alfabeden karışan harf sözde ve metinde kusurdur, öyle hashtag atılır", async () => {
+  const dene = async (degis) => {
+    const p = paket(3);
+    degis(p);
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const is = await dene((p) => { p.hashtagler = ["#kısaфильм", "#orman", "#hayat"]; });
+  assert.deepEqual(is.etiketler, ["orman", "hayat"]);
+  assert.deepEqual(is.kusurlar, []);
+  assert.deepEqual((await dene((p) => { p.sahneler[1].seslendirme = "Robot ormanın içinde kapıya doğru бежит ve hiç durmadan koşar."; })).kusurlar, ["Türkçe olmayan harf"]);
+  assert.deepEqual((await dene((p) => { p.ilk_yorum = "Kapıdan sızan 光 ilk göründüğünde ne düşündünüz?"; })).kusurlar, ["Türkçe olmayan harf"]);
 });
 
 test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük istekle düzelir, görüntü promptları değişmez", async () => {
@@ -1351,7 +1371,7 @@ test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", as
 });
 
 test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sahneye ve art arda sahnelere konmaz", async () => {
-  const ARA = "Close-up of the copper claw closing around the rusted lever, rust flakes breaking loose under the amber light";
+  const ARA = "Rust flakes break loose as the lever moves. Macro insert shot of the copper claw on the rusted lever, eye-level, shallow depth of field, gentle push-in";
   const uret = async (aralar, ek = {}) => {
     const p = { ...paket(aralar.length), ...ek };
     p.sahneler = p.sahneler.map((x, i) => ({ ...x, ara: aralar[i] }));
@@ -1366,10 +1386,10 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
   assert.ok(is.ara_cekimler[0].prompt.startsWith(`${is.karakter}. ${p.dunya}. ${ARA}. `));
   assert.equal(is.sahne_promptlari.length, 3);
   assert.deepEqual((await uret([ARA, "", ARA, ARA, "", ARA])).is.ara_cekimler.map((x) => x.sahne), [3, 6]);
-  // Yakın olduğu yazılmamışsa eklenir.
-  assert.match((await uret(["", "The copper claw closes around the rusted lever and rust flakes fall", ""])).is.ara_cekimler[0].prompt, /Close-up: The copper claw/);
-  // Boş, kısa, Türkçe, yazı okutan veya geniş çekim: sahneler kalır, ara plan düşer.
-  for (const kotu of ["", null, "Close-up of the lever", "Paslı kolu kavrayan pençenin yakın planı, kolun üstünden pas dökülüyor", "Close-up of the rusted sign, the words on it glow brighter as the claw wipes the dust away", "Wide shot of the misty forest while the robot pulls the lever down with its claw"]) {
+  // Kare kodu ayrıntının adını bu kalıptan okur: başka yakın çekim sözü kalıba çevrilir.
+  assert.match((await uret(["", "Rust flakes fall one by one. Extreme close-up of a copper claw on the rusted lever", ""])).is.ara_cekimler[0].prompt, /Rust flakes fall one by one\. Macro insert shot of the copper claw/);
+  // Boş, kalıpsız, kısa, Türkçe, yazı okutan veya geniş çekim: sahneler kalır, ara plan düşer.
+  for (const kotu of ["", null, "The copper claw closes around the rusted lever and rust flakes fall", "Close-up of the lever", "Paslı kolu kavrayan pençenin yakın planı, kolun üstünden pas dökülüyor", "Close-up of the rusted sign, the words on it glow brighter as the claw wipes the dust away", "Wide shot of the misty forest while the robot pulls the lever down with its claw"]) {
     const { is: x } = await uret(["", kotu, ""]);
     assert.ok(!("ara_cekimler" in x), String(kotu));
     assert.equal(x.sahne_promptlari.length, 3);

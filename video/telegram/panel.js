@@ -420,6 +420,9 @@ async function yenidenYaz(o, id, istek = "") {
   const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, anlatici: is.anlatici_elle ? is.anlatici : "oto", ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
   const { dizi, karakter } = await diziAyari(o, is);
   if (karakter) ayar.karakter = karakter;
+  // Dizinin sesi bölümden bölüme değişmez: sözlerin boyu baştan ona göre yazılır.
+  const ton = (is.secim?.bolum > 1 && is.secim.anlatici) || dizi?.anlatici;
+  if (ton) ayar.ton = ton;
   const asilKonu = is.secim ? secimKonusu(is.konu, is.secim) : dizi ? diziKonusu(is.konu, dizi) : is.konu;
   const konu = tumIstek ? `${asilKonu}\n\nMert'in özel isteği (mutlaka uygula): ${tumIstek}` : asilKonu;
   const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar);
