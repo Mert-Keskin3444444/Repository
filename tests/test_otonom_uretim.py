@@ -88,7 +88,7 @@ def _minik_pipe(iki_uzman):
 
 @FFMPEG
 def test_render_sahneyi_surdurur_ve_kaldigi_yerden_devam_eder(tmp_path, monkeypatch):
-    import diffusers
+    diffusers = pytest.importorskip("diffusers")
     pipe, profil = _minik_pipe(False), r.Profil(24, 9, 32, 2, 5.0, None)
     yollar = [str(tmp_path / f"p{i}.mp4") for i in range(3)]
     i2v_baslangic = []

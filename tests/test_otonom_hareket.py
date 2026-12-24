@@ -97,3 +97,42 @@ def test_stil_cumlesindeki_slow_da_gider():
 def test_atilan_ve_acele_eden_de_hizli():
     for x, hizli in (("He lunges across the wet floor.", True), ("She hurries down the hall.", True), ("He turns the rusty bolts.", False)):
         assert (oh.TEMPO in oh.hareket_metni([BAS + x + SON, A])[BAS + x + SON]) is hizli
+
+
+def test_hizli_yalniz_oznenin_isidir():
+    for x in ("He grips the tray as he fights the heat.", "She runs her fingers over the map.", "With the storm crashing around him, he stands on the deck.",
+              "The guard walks past a swinging sign.", "Light falls across her face.", "She falls asleep.", "His run ends at the door."):
+        assert not oh._hizli(x), x
+    for x in ("As the wave breaks behind her, she sprints along the pier.", "Breathing hard, he vaults over the rail.", "He grabs the rail, leaps over it.",
+              "They run toward the gate.", "The two brothers sprint across the field.", "She skids around the corner.", "The fox begins to run."):
+        assert oh._hizli(x), x
+
+
+def test_sabit_kamerada_kamera_hareketi_istenmez():
+    x = BAS + "He runs across the pier. A static wide shot holds the harbor." + SON
+    m = oh.hareket_metni([x, A])
+    assert "Fast, energetic" in m[x] and oh.KAMERA_TEMPO not in m[x] and oh.KAMERA_TEMPO in m[A]
+
+
+def test_silinen_sozun_disindaki_metin_degismez():
+    assert oh._temizle("He waits an hour in a slow arc. A one-eyed cat blinks.") == "He waits an hour in an arc. A one-eyed cat blinks."
+
+
+def test_dorduncu_cumleden_sonrasi_yalniz_kamera():
+    x = BAS + "He runs. His coat snaps. The boy flinches. Rust flakes shine. Stairs sink behind him. A tracking shot follows." + SON
+    assert oh.hareket_metni([x, A])[x].startswith("He runs. His coat snaps. The boy flinches. A tracking shot follows. ")
+
+
+def test_tek_sahnede_kare_yoksa_hicbir_cumle_dusmez():
+    kisi = "Selin is a tall woman with green eyes. She has short black hair. Wears a yellow raincoat. "
+    x = kisi + "A stone pier at night, heavy rain. Second character: the boy, a child in a red hat. She runs slowly along the pier. Rust flakes shine. A static shot holds." + SON
+    kahraman, bas, ozel, son, _ = oh.sahneleri_ayir([x])
+    assert kahraman == kisi.strip() and bas.endswith("heavy rain.") and ozel[0].startswith("She runs slowly along") and son == SON.strip()
+    m = oh.hareket_metni([x], False)[x]
+    assert m.startswith(kisi) and "Rust flakes shine" in m and "a child in a red hat. She runs along the pier." in m
+    assert "film footage" in m and m.endswith("within a second or two.")
+
+
+def test_tek_sahne_olculu_kahraman():
+    x = "A sea turtle one metre long with dark eyes. A coral reef at midday. The turtle strokes hard. Sand lifts." + SON
+    assert oh.sahneleri_ayir([x])[2] == ["The turtle strokes hard. Sand lifts."]

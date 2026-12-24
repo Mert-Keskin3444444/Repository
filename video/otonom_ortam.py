@@ -76,7 +76,7 @@ _AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)
 _GECE = re.compile(r"\b(?:night|midnight|moonlit|moonlight|nighttime)\b", re.I)
 _ACIK = re.compile(r"\b(?:clear|cloudless|sunny|bright blue) (?:\w+ )?sk(?:y|ies)\b|\bbright sun(?:ny|light|shine)?\b|\bsunny\b", re.I)
 _KIS = re.compile(r"\b(?:snow\w*|winter\w*|frozen|icy|blizzard)\b", re.I)
-_IC = re.compile(r"\b(?:\w*rooms?|studio|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
+_IC = re.compile(r"\b(?:(?!mush|broom|groom|bridegroom)\w*rooms?|studio|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
                  r"|corridor|office|bakery|factory|hospital|apartment|spaceship|spacecraft|submarine|warehouse|theat(?:er|re)|church|prison|cell)\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
 _HAVA, _MEKAN = ("firtina", "yagmur"), ("dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
@@ -123,7 +123,7 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
 
     sahneler = list(dict.fromkeys(parca_promptlari))
     kahraman, bas, ozel, _, yerler = sahneleri_ayir(sahneler)
-    if not kahraman:                                # tek sahnede kahraman, yer ve stil birbirinden ayrılamaz
+    if not kahraman:                                # kahraman, yer ve stil birbirinden ayrılamadı
         return [[] for _ in parca_promptlari]
     dunya = bas[len(kahraman):].strip()
     if not dunya:                                   # hiç yer değişmediyse dünya tarifi ortak başta, kahramanın ardındadır
