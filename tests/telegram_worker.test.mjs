@@ -2065,7 +2065,7 @@ test("Short /shorts/ adresiyle, yatay video youtu.be adresiyle paylaşılır", a
 });
 
 test("konusuz istek konu sayılmaz, büyük İ ile yazılan kısa söz tanınır", async () => {
-  for (const soz of ["Video yap", "bölüm yap", "video yap hemen", "Üret bir video", "fikir ver", "senaryo yaz"]) {
+  for (const soz of ["Video yap", "bölüm yap", "video yap hemen", "Üret bir video", "fikir ver", "senaryo yaz", "fikir ver abi", "hikâye anlat kanka"]) {
     const b = kur({ groq: () => paket(3) });
     await b.yaz(soz);
     assert.equal(b.store.get("uret_kuyruk"), undefined, soz);
@@ -2076,6 +2076,30 @@ test("konusuz istek konu sayılmaz, büyük İ ile yazılan kısa söz tanınır
   assert.equal(JSON.parse(b.store.get("uret_kuyruk"))[0].konu, "ejderha");
   await b.yaz("İstatistik");
   assert.match(b.kayit.tg.at(-1).text, /İSTATİSTİK/);
+});
+
+test("iki işaretle yazılmış Türkçe harf (Mac, PDF) tek harfe döner: komut tanınır, konu ve metin temiz gider", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.yaz("Üret küçük kuş".normalize("NFD"));
+  assert.equal(b.kuyruk()[0].konu, "küçük kuş");
+  await b.yaz("kuyruğu temizle".normalize("NFD"));
+  assert.ok(dugmeler(b.son()).some((d) => d.callback_data === "/uret_temizle evet"));
+});
+
+test("AI'nin uzun tiresi, görünmez işareti ve ayrık harfi kuyruğa düz yazı olarak girer", async () => {
+  const yaz = async (f) => {
+    const p = paket(3);
+    p.karakter = "A 22-year-old rosy-cheeked woman in her mid-twenties with grey-green eyes. She wears a deep-blue coat.";
+    const cevir = (o) => (typeof o === "string" ? f(o) : Array.isArray(o) ? o.map(cevir) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, cevir(v)])) : o);
+    const b = kur({ groq: () => cevir(p) });
+    await b.dokun("/uret kapı");
+    const { karakter, sahne_promptlari, seslendirme, baslik, kusurlar } = b.kuyruk()[0];
+    return { karakter, sahne_promptlari, seslendirme, baslik, kusurlar };
+  };
+  const duz = await yaz((x) => x);
+  const tire = (yeni) => (x) => x.replace(/(?<=\w)-(?=\w)/g, yeni);
+  for (const f of [tire("\u2011"), tire("\u2012"), tire("\u2013"), tire("\u2212"), tire("\u00ad-"), (x) => x.replace(/ (?=[a-z])/g, " \u200b"), (x) => x.normalize("NFD")])
+    assert.deepEqual(await yaz(f), duz);
 });
 
 test("hepsini kapatınca yarıda kalan iş üretiliyor görünmez; kapanmadıysa kayıt durur", async () => {

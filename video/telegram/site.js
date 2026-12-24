@@ -11,7 +11,7 @@ import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
-import { ALANLAR, ayarlar, basariliMi, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
+import { ALANLAR, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
 const OTURUM_SN = 30 * 86400;
@@ -278,14 +278,15 @@ export async function siteIstegi(request, env, ortam) {
   if (request.method === "GET" && yol === "/") return Response.redirect(new URL("/site/", request.url).href, 302);
   if (!yol.startsWith("/site/api/")) return null;
   const uc = `${request.method} ${yol.slice(10)}`;
-  const govde = request.method === "POST" ? (await request.json().catch(() => null)) || {} : {};
+  const ham = request.method === "POST" ? (await request.json().catch(() => null)) || {} : {};
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_USER_ID) return yanit({ ok: false, mesaj: "Site ayarlı değil." }, 503);
   if (uc === "POST giris") {
-    const gecerli = govde.telegram ? await telegramKullanicisi(env, govde.telegram) : await koduKullan(env, govde.kod);
+    const gecerli = ham.telegram ? await telegramKullanicisi(env, ham.telegram) : await koduKullan(env, ham.kod);
     return gecerli ? yanit({ ok: true, oturum: await oturumAc(env) }) : yanit({ ok: false, mesaj: "Giriş geçersiz veya süresi dolmuş." }, 401);
   }
   if (!(await oturumGecerli(env, request))) return yanit({ ok: false, mesaj: "Giriş gerekli." }, 401);
   const o = ortam(env, env.TELEGRAM_USER_ID);
+  const govde = JSON.parse(JSON.stringify(ham), birlesikHarf);
   const id = new URL(request.url).searchParams.get("id") || "";
   try {
     switch (uc) {

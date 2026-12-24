@@ -5,7 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { ayarKomutu, videoAyari } from "./ayar.js";
-import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
@@ -319,9 +319,10 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
   return null;
 }
 
-// AI bazen kesintisiz tire yazar ("22\u2011year\u2011old"); kurallar düz tire arar.
+// AI bazen kesintisiz ya da uzun tire ("22\u2011year\u2011old", "mid\u2013forties") ve görünmez işaret yazar; kurallar düz tire arar.
 // Model metin yerine nesne döndürürse "[object Object]" başlığa ve prompta sızmasın.
-const tekSatir = (x) => String((x && typeof x === "object" && !Array.isArray(x) ? "" : x) || "").replace(/[*_`<>]/g, "").replace(/[\u2010\u2011]/g, "-").replace(/\s+/g, " ").trim();
+const tekSatir = (x) => birlesikHarf("", String((x && typeof x === "object" && !Array.isArray(x) ? "" : x) || ""))
+  .replace(/[\u00ad\u200b\u2060\ufeff]/g, "").replace(/[*_`<>]/g, "").replace(/[\u2010\u2011]|(?<=[\p{L}\d])[\u2012\u2013\u2212](?=[\p{L}\d])/gu, "-").replace(/\s+/g, " ").trim();
 // Model "İskele" yerine "Iskele" yazıyor; ses modeli de "ıskele" okur. Kalın ünlülü "Işık", "Irmak" doğrudur, dokunulmaz.
 const buyukI = (x) =>
   String(x || "").replace(/(?<!\p{L})I(?=[^\P{L}aeıioöuüAEIİOÖUÜ]*[eiöüEİÖÜ]|(?:nsan|htiyar|tfaiye|nat|mza|lan|laç|syan|nan|stanbul|talya|mkan|ftar|NSAN|HTİYAR|STANBUL)|(?:lk|p|z|ç|LK|P|Z|Ç)(?!\p{L}))/gu, "İ");
@@ -3323,7 +3324,7 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
 }
 
 // Konu sayılmayan sözler: "video yap", "fikir ver" konusuz istektir, konusu "yap" olan iş açmamalı; asistan yanıtlar.
-const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun|anlat|oner|onerir|uretir|yazar|yapar|verir|bulur|dusun|goster|gonder|guzel|iyi|ilginc|farkli|baska|guncel)$/;
+const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun|anlat|oner|onerir|uretir|yazar|yapar|verir|bulur|dusun|goster|gonder|guzel|iyi|ilginc|farkli|baska|guncel|abi|abim|kanka|hocam|ya)$/;
 
 // Pod açan ve kapatan söz yalnız bunlardan oluşur. Başka kelime varsa söz pod hakkında değildir: "bütün işleri bitir" üretimi
 // bitirmek, "bütün sesleri kapat" videonun sesi, "gpu on dakika çalışsın" süredir; onları asistan okur.
@@ -3336,13 +3337,9 @@ const POD_SOZU = new RegExp(
 function detectNaturalIntent(text) {
   const t = text
     .toLowerCase()
-    .replace(/\u0307/g, "") // "İ" küçülünce ardında birleşen nokta kalır: "İstatistik" tanınmazdı
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // ğ, ü, ş, ö, ç, "hikâye"deki â ve "İ" küçülünce ardında kalan nokta
     .replace(/ı/g, "i")
-    .replace(/ğ/g, "g")
-    .replace(/ü/g, "u")
-    .replace(/ş/g, "s")
-    .replace(/ö/g, "o")
-    .replace(/ç/g, "c")
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -3865,7 +3862,7 @@ export default {
     if (!(await webhookGecerli(env, request))) return new Response("unauthorized", { status: 401 });
     let update;
     try {
-      update = await request.json();
+      update = JSON.parse(await request.text(), birlesikHarf);
     } catch {
       return new Response("bad json", { status: 400 });
     }
