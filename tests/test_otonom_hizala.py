@@ -24,10 +24,15 @@ def _ses(*parcalar, guc=.95):
     return np.log(x)
 
 
-@pytest.mark.parametrize("yazi,soz", [("28.000", "yirmisekizbin"), ("TL’ye", "teleye"), ("1974", "bindokuzyüzyetmişdört"), ("2026'da", "ikibinyirmialtıda"),
-                                      ("100", "yüz"), ("0", "sıfır"), ("İNDİ!", "indi"), ("Işığı", "ışığı"), ("%50", "yüzdeelli"), ("...", "")])
-def test_okunus(yazi, soz):
-    assert h.okunus(yazi) == soz
+@pytest.mark.parametrize("metin,soz", [
+    ("Sekiz TL’ye, 28.000 TL indi!", "sekiz liraye yirmisekizbin lira indi"),                       # anlatıcı TL'yi lira okur
+    ("3,5 km koştu ve 2. kapıya vardı.", "üçvirgülbeş kilometre koştu ve ikinci kapıya vardı"),
+    ("A4 kâğıdı TV'de 1/2 kaldı, 15-20 kez.", "adört kağıdı tevede birbölüiki kaldı onbeşilayirmi kez"),
+    ("2026'da %50 arttı – sonra …", "ikibinyirmialtıda yüzdeelli arttı - sonra -"),                 # simge okunmaz, yerini korur
+    ("IŞIĞI SÖNDÜ", "ışığı söndü"), ("İndi 0", "indi sıfır"), ("", "")])
+def test_seste_anlaticinin_okudugu_aranir(metin, soz):
+    out = h.okunuslar(metin)
+    assert [k or "-" for k in out] == soz.split() and len(out) == len(metin.split())
 
 
 def test_her_kelime_duyuldugu_anda_baslar():

@@ -10,41 +10,56 @@ sonuc: her satır için [[başlangıç, bitiş], ...] (kelime başına, satırı
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import re
 import subprocess
+import sys
 
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "runpod"))
+from tts import metni_hazirla  # noqa: E402
 
 MODEL, SURUM = "mpoyraz/wav2vec2-xls-r-300m-cv8-turkish", "bdd0bb878d8bf59509611631e334eb073ba57773"
 SR = 16000
 ONCE = .06              # model harfi, ses başladıktan en çok bu kadar sonra tanır; yazı sesten geç kalmasın
 GUVEN = .5              # satırın ortalama harf olasılığı bunun altındaysa metin ile ses tutmuyordur
-BIRLER = "sıfır bir iki üç dört beş altı yedi sekiz dokuz".split()
-ONLAR = ["", *"on yirmi otuz kırk elli altmış yetmiş seksen doksan".split()]
 YABANCI = str.maketrans({"w": "v", "q": "k", "x": "ks", "â": "a", "î": "i", "û": "u", "é": "e"})
 SEMBOL = {"%": "yüzde", "₺": "lira", "$": "dolar", "€": "avro", "&": "ve", "+": "artı"}
 
 
-def sayi_oku(n: int) -> str:
-    if n < 10:
-        return BIRLER[n]
-    out = []
-    for deger, ad in ((10 ** 9, "milyar"), (10 ** 6, "milyon"), (1000, "bin"), (100, "yüz")):
-        if n >= deger:
-            kat, n = divmod(n, deger)
-            out += ([] if kat == 1 and deger <= 1000 else [sayi_oku(kat)]) + [ad]
-    return " ".join([*out, ONLAR[n // 10], BIRLER[n % 10] if n % 10 else ""]).strip()
-
-
-def okunus(kelime: str) -> str:
-    """Kelimenin söylenen harfleri: "28.000" -> "yirmisekizbin", "TL’ye" -> "teleye"."""
-    k = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", kelime)
-    k = re.sub(r"\bTL\b", "tele", k)
-    k = re.sub(r"\d{1,12}", lambda m: sayi_oku(int(m[0])), k)
-    k = "".join(SEMBOL.get(c, c) for c in k).replace("I", "ı").replace("İ", "i").lower().translate(YABANCI)
+def harfleri(soz: str) -> str:
+    """Söylenen sözün modelin tanıdığı küçük harfleri."""
+    k = "".join(SEMBOL.get(c, c) for c in soz).replace("I", "ı").replace("İ", "i").lower().translate(YABANCI)
     return re.sub(r"[^a-zçğıöşü]", "", k)
+
+
+def okunuslar(metin: str) -> list[str]:
+    """Her kelimenin söylenen harfleri: "2. kapı 28 TL" -> ["ikinci", "kapı", "yirmisekiz", "lira"]. Okunuş, anlatıcıya giden
+    metni hazırlayan işlevden gelir: anlatıcı neyi okuyorsa seste o aranır. Okunuş cümleye bağlıdır ("2. kapı" ikinci, "2." iki),
+    bu yüzden cümle bütün hazırlanır, değişen yerler kelimelere en çok benzedikleri biçimde paylaştırılır."""
+    kelimeler = metin.split()
+    tek = [harfleri(metni_hazirla(k)) for k in kelimeler]
+    soz = [h for h in map(harfleri, metni_hazirla(metin).split()) if h]
+    out = [""] * len(kelimeler)
+    for _, i0, i1, j0, j1 in difflib.SequenceMatcher(None, [harfleri(k) if not re.search(r"\d", k) else k for k in kelimeler], soz, False).get_opcodes():
+        # en_iyi[j]: bloktaki ilk kelimeler, sözün ilk j parçasını en az farkla paylaşınca (fark, sınırlar)
+        en_iyi = {0: (0.0, [0])}
+        for i in range(i0, i1):
+            yeni: dict[int, tuple[float, list[int]]] = {}
+            for j, (fark, sinir) in en_iyi.items():
+                for son in range(j, j1 - j0 + 1):
+                    parca = "".join(soz[j0 + j:j0 + son])
+                    f = fark + (len(tek[i]) + len(parca)) * (1 - difflib.SequenceMatcher(None, tek[i], parca, False).ratio())
+                    if son not in yeni or f < yeni[son][0]:
+                        yeni[son] = (f, [*sinir, son])
+            en_iyi = yeni
+        if i1 > i0:
+            sinir = en_iyi[j1 - j0][1]
+            out[i0:i1] = ["".join(soz[j0 + a:j0 + b]) for a, b in zip(sinir, sinir[1:])]
+    return out
 
 
 def oturt(olasilik: np.ndarray, harfler: list[int], bos: int) -> tuple[np.ndarray, np.ndarray] | None:
@@ -80,8 +95,8 @@ def kelime_anlari(olasilik: np.ndarray, metin: str, sozluk: dict[str, int], bos:
     """Metnin her kelimesinin [başlangıç, bitiş] anı (sn). Okunmayan simge kendinden önceki kelimenin bitişine yazılır."""
     kelimeler, harfler, kimin = metin.split(), [], []
     ara = sozluk.get("|")
-    for i, k in enumerate(kelimeler):
-        yeni = [sozluk[c] for c in okunus(k) if c in sozluk]
+    for i, soz in enumerate(okunuslar(metin)):
+        yeni = [sozluk[c] for c in soz if c in sozluk]
         if yeni and harfler and ara is not None:
             harfler.append(ara)
             kimin.append(-1)
