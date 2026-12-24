@@ -78,3 +78,22 @@ def test_android_turu_ve_teni_dusmez():
     bas = "Selin is a female android with matte white ceramic skin. She has blue eyes. She wears a grey jumpsuit. A rooftop at twilight. "
     m = oh.hareket_metni([bas + "She dives off the edge." + SON, bas + "She lands." + SON])
     assert all("ceramic skin" in x and "blue eyes" in x and "jumpsuit" in x and "rooftop" in x for x in m.values())
+
+
+def test_ana_mekanda_tek_sahne_kalinca_da_eylem_basta():
+    kisi = "A stocky baker in his fifties, wearing a linen shirt. "
+    a = kisi + "A brick bakery before dawn, rain outside. Amber light on the oven. He runs to the oven." + SON
+    b = kisi + "Elsewhere, on a narrow street at dawn. The baker sprints past the houses." + SON
+    m = oh.hareket_metni([a, b])
+    assert m[a].startswith("He runs to the oven. " + oh.TEMPO) and m[a].endswith("A brick bakery before dawn, rain outside.")
+    assert m[b].startswith("The baker sprints past the houses. ") and m[b].endswith("Elsewhere, on a narrow street at dawn.")
+
+
+def test_stil_cumlesindeki_slow_da_gider():
+    m = oh.hareket_metni([BAS + x + " Macro footage, slow precise motion." for x in ("He cuts the soap.", "He folds the paper.")])
+    assert all("slow" not in x and "precise motion" in x for x in m.values())
+
+
+def test_atilan_ve_acele_eden_de_hizli():
+    for x, hizli in (("He lunges across the wet floor.", True), ("She hurries down the hall.", True), ("He turns the rusty bolts.", False)):
+        assert (oh.TEMPO in oh.hareket_metni([BAS + x + SON, A])[BAS + x + SON]) is hizli
