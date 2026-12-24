@@ -124,20 +124,23 @@ def test_kosan_insanda_ilk_kare_yalniz_ilk_adimlarda_yumusar(tmp_path):
         assert all(np.array_equal(x[:, :, 0], kalan[-1][:, :, 0]) for x in kalan)
 
 
-@pytest.mark.parametrize("cumle,beklenen", [
-    ("The young man sprints up the wet stone steps of the lighthouse, his boots slamming against the slick surface.", True),
-    ("The man walks briskly across the break room to the door, one step after another.", False),                         # ölçülmedi
-    ("Breathing hard, she runs through the rain.", True),
-    ("He hurls his shoulder against the heavy iron door.", False),
-    ("He runs his fingers along the wall.", False),
-    ("He waits as the soldiers march past, watching the children running.", False),
-    ("Droplets tap against the glass, forming a thin stream that runs down.", False)])
-def test_ilk_kare_yalniz_gercekci_kosan_insanda_yumusar(cumle, beklenen):
-    kalan = " Natural motion at real-time speed. Real live-action film footage. A rugged young man in his twenties."
-    assert r.kosuyor(cumle + kalan) is beklenen
+KOSAN = ("The young man sprints up the wet stone steps of the lighthouse, his boots slamming against the slick surface.", "The tall man runs down the street.",
+         "Breathing hard, she runs through the rain.", "The woman in red dashes across the road.", "The old postman sprints toward the gate.",
+         "The man, breathing hard, runs up the hill.", "Deniz runs across the bridge.", "He is running along the shore.", "He grabs the rope and runs.",
+         "He races along the pier.", "She breaks into a run.", "The boy chases the kite.")
+KOSMAYAN = ("The man walks briskly across the break room to the door, one step after another.", "He hurls his shoulder against the heavy iron door.",
+            "The engine is running and the man climbs in.", "Water runs along the gutter beside the man.", "A train runs past the woman.",
+            "The dog runs beside the boy.", "The dog chases the boy.", "The man's dog runs along the beach.", "A crack runs across the wall behind him.",
+            "He opens the tap and water runs down.", "He is running out of time.", "He runs his fingers along the wall.", "The man races his motorcycle.",
+            "He waits as the soldiers march past, watching the children running.", "Droplets tap against the glass, forming a thin stream that runs down.")
+
+
+@pytest.mark.parametrize("cumle", KOSAN + KOSMAYAN)
+def test_ilk_kare_yalniz_gercekci_kosan_insanda_yumusar(cumle):
+    kalan = " Natural motion at real-time speed. Real live-action film footage. A rugged young man in his twenties. Deniz is a tall woman with red hair."
+    assert r.kosuyor(cumle + kalan) is (cumle in KOSAN)
     assert not r.kosuyor(cumle + kalan.replace("Real live-action film footage", "Hand-painted anime film look"))      # arka plan değişti
     assert not r.kosuyor(cumle + " Close-up on his face." + kalan)
-    assert not r.kosuyor("It runs across the room. Natural motion. A small round robot with teal lights.")
 
 
 def test_her_sahne_ve_negatif_ayri_kodlanir():

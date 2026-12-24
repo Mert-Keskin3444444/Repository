@@ -269,14 +269,25 @@ def karosuz_coz(vae) -> None:
 # ve giysisi aynı kaldı, görüntü hızlı anlarda biraz yumuşadı; animede uzanan kadının arka planı ve kolu değişti, üstelik yöntemsiz
 # hâli zaten doğal hızdaydı. Bu yüzden yalnız gerçekçi görüntüde koşan insana uygulanır.
 YUMUSAK_PAY, YUMUSAK_KAT = 0.1, 2.5
-_KOSAN = re.compile(r"\b(?<!that )(?<!which )(?<!who )(?<!his )(?<!her )(?<!the )(?<!a )(?:runs|running|sprints|sprinting|dashes|dashing|jogs|jogging)\b", re.I)
+_YONE = r"(?:across|along|through|toward\w*|down|up|out|past|after|away|forward|for|into|to|back)"
+_KOSU = (r"(?:(?:runs|sprints|dashes|jogs)\b(?!\s+(?:the|an?|his|her|their)\b(?!\s+(?:length|last|final)\b))"
+         rf"|(?:races|bolts|charges)\s+{_YONE}\b|chases\b|breaks into a (?:run|sprint)\b"
+         r"|(?:is|are|keeps|starts)\s+(?:\w+ly\s+)?(?:running|sprinting|dashing|jogging)\b)")
+# Özne: "He", "The old postman", "The woman in red"; "The man's dog" değil. Fiille arasında yalnız niteleme, zarf ya da "... and" olabilir
+_KISI = (r"(?:he|she|they|(?:(?:the|an?|one|two|three|another)\s+)?(?:(?!(?:the|an?|his|her|its|their|and|or|as|to|of|in|on|at|by|with|\w+ing)\b)[\w'’-]+,?\s+){0,4}?"
+         r"(?:\w*(?:man|woman|men|women|boy|girl)|child|children|person|guy|lady|teenager|father|mother|worker|soldier|knight|king|queen))\b(?!['’])")
 
 
 def kosuyor(metin: str) -> bool:
-    """Wan metninin ilk cümlesinde gerçekçi bir insan koşuyor mu? Yakın plan ve çizim dışarıda kalır."""
+    """Wan metninin ilk cümlesinde gerçekçi bir insan koşuyor mu? Koşan suysa, köpekse ya da trense, plan yakınsa veya görüntü çizimse hayır."""
     h = otonom_hareket
+    if CIZIM.search(metin) or re.search(r"\bclose-up", metin, re.I):
+        return False
+    adlar = [re.escape(m[1]) + r"\b" for m in re.finditer(r"\b([A-ZÇĞİÖŞÜ]\w+) is an? ([^.]*)", metin) if h._INSAN.search(m[2])]     # "Selin is a young woman"
+    ozne = "(?:" + "|".join([_KISI, *adlar]) + ")"
     ilk = h._YAN.split(h._SAHTE_HIZ.sub(" ", (h._cumleler(metin) or [""])[0]))[0]
-    return bool(_KOSAN.search(ilk) and h._INSAN.search(metin) and not CIZIM.search(metin) and not re.search(r"\bclose-up", metin, re.I))
+    return bool(re.match(rf"(?:[^,]*,\s*)?{ozne}(?:\s+(?:in|with|from|wearing|carrying|holding)\b[^,]*?|,[^,]*,|[^,]*,?\s(?:and|then))?(?:\s+(?:\w+ly|then|now|still))?\s+{_KOSU}",
+                         ilk, re.I))
 
 
 def ilk_kare_yumusatici(transformer) -> dict:
