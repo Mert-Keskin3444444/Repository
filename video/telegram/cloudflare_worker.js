@@ -1011,7 +1011,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
   const secilen = tekSatir(p?.anlatici).toLowerCase();
   const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
-  return { baslik, aciklama: kes(aciklama, 1500), ilk_yorum: kes(yorum, 400), etiketler, kapak, anlatici, stil, karakter, sahneler, kusurlar };
+  return { baslik, aciklama: kes(aciklama, 1500), ilk_yorum: kes(yorum, 400), etiketler, kapak, anlatici, stil, karakter, dunya, sahneler, kusurlar };
 }
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
@@ -1187,6 +1187,7 @@ function isKur(konu, tarz, ayar, paket) {
     ilk_yorum: paket.ilk_yorum,
     anlatici: paket.anlatici,
     karakter: paket.karakter,
+    dunya: paket.dunya,
     kapak: paket.kapak || "",
     // Üretim sonrası incelemede hangi turun neden yetişmediği görülsün.
     kusurlar: paket.kusurlar,

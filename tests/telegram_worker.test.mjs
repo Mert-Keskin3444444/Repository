@@ -1240,6 +1240,9 @@ test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", as
   assert.match(istek, /Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür/);
   assert.match(istek, /örnekleri kopyalama/);
   assert.doesNotMatch(istek, /slow precise/);
+  // Dizinin sonraki bölümü yeri ve vakti buradan sürdürür.
+  const [is] = b.kuyruk();
+  assert.ok(is.dunya.length > 20 && is.sahne_promptlari[0].includes(is.dunya));
 });
 
 test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {
