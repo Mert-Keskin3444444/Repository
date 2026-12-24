@@ -53,6 +53,28 @@ def test_kisi_sayisi_yalniz_kesin_bilinince_sorulur(bas, ozel, ikinci, soru):
     assert s.get("el") == (None if not soru or ikinci == KOPEK else (2 if soru == d.KAC_KISI[1] else 4, True))
 
 
+@pytest.mark.parametrize("bas,ozel", [
+    *((f"{ADAM}. {x}.", "He runs.") for x in (
+        "A square with a tall marble statue of a king on the right", "A hall of tall mirrors", "A tailor shop with two mannequins in suits",
+        "A church with painted saints over the altar")),
+    ("A young mother in a red dress holding her baby son. A small kitchen.", "She turns to the window."),
+    ("An old fisherman with his grandson beside him. A pier.", "He pulls the rope."),
+    *((f"{ADAM}. {DUNYA}.", x) for x in (
+        "He carries an old man out of the smoke.", "The kidnapper drags the bag past him.", "He sees her at the end of the pier.",
+        "A hand grabs his sleeve from the dark.", "He throws the ball to a dog walker."))])
+def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
+    # Sorulsaydı sağlam kare boşuna dört kez çizilir, kişisi eksik olan aday öne geçerdi
+    assert not {"kisi", "el"} & set(_turler(bas, ozel))
+
+
+@pytest.mark.parametrize("bas,ozel", [
+    (f"A young firefighter with a soot-streaked face. {DUNYA}.", "He wipes the rain from his face."),
+    (f"A tired courier in a yellow helmet. {DUNYA}.", "He drops the hammer beside the red door."),
+    (f"A woman in her thirties with red hair. She wears a green apron. {DUNYA}.", "She climbs the ladder to the tower.")])
+def test_tek_kahramanda_sayi_sorulur(bas, ozel):
+    assert {"kisi", "el"} <= set(_turler(bas, ozel)) and {"kisi", "el"} == {t for t, *_ in d.ana_sorulari(bas)}
+
+
 def test_kucaklayan_kahramanin_sarkan_kolu_sorulur():
     bas = f"{ADAM}. {DUNYA}."
     soru, evet = _turler(bas, "He carries the brown puppy, both hands on its fur.", KOPEK)["kol"]
@@ -162,7 +184,7 @@ def test_denetci_yoksa_ya_da_duserse_is_surer(tmp_path, monkeypatch):
         cagri.append(1)
         raise RuntimeError("CUDA out of memory")
     s, tohumlar = _ciz(monkeypatch, dusen, SAHNELER, tmp_path)
-    assert tohumlar == [7, 7, 107] and s["uyum"] == [None, None] and len(cagri) == 1
+    assert tohumlar == [7, 7, 107] and s["uyum"] == [None, None] and len(cagri) == 1 and s["denetim_dustu"]
 
 
 def test_model_yoksa_denetci_none(monkeypatch):
@@ -172,17 +194,32 @@ def test_model_yoksa_denetci_none(monkeypatch):
 
 @pytest.mark.parametrize("rc", [0, 1])
 def test_hat_denetciyi_kurar_kurulamazsa_kareler_yine_cizilir(tmp_path, rc):
-    cagri, notlar = [], []
+    cagri, notlar, sureler = [], [], []
 
     def calistir(cmd, zaman, ortam):
         cagri.append(Path(cmd[1]).name)
+        sureler.append(zaman)
         if "otonom_kareler.py" in cmd[1]:
             Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x", "y"], "benzerlik": [0.8, 0.7], "uyum": [None, 0.91]}))
             return 0, "ok"
         return (rc if "denetci" in cmd[1] else 0), "ok"
     assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
     assert cagri == ["gorsel_kurulum.sh", "denetci_kurulum.sh", "otonom_kareler.py"]
+    assert sureler[-1] == 900 + 2 * 60          # uzun hikâyede yeniden çizimler süre sınırına takılıp bütün kareleri düşürmesin
     assert "kareler metinle denetlendi (uyum 0.91-0.91)" in notlar and any("denetçisi kurulamadı" in n for n in notlar) == bool(rc)
+
+
+def test_dusen_denetci_is_notunda_gorunur(tmp_path):
+    for dustu in (False, True):
+        notlar = []
+
+        def calistir(cmd, zaman, ortam, dustu=dustu):
+            if "otonom_kareler.py" in cmd[1]:
+                sonuc = {"kareler": ["x", "y"], "benzerlik": [0.8, 0.7], "uyum": [None, None], "denetim_dustu": dustu}
+                Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps(sonuc))
+            return 0, "ok"
+        assert u.sahne_kareleri("a ||| b", True, int(dustu), str(tmp_path), calistir, notlar)      # başka tohum: eski kareler kullanılmaz
+        assert any("denetçisi çalışmadı" in n for n in notlar) == dustu
 
 
 def test_kurulum_surumu_koddan_alir():

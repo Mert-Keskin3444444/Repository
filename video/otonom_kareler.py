@@ -746,7 +746,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         notlar.append(round(n[sec], 3) if denet and soru else None)
         print(f"[otonom_kareler] Sahne {i + 1}/{len(ozel)} ilk karesi hazır (benzerlik {p[sec]:.2f}, metne uyum {notlar[-1]}, "
               f"{sec + 1}/{len(p)}. deneme)", flush=True)
-    return {"ana": ana_yol, "kareler": kareler, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar}
+    return {"ana": ana_yol, "kareler": kareler, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar,
+            "denetim_dustu": bool(denetci and not denet)}
 
 
 def main() -> int:

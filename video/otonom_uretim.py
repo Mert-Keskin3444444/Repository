@@ -131,7 +131,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
         gecici = sonuc + ".yarim"
         rc, cikti = calistir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
                               "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
-                              "--sonuc", gecici, *(["--referans", referans] if os.path.isfile(referans) else [])], 900, HF_ORTAM)
+                              "--sonuc", gecici, *(["--referans", referans] if os.path.isfile(referans) else [])],
+                             900 + 60 * len(prompt.split("|||")), HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
             cizim = json.loads(Path(gecici).read_text(encoding="utf-8"))
             Path(gecici).write_text(json.dumps({**cizim, "iz": iz}), encoding="utf-8")
@@ -143,6 +144,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                           + (f", {sum(yeni)} yeni yer" if any(yeni) else ""))
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
+            if cizim.get("denetim_dustu") and not any("kare denetçisi" in n for n in notlar):       # model açılamadı ya da kartta düştü
+                notlar.append("UYARI: kare denetçisi çalışmadı, kareler yalnız benzerlikle seçildi")
             return sonuc
     notlar.append(f"UYARI: ortak ana görsel çizilemedi, sahneler birbirinin son karesinden sürdü: {cikti[-200:]}")
     return None

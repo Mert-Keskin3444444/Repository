@@ -29,12 +29,28 @@ SARKAN_KOL = "One arm of the {} holds {}. Is another arm of the same {} hanging 
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5}
 _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
              r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
-             r"knight|fisherman|sailor|farmer|doctor|nurse|detective|astronaut|shepherd|keeper|worker|student|teacher|scientist")
+             r"knight|fisherman|sailor|farmer|doctor|nurse|detective|astronaut|shepherd|keeper|worker|student|teacher|scientist|firefighter|"
+             r"courier|pilot|driver|baker|chef|cook|officer|engineer|mechanic|captain|hunter|miner|diver|climber|hiker|cyclist|boxer|dancer|"
+             r"singer|musician|pianist|violinist|painter|artist|tailor|blacksmith|carpenter|watchmaker|librarian|warrior|samurai|pirate|monk|"
+             r"nun|priest|widow|clown|magician|thief")
 _INSAN = re.compile(rf"\b(?:{_INSANLAR}|years? old)\b", re.I)
 # Sahnede tarifi verilmemiş biri, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
-_BASKA_KISI = re.compile(rf"\b(?:{_INSANLAR}|stranger|figures?|silhouettes?|neighbou?r|captain|driver|rider|passenger|guard|thief|crew|friend|"
-                         r"wife|husband|baby|ghost|someone|somebody|another|others?|two of them|reflect\w*|mirror\w*|statue|portrait|photo\w*|"
-                         r"painting|poster)\b", re.I)
+_KISI_ADI = (rf"(?:(?:{_INSANLAR})s?|stranger|figures?|silhouettes?|neighbou?r|rider|passenger|guards?|crew|friends?|wife|husband|"
+             r"baby|babies|infant|toddler|ghost|double|clone|saints?|angels?|superhero\w*|someone|somebody|another|others?|two of them|"
+             r"mannequins?|scarecrow|armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted|"
+             r"posters?)")
+_BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
+_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b", re.I)
+# Listede olmayan meslek ("the kidnapper", "a dog walker"): kişi olabilecek her sözcükte soru sorulmaz; bilinen eşyalar ayrılır
+_KISI_EKI = re.compile(r"\b(?:the|an?|another)\s+(?:[\w-]+\s+){0,2}?(?!(?:\w*water|river|tower|corner|shoulder|\w*door|floor|ladder|counter|shutter|gutter|"
+                       r"feather|leather|finger|\w*paper|copper|silver|timber|lever|hammer|trigger|motor|rotor|tractor|elevator|corridor|"
+                       r"radiator|anchor|colou?r|harbou?r|interior|exterior|sensor|monitor|projector|propeller|helicopter|container|trailer|"
+                       r"freighter|steamer|trawler|cooler|burner|boiler|heater|printer|computer|scooter|locker|drawer|cover|rubber|amber|"
+                       r"ember|cinder|boulder|glacier|crater|thunder|weather|winter|summer|center|banner|letter|number|power|chamber|"
+                       r"shelter|border|layer|powder|cylinder|pier|tier|barrier|sweater|slipper|zipper|trouser|pepper|butter|platter|"
+                       r"tiger|spider|otter|beaver|rooster|panther|mist|fist|wrist|waist|twist|upper|lower|inner|outer|bitter|slender|"
+                       r"somber|under|over|after|roller|razor|vapou?r|rumou?r|terror|error|meter|\w+meter|filter|holder|folder|"
+                       r"cluster|chandelier|flower|shower|character|human)\b)[a-z]+(?:er|or|ist|ian|man|woman)s?\b", re.I)
 
 
 def _insan(tarif: str) -> int:
@@ -43,8 +59,22 @@ def _insan(tarif: str) -> int:
     if not _INSAN.search(ilk) or k.gercek_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0
     if not k.COGUL.match(ilk):
-        return 1
+        return int(not _YANINDA.search(ilk))        # "a young mother holding her baby son" tek kişi değildir
     return 2 if re.match(r"(?:Two|Twin|A (?:pair|couple))\b", ilk, re.I) else 0
+
+
+def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
+    """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi."""
+    dunya = " ".join(k._cumleler(bas)[1:])
+    adlar = {k._ad(bas), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
+    kadin, erkek = (re.search(p, bas, re.I) for p in (r"\b(?:she|her)\b|\b(?:woman|girl)\b", r"\b(?:he|his)\b|\b(?:man|boy)\b"))
+    # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
+    zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
+                            (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
+    return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
+                or any(m[0].lower() not in adlar or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
+                       for m in _BASKA_KISI.finditer(ozel))         # "carries an old man" kahraman olan "man" değildir
+                or any(m[0].lower().split()[-1] not in adlar for m in _KISI_EKI.finditer(f"{ozel} {dunya}")))
 
 
 def _kisi_sorulari(n: int, hayvan: bool = False) -> list[tuple[str, str | int, bool]]:
@@ -55,7 +85,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" türünde soru, en çok kaç el
     görünebileceğidir."""
     kahraman, dunya = (k._cumleler(bas) or [""])[0], " ".join(k._cumleler(bas)[1:])
-    s = _kisi_sorulari(n) if (n := _insan(bas)) and not k.INSANLAR.search(dunya) else []
+    s = _kisi_sorulari(n) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     return s
@@ -73,9 +103,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
         return [] if kahramanin else s
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
-    adlar = {k._ad(bas), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
-    baskasi = k.INSANLAR.search(" ".join([ozel, *k._cumleler(bas)[1:]])) or any(m[0].lower() not in adlar for m in _BASKA_KISI.finditer(ozel))
-    if belli and sayi + ek in KAC_KISI and not baskasi:
+    if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
         s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek))
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
