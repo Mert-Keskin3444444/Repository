@@ -42,9 +42,13 @@ _SAHTE = re.compile("|".join((
     # Elden, kılıçtan çıkan şimşek
     r"\blightning (?:\w+ ){0,4}(?:hands?|fingers?|fingertips|fists?|palms?|sword|blade|eyes)\b", r"\b(?:hands?|fingers?|fingertips|fists?|palms?|sword|blade|eyes)\b[^.,;]{0,30}\blightning\b",
     r"\btraffic (?:lights?|cones?|signs?|control\w*)\b", r"\b(?:air|data|network|internet|web) traffic\b", r"\b(?:jungle gyms?|concrete jungle|kelp forests?|live[ -]?streams?)\b",
+    r"\b(?:thin|tiny|steady) (?:\w+ )?streams?\b",
     r"\b(?:sea|ocean|forest|river)[ -](?:of|green|blue|foam green|salt|glass|shells?)\b(?: \w+)?", r"\b(?:streams?|rivers?|waves?) of (?!water)\w+",
     r"\b(?:sea|ocean|beach|forest|jungle|river)[ -](?:levels?|captains?|themed|wallpapers?|murals?|paintings?|posters?|prints?|towels?|balls?|umbrellas?|houses?|beds?|views?)\b",
     r"\bdeep[ -]sea \w+", r"\bcoast guards?\b", r"\bcaves? in\b", r"\bdr(?:y|ied)[ -](?:up )?(?:river|creek|stream|brook|waterfall)s?\b",
+    # Camdan, duvardan ya da yüzden süzülen su dere değildir (0x5t4fmc: "a thin stream that runs down the glass")
+    r"\bstreams?\b[^.,;]{0,40}\b(?:down (?:(?:the|a|an|its) (?:(?!canyon|cliff|rock|mountain)[\w-]+ )?(?:glass|windows?|windowpanes?|windshield|panes?|walls?|desk|table|mirror|screen)"
+    r"|(?:his|her|its|their) (?:[\w-]+ )?(?:face|cheeks?|forehead|skin|chin|neck|arms?|back|coat|sleeves?|helmet|visor))|from (?:the|a) (?:[\w-]+ )?(?:faucet|tap|pipe|kettle|bottle))\b",
     r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
     r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
