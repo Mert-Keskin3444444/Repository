@@ -91,7 +91,7 @@ def dizi_gorseli(dizi: dict | None) -> str:
 
 def dizi_gorselini_sakla(dizi: dict | None, klasor: str, notlar) -> None:
     """Hep İLK bölümün görseli saklanır: her bölüm öncekine bakarsa küçük sapmalar birikir, kahraman yavaş yavaş değişir."""
-    hedef, kaynak = dizi_gorseli(dizi), os.path.join(klasor, "kareler", "ana.png")
+    hedef, kaynak = dizi_gorseli(dizi), _kare_kaydi(klasor).get("ana", "")      # kayıt yoksa bu video o görselden çizilmedi
     if not hedef or os.path.isfile(hedef) or not os.path.isfile(kaynak):
         return
     try:
@@ -103,12 +103,22 @@ def dizi_gorselini_sakla(dizi: dict | None, klasor: str, notlar) -> None:
         notlar.append(f"UYARI: dizinin kahraman görseli saklanamadı: {exc}")
 
 
+def _kare_kaydi(klasor: str) -> dict:
+    try:
+        return json.loads(Path(klasor, "kareler.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str = "") -> str | None:
     """Bütün sahnelerin ilk karesini tek ana görselden çizer; sonuç JSON'unun yolu. Olmazsa None: iş düşmez.
     referans: dizinin saklanan kahraman görseli; varsa ana görsel ona bakılarak çizilir."""
     sonuc = os.path.join(klasor, "kareler.json")
-    if os.path.isfile(sonuc):                       # yarım kalan işin devamı: aynı kareler, aynı kahraman
+    kahraman = hashlib.sha1(Path(referans).read_bytes()).hexdigest() if os.path.isfile(referans) else ""
+    iz = hashlib.sha1(json.dumps([prompt, dikey, tohum, kahraman]).encode()).hexdigest()
+    if _kare_kaydi(klasor).get("iz") == iz:         # yarım kalan işin devamı: aynı kareler, aynı kahraman
         return sonuc
+    Path(sonuc).unlink(missing_ok=True)             # senaryo ya da yön bu arada değişmiş: eski hikâyenin kareleri kullanılmaz
     rc, cikti = calistir(["bash", str(KOK / "runpod/gorsel_kurulum.sh")], 1500, {"GORSEL_ENV": GORSEL_ENV})
     if rc == 0:
         w, h = render.boyutlar("720p", dikey, render.PROFIL_5B.kat)
@@ -117,8 +127,9 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                               "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
                               "--sonuc", gecici, *(["--referans", referans] if os.path.isfile(referans) else [])], 900, HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
+            cizim = json.loads(Path(gecici).read_text(encoding="utf-8"))
+            Path(gecici).write_text(json.dumps({**cizim, "iz": iz}), encoding="utf-8")
             os.replace(gecici, sonuc)
-            cizim = json.loads(Path(sonuc).read_text(encoding="utf-8"))
             puan, yeni = cizim["benzerlik"], cizim.get("yeni_yer") or []
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1])]    # yeni yerde tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
@@ -376,6 +387,16 @@ def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim, hizalar=()) -> list
     return out
 
 
+def eski_videoyu_ayir(yol: str) -> None:
+    """Senaryosu değişen iş aynı adla yeniden üretilir. Önceki video yanındaki dosyalarla başka ada taşınır, üstüne yazılmaz:
+    bitmiş videoyu yalnız Mert siler. Yeni ad arşive ve video listesine uyar, işin kendi videosu sanılmaz."""
+    if os.path.isfile(yol):
+        yeni = re.sub(r"(_[^_/]+\.mp4)$", rf"-eski-{int(os.path.getmtime(yol))}\1", yol)
+        for ek in ("", ".kapak.jpg", ".notlar.json"):
+            if os.path.isfile(yol + ek):
+                os.replace(yol + ek, yeni + ek)
+
+
 def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir) -> tuple[bool, str]:
     import kodlayici
 
@@ -393,6 +414,7 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
         rc, cikti = calistir([ikili, "-y", "-v", "error", "-i", goruntu, "-i", ses, "-vf", ",".join(zincir),
                               *kodlayici_args, *son, gecici], 3600, None)
         if rc == 0:
+            eski_videoyu_ayir(out)
             os.replace(gecici, out)
             return True, "ok"
     Path(gecici).unlink(missing_ok=True)

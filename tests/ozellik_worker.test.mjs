@@ -151,6 +151,20 @@ test("film: bölümler eskiden yeniye girer, çıkarılan girmez, kuyruğa tek f
   assert.ok(b.podsuz());
 });
 
+test("film: yeniden üretilen bölüm bir kez girer, yenisi çıkarılınca eskisi geri gelir", async () => {
+  const dizi = (bolum) => ({ dizi: { id: "d1", bolum } });
+  const b = kur({ kv: { uretim_gecmis: [
+    kayit("yeni", 1, { baslik: "Kayıp Anahtar" }), kayit("d2", 2, dizi(2)), kayit("d1b", 2, { ...dizi(1), baslik: "Düzeltilmiş ad" }),
+    kayit("eski1", 3, { baslik: "Kayıp Anahtar" }), kayit("d1a", 4, dizi(1)),
+  ] } });
+  await b.dokun("/film");
+  assert.ok(/3 bölüm/.test(b.son().text) && b.son().text.match(/yenisi filmde/g).length === 2, b.son().text);
+  assert.ok(!b.tuslar().some((x) => /eski1|d1a/.test(x)));
+  await b.dokun("/film_sec yeni 7");
+  await b.dokun("/film_kur 7");
+  assert.deepEqual(b.json("uret_kuyruk")[0].bolumler.map((x) => x.id).sort(), ["d1b", "d2", "eski1"]);
+});
+
 test("film işi yanlışlıkla senaryoya dönüşmez; kartında senaryo ve kalite düğmesi yoktur", async () => {
   const b = kur({ kv: FILM_KV(), json: () => paket });
   await b.dokun("/film_kur 7");
