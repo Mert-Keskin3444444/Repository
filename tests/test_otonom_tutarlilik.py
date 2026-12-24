@@ -449,3 +449,17 @@ def test_ikinci_kisili_uzun_sahnede_stil_sigar():
     sahne = "The eagle dives. " + "Pebbles scatter over the edge of the cliff. " * 13 + "Close-up of the boy's face."
     p = k.sahne_promptu(f"{kahraman} {dunya}", sahne, STIL, k.KIMLIK, IKI.removeprefix("Second character: ").strip())
     assert len(p) <= k.PROMPT_HARF and p.endswith(STIL) and "shepherd boy" in p and dunya in p and "An ancient golden eagle." in p
+
+
+@pytest.mark.parametrize("stil", ["Pixar-style 3D animated film look.", "Anime film look, painted skies.", "Miniature world, tilt-shift."])
+def test_cizgi_film_tarzinda_gercek_hayvan_istenmez(stil):
+    tilki = "A small red fox with a blue jacket."
+    assert "photographed in nature" not in k.ana_prompt(tilki, ["It runs."], stil) + k.sahne_promptu(tilki, "It runs.", stil)
+    assert "photographed in nature" in k.ana_prompt(tilki, ["It runs."], STIL)
+
+
+def test_yavru_hayvan_ve_giysisiz_hayvan():
+    assert k.gercek_beden("A playful Bengal tiger cub, bright eyes.").startswith("A real living tiger cub")
+    assert not k.gercek_beden("A clever boy scout cub.")
+    assert "wears" not in k.gercek_beden("A lean gray wolf, torn ear.")
+    assert "wears" in k.gercek_beden("A lean gray wolf with a red scarf.")

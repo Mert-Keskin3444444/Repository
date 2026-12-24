@@ -36,7 +36,13 @@ DOGAL = ("The character is caught unposed in mid-action: body turned toward the 
 # Hayvan kahraman: "muscular body, chest covered in armor" yazan kartal insan gövdeli ve kollu çizildi, ANATOMI bunu önlemedi.
 # Bu cümle promptun BAŞINDA olunca aynı tarifle, aynı tohumla gerçek kuş bedeni çıktı (24 Aralık denemesi).
 GERCEK = ("A real living {ad} photographed in nature, a true {ad}: the body, proportions and posture of a living {ad}{durus}, covered in "
-          "{ortu}. Everything it wears is clearly visible, small and strapped over the {ortu}.")
+          "{ortu}.")
+GIYSI = " Everything it wears is clearly visible, small and strapped over the {ortu}."
+GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|coat|jacket|vest|collar|harness|saddle|necklace|pendant|ring|anklet|"
+                     r"hat|helmet|crown|goggles|bandana|ribbon|bag|satchel|strap\w*|belt|plates?)\b", re.I)
+# Bu tarzlarda hayvan çizgi film kahramanıdır, giyinik ve insansı olabilir: gerçek beden istenmez.
+CIZIM = re.compile(r"animat|anime|miniature|cartoon|claymation|pixar", re.I)
+YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eaglet"}
 HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
      "vulture magpie rooster hen duck goose peacock hummingbird"),
@@ -141,14 +147,18 @@ def _ad(kahraman: str) -> str:
     return (re.findall(r"\w+", re.split(r",|\b(?:with|in|of|wearing|who|named|called|standing)\b", ilk)[0].lower()) or [""])[-1]
 
 
-def gercek_beden(kahraman: str) -> str:
-    """Kahraman gerçek bir hayvansa kendi türünün bedenini isteyen cümle, değilse ""."""
-    ad = _ad(kahraman)
-    if re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b", kahraman, re.I):
+def gercek_beden(kahraman: str, son: str = "") -> str:
+    """Kahraman gerçek bir hayvansa ve görsel stil (son) gerçekçiyse kendi türünün bedenini isteyen cümle, değilse ""."""
+    if CIZIM.search(son) or re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b",
+                                      kahraman, re.I):
         return ""
+    tur = ad = _ad(kahraman)
+    if ad in YAVRU and (m := re.search(rf"(\w+)\s+{ad}\b", kahraman, re.I)):       # "tiger cub"
+        tur = m[1].lower()
+        ad = f"{tur} {ad}"
     for ortu, durus, adlar in HAYVANLAR:
-        if ad in adlar.split():
-            return GERCEK.format(ad=ad, durus=durus, ortu=ortu)
+        if tur in adlar.split():
+            return (GERCEK + (GIYSI if GIYINIK.search(_cumleler(kahraman)[0]) else "")).format(ad=ad, durus=durus, ortu=ortu)
     return ""
 
 
@@ -159,7 +169,7 @@ def ikinci_prompt(tarif: str, son: str) -> str:
 def ana_prompt(bas: str, ozel: list[str], son: str) -> str:
     if not bas:
         return " ".join(x for x in (ozel[0], son) if x)
-    beden = gercek_beden(bas)
+    beden = gercek_beden(bas, son)
     return (f"{beden + ' ' if beden else ''}{bas} Wide master shot of this single scene: the whole body of the "
             f"character is visible, the key object is clearly visible exactly once, and the location is recognizable behind it. {ANATOMI} {son}").strip()
 
@@ -208,7 +218,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     ozel = tek_olcek(ozel, bas)
     kisi = IKINCI_KIMLIK.format(tarif=ikinci) if ikinci else ""
     while True:
-        metin = " ".join(x for x in (kadraj(ozel, bas), gercek_beden(bas), kimlik, kisi, ozel, *ortak, son) if x)
+        metin = " ".join(x for x in (kadraj(ozel, bas), gercek_beden(bas, son), kimlik, kisi, ozel, *ortak, son) if x)
         if len(metin) <= PROMPT_HARF or not ortak:
             return metin
         if len(ortak) > 2:
