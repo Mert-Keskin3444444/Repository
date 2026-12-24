@@ -529,6 +529,8 @@ const ekiEksik = (cumle, _, hepsi) => {
   const ad = cumle.match(EKSIK_EK)?.[1];
   return Boolean(ad) && (!/[ıiuü]n$/.test(ad) || hepsi.some((x) => new RegExp(`${ad}['’]`).test(x)));
 };
+// "yeni planını hayata geçirecek diye bağırdı": kendi işini söyleyen "geçireceğim" der.
+const BOZUK_AKTARIM = /\p{L}[ıiuü]n[ıiuü]\s+(?:\p{L}+\s+)?\p{L}+[ae]c[ae]k\s+diye\s+(?:bağır|haykır|söyle|fısılda|mırılda|de(?:di|r))/iu;
 const fiilsizSonlu = (cumle) => {
   const son = cumle.match(SONA_SIFAT)?.[1];
   return FIILSIZ_SON.test(cumle) || (Boolean(son) && !FIIL_SONU.test(son.toLocaleLowerCase("tr")));
@@ -787,6 +789,7 @@ const tekVakit = (metin, vakit) =>
 // cümlelik listede atılır: cümlenin içinden atılınca "Her hair is short, sleek black fiber" cümlesinden "sleek black fiber" kaldı.
 const KARAKTER_MAX = 66;
 const DUNYA_MAX = 65;
+const RENK_MALZEME = /\b(?:white|black|gr[ae]y|silver|gold(?:en)?|red|blue|green|yellow|orange|brown|purple|pink|amber|copper|bronze|crimson|teal|wood\w*|metal|steel|iron|brass|glass|plastic|leather|paper|stone|ceramic|porcelain|cloth|wool\w*|marble|concrete)\b/i;
 const DEGER = [
   [/\b(?:wear\w*|dressed|(?:jump|space|wet|flight)?suit|uniform|\w*coat|jacket|dress|sweater|shirt|robe|cloak|overalls|boots|hat|fur|feathers?)\b/i, 40],
   [/\bhair\b/i, 30],
@@ -867,6 +870,7 @@ function sesKusurlari(sozler) {
     ["cümle sonunda kopuk söz", say(kopukSonlu)],
     ["fiilsiz veya devrik biten cümle", say(fiilsizSonlu)],
     ["soru olmayan cümlede soru işareti", say(sahteSoru)],
+    ["bozuk aktarma (\"geçirecek diye bağırdı\" değil \"geçireceğim diye bağırdı\")", say((x) => BOZUK_AKTARIM.test(x))],
     ["eksik tamlayan eki (\"Selin yüzünde\" değil \"Selin'in yüzünde\")", say(ekiEksik)],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
@@ -878,6 +882,12 @@ const EKSIK_METIN = ["kısa prompt", "sabit kahraman tarifi yok", "sabit mekân 
 const KISA_BASLIK = "kısa başlık";
 const BASLIK_MIN = 25;
 const SONU_SOYLEYEN = "sonucu baştan söyleyen başlık";
+// Dileğin hiç geçmediği videonun kapağına "BÜYÜK DİLEK" yazıldı: kapakta en az bir sözcük videonun kendi metninden gelir.
+const ilgiliKapak = (kapak, metin) => {
+  const kokler = (x) => (x.toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 4));
+  const bilinen = new Set(kokler(metin));
+  return kokler(kapak).some((k) => bilinen.has(k));
+};
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
 const baslikKusuru = (b) => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) ? SONU_SOYLEYEN : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
@@ -960,7 +970,13 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (!hayvan && insanMi(karakter) && ham.slice(0, sahneSayisi).some((x) => kahramansiz(x.prompt, karakter) || !cumlele(x.prompt).slice(0, 2).some((c) => kahramanOzne(c, karakter)))) kusurlar.push("kahramanın eylemi olmayan sahne");
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya) && ham.slice(0, sahneSayisi).some((x, i) => !yerler[i] && IC_MEKAN.test(x.prompt))) kusurlar.push("sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor");
   if (cekim.some((x, i) => !yerler[i] && yeriTutmayan(x, dunya))) kusurlar.push("sahne havada veya su altında geçiyor ama yer alanı boş (ilk sahne de öyleyse dunya zemini değil orayı anlatsın)");
-  if (nesne && !(new RegExp(`\\b${nesne.replace(/[^\w-]/g, "")}`, "i").test(dunya) && cekim.some((x) => x.toLowerCase().includes(nesne)))) kusurlar.push("olayın ana nesnesi dunya alanında veya sahnelerde yok");
+  if (p?.nesne === undefined) kusurlar.push("nesne alanı yazılmamış");
+  else if (nesne) {
+    // Kart, dunya'da hiç tarif edilmeyince bir sahnede banknot, ötekinde ışıklı levha olarak çizildi (0x5t4fmc).
+    const gecen = `${karakter}, ${dunya}`.split(/[,;.]\s+/).filter((x) => new RegExp(`\\b${nesne.replace(/[^\w-]/g, "")}`, "i").test(x));
+    if (!gecen.length || !cekim.some((x) => x.toLowerCase().includes(nesne))) kusurlar.push("olayın ana nesnesi dunya alanında veya sahnelerde yok");
+    else if (!gecen.some((x) => kelimeSay(x) >= 6 || RENK_MALZEME.test(x))) kusurlar.push("ana nesnenin rengi, malzemesi ve biçimi dunya alanında yazılmamış");
+  }
   if (cekim.some((x) => GORUNMEZ.test(cumlele(x)[0]))) kusurlar.push("görüntüde gösterilemeyen koku veya ses");
   if (cekim.some((x) => OKUNAN.test(x))) kusurlar.push("okunacak yazı veya rakama dayanan sahne (model yazı çizemez, olayı nesne ve hareketle göster)");
   if (yapay && cekim.some((x) => TER.test(x))) kusurlar.push("robotta ter veya insan derisi");
@@ -977,7 +993,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
   // Kapağa sığmayan yazı kullanılmaz; o zaman pod kapağa başlığı yazar.
   const kapakYazisi = tekSatir(p?.kapak).replace(/#\S+/g, "").replace(/[."“”]+/g, "").trim();
-  const kapak = kapakYazisi.length >= 3 && kapakYazisi.length <= 32 ? kapakYazisi : "";
+  const kapak = kapakYazisi.length >= 3 && kapakYazisi.length <= 32 && ilgiliKapak(kapakYazisi, [konu, baslik, aciklama, ...sahneler.map((x) => x.seslendirme)].join(" ")) ? kapakYazisi : "";
   const etiketler = [
     ...new Set((Array.isArray(p?.hashtagler) ? p.hashtagler : []).map((h) => String(h).replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean)),
   ].slice(0, 6);
@@ -998,7 +1014,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce, i
       "2. Kahramanın kıyafeti, eşyası ve yaşı karakter alanıyla aynı mı? Prompt'lar kıyafet değiştirmesin. İkinci bir kişi varsa ikinci alanı ({\"ad\", \"tarif\"}: yaş, saç, giysi) dolu olsun ve her prompt onu aynı adla ansın.\n" +
       "3. Her sahne öncekinin bıraktığı yerden mi sürüyor? Elindeki nesne sebepsiz kaybolup belirmesin. Hikâyede yakılacak, açılacak veya kırılacak şey baştan yanık, açık veya kırık olmasın: dunya başlangıç hâlini söylesin.\n" +
       "4. Her seslendirme cümlesi kendi prompt'undaki eylemle AYNI anı mı anlatıyor (söz \"suya gömülüyorum\" derken görüntüde kenara çekilmesin)? Bütün cümleler aynı anlatıcı ve aynı zaman kipinde mi?\n" +
-      "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor? Sözde anılan iş (ip kesmek, düğmeye basmak) o sahnenin prompt'unda da var mı, ana nesne dunya'da tarifli mi? Robotta ter ve deri yok; özel adın eki tam (\"Selin'in yüzünde\").\n" +
+      "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor? Sözde anılan iş (ip kesmek, düğmeye basmak) o sahnenin prompt'unda da var mı, ana nesne dunya'da rengi, malzemesi ve biçimiyle tarifli mi? Konudaki olay (düşen kart) gerçekten gösteriliyor mu, kapak yazısı videodaki nesneyi ya da olayı mı anıyor? Robotta ter ve deri yok; özel adın eki tam (\"Selin'in yüzünde\").\n" +
       `6. Işık, renk, kahramanın hâli ve anlatım dili hikâyenin duygusuyla ve şu tarzla uyumlu mu: ${stil.yon}?\n` +
       "7. Her seslendirme, akıcı ve doğal bir Türkçe cümle mi? Virgülden sonra eklenmiş kopuk sıfat veya zarfı (\"ayna bulur, eski.\") cümlenin içine al (\"eski bir ayna bulur\"). Türkçede olmayan veya yanlış türetilmiş sözcüğü doğrusuyla değiştir (\"görüşünü bulutsa da\" değil \"görüşünü kapatsa da\"); olmayacak işi düzelt (ışık yankılanmaz, kart katlanmaz). Bütün cümleler aynı kalıpta olmasın; her cümle çekimli fiille bitsin; en az biri gerçek soru (mı, neden, nasıl), en az biri ünlem olsun.\n" +
       "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı, kaslı gövde, zırh ve giysi yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
@@ -1093,21 +1109,21 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
     '"baslik_adaylari": birbirinden farklı üç açı (merak boşluğu, duygu, şaşırtan ayrıntı) için üç kısa Türkçe başlık.\n' +
     '"baslik": adayların en güçlüsü; 30-60 karakter, en önemli sözcük başta, tamamlanmış ve doğal Türkçe; sonucu söylemez; hashtag, tamamı büyük harf ve videoda olmayan vaat yok.\n' +
-    '"kapak": kapak resmine dev harflerle yazılacak 2-4 kelime (en çok 28 harf); başlığı tekrarlamadan merak ettirsin, sonu ele vermesin.\n' +
+    '"kapak": kapak resmine dev harflerle yazılacak 2-4 kelime (en çok 28 harf); videodaki nesneyi ya da olayı ansın, merak ettirsin, sonu ele vermesin.\n' +
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına merak ettirsin ve aranacak anahtar sözcüğü içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel.\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle; "abone olun" yok.\n' +
     '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). "A man in his ..." gibi cümleyle başla, etiket listesi yazma. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, İngilizce \"arm\", \"hand\", \"finger\" sözcüklerini hiçbir alanda, \"no hands\" gibi olumsuz kalıpta bile ANMA (model anılanı çizer), eşyayı gagası, pençesi veya patisiyle tutsun (\"grips it with its talons\"); kuş iki ayaklıdır (\"lands on its two feet\", \"grips it in its beak\" yaz, \"slams its claws\" yazma); places, gives, hugs gibi el işi yapmaz, konar, kanadını kapatır, başını eğer. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"ikinci": hikâyede ikinci kişi yoksa null; varsa {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the shepherd boy"), "tarif": 15-22 kelimelik İngilizce görünüm: yaş, saç, yüz, kahramanınkinden farklı giysi ve renkleri}. Bu tarif geçtiği sahnelere otomatik eklenir.\n' +
     '"dunya": 38-50 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi, rengi, aşınması ve hikâyenin BAŞINDAKİ hâli (sonradan yakılacak fener: "its lamp dark and unlit"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
-    '"nesne": olayın ana nesnesinin kısa İngilizce adı ("control panel"); hem dunya\'da hem kullanıldığı prompt\'larda aynen geçsin.\n' +
+    '"nesne": olayın ana nesnesinin kısa İngilizce adı ("control panel"); dunya\'da rengi, malzemesi ve biçimiyle tarif edilsin, prompt\'larda aynen geçsin; yoksa null.\n' +
     '"kurgu": önce hikâyeyi kur, her alan tek kısa Türkçe cümle: {"amac": kahramanın hemen şimdi ulaşmak istediği somut şey ve neden acele ettiği, "engel": yolunu kesen, gözle görülen ve giderek büyüyen şey, "donus": her şeyi değiştiren beklenmedik olay, "final": amacın sonucu ve akılda kalan sürpriz}. Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Konu ne kadar sakin olursa olsun bir olay ve ilerleme bulunsun; bilgi uydurma.\n' +
     `"anlatici": hikâyenin genel duygusuna en uygun anlatıcı sesi; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n` +
     `"sahneler": tam ${ayar.sahne} öğelik dizi; her öğe {"seslendirme","yer","prompt"}.\n` +
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek İngilizce cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); her yerde mümkünse tek sahne geçsin, iki sahne şartsa cümle harfi harfine aynı olsun. Düşerken, uçarken veya su altında zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"). İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     `- seslendirme: 11-13 kelimelik (65-80 karakter, 13 kelimeyi ASLA geçme), tamamlanmış Türkçe cümle. ${ayar.sahne > 1 ? "Sahneler art arda okununca tek bir hikâye olsun: ilk cümle olayın tam ortasında başlasın ve kahramanın neyi, neden hemen yapması gerektiğini duyursun; ortadakiler engeli büyütsün ve cevabı sonraki sahnede gelen bir merak bıraksın; son cümle amacın sonucunu ve sürprizi versin. Olayın sırası ve zamanın daraldığı duyulsun. Hepsi aynı anlatıcının ağzından ve aynı zaman kipinde olsun; her cümle kendi sahnesindeki eylemle aynı anı anlatsın. Uzunluğu doğal ayrıntıyla sağla; virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\"). Cümleler birbirine bağlansın (yerine göre \"Oysa\", \"Ama\", \"O gece\" gibi geçişlerle; aynı bağlacı tekrarlama). Cümle kalıpları birbirinden farklı olsun. Ses duyguyu noktalamadan alır: en az bir cümle merak uyandıran gerçek bir soru (mı, neden, nasıl, kim), en az biri ünlem olsun; her cümle çekimli fiille bitsin." : "Tek cümle amacı ve engeli duyursun, merak uyandırsın."}\n` +
     "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı İngilizce paragraf. Sahnede görünen her şeyi en ince ayrıntısına kadar karara bağla. Cümle sırası:\n" +
-    "  1) HAREKET: kahramanın o anki niyetiyle yaptığı, 5 saniyede gerçekten olabilecek TEK eylem. Oyuncu gibi değil, işini yapan gerçek biri gibi: çabalar, ağırlığını verir, zorlanır, toparlanır (\"His boot slips on the wet step, he catches the rail and hauls himself up\"). Süper kahraman fiilleri (bursts, leaps, explodes) yalnız olay gerçekten gerektiriyorsa, en çok bir sahnede; yalnız stands/looks/waits YASAK. Dalga, ışık veya nesne öne çıksa da ilk cümlenin öznesi kahramandır ve ona karşı bir şey yapar.\n" +
+    "  1) HAREKET: kahramanın o anki niyetiyle yaptığı, 5 saniyede gerçekten olabilecek TEK eylem. Oyuncu gibi değil, işini yapan gerçek biri gibi: çabalar, ağırlığını verir, zorlanır, toparlanır (\"His boot slips on the wet step, he catches the rail and hauls himself up\"). Süper kahraman fiilleri (bursts, leaps, explodes) yalnız olay gerçekten gerektiriyorsa, en çok bir sahnede; yalnız stands/looks/waits YASAK. İlk cümlenin öznesi hep kahramandır.\n" +
     "  2) SÜREÇ VE YÜZ: hareketin nasıl başlayıp neye dönüştüğü, ağırlığın nereye bindiği, kumaşın, saçın veya tüyün nasıl geriden geldiği; eyleme uyan küçük tek ifade ve bakışın sahnede gittiği yer (\"jaw clenched, eyes narrowed against the rain, fixed on the lamp\"). Bakış ve beden yaptığı işe dönük; kameraya bakmaz, poz vermez.\n" +
     "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç, yönü ve hızıyla. Nesneler gerçek ağırlığında davranır: dev, sabit veya menteşeli şey yerinden kopmaz, elde taşınmaz; kapı menteşesinde döner, büyük mercek yuvasında çevrilir.\n" +
     "  4) MİKRO DOKU: o anda en yakında görünen yüzeyin gözle ancak fark edilen ayrıntısı (gözenek, tüy telciği, pas zerresi, su damlasındaki yansıma, ahşabın lifi).\n" +
