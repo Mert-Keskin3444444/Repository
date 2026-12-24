@@ -178,6 +178,12 @@ def test_ruh_kelime_parcasina_takilmaz():
     assert oa.ruh_bul("Annesi için yazdığı son mektuba dair bir hikâye") == "sinematik"
     assert oa.ruh_bul("KARANLIK bir ormanda hayaletler") == "korku"
     assert oa.ruh_bul("Yıldızların ötesinde bir gezegen") == "belgesel"
+    # Kişi adı ve benzer kelime tonu belirlemez
+    for soz in ("Vedat sabah erkenden denize açıldı", "Evren Bey dükkânını kapattı", "Yıldız Hanım pastayı fırına verdi",
+                "Savaş'ın çayı soğudu", "Sakine kapıyı çaldı", "Köprünün korkuluğuna tutundu"):
+        assert oa.ruh_bul(soz) == "sinematik", soz
+    assert oa.ruh_bul("Cinayet gecesi kimse konuşmadı") == "korku"
+    assert oa.ruh_bul("Yalnız dede sakince veda etti, yine yalnızdı") == "huzun"
     assert oa.ruh_bul("Komik bir kedi") == "eglence"
 
 

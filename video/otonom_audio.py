@@ -37,14 +37,16 @@ CHATTERBOX_PY = "/workspace/envs/tts/bin/python"
 # Senaryo yazarı tonu seçmediyse metinden bulunur. Türkçe ekleri kapsasın diye kelime BAŞINDAN eşleşir
 # ("için" içindeki "cin", "dair" içindeki "ai" sayılmaz).
 _RUH_IPUCU = {
-    "korku": r"kork|karanl[ıi][kğ]|hayalet|mezar|k[aâ]bus|lanet|cin(?:ler|i|in)?\b|gizem|deh[sş]et|gerilim|[uü]rk[uü]t|horror|haunted|ghost|eerie|creepy",
-    "huzun": r"h[uü]z[uü]n|ayr[ıi]l[ıi]k|veda|yaln[ıi]z|[oö]zle[md]|g[oö]zya[sş]|a[gğ]la[dmry]|yas\b|kaybett|sad\b|lonely|grief|farewell|tears",
+    "korku": r"kork(?!ulu[kğ])|cinayet|karanl[ıi][kğ]|hayalet|mezar|k[aâ]bus|lanet|cin(?:ler|i|in)?\b|gizem|deh[sş]et|gerilim|[uü]rk[uü]t|horror|haunted|ghost|eerie|creepy",
+    "huzun": r"h[uü]z[uü]n|ayr[ıi]l[ıi]k|veda(?!t)|yaln[ıi]z|[oö]zle[md]|g[oö]zya[sş]|a[gğ]la[dmry]|yas\b|kaybett|sad\b|lonely|grief|farewell|tears",
     "eglence": r"komik|e[gğ]lence|ne[sş]eli|mizah|[sş]aka\b|[sş]akac|funny|playful|comedy|cheerful",
     "belgesel": r"uzay|galaksi|y[ıi]ld[ıi]z|evren|gezegen|astronot|siber|robot|gelece[kğ]|bilim|tarih[iît]|imparator|antik|belgesel|space|galaxy|planet|astronaut|cyberpunk|futuristic|nebula|documentary|ancient",
-    "huzur": r"huzur|dingin|sakin|meditasyon|rahatla|nefes al|serene|peaceful|calm\b|tranquil|meditat",
+    "huzur": r"huzur|dingin|sakin(?!e\b)|meditasyon|rahatla|nefes al|serene|peaceful|calm\b|tranquil|meditat",
     "macera": r"macera|sava[sş]|kovala|ka[cç][ıi][sş]|patlama|yar[ıi][sş]|kahraman|ejderha|adventure|battle|chase|explosion|epic\b|warrior",
     "masal": r"masal|peri\b|periler|minik|tav[sş]an|[cç]ocuk|prenses|pixar|[cç]izgi film|fairy|storybook|cartoon|bunny",
 }
+# Kişi adı duygu değildir: "Yıldız Hanım", "Savaş Bey", "Evren'in" (cins ad kesme işareti almaz).
+_AD_DEGIL = r"(?!\w*(?:['’]|\s+(?:bey|han[ıi]m)\b))"
 # Telegram'daki görsel tarz anahtarlarının duygusu (listede olmayanlar konuşmaz).
 _TARZ_RUHU = {
     "korku": "korku", "duygu": "huzun", "pixar": "masal", "fener": "masal", "mini": "masal", "viral": "eglence", "doga": "belgesel",
@@ -83,7 +85,7 @@ RUHLAR = {
 
 def _ipucu(metin: str) -> str | None:
     t = (metin or "").replace("İ", "i").replace("I", "ı").lower() + " " + (metin or "").lower()
-    puan = {r: len(re.findall(r"\b(?:" + d + ")", t)) for r, d in _RUH_IPUCU.items()}
+    puan = {r: len(re.findall(r"\b(?:" + d + ")" + _AD_DEGIL, t)) for r, d in _RUH_IPUCU.items()}
     en = max(puan, key=puan.get)
     return en if puan[en] else None
 
