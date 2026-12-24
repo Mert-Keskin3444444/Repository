@@ -993,8 +993,20 @@ const sozSiniri = (ton, n) =>
     : `İlk ve son cümle ${kacSoz(sesSiniri(ton, 0, n))}, aradakiler ${kacSoz(sesSiniri(ton, 1, n))}.`;
 // Çok dilli model arada Kiril veya Çin harfi karıştırıyor ("#kısaфильм"); ses modeli onu okuyamaz.
 const YABANCI_HARF = /[^\P{L}\p{Script=Latin}]/u;
+// Gerçek model finali ("Aslında kutu kendi kalp pillerini koruyordu") yazdıktan sonra ilk cümlede ve başlıkta ağzından kaçırdı.
+// Erken metin finalin konuda, soruda ve ipucunda geçmeyen bir sözcüğünü (ipucundaysa ya da soru soruyorsa iki sözcüğünü) kullanıyorsa sürpriz söylenmiştir.
+const SIRADAN = /^(?:asl[ıi]|eski|yeni|küçü|büyü|yaşl|genç|kend|için|çünk|deği|sade|yaln|bile|kada|gibi|sonr|önce|bütü|şimd|artı|vard|yokt|olan|oldu|olma|etme|ettiğ|yapm)/u;
+const sozKokleri = (x) =>
+  new Set((String(x || "").toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).filter((k) => !SIRADAN.test(k)).map((k) => k.slice(0, 4).replace(/[bcdğ]$/, (h) => ({ b: "p", c: "ç", d: "t", ğ: "k" })[h])));
+const finaliSoyler = (metin, kurgu, konu) => {
+  const bilinen = sozKokleri(`${konu} ${kurgu?.kahraman || ""} ${kurgu?.soru || ""}`);
+  const gizli = sozKokleri(kurgu?.final);
+  const ipucu = sozKokleri(kurgu?.ipucu);
+  const ortak = [...sozKokleri(metin)].filter((k) => gizli.has(k) && !bilinen.has(k));
+  return ortak.length >= 2 || (ipucu.size > 0 && !/\?\s*$/.test(metin) && ortak.some((k) => !ipucu.has(k)));
+};
 // Seslendirmelerin kusurları ve kaç yerde görüldükleri.
-function sesKusurlari(sozler, ton) {
+function sesKusurlari(sozler, ton, kurgu, konu = "") {
   const kucuk = sozler.map((x) => x.toLocaleLowerCase("tr"));
   // Etkileşimli dizi bölümü izleyiciye bilerek sorarak biter; o cümleyi kendi kodu sonradan yazar.
   const son = sozler.length > 1 ? kucuk.at(-1) : "";
@@ -1011,6 +1023,7 @@ function sesKusurlari(sozler, ton) {
     ["eksik tamlayan eki (\"Selin yüzünde\" değil \"Selin'in yüzünde\")", say(ekiEksik)],
     ["yavaş açılış (ilk cümle tehlikenin ortasında başlasın, tanıtım yapmasın)", YAVAS_ACILIS.test(kucuk[0] || "") ? 1 : 0],
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
+    ["finali önceden söyleyen söz", say((x, i) => i < sozler.length - 1 && finaliSoyler(x, kurgu, konu))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
 }
@@ -1028,7 +1041,7 @@ const ilgiliKapak = (kapak, metin) => {
   return kokler(kapak).some((k) => bilinen.has(k));
 };
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
-const baslikKusuru = (b) => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) ? SONU_SOYLEYEN : "");
+const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
 const baslikHarfi = (b) =>
   /\p{Ll}/u.test(b) || (b.match(/\p{Lu}/gu) || []).length < 8
@@ -1099,9 +1112,9 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
   const secilen = tekSatir(p?.anlatici).toLowerCase();
   const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
-  kusurlar.push(...sesKusurlari(sahneler.map((x) => x.seslendirme), anlatici).map(([ad]) => ad));
+  kusurlar.push(...sesKusurlari(sahneler.map((x) => x.seslendirme), anlatici, p?.kurgu, konu).map(([ad]) => ad));
   if (YABANCI_HARF.test([baslik, aciklama, yorum, p?.kapak].join(" ")) && !kusurlar.includes("Türkçe olmayan harf")) kusurlar.push("Türkçe olmayan harf");
-  if (baslikKusuru(baslik)) kusurlar.push(baslikKusuru(baslik));
+  if (baslikKusuru(baslik, p?.kurgu, konu)) kusurlar.push(baslikKusuru(baslik, p?.kurgu, konu));
   // Her sahneye eklenen tarifler uzadıkça sahnenin kendi ayrıntılarına yer kalmaz (istenen: 42 ve 50 kelime).
   if (!stil.karakter && kelimeSay(karakter) > KARAKTER_MAX) kusurlar.push("kahraman tarifi çok uzun");
   if (ikinci && kelimeSay(ikinci.cumle) > 45) kusurlar.push("ikinci kişinin tarifi çok uzun");
@@ -1197,13 +1210,14 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce, i
 // Son pakette kalan söz ve başlık kusurları için kısa istek: yalnız cümleler yeniden yazılır, görüntü promptlarına dokunulmaz.
 async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   const sozler = paket.sahneler.map((x) => x.seslendirme);
-  const kusur = sesKusurlari(sozler, paket.anlatici);
-  const baslikBozuk = baslikKusuru(paket.baslik);
+  const kusur = sesKusurlari(sozler, paket.anlatici, kurgu, konu);
+  const baslikBozuk = baslikKusuru(paket.baslik, kurgu, konu);
   if ((!kusur.length && !baslikBozuk) || butce < 2000) return paket;
   const puan = (k) => k.reduce((t, [, n]) => t + n, 0);
   // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
   const boy = (x, i) => {
     const sinir = sesSiniri(paket.anlatici, i, sozler.length);
+    if (i < sozler.length - 1 && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: izleyici hâlâ şunu sansın: ${kurgu?.yanilgi || "başka bir şey"}; ${kacSoz(sinir)} ile yeniden yaz)`;
     const kisa = sesKisa(x, sinir);
     if (!kisa && !sesUzun(x, sinir)) return "";
     return ` (${kisa ? "KISA" : "UZUN"}: ${kelimeSay(x)} kelime; ${kacSoz(sinir)} olacak şekilde ${kisa ? "yeni bilgi ekleyerek uzat" : "kısalt"})`;
@@ -1227,8 +1241,8 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
       gecerli: (p) => {
         const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x) => buyukI(tekSatir(x)));
         const b = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
-        const sesOldu = s.length === sozler.length && s.every(Boolean) && puan(sesKusurlari(s, paket.anlatici)) < puan(kusur);
-        const baslikOldu = Boolean(baslikBozuk) && !baslikKusuru(b) && b.length <= 95;
+        const sesOldu = s.length === sozler.length && s.every(Boolean) && puan(sesKusurlari(s, paket.anlatici, kurgu, konu)) < puan(kusur);
+        const baslikOldu = Boolean(baslikBozuk) && !baslikKusuru(b, kurgu, konu) && b.length <= 95;
         return sesOldu || baslikOldu ? { s: sesOldu ? s : sozler, b: baslikOldu ? b : paket.baslik } : null;
       },
     }
@@ -1241,8 +1255,8 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
     sahneler: paket.sahneler.map((x, i) => ({ ...x, seslendirme: yeni.s[i] })),
     kusurlar: [
       ...paket.kusurlar.filter((k) => !eski.has(k)),
-      ...sesKusurlari(yeni.s, paket.anlatici).map(([ad]) => ad),
-      ...(baslikKusuru(yeni.b) ? [baslikKusuru(yeni.b)] : []),
+      ...sesKusurlari(yeni.s, paket.anlatici, kurgu, konu).map(([ad]) => ad),
+      ...(baslikKusuru(yeni.b, kurgu, konu) ? [baslikKusuru(yeni.b, kurgu, konu)] : []),
     ],
   };
 }
@@ -1298,7 +1312,7 @@ function hikayeIstegi(konu, stil, ayar) {
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
     '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, "final_adaylari": birbirinden farklı üç gerçek (dizi), her biri "Aslında" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve en şaşırtıcısı; on yaşındaki çocuk tek okuyuşta anlar, tek karede gösterilir, "ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
     "Her final adayı başka bir dönüşe dayansın (örnekleri kopyalama, kendi konundan kur): kurtaran ile kurtarılan yer değiştirir (\"Aslında ipin ucunda asılı kalan, kurtarmaya gelen dağcıydı\"); düşman sanılan kurtarıcı çıkar (\"Aslında kurt onu kovalamıyor, uçurumdan uzaklaştırıyordu\"); işe yaramaz eşya tek çözüm olur (\"Aslında tekneyi batmaktan o kırık şemsiye kurtardı\"); kaçıyor sanılan birine koşuyordur (\"Aslında yangından kaçmıyor, içerideki kuşuna koşuyordu\"); aradığı baştan beri yanındadır (\"Aslında anahtar baştan beri köpeğin tasmasındaydı\"); başkası için en değerli şeyinden vazgeçer (\"Aslında altınları, sandal batmasın diye kendisi atmıştı\"). Seçtiğin final amacın sonucunu söylesin ve gerçek hayatta olabilsin. " +
-    "Son sahneye kadar final gizlidir: önceki sözler, başlık, kapak, açıklama ve ilk yorum onu ne söyler ne sezdirir.\n" +
+    "Son sahneye kadar final gizlidir: önceki sözler yanılgıyı doğruymuş gibi anlatır; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n" +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
     (ton
       ? `"anlatici": "${ton}" (${ANLATICILAR[ton]}); değiştirme.\n`

@@ -1515,6 +1515,27 @@ test("editör bir alanı yazmazsa hikâyedeki hâli kalır: ara plan, eşya tari
   assert.equal(is.ara_cekimler.length, 1);
 });
 
+test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle yanılgısıyla birlikte yeniden yazdırılır", async () => {
+  const kurgu = { ...paket(3).kurgu, kahraman: "genç kurye", soru: "Neden bu kadar acele ediyor?", ipucu: "Sırtındaki titreyen kutu", yanilgi: "İzleyici kutuda hastanın ilacı var sanır", final: "Aslında kutu kuryenin kendi kalp pillerini koruyordu" };
+  const soz = (g) => g.messages[1].content.includes('"seslendirmeler"');
+  const uret = async (ilk, baslik = "Kurye Çatılardan Neden Hiç Durmadan Koştu?", cevap = {}) => {
+    const p = { ...paket(3), kurgu, baslik };
+    p.sahneler[0].seslendirme = ilk;
+    p.sahneler[2].seslendirme = "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu.";
+    const b = kur({ groq: (g) => (soz(g) ? cevap : p) });
+    await b.dokun("/uret kurye çatılardan koşar");
+    return { is: b.kuyruk()[0], istek: b.kayit.groq.find(soz)?.messages[1].content || "" };
+  };
+  const IYI = "Son köprü kapanıyordu ve kurye hâlâ karşıya geçemedi!";
+  assert.deepEqual((await uret(IYI)).is.kusurlar, []);
+  const sizan = "O kutu hastanın değil, kuryenin kendi kalbini koruyordu!";
+  const k = await uret(sizan);
+  assert.deepEqual(k.is.kusurlar, ["finali önceden söyleyen söz"]);
+  assert.match(k.istek, /koruyordu! \(FİNALİ ELE VERİYOR: izleyici hâlâ şunu sansın: İzleyici kutuda hastanın ilacı var sanır/);
+  assert.equal((await uret(sizan, undefined, { seslendirmeler: [IYI, paket(3).sahneler[1].seslendirme, "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu."] })).is.seslendirmeler[0], IYI);
+  assert.match((await uret(IYI, "Kurye Kendi Kalp Pillerini Taşıyordu")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
