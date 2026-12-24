@@ -101,14 +101,20 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
 
 
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
-         indir: bool = False) -> list[str]:
+         indir: bool = False, sesi_bekle=lambda: None) -> list[str]:
     """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri çizer; yine olmazsa boş liste (iş Wan ile sürer).
-    indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez."""
+    indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez.
+    sesi_bekle: aynı kartta okunan sesin bitmesini bekler. Metin modeli (16 GB) sesle (9 GB) karta sığar, onun işi ses sürerken biter;
+    çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar."""
     isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir)
     yollar, liste = [i["yol"] for i in isler], os.path.join(klasor, "kandinsky.json")
     Path(liste).write_text(json.dumps(isler), encoding="utf-8")
+    ses_bitti = Path(klasor, "ses_bitti")
+    ses_bitti.unlink(missing_ok=True)
+    bekleyen = threading.Thread(target=lambda: (sesi_bekle(), ses_bitti.touch()), daemon=True)
+    bekleyen.start()
     for deneme in (1, 2):
-        rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste], 1200 + 1500 * parca,
+        rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti)], 1200 + 1500 * parca,
                               {**ORTAM, "HF_HUB_OFFLINE": "0" if indir else "1"})
         if rc == 0 and all(map(os.path.isfile, yollar)):
             ozet = re.search(r"ÖZET: (.+)", cikti)
@@ -116,6 +122,7 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
             return yollar
         notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:
+            bekleyen.join()             # sesle yan yana sığmadıysa ikinci deneme kartı boş bulsun
             time.sleep(10)
     return []
 
@@ -127,13 +134,21 @@ def boru_hatti():
     from kandinsky.pipeline import factory
     from kandinsky.pipeline.config import load_config
 
-    import otonom_render
-    otonom_render.karti_bekle()         # anlatım sesi aynı kartta okunuyor olabilir: iki model birden belleğe sığmaz
     cfg = load_config(list(AYAR))
     cfg = cfg.model_copy(update={"offload": cfg.offload.model_copy(update={"strategy": "module", "pin_memory": False}),
                                  "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True}),
                                  "beautifier": cfg.beautifier.model_copy(update={"name": "none"})})
     return factory._build_pipeline(cfg, "cuda", None, offload_strategy="module")
+
+
+def sesi_bekle(bitti: str, en_cok: float = 900) -> None:
+    """Çizim ağı karta anlatım sesi bitince sığar. Ses programları arka arkaya açılırken kart bir an boş görünür: önce bitti dosyası beklenir."""
+    import otonom_render
+
+    son = time.time() + en_cok
+    while not os.path.exists(bitti) and time.time() < son:
+        time.sleep(.5)
+    otonom_render.karti_bekle()
 
 
 def ses_yaz(ornekler, hiz: int, yol: str) -> None:
@@ -145,8 +160,8 @@ def ses_yaz(ornekler, hiz: int, yol: str) -> None:
         f.writeframes(ornekler.reshape(-1)[:round((KARE - 1) / FPS * hiz)].tobytes())
 
 
-def ciz(isler: list[dict], yukle=boru_hatti) -> str:
-    """Eksik parçaları çizer; bitmiş parça atlanır. Döner: süre özeti."""
+def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
+    """Eksik parçaları çizer; bitmiş parça atlanır. karti_bekle: çizim ağı karta geçmeden çağrılır. Döner: süre özeti."""
     import otonom_kandinsky_hiz
     import otonom_render as render
     from PIL import Image
@@ -160,6 +175,8 @@ def ciz(isler: list[dict], yukle=boru_hatti) -> str:
     onceden = otonom_kandinsky_hiz.metinleri_kodla(pipe, [i["metin"] for i in eksik])
     onden_oku(cizim_agi=True)
     yukleme, t0 = time.time() - t0, time.time()
+    karti_bekle()
+    bekleme, t0 = time.time() - t0, time.time()
     for n, i in enumerate(eksik, 1):
         no = isler.index(i)
         kare = i["kare"] or isler[no - 1]["yol"] + ".son.png"
@@ -178,10 +195,11 @@ def ciz(isler: list[dict], yukle=boru_hatti) -> str:
         kalan = (time.time() - t0) / n * (len(eksik) - n) / 60
         print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)
         render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
-    return f"yükleme={yukleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"
+    return f"yükleme={yukleme:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"
 
 
 if __name__ == "__main__":
     # Bu klasördeki adlar (tts, renk...) modelin kendi paketlerini gölgelemesin: klasör aramada sona alınır
     sys.path.append(sys.path.pop(0))
-    print("[otonom_kandinsky] ÖZET:", ciz(json.loads(Path(sys.argv[sys.argv.index("--isler") + 1]).read_text(encoding="utf-8"))), flush=True)
+    isler_, ses_ = (sys.argv[sys.argv.index(ad) + 1] for ad in ("--isler", "--ses-bitti"))
+    print("[otonom_kandinsky] ÖZET:", ciz(json.loads(Path(isler_).read_text(encoding="utf-8")), karti_bekle=lambda: sesi_bekle(ses_)), flush=True)

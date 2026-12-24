@@ -54,7 +54,7 @@ def _hat(tmp_path, monkeypatch, model="kandinsky", rc=0, kare=True, parca=2, pro
         if "--isler" in cmd:
             assert ortam["HF_HUB_OFFLINE"] == "1"       # üretimde ağırlık inmez
             if rc == 0:
-                for i in json.loads(Path(cmd[-1]).read_text()):
+                for i in json.loads(Path(cmd[cmd.index("--isler") + 1]).read_text()):
                     Path(i["yol"]).write_bytes(b"v")
             return rc, "[otonom_kandinsky] ÖZET: üretim=5s"
         Path(cmd[cmd.index("--liste") + 1]).write_text(json.dumps(["wan"] * parca))
@@ -104,39 +104,54 @@ def test_kurulu_degilse_ya_da_inis_yarimsa_wan(tmp_path, monkeypatch, kurulu):
     assert out and cagri == ["wan"] and "kurulu değil" in notlar
 
 
-def test_ses_karelerle_ortusur_kandinsky_yuklenmeden_biter(monkeypatch):
+def test_ses_surerken_metinler_kodlanir_cizim_sesi_bekler(tmp_path, monkeypatch, kurulu):
+    """Çizim ağı (tepe 44 GB) sesle aynı karta sığmaz; metin modeli sığar, onun yüklenmesi sesin bitmesini beklemez."""
     monkeypatch.setattr(u.subprocess, "check_output", lambda *_, **__: "46068\n")
     monkeypatch.setenv("MERT_VIDEO_MODEL", "kandinsky")
     assert u._paralel_ses_olur()
-    sira = []
-    bolum = types.SimpleNamespace(model_copy=lambda update: None)
-    ayar = types.SimpleNamespace(model_copy=lambda update: ayar, offload=bolum, text_embedder=bolum, beautifier=bolum)
-    fabrika = types.SimpleNamespace(_build_pipeline=lambda *_, **__: sira.append("model"))
-    for ad, m in {"kandinsky": types.ModuleType("kandinsky"), "kandinsky.pipeline": types.SimpleNamespace(factory=fabrika),
-                  "kandinsky.pipeline.config": types.SimpleNamespace(load_config=lambda _: ayar)}.items():
-        monkeypatch.setitem(sys.modules, ad, m)
-    monkeypatch.setattr(u.render, "karti_bekle", lambda: sira.append("ses bitti"))
-    k.boru_hatti()
-    assert sira == ["ses bitti", "model"]
+    import otonom_kandinsky_hiz
+    sira, bitti = [], tmp_path / "ses_bitti"
+    monkeypatch.setattr(u.render, "dosyalari_oku", lambda _: None)
+    monkeypatch.setattr(otonom_kandinsky_hiz, "metinleri_kodla", lambda *_: (sira.append("metinler"), k.threading.Timer(
+        .3, lambda: (sira.append("ses bitti"), bitti.touch())).start()))
+    monkeypatch.setattr(u.render, "karti_bekle", lambda: sira.append("kart boş"))
+
+    def cizim(**_):
+        sira.append("çizim")
+        raise InterruptedError
+    with pytest.raises(InterruptedError):
+        k.ciz([{"yol": str(tmp_path / "p.mp4"), "metin": "m", "kare": "k", "tohum": 1}], lambda: (sira.append("model"), cizim)[1],
+              lambda: k.sesi_bekle(str(bitti)))
+    assert sira == ["model", "metinler", "ses bitti", "kart boş", "çizim"]
 
 
-def test_kandinsky_ses_bitmeden_baslamaz(tmp_path, monkeypatch, kurulu):
-    """Kareler önceki denemeden hazırsa ses henüz karta çıkmamıştır: kart boş görünür, 44 GB'lık model yüklenir, ikisinden biri düşerdi."""
-    sira, notlar = [], []
+def test_kandinsky_ses_surerken_baslar_dusunce_ses_bitince_yeniden_denenir(tmp_path, monkeypatch, kurulu):
+    """Bitti dosyası ses bitmeden ve önceki denemeden kalmış olamaz. Sesle yan yana sığmayan iş Wan'a düşmez, boş kartta yeniden çizilir."""
+    sira, ses_surer = [], k.threading.Event()
     monkeypatch.setenv("MERT_VIDEO_MODEL", "kandinsky")
     monkeypatch.setattr(u, "CIKTI", str(tmp_path))
     monkeypatch.setattr(u, "_paralel_ses_olur", lambda: True)
-    monkeypatch.setattr(u, "sahne_kareleri", lambda *_: str(tmp_path / "kareler.json"))
     monkeypatch.setattr(u, "renk_esitle", lambda *_: None)
-    monkeypatch.setattr(u.oa, "seslendirme_hazirla", lambda *_, **__: (time.sleep(.5), sira.append("ses"), ([], ["ses yok"]))[2])
+    _kareler(tmp_path)
+    klasor = tmp_path / "ara_is1"
+    klasor.mkdir()
+    (klasor / "ses_bitti").touch()
+    monkeypatch.setattr(u, "sahne_kareleri", lambda *_: str(tmp_path / "kareler.json"))
+    monkeypatch.setattr(u.oa, "seslendirme_hazirla", lambda *_, **__: (ses_surer.wait(20), sira.append("ses"), ([], ["ses yok"]))[2])
+    uyu = time.sleep
+    monkeypatch.setattr(k.time, "sleep", lambda sn: uyu(min(sn, .01)))
 
-    def ciz(*_, **__):
-        sira.append("kandinsky")
-        raise InterruptedError
-    monkeypatch.setattr(u.kandinsky, "uret", ciz)
+    def calistir(cmd, *_):
+        if "--isler" not in cmd:
+            return 1, ""
+        sira.append(("kandinsky", Path(cmd[cmd.index("--ses-bitti") + 1]).exists()))
+        ses_surer.set()
+        if len(sira) > 2:
+            raise InterruptedError
+        return 1, "CUDA out of memory"
     with pytest.raises(InterruptedError):
-        u.uret_video("is1", PROMPT, "Bir. ||| İki.", 10, "720p60", "oto", True, "k", "py", lambda *_: (0, ""), notlar.append)
-    assert sira == ["ses", "kandinsky"]
+        u.uret_video("is1", PROMPT, "Bir. ||| İki.", 10, "720p60", "oto", True, "k", "py", calistir, lambda _: None)
+    assert sira == [("kandinsky", False), "ses", ("kandinsky", True)]
 
 
 def test_agirliklar_gerektikleri_anda_onden_okunur(kurulu, tmp_path, monkeypatch):
