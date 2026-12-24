@@ -854,20 +854,23 @@ const cinsiyetiAc = (tarif) =>
     })
     .replace(/^(A (wo)?man(?: working as an? [\w -]+)?), (?:in (?:his|her) )?((?:early|mid|late)[- ]?(?:twenties|thirties|forties|fifties|sixties|\d0s))\b/i, (_, k, f, yas) => `${k} in ${f ? "her" : "his"} ${yas}`);
 // Sahnenin ilk cümlesi eylemdir ve öznesi kahraman olmalı; değilse kahramanla başlayan sonraki cümle öne alınır.
-const ozelAd = (tarif) => tarif.match(/^(?!An?\b|The\b|Two\b|Three\b)\p{Lu}\p{Ll}+/u)?.[0];
-const kahramanOzne = (c, tarif) => {
-  const ad = ozelAd(tarif);
+const kahramanOzne = (c, tarif, yan = "") => {
+  const ad = tarif.match(/^(?!An?\b|The\b|Two\b|Three\b)\p{Lu}\p{Ll}+/u)?.[0];
   if (/\b(?:he|she|him)\b|^(?:his|her)\b/i.test(c) || (ad && c.includes(ad))) return true;
   if ((COGUL.test(tarifBasi(tarif)) && ONLAR.test(c)) || kendiIsi(c, tarif)) return true;
   const genc = COCUK.test(tarif);
-  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}|${IS_SOZU.source}`, "gi"))].some((m) => !/^['’]s\b/.test(c.slice(m.index + m[0].length)) && (genc || !COCUK.test(m[0])));
+  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}|${IS_SOZU.source}`, "gi"))].some((m) => !/^['’]s\b/.test(c.slice(m.index + m[0].length)) && (genc || !COCUK.test(m[0])) && m[0].toLowerCase() !== yan.toLowerCase());
 };
-// Öne alınacak cümlenin öznesi kahraman olmalı: "The box strapped to his back vibrates" öne geçince koşan kurye ikinci cümleye düştü.
-const OZNESI_KAHRAMAN = new RegExp(`^(?:[^,.]{0,60},\\s+)?(?:(?:he|she|his|her)\\b|(?:the|an?|two)\\s+(?:[\\w-]+\\s+){0,3}(?:${INSAN.source}|${MESLEK.source}|${IS_SOZU.source}))`, "i");
-const kahramanOne = (metin, tarif) => {
+// "The box strapped to his back vibrates" öne geçince koşan kurye ikinci cümleye düştü: öznesi eşya olan cümle öne alınmaz.
+const KISI_ILE = new RegExp(`^(?:the|an?)\\s+(?:[\\w-]+\\s+){0,3}\\w*(?:${INSAN.source}|${MESLEK.source}|${IS_SOZU.source})`, "i");
+const nesneOzneli = (c) => /^(?:the|an?)\s/i.test(c) && !KISI_ILE.test(c);
+const kahramanOne = (metin, tarif, ikinci = "") => {
   const c = cumlele(metin);
-  if (kahramanOzne(c[0], tarif)) return metin;
-  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && (OZNESI_KAHRAMAN.test(x) || x.startsWith(ozelAd(tarif) || "\n")) && kahramanOzne(x, tarif));
+  // Kapıyı kapatan bekçi ikinci kişiyse sahne onunla değil kahramanla açılır.
+  const son = String(ikinci).trim().split(/\s+/).at(-1);
+  const yan = son && !new RegExp(`\\b${son.replace(/[^\w-]/g, "")}\\b`, "i").test(tarif) ? son : "";
+  if (kahramanOzne(c[0], tarif, yan)) return metin;
+  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && !nesneOzneli(x) && kahramanOzne(x, tarif, yan));
   return at < 0 ? metin : [c[at], ...c.filter((_, i) => i !== at)].join(" ");
 };
 // Tarifte olmayan palto ya da ceket yalnız o sahnede belirir.
@@ -1111,7 +1114,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
       const bozuk = (c) => GORUNMEZ.test(c) || (yapay && TER.test(c));
       const temiz = cumleAt(parcaAt(x.prompt, bozuk), bozuk);
       if (hayvan || !insanMi(tarif)) return { ...x, prompt: temiz };
-      return { ...x, prompt: kahramanOne(p?.ikinci?.ad ? temiz : giysiDuzelt(temiz, tarif), tarif) };
+      return { ...x, prompt: kahramanOne(p?.ikinci?.ad ? temiz : giysiDuzelt(temiz, tarif), tarif, tekSatir(p?.ikinci?.ad)) };
     })
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   yakinEkle(ham.slice(0, sahneSayisi).map((x) => x.prompt), hayvan).forEach((x, i) => { ham[i].prompt = x; });
