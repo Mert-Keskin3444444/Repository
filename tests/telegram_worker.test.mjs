@@ -746,9 +746,11 @@ test("robot mühendisi videosu: kusurlu paket modelleri tüketmez, her düzeltme
   p.sahneler[1].seslendirme = "Karanlık şehrin en yüksek kulesinden aşağıya düşerken Selin son bir kez elini uzatıp eski panoya dokunmaya çalıştı.";
   const b = kur({ groq: () => p });
   await b.dokun("/uret kapı");
-  assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]);
-  assert.match(b.kayit.groq[1].messages[1].content, /uzun seslendirme/);
-  assert.match(b.kayit.groq[2].messages[1].content, /"seslendirmeler"/);
+  // Hikâye 120b, görüntü qwen, editör 20b; söz düzeltmesi 120b'nin kalan hakkına sığan kısa istektir.
+  assert.deepEqual(b.kayit.groq.slice(0, 4).map((g) => g.model), ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]);
+  assert.match(b.kayit.groq[1].messages[1].content, /Hikâye:/);
+  assert.match(b.kayit.groq[2].messages[1].content, /uzun seslendirme/);
+  assert.match(b.kayit.groq[3].messages[1].content, /"seslendirmeler"/);
   const is = b.kuyruk()[0];
   assert.deepEqual(is.kusurlar, ["uzun seslendirme"]);
   assert.match(is.ai_izi, /gpt-oss-120b .*tamam; qwen3/);
@@ -1016,7 +1018,7 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
     ekler.forEach((x, i) => { p.sahneler[i].prompt += x; });
     const b = kur({ groq: () => p });
     await b.dokun(`/uret ${konu}`);
-    return { metin: b.son().text, istek: b.kayit.groq[0].messages[1].content };
+    return { metin: b.son().text, istek: b.kayit.groq[1].messages[1].content };
   };
   const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A handheld shot drifts."];
   const a = await uret(genis);
@@ -1059,7 +1061,7 @@ test("gerçekçi tarzların deri dokusu yalnız insan kahramana yazılır", asyn
   }
 });
 
-test("asıl senaryo isteği bütçenin tamamını kullanır, söz payı yalnız editörden kesilir", async () => {
+test("hikâye turu görüntüye en az 8 sn bırakır, söz payı yalnız editörden kesilir", async () => {
   const sureler = [];
   const asil = AbortSignal.timeout;
   AbortSignal.timeout = (ms) => { sureler.push(ms); return asil.call(AbortSignal, ms); };
@@ -1067,11 +1069,11 @@ test("asıl senaryo isteği bütçenin tamamını kullanır, söz payı yalnız 
   let simdi = saat();
   Date.now = () => simdi;
   try {
-    const b = kur({ groq: (g) => { if (!editor(g)) simdi += 13000; return paket(3); } });
+    const b = kur({ groq: (g) => { if (!editor(g)) simdi += /senaristisin/.test(g.messages[0].content) ? 7000 : 5000; return paket(3); } });
     sureler.length = 0;
     await b.dokun("/uret kapı");
-    // 24 sn bütçe: asıl istek 14 sn alır, 13 sn sürerse editöre 24 - 13 - 4 = 7 sn kalır.
-    assert.ok(sureler.includes(14000) && sureler.includes(7000), String(sureler));
+    // 24 sn bütçe: hikâye en çok 14 sn alır, 7 sn sürerse görüntüye 14, o da 5 sn sürerse editöre 24 - 12 - 4 = 8 sn kalır.
+    assert.deepEqual(sureler.filter((x) => [14000, 8000].includes(x)), [14000, 14000, 8000], String(sureler));
   } finally {
     AbortSignal.timeout = asil;
     Date.now = saat;
@@ -1308,7 +1310,7 @@ test("okunan yazıya dayanan konu, gözle anlaşılan konuya yenilir; konu ölç
 test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", async () => {
   const b = kur({ groq: () => paket(3) });
   await b.dokun("/uret kapı");
-  const istek = b.kayit.groq[0].messages[1].content;
+  const istek = b.kayit.groq[1].messages[1].content;
   assert.match(istek, /Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür/);
   assert.match(istek, /örnekleri kopyalama/);
   assert.doesNotMatch(istek, /slow precise/);
@@ -1324,7 +1326,7 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
     p.sahneler = p.sahneler.map((x, i) => ({ ...x, ara: aralar[i] }));
     const b = kur({ kv: { wiz_sure: String(aralar.length * 5) }, groq: () => p });
     await b.dokun("/uret kapı");
-    assert.match(b.kayit.groq[0].messages[1].content, /"ara"/);
+    assert.match(b.kayit.groq[1].messages[1].content, /"ara"/);
     return { is: b.kuyruk()[0], p };
   };
   const { is, p } = await uret(["", ARA + ".", ARA]);
@@ -1403,6 +1405,28 @@ test("sabit kahramanlı videoda (Pıt, dizinin sonraki bölümü) ikinci kişi d
   const { is } = await uret({ ad: "the shepherd boy", tarif: "a ten-year-old boy with short brown hair, a green wool vest, grey trousers and muddy boots" });
   assert.deepEqual(is.sahne_promptlari.map((x) => x.includes("Second character: the shepherd boy, a ten-year-old boy")), [false, true, false]);
   assert.match((await uret(null)).editor, /ikinci kişi var ama/);
+});
+
+test("izletme gücü: masal girişi ve soyut son yeniden yazdırılır, somut sürpriz olduğu gibi kalır", async () => {
+  const uret = async (ilk, son) => {
+    const p = paket(3);
+    p.sahneler[0].seslendirme = ilk;
+    p.sahneler[2].seslendirme = son;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].kusurlar.join();
+  };
+  const ILK = "Köprü çökerken herkes kaçıyordu, yalnız bir postacı boş çantasıyla geri koştu!";
+  const SON = "Döndüğünde o boş çanta kıpırdıyordu ve içinden üç küçük yavru kedi baktı.";
+  assert.equal(await uret(ILK, SON), "");
+  for (const x of ["Bir zamanlar sisli bir ormanda yolunu arayan küçük bir robot tek başına koşardı.", "Uzak bir ormanın derinliklerinde küçük ve yalnız bir bakır robot sessizce yaşıyordu."]) assert.match(await uret(x, SON), /yavaş açılış/, x);
+  for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
+});
+
+test("Rastgele konuyu küçük modele seçtirir, hikâyeyi yazan büyük modelin dakikalık hakkı dolmaz", async () => {
+  const b = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : paket(6)) });
+  await b.dokun("/uret_rastgele");
+  assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]);
 });
 
 test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {
