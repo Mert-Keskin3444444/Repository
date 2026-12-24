@@ -24,7 +24,7 @@ const ist = () => new Date(Date.now() + 3 * 3600000);
 /** Aynı dizinin bölümleri filmde art arda ve numara sırasıyla durur; dizi, ilk biten bölümünün yerinde başlar. */
 export function hikayeSirasi(liste, secimler = []) {
   const bag = (k) => {
-    const s = secimler.find((x) => x.id === k.id);
+    const s = secimler.find((x) => x.id === k.id) || secimler.find((x) => x.baslik && x.baslik === k.baslik);
     return k.dizi ? { id: k.dizi.id, no: k.dizi.bolum } : s ? { id: `secim_${s.seri}`, no: s.bolum } : null;
   };
   const gorulen = new Set();

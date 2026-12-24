@@ -4,7 +4,7 @@
  * Seçenekleri ve son cümleyi kod yerleştirir: ekranda okunan, açıklamada yazan ve ilk yorumda sorulan hep aynıdır.
  * Yorum metni yalnız SAYILIR, yapay zekâya gönderilmez. Pod açılmaz; bölüm kuyruğa girer, üretim Mert'in düğmesiyledir.
  */
-const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, a, b, baslik, teklif, devam }]
+const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, a, b, baslik, teklif }]
 const SECENEK_HARF = 26; // son cümle 90 harf ve 13 kelime sınırına sığsın (cloudflare_worker.js SES_MAX_*)
 const TEKLIF_BEKLEME = 24 * 3600000;
 const TEKLIF_SONU = 14 * 24 * 3600000; // bu kadar gündür oysuz bölüm artık yoklanmaz
@@ -21,22 +21,28 @@ export const secimKonusu = (konu, s) =>
   `Yollar: A) ${s.a} B) ${s.b}. Son sahnede iki yolun nesnesi de kadrajda görünür, kahraman ikisi arasında kalmış ama hareket hâlindedir, hiçbirini seçmez; kurgudaki "final" bu ikilemdir. Başlık merakı bu seçime bağlasın.` +
   (s.hafiza
     ? `\nÖNCEKİ BÖLÜM: ${s.hafiza.ozet}${s.hafiza.son ? ` Son karesi: ${s.hafiza.son}` : ""}\nBu bölüm o anın hemen devamıdır: ilk sahnede kahraman seçilen yolu (${s.hafiza.secilen}) uygularken görünür, ilk söz de bunu duyurur; olmuş olay tekrarlanmaz.` +
-      (s.hafiza.dunya ? `\nÖnceki dunya: "${s.hafiza.dunya}". Vakit, hava ve ışık aynı kalsın. Hikâye aynı yerde sürüyorsa bu tarifi aynen kullan, yalnız olayın değiştirdiği nesnenin yeni hâlini yaz; kahraman başka yere geçtiyse orayı aynı vakitte ve havada tarif et.` : "")
+      (s.hafiza.dunya ? `\nÖnceki dunya: "${s.hafiza.dunya}". Vakit, hava ve ışık aynı kalsın. Hikâye aynı yerde sürüyorsa bu tarifi aynen kullan, yalnız olayın değiştirdiği nesnenin yeni hâlini yaz; kahraman başka yere geçtiyse orayı aynı vakitte ve havada tarif et.` : "") +
+      (s.hafiza.ikinci ? `\nÖnceki ikinci kişi: "${s.hafiza.ikinci}". Bu bölümde de görünürse adı ve tarifi aynen bu olsun.` : "")
     : "");
 
 /** Bitmiş bölümün sonrakine devrettiği hafıza. Yeniden yazılmış olabileceği için işin kendisinden okunur. */
 export function bolumHafizasi(s, is, h) {
-  const sozler = (is?.seslendirmeler || []).slice(0, -1).join(" "); // son cümle "Karar senin..." sorusudur
+  const cumleler = (is?.seslendirmeler || []).slice(0, -1); // son cümle "Karar senin..." sorusudur
+  // Uzun bölümde ortası düşer: amacı kuran ilk cümle ile bittiği an hep kalır.
+  while (cumleler.length > 2 && cumleler.join(" ").length > 340) cumleler.splice(1, 1);
+  const sozler = cumleler.join(" ");
   // Son sahnenin düzeni: "kahraman. dünya. (Second character: ...) eylem ... stil."; başka yerde geçiyorsa dünya yerine o yerin cümlesi.
   const sil = (metin, bas) => (bas && metin.startsWith(bas) ? metin.slice(bas.length).replace(/^[.\s]+/, "") : "");
   const sahne = sil(String(is?.sahne_promptlari?.at(-1) || ""), is?.karakter);
   const [, yer = ""] = sahne.match(/^((?:Inside|Elsewhere)\b[^.]*\.)\s/) || [];
+  const ikinci = (is?.sahne_promptlari || []).map((x) => String(x).match(/\bSecond character:\s*(.+?)[.!?](?=\s|$)/)?.[1]).filter(Boolean).at(-1) || "";
   const eylem = sil(sahne, yer || is?.dunya).replace(/^Second character:.*?[.!?]\s+/, "").split(/(?<=[.!?])\s/)[0];
   const once = is?.secim?.hafiza;
   return {
     ozet: kisa(`${once ? `(Daha önce: ${kisa(once.ozet.replace(/^\(Daha önce: .*?\) /, ""), 160)}) ` : ""}${sozler || s.fikir}`, 520),
     son: kisa([yer, eylem].filter(Boolean).join(" "), 260),
     dunya: is?.dunya || "",
+    ikinci: kisa(ikinci || once?.ikinci || "", 220),
     secilen: s[h],
   };
 }
@@ -86,6 +92,7 @@ const sor = (o, istek, butce, ek = () => true) =>
 /** Planı (konu + iki yol) senaryoya çevirip kuyruğa yazar. Yazılamazsa plan saklanır, düğme aynı planla yeniden dener. */
 async function bolumYaz(o, s, butce) {
   const { env, a } = o;
+  if ((await a.kuyrukOku(env)).length >= 30) return de(o, "⚠️ Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.", [MENU]);
   await de(o, `⏳ ${s.bolum}. bölümün senaryosu yazılıyor...\n🎬 ${s.fikir}\n🅰️ ${s.a}\n🅱️ ${s.b}`);
   const kayitli = await a.sihirbazAyar(env);
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
@@ -102,9 +109,10 @@ async function bolumYaz(o, s, butce) {
   if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
   await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, is]));
   const liste = await oku(o, KAYIT, []);
-  if (s.onceki) for (const x of liste) if (x.id === s.onceki) x.devam = true;
-  liste.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, a: s.a, b: s.b, baslik: is.baslik });
-  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify(liste.slice(-60)));
+  // Kuyruktan silinip yeniden yazılan bölümün eski satırı kalmasın.
+  const kalan = liste.filter((x) => x.seri !== seri || x.bolum < s.bolum);
+  kalan.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, a: s.a, b: s.b, baslik: is.baslik });
+  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify(kalan.slice(-60)));
   if (!s.onceki) await a.konuHatirla(env, await a.konuHafizasi(env), [s.fikir]);
   return de(
     o,
@@ -134,10 +142,25 @@ export async function secimBaslat(o, konu = "", butce = 27000) {
 }
 
 // ───────── Oylar ─────────
+// Telefonda çoğu yorum Türkçe harfsiz yazılır: "kapiyi acsin".
+const sade = (x) => x.toLocaleLowerCase("tr").replace(/[çğıöşüâîû]/g, (h) => "cgiosuaiu"["çğıöşüâîû".indexOf(h)]);
+
+/** Yorum seçeneğin kendisini mi söylüyor: "kapıyı açsın", "kapıyı açmalı", "kapiyi ac". Olumsuzu ("kapıyı açmasın") oy değildir. */
+function secenekGecer(yorum, secenek) {
+  const [y, s] = [sade(yorum), sade(secenek)];
+  if (y.includes(s)) return true;
+  const sozler = y.match(/\p{L}+/gu) || [];
+  const adlar = s.split(" ");
+  const fiil = adlar.pop().replace(/s[iu]n$/, "");
+  const belirgin = adlar.filter((x) => x.length > 2);
+  if (!belirgin.length || !belirgin.every((x) => sozler.some((w) => w.startsWith(x.slice(0, 4))))) return false;
+  return sozler.some((w) => w.startsWith(fiil) && /^(?:|s[iu]n|m[ae]l[iı]|m[ae]k|[iu]n|[iae]r|s[ae]|s[ae]yd[iı]|[iu]yor)$/.test(w.slice(fiil.length)));
+}
+
 /** Bir yorumun oyu: "A", "B" ya da "" (oy değil veya kararsız). */
 export function yorumOyu(metin, { a, b }) {
   // "A çok güzel olmuş", "a harika": baştaki A şaşırma sözüdür, oy değil.
-  const m = String(metin || "").replace(/\uFE0F/g, "").trim().replace(/^a[\s,!]+(?=(?:çok|ne|harika|süper|güzel|evet|hayır)(?!\p{L}))/iu, "");
+  const m = String(metin || "").replace(/\uFE0F/g, "").trim().replace(/^a[\s,!]+(?=(?:çok|ne|bu|şu|ama|niye|neden|nasıl|harika|süper|güzel|muhteşem|mükemmel|efsane|gerçekten|inanmıyorum|yazık|helal|bravo|evet|hayır)(?!\p{L}))/iu, "");
   const k = m.toLocaleLowerCase("tr");
   const harfler = new Set([...m.matchAll(/🅰|🅱|(?<![\p{L}\p{N}'’])[AB](?![\p{L}\p{N}])/gu)].map(([x]) => ({ "🅰": "A", "🅱": "B" })[x] || x));
   const bas = k.match(/^[^\p{L}\p{N}]*([ab])(?![\p{L}\p{N}])/u);
@@ -145,7 +168,7 @@ export function yorumOyu(metin, { a, b }) {
   // "bence b", "oyum a'ya": küçük harf yalnız oy bildiren sözcükten sonra oydur ("ya bu ne a" değil).
   const soz = k.match(/(?<!\p{L})(?:bence|oyum|cevap|cevabım|seçimim|seçenek|kesinlikle|tabi+ ki)\s*:?\s*([ab])(?![\p{L}\p{N}])/u);
   if (soz) harfler.add(soz[1].toUpperCase());
-  if (!harfler.size) for (const [h, x] of [["A", a], ["B", b]]) if (k.includes(x)) harfler.add(h);
+  if (!harfler.size) for (const [h, x] of [["A", a], ["B", b]]) if (secenekGecer(m, x)) harfler.add(h);
   return harfler.size === 1 ? [...harfler][0] : "";
 }
 
@@ -185,13 +208,16 @@ function devamDugmeleri(s, oy, on = "") {
   return w ? [[d(w)]] : [[d("a")], [d("b")]];
 }
 
-/** Henüz devamı yazılmamış seçimler ve YouTube kayıtları. Yüklemesi yinelenen iş başlığından bulunur. */
+/** Devamı olmayan bölümler ve YouTube kayıtları. Yüklemesi yinelenen iş başlığından bulunur. Devamı kuyruktan silinen veya üretilemeyen bölüm yeniden açılır. */
 async function acikSecimler(o) {
   const [liste, gecmis, kuyruk] = await Promise.all([oku(o, KAYIT, []), oku(o, "uretim_gecmis", []), o.a.kuyrukOku(o.env)]);
-  return liste
-    .filter((s) => !s.devam)
+  const ayni = (s) => (x) => x.id === s.id || x.baslik === s.baslik;
+  const kuyrukta = (s) => kuyruk.some(ayni(s));
+  const yasayan = liste.filter((s) => kuyrukta(s) || gecmis.some((x) => x.durum !== "hata" && ayni(s)(x)));
+  return yasayan
+    .filter((s) => !yasayan.some((x) => x.seri === s.seri && x.bolum > s.bolum))
     .map((s) => ({ s, k: gecmis.find((x) => x.id === s.id && x.videoId) || gecmis.find((x) => x.videoId && x.baslik === s.baslik) || null }))
-    .filter(({ s, k }) => k || kuyruk.some((x) => x.id === s.id || x.baslik === s.baslik)); // kuyruktan silinen bölüm oylamada beklemesin
+    .filter(({ s, k }) => k || kuyrukta(s));
 }
 
 async function oylarEkrani(o) {
@@ -228,7 +254,7 @@ async function devamYaz(o, id, h) {
   const oy = token ? await oySay(token, k.videoId, s) : { A: 0, B: 0 };
   const yeni = await sor(
     o,
-    `İzleyicinin yön verdiği dizinin ${s.bolum}. bölümü: ${s.fikir}\nAnlatılanlar: ${hafiza.ozet}\n${karakter ? `Değişmeyen kahraman (İngilizce tarif): ${karakter}\n` : ""}${hafiza.dunya ? `Bölümün geçtiği yer, vakit ve hava (İngilizce): ${hafiza.dunya}\n` : ""}` +
+    `İzleyicinin yön verdiği dizinin ${s.bolum}. bölümü: ${s.fikir}\nAnlatılanlar: ${hafiza.ozet}\n${karakter ? `Değişmeyen kahraman (İngilizce tarif): ${karakter}\n` : ""}${hafiza.dunya ? `Bölümün geçtiği yer, vakit ve hava (İngilizce): ${hafiza.dunya}\n` : ""}${hafiza.ikinci ? `İkinci kişi (İngilizce): ${hafiza.ikinci}\n` : ""}` +
       `Sorulan yollar: A) ${s.a} B) ${s.b}. Seçilen yol: ${s[h]}.\n${s.bolum + 1}. bölümü yaz: önceki bölümün bittiği andan sürsün; aynı kahraman, aynı vakit ve hava, seçilen yolun doğrudan sonucu, yeni bir engel ve önceki ikisine benzemeyen yepyeni bir ikilem. Kahramanın amacı unutulmasın, anlatılanlarla çelişme. ${KURALLAR} ${o.a.KONU_OLCUSU}\n\nJSON: {${ALANLAR}}`,
     7000,
     (p) => ![s.a, s.b].some((y) => y === p.a || y === p.b)
@@ -252,6 +278,7 @@ export async function secimKomutu(cmd, parts, o) {
   else {
     const plan = await oku(o, `secim_plan:${parts[1]}`);
     if (!plan) await de(k, "Bu denemenin süresi doldu.", [MENU]);
+    else if (plan.onceki && !(await acikSecimler(o)).some((x) => x.s.id === plan.onceki)) await de(k, "Bu bölümün devamı zaten yazıldı.", [MENU]);
     else {
       await o.env.CHAT_MEMORY.delete(`secim_plan:${parts[1]}`).catch(() => {});
       await bolumYaz(k, plan, 24000);

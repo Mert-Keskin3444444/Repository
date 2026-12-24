@@ -216,7 +216,8 @@ test("en uzun seçeneklerde bile son cümle seslendirme sınırına sığar", ()
 
 test("yorumdan oy: harf, simge veya seçeneğin kendisi sayılır; kararsız ve ilgisiz yorum sayılmaz", async () => {
   const s = { a: "kapıyı açsın", b: "köprüden atlasın" };
-  for (const [m, oy] of [["A", "A"], ["b", "B"], ["B!!", "B"], ["bence B", "B"], ["🅱️", "B"], ["a şıkkı", "A"], ["kesinlikle Kapıyı açsın", "A"], ["A mı B mi bilemedim", ""], ["çok güzel olmuş", ""], ["Ankara'dan selam", ""], ["Bu harika", ""], ["A çok güzel olmuş", ""], ["a harika", ""], ["A nehri geçsin", "A"], ["a, çok merak ettim B", "B"], ["Ali A.Ş. mi", "A"], ["bence b", "B"], ["Oyum a'ya", "A"], ["cevap: b 😍", "B"], ["bence a mı B mi", ""], ["ya bu ne a", ""], ["plan b yok", ""]]) assert.equal(yorumOyu(m, s), oy, m);
+  for (const [m, oy] of [["A", "A"], ["b", "B"], ["B!!", "B"], ["bence B", "B"], ["🅱️", "B"], ["a şıkkı", "A"], ["kesinlikle Kapıyı açsın", "A"], ["A mı B mi bilemedim", ""], ["çok güzel olmuş", ""], ["Ankara'dan selam", ""], ["Bu harika", ""], ["A çok güzel olmuş", ""], ["a harika", ""], ["A nehri geçsin", "A"], ["a, çok merak ettim B", "B"], ["Ali A.Ş. mi", "A"], ["bence b", "B"], ["Oyum a'ya", "A"], ["cevap: b 😍", "B"], ["bence a mı B mi", ""], ["ya bu ne a", ""], ["plan b yok", ""],
+    ["kapiyi acsin", "A"], ["Kapıyı açmalı bence", "A"], ["kapıyı açmasın", ""], ["köprüden atla!", "B"], ["KÖPRÜDEN ATLASIN", "B"], ["kapıyı açarken çok korktum", ""], ["bu kapı çok güzel", ""], ["A bu çok tatlı", ""], ["a niye ağladı ki", ""]]) assert.equal(yorumOyu(m, s), oy, m);
   kur({ yorumlar: [["u1", "A"], ["u1", "B"], ["u2", "A"], ["KANAL", "B"], ["u3", "b"]] });
   assert.deepEqual(await oySay("tok", "abcdefghijk", s), { A: 2, B: 1, hata: "" });
 });
@@ -344,7 +345,7 @@ test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bi
   assert.ok(b.k.ai.find(senaryoMu).u.includes("Son karesi: It drags the rope toward the bridge."));
   const [is] = b.json("uret_kuyruk");
   assert.ok(is.sahne_promptlari.every((p) => p.startsWith("THE HERO SEEN ON SCREEN")) && is.anlatici === "macera" && is.dunya);
-  assert.equal(b.json("secimler").find((x) => x.id === "s1").devam, true);
+  assert.ok(b.k.ai.find(senaryoMu).u.includes('Önceki ikinci kişi: "the boy, a small child"'));
   b.k.ai.length = 0;
   await b.dokun(`/uret_yenile ${is.id}`);
   assert.ok(b.k.ai.find(senaryoMu).u.includes(dunya));
@@ -355,7 +356,7 @@ test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bi
 
 test("bölüm hafızası eski kayıtta ve uzun dizide taşmaz", () => {
   const s = { fikir: "Robot kapıya koşar.", a: "açsın", b: "dönsün" };
-  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", secilen: "açsın" });
+  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", ikinci: "", secilen: "açsın" });
   const son = (sahne) => bolumHafizasi(s, { karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne] }, "a").son;
   assert.equal(son("A fox. Inside the lamp room, brass rails. It turns the wheel. Dust falls."), "Inside the lamp room, brass rails. It turns the wheel.");
   assert.equal(son("Elle yazılmış bambaşka bir sahne."), "");
@@ -382,4 +383,40 @@ test("trend isteği bugünün tarihini ve mevsimini taşır", async () => {
   const b = kur();
   await b.dokun("/trend");
   assert.ok(b.k.ai[0].u.startsWith(`Bugün ${bugun()}.`));
+});
+
+test("sonraki bölüm kuyruktan silinirse dizi tıkanmaz, önceki bölüm yeniden açılır ve ikinci kayıt kalmaz", async () => {
+  const b = kur({ kv: YAYINDA(), json: (s) => (s.startsWith("İzleyicinin yön") ? PLAN2 : paket) });
+  await b.dokun("/secim_devam s1 a");
+  const [ilk] = b.json("uret_kuyruk");
+  await b.dokun("/oylar");
+  assert.ok(!b.tuslar().some((t) => t.startsWith("/secim_devam")));
+  await b.dokun(`/uret_sil ${ilk.id}`);
+  if (b.json("uret_kuyruk").length) await b.dokun(b.tuslar().find((t) => /sil/.test(t)));
+  assert.equal(b.json("uret_kuyruk").length, 0);
+  await b.dokun("/oylar");
+  assert.equal(b.tuslar().filter((t) => t.startsWith("/secim_devam s1")).length, 2);
+  await b.dokun("/secim_devam s1 b");
+  assert.deepEqual(b.json("secimler").map((x) => x.bolum), [1, 2]);
+  assert.equal(b.json("secimler")[1].id, b.json("uret_kuyruk")[0].id);
+});
+
+test("saklanan plan, bölüm bu arada yazıldıysa ikinci kez yazılmaz; kuyruk doluysa yapay zekâ boşuna yorulmaz", async () => {
+  let bozuk = true;
+  const b = kur({ kv: YAYINDA(), json: (s) => (s.startsWith("İzleyicinin yön") ? PLAN2 : bozuk ? null : paket) });
+  await b.dokun("/secim_devam s1 a");
+  const tekrar = b.tuslar().find((t) => t.startsWith("/secim_yaz"));
+  bozuk = false;
+  await b.dokun("/secim_devam s1 a");
+  await b.dokun(tekrar);
+  assert.ok(/zaten yazıldı/.test(b.son().text) && b.json("uret_kuyruk").length === 1);
+  const c = kur({ kv: { uret_kuyruk: Array.from({ length: 30 }, (_, i) => ({ id: `q${i}`, baslik: `Q${i}`, sure: 15 })) }, json: secimAi });
+  await c.dokun("/secim");
+  assert.ok(/Kuyruk dolu/.test(c.son().text) && !c.k.ai.some((x) => x.u.includes("ETKİLEŞİMLİ")));
+});
+
+test("uzun bölümün özetinde amaç ve bittiği an kalır", () => {
+  const seslendirmeler = [...Array.from({ length: 10 }, (_, i) => `Cümle ${i} ${"uzunca bir anlatım ".repeat(4).trim()}.`), "Karar senin"];
+  const { ozet } = bolumHafizasi({ fikir: "x", a: "a" }, { seslendirmeler }, "a");
+  assert.ok(ozet.startsWith("Cümle 0") && ozet.includes("Cümle 9") && !ozet.includes("Cümle 4") && ozet.endsWith("."), ozet);
 });

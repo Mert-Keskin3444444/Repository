@@ -11,7 +11,7 @@ const ADET = 5;
 
 // Eğlence videosuna çevrilmeyecek gündem. Sözcük başında aranır: "şehitlik", "depremi" de yakalanır.
 const HASSAS =
-  /(?<!\p{L})(deprem|şehi[td](?!ir)|vefat|öldü|ölüm|ölen|hayatını kaybet|cinayet|cenaze|taziye|katliam|kaza(?!n)|yaralı|patlama|bomba|saldırı|terör|savaş|muharebe|soykırım|intihar|taciz|tecavüz|istismar|porno|cinsel|zoofili|xhamster|seçim|cumhurbaşkan|bakan[ıl]|milletvekil|parti(?:si|ler)|meclis|gözaltı|tutukla|dava(?!r|v)|mahkeme|bahis|iddaa)/iu;
+  /(?<!\p{L})(deprem|şehi[td](?!ir)|vefat|öldü|ölüm|ölen|hayatını kaybet|cinayet|cenaze|taziye|katliam|kaza(?!n)|yaralı|patlama|bomba|saldırı|terör|savaş|muharebe|soykırım|intihar|taciz|tecavüz|istismar|porno|cinsel|zoofili|xhamster|seçim|cumhurbaşkan|bakan[ıl]|milletvekil|parti(?:si|ler)|meclis|gözaltı|tutukla|dava(?!r|v)|mahkeme|hapis|cezaev|yangın|sel felaket|uyuşturucu|silahlı|çatışma|şiddet(?!li)|kanser|kaçırıldı|bahis|iddaa)/iu;
 
 const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 /** İstanbul'da bugün: "24 Aralık, kış". Yazın karlı, kışın plajlı fikir çıkmasın. */
