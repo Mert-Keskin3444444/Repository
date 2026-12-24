@@ -303,10 +303,12 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     import otonom_uretim
     isler, giden, yayin = [], [], []
 
-    def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi):
+    def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
+             ara_cekimler, kurgu):
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
         assert (anlatici, tarz) == (("huzun", "duygu") if is_id == "short" else ("", ""))      # alanlar eksikse iş düşmez
         assert (altyazi, kapak, dizi) == (("neon", "Kaç!", {"id": "d1", "bolum": 2}) if is_id == "short" else ("oto", YENI["baslik"], None))
+        assert (ara_cekimler, kurgu) == (([{"sahne": 2, "prompt": "x"}], "sade") if is_id == "short" else (None, ""))
         (tmp_path / f"{is_id}.mp4.kapak.jpg").write_bytes(b"jpg")
         parca = tmp_path / f"otonom_chunk_{is_id}_00.mp4"
         parca.write_bytes(b"x")
@@ -321,7 +323,8 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
                    {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
     for tur in ("short", "video"):
         d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"anlatici": "huzun", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!",
-                                                                          "dizi": {"id": "d1", "bolum": 2}} if tur == "short" else {})}, mod)
+                                                                          "dizi": {"id": "d1", "bolum": 2}, "kurgu": "sade",
+                                                                          "ara_cekimler": [{"sahne": 2, "prompt": "x"}]} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
     assert not any(i[3].exists() for i in isler)            # yayınlanınca ara parçalar silinir
     assert [(x[1], x[2]) for x in yayin] == [(True, mod == "auto"), (False, mod == "auto")]

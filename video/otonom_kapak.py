@@ -127,9 +127,10 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
         "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *out]) + "\n"
 
 
-def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=()) -> bool:
+def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=(), disla=()) -> bool:
     """Kapağı JPEG olarak yazar. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
-    sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir."""
+    sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir.
+    disla: [(başlangıç, bitiş)]; kahramanın görünmediği ara planlar kapak olmaz."""
     yazi = " ".join(re.sub(r"[^\w\s.,!?…:'’%&+\-–]", " ", yazi).split()).strip(" .,:-–")
     if not yazi:
         return False
@@ -145,6 +146,8 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
         uygun |= (an >= bas + .25) & (an < son - .25)       # kesmenin hemen yanındaki kare komşu sahneden gelebilir
     if uygun.any():
         puan = np.where(uygun, puan, -np.inf)
+    for bas, son in disla:
+        puan = np.where((an > bas - .25) & (an < son + .25), -np.inf, puan)
     sec = int(np.argmax(puan))
     w, h = boyut(KENAR)
     with tempfile.TemporaryDirectory() as d:
