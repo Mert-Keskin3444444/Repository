@@ -1673,6 +1673,8 @@ test("koşan kuryenin cümlesi başta kalır: öne yalnız öznesi kahraman olan
     ["A young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "Behind the crates the young woman crouches low and crawls forward."],
     ["Elena, a young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "With one hand Elena grabs the rope and pulls."],
     ["A young android woman with silver eyes and short white hair, wearing a torn grey jumpsuit", "The android leaps across the gap and lands hard."],
+    ["A retired judge with grey hair and tired brown eyes, wearing a long black robe and polished shoes", "The judge kicks the cellar door open."],
+    ["A weary croupier with short grey hair and thin silver glasses. She wears a dark red vest and a white shirt.", "The croupier sprints between the tables, arms pumping."],
     ["A young woman chemist with short red hair and green eyes, wearing a stained white apron", "The chemist drags the heavy gate open."],
   ]) {
     const x = await uret(`${YAGMUR} ${cumle} ${KAMERA}`, { karakter: tarif });

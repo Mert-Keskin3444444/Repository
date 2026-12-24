@@ -618,7 +618,7 @@ const hayvanMi = (karakter) => {
 };
 
 // "Young blacksmith, 25" de insandır: cinsiyet veya yaş yazmayan tarif işinden tanınır.
-const IS_SOZU = /\b(?:sisters?|brothers?|siblings|twins|(?:black|gold|silver|lock)smith|potter|tailor|gardener|dancer|ballerina|athlete|runner|climber|mountaineer|surfer|cyclist|boxer|student|monk|nomad|beekeeper|grandma|grandpa|(?:grand)?(?:mother|father)|(?<!german )shepherd(?:ess)?|gladiator|engineer|worker|teacher|mechanic|electrician|technician|baker|driver|guard|artist|musician|violinist|pianist|conductor|builder|carpenter|writer|courier|officer|firefighter|programmer|shopkeeper|waiter|waitress|watchmaker|librarian|miner|diver|traveler|traveller|villager|glassblower|puppeteer|acrobat|magician|archaeologist|inventor|(?:male|female)|\d+[- ]years?[- ]old (?:male|female))\b/i;
+const IS_SOZU = /\b(?:sisters?|brothers?|siblings|twins|(?:black|gold|silver|lock)smith|potter|tailor|gardener|dancer|ballerina|athlete|runner|climber|mountaineer|surfer|cyclist|boxer|student|monk|nomad|beekeeper|grandma|grandpa|(?:grand)?(?:mother|father)|(?<!german )shepherd(?:ess)?|gladiator|engineer|worker|teacher|mechanic|electrician|technician|baker|driver|guard|artist|musician|violinist|pianist|conductor|builder|carpenter|writer|courier|officer|firefighter|programmer|shopkeeper|waiter|waitress|watchmaker|librarian|miner|diver|traveler|traveller|villager|glassblower|puppeteer|acrobat|magician|archaeologist|inventor|lady|gentleman|bride|barista|vendor|judge|lawyer|surgeon|dentist|paramedic|plumber|lifeguard|bodyguard|butcher|barber|cashier|seamstress|cobbler|painter|sculptor|photographer|singer|actor|actress|swimmer|skier|skater|wrestler|archer|samurai|ninja|pirate|viking|thief|astronomer|chemist|biologist|(?:male|female)|\d+[- ]years?[- ]old (?:male|female))\b/i;
 
 // Anlatıcı sesi hikâyenin duygusuna göre seçilir; anahtarları pod'daki daemon (job["anlatici"]) sese çevirir.
 const ANLATICILAR = {
@@ -648,7 +648,11 @@ const MESLEK = /\b(astronaut|jockey|captain|sailor|pilot|soldier|doctor|nurse|ch
 const COGUL = /\b(two|three|twins|couple|pair|boys|girls|brothers|sisters|friends|siblings|men|women|children|kids)\b/i;
 const ONLAR = /\b(they|them|their)\b/i;
 const tarifBasi = (tarif) => tarif.split(/\s+/).slice(0, 8).join(" ");
-const insanMi = (tarif) => [INSAN, KISI, MESLEK, IS_SOZU].some((r) => r.test(tarifBasi(tarif)));
+const CANSIZ_KAHRAMAN = /\b(?:golem|dragon|troll|ogre|goblin|elf|fairy|ghost|skeleton|scarecrow|snowman|doll|puppet|marionette|mannequin|statue|toy|creature|monster|alien|spirit|robot|automaton|teapot|lantern|lamp|clock|book|car|truck|train|boat|tree)\b/i;
+// Listede olmayan meslek ("A night-shift croupier with grey hair. She wears ...") zamiri ile saçından ya da giysisinden tanınır.
+const insanMi = (tarif) =>
+  [INSAN, KISI, MESLEK, IS_SOZU].some((r) => r.test(tarifBasi(tarif))) ||
+  (/\b(?:he|she|his|her)\b/i.test(tarif) && /\b(?:hair|beard|mou?stache|wrinkles|wears|wearing|dressed)\b/i.test(tarif) && !CANSIZ_KAHRAMAN.test(tarifBasi(tarif)));
 // Sahnede "the blacksmith" diye anılan, tarifi "Young blacksmith" olan kahramanın kendisidir. "A young android woman" sahnede
 // "the android", "a woman chemist" ise "the chemist" olur; tarifte yanındaki eşya ya da hayvan ("with a black cat") kahraman değildir.
 const kahramanAdlari = (tarif) => {
