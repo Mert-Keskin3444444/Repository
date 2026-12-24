@@ -136,3 +136,25 @@ def test_tek_sahnede_kare_yoksa_hicbir_cumle_dusmez():
 def test_tek_sahne_olculu_kahraman():
     x = "A sea turtle one metre long with dark eyes. A coral reef at midday. The turtle strokes hard. Sand lifts." + SON
     assert oh.sahneleri_ayir([x])[2] == ["The turtle strokes hard. Sand lifts."]
+
+
+NESNE = "Key object: the bank card, a thin blue plastic card. "
+
+
+def test_ayrinti_planinda_kisiler_yazilmaz_yer_kalir():
+    x = BAS + "Second character: a boy in a red coat. " + NESNE + "The card slides into the slot. Macro insert shot of the bank card, gentle push-in." + SON
+    m = oh.hareket_metni([x, A])
+    assert m[x].startswith("The card slides into the slot. Macro insert shot of the bank card") and m[x].endswith("A stormy harbor with wet stone.")
+    assert "blue jacket" not in m[x] and "red coat" not in m[x] and "Key object" not in m[x] and "blue jacket" in m[A]
+    # Yüz yakın planı ayrıntı değildir: kahraman yazılır
+    y = BAS + "He strains against the rope. A close-up of the face, 85mm lens." + SON
+    assert "blue jacket" in oh.hareket_metni([y, A])[y]
+
+
+def test_tek_sahnede_ana_nesne_mekana_karismaz():
+    for ek in (NESNE, "Second character: the boy, a child in a red coat. " + NESNE):
+        x = BAS + ek + "He pushes the card into the lock. A tracking shot follows." + SON
+        kahraman, bas, ozel, _, _ = oh.sahneleri_ayir([x])
+        assert (kahraman, bas) == ("A young man in a blue jacket.", BAS.strip())
+        assert ozel == ["He pushes the card into the lock. A tracking shot follows."]
+        assert oh.hareket_metni([x])[x].startswith("He pushes the card into the lock.") and "Key object" not in oh.hareket_metni([x])[x]

@@ -611,6 +611,10 @@ def test_portre_ve_nesne_dizinin_her_bolumunde_ayni_tohumla_cizilir(tmp_path, mo
     ("A valley at the foot of a mountain.", "A valley at the foot of a mountain."), ("He pants heavily.", "He pants heavily."), ("The boots shine.", ""),
     ("The forest floor glows under tall pines.", "The forest floor glows under tall pines."), ("A bronze bell hangs from its left leg.", ""),
     ("It has two broad feathered wings and two yellow taloned feet, and wears a red ring on its left leg.", "It has two broad feathered wings."),
+    ("Inside a cramped cockpit with a metal floor, red light.", "Inside a cramped cockpit, red light."),
+    ("A narrow cave with a sandy floor, cold blue light.", "A narrow cave, cold blue light."),
+    ("A dim corridor with a wet tiled floor and flickering lamps, night.", "A dim corridor with flickering lamps, night."),
+    ("A barn with straw on the floor and a red door.", "A barn with straw, a red door."),
     ("A tall man in black boots.", "A tall man."), ("Soft light, dusk.", "Soft light, dusk.")])
 def test_yakin_kadrajda_cumlenin_yalniz_alt_kismi_duser(cumle, beklenen):
     assert k._ustu(cumle) == beklenen
