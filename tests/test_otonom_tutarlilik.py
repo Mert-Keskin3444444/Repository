@@ -484,7 +484,38 @@ def test_ikinci_kisili_uzun_sahnede_stil_sigar():
     dunya = "A misty mountain pass at twilight, " + "gray granite cliffs, cold fog, " * 11 + "deep indigo sky."
     sahne = "The eagle dives. " + "Pebbles scatter over the edge of the cliff. " * 13 + "Close-up of the boy's face."
     p = k.sahne_promptu(f"{kahraman} {dunya}", sahne, STIL, k.KIMLIK, IKI.removeprefix("Second character: ").strip())
-    assert len(p) <= k.PROMPT_HARF and p.endswith(STIL) and "shepherd boy" in p and dunya in p and "An ancient golden eagle." in p
+    assert len(p) <= k.PROMPT_HARF and p.endswith(STIL) and "shepherd boy" in p and dunya in p and kahraman in p
+    assert "The eagle dives." in p and "Close-up of the boy's face." in p and 0 < p.count("Pebbles scatter") < 13
+
+
+def test_ikinci_kisi_ve_nesne_yeni_yerde_sinira_sigar():
+    """Kimlik cümleleri uzun kalınca metin 554 token oldu, model sonundaki stili kesti; kahramanın gözü ve giysisi de düşmüştü."""
+    bas = ("A man in his seventies with a short white beard, pale blue eyes and deep wrinkles, wearing a heavy dark navy wool sweater, "
+           "brown canvas trousers and black rubber boots, with a bright yellow knitted cap on his head.")
+    yer = "Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens on a brass stand."
+    eylem = "He climbs the iron ladder with the storm lantern while the shepherd boy pushes him from below."
+    doku = ("Cold spray bursts over the iron and runs down the steps from left to right.", "Tiny flakes of rust cling to the wet grain.",
+            "A blurred coil of rope sits in the near corner and the darker wall falls away behind.")
+    isik = "Light from the single window strikes from the side and leaves half of the face in shadow while mist drifts through it."
+    kamera = "Over-the-shoulder tracking shot, 35mm lens at eye level, focus on the hands ahead."
+    kisi = "the shepherd boy, a ten-year-old boy with short brown hair, a green wool vest, grey trousers and muddy boots."
+    nesne = "the storm lantern, a small dented brass lantern with a round red glass and a thin wire handle, as big as a loaf of bread."
+    for uzatma in (1, 4):
+        p = k.sahne_promptu(bas, " ".join([yer, eylem, *doku * uzatma, isik, kamera]), STIL, k.YER_KIMLIK, kisi, nesne)
+        assert len(p) <= k.PROMPT_HARF and p.endswith(STIL)
+        assert all(x in p for x in (k.KISA_YER_KIMLIK, kisi, nesne, yer, eylem, isik, kamera.replace("Over-the-shoulder", "rear three-quarter"),
+                                    "pale blue eyes", "yellow knitted cap"))
+    assert k.KISA_IKINCI.format(tarif=kisi) in p and k.KISA_NESNE.format(sira="third", tarif=nesne) in p and p.count("coil of rope") < 4
+    kisa = k.sahne_promptu(bas, f"{yer} {eylem} {kamera}", STIL, k.YER_KIMLIK, "", nesne)
+    assert k.YER_KIMLIK in kisa and k.NESNE_KIMLIK.format(sira="second", tarif=nesne) in kisa      # sığan metin kısalmaz
+
+
+def test_sinir_asilinca_sahnenin_eylem_kamera_ve_nesne_cumlesi_dusmez():
+    cumleler = ["Inside a bakery, brick oven.", "She runs.", "The brass key falls.", "Dust hangs.", "Warm light falls.", "85mm lens."]
+    assert k._dusecek_sahne(cumleler, "A tall woman.", ["", "the brass key, with a red ribbon."]) == 3
+    assert k._dusecek_sahne(cumleler[:3] + cumleler[4:], "A tall woman.", ["", "the brass key, with a red ribbon."]) == 3
+    assert k._dusecek_sahne(cumleler[:3] + cumleler[5:], "A tall woman.", ["", "the brass key, with a red ribbon."]) is None
+    assert k._dusecek_sahne([], "", []) is None
 
 
 @pytest.mark.parametrize("stil", ["Pixar-style 3D animated film look.", "Anime film look, painted skies.", "Miniature world, tilt-shift."])
@@ -530,7 +561,8 @@ def test_omuz_ustu_cekim_tek_kiside_ikinci_kahraman_cizdirmez():
     tek = k.sahne_promptu("Selin is an android.", sahne, STIL)
     assert "shoulder" not in tek and tek.startswith("The only character in the frame") and "rear three-quarter shot" in tek
     cift = k.sahne_promptu("Selin is an android.", sahne, STIL, ikinci="the old hunter, a man of seventy.")
-    assert cift.startswith("Over-the-shoulder shot") and "only character" not in cift
+    assert cift.startswith("Exactly two characters in the frame") and "only character" not in cift
+    assert "rear three-quarter shot" in cift and not re.search("over-the-shoulder|fill the near side", cift, re.I)
 
 
 def test_hayvanin_kendi_tuyu_giysi_sayilmaz():

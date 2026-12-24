@@ -89,6 +89,11 @@ YER_KIMLIK = ("Next shot of the same film, now in a completely different place. 
               "same face, age, body, clothes, hair, fur or feathers, with the same colors and materials. Only the character, the color "
               "palette and the time of day come from the reference image; the place and everything in the background are new, as described "
               f"here. {DOGAL} {ANATOMI} Every object exists only once in the image.")
+# YER_KIMLIK'in metin sınırı aşılınca kullanılan kısa hâli
+KISA_YER_KIMLIK = ("Next shot of the same film, now in a completely different place. Exactly the same character as in the reference image: "
+                   "same face, age, body, clothes, hair, fur or feathers, with an anatomically correct body, caught unposed in "
+                   "mid-action, gaze on what is happening. Only the character, the color palette and the time of day come from the "
+                   "reference image; the place and everything in the background are new, as described here. Every object exists only once.")
 # Ayrıntı planı (sahnenin ortasına kesilen "Macro insert shot of the bank card"): kahramanın yüzü ve duruşu istenmez.
 AYRINTI_KIMLIK = ("Detail shot of the same film as the reference image, taken from very near: the detail described here fills the whole "
                   "frame and the rest of the scene is a soft blur behind it. {} Every object exists only once in the image.")
@@ -103,12 +108,17 @@ BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
 IKINCI = re.compile(r"\bSecond character:\s*(.+?[.!?])(?=\s|$)\s*")
 IKINCI_KIMLIK = ("The second reference image shows another character: {tarif} Same face, hair, age, body and clothes as in that image, "
                  "wearing nothing of the main character; its plain wall is not in this shot.")
+KISA_IKINCI = ("The second reference image shows another character: {tarif} Same face, hair, age, body and clothes as there, wearing "
+               "nothing of the main character, without its plain wall.")
 # Olayın ana nesnesi: worker kullanıldığı her sahnede ikinci kişinin yerinde birebir aynı "Key object: the bank card, a ..." cümlesini
 # yazar. Tek görseli çizilip referans verilir; yalnız metinle aynı kart bir sahnede kimlik kartı, birinde banknot, birinde ışıklı
 # levha çizildi, referansla üç sahnede de aynı mavi kart çıktı (24 Aralık denemesi).
 NESNE = re.compile(r"\bKey object:\s*(.+?[.!?])(?=\s|$)\s*")
 NESNE_KIMLIK = ("The {sira} reference image shows the key object: {tarif} Same shape, color and material as in that image, at its real "
                 "natural size; the plain background of that image is not in this shot.")
+KISA_NESNE = ("The {sira} reference image shows the key object: {tarif} Same shape, color and material as there, at its real size, "
+              "without its plain background.")
+KISA = {KIMLIK: KISA_KIMLIK, YER_KIMLIK: KISA_YER_KIMLIK}
 
 # Çekim ölçeği. Yalnız "waist-up shot" ya da "over-the-shoulder shot" yazınca model ana görselin tam boy kadrajını kopyalıyor;
 # neyin kadraj dışında kaldığı promptun başında söylenince gerçekten yaklaşıyor. Ölçek yazılmamışsa hiçbir şey eklenmez.
@@ -137,10 +147,11 @@ _EK = re.compile(rf"\b(?:{_ILGEC})\b", re.I)
 _AD_SONU = re.compile(rf"\s*\b(?:{_ILGEC}|to|into|through|between|against|being|\w{{2,}}ing(?=\s+\w)|"
                       rf"\w{{3,}}ed(?=\s+(?:{_ILGEC}|between|against|to|into)\b))\b", re.I)
 
-# İki kişilik omuz üstü çekim. Tek kişilik sahnede bu tarif kadraja omzundan bakılan ikinci bir kahraman koyuyordu; orada
-# KADRAJLAR'daki arkadan çapraz açı kullanılır, dört denemenin dördünde tek kahraman çıktı (24 Aralık, Selin videosu).
-OMUZ_IKILI = ("Over-the-shoulder shot, camera close behind the character: the back of the head and one shoulder fill the near side of the "
-              "frame, everything below the chest is outside the frame.")
+# İki kişilik omuz üstü çekim. "The back of the head and one shoulder fill the near side of the frame" diyen eski cümle, eylemi yapan
+# kahramanı bir kez de omzundan bakılan kişi olarak çizdi: üç denemenin üçünde kareye fazladan biri girdi. Tek kişilik sahnedeki
+# arkadan çapraz açı ve kişi sayısı yazılınca dört denemenin dördünde ikisi de birer kez çizildi (24 Aralık, fener sahneleri).
+OMUZ_IKILI = ("Exactly two characters in the frame, each of them only once: the main character seen from behind at a three-quarter angle, "
+              "the other one seen from the front.")
 # Bel altı kadraj dışındayken bunları anlatan ortak cümle modeli yine tam boya itiyor.
 _ALT_GIYSI = r"boots?|shoes?|sneakers|sandals|trousers|(?<!\bhe )(?<!\bshe )(?<!\bit )pants|jeans|skirt|shorts|socks|stockings"
 # "Third-floor apartment", "forest floor" yerin kendisidir; "at the foot of a mountain" ve "he pants" beden değildir
@@ -160,8 +171,12 @@ _ZAMIR = (r"(?:He|She|They|His|Her|Its|Their|It(?! is\b[^.]*\b(?:day|night|noon|
           r"evening|winter|summer|autumn|spring|storm\w*|rain\w*|snow\w*|fog\w*|light|sky|clouds?|weather)\b))\b")
 YUZ_TARIFI = re.compile(r"\b(?:eyes?|eyed|face|hair|beard|wears?|wearing|dressed)\b", re.I)
 
-# Modelin metin sınırı 512 token; bu metinlerde bir token en az 4,5 harf ölçüldü.
-PROMPT_HARF = 2300
+# Kare tarifinin sınır aşılınca da kalan kamera cümlesi ("85mm lens at eye level, focus on the eyes")
+KAMERA = re.compile(r"\b(?:camera|close-?up|\d+ ?mm|shot|dolly|push-in|focus)\b", re.I)
+ISIK = re.compile(r"\b(?:light\w*|lit|glow\w*|sun\w*|moon\w*|lamps?|shadows?)\b", re.I)
+
+# Modelin metin sınırı 512 token, 13'ü sohbet kalıbı; bu metinlerde bir token en az 4,46 harf ölçüldü.
+PROMPT_HARF = 2220
 
 
 def _cumleler(metin: str) -> list[str]:
@@ -251,10 +266,15 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
     return ""
 
 
+def _gecer(tarif: str, metin: str) -> bool:
+    """Tarifin adı ("the scratched bank card, with ..." -> card) metinde geçiyor mu?"""
+    ad = re.split(r",|\b(?:is|with|made|of|in|on|has)\b", tarif)[0].lower().split()
+    return bool(ad and re.search(rf"\b{re.escape(ad[-1])}(?:e?s)?\b", metin, re.I))
+
+
 def _bakilan_nesne(tarif: str, ozel: str) -> str:
     """Ana nesnenin tarifi, sahnenin eylemi onu gerçekten anıyorsa; anmıyorsa "": referansı verilen nesne kareye girer."""
-    ad = re.split(r",|\b(?:is|with|made|of|in|on|has)\b", tarif)[0].lower().split()
-    return tarif if ad and re.search(rf"\b{re.escape(ad[-1])}(?:e?s)?\b", ozel, re.I) else ""
+    return tarif if _gecer(tarif, ozel) else ""
 
 
 def nesne_prompt(tarif: str, son: str) -> str:
@@ -358,30 +378,45 @@ def _dunya(ortak: list[str]) -> list[str]:
     return [c for c in ortak[1:] if not o.match(c)]
 
 
-def _dusecek(ortak: list[str], ozel: str) -> int:
-    """Sınırı aşan metinden ilk düşecek ortak cümle (ilk ve son cümle hiç). Sıra: kahramanın genel tarifi, mekânın bu sahnede
-    anılmayan ayrıntısı, en son göz, saç ve giysi: o düşünce mavi gözler sahnedeki altın ışıkla altın rengi oldu."""
-    sahnede = set(re.findall(r"\w{4,}", ozel.lower()))
+def _dusecek(ortak: list[str], ozel: str) -> tuple[int, bool]:
+    """Sınırı aşan metinden ilk düşecek ortak cümle (ilk ve son cümle hiç) ve önemli olup olmadığı. Sıra: kahramanın genel
+    tarifi, mekânın bu sahnede anılmayan ayrıntısı, anılan ayrıntısı, en son göz, saç ve giysi: o düşünce mavi gözler sahnedeki
+    altın ışıkla altın rengi oldu. Son ikisi önemlidir, sahnenin doku cümlelerinden sonra düşer."""
+    def sozcukler(x: str) -> set[str]:
+        return set(re.findall(r"\w{4,}", x.lower())) - {"with", "from", "into", "over", "under", "that", "this", "while", "through"}
+
+    sahnede = sozcukler(ozel)
 
     def sira(i: int) -> tuple[int, int]:
         c = ortak[i]
         tur = 2 if YUZ_TARIFI.search(c) else 0 if re.match(_ZAMIR, c) else 1
-        return tur, len(sahnede & set(re.findall(r"\w{4,}", c.lower())))
+        return tur, len(sahnede & sozcukler(c))
 
-    return min(range(1, len(ortak) - 1), key=sira)
+    i = min(range(1, len(ortak) - 1), key=sira)
+    tur, ortusen = sira(i)
+    return i, tur == 2 or (tur == 1 and ortusen > 0)
+
+
+def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | None:
+    """Sınırı aşan sahnenin ilk düşecek cümlesi: sondan başa ön plan ve doku, en son ışık. Yer, eylem, kamera cümlesi ve ikinci
+    kişiyi ya da ana nesneyi anan cümle hiç düşmez."""
+    ilk = 2 if cumleler and BASKA_YER.match(cumleler[0]) else 1
+    olur = [i for i in range(len(cumleler) - 1, ilk - 1, -1)
+            if not KAMERA.search(cumleler[i]) and _kadraj_no(cumleler[i], bas) is None
+            and not any(_gecer(t, cumleler[i]) for t in tarifler)]
+    return min(olur, key=lambda i: bool(ISIK.search(cumleler[i])), default=None)
 
 
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "") -> str:
-    """Sınırı aşan metinde kahraman ayrıntıları sondan değil baştan düşer: onları referans görsel zaten gösteriyor.
-    Model sonu kestiği için aksi hâlde stil ve ışık kaybolurdu."""
+    """Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
+    kahramanın genel tarifi ve anılmayan mekân ayrıntısı düşer (referans görsel gösteriyor), sahnenin doku ve ön plan cümleleri
+    düşer, en son kahramanın göz, saç ve giysisi."""
     ozel = tek_olcek(ozel, bas)
     no, olcek = _kadraj_no(ozel, bas), kadraj(ozel, bas)
     if no == 0:
-        if ikinci:
-            olcek = OMUZ_IKILI
-        else:
-            ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
-                          ozel, flags=re.I)
+        olcek = OMUZ_IKILI if ikinci else olcek
+        ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
+                      ozel, flags=re.I)
     yakin = "outside the frame" in olcek
     beden, ortak = gercek_beden(bas, son, yakin, bool(TUTUS.search(ozel))), _cumleler(bas)
     if beden:
@@ -394,18 +429,29 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
-    ekler = [IKINCI_KIMLIK.format(tarif=ikinci)] if ikinci else []
-    if nesne:
-        ekler.append(NESNE_KIMLIK.format(sira="third" if ikinci else "second", tarif=nesne))
+
+    def ek_metni(ikinci_kalip: str, nesne_kalip: str) -> str:
+        return " ".join(x for x in (ikinci_kalip.format(tarif=ikinci) if ikinci else "",
+                                    nesne_kalip.format(sira="third" if ikinci else "second", tarif=nesne) if nesne else "") if x)
+
+    ek, kisa_ek = ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK), ek_metni(KISA_IKINCI, KISA_NESNE)
+    sahne = _cumleler(ozel)
     while True:
-        metin = " ".join(x for x in (olcek, beden, kimlik, *ekler, ozel, *ortak, son) if x)
-        if len(metin) <= PROMPT_HARF or not ortak:
+        metin = " ".join(x for x in (olcek, beden, kimlik, ek, *sahne, *ortak, son) if x)
+        if len(metin) <= PROMPT_HARF:
             return metin
-        if kimlik == KIMLIK:
-            kimlik = KISA_KIMLIK
-        elif len(ortak) > 2:
-            ortak.pop(_dusecek(ortak, ozel))
-        elif (kisa := re.split(r",\s", ortak[0])[0].rstrip(".") + ".") != ortak[0]:
+        ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
+        if kimlik in KISA:
+            kimlik = KISA[kimlik]
+        elif ek != kisa_ek:
+            ek = kisa_ek
+        elif ortak_no is not None and not onemli:
+            ortak.pop(ortak_no)
+        elif (sahne_no := _dusecek_sahne(sahne, bas, [ikinci, nesne])) is not None:
+            sahne.pop(sahne_no)
+        elif ortak_no is not None:
+            ortak.pop(ortak_no)
+        elif ortak and (kisa := re.split(r",\s", ortak[0])[0].rstrip(".") + ".") != ortak[0]:
             ortak[0] = kisa     # dünya tarifi kalır: o düşünce sahnelerin ışığı ve renkleri ana görselden ayrıldı
         else:
             return metin
