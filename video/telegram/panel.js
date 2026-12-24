@@ -613,11 +613,12 @@ async function istatistikEkrani(o) {
   s.push("", "<b>Kanal</b>");
   if (k) {
     s.push(`👥 ${say(k.abone)} abone • 👁 ${say(k.izlenme)} izlenme • 🎬 ${say(k.video)} video`);
-    for (const [ad, n] of [["Son 24 saat", 1], ["Son 7 gün", 7], ["Son 30 gün", 30]]) {
-      const eski = gunluk.find((x) => x.gun === gun(Date.now() - n * 86400000));
+    // Ölçüm gece yarısı yapılır: "Bugün" bugünün ölçümünden, "7 gün" altı gün öncekinden sayılır (yukarıdaki üretim gibi)
+    for (const [ad, n] of [["Bugün", 1], ["7 gün", 7], ["30 gün", 30]]) {
+      const eski = gunluk.find((x) => x.gun === gun(Date.now() - (n - 1) * 86400000));
       if (eski) s.push(`${ad}: ${isaretli(k.abone - eski.abone)} abone • ${isaretli(k.izlenme - eski.izlenme)} izlenme`);
     }
-    if (!gunluk.some((x) => x.gun < gun())) s.push("Büyüme karşılaştırması yarından itibaren görünür.");
+    if (!gunluk.length) s.push("Büyüme karşılaştırması yarından itibaren görünür.");
     const en = v.filter((x) => x.status?.privacyStatus === "public").sort((a, b) => Number(b.statistics?.viewCount || 0) - Number(a.statistics?.viewCount || 0)).slice(0, 3);
     if (en.length) s.push("", "<b>Son 25 videonun en çok izlenenleri</b>");
     en.forEach((x, i) => s.push(`${["🥇", "🥈", "🥉"][i]} ${e(kisa(x.snippet?.title, 60))} • 👁 ${say(x.statistics?.viewCount)}`));
@@ -710,7 +711,12 @@ async function raporGonder(o) {
   const k = token ? await kanalOku(o, token) : null;
   const d = g.filter((x) => gun(x.ts) === gun());
   const onay = g.filter((x) => x.durum === "onay").length;
-  const dun = gunluk.find((x) => x.gun === gun(Date.now() - 86400000));
+  // Ölçümler gece yarısınındır. Dünün ölçümünden bugüne kadarki fark tek sayı yazılınca dünkü artış iki raporda birden sayılıyordu.
+  const [buGece, dunGece] = [0, 1].map((n) => gunluk.find((x) => x.gun === gun(Date.now() - n * 86400000)));
+  const artis = (alan) => {
+    const s = buGece ? [`bugün ${isaretli(k[alan] - buGece[alan])}`, dunGece && `dün ${isaretli(buGece[alan] - dunGece[alan])}`] : [dunGece && `dünden beri ${isaretli(k[alan] - dunGece[alan])}`];
+    return s.some(Boolean) ? ` (${s.filter(Boolean).join(", ")})` : "";
+  };
   const ort = ortalama(g);
   await ciz(
     o,
@@ -720,7 +726,7 @@ async function raporGonder(o) {
       `🎬 Bugün: <b>${d.filter((x) => x.durum !== "hata").length} video</b>${d.some((x) => x.durum === "hata") ? ` • ${d.filter((x) => x.durum === "hata").length} hata` : ""}${d.length ? ` • ${para(topla(d, (x) => x.usd))}` : ""}`,
       ...d.slice(0, 6).map((x) => `     ${DURUMLAR[x.durum]} ${e(kisa(x.baslik, 60))}`),
       `📋 Kuyrukta: ${kuyruk.length} iş${onay ? ` • 🔔 ${onay} onay bekliyor` : ""}`,
-      k ? `📺 ${say(k.abone)} abone${dun ? ` (${isaretli(k.abone - dun.abone)})` : ""} • ${say(k.izlenme)} izlenme${dun ? ` (${isaretli(k.izlenme - dun.izlenme)})` : ""}` : "📺 YouTube verisi alınamadı",
+      k ? `📺 ${say(k.abone)} abone${artis("abone")} • ${say(k.izlenme)} izlenme${artis("izlenme")}` : "📺 YouTube verisi alınamadı",
       h ? `💰 ${para(h.bakiye)}${ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "💰 Bakiye okunamadı",
     ],
     [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("📊 İstatistik", "+/istatistik")], [dugme("⚡ Panel", "+/panel")]]
