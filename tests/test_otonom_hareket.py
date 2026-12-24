@@ -32,9 +32,9 @@ def test_baska_yerdeki_ikinci_kisili_sahne_de_kisalir():
     kisi = "A young woman with a narrow face, thirty years old. She wears a red coat. She has green eyes. "
     ana = kisi + "A stone village at night. "
     son = " Photorealistic film still."
-    x = kisi + "Inside a small lamp room at night, warm lamp light. Second character: the old keeper, in a grey coat. She grabs the lever and pulls it down." + son
+    x = kisi + "Inside a small lamp room at night, warm lamp light. Second character: the old keeper, in a grey coat. She leaps at the lever and pulls it down." + son
     m = oh.hareket_metni([ana + "She runs up the path." + son, ana + "She jumps the wall." + son, x])[x]
-    assert m.startswith("She grabs the lever and pulls it down. " + oh.TEMPO)
+    assert m.startswith("She leaps at the lever and pulls it down. " + oh.TEMPO)
     assert m.endswith("Second character: the old keeper, in a grey coat. Inside a small lamp room at night, warm lamp light.")
     assert "red coat" in m and "stone village" not in m and "film still" not in m
 
@@ -60,3 +60,21 @@ def test_tek_sahne_ve_bozuk_metin():
     assert oh.hareket_metni(["A fox runs slowly."]) == {"A fox runs slowly.": "A fox runs. " + oh.TEMPO}
     assert oh._temizle("An slow owl turns in slow motion.") == "An owl turns."
     assert oh._temizle("It makes a slow arc, slowly rising.") == "It makes an arc, rising."
+
+
+def test_birlesik_sozcuk_ve_baglac_bozulmaz():
+    assert oh._temizle("A slow-moving river glows.") == "A river glows."
+    assert oh._temizle("A slow-burning candle, slowly.") == "A candle."
+    assert oh._temizle("He walks slowly and carefully.") == "He walks carefully."
+    assert oh._temizle("It turns in slow-motion.") == "It turns."
+
+
+def test_hizli_cumle_yalniz_enerjik_eyleme_gider():
+    for x in ("Rain forms a stream that runs down the glass.", "He looks up, eyes wide.", "It peers into the mirror.", "He opens the door, fingers trembling."):
+        assert oh.TEMPO not in oh.hareket_metni([BAS + x + SON, A])[BAS + x + SON]
+
+
+def test_android_turu_ve_teni_dusmez():
+    bas = "Selin is a female android with matte white ceramic skin. She has blue eyes. She wears a grey jumpsuit. A rooftop at twilight. "
+    m = oh.hareket_metni([bas + "She dives off the edge." + SON, bas + "She lands." + SON])
+    assert all("ceramic skin" in x and "blue eyes" in x and "jumpsuit" in x and "rooftop" in x for x in m.values())
