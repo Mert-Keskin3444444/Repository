@@ -1,7 +1,9 @@
 """Keko testi (14 Ara): /workspace/muzik yoktu ve yeni pod'a bazı ses modülleri hiç kopyalanmıyordu.
 sunucu_baslat.sh: müzik kütüphanesi kurulumu + sunucunun/sfx_miks'in import ettiği tüm yerel modüller kopyalanır."""
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parents[1]
@@ -52,3 +54,17 @@ def test_server_main_in_yerel_modulleri_pod_a_kopyalanir():
     # (ui, workers... da dâhil): server_main'in import ettiği her yerel modül $DEST'e kopyalanmalı
     eksik = [m for m in _yerel_importlar("server_main.py") if not _kopyalanir(f"{m}.py")]
     assert not eksik, f"sunucu_baslat.sh kopyalamıyor: {eksik}"
+
+
+def test_yarim_kalan_kurulum_tamam_sayilmaz(tmp_path):
+    """Kaynaklardan biri hata verince de işaret yazılıyordu: eksik kütüphane bir daha tamamlanmıyordu."""
+    (tmp_path / "katalog.json").write_text('[{"id": "a"}]', encoding="utf-8")
+    sahte = tmp_path / "py"
+    betik = str(KOK / "tools" / "muzik_kutuphanesi" / "kurulum.sh")
+    for govde, kod, isaret in (('case "$*" in *opengameart*) exit 1;; esac', 1, False), ("exit 0", 0, True)):
+        sahte.write_text(f"#!/bin/sh\n{govde}\n", encoding="utf-8")
+        sahte.chmod(0o755)
+        r = subprocess.run(["bash", betik, str(sahte)], env={**os.environ, "MERT_MUZIK_DIZIN": str(tmp_path)},
+                           capture_output=True, text=True)
+        assert r.returncode == kod, r.stderr
+        assert (tmp_path / ".kurulum_tamam").exists() is isaret

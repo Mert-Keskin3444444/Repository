@@ -13,13 +13,16 @@ if [ -f "$DIZIN/.kurulum_tamam" ] && [ -s "$DIZIN/katalog.json" ] && [ "${MERT_M
     exit 0
 fi
 mkdir -p "$DIZIN"
+HATA=0
 # İki kaynak SIRAYLA (ikisi de aynı katalog.json'u yazar; paralel koşu kayıt kaybettirir).
 for K in opengameart archive; do
     echo "[muzik] $K kaynağından onaylı parçalar iniyor..."
     "$PY" -u "$AYRI/topla.py" --cikti "$DIZIN" --kaynak "$K" --hedef 12 --onay "$AYRI/onayli_idler.json" \
-        || echo "[muzik] UYARI: $K indirmesi hata verdi (kısmi kütüphane olabilir)" >&2
+        || { HATA=1; echo "[muzik] UYARI: $K indirmesi yarım kaldı, sonraki açılışta sürecek" >&2; }
 done
-if [ -s "$DIZIN/katalog.json" ]; then
+if [ "$HATA" = 1 ] && [ -s "$DIZIN/katalog.json" ]; then
+    exit 1      # işaret yazılmaz: yazılsaydı eksik kütüphane bir daha tamamlanmazdı
+elif [ -s "$DIZIN/katalog.json" ]; then
     date -u +%FT%TZ > "$DIZIN/.kurulum_tamam"
     echo "[muzik] tamam: $(grep -c '"id"' "$DIZIN/katalog.json") klip"
 else
