@@ -21,9 +21,25 @@ const bolumSn = (k) => Number(k.sure) || 15;
 const topla = (d) => d.reduce((t, k) => t + bolumSn(k), 0);
 const ist = () => new Date(Date.now() + 3 * 3600000);
 
+/** Aynı dizinin bölümleri filmde art arda ve numara sırasıyla durur; dizi, ilk biten bölümünün yerinde başlar. */
+export function hikayeSirasi(liste, secimler = []) {
+  const bag = (k) => {
+    const s = secimler.find((x) => x.id === k.id) || secimler.find((x) => x.baslik && x.baslik === k.baslik);
+    return k.dizi ? { id: k.dizi.id, no: k.dizi.bolum } : s ? { id: `secim_${s.seri}`, no: s.bolum } : null;
+  };
+  const gorulen = new Set();
+  return liste.flatMap((k) => {
+    const b = bag(k);
+    if (!b) return [k];
+    if (gorulen.has(b.id)) return [];
+    gorulen.add(b.id);
+    return liste.filter((x) => bag(x)?.id === b.id).sort((x, y) => bag(x).no - bag(y).no);
+  });
+}
+
 /** Son `gun` günün filme girebilecek bölümleri, eskiden yeniye. Sınırı aşarsa en eskiler düşer. */
 async function bolumler(o, gun) {
-  const [gecmis, haric] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, HARIC, [])]);
+  const [gecmis, haric, secimler] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, HARIC, []), oku(o, "secimler", [])]);
   const adaylar = gecmis.filter((k) => k.durum !== "hata" && !String(k.id).startsWith("film_") && k.ts >= Date.now() - gun * 86400000).sort((x, y) => y.ts - x.ts).slice(0, EN_COK_BOLUM);
   const secili = [];
   let sigmayan = 0;
@@ -32,7 +48,7 @@ async function bolumler(o, gun) {
     if (topla(secili) + bolumSn(k) <= EN_COK_SN) secili.push(k);
     else sigmayan++;
   }
-  return { hepsi: adaylar.reverse(), secili: secili.reverse(), haric, sigmayan };
+  return { hepsi: hikayeSirasi(adaylar.reverse(), secimler), secili: hikayeSirasi(secili.reverse(), secimler), haric, sigmayan };
 }
 
 const cogunluk = (secili, deger) => {
@@ -62,7 +78,7 @@ async function filmEkrani(o, gun) {
 }
 
 /** Başlık, açıklama, etiket ve ilk yorum. Yapay zekâ yanıt vermezse bölüm adlarından kurulan düz metin kalır. */
-async function filmMetni(o, secili) {
+async function filmMetni(o, secili, isler) {
   const { a } = o;
   const adlar = secili.map((k) => String(k.baslik));
   const yedek = {
@@ -74,7 +90,7 @@ async function filmMetni(o, secili) {
   const ai = await a.groqJson(
     o.env,
     "Milyonluk bir YouTube kanalının metin yazarısın. Türkçen kusursuz ve doğaldır, yanıltıcı başlık yazmazsın. SADECE geçerli JSON döndür.",
-    `Aşağıdaki ${adlar.length} kısa hikâye tek uzun videoda birleşti:\n${adlar.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\n` +
+    `Aşağıdaki ${adlar.length} kısa hikâye tek uzun videoda birleşti:\n${adlar.map((x, i) => `${i + 1}. ${x}${isler[i]?.seslendirmeler ? `: ${kisa(isler[i].seslendirmeler.join(" "), Math.min(260, Math.floor(4500 / adlar.length)))}` : ""}`).join("\n")}\n\n` +
       'JSON: {"baslik": 35-70 karakterlik, hikâyelerin ortak duygusunu veya en merak uyandıranını öne çıkaran tek Türkçe başlık (hashtag ve tamamı büyük harf yok), ' +
       '"aciklama": 2-3 cümle, birden çok hikâye olduğunu söylesin ve bir soruyla bitsin (bölüm listesi ve hashtag yazma, onları sistem ekler), "hashtagler": 5 etiket, "ilk_yorum": hikâyelerden belirli birine değinen 1-2 samimi cümle}. Listede olmayan hiçbir şeyden söz etme.',
     {
@@ -102,14 +118,10 @@ async function filmKur(o, gun) {
   if (bekleyen) return de(`⚠️ Kuyrukta zaten bir film var: ${bekleyen.baslik}. Yenisi için önce onu üret veya sil.`, [[{ text: "🎞 O Filmi Aç", callback_data: `/is ${bekleyen.id}` }], geri]);
   const { secili, haric } = await bolumler(o, gun);
   if (secili.length < 2) return de(`⚠️ Son ${gun} günde film için en az 2 bitmiş bölüm gerekiyor, şu an ${secili.length} var.`, [geri]);
-  const metin = await filmMetni(o, secili);
+  const isler = await Promise.all(secili.map((k) => oku(o, `is_yedek:${k.id}`)));
+  const metin = await filmMetni(o, secili, isler);
   // Yalnız yüklemesi yinelenen videonun dosyası ilk işin adını taşır; pod'a gerçek yol verilir.
-  const liste = await Promise.all(
-    secili.map(async (k) => {
-      const dosya = (await oku(o, `is_yedek:${k.id}`))?.hazir_video;
-      return { id: String(k.id), baslik: k.baslik, ...(dosya ? { dosya } : {}) };
-    })
-  );
+  const liste = secili.map((k, i) => ({ id: String(k.id), baslik: k.baslik, ...(isler[i]?.hazir_video ? { dosya: isler[i].hazir_video } : {}) }));
   const film = {
     id: `film_${Date.now().toString(36)}`,
     konu: `Uzun video: ${secili.length} bölüm`,
