@@ -153,6 +153,8 @@ _PARCA = re.compile(rf",\s+(?:and\s+)?|;\s+|\s+and\s+(?=(?:an?|the|his|her|its|t
 _ALT_KUYRUK = re.compile(r"\s+(?:(?:that\s+|which\s+)?(?:lies|lying|stands?|standing|rests?|resting|sits|sitting)\s+)?(?:on|onto|across|over|"
                          r"along|above|from|to|into|under|beneath)\s+(?:(?:the|an?|its|his|her|their|two|four)\s+)?(?:[\w-]+\s+){0,3}"
                          rf"(?:{_ZEMIN})\b.*$", re.I)
+# "Inside a cramped cockpit with a metal floor": yalnız zemin atılır, mekânın kendisi ve öteki eşyaları kalır
+_ZEMINLI = re.compile(rf"\s+with\s+(?:(?!(?:on|onto|over|across|along|above|under|in|near)\b)[\w-]+\s+){{0,4}}(?:{_ZEMIN})\b(?:(\s+and)\b|.*$)", re.I)
 # Kahramanı anlatan cümlenin başı; "It is a stormy late afternoon ..." kahraman değil havadır
 _ZAMIR = (r"(?:He|She|They|His|Her|Its|Their|It(?! is\b[^.]*\b(?:day|night|noon|midday|dawn|dusk|twilight|sunset|sunrise|morning|afternoon|"
           r"evening|winter|summer|autumn|spring|storm\w*|rain\w*|snow\w*|fog\w*|light|sky|clouds?|weather)\b))\b")
@@ -332,7 +334,7 @@ def _ustu(cumle: str) -> str:
     kalan, giyer = [], ""
     for i, x in enumerate(filter(None, _PARCA.split(cumle.rstrip(".!? ")))):
         if alt(x):
-            kisa = _ALT_KUYRUK.sub("", x)
+            kisa = _ALT_KUYRUK.sub("", _ZEMINLI.sub(lambda m: " with" if m[1] else "", x))
             if alt(kisa) or len(kisa.split()) < 2:
                 # "wears leather boots, a green cloak": fiil sonraki parçaya geçer
                 m = re.match(r"(?:.*\s)?(?:wears?|wearing|dressed in|in)(?=\s)", x, re.I)
