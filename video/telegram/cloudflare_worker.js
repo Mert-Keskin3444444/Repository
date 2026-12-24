@@ -1031,6 +1031,12 @@ const finaliSoyler = (metin, kurgu, konu, siki = false) => {
   return siki || ortak.length >= 2 || (!/\?\s*$/.test(metin) && ortak.some((k) => !ipucu.has(k)));
 };
 const FINAL_SIZDI = "finali önceden söyleyen söz";
+// Gerçek model finali kurguda çözüp son sözde söylemedi ("İp koptu, çanlar sustu."): merak cevapsız kalır.
+const FINAL_YOK = "son söz kurgudaki finali söylemiyor";
+const finalsizSon = (son, kurgu) => {
+  const gizli = sozKokleri(kurgu?.final);
+  return gizli.size > 0 && sozKokleri(kurgu?.ipucu).size > 0 && ![...sozKokleri(son)].some((k) => gizli.has(k));
+};
 // Seslendirmelerin kusurları ve kaç yerde görüldükleri.
 function sesKusurlari(sozler, ton, kurgu, konu = "") {
   const kucuk = sozler.map((x) => x.toLocaleLowerCase("tr"));
@@ -1049,6 +1055,7 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     ["eksik tamlayan eki (\"Selin yüzünde\" değil \"Selin'in yüzünde\")", say(ekiEksik)],
     ["yavaş açılış (ilk cümle tehlikenin ortasında başlasın, tanıtım yapmasın)", YAVAS_ACILIS.test(kucuk[0] || "") ? 1 : 0],
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
+    [FINAL_YOK, sozler.length > 1 && finalsizSon(sozler.at(-1), kurgu) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - 1 && finaliSoyler(x, kurgu, konu))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
@@ -1253,7 +1260,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   if ((!kusur.length && !baslikBozuk) || butce < 2000) return paket;
   const puan = (k) => k.reduce((t, [, n]) => t + n, 0);
   // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
-  const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI);
+  const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI || ad === FINAL_YOK);
   const boy = (x, i) => {
     const sinir = sesSiniri(paket.anlatici, i, sozler.length);
     if (i < sozler.length - 1 && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
@@ -1286,7 +1293,10 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
         if (!kusur.length) return iyiBaslik ? { s: sozler } : null;
         if (s.length !== sozler.length || !s.every(Boolean)) return null;
         // Model sızan ilk cümleyi düzeltip finali ikinciye taşıdı: yanıtın tamamı iyi değilse düzelen cümleleri tek tek alınır.
-        const karma = sozler.map((x, i) => (boy(x, i).startsWith(" (final") || !boy(x, i) || boy(s[i], i) ? x : s[i]));
+        const karma = sozler.map((x, i) => {
+          if (sizan && i === sozler.length - 1) return finalsizSon(x, kurgu) && !finalsizSon(s[i], kurgu) ? s[i] : x;
+          return !boy(x, i) || boy(s[i], i) ? x : s[i];
+        });
         const aday = [s, karma].find((x) => puan(sesKusurlari(x, paket.anlatici, kurgu, konu)) < puan(kusur));
         return aday ? { s: aday } : null;
       },

@@ -1523,10 +1523,11 @@ test("editör bir alanı yazmazsa hikâyedeki hâli kalır: ara plan, eşya tari
 test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle yanılgısıyla birlikte yeniden yazdırılır", async () => {
   const kurgu = { ...paket(3).kurgu, kahraman: "genç kurye", soru: "Neden bu kadar acele ediyor?", ipucu: "Sırtındaki titreyen kutu", yanilgi: "İzleyici kutuda hastanın ilacı var sanır", final: "Aslında kutu kuryenin kendi kalp pillerini koruyordu" };
   const soz = (g) => g.messages[1].content.includes('"seslendirmeler"');
+  let son = "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu.";
   const uret = async (ilk, baslik = "Kurye Çatılardan Neden Hiç Durmadan Koştu?", cevap = {}) => {
     const p = { ...paket(3), kurgu, baslik };
     p.sahneler[0].seslendirme = ilk;
-    p.sahneler[2].seslendirme = "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu.";
+    p.sahneler[2].seslendirme = son;
     const b = kur({ groq: (g) => (soz(g) ? cevap : p) });
     await b.dokun("/uret kurye çatılardan koşar");
     return { is: b.kuyruk()[0], istek: b.kayit.groq.find(soz)?.messages[1].content || "" };
@@ -1563,9 +1564,17 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   assert.equal(await kapakli("KURYE DURMADI"), "KURYE DURMADI");
   // Engelin kendisi sır değildir: izleyici uçurumu zaten görüyor.
   Object.assign(kurgu, { engel: "Sis içinde bir uçurum", final: "Aslında köpek onu uçurumdan uzaklaştırıyordu" });
+  son = "Köpek onu kovalamıyor, uçurumdan uzaklaştırıyordu.";
   for (const acik of ["Uçuruma yalnız üç adım kaldı, sis her yeri kapladı!", "Genç kurye uçurumun kenarında son anda durdu!"]) assert.deepEqual((await uret(acik)).is.kusurlar, [], acik);
+  son = "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu.";
   Object.assign(kurgu, { engel: "Köprü birazdan çökecek", final: "Aslında kutu kuryenin kendi kalp pillerini koruyordu" });
   assert.match((await uret(IYI, "Kurye Kendi Kalp Pillerini Taşıyordu")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
+  // Final kurguda kalıp son sözde söylenmezse yalnız son cümle yenilenir.
+  const IYI_SON = son;
+  son = "İp koptu, bütün çanlar bir anda sessizce sustu.";
+  assert.deepEqual((await uret(IYI)).is.kusurlar, ["son söz kurgudaki finali söylemiyor"]);
+  const tamam = await uret(IYI, undefined, { seslendirmeler: [sizan, paket(3).sahneler[1].seslendirme, IYI_SON] });
+  assert.deepEqual([tamam.is.seslendirmeler[0], tamam.is.seslendirmeler[2], tamam.is.kusurlar], [IYI, IYI_SON, []]);
 });
 
 test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {
