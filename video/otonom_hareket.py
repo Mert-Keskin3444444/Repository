@@ -10,43 +10,75 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import BASKA_YER, _ad, ikinci_ayir, yerlere_ayir
+from otonom_kareler import BASKA_YER, IKINCI, _ad, ikinci_ayir, yerlere_ayir
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
+KAMERA_TEMPO = " The camera moves with the action."
 TEMPO = ("Fast, energetic motion at real-time speed: each movement follows straight on from the last, with real weight and "
-         "momentum, and is finished within a second or two. The camera moves with the action.")
+         "momentum, and is finished within a second or two." + KAMERA_TEMPO)
 SAKIN_TEMPO = "Natural motion at real-time speed, exactly as fast as in real life, with real weight and momentum."
 # "Fast, energetic" yalnız bütün bedenle yapılan hızlı eylemde istenir; bakan, duran, uzanan kişi aceleci görünmesin.
-_HIZLI = re.compile(r"\b(?:(?<!that )runs?|running|sprint(?:s|ing)?|dash(?:es|ing)?|dart(?:s|ing)?|rac(?:es|ing)|charg(?:es|ing)|chas(?:es|ing)|gallop(?:s|ing)?|"
-                    r"leap(?:s|ing)?|jump(?:s|ing)?|div(?:es|ing)|plung(?:es|ing)|fall(?:s|ing)|tumbl(?:es|ing)|plummet(?:s|ing)?|"
-                    r"fight(?:s|ing)?|punch(?:es|ing)?|kick(?:s|ing)?|strik(?:es|ing)|swing(?:s|ing)?|hurl(?:s|ing)?|throw(?:s|ing)?|slam(?:s|ming)?|"
-                    r"rush(?:es|ing)|lung(?:es|ing)|hurr(?:ies|ying)|stumbl(?:es|ing)|scurr(?:ies|ying)|vault(?:s|ing)|bolts (?:for|toward\w*|through|across|down|up|out|past|away)|"
-                    r"smash(?:es|ing)?|dodg(?:es|ing)|snatch(?:es|ing)?|climb(?:s|ing)?|scrambl(?:es|ing)|burst(?:s|ing)?|"
-                    r"fl(?:y|ies|ying)|soar(?:s|ing)?|launch(?:es|ing)?|swoop(?:s|ing)?|crash(?:es|ing)?|explod(?:es|ing))\b", re.I)
+# Yanlış "sakin" zararsızdır (tempo yine gerçek hız ister), yanlış "hızlı" sahneyi telaşlı yapar: kuşkuda sakin seçilir.
+_FIIL = ("run sprint dash dart race charge chase gallop leap jump dive plunge fall tumble plummet fight punch kick strike swing hurl throw slam rush lunge "
+         "hurry stumble scurry vault skid smash dodge snatch climb scramble burst fly soar launch swoop crash explode").split()
+
+
+def _cekim(f: str) -> tuple[str, str]:
+    """run -> runs, running"""
+    s = f[:-1] + "ies" if f.endswith("y") else f + ("es" if f.endswith("sh") or f.endswith("ch") else "s")
+    return s, (f + f[-1] if f in ("run", "slam", "skid") else f.removesuffix("e")) + "ing"
+
+
+_CEKIMLI, _YALIN = "|".join(x for f in _FIIL for x in _cekim(f)), "|".join(_FIIL)
+_HIZLI = re.compile(rf"\b(?<!that )(?<!which )(?<!who )(?:{_CEKIMLI}|(?:bolts|barrels) (?:for|toward\w*|through|across|down|up|out|past|away))\b"
+                    # Yalın hâli ad da olabilir ("his run", "a jump"): yalnız çoğul öznenin ya da "to", "and" sözcüğünün ardında fiildir
+                    rf"|\b(?:they|and|then|to|men|women|children|people|wolves|(?!(?:his|its|this|has|was|is|across|less)\b)[\w'-]*[^\W\ds]s)\s+(?:\w+ly\s+)?(?:{_YALIN})\b", re.I)
+# Aynı fiilin sakin kullanımları: parmağını gezdirir, uykuya dalar, kibrit çakar; çarpan kalp, düşen ışık, uçuşan saç
+_SAHTE_HIZ = re.compile("|".join((
+    rf"\b(?:an?|the|his|her|its|their|of) (?:{_CEKIMLI})\b",        # "the swinging sign", "his punches": fiil değil
+    r"\brun(?:s|ning)? (?:(?:his|her|its|their|a|one|the) )?(?:\w+ )?(?:fingers?|fingertips?|thumbs?|hands?|palms?|paws?|cloth|brush|comb|eyes|gaze)\b",
+    r"\brunning (?:water|taps?|faucets?|shoes?|engines?|late|low|out)\b|\b(?:water|tap|faucet) running\b|\bfalling (?:snow\w*|rain|petals?|leaves|dust|light)\b",
+    r"\bfall(?:s|ing)? (?:asleep|silent|still|quiet|short|apart|in love|into (?:\w+ )?(?:thought|silence|sleep|step|place|line|rhythm))\b",
+    r"\bstrik(?:es|ing) (?:an? |the )(?:\w+ )?(?:match|pose|chord|note|balance|deal)\b|\bcharg(?:es|ing) (?:the|his|her|its|a) (?:\w+ )?(?:phone|battery|device|cell|lamp)\b",
+    r"\bthrow(?:s|ing)? (?:(?:an?|his|her|its|their|one) )?(?:\w+ )?(?:glance|look|smile|shadows?|light|glow)\b",
+    r"\bburst(?:s|ing)? (?:with|into (?:\w+ )?(?:laughter|tears|bloom|song|light))\b|\bdiv(?:es|ing) into (?:the |a |his |her )?(?:\w+ )?(?:book|work|notes|story)\b",
+    r"\bfight(?:s|ing)? (?:back |off |against )?(?:the |his |her |its )?(?:heat|cold|tears|urge|fear|panic|sleep|smile|pain|exhaustion)\b",
+    r"\b(?:heart|heartbeat|pulse|mind|thoughts?|blood|breath|eyes|gaze|glance|hands?|fingers?|light|sunlight|moonlight|glow|beams?|rays?|shadows?|hair|curtains?|fabric|leaves|snow\w*|rain|petals?|"
+    r"dust|steam|smoke|sparks?|silence|night|dusk|darkness|tears?|sweat|drops?|droplets?|beads?|strands?) (?:of \w+ )?(?:(?:is|are|\w+ly) )?" + rf"(?:{_CEKIMLI}|{_YALIN})\b")), re.I)
+_YAN = re.compile(r"\s+(?:as|while|when|before|until|where|like|because|so that)\s+", re.I)
+_ON_BAS = re.compile(r"(?:As|While|When|After|Before|Once|With|In|On|At|Under|Beneath|Inside|Outside|Behind|Beside|Near|Among|Between|Above|Below|Through|Across|From|Amid)\b", re.I)
 _BIRLESIK = re.compile(r"\bslow-(?!motion)[a-z]+\s*", re.I)
 _YAVAS = re.compile(r",?\s*\b(?:in|with)\s+(?:super |extreme )?slow[- ]motion\b|\b(?:slow[- ]motion|slowly|slow|gradually|unhurriedly)\b(?:\s+(?:and|but)\b|,(?=\s+\w+\s))?", re.I)
 _DURAGAN = re.compile(r"\bfilm (?:still|frame)\b", re.I)
-_DEKOR = re.compile(r"\b(?:textures?|foreground|background|visible|sounds? of|graffiti|marking the end|grain|lens|scent|palette|covered in|made of|"
+_DEKOR = re.compile(r"\b(?:textures?|foreground|background|sounds? of|graffiti|marking the end|(?:film|wood|fine) grain|\d+ ?mm|(?:anamorphic|telephoto|wide-angle|macro) lens|scent|palette|"
                     r"(?:sun|moon)?light (?:source|from|pours|streams|catches|spills))\b", re.I)
-_KAMERA = re.compile(r"\b(?:camera|shot|close-up)\b", re.I)
+# Worker'daki KAMERA kalıbıyla aynı: "water shot out", "handheld lantern" kamera değildir
+_KAMERA = re.compile(r"\b(?:camera|close-up|dolly|steadicam|push(?:es|ing)?[- ]in|crane[sd]? (?:up|down)|(?:handheld|tracking) (?:shot|move|movement|framing)"
+                     r"|shot(?! (?:out|up|through|across|past|forward|off|into)\b))\b", re.I)
+_SABIT_KAMERA = re.compile(r"\b(?:static|locked(?:[- ](?:off|down))?|fixed|motionless|still) (?:\w+[- ]){0,3}(?:camera|shot|frame)\b|\bcamera (?:(?:is|stays|remains|holds|sits|rests|stands) )?(?:perfectly |completely )?"
+                           r"(?:static|locked|fixed|still|steady|motionless)\b", re.I)
 _GIYSI = re.compile(r"\b(?:wears?|wearing|dressed|clad)\b", re.I)
 # Dönünce insana ya da başka türe kaymasın: insan olmayan kahramanın tür ve malzeme cümlesi düşmez
 _INSAN = re.compile(r"\b(?:man|woman|boy|girl|child|male|female|person|lady|guy|teenager|men|women|father|mother|worker|soldier|knight|king|queen)\b", re.I)
 _YAPAY = re.compile(r"\b(?:android|robot\w*|cyborg|humanoid|mechanical|creature|alien)\b", re.I)
 _YUZ = re.compile(r"\b(?:eyes?|hair|beard)\b", re.I)
-_YER = re.compile(r"\b(?:takes place|interior|inside|elsewhere|village|city|town|street|room|kitchen|office|house|building|forest|jungle|mountains?|"
-                  r"valley|canyon|desert|beach|sea|ocean|harbor|coast|river|lake|rooftop|station|ship|train|cave|castle|temple|tower|market|"
-                  r"field|garden|school|hospital|laboratory|lab|factory|workshop|road|bridge|sky|space|planet|night|noon|midday|morning|"
-                  r"afternoon|evening|dusk|dawn|twilight)\b", re.I)
+# Kahramanı anlatan ama eylem taşımayan cümle: "Wears a ...", "His hair is ...", "He has ...", "She is a ..." ("He is running" değil)
+_TARIF = re.compile(r"(?:His|Her|Its|Their|Wears|Wearing|Dressed|Has)\b", re.I)
+_DURUM = re.compile(r"\s+(?:has|have|wears?|carries|(?:is|are)(?! \w+ing\b))\b", re.I)
+_YER = re.compile(r"\b(?:takes place|interior|inside|elsewhere|village|city|town|streets?|alley|\w*rooms?|kitchen|office|house|home|building|apartment|forest|woods|jungle|swamp|meadow|mountains?|"
+                  r"hills?|valley|canyon|cliffs?|desert|dunes?|beach|sea|ocean|reef|harbou?r|dock|pier|coast|island|river|lake|glacier|volcano|rooftops?|station|ship|boat|train|cave|castle|temple|palace|"
+                  r"cathedral|church|ruins|tower|lighthouse|market|shop|store|bakery|caf[eé]|restaurant|library|museum|theat(?:er|re)|hall|hallway|corridor|cellar|attic|basement|field|farm|barn|"
+                  r"garden|park|school|hospital|laboratory|lab|factory|workshop|warehouse|garage|hangar|cabin|cockpit|road|highway|bridge|sky|space|planet|night|noon|midday|morning|afternoon|"
+                  r"evening|dusk|dawn|twilight|sunset|sunrise)\b", re.I)
 EYLEM_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 45, 25
 
 
 def _temizle(metin: str) -> str:
-    metin = re.sub(r"\s{2,}", " ", _YAVAS.sub("", _BIRLESIK.sub("", metin)))
-    metin = re.sub(r"\s+([,.;!?])", r"\1", metin)
+    metin = _YAVAS.sub("\0", _BIRLESIK.sub("\0", metin))
+    # Silinen sözün önündeki "a/an" yeni komşusuna uyar; metnin geri kalanına dokunulmaz ("an hour", "a one-eyed cat")
+    metin = re.sub(r"\b([Aa])n?\s+\0\s*(?=(\w))", lambda m: m[1] + ("n " if m[2].lower() in "aeio" else " "), metin).replace("\0", "")
+    metin = re.sub(r"\s+([,.;!?])", r"\1", re.sub(r"\s{2,}", " ", metin))
     metin = re.sub(r",+(?=[.;!?])", "", metin)
-    metin = re.sub(r"\ban(?= [bcdfgjklmnpqrstvwxyz])", "a", metin)
-    metin = re.sub(r"\ba(?= [aeio])", "an", metin)
     return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), metin.strip())
 
 
@@ -62,22 +94,37 @@ def _kisalt(cumle: str, sinir: int) -> str:
     return (bas.rsplit(",", 1)[0] if "," in bas else bas).rstrip(",;: ") + "."
 
 
+def _hizli(cumle: str) -> bool:
+    """Öznenin yaptığı iş hızlı mı? Yan cümledeki ("as the wave crashes") ve girişteki ("With the storm crashing, ...") hız sayılmaz."""
+    p = re.split(r"[,;:]\s*", _SAHTE_HIZ.sub(" ", cumle))
+    if len(p) > 1 and _ON_BAS.match(p[0]):
+        p.pop(0)
+    while len(p) > 1 and (len(p[0].split()) <= 3 or re.match(r"(?:\w+ly )?\w+ing\b", p[0])) and not _HIZLI.search(p[0]):      # "Suddenly, ...", "Breathing hard, ..."
+        p.pop(0)
+    return bool(_HIZLI.search(_YAN.split(p[0])[0]) or any(_HIZLI.match(re.sub(r"^(?:and |then )+", "", x)) for x in p[1:]))
+
+
+def _tempo(eylem: str) -> str:
+    """Eylemin ilk cümlesine göre tempo cümlesi. Sabit kamera isteyen sahnede kameranın hareketi istenmez."""
+    if not _hizli((_cumleler(eylem) or [""])[0]):
+        return SAKIN_TEMPO
+    return TEMPO.removesuffix(KAMERA_TEMPO) if _SABIT_KAMERA.search(eylem) else TEMPO
+
+
 def _eylem(metin: str) -> str:
-    """Eylemin kendisi: ilk cümle ve kamera cümlesi hep kalır, dokuyu, ışığı, kokuyu anlatanlar atılır, kalanı sınıra kadar."""
+    """Eylemin kendisi: ilk cümle ve kamera cümlesi hep kalır. Senaryoda ikinci ve üçüncü cümle eylemin sürmesi ve tepkidir, sınıra
+    sığarsa kalır; dokuyu, mekânı ve ışığı anlatan sonrakiler atılır: onlar ilk karede zaten çizili."""
     c = _cumleler(_temizle(metin))
-    kalan = [c[0]] + [x for x in c[1:] if not _DEKOR.search(x)] if c else []
-    kamera = next((x for x in reversed(c[1:]) if _KAMERA.search(x)), "")
-    if kamera and kamera not in kalan:
-        kalan.append(kamera)
-    sozcuk = sum(len(x.split()) for x in {c[0], kamera}) if c else 0
-    secilen = []
-    for x in kalan:
-        if x in (c[0], kamera):
-            secilen.append(x)
-        elif sozcuk + len(x.split()) <= EYLEM_SOZCUK:
+    if not c:
+        return ""
+    kamera = next((i for i in reversed(range(1, len(c))) if _KAMERA.search(c[i])), 0)
+    sozcuk = sum(len(c[i].split()) for i in {0, kamera})
+    secilen = {0, kamera}
+    for i, x in enumerate(c[1:3], 1):
+        if i != kamera and not _DEKOR.search(x) and sozcuk + len(x.split()) <= EYLEM_SOZCUK:
             sozcuk += len(x.split())
-            secilen.append(x)
-    return " ".join(secilen)
+            secilen.add(i)
+    return " ".join(c[i] for i in sorted(secilen))
 
 
 def _gorunum(kahraman: str, ikinci: str, yer: str) -> str:
@@ -87,20 +134,49 @@ def _gorunum(kahraman: str, ikinci: str, yer: str) -> str:
     if c and c[0] not in kisi and (_YAPAY.search(c[0]) or not _INSAN.search(c[0])):
         kisi.insert(0, c[0])
     kisi += [x for x in c if _YUZ.search(x) and x not in kisi][:1]
-    yer = _cumleler(yer)[0] if yer else next((x for x in c if x not in kisi and not re.match(r"(?:He|She|It|They|His|Her|Its|Their)\b", x) and _YER.search(x)), "")
+    aday = [x for x in c[1:] if x not in kisi and not _GIYSI.search(x) and not _YUZ.search(x) and not re.match(r"(?:He|She|It|They|His|Her|Its|Their)\b", x)]
+    yer = _cumleler(yer)[0] if yer else next((x for x in aday if _YER.search(x)), aday[0] if aday else "")
     return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi + ([f"Second character: {ikinci}"] if ikinci else [])] + ([_kisalt(yer, YER_SOZCUK)] if yer else []))
 
 
+def _ozne(kahraman: str) -> re.Pattern:
+    """Kahramanın özne olduğu cümlenin başı: zamiri, adı ya da türü ("He", "Selin", "The old keeper")."""
+    ilk = kahraman.split()[0]                       # "Selin is a ..."; "A" ve "The" ad değildir
+    kahraman = re.sub(r"\s+(?:about |nearly )?(?:\d[\d.,]*|an?|one|two|three|half a)[ -](?:met(?:er|re)s?|centimet(?:er|re)s?|cm|m|feet|foot|inch(?:es)?|hand)\b[^,.]*", ",", kahraman, count=1)     # "turtle one metre long"
+    adlar = "|".join(re.escape(x) for x in (_ad(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk) if x) or "-"
+    return re.compile(rf"(?:He|She|It|They)\b|(?:The |An? )?(?:[\w-]+ ){{0,3}}?(?:{adlar})\b", re.I)
+
+
+def _tek_ayir(metin: str) -> tuple[str, str, list[str], str, list[str]]:
+    """Tek sahneli video (5 sn): karşılaştıracak ikinci sahne yok, ayrım özneden yapılır. Baştaki tarif cümleleri kahraman, sonra
+    gelenler dünya, kahramanın bir iş yaptığı ilk cümle eylem, son cümle stildir. Emin olunmazsa hiçbir şey ayrılmaz."""
+    m = IKINCI.search(metin)
+    c = _cumleler(IKINCI.sub("", metin))
+    ayrilmaz = "", "", [metin], "", [""]
+    if len(c) < 4:
+        return ayrilmaz
+    ozne = _ozne(c[0])
+    dunya = next((i for i in range(1, len(c)) if not ozne.match(c[i]) and not _TARIF.match(c[i])), len(c))
+    if m:                                           # ikinci kişinin cümlesi eylemin hemen önündedir
+        eylem = len(_cumleler(metin[:m.start()]))
+    else:
+        eylem = next((i for i in range(dunya + 1, len(c) - 1) if (o := ozne.match(c[i])) and not _DURUM.match(c[i][o.end():])), len(c))
+    if not dunya < eylem < len(c) - 1:
+        return ayrilmaz
+    kahraman = " ".join(c[:dunya])
+    return kahraman, " ".join(c[:eylem]), [" ".join(c[eylem:-1])], c[-1], [""]
+
+
 def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
-    """yerlere_ayir, bir eksiği kapanmış olarak: ana mekânda tek sahne kalınca (2 sahneli video, biri başka yerde) dünya tarifi
-    eyleme yapışık gelir ve öteki sahnenin yeri de boş çıkar. Orada yer ilk cümledir, ana mekânda eylem kahramanın özne olduğu ilk cümleyle başlar."""
+    """yerlere_ayir, iki eksiği kapanmış olarak: tek sahneli video (bkz. _tek_ayir) ve ana mekânda tek sahne kalması. İkincide dünya
+    tarifi eyleme yapışık gelir, öteki sahnenin yeri boş çıkar: yer ilk cümledir, ana mekânda eylem kahramanın özne olduğu ilk cümledir."""
+    if len(sahneler) == 1:
+        return _tek_ayir(sahneler[0])
     kahraman, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     baska = [bool(BASKA_YER.match(o)) for o in ozel]
     if not kahraman or any(yerler) or not any(baska) or baska.count(False) > 1:
         return kahraman, bas, ozel, son, yerler
-    ilk = kahraman.split()[0]                       # "Selin is a ..."; "A" ve "The" ad değildir
-    adlar = "|".join(re.escape(x) for x in (_ad(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk) if x) or "-"
-    ozne = re.compile(rf"(?:He|She|It|They)\b|(?:The |An? )?(?:[\w-]+ ){{0,3}}?(?:{adlar})\b", re.I)
+    ozne = _ozne(kahraman)
     for i, o in enumerate(ozel):
         c = _cumleler(o)
         n = 1 if baska[i] else next((j for j, x in enumerate(c) if ozne.match(x)), 0)
@@ -108,9 +184,10 @@ def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[
     return kahraman, bas, ozel, son, yerler
 
 
-def hareket_metni(sahneler: list[str]) -> dict[str, str]:
-    """{worker'ın sahne metni: Wan'a gidecek kısa metin}: eylem, tempo, stil, kahraman, ikinci kişi ve yer.
-    Metin parçalara ayrılamazsa yalnız yavaşlatan sözler çıkarılır."""
+def hareket_metni(sahneler: list[str], kare: bool = True) -> dict[str, str]:
+    """{worker'ın sahne metni: Wan'a gidecek metin}: eylem, tempo, stil, kahraman, ikinci kişi ve yer.
+    İlk karesi olmayan sahnede (kare=False) görünüm yalnız metinde yazılıdır: hiçbir cümle düşmez, yavaşlatan sözler çıkar,
+    tempo eklenir. Metin parçalara ayrılamazsa da böyledir."""
     farkli = list(dict.fromkeys(sahneler))
     kahraman, bas, ozel, son, yerler = sahneleri_ayir(farkli)
     kisiler = ikinci_ayir(farkli)[1]
@@ -118,11 +195,11 @@ def hareket_metni(sahneler: list[str]) -> dict[str, str]:
     sonuc = {}
     for s, o, yer, ikinci in zip(farkli, ozel, yerler, kisiler):
         eylem = o.strip()[len(yer):].strip()
-        if not kahraman or not eylem:
-            govde = s[:len(s) - len(son)] if son and s.endswith(son) else s
-            sonuc[s] = " ".join(x for x in (_temizle(govde), TEMPO if _HIZLI.search(govde) else SAKIN_TEMPO, stil) if x)
+        if not kahraman:                            # eylem hangi cümle belli değil: hızlı bir cümle varsa odur
+            eylem = next((x for x in _cumleler(eylem) if _hizli(x)), eylem)
+        if not kare or not kahraman or not eylem:
+            sonuc[s] = f'{_temizle(_DURAGAN.sub("film footage", s))} {_tempo(eylem)}'
             continue
         eylem = _eylem(eylem)
-        tempo = TEMPO if _HIZLI.search(_cumleler(eylem)[0]) else SAKIN_TEMPO
-        sonuc[s] = " ".join(x for x in (eylem, tempo, stil, _gorunum(kahraman if yer else bas, ikinci, yer)) if x)
+        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer)) if x)
     return sonuc
