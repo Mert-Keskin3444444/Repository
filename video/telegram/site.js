@@ -9,7 +9,7 @@
 import { VIDEO_AYAR, acikAyarlar } from "./ayar.js";
 import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from "./dizi.js";
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
-import { bolumler as filmBolumleri } from "./film.js";
+import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
 import { ALANLAR, ayarlar, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
@@ -174,7 +174,7 @@ async function diziler(o, gun) {
     }),
     film: {
       gun, sigmayan: film.sigmayan, sn: film.secili.reduce((t, k) => t + sn(k), 0), kuyrukta: kuyruk.find((k) => k.bolumler)?.id || "",
-      bolumler: film.hepsi.map((k) => ({ id: k.id, baslik: k.baslik, sn: sn(k), secili: secili.has(k.id) })),
+      bolumler: film.hepsi.map((k) => ({ id: k.id, baslik: k.baslik, sn: sn(k), secili: secili.has(k.id), eski: !secili.has(k.id) && yenisiVar(film.secili, k) })),
     },
   };
 }

@@ -23,7 +23,7 @@ const ist = () => new Date(Date.now() + 3 * 3600000);
 
 /** /tekrar ile yeniden üretilen video eskisiyle aynı bölümdür: ikisi birden filme girerse aynı hikâye iki kez oynar. */
 const ayniBolum = (x, y) => (x.dizi && y.dizi ? x.dizi.id === y.dizi.id && x.dizi.bolum === y.dizi.bolum : Boolean(x.baslik) && x.baslik === y.baslik);
-const yenisiVar = (secili, k) => secili.some((x) => x !== k && ayniBolum(x, k));
+export const yenisiVar = (secili, k) => secili.some((x) => x.ts > k.ts && ayniBolum(x, k));
 
 /** Aynı dizinin bölümleri filmde art arda ve numara sırasıyla durur; dizi, ilk biten bölümünün yerinde başlar. */
 export function hikayeSirasi(liste, secimler = []) {
