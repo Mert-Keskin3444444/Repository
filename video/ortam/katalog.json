@@ -70,5 +70,13 @@
   "kaynak_url": "https://opengameart.org/content/underwater-or-space-engine-rumble",
   "ad": "Underwater rumble / deep_rumble.ogg",
   "sure": 40.0
+ },
+ {
+  "dosya": "ruzgar.opus",
+  "tur": "ruzgar",
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://archive.org/details/VentAlValleDelOllo",
+  "ad": "Albert Murillo / Viento en el Valle de Ollo",
+  "sure": 40.0
  }
 ]

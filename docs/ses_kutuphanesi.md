@@ -22,6 +22,7 @@ Lisans üç kez denetlenir: kaynak sorgusunda süzgeç, indirmeden önce
 | OpenGameArt sitesi (CC0 süzgeci) | CC0-1.0 | oga_dump'a göre yavaş, yedek. |
 | Kendi kayıtlarımız | `kendi` | Serbest. |
 | **Freesound** | CC0 (sesler) | **KULLANILMIYOR** — Mert üyelik/API anahtarı vermiyor (2026-12-13). Kod yolu kaldırıldı. |
+| **USC Optical Sound Effects (Gold / Red Tape, archive.org)** | CC0 yazıyor | **ALINMAZ.** Eski Hollywood stüdyo sesleri; CC0 etiketini koyan kişi hak sahibi değil, kayıtlar Freesound'da da yayınlanmış (2026-12-24). |
 | **BBC Sound Effects (RemArc)** | — | **ALINMAZ.** Ticari kullanıma kapalı. |
 | Pixabay, Mixkit, ZapSplat | kendi lisansları | Alınmaz: CC0 değil, yeniden dağıtım kısıtlı / atıf yükümlülüğü. |
 | Sonniss GDC bundle | Sonniss royalty-free | 2. kademe, varsayılan KAPALI (`MERT_SFX_KUTUPHANE_KADEME2=1`). |

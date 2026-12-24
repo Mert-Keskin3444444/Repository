@@ -23,10 +23,13 @@ _YAGMUR_SIFATI = (r"heavy|hard|light|cold|warm|steady|soft|gentle|torrential|pou
 _UZAK = r"approach\w*|brew\w*|gather\w*|loom\w*|coming|arriv\w*|building|on the horizon|in the distance|far away"
 _BITTI = r"stopp?\w*|end(?:s|ed|ing)|clear(?:s|ed|ing)|pass(?:es|ed|ing)|fad(?:es|ed|ing)|over\b"
 _SAHTE = re.compile("|".join((
-    r"\b(?:no|without|not|never|after(?: the| a)?|before(?: the| a)?)\s+(?:\w+\s+)?(?:thunder|rain|snow)?(?:storms?|rain|traffic|fire|flames|waves|birds?)\b",
+    r"\b(?:no|without|not|never|after(?: the| a)?|before(?: the| a)?)\s+(?:\w+\s+)?(?:thunder|rain|snow)?(?:storms?|rain|wind|traffic|fire|flames|waves|birds?)\b",
+    # Kıvrılan yol, kurulan saat, rüzgâr çanı ve dinen rüzgâr
+    r"\bwinds? (?:through|around|along|up|down|its|the|his|her|their|between|past|toward\w*|chimes?|instruments?|tunnels?|(?:has |had )?(?:died|dies|drops|dropped|stills|stops|stopped))\b"
+    r"|\bwind-?up\b|\b(?:paths?|roads?|trails?|rivers?|stairs|staircase|stairway|street|track) wind\b",
     r"\b(?:storm|rain|fire|thunder|lightning)[ -](?:lanterns?|lamps?|doors?|drains?|shutters?|barrels?|boots|coats?|gutters?|soaked|slicked|slick|washed|streaked"
     r"|trucks?|engines?|escapes?|extinguishers?|hydrants?|stations?|chas\w+|gr[ae]y|blue|clouds?|troopers?|shaped|bugs?|fast|speed|quick|bolt (?:logo|tattoo|emblem|symbol))\b",
-    r"\b(?:solar|dust|sand|snow|magnetic|meteor|ice|fire)[ -]storms?\b", r"\bstorms? of (?!rain|thunder|lightning)\w+", r"\bstormy (?:eyes|gaze|face|mood|expression|look|temper)\b",
+    r"\b(?:solar|magnetic|meteor|ice|fire)[ -]storms?\b|\b(?<=dust )storms?\b|\b(?<=sand )storms?\b|\b(?<=snow )storms?\b", r"\bstorms? of (?!rain|thunder|lightning)\w+", r"\bstormy (?:eyes|gaze|face|mood|expression|look|temper)\b",
     # Yağan şey yağmur değil: "sparks rain down", "dust rains from the ceiling", "a rain of petals"
     r"\brains? of \w+", r"(?<!\bthe )(?<!\bmonsoon )\brains\b", r"\b\w*[^\Ws]s rain\b(?!-)",
     rf"\b(?!(?:{_YAGMUR_SIFATI})\b)\w+ rain (?:down|from)\b",
@@ -45,6 +48,7 @@ _SAHTE = re.compile("|".join((
     r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
     r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
+_ESINTI = r"winds?|windy|windswept|gusts?|blizzard|sandstorm|dust storm"
 _KELIME = {
     "sualti": r"underwater|undersea|sea ?floor|ocean floor|seabed|coral reefs?|beneath the (?:waves|surface of the (?:sea|ocean))",
     "firtina": r"thunder(?:storms?|claps?)?|lightning|storm|stormy|rainstorms?|hurricane|typhoon|tempest",
@@ -56,8 +60,11 @@ _KELIME = {
     "trafik": r"traffic|highway|freeway|taxis?|downtown|busy (?:\w+ )?(?:street|avenue|road)s?",
     "kus": r"(?:rain)?forests?|woods|woodlands?|jungle|meadows?|birdsong|(?:singing|chirping) birds?",
     "gece": r"crickets",
+    "ruzgar": _ESINTI + r"|mountain (?:pass|peak|ridge|summit|slope|top|path|trail|ledge)s?|mountainside|mountaintop|cliffs?|canyon|gorge|chasm|ravine|deserts?|dunes"
+              r"|steppe|tundra|glaciers?|above the clouds|(?:through|across) the (?:open )?sky",
 }
 _KELIME = {ad: re.compile(rf"\b(?:{k})\b", re.I) for ad, k in _KELIME.items()}
+_ESINTI = re.compile(rf"\b(?:{_ESINTI})\b", re.I)
 _UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar)\b", re.I)
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
@@ -65,10 +72,10 @@ _AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)
 _GECE = re.compile(r"\b(?:night|midnight|moonlit|moonlight|nighttime)\b", re.I)
 _ACIK = re.compile(r"\b(?:clear|cloudless|sunny|bright blue) (?:\w+ )?sk(?:y|ies)\b|\bbright sun(?:ny|light|shine)?\b|\bsunny\b", re.I)
 _KIS = re.compile(r"\b(?:snow\w*|winter\w*|frozen|icy|blizzard)\b", re.I)
-_IC = re.compile(r"\b(?:\w*rooms?|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
+_IC = re.compile(r"\b(?:\w*rooms?|studio|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
                  r"|corridor|office|bakery|factory|hospital|apartment|spaceship|spacecraft|submarine|warehouse|theat(?:er|re)|church|prison|cell)\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
-_HAVA, _MEKAN = ("firtina", "yagmur"), ("dalga", "dere", "magara", "trafik", "kus", "gece")
+_HAVA, _MEKAN = ("firtina", "yagmur"), ("dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
 _ICERIDE_NET = {"magara", "sualti"}         # sesin kendisi içeride
 
 
@@ -84,6 +91,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var -= {"trafik"}
     if _ACIK.search(yer):                           # açık havada "thunder" bir benzetme ya da ayak sesidir
         var -= set(_HAVA)
+    if var & set(_HAVA):                            # fırtınanın ve yağmurun kendi rüzgârı var
+        var -= {"ruzgar"}
     if "sualti" in var:
         return [("sualti", False, 0.0)]
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
@@ -95,6 +104,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     if re.search(r"\bfrozen\b", metin, re.I):
         var -= {"dalga"}
     icerde = bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(yer.split(",")[0])))
+    if icerde and not _ESINTI.search(metin):        # odadan görünen uçurum esmez
+        var -= {"ruzgar"}
     sec = [next((a for a in _HAVA if a in var), None), next((a for a in _MEKAN if a in var), None)]
     if icerde:                                      # önce odanın kendi sesi
         sec.sort(key=lambda a: a not in _ICERIDE_NET)
