@@ -1444,6 +1444,32 @@ test("nesnenin rengi cümlenin sonraki parçasında yazılıysa kusur sayılmaz,
   assert.match(await uret("A loaf rests on a peel"), /ana nesnenin rengi/);
 });
 
+test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
+  const uret = async (nesne, degis = () => {}) => {
+    const p = { ...paket(3), nesne };
+    p.sahneler[0].prompt = `It lifts the lantern toward the door. ${p.sahneler[0].prompt}`;
+    p.sahneler[2].prompt = `It hangs the lantern on the door. ${p.sahneler[2].prompt}`;
+    p.sahneler[1].prompt = p.sahneler[1].prompt.replaceAll("lantern", "amber");
+    p.sahneler[1].ara = "Rust flakes fall from the swinging handle. Macro insert shot of the lantern in the copper claw, eye-level, shallow depth of field, gentle push-in";
+    degis(p);
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const CUMLE = "Key object: the storm lantern, a small dented brass lantern with a round red glass and a wire handle. ";
+  const nesne = { ad: "The storm lantern", tarif: "A small dented brass lantern with a round red glass and a wire handle, its lamp still unlit." };
+  const is = await uret(nesne);
+  assert.deepEqual(is.kusurlar, []);
+  assert.deepEqual(is.sahne_promptlari.map((x) => x.includes(CUMLE)), [true, false, true]);
+  assert.ok(is.sahne_promptlari[0].startsWith(`${is.karakter}. ${is.dunya}. ${CUMLE}It lifts the lantern`));
+  assert.ok(is.ara_cekimler[0].prompt.startsWith(`${is.karakter}. ${is.dunya}. ${CUMLE}Rust flakes fall`));
+  assert.match((await uret(nesne, (p) => { p.sahneler = paket(3).sahneler; p.dunya = "A misty pine forest with one round moss-covered stone door taller than a man, warm light"; p.sahneler.forEach((x) => { x.prompt = x.prompt.replaceAll("lantern", "amber"); }); })).kusurlar.join(), /ana nesnesi hiçbir sahnede/);
+  // Tarifsiz nesne cümle olmaz, kusur olarak editöre gider.
+  const eksik = await uret({ ad: "the lantern", tarif: "old" });
+  assert.ok(!eksik.sahne_promptlari.join().includes("Key object"));
+  assert.match(eksik.kusurlar.join(), /ana nesne/);
+});
+
 test("sabit kahramanlı videoda (Pıt, dizinin sonraki bölümü) ikinci kişi de tarifiyle çizilir, tarifi yoksa kusur sayılır", async () => {
   const uret = async (ikinci) => {
     const p = { ...paket(3), ikinci };

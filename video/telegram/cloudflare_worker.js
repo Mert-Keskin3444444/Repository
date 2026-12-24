@@ -671,6 +671,18 @@ function ikinciKisi(ikinci, karakter) {
   const aranan = new RegExp(`\\b${new RegExp(`\\b${son}\\b`, "i").test(karakter) ? ad : son}\\b`, "i");
   return { geciyor: (sahne) => aranan.test(sahne) || yanKisiVar(sahne, karakter), cumle: `Second character: the ${ad}, ${tarif.replace(/^(A|An|The)\b/, (a) => a.toLowerCase())}` };
 }
+// Olayın ana nesnesi: kare kodu (otonom_kareler.py NESNE) tek görselini bu cümleden çizer ve onu anan her sahneye referans verir;
+// yalnız adı yazılan banka kartı bir sahnede banknot, ötekinde ışıklı levha çiziliyordu. Cümle her sahnede aynıdır, bu yüzden
+// olayla değişen hâli (yanık, açık, kırık) taşımaz.
+const NESNE_HALI = /\b(?:(?:un)?lit|burning|blazing|glowing|extinguished|open(?:ed)?|closed|shut|broken|shattered|empty|full)\b/i;
+function anaNesne(nesne, karakter) {
+  const ad = tekSatir(nesne?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
+  const tarif = parcaAt(tekSatir(nesne?.tarif).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x)).replace(/[.,\s]*$/, "").trim();
+  const son = ad.split(/\s+/).at(-1);
+  if (!ad || kelimeSay(ad) > 4 || kelimeSay(tarif) < 5 || new RegExp(`\\b${son}\\b`, "i").test(tarifBasi(karakter))) return null;
+  const aranan = new RegExp(`\\b${son}(?:e?s)?\\b`, "i");
+  return { geciyor: (x) => aranan.test(x), cumle: `Key object: the ${ad}, ${tarif.replace(/^(A|An|The)\b/, (a) => a.toLowerCase())}` };
+}
 // Mekân tarifi de her sahneye eklenir: sahne içeri girer ama tarif yalnız dışarıyı anlatırsa olay dışarıda çizilir.
 const IC_MEKAN = /\b(room|ceiling|corridor|hallway|chamber|attic|basement|cellar|interior|indoors?)\b/i;
 const IC_DUNYA = /\b(\w*rooms?|inside|hall|cave|cavern|tunnel|cabin|cockpit|workshop|kitchen|library|laboratory|lab|station|temple|museum|factory|bakery|office|spaceship|spacecraft|hospital|apartment|garage|shop|store|studio|submarine|elevator|restaurant|cafe|prison|cell|gym|warehouse|theater|theatre|church|school|bunker|mine|greenhouse)\b/i;
@@ -903,8 +915,8 @@ const YEDEK_KAMERA = [
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), varsa ikinci kişi, sahne, görsel stil. Sınır aşılırsa sahneden TAM cümle atılır.
 // Eylem (ilk cümle) ve kamera hiç atılmaz: ikisi de düşünce sahne donuk çıkıyor. Kamera yazılmamışsa sıradaki hazır hareket eklenir.
-function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ikinci = "") {
-  const birlestir = (x) => [karakter, dunya, ikinci, x.join(" ").replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".";
+function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = []) {
+  const birlestir = (x) => [karakter, dunya, ...ekler, x.join(" ").replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".";
   const cumleler = cumlele(sahne);
   let kamera = cumleler.findLastIndex((c) => KAMERA.test(c));
   if (kamera < 0) {
@@ -1020,7 +1032,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   const yapay = yapayMi(tarif);
   // Tüylü ya da metal kahramana insan derisi çizilmesin.
   const gorsel = insanMi(tarif) && !hayvan && !yapay ? stil.gorsel || "" : (stil.gorsel || "").replace(/visible skin (?:pores|and surface texture)/, "true-to-life surface texture");
-  const nesne = tekSatir(p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
+  const nesne = tekSatir(p?.nesne?.ad ?? p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
   const esitle = (x) => sabahiEsitle(x, String(p?.dunya));
   const hamDunya = parcaAt(cumleAt(suz(esitle(tekSatir(p?.dunya))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
   const vakit = ilkVakit(hamDunya);
@@ -1043,15 +1055,16 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
   if (ham.length < sahneSayisi) return null;
   const ikinci = ikinciKisi(p?.ikinci, karakter);
+  const esya = anaNesne(p?.nesne, karakter);
   const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya);
   const sahneler = ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     eylem: x.prompt,
     // Kahraman, mekân/ana nesne ve görsel stil her sahnede birebir aynı: model bunları sahneden sahneye değiştirmesin.
     // Sahne metni "Inside" ile başlarsa kare kodu onu yer cümlesi sanır.
-    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel, i, ikinci?.geciyor(x.prompt) ? ikinci.cumle : ""),
+    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel, i, [ikinci, esya].filter((e) => e?.geciyor(x.prompt)).map((e) => e.cumle)),
   }));
-  const araKur = (ara, i) => [karakter, yerler[i] || dunya, ara, gorsel].filter(Boolean).join(". ") + ".";
+  const araKur = (ara, i) => [karakter, yerler[i] || dunya, esya?.geciyor(ara) ? esya.cumle : "", ara, gorsel].filter(Boolean).join(". ") + ".";
   const ara_cekimler = araPlanlari(ham.slice(0, sahneSayisi), { hayvan, vakitsiz, suz, yapay, kur: araKur }).filter((x) => x.prompt.length <= PROMPT_MAX_HARF);
   // Türkçe sızmış prompt'u video modeli anlamaz.
   if (sahneler.some((x) => /[ğşıİĞŞ]/.test(x.prompt))) return null;
@@ -1085,7 +1098,9 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya) && ham.slice(0, sahneSayisi).some((x, i) => !yerler[i] && IC_MEKAN.test(x.prompt))) kusurlar.push("sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor");
   if (cekim.some((x, i) => !yerler[i] && yeriTutmayan(x, dunya))) kusurlar.push("sahne havada veya su altında geçiyor ama yer alanı boş (ilk sahne de öyleyse dunya zemini değil orayı anlatsın)");
   if (p?.nesne === undefined) kusurlar.push("nesne alanı yazılmamış");
-  else if (nesne) {
+  else if (esya) {
+    if (!cekim.some((x) => esya.geciyor(x))) kusurlar.push("olayın ana nesnesi hiçbir sahnede yok");
+  } else if (nesne) {
     // Kart, dunya'da hiç tarif edilmeyince bir sahnede banknot, ötekinde ışıklı levha olarak çizildi (0x5t4fmc).
     // Nesneyle başlayan cümlede renk ve malzeme sonraki parçada da olabilir ("A round loaf, pale and dusted with flour").
     const adi = new RegExp(`\\b${nesne.replace(/[^\w-]/g, "")}`, "i");
@@ -1127,7 +1142,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce, i
       "2. Kahramanın kıyafeti, eşyası ve yaşı karakter alanıyla aynı mı? Prompt'lar kıyafet değiştirmesin. İkinci bir kişi varsa ikinci alanı ({\"ad\", \"tarif\"}: yaş, saç, giysi) dolu olsun ve her prompt onu aynı adla ansın.\n" +
       "3. Her sahne öncekinin bıraktığı yerden mi sürüyor, dolu ara alanı kendi sahnesinin aynı anını mı gösteriyor? Elindeki nesne sebepsiz kaybolup belirmesin. Hikâyede yakılacak, açılacak veya kırılacak şey baştan yanık, açık veya kırık olmasın: dunya başlangıç hâlini söylesin.\n" +
       "4. Her seslendirme cümlesi kendi prompt'undaki eylemle AYNI ana mı ait (görüneni kelimesi kelimesine tekrar etmesi gerekmez, ama söz \"suya gömülüyorum\" derken görüntüde kenara çekilmesin)? Bütün cümleler aynı anlatıcı ve aynı zaman kipinde mi?\n" +
-      "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor? Sözde anılan iş (ip kesmek, düğmeye basmak) o sahnenin prompt'unda da var mı, ana nesne dunya'da rengi, malzemesi ve biçimiyle tarifli mi? Konudaki olay (düşen kart) gerçekten gösteriliyor mu, kapak yazısı videodaki nesneyi ya da olayı mı anıyor? Robotta ter ve deri yok; özel adın eki tam (\"Selin'in yüzünde\").\n" +
+      "5. Başlık, açıklama ve ilk yorum yalnız videoda gerçekten görünen kişi, yer ve olaylardan mı söz ediyor? Aynı şey her yerde aynı adla mı geçiyor? Sözde anılan iş (ip kesmek, düğmeye basmak) o sahnenin prompt'unda da var mı, ana nesne, nesne alanında ({\"ad\", \"tarif\"}) rengi, malzemesi ve biçimiyle tarifli mi? Konudaki olay (düşen kart) gerçekten gösteriliyor mu, kapak yazısı videodaki nesneyi ya da olayı mı anıyor? Robotta ter ve deri yok; özel adın eki tam (\"Selin'in yüzünde\").\n" +
       `6. Işık, renk, kahramanın hâli ve anlatım dili hikâyenin duygusuyla ve şu tarzla uyumlu mu: ${stil.yon}?\n` +
       "7. Her seslendirme, akıcı ve doğal bir Türkçe cümle mi? Virgülden sonra eklenmiş kopuk sıfat veya zarfı (\"ayna bulur, eski.\") cümlenin içine al (\"eski bir ayna bulur\"). Türkçede olmayan veya yanlış türetilmiş sözcüğü doğrusuyla değiştir (\"görüşünü bulutsa da\" değil \"görüşünü kapatsa da\"); olmayacak işi düzelt (ışık yankılanmaz, kart katlanmaz). Bütün cümleler aynı kalıpta olmasın; her cümle çekimli fiille bitsin; en az biri gerçek soru (mı, neden, nasıl), en az biri ünlem olsun.\n" +
       "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı, kaslı gövde, zırh ve giysi yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
@@ -1281,8 +1296,8 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     "Işık, renk ve kahramanın hâli hikâyenin duygusunu taşısın; konuda verilen ayrıntılara aynen uy. Bütün alanlar İngilizce.\n\nJSON alanları:\n" +
     '"karakter": kahramanın 32-42 kelimelik sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay); giysisinde veya eşyasında dünyanın renklerinde bulunmayan TEK doygun renk olsun. "A man in his ..." gibi cümleyle başla, etiket listesi ve hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: "two feathered wings folded against its body, standing on two taloned feet"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, "arm", "hand", "finger" sözcüklerini hiçbir alanda, olumsuz kalıpta bile ANMA (model anılanı çizer); places, gives, hugs gibi el işi yapmasın: konar, kanadını kapatır, eşyayı gagası, pençesi veya patisiyle tutar ("lands on its two feet", "grips it in its beak"). Kahraman yoksa ana nesneyi tarif et.\n' +
     '"ikinci": hikâyede ikinci kişi yoksa null; varsa {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the shepherd boy"), "tarif": 15-22 kelimelik görünüm: yaş, saç, yüz, kahramanınkinden farklı giysi ve renkleri}. Geçtiği sahnelere otomatik eklenir.\n' +
-    '"dunya": 38-50 kelimelik sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; ana nesne varsa kendi cümlesinde boyu, biçimi, malzemesi, rengi, aşınması ve hikâyenin BAŞINDAKİ hâli (sonradan yakılacak fener: "its lamp dark and unlit"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
-    '"nesne": olayın ana nesnesinin kısa adı ("control panel"); dunya\'da rengi, malzemesi ve biçimiyle tarif edilsin, prompt\'larda aynen geçsin; yoksa null.\n' +
+    '"dunya": 38-50 kelimelik sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; ana nesne burada duruyorsa yalnız yeri ve hikâyenin BAŞINDAKİ hâli ("the lantern hangs unlit on its hook"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
+    '"nesne": hikâyedeki ipucu ya da olayın döndüğü tek eşya: {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the bank card"), "tarif": 10-18 kelimelik görünüm: boyu, biçimi, malzemesi, rengi, aşınması ("a thin deep blue plastic card with a small silver chip and scratched edges")}. Bütünü tek başına kadraja sığan eşya veya araç olsun, yapı ve yer değil; sonradan değişecek hâlini (yanık, açık, kırık) buraya yazma, onu prompt söyler. Geçtiği sahnelere otomatik eklenir; ilk sahnede ve finalde görünsün. Yoksa null.\n' +
     `"sahneler": tam ${n} öğelik dizi; i. öğe hikâyenin i. olayını gösterir: {"yer","prompt"${sade ? "" : ',"ara"'}}.\n` +
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); iki sahnede geçiyorsa cümle harfi harfine aynı olsun. Düşerken, uçarken veya su altında zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"). İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı paragraf. Cümle sırası:\n" +
