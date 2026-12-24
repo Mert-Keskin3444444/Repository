@@ -39,6 +39,8 @@ export const diziKonusu = (konu, d) =>
   (d.anlatici ? `Dizinin anlatıcı sesi hep "${d.anlatici}", sözler o tona uysun. ` : "") +
   "Bölüm tek başına da anlaşılsın, kendi olayı sonuçlansın; son cümle sonraki bölüm için tek bir merak bıraksın.";
 
+// Ana eşyanın tarifi (cloudflare_worker.js anaNesne): eylem değildir, bölümün bittiği görüntü sayılmaz.
+const NESNE = /\bKey object: .+?[.!?](?=\s|$)/;
 const IKINCI = /\bSecond character: (the ([^,]+), .+?)([.!?])(?=\s|$)/;
 const cumleler = (x) => x.split(/(?<=[.!?])\s+/).filter(Boolean);
 
@@ -51,7 +53,7 @@ export function bolumNotu(is, karakter = is.karakter || "") {
   const metinler = (is.sahne_promptlari || []).map(String);
   const kisiler = [];
   for (const [, tarif, ad] of metinler.map((x) => x.match(IKINCI)).filter(Boolean)) if (!kisiler.some((k) => k.ad === ad)) kisiler.push({ ad, tarif });
-  const sahneler = metinler.map((x) => (karakter && x.startsWith(karakter) ? x.slice(karakter.length).replace(/^[.\s]+/, "") : "").replace(IKINCI, "").replace(/\s+/g, " "));
+  const sahneler = metinler.map((x) => (karakter && x.startsWith(karakter) ? x.slice(karakter.length).replace(/^[.\s]+/, "") : "").replace(IKINCI, "").replace(NESNE, "").replace(/\s+/g, " "));
   const yerler = sahneler.map((x) => x.match(/^(?:Inside|Elsewhere)\b[^.]*\./)?.[0] || "");
   let dunya = is.dunya || "";
   if (!dunya) {
