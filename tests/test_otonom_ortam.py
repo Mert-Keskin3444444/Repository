@@ -48,7 +48,7 @@ def test_yere_uyan_ses(yer, beklenen):
     "A painting of a stormy sea on a white wall", "Her hair moves like ocean waves", "A sea-green dress", "A snow globe", "A dust storm on Mars",
     "A red raincoat on a hook", "Rain boots by the door", "A fire truck and a fire station", "A bird house on a desk", "A season of research",
     "Wooden shelves and a forest green sofa", "A meteor rain of petals", "A path winds through the village", "He winds the clock", "A wind-up toy", "Wind chimes on a porch", "No wind at all",
-    "The wind has died", "Inside an office, desert outside the window", "A room with a view, tall cliffs outside", "Deserted hallway", "A window", "A sandy yard",
+    "The wind has died", "Droplets form a thin stream that runs down the glass", "A small stream running down the window", "Inside an office, desert outside the window", "A room with a view, tall cliffs outside", "Deserted hallway", "A window", "A sandy yard",
     "Dust rains from the ceiling", "Sparks rain down", "Coins rain from the ceiling", "Arrows rain down on them", "Glowing ash rain down around her",
     "Embers raining over the square", "He storms out of the room", "He storms the gate", "The soldiers storm the gate", "The thunder of hooves",
     "Thundering horses", "Hooves thunder past", "Rain has just stopped, puddles on the street", "The storm has passed", "A storm is approaching on the horizon",

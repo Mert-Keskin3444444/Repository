@@ -27,7 +27,7 @@ ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
 MUZIK_ARA_DB = -9.0     # uzun boşlukta müzik sözün bu kadar altına yükselir; söz sürerken seviye değişmez (-20)
 MAKS_TEMPO = 1.12       # bunun üstü duyulur biçimde hızlanır
-MAKS_UZATMA = 1.12      # kareler 24->60 aradeğerlenirken %12 yavaşlama göze görünmez
+MAKS_UZATMA = 1.03      # görüntü anlatıma uysun diye fark edilir biçimde yavaşlatılmaz (Mert, 24 Aralık: "hep yavaşlama görüyorum")
 KELIME_SN = 3.2         # tempo + uzatma ile bile sığmayacak metin eşiği
 
 VOXCPM_PY = "/workspace/envs/voxcpm/bin/python"

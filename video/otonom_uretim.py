@@ -332,9 +332,10 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
     import kodlayici
 
     zincir = [f"scale={w}:{h}:flags=lanczos", "setsar=1"]
+    karar = max(0.45, yer.kuyruk + 0.1)     # beklenen son kare donmuş görünmesin, kararmanın altında kalsın
     if yer.kuyruk > 0:
         zincir.append(f"tpad=stop_mode=clone:stop_duration={yer.kuyruk + .1:.3f}")
-    zincir += [f"ass={ass}:fontsdir={KOK / 'fonts'}", f"fade=t=out:st={yer.sure - .45:.3f}:d=0.45", f"fps={FPS}", "format=yuv420p"]
+    zincir += [f"ass={ass}:fontsdir={KOK / 'fonts'}", f"fade=t=out:st={yer.sure - karar:.3f}:d={karar:.3f}", f"fps={FPS}", "format=yuv420p"]
     son = ["-map", "0:v:0", "-map", "1:a:0", "-t", f"{yer.sure:.3f}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart"]
     gecici = out + ".yarim.mp4"

@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import otonom_dit_hiz
+import otonom_hareket
 
 VARSAYILAN_MODEL = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 LORA_KLASORLERI = ("/workspace/hf/loras", "/workspace/loras")
@@ -369,7 +370,7 @@ def main() -> int:
     profil = model_profili(model_id)
     w, h = boyutlar(a.resolution, a.dikey, profil.kat)
     promptlar = parca_promptlari(a.prompt, max(1, a.chunks))
-    negatif = "，".join(x for x in (WAN_NEGATIF, a.negative.strip()) if x)
+    negatif = "，".join(x for x in (WAN_NEGATIF, otonom_hareket.NEGATIF, a.negative.strip()) if x)
     lora = lora_ciftini_bul() if profil is PROFIL_A14B else None
 
     adim = int(os.environ.get("MERT_WAN_STEPS") or (8 if lora else profil.adim))
@@ -381,6 +382,8 @@ def main() -> int:
         with open(a.kareler, encoding="utf-8") as f:
             sahne_kareleri = json.load(f)["kareler"]
         kareler_ilk = [sahne_kareleri[j] for j in parca_sahneleri(len(sahnelere_ayir(a.prompt)), len(promptlar))]
+        metin = otonom_hareket.hareket_metni(promptlar)     # görünüm ilk karede var: Wan'a önce eylem söylenir
+        promptlar = [metin[p] for p in promptlar]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in kareler_ilk] if kareler_ilk else a.zincir
     ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak]).encode()).hexdigest()[:8]
     os.makedirs(a.out_dir, exist_ok=True)
