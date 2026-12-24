@@ -610,6 +610,91 @@ test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan
   }
 });
 
+const KARTAL = "An ancient golden eagle with dark brown feathers, sharp amber eyes, a hooked grey beak, two feathered wings and two taloned feet";
+const COBAN = { ad: "the shepherd boy", tarif: "A ten-year-old with short black hair, a brown wool tunic, grey trousers and rope sandals" };
+const uret = async (degistir, konu = "kapı") => {
+  const p = paket(3);
+  degistir(p);
+  const b = kur({ groq: () => p });
+  await b.dokun(`/uret ${konu}`);
+  return { son: b.son().text, is: b.kuyruk()[0] };
+};
+
+test("kartal videosu: hayvana insan bedeni, zırhı ve yazıyla insan yaşı verilmez; çizgi film ve konudaki giysi serbest", async () => {
+  const bedenli = /insan bedeni/;
+  for (const tarif of [`${KARTAL}, a muscular body`, `${KARTAL}, chest covered in weathered bronze armor plates`, `${KARTAL}, a broad-shouldered torso`]) {
+    assert.match((await uret((p) => { p.karakter = tarif; })).son, bedenli);
+  }
+  assert.match((await uret((p) => { p.karakter = KARTAL.replace("eagle", "eagle, about fifteen years old,"); })).son, /insan yaşı/);
+  assert.match((await uret((p) => { p.karakter = KARTAL.replace("ancient", "22\u2011year\u2011old"); })).son, /insan yaşı/);
+  assert.doesNotMatch((await uret((p) => { p.karakter = KARTAL; })).son, /⚠️/);
+  assert.doesNotMatch((await uret((p) => { p.karakter = `${KARTAL}, a small bronze armor plate`; }, "zırhlı kartal")).son, /⚠️/);
+  assert.doesNotMatch((await uret((p) => { p.karakter = "A small red fox with a white chest, bright green eyes, a blue jacket and a brass button"; p.tarz = "pixar"; })).son, /⚠️/);
+  assert.doesNotMatch((await uret((p) => { p.karakter = "A muscular black horse with a glossy coat, a long wavy mane, dark eyes and a white star"; })).son, /⚠️/);
+});
+
+test("ikinci kişi geçtiği her sahnede aynı tek cümleyle, yer ile eylemin arasında yazılır; tarifi yoksa kusurdur", async () => {
+  const cocuklu = (p) => {
+    p.karakter = KARTAL;
+    for (const i of [1, 2]) p.sahneler[i].prompt = `It lands beside the shepherd boy and he grips its feathers with both hands. ${p.sahneler[i].prompt}`;
+  };
+  assert.match((await uret(cocuklu)).son, /ikinci kişi var/);
+  const { son, is } = await uret((p) => { cocuklu(p); p.ikinci = COBAN; });
+  assert.doesNotMatch(son, /⚠️/);
+  const cumle = "Second character: the shepherd boy, a ten-year-old with short black hair, a brown wool tunic, grey trousers and rope sandals.";
+  assert.ok(!is.sahne_promptlari[0].includes("Second character"));
+  for (const i of [1, 2]) assert.ok(is.sahne_promptlari[i].includes(`deep green shadows. ${cumle} It lands beside`), is.sahne_promptlari[i]);
+
+  const adam = "A 70-year-old fisherman with a grey beard, rough hands, a yellow raincoat and a small dog badge";
+  const insanli = (cumle2) => (p) => { p.karakter = adam; for (const s of p.sahneler) s.prompt = s.prompt.replaceAll("It walks", "He walks"); p.sahneler[1].prompt = `${cumle2} ${p.sahneler[1].prompt}`; };
+  assert.doesNotMatch((await uret(insanli("The old man pulls the rope past a faded photograph of a girl."))).son, /⚠️/);
+  assert.match((await uret(insanli("He pulls the girl out of the water."))).son, /ikinci kişi var/);
+});
+
+test("hayvana el işi yaptırılmaz; bir sahnede tek çekim ölçeği kalır", async () => {
+  const kartalli = (metin) => (p) => { p.karakter = KARTAL; p.ikinci = COBAN; p.sahneler[1].prompt = `${metin} ${p.sahneler[1].prompt}`; };
+  assert.match((await uret(kartalli("The eagle gently places the boy on a ledge, its talons releasing him."))).son, /el işi/);
+  for (const metin of [
+    "The eagle lands on a flat stone ledge and folds its wings beside the boy.",
+    "The eagle lowers its head while the shepherd boy hugs its neck.",
+    "The eagle lands hard as the old bridge gives way.",
+  ]) assert.doesNotMatch((await uret(kartalli(metin))).son, /⚠️/, metin);
+
+  const cekim = (ilk, ek) => (p) => { p.sahneler[1].prompt = `${ilk} ${p.sahneler[1].prompt} ${ek}`; };
+  const { son, is } = await uret(cekim("It climbs over the wet stones.", "Close-up of the glowing amber eye. An over-the-shoulder tracking shot follows it."));
+  assert.doesNotMatch(son, /⚠️/);
+  assert.doesNotMatch(is.sahne_promptlari[1], /Close-up/);
+  assert.match(is.sahne_promptlari[1], /over-the-shoulder tracking shot follows it/);
+  assert.match((await uret(cekim("Close-up of the eye as it climbs over the stones.", "An over-the-shoulder tracking shot follows it."))).son, /iki ayrı çekim/);
+});
+
+test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {
+  const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
+  for (const [metin, uyari] of [
+    ["Kartal birden yön değiştirip küçük çocuğu kara bulutların üstüne taşıdı?", /soru işareti/],
+    ["Kartal köprünün üstünden geçip korkan çocuğu alarak uzaklara doğru kaçtı?", /soru işareti/],
+    ["Köprü tam çökerken kartal aniden kanat çırptı ve hızla yukarı!", /fiilsiz/],
+    ["Kartal son anda yetişip düşen çocuğu tuttu güçlü ve kararlı.", /fiilsiz/],
+  ]) assert.match((await soz(metin)).son, uyari, metin);
+  for (const metin of [
+    "Peki bu eski köprü ikisini birden karşı kıyıya kadar taşıyabilir miydi?",
+    "Ya eski köprü ikisi birden karşı kıyıya varmadan çökerse o zaman?",
+    "Bu karanlık vadide küçük çocuğu ondan önce kim bulup kurtarabilirdi ki?",
+    "Kartal küçük çocuğu kaptı ve güçlü kanatlarını açıp uzaklara doğru süzüldü!",
+  ]) assert.doesNotMatch((await soz(metin)).son, /⚠️/, metin);
+  // AI düzeltmezse bile soru tonuyla okunmaz.
+  assert.match((await soz("Kartal birden yön değiştirip küçük çocuğu kara bulutların üstüne taşıdı?")).is.seslendirmeler[1], /taşıdı\.$/);
+});
+
+test("büyük harfli başlık düzeltilir, sonucu söyleyen başlık kusurdur", async () => {
+  const buyuk = await uret((p) => { p.baslik = "KARTALIN GÖKYÜZÜNDEKİ MUCİZESİ: IŞIK VE ÇOBAN"; });
+  assert.equal(buyuk.is.baslik, "Kartalın Gökyüzündeki Mucizesi: Işık ve Çoban");
+  assert.doesNotMatch(buyuk.son, /⚠️/);
+  assert.match((await uret((p) => { p.baslik = "KARTALIN GÖKYÜZÜNDEKİ MUCİZE: ÇOBAN ÇOCUĞU KURTARILDI"; })).son, /sonucu baştan/);
+  assert.doesNotMatch((await uret((p) => { p.baslik = "Kartal Çoban Çocuğu Son Anda Kurtardı mı?"; })).son, /⚠️/);
+  assert.equal((await uret((p) => { p.baslik = "NASA'nın Kayıp Işığı Nereye Gitti?"; })).is.baslik, "NASA'nın Kayıp Işığı Nereye Gitti?");
+});
+
 test("yalnız duran veya bakan sahne ve olay örgüsü olmayan senaryo yeniden yazdırılır; hareketli sahneye dokunulmaz", async () => {
   const sahneli = (metin) => { const p = paket(3); p.sahneler[1].prompt = metin + " Warm lantern light rolls over wet leaves and mossy stones in the forest.".repeat(8); return p; };
   for (const [p, uyari] of [
