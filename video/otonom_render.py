@@ -270,12 +270,15 @@ def karosuz_coz(vae) -> None:
 # hâli zaten doğal hızdaydı. Bu yüzden yalnız gerçekçi görüntüde koşan insana uygulanır.
 YUMUSAK_PAY, YUMUSAK_KAT = 0.1, 2.5
 _YONE = r"(?:across|along|through|toward\w*|down|up|out|past|after|away|forward|for|into|to|back)"
-_KOSU = (r"(?:(?:runs|sprints|dashes|jogs)\b(?!\s+(?:the|an?|his|her|their)\b(?!\s+(?:length|last|final)\b))"
-         rf"|(?:races|bolts|charges)\s+{_YONE}\b|chases\b|breaks into a (?:run|sprint)\b"
-         r"|(?:is|are|keeps|starts)\s+(?:\w+ly\s+)?(?:running|sprinting|dashing|jogging)\b)")
+_KOSU = (r"(?:(?:runs?|sprints?|dash(?:es)?|jogs?)\b(?!\s+(?:the|an?|his|her|their)\b(?!\s+(?:length|last|final)\b))"
+         rf"|(?:races?|bolts?|charges?)\s+{_YONE}\b|chases?\b|breaks? into a (?:run|sprint)\b"
+         r"|(?:is|are|keeps?|starts?)\s+(?:\w+ly\s+)?(?:running|sprinting|dashing|jogging)\b)")
 # Özne: "He", "The old postman", "The woman in red"; "The man's dog" değil. Fiille arasında yalnız niteleme, zarf ya da "... and" olabilir
 _KISI = (r"(?:he|she|they|(?:(?:the|an?|one|two|three|another)\s+)?(?:(?!(?:the|an?|his|her|its|their|and|or|as|to|of|in|on|at|by|with|\w+ing)\b)[\w'’-]+,?\s+){0,4}?"
-         r"(?:\w*(?:man|woman|men|women|boy|girl)|child|children|person|guy|lady|teenager|father|mother|worker|soldier|knight|king|queen))\b(?!['’])")
+         r"(?:\w*(?:man|woman|men|women)|children|people|couple|princess|witch|(?:\w*(?:boy|girl)|child|kid|son|daughter|brother|sister|friend|twin|person|guy|lady|ladies|teenager|"
+         r"father|mother|grandfather|grandmother|\w*keeper|worker|soldier|knight|king|queen|prince|astronaut|captain|sailor|pilot|doctor|nurse|chef|farmer|detective|explorer|"
+         r"scientist|wizard|engineer|teacher|student|mechanic|electrician|technician|baker|driver|guard|artist|musician|builder|carpenter|writer|courier|officer|firefighter|"
+         r"programmer|waiter|waitress|watchmaker|librarian|miner|diver|runner|athlete|thief|hero|heroine)s?))\b(?!['’])")
 
 
 def kosuyor(metin: str) -> bool:

@@ -127,11 +127,14 @@ def test_kosan_insanda_ilk_kare_yalniz_ilk_adimlarda_yumusar(tmp_path):
 KOSAN = ("The young man sprints up the wet stone steps of the lighthouse, his boots slamming against the slick surface.", "The tall man runs down the street.",
          "Breathing hard, she runs through the rain.", "The woman in red dashes across the road.", "The old postman sprints toward the gate.",
          "The man, breathing hard, runs up the hill.", "Deniz runs across the bridge.", "He is running along the shore.", "He grabs the rope and runs.",
-         "He races along the pier.", "She breaks into a run.", "The boy chases the kite.")
+         "He races along the pier.", "She breaks into a run.", "The boy chases the kite.",
+         "The nurse runs down the corridor.", "The young lighthouse keeper sprints up the stairs.", "The guard chases the thief.", "The two brothers run across the field.",
+         "The children run.", "They run through the forest.")
 KOSMAYAN = ("The man walks briskly across the break room to the door, one step after another.", "He hurls his shoulder against the heavy iron door.",
             "The engine is running and the man climbs in.", "Water runs along the gutter beside the man.", "A train runs past the woman.",
             "The dog runs beside the boy.", "The dog chases the boy.", "The man's dog runs along the beach.", "A crack runs across the wall behind him.",
             "He opens the tap and water runs down.", "He is running out of time.", "He runs his fingers along the wall.", "The man races his motorcycle.",
+            "The guard rail runs along the cliff.", "Two dogs run past the children.", "The baker's oven is running.",
             "He waits as the soldiers march past, watching the children running.", "Droplets tap against the glass, forming a thin stream that runs down.")
 
 
