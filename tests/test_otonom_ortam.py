@@ -60,6 +60,16 @@ def test_yanlis_eslesme_yok(metin):
     assert adlar(metin) == [] and adlar("A plain white studio.", metin) == []
 
 
+def test_camdan_suzulen_su_dere_degildir():
+    oda = "Interior of a cramped office break room with concrete walls, overcast sky outside"
+    yagmur = "Rain intensifies outside, droplets tap against the cracked window, forming a thin stream that runs down the glass onto the desk"
+    assert [a for a, *_ in o.sahne_sesleri(oda, yagmur)] == ["yagmur"]
+    for metin in ("A small stream trickles down her pale cheek", "A clear stream pours from the rusty tap", "A narrow stream slides down the cracked wall"):
+        assert o.sahne_sesleri(oda, metin) == []
+    for metin in ("A small stream runs down the mountain", "A narrow stream falls down the canyon wall", "A clear stream winds across the forest floor"):
+        assert "dere" in [a for a, *_ in o.sahne_sesleri("A wide valley", metin)], metin
+
+
 def test_acik_havada_gok_gurlemez():
     assert adlar("An abandoned sky-city, midday with bright sun, clear sky", "Its wings beat with distant thunder") == []
 
