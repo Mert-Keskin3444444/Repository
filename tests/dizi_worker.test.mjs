@@ -149,9 +149,25 @@ test("dönen ikinci kişi ilk tarifiyle, yeni kişi kendi tarifiyle kalır; sın
   const yeni = kisileriSabitle(is, kisiler);
   assert.deepEqual(yeni.sahne_promptlari, [sahne("It waves.", { kisi: BEKCI }), is.sahne_promptlari[1], is.sahne_promptlari[2]]);
   assert.equal(yeni.prompt, yeni.sahne_promptlari.join(" ||| "));
-  const uzun = { sahne_promptlari: [sahne("x".repeat(1200), { kisi: "the old keeper, a man" })] };
+  const uzun = { sahne_promptlari: [sahne("x".repeat(1400), { kisi: "the old keeper, a man" })] };
   assert.deepEqual(kisileriSabitle(uzun, kisiler).sahne_promptlari, uzun.sahne_promptlari);
   assert.equal(diziUygula({ ...is, baslik: "B", aciklama: "A" }, { id: "d", ad: "A", bolum: 2, karakter: ROBOT, kisiler }).sahne_promptlari[0], yeni.sahne_promptlari[0]);
+});
+
+test("dönen kişi ve eşya yakın planda da sahnedeki tarifiyle kalır; birine sığmayan tarif hiçbirine yazılmaz", () => {
+  const KART = "the bank card, a scratched blue plastic card with a small silver chip";
+  const taninan = [{ ad: "bank card", tarif: KART }];
+  const yakin = (tarif) => `Key object: ${tarif}. The card spins on the wet floor. Macro insert shot of the bank card, eye-level. Style.`;
+  const is = { sahne_promptlari: [sahne("Key object: the bank card, a red plastic card. It runs."), sahne("It stops.")], ara_cekimler: [{ sahne: 1, prompt: yakin("the bank card, a red plastic card") }] };
+  const yeni = kisileriSabitle(is, taninan);
+  assert.equal(yeni.sahne_promptlari[0], sahne(`Key object: ${KART}. It runs.`));
+  assert.deepEqual(yeni.ara_cekimler, [{ sahne: 1, prompt: yakin(KART) }]);
+  // Tek sahneye sığmasa bile bütün videoda tek tarif kalır.
+  const dolu = { ...is, sahne_promptlari: [is.sahne_promptlari[0], sahne(`Key object: the bank card, a red plastic card. ${"x".repeat(1390)}`)] };
+  assert.ok(dolu.sahne_promptlari[1].length < 1750);
+  const ayni = kisileriSabitle(dolu, taninan);
+  assert.deepEqual([ayni.sahne_promptlari, ayni.ara_cekimler], [dolu.sahne_promptlari, dolu.ara_cekimler]);
+  assert.ok(!("ara_cekimler" in kisileriSabitle({ sahne_promptlari: ["x"] }, taninan)));
 });
 
 test("dönen ana eşya bölümden bölüme aynı tarifle çizilir, eşya eylem sayılmaz", async () => {

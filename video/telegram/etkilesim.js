@@ -4,7 +4,7 @@
  * Seçenekleri ve son cümleyi kod yerleştirir: ekranda okunan, açıklamada yazan ve ilk yorumda sorulan hep aynıdır.
  * Yorum metni yalnız SAYILIR, yapay zekâya gönderilmez. Pod açılmaz; bölüm kuyruğa girer, üretim Mert'in düğmesiyledir.
  */
-import { bolumNotu, kisileriSabitle } from "./dizi.js";
+import { bolumNotu, kisileriSabitle, tekler } from "./dizi.js";
 
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, a, b, baslik, teklif }]
 // Son cümle, en yavaş anlatıcının (masal) son sahnede okuyabildiği uzunluğu aşmasın; taşınca son kare donuyor (ölçüldü, 24 Aralık).
@@ -26,20 +26,21 @@ export const secimKonusu = (konu, s) =>
   (s.hafiza
     ? `\nÖNCEKİ BÖLÜM: ${s.hafiza.ozet}${s.hafiza.son ? ` Son karesi: ${s.hafiza.son}` : ""}\nBu bölüm o anın hemen devamıdır: ilk sahnede kahraman seçilen yolu (${s.hafiza.secilen}) uygularken görünür, ilk söz de bunu duyurur; olmuş olay tekrarlanmaz.` +
       (s.hafiza.dunya ? `\nÖnceki dunya: "${s.hafiza.dunya}". Vakit, hava ve ışık aynı kalsın. Hikâye aynı yerde sürüyorsa bu tarifi aynen kullan, yalnız olayın değiştirdiği nesnenin yeni hâlini yaz; kahraman başka yere geçtiyse orayı aynı vakitte ve havada tarif et.` : "") +
-      (s.hafiza.kisiler?.length ? `\nDaha önce görünen kişiler: ${s.hafiza.kisiler.map((k) => `"${k.tarif}"`).join("; ")}. Bu bölümde de görünen olursa adı ve tarifi aynen bu olsun.` : "")
+      (s.hafiza.kisiler?.length ? `\nDaha önce görünen kişiler: ${s.hafiza.kisiler.map((k) => `"${k.tarif}"`).join("; ")}. Bu bölümde de görünen olursa adı ve tarifi aynen bu olsun.` : "") +
+      (s.hafiza.esyalar?.length ? `\nHikâyenin eşyaları: ${s.hafiza.esyalar.map((k) => `"${k.tarif}"`).join("; ")}. Bu bölümde de geçenin adı ve tarifi aynen bu olsun.` : "")
     : "");
 
 /** Bitmiş bölümün sonrakine devrettiği hafıza. Yeniden yazılmış olabileceği için işin kendisinden okunur. */
 export function bolumHafizasi(s, is, h) {
   const once = is?.secim?.hafiza;
   // Son cümle A/B sorusudur, olay değildir.
-  const { ozet, son, dunya, kisiler } = bolumNotu({ konu: s.fikir, ...is, seslendirmeler: (is?.seslendirmeler || []).slice(0, -1) });
-  const hepsi = [...(once?.kisiler || []), ...kisiler];
+  const { ozet, son, dunya, kisiler, esyalar } = bolumNotu({ konu: s.fikir, ...is, seslendirmeler: (is?.seslendirmeler || []).slice(0, -1) });
   return {
     ozet: `${once ? `(Daha önce: ${kisa(once.ozet.replace(/^\(Daha önce: .*?\) /, ""), 160)}) ` : ""}${ozet}`,
     son,
     dunya,
-    kisiler: hepsi.filter((k, i) => hepsi.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i).slice(-2),
+    kisiler: tekler([...(once?.kisiler || []), ...kisiler]).slice(-2),
+    esyalar: tekler([...(once?.esyalar || []), ...esyalar]).slice(-2),
     secilen: s[h],
   };
 }
@@ -58,7 +59,7 @@ export function secimUygula(is, s) {
   // İlk bölüm yeniden yazılınca kahraman da değişebilir: dizi, videoda gerçekten görünen kahramanla sürer.
   const karakter = s.bolum > 1 ? s.karakter : is.karakter || s.karakter;
   return {
-    ...kisileriSabitle(is, s.hafiza?.kisiler),
+    ...kisileriSabitle(is, [...(s.hafiza?.kisiler || []), ...(s.hafiza?.esyalar || [])]),
     seslendirmeler,
     anlatici: s.anlatici || is.anlatici, // dizinin sesi bölümden bölüme değişmez
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,

@@ -374,7 +374,7 @@ test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bi
 
 test("bölüm hafızası eski kayıtta ve uzun dizide taşmaz", () => {
   const s = { fikir: "Robot kapıya koşar.", a: "açsın", b: "dönsün" };
-  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", kisiler: [], secilen: "açsın" });
+  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", kisiler: [], esyalar: [], secilen: "açsın" });
   const son = (sahne) => bolumHafizasi(s, { karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne] }, "a").son;
   assert.equal(son("A fox. Inside the lamp room, brass rails. It turns the wheel. Dust falls."), "Inside the lamp room, brass rails. It turns the wheel.");
   assert.equal(son("Elle yazılmış bambaşka bir sahne."), "");
@@ -437,6 +437,23 @@ test("uzun bölümün özetinde amaç ve bittiği an kalır", () => {
   const seslendirmeler = [...Array.from({ length: 10 }, (_, i) => `Cümle ${i} ${"uzunca bir anlatım ".repeat(4).trim()}.`), "Karar senin"];
   const { ozet } = bolumHafizasi({ fikir: "x", a: "a" }, { seslendirmeler }, "a");
   assert.ok(ozet.startsWith("Cümle 0") && ozet.includes("Cümle 9") && !ozet.includes("Cümle 4") && ozet.endsWith("."), ozet);
+});
+
+test("hikâyenin eşyası sonraki bölümde ve yakın planda ilk tarifiyle çizilir", () => {
+  const ILK = "the brass key, a palm-sized green brass key with a broken tooth";
+  const sahne = (t) => `A fox. A dark pier. Key object: ${t}. It runs. Style.`;
+  const s = { fikir: "x", a: "a", b: "b", bolum: 2, karakter: "A fox" };
+  const isi = (t) => ({ seslendirmeler: ["Bir.", "İki."], baslik: "B", aciklama: "A", karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne(t)], ara_cekimler: [{ sahne: 1, prompt: sahne(t) }] });
+  const h = bolumHafizasi(s, isi(ILK), "a");
+  assert.deepEqual([h.esyalar, h.son], [[{ ad: "brass key", tarif: ILK }], "It runs."]);
+  assert.ok(secimKonusu("", { ...s, hafiza: h }).includes(`Hikâyenin eşyaları: "${ILK}"`));
+  const is2 = secimUygula(isi("the brass key, a long silver key"), { ...s, hafiza: h });
+  assert.deepEqual([is2.sahne_promptlari, is2.ara_cekimler], [[sahne(ILK)], [{ sahne: 1, prompt: sahne(ILK) }]]);
+  assert.deepEqual(bolumHafizasi(s, is2, "a").esyalar, h.esyalar);
+  // Bu alan eklenmeden önce kaydedilmiş bölüm de çalışır.
+  const { esyalar, ...eski } = h;
+  assert.equal(secimUygula(isi(ILK), { ...s, hafiza: eski }).sahne_promptlari[0], sahne(ILK));
+  assert.ok(!secimKonusu("", { ...s, hafiza: eski }).includes("eşyaları"));
 });
 
 test("geri dönen ikinci kişi her bölümde ilk tarifiyle çizilir", () => {

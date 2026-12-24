@@ -12,7 +12,8 @@ const EN_COK_DIZI = 40;
 const EN_COK_BOLUM = 60;
 const EN_AZ_SURE = 10; // tek sahnelik videoda kahraman görseli çizilmez
 const OMUR_MS = 27000;
-const PROMPT_HARF = 1600; // görüntü modelinin okuduğu en uzun sahne metni (cloudflare_worker.js PROMPT_MAX_HARF)
+// Tarif değişince sahne metni cloudflare_worker.js'teki PROMPT_MAX_HARF'ı (1600 harf, 430 token) biraz aşabilir: modeller 512 token okur.
+const PROMPT_HARF = 1750;
 // Bölümün vakti: senaryodaki mekân tarifinin İngilizce karşılığı ve onu tanıyan sözcükler.
 const VAKITLER = {
   "şafak": ["at dawn", /\b(?:dawn|sunrise|daybreak)\b/i],
@@ -42,7 +43,7 @@ export const diziKonusu = (konu, d) =>
 // Sahnelere aynen eklenen künyeler (cloudflare_worker.js ikinciKisi, anaNesne). Pod kişinin ve eşyanın görselini bu cümleden,
 // tohumunu da metninden alır: cümle aynı kalırsa bölümler arasında aynı yüz ve aynı eşya çizilir.
 const KUNYE = /\b(Second character|Key object): (the ([^,]+), .+?)([.!?])(?=\s|$)/g;
-const tekler = (liste) => liste.filter((k, i) => liste.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i);
+export const tekler = (liste) => liste.filter((k, i) => liste.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i);
 const cumleler = (x) => x.split(/(?<=[.!?])\s+/).filter(Boolean);
 
 /**
@@ -72,16 +73,22 @@ export function bolumNotu(is, karakter = is.karakter || "") {
   return { ozet: kisa(sozler.join(" ") || is.konu, 340), son: kisa([yerler.at(-1), eylem].filter(Boolean).join(" "), 240), dunya: kisa(dunya, 420), kisiler, esyalar };
 }
 
-/** Dizide daha önce görünen kişi ya da eşya geri dönünce ilk tarifiyle görünür: aynı ad, aynı görünüş. */
+/**
+ * Dizide daha önce görünen kişi ya da eşya geri dönünce ilk tarifiyle görünür: aynı ad, aynı görünüş. Künye sahnelerde ve ara
+ * planlarda birlikte değişir; birine sığmıyorsa hiçbirinde değişmez: pod iki ayrı tariften aynı videoya iki ayrı eşya çizerdi.
+ */
 export function kisileriSabitle(is, taninan = []) {
-  const sahne_promptlari = (is.sahne_promptlari || []).map((sahne) =>
-    [...sahne.matchAll(KUNYE)].reduce((x, [kunye, tur, , ad, son]) => {
-      const k = taninan.find((y) => y.ad.toLowerCase() === ad.toLowerCase());
-      const yeni = k ? x.replace(kunye, () => `${tur}: ${k.tarif}${son}`) : x;
-      return yeni.length > PROMPT_HARF ? x : yeni;
-    }, sahne)
-  );
-  return is.sahne_promptlari ? { ...is, sahne_promptlari, prompt: sahne_promptlari.join(" ||| ") } : is;
+  if (!is.sahne_promptlari) return is;
+  const sahneSayisi = is.sahne_promptlari.length;
+  let metinler = [...is.sahne_promptlari, ...(is.ara_cekimler || []).map((x) => x.prompt)].map(String);
+  for (const [kunye, tur, , ad, son] of new Map(metinler.flatMap((x) => [...x.matchAll(KUNYE)]).map((m) => [m[0], m])).values()) {
+    const k = taninan.find((y) => y.ad.toLowerCase() === ad.toLowerCase());
+    const yeni = k ? metinler.map((x) => x.replace(kunye, () => `${tur}: ${k.tarif}${son}`)) : metinler;
+    if (yeni.every((x, i) => x === metinler[i] || x.length <= PROMPT_HARF)) metinler = yeni;
+  }
+  const sahne_promptlari = metinler.slice(0, sahneSayisi);
+  const ara_cekimler = is.ara_cekimler?.map((x, i) => ({ ...x, prompt: metinler[sahneSayisi + i] }));
+  return { ...is, sahne_promptlari, prompt: sahne_promptlari.join(" ||| "), ...(ara_cekimler ? { ara_cekimler } : {}) };
 }
 /** Bölümlerde görünen kişiler ve eşyalar, ilk tarifleriyle. */
 const taninanlar = (bolumler) => ({ kisiler: tekler(bolumler.flatMap((b) => b.kisiler || [])), esyalar: tekler(bolumler.flatMap((b) => b.esyalar || [])) });
