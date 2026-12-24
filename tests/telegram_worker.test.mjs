@@ -724,6 +724,27 @@ test("robot mühendisi videosunun gerçek metni AI'sız onarılır, hiçbir cüm
   assert.match(is.sahne_promptlari[1], /slowly on her face\./);
 });
 
+test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses ve tarifte olmayan palto onarılır", async () => {
+  const adam = (p) => {
+    p.karakter = "male, mid-30s, 180 cm, lean build, short black hair, light stubble, wears a worn grey work shirt and faded blue jeans";
+    for (const s of p.sahneler) s.prompt = s.prompt.replaceAll("It walks", "He walks");
+  };
+  const { son, is } = await uret((p) => {
+    adam(p);
+    p.sahneler[1].prompt = `Rain intensifies outside. His coat soaked, he leans on the table, a subtle scent of wet cement around him. The sound of distant traffic fades. ${p.sahneler[1].prompt}`;
+  });
+  assert.doesNotMatch(son, /⚠️/);
+  assert.match(is.karakter, /^A man in his mid-30s, 180 cm/);
+  const iki = is.sahne_promptlari[1];
+  assert.match(iki, /green shadows\. His outfit soaked, he leans on the table\. Rain intensifies outside\./);
+  assert.doesNotMatch(iki, /coat|scent|traffic/);
+  assert.match(is.sahne_promptlari[0], /visible skin pores/);
+
+  assert.match((await uret((p) => { adam(p); p.sahneler[1].prompt = "The card suddenly glows. " + "Warm lantern light rolls over the wet leaves and mossy stones while the mist drifts. ".repeat(8); })).son, /eylemi olmayan/);
+  assert.match((await uret((p) => { adam(p); p.sahneler[1].prompt = `He turns the card over, 28,000 TL printed on it. ${p.sahneler[1].prompt}`; })).son, /okunacak yazı/);
+  assert.match((await uret((p) => { p.baslik = "Düşen Banka Kartı 28.000 TL'yi 8 TL'ye Çevirdi!"; })).son, /sonucu baştan/);
+});
+
 test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya ve sahnede geçer; eksik ek yakalanır", async () => {
   const dusus = (yer, dunya) => (p) => {
     if (dunya) p.dunya = dunya;
