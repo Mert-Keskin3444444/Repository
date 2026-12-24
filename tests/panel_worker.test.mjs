@@ -352,7 +352,30 @@ test("yinelenen bildirim ilk kaydın ayrıntısını ve yayın durumunu silmez; 
   assert.deepEqual([k.sure, k.res, k.durum, fazla.length], [10, "720p60", "yayinda", 0]);
 });
 
-test("her video ayarı ekrandan değişir, işe yazılır ve varsayılana döner; geçersiz değer hiçbir yoldan kaydedilmez", async () => {
+const kurguAcik = async (calis) => {
+  const { gizli } = VIDEO_AYAR.kurgu;
+  delete VIDEO_AYAR.kurgu.gizli;
+  try {
+    await calis();
+  } finally {
+    if (gizli) VIDEO_AYAR.kurgu.gizli = gizli;
+  }
+};
+
+test("gizli ayar hiçbir ekranda görünmez, yazılamaz ve işe geçmez", async () => {
+  if (!VIDEO_AYAR.kurgu.gizli) return;
+  const b = kur({ kv: { wiz_kurgu: "sade" }, groq: () => paket });
+  for (const k of ["/video_ayar", "/uret_sihirbaz", "/ayarlar", "/video_ayar kurgu sinema"]) {
+    await b.dokun(k);
+    assert.ok(!/kurgu|yakın plan/i.test(b.son().text + JSON.stringify(dugmeler(b.son()))), k);
+  }
+  assert.equal(b.store.get("wiz_kurgu"), "sade");
+  await b.dokun("/uret_sure 10");
+  await b.dokun("/uret kayıp yıldız");
+  assert.ok(!("kurgu" in b.json("uret_kuyruk")[0]));
+});
+
+test("her video ayarı ekrandan değişir, işe yazılır ve varsayılana döner; geçersiz değer hiçbir yoldan kaydedilmez", () => kurguAcik(async () => {
   const b = kur({ kv: { wiz_res: "8K", wiz_tts: "voxcpm2" }, groq: () => paket });
   await b.dokun("/video_ayar");
   assert.match(b.son().text, /Kalite: <b>720p[\s\S]*Ses motoru: <b>🎭 Oto/); // eski ve bozuk kayıt varsayılan sayılır
@@ -381,7 +404,7 @@ test("her video ayarı ekrandan değişir, işe yazılır ve varsayılana döner
   await b.dokun("/video_ayar sifirla");
   for (const [alan, t] of Object.entries(VIDEO_AYAR)) assert.ok((b.store.get(t.kv) ?? t.varsayilan) === t.varsayilan || b.store.get(t.kv) === "8K", alan);
   assert.ok(!veri(b.son()).includes("/video_ayar sifirla"));
-});
+}));
 
 test("anlatıcı seçenekleri podun ve senaristin tanıdığı seslerle aynıdır", () => {
   const anahtarlar = (dosya, bas) => [...readFileSync(new URL(dosya, import.meta.url), "utf8").split(bas)[1].split("\n}")[0].matchAll(/^ {2,4}"?(\w+)"?: /gm)].map((m) => m[1]).sort();
