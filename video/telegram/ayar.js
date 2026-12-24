@@ -8,7 +8,9 @@ import { ALTYAZILAR } from "./gorunum.js";
 import { ANA, ciz, dugme, hesap, ortalama, para } from "./panel.js";
 
 const PARCA_SN = 5;
-const YAKIN_PLAN_DK = 7.5; // GPU'da ölçülen ek süre
+// Yakın plan başına yaklaşık ek süre ve maliyet; kaç tane çizileceğini Python tarafı sınırlar (yakinPlan onunla aynı olmalı).
+const YAKIN_PLAN_DK = 8;
+const YAKIN_PLAN_USD = 0.08;
 
 // Anahtarlar otonom_audio.RUHLAR ile aynıdır (test denetler).
 const ANLATICI_SES = {
@@ -30,7 +32,7 @@ export const VIDEO_AYAR = {
   sure: { kv: "wiz_sure", ad: "⏱ Süre", varsayilan: "15", ne: "Her 5 saniye ayrı bir sahnedir; süre uzadıkça üretim ve maliyet de uzar.", degerler: Object.fromEntries([5, 10, 15, 20, 25, 30].map((n) => [n, { ad: `${n} sn` }])) },
   res: { kv: "wiz_res", ad: "📺 Kalite", varsayilan: "720p60", ne: "Hepsi 60 fps. Yüksek kalite daha uzun sürer.", degerler: { "720p60": { ad: "720p" }, "1080p60": { ad: "1080p" }, "4K60": { ad: "4K" } } },
   kurgu: {
-    kv: "wiz_kurgu", ad: "🎬 Kurgu", varsayilan: "sinema", ne: `Her yakın plan üretime yaklaşık ${String(YAKIN_PLAN_DK).replace(".", ",")} dakika ekler.`,
+    kv: "wiz_kurgu", ad: "🎬 Kurgu", varsayilan: "sinema", ne: `Her yakın plan üretime yaklaşık ${YAKIN_PLAN_DK} dakika ve $${YAKIN_PLAN_USD} ekler. 15 saniyeden kısa videoda çekilmez.`,
     degerler: { sinema: { ad: "🎬 Sinema", ne: "sahnelerin ortasına yakın plan kesilir" }, sade: { ad: "⚡ Sade", ne: "sahne başına tek plan, en hızlısı" } },
   },
   anlatici: { kv: "wiz_anlatici", ad: "🎙 Anlatıcı", varsayilan: "oto", ne: "Sesi ve müziğin havasını belirler. Dizilerde ilk bölümün sesi sürer.", degerler: ANLATICI_SES },
@@ -66,7 +68,7 @@ async function ayarYaz(o, ayar, alan, deger) {
   return { ...ayar, [alan]: deger, sure, sahne: Math.ceil(sure / PARCA_SN) };
 }
 
-const yakinPlan = (ayar) => (ayar.kurgu !== "sinema" ? 0 : ayar.sure >= 30 ? 3 : ayar.sure >= 20 ? 2 : ayar.sure >= 15 ? 1 : 0);
+const yakinPlan = (ayar) => (ayar.kurgu !== "sinema" ? 0 : ayar.sahne >= 6 ? 2 : ayar.sahne >= 3 ? 1 : 0);
 const ozetSatirlari = (ayar) => Object.entries(VIDEO_AYAR).map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : ""}`);
 export const ayarOzeti = (ayar) => ["yayin", "sure", "res"].map((k) => degerAdi(k, ayar[k])).join(" • ");
 
@@ -88,7 +90,7 @@ async function videoAyarEkrani(o, ayar, not = "") {
       "",
       ...ozetSatirlari(ayar),
       "",
-      n ? `🎬 Sinema kurgusu bu sürede en çok ${n} yakın plan çeker, üretime yaklaşık ${Math.round(n * YAKIN_PLAN_DK)} dk ekler.` : null,
+      n ? `🎬 Sinema kurgusu bu sürede en çok ${n} yakın plan çeker, üretime yaklaşık ${n * YAKIN_PLAN_DK} dk ve ${para(n * YAKIN_PLAN_USD)} ekler.` : null,
       await tahmin(o, ayar),
       "Bundan sonra eklenen videolarda geçerli. Kuyruktaki videoyu kendi kartından değiştirirsin. Rastgele'de süreye ben karar veririm.",
     ],

@@ -475,13 +475,15 @@ async function kayitKarti(o, id) {
 
 /** Onay bekleyenleri YouTube'daki gerçek durumla eşitler: Studio'dan açılan veya silinen video listede kalmasın. */
 async function onaylariEsitle(o) {
-  const ids = (await gecmisOku(o)).filter((k) => k.durum === "onay" && k.videoId).map((k) => k.videoId).slice(0, 50);
-  const token = ids.length && (await o.a.ytAccessToken(o.env));
-  const d = token && (await yt(token, `videos?part=status&id=${ids.join(",")}`));
+  const bekleyen = (await gecmisOku(o)).filter((k) => k.durum === "onay" && k.videoId).slice(0, 50);
+  const token = bekleyen.length && (await o.a.ytAccessToken(o.env));
+  const d = token && (await yt(token, `videos?part=status&id=${bekleyen.map((k) => k.videoId).join(",")}`));
   if (!Array.isArray(d?.items)) return; // okunamadıysa kayda dokunulmaz
-  for (const id of ids) {
-    const v = d.items.find((x) => x.id === id);
-    if (!v || v.status?.privacyStatus === "public") await gecmisDurumu(o, id, v ? "yayinda" : "silindi");
+  for (const { videoId, ts } of bekleyen) {
+    const v = d.items.find((x) => x.id === videoId);
+    if (v?.status?.privacyStatus === "public") await gecmisDurumu(o, videoId, "yayinda");
+    // Yeni yüklenen video YouTube'un listesine geç düşebilir: ilk bir saat "silinmiş" sayılmaz.
+    else if (!v && Date.now() - ts > 3600000) await gecmisDurumu(o, videoId, "silindi");
   }
 }
 
