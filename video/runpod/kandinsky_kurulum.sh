@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# YALNIZ KIYAS İÇİN: Kandinsky 6.0 Pro Distill (29B, MIT lisansı) INT8. Üretim hattı kullanmaz, otonom_daemon çağırmaz.
+# ~45 GB ağırlık ağ diskine iner, bir kez kurulur. A40'ta denenmedi; süre ve bellek kalite_kiyas.py ile ölçülür.
+set -euo pipefail
+K="${KANDINSKY_DIZIN:-/workspace/apps/kandinsky-6}"
+export KANDINSKY_HOME="${KANDINSKY_HOME:-/workspace/hf/kandinsky}" UV_CACHE_DIR="${UV_CACHE_DIR:-/workspace/.cache/uv}"
+export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-/workspace/.cache/uv-python}"
+SURUM="${KANDINSKY_SURUM:-0008278db972c98bd36bb36acaa303e1fe146e9d}"
+if [ -f "$K/.hazir" ] && [ "$(cat "$K/.hazir")" = "$SURUM" ]; then exit 0; fi
+bos=$(df -Pk /workspace | awk 'NR==2 {print int($4 / 1048576)}')
+if [ "$bos" -lt 70 ]; then
+  echo "[kandinsky_kurulum] diskte yer yok: ${bos} GB boş, 70 GB gerekli"
+  exit 1
+fi
+command -v uv >/dev/null 2>&1 || python3 -m pip install -q uv
+mkdir -p "$K"
+[ -d "$K/.git" ] || git clone -q https://github.com/kandinskylab/kandinsky-6.git "$K"
+git -C "$K" fetch -q origin "$SURUM"
+git -C "$K" checkout -q "$SURUM"
+cd "$K"
+# Kendi setup betiği SageAttention da derliyor; podun CUDA 12'siyle derlenmez ve INT8 yolu onu kullanmaz.
+uv sync -q --frozen --no-dev --inexact --extra consumer --extra int8
+.venv/bin/python - <<'PY'
+import sys, torch
+sys.exit(0 if torch.cuda.is_available() else f"[kandinsky_kurulum] sürücü CUDA {torch.version.cuda} için eski, kart görünmüyor")
+PY
+echo "$SURUM" > .hazir
+echo "[kandinsky_kurulum] hazır"

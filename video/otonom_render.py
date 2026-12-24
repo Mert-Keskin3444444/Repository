@@ -31,6 +31,7 @@ from typing import NamedTuple
 
 import otonom_dit_hiz
 import otonom_hareket
+import otonom_yuz
 from otonom_kareler import CIZIM
 
 VARSAYILAN_MODEL = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
@@ -326,10 +327,11 @@ def ilk_kare(i: int, promptlar, yollar, kareler_ilk, zincir: bool) -> tuple[str 
 
 def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: int, seed: int, yollar: list[str],
          adim: int, cfg: float, cfg_2: float | None, cihaz: str, kart_gb: float, kareler_ilk: list[str] | None = None,
-         zincir: bool = False, pay: tuple[int, int] = (0, 1)) -> None:
+         zincir: bool = False, pay: tuple[int, int] = (0, 1), yuz: str = "") -> None:
     """Eksik parçaları üretir; diskte tamamlanmış parça varsa atlar (yeniden denemede baştan başlamaz).
 
-    kareler_ilk: parça başına sahnenin ilk karesi. pay (i, n): yalnız i'inci GPU'ya düşen çekimler üretilir."""
+    kareler_ilk: parça başına sahnenin ilk karesi. pay (i, n): yalnız i'inci GPU'ya düşen çekimler üretilir.
+    yuz: yakın yüz metni; doluysa hareket sırasında eriyen yüzler onarılır (otonom_yuz)."""
     import torch
     from diffusers import WanImageToVideoPipeline
     from PIL import Image
@@ -344,7 +346,8 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
         pipe.text_encoder.to(cihaz)
     else:
         pipe.enable_model_cpu_offload()
-    kodlar = promptlari_kodla(pipe, promptlar, negatif, cfg, cihaz)
+    yuz = yuz if yerlesik and devam_edebilir else ""
+    kodlar = promptlari_kodla(pipe, [*promptlar, *([yuz] if yuz else [])], negatif, cfg, cihaz)
     if yerlesik:
         pipe.text_encoder = None        # T5 (~11 GB) artık gereksiz
         gc.collect()
@@ -394,8 +397,14 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
                     kareler = pipe(**kw).frames[0]
             if len(kareler) != profil.kare:
                 raise RuntimeError(f"{profil.kare} kare beklenirken {len(kareler)} kare üretildi")
+            if yuz:
+                if os.environ.get("MERT_YUZ_ONCESI"):       # kalite_kiyas: aynı çizimin onarımsız hâli de saklanır
+                    video_yaz(kareler[:-1], os.path.join(os.environ["MERT_YUZ_ONCESI"], f"{i:02d}.mp4"), profil.fps)
+                kareler, durum = otonom_yuz.onar(pipe, kareler, kodlar[yuz], seed + i, cihaz)
+                print(f"[otonom_render] Parça {i + 1} yüz: {durum}", flush=True)
             # Son kare KIRPILMADAN saklanır: devam parçası modelin ürettiği kadrajla başlamalı.
-            Image.fromarray((kareler[-1].clip(0, 1) * 255).round().astype("uint8")).save(yol + ".son.png")
+            son = kareler[-1]
+            Image.fromarray(son if son.dtype == "uint8" else (son.clip(0, 1) * 255).round().astype("uint8")).save(yol + ".son.png")
             for b in bekleyen:
                 b.result()              # yazım hatası sessizce yutulmaz
             bekleyen = [yazici.submit(video_yaz, kareler[:-1], yol, profil.fps)]
@@ -435,6 +444,7 @@ def main() -> int:
     cfg = float(os.environ.get("MERT_WAN_CFG") or (1.0 if lora else profil.cfg))
     cfg_2 = cfg if lora else profil.cfg_2
 
+    yuz = otonom_yuz.yuz_metni(promptlar) if otonom_yuz.acik() else ""
     kareler_ilk = None
     if a.kareler:
         with open(a.kareler, encoding="utf-8") as f:
@@ -443,7 +453,8 @@ def main() -> int:
     metin = otonom_hareket.hareket_metni(promptlar, bool(kareler_ilk))      # görünüm ilk karede varsa Wan'a kısa eylem metni gider
     promptlar = [metin[p] for p in promptlar]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in kareler_ilk] if kareler_ilk else a.zincir
-    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak, YUMUSAK_PAY, YUMUSAK_KAT]).encode()).hexdigest()[:8]
+    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak, YUMUSAK_PAY, YUMUSAK_KAT,
+                                   *([yuz] if yuz else [])]).encode()).hexdigest()[:8]
     os.makedirs(a.out_dir, exist_ok=True)
     kok = f"otonom_chunk_{a.etiket or int(time.time())}_{ozet}"
     yollar = [os.path.abspath(os.path.join(a.out_dir, f"{kok}_{i:02d}.mp4")) for i in range(len(promptlar))]
@@ -466,7 +477,7 @@ def main() -> int:
     dikkat = hizli_dikkat(pipe)
     yukleme = time.time() - t0
     uret(pipe, profil, promptlar, negatif, w, h, a.seed, yollar, adim, cfg, cfg_2, "cuda", kart_gb,
-         kareler_ilk, a.zincir, tuple(map(int, a.pay.split("/"))))
+         kareler_ilk, a.zincir, tuple(map(int, a.pay.split("/"))), yuz)
     tepe = torch.cuda.max_memory_allocated() / 1024 ** 3
     print(f"[otonom_render] ÖZET: yükleme={yukleme:.0f}s üretim={time.time() - t0 - yukleme:.0f}s dikkat={dikkat} tepe_vram={tepe:.1f}GB ayrılan={torch.cuda.max_memory_reserved() / 1024 ** 3:.1f}GB")
     if a.liste:
