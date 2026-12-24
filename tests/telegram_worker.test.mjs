@@ -1716,7 +1716,7 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
     assert.ok(x.includes("planks, a patched gray canvas stretched over its front half like a low tent.") && !x.includes("sailor"), x);
   }
   const istek = b.kayit.groq[1].messages[1].content;
-  for (const kural of [/bir yanda, ana yapı öteki yanda/, /hedefin yazıldığı yana gider/, /iki ucu da yazılır/, /onun yerde ya da suda görünen izi/, /suya giren kahraman iskelede çizilir/, /önünde karede yol kalır/, /olumsuz söz anılanı çizdirir/, /ne kadar yer kapladığı ve biçimiyle/]) assert.match(istek, kural);
+  for (const kural of [/bir yanda, ana yapı öteki yanda/, /hedefin yazıldığı yana gider/, /iki ucu da yazılır/, /onun yerde ya da suda görünen izi/, /suya giren kahraman iskelede çizilir/, /önünde karede yol kalır/, /hedefe koşarken hedef uzakta, önünde ya da yanında/, /olumsuz söz anılanı çizdirir/, /ne kadar yer kapladığı ve biçimiyle/]) assert.match(istek, kural);
   assert.match(b.kayit.groq[2].messages[1].content, /hedefin yazıldığı yana mı gidiyor/);
   // Yön yalnız mekânda öne geçer: yara izi ve cep uzun kahraman tarifinde montu düşürmez.
   const uzun = paket(3);
@@ -1731,12 +1731,21 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
 test("yüzde asılı duran damla sahneden düşer, zemindeki ve havadaki su kalır; giysinin biçimi ve sudaki kadraj istenir", async () => {
   const p = paket(3);
   const KALAN = ["Soaked, he wades through the breaking waves, his beard dripping wet.", "Drops of rain burst on the stone steps of the temple.", "Water beads on the yellow oilskin of his coat."];
+  const FIIL = "The rope drops from his hand and he wipes his face. Water drops fly from the blade past his face.";
+  p.sahneler[1].prompt = `He climbs the wet stone steps two at a time. ${FIIL} ${p.sahneler[1].prompt}`;
   p.sahneler[0].prompt = `${KALAN[0]} Beads of water hang in his beard. ${KALAN[1]} His jaw is set, tiny droplets clinging to his brow. ${KALAN[2]} ${p.sahneler[0].prompt}`;
   const b = kur({ groq: () => p });
   await b.dokun("/uret kapı");
-  const [x] = b.kuyruk()[0].sahne_promptlari;
+  const [x, fiilli] = b.kuyruk()[0].sahne_promptlari;
+  assert.ok(fiilli.includes(FIIL), fiilli);
   for (const k of KALAN) assert.ok(x.includes(k), k + x);
   assert.ok(!x.includes("hang in his beard") && !x.includes("clinging to his brow") && x.includes("His jaw is set."), x);
+  // Yakına çevrilen çekimin kamera hareketi silinmez, yoksa sahne durağan çıkar.
+  const y = paket(3);
+  y.sahneler.forEach((s, i) => { s.prompt = s.prompt.replace(/[^.]*\b(?:shot|camera|close-up)\b[^.]*\.?/gi, "") + [" Full-body wide tracking shot, eye-level.", " Medium tracking shot, 50mm lens, eye-level.", " Waist-up medium handheld shot, eye-level."][i]; });
+  const yakin = kur({ groq: () => y });
+  await yakin.dokun("/uret kapı");
+  assert.match(yakin.kuyruk()[0].sahne_promptlari[1], /Close-up tracking shot, 50mm lens/);
   const istek = b.kayit.groq[1].messages[1].content;
   for (const kural of [/üst giysinin boyu ve yakası/, /yüzde ya da sakalda damla yazma/, /kadraj bel üstünde kalır/, /diye yasaklama, olanı yaz/]) assert.match(istek, kural);
 });
