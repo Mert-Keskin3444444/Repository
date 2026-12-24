@@ -206,6 +206,7 @@ def test_buyutme_calismazsa_sebep_nota_yazilir_ve_kesmeler_iletilir(tmp_path, mo
     assert u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240])
     assert notlar[0].startswith("ESRGAN ağırlığı RealESRGAN_x2plus.pth yoktu, indirilemedi")
     assert "CUDA yok" in notlar[1] and notlar[1].startswith("DİKKAT") and notlar[2] == "60 fps RIFE"
+    assert {c[c.index("--crf") + 1] for c in komutlar if any(str(x).endswith("hd60.py") for x in c)} == {"8"}     # bir kez daha kodlanacak
     assert all(c[c.index("--kesmeler") + 1] == "120,240" for c in komutlar if any(str(x).endswith(("hd60.py", "rife_interp.py")) for x in c))
 
 
@@ -510,6 +511,19 @@ def test_muzik_kesmedeki_vurustan_sonra_kisilir_soz_ortasinda_yukselmez():
     esit = sm.ducking_kazanci(ses, len(ses), azalt_db=-11, atak=0.05, tutma=0.25, birakma=0.8)
     assert k[int(1.8 * oa.SR)] > 0.99 > esit[int(1.9 * oa.SR)] and k[int(2.1 * oa.SR)] < 0.35
     assert k[int(3.0 * oa.SR):int(3.4 * oa.SR)].max() < 0.35
+
+
+def test_video_sessizce_bitmez_muzik_son_sozden_sonra_geri_gelir():
+    """Son sözden sonra yalnız SON_PAY kadar yer var: müzik 0,8 sn'lik dönüşünü bitirmeden sönüyordu, video neredeyse sessiz kapanıyordu."""
+    import sfx_miks as sm
+    ses = _soz(oa.SR, (.6, 0), (3, 1), (.4, 0), (3, 1), (oa.SON_PAY, 0))
+    ham, son = np.random.default_rng(0).normal(0, .1, len(ses)).astype(np.float32), int(7 * oa.SR)
+    db = lambda x, a, b: 20 * np.log10(np.sqrt(np.mean(x[son + int(a * oa.SR):son + int(b * oa.SR)] ** 2)) + 1e-9)  # noqa: E731
+    yeni = sm.muzik_izi(ses, len(ses), True, ham, oa.MUZIK_ARA_DB, giris=.01, once=.1, son=oa.SON_DONUS, cikis=oa.SON_SONME)
+    eski = sm.muzik_izi(ses, len(ses), True, ham, oa.MUZIK_ARA_DB, giris=.01, once=.1)
+    assert db(yeni, .3, .6) > db(eski, .3, .6) + 6
+    assert np.allclose(yeni[:son], eski[:son]) and db(yeni, 0, .08) < db(yeni, .35, .45) - 8      # sözün altı ve son hecenin kuyruğu aynı
+    assert db(yeni, .85, .9) < db(yeni, .3, .45) - 12                                              # görüntüyle birlikte söner
 
 
 @FFMPEG

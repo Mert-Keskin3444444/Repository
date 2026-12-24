@@ -58,6 +58,7 @@ p.add_argument("--gren", type=int, default=None,
 p.add_argument("--renk-guc", dest="renk_guc", default=None,
                choices=["hafif", "orta", "güçlü", "seedance"],
                help="Renk düzeltme profili (varsayılan 1080p ve 4k: orta; seedance=teal-orange gradyan, isteğe bağlı)")
+p.add_argument("--crf", type=int, default=16, help="Son kodlamanın kalitesi (küçük = iyi); çıktı bir kez daha kodlanacaksa düşük verilir")
 p.add_argument("--preset", default=None,
                help="Son x264 kodlama hızı (varsayılan: SON_PRESET[hedef]; ortam: HD60_PRESET)")
 # FAZ I Madde 2 (viral shorts üst başlık + dinamik altyazı): son NVENC kodlama geçişine eklenir,
@@ -244,7 +245,7 @@ def son_kodlama(giris_args, n_kare, vf, yuv=False):
     vf = ",".join([renk, vf] if yuv and vf else filter(None, [vf, renk]))
     cmd = [kodlayici.kodlama_ffmpeg(), "-y", "-loglevel", "error", *giris_args, "-i", a.video,
            "-map", "0:v:0", "-map", "1:a?", "-vf", vf,
-           *_video_kodlayici(16, a.preset), "-pix_fmt", "yuv420p", *kodlayici.BT709_ETIKET,
+           *_video_kodlayici(a.crf, a.preset), "-pix_fmt", "yuv420p", *kodlayici.BT709_ETIKET,
            "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n_kare > 0 and src_fps:
         cmd += ["-t", f"{n_kare / src_fps:.6f}"]
@@ -430,7 +431,7 @@ def rife_komutu(video, *ek):
     vf = son_vf()
     return [sys.executable, _RIFE, "--video", video, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
             "--kesmeler", a.kesmeler if kaynak == a.video else "",      # yukarıda fps değiştiyse kare no'lar tutmaz
-            "--crf", "16", "--preset", a.preset, "--matris", MATRIS, *(["--vf", vf] if vf else []), *ek]
+            "--crf", str(a.crf), "--preset", a.preset, "--matris", MATRIS, *(["--vf", vf] if vf else []), *ek]
 
 
 def esrgan_calistir():

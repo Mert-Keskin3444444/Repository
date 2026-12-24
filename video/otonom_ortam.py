@@ -52,6 +52,7 @@ _SAHTE = re.compile("|".join((
     # Kalabalık olmayan kalabalık, meyhane olmayan bar, yolcusuz tren
     r"\bcrowds? of (?!(?:\w+ )?(?:people|onlookers|shoppers|commuters|tourists|men|women|children|kids|villagers|townspeople|passengers|fans|students|workers|strangers)\b)\w+",
     r"\b(?:stock|flea|black|job|housing) markets?\b|\btoy (?:trains?|trams?)\b|\bsteam (?:trains?|engines?|locomotives?)\b|\b(?:candy|chocolate|gold|iron|metal|steel|snack|health|progress|handle) bars?\b",
+    r"\b(?:stadium|football|soccer|baseball|rugby)\b[^.;]*\bfields?\b|\bfields?\b[^.;]*\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b",
     r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
     r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
@@ -78,6 +79,12 @@ _KELIME = {
 }
 _KELIME = {ad: re.compile(rf"\b(?:{k})\b", re.I) for ad, k in _KELIME.items()}
 _ESINTI = re.compile(rf"\b(?:{_ESINTI})\b", re.I)
+# Tarla ve kır: gündüz kuş, gece cırcır böceği. "football field", "field of view" ya da "battlefield" tarla değildir
+_TARLA = re.compile(r"\b(?:"
+    r"(?:(?:wheat|corn|barley|rye|rice|hay|grass|flower|wildflower|lavender|sunflower|poppy|tulip|cotton|farm|crop) ?|(?:open|golden|grassy|plowed|harvested) )fields?(?! of\b)"
+    r"|fields? of (?:[\w-]+ ){0,2}(?:wheat|corn|barley|rye|grain|grass|flowers|wildflowers|sunflowers|lavender|poppies|tulips|crops)"
+    r"|cornfields?|farmlands?|countryside|orchards?|vineyards?|prairies?|grasslands?|pastures?|savannah?s?"
+    r")\b", re.I)
 _UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar)\b", re.I)
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
@@ -118,15 +125,17 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var -= {"ruzgar"}
     if "sualti" in var:
         return [("sualti", False, 0.0)]
+    icerde = bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(yer.split(",")[0])))
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
         var = var - {"kus"} | {"gece"}
+    if not icerde and not var & set(_MEKAN) and _TARLA.search(metin):       # yerin başka sesi varsa o kalır
+        var = var | {"gece" if _GECE.search(metin) else "kus"}
     if _KIS.search(metin) or _YANGIN.search(metin) or var & set(_HAVA):      # karda, yangında ve yağmurda ikisi de susar
         var -= {"kus", "gece"}
     if _KIS.search(metin):                          # donmuş dere akmaz
         var -= {"dere"}
     if re.search(r"\bfrozen\b", metin, re.I):
         var -= {"dalga"}
-    icerde = bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(yer.split(",")[0])))
     if icerde and not _ESINTI.search(metin):        # odadan görünen uçurum esmez
         var -= {"ruzgar"}
     sec = [next((a for a in _HAVA if a in var), None), next((a for a in _MEKAN if a in var), None)]
@@ -166,6 +175,7 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
     """Stereo ortam katmanı [n, 2], `ses` uzunluğunda. Aynı ses süren sahnelerde kayıt kesilmeden akar; yalnız düzeyi değişir.
     oku(yol) -> [n, 2]"""
     import sfx_miks as sm
+    from otonom_audio import SON_DONUS, SON_SONME
 
     n = len(ses)
     katalog = {k["tur"]: k for k in json.loads((DIZIN / "katalog.json").read_text(encoding="utf-8"))}
@@ -193,9 +203,9 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
             ham = ham * np.float32(min(4.0, seviye / (sm.rms(ham) + 1e-9)))
         ham = ham * np.float32(ref * 10 ** (ARA_DB / 20) / (sm.rms(ham) + 1e-9))
         cikti += ham * np.interp(np.arange(n), t, duzey).astype(np.float32)[:, None]
-    cikti *= sm.ducking_kazanci(ses, n, azalt_db=SOZ_DB - ARA_DB, atak=0.08, tutma=0.25, birakma=0.6)[:, None]
+    cikti *= sm.ducking_kazanci(ses, n, azalt_db=SOZ_DB - ARA_DB, atak=0.08, tutma=0.25, birakma=0.6, son=SON_DONUS)[:, None]
     g = min(n, int(0.4 * sr))
-    f = min(n, int(1.0 * sr))
+    f = min(n, int(SON_SONME * sr))
     cikti[:g] *= np.linspace(0, 1, g, dtype=np.float32)[:, None]
     cikti[n - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
     return cikti

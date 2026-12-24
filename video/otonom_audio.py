@@ -26,6 +26,8 @@ KESME_PAY = 0.08        # sığıyorsa: kaydın başındaki 0,12 sn sessizlikle 
 ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
 MUZIK_ARA_DB = -9.0     # uzun boşlukta müzik sözün bu kadar altına yükselir; söz sürerken seviye değişmez (-20)
+# Son sözün ardında SON_PAY kadar yer var: müzik ve ortam sesi hemen geri gelir, görüntüyle birlikte (son_kodla) söner; video sessizce bitmez
+SON_DONUS, SON_SONME = (0.1, 0.12), 0.45
 NEFES_SN, NEFES_EN_AZ, NEFES_DB = 0.6, 0.35, -18.0      # son sahneden önceki müzik nefesi (bkz. son_nefes)
 MAKS_TEMPO = 1.12       # bunun üstü duyulur biçimde hızlanır
 MAKS_UZATMA = 1.03      # görüntü anlatıma uysun diye fark edilir biçimde yavaşlatılmaz (Mert, 24 Aralık: "hep yavaşlama görüyorum")
@@ -329,7 +331,7 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         ses[b:b + len(x)] += x
     muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri)
     # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
-    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1)
+    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS, cikis=SON_SONME)
     nefes = son_nefes(ses, sahne_kesmeleri) if satirlar else None
     if nefes is not None:
         muzik *= nefes[:, None]
