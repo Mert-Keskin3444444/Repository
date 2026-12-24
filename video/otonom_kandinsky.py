@@ -61,13 +61,16 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
             for i, (p, k) in enumerate(zip(promptlar, ilk))]
 
 
-def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar) -> list[str]:
-    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri çizer; yine olmazsa boş liste (iş Wan ile sürer)."""
+def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
+         indir: bool = False) -> list[str]:
+    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri çizer; yine olmazsa boş liste (iş Wan ile sürer).
+    indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez."""
     isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir)
     yollar, liste = [i["yol"] for i in isler], os.path.join(klasor, "kandinsky.json")
     Path(liste).write_text(json.dumps(isler), encoding="utf-8")
     for deneme in (1, 2):
-        rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste], 1200 + 1500 * parca, ORTAM)
+        rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste], 1200 + 1500 * parca,
+                              {**ORTAM, "HF_HUB_OFFLINE": "0" if indir else "1"})
         if rc == 0 and all(map(os.path.isfile, yollar)):
             ozet = re.search(r"ÖZET: (.+)", cikti)
             notlar.append(f"görüntü {parca}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
@@ -118,8 +121,11 @@ def ciz(isler: list[dict], yukle=boru_hatti) -> str:
             raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
         # Son kare kırpılmadan saklanır: devam parçası modelin ürettiği kadrajla başlar
         Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
-        if cikti.audio:
-            ses_yaz(cikti.audio[0], pipe.audio_fps, i["yol"] + ".ses.wav")
+        try:
+            if cikti.audio is not None:
+                ses_yaz(cikti.audio[0], pipe.audio_fps, i["yol"] + ".ses.wav")
+        except Exception as exc:        # ses videoya girmiyor: hatası çizilmiş parçayı düşürmesin
+            print(f"[otonom_kandinsky] parça sesi yazılamadı: {type(exc).__name__}: {exc}", flush=True)
         render.video_yaz(c[:-1], i["yol"], FPS)
         kalan = (time.time() - t0) / n * (len(eksik) - n) / 60
         print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)

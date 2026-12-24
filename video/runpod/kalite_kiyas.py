@@ -62,7 +62,7 @@ def kandinsky(prompt: str, kareler: str, a) -> dict:
         return {"rc": rc, "ozet": f"kurulum: {cikti[-400:]}", "parcalar": []}
     notlar: list[str] = []
     parcalar = otonom_kandinsky.uret(prompt, prompt.count("|||") + 1, kareler, a.tohum, "kandinsky", str(hedef), str(hedef),
-                                     lambda c, z, o: calistir(c, z, o, hedef / "log.txt"), notlar)
+                                     lambda c, z, o: calistir(c, z, o, hedef / "log.txt"), notlar, indir=True)
     return {"rc": 0 if parcalar else 1, "ozet": " | ".join(notlar), "parcalar": parcalar}
 
 

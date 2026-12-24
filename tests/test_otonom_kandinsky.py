@@ -51,6 +51,7 @@ def _hat(tmp_path, monkeypatch, model="kandinsky", rc=0, kare=True, parca=2):
     def calistir(cmd, zaman, ortam):
         cagri.append("kandinsky" if "--isler" in cmd else "wan")
         if "--isler" in cmd:
+            assert ortam["HF_HUB_OFFLINE"] == "1"       # üretimde ağırlık inmez
             if rc == 0:
                 for i in json.loads(Path(cmd[-1]).read_text()):
                     Path(i["yol"]).write_bytes(b"v")
@@ -118,17 +119,17 @@ class _Tensor:
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
-def test_parca_wan_ile_ayni_surede_yarim_is_kaldigi_yerden(tmp_path):
+def test_parca_wan_ile_ayni_surede_yarim_is_kaldigi_yerden(tmp_path, capsys):
     pytest.importorskip("PIL")
     from PIL import Image
 
-    cagri, kare_sayisi = [], [121]
+    cagri, kare_sayisi, ses = [], [121], [np.ones((1, round(121 / 24 * 44100)), np.int16)]     # dizi gelirse de çalışır
 
     def pipe(**kw):
         cagri.append(kw)
         c = np.zeros((3, kare_sayisi[0], 864, 480), np.uint8)
         c[0, -1] = 200
-        return types.SimpleNamespace(frames=[_Tensor(c)], audio=[np.ones(round(121 / 24 * 44100), np.int16)])
+        return types.SimpleNamespace(frames=[_Tensor(c)], audio=ses[0])
     boru = type("P", (), {"audio_fps": 44100, "__call__": lambda _, **kw: pipe(**kw)})()
     isler = [{"metin": f"m{i}", "kare": "a.png" if i != 1 else None, "tohum": i, "yol": str(tmp_path / f"p{i}.mp4")} for i in range(3)]
     k.ciz(isler, lambda: boru)
@@ -144,6 +145,10 @@ def test_parca_wan_ile_ayni_surede_yarim_is_kaldigi_yerden(tmp_path):
     k.ciz(isler, lambda: boru)
     assert len(cagri) == 4 and cagri[-1]["seed"] == 2
     assert k.ciz(isler, None) == "bütün parçalar hazırdı"                           # hepsi bitmişse model yüklenmez
+    Path(isler[2]["yol"]).unlink()
+    ses[0] = np.array(["bozuk", None], object)                                      # ses hatası çizilmiş parçayı düşürmez
+    k.ciz(isler, lambda: boru)
+    assert "sesi yazılamadı" in capsys.readouterr().out and u.olc(isler[2]["yol"])["kare"] == 120
     Path(isler[2]["yol"]).unlink()
     kare_sayisi[0] = 97
     with pytest.raises(RuntimeError, match="97 kare"):
