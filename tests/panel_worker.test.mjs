@@ -296,6 +296,23 @@ test("günlük rapor günde bir kez gelir, kapalıysa ve güncellemenin ilk gün
   assert.equal(kapali.kayit.tg.filter((m) => m.text).length, 0);
 });
 
+test("kanal büyümesi gün gün sayılır: dünkü artış bugünkünün içine katılmaz", async () => {
+  const g = (n) => new Date(Date.now() + 3 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+  const olcum = (n, abone, izlenme) => ({ gun: g(n), abone, izlenme, video: 9 }); // sahte kanal şu an 110 abone, 5000 izlenme
+  const gunluk = [olcum(7, 40, 100), olcum(6, 60, 1000), olcum(1, 90, 4000), olcum(0, 105, 4700)];
+  const b = kur({ kv: { kanal_gunluk: gunluk } });
+  await b.dokun("/rapor");
+  assert.match(b.son().text, /110 abone \(bugün \+5, dün \+15\) • 5\.000 izlenme \(bugün \+300, dün \+700\)/);
+  await b.dokun("/istatistik");
+  assert.match(b.son().text, /Bugün: \+5 abone • \+300 izlenme\n7 gün: \+50 abone • \+4\.000 izlenme/);
+  const eksik = kur({ kv: { kanal_gunluk: gunluk.slice(0, 3) } }); // bu gece YouTube okunamadı
+  await eksik.dokun("/rapor");
+  assert.match(eksik.son().text, /110 abone \(dünden beri \+20\)/);
+  const yeni = kur();
+  await yeni.dokun("/rapor");
+  assert.match(yeni.son().text, /110 abone • 5\.000 izlenme/);
+});
+
 test("düşük bakiye bir kez uyarır; RunPod okunamadığında sahte uyarı gelmez", async () => {
   const b = kur({ bakiye: 1.5 });
   await b.zaman();
