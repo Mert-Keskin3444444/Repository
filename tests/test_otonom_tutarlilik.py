@@ -702,7 +702,8 @@ def test_yakin_kadrajda_cumlenin_yalniz_alt_kismi_duser(cumle, beklenen):
 
 @pytest.mark.parametrize("kahraman,ad", [
     ("A grey wolf one metre tall at the shoulder with thick fur.", "wolf"), ("A bald eagle about ninety centimetres tall with a white head.", "eagle"),
-    ("A brown bear two and a half metres long, dark eyes.", "bear"), ("A one-metre-tall grey wolf.", "wolf"), ("A grey wolf, 1.2 m long.", "wolf")])
+    ("A brown bear two and a half metres long, dark eyes.", "bear"), ("A one-metre-tall grey wolf.", "wolf"), ("A grey wolf, 1.2 m long.", "wolf"),
+    ("A snow-covered old wolf with torn ears.", "wolf")])
 def test_olcu_yazan_hayvan_tarifinde_tur_bulunur(kahraman, ad):
     assert k._ad(kahraman) == ad and f"a true {ad}" in k.gercek_beden(kahraman)
 

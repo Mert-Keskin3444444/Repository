@@ -327,7 +327,7 @@ def _ad(kahraman: str) -> str:
     """Kahramanın türü ya da adı: tarifin ilk cümlesinde "with", "in" gibi eklerden önceki son sözcük. Ölçü ad değildir:
     "a grey wolf one metre tall at the shoulder" kurttur."""
     ilk = OLCU.sub(" ", (_cumleler(kahraman) or [""])[0])
-    return (re.findall(r"\w+", re.split(r",|\b(?:with|in|of|wearing|who|named|called|standing|at|from|whose|covered)\b", ilk)[0].lower())
+    return (re.findall(r"\w+", re.split(r",|(?<![-\u2011])\b(?:with|in|of|wearing|who|named|called|standing|at|from|whose|covered)\b", ilk)[0].lower())
             or [""])[-1]
 
 
