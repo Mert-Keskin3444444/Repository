@@ -1541,6 +1541,25 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   assert.match((await uret(IYI, "Kurye Kendi Kalp Pillerini Taşıyordu")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
 });
 
+test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {
+  const KUSUR = "son sözde ortaya çıkan kişi son sahnenin prompt'unda ve ikinci alanında yok";
+  const uret = async (son, ek = "", alan = {}) => {
+    const p = { ...paket(3), ...alan };
+    p.sahneler[2].seslendirme = son;
+    p.sahneler[2].prompt += ek;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const TORUN = "Halatın ucunda kayık değil, küçük torunu vardı.";
+  assert.ok((await uret(TORUN)).kusurlar.includes(KUSUR));
+  assert.ok(!(await uret(TORUN, " The small grandson clings to the end of the rope.")).kusurlar.includes(KUSUR));
+  assert.ok(!(await uret("Mektubu yıllar önce torununa yazmıştı.")).kusurlar.includes(KUSUR));
+  const nesne = { ad: "the lantern", tarif: "a dented brass lantern with a ring handle, the size of a mug, held between his hands" };
+  const { sahne_promptlari } = await uret(TORUN, "", { nesne });
+  assert.ok(sahne_promptlari.some((x) => x.includes("Key object: the lantern, a dented brass lantern with a ring handle, the size of a mug.")), sahne_promptlari[0]);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
