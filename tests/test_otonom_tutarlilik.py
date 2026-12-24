@@ -1,6 +1,7 @@
 """Sahneler arası görüntü tutarlılığı: ortak görsel, ilk kare seçimi, renk eşitleme, GPU'lara bölme ve yedek yollar."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -361,3 +362,90 @@ def test_uzun_promptta_stil_degil_kahraman_ayrintisi_duser():
     ("A robot named Kiko with round eyes.", "Close-up of Kiko, rain falling", 3)])
 def test_kahramanin_kendisi_esya_sayilmaz(kahraman, metin, beklenen):
     assert k.sahne_promptu(kahraman, metin, STIL).startswith(k.KADRAJLAR[beklenen][1])
+
+
+IKI = "Second character: the shepherd boy, a ten-year-old with short black hair, a brown wool tunic and rope sandals. "
+
+
+def test_ikinci_kisi_ana_gorsele_ve_ortak_kisma_sizmaz():
+    sahneler = [f"A golden eagle. A misty pass. {IKI}{e} {STIL}" for e in ("It dives.", "It climbs.", "It lands.")]
+    temiz, kisiler = k.ikinci_ayir(sahneler)
+    assert set(kisiler) == {IKI.removeprefix("Second character: ").strip()}
+    kahraman, bas, ozel, son, yerler = k.yerlere_ayir(sahneler)
+    assert (bas, ozel, son) == ("A golden eagle. A misty pass.", ["It dives.", "It climbs.", "It lands."], STIL)
+    assert "boy" not in k.ana_prompt(bas, ozel, son)
+    assert k.ikinci_ayir(["It dives. It lands."]) == (["It dives. It lands."], [""])
+
+
+def test_ikinci_kisi_baska_yer_ayrimini_bozmaz():
+    sahneler = [f"A golden eagle. A misty pass. {IKI}It dives. {STIL}", f"A golden eagle. A misty pass. It climbs. {STIL}",
+                f"A golden eagle. Inside a stone hut at dusk. {IKI}It lands. {STIL}"]
+    kahraman, bas, ozel, son, yerler = k.yerlere_ayir(sahneler)
+    assert yerler == ["", "", "Inside a stone hut at dusk."]
+    assert not any("boy" in o for o in ozel) and [bool(x) for x in k.ikinci_ayir(sahneler)[1]] == [True, False, True]
+
+
+def test_ikinci_kisi_gectigi_sahneye_kendi_portresiyle_girer(tmp_path, monkeypatch):
+    from PIL import Image
+
+    promptlar, cizimler = [], []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: promptlar.extend(p) or list(range(len(p))))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [0.7] * len(a))
+
+    def ciz(pipe, kod, w, h, tohum, cihaz, referanslar=None):
+        gorsel = Image.new("RGB", (8, 8))
+        cizimler.append((kod, referanslar, gorsel))
+        return gorsel
+
+    monkeypatch.setattr(k, "ciz", ciz)
+    sahneler = [f"A golden eagle. A misty pass. {IKI}It dives. {STIL}", f"A golden eagle. A misty pass. It climbs. {STIL}",
+                f"A golden eagle. A misty pass. {IKI}It lands. {STIL}"]
+    sonuc = k.kareleri_uret(sahneler, 8, 8, 42, 4, str(tmp_path), "cpu")
+    assert len(sonuc["kareler"]) == 3 and len(promptlar) == 5
+    (ana_no, _, ana), (portre_no, portre_ref, portre), *kareler = cizimler
+    assert (ana_no, portre_no, portre_ref) == (0, 4, None) and promptlar[4].startswith("Full-body portrait of the shepherd boy")
+    assert [[id(x) for x in r] for _, r, _ in kareler] == [[id(ana), id(portre)], [id(ana)], [id(ana), id(portre)]]
+    assert ["second reference image" in p for p in promptlar] == [False, True, False, True, False]
+
+
+@pytest.mark.parametrize("kahraman,beklenen", [
+    ("An ancient golden eagle, muscular body, chest covered in bronze armor.", "A real living eagle"),
+    ("A thin gray wolf with a red scarf.", "standing on all fours"),
+    ("An old lighthouse keeper with a pet owl.", ""), ("A captain of the wolf guard.", ""),
+    ("A small robot dog, dented steel body.", ""), ("An anthropomorphic fox, wearing a trench coat.", "")])
+def test_hayvan_kahraman_kendi_bedeniyle_istenir(kahraman, beklenen):
+    cumle = k.gercek_beden(kahraman)
+    assert beklenen in cumle and bool(cumle) == bool(beklenen)
+    assert not re.search(r"\b(hands?|arms?|legs?|feet|fingers?)\b", cumle)
+    if cumle:
+        assert k.ana_prompt(f"{kahraman} A pass.", ["It runs."], STIL).startswith(cumle)
+        assert cumle in k.sahne_promptu(f"{kahraman} A pass.", "It runs.", STIL)
+
+
+def test_ana_gorselin_kopyasi_kabul_edilmez():
+    assert not k.kabul(0.94) and not k.kabul(0.935) and k.kabul(0.92)
+    assert k.en_iyi([0.97, 0.94, 0.95]) == 1
+    assert k.en_iyi([0.94, 0.30, 0.33]) == 2
+
+
+def test_celisen_kamera_cumleleri_ilk_kareden_duser():
+    kartal = "An ancient golden eagle, sharp amber eyes."
+    sahne = ("The eagle launches from a crag. Dust blows. Close-up of the eagle's eye, amber and focused. A veil of mist swirls. "
+             "Over-the-shoulder tracking shot follows the eagle.")
+    assert k.tek_olcek(sahne, kartal) == "The eagle launches from a crag. Dust blows. A veil of mist swirls."
+    metin = k.sahne_promptu(kartal, sahne, STIL)
+    assert not any(cumle and cumle in metin for _, cumle in k.KADRAJLAR)
+    for ayni in ("It dives. Close-up of the boy's face, eyes wide. Close-up of the face captures the tension.",
+                 "It dives. Medium waist-up shot captures the motion.", "It dives. It lands."):
+        assert k.tek_olcek(ayni, kartal) == ayni
+    acilis = "Wide shot of the pass, the eagle dives. It lands. Close-up of the eagle's eye."
+    assert k.tek_olcek(acilis, kartal) == "Wide shot of the pass, the eagle dives. It lands."
+
+
+def test_ikinci_kisili_uzun_sahnede_stil_sigar():
+    kahraman = "An ancient golden eagle, " + "sharp amber eyes, dark feathers, " * 9 + "a scarred wing."
+    dunya = "A misty mountain pass at twilight, " + "gray granite cliffs, cold fog, " * 11 + "deep indigo sky."
+    sahne = "The eagle dives. " + "Pebbles scatter over the edge of the cliff. " * 13 + "Close-up of the boy's face."
+    p = k.sahne_promptu(f"{kahraman} {dunya}", sahne, STIL, k.KIMLIK, IKI.removeprefix("Second character: ").strip())
+    assert len(p) <= k.PROMPT_HARF and p.endswith(STIL) and "shepherd boy" in p and dunya in p and "An ancient golden eagle." in p
