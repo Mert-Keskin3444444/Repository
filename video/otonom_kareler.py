@@ -53,10 +53,16 @@ DURGUN = ("The character is caught unposed in a quiet moment, settled in place w
           "in the scene.")
 _DURAN = (r"(?:hugs?|embraces?|cradles?|cuddles?|sits?(?!\s+up)|stands?(?!\s+(?:up|on\s+the\s+pedals))|sleeps?|rests?|waits?|listens?|stares?|gazes?|"
           r"watch(?:es)?|smiles?)\b")
-# Aynı cümlede bütün bedenle yapılan ikinci bir iş varsa sahne durmuyor demektir: "hugs the dog and runs", "sits at the oars, rowing hard"
-_IS = re.compile(r"\b(?:runn?|walk|climb|jump|leap|haul|pull|push|drag|throw|hurl|swing|crawl|row|dig|sprint|dash|stride|spin|danc|fight|ris|race|rac|"
-                 r"chas|hurr[iy]|rush|steer|paddl|pedal|swim|div|fall|stumbl|strain|heav|lift|hoist|strik|beat|chop|hammer|ride|rid|skat|surf)"
-                 r"(?:s|es|ing|ming|ging)?\b", re.I)
+# Duran sahneyi bozmayan ikinci işler. Aynı cümlede bunların dışında bir iş varsa sahne hareketlidir: hareketli fiilleri tek tek saymak
+# yetmedi ("stands at the wheel, turning it hard", "waits for the wave, then bolts" durgun sanılıyordu).
+_SAKIN = (r"(?:smil|look|gaz|star|watch|hold|hugg?|embrac|cradl|cuddl|sitt?|stand|sleep|rest|wait|listen|lean|read|think|breath|clos|sigh|whisper|"
+          r"hum|nodd?|blink|sipp?|clutch|clasp|cupp?|kneel|crouch|press|bur[iy]|nestl|admir|study|studi|dream|doz|pray|warm|wear|fac|strok|pett?|"
+          r"sett?|shin|glow|flicker|burn|drift|lapp)(?:e?s|ing)\b")
+_BASKA_IS = re.compile(
+    rf"(?<!\bthe )(?<!\ba )(?<!\ban )\b(?!{_SAKIN}|(?:even|morn|dur|some|any|every|no|str|cloth)?(?:th)?ing\b)[a-z]+ing\b"
+    rf"|(?:,|\b(?:and|then|but|he|she|they|it))\s+(?:\w+ly\s+)?(?!{_SAKIN}|(?:his|its|this|across|towards|always|is|has|was)\b)[a-z]+s\b"
+    rf"|\bas\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){{1,3}}?(?!{_SAKIN})[a-z]+s\b"
+    r"|\b(?:tiptoes?|brac(?:es|ed)|balanc(?:es|ed)|one\s+(?:leg|foot)|(?:ready|about|starts?|begins?|tries)\s+to)\b", re.I)
 # Hayvan kahraman: "muscular body, chest covered in armor" yazan kartal insan gövdeli ve kollu çizildi, ANATOMI bunu önlemedi.
 # Bu cümle promptun BAŞINDA olunca aynı tarifle, aynı tohumla gerçek kuş bedeni çıktı (24 Aralık denemesi).
 GERCEK = ("A real living {ad} photographed in nature, a true {ad}: the body, proportions and posture of a living {ad}{durus}, covered in "
@@ -348,7 +354,10 @@ def duruyor(kahraman: str, ozel: str) -> bool:
     olay = next(iter(olaylar(ozel)), "")
     adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
     m = re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?:the\s+)?(?:[\w-]+\s+){{0,3}}?(?:{adlar}))\s+(?:\w+ly\s+|still\s+|now\s+)?{_DURAN}", olay, re.I)
-    return bool(m and not _IS.search(olay))
+    if not m or _BASKA_IS.search(olay):
+        return False
+    # Çoğul öznede ikinci fiil ek almaz ("they hug and run"): bağlaç varsa sahne hareketli sayılır
+    return m[0].endswith("s") or not re.search(r"\b(?:and|then|but)\b", olay[m.end():], re.I)
 
 
 def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False) -> str:
