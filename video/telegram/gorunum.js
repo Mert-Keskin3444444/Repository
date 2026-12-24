@@ -102,6 +102,7 @@ export async function kapakZamanlayici(o) {
   for (const x of liste) {
     const durum = r.items.find((v) => v.id === x.videoId)?.processingDetails?.processingStatus;
     const eski = Date.now() - x.ts > (KAPAK_OMRU - 3600) * 1000;
+    if (!durum && Date.now() - x.ts < 3600000) continue; // yeni yüklenen video listeye geç düşebilir
     if (durum !== "succeeded") {
       if (durum !== "processing" || eski) biten.add(x.videoId); // silinmiş ya da YouTube'un işleyemediği video
       continue;

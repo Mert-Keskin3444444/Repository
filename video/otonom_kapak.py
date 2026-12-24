@@ -116,7 +116,8 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
         y += f * .46
     if rozet:
         b = round(min(w, h) * .062)
-        out.append(olay(3, f"{{\\an{7 if kutu[1] > .5 else 1}\\pos({round(w * .05)},{round(h * (.045 if kutu[1] > .5 else .955))})\\fs{b}"
+        # Kanal sayfası dikey kapağı 2:3 kırpar: üstten ve alttan yüzde 8 gider, rozet onun içinde kalır.
+        out.append(olay(3, f"{{\\an{7 if kutu[1] > .5 else 1}\\pos({round(w * .05)},{round(h * (.105 if kutu[1] > .5 else .955))})\\fs{b}"
                            f"\\1c{oy.SIYAH}\\3c{renk}\\bord{b // 3}\\shad0}}{shorts.esc(shorts.tr_upper(rozet))}"))
     return "\n".join([
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
