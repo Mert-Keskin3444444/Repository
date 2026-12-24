@@ -40,6 +40,22 @@ def test_bozuk_kayit_ve_sade_kurgu():
     assert kurgu.ara_sec(_ara(2), 3, "sade") == kurgu.ara_sec(None, 3) == kurgu.ara_sec("x", 3) == []
 
 
+def test_duzeni_bozan_ara_plan_atilir():
+    """Kahramansız ya da stilsiz tek bir ara plan, bütün sahnelerin Wan metnini değiştiriyordu."""
+    from otonom_hareket import hareket_metni
+    bas = "A man with a short gray beard. He wears a yellow raincoat. The story takes place on a stone pier at dusk."
+    stil = "Real live-action film still, natural grain."
+    ana = [f"{bas} {e} {stil}" for e in ("He hauls the rope. A wide shot tracks him.", "He slips on the wet stone. A medium shot follows him.",
+                                         "He grabs the ring. The camera pushes in.")]
+    ayrinti = "The rope slides through the iron ring. Macro insert shot of the rope, gentle push-in."
+    iyi = (1, f"{bas} {ayrinti} {stil}")
+    oncesi = hareket_metni(ana)
+    assert kurgu.bozmayan(ana, [iyi]) == [iyi]
+    assert {x: m for x, m in hareket_metni([*ana, iyi[1]]).items() if x in ana} == oncesi
+    for bozuk in (f"{ayrinti} {stil}", f"{bas} {ayrinti}", ayrinti, f"{bas.replace('gray', 'black')} {ayrinti} {stil}"):
+        assert kurgu.bozmayan(ana, [(1, bozuk), (4, iyi[1])]) == [(4, iyi[1])]
+
+
 def test_kesim_kisa_klipte_yapilmaz():
     assert kurgu.kesim(120, 120, 24) == (41, 84, 12)
     assert kurgu.kesim(84, 120, 24) is None and kurgu.kesim(120, 54, 24) is None

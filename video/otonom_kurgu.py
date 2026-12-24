@@ -8,6 +8,8 @@ Ara plan ana plandan kırpılmaz (netlik düşerdi); öteki sahneler gibi aynı 
 """
 from __future__ import annotations
 
+from otonom_kareler import yerlere_ayir
+
 SAHNE_BASINA = 3        # her 3 sahneye 1 ara plan: her biri A40'ta ~8 dk ek üretim
 BAS_SN = 1.7            # ana plan önce olayı ve yeri tanıtır
 SURE_SN = 1.8
@@ -27,6 +29,19 @@ def ara_sec(ara_cekimler, sahne: int, kurgu: str = "") -> list[tuple[int, str]]:
         if prompt and 0 < no < sahne and not {no - 1, no, no + 1} & set(secilen) and len(secilen) < sahne // SAHNE_BASINA:
             secilen[no] = prompt
     return sorted(secilen.items())
+
+
+def bozmayan(sahneler: list[str], aralar: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """Ana sahnelerin ayrımını değiştirmeyen ara planlar. Kare ve hareket kodu kahramanı, dünyayı ve stili bütün promptların ortak
+    başından ve sonundan ayırır: kahramanla başlamayan ya da stille bitmeyen tek bir ara plan, bütün sahnelerin metnini bozardı."""
+    def ayrim(liste):
+        kahraman, bas, ozel, son, yerler = yerlere_ayir(liste)
+        return kahraman, bas, ozel[:len(sahneler)], son, yerler[:len(sahneler)]
+    kalan: list[tuple[int, str]] = []
+    for a in aralar:
+        if ayrim([*sahneler, *(p for _, p in kalan), a[1]]) == ayrim(sahneler):
+            kalan.append(a)
+    return kalan
 
 
 def kesim(kare: int, ara_kare: int, fps: float) -> tuple[int, int, int] | None:

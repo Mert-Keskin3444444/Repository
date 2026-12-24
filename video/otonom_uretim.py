@@ -398,7 +398,12 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     klasor = os.path.join(CIKTI, f"ara_{is_id}")
     os.makedirs(klasor, exist_ok=True)
     # Sahne bir parçadan uzunsa ara planın hangi parçaya gireceği belirsizdir
-    aralar = kurgu_.ara_sec(ara_cekimler, parca, kurgu) if len(render.sahnelere_ayir(prompt)) == parca else []
+    sahneler = render.sahnelere_ayir(prompt)
+    secilen = kurgu_.ara_sec(ara_cekimler, parca, kurgu) if len(sahneler) == parca else []
+    aralar = kurgu_.bozmayan(sahneler, secilen)
+    if len(aralar) < len(secilen):
+        notlar.append("UYARI: tarifi sahnelerin düzenine uymayan ara plan çizilmedi: " +
+                      ", ".join(f"{no + 1}. sahne" for no, _ in secilen if no not in dict(aralar)))
     sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar}
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
