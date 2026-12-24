@@ -741,10 +741,19 @@ const GORUNMEZ = /\b(?:scents?|smells?|aromas?|odou?rs?|fragrance|sounds? of|ech
 // Model okunur yazı çizemiyor: "8 TL" istenen kartta "8 6 TL" çıktı.
 const OKUNAN = /\b\d[\d.,]*\s*(?:TL|liras?|dollars?|USD|euros?)\b|[$€₺]\s*\d|\b(?:reads?|reading|saying|says|label(?:l)?ed|printed with|words?|text|numbers?)\s+["“‘']|\bthe (?:words?|text|price|numbers?) (?:on|appears?|changes?|glows?|drops?)\b/i;
 // "male, mid-30s, 180 cm" etiket listesi cümleye çevrilir; yoksa kahraman insan sayılmıyor ve insan kuralları hiç çalışmıyordu.
+const IS_ADI = /\b(?:engineer|worker|teacher|mechanic|electrician|technician|baker|driver|guard|artist|musician|builder|carpenter|fisherman|writer|courier|officer|firefighter|programmer|shopkeeper|waiter|waitress|keeper|watchmaker|librarian|miner|diver)$/i;
 const cumleTarif = (tarif) =>
   tarif
     .replace(/^(?:an?\s+)?(fe)?male\b(?=\s*,)/i, (_, f) => (f ? "A woman" : "A man"))
-    .replace(/^(?:an?\s+)?(fe)?male\s+((?:[\w-]+\s+)?[\w-]+)(?=\s*,)/i, (x, f, is) => (HAYVAN.test(is) || ROBOT.test(is) ? x : `A ${f ? "woman" : "man"} working as ${/^[aeiou]/i.test(is) ? "an" : "a"} ${is}`))
+    .replace(/^(?:an?\s+)?(fe)?male\s+((?:[\w-]+\s+)?[\w-]+)(?=\s*,)/i, (x, f, ad) => {
+      if (HAYVAN.test(ad) || ROBOT.test(ad)) return x;
+      if (/\b(?:child|kid|toddler)$/i.test(ad)) return f ? "A girl" : "A boy";
+      if (/\bteen(?:ager)?$/i.test(ad)) return f ? "A teenage girl" : "A teenage boy";
+      const kisi = f ? "woman" : "man";
+      if (/\belder(?:ly)?$/i.test(ad)) return `An elderly ${kisi}`;
+      if (/\b(?:protagonist|hero|heroine|character|adult|human|person|figure|lead)$/i.test(ad)) return `A ${kisi}`;
+      return MESLEK.test(ad) || IS_ADI.test(ad) ? `A ${kisi} working as ${/^[aeiou]/i.test(ad) ? "an" : "a"} ${ad}` : `A ${kisi}, ${ad}`;
+    })
     .replace(/^(A (wo)?man(?: working as an? [\w -]+)?), (?:in (?:his|her) )?((?:early|mid|late)[- ]?(?:twenties|thirties|forties|fifties|sixties|\d0s))\b/i, (_, k, f, yas) => `${k} in ${f ? "her" : "his"} ${yas}`);
 // Sahnenin ilk cümlesi eylemdir ve öznesi kahraman olmalı; değilse kahramanla başlayan sonraki cümle öne alınır.
 const kahramanOzne = (c, tarif) => {

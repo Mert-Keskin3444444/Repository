@@ -740,6 +740,17 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
   assert.doesNotMatch(iki, /coat|scent|traffic/);
   assert.match(is.sahne_promptlari[0], /visible skin pores/);
 
+  const ek = ", short black hair, light brown eyes, a grey cotton shirt and faded blue jeans";
+  for (const [tarif, beklenen] of [
+    ["Male child, 8 years old", "A boy, 8 years old"],
+    ["Female teenager, slim build", "A teenage girl, slim build"],
+    ["Male protagonist, late 40s", "A man in his late 40s"],
+    ["Female elder, slim build", "An elderly woman, slim build"],
+    ["Male slender, 180 cm", "A man, slender, 180 cm"],
+    ["Female soldier, early 30s", "A woman working as a soldier in her early 30s"],
+    ["Male lion, golden mane", "Male lion, golden mane"],
+    ["Female android, white ceramic skin", "Female android, white ceramic skin"],
+  ]) assert.equal((await uret((p) => { p.karakter = tarif + ek; })).is.karakter, beklenen + ek);
   // "the man's face" özne değildir; bağıran kahramanın kendi sesi görünen bir eylemdir.
   const gecis = await uret((p) => {
     adam(p);
