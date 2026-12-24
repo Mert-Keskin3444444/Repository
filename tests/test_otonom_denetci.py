@@ -24,6 +24,10 @@ def _turler(bas, ozel, ikinci=""):
 def test_eylem_sorusu_ilk_cumleyi_sorar():
     s = _turler(f"{ADAM}. {DUNYA}.", 'Elsewhere, on a pier. He runs past a sign that says "stop". Rain falls. A wide shot, 35mm lens.')
     assert s["eylem"] == (d.EYLEM.format("He runs past a sign that says 'stop'."), True)
+    # Kameraya doğru koşmak çekim tarifi değil, sahnenin olayıdır; kameranın kendi hareketi sorulmaz
+    for x in ("He sprints straight toward the camera, arms pumping.", "The camera pushes in. He sprints straight toward the camera, arms pumping."):
+        assert _turler(f"{ADAM}. {DUNYA}.", f"{x} Rain falls. A wide shot, 35mm lens.")["eylem"][0] == d.EYLEM.format(
+            "He sprints straight toward the camera, arms pumping.")
     # Yakın kadrajda görünmeyen ayak sorulmaz; ayrıntı planında kahramanın koşusu değil ayrıntının hareketi sorulur
     s = _turler(f"{ADAM}. {DUNYA}.", "He strains against the rope, boots sliding on the wet stones. A waist-up shot, 35mm lens.")
     assert "strains against the rope" in s["eylem"][0] and "boots" not in s["eylem"][0]
@@ -36,6 +40,7 @@ def test_eylem_sorusu_ilk_cumleyi_sorar():
     (f"{ADAM}. {DUNYA}.", "He hugs the brown puppy.", KOPEK, d.KAC_KISI[1]),
     (f"{ADAM}. {DUNYA}.", "He sees the shepherd boy.", COBAN, d.KAC_KISI[2]),
     (f"Two brothers with curly hair. {DUNYA}.", "They run.", "", d.KAC_KISI[2]),
+    (f"Two brothers with curly hair. {DUNYA}.", "They run, one brother looking back.", "", d.KAC_KISI[2]),
     (f"Three sisters in white. {DUNYA}.", "They run.", "", None),
     (f"{ADAM}. {DUNYA}.", "Hundreds of soldiers march behind him.", "", None),
     (f"{ADAM}. A camp full of soldiers.", "He runs.", "", None),

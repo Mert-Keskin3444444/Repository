@@ -53,6 +53,11 @@ _KISI_EKI = re.compile(r"\b(?:the|an?|another)\s+(?:[\w-]+\s+){0,2}?(?!(?:\w*wat
                        r"cluster|chandelier|flower|shower|character|human)\b)[a-z]+(?:er|or|ist|ian|man|woman)s?\b", re.I)
 
 
+# "He sprints straight toward the camera", "She lifts her old camera": çekim tarifi değil, eylemdir
+_KAMERAYA = re.compile(r"\b(?:towards?|to|at|into|past|from|behind|under|over|near|beside|facing)\s+(?:the\s+)?camera\b"
+                       r"|\b(?:his|her|their)\s+(?:\w+\s+){0,2}camera\b", re.I)
+
+
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
@@ -66,7 +71,7 @@ def _insan(tarif: str) -> int:
 def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi."""
     dunya = " ".join(k._cumleler(bas)[1:])
-    adlar = {k._ad(bas), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
+    adlar = {k._ad(bas), k._ad(bas).removesuffix("s"), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
     kadin, erkek = (re.search(p, bas, re.I) for p in (r"\b(?:she|her)\b|\b(?:woman|girl)\b", r"\b(?:he|his)\b|\b(?:man|boy)\b"))
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
@@ -94,7 +99,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
     ozel = k.tek_olcek(ozel, bas)
-    eylem = next((c for c in k._cumleler(ozel) if not k.BASKA_YER.match(c) and not k.KAMERA.search(c)), "")
+    eylem = next((c for c in k._cumleler(ozel) if not k.BASKA_YER.match(c) and not k.KAMERA.search(_KAMERAYA.sub(" ", c))), "")
     if "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
     s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
