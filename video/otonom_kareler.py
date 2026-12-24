@@ -122,14 +122,21 @@ KISA = {KIMLIK: KISA_KIMLIK, YER_KIMLIK: KISA_YER_KIMLIK}
 
 # Çekim ölçeği. Yalnız "waist-up shot" ya da "over-the-shoulder shot" yazınca model ana görselin tam boy kadrajını kopyalıyor;
 # neyin kadraj dışında kaldığı promptun başında söylenince gerçekten yaklaşıyor. Ölçek yazılmamışsa hiçbir şey eklenmez.
-YUZ = {"face", "eye", "eyes", "gaze", "expression", "head", "beak", "muzzle", "snout"}
-KISI = {"man", "woman", "boy", "girl", "child", "character", "hero"}
+YUZ = {"face", "faces", "eye", "eyes", "gaze", "expression", "expressions", "head", "heads", "beak", "muzzle", "snout"}
+# Bunlar yalnız birininse yüzdür: "his mouth", "the girl's cheek"; "the mouth of the cave" değildir
+YUZ_PARCASI = {"mouth", "lips", "smile", "jaw", "chin", "nose", "cheek", "cheeks", "brow", "forehead", "profile", "beard", "ear", "ears"}
+KISI = {"man", "woman", "boy", "girl", "child", "character", "hero", "men", "women", "boys", "girls", "children", "characters", "heroes",
+        "brothers", "sisters", "twins", "siblings", "friends", "couple"}
+_ESYA = r"(?:clock|watch|dial|coin|dice|drum|hammer|axe|arrow|spear|nail|screw|needle|cave|tunnel|river|pipe|bottle|jar|rock|cliff|mountain)s?"
+# Eşyanın yüzü ve başı yüz değildir: "the clock face", "the head of the hammer", "the eye of the needle"
+ESYA_YUZU = re.compile(rf"\b{_ESYA}(?:['’]s)?\s+(?:faces?|heads?|eyes?)\b"
+                       rf"|\b(?:faces?|heads?|eyes?)\s+of\s+(?:(?:the|an?|his|her|its)\s+)?(?:\w+\s+){{0,2}}{_ESYA}\b")
 KADRAJLAR = (
     (r"\bover[- ]the[- ]shoulder\b", "The only character in the frame is seen from behind at a three-quarter angle."),
     (r"\b(?:insert|macro)\b[^.,;]*\bshot\b", "Detail close-up from very near, the frame filled by {}."),
     (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.,;]*\bshot\b|\bprofile shot\b"
      # "The camera pushes in slowly on her face": kare hareketin başıdır, yaklaşacak pay kalır
-     r"|\b(?:push|mov|zoom|doll|track|creep)\w*\b[^.,;]{0,20}\b(?:in|into|closer|towards?)\b[^.,;]{0,20}\b(?:face|eyes?|gaze|expression)\b",
+     r"|\b(?:push|mov|zoom|doll|track|creep)\w*\b[^.,;]{0,20}\b(?:in|into|closer|towards?)\b[^.,;]{0,20}\b(?:faces?|eyes?|gaze|expressions?)\b",
      "Medium close-up, the head, shoulders and chest fill the frame and everything below the chest is outside the frame."),
     (r"\bclose-?ups?\b|\b(?:tight|close) shot\b", "Close-up, the head and shoulders fill the frame and everything below the chest is "
      "outside the frame."),
@@ -302,9 +309,15 @@ def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
     if not m:
         return None
     x = _EK.split(m[1].lower())[0]
+    if ESYA_YUZU.search(x):
+        return m
     kisi = KISI | {_ad(kahraman)} | _ozel_ad(kahraman)
-    sozcukler = re.findall(r"\w+(?:['’]s?)?", x)       # "man's lamp" lambadır, "man's face" yüzdür
-    return None if YUZ & set(sozcukler) or kisi & set(sozcukler) or sozcukler[-1:] in (["him"], ["her"]) else m
+    # "man's lamp" ve "the hands of the man" ayrıntıdır; "man's face", "the lips of the man" ve "the two of them" kişinin kendisidir
+    sozcukler = re.findall(r"\w+(?:['’]s?)?", x)
+    asil = set(re.findall(r"\w+(?:['’]s?)?", re.split(r"\bof\b", x)[0]))
+    birinin = bool({"his", "her", "its", "their", *kisi} & {re.sub(r"['’]s?$", "", s) for s in sozcukler})
+    yuz = YUZ & set(sozcukler) or (birinin and YUZ_PARCASI & asil)
+    return None if yuz or kisi & asil or sozcukler[-1:] in (["him"], ["her"], ["them"], ["both"]) else m
 
 
 def _kadraj_no(ozel: str, kahraman: str = "") -> int | None:
@@ -558,11 +571,13 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         adaylar, p = [], []
         bakilan = adresler.get(yerler[i], ana)
         referanslar = [bakilan] + [ek_gorsel[t] for t in (ikinciler[i], nesneler[i]) if t]
-        # Yer değişince tam kadraj benzerliği kahraman aynıyken de düşer (0,14-0,21): alt sınır aranmaz
-        sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] else KABUL
+        # Yer değişince ya da ikinci kişi kadraja girince tam kadraj benzerliği kahraman aynıyken de düşer (0,14-0,21 ve 0,10-0,27):
+        # alt sınır aranmaz. Aranınca kucağında köpek olan doğru kare dört kez çizildi ve köpeğin en az göründüğü aday öne geçiyordu.
+        sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or ikinciler[i] else KABUL
+        benzer = [bakilan] + [ek_gorsel[t] for t in ikinciler[i:i + 1] if t and not ayrinti[i]]
         for j in range(deneme):
             adaylar.append(ciz(pipe, kod, w, h, tohum + 100 * i + j, cihaz, referanslar))
-            p += olc(bakilan, adaylar[-1:])
+            p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
             if tamam := kabul(p[-1], sinir):
                 break
         sec = len(p) - 1 if tamam else en_iyi(p, sinir[1])

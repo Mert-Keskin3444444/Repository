@@ -395,7 +395,13 @@ def test_uzun_promptta_stil_degil_kahraman_ayrintisi_duser():
     ("An old lighthouse keeper with a lantern.", "Close-up on the lighthouse lens", 1),
     ("A robot named Kiko with round eyes.", "Close-up of Kiko, rain falling", 3),
     ("Selin is a tall woman with red hair.", "Close-up of Selin, rain falling", 3),
-    ("Wooden crates and a small boat.", "Close-up of the wooden lid", 1)])
+    ("Wooden crates and a small boat.", "Close-up of the wooden lid", 1),
+    ("Two brothers with curly hair.", "Close-up of their faces", 3), ("Two brothers with curly hair.", "Close-up of the brothers", 3),
+    ("A tired man.", "Close-up on the two of them", 3), ("A tired man.", "Close-up of his trembling lips", 3),
+    ("A tired man.", "Close-up of the girl's wet cheek", 3), ("A tired man.", "The camera pushes in on their faces", 2),
+    # Eşyanın yüzü, başı ve ağzı yüz değildir; kişinin eli de eldir
+    ("A tired man.", "Close-up of the clock face", 1), ("A tired man.", "Close-up of the head of the hammer", 1),
+    ("A tired man.", "Close-up of the mouth of the cave", 1), ("A tired man.", "Close-up of the hands of the man", 1)])
 def test_kahramanin_kendisi_esya_sayilmaz(kahraman, metin, beklenen):
     assert k._kadraj_no(metin, kahraman) == beklenen
 
@@ -746,3 +752,20 @@ def test_yeni_yerin_ilk_sahnesi_ayrintiysa_sonraki_sahne_ona_bakmaz(tmp_path, mo
     # Çaydanlık (3) ve kulübenin ilk sahnesi (4) ana görsele (0) bakar; son sahne kahramanlı kulübe karesine
     assert [c[1] for c in cizimler[1:]] == [[0], [0], [0], [0], [4]]
     assert k.AYRI_YER in cizimler[3][0] and "same face" not in cizimler[3][0] and k.YER_KIMLIK in cizimler[4][0]
+
+
+def test_ikinci_kisili_dogru_kare_bosuna_yeniden_cizilmez(tmp_path, monkeypatch):
+    # Kucağında köpek olan doğru kare ana görsele 0,10, köpeğin portresine 0,65 benzedi (24 Aralık denemesi)
+    portre = []
+    _, cizimler = _sahte_cizim(monkeypatch, lambda bakilan, aday: 0.65 if portre and bakilan is portre[0] else 0.1)
+    asil = k.ciz
+    monkeypatch.setattr(k, "ciz", lambda *a: (g := asil(*a), portre.append(g) if a[1].startswith("Full-body portrait") else None)[0])
+    kopek = "Second character: the brown puppy, a small brown puppy with floppy ears. "
+    s = k.kareleri_uret([f"{KAHRAMAN}. {DUNYA}. {x}. {STIL}." for x in (f"{kopek}He hugs the brown puppy", "He runs", "He falls")],
+                        8, 8, 1, 4, str(tmp_path), "cpu")
+    assert [c[2] for c in cizimler[2:]] == [1] + [101 + j for j in range(4)] + [201 + j for j in range(4)]     # yalnız tek kişilikler yinelenir
+    assert s["benzerlik"] == [0.65, 0.1, 0.1]
+    # Portrenin kopyası (düz duvar önünde tek başına köpek) yine kabul edilmez
+    _, cizimler = _sahte_cizim(monkeypatch, lambda bakilan, aday: 0.99)
+    k.kareleri_uret([f"{KAHRAMAN}. {DUNYA}. {x}. {STIL}." for x in (f"{kopek}He hugs the brown puppy", "He runs")], 8, 8, 1, 2, str(tmp_path), "cpu")
+    assert len(cizimler) == 2 + 2 * 2
