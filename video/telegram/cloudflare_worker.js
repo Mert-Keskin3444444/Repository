@@ -649,11 +649,13 @@ const COGUL = /\b(two|three|twins|couple|pair|boys|girls|brothers|sisters|friend
 const ONLAR = /\b(they|them|their)\b/i;
 const tarifBasi = (tarif) => tarif.split(/\s+/).slice(0, 8).join(" ");
 const insanMi = (tarif) => [INSAN, KISI, MESLEK, IS_SOZU].some((r) => r.test(tarifBasi(tarif)));
-// Sahnede "the blacksmith" diye anılan, tarifi "Young blacksmith" olan kahramanın kendisidir.
-const kendiIsi = (sahne, tarif) => {
-  const is = tarifBasi(tarif).match(IS_SOZU)?.[0];
-  return Boolean(is) && new RegExp(`\\b${is}\\b`, "i").test(sahne);
+// Sahnede "the blacksmith" diye anılan, tarifi "Young blacksmith" olan kahramanın kendisidir. "A young android woman" sahnede
+// "the android", "a woman chemist" ise "the chemist" olur; tarifte yanındaki eşya ya da hayvan ("with a black cat") kahraman değildir.
+const kahramanAdlari = (tarif) => {
+  const ad = tarifBasi(tarif).split(/,|\d|\b(?:with|in|of|at|on|and|about|one|is|has|who|named|called|whose|from|wearing|standing|holding|carrying|riding)\b/i)[0].trim();
+  return [...new Set([tarifBasi(tarif).match(IS_SOZU), ad.match(ROBOT), ad.match(HAYVAN), ad.match(/[a-z]{3,}$/i)].filter(Boolean).map((m) => m[0].toLowerCase()))];
 };
+const kendiIsi = (sahne, tarif) => kahramanAdlari(tarif).some((ad) => new RegExp(`\\b${ad}\\b`, "i").test(sahne));
 const kahramansiz = (sahne, tarif) => !kendiIsi(sahne, tarif) && ![INSAN, KISI, MESLEK, ...(COGUL.test(tarifBasi(tarif)) ? [ONLAR] : [])].some((r) => r.test(sahne));
 // Hikâyenin ikinci kişisi tarif edilmeyince her sahnede başka biri çizilir (0sv9t17v: dört sahnede üç ayrı çocuk).
 const COCUK = /\b(?:boy|girl|child|kid|toddler|son|daughter)\b/i;
@@ -865,14 +867,15 @@ const kahramanOzne = (c, tarif, yan = "") => {
 };
 // "The box strapped to his back vibrates" öne geçince koşan kurye ikinci cümleye düştü: öznesi eşya olan cümle öne alınmaz.
 const KISI_ILE = new RegExp(`^(?:the|an?)\\s+(?:[\\w-]+\\s+){0,3}\\w*(?:${INSAN.source}|${MESLEK.source}|${IS_SOZU.source})`, "i");
-const nesneOzneli = (c) => /^(?:the|an?)\s/i.test(c) && !KISI_ILE.test(c);
+const nesneOzneli = (c, tarif) =>
+  /^(?:the|an?)\s/i.test(c) && !KISI_ILE.test(c) && !kahramanAdlari(tarif).some((ad) => new RegExp(`^(?:the|an?)\\s+(?:[\\w-]+\\s+){0,2}${ad}\\b(?!['’]s\\b)`, "i").test(c));
 const kahramanOne = (metin, tarif, ikinci = "") => {
   const c = cumlele(metin);
   // Kapıyı kapatan bekçi ikinci kişiyse sahne onunla değil kahramanla açılır.
   const son = String(ikinci).trim().split(/\s+/).at(-1);
   const yan = son && !new RegExp(`\\b${son.replace(/[^\w-]/g, "")}\\b`, "i").test(tarif) ? son : "";
   if (kahramanOzne(c[0], tarif, yan)) return metin;
-  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && !nesneOzneli(x) && kahramanOzne(x, tarif, yan));
+  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && !nesneOzneli(x, tarif) && kahramanOzne(x, tarif, yan));
   return at < 0 ? metin : [c[at], ...c.filter((_, i) => i !== at)].join(" ");
 };
 // Tarifte olmayan palto ya da ceket yalnız o sahnede belirir.

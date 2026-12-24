@@ -145,8 +145,15 @@ def _ozne(kahraman: str) -> re.Pattern:
     """Kahramanın özne olduğu cümlenin başı: zamiri, adı ya da türü ("He", "Selin", "The old keeper")."""
     ilk = kahraman.split()[0]                       # "Selin is a ..."; "A" ve "The" ad değildir
     kahraman = re.sub(r"\s+(?:about |nearly )?(?:\d[\d.,]*|an?|one|two|three|half a)[ -](?:met(?:er|re)s?|centimet(?:er|re)s?|cm|m|feet|foot|inch(?:es)?|hand)\b[^,.]*", ",", kahraman, count=1)     # "turtle one metre long"
-    adlar = "|".join(re.escape(x) for x in (_ad(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk) if x) or "-"
+    bas = re.split(r",|\b(?:with|in|of|wearing|holding|and)\b", kahraman)[0]      # "A young android woman" sahnede "The android" da olur
+    turler = [m[0] for m in re.finditer(rf"{_INSAN.pattern}|\b(?:android|robot|cyborg|humanoid|creature|alien)\b", bas, re.I)]
+    adlar = "|".join(re.escape(x) for x in (_ad(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk, *turler) if x) or "-"
     return re.compile(rf"(?:He|She|It|They)\b|(?:The |An? )?(?:[\w-]+ ){{0,3}}?(?:{adlar})\b", re.I)
+
+
+def _ozneli(cumle: str, ozne: re.Pattern) -> re.Match | None:
+    """Öznesi kahraman olan cümle; önünde zarf ya da virgülle ayrılan söz olabilir ("Suddenly she", "Gripping the rail, he")."""
+    return ozne.match(cumle) or re.compile(rf"(?:(?:Suddenly|Then|Now|Finally|\w+ly)\s+|[^,]{{3,80}},\s+(?:then\s+)?)(?:{ozne.pattern})", re.I).match(cumle)
 
 
 def _tek_ayir(metin: str) -> tuple[str, str, list[str], str, list[str]]:
@@ -162,7 +169,7 @@ def _tek_ayir(metin: str) -> tuple[str, str, list[str], str, list[str]]:
     if isaret:                                      # ikinci kişinin ve ana nesnenin cümlesi eylemin hemen önündedir
         eylem = len(_cumleler(metin[:isaret]))
     else:
-        eylem = next((i for i in range(dunya + 1, len(c) - 1) if (o := ozne.match(c[i])) and not _DURUM.match(c[i][o.end():])), len(c))
+        eylem = next((i for i in range(dunya + 1, len(c) - 1) if (o := _ozneli(c[i], ozne)) and not _DURUM.match(c[i][o.end():])), len(c))
     if not dunya < eylem < len(c) - 1:
         return ayrilmaz
     kahraman = " ".join(c[:dunya])

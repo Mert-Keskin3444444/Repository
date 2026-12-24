@@ -151,6 +151,15 @@ def test_ayrinti_planinda_kisiler_yazilmaz_yer_kalir():
     assert "blue jacket" in oh.hareket_metni([y, A])[y]
 
 
+def test_tek_sahnede_onunde_soz_olan_ya_da_turuyle_anilan_eylem_kaybolmaz():
+    erkek, kadin = "An old keeper with grey eyes. He wears a brown coat. ", "A young android woman with silver eyes. She wears a grey suit. "
+    for kisi, eylem in ((erkek, "Suddenly he sprints toward the red door. He"), (erkek, "Gripping the iron rail, he climbs the wet steps. He"),
+                        (kadin, "The android leaps across the gap. She"), (kadin, "At the last second, the android grabs the ledge. She")):
+        s = kisi + "A stone tower on a black cliff at dusk. Wet planks reflect the lamp. " + eylem + " looks up." + SON
+        m = oh.hareket_metni([s])[s]
+        assert m.startswith(eylem[:12]) and "stone tower" in m and "Wet planks" not in m, m
+
+
 def test_tek_sahnede_ana_nesne_mekana_karismaz():
     for ek in (NESNE, "Second character: the boy, a child in a red coat. " + NESNE):
         x = BAS + ek + "He pushes the card into the lock. A tracking shot follows." + SON
