@@ -685,6 +685,28 @@ const kamerayaBakis = (prompt, dunya, konu) => {
   const m = prompt.match(KAMERAYA_BAKIS);
   return Boolean(m) && !((m[1] || m[2]).toLowerCase() === "lens" && MERCEK.test(`${dunya} ${prompt}`));
 };
+// Bir sahnede iki ayrı ölçek ("Close-up of the eagle's eye" + "Over-the-shoulder tracking shot") kareye ikinci bir kartal soktu.
+const olcek = (c) =>
+  YAKIN.test(c) ? "yakın" : /\bover[- ]the[- ]shoulder\b/i.test(c) ? "omuz" : /\b(?:medium|waist-?up)\b[^.]*\b(?:shot|framing)\b/i.test(c) ? "orta" : GENIS.test(c) ? "geniş" : "";
+// Eylem ve son kamera cümlesi kalır, ölçeği bunlara uymayan ara cümle düşer. Eylem cümlesindeki çelişkiyi AI düzeltir.
+const tekOlcek = (metin) => {
+  const c = cumlele(metin);
+  const son = c.findLastIndex((x) => olcek(x));
+  return son < 1 ? metin : c.filter((x, i) => !i || i === son || !olcek(x) || olcek(x) === olcek(c[son])).join(" ");
+};
+const celisenOlcek = (metin) => new Set(cumlele(metin).map(olcek).filter(Boolean)).size > 1;
+// "The eagle gently places the boy on a ledge" yazınca kartala dört denemenin dördünde üçüncü, kol gibi bir uzuv çizildi.
+const EL_ISI = /\b(?:plac(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|hold(?:s|ing) out|hug(?:s|ging)|strok(?:es|ing)|embrac(?:es|ing)|cradl(?:es|ing)|pat(?:s|ting))\s+(?:(?:the|an?|him|her|his|its|it)\b)/gi;
+const hayvanaElIsi = (sahne) =>
+  cumlele(sahne).some((c) =>
+    [...c.matchAll(EL_ISI)].some((m) => {
+      // Fiilin öznesi ondan önce en son anılandır: çocuk kartala sarılabilir.
+      const ozne = c.slice(0, m.index).match(/\b[a-z]+\b/gi) || [];
+      const sonKisi = ozne.findLastIndex((x) => [COCUK, KADIN, ERKEK, BASKA_KISI, /^(?:he|she|they)$/i].some((r) => r.test(x)));
+      const sonHayvan = ozne.findLastIndex((x) => HAYVAN.test(x) || /^it$/i.test(x));
+      return sonHayvan > sonKisi;
+    })
+  );
 const YEDEK_KAMERA = [
   "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead",
   "A close-up shot slowly pushes in on the action, shallow depth of field",
@@ -755,7 +777,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   const dunya = suz(tekSatir(p?.dunya)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
     .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: suz(tekSatir(x?.prompt).replaceAll("|||", " ")), yer: x?.yer }))
-    .map((x) => (hayvan ? { ...x, prompt: uzuvsuz(x.prompt) } : x))
+    .map((x) => ({ ...x, prompt: tekOlcek(hayvan ? uzuvsuz(x.prompt) : x.prompt) }))
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
   if (ham.length < sahneSayisi) return null;
@@ -787,6 +809,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (kelimeSay(dunya) > 65) kusurlar.push("mekân tarifi çok uzun");
   const cekim = ham.slice(0, sahneSayisi).map((x) => x.prompt);
   if (sahneSayisi >= 3 && cekim.every((x) => KAMERA.test(x)) && !cekim.some((x) => YAKIN.test(x))) kusurlar.push("hiç yakın çekim yok");
+  if (cekim.some(celisenOlcek)) kusurlar.push("bir sahnede iki ayrı çekim ölçeği");
   if (cekim.filter(genisMi).length > genisSinir(sahneSayisi)) kusurlar.push("çok fazla tam boy çekim");
   if (cekim.some((x) => kamerayaBakis(x, dunya, konu))) kusurlar.push("kahraman kameraya bakıyor");
   if (!simsekSerbest && ham.slice(0, sahneSayisi).some((x) => SIMSEK.test(x.prompt))) kusurlar.push("ilk karede donacak şimşek");
@@ -798,6 +821,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   if (hayvan) {
     if (/\byears?[- ]old\b/i.test(karakter)) kusurlar.push("hayvana insan yaşı yazılmış");
     if (insanBedenli(karakter, stil, konu)) kusurlar.push("hayvanda insan bedeni, zırhı veya giysisi");
+    if (ham.slice(0, sahneSayisi).some((x) => hayvanaElIsi(x.prompt))) kusurlar.push("hayvana el işi yaptırılmış (konmak, kanadını kapatmak, başını eğmek gibi kendi hareketi olsun)");
     // İkinci kişinin eli kendi elidir: onun anıldığı cümle sayılmaz.
     const uzuvlu = (x) => cumlele(x).some((c) => INSAN_UZVU.test(c) && !(ikinci && (ikinci.geciyor(c) || KISI.test(c))));
     if (INSAN_UZVU.test(karakter) || ham.slice(0, sahneSayisi).some((x) => uzuvlu(x.prompt))) kusurlar.push("hayvanda insan uzvu");
@@ -923,7 +947,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına okununca da merak ettirsin ve insanların arayacağı anahtar sözcüğü doğal biçimde içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel; hepsi videoyla gerçekten ilgili.\n' +
     '"ilk_yorum": kanal sahibinin sabitleyeceği yorum; bu videodaki belirli bir ana değinen, sohbet başlatan 1-2 samimi cümle. "Beğenmeyi ve abone olmayı unutmayın" gibi kalıplar yok.\n' +
-    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, İngilizce \"arm\", \"hand\", \"finger\" sözcüklerini hiçbir alanda, \"no hands\" gibi olumsuz kalıpta bile ANMA (model anılanı çizer), eşyayı gagası, pençesi veya patisiyle tutsun (\"grips it with its talons\"); kuş iki ayaklıdır (\"lands on its two feet\", \"grips it in its beak\" yaz, \"slams its claws\" yazma). Kırık kanat gibi vücuttan ayrı bir nesne sanılabilecek parça tarif etme. Kahraman yoksa ana nesneyi tarif et.\n' +
+    '"karakter": kahramanın 32-42 kelimelik İngilizce sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay). Kesin yaz, "or/maybe" yok. Hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: \"two feathered wings folded against its body, standing on two taloned feet\"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, İngilizce \"arm\", \"hand\", \"finger\" sözcüklerini hiçbir alanda, \"no hands\" gibi olumsuz kalıpta bile ANMA (model anılanı çizer), eşyayı gagası, pençesi veya patisiyle tutsun (\"grips it with its talons\"); kuş iki ayaklıdır (\"lands on its two feet\", \"grips it in its beak\" yaz, \"slams its claws\" yazma); places, gives, hugs gibi el işi yapmaz, konar, kanadını kapatır, başını eğer. Kırık kanat gibi vücuttan ayrı bir nesne sanılabilecek parça tarif etme. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"ikinci": hikâyede ikinci kişi yoksa null; varsa {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the shepherd boy"), "tarif": 15-22 kelimelik İngilizce görünüm: yaş, saç, yüz, kahramanınkinden farklı giysi ve renkleri}. Bu tarif geçtiği sahnelere otomatik eklenir.\n' +
     '"dunya": 38-50 kelimelik İngilizce sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; hikâyede tekrar eden ana nesne varsa boyu, biçimi, malzemesi, rengi, aşınması ve hikâyenin BAŞINDAKİ hâli (sonradan yakılacak fener: "its lamp dark and unlit"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
     '"kurgu": önce hikâyeyi kur, her alan tek kısa Türkçe cümle: {"amac": kahramanın hemen şimdi ulaşmak istediği somut şey ve neden acele ettiği, "engel": yolunu kesen, gözle görülen ve giderek büyüyen şey, "donus": her şeyi değiştiren beklenmedik olay, "final": amacın sonucu ve akılda kalan sürpriz}. Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Konu ne kadar sakin olursa olsun bir olay ve ilerleme bulunsun; bilgi uydurma.\n' +
@@ -938,7 +962,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     "  4) MİKRO DOKU: o anda en yakında görünen yüzeyin gözle ancak fark edilen ayrıntısı (gözenek, tüy telciği, pas zerresi, su damlasındaki yansıma, ahşabın lifi).\n" +
     "  5) MEKÂN: ön, orta ve arka planda tam olarak ne olduğu ve kahramana göre yeri.\n" +
     "  6) IŞIK VE HAVA (gökyüzü, bulut ve ışığın RENGİNİ yazma, o yalnız dunya alanında geçer): kaynağı, yönü, sertliği, düşen gölge, yüzeydeki yansıma; havadaki toz, sis veya kıvılcımın akış yönü.\n" +
-    "  7) KAMERA: çekim ölçeği, lens, yükseklik ve olayla akan TEK kamera hareketi (tracking shot, slow push-in, handheld shot; durağan kamera yok), netliğin nerede olduğu.\n" +
+    "  7) KAMERA: sahnedeki TEK çekim ölçeği (başka cümlede ölçek anma), lens, yükseklik ve olayla akan TEK kamera hareketi (tracking shot, slow push-in, handheld shot; durağan kamera yok), netliğin nerede olduğu.\n" +
     "  Ayrıntılar hareketle aynı anı anlatsın, birbiriyle çelişmesin. " +
     `Kadraj: ${dikey ? "vertical 9:16, kahraman kadrajın içinde kalsın, hep ortada durması gerekmez" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya alanları her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
     `Sahneler ana mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; yeri yalnız hikâye gerektiriyorsa değiştir; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Günün vakti ve hava hiç değişmesin, kıyafet değişmesin, kahraman ve varsa ikinci dışında belirgin kişi olmasın; her sahne öncekinin bıraktığı andan sürsün ve olayı bir adım ileri taşısın: 1. sahne eylemin ortasında ve en çarpıcı görüntüyle açılsın, sonrakiler gerilimi yükseltsin, dönüş sondan bir önceki sahnede, sonuç son sahnede olsun (az sahnede bunları birleştir). Aynı hareket iki sahnede tekrar etmesin. Ana nesnenin hâli yalnız olayın değiştirdiği sahnede değişsin ve o sahneden sonra her prompt'ta yeni hâli yazılsın ("the lamp now blazing"). Konunun kendisi değilse şimşek, flaş gibi anlık parlamaları yazma: ilk karede donup kalır. Virgüllü etiket listesi, soyut kavram, ekranda yazı, logo ve kesme (cut) yok. ${cekimPlani(ayar.sahne)}`;

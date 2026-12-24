@@ -651,6 +651,23 @@ test("ikinci kişi geçtiği her sahnede aynı tek cümleyle, yer ile eylemin ar
   assert.match((await uret(insanli("He pulls the girl out of the water."))).son, /ikinci kişi var/);
 });
 
+test("hayvana el işi yaptırılmaz; bir sahnede tek çekim ölçeği kalır", async () => {
+  const kartalli = (metin) => (p) => { p.karakter = KARTAL; p.ikinci = COBAN; p.sahneler[1].prompt = `${metin} ${p.sahneler[1].prompt}`; };
+  assert.match((await uret(kartalli("The eagle gently places the boy on a ledge, its talons releasing him."))).son, /el işi/);
+  for (const metin of [
+    "The eagle lands on a flat stone ledge and folds its wings beside the boy.",
+    "The eagle lowers its head while the shepherd boy hugs its neck.",
+    "The eagle lands hard as the old bridge gives way.",
+  ]) assert.doesNotMatch((await uret(kartalli(metin))).son, /⚠️/, metin);
+
+  const cekim = (ilk, ek) => (p) => { p.sahneler[1].prompt = `${ilk} ${p.sahneler[1].prompt} ${ek}`; };
+  const { son, is } = await uret(cekim("It climbs over the wet stones.", "Close-up of the glowing amber eye. An over-the-shoulder tracking shot follows it."));
+  assert.doesNotMatch(son, /⚠️/);
+  assert.doesNotMatch(is.sahne_promptlari[1], /Close-up/);
+  assert.match(is.sahne_promptlari[1], /over-the-shoulder tracking shot follows it/);
+  assert.match((await uret(cekim("Close-up of the eye as it climbs over the stones.", "An over-the-shoulder tracking shot follows it."))).son, /iki ayrı çekim/);
+});
+
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   for (const [metin, uyari] of [
