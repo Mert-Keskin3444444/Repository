@@ -204,15 +204,16 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz."""
     baska = kandinsky.acik() and kandinsky.hazir()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
+    kare_ister = cok_sahneli or baska               # 5 sn'lik videoda ortak görsel gerekmez, ama Kandinsky karesiz başlayamaz
     wan = os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL
     cizer = kandinsky.python() if baska else py
-    yerel.basla([GORSEL_ENV] * cok_sahneli + [os.path.dirname(os.path.dirname(cizer))])
+    yerel.basla([GORSEL_ENV] * kare_ister + [os.path.dirname(os.path.dirname(cizer))])
     calistir, kareler_bitti = yerel.sar(calistir), threading.Event()
     threading.Thread(target=_modelleri_onden_oku, daemon=True, args=(
         os.path.join(klasor, "kareler"), kareler_bitti,
         lambda: kandinsky.onden_oku(False) if baska else render.on_oku(wan, HF_ORTAM["HF_HOME"]))).start()
     kareler = None
-    if cok_sahneli:
+    if kare_ister:
         render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
         try:
             kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi))

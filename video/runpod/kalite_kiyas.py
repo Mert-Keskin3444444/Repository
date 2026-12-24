@@ -3,7 +3,7 @@
 
   python video/runpod/kalite_kiyas.py --prompt prompt.txt --klasor /workspace/deney/kiyas --dikey
 
-Kollar: wan30 (bugünkü üretim), yuz (wan30 + yüz onarımı), wan50 (Wan'ın kendi adım sayısı), kandinsky (Kandinsky 6.0 Pro Distill).
+Kollar: kandinsky (Kandinsky 6.0 Pro Distill, bugünkü üretim), wan30 (yedek model), yuz (wan30 + yüz onarımı), wan50 (Wan'ın kendi adım sayısı).
 wan30 ile yuz tek çizimden çıkar. Biten kol atlanır, düşen kol ötekileri durdurmaz. Süreler ve bellek <klasor>/sonuc.json'da, yan yana videolar
 <klasor>/yanyana_N.mp4'tedir. Kuyruğa, yayına ve üretim ayarlarına dokunmaz.
 """
