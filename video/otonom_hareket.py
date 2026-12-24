@@ -16,8 +16,8 @@ NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 TEMPO = ("Fast, energetic motion at real-time speed: each movement follows straight on from the last, with real weight and "
          "momentum, and is finished within a second or two. The camera moves with the action.")
 SAKIN_TEMPO = "Natural motion at real-time speed, exactly as fast as in real life, with real weight and momentum."
-_SAKIN = re.compile(r"\b(?:sits?|sitting|sleeps?|sleeping|rests?|resting|gazes?|gazing|stares?|staring|watches|kneels?|prays?|meditates?|"
-                    r"gently|quietly|calmly|silently|softly|tenderly)\b", re.I)
+_SAKIN = re.compile(r"\b(?:sits?|sitting|sleeps?|sleeping|rests?|resting|gazes?|gazing|stares?|staring|watches|kneels?|prays?|meditates?|waits?|waiting|"
+                    r"looks at|listens?|listening|reads?|reading|smiles?|whispers?|gently|quietly|calmly|silently|softly|tenderly)\b", re.I)
 _YAVAS = re.compile(r",?\s*\b(?:in|with)\s+(?:super |extreme )?slow[- ]motion\b|\b(?:slow[- ]motion|slowly|slow|gradually|unhurriedly)\b(?:,(?=\s+\w+\s))?", re.I)
 _DURAGAN = re.compile(r"\bfilm (?:still|frame)\b", re.I)
 _DEKOR = re.compile(r"\b(?:textures?|foreground|background|visible|sounds? of|graffiti|marking the end|grain|lens|scent|palette|covered in|made of|"

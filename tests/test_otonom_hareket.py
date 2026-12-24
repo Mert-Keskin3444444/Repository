@@ -42,6 +42,8 @@ def test_baska_yerdeki_ikinci_kisili_sahne_de_kisalir():
 def test_sakin_sahne_hizlandirilmaz():
     m = oh.hareket_metni([BAS + "He sits by the fire and gazes at the sea." + SON, A])
     assert [oh.TEMPO in x for x in m.values()] == [False, True]
+    m = oh.hareket_metni([BAS + "She looks at the letter. Slow push in on her face." + SON, A])
+    assert [oh.TEMPO in x for x in m.values()] == [False, True]
 
 
 def test_kisaltma_virgulde_biter():
