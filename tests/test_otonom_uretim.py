@@ -513,6 +513,14 @@ def test_muzik_kesmedeki_vurustan_sonra_kisilir_soz_ortasinda_yukselmez():
     assert k[int(3.0 * oa.SR):int(3.4 * oa.SR)].max() < 0.35
 
 
+@pytest.mark.parametrize("tepe", [0.5, 0.009, 0.002])
+def test_cok_kisik_soz_miksi_dusurmez(tepe):
+    import sfx_miks as sm
+    ses = _soz(oa.SR, (1, 0), (1, 1), (.9, 0))
+    k = sm.ducking_kazanci(ses * tepe / np.abs(ses).max(), len(ses), azalt_db=-11, son=oa.SON_DONUS)
+    assert k[int(1.5 * oa.SR)] < 0.35 and k[int(2.6 * oa.SR)] > 0.9
+
+
 def test_video_sessizce_bitmez_muzik_son_sozden_sonra_geri_gelir():
     """Son sözden sonra yalnız SON_PAY kadar yer var: müzik 0,8 sn'lik dönüşünü bitirmeden sönüyordu, video neredeyse sessiz kapanıyordu."""
     import sfx_miks as sm

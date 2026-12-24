@@ -648,7 +648,7 @@ def ducking_kazanci(ses, n, azalt_db=DUCK_DB, atak=0.03, tutma=0.15, birakma=0.4
         aktif = np.convolve(aktif.astype(np.float32), cekirdek, mode="same") > 0
     kuyruk = len(aktif)
     if son is not None:
-        duyulan = np.flatnonzero(np.abs(ses) > 0.01)[-1] // adim        # son hecenin kısık kuyruğu da sözdür
+        duyulan = np.flatnonzero(np.abs(ses) > min(0.01, 0.05 * np.abs(ses).max()))[-1] // adim        # son hecenin kısık kuyruğu da sözdür
         kuyruk = int(duyulan) + 1 + int(round(son[0] / cer))
         aktif[kuyruk:] = False
     hedef = np.where(aktif, 10 ** (azalt_db / 20), 1.0)

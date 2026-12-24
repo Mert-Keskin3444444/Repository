@@ -52,7 +52,6 @@ _SAHTE = re.compile("|".join((
     # Kalabalık olmayan kalabalık, meyhane olmayan bar, yolcusuz tren
     r"\bcrowds? of (?!(?:\w+ )?(?:people|onlookers|shoppers|commuters|tourists|men|women|children|kids|villagers|townspeople|passengers|fans|students|workers|strangers)\b)\w+",
     r"\b(?:stock|flea|black|job|housing) markets?\b|\btoy (?:trains?|trams?)\b|\bsteam (?:trains?|engines?|locomotives?)\b|\b(?:candy|chocolate|gold|iron|metal|steel|snack|health|progress|handle) bars?\b",
-    r"\b(?:stadium|football|soccer|baseball|rugby)\b[^.;]*\bfields?\b|\bfields?\b[^.;]*\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b",
     r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
     r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
@@ -85,6 +84,7 @@ _TARLA = re.compile(r"\b(?:"
     r"|fields? of (?:[\w-]+ ){0,2}(?:wheat|corn|barley|rye|grain|grass|flowers|wildflowers|sunflowers|lavender|poppies|tulips|crops)"
     r"|cornfields?|farmlands?|countryside|orchards?|vineyards?|prairies?|grasslands?|pastures?|savannah?s?"
     r")\b", re.I)
+_SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
 _UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar)\b", re.I)
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
@@ -128,7 +128,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     icerde = bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(yer.split(",")[0])))
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
         var = var - {"kus"} | {"gece"}
-    if not icerde and not var & set(_MEKAN) and _TARLA.search(metin):       # yerin başka sesi varsa o kalır
+    if not icerde and not var & set(_MEKAN) and _TARLA.search(metin) and not _SAHA.search(metin):       # yerin başka sesi varsa o kalır
         var = var | {"gece" if _GECE.search(metin) else "kus"}
     if _KIS.search(metin) or _YANGIN.search(metin) or var & set(_HAVA):      # karda, yangında ve yağmurda ikisi de susar
         var -= {"kus", "gece"}

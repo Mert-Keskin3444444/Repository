@@ -44,6 +44,8 @@ def adlar(yer, eylem=""):
     ("A wide golden wheat field with one narrow dirt path running through the middle. Clear summer night, a big pale moon", ["gece"]),
     ("A green cornfield at noon", ["kus"]), ("Endless fields of tall golden wheat at sunset", ["kus"]), ("An apple orchard at night", ["gece"]),
     ("A lavender field on a sunny morning", ["kus"]), ("The open countryside under a full moon at midnight", ["gece"]), ("Vineyards on a hill in autumn", ["kus"]),
+    ("A packed football stadium at night, the crowd roars around the green field", ["kalabalik"]),
+    ("A muddy rugby pitch in pouring rain, the storm bends the goalposts beside the open field", ["firtina"]),
     ("A wheat field, strong wind", ["ruzgar"]), ("A wheat field by a wide river at night", ["dere"]), ("A rice field in heavy rain", ["yagmur"]),
     ("A wheat field covered in snow", []), ("A burning wheat field at night", []),
 ])
