@@ -382,8 +382,8 @@ def main() -> int:
         with open(a.kareler, encoding="utf-8") as f:
             sahne_kareleri = json.load(f)["kareler"]
         kareler_ilk = [sahne_kareleri[j] for j in parca_sahneleri(len(sahnelere_ayir(a.prompt)), len(promptlar))]
-        metin = otonom_hareket.hareket_metni(promptlar)     # görünüm ilk karede var: Wan'a önce eylem söylenir
-        promptlar = [metin[p] for p in promptlar]
+    metin = otonom_hareket.hareket_metni(promptlar, bool(kareler_ilk))      # görünüm ilk karede varsa Wan'a kısa eylem metni gider
+    promptlar = [metin[p] for p in promptlar]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in kareler_ilk] if kareler_ilk else a.zincir
     ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak]).encode()).hexdigest()[:8]
     os.makedirs(a.out_dir, exist_ok=True)
