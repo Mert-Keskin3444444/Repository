@@ -116,8 +116,8 @@ def _oku(monkeypatch, tmp_path, bitti, kare_aninda=None):
 def test_modeller_gerekecekleri_sirayla_okunur(monkeypatch, tmp_path):
     (tmp_path / "eski.png").touch()
     os.utime(tmp_path / "eski.png", (1e9, 1e9))         # önceki denemenin karesi "model yüklendi" demek değildir
-    assert _oku(monkeypatch, tmp_path, threading.Event(), "openbmb/VoxCPM2") == [
-        "FLUX.2-klein-4B", "dinov2-base", "VoxCPM2", "görüntü modeli"]
+    assert _oku(monkeypatch, tmp_path, threading.Event(), u.otonom_denetci.EL_MODEL) == [
+        "FLUX.2-klein-4B", "dinov2-base", "VoxCPM2", "Qwen3.5-4B", "grounding-dino-base", "görüntü modeli"]
     bitti = threading.Event()
     threading.Timer(1.5, bitti.set).start()             # kareler hiç çizilemezse sonuna kadar beklemez
     os.utime(tmp_path / "ana.png", (1e9, 1e9))

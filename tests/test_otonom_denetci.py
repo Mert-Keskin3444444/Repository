@@ -1,0 +1,232 @@
+"""Kare denetçisi: sahne metninden sorular, not ve yeniden çizme kararı. Model yüklenmez."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+KOK = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK / "video"))
+
+import otonom_denetci as d  # noqa: E402
+import otonom_kareler as k  # noqa: E402
+import otonom_uretim as u  # noqa: E402
+
+ADAM = "A tall man in a grey coat"
+DUNYA = "A ruined city, one brass compass, sunset"
+KOPEK, COBAN = "the brown puppy, a small brown puppy with wet fur.", "the shepherd boy, a thin boy of ten in a red shawl."
+
+
+def _turler(bas, ozel, ikinci=""):
+    return {tur: (soru, evet) for tur, soru, evet in d.sahne_sorulari(bas, ozel, ikinci)}
+
+
+def test_eylem_sorusu_ilk_cumleyi_sorar():
+    s = _turler(f"{ADAM}. {DUNYA}.", 'Elsewhere, on a pier. He runs past a sign that says "stop". Rain falls. A wide shot, 35mm lens.')
+    assert s["eylem"] == (d.EYLEM.format("He runs past a sign that says 'stop'."), True)
+    # Kameraya doğru koşmak çekim tarifi değil, sahnenin olayıdır; kameranın kendi hareketi sorulmaz
+    for x in ("He sprints straight toward the camera, arms pumping.", "The camera pushes in. He sprints straight toward the camera, arms pumping."):
+        assert _turler(f"{ADAM}. {DUNYA}.", f"{x} Rain falls. A wide shot, 35mm lens.")["eylem"][0] == d.EYLEM.format(
+            "He sprints straight toward the camera, arms pumping.")
+    # Yakın kadrajda görünmeyen ayak sorulmaz; ayrıntı planında kahramanın koşusu değil ayrıntının hareketi sorulur
+    s = _turler(f"{ADAM}. {DUNYA}.", "He strains against the rope, boots sliding on the wet stones. A waist-up shot, 35mm lens.")
+    assert "strains against the rope" in s["eylem"][0] and "boots" not in s["eylem"][0]
+    assert not _turler(f"{ADAM}. {DUNYA}.", "Suddenly he runs. Macro insert shot of the brass key.")
+    assert "key turns" in _turler(f"{ADAM}. {DUNYA}.", "The brass key turns in the lock. Macro insert shot of the brass key.")["eylem"][0]
+
+
+@pytest.mark.parametrize("bas,ozel,ikinci,soru", [
+    (f"{ADAM}. {DUNYA}.", "He runs.", "", d.KAC_KISI[1]),
+    (f"{ADAM}. {DUNYA}.", "He hugs the brown puppy.", KOPEK, d.KAC_KISI[1]),
+    (f"{ADAM}. {DUNYA}.", "He sees the shepherd boy.", COBAN, d.KAC_KISI[2]),
+    (f"Two brothers with curly hair. {DUNYA}.", "They run.", "", d.KAC_KISI[2]),
+    (f"Two brothers with curly hair. {DUNYA}.", "They run, one brother looking back.", "", d.KAC_KISI[2]),
+    (f"Three sisters in white. {DUNYA}.", "They run.", "", None),
+    (f"{ADAM}. {DUNYA}.", "Hundreds of soldiers march behind him.", "", None),
+    (f"{ADAM}. A camp full of soldiers.", "He runs.", "", None),
+    (f"{ADAM}. {DUNYA}.", "A stranger grabs his arm.", "", None),
+    (f"{ADAM}. {DUNYA}.", "He sees his own face in the mirror.", "", None),
+    (f"{ADAM}. {DUNYA}.", "The man runs.", "", d.KAC_KISI[1]),
+    (f"{ADAM}. {DUNYA}.", "He sees the shadow.", "the shadow, a tall dark shape.", None),
+    (f"A small copper robot with one amber eye. {DUNYA}.", "It rolls.", "", None),
+    (f"A grey wolf with a torn ear. {DUNYA}.", "It runs.", "", None),
+    (f"{ADAM}. {DUNYA}.", "He turns the key. Macro insert shot of the key.", "", None)])
+def test_kisi_sayisi_yalniz_kesin_bilinince_sorulur(bas, ozel, ikinci, soru):
+    s = _turler(bas, ozel, ikinci)
+    assert s.get("kisi") == (soru and (soru, True))
+    # Köpeğin patisi el sayılabildiği için onunla çizilen sahnede el sayılmaz
+    assert s.get("el") == (None if not soru or ikinci == KOPEK else (2 if soru == d.KAC_KISI[1] else 4, True))
+
+
+@pytest.mark.parametrize("bas,ozel", [
+    *((f"{ADAM}. {x}.", "He runs.") for x in (
+        "A square with a tall marble statue of a king on the right", "A hall of tall mirrors", "A tailor shop with two mannequins in suits",
+        "A church with painted saints over the altar")),
+    ("A young mother in a red dress holding her baby son. A small kitchen.", "She turns to the window."),
+    ("An old fisherman with his grandson beside him. A pier.", "He pulls the rope."),
+    *((f"{ADAM}. {DUNYA}.", x) for x in (
+        "He carries an old man out of the smoke.", "The kidnapper drags the bag past him.", "He sees her at the end of the pier.",
+        "A hand grabs his sleeve from the dark.", "He throws the ball to a dog walker."))])
+def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
+    # Sorulsaydı sağlam kare boşuna dört kez çizilir, kişisi eksik olan aday öne geçerdi
+    assert not {"kisi", "el"} & set(_turler(bas, ozel))
+
+
+@pytest.mark.parametrize("bas,ozel", [
+    (f"A young firefighter with a soot-streaked face. {DUNYA}.", "He wipes the rain from his face."),
+    (f"A tired courier in a yellow helmet. {DUNYA}.", "He drops the hammer beside the red door."),
+    (f"A woman in her thirties with red hair. She wears a green apron. {DUNYA}.", "She climbs the ladder to the tower.")])
+def test_tek_kahramanda_sayi_sorulur(bas, ozel):
+    assert {"kisi", "el"} <= set(_turler(bas, ozel)) and {"kisi", "el"} == {t for t, *_ in d.ana_sorulari(bas)}
+
+
+def test_kucaklayan_kahramanin_sarkan_kolu_sorulur():
+    bas = f"{ADAM}. {DUNYA}."
+    soru, evet = _turler(bas, "He carries the brown puppy, both hands on its fur.", KOPEK)["kol"]
+    assert soru == "One arm of the man holds the brown puppy. Is another arm of the same man hanging down free at the side of the body?" and not evet
+    assert "kol" not in _turler(bas, "He runs beside the brown puppy.", KOPEK) and "kol" not in _turler(bas, "He runs.")
+
+
+def test_ana_gorselin_sorulari():
+    tek = "A small copper robot with one glowing amber eye"
+    assert d.ana_sorulari(f"{tek}. {DUNYA}.") == [("goz", "Does the robot have exactly one eye?", True)]
+    assert d.ana_sorulari(f"{tek} and one blue eye. {DUNYA}.") == []
+    assert d.ana_sorulari(f"{ADAM}. {DUNYA}.") == [("kisi", d.KAC_KISI[1], True), ("el", 2, True)]
+    assert d.ana_sorulari(f"{ADAM}. A camp full of soldiers.") == [] == d.ana_sorulari(f"A grey wolf. {DUNYA}.")
+
+
+def test_not_ve_esik():
+    soru = [("eylem", "a", True), ("kol", "b", False), ("el", 2, True)]
+    assert d.notu([0.9, 0.8, 1.0], soru) == (pytest.approx(0.9), True) and d.notu([], []) == (1.0, True)
+    # Üçüncü kol yanda sarkıyor; üç el var; anlatılan olay yok
+    assert not any(d.notu(x, soru)[1] for x in ([0.9, 0.18, 1.0], [0.9, 0.8, 0.0], [0.1, 0.9, 1.0]))
+
+
+def test_el_sayimi_pod_karelerinin_kutulariyla():
+    # 24 Aralık'ta podda çizilen koşu sahnesinin iki adayı: ilki üç elli, ikincisi sağlam
+    uc = [(0.89, [365, 350, 625, 935], "a person"), (0.41, [363, 593, 399, 633], "a human hand"), (0.41, [466, 585, 520, 629], "a human hand"),
+          (0.35, [577, 637, 622, 672], "a human hand"), (0.33, [364, 350, 627, 937], "a human hand")]
+    assert d.el_say(uc, 704, 1280) == 3 and d.el_say(uc[:3], 704, 1280) == 2
+    assert d.el_say(uc[1:2] + [(0.32, [360, 590, 405, 640], "a human hand"), (0.21, [10, 10, 50, 50], "a human hand")], 704, 1280) == 1
+
+
+def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    class Girdi(dict):
+        input_ids = None
+
+        def to(self, _):
+            return self
+
+    class Isle:
+        tokenizer = SimpleNamespace(encode=lambda x, add_special_tokens: [1 if "es" in x else 0])
+
+        def __call__(self, **_):
+            return Girdi()
+
+        def apply_chat_template(self, mesaj, **_):
+            assert mesaj[0]["content"][0]["image"].size == (528, 960)
+            return Girdi()
+
+        def post_process_grounded_object_detection(self, *_, **b):
+            assert b["target_sizes"] == [(1280, 704)]
+            return [{"scores": torch.tensor([0.5, 0.5, 0.5]), "boxes": torch.tensor([[x, 0.0, x + 40, 40] for x in (0, 100, 200)]),
+                     "text_labels": ["a human hand"] * 3}]
+
+    evet_diyen = lambda **_: SimpleNamespace(logits=torch.tensor([[[0.0, 1.0]]]))  # noqa: E731
+    monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), evet_diyen, Isle(), lambda **_: None))
+    p = d.denetci_yukle("cpu")(Image.new("RGB", (704, 1280)), [("eylem", "a", True), ("kol", "b", False), ("el", 2, True), ("el", 4, True)])
+    assert p == pytest.approx([0.731, 0.269, 0.0, 1.0], abs=1e-3)
+
+
+def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7):
+    from PIL import Image
+
+    tohumlar = []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: list(p))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [puan] * len(a))
+
+    def ciz(pipe, kod, w, h, tohum, cihaz, ref=None):
+        g = Image.new("RGB", (8, 8))
+        g.info["tohum"] = tohum
+        tohumlar.append(tohum)
+        return g
+    monkeypatch.setattr(k, "ciz", ciz)
+    return k.kareleri_uret(sahneler, 8, 8, 7, deneme, str(tmp_path), "cpu", denetci=denet and (lambda c: denet)), tohumlar
+
+
+SAHNELER = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He runs", "He falls")]
+
+
+def test_metne_uymayan_kare_yeniden_cizilir_en_iyisi_secilir(tmp_path, monkeypatch):
+    notlar = {7: 0.9, 107: 0.1, 108: 0.2, 109: 0.8, 8: 0.9}                              # ikinci sahne üçüncü denemede tutuyor
+    s, tohumlar = _ciz(monkeypatch, lambda g, q: [notlar[g.info["tohum"]]] * len(q), SAHNELER, tmp_path)
+    assert tohumlar == [7, 7, 107, 108, 109] and s["uyum"] == [0.9, 0.8]
+    notlar = {7: 0.9, 107: 0.1, 108: 0.3, 109: 0.2, 110: 0.0}                            # hiçbiri tutmadı: notu en yüksek olan
+    s, tohumlar = _ciz(monkeypatch, lambda g, q: [notlar[g.info["tohum"]]] * len(q), SAHNELER, tmp_path)
+    assert tohumlar == [7, 7, 107, 108, 109, 110] and s["uyum"] == [0.9, 0.3]
+
+
+def test_ana_gorsel_de_denetlenir(tmp_path, monkeypatch):
+    # Ana görselde iki kişi çıkarsa ikinci kişi bütün sahnelere kopyalanırdı
+    ilk = []
+    s, tohumlar = _ciz(monkeypatch, lambda g, q: [0.1 if g.info["tohum"] == 7 and not ilk.append(1) and len(ilk) == 1 else 0.9] * len(q),
+                       SAHNELER, tmp_path)
+    assert tohumlar == [7, 8, 7, 107] and s["uyum"] == [0.9, 0.9]
+
+
+def test_denetci_yoksa_ya_da_duserse_is_surer(tmp_path, monkeypatch):
+    s, tohumlar = _ciz(monkeypatch, None, SAHNELER, tmp_path)
+    assert tohumlar == [7, 7, 107] and s["uyum"] == [None, None]
+    cagri = []
+
+    def dusen(g, q):
+        cagri.append(1)
+        raise RuntimeError("CUDA out of memory")
+    s, tohumlar = _ciz(monkeypatch, dusen, SAHNELER, tmp_path)
+    assert tohumlar == [7, 7, 107] and s["uyum"] == [None, None] and len(cagri) == 1 and s["denetim_dustu"]
+
+
+def test_model_yoksa_denetci_none(monkeypatch):
+    monkeypatch.setattr(d, "_modeller", lambda c: (_ for _ in ()).throw(OSError("diskte yok")))
+    assert d.denetci_yukle("cpu") is None
+
+
+@pytest.mark.parametrize("rc", [0, 1])
+def test_hat_denetciyi_kurar_kurulamazsa_kareler_yine_cizilir(tmp_path, rc):
+    cagri, notlar, sureler = [], [], []
+
+    def calistir(cmd, zaman, ortam):
+        cagri.append(Path(cmd[1]).name)
+        sureler.append(zaman)
+        if "otonom_kareler.py" in cmd[1]:
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x", "y"], "benzerlik": [0.8, 0.7], "uyum": [None, 0.91]}))
+            return 0, "ok"
+        return (rc if "denetci" in cmd[1] else 0), "ok"
+    assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+    assert cagri == ["gorsel_kurulum.sh", "denetci_kurulum.sh", "otonom_kareler.py"]
+    assert sureler[-1] == 900 + 2 * 60          # uzun hikâyede yeniden çizimler süre sınırına takılıp bütün kareleri düşürmesin
+    assert "kareler metinle denetlendi (uyum 0.91-0.91)" in notlar and any("denetçisi kurulamadı" in n for n in notlar) == bool(rc)
+
+
+def test_dusen_denetci_is_notunda_gorunur(tmp_path):
+    for dustu in (False, True):
+        notlar = []
+
+        def calistir(cmd, zaman, ortam, dustu=dustu):
+            if "otonom_kareler.py" in cmd[1]:
+                sonuc = {"kareler": ["x", "y"], "benzerlik": [0.8, 0.7], "uyum": [None, None], "denetim_dustu": dustu}
+                Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps(sonuc))
+            return 0, "ok"
+        assert u.sahne_kareleri("a ||| b", True, int(dustu), str(tmp_path), calistir, notlar)      # başka tohum: eski kareler kullanılmaz
+        assert any("denetçisi çalışmadı" in n for n in notlar) == dustu
+
+
+def test_kurulum_surumu_koddan_alir():
+    m = (KOK / "video/runpod/denetci_kurulum.sh").read_text(encoding="utf-8")
+    assert "d.MODEL_SURUM" in m and "d.EL_SURUM" in m and len(d.MODEL_SURUM) == len(d.EL_SURUM) == 40 and "clear" not in m
