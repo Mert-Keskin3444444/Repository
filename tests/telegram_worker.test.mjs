@@ -1579,7 +1579,7 @@ test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana n
 test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci kişinin ve ana nesnenin tarifi kısalır", async () => {
   const p = paket(3);
   const GORUNEN = "The boy, revealed at the end of the rope, clings to the broken ice.";
-  p.karakter = "A weathered man in his late sixties, short and stooped, with a thick salt-crusted white beard and deep-set pale blue eyes staring with desperate focus. He wears a heavy, oil-stained navy wool coat frayed at the cuffs, a rusted brass compass on a leather cord around his neck, and worn leather boots caked with frozen mud";
+  p.karakter = "A weathered man in his late sixties, short and stooped, with a thick salt-crusted white beard and deep-set pale blue eyes staring with desperate focus and a scar on his chin. He wears a heavy, oil-stained navy wool coat frayed at the cuffs, a rusted brass compass on a leather cord around his neck, and worn leather boots caked with frozen mud";
   p.dunya = "A narrow wooden pier extending into a frozen lake, the planks black and slick with ice, cracked and sagging under weight. The surrounding water is dark and still, encased in thick sheets of blue-grey ice. The sky is a uniform, heavy slate grey over a severe winter storm at dusk, with a cold palette of steel blues and muddy browns";
   p.ikinci = { ad: "the boy", tarif: "A shivering twelve-year-old boy with matted brown hair and pale, chapped lips, wearing a thin, torn red hooded jacket that offers little protection against the biting cold." };
   p.nesne = { ad: "the frayed rope", tarif: "A thick, natural fiber rope, dark brown and soaked, with visible fraying strands and a rough, knotted texture, long enough to span the distance from the pier to the water." };
@@ -1589,7 +1589,7 @@ test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci ki�
   await b.dokun("/uret kapı");
   const son = b.kuyruk()[0].sahne_promptlari[2];
   assert.ok(son.length <= 1600 && son.includes(GORUNEN) && son.includes("Waist-up medium tracking shot"), son);
-  assert.ok(!son.includes("Light from the lamp post") && son.includes("pale blue eyes. He wears"), son);
+  assert.ok(!son.includes("Light from the lamp post") && son.includes("pale blue eyes and a scar on his chin. He wears"), son);
   assert.ok(son.includes("wearing a thin, torn red hooded jacket. ") && !son.includes("little protection"), son);
   const nesne = son.match(/Key object: the ([^.]+)\./)[1];
   assert.ok(nesne.split(" ").length <= 26 && nesne.includes("dark brown and soaked"), nesne);
