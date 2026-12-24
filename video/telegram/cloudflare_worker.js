@@ -1700,7 +1700,7 @@ async function ytIlkYorum(token, videoId, metin) {
 
 async function ytGizlilik(token, videoId, hedef) {
   const basliklar = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-  const mevcut = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(videoId)}`, {
+  const mevcut = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=${encodeURIComponent(videoId)}`, {
     signal: AbortSignal.timeout(8000),
     headers: basliklar,
   }).then((r) => r.json());
@@ -1709,6 +1709,8 @@ async function ytGizlilik(token, videoId, hedef) {
   // videos.update gönderilmeyen alanları sıfırlar; mevcut değerleri geri yolla.
   const status = { privacyStatus: hedef, selfDeclaredMadeForKids: st.selfDeclaredMadeForKids ?? false };
   for (const alan of ["embeddable", "license", "publicStatsViewable"]) if (st[alan] !== undefined) status[alan] = st[alan];
+  // YouTube bu beyanı okurken geri vermez; pod gerçekçi videonun açıklamasına bu cümleyi yazar (otonom_yayin.py).
+  if (/Bu video yapay zekâ ile üretildi/.test(mevcut.items[0].snippet?.description || "")) status.containsSyntheticMedia = true;
   const r = await fetch("https://www.googleapis.com/youtube/v3/videos?part=status", {
     method: "PUT",
     signal: AbortSignal.timeout(10000),

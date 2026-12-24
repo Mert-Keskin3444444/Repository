@@ -24,7 +24,7 @@ const paket = (n) => ({
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
 
-function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit } = {}) {
+function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit, ytAciklama = "D" } = {}) {
   const store = new Map(Object.entries(kv));
   const kayit = { tg: [], gql: [], groq: [], yt: [] };
   const env = {
@@ -65,7 +65,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
       kayit.yt.push({ url, metod: init.method || "GET", govde });
       if (url.includes("commentThreads")) return j({ id: "yorum1" });
       if (init.method === "PUT") return j({ id: "vid", status: govde.status, snippet: govde.snippet });
-      return j({ items: [{ id: "vid", status: { privacyStatus: "private", embeddable: true, license: "youtube", publicStatsViewable: true }, snippet: { title: "B", description: "D", categoryId: "24", tags: ["x", "y"] } }] });
+      return j({ items: [{ id: "vid", status: { privacyStatus: "private", embeddable: true, license: "youtube", publicStatsViewable: true }, snippet: { title: "B", description: ytAciklama, categoryId: "24", tags: ["x", "y"] } }] });
     }
     throw new Error("beklenmeyen istek: " + url);
   };
@@ -147,6 +147,14 @@ test("bitti bildirimi işi düşürür; onayla yayınla herkese açar ve ilk yor
   const put = b.kayit.yt.find((y) => y.metod === "PUT").govde;
   assert.deepEqual([put.status.privacyStatus, put.status.embeddable, put.status.publicStatsViewable], ["public", true, true]);
   assert.equal(b.kayit.yt.at(-1).govde.snippet.topLevelComment.snippet.textOriginal, "Selam");
+});
+
+test("gerçekçi yapay zekâ videosu yayına alınırken YouTube beyanı korunur", async () => {
+  for (const [ytAciklama, beyan] of [["A\n\nBu video yapay zekâ ile üretildi.\n\n#shorts", true], ["A\n\nBu animasyon yapay zekâ ile üretildi.", undefined], ["Tatil videom", undefined]]) {
+    const b = kur({ ytAciklama });
+    await b.dokun("/yayinla vid");
+    assert.equal(b.kayit.yt.find((y) => y.metod === "PUT").govde.status.containsSyntheticMedia, beyan);
+  }
 });
 
 test("Yayınla düğmesine çift dokunuş ilk yorumu iki kez atmaz", async () => {
