@@ -88,8 +88,8 @@ def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float) -> tuple
     k = 0
     if uzun(kelimeler) > en and len(kelimeler) > 1:
         def sira(k):
-            genis = max(uzun(kelimeler[:k]), uzun(kelimeler[k:]))
-            return genis > en, _kopar(kelimeler[k - 1], kelimeler[k]), genis
+            ust, alt = uzun(kelimeler[:k]), uzun(kelimeler[k:])     # dengeli, altı geniş, bağlı sözcükleri ayırmayan bölüş
+            return max(ust, alt) > en, max(ust, alt) / en + .05 * _kopar(kelimeler[k - 1], kelimeler[k]) + .15 * (ust > alt)
         k = min(range(1, len(kelimeler)), key=sira)
     enuzun = max(uzun(kelimeler[:k] or kelimeler), uzun(kelimeler[k:]))
     return k, boy if enuzun <= en else int(boy * en / enuzun)

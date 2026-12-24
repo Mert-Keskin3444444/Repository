@@ -368,6 +368,32 @@ def test_altyazi_durakta_bekler(tmp_path):
     assert k[1][1] <= 1.7 and k[2][0] >= 2.3                             # duraktan önce biter, sonra başlar
 
 
+@FFMPEG
+def test_altyazi_sesin_kendisinden_olculen_anda_yanar(tmp_path, monkeypatch):
+    satirlar, metinler, yer = [(0, "a.wav", 2.0), (1, str(tmp_path / "s.wav"), 2.0)], ["Kapı paslı.", "Aaaa bbbb"], oa.Yerlesim([0.5, 5.0], 1.1, 1.0, 0.0, 8.0)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", satirlar[1][1]],
+                   input=_soz(oa.SR, (.12, 0), (1.5, 1)).tobytes(), check=True)
+    monkeypatch.setattr(u, "GORSEL_ENV", str(tmp_path))
+    notlar = []
+    assert u.kelime_hizalari(satirlar, metinler, str(tmp_path), None, notlar) == [None, None] and not notlar      # ortam kurulmamış
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/python").touch()
+
+    def calistir(cmd, zaman, ortam):
+        is_ = json.loads(Path(cmd[cmd.index("--is") + 1]).read_text(encoding="utf-8"))
+        assert [s["metin"] for s in is_["satirlar"]] == metinler and ortam["HF_HUB_OFFLINE"] == "0"
+        Path(cmd[cmd.index("--sonuc") + 1]).write_text("[[[0.22, 0.6], [0.55, 1.1]], null]")
+        return 0, ""
+    hiza = u.kelime_hizalari(satirlar, metinler, str(tmp_path), calistir, notlar)
+    assert notlar == ["altyazı sese hizalandı: 1/2 satır"]
+    k = u.altyazi_kelimeleri(satirlar, metinler, yer, hiza)
+    assert [w[2] for w in k] == ["Kapı", "paslı.", "Aaaa", "bbbb"]
+    assert k[0][0] == pytest.approx(.5 + .22 / 1.1) and k[1][0] == pytest.approx(.5 + .55 / 1.1)    # tempo da hesaba katılır
+    assert k[2][0] == pytest.approx(5.11, abs=.05)                                                   # güvenilmeyen satır eski yolla
+    assert u.kelime_hizalari(satirlar, metinler, str(tmp_path), lambda *_: (1, "ağ yok"), notlar) == [None, None]
+    assert "ağ yok" in notlar[-1]
+
+
 # --- uçtan uca (sahte Wan ve TTS, gerçek ffmpeg) -------------------------------
 def _calistir(sureler, tts_rc=0):
     def f(cmd, zaman, ortam):

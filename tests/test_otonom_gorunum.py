@@ -89,6 +89,7 @@ def test_satir_sonunda_bagli_sozcuk_kalmaz():
     # "TİTRER VE / SONRA" yerine "TİTRER / VE SONRA": iki bölüş de sığar, anlamı bozmayan seçilir
     assert a.satir_bol(["DOKUNUR", "VE", "PARLARDI"], 100, 620, 1.0)[0] == 1
     assert a.satir_bol(["FENER", "İÇİN", "KOŞUYORUZ"], 100, 700, 1.0)[0] == 2
+    assert a.satir_bol(["AMA", "ARKAMDAKİ", "SU"], 88, 800, 1.08)[0] == 1       # tek kısa sözcük alt satırda yalnız kalmasın
 
 
 @pytest.mark.parametrize("stil", GORUNUR)

@@ -6,6 +6,7 @@ Görüntü yalnız bir kez kayıplı kodlanır (altyazı, filigran, ölçek, kar
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -307,11 +308,36 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     return None
 
 
-def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim) -> list[tuple[float, float, str]]:
-    """Bilinen metinden kelime zamanları (Whisper'ın yanlış duyduğu kelimeler ekrana yazılmasın). Harfler yalnız
-    satırın gerçekten konuşulan anlarına yayılır: anlatıcı susunca yazı da bekler, ileri kaçmaz."""
+def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar) -> list:
+    """Her satır için kelimelerin sesin kendisinden ölçülen anları (otonom_hizala.py); ölçülemeyen satır None.
+    Altyazı süsü videoyu düşürmesin: model inmezse ya da çalışmazsa altyazi_kelimeleri harf uzunluğuna döner."""
+    py, sonuc = os.path.join(GORSEL_ENV, "bin/python"), os.path.join(klasor, "hiza_sonuc.json")
+    bos = [None] * len(satirlar)
+    if not satirlar or not os.path.exists(py):
+        return bos
+    is_ = Path(klasor, "hiza.json")
+    is_.write_text(json.dumps({"satirlar": [{"wav": yol, "metin": metinler[no]} for no, yol, _ in satirlar]}, ensure_ascii=False), encoding="utf-8")
+    rc, cikti = calistir([py, str(KOK / "otonom_hizala.py"), "--is", str(is_), "--sonuc", sonuc], 600,
+                         {**HF_ORTAM, "HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0", "CUDA_VISIBLE_DEVICES": ""})
+    try:
+        hiza = json.loads(Path(sonuc).read_text(encoding="utf-8")) if rc == 0 else None
+    except (OSError, ValueError):
+        hiza = None
+    if not hiza:
+        notlar.append(f"altyazı sese hizalanamadı, harf uzunluğuna göre yazıldı: {cikti[-200:]}")
+        return bos
+    notlar.append(f"altyazı sese hizalandı: {sum(map(bool, hiza))}/{len(hiza)} satır")
+    return hiza
+
+
+def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim, hizalar=()) -> list[tuple[float, float, str]]:
+    """Bilinen metinden kelime zamanları (Whisper'ın yanlış duyduğu kelimeler ekrana yazılmasın). hizalar: kelime_hizalari.
+    Hizalanamayan satırda harfler yalnız gerçekten konuşulan anlara yayılır: anlatıcı susunca yazı da bekler, ileri kaçmaz."""
     out = []
-    for (no, yol, _), bas in zip(satirlar, yer.baslar):
+    for (no, yol, _), bas, hiza in itertools.zip_longest(satirlar, yer.baslar, hizalar):
+        if hiza and len(hiza) == len(metinler[no].split()):
+            out += [(bas + a / yer.tempo, bas + b / yer.tempo + 0.01, k) for (a, b), k in zip(hiza, metinler[no].split())]
+            continue
         anlar = oa.konusma_anlari(oa._wav_oku(yol, yer.tempo))
         kelimeler = metinler[no].split()
         # len + 1: kelime arası; rakamlar okununca uzar (1974 -> bin dokuz yüz...)
@@ -422,7 +448,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
     notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca)))
-    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer) if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else []
+    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, kelime_hizalari(satirlar, metinler, klasor, calistir, notlar)) if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else []
     stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
     altyazi_stili.yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass, stil, renk_)
     notlar.append(f"altyazı: {stil}")
