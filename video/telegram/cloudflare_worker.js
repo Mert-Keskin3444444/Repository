@@ -535,6 +535,10 @@ const PROMPT_MIN_KELIME = 150;
 // Video modeli 512, ilk kareyi çizen model kendi talimatıyla birlikte 512 token okur; fazlasını haber vermeden atar.
 // İki modelin kendi tokenizer'ıyla ölçüldü: 1600 harf ≈ 430 ve ≈ 360 token, talimata da yer kalır.
 const PROMPT_MAX_HARF = 1600;
+// Sahne metnine kalan yer: her sahneye eklenen kahraman, dünya, ana nesne ve stil cümleleri çıkınca. 850 harf istenirken gerçek modelin
+// tarifleri (kahraman ~290, dünya ~335, nesne ya da ikinci kişi ~165 harf) 390-680 harf bırakıyordu, sahnenin yarısı atılıyordu.
+const sahneYeri = (stil, ikinci) => Math.max(380, PROMPT_MAX_HARF - 12 - (stil.gorsel || "").length - (stil.karakter?.length || 290) - 335 - 165 * (ikinci ? 2 : 1));
+const sahneBoyu = (stil, ikinci = false) => `${Math.round(sahneYeri(stil, ikinci) / 7.1)}-${Math.round(sahneYeri(stil, ikinci) / 6.1)} kelime`;
 // 5 sn'lik sahneye rahat sığan en uzun Türkçe cümle, boşluklarıyla (VoxCPM2 ile her ton okutulup ölçüldü). Uzunu son kareyi
 // dondurur ya da okumayı hızlandırır, çok kısası 2 sn sessizlik bırakır.
 const SES_HARF = { masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80 };
@@ -957,8 +961,15 @@ const YEDEK_KAMERA = [
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), varsa ikinci kişi, sahne, görsel stil. Sınır aşılırsa sahneden TAM cümle atılır.
 // Eylem (ilk cümle) ve kamera hiç atılmaz: ikisi de düşünce sahne donuk çıkıyor. Kamera yazılmamışsa sıradaki hazır hareket eklenir.
-// Gerçek modelin finalinde sığmadığı için atılan cümle "çocuk halatın ucunda" idi, yani sürprizin kendisi: ikinci kişiyi anlatan cümle en son düşer.
-function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = [], koru = () => false) {
+// Sondan başa atılınca hep ışık cümlesi düşüyordu, oysa düz ışık görüntüyü plastik gösterir. Şimdi en az şey değiştiren önce düşer:
+// doku, ön plan, ışık, en son hareketin süreci ve tepkisi. Gerçek modelin finalinde sığmayan cümle "çocuk halatın ucunda" idi, yani
+// sürprizin kendisi: "onem" ikinci kişiyi ve finaldeki ana nesneyi anlatan cümleyi korur.
+const ISIK_CUMLESI = /\b(?:light|lit|backlit|shadows?|glow\w*|silhouette\w*)\b/i;
+const ON_PLAN = /\b(?:foreground|background|behind|beyond|in the distance)\b/i;
+// "-ing" sözünden sonra belirteç ya da edat aranır: "along the cold, glistening rope" ortadan kesilip yarım kalmasın.
+const YORUM_KUYRUGU = /^((?:\S+\s+){3,}\S+?),\s+[a-z]+ing\s+(?:the|an?|his|her|its|their|it|him|them|every|each|one|in|into|on|onto|at|from|to|over|across|through|against|along|around|behind|past|toward|towards|under|off|down|up|away|out|back)\b[^,.!?]*(?=[.!?]*$)/;
+const cumleDegeri = (c, i) => (i < 3 ? 70 - i * 10 : ISIK_CUMLESI.test(c) ? 45 : ON_PLAN.test(c) ? 20 : 10);
+function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = [], onem = () => 0) {
   const birlestir = (x) => [karakter, dunya, ...ekler, x.join(" ").replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".";
   const cumleler = cumlele(sahne);
   let kamera = cumleler.findLastIndex((c) => KAMERA.test(c));
@@ -966,15 +977,21 @@ function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = [], koru = (
     cumleler[cumleler.length - 1] = cumleler.at(-1).replace(/[.!?]*$/, ".");
     kamera = cumleler.push(YEDEK_KAMERA[sira % YEDEK_KAMERA.length] + ".") - 1;
   }
-  while (birlestir(cumleler).length > PROMPT_MAX_HARF) {
-    const atilir = (_, i) => i && i !== kamera;
-    const serbest = cumleler.findLastIndex((c, i) => atilir(c, i) && !koru(c));
-    const at = serbest < 0 ? cumleler.findLastIndex(atilir) : serbest;
-    if (at < 0) break;
-    cumleler.splice(at, 1);
-    if (at < kamera) kamera--;
+  const sigar = (kalan) => birlestir(cumleler.filter((_, i) => kalan.has(i))).length <= PROMPT_MAX_HARF;
+  const kalan = new Set(cumleler.keys());
+  const deger = cumleler.map((c, i) => cumleDegeri(c, i) + onem(c));
+  const sirayla = [...kalan].filter((i) => i && i !== kamera).sort((x, y) => deger[x] - deger[y] || y - x);
+  // Önce cümle sonundaki yorum kısalır ("..., highlighting the droplets on his face"), cümlenin kendisi kalır.
+  for (const i of sirayla) if (!sigar(kalan) && !onem(cumleler[i])) cumleler[i] = cumleler[i].replace(YORUM_KUYRUGU, "$1");
+  const atilan = [];
+  for (const i of sirayla) {
+    if (sigar(kalan)) break;
+    kalan.delete(i);
+    atilan.push(i);
   }
-  return birlestir(cumleler);
+  // Uzun cümle düşünce açılan yere önce atılan kısa cümle geri sığabilir.
+  for (const i of atilan.reverse()) if (!sigar(kalan.add(i))) kalan.delete(i);
+  return birlestir(cumleler.filter((_, i) => kalan.has(i)));
 }
 
 // Sahnenin ortasına kesilen 1,8 sn'lik yakın plan. Her biri ayrı bir video üretimidir (A40'ta ~8 dk): üç sahnede bir tane.
@@ -1171,7 +1188,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     eylem: x.prompt,
     // Kahraman, mekân/ana nesne ve görsel stil her sahnede birebir aynı: model bunları sahneden sahneye değiştirmesin.
     // Sahne metni "Inside" ile başlarsa kare kodu onu yer cümlesi sanır.
-    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel, i, [ikinci, esya].filter((e) => e?.geciyor(x.prompt)).map((e) => e.cumle), ikinci?.geciyor),
+    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel, i, [ikinci, esya].filter((e) => e?.geciyor(x.prompt)).map((e) => e.cumle), (c) => (ikinci?.geciyor(c) ? 1000 : i === sahneSayisi - 1 && esya?.geciyor(c) ? 500 : 0)),
   }));
   const araKur = (ara, i) => [karakter, yerler[i] || dunya, esya?.geciyor(ara) ? esya.cumle : "", ara, gorsel].filter(Boolean).join(". ") + ".";
   const ara_cekimler = araPlanlari(ham.slice(0, sahneSayisi), { hayvan, vakitsiz, suz, yapay, kur: araKur }).filter((x) => x.prompt.length <= PROMPT_MAX_HARF);
@@ -1269,7 +1286,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce, i
       "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı, kaslı gövde, zırh ve giysi yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
       "9. Sahneler kurgu alanındaki amaç, engel, dönüş ve finali sırayla GÖSTERİYOR mu? Kahramanın yalnız durduğu, baktığı, beklediği veya hiç anılmadığı sahneyi, hikâyeyi ilerleten görünür ve bedensel bir olaya çevir; her sahnenin sonunda durum başından farklı olsun. Son cümleden önceki sözler, başlık, kapak, açıklama veya ilk yorum finali ele veriyorsa değiştir; son söz finali tek okuyuşta anlaşılır biçimde söylesin.\n" +
       "10. Hareketler gerçek bir insanın veya hayvanın yapabileceği gibi mi (ağırlık, çaba, işe dönük bakış, küçük bir yüz ifadesi)? İlk cümle 5 saniye süren tek ve sürekli eylem mi (yüz yakınında yüz, omuz ve nefeste görünen çaba)? Aksiyon figürü gibi abartılı fiilleri gerçekçi olanla değiştir; poz, kameraya bakış ve elde taşınan dev nesne olmasın. En az bir yakın çekim olsun, çoğu bel üstü ya da daha yakın olsun.\n" +
-      `Kurallar: prompt'lar İngilizce ve 105-130 kelime, seslendirmeler Türkçe kalsın ve uzamasın (${sozSiniri(tekSatir(ham.anlatici).toLowerCase(), ayar.sahne)}); tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
+      `Kurallar: prompt'lar İngilizce ve ${sahneBoyu(stil)} (ikinci kişinin geçtiği sahnede ${sahneBoyu(stil, true)}), seslendirmeler Türkçe kalsın ve uzamasın (${sozSiniri(tekSatir(ham.anlatici).toLowerCase(), ayar.sahne)}); tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
     {
       maxTokens: 4200,
       temperature: 0.2,
@@ -1458,11 +1475,11 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     '"nesne": hikâyedeki ipucu ya da olayın döndüğü tek eşya: {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the bank card"), "tarif": 10-20 kelimelik görünüm: biçimi, malzemesi, rengi, aşınması ve gerçek boyu ("a thin deep blue plastic card with scratched edges and a small silver chip"; "palm-sized", "backpack-sized", büyük eşyada "arm-long", "man-high"; taşınan eşya insan boyunda olmaz)}. Bütünü tek başına kadraja sığan eşya veya araç olsun, yapı, yer ya da kahramanın kendisi değil. Yazı ve rakam yok; sonradan değişecek hâlini (yanık, açık, kırık) buraya yazma, onu prompt söyler; bu tarifi dunya\'da tekrarlama. Geçtiği sahnelere otomatik eklenir; ilk sahnede ve finalde görünsün. Yoksa null.\n' +
     `"sahneler": tam ${n} öğelik dizi; i. öğe hikâyenin i. olayını gösterir: {"yer","prompt"${sade ? "" : ',"ara"'}}.\n` +
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); iki sahnede geçiyorsa cümle harfi harfine aynı olsun. Düşerken, uçarken veya su altında zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"). İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
-    "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı paragraf. Cümle sırası:\n" +
+    `- prompt: ${sahneBoyu(stil)} (ikinci kişinin geçtiği sahnede ${sahneBoyu(stil, true)}), 7 kısa ve tam cümlelik akıcı paragraf; uzunu modele sığmaz, cümleleri atılır. En uzun cümle HAREKET, 3-6. maddeler en çok 12'şer kelime. Cümle sırası:\n` +
     "  1) HAREKET: ilk cümle, o sahnenin olayını taşıyan TEK ve sürekli eylem; bütün bedenle, gerçek hızında ve 5 saniye durmadan (\"He runs up the wet steps, legs driving, boots striking step after step\"; \"She hauls the rope hand over hand, shoulders heaving, heels digging into the sand\"; örnekleri kopyalama, hikâyenin kendi işini yaz). Önceki sahnenin sonucuyla başlar; kahraman ıslandıysa, çamurlandıysa, eşya taşıyorsa bu cümlede kısaca yazılır (\"soaked, she ...\"). Kahraman hedefe hep aynı yöne gider: yandan görünen sahnede \"from left to right\", dönüşte tersi. Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür (\"She strains against the rope, jaw set, shoulders shaking\"). Ayrı işleri aynı sahneye sıkıştırma; slow/slowly yazma. Süper kahraman fiilleri (bursts, leaps) en çok bir sahnede; stands/looks/waits YASAK. Öznesi hep kahramandır.\n" +
     "  2) SÜREÇ VE YÜZ: hareketin neye dönüştüğü, ağırlığın nereye bindiği, kumaşın, saçın veya tüyün nasıl geriden geldiği; eyleme uyan küçük tek ifade ve bakışın sahnede gittiği yer (\"jaw clenched, eyes narrowed against the rain, fixed on the lamp\"). Kameraya bakmaz, poz vermez.\n" +
     "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç, yönü ve hızıyla. Nesneler gerçek ağırlığında davranır: dev, sabit veya menteşeli şey yerinden kopmaz, elde taşınmaz. Sahne hareketin içinde biter.\n" +
-    "  4) DOKU: en yakın yüzeyin gözle ancak fark edilen tek gerçek ayrıntısı (gözenek, tüy telciği, pas, ahşabın lifi).\n" +
+    "  4) DOKU (ikinci kişinin geçtiği sahnede yazılmaz): en yakın yüzeyin gözle ancak fark edilen tek gerçek ayrıntısı (gözenek, tüy telciği, pas, ahşabın lifi).\n" +
     "  5) MEKÂN: önde bulanık tek bir şey, ortada kahraman, arkada sade ve daha koyu zemin.\n" +
     "  6) IŞIK (gökyüzü, bulut ve ışığın RENGİNİ yazma, o yalnız dunya alanında geçer): sahnede görünen tek kaynaktan, yandan ya da arkadan vurur, yüzün bir yanı gölgede kalır; ana nesne ışık veriyorsa kaynak odur, onu bu cümlede başka bir yerde anma (ikinci bir fener çizilir); aynı yerde yönü değişmez; havadaki toz, sis veya kıvılcımın akışı.\n" +
     "  7) KAMERA: sahnedeki TEK çekim ölçeği (başka cümlede ölçek anma), lens, göz hizası yükseklik (alçak açı yalnız güç değiştiği anda) ve olayla akan TEK kamera hareketi (tracking shot, push-in, handheld shot; durağan kamera yok), netliğin nerede olduğu.\n" +
