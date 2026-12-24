@@ -281,6 +281,19 @@ def test_yarida_kesilen_yanit_ikinci_kopya_yukletmez(monkeypatch, tmp_path, kopu
     assert araliklar == ["bytes 0-9/10", "bytes */10"]
 
 
+@pytest.mark.parametrize("stil,gercekci", [("Real live-action film frame shot on 35mm.", True), ("Hand-painted anime film look, crisp line art.", False),
+                                          ("Stylized 3D animated feature look.", False)])
+def test_gercekci_video_youtube_yapay_zeka_beyaniyla_yuklenir(monkeypatch, stil, gercekci):
+    meta = []
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda p, t, m: meta.append(m) or "VID")
+    monkeypatch.setattr(y, "kapak_uret", lambda *a: False)
+    metin = y.is_metinleri({**YENI, "sahne_promptlari": [f"A child paints a cartoon owl on the wall. {stil}"]})
+    y.youtube_yayinla("v.mp4", metin, True, False)
+    assert meta[0]["status"]["containsSyntheticMedia"] is gercekci
+    assert ("Bu video yapay zekâ ile üretildi." in meta[0]["snippet"]["description"]) is gercekci and "yapay zekâ ile üretildi." in meta[0]["snippet"]["description"]
+
+
 def test_etiketler_youtube_toplam_sinirinda():
     metin = {"baslik": "B", "aciklama": "a", "etiketler": [f"{i}" + "x" * 90 for i in range(8)] + ["kisa"]}
     t = y.youtube_snippet(metin, True)["tags"]

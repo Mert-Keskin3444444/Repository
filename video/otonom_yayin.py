@@ -22,6 +22,10 @@ SAHNE_AYRACI = " ||| "
 _YORUM_YEDEK = "Sizce bu hikâye nasıl devam etmeli? Yorumlara yazın, en iyi fikri bir sonraki videoda kullanalım."
 
 
+# Çizim görünümlü tarzlar (3D animasyon, anime, minyatür). YouTube yapay zekâ beyanını gerçekçi görünen videoda ister.
+CIZIM = re.compile(r"animat|anime|miniature|cartoon|claymation|pixar", re.I)
+
+
 def parca_sayisi(sure: int) -> int:
     return max(1, min(6, (sure + PARCA_SN - 1) // PARCA_SN))
 
@@ -76,6 +80,7 @@ def is_metinleri(job: dict) -> dict:
         "etiketler": [re.sub(r"\W", "", str(e)) for e in job.get("etiketler") or eski.get("etiketler") or []],
         "ilk_yorum": _temiz(job.get("ilk_yorum")) or _YORUM_YEDEK,
         "kapak": _temiz(job.get("kapak")) or baslik,
+        "gercekci": not CIZIM.search(re.split(r"(?<=[.!?])\s+", promptlar[0])[-1]),      # görsel stil son cümledir
         "prompt": SAHNE_AYRACI.join(_dagit(promptlar, adet)),
         "seslendirme": SAHNE_AYRACI.join(sesler),
     }
@@ -95,7 +100,8 @@ def youtube_snippet(metin: dict, dikey: bool) -> dict:
     etiketler = list(dict.fromkeys(
         (["shorts"] if dikey else []) + [e for e in metin["etiketler"] if e and e.lower() != "shorts"] + ["yapayzeka", "SessizKazanç"]
     ))
-    son = "\n\nBu video yapay zekâ ile üretildi.\n\n" + " ".join(f"#{e}" for e in _etiket_sigdir(etiketler[:15]))
+    # Bot, gizli videoyu yayına alırken beyanı bu cümleden tanır (cloudflare_worker.js ytGizlilik).
+    son = f"\n\nBu {'video' if metin.get('gercekci', True) else 'animasyon'} yapay zekâ ile üretildi.\n\n" + " ".join(f"#{e}" for e in _etiket_sigdir(etiketler[:15]))
     # YouTube sınırı karakter değil 5000 bayt; uzun açıklama kısalır, yapay zekâ notu ve etiketler kalır.
     aciklama = (metin["aciklama"] or metin["baslik"]).encode()[:4900 - len(son.encode())].decode(errors="ignore").rstrip() + son
     return {
@@ -268,7 +274,7 @@ def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool, yuklen
         token = access_token_al()
         vid = _parcali_yukle(video, token, {
             "snippet": youtube_snippet(metin, dikey),
-            "status": {"privacyStatus": gizlilik, "selfDeclaredMadeForKids": False},
+            "status": {"privacyStatus": gizlilik, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": metin.get("gercekci", True)},
         })
     except Exception as exc:
         sonuc["hata"] = _hata_metni(exc)
