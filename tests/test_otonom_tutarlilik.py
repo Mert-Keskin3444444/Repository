@@ -340,7 +340,8 @@ def test_hazir_kaliplar_uzuv_adi_anmaz():
     ("A long tracking shot in close-up", 3), ("A long shot, then a close-up", None), ("A wide-angle close-up of the face", 3)])
 def test_yakin_olcek_kadraj_cumlesiyle_baslar(metin, beklenen):
     p = k.sahne_promptu(f"{KAHRAMAN}.", metin, STIL)
-    assert p.startswith(k.KADRAJLAR[beklenen][1] + " " + k.KIMLIK if beklenen is not None else k.KIMLIK) and metin in p
+    assert p.startswith(k.KADRAJLAR[beklenen][1] + " " + k.KIMLIK if beklenen is not None else k.KIMLIK)
+    assert metin.replace("An over-the-shoulder", "a rear three-quarter") in p
 
 
 def test_uzun_promptta_stil_degil_kahraman_ayrintisi_duser():
@@ -463,3 +464,40 @@ def test_yavru_hayvan_ve_giysisiz_hayvan():
     assert not k.gercek_beden("A clever boy scout cub.")
     assert "wears" not in k.gercek_beden("A lean gray wolf, torn ear.")
     assert "wears" in k.gercek_beden("A lean gray wolf with a red scarf.")
+
+
+SELIN = ("Selin is a young android with white ceramic skin. Her face features soft blue eyes. Her hair is short and black. "
+         "She wears a dark grey jumpsuit. Her hands are mechanical. " + "Her joints hum with quiet energy as she moves around. " * 24 +
+         "The ground is cracked and wet. The only light is blue moonlight.")
+
+
+def test_uzun_tarifte_goz_sac_ve_giysi_cumlesi_dusmez():
+    p = k.sahne_promptu(SELIN, "She presses the button. " + "Light ripples over the city roofs. " * 12, STIL)
+    assert len(p) <= k.PROMPT_HARF and p.endswith(STIL)
+    assert "blue eyes" in p and "short and black" in p and "grey jumpsuit" in p and "blue moonlight" in p
+    assert p.count("Her joints hum") < 24
+
+
+def test_yuze_yaklasan_kamera_yakin_kadraj_ister():
+    for c in ("The camera pushes in slowly on her face.", "Slow push in towards the eyes.", "The camera moves closer to his face."):
+        assert k.kadraj(f"Selin reaches out. {c}") == k.KADRAJLAR[2][1], c
+    for c in ("The camera pushes in on the tower.", "She moves into the dark hall. Her face is calm.", "The camera pulls back."):
+        assert not k.kadraj(c), c
+
+
+def test_yakin_kadrajda_zemin_cumlesi_yazilmaz():
+    assert "The ground is" not in k.sahne_promptu(SELIN, "She waits. Waist-up medium shot.", STIL)
+    assert "The ground is" in k.sahne_promptu(SELIN.replace("Her joints hum with quiet energy as she moves around. ", ""), "She waits.", STIL)
+
+
+def test_omuz_ustu_cekim_tek_kiside_ikinci_kahraman_cizdirmez():
+    sahne = "Selin dives. The camera tracks her in a dynamic over-the-shoulder shot."
+    tek = k.sahne_promptu("Selin is an android.", sahne, STIL)
+    assert "shoulder" not in tek and tek.startswith("The only character in the frame") and "rear three-quarter shot" in tek
+    cift = k.sahne_promptu("Selin is an android.", sahne, STIL, ikinci="the old hunter, a man of seventy.")
+    assert cift.startswith("Over-the-shoulder shot") and "only character" not in cift
+
+
+def test_hayvanin_kendi_tuyu_giysi_sayilmaz():
+    assert "wears" not in k.gercek_beden("A lean wolf with a thick winter coat and a white ring around one eye.")
+    assert "wears" in k.gercek_beden("A lean wolf in a torn coat.")

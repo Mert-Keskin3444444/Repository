@@ -38,7 +38,7 @@ DOGAL = ("The character is caught unposed in mid-action: body turned toward the 
 GERCEK = ("A real living {ad} photographed in nature, a true {ad}: the body, proportions and posture of a living {ad}{durus}, covered in "
           "{ortu}.")
 GIYSI = " Everything it wears is clearly visible, small and strapped over the {ortu}."
-GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|coat|jacket|vest|collar|harness|saddle|necklace|pendant|ring|anklet|"
+GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|(?<!glossy )(?<!thick )(?<!winter )(?<!fur )coat|jacket|vest|collar|harness|saddle|necklace|pendant|anklet|"
                      r"hat|helmet|crown|goggles|bandana|ribbon|bag|satchel|strap\w*|belt|plates?)\b", re.I)
 # Bu tarzlarda hayvan çizgi film kahramanıdır, giyinik ve insansı olabilir: gerçek beden istenmez.
 CIZIM = re.compile(r"animat|anime|miniature|cartoon|claymation|pixar", re.I)
@@ -81,17 +81,26 @@ IKINCI_KIMLIK = ("The second reference image shows another character: {tarif} Sa
 YUZ = {"face", "eye", "eyes", "gaze", "expression", "head", "beak", "muzzle", "snout"}
 KISI = {"man", "woman", "boy", "girl", "child", "character", "hero"}
 KADRAJLAR = (
-    (r"\bover[- ]the[- ]shoulder\b", "Over-the-shoulder shot, camera close behind the character: the back of the head and one shoulder "
-     "fill the near side of the frame, everything below the chest is outside the frame."),
+    (r"\bover[- ]the[- ]shoulder\b", "The only character in the frame is seen from behind at a three-quarter angle."),
     (r"\b(?:insert|macro)\b[^.,;]*\bshot\b",
      "Detail close-up from very near: the point where the action happens fills the frame."),
-    (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.,;]*\bshot\b|\bprofile shot\b",
+    (r"\bmedium close-?up\b|\bwaist[- ]up\b|\bmedium(?![- ](?:wide|long|full))\b[^.,;]*\bshot\b|\bprofile shot\b"
+     # "The camera pushes in slowly on her face": kare hareketin başıdır, yaklaşacak pay kalır
+     r"|\b(?:push|mov|zoom|doll|track|creep)\w*\b[^.,;]{0,20}\b(?:in|into|closer|towards?)\b[^.,;]{0,20}\b(?:face|eyes?|gaze|expression)\b",
      "Medium close-up, the head, shoulders and chest fill the frame and everything below the chest is outside the frame."),
     (r"\bclose-?ups?\b|\b(?:tight|close) shot\b", "Close-up, the head and shoulders fill the frame and everything below the chest is "
      "outside the frame."),
     (r"\b(?:wide|establishing|full[- ](?:body|length))(?![- ](?:angle|aperture|lens|open|eyed))\b(?:[\s-]+\w+){0,2}[\s-]+shot\b|\blong shot\b"
      r"|\b(?:starts?|starting|opens?|opening|begins?|beginning)\s+(?:on\s+a\s+|with\s+a\s+)?wide\b", ""),
 )
+
+# İki kişilik omuz üstü çekim. Tek kişilik sahnede bu tarif kadraja omzundan bakılan ikinci bir kahraman koyuyordu; orada
+# KADRAJLAR'daki arkadan çapraz açı kullanılır, dört denemenin dördünde tek kahraman çıktı (24 Aralık, Selin videosu).
+OMUZ_IKILI = ("Over-the-shoulder shot, camera close behind the character: the back of the head and one shoulder fill the near side of the "
+              "frame, everything below the chest is outside the frame.")
+# Bel altı kadraj dışındayken bunları anlatan ortak cümle modeli yine tam boya itiyor.
+ALT_KISIM = re.compile(r"\b(?:ground|floor|pavement|feet|foot|legs?|boots?|shoes?|sandals|trousers|pants)\b", re.I)
+YUZ_TARIFI = re.compile(r"\b(?:eyes?|eyed|face|hair|beard|wears?|wearing|dressed)\b", re.I)
 
 # Modelin metin sınırı 512 token; bu metinlerde bir token en az 4,5 harf ölçüldü.
 PROMPT_HARF = 2300
@@ -214,15 +223,25 @@ def tek_olcek(ozel: str, kahraman: str = "") -> str:
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "") -> str:
     """Sınırı aşan metinde kahraman ayrıntıları sondan değil baştan düşer: onları referans görsel zaten gösteriyor.
     Model sonu kestiği için aksi hâlde stil ve ışık kaybolurdu."""
-    ortak = _cumleler(bas)
     ozel = tek_olcek(ozel, bas)
+    olcek = kadraj(ozel, bas)
+    if olcek == KADRAJLAR[0][1]:
+        if ikinci:
+            olcek = OMUZ_IKILI
+        else:
+            ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
+                          ozel, flags=re.I)
+    ortak = _cumleler(bas)
+    if "outside the frame" in olcek:
+        ortak = ortak[:1] + [c for c in ortak[1:] if len(ortak) < 4 or not ALT_KISIM.search(c)]
     kisi = IKINCI_KIMLIK.format(tarif=ikinci) if ikinci else ""
     while True:
-        metin = " ".join(x for x in (kadraj(ozel, bas), gercek_beden(bas, son), kimlik, kisi, ozel, *ortak, son) if x)
+        metin = " ".join(x for x in (olcek, gercek_beden(bas, son), kimlik, kisi, ozel, *ortak, son) if x)
         if len(metin) <= PROMPT_HARF or not ortak:
             return metin
         if len(ortak) > 2:
-            ortak.pop(1)
+            # Göz, saç ve giysiyi söyleyen cümle en son düşer: o düşünce mavi gözler, sahnedeki altın ışıkla altın rengi oldu
+            ortak.pop(next((i for i, c in enumerate(ortak[1:-1], 1) if not YUZ_TARIFI.search(c)), 1))
         elif (kisa := re.split(r",\s", ortak[0])[0].rstrip(".") + ".") != ortak[0]:
             ortak[0] = kisa     # dünya tarifi kalır: o düşünce sahnelerin ışığı ve renkleri ana görselden ayrıldı
         else:
