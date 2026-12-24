@@ -211,6 +211,21 @@ def _nabiz_dongusu() -> None:
         time.sleep(NABIZ_SEC)
 
 
+def islemci_payi(kok: str = "/sys/fs/cgroup") -> int | None:
+    """Podun kullanabileceği çekirdek sayısı (yukarı yuvarlanır); sınır yoksa ya da okunamazsa None."""
+    def oku(ad: str) -> str:
+        with open(os.path.join(kok, ad), encoding="utf-8") as f:
+            return f.read()
+
+    for dosyalar in (("cpu.max",), ("cpu/cpu.cfs_quota_us", "cpu/cpu.cfs_period_us")):      # cgroup v2, v1
+        try:
+            pay, sure = map(int, " ".join(map(oku, dosyalar)).split())
+            return -(-pay // sure) if pay > 0 else None
+        except (OSError, ValueError):       # v2'de sınır yoksa "max" yazar
+            continue
+    return None
+
+
 def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = None) -> tuple[int, str]:
     kalan = _is_bitis - time.time()
     if kalan <= 0:
@@ -219,7 +234,9 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
     ad = " ".join(os.path.basename(p) for p in cmd[:2])
     t0 = time.time()
     try:
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", **(extra_env or {})}
+        # Pod 96 çekirdek gösterir ama payı 7,65: torch 96 iş parçacığı açıp kendini kısıtlatıyordu (altyazı hizalama 66 yerine 43 sn)
+        pay = islemci_payi()
+        env = {**({"OMP_NUM_THREADS": str(pay)} if pay else {}), **os.environ, "PYTHONUNBUFFERED": "1", **(extra_env or {})}
         # Ayri oturum: sure dolunca adimin baslattigi ffmpeg gibi alt surecler de olur. Yalniz ana surec
         # oldurulurse borusunu acik tutan torun daemon'i kilitliyor, pod da kapanmiyordu.
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
