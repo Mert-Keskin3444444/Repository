@@ -609,6 +609,8 @@ def test_omuz_ustu_cekim_tek_kiside_ikinci_kahraman_cizdirmez():
     cift = k.sahne_promptu("Selin is an android.", sahne, STIL, ikinci="the old hunter, a man of seventy.")
     assert cift.startswith("Exactly two characters in the frame") and "only character" not in cift
     assert "rear three-quarter shot" in cift and not re.search("over-the-shoulder|fill the near side", cift, re.I)
+    kardes = k.sahne_promptu("Two brothers with curly hair.", sahne, STIL)
+    assert kardes.startswith("The brothers are seen from behind at a three-quarter angle.") and "only character" not in kardes
 
 
 def test_hayvanin_kendi_tuyu_giysi_sayilmaz():
