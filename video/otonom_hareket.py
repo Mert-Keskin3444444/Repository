@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import ikinci_ayir, yerlere_ayir
+from otonom_kareler import BASKA_YER, _ad, ikinci_ayir, yerlere_ayir
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 TEMPO = ("Fast, energetic motion at real-time speed: each movement follows straight on from the last, with real weight and "
@@ -20,6 +20,7 @@ SAKIN_TEMPO = "Natural motion at real-time speed, exactly as fast as in real lif
 _HIZLI = re.compile(r"\b(?:(?<!that )runs?|running|sprint(?:s|ing)?|dash(?:es|ing)?|dart(?:s|ing)?|rac(?:es|ing)|charg(?:es|ing)|chas(?:es|ing)|gallop(?:s|ing)?|"
                     r"leap(?:s|ing)?|jump(?:s|ing)?|div(?:es|ing)|plung(?:es|ing)|fall(?:s|ing)|tumbl(?:es|ing)|plummet(?:s|ing)?|"
                     r"fight(?:s|ing)?|punch(?:es|ing)?|kick(?:s|ing)?|strik(?:es|ing)|swing(?:s|ing)?|hurl(?:s|ing)?|throw(?:s|ing)?|slam(?:s|ming)?|"
+                    r"rush(?:es|ing)|lung(?:es|ing)|hurr(?:ies|ying)|stumbl(?:es|ing)|scurr(?:ies|ying)|vault(?:s|ing)|bolts (?:for|toward\w*|through|across|down|up|out|past|away)|"
                     r"smash(?:es|ing)?|dodg(?:es|ing)|snatch(?:es|ing)?|climb(?:s|ing)?|scrambl(?:es|ing)|burst(?:s|ing)?|"
                     r"fl(?:y|ies|ying)|soar(?:s|ing)?|launch(?:es|ing)?|swoop(?:s|ing)?|crash(?:es|ing)?|explod(?:es|ing))\b", re.I)
 _BIRLESIK = re.compile(r"\bslow-(?!motion)[a-z]+\s*", re.I)
@@ -86,17 +87,34 @@ def _gorunum(kahraman: str, ikinci: str, yer: str) -> str:
     if c and c[0] not in kisi and (_YAPAY.search(c[0]) or not _INSAN.search(c[0])):
         kisi.insert(0, c[0])
     kisi += [x for x in c if _YUZ.search(x) and x not in kisi][:1]
-    yer = yer or next((x for x in c if x not in kisi and not re.match(r"(?:He|She|It|They|His|Her|Its|Their)\b", x) and _YER.search(x)), "")
+    yer = _cumleler(yer)[0] if yer else next((x for x in c if x not in kisi and not re.match(r"(?:He|She|It|They|His|Her|Its|Their)\b", x) and _YER.search(x)), "")
     return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi + ([f"Second character: {ikinci}"] if ikinci else [])] + ([_kisalt(yer, YER_SOZCUK)] if yer else []))
+
+
+def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
+    """yerlere_ayir, bir eksiği kapanmış olarak: ana mekânda tek sahne kalınca (2 sahneli video, biri başka yerde) dünya tarifi
+    eyleme yapışık gelir ve öteki sahnenin yeri de boş çıkar. Orada yer ilk cümledir, ana mekânda eylem kahramanın özne olduğu ilk cümleyle başlar."""
+    kahraman, bas, ozel, son, yerler = yerlere_ayir(sahneler)
+    baska = [bool(BASKA_YER.match(o)) for o in ozel]
+    if not kahraman or any(yerler) or not any(baska) or baska.count(False) > 1:
+        return kahraman, bas, ozel, son, yerler
+    ilk = kahraman.split()[0]                       # "Selin is a ..."; "A" ve "The" ad değildir
+    adlar = "|".join(re.escape(x) for x in (_ad(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk) if x) or "-"
+    ozne = re.compile(rf"(?:He|She|It|They)\b|(?:The |An? )?(?:[\w-]+ ){{0,3}}?(?:{adlar})\b", re.I)
+    for i, o in enumerate(ozel):
+        c = _cumleler(o)
+        n = 1 if baska[i] else next((j for j, x in enumerate(c) if ozne.match(x)), 0)
+        yerler[i] = o[:o.index(c[n])].strip() if 0 < n < len(c) else ""
+    return kahraman, bas, ozel, son, yerler
 
 
 def hareket_metni(sahneler: list[str]) -> dict[str, str]:
     """{worker'ın sahne metni: Wan'a gidecek kısa metin}: eylem, tempo, stil, kahraman, ikinci kişi ve yer.
     Metin parçalara ayrılamazsa yalnız yavaşlatan sözler çıkarılır."""
     farkli = list(dict.fromkeys(sahneler))
-    kahraman, bas, ozel, son, yerler = yerlere_ayir(farkli)
+    kahraman, bas, ozel, son, yerler = sahneleri_ayir(farkli)
     kisiler = ikinci_ayir(farkli)[1]
-    stil = _DURAGAN.sub("film footage", son.strip())
+    stil = _temizle(_DURAGAN.sub("film footage", son))
     sonuc = {}
     for s, o, yer, ikinci in zip(farkli, ozel, yerler, kisiler):
         eylem = o.strip()[len(yer):].strip()
