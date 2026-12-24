@@ -21,6 +21,10 @@ const bolumSn = (k) => Number(k.sure) || 15;
 const topla = (d) => d.reduce((t, k) => t + bolumSn(k), 0);
 const ist = () => new Date(Date.now() + 3 * 3600000);
 
+/** /tekrar ile yeniden üretilen video eskisiyle aynı bölümdür: ikisi birden filme girerse aynı hikâye iki kez oynar. */
+const ayniBolum = (x, y) => (x.dizi && y.dizi ? x.dizi.id === y.dizi.id && x.dizi.bolum === y.dizi.bolum : Boolean(x.baslik) && x.baslik === y.baslik);
+const yenisiVar = (secili, k) => secili.some((x) => x !== k && ayniBolum(x, k));
+
 /** Aynı dizinin bölümleri filmde art arda ve numara sırasıyla durur; dizi, ilk biten bölümünün yerinde başlar. */
 export function hikayeSirasi(liste, secimler = []) {
   const bag = (k) => {
@@ -37,11 +41,7 @@ export function hikayeSirasi(liste, secimler = []) {
   });
 }
 
-/** /tekrar ile yeniden üretilen video eskisiyle aynı bölümdür: ikisi birden filme girerse aynı hikâye iki kez oynar. */
-const ayniBolum = (x, y) => (x.dizi && y.dizi ? x.dizi.id === y.dizi.id && x.dizi.bolum === y.dizi.bolum : Boolean(x.baslik) && x.baslik === y.baslik);
-const yenisiVar = (secili, k) => secili.some((x) => x !== k && ayniBolum(x, k));
-
-/** Son `gun` günün filme girebilecek bölümleri, eskiden yeniye. Sınırı aşarsa en eskiler, aynı bölümün önceki üretimi düşer. */
+/** Son `gun` günün filme girebilecek bölümleri, eskiden yeniye. Sınırı aşarsa en eskiler düşer. */
 async function bolumler(o, gun) {
   const [gecmis, haric, secimler] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, HARIC, []), oku(o, "secimler", [])]);
   const adaylar = gecmis.filter((k) => k.durum !== "hata" && !String(k.id).startsWith("film_") && k.ts >= Date.now() - gun * 86400000).sort((x, y) => y.ts - x.ts).slice(0, EN_COK_BOLUM);
