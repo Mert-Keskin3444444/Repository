@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { girisBaglantisi } from "../video/telegram/site.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
@@ -20,7 +21,7 @@ const paket = {
   sahneler: [1, 2, 3].map((i) => ({ seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır.`, prompt: "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3) })),
 };
 
-function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false } = {}) {
+function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const tg = [], gql = [];
   const env = {
@@ -42,7 +43,7 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false } = {}) {
       if (b.query.includes("podFindAndDeploy")) return Response.json({ data: { podFindAndDeployOnDemand: { id: "y", name: "mert-engine-a40-auto" } } });
       return Response.json({ data: { myself: { clientBalance: 9, currentSpendPerHr: 0.1, pods } } });
     }
-    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify(paket) } }] });
+    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify({ ...paket, sahneler: Array.from({ length: sahne }, (_, i) => paket.sahneler[i % 3]) }) } }] });
     if (url.includes("trends.google.com")) return new Response(["Fırtına", "Dolunay", "Kahve"].map((x) => `<item><title>${x}</title></item>`).join(""));
     if (url.includes("oauth2")) return Response.json(ytYok ? {} : { access_token: "t" });
     if (url.includes("/channels")) return Response.json({ items: [{ snippet: { title: "Kanal" }, statistics: { subscriberCount: "5" }, contentDetails: { relatedPlaylists: { uploads: "U" } } }] });
@@ -311,6 +312,27 @@ test("altyazı stili ve kapak yazısı değişir; gündem yalnız fikir verir", 
   assert.deepEqual([g.fikirler.length, g.fikirler[0].gundem], [3, "Kahve"]);
   assert.equal(b.json("uret_kuyruk").length, 2);
   assert.equal(b.tg.length, 0);
+});
+
+test("Telegram'daki bütün video ayarları sitede de var; seçilen ayar işe ve sonraki videolara geçer", async () => {
+  const b = kur({ sahne: 5 });
+  const o = await b.gir();
+  const d = await b.istek("durum", null, o);
+  assert.deepEqual(Object.keys(d.wiz), Object.keys(VIDEO_AYAR));
+  for (const [k, t] of Object.entries(VIDEO_AYAR)) {
+    assert.deepEqual(d.secenek[k].map((x) => String(x.id)), Object.keys(t.degerler));
+    assert.ok(d.secenek[k].some((x) => x.id === d.wiz[k]), k);
+  }
+  assert.ok(d.secenek.anlatici.every((x) => x.id === "oto" || existsSync(new URL(`../video/telegram/public/site/ses/${x.id}.mp3`, import.meta.url))), "her sesin örneği olmalı");
+  for (const k of ["kurgu sade", "anlatici masal", "tts chatterbox"]) assert.ok((await b.istek("komut", { komut: `/video_ayar ${k}` }, o)).ok, k);
+  assert.equal((await b.istek("komut", { komut: "/video_ayar sifirla" }, o)).ok, false);
+  const y = await b.istek("yeni", { konu: "Işık arayan robot", sure: 25, anlatici: "korku", kurgu: "yamuk" }, o);
+  assert.ok(y.ok, JSON.stringify(y));
+  const yeni = b.json("uret_kuyruk").at(-1);
+  assert.deepEqual([yeni.sure, yeni.anlatici, yeni.kurgu, yeni.tts], [25, "korku", "sade", "chatterbox"]);
+  assert.equal(b.store.get("wiz_anlatici"), "korku");
+  assert.ok((await b.istek("komut", { komut: `/is_anlatici ${yeni.id} huzur` }, o)).ok);
+  assert.equal(b.json("uret_kuyruk").at(-1).anlatici, "huzur");
 });
 
 test("yapay zekâ susarsa dizi ve hikâye eklenmez, neden söylenir", async () => {

@@ -203,13 +203,42 @@ function secim(ad, secenekler, deger, sec, kapali) {
   return el;
 }
 
+/** Seçeneklerin altında seçilenin ne yaptığı yazar. */
+function kurguSec(deger, sec) {
+  const ne = h("p.metin");
+  const yazdir = (v) => { const s = D.secenek.kurgu.find((x) => x.id === v).ne; ne.textContent = `${s[0].toLocaleUpperCase("tr")}${s.slice(1)}.`; };
+  yazdir(deger);
+  return h(".kurgu", null, secim("Kurgu", D.secenek.kurgu.map((x) => [x.id, x.ad]), deger, (v, d) => { yazdir(v); sec(v, d.textContent); }), ne);
+}
+
 /** Altyazı stilini örneğiyle seçtirir; örnek kareler altyazi.jpg içindedir. */
 function altyaziSec(deger, sec) {
-  const el = h(".yazilar", { role: "group", "aria-label": "Altyazı stili" }, D.altyazilar.map((x) => h("button", { type: "button", title: x.ne, "aria-pressed": String(x.id === deger), onclick: (e) => {
+  const el = h(".yazilar", { role: "group", "aria-label": "Altyazı stili" }, D.secenek.altyazi.map((x) => h("button", { type: "button", title: x.ne, "aria-pressed": String(x.id === deger), onclick: (e) => {
     for (const b of el.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
     sec(x.id, x.ad);
   } }, h(`span.yazi-ornek.y-${x.id}`, { "aria-hidden": "true" }), h("strong", null, x.ad), h("span", null, x.ne))));
   return el;
+}
+
+const acilir = (ad, secenekler, deger, sec) => h("select.liste", { "aria-label": ad, onchange: (e) => sec(e.target.value) }, secenekler.map((x) => h("option", { value: x.id, selected: x.id === deger }, x.yazi || x.ad)));
+
+/** Anlatıcı seçimi; "Dinle" seçili sesin kaydını çalar. */
+let calan = null;
+function anlaticiSec(deger, sec) {
+  let secilen = deger;
+  const dinle = h("button.dugme.sade.kucuk", { type: "button", onclick: () => {
+    const sustur = calan && !calan.paused;
+    calan?.pause();
+    if (sustur) return;
+    calan = new Audio(`ses/${secilen}.mp3`);
+    calan.onplay = () => (dinle.textContent = "Durdur");
+    calan.onpause = calan.onended = () => (dinle.textContent = "Dinle");
+    calan.play().catch(() => haber("Ses çalınamadı.", false));
+  } }, "Dinle");
+  const goster = () => (dinle.hidden = !D.secenek.anlatici.some((x) => x.id === secilen && x.id !== "oto"));
+  goster();
+  const liste = D.secenek.anlatici.map((x) => ({ id: x.id, yazi: `${x.ad}: ${x.ne}` }));
+  return h(".anlatici", null, acilir("Anlatıcı", liste, deger, (v) => { calan?.pause(); secilen = v; goster(); sec(v); }), dinle);
 }
 
 let perdeAyari = {};
@@ -232,10 +261,11 @@ function perdeKur(zorla) {
     t.not ? h("p.perde-not", null, t.not) : null,
     h(".perde-ayar", null,
       secim("Biçim", [["short", "Dikey"], ["video", "Yatay"]], secili.yayin, (v) => (secili.yayin = v)),
-      secim("Süre", [5, 10, 15, 20, 30].map((n) => [n, `${n} sn`]), sure, (v) => (secili.sure = v), (v) => v < t.enAz),
+      secim("Süre", D.secenek.sure.map((x, i, d) => [x.id, i === d.length - 1 ? x.ad : x.id]), sure, (v) => (secili.sure = v), (v) => v < t.enAz),
       secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], secili.res, (v) => (secili.res = v)),
-      h("select.liste", { "aria-label": "Altyazı stili", onchange: (e) => (secili.altyazi = e.target.value) }, D.altyazilar.map((x) => h("option", { value: x.id, selected: x.id === secili.altyazi }, `Altyazı: ${x.ad}`))),
-      secili.tur === "tek" ? h("select.liste", { "aria-label": "Tarz", onchange: (e) => (secili.tarz = e.target.value) }, h("option", { value: "" }, "Tarzı AI seçsin"), D.tarzlar.map((x) => h("option", { value: x.id, selected: x.id === secili.tarz }, x.ad))) : null),
+      h(".perde-listeler", null,
+        secili.tur === "tek" ? acilir("Tarz", [{ id: "", ad: "Tarz: AI seçer" }, ...D.tarzlar], secili.tarz, (v) => (secili.tarz = v)) : null,
+        [["anlatici", "Anlatıcı"], ["altyazi", "Altyazı"], ["kurgu", "Kurgu"]].map(([k, ad]) => acilir(ad, D.secenek[k].map((x) => ({ id: x.id, yazi: `${ad}: ${x.ad}` })), secili[k], (v) => (secili[k] = v))))),
     h(".perde-son", null, ekle, rastgele)
   );
   const uret = (dugme, ek, bekleme) =>
@@ -307,7 +337,7 @@ function gundemBolumu() {
       h(".fikir", null, h("p", null, f.fikir), h("span", null, [f.gundem, f.bag].filter(Boolean).join(": "))),
       h(".oklar", null, h("button.dugme.sade.kucuk", { onclick: (e) => calis(e.currentTarget, async () => {
         haber("Senaryo yazılıyor, yarım dakika sürebilir.");
-        await yaz({ sure: secili.sure, res: secili.res, yayin: secili.yayin, altyazi: secili.altyazi, konu: f.fikir, tarz: f.tarz });
+        await yaz({ ...secili, tur: "tek", konu: f.fikir, tarz: f.tarz });
       }) }, "Bunu yaz"))))) : null);
 }
 
@@ -380,11 +410,11 @@ function videolar() {
   return [...yt, ...digerleri].sort((a, b) => b.ts - a.ts).map((v) => ({
     ...v,
     yatay: v.kayit?.tur === "video",
-    durum: v.gizlilik === "public" ? "yayinda" : ["hata", "yuklenemedi", "onay"].includes(v.kayit?.durum) ? v.kayit.durum : "gizli",
+    durum: v.gizlilik === "public" ? "yayinda" : ["hata", "yuklenemedi", "onay", "silindi"].includes(v.kayit?.durum) ? v.kayit.durum : "gizli",
     plan: D.plan.find((p) => p.videoId === v.videoId)?.ts,
   }));
 }
-const DURUM_ADI = { yayinda: "Yayında", onay: "Onay bekliyor", gizli: "Gizli", hata: "Üretilemedi", yuklenemedi: "Yüklenemedi" };
+const DURUM_ADI = { yayinda: "Yayında", onay: "Onay bekliyor", gizli: "Gizli", hata: "Üretilemedi", yuklenemedi: "Yüklenemedi", silindi: "YouTube'dan silinmiş" };
 
 function seritKaresi(k, i) {
   const canli = D.uretim?.id === k.id;
@@ -467,7 +497,7 @@ function cekmece(anahtar, baslik, bilgi, ...icerik) {
   d.scrollTop = 0;
 }
 $("cekmece").addEventListener("click", (e) => e.target === e.currentTarget && e.currentTarget.close());
-$("cekmece").addEventListener("close", () => { acikCekmece = ""; $("cekmece").replaceChildren(); });
+$("cekmece").addEventListener("close", () => { calan?.pause(); acikCekmece = ""; $("cekmece").replaceChildren(); });
 
 function alanFormu(ad, alan, id, deger, sinir, bitince) {
   const kutu = h("textarea", { id: `a-${alan}`, maxlength: sinir, rows: 1, value: deger || "" });
@@ -484,6 +514,7 @@ function alanFormu(ad, alan, id, deger, sinir, bitince) {
   return h(".alan", null, h("label", { for: kutu.id }, h("span", null, ad), sayi), kutu, kaydet);
 }
 
+const sesAdi = (id) => id && `anlatıcı: ${D.secenek.anlatici.find((x) => x.id === id)?.ad || id}`;
 async function isAc(id, sessiz) {
   const r = await api(`is?id=${encodeURIComponent(id)}`);
   if (!r.ok) return void (sessiz || haber(r.mesaj, false));
@@ -499,7 +530,7 @@ async function isAc(id, sessiz) {
     await tazele();
     if (acikCekmece === `is:${id}`) isAc(id);
   });
-  cekmece(`is:${id}`, k.baslik || k.konu, [bicimAdi(k.yayin_turu), sureYaz(Number(k.sure) || 15), kalite(k.cozunurluk), D.tarzlar.find((t) => t.id === k.tarz)?.ad, k.anlatici && `anlatıcı: ${k.anlatici}`].filter(Boolean).join(", "),
+  cekmece(`is:${id}`, k.baslik || k.konu, [bicimAdi(k.yayin_turu), sureYaz(Number(k.sure) || 15), kalite(k.cozunurluk), D.tarzlar.find((t) => t.id === k.tarz)?.ad, sesAdi(k.anlatici)].filter(Boolean).join(", "),
     canli ? h("p", null, "Bu video şu an çekiliyor, değiştirilemez.") : null,
     k.dizi ? h("p", null, `${k.dizi.ad} dizisinin ${k.dizi.bolum}. bölümü.`) : null,
     h("p.metin", null, k.konu),
@@ -508,6 +539,8 @@ async function isAc(id, sessiz) {
     k.seslendirmeler?.length ? h("section", null, h("h3", null, "Senaryo"), h("ol.sahneler", null, k.seslendirmeler.map((x, i) => h("li", null, h("b", null, i + 1), h("p", null, x), k.sahne_promptlari?.[i] ? h("details", null, h("summary", null, "Görüntü tarifi"), k.sahne_promptlari[i]) : null)))) : null,
     k.secim ? h("section", null, h("h3", null, "İzleyici seçecek"), yollar(k.secim)) : null,
     sabit ? null : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
+    sabit || k.dizi || k.secim ? null : h("section", null, h("h3", null, "Anlatıcı"), anlaticiSec(k.anlatici || "oto", (v) => komut(null, `/is_anlatici ${k.id} ${v}`, `Anlatıcı: ${D.secenek.anlatici.find((x) => x.id === v).ad}.`))),
+    sabit || !k.kurgu || !(k.kurgu === "sinema" || k.ara_cekimler?.length) ? null : h("section", null, h("h3", null, "Kurgu"), kurguSec(k.kurgu, (v, ad) => komut(null, `/is_kurgu ${k.id} ${v}`, `Kurgu: ${ad}.`))),
     sabit ? null : h("section", null, h("h3", null, "Altyazı"), altyaziSec(k.altyazi || "oto", (v, ad) => komut(null, `/is_altyazi ${k.id} ${v}`, `Altyazı ${ad} oldu.`))),
     sabit ? null : h("section", null, h("h3", null, "Kalite"), secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], k.cozunurluk || "720p60", (v) => komut(null, `/is_kalite ${k.id} ${v}`, `Kalite ${kalite(v)} oldu.`))),
     kilitli ? null : h("section", null, h("h3", null, "YouTube metinleri"), alanFormu("Kapak yazısı (2-4 kelime)", "kapak", k.id, k.kapak, 40, tazele), h("br"), alanFormu("Başlık", "baslik", k.id, k.baslik, 100, tazele), h("br"), alanFormu("Açıklama", "aciklama", k.id, k.aciklama, 3000, tazele), h("br"), alanFormu("İlk yorum", "yorum", k.id, k.ilk_yorum, 500, tazele)),
@@ -568,7 +601,7 @@ function diziAc(id) {
   if (!d) return haber("Bu dizi artık kayıtlı değil.", false);
   const no = (d.bolumler.at(-1)?.no || 0) + 1;
   const konu = h("textarea", { id: "a-bolum", rows: 2, maxlength: 1200, placeholder: "Örneğin: kayıp haritayı bulsun" });
-  cekmece(`dizi:${id}`, d.ad, [`${d.bolumler.length} bölüm`, D.tarzlar.find((t) => t.id === d.tarz)?.ad, d.anlatici && `anlatıcı: ${d.anlatici}`].filter(Boolean).join(", "),
+  cekmece(`dizi:${id}`, d.ad, [`${d.bolumler.length} bölüm`, D.tarzlar.find((t) => t.id === d.tarz)?.ad, sesAdi(d.anlatici)].filter(Boolean).join(", "),
     h("section", null, h("h3", null, `${no}. bölüm`), h(".alan", null, h("label", { for: "a-bolum" }, "Ne olsun? Boş bırakırsan hikâyeyi yapay zekâ sürdürür."), konu,
       h("button.dugme", { onclick: (e) => calis(e.currentTarget, async () => {
         haber(`${no}. bölüm yazılıyor, yarım dakika sürebilir.`);
@@ -714,6 +747,7 @@ function ayarlar() {
   const satir = (ad, aciklama, ...sag) => h(".ayar", null, h("div", null, h("strong", null, ad), aciklama ? h("p", null, aciklama) : null), sag);
   const saatler = [[9, "09"], [12, "12"], [18, "18"], [21, "21"], [null, "Kapalı"]];
   const ayarSec = (ad, secenek, deger, kmt) => secim(ad, secenek, deger, (v) => komut(null, `${kmt} ${v ?? "kapat"}`, "Kaydedildi."));
+  const videoAyar = (k, v) => komut(null, `/video_ayar ${k} ${v}`, `Yeni videolarda ${D.secenek[k].find((x) => x.id === v).ad}.`);
   const pod = (p) => satir(p.ad, `${p.gpu}, ${para(p.ucret)}/saat${p.acik ? (p.acikSn ? `, ${Math.round(p.acikSn / 60)} dakikadır açık` : ", açılıyor") : ", kapalı"}${p.yuk === null ? "" : `, GPU yükü %${p.yuk}`}`,
     p.acik ? h("button.dugme.kirmizi.kucuk", { onclick: async (e) => {
       const d = e.currentTarget;
@@ -729,7 +763,11 @@ function ayarlar() {
       satir("Günlük rapor", "Üretim, harcama ve kanal özeti Telegram'a gelir.", ayarSec("Günlük rapor saati", saatler, D.ayar.rapor, "/rapor_ayar")),
       satir("Üretim hatırlatması", "Telegram'a başlatma düğmesi gelir; pod kendiliğinden açılmaz.", ayarSec("Hatırlatma saati", saatler, D.ayar.hatirlat, "/hatirlat")),
       satir("Düşük bakiye uyarısı", "Bakiye bu tutarın altına inince bir kez haber verir.", ayarSec("Uyarı sınırı", [[1, "$1"], [2, "$2"], [5, "$5"], [10, "$10"], [null, "Kapalı"]], D.ayar.uyari, "/uyari"))),
-    h("section", null, h("h2.orta", null, "Altyazı stili"), h("p.metin", null, "Bundan sonra eklenen videolarda geçerli."), altyaziSec(D.wiz.altyazi, (v, ad) => komut(null, `/altyazi ${v}`, `Yeni videolarda altyazı: ${ad}.`))),
+    h("section", null, h("h2.orta", null, "Yeni videolar"),
+      satir("Anlatıcı", "Sesi ve müziğin havasını belirler. Oto seçiliyken hikâyenin duygusuna göre AI seçer.", anlaticiSec(D.wiz.anlatici, (v) => videoAyar("anlatici", v))),
+      satir("Kurgu", "Sinema, sahnelerin ortasına yakın plan keser; her biri üretimi biraz uzatır.", secim("Kurgu", D.secenek.kurgu.map((x) => [x.id, x.ad]), D.wiz.kurgu, (v) => videoAyar("kurgu", v))),
+      satir("Ses motoru", "Seçtiğin motor çalışmazsa sıradakine geçilir.", acilir("Ses motoru", D.secenek.tts.map((x) => ({ id: x.id, yazi: x.ne ? `${x.ad}: ${x.ne}` : x.ad })), D.wiz.tts, (v) => videoAyar("tts", v))),
+      satir("Altyazı stili", "Örneğe dokun, bundan sonra eklenen videolarda o kullanılsın."), altyaziSec(D.wiz.altyazi, (v, ad) => komut(null, `/altyazi ${v}`, `Yeni videolarda altyazı: ${ad}.`))),
     h("section", null, h("h2.orta", null, "Pod ve üretim"),
       D.pod ? satir("RunPod bakiyesi", `${para(D.pod.bakiye)}, şu an saatte ${para(D.pod.saatlik)} harcanıyor.`, h("a.dugme.sade.kucuk", { href: "https://www.runpod.io/console/user/billing", target: "_blank", rel: "noopener" }, "Bakiye yükle")) : satir("RunPod yanıt vermiyor", "Pod durumu okunamadı, birazdan yeniden denenecek."),
       D.pod && (D.pod.liste.length ? D.pod.liste.map(pod) : satir("Pod", "Açık pod yok. Üretimi başlatınca açılır, iş bitince kapanır.")),
@@ -742,7 +780,7 @@ function ayarlar() {
           else { pencere?.close(); haber(adres ? "Tarayıcı yeni pencereyi engelledi." : r.mesaj, false); }
         });
       } }, "Aç")) : null,
-      satir("Oto-Fabrika", D.fabrika ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
+      satir("Oto-Fabrika", D.fabrika ? (acik.length || !D.pod ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : `Pod kapalı, ${D.fabrika} video bekliyor. Pod açılınca sürer.`) : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
     h("section", null, h("h2.orta", null, "Sistem"),
       satir("Bağlantılar", "Telegram, RunPod, YouTube ve senaryo servisini dener.", h("button.dugme.sade.kucuk", { onclick: (e) => calis(e.currentTarget, async () => {
         const r = await api("komut", { komut: "/sistem" });
