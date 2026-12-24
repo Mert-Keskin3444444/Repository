@@ -628,7 +628,7 @@ test("sahneyi doldurmayan veya 5 saniyeye sığmayan seslendirme yeniden yazdır
 });
 
 test("anlatıcı sesi hikâyeye göre seçilip kuyruğa taşınır; geçersizse boş kalır ve paketi düşürmez", async () => {
-  for (const [gelen, beklenen] of [["korku", "korku"], [" Masal ", "masal"], ["robot sesi", ""], ["constructor", ""], [undefined, ""]]) {
+  for (const [gelen, beklenen] of [["korku", "korku"], [" Macera ", "macera"], ["robot sesi", ""], ["constructor", ""], [undefined, ""]]) {
     // Devamlılık editörü alanı unutsa da ilk seçim korunur.
     const b = kur({ groq: (g) => (editor(g) ? paket(3) : { ...paket(3), anlatici: gelen }) });
     await b.dokun("/uret kapı");
@@ -1495,6 +1495,22 @@ test("Türkçe sözde yanlış yazılan büyük I düzelir, kalın ünlülü sö
   assert.equal(is.kapak, "İSKELE KAPISI");
   assert.match(is.aciklama, /^İhtiyar bir robot İskelede bekliyor\. Işık sönünce Irmak/);
   assert.equal(is.seslendirmeler[1], "İki dalga arasında kalan İnsan sesini yalnız o duyuyordu.");
+});
+
+test("editör bir alanı yazmazsa hikâyedeki hâli kalır: ara plan, eşya tarifi, yer ve anlatıcı kaybolmaz", async () => {
+  const p = { ...paket(3), anlatici: "korku", baslik: "Kısa Başlık Burada", nesne: { ad: "the lantern", tarif: "a small dented brass lantern with a round red glass" } };
+  p.sahneler[1].yer = "Inside the narrow stone passage behind the door, wet walls and a low ceiling";
+  p.sahneler[1].ara = "Rust flakes fall from the swinging handle. Macro insert shot of the lantern in the copper claw, eye-level, shallow depth of field, gentle push-in";
+  const duzelten = { ...JSON.parse(JSON.stringify(p)), baslik: "Ormandaki Kapı Neden Işık Saçıyor?", nesne: "the lantern", anlatici: "masal" };
+  for (const x of duzelten.sahneler) { delete x.ara; delete x.yer; }
+  const b = kur({ groq: (g) => (editor(g) ? duzelten : p) });
+  await b.dokun("/uret kapı");
+  const [is] = b.kuyruk();
+  assert.equal(is.baslik, duzelten.baslik);
+  assert.equal(is.anlatici, "korku");
+  assert.match(is.sahne_promptlari[1], /Inside the narrow stone passage/);
+  assert.match(is.sahne_promptlari[1], /Key object: the lantern, a small dented brass/);
+  assert.equal(is.ara_cekimler.length, 1);
 });
 
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {

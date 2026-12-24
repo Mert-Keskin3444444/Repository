@@ -1151,6 +1151,17 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   return { baslik, aciklama: kes(aciklama, 1500), ilk_yorum: kes(yorum, 400), etiketler, kapak, anlatici, stil, karakter, dunya, sahneler, ara_cekimler, kusurlar };
 }
 
+// Editörün yazmayı unuttuğu alan silinmiş sayılmaz: "ara" düşünce yakın plan, "nesne" düz ada dönünce eşyanın tarifi bütün
+// sahnelerden sessizce kayboluyordu. Anlatıcıyı editör değiştiremez: sözler o sesin hızına göre yazıldı.
+const eksigiTamamla = (p, ham) => ({
+  ...ham,
+  ...p,
+  anlatici: ham.anlatici,
+  nesne: p?.nesne?.tarif ? p.nesne : ham.nesne,
+  ikinci: p?.ikinci?.tarif ? p.ikinci : ham.ikinci,
+  sahneler: (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => ({ ...ham.sahneler[i], ...x, ara: x?.ara || ham.sahneler[i]?.ara })),
+});
+
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
 async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce, iz, modeller) {
   if (butce < 6000) return null;
@@ -1176,7 +1187,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, stil, kusurlar, butce, i
       modeller,
       iz,
       gecerli: (p) => {
-        const paket = paketDogrula(p, ayar.sahne, stil, konu);
+        const paket = paketDogrula(eksigiTamamla(p, ham), ayar.sahne, stil, konu);
         return paket && paket.kusurlar.length <= kusurlar.length ? paket : null;
       },
     }
