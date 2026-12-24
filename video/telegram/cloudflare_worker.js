@@ -319,7 +319,8 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
 }
 
 // AI bazen kesintisiz tire yazar ("22\u2011year\u2011old"); kurallar düz tire arar.
-const tekSatir = (x) => String(x || "").replace(/[*_`<>]/g, "").replace(/[\u2010\u2011]/g, "-").replace(/\s+/g, " ").trim();
+// Model metin yerine nesne döndürürse "[object Object]" başlığa ve prompta sızmasın.
+const tekSatir = (x) => String((x && typeof x === "object" && !Array.isArray(x) ? "" : x) || "").replace(/[*_`<>]/g, "").replace(/[\u2010\u2011]/g, "-").replace(/\s+/g, " ").trim();
 // Model "İskele" yerine "Iskele" yazıyor; ses modeli de "ıskele" okur. Kalın ünlülü "Işık", "Irmak" doğrudur, dokunulmaz.
 const buyukI = (x) =>
   String(x || "").replace(/(?<!\p{L})I(?=[^\P{L}aeıioöuüAEIİOÖUÜ]*[eiöüEİÖÜ]|(?:nsan|htiyar|tfaiye|nat|mza|lan|laç|syan|nan|stanbul|talya|mkan|ftar|NSAN|HTİYAR|STANBUL)|(?:lk|p|z|ç|LK|P|Z|Ç)(?!\p{L}))/gu, "İ");
@@ -332,7 +333,7 @@ const TARZLAR = {
   pixar: { ad: "🧸 3D Animasyon", yon: "sıcak, esprili aile animasyonu; sevimli bir kahraman", gorsel: "High-end stylized 3D animated feature look, soft subsurface shading, expressive eyes, warm global illumination, clean detailed textures" },
   anime: { ad: "🎌 Anime", yon: "duygusal veya epik anime anı", gorsel: "Hand-painted anime film look, detailed painted backgrounds, crisp line art, luminous sky, vivid harmonious colors" },
   viral: { ad: "🔥 Viral", yon: "ilk saniyede şaşırtan, 'bu nasıl olur' dedirten tek bir görsel sürpriz", gorsel: "Real live-action film frame, motivated natural light, visible skin and surface texture, natural film grain, crisp focus on the subject" },
-  korku: { ad: "😱 Korku / Gizem", yon: "kan ve şiddet olmadan, atmosferle geren ve soru işareti bırakan gizem", gorsel: "Moody psychological thriller look, low-key lighting, deep shadows with readable detail, cold desaturated palette, drifting mist" },
+  korku: { ad: "😱 Korku / Gizem", yon: "kan ve şiddet olmadan, atmosferle geren gizem; ürküten şeyin sebebi sonunda somut ve şaşırtıcı çıkar", gorsel: "Moody psychological thriller look, low-key lighting, deep shadows with readable detail, cold desaturated palette, drifting mist" },
   fener: { ad: "🤖 Son Fener (Pıt)", yon: "Sönmek üzere olan son fenerin başındaki küçük robot Pıt'ın yeni bir macerası; kahraman her zaman Pıt", karakter: "A knee-high round robot with a dented brushed-copper body, one large glowing amber eye, two short jointed arms, stubby legs and a frayed red wool scarf", gorsel: "Stylized 3D animated feature look, warm lantern glow against a cool blue night, soft volumetric fog, tender mood" },
   bilimkurgu: { ad: "🚀 Bilim Kurgu", yon: "uzay, gelecek veya teknoloji üzerine tek güçlü 'ya olsaydı' fikri", gorsel: "Grounded science fiction film look, practical light sources, volumetric haze, precise hard-surface detail, teal and amber palette" },
   fantastik: { ad: "🐉 Fantastik", yon: "büyü, efsanevi yaratıklar ve keşif duygusu", gorsel: "Epic fantasy film look, sweeping natural scale, magical rim light, intricate costume and creature detail, golden atmosphere" },
@@ -1030,6 +1031,18 @@ const finaliSoyler = (metin, kurgu, konu, siki = false) => {
   return siki || ortak.length >= 2 || (!/\?\s*$/.test(metin) && ortak.some((k) => !ipucu.has(k)));
 };
 const FINAL_SIZDI = "finali önceden söyleyen söz";
+// Gerçek model finali kurguda çözüp son sözde söylemedi ("İp koptu, çanlar sustu."): merak cevapsız kalır.
+const FINAL_YOK = "son söz kurgudaki finali söylemiyor";
+const finalOrtagi = (soz, kurgu) => {
+  const gizli = sozKokleri(kurgu?.final);
+  return [...sozKokleri(soz)].filter((k) => gizli.has(k)).length;
+};
+const finalsizSon = (son, kurgu) => sozKokleri(kurgu?.final).size > 0 && sozKokleri(kurgu?.ipucu).size > 0 && !finalOrtagi(son, kurgu);
+// Dizi bölümünde (dizi.js diziKonusu) final sondan ikinci sözde de söylenebilir: son söz sonraki bölümün merakıdır.
+// Etkileşimli bölümde (etkilesim.js secimKonusu) hikâye çözülmez, son sözü bot yazar.
+const DIZI_BOLUMU = /" dizisinin \d+\. bölümü/;
+const SECIMLI = /ETKİLEŞİMLİ bir dizinin/;
+const finalPayi = (konu) => (DIZI_BOLUMU.test(konu) ? 2 : 1);
 // Seslendirmelerin kusurları ve kaç yerde görüldükleri.
 function sesKusurlari(sozler, ton, kurgu, konu = "") {
   const kucuk = sozler.map((x) => x.toLocaleLowerCase("tr"));
@@ -1048,7 +1061,8 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     ["eksik tamlayan eki (\"Selin yüzünde\" değil \"Selin'in yüzünde\")", say(ekiEksik)],
     ["yavaş açılış (ilk cümle tehlikenin ortasında başlasın, tanıtım yapmasın)", YAVAS_ACILIS.test(kucuk[0] || "") ? 1 : 0],
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
-    [FINAL_SIZDI, say((x, i) => i < sozler.length - 1 && finaliSoyler(x, kurgu, konu))],
+    [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
+    [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
 }
@@ -1252,13 +1266,20 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   if ((!kusur.length && !baslikBozuk) || butce < 2000) return paket;
   const puan = (k) => k.reduce((t, [, n]) => t + n, 0);
   // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
-  const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI);
+  const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI || ad === FINAL_YOK);
+  // Final hangi sözde söylenecek? Dizi bölümünde sondan ikincide de olabilir, o zaman son söz sonraki bölümün merakıdır.
+  const son = sozler.length - 1;
+  const pay = finalPayi(konu);
+  // Merak sözü de finalin bir sözcüğünü anabilir ("yuvadaki yumurtalardan biri ..."): final, en çok ortak sözcüğü taşıyandadır.
+  const ortak = (i) => finalOrtagi(sozler[i], kurgu);
+  const finalli = SECIMLI.test(konu) ? -1 : pay > 1 && son > 0 && ortak(son - 1) >= ortak(son) ? son - 1 : son;
+  const kanca = pay > 1 && finalli < son;
   const boy = (x, i) => {
     const sinir = sesSiniri(paket.anlatici, i, sozler.length);
-    if (i < sozler.length - 1 && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
-    if (sizan && i === sozler.length - 1) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
+    if (i <= son - pay && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
+    if (sizan && i === finalli) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
     const kisa = sesKisa(x, sinir);
-    if (!kisa && !sesUzun(x, sinir)) return "";
+    if (!kisa && !sesUzun(x, sinir)) return kanca && i === son ? " (sonraki bölümün merakı: aynen kalsın)" : "";
     return ` (${kisa ? "KISA" : "UZUN"}: ${kelimeSay(x)} kelime; ${kacSoz(sinir)} olacak şekilde ${kisa ? "yeni bilgi ekleyerek uzat" : "kısalt"})`;
   };
   let iyiBaslik = "";
@@ -1270,7 +1291,11 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
       `\n\nKusurlar: ${[...kusur.map(([ad]) => ad), ...(baslikBozuk ? [baslikBozuk] : [])].join(", ")}.\n` +
       `{"baslik": 30-60 karakterlik, merak uyandıran, yalnız videodaki olayı anlatan, sonucunu ele vermeyen doğal Türkçe başlık, "seslendirmeler": tam ${sozler.length} cümlelik dizi} döndür.\n` +
       `${sozSiniri(paket.anlatici, sozler.length)} Anlamı, sırayı, anlatıcıyı ve zaman kipini koru. Söz görüneni tekrar etmez; o anın görünmeyen yanını söyler (bedel, kalan süre, sır, karar). KISA yazan cümleyi olduğu gibi bırakma, içine bu görünmeyen bilgiyi kat ("Çantada mektup yoktu." yerine "Çantada mektup yoktu, çünkü yerini üç yavru kediye vermişti."). Virgülden sonra tek sıfat ekleme. Her cümle çekimli fiille bitsin; soru işareti yalnız gerçek soruya (mı, neden, nasıl, kim) konsun. ` +
-      "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın. Finali yalnız son cümle söyler, hem de somut; başlık ve önceki cümleler onu sezdirmez, yanılgıyı doğruymuş gibi anlatır. En az bir cümle soru, en az biri ünlem olsun.",
+      "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın. " +
+      (SECIMLI.test(konu)
+        ? "Hikâye çözülmez, hiçbir cümle sonucu söylemez. "
+        : `Finali yalnız ${kanca ? "sondan ikinci" : "son"} cümle söyler, hem de somut${kanca ? "; son cümle sonraki bölüm için merak bırakır" : ""}; başlık ve önceki cümleler onu sezdirmez, yanılgıyı doğruymuş gibi anlatır. `) +
+      "En az bir cümle soru, en az biri ünlem olsun.",
     {
       maxTokens: 1500,
       temperature: 0.4,
@@ -1285,8 +1310,15 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
         if (!kusur.length) return iyiBaslik ? { s: sozler } : null;
         if (s.length !== sozler.length || !s.every(Boolean)) return null;
         // Model sızan ilk cümleyi düzeltip finali ikinciye taşıdı: yanıtın tamamı iyi değilse düzelen cümleleri tek tek alınır.
-        const karma = sozler.map((x, i) => (boy(x, i).startsWith(" (final") || !boy(x, i) || boy(s[i], i) ? x : s[i]));
-        const aday = [s, karma].find((x) => puan(sesKusurlari(x, paket.anlatici, kurgu, konu)) < puan(kusur));
+        const boyuIyi = (x) => ![sesKisa, sesUzun].some((f) => f(x, sesSiniri(paket.anlatici, son, sozler.length)));
+        const kancaKalir = kanca && (boyuIyi(sozler[son]) || !boyuIyi(s[son]));
+        const tam = kancaKalir ? [...s.slice(0, -1), sozler[son]] : s;
+        const karma = sozler.map((x, i) => {
+          if (kanca && i === son) return tam[son];
+          if (sizan && i === finalli) return finalsizSon(x, kurgu) && !finalsizSon(s[i], kurgu) ? s[i] : x;
+          return !boy(x, i) || boy(s[i], i) ? x : s[i];
+        });
+        const aday = [tam, karma].find((x) => puan(sesKusurlari(x, paket.anlatici, kurgu, konu)) < puan(kusur));
         return aday ? { s: aday } : null;
       },
     }
@@ -1355,8 +1387,8 @@ function hikayeIstegi(konu, stil, ayar) {
     "Konudaki kahraman, yanındaki kişi, yer ve olay aynen kalır; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
     "Önce \"kurgu\"da hikâyeyi çöz, bütün metinleri ondan yaz. JSON alanları, bu sırayla:\n" +
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
-    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, "final_adaylari": birbirinden farklı üç gerçek (dizi), her biri "Aslında" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve en şaşırtıcısı; on yaşındaki çocuk tek okuyuşta anlar, tek karede gösterilir, "ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
-    "Her final adayı başka bir dönüşe dayansın (örnekleri kopyalama, kendi konundan kur): kurtaran ile kurtarılan yer değiştirir (\"Aslında ipin ucunda asılı kalan, kurtarmaya gelen dağcıydı\"); düşman sanılan kurtarıcı çıkar (\"Aslında kurt onu kovalamıyor, uçurumdan uzaklaştırıyordu\"); işe yaramaz eşya tek çözüm olur (\"Aslında tekneyi batmaktan o kırık şemsiye kurtardı\"); kaçıyor sanılan birine koşuyordur (\"Aslında yangından kaçmıyor, içerideki kuşuna koşuyordu\"); aradığı baştan beri yanındadır (\"Aslında anahtar baştan beri köpeğin tasmasındaydı\"); başkası için en değerli şeyinden vazgeçer (\"Aslında altınları, sandal batmasın diye kendisi atmıştı\"). Seçtiğin final amacın sonucunu söylesin ve gerçek hayatta olabilsin. " +
+    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, "final_adaylari": birbirinden farklı üç gerçek (dizi), her biri "Aslında" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve en şaşırtıcısı; on yaşındaki çocuk tek okuyuşta anlar; tek karede görünen bir kişiye, hayvana veya eşyaya dayanır (ruh, zaman, kader, rüya, lanet ve kalp atışı görünmez, final olamaz); konuda bir gizem varsa onun somut sebebidir, "ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
+    "Her final adayı başka bir dönüşe dayansın (örnekleri kopyalama, kendi konundan kur): kurtaran ile kurtarılan yer değiştirir (\"Aslında ipin ucunda asılı kalan, kurtarmaya gelen dağcıydı\"); düşman sanılan kurtarıcı çıkar (\"Aslında kurt onu kovalamıyor, uçurumdan uzaklaştırıyordu\"); işe yaramaz eşya tek çözüm olur (\"Aslında tekneyi batmaktan o kırık şemsiye kurtardı\"); kaçıyor sanılan birine koşuyordur (\"Aslında yangından kaçmıyor, içerideki kuşuna koşuyordu\"); aradığı baştan beri yanındadır (\"Aslında anahtar baştan beri köpeğin tasmasındaydı\"); gizemin sebebi dokunaklı ve gündelik çıkar (\"Aslında her gece kapıyı çalan, eski sahibini arayan yaşlı attı\"); başkası için en değerli şeyinden vazgeçer (\"Aslında altınları, sandal batmasın diye kendisi atmıştı\"). Seçtiğin final amacın sonucunu söylesin ve gerçek hayatta olabilsin. " +
     "Son sahneye kadar final gizlidir: önceki sözler yanılgıyı doğruymuş gibi anlatır; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n" +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
     (ton
@@ -1374,6 +1406,7 @@ function hikayeIstegi(konu, stil, ayar) {
     "Görüntü zaten gösteriyor: söz görüneni TEKRARLAMAZ, görünmeyeni söyler (bedel, kalan süre, sır, yanılgı, karar). KÖTÜ: \"Kartal çocuğu yakalayıp kayanın üstüne bıraktı.\" İYİ: \"Köy yıllardır o pençelerden korkuyordu, şimdi çocuk tam altındaydı.\" " +
     (n > 1
       ? "Sözler art arda okununca, görüntüsüz de anlaşılan tek bir hikâye olsun; hepsi aynı anlatıcının ağzından ve aynı zaman kipinde. İlk cümle tehlikenin ortasında başlar, bir çelişki ya da bedel söyler ve soruyu akla düşürür; \"bir gün\", selam ve yer tanıtımı yok. Ortadakiler öncekine \"ama\" ya da \"bu yüzden\" diye bağlanır, umudu bir artırır bir yıkar, cevabı vermez. Son cümle finali söyleyen, ipucunu açıklayan SOMUT sürprizdir; ders, özet ve \"umut doğdu\", \"efsane oldu\" gibi soyut kapanış yok. " +
+        (DIZI_BOLUMU.test(konu) ? "Bu bir dizi bölümü olduğu için finali sondan ikinci söz söyler, son söz sonraki bölüme tek somut merak bırakır. " : "") +
         "Kalıplar farklı olsun; en az bir cümle gerçek bir soru (mı, neden, nasıl, kim), en az biri ünlem olsun. Virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\").\n"
       : "Tek cümle amacı ve engeli duyursun, merak uyandırsın.\n") +
     '"baslik_adaylari": birbirinden farklı üç açı (merak boşluğu, duygu, şaşırtan ayrıntı) için üç kısa Türkçe başlık.\n' +
