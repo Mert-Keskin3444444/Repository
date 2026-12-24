@@ -37,6 +37,31 @@ def test_zaman_asiminda_torun_surec_de_olur(monkeypatch, tmp_path):
     assert not durum.exists() or durum.read_text().split()[2] == "Z"
 
 
+def test_adimlar_podun_islemci_payi_kadar_is_parcacigi_acar(monkeypatch, tmp_path):
+    """Pod 96 çekirdek gösterir, payı 7,65: fazlasını açan program bütün podu kısıtlatır."""
+    d = _daemon()
+    (tmp_path / "cpu.max").write_text("765000 100000\n")
+    assert d.islemci_payi(str(tmp_path)) == 8
+    (tmp_path / "cpu.max").write_text("max 100000\n")
+    assert d.islemci_payi(str(tmp_path)) is None and d.islemci_payi(str(tmp_path / "yok")) is None
+    (tmp_path / "cpu.max").unlink()
+    (tmp_path / "cpu").mkdir()
+    (tmp_path / "cpu/cpu.cfs_quota_us").write_text("400000\n")
+    (tmp_path / "cpu/cpu.cfs_period_us").write_text("100000\n")
+    assert d.islemci_payi(str(tmp_path)) == 4
+
+    def adimdaki():
+        return d._run_step([sys.executable, "-c", "import os; print(os.environ.get('OMP_NUM_THREADS'))"], 30)[1]
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+    monkeypatch.setattr(d, "islemci_payi", lambda: 8)
+    assert adimdaki() == "8"
+    monkeypatch.setattr(d, "islemci_payi", lambda: None)
+    assert adimdaki() == "None"
+    monkeypatch.setenv("OMP_NUM_THREADS", "3")
+    monkeypatch.setattr(d, "islemci_payi", lambda: 8)
+    assert adimdaki() == "3"                    # elle verilen ayar geçerli kalır
+
+
 def test_eski_ara_dosyalar_silinir_videolar_kalir(tmp_path):
     d = _daemon()
     (tmp_path / "ara_x").mkdir()

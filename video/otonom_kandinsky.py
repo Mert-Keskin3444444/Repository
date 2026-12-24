@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import wave
 from pathlib import Path
@@ -55,6 +56,16 @@ def mekani_sabitle(metin: str) -> str:
         return metin.replace(h.KAMERA_TEMPO, MEKAN)
     tempo = next((t for t in (h.SAKIN_TEMPO, h.TEMPO.removesuffix(h.KAMERA_TEMPO)) if t in metin), "")
     return metin.replace(tempo, tempo + MEKAN) if tempo else metin + MEKAN
+
+
+def onden_oku(cizim_agi: bool) -> None:
+    """Çizim ağının (33 GB) ya da ondan önce gereken modellerin (19 GB) dosyalarını arka planda belleğe alır. İkisi birden 50 GB'lık
+    poda sığmaz: çizim ağı, metin modeli işini bitirince okunur."""
+    import otonom_render
+
+    dosyalar = glob.glob(os.path.join(EV, "weights/models--kandinskylab--Kandinsky-6.0-Pro-distill-5s-INT8*/snapshots/*/*/*.safetensors"))
+    threading.Thread(target=otonom_render.dosyalari_oku, args=([y for y in dosyalar if ("/transformer/" in y) == cizim_agi],),
+                     daemon=True).start()
 
 
 def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str) -> list[dict]:
@@ -101,6 +112,8 @@ def boru_hatti():
     from kandinsky.pipeline import factory
     from kandinsky.pipeline.config import load_config
 
+    import otonom_render
+    otonom_render.karti_bekle()         # anlatım sesi aynı kartta okunuyor olabilir: iki model birden belleğe sığmaz
     cfg = load_config(list(AYAR))
     cfg = cfg.model_copy(update={"offload": cfg.offload.model_copy(update={"strategy": "module", "pin_memory": False}),
                                  "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True}),
@@ -119,6 +132,7 @@ def ses_yaz(ornekler, hiz: int, yol: str) -> None:
 
 def ciz(isler: list[dict], yukle=boru_hatti) -> str:
     """Eksik parçaları çizer; bitmiş parça atlanır. Döner: süre özeti."""
+    import otonom_kandinsky_hiz
     import otonom_render as render
     from PIL import Image
 
@@ -126,7 +140,10 @@ def ciz(isler: list[dict], yukle=boru_hatti) -> str:
     if not eksik:
         return "bütün parçalar hazırdı"
     t0 = time.time()
+    onden_oku(cizim_agi=False)
     pipe = yukle()
+    onceden = otonom_kandinsky_hiz.metinleri_kodla(pipe, [i["metin"] for i in eksik])
+    onden_oku(cizim_agi=True)
     yukleme, t0 = time.time() - t0, time.time()
     for n, i in enumerate(eksik, 1):
         no = isler.index(i)
@@ -146,7 +163,7 @@ def ciz(isler: list[dict], yukle=boru_hatti) -> str:
         kalan = (time.time() - t0) / n * (len(eksik) - n) / 60
         print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)
         render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
-    return f"yükleme={yukleme:.0f}s üretim={time.time() - t0:.0f}s"
+    return f"yükleme={yukleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"
 
 
 if __name__ == "__main__":

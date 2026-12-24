@@ -82,8 +82,9 @@ class Dinleyici:
             with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
                 f.write(DINLEYICI_PAKET)
                 f.flush()
-                subprocess.run(["uv", "pip", "install", "-q", "--python", sys.executable, "--no-deps", "--require-hashes", "-r", f.name],
-                               check=True, capture_output=True, timeout=180)
+                # pod imajında uv, ses ortamında pip yok: sistemin pip'i bu ortama kurar
+                subprocess.run(["python3", "-m", "pip", "--python", sys.executable, "install", "-q", "--no-deps", "--require-hashes",
+                                "-r", f.name], check=True, capture_output=True, timeout=180)
             import distillmos
         import otonom_hizala as oh
         from huggingface_hub import hf_hub_download
@@ -195,8 +196,9 @@ def _uret_vox(model, metin: str, onceki: tuple[str, str], adim: int, cfg: float)
                                      cfg_value=cfg, inference_timesteps=adim, retry_badcase=True), np.float32)
 
 
-def en_iyisi(adaylar: list[list[np.ndarray]], sr: int, metinler: list[str], dinleyici=None) -> list[np.ndarray]:
-    """Okumalardan en yüksek puanlısı. Dinleyici kurulamazsa ya da çalışmazsa ilk okuma: ses hiç yoktan iyidir."""
+def en_iyisi(adaylar: list[list[np.ndarray]], sr: int, metinler: list[str], uyari: list[str], dinleyici=None) -> list[np.ndarray]:
+    """Okumalardan en yüksek puanlısı. Dinleyici kurulamazsa ya da çalışmazsa ilk okuma: ses hiç yoktan iyidir; uyarı videonun
+    notlarına düşer."""
     if len(adaylar) > 1:
         try:
             dinle = (dinleyici or Dinleyici)()
@@ -205,7 +207,8 @@ def en_iyisi(adaylar: list[list[np.ndarray]], sr: int, metinler: list[str], dinl
             print(f"[otonom_tts] {len(adaylar)} okumadan {secilen + 1}. seçildi: " + "; ".join(b for _, b in puanlar), file=sys.stderr)
             return adaylar[secilen]
         except Exception as exc:
-            print(f"[otonom_tts] okumalar puanlanamadı, ilki kullanıldı: {type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
+            uyari.append(f"okumalar puanlanamadı, ilki kullanıldı: {type(exc).__name__}: {str(exc)[:200]}")
+            print(f"[otonom_tts] {uyari[-1]}", file=sys.stderr)
     return adaylar[0]
 
 
@@ -239,13 +242,12 @@ def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool, aday: in
             return iyiler, None
         return en_iyi, kusur
 
+    uyari: list[str] = []
     if len(metinler) > 1 and sum(map(len, metinler)) <= TEK_NEFES:
         parcalar, kusur = dene(metinler, 0, aday)
         if not kusur:
-            return en_iyisi(parcalar, sr, metinler, dinleyici), []
-        uyari = [f"tek nefeste okunamadı ({kusur}), satır satır okundu"]
-    else:
-        uyari = []
+            return en_iyisi(parcalar, sr, metinler, uyari, dinleyici), uyari
+        uyari.append(f"tek nefeste okunamadı ({kusur}), satır satır okundu")
     sonuc = []
     for no, m in enumerate(metinler):
         wav, kusur = dene([m], no + 1, aday if len(metinler) == 1 else 1)
@@ -253,7 +255,7 @@ def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool, aday: in
             raise RuntimeError(f"satır {no + 1} üretilemedi: {kusur}")
         if kusur:
             uyari.append(f"satır {no + 1}: {kusur}")
-        sonuc.append(wav if kusur else en_iyisi(wav, sr, [m], dinleyici)[0])
+        sonuc.append(wav if kusur else en_iyisi(wav, sr, [m], uyari, dinleyici)[0])
     return sonuc, uyari
 
 
