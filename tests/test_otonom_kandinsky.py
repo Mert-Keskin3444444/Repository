@@ -2,6 +2,7 @@
 import json
 import shutil
 import sys
+import time
 import types
 import wave
 from pathlib import Path
@@ -104,6 +105,25 @@ def test_ses_karelerle_ortusur_kandinsky_yuklenmeden_biter(monkeypatch):
     monkeypatch.setattr(u.render, "karti_bekle", lambda: sira.append("ses bitti"))
     k.boru_hatti()
     assert sira == ["ses bitti", "model"]
+
+
+def test_kandinsky_ses_bitmeden_baslamaz(tmp_path, monkeypatch, kurulu):
+    """Kareler önceki denemeden hazırsa ses henüz karta çıkmamıştır: kart boş görünür, 44 GB'lık model yüklenir, ikisinden biri düşerdi."""
+    sira, notlar = [], []
+    monkeypatch.setenv("MERT_VIDEO_MODEL", "kandinsky")
+    monkeypatch.setattr(u, "CIKTI", str(tmp_path))
+    monkeypatch.setattr(u, "_paralel_ses_olur", lambda: True)
+    monkeypatch.setattr(u, "sahne_kareleri", lambda *_: str(tmp_path / "kareler.json"))
+    monkeypatch.setattr(u, "renk_esitle", lambda *_: None)
+    monkeypatch.setattr(u.oa, "seslendirme_hazirla", lambda *_, **__: (time.sleep(.5), sira.append("ses"), ([], ["ses yok"]))[2])
+
+    def ciz(*_, **__):
+        sira.append("kandinsky")
+        raise InterruptedError
+    monkeypatch.setattr(u.kandinsky, "uret", ciz)
+    with pytest.raises(InterruptedError):
+        u.uret_video("is1", PROMPT, "Bir. ||| İki.", 10, "720p60", "oto", True, "k", "py", lambda *_: (0, ""), notlar.append)
+    assert sira == ["ses", "kandinsky"]
 
 
 def test_agirliklar_gerektikleri_anda_onden_okunur(kurulu, tmp_path, monkeypatch):

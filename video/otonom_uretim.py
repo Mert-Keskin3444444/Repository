@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -177,19 +177,23 @@ def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
     """Ağ diskindeki modelleri gerekecekleri sırayla belleğe alır: kareleri çizen model, sesin modeli, sonra görüntü modeli.
     kareler: sahne karelerinin klasörü. Görüntü modeli (~30 GB), kare modeli karta geçmeden okunursa 50 GB'lık podda onu bellekten
     atar; bu yüzden ilk karenin diske düşmesi ya da bitti beklenir."""
-    bas = time.time()
+    def cizilen() -> set:
+        return {(y.name, y.stat().st_mtime_ns) for y in Path(kareler).glob("*.png")}
+
+    eski = cizilen()
     bitti.wait(1)                       # kareler önceki denemeden hazırsa kare modeli hiç gerekmez
     for model in (otonom_kareler.MODEL, otonom_kareler.OLCER, "openbmb/VoxCPM2"):
         if not bitti.is_set():
             render.on_oku(model, HF_ORTAM["HF_HOME"])
-    while not bitti.is_set() and not any(y.stat().st_mtime >= bas for y in Path(kareler).glob("*.png")):
+    while not bitti.is_set() and cizilen() <= eski:
         bitti.wait(1)
     sonraki()
 
 
-def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None) -> list[str]:
+def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None, sesi_bekle=lambda: None) -> list[str]:
     """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
-    MERT_VIDEO_MODEL=kandinsky ise parçaları Kandinsky çizer; kurulu değilse, sahne karesi yoksa ya da düşerse iş Wan ile sürer."""
+    MERT_VIDEO_MODEL=kandinsky ise parçaları Kandinsky çizer; kurulu değilse, sahne karesi yoksa ya da düşerse iş Wan ile sürer.
+    sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz."""
     baska = kandinsky.acik() and kandinsky.hazir()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
     wan = os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL
@@ -212,6 +216,7 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     else:
         kareler_bitti.set()
     if kareler and baska:
+        sesi_bekle()
         parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar)
         if parcalar:
             renk_esitle(parcalar, prompt, kareler, notlar, ana)
@@ -461,7 +466,7 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
 
 def _paralel_ses_olur() -> bool:
     """Ses modeli (~8 GB) Wan ile (tepe 32 GB) aynı karta ancak 40 GB ve üstünde güvenle sığar. Kandinsky (tepe 44 GB) yer bırakmaz:
-    ses yalnız sahne kareleriyle örtüşür, Kandinsky yüklenmeden önce sesin bitmesini bekler (otonom_kandinsky.boru_hatti)."""
+    ses yalnız sahne kareleriyle örtüşür, Kandinsky başlamadan önce bitmesi beklenir (goruntu_uret; boru_hatti da kartın boşalmasını bekler)."""
     try:
         cikti = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True, timeout=20)
         return min(map(int, cikti.split())) >= 40000
@@ -506,7 +511,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     with ThreadPoolExecutor(1) as havuz:
         ses_isi = havuz.submit(seslendir, max(0, gpu_sayisi() - 1)) if _paralel_ses_olur() else None
         parcalar = goruntu_uret(" ||| ".join([prompt, *(p for _, p in aralar)]), parca + len(aralar), dikey, is_id, tohum, py, klasor,
-                                calistir, notlar, dizi, parca)
+                                calistir, notlar, dizi, parca, lambda: ses_isi and wait([ses_isi], 900))
     if not parcalar:
         return sonuc
     sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube", ".ses.wav")]
