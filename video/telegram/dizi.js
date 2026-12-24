@@ -333,7 +333,8 @@ export async function diziKomutu(cmd, parts, o) {
   } else if (cmd === "/dizi_yaz") {
     const plan = await oku(o, `dizi_plan:${p1}`);
     if (!plan) await de(o, "Bu denemenin süresi doldu.", [GERI]);
-    else await bolumYaz(await kartla(o), plan.d, plan.konu);
+    // Düğme saatler sonra basılabilir: arada yazılan bölümler saklanan kopyada yoktur, kayıtlı dizi geçerlidir.
+    else await bolumYaz(await kartla(o), (await dizileriOku(o)).find((x) => x.id === plan.d.id) || plan.d, plan.konu);
   } else if (cmd === "/dizi_sil") {
     const liste = await dizileriOku(o);
     const d = liste.find((x) => x.id === p1);
