@@ -340,6 +340,8 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
             if len(kareler) != profil.kare:
                 raise RuntimeError(f"{profil.kare} kare beklenirken {len(kareler)} kare üretildi")
             if yuz:
+                if os.environ.get("MERT_YUZ_ONCESI"):       # kalite_kiyas: aynı çizimin onarımsız hâli de saklanır
+                    video_yaz(kareler[:-1], os.path.join(os.environ["MERT_YUZ_ONCESI"], f"{i:02d}.mp4"), profil.fps)
                 kareler, durum = otonom_yuz.onar(pipe, kareler, kodlar[yuz], adim, cfg, seed + i, cihaz)
                 print(f"[otonom_render] Parça {i + 1} yüz: {durum}", flush=True)
             # Son kare KIRPILMADAN saklanır: devam parçası modelin ürettiği kadrajla başlamalı.

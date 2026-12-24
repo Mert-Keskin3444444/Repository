@@ -4,7 +4,7 @@
   python video/runpod/kalite_kiyas.py --prompt prompt.txt --klasor /workspace/deney/kiyas --dikey
 
 Kollar: wan30 (bugünkü üretim), yuz (wan30 + yüz onarımı), wan50 (Wan'ın kendi adım sayısı), kandinsky (Kandinsky 6.0 Pro Distill).
-Biten kol atlanır, düşen kol ötekileri durdurmaz. Süreler ve bellek <klasor>/sonuc.json'da, yan yana videolar
+wan30 ile yuz tek çizimden çıkar. Biten kol atlanır, düşen kol ötekileri durdurmaz. Süreler ve bellek <klasor>/sonuc.json'da, yan yana videolar
 <klasor>/yanyana_N.mp4'tedir. Kuyruğa, yayına ve üretim ayarlarına dokunmaz.
 """
 from __future__ import annotations
@@ -56,6 +56,10 @@ def wan(kol: str, prompt: str, kareler: str, a) -> dict:
     ortam = {**uretim.HF_ORTAM, "MERT_YUZ_ONAR": "1" if kol == "yuz" else "0", "MERT_WAN_STEPS": "50" if kol == "wan50" else "30"}
     cmd = [a.py, str(BURASI.parent / "otonom_render.py"), "--prompt", prompt, "--chunks", str(prompt.count("|||") + 1),
            "--seed", str(a.tohum), "--etiket", kol, "--out-dir", str(hedef), "--kareler", kareler, "--liste", str(hedef / "liste.json")]
+    if kol == "yuz":                # aynı çizimin onarımsız hâli wan30 koludur: ikinci kez çizilmez
+        ham = a.klasor / "wan30"
+        ham.mkdir(exist_ok=True)
+        ortam["MERT_YUZ_ONCESI"] = str(ham)
     rc, cikti = calistir(cmd + (["--dikey"] if a.dikey else []), 7200, ortam, hedef / "log.txt")
     ozet = re.search(r"ÖZET: (.+)", cikti)
     return {"rc": rc, "ozet": ozet.group(1) if ozet else cikti[-400:],
@@ -119,12 +123,15 @@ def main() -> int:
     if not kareler:
         return 1
     sonuc = json.loads(dosya.read_text(encoding="utf-8")) if dosya.is_file() else {}
-    for kol in secilen:
+    for kol in sorted(secilen, key=lambda k: (k != "yuz", KOLLAR.index(k))):
         if sonuc.get(kol, {}).get("rc") == 0:
             continue
         t0 = time.time()
         sonuc[kol] = kandinsky(prompt, kareler, a) if kol == "kandinsky" else wan(kol, prompt, kareler, a)
         sonuc[kol]["toplam_sn"] = round(time.time() - t0)
+        if kol == "yuz" and sonuc[kol]["rc"] == 0:
+            sonuc["wan30"] = {"rc": 0, "ozet": "yuz koluyla aynı çizim, onarımsız",
+                              "parcalar": [str(a.klasor / "wan30" / f"{i:02d}.mp4") for i in range(len(sonuc[kol]["parcalar"]))]}
         dosya.write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"[kiyas] {kol}: rc={sonuc[kol]['rc']} {sonuc[kol]['toplam_sn']} sn | {sonuc[kol]['ozet'][:300]}", flush=True)
     yan_yana(sonuc, a.klasor, a.dikey)

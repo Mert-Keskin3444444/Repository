@@ -25,7 +25,8 @@ def test_kiyas_akisi(tmp_path, monkeypatch, capsys):
         elif "--liste" in cmd:
             hedef = Path(cmd[cmd.index("--out-dir") + 1])
             yollar = [str(hedef / f"{i}.mp4") for i in range(2)]
-            for y in yollar:
+            ham = ortam.get("MERT_YUZ_ONCESI")
+            for y in yollar + ([f"{ham}/{i:02d}.mp4" for i in range(2)] if ham else []):
                 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=90x160:r=24:d=0.5", y], check=True)
             Path(cmd[cmd.index("--liste") + 1]).write_text(json.dumps(yollar))
             return 0, "ÖZET: üretim=5s tepe_vram=30.0GB"
@@ -39,7 +40,7 @@ def test_kiyas_akisi(tmp_path, monkeypatch, capsys):
     s = json.loads((tmp_path / "k/sonuc.json").read_text(encoding="utf-8"))
     assert s["kandinsky"]["rc"] == 1 and all(s[k]["rc"] == 0 for k in ("wan30", "yuz", "wan50"))
     wan = [(c, o) for c, o in cagrilar if "--liste" in c]
-    assert [(o["MERT_YUZ_ONAR"], o["MERT_WAN_STEPS"]) for _, o in wan] == [("0", "30"), ("1", "30"), ("0", "50")]
+    assert [(o["MERT_YUZ_ONAR"], o["MERT_WAN_STEPS"]) for _, o in wan] == [("1", "30"), ("0", "50")]
     assert len({(c[c.index("--kareler") + 1], c[c.index("--seed") + 1]) for c, _ in wan}) == 1
     assert (tmp_path / "k/yanyana_1.mp4").stat().st_size > 1000
 
