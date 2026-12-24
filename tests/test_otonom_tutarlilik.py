@@ -401,7 +401,11 @@ def test_uzun_promptta_stil_degil_kahraman_ayrintisi_duser():
     ("A tired man.", "Close-up of the girl's wet cheek", 3), ("A tired man.", "The camera pushes in on their faces", 2),
     # Eşyanın yüzü, başı ve ağzı yüz değildir; kişinin eli de eldir
     ("A tired man.", "Close-up of the clock face", 1), ("A tired man.", "Close-up of the head of the hammer", 1),
-    ("A tired man.", "Close-up of the mouth of the cave", 1), ("A tired man.", "Close-up of the hands of the man", 1)])
+    ("A tired man.", "Close-up of the mouth of the cave", 1), ("A tired man.", "Close-up of the hands of the man", 1),
+    ("A tired man.", "Close-up of the back of the man's hand", 1), ("A tired man.", "Close-up of a couple of coins", 1),
+    ("A tired man.", "Close-up of a photo of the couple", 1), ("A tired man.", "Close-up of the couple", 3),
+    ("A tired man.", "Close-up of the silhouette of the man in the doorway", 3), ("A tired man.", "Close-up of the back of the girl", 3),
+    ("Two brothers with curly hair.", "Close-up of the silhouettes of the brothers", 3)])
 def test_kahramanin_kendisi_esya_sayilmaz(kahraman, metin, beklenen):
     assert k._kadraj_no(metin, kahraman) == beklenen
 

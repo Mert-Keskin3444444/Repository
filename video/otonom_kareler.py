@@ -131,6 +131,8 @@ _ESYA = r"(?:clock|watch|dial|coin|dice|drum|hammer|axe|arrow|spear|nail|screw|n
 # Eşyanın yüzü ve başı yüz değildir: "the clock face", "the head of the hammer", "the eye of the needle"
 ESYA_YUZU = re.compile(rf"\b{_ESYA}(?:['’]s)?\s+(?:faces?|heads?|eyes?)\b"
                        rf"|\b(?:faces?|heads?|eyes?)\s+of\s+(?:(?:the|an?|his|her|its)\s+)?(?:\w+\s+){{0,2}}{_ESYA}\b")
+# "The silhouette of the man", "the back of the girl": kişinin bütünüdür; "the back of the man's hand" değildir
+KISI_BUTUNU = {"figure", "figures", "silhouette", "silhouettes", "reflection", "reflections", "back", "backs", "shoulders", "body", "bodies"}
 KADRAJLAR = (
     (r"\bover[- ]the[- ]shoulder\b", "The only character in the frame is seen from behind at a three-quarter angle."),
     (r"\b(?:insert|macro)\b[^.,;]*\bshot\b", "Detail close-up from very near, the frame filled by {}."),
@@ -308,7 +310,7 @@ def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
     m = re.search(r"\bclose-?ups?(?: shot)? (?:of|on)\s+([^.,;]*)", ozel, re.I)
     if not m:
         return None
-    x = _EK.split(m[1].lower())[0]
+    x = re.sub(r"\ba couple of\b", "two", _EK.split(m[1].lower())[0])       # "a couple of coins" çift değildir
     if ESYA_YUZU.search(x):
         return m
     kisi = KISI | {_ad(kahraman)} | _ozel_ad(kahraman)
@@ -317,7 +319,8 @@ def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
     asil = set(re.findall(r"\w+(?:['’]s?)?", re.split(r"\bof\b", x)[0]))
     birinin = bool({"his", "her", "its", "their", *kisi} & {re.sub(r"['’]s?$", "", s) for s in sozcukler})
     yuz = YUZ & set(sozcukler) or (birinin and YUZ_PARCASI & asil)
-    return None if yuz or kisi & asil or sozcukler[-1:] in (["him"], ["her"], ["them"], ["both"]) else m
+    butun = kisi & set(sozcukler) and KISI_BUTUNU & asil
+    return None if yuz or butun or kisi & asil or sozcukler[-1:] in (["him"], ["her"], ["them"], ["both"]) else m
 
 
 def _kadraj_no(ozel: str, kahraman: str = "") -> int | None:
