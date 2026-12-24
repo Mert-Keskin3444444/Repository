@@ -324,6 +324,18 @@ def test_son_hece_hic_yutulmaz_kapanis_cumlesi_duyulmaz():
     assert t.KUYRUK not in istenen[-1] and "yarıda" in uyari[0]
 
 
+@pytest.mark.parametrize("soz,hiz", [("Ama geç kalmıştı.", 14), ("Bir varmış bir yokmuş, minik bir tavşan.", 9)])
+def test_kisa_soz_kapanis_cumlesiyle_reddedilmez(soz, hiz):
+    import otonom_tts as t
+    sr, istenen = 16000, []
+
+    def uret_(m):
+        istenen.append(m)
+        return _model(sr, m, [(.3, 0), (len(soz) / hiz, 1), (.3, 0)])
+    p, uyari = t.anlat(uret_, [soz], sr, 1, True)
+    assert len(istenen) == 1 and not uyari and abs(len(p[0]) / sr - len(soz) / hiz - .6) < .3
+
+
 def test_kapanis_cumlesi_ayrilamiyorsa_son_denemeler_onsuz_okunur():
     import otonom_tts as t
     sr, istenen = 16000, []

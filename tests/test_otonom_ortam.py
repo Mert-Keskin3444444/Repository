@@ -37,7 +37,7 @@ def adlar(yer, eylem=""):
     ("A cliff above the sea", ["dalga"]), ("A mountain pass in heavy rain, strong wind", ["yagmur"]), ("A cliff in a pine forest", ["kus"]),
     ("Inside a wide cavern with wet walls", ["magara"]),
     ("A crowded street market at noon", ["kalabalik"]), ("A busy bazaar with spice stalls", ["kalabalik"]), ("A town square, a crowd of onlookers", ["kalabalik"]),
-    ("Inside a small restaurant with checkered tablecloths", ["lokanta"]), ("A cozy café on a corner", ["lokanta"]), ("Inside a dim bar with neon signs", ["lokanta"]),
+    ("Inside a small restaurant with checkered tablecloths", ["lokanta"]), ("A cozy café on a corner", ["lokanta"]), ("Inside a dim bar with neon signs", ["lokanta"]), ("Two friends at the bar", ["lokanta"]), ("A stadium with a roaring crowd", ["kalabalik"]),
     ("Inside a café, rain on the window outside", ["lokanta", "yagmur"]), ("A crowded market in heavy rain", ["yagmur", "kalabalik"]),
     ("Inside a moving subway car at night", ["tren"]), ("A narrow train compartment with red seats", ["tren"]), ("On an old train in winter", ["tren"]),
 ])
@@ -61,7 +61,7 @@ def test_yere_uyan_ses(yer, beklenen):
     "Coast Guard headquarters", "An abandoned highway", "A frozen sea", "An air traffic control tower",
     "An empty restaurant after closing time", "An abandoned train car", "A deserted market square", "A quiet café at dawn", "A crowd of stars above him", "A crowd of tall pines",
     "The stock market chart on a wall", "A toy train on the carpet", "A gold bar on the table", "A chocolate bar", "A bar of light on the floor", "He trains in a gym",
-    "A train station entrance", "On a train platform", "A restaurant kitchen on fire", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field",
+    "A train station entrance", "On a train platform", "A restaurant kitchen on fire", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):

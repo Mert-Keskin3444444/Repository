@@ -60,8 +60,8 @@ _KELIME = {
     "tren": r"(?:inside|aboard|on|in) (?:a|an|the) (?:[\w-]+ ){0,3}(?:train|subway|metro|tram)(?! (?:station|platform|tracks?|depot|yard|bridge|tunnel|entrance|stairs))"
             r"|(?:train|subway|metro|tram|railway) (?:cars?|carriages?|compartments?|cabins?|interior|seats?)",
     "lokanta": r"restaurants?|caf(?:e|é)s?|coffee ?(?:shop|house)s?|diners?|taverns?|pubs?|bistros?|canteens?|cafeterias?"
-               r"|(?:a|the|crowded|busy|dim|dimly lit|smoky|cocktail|hotel|jazz|beach) bar(?! of\b)",
-    "kalabalik": r"crowds?|crowded (?:\w+ )?(?:market|square|hall|street|station|plaza|bazaar|room|platform)s?|bazaars?|marketplaces?|market (?:stalls?|squares?|streets?)"
+               r"|(?:in|at|inside|into|behind) (?:a|the) (?:[\w-]+ ){0,2}bar(?! of\b)|(?:crowded|busy|dimly lit|smoky|cocktail|hotel|jazz|beach) bar(?! of\b)",
+    "kalabalik": r"crowds?(?! (?:the|a|an|his|her|its|their|him|them|it|around|into|onto|against|together)\b)|crowded (?:\w+ )?(?:market|square|hall|street|station|plaza|bazaar|room|platform)s?|bazaars?|marketplaces?|market (?:stalls?|squares?|streets?)"
                  r"|(?:busy|bustling|street|open-air|covered|night|fish|food|farmers'?) markets?|bystanders|onlookers",
     "sualti": r"underwater|undersea|sea ?floor|ocean floor|seabed|coral reefs?|beneath the (?:waves|surface of the (?:sea|ocean))",
     "firtina": r"thunder(?:storms?|claps?)?|lightning|storm|stormy|rainstorms?|hurricane|typhoon|tempest",

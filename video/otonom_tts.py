@@ -220,8 +220,9 @@ def anlat(uret_, metinler: list[str], sr: int, tohum: int, devam: bool, aday: in
                 break
             sp._tohumla(tohum * 100 + no * 10 + d)
             ek = [KUYRUK] if devam and d < DENEME - 3 else []           # olmuyorsa son denemeler cümlesiz
-            wav = uret_(" ".join([metin, *ek]))
-            kusur = satir_kusuru(wav, sr, metin, not ek)
+            okunan = " ".join([metin, *ek])
+            wav = uret_(okunan)
+            kusur = satir_kusuru(wav, sr, okunan, not ek)
             if not kusur and devam and sesli_kareler(wav, sr, -45.0)[0] / 100 < ILK_SES_EN_AZ:
                 kusur = "ilk hece sıfırdan başlamış"
             parcalar = satirlara_bol(wav, sr, [*satirlar, *ek], bool(ek)) if not kusur else None
