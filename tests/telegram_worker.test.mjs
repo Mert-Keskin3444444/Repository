@@ -1438,12 +1438,12 @@ test("suda yürüyenin derinliği yalnız sulu hikâyede istenir, ara plan ayrı
     await b.dokun(`/uret ${konu}`);
     return b.kayit.groq[1].messages[1].content;
   };
-  for (const konu of ["balıkçı kopan sandalın peşinden denize girer", "çoban taşan nehri geçer", "çocuk suya düşen topu alır", "Itfaiyeci selde kalan köpeği taşır"]) {
+  for (const konu of ["balıkçı kopan sandalın peşinden denize girer", "çoban taşan nehri geçer", "çocuk suya düşen topu alır", "kız dereden karşıya geçer", "kaptan kayığı çeker", "Itfaiyeci selde kalan köpeği taşır"]) {
     const istek = await istekler(konu);
     assert.match(istek, /"Waist-deep in the water, \[he\]" diye başlar, 2\. cümlesi "The water stays around \[his\] waist/, konu);
     assert.match(istek, /durmadan ÇARPAN hareket/);
   }
-  for (const konu of ["çırak duvardaki gölgenin peşine düşer", "dedektif suçluyu susarak izler", "Selin tepede kapıyı arar"]) assert.doesNotMatch(await istekler(konu), /Waist-deep/, konu);
+  for (const konu of ["çırak duvardaki gölgenin peşine düşer", "dedektif suçluyu susarak izler", "Selin tepede kapıyı arar", "aşçı sandalyenin altına bakar", "doktor derecesine bakar"]) assert.doesNotMatch(await istekler(konu), /Waist-deep/, konu);
 });
 
 test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", async () => {
@@ -1494,6 +1494,8 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
     "The wet hemp rope scrapes over the sharp granite edge of the pier, its tan fibers snapping one after another",
     "The old plank splits in two along its grain",
     "The seam strains and widens, the grey canvas tearing",
+    "The hand-woven rope trembles, its tan fibers snapping one after another",
+    "The wooden rung bends under the load and breaks in two",
   ]) assert.equal(await kalir(donuk), false, donuk);
   for (const canli of [
     "Waves slam into the granite edge and burst over the taut hemp rope, the rope jerking hard and flinging water off its frayed tan fibers",
@@ -1501,6 +1503,9 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
     "The brass lock snaps shut and springs open again",
     "The lantern swings hard over the deep cracks in the stone",
     "The iron sled grinds forward, the pale ice cracking under it",
+    "The steel runner grinds over the pale ice again and again, cracking",
+    "The torrent hammers the wooden gate, its grey planks splitting one by one",
+    "His knuckles grind over the frayed strap, the brown leather tearing",
   ]) assert.equal(await kalir(canli), true, canli);
 });
 

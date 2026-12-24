@@ -1040,8 +1040,8 @@ const ARA_MIN_KELIME = 8;
 const ARA_MAX_KELIME = 45;
 // "Its tan fibers snapping one after another" gerçek modelde beş saniye donuk kaldı; aynı kareye dalga çarpınca hareket geldi.
 // Çarpan bir şey yoksa kendi kendine kopan malzemenin planı atılır: "cracks in the stone" ve "snaps shut" kopma değildir.
-const KOPMA = /\b(?:(?:snapp|crack|splitt|tear|ripp|fray|shredd|unravell?)ing|snaps?|cracks?|splits?|tears?|rips?|frays?|shreds?|unravels?)(?=\s+(?:one|apart|further|strand by|in (?:two|half))\b)|\b(?:snapp|crack|splitt|tear|ripp|fray|shredd|unravell?)ing(?=\s*(?:[,.]|$))/i;
-const CARPAN = /\b(?:water|waves?|sea|tide|surf|spray|foam|rain|snow|hail|sleet|wind|gusts?|sparks?|flames?|fire|embers?|smoke|steam|dust|sand|mud|hands?|fingers?|fists?|palms?|boots?|foot|feet|shoes?|hoo(?:f|ves)|paws?|wheels?|blades?|axe|hammer|saw)\b/i;
+const KOPMA = /\b(?:(?:snapp|crack|splitt|tear|ripp|fray|shredd|unravell?|break|fractur|shatter)ing|snaps?|cracks?|splits?|tears?|rips?|frays?|shreds?|unravels?|breaks?|fractures?|shatters?)(?=,?\s+(?:one (?:after|by)|apart|further|strand (?:by|after)|in (?:two|half))\b)|\b(?:snapp|crack|splitt|tear|ripp|fray|shredd|unravell?|fractur|shatter)ing(?=\s*(?:[,.]|$))/i;
+const CARPAN = /(?<!-)\b(?:water|torrent|current|flood|stream|waves?|sea|tide|surf|spray|foam|rain|(?:rain)?drops?|droplets?|snow|hail(?:stones?)?|sleet|wind|gusts?|gale|storm|breeze|sparks?|flames?|fire|embers?|lava|smoke|steam|dust|sand|mud|gravel|pebbles?|hands?|fingers?|thumbs?|fists?|palms?|knuckles?|elbows?|knees?|boots?|foot|feet|heels?|soles?|shoes?|hoo(?:f|ves)|paws?|wheels?|runners?|blades?|axe|pickaxe|hammer|saw|shovel|chisel|crowbar|knife)\b(?!-)/i;
 // Kusurlu ara plan sahneyi bozmaz: atılır, video onsuz çıkar.
 function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
   return ham
@@ -1506,7 +1506,7 @@ function hikayeIstegi(konu, stil, ayar) {
 }
 
 // Su kuralı yalnız sulu hikâyede yazılır: istek dakikalık sınırın yarısını zaten dolduruyor. "Gölge" ve "suç" su değildir.
-const SU_VAR = /(?<!\p{L})(?:su(?:y[aue]\p{L}*|da\p{L}*|lar\p{L}*)?(?!\p{L})|deniz|göl(?!ge)|neh[ir]|ırma[kğ]|dere(?:de|ye|nin|yi)?(?!\p{L})|okyanus|dalga|sel(?:e|de|den)?(?!\p{L})|batakl|havuz)/u;
+const SU_VAR = /(?<!\p{L})(?:su(?:y[aue]\p{L}*|da\p{L}*|lar\p{L}*)?(?!\p{L})|deniz|göl(?!ge)|neh[ir]|ırma[kğ]|dere(?:de\p{L}*|ye|nin|yi|si\p{L}*|ler\p{L}*)?(?!\p{L})|okyanus|dalga|sel(?:[ei]|de|den)?(?!\p{L})|batakl|havuz|şelale|taşkın|kayı[kğ]|sandal(?!ye|et))/u;
 function goruntuIstegi(konu, hikaye, stil, ayar) {
   const n = ayar.sahne;
   const sade = ayar.kurgu === "sade" || !araSiniri(n);
