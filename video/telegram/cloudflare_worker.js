@@ -994,7 +994,8 @@ const YEDEK_KAMERA = [
   "A waist-up medium shot moves alongside the action at chest height, the subject in sharp focus",
   "A medium profile shot drifts with the action, the background softly blurred",
 ];
-const ONDEN_KAMERA = "A waist-up medium tracking shot moves back in front of the action, the subject in sharp focus";     // kameraya koşan arkadan çekilmez
+// Kameraya koşan arkadan çekilmez. Bel üstü kadraj koşan bacakları karenin dışında bırakır; deneme videosunda boydan çekim gerçek koştu.
+const ONDEN_KAMERA = "A full-body tracking shot moves back in front of the action at the same speed, eye-level";
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), varsa ikinci kişi, sahne, görsel stil. Sınır aşılırsa sahneden TAM cümle atılır.
 // Eylem (ilk cümle) ve kamera hiç atılmaz: ikisi de düşünce sahne donuk çıkıyor. Kamera yazılmamışsa sıradaki hazır hareket eklenir.
