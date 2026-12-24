@@ -4,7 +4,8 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
-import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, videoAdresi } from "./panel.js";
+import { ayarKomutu, videoAyari } from "./ayar.js";
+import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
@@ -12,7 +13,7 @@ import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
 import { diziKomutu, diziYaniti } from "./dizi.js";
-import { altyaziAdi, gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
 const NETWORK_VOLUME_ID = "esp5gmxb9r";
@@ -248,17 +249,7 @@ async function dugmeCalistir(text, env, chatId, messageId) {
   return calis();
 }
 
-async function sihirbazAyar(env) {
-  const [sure, res, tts, yayin, altyazi] = await Promise.all([
-    kvGet(env, "wiz_sure", "15"),
-    kvGet(env, "wiz_res", "720p60"),
-    kvGet(env, "wiz_tts", "oto"),
-    kvGet(env, "wiz_yayin", "short"),
-    kvGet(env, "wiz_altyazi", "oto"),
-  ]);
-  const sn = Math.min(30, Math.max(PARCA_SN, Number(sure) || 15));
-  return { sure: sn, res, tts, yayin: yayin === "video" ? "video" : "short", altyazi, sahne: Math.ceil(sn / PARCA_SN) };
-}
+const sihirbazAyar = (env) => videoAyari(env, kvGet);
 
 const yayinAdi = (y) => (y === "video" ? "🖥 Video (16:9)" : "📱 Short (9:16)");
 
@@ -304,7 +295,6 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
 
 // AI bazen kesintisiz tire yazar ("22\u2011year\u2011old"); kurallar düz tire arar.
 const tekSatir = (x) => String(x || "").replace(/[*_`<>]/g, "").replace(/[\u2010\u2011]/g, "-").replace(/\s+/g, " ").trim();
-const ikili = (d) => Array.from({ length: Math.ceil(d.length / 2) }, (_, i) => d.slice(i * 2, i * 2 + 2));
 const kelimeSay = (x) => String(x).split(/\s+/).filter(Boolean).length;
 const rastgele = (dizi) => dizi[Math.floor(Math.random() * dizi.length)];
 
@@ -1191,6 +1181,8 @@ function isKur(konu, tarz, ayar, paket) {
     cozunurluk: ayar.res,
     tts: ayar.tts,
     yayin_turu: ayar.yayin,
+    ...(ayar.kurgu ? { kurgu: ayar.kurgu } : {}),
+    ...(ayar.anlatici && ayar.anlatici !== "oto" ? { anlatici: ayar.anlatici, anlatici_elle: true } : {}), // elle seçilen ses senaryonunkinin yerine geçer
     tarih: new Date().toISOString().slice(0, 16).replace("T", " "),
   };
 }
@@ -1267,7 +1259,14 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
   );
 }
 
+/** Şu an üretilen işin kimliği. O iş silinmez: pod onu yine bitirir, videonun kaydı ve maliyeti geçmişe yazılamazdı. */
+async function uretilenIs(env) {
+  const durum = await kvGet(env, "uretim_durum", null, "json");
+  return uretiyorMu(durum) ? String(durum.id) : "";
+}
+
 async function kuyruktanSil(env, id) {
+  if ((await uretilenIs(env)) === String(id)) return null;
   const kuyruk = await kuyrukOku(env);
   const is = kuyruk.find((k) => String(k.id) === String(id));
   if (is) await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify(kuyruk.filter((k) => k !== is)));
@@ -1395,7 +1394,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, GITHUB_REPO },
+  a: { tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -1410,6 +1409,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await filmKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await secimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await diziKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await ayarKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await gorunumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/kat_video") {
@@ -1588,6 +1588,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     if (!hedef) {
       const acik = (await podListesi(env)).pods.filter((p) => p.desiredStatus === "RUNNING");
       if (acik.length !== 1) {
+        if (!acik.length) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // pod çoktan kapanmış: iş "üretiliyor" diye kilitli kalmasın
         await renderPodMenu(env, chatId, messageId, acik.length ? "Birden fazla pod açık, hangisini kapatayım?" : "Zaten çalışan pod yok ($0/saat).");
         return;
       }
@@ -1626,7 +1627,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       const { ok, hata } = await podDurdur(env, p.id);
       if (!ok) kalan.push(`${p.name} (${p.id}): ${hata}`);
     }
-    if (running.length && !kalan.length) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // yarıda kalan iş "üretiliyor" görünüp kilitlenmesin
+    if (!kalan.length) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // yarıda kalan iş "üretiliyor" görünüp kilitlenmesin
     const note = kalan.length
       ? `❌ ${kalan.length} pod DURDURULAMADI, ücret yazmaya devam ediyor:\n${kalan.join("\n")}`
       : running.length
@@ -1733,7 +1734,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       return;
     }
     const ch = await fetch(
-      "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true",
+      "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
       { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
     )
       .then((r) => r.json())
@@ -1744,14 +1745,20 @@ async function runCommand(cmdText, env, chatId, messageId) {
       return;
     }
     const cm = await fetch(
-      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&allThreadsRelatedToChannelId=${chId}&maxResults=3&order=time`,
+      `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet,replies&allThreadsRelatedToChannelId=${chId}&maxResults=50&order=time`,
       { signal: AbortSignal.timeout(7000), headers: { Authorization: `Bearer ${token}` } }
     )
       .then((r) => r.json())
       .catch(() => ({}));
-    const items = cm?.items || [];
+    if (!Array.isArray(cm?.items)) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⚠️ Yorumlar okunamadı: ${cm?.error?.message || "YouTube yanıt vermedi"}`, YT_MENU);
+      return;
+    }
+    // Botun attığı ilk yorum ve kanalın zaten yanıtladıkları gelmesin: yoksa kendi kendimize yanıt yazardık.
+    const bizden = (y) => y?.snippet?.authorChannelId?.value === chId;
+    const items = cm.items.filter((c) => !bizden(c.snippet?.topLevelComment) && !(c.replies?.comments || []).some(bizden)).slice(0, 3);
     if (!items.length) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "💬 Henüz yeni yorum yok.", YT_MENU);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "💬 Yanıt bekleyen yorum yok.", YT_MENU);
       return;
     }
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `💬 Son ${items.length} yorum için yanıt taslakları hazırlanıyor...`, YT_MENU);
@@ -1766,7 +1773,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       if (env.GROQ_API_KEY) {
         draft = await askGroq(
           env,
-          `SessizKazanç YouTube kanalına gelen şu yoruma SADECE tek cümlelik samimi, sıcak, doğal bir Türkçe yanıt yaz (tırnak veya açıklama ekleme):\n"${textOrig}"`,
+          `${tekSatir(ch.items[0].snippet?.title) || "Kendi"} YouTube kanalına gelen şu yoruma SADECE tek cümlelik samimi, sıcak, doğal bir Türkçe yanıt yaz (tırnak veya açıklama ekleme):\n"${textOrig}"`,
           []
         );
       }
@@ -1981,88 +1988,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  if (cmd === "/yayin_mod") {
-    const choice = String(parts[1] || "").toLowerCase();
-    let mode = await yayinModu(env);
-    if (env.CHAT_MEMORY) {
-      if (choice === "auto" || choice === "otomatik") {
-        await env.CHAT_MEMORY.put("yt_upload_mode", "auto").catch(() => {});
-        mode = "auto";
-      } else if (choice === "manuel" || choice === "manual") {
-        await env.CHAT_MEMORY.put("yt_upload_mode", "manuel").catch(() => {});
-        mode = "manuel";
-      }
-    }
-    const isAuto = mode === "auto";
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      [
-        "🚀 YOUTUBE YAYIN MODU",
-        `• Şu anki mod: ${isAuto ? "🟢 OTOMATİK (üretim bitince herkese açık yayınlanır)" : "⚪ MANUEL (YouTube'a gizli yüklenir, 'Yayınla' butonuna basınca herkese açılır)"}`,
-        "",
-        "Tek dokunuşla değiştir:",
-      ].join("\n"),
-      {
-        inline_keyboard: [
-          [
-            { text: isAuto ? "✅ Otomatik (Aktif)" : "🟢 Otomatik Yap", callback_data: "/yayin_mod auto" },
-            { text: !isAuto ? "✅ Manuel (Aktif)" : "⚪ Manuel Yap", callback_data: "/yayin_mod manuel" },
-          ],
-          [
-            { text: "🎬 Video Menüsü", callback_data: "/kat_video" },
-            { text: "📺 YouTube", callback_data: "/kat_yt" },
-          ],
-          [{ text: "🏠 Ana Ekran", callback_data: "/panel" }],
-        ],
-      }
-    );
-    return;
-  }
-
-  if (cmd === "/otofabrika") {
-    const choice = String(parts[1] || "").toLowerCase();
-    let podNote = "";
-    if (choice === "ac" || choice === "on") {
-      const adet = Math.min(5, Math.max(1, Number(parts[2]) || 1));
-      await env.CHAT_MEMORY.put("otofabrika_kalan", String(adet));
-      await env.CHAT_MEMORY.put("otofabrika_mode", "on");
-      podNote = `• Pod: ${(await uretimPoduAc(env)).not}`;
-    } else if (choice === "kapat" || choice === "off") {
-      await env.CHAT_MEMORY.put("otofabrika_mode", "off");
-      await env.CHAT_MEMORY.put("otofabrika_kalan", "0");
-    }
-    const kalan = Number(await kvGet(env, "otofabrika_kalan", "0"));
-    const active = (await kvGet(env, "otofabrika_mode")) === "on" && kalan > 0;
-    const ayar = await sihirbazAyar(env);
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      [
-        "🏭 OTO-FABRİKA",
-        `• Durum: ${active ? `🟢 ÇALIŞIYOR, ${kalan} video daha üretecek` : "⚪ Kapalı"}`,
-        ...(podNote ? [podNote] : []),
-        `• Ayar: ${yayinAdi(ayar.yayin)} • ${ayar.sure} sn • ${ayar.res}`,
-        `• Fikri, senaryoyu ve promptları kendi yazar; videolar tek tek üretilir. İstediğin adet bitince veya bakiye $${OTOFABRIKA_MIN_BAKIYE} altına inince durur.`,
-        "",
-        "Kaç video üretsin?",
-      ].join("\n"),
-      {
-        inline_keyboard: [
-          [1, 3, 5].map((n) => ({ text: `▶️ ${n} video`, callback_data: `/otofabrika ac ${n}` })),
-          [
-            { text: "🛑 Durdur", callback_data: "/otofabrika kapat" },
-            { text: "⚙️ Ayarlar", callback_data: "/uret_sihirbaz" },
-          ],
-          [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
-        ],
-      }
-    );
-    return;
-  }
-
   if (cmd === "/uret") {
     const konu = parts.slice(1).join(" ").trim();
     if (!konu) {
@@ -2070,7 +1995,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        "Kullanım: /uret <konu>\nÖrnek: /uret Pıt fırtınada kayıp yıldızı bulur\nSüre, kalite, ses ve Short/Video seçimi sihirbazdaki ayarlardan gelir.",
+        "Kullanım: /uret <konu>\nÖrnek: /uret Pıt fırtınada kayıp yıldızı bulur\nSüre, kalite, ses ve Short/Video seçimi /video_ayar ekranından gelir.",
         VIDEO_MENU
       );
       return;
@@ -2112,15 +2037,23 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/uret_sil") {
+    if (parts[1] && (await uretilenIs(env)) === parts[1]) {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "⚠️ Bu video şu an üretiliyor, silinemez. Vazgeçtiysen önce podu kapat, sonra sil.", {
+        inline_keyboard: [[{ text: "🖥 Podlar", callback_data: "/podlar" }, { text: "📋 Kuyruk", callback_data: "/uret_liste" }]],
+      });
+      return;
+    }
     const is = await kuyruktanSil(env, parts[1]);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, is ? `🗑 Kuyruktan silindi: ${is.baslik || is.konu}` : "Bu iş artık kuyrukta değil.", VIDEO_MENU);
     return;
   }
 
   if (cmd === "/uret_temizle") {
-    const adet = (await kuyrukOku(env)).length;
+    const [kuyruk, uretilen] = await Promise.all([kuyrukOku(env), uretilenIs(env)]);
+    const duran = kuyruk.filter((k) => String(k.id) === uretilen);
+    const adet = kuyruk.length - duran.length;
     if (adet && parts[1] !== "evet") {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Kuyruktaki ${adet} iş silinsin mi?`, {
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Kuyruktaki ${adet} iş silinsin mi?${duran.length ? "\nŞu an üretilen video kalır." : ""}`, {
         inline_keyboard: [
           [
             { text: "✅ Evet, Sil", callback_data: "/uret_temizle evet" },
@@ -2130,8 +2063,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       });
       return;
     }
-    if (adet) await env.CHAT_MEMORY.delete("uret_kuyruk");
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, adet ? `🗑 ${adet} iş silindi, kuyruk boş.` : "Kuyruk zaten boş.", VIDEO_MENU);
+    if (adet) await (duran.length ? env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify(duran)) : env.CHAT_MEMORY.delete("uret_kuyruk"));
+    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, adet ? `🗑 ${adet} iş silindi, ${duran.length ? "üretilen video sürüyor" : "kuyruk boş"}.` : duran.length ? "Kuyrukta yalnız şu an üretilen video var." : "Kuyruk zaten boş.", VIDEO_MENU);
     return;
   }
 
@@ -2171,81 +2104,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
       if (!yorumHata) await env.CHAT_MEMORY.delete(`yt_onay:${videoId}`).catch(() => {});
     }
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `✅ YAYINDA: ${onay?.baslik || ""}\n${adres}${yorumNotu}`, YT_MENU);
-    return;
-  }
-
-  if (cmd === "/uret_sure") {
-    const sn = String(parts[1] || "15").replace(/[^0-9]/g, "") || "15";
-    if (env.CHAT_MEMORY) await env.CHAT_MEMORY.put("wiz_sure", sn).catch(() => {});
-    await runCommand("/uret_sihirbaz", env, chatId, messageId);
-    return;
-  }
-
-  if (cmd === "/uret_res") {
-    const resVal = String(parts[1] || "720p60").trim();
-    if (env.CHAT_MEMORY) await env.CHAT_MEMORY.put("wiz_res", resVal).catch(() => {});
-    await runCommand("/uret_sihirbaz", env, chatId, messageId);
-    return;
-  }
-
-  if (cmd === "/uret_tts") {
-    const ttsVal = String(parts[1] || "oto").trim().toLowerCase();
-    if (env.CHAT_MEMORY) await env.CHAT_MEMORY.put("wiz_tts", ttsVal).catch(() => {});
-    await runCommand("/uret_sihirbaz", env, chatId, messageId);
-    return;
-  }
-
-  if (cmd === "/uret_yayin") {
-    const yayinVal = String(parts[1] || "short").trim().toLowerCase();
-    const valid = yayinVal === "video" ? "video" : "short";
-    if (env.CHAT_MEMORY) await env.CHAT_MEMORY.put("wiz_yayin", valid).catch(() => {});
-    await runCommand("/uret_sihirbaz", env, chatId, messageId);
-    return;
-  }
-
-  if (cmd === "/uret_sihirbaz") {
-    const ayar = await sihirbazAyar(env);
-    const curSure = String(ayar.sure);
-    const { res: curRes, tts: curTts, yayin: curYayin } = ayar;
-    await tgRender(
-      env.TELEGRAM_BOT_TOKEN,
-      chatId,
-      messageId,
-      `🪄 AI VİDEO SİHİRBAZI (1/3)\n\n📤 Tür: ${yayinAdi(curYayin)}\n⏱ Süre: ${curSure} sn (${ayar.sahne} sahne)\n📺 Kalite: ${curRes}\n🎙 Ses: ${curTts}\n🔤 Altyazı: ${altyaziAdi(ayar.altyazi)}\n\nPod kapalıyken de hazırlayabilirsin ($0). Ayarları seç, sonra bir tarza, rastgele konuya veya kendi konuna dokun:`,
-      {
-        inline_keyboard: [
-          [
-            { text: curYayin === "short" ? "✅ 📱 Short (dikey)" : "📱 Short (dikey)", callback_data: "/uret_yayin short" },
-            { text: curYayin === "video" ? "✅ 🖥 Video (yatay)" : "🖥 Video (yatay)", callback_data: "/uret_yayin video" },
-          ],
-          [
-            { text: curSure === "5" ? "✅ 5s" : "5s", callback_data: "/uret_sure 5" },
-            { text: curSure === "10" ? "✅ 10s" : "10s", callback_data: "/uret_sure 10" },
-            { text: curSure === "15" ? "✅ 15s" : "15s", callback_data: "/uret_sure 15" },
-            { text: curSure === "20" ? "✅ 20s" : "20s", callback_data: "/uret_sure 20" },
-            { text: curSure === "30" ? "✅ 30s" : "30s", callback_data: "/uret_sure 30" },
-          ],
-          [
-            { text: curRes === "720p60" ? "✅ 720p 60fps" : "720p 60fps", callback_data: "/uret_res 720p60" },
-            { text: curRes === "1080p60" ? "✅ 1080p 60fps" : "1080p 60fps", callback_data: "/uret_res 1080p60" },
-            { text: curRes === "4K60" ? "✅ 4K 60fps" : "4K 60fps", callback_data: "/uret_res 4K60" },
-          ],
-          [
-            { text: curTts === "oto" ? "✅ Oto" : "Oto", callback_data: "/uret_tts oto" },
-            { text: curTts === "voxcpm2" ? "✅ VoxCPM2" : "VoxCPM2", callback_data: "/uret_tts voxcpm2" },
-            { text: curTts === "trendyol" ? "✅ Trendyol" : "Trendyol", callback_data: "/uret_tts trendyol" },
-            { text: curTts === "chatterbox" ? "✅ Chatter" : "Chatter", callback_data: "/uret_tts chatterbox" },
-          ],
-          [{ text: `🔤 Altyazı: ${altyaziAdi(ayar.altyazi)}`, callback_data: "/altyazi" }],
-          [
-            { text: "🎲 Rastgele (hepsine sen karar ver)", callback_data: "/uret_rastgele" },
-            { text: "✍️ Kendi Konumu Yaz", callback_data: "/uret_konu" },
-          ],
-          ...ikili(Object.entries(TARZLAR).map(([k, t]) => ({ text: t.ad, callback_data: `/uret_tarz ${k}` }))),
-          [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }],
-        ],
-      }
-    );
     return;
   }
 
@@ -3616,7 +3474,7 @@ export default {
       // Pod alarmı sessizce geçilir
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
-    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null).catch(() => {});
+    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? liste.pods.filter((p) => p.desiredStatus === "RUNNING").length : null).catch(() => {});
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
