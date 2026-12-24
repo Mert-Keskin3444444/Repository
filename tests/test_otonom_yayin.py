@@ -321,11 +321,15 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
     daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yayin.append((m, dikey, otomatik)) or
                    {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
+    arsiv = {}
+    daemon.setattr(d.arsiv_gonder, "not_birak", lambda yol, bilgi: arsiv.update({bilgi["is"]: bilgi}))
     for tur in ("short", "video"):
-        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"anlatici": "huzun", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!",
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!",
                                                                           "dizi": {"id": "d1", "bolum": 2}, "kurgu": "sade",
                                                                           "ara_cekimler": [{"sahne": 2, "prompt": "x"}]} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
+    assert (arsiv["short"]["kusurlar"], arsiv["short"]["ai_izi"], arsiv["short"]["kapak"]) == (["kısa başlık"], "gpt-oss-120b 6.1sn tamam", "Kaç!")
+    assert "kusurlar" not in arsiv["video"]
     assert not any(i[3].exists() for i in isler)            # yayınlanınca ara parçalar silinir
     assert [(x[1], x[2]) for x in yayin] == [(True, mod == "auto"), (False, mod == "auto")]
     son, kapak = giden[-2:]                                 # kapak en son gider: gönderilemezse iş yine bitmiş sayılır

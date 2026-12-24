@@ -433,7 +433,9 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     if mp4_path:
         arsiv_gonder.not_birak(mp4_path, {"is": jid, "baslik": metin["baslik"], "prompt": metin["prompt"],
                                           "seslendirme": metin["seslendirme"], "notlar": notes, "engel": engel,
-                                          "youtube": yayin.get("url")})
+                                          "youtube": yayin.get("url"),
+                                          # Senaryo incelemesi: hangi kural tutmadı, düzeltme turları yetişti mi
+                                          **{k: job[k] for k in ("konu", "tarz", "kapak", "kusurlar", "ai_izi") if job.get(k)}})
     if not render_ok:
         satirlar = [f"❌ ÜRETİM BAŞARISIZ: {metin['baslik']}", ayrinti]
     elif engel:
