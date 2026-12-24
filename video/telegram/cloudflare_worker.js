@@ -827,6 +827,10 @@ const yapayMi = (tarif) => ROBOT.test(tarifBasi(tarif)) || YAPAY_TEN.test(tarif)
 const TER = /\b(?:sweat\w*|perspir\w*|goosebumps|skin pores|teardrops?|tears (?:stream|roll|run|well|fall)\w*)\b/i;
 // AI turu yetişmezse kod onarır: eylem (ilk cümle) ve kamera kalır, kurala uymayan ara cümle düşer.
 const cumleAt = (metin, bozuk) => cumlele(metin).filter((c, i) => !i || KAMERA.test(c) || !bozuk(c)).join(" ");
+// "trudges up, shoulders swaying, hugging the puppy": iki kolu dolu kahramana gerçek FLUX üçüncü bir kol çizdi.
+const TASIYOR = /\b(?:carr(?:y|ies|ying)|hug(?:s|ging)?|cradl(?:es|ing)|clutch(?:es|ing)|(?:arms|hands) (?:wrapped|clasped))\b/i;
+const KOL_SALLAR = /^(?:and\s+)?(?:(?:his|her|both|with)\s+){0,2}(?:arms?|shoulders?)\s+(?:pump|swing|sway|flail|roll)ing\b/i;
+const kollariDolu = (metin) => (TASIYOR.test(cumlele(metin)[0]) ? parcaAt(metin, (x) => KOL_SALLAR.test(x)) : metin);
 // Kalan cümlede yalnız bozuk yan parça düşer: "on her face, capturing the sweat on her skin." -> "on her face."
 const parcaAt = (metin, bozuk) => cumlele(metin).map((c) => c.split(/,\s+/).filter((x, i) => !i || !bozuk(x)).join(", ").replace(/([^.!?])$/, "$1.")).join(" ");
 // Koku ve ses görüntüde yoktur; "cool bluish tint" ise mekânın paletini yalnız o sahnede değiştirir (0x5t4fmc).
@@ -929,7 +933,8 @@ const DUNYA_MAX = 65;
 const RENK_MALZEME = /\b(?:white|black|gr[ae]y|silver|gold(?:en)?|red|blue|green|yellow|orange|brown|purple|pink|amber|copper|bronze|crimson|teal|wood\w*|metal|steel|iron|brass|glass|plastic|leather|paper|stone|ceramic|porcelain|cloth|wool\w*|marble|concrete|nylon|rubber|linen|silk|velvet|straw|clay|ivory|tin|rust\w*|bone|crystal|wax|gilded|beige|cream|maroon|navy|turquoise|violet)\b/i;
 const DEGER = [
   // Hedefin hangi yanda olduğu düşerse ana görselde yeri rastgele olur, kahraman hedefinden uzağa koşar (gerçek FLUX'ta görüldü).
-  [/\b(?:on|to) the (?:left|right)\b/i, 60],
+  // "A scar on the left side of his forehead" ve "a pouch on the right hip" kahramanın kendisidir: puan alırsa montu düşürür.
+  [/\b(?:on|to) the (?:left|right)(?=\s*(?:[,.;]|$)|\s+(?:and|while|with|of the|side(?! of (?:his|her|its|their)\b))\b)/i, 60],
   [/\b(?:wear\w*|dressed|(?:jump|space|wet|flight)?suit|uniform|\w*coat|jacket|dress|sweater|shirt|robe|cloak|overalls|boots|hat|fur|feathers?)\b/i, 40],
   [/\bhair\b/i, 30],
   [/\b(?:eyes?|face|beard)\b/i, 25],
@@ -1191,7 +1196,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
     .map((x) => {
       const bozuk = (c) => GORUNMEZ.test(c) || (yapay && TER.test(c));
-      const temiz = cumleAt(parcaAt(x.prompt, bozuk), bozuk);
+      const temiz = kollariDolu(cumleAt(parcaAt(x.prompt, bozuk), bozuk));
       if (hayvan || !insanMi(tarif)) return { ...x, prompt: temiz };
       return { ...x, prompt: kahramanOne(p?.ikinci?.ad ? temiz : giysiDuzelt(temiz, tarif), tarif, tekSatir(p?.ikinci?.ad)) };
     })
@@ -1498,7 +1503,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     `"sahneler": tam ${n} öğelik dizi; i. öğe hikâyenin i. olayını gösterir: {"yer","prompt"${sade ? "" : ',"ara"'}}.\n` +
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); iki sahnede geçiyorsa cümle harfi harfine aynı olsun. Düşerken, uçarken veya su altında zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"). İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     `- prompt: ${sahneBoyu(stil)} (ikinci kişinin geçtiği sahnede ${sahneBoyu(stil, true)}), 7 kısa ve tam cümlelik akıcı paragraf; uzunu modele sığmaz, cümleleri atılır. En uzun cümle HAREKET, 3-6. maddeler en çok 12'şer kelime. Cümle sırası:\n` +
-    "  1) HAREKET: ilk cümle, o sahnenin olayını taşıyan TEK ve sürekli eylem; bütün bedenle, gerçek hızında ve 5 saniye durmadan (\"He runs up the wet steps, legs driving, boots striking step after step\"; \"She hauls the rope hand over hand, shoulders heaving, heels digging into the sand\"; örnekleri kopyalama, hikâyenin kendi işini yaz). Önceki sahnenin sonucuyla başlar; kahraman ıslandıysa, çamurlandıysa, eşya taşıyorsa bu cümlede kısaca yazılır (\"soaked, she ...\"). Kahraman, dunya'da hedefin yazıldığı yana gider: yandan görünen sahnede \"from right to left toward the [hedef]\" ya da hedef sağdaysa tersi; yön yalnız dönüşte değişir. Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür (\"She strains against the rope, jaw set, shoulders shaking\"). Ayrı işleri aynı sahneye sıkıştırma; slow/slowly yazma. Süper kahraman fiilleri (bursts, leaps) en çok bir sahnede; stands/looks/waits YASAK. Öznesi hep kahramandır.\n" +
+    "  1) HAREKET: ilk cümle, o sahnenin olayını taşıyan TEK ve sürekli eylem; bütün bedenle, gerçek hızında ve 5 saniye durmadan (\"He runs up the wet steps, legs driving, boots striking step after step\"; \"She hauls the rope hand over hand, shoulders heaving, heels digging into the sand\"; örnekleri kopyalama, hikâyenin kendi işini yaz). Önceki sahnenin sonucuyla başlar; kahraman ıslandıysa, çamurlandıysa, eşya taşıyorsa bu cümlede kısaca yazılır (\"soaked, she ...\"). Kahraman, dunya'da hedefin yazıldığı yana gider: yandan görünen sahnede \"from right to left toward the [hedef]\" ya da hedef sağdaysa tersi; yön yalnız dönüşte değişir. Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür (\"She strains against the rope, jaw set, shoulders shaking\"). Ayrı işleri aynı sahneye sıkıştırma; slow/slowly yazma. Süper kahraman fiilleri (bursts, leaps) en çok bir sahnede; stands/looks/waits YASAK. Öznesi hep kahramandır. İnsan kahraman yürürken bir şey taşıyorsa iki elinin yeri bu cümlede yazılır (\"both of his arms wrapped around the [ad]\") ve kol ya da omuz sallatan söz konmaz, yoksa üçüncü kol çizilir.\n" +
     "  2) SÜREÇ VE YÜZ: hareketin neye dönüştüğü, ağırlığın nereye bindiği, kumaşın, saçın veya tüyün nasıl geriden geldiği; eyleme uyan küçük tek ifade ve bakışın sahnede gittiği yer (\"jaw clenched, eyes narrowed against the rain, fixed on the lamp\"). Kameraya bakmaz, poz vermez.\n" +
     "  3) TEPKİ: temasın çevrede yarattığı fiziksel sonuç, yönü ve hızıyla. Nesneler gerçek ağırlığında davranır: dev, sabit veya menteşeli şey yerinden kopmaz, elde taşınmaz. İp, zincir veya kablo varsa iki ucu da yazılır (neye bağlı, kimin elinde), yoksa boşlukta çizilir. Sahne hareketin içinde biter.\n" +
     "  4) DOKU (ikinci kişinin geçtiği sahnede yazılmaz): en yakın yüzeyin gözle ancak fark edilen tek gerçek ayrıntısı (gözenek, tüy telciği, pas, ahşabın lifi).\n" +
