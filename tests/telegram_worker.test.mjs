@@ -1577,7 +1577,7 @@ test("kahraman insan mı hayvan mı, tarifin baş isminden anlaşılır; eklenen
     assert.match(is.kusurlar.join(), /hayvanda insan uzvu/, x);
     assert.ok(is.karakter.startsWith(x.replaceAll(",", "")), x);
   }
-  for (const [x, y] of [["A compact, silver-copper robot about 30 cm tall", "A compact silver-copper robot about 30 cm tall,"], ["A cat-eyed, thin young woman", "A cat-eyed thin young woman"], ["A robot, small and round", "A robot, small and round"], ["An old luthier, thin man", "An old luthier, thin man"], ["Selin, a tall, thin woman", "Selin, a tall, thin woman"]]) {
+  for (const [x, y] of [["A compact, silver-copper robot about 30 cm tall", "A compact silver-copper robot about 30 cm tall,"], ["A cat-eyed, thin young woman", "A cat-eyed thin young woman"], ["Tall, thin old man", "A tall thin old man"], ["A 1.9-metre-tall, muscular man", "A 1.9-metre-tall muscular man"], ["Selin, young woman", "Selin, young woman"], ["A robot, small and round", "A robot, small and round"], ["An old luthier, thin man", "An old luthier, thin man"], ["Selin, a tall, thin woman", "Selin, a tall, thin woman"]]) {
     const is = await uret(x);
     assert.ok(is.karakter.startsWith(y), `${x} -> ${is.karakter}`);
     assert.doesNotMatch(is.kusurlar.join(), /hayvan/, x);
