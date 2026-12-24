@@ -1646,6 +1646,14 @@ test("koşan kuryenin cümlesi başta kalır: öne yalnız öznesi kahraman olan
   assert.ok(bekci.indexOf("He throws") > 0 && bekci.indexOf("He throws") < bekci.indexOf("The guard slams"), bekci);
 });
 
+test("final görünen somut bir şeye dayanır; metin yerine nesne dönen alan boş sayılır", async () => {
+  const p = paket(3);
+  const b = kur({ groq: () => ({ ...p, kapak: { yazi: "KAPI" }, dunya: { yer: "x" } }) });
+  await b.dokun("/uret kapı");
+  assert.match(b.kayit.groq[0].messages[1].content, /tek karede görünen bir kişiye, hayvana veya eşyaya dayanır/);
+  assert.ok(!JSON.stringify(b.kuyruk()).includes("[object"), JSON.stringify(b.kuyruk()));
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
