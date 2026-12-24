@@ -107,12 +107,12 @@ const LIMAN_ISI = {
 test("bölüm notu: olay, bittiği görüntü, mekân ve ikinci kişi sahne metinlerinden çıkar", () => {
   const n = bolumNotu(LIMAN_ISI);
   assert.deepEqual(n, {
-    ozet: LIMAN_ISI.seslendirmeler.join(" "), dunya: LIMAN, kisiler: [{ ad: "old keeper", tarif: BEKCI }],
+    ozet: LIMAN_ISI.seslendirmeler.join(" "), dunya: LIMAN, kisiler: [{ ad: "old keeper", tarif: BEKCI }], esyalar: [],
     son: "Inside the lamp room, brass rails, at night. It turns the brass wheel.",
   });
   assert.equal(bolumNotu({ ...LIMAN_ISI, dunya: "A dark pier" }).dunya, "A dark pier");
   // Elle baştan yazılmış sahneler ve düz metinli eski kayıt uydurma bilgi üretmez.
-  assert.deepEqual(bolumNotu({ konu: "Kayıp fener", sahne_promptlari: ["bambaşka", "metin"] }, ROBOT), { ozet: "Kayıp fener", son: "", dunya: "", kisiler: [] });
+  assert.deepEqual(bolumNotu({ konu: "Kayıp fener", sahne_promptlari: ["bambaşka", "metin"] }, ROBOT), { ozet: "Kayıp fener", son: "", dunya: "", kisiler: [], esyalar: [] });
   // Uzun bölümde olayı kuran cümle ile bittiği an kalır.
   const uzun = bolumNotu({ seslendirmeler: Array.from({ length: 6 }, (_, i) => `Cümle ${i} ${"uzunca bir anlatım ".repeat(4).trim()}.`) }).ozet;
   assert.ok(uzun.startsWith("Cümle 0") && uzun.includes("Cümle 5") && uzun.length <= 340, uzun);
@@ -152,6 +152,24 @@ test("dönen ikinci kişi ilk tarifiyle, yeni kişi kendi tarifiyle kalır; sın
   const uzun = { sahne_promptlari: [sahne("x".repeat(1200), { kisi: "the old keeper, a man" })] };
   assert.deepEqual(kisileriSabitle(uzun, kisiler).sahne_promptlari, uzun.sahne_promptlari);
   assert.equal(diziUygula({ ...is, baslik: "B", aciklama: "A" }, { id: "d", ad: "A", bolum: 2, karakter: ROBOT, kisiler }).sahne_promptlari[0], yeni.sahne_promptlari[0]);
+});
+
+test("dönen ana eşya bölümden bölüme aynı tarifle çizilir, eşya eylem sayılmaz", async () => {
+  const FENER = "the storm lantern, a palm-sized brass lantern with a cracked green glass chimney and a rope handle";
+  const isi = { ...LIMAN_ISI, id: "e1", baslik: "Fener | Bölüm 1", dizi: { id: "d1", ad: "Bakır Kalp", bolum: 1, karakter: ROBOT, anlatici: "masal" },
+    sahne_promptlari: LIMAN_ISI.sahne_promptlari.map((x) => x.replace(/(It (?:runs|climbs|turns))/, `Key object: ${FENER}. $1`)) };
+  const n = bolumNotu(isi, ROBOT);
+  assert.deepEqual([n.esyalar, n.kisiler, n.son], [[{ ad: "storm lantern", tarif: FENER }], [{ ad: "old keeper", tarif: BEKCI }], "Inside the lamp room, brass rails, at night. It turns the brass wheel."]);
+  const b = kur({
+    kv: { diziler: [{ id: "d1", ad: "Bakır Kalp", tarz: "pixar", karakter: ROBOT, anlatici: "masal", bolumler: [{ no: 1, id: "e1", baslik: "Fener | Bölüm 1", ozet: "x", ts: 1 }] }], uret_kuyruk: [isi] },
+    senaryo: () => paket({ nesne: { ad: "the storm lantern", tarif: "a tall square iron lantern with clear glass and a thin red handle" }, sahneler: paket().sahneler.map((x) => ({ ...x, prompt: `${x.prompt} The storm lantern swings.` })) }),
+  });
+  await b.dokun("/dizi_bolum d1");
+  assert.ok(b.k.istek.find((x) => x.messages[1].content.includes('"sahneler"')).messages[1].content.includes(`Ana eşyalar: "${FENER}"`));
+  const yeni = b.json("uret_kuyruk")[1];
+  assert.ok(yeni.sahne_promptlari.some((x) => x.includes(`Key object: ${FENER}.`)), yeni.sahne_promptlari[0]);
+  assert.ok(!yeni.prompt.includes("square iron lantern"));
+  assert.deepEqual(b.json("diziler")[0].bolumler.map((x) => x.esyalar[0].tarif), [FENER, FENER]);
 });
 
 test("en uzun dizi notlarında bile senaryoya yeterli yanıt payı kalır", async () => {

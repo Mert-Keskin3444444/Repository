@@ -7,7 +7,7 @@
  * bittiğini devreder, sıradaki bölüm ne kadar sonra ve nerede geçtiğini baştan söyler.
  * Kuyruktaki iş kendi kendine yeter: is.dizi = { id, ad, bolum, karakter, anlatici, onceki, gecis }. Pod açılmaz, yayın yapılmaz.
  */
-const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, bolumler: [{ no, id, baslik, ozet, son, dunya, kisiler, ts }] }]
+const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, bolumler: [{ no, id, baslik, ozet, son, dunya, kisiler, esyalar, ts }] }]
 const EN_COK_DIZI = 40;
 const EN_COK_BOLUM = 60;
 const EN_AZ_SURE = 10; // tek sahnelik videoda kahraman görseli çizilmez
@@ -34,26 +34,27 @@ export const diziKonusu = (konu, d) =>
   `${konu}\n\nBu, "${d.ad}" dizisinin ${d.bolum}. bölümü. ` +
   (d.onceki
     ? `ÖNCEKİ BÖLÜMLER: ${d.onceki}\n${d.gecis ? `BU BÖLÜMÜN ZAMANI VE YERİ: ${d.gecis}\n` : ""}` +
-      "Kahraman aynı, olay YENİ: önceki olay tekrarlanmaz, ilk sahne onun bıraktığı durumdan doğar. Aynı yerde geçiyorsa önceki dunya tarifini aynen kullan, yalnız olayın değiştirdiği nesneyi yeni hâliyle, vakit değiştiyse ışığı yeni vakte göre yaz. Önceki bir kişi dönerse adı ve tarifi aynen kalsın. "
+      "Kahraman aynı, olay YENİ: önceki olay tekrarlanmaz, ilk sahne onun bıraktığı durumdan doğar. Aynı yerde geçiyorsa önceki dunya tarifini aynen kullan, yalnız olayın değiştirdiği nesneyi yeni hâliyle, vakit değiştiyse ışığı yeni vakte göre yaz. Önceki bir kişi ya da eşya dönerse adı ve tarifi aynen kalsın. "
     : "Kahraman akılda kalsın, dizinin dünyası tanınsın. ") +
   (d.anlatici ? `Dizinin anlatıcı sesi hep "${d.anlatici}", sözler o tona uysun. ` : "") +
   "Bölüm tek başına da anlaşılsın, kendi olayı sonuçlansın; son cümle sonraki bölüm için tek bir merak bıraksın.";
 
-// Ana eşyanın tarifi (cloudflare_worker.js anaNesne): eylem değildir, bölümün bittiği görüntü sayılmaz.
-const NESNE = /\bKey object: .+?[.!?](?=\s|$)/;
-const IKINCI = /\bSecond character: (the ([^,]+), .+?)([.!?])(?=\s|$)/;
+// Sahnelere aynen eklenen künyeler (cloudflare_worker.js ikinciKisi, anaNesne). Pod kişinin ve eşyanın görselini bu cümleden,
+// tohumunu da metninden alır: cümle aynı kalırsa bölümler arasında aynı yüz ve aynı eşya çizilir.
+const KUNYE = /\b(Second character|Key object): (the ([^,]+), .+?)([.!?])(?=\s|$)/g;
+const tekler = (liste) => liste.filter((k, i) => liste.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i);
 const cumleler = (x) => x.split(/(?<=[.!?])\s+/).filter(Boolean);
 
 /**
- * İşin devamlılık notu: { ozet, son, dunya, kisiler }. ozet Türkçe olay, son bittiği görüntü, dunya ana mekânın vakit ve
- * havasıyla tarifi, kisiler ikinci kişilerin tarifleri. Sahne metninin düzeni: "kahraman. dünya ya da yer. (Second character: ...)
- * eylem ... stil." Elle yeniden yazılmış, düzeni bozulmuş sahneden yalnız bulunabilen alınır.
+ * İşin devamlılık notu: { ozet, son, dunya, kisiler, esyalar }. ozet Türkçe olay, son bittiği görüntü, dunya ana mekânın vakit ve
+ * havasıyla tarifi, kisiler ikinci kişilerin, esyalar ana eşyaların tarifleri. Sahne metninin düzeni: "kahraman. dünya ya da yer.
+ * (Second character: ...) (Key object: ...) eylem ... stil." Elle yeniden yazılmış, düzeni bozulmuş sahneden yalnız bulunabilen alınır.
  */
 export function bolumNotu(is, karakter = is.karakter || "") {
   const metinler = (is.sahne_promptlari || []).map(String);
-  const kisiler = [];
-  for (const [, tarif, ad] of metinler.map((x) => x.match(IKINCI)).filter(Boolean)) if (!kisiler.some((k) => k.ad === ad)) kisiler.push({ ad, tarif });
-  const sahneler = metinler.map((x) => (karakter && x.startsWith(karakter) ? x.slice(karakter.length).replace(/^[.\s]+/, "") : "").replace(IKINCI, "").replace(NESNE, "").replace(/\s+/g, " "));
+  const kunyeler = metinler.flatMap((x) => [...x.matchAll(KUNYE)]);
+  const [kisiler, esyalar] = ["Second character", "Key object"].map((tur) => tekler(kunyeler.filter((m) => m[1] === tur).map(([, , tarif, ad]) => ({ ad, tarif }))));
+  const sahneler = metinler.map((x) => (karakter && x.startsWith(karakter) ? x.slice(karakter.length).replace(/^[.\s]+/, "") : "").replace(KUNYE, "").replace(/\s+/g, " "));
   const yerler = sahneler.map((x) => x.match(/^(?:Inside|Elsewhere)\b[^.]*\./)?.[0] || "");
   let dunya = is.dunya || "";
   if (!dunya) {
@@ -68,20 +69,22 @@ export function bolumNotu(is, karakter = is.karakter || "") {
   // Uzun bölümde ortası düşer: olayı kuran ilk cümle ile bittiği an hep kalır.
   const sozler = [...(is.seslendirmeler || [])];
   while (sozler.length > 2 && sozler.join(" ").length > 340) sozler.splice(1, 1);
-  return { ozet: kisa(sozler.join(" ") || is.konu, 340), son: kisa([yerler.at(-1), eylem].filter(Boolean).join(" "), 240), dunya: kisa(dunya, 420), kisiler };
+  return { ozet: kisa(sozler.join(" ") || is.konu, 340), son: kisa([yerler.at(-1), eylem].filter(Boolean).join(" "), 240), dunya: kisa(dunya, 420), kisiler, esyalar };
 }
 
-/** Dizide daha önce görünen kişi geri dönünce ilk tarifiyle görünür: aynı ad, aynı yüz ve giysi. */
-export function kisileriSabitle(is, kisiler = []) {
-  const sahne_promptlari = (is.sahne_promptlari || []).map((x) => {
-    const m = x.match(IKINCI);
-    const k = m && kisiler.find((y) => y.ad.toLowerCase() === m[2].toLowerCase());
-    const yeni = k ? x.replace(IKINCI, () => `Second character: ${k.tarif}${m[3]}`) : x;
-    return yeni.length > PROMPT_HARF ? x : yeni;
-  });
+/** Dizide daha önce görünen kişi ya da eşya geri dönünce ilk tarifiyle görünür: aynı ad, aynı görünüş. */
+export function kisileriSabitle(is, taninan = []) {
+  const sahne_promptlari = (is.sahne_promptlari || []).map((sahne) =>
+    [...sahne.matchAll(KUNYE)].reduce((x, [kunye, tur, , ad, son]) => {
+      const k = taninan.find((y) => y.ad.toLowerCase() === ad.toLowerCase());
+      const yeni = k ? x.replace(kunye, () => `${tur}: ${k.tarif}${son}`) : x;
+      return yeni.length > PROMPT_HARF ? x : yeni;
+    }, sahne)
+  );
   return is.sahne_promptlari ? { ...is, sahne_promptlari, prompt: sahne_promptlari.join(" ||| ") } : is;
 }
-const taninanlar = (bolumler) => bolumler.flatMap((b) => b.kisiler || []).filter((k, i, hepsi) => hepsi.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i);
+/** Bölümlerde görünen kişiler ve eşyalar, ilk tarifleriyle. */
+const taninanlar = (bolumler) => ({ kisiler: tekler(bolumler.flatMap((b) => b.kisiler || [])), esyalar: tekler(bolumler.flatMap((b) => b.esyalar || [])) });
 
 /** Senaryosu yazılmış işi dizinin bölümü yapar. */
 export function diziUygula(is, d) {
@@ -89,7 +92,7 @@ export function diziUygula(is, d) {
   const karakter = d.karakter || is.karakter || "";
   const anlatici = d.anlatici || is.anlatici || "";
   return {
-    ...kisileriSabitle(is, d.kisiler),
+    ...kisileriSabitle(is, [...(d.kisiler || []), ...(d.esyalar || [])]),
     anlatici,
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${is.aciklama}\n\n"${d.ad}" dizisi, ${d.bolum}. bölüm.`,
@@ -105,7 +108,7 @@ export async function diziAyari(o, is) {
   const d = (await dizileriOku(o)).find((x) => x.id === is.dizi.id);
   if (d?.bolumler.length === 1 && d.bolumler[0].id === is.id && is.dizi.bolum === 1) return { dizi: { ...is.dizi, karakter: "", anlatici: "" } };
   const once = (d?.bolumler || []).filter((b) => b.no < is.dizi.bolum);
-  return { dizi: { ...is.dizi, onceki: oncekiler(once) || is.dizi.onceki, kisiler: taninanlar(once) }, karakter: is.dizi.karakter };
+  return { dizi: { ...is.dizi, onceki: oncekiler(once) || is.dizi.onceki, ...taninanlar(once) }, karakter: is.dizi.karakter };
 }
 
 /** Bölümü dizi kaydına işler: yoksa ekler, varsa notlarını yeniler. guncel: notları işin son hâlinden yenilenmiş önceki bölümler. */
@@ -179,12 +182,13 @@ const oncekiler = (bolumler) => {
   const son = bolumler.at(-1);
   if (!son) return "";
   const eski = bolumler.slice(-4, -1).map((b) => `${b.no}. bölüm "${kisa(b.baslik.replace(/ \| Bölüm \d+$/, ""), 60)}"`).join(", ");
-  const kisiler = taninanlar(bolumler).slice(-2).map((k) => kisa(k.tarif, 190));
+  const [kisiler, esyalar] = Object.values(taninanlar(bolumler)).map((x) => x.slice(-2).map((k) => `"${kisa(k.tarif, 190)}"`).join(", "));
   return (
     `${eski ? `${eski}. ` : ""}${son.no}. bölüm: ${son.ozet}` +
     (son.son ? ` Son görüntüsü: ${son.son}` : "") +
     (son.dunya ? ` dunya alanı: "${son.dunya}".` : "") +
-    (kisiler.length ? ` Öteki kişiler: ${kisiler.map((x) => `"${x}"`).join(", ")}.` : "")
+    (kisiler ? ` Öteki kişiler: ${kisiler}.` : "") +
+    (esyalar ? ` Ana eşyalar: ${esyalar}.` : "")
   );
 };
 
@@ -219,7 +223,7 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   await de(o, `⏳ "${d.ad}" ${no}. bölümün senaryosu yazılıyor...\n🎬 ${fikir}`);
   const kayitli = await a.sihirbazAyar(env);
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
-  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", kisiler: taninanlar(d.bolumler) };
+  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", ...taninanlar(d.bolumler) };
   // Kahramanı sabitlemek için tarz da belli olmalı (uretimPaketi).
   const tarz = d.tarz || (d.karakter ? "sinematik" : "");
   // ton: cümle uzunluğu, bölümü okuyacak sesin hızına göre yazılır
