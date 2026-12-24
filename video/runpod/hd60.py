@@ -311,10 +311,10 @@ def buyut(m, b):
     return torch.cat([buyut(m, x) for x in b.chunk(2)])
 
 
-def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
+def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
     """Real-ESRGAN x2 + boyutlandırma. Okuma, GPU ve ffmpeg'e yazma ayrı iş parçacıklarında örtüşür:
     eskiden GPU, ffmpeg 4K kareyi kodlayıp boruyu boşaltana kadar boşta bekliyordu.
-    renk: RenkGPU (renk zinciri GPU'da); yuv: boruya yuv420p yaz (hedef_cmd buna göre kurulmuş olmalı).
+    renk: RenkGPU (renk zinciri GPU'da); yuv: boruya yuv420p, bgr: bgr24 yaz (hedef_cmd buna göre kurulmuş olmalı).
     Sonda aşama süreleri yazılır: okuma bekleme / GPU / ffmpeg (kodlama) bekleme -> darboğaz görünür."""
     torch.backends.cudnn.benchmark = True
     agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
@@ -375,6 +375,8 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
         if yuv:
             from renk_gpu import yuv420p
             return yuv420p(y, MATRIS).cpu().numpy()
+        if bgr:
+            y = y[:, [2, 1, 0]]
         return (y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
 
     sure = {"okuma_bekleme": 0.0, "gpu": 0.0, "kodlama_bekleme": 0.0}
@@ -421,6 +423,14 @@ def ham_giris(pix_fmt="rgb24"):
     return ["-f", "rawvideo", "-pix_fmt", pix_fmt, "-s", f"{tw}x{th}", "-r", str(src_fps), "-i", "-"]
 
 
+def rife_komutu(video, *ek):
+    """RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar."""
+    vf = son_vf()
+    return [sys.executable, _RIFE, "--video", video, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
+            "--kesmeler", a.kesmeler if kaynak == a.video else "",      # yukarıda fps değiştiyse kare no'lar tutmaz
+            "--crf", "16", "--preset", a.preset, "--matris", MATRIS, *(["--vf", vf] if vf else []), *ek]
+
+
 def esrgan_calistir():
     if DOGRUDAN:
         renk = renk_gpu_kur()
@@ -430,8 +440,8 @@ def esrgan_calistir():
                   f"{'yuv420p' if yuv else 'rgb24'}")
         esrgan(son_kodlama(ham_giris("yuv420p" if yuv else "rgb24"), _kare_sayisi(kaynak),
                            son_vf(renk_gpuda=renk is not None), yuv), renk=renk, yuv=yuv, hedef=a.hedef)
-    else:
-        esrgan(["ffmpeg", "-y", "-loglevel", "error", *ham_giris(), *KAYIPSIZ, up], hedef=a.hedef)
+    else:       # büyütülen kareler beklemeden RIFE'a akar: iki adım örtüşür, kayıpsız ara dosya yazılıp okunmaz
+        esrgan(rife_komutu(kaynak, "--ham", f"{tw}x{th}"), hedef=a.hedef, bgr=True)
 
 
 t1 = time.time()
@@ -451,12 +461,8 @@ if DOGRUDAN and a.yukseltici == "seedvr2":  # SeedVR2 çıktısı (kayıpsız up
 t_up = time.time() - t1
 print(f"[i] Büyütme bitti ({a.yukseltici}{', tek geçiş son kodlama' if DOGRUDAN else ''}): {w}x{h} -> {tw}x{th} "
       f"(x264 {a.preset}, {os.cpu_count()} çekirdek, {time.time()-t0:.0f} sn)")
-if not DOGRUDAN:
-    # RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar
-    subprocess.run([sys.executable, _RIFE,
-                    "--video", up, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
-                    "--kesmeler", a.kesmeler if kaynak == a.video else "",      # yukarıda fps değiştiyse kare no'lar tutmaz
-                    "--crf", "16", "--preset", a.preset, "--matris", MATRIS, *(["--vf", _vf] if _vf else [])], check=True)
+if not DOGRUDAN and a.yukseltici == "seedvr2":     # ESRGAN'da RIFE büyütmeyle birlikte çalıştı
+    subprocess.run(rife_komutu(up), check=True)
 if _vf:
     print(f"[✓] Renk/başlık/altyazı son kodlamada uygulandı ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''})")
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına

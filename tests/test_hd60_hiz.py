@@ -109,8 +109,34 @@ def test_rife_son_kodlamaya_renk_filtresi_gecer():
     s = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
     assert 'vf = ",".join(filter(None, [a.vf, renk_vf]))' in s and '*(["-vf", vf] if vf else [])' in s
     h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    assert '*(["--vf", _vf] if _vf else [])' in h
+    assert '*(["--vf", vf] if vf else [])' in h
     assert "renk_duzenle.py" not in h.split("def renk_vf")[1]   # ayrı renk geçişi kalmadı
+
+
+def test_borudan_gelen_kareler_dosyadan_okunanla_ayni_videoyu_verir(tmp_path):
+    """1080p60'ta büyütülen kareler ara dosyaya yazılmaz, ham olarak RIFE'ın standart girdisine akar."""
+    import cv2
+    import torch
+    model = tmp_path / "rife" / "train_log"
+    model.mkdir(parents=True)
+    torch.save({}, model / "flownet.pkl")
+    (model / "IFNet_HDv3.py").write_text(
+        "import torch\nclass IFNet(torch.nn.Module):\n    def forward(self, x, t, s):\n"
+        "        return [torch.zeros(len(x), 4, *x.shape[-2:])], None, [x[:, :3] * (1 - t) + x[:, 3:6] * t]\n", encoding="utf-8")
+    giris = tmp_path / "x.mp4"
+    _kaynak(giris, w=160, h=96)
+    c, ham = cv2.VideoCapture(str(giris)), b""
+    while (o := c.read())[0]:
+        ham += o[1].tobytes()
+    ozet = []
+    for ad, ek, girdi in (("dosya", [], b""), ("boru", ["--ham", "160x96"], ham)):
+        cikis = tmp_path / f"{ad}.mp4"
+        r = subprocess.run([sys.executable, str(RUNPOD / "rife_interp.py"), "--video", str(giris), "--out", str(cikis), "--fps", "60",
+                            "--kesmeler", "5", "--cpu", *ek], input=girdi, capture_output=True, env={**os.environ, "RIFE_REPO": str(model.parent)})
+        assert r.returncode == 0, r.stderr[-2000:]
+        assert int(next(s for s in _probe(cikis)["streams"] if s["codec_type"] == "video")["nb_read_frames"]) == 30
+        ozet.append(subprocess.run(["ffmpeg", "-v", "error", "-i", str(cikis), "-f", "md5", "-"], capture_output=True, check=True).stdout)
+    assert ozet[0] == ozet[1]
 
 
 def test_4k_preset_tek_gecis_varsayilani():

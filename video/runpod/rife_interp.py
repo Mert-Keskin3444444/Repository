@@ -121,7 +121,9 @@ def _tasi(x, akis):
 
 
 def _kutu(x, r=10):
-    return F.avg_pool2d(x, 2 * r + 1, 1, r, count_include_pad=False)
+    # Kare ortalama, dikey ve yatay iki geçişte aynı sonucu verir: piksel başına 441 yerine 42 okuma
+    x = F.avg_pool2d(x, (2 * r + 1, 1), 1, (r, 0), count_include_pad=False)
+    return F.avg_pool2d(x, (1, 2 * r + 1), 1, (0, r), count_include_pad=False)
 
 
 def _hareket_olc(I0, I1, H, tur=4):
@@ -155,12 +157,17 @@ def esit_aralikli(I0, I1, ts, rife, akis):
     return torch.cat(kareler)
 
 
-def kare_okuyucu(yol, q):
-    cap = cv2.VideoCapture(yol)
-    while True:
-        ok, f = cap.read()
-        if not ok: break
-        q.put(f)
+def kare_okuyucu(yol, q, boru=None, boyut=None):
+    """Kareleri kuyruğa koyar: dosyadan ya da `boru`dan (ham bgr24, boyut = (h, w))."""
+    if boru is None:
+        cap = cv2.VideoCapture(yol)
+        while True:
+            ok, f = cap.read()
+            if not ok: break
+            q.put(f)
+    else:
+        while boru.readinto(f := np.empty((*boyut, 3), np.uint8)) == f.size:
+            q.put(f)
     q.put(None); q.put(None)  # iki kez: kaynak boşsa hem f0 hem f1 okuması dönsün (takılma olmasın)
 
 
@@ -182,10 +189,16 @@ def main():
                         "yeniden kodlama geçişi ve onun kalite kaybı olmasın)")
     p.add_argument("--matris", choices=["bt709", "bt601"], default=None,
                    help="Kareleri bu matrisle yaz ve BT.709 etiketle (varsayılan: --video'nun etiketine göre; hd60 kullanır)")
+    p.add_argument("--ham", default=None, metavar="GxY",
+                   help="Kareler standart girdiden bu boyutta ham bgr24 gelir (hd60 büyütürken yollar); fps, kare sayısı ve ses --video'dan")
     p.add_argument("--cpu", action="store_true", help="Test için CPU'da çalıştır")
     a = p.parse_args()
 
     kesmeler = {int(k) for k in a.kesmeler.split(",") if k}
+    boru = None
+    if a.ham:       # başlatılan ffmpeg'ler standart girdiyi devralıp kareleri yutmasın
+        boru = os.fdopen(os.dup(0), "rb")
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
 
     dev = torch.device("cpu" if a.cpu or not torch.cuda.is_available() else "cuda")
     torch.set_grad_enabled(False)
@@ -198,6 +211,8 @@ def main():
     cap.release()
     if w <= 0 or h <= 0 or src <= 0:
         sys.exit(f"[x] Video okunamadı (yok ya da bozuk): {a.video}")
+    if a.ham:
+        w, h = map(int, a.ham.split("x"))
     dst = Fraction(a.fps).limit_denominator(1001) if a.fps > 0 else src * a.multi
     if a.out is None:
         a.out = os.path.splitext(a.video)[0] + (f"_{float(dst):g}fps.mp4" if a.fps > 0 else f"_{a.multi}x.mp4")
@@ -244,7 +259,7 @@ def main():
             pass
     wt = threading.Thread(target=yazici, daemon=True); wt.start()
     rq = queue.Queue(maxsize=16)
-    threading.Thread(target=kare_okuyucu, args=(a.video, rq), daemon=True).start()
+    threading.Thread(target=kare_okuyucu, args=(a.video, rq, boru, (h, w)), daemon=True).start()
 
     def tens(f):
         x = torch.from_numpy(f).to(dev).permute(2, 0, 1).unsqueeze(0)
