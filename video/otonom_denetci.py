@@ -62,30 +62,63 @@ _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|
              r"nun|priest|widow|clown|magician|thief")
 # "Elif, twelve years old, ..." insandır; "an oak tree 300 years old" değil
 _INSAN = re.compile(rf"\b(?:{_INSANLAR})\b|^(?!(?:an?|the)\b).*\byears? old\b", re.I)
+
+
+def _adlar(liste: str) -> str:
+    """Boşlukla ayrılmış adların çoğullarıyla birlikte deseni."""
+    return "|".join(re.sub(r"y$", "(?:y|ies)", a) if re.search(r"[^aeiou]y$", a) else a + ("(?:es)?" if re.search(r"(?:s|ch|o)$", a) else "s?")
+                    for a in liste.split())
+
+
 # İnsanı anlatan öbür adlar. Kahramanda yalnız kendi adıysa insan sayılır: "a Viking longship" gemidir. "-er" ile biten her sözcüğü kişi sanan
 # desen bırakıldı: sözlükteki 1.600 eşya, sıfat ve fiilin ("trousers", "dinner", "her", "flickers") 1.150'si kişi çıkıyor, o sahnede soru
-# sorulmuyordu.
-_MESLEK = (r"[a-z]{3,}(?:woman|women|keeper|maker)|(?!human|german|roman|norman|ottoman|talis|speci|abdo|regi|snow)[a-z]{3,}(?:man|men)|cow(?:boy|girl)|teen|"
-           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ist|"
-           r"youth|youngster|kid|elder|grandparent|bride|groom|uncle|aunt|nephew|niece|cousin|orphan|beggar|vagabond|nomad|merchant|actress|waitress|hostess|stewardess|seamstress|empress|duchess|duke|lord|heir|"
-           r"wizard|witch|ninja|samurai|viking|assassin|spy|agent|thug|surgeon|medic|paramedic|judge|hermit|scholar|poet|dervish|imam|sheikh|"
-           r"bedouin|ballerina|acrobat|athlete|lifeguard|lumberjack|maid|chef|guide|pilgrim|refugee|villain|superstar|apprentice|coach|referee|"
-           r"peasant|guard|adult|accountant|burglar|bandit|crook|bouncer|"
-           r"waiter|actor|archer|explorer|photographer|reporter|lawyer|banker|programmer|hacker|gamer|runner|wrestler|footballer|swimmer|skateboarder|"
-           r"surfer|rapper|drummer|teenager|travell?er|trader|butcher|gardener|woodcutter|stonecutter|professor|philosopher|writer|author|inventor|"
-           r"potter|weaver|emperor|messenger|gambler|barber|hairdresser|sculptor|janitor|cleaner|butler|conductor|juggler|jester|biker|rower|skater|"
-           r"skier|intruder|robber|prisoner|gladiator|leader|manager|director|minister|mayor|senator|governor|president|killer|murderer|attacker|"
-           r"walker|jogger|fighter|volunteer|lover|inspector|investigator|civilian|dealer|smuggler|kidnapper|raider|looter|poacher|trapper|physician|"
-           r"politician|protester|shooter|sniper|buyer|customer|instructor|trainer|teller|storyteller|seller|vendor|visitor|survivor|rescuer|comedian|"
-           r"supervisor|prosecutor|collector|historian|ranger|builder|labou?rer|contractor|plumber|electrician|technician|welder|carver|healer|sorcerer|"
-           r"preacher|performer|entertainer|spectator|viewer|onlooker|bystander|pedestrian|commuter|shopper|usher|bartender|receptionist|cashier|"
-           r"caretaker|babysitter|carer|trooper|commando|crusader|conqueror|marauder|outsider|foreigner|settler|villager|islander|commoner|wanderer|"
-           r"adventurer|camper|golfer|sprinter|racer|navigator|mariner|rower|paddler|kayaker|undertaker|digger|executioner|interpreter|translator|"
-           r"announcer|presenter|veterinarian|magistrate|clerk|porter|bellboy|sweeper|roofer|logger|reaper|helper|partner|competitor|opponent|rival|enemy")
-# Sahnede tarifi verilmemiş biri, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
-_KISI_ADI = (rf"(?:(?:{_INSANLAR}|{_MESLEK})s?|strangers?|figures?|silhouettes?|neighbou?rs?|riders?|passengers?|crew|friends?|wife|husband|"
-             r"baby|babies|infant|toddler|ghost|(?:his|her|its) double|clone|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
-             r"mannequins?|scarecrow|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted faces?|"
+# sorulmuyordu. Eksik ad da zararlıdır (sağlam kare boşuna yeniden çizilir): liste sözlükteki 3.000 kişi adına bakılarak dolduruldu.
+_MESLEK = (r"[a-z]{3,}(?:woman|women)|(?!human|german|roman|norman|ottoman|talis|speci|abdo|regi|snow)[a-z]{3,}(?:man|men)|"
+           r"[a-z]{3,}(?:keeper|maker|smith)s?|(?:cow|school|news|paper|ball|choir)(?:boy|girl)s?|step(?:mother|father|son|daughter|brother|sister)s?|"
+           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ists?|"
+           r"(?<!record )(?<!music )players?|(?:his|her|their) twin|" + _adlar("""
+    abbot accountant acrobat actor actress admiral admirer adolescent adult adventurer agent aide ambassador analyst ancestor announcer apostle apprentice archbishop
+    archer architect artisan assailant assassin assistant astronomer athlete attacker attendant auctioneer aunt auntie author aviator babysitter bachelor backpacker
+    bailiff ballerina bandit banker barbarian barber bard barista baron bartender bedouin beggar biker billionaire bishop bodyguard boss bouncer boyfriend bricklayer
+    bride bridesmaid brute buddy builder bullfighter bully bureaucrat burglar busker butcher butler buyer cabbie cadet caliph caller camper captive caregiver carer
+    caretaker carver cashier castaway celebrity centurion chamberlain champ champion chap chaplain chauffeur cheerleader chief chieftain citizen civilian classmate
+    cleaner cleric clerk coach cobbler colleague collector colonel comedian commando commentator commoner commuter companion competitor composer comrade conductor
+    conqueror constable consultant contractor convict cop coroner corporal cosmonaut councillor counsellor countess courtesan courtier cousin coward criminal critic
+    crone crook crusader culprit curator customer dad daddy damsel deacon dealer deckhand defender demonstrator deputy dervish designer detainee developer dictator
+    digger diplomat director disciple docker donor druid drummer duchess dude duke educator elder electrician emir emperor employee employer empress enchantress enemy
+    entertainer envoy evacuee executioner explorer eyewitness falconer farmhand fellow fiance fiancee fiddler fighter fishmonger fool footballer foreigner friar
+    fugitive gambler gamer gangster gardener geek geisha gendarme general giantess girlfriend gladiator glassblower goalie goddess godfather godmother golfer goon
+    governess governor grandad grandchildren granddad grandparent granny gravedigger greengrocer grocer groom guard guest guide guru guy gymnast gypsy hacker hag
+    hairdresser healer heckler heir heiress helper hermit hero heroine hippie hipster historian hitchhiker hobo host hostage hostess housemate housewife hubby hunchback
+    imam imposter impostor infant inmate inspector instructor intern interpreter intruder inventor investigator investor islander jailer janissary janitor jester
+    jeweler jeweller jockey jogger joker judge juggler kayaker khan kid kidnapper killer kitesurfer laborer labourer lad ladies lamplighter landlady landlord lass
+    lawyer leader learner lecturer liar lieutenant lifeguard lifter listener logger looter lord loser lover lumberjack madam madame maestro mage magistrate magnate maid
+    maiden mama manager maniac marauder marine mariner marshal martyr matador mayor medic member mentor mercenary merchant messenger midwife midwives milkmaid
+    millionaire mime minion minister minstrel missionary mistress mobster mom mommy monarch mountaineer mourner muezzin mum murderer musketeer nanny narrator navigator
+    necromancer nephew nerd newborn newcomer newlywed niece ninja nobles nomad novice nursemaid observer official onlooker operator opponent oracle orphan outsider
+    paddler padre pal paladin papa paraglider paramedic paratrooper parent partner pasha passerby passersby patient patriot pauper peasant peddler pedestrian pensioner
+    performer pharaoh philosopher photographer physician pickpocket pilgrim playwright plumber poacher poet politician pope porter postie potter preacher presenter
+    president priestess prince princesses prisoner professor programmer prophet prosecutor protester punk pupil puppeteer quarterback rabbi racer raider rancher ranger
+    rapper reaper rebel recruit redhead referee refugee relatives reporter rescuer researcher resident reverend ringmaster rioter rival robber roofer roommate rower
+    ruler runner sailor samurai savages savior saviour scholar schoolteacher sculptor seamstress secretary seller senator sentry sergeant servant settler sheikh
+    shepherdess sheriff shogun shooter shopper sibling sidekick sinner skateboarder skater skier skipper skydiver slave smuggler sniper snorkeler snorkeller snowboarder
+    sommelier songwriter sorcerer sorceress spectator spokesperson spouse sprinter spy squatter squire stagehand stalker stevedore steward stewardess stonecutter
+    stonemason storyteller stowaway streetsweeper striker suitor sunbather superstar supervisor supporter surfer surgeon surveyor survivor suspect sweeper sweetheart
+    swimmer swindler swordfighter teammate technician teen teenager teller tenant thieves thug trader trainee trainer traitor tramp translator trapper traveler
+    traveller trekker trespasser trickster trooper troubadour trucker trumpeter tsar tutor tycoon tyrant umpire uncle undertaker urchin usher vagabond vassal vendor vet
+    veteran veterinarian vicar victim viewer vigilante viking villager villain visitor vizier volunteer waiter waitress walker wanderer warden warlock warlord weaver
+    weightlifter welder widower windsurfer winner witch witness wives wizard woodcutter wrestler writer wrongdoer youngster youth"""))
+# Üçüncü tekil fiil ("he guides the boat", "she judges the distance") ve kişisiz kullanım
+_KISI_DEGIL = (r"(?!(?:guide|judge|guard|coach|host|witness|recruit|suspect|marshal|nurse|pilot|cook|shepherd|usher|captain|father|mother|man|spi|champion)e?s\s+"
+               r"(?:the|an?|his|her|its|their|it|him|them)\b|crooks? of|"
+               r"guard[- ]?rails?|couple of|general (?:store|direction|shape|area)|kid gloves|tramps (?:through|across|over|along)|"
+               r"police (?:cars?|vans?|sirens?|stations?|lights?|boats?|helicopters?|tape)|teams? of (?:horses|dogs|oxen|huskies)|fairy (?:lights?|tales?))")
+# Sahnede tarifi verilmemiş biri, insana benzeyen bir varlık, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
+_KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|silhouettes?|neighbou?rs?|riders?|passengers?|crews?|friends?|wife|husbands?|"
+             r"bab(?:y|ies)|toddlers?|ghosts?|(?:his|her|its) double|clones?|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
+             r"famil(?:y|ies)|couples?|teams?|gangs?|squads?|choirs?|orchestras?|infantry|police|audience|elderly|homeless|"
+             r"zombies?|vampires?|mumm(?:y|ies)|wer(?:ewolf|ewolves)|genies?|mermaids?|el(?:f|ves)|dwar(?:f|ves)|fair(?:y|ies)|ogres?|trolls?|"
+             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted faces?|"
              r"posters?)")
 _BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
 _YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b", re.I)
