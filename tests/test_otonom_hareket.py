@@ -16,6 +16,39 @@ def test_eylem_basa_gelir_gorunum_kaybolmaz():
     assert "blue jacket" in m[A] and "stormy harbor" in m[A] and "a boy in a red coat" in m[B]
 
 
+def test_uzun_sahnede_eylem_giysi_ve_yer_kalir_susler_gider():
+    bas = ("A rugged man in his twenties, tall and lean. He has hazel eyes and damp brown hair. He wears a navy canvas jacket and leather boots. "
+           "A stone village at night, fishing boats in the harbor. The ground is slick with seawater. The palette is cold blue. ")
+    uzun = bas + ("He sprints up the steps. The texture of the stone shows cracks. " + "He leaps over a broken step and lands hard. " * 12
+                  + "The camera tracks beside him.") + SON
+    m = oh.hareket_metni([uzun, bas + "He opens the door." + SON])[uzun]
+    assert m.startswith("He sprints up the steps. He leaps over") and "The camera tracks beside him. " + oh.TEMPO in m
+    assert "navy canvas jacket" in m and "hazel eyes" in m and "stone village" in m
+    assert "texture of the stone" not in m and "palette" not in m
+    assert len(m.split()) < 160
+
+
+def test_baska_yerdeki_ikinci_kisili_sahne_de_kisalir():
+    kisi = "A young woman with a narrow face, thirty years old. She wears a red coat. She has green eyes. "
+    ana = kisi + "A stone village at night. "
+    son = " Photorealistic film still."
+    x = kisi + "Inside a small lamp room at night, warm lamp light. Second character: the old keeper, in a grey coat. She grabs the lever and pulls it down." + son
+    m = oh.hareket_metni([ana + "She runs up the path." + son, ana + "She jumps the wall." + son, x])[x]
+    assert m.startswith("She grabs the lever and pulls it down. " + oh.TEMPO)
+    assert m.endswith("Second character: the old keeper, in a grey coat. Inside a small lamp room at night, warm lamp light.")
+    assert "red coat" in m and "stone village" not in m and "film still" not in m
+
+
+def test_sakin_sahne_hizlandirilmaz():
+    m = oh.hareket_metni([BAS + "He sits by the fire and gazes at the sea." + SON, A])
+    assert [oh.TEMPO in x for x in m.values()] == [False, True]
+
+
+def test_kisaltma_virgulde_biter():
+    assert oh._kisalt("one, two three, four five six", 5) == "one, two three."
+    assert oh._kisalt("one two", 5) == "one two"
+
+
 def test_durgunluk_isteyen_sozler_gider():
     for x in oh.hareket_metni([A, B]).values():
         assert "slow" not in x.lower() and "film frame" not in x and "film footage" in x
