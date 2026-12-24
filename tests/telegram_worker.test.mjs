@@ -1555,12 +1555,12 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
 
 test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {
   const KUSUR = "son sözde ortaya çıkan kişi son sahnenin prompt'unda ve ikinci alanında yok";
-  const uret = async (son, ek = "", alan = {}) => {
+  const uret = async (son, ek = "", alan = {}, konu = "kapı") => {
     const p = { ...paket(3), ...alan };
     p.sahneler[2].seslendirme = son;
     p.sahneler[2].prompt += ek;
     const b = kur({ groq: () => p });
-    await b.dokun("/uret kapı");
+    await b.dokun(`/uret ${konu}`);
     return b.kuyruk()[0];
   };
   const TORUN = "Halatın ucunda kayık değil, küçük torunu vardı.";
@@ -1568,6 +1568,9 @@ test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana n
   assert.ok(!(await uret(TORUN, " The small grandson clings to the end of the rope.")).kusurlar.includes(KUSUR));
   for (const kisiyok of ["Mektubu yıllar önce torununa yazmıştı.", "Aradığı anahtar kapının eşiğinde duruyordu.", "Kapının ardında dev boğa kızgın bekliyordu.", "Bütün çocukluğu o sandıkta duruyordu.", "İçeride yalnız eski dedektif bekliyordu."])
     assert.ok(!(await uret(kisiyok)).kusurlar.includes(KUSUR), kisiyok);
+  // Yalın sözcük kahramanın kendisi olabilir, ekli olan başka biridir.
+  assert.ok(!(await uret("Kapı açıldığında genç kız gülümsüyordu.", "", {}, "genç kız kayıp kapıyı arar")).kusurlar.includes(KUSUR));
+  assert.ok((await uret("Kapının ardında yıllardır kızı bekliyordu.", "", {}, "genç kız kayıp kapıyı arar")).kusurlar.includes(KUSUR));
   const nesne = { ad: "the lantern", tarif: "a dented brass lantern with a ring handle, the size of a mug, held between his hands" };
   const { sahne_promptlari } = await uret(TORUN, "", { nesne });
   assert.ok(sahne_promptlari.some((x) => x.includes("Key object: the lantern, a dented brass lantern with a ring handle, the size of a mug.")), sahne_promptlari[0]);

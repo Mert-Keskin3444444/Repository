@@ -1050,7 +1050,13 @@ const ilgiliKapak = (kapak, metin) => {
   return kokler(kapak).some((k) => bilinen.has(k));
 };
 // "Halatın ucunda torunu vardı" denirken son karede yalnız balıkçı vardı: sürpriz görünmezse inanılmaz.
-const SOZDE_KISI = /(?<!\p{L})(?:torun(?:u|lar|ları)?|oğlu|oğlan|kız(?:ı|lar|ları)?|kardeş(?:i|ler|leri)?|anne(?:si)?|baba(?:sı)?|dede(?:si)?|nine(?:si)?|çocu(?:k|ğu|klar|kları)|bebe(?:k|ği)|karısı|kocası|eşi)\s+(?:var|dur|bekl|çık|otur|yat|uyu|gülümsü|saklan)\p{L}*[.!…]*$/u;
+const SOZDE_KISI = /(?<!\p{L})(torun(?:u|lar|ları)?|oğlu|oğlan|kız(?:ı|lar|ları)?|kardeş(?:i|ler|leri)?|anne(?:si)?|baba(?:sı)?|dede(?:si)?|nine(?:si)?|çocu(?:k|ğu|klar|kları)|bebe(?:k|ği)|karısı|kocası|eşi)\s+(?:var|dur|bekl|çık|otur|yat|uyu|gülümsü|saklan)\p{L}*[.!…]*$/u;
+// "Kız gülümsüyordu" konudaki genç kızın kendisidir; iyelik ekli "kızı", "torunu" ise her zaman başka biridir.
+const sozdekiKisi = (soz, konu) => {
+  const kisi = String(soz).toLocaleLowerCase("tr").match(SOZDE_KISI)?.[1] || "";
+  const yalin = /^(?:torun|oğlan|kız|kardeş|anne|baba|dede|nine|çocuk|bebek)(?:lar|ler)?$/.test(kisi);
+  return Boolean(kisi) && !(yalin && new RegExp(`(?<!\\p{L})${kisi.slice(0, 3)}`, "u").test(String(konu).toLocaleLowerCase("tr")));
+};
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
 const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu, true) ? SONU_SOYLEYEN : "");
@@ -1155,7 +1161,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
     if (!gecen.length || !cekim.some((x) => x.toLowerCase().includes(nesne))) kusurlar.push("olayın ana nesnesi dunya alanında veya sahnelerde yok");
     else if (!gecen.some((x) => kelimeSay(x) >= 8 || RENK_MALZEME.test(x))) kusurlar.push("ana nesnenin rengi, malzemesi ve biçimi dunya alanında yazılmamış");
   }
-  if (SOZDE_KISI.test(String(sahneler.at(-1)?.seslendirme).toLocaleLowerCase("tr")) && ![karakter, cekim.at(-1)].some((x) => YAKINLAR.test(x)) && !ikinci?.geciyor(cekim.at(-1))) kusurlar.push("son sözde ortaya çıkan kişi son sahnenin prompt'unda ve ikinci alanında yok");
+  if (sozdekiKisi(sahneler.at(-1)?.seslendirme, `${konu} ${p?.kurgu?.kahraman || ""}`) && ![karakter, cekim.at(-1)].some((x) => YAKINLAR.test(x)) && !ikinci?.geciyor(cekim.at(-1))) kusurlar.push("son sözde ortaya çıkan kişi son sahnenin prompt'unda ve ikinci alanında yok");
   if (cekim.some((x) => GORUNMEZ.test(cumlele(x)[0]))) kusurlar.push("görüntüde gösterilemeyen koku veya ses");
   if (cekim.some((x) => OKUNAN.test(x))) kusurlar.push("okunacak yazı veya rakama dayanan sahne (model yazı çizemez, olayı nesne ve hareketle göster)");
   if (yapay && cekim.some((x) => TER.test(x))) kusurlar.push("robotta ter veya insan derisi");
