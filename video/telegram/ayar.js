@@ -32,6 +32,7 @@ export const VIDEO_AYAR = {
   sure: { kv: "wiz_sure", ad: "⏱ Süre", varsayilan: "15", ne: "Her 5 saniye ayrı bir sahnedir; süre uzadıkça üretim ve maliyet de uzar.", degerler: Object.fromEntries([5, 10, 15, 20, 25, 30].map((n) => [n, { ad: `${n} sn` }])) },
   res: { kv: "wiz_res", ad: "📺 Kalite", varsayilan: "720p60", ne: "Hepsi 60 fps. Yüksek kalite daha uzun sürer.", degerler: { "720p60": { ad: "720p" }, "1080p60": { ad: "1080p" }, "4K60": { ad: "4K" } } },
   kurgu: {
+    gizli: true, // senaryo işe ara_cekimler yazmaya başlayınca bu satır silinir; o güne dek iki seçenek aynı videoyu verir
     kv: "wiz_kurgu", ad: "🎬 Kurgu", varsayilan: "sinema", ne: `Her yakın plan üretime yaklaşık ${YAKIN_PLAN_DK} dakika ve $${YAKIN_PLAN_USD} ekler. 15 saniyeden kısa videoda çekilmez.`,
     degerler: { sinema: { ad: "🎬 Sinema", ne: "sahnelerin ortasına yakın plan kesilir" }, sade: { ad: "⚡ Sade", ne: "sahne başına tek plan, en hızlısı" } },
   },
@@ -42,7 +43,9 @@ export const VIDEO_AYAR = {
   },
   altyazi: { kv: "wiz_altyazi", ad: "🔤 Altyazı", varsayilan: "oto", ekran: "/altyazi", degerler: ALTYAZILAR },
 };
-const alanMi = (x) => Object.hasOwn(VIDEO_AYAR, x);
+/** Ekranda görünen ve işe yazılan ayarlar. */
+export const acikAyarlar = () => Object.entries(VIDEO_AYAR).filter(([, t]) => !t.gizli);
+const alanMi = (x) => acikAyarlar().some(([k]) => k === x);
 const degerAdi = (alan, d) => VIDEO_AYAR[alan].degerler[d].ad;
 
 /** Yazılan değeri tablodaki anahtara çevirir ("4k", "20sn", "1080p"); yoksa boş. */
@@ -55,7 +58,7 @@ function degerBul(alan, ham) {
 
 /** Yeni video ayarları. Site, asistan, dizi ve oto-fabrika da bunu okur. */
 export async function videoAyari(env, kvGet) {
-  const alanlar = Object.entries(VIDEO_AYAR);
+  const alanlar = acikAyarlar();
   const degerler = await Promise.all(alanlar.map(([, t]) => kvGet(env, t.kv)));
   const a = Object.fromEntries(alanlar.map(([k, t], i) => [k, degerBul(k, degerler[i]) || t.varsayilan]));
   return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN) };
@@ -69,7 +72,7 @@ async function ayarYaz(o, ayar, alan, deger) {
 }
 
 const yakinPlan = (ayar) => (ayar.kurgu !== "sinema" ? 0 : ayar.sahne >= 6 ? 2 : ayar.sahne >= 3 ? 1 : 0);
-const ozetSatirlari = (ayar) => Object.entries(VIDEO_AYAR).map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : ""}`);
+const ozetSatirlari = (ayar) => acikAyarlar().map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : ""}`);
 export const ayarOzeti = (ayar) => ["yayin", "sure", "res"].map((k) => degerAdi(k, ayar[k])).join(" • ");
 
 /** Aynı ayarla üretilmiş videolar varsa süre ve maliyet; yoksa boş, uydurma tahmin gösterilmez. */
@@ -80,8 +83,8 @@ async function tahmin(o, ayar) {
 
 async function videoAyarEkrani(o, ayar, not = "") {
   const n = yakinPlan(ayar);
-  const farkli = Object.entries(VIDEO_AYAR).some(([k, t]) => String(ayar[k]) !== t.varsayilan);
-  const tuslar = Object.entries(VIDEO_AYAR).map(([k, t]) => dugme(t.ad, t.ekran || `/video_ayar ${k}`));
+  const farkli = acikAyarlar().some(([k, t]) => String(ayar[k]) !== t.varsayilan);
+  const tuslar = acikAyarlar().map(([k, t]) => dugme(t.ad, t.ekran || `/video_ayar ${k}`));
   await ciz(
     o,
     [
@@ -126,7 +129,7 @@ async function sihirbazEkrani(o, ayar, not = "") {
       satir("yayin", "/uret_yayin"),
       satir("sure", "/uret_sure"),
       satir("res", "/uret_res"),
-      [dugme("🎛 Kurgu, Ses ve Altyazı", "/video_ayar")],
+      [dugme("🎛 Bütün Video Ayarları", "/video_ayar")],
       [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")],
       ...Array.from({ length: Math.ceil(tarzlar.length / 2) }, (_, i) => tarzlar.slice(i * 2, i * 2 + 2)),
       [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
@@ -207,7 +210,7 @@ export async function ayarKomutu(cmd, parts, o) {
   } else if (cmd === "/video_ayar") {
     let ayar = await o.a.sihirbazAyar(o.env);
     if (p1 === "sifirla") {
-      for (const [k, t] of Object.entries(VIDEO_AYAR)) ayar = await ayarYaz(o, ayar, k, t.varsayilan);
+      for (const [k, t] of acikAyarlar()) ayar = await ayarYaz(o, ayar, k, t.varsayilan);
       await videoAyarEkrani(o, ayar, "✅ Bütün video ayarları varsayılana döndü.");
     } else if (!alanMi(p1)) await videoAyarEkrani(o, ayar);
     else if (!p2) await secenekEkrani(o, p1, ayar[p1], `/video_ayar ${p1}`, dugme("⬅ Video Ayarları", "/video_ayar"));
