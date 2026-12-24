@@ -1705,7 +1705,7 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
     assert.ok(x.includes("planks, a patched gray canvas stretched over its front half like a low tent.") && !x.includes("sailor"), x);
   }
   const istek = b.kayit.groq[1].messages[1].content;
-  for (const kural of [/bir yanda, ana yapı öteki yanda/, /hedefin yazıldığı yana gider/, /iki ucu da yazılır/, /ne kadar yer kapladığı ve biçimiyle/]) assert.match(istek, kural);
+  for (const kural of [/bir yanda, ana yapı öteki yanda/, /hedefin yazıldığı yana gider/, /iki ucu da yazılır/, /onun yerde ya da suda görünen izi/, /ne kadar yer kapladığı ve biçimiyle/]) assert.match(istek, kural);
   assert.match(b.kayit.groq[2].messages[1].content, /hedefin yazıldığı yana mı gidiyor/);
   // Yön yalnız mekânda öne geçer: yara izi ve cep uzun kahraman tarifinde montu düşürmez.
   const uzun = paket(3);
