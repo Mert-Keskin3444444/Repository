@@ -900,7 +900,7 @@ test("prompt model sınırını aşmaz: ayrıntılardan tam cümle düşer; eyle
   // Kamera hiç yazılmamışsa hazır bir hareket eklenir ve o da sınıra sığar.
   const ikinci = b.kuyruk()[0].sahne_promptlari[1];
   assert.ok(ikinci.length <= 1600 && ikinci.length > 1400, String(ikinci.length));
-  assert.match(ikinci, /rolls down the hill\. .*A close-up shot slowly pushes in.* Moody psychological/);
+  assert.match(ikinci, /rolls down the hill\. .*A close-up shot pushes in.* Moody psychological/);
 });
 
 test("07vl8b6t: ilk karede donan şimşek promptlardan çıkarılır, eylem ve şimşekle ilgisiz sözler kalır", async () => {
