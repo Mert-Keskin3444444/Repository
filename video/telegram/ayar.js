@@ -32,7 +32,6 @@ export const VIDEO_AYAR = {
   sure: { kv: "wiz_sure", ad: "⏱ Süre", varsayilan: "15", ne: "Her 5 saniye ayrı bir sahnedir; süre uzadıkça üretim ve maliyet de uzar.", degerler: Object.fromEntries([5, 10, 15, 20, 25, 30].map((n) => [n, { ad: `${n} sn` }])) },
   res: { kv: "wiz_res", ad: "📺 Kalite", varsayilan: "720p60", ne: "Hepsi 60 fps. Yüksek kalite daha uzun sürer.", degerler: { "720p60": { ad: "720p" }, "1080p60": { ad: "1080p" }, "4K60": { ad: "4K" } } },
   kurgu: {
-    gizli: true, // senaryo işe ara_cekimler yazmaya başlayınca bu satır silinir; o güne dek iki seçenek aynı videoyu verir
     kv: "wiz_kurgu", ad: "🎬 Kurgu", varsayilan: "sinema", ne: `Her yakın plan üretime yaklaşık ${YAKIN_PLAN_DK} dakika ve $${YAKIN_PLAN_USD} ekler. 15 saniyeden kısa videoda çekilmez.`,
     degerler: { sinema: { ad: "🎬 Sinema", ne: "sahnelerin ortasına yakın plan kesilir" }, sade: { ad: "⚡ Sade", ne: "sahne başına tek plan, en hızlısı" } },
   },
