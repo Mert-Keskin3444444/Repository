@@ -1,8 +1,8 @@
-"""Wan'ın hareket sırasında erittiği küçük yüzleri aynı modelle yakından yeniden çizer.
+"""Wan'ın hareket sırasında erittiği yüzleri aynı modelle yakından yeniden çizer.
 
-24 Aralık 2026: 7 videoda ölçüldü. Yüz 704 piksellik karede ~115 pikselden küçükse göz ve ağız klip ilerledikçe eriyor,
-daha büyük yüz sağlam kalıyor: 16 kat sıkıştıran VAE'de küçük yüze yalnız birkaç belirteç düşüyor. Burada yüz izlenir,
-480 piksele büyütülür, sahnenin temiz ilk karesine bağlı kalarak yarı yoldan yeniden çizilir ve yumuşak kenarla yerine konur.
+24 Aralık 2026: 7 videoda ölçüldü. Yüz 704 piksellik karede ~115 pikselden küçükse göz ve ağız klip ilerledikçe eriyor;
+hızlı harekette 210 piksellik yüzde de ağız dağılabiliyor: 16 kat sıkıştıran VAE'de yüze az belirteç düşüyor. Yüz izlenir,
+640 piksele büyütülür, sahnenin temiz ilk karesine bağlı kalarak yarı yoldan yeniden çizilir ve yumuşak kenarla yerine konur.
 Kalan kare değişmez. Ek model yoktur; bulucu YuNet (MIT, 230 KB). Hata olursa klip çizildiği gibi kalır.
 """
 from __future__ import annotations
@@ -19,11 +19,14 @@ import otonom_hareket
 BULUCU_URL = "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx"
 BULUCU_SHA = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 BULUCU = os.environ.get("MERT_YUZ_BULUCU", "/workspace/loras/yunet_2023mar.onnx")
-KUTU = 480                  # büyütülen kare; 32'nin katı
+# Kutu, gürültü, adım ve CFG A40'ta 3 sahnede 6 ayarla denendi: 480 kutu yüzün rengini ve kimliğini bozuyor, 0,85 gürültü saçı
+# değiştiriyor, 0,5 ağzı düzeltmeye yetmiyor. Seçilen ayar klip başına 129 sn, 21,8 GB.
+KUTU = 640                  # büyütülen kare; 32'nin katı
+ADIM, CFG = 50, 3.0
 PAY = 2.4                   # kutu kenarı / yüz boyu: saç, çene ve boyun da görünsün
-EN_KUCUK, EN_BUYUK = 24, 115    # yüz boyu (piksel). Altında kimlik yok, üstünde Wan zaten sağlam çiziyor
+EN_KUCUK, EN_BUYUK = 24, int(KUTU / PAY)    # yüz boyu (piksel). Altında kimlik yok, üstünde kutu yüzü küçültür
 ESIK = 0.8                  # çizme, kaya gibi yanlış bulgular 0,5-0,7 alıyor
-SIGMA = 0.6                 # yeniden çizimin başladığı gürültü: 1 = sıfırdan, 0 = dokunma
+SIGMA = 0.75                # yeniden çizimin başladığı gürültü: 1 = sıfırdan, 0 = dokunma
 METIN = ("Close-up of a face, moving naturally. {tarif} Both eyes are clear and sharp, with visible irises, pupils and small "
          "catchlights, looking the same way; the nose, mouth and jaw are natural and symmetrical. Realistic skin texture, "
          "live-action film footage.")
@@ -156,7 +159,8 @@ def yerine_koy(kareler, onarilan, kirpik, yol, guc) -> None:
         k[y0:y1, x0:x1] = (k[y0:y1, x0:x1] * (1 - a) + np.clip(yama, 0, 255) * a).round().astype(np.uint8)
 
 
-def yeniden_ciz(pipe, kirpik: np.ndarray, kod, adim: int, cfg: float, tohum: int, cihaz, sigma: float = SIGMA) -> np.ndarray:
+def yeniden_ciz(pipe, kirpik: np.ndarray, kod, tohum: int, cihaz, adim: int = ADIM, cfg: float = CFG,
+                sigma: float = SIGMA) -> np.ndarray:
     """Kırpılmış klibi sigma kadar gürültüleyip aynı Wan ile temizler; ilk latent kare koşul olarak sabittir."""
     import copy
 
@@ -195,8 +199,8 @@ def yeniden_ciz(pipe, kirpik: np.ndarray, kod, adim: int, cfg: float, tohum: int
         return ((y + 1) * 127.5).round().byte().permute(1, 2, 3, 0).cpu().numpy()
 
 
-def onar(pipe, kareler, kod, adim: int, cfg: float, tohum: int, cihaz) -> tuple[np.ndarray, str]:
-    """(kareler, not). Küçük yüz varsa onarılmış uint8 kareler, yoksa ya da hata olursa girdi aynen döner."""
+def onar(pipe, kareler, kod, tohum: int, cihaz) -> tuple[np.ndarray, str]:
+    """(kareler, not). Uygun boyda yüz varsa onarılmış uint8 kareler, yoksa ya da hata olursa girdi aynen döner."""
     t0 = time.time()
     try:
         k8 = (np.clip(kareler, 0, 1) * 255).round().astype(np.uint8)
@@ -209,7 +213,7 @@ def onar(pipe, kareler, kod, adim: int, cfg: float, tohum: int, cihaz) -> tuple[
         yol, guc = yol_ve_guc(iz, len(k8))
         guc[0] = 0                  # ilk kare zaten temiz
         kirpik = kirp(k8, yol)
-        yerine_koy(k8, yeniden_ciz(pipe, kirpik, kod, adim, cfg, tohum, cihaz), kirpik, yol, guc)
+        yerine_koy(k8, yeniden_ciz(pipe, kirpik, kod, tohum, cihaz), kirpik, yol, guc)
         return k8, f"yüz {boy:.0f} piksel, onarıldı ({time.time() - t0:.0f} sn)"
     except Exception as exc:        # onarım hiçbir koşulda hazır klibi düşürmesin
         return kareler, f"UYARI: onarım atlandı: {type(exc).__name__}: {exc}"[:200]

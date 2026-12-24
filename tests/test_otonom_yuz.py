@@ -37,7 +37,8 @@ def test_yerine_koyma_yalniz_yuzu_degistirir():
     y.yerine_koy(ayni, kirpik, kirpik, yol, guc)
     assert np.abs(ayni.astype(int) - k).max() <= 6        # onarım bir şey değiştirmezse kare de değişmez
     yeni = kirpik.copy()
-    yeni[:, 200:280, 200:280] = 255
+    b = slice(int(y.KUTU * 0.42), int(y.KUTU * 0.58))
+    yeni[:, b, b] = 255
     son = k.copy()
     y.yerine_koy(son, yeni, kirpik, yol, guc)
     fark = np.abs(son.astype(int) - k).max(-1)[0]
@@ -51,13 +52,13 @@ def test_kenardaki_yuz_kareden_tasmaz():
     y.yerine_koy(k, kirpik, kirpik, yol, guc)
 
 
-@pytest.mark.parametrize("boy,cagrilir", [(60, True), (200, False), (15, False)])
-def test_yalniz_kucuk_yuz_onarilir(monkeypatch, boy, cagrilir):
+@pytest.mark.parametrize("boy,cagrilir", [(60, True), (210, True), (300, False), (15, False)])
+def test_yalniz_uygun_boydaki_yuz_onarilir(monkeypatch, boy, cagrilir):
     k = _kareler().astype(np.float32) / 255
     monkeypatch.setattr(y, "yuzleri_bul", lambda x: [[(96.0, 120.0, float(boy))]] * len(x))
     cagri = []
     monkeypatch.setattr(y, "yeniden_ciz", lambda p, kirpik, *a: cagri.append(1) or kirpik)
-    son, durum = y.onar(None, k, None, 30, 5.0, 1, "cpu")
+    son, durum = y.onar(None, k, None, 1, "cpu")
     assert bool(cagri) == cagrilir and len(son) == len(k)
     assert (son is k) != cagrilir and ("onarıldı" in durum) == cagrilir
 
@@ -65,7 +66,7 @@ def test_yalniz_kucuk_yuz_onarilir(monkeypatch, boy, cagrilir):
 def test_hata_klibi_dusurmez(monkeypatch):
     k = _kareler().astype(np.float32) / 255
     monkeypatch.setattr(y, "yuzleri_bul", lambda x: 1 / 0)
-    son, durum = y.onar(None, k, None, 30, 5.0, 1, "cpu")
+    son, durum = y.onar(None, k, None, 1, "cpu")
     assert son is k and "UYARI" in durum
 
 
@@ -83,6 +84,6 @@ def test_yeniden_cizim_boyutu_ve_ilk_kareyi_korur():
     pipe = _minik_pipe(False)
     kirpik = _kareler(9, 64, 64)
     kod = (torch.randn(1, 512, pipe.transformer.config.text_dim, dtype=pipe.transformer.dtype),) * 2
-    son = y.yeniden_ciz(pipe, kirpik, kod, 4, 5.0, 1, "cpu")
+    son = y.yeniden_ciz(pipe, kirpik, kod, 1, "cpu", adim=4)
     assert son.shape == kirpik.shape and son.dtype == np.uint8
     assert pipe.scheduler._begin_index is None

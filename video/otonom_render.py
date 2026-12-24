@@ -280,7 +280,7 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
     """Eksik parçaları üretir; diskte tamamlanmış parça varsa atlar (yeniden denemede baştan başlamaz).
 
     kareler_ilk: parça başına sahnenin ilk karesi. pay (i, n): yalnız i'inci GPU'ya düşen çekimler üretilir.
-    yuz: yakın yüz metni; doluysa hareket sırasında eriyen küçük yüzler onarılır (otonom_yuz)."""
+    yuz: yakın yüz metni; doluysa hareket sırasında eriyen yüzler onarılır (otonom_yuz)."""
     import torch
     from diffusers import WanImageToVideoPipeline
     from PIL import Image
@@ -342,7 +342,7 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
             if yuz:
                 if os.environ.get("MERT_YUZ_ONCESI"):       # kalite_kiyas: aynı çizimin onarımsız hâli de saklanır
                     video_yaz(kareler[:-1], os.path.join(os.environ["MERT_YUZ_ONCESI"], f"{i:02d}.mp4"), profil.fps)
-                kareler, durum = otonom_yuz.onar(pipe, kareler, kodlar[yuz], adim, cfg, seed + i, cihaz)
+                kareler, durum = otonom_yuz.onar(pipe, kareler, kodlar[yuz], seed + i, cihaz)
                 print(f"[otonom_render] Parça {i + 1} yüz: {durum}", flush=True)
             # Son kare KIRPILMADAN saklanır: devam parçası modelin ürettiği kadrajla başlamalı.
             son = kareler[-1]
