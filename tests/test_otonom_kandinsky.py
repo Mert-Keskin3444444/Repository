@@ -39,7 +39,7 @@ def _kareler(tmp_path, n=2):
     return yollar
 
 
-def _hat(tmp_path, monkeypatch, model="kandinsky", rc=0, kare=True, parca=2):
+def _hat(tmp_path, monkeypatch, model="kandinsky", rc=0, kare=True, parca=2, prompt=PROMPT):
     monkeypatch.setenv("MERT_VIDEO_MODEL", model)
     monkeypatch.setattr(u, "gpu_sayisi", lambda: 1)
     monkeypatch.setattr(u, "CIKTI", str(tmp_path))
@@ -59,7 +59,7 @@ def _hat(tmp_path, monkeypatch, model="kandinsky", rc=0, kare=True, parca=2):
             return rc, "[otonom_kandinsky] ÖZET: üretim=5s"
         Path(cmd[cmd.index("--liste") + 1]).write_text(json.dumps(["wan"] * parca))
         return 0, "ÖZET: tamam"
-    return u.goruntu_uret(PROMPT, parca, True, "is1", 7, "py", str(tmp_path), calistir, notlar), cagri, " ".join(notlar)
+    return u.goruntu_uret(prompt, parca, True, "is1", 7, "py", str(tmp_path), calistir, notlar), cagri, " ".join(notlar)
 
 
 def test_wan_secilirse_wan(tmp_path, monkeypatch, kurulu):
@@ -87,6 +87,13 @@ def test_dusunce_iki_kez_dener_sonra_wan(tmp_path, monkeypatch, kurulu):
 def test_karesiz_iste_wan(tmp_path, monkeypatch, kurulu):
     out, cagri, notlar = _hat(tmp_path, monkeypatch, kare=False)
     assert out and cagri == ["wan"] and "sahne karesi olmadan" in notlar
+
+
+@pytest.mark.parametrize("model, cizen", [("", "kandinsky"), ("wan", "wan")])
+def test_tek_sahnelik_isi_de_kandinsky_cizer(tmp_path, monkeypatch, kurulu, model, cizen):
+    """5 sn'lik videoda sahne karesi çizilmediği için iş her seferinde uyarıyla Wan'a düşüyordu."""
+    out, cagri, notlar = _hat(tmp_path, monkeypatch, model, parca=1, prompt=PROMPT.split(" ||| ")[0])
+    assert len(out) == 1 and cagri == [cizen] and "UYARI" not in notlar
 
 
 def test_kurulu_degilse_ya_da_inis_yarimsa_wan(tmp_path, monkeypatch, kurulu):
