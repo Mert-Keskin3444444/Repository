@@ -1661,10 +1661,40 @@ test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci ki�
   await b.dokun("/uret kapı");
   const son = b.kuyruk()[0].sahne_promptlari[2];
   assert.ok(son.length <= 1600 && son.includes(GORUNEN) && son.includes("Waist-up medium tracking shot"), son);
-  assert.ok(!son.includes("Light from the lamp post") && son.includes("pale blue eyes and a scar on his chin. He wears"), son);
+  assert.ok(son.includes("Light from the lamp post hits his face from the left") && !son.includes("Meltwater") && son.includes("pale blue eyes and a scar on his chin. He wears"), son);
   assert.ok(son.includes("wearing a thin, torn red hooded jacket. ") && !son.includes("little protection"), son);
   const nesne = son.match(/Key object: the ([^.]+)\./)[1];
   assert.ok(nesne.split(" ").length <= 26 && nesne.includes("dark brown and soaked"), nesne);
+});
+
+test("sınır aşılınca önce doku ve ön plan düşer, ışık ve finaldeki eşya kalır; yazara gerçekten sığan boy söylenir", async () => {
+  const kos = async (ek, metin) => {
+    const p = paket(3);
+    p.karakter = "A lean man in his early forties with a short salt-and-pepper beard and deep-set brown eyes. He wears a mustard yellow oilskin raincoat with a torn left cuff, dark wool trousers and scuffed brown leather boots with thick soles and worn laces, and a faded gray wool cap";
+    p.dunya = "A narrow stone harbor pier of wet granite slabs with rusted iron rings and broad stone steps leading down into the water. Beside it stands one old brick warehouse with a single dark green arched door and barred windows. Stormy late afternoon, heavy slate-gray clouds, cold diffuse light, a palette of gray, teal and rust";
+    p.nesne = { ad: "the blue rowboat", tarif: "a man-long wooden rowboat with peeling cobalt-blue planks and a patched gray canvas cover over its bow" };
+    Object.assign(p, ek);
+    for (const i of [1, 2]) p.sahneler[i].prompt = metin;
+    const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz: "sinematik", fikir: "Balıkçı kopan sandalın peşinden denize girer" }) }, groq: () => p });
+    await b.dokun("/uret_sec k1");
+    return { prompt: b.kuyruk()[0].sahne_promptlari, istek: b.kayit.groq.map((g) => g.messages[1].content) };
+  };
+  const DOKU = "Loose tan fibers stand up along the worn hemp and tiny beads of water cling to every one of them.";
+  const ON = "The rope runs through a rusted iron ring in the near foreground while dark water heaves far away.";
+  const ISIK = "Side light from the open warehouse door leaves the far side of his face in deep shadow, highlighting the spray that drifts past.";
+  const BRANDA = "The blue rowboat rocks behind him with its gray canvas cover pulled wide open.";
+  const { prompt, istek } = await kos({}, `Soaked, he hauls the thick hemp rope hand over hand, shoulders heaving, heels digging into the wet granite slabs of the pier. His whole weight leans back against the pull, teeth gritted, eyes locked on the far end of the rope. The rope jerks forward and squeezes water out of its strands onto the stone. ${DOKU} ${ON} ${BRANDA} ${ISIK} Waist-up medium handheld shot, 40mm lens, eye-level, drifting forward with his pull, focus on his hands and shoulders.`);
+  for (const x of prompt.slice(1)) {
+    assert.ok(x.length <= 1600 && x.length > 1450, String(x.length));
+    assert.ok(x.includes("leaves the far side of his face in deep shadow") && !x.includes(DOKU) && x.includes("squeezes water out of its strands") && x.includes("40mm lens, eye-level, drifting forward with his pull"), x);
+  }
+  // Finalin izi (açılmış branda) yalnız son sahnede öne geçer.
+  assert.ok(prompt[2].includes(BRANDA), prompt[2]);
+  // Yazara ve editöre aynı boy söylenir; ikinci kişinin tarifi yer kapladığı için onun sahnesi daha kısadır.
+  const boylar = istek.slice(1, 3).map((x) => x.match(/(\d+)-(\d+) kelime \(ikinci kişinin geçtiği sahnede (\d+)-(\d+) kelime\)/).slice(1).map(Number));
+  assert.deepEqual(boylar[0], boylar[1]);
+  const [, uzun, , kisi] = boylar[0];
+  assert.ok(uzun >= 95 && uzun <= 110 && kisi >= 70 && kisi <= 85, String(boylar[0]));
 });
 
 test("kısaltma ve üç nokta sahne metnini bölmez", async () => {
