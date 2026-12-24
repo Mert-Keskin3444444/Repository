@@ -737,21 +737,22 @@ const cumleAt = (metin, bozuk) => cumlele(metin).filter((c, i) => !i || KAMERA.t
 // Kalan cümlede yalnız bozuk yan parça düşer: "on her face, capturing the sweat on her skin." -> "on her face."
 const parcaAt = (metin, bozuk) => cumlele(metin).map((c) => c.split(/,\s+/).filter((x, i) => !i || !bozuk(x)).join(", ").replace(/([^.!?])$/, "$1.")).join(" ");
 // Koku ve ses görüntüde yoktur; "cool bluish tint" ise mekânın paletini yalnız o sahnede değiştirir (0x5t4fmc).
-const GORUNMEZ = /\b(?:scents?|smells?|aromas?|odou?rs?|fragrance|sounds? of|echo(?:es|ing)?|voices?|announc(?:es|ing|ement)|(?:cool|warm|bluish|blue|greenish|yellowish)\s+(?:\w+\s+)?tint)\b/i;
+const GORUNMEZ = /\b(?:scents?|smells?|aromas?|odou?rs?|fragrance|sounds? of|echo(?:es|ing)?|(?<!\b(?:his|her|its|their) )voices?|announc(?:es|ing|ement)|(?:cool|warm|bluish|blue|greenish|yellowish)\s+(?:\w+\s+)?tint)\b/i;
 // Model okunur yazı çizemiyor: "8 TL" istenen kartta "8 6 TL" çıktı.
 const OKUNAN = /\b\d[\d.,]*\s*(?:TL|liras?|dollars?|USD|euros?)\b|[$€₺]\s*\d|\b(?:reads?|reading|saying|says|label(?:l)?ed|printed with|words?|text|numbers?)\s+["“‘']|\bthe (?:words?|text|price|numbers?) (?:on|appears?|changes?|glows?|drops?)\b/i;
 // "male, mid-30s, 180 cm" etiket listesi cümleye çevrilir; yoksa kahraman insan sayılmıyor ve insan kuralları hiç çalışmıyordu.
 const cumleTarif = (tarif) =>
   tarif
     .replace(/^(?:an?\s+)?(fe)?male\b(?=\s*,)/i, (_, f) => (f ? "A woman" : "A man"))
-    .replace(/^(A (wo)?man), (?:in (?:his|her) )?((?:early|mid|late)[- ]?(?:twenties|thirties|forties|fifties|sixties|\d0s))\b/i, (_, k, f, yas) => `${k} in ${f ? "her" : "his"} ${yas}`);
+    .replace(/^(?:an?\s+)?(fe)?male\s+((?:[\w-]+\s+)?[\w-]+)(?=\s*,)/i, (x, f, is) => (HAYVAN.test(is) || ROBOT.test(is) ? x : `A ${f ? "woman" : "man"} working as ${/^[aeiou]/i.test(is) ? "an" : "a"} ${is}`))
+    .replace(/^(A (wo)?man(?: working as an? [\w -]+)?), (?:in (?:his|her) )?((?:early|mid|late)[- ]?(?:twenties|thirties|forties|fifties|sixties|\d0s))\b/i, (_, k, f, yas) => `${k} in ${f ? "her" : "his"} ${yas}`);
 // Sahnenin ilk cümlesi eylemdir ve öznesi kahraman olmalı; değilse kahramanla başlayan sonraki cümle öne alınır.
 const kahramanOzne = (c, tarif) => {
   const ad = tarif.match(/^(?!An?\b|The\b|Two\b|Three\b)\p{Lu}\p{Ll}+/u)?.[0];
   if (/\b(?:he|she|him)\b|^(?:his|her)\b/i.test(c) || (ad && c.includes(ad))) return true;
   if (COGUL.test(tarifBasi(tarif)) && ONLAR.test(c)) return true;
   const genc = COCUK.test(tarif);
-  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}`, "gi"))].some((m) => genc || !COCUK.test(m[0]));
+  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}`, "gi"))].some((m) => !/^['’]s\b/.test(c.slice(m.index + m[0].length)) && (genc || !COCUK.test(m[0])));
 };
 const kahramanOne = (metin, tarif) => {
   const c = cumlele(metin);

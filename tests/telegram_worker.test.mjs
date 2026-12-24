@@ -740,6 +740,17 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
   assert.doesNotMatch(iki, /coat|scent|traffic/);
   assert.match(is.sahne_promptlari[0], /visible skin pores/);
 
+  // "the man's face" özne değildir; bağıran kahramanın kendi sesi görünen bir eylemdir.
+  const gecis = await uret((p) => {
+    adam(p);
+    p.karakter = p.karakter.replace("male,", "Male engineer,");
+    p.sahneler[1].prompt = `The bulb flickers twice over the man's shocked face. He shields his eyes. ${p.sahneler[1].prompt}`;
+    p.sahneler[2].prompt = `Her voice cracks as he shouts at the crew. ${p.sahneler[2].prompt}`;
+  });
+  assert.match(gecis.is.karakter, /^A man working as an engineer in his mid-30s, 180 cm/);
+  assert.match(gecis.is.sahne_promptlari[1], /green shadows\. He shields his eyes\. The bulb/);
+  assert.match(gecis.is.sahne_promptlari[2], /green shadows\. Her voice cracks/);
+  assert.doesNotMatch(gecis.son, /⚠️/);
   assert.match((await uret((p) => { adam(p); p.sahneler[1].prompt = "The card suddenly glows. " + "Warm lantern light rolls over the wet leaves and mossy stones while the mist drifts. ".repeat(8); })).son, /eylemi olmayan/);
   assert.match((await uret((p) => { adam(p); p.sahneler[1].prompt = `He turns the card over, 28,000 TL printed on it. ${p.sahneler[1].prompt}`; })).son, /okunacak yazı/);
   assert.match((await uret((p) => { p.baslik = "Düşen Banka Kartı 28.000 TL'yi 8 TL'ye Çevirdi!"; })).son, /sonucu baştan/);
