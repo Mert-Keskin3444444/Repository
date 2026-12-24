@@ -130,6 +130,25 @@ def test_lipsync_sesi_video_suresine_uzatir(tmp_path):
     assert abs(sure(yeni) - sure(v)) < 0.05 and sure(a) < 2
 
 
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+@pytest.mark.parametrize("boyut,ara", [((720, 1280), None), ((1280, 720), None), ((1080, 1920), "720,1280"), ((1920, 1080), "1280,720")])
+def test_lipsync_on_olcekleme_kisa_kenara_gore(tmp_path, boyut, ara):
+    """Dikey 720x1280 video 404x720'ye inip geri büyütülüyordu: bütün görüntü yumuşuyordu."""
+    v = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c=gray:s={boyut[0]}x{boyut[1]}:d=0.2", str(v)], check=True)
+    metin = (RUNPOD / "lipsync.sh").read_text()
+    parca = metin[metin.index('if [ "$ORIG_H" -gt'):metin.index("cd \"$LATENTSYNC_DIR\"")].replace("/tmp/", f"{tmp_path}/")
+    r = subprocess.run(["bash", "-c", f'set -euo pipefail\nV="{v}"\nO=o.mp4\nUSE_PRESCALE=false\nORIG_W={boyut[0]}\nORIG_H={boyut[1]}\n'
+                        f'{parca}\necho "$PROC_IN"'], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    giris = r.stdout.strip().splitlines()[-1]
+    if ara is None:
+        assert giris == str(v)
+    else:
+        assert subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", giris],
+                              capture_output=True, text=True).stdout.strip() == ara
+
+
 def test_sfx_penceresi_klibe_eslenir(sm):
     # şimşek sahnesi (7-10) ikinci klipte (5.06-10.1) üretilir: gök gürültüsü o klibin başına bağlanır
     sahneler = [[0, 3, "A"], [3, 7, "B"], [7, 10, "SIMSEK"]]
