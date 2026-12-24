@@ -1519,6 +1519,9 @@ test("etiket gibi başlayan kahraman tarifi cümleye döner; özel ad, meslek ve
   };
   for (const [once, sonra] of [
     ["Old fisherman, 70s", "An old fisherman in his 70s"],
+    ["Mr. Fox, a small red fox with a green hat", "Mr Fox, a small red fox with a green hat"],
+    ["Captain Hunter, a tall man with a grey beard", "Captain Hunter, a tall man with a grey beard"],
+    ["Captain with a grey beard", "A captain with a grey beard"],
     ["Young blacksmith, 25", "A young blacksmith, 25 years old"],
     ["Woman, 45", "A woman, 45 years old"],
     ["8-year-old boy", "An 8-year-old boy"],
@@ -2100,6 +2103,26 @@ test("AI'nin uzun tiresi, görünmez işareti ve ayrık harfi kuyruğa düz yaz�
   const tire = (yeni) => (x) => x.replace(/(?<=\w)-(?=\w)/g, yeni);
   for (const f of [tire("\u2011"), tire("\u2012"), tire("\u2013"), tire("\u2212"), tire("\u00ad-"), (x) => x.replace(/ (?=[a-z])/g, " \u200b"), (x) => x.normalize("NFD")])
     assert.deepEqual(await yaz(f), duz);
+});
+
+test("İngilizce sahnedeki Türkçe ad senaryoyu düşürmez: düz harfle yazılır; Türkçe yazılmış sahne kuyruğa girmez", async () => {
+  const uret = async (degis) => {
+    const p = paket(3);
+    p.karakter = "Ayşe, an elderly woman with silver hair and brown eyes. She wears a long green cardigan and black shoes.";
+    degis(p);
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const is = await uret((p) => {
+    p.dunya = "A narrow cobbled street near Kız Kulesi at dusk, wet stones, one iron lamp and a stall that sells şiş kebab";
+    p.ikinci = { ad: "Çağrı", tarif: "a tall young man with short black hair, a thin beard, a grey wool coat and brown boots" };
+    p.sahneler[1].prompt = "Ayşe pulls Çağrı out of the way with both hands as the cart rolls past. Medium-wide shot.";
+  });
+  assert.match(is.karakter, /^Ayse, an elderly woman/);
+  assert.match(is.sahne_promptlari[1], /near Kiz Kulesi at dusk.*sis kebab.*Second character: the Cagri, a tall young man.*Ayse pulls Cagri/);
+  assert.ok(!/[ğşıİĞŞ]/.test(is.sahne_promptlari.join()));
+  assert.equal(await uret((p) => { p.sahneler[1].prompt = "Yaşlı kadın ıslak taşların üstünde koşar ve kapıyı iki eliyle açar. Orta plan."; }), undefined);
 });
 
 test("hepsini kapatınca yarıda kalan iş üretiliyor görünmez; kapanmadıysa kayıt durur", async () => {

@@ -688,7 +688,7 @@ def test_portre_ve_nesne_dizinin_her_bolumunde_ayni_tohumla_cizilir(tmp_path, mo
     ("Cracked wet asphalt covers the ground, glowing with neon.", ""), ("Rain puddles cover the ground.", ""),
     ("He is six feet two inches tall with broad shoulders.", "He is six feet two inches tall with broad shoulders."),
     ("A cramped third-floor apartment with peeling walls, late afternoon.", "A cramped third-floor apartment with peeling walls, late afternoon."),
-    ("A valley at the foot of a mountain.", "A valley at the foot of a mountain."), ("He pants heavily.", "He pants heavily."), ("The boots shine.", ""),
+    ("A valley at the foot of a mountain.", "A valley at the foot of a mountain."), ("He pants heavily.", "He pants heavily."), ("The boots shine.", ""), ("He is a 6'2\" man with broad shoulders.", "He is a 6'2\" man with broad shoulders."),
     ("The forest floor glows under tall pines.", "The forest floor glows under tall pines."), ("A bronze bell hangs from its left leg.", ""),
     ("It has two broad feathered wings and two yellow taloned feet, and wears a red ring on its left leg.", "It has two broad feathered wings."),
     ("Inside a cramped cockpit with a metal floor, red light.", "Inside a cramped cockpit, red light."),
@@ -715,7 +715,9 @@ def test_olcu_yazan_hayvan_tarifinde_tur_bulunur(kahraman, ad):
     ("A mouse the size of a thumb, brown fur", "mouse"), ("A wolf as big as a horse", "wolf"), ("A retired sea captain in a navy coat", "captain"),
     ("A pair of twin sisters with red hair", "sisters"), ("Selin is a twenty-five-year-old female android with a slim body", "android"),
     ("Pıt, a small round copper robot with one eye", "robot"), ("Selin, green eyes, long hair", "selin"), ("A viking in a fur cloak", "viking"),
-    ("A black and white cat with a torn ear", "cat")])
+    ("A black and white cat with a torn ear", "cat"), ("A 6'2\" tall man with a scar", "man"), ("A 5’7” woman with red hair", "woman"),
+    ("A 5ft 10in woman with red hair", "woman"), ("A 1.85m man with a scar", "man"), ("Kaan (35), a tired firefighter", "firefighter"),
+    ("A red 1967 Mustang with a dented door", "mustang"), ("A 1950s jukebox with a cracked dome", "jukebox")])
 def test_kahramanin_ne_oldugu_her_tarifte_bulunur(kahraman, ad):
     """"The old is the only person": adı yaştan, malzemeden ya da duruştan sonraki sözcük sanılınca denetçi ve düzeltme metni bozuluyordu."""
     assert k._ad(f"{kahraman}. A stone pier at dawn.") == ad

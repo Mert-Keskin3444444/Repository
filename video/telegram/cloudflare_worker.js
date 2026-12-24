@@ -887,7 +887,7 @@ const sifatBirlestir = (tarif) => {
 const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();
   const son = bas.split(/\s+/).at(-1);
-  const ciplak = !/^(?:an?|the|he|she|it|his|her|one|two|three|twins?)\b/i.test(bas) && bas.split(/\s+/).length <= 6 && !/men$/i.test(son) && [INSAN, MESLEK, IS_SOZU, HAYVAN, ROBOT].some((r) => new RegExp(`(?:${r.source})$`, "i").test(son));
+  const ciplak = !/^(?:an?|the|he|she|it|his|her|one|two|three|twins?)\b/i.test(bas) && !/^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Sir|Lady|Capt|Captain) \p{Lu}/u.test(bas) && bas.split(/\s+/).length <= 6 && !/men$/i.test(son) && [INSAN, MESLEK, IS_SOZU, HAYVAN, ROBOT].some((r) => new RegExp(`(?:${r.source})$`, "i").test(son));
   // "FBI" harf harf okunur ("an FBI officer"), "European" ünsüzle başlar ("a European man").
   const an = /^[A-Z]{2,3}\b/.test(tarif) ? /^[AEFHILMNORSX]/.test(tarif) : /^(?!eu|one\b)(?:[aeio]|u(?!ni|s|t|r|k)|8|11\b|18\b)/i.test(tarif);
   const tam = ciplak ? `${an ? "An" : "A"} ${/^(?:[A-Z]{2,}\b|(?!(?:Wo|Hu)?man\b)[A-Z][a-z]+(?:an|ese|ish)\b)/.test(tarif) ? tarif : tarif[0].toLowerCase() + tarif.slice(1)}` : tarif.replace(/^\p{Ll}/u, (x) => x.toUpperCase());
@@ -1186,12 +1186,21 @@ const noktaSade = (x) =>
     .replace(/\b([ap])\.\s?m\.(\s+[A-Z])?/gi, (_, h, sonra) => (/[A-Z]/.test(sonra || "") ? `${h}m.${sonra}` : `${h}m${sonra || ""}`))
     .replace(/\s*(?:\.{2,}|…)\s*(?=[a-z])/g, ", ")
     .replace(/\.{2,}|…/g, ".");
+// "Ayşe runs along the Boğaz" İngilizcedir, yalnız adı Türkçedir: ad düz harfe çevrilir. Çevrilmeyince bütün senaryo Türkçe sayılıp atılıyor,
+// ikinci kişinin adı "Ayşe" yerine "Aye" kalıyordu. Türkçe cümleye dokunulmaz, paketDogrula onu geri çevirir.
+const DUZ_HARF = { ğ: "g", ş: "s", ı: "i", ç: "c", ö: "o", ü: "u", â: "a", î: "i", û: "u", Ğ: "G", Ş: "S", İ: "I", Ç: "C", Ö: "O", Ü: "U", Â: "A", Î: "I", Û: "U" };
+const turkceCumle = (c) => (c.match(/(?<!\p{L})\p{Ll}*[ğşı]\p{L}*/gu) || []).length > (c.match(/\b(?:the|a|of|with|and|his|its|into|from|through|as|while)\b/gi) || []).length;
+const duzHarfli = (x) => (typeof x !== "string" || x.split(/(?<=[.!?])\s+/).some(turkceCumle) ? x : x.replace(/[ğşıçöüâîûĞŞİÇÖÜÂÎÛ]/g, (h) => DUZ_HARF[h]));
+const ingilizceAlan = (x) => duzHarfli(noktaSade(typeof x === "string" ? birlesikHarf("", x) : x));
+const tarifli = (x) => (x && typeof x === "object" ? { ...x, ad: ingilizceAlan(x.ad), tarif: ingilizceAlan(x.tarif) } : ingilizceAlan(x));
 const ingilizceSade = (p) =>
   !p || typeof p !== "object" ? p : {
     ...p,
-    karakter: noktaSade(p.karakter),
-    dunya: noktaSade(p.dunya),
-    sahneler: Array.isArray(p.sahneler) ? p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: noktaSade(x.prompt), yer: noktaSade(x.yer), ara: noktaSade(x.ara) } : x)) : p.sahneler,
+    karakter: ingilizceAlan(p.karakter),
+    dunya: ingilizceAlan(p.dunya),
+    ikinci: tarifli(p.ikinci),
+    nesne: tarifli(p.nesne),
+    sahneler: Array.isArray(p.sahneler) ? p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: ingilizceAlan(x.prompt), yer: ingilizceAlan(x.yer), ara: ingilizceAlan(x.ara) } : x)) : p.sahneler,
   };
 
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
