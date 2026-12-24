@@ -36,6 +36,10 @@ def adlar(yer, eylem=""):
     ("A frozen tundra, a blizzard", ["ruzgar"]), ("Inside a wooden cabin, wind howling outside", ["ruzgar"]), ("An empty desert at noon", ["ruzgar"]),
     ("A cliff above the sea", ["dalga"]), ("A mountain pass in heavy rain, strong wind", ["yagmur"]), ("A cliff in a pine forest", ["kus"]),
     ("Inside a wide cavern with wet walls", ["magara"]),
+    ("A crowded street market at noon", ["kalabalik"]), ("A busy bazaar with spice stalls", ["kalabalik"]), ("A town square, a crowd of onlookers", ["kalabalik"]),
+    ("Inside a small restaurant with checkered tablecloths", ["lokanta"]), ("A cozy café on a corner", ["lokanta"]), ("Inside a dim bar with neon signs", ["lokanta"]), ("Two friends at the bar", ["lokanta"]), ("A stadium with a roaring crowd", ["kalabalik"]),
+    ("Inside a café, rain on the window outside", ["lokanta", "yagmur"]), ("A crowded market in heavy rain", ["yagmur", "kalabalik"]),
+    ("Inside a moving subway car at night", ["tren"]), ("A narrow train compartment with red seats", ["tren"]), ("On an old train in winter", ["tren"]),
 ])
 def test_yere_uyan_ses(yer, beklenen):
     assert adlar(yer) == beklenen
@@ -55,6 +59,10 @@ def test_yere_uyan_ses(yer, beklenen):
     "Distant thunder", "Storm clouds gather", "A space station above a stormy planet", "The storm chaser's garage", "Lightning crackles around her fingers",
     "A forest fire tearing through pine trees", "A village by a frozen river", "An aquarium with coral reef decorations", "A deep-sea lab",
     "Coast Guard headquarters", "An abandoned highway", "A frozen sea", "An air traffic control tower",
+    "An empty restaurant after closing time", "An abandoned train car", "A deserted market square", "A quiet café at dawn", "A crowd of stars above him", "A crowd of tall pines",
+    "The stock market chart on a wall", "A toy train on the carpet", "A gold bar on the table", "A chocolate bar", "A bar of light on the floor", "He trains in a gym",
+    "A train station entrance", "On a train platform", "A restaurant kitchen on fire", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
+    "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):
     assert adlar(metin) == [] and adlar("A plain white studio.", metin) == []
@@ -105,7 +113,10 @@ def test_kayitlar_cc0_kaynakli_ve_kucuk():
         assert k["lisans"] == "CC0-1.0" and re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
         x = oa._wav_oku(str(o.DIZIN / k["dosya"]))
         assert abs(len(x) / oa.SR - k["sure"]) < 0.1 and np.sqrt(np.mean(x ** 2)) > 0.03
-    assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 5e6
+        s = _stereo(str(o.DIZIN / k["dosya"]))
+        orta, yan = _db(s.sum(1) / 2), _db((s[:, 0] - s[:, 1]) / 2)
+        assert -30 < yan - orta < 3, k["tur"]             # gerçekten stereo, telefonun tek hoparlöründe de sönmez
+    assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 6e6
 
 
 def _ses(sn):
@@ -119,25 +130,30 @@ def _db(x):
     return 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)
 
 
+def _stereo(yol):
+    import muzik_kutuphanesi as mk
+    return mk.oku(yol, 2)
+
+
 def test_iz_sozun_altinda_kesintisiz_ve_yumusak_gecisli():
     sahne = [("dalga", False, 0.0)]
     ses, hep = _ses(20), None
-    hep = o.iz(ses, [sahne] * 4, [0, 5, 10, 15], oa.SR, oa._wav_oku, 3)
-    tek = o.iz(ses, [sahne], [0], oa.SR, oa._wav_oku, 3)
+    hep = o.iz(ses, [sahne] * 4, [0, 5, 10, 15], oa.SR, _stereo, 3)
+    tek = o.iz(ses, [sahne], [0], oa.SR, _stereo, 3)
     assert np.allclose(hep, tek, atol=1e-4)             # süren sahnelerde kayıt baştan başlamaz
     soz = _db(ses[oa.SR:2 * oa.SR])
     assert _db(hep[int(6 * oa.SR):int(7.5 * oa.SR)]) < soz - 19
     bosluk = np.concatenate([hep[int((k + 3.8) * oa.SR):int((k + 4.7) * oa.SR)] for k in (0, 5, 10)])
     assert soz - 25 < _db(bosluk) < soz - 14          # dalga gelip gider: ortalamaya bakılır
-    yari = o.iz(ses, [sahne, [], [], []], [0, 5, 10, 15], oa.SR, oa._wav_oku, 3)
+    yari = o.iz(ses, [sahne, [], [], []], [0, 5, 10, 15], oa.SR, _stereo, 3)
     assert np.abs(yari[int(5.7 * oa.SR):]).max() < 1e-4 and np.abs(yari[int(3.8 * oa.SR):int(4.7 * oa.SR)]).max() > 1e-3
-    assert np.abs(np.diff(yari)).max() < 0.05           # tık yok
+    assert np.abs(np.diff(yari, axis=0)).max() < 0.05           # tık yok
 
 
 def test_iceride_tiz_kesilir():
     ses = np.zeros(8 * oa.SR, np.float32)
-    acik, boguk = (o.iz(ses, [[("firtina", b, 0.0)]], [0], oa.SR, oa._wav_oku) for b in (False, True))
-    tiz = lambda x: np.sum(np.abs(np.fft.rfft(x))[int(8 * 2000):] ** 2) / np.sum(np.abs(np.fft.rfft(x)) ** 2)  # noqa: E731
+    acik, boguk = (o.iz(ses, [[("firtina", b, 0.0)]], [0], oa.SR, _stereo) for b in (False, True))
+    tiz = lambda x: np.sum(np.abs(np.fft.rfft(x[:, 0]))[int(8 * 2000):] ** 2) / np.sum(np.abs(np.fft.rfft(x[:, 0])) ** 2)  # noqa: E731
     assert tiz(boguk) < 0.1 * tiz(acik)
 
 

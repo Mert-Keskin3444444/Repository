@@ -73,6 +73,7 @@ def vds(tmp_path, monkeypatch):
         spec.loader.exec_module(m)
         return m, TestClient(m.app)
     (tmp_path / "otonom_a_720p60.mp4").write_bytes(b"video")
+    (tmp_path / "film_b_720p60.mp4").write_bytes(b"film")
     (tmp_path / "tts_gizli.wav").write_bytes(b"x")
     return kur
 
@@ -95,6 +96,8 @@ def test_vds_anahtarla_calisir_izleme_kodu_yalniz_izletir(vds):
     k = m.izleme_kodu()
     assert f"/video/otonom_a_720p60.mp4?k={k}" in c.get(f"/?k={k}").text
     assert c.get(f"/video/otonom_a_720p60.mp4?k={k}").content == b"video"
+    assert f"/video/film_b_720p60.mp4?k={k}" in c.get(f"/?k={k}").text       # birleştirilen film de poddan izlenir
+    assert c.get(f"/video/film_b_720p60.mp4?k={k}").content == b"film"
     assert c.get(f"/video/tts_gizli.wav?k={k}").status_code == 404
     assert c.get(f"/video/..%2Fotonom_a_720p60.mp4?k={k}").status_code == 404
     assert c.get(f"/jobs?k={k}").status_code == 401

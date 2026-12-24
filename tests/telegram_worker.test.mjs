@@ -9,7 +9,7 @@ const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").diges
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
 
 const sahne = (i) => ({
-  seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır${i === 1 ? "!" : "."}`,
+  seslendirme: `Oysa bu ${i}. sahne hikâyeyi hiç durmadan bir sonrakine taşır${i === 1 ? "!" : "."}`,
   prompt: `Scene ${i}. ` + "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(5),
 });
 const paket = (n) => ({
@@ -272,6 +272,16 @@ test("pod hakkında soru sormak pod açmaz veya kapatmaz", async () => {
   const b = kur({ pods: [acikPod] });
   await b.yaz("podu kapat");
   assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")));
+});
+
+test("videoya dair dilek bakiye veya depo ekranını açmaz, asistana gider; gerçek bakiye sorusu ekranı açar", async () => {
+  const sor = async (metin) => {
+    const b = kur({ groq: () => ({ reply: "Tamam" }) });
+    await b.yaz(metin);
+    return b.kayit.groq.length === 0;
+  };
+  for (const x of ["para bulsun sonda", "sonunda para olmasın", "hesap versin"]) assert.equal(await sor(x), false, x);
+  for (const x of ["bakiye göster", "kaç dolar kaldı"]) assert.equal(await sor(x), true, x);
 });
 
 test("Oto-Fabrika yalnız izin verilen adet kadar iş üretir", async () => {
@@ -618,7 +628,7 @@ test("sahneyi doldurmayan veya 5 saniyeye sığmayan seslendirme yeniden yazdır
 });
 
 test("anlatıcı sesi hikâyeye göre seçilip kuyruğa taşınır; geçersizse boş kalır ve paketi düşürmez", async () => {
-  for (const [gelen, beklenen] of [["korku", "korku"], [" Masal ", "masal"], ["robot sesi", ""], ["constructor", ""], [undefined, ""]]) {
+  for (const [gelen, beklenen] of [["korku", "korku"], [" Macera ", "macera"], ["robot sesi", ""], ["constructor", ""], [undefined, ""]]) {
     // Devamlılık editörü alanı unutsa da ilk seçim korunur.
     const b = kur({ groq: (g) => (editor(g) ? paket(3) : { ...paket(3), anlatici: gelen }) });
     await b.dokun("/uret kapı");
@@ -746,9 +756,11 @@ test("robot mühendisi videosu: kusurlu paket modelleri tüketmez, her düzeltme
   p.sahneler[1].seslendirme = "Karanlık şehrin en yüksek kulesinden aşağıya düşerken Selin son bir kez elini uzatıp eski panoya dokunmaya çalıştı.";
   const b = kur({ groq: () => p });
   await b.dokun("/uret kapı");
-  assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]);
-  assert.match(b.kayit.groq[1].messages[1].content, /uzun seslendirme/);
-  assert.match(b.kayit.groq[2].messages[1].content, /"seslendirmeler"/);
+  // Hikâye 120b, görüntü qwen, editör 20b; söz düzeltmesi 120b'nin kalan hakkına sığan kısa istektir.
+  assert.deepEqual(b.kayit.groq.slice(0, 4).map((g) => g.model), ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]);
+  assert.match(b.kayit.groq[1].messages[1].content, /Hikâye:/);
+  assert.match(b.kayit.groq[2].messages[1].content, /uzun seslendirme/);
+  assert.match(b.kayit.groq[3].messages[1].content, /"seslendirmeler"/);
   const is = b.kuyruk()[0];
   assert.deepEqual(is.kusurlar, ["uzun seslendirme"]);
   assert.match(is.ai_izi, /gpt-oss-120b .*tamam; qwen3/);
@@ -821,8 +833,8 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
     ["Female elder, slim build", "An elderly woman, slim build"],
     ["Male slender, 180 cm", "A man, slender, 180 cm"],
     ["Female soldier, early 30s", "A woman working as a soldier in her early 30s"],
-    ["Male lion, golden mane", "Male lion, golden mane"],
-    ["Female android, white ceramic skin", "Female android, white ceramic skin"],
+    ["Male lion, golden mane", "A male lion, golden mane"],
+    ["Female android, white ceramic skin", "A female android, white ceramic skin"],
   ]) assert.equal((await uret((p) => { p.karakter = tarif + ek; })).is.karakter, beklenen + ek);
   // "the man's face" özne değildir; bağıran kahramanın kendi sesi görünen bir eylemdir.
   const gecis = await uret((p) => {
@@ -844,12 +856,12 @@ test("kapak yazısı videonun kendi sözcüğünü taşımıyorsa kullanılmaz; 
   assert.equal((await uret((p) => { p.kapak = "BÜYÜK DİLEK"; })).is.kapak, "");
   assert.equal((await uret((p) => { p.kapak = "KAPIYI AÇMA!"; })).is.kapak, "KAPIYI AÇMA!");
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
-  assert.match((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
-  assert.doesNotMatch((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçireceğim diye bağırdı.")).son, /⚠️/);
+  assert.match((await soz("Adam ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
+  assert.doesNotMatch((await soz("Adam ofisten çıkarken yeni planını hayata geçireceğim diye bağırdı.")).son, /⚠️/);
   for (const metin of [
-    "Yaşlı balıkçı limandaki herkese dönüp birazdan büyük fırtına gelecek diye bağırdı.",
-    "Kaptan titreyen elini kaldırıp limandaki herkese fırtına gelecek diye bağırdı.",
-    "Yaşlı kadın sesini yükseltip o eski köprü birazdan çökecek diye haykırdı.",
+    "Yaşlı balıkçı limandaki herkese birazdan fırtına gelecek diye bağırdı.",
+    "Kaptan elini kaldırıp limandaki herkese fırtına gelecek diye bağırdı.",
+    "Yaşlı kadın o eski köprü birazdan çökecek diye haykırdı.",
     "Çocuk gözlerini sıkıca kapatıp bu gece annem dönecek diye fısıldadı.",
   ]) assert.doesNotMatch((await soz(metin)).son, /⚠️/, metin);
 });
@@ -874,9 +886,9 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   assert.doesNotMatch((await uret((p) => { p.nesne = "the lantern"; p.dunya += ", one brass lantern"; })).son, /⚠️/);
 
   const soz = (iki, uc) => uret((p) => { p.sahneler[1].seslendirme = iki; if (uc) p.sahneler[2].seslendirme = uc; });
-  const kiz = "Işıklar bir bir geri gelirken Selin'in yorgun yüzü sonunda yeniden aydınlanıyor.";
-  assert.match((await soz("Selin yüzünde bütün şehrin ışığıyla birlikte hafif ve yorgun bir gülümseme belirir.", kiz)).son, /tamlayan eki/);
-  assert.doesNotMatch((await soz("Kızın yüzünde bütün şehrin ışığıyla birlikte hafif ve yorgun bir gülümseme belirir.")).son, /⚠️/);
+  const kiz = "Işıklar geri gelirken Selin'in yorgun yüzü sonunda aydınlanıyor.";
+  assert.match((await soz("Selin yüzünde şehrin ışığıyla birlikte yorgun bir gülümseme belirir.", kiz)).son, /tamlayan eki/);
+  assert.doesNotMatch((await soz("Kızın yüzünde şehrin ışığıyla birlikte yorgun bir gülümseme belirir.")).son, /⚠️/);
   assert.match((await uret((p) => { p.baslik = "Robot Mühendisi Şehri Karanlıkta Bırakmadı"; })).son, /sonucu baştan/);
 });
 
@@ -892,7 +904,7 @@ test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve do�
     "Peki bu eski köprü ikisini birden karşı kıyıya kadar taşıyabilir miydi?",
     "Ya eski köprü ikisi birden karşı kıyıya varmadan çökerse o zaman?",
     "Bu karanlık vadide küçük çocuğu ondan önce kim bulup kurtarabilirdi ki?",
-    "Kartal küçük çocuğu kaptı ve güçlü kanatlarını açıp uzaklara doğru süzüldü!",
+    "Kartal küçük çocuğu kaptı ve kanatlarını açıp uzaklara doğru süzüldü!",
   ]) assert.doesNotMatch((await soz(metin)).son, /⚠️/, metin);
   // AI düzeltmezse bile soru tonuyla okunmaz.
   assert.match((await soz("Kartal birden yön değiştirip küçük çocuğu kara bulutların üstüne taşıdı?")).is.seslendirmeler[1], /taşıdı\.$/);
@@ -1016,7 +1028,7 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
     ekler.forEach((x, i) => { p.sahneler[i].prompt += x; });
     const b = kur({ groq: () => p });
     await b.dokun(`/uret ${konu}`);
-    return { metin: b.son().text, istek: b.kayit.groq[0].messages[1].content };
+    return { metin: b.son().text, istek: b.kayit.groq[1].messages[1].content };
   };
   const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A handheld shot drifts."];
   const a = await uret(genis);
@@ -1059,7 +1071,7 @@ test("gerçekçi tarzların deri dokusu yalnız insan kahramana yazılır", asyn
   }
 });
 
-test("asıl senaryo isteği bütçenin tamamını kullanır, söz payı yalnız editörden kesilir", async () => {
+test("hikâye turu görüntüye en az 8 sn bırakır, söz payı yalnız editörden kesilir", async () => {
   const sureler = [];
   const asil = AbortSignal.timeout;
   AbortSignal.timeout = (ms) => { sureler.push(ms); return asil.call(AbortSignal, ms); };
@@ -1067,25 +1079,66 @@ test("asıl senaryo isteği bütçenin tamamını kullanır, söz payı yalnız 
   let simdi = saat();
   Date.now = () => simdi;
   try {
-    const b = kur({ groq: (g) => { if (!editor(g)) simdi += 13000; return paket(3); } });
+    const b = kur({ groq: (g) => { if (!editor(g)) simdi += /senaristisin/.test(g.messages[0].content) ? 7000 : 5000; return paket(3); } });
     sureler.length = 0;
     await b.dokun("/uret kapı");
-    // 24 sn bütçe: asıl istek 14 sn alır, 13 sn sürerse editöre 24 - 13 - 4 = 7 sn kalır.
-    assert.ok(sureler.includes(14000) && sureler.includes(7000), String(sureler));
+    // 24 sn bütçe: hikâye en çok 14 sn alır, 7 sn sürerse görüntüye 14, o da 5 sn sürerse editöre 24 - 12 - 4 = 8 sn kalır.
+    assert.deepEqual(sureler.filter((x) => [14000, 8000].includes(x)), [14000, 14000, 8000], String(sureler));
   } finally {
     AbortSignal.timeout = asil;
     Date.now = saat;
   }
 });
 
+test("cümle uzunluğu anlatıcı sesinin okuma hızına göre denetlenir; ilk ve son cümle daha kısadır, seçilen ses senaryoya söylenir", async () => {
+  const harf = (n) => `${"Kapı açılırken ".repeat(9).slice(0, n - 7)}kaçtım.`;
+  const uret = async (anlatici, uzunluklar, kv) => {
+    const p = { ...paket(3), anlatici };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: harf(uzunluklar[i]).replace(/\.$/, i ? "." : "!") }));
+    const b = kur({ kv, groq: () => p });
+    await b.dokun("/uret kapı");
+    return { kusur: b.kuyruk()[0].kusurlar.join(), istek: b.kayit.groq[0].messages[1].content, son: b.kayit.groq.at(-1).messages[1].content };
+  };
+  assert.equal((await uret("sinematik", [72, 80, 72])).kusur, "");
+  assert.equal((await uret("masal", [54, 62, 54])).kusur, "");
+  for (const x of [[72, 80, 72], [54, 80, 54], [66, 62, 54], [54, 62, 66]]) assert.match((await uret("masal", x)).kusur, /uzun seslendirme/, x.join());
+  assert.match((await uret("sinematik", [72, 45, 72])).kusur, /kısa seslendirme/);
+  assert.match((await uret("masal", [72, 80, 72])).son, /İlk ve son cümle 6-8 kelime, en çok 54 harf, aradakiler 7-9 kelime, en çok 62 harf/);
+  // Ses ayardan seçiliyse model başka ses seçemez ve sınırı baştan bilir.
+  const elle = await uret("masal", [60, 68, 60], { wiz_anlatici: "korku" });
+  assert.match(elle.istek, /"anlatici": "korku" .*değiştirme/);
+  assert.match(elle.istek, /aradakiler 8-10 kelime, en çok 68 harf/);
+  assert.equal(elle.kusur, "");
+  // Dizinin ikinci bölümü yeniden yazılırken ses sabittir.
+  const is = { id: "a", konu: "Tilki köprüyü geçer", tarz: "sinematik", sure: 15, sahneler: 3, yayin_turu: "short", anlatici: "masal", sahne_promptlari: ["x"], seslendirmeler: ["x"], dizi: { id: "d1", ad: "Tilki", bolum: 2, karakter: "A small red fox with a white tail tip", anlatici: "masal" } };
+  const b = kur({ kv: { uret_kuyruk: JSON.stringify([is]) }, groq: () => paket(3) });
+  await b.dokun("/uret_yenile a");
+  assert.match(b.kayit.groq[0].messages[1].content, /"anlatici": "masal" .*değiştirme/);
+});
+
+test("başka alfabeden karışan harf sözde ve metinde kusurdur, öyle hashtag atılır", async () => {
+  const dene = async (degis) => {
+    const p = paket(3);
+    degis(p);
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const is = await dene((p) => { p.hashtagler = ["#kısaфильм", "#orman", "#hayat"]; });
+  assert.deepEqual(is.etiketler, ["orman", "hayat"]);
+  assert.deepEqual(is.kusurlar, []);
+  assert.deepEqual((await dene((p) => { p.sahneler[1].seslendirme = "Robot ormanın içinde kapıya doğru бежит ve hiç durmadan koşar."; })).kusurlar, ["Türkçe olmayan harf"]);
+  assert.deepEqual((await dene((p) => { p.ilk_yorum = "Kapıdan sızan 光 ilk göründüğünde ne düşündünüz?"; })).kusurlar, ["Türkçe olmayan harf"]);
+});
+
 test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük istekle düzelir, görüntü promptları değişmez", async () => {
   const p = { ...paket(3), baslik: "Fenerin Gizli Gücü" };
-  p.sahneler = p.sahneler.map((x) => ({ ...x, seslendirme: "Merdiven dönüyor, ayağım kayıyor, ama durmak lüks değil." }));
+  p.sahneler = p.sahneler.map((x) => ({ ...x, seslendirme: "Merdiven dönüyor, ama durmak lüks değil." }));
   const soz = (g) => g.messages[1].content.includes('"seslendirmeler"');
   const iyi = [
-    "Dev dalga kasabaya yaklaşırken bu eski feneri tek başıma yakmak zorundayım!",
-    "Paslı demir kapı omzumun altında inliyor, peki arkamdaki su beni bekler mi?",
-    "Dönen ıslak merdivende ayağım kayıyor ama artık durup dinlenmeye hiç vaktim yok.",
+    "Dev dalga geliyor ve bu feneri tek başıma yakmak zorundayım!",
+    "Paslı kapı omzumun altında inliyor, peki arkamdaki su bekler mi?",
+    "Islak merdivende ayağım kayıyor ama durmaya hiç vaktim yok.",
   ];
   const uret = async (cevap) => {
     const b = kur({ groq: (g) => (soz(g) ? cevap : p) });
@@ -1100,6 +1153,8 @@ test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük iste
   assert.deepEqual(a.is.sahne_promptlari, ham.is.sahne_promptlari);
   assert.doesNotMatch(a.metin, /⚠️/);
   assert.equal(a.istek.length, 1);
+  // Her söz kendi eksiğiyle yollanır; yalnız "kısa seslendirme" denince model aynı sözleri geri yolluyordu.
+  assert.match(a.istek[0].messages[1].content, /durmak lüks değil\. \(KISA: 6 kelime; 7-9 kelime, en çok 64 harf olacak şekilde yeni bilgi ekleyerek uzat\)/);
   // Eksik ya da daha iyi olmayan yanıt eski sözleri ezmez; kusursuz paket bu isteği hiç atmaz.
   assert.deepEqual((await uret({ seslendirmeler: iyi.slice(0, 2) })).is.seslendirmeler, ham.is.seslendirmeler);
   const temiz = kur({ groq: () => paket(3) });
@@ -1308,13 +1363,218 @@ test("okunan yazıya dayanan konu, gözle anlaşılan konuya yenilir; konu ölç
 test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", async () => {
   const b = kur({ groq: () => paket(3) });
   await b.dokun("/uret kapı");
-  const istek = b.kayit.groq[0].messages[1].content;
+  const istek = b.kayit.groq[1].messages[1].content;
   assert.match(istek, /Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür/);
   assert.match(istek, /örnekleri kopyalama/);
   assert.doesNotMatch(istek, /slow precise/);
   // Dizinin sonraki bölümü yeri ve vakti buradan sürdürür.
   const [is] = b.kuyruk();
   assert.ok(is.dunya.length > 20 && is.sahne_promptlari[0].includes(is.dunya));
+});
+
+test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sahneye ve art arda sahnelere konmaz", async () => {
+  const ARA = "Rust flakes break loose as the lever moves. Macro insert shot of the copper claw on the rusted lever, eye-level, shallow depth of field, gentle push-in";
+  const uret = async (aralar, ek = {}) => {
+    const p = { ...paket(aralar.length), ...ek };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, ara: aralar[i] }));
+    const b = kur({ kv: { wiz_sure: String(aralar.length * 5) }, groq: () => p });
+    await b.dokun("/uret kapı");
+    assert.match(b.kayit.groq[1].messages[1].content, /"ara"/);
+    return { is: b.kuyruk()[0], p };
+  };
+  const { is, p } = await uret(["", ARA + ".", ARA]);
+  assert.equal(is.ara_cekimler.length, 1); // üç sahnede bir: her biri ayrı üretimdir
+  assert.equal(is.ara_cekimler[0].sahne, 2);
+  assert.ok(is.ara_cekimler[0].prompt.startsWith(`${is.karakter}. ${p.dunya}. ${ARA}. `));
+  assert.equal(is.sahne_promptlari.length, 3);
+  assert.deepEqual((await uret([ARA, "", ARA, ARA, "", ARA])).is.ara_cekimler.map((x) => x.sahne), [3, 6]);
+  // Kare kodu ayrıntının adını bu kalıptan okur: başka yakın çekim sözü kalıba çevrilir.
+  assert.match((await uret(["", "Rust flakes fall one by one. Extreme close-up of a copper claw on the rusted lever", ""])).is.ara_cekimler[0].prompt, /Rust flakes fall one by one\. Macro insert shot of the copper claw/);
+  // Boş, kalıpsız, kısa, Türkçe, yazı okutan veya geniş çekim: sahneler kalır, ara plan düşer.
+  for (const kotu of ["", null, "The copper claw closes around the rusted lever and rust flakes fall", "Close-up of the lever", "Paslı kolu kavrayan pençenin yakın planı, kolun üstünden pas dökülüyor", "Close-up of the rusted sign, the words on it glow brighter as the claw wipes the dust away", "Wide shot of the misty forest while the robot pulls the lever down with its claw"]) {
+    const { is: x } = await uret(["", kotu, ""]);
+    assert.ok(!("ara_cekimler" in x), String(kotu));
+    assert.equal(x.sahne_promptlari.length, 3);
+  }
+});
+
+test("etiket gibi başlayan kahraman tarifi cümleye döner; özel ad, meslek ve az bilinen hayvan doğru tanınır", async () => {
+  const uret = async (karakter, ek = "") => {
+    const p = { ...paket(3), karakter: `${karakter}, a worn leather collar, dusty coat, bright eyes and one small scar on the left side` };
+    p.sahneler = p.sahneler.map((x) => ({ ...x, prompt: x.prompt.replace(/The robot|It /g, "It ") + ek }));
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return { bas: b.kuyruk()[0].karakter, editor: b.kayit.groq.find(editor)?.messages[1].content.split("Şunları sırayla")[0] || "" };
+  };
+  for (const [once, sonra] of [
+    ["Old fisherman, 70s", "An old fisherman in his 70s"],
+    ["Young blacksmith, 25", "A young blacksmith, 25 years old"],
+    ["Woman, 45", "A woman, 45 years old"],
+    ["8-year-old boy", "An 8-year-old boy"],
+    ["Human, male, late 30s", "A man in his late 30s"],
+    ["German shepherd, 5 years old", "A German shepherd, 5 years old"],
+    ["Selin, a young woman", "Selin, a young woman"],
+    ["Selin is a tall engineer", "Selin is a tall engineer"],
+    ["Two brothers, 10 and 12", "Two brothers, 10 and 12"],
+  ]) assert.ok((await uret(once)).bas.startsWith(sonra + ","), `${once} -> ${(await uret(once)).bas}`);
+  // Keçi, kunduz ve çoban köpeği de hayvandır: insan eli yazılırsa kusur sayılır. Çoban ve "German" insandır/değildir.
+  for (const k of ["Baby goat", "A brown beaver", "German shepherd"]) assert.match((await uret(k, " Its hands grip the rope.")).editor, /insan uzvu/, k);
+  assert.doesNotMatch((await uret("A young shepherd", " His hands grip the rope.")).editor, /insan uzvu/);
+});
+
+test("şafakta geçen hikâyede sabah ışığı silinmez, aynı vaktin adıyla kalır", async () => {
+  const p = paket(3);
+  p.dunya = "Interior of an old village bakery at dawn, soot-darkened brick walls, a domed stone oven and soft morning light, warm brown and cream palette";
+  p.sahneler[2].prompt += " Morning light comes from the left and shines through the steam.";
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  const [is] = b.kuyruk();
+  assert.match(is.dunya, /soft dawn light/);
+  assert.match(is.sahne_promptlari[2], /Dawn light comes from the left/);
+  assert.doesNotMatch(b.son().text, /vakit/);
+});
+
+test("nesnenin rengi cümlenin sonraki parçasında yazılıysa kusur sayılmaz, hiç yazılmadıysa sayılır", async () => {
+  const uret = async (cumle) => {
+    const p = { ...paket(3), nesne: "loaf", dunya: `An old village bakery with brick walls and a long beech table. ${cumle}. Orange fire glow, warm brown palette` };
+    p.sahneler[0].prompt += " The loaf slides over the flour.";
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.son().text + (b.kayit.groq.find(editor)?.messages[1].content.split("Şunları sırayla")[0] || "");
+  };
+  assert.doesNotMatch(await uret("A round loaf, golden and dusted with flour, rests on a peel"), /ana nesne/);
+  assert.match(await uret("A loaf rests on a peel"), /ana nesnenin rengi/);
+});
+
+test("kahraman insan mı hayvan mı, tarifin baş isminden anlaşılır; eklenen a/an doğrudur", async () => {
+  const uret = async (karakter) => {
+    const p = { ...paket(3), karakter: `${karakter}, with calm eyes and a frayed red wool scarf` };
+    p.sahneler[1].prompt = `The left hand grips the door ring. ${p.sahneler[1].prompt}`;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  for (const x of ["A chef in his fifties holding a live lobster", "A baseball player with a wooden bat", "A farmer with a goat", "A bearded cook, 40, carrying a chicken", "A lean hiker with a robin red scarf", "A lion tamer in a red coat", "A shepherd boy and his dog", "A raven-haired bride", "A pigeon-toed clerk", "A small jockey"])
+    assert.doesNotMatch((await uret(x)).kusurlar.join(), /hayvan/, x);
+  for (const x of ["A mother bear", "A male lion", "A mother duck", "A guard dog with a scar", "A grey wolf one metre tall at the shoulder", "A young elephant calf", "A three-legged dog", "A one-eyed pirate parrot"])
+    assert.match((await uret(x)).kusurlar.join(), /hayvanda insan uzvu/, x);
+  for (const [x, y] of [["FBI officer, 40", "An FBI officer, 40 years old"], ["European man, 30", "A European man, 30 years old"], ["Italian chef, 50", "An Italian chef, 50 years old"], ["unusual man, 40", "An unusual man, 40 years old"], ["university student, 20", "A university student, 20 years old"]])
+    assert.ok((await uret(x)).karakter.startsWith(y), x);
+});
+
+test("dizide bölümün son görüntüsü eylemdir, ana eşyanın tarifi değil", async () => {
+  const { bolumNotu } = await import("../video/telegram/dizi.js");
+  const [karakter, dunya] = ["A small red fox", "A foggy stone pier at dawn"];
+  const p = (eylem) => `${karakter}. ${dunya}. Second character: the boy, a thin boy in a green coat. Key object: the lantern, a small brass lantern with red glass. ${eylem} Soft film look.`;
+  assert.match(bolumNotu({ karakter, dunya, sahne_promptlari: [p("It runs."), p("It hangs the lantern on the hook.")], seslendirmeler: ["a", "b"] }).son, /It hangs the lantern on the hook/);
+});
+
+test("hayvan yakın planda bir şey tutmaz: o sahne tam boya alınır, tuttuğu ara plan atılır; yalnız başı oynayan yakın plan kalır", async () => {
+  const uret = async (eylem, ara = "") => {
+    const p = { ...paket(3), karakter: "A large golden eagle with brown feathers, a hooked yellow beak, amber eyes and two wide wings folded on its back" };
+    p.sahneler[1].prompt = `${eylem} ${"Wind ruffles the brown feathers while dry grass bends around the old wooden post and dust drifts past in the light. ".repeat(4)}`;
+    p.sahneler[1].ara = ara;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const ARA = "The thin wire bends and springs back. Macro insert shot of the rusted wire around the post, eye-level, shallow depth of field, gentle push-in";
+  const tutan = await uret("It pulls the wire with its beak. Extreme close-up of its head, 85mm lens, slow push-in.", ARA);
+  assert.match(tutan.sahne_promptlari[1], /A wide full-body shot, 85mm lens/);
+  assert.doesNotMatch(tutan.sahne_promptlari[1], /close-up/i);
+  assert.equal(tutan.ara_cekimler.length, 1);
+  assert.match((await uret("It turns its head and narrows its eyes. Close-up of its head, 85mm lens, push-in.")).sahne_promptlari[1], /Close-up of its head/);
+  assert.ok(!(await uret("It turns its head sharply.", "The eagle grips the wire in its beak and pulls hard. Macro insert shot of the wire in the beak, eye-level, gentle push-in")).ara_cekimler);
+});
+
+test("Türkçe sözde yanlış yazılan büyük I düzelir, kalın ünlülü sözcüğe dokunulmaz", async () => {
+  const p = { ...paket(3), baslik: "Iskelede Kalan Robot Neden Bekliyor?", kapak: "ISKELE KAPISI", aciklama: "Ihtiyar bir robot Iskelede bekliyor. Işık sönünce Irmak taşar mı? Siz olsanız ne yapardınız?" };
+  p.sahneler[1].seslendirme = "Iki dalga arasında kalan Insan sesini yalnız o duyuyordu.";
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret iskele");
+  const [is] = b.kuyruk();
+  assert.equal(is.baslik, "İskelede Kalan Robot Neden Bekliyor?");
+  assert.equal(is.kapak, "İSKELE KAPISI");
+  assert.match(is.aciklama, /^İhtiyar bir robot İskelede bekliyor\. Işık sönünce Irmak/);
+  assert.equal(is.seslendirmeler[1], "İki dalga arasında kalan İnsan sesini yalnız o duyuyordu.");
+});
+
+test("editör bir alanı yazmazsa hikâyedeki hâli kalır: ara plan, eşya tarifi, yer ve anlatıcı kaybolmaz", async () => {
+  const p = { ...paket(3), anlatici: "korku", baslik: "Kısa Başlık Burada", nesne: { ad: "the lantern", tarif: "a small dented brass lantern with a round red glass" } };
+  p.sahneler[1].yer = "Inside the narrow stone passage behind the door, wet walls and a low ceiling";
+  p.sahneler[1].ara = "Rust flakes fall from the swinging handle. Macro insert shot of the lantern in the copper claw, eye-level, shallow depth of field, gentle push-in";
+  const duzelten = { ...JSON.parse(JSON.stringify(p)), baslik: "Ormandaki Kapı Neden Işık Saçıyor?", nesne: "the lantern", anlatici: "masal" };
+  for (const x of duzelten.sahneler) { delete x.ara; delete x.yer; }
+  const b = kur({ groq: (g) => (editor(g) ? duzelten : p) });
+  await b.dokun("/uret kapı");
+  const [is] = b.kuyruk();
+  assert.equal(is.baslik, duzelten.baslik);
+  assert.equal(is.anlatici, "korku");
+  assert.match(is.sahne_promptlari[1], /Inside the narrow stone passage/);
+  assert.match(is.sahne_promptlari[1], /Key object: the lantern, a small dented brass/);
+  assert.equal(is.ara_cekimler.length, 1);
+});
+
+test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
+  const uret = async (nesne, degis = () => {}) => {
+    const p = { ...paket(3), nesne };
+    p.sahneler[0].prompt = `It lifts the lantern toward the door. ${p.sahneler[0].prompt}`;
+    p.sahneler[2].prompt = `It hangs the lantern on the door. ${p.sahneler[2].prompt}`;
+    p.sahneler[1].prompt = p.sahneler[1].prompt.replaceAll("lantern", "amber");
+    p.sahneler[1].ara = "Rust flakes fall from the swinging handle. Macro insert shot of the lantern in the copper claw, eye-level, shallow depth of field, gentle push-in";
+    degis(p);
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const CUMLE = "Key object: the storm lantern, a small dented brass lantern with a round red glass and a wire handle. ";
+  const nesne = { ad: "The storm lantern", tarif: "A small dented brass lantern with a round red glass and a wire handle, its lamp still unlit." };
+  const is = await uret(nesne);
+  assert.deepEqual(is.kusurlar, []);
+  assert.deepEqual(is.sahne_promptlari.map((x) => x.includes(CUMLE)), [true, false, true]);
+  assert.ok(is.sahne_promptlari[0].startsWith(`${is.karakter}. ${is.dunya}. ${CUMLE}It lifts the lantern`));
+  assert.ok(is.ara_cekimler[0].prompt.startsWith(`${is.karakter}. ${is.dunya}. ${CUMLE}Rust flakes fall`));
+  assert.match((await uret(nesne, (p) => { p.sahneler = paket(3).sahneler; p.dunya = "A misty pine forest with one round moss-covered stone door taller than a man, warm light"; p.sahneler.forEach((x) => { x.prompt = x.prompt.replaceAll("lantern", "amber"); }); })).kusurlar.join(), /ana nesnesi hiçbir sahnede/);
+  // Tarifsiz nesne cümle olmaz, kusur olarak editöre gider.
+  const eksik = await uret({ ad: "the lantern", tarif: "old" });
+  assert.ok(!eksik.sahne_promptlari.join().includes("Key object"));
+  assert.match(eksik.kusurlar.join(), /ana nesne/);
+});
+
+test("sabit kahramanlı videoda (Pıt, dizinin sonraki bölümü) ikinci kişi de tarifiyle çizilir, tarifi yoksa kusur sayılır", async () => {
+  const uret = async (ikinci) => {
+    const p = { ...paket(3), ikinci };
+    p.sahneler[1].prompt += " The shepherd boy pushes the door from the other side.";
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret Pıt kapıyı çobanla birlikte açar");
+    assert.match(b.kuyruk()[0].karakter, /Pıt|robot/i);
+    return { is: b.kuyruk()[0], editor: b.kayit.groq.find(editor)?.messages[1].content.split("Şunları sırayla")[0] || "" };
+  };
+  const { is } = await uret({ ad: "the shepherd boy", tarif: "a ten-year-old boy with short brown hair, a green wool vest, grey trousers and muddy boots" });
+  assert.deepEqual(is.sahne_promptlari.map((x) => x.includes("Second character: the shepherd boy, a ten-year-old boy")), [false, true, false]);
+  assert.match((await uret(null)).editor, /ikinci kişi var ama/);
+});
+
+test("izletme gücü: masal girişi ve soyut son yeniden yazdırılır, somut sürpriz olduğu gibi kalır", async () => {
+  const uret = async (ilk, son) => {
+    const p = paket(3);
+    p.sahneler[0].seslendirme = ilk;
+    p.sahneler[2].seslendirme = son;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].kusurlar.join();
+  };
+  const ILK = "Köprü çökerken herkes kaçıyordu, yalnız bir postacı geri koştu!";
+  const SON = "Mektupları üç yavru kediye yer açmak için boşaltmıştı.";
+  assert.equal(await uret(ILK, SON), "");
+  for (const x of ["Bir zamanlar sisli bir ormanda yolunu arayan küçük bir robot tek başına koşardı.", "Uzak bir ormanın derinliklerinde küçük ve yalnız bir bakır robot sessizce yaşıyordu."]) assert.match(await uret(x, SON), /yavaş açılış/, x);
+  for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
+});
+
+test("Rastgele konuyu küçük modele seçtirir, hikâyeyi yazan büyük modelin dakikalık hakkı dolmaz", async () => {
+  const b = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : paket(6)) });
+  await b.dokun("/uret_rastgele");
+  assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]);
 });
 
 test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {

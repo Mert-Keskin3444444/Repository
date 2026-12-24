@@ -35,11 +35,11 @@ def test_gren_filtre_zincirinin_sonunda(renk, monkeypatch):
     cmd = []
     monkeypatch.setattr(renk.subprocess, "run", lambda c, **kw: cmd.append(c) or subprocess.CompletedProcess(c, 0, "", ""))
     renk._ffmpeg_renk("a.mp4", "b.mp4", renk.PROFILLER["seedance"], 16, gren=6)
-    vf = cmd[0][cmd[0].index("-vf") + 1]
+    vf = cmd[-1][cmd[-1].index("-vf") + 1]      # ilk komut kaynağın renk etiketini okur
     assert vf.endswith("noise=c0s=6:c0f=t+u")
     cmd.clear()
     renk._ffmpeg_renk("a.mp4", "b.mp4", renk.PROFILLER["orta"], 16)
-    assert "noise" not in cmd[0][cmd[0].index("-vf") + 1]  # varsayılan: gren yok
+    assert "noise" not in cmd[-1][cmd[-1].index("-vf") + 1]  # varsayılan: gren yok
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg yok")

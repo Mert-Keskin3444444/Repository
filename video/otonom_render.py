@@ -20,6 +20,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -31,6 +32,7 @@ from typing import NamedTuple
 import otonom_dit_hiz
 import otonom_hareket
 import otonom_yuz
+from otonom_kareler import CIZIM
 
 VARSAYILAN_MODEL = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 LORA_KLASORLERI = ("/workspace/hf/loras", "/workspace/loras")
@@ -262,6 +264,55 @@ def karosuz_coz(vae) -> None:
     vae.decode = coz
 
 
+# Wan, jilet gibi keskin ve donuk bir ilk kare görünce onu ağır çekimin karesi sayıp videoyu yavaş sürdürüyor. Hareketin hızı
+# çizimin ilk adımlarında kararlaşır: o adımlarda ilk kare yumuşatılmış, sonrakilerde asıl keskin hâliyle verilir (ALG
+# yöntemi). Süre ve adım sayısı değişmez. 24 Aralık 2026, aynı kare ve metinle 30 adım: koşan adam yaklaşık 1,5 kat hızlandı, yüzü
+# ve giysisi aynı kaldı, görüntü hızlı anlarda biraz yumuşadı; animede uzanan kadının arka planı ve kolu değişti, üstelik yöntemsiz
+# hâli zaten doğal hızdaydı. Bu yüzden yalnız gerçekçi görüntüde koşan insana uygulanır.
+YUMUSAK_PAY, YUMUSAK_KAT = 0.1, 2.5
+_YONE = r"(?:across|along|through|toward\w*|down|up|out|past|after|away|forward|for|into|to|back)"
+_KOSU = (r"(?:(?:runs?|sprints?|dash(?:es)?|jogs?)\b(?!\s+(?:the|an?|his|her|their)\b(?!\s+(?:length|last|final)\b))"
+         rf"|(?:races?|bolts?|charges?)\s+{_YONE}\b|chases?\b|breaks? into a (?:run|sprint)\b"
+         r"|(?:is|are|keeps?|starts?)\s+(?:\w+ly\s+)?(?:running|sprinting|dashing|jogging)\b)")
+# Özne: "He", "The old postman", "The woman in red"; "The man's dog" değil. Fiille arasında yalnız niteleme, zarf ya da "... and" olabilir
+_KISI = (r"(?:he|she|they|(?:(?:the|an?|one|two|three|another)\s+)?(?:(?!(?:the|an?|his|her|its|their|and|or|as|to|of|in|on|at|by|with|\w+ing)\b)[\w'’-]+,?\s+){0,4}?"
+         r"(?:\w*(?:man|woman|men|women)|children|people|couple|princess|witch|(?:\w*(?:boy|girl)|child|kid|son|daughter|brother|sister|friend|twin|person|guy|lady|ladies|teenager|"
+         r"father|mother|grandfather|grandmother|\w*keeper|worker|soldier|knight|king|queen|prince|astronaut|captain|sailor|pilot|doctor|nurse|chef|farmer|detective|explorer|"
+         r"scientist|wizard|engineer|teacher|student|mechanic|electrician|technician|baker|driver|guard|artist|musician|builder|carpenter|writer|courier|officer|firefighter|"
+         r"programmer|waiter|waitress|watchmaker|librarian|miner|diver|runner|athlete|thief|hero|heroine)s?))\b(?!['’])")
+
+
+def kosuyor(metin: str) -> bool:
+    """Wan metninin ilk cümlesinde gerçekçi bir insan koşuyor mu? Koşan suysa, köpekse ya da trense, plan yakınsa veya görüntü çizimse hayır."""
+    h = otonom_hareket
+    if CIZIM.search(metin) or re.search(r"\bclose-up", metin, re.I):
+        return False
+    adlar = [re.escape(m[1]) + r"\b" for m in re.finditer(r"\b([A-ZÇĞİÖŞÜ]\w+) is an? ([^.]*)", metin) if h._INSAN.search(m[2])]     # "Selin is a young woman"
+    ozne = "(?:" + "|".join([_KISI, *adlar]) + ")"
+    ilk = h._YAN.split(h._SAHTE_HIZ.sub(" ", (h._cumleler(metin) or [""])[0]))[0]
+    return bool(re.match(rf"(?:[^,]*,\s*)?{ozne}(?:\s+(?:in|with|from|wearing|carrying|holding)\b[^,]*?|,[^,]*,|[^,]*,?\s(?:and|then))?(?:\s+(?:\w+ly|then|now|still))?\s+{_KOSU}",
+                         ilk, re.I))
+
+
+def ilk_kare_yumusatici(transformer) -> dict:
+    """transformer'a takılır; dönen sözlükteki "adim" sayısı kadar adımda ilk karenin ince ayrıntısını modelden saklar."""
+    import torch.nn.functional as F
+
+    durum = {"adim": 0}
+
+    def once(_modul, args, kw):
+        if durum["adim"] <= 0:
+            return None
+        h = kw["hidden_states"].clone()
+        z = h[:, :, 0].float()
+        kucuk = F.interpolate(z, size=[max(1, round(n / YUMUSAK_KAT)) for n in z.shape[-2:]], mode="bilinear", antialias=True)
+        h[:, :, 0] = F.interpolate(kucuk, size=z.shape[-2:], mode="bilinear").to(h.dtype)
+        return args, {**kw, "hidden_states": h}
+
+    transformer.register_forward_pre_hook(once, with_kwargs=True)
+    return durum
+
+
 def ilk_kare(i: int, promptlar, yollar, kareler_ilk, zincir: bool) -> tuple[str | None, str]:
     """(parçanın başlayacağı resim, açıklama). Aynı çekimin devamı > sahnenin kendi karesi > zincir > metin."""
     son = yollar[i - 1] + ".son.png" if i else ""
@@ -310,6 +361,7 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
         try:
             i2v = WanImageToVideoPipeline(**pipe.components, expand_timesteps=True)
             i2v.set_progress_bar_config(disable=True)
+            yumusak = ilk_kare_yumusatici(i2v.transformer)
         except TypeError as exc:        # eski diffusers: parçalar bağımsız üretilir, iş düşmez
             print(f"[otonom_render] UYARI: sahne devamı kapalı, diffusers güncel değil: {exc}", flush=True)
     if i2v is None and (kareler_ilk or zincir):
@@ -334,7 +386,13 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
             baslangic, tur = ilk_kare(i, promptlar, yollar, kareler_ilk, zincir) if i2v is not None else (None, "metinden")
             with torch.inference_mode():
                 if baslangic:
-                    kareler = i2v(image=Image.open(baslangic).convert("RGB"), **kw).frames[0]
+                    # Süren sahnenin son karesinde hareket zaten var: orası yumuşatılırsa dikiş görünür
+                    yumusak["adim"] = max(1, round(YUMUSAK_PAY * adim)) if tur != "devam" and kosuyor(prompt) else 0
+
+                    def adim_bitti(_pipe, _no, _t, geri):
+                        yumusak["adim"] -= 1
+                        return geri
+                    kareler = i2v(image=Image.open(baslangic).convert("RGB"), callback_on_step_end=adim_bitti, **kw).frames[0]
                 else:
                     kareler = pipe(**kw).frames[0]
             if len(kareler) != profil.kare:
@@ -395,7 +453,8 @@ def main() -> int:
     metin = otonom_hareket.hareket_metni(promptlar, bool(kareler_ilk))      # görünüm ilk karede varsa Wan'a kısa eylem metni gider
     promptlar = [metin[p] for p in promptlar]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in kareler_ilk] if kareler_ilk else a.zincir
-    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak, *([yuz] if yuz else [])]).encode()).hexdigest()[:8]
+    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak, YUMUSAK_PAY, YUMUSAK_KAT,
+                                   *([yuz] if yuz else [])]).encode()).hexdigest()[:8]
     os.makedirs(a.out_dir, exist_ok=True)
     kok = f"otonom_chunk_{a.etiket or int(time.time())}_{ozet}"
     yollar = [os.path.abspath(os.path.join(a.out_dir, f"{kok}_{i:02d}.mp4")) for i in range(len(promptlar))]

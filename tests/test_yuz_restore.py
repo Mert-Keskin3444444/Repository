@@ -46,7 +46,7 @@ def test_restore_codeformer_buyutmez_ve_kaynak_boyuta_doner(tmp_path, monkeypatc
             out = Path(cmd[cmd.index("--output_path") + 1]) / "final_results"
             out.mkdir(parents=True)
             (out / "000001.png").write_bytes(b"x")
-        return subprocess.CompletedProcess(cmd, 0)
+        return subprocess.CompletedProcess(cmd, 0, stdout="")
 
     monkeypatch.setattr(m.subprocess, "check_output", sahte_check_output)
     monkeypatch.setattr(m.subprocess, "run", sahte_run)

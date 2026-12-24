@@ -36,6 +36,13 @@ def test_satir_ici_baslik():
     assert b["sahne"] == "deniz kenarında gün batımı" and b["ses"] == "hafif dalga sesi"
 
 
+def test_buyuk_harfli_ingilizce_basliklar_taninir():
+    p = parse('SCENE:\n0-5: a man walks in the rain\n5-10: he stops\nVISUAL STYLE:\ncinematic, 35mm\n'
+              'AUDIO:\nsoft rain\nCINEMATOGRAPHY: slow push in\nAVOID:\ncrowds')
+    assert set(p.sections) == {"sahne", "stil", "ses", "kamera", "kacin"}
+    assert [t for _, _, t in p.scenes] == ["a man walks in the rain", "he stops"] and p.sfx_triggers == ["rain"]
+
+
 def test_konusma_yalniz_ses_bolumunden(simsek):
     assert simsek.speech_text == ("Bulutun içinde çarpışan buz parçacıkları elektrik yükü biriktirir. "
                                   "Yük yeterince büyüdüğünde, şimşek olarak bir anda yere boşalır.")

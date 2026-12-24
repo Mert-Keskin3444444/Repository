@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import BASKA_YER, IKINCI, _ad, ikinci_ayir, yerlere_ayir
+from otonom_kareler import AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _kadraj_no, ikinci_ayir, tek_olcek, yerlere_ayir
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 KAMERA_TEMPO = " The camera moves with the action."
@@ -127,8 +127,9 @@ def _eylem(metin: str) -> str:
     return " ".join(c[i] for i in sorted(secilen))
 
 
-def _gorunum(kahraman: str, ikinci: str, yer: str) -> str:
-    """Kahraman dönünce giysisi ve yüzü, kamera dönünce yer değişmesin diye: giysi (yoksa ilk cümle), göz ve saç, ikinci kişi, tek yer cümlesi."""
+def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False) -> str:
+    """Kahraman dönünce giysisi ve yüzü, kamera dönünce yer değişmesin diye: giysi (yoksa ilk cümle), göz ve saç, ikinci kişi, tek yer cümlesi.
+    Yalnız bir eşyayı gösteren ayrıntı planında kişiler yazılmaz: karede olmayan adam klibin içinde belirmesin."""
     c = _cumleler(kahraman)
     kisi = [x for x in c if _GIYSI.search(x)][:1] or c[:1]
     if c and c[0] not in kisi and (_YAPAY.search(c[0]) or not _INSAN.search(c[0])):
@@ -136,7 +137,8 @@ def _gorunum(kahraman: str, ikinci: str, yer: str) -> str:
     kisi += [x for x in c if _YUZ.search(x) and x not in kisi][:1]
     aday = [x for x in c[1:] if x not in kisi and not _GIYSI.search(x) and not _YUZ.search(x) and not re.match(r"(?:He|She|It|They|His|Her|Its|Their)\b", x)]
     yer = _cumleler(yer)[0] if yer else next((x for x in aday if _YER.search(x)), aday[0] if aday else "")
-    return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi + ([f"Second character: {ikinci}"] if ikinci else [])] + ([_kisalt(yer, YER_SOZCUK)] if yer else []))
+    kisi = [] if ayrinti else kisi + ([f"Second character: {ikinci}"] if ikinci else [])
+    return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + ([_kisalt(yer, YER_SOZCUK)] if yer else []))
 
 
 def _ozne(kahraman: str) -> re.Pattern:
@@ -150,15 +152,15 @@ def _ozne(kahraman: str) -> re.Pattern:
 def _tek_ayir(metin: str) -> tuple[str, str, list[str], str, list[str]]:
     """Tek sahneli video (5 sn): karşılaştıracak ikinci sahne yok, ayrım özneden yapılır. Baştaki tarif cümleleri kahraman, sonra
     gelenler dünya, kahramanın bir iş yaptığı ilk cümle eylem, son cümle stildir. Emin olunmazsa hiçbir şey ayrılmaz."""
-    m = IKINCI.search(metin)
-    c = _cumleler(IKINCI.sub("", metin))
+    isaret = min((m.start() for k in (IKINCI, NESNE) if (m := k.search(metin))), default=0)
+    c = _cumleler(NESNE.sub("", IKINCI.sub("", metin)))
     ayrilmaz = "", "", [metin], "", [""]
     if len(c) < 4:
         return ayrilmaz
     ozne = _ozne(c[0])
     dunya = next((i for i in range(1, len(c)) if not ozne.match(c[i]) and not _TARIF.match(c[i])), len(c))
-    if m:                                           # ikinci kişinin cümlesi eylemin hemen önündedir
-        eylem = len(_cumleler(metin[:m.start()]))
+    if isaret:                                      # ikinci kişinin ve ana nesnenin cümlesi eylemin hemen önündedir
+        eylem = len(_cumleler(metin[:isaret]))
     else:
         eylem = next((i for i in range(dunya + 1, len(c) - 1) if (o := ozne.match(c[i])) and not _DURUM.match(c[i][o.end():])), len(c))
     if not dunya < eylem < len(c) - 1:
@@ -201,5 +203,6 @@ def hareket_metni(sahneler: list[str], kare: bool = True) -> dict[str, str]:
             sonuc[s] = f'{_temizle(_DURAGAN.sub("film footage", s))} {_tempo(eylem)}'
             continue
         eylem = _eylem(eylem)
-        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer)) if x)
+        ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
+        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer, ayrinti)) if x)
     return sonuc
