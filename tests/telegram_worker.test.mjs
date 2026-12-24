@@ -1389,6 +1389,11 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
   assert.equal(is.sahne_promptlari.length, 3);
   assert.deepEqual((await uret([ARA, "", ARA, ARA, "", ARA])).is.ara_cekimler.map((x) => x.sahne), [3, 6]);
   // Kare kodu ayrıntının adını bu kalıptan okur: başka yakın çekim sözü kalıba çevrilir.
+  // Aynı ara plan sahne promptunun sonuna da yazılırsa oradan silinir.
+  const cift = paket(3).sahneler.map((x, i) => (i === 1 ? { ...x, prompt: `${x.prompt} ${ARA}.` } : x));
+  const { is: tek } = await uret(["", ARA, ""], { sahneler: cift });
+  assert.equal(tek.ara_cekimler.length, 1);
+  assert.ok(!/macro insert|Rust flakes break/i.test(tek.sahne_promptlari[1]), tek.sahne_promptlari[1]);
   assert.match((await uret(["", "Rust flakes fall one by one. Extreme close-up of a copper claw on the rusted lever", ""])).is.ara_cekimler[0].prompt, /Rust flakes fall one by one\. Macro insert shot of the copper claw/);
   // Boş, kalıpsız, kısa, Türkçe, yazı okutan veya geniş çekim: sahneler kalır, ara plan düşer.
   for (const kotu of ["", null, "The copper claw closes around the rusted lever and rust flakes fall", "Close-up of the lever", "Paslı kolu kavrayan pençenin yakın planı, kolun üstünden pas dökülüyor", "Close-up of the rusted sign, the words on it glow brighter as the claw wipes the dust away", "Wide shot of the misty forest while the robot pulls the lever down with its claw"]) {

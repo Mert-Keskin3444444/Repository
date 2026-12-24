@@ -1072,6 +1072,8 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   const vakitsiz = (c) => Boolean(vakit) && vakitler(c).some((v) => v !== vakit);
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
     .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(tekSatir(x?.prompt)).replaceAll("|||", " ")), yer: x?.yer && esitle(tekSatir(x.yer)), ara: esitle(tekSatir(x?.ara)) }))
+    // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
+    .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
     .map((x) => ({ ...x, prompt: tekOlcek(hayvan ? uzaktanTutsun(uzuvsuz(x.prompt)) : x.prompt) }))
     .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
     .map((x) => {
