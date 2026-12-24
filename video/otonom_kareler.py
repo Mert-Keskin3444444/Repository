@@ -548,6 +548,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     no, olcek = _kadraj_no(ozel, bas), kadraj(ozel, bas)
     if no == 0:
         olcek = OMUZ_IKILI if ikinci else olcek
+        if COGUL.match(bas):        # "the only character" iki kardeşle çelişir
+            olcek = f"The {_ad(bas)} are seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
         ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
                       ozel, flags=re.I)
     yakin = "outside the frame" in olcek
@@ -638,6 +640,23 @@ def ciz(pipe, kod, w: int, h: int, tohum: int, cihaz: str, referanslar=None):
                     guidance_scale=1.0, generator=torch.Generator("cpu").manual_seed(tohum)).images[0]
 
 
+def rengi_koru(yeni, eski):
+    """Düzeltilen karenin renklerini kaynağınınkine döndürür. Model yalnız kusuru değiştirirken bütün kareyi de 8-16 basamak açıp sarartıyordu.
+    Kazanç ve kayma her renkte yalnız az değişen yarıdan ölçülür: yeni gelen gemi ya da ışık ölçüyü bozmaz."""
+    import numpy as np
+    from PIL import Image
+
+    x, y = (np.asarray(g.convert("RGB").resize((44, 80), Image.BOX), np.float32).reshape(-1, 3) for g in (yeni, eski))
+    ayni = np.ones(len(x), bool)
+    for _ in range(6):
+        kazanc = np.array([np.polyfit(x[ayni, c], y[ayni, c], 1)[0] if np.ptp(x[ayni, c]) > 8 else 1.0 for c in range(3)], np.float32)
+        kazanc = kazanc.clip(0.85, 1.18)
+        kayma = np.median(y[ayni] - kazanc * x[ayni], axis=0)
+        fark = np.abs(kazanc * x + kayma - y).max(axis=1)
+        ayni = fark <= np.median(fark)
+    return Image.fromarray((np.asarray(yeni.convert("RGB"), np.float32) * kazanc + kayma.clip(-24, 24)).clip(0, 255).round().astype(np.uint8))
+
+
 def olcer_yukle(cihaz: str):
     """Görsel benzerlik ölçer: (ana, adaylar) -> [0..1]. Kimliği garanti etmez, adaylar arasında seçim yapar."""
     import torch
@@ -658,20 +677,23 @@ def olcer_yukle(cihaz: str):
 
 def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str,
                    referans: str = "", denetci=None) -> dict:
-    """denetci: otonom_denetci.denetci_yukle; metnine uymayan kare yeniden çizilir. None: yalnız benzerliğe bakılır."""
-    from otonom_denetci import ana_sorulari, notu, sahne_sorulari
+    """denetci: otonom_denetci.denetci_yukle; metnine uymayan karenin önce yalnız kusuru düzeltilir, olmazsa kare baştan çizilir.
+    None: yalnız benzerliğe bakılır."""
+    from otonom_denetci import ana_sorulari, kusur, notu, onarim_metni, sahne_sorulari
 
     denet = None
 
-    def incele(gorsel, soru) -> tuple[float, bool]:
+    def incele(gorsel, soru) -> tuple[float, int | None]:
+        """(karenin notu, geçemediği sorunun sırası ya da None)."""
         nonlocal denet
         if denet and soru:
             try:
-                return notu(denet(gorsel, soru), soru)
+                dogru = denet(gorsel, soru)
+                return notu(dogru, soru)[0], kusur(dogru, soru)
             except Exception as exc:        # kart belleği gibi bir hata işi durdurmaz: kalan kareler denetlenmeden çizilir
                 print(f"[otonom_kareler] denetim durdu: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
                 denet = None
-        return 1.0, True
+        return 1.0, None
 
     os.makedirs(klasor, exist_ok=True)
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
@@ -687,9 +709,13 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ek = {t: ("ikinci", ikinci_prompt(t, son)) for t in ikinciler if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
+    sorular = [ana_sorulari(bas)] + [sahne_sorulari(kahraman_metni if y else bas, o, t) for o, y, t in zip(ozel, yerler, ikinciler)]
+    onarim = [(i, n) for i, soru in enumerate(sorular) for n in range(len(soru))] if denetci else []
     kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
         sahne_promptu(kahraman_metni if y else bas, o, son, YER_KIMLIK if ilk else KIMLIK, ikinci, nesne)
-        for o, y, ilk, ikinci, nesne in zip(ozel, yerler, ilk_kez, ikinciler, nesneler)] + [p for _, p in ek.values()], cihaz)
+        for o, y, ilk, ikinci, nesne in zip(ozel, yerler, ilk_kez, ikinciler, nesneler)] + [p for _, p in ek.values()]
+        + [onarim_metni(bas, sorular[i][n], ikinciler[i - 1] if i else "") for i, n in onarim], cihaz)
+    onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
     gc.collect()
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
@@ -705,22 +731,25 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         from PIL import Image
 
         kahraman = Image.open(referans).convert("RGB")
-    ana, en, soru = None, -1.0, ana_sorulari(bas)
+    ana, en, bozuk = None, -1.0, None
     for j in range(deneme):
-        aday = ciz(pipe, kodlar[0], w, h, tohum + j, cihaz, [kahraman, *nesne_ref] if kahraman else nesne_ref or None)
+        # Çizilen kare kusurluysa sıradaki deneme onu düzeltir, o da olmazsa kare başka tohumla baştan çizilir
+        aday = (rengi_koru(ciz(pipe, onarim[0, bozuk], w, h, tohum + j, cihaz, [ana]), ana) if j % 2 and bozuk is not None else
+                ciz(pipe, kodlar[0], w, h, tohum + j, cihaz, [kahraman, *nesne_ref] if kahraman else nesne_ref or None))
         # Dizide mekân değiştiği için alt sınır aranmaz; yalnız eski görselin kopyası yeniden çizilir
-        kopya = kahraman is not None and olc(kahraman, [aday])[0] >= KABUL[1]
-        puan, gecti = (-1.0, False) if kopya else incele(aday, soru)
-        if ana is None or gecti or puan > en:
-            ana, en = aday, puan
-        if gecti:
+        if kahraman is not None and olc(kahraman, [aday])[0] >= KABUL[1]:
+            ana = ana or aday
+            continue
+        puan, kusurlu = incele(aday, sorular[0])
+        if bozuk is None or kusurlu is None or puan > en:
+            ana, en, bozuk = aday, puan, kusurlu
+        if kusurlu is None:
             break
     ana_yol = os.path.join(klasor, "ana.png")
     ana.save(ana_yol)
     kareler, puanlar, notlar, adresler = [], [], [], {}
     for i, kod in enumerate(kodlar[1:1 + len(ozel)]):
-        adaylar, p, n = [], [], []
-        soru = sahne_sorulari(kahraman_metni if yerler[i] else bas, ozel[i], ikinciler[i])
+        adaylar, p, n, bozuk = [], [], [], None
         bakilan = adresler.get(yerler[i], ana)
         referanslar = [bakilan] + [ek_gorsel[t] for t in (ikinciler[i], nesneler[i]) if t]
         # Yer değişince, ikinci kişi ya da kalabalık kadraja girince tam kadraj benzerliği kahraman aynıyken de düşer (0,14-0,21 ve
@@ -728,12 +757,19 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         # geçiyordu.
         sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or ikinciler[i] or kalabalik[i] else KABUL
         benzer = [bakilan] + [ek_gorsel[t] for t in ikinciler[i:i + 1] if t and not ayrinti[i]]
+        gecti = False
         for j in range(deneme):
-            adaylar.append(ciz(pipe, kod, w, h, tohum + 100 * i + j, cihaz, referanslar))
+            en, tohumu = n.index(max(n)) if n else 0, tohum + 100 * i + j
+            adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [adaylar[en]]), adaylar[en])
+                           if j % 2 and bozuk is not None else ciz(pipe, kod, w, h, tohumu, cihaz, referanslar))
             p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
-            puan, gecti = incele(adaylar[-1], soru) if kabul(p[-1], sinir) else (-1.0, False)
+            if not kabul(p[-1], sinir):
+                n.append(-1.0)
+                continue
+            puan, kusurlu = incele(adaylar[-1], sorular[i + 1])
+            bozuk = kusurlu if puan > max(n, default=-1.0) else bozuk
             n.append(puan)
-            if gecti:
+            if gecti := kusurlu is None:
                 break
         # Geçen aday yoksa benzerliği tutanlardan metne en çok uyanı, o da yoksa benzerliği en yüksek olanı
         sec = len(p) - 1 if gecti else n.index(max(n)) if max(n) >= 0 else en_iyi(p, sinir[1])
@@ -743,7 +779,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         adaylar[sec].save(yol)
         kareler.append(yol)
         puanlar.append(round(p[sec], 3))
-        notlar.append(round(n[sec], 3) if denet and soru else None)
+        notlar.append(round(n[sec], 3) if denet and sorular[i + 1] else None)
         print(f"[otonom_kareler] Sahne {i + 1}/{len(ozel)} ilk karesi hazır (benzerlik {p[sec]:.2f}, metne uyum {notlar[-1]}, "
               f"{sec + 1}/{len(p)}. deneme)", flush=True)
     return {"ana": ana_yol, "kareler": kareler, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar,

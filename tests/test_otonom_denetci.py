@@ -143,10 +143,11 @@ def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
     assert p == pytest.approx([0.731, 0.269, 0.0, 1.0], abs=1e-3)
 
 
-def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7):
+def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None):
     from PIL import Image
 
     tohumlar = []
+    monkeypatch.setattr(k, "rengi_koru", lambda yeni, eski: yeni)
     monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: list(p))
     monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
     monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [puan] * len(a))
@@ -155,6 +156,8 @@ def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7):
         g = Image.new("RGB", (8, 8))
         g.info["tohum"] = tohum
         tohumlar.append(tohum)
+        if istek is not None:
+            istek.append((kod, [r.info["tohum"] for r in ref or []]))
         return g
     monkeypatch.setattr(k, "ciz", ciz)
     return k.kareleri_uret(sahneler, 8, 8, 7, deneme, str(tmp_path), "cpu", denetci=denet and (lambda c: denet)), tohumlar
@@ -170,6 +173,57 @@ def test_metne_uymayan_kare_yeniden_cizilir_en_iyisi_secilir(tmp_path, monkeypat
     notlar = {7: 0.9, 107: 0.1, 108: 0.3, 109: 0.2, 110: 0.0}                            # hiçbiri tutmadı: notu en yüksek olan
     s, tohumlar = _ciz(monkeypatch, lambda g, q: [notlar[g.info["tohum"]]] * len(q), SAHNELER, tmp_path)
     assert tohumlar == [7, 7, 107, 108, 109, 110] and s["uyum"] == [0.9, 0.3]
+
+
+def test_kusurlu_karenin_once_yalniz_kusuru_duzeltilir(tmp_path, monkeypatch):
+    # İkinci sahne üç elli çıkıyor: sıradaki deneme o kareye bakıp eli siler, olmazsa baştan çizer, o da kusurluysa yine düzeltir
+    def denet(g, q):
+        return [0.0 if t == "el" and g.info["tohum"] in (107, 108, 109) else 0.9 for t, *_ in q]
+    istek = []
+    s, tohumlar = _ciz(monkeypatch, denet, SAHNELER, tmp_path, istek=istek)
+    assert tohumlar == [7, 7, 107, 108, 109, 110] and s["uyum"] == [0.9, 0.9]
+    (cizim, ref), (duzelt, bakilan), (yeni, ref2), (duzelt2, bakilan2) = istek[2:]
+    assert cizim == yeni and ref == ref2 == [7] and duzelt == duzelt2 and bakilan == bakilan2 == [107]
+    assert duzelt.startswith("The man has exactly two arms and two hands. Remove the extra hand") and "same face" in duzelt
+    # Ana görselde de aynı; denetçi yoksa düzeltme metni kodlanmaz
+    istek = []
+    _ciz(monkeypatch, lambda g, q: [0.0 if len(istek) == 1 and t == "kisi" else 0.9 for t, *_ in q], SAHNELER, tmp_path, istek=istek)
+    assert istek[1][0].startswith("The man is the only person in the image.") and istek[1][1] == [7]
+    kodlanan = []
+    ciz = _ciz(monkeypatch, None, SAHNELER, tmp_path)[0]
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: kodlanan.extend(p) or list(p))
+    assert k.kareleri_uret(SAHNELER, 8, 8, 7, 4, str(tmp_path), "cpu")["kareler"] == ciz["kareler"] and len(kodlanan) == 3
+
+
+def test_duzeltilen_karenin_rengi_kaynagina_doner():
+    np = pytest.importorskip("numpy")
+    from PIL import Image
+
+    eski = np.random.default_rng(3).integers(30, 200, (80, 44, 3)).astype(np.float32)
+    yeni = eski * 1.04 + (9, 8, -5)             # kare bütünüyle açılıp sararmış
+    yeni[:30, :30] = (250, 220, 90)             # sandıktan yeni çıkan altın ışık
+    def g(a):
+        return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+    s = np.asarray(k.rengi_koru(g(yeni), g(eski)), np.float32)
+    assert np.abs(s[30:] - eski[30:]).max() <= 3 and np.abs(yeni[30:] - eski[30:]).mean() > 6
+    assert s[:30, :30].mean(axis=(0, 1))[0] > 220       # yeni ışık yerinde durur
+    duz = Image.new("RGB", (352, 640), (90, 90, 90))
+    assert k.rengi_koru(duz, duz).getpixel((5, 5)) == (90, 90, 90)
+
+
+def test_onarim_metinleri():
+    bas = f"{ADAM}. {DUNYA}."
+    eylem, _, _ = d.sahne_sorulari(bas, 'He runs past a sign that says "stop".')
+    assert d.onarim_metni(bas, eylem).startswith("Change the image so that it shows this: He runs past a sign that says 'stop'. Keep everything")
+    assert d.onarim_metni(bas, ("el", 4, True), COBAN).startswith("Each person has exactly two arms")
+    assert d.onarim_metni(bas, ("kisi", d.KAC_KISI[2], True), COBAN).startswith("There are exactly two people")
+    kol = next(q for q in d.sahne_sorulari(bas, "He carries the brown puppy.", KOPEK) if q[0] == "kol")
+    assert d.onarim_metni(bas, kol, KOPEK).startswith("The man holds the brown puppy with both arms")
+    assert "the same man and the same puppy" in d.onarim_metni(bas, kol, KOPEK)
+    robot = "A small copper robot with one glowing amber eye. A workshop."
+    assert "robot has exactly one single glowing amber eye, in" in d.onarim_metni(robot, d.ana_sorulari(robot)[0])
+    soru = [("eylem", "a", True), ("kol", "b", False), ("el", 2, True)]
+    assert d.kusur([0.4, 0.8, 0.0], soru) == 2 and d.kusur([0.4, 0.8, 1.0], soru) == 0 and d.kusur([0.9, 0.8, 1.0], soru) is None
 
 
 def test_ana_gorsel_de_denetlenir(tmp_path, monkeypatch):

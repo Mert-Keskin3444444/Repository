@@ -3,8 +3,8 @@
 DINOv2 benzerliği (otonom_kareler.olcer_yukle) kahramanın aynı kaldığını görür, sahnenin çizilip çizilmediğini görmez: yüzlerce askerin
 gemi çektiği sahnede yalnız kahraman, denizde yürüyen adam iskelede, köpeği kucaklayan adam üç kollu çizildiğinde de kare geçiyordu.
 Burada görüntüyü okuyan bir model aynı kareye metinden türetilen evet/hayır soruları alır; doğru cevabın olasılığı karenin notudur.
-Elleri ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük kare başka tohumla yeniden
-çizilir, en iyisi seçilir. Modeller diskte yoksa denetim atlanır, iş durmaz.
+Elleri ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük karenin
+önce yalnız kusuru düzelttirilir (onarim_metni), olmazsa kare başka tohumla baştan çizilir, en iyisi seçilir. Modeller diskte yoksa denetim atlanır, iş durmaz.
 """
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ SARKAN_KOL = "One arm of the {} holds {}. Is another arm of the same {} hanging 
 # 24 Aralık'ta gerçek karelerde ölçüldü. Eylem: 0,45'in altında kalan 11 karenin her birinde cümlenin bir parçası gerçekten eksikti (askerler,
 # at sürüsü, açılan sandık, geriye bakış). Kişi sayısı: sağlam karelerde en az 0,76, fazla kişili karede 0,00. Sarkan kol: üç kollu karede 0,84,
 # 17 sağlam karede en çok 0,65. Göz: iki gözlü robotta 0,00, tek gözlüde en az 0,66.
+AYNI = ("Keep everything else exactly the same: the same {} with the same face and the same clothes, the same objects, the same camera angle, "
+        "the same background and the same light.")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5}
 _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
              r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
@@ -89,7 +91,7 @@ def _kisi_sorulari(n: int, hayvan: bool = False) -> list[tuple[str, str | int, b
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" türünde soru, en çok kaç el
     görünebileceğidir."""
-    kahraman, dunya = (k._cumleler(bas) or [""])[0], " ".join(k._cumleler(bas)[1:])
+    kahraman = (k._cumleler(bas) or [""])[0]
     s = _kisi_sorulari(n) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
@@ -98,6 +100,8 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
 
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
+    if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
+        return []
     ozel = k.tek_olcek(ozel, bas)
     eylem = next((c for c in k._cumleler(ozel) if not k.BASKA_YER.match(c) and not k.KAMERA.search(_KAMERAYA.sub(" ", c))), "")
     if "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
@@ -118,6 +122,31 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
 def notu(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> tuple[float, bool]:
     """(karenin notu, bütün eşikleri geçti mi). dogru: her sorunun doğru cevabının olasılığı."""
     return (sum(dogru) / len(dogru) if dogru else 1.0), all(p >= ESIK[tur] for p, (tur, _, _) in zip(dogru, soru))
+
+
+def kusur(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> int | None:
+    """Eşiğinin en çok altında kalan sorunun sırası; hepsi geçtiyse None."""
+    return min((i for i, p in enumerate(dogru) if p < ESIK[soru[i][0]]), key=lambda i: dogru[i] - ESIK[soru[i][0]], default=None)
+
+
+def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") -> str:
+    """Kusurlu kareye bakılarak yalnız kusuru düzelttiren metin; yüz, duruş ve yer aynı kalır."""
+    tur, ne, _ = soru
+    ad, iki = k._ad(bas) or "character", ne in (4, KAC_KISI[2])
+    if tur == "eylem":
+        ne_olsun = f"Change the image so that it shows this: {ne[ne.index(chr(34)) + 1:-1]}"
+    elif tur == "goz":
+        # Gözün tarifi yazılmayınca parlayan kehribar göz beyaz bir göz oldu
+        renk = m[1].strip() + " " if (m := k.TEK_GOZ.search(bas)) and m[1] else ""
+        ne_olsun = f"The {ad} has exactly one single {renk}eye, in the middle of its face. Remove the other eye."
+    elif tur == "kisi":
+        ne_olsun = f"{'There are exactly two people' if iki else f'The {ad} is the only person'} in the image. Remove every other person."
+    elif tur == "kol":
+        ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "
+                    "Remove the third arm that hangs down at the side of the body.")
+    else:
+        ne_olsun = f"{'Each person' if iki else f'The {ad}'} has exactly two arms and two hands. Remove the extra hand and the extra arm."
+    return f"{ne_olsun} {AYNI.format(ad + (f' and the same {k._ad(ikinci)}' if ikinci else ''))}"
 
 
 def el_say(kutular: list[tuple[float, list[float], str]], w: int, h: int) -> int:
