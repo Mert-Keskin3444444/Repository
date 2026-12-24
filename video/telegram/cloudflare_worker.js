@@ -966,7 +966,8 @@ const YEDEK_KAMERA = [
 // sürprizin kendisi: "onem" ikinci kişiyi ve finaldeki ana nesneyi anlatan cümleyi korur.
 const ISIK_CUMLESI = /\b(?:light|lit|backlit|shadows?|glow\w*|silhouette\w*)\b/i;
 const ON_PLAN = /\b(?:foreground|background|behind|beyond|in the distance)\b/i;
-const YORUM_KUYRUGU = /^((?:\S+\s+){3,}\S+?),\s+[a-z]+ing\s[^,.!?]*(?=[.!?]*$)/;
+// "-ing" sözünden sonra belirteç ya da edat aranır: "along the cold, glistening rope" ortadan kesilip yarım kalmasın.
+const YORUM_KUYRUGU = /^((?:\S+\s+){3,}\S+?),\s+[a-z]+ing\s+(?:the|an?|his|her|its|their|it|him|them|every|each|one|in|into|on|onto|at|from|to|over|across|through|against|along|around|behind|past|toward|towards|under|off|down|up|away|out|back)\b[^,.!?]*(?=[.!?]*$)/;
 const cumleDegeri = (c, i) => (i < 3 ? 70 - i * 10 : ISIK_CUMLESI.test(c) ? 45 : ON_PLAN.test(c) ? 20 : 10);
 function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = [], onem = () => 0) {
   const birlestir = (x) => [karakter, dunya, ...ekler, x.join(" ").replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".";

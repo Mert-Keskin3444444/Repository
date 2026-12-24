@@ -1690,6 +1690,10 @@ test("sınır aşılınca önce doku ve ön plan düşer, ışık ve finaldeki e
   }
   // Finalin izi (açılmış branda) yalnız son sahnede öne geçer.
   assert.ok(prompt[2].includes(BRANDA), prompt[2]);
+  // Virgülden sonraki sıfat yorum değildir: cümle ortasından kesilmez, ya bütün kalır ya bütün düşer.
+  const SIFAT = "His bare hands slide along the cold, glistening rope of the heavy old boat.";
+  const { prompt: sifatli } = await kos({}, `Soaked, he hauls the thick hemp rope hand over hand, shoulders heaving, heels digging into the wet granite slabs of the pier. ${SIFAT} Rain hammers the worn, creaking planks of the old wooden pier all around him. ${DOKU} ${ON} ${BRANDA} ${ISIK} Waist-up medium handheld shot, 40mm lens, eye-level, drifting forward with his pull, focus on his hands and shoulders.`);
+  for (const x of sifatli.slice(1)) assert.ok(x.includes(SIFAT) && x.includes("the worn, creaking planks of the old wooden pier") && !x.includes(DOKU), x);
   // Yazara ve editöre aynı boy söylenir; ikinci kişinin tarifi yer kapladığı için onun sahnesi daha kısadır.
   const boylar = istek.slice(1, 3).map((x) => x.match(/(\d+)-(\d+) kelime \(ikinci kişinin geçtiği sahnede (\d+)-(\d+) kelime\)/).slice(1).map(Number));
   assert.deepEqual(boylar[0], boylar[1]);
