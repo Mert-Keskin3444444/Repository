@@ -1595,6 +1595,26 @@ test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci ki�
   assert.ok(nesne.split(" ").length <= 26 && nesne.includes("dark brown and soaked"), nesne);
 });
 
+test("koşan kuryenin cümlesi başta kalır: öne yalnız öznesi kahraman olan cümle alınır, sabit tarifte duygu kalmaz", async () => {
+  const uret = async (prompt) => {
+    const p = paket(3);
+    p.karakter = "A young man in his early twenties, lean and wiry build, pale skin, short messy brown hair, brown eyes, wearing a soaked olive green jacket with a bright red zipper pull, carrying a white box on his back, breathless and desperate.";
+    p.sahneler[0].prompt = prompt;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].sahne_promptlari[0];
+  };
+  const KOSU = "The young courier sprints across the wet rooftops, legs driving hard against the slick concrete.";
+  const KUTU = "The white box strapped to his back vibrates rapidly as he keeps his pace.";
+  const KAMERA = "A handheld tracking shot follows him from behind, the background softly blurred.";
+  const sirali = await uret(`${KOSU} ${KUTU} ${KAMERA}`);
+  assert.ok(sirali.indexOf(KOSU) > 0 && sirali.indexOf(KOSU) < sirali.indexOf(KUTU), sirali);
+  assert.ok(sirali.includes("carrying a white box on his back. "), sirali);
+  const su = "Dark water crashes over the parapet and floods the narrow path.";
+  const one = await uret(`${su} ${KUTU} He sprints across the wet rooftops, legs driving hard against the concrete. ${KAMERA}`);
+  assert.ok(one.indexOf("He sprints") > 0 && one.indexOf("He sprints") < one.indexOf(su), one);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };

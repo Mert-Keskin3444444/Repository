@@ -823,7 +823,9 @@ const OKUNAN = /\b\d[\d.,]*\s*(?:TL|liras?|dollars?|USD|euros?)\b|[$€₺]\s*\d
 const IS_ADI = /\b(?:engineer|worker|teacher|mechanic|electrician|technician|baker|driver|guard|artist|musician|builder|carpenter|fisherman|writer|courier|officer|firefighter|programmer|shopkeeper|waiter|waitress|keeper|watchmaker|librarian|miner|diver)$/i;
 // "eyes staring with desperate focus" sabit tarifte kalırsa kahraman sevindiği finalde de aynı yüzle çizilir.
 const DONUK_IFADE = /(\beyes)\s+(?:staring|gazing|glaring|peering|squinting|narrowed|wide|filled|full|brimming|burning|blazing|glinting|locked|fixed)\b(?:(?!\s+and\s+(?:an?|his|her|its|the)\b)[^,.])*/gi;
-const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(tarif.replace(DONUK_IFADE, "$1")));
+// Gerçek modelden: "..., carrying a white box strapped to his back, breathless and desperate."
+const DUYGU_EKI = /,\s*(?:and\s+)?(?:(?:breathless|desperate|determined|terrified|scared|frightened|exhausted|anxious|worried|sad|angry|happy|hopeful|tense|panicked)(?:,\s*|\s+and\s+|\s+but\s+)?)+(?=[.,]|$)/gi;
+const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "")));
 // "Old fisherman, 70s, white beard": başında "an", yaşında "in his" olmayan tarif etiket listesi gibi okunur.
 const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();
@@ -852,17 +854,20 @@ const cinsiyetiAc = (tarif) =>
     })
     .replace(/^(A (wo)?man(?: working as an? [\w -]+)?), (?:in (?:his|her) )?((?:early|mid|late)[- ]?(?:twenties|thirties|forties|fifties|sixties|\d0s))\b/i, (_, k, f, yas) => `${k} in ${f ? "her" : "his"} ${yas}`);
 // Sahnenin ilk cümlesi eylemdir ve öznesi kahraman olmalı; değilse kahramanla başlayan sonraki cümle öne alınır.
+const ozelAd = (tarif) => tarif.match(/^(?!An?\b|The\b|Two\b|Three\b)\p{Lu}\p{Ll}+/u)?.[0];
 const kahramanOzne = (c, tarif) => {
-  const ad = tarif.match(/^(?!An?\b|The\b|Two\b|Three\b)\p{Lu}\p{Ll}+/u)?.[0];
+  const ad = ozelAd(tarif);
   if (/\b(?:he|she|him)\b|^(?:his|her)\b/i.test(c) || (ad && c.includes(ad))) return true;
   if ((COGUL.test(tarifBasi(tarif)) && ONLAR.test(c)) || kendiIsi(c, tarif)) return true;
   const genc = COCUK.test(tarif);
-  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}`, "gi"))].some((m) => !/^['’]s\b/.test(c.slice(m.index + m[0].length)) && (genc || !COCUK.test(m[0])));
+  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}|${IS_SOZU.source}`, "gi"))].some((m) => !/^['’]s\b/.test(c.slice(m.index + m[0].length)) && (genc || !COCUK.test(m[0])));
 };
+// Öne alınacak cümlenin öznesi kahraman olmalı: "The box strapped to his back vibrates" öne geçince koşan kurye ikinci cümleye düştü.
+const OZNESI_KAHRAMAN = new RegExp(`^(?:[^,.]{0,60},\\s+)?(?:(?:he|she|his|her)\\b|(?:the|an?|two)\\s+(?:[\\w-]+\\s+){0,3}(?:${INSAN.source}|${MESLEK.source}|${IS_SOZU.source}))`, "i");
 const kahramanOne = (metin, tarif) => {
   const c = cumlele(metin);
   if (kahramanOzne(c[0], tarif)) return metin;
-  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && kahramanOzne(x, tarif));
+  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && (OZNESI_KAHRAMAN.test(x) || x.startsWith(ozelAd(tarif) || "\n")) && kahramanOzne(x, tarif));
   return at < 0 ? metin : [c[at], ...c.filter((_, i) => i !== at)].join(" ");
 };
 // Tarifte olmayan palto ya da ceket yalnız o sahnede belirir.
@@ -1374,7 +1379,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     '"karakter": kahramanın 32-42 kelimelik sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay); giysisinde veya eşyasında dünyanın renklerinde bulunmayan TEK doygun renk olsun. "A man in his ..." gibi cümleyle başla, etiket listesi ve hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: "two feathered wings folded against its body, standing on two taloned feet"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, "arm", "hand", "finger" sözcüklerini hiçbir alanda, olumsuz kalıpta bile ANMA (model anılanı çizer); places, gives, hugs gibi el işi yapmasın: konar, kanadını kapatır, eşyayı gagası, pençesi veya patisiyle tutar ("lands on its two feet", "grips it in its beak"). Çekme, tutma ve taşıma yalnız geniş ya da tam boy çekimde olsun; yakın planında yalnız başı ve gözü hareket eder. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"ikinci": hikâyede ikinci kişi yoksa null; varsa {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the shepherd boy"), "tarif": 15-22 kelimelik görünüm: yaş, saç, yüz, kahramanınkinden farklı giysi ve renkleri}. Geçtiği sahnelere otomatik eklenir. Son sözde görünen kişi ("torunu vardı") ikinci kişidir, null bırakma.\n' +
     '"dunya": 38-50 kelimelik sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; ana nesne burada duruyorsa yalnız yeri ve hikâyenin BAŞINDAKİ hâli ("the lantern hangs unlit on its hook"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
-    '"nesne": hikâyedeki ipucu ya da olayın döndüğü tek eşya: {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the bank card"), "tarif": 10-20 kelimelik görünüm: biçimi, malzemesi, rengi, aşınması ve gerçek boyu ("a thin deep blue plastic card with scratched edges and a small silver chip"; büyük eşyada "man-high", "arm-long")}. Bütünü tek başına kadraja sığan eşya veya araç olsun, yapı, yer ya da kahramanın kendisi değil. Yazı ve rakam yok; sonradan değişecek hâlini (yanık, açık, kırık) buraya yazma, onu prompt söyler; bu tarifi dunya\'da tekrarlama. Geçtiği sahnelere otomatik eklenir; ilk sahnede ve finalde görünsün. Yoksa null.\n' +
+    '"nesne": hikâyedeki ipucu ya da olayın döndüğü tek eşya: {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the bank card"), "tarif": 10-20 kelimelik görünüm: biçimi, malzemesi, rengi, aşınması ve gerçek boyu ("a thin deep blue plastic card with scratched edges and a small silver chip"; "palm-sized", "backpack-sized", büyük eşyada "arm-long", "man-high"; taşınan eşya insan boyunda olmaz)}. Bütünü tek başına kadraja sığan eşya veya araç olsun, yapı, yer ya da kahramanın kendisi değil. Yazı ve rakam yok; sonradan değişecek hâlini (yanık, açık, kırık) buraya yazma, onu prompt söyler; bu tarifi dunya\'da tekrarlama. Geçtiği sahnelere otomatik eklenir; ilk sahnede ve finalde görünsün. Yoksa null.\n' +
     `"sahneler": tam ${n} öğelik dizi; i. öğe hikâyenin i. olayını gösterir: {"yer","prompt"${sade ? "" : ',"ara"'}}.\n` +
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); iki sahnede geçiyorsa cümle harfi harfine aynı olsun. Düşerken, uçarken veya su altında zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"). İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı paragraf. Cümle sırası:\n" +
