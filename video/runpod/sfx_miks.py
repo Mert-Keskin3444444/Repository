@@ -591,12 +591,12 @@ def _uret(uretici, metin, saniye, tohum, bant, kategori, tip):
 
 
 def dongu(x, n, capraz=SR // 2):
-    """x'i çapraz geçişli döngüyle n örneğe uzatır."""
+    """x'i ([n] ya da stereo [n, 2]) çapraz geçişli döngüyle n örneğe uzatır."""
     if len(x) >= n:
         return x[:n]
     capraz = min(capraz, len(x) // 4)
     out = x.copy()
-    rampa = np.linspace(0, 1, capraz, dtype=np.float32)
+    rampa = np.linspace(0, 1, capraz, dtype=np.float32).reshape(-1, *[1] * (x.ndim - 1))
     while len(out) < n:
         out[-capraz:] = out[-capraz:] * (1 - rampa) + x[:capraz] * rampa
         out = np.concatenate([out, x[capraz:]])
@@ -1449,42 +1449,48 @@ def adim_hazirla(video, olaylar, sure, uretici=None):
 
 
 # Sahne geçiş SFX'i (Faz K M5): çok sahneli Shorts'ta her sahne kesim anına kısa, yumuşak bir "whoosh".
-# Üretici model gerekmez: tohumlu gürültü + yükselen alçak geçiren + Hann zarfı (0.28 sn). Seviye konuşmanın
-# RMS'ine göre GECIS_DB (-12 dB); konuşma yoksa sabit referans. Tek seferlik olay gibi kısılmaz.
-GECIS_SN = 0.28
+# Üretici model gerekmez: tohumlu gürültü + tizleşerek kayan bant + kesmeye doğru yükselen zarf + soldan sağa (sıradaki
+# kesmede sağdan sola) geçiş. Seviye konuşmanın RMS'ine göre GECIS_DB; konuşma yoksa sabit referans. Tek seferlik olay
+# gibi kısılmaz. AudioSet dinleyicisi (AST) bunu 0,54 güvenle "whoosh" diye duyuyor; önceki 0,28 sn'lik mono ses 0,16'ydı.
+GECIS_SN = 0.5
+GECIS_TEPE = 0.8                # sesin en güçlü anı, sürenin payı olarak
+GECIS_SON = 0.04                # kesmeden sonra kalan kuyruk (sn)
 GECIS_DB = -12.0
 GECIS_REF_RMS = 0.08
 
 
 def gecis_sesi(sr=SR, sure=GECIS_SN, tohum=77):
-    """Birim RMS'li yumuşak geçiş sesi: dizi uzunluğu sure*sr. Başı ve sonu sıfıra iner (tık yok)."""
-    n = int(round(sure * sr))
-    g = np.random.RandomState(tohum).standard_normal(n).astype(np.float64)
-    t = np.linspace(0.0, 1.0, n)
-    fc = 250.0 * (14.0 ** t)                    # 250 Hz -> 3.5 kHz süpürme
-    a = 1.0 - np.exp(-2.0 * np.pi * fc / sr)
-    y = np.empty(n)
-    d = 0.0
-    for i in range(n):
-        d += a[i] * (g[i] - d)
-        y[i] = d
-    y *= np.hanning(n) ** 1.5
-    y -= y.mean()
+    """Birim RMS'li yumuşak stereo geçiş sesi [sure*sr, 2]. Başı ve sonu sıfıra iner (tık yok); tohum tekse sağdan sola geçer."""
+    n, pencere = int(round(sure * sr)), 1024
+    g = np.random.RandomState(tohum).standard_normal(n + 2 * pencere)
+    w = np.hanning(pencere + 1)[:pencere]
+    f = np.maximum(np.fft.rfftfreq(pencere, 1 / sr), 20.0)
+    y = np.zeros(len(g))
+    for b in range(0, n + pencere, pencere // 4):
+        t = np.clip((b - pencere / 2) / n / GECIS_TEPE, 0.0, 1.15)
+        fc = 300.0 * (1600.0 / 300.0) ** min(t, 2 - t)      # 300 Hz -> 1,6 kHz -> tepeden sonra az iner
+        suz = np.exp(-0.5 * np.log2(f / fc) ** 2) + 0.3 * (f < fc) * np.sqrt(f / fc)
+        y[b:b + pencere] += np.fft.irfft(np.fft.rfft(g[b:b + pencere] * w) * suz, pencere) * w
+    t = np.arange(n) / n
+    zarf = np.where(t < GECIS_TEPE, np.expm1(3.2 * t / GECIS_TEPE) / np.expm1(3.2),
+                    np.cos(np.pi / 2 * np.clip((t - GECIS_TEPE) / (1 - GECIS_TEPE), 0, 1)) ** 2)
+    yer = np.clip(t / GECIS_TEPE, 0, 1)
+    aci = np.pi / 2 * (0.18 + 0.64 * (1 - yer if tohum % 2 else yer))
+    y = (y[pencere:pencere + n] * zarf)[:, None] * np.stack([np.cos(aci), np.sin(aci)], 1)
     return (y / (np.sqrt(np.mean(y ** 2)) or 1.0)).astype(np.float32)
 
 
 def gecis_izi(ses, n, gecis_sn, konusma_var, sr=SR):
-    """Her kesim anına (sn) geçiş sesini yerleştirir: tepe kesimden ~0.04 sn önce biter, yeni sahne temiz başlar.
-    Seviye: konuşma RMS'i + GECIS_DB (konuşma yoksa GECIS_REF_RMS + GECIS_DB). Çıktı n örnek."""
-    iz = np.zeros(n, np.float32)
+    """Her kesim anına (sn) geçiş sesini yerleştirir: ses kesmeye doğru yükselir, kesmeden GECIS_SON sonra biter; her kesmenin
+    sesi başkadır. Seviye: konuşma RMS'i + GECIS_DB (konuşma yoksa GECIS_REF_RMS + GECIS_DB). Çıktı stereo [n, 2]."""
+    iz = np.zeros((n, 2), np.float32)
     ref = rms(ses) if konusma_var else GECIS_REF_RMS
     hedef = ref * 10 ** (GECIS_DB / 20)
-    w = gecis_sesi(sr) * hedef
-    for an in sorted({round(float(a), 3) for a in gecis_sn if 0.2 < float(a) < n / sr - 0.1}):
-        bas = max(0, int(round((an - GECIS_SN + 0.04) * sr)))
+    for i, an in enumerate(sorted({round(float(a), 3) for a in gecis_sn if GECIS_SN <= float(a) < n / sr - 0.1})):
+        w = gecis_sesi(sr, tohum=76 + i) * hedef
+        bas = max(0, int(round((an + GECIS_SON - GECIS_SN) * sr)))
         m = min(len(w), n - bas)
-        if m > 0:
-            iz[bas:bas + m] += w[:m]
+        iz[bas:bas + m] += w[:m]
         print(f"[sfx] geçiş SFX {an:.2f} sn (whoosh {GECIS_SN:.2f} sn, {GECIS_DB:g} dB re konuşma)")
     return iz
 
@@ -1606,7 +1612,7 @@ def karistir(video, olaylar, out, uretici=None, mmaudio=None, denetle=None, kayn
         # Eksik sahne: yalnız ayrı izdeki adım sesi vardı, yatağı sessiz kalır
         yatak += yatak_rampalari(sahne_birlestir([sahne_parcalari.get(i, np.zeros(1, np.float32)) for i in range(len(sahne))], sinir, n))
     if gecis_sn:
-        efekt = efekt + gecis_izi(ses, n, gecis_sn, konusma_var)
+        efekt = efekt + gecis_izi(ses, n, gecis_sn, konusma_var).sum(1) / np.sqrt(2)
     t_mux = time.time()
     mix = ses + efekt + yatak * ducking_kazanci(ses, n)
     muzik_ref = None

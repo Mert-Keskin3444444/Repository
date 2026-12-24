@@ -213,8 +213,9 @@ def test_her_tonun_anlaticisi_ve_muzigi_var():
     var = {k["dosya"] for tur in katalog.values() for k in tur}
     assert not uyarilar
     for ad, ruh in oa.RUHLAR.items():
-        assert len(ruh.muzik) >= 2 and {m + ".opus" for m in ruh.muzik} <= var, ad
+        assert len(ruh.muzik) >= 3 and {m + ".opus" for m in ruh.muzik} <= var, ad
         assert (oa.ANLATICILAR / f"{ad}.wav").stat().st_size > 100_000, ad
+    assert {m + ".opus" for ruh in oa.RUHLAR.values() for m in ruh.muzik} == var           # depoda hiç çalınmayan parça durmaz
 
 
 def test_satirlar_okunabilir_hale_gelir():
@@ -281,6 +282,14 @@ CUMLELER = ["Kuklacının pusulası kırıldı, gökyüzü sustu.", "Yıllarca a
 HIKAYE = [(.4, 0), (1.3, 1), (.35, 0), (1.2, 1), (.6, 0), (1.9, 1), (.7, 0), (1.8, 1), (.3, 0)]   # virgül durağı sınır sanılmamalı
 
 
+def _model(sr, metin, bolumler=None, yarim=False):
+    """Sahte ses modeli: metinde kapanış cümlesi varsa onu da okur. yarim: okuduğunun son hecesini bitirmeden durur."""
+    import otonom_tts as t
+    b = [*(bolumler or HIKAYE), *([(.4, 0), (1.5, 1), (.3, 0)] if metin.endswith(" " + t.KUYRUK) else [])]
+    x = _soz(sr, *b)
+    return x[:-int(.45 * sr)] if yarim else x
+
+
 def test_tek_nefes_anlatim_cumle_sinirindan_bolunur():
     import otonom_tts as t
     sr = 16000
@@ -292,13 +301,50 @@ def test_tek_nefes_anlatim_cumle_sinirindan_bolunur():
 def test_sifirdan_baslayan_ilk_hece_yeniden_okutulur():
     import otonom_tts as t
     sr, istenen = 16000, []
-    iyi, kotu = _soz(sr, *HIKAYE), _soz(sr, *HIKAYE[1:])
 
     def uret_(m):
         istenen.append(m)
-        return kotu if len(istenen) == 1 else iyi
+        return _model(sr, m, HIKAYE[1:] if len(istenen) == 1 else None)
     p, uyari = t.anlat(uret_, CUMLELER, sr, 1, True)
-    assert len(istenen) == 2 and istenen[0] == " ".join(CUMLELER) and not uyari and len(p) == 3
+    assert len(istenen) == 2 and istenen[0] == " ".join([*CUMLELER, t.KUYRUK]) and not uyari and len(p) == 3
+
+
+def test_son_hece_hic_yutulmaz_kapanis_cumlesi_duyulmaz():
+    import otonom_tts as t
+    sr, istenen = 16000, []
+
+    def uret_(m):
+        istenen.append(m)
+        return _model(sr, m, yarim=True)                                                      # model hep son heceyi bitirmeden duruyor
+    p, uyari = t.anlat(uret_, CUMLELER, sr, 1, True)
+    assert len(istenen) == 1 and not uyari and len(p) == 3
+    hikaye = sum(d for d, _ in HIKAYE)
+    assert hikaye - .3 < sum(map(len, p)) / sr < hikaye + .4                                  # son söz tam, ardındaki cümle yok
+    p, uyari = t.anlat(uret_, CUMLELER, sr, 1, False)                                         # yedek motorda cümle eklenmez
+    assert t.KUYRUK not in istenen[-1] and "yarıda" in uyari[0]
+
+
+@pytest.mark.parametrize("soz,hiz", [("Ama geç kalmıştı.", 14), ("Bir varmış bir yokmuş, minik bir tavşan.", 9)])
+def test_kisa_soz_kapanis_cumlesiyle_reddedilmez(soz, hiz):
+    import otonom_tts as t
+    sr, istenen = 16000, []
+
+    def uret_(m):
+        istenen.append(m)
+        return _model(sr, m, [(.3, 0), (len(soz) / hiz, 1), (.3, 0)])
+    p, uyari = t.anlat(uret_, [soz], sr, 1, True)
+    assert len(istenen) == 1 and not uyari and abs(len(p[0]) / sr - len(soz) / hiz - .6) < .3
+
+
+def test_kapanis_cumlesi_ayrilamiyorsa_son_denemeler_onsuz_okunur():
+    import otonom_tts as t
+    sr, istenen = 16000, []
+
+    def uret_(m):
+        istenen.append(m)
+        return _soz(sr, *HIKAYE)
+    p, uyari = t.anlat(uret_, CUMLELER, sr, 1, True)
+    assert [t.KUYRUK in m for m in istenen] == [True] * (t.DENEME - 3) + [False] and not uyari and len(p) == 3
 
 
 def test_bolunemeyen_anlatim_satir_satir_okunur():
@@ -306,6 +352,29 @@ def test_bolunemeyen_anlatim_satir_satir_okunur():
     sr = 16000
     p, uyari = t.anlat(lambda m: _soz(sr, (.3, 0), (len(m) / 14, 1), (.3, 0)), CUMLELER, sr, 1, True)
     assert len(p) == 3 and "satır satır" in uyari[0]
+
+
+def test_en_dogal_ve_anlasilir_okuma_secilir(capsys):
+    import otonom_tts as t
+    sr, okuma = 16000, []
+
+    def uret_(m):
+        okuma.append(_model(sr, m) * (1 - .1 * len(okuma)))
+        return okuma[-1]
+
+    class Dinleyici:
+        def puan(self, parcalar, sr_, metinler):
+            assert sr_ == sr and metinler == CUMLELER and len(parcalar) == 3
+            i = [np.array_equal(np.concatenate(parcalar)[:len(x)], x[:sum(map(len, parcalar))]) for x in okuma].index(True)
+            return [t.puanla([4.2, 4.0, 4.1], .95), t.puanla([4.8, 4.8, 4.8], .4), t.puanla([4.5, 4.4, 4.5], .97)][i], str(i)
+    p, uyari = t.anlat(uret_, CUMLELER, sr, 1, True, aday=3, dinleyici=Dinleyici)
+    assert len(okuma) == 3 and not uyari and np.array_equal(p[0], okuma[2][:len(p[0])])      # en doğalında kelime yutulmuş
+    assert t.puanla([4.5, 4.5, 3.2], 1) < t.puanla([4.2, 4.2, 4.2], 1)                       # tek kötü cümle ortalamada gizlenmez
+
+    def bozuk():
+        raise OSError("ağ yok")
+    p, uyari = t.anlat(uret_, CUMLELER, sr, 1, True, aday=2, dinleyici=bozuk)                 # puanlama düşerse ses yine çıkar
+    assert len(okuma) == 5 and not uyari and np.array_equal(p[0], okuma[3][:len(p[0])]) and "ağ yok" in capsys.readouterr().err
 
 
 def test_anlatim_anlatici_kaydinin_devami_olarak_okunur(tmp_path, monkeypatch):
@@ -319,14 +388,16 @@ def test_anlatim_anlatici_kaydinin_devami_olarak_okunur(tmp_path, monkeypatch):
 
         def generate(self, **k):
             cagri.append(k)
-            return _soz(sr, *HIKAYE)
+            return _model(sr, k["text"])
     monkeypatch.setitem(sys.modules, "voxcpm", types.SimpleNamespace(VoxCPM=types.SimpleNamespace(from_pretrained=lambda **k: Model())))
     is_ = {"motor": "voxcpm2", "tohum": 1, "kayit": "korku.wav", "kayit_sozu": "Sessiz olun!",
            "satirlar": [{"metin": m, "out": str(tmp_path / f"{i}.wav")} for i, m in enumerate(CUMLELER)]}
+    puanlanan = []
+    monkeypatch.setattr(t, "Dinleyici", lambda: types.SimpleNamespace(puan=lambda p, sr, m: (puanlanan.append(m) or 0, "")))
     s = t.uret(is_)
-    assert not s["uyarilar"] and len(cagri) == 1
+    assert not s["uyarilar"] and len(cagri) == len(puanlanan) == t.ADAY
     assert cagri[-1]["prompt_text"] == "Sessiz olun!" and cagri[-1]["prompt_wav_path"] == cagri[-1]["reference_wav_path"] == "korku.wav"
-    assert cagri[-1]["text"] == " ".join(CUMLELER)                      # stil tarifi hikâyeye karışmaz, sesli okunmaz
+    assert cagri[-1]["text"] == " ".join([*CUMLELER, t.KUYRUK])          # stil tarifi hikâyeye karışmaz, sesli okunmaz
     x, _ = sf.read(tmp_path / "0.wav")
     assert np.max(np.abs(x[:int(.08 * sr)])) < 0.01 < np.max(np.abs(x[int(.1 * sr):int(.2 * sr)]))   # ilk heceden önce pay
 
@@ -345,7 +416,7 @@ def test_miks_hedef_seviyede_ve_ilk_soz_gecis_altinda_kalmaz(tmp_path, monkeypat
     satirlar = [(i, y, 4.02) for i, y in enumerate(yollar)]
     yer = oa.yerlesim_hesapla([0, 5], [4.02, 4.02], 10)
     kesmeler = []
-    monkeypatch.setattr(sm, "gecis_izi", lambda ses, n, k, v: kesmeler.extend(k) or np.zeros(n, np.float32))
+    monkeypatch.setattr(sm, "gecis_izi", lambda ses, n, k, v: kesmeler.extend(k) or np.zeros((n, 2), np.float32))
     oa.miks_yaz(satirlar, yer, "sinematik", [5.0], str(tmp_path / "m.wav"))
     lufs, tepe = sm.ses_olc(mk.oku(str(tmp_path / "m.wav"), 2))
     assert abs(lufs - oa.HEDEF_LUFS) < 0.5 and tepe <= -1.0

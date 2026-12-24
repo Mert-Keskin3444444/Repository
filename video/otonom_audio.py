@@ -53,7 +53,7 @@ _TARZ_RUHU = {
 
 
 class Ruh(NamedTuple):
-    muzik: tuple[str, ...]      # bu duyguya uyan parçalar (video/muzik altında)
+    muzik: tuple[str, ...]      # bu duyguya uyan parçalar (video/muzik altında); uygunluk CLAP ile 32 tarife karşı ölçüldü
     soz: str                    # anlaticilar/<ad>.wav kaydında söylenen sözün birebir yazısı
 
 
@@ -63,19 +63,20 @@ ANLATICILAR = KOK / "anlaticilar"
 RUHLAR = {
     "korku": Ruh(("gerilim_gizem/0001", "gerilim_gizem/0002", "gerilim_gizem/0003"),
                  "Bu anlatacaklarım geceleri uykunuzu kaçırabilir. Sessiz olun, sakın kıpırdamayın! Siz de duydunuz mu? İşte, yine geldi."),
-    "huzun": Ruh(("sakin_ambiyans/0006", "sakin_ambiyans/0007", "sakin_ambiyans/0008", "sakin_ambiyans/0009"),
+    "huzun": Ruh(("sakin_ambiyans/0006", "sakin_ambiyans/0007", "sakin_ambiyans/0008", "sakin_ambiyans/0009",
+                 "sakin_ambiyans/0019"),
                  "Ona söyleyemediğim o kadar çok şey vardı ki. Keşke bir kez daha sarılabilseydim! Şimdi beni duyuyor mudur? Bilmiyorum, ama hâlâ bekliyorum."),
     "eglence": Ruh(("komik_neseli/0001", "komik_neseli/0002", "komik_neseli/0009", "komik_neseli/0010"),
                    "Arkadaşlar, buna inanamayacaksınız! O kadar komik ki, anlatırken bile gülüyorum. Hazır mısınız? O zaman başlıyoruz!"),
-    "belgesel": Ruh(("sakin_ambiyans/0004", "sakin_ambiyans/0012", "sinematik_epik/0007"),
+    "belgesel": Ruh(("sakin_ambiyans/0013", "sakin_ambiyans/0014", "sinematik_epik/0003"),
                     "Gökyüzüne hiç gerçekten baktınız mı? Orada akıl almaz bir şey var! Ve her şey, işte o gece, tek bir ışıkla başladı."),
-    "huzur": Ruh(("sakin_ambiyans/0001", "sakin_ambiyans/0003", "sakin_ambiyans/0004"),
+    "huzur": Ruh(("sakin_ambiyans/0001", "sakin_ambiyans/0003", "sakin_ambiyans/0015", "sakin_ambiyans/0016"),
                  "Şimdi derin bir nefes alın. Rüzgârın sesini duyuyor musunuz? Acele etmeyin, bugün hiçbir yere yetişmemiz gerekmiyor."),
-    "macera": Ruh(("sinematik_epik/0006", "sinematik_epik/0008"),
+    "macera": Ruh(("sinematik_epik/0006", "sinematik_epik/0008", "sinematik_epik/0009", "sinematik_epik/0010"),
                   "Artık geri dönüş yoktu! Arkamızda alevler, önümüzde uçurum. Atlayacak mıydık? Bir an bile düşünmeden koşmaya başladık!"),
-    "masal": Ruh(("sakin_ambiyans/0010", "sakin_ambiyans/0011"),
+    "masal": Ruh(("sakin_ambiyans/0010", "sakin_ambiyans/0011", "sakin_ambiyans/0017", "sakin_ambiyans/0018"),
                  "Bir varmış, bir yokmuş. Uzak bir ormanda minicik bir tavşan yaşarmış! Peki, bu tavşanın sırrı neymiş? Gelin, birlikte öğrenelim."),
-    "sinematik": Ruh(("sinematik_epik/0002", "sinematik_epik/0003", "sinematik_epik/0007"),
+    "sinematik": Ruh(("sinematik_epik/0002", "sinematik_epik/0003", "sinematik_epik/0007", "sinematik_epik/0011"),
                      "Bazı hikâyeler vardır, insanın yüreğine dokunur. İşte bu da onlardan biri! Peki, dinlemeye hazır mısınız?"),
 }
 
@@ -315,6 +316,7 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
              parca_promptlari: list[str] = ()) -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir."""
+    import muzik_kutuphanesi as mk
     import sfx_miks as sm
 
     n = int(round(yer.sure * SR))
@@ -329,20 +331,21 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
     nefes = son_nefes(ses, sahne_kesmeleri) if satirlar else None
     if nefes is not None:
         muzik *= nefes[:, None]
-    mix = ses.copy()                    # ortadaki sesler; müzik stereo olarak sonra eklenir
+    mix = ses[:, None] + muzik          # söz ortada; müzik, ortam ve geçiş sesi stereo
     try:
         import otonom_ortam
         ortam = otonom_ortam.plan(list(parca_promptlari)) if parca_promptlari else []
         if any(ortam):
-            mix = mix + otonom_ortam.iz(ses, ortam, [i * PARCA_SN * yer.uzatma for i in range(len(ortam))], SR, _wav_oku, tohum)
+            mix = mix + otonom_ortam.iz(ses, ortam, [i * PARCA_SN * yer.uzatma for i in range(len(ortam))], SR, lambda yol: mk.oku(yol, 2), tohum)
             bilgi += ", ortam " + "+".join(dict.fromkeys(a for s in ortam for a, _, _ in s))
     except Exception as exc:        # ortam sesi süstür: kayıt eksik ya da bozuksa video onsuz çıkar
         bilgi += f", ortam sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
-    # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın
-    sessiz = [k for k in (sahne_kesmeleri if nefes is None else sahne_kesmeleri[:-1]) if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + 0.04) * SR)]) > 0.01)]
+    # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın (sesin kesmeden 0,3 sn öncesine kadarki başı duyulmayacak kadar kısık)
+    sessiz = [k for k in (sahne_kesmeleri if nefes is None else sahne_kesmeleri[:-1])
+              if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + sm.GECIS_SON) * SR)]) > 0.01)]
     if sessiz:
         mix = mix + sm.gecis_izi(ses, n, sessiz, bool(satirlar))
-    mix = yayin_seviyesi(mix[:, None] + muzik)
+    mix = yayin_seviyesi(mix)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
                     "-c:a", "pcm_s24le", out_wav], input=mix.astype(np.float32).tobytes(), check=True)
     return bilgi

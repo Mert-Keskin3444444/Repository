@@ -49,11 +49,20 @@ _SAHTE = re.compile("|".join((
     # Camdan, duvardan ya da yüzden süzülen su dere değildir (0x5t4fmc: "a thin stream that runs down the glass")
     r"\bstreams?\b[^.,;]{0,40}\b(?:down (?:(?:the|a|an|its) (?:(?!canyon|cliff|rock|mountain)[\w-]+ )?(?:glass|windows?|windowpanes?|windshield|panes?|walls?|desk|table|mirror|screen)"
     r"|(?:his|her|its|their) (?:[\w-]+ )?(?:face|cheeks?|forehead|skin|chin|neck|arms?|back|coat|sleeves?|helmet|visor))|from (?:the|a) (?:[\w-]+ )?(?:faucet|tap|pipe|kettle|bottle))\b",
+    # Kalabalık olmayan kalabalık, meyhane olmayan bar, yolcusuz tren
+    r"\bcrowds? of (?!(?:\w+ )?(?:people|onlookers|shoppers|commuters|tourists|men|women|children|kids|villagers|townspeople|passengers|fans|students|workers|strangers)\b)\w+",
+    r"\b(?:stock|flea|black|job|housing) markets?\b|\btoy (?:trains?|trams?)\b|\bsteam (?:trains?|engines?|locomotives?)\b|\b(?:candy|chocolate|gold|iron|metal|steel|snack|health|progress|handle) bars?\b",
     r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
     r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
 _ESINTI = r"winds?|windy|windswept|gusts?|blizzard|sandstorm|dust storm"
 _KELIME = {
+    "tren": r"(?:inside|aboard|on|in) (?:a|an|the) (?:[\w-]+ ){0,3}(?:train|subway|metro|tram)(?! (?:station|platform|tracks?|depot|yard|bridge|tunnel|entrance|stairs))"
+            r"|(?:train|subway|metro|tram|railway) (?:cars?|carriages?|compartments?|cabins?|interior|seats?)",
+    "lokanta": r"restaurants?|caf(?:e|é)s?|coffee ?(?:shop|house)s?|diners?|taverns?|pubs?|bistros?|canteens?|cafeterias?"
+               r"|(?:in|at|inside|into|behind) (?:a|the) (?:[\w-]+ ){0,2}bar(?! of\b)|(?:crowded|busy|dimly lit|smoky|cocktail|hotel|jazz|beach) bar(?! of\b)",
+    "kalabalik": r"crowds?(?! (?:the|a|an|his|her|its|their|him|them|it|around|into|onto|against|together)\b)|crowded (?:\w+ )?(?:market|square|hall|street|station|plaza|bazaar|room|platform)s?|bazaars?|marketplaces?|market (?:stalls?|squares?|streets?)"
+                 r"|(?:busy|bustling|street|open-air|covered|night|fish|food|farmers'?) markets?|bystanders|onlookers",
     "sualti": r"underwater|undersea|sea ?floor|ocean floor|seabed|coral reefs?|beneath the (?:waves|surface of the (?:sea|ocean))",
     "firtina": r"thunder(?:storms?|claps?)?|lightning|storm|stormy|rainstorms?|hurricane|typhoon|tempest",
     "yagmur": r"rain(?:s|y|fall|drops?)?|it(?:'s| is| was) (?:still |now )?raining|downpour|drizzl\w+",
@@ -72,6 +81,8 @@ _ESINTI = re.compile(rf"\b(?:{_ESINTI})\b", re.I)
 _UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar)\b", re.I)
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
+_SUSKUN = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic|closed|silent|quiet|hushed|motionless|frozen in place|after closing|not a soul)\b", re.I)
+_DURAN_TREN = re.compile(r"\b(?:abandoned|derelict|wrecked|rust(?:ed|ing|y)|overgrown|parked|stationary|stopped|motionless|derailed|museum|model)\b", re.I)
 _AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)
 _GECE = re.compile(r"\b(?:night|midnight|moonlit|moonlight|nighttime)\b", re.I)
 _ACIK = re.compile(r"\b(?:clear|cloudless|sunny|bright blue) (?:\w+ )?sk(?:y|ies)\b|\bbright sun(?:ny|light|shine)?\b|\bsunny\b", re.I)
@@ -79,20 +90,28 @@ _KIS = re.compile(r"\b(?:snow\w*|winter\w*|frozen|icy|blizzard)\b", re.I)
 _IC = re.compile(r"\b(?:(?!mush|broom|groom|bridegroom)\w*rooms?|studio|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
                  r"|corridor|office|bakery|factory|hospital|apartment|spaceship|spacecraft|submarine|warehouse|theat(?:er|re)|church|prison|cell)\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
-_HAVA, _MEKAN = ("firtina", "yagmur"), ("dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
-_ICERIDE_NET = {"magara", "sualti"}         # sesin kendisi içeride
+_HAVA, _MEKAN = ("firtina", "yagmur"), ("tren", "lokanta", "kalabalik", "dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
+_ICERIDE_NET = {"magara", "sualti", "tren", "lokanta", "kalabalik"}         # sesin kendisi içeride
+_YOLCULU = {"tren", "lokanta", "kalabalik"}
+_DISARISI = re.compile(r"[^,.;]*\b(?:outside|(?:beyond|through|past|out) the [^,.;]*window\w*|far below|in the distance)\b[^,.;]*", re.I)
+_INSAN_DB = {"lokanta": -4.0, "kalabalik": -4.0}        # arkadaki konuşma uğultusu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
 
 
 def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     """[(kayıt, boğuk mu, ek dB)], en çok iki ses. yer: sahnenin geçtiği yerin tarifi, eylem: o sahnede olan."""
     metin = _SAHTE.sub(" ", f"{yer} . {eylem}")
-    var = {ad for ad, k in _KELIME.items() if k.search(metin)}
+    icinde = _DISARISI.sub(" ", metin)              # pencereden görünen çarşı odanın içindeymiş gibi uğuldamaz
+    var = {ad for ad, k in _KELIME.items() if k.search(icinde if ad in _YOLCULU else metin)}
     if _UZAY.search(metin):
         return []
     if _AKVARYUM.search(metin):
         var -= {"sualti", "dalga"}
     if _ISSIZ.search(metin):
         var -= {"trafik"}
+    if _SUSKUN.search(metin) or _YANGIN.search(metin):          # boş lokantada uğultu, yangında sohbet olmaz
+        var -= set(_INSAN_DB)
+    if _DURAN_TREN.search(metin):
+        var.discard("tren")
     if _ACIK.search(yer):                           # açık havada "thunder" bir benzetme ya da ayak sesidir
         var -= set(_HAVA)
     if var & set(_HAVA):                            # fırtınanın ve yağmurun kendi rüzgârı var
@@ -113,7 +132,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     sec = [next((a for a in _HAVA if a in var), None), next((a for a in _MEKAN if a in var), None)]
     if icerde:                                      # önce odanın kendi sesi
         sec.sort(key=lambda a: a not in _ICERIDE_NET)
-    return [(a, icerde and a not in _ICERIDE_NET, IKINCI_DB * i + (IC_DB if icerde and a not in _ICERIDE_NET else 0.0))
+    return [(a, icerde and a not in _ICERIDE_NET, IKINCI_DB * i + _INSAN_DB.get(a, 0.0) + (IC_DB if icerde and a not in _ICERIDE_NET else 0.0))
             for i, a in enumerate(x for x in sec if x)]
 
 
@@ -140,11 +159,12 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
 
 def _bogukla(x: np.ndarray, sr: int) -> np.ndarray:
     f = np.fft.rfftfreq(len(x), 1 / sr)
-    return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (f / IC_KESIM_HZ) ** 4), len(x)).astype(np.float32)
+    return np.fft.irfft(np.fft.rfft(x, axis=0) / np.sqrt(1 + (f / IC_KESIM_HZ) ** 4)[:, None], len(x), axis=0).astype(np.float32)
 
 
 def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: list[float], sr: int, oku, tohum: int = 0) -> np.ndarray:
-    """Ortam katmanı, `ses` uzunluğunda. Aynı ses süren sahnelerde kayıt kesilmeden akar; yalnız düzeyi değişir."""
+    """Stereo ortam katmanı [n, 2], `ses` uzunluğunda. Aynı ses süren sahnelerde kayıt kesilmeden akar; yalnız düzeyi değişir.
+    oku(yol) -> [n, 2]"""
     import sfx_miks as sm
 
     n = len(ses)
@@ -152,7 +172,7 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
     aktif, adim = sm.konusma_zarfi(ses)
     ref = sm.rms(ses[:len(aktif) * adim].reshape(len(aktif), adim)[aktif]) if aktif.any() else 0.1
     t = np.arange(0, n + sr // 100, sr // 100)      # düzey eğrisi 10 ms'lik adımlarla kurulur
-    cikti = np.zeros(n, np.float32)
+    cikti = np.zeros((n, 2), np.float32)
     kenarlar = [*baslar, n / sr + 1]
     for ad, boguk in dict.fromkeys((a, b) for s in sahneler for a, b, _ in s):
         if katalog[ad]["lisans"] != "CC0-1.0":
@@ -172,10 +192,10 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
             ham = _bogukla(ham, sr)
             ham = ham * np.float32(min(4.0, seviye / (sm.rms(ham) + 1e-9)))
         ham = ham * np.float32(ref * 10 ** (ARA_DB / 20) / (sm.rms(ham) + 1e-9))
-        cikti += ham * np.interp(np.arange(n), t, duzey).astype(np.float32)
-    cikti *= sm.ducking_kazanci(ses, n, azalt_db=SOZ_DB - ARA_DB, atak=0.08, tutma=0.25, birakma=0.6)
+        cikti += ham * np.interp(np.arange(n), t, duzey).astype(np.float32)[:, None]
+    cikti *= sm.ducking_kazanci(ses, n, azalt_db=SOZ_DB - ARA_DB, atak=0.08, tutma=0.25, birakma=0.6)[:, None]
     g = min(n, int(0.4 * sr))
     f = min(n, int(1.0 * sr))
-    cikti[:g] *= np.linspace(0, 1, g, dtype=np.float32)
-    cikti[n - f:] *= np.linspace(1, 0, f, dtype=np.float32)
+    cikti[:g] *= np.linspace(0, 1, g, dtype=np.float32)[:, None]
+    cikti[n - f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
     return cikti
