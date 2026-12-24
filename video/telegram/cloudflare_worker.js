@@ -580,7 +580,7 @@ const durgunSahne = (prompt) => {
 // Hayvan kahramana insan yaşı veya insan uzvu yazılırsa video modeli insan kollu yaratık çiziyor.
 const KUS_ADLARI = "owl|bird|eagle|falcon|hawk|crow|raven|sparrow|parrot|penguin|duck|duckling|swan|goose|gosling|pigeon|dove|sea ?gull|gull|stork|heron|flamingo|pelican|peacock|rooster|hen|chicken|chick|hummingbird|kingfisher|woodpecker|vulture|ostrich|turkey|puffin|magpie|robin";
 const HAYVAN = new RegExp(
-  `\\b(${KUS_ADLARI}|fox|wolf|wolves|dog|puppy|hound|retriever|labrador|husky|collie|terrier|beagle|bulldog|poodle|corgi|dachshund|(?<=german )shepherd|cat|kitten|lion|lioness|tiger|leopard|panther|jaguar|cheetah|lynx|cub|bear|panda|koala|kangaroo|raccoon|badger|otter|beaver|weasel|ferret|deer|fawn|elk|moose|reindeer|antelope|gazelle|giraffe|zebra|horse|pony|foal|stallion|mare|donkey|mule|camel|llama|alpaca|goat|sheep|lamb|cow|bull|buffalo|bison|pig|piglet|boar|rabbit|hare|bunny|mouse|mice|rat|hamster|squirrel|chipmunk|hedgehog|elephant|rhino|rhinoceros|hippo|hippopotamus|monkey|gorilla|chimpanzee|orangutan|lemur|sloth|meerkat|bat|turtle|tortoise|frog|toad|crocodile|alligator|snake|lizard|gecko|chameleon|iguana|dinosaur|dragon|fish|salmon|shark|whale|orca|dolphin|walrus|octopus|squid|jellyfish|seahorse|stingray|crab|lobster|spider|scorpion|snail|caterpillar|beetle|ladybug|butterfly|moth|dragonfly|firefly|grasshopper|bee|ant)s?\\b`,
+  `\\b(${KUS_ADLARI}|fox|wolf|wolves|dog|sheepdog|puppy|hound|retriever|labrador|husky|collie|terrier|beagle|bulldog|poodle|corgi|dachshund|(?<=german )shepherd|cat|kitten|lion|lioness|tiger|leopard|panther|jaguar|cheetah|lynx|cub|bear|panda|koala|kangaroo|raccoon|badger|otter|beaver|weasel|ferret|deer|fawn|elk|moose|reindeer|antelope|gazelle|giraffe|zebra|horse|pony|foal|stallion|mare|donkey|mule|camel|llama|alpaca|goat|sheep|lamb|cow|bull|buffalo|bison|pig|piglet|boar|rabbit|hare|bunny|mouse|mice|rat|hamster|squirrel|chipmunk|hedgehog|elephant|rhino|rhinoceros|hippo|hippopotamus|monkey|gorilla|chimpanzee|orangutan|lemur|sloth|meerkat|bat|turtle|tortoise|frog|toad|crocodile|alligator|snake|lizard|gecko|chameleon|iguana|dinosaur|dragon|fish|salmon|shark|whale|orca|dolphin|walrus|octopus|squid|jellyfish|seahorse|stingray|crab|lobster|spider|scorpion|snail|caterpillar|beetle|ladybug|butterfly|moth|dragonfly|firefly|grasshopper|bee|ant)s?\\b`,
   "i"
 );
 const INSAN = /(?<!\bger)(man|woman|men|women|boy|girl|child|kid|person|human|warrior|knight|rider|hunter|keeper)\b/i;
@@ -598,9 +598,16 @@ const insanBedenli = (tarif, stil, konu) =>
   INSAN_GOVDESI.test(tarif) ||
   (KUS.test(tarif) && /\bmuscular\b/i.test(tarif)) ||
   (INSAN_GIYSISI.test(tarif) && !/\b(?:dragon|turtle|tortoise)\b/i.test(tarif) && !/animat|anime|miniature/i.test(stil.gorsel || "") && !GIYSI_KONUSU.test(String(konu).toLocaleLowerCase("tr")));
+// Kahramanın ne olduğunu tarifin baş ismi söyler: "a chef holding a live lobster" aşçıdır, "a guard dog with a scar" köpektir.
+const TARIF_EKI = /[,;.]|\s(?:with|in|on|at|of|from|for|and|who|that|whose|holding|carrying|riding|wearing|standing|leading|named|called|covered|the size)\s/i;
 const hayvanMi = (karakter) => {
   const bas = karakter.split(/\s+/).slice(0, 10).join(" ");
-  return HAYVAN.test(bas) && !INSAN.test(bas) && !IS_SOZU.test(bas);
+  const obek = bas.split(TARIF_EKI)[0].trim();
+  if (!HAYVAN.test(obek) || (/\sand\s/i.test(bas) && INSAN.test(bas))) return false;
+  const [onceki = "", son = ""] = obek.split(/\s+/).slice(-2);
+  if (new RegExp(`(?:${HAYVAN.source})$`, "i").test(`${onceki} ${son}`)) return true;
+  // "elephant calf" ve "wolf one metre tall" hayvandır, "dog trainer" ve "wolf hunter" insandır.
+  return ![INSAN, MESLEK, IS_SOZU].some((r) => r.test(son)) && !/(?:er|or|ist|man|lar)$/i.test(son);
 };
 
 // "Young blacksmith, 25" de insandır: cinsiyet veya yaş yazmayan tarif işinden tanınır.
@@ -806,7 +813,9 @@ const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();
   const son = bas.split(/\s+/).at(-1);
   const ciplak = !/^(?:an?|the|he|she|it|his|her|one|two|three|twins?)\b/i.test(bas) && bas.split(/\s+/).length <= 6 && !/men$/i.test(son) && [INSAN, MESLEK, IS_SOZU, HAYVAN, ROBOT].some((r) => new RegExp(`(?:${r.source})$`, "i").test(son));
-  const tam = ciplak ? `${/^(?:[aeio]|8|11\b|18\b)/i.test(tarif) ? "An" : "A"} ${/^(?!(?:Wo|Hu)?man\b)[A-Z][a-z]+(?:an|ese|ish)\b/.test(tarif) ? tarif : tarif[0].toLowerCase() + tarif.slice(1)}` : tarif.replace(/^\p{Ll}/u, (x) => x.toUpperCase());
+  // "FBI" harf harf okunur ("an FBI officer"), "European" ünsüzle başlar ("a European man").
+  const an = /^[A-Z]{2,3}\b/.test(tarif) ? /^[AEFHILMNORSX]/.test(tarif) : /^(?!eu|uni|one\b)(?:[aeio]|8|11\b|18\b)/i.test(tarif);
+  const tam = ciplak ? `${an ? "An" : "A"} ${/^(?:[A-Z]{2,}\b|(?!(?:Wo|Hu)?man\b)[A-Z][a-z]+(?:an|ese|ish)\b)/.test(tarif) ? tarif : tarif[0].toLowerCase() + tarif.slice(1)}` : tarif.replace(/^\p{Ll}/u, (x) => x.toUpperCase());
   const iyelik = /\b(?:woman|girl|waitress|mother|grandma|ballerina|female|queen|princess|witch)\b/i.test(bas) ? "her" : /(?:man|boy|father|grandpa|\bmale|king|prince|monk)\b/i.test(bas) ? "his" : "their";
   return tam
     .replace(/^([^,]+), (\d{1,2})(?=,|$)/, "$1, $2 years old")

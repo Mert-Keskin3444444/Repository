@@ -1444,6 +1444,29 @@ test("nesnenin rengi cümlenin sonraki parçasında yazılıysa kusur sayılmaz,
   assert.match(await uret("A loaf rests on a peel"), /ana nesnenin rengi/);
 });
 
+test("kahraman insan mı hayvan mı, tarifin baş isminden anlaşılır; eklenen a/an doğrudur", async () => {
+  const uret = async (karakter) => {
+    const p = { ...paket(3), karakter: `${karakter}, with calm eyes and a frayed red wool scarf` };
+    p.sahneler[1].prompt = `The left hand grips the door ring. ${p.sahneler[1].prompt}`;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  for (const x of ["A chef in his fifties holding a live lobster", "A baseball player with a wooden bat", "A farmer with a goat", "A bearded cook, 40, carrying a chicken", "A lean hiker with a robin red scarf", "A lion tamer in a red coat", "A shepherd boy and his dog"])
+    assert.doesNotMatch((await uret(x)).kusurlar.join(), /hayvan/, x);
+  for (const x of ["A mother bear", "A male lion", "A mother duck", "A guard dog with a scar", "A grey wolf one metre tall at the shoulder", "A young elephant calf"])
+    assert.match((await uret(x)).kusurlar.join(), /hayvanda insan uzvu/, x);
+  for (const [x, y] of [["FBI officer, 40", "An FBI officer, 40 years old"], ["European man, 30", "A European man, 30 years old"], ["Italian chef, 50", "An Italian chef, 50 years old"]])
+    assert.ok((await uret(x)).karakter.startsWith(y), x);
+});
+
+test("dizide bölümün son görüntüsü eylemdir, ana eşyanın tarifi değil", async () => {
+  const { bolumNotu } = await import("../video/telegram/dizi.js");
+  const [karakter, dunya] = ["A small red fox", "A foggy stone pier at dawn"];
+  const p = (eylem) => `${karakter}. ${dunya}. Second character: the boy, a thin boy in a green coat. Key object: the lantern, a small brass lantern with red glass. ${eylem} Soft film look.`;
+  assert.match(bolumNotu({ karakter, dunya, sahne_promptlari: [p("It runs."), p("It hangs the lantern on the hook.")], seslendirmeler: ["a", "b"] }).son, /It hangs the lantern on the hook/);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
