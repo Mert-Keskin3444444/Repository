@@ -393,6 +393,26 @@ def test_altyazi_sesin_kendisinden_olculen_anda_yanar(tmp_path, monkeypatch):
     assert u.kelime_hizalari(satirlar, metinler, str(tmp_path), lambda *_: (1, "ağ yok"), notlar) == [None, None]
     assert "ağ yok" in notlar[-1]
 
+    def dolu(*_):
+        raise OSError("disk dolu")
+    assert u.kelime_hizalari(satirlar, metinler, str(tmp_path), dolu, notlar) == [None, None] and "disk dolu" in notlar[-1]
+
+
+@FFMPEG
+def test_hizalama_60_fps_adimini_bekletmez(tmp_path, monkeypatch):
+    basladi, birlikte, gercek = threading.Event(), [], u.altmis_fps
+
+    def hizala(satirlar, *_):
+        basladi.set()
+        return [None] * len(satirlar)
+
+    def altmis(*a):
+        birlikte.append(basladi.wait(20))
+        return gercek(*a)
+    monkeypatch.setattr(u, "kelime_hizalari", hizala)
+    monkeypatch.setattr(u, "altmis_fps", altmis)
+    assert _kostur(tmp_path, monkeypatch, [3, 3])["yol"] and birlikte == [True]
+
 
 # --- uçtan uca (sahte Wan ve TTS, gerçek ffmpeg) -------------------------------
 def _calistir(sureler, tts_rc=0):

@@ -315,14 +315,14 @@ def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar) -> list:
     bos = [None] * len(satirlar)
     if not satirlar or not os.path.exists(py):
         return bos
-    is_ = Path(klasor, "hiza.json")
-    is_.write_text(json.dumps({"satirlar": [{"wav": yol, "metin": metinler[no]} for no, yol, _ in satirlar]}, ensure_ascii=False), encoding="utf-8")
-    rc, cikti = calistir([py, str(KOK / "otonom_hizala.py"), "--is", str(is_), "--sonuc", sonuc], 600,
-                         {**HF_ORTAM, "HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0", "CUDA_VISIBLE_DEVICES": ""})
+    is_, hiza, cikti = Path(klasor, "hiza.json"), None, ""
     try:
+        is_.write_text(json.dumps({"satirlar": [{"wav": yol, "metin": metinler[no]} for no, yol, _ in satirlar]}, ensure_ascii=False), encoding="utf-8")
+        rc, cikti = calistir([py, str(KOK / "otonom_hizala.py"), "--is", str(is_), "--sonuc", sonuc], 600,
+                             {**HF_ORTAM, "HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0", "CUDA_VISIBLE_DEVICES": ""})
         hiza = json.loads(Path(sonuc).read_text(encoding="utf-8")) if rc == 0 else None
-    except (OSError, ValueError):
-        hiza = None
+    except (OSError, ValueError) as exc:
+        cikti = f"{type(exc).__name__}: {exc}"
     if not hiza:
         notlar.append(f"altyazı sese hizalanamadı, harf uzunluğuna göre yazıldı: {cikti[-200:]}")
         return bos
@@ -434,6 +434,10 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if yer.sure > video_sn:
         notlar.append(f"son söz tamamlansın diye video {video_sn:.0f} -> {yer.sure:.1f} sn")
 
+    # İşlemcide çalışır: kart 60 fps karelerini üretirken aynı anda ölçülür, kartı bekletmez
+    hiza_isi = (ThreadPoolExecutor(1).submit(kelime_hizalari, satirlar, metinler, klasor, calistir, notlar)
+                if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else None)
+
     anlar.append(("ses", time.time()))
     asama("1/2 60 fps ve son kurgu yapılıyor")
     birlesik = os.path.join(klasor, "birlesik.mp4")
@@ -448,7 +452,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
     notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca)))
-    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, kelime_hizalari(satirlar, metinler, klasor, calistir, notlar)) if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else []
+    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hiza_isi.result()) if hiza_isi else []
     stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
     altyazi_stili.yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass, stil, renk_)
     notlar.append(f"altyazı: {stil}")
