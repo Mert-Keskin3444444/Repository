@@ -821,7 +821,9 @@ const GORUNMEZ = /\b(?:scents?|smells?|aromas?|odou?rs?|fragrance|sounds? of|ech
 const OKUNAN = /\b\d[\d.,]*\s*(?:TL|liras?|dollars?|USD|euros?)\b|[$€₺]\s*\d|\b(?:reads?|reading|saying|says|label(?:l)?ed|printed with|words?|text|numbers?)\s+["“‘']|\bthe (?:words?|text|price|numbers?) (?:on|appears?|changes?|glows?|drops?)\b/i;
 // "male, mid-30s, 180 cm" etiket listesi cümleye çevrilir; yoksa kahraman insan sayılmıyor ve insan kuralları hiç çalışmıyordu.
 const IS_ADI = /\b(?:engineer|worker|teacher|mechanic|electrician|technician|baker|driver|guard|artist|musician|builder|carpenter|fisherman|writer|courier|officer|firefighter|programmer|shopkeeper|waiter|waitress|keeper|watchmaker|librarian|miner|diver)$/i;
-const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(tarif));
+// "eyes staring with desperate focus" sabit tarifte kalırsa kahraman sevindiği finalde de aynı yüzle çizilir.
+const DONUK_IFADE = /(\beyes)\s+(?:staring|gazing|glaring|peering|squinting|narrowed|wide|filled|full|brimming|burning|blazing|glinting|locked|fixed)\b[^,.]*/gi;
+const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(tarif.replace(DONUK_IFADE, "$1")));
 // "Old fisherman, 70s, white beard": başında "an", yaşında "in his" olmayan tarif etiket listesi gibi okunur.
 const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();
