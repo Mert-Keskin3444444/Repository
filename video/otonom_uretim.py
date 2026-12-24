@@ -24,6 +24,7 @@ import numpy as np
 KOK = Path(__file__).resolve().parent
 sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
+import arsiv_gonder  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
@@ -397,6 +398,7 @@ def eski_videoyu_ayir(yol: str) -> None:
         for ek in ("", ".kapak.jpg", ".notlar.json"):
             if os.path.isfile(yol + ek):
                 os.replace(yol + ek, yeni + ek)
+        arsiv_gonder.adi_degisti(yol, yeni)
 
 
 def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir) -> tuple[bool, str]:
