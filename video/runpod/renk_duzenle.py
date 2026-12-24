@@ -131,7 +131,13 @@ def renk_filtreleri(profil: dict, gren: int = 0) -> list:
 
 def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int, gren: int = 0) -> None:
     """FFmpeg filtreleriyle sinematik renk gradyanı uygular."""
+    import kodlayici
+
     filtreler = renk_filtreleri(profil, gren)
+    etiket = []
+    if kodlayici.bt709_etiketli(src):       # zincir kareyi RGB'ye çevirip BT.601 ile geri yazar, etiket 709 kalırdı
+        filtreler.append(kodlayici.bt709_suzgeci())
+        etiket = kodlayici.BT709_ETIKET
     vf = ",".join(filtreler)
 
     cmd = [
@@ -139,7 +145,7 @@ def _ffmpeg_renk(src: str, dst: str, profil: dict, crf: int, gren: int = 0) -> N
         "-i", src,
         "-vf", vf,
         "-c:v", "libx264", "-preset", "slow", "-crf", str(crf),
-        "-pix_fmt", "yuv420p",
+        "-pix_fmt", "yuv420p", *etiket,
         "-c:a", "copy",
         "-movflags", "+faststart",
         dst,

@@ -24,8 +24,7 @@ import numpy as np
 KOK = Path(__file__).resolve().parent
 sys.path[:0] = [str(KOK), str(KOK / "runpod")]
 
-import numpy as np  # noqa: E402
-
+import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
 import otonom_kapak  # noqa: E402
@@ -233,7 +232,8 @@ def birlestir(parcalar: list[str], uzatma: float, out: str, aralar=()) -> list[i
         zincir += f"[{j}:v]trim=start_frame={b}:end_frame={s},setpts=PTS-STARTPTS{lut}[d{j}];"
     zincir += "".join(f"[d{j}]" for j in range(len(dilimler))) + f"concat=n={len(dilimler)}:v=1,settb=1/90000,setpts=N/({fps:.6f}*TB)[v]"
     subprocess.run(["ffmpeg", "-y", "-v", "error", *[a for p, *_ in dilimler for a in ("-i", p)], "-filter_complex", zincir, "-map", "[v]",
-                    "-r", f"{fps:.6f}", "-video_track_timescale", "90000", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", out],
+                    "-r", f"{fps:.6f}", "-video_track_timescale", "90000", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0",
+                    *kodlayici.BT709_ETIKET, out],      # poddaki ffmpeg 4.4 LUT'tan sonra etiketi düşürür; 60 fps adımı ona bakar
                    check=True, timeout=600)
     if abs(olc(out)["kare"] - bas) > 1:
         raise RuntimeError(f"birleştirme kare kaybetti: {olc(out)['kare']} / {bas}")
@@ -262,7 +262,8 @@ def _ncnn_rife(kaynak: str, out: str, sure: float, klasor: str, calistir) -> boo
                           "-f", "%08d.png"], 1800, None)
     if rc == 0:
         rc, _ = calistir(["ffmpeg", "-y", "-v", "error", "-r", str(FPS), "-i", os.path.join(cik, "%08d.png"),
-                          "-c:v", "libx264", "-preset", "fast", "-crf", "10", "-pix_fmt", "yuv420p", out], 900, None)
+                          "-vf", kodlayici.bt709_suzgeci(), "-c:v", "libx264", "-preset", "fast", "-crf", "10",
+                          *kodlayici.BT709_ETIKET, out], 900, None)
     for d in (gir, cik):
         shutil.rmtree(d, ignore_errors=True)
     return rc == 0
@@ -398,8 +399,6 @@ def eski_videoyu_ayir(yol: str) -> None:
 
 
 def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir) -> tuple[bool, str]:
-    import kodlayici
-
     zincir = [f"scale={w}:{h}:flags=lanczos", "setsar=1"]
     karar = max(0.45, yer.kuyruk + 0.1)     # beklenen son kare donmuş görünmesin, kararmanın altında kalsın
     if yer.kuyruk > 0:

@@ -173,7 +173,7 @@ def test_deneme_gercek_argumanlarla_yapilir(monkeypatch):
 def test_son_kodlamalar_secilen_ffmpeg_ikilisini_kullanir():
     hd = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
     ri = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
-    assert "cmd = [_kodlama_ffmpeg(), \"-y\"" in hd
+    assert "cmd = [kodlayici.kodlama_ffmpeg(), \"-y\"" in hd
     assert "_ff_args = [_kodlama_ffmpeg(), \"-y\"" in ri
 
 

@@ -131,13 +131,15 @@ class RenkGPU:
         return x.clamp(0, 1)
 
 
-def yuv420p(x):
-    """(B,3,H,W) RGB 0-1 -> (B, H*W*3/2) uint8 yuv420p düzlemleri (BT.601 sınırlı aralık; ffmpeg'in rgb24 ->
-    yuv420p varsayılanıyla aynı matris, renkler etiketsiz). Son kodlamaya rgb24 yerine bu gider: boru yarıya
-    iner ve ffmpeg'in 4K'da CPU'da yaptığı rgb->yuv dönüşümü kalkar. H ve W çift olmalı."""
+_LUMA = {"bt601": (0.299, 0.114), "bt709": (0.2126, 0.0722)}      # (kırmızı, mavi) payı
+
+
+def yuv420p(x, matris="bt601"):
+    """(B,3,H,W) RGB 0-1 -> (B, H*W*3/2) uint8 yuv420p düzlemleri (sınırlı aralık; ffmpeg'in rgb24 -> yuv420p dönüşümüyle
+    aynı). Son kodlamaya rgb24 yerine bu gider: boru yarıya iner ve ffmpeg'in 4K'da CPU'da yaptığı rgb->yuv dönüşümü
+    kalkar. H ve W çift olmalı."""
+    kr, kb = _LUMA[matris]
     r, g, b = x[:, 0], x[:, 1], x[:, 2]
-    yy = 16.0 + 65.481 * r + 128.553 * g + 24.966 * b
-    cb = 128.0 - 37.797 * r - 74.203 * g + 112.0 * b
-    cr = 128.0 + 112.0 * r - 93.786 * g - 18.214 * b
-    c = F.avg_pool2d(torch.stack([cb, cr], 1), 2)
-    return torch.cat([yy.flatten(1), c.flatten(1)], 1).round().clamp(0, 255).to(torch.uint8)
+    y = kr * r + (1 - kr - kb) * g + kb * b
+    c = F.avg_pool2d(torch.stack([128 + 112 * (b - y) / (1 - kb), 128 + 112 * (r - y) / (1 - kr)], 1), 2)
+    return torch.cat([(16 + 219 * y).flatten(1), c.flatten(1)], 1).round().clamp(0, 255).to(torch.uint8)

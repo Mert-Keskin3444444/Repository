@@ -55,6 +55,17 @@ def _video_kodlayici(crf, preset):
     return video_kodlayici(crf, preset)
 
 
+def _renk_cikisi(kaynak, matris=None):
+    """(son süzgeç | None, etiket argümanları). Çıktı kaynağın renk uzayında kalır: BT.709 etiketli kaynak 709 yazılır ve
+    etiketlenir, etiketsiz kaynak eskisi gibi. matris: kareler başka videodan geldiyse (hd60) onun matrisi."""
+    try:
+        import kodlayici
+    except ImportError:
+        return None, []
+    matris = matris or kodlayici.renk_matrisi(kaynak)
+    return (kodlayici.bt709_suzgeci(matris), kodlayici.BT709_ETIKET) if matris else (None, [])
+
+
 def model_yukle(ad_veya_yol, dev):
     """(net, model_dizini, yedek_uyarisi|None) döner. İstenen model kurulu değilse, her zaman
     kurulumla birlikte gelen "4.26"ya güvenli şekilde düşer (sys.exit yerine) — ESRGAN x4plus/x2plus
@@ -169,6 +180,8 @@ def main():
     p.add_argument("--vf", default=None,
                    help="Son kodlamada uygulanacak ffmpeg video filtresi (hd60 renk düzeltmesi: ayrı bir "
                         "yeniden kodlama geçişi ve onun kalite kaybı olmasın)")
+    p.add_argument("--matris", choices=["bt709", "bt601"], default=None,
+                   help="Kareleri bu matrisle yaz ve BT.709 etiketle (varsayılan: --video'nun etiketine göre; hd60 kullanır)")
     p.add_argument("--cpu", action="store_true", help="Test için CPU'da çalıştır")
     a = p.parse_args()
 
@@ -195,10 +208,12 @@ def main():
           f"scale={scale} {'fp16' if half else 'fp32'} {dev.type}")
 
     # Ses videodan uzun olduğunda AAC kodlayıcı gecikmesi -shortest'ı atlatabilir; açıkça süre sınırla.
+    renk_vf, etiket = _renk_cikisi(a.video, a.matris)
+    vf = ",".join(filter(None, [a.vf, renk_vf]))
     _ff_args = [_kodlama_ffmpeg(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
                 "-r", f"{dst.numerator}/{dst.denominator}", "-i", "-", "-i", a.ses or a.video,
-                "-map", "0:v", "-map", "1:a?", *(["-vf", a.vf] if a.vf else []), *_video_kodlayici(a.crf, a.preset),
-                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-shortest", "-movflags", "+faststart"]
+                "-map", "0:v", "-map", "1:a?", *(["-vf", vf] if vf else []), *_video_kodlayici(a.crf, a.preset),
+                "-pix_fmt", "yuv420p", *etiket, "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n > 0:
         _ff_args += ["-t", f"{n / float(src):.6f}"]
     # Önce geçici dosyaya: ffmpeg/RIFE yarıda kalırsa a.out adında kırpık ama geçerli görünen mp4 kalmasın
