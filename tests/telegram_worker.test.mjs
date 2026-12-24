@@ -1153,6 +1153,8 @@ test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük iste
   assert.deepEqual(a.is.sahne_promptlari, ham.is.sahne_promptlari);
   assert.doesNotMatch(a.metin, /⚠️/);
   assert.equal(a.istek.length, 1);
+  // Her söz kendi eksiğiyle yollanır; yalnız "kısa seslendirme" denince model aynı sözleri geri yolluyordu.
+  assert.match(a.istek[0].messages[1].content, /durmak lüks değil\. \(KISA: 6 kelime; 7-9 kelime, en çok 64 harf olacak şekilde yeni bilgi ekleyerek uzat\)/);
   // Eksik ya da daha iyi olmayan yanıt eski sözleri ezmez; kusursuz paket bu isteği hiç atmaz.
   assert.deepEqual((await uret({ seslendirmeler: iyi.slice(0, 2) })).is.seslendirmeler, ham.is.seslendirmeler);
   const temiz = kur({ groq: () => paket(3) });

@@ -1201,14 +1201,21 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   const baslikBozuk = baslikKusuru(paket.baslik);
   if ((!kusur.length && !baslikBozuk) || butce < 2000) return paket;
   const puan = (k) => k.reduce((t, [, n]) => t + n, 0);
+  // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
+  const boy = (x, i) => {
+    const sinir = sesSiniri(paket.anlatici, i, sozler.length);
+    const kisa = sesKisa(x, sinir);
+    if (!kisa && !sesUzun(x, sinir)) return "";
+    return ` (${kisa ? "KISA" : "UZUN"}: ${kelimeSay(x)} kelime; ${kacSoz(sinir)} olacak şekilde ${kisa ? "yeni bilgi ekleyerek uzat" : "kısalt"})`;
+  };
   const yeni = await groqJson(
     env,
     "Sen anadili Türkçe olan bir belgesel ve kısa film metin yazarısın. SADECE geçerli JSON döndür.",
     `Konu: "${konu}"\nHikâye: ${JSON.stringify(kurgu || {})}\nBaşlık: "${paket.baslik}"\nSahneler (görüntüde olan ve şimdiki söz):\n` +
-      paket.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.eylem.slice(0, 220)}\n   Söz: ${x.seslendirme}`).join("\n") +
+      paket.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.eylem.slice(0, 220)}\n   Söz: ${x.seslendirme}${boy(x.seslendirme, i)}`).join("\n") +
       `\n\nKusurlar: ${[...kusur.map(([ad]) => ad), ...(baslikBozuk ? [baslikBozuk] : [])].join(", ")}.\n` +
       `{"baslik": 30-60 karakterlik, merak uyandıran, yalnız videodaki olayı anlatan, sonucunu ele vermeyen doğal Türkçe başlık, "seslendirmeler": tam ${sozler.length} cümlelik dizi} döndür.\n` +
-      `${sozSiniri(paket.anlatici, sozler.length)} Anlamı, sırayı, anlatıcıyı ve zaman kipini koru. Söz görüneni tekrar etmez; o anın görünmeyen yanını söyler (bedel, kalan süre, sır, karar) ve kısa cümle bununla uzar. Virgülden sonra tek sıfat ekleme. Her cümle çekimli fiille bitsin; soru işareti yalnız gerçek soruya (mı, neden, nasıl, kim) konsun. ` +
+      `${sozSiniri(paket.anlatici, sozler.length)} Anlamı, sırayı, anlatıcıyı ve zaman kipini koru. Söz görüneni tekrar etmez; o anın görünmeyen yanını söyler (bedel, kalan süre, sır, karar). KISA yazan cümleyi olduğu gibi bırakma, içine bu görünmeyen bilgiyi kat ("Çantada mektup yoktu." yerine "Çantada mektup yoktu, çünkü yerini üç yavru kediye vermişti."). Virgülden sonra tek sıfat ekleme. Her cümle çekimli fiille bitsin; soru işareti yalnız gerçek soruya (mı, neden, nasıl, kim) konsun. ` +
       "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın, son cümle hikâyenin finalini somut söylesin. En az bir cümle soru, en az biri ünlem olsun.",
     {
       maxTokens: 1500,
