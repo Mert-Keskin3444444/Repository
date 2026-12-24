@@ -182,6 +182,7 @@ test("yeni video seçilen ayarla kuyruğa girer, pod açılmaz", async () => {
   const yeni = b.json("uret_kuyruk").at(-1);
   assert.deepEqual([yeni.id, yeni.cozunurluk, yeni.yayin_turu, yeni.sahneler], [r.id, "1080p60", "video", 3]);
   assert.equal(b.store.get("wiz_res"), "1080p60");
+  assert.match(JSON.stringify([...b.store].filter(([k]) => k.startsWith("konu"))), /Işık arayan robot|ışık arayan robot/); // Rastgele bir daha önermesin
   assert.equal((await b.istek("yeni", { konu: " " }, o)).ok, false);
   assert.ok((await b.istek("yeni", { rastgele: true }, o)).ok);
   assert.ok(b.gql.every((q) => !q.includes("mutation")));

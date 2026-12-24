@@ -268,6 +268,7 @@ async function yeniVideo(o, g) {
   const paket = await a.uretimPaketi(env, konu, tarz, ayar);
   if (!paket) return { ok: false, mesaj: "Senaryo şu an tamamlanamadı, kuyruğa eklenmedi. Birazdan tekrar dene.", konu };
   const { is, sira } = await a.isEkle(env, konu, tarz, ayar, paket);
+  if (!g.rastgele) await a.konuKaydet(env, konu).catch(() => {}); // Rastgele aynı konuyu bir daha önermesin
   return { ok: true, id: is.id, mesaj: `Kuyruğa eklendi, sıra ${sira}.`, neden, kusurlar: paket.kusurlar || [] };
 }
 
