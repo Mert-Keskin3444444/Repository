@@ -720,11 +720,13 @@ const hayvanaElIsi = (sahne) =>
 // "The camera pushes in slowly on her face" de yakın çekimle biter.
 const YUZE_GIDEN = /\b(?:push|zoom|doll|mov|clos|drift|glid|creep)\w*\b[^.]{0,40}\b(?:on|onto|to|into|toward|towards)\s+(?:his|her|its|their|the)\s+(?:[\w-]+\s+)?(?:face|eyes?)\b/i;
 // Düşen kız üç sahnede de çatının üstünde çizildi (0x158io7): dunya zemini anlatıyorsa havadaki veya sualtındaki sahne kendi yerini ister.
-const HAVADA = /\b(?:plummet\w*|free[- ]?fall\w*|mid-?air|(?:fall|tumbl|leap|jump|div|plung|fl[iy]|soar|glid)\w*\s+(?:\w+\s+)?(?:off|through the (?:air|sky)|(?:down )?(?:toward|towards) the (?:street|ground|city|pavement)|(?:between|above|over|past) the (?:\w+\s+)?(?:towers?|buildings?|city|skyscrapers?|rooftops?|clouds?)))\b/i;
+const HAVADA = /\b(?:plummet\w*|free[- ]?fall\w*|(?:fall|tumbl|leap|jump|div|plung|fl[iy]|soar|glid)\w*\s+(?:\w+\s+)?(?:off|from the (?:\w+\s+)?(?:edge|ledge|roof|rooftop)(?!\s+(?:on)?to\b)|through the (?:air|sky)|(?:down )?(?:toward|towards) the (?:street|ground|city|pavement)|(?:between|above|over|past) the (?:\w+\s+)?(?:towers?|buildings?|city|skyscrapers?|rooftops?|clouds?)))\b/i;
+const HAVADA_ASILI = /\b(?:mid-?air|falling air|(?:suspended|hang(?:s|ing)|float(?:s|ing)) in (?:the|open) air|(?:his|her|its) (?:descent|free[- ]?fall))\b/i;
+const havadaMi = (sahne) => HAVADA.test(cumlele(sahne)[0]) || HAVADA_ASILI.test(sahne);
 const HAVA_DUNYASI = /\b(?:open air|mid-?air|airspace|in the (?:sky|air)|high above|among the clouds|valley|canyon)\b/i;
 const SUALTI = /\b(?:underwater|(?:beneath|below|under) the (?:surface|waves|water))\b/i;
 const SU_DUNYASI = /\b(?:underwater|undersea|seabed|ocean floor|seafloor|reef|sea|ocean|lake|river|pool)\b/i;
-const yeriTutmayan = (sahne, dunya) => (HAVADA.test(cumlele(sahne)[0]) && !HAVA_DUNYASI.test(dunya)) || (SUALTI.test(sahne) && !SU_DUNYASI.test(dunya));
+const yeriTutmayan = (sahne, dunya) => (havadaMi(sahne) && !HAVA_DUNYASI.test(dunya)) || (SUALTI.test(sahne) && !SU_DUNYASI.test(dunya));
 // Seramik tenli androide "sweat on her skin" yazınca yüzünde damlalar çizildi.
 const ROBOT = /\b(?:robot|android|automaton|humanoid)\b/i;
 const YAPAY_TEN = /\b(?:ceramic|porcelain|metal\w*|steel|copper|synthetic|silicone|plastic)\s+(?:[\w-]+\s+)?(?:skin|face|body|shell)\b/i;
@@ -732,14 +734,59 @@ const yapayMi = (tarif) => ROBOT.test(tarifBasi(tarif)) || YAPAY_TEN.test(tarif)
 const TER = /\b(?:sweat\w*|perspir\w*|goosebumps|skin pores|teardrops?|tears (?:stream|roll|run|well|fall)\w*)\b/i;
 // AI turu yetişmezse kod onarır: eylem (ilk cümle) ve kamera kalır, kurala uymayan ara cümle düşer.
 const cumleAt = (metin, bozuk) => cumlele(metin).filter((c, i) => !i || KAMERA.test(c) || !bozuk(c)).join(" ");
-// Uzun tarif, kendi başına duran parçaları sondan atılarak kısalır; ilk parça, vakit, hava, gökyüzü ve ışık hep kalır.
+// Kalan cümlede yalnız teri anlatan yan parça düşer: "on her face, capturing the sweat on her skin." -> "on her face."
+const tersiz = (metin) => cumlele(metin).map((c) => c.split(/,\s+/).filter((x, i) => !i || !TER.test(x)).join(", ").replace(/([^.!?])$/, "$1.")).join(" ");
+// Metnin andığı ilk vakit kalır, ötekinin sözcüğü çıkar ("blue moonlight" -> "blue light"). Cümlenin öznesi olan sözcüğe dokunulmaz.
+const ilkVakit = (metin) => Object.keys(VAKITLER).map((v) => [metin.search(VAKITLER[v]), v]).filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0])[0]?.[1];
+const tekVakit = (metin, vakit) =>
+  !vakit ? metin : Object.keys(VAKITLER).filter((v) => v !== vakit).reduce((m, v) => {
+    const w = VAKITLER[v].source.slice(2, -2);
+    return m
+      .replace(/\b(?:moon|day)light\b/gi, (x) => (VAKITLER[v].test(x) ? "light" : x))
+      .replace(new RegExp(`\\s+(?:at|in the|during the|before|after)\\s+${w}\\b(?=[\\s,.;]*(?:$|[,.;]))`, "gi"), "")
+      .replace(new RegExp(`\\b${w}\\s+(?=(?:sky|skies|light|air|glow|sun|wind|mist|fog|haze|clouds?|shadows?|street|city)\\b)`, "gi"), "")
+      .replace(/ {2,}/g, " ");
+  }, metin);
+// Uzun tarif TAM cümle atılarak kısalır: sınıra sığan, kahramanı ve ışığı en iyi tanıtan cümleler kalır. Virgül parçası yalnız tek
+// cümlelik listede atılır: cümlenin içinden atılınca "Her hair is short, sleek black fiber" cümlesinden "sleek black fiber" kaldı.
+const KARAKTER_MAX = 62;
+const DUNYA_MAX = 65;
+const DEGER = [
+  [/\b(?:wear\w*|dressed|suit|jumpsuit|uniform|coat|jacket|dress|fur|feathers?)\b/i, 40],
+  [/\bhair\b/i, 30],
+  [/\b(?:eyes?|face|beard)\b/i, 25],
+  [/\bsky\b/i, 20],
+  [/\b(?:white|black|gr[ae]y|silver|gold(?:en)?|red|blue|green|yellow|orange|brown|purple|pink|amber|copper|bronze|crimson|teal)\b/i, 10],
+];
 function tarifKisalt(metin, sinir, nesne = "") {
-  const parca = metin.split(/(?<=[,;.])\s+/);
-  const kalsin = (x) => vakitler(x).length || HAVA.test(x) || /\b(?:sky|light|lit|glow\w*)\b/i.test(x) || (nesne && x.toLowerCase().includes(nesne));
-  for (let i = parca.length - 1; i > 0 && kelimeSay(parca.join(" ")) > sinir; i--) {
-    if (/^(?:(?:and|with|while)\s+)?(?:an?|the|his|her|its|one|two|with|wearing)\s/i.test(parca[i]) && kelimeSay(parca[i]) >= 3 && !kalsin(parca[i])) parca.splice(i, 1);
+  if (kelimeSay(metin) <= sinir) return metin.replace(/[,;.\s]+$/, "");
+  const cumleler = cumlele(metin);
+  const liste = cumleler.length === 1;
+  // "..., fluttering in the wind" ve "that moves fluidly" görünüş değil harekettir.
+  const parca = (liste ? metin.split(/(?<=[,;])\s+/) : cumleler.map((x) => x.replace(/(?:,\s+\w+ing\s+(?:in|on|at|over|down|up|behind|against|across|through|to|from|around|with|by|gently|softly|slightly)\b[^,.]*|\s+that\s+(?:moves?|flows?|sways?)\b[^,.]*)(?=\.?$)/i, ""))).slice(0, 14);
+  const deger = parca.map((x, i) => {
+    // Kendi başına durmayan virgül parçası ("sleek black fiber") atılmaz.
+    if (!i || (liste && !(/^(?:(?:and|with|while)\s+)?(?:an?|the|his|her|its|one|two|with|wearing)\s/i.test(x) && kelimeSay(x) >= 3))) return 1000;
+    const isik = vakitler(x).length || /\b(?:light|lit)\b/i.test(x) || (nesne && x.toLowerCase().includes(nesne));
+    return (isik ? 200 : 0) + (HAVA.test(x) ? 20 : 0) + DEGER.reduce((t, [r, n]) => t + (r.test(x) ? n : 0), 1);
+  });
+  const boy = parca.map(kelimeSay);
+  let enIyi = [-1, parca];
+  for (let m = 1; m < 1 << parca.length; m += 2) {
+    let kelime = 0;
+    let puan = 0;
+    for (let i = 0; i < parca.length; i++) if (m & (1 << i)) (kelime += boy[i]), (puan += deger[i]);
+    if (kelime <= sinir && puan > enIyi[0]) enIyi = [puan, parca.filter((_, i) => m & (1 << i))];
   }
-  return parca.join(" ").replace(/[,;.\s]+$/, "");
+  return enIyi[1].join(" ").replace(/[,;.\s]+$/, "");
+}
+// Sahnelerin çoğu havada geçiyorsa mekân da havadır: zemini anlatan cümleler gider, yerine boşluk yazılır.
+const ZEMIN = /\b(?:roof\w*|ground|floor|tiles?|railings?|pavement|deck|ledge|puddles?|platform|balcony)\b/i;
+function havayaTasi(dunya) {
+  const tek = cumlele(dunya).length === 1;
+  const kalan = (tek ? dunya.split(/(?<=[,;])\s+/) : cumlele(dunya)).filter((x) => !ZEMIN.test(x)).join(" ");
+  const sehir = /\b(?:city|metropolis|towers?|buildings?|skyscrapers?)\b/i.test(dunya);
+  return `Open air high above ${sehir ? "the streets of a city, beside the upper floors of tall buildings" : "the ground, wide empty space on every side"}${tek ? ", " : ". "}${kalan}`.replace(/[,;.\s]+$/, "");
 }
 // Yakın çekim hiç yoksa ortadaki bel üstü çekim yakına çevrilir.
 function yakinEkle(promptlar) {
@@ -814,20 +861,24 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   // Seri kahramanı (Pıt) her videoda aynı görünür; tarifini AI yazmaz.
   const tarif = stil.karakter || tekSatir(p?.karakter).replace(/\.*$/, "");
   const hayvan = hayvanMi(tarif);
-  const karakter = stil.karakter || tarifKisalt(hayvan ? uzuvsuz(tarif) : tarif, 55);
+  const karakter = stil.karakter || tarifKisalt(hayvan ? uzuvsuz(tarif) : tarif, KARAKTER_MAX);
   const yapay = yapayMi(tarif);
   // Tüylü ya da metal kahramana insan derisi çizilmesin.
   const gorsel = insanMi(tarif) && !hayvan && !yapay ? stil.gorsel || "" : (stil.gorsel || "").replace(/visible skin (?:pores|and surface texture)/, "true-to-life surface texture");
   const nesne = tekSatir(p?.nesne).toLowerCase().replace(/^(?:the|an?)\s+/, "").split(" ").at(-1);
-  const dunya = tarifKisalt(suz(tekSatir(p?.dunya)), 65, nesne).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
-  const [vakit, baskaVakit] = vakitler(dunya);
-  const vakitsiz = (c) => Boolean(vakit) && !baskaVakit && vakitler(c).some((v) => v !== vakit);
+  const hamDunya = suz(tekSatir(p?.dunya)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
+  const vakit = ilkVakit(hamDunya);
+  const vakitsiz = (c) => Boolean(vakit) && vakitler(c).some((v) => v !== vakit);
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
     .map((x) => ({ seslendirme: tekSatir(x?.seslendirme), prompt: suz(tekSatir(x?.prompt).replaceAll("|||", " ")), yer: x?.yer }))
     .map((x) => ({ ...x, prompt: tekOlcek(hayvan ? uzuvsuz(x.prompt) : x.prompt) }))
-    .map((x) => ({ ...x, prompt: cumleAt(x.prompt, (c) => vakitsiz(c) || (yapay && TER.test(c))) }))
+    .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, (c) => vakitsiz(c) || (yapay && TER.test(c))), vakit) }))
+    .map((x) => (yapay ? { ...x, prompt: tersiz(x.prompt) } : x))
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   yakinEkle(ham.slice(0, sahneSayisi).map((x) => x.prompt)).forEach((x, i) => { ham[i].prompt = x; });
+  const havada = ham.slice(0, sahneSayisi).map((x) => havadaMi(x.prompt) && !tekSatir(x.yer));
+  const havadaGecen = havada[0] && havada.filter(Boolean).length * 2 > sahneSayisi && !HAVA_DUNYASI.test(hamDunya);
+  const dunya = tarifKisalt(tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit), DUNYA_MAX, nesne);
   if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
   if (ham.length < sahneSayisi) return null;
   const ikinci = stil.karakter ? null : ikinciKisi(p?.ikinci, karakter);
@@ -852,10 +903,10 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   kusurlar.push(...sesKusurlari(sahneler.map((x) => x.seslendirme)).map(([ad]) => ad));
   if (baslikKusuru(baslik)) kusurlar.push(baslikKusuru(baslik));
   // Her sahneye eklenen tarifler uzadıkça sahnenin kendi ayrıntılarına yer kalmaz (istenen: 42 ve 50 kelime).
-  if (!stil.karakter && kelimeSay(karakter) > 55) kusurlar.push("kahraman tarifi çok uzun");
+  if (!stil.karakter && kelimeSay(karakter) > KARAKTER_MAX) kusurlar.push("kahraman tarifi çok uzun");
   if (ikinci && kelimeSay(ikinci.cumle) > 45) kusurlar.push("ikinci kişinin tarifi çok uzun");
   if (!ikinci && !stil.karakter && ham.slice(0, sahneSayisi).some((x) => yanKisiVar(x.prompt, karakter))) kusurlar.push("ikinci kişi var ama ikinci alanında tarifi yok");
-  if (kelimeSay(dunya) > 65) kusurlar.push("mekân tarifi çok uzun");
+  if (kelimeSay(dunya) > DUNYA_MAX) kusurlar.push("mekân tarifi çok uzun");
   const cekim = ham.slice(0, sahneSayisi).map((x) => x.prompt);
   if (sahneSayisi >= 3 && cekim.every((x) => KAMERA.test(x)) && !cekim.some((x) => YAKIN.test(x) || YUZE_GIDEN.test(x))) kusurlar.push("hiç yakın çekim yok");
   if (cekim.some(celisenOlcek)) kusurlar.push("bir sahnede iki ayrı çekim ölçeği");

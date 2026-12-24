@@ -690,10 +690,37 @@ test("robot mühendisi videosu: uzun tarif, vakit ve robotta ter AI'sız onarıl
   });
   assert.doesNotMatch(son, /⚠️/);
   const [ilk] = is.sahne_promptlari;
-  assert.ok(is.karakter.split(" ").length <= 55 && /^A slim young android woman/.test(is.karakter));
+  assert.ok(is.karakter.split(" ").length <= 62 && /^A slim young android woman/.test(is.karakter));
   assert.match(ilk, /one tall steel control panel/);
   assert.match(ilk, /cold blue moonlight/);
   assert.doesNotMatch(ilk, /Sweat|Morning|skin pores/);
+});
+
+test("robot mühendisi videosunun gerçek metni AI'sız onarılır, hiçbir cümle ortasından kesilmez", async () => {
+  const karakter = "Selin is a twenty-five-year-old female android with a slim, agile body and matte white ceramic skin. Her face features soft, expressive blue eyes and a small, rounded nose. Her hair is short, sleek black synthetic fiber that moves fluidly. She wears a fitted, dark grey engineer jumpsuit with reinforced joints and a single glowing yellow core on her chest. A worn, red scarf is tied tightly around her neck, fluttering in the wind. Her hands are dexterous mechanical appendages with segmented fingers.";
+  const dunya = "The scene takes place on the flat, concrete rooftop of a high-rise building in a futuristic city. The ground is cracked, stained with oil and rainwater, bordered by low rusted metal railings. In the background, a sprawling metropolis stretches out, its skyscrapers silhouetted against the sky. It is twilight, with a heavy, overcast sky in deep indigo and purple hues. The air is thick with static electricity and faint, glowing dust particles. The primary light source is the dim, emergency red glow from the city below and the soft, ambient blue moonlight filtering through the clouds.";
+  const sahneler = [
+    "Selin dives from the rooftop edge, her body streamlined against the falling air, arms tucked close to save energy for the final push. Her red scarf trails violently behind her, whipping against the wind as she accelerates, her black synthetic hair flattening against her skull. The camera tracks her descent in a dynamic over-the-shoulder shot, emphasizing the height and the speed of her fall.",
+    "Selin extends her mechanical hand, fingers splayed wide, reaching for the glowing interface on the rooftop structure she is passing. Her expression is one of intense concentration, jaw tight, eyes narrowed against the rushing wind. The camera pushes in slowly on her face, capturing the sweat and dust on her skin.",
+    "Selin's finger presses the central button, and a shockwave of light ripples out from the panel, illuminating her face in a warm gold. Her eyes widen in surprise, the tension in her shoulders releasing as the city below begins to glow. The camera pulls back to a waist-up medium shot, showing her suspended in the air, surrounded by the awakening city.",
+  ];
+  const { son, is } = await uret((p) => {
+    Object.assign(p, { karakter, dunya, tarz: "anime" });
+    sahneler.forEach((x, i) => { p.sahneler[i].prompt = x; });
+  });
+  assert.doesNotMatch(son, /⚠️/);
+  const cumleler = (x) => x.split(/(?<=[.!?])\s+(?=[A-Z])/).map((c) => c.replace(/\.$/, ""));
+  // Kalan her cümle özgün bir cümlenin başından başlar.
+  for (const c of cumleler(is.karakter)) assert.ok(cumleler(karakter).some((x) => x.startsWith(c)), c);
+  assert.match(is.karakter, /Her hair is short, sleek black synthetic fiber\. She wears a fitted, dark grey engineer jumpsuit/);
+  for (const p of is.sahne_promptlari) {
+    assert.match(p, /Open air high above the streets of a city/);
+    assert.match(p, /It is twilight/);
+    assert.doesNotMatch(p, /electricity and faint\./);
+    assert.match(p, /ambient blue light filtering/);
+    assert.doesNotMatch(p, /flat, concrete rooftop|moonlight|sweat/);
+  }
+  assert.match(is.sahne_promptlari[1], /slowly on her face\./);
 });
 
 test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya ve sahnede geçer; eksik ek yakalanır", async () => {
