@@ -1,4 +1,4 @@
-"""Kandinsky kolu: varsayılan kapalı, düşerse Wan sürer, parçalar Wan parçalarıyla aynı süre ve biçimde çıkar."""
+"""Kandinsky kolu: varsayılan model, düşerse Wan sürer, parçalar Wan parçalarıyla aynı süre ve biçimde çıkar."""
 import json
 import shutil
 import sys
@@ -62,15 +62,21 @@ def _hat(tmp_path, monkeypatch, model="kandinsky", rc=0, kare=True, parca=2):
     return u.goruntu_uret(PROMPT, parca, True, "is1", 7, "py", str(tmp_path), calistir, notlar), cagri, " ".join(notlar)
 
 
-@pytest.mark.parametrize("model", ["", "wan"])
-def test_varsayilan_wan(tmp_path, monkeypatch, kurulu, model):
-    out, cagri, notlar = _hat(tmp_path, monkeypatch, model)
+def test_wan_secilirse_wan(tmp_path, monkeypatch, kurulu):
+    out, cagri, notlar = _hat(tmp_path, monkeypatch, "wan")
     assert out == ["wan"] * 2 and cagri == ["wan"] and "Kandinsky" not in notlar
 
 
-def test_acikken_kandinsky_cizer(tmp_path, monkeypatch, kurulu):
-    out, cagri, notlar = _hat(tmp_path, monkeypatch)
+@pytest.mark.parametrize("model", ["", "kandinsky"])
+def test_varsayilan_kandinsky(tmp_path, monkeypatch, kurulu, model):
+    out, cagri, notlar = _hat(tmp_path, monkeypatch, model)
     assert cagri == ["kandinsky"] and len(set(out)) == 2 and "Kandinsky (üretim=5s)" in notlar and "UYARI" not in notlar
+
+
+@pytest.mark.parametrize("mib, cizen", [("46068\n", "kandinsky"), ("24564\n", "wan"), ("", "kandinsky")])
+def test_kucuk_kartta_wan(tmp_path, monkeypatch, kurulu, mib, cizen):
+    monkeypatch.setattr(k.subprocess, "run", lambda *a, **b: types.SimpleNamespace(stdout=mib))
+    assert _hat(tmp_path, monkeypatch, "")[1] == [cizen]
 
 
 def test_dusunce_iki_kez_dener_sonra_wan(tmp_path, monkeypatch, kurulu):
