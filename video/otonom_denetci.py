@@ -3,8 +3,8 @@
 DINOv2 benzerliği (otonom_kareler.olcer_yukle) kahramanın aynı kaldığını görür, sahnenin çizilip çizilmediğini görmez: yüzlerce askerin
 gemi çektiği sahnede yalnız kahraman, denizde yürüyen adam iskelede, köpeği kucaklayan adam üç kollu çizildiğinde de kare geçiyordu.
 Burada görüntüyü okuyan bir model aynı kareye metinden türetilen evet/hayır soruları alır; doğru cevabın olasılığı karenin notudur.
-Elleri ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük karenin
-önce yalnız kusuru düzelttirilir (onarim_metni), olmazsa kare başka tohumla baştan çizilir, en iyisi seçilir. Modeller diskte yoksa denetim atlanır, iş durmaz.
+Elleri ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük karenin önce yalnız kusuru
+düzelttirilir (onarim_metni), olmazsa kare başka tohumla baştan çizilir, en iyisi seçilir. Modeller diskte yoksa denetim atlanır, iş durmaz.
 """
 from __future__ import annotations
 
@@ -136,11 +136,14 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
     if tur == "eylem":
         ne_olsun = f"Change the image so that it shows this: {ne[ne.index(chr(34)) + 1:-1]}"
     elif tur == "goz":
-        # Gözün tarifi yazılmayınca parlayan kehribar göz beyaz bir göz oldu
+        # "Remove the other eye" iki gözü de sildi; gözün tarifi yazılmayınca kehribar göz beyaz oldu
         renk = m[1].strip() + " " if (m := k.TEK_GOZ.search(bas)) and m[1] else ""
-        ne_olsun = f"The {ad} has exactly one single {renk}eye, in the middle of its face. Remove the other eye."
+        ne_olsun = f"Replace the two eyes of the {ad} with one single large {renk}eye in the middle of its face."
     elif tur == "kisi":
-        ne_olsun = f"{'There are exactly two people' if iki else f'The {ad} is the only person'} in the image. Remove every other person."
+        # "Exactly two people, remove every other person" üç denemede üç kez fazla adamla birlikte çocuğu da sildi
+        kalan = f"The {ad} and the {k._ad(ikinci)}" if ikinci else f"The two {ad}"
+        ne_olsun = (f"{kalan} both stay exactly where they are. Erase only the third person." if iki else
+                    f"The {ad} is the only person in the image. Remove every other person.")
     elif tur == "kol":
         ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "
                     "Remove the third arm that hangs down at the side of the body.")

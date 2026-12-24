@@ -216,12 +216,14 @@ def test_onarim_metinleri():
     eylem, _, _ = d.sahne_sorulari(bas, 'He runs past a sign that says "stop".')
     assert d.onarim_metni(bas, eylem).startswith("Change the image so that it shows this: He runs past a sign that says 'stop'. Keep everything")
     assert d.onarim_metni(bas, ("el", 4, True), COBAN).startswith("Each person has exactly two arms")
-    assert d.onarim_metni(bas, ("kisi", d.KAC_KISI[2], True), COBAN).startswith("There are exactly two people")
+    assert d.onarim_metni(bas, ("kisi", d.KAC_KISI[2], True), COBAN).startswith(
+        "The man and the boy both stay exactly where they are. Erase only the third person.")
+    assert d.onarim_metni("Two brothers in pajamas. An attic.", ("kisi", d.KAC_KISI[2], True)).startswith("The two brothers both stay")
     kol = next(q for q in d.sahne_sorulari(bas, "He carries the brown puppy.", KOPEK) if q[0] == "kol")
     assert d.onarim_metni(bas, kol, KOPEK).startswith("The man holds the brown puppy with both arms")
     assert "the same man and the same puppy" in d.onarim_metni(bas, kol, KOPEK)
     robot = "A small copper robot with one glowing amber eye. A workshop."
-    assert "robot has exactly one single glowing amber eye, in" in d.onarim_metni(robot, d.ana_sorulari(robot)[0])
+    assert "one single large glowing amber eye in the middle of its face" in d.onarim_metni(robot, d.ana_sorulari(robot)[0])
     soru = [("eylem", "a", True), ("kol", "b", False), ("el", 2, True)]
     assert d.kusur([0.4, 0.8, 0.0], soru) == 2 and d.kusur([0.4, 0.8, 1.0], soru) == 0 and d.kusur([0.9, 0.8, 1.0], soru) is None
 
