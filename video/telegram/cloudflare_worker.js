@@ -675,9 +675,12 @@ const yanKisiVar = (sahne, karakter) => {
 };
 // otonom_kareler.py bu cümleyi "Second character:" başlangıcından tanır ve kişinin portresini ondan çizer: geçtiği her sahnede
 // birebir aynı, tek cümle ve yer tarifiyle eylemin arasında durur.
+// Bu iki tarif geçtiği her sahnede yer kaplar: uzarsa sahnenin kendi olayından cümle atılıyor.
+const EK_TARIF_MAX = 24;
+const GORUNUS_DEGIL = /\s+that\s+(?:offers?|provides?|gives?|makes?|suggests?|speaks?|hints?|tells?)\b[^,.]*/gi;
 function ikinciKisi(ikinci, karakter) {
   const ad = tekSatir(ikinci?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
-  const tarif = tekSatir(ikinci?.tarif).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ",").replace(/,\s*$/, "").trim();
+  const tarif = tarifKisalt(tekSatir(ikinci?.tarif).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ",").replace(/,\s*$/, "").replace(GORUNUS_DEGIL, "").trim(), EK_TARIF_MAX);
   if (!ad || kelimeSay(ad) > 5 || kelimeSay(tarif) < 8) return null;
   const son = ad.split(/\s+/).at(-1);
   const aranan = new RegExp(`\\b${new RegExp(`\\b${son}\\b`, "i").test(karakter) ? ad : son}\\b`, "i");
@@ -689,11 +692,11 @@ function ikinciKisi(ikinci, karakter) {
 const NESNE_HALI = /\b(?:(?:un)?lit|burning|blazing|glowing|extinguished|open(?:ed)?|closed|shut|broken|shattered|empty|full|taut|slack|held|clutched|gripped|stretched|hanging|resting|lying)\b/i;
 function anaNesne(nesne, karakter) {
   const ad = tekSatir(nesne?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
-  const tarif = parcaAt(tekSatir(nesne?.tarif).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x)).replace(/[.,\s]*$/, "").trim();
+  const tarif = parcaAt(tekSatir(nesne?.tarif).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x)).replace(/[.,\s]*$/, "").replace(GORUNUS_DEGIL, "").trim();
   const son = ad.split(/\s+/).at(-1);
   if (!ad || kelimeSay(ad) > 4 || kelimeSay(tarif) < 5 || new RegExp(`\\b${son}\\b`, "i").test(tarifBasi(karakter))) return null;
   const aranan = new RegExp(`\\b${son}(?:e?s)?\\b`, "i");
-  return { geciyor: (x) => aranan.test(x), cumle: `Key object: the ${ad}, ${tarif.replace(/^(A|An|The)\b/, (a) => a.toLowerCase())}` };
+  return { geciyor: (x) => aranan.test(x), cumle: `Key object: the ${ad}, ${tarifKisalt(tarif, EK_TARIF_MAX).replace(/^(A|An|The)\b/, (a) => a.toLowerCase())}` };
 }
 // Mekân tarifi de her sahneye eklenir: sahne içeri girer ama tarif yalnız dışarıyı anlatırsa olay dışarıda çizilir.
 const IC_MEKAN = /\b(room|ceiling|corridor|hallway|chamber|attic|basement|cellar|interior|indoors?)\b/i;
@@ -924,7 +927,7 @@ function havayaTasi(dunya) {
 function yakinEkle(promptlar, hayvan) {
   if (promptlar.length < 3 || promptlar.some((x) => YAKIN.test(x) || YUZE_GIDEN.test(x))) return promptlar;
   const at = promptlar.findIndex((x, i) => i && cumlele(x).some((c) => olcek(c) === "orta") && !(hayvan && hayvanYapar(x, TUTMA)));
-  return promptlar.map((x, i) => (i === at ? x.replace(/\b(?:waist-?up medium|medium waist-?up|waist-?up|medium)\s+(?:[\w-]+\s+)?shot\b/gi, "close-up shot") : x));
+  return promptlar.map((x, i) => (i === at ? x.replace(/\b(?:waist-?up medium|medium waist-?up|waist-?up|medium)\s+(?:[\w-]+\s+)?shot\b/gi, (m) => (/^[A-Z]/.test(m) ? "Close-up shot" : "close-up shot")) : x));
 }
 const YEDEK_KAMERA = [
   "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead",
@@ -935,7 +938,8 @@ const YEDEK_KAMERA = [
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), varsa ikinci kişi, sahne, görsel stil. Sınır aşılırsa sahneden TAM cümle atılır.
 // Eylem (ilk cümle) ve kamera hiç atılmaz: ikisi de düşünce sahne donuk çıkıyor. Kamera yazılmamışsa sıradaki hazır hareket eklenir.
-function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = []) {
+// Gerçek modelin finalinde sığmadığı için atılan cümle "çocuk halatın ucunda" idi, yani sürprizin kendisi: ikinci kişiyi anlatan cümle en son düşer.
+function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = [], koru = () => false) {
   const birlestir = (x) => [karakter, dunya, ...ekler, x.join(" ").replace(/\.*$/, ""), gorsel].filter(Boolean).join(". ") + ".";
   const cumleler = cumlele(sahne);
   let kamera = cumleler.findLastIndex((c) => KAMERA.test(c));
@@ -944,7 +948,9 @@ function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = []) {
     kamera = cumleler.push(YEDEK_KAMERA[sira % YEDEK_KAMERA.length] + ".") - 1;
   }
   while (birlestir(cumleler).length > PROMPT_MAX_HARF) {
-    const at = cumleler.findLastIndex((_, i) => i && i !== kamera);
+    const atilir = (_, i) => i && i !== kamera;
+    const serbest = cumleler.findLastIndex((c, i) => atilir(c, i) && !koru(c));
+    const at = serbest < 0 ? cumleler.findLastIndex(atilir) : serbest;
     if (at < 0) break;
     cumleler.splice(at, 1);
     if (at < kamera) kamera--;
@@ -962,7 +968,7 @@ const ARA_MAX_KELIME = 45;
 function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
   return ham
     .map((x, i) => {
-      const metin = suz(tekSatir(x.ara).replaceAll("|||", " "));
+      const metin = suz(tekSatir(x.ara).replaceAll("|||", " ").replace(/[[\]]/g, ""));
       const ara = (hayvan ? uzuvsuz(metin) : metin)
         .replace(/^(?:Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`)
         .replace(/\b(?:(?:extreme|tight|macro)\s+)*(?:close-up|insert)(?:\s+shot)?\s+of\s+(?:an?|the)\b/i, "Macro insert shot of the")
@@ -999,7 +1005,8 @@ const SIRADAN = /^(?:asl[ıi]|eski|yeni|küçü|büyü|yaşl|genç|kend|için|ç
 const sozKokleri = (x) =>
   new Set((String(x || "").toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).filter((k) => !SIRADAN.test(k)).map((k) => k.slice(0, 4).replace(/[bcdğ]$/, (h) => ({ b: "p", c: "ç", d: "t", ğ: "k" })[h])));
 const finaliSoyler = (metin, kurgu, konu) => {
-  const bilinen = sozKokleri(`${konu} ${kurgu?.kahraman || ""} ${kurgu?.soru || ""}`);
+  // Engel, amaç ve yanılgı izleyiciye zaten açıktır: "Uçuruma üç adım kaldı!" sırrı söylemez.
+  const bilinen = sozKokleri([konu, ...["kahraman", "amac", "engel", "yanilgi", "soru"].map((k) => kurgu?.[k] || "")].join(" "));
   const gizli = sozKokleri(kurgu?.final);
   const ipucu = sozKokleri(kurgu?.ipucu);
   const ortak = [...sozKokleri(metin)].filter((k) => gizli.has(k) && !bilinen.has(k));
@@ -1041,7 +1048,7 @@ const ilgiliKapak = (kapak, metin) => {
   return kokler(kapak).some((k) => bilinen.has(k));
 };
 // "Halatın ucunda torunu vardı" denirken son karede yalnız balıkçı vardı: sürpriz görünmezse inanılmaz.
-const SOZDE_KISI = /(?<!\p{L})(?:torun|oğl|kız|kardeş|anne|baba|dede|nine|çocuk|bebe[kğ]|karısı|kocası|eşi)\p{L}*\s+(?:var|dur|bekl|çık|otur|yat|uyu|gülümsü|saklan)\p{L}*[.!…]*$/u;
+const SOZDE_KISI = /(?<!\p{L})(?:torun(?:u|lar|ları)?|oğlu|oğlan|kız(?:ı|lar|ları)?|kardeş(?:i|ler|leri)?|anne(?:si)?|baba(?:sı)?|dede(?:si)?|nine(?:si)?|çocu(?:k|ğu|klar|kları)|bebe(?:k|ği)|karısı|kocası|eşi)\s+(?:var|dur|bekl|çık|otur|yat|uyu|gülümsü|saklan)\p{L}*[.!…]*$/u;
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
 const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
@@ -1100,7 +1107,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
     eylem: x.prompt,
     // Kahraman, mekân/ana nesne ve görsel stil her sahnede birebir aynı: model bunları sahneden sahneye değiştirmesin.
     // Sahne metni "Inside" ile başlarsa kare kodu onu yer cümlesi sanır.
-    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel, i, [ikinci, esya].filter((e) => e?.geciyor(x.prompt)).map((e) => e.cumle)),
+    prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel, i, [ikinci, esya].filter((e) => e?.geciyor(x.prompt)).map((e) => e.cumle), ikinci?.geciyor),
   }));
   const araKur = (ara, i) => [karakter, yerler[i] || dunya, esya?.geciyor(ara) ? esya.cumle : "", ara, gorsel].filter(Boolean).join(". ") + ".";
   const ara_cekimler = araPlanlari(ham.slice(0, sahneSayisi), { hayvan, vakitsiz, suz, yapay, kur: araKur }).filter((x) => x.prompt.length <= PROMPT_MAX_HARF);
@@ -1370,7 +1377,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     "  7) KAMERA: sahnedeki TEK çekim ölçeği (başka cümlede ölçek anma), lens, göz hizası yükseklik (alçak açı yalnız güç değiştiği anda) ve olayla akan TEK kamera hareketi (tracking shot, push-in, handheld shot; durağan kamera yok), netliğin nerede olduğu.\n" +
     (sade
       ? ""
-      : `- ara: yalnız ${araYeri(n).join(". ve ")}. sahnede, ötekilerde ""; sahnenin ortasına kesilen yakın plan, 25-32 kelimelik iki cümle: önce o eylemin en önemli ayrıntısının sürekli hareketi, sonra harfi harfine "Macro insert shot of the ..." kalıbı ("The wet rope slides through the iron ring, its fibers snapping one by one. Macro insert shot of the frayed pale rope in the rusted iron ring, eye-level, shallow depth of field, gentle push-in."). Ayrıntıda giysi görünüyorsa rengini ve kumaşını yaz ("the boot under the wet dark wool trouser hem"). Ayrıntı ana nesne, zemine basan ayak ya da eşyayı tutan yer olsun, yüz olmasın; kahraman hayvansa yalnız eşya veya çevre, eşyayı tutan gaga veya pençe değil; prompt'taki aynı adla an.\n`) +
+      : `- ara: yalnız ${araYeri(n).join(". ve ")}. sahnede, ötekilerde ""; sahnenin ortasına kesilen yakın plan, 25-32 kelimelik iki cümle: önce o eylemin en önemli ayrıntısının sürekli hareketi, sonra harfi harfine şu kalıp: "Macro insert shot of the [o sahnedeki ayrıntı, prompt'taki adı, gerçek rengi ve malzemesiyle], eye-level, shallow depth of field, gentle push-in." Köşeli ayracın yerine yalnız bu hikâyede görünen şey yazılır. Ayrıntıda giysi görünüyorsa rengini ve kumaşını yaz ("the boot under the wet dark wool trouser hem"). Ayrıntı ana nesne, zemine basan ayak ya da eşyayı tutan yer olsun, yüz olmasın; kahraman hayvansa yalnız eşya veya çevre, eşyayı tutan gaga veya pençe değil; prompt'taki aynı adla an.\n`) +
     `Kadraj: ${ayar.yayin === "short" ? "vertical 9:16, kahraman kadrajın içinde kalsın, hep ortada durması gerekmez" : "widescreen 16:9"}. Kahramanın görünüşünü tekrar tarif etme (karakter ve dunya her sahneye otomatik eklenir), sadece "he/she/it" veya kısa adıyla an. ` +
     "Son sahnenin prompt'u finali GÖSTERİR: son sözde anılan kişi veya şey, kahramanla aynı karede ve kısa adıyla açıkça yazılır. Sahneler ana mekânın farklı köşelerinde, aynı ışık ve renklerle geçsin; ana nesneyi hep aynı kısa adla an, biçimini değiştirme. Vakit, hava ve kıyafet değişmesin, kahraman ve varsa ikinci dışında belirgin kişi olmasın. Ana nesnenin ve kahramanın hâli yalnız olayla değişsin ve sonraki her prompt'ta yeni hâli yazılsın (\"the lamp now blazing\"). Konunun kendisi değilse şimşek, flaş gibi anlık parlamaları yazma: ilk karede donup kalır. Etiket listesi, soyut kavram, koku, ses, okunacak yazı, rakam, logo ve kesme (cut) yok. " +
     cekimPlani(n)

@@ -1538,6 +1538,10 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   assert.deepEqual(k.is.kusurlar, ["finali önceden söyleyen söz"]);
   assert.match(k.istek, /koruyordu! \(FİNALİ ELE VERİYOR: izleyici hâlâ şunu sansın: İzleyici kutuda hastanın ilacı var sanır/);
   assert.equal((await uret(sizan, undefined, { seslendirmeler: [IYI, paket(3).sahneler[1].seslendirme, "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu."] })).is.seslendirmeler[0], IYI);
+  // Engelin kendisi sır değildir: izleyici uçurumu zaten görüyor.
+  Object.assign(kurgu, { engel: "Sis içinde bir uçurum", final: "Aslında köpek onu uçurumdan uzaklaştırıyordu" });
+  for (const acik of ["Uçuruma yalnız üç adım kaldı, sis her yeri kapladı!", "Genç kurye uçurumun kenarında son anda durdu!"]) assert.deepEqual((await uret(acik)).is.kusurlar, [], acik);
+  Object.assign(kurgu, { engel: "Köprü birazdan çökecek", final: "Aslında kutu kuryenin kendi kalp pillerini koruyordu" });
   assert.match((await uret(IYI, "Kurye Kendi Kalp Pillerini Taşıyordu")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
 });
 
@@ -1554,10 +1558,30 @@ test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana n
   const TORUN = "Halatın ucunda kayık değil, küçük torunu vardı.";
   assert.ok((await uret(TORUN)).kusurlar.includes(KUSUR));
   assert.ok(!(await uret(TORUN, " The small grandson clings to the end of the rope.")).kusurlar.includes(KUSUR));
-  assert.ok(!(await uret("Mektubu yıllar önce torununa yazmıştı.")).kusurlar.includes(KUSUR));
+  for (const kisiyok of ["Mektubu yıllar önce torununa yazmıştı.", "Aradığı anahtar kapının eşiğinde duruyordu.", "Kapının ardında dev boğa kızgın bekliyordu.", "Bütün çocukluğu o sandıkta duruyordu.", "İçeride yalnız eski dedektif bekliyordu."])
+    assert.ok(!(await uret(kisiyok)).kusurlar.includes(KUSUR), kisiyok);
   const nesne = { ad: "the lantern", tarif: "a dented brass lantern with a ring handle, the size of a mug, held between his hands" };
   const { sahne_promptlari } = await uret(TORUN, "", { nesne });
   assert.ok(sahne_promptlari.some((x) => x.includes("Key object: the lantern, a dented brass lantern with a ring handle, the size of a mug.")), sahne_promptlari[0]);
+});
+
+test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci kişinin ve ana nesnenin tarifi kısalır", async () => {
+  const p = paket(3);
+  const GORUNEN = "The boy, revealed at the end of the rope, clings to the broken ice.";
+  p.karakter = "A weathered man in his late sixties, short and stooped, with a thick salt-crusted white beard and deep-set pale blue eyes. He wears a heavy, oil-stained navy wool coat frayed at the cuffs, a rusted brass compass on a leather cord around his neck, and worn leather boots caked with frozen mud";
+  p.dunya = "A narrow wooden pier extending into a frozen lake, the planks black and slick with ice, cracked and sagging under weight. The surrounding water is dark and still, encased in thick sheets of blue-grey ice. The sky is a uniform, heavy slate grey over a severe winter storm at dusk, with a cold palette of steel blues and muddy browns";
+  p.ikinci = { ad: "the boy", tarif: "A shivering twelve-year-old boy with matted brown hair and pale, chapped lips, wearing a thin, torn red hooded jacket that offers little protection against the biting cold." };
+  p.nesne = { ad: "the frayed rope", tarif: "A thick, natural fiber rope, dark brown and soaked, with visible fraying strands and a rough, knotted texture, long enough to span the distance from the pier to the water." };
+  p.sahneler[2].prompt = `The man hauls the frayed rope hand over hand, his back arched and his boots sliding on the slick planks. His breath comes in thick clouds and his jaw is clenched tight. The planks behind him tilt and sink into the black water one after another. Meltwater runs along the rusted nail heads and drips from the edge of the last plank. ${GORUNEN} The ice around them splits in long white lines. Light from the lamp post hits his face from the left and leaves the other side in deep shadow. Waist-up medium tracking shot, eye level, following his pull.`;
+  p.sahneler[1].prompt = p.sahneler[1].prompt.replace(/[^.]*$/, " Close-up shot of his face, eye level, slow push-in.");
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  const son = b.kuyruk()[0].sahne_promptlari[2];
+  assert.ok(son.length <= 1600 && son.includes(GORUNEN) && son.includes("Waist-up medium tracking shot"), son);
+  assert.ok(!son.includes("Light from the lamp post"), son);
+  assert.ok(son.includes("wearing a thin, torn red hooded jacket. ") && !son.includes("little protection"), son);
+  const nesne = son.match(/Key object: the ([^.]+)\./)[1];
+  assert.ok(nesne.split(" ").length <= 26 && nesne.includes("dark brown and soaked"), nesne);
 });
 
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
