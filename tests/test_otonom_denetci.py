@@ -77,7 +77,25 @@ def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
     (f"A tired courier in a yellow helmet. {DUNYA}.", "He drops the hammer beside the red door."),
     (f"A woman in her thirties with red hair. She wears a green apron. {DUNYA}.", "She climbs the ladder to the tower.")])
 def test_tek_kahramanda_sayi_sorulur(bas, ozel):
-    assert {"kisi", "el"} <= set(_turler(bas, ozel)) and {"kisi", "el"} == {t for t, *_ in d.ana_sorulari(bas)}
+    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)}
+
+
+def test_ayak_yalniz_gorunecekse_ve_bos_ayakkabi_yoksa_sayilir():
+    bas = f"{ADAM}. {DUNYA}."
+    giyimli = f"{ADAM}. He wears dark wool trousers and brown leather boots. {DUNYA}."
+    assert ("ayak", 2, True) in d.ana_sorulari(giyimli) and "ayak" in _turler(giyimli, "He sprints along the pier, boots striking the wet slabs.")
+    for giysi in ("He wears dark trousers and a pair of worn leather boots.", "His trousers are tucked into a pair of tall boots.",
+                  "He wears scuffed boots under his long coat.", "He wears heavy boots left unlaced."):
+        assert "ayak" in _turler(f"{ADAM}. {giysi} {DUNYA}.", "He ducks under the beam and bears the weight."), giysi
+    for olay in ("He runs through the puddles, his red rubber boots splashing.", "He walks in heavy leather boots.",
+                 "He runs in a pair of old boots."):
+        assert _turler(bas, olay)["ayak"] == (2, True), olay
+    for olay in ("He steps over a pair of old shoes by the door.", "He laces the boots on the table.", "Close-up of his face. He smiles.",
+                 "He picks up the lost boot.", "He hugs a small white cat.", "He runs from three grey wolves.",
+                 "A single boot floats in the water.", "He stares at the empty shoes on the step.", "He feeds an elephant."):
+        assert "ayak" not in _turler(bas, olay), olay
+    assert _turler(bas, "He runs.", COBAN)["ayak"] == (4, True) and "ayak" not in _turler(bas, "He runs.", KOPEK)
+    assert "ayak" not in [t for t, *_ in d.ana_sorulari(f"{ADAM}. A hallway with muddy boots by the door.")]
 
 
 def test_kucaklayan_kahramanin_sarkan_kolu_sorulur():
@@ -91,7 +109,7 @@ def test_ana_gorselin_sorulari():
     tek = "A small copper robot with one glowing amber eye"
     assert d.ana_sorulari(f"{tek}. {DUNYA}.") == [("goz", "Does the robot have exactly one eye?", True)]
     assert d.ana_sorulari(f"{tek} and one blue eye. {DUNYA}.") == []
-    assert d.ana_sorulari(f"{ADAM}. {DUNYA}.") == [("kisi", d.KAC_KISI[1], True), ("el", 2, True)]
+    assert d.ana_sorulari(f"{ADAM}. {DUNYA}.") == [("kisi", d.KAC_KISI[1], True), ("el", 2, True), ("ayak", 2, True)]
     assert d.ana_sorulari(f"{ADAM}. A camp full of soldiers.") == [] == d.ana_sorulari(f"A grey wolf. {DUNYA}.")
 
 
@@ -102,12 +120,20 @@ def test_not_ve_esik():
     assert not any(d.notu(x, soru)[1] for x in ([0.9, 0.18, 1.0], [0.9, 0.8, 0.0], [0.1, 0.9, 1.0]))
 
 
-def test_el_sayimi_pod_karelerinin_kutulariyla():
+def test_uzuv_sayimi_pod_karelerinin_kutulariyla():
     # 24 Aralık'ta podda çizilen koşu sahnesinin iki adayı: ilki üç elli, ikincisi sağlam
     uc = [(0.89, [365, 350, 625, 935], "a person"), (0.41, [363, 593, 399, 633], "a human hand"), (0.41, [466, 585, 520, 629], "a human hand"),
           (0.35, [577, 637, 622, 672], "a human hand"), (0.33, [364, 350, 627, 937], "a human hand")]
-    assert d.el_say(uc, 704, 1280) == 3 and d.el_say(uc[:3], 704, 1280) == 2
-    assert d.el_say(uc[1:2] + [(0.32, [360, 590, 405, 640], "a human hand"), (0.21, [10, 10, 50, 50], "a human hand")], 704, 1280) == 1
+    assert d.uzuv_say(uc, 704, 1280) == 3 and d.uzuv_say(uc[:3], 704, 1280) == 2
+    assert d.uzuv_say(uc[1:2] + [(0.32, [360, 590, 405, 640], "a human hand"), (0.21, [10, 10, 50, 50], "a human hand")], 704, 1280) == 1
+    # Aynı sahnenin üç ayaklı adayı ve sağlam adayı; bulucu adları birleştirerek yazıyor
+    ad = "a foot a shoe a boot"
+    uc = [(0.384, [411, 984, 522, 1049], ad), (0.288, [598, 875, 649, 985], ad), (0.275, [414, 951, 467, 989], ad), (0.221, [408, 950, 525, 1052], ad)]
+    iki = [(0.4, [373, 887, 465, 938], ad), (0.297, [590, 763, 627, 861], ad), (0.261, [365, 873, 473, 949], ad), (0.229, [578, 756, 637, 867], ad)]
+    assert d.uzuv_say(uc, 704, 1280, "ayak") == 3 and d.uzuv_say(iki, 704, 1280, "ayak") == 2 and d.uzuv_say(uc, 704, 1280) == 0
+    # Diz çöken 3B çocuk: çıplak dizi yalnız "a foot"; ayakkabı görünmeyen karede çıplak ayak yine sayılır
+    diz = [(0.399, [127, 449, 189, 521], ad), (0.272, [29, 451, 93, 517], ad), (0.232, [87, 483, 128, 521], "a foot")]
+    assert d.uzuv_say(diz, 352, 640, "ayak") == 2 and d.uzuv_say([(p, b, "a foot") for p, b, _ in diz], 352, 640, "ayak") == 3
 
 
 def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
@@ -139,8 +165,9 @@ def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
 
     evet_diyen = lambda **_: SimpleNamespace(logits=torch.tensor([[[0.0, 1.0]]]))  # noqa: E731
     monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), evet_diyen, Isle(), lambda **_: None))
-    p = d.denetci_yukle("cpu")(Image.new("RGB", (704, 1280)), [("eylem", "a", True), ("kol", "b", False), ("el", 2, True), ("el", 4, True)])
-    assert p == pytest.approx([0.731, 0.269, 0.0, 1.0], abs=1e-3)
+    p = d.denetci_yukle("cpu")(Image.new("RGB", (704, 1280)), [("eylem", "a", True), ("kol", "b", False), ("el", 2, True), ("el", 4, True),
+                                                                      ("ayak", 2, True)])
+    assert p == pytest.approx([0.731, 0.269, 0.0, 1.0, 1.0], abs=1e-3)
 
 
 def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None, son_kare=False):
@@ -213,9 +240,10 @@ def test_duzeltilen_karenin_rengi_kaynagina_doner():
 
 def test_onarim_metinleri():
     bas = f"{ADAM}. {DUNYA}."
-    eylem, _, _ = d.sahne_sorulari(bas, 'He runs past a sign that says "stop".')
+    eylem, *_ = d.sahne_sorulari(bas, 'He runs past a sign that says "stop".')
     assert d.onarim_metni(bas, eylem).startswith("Change the image so that it shows this: He runs past a sign that says 'stop'. Keep everything")
     assert d.onarim_metni(bas, ("el", 4, True), COBAN).startswith("Each person has exactly two arms")
+    assert d.onarim_metni(bas, ("ayak", 2, True)).startswith("The man has exactly two legs and two feet. Remove the extra foot and the extra leg.")
     assert d.onarim_metni(bas, ("kisi", d.KAC_KISI[2], True), COBAN).startswith(
         "The man and the boy both stay exactly where they are. Erase only the third person.")
     assert d.onarim_metni("Two brothers in pajamas. An attic.", ("kisi", d.KAC_KISI[2], True)).startswith("The two brothers both stay")

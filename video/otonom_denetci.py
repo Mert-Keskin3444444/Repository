@@ -3,7 +3,7 @@
 DINOv2 benzerliği (otonom_kareler.olcer_yukle) kahramanın aynı kaldığını görür, sahnenin çizilip çizilmediğini görmez: yüzlerce askerin
 gemi çektiği sahnede yalnız kahraman, denizde yürüyen adam iskelede, köpeği kucaklayan adam üç kollu çizildiğinde de kare geçiyordu.
 Burada görüntüyü okuyan bir model aynı kareye metinden türetilen evet/hayır soruları alır; doğru cevabın olasılığı karenin notudur.
-Elleri ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük karenin önce yalnız kusuru
+Elleri ve ayakları ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük karenin önce yalnız kusuru
 düzelttirilir (onarim_metni), olmazsa kare başka tohumla baştan çizilir, en iyisi seçilir. Modeller diskte yoksa denetim atlanır, iş durmaz.
 """
 from __future__ import annotations
@@ -16,7 +16,11 @@ MODEL = "Qwen/Qwen3.5-4B"           # Apache 2.0
 MODEL_SURUM = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 EL_MODEL = "IDEA-Research/grounding-dino-base"           # Apache 2.0, 0,9 GB
 EL_SURUM = "12bdfa3120f3e7ec7b434d90674b3396eccf88eb"
-EL_ESIK = 0.33                      # üç elli karede üçüncü el 0,35; köpeğin patisi 0,30 ile el sanıldı
+# Bulucuya sorulan metin, aranan adlar, güven eşiği, kutuya yazılacak adın eşiği ve kareye oranla en büyük kutu (bütün bedeni saran kutu
+# sayılmaz). El: üç elli karede üçüncü el 0,35; köpeğin patisi 0,30 ile el sanıldı. Ayak: üç ayaklı pod karesi ve ayağı kopyalanmış 16
+# karenin 14'ü yakalandı, 80 sağlam karede yanlış alarm yok; 0,18'de başlıyor (24 Aralık ölçümü).
+SAYIM = {"el": ("a human hand. a person.", re.compile("hand"), 0.33, 0.2, 0.08),
+         "ayak": ("a foot. a shoe. a boot. a person.", re.compile("foot|shoe|boot"), 0.22, 0.15, 0.03)}
 KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; el ve göz sayısı bu boyda okunuyor
 
 EYLEM = 'Does this image show what this sentence describes? "{}"'
@@ -36,7 +40,19 @@ SON_KARE = ("The same shot a few seconds later, with the same lens, the same fra
 SON_YER = ("The second reference image only shows what the place looks like: wherever that part of the place comes into the frame, its buildings, "
            "doors and objects look exactly like there.")
 SON_AYNI = "The place, the objects, the weather and the light stay exactly the same as in the first reference image."
-ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5}
+ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5}
+# Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
+_AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
+_BOS_AYAKKABI = re.compile(
+    rf"(?<!wears a )(?<!wearing a )(?<!\bin a )(?<!\binto a )\b(?:(?:pairs?|rows?|piles?|racks?|full)\s+of|empty|single|lone|lost|abandoned|discarded|forgotten|"
+    rf"(?:hold|pick|find|grab|throw|lace|carr[iy]|polish|repair|clean)(?:e?s|ing)(?:\s+up)?|"
+    rf"(?:pull|take|tak|kick|put|slip|tug)(?:s|ing|ting|ping|ging)\s+(?:on|off))\s+(?:[\w-]+\s+){{0,3}}?{_AYAKKABI}\b"
+    rf"|\b{_AYAKKABI}\s+(?:lies?|lying|floats?|floating|hanging|left\s+(?:by|on|in|at|behind)|(?:by|beside|under|near|next\s+to)\s+(?:the|an?)|"
+    r"shop|store|box|rack)\b", re.I)
+_GIYSI = re.compile(r"\b(?:wear\w*|wore|dressed|clad|his|her|their)\b", re.I)
+_PATILI = re.compile(rf"\b(?:{'|'.join(' '.join(adlar for *_, adlar in k.HAYVANLAR).split())}|pig|boar|elephant|monkey|ape|gorilla|chimpanzee|"
+                     r"crocodile|alligator|lizard|turtle|rhino|hippo|giraffe|zebra|kangaroo|koala|panda|dinosaur|dragon)s?\b", re.I)
+_HAYVAN_FIIL = re.compile(r"\b(?:duck|bear|crane|ram|badger|hound)s?\s+(?:the|an?|his|her|under|down|behind|into|below|beneath|through|past|low)\b", re.I)
 _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
              r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
              r"knight|fisherman|sailor|farmer|doctor|nurse|detective|astronaut|shepherd|keeper|worker|student|teacher|scientist|firefighter|"
@@ -87,15 +103,23 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
                 or any(m[0].lower().split()[-1] not in adlar for m in _KISI_EKI.finditer(f"{ozel} {dunya}")))
 
 
-def _kisi_sorulari(n: int, hayvan: bool = False) -> list[tuple[str, str | int, bool]]:
-    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, True)])        # hayvanın patisi de el sayılabiliyor
+def _ayak_sayilir(bas: str, ozel: str) -> bool:
+    """Kadrajda hayvan patisi ya da boşta duran ayakkabı yoksa; ikisi de ayak sayılır. Kahramanın giydiği ("a pair of old boots") boşta değildir."""
+    yer = " ".join(c for c in k._cumleler(bas)[1:] if not _GIYSI.search(c))
+    metin = _HAYVAN_FIIL.sub(" ", f"{bas} {ozel}")          # "he ducks under the beam, bears the weight"
+    return not (_BOS_AYAKKABI.search(f"{yer} {ozel}") or _PATILI.search(metin) or k.SURU.search(metin))
+
+
+def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True) -> list[tuple[str, str | int, bool]]:
+    # Hayvanın patisi de el ve ayak sayılabiliyor
+    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, True)] + [("ayak", 2 * n, True)] * ayak)
 
 
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
-    """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" türünde soru, en çok kaç el
-    görünebileceğidir."""
+    """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
+    soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
-    s = _kisi_sorulari(n) if (n := _insan(bas)) and not _baskasi(bas, "") else []
+    s = _kisi_sorulari(n, ayak=_ayak_sayilir(bas, "")) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     return s
@@ -107,7 +131,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
         return []
     ozel = k.tek_olcek(ozel, bas)
     eylem = next(iter(k.olaylar(ozel)), "")
-    if "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
+    if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
     s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
     if k._kadraj_no(ozel, bas) == k.AYRINTI:
@@ -116,7 +140,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
-        s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek))
+        s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel))
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
     return s
@@ -161,22 +185,28 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "
                     "Remove the third arm that hangs down at the side of the body.")
     else:
-        ne_olsun = f"{'Each person' if iki else f'The {ad}'} has exactly two arms and two hands. Remove the extra hand and the extra arm."
+        # "Both feet clearly visible in their shoes" yazınca iki ayak hep göründü ama ayakkabı altı denemenin üçünde renk değiştirdi
+        uzuv, uc = ("arm", "hand") if tur == "el" else ("leg", "foot")
+        ne_olsun = (f"{'Each person' if iki else f'The {ad}'} has exactly two {uzuv}s and two {'hands' if uc == 'hand' else 'feet'}. "
+                    f"Remove the extra {uc} and the extra {uzuv}.")
     return f"{ne_olsun} {AYNI.format(ad + (f' and the same {k._ad(ikinci)}' if ikinci else ''))}"
 
 
-def el_say(kutular: list[tuple[float, list[float], str]], w: int, h: int) -> int:
-    """Bulucunun kutularından görünen el sayısı: bütün bedeni saran kutu ve aynı elin ikinci kutusu sayılmaz."""
-    eller = []
-    for puan, (x0, y0, x1, y1), ad in sorted(kutular, reverse=True):
+def uzuv_say(kutular: list[tuple[float, list[float], str]], w: int, h: int, tur: str = "el") -> int:
+    """Bulucunun kutularından görünen el ya da ayak sayısı: bütün bedeni saran kutu ve aynı uzvun ikinci kutusu sayılmaz."""
+    _, adlar, esik, _, en_buyuk = SAYIM[tur]
+    kutular = [(puan, kutu, ad) for puan, kutu, ad in kutular
+               if adlar.search(ad) and puan >= esik and (kutu[2] - kutu[0]) * (kutu[3] - kutu[1]) <= en_buyuk * w * h]
+    if any("shoe" in ad for *_, ad in kutular):         # ayakkabılı çocuğun çıplak dizi "a foot" sanıldı
+        kutular = [x for x in kutular if "shoe" in x[2]]
+    uzuvlar = []
+    for _, (x0, y0, x1, y1), _ in sorted(kutular, reverse=True):
         alan = (x1 - x0) * (y1 - y0)
-        if "hand" not in ad or puan < EL_ESIK or alan > 0.08 * w * h:
-            continue
         kesisim = (max(0, min(x1, a1) - max(x0, a0)) * max(0, min(y1, b1) - max(y0, b0)) / min(alan, (a1 - a0) * (b1 - b0))
-                   for a0, b0, a1, b1 in eller)
+                   for a0, b0, a1, b1 in uzuvlar)
         if all(o < 0.5 for o in kesisim):
-            eller.append((x0, y0, x1, y1))
-    return len(eller)
+            uzuvlar.append((x0, y0, x1, y1))
+    return len(uzuvlar)
 
 
 def _modeller(cihaz: str):
@@ -200,11 +230,12 @@ def denetci_yukle(cihaz: str):
         print(f"[otonom_denetci] denetim atlandı: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
         return None
 
-    def eller(g) -> int:
-        girdi = el_isle(images=g, text="a human hand. a person.", return_tensors="pt").to(cihaz)
-        r = el_isle.post_process_grounded_object_detection(el_model(**girdi), girdi.input_ids, threshold=0.2, text_threshold=0.2,
+    def uzuvlar(g, tur: str) -> int:
+        metin, _, _, ad_esigi, _ = SAYIM[tur]
+        girdi = el_isle(images=g, text=metin, return_tensors="pt").to(cihaz)
+        r = el_isle.post_process_grounded_object_detection(el_model(**girdi), girdi.input_ids, threshold=0.2, text_threshold=ad_esigi,
                                                            target_sizes=[g.size[::-1]])[0]
-        return el_say(list(zip(r["scores"].tolist(), r["boxes"].tolist(), r["text_labels"])), *g.size)
+        return uzuv_say(list(zip(r["scores"].tolist(), r["boxes"].tolist(), r["text_labels"])), *g.size, tur)
 
     def evet_mi(g, soru: str) -> float:
         mesaj = [{"role": "user", "content": [{"type": "image", "image": g}, {"type": "text", "text": soru + " Answer with one word: Yes or No."}]}]
@@ -221,8 +252,8 @@ def denetci_yukle(cihaz: str):
         dogru = []
         with torch.inference_mode():
             for tur, s, evet in soru:
-                if tur == "el":
-                    dogru.append(float(eller(g) <= s))
+                if tur in SAYIM:
+                    dogru.append(float(uzuvlar(g, tur) <= s))
                 else:
                     p = evet_mi(kucuk, s)
                     dogru.append(p if evet else 1 - p)
