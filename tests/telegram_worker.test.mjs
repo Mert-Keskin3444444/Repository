@@ -1432,6 +1432,20 @@ test("okunan yazıya dayanan konu, gözle anlaşılan konuya yenilir; konu ölç
   assert.equal(c.kuyruk()[0].konu, masum);
 });
 
+test("suda yürüyenin derinliği yalnız sulu hikâyede istenir, ara plan ayrıntıya çarpan bir hareket ister", async () => {
+  const istekler = async (konu) => {
+    const b = kur({ groq: () => paket(3) });
+    await b.dokun(`/uret ${konu}`);
+    return b.kayit.groq[1].messages[1].content;
+  };
+  for (const konu of ["balıkçı kopan sandalın peşinden denize girer", "çoban taşan nehri geçer", "çocuk suya düşen topu alır", "Itfaiyeci selde kalan köpeği taşır"]) {
+    const istek = await istekler(konu);
+    assert.match(istek, /"Waist-deep in the water, \[he\]" diye başlar, 2\. cümlesi "The water stays around \[his\] waist/, konu);
+    assert.match(istek, /durmadan ÇARPAN hareket/);
+  }
+  for (const konu of ["çırak duvardaki gölgenin peşine düşer", "dedektif suçluyu susarak izler", "Selin tepede kapıyı arar"]) assert.doesNotMatch(await istekler(konu), /Waist-deep/, konu);
+});
+
 test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", async () => {
   const b = kur({ groq: () => paket(3) });
   await b.dokun("/uret kapı");
@@ -1473,6 +1487,21 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
     assert.ok(!("ara_cekimler" in x), String(kotu));
     assert.equal(x.sahne_promptlari.length, 3);
   }
+  // Kendi kendine kopan malzeme gerçek modelde donuk kaldı, aynı kareye dalga çarpınca hareket geldi.
+  const HALAT = "Macro insert shot of the frayed hemp rope on the wet granite edge, eye-level, shallow depth of field, gentle push-in";
+  const kalir = async (hareket) => "ara_cekimler" in (await uret(["", `${hareket}. ${HALAT}`, ""])).is;
+  for (const donuk of [
+    "The wet hemp rope scrapes over the sharp granite edge of the pier, its tan fibers snapping one after another",
+    "The old plank splits in two along its grain",
+    "The seam strains and widens, the grey canvas tearing",
+  ]) assert.equal(await kalir(donuk), false, donuk);
+  for (const canli of [
+    "Waves slam into the granite edge and burst over the taut hemp rope, the rope jerking hard and flinging water off its frayed tan fibers",
+    "Her fingers yank the taut rope again and again, its tan fibers snapping one after another",
+    "The brass lock snaps shut and springs open again",
+    "The lantern swings hard over the deep cracks in the stone",
+    "The iron sled grinds forward, the pale ice cracking under it",
+  ]) assert.equal(await kalir(canli), true, canli);
 });
 
 test("etiket gibi başlayan kahraman tarifi cümleye döner; özel ad, meslek ve az bilinen hayvan doğru tanınır", async () => {
