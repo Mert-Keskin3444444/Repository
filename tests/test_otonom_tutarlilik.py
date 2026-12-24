@@ -629,6 +629,9 @@ def test_hayvanin_giysisi_yakin_planda_ve_bagli_diye_istenmez():
     assert "What it wears is small and clearly visible over the feathers." in genis and "strapped" not in genis
     # Yakın planda bacaktaki halka da insan omzu da istenmez: kartal halkayı göstermek için pençesini el gibi kaldırıyordu
     assert "What it wears" not in yakin and yakin.startswith("Close-up, the head and neck fill the frame") and "A real living eagle" in yakin
+    cekis = "The eagle pulls at a wire. A {} shot."
+    assert "holding things only with its beak" in k.sahne_promptu(kartal, cekis.format("close-up"), STIL) and "holding things" not in yakin
+    assert "holding things" not in k.sahne_promptu(kartal, cekis.format("wide full-body"), STIL)
     assert "and strapped over the fur" in k.gercek_beden("A grey wolf in leather armor. A valley.")
     assert "What it wears" not in k.gercek_beden("A grey wolf with amber eyes. A red scarf hangs on the fence.")
     assert k.sahne_promptu("A tall man. A room.", "He nods. A close-up shot.", STIL).startswith("Close-up, the head and shoulders fill")

@@ -26,7 +26,8 @@ ADIM = 4                    # model 4 adıma damıtılmış
 # Üst sınır: ana görselin kopyası, yeni çekim sayılmaz. Aynı cepheden duruşu tekrarlayan kareler 0,94-0,99, duruşu
 # gerçekten değişenler (ana görselde duran, sahnede koşan kurt dahil) en çok 0,92 çıktı (24 Aralık ölçümü).
 KABUL = (0.35, 0.93)
-# Ayrıntı planı (yalnız kart, pati, çizme) ana görsele doğru çizilince 0,07-0,31 benzedi; kahramanı da gösteren yanlışlar 0,42 ve 0,83.
+# Ayrıntı planı (yalnız kart, pati, çizme, ip) ana görsele doğru çizilince 0,07-0,36 benzedi; kahramanı da gösteren yanlışlar
+# 0,42-0,83. Sınır bilerek altta: doğru kare boşuna bir kez daha çizilebilir ama yanlış kare videoya girmez.
 AYRINTI_KABUL = (0.0, 0.40)
 
 # Burada el, kol gibi uzuv adı GEÇMESİN, olumsuz kalıpta bile: "nesne elinde" ve "no human hands" yazınca model baykuşa insan
@@ -48,6 +49,9 @@ GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|(?<!glossy
                      r"hat|helmet|crown|goggles|bandana|ribbon|bag|satchel|strap\w*|belt|plates?)\b", re.I)
 # Bu tarzlarda hayvan çizgi film kahramanıdır, giyinik ve insansı olabilir: gerçek beden istenmez.
 CIZIM = re.compile(r"animat|anime|miniature|cartoon|claymation|pixar", re.I)
+# Yakın planda gagasıyla tel çeken kartala, teli tutan eldivenli bir el çizildi (dokuz denemede dokuz). Bu ekle iki denemenin birinde düzeldi.
+TUTAR = {"feathers": ", holding things only with its beak, both wings at its sides", "fur": ", holding things only with its jaws"}
+TUTUS = re.compile(r"\b(?:pull|tug|grip|grab|hold|carr[yi]|clamp|bit|clutch|tear|drag|lift|pick|snatch|yank)\w*\b", re.I)
 YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eaglet"}
 HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
@@ -225,8 +229,9 @@ def _ozel_ad(kahraman: str) -> set[str]:
     return {w.lower() for w in re.findall(r"(?<=\s)[A-ZÇĞİÖŞÜ]\w+", ilk)} | ({bastaki[1].lower()} if bastaki else set())
 
 
-def gercek_beden(kahraman: str, son: str = "", yakin: bool = False) -> str:
-    """Kahraman gerçek bir hayvansa ve görsel stil (son) gerçekçiyse kendi türünün bedenini isteyen cümle, değilse ""."""
+def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False) -> str:
+    """Kahraman gerçek bir hayvansa ve görsel stil (son) gerçekçiyse kendi türünün bedenini isteyen cümle, değilse "".
+    yakin: bel altı kadraj dışında; tutar: sahnede bir şeyi çekiyor ya da tutuyor."""
     if CIZIM.search(son) or re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b",
                                       kahraman, re.I):
         return ""
@@ -240,7 +245,7 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False) -> str:
             c = _cumleler(kahraman)
             giysi = " ".join(x for x in c[:1] + [x for x in c[1:] if re.search(r"\b(?:wears|wearing)\b", x, re.I)] if GIYINIK.search(x))
             return (GERCEK + (GIYSI if giysi and not yakin else "")).format(
-                ad=ad, durus=durus, ortu=ortu, bag=" and strapped" if BAGLI.search(giysi) else "")
+                ad=ad, durus=durus + (TUTAR[ortu] if yakin and tutar else ""), ortu=ortu, bag=" and strapped" if BAGLI.search(giysi) else "")
     return ""
 
 
@@ -376,7 +381,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
                           ozel, flags=re.I)
     yakin = "outside the frame" in olcek
-    beden, ortak = gercek_beden(bas, son, yakin), _cumleler(bas)
+    beden, ortak = gercek_beden(bas, son, yakin, bool(TUTUS.search(ozel))), _cumleler(bas)
     if beden:
         olcek = olcek.replace("shoulders", "neck")      # omuz istenen kartal insan gibi oturup teli pençeleriyle tuttu
     if no == AYRINTI:
