@@ -28,6 +28,7 @@ import arsiv_gonder  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
+import otonom_kandinsky as kandinsky  # noqa: E402
 import otonom_kapak  # noqa: E402
 import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
@@ -171,10 +172,12 @@ def renk_esitle(parcalar, prompt, kareler: str | None, notlar, ana: int | None =
 
 
 def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None) -> list[str]:
-    """Sahne kareleri + Wan parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste."""
-    # Wan dosyaları, kareler çizilirken diskten belleğe alınır
-    threading.Thread(target=render.on_oku, args=(os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL,
-                                                 HF_ORTAM["HF_HOME"]), daemon=True).start()
+    """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
+    MERT_VIDEO_MODEL=kandinsky ise parçaları Kandinsky çizer; kurulu değilse, sahne karesi yoksa ya da düşerse iş Wan ile sürer."""
+    baska = kandinsky.acik() and kandinsky.hazir()
+    if not baska:       # Wan dosyaları, kareler çizilirken diskten belleğe alınır
+        threading.Thread(target=render.on_oku, args=(os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL,
+                                                     HF_ORTAM["HF_HOME"]), daemon=True).start()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
     kareler = None
     if cok_sahneli:
@@ -183,6 +186,14 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
         if not kareler and ana and ana < parca:         # zincirde ara plan yakından değil, önceki sahnenin son karesinden başlardı
             prompt, parca = " ||| ".join(render.sahnelere_ayir(prompt)[:ana]), ana
             notlar.append("ortak görsel olmadığı için ara plan çizilmedi")
+    if kareler and baska:
+        parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar)
+        if parcalar:
+            renk_esitle(parcalar, prompt, kareler, notlar, ana)
+            return parcalar
+    if kandinsky.acik():
+        notlar.append("UYARI: Kandinsky " + ("kurulu değil" if not baska else "çizemedi" if kareler else "sahne karesi olmadan başlayamaz")
+                      + ", görüntü Wan ile çizildi")
     cmd = [py, str(KOK / "otonom_render.py"), "--prompt", prompt, "--chunks", str(parca), "--seed", str(tohum),
            "--etiket", is_id, "--out-dir", CIKTI] + (["--dikey"] if dikey else [])
     cmd += ["--kareler", kareler] if kareler else ["--zincir"] if cok_sahneli else []
@@ -424,7 +435,9 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
 
 
 def _paralel_ses_olur() -> bool:
-    """Ses modeli (~8 GB) çizim modeliyle (tepe 32 GB) aynı karta ancak 40 GB ve üstünde güvenle sığar."""
+    """Ses modeli (~8 GB) Wan ile (tepe 32 GB) aynı karta ancak 40 GB ve üstünde güvenle sığar; Kandinsky (tepe 44 GB) yer bırakmaz."""
+    if kandinsky.acik():
+        return False
     try:
         cikti = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True, timeout=20)
         return min(map(int, cikti.split())) >= 40000
@@ -472,7 +485,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
                                 calistir, notlar, dizi, parca)
     if not parcalar:
         return sonuc
-    sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube")]
+    sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube", ".ses.wav")]
     parcalar, aralar = parcalar[:parca], [(no, p) for (no, _), p in zip(aralar, parcalar[parca:])]
     if aralar:
         notlar.append("ara plan: " + ", ".join(f"{no + 1}. sahne" for no, _ in aralar))

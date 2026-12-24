@@ -1,0 +1,151 @@
+"""Kandinsky kolu: varsayılan kapalı, düşerse Wan sürer, parçalar Wan parçalarıyla aynı süre ve biçimde çıkar."""
+import json
+import shutil
+import sys
+import types
+import wave
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+KOK = Path(__file__).resolve().parents[1] / "video"
+sys.path[:0] = [str(KOK), str(KOK / "runpod")]
+import otonom_kandinsky as k  # noqa: E402
+import otonom_uretim as u  # noqa: E402
+
+PROMPT = "A man in a red coat. He runs along the pier. Film look. ||| A man in a red coat. He opens the door. Film look."
+
+
+@pytest.fixture
+def kurulu(tmp_path, monkeypatch):
+    ev, dizin = tmp_path / "ev", tmp_path / "app"
+    agirlik = ev / "weights/models--kandinskylab--Kandinsky-6.0-Pro-distill-5s-INT8-ConvRot"
+    for f in (dizin / ".hazir", dizin / ".venv/bin/python", agirlik / "snapshots/a/transformer/x.safetensors", agirlik / "blobs/b"):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("x")
+    monkeypatch.setattr(k, "EV", str(ev))
+    monkeypatch.setattr(k, "DIZIN", str(dizin))
+    return agirlik
+
+
+def _kareler(tmp_path, n=2):
+    yollar = []
+    for i in range(n):
+        yollar.append(str(tmp_path / f"kare{i}.png"))
+        Path(yollar[-1]).write_bytes(bytes([i]))
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar}))
+    return yollar
+
+
+def _hat(tmp_path, monkeypatch, model="kandinsky", rc=0, kare=True, parca=2):
+    monkeypatch.setenv("MERT_VIDEO_MODEL", model)
+    monkeypatch.setattr(u, "gpu_sayisi", lambda: 1)
+    monkeypatch.setattr(u, "CIKTI", str(tmp_path))
+    monkeypatch.setattr(u.time, "sleep", lambda _: None)
+    monkeypatch.setattr(u, "renk_esitle", lambda *_: None)
+    _kareler(tmp_path)
+    monkeypatch.setattr(u, "sahne_kareleri", lambda *_: str(tmp_path / "kareler.json") if kare else None)
+    cagri, notlar = [], []
+
+    def calistir(cmd, zaman, ortam):
+        cagri.append("kandinsky" if "--isler" in cmd else "wan")
+        if "--isler" in cmd:
+            if rc == 0:
+                for i in json.loads(Path(cmd[-1]).read_text()):
+                    Path(i["yol"]).write_bytes(b"v")
+            return rc, "[otonom_kandinsky] ÖZET: üretim=5s"
+        Path(cmd[cmd.index("--liste") + 1]).write_text(json.dumps(["wan"] * parca))
+        return 0, "ÖZET: tamam"
+    return u.goruntu_uret(PROMPT, parca, True, "is1", 7, "py", str(tmp_path), calistir, notlar), cagri, " ".join(notlar)
+
+
+@pytest.mark.parametrize("model", ["", "wan"])
+def test_varsayilan_wan(tmp_path, monkeypatch, kurulu, model):
+    out, cagri, notlar = _hat(tmp_path, monkeypatch, model)
+    assert out == ["wan"] * 2 and cagri == ["wan"] and "Kandinsky" not in notlar
+
+
+def test_acikken_kandinsky_cizer(tmp_path, monkeypatch, kurulu):
+    out, cagri, notlar = _hat(tmp_path, monkeypatch)
+    assert cagri == ["kandinsky"] and len(set(out)) == 2 and "Kandinsky (üretim=5s)" in notlar and "UYARI" not in notlar
+
+
+def test_dusunce_iki_kez_dener_sonra_wan(tmp_path, monkeypatch, kurulu):
+    out, cagri, notlar = _hat(tmp_path, monkeypatch, rc=1)
+    assert out == ["wan"] * 2 and cagri == ["kandinsky", "kandinsky", "wan"] and "UYARI: Kandinsky çizemedi" in notlar
+
+
+def test_karesiz_iste_wan(tmp_path, monkeypatch, kurulu):
+    out, cagri, notlar = _hat(tmp_path, monkeypatch, kare=False)
+    assert out and cagri == ["wan"] and "sahne karesi olmadan" in notlar
+
+
+def test_kurulu_degilse_ya_da_inis_yarimsa_wan(tmp_path, monkeypatch, kurulu):
+    assert k.hazir()
+    (kurulu / "blobs/c.incomplete").write_text("x")
+    assert not k.hazir()
+    out, cagri, notlar = _hat(tmp_path, monkeypatch)
+    assert out and cagri == ["wan"] and "kurulu değil" in notlar
+
+
+def test_ses_modeli_ayni_karta_konmaz(monkeypatch):
+    monkeypatch.setattr(u.subprocess, "check_output", lambda *_, **__: "46068\n")
+    monkeypatch.delenv("MERT_VIDEO_MODEL", raising=False)
+    assert u._paralel_ses_olur()
+    monkeypatch.setenv("MERT_VIDEO_MODEL", "kandinsky")
+    assert not u._paralel_ses_olur()
+
+
+def test_isler_uzun_sahneyi_surdurur_ve_ozet_girdiye_baglidir(tmp_path):
+    yollar = _kareler(tmp_path)
+
+    def yap(tohum=7):
+        return k.isler_yap(PROMPT, 4, str(tmp_path / "kareler.json"), tohum, "is1", str(tmp_path))
+    isler = yap()
+    assert [i["kare"] for i in isler] == [yollar[0], None, yollar[1], None] and [i["tohum"] for i in isler] == [7, 8, 9, 10]
+    assert isler == yap() and isler[0]["yol"] != yap(8)[0]["yol"]
+    Path(yollar[1]).write_bytes(b"yeni kare")
+    assert isler[0]["yol"] != yap()[0]["yol"]
+
+
+class _Tensor:
+    """torch gerektirmeyen (3, T, H, W) sahte çıktı."""
+    def __init__(self, d): self.d = d
+    def permute(self, *e): return _Tensor(self.d.transpose(e))
+    def cpu(self): return self
+    def numpy(self): return self.d
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_parca_wan_ile_ayni_surede_yarim_is_kaldigi_yerden(tmp_path):
+    pytest.importorskip("PIL")
+    from PIL import Image
+
+    cagri, kare_sayisi = [], [121]
+
+    def pipe(**kw):
+        cagri.append(kw)
+        c = np.zeros((3, kare_sayisi[0], 864, 480), np.uint8)
+        c[0, -1] = 200
+        return types.SimpleNamespace(frames=[_Tensor(c)], audio=[np.ones(round(121 / 24 * 44100), np.int16)])
+    boru = type("P", (), {"audio_fps": 44100, "__call__": lambda _, **kw: pipe(**kw)})()
+    isler = [{"metin": f"m{i}", "kare": "a.png" if i != 1 else None, "tohum": i, "yol": str(tmp_path / f"p{i}.mp4")} for i in range(3)]
+    k.ciz(isler, lambda: boru)
+    o = u.olc(isler[0]["yol"])
+    assert (o["kare"], round(o["fps"]), o["w"], o["h"]) == (120, 24, 468, 832)      # tam 9:16 ve tam 5 sn
+    son = isler[0]["yol"] + ".son.png"
+    assert Image.open(son).size == (480, 864) and Image.open(son).getpixel((0, 0))[0] == 200
+    assert [c["image"] for c in cagri] == ["a.png", son, "a.png"] and {c["visual_cond_scheme"] for c in cagri} == {"tail_cond_first_frame"}
+    with wave.open(isler[0]["yol"] + ".ses.wav") as f:
+        assert f.getnframes() / f.getframerate() == 5.0
+
+    Path(isler[2]["yol"]).unlink()
+    k.ciz(isler, lambda: boru)
+    assert len(cagri) == 4 and cagri[-1]["seed"] == 2
+    assert k.ciz(isler, None) == "bütün parçalar hazırdı"                           # hepsi bitmişse model yüklenmez
+    Path(isler[2]["yol"]).unlink()
+    kare_sayisi[0] = 97
+    with pytest.raises(RuntimeError, match="97 kare"):
+        k.ciz(isler, lambda: boru)
+    assert not Path(isler[2]["yol"]).exists()
