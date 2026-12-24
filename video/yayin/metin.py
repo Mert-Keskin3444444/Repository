@@ -78,6 +78,6 @@ def platform_icin(m, platform):
         govde = a
         if len(hs) > s['hashtag']:      # fazla hashtag'i at: Instagram 30'dan fazlada reddeder
             for h in hs[s['hashtag']:]:
-                govde = govde.replace(h, '')
+                govde = re.sub(re.escape(h) + r'(?!\w)', '', govde)    # "#deniz" atilirken "#denizalti" bozulmasin
         return dict(baslik=_kes(govde.strip(), s['aciklama']), hashtagler=hs[:s['hashtag']])
     return dict(baslik=_kes(a if a else b, s['aciklama']), hashtagler=hs)   # tiktok: tek metin alani

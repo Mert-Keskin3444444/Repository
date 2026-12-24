@@ -47,6 +47,8 @@ def test_metin_sablon_ve_sinir(bolum):
     assert len(y['baslik']) <= 100 and sum(len(e) + 1 for e in y['etiketler']) <= 480
     ig = metin.platform_icin(dict(m, hashtagler=['#h%d' % i for i in range(40)]), 'instagram')
     assert len(ig['hashtagler']) == 30
+    uzun = metin.platform_icin(dict(m, aciklama='#denizalti #son #deniz', hashtagler=['#h%d' % i for i in range(30)] + ['#deniz']), 'instagram')
+    assert uzun['baslik'] == '#denizalti #son'        # atilan etiket uzun etiketin icinden silinmez
 
 
 def test_metin_dosya_adindan(tmp_path):

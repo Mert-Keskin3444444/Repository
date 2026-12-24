@@ -401,8 +401,10 @@ def _baslik_mi(satir: str):
     m = re.match(r'^\s*(?:#+\s*|\d+[.)]\s*|[-*•]\s*)?([^\W\d_][\w\s\'’]{0,30}?)\s*(?::\s*(.*))?$', satir)
     if not m:
         return None
-    ad = re.sub(r'\s+', " ", _tr_kucuk(m.group(1))).strip()
-    if ad not in _BASLIK:
+    ham = re.sub(r'\s+', " ", m.group(1)).strip()
+    # İngilizce büyük harfli başlık ("VISUAL STYLE", "AUDIO", "AVOID") Türkçe küçültmede "vısual style" olur
+    ad = next((a for a in (_tr_kucuk(ham), ham.lower()) if a in _BASLIK), None)
+    if ad is None:
         return None
     icerik = (m.group(2) or "").strip()
     # "Ses: ..." gibi satır içi başlık ya da tek başına başlık satırı (büyük harf ya da kısa)
