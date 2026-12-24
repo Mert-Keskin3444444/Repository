@@ -1270,11 +1270,22 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   };
   const a = await uret([ODA, "", ODA, "the small round lantern room on top of the old lighthouse, tall panes in iron frames, one massive glass lens", "On the mossy roof! high above the pine forest.", ""]);
   const oda = ODA.replace(/\.$/, "");
-  assert.deepEqual(a.yer, [a.dunya, a.dunya, oda, oda, "Elsewhere, On the mossy roof high above the pine forest", a.dunya]);
+  assert.deepEqual(a.yer, [a.dunya, a.dunya, oda, oda, "Elsewhere, On the mossy roof high above the pine forest, warm amber light and deep green shadows", a.dunya]);
   assert.doesNotMatch(a.metin, /⚠️/);
   const hep = await uret(["", ODA, ODA]);
   assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);
   assert.match(hep.metin, /ana mekâna hiç dönmüyor/);
+  // Suya giren kahraman iskelede çizilmesin diye deniz ayrı yerdir; aynı fırtına orada da görünür. Su altında ve içeride gökyüzü yazılmaz.
+  const ISKELE = "A narrow stone harbor pier of wet granite slabs. The open water lies on the left, one brick warehouse stands on the right. Stormy late afternoon, heavy slate-gray clouds, cold diffuse light, a palette of gray, teal and rust";
+  const DENIZ = "Elsewhere, out in the rough gray sea below the granite pier wall, steep choppy waves and white foam all around";
+  const DIP = "Elsewhere, deep under water above the sandy seabed, green weed on every side";
+  const ilkCumle = (x) => x.split(/(?<=[a-z])\. (?=[A-Z])/)[1];
+  const su = await uret(["", DENIZ, DIP, "", ODA], { dunya: ISKELE });
+  assert.equal(ilkCumle(su.sahneler[1]), `${DENIZ}, stormy late afternoon, heavy slate-gray clouds, cold diffuse light`);
+  assert.doesNotMatch(ilkCumle(su.sahneler[2]) + ilkCumle(su.sahneler[4]), /clouds/);
+  assert.equal((await uret(["", DENIZ, ""], { dunya: ISKELE.replace("heavy", "under a sky of heavy") })).yer[1].match(/sky/g).length, 1);
+  const lamba = await uret(["", DENIZ, ""], { dunya: "A small bakery at night with worn wooden walls, warm light from one brass lamp" });
+  assert.equal(lamba.yer[1], `${DENIZ}, at night`);
   // Dünya tarifi düşünce vakit de düşmesin: pencereli odada dışarısı, penceresiz yerde yalnız vakit yazılır.
   const MAGARA = "Inside a narrow wet cave with rough black walls";
   for (const [vakit, oda1, magara] of [
@@ -1705,7 +1716,7 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
     assert.ok(x.includes("planks, a patched gray canvas stretched over its front half like a low tent.") && !x.includes("sailor"), x);
   }
   const istek = b.kayit.groq[1].messages[1].content;
-  for (const kural of [/bir yanda, ana yapı öteki yanda/, /hedefin yazıldığı yana gider/, /iki ucu da yazılır/, /ne kadar yer kapladığı ve biçimiyle/]) assert.match(istek, kural);
+  for (const kural of [/bir yanda, ana yapı öteki yanda/, /hedefin yazıldığı yana gider/, /iki ucu da yazılır/, /onun yerde ya da suda görünen izi/, /suya giren kahraman iskelede çizilir/, /önünde karede yol kalır/, /hedefe koşarken hedef uzakta, önünde ya da yanında/, /olumsuz söz anılanı çizdirir/, /ne kadar yer kapladığı ve biçimiyle/]) assert.match(istek, kural);
   assert.match(b.kayit.groq[2].messages[1].content, /hedefin yazıldığı yana mı gidiyor/);
   // Yön yalnız mekânda öne geçer: yara izi ve cep uzun kahraman tarifinde montu düşürmez.
   const uzun = paket(3);
@@ -1715,6 +1726,28 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
   assert.match(u.kuyruk()[0].karakter, /navy wool coat/);
   // Groq'un dakikalık hakkı 8000 token (istek + 4200 yanıt), Türkçe metin 2,9 harf/token.
   assert.ok(b.kayit.groq[1].messages.map((x) => x.content).join("").length / 2.9 + 4200 < 8000, String(istek.length));
+});
+
+test("yüzde asılı duran damla sahneden düşer, zemindeki ve havadaki su kalır; giysinin biçimi ve sudaki kadraj istenir", async () => {
+  const p = paket(3);
+  const KALAN = ["Soaked, he wades through the breaking waves, his beard dripping wet.", "Drops of rain burst on the stone steps of the temple.", "Water beads on the yellow oilskin of his coat."];
+  const FIIL = "The rope drops from his hand and he wipes his face. Water drops fly from the blade past his face.";
+  p.sahneler[1].prompt = `He climbs the wet stone steps two at a time. ${FIIL} ${p.sahneler[1].prompt}`;
+  p.sahneler[0].prompt = `${KALAN[0]} Beads of water hang in his beard. ${KALAN[1]} His jaw is set, tiny droplets clinging to his brow. ${KALAN[2]} ${p.sahneler[0].prompt}`;
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  const [x, fiilli] = b.kuyruk()[0].sahne_promptlari;
+  assert.ok(fiilli.includes(FIIL), fiilli);
+  for (const k of KALAN) assert.ok(x.includes(k), k + x);
+  assert.ok(!x.includes("hang in his beard") && !x.includes("clinging to his brow") && x.includes("His jaw is set."), x);
+  // Yakına çevrilen çekimin kamera hareketi silinmez, yoksa sahne durağan çıkar.
+  const y = paket(3);
+  y.sahneler.forEach((s, i) => { s.prompt = s.prompt.replace(/[^.]*\b(?:shot|camera|close-up)\b[^.]*\.?/gi, "") + [" Full-body wide tracking shot, eye-level.", " Medium tracking shot, 50mm lens, eye-level.", " Waist-up medium handheld shot, eye-level."][i]; });
+  const yakin = kur({ groq: () => y });
+  await yakin.dokun("/uret kapı");
+  assert.match(yakin.kuyruk()[0].sahne_promptlari[1], /Close-up tracking shot, 50mm lens/);
+  const istek = b.kayit.groq[1].messages[1].content;
+  for (const kural of [/üst giysinin boyu ve yakası/, /yüzde ya da sakalda damla yazma/, /kadraj bel üstünde kalır/, /diye yasaklama, olanı yaz/]) assert.match(istek, kural);
 });
 
 test("bir şey taşıyan kahramana kol sallatan söz verilmez; boş kolla koşana dokunulmaz", async () => {
