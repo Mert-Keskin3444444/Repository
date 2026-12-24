@@ -220,7 +220,8 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", kisiler: taninanlar(d.bolumler) };
   // Kahramanı sabitlemek için tarz da belli olmalı (uretimPaketi).
   const tarz = d.tarz || (d.karakter ? "sinematik" : "");
-  const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(d.karakter ? { karakter: d.karakter } : {}) };
+  // ton: cümle uzunluğu, bölümü okuyacak sesin hızına göre yazılır
+  const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(d.karakter ? { karakter: d.karakter } : {}), ...(d.anlatici ? { ton: d.anlatici } : {}) };
   const paket = await a.uretimPaketi(env, diziKonusu(fikir, bolum), tarz, ayar, bitis - Date.now());
   if (!paket) return tekrar();
   const is = diziUygula(a.isKur(fikir, tarz, ayar, paket), bolum);
