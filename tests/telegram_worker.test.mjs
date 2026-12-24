@@ -1663,6 +1663,40 @@ test("final görünen somut bir şeye dayanır; metin yerine nesne dönen alan b
   assert.ok(!JSON.stringify(b.kuyruk()).includes("[object"), JSON.stringify(b.kuyruk()));
 });
 
+test("dizi bölümünde final sondan ikinci sözde, merak son sözde kalır; etkileşimli bölümde final aranmaz", async () => {
+  const kurgu = { ...paket(3).kurgu, kahraman: "yaşlı bekçi", soru: "Işığı kim söndürüyor?", ipucu: "Camdaki beyaz tüy", yanilgi: "İzleyici fırtına sanır", final: "Aslında ışığı yuva yapan yaşlı bir martı söndürüyordu" };
+  const DIZI = 'bekçi feneri korur\n\nBu, "Sönen Fener" dizisinin 2. bölümü. Son cümle merak bıraksın.';
+  const SECIM = "bekçi feneri korur\n\nBu ETKİLEŞİMLİ bir dizinin 2. bölümü. Hikâye ÇÖZÜLMEDEN biter.";
+  const ILK = "Işık her gece aynı dakikada sönüyordu, peki neden?";
+  const FINAL = "Feneri söndüren, içine yuva yapan yaşlı bir martıydı!";
+  const KANCA = "Ama yuvadaki yumurtalardan biri bakırdandı.";
+  const IZLER = "Ama merdivende ıslak ayak izleri duruyordu.";
+  const soz = (g) => g.messages[1].content.includes('"seslendirmeler"');
+  const uret = async (konu, sozler, cevap = {}) => {
+    const p = { ...paket(3), kurgu };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: sozler[i] }));
+    const b = kur({ groq: (g) => (soz(g) ? cevap : p) });
+    await b.dokun(`/uret ${konu}`);
+    return { is: b.kuyruk()[0], hikaye: b.kayit.groq[0].messages[1].content, istek: b.kayit.groq.find(soz)?.messages[1].content || "" };
+  };
+  const iyi = await uret(DIZI, [ILK, FINAL, KANCA]);
+  assert.deepEqual(iyi.is.kusurlar, []);
+  assert.match(iyi.hikaye, /finali sondan ikinci söz söyler/);
+  // Aynı sözler tek başına bir videoda kusurdur.
+  assert.deepEqual((await uret("bekçi feneri korur", [ILK, FINAL, KANCA])).is.kusurlar, ["finali önceden söyleyen söz"]);
+  // İlk söz sızdırınca yalnız o yenilenir, sonraki bölümün merakı aynen kalır.
+  const SIZAN = "Yaşlı bir martı feneri her gece söndürüyordu!";
+  const k = await uret(DIZI, [SIZAN, FINAL, KANCA], { seslendirmeler: [ILK, FINAL, "Bekçi o geceden sonra feneri martıya bıraktı."] });
+  assert.match(k.istek, /bakırdandı\. \(sonraki bölümün merakı: aynen kalsın\)/);
+  assert.match(k.istek, /martıydı! \(final YALNIZ burada söylenir/);
+  assert.deepEqual([k.is.seslendirmeler, k.is.kusurlar], [[ILK, FINAL, KANCA], []]);
+  // Final hiç söylenmediyse kanca değil, sondan ikinci söz yenilenir.
+  const yok = await uret(DIZI, [ILK, "Bekçi merdivenleri koşarak çıktı, nefesi kesilmişti!", IZLER], { seslendirmeler: [ILK, FINAL, KANCA] });
+  assert.match(yok.istek, /kesilmişti! \(final YALNIZ/);
+  assert.deepEqual([yok.is.seslendirmeler, yok.is.kusurlar], [[ILK, FINAL, IZLER], []]);
+  assert.deepEqual((await uret(SECIM, [ILK, "Bekçi merdivenleri koşarak çıktı, nefesi kesilmişti!", "Önünde iki kapı duruyordu, zaman daralıyordu."])).is.kusurlar, []);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };

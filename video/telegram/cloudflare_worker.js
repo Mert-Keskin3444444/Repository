@@ -1033,10 +1033,16 @@ const finaliSoyler = (metin, kurgu, konu, siki = false) => {
 const FINAL_SIZDI = "finali önceden söyleyen söz";
 // Gerçek model finali kurguda çözüp son sözde söylemedi ("İp koptu, çanlar sustu."): merak cevapsız kalır.
 const FINAL_YOK = "son söz kurgudaki finali söylemiyor";
-const finalsizSon = (son, kurgu) => {
+const finalOrtagi = (soz, kurgu) => {
   const gizli = sozKokleri(kurgu?.final);
-  return gizli.size > 0 && sozKokleri(kurgu?.ipucu).size > 0 && ![...sozKokleri(son)].some((k) => gizli.has(k));
+  return [...sozKokleri(soz)].filter((k) => gizli.has(k)).length;
 };
+const finalsizSon = (son, kurgu) => sozKokleri(kurgu?.final).size > 0 && sozKokleri(kurgu?.ipucu).size > 0 && !finalOrtagi(son, kurgu);
+// Dizi bölümünde (dizi.js diziKonusu) final sondan ikinci sözde de söylenebilir: son söz sonraki bölümün merakıdır.
+// Etkileşimli bölümde (etkilesim.js secimKonusu) hikâye çözülmez, son sözü bot yazar.
+const DIZI_BOLUMU = /" dizisinin \d+\. bölümü/;
+const SECIMLI = /ETKİLEŞİMLİ bir dizinin/;
+const finalPayi = (konu) => (DIZI_BOLUMU.test(konu) ? 2 : 1);
 // Seslendirmelerin kusurları ve kaç yerde görüldükleri.
 function sesKusurlari(sozler, ton, kurgu, konu = "") {
   const kucuk = sozler.map((x) => x.toLocaleLowerCase("tr"));
@@ -1055,8 +1061,8 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     ["eksik tamlayan eki (\"Selin yüzünde\" değil \"Selin'in yüzünde\")", say(ekiEksik)],
     ["yavaş açılış (ilk cümle tehlikenin ortasında başlasın, tanıtım yapmasın)", YAVAS_ACILIS.test(kucuk[0] || "") ? 1 : 0],
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
-    [FINAL_YOK, sozler.length > 1 && finalsizSon(sozler.at(-1), kurgu) ? 1 : 0],
-    [FINAL_SIZDI, say((x, i) => i < sozler.length - 1 && finaliSoyler(x, kurgu, konu))],
+    [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
+    [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
 }
@@ -1261,12 +1267,19 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   const puan = (k) => k.reduce((t, [, n]) => t + n, 0);
   // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
   const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI || ad === FINAL_YOK);
+  // Final hangi sözde söylenecek? Dizi bölümünde sondan ikincide de olabilir, o zaman son söz sonraki bölümün merakıdır.
+  const son = sozler.length - 1;
+  const pay = finalPayi(konu);
+  // Merak sözü de finalin bir sözcüğünü anabilir ("yuvadaki yumurtalardan biri ..."): final, en çok ortak sözcüğü taşıyandadır.
+  const ortak = (i) => finalOrtagi(sozler[i], kurgu);
+  const finalli = SECIMLI.test(konu) ? -1 : pay > 1 && son > 0 && ortak(son - 1) >= ortak(son) ? son - 1 : son;
+  const kanca = pay > 1 && finalli < son;
   const boy = (x, i) => {
     const sinir = sesSiniri(paket.anlatici, i, sozler.length);
-    if (i < sozler.length - 1 && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
-    if (sizan && i === sozler.length - 1) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
+    if (i <= son - pay && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
+    if (sizan && i === finalli) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
     const kisa = sesKisa(x, sinir);
-    if (!kisa && !sesUzun(x, sinir)) return "";
+    if (!kisa && !sesUzun(x, sinir)) return kanca && i === son ? " (sonraki bölümün merakı: aynen kalsın)" : "";
     return ` (${kisa ? "KISA" : "UZUN"}: ${kelimeSay(x)} kelime; ${kacSoz(sinir)} olacak şekilde ${kisa ? "yeni bilgi ekleyerek uzat" : "kısalt"})`;
   };
   let iyiBaslik = "";
@@ -1278,7 +1291,11 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
       `\n\nKusurlar: ${[...kusur.map(([ad]) => ad), ...(baslikBozuk ? [baslikBozuk] : [])].join(", ")}.\n` +
       `{"baslik": 30-60 karakterlik, merak uyandıran, yalnız videodaki olayı anlatan, sonucunu ele vermeyen doğal Türkçe başlık, "seslendirmeler": tam ${sozler.length} cümlelik dizi} döndür.\n` +
       `${sozSiniri(paket.anlatici, sozler.length)} Anlamı, sırayı, anlatıcıyı ve zaman kipini koru. Söz görüneni tekrar etmez; o anın görünmeyen yanını söyler (bedel, kalan süre, sır, karar). KISA yazan cümleyi olduğu gibi bırakma, içine bu görünmeyen bilgiyi kat ("Çantada mektup yoktu." yerine "Çantada mektup yoktu, çünkü yerini üç yavru kediye vermişti."). Virgülden sonra tek sıfat ekleme. Her cümle çekimli fiille bitsin; soru işareti yalnız gerçek soruya (mı, neden, nasıl, kim) konsun. ` +
-      "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın. Finali yalnız son cümle söyler, hem de somut; başlık ve önceki cümleler onu sezdirmez, yanılgıyı doğruymuş gibi anlatır. En az bir cümle soru, en az biri ünlem olsun.",
+      "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın. " +
+      (SECIMLI.test(konu)
+        ? "Hikâye çözülmez, hiçbir cümle sonucu söylemez. "
+        : `Finali yalnız ${kanca ? "sondan ikinci" : "son"} cümle söyler, hem de somut${kanca ? "; son cümle sonraki bölüm için merak bırakır" : ""}; başlık ve önceki cümleler onu sezdirmez, yanılgıyı doğruymuş gibi anlatır. `) +
+      "En az bir cümle soru, en az biri ünlem olsun.",
     {
       maxTokens: 1500,
       temperature: 0.4,
@@ -1293,11 +1310,15 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
         if (!kusur.length) return iyiBaslik ? { s: sozler } : null;
         if (s.length !== sozler.length || !s.every(Boolean)) return null;
         // Model sızan ilk cümleyi düzeltip finali ikinciye taşıdı: yanıtın tamamı iyi değilse düzelen cümleleri tek tek alınır.
+        const boyuIyi = (x) => ![sesKisa, sesUzun].some((f) => f(x, sesSiniri(paket.anlatici, son, sozler.length)));
+        const kancaKalir = kanca && (boyuIyi(sozler[son]) || !boyuIyi(s[son]));
+        const tam = kancaKalir ? [...s.slice(0, -1), sozler[son]] : s;
         const karma = sozler.map((x, i) => {
-          if (sizan && i === sozler.length - 1) return finalsizSon(x, kurgu) && !finalsizSon(s[i], kurgu) ? s[i] : x;
+          if (kanca && i === son) return tam[son];
+          if (sizan && i === finalli) return finalsizSon(x, kurgu) && !finalsizSon(s[i], kurgu) ? s[i] : x;
           return !boy(x, i) || boy(s[i], i) ? x : s[i];
         });
-        const aday = [s, karma].find((x) => puan(sesKusurlari(x, paket.anlatici, kurgu, konu)) < puan(kusur));
+        const aday = [tam, karma].find((x) => puan(sesKusurlari(x, paket.anlatici, kurgu, konu)) < puan(kusur));
         return aday ? { s: aday } : null;
       },
     }
@@ -1385,6 +1406,7 @@ function hikayeIstegi(konu, stil, ayar) {
     "Görüntü zaten gösteriyor: söz görüneni TEKRARLAMAZ, görünmeyeni söyler (bedel, kalan süre, sır, yanılgı, karar). KÖTÜ: \"Kartal çocuğu yakalayıp kayanın üstüne bıraktı.\" İYİ: \"Köy yıllardır o pençelerden korkuyordu, şimdi çocuk tam altındaydı.\" " +
     (n > 1
       ? "Sözler art arda okununca, görüntüsüz de anlaşılan tek bir hikâye olsun; hepsi aynı anlatıcının ağzından ve aynı zaman kipinde. İlk cümle tehlikenin ortasında başlar, bir çelişki ya da bedel söyler ve soruyu akla düşürür; \"bir gün\", selam ve yer tanıtımı yok. Ortadakiler öncekine \"ama\" ya da \"bu yüzden\" diye bağlanır, umudu bir artırır bir yıkar, cevabı vermez. Son cümle finali söyleyen, ipucunu açıklayan SOMUT sürprizdir; ders, özet ve \"umut doğdu\", \"efsane oldu\" gibi soyut kapanış yok. " +
+        (DIZI_BOLUMU.test(konu) ? "Bu bir dizi bölümü olduğu için finali sondan ikinci söz söyler, son söz sonraki bölüme tek somut merak bırakır. " : "") +
         "Kalıplar farklı olsun; en az bir cümle gerçek bir soru (mı, neden, nasıl, kim), en az biri ünlem olsun. Virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\").\n"
       : "Tek cümle amacı ve engeli duyursun, merak uyandırsın.\n") +
     '"baslik_adaylari": birbirinden farklı üç açı (merak boşluğu, duygu, şaşırtan ayrıntı) için üç kısa Türkçe başlık.\n' +
