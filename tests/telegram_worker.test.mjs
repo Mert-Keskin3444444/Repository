@@ -1685,7 +1685,10 @@ test("kahramanın sabit tarifinde o anın yüz ifadesi kalmaz, görünüşü kal
   const CEKET = "He wears a dark grey waterproof jacket with a neon orange zipper pull";
   assert.equal(await tarif(`${BAS} ${CEKET}. His eyes are wide and urgent, his face streaked with rain.`), `${BAS} ${CEKET}. His face streaked with rain`);
   assert.equal(await tarif(`${BAS} His jaw is clenched. ${CEKET}, his gaze intense and focused.`), `${BAS} ${CEKET}`);
-  for (const kalir of ["His eyes are wide and brown", "His face is lined with deep wrinkles", "His eyes are wide-set under thick brows"])
+  // Baştaki ifade düşünce özneden yoksun yarım cümle kalmaz.
+  for (const dusen of ["Her eyes are wide, filled with fear.", "His jaw is clenched, giving him a stern look."])
+    assert.equal(await tarif(`${BAS} ${dusen} ${CEKET}.`), `${BAS} ${CEKET}`, dusen);
+  for (const kalir of ["His eyes are wide and brown", "His face is lined with deep wrinkles", "His eyes are wide-set under thick brows", "His eyes are intense and dark", "His eyes are narrowed, pale blue under thick brows", "His face is tense, with a scar on the left cheek"])
     assert.ok((await tarif(`${BAS} ${kalir}. ${CEKET}.`)).includes(`${kalir}.`), kalir);
 });
 
