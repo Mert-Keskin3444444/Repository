@@ -7,7 +7,9 @@
 import { bolumNotu, kisileriSabitle } from "./dizi.js";
 
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, a, b, baslik, teklif }]
-const SECENEK_HARF = 26; // son cümle 90 harf ve 13 kelime sınırına sığsın (cloudflare_worker.js SES_MAX_*)
+// Son cümle, en yavaş anlatıcının (masal) son sahnede okuyabildiği uzunluğu aşmasın; taşınca son kare donuyor (ölçüldü, 24 Aralık).
+const SON_SOZ_HARF = 54;
+const SECENEK_HARF = 20;
 const TEKLIF_BEKLEME = 24 * 3600000;
 const TEKLIF_SONU = 14 * 24 * 3600000; // bu kadar gündür oysuz bölüm artık yoklanmaz
 const EN_AZ_SURE = 15;
@@ -30,7 +32,7 @@ export const secimKonusu = (konu, s) =>
 /** Bitmiş bölümün sonrakine devrettiği hafıza. Yeniden yazılmış olabileceği için işin kendisinden okunur. */
 export function bolumHafizasi(s, is, h) {
   const once = is?.secim?.hafiza;
-  // Son cümle "Karar senin..." sorusudur, olay değildir.
+  // Son cümle A/B sorusudur, olay değildir.
   const { ozet, son, dunya, kisiler } = bolumNotu({ konu: s.fikir, ...is, seslendirmeler: (is?.seslendirmeler || []).slice(0, -1) });
   const hepsi = [...(once?.kisiler || []), ...kisiler];
   return {
@@ -42,10 +44,16 @@ export function bolumHafizasi(s, is, h) {
   };
 }
 
+/** Bölümün son sözü. Seçenekler uzunsa giriş kısalır, seçenekler hep tam okunur. */
+export function kararSozu({ a, b }) {
+  const uzun = `Karar senin: A, ${a}. B, ${b}.`;
+  return uzun.length <= SON_SOZ_HARF ? uzun : `Seç: A, ${a}. B, ${b}.`;
+}
+
 /** Senaryosu yazılmış işe A/B sorusunu yerleştirir. */
 export function secimUygula(is, s) {
   const seslendirmeler = [...is.seslendirmeler];
-  seslendirmeler[seslendirmeler.length - 1] = `Karar senin: A, ${s.a}. B, ${s.b}.`;
+  seslendirmeler[seslendirmeler.length - 1] = kararSozu(s);
   const ek = s.bolum > 1 ? ` | Bölüm ${s.bolum}` : "";
   // İlk bölüm yeniden yazılınca kahraman da değişebilir: dizi, videoda gerçekten görünen kahramanla sürer.
   const karakter = s.bolum > 1 ? s.karakter : is.karakter || s.karakter;
@@ -91,7 +99,7 @@ async function bolumYaz(o, s, butce) {
   await de(o, `⏳ ${s.bolum}. bölümün senaryosu yazılıyor...\n🎬 ${s.fikir}\n🅰️ ${s.a}\n🅱️ ${s.b}`);
   const kayitli = await a.sihirbazAyar(env);
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
-  const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(s.karakter ? { karakter: s.karakter } : {}) };
+  const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(s.karakter ? { karakter: s.karakter } : {}), ...(s.anlatici ? { ton: s.anlatici } : {}) };
   const paket = await a.uretimPaketi(env, secimKonusu(s.fikir, s), s.tarz, ayar, butce);
   if (!paket) {
     const k = Date.now().toString(36);
