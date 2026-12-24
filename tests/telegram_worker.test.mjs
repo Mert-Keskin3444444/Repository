@@ -1219,6 +1219,29 @@ test("aynı cümle kalıbındaki aday, farklı kurulan adaya yenilir; her istekt
   assert.equal(istekler.size, 5);
 });
 
+test("okunan yazıya dayanan konu, gözle anlaşılan konuya yenilir; konu ölçüsü istekte yazar", async () => {
+  const okunan = "Genç kurye fırtınada çatıya tırmanır ve kutudaki gizli mesajı bulunca donup kalır";
+  const cekilir = "Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken halat kopar";
+  const b = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday(okunan, 9), aday(cekilir, 7)] } : paket(6)) });
+  await b.dokun("/uret_rastgele");
+  assert.equal(b.kuyruk()[0].konu, cekilir);
+  assert.match(b.kayit.groq.find(kararIstegi).messages[1].content, /En çok iki kişi, en çok iki mekân/);
+  // "yazıyor", "yazın", "notasız" gibi sözcükler ceza almaz.
+  const masum = "Küçük dansçı yazın kuruyan nehir yatağında kayalardan atlayıp kaçan keçisini yakalar";
+  const c = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday(masum, 9), aday(cekilir, 7)] } : paket(6)) });
+  await c.dokun("/uret_rastgele");
+  assert.equal(c.kuyruk()[0].konu, masum);
+});
+
+test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.dokun("/uret kapı");
+  const istek = b.kayit.groq[0].messages[1].content;
+  assert.match(istek, /Yüz yakınında aynı eylem yüz, omuz ve nefeste görünür/);
+  assert.match(istek, /örnekleri kopyalama/);
+  assert.doesNotMatch(istek, /slow precise/);
+});
+
 test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {
   const b = kur({ groq: () => paket(3) });
   await b.dokun("/uret kapıdan geçen ışık");
