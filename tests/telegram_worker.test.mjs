@@ -668,6 +668,128 @@ test("hayvana el işi yaptırılmaz; bir sahnede tek çekim ölçeği kalır", a
   assert.match((await uret(cekim("Close-up of the eye as it climbs over the stones.", "An over-the-shoulder tracking shot follows it."))).son, /iki ayrı çekim/);
 });
 
+test("robot mühendisi videosu: kusurlu paket modelleri tüketmez, her düzeltme turunun kendi modeli kalır", async () => {
+  const p = paket(3);
+  p.sahneler[1].seslendirme = "Karanlık şehrin en yüksek kulesinden aşağıya düşerken Selin son bir kez elini uzatıp eski panoya dokunmaya çalıştı.";
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret kapı");
+  assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]);
+  assert.match(b.kayit.groq[1].messages[1].content, /uzun seslendirme/);
+  assert.match(b.kayit.groq[2].messages[1].content, /"seslendirmeler"/);
+  const is = b.kuyruk()[0];
+  assert.deepEqual(is.kusurlar, ["uzun seslendirme"]);
+  assert.match(is.ai_izi, /gpt-oss-120b .*tamam; qwen3/);
+});
+
+test("robot mühendisi videosu: uzun tarif, vakit ve robotta ter AI'sız onarılır", async () => {
+  const { son, is } = await uret((p) => {
+    p.karakter = "A slim young android woman with smooth white ceramic skin, short black hair and bright blue eyes, a long red cotton scarf around her neck, a fitted dark grey sleeveless vest with a small badge, dark cargo trousers with worn knee pads, heavy black boots with scuffed toes, a round yellow light on each shoulder, a thin silver cable wrapped around her left wrist";
+    p.dunya = "A flat concrete rooftop high over a dense city, cracked grey tiles with shallow puddles, a rusty waist-high iron railing along the edge, one tall steel control panel with a cracked glass dial, a row of old ventilation pipes with peeling paint, a narrow metal ladder with bent rungs, the pale walls of the stair tower covered in faded posters, a dark cloudy night with cold blue moonlight";
+    p.nesne = "the control panel";
+    for (const s of p.sahneler) s.prompt = `She grabs the control panel and pulls the lever. Sweat runs down her cheek. Morning light warms the tiles. ${s.prompt.replaceAll("It walks", "She walks")}`;
+  });
+  assert.doesNotMatch(son, /⚠️/);
+  const [ilk] = is.sahne_promptlari;
+  assert.ok(is.karakter.split(" ").length <= 66 && /^A slim young android woman/.test(is.karakter));
+  assert.match(ilk, /one tall steel control panel/);
+  assert.match(ilk, /cold blue moonlight/);
+  assert.doesNotMatch(ilk, /Sweat|Morning|skin pores/);
+});
+
+test("robot mühendisi videosunun gerçek metni AI'sız onarılır, hiçbir cümle ortasından kesilmez", async () => {
+  const karakter = "Selin is a twenty-five-year-old female android with a slim, agile body and matte white ceramic skin. Her face features soft, expressive blue eyes and a small, rounded nose. Her hair is short, sleek black synthetic fiber that moves fluidly. She wears a fitted, dark grey engineer jumpsuit with reinforced joints and a single glowing yellow core on her chest. A worn, red scarf is tied tightly around her neck, fluttering in the wind. Her hands are dexterous mechanical appendages with segmented fingers.";
+  const dunya = "The scene takes place on the flat, concrete rooftop of a high-rise building in a futuristic city. The ground is cracked, stained with oil and rainwater, bordered by low rusted metal railings. In the background, a sprawling metropolis stretches out, its skyscrapers silhouetted against the sky. It is twilight, with a heavy, overcast sky in deep indigo and purple hues. The air is thick with static electricity and faint, glowing dust particles. The primary light source is the dim, emergency red glow from the city below and the soft, ambient blue moonlight filtering through the clouds.";
+  const sahneler = [
+    "Selin dives from the rooftop edge, her body streamlined against the falling air, arms tucked close to save energy for the final push. Her red scarf trails violently behind her, whipping against the wind as she accelerates, her black synthetic hair flattening against her skull. The camera tracks her descent in a dynamic over-the-shoulder shot, emphasizing the height and the speed of her fall.",
+    "Selin extends her mechanical hand, fingers splayed wide, reaching for the glowing interface on the rooftop structure she is passing. Her expression is one of intense concentration, jaw tight, eyes narrowed against the rushing wind. The camera pushes in slowly on her face, capturing the sweat and dust on her skin.",
+    "Selin's finger presses the central button, and a shockwave of light ripples out from the panel, illuminating her face in a warm gold. Her eyes widen in surprise, the tension in her shoulders releasing as the city below begins to glow. The camera pulls back to a waist-up medium shot, showing her suspended in the air, surrounded by the awakening city.",
+  ];
+  const { son, is } = await uret((p) => {
+    Object.assign(p, { karakter, dunya, tarz: "anime" });
+    sahneler.forEach((x, i) => { p.sahneler[i].prompt = x; });
+  });
+  assert.doesNotMatch(son, /⚠️/);
+  const cumleler = (x) => x.split(/(?<=[.!?])\s+(?=[A-Z])/).map((c) => c.replace(/\.$/, ""));
+  // Kalan her cümle özgün bir cümlenin başından başlar.
+  for (const c of cumleler(is.karakter)) assert.ok(cumleler(karakter).some((x) => x.startsWith(c)), c);
+  assert.match(is.karakter, /Her hair is short, sleek black synthetic fiber\. She wears a fitted, dark grey engineer jumpsuit/);
+  assert.match(is.karakter, /A worn, red scarf is tied tightly around her neck$/);
+  for (const p of is.sahne_promptlari) {
+    assert.match(p, /Open air high above the streets of a city/);
+    assert.match(p, /It is twilight/);
+    assert.doesNotMatch(p, /electricity and faint\./);
+    assert.match(p, /ambient blue light filtering/);
+    assert.doesNotMatch(p, /flat, concrete rooftop|moonlight|sweat/);
+  }
+  assert.match(is.sahne_promptlari[1], /slowly on her face\./);
+});
+
+test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses ve tarifte olmayan palto onarılır", async () => {
+  const adam = (p) => {
+    p.karakter = "male, mid-30s, 180 cm, lean build, short black hair, light stubble, wears a worn grey work shirt and faded blue jeans";
+    for (const s of p.sahneler) s.prompt = s.prompt.replaceAll("It walks", "He walks");
+  };
+  const { son, is } = await uret((p) => {
+    adam(p);
+    p.sahneler[1].prompt = `Rain intensifies outside. His coat soaked, he leans on the table, a subtle scent of wet cement around him. The sound of distant traffic fades. ${p.sahneler[1].prompt}`;
+  });
+  assert.doesNotMatch(son, /⚠️/);
+  assert.match(is.karakter, /^A man in his mid-30s, 180 cm/);
+  const iki = is.sahne_promptlari[1];
+  assert.match(iki, /green shadows\. His outfit soaked, he leans on the table\. Rain intensifies outside\./);
+  assert.doesNotMatch(iki, /coat|scent|traffic/);
+  assert.match(is.sahne_promptlari[0], /visible skin pores/);
+
+  const ek = ", short black hair, light brown eyes, a grey cotton shirt and faded blue jeans";
+  for (const [tarif, beklenen] of [
+    ["Male child, 8 years old", "A boy, 8 years old"],
+    ["Female teenager, slim build", "A teenage girl, slim build"],
+    ["Male protagonist, late 40s", "A man in his late 40s"],
+    ["Female elder, slim build", "An elderly woman, slim build"],
+    ["Male slender, 180 cm", "A man, slender, 180 cm"],
+    ["Female soldier, early 30s", "A woman working as a soldier in her early 30s"],
+    ["Male lion, golden mane", "Male lion, golden mane"],
+    ["Female android, white ceramic skin", "Female android, white ceramic skin"],
+  ]) assert.equal((await uret((p) => { p.karakter = tarif + ek; })).is.karakter, beklenen + ek);
+  // "the man's face" özne değildir; bağıran kahramanın kendi sesi görünen bir eylemdir.
+  const gecis = await uret((p) => {
+    adam(p);
+    p.karakter = p.karakter.replace("male,", "Male engineer,");
+    p.sahneler[1].prompt = `The bulb flickers twice over the man's shocked face. He shields his eyes. ${p.sahneler[1].prompt}`;
+    p.sahneler[2].prompt = `Her voice cracks as he shouts at the crew. ${p.sahneler[2].prompt}`;
+  });
+  assert.match(gecis.is.karakter, /^A man working as an engineer in his mid-30s, 180 cm/);
+  assert.match(gecis.is.sahne_promptlari[1], /green shadows\. He shields his eyes\. The bulb/);
+  assert.match(gecis.is.sahne_promptlari[2], /green shadows\. Her voice cracks/);
+  assert.doesNotMatch(gecis.son, /⚠️/);
+  assert.match((await uret((p) => { adam(p); p.sahneler[1].prompt = "The card suddenly glows. " + "Warm lantern light rolls over the wet leaves and mossy stones while the mist drifts. ".repeat(8); })).son, /eylemi olmayan/);
+  assert.match((await uret((p) => { adam(p); p.sahneler[1].prompt = `He turns the card over, 28,000 TL printed on it. ${p.sahneler[1].prompt}`; })).son, /okunacak yazı/);
+  assert.match((await uret((p) => { p.baslik = "Düşen Banka Kartı 28.000 TL'yi 8 TL'ye Çevirdi!"; })).son, /sonucu baştan/);
+});
+
+test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya ve sahnede geçer; eksik ek yakalanır", async () => {
+  const dusus = (yer, dunya) => (p) => {
+    if (dunya) p.dunya = dunya;
+    p.sahneler[1].yer = yer;
+    p.sahneler[1].prompt = `It falls past the glass towers toward the street. ${p.sahneler[1].prompt}`;
+  };
+  assert.match((await uret(dusus(""))).son, /havada veya su altında/);
+  assert.doesNotMatch((await uret(dusus("Elsewhere, in open air between the glass towers"))).son, /havada/);
+  assert.doesNotMatch((await uret(dusus("", "Open air high above a dense city between two glass towers, warm amber light and deep green shadows"))).son, /havada/);
+  assert.doesNotMatch((await uret((p) => { p.sahneler[1].prompt = `It falls to its knees as rain falls past the lantern. ${p.sahneler[1].prompt}`; })).son, /⚠️/);
+  const atla = (metin) => uret((p) => { p.sahneler[1].prompt = `${metin} ${p.sahneler[1].prompt}`; });
+  assert.doesNotMatch((await atla("It jumps off the bench and runs.")).son, /havada/);
+  assert.match((await atla("It jumps off the stone bridge.")).son, /havada/);
+  assert.match((await uret((p) => { p.nesne = "control panel"; })).son, /ana nesnesi/);
+  assert.doesNotMatch((await uret((p) => { p.nesne = "the lantern"; p.dunya += ", one brass lantern"; })).son, /⚠️/);
+
+  const soz = (iki, uc) => uret((p) => { p.sahneler[1].seslendirme = iki; if (uc) p.sahneler[2].seslendirme = uc; });
+  const kiz = "Işıklar bir bir geri gelirken Selin'in yorgun yüzü sonunda yeniden aydınlanıyor.";
+  assert.match((await soz("Selin yüzünde bütün şehrin ışığıyla birlikte hafif ve yorgun bir gülümseme belirir.", kiz)).son, /tamlayan eki/);
+  assert.doesNotMatch((await soz("Kızın yüzünde bütün şehrin ışığıyla birlikte hafif ve yorgun bir gülümseme belirir.")).son, /⚠️/);
+  assert.match((await uret((p) => { p.baslik = "Robot Mühendisi Şehri Karanlıkta Bırakmadı"; })).son, /sonucu baştan/);
+});
+
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   for (const [metin, uyari] of [
@@ -806,9 +928,11 @@ test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yen
     await b.dokun(`/uret ${konu}`);
     return { metin: b.son().text, istek: b.kayit.groq[0].messages[1].content };
   };
-  const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A medium shot drifts."];
+  const genis = ["A wide shot tracks it.", "A tracking shot follows it.", "A handheld shot drifts."];
   const a = await uret(genis);
   assert.match(a.metin, /hiç yakın çekim yok/);
+  // Bel üstü çekim varsa kod onu yakına çevirir; yüze yaklaşan kamera da yakın çekimdir.
+  for (const son of ["A medium shot drifts.", "The camera pushes in slowly on her face."]) assert.doesNotMatch((await uret([genis[0], genis[1], son])).metin, /⚠️/, son);
   assert.match(a.istek, /1\) over-the-shoulder tracking shot, 2\) close-up of the face, 3\) waist-up medium shot;/);
   assert.doesNotMatch((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A medium shot drifts."])).metin, /⚠️/);
   assert.match((await uret(["A wide shot tracks it.", "A close-up shot pushes in.", "A full-body shot drifts."])).metin, /çok fazla tam boy çekim/);
