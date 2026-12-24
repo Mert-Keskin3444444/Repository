@@ -773,3 +773,80 @@ def test_ikinci_kisili_dogru_kare_bosuna_yeniden_cizilmez(tmp_path, monkeypatch)
     _, cizimler = _sahte_cizim(monkeypatch, lambda bakilan, aday: 0.99)
     k.kareleri_uret([f"{KAHRAMAN}. {DUNYA}. {x}. {STIL}." for x in (f"{kopek}He hugs the brown puppy", "He runs")], 8, 8, 1, 2, str(tmp_path), "cpu")
     assert len(cizimler) == 2 + 2 * 2
+
+
+KOPEK, COBAN = "the brown puppy, a small brown puppy with wet fur.", "the shepherd boy, a thin boy of ten."
+
+
+@pytest.mark.parametrize("sahne,ikinci,var", [
+    ("He trudges up the steps, hugging the brown puppy tight against his chest.", KOPEK, True),
+    ("The brown puppy shivers. He hugs it tight.", KOPEK, True), ("He scoops up the wet shivering puppy.", KOPEK, True),
+    ("He lifts the boy onto his shoulders.", COBAN, True), ("He carries the shepherd boy on his back through the snow.", COBAN, True),
+    ("He carries the brown puppy, both hands on its fur.", KOPEK, False), ("He hugs the shepherd boy with one arm.", COBAN, False),
+    ("He holds the shepherd boy by the wrist.", COBAN, False), ("He carries the lantern while the shepherd boy runs.", COBAN, False),
+    ("The shepherd boy carries a lamp and he follows.", COBAN, False), ("He lifts the brown puppy's chin.", KOPEK, False)])
+def test_kucaklayan_kahramanin_iki_kolu_yazilir(sahne, ikinci, var):
+    # "Hugging the brown puppy tight against his chest" üç kol çizdirdi (24 Aralık denemesi)
+    p = k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", sahne, f"{STIL}.", ikinci=ikinci)
+    assert ("The main character has only two arms and both of them hold the " in p) is var
+
+
+@pytest.mark.parametrize("kahraman", ["Two brothers with curly hair.", "A grey wolf with a scarf.", "A small copper robot with one eye."])
+def test_iki_kol_cumlesi_yalniz_tek_insan_kahramana_yazilir(kahraman):
+    assert "two arms" not in k.sahne_promptu(f"{kahraman} {DUNYA}.", "They hug the brown puppy.", f"{STIL}.", ikinci=KOPEK)
+
+
+def test_robot_kahraman_canli_bedeni_istemez():
+    # "A small round robot with one amber eye" bacaklı, iki gözlü bir insan gibi çizildi (24 Aralık denemesi)
+    robot = f"A small round copper robot with one glowing amber eye and a red scarf. {DUNYA}."
+    for p in (k.ana_prompt(robot, ["It rolls."], f"{STIL}."), k.sahne_promptu(robot, "It rolls along the bench.", f"{STIL}."),
+              k.sahne_promptu(robot, "It rolls along the bench.", f"{STIL}.", k.YER_KIMLIK),
+              k.sahne_promptu(robot, "It rolls. " + "Fine dust drifts through the cold air. " * 40, f"{STIL}.")):
+        assert "one single glowing amber eye in the middle of its face" in p and "natomically correct" not in p, p
+        assert "built exactly as described" in p and len(p) <= k.PROMPT_HARF
+    for kahraman, goz in (("A clockwork owl with one blue eye and one green eye.", "one blue eye and one green eye"),
+                          ("A small robot with one eye closed.", "one eye closed")):
+        p = k.ana_prompt(kahraman, ["It turns."], f"{STIL}.")
+        assert goz in p and k.MAKINE in p
+    # Robotu tutan çocuk robot değildir
+    p = k.ana_prompt("A boy with a toy robot and one bruised eye.", ["He runs."], f"{STIL}.")
+    assert k.ANATOMI in p and "one bruised eye" in p
+
+
+@pytest.mark.parametrize("cumle,var", [
+    ("He strides up the track while hundreds of soldiers haul a huge ship behind him.", True), ("He runs past fleeing villagers.", True),
+    ("A crowd parts before him.", True), ("Two guards block the door.", True), ("He pushes through the crowd.", True),
+    ("Dozens of horses gallop past him.", True), ("Black wolves circle him in the snow.", False), ("An army of soldiers climbs the hill.", True),
+    ("Hundreds of lanterns float up into the sky.", False), ("Dozens of papers fly up behind him.", False), ("An army of ants crosses the path.", False),
+    ("The two men face each other.", False), ("The street is empty, no people in sight.", False), ("Children's laughter echoes.", False),
+    ("He stacks toy soldiers on the shelf.", False), ("He runs along the wall.", False)])
+def test_kalabalik_ana_gorselden_kopyalanmaz(cumle, var):
+    # Yüzlerce askerin gemi çektiği sahnede yalnız kahraman çizildi: ana görselde kimse yoktu (24 Aralık denemesi)
+    p = k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", f"{cumle} Dust rises.", f"{STIL}.")
+    bas = k.BUYUK_BASI if any(x in cumle.lower() for x in ("hundreds", "crowd", "army", "dozens")) else k.KALABALIK_BASI
+    bas = bas.format("other animals" if "horses" in cumle else "other people")
+    assert p.startswith(bas + cumle) is var and ("are new in this shot." in p) is var
+    assert ("Same objects" in p) is not var and ("only once" in p) is not var and p.count(cumle) == 1 and "Dust rises." in p
+
+
+def test_kalabalik_sahnesinin_cercevesi():
+    bas = f"{KAHRAMAN}. {DUNYA}."
+    omuz = k.sahne_promptu(bas, "Soldiers jump aside. Over-the-shoulder shot, 35mm.", f"{STIL}.")
+    assert "The main character is seen from behind" in omuz and "The only character" not in omuz
+    ikili = k.sahne_promptu(bas, "The shepherd boy runs among soldiers. Over-the-shoulder shot, 35mm.", f"{STIL}.", ikinci=COBAN)
+    assert "Exactly two characters" not in ikili and "the second character from the front" in ikili
+    yeni_yer = k.sahne_promptu(f"{KAHRAMAN}.", "Elsewhere, on a crowded square. Soldiers march past him.", f"{STIL}.", k.YER_KIMLIK)
+    assert yeni_yer.startswith(k.KALABALIK_BASI.format("other people") + "Soldiers march past him.") and "Elsewhere, on a crowded square." in yeni_yer
+    assert "the place and everything in the background are new" in yeni_yer and "new in this shot" not in yeni_yer
+    # Ayrıntı planında ve kalabalığı dünya tarifinde yazan hikâyede (ana görselde zaten var) hiçbir şey değişmez
+    assert "other people" not in k.sahne_promptu(bas, "Soldiers wait. Macro insert shot of the coin.", f"{STIL}.")
+    assert "other people" not in k.sahne_promptu(f"{KAHRAMAN}. A camp full of soldiers.", "Soldiers march.", f"{STIL}.")
+    assert "other people" not in k.sahne_promptu(f"Two brothers with curly hair. {DUNYA}.", "The brothers run.", f"{STIL}.")
+    uzun = k.sahne_promptu(bas, "Hundreds of soldiers haul a ship. " + "Fine dust drifts through the cold air. " * 50, f"{STIL}.")
+    assert len(uzun) <= k.PROMPT_HARF and uzun.startswith(k.BUYUK_BASI.format("other people") + "Hundreds of soldiers haul a ship.") and uzun.endswith(f"{STIL}.")
+
+
+def test_kalabalik_sahnesinde_benzerlik_alt_siniri_aranmaz(tmp_path, monkeypatch):
+    _, cizimler = _sahte_cizim(monkeypatch, lambda bakilan, aday: 0.2)
+    k.kareleri_uret([f"{KAHRAMAN}. {DUNYA}. {x}. {STIL}." for x in ("Hundreds of soldiers march behind him", "He runs")], 8, 8, 1, 3, str(tmp_path), "cpu")
+    assert len(cizimler) == 1 + 1 + 3
