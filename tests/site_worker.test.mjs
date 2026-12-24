@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { VIDEO_AYAR } from "../video/telegram/ayar.js";
+import { VIDEO_AYAR, acikAyarlar } from "../video/telegram/ayar.js";
 import { girisBaglantisi } from "../video/telegram/site.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
@@ -319,18 +319,20 @@ test("Telegram'daki bütün video ayarları sitede de var; seçilen ayar işe ve
   const b = kur({ sahne: 5 });
   const o = await b.gir();
   const d = await b.istek("durum", null, o);
-  assert.deepEqual(Object.keys(d.wiz), Object.keys(VIDEO_AYAR));
-  for (const [k, t] of Object.entries(VIDEO_AYAR)) {
+  assert.deepEqual(Object.keys(d.wiz), Object.keys(d.secenek));
+  assert.deepEqual(Object.keys(d.secenek), acikAyarlar().map(([k]) => k)); // gizli ayar sitede de görünmez
+  for (const [k, t] of acikAyarlar()) {
     assert.deepEqual(d.secenek[k].map((x) => String(x.id)), Object.keys(t.degerler));
     assert.ok(d.secenek[k].some((x) => x.id === d.wiz[k]), k);
   }
   assert.ok(d.secenek.anlatici.every((x) => x.id === "oto" || existsSync(new URL(`../video/telegram/public/site/ses/${x.id}.mp3`, import.meta.url))), "her sesin örneği olmalı");
-  for (const k of ["kurgu sade", "anlatici masal", "tts chatterbox"]) assert.ok((await b.istek("komut", { komut: `/video_ayar ${k}` }, o)).ok, k);
+  for (const k of ["anlatici masal", "tts chatterbox"]) assert.ok((await b.istek("komut", { komut: `/video_ayar ${k}` }, o)).ok, k);
+  assert.equal((await b.istek("komut", { komut: "/video_ayar kurgu sade" }, o)).ok, !VIDEO_AYAR.kurgu.gizli);
   assert.equal((await b.istek("komut", { komut: "/video_ayar sifirla" }, o)).ok, false);
-  const y = await b.istek("yeni", { konu: "Işık arayan robot", sure: 25, anlatici: "korku", kurgu: "yamuk" }, o);
+  const y = await b.istek("yeni", { konu: "Işık arayan robot", sure: 25, anlatici: "korku", altyazi: "yamuk" }, o);
   assert.ok(y.ok, JSON.stringify(y));
   const yeni = b.json("uret_kuyruk").at(-1);
-  assert.deepEqual([yeni.sure, yeni.anlatici, yeni.kurgu, yeni.tts], [25, "korku", "sade", "chatterbox"]);
+  assert.deepEqual([yeni.sure, yeni.anlatici, yeni.altyazi, yeni.tts], [25, "korku", "oto", "chatterbox"]);
   assert.equal(b.store.get("wiz_anlatici"), "korku");
   assert.ok((await b.istek("komut", { komut: `/is_anlatici ${yeni.id} huzur` }, o)).ok);
   assert.equal(b.json("uret_kuyruk").at(-1).anlatici, "huzur");

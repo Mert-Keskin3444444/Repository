@@ -6,7 +6,7 @@
  * Giriş: Telegram içinden açılınca Telegram'ın imzası, tarayıcıda /site komutunun verdiği tek kullanımlık bağlantı.
  * Adres herkese açıktır: girişsiz hiçbir uç veri vermez, hiçbir komut çalışmaz.
  */
-import { VIDEO_AYAR } from "./ayar.js";
+import { VIDEO_AYAR, acikAyarlar } from "./ayar.js";
 import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from "./dizi.js";
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
 import { bolumler as filmBolumleri } from "./film.js";
@@ -28,7 +28,7 @@ const IZINLI = [
   `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel)", "/otofabrika (ac [135]|kapat)",
   `/yayinla ${VIDEO}`, `/yt_gizle ${VIDEO} evet`, `/zamanla ${VIDEO} (iptal|\\d{10})`,
   `/altyazi (${degerler("altyazi")})`, `/is_altyazi ${KIMLIK} (${degerler("altyazi")})`, `/is_anlatici ${KIMLIK} (${degerler("anlatici")})`,
-  `/is_kurgu ${KIMLIK} (${degerler("kurgu")})`, ...["kurgu", "anlatici", "tts"].map((k) => `/video_ayar ${k} (${degerler(k)})`),
+  `/is_kurgu ${KIMLIK} (${degerler("kurgu")})`, ...acikAyarlar().map(([k]) => `/video_ayar ${k} (${degerler(k)})`),
   `/dizi_sil ${KIMLIK} evet`, `/secim_devam ${KIMLIK} [ab]`, `/film_sec ${KIMLIK} (7|14|30)`, "/film_kur (7|14|30)",
   "/(rapor_ayar|hatirlat) (9|12|18|21|kapat)", "/uyari (1|2|5|10|kapat)",
 ].map((k) => new RegExp(`^${k}$`));
@@ -131,8 +131,8 @@ async function durum(o) {
     fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, // pod kapalıysa bu kadar video bekliyordur
     plan,
     ayar,
-    wiz: Object.fromEntries(Object.keys(VIDEO_AYAR).map((k) => [k, wiz[k]])),
-    secenek: Object.fromEntries(Object.entries(VIDEO_AYAR).map(([k, t]) => [k, Object.entries(t.degerler).map(([id, x]) => ({ id: k === "sure" ? Number(id) : id, ad: adi(x.ad), ne: x.ne || "" }))])),
+    wiz: Object.fromEntries(acikAyarlar().map(([k]) => [k, wiz[k]])),
+    secenek: Object.fromEntries(acikAyarlar().map(([k, t]) => [k, Object.entries(t.degerler).map(([id, x]) => ({ id: k === "sure" ? Number(id) : id, ad: adi(x.ad), ne: x.ne || "" }))])),
     tarzlar: Object.entries(a.TARZLAR).map(([id, t]) => ({ id, ad: adi(t.ad) })),
     gunluk,
   };
@@ -251,13 +251,13 @@ async function yeniVideo(o, g) {
   let tarz = Object.hasOwn(a.TARZLAR, g.tarz) ? g.tarz : "";
   let neden = "";
   const ayar = { ...kayitli };
-  for (const [k, t] of Object.entries(VIDEO_AYAR)) if (Object.hasOwn(t.degerler, String(g[k]))) ayar[k] = k === "sure" ? Number(g[k]) : g[k];
+  for (const [k, t] of acikAyarlar()) if (Object.hasOwn(t.degerler, String(g[k]))) ayar[k] = k === "sure" ? Number(g[k]) : g[k];
   ayar.sahne = Math.ceil(ayar.sure / 5);
   const bolum = ["dizi", "secim"].includes(g.tur);
   if (!g.rastgele && !g.dizi && !konu) return { ok: false, mesaj: "Önce konuyu yaz." };
   // Seçimler Telegram'daki sihirbazla ortaktır; yalnız değişen yazılır (KV'nin günlük yazma sınırı var).
   // Rastgele'de süreyi AI seçer, Mert'in kayıtlı süresi değişmez.
-  for (const [k, t] of Object.entries(VIDEO_AYAR)) if (ayar[k] !== kayitli[k] && !(k === "sure" && g.rastgele && !bolum)) await env.CHAT_MEMORY.put(t.kv, String(ayar[k]));
+  for (const [k, t] of acikAyarlar()) if (ayar[k] !== kayitli[k] && !(k === "sure" && g.rastgele && !bolum)) await env.CHAT_MEMORY.put(t.kv, String(ayar[k]));
   // Kayıt KV'de bu istekte henüz görünmeyebilir: seçilen ayar doğrudan verilir.
   if (bolum) return yeniBolum({ ...o, a: { ...a, sihirbazAyar: async () => ayar } }, g, g.rastgele ? "" : konu);
   if (g.rastgele) {

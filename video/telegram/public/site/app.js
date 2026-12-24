@@ -265,7 +265,7 @@ function perdeKur(zorla) {
       secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], secili.res, (v) => (secili.res = v)),
       h(".perde-listeler", null,
         secili.tur === "tek" ? acilir("Tarz", [{ id: "", ad: "Tarz: AI seçer" }, ...D.tarzlar], secili.tarz, (v) => (secili.tarz = v)) : null,
-        [["anlatici", "Anlatıcı"], ["altyazi", "Altyazı"], ["kurgu", "Kurgu"]].map(([k, ad]) => acilir(ad, D.secenek[k].map((x) => ({ id: x.id, yazi: `${ad}: ${x.ad}` })), secili[k], (v) => (secili[k] = v))))),
+        [["anlatici", "Anlatıcı"], ["altyazi", "Altyazı"], ["kurgu", "Kurgu"]].filter(([k]) => D.secenek[k]).map(([k, ad]) => acilir(ad, D.secenek[k].map((x) => ({ id: x.id, yazi: `${ad}: ${x.ad}` })), secili[k], (v) => (secili[k] = v))))),
     h(".perde-son", null, ekle, rastgele)
   );
   const uret = (dugme, ek, bekleme) =>
@@ -540,7 +540,7 @@ async function isAc(id, sessiz) {
     k.secim ? h("section", null, h("h3", null, "İzleyici seçecek"), yollar(k.secim)) : null,
     sabit ? null : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
     sabit || k.dizi || k.secim ? null : h("section", null, h("h3", null, "Anlatıcı"), anlaticiSec(k.anlatici || "oto", (v) => komut(null, `/is_anlatici ${k.id} ${v}`, `Anlatıcı: ${D.secenek.anlatici.find((x) => x.id === v).ad}.`))),
-    sabit || !k.kurgu || !(k.kurgu === "sinema" || k.ara_cekimler?.length) ? null : h("section", null, h("h3", null, "Kurgu"), kurguSec(k.kurgu, (v, ad) => komut(null, `/is_kurgu ${k.id} ${v}`, `Kurgu: ${ad}.`))),
+    sabit || !D.secenek.kurgu || !k.kurgu || !(k.kurgu === "sinema" || k.ara_cekimler?.length) ? null : h("section", null, h("h3", null, "Kurgu"), kurguSec(k.kurgu, (v, ad) => komut(null, `/is_kurgu ${k.id} ${v}`, `Kurgu: ${ad}.`))),
     sabit ? null : h("section", null, h("h3", null, "Altyazı"), altyaziSec(k.altyazi || "oto", (v, ad) => komut(null, `/is_altyazi ${k.id} ${v}`, `Altyazı ${ad} oldu.`))),
     sabit ? null : h("section", null, h("h3", null, "Kalite"), secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], k.cozunurluk || "720p60", (v) => komut(null, `/is_kalite ${k.id} ${v}`, `Kalite ${kalite(v)} oldu.`))),
     kilitli ? null : h("section", null, h("h3", null, "YouTube metinleri"), alanFormu("Kapak yazısı (2-4 kelime)", "kapak", k.id, k.kapak, 40, tazele), h("br"), alanFormu("Başlık", "baslik", k.id, k.baslik, 100, tazele), h("br"), alanFormu("Açıklama", "aciklama", k.id, k.aciklama, 3000, tazele), h("br"), alanFormu("İlk yorum", "yorum", k.id, k.ilk_yorum, 500, tazele)),
@@ -765,7 +765,7 @@ function ayarlar() {
       satir("Düşük bakiye uyarısı", "Bakiye bu tutarın altına inince bir kez haber verir.", ayarSec("Uyarı sınırı", [[1, "$1"], [2, "$2"], [5, "$5"], [10, "$10"], [null, "Kapalı"]], D.ayar.uyari, "/uyari"))),
     h("section", null, h("h2.orta", null, "Yeni videolar"),
       satir("Anlatıcı", "Sesi ve müziğin havasını belirler. Oto seçiliyken hikâyenin duygusuna göre AI seçer.", anlaticiSec(D.wiz.anlatici, (v) => videoAyar("anlatici", v))),
-      satir("Kurgu", "Sinema, sahnelerin ortasına yakın plan keser; her biri üretimi biraz uzatır.", secim("Kurgu", D.secenek.kurgu.map((x) => [x.id, x.ad]), D.wiz.kurgu, (v) => videoAyar("kurgu", v))),
+      D.secenek.kurgu ? satir("Kurgu", "Sinema, sahnelerin ortasına yakın plan keser; her biri üretimi biraz uzatır.", secim("Kurgu", D.secenek.kurgu.map((x) => [x.id, x.ad]), D.wiz.kurgu, (v) => videoAyar("kurgu", v))) : null,
       satir("Ses motoru", "Seçtiğin motor çalışmazsa sıradakine geçilir.", acilir("Ses motoru", D.secenek.tts.map((x) => ({ id: x.id, yazi: x.ne ? `${x.ad}: ${x.ne}` : x.ad })), D.wiz.tts, (v) => videoAyar("tts", v))),
       satir("Altyazı stili", "Örneğe dokun, bundan sonra eklenen videolarda o kullanılsın."), altyaziSec(D.wiz.altyazi, (v, ad) => komut(null, `/altyazi ${v}`, `Yeni videolarda altyazı: ${ad}.`))),
     h("section", null, h("h2.orta", null, "Pod ve üretim"),

@@ -327,6 +327,7 @@ body.kapali .sekmeler,body.kapali .ust-durum{display:none}
   .perde-son .dugme{flex:1 1 100%}
   .perde-listeler{grid-template-columns:1fr 1fr}
   .perde-listeler select{padding-right:28px;font-size:16px}
+  .perde-listeler select:last-child:nth-child(odd){grid-column:1/-1}
   .jenerik{display:grid;grid-template-columns:1fr 1fr;gap:24px 18px}
   .turler{gap:4px 18px}
   .turler button{font-size:22px}
