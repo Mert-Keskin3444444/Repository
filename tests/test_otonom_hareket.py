@@ -160,6 +160,16 @@ def test_tek_sahnede_onunde_soz_olan_ya_da_turuyle_anilan_eylem_kaybolmaz():
         assert m.startswith(eylem[:12]) and "stone tower" in m and "Wet planks" not in m, m
 
 
+def test_oznesi_ortada_olan_eylem_yer_tarifine_karismaz():
+    kisi, dunya = "An old keeper with grey eyes. He wears a brown coat. ", "A stone tower on a black cliff at dusk. The old man's hut leans on it. "
+    baska = kisi + "Inside the round lamp room, brass rails, at dusk. He turns the wheel. The camera pushes in." + SON
+    for eylem in ("Suddenly he sprints toward the red door", "Gripping the iron rail, he climbs the wet steps", "With one hand he grabs the rope and pulls",
+                  "Rain hammers the planks as he runs for the boat", "Behind the crates the keeper crouches low", "The old man sprints toward the red door", "His hands pull the rope hard"):
+        ana = kisi + dunya + eylem + ". He looks up, eyes wide." + SON
+        for metin in (oh.hareket_metni([ana, baska])[ana], oh.hareket_metni([ana])[ana]):
+            assert metin.startswith(eylem) and "stone tower" in metin and "hut leans" not in metin, metin
+
+
 def test_tek_sahnede_ana_nesne_mekana_karismaz():
     for ek in (NESNE, "Second character: the boy, a child in a red coat. " + NESNE):
         x = BAS + ek + "He pushes the card into the lock. A tracking shot follows." + SON

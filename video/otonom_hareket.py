@@ -142,18 +142,22 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False) -> str
 
 
 def _ozne(kahraman: str) -> re.Pattern:
-    """Kahramanın özne olduğu cümlenin başı: zamiri, adı ya da türü ("He", "Selin", "The old keeper")."""
+    """Kahramanın özne olduğu cümlenin başı: zamiri, adı ya da türü ("He", "Selin", "The old keeper", "His hands"). "The old man" gibi
+    genel adlar her kahramanda geçerlidir: öznesi insan olan cümle yer tarifi değildir."""
     ilk = kahraman.split()[0]                       # "Selin is a ..."; "A" ve "The" ad değildir
     kahraman = re.sub(r"\s+(?:about |nearly )?(?:\d[\d.,]*|an?|one|two|three|half a)[ -](?:met(?:er|re)s?|centimet(?:er|re)s?|cm|m|feet|foot|inch(?:es)?|hand)\b[^,.]*", ",", kahraman, count=1)     # "turtle one metre long"
     bas = re.split(r",|\b(?:with|in|of|wearing|holding|and)\b", kahraman)[0]      # "A young android woman" sahnede "The android" da olur
     turler = [m[0] for m in re.finditer(rf"{_INSAN.pattern}|\b(?:android|robot|cyborg|humanoid|creature|alien)\b", bas, re.I)]
     adlar = "|".join(re.escape(x) for x in (_ad(kahraman), "" if ilk.lower() in ("a", "an", "the") else ilk, *turler) if x) or "-"
-    return re.compile(rf"(?:He|She|It|They)\b|(?:The |An? )?(?:[\w-]+ ){{0,3}}?(?:{adlar})\b", re.I)
+    insan = _INSAN.search(bas) or re.search(r"\b(?:He|She|His|Her)\b", kahraman)     # insan kahramanda "it" bir eşyadır
+    return re.compile(rf"(?:He|She|They{'' if insan else '|It'})\b|(?:His|Her|Their{'' if insan else '|Its'}) [\w-]+|(?:The |An? )?(?:[\w-]+ ){{0,3}}?(?:{adlar}|man|woman|boy|girl)\b(?!['’-])", re.I)
 
 
-def _ozneli(cumle: str, ozne: re.Pattern) -> re.Match | None:
-    """Öznesi kahraman olan cümle; önünde zarf ya da virgülle ayrılan söz olabilir ("Suddenly she", "Gripping the rail, he")."""
-    return ozne.match(cumle) or re.compile(rf"(?:(?:Suddenly|Then|Now|Finally|\w+ly)\s+|[^,]{{3,80}},\s+(?:then\s+)?)(?:{ozne.pattern})", re.I).match(cumle)
+def _eylem_basi(c: list[str], ozne: re.Pattern, ilk: int) -> int | None:
+    """Kahramanın bir iş yaptığı ilk cümlenin sırası. Özne cümlenin ortasında da olabilir ("Suddenly she", "Gripping the rail, he",
+    "Rain hammers the planks as she runs"): dünya tarifinde kahraman anılmaz, onu anan ilk cümle eylemdir."""
+    gecen = re.compile(rf"\b(?:{ozne.pattern})", re.I)
+    return next((i for i in range(ilk, len(c)) if any(not _DURUM.match(c[i][m.end():]) for m in gecen.finditer(c[i]))), None)
 
 
 def _tek_ayir(metin: str) -> tuple[str, str, list[str], str, list[str]]:
@@ -169,7 +173,7 @@ def _tek_ayir(metin: str) -> tuple[str, str, list[str], str, list[str]]:
     if isaret:                                      # ikinci kişinin ve ana nesnenin cümlesi eylemin hemen önündedir
         eylem = len(_cumleler(metin[:isaret]))
     else:
-        eylem = next((i for i in range(dunya + 1, len(c) - 1) if (o := _ozneli(c[i], ozne)) and not _DURUM.match(c[i][o.end():])), len(c))
+        eylem = _eylem_basi(c[:-1], _ozne(" ".join(c[:dunya])), dunya + 1) or len(c)
     if not dunya < eylem < len(c) - 1:
         return ayrilmaz
     kahraman = " ".join(c[:dunya])
@@ -188,7 +192,7 @@ def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[
     ozne = _ozne(kahraman)
     for i, o in enumerate(ozel):
         c = _cumleler(o)
-        n = 1 if baska[i] else next((j for j, x in enumerate(c) if ozne.match(x)), 0)
+        n = 1 if baska[i] else _eylem_basi(c, ozne, 1) or 0
         yerler[i] = o[:o.index(c[n])].strip() if 0 < n < len(c) else ""
     return kahraman, bas, ozel, son, yerler
 
