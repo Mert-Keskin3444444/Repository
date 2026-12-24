@@ -63,11 +63,6 @@ _KISI_EKI = re.compile(r"\b(?:the|an?|another)\s+(?:[\w-]+\s+){0,2}?(?!(?:\w*wat
                        r"cluster|chandelier|flower|shower|character|human)\b)[a-z]+(?:er|or|ist|ian|man|woman)s?\b", re.I)
 
 
-# "He sprints straight toward the camera", "She lifts her old camera": çekim tarifi değil, eylemdir
-_KAMERAYA = re.compile(r"\b(?:towards?|to|at|into|past|from|behind|under|over|near|beside|facing)\s+(?:the\s+)?camera\b"
-                       r"|\b(?:his|her|their)\s+(?:\w+\s+){0,2}camera\b", re.I)
-
-
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
@@ -111,7 +106,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
         return []
     ozel = k.tek_olcek(ozel, bas)
-    eylem = next(iter(_olaylar(ozel)), "")
+    eylem = next(iter(k.olaylar(ozel)), "")
     if "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
     s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
@@ -127,15 +122,10 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     return s
 
 
-def _olaylar(ozel: str) -> list[str]:
-    """Sahnenin olay cümleleri: yer, kamera ve ışık cümleleri sayılmaz."""
-    return [c for c in k._cumleler(ozel) if not k.BASKA_YER.match(c) and not k.KAMERA.search(_KAMERAYA.sub(" ", c))]
-
-
 def son_kare_metni(bas: str, ozel: str, son: str, ikinci: str = "", ana: bool = True) -> str:
     """Çekimin birkaç saniye sonrasını, ilk kareye (ve ana görsele) bakarak çizdiren metin; olayı bilinmeyen sahnede "".
     ana: ikinci referans ana görseldir, yalnız mekân için bakılır."""
-    olay = _olaylar(k.tek_olcek(ozel, bas))[:2]
+    olay = k.olaylar(k.tek_olcek(ozel, bas))[:2]
     if not bas or not olay:
         return ""
     ad = (k._ad(bas) or "character") + (f" and the same {k._ad(ikinci)}" if ikinci else "")

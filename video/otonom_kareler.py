@@ -47,6 +47,16 @@ TEK_GOZ = re.compile(r"\b(?:one single|a single|one)((?:\s+(?!eye|and|or|with)[\
 # Eylemin "ilk anı" istenince kahraman ana görseldeki dik duruşu kopyalıyor, poz veriyordu: kare eylemin ortasından.
 DOGAL = ("The character is caught unposed in mid-action: body turned toward the action, weight shifting, gaze on what is happening "
          "in the scene.")
+# Duran sahnede DOGAL'ın yerine: "in mid-action, weight shifting" yazınca kediye sarılan kız iki denemede iki kez yürürken ya da koşarken,
+# iskelenin kenarında oturan adam diz üstünde hamle yaparken çizildi; bu cümleyle ikisi de doğal oturdu (24 Aralık denemesi).
+DURGUN = ("The character is caught unposed in a quiet moment, settled in place with relaxed, natural weight, gaze on what is happening "
+          "in the scene.")
+_DURAN = (r"(?:hugs?|embraces?|cradles?|cuddles?|sits?(?!\s+up)|stands?(?!\s+(?:up|on\s+the\s+pedals))|sleeps?|rests?|waits?|listens?|stares?|gazes?|"
+          r"watch(?:es)?|smiles?)\b")
+# Aynı cümlede bütün bedenle yapılan ikinci bir iş varsa sahne durmuyor demektir: "hugs the dog and runs", "sits at the oars, rowing hard"
+_IS = re.compile(r"\b(?:runn?|walk|climb|jump|leap|haul|pull|push|drag|throw|hurl|swing|crawl|row|dig|sprint|dash|stride|spin|danc|fight|ris|race|rac|"
+                 r"chas|hurr[iy]|rush|steer|paddl|pedal|swim|div|fall|stumbl|strain|heav|lift|hoist|strik|beat|chop|hammer|ride|rid|skat|surf)"
+                 r"(?:s|es|ing|ming|ging)?\b", re.I)
 # Hayvan kahraman: "muscular body, chest covered in armor" yazan kartal insan gövdeli ve kollu çizildi, ANATOMI bunu önlemedi.
 # Bu cümle promptun BAŞINDA olunca aynı tarifle, aynı tohumla gerçek kuş bedeni çıktı (24 Aralık denemesi).
 GERCEK = ("A real living {ad} photographed in nature, a true {ad}: the body, proportions and posture of a living {ad}{durus}, covered in "
@@ -240,8 +250,18 @@ ISIK = re.compile(r"\b(?:light\w*|lit|glow\w*|sun\w*|moon\w*|lamps?|shadows?)\b"
 PROMPT_HARF = 2220
 
 
+# "He sprints straight toward the camera", "She lifts her old camera": çekim tarifi değil, eylemdir
+_KAMERAYA = re.compile(r"\b(?:towards?|to|at|into|past|from|behind|under|over|near|beside|facing)\s+(?:the\s+)?camera\b"
+                       r"|\b(?:his|her|their)\s+(?:\w+\s+){0,2}camera\b", re.I)
+
+
 def _cumleler(metin: str) -> list[str]:
     return [c for c in re.split(r"(?<=[.!?])\s+", metin.strip()) if c]
+
+
+def olaylar(ozel: str) -> list[str]:
+    """Sahnenin olay cümleleri: yer, kamera ve ışık cümleleri sayılmaz."""
+    return [c for c in _cumleler(ozel) if not BASKA_YER.match(c) and not KAMERA.search(_KAMERAYA.sub(" ", c))]
 
 
 def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
@@ -321,6 +341,14 @@ def _ozel_ad(kahraman: str) -> set[str]:
     ilk = (_cumleler(kahraman) or [""])[0]
     bastaki = re.match(r"(?!(?:He|She|It|They|This|There|A|An|The)\b)([A-ZÇĞİÖŞÜ]\w+)(?=,\s+(?:an?|the|who)\b|\s+(?:is|has|wears|stands)\b|['’]s\b)", ilk)
     return {w.lower() for w in re.findall(r"(?<=\s)[A-ZÇĞİÖŞÜ]\w+", ilk)} | ({bastaki[1].lower()} if bastaki else set())
+
+
+def duruyor(kahraman: str, ozel: str) -> bool:
+    """Sahnenin ilk olayında kahraman yalnız duruyor, oturuyor, sarılıyor ya da bakıyor mu. Kuşkuda hayır: hareketli cümle kalır."""
+    olay = next(iter(olaylar(ozel)), "")
+    adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
+    m = re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?:the\s+)?(?:[\w-]+\s+){{0,3}}?(?:{adlar}))\s+(?:\w+ly\s+|still\s+|now\s+)?{_DURAN}", olay, re.I)
+    return bool(m and not _IS.search(olay))
 
 
 def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False) -> str:
@@ -575,7 +603,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
 
     kollar = _iki_kol(bas, ozel, ikinci) if ikinci and no != AYRINTI else ""
     ek, kisa_ek = (" ".join(x for x in (y, kollar) if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK), ek_metni(KISA_IKINCI, KISA_NESNE)))
-    sahne, one = _cumleler(ozel), ""
+    sahne, one, durgun = _cumleler(ozel), "", duruyor(bas, ozel)
     if kalabalik:
         one = (BUYUK_BASI if BUYUK_KALABALIK.search(kalabalik) else KALABALIK_BASI).format(kimler) + (
             _ustu(kalabalik) or kalabalik if yakin else kalabalik)
@@ -585,6 +613,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     while True:
         metin = _makine(" ".join(x for x in (
             one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if one else kimlik, ek, *sahne, *ortak, son) if x), bas)
+        if durgun:
+            metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
+                     .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
         if len(metin) <= PROMPT_HARF:
             return metin
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)

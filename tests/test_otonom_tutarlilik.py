@@ -904,3 +904,24 @@ def test_kalabalik_sahnesinde_benzerlik_alt_siniri_aranmaz(tmp_path, monkeypatch
     _, cizimler = _sahte_cizim(monkeypatch, lambda bakilan, aday: 0.2)
     k.kareleri_uret([f"{KAHRAMAN}. {DUNYA}. {x}. {STIL}." for x in ("Hundreds of soldiers march behind him", "He runs")], 8, 8, 1, 3, str(tmp_path), "cpu")
     assert len(cizimler) == 1 + 1 + 3
+
+
+def test_duran_sahnede_hareketin_ortasi_istenmez():
+    """Kediye sarılan kız "in mid-action, weight shifting" yüzünden koşarken, iskelede oturan adam hamle yaparken çizildi."""
+    adam = "A sixty-year-old fisherman with a short grey beard, a navy wool sweater."
+    for olay in ("The fisherman sits on the edge of the stone pier and looks down at an old photograph.", "He hugs the brown puppy tight.",
+                 "At dawn, he waits beside the boat.", "The old man stands still in the rain.", "Inside a small kitchen. He quietly watches the kettle."):
+        assert k.duruyor(adam, olay), olay
+        m = k.sahne_promptu(adam, f"{olay} Full-body wide shot.", "Epic film look.")
+        assert k.DURGUN in m and "mid-action" not in m and "mid-motion" not in m, olay
+    for olay in ("He hugs the dog and runs down the pier.", "He sits at the oars, rowing hard.", "He stands up from the chair.", "He runs up the steps.",
+                 "He stands on the pedals, legs driving.", "The old clock stands on the shelf.", "The dog sits beside him as he hauls the rope.",
+                 "He sits up in bed.", "Wide shot, 24mm lens."):
+        assert not k.duruyor(adam, olay), olay
+        assert k.DOGAL in k.sahne_promptu(adam, olay, "Epic film look."), olay
+    assert k.duruyor("Selin is a young woman with red hair.", "Selin sits by the fire.")
+    assert k.duruyor("Two brothers with curly hair.", "The brothers sit on the floor.")
+    # Kimlik cümlesi kısalınca da hareket istenmez
+    for uzun in (k.KIMLIK, k.YER_KIMLIK):
+        m = k.sahne_promptu(f"{adam} {'A long pier of wet stone slabs with boats. ' * 30}", "He sits by the fire.", "Epic film look.", uzun)
+        assert "mid-action" not in m and "in a quiet moment" in m
