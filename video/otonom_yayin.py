@@ -95,14 +95,12 @@ def youtube_snippet(metin: dict, dikey: bool) -> dict:
     etiketler = list(dict.fromkeys(
         (["shorts"] if dikey else []) + [e for e in metin["etiketler"] if e and e.lower() != "shorts"] + ["yapayzeka", "SessizKazanç"]
     ))
-    aciklama = "\n\n".join(p for p in (
-        metin["aciklama"] or metin["baslik"],
-        "Bu video yapay zekâ ile üretildi.",
-        " ".join(f"#{e}" for e in etiketler),
-    ) if p)
+    son = "\n\nBu video yapay zekâ ile üretildi.\n\n" + " ".join(f"#{e}" for e in _etiket_sigdir(etiketler[:15]))
+    # YouTube sınırı karakter değil 5000 bayt; uzun açıklama kısalır, yapay zekâ notu ve etiketler kalır.
+    aciklama = (metin["aciklama"] or metin["baslik"]).encode()[:4900 - len(son.encode())].decode(errors="ignore").rstrip() + son
     return {
         "title": metin["baslik"][:100],
-        "description": aciklama.encode()[:4900].decode(errors="ignore"),  # YouTube sınırı karakter değil 5000 bayt
+        "description": aciklama,
         "tags": _etiket_sigdir(etiketler[:12]),
         "categoryId": "24",
         "defaultLanguage": "tr",

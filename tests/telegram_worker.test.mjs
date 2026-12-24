@@ -1884,6 +1884,14 @@ test("hepsini kapatınca yarıda kalan iş üretiliyor görünmez; kapanmadıysa
   }
 });
 
+test("yarım kesilmiş emoji poda gitmez: pod metni UTF-8'e çeviremez, yayın düşerdi", async () => {
+  const is = { id: "film1", konu: "a😀", aciklama: `Film ${"😀".slice(0, 1)}`, etiketler: ["b"], alt: [{ baslik: `${"😀".slice(1)} son` }] };
+  const [gelen] = (await kur({ kv: { uret_kuyruk: JSON.stringify([is]) } }).api("/kuyruk_api")).queue;
+  assert.equal(gelen.aciklama, "Film ");
+  assert.equal(gelen.alt[0].baslik, " son");
+  assert.equal(gelen.konu, "a😀");
+});
+
 test("sesli yanıt da istemin cevabıdır; uzun metin emojinin ortasından kesilmez", async () => {
   const b = kur({ groq: () => paket(6) });
   const asil = globalThis.fetch;

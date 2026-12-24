@@ -3749,7 +3749,8 @@ export default {
           const yeni = await otoFabrikaIs(env).catch(() => null);
           if (yeni) queue = [yeni];
         }
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: await yayinModu(env), queue }), {
+        // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: await yayinModu(env), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
