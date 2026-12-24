@@ -374,7 +374,8 @@ def process_job(job: dict, yt_mode: str) -> None:
     sonuc = uret_video(jid, metin["prompt"], metin["seslendirme"], sure, res, tts, is_vertical,
                        f"{konu} {metin['baslik']}", py_bin, _run_step, asama,
                        anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""),
-                       altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi)
+                       altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
+                       ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""))
     if _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
         _cleanup_intermediate_chunks(sonuc["parcalar"])
 
