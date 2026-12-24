@@ -6,6 +6,7 @@ Görüntü yalnız bir kez kayıplı kodlanır (altyazı, filigran, ölçek, kar
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -28,6 +29,7 @@ import numpy as np  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
 import otonom_kapak  # noqa: E402
+import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
 
@@ -89,7 +91,7 @@ def dizi_gorseli(dizi: dict | None) -> str:
 
 def dizi_gorselini_sakla(dizi: dict | None, klasor: str, notlar) -> None:
     """Hep İLK bölümün görseli saklanır: her bölüm öncekine bakarsa küçük sapmalar birikir, kahraman yavaş yavaş değişir."""
-    hedef, kaynak = dizi_gorseli(dizi), os.path.join(klasor, "kareler", "ana.png")
+    hedef, kaynak = dizi_gorseli(dizi), _kare_kaydi(klasor).get("ana", "")      # kayıt yoksa bu video o görselden çizilmedi
     if not hedef or os.path.isfile(hedef) or not os.path.isfile(kaynak):
         return
     try:
@@ -101,12 +103,22 @@ def dizi_gorselini_sakla(dizi: dict | None, klasor: str, notlar) -> None:
         notlar.append(f"UYARI: dizinin kahraman görseli saklanamadı: {exc}")
 
 
+def _kare_kaydi(klasor: str) -> dict:
+    try:
+        return json.loads(Path(klasor, "kareler.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str = "") -> str | None:
     """Bütün sahnelerin ilk karesini tek ana görselden çizer; sonuç JSON'unun yolu. Olmazsa None: iş düşmez.
     referans: dizinin saklanan kahraman görseli; varsa ana görsel ona bakılarak çizilir."""
     sonuc = os.path.join(klasor, "kareler.json")
-    if os.path.isfile(sonuc):                       # yarım kalan işin devamı: aynı kareler, aynı kahraman
+    kahraman = hashlib.sha1(Path(referans).read_bytes()).hexdigest() if os.path.isfile(referans) else ""
+    iz = hashlib.sha1(json.dumps([prompt, dikey, tohum, kahraman]).encode()).hexdigest()
+    if _kare_kaydi(klasor).get("iz") == iz:         # yarım kalan işin devamı: aynı kareler, aynı kahraman
         return sonuc
+    Path(sonuc).unlink(missing_ok=True)             # senaryo ya da yön bu arada değişmiş: eski hikâyenin kareleri kullanılmaz
     rc, cikti = calistir(["bash", str(KOK / "runpod/gorsel_kurulum.sh")], 1500, {"GORSEL_ENV": GORSEL_ENV})
     if rc == 0:
         w, h = render.boyutlar("720p", dikey, render.PROFIL_5B.kat)
@@ -115,8 +127,9 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                               "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
                               "--sonuc", gecici, *(["--referans", referans] if os.path.isfile(referans) else [])], 900, HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
+            cizim = json.loads(Path(gecici).read_text(encoding="utf-8"))
+            Path(gecici).write_text(json.dumps({**cizim, "iz": iz}), encoding="utf-8")
             os.replace(gecici, sonuc)
-            cizim = json.loads(Path(sonuc).read_text(encoding="utf-8"))
             puan, yeni = cizim["benzerlik"], cizim.get("yeni_yer") or []
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1])]    # yeni yerde tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
@@ -126,8 +139,9 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
     return None
 
 
-def renk_esitle(parcalar, prompt, kareler: str | None, notlar) -> None:
-    """Her çekime tek bir sabit LUT yazar (<parça>.cube); birlestir uygular. Hata üretimi durdurmaz."""
+def renk_esitle(parcalar, prompt, kareler: str | None, notlar, ana: int | None = None) -> None:
+    """Her çekime tek bir sabit LUT yazar (<parça>.cube); birlestir uygular. Hata üretimi durdurmaz. ana: ana planların sayısı;
+    sonrakiler ara plandır. Tek bir eşyayla dolan kadrajın rengi sahnelerin ortak rengine katılmaz, yalnız kendi ilk karesine bağlanır."""
     for p in parcalar:
         Path(p + ".cube").unlink(missing_ok=True)
     try:
@@ -141,18 +155,21 @@ def renk_esitle(parcalar, prompt, kareler: str | None, notlar) -> None:
             yollar = json.loads(Path(kareler).read_text(encoding="utf-8"))["kareler"]
             sahne = render.parca_sahneleri(len(yollar), len(parcalar))
             ilkler = [renk.olc(yollar[sahne[no.index(c)]]) for c in range(no[-1] + 1)]
-        donusumler = [renk.donusum(s, h) for s, h in zip(cekimler, renk.hedefler(cekimler, ilkler))]
+        a = no[(ana or len(no)) - 1] + 1
+        hedefler = renk.hedefler(cekimler[:a], ilkler and ilkler[:a]) + (ilkler or cekimler)[a:]
+        donusumler = [renk.donusum(s, h) for s, h in zip(cekimler, hedefler)]
         for p, c in zip(parcalar, no):
             renk.lut_yaz(donusumler[c], p + ".cube")
         sonra = [np.stack([s[0] + d[2], s[1]]) for s, d in zip(cekimler, donusumler)]
-        notlar.append(f"sahneler arası renk farkı {renk.fark(cekimler):.1f} -> {renk.fark(sonra):.1f}")
+        if a > 1:
+            notlar.append(f"sahneler arası renk farkı {renk.fark(cekimler[:a]):.1f} -> {renk.fark(sonra[:a]):.1f}")
     except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as exc:
         for p in parcalar:
             Path(p + ".cube").unlink(missing_ok=True)
         notlar.append(f"renk eşitleme atlandı: {type(exc).__name__}: {exc}"[:200])
 
 
-def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None) -> list[str]:
+def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None) -> list[str]:
     """Sahne kareleri + Wan parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste."""
     # Wan dosyaları, kareler çizilirken diskten belleğe alınır
     threading.Thread(target=render.on_oku, args=(os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL,
@@ -162,6 +179,9 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     if cok_sahneli:
         render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
         kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi))
+        if not kareler and ana and ana < parca:         # zincirde ara plan yakından değil, önceki sahnenin son karesinden başlardı
+            prompt, parca = " ||| ".join(render.sahnelere_ayir(prompt)[:ana]), ana
+            notlar.append("ortak görsel olmadığı için ara plan çizilmedi")
     cmd = [py, str(KOK / "otonom_render.py"), "--prompt", prompt, "--chunks", str(parca), "--seed", str(tohum),
            "--etiket", is_id, "--out-dir", CIKTI] + (["--dikey"] if dikey else [])
     cmd += ["--kareler", kareler] if kareler else ["--zincir"] if cok_sahneli else []
@@ -182,7 +202,7 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
                 parcalar = json.load(f)
             ozet = re.search(r"ÖZET: (.+)", sonuclar[0][1])
             notlar.append(f"görüntü {len(parcalar)}x5 sn" + (f", {n} GPU" if n > 1 else "") + (f" ({ozet.group(1)})" if ozet else ""))
-            renk_esitle(parcalar, prompt, kareler, notlar)
+            renk_esitle(parcalar, prompt, kareler, notlar, ana)
             return parcalar
         rc, cikti = next((x for x in sonuclar if x[0]), sonuclar[0])
         notlar.append(f"görüntü denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
@@ -191,19 +211,33 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     return []
 
 
-def birlestir(parcalar: list[str], uzatma: float, out: str) -> None:
-    """Parçaları kayıpsız birleştirir; <parça>.cube varsa sahnenin renk eşitlemesi de burada uygulanır. uzatma > 1 kare hızını düşürür; ara kareleri sonra RIFE doldurur."""
-    fps = olc(parcalar[0])["fps"] / uzatma
-    girdiler = [a for p in parcalar for a in ("-i", p)]
-    renkli = [f"[{i}:v]{renk.suzgec(p + '.cube')}[r{i}];" if os.path.isfile(p + ".cube") else "" for i, p in enumerate(parcalar)]
-    zincir = ("".join(renkli) + "".join(f"[r{i}]" if r else f"[{i}:v]" for i, r in enumerate(renkli)) + f"concat=n={len(parcalar)}:v=1,settb=1/90000,"
-              f"setpts=N/({fps:.6f}*TB)[v]")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *girdiler, "-filter_complex", zincir, "-map", "[v]", "-r", f"{fps:.6f}",
-                    "-video_track_timescale", "90000", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", out],
+def birlestir(parcalar: list[str], uzatma: float, out: str, aralar=()) -> list[int]:
+    """Parçaları kayıpsız birleştirir; <parça>.cube varsa sahnenin renk eşitlemesi de burada uygulanır. uzatma > 1 kare hızını düşürür;
+    ara kareleri sonra RIFE doldurur. aralar: [(parça no, ara planın dosyası)]; ara plan o parçanın ortasındaki karelerin yerine geçer,
+    toplam kare değişmez. Döner: bütün kesmelerin kare numaraları."""
+    olculer = [olc(p) for p in parcalar]
+    fps, ara = olculer[0]["fps"], dict(aralar)
+    dilimler, kesmeler, bas = [], [], 0             # dilim: (dosya, ilk kare, bitiş karesi)
+    for i, (p, o) in enumerate(zip(parcalar, olculer)):
+        n = o["kare"]
+        k = kurgu_.kesim(n, olc(ara[i])["kare"], fps) if i in ara else None
+        yeni = [(p, 0, k[0]), (ara[i], k[2], k[2] + k[1] - k[0]), (p, k[1], n)] if k else [(p, 0, n)]
+        for d in yeni:
+            kesmeler.append(bas)
+            bas += d[2] - d[1]
+        dilimler += yeni
+    fps /= uzatma
+    zincir = ""
+    for j, (p, b, s) in enumerate(dilimler):
+        lut = "," + renk.suzgec(p + ".cube") if os.path.isfile(p + ".cube") else ""
+        zincir += f"[{j}:v]trim=start_frame={b}:end_frame={s},setpts=PTS-STARTPTS{lut}[d{j}];"
+    zincir += "".join(f"[d{j}]" for j in range(len(dilimler))) + f"concat=n={len(dilimler)}:v=1,settb=1/90000,setpts=N/({fps:.6f}*TB)[v]"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *[a for p, *_ in dilimler for a in ("-i", p)], "-filter_complex", zincir, "-map", "[v]",
+                    "-r", f"{fps:.6f}", "-video_track_timescale", "90000", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", out],
                    check=True, timeout=600)
-    beklenen = sum(olc(p)["kare"] for p in parcalar)
-    if abs(olc(out)["kare"] - beklenen) > 1:
-        raise RuntimeError(f"birleştirme kare kaybetti: {olc(out)['kare']} / {beklenen}")
+    if abs(olc(out)["kare"] - bas) > 1:
+        raise RuntimeError(f"birleştirme kare kaybetti: {olc(out)['kare']} / {bas}")
+    return kesmeler[1:]
 
 
 def _altmis_mi(yol: str, sure: float) -> bool:
@@ -307,11 +341,36 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     return None
 
 
-def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim) -> list[tuple[float, float, str]]:
-    """Bilinen metinden kelime zamanları (Whisper'ın yanlış duyduğu kelimeler ekrana yazılmasın). Harfler yalnız
-    satırın gerçekten konuşulan anlarına yayılır: anlatıcı susunca yazı da bekler, ileri kaçmaz."""
+def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar) -> list:
+    """Her satır için kelimelerin sesin kendisinden ölçülen anları (otonom_hizala.py); ölçülemeyen satır None.
+    Altyazı süsü videoyu düşürmesin: model inmezse ya da çalışmazsa altyazi_kelimeleri harf uzunluğuna döner."""
+    py, sonuc = os.path.join(GORSEL_ENV, "bin/python"), os.path.join(klasor, "hiza_sonuc.json")
+    bos = [None] * len(satirlar)
+    if not satirlar or not os.path.exists(py):
+        return bos
+    is_, hiza, cikti = Path(klasor, "hiza.json"), None, ""
+    try:
+        is_.write_text(json.dumps({"satirlar": [{"wav": yol, "metin": metinler[no]} for no, yol, _ in satirlar]}, ensure_ascii=False), encoding="utf-8")
+        rc, cikti = calistir([py, str(KOK / "otonom_hizala.py"), "--is", str(is_), "--sonuc", sonuc], 600,
+                             {**HF_ORTAM, "HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0", "CUDA_VISIBLE_DEVICES": ""})
+        hiza = json.loads(Path(sonuc).read_text(encoding="utf-8")) if rc == 0 else None
+    except (OSError, ValueError) as exc:
+        cikti = f"{type(exc).__name__}: {exc}"
+    if not hiza:
+        notlar.append(f"altyazı sese hizalanamadı, harf uzunluğuna göre yazıldı: {cikti[-200:]}")
+        return bos
+    notlar.append(f"altyazı sese hizalandı: {sum(map(bool, hiza))}/{len(hiza)} satır")
+    return hiza
+
+
+def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim, hizalar=()) -> list[tuple[float, float, str]]:
+    """Bilinen metinden kelime zamanları (Whisper'ın yanlış duyduğu kelimeler ekrana yazılmasın). hizalar: kelime_hizalari.
+    Hizalanamayan satırda harfler yalnız gerçekten konuşulan anlara yayılır: anlatıcı susunca yazı da bekler, ileri kaçmaz."""
     out = []
-    for (no, yol, _), bas in zip(satirlar, yer.baslar):
+    for (no, yol, _), bas, hiza in itertools.zip_longest(satirlar, yer.baslar, hizalar):
+        if hiza and len(hiza) == len(metinler[no].split()):
+            out += [(bas + a / yer.tempo, bas + b / yer.tempo + 0.01, k) for (a, b), k in zip(hiza, metinler[no].split())]
+            continue
         anlar = oa.konusma_anlari(oa._wav_oku(yol, yer.tempo))
         kelimeler = metinler[no].split()
         # len + 1: kelime arası; rakamlar okununca uzar (1974 -> bin dokuz yüz...)
@@ -326,6 +385,16 @@ def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim) -> list[tuple[float
             t0, t1 = anlar[int(round(sira[i]))], anlar[max(0, int(round(sira[i + 1])) - 1)]
             out.append((bas + t0, bas + max(t1, t0) + 0.01, k))
     return out
+
+
+def eski_videoyu_ayir(yol: str) -> None:
+    """Senaryosu değişen iş aynı adla yeniden üretilir. Önceki video yanındaki dosyalarla başka ada taşınır, üstüne yazılmaz:
+    bitmiş videoyu yalnız Mert siler. Yeni ad arşive ve video listesine uyar, işin kendi videosu sanılmaz."""
+    if os.path.isfile(yol):
+        yeni = re.sub(r"(_[^_/]+\.mp4)$", rf"-eski-{int(os.path.getmtime(yol))}\1", yol)
+        for ek in ("", ".kapak.jpg", ".notlar.json"):
+            if os.path.isfile(yol + ek):
+                os.replace(yol + ek, yeni + ek)
 
 
 def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir) -> tuple[bool, str]:
@@ -345,6 +414,7 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
         rc, cikti = calistir([ikili, "-y", "-v", "error", "-i", goruntu, "-i", ses, "-vf", ",".join(zincir),
                               *kodlayici_args, *son, gecici], 3600, None)
         if rc == 0:
+            eski_videoyu_ayir(out)
             os.replace(gecici, out)
             return True, "ok"
     Path(gecici).unlink(missing_ok=True)
@@ -362,18 +432,26 @@ def _paralel_ses_olur() -> bool:
 
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
-               dizi: dict | None = None) -> dict:
+               dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "") -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...]}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
     altyazi: otonom_altyazi.STILLER anahtarı ya da "oto". kapak: kapak yazısı; kapak <yol>.kapak.jpg dosyasına yazılır.
-    dizi: {"id", "bolum"}; aynı dizinin bölümleri aynı kahraman görselinden çizilir."""
+    dizi: {"id", "bolum"}; aynı dizinin bölümleri aynı kahraman görselinden çizilir.
+    ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu)."""
     notlar: list[str] = []
     is_id = re.sub(r"\W", "", is_id) or str(int(time.time()))
     tohum = zlib.crc32(is_id.encode()) % 100000
     parca = max(1, min(6, -(-sure // int(PARCA_SN))))
     klasor = os.path.join(CIKTI, f"ara_{is_id}")
     os.makedirs(klasor, exist_ok=True)
+    # Sahne bir parçadan uzunsa ara planın hangi parçaya gireceği belirsizdir
+    sahneler = render.sahnelere_ayir(prompt)
+    secilen = kurgu_.ara_sec(ara_cekimler, parca, kurgu) if len(sahneler) == parca else []
+    aralar = kurgu_.bozmayan(sahneler, secilen)
+    if len(aralar) < len(secilen):
+        notlar.append("UYARI: tarifi sahnelerin düzenine uymayan ara plan çizilmedi: " +
+                      ", ".join(f"{no + 1}. sahne" for no, _ in secilen if no not in dict(aralar)))
     sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar}
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
@@ -388,10 +466,14 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     # Ses görüntüye bağlı değil: görüntü çizilirken üretilir (son kartta; ilk kartta sahne kareleri çiziliyor)
     with ThreadPoolExecutor(1) as havuz:
         ses_isi = havuz.submit(seslendir, max(0, gpu_sayisi() - 1)) if _paralel_ses_olur() else None
-        parcalar = goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi)
+        parcalar = goruntu_uret(" ||| ".join([prompt, *(p for _, p in aralar)]), parca + len(aralar), dikey, is_id, tohum, py, klasor,
+                                calistir, notlar, dizi, parca)
     if not parcalar:
         return sonuc
     sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube")]
+    parcalar, aralar = parcalar[:parca], [(no, p) for (no, _), p in zip(aralar, parcalar[parca:])]
+    if aralar:
+        notlar.append("ara plan: " + ", ".join(f"{no + 1}. sahne" for no, _ in aralar))
 
     anlar.append(("görüntü", time.time()))
     asama("1/2 Görüntü bitti, seslendirme yapılıyor")
@@ -408,12 +490,16 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if yer.sure > video_sn:
         notlar.append(f"son söz tamamlansın diye video {video_sn:.0f} -> {yer.sure:.1f} sn")
 
+    # İşlemcide çalışır: kart 60 fps karelerini üretirken aynı anda ölçülür, kartı bekletmez
+    hiza_isi = (ThreadPoolExecutor(1).submit(kelime_hizalari, satirlar, metinler, klasor, calistir, notlar)
+                if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else None)
+
     anlar.append(("ses", time.time()))
     asama("1/2 60 fps ve son kurgu yapılıyor")
     birlesik = os.path.join(klasor, "birlesik.mp4")
-    birlestir(parcalar, yer.uzatma, birlesik)
+    kesmeler = birlestir(parcalar, yer.uzatma, birlesik, aralar)
+    ara_anlari = [(no * PARCA_SN + kurgu_.BAS_SN, no * PARCA_SN + kurgu_.BAS_SN + kurgu_.SURE_SN) for no, _ in aralar]
     coz = cozunurluk_bul(res)
-    kesmeler = np.cumsum([olc(p)["kare"] for p in parcalar])[:-1]
     goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar, kesmeler)
     if goruntu is None:
         return sonuc
@@ -422,7 +508,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
     notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca)))
-    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer) if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else []
+    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hiza_isi.result()) if hiza_isi else []
     stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
     altyazi_stili.yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass, stil, renk_)
     notlar.append(f"altyazı: {stil}")
@@ -439,7 +525,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
         rozet = f"{int(dizi['bolum'])}. Bölüm" if dizi and dizi.get("bolum") else ""
         anlar_ = [b * yer.uzatma for b in baslar] + [yer.sure]
         otonom_kapak.uret(goruntu, kapak, out + ".kapak.jpg", renk_, rozet, olcum=birlesik,
-                          sahneler=list(zip(anlar_, anlar_[1:], metinler)))
+                          sahneler=list(zip(anlar_, anlar_[1:], metinler)), disla=[(a * yer.uzatma, b * yer.uzatma) for a, b in ara_anlari])
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
     dizi_gorselini_sakla(dizi, klasor, notlar)

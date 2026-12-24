@@ -151,6 +151,20 @@ test("film: bölümler eskiden yeniye girer, çıkarılan girmez, kuyruğa tek f
   assert.ok(b.podsuz());
 });
 
+test("film: yeniden üretilen bölüm bir kez girer, yenisi çıkarılınca eskisi geri gelir", async () => {
+  const dizi = (bolum) => ({ dizi: { id: "d1", bolum } });
+  const b = kur({ kv: { uretim_gecmis: [
+    kayit("yeni", 1, { baslik: "Kayıp Anahtar" }), kayit("d2", 2, dizi(2)), kayit("d1b", 2, { ...dizi(1), baslik: "Düzeltilmiş ad" }),
+    kayit("eski1", 3, { baslik: "Kayıp Anahtar" }), kayit("d1a", 4, dizi(1)),
+  ] } });
+  await b.dokun("/film");
+  assert.ok(/3 bölüm/.test(b.son().text) && b.son().text.match(/yenisi filmde/g).length === 2, b.son().text);
+  assert.ok(!b.tuslar().some((x) => /eski1|d1a/.test(x)));
+  await b.dokun("/film_sec yeni 7");
+  await b.dokun("/film_kur 7");
+  assert.deepEqual(b.json("uret_kuyruk")[0].bolumler.map((x) => x.id).sort(), ["d1b", "d2", "eski1"]);
+});
+
 test("film işi yanlışlıkla senaryoya dönüşmez; kartında senaryo ve kalite düğmesi yoktur", async () => {
   const b = kur({ kv: FILM_KV(), json: () => paket });
   await b.dokun("/film_kur 7");
@@ -209,9 +223,13 @@ test("etkileşimli bölüm: son cümle, açıklama ve ilk yorum aynı iki seçen
 });
 
 test("en uzun seçeneklerde bile son cümle seslendirme sınırına sığar", () => {
-  const x = "abcdefgh abcdefgh abcdesin";
-  const s = secimUygula({ seslendirmeler: ["x"], baslik: "B", aciklama: "A" }, { bolum: 1, a: x, b: x }).seslendirmeler[0];
-  assert.ok(x.length === 26 && s.length <= 90 && s.split(" ").length <= 13, String(s.length));
+  // En yavaş anlatıcı (masal) son sahnede 54 harf okuyabilir; taşınca son kare donuyor.
+  const soz = (a, b) => secimUygula({ seslendirmeler: ["x"], baslik: "B", aciklama: "A" }, { bolum: 1, a, b }).seslendirmeler[0];
+  const x = "abcdefgh ijklmnopsin";
+  assert.equal(x.length, 20);
+  assert.equal(soz(x, x), `Seç: A, ${x}. B, ${x}.`);
+  assert.ok(soz(x, x).length <= 54);
+  assert.equal(soz("kapıyı açsın", "geri dönsün"), "Karar senin: A, kapıyı açsın. B, geri dönsün.");
 });
 
 test("yorumdan oy: harf, simge veya seçeneğin kendisi sayılır; kararsız ve ilgisiz yorum sayılmaz", async () => {
@@ -345,7 +363,7 @@ test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bi
   assert.ok(b.k.ai.find(senaryoMu).u.includes("Son karesi: It drags the rope toward the bridge."));
   const [is] = b.json("uret_kuyruk");
   assert.ok(is.sahne_promptlari.every((p) => p.startsWith("THE HERO SEEN ON SCREEN")) && is.anlatici === "macera" && is.dunya);
-  assert.ok(b.k.ai.find(senaryoMu).u.includes('Önceki ikinci kişi: "the boy, a small child"'));
+  assert.ok(b.k.ai.find(senaryoMu).u.includes('Daha önce görünen kişiler: "the boy, a small child"'));
   b.k.ai.length = 0;
   await b.dokun(`/uret_yenile ${is.id}`);
   assert.ok(b.k.ai.find(senaryoMu).u.includes(dunya));
@@ -356,7 +374,7 @@ test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bi
 
 test("bölüm hafızası eski kayıtta ve uzun dizide taşmaz", () => {
   const s = { fikir: "Robot kapıya koşar.", a: "açsın", b: "dönsün" };
-  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", ikinci: "", secilen: "açsın" });
+  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", kisiler: [], secilen: "açsın" });
   const son = (sahne) => bolumHafizasi(s, { karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne] }, "a").son;
   assert.equal(son("A fox. Inside the lamp room, brass rails. It turns the wheel. Dust falls."), "Inside the lamp room, brass rails. It turns the wheel.");
   assert.equal(son("Elle yazılmış bambaşka bir sahne."), "");
@@ -419,4 +437,14 @@ test("uzun bölümün özetinde amaç ve bittiği an kalır", () => {
   const seslendirmeler = [...Array.from({ length: 10 }, (_, i) => `Cümle ${i} ${"uzunca bir anlatım ".repeat(4).trim()}.`), "Karar senin"];
   const { ozet } = bolumHafizasi({ fikir: "x", a: "a" }, { seslendirmeler }, "a");
   assert.ok(ozet.startsWith("Cümle 0") && ozet.includes("Cümle 9") && !ozet.includes("Cümle 4") && ozet.endsWith("."), ozet);
+});
+
+test("geri dönen ikinci kişi her bölümde ilk tarifiyle çizilir", () => {
+  const sahne = (t) => `A fox. A dark pier. Second character: the boy, ${t}. It runs. Style.`;
+  const s = { fikir: "x", a: "a", b: "b" };
+  const h1 = bolumHafizasi(s, { karakter: "A fox", dunya: "A dark pier", seslendirmeler: ["Bir.", "Karar"], sahne_promptlari: [sahne("a pale child in a green coat")] }, "a");
+  const is2 = secimUygula({ seslendirmeler: ["Bir.", "İki."], baslik: "B", aciklama: "A", karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne("a tall teen in red")] }, { bolum: 2, a: "a", b: "b", karakter: "A fox", hafiza: h1 });
+  assert.equal(is2.sahne_promptlari[0], sahne("a pale child in a green coat"));
+  assert.equal(is2.prompt, is2.sahne_promptlari[0]);
+  assert.deepEqual(bolumHafizasi(s, is2, "a").kisiler, h1.kisiler);
 });

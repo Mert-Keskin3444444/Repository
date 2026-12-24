@@ -118,9 +118,13 @@ def test_dizinin_yeni_bolumu_ilk_bolumun_kahramanina_bakar(tmp_path, monkeypatch
 
 def test_dizi_gorseli_yalniz_ilk_bolumden_saklanir(tmp_path, monkeypatch):
     monkeypatch.setattr(u, "DIZILER", str(tmp_path / "d"))
-    (tmp_path / "kareler").mkdir()
+    ana = tmp_path / "ana.png"
+    ana.write_bytes("çizimi yarım kalan, videoda kullanılmayan görsel".encode())
+    u.dizi_gorselini_sakla({"id": "dz1", "bolum": 1}, str(tmp_path), [])
+    assert not (tmp_path / "d").exists()
+    (tmp_path / "kareler.json").write_text(json.dumps({"ana": str(ana)}))
     for icerik in (b"ilk", b"ikinci"):
-        (tmp_path / "kareler/ana.png").write_bytes(icerik)
+        ana.write_bytes(icerik)
         u.dizi_gorselini_sakla({"id": "dz1", "bolum": 1}, str(tmp_path), [])
     assert Path(u.dizi_gorseli({"id": "dz1"})).read_bytes() == b"ilk"
     assert u.dizi_gorseli(None) == "" and u.dizi_gorseli({"id": "../../x"}).startswith(str(tmp_path / "d"))
@@ -260,6 +264,33 @@ def test_hat_kareleri_cizer_ve_rendera_verir(tmp_path, monkeypatch):
     # yarım kalan iş: kareler yeniden çizilmez
     _, _, hepsi2, _ = _hat(tmp_path, monkeypatch, " ||| ".join(SAHNELER), 3)
     assert not any("otonom_kareler.py" in " ".join(c[0]) for c in hepsi2)
+
+
+def test_senaryosu_degisen_is_eski_hikayenin_karelerini_kullanmaz(tmp_path):
+    """Pod yarıda kapandı, iş aynı kimlikle yeniden yazıldı: ara klasörde eski senaryonun kareleri durur."""
+    cizilen, notlar, ref, rc = [], [], tmp_path / "ref.png", [0]
+
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            cizilen.append(cmd[cmd.index("--prompt") + 1])
+            if not rc[0]:
+                Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": [cizilen[-1]], "benzerlik": [0.8]}))
+            return rc[0], "ok"
+        return 0, "ok"
+
+    def kareler(prompt, dikey=True, referans=""):
+        yol = u.sahne_kareleri(prompt, dikey, 7, str(tmp_path), calistir, notlar, referans)
+        return yol and json.loads(Path(yol).read_text())["kareler"]
+
+    assert kareler("eski") == kareler("eski") == ["eski"] and len(cizilen) == 1
+    assert kareler("yeni") == ["yeni"] and len(cizilen) == 2
+    assert kareler("yeni", dikey=False) and len(cizilen) == 3               # biçim değişti: dikey kare yatay videoya konmaz
+    ref.write_bytes(b"kahraman")
+    assert kareler("yeni", False, str(ref)) and kareler("yeni", False, str(ref)) and len(cizilen) == 4
+    rc[0] = 1                                                                # yeni çizim yarıda kaldı, resimlerin bir kısmı değişti
+    assert kareler("üçüncü") is None and "UYARI" in notlar[-1]
+    rc[0] = 0
+    assert kareler("yeni", False, str(ref)) == ["yeni"] and len(cizilen) == 6
 
 
 def test_gorsel_model_yoksa_zincire_duser_ve_uyarir(tmp_path, monkeypatch):

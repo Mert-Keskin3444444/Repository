@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
-import { asistanZamanlayici, SESLER } from "../video/telegram/asistan.js";
+import { asistanZamanlayici } from "../video/telegram/asistan.js";
+import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -319,10 +319,25 @@ test("istenen ses, altyazı ve başlık yalnız o videoya uygulanır; geçersizi
   assert.ok(!b.store.has("wiz_altyazi"));
 });
 
-test("anlatıcı anahtarları botunkilerle aynıdır", () => {
-  const kaynak = readFileSync(new URL("../video/telegram/cloudflare_worker.js", import.meta.url), "utf8");
-  const [, govde] = kaynak.match(/const ANLATICILAR = \{([\s\S]*?)\n\};/);
-  assert.deepEqual(Object.keys(SESLER), [...govde.matchAll(/^ {2}(\w+):/gm)].map((x) => x[1]));
+test("yeni videoların bütün ayarları yazıyla değişir, panelde gizli olan ayar değişmez", async () => {
+  const a = (id, deger) => ({ is: "ayar", id, deger });
+  const b = kur({ yanitlar: [yap(a("ses", "huzun"), a("sure", "25"), a("kalite", "4K60"), a("bicim", "video"), a("altyazi", "neon")), yap(a("ses_motoru", "trendyol")), yap(a("ses", "olmayan")), "Tamam."] });
+  await b.yaz("bundan sonra hep kadın sesi 25 saniye 4k yatay neon olsun");
+  await b.yaz("ses motoru da trendyol olsun bundan sonra");
+  assert.deepEqual(["anlatici", "sure", "res", "yayin", "altyazi", "tts"].map((k) => b.store.get(`wiz_${k}`)), ["huzun", "25", "4K60", "video", "neon", "trendyol"]);
+  await b.yaz("sesi olmayan bir şey yap bakalım");
+  assert.equal(b.store.get("wiz_anlatici"), "huzun");
+  const ne = JSON.stringify(b.kayit.ai[0].tools);
+  for (const [k, t] of Object.entries(VIDEO_AYAR)) if (t.gizli) assert.ok(!ne.includes(`${k}=`), k);
+  assert.doesNotMatch(b.metinler(), /⚠️|❌/);
+});
+
+test("videoya söylenen ses, ortak ayardaki sesin yerine geçer ve yeniden yazınca korunur", async () => {
+  const b = kur({ kv: { wiz_anlatici: "korku" }, yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure: 10, ses: "masal" }), (g) => yap({ is: "senaryo_degistir", id: durumdaki(g, /\n1\. (\w+) /), metin: "gece olsun" })] });
+  await b.yaz("kedi videosu yap masal anlatır gibi kadın sesi");
+  assert.equal(b.kuyruk()[0].anlatici, "masal");
+  await b.yaz("o kedi videosu gece geçsin ama");
+  assert.deepEqual([b.kuyruk()[0].anlatici, b.kuyruk()[0].istek.endsWith("gece olsun")], ["masal", true]);
 });
 
 test("kuyruktaki videonun süresi, yönü ve hikâyesi sonradan değişir; yazılamazsa eski hâli kalır", async () => {

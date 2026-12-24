@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { diziUygula, yasayanBolumler } from "../video/telegram/dizi.js";
+import { bolumNotu, diziKonusu, diziUygula, kisileriSabitle, yasayanBolumler } from "../video/telegram/dizi.js";
 import { ALTYAZILAR, kapakZamanlayici } from "../video/telegram/gorunum.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
@@ -22,7 +22,7 @@ const FIKIR = "Küçük bakır robot sisli ormanda kaybolan fenerini bulmak içi
 
 function kur({ kv = {}, senaryo = () => paket(), plan = () => ({ fikir: FIKIR, ad: "Bakır Kalp", tarz: "pixar" }), islendi = "succeeded", kapakYaniti = { items: [{}] } } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const k = { tg: [], ai: [], gql: [], kapak: [] };
+  const k = { tg: [], ai: [], istek: [], gql: [], kapak: [] };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
     CHAT_MEMORY: {
@@ -45,6 +45,7 @@ function kur({ kv = {}, senaryo = () => paket(), plan = () => ({ fikir: FIKIR, a
     if (url.includes("groq.com")) {
       const [s, u] = JSON.parse(init.body).messages.map((m) => m.content);
       k.ai.push(u);
+      k.istek.push(JSON.parse(init.body));
       if (s.startsWith("Sen Mert'in Telegram botundaki")) return j({ choices: [{ message: { tool_calls: [{ id: "c", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: b.islemler }) } }] } }] });
       const c = /dizi videolar yazan/.test(s) ? plan(u) : senaryo(u);
       return j({ choices: [{ message: { content: c ? JSON.stringify(c) : "bozuk{" } }] });
@@ -92,6 +93,76 @@ test("dizi: ikinci bölüm aynı kahraman, aynı anlatıcı ve önceki olayla ya
   await b.dokun(`/dizi_ac ${ilk.dizi.id}`);
   assert.match(b.son().text, /⏳ 2\./);
   assert.ok(b.podsuz());
+});
+
+// ───────── Bölümler arası yer, vakit ve kişi ─────────
+const LIMAN = "A small stone harbor at night, wet black cobblestones, one tall iron lamp dark and unlit, thin fog over calm black water, deep blue palette";
+const BEKCI = "the old keeper, a seventy-year-old man with a short white beard, a dark green wool coat and a round felt hat";
+const sahne = (eylem, ek = {}) => `${ROBOT}. ${ek.yer || LIMAN}. ${ek.kisi === undefined ? "" : `Second character: ${ek.kisi}. `}${eylem} Mist rolls past. The camera tracks low. Style.`;
+const LIMAN_ISI = {
+  karakter: ROBOT, konu: "x", seslendirmeler: ["Robot limanda fenerini arıyor.", "Yaşlı bekçi ona anahtarı uzatıyor.", "Fener sonunda yanıyor ama deniz birden çekiliyor."],
+  sahne_promptlari: [sahne("It runs along the pier."), sahne("It climbs the lamp.", { kisi: BEKCI }), sahne("It turns the brass wheel.", { yer: "Inside the lamp room, brass rails, at night" })],
+};
+
+test("bölüm notu: olay, bittiği görüntü, mekân ve ikinci kişi sahne metinlerinden çıkar", () => {
+  const n = bolumNotu(LIMAN_ISI);
+  assert.deepEqual(n, {
+    ozet: LIMAN_ISI.seslendirmeler.join(" "), dunya: LIMAN, kisiler: [{ ad: "old keeper", tarif: BEKCI }],
+    son: "Inside the lamp room, brass rails, at night. It turns the brass wheel.",
+  });
+  assert.equal(bolumNotu({ ...LIMAN_ISI, dunya: "A dark pier" }).dunya, "A dark pier");
+  // Elle baştan yazılmış sahneler ve düz metinli eski kayıt uydurma bilgi üretmez.
+  assert.deepEqual(bolumNotu({ konu: "Kayıp fener", sahne_promptlari: ["bambaşka", "metin"] }, ROBOT), { ozet: "Kayıp fener", son: "", dunya: "", kisiler: [] });
+  // Uzun bölümde olayı kuran cümle ile bittiği an kalır.
+  const uzun = bolumNotu({ seslendirmeler: Array.from({ length: 6 }, (_, i) => `Cümle ${i} ${"uzunca bir anlatım ".repeat(4).trim()}.`) }).ozet;
+  assert.ok(uzun.startsWith("Cümle 0") && uzun.includes("Cümle 5") && uzun.length <= 340, uzun);
+});
+
+test("ikinci bölüm yeri, vakti, son görüntüyü ve öteki kişiyi bilir; dönen kişinin tarifi değişmez", async () => {
+  const GENC = "a young man with red hair and a bright yellow raincoat, long nose and thin glasses";
+  const kv = { diziler: [{ id: "d1", ad: "Bakır Kalp", tarz: "pixar", karakter: ROBOT, anlatici: "masal", bolumler: [{ no: 1, id: "e1", baslik: "Fener | Bölüm 1", ozet: "eski özet", ts: 1 }] }], uret_kuyruk: [{ ...LIMAN_ISI, id: "e1", baslik: "Fener | Bölüm 1", dizi: { id: "d1", ad: "Bakır Kalp", bolum: 1, karakter: ROBOT, anlatici: "masal" } }] };
+  const plan = (vakit) => () => ({ fikir: FIKIR, vakit, gecis: "ertesi sabah, aynı rıhtımda" });
+  const b = kur({ kv, plan: plan("Gündüz"), senaryo: () => paket({ ikinci: { ad: "old keeper", tarif: GENC }, dunya: LIMAN.replace("at night", "in soft morning daylight") }) });
+  await b.dokun("/dizi_bolum d1");
+  const [planIstegi, senaryo] = [b.k.istek[0], b.k.istek.find((x) => x.messages[1].content.includes('"sahneler"'))];
+  assert.notEqual(planIstegi.model, senaryo.model); // plan, senaryonun dakikalık hakkını yemez
+  for (const x of [planIstegi, senaryo]) for (const y of [LIMAN, BEKCI, "It turns the brass wheel.", "deniz birden çekiliyor"]) assert.ok(x.messages[1].content.includes(y), y);
+  assert.ok(senaryo.messages[1].content.includes('ertesi sabah, aynı rıhtımda; vakit gündüz (dunya alanında "in daylight")'));
+  assert.ok(senaryo.messages[1].content.includes('anlatıcı sesi hep "masal"'));
+  const is = b.json("uret_kuyruk")[1];
+  assert.match(is.dizi.gecis, /ertesi sabah/);
+  assert.ok(!/vakti plana/.test(b.son().text));
+  assert.ok(!b.json("diziler")[0].bolumler[0].ozet.includes("eski özet"));
+  // Yeniden yazılırken de önceki bölümün güncel notları gider.
+  b.k.istek.length = 0;
+  await b.dokun(`/uret_yenile ${is.id}`);
+  assert.ok(b.k.istek[0].messages[1].content.includes(LIMAN) && b.k.istek[0].messages[1].content.includes("ertesi sabah"));
+
+  const c = kur({ kv, plan: plan("gece"), senaryo: () => paket({ dunya: LIMAN.replace("at night", "in soft morning daylight") }) });
+  await c.dokun("/dizi_bolum d1");
+  assert.match(c.son().text, /vakti plana uymuyor \(gece/);
+});
+
+test("dönen ikinci kişi ilk tarifiyle, yeni kişi kendi tarifiyle kalır; sınırı aşan değişiklik yapılmaz", () => {
+  const kisiler = [{ ad: "old keeper", tarif: BEKCI }];
+  const is = { sahne_promptlari: [sahne("It waves.", { kisi: "the Old Keeper, a bald man in a $& red shirt" }), sahne("It runs.", { kisi: "the girl, a child in a blue dress" }), sahne("It stops.")] };
+  const yeni = kisileriSabitle(is, kisiler);
+  assert.deepEqual(yeni.sahne_promptlari, [sahne("It waves.", { kisi: BEKCI }), is.sahne_promptlari[1], is.sahne_promptlari[2]]);
+  assert.equal(yeni.prompt, yeni.sahne_promptlari.join(" ||| "));
+  const uzun = { sahne_promptlari: [sahne("x".repeat(1200), { kisi: "the old keeper, a man" })] };
+  assert.deepEqual(kisileriSabitle(uzun, kisiler).sahne_promptlari, uzun.sahne_promptlari);
+  assert.equal(diziUygula({ ...is, baslik: "B", aciklama: "A" }, { id: "d", ad: "A", bolum: 2, karakter: ROBOT, kisiler }).sahne_promptlari[0], yeni.sahne_promptlari[0]);
+});
+
+test("en uzun dizi notlarında bile senaryoya yeterli yanıt payı kalır", async () => {
+  const u = (n) => "uzun söz ".repeat(200).slice(0, n);
+  const kisi = (ad) => ({ ad, tarif: `the ${ad}, ${u(400)}` });
+  const kv = { wiz_sure: "30", diziler: [{ id: "d1", ad: "Bakır Kalp Bakır Kalp Bakır Kalp Bakır K", tarz: "pixar", karakter: ROBOT, anlatici: "sinematik", bolumler: Array.from({ length: 9 }, (_, i) => ({ no: i + 1, id: `e${i}`, baslik: u(90), ozet: u(340), son: u(240), dunya: u(420), kisiler: [kisi(`man ${i}`)], ts: 1 })) }], uret_kuyruk: [{ id: "e8" }] };
+  kv.uret_kuyruk = [{ id: "e8", konu: u(500), dunya: u(900), karakter: ROBOT, seslendirmeler: Array(6).fill(u(88)), sahne_promptlari: [sahne(u(300), { kisi: `the man 8, ${u(400)}` })] }];
+  const b = kur({ kv, plan: () => ({ fikir: u(400), vakit: "gece", gecis: u(200) }), senaryo: () => paket({ sahneler: Array(6).fill(paket().sahneler[0]) }) });
+  await b.dokun("/dizi_bolum d1");
+  const s = b.k.istek.find((x) => x.messages[1].content.includes('"sahneler"'));
+  assert.ok(s.max_tokens > 3000, String(s.max_tokens));
 });
 
 test("silinen veya üretilemeyen son bölümün numarası yeniden kullanılır, üretilmişe dokunulmaz", () => {
@@ -144,6 +215,22 @@ test("senaryo yazılamazsa kuyruk ve dizi değişmez, Tekrar Dene aynı planla s
   await b.dokun(b.tuslar()[0]);
   assert.equal(b.json("uret_kuyruk").length, 1);
   assert.ok(b.k.ai.some((u) => u.includes("denizden korkan küçük korsan")));
+});
+
+test("eski Tekrar Dene, arada yazılan bölümü silmez ve aynı numarayı yeniden kullanmaz", async () => {
+  let bozuk = false;
+  const b = kur({ senaryo: () => (bozuk ? null : paket()) });
+  await b.dokun("/dizi_yeni");
+  const { id } = b.json("diziler")[0];
+  bozuk = true;
+  await b.dokun(`/dizi_bolum ${id}`);
+  const eski = b.tuslar()[0];
+  assert.match(eski, /^\/dizi_yaz /);
+  bozuk = false;
+  await b.dokun(`/dizi_bolum ${id}`);
+  await b.dokun(eski);
+  assert.deepEqual(b.json("uret_kuyruk").map((x) => x.dizi.bolum), [1, 2, 3]);
+  assert.deepEqual(b.json("diziler")[0].bolumler.map((x) => x.id), b.json("uret_kuyruk").map((x) => x.id));
 });
 
 test("dizi adı değişir, silme onay ister ve kuyruğa dokunmaz", async () => {
@@ -201,7 +288,11 @@ test("kapak: YouTube reddederse üç denemeden sonra nedeni bir kez söylenir; s
   for (let i = 0; i < 5; i++) await kapakZamanlayici(b.ortam);
   assert.deepEqual([b.k.kapak.length, b.k.tg.length, b.json("kapak_bekleyen")], [3, 1, []]);
   assert.match(b.k.tg[0].text, /forbidden/);
-  const s = kur({ kv, islendi: "" });
+  // Yeni yüklenen video listede birkaç dakika görünmeyebilir: kapağı hemen atılmaz.
+  const taze = kur({ kv, islendi: "" });
+  await kapakZamanlayici(taze.ortam);
+  assert.equal(taze.json("kapak_bekleyen").length, 1);
+  const s = kur({ kv: { ...kv, kapak_bekleyen: [{ ...kv.kapak_bekleyen[0], ts: Date.now() - 2 * 3600000 }] }, islendi: "" });
   await kapakZamanlayici(s.ortam);
   assert.deepEqual([s.json("kapak_bekleyen"), s.k.tg.length, s.k.kapak.length], [[], 0, 0]);
 });

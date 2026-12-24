@@ -10,6 +10,7 @@
  * kalanı 15 dakikalık zamanlayıcıda yazılır. Kota: Groq ücretsiz sınırı model başınadır; senaryo büyük modeli
  * kullandığından asistan küçükten başlar ve iş yapınca ikinci kez modele sormaz.
  */
+import { acikAyarlar, VIDEO_AYAR } from "./ayar.js";
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
 import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
@@ -30,12 +31,7 @@ const TASLAK_MS = 45000; // senaryosu bu kadar süredir yazılan iş hâlâ sür
 const ONCEKI_MS = 7000; // art arda yazılan kısa mesajda öncekinin yanıtı en çok bu kadar beklenir
 const VAZGECILDI = 1e9;
 const KALITELER = ["720p60", "1080p60", "4K60"];
-const SURELER = [5, 10, 15, 20, 30];
-// Anahtarlar cloudflare_worker.js ANLATICILAR ile aynıdır (test karşılaştırır).
-export const SESLER = {
-  korku: "kalın gergin erkek", huzun: "dokunaklı kadın", eglence: "neşeli genç erkek", belgesel: "bilge erkek",
-  huzur: "yumuşak kadın", macera: "güçlü erkek", masal: "tatlı kadın", sinematik: "duygulu erkek",
-};
+const SESLER = Object.fromEntries(Object.entries(VIDEO_AYAR.anlatici.degerler).filter(([k]) => k !== "oto").map(([k, x]) => [k, x.ne]));
 const ALAN_ADI = { baslik: "Başlık", aciklama: "Açıklama", yorum: "İlk yorum", kapak: "Kapak yazısı" };
 
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
@@ -74,7 +70,7 @@ async function durumOku(o) {
     o.a.kvGet(o.env, "otofabrika_mode"), o.a.kvGet(o.env, "otofabrika_kalan", "0"), oku(o, "yayin_plani", []), o.a.sihirbazAyar(o.env), dizileriOku(o),
     oku(o, "asistan_yazilan", []), oku(o, "asistan_bekleyen", []),
   ]);
-  const uretiyor = uretiyorMu(u) && (!h || h.acik.length > 0);
+  const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0);
   return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz, diziler, taslaklar: taslaklar(yazilan, bekleyen, kuyruk) };
 }
 
@@ -88,11 +84,11 @@ function durumMetni(d) {
   const ort = ortalama(d.gecmis);
   return [
     `Saat: ${new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "full", timeStyle: "short" })} (${new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 16).replace("T", " ")})`,
-    d.h ? `Bakiye: ${para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus === "RUNNING" ? "AÇIK" : "kapalı"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
+    d.h ? `Bakiye: ${para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus !== "RUNNING" ? "kapalı" : d.h.uretim.includes(p) ? "AÇIK" : "AÇIK (kuyruğu üretmiyor)"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
     d.u ? `Şu an üretiliyor: ${d.u.id} ${tirnak(d.u.baslik)} %${yuzde(d.u.asama)} (${d.u.asama})` : "Şu an üretim yok.",
     ort ? `Video başına ortalama: ${ort.dk.toFixed(0)} dk, ${para(ort.usd)}` : "",
     `Yayın modu: ${d.mod === "auto" ? "otomatik (biten video herkese açılır)" : "onaylı"}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
-    `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}.`,
+    `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}, ses ${d.wiz.anlatici}.`,
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
     ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}`),
     d.taslaklar.length ? `Senaryosu yazılan veya yazılmayı bekleyen (id konu): ${d.taslaklar.slice(0, 8).map(({ v, yaziliyor }) => `${v.kimlik} ${kisa(v.konu || "konusunu ben seçiyorum", 60)}${yaziliyor ? " (şu an yazılıyor)" : ""}`).join("; ")}` : "",
@@ -275,10 +271,8 @@ const AYARLAR = {
   gunluk_rapor: { ad: "Günlük rapor saati", komut: "/rapor_ayar", degerler: ["9", "12", "18", "21", "kapat"] },
   hatirlatma: { ad: "Üretim hatırlatması", komut: "/hatirlat", degerler: ["9", "12", "18", "21", "kapat"] },
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
-  sure: { ad: "Yeni video süresi (sn)", komut: "/uret_sure", degerler: SURELER.map(String) },
-  kalite: { ad: "Yeni video kalitesi", komut: "/uret_res", degerler: KALITELER },
-  bicim: { ad: "Yeni video biçimi", komut: "/uret_yayin", degerler: ["short", "video"] },
-  altyazi: { ad: "Yeni videoların altyazı stili", komut: "/altyazi", degerler: Object.keys(ALTYAZILAR) },
+  // Yeni videoların ayarları panelle aynı tablodan gelir; panelde gizli olan burada da görünmez.
+  ...Object.fromEntries(acikAyarlar().map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler) }])),
 };
 const EKRANLAR = {
   panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik",
@@ -409,7 +403,7 @@ const ISLER = {
       const acik = d.h?.acik || [];
       const p = acik.find((x) => x.id === v.id) || (acik.length === 1 && !v.id ? acik[0] : null);
       if (!p) return { hata: !d.h ? "RunPod şu an yanıt vermiyor." : acik.length ? "Birden fazla pod açık, hangisi olduğunu yaz." : "Zaten açık pod yok." };
-      return { metin: `🛑 Pod kapatılacak: ${p.name}${d.u ? `. Şu an üretilen ${tirnak(d.u.baslik)} yarıda kalır` : ""}`, komut: `/kapat ${p.id}`, onay: `🛑 Kapat: ${kisa(p.name, 28)}` };
+      return { metin: `🛑 Pod kapatılacak: ${p.name}${d.u && d.h.uretim.includes(p) ? `. Şu an üretilen ${tirnak(d.u.baslik)} yarıda kalır` : ""}`, komut: `/kapat ${p.id}`, onay: `🛑 Kapat: ${kisa(p.name, 28)}` };
     },
   },
   hepsini_kapat: { ne: "bütün podları kapatır", hazirla: (o, v, d) => ({ metin: `🛑 Bütün podlar kapatılacak${d.u ? `. Şu an üretilen ${tirnak(d.u.baslik)} yarıda kalır` : ""}`, komut: "/hepsinikapat", onay: "🛑 Hepsini Kapat" }) },

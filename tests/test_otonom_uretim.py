@@ -219,6 +219,9 @@ def test_her_tonun_anlaticisi_ve_muzigi_var():
 
 def test_satirlar_okunabilir_hale_gelir():
     assert oa.satirlari_ayir('Anlatıcı: "Merhaba dünya" (fısıltıyla) 🎬 #shorts ||| Gerçek mi?  ||| 🔥') == ["Merhaba dünya.", "Gerçek mi?", ""]
+    # Para, derece ve eksi işareti silinmez: altyazıda yazar, anlatıcı okur ("50₺ kalmıştı" -> "elli lira kalmıştı")
+    assert oa.satirlari_ayir("Cebinde 50₺ vardı|||100$, 20€ ve £5|||Hava 10°C, ev 20 m²|||−40°C'de bekledi|||- Merhaba, dedi –") == [
+        "Cebinde 50₺ vardı.", "100$, 20€ ve £5.", "Hava 10°C, ev 20 m².", "-40°C'de bekledi.", "Merhaba, dedi."]
 
 
 def test_uzun_metin_cumle_ortasindan_kesilmez():
@@ -330,6 +333,7 @@ def test_anlatim_anlatici_kaydinin_devami_olarak_okunur(tmp_path, monkeypatch):
 
 @FFMPEG
 def test_miks_hedef_seviyede_ve_ilk_soz_gecis_altinda_kalmaz(tmp_path, monkeypatch):
+    import muzik_kutuphanesi as mk
     import sfx_miks as sm
     yollar = []
     for i, k in enumerate((1.0, 0.2)):
@@ -342,13 +346,49 @@ def test_miks_hedef_seviyede_ve_ilk_soz_gecis_altinda_kalmaz(tmp_path, monkeypat
     yer = oa.yerlesim_hesapla([0, 5], [4.02, 4.02], 10)
     kesmeler = []
     monkeypatch.setattr(sm, "gecis_izi", lambda ses, n, k, v: kesmeler.extend(k) or np.zeros(n, np.float32))
-    oa.miks_yaz(satirlar, yer, "sinematik", [5.0, 9.6], str(tmp_path / "m.wav"))
-    lufs, tepe = sm.ses_olc(oa._wav_oku(str(tmp_path / "m.wav")))
-    assert abs(lufs + 16) < 0.5 and tepe <= -1.0
-    assert kesmeler == [5.0, 9.6] and yer.baslar[1] + 0.12 >= 5.0 + 0.04 - 1e-6     # söz geçiş sesi bitince başlar
+    oa.miks_yaz(satirlar, yer, "sinematik", [5.0], str(tmp_path / "m.wav"))
+    lufs, tepe = sm.ses_olc(mk.oku(str(tmp_path / "m.wav"), 2))
+    assert abs(lufs - oa.HEDEF_LUFS) < 0.5 and tepe <= -1.0
+    assert kesmeler == [5.0] and yer.baslar[1] + 0.12 >= 5.0 + 0.04 - 1e-6     # söz geçiş sesi bitince başlar
     kesmeler.clear()
-    oa.miks_yaz(satirlar, yer._replace(baslar=[0.6, 4.75]), "sinematik", [5.0, 9.6], str(tmp_path / "m.wav"))
-    assert kesmeler == [9.6]                                                         # öne alınan sözün altına geçiş konmaz
+    oa.miks_yaz(satirlar, yer._replace(baslar=[0.6, 4.75]), "sinematik", [5.0], str(tmp_path / "m.wav"))
+    assert kesmeler == []                                                            # öne alınan sözün altına geçiş konmaz
+    oa.miks_yaz(satirlar, yer, "sinematik", [5.0, 9.6], str(tmp_path / "m.wav"))
+    assert kesmeler == [5.0]                                                         # son sahneden önce müzik nefesi var, geçiş sesi yok
+
+
+def test_son_sahneden_once_muzik_nefes_alir():
+    ses = _soz(oa.SR, (.7, 0), (3.6, 1), (.8, 0), (4, 1), (.9, 0), (4, 1), (1, 0))        # sözler 4,3 ve 9,1. sn'de biter
+    k = oa.son_nefes(ses, [5.0, 10.0])
+    son = int(9.1 * oa.SR)
+    assert np.all(k[:son] == 1) and np.all(k[10 * oa.SR:] == 1)                            # yalnız son boşlukta
+    assert np.all(k[int(9.6 * oa.SR):int(9.98 * oa.SR)] < 0.13) and np.abs(np.diff(k)).max() < 0.01
+    assert oa.son_nefes(ses, [5.0]) is None                                               # iki sahnelik videoda yok
+    assert oa.son_nefes(_soz(oa.SR, (.7, 0), (9.1, 1), (.3, 0), (4, 1)), [5.0, 10.0]) is None    # söz kesmeye kadar sürüyor
+
+
+def test_muzik_kesmedeki_vurustan_sonra_kisilir_soz_ortasinda_yukselmez():
+    import sfx_miks as sm
+    ses = _soz(oa.SR, (2, 0), (1, 1), (.3, 0), (1, 1), (2, 0))
+    k = sm.ducking_kazanci(ses, len(ses), azalt_db=-11, atak=0.05, tutma=0.25, birakma=0.8, once=0.1)
+    esit = sm.ducking_kazanci(ses, len(ses), azalt_db=-11, atak=0.05, tutma=0.25, birakma=0.8)
+    assert k[int(1.8 * oa.SR)] > 0.99 > esit[int(1.9 * oa.SR)] and k[int(2.1 * oa.SR)] < 0.35
+    assert k[int(3.0 * oa.SR):int(3.4 * oa.SR)].max() < 0.35
+
+
+@FFMPEG
+def test_miks_stereo_soz_ortada(tmp_path, monkeypatch):
+    import muzik_kutuphanesi as mk
+    yol = str(tmp_path / "s.wav")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yol],
+                   input=_soz(oa.SR, (.1, 0), (3, 1)).tobytes(), check=True)
+    rng = np.random.default_rng(0)
+    monkeypatch.setattr(oa, "muzik_sec", lambda r, sure, t, k: (rng.normal(0, .1, (int(sure * oa.SR), 2)).astype(np.float32), "müzik"))
+    oa.miks_yaz([(0, yol, 3.1)], oa.yerlesim_hesapla([0], [3.1], 5), "huzur", [], str(tmp_path / "m.wav"))
+    x = mk.oku(str(tmp_path / "m.wav"), 2)
+    yan, orta = (x[:, 0] - x[:, 1]) / 2, x.mean(1)
+    s = slice(int(1.5 * oa.SR), int(2.5 * oa.SR))
+    assert x.shape == (5 * oa.SR, 2) and np.std(yan[s]) > 1e-3 and np.std(orta[s]) > 5 * np.std(yan[s])
 
 
 def test_satir_dengesi_duyguyu_korur_ucurumu_kapatir():
@@ -366,6 +406,52 @@ def test_altyazi_durakta_bekler(tmp_path):
     k = u.altyazi_kelimeleri([(0, yol, 2.92)], ["Aaaa bbbb, cccc dddd"], yer)
     assert k[0][0] == pytest.approx(0.62, abs=0.05)                      # ses başlayınca
     assert k[1][1] <= 1.7 and k[2][0] >= 2.3                             # duraktan önce biter, sonra başlar
+
+
+@FFMPEG
+def test_altyazi_sesin_kendisinden_olculen_anda_yanar(tmp_path, monkeypatch):
+    satirlar, metinler, yer = [(0, "a.wav", 2.0), (1, str(tmp_path / "s.wav"), 2.0)], ["Kapı paslı.", "Aaaa bbbb"], oa.Yerlesim([0.5, 5.0], 1.1, 1.0, 0.0, 8.0)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", satirlar[1][1]],
+                   input=_soz(oa.SR, (.12, 0), (1.5, 1)).tobytes(), check=True)
+    monkeypatch.setattr(u, "GORSEL_ENV", str(tmp_path))
+    notlar = []
+    assert u.kelime_hizalari(satirlar, metinler, str(tmp_path), None, notlar) == [None, None] and not notlar      # ortam kurulmamış
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/python").touch()
+
+    def calistir(cmd, zaman, ortam):
+        is_ = json.loads(Path(cmd[cmd.index("--is") + 1]).read_text(encoding="utf-8"))
+        assert [s["metin"] for s in is_["satirlar"]] == metinler and ortam["HF_HUB_OFFLINE"] == "0"
+        Path(cmd[cmd.index("--sonuc") + 1]).write_text("[[[0.22, 0.6], [0.55, 1.1]], null]")
+        return 0, ""
+    hiza = u.kelime_hizalari(satirlar, metinler, str(tmp_path), calistir, notlar)
+    assert notlar == ["altyazı sese hizalandı: 1/2 satır"]
+    k = u.altyazi_kelimeleri(satirlar, metinler, yer, hiza)
+    assert [w[2] for w in k] == ["Kapı", "paslı.", "Aaaa", "bbbb"]
+    assert k[0][0] == pytest.approx(.5 + .22 / 1.1) and k[1][0] == pytest.approx(.5 + .55 / 1.1)    # tempo da hesaba katılır
+    assert k[2][0] == pytest.approx(5.11, abs=.05)                                                   # güvenilmeyen satır eski yolla
+    assert u.kelime_hizalari(satirlar, metinler, str(tmp_path), lambda *_: (1, "ağ yok"), notlar) == [None, None]
+    assert "ağ yok" in notlar[-1]
+
+    def dolu(*_):
+        raise OSError("disk dolu")
+    assert u.kelime_hizalari(satirlar, metinler, str(tmp_path), dolu, notlar) == [None, None] and "disk dolu" in notlar[-1]
+
+
+@FFMPEG
+def test_hizalama_60_fps_adimini_bekletmez(tmp_path, monkeypatch):
+    basladi, birlikte, gercek = threading.Event(), [], u.altmis_fps
+
+    def hizala(satirlar, *_):
+        basladi.set()
+        return [None] * len(satirlar)
+
+    def altmis(*a):
+        birlikte.append(basladi.wait(20))
+        return gercek(*a)
+    monkeypatch.setattr(u, "kelime_hizalari", hizala)
+    monkeypatch.setattr(u, "altmis_fps", altmis)
+    assert _kostur(tmp_path, monkeypatch, [3, 3])["yol"] and birlikte == [True]
 
 
 # --- uçtan uca (sahte Wan ve TTS, gerçek ffmpeg) -------------------------------
@@ -408,8 +494,12 @@ def _kostur(tmp_path, monkeypatch, sureler, tts_rc=0):
 
 @FFMPEG
 def test_uctan_uca_60fps_ve_kesilmeyen_son(tmp_path, monkeypatch):
+    for ek in ("", ".kapak.jpg"):                              # işin önceki senaryosundan kalan video
+        (tmp_path / f"otonom_42_720p60.mp4{ek}").write_bytes(b"eski" + ek.encode())
     s = _kostur(tmp_path, monkeypatch, [5.2, 5.4])
     assert s["ses_ok"], s["notlar"]
+    eski, = tmp_path.glob("otonom_42-eski-*_720p60.mp4")
+    assert eski.read_bytes() == b"eski" and Path(f"{eski}.kapak.jpg").read_bytes() == b"eski.kapak.jpg"
     kapak = Path(s["yol"] + ".kapak.jpg").read_bytes()
     assert kapak[:2] == b"\xff\xd8" and "altyazı: parlak" in s["notlar"]
     assert "ses" in s["notlar"][-1] and "son kurgu" in s["notlar"][-1]

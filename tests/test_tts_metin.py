@@ -33,6 +33,8 @@ def test_metinde_sira_sayisi(tts):
 def test_cumle_sonu_sayi_sira_olmaz(tts):
     assert tts.metni_hazirla("Yaşım 25. Sonra geldim.") == "Yaşım yirmi beş. Sonra geldim."
     assert tts.metni_hazirla("Fiyat 3,5 TL ve 1.250 kişi") == "Fiyat üç virgül beş lira ve bin iki yüz elli kişi"  # TL: Faz E kısaltma okunuşu
+    assert tts.metni_hazirla("28.000 TL'yi 8 TL’ye çevirdi, 10TL'si kaldı.") == "yirmi sekiz bin lirayı sekiz liraya çevirdi, on lirası kaldı."
+    assert tts.metni_hazirla("TL'nin değeri 50 TL'den düştü.") == "liranın değeri elli liradan düştü."
 
 
 def test_saat_noktali(tts):

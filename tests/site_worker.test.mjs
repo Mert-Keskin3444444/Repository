@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { VIDEO_AYAR, acikAyarlar } from "../video/telegram/ayar.js";
 import { girisBaglantisi } from "../video/telegram/site.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
@@ -13,11 +14,14 @@ const paket = {
   baslik: "Yeni Başlık Işıkla Gelir mi?", aciklama: "Sisli ormanda yürüyen küçük robot ışık saçan bir kapı bulur. Sizce ardında ne var?", hashtagler: ["orman", "robot", "gizem"], ilk_yorum: "Ne dersin?",
   karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
   dunya: "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows",
+  // Aynı yanıt dizi, iki yollu hikâye ve gündem isteklerine de uyar.
+  fikir: "Denizden korkan küçük bir korsan dedesinin haritasını bulmak için fırtınalı limandan gizlice ayrılıyor", ad: "Korkak Korsan", tarz: "anime", a: "kapıyı açsın", b: "geri dönsün",
+  fikirler: [1, 2, 3].map((g) => ({ gundem: g, bag: "Ortak merak", fikir: `Yaşlı bir saatçi ${g}. kulede duran büyük saati gece yarısından önce çalıştırmak için merdivenleri koşuyor`, tarz: "anime", puan: g })),
   kurgu: { amac: "a", engel: "b", donus: "c", final: "d" },
   sahneler: [1, 2, 3].map((i) => ({ seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır.`, prompt: "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(3) })),
 };
 
-function kur({ kv = KV(), pods = [], ytYok = false } = {}) {
+function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const tg = [], gql = [];
   const env = {
@@ -39,11 +43,12 @@ function kur({ kv = KV(), pods = [], ytYok = false } = {}) {
       if (b.query.includes("podFindAndDeploy")) return Response.json({ data: { podFindAndDeployOnDemand: { id: "y", name: "mert-engine-a40-auto" } } });
       return Response.json({ data: { myself: { clientBalance: 9, currentSpendPerHr: 0.1, pods } } });
     }
-    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: JSON.stringify(paket) } }] });
+    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify({ ...paket, ...(init.body.includes("Seçilen yol:") && { a: "halatı tutsun", b: "suya atlasın" }), sahneler: Array.from({ length: sahne }, (_, i) => paket.sahneler[i % 3]) }) } }] });
+    if (url.includes("trends.google.com")) return new Response(["Fırtına", "Dolunay", "Kahve"].map((x) => `<item><title>${x}</title></item>`).join(""));
     if (url.includes("oauth2")) return Response.json(ytYok ? {} : { access_token: "t" });
     if (url.includes("/channels")) return Response.json({ items: [{ snippet: { title: "Kanal" }, statistics: { subscriberCount: "5" }, contentDetails: { relatedPlaylists: { uploads: "U" } } }] });
     if (url.includes("playlistItems")) return Response.json({ items: [{ contentDetails: { videoId: VID } }] });
-    if (url.includes("commentThreads")) return Response.json({ id: "y" });
+    if (url.includes("commentThreads")) return Response.json(init.method === "POST" ? { id: "y" } : { items: ["A", "a bence", "B"].map((x, i) => ({ id: `y${i}`, snippet: { channelId: "K", topLevelComment: { snippet: { authorChannelId: { value: `u${i}` }, textOriginal: x } } } })) });
     if (url.includes("googleapis")) return Response.json(init.method === "PUT" ? { id: VID, status: b.status } : { items: [{ id: VID, snippet: { title: "<b>V</b>", publishedAt: "2026-12-20T10:00:00Z" }, status: { privacyStatus: "private" }, statistics: { viewCount: "7" } }] });
     return Response.json({});
   };
@@ -69,8 +74,8 @@ test("girişsiz veya sahte oturumla hiçbir uç çalışmaz", async () => {
   const [son, imza] = oturum.split(".");
   const sahte = ["", "x", `${son}.${"0".repeat(64)}`, `${Number(son) + 1}.${imza}`, `${Math.floor(Date.now() / 1000) - 5}.${createHmac("sha256", "T").update("mert-site-oturum:1").digest("hex")}`];
   for (const o of sahte) {
-    for (const uc of ["durum", "kanal", "is?id=a1", "kayit?id=g1"]) assert.equal((await b.istek(uc, null, o)).status, 401, uc);
-    for (const [uc, v] of [["komut", { komut: "/uret_baslat" }], ["duzenle", { alan: "baslik", id: "a1", metin: "x" }], ["yeni", { konu: "x" }]]) assert.equal((await b.istek(uc, v, o)).status, 401, uc);
+    for (const uc of ["durum", "kanal", "is?id=a1", "kayit?id=g1", "diziler", "gundem"]) assert.equal((await b.istek(uc, null, o)).status, 401, uc);
+    for (const [uc, v] of [["komut", { komut: "/uret_baslat" }], ["duzenle", { alan: "baslik", id: "a1", metin: "x" }], ["yeni", { konu: "x" }], ["yeni", { tur: "dizi", konu: "x" }]]) assert.equal((await b.istek(uc, v, o)).status, 401, uc);
   }
   assert.equal(b.gql.length, 0);
   assert.equal((await b.istek("durum", null, oturum)).status, 200);
@@ -177,6 +182,7 @@ test("yeni video seçilen ayarla kuyruğa girer, pod açılmaz", async () => {
   const yeni = b.json("uret_kuyruk").at(-1);
   assert.deepEqual([yeni.id, yeni.cozunurluk, yeni.yayin_turu, yeni.sahneler], [r.id, "1080p60", "video", 3]);
   assert.equal(b.store.get("wiz_res"), "1080p60");
+  assert.match(JSON.stringify([...b.store].filter(([k]) => k.startsWith("konu"))), /Işık arayan robot|ışık arayan robot/); // Rastgele bir daha önermesin
   assert.equal((await b.istek("yeni", { konu: " " }, o)).ok, false);
   assert.ok((await b.istek("yeni", { rastgele: true }, o)).ok);
   assert.ok(b.gql.every((q) => !q.includes("mutation")));
@@ -233,4 +239,125 @@ test("üretilen veya yalnız yüklenecek iş değişmez, değişti de denmez", a
   }
   assert.equal((await b.istek("duzenle", { alan: "baslik", id: "a1", metin: "Yeni" }, o)).ok, false);
   assert.deepEqual(b.json("uret_kuyruk"), kuyruk);
+});
+
+test("siteden kurulan dizi Telegram'daki diziyle aynı kayda yazılır; bölüm, ad ve silme çalışır", async () => {
+  const b = kur();
+  const o = await b.gir();
+  const ilk = await b.istek("yeni", { tur: "dizi", konu: "Denizden korkan korsan", sure: 5, res: "1080p60", yayin: "video", altyazi: "neon" }, o);
+  assert.ok(ilk.ok, ilk.mesaj);
+  const is1 = b.json("uret_kuyruk").at(-1);
+  // Dizi bölümü en az 10 saniyedir, ama Mert'in kayıtlı süresi seçtiği gibi kalır.
+  assert.deepEqual([is1.id, is1.dizi.bolum, is1.sure, is1.cozunurluk, is1.yayin_turu, is1.altyazi], [ilk.id, 1, 10, "1080p60", "video", "neon"]);
+  assert.deepEqual(["sure", "res", "yayin", "altyazi"].map((k) => b.store.get(`wiz_${k}`)), ["5", "1080p60", "video", "neon"]);
+  const [d] = (await b.istek("diziler", null, o)).diziler;
+  assert.deepEqual([d.ad, d.bolumler.length, d.bolumler[0].kuyrukta], ["Korkak Korsan", 1, is1.id]);
+  const iki = await b.istek("yeni", { tur: "dizi", dizi: d.id, konu: "" }, o);
+  assert.ok(iki.ok, iki.mesaj);
+  const is2 = b.json("uret_kuyruk").at(-1);
+  assert.deepEqual([is2.dizi.id, is2.dizi.bolum, is2.dizi.karakter], [d.id, 2, is1.dizi.karakter]);
+  assert.ok((await b.istek("duzenle", { alan: "dizi", id: d.id, metin: "Kayıp Harita bulunamadı" }, o)).ok);
+  assert.equal(b.json("diziler")[0].ad, "Kayıp Harita bulunamadı");
+  assert.equal((await b.istek("duzenle", { alan: "dizi", id: d.id, metin: "x".repeat(41) }, o)).ok, false);
+  assert.equal((await b.istek("yeni", { tur: "dizi", dizi: "yok" }, o)).ok, false);
+  assert.ok((await b.istek("komut", { komut: `/dizi_sil ${d.id} evet` }, o)).ok);
+  assert.deepEqual(b.json("diziler"), []);
+  assert.equal(b.tg.length, 0);
+  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+});
+
+test("iki yollu hikâye yazılır; yayınlanınca oylar sayılır ve kazanan yolun devamı kuyruğa girer", async () => {
+  const b = kur();
+  const o = await b.gir();
+  const r = await b.istek("yeni", { tur: "secim", rastgele: true, sure: 15 }, o);
+  assert.ok(r.ok, r.mesaj);
+  const once = (await b.istek("diziler", null, o)).secimler[0];
+  assert.deepEqual([once.id, once.yayinda, once.oy], [r.id, false, null]);
+  b.store.set("uretim_gecmis", JSON.stringify([{ id: r.id, baslik: "V", videoId: VID, durum: "yayinda", sure: 15, ts: Date.now() }]));
+  const [s] = (await b.istek("diziler", null, o)).secimler;
+  assert.deepEqual([s.oy.A, s.oy.B, s.kazanan, s.a], [2, 1, "a", "kapıyı açsın"]);
+  const d = await b.istek("komut", { komut: `/secim_devam ${s.id} a` }, o);
+  assert.ok(d.ok, d.mesaj);
+  const { bolum, a, b: ikinci } = b.json("uret_kuyruk").at(-1).secim;
+  assert.deepEqual([bolum, a, ikinci], [2, "halatı tutsun", "suya atlasın"]); // devam bölümü yeni bir ikilem sorar
+  assert.equal(b.tg.length, 0);
+});
+
+test("film bölümleri seçilir ve kuyruğa girer; bölüm adındaki söz sonucu şaşırtmaz", async () => {
+  const kayit = (id, baslik) => ({ id, baslik, videoId: VID, durum: "yayinda", res: "720p60", tur: "short", sure: 15, ts: Date.now() - 1000 });
+  const b = kur({ kv: { uret_kuyruk: [], uretim_gecmis: [kayit("g1", "Kayıp şehir bulunamadı"), kayit("g2", "İki"), kayit("g3", "Üç")] } });
+  const o = await b.gir();
+  assert.deepEqual((await b.istek("diziler?id=7", null, o)).film.bolumler.map((x) => x.secili), [true, true, true]);
+  const c = await b.istek("komut", { komut: "/film_sec g2 7" }, o);
+  assert.ok(c.ok, c.mesaj);
+  const f = (await b.istek("diziler?id=7", null, o)).film;
+  assert.deepEqual([f.sn, f.bolumler.filter((x) => x.secili).length, f.kuyrukta], [30, 2, ""]);
+  assert.ok((await b.istek("komut", { komut: "/film_kur 7" }, o)).ok);
+  const [film] = b.json("uret_kuyruk");
+  assert.equal(film.bolumler.length, 2);
+  assert.equal((await b.istek("durum", null, o)).kuyruk[0].film, 2);
+  assert.equal((await b.istek("komut", { komut: "/film_kur 7" }, o)).ok, false); // kuyrukta tek film olur
+  assert.equal((await b.istek("komut", { komut: `/is_altyazi ${film.id} neon` }, o)).ok, false);
+});
+
+test("altyazı stili ve kapak yazısı değişir; gündem yalnız fikir verir", async () => {
+  const b = kur();
+  const o = await b.gir();
+  assert.ok((await b.istek("komut", { komut: "/altyazi karaoke" }, o)).ok);
+  assert.ok((await b.istek("komut", { komut: "/is_altyazi a1 tek" }, o)).ok);
+  assert.equal((await b.istek("komut", { komut: "/altyazi yamuk" }, o)).ok, false);
+  assert.ok((await b.istek("duzenle", { alan: "kapak", id: "a1", metin: "SON KAPI" }, o)).ok);
+  const [is1] = b.json("uret_kuyruk");
+  assert.deepEqual([is1.altyazi, is1.kapak, b.store.get("wiz_altyazi")], ["tek", "SON KAPI", "karaoke"]);
+  const g = await b.istek("gundem", null, o);
+  assert.ok(g.ok, g.mesaj);
+  assert.deepEqual([g.fikirler.length, g.fikirler[0].gundem], [3, "Kahve"]);
+  assert.equal(b.json("uret_kuyruk").length, 2);
+  assert.equal(b.tg.length, 0);
+});
+
+test("Telegram'daki bütün video ayarları sitede de var; seçilen ayar işe ve sonraki videolara geçer", async () => {
+  const b = kur({ sahne: 5 });
+  const o = await b.gir();
+  const d = await b.istek("durum", null, o);
+  assert.deepEqual(Object.keys(d.wiz), Object.keys(d.secenek));
+  assert.deepEqual(Object.keys(d.secenek), acikAyarlar().map(([k]) => k)); // gizli ayar sitede de görünmez
+  for (const [k, t] of acikAyarlar()) {
+    assert.deepEqual(d.secenek[k].map((x) => String(x.id)), Object.keys(t.degerler));
+    assert.ok(d.secenek[k].some((x) => x.id === d.wiz[k]), k);
+  }
+  assert.ok(d.secenek.anlatici.every((x) => x.id === "oto" || existsSync(new URL(`../video/telegram/public/site/ses/${x.id}.mp3`, import.meta.url))), "her sesin örneği olmalı");
+  for (const k of ["anlatici masal", "tts chatterbox"]) assert.ok((await b.istek("komut", { komut: `/video_ayar ${k}` }, o)).ok, k);
+  assert.equal((await b.istek("komut", { komut: "/video_ayar kurgu sade" }, o)).ok, !VIDEO_AYAR.kurgu.gizli);
+  assert.equal((await b.istek("komut", { komut: "/video_ayar sifirla" }, o)).ok, false);
+  const y = await b.istek("yeni", { konu: "Işık arayan robot", sure: 25, anlatici: "korku", altyazi: "yamuk" }, o);
+  assert.ok(y.ok, JSON.stringify(y));
+  const yeni = b.json("uret_kuyruk").at(-1);
+  assert.deepEqual([yeni.sure, yeni.anlatici, yeni.altyazi, yeni.tts], [25, "korku", "oto", "chatterbox"]);
+  assert.equal(b.store.get("wiz_anlatici"), "korku");
+  assert.ok((await b.istek("komut", { komut: `/is_anlatici ${yeni.id} huzur` }, o)).ok);
+  assert.equal(b.json("uret_kuyruk").at(-1).anlatici, "huzur");
+});
+
+test("yeniden üretilen bölümün eskisi filmde dokunulmaz; yenisi çıkarılınca geri gelir", async () => {
+  const kayit = (id, baslik, once) => ({ id, baslik, videoId: VID, durum: "yayinda", res: "720p60", tur: "short", sure: 15, ts: Date.now() - once });
+  const b = kur({ kv: { uret_kuyruk: [], uretim_gecmis: [kayit("yeni", "Kayıp Fener", 1000), kayit("diger", "Buz", 2000), kayit("eski", "Kayıp Fener", 3000)] } });
+  const o = await b.gir();
+  const liste = async () => Object.fromEntries((await b.istek("diziler?id=7", null, o)).film.bolumler.map((x) => [x.id, [x.secili, x.eski]]));
+  assert.deepEqual(await liste(), { eski: [false, true], diger: [true, false], yeni: [true, false] });
+  assert.ok((await b.istek("komut", { komut: "/film_sec yeni 7" }, o)).ok);
+  assert.deepEqual(await liste(), { eski: [true, false], diger: [true, false], yeni: [false, false] }); // yenisi geri alınabilir
+  assert.ok((await b.istek("komut", { komut: "/film_sec yeni 7" }, o)).ok);
+  assert.deepEqual(await liste(), { eski: [false, true], diger: [true, false], yeni: [true, false] });
+});
+
+test("yapay zekâ susarsa dizi ve hikâye eklenmez, neden söylenir", async () => {
+  const b = kur({ aiYok: true });
+  const o = await b.gir();
+  for (const v of [{ tur: "dizi", konu: "Korsan" }, { tur: "dizi", rastgele: true }, { tur: "secim", konu: "Dağcı" }]) {
+    const r = await b.istek("yeni", v, o);
+    assert.ok(!r.ok && /^⚠️/.test(r.mesaj), JSON.stringify(r));
+  }
+  assert.equal(b.json("uret_kuyruk").length, 2);
+  assert.equal((await b.istek("gundem", null, o)).ok, false);
 });

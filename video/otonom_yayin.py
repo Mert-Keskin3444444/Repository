@@ -285,7 +285,11 @@ def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool) -> dic
         else:
             sonuc["uyarilar"].append("kapak üretilemedi")
     except Exception as exc:
-        sonuc["uyarilar"].append(f"kapak yüklenemedi ({_hata_metni(exc)})")
+        # YouTube, Short'un kapağını video işlenmeden kabul etmeyebilir: bot işlenince yeniden takar, takamazsa nedenini kendisi yazar
+        if dikey and os.path.isfile(kapak):
+            print(f"[yayin] Short kapağı şimdi takılamadı, bot yeniden deneyecek: {_hata_metni(exc)}", flush=True)
+        else:
+            sonuc["uyarilar"].append(f"kapak yüklenemedi ({_hata_metni(exc)})")
     if gizlilik == "public":
         hata = ilk_yorum_at(vid, token, metin["ilk_yorum"])
         if hata:

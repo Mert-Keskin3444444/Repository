@@ -149,6 +149,38 @@ test("bitti bildirimi işi düşürür; onayla yayınla herkese açar ve ilk yor
   assert.equal(b.kayit.yt.at(-1).govde.snippet.topLevelComment.snippet.textOriginal, "Selam");
 });
 
+test("Yayınla düğmesine çift dokunuş ilk yorumu iki kez atmaz", async () => {
+  const b = kur({ kv: { "yt_onay:vid": JSON.stringify({ yorum: "Selam", baslik: "B" }) } });
+  const anlik = globalThis.fetch;
+  globalThis.fetch = async (...x) => (await new Promise((r) => setTimeout(r, 20)), anlik(...x)); // gerçek istek anında bitmez
+  await Promise.all([b.dokun("/yayinla vid"), b.dokun("/yayinla vid")]);
+  assert.equal(b.kayit.yt.filter((y) => y.url.includes("commentThreads")).length, 1);
+});
+
+test("yorum taslağına modelin düşünme metni karışmaz", async () => {
+  const b = kur();
+  const asil = globalThis.fetch;
+  const istek = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("commentThreads")) return Response.json({ items: [{ snippet: { topLevelComment: { id: "y1", snippet: { authorDisplayName: "Ali", textOriginal: "Çok güzel olmuş" } } } }] });
+    if (!String(url).includes("groq.com")) return asil(url, init);
+    const g = JSON.parse(init.body);
+    istek.push(g);
+    return Response.json({ choices: [{ message: { content: g.model.startsWith("qwen/") ? `${g.reasoning_effort === "none" ? "" : "<think>Kısa yazayım.</think>"}Teşekkürler Ali!` : "" } }] });
+  };
+  await b.yaz("/yorumlar");
+  assert.deepEqual(istek.map((g) => g.reasoning_effort), ["low", "none"]);
+  assert.ok(b.kayit.tg.some((m) => m.text?.includes('Taslak Yanıt:\n"Teşekkürler Ali!"')));
+});
+
+test("gönderilemeyen yorum yanıtının taslağı silinmez, yeniden denenir", async () => {
+  const b = kur({ kv: { "yt_reply:k1": JSON.stringify({ commentId: "c", author: "Ayşe", textOrig: "Güzel", draft: "Teşekkürler" }) } });
+  await b.dokun("/yorum_gonder k1"); // sahte YouTube yanıtında kimlik yok: gönderilemedi
+  assert.match(b.son().text, /^❌ Gönderilemedi[^]*Teşekkürler/);
+  assert.equal(dugmeler(b.son())[0].callback_data, "/yorum_gonder k1");
+  assert.ok(b.store.has("yt_reply:k1"));
+});
+
 test("ilerleme tek mesajı günceller, sessiz bildirim mesaj atmaz", async () => {
   const b = kur();
   await b.api("/kuyruk_api/done", { ilerleme: { is_id: "a", baslik: "B", asama: "1/2" } });
@@ -164,6 +196,46 @@ test("açık pod varken ikinci pod açılmaz", async () => {
   await b.dokun("/uret_baslat");
   await b.dokun("/otofabrika ac 3");
   assert.equal(b.acti(), false);
+});
+
+test("deneme podu açıkken üretim başladı denmez; ikinci pod yalnız kendi düğmesiyle açılır", async () => {
+  const deneme = { id: "deneme1", name: "kalite-kiyas", desiredStatus: "RUNNING" };
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]), uretim_durum: JSON.stringify({ id: "a", baslik: "B", asama: "2/7", ts: Date.now() }) };
+  const b = kur({ pods: [deneme], kv });
+  await b.dokun("/panel");
+  assert.ok(!b.son().text.includes("Şu an üretiliyor") && dugmeler(b.son()).some((d) => d.callback_data === "/uret_baslat"));
+  await b.dokun("/uret_baslat");
+  assert.match(b.son().text, /^⚠️ Üretim başlamadı.*kalite-kiyas/);
+  assert.equal(dugmeler(b.son()).at(-1).callback_data, "/uret_baslat ikinci");
+  await b.dokun("/otofabrika ac 3");
+  assert.match(b.son().text, /pod kapalı, 3 video bekliyor/);
+  assert.ok(dugmeler(b.son()).some((d) => d.callback_data === "/otofabrika ac 3 ikinci"));
+  await b.dokun("/video_durum");
+  assert.ok(b.son().text.includes("üretmiyor") && !b.son().text.includes("Üretilen:"));
+  assert.equal(b.acti(), false);
+  await b.dokun("/uret_baslat ikinci");
+  assert.equal(b.acti(), true);
+  assert.match(b.son().text, /^🟢 Yeni A40 pod açıldı/);
+  const f = kur({ pods: [deneme], kv });
+  await f.dokun("/otofabrika ac 3 ikinci");
+  assert.equal(f.acti(), true);
+});
+
+test("başka adla açılan üretim podu nabzından tanınır, yanında ikinci pod açılmaz", async () => {
+  const b = kur({ pods: [{ id: "elle1", name: "reymantis", desiredStatus: "RUNNING" }], kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]), "pod_nabiz:elle1": String(Date.now() - 60000) } });
+  await b.dokun("/uret_baslat ikinci");
+  assert.ok(b.son().text.includes("Pod zaten açık") && !b.acti());
+});
+
+test("deneme podunu kapatmak süren üretimi yarıda kaldı saymaz", async () => {
+  const pods = [{ id: "deneme1", name: "kalite-kiyas", desiredStatus: "RUNNING" }, acikPod];
+  const kv = { uretim_durum: JSON.stringify({ id: "a", baslik: "B", ts: Date.now() }) };
+  const b = kur({ pods, kv });
+  await b.dokun("/kapat deneme1");
+  assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")) && b.store.has("uretim_durum"));
+  const c = kur({ pods, kv });
+  await c.dokun("/kapat canli9");
+  assert.ok(c.son().text.includes("yarıda kalır") && !c.kayit.gql.some((g) => g.query.includes("podStop")));
 });
 
 test("Podu Aç ve Üret: kuyruk boşsa pod açmaz, iş varsa açar", async () => {
@@ -1339,4 +1411,15 @@ test("sesli yanıt da istemin cevabıdır; uzun metin emojinin ortasından kesil
   await b.gonder({ message: { voice: { file_id: "v2" }, from: { id: 42 }, chat: { id: 42 } } });
   const uzun = b.kayit.tg.find((m) => m.text?.startsWith("🎙 Anladım") && m.text.length > 3000);
   assert.ok(uzun.text.isWellFormed());
+});
+
+test("senaryo yazılırken durdurulan Oto-Fabrika o işi kuyruğa eklemez", async () => {
+  let b;
+  const yaz = (durdur) => kur({ pods: [acikPod], kv: { otofabrika_mode: "on", otofabrika_kalan: "3" }, groq: () => { if (durdur) b.store.set("otofabrika_mode", "off"); return paket(3); } });
+  b = yaz(false);
+  await b.api("/kuyruk_api");
+  assert.equal(b.kuyruk().length, 1);
+  b = yaz(true);
+  await b.api("/kuyruk_api");
+  assert.equal(b.kuyruk().length, 0);
 });
