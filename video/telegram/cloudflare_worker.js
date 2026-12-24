@@ -530,7 +530,7 @@ const ekiEksik = (cumle, _, hepsi) => {
   return Boolean(ad) && (!/[ıiuü]n$/.test(ad) || hepsi.some((x) => new RegExp(`${ad}['’]`).test(x)));
 };
 // "yeni planını hayata geçirecek diye bağırdı": kendi işini söyleyen "geçireceğim" der.
-const BOZUK_AKTARIM = /\p{L}[ıiuü]n[ıiuü]\s.*[ae]c[ae]k\s+diye\s+(?:bağır|haykır|söyle|fısılda|mırılda|de(?:di|r))/iu;
+const BOZUK_AKTARIM = /\p{L}[ıiuü]n[ıiuü]\s+(?:\p{L}+\s+)?\p{L}+[ae]c[ae]k\s+diye\s+(?:bağır|haykır|söyle|fısılda|mırılda|de(?:di|r))/iu;
 const fiilsizSonlu = (cumle) => {
   const son = cumle.match(SONA_SIFAT)?.[1];
   return FIILSIZ_SON.test(cumle) || (Boolean(son) && !FIIL_SONU.test(son.toLocaleLowerCase("tr")));

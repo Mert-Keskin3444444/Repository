@@ -774,7 +774,12 @@ test("kapak yazısı videonun kendi sözcüğünü taşımıyorsa kullanılmaz; 
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   assert.match((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
   assert.doesNotMatch((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçireceğim diye bağırdı.")).son, /⚠️/);
-  assert.doesNotMatch((await soz("Yaşlı balıkçı limandaki herkese dönüp birazdan büyük fırtına gelecek diye bağırdı.")).son, /⚠️/);
+  for (const metin of [
+    "Yaşlı balıkçı limandaki herkese dönüp birazdan büyük fırtına gelecek diye bağırdı.",
+    "Kaptan titreyen elini kaldırıp limandaki herkese fırtına gelecek diye bağırdı.",
+    "Yaşlı kadın sesini yükseltip o eski köprü birazdan çökecek diye haykırdı.",
+    "Çocuk gözlerini sıkıca kapatıp bu gece annem dönecek diye fısıldadı.",
+  ]) assert.doesNotMatch((await soz(metin)).son, /⚠️/, metin);
 });
 
 test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya ve sahnede geçer; eksik ek yakalanır", async () => {
