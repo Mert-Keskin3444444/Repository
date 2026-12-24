@@ -61,7 +61,7 @@ def test_eq_contrast_kullanilmaz(renk, monkeypatch):
     for ad, p in renk.PROFILLER.items():
         cmd.clear()
         renk._ffmpeg_renk("a.mp4", "b.mp4", p, 16)
-        vf = cmd[0][cmd[0].index("-vf") + 1]
+        vf = cmd[-1][cmd[-1].index("-vf") + 1]      # ilk komut kaynağın renk etiketini okur
         assert "contrast=" not in vf, ad
         assert f"saturation={p['tokluk']:.3f}" in vf
         assert renk.egri_kontrast(p["egri"], p["kontrast"]) in vf

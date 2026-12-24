@@ -223,33 +223,28 @@ def renk_gpu_kur():
 DOGRUDAN = bool(src_fps) and abs(src_fps - a.fps) < 0.01
 
 
-def _kodlama_ffmpeg():
-    """Son kodlamanın ffmpeg ikilisi (kodlayici.kodlama_ffmpeg: NVENC yapabilen); modül yoksa PATH'teki."""
-    try:
-        from kodlayici import kodlama_ffmpeg
-    except ImportError:
-        return "ffmpeg"
-    return kodlama_ffmpeg()
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kodlayici  # noqa: E402
+# Teslim edilen video hep BT.709 yazılır ve öyle etiketlenir (HD videoyu oynatıcılar ve YouTube böyle okur)
+MATRIS = kodlayici.renk_matrisi(a.video) or "bt709"
 
 
 def _video_kodlayici(crf, preset):
-    """kodlayici.video_kodlayici (NVENC varsa GPU); modül bulunamazsa eski libx264 argümanları."""
-    try:
-        from kodlayici import video_kodlayici
-    except ImportError:
-        k = ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
-    else:
-        k = video_kodlayici(crf, preset)
+    """kodlayici.video_kodlayici (NVENC varsa GPU)."""
+    k = kodlayici.video_kodlayici(crf, preset)
     # NVENC gerçekten kullanıldı mı ve hangi ffmpeg ile: pod günlüğünden okunur
-    print(f"KODLAYICI={k[k.index('-c:v') + 1]} ffmpeg={_kodlama_ffmpeg()}")
+    print(f"KODLAYICI={k[k.index('-c:v') + 1]} ffmpeg={kodlayici.kodlama_ffmpeg()}")
     return k
 
 
-def son_kodlama(giris_args, n_kare, vf):
-    """Son mp4 kodlaması için ffmpeg komutu (rife_interp ile aynı ses kuralları: apad + -shortest + -t)."""
-    cmd = [_kodlama_ffmpeg(), "-y", "-loglevel", "error", *giris_args, "-i", a.video,
-           "-map", "0:v:0", "-map", "1:a?", *(["-vf", vf] if vf else []),
-           *_video_kodlayici(16, a.preset), "-pix_fmt", "yuv420p",
+def son_kodlama(giris_args, n_kare, vf, yuv=False):
+    """Son mp4 kodlaması için ffmpeg komutu (rife_interp ile aynı ses kuralları: apad + -shortest + -t).
+    yuv: kareler borudan MATRIS ile çevrilmiş yuv420p gelir."""
+    renk = kodlayici.bt709_suzgeci(MATRIS, yuv)
+    vf = ",".join([renk, vf] if yuv and vf else filter(None, [vf, renk]))
+    cmd = [kodlayici.kodlama_ffmpeg(), "-y", "-loglevel", "error", *giris_args, "-i", a.video,
+           "-map", "0:v:0", "-map", "1:a?", "-vf", vf,
+           *_video_kodlayici(16, a.preset), "-pix_fmt", "yuv420p", *kodlayici.BT709_ETIKET,
            "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-shortest", "-movflags", "+faststart"]
     if n_kare > 0 and src_fps:
         cmd += ["-t", f"{n_kare / src_fps:.6f}"]
@@ -379,7 +374,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
             y = renk(y)
         if yuv:
             from renk_gpu import yuv420p
-            return yuv420p(y).cpu().numpy()
+            return yuv420p(y, MATRIS).cpu().numpy()
         return (y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
 
     sure = {"okuma_bekleme": 0.0, "gpu": 0.0, "kodlama_bekleme": 0.0}
@@ -415,7 +410,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None):
         top = time.time() - t_bas
         print(f"[zaman] esrgan {n_kare} kare {top:.1f} sn ({n_kare / max(top, 1e-6):.1f} kare/sn, {len(isciler)} GPU): "
               + ", ".join(f"{k} {v:.1f} sn" for k, v in sure.items())
-              + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if '-vf' in hedef_cmd else 'yok'}"
+              + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if DOGRUDAN and renk_vf() else 'yok'}"
               + f" | boru {'yuv420p' if yuv else 'rgb24'}")
         print("HD60_ZAMAN=" + ",".join(f"{k}:{v:.1f}" for k, v in sure.items()))
     if rc != 0 or kirik:
@@ -434,7 +429,7 @@ def esrgan_calistir():
             print(f"[i] Renk zinciri GPU'da ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''}); boru "
                   f"{'yuv420p' if yuv else 'rgb24'}")
         esrgan(son_kodlama(ham_giris("yuv420p" if yuv else "rgb24"), _kare_sayisi(kaynak),
-                           son_vf(renk_gpuda=renk is not None)), renk=renk, yuv=yuv, hedef=a.hedef)
+                           son_vf(renk_gpuda=renk is not None), yuv), renk=renk, yuv=yuv, hedef=a.hedef)
     else:
         esrgan(["ffmpeg", "-y", "-loglevel", "error", *ham_giris(), *KAYIPSIZ, up], hedef=a.hedef)
 
@@ -461,7 +456,7 @@ if not DOGRUDAN:
     subprocess.run([sys.executable, _RIFE,
                     "--video", up, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
                     "--kesmeler", a.kesmeler if kaynak == a.video else "",      # yukarıda fps değiştiyse kare no'lar tutmaz
-                    "--crf", "16", "--preset", a.preset, *(["--vf", _vf] if _vf else [])], check=True)
+                    "--crf", "16", "--preset", a.preset, "--matris", MATRIS, *(["--vf", _vf] if _vf else [])], check=True)
 if _vf:
     print(f"[✓] Renk/başlık/altyazı son kodlamada uygulandı ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''})")
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına

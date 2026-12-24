@@ -25,6 +25,8 @@ WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 # hiçbir uç nokta anahtarsız cevap vermez. Anahtar hiç tanımlı değilse istek reddedilir, açık kalmaz.
 API_ANAHTARI  = (os.getenv("VDS_API_KEY") or os.getenv("RUNPOD_API_KEY") or "").strip()
 
+VIDEO_ADLARI = ("otonom_", "film_")       # tek videolar ve bölümlerden birleşen filmler
+
 app = FastAPI(title="Reymantis VDS API", version="2.1", docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -92,7 +94,8 @@ async def ana_sayfa(request: Request):
     kod = request.query_params.get("k", "")
     if not _esit(kod, izleme_kodu()):
         return HTMLResponse(bas + "<p>Sunucu çalışıyor. Videoları görmek için Telegram'daki bağlantıyı kullan.")
-    videolar = sorted(Path(OUTPUT_DIR).glob("otonom_*60.mp4"), key=lambda y: y.stat().st_mtime, reverse=True)[:50]
+    videolar = sorted((y for on in VIDEO_ADLARI for y in Path(OUTPUT_DIR).glob(on + "*60.mp4")),
+                      key=lambda y: y.stat().st_mtime, reverse=True)[:50]
     satirlar = "".join(
         f'<li style="margin:.6em 0"><a href="/video/{escape(y.name)}?k={kod}">{escape(y.name)}</a> '
         f'({y.stat().st_size / 1e6:.0f} MB)' for y in videolar)
@@ -102,7 +105,7 @@ async def ana_sayfa(request: Request):
 @app.get("/video/{ad}", dependencies=[Depends(izleme_gerekli)])
 async def video(ad: str):
     yol = Path(OUTPUT_DIR) / ad
-    if Path(ad).name != ad or not ad.startswith("otonom_") or yol.suffix != ".mp4" or not yol.is_file():
+    if Path(ad).name != ad or not ad.startswith(VIDEO_ADLARI) or yol.suffix != ".mp4" or not yol.is_file():
         raise HTTPException(404, "Video bulunamadı")
     return FileResponse(yol, media_type="video/mp4")
 

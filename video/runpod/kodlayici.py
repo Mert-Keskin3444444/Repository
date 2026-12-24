@@ -122,3 +122,40 @@ def video_kodlayici(crf, preset: str = "medium", ffmpeg=None) -> list:
     if nvenc_var(kodlama_ffmpeg() if ffmpeg is None else ffmpeg):
         return _nvenc_argumanlari(crf, preset)
     return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf)]
+
+
+# --- renk matrisi ---------------------------------------------------------------
+# ffmpeg ham RGB kareyi varsayılan olarak BT.601 ile YUV'a çevirir ve etiket koymaz. Otonom hattın videoları BT.709
+# etiketlidir: 60 fps adımı 601 yazıp son kodlama 709 deyince bütün renkler kayıyordu (kırmızı 200,40,40 -> 211,53,35;
+# ten turuncuya, yeşil sarıya). Ham RGB yazan her son kodlama bu yüzden matrisi açıkça verir.
+BT709_ETIKET = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+_ETIKET_SUZGECI = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+
+
+def bt709_etiketli(yol) -> bool:
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space",
+                            "-of", "default=nw=1:nk=1", str(yol)], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.stdout.strip() == "bt709"
+
+
+def renk_matrisi(kaynak):
+    """cv2 ile okunan kaynağın RGB kareleri hangi matrisle geri yazılmalı; kaynak BT.709 etiketli değilse None.
+
+    OpenCV 4.13'ten beri etikete bakar ve doğru RGB verir. Daha eskisi her videoyu 601 sanır: o kareler 601 ile
+    yazılırsa kaynağın YUV değerleri, yani doğru 709 görüntüsü geri gelir."""
+    if not bt709_etiketli(kaynak):
+        return None
+    import cv2
+    surum = tuple(int(x) for x in cv2.__version__.split(".")[:2])
+    return "bt709" if surum >= (4, 13) else "bt601"
+
+
+def bt709_suzgeci(matris: str = "bt709", yuv: bool = False) -> str:
+    """Zincirin sonuna eklenir: kareyi `matris` ile yuv420p yapar ve BT.709 etiketler (accurate_rnd: bgr24 kareler yarım
+    seviye karartılmasın). yuv: kare zaten o matrisle YUV gelmiştir, yalnız etiketlenir."""
+    if yuv:
+        return _ETIKET_SUZGECI
+    return f"scale=flags=bicubic+accurate_rnd:out_color_matrix={matris}:out_range=tv,format=yuv420p,{_ETIKET_SUZGECI}"

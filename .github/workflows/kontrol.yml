@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        run: bash .github/ffmpeg_kur.sh
       - name: Sözdizimi (Python + bash)
         run: |
           python -m py_compile video/*.py video/runpod/*.py video/bench/*.py

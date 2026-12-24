@@ -107,7 +107,7 @@ def test_tek_gecis_eski_iki_gecisle_ayni_goruntu(tmp_path):
 
 def test_rife_son_kodlamaya_renk_filtresi_gecer():
     s = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
-    assert '*(["-vf", a.vf] if a.vf else [])' in s
+    assert 'vf = ",".join(filter(None, [a.vf, renk_vf]))' in s and '*(["-vf", vf] if vf else [])' in s
     h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
     assert '*(["--vf", _vf] if _vf else [])' in h
     assert "renk_duzenle.py" not in h.split("def renk_vf")[1]   # ayrı renk geçişi kalmadı
