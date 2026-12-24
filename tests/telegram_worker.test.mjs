@@ -16,6 +16,7 @@ const paket = (n) => ({
   baslik: "Ormandaki Kapı Neden Işık Saçıyor?",
   aciklama: "Sisli bir ormanda yürüyen küçük robot, ışık saçan bir kapı bulur. Sizce kapının ardında ne var? #orman",
   hashtagler: ["#orman", "robot", "gizem"],
+  nesne: null,
   karakter: "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf",
   dunya: "A misty pine forest with one round moss-covered stone door taller than a man, warm amber light and deep green shadows",
   kurgu: { amac: "Fener sönmeden kapıya ulaşmalı", engel: "Sis yolu yutuyor", donus: "Kapı kendiliğinden açılır", final: "Işığın kaynağı kendi eski feneridir" },
@@ -767,6 +768,20 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
   assert.match((await uret((p) => { p.baslik = "Düşen Banka Kartı 28.000 TL'yi 8 TL'ye Çevirdi!"; })).son, /sonucu baştan/);
 });
 
+test("kapak yazısı videonun kendi sözcüğünü taşımıyorsa kullanılmaz; bozuk aktarma cümlesi yakalanır", async () => {
+  assert.equal((await uret((p) => { p.kapak = "BÜYÜK DİLEK"; })).is.kapak, "");
+  assert.equal((await uret((p) => { p.kapak = "KAPIYI AÇMA!"; })).is.kapak, "KAPIYI AÇMA!");
+  const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
+  assert.match((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
+  assert.doesNotMatch((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçireceğim diye bağırdı.")).son, /⚠️/);
+  for (const metin of [
+    "Yaşlı balıkçı limandaki herkese dönüp birazdan büyük fırtına gelecek diye bağırdı.",
+    "Kaptan titreyen elini kaldırıp limandaki herkese fırtına gelecek diye bağırdı.",
+    "Yaşlı kadın sesini yükseltip o eski köprü birazdan çökecek diye haykırdı.",
+    "Çocuk gözlerini sıkıca kapatıp bu gece annem dönecek diye fısıldadı.",
+  ]) assert.doesNotMatch((await soz(metin)).son, /⚠️/, metin);
+});
+
 test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya ve sahnede geçer; eksik ek yakalanır", async () => {
   const dusus = (yer, dunya) => (p) => {
     if (dunya) p.dunya = dunya;
@@ -781,6 +796,9 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   assert.doesNotMatch((await atla("It jumps off the bench and runs.")).son, /havada/);
   assert.match((await atla("It jumps off the stone bridge.")).son, /havada/);
   assert.match((await uret((p) => { p.nesne = "control panel"; })).son, /ana nesnesi/);
+  // Kart videosu: alan hiç yazılmazsa ya da nesne yalnız adıyla geçerse her sahnede başka şey çizilir.
+  assert.match((await uret((p) => { delete p.nesne; })).son, /nesne alanı/);
+  assert.match((await uret((p) => { p.nesne = "the lantern"; p.dunya += ", an old lantern"; })).son, /rengi, malzemesi/);
   assert.doesNotMatch((await uret((p) => { p.nesne = "the lantern"; p.dunya += ", one brass lantern"; })).son, /⚠️/);
 
   const soz = (iki, uc) => uret((p) => { p.sahneler[1].seslendirme = iki; if (uc) p.sahneler[2].seslendirme = uc; });
