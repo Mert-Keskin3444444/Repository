@@ -150,7 +150,7 @@ function planla(o, { konu, d, onceki, no }) {
       (d.karakter ? `Değişmeyen kahraman (İngilizce tarif): ${d.karakter}\n` : "") +
       (onceki ? `Şimdiye kadar olanlar: ${onceki}\n` : "") +
       (konu ? `Mert'in bu bölüm için isteği (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"\n` : "") +
-      "Aynı kahraman yeni bir yerde veya yeni bir dertle karşılaşsın; önceki olaylar tekrar etmesin ama hikâye onların bıraktığı yerden ilerlesin: kahraman yer değiştirdiyse nasıl gittiği, vakit değiştiyse arada ne kadar geçtiği belli olsun, kırılan veya kaybolan şey sebepsiz geri gelmesin. Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. " + (o.a.KONU_OLCUSU || "") + "\n" +
+      "Aynı kahraman yeni bir yerde veya yeni bir dertle karşılaşsın; önceki olaylar tekrar etmesin ama hikâye onların bıraktığı yerden ilerlesin: kahraman yer değiştirdiyse nasıl gittiği, vakit değiştiyse arada ne kadar geçtiği belli olsun, kırılan veya kaybolan şey sebepsiz geri gelmesin. Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. " + o.a.KONU_OLCUSU + "\n" +
       (d.tarz ? "" : `Tarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n`) +
       '\nJSON: {"fikir": 15-35 kelimelik tek Türkçe cümle (kahraman, belirli mekân, somut amaç, görünür ve büyüyen engel)' +
       (onceki ? `, "vakit": bölümün geçtiği vakit, yalnız biri: ${Object.keys(VAKITLER).map((v) => `"${v}"`).join(", ")}, "gecis": önceki bölümün bittiği andan ne kadar sonra ve nerede geçtiği, en çok 12 kelime ("hemen ardından, aynı rıhtımda"; "üç gün sonra, tekneyle vardığı adada")` : "") +
