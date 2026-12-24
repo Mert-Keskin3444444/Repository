@@ -196,7 +196,7 @@ export async function oySay(token, videoId, s) {
   return { A, B: oylar.size - A, hata: "" };
 }
 
-const kazanan = (oy) => (oy.A > oy.B ? "a" : oy.B > oy.A ? "b" : "");
+export const kazanan = (oy) => (oy.A > oy.B ? "a" : oy.B > oy.A ? "b" : "");
 const sonucMetni = (s, oy) => {
   const cizgi = (n) => "▰".repeat(oy.A + oy.B ? Math.round((8 * n) / (oy.A + oy.B)) : 0).padEnd(8, "▱");
   return `📌 ${kisa(s.baslik, 90)}\n🅰️ ${cizgi(oy.A)} ${oy.A} • ${s.a}\n🅱️ ${cizgi(oy.B)} ${oy.B} • ${s.b}`;
@@ -209,7 +209,7 @@ function devamDugmeleri(s, oy, on = "") {
 }
 
 /** Devamı olmayan bölümler ve YouTube kayıtları. Yüklemesi yinelenen iş başlığından bulunur. Devamı kuyruktan silinen veya üretilemeyen bölüm yeniden açılır. */
-async function acikSecimler(o) {
+export async function acikSecimler(o) {
   const [liste, gecmis, kuyruk] = await Promise.all([oku(o, KAYIT, []), oku(o, "uretim_gecmis", []), o.a.kuyrukOku(o.env)]);
   const ayni = (s) => (x) => x.id === s.id || x.baslik === s.baslik;
   const kuyrukta = (s) => kuyruk.some(ayni(s));

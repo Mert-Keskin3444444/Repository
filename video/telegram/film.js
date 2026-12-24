@@ -38,7 +38,7 @@ export function hikayeSirasi(liste, secimler = []) {
 }
 
 /** Son `gun` günün filme girebilecek bölümleri, eskiden yeniye. Sınırı aşarsa en eskiler düşer. */
-async function bolumler(o, gun) {
+export async function bolumler(o, gun) {
   const [gecmis, haric, secimler] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, HARIC, []), oku(o, "secimler", [])]);
   const adaylar = gecmis.filter((k) => k.durum !== "hata" && !String(k.id).startsWith("film_") && k.ts >= Date.now() - gun * 86400000).sort((x, y) => y.ts - x.ts).slice(0, EN_COK_BOLUM);
   const secili = [];
