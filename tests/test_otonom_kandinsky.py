@@ -90,12 +90,37 @@ def test_kurulu_degilse_ya_da_inis_yarimsa_wan(tmp_path, monkeypatch, kurulu):
     assert out and cagri == ["wan"] and "kurulu değil" in notlar
 
 
-def test_ses_modeli_ayni_karta_konmaz(monkeypatch):
+def test_ses_karelerle_ortusur_kandinsky_yuklenmeden_biter(monkeypatch):
     monkeypatch.setattr(u.subprocess, "check_output", lambda *_, **__: "46068\n")
-    monkeypatch.delenv("MERT_VIDEO_MODEL", raising=False)
-    assert u._paralel_ses_olur()
     monkeypatch.setenv("MERT_VIDEO_MODEL", "kandinsky")
-    assert not u._paralel_ses_olur()
+    assert u._paralel_ses_olur()
+    sira = []
+    bolum = types.SimpleNamespace(model_copy=lambda update: None)
+    ayar = types.SimpleNamespace(model_copy=lambda update: ayar, offload=bolum, text_embedder=bolum, beautifier=bolum)
+    fabrika = types.SimpleNamespace(_build_pipeline=lambda *_, **__: sira.append("model"))
+    for ad, m in {"kandinsky": types.ModuleType("kandinsky"), "kandinsky.pipeline": types.SimpleNamespace(factory=fabrika),
+                  "kandinsky.pipeline.config": types.SimpleNamespace(load_config=lambda _: ayar)}.items():
+        monkeypatch.setitem(sys.modules, ad, m)
+    monkeypatch.setattr(u.render, "karti_bekle", lambda: sira.append("ses bitti"))
+    k.boru_hatti()
+    assert sira == ["ses bitti", "model"]
+
+
+def test_agirliklar_gerektikleri_anda_onden_okunur(kurulu, tmp_path, monkeypatch):
+    """Metin modeli yüklenirken yalnız onun dosyaları, işi bitince çizim ağı okunur: ikisi birden belleğe sığmaz."""
+    (kurulu / "snapshots/a/text_encoder").mkdir()
+    (kurulu / "snapshots/a/text_encoder/m.safetensors").write_text("m")
+    import otonom_kandinsky_hiz
+    sira = []
+    monkeypatch.setattr(u.render, "dosyalari_oku", lambda d: sira.append([Path(y).name for y in d]))
+    monkeypatch.setattr(k.threading, "Thread", lambda target, args, daemon: types.SimpleNamespace(start=lambda: target(*args)))
+    monkeypatch.setattr(otonom_kandinsky_hiz, "metinleri_kodla", lambda *_: sira.append("metinler kodlandı"))
+
+    def dur(**_):
+        raise InterruptedError
+    with pytest.raises(InterruptedError):
+        k.ciz([{"yol": str(tmp_path / "p.mp4"), "metin": "m", "kare": "k", "tohum": 1}], lambda: (sira.append("model"), dur)[1])
+    assert sira == [["m.safetensors"], "model", "metinler kodlandı", ["x.safetensors"]]
 
 
 def test_isler_uzun_sahneyi_surdurur_ve_ozet_girdiye_baglidir(tmp_path):

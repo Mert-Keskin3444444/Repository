@@ -103,21 +103,28 @@ def cekim_gruplari(promptlar: list[str]) -> list[int]:
 
 
 def on_oku(model_id: str, hf_home: str | None = None) -> int:
-    """Model dosyalarını paralel okuyup işletim sistemi önbelleğine alır; ağ diskinden yükleme beklemesini kısaltır.
-    Yalnız okur: üretilen görüntüye etkisi yoktur. Okunan dosya sayısını döndürür."""
+    """Modelin dosyalarını önbelleğe alır; dosya sayısını döndürür."""
     kok = os.path.join(hf_home or os.environ.get("HF_HOME", "/workspace/hf"), "hub", "models--" + model_id.replace("/", "--"))
-    dosyalar = sorted({os.path.realpath(y) for y in glob.glob(f"{kok}/snapshots/*/**/*.safetensors", recursive=True)})
+    return dosyalari_oku(sorted({os.path.realpath(y) for y in glob.glob(f"{kok}/snapshots/*/**/*.safetensors", recursive=True)}))
 
-    def oku(yol: str) -> int:
-        with open(yol, "rb", buffering=0) as f:
-            tampon = bytearray(16 << 20)
-            while f.readinto(tampon):
-                pass
-        return 1
+
+def dosyalari_oku(dosyalar: list[str]) -> int:
+    """Dosyaları paralel okuyup işletim sistemi önbelleğine alır; yalnız okur, üretilen görüntüye etkisi yoktur. Ağ diski tek okuyucuya
+    0,6, sekiz okuyucuya 2,5 GB/sn veriyor (24 Aralık ölçümü); model dosyaları kendiliğinden tek okuyucuyla açılır."""
+    dilim = 256 << 20
+
+    def oku(is_: tuple[str, int]) -> None:
+        with open(is_[0], "rb", buffering=0) as f:
+            f.seek(is_[1])
+            tampon, kalan = bytearray(16 << 20), dilim
+            while kalan > 0 and (n := f.readinto(tampon)):
+                kalan -= n
 
     try:
-        with ThreadPoolExecutor(4) as havuz:
-            return sum(havuz.map(oku, dosyalar))
+        isler = [(y, bas) for y in dosyalar for bas in range(0, os.path.getsize(y), dilim)]
+        with ThreadPoolExecutor(8) as havuz:
+            list(havuz.map(oku, isler))
+        return len(dosyalar)
     except OSError as exc:
         print(f"[otonom_render] ön okuma yarım kaldı: {exc}", flush=True)
         return 0

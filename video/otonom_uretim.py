@@ -175,7 +175,7 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
     MERT_VIDEO_MODEL=kandinsky ise parçaları Kandinsky çizer; kurulu değilse, sahne karesi yoksa ya da düşerse iş Wan ile sürer."""
     baska = kandinsky.acik() and kandinsky.hazir()
-    if not baska:       # Wan dosyaları, kareler çizilirken diskten belleğe alınır
+    if not baska:       # Wan dosyaları, kareler çizilirken diskten belleğe alınır (Kandinsky kendi sırasıyla okur)
         threading.Thread(target=render.on_oku, args=(os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL,
                                                      HF_ORTAM["HF_HOME"]), daemon=True).start()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
@@ -435,9 +435,8 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
 
 
 def _paralel_ses_olur() -> bool:
-    """Ses modeli (~8 GB) Wan ile (tepe 32 GB) aynı karta ancak 40 GB ve üstünde güvenle sığar; Kandinsky (tepe 44 GB) yer bırakmaz."""
-    if kandinsky.acik():
-        return False
+    """Ses modeli (~8 GB) Wan ile (tepe 32 GB) aynı karta ancak 40 GB ve üstünde güvenle sığar. Kandinsky (tepe 44 GB) yer bırakmaz:
+    ses yalnız sahne kareleriyle örtüşür, Kandinsky yüklenmeden önce sesin bitmesini bekler (otonom_kandinsky.boru_hatti)."""
     try:
         cikti = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True, timeout=20)
         return min(map(int, cikti.split())) >= 40000
