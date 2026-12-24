@@ -42,14 +42,17 @@ def test_eski_ara_dosyalar_silinir_videolar_kalir(tmp_path):
     (tmp_path / "ara_x").mkdir()
     (tmp_path / "ara_x" / "parcalar.json").write_text("[]")
     (tmp_path / "ara_baskasinin").mkdir()
+    (tmp_path / "ara_0x5t4fmc").mkdir()          # ilk parça bitmeden kapanan pod: parcalar.json yok
+    (tmp_path / "ara_0x5t4fmc" / "tts_voxcpm2.json").write_text("{}")
+    (tmp_path / "ara_1x5t4fmc_yeni").mkdir()
     for ad in ("otonom_chunk_x_00.mp4", "otonom_x_720p60.mp4", "otonom_chunk_yeni_00.mp4"):
         (tmp_path / ad).touch()
     eski = time.time() - 8 * 86400
     for g in tmp_path.iterdir():
         if "yeni" not in g.name:
             os.utime(g, (eski, eski))
-    assert d.eski_ara_dosyalari_sil(str(tmp_path)) == 2
-    assert {g.name for g in tmp_path.iterdir()} == {"ara_baskasinin", "otonom_x_720p60.mp4", "otonom_chunk_yeni_00.mp4"}
+    assert d.eski_ara_dosyalari_sil(str(tmp_path)) == 3
+    assert {g.name for g in tmp_path.iterdir()} == {"ara_baskasinin", "ara_1x5t4fmc_yeni", "otonom_x_720p60.mp4", "otonom_chunk_yeni_00.mp4"}
 
 
 @pytest.fixture
