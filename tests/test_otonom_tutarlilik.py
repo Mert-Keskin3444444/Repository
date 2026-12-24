@@ -784,7 +784,8 @@ KOPEK, COBAN = "the brown puppy, a small brown puppy with wet fur.", "the shephe
     ("He lifts the boy onto his shoulders.", COBAN, True), ("He carries the shepherd boy on his back through the snow.", COBAN, True),
     ("He carries the brown puppy, both hands on its fur.", KOPEK, False), ("He hugs the shepherd boy with one arm.", COBAN, False),
     ("He holds the shepherd boy by the wrist.", COBAN, False), ("He carries the lantern while the shepherd boy runs.", COBAN, False),
-    ("The shepherd boy carries a lamp and he follows.", COBAN, False), ("He lifts the brown puppy's chin.", KOPEK, False)])
+    ("The shepherd boy carries a lamp and he follows.", COBAN, False), ("He lifts the brown puppy's chin.", KOPEK, False),
+    ("He carries the brown puppy in his backpack and climbs.", KOPEK, False), ("He carries the brown puppy in a wicker basket.", KOPEK, False)])
 def test_kucaklayan_kahramanin_iki_kolu_yazilir(sahne, ikinci, var):
     # "Hugging the brown puppy tight against his chest" üç kol çizdirdi (24 Aralık denemesi)
     p = k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", sahne, f"{STIL}.", ikinci=ikinci)
@@ -808,9 +809,11 @@ def test_robot_kahraman_canli_bedeni_istemez():
                           ("A small robot with one eye closed.", "one eye closed")):
         p = k.ana_prompt(kahraman, ["It turns."], f"{STIL}.")
         assert goz in p and k.MAKINE in p
-    # Robotu tutan çocuk robot değildir
-    p = k.ana_prompt("A boy with a toy robot and one bruised eye.", ["He runs."], f"{STIL}.")
-    assert k.ANATOMI in p and "one bruised eye" in p
+    # Robotu tutan çocuk ve oyuncak yapan usta robot değildir
+    for kahraman in ("A boy with a toy robot and one bruised eye.", "An old toy maker with one bruised eye.", "A drone pilot with one bruised eye.",
+                     "A mechanical engineer with one bruised eye."):
+        p = k.ana_prompt(kahraman, ["He runs."], f"{STIL}.")
+        assert k.ANATOMI in p and "one bruised eye" in p
 
 
 @pytest.mark.parametrize("cumle,var", [
@@ -819,7 +822,12 @@ def test_robot_kahraman_canli_bedeni_istemez():
     ("Dozens of horses gallop past him.", True), ("Black wolves circle him in the snow.", False), ("An army of soldiers climbs the hill.", True),
     ("Hundreds of lanterns float up into the sky.", False), ("Dozens of papers fly up behind him.", False), ("An army of ants crosses the path.", False),
     ("The two men face each other.", False), ("The street is empty, no people in sight.", False), ("Children's laughter echoes.", False),
-    ("He stacks toy soldiers on the shelf.", False), ("He runs along the wall.", False)])
+    ("He stacks toy soldiers on the shelf.", False), ("He runs along the wall.", False),
+    # Eşya, giysi, resim, anı ve bulanık ön plan kalabalık değildir (denetim thread'inin cümleleri)
+    ("He straightens his army jacket.", False), ("He holds a photograph of smiling children.", False), ("His knee guards scrape the stone.", False),
+    ("He runs past statues of soldiers.", False), ("The street lies empty, the people long gone.", False), ("The ceiling fans spin.", False),
+    ("Blurred pedestrians cross the near foreground.", False), ("Distant villagers watch.", False), ("Dozens of baseball bats lie there.", False),
+    ("Hundreds of soldiers haul a ship toward the distant shore.", True)])
 def test_kalabalik_ana_gorselden_kopyalanmaz(cumle, var):
     # Yüzlerce askerin gemi çektiği sahnede yalnız kahraman çizildi: ana görselde kimse yoktu (24 Aralık denemesi)
     p = k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", f"{cumle} Dust rises.", f"{STIL}.")
@@ -827,6 +835,14 @@ def test_kalabalik_ana_gorselden_kopyalanmaz(cumle, var):
     bas = bas.format("other animals" if "horses" in cumle else "other people")
     assert p.startswith(bas + cumle) is var and ("are new in this shot." in p) is var
     assert ("Same objects" in p) is not var and ("only once" in p) is not var and p.count(cumle) == 1 and "Dust rises." in p
+
+
+def test_cogul_ikinci_kisi_ve_robotlar_kalabalikta_dogru_anilir():
+    bas = f"{KAHRAMAN}. {DUNYA}."
+    cocuklar = "the village children, three small children in wool coats."
+    assert k._kalabalik("The village children tug his sleeve.", bas, cocuklar) == ("", "")
+    assert k._kalabalik("The men shake hands.", bas, COBAN) == ("", "")
+    assert k._kalabalik("Robots march past him.", bas)[1] == "other robots"
 
 
 def test_kalabalik_sahnesinin_cercevesi():

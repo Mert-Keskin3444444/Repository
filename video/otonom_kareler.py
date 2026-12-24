@@ -150,6 +150,19 @@ _BASKALARI = (r"(?<!\bthe two )(?<!\bboth )(?<!\bno )(?<!\bwithout )(?<!\bno oth
               r"\b(?:{})\b(?!['’-])")
 INSANLAR = re.compile(_BASKALARI.format(rf"(?:crowds?|mobs?|army|armies|hordes?)(?!\s+of\b)|{_TOPLULUK}"), re.I)
 SURU = re.compile(_BASKALARI.format(_SURU), re.I)
+# "A photograph of smiling children", "statues of soldiers", "empty of people" sahnede kimse olduğunu söylemez; "knee guards" ve
+# "ceiling fans" eşyadır, "army jacket" giysidir. Bulanık ya da uzaktaki insanlardan "clearly visible" istenmez.
+_KALABALIK_ONU = re.compile(
+    r"(?:\b(?:photo\w*|pictures?|paintings?|portraits?|posters?|murals?|drawings?|sketch\w*|statues?|sculptures?|figurines?|carvings?|"
+    r"names?|memor(?:y|ies)|dreams?|stor(?:y|ies)|shadows?|footprints?|tracks|voices?|laughter|sounds?|noise|graves?|bones|skeletons|"
+    r"uniforms?|empty|clear|devoid|free)\s+of\s+(?:[\w-]+\s+){0,3}|\b(?:any|few|fewer)\s+(?:\w+\s+)?|"
+    r"\b(?:knee|shin|elbow|wrist|mouth|ceiling|electric|cooling|exhaust|paper|wind|baseball|cricket)\s+|"
+    r"\b(?:distant|far[- ]?(?:away|off))\s+(?:[\w-]+\s+){0,2})$", re.I)
+_KALABALIK_ARDI = re.compile(
+    r"\s+(?:(?:are\s+|have\s+|had\s+)?(?:all\s+)?(?:long\s+)?(?:gone|left|vanished)\b|(?:green|noise|sounds?|roar|surplus|\w*coats?|"
+    r"jackets?|boots?|trousers|pants|uniforms?|helmets?|caps?|blankets?|bags?|kni(?:fe|ves)|trucks?|jeeps?|vehicles?|tents?|camps?|bases?|"
+    r"barracks)\b)", re.I)
+BULANIK = re.compile(r"\b(?:blur\w*|out[- ]of[- ]focus|unfocused)\b", re.I)
 KALABALIK_BASI = "This frame also shows {} besides the main character, all of them clearly visible: "
 # "Hundreds of soldiers" öteki girişle on beş asker ve gemisiz, bununla bütün ordu ve gemi çizildi
 BUYUK_KALABALIK = re.compile(r"\b(?:hundreds|thousands|dozens|scores|crowds?|crowded|mobs?|army|armies|hordes?)\b", re.I)
@@ -284,10 +297,16 @@ def _ad(kahraman: str) -> str:
             or [""])[-1]
 
 
+# "An old toy maker", "a drone pilot": sözcük robotu değil insanın işini söyler
+MAKINE_ISI = re.compile(r"\b(?:makers?|sellers?|vendors?|masters?|pilots?|operators?|engineers?|scientists?|inventors?|mechanics?|technicians?|"
+                        r"builders?|designers?|repair(?:er|man|woman)|restorers?|collectors?|carvers?|owners?|shopkeepers?|painters?|artists?|"
+                        r"man|woman|boy|girl|child)\s*$", re.I)
+
+
 def _makine(metin: str, kahraman: str) -> str:
     """Kahraman robot, oyuncak ya da heykelse canlı bedeni isteyen cümlenin yerine tarifteki yapıyı isteyen cümle; tek göz yeriyle."""
     ilk = re.split(r",|\b(?:with|in|of|wearing|who|holding|carrying|beside|at|from|whose)\b", (_cumleler(kahraman) or [""])[0])[0]
-    if not MAKINELER.search(ilk):
+    if not MAKINELER.search(ilk) or MAKINE_ISI.search(ilk):
         return metin
     metin = metin.replace(ANATOMI, MAKINE).replace("with an anatomically correct body", "with a body built exactly as described")
     tek = len(re.findall(r"\beyes?\b", kahraman, re.I)) == 1       # "one blue eye and one green eye" iki gözdür
@@ -327,12 +346,24 @@ def _gecer(tarif: str, metin: str) -> bool:
     return bool(ad and re.search(rf"\b{re.escape(ad[-1])}(?:e?s)?\b", metin, re.I))
 
 
-def _kalabalik(ozel: str, bas: str) -> tuple[str, str]:
+def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
     """(sahnede kahramandan başkalarını anlatan ilk cümle, onların adı), yoksa ("", ""). Dünya tarifinde de geçiyorlarsa ana görselde
-    zaten vardırlar; kahraman çoğulsa ("Two brothers") onu anan sözcük kalabalık sayılmaz."""
+    zaten vardırlar; kahraman ya da ikinci kişi çoğulsa ("Two brothers", "the village children") onu anan sözcük kalabalık sayılmaz."""
+    kendileri = {_ad(bas), _ad(ikinci)}
+
+    def baskasi(m: re.Match, x: str) -> bool:
+        ad, once = m[0].lower(), x[:m.start()]
+        if ikinci and ad in ("men", "women", "children", "people") and re.search(r"\bthe\s+$", once, re.I):
+            return False                # "the men shake hands": kahraman ve ikinci kişi
+        return ad not in kendileri and not _KALABALIK_ONU.search(once) and not _KALABALIK_ARDI.match(x[m.end():])
+
     def turu(x: str) -> str:
-        kalipler = ((INSANLAR, "other people"), *([(SURU, "other animals")] if BUYUK_KALABALIK.search(x) else []))
-        return next((ad for kalip, ad in kalipler if any(m[0].lower() != _ad(bas) for m in kalip.finditer(x))), "")
+        if BULANIK.search(x):
+            return ""
+        for m in INSANLAR.finditer(x):
+            if baskasi(m, x):
+                return f"other {m[0].lower()}" if re.fullmatch("robots|zombies|demons|monsters", m[0], re.I) else "other people"
+        return "other animals" if BUYUK_KALABALIK.search(x) and any(baskasi(m, x) for m in SURU.finditer(x)) else ""
 
     if turu(" ".join(_cumleler(bas)[1:])):
         return "", ""
@@ -355,7 +386,10 @@ def kucaktaki(bas: str, ozel: str, ikinci: str) -> str:
     nesnesi = (rf"\s+(?:(?:up|over)\s+)?(?:(?:the|a|an|his|her|their)\s+)?(?:(?!(?:the|an?|and|while|as|but|with|for|to|past)\b)[\w-]+\s+){{0,3}}"
                rf"{re.escape(adi.split()[-1])}\b(?!['’]s)")
     kucak = re.search(rf"\b(?:{_SARILIR}|{_TASIR}){nesnesi}|\b{_SARILIR}\s+(?:it|him|her)\b", ozel, re.I)
-    return adi[:1].lower() + adi[1:] if kucak else ""
+    # Sırt çantasında ya da sepette taşınanı kollar tutmaz
+    kapta = kucak and re.match(r"[^.;]{0,20}\b(?:in|inside)\s+(?:his|her|a|an|the)\s+(?:[\w-]+\s+){0,2}(?:\w*pack|bag|basket|sack|sling|crate|"
+                               r"box|cage|cart|bucket|pocket|hood|wheelbarrow)\b", ozel[kucak.end():], re.I)
+    return adi[:1].lower() + adi[1:] if kucak and not kapta else ""
 
 
 def _iki_kol(bas: str, ozel: str, ikinci: str) -> str:
@@ -523,7 +557,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if no == AYRINTI:
         # Kahramanın tarifi burada durunca kartı tutan dev parmakların arkasında aynı adam bir daha çizildi
         beden, ortak, kimlik = "", _dunya(ortak), AYRINTI_KIMLIK.format(AYRI_YER if kimlik == YER_KIMLIK else AYNI_YER)
-    kalabalik, kimler = _kalabalik(ozel, bas) if no != AYRINTI else ("", "")
+    kalabalik, kimler = _kalabalik(ozel, bas, ikinci) if no != AYRINTI else ("", "")
     if yakin:
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
@@ -631,9 +665,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     # kahraman onda görünmez, ona bakan sonraki sahnede başka bir adam çizilirdi.
     ilk_kez = [bool(y) and y not in {y2 for y2, a in zip(yerler[:i], ayrinti) if not a} for i, y in enumerate(yerler)]
     yeni_yer = [ilk and not a for ilk, a in zip(ilk_kez, ayrinti)]
-    kalabalik = [bool(_kalabalik(o, kahraman_metni if y else bas)[0]) for o, y in zip(ozel, yerler)]
     # İkinci kişinin ve ana nesnenin tek görseli çizilir, geçtikleri sahnelere referans olur
     ikinciler = ikinci_ayir(sahneler)[1]
+    kalabalik = [bool(_kalabalik(o, kahraman_metni if y else bas, t)[0]) for o, y, t in zip(ozel, yerler, ikinciler)]
     nesneler = [_bakilan_nesne(t, o) for t, o in zip(nesne_ayir(sahneler)[1], ozel)]
     ek = {t: ("ikinci", ikinci_prompt(t, son)) for t in ikinciler if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
     ana_nesne = next(filter(None, nesneler), "")
