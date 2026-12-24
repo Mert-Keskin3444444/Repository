@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { ozelAdlar, trendleriAyikla, vikiAyikla } from "../video/telegram/trend.js";
-import { oySay, secimUygula, secimZamanlayici, yorumOyu } from "../video/telegram/etkilesim.js";
-import { filmZamanlayici } from "../video/telegram/film.js";
+import { bugun, ozelAdlar, trendleriAyikla, vikiAyikla } from "../video/telegram/trend.js";
+import { bolumHafizasi, oySay, secimKonusu, secimUygula, secimZamanlayici, yorumOyu } from "../video/telegram/etkilesim.js";
+import { filmZamanlayici, hikayeSirasi } from "../video/telegram/film.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -50,7 +50,7 @@ function kur({ kv = {}, rss = RSS, viki = null, json = () => null, yorumlar = []
     if (url.includes("runpod.io")) { k.gql.push(govde.query); return j({ data: { myself: { clientBalance: 10, currentSpendPerHr: 0, pods } } }); }
     if (url.includes("groq.com")) {
       const [s, u] = govde.messages.map((m) => m.content);
-      k.ai.push({ s, u });
+      k.ai.push({ s, u, model: govde.model });
       const c = json(s, u);
       if (c?.tool_calls) return j({ choices: [{ message: c }] });
       return j({ choices: [{ message: { content: c ? JSON.stringify(c) : "bozuk{" } }] });
@@ -323,4 +323,63 @@ test("hassas gündem Türkçe büyük harfle yazılsa da elenir", () => {
   const viki = vikiAyikla({ items: [{ articles: ["İntihar", "İddaa", "CİNAYET", "Işık", "Kazan"].map((article) => ({ article })) }] });
   assert.deepEqual(viki.map((x) => x.ad), ["Işık", "Kazan"]);
   assert.deepEqual(trendleriAyikla(`${oge("okul haberi", "SALDIRI sonrası açıklama")}${oge("kar yağışı", "Kar geliyor")}`).map((t) => t.ad), ["kar yağışı"]);
+});
+
+// ───────── Bölümler arası tutarlılık ─────────
+test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bilir; yeniden yazılınca da unutmaz", async () => {
+  const kv = YAYINDA();
+  const dunya = "A frozen harbor at night, wet black planks, a rusted iron crane and light snowfall under a deep blue sky";
+  kv["is_yedek:s1"] = {
+    id: "s1", karakter: "THE HERO SEEN ON SCREEN, a tall blue heron-shaped robot with green eyes and a yellow raincoat", dunya, anlatici: "macera",
+    seslendirmeler: ["Robot limanda kaybolan arkadaşının izini sürüyor.", "Buzlar çatlıyor.", "Karar senin: A, kapıyı açsın. B, köprüden atlasın."],
+    sahne_promptlari: ["x", `THE HERO SEEN ON SCREEN, a tall blue heron-shaped robot with green eyes and a yellow raincoat. ${dunya}. Second character: the boy, a small child. It drags the rope toward the bridge. The camera tracks. Style.`],
+  };
+  const b = kur({ kv, json: (s) => (s.startsWith("İzleyicinin yön") ? PLAN2 : paket) });
+  await b.dokun("/secim_devam s1 b");
+  const plan = b.k.ai.find((x) => x.s.startsWith("İzleyicinin yön")).u;
+  const senaryoMu = (x) => x.u.includes("ÖNCEKİ BÖLÜM") && x.u.includes('"sahneler"');
+  for (const p of [plan, b.k.ai.find(senaryoMu).u]) assert.ok(p.includes(dunya) && p.includes("arkadaşının izini sürüyor") && !p.includes("Karar senin"));
+  // Plan ile senaryo aynı modelin dakikalık hakkını paylaşmasın.
+  assert.notEqual(b.k.ai.find((x) => x.s.startsWith("İzleyicinin yön")).model, b.k.ai.find(senaryoMu).model);
+  assert.ok(b.k.ai.find(senaryoMu).u.includes("Son karesi: It drags the rope toward the bridge."));
+  const [is] = b.json("uret_kuyruk");
+  assert.ok(is.sahne_promptlari.every((p) => p.startsWith("THE HERO SEEN ON SCREEN")) && is.anlatici === "macera" && is.dunya);
+  assert.equal(b.json("secimler").find((x) => x.id === "s1").devam, true);
+  b.k.ai.length = 0;
+  await b.dokun(`/uret_yenile ${is.id}`);
+  assert.ok(b.k.ai.find(senaryoMu).u.includes(dunya));
+  // Uzun istek yapay zekânın yanıt payını yemesin (groqJson: dakikada 8000 token).
+  const uc = { bolum: 9, a: "kapıyı açsın", b: "geri dönsün", hafiza: { ozet: "o".repeat(520), son: "s".repeat(260), dunya: "d".repeat(420), secilen: "kapıyı açsın" } };
+  assert.ok(secimKonusu("", uc).length < 2100);
+});
+
+test("bölüm hafızası eski kayıtta ve uzun dizide taşmaz", () => {
+  const s = { fikir: "Robot kapıya koşar.", a: "açsın", b: "dönsün" };
+  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", secilen: "açsın" });
+  const son = (sahne) => bolumHafizasi(s, { karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne] }, "a").son;
+  assert.equal(son("A fox. Inside the lamp room, brass rails. It turns the wheel. Dust falls."), "Inside the lamp room, brass rails. It turns the wheel.");
+  assert.equal(son("Elle yazılmış bambaşka bir sahne."), "");
+  let h = { ozet: "ilk" };
+  for (let i = 0; i < 6; i++) h = bolumHafizasi(s, { seslendirmeler: [`Olay ${i} ${"çok uzun söz ".repeat(12)}`, "Karar senin"], secim: { hafiza: h } }, "a");
+  assert.ok(h.ozet.length <= 520 && h.ozet.match(/Daha önce/g).length === 1 && h.ozet.includes("Olay 4") && h.ozet.includes("Olay 5"), h.ozet);
+});
+
+test("ilk bölüm yeniden yazılınca dizi, videoda görünen yeni kahramanla sürer", () => {
+  const is = { seslendirmeler: ["x"], baslik: "B", aciklama: "A", karakter: "YENİ" };
+  assert.equal(secimUygula(is, { bolum: 1, a: "a", b: "b", karakter: "ESKİ" }).secim.karakter, "YENİ");
+  assert.equal(secimUygula(is, { bolum: 2, a: "a", b: "b", karakter: "ESKİ" }).secim.karakter, "ESKİ");
+});
+
+test("filmde aynı dizinin bölümleri numara sırasıyla art arda durur", () => {
+  const l = [{ id: "a2", dizi: { id: "d", bolum: 2 } }, { id: "x" }, { id: "s1" }, { id: "a1", dizi: { id: "d", bolum: 1 } }, { id: "y" }, { id: "s2" }];
+  const secimler = [{ id: "s1", seri: "q", bolum: 1 }, { id: "s2", seri: "q", bolum: 2 }];
+  assert.deepEqual(hikayeSirasi(l, secimler).map((k) => k.id), ["a1", "a2", "x", "s1", "s2", "y"]);
+});
+
+test("trend isteği bugünün tarihini ve mevsimini taşır", async () => {
+  assert.equal(bugun(Date.parse("2026-12-23T22:30:00Z")), "24 Aralık, kış");
+  assert.deepEqual(["03", "07", "11"].map((a) => bugun(Date.parse(`2026-${a}-10T12:00:00Z`)).split(", ")[1]), ["ilkbahar", "yaz", "sonbahar"]);
+  const b = kur();
+  await b.dokun("/trend");
+  assert.ok(b.k.ai[0].u.startsWith(`Bugün ${bugun()}.`));
 });
