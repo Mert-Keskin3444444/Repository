@@ -152,21 +152,21 @@ def renk_esitle(parcalar, prompt, kareler: str | None, notlar, ana: int | None =
         no = render.cekim_gruplari(render.parca_promptlari(prompt, len(parcalar)))
         if no[-1] == 0:
             return
-        olcum = [renk.olc(p) for p in parcalar]
-        cekimler = [np.mean([o for o, k in zip(olcum, no) if k == c], axis=0) for c in range(no[-1] + 1)]
+        pikseller = [renk.oku(p) for p in parcalar]
+        cekimler = [np.concatenate([x for x, k in zip(pikseller, no) if k == c]) for c in range(no[-1] + 1)]
         ilkler = None
         if kareler:
             yollar = json.loads(Path(kareler).read_text(encoding="utf-8"))["kareler"]
             sahne = render.parca_sahneleri(len(yollar), len(parcalar))
-            ilkler = [renk.olc(yollar[sahne[no.index(c)]]) for c in range(no[-1] + 1)]
+            ilkler = [renk.oku(yollar[sahne[no.index(c)]]) for c in range(no[-1] + 1)]
         a = no[(ana or len(no)) - 1] + 1
-        hedefler = renk.hedefler(cekimler[:a], ilkler and ilkler[:a]) + (ilkler or cekimler)[a:]
-        donusumler = [renk.donusum(s, h) for s, h in zip(cekimler, hedefler)]
+        farklar = [*(renk.sahne_farklari((ilkler or cekimler)[:a]) if a > 1 else [0]), *[0] * (len(cekimler) - a)]
+        donusumler = [renk.donusum(x, ilkler and ilkler[c], farklar[c]) for c, x in enumerate(cekimler)]
         for p, c in zip(parcalar, no):
             renk.lut_yaz(donusumler[c], p + ".cube")
-        sonra = [np.stack([s[0] + d[2], s[1]]) for s, d in zip(cekimler, donusumler)]
         if a > 1:
-            notlar.append(f"sahneler arası renk farkı {renk.fark(cekimler[:a]):.1f} -> {renk.fark(sonra[:a]):.1f}")
+            sonra = [(x - m) * k + m + d for x, (m, k, d) in zip(cekimler[:a], donusumler)]
+            notlar.append(f"sahneler arası renk farkı {renk.fark(cekimler[:a]):.1f} -> {renk.fark(sonra):.1f}")
     except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as exc:
         for p in parcalar:
             Path(p + ".cube").unlink(missing_ok=True)
