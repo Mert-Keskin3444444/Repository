@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Kandinsky 6.0 Pro Distill (29B, MIT) ile sahne parçaları. Varsayılan kapalı: MERT_VIDEO_MODEL=kandinsky açar.
+"""Kandinsky 6.0 Pro Distill (29B, MIT) ile sahne parçaları. Üretimin varsayılan modeli; MERT_VIDEO_MODEL=wan Wan 2.2'ye döner.
 
 A40'ta aynı kareler ve tohumla Wan'a karşı ölçüldü (24 Aralık): koşu gerçek hızda, beden ve yüz dağılmıyor; parça başına ~500 sn,
-kartta tepe 44 GB, 480x864 çizim. Kendi ürettiği ses videoya girmez, parçanın yanına <parça>.ses.wav olarak yazılır:
-söz, müzik ve ortam sesi otonom_audio'nun mikserinden gelir.
+kartta tepe 44 GB, 480x864 çizim. Tam deneme videosunda da öyle: aynı kareden Wan'da iskelenin taşları eridi, koşan adamın yüzü
+değişti ve halat çekilmedi; Kandinsky'de üçü de sağlamdı.
+Kendi ürettiği ses videoya girmez, parçanın yanına <parça>.ses.wav olarak yazılır: söz, müzik ve ortam sesi otonom_audio'nun
+mikserinden gelir.
 
 uret() üretim hattında çalışır; bu dosyayı --isler ile Kandinsky'nin kendi python'u çalıştırır ve model bir kez yüklenir.
-Kurulum: runpod/kandinsky_kurulum.sh. Üretim hiçbir şey indirmez; kurulu değilse iş Wan ile sürer.
+Kurulum: runpod/kandinsky_kurulum.sh. Üretim hiçbir şey indirmez; kurulu değilse ya da kart küçükse iş Wan ile sürer.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -30,11 +33,12 @@ RESIM_YOLU = "tail_cond_first_frame"
 # Kandinsky zaten gerçek hızda oynar. Wan için yazılan "kamera eylemle gider" sözü onda kamerayı gezdirip mekânı yeniden çizdiriyordu.
 MEKAN = (" The place never changes: every building, door and object in the background stays exactly where it is and looks the same "
          "from start to end.")
+KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
 
 def acik() -> bool:
-    return os.environ.get("MERT_VIDEO_MODEL", "").strip().lower() == "kandinsky"
+    return (os.environ.get("MERT_VIDEO_MODEL", "").strip().lower() or "kandinsky") == "kandinsky"
 
 
 def python() -> str:
@@ -42,10 +46,21 @@ def python() -> str:
 
 
 def hazir() -> bool:
-    """Ortam kurulu ve ağırlıklar tam indi mi?"""
+    """Ortam kurulu, ağırlıklar tam indi ve kart yeterli mi?"""
     depo = glob.glob(os.path.join(EV, "weights/models--kandinskylab--Kandinsky-6.0-Pro-distill-5s-INT8*"))
     return (os.path.isfile(os.path.join(DIZIN, ".hazir")) and os.path.exists(python())
-            and any(glob.glob(d + "/snapshots/*/transformer/*.safetensors") and not glob.glob(d + "/blobs/*.incomplete") for d in depo))
+            and any(glob.glob(d + "/snapshots/*/transformer/*.safetensors") and not glob.glob(d + "/blobs/*.incomplete") for d in depo)
+            and kart_yeter())
+
+
+def kart_yeter() -> bool:
+    """Küçük kartta iki deneme de bellekten düşer, iş dakikalarca boşa bekler. Kart okunamazsa engel sayılmaz."""
+    try:
+        cikti = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                               capture_output=True, text=True, timeout=20).stdout.split()
+        return not cikti or int(cikti[0]) >= KART_MIB
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return True
 
 
 def mekani_sabitle(metin: str) -> str:

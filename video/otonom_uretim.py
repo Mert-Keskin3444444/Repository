@@ -200,7 +200,7 @@ def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
 
 def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None, sesi_bekle=lambda: None) -> list[str]:
     """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
-    MERT_VIDEO_MODEL=kandinsky ise parçaları Kandinsky çizer; kurulu değilse, sahne karesi yoksa ya da düşerse iş Wan ile sürer.
+    Parçaları Kandinsky çizer (MERT_VIDEO_MODEL=wan kapatır); kurulu değilse, kart küçükse, sahne karesi yoksa ya da düşerse iş Wan ile sürer.
     sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz."""
     baska = kandinsky.acik() and kandinsky.hazir()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
@@ -230,7 +230,7 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
             renk_esitle(parcalar, prompt, kareler, notlar, ana)
             return parcalar
     if kandinsky.acik():
-        notlar.append("UYARI: Kandinsky " + ("kurulu değil" if not baska else "çizemedi" if kareler else "sahne karesi olmadan başlayamaz")
+        notlar.append("UYARI: Kandinsky " + ("kurulu değil ya da kart küçük" if not baska else "çizemedi" if kareler else "sahne karesi olmadan başlayamaz")
                       + ", görüntü Wan ile çizildi")
     cmd = [py, str(KOK / "otonom_render.py"), "--prompt", prompt, "--chunks", str(parca), "--seed", str(tohum),
            "--etiket", is_id, "--out-dir", CIKTI] + (["--dikey"] if dikey else [])
