@@ -105,6 +105,47 @@ def test_render_sahneyi_surdurur_ve_kaldigi_yerden_devam_eder(tmp_path, monkeypa
     assert os.path.isfile(yollar[2]) and os.stat(yollar[0]).st_mtime_ns == eski
 
 
+@FFMPEG
+def test_kosan_insanda_ilk_kare_yalniz_ilk_adimlarda_yumusar(tmp_path):
+    """Keskin ilk kare Wan'ı ağır çekime itiyor: hareketin kararlaştığı adımlarda ayrıntısı saklanır, sonra aynen verilir."""
+    Image = pytest.importorskip("PIL.Image")
+    pipe, giren = _minik_pipe(False), []
+    kare = str(tmp_path / "ilk.png")
+    Image.fromarray(np.random.RandomState(0).randint(0, 255, (64, 128, 3), np.uint8)).save(kare)
+    pipe.transformer.patch_embedding.register_forward_pre_hook(lambda m, a: giren.append(a[0].detach().float().numpy().copy()))
+    r.uret(pipe, r.Profil(24, 9, 32, 20, 5.0, None), ["a man runs", "a man runs", "a man walks"], "bad", 128, 64, 1,
+           [str(tmp_path / f"p{i}.mp4") for i in range(3)], 20, 5.0, None, "cpu", 0, kareler_ilk=[kare] * 3)
+    giren = giren[-120:]                                    # parça başına 20 adım x 2 (metinli ve metinsiz)
+    puruz = lambda x: float(np.abs(np.diff(x[:, :, 0], axis=-1)).mean())  # noqa: E731
+    ilk, suren, yuruyen = giren[:40], giren[40:80], giren[80:]
+    assert all(puruz(x) < 0.6 * puruz(ilk[-1]) for x in ilk[:4])                    # %10: iki adım
+    assert all(np.array_equal(x[:, :, 0], ilk[-1][:, :, 0]) for x in ilk[4:])       # sonra asıl kare, bit bit
+    for kalan in (suren, yuruyen):                            # süren sahnede dikiş, koşmayan sahnede ayrıntı kaybı olmasın
+        assert all(np.array_equal(x[:, :, 0], kalan[-1][:, :, 0]) for x in kalan)
+
+
+KOSAN = ("The young man sprints up the wet stone steps of the lighthouse, his boots slamming against the slick surface.", "The tall man runs down the street.",
+         "Breathing hard, she runs through the rain.", "The woman in red dashes across the road.", "The old postman sprints toward the gate.",
+         "The man, breathing hard, runs up the hill.", "Deniz runs across the bridge.", "He is running along the shore.", "He grabs the rope and runs.",
+         "He races along the pier.", "She breaks into a run.", "The boy chases the kite.",
+         "The nurse runs down the corridor.", "The young lighthouse keeper sprints up the stairs.", "The guard chases the thief.", "The two brothers run across the field.",
+         "The children run.", "They run through the forest.")
+KOSMAYAN = ("The man walks briskly across the break room to the door, one step after another.", "He hurls his shoulder against the heavy iron door.",
+            "The engine is running and the man climbs in.", "Water runs along the gutter beside the man.", "A train runs past the woman.",
+            "The dog runs beside the boy.", "The dog chases the boy.", "The man's dog runs along the beach.", "A crack runs across the wall behind him.",
+            "He opens the tap and water runs down.", "He is running out of time.", "He runs his fingers along the wall.", "The man races his motorcycle.",
+            "The guard rail runs along the cliff.", "Two dogs run past the children.", "The baker's oven is running.",
+            "He waits as the soldiers march past, watching the children running.", "Droplets tap against the glass, forming a thin stream that runs down.")
+
+
+@pytest.mark.parametrize("cumle", KOSAN + KOSMAYAN)
+def test_ilk_kare_yalniz_gercekci_kosan_insanda_yumusar(cumle):
+    kalan = " Natural motion at real-time speed. Real live-action film footage. A rugged young man in his twenties. Deniz is a tall woman with red hair."
+    assert r.kosuyor(cumle + kalan) is (cumle in KOSAN)
+    assert not r.kosuyor(cumle + kalan.replace("Real live-action film footage", "Hand-painted anime film look"))      # arka plan değişti
+    assert not r.kosuyor(cumle + " Close-up on his face." + kalan)
+
+
 def test_her_sahne_ve_negatif_ayri_kodlanir():
     pipe = _minik_pipe(False)
     k = r.promptlari_kodla(pipe, ["a cat", "a dog", "a cat"], "bad hands", 5.0, "cpu")
