@@ -119,7 +119,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
     referans: dizinin saklanan kahraman görseli; varsa ana görsel ona bakılarak çizilir."""
     sonuc = os.path.join(klasor, "kareler.json")
     kahraman = hashlib.sha1(Path(referans).read_bytes()).hexdigest() if os.path.isfile(referans) else ""
-    iz = hashlib.sha1(json.dumps([prompt, dikey, tohum, kahraman]).encode()).hexdigest()
+    son_kare = ["--son-kare"] if os.environ.get("MERT_SON_KARE", "").strip() == "1" else []     # Kandinsky ile denenene kadar kapalı
+    iz = hashlib.sha1(json.dumps([prompt, dikey, tohum, kahraman, *son_kare]).encode()).hexdigest()
     if _kare_kaydi(klasor).get("iz") == iz:         # yarım kalan işin devamı: aynı kareler, aynı kahraman
         return sonuc
     Path(sonuc).unlink(missing_ok=True)             # senaryo ya da yön bu arada değişmiş: eski hikâyenin kareleri kullanılmaz
@@ -131,7 +132,7 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
         gecici = sonuc + ".yarim"
         rc, cikti = calistir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
                               "--en", str(w), "--boy", str(h), "--tohum", str(tohum), "--klasor", os.path.join(klasor, "kareler"),
-                              "--sonuc", gecici, *(["--referans", referans] if os.path.isfile(referans) else [])],
+                              "--sonuc", gecici, *son_kare, *(["--referans", referans] if os.path.isfile(referans) else [])],
                              900 + 60 * len(prompt.split("|||")), HF_ORTAM)
         if rc == 0 and os.path.isfile(gecici):
             cizim = json.loads(Path(gecici).read_text(encoding="utf-8"))
@@ -142,6 +143,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1] + ayrinti[i:i + 1])]     # yeni yerde ve ayrıntıda tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
                           + (f", {sum(yeni)} yeni yer" if any(yeni) else ""))
+            if son_kare:
+                notlar.append(f"{sum(map(bool, cizim.get('sonlar') or []))} sahnenin son karesi de çizildi")
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
             if cizim.get("denetim_dustu") and not any("kare denetçisi" in n for n in notlar):       # model açılamadı ya da kartta düştü

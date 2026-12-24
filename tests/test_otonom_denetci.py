@@ -143,7 +143,7 @@ def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
     assert p == pytest.approx([0.731, 0.269, 0.0, 1.0], abs=1e-3)
 
 
-def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None):
+def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None, son_kare=False):
     from PIL import Image
 
     tohumlar = []
@@ -160,7 +160,7 @@ def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None)
             istek.append((kod, [r.info["tohum"] for r in ref or []]))
         return g
     monkeypatch.setattr(k, "ciz", ciz)
-    return k.kareleri_uret(sahneler, 8, 8, 7, deneme, str(tmp_path), "cpu", denetci=denet and (lambda c: denet)), tohumlar
+    return k.kareleri_uret(sahneler, 8, 8, 7, deneme, str(tmp_path), "cpu", denetci=denet and (lambda c: denet), son_kare=son_kare), tohumlar
 
 
 SAHNELER = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He runs", "He falls")]
@@ -246,6 +246,79 @@ def test_denetci_yoksa_ya_da_duserse_is_surer(tmp_path, monkeypatch):
         raise RuntimeError("CUDA out of memory")
     s, tohumlar = _ciz(monkeypatch, dusen, SAHNELER, tmp_path)
     assert tohumlar == [7, 7, 107] and s["uyum"] == [None, None] and len(cagri) == 1 and s["denetim_dustu"]
+
+
+def test_son_kare_metni_ayni_cekimin_devamidir():
+    bas = f"{ADAM}. {DUNYA}."
+    kopek = "the brown puppy, a small brown puppy with floppy ears."
+    olay = ("Soaked, he carries the brown puppy up the stone steps. A tired smile loosens his jaw. Behind him the rowboat rocks. "
+            "Waist-up medium shot, 50mm lens, steady push-in following him up.")
+    m = d.son_kare_metni(bas, olay, "Epic film look.", kopek)
+    assert "The same man and the same puppy with the same face" in m and "Soaked, he carries" in m and "A tired smile" in m
+    assert "rowboat rocks" not in m and "50mm" not in m and DUNYA not in m and m.endswith("Epic film look.")
+    assert "second reference image only shows what the place looks like" in m
+    assert "second reference" not in d.son_kare_metni(bas, olay, "Epic film look.", ana=False)
+    assert d.son_kare_metni("", olay, "") == d.son_kare_metni(bas, "Wide shot, 24mm lens.", "") == ""
+
+
+YAKINLAR = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He climbs the steps. Waist-up medium shot", "He lowers his head. Close-up of his face")]
+
+
+def test_son_kare_ilk_kareye_ve_ana_gorsele_bakarak_cizilir(tmp_path, monkeypatch):
+    istek = []
+    s, tohumlar = _ciz(monkeypatch, None, YAKINLAR, tmp_path, istek=istek, son_kare=True)
+    assert tohumlar == [7, 7, 57, 107, 157]
+    assert [ref for m, ref in istek if m.startswith("The same shot a few seconds later")] == [[7, 7], [107, 7]]
+    assert [Path(y).name for y in s["sonlar"]] == ["sahne_00_son.png", "sahne_01_son.png"] and all(Path(y).is_file() for y in s["sonlar"])
+    # İstenmezse çizilmez, metni de kodlanmaz
+    istek = []
+    s, tohumlar = _ciz(monkeypatch, None, YAKINLAR, tmp_path, istek=istek)
+    assert tohumlar == [7, 7, 107] and s["sonlar"] == [None, None]
+
+
+def test_tutmayan_son_kare_verilmez(tmp_path, monkeypatch):
+    # İkinci sahnenin son karesi iki denemede de kusurlu: o sahne yalnız ilk kareyle çizilir, düzeltme metinleri yerini şaşırmaz
+    def denet(g, q):
+        return [0.0 if g.info["tohum"] in (107, 157, 158) and t == "kisi" else 0.9 for t, *_ in q]
+    istek = []
+    s, tohumlar = _ciz(monkeypatch, denet, YAKINLAR, tmp_path, istek=istek, son_kare=True)
+    assert tohumlar == [7, 7, 57, 107, 108, 157, 158] and s["sonlar"][0] and s["sonlar"][1] is None
+    assert istek[4][0].startswith("The man is the only person in the image.") and istek[4][1] == [107]
+    assert istek[5][1] == [108, 7]                  # son kare, düzeltilmiş ilk kareye bakar
+    # İlk karenin kopyası klibi dondurur
+    s, _ = _ciz(monkeypatch, None, YAKINLAR, tmp_path, puan=0.98, son_kare=True)
+    assert s["sonlar"] == [None, None]
+
+
+def test_son_karesi_olmayan_sahneler(tmp_path, monkeypatch):
+    """Geniş planda, ayrıntı planında ve kalabalıkta çizilmez; yeni yerde ana görsele bakılmaz, orası başka bir yerdir."""
+    ozel = ["He runs. Wide shot", "Macro insert shot of the brass key turning in the lock",
+            "Inside a dark cellar with stone walls. He climbs the ladder. Waist-up medium shot",
+            "Hundreds of soldiers march behind him as he walks. Waist-up medium shot", "He turns his head. Close-up of his face"]
+    istek = []
+    s, _ = _ciz(monkeypatch, None, [f"{ADAM}. {'' if x.startswith('Inside') else DUNYA + '. '}{x}. Epic film look." for x in ozel], tmp_path,
+                deneme=1, istek=istek, son_kare=True)
+    assert [bool(y) for y in s["sonlar"]] == [False, False, True, False, True]
+    m, ref = next((m, r) for m, r in istek if m.startswith("The same shot") and "ladder" in m)
+    assert len(ref) == 1 and "second reference" not in m
+
+
+def test_son_kare_ancak_istenince_acilir(tmp_path, monkeypatch):
+    komutlar = []
+
+    def calistir(cmd, zaman, ortam):
+        if "otonom_kareler.py" in cmd[1]:
+            komutlar.append(cmd)
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x", "y"], "benzerlik": [0.8, 0.7], "sonlar": ["z", None]}))
+        return 0, "ok"
+    for deger, acik in ((None, False), ("0", False), ("1", True)):          # aynı klasör: ayar değişince kareler yeniden çizilir
+        monkeypatch.delenv("MERT_SON_KARE", raising=False)
+        if deger:
+            monkeypatch.setenv("MERT_SON_KARE", deger)
+        notlar = []
+        assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+        assert ("--son-kare" in komutlar[-1]) == acik == ("1 sahnenin son karesi de çizildi" in notlar)
+    assert len(komutlar) == 2
 
 
 def test_model_yoksa_denetci_none(monkeypatch):

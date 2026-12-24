@@ -28,6 +28,14 @@ SARKAN_KOL = "One arm of the {} holds {}. Is another arm of the same {} hanging 
 # 17 sağlam karede en çok 0,65. Göz: iki gözlü robotta 0,00, tek gözlüde en az 0,66.
 AYNI = ("Keep everything else exactly the same: the same {} with the same face and the same clothes, the same objects, the same camera angle, "
         "the same background and the same light.")
+# Kandinsky klibin son karesini de alabiliyor. Balıkçının son sahnesinde ilk kare binanın ince bir şeridini gösteriyordu; kamera sağa
+# açılınca model oraya başka bir iskele uydurdu, kamera dönünce bina geri geldi. Son kare aynı çekimin birkaç saniye sonrasıdır: ana görsel
+# verilmezse binanın kapısı değişti, "yalnız mekân için" denmezse kamera ana görseldeki uzaklığa çekildi (24 Aralık denemesi).
+SON_KARE = ("The same shot a few seconds later, with the same lens, the same framing and the same distance to the camera as the first reference "
+            "image. The same {} with the same face, hair and clothes, now in the next moment of the action, in a new natural pose:")
+SON_YER = ("The second reference image only shows what the place looks like: wherever that part of the place comes into the frame, its buildings, "
+           "doors and objects look exactly like there.")
+SON_AYNI = "The place, the objects, the weather and the light stay exactly the same as in the first reference image."
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5}
 _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
              r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
@@ -103,7 +111,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
         return []
     ozel = k.tek_olcek(ozel, bas)
-    eylem = next((c for c in k._cumleler(ozel) if not k.BASKA_YER.match(c) and not k.KAMERA.search(_KAMERAYA.sub(" ", c))), "")
+    eylem = next(iter(_olaylar(ozel)), "")
     if "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
     s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
@@ -117,6 +125,21 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
     return s
+
+
+def _olaylar(ozel: str) -> list[str]:
+    """Sahnenin olay cümleleri: yer, kamera ve ışık cümleleri sayılmaz."""
+    return [c for c in k._cumleler(ozel) if not k.BASKA_YER.match(c) and not k.KAMERA.search(_KAMERAYA.sub(" ", c))]
+
+
+def son_kare_metni(bas: str, ozel: str, son: str, ikinci: str = "", ana: bool = True) -> str:
+    """Çekimin birkaç saniye sonrasını, ilk kareye (ve ana görsele) bakarak çizdiren metin; olayı bilinmeyen sahnede "".
+    ana: ikinci referans ana görseldir, yalnız mekân için bakılır."""
+    olay = _olaylar(k.tek_olcek(ozel, bas))[:2]
+    if not bas or not olay:
+        return ""
+    ad = (k._ad(bas) or "character") + (f" and the same {k._ad(ikinci)}" if ikinci else "")
+    return " ".join(x for x in (SON_KARE.format(ad), *olay, SON_YER if ana else "", SON_AYNI, son) if x)
 
 
 def notu(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> tuple[float, bool]:
