@@ -1071,11 +1071,16 @@ test("şimşek konunun kendisiyse promptlarda kalır ve kusur sayılmaz", async 
 });
 
 test("kamera cümlesi doğru tanınır: elde taşınan fener ve fışkıran su kamera değildir, takip çekimi kameradır", async () => {
-  const p = paket(3);
-  ["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."].forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt + x; });
-  const b = kur({ groq: () => p });
-  await b.dokun("/uret kapı");
-  assert.deepEqual(b.kuyruk()[0].sahne_promptlari.map((x) => /over-the-shoulder shot|close-up shot/i.test(x)), [true, true, false]);
+  const eklenen = async (cumleler) => {
+    const p = paket(3);
+    cumleler.forEach((x, i) => { p.sahneler[i].prompt = p.sahneler[i].prompt + x; });
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].sahne_promptlari.map((x) => /over-the-shoulder shot|close-up shot/i.test(x) ? "sıradaki" : /tracking shot moves back in front/.test(x) ? "önden" : "");
+  };
+  assert.deepEqual(await eklenen(["It swings a handheld lantern.", "Water shot out of the wall as it ran.", "A fast tracking move follows it."]), ["sıradaki", "sıradaki", ""]);
+  // Kameraya doğru koşmak ve elindeki kamera eylemdir: sahne çekim ölçeksiz kalmasın.
+  assert.deepEqual(await eklenen(["It sprints straight toward the camera.", "It lifts its old brass camera.", "Behind it the camera glides over the water."]), ["önden", "sıradaki", ""]);
 });
 
 test("gerçekçi oyunculuk: kameraya bakış ve hiç yakın çekim olmaması yeniden yazdırılır, sahne sahne ölçek istenir", async () => {
