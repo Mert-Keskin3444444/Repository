@@ -40,6 +40,7 @@ const once = (ts) => {
 };
 const topla = (d, f) => d.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 const kalite = (r) => String(r || "720p60").replace("60", "");
+const sureYaz = (sn) => (sn < 60 ? `${sn} sn` : `${Math.floor(sn / 60)} dk${sn % 60 ? ` ${sn % 60} sn` : ""}`);
 const bicimAdi = (y) => (y === "video" ? "Yatay" : "Dikey");
 const TONLAR = { korku: "#24323a", bilimkurgu: "#17424a", fantastik: "#4b2f57", doga: "#2f4a2a", duygu: "#6b2c2a", anime: "#6a2f4c", mitoloji: "#5d4617", tarih: "#4a3822", mini: "#2b4b4c", asmr: "#4d3c5c", pixar: "#7a4214", viral: "#7a2618", fener: "#7a4a12" };
 
@@ -140,9 +141,12 @@ const videoKomutu = async (dugme, metin, tamam) => {
 // ───────── Durum ─────────
 let D = null;
 let K = null;
+let DZ = null; // diziler, oylar ve film
+let dizilerZamani = 0;
+let filmGun = 7;
 let kanalZamani = 0;
 let zamanlayici;
-const sekme = () => { const x = location.hash.slice(1); return ["studyo", "kuyruk", "videolar", "rakamlar", "ayarlar"].includes(x) ? x : "studyo"; };
+const sekme = () => { const x = location.hash.slice(1); return ["studyo", "kuyruk", "diziler", "videolar", "rakamlar", "ayarlar"].includes(x) ? x : "studyo"; };
 
 async function tazele() {
   clearTimeout(zamanlayici);
@@ -165,31 +169,74 @@ async function kanalTazele() {
   if (D) ciz();
 }
 
+async function dizilerTazele() {
+  dizilerZamani = Date.now();
+  const r = await api(`diziler?id=${filmGun}`);
+  if (r.ok) DZ = r;
+  else if (oturum) {
+    DZ ||= { hata: r.mesaj };
+    haber(r.mesaj, false);
+  }
+  if (D) ciz();
+}
+
 // ───────── Stüdyo ─────────
-const secili = {};
-function secim(ad, secenekler, deger, sec) {
-  const el = h(".secim", { role: "group", "aria-label": ad }, secenekler.map(([v, yazi]) => h("button", { type: "button", "aria-pressed": String(v === deger), "data-v": v, onclick: (e) => {
+const secili = { tur: "tek", tarz: "" };
+/** Perdenin üç işi. enAz: hikâyenin sığdığı en kısa süre (dizi.js, etkilesim.js EN_AZ_SURE). */
+const TURLER = {
+  tek: { ad: "Tek video", enAz: 5, ekle: "Senaryoyu yaz, kuyruğa ekle", rastgele: "Rastgele, sen karar ver", ornek: "Konuyu yaz: fırtınada kaybolan yavru tilki, annesinin sesini takip ederek donmuş gölü geçiyor…" },
+  dizi: { ad: "Yeni dizi", enAz: 10, ekle: "İlk bölümü yaz", rastgele: "Kahramanı sen bul", not: "Aynı kahraman, aynı anlatıcı. Her bölüm öncekini hatırlar.", ornek: "Kahramanı ve hikâyeyi anlat: denizden korkan küçük bir korsan, dedesinin haritasını buluyor…" },
+  secim: { ad: "İzleyici seçsin", enAz: 15, ekle: "İki yollu hikâyeyi yaz", rastgele: "Hikâyeyi sen bul", not: "Video “A mı, B mi?” diye biter. Yorumlarda en çok istenen yol sonraki bölüm olur.", ornek: "Kahramanı iki yol arasında bırak: dağcı fırtınada ışık görüyor, gitsin mi, beklesin mi…" },
+};
+const taslak = (v) => {
+  try {
+    if (v === undefined) return localStorage.getItem("taslak") || "";
+    v ? localStorage.setItem("taslak", v) : localStorage.removeItem("taslak");
+  } catch { /* depolama kapalıysa taslak saklanmaz */ }
+  return "";
+};
+function secim(ad, secenekler, deger, sec, kapali) {
+  const el = h(".secim", { role: "group", "aria-label": ad }, secenekler.map(([v, yazi]) => h("button", { type: "button", "aria-pressed": String(v === deger), "data-v": v, disabled: kapali?.(v), onclick: (e) => {
     for (const b of el.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
     sec(v, e.currentTarget);
   } }, yazi)));
   return el;
 }
 
-function perdeKur() {
-  if ($("perde")) return;
-  Object.assign(secili, { sure: D.wiz.sure, res: D.wiz.res, yayin: D.wiz.yayin, tarz: "" });
-  const alan = h("textarea", { "aria-label": "Video konusu", maxlength: 1500, placeholder: "Konuyu yaz: fırtınada kaybolan yavru tilki, annesinin sesini takip ederek donmuş gölü geçiyor…" });
-  const ekle = h("button.dugme", { type: "button" }, "Senaryoyu yaz, kuyruğa ekle");
-  const rastgele = h("button.dugme.sade", { type: "button" }, "Rastgele, sen karar ver");
+/** Altyazı stilini örneğiyle seçtirir; örnek kareler altyazi.jpg içindedir. */
+function altyaziSec(deger, sec) {
+  const el = h(".yazilar", { role: "group", "aria-label": "Altyazı stili" }, D.altyazilar.map((x) => h("button", { type: "button", title: x.ne, "aria-pressed": String(x.id === deger), onclick: (e) => {
+    for (const b of el.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
+    sec(x.id, x.ad);
+  } }, h(`span.yazi-ornek.y-${x.id}`, { "aria-hidden": "true" }), h("strong", null, x.ad), h("span", null, x.ne))));
+  return el;
+}
+
+let perdeAyari = {};
+/** Ayar Telegram'dan değiştiyse perde de değişir; burada seçilip henüz kullanılmayan ayar ve yazılan konu korunur. */
+function perdeKur(zorla) {
+  if ($("perde")?.classList.contains("mesgul")) return; // senaryo yazılıyor
+  const degisen = Object.keys(D.wiz).filter((k) => D.wiz[k] !== perdeAyari[k]);
+  if ($("perde") && !zorla && degisen.every((k) => D.wiz[k] === secili[k])) return void (perdeAyari = D.wiz);
+  for (const k of degisen) secili[k] = D.wiz[k];
+  perdeAyari = D.wiz;
+  const t = TURLER[secili.tur];
+  const odakta = document.activeElement?.id === "konu";
+  const alan = h("textarea", { id: "konu", "aria-label": "Video konusu", maxlength: secili.tur === "tek" ? 1500 : 1200, placeholder: t.ornek, value: $("konu")?.value ?? taslak() });
+  const ekle = h("button.dugme", { type: "button" }, t.ekle);
+  const rastgele = h("button.dugme.sade", { type: "button" }, t.rastgele);
+  const sure = Math.max(t.enAz, secili.sure);
   const perde = h("form.perde", { id: "perde" },
+    h(".turler", { role: "group", "aria-label": "Ne çekilsin" }, Object.entries(TURLER).map(([k, x]) => h("button", { type: "button", "aria-pressed": String(k === secili.tur), onclick: () => { secili.tur = k; perdeKur(true); $("perde").querySelector(".turler [aria-pressed=true]").focus(); } }, x.ad))),
     alan,
+    t.not ? h("p.perde-not", null, t.not) : null,
     h(".perde-ayar", null,
       secim("Biçim", [["short", "Dikey"], ["video", "Yatay"]], secili.yayin, (v) => (secili.yayin = v)),
-      secim("Süre", [5, 10, 15, 20, 30].map((n) => [n, `${n} sn`]), secili.sure, (v) => (secili.sure = v)),
-      secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], secili.res, (v) => (secili.res = v))
-    ),
-    h(".perde-son", null, ekle, rastgele,
-      h("select.liste", { "aria-label": "Tarz", onchange: (e) => (secili.tarz = e.target.value) }, h("option", { value: "" }, "Tarzı AI seçsin"), D.tarzlar.map((t) => h("option", { value: t.id }, t.ad))))
+      secim("Süre", [5, 10, 15, 20, 30].map((n) => [n, `${n} sn`]), sure, (v) => (secili.sure = v), (v) => v < t.enAz),
+      secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], secili.res, (v) => (secili.res = v)),
+      h("select.liste", { "aria-label": "Altyazı stili", onchange: (e) => (secili.altyazi = e.target.value) }, D.altyazilar.map((x) => h("option", { value: x.id, selected: x.id === secili.altyazi }, `Altyazı: ${x.ad}`))),
+      secili.tur === "tek" ? h("select.liste", { "aria-label": "Tarz", onchange: (e) => (secili.tarz = e.target.value) }, h("option", { value: "" }, "Tarzı AI seçsin"), D.tarzlar.map((x) => h("option", { value: x.id, selected: x.id === secili.tarz }, x.ad))) : null),
+    h(".perde-son", null, ekle, rastgele)
   );
   const uret = (dugme, ek, bekleme) =>
     calis(dugme, async () => {
@@ -198,28 +245,70 @@ function perdeKur() {
       diger.disabled = true;
       dugme.textContent = bekleme;
       perde.classList.add("mesgul");
-      const r = await api("yeni", { ...secili, ...ek });
+      const r = await yaz({ ...secili, ...ek });
       perde.classList.remove("mesgul");
       dugme.textContent = yazi;
       diger.disabled = false;
-      if (!r.ok) {
-        // Rastgele bulunan konu kaybolmasın: yazı alanına düşer, tek dokunuşla yeniden denenir.
-        if (r.konu && !alan.value.trim()) alan.value = r.konu;
-        return haber(r.mesaj, false);
-      }
-      if (!ek.rastgele) alan.value = "";
-      haber([r.mesaj, r.neden, r.kusurlar?.length && `Dikkat: ${r.kusurlar.join(", ")}. İstersen yeniden yazdır.`].filter(Boolean).join("\n"));
-      await tazele();
-      isAc(r.id);
+      if (r.ok && !ek.rastgele) taslak((alan.value = ""));
+      // Rastgele bulunan konu kaybolmasın: yazı alanına düşer, tek dokunuşla yeniden denenir.
+      if (!r.ok && r.konu && !alan.value.trim()) taslak((alan.value = r.konu));
     });
   perde.addEventListener("submit", (e) => e.preventDefault());
-  ekle.addEventListener("click", () => {
+  const konudan = () => {
     if (alan.value.trim()) return uret(ekle, { konu: alan.value }, "Senaryo yazılıyor…");
-    haber("Önce konuyu yaz ya da Rastgele'ye dokun.", false);
+    haber(`Önce konuyu yaz ya da “${t.rastgele}” düğmesine dokun.`, false);
     alan.focus();
-  });
+  };
+  ekle.addEventListener("click", konudan);
+  alan.addEventListener("input", () => taslak(alan.value));
+  alan.addEventListener("keydown", (e) => e.key === "Enter" && (e.ctrlKey || e.metaKey) && konudan());
   rastgele.addEventListener("click", () => uret(rastgele, { rastgele: true }, "Konu ve senaryo bulunuyor…"));
   $("perde-yeri").replaceChildren(perde);
+  if (odakta) alan.focus();
+}
+
+/** Senaryo yazdırır, sonucu bildirir ve yeni işi açar. */
+async function yaz(veri) {
+  const r = await api("yeni", veri);
+  if (!r.ok) {
+    haber(r.mesaj, false);
+    return r;
+  }
+  haber([r.mesaj, r.neden, r.kusurlar?.length && `Dikkat: ${r.kusurlar.join(", ")}. İstersen yeniden yazdır.`].filter(Boolean).join("\n"));
+  dizilerZamani = 0;
+  await tazele();
+  await isAc(r.id, true);
+  return r;
+}
+
+// Gündem fikirleri sekme kapanana kadar saklanır: her bakış yapay zekâ hakkı harcar.
+let gundem = null;
+try {
+  gundem = JSON.parse(sessionStorage.getItem("gundem"));
+} catch { /* depolama kapalı */ }
+const gundemeBak = (dugme) =>
+  calis(dugme, async () => {
+    haber("Bugünün gündemi okunuyor, yarım dakika sürebilir.");
+    const r = await api("gundem");
+    if (!r.ok) return haber(r.mesaj, false);
+    gundem = r;
+    try {
+      sessionStorage.setItem("gundem", JSON.stringify(r));
+    } catch { /* aynı */ }
+    haber("Fikirler hazır, en güçlüsü başta.");
+    ciz();
+  });
+function gundemBolumu() {
+  const bak = (yazi) => h("button.dugme.sade.kucuk", { onclick: (e) => gundemeBak(e.currentTarget) }, yazi);
+  return h("section", null,
+    h(".bolum-bas", null, h("div", null, h("h2.orta", null, "Bugünün gündemi"), h("p", null, gundem ? `Kaynak: ${gundem.kaynak}. Fikirler özgün, gerçek kişi ve marka geçmez.` : "Türkiye'de bugün konuşulanlardan özgün video fikirleri çıkarır.")), bak(gundem ? "Başka fikirler" : "Fikirleri getir")),
+    gundem ? h("ol.isler", null, gundem.fikirler.map((f, i) => h("li.is", null,
+      h("span.is-no", null, i + 1),
+      h(".fikir", null, h("p", null, f.fikir), h("span", null, [f.gundem, f.bag].filter(Boolean).join(": "))),
+      h(".oklar", null, h("button.dugme.sade.kucuk", { onclick: (e) => calis(e.currentTarget, async () => {
+        haber("Senaryo yazılıyor, yarım dakika sürebilir.");
+        await yaz({ sure: secili.sure, res: secili.res, yayin: secili.yayin, altyazi: secili.altyazi, konu: f.fikir, tarz: f.tarz });
+      }) }, "Bunu yaz"))))) : null);
 }
 
 function sahneCiz() {
@@ -300,9 +389,9 @@ const DURUM_ADI = { yayinda: "Yayında", onay: "Onay bekliyor", gizli: "Gizli", 
 function seritKaresi(k, i) {
   const canli = D.uretim?.id === k.id;
   return h(`button.kare${k.yayin === "video" ? ".yatay" : ""}`, { onclick: () => isAc(k.id) },
-    h("span.kare-kod", null, h("span", null, canli ? `%${D.uretim.yuzde}` : `Sıra ${i + 1}`), h("span", null, `${k.sure} sn, ${kalite(k.res)}`)),
+    h("span.kare-kod", null, h("span", null, canli ? `%${D.uretim.yuzde}` : `Sıra ${i + 1}`), h("span", null, `${sureYaz(Number(k.sure))}, ${kalite(k.res)}`)),
     kapak(".kare-ic", { baslik: k.baslik, tarz: k.tarz, no: i + 1 }),
-    h("span.kare-alt", null, canli ? "Şu an çekiliyor" : bicimAdi(k.yayin))
+    h("span.kare-alt", null, canli ? "Şu an çekiliyor" : isTuru(k) || bicimAdi(k.yayin))
   );
 }
 const videoKaresi = (v) =>
@@ -335,11 +424,13 @@ function studyo() {
     onay.length ? h(".baslat", null, h("div", null, h("strong", null, `${onay.length} video onayını bekliyor`), h("span", null, "İzle, beğenirsen herkese aç.")), h("button.dugme", { onclick: () => { suzgec = "onay"; location.hash = "videolar"; } }, "Onay bekleyenleri aç")) : null,
     D.kuyruk.length ? h("section", null, h(".bolum-bas", null, h("h2.orta", null, "Sıradaki çekimler"), h("a.dugme.sade.kucuk", { href: "#kuyruk" }, "Kuyruğu düzenle")), h(".serit", null, D.kuyruk.map(seritKaresi))) : null,
     jenerik(),
+    gundemBolumu(),
     son.length ? h("section", null, h(".bolum-bas", null, h("h2.orta", null, "Son videolar"), h("a.dugme.sade.kucuk", { href: "#videolar" }, "Hepsini gör")), h(".serit", null, son.map(videoKaresi))) : null,
   ];
 }
 
 // ───────── Kuyruk ─────────
+const isTuru = (k) => (k.film ? `Film, ${k.film} bölüm` : k.dizi ? `${k.dizi.ad}, ${k.dizi.bolum}. bölüm` : k.secim ? `İzleyici seçiyor, ${k.secim}. bölüm` : "");
 function kuyruk() {
   const n = D.kuyruk.length;
   const satir = (k, i) => {
@@ -348,7 +439,7 @@ function kuyruk() {
     return h(`li.is${canli ? ".canli" : ""}`, null,
       h("span.is-no", null, i + 1),
       h("button.is-ac", { onclick: () => isAc(k.id) }, h("strong", null, k.baslik),
-        h("span", null, canli ? D.uretim.asama : [bicimAdi(k.yayin), `${k.sure} sn`, kalite(k.res), D.tarzlar.find((t) => t.id === k.tarz)?.ad, k.tahmin && `~${Math.round(k.tahmin.dk)} dk`].filter(Boolean).join(", ")),
+        h("span", null, canli ? D.uretim.asama : [isTuru(k), bicimAdi(k.yayin), sureYaz(Number(k.sure)), kalite(k.res), D.tarzlar.find((t) => t.id === k.tarz)?.ad, k.tahmin && `~${Math.round(k.tahmin.dk)} dk`].filter(Boolean).join(", ")),
         canli ? h(".cubuk", { "--y": `${D.uretim.yuzde}%` }, h("i")) : null),
       h(".oklar", null,
         i > 1 ? h("button.ok", { title: "En başa al", "aria-label": "En başa al", onclick: tasi("bas") }, "⇈") : null,
@@ -393,12 +484,13 @@ function alanFormu(ad, alan, id, deger, sinir, bitince) {
   return h(".alan", null, h("label", { for: kutu.id }, h("span", null, ad), sayi), kutu, kaydet);
 }
 
-async function isAc(id) {
+async function isAc(id, sessiz) {
   const r = await api(`is?id=${encodeURIComponent(id)}`);
-  if (!r.ok) return haber(r.mesaj, false);
+  if (!r.ok) return void (sessiz || haber(r.mesaj, false));
   const k = r.is;
   const canli = D.uretim?.id === k.id;
   const kilitli = canli || k.hazir_video;
+  const sabit = kilitli || k.bolumler; // film hazır bölümlerden birleşir
   const istek = h("textarea", { id: "a-istek", rows: 1, maxlength: 500, placeholder: "Örneğin: daha komik olsun, finalde robot dans etsin" });
   const yenile = (e) => calis(e.currentTarget, async () => {
     haber("Senaryo yeniden yazılıyor, yarım dakika sürebilir.");
@@ -407,13 +499,18 @@ async function isAc(id) {
     await tazele();
     if (acikCekmece === `is:${id}`) isAc(id);
   });
-  cekmece(`is:${id}`, k.baslik || k.konu, [bicimAdi(k.yayin_turu), `${k.sure || 15} saniye`, kalite(k.cozunurluk), D.tarzlar.find((t) => t.id === k.tarz)?.ad, k.anlatici && `anlatıcı: ${k.anlatici}`].filter(Boolean).join(", "),
+  cekmece(`is:${id}`, k.baslik || k.konu, [bicimAdi(k.yayin_turu), sureYaz(Number(k.sure) || 15), kalite(k.cozunurluk), D.tarzlar.find((t) => t.id === k.tarz)?.ad, k.anlatici && `anlatıcı: ${k.anlatici}`].filter(Boolean).join(", "),
     canli ? h("p", null, "Bu video şu an çekiliyor, değiştirilemez.") : null,
+    k.dizi ? h("p", null, `${k.dizi.ad} dizisinin ${k.dizi.bolum}. bölümü.`) : null,
     h("p.metin", null, k.konu),
+    k.kusurlar?.length && !kilitli ? h("p.uyari", null, `Senaryo denetiminde kalan: ${k.kusurlar.join(", ")}. Yeniden yazdırabilirsin.`) : null,
+    k.bolumler ? h("section", null, h("h3", null, "Filmin bölümleri"), h("ol.sahneler", null, k.bolumler.map((b, i) => h("li", null, h("b", null, i + 1), h("p", null, b.baslik))))) : null,
     k.seslendirmeler?.length ? h("section", null, h("h3", null, "Senaryo"), h("ol.sahneler", null, k.seslendirmeler.map((x, i) => h("li", null, h("b", null, i + 1), h("p", null, x), k.sahne_promptlari?.[i] ? h("details", null, h("summary", null, "Görüntü tarifi"), k.sahne_promptlari[i]) : null)))) : null,
-    kilitli ? null : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
-    kilitli ? null : h("section", null, h("h3", null, "Kalite"), secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], k.cozunurluk || "720p60", (v) => komut(null, `/is_kalite ${k.id} ${v}`, `Kalite ${kalite(v)} oldu.`))),
-    kilitli ? null : h("section", null, h("h3", null, "YouTube metinleri"), alanFormu("Başlık", "baslik", k.id, k.baslik, 100, tazele), h("br"), alanFormu("Açıklama", "aciklama", k.id, k.aciklama, 3000, tazele), h("br"), alanFormu("İlk yorum", "yorum", k.id, k.ilk_yorum, 500, tazele)),
+    k.secim ? h("section", null, h("h3", null, "İzleyici seçecek"), yollar(k.secim)) : null,
+    sabit ? null : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
+    sabit ? null : h("section", null, h("h3", null, "Altyazı"), altyaziSec(k.altyazi || "oto", (v, ad) => komut(null, `/is_altyazi ${k.id} ${v}`, `Altyazı ${ad} oldu.`))),
+    sabit ? null : h("section", null, h("h3", null, "Kalite"), secim("Kalite", [["720p60", "720p"], ["1080p60", "1080p"], ["4K60", "4K"]], k.cozunurluk || "720p60", (v) => komut(null, `/is_kalite ${k.id} ${v}`, `Kalite ${kalite(v)} oldu.`))),
+    kilitli ? null : h("section", null, h("h3", null, "YouTube metinleri"), alanFormu("Kapak yazısı (2-4 kelime)", "kapak", k.id, k.kapak, 40, tazele), h("br"), alanFormu("Başlık", "baslik", k.id, k.baslik, 100, tazele), h("br"), alanFormu("Açıklama", "aciklama", k.id, k.aciklama, 3000, tazele), h("br"), alanFormu("İlk yorum", "yorum", k.id, k.ilk_yorum, 500, tazele)),
     canli ? null : h(".dugmeler", null, h("button.dugme.kirmizi", { onclick: async (e) => {
       const d = e.currentTarget;
       if (!(await sor("Bu iş silinsin mi?", "Senaryosu kuyruktan kalkar, geri gelmez.", "Sil", true))) return;
@@ -453,6 +550,73 @@ async function videoAc(id) {
     v.aciklama === undefined ? null : h("section", null, h("h3", null, "YouTube metinleri"), alanFormu("Başlık", "ytbaslik", v.videoId, v.baslik, 100, kanalTazele), h("br"), alanFormu("Açıklama", "ytaciklama", v.videoId, v.aciklama, 4500, kanalTazele)),
     v.durum === "yayinda" && v.videoId ? h(".dugmeler", null, h("button.dugme.kirmizi", { onclick: async (e) => { const d = e.currentTarget; if (await sor("Video gizlensin mi?", "İzleyiciler göremez. İstediğin zaman yeniden açabilirsin.", "Gizliye al", true)) dene(`/yt_gizle ${v.videoId} evet`, "Video gizliye alındı.")({ currentTarget: d }); } }, "Gizliye al")) : null
   );
+}
+
+// ───────── Diziler ─────────
+const yollar = (x, oy, kazanan) => {
+  const toplam = oy ? oy.A + oy.B : 0;
+  return h(".yollar", null, [["A", x.a], ["B", x.b]].map(([harf, yol]) => h(`.yol${kazanan === harf.toLowerCase() ? ".onde" : ""}`, { "--y": `${toplam ? (100 * oy[harf]) / toplam : 0}%` }, h("b", null, harf), h("span", null, yol), oy ? h("strong", null, `${say(oy[harf])} oy`) : null)));
+};
+const dizilerKomutu = async (dugme, metin, tamam) => {
+  const r = await komut(dugme, metin, tamam);
+  await dizilerTazele();
+  return r;
+};
+
+function diziAc(id) {
+  const d = DZ?.diziler?.find((x) => x.id === id);
+  if (!d) return haber("Bu dizi artık kayıtlı değil.", false);
+  const no = (d.bolumler.at(-1)?.no || 0) + 1;
+  const konu = h("textarea", { id: "a-bolum", rows: 2, maxlength: 1200, placeholder: "Örneğin: kayıp haritayı bulsun" });
+  cekmece(`dizi:${id}`, d.ad, [`${d.bolumler.length} bölüm`, D.tarzlar.find((t) => t.id === d.tarz)?.ad, d.anlatici && `anlatıcı: ${d.anlatici}`].filter(Boolean).join(", "),
+    h("section", null, h("h3", null, `${no}. bölüm`), h(".alan", null, h("label", { for: "a-bolum" }, "Ne olsun? Boş bırakırsan hikâyeyi yapay zekâ sürdürür."), konu,
+      h("button.dugme", { onclick: (e) => calis(e.currentTarget, async () => {
+        haber(`${no}. bölüm yazılıyor, yarım dakika sürebilir.`);
+        await yaz({ tur: "dizi", dizi: d.id, konu: konu.value });
+      }) }, `${no}. bölümü yaz`))),
+    d.bolumler.length ? h("section", null, h("h3", null, "Şimdiye kadar"), h("ol.sahneler", null, d.bolumler.map((b) => h("li", null, h("b", null, b.no), h("p", null, b.baslik, b.kuyrukta ? h("button.satir-ici", { onclick: () => isAc(b.kuyrukta) }, "kuyrukta, aç") : null), b.ozet ? h("details", null, h("summary", null, "Ne oldu?"), b.ozet) : null)))) : null,
+    h("section", null, h("h3", null, "Dizinin adı"), alanFormu("Ad", "dizi", d.id, d.ad, 40, dizilerTazele)),
+    h(".dugmeler", null, h("button.dugme.kirmizi", { onclick: async (e) => {
+      const b = e.currentTarget;
+      if (await sor("Dizi silinsin mi?", "Yalnız dizi kaydı silinir. Videoların ve kuyruktaki bölümlerin durur.", "Diziyi sil", true) && (await dizilerKomutu(b, `/dizi_sil ${d.id} evet`, "Dizi silindi."))?.ok) $("cekmece").close();
+    } }, "Diziyi sil"))
+  );
+}
+
+function dizilerSayfasi() {
+  if (!DZ) return [h(".bolum-bas", null, h("h2", null, "Diziler")), h(".bos", null, h("strong", null, "Bölümler ve oylar geliyor…"))];
+  if (DZ.hata) return [h(".bolum-bas", null, h("h2", null, "Diziler")), h(".bos", null, h("strong", null, "Diziler okunamadı"), DZ.hata, h("br"), h("button.dugme", { onclick: (e) => calis(e.currentTarget, dizilerTazele) }, "Tekrar dene"))];
+  const yeni = (tur) => () => { secili.tur = tur; perdeKur(true); location.hash = "studyo"; };
+  const dizi = (d) => {
+    const son = d.bolumler.at(-1);
+    return h("button.dizi", { onclick: () => diziAc(d.id), "--t1": TONLAR[d.tarz] || "#4a3218" },
+      h("b", { "aria-hidden": "true" }, d.bolumler.length), h("strong", null, d.ad),
+      h("span", null, son ? `Son bölüm: ${son.baslik}` : "Bölümü yok, ilkini yazdır."));
+  };
+  const devam = (x, harf) => (e) => {
+    haber(`${x.bolum + 1}. bölüm yazılıyor, yarım dakika sürebilir.`);
+    return dizilerKomutu(e.currentTarget, `/secim_devam ${x.id} ${harf}`, `${x.bolum + 1}. bölüm kuyruğa eklendi.`);
+  };
+  const oylama = (x) => h("li.oylama", null,
+    h("div", null, h("strong", null, x.baslik), h("p", null, !x.yayinda ? "Henüz yayında değil; yayınlanınca yorumlardaki A ve B'ler sayılır." : x.oy?.hata ? `Yorumlar okunamadı: ${x.oy.hata}` : !x.oy ? "Son 5 bölümün oyları sayılır." : x.oy.A + x.oy.B ? (x.kazanan ? "Önde olan yolun devamını yazabilirsin." : "Berabere, kararı sen ver.") : "Henüz oy yok. Beklemek istemezsen kararı sen ver.")),
+    yollar(x, x.oy && !x.oy.hata ? x.oy : null, x.kazanan),
+    x.yayinda ? h(".dugmeler", null, (x.kazanan ? [x.kazanan] : ["a", "b"]).map((harf) => h("button.dugme.sade.kucuk", { onclick: devam(x, harf) }, `${harf.toUpperCase()} yolunun devamını yaz`))) : null);
+  const f = DZ.film;
+  const secilen = f.bolumler.filter((b) => b.secili).length;
+  return [
+    h("section", null, h(".bolum-bas", null, h("h2", null, "Diziler"), h("p", null, "Aynı kahraman, aynı anlatıcı. Her bölüm öncekini hatırlar.")),
+      DZ.diziler.length ? h(".diziler", null, DZ.diziler.map(dizi), h("button.dizi.bos-dizi", { onclick: yeni("dizi") }, h("strong", null, "Yeni dizi"), h("span", null, "Kahramanını anlat ya da bana bırak.")))
+        : h(".bos", null, h("strong", null, "Henüz dizin yok"), "Bir kahraman düşün, hikâyesi bölüm bölüm sürsün. Bitmiş bir videonun devamını da Videolar'dan yazdırabilirsin.", h("br"), h("button.dugme", { onclick: yeni("dizi") }, "İlk diziyi kur"))),
+    h("section", null, h(".bolum-bas", null, h("div", null, h("h2.orta", null, "İzleyici seçiyor"), h("p", null, "Video iki yolun arasında biter, yorumlar sonraki bölümü belirler.")), h("button.dugme.sade.kucuk", { onclick: yeni("secim") }, "Yeni hikâye")),
+      DZ.secimler.length ? h("ul.oylamalar", null, DZ.secimler.map(oylama)) : h("p.metin", null, "Şu an oylamada bölüm yok.")),
+    h("section", null, h(".bolum-bas", null, h("div", null, h("h2.orta", null, "Uzun film"), h("p", null, "Bitmiş bölümler yeniden çekilmeden tek videoda birleşir.")),
+      secim("Kaç günün bölümleri", [[7, "7 gün"], [14, "14 gün"], [30, "30 gün"]], f.gun, (v) => { filmGun = v; dizilerTazele(); })),
+      f.bolumler.length ? h("ul.film", null, f.bolumler.map((b) => h("li", null, h("button", { "aria-pressed": String(b.secili), onclick: (e) => calis(e.currentTarget, async () => { const r = await api("komut", { komut: `/film_sec ${b.id} ${f.gun}` }); if (!r.ok) haber(r.mesaj, false); await dizilerTazele(); }) }, h("span.kutu", { "aria-hidden": "true" }, b.secili ? "✓" : ""), h("span", null, b.baslik), h("small", null, sureYaz(b.sn)))))) : h("p.metin", null, `Son ${f.gun} günde biten video yok.`),
+      f.kuyrukta ? h("p", null, "Kuyrukta bekleyen bir film var. ", h("button.satir-ici", { onclick: () => isAc(f.kuyrukta) }, "Filmi aç"))
+        : secilen >= 2 ? h(".dugmeler", null, h("button.dugme", { onclick: (e) => { haber("Filmin başlığı ve açıklaması yazılıyor."); dizilerKomutu(e.currentTarget, `/film_kur ${f.gun}`, "Film kuyruğa eklendi."); } }, `Filmi hazırla: ${secilen} bölüm, ${sureYaz(f.sn)}`))
+          : f.bolumler.length ? h("p.metin", null, "Film için en az 2 bölüm seç.") : null,
+      f.sigmayan ? h("p.metin", null, `${f.sigmayan} eski bölüm sığmadı: film en çok 13 dakika olabilir.`) : null),
+  ];
 }
 
 // ───────── Videolar ─────────
@@ -565,6 +729,7 @@ function ayarlar() {
       satir("Günlük rapor", "Üretim, harcama ve kanal özeti Telegram'a gelir.", ayarSec("Günlük rapor saati", saatler, D.ayar.rapor, "/rapor_ayar")),
       satir("Üretim hatırlatması", "Telegram'a başlatma düğmesi gelir; pod kendiliğinden açılmaz.", ayarSec("Hatırlatma saati", saatler, D.ayar.hatirlat, "/hatirlat")),
       satir("Düşük bakiye uyarısı", "Bakiye bu tutarın altına inince bir kez haber verir.", ayarSec("Uyarı sınırı", [[1, "$1"], [2, "$2"], [5, "$5"], [10, "$10"], [null, "Kapalı"]], D.ayar.uyari, "/uyari"))),
+    h("section", null, h("h2.orta", null, "Altyazı stili"), h("p.metin", null, "Bundan sonra eklenen videolarda geçerli."), altyaziSec(D.wiz.altyazi, (v, ad) => komut(null, `/altyazi ${v}`, `Yeni videolarda altyazı: ${ad}.`))),
     h("section", null, h("h2.orta", null, "Pod ve üretim"),
       D.pod ? satir("RunPod bakiyesi", `${para(D.pod.bakiye)}, şu an saatte ${para(D.pod.saatlik)} harcanıyor.`, h("a.dugme.sade.kucuk", { href: "https://www.runpod.io/console/user/billing", target: "_blank", rel: "noopener" }, "Bakiye yükle")) : satir("RunPod yanıt vermiyor", "Pod durumu okunamadı, birazdan yeniden denenecek."),
       D.pod && (D.pod.liste.length ? D.pod.liste.map(pod) : satir("Pod", "Açık pod yok. Üretimi başlatınca açılır, iş bitince kapanır.")),
@@ -590,7 +755,7 @@ function ayarlar() {
 }
 
 // ───────── Çizim ─────────
-const SAYFALAR = { studyo, kuyruk, videolar: videolarSayfasi, rakamlar, ayarlar };
+const SAYFALAR = { studyo, kuyruk, diziler: dizilerSayfasi, videolar: videolarSayfasi, rakamlar, ayarlar };
 let cizilen = "";
 function ciz() {
   if (!D || !oturum) return;
@@ -601,8 +766,9 @@ function ciz() {
   const acik = D.pod?.liste.some((p) => p.acik);
   $("ust-durum").replaceChildren(h(`span.isaret${acik ? ".acik" : ""}`), acik ? "Pod açık" : "Pod kapalı", D.pod ? `, ${para(D.pod.bakiye)}` : "");
   sahneCiz();
+  if (ad === "diziler" && Date.now() - dizilerZamani > 120000) dizilerTazele();
   // Değişmeyen bölüm yeniden kurulmaz: kaydırma, odak ve kapaklar yerinde kalır.
-  const anahtar = JSON.stringify([ad, D, K, suzgec, saglik, gun(Date.now())]);
+  const anahtar = JSON.stringify([ad, D, K, DZ, gundem, suzgec, saglik, gun(Date.now())]);
   if (anahtar === cizilen) return;
   const ayniSayfa = cizilen.startsWith(`["${ad}"`);
   cizilen = anahtar;
@@ -613,7 +779,7 @@ function ciz() {
 
 function kapi(mesaj) {
   clearTimeout(zamanlayici);
-  D = K = null;
+  D = K = DZ = null;
   cizilen = "";
   if ($("cekmece").open) $("cekmece").close();
   govde.classList.remove("yukleniyor", "uretiyor");
@@ -638,8 +804,14 @@ async function basla() {
     const b = h("script", { src: "https://telegram.org/js/telegram-web-app.js" });
     b.addEventListener("load", () => {
       const w = window.Telegram?.WebApp;
-      w?.ready();
-      w?.expand();
+      if (!w) return;
+      w.ready();
+      w.expand();
+      if (w.isVersionAtLeast("6.9")) for (const renk of ["setHeaderColor", "setBackgroundColor"]) w[renk]("#080706");
+      if (w.isVersionAtLeast("7.7")) w.disableVerticalSwipes(); // sayfayı kaydırmak siteyi kapatmasın
+      // Telegram'ın geri düğmesi açık çekmeceyi kapatır.
+      w.BackButton.onClick(() => $("cekmece").close());
+      new MutationObserver(() => ($("cekmece").open ? w.BackButton.show() : w.BackButton.hide())).observe($("cekmece"), { attributeFilter: ["open"] });
     });
     document.head.append(b);
   }

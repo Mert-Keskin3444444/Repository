@@ -6,6 +6,11 @@
  * Giriş: Telegram içinden açılınca Telegram'ın imzası, tarayıcıda /site komutunun verdiği tek kullanımlık bağlantı.
  * Adres herkese açıktır: girişsiz hiçbir uç veri vermez, hiçbir komut çalışmaz.
  */
+import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from "./dizi.js";
+import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
+import { bolumler as filmBolumleri } from "./film.js";
+import { ALTYAZILAR, altyaziMi } from "./gorunum.js";
+import { gundemOku, trendFikirleri } from "./trend.js";
 import { ALANLAR, ayarlar, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
@@ -21,11 +26,14 @@ const IZINLI = [
   `/uret_yenile ${KIMLIK}`, "/uret_baslat", `/tekrar ${KIMLIK}`, `/devam ${KIMLIK}`, `/yukle_tekrar ${KIMLIK}`,
   `/kapat ${KIMLIK} evet`, "/hepsinikapat", "/link", "/sistem", "/yayin_mod (auto|manuel)", "/otofabrika (ac [135]|kapat)",
   `/yayinla ${VIDEO}`, `/yt_gizle ${VIDEO} evet`, `/zamanla ${VIDEO} (iptal|\\d{10})`,
+  `/altyazi (${Object.keys(ALTYAZILAR).join("|")})`, `/is_altyazi ${KIMLIK} (${Object.keys(ALTYAZILAR).join("|")})`,
+  `/dizi_sil ${KIMLIK} evet`, `/secim_devam ${KIMLIK} [ab]`, `/film_sec ${KIMLIK} (7|14|30)`, "/film_kur (7|14|30)",
   "/(rapor_ayar|hatirlat) (9|12|18|21|kapat)", "/uyari (1|2|5|10|kapat)",
 ].map((k) => new RegExp(`^${k}$`));
 
 const yanit = (veri, status = 200) => Response.json(veri, { status, headers: { "Cache-Control": "no-store" } });
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+const adi = (x) => x.replace(/^[^\p{L}\d]+/u, ""); // baştaki emoji Telegram içindir
 const simdiSn = () => Math.floor(Date.now() / 1000);
 
 async function hmac(anahtar, metin) {
@@ -104,7 +112,8 @@ async function durum(o) {
     uretim: uretiyor ? { id: u.id, baslik: u.baslik, asama: u.asama, ts: u.ts, yuzde: yuzde(u.asama) } : null,
     kuyruk: kuyruk.map((k) => ({
       id: k.id, baslik: k.baslik || kisa(k.konu, 90), konu: kisa(k.konu, 300), tarz: k.tarz || "", sure: k.sure || 15,
-      res: k.cozunurluk || "720p60", yayin: k.yayin_turu || "short", hazir: Boolean(k.hazir_video), tahmin: ortalama(gecmis, k),
+      res: k.cozunurluk || "720p60", yayin: k.yayin_turu || "short", hazir: Boolean(k.hazir_video),
+      dizi: k.dizi ? { ad: k.dizi.ad, bolum: k.dizi.bolum } : null, secim: k.secim?.bolum || 0, film: k.bolumler?.length || 0, tahmin: ortalama(gecmis, k),
     })),
     gecmis,
     pod: h && {
@@ -120,8 +129,9 @@ async function durum(o) {
     fabrika: fabrika === "on" ? Number(kalan) || 0 : 0,
     plan,
     ayar,
-    wiz: { sure: wiz.sure, res: wiz.res, yayin: wiz.yayin },
-    tarzlar: Object.entries(a.TARZLAR).map(([id, t]) => ({ id, ad: t.ad.replace(/^[^\p{L}\d]+/u, "") })),
+    wiz: { sure: wiz.sure, res: wiz.res, yayin: wiz.yayin, altyazi: altyaziMi(wiz.altyazi) ? wiz.altyazi : "oto" },
+    altyazilar: Object.entries(ALTYAZILAR).map(([id, x]) => ({ id, ad: adi(x.ad), ne: x.ne })),
+    tarzlar: Object.entries(a.TARZLAR).map(([id, t]) => ({ id, ad: adi(t.ad) })),
     gunluk,
   };
 }
@@ -139,6 +149,40 @@ async function kanal(o) {
       gizlilik: x.status?.privacyStatus || "private", izlenme: Number(x.statistics?.viewCount || 0), begeni: Number(x.statistics?.likeCount || 0), yorum: Number(x.statistics?.commentCount || 0),
     })),
   };
+}
+
+/** Diziler sayfası: aynı kahramanlı diziler, izleyici oylaması ve filme girebilecek bölümler. */
+async function diziler(o, gun) {
+  const { env, a } = o;
+  const [liste, kuyruk, gecmis, acik, film] = await Promise.all([dizileriOku(o), a.kuyrukOku(env), a.kvGet(env, "uretim_gecmis", [], "json"), acikSecimler(o), filmBolumleri(o, gun)]);
+  const kuyrukta = (d, b) => kuyruk.find((k) => k.id === b.id || (k.dizi?.id === d.id && k.dizi.bolum === b.no))?.id || "";
+  const yayinda = acik.filter((x) => x.k?.durum === "yayinda").slice(-5); // her sayım YouTube'a ayrı istektir
+  const token = yayinda.length ? await a.ytAccessToken(env) : null;
+  const oylar = new Map(await Promise.all(yayinda.map(async ({ s, k }) => [s.id, token ? await oySay(token, k.videoId, s) : { A: 0, B: 0, hata: "YouTube bağlantısı yenilenemedi." }])));
+  const secili = new Set(film.secili.map((k) => k.id));
+  const sn = (k) => Number(k.sure) || 15;
+  return {
+    diziler: liste.reverse().map((d) => ({
+      id: d.id, ad: d.ad, tarz: d.tarz, anlatici: d.anlatici || "", karakter: d.karakter || "",
+      bolumler: yasayanBolumler(d, kuyruk, gecmis).map((b) => ({ no: b.no, id: b.id, baslik: b.baslik.replace(/ \| Bölüm \d+$/, ""), ozet: b.ozet || "", kuyrukta: kuyrukta(d, b) })),
+    })),
+    secimler: acik.reverse().map(({ s, k }) => {
+      const oy = oylar.get(s.id) || null;
+      return { id: s.id, bolum: s.bolum, baslik: s.baslik, fikir: s.fikir, a: s.a, b: s.b, videoId: k?.videoId || "", yayinda: k?.durum === "yayinda", oy, kazanan: oy ? kazanan(oy) : "" };
+    }),
+    film: {
+      gun, sigmayan: film.sigmayan, sn: film.secili.reduce((t, k) => t + sn(k), 0), kuyrukta: kuyruk.find((k) => k.bolumler)?.id || "",
+      bolumler: film.hepsi.map((k) => ({ id: k.id, baslik: k.baslik, sn: sn(k), secili: secili.has(k.id) })),
+    },
+  };
+}
+
+async function gundem(o) {
+  const { kaynak, liste } = await gundemOku();
+  if (!liste.length) return { ok: false, mesaj: "Gündem şu an okunamadı. Birazdan tekrar dene." };
+  const fikirler = await trendFikirleri(o, liste);
+  if (!fikirler.length) return { ok: false, mesaj: "Gündem okundu ama uygun, özgün bir fikir çıkmadı. Birazdan tekrar dene." };
+  return { ok: true, kaynak, fikirler: fikirler.map((f) => ({ fikir: f.fikir, tarz: f.tarz, gundem: f.gundem, bag: f.bag })) };
 }
 
 // ───────── Yazma ─────────
@@ -162,6 +206,9 @@ async function komut(o, metin) {
   if (!IZINLI.some((k) => k.test(metin))) return { ok: false, mesaj: "Bu işlem siteden yapılamaz." };
   const y = yakalayan(o);
   await o.a.dugmeCalistir(metin, y.o.env, o.chatId, 1);
+  // Bu ikisi liste ekranıyla döner; listedeki bir video adı ("... bulunamadı") hata sanılmasın.
+  const liste = y.mesajlar.at(-1);
+  if (/^\/(film_sec|dizi_sil) /.test(metin) && /^(🎞|📺)/u.test(liste)) return { ok: true, mesaj: liste };
   // Hiç yanıt yoksa çift basma kilidi devrededir: aynı işlem Telegram'dan ya da başka sekmeden sürüyor.
   return y.mesajlar.length ? sonuc(y.mesajlar) : { ok: false, mesaj: "Bu işlem zaten sürüyor, birazdan sonucu görünür." };
 }
@@ -174,6 +221,26 @@ async function duzenle(o, { alan, id, metin }) {
   return sonuc(y.mesajlar);
 }
 
+async function diziAdi(o, { id, metin }) {
+  if (!new RegExp(`^${KIMLIK}$`).test(id) || !String(metin || "").trim()) return { ok: false, mesaj: "Boş bırakılamaz." };
+  const y = yakalayan(o);
+  if (!(await diziYaniti(y.o, `📺 Dizi adı • #${id}\n`, String(metin).trim()))) return { ok: false, mesaj: "Ad / işaretiyle başlayamaz." };
+  const s = sonuc(y.mesajlar);
+  return { ok: s.ok, mesaj: s.mesaj.split("\n")[0] };
+}
+
+/** Yeni dizi, dizinin sıradaki bölümü (g.dizi) ya da izleyicinin seçtiği hikâye: Telegram'daki akışın aynısı. */
+async function yeniBolum(o, g, konu) {
+  const y = yakalayan(o);
+  const eskiler = new Set((await o.a.kuyrukOku(o.env)).map((k) => k.id));
+  if (g.tur === "secim") await secimBaslat(y.o, konu);
+  else if (g.dizi) await diziSurdur(y.o, String(g.dizi), konu);
+  else await diziBaslat(y.o, konu);
+  const yeni = (await o.a.kuyrukOku(o.env)).find((k) => !eskiler.has(k.id) && (k.dizi || k.secim));
+  if (!yeni) return { ok: false, mesaj: (y.mesajlar.at(-1) || "Bölüm yazılamadı.").split("\n")[0] };
+  return { ok: true, id: yeni.id, mesaj: `${yeni.dizi ? `${yeni.dizi.ad}, ${yeni.dizi.bolum}. bölüm` : "İki yollu hikâye"} kuyruğa eklendi.`, kusurlar: yeni.kusurlar || [] };
+}
+
 async function yeniVideo(o, g) {
   const { env, a } = o;
   if ((await a.kuyrukOku(env)).length >= 30) return { ok: false, mesaj: "Kuyruk dolu (30 iş). Önce birkaçını üret veya sil." };
@@ -184,14 +251,18 @@ async function yeniVideo(o, g) {
   let sure = [5, 10, 15, 20, 30].includes(g.sure) ? g.sure : kayitli.sure;
   let yayin = ["short", "video"].includes(g.yayin) ? g.yayin : kayitli.yayin;
   let neden = "";
-  if (g.rastgele) ({ fikir: konu, tarz, sure, yayin, neden } = await a.ajansKarari(env, 8000, yayin));
-  else {
-    if (!konu) return { ok: false, mesaj: "Önce konuyu yaz." };
-    // Seçimler Telegram'daki sihirbazla ortaktır; yalnız değişen yazılır (KV'nin günlük yazma sınırı var).
-    for (const [k, v] of [["sure", sure], ["yayin", yayin]]) if (kayitli[k] !== v) await env.CHAT_MEMORY.put(`wiz_${k}`, String(v));
+  const altyazi = altyaziMi(g.altyazi) ? g.altyazi : kayitli.altyazi;
+  const bolum = ["dizi", "secim"].includes(g.tur);
+  if (!g.rastgele && !g.dizi && !konu) return { ok: false, mesaj: "Önce konuyu yaz." };
+  // Seçimler Telegram'daki sihirbazla ortaktır; yalnız değişen yazılır (KV'nin günlük yazma sınırı var).
+  for (const [k, v] of [["res", res], ["altyazi", altyazi], ["yayin", yayin], ...(g.rastgele && !bolum ? [] : [["sure", sure]])]) if (kayitli[k] !== v) await env.CHAT_MEMORY.put(`wiz_${k}`, String(v));
+  if (bolum) {
+    // Kayıt KV'de bu istekte henüz görünmeyebilir: seçilen ayar doğrudan verilir.
+    const ayarli = { ...o, a: { ...a, sihirbazAyar: async () => ({ ...kayitli, sure, res, yayin, altyazi, sahne: Math.ceil(sure / 5) }) } };
+    return yeniBolum(ayarli, g, g.rastgele ? "" : konu);
   }
-  if (res !== kayitli.res) await env.CHAT_MEMORY.put("wiz_res", res);
-  const ayar = { ...kayitli, sure, res, yayin, sahne: Math.ceil(sure / 5) };
+  if (g.rastgele) ({ fikir: konu, tarz, sure, yayin, neden } = await a.ajansKarari(env, 8000, yayin));
+  const ayar = { ...kayitli, sure, res, yayin, altyazi, sahne: Math.ceil(sure / 5) };
   const paket = await a.uretimPaketi(env, konu, tarz, ayar);
   if (!paket) return { ok: false, mesaj: "Senaryo şu an tamamlanamadı, kuyruğa eklenmedi. Birazdan tekrar dene.", konu };
   const { is, sira } = await a.isEkle(env, konu, tarz, ayar, paket);
@@ -219,6 +290,10 @@ export async function siteIstegi(request, env, ortam) {
         return yanit({ ok: true, ...(await durum(o)) });
       case "GET kanal":
         return yanit({ ok: true, ...(await kanal(o)) });
+      case "GET diziler":
+        return yanit({ ok: true, ...(await diziler(o, [7, 14, 30].includes(Number(id)) ? Number(id) : 7)) });
+      case "GET gundem":
+        return yanit(await gundem(o));
       case "GET is": {
         const is = (await o.a.kuyrukOku(env)).find((k) => String(k.id) === id);
         return is ? yanit({ ok: true, is }) : yanit({ ok: false, mesaj: "Bu iş artık kuyrukta değil." }, 404);
@@ -230,7 +305,7 @@ export async function siteIstegi(request, env, ortam) {
       case "POST komut":
         return yanit(await komut(o, String(govde.komut || "")));
       case "POST duzenle":
-        return yanit(await duzenle(o, govde));
+        return yanit(await (govde.alan === "dizi" ? diziAdi : duzenle)(o, govde));
       case "POST yeni":
         return yanit(await yeniVideo(o, govde));
     }

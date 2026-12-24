@@ -22,7 +22,7 @@ const topla = (d) => d.reduce((t, k) => t + bolumSn(k), 0);
 const ist = () => new Date(Date.now() + 3 * 3600000);
 
 /** Son `gun` günün filme girebilecek bölümleri, eskiden yeniye. Sınırı aşarsa en eskiler düşer. */
-async function bolumler(o, gun) {
+export async function bolumler(o, gun) {
   const [gecmis, haric] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, HARIC, [])]);
   const adaylar = gecmis.filter((k) => k.durum !== "hata" && !String(k.id).startsWith("film_") && k.ts >= Date.now() - gun * 86400000).sort((x, y) => y.ts - x.ts).slice(0, EN_COK_BOLUM);
   const secili = [];
