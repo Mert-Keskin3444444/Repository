@@ -153,7 +153,7 @@ export async function gecmiseYaz(o, is, body) {
     dk: Number(dk) || 0,
     usd: Number(usd) || 0,
     ts: Date.now(),
-    ...(is?.kurgu ? { kurgu: is.kurgu } : {}),
+    ...(is && yakinPlanli(is) ? { kurgu: "sinema" } : {}),
     ...(is?.dizi ? { dizi: { id: is.dizi.id, bolum: is.dizi.bolum } } : {}),
   };
   if (is) await yaz(o, `is_yedek:${kayit.id}`, is, YEDEK_SURESI);
@@ -177,12 +177,15 @@ export async function gecmisDurumu(o, videoId, durum) {
   if (plan.some((p) => p.videoId === videoId)) await yaz(o, "yayin_plani", plan.filter((p) => p.videoId !== videoId));
 }
 
+/** İşin videosuna yakın plan kesilecek mi? Kısa videoda ayar "sinema" olsa da senaryoda yakın plan yoktur. */
+const yakinPlanli = (is) => is.kurgu !== "sade" && Boolean(is.ara_cekimler?.length);
+
 /** Aynı kalite, süre ve kurgudaki, yoksa bütün başarılı üretimlerin ortalaması. yalnizAyni: benzeri yoksa null. */
 export function ortalama(gecmis, is, yalnizAyni = false) {
   if (is?.bolumler) return null; // film yeni üretim değildir: video ortalaması onun için geçersiz
   const tam = gecmis.filter((k) => k.dk > 0 && k.durum !== "hata" && !String(k.id).startsWith("film_"));
-  // Kurgu alanı olmayan eski işlerde yakın plan yoktu: "sade" ile aynıdır.
-  const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure) && (k.kurgu === "sinema") === (is.kurgu === "sinema")) : [];
+  // Yakın planlı video daha uzun sürer; geçmişte yalnız onlar "sinema" işaretlidir.
+  const ayni = is ? tam.filter((k) => k.res === is.cozunurluk && Number(k.sure) === Number(is.sure) && (k.kurgu === "sinema") === yakinPlanli(is)) : [];
   const d = (ayni.length || yalnizAyni ? ayni : tam).slice(0, 10);
   return d.length ? { dk: topla(d, (k) => k.dk) / d.length, usd: topla(d, (k) => k.usd) / d.length } : null;
 }
@@ -341,9 +344,9 @@ async function kuyrukEkrani(o, sayfa = 0) {
 
 /** Dizinin ve etkileşimli serinin sesi bölümden bölüme değişmez. */
 const sesiSabit = (is) => Boolean(is.dizi || is.secim);
-/** Sinemadan sadeye her zaman geçilir; geri dönüş yalnız senaryosunda yakın plan yazılmışsa anlamlıdır. */
+/** Yakın planı yazılmamış videoda iki seçenek aynı sonucu verir: düğme gösterilmez. */
 const kurguDugmesi = (is) =>
-  is.kurgu === "sinema" ? [dugme("⚡ Sade Kurgu (hızlı)", `/is_kurgu ${is.id} sade`)] : is.kurgu === "sade" && is.ara_cekimler?.length ? [dugme("🎬 Sinema Kurgusu", `/is_kurgu ${is.id} sinema`)] : [];
+  !is.ara_cekimler?.length ? [] : yakinPlanli(is) ? [dugme("⚡ Sade Kurgu (hızlı)", `/is_kurgu ${is.id} sade`)] : [dugme("🎬 Sinema Kurgusu", `/is_kurgu ${is.id} sinema`)];
 
 async function isKarti(o, id, not = "") {
   const [kuyruk, durum] = await Promise.all([o.a.kuyrukOku(o.env), oku(o, "uretim_durum")]);
@@ -357,7 +360,7 @@ async function isKarti(o, id, not = "") {
     `${uretiliyor ? "⚙️ Şu an üretiliyor, değiştirilemez" : `Sıra ${i + 1}/${kuyruk.length}`} • ${turu(is.yayin_turu)} • ${is.sure || 15} sn • ${e(is.cozunurluk || "720p60")}`,
     [is.tarz && `🎨 ${e(o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
-    [is.kurgu === "sade" ? "⚡ Sade kurgu" : is.kurgu === "sinema" ? "🎬 Sinema kurgusu" : "", is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
+    [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
     "",
     `🎯 ${e(kisa(is.konu, 300))}`,
     is.istek ? `🪄 İsteğin: ${e(kisa(is.istek, 200))}` : null,
