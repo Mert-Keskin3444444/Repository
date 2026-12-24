@@ -1452,11 +1452,11 @@ test("kahraman insan mı hayvan mı, tarifin baş isminden anlaşılır; eklenen
     await b.dokun("/uret kapı");
     return b.kuyruk()[0];
   };
-  for (const x of ["A chef in his fifties holding a live lobster", "A baseball player with a wooden bat", "A farmer with a goat", "A bearded cook, 40, carrying a chicken", "A lean hiker with a robin red scarf", "A lion tamer in a red coat", "A shepherd boy and his dog"])
+  for (const x of ["A chef in his fifties holding a live lobster", "A baseball player with a wooden bat", "A farmer with a goat", "A bearded cook, 40, carrying a chicken", "A lean hiker with a robin red scarf", "A lion tamer in a red coat", "A shepherd boy and his dog", "A raven-haired bride", "A pigeon-toed clerk", "A small jockey"])
     assert.doesNotMatch((await uret(x)).kusurlar.join(), /hayvan/, x);
-  for (const x of ["A mother bear", "A male lion", "A mother duck", "A guard dog with a scar", "A grey wolf one metre tall at the shoulder", "A young elephant calf"])
+  for (const x of ["A mother bear", "A male lion", "A mother duck", "A guard dog with a scar", "A grey wolf one metre tall at the shoulder", "A young elephant calf", "A three-legged dog", "A one-eyed pirate parrot"])
     assert.match((await uret(x)).kusurlar.join(), /hayvanda insan uzvu/, x);
-  for (const [x, y] of [["FBI officer, 40", "An FBI officer, 40 years old"], ["European man, 30", "A European man, 30 years old"], ["Italian chef, 50", "An Italian chef, 50 years old"]])
+  for (const [x, y] of [["FBI officer, 40", "An FBI officer, 40 years old"], ["European man, 30", "A European man, 30 years old"], ["Italian chef, 50", "An Italian chef, 50 years old"], ["unusual man, 40", "An unusual man, 40 years old"], ["university student, 20", "A university student, 20 years old"]])
     assert.ok((await uret(x)).karakter.startsWith(y), x);
 });
 
@@ -1465,6 +1465,36 @@ test("dizide bölümün son görüntüsü eylemdir, ana eşyanın tarifi değil"
   const [karakter, dunya] = ["A small red fox", "A foggy stone pier at dawn"];
   const p = (eylem) => `${karakter}. ${dunya}. Second character: the boy, a thin boy in a green coat. Key object: the lantern, a small brass lantern with red glass. ${eylem} Soft film look.`;
   assert.match(bolumNotu({ karakter, dunya, sahne_promptlari: [p("It runs."), p("It hangs the lantern on the hook.")], seslendirmeler: ["a", "b"] }).son, /It hangs the lantern on the hook/);
+});
+
+test("hayvan yakın planda bir şey tutmaz: o sahne tam boya alınır, tuttuğu ara plan atılır; yalnız başı oynayan yakın plan kalır", async () => {
+  const uret = async (eylem, ara = "") => {
+    const p = { ...paket(3), karakter: "A large golden eagle with brown feathers, a hooked yellow beak, amber eyes and two wide wings folded on its back" };
+    p.sahneler[1].prompt = `${eylem} ${"Wind ruffles the brown feathers while dry grass bends around the old wooden post and dust drifts past in the light. ".repeat(4)}`;
+    p.sahneler[1].ara = ara;
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const ARA = "The thin wire bends and springs back. Macro insert shot of the rusted wire around the post, eye-level, shallow depth of field, gentle push-in";
+  const tutan = await uret("It pulls the wire with its beak. Extreme close-up of its head, 85mm lens, slow push-in.", ARA);
+  assert.match(tutan.sahne_promptlari[1], /A wide full-body shot, 85mm lens/);
+  assert.doesNotMatch(tutan.sahne_promptlari[1], /close-up/i);
+  assert.equal(tutan.ara_cekimler.length, 1);
+  assert.match((await uret("It turns its head and narrows its eyes. Close-up of its head, 85mm lens, push-in.")).sahne_promptlari[1], /Close-up of its head/);
+  assert.ok(!(await uret("It turns its head sharply.", "The eagle grips the wire in its beak and pulls hard. Macro insert shot of the wire in the beak, eye-level, gentle push-in")).ara_cekimler);
+});
+
+test("Türkçe sözde yanlış yazılan büyük I düzelir, kalın ünlülü sözcüğe dokunulmaz", async () => {
+  const p = { ...paket(3), baslik: "Iskelede Kalan Robot Neden Bekliyor?", kapak: "ISKELE KAPISI", aciklama: "Ihtiyar bir robot Iskelede bekliyor. Işık sönünce Irmak taşar mı? Siz olsanız ne yapardınız?" };
+  p.sahneler[1].seslendirme = "Iki dalga arasında kalan Insan sesini yalnız o duyuyordu.";
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret iskele");
+  const [is] = b.kuyruk();
+  assert.equal(is.baslik, "İskelede Kalan Robot Neden Bekliyor?");
+  assert.equal(is.kapak, "İSKELE KAPISI");
+  assert.match(is.aciklama, /^İhtiyar bir robot İskelede bekliyor\. Işık sönünce Irmak/);
+  assert.equal(is.seslendirmeler[1], "İki dalga arasında kalan İnsan sesini yalnız o duyuyordu.");
 });
 
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
