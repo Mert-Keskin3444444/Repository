@@ -15,6 +15,7 @@ sys.path.insert(0, str(KOK / "runpod"))
 
 FONT = "Montserrat ExtraBold"
 BEYAZ, SIYAH = "&HFFFFFF&", "&H000000&"
+EN_AZ_ARA = .06         # iki kelimenin yanması arasındaki en kısa süre (sn)
 GENISLIK = .74          # dikeyde: sağdaki beğen, yorum ve paylaş düğmeleri (yaklaşık son 150 piksel) yazıyı örtmesin
 
 
@@ -130,6 +131,19 @@ def gruplar(kelimeler, en_cok: int, dar=lambda g: False) -> list[list[tuple[floa
     return out
 
 
+def aralikli(kelimeler) -> list[tuple[float, float, str]]:
+    """Tek başına duran çizgi ya da simge okunmaz, önceki kelimeyle yanar. Kelimeler en az EN_AZ_ARA arayla başlar: aynı ana
+    düşen iki yazı birkaç kare üst üste basılıyordu."""
+    out: list[tuple[float, float, str]] = []
+    for t0, t1, k in kelimeler:
+        if out and not re.search(r"\w", k):
+            out[-1] = (out[-1][0], max(out[-1][1], t1), f"{out[-1][2]} {k}")
+            continue
+        t0 = max(t0, out[-1][0] + EN_AZ_ARA) if out else t0
+        out.append((t0, max(t1, t0 + .01), k))
+    return out
+
+
 def _giris(stil: Stil) -> str:
     (ilk, _), *gecis = stil.girisler
     etiket, t = f"\\fscx{ilk}\\fscy{ilk}", 0
@@ -146,6 +160,7 @@ def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int) -> li
         return []
     stil, buyume, px = STILLER[ad], max(y for y, _ in STILLER[ad].girisler) / 100, lambda x: max(1, round(kisa * x))
     buyuk = lambda g: [shorts.esc(shorts.tr_upper(w[2])) for w in g]
+    kelimeler = aralikli(kelimeler)
     out, grp = [], gruplar(kelimeler, stil.grup, lambda g: satir_bol(buyuk(g), boy, en, buyume)[1] < boy)
     for gi, g in enumerate(grp):
         son = grp[gi + 1][0][0] if gi + 1 < len(grp) else g[-1][1] + .5
