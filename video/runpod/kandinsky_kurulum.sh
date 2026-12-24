@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# YALNIZ KIYAS İÇİN: Kandinsky 6.0 Pro Distill (29B, MIT lisansı) INT8. Üretim hattı kullanmaz, otonom_daemon çağırmaz.
-# ~45 GB ağırlık ağ diskine iner, bir kez kurulur. A40'ta denenmedi; süre ve bellek kalite_kiyas.py ile ölçülür.
+# Kandinsky 6.0 Pro Distill (29B, MIT lisansı) INT8 ortamı. Elle ya da kalite_kiyas.py ile bir kez kurulur; üretim hattı kurulum yapmaz,
+# yalnız kurulu olanı kullanır (otonom_kandinsky.py). 52 GB ağırlık ilk çizimde ağ diskine iner. A40'ta denendi: parça başına ~500 sn, tepe 44 GB.
 set -euo pipefail
 K="${KANDINSKY_DIZIN:-/workspace/apps/kandinsky-6}"
 export KANDINSKY_HOME="${KANDINSKY_HOME:-/workspace/hf/kandinsky}" UV_CACHE_DIR="${UV_CACHE_DIR:-/workspace/.cache/uv}"

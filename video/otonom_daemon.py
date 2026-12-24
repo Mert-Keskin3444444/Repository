@@ -487,7 +487,7 @@ def son_aktivite() -> float:
     """Podda calisan uretim sureci varsa simdiyi, yoksa en son yazilan cikti dosyasinin zamanini dondurur."""
     try:
         out = subprocess.check_output(
-            ["pgrep", "-f", "otonom_render.py|otonom_tts.py|rife_interp.py|hd60.py|generate.py|yayinla.py|download_wan22.py|huggingface-cli|ffmpeg"],
+            ["pgrep", "-f", "otonom_render.py|otonom_kandinsky.py|otonom_tts.py|rife_interp.py|hd60.py|generate.py|yayinla.py|download_wan22.py|huggingface-cli|ffmpeg"],
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()

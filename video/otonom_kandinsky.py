@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Kandinsky 6.0 Pro Distill (29B, MIT) ile sahne parçaları. Varsayılan kapalı: MERT_VIDEO_MODEL=kandinsky açar.
+
+A40'ta aynı kareler ve tohumla Wan'a karşı ölçüldü (24 Aralık): koşu gerçek hızda, beden ve yüz dağılmıyor; parça başına ~500 sn,
+kartta tepe 44 GB, 480x864 çizim. Mekân onda da kayabiliyor (kapı çoğaldı, liman binaya döndü). Kendi ürettiği ses videoya girmez,
+parçanın yanına <parça>.ses.wav olarak yazılır: söz, müzik ve ortam sesi otonom_audio'nun mikserinden gelir.
+
+uret() üretim hattında çalışır; bu dosyayı --isler ile Kandinsky'nin kendi python'u çalıştırır ve model bir kez yüklenir.
+Kurulum: runpod/kandinsky_kurulum.sh. Üretim hiçbir şey indirmez; kurulu değilse iş Wan ile sürer.
+"""
+from __future__ import annotations
+
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import wave
+from pathlib import Path
+
+DIZIN = os.environ.get("KANDINSKY_DIZIN", "/workspace/apps/kandinsky-6")
+EV = os.environ.get("KANDINSKY_HOME", "/workspace/hf/kandinsky")
+ORTAM = {"KANDINSKY_HOME": EV, "HF_HOME": "/workspace/hf"}
+AYAR = ("rtx-4090", "pro-distill", "int8")
+# Resimden video için eğitilen yol. Varsayılanında damıtılmış model resmi yok sayıp metinden çizer.
+RESIM_YOLU = "tail_cond_first_frame"
+KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
+
+
+def acik() -> bool:
+    return os.environ.get("MERT_VIDEO_MODEL", "").strip().lower() == "kandinsky"
+
+
+def python() -> str:
+    return os.path.join(DIZIN, ".venv/bin/python")
+
+
+def hazir() -> bool:
+    """Ortam kurulu ve ağırlıklar tam indi mi?"""
+    depo = glob.glob(os.path.join(EV, "weights/models--kandinskylab--Kandinsky-6.0-Pro-distill-5s-INT8*"))
+    return (os.path.isfile(os.path.join(DIZIN, ".hazir")) and os.path.exists(python())
+            and any(glob.glob(d + "/snapshots/*/transformer/*.safetensors") and not glob.glob(d + "/blobs/*.incomplete") for d in depo))
+
+
+def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str) -> list[dict]:
+    """Parça başına {metin, kare, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
+    kare None ise parça bir önceki parçanın son karesinden sürer."""
+    import otonom_hareket
+    import otonom_render as render
+
+    promptlar = render.parca_promptlari(prompt, parca)
+    metin = otonom_hareket.hareket_metni(promptlar)
+    cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))["kareler"]
+    ilk = [cizim[s] for s in render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)]
+    kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk]
+    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, [metin[p] for p in promptlar], kaynak, tohum]).encode()).hexdigest()[:8]
+    return [{"metin": metin[p], "kare": None if i and promptlar[i - 1] == p else k, "tohum": tohum + i,
+             "yol": os.path.abspath(os.path.join(out_dir, f"otonom_chunk_{etiket}_{ozet}_{i:02d}.mp4"))}
+            for i, (p, k) in enumerate(zip(promptlar, ilk))]
+
+
+def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
+         indir: bool = False) -> list[str]:
+    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri çizer; yine olmazsa boş liste (iş Wan ile sürer).
+    indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez."""
+    isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir)
+    yollar, liste = [i["yol"] for i in isler], os.path.join(klasor, "kandinsky.json")
+    Path(liste).write_text(json.dumps(isler), encoding="utf-8")
+    for deneme in (1, 2):
+        rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste], 1200 + 1500 * parca,
+                              {**ORTAM, "HF_HUB_OFFLINE": "0" if indir else "1"})
+        if rc == 0 and all(map(os.path.isfile, yollar)):
+            ozet = re.search(r"ÖZET: (.+)", cikti)
+            notlar.append(f"görüntü {parca}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
+            return yollar
+        notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
+        if deneme == 1:
+            time.sleep(10)
+    return []
+
+
+def boru_hatti():
+    """Hazır yerleşimler 50 GB'lık podda bellekten taşar: bellek sabitlenmez, metin modeli işi bitince bırakılır."""
+    from kandinsky.pipeline import factory
+    from kandinsky.pipeline.config import load_config
+
+    cfg = load_config(list(AYAR))
+    cfg = cfg.model_copy(update={"offload": cfg.offload.model_copy(update={"strategy": "module", "pin_memory": False}),
+                                 "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True})})
+    return factory._build_pipeline(cfg, "cuda", None, offload_strategy="module")
+
+
+def ses_yaz(ornekler, hiz: int, yol: str) -> None:
+    """int16 mono; görüntüyle aynı yerden, 120. karenin sonunda kesilir."""
+    with wave.open(yol, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(hiz)
+        f.writeframes(ornekler.reshape(-1)[:round((KARE - 1) / FPS * hiz)].tobytes())
+
+
+def ciz(isler: list[dict], yukle=boru_hatti) -> str:
+    """Eksik parçaları çizer; bitmiş parça atlanır. Döner: süre özeti."""
+    import otonom_render as render
+    from PIL import Image
+
+    eksik = [i for i in isler if not os.path.isfile(i["yol"])]
+    if not eksik:
+        return "bütün parçalar hazırdı"
+    t0 = time.time()
+    pipe = yukle()
+    yukleme, t0 = time.time() - t0, time.time()
+    for n, i in enumerate(eksik, 1):
+        no = isler.index(i)
+        kare = i["kare"] or isler[no - 1]["yol"] + ".son.png"
+        cikti = pipe(text=i["metin"], image=kare, seed=i["tohum"], visual_cond_scheme=RESIM_YOLU)
+        c = cikti.frames[0].permute(1, 2, 3, 0).cpu().numpy()         # (3, T, H, W) -> (T, H, W, 3), uint8
+        if len(c) != KARE:
+            raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
+        # Son kare kırpılmadan saklanır: devam parçası modelin ürettiği kadrajla başlar
+        Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
+        try:
+            if cikti.audio is not None:
+                ses_yaz(cikti.audio[0], pipe.audio_fps, i["yol"] + ".ses.wav")
+        except Exception as exc:        # ses videoya girmiyor: hatası çizilmiş parçayı düşürmesin
+            print(f"[otonom_kandinsky] parça sesi yazılamadı: {type(exc).__name__}: {exc}", flush=True)
+        render.video_yaz(c[:-1], i["yol"], FPS)
+        kalan = (time.time() - t0) / n * (len(eksik) - n) / 60
+        print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)
+        render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
+    return f"yükleme={yukleme:.0f}s üretim={time.time() - t0:.0f}s"
+
+
+if __name__ == "__main__":
+    # Bu klasördeki adlar (tts, renk...) modelin kendi paketlerini gölgelemesin: klasör aramada sona alınır
+    sys.path.append(sys.path.pop(0))
+    print("[otonom_kandinsky] ÖZET:", ciz(json.loads(Path(sys.argv[sys.argv.index("--isler") + 1]).read_text(encoding="utf-8"))), flush=True)
