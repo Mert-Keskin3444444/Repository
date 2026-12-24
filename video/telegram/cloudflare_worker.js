@@ -770,7 +770,8 @@ const simseksiz = (metin) =>
     : metin;
 
 // Yalnız kamerayı anlatan kalıplar: fenerin merceği (lens), "handheld lantern" ve "water shot out" kamera değildir.
-const KAMERA = /\b(?:camera|close-up|dolly|steadicam|push(?:es|ing)?[- ]in|crane[sd]? (?:up|down)|(?:handheld|tracking) (?:shot|move|movement|framing)|shot(?! (?:out|up|through|across|past|forward|off|into)\b))\b/i;
+// "He runs straight toward the camera" ve "she lifts her old camera" çekim tarifi değil, eylemdir: kamera cümlesi sayılınca sahne ölçeksiz kalıyordu.
+const KAMERA = /\b(?:(?<!\b(?:(?:towards?|to|at|into|past|facing|away from)\s+(?:the\s+)?|(?:his|her|its|their)\s+(?:(?!the\b)\w+\s+){0,2}))camera|close-up|dolly|steadicam|push(?:es|ing)?[- ]in|crane[sd]? (?:up|down)|(?:handheld|tracking) (?:shot|move|movement|framing)|shot(?! (?:out|up|through|across|past|forward|off|into)\b))\b/i;
 const YAKIN = /\b(?:close-?ups?|close(?:[- ][\w-]+)? shot|tight shot|tight on|macro|insert shot|extreme close)\b/i;
 // Tam boy kadrajda yüz 1080p'de yaklaşık 110 piksel kalıyor, gözler boş çıkıyor (07vl8b6t videosu).
 // "wide-angle", "wide-aperture" ve "long tracking shot" ölçek değildir; yakın veya bel üstü denen çekim de tam boy sayılmaz.
@@ -993,6 +994,8 @@ const YEDEK_KAMERA = [
   "A waist-up medium shot moves alongside the action at chest height, the subject in sharp focus",
   "A medium profile shot drifts with the action, the background softly blurred",
 ];
+// Kameraya koşan arkadan çekilmez. Bel üstü kadraj koşan bacakları karenin dışında bırakır; deneme videosunda boydan çekim gerçek koştu.
+const ONDEN_KAMERA = "A full-body tracking shot moves back in front of the action at the same speed, eye-level";
 
 // Sıra: kahraman, dünya (sahne başka yerdeyse onun yerine o yer), varsa ikinci kişi, sahne, görsel stil. Sınır aşılırsa sahneden TAM cümle atılır.
 // Eylem (ilk cümle) ve kamera hiç atılmaz: ikisi de düşünce sahne donuk çıkıyor. Kamera yazılmamışsa sıradaki hazır hareket eklenir.
@@ -1010,7 +1013,7 @@ function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = [], onem = (
   let kamera = cumleler.findLastIndex((c) => KAMERA.test(c));
   if (kamera < 0) {
     cumleler[cumleler.length - 1] = cumleler.at(-1).replace(/[.!?]*$/, ".");
-    kamera = cumleler.push(YEDEK_KAMERA[sira % YEDEK_KAMERA.length] + ".") - 1;
+    kamera = cumleler.push((/\btowards? the camera\b/i.test(sahne) ? ONDEN_KAMERA : YEDEK_KAMERA[sira % YEDEK_KAMERA.length]) + ".") - 1;
   }
   const sigar = (kalan) => birlestir(cumleler.filter((_, i) => kalan.has(i))).length <= PROMPT_MAX_HARF;
   const kalan = new Set(cumleler.keys());
