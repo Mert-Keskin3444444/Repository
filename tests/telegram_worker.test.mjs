@@ -157,6 +157,22 @@ test("Yayınla düğmesine çift dokunuş ilk yorumu iki kez atmaz", async () =>
   assert.equal(b.kayit.yt.filter((y) => y.url.includes("commentThreads")).length, 1);
 });
 
+test("yorum taslağına modelin düşünme metni karışmaz", async () => {
+  const b = kur();
+  const asil = globalThis.fetch;
+  const istek = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("commentThreads")) return Response.json({ items: [{ snippet: { topLevelComment: { id: "y1", snippet: { authorDisplayName: "Ali", textOriginal: "Çok güzel olmuş" } } } }] });
+    if (!String(url).includes("groq.com")) return asil(url, init);
+    const g = JSON.parse(init.body);
+    istek.push(g);
+    return Response.json({ choices: [{ message: { content: g.model.startsWith("qwen/") ? `${g.reasoning_effort === "none" ? "" : "<think>Kısa yazayım.</think>"}Teşekkürler Ali!` : "" } }] });
+  };
+  await b.yaz("/yorumlar");
+  assert.deepEqual(istek.map((g) => g.reasoning_effort), ["low", "none"]);
+  assert.ok(b.kayit.tg.some((m) => m.text?.includes('Taslak Yanıt:\n"Teşekkürler Ali!"')));
+});
+
 test("gönderilemeyen yorum yanıtının taslağı silinmez, yeniden denenir", async () => {
   const b = kur({ kv: { "yt_reply:k1": JSON.stringify({ commentId: "c", author: "Ayşe", textOrig: "Güzel", draft: "Teşekkürler" }) } });
   await b.dokun("/yorum_gonder k1"); // sahte YouTube yanıtında kimlik yok: gönderilemedi

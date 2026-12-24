@@ -2781,6 +2781,7 @@ async function askGroq(env, userText, history) {
     try {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
+        signal: AbortSignal.timeout(12000), // yanıt gelmezse sıradaki modele geçilsin
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${env.GROQ_API_KEY}`,
@@ -2788,6 +2789,7 @@ async function askGroq(env, userText, history) {
         body: JSON.stringify({
           model,
           messages,
+          reasoning_effort: model.startsWith("qwen/") ? "none" : "low", // düşünme metni cevaba (yorum taslağına) karışmasın
           temperature: 0.7,
           max_tokens: 700,
         }),
