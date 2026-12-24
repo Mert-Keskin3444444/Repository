@@ -88,6 +88,28 @@ def test_ara_plan_yalniz_kendi_karelerini_degistirir(tmp_path, uzatma):
 
 
 @FFMPEG
+def test_ara_plan_klibin_en_hareketli_yerinden_kesilir(tmp_path):
+    def klip(ad, hareketli, parlama=None):
+        k = np.full((120, 128, 72, 3), 60, np.uint8)
+        for i in range(120):
+            y = 4 * sum(j in hareketli for j in range(i + 1)) % 96
+            k[i, y:y + 32, 16:48] = 200
+        if parlama:
+            k[parlama] = 255
+        r.video_yaz(k, str(tmp_path / ad), 24)
+        return str(tmp_path / ad)
+    assert kurgu.en_canli(klip("bas.mp4", range(20)), 24) == 0                  # dalga hemen patlıyor
+    assert 50 <= kurgu.en_canli(klip("son.mp4", range(70, 120)), 24) <= 77      # geç başlayan hareket
+    assert kurgu.en_canli(klip("hep.mp4", range(120)), 24) is None              # her yeri canlı: 0,5. saniye
+    assert kurgu.en_canli(klip("parlama.mp4", range(120), 100), 24) is None     # tek karelik parlama hareket değil
+    assert kurgu.en_canli(klip("donuk.mp4", ()), 24) is None
+    assert kurgu.en_canli(str(tmp_path / "yok.mp4"), 24) is None
+    ana, ara = _klip(tmp_path / "ana.mp4", 20), klip("ara.mp4", range(20))
+    u.birlestir([ana, ana], 1.0, str(tmp_path / "o.mp4"), [(1, ara)])
+    assert np.array_equal(_gri(str(tmp_path / "o.mp4"))[161:204], _gri(ara)[:43])
+
+
+@FFMPEG
 def test_ara_planin_rengi_sahnelerin_ortak_rengini_kaydirmaz(tmp_path):
     ana = [_klip(tmp_path / f"p{i}.mp4", 60 + 8 * i, 24) for i in range(3)]
     ara = _klip(tmp_path / "ara.mp4", 190, 24)
