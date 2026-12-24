@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { asistanZamanlayici } from "../video/telegram/asistan.js";
+import { readFileSync } from "node:fs";
+import { asistanZamanlayici, SESLER } from "../video/telegram/asistan.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -20,10 +21,10 @@ const arac = (name, args) => ({ tool_calls: [{ id: "c1", type: "function", funct
 const yap = (...islemler) => arac("yap", { islemler });
 const DEGISTIREN = /podFindAndDeploy|podStop|podResume|podTerminate/;
 
-/** yanitlar: asistanın sırayla vereceği yanıtlar; null = model çöktü. */
-function kur({ kv = {}, pods = [], yanitlar = [], senaryo = paket(2), acik = false, kvSiniri = false } = {}) {
+/** yanitlar: asistanın sırayla vereceği yanıtlar (işlevse isteği görüp yanıtlar); null = model çöktü. senaryoBekle: ilk senaryo bu söz çözülene kadar yazılır. */
+function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], senaryo = paket(2), acik = false, kvSiniri = false } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const kayit = { tg: [], gql: [], ai: [], yt: [] };
+  const kayit = { tg: [], gql: [], ai: [], yt: [], senaryo: [] };
   const sonYazma = new Map();
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
@@ -58,9 +59,12 @@ function kur({ kv = {}, pods = [], yanitlar = [], senaryo = paket(2), acik = fal
     if (url.includes("groq.com")) {
       if (govde.messages[0].content.startsWith("Sen Mert'in Telegram botundaki")) {
         kayit.ai.push(govde);
-        const y = yanitlar.shift();
+        let y = yanitlar.shift();
+        if (typeof y === "function") y = await y(govde);
         return y ? j({ choices: [{ message: typeof y === "string" ? { content: y } : y }] }) : j({ error: { message: "rate limit" } });
       }
+      kayit.senaryo.push(govde.messages.at(-1).content);
+      if (kayit.senaryo.length === 1) await senaryoBekle;
       return j({ choices: [{ message: { content: senaryo ? JSON.stringify(senaryo) : "bozuk{" } }] });
     }
     if (url.includes("oauth2.googleapis")) return j({ access_token: "tok" });
@@ -170,7 +174,8 @@ test("birden çok video: biri hemen, kalanı zamanlayıcıda yazılır; hiçbiri
     TARZLAR: {},
     konuKaydet: async () => {},
     uretimPaketi: async () => ({ kusurlar: [] }),
-    isEkle: async (e, konu, tarz, ayar) => { yazilan.push([konu, ayar.sahne]); return { is: { ...is("x"), konu }, sira: 1 }; },
+    kuyrukOku: async () => [],
+    isKur: (konu, tarz, ayar) => { yazilan.push([konu, ayar.sahne]); return { ...is("x"), konu }; },
   });
   const yazilan = [];
   await asistanZamanlayici({ env, chatId: "42", a }, async () => {});
@@ -187,7 +192,9 @@ test("senaryo yazılamazsa kuyruğa girmez, Tekrar Dene aynı isteği sürdürü
   assert.equal(b.kuyruk().length, 0);
   assert.match(b.metinler(), /EKLENMEDİ/);
   const k = b.dugmeler().find((d) => d.startsWith("/asistan_yap")).split(" ")[1];
-  assert.deepEqual(b.json(`asistan_is:${k}`), { is: "video_ekle", konu: "Kayıp kedi", tarz: "", sure: 20, kalite: "4K60" });
+  const { kimlik, ...saklanan } = b.json(`asistan_is:${k}`);
+  assert.ok(kimlik);
+  assert.deepEqual(saklanan, { is: "video_ekle", konu: "Kayıp kedi", tarz: "", sure: 20, kalite: "4K60", istek: "kayıp kedi videosu ekle 20 saniye 4k" });
 });
 
 test("internetten okunan metin iş başlatamaz: aynı mesajdaki işler düğmeye döner", async () => {
@@ -265,4 +272,166 @@ test("sıra ve kalite sonucu doğru anlatılır: senaryodaki söz hata, yapılma
   assert.match(m, /Zaten en başta/);
   assert.doesNotMatch(m, /bir sıra yukarı alındı/);
   assert.deepEqual(b.kuyruk().map((k) => [k.id, k.cozunurluk]), [["a", "720p60"], ["b", "4K60"]]);
+});
+
+const durumdaki = (govde, desen) => govde.messages[0].content.match(desen)?.[1];
+const YAZILAN = /yazılmayı bekleyen \(id konu\): (\w+) /;
+
+test("Mert'in kendi cümlesi senaryo yazarına eksiksiz gider ve işte saklanır; birden çok videoda karışmasın diye gitmez", async () => {
+  const soz = "ya bi tilki olsun karda, sol kulağı yırtık olsun yaşlı olsun, en sonda yavrusunu bulsun ağlatsın adamı";
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Karda yaşlı bir tilki yavrusunu arar", sure: 10 })] });
+  await b.yaz(soz);
+  assert.ok(b.kayit.senaryo[0].includes(soz));
+  assert.deepEqual([b.kuyruk()[0].konu, b.kuyruk()[0].istek], ["Karda yaşlı bir tilki yavrusunu arar", soz]);
+  const c = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Tilki", sure: 10, istek: "yapay zekânın eki" }, { is: "video_ekle", konu: "Kedi", sure: 10 })] });
+  await c.yaz("bir tilki bir de kedi videosu yap");
+  assert.ok(!c.kayit.senaryo[0].includes("bir de kedi") && !c.kayit.senaryo[0].includes("yapay zekânın eki"));
+});
+
+test("konu ve söz uzunsa senaryo isteği sınırı aşmaz: sığmayan ilk söz gitmez, düzeltmede en yeni söz kalır", async () => {
+  const uzun = "çok ayrıntılı bir anlatım ".repeat(60);
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure: 10 })] });
+  await b.yaz(uzun);
+  assert.ok(!b.kayit.senaryo[0].includes("Mert'in kendi sözleri"));
+  const c = kur({ kv: { "asistan_is:x": { is: "video_ekle", konu: "K".repeat(1400), sure: 10, kimlik: "k1", istek: `ESKİSÖZ ${"a".repeat(1400)} YENİSÖZ` } } });
+  await c.dokun("/asistan_yap x");
+  assert.ok(c.kayit.senaryo[0].includes("YENİSÖZ") && !c.kayit.senaryo[0].includes("ESKİSÖZ"));
+});
+
+test("tutulamayan süre sessizce kısaltılmaz", async () => {
+  for (const [sure, olan, desen] of [[60, 30, /60 sn yerine 30 sn olacak: tek video en çok 30/], [12, 10, /12 sn yerine 10 sn olacak: süre 5'er/], [25, 25, null], [10, 10, null]]) {
+    const b = kur({ senaryo: paket(6), yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure })] });
+    await b.yaz("kedi videosu yap uzun olsun işte");
+    assert.equal(b.kuyruk()[0].sure, olan);
+    assert.equal(b.kuyruk()[0].sahneler, olan / 5);
+    if (desen) assert.match(b.metinler(), desen);
+    else assert.doesNotMatch(b.metinler(), /sn yerine/);
+  }
+});
+
+test("istenen ses, altyazı ve başlık yalnız o videoya uygulanır; geçersizi yok sayılır", async () => {
+  const b = kur({ yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure: 10, ses: "huzun", altyazi: "yok", baslik: "Benim <b>Başlığım</b>" }), yap({ is: "video_ekle", konu: "Köpek", sure: 10, ses: "constructor", altyazi: "toString" })] });
+  await b.yaz("kedi videosu kadın sesi altyazısız başlığı benim başlığım");
+  await b.yaz("bir de köpek videosu ekle hadi");
+  const [k, m] = b.kuyruk();
+  assert.deepEqual([k.anlatici, k.altyazi, k.baslik], ["huzun", "yok", "Benim bBaşlığım/b"]);
+  assert.deepEqual([m.altyazi, m.baslik], ["oto", paket(2).baslik]);
+  assert.ok(!b.store.has("wiz_altyazi"));
+});
+
+test("anlatıcı anahtarları botunkilerle aynıdır", () => {
+  const kaynak = readFileSync(new URL("../video/telegram/cloudflare_worker.js", import.meta.url), "utf8");
+  const [, govde] = kaynak.match(/const ANLATICILAR = \{([\s\S]*?)\n\};/);
+  assert.deepEqual(Object.keys(SESLER), [...govde.matchAll(/^ {2}(\w+):/gm)].map((x) => x[1]));
+});
+
+test("kuyruktaki videonun süresi, yönü ve hikâyesi sonradan değişir; yazılamazsa eski hâli kalır", async () => {
+  const v = { is: "senaryo_degistir", id: "a1", metin: "sonunda uçsun", sure: 20, bicim: "video", kalite: "4K60" };
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), is("a2")] }, senaryo: paket(4), yanitlar: [yap(v)] });
+  await b.yaz("yok onu yatay yap 20 saniye olsun sonunda da uçsun");
+  const [k, diger] = b.kuyruk();
+  assert.deepEqual([k.id, k.sure, k.sahneler, k.sahne_promptlari.length, k.yayin_turu, k.cozunurluk, k.istek], ["a1", 20, 4, 4, "video", "4K60", "sonunda uçsun"]);
+  assert.deepEqual(diger, is("a2"));
+  assert.match(b.kayit.senaryo[0], /yatay 16:9.*20 saniye, tam 4 sahne/);
+  const c = kur({ kv: { uret_kuyruk: [is("a1")] }, senaryo: null, yanitlar: [yap(v)] });
+  await c.yaz("yok onu yatay yap 20 saniye olsun sonunda da uçsun");
+  assert.deepEqual(c.kuyruk(), [is("a1")]);
+  assert.match(c.metinler(), /eski senaryo aynen duruyor/);
+  assert.doesNotMatch(c.metinler().split("---").at(-1), /20 sn/, "kart yapılmamış değişikliği göstermez");
+});
+
+test("yalnız ses, altyazı veya kalite değişince senaryo yeniden yazılmaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1")] }, yanitlar: [yap({ is: "senaryo_degistir", id: "a1", ses: "masal", altyazi: "neon", kalite: "1080p60" })] });
+  await b.yaz("sesi kadın olsun altyazı neon olsun bide 1080 yap");
+  assert.deepEqual(b.kuyruk(), [is("a1", { anlatici: "masal", anlatici_elle: true, altyazi: "neon", cozunurluk: "1080p60" })]);
+  assert.equal(b.kayit.senaryo.length, 0);
+  assert.match(b.metinler(), /güncellendi: 1080p60, altyazı/);
+});
+
+test("senaryo yazılırken gelen düzeltme aynı videoya işlenir, ikinci video açılmaz", async () => {
+  let birak;
+  const b = kur({
+    senaryoBekle: new Promise((r) => (birak = r)),
+    yanitlar: [yap({ is: "video_ekle", konu: "Uçan kedi", sure: 10 }), (g) => yap({ is: "senaryo_degistir", id: durumdaki(g, YAZILAN), metin: "kedi siyah olsun", bicim: "video" })],
+  });
+  const ilk = b.yaz("uçan kedi videosu yap 10 saniye");
+  while (!b.kayit.senaryo.length) await new Promise((r) => setTimeout(r, 5));
+  await b.yaz("yatay olsun bide kedi siyah olsun");
+  birak();
+  await ilk;
+  assert.equal(b.kuyruk().length, 1);
+  const [k] = b.kuyruk();
+  assert.deepEqual([k.konu, k.yayin_turu, k.sure], ["Uçan kedi", "video", 10]);
+  assert.match(k.istek, /uçan kedi videosu yap 10 saniye\. kedi siyah olsun/);
+  assert.match(b.metinler(), /düzelttiğin hâli yazılıyor/);
+});
+
+test("ilk hâli kuyruğa girdikten sonra biten düzeltme onun yerini alır", async () => {
+  let birak;
+  const b = kur({ senaryoBekle: new Promise((r) => (birak = r)), yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure: 10 })] });
+  const ilk = b.yaz("bana bir kedi videosu yap hemen");
+  while (!b.kayit.senaryo.length) await new Promise((r) => setTimeout(r, 5));
+  const { kimlik } = b.json("asistan_yazilan")[0].v;
+  birak();
+  await ilk;
+  b.store.set("asistan_is:x", JSON.stringify({ is: "video_ekle", konu: "Kedi", sure: 10, bicim: "video", kimlik, surum: 1 }));
+  await b.dokun("/asistan_yap x");
+  assert.deepEqual(b.kuyruk().map((k) => [k.id, k.yayin_turu]), [[kimlik, "video"]]);
+});
+
+test("yazılan videodan vazgeçilebilir, bekleyen video değişir ve silinir", async () => {
+  let birak;
+  const b = kur({
+    senaryoBekle: new Promise((r) => (birak = r)),
+    yanitlar: [yap({ is: "video_ekle", konu: "Kedi", sure: 10 }), (g) => yap({ is: "kuyruk_sil", id: durumdaki(g, YAZILAN) })],
+  });
+  const ilk = b.yaz("bana bir kedi videosu yap hemen");
+  while (!b.kayit.senaryo.length) await new Promise((r) => setTimeout(r, 5));
+  await b.yaz("yok vazgeçtim ondan onu yapma");
+  await b.dokun(b.dugmeler().find((x) => x.startsWith("/asistan_yap")));
+  birak();
+  await ilk;
+  assert.equal(b.kuyruk().length, 0);
+  assert.match(b.metinler(), /Vazgeçildi, kuyruğa eklenmedi/);
+
+  const bekleyen = [{ is: "video_ekle", konu: "Köpek", tarz: "", kimlik: "k1" }, { is: "video_ekle", konu: "Kuş", tarz: "", kimlik: "k2" }];
+  const c = kur({ kv: { asistan_bekleyen: bekleyen }, yanitlar: [yap({ is: "senaryo_degistir", id: "k1", sure: 20, metin: "gece olsun" }, { is: "kuyruk_sil", id: "k2" })] });
+  await c.yaz("köpek olan 20 saniye ve gece olsun, kuşu sil");
+  assert.deepEqual(c.json("asistan_bekleyen"), [{ ...bekleyen[0], sure: 20, istek: "gece olsun" }, bekleyen[1]]);
+  await c.dokun(c.dugmeler().find((x) => x.startsWith("/asistan_yap")));
+  assert.deepEqual(c.json("asistan_bekleyen").map((v) => v.kimlik), ["k1"]);
+});
+
+test("art arda gelen kısa mesaj, öncekinin sonucunu görerek okunur", async () => {
+  const b = kur({
+    yanitlar: [
+      () => new Promise((r) => setTimeout(() => r(yap({ is: "video_ekle", konu: "Kedi", sure: 10 })), 300)),
+      (g) => (assert.ok(durumdaki(g, YAZILAN) || /Kuyruk \(1 iş/.test(g.messages[0].content)), assert.equal(g.messages.filter((m) => m.content === "yatay olsun ama tamam mı").length, 1), "Tamam."),
+    ],
+  });
+  const ilk = b.yaz("bana bir kedi videosu yap");
+  await new Promise((r) => setTimeout(r, 50));
+  await b.yaz("yatay olsun ama tamam mı");
+  await ilk;
+  assert.match(b.metinler(), /Tamam\./);
+});
+
+test("biten videonun değişik hâli: hikâye değişmediyse kahraman, yalnız kalite değiştiyse senaryo aynı kalır", async () => {
+  const eski = is("g1", { karakter: "A tall robot with one green eye and a dented steel chest plate", hazir_video: "x.mp4" });
+  const kv = { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "yayinda", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }], "is_yedek:g1": eski };
+  const b = kur({ kv, yanitlar: [yap({ is: "yeniden_uret", id: VID, bicim: "video" })] });
+  await b.yaz("geçen videonun aynısını yatay yap");
+  const [k] = b.kuyruk();
+  assert.deepEqual([k.konu, k.yayin_turu, k.sure, k.karakter, k.hazir_video], [eski.konu, "video", 10, eski.karakter, undefined]);
+  const c = kur({ kv, yanitlar: [yap({ is: "yeniden_uret", id: "g1", kalite: "4K60" })] });
+  await c.yaz("geçen videonun aynısını 4k yap");
+  assert.deepEqual([c.kuyruk().length, c.kuyruk()[0].cozunurluk, c.kuyruk()[0].sahne_promptlari, c.kayit.senaryo.length], [1, "4K60", ["p"], 0]);
+});
+
+test("dizi de o mesajda söylenen süre ve yönle yazılır, ortak ayar değişmez", async () => {
+  const b = kur({ senaryo: { ...paket(4), fikir: "Küçük robot sisli ormanda sönen feneri gece bitmeden yakmaya çalışır", ad: "Son Işık", tarz: "pixar" }, yanitlar: [yap({ is: "dizi_baslat", konu: "Robotun dizisi", sure: 20, bicim: "video", altyazi: "neon" })] });
+  await b.yaz("robotlu bir dizi başlat yatay 20 saniye neon altyazı");
+  const [k] = b.kuyruk();
+  assert.deepEqual([k.sure, k.yayin_turu, k.altyazi, k.dizi.bolum], [20, "video", "neon", 1]);
+  assert.ok(![...b.store.keys()].some((x) => x.startsWith("wiz_")));
 });

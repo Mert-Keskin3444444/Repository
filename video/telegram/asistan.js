@@ -25,8 +25,17 @@ const YANIT_TOKEN = 1500;
 const ISTEK_HARF = 15500; // istek + yanıt 8000 token'ı aşarsa Groq hiç işlemez (Türkçe ≈ 2,9 harf/token, araç sonucuna pay kalır)
 const IS_SINIRI = 5; // ücretsiz Worker'da çağrı başına 50 alt istek var
 const ZAMANLAYICIDA = 2;
+const SOZ_HARF = 1500; // konu + Mert'in kendi sözleri; uzunu senaryo yazarının yanıtına yer bırakmaz
+const TASLAK_MS = 45000; // senaryosu bu kadar süredir yazılan iş hâlâ sürüyor sayılır
+const ONCEKI_MS = 7000; // art arda yazılan kısa mesajda öncekinin yanıtı en çok bu kadar beklenir
+const VAZGECILDI = 1e9;
 const KALITELER = ["720p60", "1080p60", "4K60"];
 const SURELER = [5, 10, 15, 20, 30];
+// Anahtarlar cloudflare_worker.js ANLATICILAR ile aynıdır (test karşılaştırır).
+export const SESLER = {
+  korku: "kalın gergin erkek", huzun: "dokunaklı kadın", eglence: "neşeli genç erkek", belgesel: "bilge erkek",
+  huzur: "yumuşak kadın", macera: "güçlü erkek", masal: "tatlı kadın", sinematik: "duygulu erkek",
+};
 const ALAN_ADI = { baslik: "Başlık", aciklama: "Açıklama", yorum: "İlk yorum", kapak: "Kapak yazısı" };
 
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
@@ -60,13 +69,20 @@ const komutCalistir = (o, komut) => sessiz(o, (s) => o.a.dugmeCalistir(komut, s.
 
 // ───────── Yapay zekânın gördüğü durum ─────────
 async function durumOku(o) {
-  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, wiz, diziler] = await Promise.all([
+  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, wiz, diziler, yazilan, bekleyen] = await Promise.all([
     hesap(o).catch(() => null), oku(o, "uretim_durum"), o.a.kuyrukOku(o.env), oku(o, "uretim_gecmis", []), o.a.yayinModu(o.env),
     o.a.kvGet(o.env, "otofabrika_mode"), o.a.kvGet(o.env, "otofabrika_kalan", "0"), oku(o, "yayin_plani", []), o.a.sihirbazAyar(o.env), dizileriOku(o),
+    oku(o, "asistan_yazilan", []), oku(o, "asistan_bekleyen", []),
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.acik.length > 0);
-  return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz, diziler };
+  return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz, diziler, taslaklar: taslaklar(yazilan, bekleyen, kuyruk) };
 }
+
+/** Kuyruğa henüz girmemiş, asistanın yazdığı veya sıraya koyduğu işler. */
+const taslaklar = (yazilan, bekleyen, kuyruk) => [
+  ...yazilan.filter((t) => Date.now() - t.ts < TASLAK_MS && !kuyruk.some((k) => k.id === t.v.kimlik)).map(({ v }) => ({ v, yaziliyor: true })),
+  ...bekleyen.filter((v) => v.kimlik).map((v) => ({ v })),
+];
 
 function durumMetni(d) {
   const ort = ortalama(d.gecmis);
@@ -79,6 +95,7 @@ function durumMetni(d) {
     `Yeni video ayarı: ${d.wiz.sure} sn, ${d.wiz.res}, ${d.wiz.yayin}, altyazı ${d.wiz.altyazi}.`,
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
     ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}`),
+    d.taslaklar.length ? `Senaryosu yazılan veya yazılmayı bekleyen (id konu): ${d.taslaklar.slice(0, 8).map(({ v, yaziliyor }) => `${v.kimlik} ${kisa(v.konu || "konusunu ben seçiyorum", 60)}${yaziliyor ? " (şu an yazılıyor)" : ""}`).join("; ")}` : "",
     "Son üretilenler (id videoId durum başlık):",
     ...d.gecmis.slice(0, 8).map((k) => `${k.id} ${k.videoId || "-"} ${k.durum} ${kisa(k.baslik, 45)}`),
     d.diziler.length ? `Diziler (id ad bölüm): ${d.diziler.slice(-8).map((x) => `${x.id} ${kisa(x.ad, 30)} ${x.bolumler.length}`).join("; ")}` : "",
@@ -93,6 +110,8 @@ const YONERGE =
   "- Geçmişte olanı anlatması (\"dün sildim\", \"video bozuk çıktı\") iş emri değildir; yakınıyorsa nedenini DURUM'dan ara ve çözüm öner.\n" +
   "- Kaç video, kaç para, ne kadar sürer gibi soruları DURUM'daki bakiye, ortalama süre ve maliyetle adım adım hesapla, sonucu ve kısaca nasıl bulduğunu yaz.\n" +
   "- Mert bir iş isterse açıklama yapma, `yap` aracını çağır. Aynı mesajdaki bütün işleri tek çağrıda, istediği sırayla `islemler` dizisine koy. Aynı işten N tane isterse N öğe yaz.\n" +
+  "- video_ekle `konu`: Mert'in söylediği kim, nerede, ne zaman, ne yapıyor, nasıl görünüyor, duygu ve son gibi HER ayrıntının en son hâli, doğal Türkçe cümlelerle. Söylemediğini ekleme; süre, kalite, ses gibi ayarları konuya değil kendi alanına yaz.\n" +
+  "- Az önce istediği videoya ekleme veya düzeltme yapıyorsa (\"yatay olsun\", \"kedi değil köpek\") yeni video ekleme, o işi `senaryo_degistir` ile değiştir. Biten bir videonun değişik hâlini isterse `yeniden_uret`e değişiklikleri de yaz.\n" +
   "- Aracı çağırmadan bir işi yaptığını, yapacağını veya başlattığını ASLA söyleme.\n" +
   "- Para harcatan, silen ve yayınlayan işlerde onayı düğmeyle sistem sorar; sen ayrıca onay sorma, doğrudan `yap` çağır. Mert \"evet\" derse aynı işi yeniden `yap` ile gönder.\n" +
   "- Kimlikleri yalnız aşağıdaki DURUM'dan veya araç sonucundan al, uydurma. \"Şu\", \"o\", \"sonuncu\" gibi sözleri sohbetten ve listeden çöz; gerçekten belirsizse tek kısa soru sor.\n" +
@@ -120,11 +139,14 @@ const araclar = (tarzlar) => [
             properties: {
               is: { ...secenek(...Object.keys(ISLER)), description: Object.entries(ISLER).map(([k, v]) => `${k}: ${v.ne}`).join("\n") },
               id: { ...metinT, description: "kuyruktaki işin, üretilen kaydın, podun kimliği ya da 11 harflik videoId" },
-              konu: { ...metinT, description: "video_ekle: Mert'in verdiği bütün ayrıntılarla konu; konuyu sana bıraktıysa boş" },
+              konu: { ...metinT, description: "bütün ayrıntılarıyla konu; hiç ayrıntı vermeyip sana bıraktıysa boş" },
               tarz: { ...secenek(...tarzlar), description: "yalnız Mert tarz söylediyse" },
-              sure: { type: "integer", description: "saniye, yalnız söylediyse" },
+              sure: { type: "integer", description: "saniye, söylediği sayı; yalnız söylediyse" },
               kalite: secenek(...KALITELER),
               bicim: { ...secenek("short", "video"), description: "short dikey, video yatay; yalnız söylediyse" },
+              ses: { ...secenek(...Object.keys(SESLER)), description: `anlatıcı, yalnız söylediyse: ${Object.entries(SESLER).map(([k, x]) => `${k} ${x}`).join(", ")}` },
+              altyazi: { ...secenek(...Object.keys(ALTYAZILAR)), description: "yalnız söylediyse" },
+              baslik: { ...metinT, description: "yalnız Mert başlığı kendisi yazdıysa, aynen" },
               alan: secenek(...Object.keys(ALAN_ADI)),
               metin: { ...metinT, description: "yeni metin veya senaryo isteği" },
               deger: { ...metinT, description: "işin gerektirdiği değer" },
@@ -140,7 +162,7 @@ const araclar = (tarzlar) => [
     parameters: {
       type: "object",
       required: ["ne"],
-      properties: { ne: { ...secenek("is", "videolar", "istatistik", "sistem", "depolama", "gpu_fiyat"), description: "is: kuyruktaki işin senaryosu (id gerekir); videolar: kanaldaki son videolar, sayıları ve videoId'leri" }, id: metinT },
+      properties: { ne: { ...secenek("is", "videolar", "istatistik", "sistem", "depolama", "gpu_fiyat"), description: "is: kuyruktaki veya üretilmiş işin senaryosu (id gerekir); videolar: kanaldaki son videolar, sayıları ve videoId'leri" }, id: metinT },
     },
   },
   {
@@ -173,16 +195,79 @@ async function videoBul(o, id) {
   return v ? { ad: tirnak(v.snippet?.title), acik: v.status?.privacyStatus === "public" } : { hata: "Video YouTube'da bulunamadı." };
 }
 
-function videoIstegi(v) {
+/** Mert'in o video için söylediği ayarlar; geçersiz olan yok sayılır. Video 5 saniyelik sahnelerden oluşur, en çok 6 sahne. */
+function ayarlari(v) {
   const sure = Number(v.sure);
+  const baslik = kisa(String(v.baslik || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim(), 95);
   return {
-    is: "video_ekle",
-    konu: String(v.konu || "").trim().slice(0, 1500),
-    tarz: String(v.tarz || ""),
-    ...(sure > 0 ? { sure: SURELER.reduce((a, b) => (Math.abs(b - sure) < Math.abs(a - sure) ? b : a)) } : {}),
+    ...(sure > 0 ? { sure: Math.min(30, Math.max(5, Math.round(sure / 5) * 5)) } : {}),
     ...(KALITELER.includes(v.kalite) ? { kalite: v.kalite } : {}),
     ...(["short", "video"].includes(v.bicim) ? { bicim: v.bicim } : {}),
+    ...(altyaziMi(v.altyazi) ? { altyazi: v.altyazi } : {}),
+    ...(Object.hasOwn(SESLER, v.ses) ? { ses: v.ses } : {}),
+    ...(baslik ? { baslik } : {}),
   };
+}
+/** Süre istediğinden farklı olacaksa Mert bunu videodan önce öğrensin. */
+function sureNotu(v) {
+  const { sure } = ayarlari(v);
+  if (!sure || sure === Number(v.sure)) return "";
+  return `\nℹ️ ${v.sure} sn yerine ${sure} sn olacak: ${v.sure > 30 ? "tek video en çok 30 saniye; daha uzunu için dizi ya da film yapabilirim" : "süre 5'er saniyelik sahnelerden oluşuyor"}.`;
+}
+const sihirbazAlani = (v) => ({
+  ...(v.sure ? { sure: v.sure, sahne: Math.ceil(v.sure / 5) } : {}), ...(v.kalite ? { res: v.kalite } : {}), ...(v.bicim ? { yayin: v.bicim } : {}), ...(v.altyazi ? { altyazi: v.altyazi } : {}), ...(v.ses ? { anlatici: v.ses } : {}),
+});
+const isAlani = (v) => ({
+  ...(v.sure ? { sure: v.sure, sahneler: Math.ceil(v.sure / 5) } : {}), ...(v.kalite ? { cozunurluk: v.kalite } : {}), ...(v.bicim ? { yayin_turu: v.bicim } : {}),
+  ...(v.altyazi ? { altyazi: v.altyazi } : {}), ...(v.ses ? { anlatici: v.ses, anlatici_elle: true } : {}), ...(v.baslik ? { baslik: v.baslik } : {}), ...(v.tarz ? { tarz: v.tarz } : {}),
+});
+const paketAlani = (v) => ({ ...(v.ses ? { anlatici: v.ses } : {}), ...(v.baslik ? { baslik: v.baslik } : {}) });
+const tarzi = (o, v) => (Object.hasOwn(o.a.TARZLAR, String(v.tarz)) ? { tarz: v.tarz } : {});
+const birlestir = (...x) => x.map((y) => String(y || "").trim()).filter(Boolean).join(". ");
+
+function videoIstegi(v) {
+  const konu = String(v.konu || "").trim().slice(0, SOZ_HARF);
+  // Konuyu küçük model özetler; Mert'in kendi cümlesi de gitsin ki özetin düşürdüğü ayrıntı kaybolmasın. Sığmıyorsa yarım
+  // cümle yollanmaz: kesilen yerde "yok öyle değil" kalmış olabilir.
+  const soz = String(v.soz || "").trim();
+  const istek = v.istek || (konu && soz !== konu && konu.length + soz.length <= SOZ_HARF ? soz : "");
+  return {
+    is: "video_ekle", konu, tarz: String(v.tarz || ""), ...ayarlari(v), ...(istek ? { istek } : {}),
+    ...(v.karakter ? { karakter: v.karakter } : {}), ...(v.kimlik ? { kimlik: v.kimlik } : {}), ...(v.surum ? { surum: v.surum } : {}),
+  };
+}
+const senaryoKonusu = (konu, istek) =>
+  // Üst üste düzeltmede sınırı aşan en eski söz düşer.
+  istek ? `${konu}\n\nMert'in kendi sözleri (hikâyeyle ilgili her ayrıntıyı mutlaka uygula, çelişirse en son söylediği geçerli; süre, kalite, kuyruk ve pod sözleri hikâyeye girmez): ${istek.slice(-Math.max(500, SOZ_HARF - konu.length))}` : konu;
+
+// ───────── Taslaklar: kuyruğa girmemiş işler ─────────
+const yeniKimlik = () => Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4);
+const taslakta = (d, id) => d.taslaklar.find((t) => t.v.kimlik === String(id || ""));
+
+/** Yazılmaya başlayan videoyu duyurur: Mert o sırada düzeltme yazarsa yeni video açılmaz, bu iş değişir. */
+async function taslakYaz(o, v) {
+  if (!v.kimlik || v.is !== "video_ekle") return;
+  const liste = (await oku(o, "asistan_yazilan", [])).filter((t) => Date.now() - t.ts < TASLAK_MS && t.v.kimlik !== v.kimlik);
+  await Promise.all([yaz(o, "asistan_yazilan", [...liste, { v, ts: Date.now() }], 60), v.surum ? yaz(o, `asistan_surum:${v.kimlik}`, v.surum, 3600) : null]);
+}
+/** degistir(v) → yeni iş, ya da silinecekse null. */
+async function bekleyeniDegistir(o, kimlik, degistir) {
+  const sira = await oku(o, "asistan_bekleyen", []);
+  const i = sira.findIndex((v) => v.kimlik === kimlik);
+  if (i < 0) return gonder(o, "⚠️ Bu videonun senaryosu yazılmaya başladı, birazdan kuyrukta olur; oradan değiştirebilirsin.");
+  const yeni = degistir(sira[i]);
+  sira.splice(i, 1, ...(yeni ? [yeni] : []));
+  await yaz(o, "asistan_bekleyen", sira);
+  return gonder(o, "✅ Tamam.");
+}
+/** Senaryosu değişmeyen küçük düzeltme: kalite, altyazı, ses, başlık. */
+async function isDuzelt(o, id, alanlar) {
+  const kuyruk = await o.a.kuyrukOku(o.env);
+  const k = kuyrukta({ kuyruk }, id);
+  if (!k) return gonder(o, "⚠️ Bu iş artık kuyrukta değil.");
+  Object.assign(k, alanlar);
+  await yaz(o, "uret_kuyruk", kuyruk);
+  return gonder(o, "✅ Tamam.");
 }
 
 const AYARLAR = {
@@ -201,14 +286,34 @@ const EKRANLAR = {
   dizi: "/dizi", altyazi: "/altyazi", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
 };
 
+const kimligi = (v) => (v.kimlik ? { kimlik: v.kimlik } : {});
+
 const ISLER = {
-  video_ekle: { ne: "kuyruğa yeni video yazar (konu, tarz, sure, kalite, bicim)", hazirla: (o, v) => ({ metin: v.konu ? `🎬 Yeni video: ${tirnak(v.konu)}` : "🎲 Yeni video: konusuna ben karar veriyorum", uzun: videoIstegi(v) }) },
+  video_ekle: {
+    ne: "kuyruğa yeni video yazar (konu, tarz, sure, kalite, bicim, ses, altyazi, baslik)",
+    hazirla: (o, v) => ({ metin: `${v.konu ? `🎬 Yeni video: ${tirnak(v.konu)}` : "🎲 Yeni video: konusuna ben karar veriyorum"}${sureNotu(v)}`, uzun: videoIstegi(v) }),
+  },
   senaryo_degistir: {
-    ne: "kuyruktaki işin senaryosunu isteğe göre yeniden yazar (id, metin)",
+    ne: "kuyruktaki, yazılan veya yazılmayı bekleyen videoyu değiştirir (id, metin: hikâyede ne değişsin; tarz, sure, kalite, bicim, ses, altyazi, baslik)",
     hazirla: (o, v, d) => {
+      const metin = String(v.metin || "").trim().slice(0, 500);
+      const ek = { ...ayarlari(v), ...tarzi(o, v) };
+      const bos = !metin && !Object.keys(ek).length ? "Videoda neyin değişeceğini yazmalısın." : "";
+      const t = taslakta(d, v.id);
+      if (t) {
+        if (bos || t.v.is !== "video_ekle") return { hata: bos || "Bu bölüm kuyruğa girince değiştirilebilir." };
+        const islenmis = (x) => ({ ...x, ...ek, ...(metin ? { istek: birlestir(x.istek, metin).slice(-SOZ_HARF) } : {}) });
+        const ad = tirnak(t.v.konu || "yeni video");
+        if (!t.yaziliyor) return { metin: `🪄 ${ad} isteğine göre değişti${sureNotu(v)}`, calis: (s) => bekleyeniDegistir(s, t.v.kimlik, islenmis) };
+        return { metin: `🪄 ${ad} yeni isteğinle baştan yazılıyor${sureNotu(v)}`, uzun: { ...islenmis(t.v), surum: (t.v.surum || 0) + 1 } };
+      }
       const { hata, k } = degisebilir(d, v);
-      if (hata || !String(v.metin || "").trim()) return { hata: hata || "Senaryoda neyin değişeceğini yazmalısın." };
-      return { metin: `🪄 ${adi(k)} yeniden yazılıyor`, uzun: { is: "senaryo_degistir", id: String(k.id), metin: String(v.metin).trim().slice(0, 500) } };
+      if (hata || bos) return { hata: hata || bos };
+      if (k.bolumler || k.hazir_video) return { hata: `${adi(k)} hazır videodan oluşuyor, senaryosu ve görüntüsü değişmez.` };
+      if ((k.dizi || k.secim) && ek.ses) return { hata: "Serinin anlatıcısı her bölümde aynı kalır." };
+      if (k.dizi && ek.sure) ek.sure = Math.max(10, ek.sure);
+      if (!metin && !ek.tarz && !ek.sure && !ek.bicim) return { metin: `✏️ ${adi(k)} güncellendi: ${[ek.kalite, ek.altyazi && `altyazı ${altyaziAdi(ek.altyazi)}`, ek.ses && `ses ${SESLER[ek.ses]}`, ek.baslik && `başlık ${tirnak(ek.baslik)}`].filter(Boolean).join(", ")}`, calis: (s) => isDuzelt(s, k.id, isAlani(ek)) };
+      return { metin: `🪄 ${adi(k)} yeniden yazılıyor${sureNotu(v)}`, uzun: { is: "senaryo_degistir", id: String(k.id), metin, ...ek } };
     },
   },
   kuyruk_duzenle: {
@@ -244,8 +349,14 @@ const ISLER = {
     },
   },
   kuyruk_sil: {
-    ne: "işi kuyruktan siler (id)",
+    ne: "işi kuyruktan siler, yazılmayı bekleyenden vazgeçer (id)",
     hazirla: (o, v, d) => {
+      const t = taslakta(d, v.id);
+      if (t) {
+        const { kimlik, konu } = t.v;
+        if (t.yaziliyor) return { metin: `🗑 Yazılan videodan vazgeçilecek: ${tirnak(konu || "yeni video")}`, onay: "🗑 Vazgeç, Yazma", calis: (s) => yaz(s, `asistan_surum:${kimlik}`, VAZGECILDI, 3600).then(() => gonder(s, "✅ Tamam.")) };
+        return { metin: `🗑 Yazılmayı bekleyen iş silinecek: ${tirnak(konu || "yeni video")}`, onay: "🗑 Sil", calis: (s) => bekleyeniDegistir(s, kimlik, () => null) };
+      }
       const { hata, k } = degisebilir(d, v);
       return hata ? { hata } : { metin: `🗑 Kuyruktan silinecek: ${adi(k)}`, komut: `/uret_sil ${k.id}`, onay: `🗑 Sil: ${kisa(k.baslik || k.konu, 30)}` };
     },
@@ -277,18 +388,18 @@ const ISLER = {
     },
   },
   etkilesimli_video: {
-    ne: "A mı B mi diye biten, devamını yorumların seçtiği bölümü kuyruğa yazar (konu)",
-    hazirla: (o, v) => ({ metin: `🅰️🅱️ Etkileşimli video: ${v.konu ? tirnak(v.konu) : "hikâyeyi ben kuruyorum"}`, uzun: { is: "etkilesimli_video", konu: String(v.konu || "").trim().slice(0, 1200) } }),
+    ne: "A mı B mi diye biten, devamını yorumların seçtiği bölümü kuyruğa yazar (konu, ayarlar)",
+    hazirla: (o, v) => ({ metin: `🅰️🅱️ Etkileşimli video: ${v.konu ? tirnak(v.konu) : "hikâyeyi ben kuruyorum"}${sureNotu(v)}`, uzun: { is: "etkilesimli_video", konu: String(v.konu || "").trim().slice(0, 1200), ...ayarlari(v), ...kimligi(v) } }),
   },
   dizi_baslat: {
-    ne: "aynı kahramanla sürecek yeni dizinin 1. bölümünü kuyruğa yazar (konu)",
-    hazirla: (o, v) => ({ metin: `📺 Yeni dizi: ${v.konu ? tirnak(v.konu) : "hikâyeyi ben kuruyorum"}`, uzun: { is: "dizi_baslat", konu: String(v.konu || "").trim().slice(0, 1200) } }),
+    ne: "aynı kahramanla sürecek yeni dizinin 1. bölümünü kuyruğa yazar (konu, ayarlar)",
+    hazirla: (o, v) => ({ metin: `📺 Yeni dizi: ${v.konu ? tirnak(v.konu) : "hikâyeyi ben kuruyorum"}${sureNotu(v)}`, uzun: { is: "dizi_baslat", konu: String(v.konu || "").trim().slice(0, 1200), ...ayarlari(v), ...kimligi(v) } }),
   },
   dizi_bolum: {
-    ne: "dizinin sıradaki bölümünü kuyruğa yazar (id: dizi, konu: yalnız söylediyse)",
+    ne: "dizinin sıradaki bölümünü kuyruğa yazar (id: dizi, konu: yalnız söylediyse, ayarlar)",
     hazirla: (o, v, d) => {
       const x = d.diziler.find((y) => y.id === v.id) || (!v.id && d.diziler.at(-1));
-      return x ? { metin: `📺 ${tirnak(x.ad)} dizisinin yeni bölümü`, uzun: { is: "dizi_bolum", id: x.id, konu: String(v.konu || "").trim().slice(0, 1200) } } : { hata: "Böyle bir dizi yok." };
+      return x ? { metin: `📺 ${tirnak(x.ad)} dizisinin yeni bölümü`, uzun: { is: "dizi_bolum", id: x.id, konu: String(v.konu || "").trim().slice(0, 1200), ...ayarlari({ ...v, ses: "" }), ...kimligi(v) } } : { hata: "Böyle bir dizi yok." };
     },
   },
   seri_durdur: { ne: "seri üretimi durdurur", hazirla: () => ({ metin: "🏭 Seri üretim durduruldu", komut: "/otofabrika kapat" }) },
@@ -348,10 +459,32 @@ const ISLER = {
     },
   },
   yeniden_uret: {
-    ne: "üretilmiş videoyu aynı senaryoyla kuyruğa yeniden ekler (id: üretim kaydı)",
-    hazirla: (o, v, d) => {
+    ne: "üretilmiş videoyu aynı senaryoyla kuyruğa yeniden ekler (id: üretim kaydı); değişiklik istediyse metin, tarz, sure, kalite, bicim, ses, altyazi, baslik",
+    hazirla: async (o, v, d) => {
       const k = d.gecmis.find((x) => x.id === String(v.id) || (v.id && x.videoId === v.id));
-      return k ? { metin: `🔁 Aynı senaryoyla kuyruğa eklendi: ${tirnak(k.baslik)}`, komut: `/tekrar ${k.id}`, basari: /kuyruğa eklendi/ } : { hata: "Bu videonun üretim kaydı yok." };
+      if (!k) return { hata: "Bu videonun üretim kaydı yok." };
+      const metin = String(v.metin || "").trim().slice(0, 500);
+      const ek = { ...ayarlari(v), ...tarzi(o, v) };
+      if (!metin && !Object.keys(ek).length) return { metin: `🔁 Aynı senaryoyla kuyruğa eklendi: ${tirnak(k.baslik)}`, komut: `/tekrar ${k.id}`, basari: /kuyruğa eklendi/ };
+      const eski = await oku(o, `is_yedek:${k.id}`);
+      if (!eski || eski.bolumler) return { hata: eski ? "Film bölümlerden birleşir, değiştirilerek yeniden üretilemez." : "Bu videonun senaryosu artık kayıtlı değil; konusunu yazarsan yenisini hazırlarım." };
+      if (!metin && !ek.tarz && !ek.sure && !ek.bicim)
+        return {
+          metin: `🔁 Aynı senaryo, istediğin değişiklikle kuyruğa eklendi: ${tirnak(k.baslik)}`,
+          basari: /^✅/,
+          calis: async (s) => {
+            const once = await s.a.kuyrukOku(s.env);
+            await s.a.dugmeCalistir(`/tekrar ${k.id}`, s.env, s.chatId, 1);
+            const yeni = (await s.a.kuyrukOku(s.env)).find((x) => !once.some((y) => y.id === x.id));
+            if (yeni) await isDuzelt(s, yeni.id, isAlani(ek));
+          },
+        };
+      const ayar = ayarlari({ sure: eski.sure, kalite: eski.cozunurluk, bicim: eski.yayin_turu, altyazi: eski.altyazi });
+      return {
+        metin: `🔁 ${tirnak(k.baslik)} isteğine göre yeniden yazılıyor${sureNotu(v)}`,
+        // Hikâyeye dokunmadıysa kahraman da aynı kalsın.
+        uzun: videoIstegi({ konu: eski.konu, tarz: eski.tarz, ...ayar, ...ek, istek: birlestir(eski.istek, metin).slice(-SOZ_HARF), karakter: metin || ek.tarz ? "" : eski.karakter }),
+      };
     },
   },
   yukle_tekrar: {
@@ -386,18 +519,44 @@ async function calistir(o, h) {
   return oldu ? { ok: true, satir: h.metin } : { ok: false, satir: kisa(nedeni(sonuc), 300) || "❌ İş tamamlanamadı." };
 }
 
+/** Botun senaryo işlevlerini bu işin süresi ve ayarlarıyla çalıştırır; ortak ayarlara dokunmaz. */
+const ozelAraclar = (o, v, bitis) => ({
+  ...o.a,
+  sihirbazAyar: async (env) => ({ ...(await o.a.sihirbazAyar(env)), ...sihirbazAlani(v) }),
+  uretimPaketi: async (env, konu, tarz, ayar) => {
+    const paket = await o.a.uretimPaketi(env, konu, tarz, ayar, bitis - Date.now());
+    return paket && { ...paket, ...paketAlani(v) };
+  },
+});
+
+/** Kuyruktaki işi, istenen ayarlar değişmiş gibi okutup panelin "Yeniden Yaz"ına verir; senaryo yazılamazsa iş eski hâliyle kalır. */
+function senaryoDegistir(o, v, bitis) {
+  let alanlar = isAlani(v);
+  const temel = ozelAraclar(o, v, bitis);
+  const a = {
+    ...temel,
+    kuyrukOku: async (env) => (await o.a.kuyrukOku(env)).map((k) => (String(k.id) === v.id ? { ...k, ...alanlar } : k)),
+    uretimPaketi: async (...x) => {
+      const paket = await temel.uretimPaketi(...x);
+      if (!paket) alanlar = {};
+      return paket;
+    },
+  };
+  return duzenlemeYaniti({ ...o, a }, `✏️ Senaryo isteği • #${v.id}\n`, v.metin.replace(/^\/+/, ""));
+}
+
 /** Senaryo yazan işler. butce: kalan ömür (ms). */
 async function uzunIs(o, v, butce) {
   const bitis = Date.now() + butce;
   const kart = (await gonder(o, v.is !== "senaryo_degistir" ? `⏳ Senaryo yazılıyor...\n🎬 ${v.konu || "Konuyu seçiyorum"}` : "⏳ Senaryo yeniden yazılıyor..."))?.result?.message_id;
-  if (v.is === "senaryo_degistir") {
-    const a = { ...o.a, uretimPaketi: (env, konu, tarz, ayar) => o.a.uretimPaketi(env, konu, tarz, ayar, bitis - Date.now()) };
-    return duzenlemeYaniti({ ...o, a, messageId: kart }, `✏️ Senaryo isteği • #${v.id}\n`, v.metin.replace(/^\/+/, ""));
-  }
-  if (v.is === "etkilesimli_video") return secimBaslat({ ...o, messageId: kart }, v.konu, bitis - Date.now());
-  if (v.is === "dizi_baslat") return diziBaslat({ ...o, messageId: kart }, v.konu, bitis - Date.now());
-  if (v.is === "dizi_bolum") return diziSurdur({ ...o, messageId: kart }, v.id, v.konu, bitis - Date.now());
-  const { env, a } = o;
+  if (v.is === "senaryo_degistir") return senaryoDegistir({ ...o, messageId: kart }, v, bitis);
+  const { env } = o;
+  const a = ozelAraclar(o, v, bitis);
+  const s = { ...o, a, messageId: kart };
+  if (v.is === "etkilesimli_video") return secimBaslat(s, v.konu, bitis - Date.now());
+  if (v.is === "dizi_baslat") return diziBaslat(s, v.konu, bitis - Date.now());
+  if (v.is === "dizi_bolum") return diziSurdur(s, v.id, v.konu, bitis - Date.now());
+  const kimlik = v.kimlik || yeniKimlik();
   try {
     const kayitli = await a.sihirbazAyar(env);
     let { konu } = v;
@@ -409,17 +568,26 @@ async function uzunIs(o, v, butce) {
       tarz ||= karar.tarz;
     }
     const sure = v.sure || karar.sure || kayitli.sure;
-    const ayar = { ...kayitli, sure, res: v.kalite || kayitli.res, yayin: v.bicim || karar.yayin || kayitli.yayin, sahne: Math.ceil(sure / 5) };
-    const paket = await a.uretimPaketi(env, konu, tarz, ayar, bitis - Date.now());
+    const ayar = { ...kayitli, sure, yayin: v.bicim || karar.yayin || kayitli.yayin, sahne: Math.ceil(sure / 5), ...(v.karakter ? { karakter: v.karakter } : {}) };
+    const paket = await a.uretimPaketi(env, senaryoKonusu(konu, v.istek), tarz, ayar);
+    const son = Number(await oku(o, `asistan_surum:${kimlik}`, 0));
+    if (son > (v.surum || 0)) return gonder(o, son === VAZGECILDI ? `🗑 Vazgeçildi, kuyruğa eklenmedi.\n🎬 ${konu}` : `🪄 Bu taslağın yerine düzelttiğin hâli yazılıyor.\n🎬 ${konu}`, null, kart);
     if (!paket) throw new Error("Yapay zekâ senaryoyu tamamlayamadı");
-    const { is, sira } = await a.isEkle(env, konu, tarz, ayar, paket);
+    const is = { ...a.isKur(konu, tarz, ayar, paket), id: kimlik, ...(v.istek ? { istek: v.istek } : {}) };
+    // Senaryo yazılırken kuyruk değişmiş olabilir: yazmadan hemen önce yeniden okunur. Düzeltilen taslak kuyruğa girdiyse yerini alır.
+    const [kuyruk, uretim] = await Promise.all([a.kuyrukOku(env), oku(o, "uretim_durum")]);
+    const eski = kuyruk.findIndex((k) => k.id === kimlik);
+    if (eski >= 0 && uretiyorMu(uretim) && uretim.id === kimlik) throw new Error("Bu video üretilmeye başladı, düzeltme yetişmedi");
+    if (eski < 0 && kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil");
+    const sira = eski < 0 ? kuyruk.push(is) : (kuyruk[eski] = is) && eski + 1;
+    await yaz(o, "uret_kuyruk", kuyruk);
     if (v.konu) await a.konuKaydet(env, konu).catch(() => {}); // Mert'in konusu da bir daha önerilmesin
     await gonder(
       o,
       [
         `✅ Kuyruğa eklendi (sıra ${sira})`,
         `🎬 ${is.baslik}`,
-        `${is.yayin_turu === "video" ? "🖥 Yatay" : "📱 Short"} • ${is.sure} sn • ${is.cozunurluk}`,
+        `${is.yayin_turu === "video" ? "🖥 Yatay" : "📱 Short"} • ${is.sure} sn • ${is.cozunurluk}${v.altyazi ? ` • 🔤 ${altyaziAdi(v.altyazi)}` : ""}${v.ses ? ` • 🎙 ${SESLER[v.ses]}` : ""}`,
         karar.neden ? `💡 ${karar.neden}` : "",
         `\n🎙 ${is.seslendirmeler.join(" ")}`,
         paket.kusurlar?.length ? `\n⚠️ ${paket.kusurlar.join(", ")}` : "",
@@ -431,7 +599,8 @@ async function uzunIs(o, v, butce) {
       kart
     );
   } catch (h) {
-    await gonder(o, `⚠️ ${h?.message || h}. Kuyruğa EKLENMEDİ.\n🎬 ${v.konu || "Rastgele konu"}`, [[{ text: "🔄 Tekrar Dene", callback_data: `/asistan_yap ${await sakla(o, v)}` }]], kart);
+    const duruyor = v.surum && (await a.kuyrukOku(env).catch(() => [])).some((k) => k.id === kimlik);
+    await gonder(o, `⚠️ ${h?.message || h}. ${duruyor ? "Düzeltmen işlenemedi, önceki hâli kuyrukta duruyor" : "Kuyruğa EKLENMEDİ"}.\n🎬 ${v.konu || "Rastgele konu"}`, [[{ text: "🔄 Tekrar Dene", callback_data: `/asistan_yap ${await sakla(o, v)}` }]], kart);
   }
 }
 
@@ -463,7 +632,7 @@ async function sor(env, messages, tools, bitis) {
 
 async function bak(o, v, d) {
   if (v.ne === "is") {
-    const k = kuyrukta(d, v.id);
+    const k = kuyrukta(d, v.id) || (await oku(o, `is_yedek:${d.gecmis.find((x) => v.id && x.videoId === v.id)?.id || v.id}`));
     return k ? JSON.stringify({ baslik: k.baslik, konu: k.konu, aciklama: k.aciklama, ilk_yorum: k.ilk_yorum, anlatim: k.seslendirmeler, tarz: k.tarz }) : "Bu kimlikte iş yok.";
   }
   if (v.ne === "videolar") {
@@ -488,11 +657,20 @@ export async function asistanYanitla(o, metin) {
   const basla = Date.now();
   a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendChatAction", { chat_id: o.chatId, action: "typing" }).catch(() => {});
   const anahtar = `chat:${o.chatId}`;
-  const [d, kayitli] = await Promise.all([durumOku(o), oku(o, anahtar, [])]);
-  const gecmis = Array.isArray(kayitli) ? kayitli : [];
+  const sohbet = async () => ((x) => (Array.isArray(x) ? x : []))(await oku(o, anahtar, []));
+  let gecmis = await sohbet();
   // Mert art arda yazar: ikinci mesaj, birincinin yanıtı bitmeden gelse de onu görsün.
-  const soz = { role: "user", parts: [{ text: kisa(metin, 1500) }] };
+  const soz = { role: "user", parts: [{ text: kisa(metin, 1500) }], ts: basla };
   await yaz(o, anahtar, [...gecmis, soz].slice(-10)).catch(() => {});
+  // Önceki mesaj hâlâ düşünülüyorsa sonucu beklenir: yoksa "yatay olsun" düzeltmesi ikinci bir video açar.
+  const bekleyenSoz = gecmis.findLast((m) => m.role === "user" && basla - m.ts < 15000);
+  const yanitlandi = () => !bekleyenSoz || gecmis.some((m) => m.yanit === bekleyenSoz.ts);
+  while (!yanitlandi() && Date.now() - basla < ONCEKI_MS) {
+    await new Promise((r) => setTimeout(r, 700));
+    gecmis = (await sohbet()).filter((m) => m.ts !== basla);
+  }
+  const dusunmeSonu = Date.now() + DUSUNME_MS;
+  const d = await durumOku(o);
   const tools = araclar(Object.keys(a.TARZLAR));
   const sistem = { role: "system", content: `${YONERGE}\n\nDURUM\n${durumMetni(d)}` };
   const istek = { role: "user", content: String(metin).slice(0, 4096) };
@@ -512,9 +690,13 @@ export async function asistanYanitla(o, metin) {
     if (!liste.length) return ["islemler boş"];
     const hatalar = [];
     let olan = 0;
-    const ekleniyor = liste.some((v) => v?.is === "video_ekle");
-    for (const v of liste.slice(0, IS_SINIRI)) {
-      const h = await hazirla(o, { ...v, ekleniyor }, d);
+    const videolar = liste.filter((v) => v?.is === "video_ekle").length;
+    // Birden çok videoda hangi sözün hangisine ait olduğu belli değildir: yalnız tek videoya Mert'in cümlesi eklenir.
+    const ek = { ekleniyor: videolar > 0, soz: videolar === 1 ? String(metin).trim() : "" };
+    for (const ham of liste.slice(0, IS_SINIRI)) {
+      const { istek, kimlik, surum, karakter, ...v } = ham || {}; // iç alanlar, yapay zekâdan alınmaz
+      const h = await hazirla(o, { ...v, ...ek }, d);
+      if (h.uzun && h.uzun.is !== "senaryo_degistir") h.uzun.kimlik ||= yeniKimlik();
       if (h.hata) {
         hatalar.push(h.hata);
         continue;
@@ -536,7 +718,7 @@ export async function asistanYanitla(o, metin) {
 
   let sonHata = [];
   for (let tur = 1; tur <= TUR_SINIRI && !bitti; tur++) {
-    const m = await sor(env, messages, tur < TUR_SINIRI ? tools : null, basla + DUSUNME_MS);
+    const m = await sor(env, messages, tur < TUR_SINIRI ? tools : null, dusunmeSonu);
     if (!m) {
       if (tur === 1) return false;
       break;
@@ -570,7 +752,10 @@ export async function asistanYanitla(o, metin) {
 
   // Senaryo: biri şimdi, kalanı zamanlayıcıda. Ömür yetmeyecekse ilki de zamanlayıcıya kalır.
   const hemen = uzunlar.length && OMUR_MS - (Date.now() - basla) >= YAZIM_EN_AZ_MS ? uzunlar.shift() : null;
-  if (hemen) satirlar.push(hemen.metin);
+  if (hemen) {
+    satirlar.push(hemen.metin);
+    await taslakYaz(o, hemen.v).catch(() => {}); // kayıt yazılamasa da yanıt ve senaryo aksamasın
+  }
   if (uzunlar.length) {
     const sira = [...(await oku(o, "asistan_bekleyen", [])), ...uzunlar.map((u) => u.v)];
     await yaz(o, "asistan_bekleyen", sira);
@@ -587,7 +772,7 @@ export async function asistanYanitla(o, metin) {
   for (const e of ekranlar) await a.runCommand(e, env, o.chatId, null);
   const not = [yanit, onaylar.length ? "(onay düğmesi gösterildi, henüz yapılmadı)" : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
   const guncel = await oku(o, anahtar, [...gecmis, soz]);
-  await yaz(o, anahtar, [...guncel, { role: "model", parts: [{ text: not }] }].slice(-10)).catch(() => {});
+  await yaz(o, anahtar, [...guncel, { role: "model", parts: [{ text: not }], yanit: basla }].slice(-10)).catch(() => {});
   if (hemen) await uzunIs(o, hemen.v, OMUR_MS - (Date.now() - basla));
   return true;
 }
@@ -607,7 +792,10 @@ export async function asistanKomutu(cmd, parts, o) {
   }
   await o.env.CHAT_MEMORY.delete(k); // önce sil: ikinci dokunuş aynı işi yinelemesin
   const h = await hazirla(o, v, await durumOku(o));
-  if (h.uzun) await uzunIs(o, h.uzun, OMUR_MS - 3000);
+  if (h.uzun) {
+    await taslakYaz(o, h.uzun).catch(() => {});
+    await uzunIs(o, h.uzun, OMUR_MS - 3000);
+  }
   else await gonder(o, h.hata ? `⚠️ ${h.hata}` : ((r) => (r.ok ? `✅ ${r.satir}` : r.satir))(await calistir(o, h)), null, o.messageId);
   return true;
 }
@@ -622,6 +810,7 @@ export async function asistanZamanlayici(o, bekle = (ms) => new Promise((r) => s
   else await o.env.CHAT_MEMORY.delete("asistan_bekleyen");
   for (const [i, v] of simdi.entries()) {
     if (i) await bekle(61000); // Groq'un dakikalık sınırı
+    await taslakYaz(o, v).catch(() => {});
     await uzunIs(o, v, 40000).catch(() => {});
   }
 }
