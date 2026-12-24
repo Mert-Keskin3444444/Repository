@@ -1536,9 +1536,24 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   const sizan = "O kutu hastanın değil, kuryenin kendi kalbini koruyordu!";
   const k = await uret(sizan);
   assert.deepEqual(k.is.kusurlar, ["finali önceden söyleyen söz"]);
-  assert.match(k.istek, /koruyordu! \(FİNALİ ELE VERİYOR: izleyici hâlâ şunu sansın: İzleyici kutuda hastanın ilacı var sanır/);
+  assert.match(k.istek, /koruyordu! \(FİNALİ ELE VERİYOR: .*yanılgısı sürsün/);
+  assert.match(k.istek, /taşıyordu\. \(final YALNIZ burada söylenir: Aslında kutu kuryenin kendi kalp pillerini koruyordu/);
+  // Finalin yan yana iki sözcüğü ("kendi kalp") ipucunda geçse de sürprizi söyler.
+  Object.assign(kurgu, { ipucu: "Kutunun kuryenin kalp ritmiyle titremesi" });
+  assert.deepEqual((await uret("Hastayı değil, kendi kalbini durdurmamak için koşuyordu!")).is.kusurlar, ["finali önceden söyleyen söz"]);
+  // Gerçek modelin yanıtı: ilk cümle düzeldi ama final ikinci cümleye taşındı. Düzelen cümle alınır, ötekiler korunur.
+  const SON = "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu.";
+  const kayan = await uret(sizan, undefined, { seslendirmeler: [IYI, "O kutu hastayı değil, kendi kalp pillerini koruyordu.", "Hastaneye ulaştığında pilin bittiği anlaşılmıştı."] });
+  assert.deepEqual(kayan.is.seslendirmeler, [IYI, paket(3).sahneler[1].seslendirme, SON]);
+  assert.deepEqual(kayan.is.kusurlar, []);
+  Object.assign(kurgu, { ipucu: "Sırtındaki titreyen kutu" });
   assert.equal((await uret(sizan, undefined, { seslendirmeler: [IYI, paket(3).sahneler[1].seslendirme, "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu."] })).is.seslendirmeler[0], IYI);
   assert.match((await uret(IYI, "Kurye Neden Kendi Kalbini Sırtında Taşıyordu?")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
+  Object.assign(kurgu, { ipucu: "Kutunun kuryenin kalp ritmiyle titremesi" });
+  assert.match((await uret(IYI, "Kurye Neden Kendi Kalbini Sırtında Taşıyordu?")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
+  assert.deepEqual((await uret(IYI, "Çatıda Kalp Atışı: Son Koşu Başladı")).is.kusurlar, []);
+  assert.deepEqual((await uret("Su göğsüne kadar yükseldi, kutu kalbiyle birlikte titredi!")).is.kusurlar, []);
+  Object.assign(kurgu, { ipucu: "Sırtındaki titreyen kutu" });
   const kapakli = async (kapak) => {
     const b = kur({ groq: () => ({ ...paket(3), kurgu, kapak }) });
     await b.dokun("/uret kurye çatılardan koşar");
