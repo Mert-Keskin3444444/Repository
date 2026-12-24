@@ -116,7 +116,7 @@ def _daemon(monkeypatch, tmp_path, sureler, is_ek=None):
     film.write_bytes(b"x")
     monkeypatch.setattr(f, "film_yap", lambda *a: str(film))
     monkeypatch.setitem(sys.modules, "otonom_uretim", None)      # film yolu görüntü üretimine hiç uğramaz
-    monkeypatch.setattr(d, "youtube_yayinla", lambda y, m, dikey, otomatik: yayin.append((m, dikey)) or
+    monkeypatch.setattr(d, "youtube_yayinla", lambda y, m, dikey, otomatik, **k: yayin.append((m, dikey)) or
                         {"ok": True, "video_id": "abcdefghijk", "url": "https://youtu.be/abcdefghijk", "hata": "", "uyarilar": []})
     job = {"id": "film_1", "konu": "Uzun video: 3 bölüm", "baslik": "Haftanın Filmi", "aciklama": "Üç hikâye.", "etiketler": ["a"], "ilk_yorum": "Yorum",
            "bolumler": [{"id": "a", "baslik": "A"}], "sure": 45, "cozunurluk": "720p60", "yayin_turu": "short", "tts": "yok", **(is_ek or {})}

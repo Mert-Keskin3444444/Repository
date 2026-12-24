@@ -133,6 +133,23 @@ def _uretim_izi(job: dict) -> str:
     return hashlib.sha1(json.dumps(alanlar, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def _yayin_satirlari(baslik: str, url: str, otomatik: bool) -> list[str]:
+    if otomatik:
+        return [f"✅ YAYINDA: {baslik}", url]
+    return [f"✅ HAZIR, ONAYINI BEKLİYOR: {baslik}", "YouTube'a gizli yüklendi. İzle, beğenirsen aşağıdan yayınla."]
+
+
+def _yarim_yayini_bitir(job: dict, kayit: dict) -> None:
+    """Video YouTube'a ulaşmış ama pod iş kapanmadan durmuş. Yeniden yüklemek kanala aynı videonun ikinci kopyasını koyardı."""
+    metin, yayin = is_metinleri(job), kayit["yayin"]
+    satirlar = _yayin_satirlari(metin["baslik"], yayin["url"], yayin["otomatik"])
+    satirlar.append("⚠️ Pod yüklemenin hemen ardından kapanmış" + (": ilk yorum atılmamış olabilir." if yayin["otomatik"] else "."))
+    satirlar.append("📱 Short" if yayin["dikey"] else "🖥 Video")       # bot izleme adresinin türünü buradan okur
+    isi_bitir({"id": str(job["id"]), "message": "\n".join(satirlar),
+               **({} if yayin["otomatik"] else {"yayin": {"videoId": yayin["video_id"], "yorum": metin["ilk_yorum"], "baslik": metin["baslik"]}})})
+    kapagi_gonder(str(kayit.get("hazir") or ""), yayin["video_id"], metin["baslik"], yayin["dikey"])
+
+
 def siradaki_is(queue: list[dict]) -> dict | None:
     """Bitmis isleri kuyruktan dusurur, tekrar tekrar cokeni birakir, uretilecek ilk isi dondurur."""
     durum = _durum_oku()
@@ -147,6 +164,10 @@ def siradaki_is(queue: list[dict]) -> dict | None:
             if bildir(kayit.get("bildirim") or {"id": jid, "sessiz": True}, deneme=1):
                 durum[jid] = {"bitti": True}
                 _durum_yaz(durum)
+            continue
+        if kayit.get("yayin"):
+            _yarim_yayini_bitir(job, kayit)
+            durum = _durum_oku()
             continue
         if kayit.get("deneme", 0) >= EN_FAZLA_DENEME:
             hazir = str(kayit.get("hazir") or "")       # video üretilmiş, yalnız yükleme yarım: emek boşa gitmesin
@@ -440,7 +461,13 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         durum[jid] = {**durum.get(jid, {}), "hazir": os.path.abspath(mp4_path)}
         _durum_yaz(durum)
         yt_mode = _yayin_modu(yt_mode)
-        yayin = youtube_yayinla(mp4_path, metin, is_vertical, otomatik=yt_mode == "auto")
+
+        def yuklendi(video_id: str, url: str) -> None:
+            durum = _durum_oku()
+            durum[jid] = {**durum.get(jid, {}), "yayin": {"video_id": video_id, "url": url, "otomatik": yt_mode == "auto", "dikey": is_vertical}}
+            _durum_yaz(durum)
+
+        yayin = youtube_yayinla(mp4_path, metin, is_vertical, otomatik=yt_mode == "auto", yuklendi=yuklendi)
         engel = yayin["hata"]
 
     elapsed = round(time.time() - t0, 1)
@@ -466,10 +493,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
         satirlar = [f"❌ ÜRETİM BAŞARISIZ: {metin['baslik']}", ayrinti]
     elif engel:
         satirlar = [f"⚠️ VİDEO HAZIR, YOUTUBE'A YÜKLENEMEDİ: {metin['baslik']}", f"Neden: {engel}", f"Dosya: {os.path.abspath(mp4_path)}", ayrinti]
-    elif yt_mode == "auto":
-        satirlar = [f"✅ YAYINDA: {metin['baslik']}", yayin["url"]]
     else:
-        satirlar = [f"✅ HAZIR, ONAYINI BEKLİYOR: {metin['baslik']}", "YouTube'a gizli yüklendi. İzle, beğenirsen aşağıdan yayınla."]
+        satirlar = _yayin_satirlari(metin["baslik"], yayin["url"], yt_mode == "auto")
     satirlar += [f"⚠️ {u}" for u in yayin.get("uyarilar", [])]
     satirlar.append(f"{'📱 Short' if is_vertical else '🖥 Video'} • {sure} sn • {res} • {elapsed / 60:.0f} dk sürdü • ~${est_cost:.2f}{bal_txt}")
     payload = {"id": jid, "message": "\n".join(satirlar)}

@@ -336,7 +336,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
     daemon.setattr(d, "_fetch_runpod_balance", lambda: 7.0)
     daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
-    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yayin.append((m, dikey, otomatik)) or
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik, **k: yayin.append((m, dikey, otomatik)) or
                    {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
     arsiv = {}
     daemon.setattr(d.arsiv_gonder, "not_birak", lambda yol, bilgi: arsiv.update({bilgi["is"]: bilgi}))
@@ -392,6 +392,34 @@ def test_yuklemede_kapanan_pod_videoyu_yeniden_uretmez(daemon, tmp_path):
     assert d.siradaki_is([is_]) is None and giden[-1]["tekrar"]["hazir_video"] == str(v)
 
 
+@pytest.mark.parametrize("mod,ilk", [("auto", "✅ YAYINDA: "), ("manuel", "✅ HAZIR, ONAYINI BEKLİYOR: ")])
+def test_yuklemenin_hemen_ardindan_kapanan_pod_ikinci_kopyayi_yuklemez(daemon, tmp_path, monkeypatch, mod, ilk):
+    v, giden, yuklenen = tmp_path / "otonom_a1_720p60.mp4", [], []
+    v.write_bytes(b"x")
+    is_ = {**YENI, "id": "a1"}
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_yayin_modu", lambda bastaki: bastaki)
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda *a: yuklenen.append(a[0]) or "VID")
+
+    def kapan(*a, **k):
+        raise KeyboardInterrupt                                         # yükleme bitti, kapak çizilirken pod gitti
+
+    monkeypatch.setattr(y, "kapak_uret", kapan)
+    assert d.siradaki_is([is_]) and d.siradaki_is([is_])                # ikinci ve son deneme
+    with pytest.raises(KeyboardInterrupt):
+        d._yayinla_ve_bitir(is_, y.is_metinleri(is_), mod, str(v), True, True, 0.0, [], lambda s: None)
+    v.with_name(v.name + ".kapak.jpg").write_bytes(b"jpg")
+    assert d.siradaki_is([is_]) is None and yuklenen == [str(v)]
+    sonuc = next(p for p in giden if p.get("id") == "a1")
+    assert sonuc["message"].startswith(ilk + YENI["baslik"]) and "📱 Short" in sonuc["message"] and "tekrar" not in sonuc
+    assert (sonuc.get("yayin") or {}).get("videoId") == (None if mod == "auto" else "VID")
+    assert giden[-1]["kapak"]["videoId"] == "VID"
+    n = len(giden)
+    assert d.siradaki_is([is_]) is None and not any("message" in p for p in giden[n:])      # ikinci kez haber verilmez
+
+
 def test_senaryosu_degisen_is_eski_videoyla_yayinlanmaz(daemon, tmp_path):
     """Pod yüklemede kapandı, iş aynı kimlikle yeniden yazıldı: eski video yeni başlıkla yüklenmemeli."""
     v = tmp_path / "otonom_a1_720p60.mp4"
@@ -431,7 +459,7 @@ def test_yayin_modu_yukleme_aninda_okunur(daemon, tmp_path, basta, sonra, herkes
     daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
     daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
     daemon.setattr(d, "_fetch_runpod_balance", lambda: None)
-    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yayin.append(otomatik) or
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik, **k: yayin.append(otomatik) or
                    {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []})
     d.process_job({**YENI, "id": "a1", "hazir_video": str(v)}, basta)
     assert yayin == [herkese_acik] and ("YAYINDA" in giden[-1]["message"]) is herkese_acik
@@ -491,7 +519,7 @@ def test_yanlis_bicimde_cikan_video_yuklenmez(daemon, tmp_path, secim, boyut, ya
     yuklenen, giden = [], []
     daemon.setattr(d, "_fetch_runpod_balance", lambda: 7.0)
     daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
-    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik: yuklenen.append(dikey) or
+    daemon.setattr(d, "youtube_yayinla", lambda v, m, dikey, otomatik, **k: yuklenen.append(dikey) or
                    {"ok": True, "video_id": "VID", "url": "u", "hata": "", "uyarilar": []})
     d._yayinla_ve_bitir({**YENI, "id": "a", "yayin_turu": secim}, y.is_metinleri(YENI), "auto", str(mp4), secim == "short", True, 0.0, [], lambda _: None)
     assert yuklenen == ([secim == "short"] if yayinlanir else [])

@@ -258,8 +258,9 @@ def kapak_uret(video: str, baslik: str, cikti: str) -> bool:
     return False
 
 
-def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool) -> dict:
+def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool, yuklendi=lambda video_id, url: None) -> dict:
     """Videoyu yükler. otomatik=False ise GİZLİ yükler; herkese açma ve ilk yorum Telegram onayıyla yapılır.
+    yuklendi: video YouTube'a ulaşır ulaşmaz, kapak ve yorumdan önce çağrılır.
 
     Döner: {"ok", "video_id", "url", "hata", "uyarilar"}
     """
@@ -276,6 +277,7 @@ def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool) -> dic
         return sonuc
     # youtu.be adresi Short'u da yatay video kutusunda gösterir
     sonuc.update(ok=True, video_id=vid, url=f"https://www.youtube.com/shorts/{vid}" if dikey else f"https://youtu.be/{vid}")
+    yuklendi(vid, sonuc["url"])
 
     kapak = f"{video}.kapak.jpg"        # üretimde yazısız kareden yapıldıysa hazırdır; daemon bunu Telegram'a da yollar
     try:
