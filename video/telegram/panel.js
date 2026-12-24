@@ -198,7 +198,8 @@ export async function hesap(o) {
   const me = d?.data?.myself;
   if (!me) return null;
   const pods = me.pods || [];
-  return { bakiye: Number(me.clientBalance || 0), saatlik: Number(me.currentSpendPerHr || 0), pods, acik: pods.filter((p) => p.desiredStatus === "RUNNING") };
+  // acik: ücret yazan podlar. uretim: bunların kuyruğu üretenleri (deneme podu üretmez).
+  return { bakiye: Number(me.clientBalance || 0), saatlik: Number(me.currentSpendPerHr || 0), pods, acik: pods.filter((p) => p.desiredStatus === "RUNNING"), uretim: await o.a.uretimPodlari(o.env, pods) };
 }
 
 async function yt(token, yol, init = {}) {
@@ -255,7 +256,7 @@ async function anaEkran(o) {
   const onay = gecmis.filter((k) => k.durum === "onay").length;
   const bugun = gecmis.filter((k) => gun(k.ts) === gun());
   const ort = ortalama(gecmis);
-  const uretiyor = uretiyorMu(durum) && (!h || h.acik.length > 0); // pod kapandıysa son aşama artık geçerli değil
+  const uretiyor = uretiyorMu(durum) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   const y = yuzde(durum?.asama);
   const s = [`⚡ <b>MERT ENGINE</b>  •  ${tarih()}`, ""];
   if (uretiyor) s.push("🎬 <b>Şu an üretiliyor</b>", e(kisa(durum.baslik, 80)), `${cubuk(y / 100)} %${y}`, `<i>${e(durum.asama)} • ${once(durum.ts)}</i>`);
@@ -278,7 +279,7 @@ async function anaEkran(o) {
   s.push(`🚀 Yayın: ${mod === "auto" ? "🟢 otomatik" : "⚪ onayınla"}`);
   await ciz(o, s, [
     [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("🪄 Yeni Video", "/kat_video")],
-    kuyruk?.length && h && !h.acik.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
+    kuyruk?.length && h && !h.uretim.length ? [dugme(`▶️ Podu Aç ve Üret (${kuyruk.length})`, "/uret_baslat", "success")] : null,
     onay ? [dugme(`🔔 Onay Bekleyen (${onay})`, "/onaylar", "success")] : null,
     [dugme(`📋 Kuyruk${kuyruk?.length ? ` (${kuyruk.length})` : ""}`, "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")],
     [dugme("📺 YouTube", "/kat_yt"), dugme("📊 İstatistik", "/istatistik")],
@@ -315,7 +316,7 @@ export async function podEkrani(o, baslik = "") {
 
 async function kuyrukEkrani(o, sayfa = 0) {
   const [kuyruk, durum, gecmis, h] = await Promise.all([o.a.kuyrukOku(o.env), oku(o, "uretim_durum"), gecmisOku(o), hesap(o)]);
-  const uretiyor = uretiyorMu(durum) && (!h || h.acik.length > 0); // pod kapandıysa iş yarıda kalmıştır: başlatma düğmesi gizlenmesin
+  const uretiyor = uretiyorMu(durum) && (!h || h.uretim.length > 0); // pod kapandıysa iş yarıda kalmıştır: başlatma düğmesi gizlenmesin
   const N = 8;
   const son = Math.max(0, Math.ceil(kuyruk.length / N) - 1);
   const p = Math.min(son, Math.max(0, Number(sayfa) || 0));
@@ -1040,7 +1041,7 @@ export async function panelKomutu(cmd, parts, o) {
 }
 
 // ───────── 15 dakikalık zamanlayıcı ─────────
-/** Zamanlı yayın, düşük bakiye uyarısı, yarıda kalan üretim, günlük rapor, hatırlatma ve kanal ölçümü. RunPod okunamadıysa bakiye ve acikPod null gelir. */
+/** Zamanlı yayın, düşük bakiye uyarısı, yarıda kalan üretim, günlük rapor, hatırlatma ve kanal ölçümü. acikPod: açık üretim podu sayısı. RunPod okunamadıysa bakiye ve acikPod null gelir. */
 export async function panelZamanlayici(o, bakiye, acikPod = null) {
   const { env, a } = o;
   const simdi = Date.now();

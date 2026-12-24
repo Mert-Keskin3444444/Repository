@@ -109,7 +109,7 @@ async function durum(o) {
     hesap(o), oku("uretim_durum"), a.kuyrukOku(env), oku("uretim_gecmis", []), a.yayinModu(env), a.kvGet(env, "otofabrika_mode"),
     a.kvGet(env, "otofabrika_kalan", "0"), oku("yayin_plani", []), ayarlar(o), a.sihirbazAyar(env), oku("kanal_gunluk", []),
   ]);
-  const uretiyor = uretiyorMu(u) && (!h || h.acik.length > 0); // pod kapandıysa son aşama artık geçerli değil
+  const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   return {
     uretim: uretiyor ? { id: u.id, baslik: u.baslik, asama: u.asama, ts: u.ts, yuzde: yuzde(u.asama) } : null,
     kuyruk: kuyruk.map((k) => ({
@@ -122,7 +122,7 @@ async function durum(o) {
       bakiye: h.bakiye,
       saatlik: h.saatlik,
       liste: h.pods.map((p) => ({
-        id: p.id, ad: p.name, acik: p.desiredStatus === "RUNNING", gpu: p.machine?.gpuDisplayName || "GPU", ucret: Number(p.costPerHr || 0),
+        id: p.id, ad: p.name, acik: p.desiredStatus === "RUNNING", uretim: h.uretim.includes(p), gpu: p.machine?.gpuDisplayName || "GPU", ucret: Number(p.costPerHr || 0),
         acikSn: Number(p.runtime?.uptimeInSeconds || 0), yuk: p.runtime?.gpus?.[0] ? Number(p.runtime.gpus[0].gpuUtilPercent || 0) : null,
       })),
     },
