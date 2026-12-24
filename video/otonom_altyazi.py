@@ -15,6 +15,7 @@ sys.path.insert(0, str(KOK / "runpod"))
 
 FONT = "Montserrat ExtraBold"
 BEYAZ, SIYAH = "&HFFFFFF&", "&H000000&"
+GENISLIK = .74          # dikeyde: sağdaki beğen, yorum ve paylaş düğmeleri (yaklaşık son 150 piksel) yazıyı örtmesin
 
 
 class Stil(NamedTuple):
@@ -57,6 +58,28 @@ def _olcer():
     return lambda s: font.getlength(s) / sum(font.getmetrics())
 
 
+# Türkçede kendinden sonrakine bağlanan sözcükler satır sonunda, öncekine bağlananlar satır başında kalmaz ("SON ANI BEKLEYİP O").
+ONE_BAGLI = set("ve veya ya ama fakat ancak çünkü oysa eğer sanki bir bu şu o her hiç en çok daha pek tam son ilk iki üç tek ne hangi bütün tüm".split())
+ARDA_BAGLI = set("de da ki mi mı mu mü ile için gibi kadar göre diye bile ise doğru karşı rağmen beri sonra önce üzere değil var yok".split())
+
+# Adını bekleyen tamlayan ve sıfat-fiil: dalganın, çıkan, üstündeki, kanatlı. "-dan, -den" hâli (camdan) bunlardan değildir.
+TAMLAYAN = re.compile(r"(?:[ıiuü]n|(?<![dt])[ae]n|[dt][ae]ki|l[ıiuü])$")
+
+
+def _yalin(kelime: str) -> str:
+    return re.sub(r"\W", "", kelime.replace("İ", "i").replace("I", "ı").lower())
+
+
+def _kopar(once: str, sonra: str) -> float:
+    """Araya satır ya da ekran sonu girerse anlam ne kadar kopar (0-4)? Virgülden sonra kopmaz."""
+    if once[-1:] in ",;:":
+        return 0
+    x = _yalin(once)
+    if x in ONE_BAGLI or _yalin(sonra) in ARDA_BAGLI:
+        return 4
+    return .3 if x in ARDA_BAGLI else 1.7 if len(x) > 3 and TAMLAYAN.search(x) else .8
+
+
 def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float) -> tuple[int, int]:
     """(kaçıncı kelimeden sonra alt satıra geçilir ya da 0, harf boyu). Genişlik yazının EN BÜYÜK anına göre ölçülür: libass
     kendi bölünce kelime büyürken satır atlayıp yazı zıplıyordu. Tek başına sığmayan uzun kelimede harf küçülür."""
@@ -64,20 +87,46 @@ def satir_bol(kelimeler: list[str], boy: int, en: float, buyume: float) -> tuple
     uzun = lambda d: olcu(" ".join(d)) * boy * buyume
     k = 0
     if uzun(kelimeler) > en and len(kelimeler) > 1:
-        k = min(range(1, len(kelimeler)), key=lambda k: max(uzun(kelimeler[:k]), uzun(kelimeler[k:])))
+        def sira(k):
+            genis = max(uzun(kelimeler[:k]), uzun(kelimeler[k:]))
+            return genis > en, _kopar(kelimeler[k - 1], kelimeler[k]), genis
+        k = min(range(1, len(kelimeler)), key=sira)
     enuzun = max(uzun(kelimeler[:k] or kelimeler), uzun(kelimeler[k:]))
     return k, boy if enuzun <= en else int(boy * en / enuzun)
 
 
-def gruplar(kelimeler, en_cok: int) -> list[list[tuple[float, float, str]]]:
-    """Birlikte görünen kelimeler; cümle sonu ve uzun sessizlik grubu erken bitirir."""
-    out, g = [], []
+def _cumle_bol(c: list, en_cok: int, dar) -> list[list]:
+    """Cümleyi en az kusurlu gruplara böler: virgülde biter, bağlı sözcükleri ayırmaz, tek sözcüğü yalnız bırakmaz, harfi
+    küçültmek gerektirmez (yazının boyu gruptan gruba değişmesin)."""
+    def kusur(i: int, j: int) -> float:
+        g, n = c[i:j], j - i
+        x = .6 * (en_cok - n) + (2.5 if n == 1 and en_cok > 1 and len(c) > 1 else 0)
+        x += 2.5 * sum(w[2][-1:] in ",;:" for w in g[:-1])                  # yan cümle grubun ortasında bitiyor
+        x += 2.5 if n > 1 and dar(g) else 0
+        if j < len(c):
+            x += _kopar(g[-1][2], c[j][2]) + (1.5 if c[j][0] - g[0][0] < .45 else 0)     # okunmadan geçer
+        return x
+    en_iyi = [(0.0, 0)] + [(float("inf"), 0)] * len(c)
+    for j in range(1, len(c) + 1):
+        en_iyi[j] = min((en_iyi[i][0] + kusur(i, j), i) for i in range(max(0, j - en_cok), j))
+    out, j = [], len(c)
+    while j:
+        i = en_iyi[j][1]
+        out.insert(0, c[i:j])
+        j = i
+    return out
+
+
+def gruplar(kelimeler, en_cok: int, dar=lambda g: False) -> list[list[tuple[float, float, str]]]:
+    """Birlikte görünen kelimeler; cümle sonu ve uzun sessizlik grubu bitirir, arası anlamlı yerden bölünür.
+    dar(grup): bu grup iki satıra kendi boyunda sığmıyor mu."""
+    out, c = [], []
     for i, w in enumerate(kelimeler):
-        g.append(w)
+        c.append(w)
         bosluk = kelimeler[i + 1][0] - w[1] if i + 1 < len(kelimeler) else 99
-        if len(g) >= en_cok or w[2][-1:] in ".?!…" or bosluk > .6:
-            out.append(g)
-            g = []
+        if w[2].rstrip("'\"’”»)")[-1:] in {*".?!…"} or bosluk > .6:
+            out += _cumle_bol(c, en_cok, dar)
+            c = []
     return out
 
 
@@ -96,11 +145,12 @@ def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int) -> li
     if ad == "yok":
         return []
     stil, buyume, px = STILLER[ad], max(y for y, _ in STILLER[ad].girisler) / 100, lambda x: max(1, round(kisa * x))
-    out, grp = [], gruplar(kelimeler, stil.grup)
+    buyuk = lambda g: [shorts.esc(shorts.tr_upper(w[2])) for w in g]
+    out, grp = [], gruplar(kelimeler, stil.grup, lambda g: satir_bol(buyuk(g), boy, en, buyume)[1] < boy)
     for gi, g in enumerate(grp):
         son = grp[gi + 1][0][0] if gi + 1 < len(grp) else g[-1][1] + .5
         son = max(min(son, g[-1][1] + .5), g[-1][0] + .05)
-        yazilar = [shorts.esc(shorts.tr_upper(w[2])) for w in g]
+        yazilar = buyuk(g)
         k, fs = satir_bol(yazilar, boy, en, buyume)
         bas = f"\\fs{fs}" if fs != boy else ""
 
@@ -157,7 +207,7 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
         f"Style: Filigran,{FONT},{round(kisa * .03)},&H80FFFFFF,&H80FFFFFF,&HA0000000,&HFF000000,0,0,0,0,100,100,0,0,1,"
         f"{max(1, round(kisa * .002))},0,9,{round(w * .04)},{round(w * .04)},{round(h * .045)},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        *olaylar(kelimeler, stil, renk, boy, .84 * w, kisa),
+        *olaylar(kelimeler, stil, renk, boy, (GENISLIK if dikey else .84) * w, kisa),
     ]
     if filigran:
         satirlar.append(f"Dialogue: 2,{shorts.ass_time(0)},{shorts.ass_time(sure)},Filigran,,0,0,0,,{shorts.esc(filigran)}")

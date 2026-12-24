@@ -3,13 +3,23 @@
  *
  * Kahraman üç yerden sabitlenir: tarifi her bölümde harfi harfine aynıdır, anlatıcı sesi aynıdır ve pod ilk bölümde çizdiği
  * kahraman görselini saklayıp sonraki bölümleri ona bakarak çizer (video/otonom_uretim.py dizi_gorseli).
- * Kuyruktaki iş kendi kendine yeter: is.dizi = { id, ad, bolum, karakter, anlatici, onceki }. Pod açılmaz, yayın yapılmaz.
+ * Yer, vakit ve öteki kişiler film setindeki devamlılık defteri gibi tutulur: her bölüm nerede, hangi ışıkta ve hangi anda
+ * bittiğini devreder, sıradaki bölüm ne kadar sonra ve nerede geçtiğini baştan söyler.
+ * Kuyruktaki iş kendi kendine yeter: is.dizi = { id, ad, bolum, karakter, anlatici, onceki, gecis }. Pod açılmaz, yayın yapılmaz.
  */
-const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, bolumler: [{ no, id, baslik, ozet, ts }] }]
+const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, bolumler: [{ no, id, baslik, ozet, son, dunya, kisiler, ts }] }]
 const EN_COK_DIZI = 40;
 const EN_COK_BOLUM = 60;
 const EN_AZ_SURE = 10; // tek sahnelik videoda kahraman görseli çizilmez
 const OMUR_MS = 27000;
+const PROMPT_HARF = 1600; // görüntü modelinin okuduğu en uzun sahne metni (cloudflare_worker.js PROMPT_MAX_HARF)
+// Bölümün vakti: senaryodaki mekân tarifinin İngilizce karşılığı ve onu tanıyan sözcükler.
+const VAKITLER = {
+  "şafak": ["at dawn", /\b(?:dawn|sunrise|daybreak)\b/i],
+  "gündüz": ["in daylight", /\b(?:daylight|daytime|morning|midday|noon|afternoon|bright sun)\b/i],
+  "akşam": ["at dusk", /\b(?:dusk|sunset|twilight|golden hour|blue hour|evening)\b/i],
+  "gece": ["at night", /\b(?:night|midnight|moonlight|moonlit|starlit|starry)\b/i],
+};
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const kisa = (x, n) => ([...String(x || "")].length > n ? `${[...String(x)].slice(0, n - 1).join("")}…` : String(x || ""));
@@ -22,8 +32,54 @@ const dizileriYaz = (o, liste) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify(li
 // ───────── İş ile dizi arasındaki bağ ─────────
 export const diziKonusu = (konu, d) =>
   `${konu}\n\nBu, "${d.ad}" dizisinin ${d.bolum}. bölümü. ` +
-  (d.onceki ? `Önceki bölümde olanlar: ${d.onceki}\nKahraman aynı, olay YENİ: önceki bölümün olayını tekrarlama, yalnız sonucuna kısaca bağlan. ` : "Kahraman akılda kalsın, dizinin dünyası tanınsın. ") +
+  (d.onceki
+    ? `ÖNCEKİ BÖLÜMLER: ${d.onceki}\n${d.gecis ? `BU BÖLÜMÜN ZAMANI VE YERİ: ${d.gecis}\n` : ""}` +
+      "Kahraman aynı, olay YENİ: önceki olay tekrarlanmaz, ilk sahne onun bıraktığı durumdan doğar. Aynı yerde geçiyorsa önceki dunya tarifini aynen kullan, yalnız olayın değiştirdiği nesneyi yeni hâliyle, vakit değiştiyse ışığı yeni vakte göre yaz. Önceki bir kişi dönerse adı ve tarifi aynen kalsın. "
+    : "Kahraman akılda kalsın, dizinin dünyası tanınsın. ") +
+  (d.anlatici ? `Dizinin anlatıcı sesi hep "${d.anlatici}", sözler o tona uysun. ` : "") +
   "Bölüm tek başına da anlaşılsın, kendi olayı sonuçlansın; son cümle sonraki bölüm için tek bir merak bıraksın.";
+
+const IKINCI = /\bSecond character: (the ([^,]+), .+?)([.!?])(?=\s|$)/;
+const cumleler = (x) => x.split(/(?<=[.!?])\s+/).filter(Boolean);
+
+/**
+ * İşin devamlılık notu: { ozet, son, dunya, kisiler }. ozet Türkçe olay, son bittiği görüntü, dunya ana mekânın vakit ve
+ * havasıyla tarifi, kisiler ikinci kişilerin tarifleri. Sahne metninin düzeni: "kahraman. dünya ya da yer. (Second character: ...)
+ * eylem ... stil." Elle yeniden yazılmış, düzeni bozulmuş sahneden yalnız bulunabilen alınır.
+ */
+export function bolumNotu(is, karakter = is.karakter || "") {
+  const metinler = (is.sahne_promptlari || []).map(String);
+  const kisiler = [];
+  for (const [, tarif, ad] of metinler.map((x) => x.match(IKINCI)).filter(Boolean)) if (!kisiler.some((k) => k.ad === ad)) kisiler.push({ ad, tarif });
+  const sahneler = metinler.map((x) => (karakter && x.startsWith(karakter) ? x.slice(karakter.length).replace(/^[.\s]+/, "") : "").replace(IKINCI, "").replace(/\s+/g, " "));
+  const yerler = sahneler.map((x) => x.match(/^(?:Inside|Elsewhere)\b[^.]*\./)?.[0] || "");
+  let dunya = is.dunya || "";
+  if (!dunya) {
+    // Eski kayıtlarda ayrı alan yok: ana mekân, bu mekândaki sahnelerin ortak baş cümleleridir.
+    const [ilk, ...diger] = sahneler.filter((x, i) => x && !yerler[i]).map(cumleler);
+    const son = ilk ? ilk.findIndex((c, i) => diger.some((x) => x[i] !== c)) : -1;
+    if (diger.length && son > 0) dunya = ilk.slice(0, son).join(" ");
+  }
+  dunya = dunya.replace(/[.\s]+$/, "");
+  const bas = yerler.at(-1) || dunya;
+  const eylem = bas && sahneler.at(-1)?.startsWith(bas) ? cumleler(sahneler.at(-1).slice(bas.length).replace(/^[.\s]+/, ""))[0] || "" : "";
+  // Uzun bölümde ortası düşer: olayı kuran ilk cümle ile bittiği an hep kalır.
+  const sozler = [...(is.seslendirmeler || [])];
+  while (sozler.length > 2 && sozler.join(" ").length > 340) sozler.splice(1, 1);
+  return { ozet: kisa(sozler.join(" ") || is.konu, 340), son: kisa([yerler.at(-1), eylem].filter(Boolean).join(" "), 240), dunya: kisa(dunya, 420), kisiler };
+}
+
+/** Dizide daha önce görünen kişi geri dönünce ilk tarifiyle görünür: aynı ad, aynı yüz ve giysi. */
+export function kisileriSabitle(is, kisiler = []) {
+  const sahne_promptlari = (is.sahne_promptlari || []).map((x) => {
+    const m = x.match(IKINCI);
+    const k = m && kisiler.find((y) => y.ad.toLowerCase() === m[2].toLowerCase());
+    const yeni = k ? x.replace(IKINCI, () => `Second character: ${k.tarif}${m[3]}`) : x;
+    return yeni.length > PROMPT_HARF ? x : yeni;
+  });
+  return is.sahne_promptlari ? { ...is, sahne_promptlari, prompt: sahne_promptlari.join(" ||| ") } : is;
+}
+const taninanlar = (bolumler) => bolumler.flatMap((b) => b.kisiler || []).filter((k, i, hepsi) => hepsi.findIndex((x) => x.ad.toLowerCase() === k.ad.toLowerCase()) === i);
 
 /** Senaryosu yazılmış işi dizinin bölümü yapar. */
 export function diziUygula(is, d) {
@@ -31,29 +87,31 @@ export function diziUygula(is, d) {
   const karakter = d.karakter || is.karakter || "";
   const anlatici = d.anlatici || is.anlatici || "";
   return {
-    ...is,
+    ...kisileriSabitle(is, d.kisiler),
     anlatici,
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${is.aciklama}\n\n"${d.ad}" dizisi, ${d.bolum}. bölüm.`,
-    dizi: { id: d.id, ad: d.ad, bolum: d.bolum, karakter, anlatici, ...(d.onceki ? { onceki: d.onceki } : {}) },
+    dizi: { id: d.id, ad: d.ad, bolum: d.bolum, karakter, anlatici, ...(d.onceki ? { onceki: d.onceki } : {}), ...(d.gecis ? { gecis: d.gecis } : {}) },
   };
 }
 
-const bolumKaydi = (is) => ({ no: is.dizi.bolum, id: is.id, baslik: is.baslik, ozet: kisa((is.seslendirmeler || []).join(" "), 420), ts: Date.now() });
+const bolumKaydi = (is) => ({ no: is.dizi.bolum, id: is.id, baslik: is.baslik, ...bolumNotu(is, is.dizi.karakter), ts: Date.now() });
 
-/** Kahraman yalnız dizinin ilk ve tek bölümü yeniden yazılırken değişebilir; sonrası hep aynı kahramandır. */
+/** Kahraman yalnız dizinin ilk ve tek bölümü yeniden yazılırken değişebilir; sonrası hep aynı kahramandır. Önceki bölümler de yeniden yazılmış olabilir: notları güncel kayıttan gelir. */
 export async function diziAyari(o, is) {
   if (!is.dizi) return {};
   const d = (await dizileriOku(o)).find((x) => x.id === is.dizi.id);
-  return d?.bolumler.length === 1 && d.bolumler[0].id === is.id && is.dizi.bolum === 1 ? { dizi: { ...is.dizi, karakter: "", anlatici: "" } } : { dizi: is.dizi, karakter: is.dizi.karakter };
+  if (d?.bolumler.length === 1 && d.bolumler[0].id === is.id && is.dizi.bolum === 1) return { dizi: { ...is.dizi, karakter: "", anlatici: "" } };
+  const once = (d?.bolumler || []).filter((b) => b.no < is.dizi.bolum);
+  return { dizi: { ...is.dizi, onceki: oncekiler(once) || is.dizi.onceki, kisiler: taninanlar(once) }, karakter: is.dizi.karakter };
 }
 
-/** Bölümü dizi kaydına işler: yoksa ekler, varsa özetini yeniler. */
-export async function diziyeIsle(o, is) {
+/** Bölümü dizi kaydına işler: yoksa ekler, varsa notlarını yeniler. guncel: notları işin son hâlinden yenilenmiş önceki bölümler. */
+export async function diziyeIsle(o, is, guncel = []) {
   const liste = await dizileriOku(o);
   const d = liste.find((x) => x.id === is.dizi?.id);
   if (!d) return;
-  d.bolumler = [...d.bolumler.filter((b) => b.no < is.dizi.bolum), bolumKaydi(is)].slice(-EN_COK_BOLUM);
+  d.bolumler = [...d.bolumler.filter((b) => b.no < is.dizi.bolum).map((b) => guncel.find((x) => x.id === b.id) || b), bolumKaydi(is)].slice(-EN_COK_BOLUM);
   Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, tarz: is.tarz });
   await dizileriYaz(o, liste);
 }
@@ -92,11 +150,14 @@ function planla(o, { konu, d, onceki, no }) {
       (d.karakter ? `Değişmeyen kahraman (İngilizce tarif): ${d.karakter}\n` : "") +
       (onceki ? `Şimdiye kadar olanlar: ${onceki}\n` : "") +
       (konu ? `Mert'in bu bölüm için isteği (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"\n` : "") +
-      "Aynı kahraman yeni bir yerde veya yeni bir dertle karşılaşsın; önceki olaylar tekrar etmesin ama hikâye onlara bağlı ilerlesin. Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın.\n" +
+      "Aynı kahraman yeni bir yerde veya yeni bir dertle karşılaşsın; önceki olaylar tekrar etmesin ama hikâye onların bıraktığı yerden ilerlesin: kahraman yer değiştirdiyse nasıl gittiği, vakit değiştiyse arada ne kadar geçtiği belli olsun, kırılan veya kaybolan şey sebepsiz geri gelmesin. Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. " + (o.a.KONU_OLCUSU || "") + "\n" +
       (d.tarz ? "" : `Tarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n`) +
-      '\nJSON: {"fikir": 15-35 kelimelik tek Türkçe cümle (kahraman, belirli mekân, somut amaç, görünür ve büyüyen engel; koşma, tırmanma, kaçma gibi görünür olay)' +
+      '\nJSON: {"fikir": 15-35 kelimelik tek Türkçe cümle (kahraman, belirli mekân, somut amaç, görünür ve büyüyen engel)' +
+      (onceki ? `, "vakit": bölümün geçtiği vakit, yalnız biri: ${Object.keys(VAKITLER).map((v) => `"${v}"`).join(", ")}, "gecis": önceki bölümün bittiği andan ne kadar sonra ve nerede geçtiği, en çok 12 kelime ("hemen ardından, aynı rıhtımda"; "üç gün sonra, tekneyle vardığı adada")` : "") +
       (d.ad ? "" : ', "ad": dizinin 2-4 kelimelik akılda kalan Türkçe adı') + (d.tarz ? "" : ', "tarz": anahtarlardan en uygunu') + "}",
     {
+      // Hemen ardından yazılan senaryo 120b'nin dakikalık 8000 token hakkının tamamını ister: plan başka modelle kurulur.
+      modeller: ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"],
       maxTokens: 700,
       temperature: 1,
       butce: 7000,
@@ -104,7 +165,9 @@ function planla(o, { konu, d, onceki, no }) {
         const fikir = temiz(p?.fikir).slice(0, 400);
         const ad = temiz(p?.ad);
         const tarz = o.a.tekSatir(p?.tarz).toLowerCase();
-        return fikir.split(" ").length >= 8 ? { fikir: `${fikir}.`, ad: ad.length >= 3 && ad.length <= 40 ? ad : "", tarz: tarzlar.some(([k]) => k === tarz) ? tarz : "" } : null;
+        const vakit = temiz(p?.vakit).toLocaleLowerCase("tr");
+        const gecis = [temiz(p?.gecis).slice(0, 120), Object.hasOwn(VAKITLER, vakit) ? `vakit ${vakit} (dunya alanında "${VAKITLER[vakit][0]}")` : ""].filter(Boolean).join("; ");
+        return fikir.split(" ").length >= 8 ? { fikir: `${fikir}.`, gecis: onceki ? gecis : "", vakit: onceki && Object.hasOwn(VAKITLER, vakit) ? vakit : "", ad: ad.length >= 3 && ad.length <= 40 ? ad : "", tarz: tarzlar.some(([k]) => k === tarz) ? tarz : "" } : null;
       },
     }
   );
@@ -113,9 +176,19 @@ function planla(o, { konu, d, onceki, no }) {
 const oncekiler = (bolumler) => {
   const son = bolumler.at(-1);
   if (!son) return "";
-  const eski = bolumler.slice(-6, -1).map((b) => `${b.no}. bölüm "${kisa(b.baslik.replace(/ \| Bölüm \d+$/, ""), 60)}"`).join(", ");
-  return `${eski ? `${eski}. ` : ""}${son.no}. bölüm: ${son.ozet}`;
+  const eski = bolumler.slice(-4, -1).map((b) => `${b.no}. bölüm "${kisa(b.baslik.replace(/ \| Bölüm \d+$/, ""), 60)}"`).join(", ");
+  const kisiler = taninanlar(bolumler).slice(-2).map((k) => kisa(k.tarif, 190));
+  return (
+    `${eski ? `${eski}. ` : ""}${son.no}. bölüm: ${son.ozet}` +
+    (son.son ? ` Son görüntüsü: ${son.son}` : "") +
+    (son.dunya ? ` dunya alanı: "${son.dunya}".` : "") +
+    (kisiler.length ? ` Öteki kişiler: ${kisiler.map((x) => `"${x}"`).join(", ")}.` : "")
+  );
 };
+
+/** Planlanan vakit mekân tarifinde başka çıktıysa söyler; tarif vakit anmıyorsa ya da vakit uyuyorsa boş. */
+const vakitUyarisi = (vakit, dunya) =>
+  vakit && !VAKITLER[vakit][1].test(dunya) && Object.values(VAKITLER).some(([, r]) => r.test(dunya)) ? [`bölümün vakti plana uymuyor (${vakit} olacaktı)`] : [];
 
 /** Dizinin sıradaki bölümünü yazıp kuyruğa ekler. d: kayıtlı dizi ya da henüz bölümü olmayan yeni dizi. */
 async function bolumYaz(o, d, konu, butce = OMUR_MS) {
@@ -124,6 +197,10 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   const [kuyruk0, gecmis] = await Promise.all([a.kuyrukOku(env), oku(o, "uretim_gecmis", [])]);
   if (kuyruk0.length >= 30) return de(o, "⚠️ Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.", [GERI]);
   d = { ...d, bolumler: yasayanBolumler(d, kuyruk0, gecmis) };
+  // Son bölüm elle düzenlenmiş olabilir: devredilen notlar işin kendisinden okunur.
+  const son = d.bolumler.at(-1);
+  const sonIs = son && (kuyruk0.find((k) => k.id === son.id) || (await oku(o, `is_yedek:${son.id}`)));
+  if (sonIs?.seslendirmeler) d.bolumler = [...d.bolumler.slice(0, -1), { ...son, ...bolumNotu(sonIs, d.karakter) }];
   const no = (d.bolumler.at(-1)?.no || 0) + 1;
   const onceki = oncekiler(d.bolumler);
   await de(o, `⏳ ${d.ad ? `"${d.ad}" ${no}. bölüm` : "Yeni dizi"} kuruluyor...${konu ? `\n🎬 ${kisa(konu, 300)}` : ""}`);
@@ -140,25 +217,26 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   await de(o, `⏳ "${d.ad}" ${no}. bölümün senaryosu yazılıyor...\n🎬 ${fikir}`);
   const kayitli = await a.sihirbazAyar(env);
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
-  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki };
+  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", kisiler: taninanlar(d.bolumler) };
   // Kahramanı sabitlemek için tarz da belli olmalı (uretimPaketi).
   const tarz = d.tarz || (d.karakter ? "sinematik" : "");
   const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(d.karakter ? { karakter: d.karakter } : {}) };
   const paket = await a.uretimPaketi(env, diziKonusu(fikir, bolum), tarz, ayar, bitis - Date.now());
   if (!paket) return tekrar();
   const is = diziUygula(a.isKur(fikir, tarz, ayar, paket), bolum);
+  const kusurlar = [...(paket.kusurlar || []), ...vakitUyarisi(plan?.vakit, bolumNotu(is, d.karakter).dunya)];
   // Senaryo yazılırken kuyruk ve diziler değişmiş olabilir: yazmadan hemen önce yeniden okunur.
   const kuyruk = await a.kuyrukOku(env);
   if (kuyruk.length >= 30) return de(o, "⚠️ Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.", [GERI]);
   await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, is]));
   const liste = await dizileriOku(o);
   if (!liste.some((x) => x.id === d.id)) await dizileriYaz(o, [...liste, d]);
-  await diziyeIsle(o, is);
+  await diziyeIsle(o, is, d.bolumler);
   if (no === 1) await a.konuKaydet(env, fikir).catch(() => {});
   return de(
     o,
     `✅ BÖLÜM KUYRUĞA EKLENDİ (sıra ${kuyruk.length + 1})\n📺 ${d.ad} • ${no}. bölüm\n📌 ${is.baslik}\n${is.sure} sn • ${is.cozunurluk}\n\n🎯 ${fikir}\n\n🎙 ${is.seslendirmeler.join(" ")}` +
-      (paket.kusurlar?.length ? `\n\n⚠️ ${paket.kusurlar.join(", ")}` : ""),
+      (kusurlar.length ? `\n\n⚠️ ${kusurlar.join(", ")}` : ""),
     [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("✏️ Aç ve Düzenle", `/is ${is.id}`), dugme("🗑 Sil", `/uret_sil ${is.id}`)], [dugme(`➡️ ${no + 1}. Bölümü de Yaz`, `/dizi_bolum ${d.id}`)], [dugme("📋 Kuyruk", "/kuyruk"), dugme("📺 Dizilerim", "/dizi")]]
   );
 }
@@ -179,7 +257,7 @@ async function devamYaz(o, is) {
   // Eski kayıtlarda ayrı tarif yok: her sahne metni kahramanın tarifiyle başlar.
   const karakter = is.dizi?.karakter || is.karakter || String(is.sahne_promptlari?.[0] || "").split(/\.\s/)[0].trim();
   const tarz = Object.hasOwn(o.a.TARZLAR, is.tarz) ? is.tarz : Object.keys(o.a.TARZLAR).find((k) => o.a.TARZLAR[k].ad === is.tarz) || "";
-  const ilk = { no: is.dizi?.bolum || 1, id: is.id, baslik: is.baslik || kisa(is.konu, 90), ozet: kisa((is.seslendirmeler || []).join(" ") || is.konu, 420), ts: Date.now() };
+  const ilk = { no: is.dizi?.bolum || 1, id: is.id, baslik: is.baslik || kisa(is.konu, 90), ...bolumNotu(is, karakter), ts: Date.now() };
   return bolumYaz(o, yeniDizi({ ...(is.dizi ? { id: is.dizi.id, ad: is.dizi.ad } : {}), tarz, karakter, anlatici: is.anlatici || "", bolumler: [ilk] }), "");
 }
 

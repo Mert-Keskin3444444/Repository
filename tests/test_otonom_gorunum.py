@@ -60,6 +60,47 @@ def test_uzun_kelime_ekrandan_tasmaz_kuculur():
     assert a.satir_bol(["KISA"], 80, 900, 1.12) == (0, 80)
 
 
+def _grupla(cumle, en_cok, hece=.09):
+    t, k = 0.0, []
+    for w in cumle.split():
+        k.append((t, t + hece * len(w), w))
+        t += hece * len(w) + .02
+    g = a.gruplar(k, en_cok)
+    assert [w for x in g for w in x] == k and all(1 <= len(x) <= en_cok for x in g)
+    return [" ".join(w[2] for w in x) for x in g]
+
+
+def test_yazi_anlamli_yerden_bolunur():
+    """Yayındaki videolardan: "KAPI PASLI VE | AĞIR, AMA ARKAMDAKİ | SU BUNU FARK | ETMİYOR." """
+    assert _grupla("Kapı paslı ve ağır, ama arkamdaki su bunu fark etmiyor.", 3) == ["Kapı paslı", "ve ağır,", "ama arkamdaki su", "bunu fark etmiyor."]
+    assert _grupla("Merdiven dönüyor, ayağım kayıyor, ama durmak lüks değil.", 3) == ["Merdiven dönüyor,", "ayağım kayıyor,", "ama durmak", "lüks değil."]
+    assert _grupla("Fırından çıkan duman görüşünü bulutsa da robot karıştırmaya devam ediyor.", 3)[1] == "görüşünü bulutsa da"
+    assert _grupla("Çocuk 'Neden herkes bu kadar zor?' diye sordu, umut var mı?", 4)[1:3] == ["herkes bu kadar zor?'", "diye sordu,"]
+    assert _grupla("Koş! Dur.", 3) == ["Koş!", "Dur."] and _grupla("Bir iki üç dört", 1) == ["Bir", "iki", "üç", "dört"]
+
+
+def test_uzun_sozcukler_yaziyi_kucultmez(tmp_path):
+    k = [(0, .6, "Sokaklarında"), (.6, 1.2, "yankılanan"), (1.2, 1.9, "adımlarını,"), (1.9, 2.4, "duydu.")]
+    a.yaz(k, 1080, 1920, "", 3, str(tmp_path / "a.ass"), "klasik")
+    assert not any("\\fs" in x.replace("\\fsc", "") for x in _satirlar(tmp_path / "a.ass"))
+
+
+def test_satir_sonunda_bagli_sozcuk_kalmaz():
+    # "TİTRER VE / SONRA" yerine "TİTRER / VE SONRA": iki bölüş de sığar, anlamı bozmayan seçilir
+    assert a.satir_bol(["DOKUNUR", "VE", "PARLARDI"], 100, 620, 1.0)[0] == 1
+    assert a.satir_bol(["FENER", "İÇİN", "KOŞUYORUZ"], 100, 700, 1.0)[0] == 2
+
+
+@pytest.mark.parametrize("stil", GORUNUR)
+def test_dikeyde_yazi_sagdaki_dugmelerin_altina_girmez(tmp_path, stil):
+    a.yaz([(0, .5, "Gökyüzündekilerden"), (.5, 1, "bulutların"), (1, 2, "arkasındakiler!")], 1080, 1920, "", 2, str(tmp_path / "a.ass"), stil)
+    boy, en = round(1080 * a.STILLER[stil].boy), a._olcer()
+    buyume = max(y for y, _ in a.STILLER[stil].girisler) / 100
+    for x in _satirlar(tmp_path / "a.ass"):
+        fs = int(m[1]) if (m := re.search(r"\\fs(\d+)", x)) else boy
+        assert max(en(s) for s in _duz(x).split("\\N")) * fs * buyume / 2 <= 540 - 135
+
+
 def test_altyazisiz_stilde_yalniz_filigran_kalir(tmp_path):
     a.yaz(KELIMELER, 1080, 1920, "Kanal", 3.0, str(tmp_path / "a.ass"), "yok")
     assert [_duz(x) for x in _satirlar(tmp_path / "a.ass")] == ["Kanal"]
@@ -84,6 +125,11 @@ def test_kapak_yazisi_kutuya_sigar():
         d = k.dizgi(yazi.upper(), 600, 400)
         assert " ".join(s for s, _ in d) == yazi.upper() and sum(f for _, f in d) * .92 <= 401
         assert all(a._olcer()(s) * f <= 601 for s, f in d)
+
+
+def test_bolum_rozeti_kanal_sayfasinin_kirpmasinda_kaybolmaz():
+    ust = int(re.search(r"\\pos\(\d+,(\d+)\)[^}]*\}2\. BÖLÜM", k.kapak_ass("Kapı", (.06, .56, .94, .85), 720, 1280, "&H00D7FF&", "2. Bölüm"))[1])
+    assert ust >= (1280 - 720 * 1.5) / 2 + 20         # 20: rozetin zemini yazının üstüne taşar
 
 
 def test_yatay_kapakta_yazi_sakin_yariya_konur():
