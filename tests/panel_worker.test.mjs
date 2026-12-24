@@ -454,15 +454,15 @@ test("Oto-Fabrika pod kapalıyken çalışıyor demez; videoları başlatma dü�
 });
 
 test("Studio'dan açılan veya silinen video onay listesinden düşer; YouTube okunamazsa liste olduğu gibi kalır", async () => {
-  const kv = { uretim_gecmis: [gecmisKaydi("g1", "onay"), gecmisKaydi("g2", "onay", { videoId: "silinmis0001" })] };
+  const kv = { uretim_gecmis: [gecmisKaydi("g1", "onay"), gecmisKaydi("g2", "onay", { videoId: "silinmis0001", ts: Date.now() - 2 * 3600000 }), gecmisKaydi("g3", "onay", { videoId: "yeniyuklenen" })] };
   const b = kur({ kv });
   b.video.status.privacyStatus = "public";
   await b.dokun("/onaylar");
-  assert.match(b.son().text, /0 video/);
-  assert.deepEqual(b.json("uretim_gecmis").map((k) => k.durum), ["yayinda", "silindi"]);
+  assert.match(b.son().text, /1 video/); // yeni yüklenen, YouTube listesine düşmese de bekler
+  assert.deepEqual(b.json("uretim_gecmis").map((k) => k.durum), ["yayinda", "silindi", "onay"]);
   const kopuk = kur({ kv, ytYok: true });
   await kopuk.dokun("/onaylar");
-  assert.match(kopuk.son().text, /2 video/);
+  assert.match(kopuk.son().text, /3 video/);
 });
 
 test("pod kendiliğinden kapandıysa Kapat komutu yarıda kalan işin kilidini açar", async () => {
