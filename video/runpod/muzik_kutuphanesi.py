@@ -113,13 +113,14 @@ def sec(katalog, tur, tohum=0):
     return adaylar[int(tohum) % len(adaylar)]
 
 
-def oku(yol):
-    """48 kHz mono float32 (ffmpeg)."""
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"],
+def oku(yol, kanal=1):
+    """48 kHz float32 (ffmpeg): tek kanalda [n], stereoda [n, 2]."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, "-f", "f32le", "-ar", str(SR), "-ac", str(kanal), "-"],
                        capture_output=True)
     if r.returncode != 0 or not r.stdout:
         raise MuzikHatasi("MUZ_KLIP_OKUNAMADI", f"{os.path.basename(yol)}: {r.stderr.decode(errors='replace')[:120]}")
-    return np.frombuffer(r.stdout, np.float32).copy()
+    x = np.frombuffer(r.stdout, np.float32).copy()
+    return x if kanal == 1 else x[:len(x) // kanal * kanal].reshape(-1, kanal)
 
 
 def sureye_uydur(x, sure, tohum=0, capraz=CAPRAZ_SN):
@@ -128,19 +129,86 @@ def sureye_uydur(x, sure, tohum=0, capraz=CAPRAZ_SN):
     n = int(round(sure * SR))
     x = np.asarray(x, np.float32)
     if len(x) == 0 or n <= 0:
-        return np.zeros(max(n, 0), np.float32)
+        return np.zeros((max(n, 0), *x.shape[1:]), np.float32)
     if len(x) >= n:
         pay = len(x) - n
         bas = int((int(tohum) * 2654435761) % (pay + 1)) if pay else 0
         return x[bas:bas + n].copy()
     c = min(int(capraz * SR), len(x) // 3)
-    t = np.linspace(0.0, 1.0, c, dtype=np.float32)
+    t = np.linspace(0.0, 1.0, c, dtype=np.float32).reshape(-1, *[1] * (x.ndim - 1))
     cik, gir = np.cos(t * np.pi / 2), np.sin(t * np.pi / 2)       # eşit güç
     out = x.copy()
     while len(out) < n:
         out[-c:] = out[-c:] * cik + x[:c] * gir
         out = np.concatenate([out, x[c:]])
     return out[:n]
+
+
+_ADIM = SR // 100          # çözümleme karesi: 10 ms
+
+
+def vuruslar(x):
+    """10 ms'lik karelerde (vuruş gücü, düzey dB). Güç: bantlardaki ani enerji artışı, parçanın belirgin vuruşu ~1."""
+    x = x if x.ndim == 1 else x.mean(1)
+    k = max(1, (len(x) - 1024) // _ADIM + 1)
+    kare = np.lib.stride_tricks.sliding_window_view(np.pad(x, (0, max(0, 1024 - len(x)))), 1024)[::_ADIM][:k]
+    enerji = np.abs(np.fft.rfft(kare * np.hanning(1024).astype(np.float32), axis=1)) ** 2
+    sinir = np.unique(np.geomspace(2, 512, 17).astype(int))
+    bant = np.log10(np.add.reduceat(enerji, sinir[:-1], axis=1) + 1e-4)
+    guc = np.zeros(k)
+    guc[1:-1] = np.maximum(0, bant[2:] - bant[:-2]).sum(1)
+    return guc / (np.percentile(guc, 95) + 1e-9), 10 * np.log10(np.mean(np.square(kare), axis=1) + 1e-9)
+
+
+def _yumusat(db, kare):
+    return 10 * np.log10(np.convolve(10 ** (db / 10), np.ones(kare) / kare, "same") + 1e-9)
+
+
+def _vurusta_dongu(x, n):
+    """Kısa parçayı uzatır; dikişte parçanın sonundaki ve başındaki vuruşlar üst üste gelir, ritim aksamaz."""
+    guc = vuruslar(x)[0]
+    c = min(int(CAPRAZ_SN * SR), len(x) // 3) // _ADIM
+    bas = guc[:c] - guc[:c].mean()
+    # Parçanın son 1,5 dikişlik bölümünde başın vuruş dizisine en çok uyan yer
+    yer = max(range(len(guc) - c - c // 2, len(guc) - c), key=lambda i: float(np.dot(guc[i:i + c] - guc[i:i + c].mean(), bas)))
+    return sureye_uydur(x[:(yer + c) * _ADIM], n / SR, capraz=c * _ADIM / SR)
+
+
+def kurguya_uydur(x, sure, kesmeler=(), tohum=0):
+    """Parçanın videoya en iyi oturan `sure` saniyesi: bir vuruşla girer, sahne kesmeleri (sn) vuruşlara denk gelir, ortasında
+    boşluk kalmaz, sonunda parça sönmüş olmaz. Rastgele yerden kesmek müziği ezginin ortasından, bazen de sönerken başlatıyordu.
+    Tohum birbirine yakın puanlı yerler arasında seçer: aynı parça her videoda aynı yerden başlamaz."""
+    n = int(round(sure * SR))
+    x = np.asarray(x, np.float32)
+    if n <= 0 or len(x) < 4 * 1024:
+        return sureye_uydur(x, sure, tohum)
+    duzey = _yumusat(vuruslar(x)[1], 50)
+    dolu = np.flatnonzero(duzey > np.median(duzey) - 12)
+    x = x[dolu[0] * _ADIM:(dolu[-1] + 1) * _ADIM]                   # baştaki ve sondaki sönük bölüm
+    if len(x) < n + 4 * SR:
+        x = _vurusta_dongu(x, n + min(8 * SR, len(x)))
+    guc, db = vuruslar(x)
+    duzey = _yumusat(db, 50) - np.median(db)
+    m, son = n // _ADIM, len(guc) - n // _ADIM
+    tepe = np.max([np.r_[guc[k:], np.zeros(k)] if k >= 0 else np.r_[np.zeros(-k), guc[:k]] for k in range(-3, 4)], axis=0)       # +-30 ms
+    kes = [int(round(k * 100)) for k in kesmeler if 0 < k < sure - 0.5]
+    agirlik = np.r_[np.ones(max(0, len(kes) - 1)), [2.0] * bool(kes)]                   # son sahne iki kat önemli
+
+    def puan(b):
+        bolum = duzey[b:b + m]
+        return (min(guc[b + 1:b + 3].max(), 1.5) + float(np.clip(bolum[10:60].mean() / 3, -3, 1)) + min(0.0, bolum[-200:].mean() + 6) / 3
+                + (2 * float(np.average([min(tepe[b + k], 1.5) for k in kes], weights=agirlik)) if kes else 0.0)
+                + 0.5 * float(np.clip((bolum[-2 * m // 5:].mean() - bolum[:2 * m // 5].mean()) / 6, -1, 1)) - 5 * float(np.mean(bolum < -18)))
+
+    adaylar = sorted(((puan(b), -b) for b in range(0, max(1, son - 2)) if b == 0 or guc[b + 1:b + 3].max() > 0.5), reverse=True)
+    secilen = []
+    for p, b in adaylar:
+        if p < adaylar[0][0] - 0.35 or len(secilen) == 4:
+            break
+        if all(abs(b - y) > 50 for y in secilen):
+            secilen.append(b)
+    bas = -secilen[int(tohum) % len(secilen)] * _ADIM
+    return x[bas:bas + n].copy()
 
 
 def parca_uret(tur, sure, tohum=0, dizin=None):

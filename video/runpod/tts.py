@@ -178,7 +178,8 @@ def _uyumlu(kelime: str, ek: str | None) -> str:
 
 
 def birimleri_oku(t: str) -> str:
-    """5 km'lik -> 5 kilometrelik, -40°C -> -40 derece, $5 milyon -> 5 milyon dolar."""
+    """5 km'lik -> 5 kilometrelik, -40°C -> -40 derece, $5 milyon -> 5 milyon dolar, 8 TL'ye -> 8 liraya."""
+    t = re.sub(r"(?:(?<=\d)\s?|\b)TL\b(?:'([a-zçğıöşü]+))?", lambda m: (" " if m.start() and t[m.start() - 1].isdigit() else "") + _uyumlu("lira", m[1]), t)
     t = _PARA_ONDE.sub(lambda m: f"{m[2]} {_uyumlu(_BIRIM[m[1]], m[3])}", t)
     return _BIRIMLI.sub(lambda m: {"s": "saniyede "}.get(m[2].partition("/")[2], "saatte " if "/" in m[2] else "")
                         + f"{m[1]} {_uyumlu(_BIRIM[m[2]], m[3])}", t)

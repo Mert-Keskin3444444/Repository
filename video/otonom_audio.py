@@ -1,7 +1,7 @@
 """Mert Engine — sahne sahne seslendirme, telifsiz müzik ve yayın seviyesinde miks.
 
 Akış: seslendirme_hazirla (metin -> satır wav'ları) -> yerlesim_hesapla (hangi satır ne zaman, video uzasın mı)
--> miks_yaz (konuşma + kısılan müzik + sahne geçişi, -16 LUFS). Konuşma hiçbir yolda ortadan kesilmez.
+-> miks_yaz (konuşma + kısılan müzik + sahne geçişi, stereo, -14 LUFS). Konuşma hiçbir yolda ortadan kesilmez.
 """
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ KESME_PAY = 0.08        # sığıyorsa: kaydın başındaki 0,12 sn sessizlikle 
 ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
 MUZIK_ARA_DB = -9.0     # uzun boşlukta müzik sözün bu kadar altına yükselir; söz sürerken seviye değişmez (-20)
+NEFES_SN, NEFES_EN_AZ, NEFES_DB = 0.6, 0.35, -18.0      # son sahneden önceki müzik nefesi (bkz. son_nefes)
 MAKS_TEMPO = 1.12       # bunun üstü duyulur biçimde hızlanır
 MAKS_UZATMA = 1.03      # görüntü anlatıma uysun diye fark edilir biçimde yavaşlatılmaz (Mert, 24 Aralık: "hep yavaşlama görüyorum")
 KELIME_SN = 3.2         # tempo + uzatma ile bile sığmayacak metin eşiği
@@ -103,8 +104,9 @@ def satirlari_ayir(metin: str) -> list[str]:
     for ham in (metin or "").split("|||"):
         s = re.sub(r"\([^)]*\)|\[[^\]]*\]|#\w+|[*_`~\"“”«»]", " ", ham)
         s = re.sub(r"^\s*(?:anlatıcı|anlatici|dış ses|dis ses|sahne\s*\d+)\s*:\s*", "", s, flags=re.I)
-        s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—]", " ", s)
-        s = re.sub(r"\s+([.,!?…:;])", r"\1", " ".join(s.split())).strip(" -–—,;:")
+        s = re.sub(r"[^\w\s.,!?…:;'’%&/+\-–—₺$€£°²³]", " ", s.replace("−", "-"))       # simgeler okunur ve altyazıda yazar
+        s = re.sub(r"\s+([.,!?…:;])", r"\1", " ".join(s.split())).rstrip(" -–—,;:")
+        s = re.sub(r"^(?:[\s–—,;:]|-(?!\d))+", "", s)          # konuşma çizgisi gider, "-40 derece" eksi kalır
         if s and s[-1] not in ".!?…":
             s += "."
         satirlar.append(s if re.search(r"\w", s) else "")
@@ -219,14 +221,14 @@ def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn:
 MUZIK_DIZIN = str(KOK / "muzik")        # repoda gelen küçük CC0 seçki: pod'da indirme beklenmez
 
 
-def muzik_sec(ruh: str, sure: float, tohum: int):
+def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = ()):
     import muzik_kutuphanesi as mk
 
     katalog, _ = mk.katalog_yukle(MUZIK_DIZIN)
     klipler = {k["dosya"]: k for tur in katalog.values() for k in tur}
     secenek = RUHLAR[ruh].muzik
     k = klipler[secenek[tohum % len(secenek)] + ".opus"]
-    return mk.sureye_uydur(mk.oku(k["yol"]), sure, tohum), f"müzik {k['dosya']} ({k['lisans']})"
+    return mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek)), f"müzik {k['dosya']} ({k['lisans']})"
 
 
 def _wav_oku(yol: str, tempo: float = 1.0) -> np.ndarray:
@@ -245,7 +247,8 @@ def konusma_anlari(x: np.ndarray) -> np.ndarray:
     return np.concatenate([*dolu, sesli[-1:]]) / 100
 
 
-HEDEF_LUFS, TAVAN_DBTP = -16.0, -1.5
+# YouTube -14 LUFS'tan yüksek sesi kısar, alçak sesi yükseltmez: -16'da videomuz akışta yanındakilerden kısık kalıyordu.
+HEDEF_LUFS, TAVAN_DBTP = -14.0, -1.5
 
 
 def satirlari_dengele(parcalar: list[np.ndarray]) -> list[np.ndarray]:
@@ -263,15 +266,15 @@ def satirlari_dengele(parcalar: list[np.ndarray]) -> list[np.ndarray]:
 
 def _sinirla(x: np.ndarray, kazanc_db: float) -> np.ndarray:
     tavan = 10 ** ((TAVAN_DBTP - 0.5) / 20)
-    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af",
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[1]), "-i", "-", "-af",
                         f"volume={kazanc_db:.2f}dB,alimiter=limit={tavan:.4f}:attack=5:release=80:level=disabled",
                         "-f", "f32le", "-"], input=x.astype(np.float32).tobytes(), capture_output=True, check=True)
-    y = np.frombuffer(r.stdout, np.float32)
-    return np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
+    y = np.frombuffer(r.stdout, np.float32).reshape(-1, x.shape[1])
+    return np.pad(y, ((0, max(0, len(x) - len(y))), (0, 0)))[:len(x)]
 
 
 def yayin_seviyesi(mix: np.ndarray, olc=None) -> np.ndarray:
-    """Karışımı -16 LUFS'a getirir, yalnız tepeleri sınırlar. Tek geçişli loudnorm hedefin ~4 dB altında kalıyor
+    """Karışımı [n, kanal] HEDEF_LUFS'a getirir, yalnız tepeleri sınırlar. Tek geçişli loudnorm hedefin ~4 dB altında kalıyor
     ve kazancı zaman içinde oynatıyordu; burada kazanç sabittir."""
     import sfx_miks as sm
 
@@ -290,9 +293,27 @@ def yayin_seviyesi(mix: np.ndarray, olc=None) -> np.ndarray:
     return y
 
 
+def son_nefes(ses: np.ndarray, kesmeler: list[float]) -> np.ndarray | None:
+    """Son sahneden önceki sessizlikte müziği kısan kazanç eğrisi: dönüş cümlesi bir nefeslik boşluğun ardından, müziğin
+    kesmeyle geri gelişiyle duyulur. En az üç sahne ve NEFES_EN_AZ kadar boşluk yoksa None."""
+    if len(kesmeler) < 2:
+        return None
+    k = int(kesmeler[-1] * SR)
+    dolu = np.flatnonzero(np.abs(ses[:k]) > 0.01)
+    bas = max(int(dolu[-1]) + SR // 20 if len(dolu) else 0, k - int(NEFES_SN * SR))
+    if k - bas < NEFES_EN_AZ * SR:
+        return None
+    kazanc = np.ones(len(ses), np.float32)
+    in_, cik = SR // 8, SR // 100
+    kazanc[bas:k] = 10 ** (NEFES_DB / 20)
+    kazanc[bas:bas + in_] = np.geomspace(1, 10 ** (NEFES_DB / 20), in_)
+    kazanc[k - cik:k] = np.geomspace(10 ** (NEFES_DB / 20), 1, cik)
+    return kazanc
+
+
 def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0,
              parca_promptlari: list[str] = ()) -> str:
-    """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, -16 LUFS wav yazar; kullanılan müziği ve ortam sesini döndürür.
+    """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir."""
     import sfx_miks as sm
 
@@ -302,9 +323,13 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         b = int(bas * SR)
         x = x[:n - b]
         ses[b:b + len(x)] += x
-    muzik, bilgi = muzik_sec(ruh, yer.sure, tohum)
-    muzik = np.pad(muzik, (0, max(0, n - len(muzik))))[:n]
-    mix = ses + sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB)
+    muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri)
+    # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
+    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1)
+    nefes = son_nefes(ses, sahne_kesmeleri) if satirlar else None
+    if nefes is not None:
+        muzik *= nefes[:, None]
+    mix = ses.copy()                    # ortadaki sesler; müzik stereo olarak sonra eklenir
     try:
         import otonom_ortam
         ortam = otonom_ortam.plan(list(parca_promptlari)) if parca_promptlari else []
@@ -314,10 +339,10 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
     except Exception as exc:        # ortam sesi süstür: kayıt eksik ya da bozuksa video onsuz çıkar
         bilgi += f", ortam sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
     # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın
-    sessiz = [k for k in sahne_kesmeleri if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + 0.04) * SR)]) > 0.01)]
+    sessiz = [k for k in (sahne_kesmeleri if nefes is None else sahne_kesmeleri[:-1]) if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + 0.04) * SR)]) > 0.01)]
     if sessiz:
         mix = mix + sm.gecis_izi(ses, n, sessiz, bool(satirlar))
-    mix = yayin_seviyesi(mix)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
-                    "-ac", "2", "-c:a", "pcm_s24le", out_wav], input=mix.astype(np.float32).tobytes(), check=True)
+    mix = yayin_seviyesi(mix[:, None] + muzik)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-",
+                    "-c:a", "pcm_s24le", out_wav], input=mix.astype(np.float32).tobytes(), check=True)
     return bilgi

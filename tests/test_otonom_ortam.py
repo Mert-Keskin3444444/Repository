@@ -143,6 +143,7 @@ def test_iceride_tiz_kesilir():
 
 @pytest.mark.parametrize("bozuk", [False, True])
 def test_mikste_seviye_korunur_bozuk_kayit_uretimi_durdurmaz(tmp_path, monkeypatch, bozuk):
+    import muzik_kutuphanesi as mk
     import sfx_miks as sm
     yol = str(tmp_path / "s.wav")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(oa.SR), "-ac", "1", "-i", "-", yol], input=_ses(3).tobytes(), check=True)
@@ -152,5 +153,5 @@ def test_mikste_seviye_korunur_bozuk_kayit_uretimi_durdurmaz(tmp_path, monkeypat
     yer = oa.yerlesim_hesapla([0, 5], [3.0, 3.0], 10)
     bilgi = oa.miks_yaz([(0, yol, 3.0), (1, yol, 3.0)], yer, "sinematik", [5.0], str(tmp_path / "m.wav"), 1, p)
     assert ("ortam sesi atlandı" in bilgi) is bozuk and ("ortam yagmur+dalga" in bilgi) is not bozuk
-    lufs, tepe = sm.ses_olc(oa._wav_oku(str(tmp_path / "m.wav")))
-    assert abs(lufs + 16) < 0.5 and tepe <= -1.0
+    lufs, tepe = sm.ses_olc(mk.oku(str(tmp_path / "m.wav"), 2))
+    assert abs(lufs - oa.HEDEF_LUFS) < 0.5 and tepe <= -1.0

@@ -25,7 +25,7 @@ def _ses(*parcalar, guc=.95):
 
 
 @pytest.mark.parametrize("metin,soz", [
-    ("Sekiz TL’ye, 28.000 TL indi!", "sekiz liraye yirmisekizbin lira indi"),                       # anlatıcı TL'yi lira okur
+    ("Sekiz TL’ye, 28.000 TL indi!", "sekiz liraya yirmisekizbin lira indi"),                       # anlatıcı TL'yi lira okur
     ("3,5 km koştu ve 2. kapıya vardı.", "üçvirgülbeş kilometre koştu ve ikinci kapıya vardı"),
     ("A4 kâğıdı TV'de 1/2 kaldı, 15-20 kez.", "adört kağıdı tevede birbölüiki kaldı onbeşilayirmi kez"),
     ("2026'da %50 arttı – sonra …", "ikibinyirmialtıda yüzdeelli arttı - sonra -"),                 # simge okunmaz, yerini korur

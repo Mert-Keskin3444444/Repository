@@ -124,6 +124,54 @@ def test_uzun_klip_kirpilir():
     assert not np.array_equal(MK.sureye_uydur(x, 10.0, tohum=3), MK.sureye_uydur(x, 10.0, tohum=4))
 
 
+# ------------------------------------------------------------ kurguya uydurma
+def _ritim(sure, vuruslar, son_sonme=0.0):
+    """Zayıf uğultu üstünde verilen anlarda vuruş; son_sonme: sonda sönen süre (sn)."""
+    rng = np.random.default_rng(1)
+    x = rng.normal(0, 0.004, int(sure * SR)).astype(np.float32)
+    darbe = (0.5 * rng.normal(0, 1, SR // 5) * np.exp(-np.arange(SR // 5) / (0.05 * SR))).astype(np.float32)
+    for v in vuruslar:
+        b = int(v * SR)
+        x[b:b + len(darbe)] += darbe[:len(x) - b]
+    if son_sonme:
+        x[-int(son_sonme * SR):] *= np.linspace(1, 0, int(son_sonme * SR), dtype=np.float32) ** 6
+    return x
+
+
+def test_muzik_vurusla_girer_ve_kesmeler_vurusa_denk_gelir():
+    # 0,75 sn'de bir vuruş; 5 sn arayla iki kesme yalnız bazı başlangıçlarda birlikte vuruşa düşer
+    x = _ritim(42, [0.31 + 0.75 * i for i in range(55)] + [0.31 + 0.75 * i + 0.5 for i in range(20, 34)])
+    y = MK.kurguya_uydur(x, 15.0, [5.0, 10.0])
+    guc = MK.vuruslar(y)[0]
+    assert len(y) == 15 * SR and np.array_equal(y, MK.kurguya_uydur(x, 15.0, [5.0, 10.0]))
+    assert guc[:4].max() > 0.5 and all(guc[k - 4:k + 5].max() > 0.5 for k in (500, 1000))
+
+
+@pytest.mark.parametrize("kanal", [1, 2])
+def test_sonen_kisa_klip_videonun_sonunda_susmaz(kanal):
+    x = _ritim(20, [0.2 + 0.5 * i for i in range(39)], son_sonme=6)
+    if kanal == 2:
+        x = np.stack([x, x * 0.5], 1)
+    y = MK.kurguya_uydur(x, 30.0, [5.0 * i for i in range(1, 6)], 1)
+    assert y.shape == (30 * SR, *x.shape[1:])
+    db = MK._yumusat(MK.vuruslar(y)[1], 100)
+    assert db[50:-50].min() > np.median(db) - 8             # ne sonda ne dikişte boşluk
+    if kanal == 2:
+        assert np.allclose(y[:, 1], y[:, 0] * 0.5, atol=1e-6)
+
+
+def test_depodaki_butun_muzikler_her_surede_dolu():
+    sys.path.insert(0, str(RUNPOD.parent))
+    import otonom_audio as oa
+    for ruh, bilgi in oa.RUHLAR.items():
+        for tohum in range(len(bilgi.muzik)):
+            for sure in (15.8, 30.9):
+                y, ad = oa.muzik_sec(ruh, sure, tohum, [5.0 * i for i in range(1, int(sure // 5))])
+                db = MK._yumusat(MK.vuruslar(y)[1], 50)
+                assert len(y) == round(sure * SR) and y.shape[1] == 2, ad
+                assert db[-150:-25].mean() > np.median(db) - 8 and db[10:60].mean() > np.median(db) - 6, (ad, sure)
+
+
 def test_parca_uret_uctan_uca(tmp_path):
     dizin = _kutuphane(tmp_path, [_kayit("sakin_ambiyans/a.flac")], ["sakin_ambiyans/a.flac"])
     x, bilgi, uyarilar = MK.parca_uret("sakin_ambiyans", 12.0, 0, dizin)
