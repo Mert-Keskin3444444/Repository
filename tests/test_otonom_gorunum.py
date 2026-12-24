@@ -102,6 +102,23 @@ def test_dikeyde_yazi_sagdaki_dugmelerin_altina_girmez(tmp_path, stil):
         assert max(en(s) for s in _duz(x).split("\\N")) * fs * buyume / 2 <= 540 - 135
 
 
+def _sn(t):
+    sa, dk, sn = t.split(":")
+    return int(sa) * 3600 + int(dk) * 60 + float(sn)
+
+
+@pytest.mark.parametrize("stil", GORUNUR)
+def test_ayni_anda_iki_yazi_ekranda_kalmaz(tmp_path, stil):
+    """Hizalama tek başına duran çizgiye sıfır süre verir: "Kapı açıldı – kimse yoktu." sözünde yazı birkaç kare çift görünüyordu."""
+    k = [(0, .5, "Kapı"), (.5, 1.0, "açıldı"), (1.0, 1.0, "–"), (1.0, 1.02, "o"), (1.03, 1.6, "da"), (1.6, 1.6, "yoktu."), (1.62, 2.2, "Sustu!")]
+    a.yaz(k, 1080, 1920, "", 3, str(tmp_path / "a.ass"), stil)
+    for katman in "01":
+        anlar = [tuple(map(_sn, x.split(",")[1:3])) for x in _satirlar(tmp_path / "a.ass") if x.startswith(f"Dialogue: {katman}")]
+        assert all(b > a_ for a_, b in anlar) and all(once[1] <= sonra[0] for once, sonra in zip(anlar, anlar[1:]))
+    yazi = " ".join(_duz(x).replace("\\N", " ") for x in _satirlar(tmp_path / "a.ass"))
+    assert "AÇILDI –" in yazi and "SUSTU!" in yazi
+
+
 def test_altyazisiz_stilde_yalniz_filigran_kalir(tmp_path):
     a.yaz(KELIMELER, 1080, 1920, "Kanal", 3.0, str(tmp_path / "a.ass"), "yok")
     assert [_duz(x) for x in _satirlar(tmp_path / "a.ass")] == ["Kanal"]
