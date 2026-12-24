@@ -904,3 +904,38 @@ def test_kalabalik_sahnesinde_benzerlik_alt_siniri_aranmaz(tmp_path, monkeypatch
     _, cizimler = _sahte_cizim(monkeypatch, lambda bakilan, aday: 0.2)
     k.kareleri_uret([f"{KAHRAMAN}. {DUNYA}. {x}. {STIL}." for x in ("Hundreds of soldiers march behind him", "He runs")], 8, 8, 1, 3, str(tmp_path), "cpu")
     assert len(cizimler) == 1 + 1 + 3
+
+
+def test_duran_sahnede_hareketin_ortasi_istenmez():
+    """Kediye sarılan kız "in mid-action, weight shifting" yüzünden koşarken, iskelede oturan adam hamle yaparken çizildi."""
+    adam = "A sixty-year-old fisherman with a short grey beard, a navy wool sweater."
+    for olay in ("The fisherman sits on the edge of the stone pier and looks down at an old photograph.", "He hugs the brown puppy tight.",
+                 "At dawn, he waits beside the boat.", "The old man stands still in the rain.", "Inside a small kitchen. He quietly watches the kettle.",
+                 "The fisherman hugs the puppy with both arms and closes his eyes.", "He sits on the bench as the sun sets behind the hills.",
+                 "He sits by the roaring fire in the evening, reading a letter.", "He gazes at the sea, his hands deep in his pockets."):
+        assert k.duruyor(adam, olay), olay
+        m = k.sahne_promptu(adam, f"{olay} Full-body wide shot.", "Epic film look.")
+        assert k.DURGUN in m and "mid-action" not in m and "mid-motion" not in m, olay
+    for olay in ("He hugs the dog and runs down the pier.", "He sits at the oars, rowing hard.", "He stands up from the chair.", "He runs up the steps.",
+                 "He stands on the pedals, legs driving.", "The old clock stands on the shelf.", "The dog sits beside him as he hauls the rope.",
+                 "He sits up in bed.", "Wide shot, 24mm lens.", "He stands at the wheel, turning it hard against the storm.",
+                 "He waits for the wave, then bolts across the deck.", "He rests his hand on the lever and yanks it down.",
+                 "The fisherman hugs the mast as the boat rolls.", "He sits at the table and slices the bread.", "He stands ready to jump.",
+                 "He stands braced against the wind.", "He smiles, spins on his heel and marches off.",
+                 "He stands back up.", "He sits back up and looks around.", "He stands to his feet.", "He stands at the wheel, leaning hard into the turn.",
+                 "He stands on the deck, leaning back with his whole weight on the rope.", "He sits on the galloping horse.",
+                 "He stands with his axe raised high.", "He waits and is swept off his feet.", "He waits for the signal; sprints for the gate."):
+        assert not k.duruyor(adam, olay), olay
+        assert k.DOGAL in k.sahne_promptu(adam, olay, "Epic film look."), olay
+    assert k.duruyor("Selin is a young woman with red hair.", "Selin sits by the fire.")
+    assert k.duruyor("Two brothers with curly hair.", "The brothers sit on the floor.")
+    # Gerçek işlerden iki duran sahne
+    assert k.duruyor("A small copper robot with teal eyes.", "The robot stands proudly beside the glowing golden coin, its teal eyes shimmering with "
+                     "triumph as the kitchen fills with a gentle, warm radiance.")
+    assert k.duruyor("A young red fox with a white tail.", "The fox sits on the dirt path and lifts its nose toward a tiny glowing firefly hovering in "
+                     "front of its face.")
+    assert not k.duruyor("Two brothers with curly hair.", "The brothers hug the dog and run to the gate.")
+    # Kimlik cümlesi kısalınca da hareket istenmez
+    for uzun in (k.KIMLIK, k.YER_KIMLIK):
+        m = k.sahne_promptu(f"{adam} {'A long pier of wet stone slabs with boats. ' * 30}", "He sits by the fire.", "Epic film look.", uzun)
+        assert "mid-action" not in m and "in a quiet moment" in m
