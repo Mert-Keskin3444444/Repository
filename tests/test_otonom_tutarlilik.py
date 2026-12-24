@@ -708,6 +708,26 @@ def test_olcu_yazan_hayvan_tarifinde_tur_bulunur(kahraman, ad):
     assert k._ad(kahraman) == ad and f"a true {ad}" in k.gercek_beden(kahraman)
 
 
+@pytest.mark.parametrize("kahraman,ad", [
+    ("A boy about ten years old with freckles", "boy"), ("A girl aged 12 with braids", "girl"), ("A boy (10) with messy hair", "boy"),
+    ("A 12-year-old girl named Ela", "girl"), ("A 1.9-metre-tall, muscular man with a shaved head", "man"), ("A robot made of brass with one eye", "robot"),
+    ("A puppet carved from pale wood", "puppet"), ("A doll stitched together from old cloth", "doll"), ("A cat sitting on a fence", "cat"),
+    ("A mouse the size of a thumb, brown fur", "mouse"), ("A wolf as big as a horse", "wolf"), ("A retired sea captain in a navy coat", "captain"),
+    ("A pair of twin sisters with red hair", "sisters"), ("Selin is a twenty-five-year-old female android with a slim body", "android"),
+    ("Pıt, a small round copper robot with one eye", "robot"), ("Selin, green eyes, long hair", "selin"), ("A viking in a fur cloak", "viking"),
+    ("A black and white cat with a torn ear", "cat")])
+def test_kahramanin_ne_oldugu_her_tarifte_bulunur(kahraman, ad):
+    """"The old is the only person": adı yaştan, malzemeden ya da duruştan sonraki sözcük sanılınca denetçi ve düzeltme metni bozuluyordu."""
+    assert k._ad(f"{kahraman}. A stone pier at dawn.") == ad
+
+
+def test_oyuncak_tasiyan_cocuk_oyuncak_sayilmaz():
+    for insan in ("A girl clutching a toy rabbit in her arms", "A boy riding a toy horse"):
+        assert k._makine(k.ANATOMI, insan) == k.ANATOMI, insan
+    for makine in ("A toy soldier made of tin with a red coat", "Pıt, a small copper robot with one eye"):
+        assert k._makine(k.ANATOMI, makine) != k.ANATOMI, makine
+
+
 def test_hayvanin_giysisi_yakin_planda_ve_bagli_diye_istenmez():
     kartal = "A bald eagle with a white head. It has two feathered wings and wears a red cloth ring on its left leg. A radio mast."
     genis, yakin = (k.sahne_promptu(kartal, f"The eagle calls. A {x} shot.", STIL) for x in ("wide full-body", "close-up"))
