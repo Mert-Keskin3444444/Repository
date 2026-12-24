@@ -345,7 +345,7 @@ test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bi
   assert.ok(b.k.ai.find(senaryoMu).u.includes("Son karesi: It drags the rope toward the bridge."));
   const [is] = b.json("uret_kuyruk");
   assert.ok(is.sahne_promptlari.every((p) => p.startsWith("THE HERO SEEN ON SCREEN")) && is.anlatici === "macera" && is.dunya);
-  assert.ok(b.k.ai.find(senaryoMu).u.includes('Önceki ikinci kişi: "the boy, a small child"'));
+  assert.ok(b.k.ai.find(senaryoMu).u.includes('Daha önce görünen kişiler: "the boy, a small child"'));
   b.k.ai.length = 0;
   await b.dokun(`/uret_yenile ${is.id}`);
   assert.ok(b.k.ai.find(senaryoMu).u.includes(dunya));
@@ -356,7 +356,7 @@ test("sonraki bölüm öncekinin yerini, vaktini, olaylarını ve son anını bi
 
 test("bölüm hafızası eski kayıtta ve uzun dizide taşmaz", () => {
   const s = { fikir: "Robot kapıya koşar.", a: "açsın", b: "dönsün" };
-  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", ikinci: "", secilen: "açsın" });
+  assert.deepEqual(bolumHafizasi(s, null, "a"), { ozet: s.fikir, son: "", dunya: "", kisiler: [], secilen: "açsın" });
   const son = (sahne) => bolumHafizasi(s, { karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne] }, "a").son;
   assert.equal(son("A fox. Inside the lamp room, brass rails. It turns the wheel. Dust falls."), "Inside the lamp room, brass rails. It turns the wheel.");
   assert.equal(son("Elle yazılmış bambaşka bir sahne."), "");
@@ -419,4 +419,14 @@ test("uzun bölümün özetinde amaç ve bittiği an kalır", () => {
   const seslendirmeler = [...Array.from({ length: 10 }, (_, i) => `Cümle ${i} ${"uzunca bir anlatım ".repeat(4).trim()}.`), "Karar senin"];
   const { ozet } = bolumHafizasi({ fikir: "x", a: "a" }, { seslendirmeler }, "a");
   assert.ok(ozet.startsWith("Cümle 0") && ozet.includes("Cümle 9") && !ozet.includes("Cümle 4") && ozet.endsWith("."), ozet);
+});
+
+test("geri dönen ikinci kişi her bölümde ilk tarifiyle çizilir", () => {
+  const sahne = (t) => `A fox. A dark pier. Second character: the boy, ${t}. It runs. Style.`;
+  const s = { fikir: "x", a: "a", b: "b" };
+  const h1 = bolumHafizasi(s, { karakter: "A fox", dunya: "A dark pier", seslendirmeler: ["Bir.", "Karar"], sahne_promptlari: [sahne("a pale child in a green coat")] }, "a");
+  const is2 = secimUygula({ seslendirmeler: ["Bir.", "İki."], baslik: "B", aciklama: "A", karakter: "A fox", dunya: "A dark pier", sahne_promptlari: [sahne("a tall teen in red")] }, { bolum: 2, a: "a", b: "b", karakter: "A fox", hafiza: h1 });
+  assert.equal(is2.sahne_promptlari[0], sahne("a pale child in a green coat"));
+  assert.equal(is2.prompt, is2.sahne_promptlari[0]);
+  assert.deepEqual(bolumHafizasi(s, is2, "a").kisiler, h1.kisiler);
 });
