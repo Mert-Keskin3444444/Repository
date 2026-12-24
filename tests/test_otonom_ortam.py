@@ -89,7 +89,13 @@ def test_plan_sahnenin_kendi_yerine_bakar():
     assert kitaplik == []
     ayni = o.plan([x.replace("Inside a silent library, tall wooden shelves.", KIYI) for x in p])      # hiç yer değişmeyen film
     assert ayni[2] == ayni[0] == kiyi
-    assert o.plan([p[0], p[0]]) == [[], []]             # kahraman ile yer ayrılamıyorsa ses konmaz ("storm-grey coat")
+    assert o.plan([p[0], p[0]]) == [[("yagmur", False, 0.0), ("dalga", False, o.IKINCI_DB)]] * 2     # tek sahne: "storm-grey coat" fırtına değildir
+    assert o.plan(["Rain falls on a pier."]) == [[]]    # kahraman ile yer ayrılamıyorsa ses konmaz
+
+
+def test_mantarlar_oda_degildir():
+    assert o.sahne_sesleri("A forest full of giant mushrooms at noon") == [("kus", False, 0.0)]
+    assert o.sahne_sesleri("A dark storeroom, rain outside")[0][1] is True
 
 
 def test_kayitlar_cc0_kaynakli_ve_kucuk():

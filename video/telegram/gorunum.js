@@ -24,7 +24,7 @@ export const altyaziMi = (x) => Object.hasOwn(ALTYAZILAR, x);
 export const altyaziAdi = (x) => ALTYAZILAR[altyaziMi(x) ? x : "oto"].ad;
 
 const d = (text, callback_data) => ({ text, callback_data });
-const MENU = [d("🪄 Video Ayarları", "/uret_sihirbaz"), d("🏠 Ana Ekran", "/panel")];
+const MENU = [d("⬅ Video Ayarları", "/video_ayar"), d("🏠 Ana Ekran", "/panel")];
 
 /** Stil seçme ekranı. komut: seçimi uygulayan komutun başı ("/altyazi" ya da "/is_altyazi <id>"). */
 export async function altyaziEkrani(o, secili, komut, ust, alt) {
@@ -102,6 +102,7 @@ export async function kapakZamanlayici(o) {
   for (const x of liste) {
     const durum = r.items.find((v) => v.id === x.videoId)?.processingDetails?.processingStatus;
     const eski = Date.now() - x.ts > (KAPAK_OMRU - 3600) * 1000;
+    if (!durum && Date.now() - x.ts < 3600000) continue; // yeni yüklenen video listeye geç düşebilir
     if (durum !== "succeeded") {
       if (durum !== "processing" || eski) biten.add(x.videoId); // silinmiş ya da YouTube'un işleyemediği video
       continue;

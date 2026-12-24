@@ -1,0 +1,224 @@
+/**
+ * Yeni videoların ayarları (/video_ayar, sihirbazın ilk ekranı), yayın modu ve Oto-Fabrika ekranı.
+ *
+ * Her ayarın KV anahtarı, seçenekleri ve varsayılanı yalnız VIDEO_AYAR'da yazar; okuma, yazma ve ekranlar oradan çıkar.
+ * Yeni ayar eklemek için tabloya bir satır yeter. Listede olmayan değer ne yazılır ne okunur: bozuk kayıt üretime gitmez.
+ */
+import { ALTYAZILAR } from "./gorunum.js";
+import { ANA, ciz, dugme, hesap, ortalama, para } from "./panel.js";
+
+const PARCA_SN = 5;
+// Yakın plan başına yaklaşık ek süre ve maliyet; kaç tane çizileceğini Python tarafı sınırlar (yakinPlan onunla aynı olmalı).
+const YAKIN_PLAN_DK = 8;
+const YAKIN_PLAN_USD = 0.08;
+
+// Anahtarlar otonom_audio.RUHLAR ile aynıdır (test denetler).
+const ANLATICI_SES = {
+  oto: { ad: "🎭 Oto", ne: "hikâyenin duygusuna göre ben seçerim" },
+  korku: { ad: "😱 Gerilim", ne: "kalın, gergin erkek" },
+  huzun: { ad: "💧 Hüzün", ne: "dokunaklı, sıcak kadın" },
+  eglence: { ad: "😄 Eğlence", ne: "neşeli genç erkek" },
+  belgesel: { ad: "🌍 Belgesel", ne: "bilge, güven veren erkek" },
+  huzur: { ad: "🌿 Huzur", ne: "yumuşak, sakin kadın" },
+  macera: { ad: "⚔️ Macera", ne: "güçlü, heyecanlı erkek" },
+  masal: { ad: "🧚 Masal", ne: "tatlı, sıcak kadın" },
+  sinematik: { ad: "🎬 Sinematik", ne: "duygulu erkek" },
+};
+export const anlaticiMi = (x) => Object.hasOwn(ANLATICI_SES, x);
+export const anlaticiAdi = (x) => ANLATICI_SES[anlaticiMi(x) ? x : "oto"].ad;
+
+export const VIDEO_AYAR = {
+  yayin: { kv: "wiz_yayin", ad: "📤 Tür", varsayilan: "short", ne: "Videonun yönü ve YouTube'daki yeri.", degerler: { short: { ad: "📱 Short (dikey)" }, video: { ad: "🖥 Video (yatay)" } } },
+  sure: { kv: "wiz_sure", ad: "⏱ Süre", varsayilan: "15", ne: "Her 5 saniye ayrı bir sahnedir; süre uzadıkça üretim ve maliyet de uzar.", degerler: Object.fromEntries([5, 10, 15, 20, 25, 30].map((n) => [n, { ad: `${n} sn` }])) },
+  res: { kv: "wiz_res", ad: "📺 Kalite", varsayilan: "720p60", ne: "Hepsi 60 fps. Yüksek kalite daha uzun sürer.", degerler: { "720p60": { ad: "720p" }, "1080p60": { ad: "1080p" }, "4K60": { ad: "4K" } } },
+  kurgu: {
+    gizli: true, // senaryo işe ara_cekimler yazmaya başlayınca bu satır silinir; o güne dek iki seçenek aynı videoyu verir
+    kv: "wiz_kurgu", ad: "🎬 Kurgu", varsayilan: "sinema", ne: `Her yakın plan üretime yaklaşık ${YAKIN_PLAN_DK} dakika ve $${YAKIN_PLAN_USD} ekler. 15 saniyeden kısa videoda çekilmez.`,
+    degerler: { sinema: { ad: "🎬 Sinema", ne: "sahnelerin ortasına yakın plan kesilir" }, sade: { ad: "⚡ Sade", ne: "sahne başına tek plan, en hızlısı" } },
+  },
+  anlatici: { kv: "wiz_anlatici", ad: "🎙 Anlatıcı", varsayilan: "oto", ne: "Sesi ve müziğin havasını belirler. Dizilerde ilk bölümün sesi sürer.", degerler: ANLATICI_SES },
+  tts: {
+    kv: "wiz_tts", ad: "🔊 Ses motoru", varsayilan: "oto", ne: "Seçtiğin motor çalışmazsa sıradakine geçilir.",
+    degerler: { oto: { ad: "🎭 Oto", ne: "VoxCPM2, olmazsa Chatterbox" }, trendyol: { ad: "Trendyol", ne: "Türkçeye özel model" }, chatterbox: { ad: "Chatterbox", ne: "yedek motor" } },
+  },
+  altyazi: { kv: "wiz_altyazi", ad: "🔤 Altyazı", varsayilan: "oto", ekran: "/altyazi", degerler: ALTYAZILAR },
+};
+/** Ekranda görünen ve işe yazılan ayarlar. */
+export const acikAyarlar = () => Object.entries(VIDEO_AYAR).filter(([, t]) => !t.gizli);
+const alanMi = (x) => acikAyarlar().some(([k]) => k === x);
+const degerAdi = (alan, d) => VIDEO_AYAR[alan].degerler[d].ad;
+
+/** Yazılan değeri tablodaki anahtara çevirir ("4k", "20sn", "1080p"); yoksa boş. */
+function degerBul(alan, ham) {
+  const x = String(ham || "").toLowerCase();
+  if (alan === "tts" && x === "voxcpm2") return "oto"; // Oto zaten VoxCPM2 ile başlar; eski düğmeler ve kayıtlar geçerli kalsın
+  const sade = alan === "sure" ? x.replace(/\D/g, "") : x;
+  return Object.keys(VIDEO_AYAR[alan].degerler).find((k) => [k.toLowerCase(), k.toLowerCase().replace(/60$/, "")].includes(sade)) || "";
+}
+
+/** Yeni video ayarları. Site, asistan, dizi ve oto-fabrika da bunu okur. */
+export async function videoAyari(env, kvGet) {
+  const alanlar = acikAyarlar();
+  const degerler = await Promise.all(alanlar.map(([, t]) => kvGet(env, t.kv)));
+  const a = Object.fromEntries(alanlar.map(([k, t], i) => [k, degerBul(k, degerler[i]) || t.varsayilan]));
+  return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN) };
+}
+
+/** Kaydeder ve yeni ayarları döndürür. KV'den yeniden okunmaz: başka bölgenin eski kopyası ekranda görünmesin. */
+async function ayarYaz(o, ayar, alan, deger) {
+  if (String(ayar[alan]) !== deger) await o.env.CHAT_MEMORY.put(VIDEO_AYAR[alan].kv, deger);
+  const sure = alan === "sure" ? Number(deger) : ayar.sure;
+  return { ...ayar, [alan]: deger, sure, sahne: Math.ceil(sure / PARCA_SN) };
+}
+
+const yakinPlan = (ayar) => (ayar.kurgu !== "sinema" ? 0 : ayar.sahne >= 6 ? 2 : ayar.sahne >= 3 ? 1 : 0);
+const ozetSatirlari = (ayar) => acikAyarlar().map(([k, t]) => `${t.ad}: <b>${degerAdi(k, ayar[k])}</b>${k === "sure" ? ` (${ayar.sahne} sahne)` : ""}`);
+export const ayarOzeti = (ayar) => ["yayin", "sure", "res"].map((k) => degerAdi(k, ayar[k])).join(" • ");
+
+/** Aynı ayarla üretilmiş videolar varsa süre ve maliyet; yoksa boş, uydurma tahmin gösterilmez. */
+async function tahmin(o, ayar) {
+  const ort = ortalama(await o.a.kvGet(o.env, "uretim_gecmis", [], "json"), { cozunurluk: ayar.res, sure: ayar.sure, kurgu: ayar.kurgu }, true);
+  return ort ? `📈 Bu ayarla üretilenlerin ortalaması: ${Math.round(ort.dk)} dk • ${para(ort.usd)}` : null;
+}
+
+async function videoAyarEkrani(o, ayar, not = "") {
+  const n = yakinPlan(ayar);
+  const farkli = acikAyarlar().some(([k, t]) => String(ayar[k]) !== t.varsayilan);
+  const tuslar = acikAyarlar().map(([k, t]) => dugme(t.ad, t.ekran || `/video_ayar ${k}`));
+  await ciz(
+    o,
+    [
+      not ? `${not}\n` : null,
+      "🎛 <b>VİDEO AYARLARI</b>",
+      "",
+      ...ozetSatirlari(ayar),
+      "",
+      n ? `🎬 Sinema kurgusu bu sürede en çok ${n} yakın plan çeker, üretime yaklaşık ${n * YAKIN_PLAN_DK} dk ve ${para(n * YAKIN_PLAN_USD)} ekler.` : null,
+      await tahmin(o, ayar),
+      "Bundan sonra eklenen videolarda geçerli. Kuyruktaki videoyu kendi kartından değiştirirsin. Rastgele'de süreye ben karar veririm.",
+    ],
+    [
+      ...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)),
+      farkli ? [dugme("↩️ Varsayılana Dön", "/video_ayar sifirla")] : null,
+      [dugme("🪄 Yeni Video", "/kat_video"), dugme("⬅ Ayarlar", "/ayarlar")],
+      [ANA],
+    ]
+  );
+}
+
+/** Tek ayarın seçenekleri. komut: seçimi uygulayan komutun başı; kuyruktaki işin anlatıcısı da bununla seçilir. */
+export async function secenekEkrani(o, alan, secili, komut, geri, ust = "") {
+  const t = VIDEO_AYAR[alan];
+  const tuslar = Object.entries(t.degerler).map(([k, d]) => dugme(`${k === String(secili) ? "✅ " : ""}${d.ad}`, `${komut} ${k}`));
+  const enCok = tuslar.length > 5 || Object.values(t.degerler).some((d) => d.ne) ? 2 : 3;
+  const aciklama = Object.values(t.degerler).filter((d) => d.ne).map((d) => `${d.ad}: ${d.ne}`);
+  await ciz(
+    o,
+    [`<b>${t.ad}</b>`, ust || null, t.ne, ...(aciklama.length ? ["", ...aciklama] : [])],
+    [...Array.from({ length: Math.ceil(tuslar.length / enCok) }, (_, i) => tuslar.slice(i * enCok, i * enCok + enCok)), [geri, ANA]]
+  );
+}
+
+async function sihirbazEkrani(o, ayar, not = "") {
+  const satir = (alan, komut) => Object.entries(VIDEO_AYAR[alan].degerler).map(([k, d]) => dugme(`${k === String(ayar[alan]) ? "✅ " : ""}${alan === "sure" ? `${k}s` : d.ad}`, `${komut} ${k}`));
+  const tarzlar = Object.entries(o.a.TARZLAR).map(([k, t]) => dugme(t.ad, `/uret_tarz ${k}`));
+  await ciz(
+    o,
+    [not ? `${not}\n` : null, "🪄 <b>YENİ VİDEO</b> (1/3)", "", ...ozetSatirlari(ayar), "", "Ayarları seç, sonra bir tarza, Rastgele'ye veya kendi konuna dokun. Pod kapalıyken de hazırlayabilirsin ($0)."],
+    [
+      satir("yayin", "/uret_yayin"),
+      satir("sure", "/uret_sure"),
+      satir("res", "/uret_res"),
+      [dugme("🎛 Bütün Video Ayarları", "/video_ayar")],
+      [dugme("🎲 Rastgele", "/uret_rastgele", "primary"), dugme("✍️ Kendi Konum", "/uret_konu")],
+      ...Array.from({ length: Math.ceil(tarzlar.length / 2) }, (_, i) => tarzlar.slice(i * 2, i * 2 + 2)),
+      [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
+    ]
+  );
+}
+
+async function yayinModuEkrani(o, secim) {
+  const yeni = /^(auto|otomatik)$/.test(secim) ? "auto" : /^(manuel|manual)$/.test(secim) ? "manuel" : "";
+  if (yeni) await o.env.CHAT_MEMORY.put("yt_upload_mode", yeni);
+  const oto = (yeni || (await o.a.yayinModu(o.env))) === "auto";
+  await ciz(
+    o,
+    [
+      `🚀 <b>YAYIN MODU</b>: ${oto ? "🟢 OTOMATİK" : "⚪ MANUEL"}`,
+      "",
+      "🟢 Otomatik: üretim bitince video sormadan herkese açılır.",
+      "⚪ Manuel: YouTube'a gizli yüklenir, sen onaylayınca herkese açılır.",
+    ],
+    [
+      [dugme(`${oto ? "✅ " : ""}🟢 Otomatik`, "/yayin_mod auto"), dugme(`${oto ? "" : "✅ "}⚪ Manuel`, "/yayin_mod manuel")],
+      [dugme("🔔 Onay Bekleyenler", "/onaylar"), dugme("⬅ Ayarlar", "/ayarlar")],
+      [ANA],
+    ]
+  );
+}
+
+async function fabrikaEkrani(o, secim, adet) {
+  const { env, a } = o;
+  let pod = null;
+  if (/^(ac|on)$/.test(secim)) {
+    await env.CHAT_MEMORY.put("otofabrika_kalan", String(Math.min(5, Math.max(1, Number(adet) || 1))));
+    await env.CHAT_MEMORY.put("otofabrika_mode", "on");
+    pod = await a.uretimPoduAc(env);
+  } else if (/^(kapat|off)$/.test(secim)) {
+    await env.CHAT_MEMORY.put("otofabrika_mode", "off");
+    await env.CHAT_MEMORY.put("otofabrika_kalan", "0");
+  }
+  const [mod, kalanHam, ayar, h] = await Promise.all([a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"), a.sihirbazAyar(env), pod ? null : hesap(o)]);
+  const kalan = mod === "on" ? Number(kalanHam) || 0 : 0;
+  // İzin verilmiş ama pod kapalıysa hiçbir şey üretilmiyordur; "çalışıyor" demek yanıltır.
+  const podAcik = pod ? pod.ok : !h || h.acik.length > 0;
+  await ciz(
+    o,
+    [
+      "🏭 <b>OTO-FABRİKA</b>",
+      `Durum: ${!kalan ? "⚪ kapalı" : podAcik ? `🟢 <b>çalışıyor, ${kalan} video daha üretecek</b>` : `🟡 <b>pod kapalı, ${kalan} video bekliyor</b>`}`,
+      pod ? `Pod: ${pod.not}`.replace(/[<>&]/g, " ") : null,
+      `Ayar: ${ayarOzeti(ayar)}`,
+      "",
+      `Fikri, senaryoyu ve promptları kendi yazar, videoları tek tek üretir. Seçtiğin adet bitince veya bakiye ${para(a.OTOFABRIKA_MIN_BAKIYE)} altına inince durur.`,
+      "",
+      "Kaç video üretsin? Dokununca pod açılır ve ücret yazmaya başlar.",
+    ],
+    [
+      kalan && !podAcik ? [dugme(`▶️ Podu Aç, ${kalan} Videoyu Üret`, `/otofabrika ac ${kalan}`, "success")] : null,
+      [1, 3, 5].map((n) => dugme(`▶️ ${n} video`, `/otofabrika ac ${n}`)),
+      [...(kalan ? [dugme("🛑 Durdur", "/otofabrika kapat", "danger")] : []), dugme("🎛 Video Ayarları", "/video_ayar")],
+      [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
+    ]
+  );
+}
+
+const KISAYOL = { "/uret_yayin": "yayin", "/uret_sure": "sure", "/uret_res": "res", "/uret_tts": "tts" };
+const secenekler = (alan) => Object.values(VIDEO_AYAR[alan].degerler).map((d) => d.ad).join(", ");
+
+/** Ayar komutuysa çalıştırıp true döner. */
+export async function ayarKomutu(cmd, parts, o) {
+  const [, p1 = "", p2 = ""] = parts.map((x) => x.toLowerCase());
+  if (cmd === "/yayin_mod") await yayinModuEkrani(o, p1);
+  else if (cmd === "/otofabrika") await fabrikaEkrani(o, p1, p2);
+  else if (cmd === "/uret_sihirbaz" || Object.hasOwn(KISAYOL, cmd)) {
+    const alan = KISAYOL[cmd];
+    const ayar = await o.a.sihirbazAyar(o.env);
+    const deger = alan && degerBul(alan, p1);
+    if (alan && !deger) await sihirbazEkrani(o, ayar, `⚠️ ${VIDEO_AYAR[alan].ad} için seçenekler: ${secenekler(alan)}.`);
+    else await sihirbazEkrani(o, alan ? await ayarYaz(o, ayar, alan, deger) : ayar);
+  } else if (cmd === "/video_ayar") {
+    let ayar = await o.a.sihirbazAyar(o.env);
+    if (p1 === "sifirla") {
+      for (const [k, t] of acikAyarlar()) ayar = await ayarYaz(o, ayar, k, t.varsayilan);
+      await videoAyarEkrani(o, ayar, "✅ Bütün video ayarları varsayılana döndü.");
+    } else if (!alanMi(p1)) await videoAyarEkrani(o, ayar);
+    else if (!p2) await secenekEkrani(o, p1, ayar[p1], `/video_ayar ${p1}`, dugme("⬅ Video Ayarları", "/video_ayar"));
+    else {
+      const deger = degerBul(p1, p2);
+      if (!deger) await videoAyarEkrani(o, ayar, `⚠️ ${VIDEO_AYAR[p1].ad} için seçenekler: ${secenekler(p1)}.`);
+      else await videoAyarEkrani(o, await ayarYaz(o, ayar, p1, deger), `✅ ${VIDEO_AYAR[p1].ad}: ${degerAdi(p1, deger)}`);
+    }
+  } else return false;
+  return true;
+}
