@@ -9,7 +9,7 @@ const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").diges
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
 
 const sahne = (i) => ({
-  seslendirme: `Oysa bu ${i}. sahnede anlatıcının cümlesi hikâyeyi hiç durmadan bir sonrakine taşır${i === 1 ? "!" : "."}`,
+  seslendirme: `Oysa bu ${i}. sahne hikâyeyi hiç durmadan bir sonrakine taşır${i === 1 ? "!" : "."}`,
   prompt: `Scene ${i}. ` + "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(5),
 });
 const paket = (n) => ({
@@ -272,6 +272,16 @@ test("pod hakkında soru sormak pod açmaz veya kapatmaz", async () => {
   const b = kur({ pods: [acikPod] });
   await b.yaz("podu kapat");
   assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")));
+});
+
+test("videoya dair dilek bakiye veya depo ekranını açmaz, asistana gider; gerçek bakiye sorusu ekranı açar", async () => {
+  const sor = async (metin) => {
+    const b = kur({ groq: () => ({ reply: "Tamam" }) });
+    await b.yaz(metin);
+    return b.kayit.groq.length === 0;
+  };
+  for (const x of ["para bulsun sonda", "sonunda para olmasın", "hesap versin"]) assert.equal(await sor(x), false, x);
+  for (const x of ["bakiye göster", "kaç dolar kaldı"]) assert.equal(await sor(x), true, x);
 });
 
 test("Oto-Fabrika yalnız izin verilen adet kadar iş üretir", async () => {
@@ -846,12 +856,12 @@ test("kapak yazısı videonun kendi sözcüğünü taşımıyorsa kullanılmaz; 
   assert.equal((await uret((p) => { p.kapak = "BÜYÜK DİLEK"; })).is.kapak, "");
   assert.equal((await uret((p) => { p.kapak = "KAPIYI AÇMA!"; })).is.kapak, "KAPIYI AÇMA!");
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
-  assert.match((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
-  assert.doesNotMatch((await soz("Adam, kartı cebine koyup ofisten çıkarken yeni planını hayata geçireceğim diye bağırdı.")).son, /⚠️/);
+  assert.match((await soz("Adam ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
+  assert.doesNotMatch((await soz("Adam ofisten çıkarken yeni planını hayata geçireceğim diye bağırdı.")).son, /⚠️/);
   for (const metin of [
-    "Yaşlı balıkçı limandaki herkese dönüp birazdan büyük fırtına gelecek diye bağırdı.",
-    "Kaptan titreyen elini kaldırıp limandaki herkese fırtına gelecek diye bağırdı.",
-    "Yaşlı kadın sesini yükseltip o eski köprü birazdan çökecek diye haykırdı.",
+    "Yaşlı balıkçı limandaki herkese birazdan fırtına gelecek diye bağırdı.",
+    "Kaptan elini kaldırıp limandaki herkese fırtına gelecek diye bağırdı.",
+    "Yaşlı kadın o eski köprü birazdan çökecek diye haykırdı.",
     "Çocuk gözlerini sıkıca kapatıp bu gece annem dönecek diye fısıldadı.",
   ]) assert.doesNotMatch((await soz(metin)).son, /⚠️/, metin);
 });
@@ -876,9 +886,9 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   assert.doesNotMatch((await uret((p) => { p.nesne = "the lantern"; p.dunya += ", one brass lantern"; })).son, /⚠️/);
 
   const soz = (iki, uc) => uret((p) => { p.sahneler[1].seslendirme = iki; if (uc) p.sahneler[2].seslendirme = uc; });
-  const kiz = "Işıklar bir bir geri gelirken Selin'in yorgun yüzü sonunda yeniden aydınlanıyor.";
-  assert.match((await soz("Selin yüzünde bütün şehrin ışığıyla birlikte hafif ve yorgun bir gülümseme belirir.", kiz)).son, /tamlayan eki/);
-  assert.doesNotMatch((await soz("Kızın yüzünde bütün şehrin ışığıyla birlikte hafif ve yorgun bir gülümseme belirir.")).son, /⚠️/);
+  const kiz = "Işıklar geri gelirken Selin'in yorgun yüzü sonunda aydınlanıyor.";
+  assert.match((await soz("Selin yüzünde şehrin ışığıyla birlikte yorgun bir gülümseme belirir.", kiz)).son, /tamlayan eki/);
+  assert.doesNotMatch((await soz("Kızın yüzünde şehrin ışığıyla birlikte yorgun bir gülümseme belirir.")).son, /⚠️/);
   assert.match((await uret((p) => { p.baslik = "Robot Mühendisi Şehri Karanlıkta Bırakmadı"; })).son, /sonucu baştan/);
 });
 
@@ -894,7 +904,7 @@ test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve do�
     "Peki bu eski köprü ikisini birden karşı kıyıya kadar taşıyabilir miydi?",
     "Ya eski köprü ikisi birden karşı kıyıya varmadan çökerse o zaman?",
     "Bu karanlık vadide küçük çocuğu ondan önce kim bulup kurtarabilirdi ki?",
-    "Kartal küçük çocuğu kaptı ve güçlü kanatlarını açıp uzaklara doğru süzüldü!",
+    "Kartal küçük çocuğu kaptı ve kanatlarını açıp uzaklara doğru süzüldü!",
   ]) assert.doesNotMatch((await soz(metin)).son, /⚠️/, metin);
   // AI düzeltmezse bile soru tonuyla okunmaz.
   assert.match((await soz("Kartal birden yön değiştirip küçük çocuğu kara bulutların üstüne taşıdı?")).is.seslendirmeler[1], /taşıdı\.$/);
@@ -1080,14 +1090,35 @@ test("hikâye turu görüntüye en az 8 sn bırakır, söz payı yalnız editör
   }
 });
 
+test("cümle uzunluğu anlatıcı sesinin okuma hızına göre denetlenir; ilk ve son cümle daha kısadır, seçilen ses senaryoya söylenir", async () => {
+  const harf = (n) => `${"Kapı açılırken ".repeat(9).slice(0, n - 7)}kaçtım.`;
+  const uret = async (anlatici, uzunluklar, kv) => {
+    const p = { ...paket(3), anlatici };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: harf(uzunluklar[i]).replace(/\.$/, i ? "." : "!") }));
+    const b = kur({ kv, groq: () => p });
+    await b.dokun("/uret kapı");
+    return { kusur: b.kuyruk()[0].kusurlar.join(), istek: b.kayit.groq[0].messages[1].content, son: b.kayit.groq.at(-1).messages[1].content };
+  };
+  assert.equal((await uret("sinematik", [72, 80, 72])).kusur, "");
+  assert.equal((await uret("masal", [54, 62, 54])).kusur, "");
+  for (const x of [[72, 80, 72], [54, 80, 54], [66, 62, 54], [54, 62, 66]]) assert.match((await uret("masal", x)).kusur, /uzun seslendirme/, x.join());
+  assert.match((await uret("sinematik", [72, 45, 72])).kusur, /kısa seslendirme/);
+  assert.match((await uret("masal", [72, 80, 72])).son, /İlk ve son cümle boşluklarıyla en çok 54 harf \(6-8 kelime\), aradakiler en çok 62 harf/);
+  // Ses ayardan seçiliyse model başka ses seçemez ve sınırı baştan bilir.
+  const elle = await uret("masal", [60, 68, 60], { wiz_anlatici: "korku" });
+  assert.match(elle.istek, /"anlatici": "korku" .*değiştirme/);
+  assert.match(elle.istek, /aradakiler en çok 68 harf/);
+  assert.equal(elle.kusur, "");
+});
+
 test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük istekle düzelir, görüntü promptları değişmez", async () => {
   const p = { ...paket(3), baslik: "Fenerin Gizli Gücü" };
-  p.sahneler = p.sahneler.map((x) => ({ ...x, seslendirme: "Merdiven dönüyor, ayağım kayıyor, ama durmak lüks değil." }));
+  p.sahneler = p.sahneler.map((x) => ({ ...x, seslendirme: "Merdiven dönüyor, ama durmak lüks değil." }));
   const soz = (g) => g.messages[1].content.includes('"seslendirmeler"');
   const iyi = [
-    "Dev dalga kasabaya yaklaşırken bu eski feneri tek başıma yakmak zorundayım!",
-    "Paslı demir kapı omzumun altında inliyor, peki arkamdaki su beni bekler mi?",
-    "Dönen ıslak merdivende ayağım kayıyor ama artık durup dinlenmeye hiç vaktim yok.",
+    "Dev dalga geliyor ve bu feneri tek başıma yakmak zorundayım!",
+    "Paslı kapı omzumun altında inliyor, peki arkamdaki su bekler mi?",
+    "Islak merdivende ayağım kayıyor ama durmaya hiç vaktim yok.",
   ];
   const uret = async (cevap) => {
     const b = kur({ groq: (g) => (soz(g) ? cevap : p) });
@@ -1416,8 +1447,8 @@ test("izletme gücü: masal girişi ve soyut son yeniden yazdırılır, somut s�
     await b.dokun("/uret kapı");
     return b.kuyruk()[0].kusurlar.join();
   };
-  const ILK = "Köprü çökerken herkes kaçıyordu, yalnız bir postacı boş çantasıyla geri koştu!";
-  const SON = "Döndüğünde o boş çanta kıpırdıyordu ve içinden üç küçük yavru kedi baktı.";
+  const ILK = "Köprü çökerken herkes kaçıyordu, yalnız bir postacı geri koştu!";
+  const SON = "Mektupları üç yavru kediye yer açmak için boşaltmıştı.";
   assert.equal(await uret(ILK, SON), "");
   for (const x of ["Bir zamanlar sisli bir ormanda yolunu arayan küçük bir robot tek başına koşardı.", "Uzak bir ormanın derinliklerinde küçük ve yalnız bir bakır robot sessizce yaşıyordu."]) assert.match(await uret(x, SON), /yavaş açılış/, x);
   for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
