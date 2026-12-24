@@ -823,7 +823,9 @@ const OKUNAN = /\b\d[\d.,]*\s*(?:TL|liras?|dollars?|USD|euros?)\b|[$€₺]\s*\d
 const IS_ADI = /\b(?:engineer|worker|teacher|mechanic|electrician|technician|baker|driver|guard|artist|musician|builder|carpenter|fisherman|writer|courier|officer|firefighter|programmer|shopkeeper|waiter|waitress|keeper|watchmaker|librarian|miner|diver)$/i;
 // "eyes staring with desperate focus" sabit tarifte kalırsa kahraman sevindiği finalde de aynı yüzle çizilir.
 const DONUK_IFADE = /(\beyes)\s+(?:staring|gazing|glaring|peering|squinting|narrowed|wide|filled|full|brimming|burning|blazing|glinting|locked|fixed)\b(?:(?!\s+and\s+(?:an?|his|her|its|the)\b)[^,.])*/gi;
-const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(tarif.replace(DONUK_IFADE, "$1")));
+// Gerçek modelden: "..., carrying a white box strapped to his back, breathless and desperate."
+const DUYGU_EKI = /,\s*(?:and\s+)?(?:(?:breathless|desperate|determined|terrified|scared|frightened|exhausted|anxious|worried|sad|angry|happy|hopeful|tense|panicked)(?:,\s*|\s+and\s+|\s+but\s+)?)+(?=[.,]|$)/gi;
+const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "")));
 // "Old fisherman, 70s, white beard": başında "an", yaşında "in his" olmayan tarif etiket listesi gibi okunur.
 const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();
@@ -852,17 +854,23 @@ const cinsiyetiAc = (tarif) =>
     })
     .replace(/^(A (wo)?man(?: working as an? [\w -]+)?), (?:in (?:his|her) )?((?:early|mid|late)[- ]?(?:twenties|thirties|forties|fifties|sixties|\d0s))\b/i, (_, k, f, yas) => `${k} in ${f ? "her" : "his"} ${yas}`);
 // Sahnenin ilk cümlesi eylemdir ve öznesi kahraman olmalı; değilse kahramanla başlayan sonraki cümle öne alınır.
-const kahramanOzne = (c, tarif) => {
+const kahramanOzne = (c, tarif, yan = "") => {
   const ad = tarif.match(/^(?!An?\b|The\b|Two\b|Three\b)\p{Lu}\p{Ll}+/u)?.[0];
   if (/\b(?:he|she|him)\b|^(?:his|her)\b/i.test(c) || (ad && c.includes(ad))) return true;
   if ((COGUL.test(tarifBasi(tarif)) && ONLAR.test(c)) || kendiIsi(c, tarif)) return true;
   const genc = COCUK.test(tarif);
-  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}`, "gi"))].some((m) => !/^['’]s\b/.test(c.slice(m.index + m[0].length)) && (genc || !COCUK.test(m[0])));
+  return [...c.matchAll(new RegExp(`${INSAN.source}|${MESLEK.source}|${IS_SOZU.source}`, "gi"))].some((m) => !/^['’]s\b/.test(c.slice(m.index + m[0].length)) && (genc || !COCUK.test(m[0])) && m[0].toLowerCase() !== yan.toLowerCase());
 };
-const kahramanOne = (metin, tarif) => {
+// "The box strapped to his back vibrates" öne geçince koşan kurye ikinci cümleye düştü: öznesi eşya olan cümle öne alınmaz.
+const KISI_ILE = new RegExp(`^(?:the|an?)\\s+(?:[\\w-]+\\s+){0,3}\\w*(?:${INSAN.source}|${MESLEK.source}|${IS_SOZU.source})`, "i");
+const nesneOzneli = (c) => /^(?:the|an?)\s/i.test(c) && !KISI_ILE.test(c);
+const kahramanOne = (metin, tarif, ikinci = "") => {
   const c = cumlele(metin);
-  if (kahramanOzne(c[0], tarif)) return metin;
-  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && kahramanOzne(x, tarif));
+  // Kapıyı kapatan bekçi ikinci kişiyse sahne onunla değil kahramanla açılır.
+  const son = String(ikinci).trim().split(/\s+/).at(-1);
+  const yan = son && !new RegExp(`\\b${son.replace(/[^\w-]/g, "")}\\b`, "i").test(tarif) ? son : "";
+  if (kahramanOzne(c[0], tarif, yan)) return metin;
+  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && !nesneOzneli(x) && kahramanOzne(x, tarif, yan));
   return at < 0 ? metin : [c[at], ...c.filter((_, i) => i !== at)].join(" ");
 };
 // Tarifte olmayan palto ya da ceket yalnız o sahnede belirir.
@@ -1004,18 +1012,24 @@ const YABANCI_HARF = /[^\P{L}\p{Script=Latin}]/u;
 // Gerçek model finali ("Aslında kutu kendi kalp pillerini koruyordu") yazdıktan sonra ilk cümlede ve başlıkta ağzından kaçırdı.
 // Erken metin finalin konuda, soruda ve ipucunda geçmeyen bir sözcüğünü (ipucundaysa ya da soru soruyorsa iki sözcüğünü) kullanıyorsa sürpriz söylenmiştir.
 const SIRADAN = /^(?:asl[ıi]|eski|yeni|küçü|büyü|yaşl|genç|kend|için|çünk|deği|sade|yaln|bile|kada|gibi|sonr|önce|bütü|şimd|artı|vard|yokt|olan|oldu|olma|etme|ettiğ|yapm)/u;
-const sozKokleri = (x) =>
-  new Set((String(x || "").toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).filter((k) => !SIRADAN.test(k)).map((k) => k.slice(0, 4).replace(/[bcdğ]$/, (h) => ({ b: "p", c: "ç", d: "t", ğ: "k" })[h])));
-// Başlık ve kapak (siki) izleyicinin ilk gördüğü yazıdır: "Kurye Neden Kendi Kalbini Taşıyordu?" soru da olsa sürprizi söyler.
+const kok = (k) => k.slice(0, 4).replace(/[bcdğ]$/, (h) => ({ b: "p", c: "ç", d: "t", ğ: "k" })[h]);
+const sirayla = (x) => String(x || "").toLocaleLowerCase("tr").match(/\p{L}+/gu) || [];
+const sozKokleri = (x) => new Set(sirayla(x).filter((k) => k.length > 3 && !SIRADAN.test(k)).map(kok));
+const sozCiftleri = (x) => sirayla(x).map(kok).flatMap((k, i, d) => (i ? [[d[i - 1], k]] : []));
+// Kapak (siki) izleyicinin ilk gördüğü iki üç sözcüktür: ipucunun sözcüğü bile orada sürprizi söyler ("KALBİMİ TAŞIYORUM").
 const finaliSoyler = (metin, kurgu, konu, siki = false) => {
   // Engel, amaç ve yanılgı izleyiciye zaten açıktır: "Uçuruma üç adım kaldı!" sırrı söylemez.
   const bilinen = sozKokleri([konu, ...["kahraman", "amac", "engel", "yanilgi", "soru"].map((k) => kurgu?.[k] || "")].join(" "));
   const gizli = sozKokleri(kurgu?.final);
   const ipucu = sozKokleri(kurgu?.ipucu);
   const ortak = [...sozKokleri(metin)].filter((k) => gizli.has(k) && !bilinen.has(k));
-  if (siki && ipucu.size && ortak.length) return true;
-  return ortak.length >= 2 || (ipucu.size > 0 && !/\?\s*$/.test(metin) && ortak.some((k) => !ipucu.has(k)));
+  if (!ortak.length || !ipucu.size) return ortak.length >= 2;
+  // "Kurye neden kendi kalbini taşıyordu?" finalin yan yana iki sözcüğünü söyler; tek başına ipucu ("kutu kalbiyle titriyordu") söylemez.
+  const ciftler = new Set(sozCiftleri(kurgu?.final).map((c) => c.join(" ")));
+  if (sozCiftleri(metin).some((c) => ciftler.has(c.join(" ")) && c.some((k) => ortak.includes(k)))) return true;
+  return siki || ortak.length >= 2 || (!/\?\s*$/.test(metin) && ortak.some((k) => !ipucu.has(k)));
 };
+const FINAL_SIZDI = "finali önceden söyleyen söz";
 // Seslendirmelerin kusurları ve kaç yerde görüldükleri.
 function sesKusurlari(sozler, ton, kurgu, konu = "") {
   const kucuk = sozler.map((x) => x.toLocaleLowerCase("tr"));
@@ -1034,7 +1048,7 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     ["eksik tamlayan eki (\"Selin yüzünde\" değil \"Selin'in yüzünde\")", say(ekiEksik)],
     ["yavaş açılış (ilk cümle tehlikenin ortasında başlasın, tanıtım yapmasın)", YAVAS_ACILIS.test(kucuk[0] || "") ? 1 : 0],
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
-    ["finali önceden söyleyen söz", say((x, i) => i < sozler.length - 1 && finaliSoyler(x, kurgu, konu))],
+    [FINAL_SIZDI, say((x, i) => i < sozler.length - 1 && finaliSoyler(x, kurgu, konu))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
 }
@@ -1061,7 +1075,7 @@ const sozdekiKisi = (soz, konu) => {
 };
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
-const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu, true) ? SONU_SOYLEYEN : "");
+const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
 const baslikHarfi = (b) =>
   /\p{Ll}/u.test(b) || (b.match(/\p{Lu}/gu) || []).length < 8
@@ -1100,7 +1114,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
       const bozuk = (c) => GORUNMEZ.test(c) || (yapay && TER.test(c));
       const temiz = cumleAt(parcaAt(x.prompt, bozuk), bozuk);
       if (hayvan || !insanMi(tarif)) return { ...x, prompt: temiz };
-      return { ...x, prompt: kahramanOne(p?.ikinci?.ad ? temiz : giysiDuzelt(temiz, tarif), tarif) };
+      return { ...x, prompt: kahramanOne(p?.ikinci?.ad ? temiz : giysiDuzelt(temiz, tarif), tarif, tekSatir(p?.ikinci?.ad)) };
     })
     .filter((x) => x.prompt.length > 30 && x.seslendirme);
   yakinEkle(ham.slice(0, sahneSayisi).map((x) => x.prompt), hayvan).forEach((x, i) => { ham[i].prompt = x; });
@@ -1238,13 +1252,16 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   if ((!kusur.length && !baslikBozuk) || butce < 2000) return paket;
   const puan = (k) => k.reduce((t, [, n]) => t + n, 0);
   // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
+  const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI);
   const boy = (x, i) => {
     const sinir = sesSiniri(paket.anlatici, i, sozler.length);
-    if (i < sozler.length - 1 && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: izleyici hâlâ şunu sansın: ${kurgu?.yanilgi || "başka bir şey"}; ${kacSoz(sinir)} ile yeniden yaz)`;
+    if (i < sozler.length - 1 && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
+    if (sizan && i === sozler.length - 1) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
     const kisa = sesKisa(x, sinir);
     if (!kisa && !sesUzun(x, sinir)) return "";
     return ` (${kisa ? "KISA" : "UZUN"}: ${kelimeSay(x)} kelime; ${kacSoz(sinir)} olacak şekilde ${kisa ? "yeni bilgi ekleyerek uzat" : "kısalt"})`;
   };
+  let iyiBaslik = "";
   const yeni = await groqJson(
     env,
     "Sen anadili Türkçe olan bir belgesel ve kısa film metin yazarısın. SADECE geçerli JSON döndür.",
@@ -1253,7 +1270,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
       `\n\nKusurlar: ${[...kusur.map(([ad]) => ad), ...(baslikBozuk ? [baslikBozuk] : [])].join(", ")}.\n` +
       `{"baslik": 30-60 karakterlik, merak uyandıran, yalnız videodaki olayı anlatan, sonucunu ele vermeyen doğal Türkçe başlık, "seslendirmeler": tam ${sozler.length} cümlelik dizi} döndür.\n` +
       `${sozSiniri(paket.anlatici, sozler.length)} Anlamı, sırayı, anlatıcıyı ve zaman kipini koru. Söz görüneni tekrar etmez; o anın görünmeyen yanını söyler (bedel, kalan süre, sır, karar). KISA yazan cümleyi olduğu gibi bırakma, içine bu görünmeyen bilgiyi kat ("Çantada mektup yoktu." yerine "Çantada mektup yoktu, çünkü yerini üç yavru kediye vermişti."). Virgülden sonra tek sıfat ekleme. Her cümle çekimli fiille bitsin; soru işareti yalnız gerçek soruya (mı, neden, nasıl, kim) konsun. ` +
-      "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın, son cümle hikâyenin finalini somut söylesin. En az bir cümle soru, en az biri ünlem olsun.",
+      "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın. Finali yalnız son cümle söyler, hem de somut; başlık ve önceki cümleler onu sezdirmez, yanılgıyı doğruymuş gibi anlatır. En az bir cümle soru, en az biri ünlem olsun.",
     {
       maxTokens: 1500,
       temperature: 0.4,
@@ -1264,22 +1281,27 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
       gecerli: (p) => {
         const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x) => buyukI(tekSatir(x)));
         const b = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
-        const sesOldu = s.length === sozler.length && s.every(Boolean) && puan(sesKusurlari(s, paket.anlatici, kurgu, konu)) < puan(kusur);
-        const baslikOldu = Boolean(baslikBozuk) && !baslikKusuru(b, kurgu, konu) && b.length <= 95;
-        return sesOldu || baslikOldu ? { s: sesOldu ? s : sozler, b: baslikOldu ? b : paket.baslik } : null;
+        if (baslikBozuk && !baslikKusuru(b, kurgu, konu) && b.length <= 95) iyiBaslik ||= b;
+        if (!kusur.length) return iyiBaslik ? { s: sozler } : null;
+        if (s.length !== sozler.length || !s.every(Boolean)) return null;
+        // Model sızan ilk cümleyi düzeltip finali ikinciye taşıdı: yanıtın tamamı iyi değilse düzelen cümleleri tek tek alınır.
+        const karma = sozler.map((x, i) => (boy(x, i).startsWith(" (final") || !boy(x, i) || boy(s[i], i) ? x : s[i]));
+        const aday = [s, karma].find((x) => puan(sesKusurlari(x, paket.anlatici, kurgu, konu)) < puan(kusur));
+        return aday ? { s: aday } : null;
       },
     }
   );
-  if (!yeni) return paket;
+  if (!yeni && !iyiBaslik) return paket;
+  const { s: yeniSoz, b: yeniBaslik } = { s: yeni?.s || sozler, b: iyiBaslik || paket.baslik };
   const eski = new Set([...kusur.map(([ad]) => ad), KISA_BASLIK, SONU_SOYLEYEN]);
   return {
     ...paket,
-    baslik: yeni.b,
-    sahneler: paket.sahneler.map((x, i) => ({ ...x, seslendirme: yeni.s[i] })),
+    baslik: yeniBaslik,
+    sahneler: paket.sahneler.map((x, i) => ({ ...x, seslendirme: yeniSoz[i] })),
     kusurlar: [
       ...paket.kusurlar.filter((k) => !eski.has(k)),
-      ...sesKusurlari(yeni.s, paket.anlatici, kurgu, konu).map(([ad]) => ad),
-      ...(baslikKusuru(yeni.b, kurgu, konu) ? [baslikKusuru(yeni.b, kurgu, konu)] : []),
+      ...sesKusurlari(yeniSoz, paket.anlatici, kurgu, konu).map(([ad]) => ad),
+      ...(baslikKusuru(yeniBaslik, kurgu, konu) ? [baslikKusuru(yeniBaslik, kurgu, konu)] : []),
     ],
   };
 }
@@ -1374,7 +1396,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     '"karakter": kahramanın 32-42 kelimelik sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, ayırt edici tek detay); giysisinde veya eşyasında dünyanın renklerinde bulunmayan TEK doygun renk olsun. "A man in his ..." gibi cümleyle başla, etiket listesi ve hareket yazma. Kahraman hayvansa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: "two feathered wings folded against its body, standing on two taloned feet"); kaslı gövde, zırh ve insan giysisi yazma, eşyası atkı veya halka gibi küçük olsun, "arm", "hand", "finger" sözcüklerini hiçbir alanda, olumsuz kalıpta bile ANMA (model anılanı çizer); places, gives, hugs gibi el işi yapmasın: konar, kanadını kapatır, eşyayı gagası, pençesi veya patisiyle tutar ("lands on its two feet", "grips it in its beak"). Çekme, tutma ve taşıma yalnız geniş ya da tam boy çekimde olsun; yakın planında yalnız başı ve gözü hareket eder. Kahraman yoksa ana nesneyi tarif et.\n' +
     '"ikinci": hikâyede ikinci kişi yoksa null; varsa {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the shepherd boy"), "tarif": 15-22 kelimelik görünüm: yaş, saç, yüz, kahramanınkinden farklı giysi ve renkleri}. Geçtiği sahnelere otomatik eklenir. Son sözde görünen kişi ("torunu vardı") ikinci kişidir, null bırakma.\n' +
     '"dunya": 38-50 kelimelik sabit dünya tarifi: hikâyenin geçtiği tek ana mekân, zemini, duvarı ve yüzey malzemeleri; ana nesne burada duruyorsa yalnız yeri ve hikâyenin BAŞINDAKİ hâli ("the lantern hangs unlit on its hook"); günün TEK vakti, hava durumu, gökyüzünün rengi, ışık ve renk paleti. Olay ve kahraman yazma.\n' +
-    '"nesne": hikâyedeki ipucu ya da olayın döndüğü tek eşya: {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the bank card"), "tarif": 10-20 kelimelik görünüm: biçimi, malzemesi, rengi, aşınması ve gerçek boyu ("a thin deep blue plastic card with scratched edges and a small silver chip"; büyük eşyada "man-high", "arm-long")}. Bütünü tek başına kadraja sığan eşya veya araç olsun, yapı, yer ya da kahramanın kendisi değil. Yazı ve rakam yok; sonradan değişecek hâlini (yanık, açık, kırık) buraya yazma, onu prompt söyler; bu tarifi dunya\'da tekrarlama. Geçtiği sahnelere otomatik eklenir; ilk sahnede ve finalde görünsün. Yoksa null.\n' +
+    '"nesne": hikâyedeki ipucu ya da olayın döndüğü tek eşya: {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the bank card"), "tarif": 10-20 kelimelik görünüm: biçimi, malzemesi, rengi, aşınması ve gerçek boyu ("a thin deep blue plastic card with scratched edges and a small silver chip"; "palm-sized", "backpack-sized", büyük eşyada "arm-long", "man-high"; taşınan eşya insan boyunda olmaz)}. Bütünü tek başına kadraja sığan eşya veya araç olsun, yapı, yer ya da kahramanın kendisi değil. Yazı ve rakam yok; sonradan değişecek hâlini (yanık, açık, kırık) buraya yazma, onu prompt söyler; bu tarifi dunya\'da tekrarlama. Geçtiği sahnelere otomatik eklenir; ilk sahnede ve finalde görünsün. Yoksa null.\n' +
     `"sahneler": tam ${n} öğelik dizi; i. öğe hikâyenin i. olayını gösterir: {"yer","prompt"${sade ? "" : ',"ara"'}}.\n` +
     '- yer: sahne ana mekânda geçiyorsa "". Başka yerde veya bir binanın içinde geçiyorsa o yeri malzemesiyle anlatan, "Inside" ya da "Elsewhere" ile başlayan noktasız tek cümle ("Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens"); iki sahnede geçiyorsa cümle harfi harfine aynı olsun. Düşerken, uçarken veya su altında zemin değil orası yazılır ("Elsewhere, in open air between the glass towers"). İlk sahne ve en az bir sahne daha ana mekânda geçsin.\n' +
     "- prompt: 105-130 kelimelik (en çok 850 karakter), 6-8 tam cümlelik, akıcı paragraf. Cümle sırası:\n" +
@@ -1398,7 +1420,9 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
 function hikayeDogrula(p, n) {
   const sahneler = (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => ({ olay: tekSatir(x?.olay || x?.seslendirme), seslendirme: tekSatir(x?.seslendirme) })).filter((x) => x.seslendirme);
   if (sahneler.length < n || tekSatir(p?.baslik).length < 8 || String(p?.aciklama || "").length < 40 || tekSatir(p?.ilk_yorum).length < 10) return null;
-  return { ...p, sahneler: sahneler.slice(0, n) };
+  // Elenen final adayları sonraki turlara gitmez: biri "hastanın ölü bedeni" diyordu, görüntüye karışır.
+  const { final_adaylari, ...kurgu } = p.kurgu || {};
+  return { ...p, kurgu, sahneler: sahneler.slice(0, n) };
 }
 
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {

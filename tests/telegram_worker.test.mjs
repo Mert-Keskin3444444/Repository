@@ -1536,9 +1536,24 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   const sizan = "O kutu hastanın değil, kuryenin kendi kalbini koruyordu!";
   const k = await uret(sizan);
   assert.deepEqual(k.is.kusurlar, ["finali önceden söyleyen söz"]);
-  assert.match(k.istek, /koruyordu! \(FİNALİ ELE VERİYOR: izleyici hâlâ şunu sansın: İzleyici kutuda hastanın ilacı var sanır/);
+  assert.match(k.istek, /koruyordu! \(FİNALİ ELE VERİYOR: .*yanılgısı sürsün/);
+  assert.match(k.istek, /taşıyordu\. \(final YALNIZ burada söylenir: Aslında kutu kuryenin kendi kalp pillerini koruyordu/);
+  // Finalin yan yana iki sözcüğü ("kendi kalp") ipucunda geçse de sürprizi söyler.
+  Object.assign(kurgu, { ipucu: "Kutunun kuryenin kalp ritmiyle titremesi" });
+  assert.deepEqual((await uret("Hastayı değil, kendi kalbini durdurmamak için koşuyordu!")).is.kusurlar, ["finali önceden söyleyen söz"]);
+  // Gerçek modelin yanıtı: ilk cümle düzeldi ama final ikinci cümleye taşındı. Düzelen cümle alınır, ötekiler korunur.
+  const SON = "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu.";
+  const kayan = await uret(sizan, undefined, { seslendirmeler: [IYI, "O kutu hastayı değil, kendi kalp pillerini koruyordu.", "Hastaneye ulaştığında pilin bittiği anlaşılmıştı."] });
+  assert.deepEqual(kayan.is.seslendirmeler, [IYI, paket(3).sahneler[1].seslendirme, SON]);
+  assert.deepEqual(kayan.is.kusurlar, []);
+  Object.assign(kurgu, { ipucu: "Sırtındaki titreyen kutu" });
   assert.equal((await uret(sizan, undefined, { seslendirmeler: [IYI, paket(3).sahneler[1].seslendirme, "Kutudaki ilaç değildi, kendi kalp pillerini taşıyordu."] })).is.seslendirmeler[0], IYI);
   assert.match((await uret(IYI, "Kurye Neden Kendi Kalbini Sırtında Taşıyordu?")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
+  Object.assign(kurgu, { ipucu: "Kutunun kuryenin kalp ritmiyle titremesi" });
+  assert.match((await uret(IYI, "Kurye Neden Kendi Kalbini Sırtında Taşıyordu?")).is.kusurlar.join(), /sonucu baştan söyleyen başlık/);
+  assert.deepEqual((await uret(IYI, "Çatıda Kalp Atışı: Son Koşu Başladı")).is.kusurlar, []);
+  assert.deepEqual((await uret("Su göğsüne kadar yükseldi, kutu kalbiyle birlikte titredi!")).is.kusurlar, []);
+  Object.assign(kurgu, { ipucu: "Sırtındaki titreyen kutu" });
   const kapakli = async (kapak) => {
     const b = kur({ groq: () => ({ ...paket(3), kurgu, kapak }) });
     await b.dokun("/uret kurye çatılardan koşar");
@@ -1593,6 +1608,42 @@ test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci ki�
   assert.ok(son.includes("wearing a thin, torn red hooded jacket. ") && !son.includes("little protection"), son);
   const nesne = son.match(/Key object: the ([^.]+)\./)[1];
   assert.ok(nesne.split(" ").length <= 26 && nesne.includes("dark brown and soaked"), nesne);
+});
+
+test("koşan kuryenin cümlesi başta kalır: öne yalnız öznesi kahraman olan cümle alınır, sabit tarifte duygu kalmaz", async () => {
+  const uret = async (prompt, alan = {}) => {
+    const p = paket(3);
+    p.karakter = "A young man in his early twenties, lean and wiry build, pale skin, short messy brown hair, brown eyes, wearing a soaked olive green jacket with a bright red zipper pull, carrying a white box on his back, breathless and desperate.";
+    p.sahneler[0].prompt = prompt;
+    const b = kur({ groq: () => ({ ...p, ...alan }) });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].sahne_promptlari[0];
+  };
+  const KOSU = "The young courier sprints across the wet rooftops, legs driving hard against the slick concrete.";
+  const KUTU = "The white box strapped to his back vibrates rapidly as he keeps his pace.";
+  const KAMERA = "A handheld tracking shot follows him from behind, the background softly blurred.";
+  const sirali = await uret(`${KOSU} ${KUTU} ${KAMERA}`);
+  assert.ok(sirali.indexOf(KOSU) > 0 && sirali.indexOf(KOSU) < sirali.indexOf(KUTU), sirali);
+  assert.ok(sirali.includes("carrying a white box on his back. "), sirali);
+  const su = "Dark water crashes over the parapet and floods the narrow path.";
+  const one = await uret(`${su} ${KUTU} He sprints across the wet rooftops, legs driving hard against the concrete. ${KAMERA}`);
+  assert.ok(one.indexOf("He sprints") > 0 && one.indexOf("He sprints") < one.indexOf(su), one);
+  // Kahraman başka biçimde anılsa da cümlesi yağmurun önüne geçer.
+  const YAGMUR = "Rain hammers the wooden pier.";
+  for (const [tarif, cumle] of [
+    ["Two young brothers with short black hair, wearing matching yellow raincoats and brown leather boots", "They sprint toward the small boat, arms pumping hard."],
+    ["Two young brothers with short black hair, wearing matching yellow raincoats and brown leather boots", "Both brothers sprint toward the small boat, arms pumping hard."],
+    ["An old fisherman with a white beard and grey eyes, wearing a yellow oilskin coat and black rubber boots", "The fisherman pulls the rope hand over hand, shoulders heaving."],
+    ["A young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "Suddenly she falls back against the wet planks, arms wide."],
+    ["A young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "Behind the crates the young woman crouches low and crawls forward."],
+    ["Elena, a young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "With one hand Elena grabs the rope and pulls."],
+  ]) {
+    const x = await uret(`${YAGMUR} ${cumle} ${KAMERA}`, { karakter: tarif });
+    assert.ok(x.indexOf(cumle) > 0 && x.indexOf(cumle) < x.indexOf(YAGMUR), `${cumle} | ${x}`);
+  }
+  const ikinci = { ad: "the guard", tarif: "a broad middle-aged guard with a grey moustache, a dark blue uniform coat and a flat black cap" };
+  const bekci = await uret(`The guard slams the iron gate shut. He throws his shoulder against the bars and pushes. ${KAMERA}`, { ikinci });
+  assert.ok(bekci.indexOf("He throws") > 0 && bekci.indexOf("He throws") < bekci.indexOf("The guard slams"), bekci);
 });
 
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
