@@ -201,7 +201,7 @@ def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
 def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None, sesi_bekle=lambda: None) -> list[str]:
     """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
     Parçaları Kandinsky çizer (MERT_VIDEO_MODEL=wan kapatır); kurulu değilse, kart küçükse, sahne karesi yoksa ya da düşerse iş Wan ile sürer.
-    sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz."""
+    sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz, çizime ses bitince başlar."""
     baska = kandinsky.acik() and kandinsky.hazir()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
     kare_ister = cok_sahneli or baska               # 5 sn'lik videoda ortak görsel gerekmez, ama Kandinsky karesiz başlayamaz
@@ -225,8 +225,7 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     else:
         kareler_bitti.set()
     if kareler and baska:
-        sesi_bekle()
-        parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar)
+        parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar, sesi_bekle=sesi_bekle)
         if parcalar:
             renk_esitle(parcalar, prompt, kareler, notlar, ana)
             return parcalar
@@ -475,7 +474,7 @@ def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim
 
 def _paralel_ses_olur() -> bool:
     """Ses modeli (~8 GB) Wan ile (tepe 32 GB) aynı karta ancak 40 GB ve üstünde güvenle sığar. Kandinsky (tepe 44 GB) yer bırakmaz:
-    ses yalnız sahne kareleriyle örtüşür, Kandinsky başlamadan önce bitmesi beklenir (goruntu_uret; boru_hatti da kartın boşalmasını bekler)."""
+    ses sahne kareleri ve Kandinsky'nin yüklenmesiyle örtüşür, çizim ses bitince başlar (otonom_kandinsky.sesi_bekle)."""
     try:
         cikti = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True, timeout=20)
         return min(map(int, cikti.split())) >= 40000
