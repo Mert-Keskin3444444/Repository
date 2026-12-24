@@ -87,8 +87,9 @@ YER_KIMLIK = ("Next shot of the same film, now in a completely different place. 
               f"here. {DOGAL} {ANATOMI} Every object exists only once in the image.")
 # Ayrıntı planı (sahnenin ortasına kesilen "Macro insert shot of the bank card"): kahramanın yüzü ve duruşu istenmez.
 AYRINTI_KIMLIK = ("Detail shot of the same film as the reference image, taken from very near: the detail described here fills the whole "
-                  "frame and the rest of the scene is a soft blur behind it. Same materials, clothes, place, light direction and color "
-                  "palette. Every object exists only once in the image.")
+                  "frame and the rest of the scene is a soft blur behind it. {} Every object exists only once in the image.")
+AYNI_YER = "Same materials, clothes, place, light direction and color palette."
+AYRI_YER = "Same materials, clothes and color palette; the place is a completely different one, as described here."
 # Başka yerde geçen sahnenin düzeni: "kahraman. yer cümlesi. sahne. stil." Dünya tarifi yazılmaz, yer cümlesi bunlardan biriyle başlar.
 BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
 
@@ -137,14 +138,17 @@ _AD_SONU = re.compile(rf"\s*\b(?:{_ILGEC}|to|into|through|between|against|being|
 OMUZ_IKILI = ("Over-the-shoulder shot, camera close behind the character: the back of the head and one shoulder fill the near side of the "
               "frame, everything below the chest is outside the frame.")
 # Bel altı kadraj dışındayken bunları anlatan ortak cümle modeli yine tam boya itiyor.
-_ALT_GIYSI = "boots?|shoes?|sneakers|sandals|trousers|pants|jeans|skirt|shorts|socks|stockings"
-_ALT = rf"(?:ground|floor|pavement|feet|foot|legs?|{_ALT_GIYSI})\b"
-ALT_KISIM = re.compile(rf"\b{_ALT}", re.I)
-# Cümlenin parçaları ve bir parçanın yalnız zemini, ayağı söyleyen kuyruğu ("... lies on the wet concrete floor")
-_PARCA = re.compile(rf",\s+(?:and\s+)?|;\s+|\s+and\s+(?=(?:an?|the|his|her|its|(?:[\w-]+\s+){{0,4}}(?:{_ALT_GIYSI}))\b)", re.I)
+_ALT_GIYSI = r"boots?|shoes?|sneakers|sandals|trousers|(?<!\bhe )(?<!\bshe )(?<!\bit )pants|jeans|skirt|shorts|socks|stockings"
+# "Third-floor apartment", "forest floor" yerin kendisidir; "at the foot of a mountain" ve "he pants" beden değildir
+_ZEMIN = (r"ground(?! floor)|(?<!-)(?<!ground )(?<!forest )(?<!jungle )(?<!valley )(?<!ocean )(?<!sea )(?<!dance )(?<!shop )(?<!factory )"
+          r"floor(?!-| (?:apartment|flat|office|room|window|corridor|hallway))|pavement")
+ALT_KISIM = re.compile(rf"\b(?:{_ZEMIN}|feet|foot(?! of\b)|legs?|ankles?|{_ALT_GIYSI})\b", re.I)
+# Cümlenin parçaları ve bir parçanın zemini söyleyen kuyruğu ("the card lies on the wet concrete floor"). Ayaktaki şeyin kuyruğu
+# atılmaz, kendisi atılır: "a red ring on its left leg" yakın planda halka diye kalınca kartal onu göstermek için pençesini kaldırdı.
+_PARCA = re.compile(rf",\s+(?:and\s+)?|;\s+|\s+and\s+(?=(?:an?|the|his|her|its|two|four|(?:[\w-]+\s+){{0,4}}(?:{_ALT_GIYSI}))\b)", re.I)
 _ALT_KUYRUK = re.compile(r"\s+(?:(?:that\s+|which\s+)?(?:lies|lying|stands?|standing|rests?|resting|sits|sitting)\s+)?(?:on|onto|across|over|"
                          r"along|above|from|to|into|under|beneath)\s+(?:(?:the|an?|its|his|her|their|two|four)\s+)?(?:[\w-]+\s+){0,3}"
-                         rf"{_ALT}.*$", re.I)
+                         rf"(?:{_ZEMIN})\b.*$", re.I)
 # Kahramanı anlatan cümlenin başı; "It is a stormy late afternoon ..." kahraman değil havadır
 _ZAMIR = (r"(?:He|She|They|His|Her|Its|Their|It(?! is\b[^.]*\b(?:day|night|noon|midday|dawn|dusk|twilight|sunset|sunrise|morning|afternoon|"
           r"evening|winter|summer|autumn|spring|storm\w*|rain\w*|snow\w*|fog\w*|light|sky|clouds?|weather)\b))\b")
@@ -377,7 +381,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         olcek = olcek.replace("shoulders", "neck")      # omuz istenen kartal insan gibi oturup teli pençeleriyle tuttu
     if no == AYRINTI:
         # Kahramanın tarifi burada durunca kartı tutan dev parmakların arkasında aynı adam bir daha çizildi
-        beden, ortak, kimlik = "", _dunya(ortak), AYRINTI_KIMLIK if kimlik == KIMLIK else kimlik
+        beden, ortak, kimlik = "", _dunya(ortak), AYRINTI_KIMLIK.format(AYRI_YER if kimlik == YER_KIMLIK else AYNI_YER)
     if yakin:
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
@@ -461,8 +465,11 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                    referans: str = "") -> dict:
     os.makedirs(klasor, exist_ok=True)
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
-    # Başka yerin ilk sahnesi yeni yer olarak çizilir; aynı yerdeki sonraki sahneler o kareye bakar
-    yeni_yer = [bool(y) and y not in yerler[:i] for i, y in enumerate(yerler)]
+    ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
+    # Başka yerin ilk sahnesi yeni yer olarak çizilir; aynı yerdeki sonraki sahneler o kareye bakar. Ayrıntı planı sayılmaz:
+    # kahraman onda görünmez, ona bakan sonraki sahnede başka bir adam çizilirdi.
+    ilk_kez = [bool(y) and y not in {y2 for y2, a in zip(yerler[:i], ayrinti) if not a} for i, y in enumerate(yerler)]
+    yeni_yer = [ilk and not a for ilk, a in zip(ilk_kez, ayrinti)]
     # İkinci kişinin ve ana nesnenin tek görseli çizilir, geçtikleri sahnelere referans olur
     ikinciler = ikinci_ayir(sahneler)[1]
     nesneler = [_bakilan_nesne(t, o) for t, o in zip(nesne_ayir(sahneler)[1], ozel)]
@@ -470,8 +477,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
-        sahne_promptu(kahraman_metni if y else bas, o, son, YER_KIMLIK if yeni else KIMLIK, ikinci, nesne)
-        for o, y, yeni, ikinci, nesne in zip(ozel, yerler, yeni_yer, ikinciler, nesneler)] + [p for _, p in ek.values()], cihaz)
+        sahne_promptu(kahraman_metni if y else bas, o, son, YER_KIMLIK if ilk else KIMLIK, ikinci, nesne)
+        for o, y, ilk, ikinci, nesne in zip(ozel, yerler, ilk_kez, ikinciler, nesneler)] + [p for _, p in ek.values()], cihaz)
     gc.collect()
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
@@ -493,7 +500,6 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         ana = ciz(pipe, kodlar[0], w, h, tohum, cihaz, nesne_ref or None)
     ana_yol = os.path.join(klasor, "ana.png")
     ana.save(ana_yol)
-    ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
     kareler, puanlar, adresler = [], [], {}
     for i, kod in enumerate(kodlar[1:1 + len(ozel)]):
         adaylar, p = [], []

@@ -372,7 +372,7 @@ def test_hazir_kaliplar_uzuv_adi_anmaz():
 def test_yakin_olcek_kadraj_cumlesiyle_baslar(metin, beklenen):
     p = k.sahne_promptu(f"{KAHRAMAN}.", metin, STIL)
     bas = "" if beklenen is None else re.split(r"\{\}", k.KADRAJLAR[beklenen][1])[0]
-    assert p.startswith(bas) and (k.AYRINTI_KIMLIK if beklenen == k.AYRINTI else k.KIMLIK) in p
+    assert p.startswith(bas) and (k.AYRINTI_KIMLIK.format(k.AYNI_YER) if beklenen == k.AYRINTI else k.KIMLIK) in p
     assert beklenen is not None or p.startswith(k.KIMLIK)
     assert metin.replace("An over-the-shoulder", "a rear three-quarter") in p
 
@@ -607,6 +607,10 @@ def test_portre_ve_nesne_dizinin_her_bolumunde_ayni_tohumla_cizilir(tmp_path, mo
     ("Wooden floor, white walls, morning light.", "White walls, morning light."),
     ("Cracked wet asphalt covers the ground, glowing with neon.", ""), ("Rain puddles cover the ground.", ""),
     ("He is six feet two inches tall with broad shoulders.", "He is six feet two inches tall with broad shoulders."),
+    ("A cramped third-floor apartment with peeling walls, late afternoon.", "A cramped third-floor apartment with peeling walls, late afternoon."),
+    ("A valley at the foot of a mountain.", "A valley at the foot of a mountain."), ("He pants heavily.", "He pants heavily."), ("The boots shine.", ""),
+    ("The forest floor glows under tall pines.", "The forest floor glows under tall pines."), ("A bronze bell hangs from its left leg.", ""),
+    ("It has two broad feathered wings and two yellow taloned feet, and wears a red ring on its left leg.", "It has two broad feathered wings."),
     ("A tall man in black boots.", "A tall man."), ("Soft light, dusk.", "Soft light, dusk.")])
 def test_yakin_kadrajda_cumlenin_yalniz_alt_kismi_duser(cumle, beklenen):
     assert k._ustu(cumle) == beklenen
@@ -644,7 +648,7 @@ def test_ayrinti_cekiminde_kareyi_dolduran_sey_adiyla_istenir():
                       ("Close-up on her hands tying the rope.", "her hands"),
                       ("A close-up of the work being done.", "the point where the action happens")):
         p = k.sahne_promptu("A grey wolf with amber eyes. A valley.", metin, STIL)
-        assert p.startswith(f"Detail close-up from very near, the frame filled by {ad}. {k.AYRINTI_KIMLIK}") and "A real living wolf" not in p
+        assert p.startswith(f"Detail close-up from very near, the frame filled by {ad}. {k.AYRINTI_KIMLIK.format(k.AYNI_YER)}") and "A real living wolf" not in p
 
 
 def test_bel_ustu_sahnede_eylemin_ayak_kismi_yazilmaz_eylem_kalir():
@@ -680,3 +684,26 @@ def test_ayrinti_planinda_kahraman_tarif_edilmez_ve_genis_plan_kabul_edilmez(tmp
     # 0,83 ve 0,42 kahramanı da gösteren geniş plandır; 0,13 doğru ayrıntıdır. Hepsi genişse en az benzeyen seçilir
     assert s["benzerlik"] == [0.6, 0.6, 0.13, 0.5] and s["ayrinti"] == [False, False, True, True]
 
+
+
+def test_nottaki_benzerlik_yeni_yeri_ve_ayrintiyi_saymaz(tmp_path):
+    def calistir(cmd, zaman, ortam):
+        if cmd[0] != "bash":
+            Path(cmd[cmd.index("--sonuc") + 1]).write_text(json.dumps({"kareler": ["x"] * 4, "benzerlik": [0.6, 0.12, 0.8, 0.07], "yeni_yer":
+                                                                       [False, True, False, False], "ayrinti": [False, False, False, True]}))
+        return 0, "ok"
+    notlar = []
+    assert u.sahne_kareleri("a ||| b", True, 1, str(tmp_path), calistir, notlar)
+    assert notlar == ["4 sahne tek ana görselden (benzerlik 0.60-0.80), 1 yeni yer"]
+
+
+def test_yeni_yerin_ilk_sahnesi_ayrintiysa_sonraki_sahne_ona_bakmaz(tmp_path, monkeypatch):
+    _, cizimler = _sahte_cizim(monkeypatch, lambda ana, aday: 0.2)
+    kulube = "Inside a wooden cabin with a stove"
+    s = k.kareleri_uret([f"{KAHRAMAN}. {x}. {STIL}." for x in (
+        f"{DUNYA}. He runs", f"{DUNYA}. He falls", f"{kulube}. The lid rattles. Close-up of the brass kettle",
+        f"{kulube}. He sits by the stove, waist-up shot", f"{kulube}. He sleeps")], 8, 8, 1, 1, str(tmp_path), "cpu")
+    assert s["yeni_yer"] == [False, False, False, True, False] and s["ayrinti"] == [False, False, True, False, False]
+    # Çaydanlık (3) ve kulübenin ilk sahnesi (4) ana görsele (0) bakar; son sahne kahramanlı kulübe karesine
+    assert [c[1] for c in cizimler[1:]] == [[0], [0], [0], [0], [4]]
+    assert k.AYRI_YER in cizimler[3][0] and "same face" not in cizimler[3][0] and k.YER_KIMLIK in cizimler[4][0]

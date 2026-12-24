@@ -131,7 +131,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             Path(gecici).write_text(json.dumps({**cizim, "iz": iz}), encoding="utf-8")
             os.replace(gecici, sonuc)
             puan, yeni = cizim["benzerlik"], cizim.get("yeni_yer") or []
-            ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1])]    # yeni yerde tam kadraj puanı ölçü değil
+            ayrinti = cizim.get("ayrinti") or []
+            ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1] + ayrinti[i:i + 1])]     # yeni yerde ve ayrıntıda tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
                           + (f", {sum(yeni)} yeni yer" if any(yeni) else ""))
             return sonuc
