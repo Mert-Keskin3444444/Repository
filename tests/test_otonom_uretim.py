@@ -421,7 +421,25 @@ def test_en_dogal_ve_anlasilir_okuma_secilir(capsys):
     def bozuk():
         raise OSError("ağ yok")
     p, uyari = t.anlat(uret_, CUMLELER, sr, 1, True, aday=2, dinleyici=bozuk)                 # puanlama düşerse ses yine çıkar
-    assert len(okuma) == 5 and not uyari and np.array_equal(p[0], okuma[3][:len(p[0])]) and "ağ yok" in capsys.readouterr().err
+    assert len(okuma) == 5 and np.array_equal(p[0], okuma[3][:len(p[0])]) and "ağ yok" in capsys.readouterr().err
+    assert len(uyari) == 1 and "ağ yok" in uyari[0] and "başarısız" not in uyari[0]           # videonun notunda görünür, sesi yeniden okutmaz
+
+
+def test_dinleyici_podda_bulunan_kurucuyla_kurulur(monkeypatch):
+    """Pod imajında uv yok: kurulum sessizce düşüyor, her videoda ilk okuma kullanılıyordu."""
+    pytest.importorskip("torch")
+    import otonom_tts as t
+    komut = []
+
+    def calis(cmd, **_):
+        komut.append((cmd, Path(cmd[-1]).read_text()))
+        raise InterruptedError
+    monkeypatch.setitem(sys.modules, "distillmos", None)
+    monkeypatch.setattr(t.subprocess, "run", calis)
+    with pytest.raises(InterruptedError):
+        t.Dinleyici()
+    (cmd, paketler), = komut
+    assert cmd[:5] == ["python3", "-m", "pip", "--python", sys.executable] and "--require-hashes" in cmd and paketler == t.DINLEYICI_PAKET
 
 
 def test_anlatim_anlatici_kaydinin_devami_olarak_okunur(tmp_path, monkeypatch):

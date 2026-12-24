@@ -30,9 +30,11 @@ import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
 import otonom_kandinsky as kandinsky  # noqa: E402
 import otonom_kapak  # noqa: E402
+import otonom_kareler  # noqa: E402
 import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
+import otonom_yerel as yerel  # noqa: E402
 
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 PARCA_SN = oa.PARCA_SN
@@ -171,21 +173,44 @@ def renk_esitle(parcalar, prompt, kareler: str | None, notlar, ana: int | None =
         notlar.append(f"renk eşitleme atlandı: {type(exc).__name__}: {exc}"[:200])
 
 
+def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
+    """Ağ diskindeki modelleri gerekecekleri sırayla belleğe alır: kareleri çizen model, sesin modeli, sonra görüntü modeli.
+    kareler: sahne karelerinin klasörü. Görüntü modeli (~30 GB), kare modeli karta geçmeden okunursa 50 GB'lık podda onu bellekten
+    atar; bu yüzden ilk karenin diske düşmesi ya da bitti beklenir."""
+    bas = time.time()
+    bitti.wait(1)                       # kareler önceki denemeden hazırsa kare modeli hiç gerekmez
+    for model in (otonom_kareler.MODEL, otonom_kareler.OLCER, "openbmb/VoxCPM2"):
+        if not bitti.is_set():
+            render.on_oku(model, HF_ORTAM["HF_HOME"])
+    while not bitti.is_set() and not any(y.stat().st_mtime >= bas for y in Path(kareler).glob("*.png")):
+        bitti.wait(1)
+    sonraki()
+
+
 def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None) -> list[str]:
     """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
     MERT_VIDEO_MODEL=kandinsky ise parçaları Kandinsky çizer; kurulu değilse, sahne karesi yoksa ya da düşerse iş Wan ile sürer."""
     baska = kandinsky.acik() and kandinsky.hazir()
-    if not baska:       # Wan dosyaları, kareler çizilirken diskten belleğe alınır (Kandinsky kendi sırasıyla okur)
-        threading.Thread(target=render.on_oku, args=(os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL,
-                                                     HF_ORTAM["HF_HOME"]), daemon=True).start()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
+    wan = os.environ.get("MERT_WAN_MODEL", "").strip() or render.VARSAYILAN_MODEL
+    cizer = kandinsky.python() if baska else py
+    yerel.basla([GORSEL_ENV] * cok_sahneli + [os.path.dirname(os.path.dirname(cizer))])
+    calistir, kareler_bitti = yerel.sar(calistir), threading.Event()
+    threading.Thread(target=_modelleri_onden_oku, daemon=True, args=(
+        os.path.join(klasor, "kareler"), kareler_bitti,
+        lambda: kandinsky.onden_oku(False) if baska else render.on_oku(wan, HF_ORTAM["HF_HOME"]))).start()
     kareler = None
     if cok_sahneli:
         render.ilerleme_bildir("1/2 Görüntü: ortak ana görsel ve sahne kareleri çiziliyor")
-        kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi))
+        try:
+            kareler = sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, dizi_gorseli(dizi))
+        finally:
+            kareler_bitti.set()
         if not kareler and ana and ana < parca:         # zincirde ara plan yakından değil, önceki sahnenin son karesinden başlardı
             prompt, parca = " ||| ".join(render.sahnelere_ayir(prompt)[:ana]), ana
             notlar.append("ortak görsel olmadığı için ara plan çizilmedi")
+    else:
+        kareler_bitti.set()
     if kareler and baska:
         parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar)
         if parcalar:
