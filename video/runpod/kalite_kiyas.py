@@ -27,13 +27,19 @@ import otonom_uretim as uretim  # noqa: E402
 KOLLAR = ("wan30", "yuz", "wan50", "kandinsky")
 KANDINSKY = os.environ.get("KANDINSKY_DIZIN", "/workspace/apps/kandinsky-6")
 # Model bir kez yüklenir, sahneler sırayla çizilir. Resmin en boy oranını kendisi korur (dikeyde 480x864).
+# tail_cond_first_frame: resimden video için eğitilen yol; varsayılanı damıtılmış model resmi yok sayıp metinden çizer (24 Aralık'ta görüldü).
+# Metin modeli işi bitince bırakılır, bellek sabitlenmez: hazır yerleşimler 50 GB'lık podda bellekten taşıyor. Kartta tepe 44 GB.
 KANDINSKY_BETIK = """
 import json, sys, time
-from kandinsky import get_pipeline
-isler, yerlesim = json.load(open(sys.argv[1])), sys.argv[2]
-t = time.time(); pipe = get_pipeline(["rtx-4090", "pro-distill", "int8"], offload_strategy=yerlesim); print("YUKLEME", round(time.time() - t), flush=True)
+from kandinsky.pipeline import factory
+from kandinsky.pipeline.config import load_config
+isler = json.load(open(sys.argv[1]))
+cfg = load_config(["rtx-4090", "pro-distill", "int8"])
+cfg = cfg.model_copy(update={"offload": cfg.offload.model_copy(update={"strategy": "module", "pin_memory": False}),
+                             "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True})})
+t = time.time(); pipe = factory._build_pipeline(cfg, "cuda", None, offload_strategy="module"); print("YUKLEME", round(time.time() - t), flush=True)
 for i in isler:
-    t = time.time(); pipe(text=i["metin"], image=i["kare"], seed=i["tohum"], save_path=i["yol"], show_progress=False)
+    t = time.time(); pipe(text=i["metin"], image=i["kare"], seed=i["tohum"], save_path=i["yol"], visual_cond_scheme="tail_cond_first_frame")
     print("PARCA", round(time.time() - t), flush=True)
 """
 
@@ -79,13 +85,9 @@ def kandinsky(prompt: str, kareler: str, a) -> dict:
     isler = [{"metin": metin[s], "kare": k, "tohum": a.tohum + i, "yol": str(hedef / f"{i:02d}.mp4")}
              for i, (s, k) in enumerate(zip(sahneler, yollar))]
     (hedef / "isler.json").write_text(json.dumps(isler), encoding="utf-8")
-    for yerlesim in ("module", "block"):        # block: karta sığmazsa katmanları sırayla taşır, daha yavaş
-        rc, cikti = calistir([f"{KANDINSKY}/.venv/bin/python", "-c", KANDINSKY_BETIK, str(hedef / "isler.json"), yerlesim], 7200,
-                             ortam, hedef / f"log_{yerlesim}.txt")
-        if rc == 0:
-            break
+    rc, cikti = calistir([f"{KANDINSKY}/.venv/bin/python", "-c", KANDINSKY_BETIK, str(hedef / "isler.json")], 7200, ortam, hedef / "log.txt")
     sureler = re.findall(r"^(?:YUKLEME|PARCA) \d+", cikti, re.M)
-    return {"rc": rc, "ozet": f"{yerlesim}: {', '.join(sureler)}" if rc == 0 else cikti[-400:],
+    return {"rc": rc, "ozet": ", ".join(sureler) if rc == 0 else cikti[-400:],
             "parcalar": [i["yol"] for i in isler] if rc == 0 else []}
 
 
