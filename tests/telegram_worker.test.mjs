@@ -2125,6 +2125,33 @@ test("İngilizce sahnedeki Türkçe ad senaryoyu düşürmez: düz harfle yazıl
   assert.equal(await uret((p) => { p.sahneler[1].prompt = "Yaşlı kadın ıslak taşların üstünde koşar ve kapıyı iki eliyle açar. Orta plan."; }), undefined);
 });
 
+test("uzun başlık ve editörün boş bıraktığı alan senaryoyu düşürmez", async () => {
+  const uzun = "Ormanda ışık saçan kapının ardında bekleyen küçük robotun hiç bitmeyen gecesi ve kimsenin bilmediği sırrı";
+  const b = kur({ groq: () => ({ ...paket(3), baslik: uzun }) });
+  await b.dokun("/uret kapı");
+  const { baslik, kusurlar } = b.kuyruk()[0];
+  assert.ok(baslik.length <= 95 && baslik.endsWith("…") && uzun.startsWith(baslik.slice(0, -1)) && uzun[baslik.length - 1] === " ", baslik);
+  assert.ok(kusurlar.some((k) => /kesilen başlık/.test(k)));
+  const iki = kur({ groq: () => ({ ...paket(3), baslik: `Kapının ardında kim bekliyor? ${uzun}` }) });
+  await iki.dokun("/uret kapı");
+  assert.equal(iki.kuyruk()[0].baslik, "Kapının ardında kim bekliyor?");
+  // Editör turu sahneleri düzeltip açıklamayı boş bırakırsa düzeltmesi atılmaz, ilk paketin metni kalır.
+  const c = kur({ groq: (g) => (editor(g) ? { ...paket(3), aciklama: "", baslik: "", ilk_yorum: "", dunya: `${paket(3).dunya}, one brass bell` } : paket(3)) });
+  await c.dokun("/uret kapı");
+  const is = c.kuyruk()[0];
+  assert.match(is.dunya, /one brass bell/);
+  assert.deepEqual([is.baslik, is.ilk_yorum], [paket(3).baslik, paket(3).ilk_yorum]);
+  assert.ok(is.aciklama.length > 40);
+  const sarili = kur({ groq: () => ({ video: paket(3) }) });
+  await sarili.dokun("/uret kapı");
+  assert.equal(sarili.kuyruk().length, 1);
+  // Etiketleri çıkınca boşalan açıklama hikâye turunda geri çevrilir, sıradaki model dener.
+  let sira = 0;
+  const d = kur({ groq: () => (sira++ ? paket(3) : { ...paket(3), aciklama: "Kapı. #orman #robot #gizem #kapı #gece #ışık" }) });
+  await d.dokun("/uret kapı");
+  assert.equal(d.kuyruk().length, 1);
+});
+
 test("hepsini kapatınca yarıda kalan iş üretiliyor görünmez; kapanmadıysa kayıt durur", async () => {
   for (const stopHata of [false, true]) {
     const b = kur({ stopHata, pods: [{ id: "p1", name: "mert-engine", desiredStatus: "RUNNING" }], kv: { uretim_durum: JSON.stringify({ id: "a", ts: Date.now() }) } });

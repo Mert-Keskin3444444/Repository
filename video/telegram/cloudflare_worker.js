@@ -306,7 +306,10 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
         }),
       });
       const d = await r.json();
-      const sonuc = gecerli(JSON.parse(d?.choices?.[0]?.message?.content || "null"));
+      const p = JSON.parse(d?.choices?.[0]?.message?.content || "null");
+      // Model paketi bazen tek anahtarın içine sarar: {"video": {...}}
+      const icerik = p && !Array.isArray(p) && Object.keys(p).length === 1 ? Object.values(p)[0] : null;
+      const sonuc = gecerli(p) || (icerik && typeof icerik === "object" && !Array.isArray(icerik) ? gecerli(icerik) : null);
       yaz(sonuc ? "tamam" : r.ok === false ? `hata ${r.status}` : "geçersiz");
       if (sonuc) {
         basaran(model);
@@ -1152,6 +1155,7 @@ const SOZ_PAYI_MS = 4000;
 // Düzeltme turunun tamamlayamayacağı kadar eksik metin.
 const EKSIK_METIN = ["kısa prompt", "sabit kahraman tarifi yok", "sabit mekân tarifi yok"];
 const KISA_BASLIK = "kısa başlık";
+const KESIK_BASLIK = "sığmadığı için yarıda kesilen başlık";
 const BASLIK_MIN = 25;
 const SONU_SOYLEYEN = "sonucu baştan söyleyen başlık";
 // Dileğin hiç geçmediği videonun kapağına "BÜYÜK DİLEK" yazıldı: kapakta en az bir sözcük videonun kendi metninden gelir.
@@ -1170,7 +1174,7 @@ const sozdekiKisi = (soz, konu) => {
 };
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
-const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
+const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : b.length > 60 && b.endsWith("…") ? KESIK_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
 const baslikHarfi = (b) =>
   /\p{Ll}/u.test(b) || (b.match(/\p{Lu}/gu) || []).length < 8
@@ -1203,6 +1207,12 @@ const ingilizceSade = (p) =>
     sahneler: Array.isArray(p.sahneler) ? p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: ingilizceAlan(x.prompt), yer: ingilizceAlan(x.yer), ara: ingilizceAlan(x.ara) } : x)) : p.sahneler,
   };
 
+const [BASLIK_ENAZ, BASLIK_ENCOK, ACIKLAMA_ENAZ, YORUM_ENAZ] = [8, 95, 40, 10];
+const temizBaslik = (x) => baslikHarfi(buyukI(tekSatir(x)).replace(/\s*#\S+/g, "").trim());
+const temizAciklama = (x) => buyukI(x).replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
+// Uzun başlık senaryoyu düşürmez: ilk cümlesinde, yoksa son sığan sözcükte biter.
+const sigdir = (b) => (b.length <= BASLIK_ENCOK ? b : b.slice(0, BASLIK_ENCOK).match(/^.{24,}[.!?](?=\s)/u)?.[0] || `${b.slice(0, BASLIK_ENCOK).replace(/\s+\S*$/u, "").replace(/[\s,;:–-]+$/u, "")}…`);
+
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
 function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
@@ -1211,8 +1221,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
   const stil = secilenStil || OTO_TARZLAR[tekSatir(p?.tarz).toLowerCase()] || TARZLAR.sinematik;
-  const baslik = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
-  const aciklama = buyukI(p?.aciklama).replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
+  const baslik = sigdir(temizBaslik(p?.baslik));
+  const aciklama = temizAciklama(p?.aciklama);
   const yorum = buyukI(tekSatir(p?.ilk_yorum));
   // Seri kahramanı (Pıt) her videoda aynı görünür; tarifini AI yazmaz.
   const tarif = stil.karakter || cumleTarif(tekSatir(p?.karakter).replace(/\.*$/, ""));
@@ -1243,7 +1253,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const havada = ham.slice(0, sahneSayisi).map((x) => havadaMi(x.prompt) && !tekSatir(x.yer));
   const havadaGecen = havada[0] && havada.filter(Boolean).length * 2 > sahneSayisi && !HAVA_DUNYASI.test(hamDunya);
   const dunya = tarifKisalt(tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit), DUNYA_MAX, nesne);
-  if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
+  if (baslik.length < BASLIK_ENAZ || aciklama.length < ACIKLAMA_ENAZ || yorum.length < YORUM_ENAZ) return null;
   if (ham.length < sahneSayisi) return null;
   const ikinci = ikinciKisi(p?.ikinci, karakter);
   const esya = anaNesne(p?.nesne, karakter);
@@ -1329,6 +1339,9 @@ const eksigiTamamla = (p, ham) => ({
   ...ham,
   ...p,
   anlatici: ham.anlatici,
+  baslik: temizBaslik(p?.baslik).length < BASLIK_ENAZ ? ham.baslik : p.baslik,
+  aciklama: temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ ? ham.aciklama : p.aciklama,
+  ilk_yorum: tekSatir(p?.ilk_yorum).length < YORUM_ENAZ ? ham.ilk_yorum : p.ilk_yorum,
   nesne: p?.nesne?.tarif ? p.nesne : ham.nesne,
   ikinci: p?.ikinci?.tarif ? p.ikinci : ham.ikinci,
   sahneler: (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => ({ ...ham.sahneler[i], ...x, ara: x?.ara || ham.sahneler[i]?.ara })),
@@ -1414,7 +1427,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
       gecerli: (p) => {
         const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x) => buyukI(tekSatir(x)));
         const b = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
-        if (baslikBozuk && !baslikKusuru(b, kurgu, konu) && b.length <= 95) iyiBaslik ||= b;
+        if (baslikBozuk && !baslikKusuru(b, kurgu, konu) && b.length <= BASLIK_ENCOK) iyiBaslik ||= b;
         if (!kusur.length) return iyiBaslik ? { s: sozler } : null;
         if (s.length !== sozler.length || !s.every(Boolean)) return null;
         // Model sızan ilk cümleyi düzeltip finali ikinciye taşıdı: yanıtın tamamı iyi değilse düzelen cümleleri tek tek alınır.
@@ -1433,7 +1446,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   );
   if (!yeni && !iyiBaslik) return paket;
   const { s: yeniSoz, b: yeniBaslik } = { s: yeni?.s || sozler, b: iyiBaslik || paket.baslik };
-  const eski = new Set([...kusur.map(([ad]) => ad), KISA_BASLIK, SONU_SOYLEYEN]);
+  const eski = new Set([...kusur.map(([ad]) => ad), KISA_BASLIK, KESIK_BASLIK, SONU_SOYLEYEN]);
   return {
     ...paket,
     baslik: yeniBaslik,
@@ -1565,7 +1578,8 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n) {
   const sahneler = (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => ({ olay: tekSatir(x?.olay || x?.seslendirme), seslendirme: tekSatir(x?.seslendirme) })).filter((x) => x.seslendirme);
-  if (sahneler.length < n || tekSatir(p?.baslik).length < 8 || String(p?.aciklama || "").length < 40 || tekSatir(p?.ilk_yorum).length < 10) return null;
+  // Ölçü paketDogrula'nınkiyle aynıdır: burada geçip orada düşen metin görüntü turunun bütün denemelerini boşa harcatıyordu.
+  if (sahneler.length < n || temizBaslik(p?.baslik).length < BASLIK_ENAZ || temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ || tekSatir(p?.ilk_yorum).length < YORUM_ENAZ) return null;
   // Elenen final adayları sonraki turlara gitmez: biri "hastanın ölü bedeni" diyordu, görüntüye karışır.
   const { final_adaylari, ...kurgu } = p.kurgu || {};
   return { ...p, kurgu, sahneler: sahneler.slice(0, n) };
