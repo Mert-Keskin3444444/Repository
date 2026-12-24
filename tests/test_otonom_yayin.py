@@ -406,6 +406,33 @@ def test_yuklemede_kapanan_pod_videoyu_yeniden_uretmez(daemon, tmp_path):
     assert d.siradaki_is([is_]) is None and giden[-1]["tekrar"]["hazir_video"] == str(v)
 
 
+def test_diske_birakilan_hazir_video_kuyruktan_sonra_bir_kez_yuklenir(daemon, tmp_path):
+    v, giden, yuklenen, kutu = tmp_path / "deneme_1080p60.mp4", [], [], tmp_path / "q" / "yayin"
+    v.write_bytes(b"x")
+    kutu.mkdir(parents=True)
+    (kutu / "deneme.json").write_text(json.dumps({**YENI, "id": "deneme", "baslik": "Deneme", "hazir_video": str(v)}), encoding="utf-8")
+    (kutu / "bozuk.json").write_text("{", encoding="utf-8")
+    (kutu / "liste.json").write_text("[1]", encoding="utf-8")
+    (kutu / "dosyasiz.json").write_text(json.dumps({**YENI, "id": "yok", "hazir_video": str(tmp_path / "yok.mp4")}), encoding="utf-8")
+    kuyruk = [{**YENI, "id": "a1", "hazir_video": str(v)}]
+    for ad, deger in {"_latest_mp4_fps": lambda p=None: 60.0, "_fetch_runpod_balance": lambda: None, "son_aktivite": lambda: 0.0,
+                      "eski_ara_dosyalari_sil": lambda: 0, "terminate_self_pod": lambda: True, "IDLE_STOP_SEC": -1,
+                      "fetch_queue": lambda: {"yt_upload_mode": "auto", "queue": kuyruk},
+                      "bildir": lambda p, deneme=3: giden.append(p) or True,
+                      "youtube_yayinla": lambda yol, metin, *a, **k: yuklenen.append((metin["baslik"], metin["gercekci"])) or
+                      {"ok": True, "video_id": "VID", "url": "https://youtu.be/VID", "hata": "", "uyarilar": []}}.items():
+        daemon.setattr(d, ad, deger)
+    daemon.setattr(d.arsiv_gonder, "bekleyenleri_gonder", lambda: None)
+    daemon.setattr(d.arsiv_gonder, "not_birak", lambda *a: None)
+    d.main()
+    assert yuklenen == [(YENI["baslik"], True), ("Deneme", True)] and any("Deneme" in p.get("message", "") for p in giden)
+    assert (kutu / "deneme.bitti").exists() and not (kutu / "deneme.json").exists() and (kutu / "dosyasiz.json").exists()
+    kuyruk.clear()
+    Path(d.DURUM_DOSYASI).unlink()                                      # durum kaydı zamanla silinir: video yine de ikinci kez gitmez
+    d.main()
+    assert len(yuklenen) == 2
+
+
 @pytest.mark.parametrize("mod,ilk", [("auto", "✅ YAYINDA: "), ("manuel", "✅ HAZIR, ONAYINI BEKLİYOR: ")])
 def test_yuklemenin_hemen_ardindan_kapanan_pod_ikinci_kopyayi_yuklemez(daemon, tmp_path, monkeypatch, mod, ilk):
     v, giden, yuklenen = tmp_path / "otonom_a1_720p60.mp4", [], []

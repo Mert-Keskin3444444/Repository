@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import collections
+import glob
 import hashlib
 import json
 import os
@@ -180,6 +181,24 @@ def siradaki_is(queue: list[dict]) -> dict | None:
         _durum_yaz(durum)
         return job
     return None
+
+
+def diskteki_isler() -> list[dict]:
+    """Bot kuyruğuna girmeden yalnız yüklenecek hazır videolar: <kuyruk klasörü>/yayin/*.json, işin kendisi + "hazir_video".
+    Mert'in kuyruğundan sonra gelirler. Yüklenen işin dosyası .bitti adını alır; adı değişmeseydi ve durum kaydı silinseydi video yine yüklenirdi."""
+    durum, isler = _durum_oku(), []
+    for yol in sorted(glob.glob(os.path.join(os.path.dirname(DURUM_DOSYASI), "yayin", "*.json"))):
+        try:
+            with open(yol, encoding="utf-8") as f:
+                job = json.load(f)
+            kayit = durum.get(str(job["id"]), {})
+            if kayit.get("bitti") and not kayit.get("bildirim"):
+                os.replace(yol, yol.removesuffix(".json") + ".bitti")
+            elif os.path.isfile(job["hazir_video"]):
+                isler.append(job)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            print(f"[daemon] {yol} okunamadı: {type(exc).__name__}: {exc}", flush=True)
+    return isler
 
 
 def terminate_self_pod() -> bool:
@@ -564,7 +583,7 @@ def main() -> None:
         sinir = IDLE_STOP_SEC
         try:
             data = fetch_queue()
-            job = siradaki_is(data.get("queue") or [])
+            job = siradaki_is([*(data.get("queue") or []), *diskteki_isler()])
             if job:
                 print(f"[daemon] is basladi: #{job.get('id')} {job.get('baslik') or job.get('konu')}", flush=True)
                 try:
