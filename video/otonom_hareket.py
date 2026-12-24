@@ -3,7 +3,7 @@
 24 Aralık 2026: 7 videonun 34 sahnesinde hareket ağır çekim gibiydi (koşan adam 5 saniyede 4 adım). 60 fps ve kurgu süreyi
 bozmuyor; yavaşlık çizimde oluşuyor. İlk kareyi çizen model ile kareyi oynatan model aynı metni okuyordu: eylem uzun görünüm
 tarifinin arkasında kalıyor, "film still", "film frame" ve "slowly" gibi sözler durağanlık istiyordu. Aynı kare ve tohumla
-denendi: sırayı değiştirmek ve yavaşlatan sözleri silmek yetmedi, metni kısaltmak koşan adımın hızını 2,4 kat artırdı.
+denendi: sırayı değiştirmek ve yavaşlatan sözleri silmek yetmedi, metni kısaltmak koşan adamın bacak hızını yaklaşık 2 kat artırdı.
 Kareleri çizen model (otonom_kareler) worker'ın metnini değişmeden almaya devam eder.
 """
 from __future__ import annotations
