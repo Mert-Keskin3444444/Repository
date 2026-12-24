@@ -1264,7 +1264,8 @@ const ORNEK_HIKAYE =
   JSON.stringify({
     kurgu: {
       kahraman: "yaşlı postacı", amac: "Köprü çökmeden karşı kıyıdaki eve ulaşmak", engel: "Köprünün tahtaları birer birer suya düşüyor",
-      final: "Aslında çantasını, evde unutulan üç yavru kediyi taşımak için boşaltmıştır", ipucu: "Omzundaki bomboş posta çantası", yanilgi: "İzleyici onun aklını yitirdiğini, boş bir eve boşuna döndüğünü sanır",
+      final_adaylari: ["Aslında boş evde üç yavru kedi onu bekliyordu", "Aslında çantasını üç yavru kediye yer açmak için boşaltmıştı", "Aslında köprüyü çökerten, sırtındaki mektup yüküydü"],
+      final: "Aslında çantasını üç yavru kediye yer açmak için boşaltmıştı", ipucu: "Omzundaki bomboş posta çantası", yanilgi: "İzleyici onun aklını yitirdiğini, boş bir eve boşuna döndüğünü sanır",
       soru: "Çantasını neden boşalttı?", bedel: "Geç kalırsa su evdeki canlıları alacak", donus: "Eve girdiği anda köprü arkasında tamamen çöker",
     },
     anlatici: "sinematik",
@@ -1288,13 +1289,13 @@ function hikayeIstegi(konu, stil, ayar) {
     "Konudaki kahraman, yanındaki kişi, yer ve olay aynen kalır; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
     "Önce \"kurgu\"da hikâyeyi çöz, bütün metinleri ondan yaz. JSON alanları, bu sırayla:\n" +
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
-    '"kurgu": hikâye SONDAN başa kurulur; her alan tek kısa Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, "final": "Aslında" ile başlayan, on yaşındaki çocuğun tek okuyuşta anlayacağı, tek karede gösterilebilen gerçek, "ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
-    "Final şu dönüşlerden birine dayansın, konuya en çok yakışanı seç: kurtaran ile kurtarılan yer değiştirir; düşman sanılan şey kurtarıcı çıkar; işe yaramaz sanılan eşya tek çözüm olur; kaçıyor sanılan birine koşuyordur; aradığı şey baştan beri yanındadır; bir başkası için kendi en değerli şeyinden vazgeçmiştir. Final gerçek hayatta olabilecek kadar mantıklı olsun ve amaçla ilgili olsun. " +
+    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, "final_adaylari": birbirinden farklı üç gerçek (dizi), her biri "Aslında" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve en şaşırtıcısı; on yaşındaki çocuk tek okuyuşta anlar, tek karede gösterilir, "ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
+    "Her final adayı başka bir dönüşe dayansın (örnekleri kopyalama, kendi konundan kur): kurtaran ile kurtarılan yer değiştirir (\"Aslında ipin ucunda asılı kalan, kurtarmaya gelen dağcıydı\"); düşman sanılan kurtarıcı çıkar (\"Aslında kurt onu kovalamıyor, uçurumdan uzaklaştırıyordu\"); işe yaramaz eşya tek çözüm olur (\"Aslında tekneyi batmaktan o kırık şemsiye kurtardı\"); kaçıyor sanılan birine koşuyordur (\"Aslında yangından kaçmıyor, içerideki kuşuna koşuyordu\"); aradığı baştan beri yanındadır (\"Aslında anahtar baştan beri köpeğin tasmasındaydı\"); başkası için en değerli şeyinden vazgeçer (\"Aslında altınları, sandal batmasın diye kendisi atmıştı\"). Seçtiğin final amacın sonucunu söylesin ve gerçek hayatta olabilsin. " +
     "Son sahneye kadar final gizlidir: önceki sözler, başlık, kapak, açıklama ve ilk yorum onu ne söyler ne sezdirir.\n" +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
     (ton
       ? `"anlatici": "${ton}" (${ANLATICILAR[ton]}); değiştirme.\n`
-      : `"anlatici": hikâyenin duygusuna en uygun ses; yalnız şu anahtarlardan biri, yanındaki, o sesin bir sahneye sığdırdığı cümle boyudur: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v}; ${kacSoz(SES_HARF[k])})`).join(", ")}.\n`) +
+      : `"anlatici": hikâyenin duygusuna en uygun ses; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n`) +
     `"sahneler": tam ${n} öğelik dizi; her öğe {"olay","seslendirme"}.\n` +
     "- olay: o 5 saniyede ekranda görülen şey, 12-22 kelimelik tek Türkçe cümle: kahramanın bütün bedeniyle yaptığı TEK sürekli iş (koşmak, tırmanmak, ipe asılmak, kürek çekmek, sürünmek gibi) ve bunun görünür sonucu. " +
     (n > 1
@@ -1302,7 +1303,7 @@ function hikayeIstegi(konu, stil, ayar) {
       : "") +
     "Kahraman ve en çok bir kişi daha; en çok iki mekân; vakit, hava ve kıyafet değişmez; okunacak yazı, rakam veya ekran yok.\n" +
     `- seslendirme: çekimli fiille biten, tamamlanmış tek Türkçe cümle. Boyunu sesin okuma hızı belirler; kısası sahneyi sessiz bırakır, uzunu sığmaz: ${
-      ton ? sozSiniri(ton, n) : `seçtiğin sesin yanında yazan kelime sayısını tuttur${n > 1 ? ", ilk ve son cümle bir kelime daha kısa olsun" : ""}.`
+      ton ? sozSiniri(ton, n) : `cümle başına ${kacKelime(SES_HARF_OTO)}; macera ve sinematik seste ${kacKelime(SES_HARF.sinematik)}, masalda ${kacKelime(SES_HARF.masal)}${n > 1 ? "; ilk ve son cümle bir kelime daha kısa" : ""}. 5-6 kelimelik söz yazma.`
     } ` +
     "Görüntü zaten gösteriyor: söz görüneni TEKRARLAMAZ, görünmeyeni söyler (bedel, kalan süre, sır, yanılgı, karar). KÖTÜ: \"Kartal çocuğu yakalayıp kayanın üstüne bıraktı.\" İYİ: \"O pençelerin bir çocuğu kurtaracağına kimse inanmazdı.\" " +
     (n > 1
