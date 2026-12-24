@@ -921,11 +921,19 @@ def test_duran_sahnede_hareketin_ortasi_istenmez():
                  "He sits up in bed.", "Wide shot, 24mm lens.", "He stands at the wheel, turning it hard against the storm.",
                  "He waits for the wave, then bolts across the deck.", "He rests his hand on the lever and yanks it down.",
                  "The fisherman hugs the mast as the boat rolls.", "He sits at the table and slices the bread.", "He stands ready to jump.",
-                 "He stands braced against the wind.", "He smiles, spins on his heel and marches off."):
+                 "He stands braced against the wind.", "He smiles, spins on his heel and marches off.",
+                 "He stands back up.", "He sits back up and looks around.", "He stands to his feet.", "He stands at the wheel, leaning hard into the turn.",
+                 "He stands on the deck, leaning back with his whole weight on the rope.", "He sits on the galloping horse.",
+                 "He stands with his axe raised high.", "He waits and is swept off his feet.", "He waits for the signal; sprints for the gate."):
         assert not k.duruyor(adam, olay), olay
         assert k.DOGAL in k.sahne_promptu(adam, olay, "Epic film look."), olay
     assert k.duruyor("Selin is a young woman with red hair.", "Selin sits by the fire.")
     assert k.duruyor("Two brothers with curly hair.", "The brothers sit on the floor.")
+    # Gerçek işlerden iki duran sahne
+    assert k.duruyor("A small copper robot with teal eyes.", "The robot stands proudly beside the glowing golden coin, its teal eyes shimmering with "
+                     "triumph as the kitchen fills with a gentle, warm radiance.")
+    assert k.duruyor("A young red fox with a white tail.", "The fox sits on the dirt path and lifts its nose toward a tiny glowing firefly hovering in "
+                     "front of its face.")
     assert not k.duruyor("Two brothers with curly hair.", "The brothers hug the dog and run to the gate.")
     # Kimlik cümlesi kısalınca da hareket istenmez
     for uzun in (k.KIMLIK, k.YER_KIMLIK):
