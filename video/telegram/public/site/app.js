@@ -148,10 +148,20 @@ let kanalZamani = 0;
 let zamanlayici;
 const sekme = () => { const x = location.hash.slice(1); return ["studyo", "kuyruk", "diziler", "videolar", "rakamlar", "ayarlar"].includes(x) ? x : "studyo"; };
 
+/** Yalnız son istenen yanıt ekrana yazılır: bir komuttan önce yola çıkmış eski yanıt geç gelirse null döner. */
+const sonIstek = {};
+async function sonYanit(uc) {
+  const ad = uc.split("?")[0];
+  const no = (sonIstek[ad] = (sonIstek[ad] || 0) + 1);
+  const r = await api(uc);
+  return no === sonIstek[ad] ? r : null;
+}
+
 async function tazele() {
   clearTimeout(zamanlayici);
   if (!oturum) return;
-  const r = await api("durum");
+  const r = await sonYanit("durum");
+  if (!r) return;
   if (r.ok) {
     D = r;
     ciz();
@@ -163,7 +173,8 @@ async function tazele() {
 }
 async function kanalTazele() {
   kanalZamani = Date.now();
-  const r = await api("kanal");
+  const r = await sonYanit("kanal");
+  if (!r) return;
   if (r.ok) K = r;
   else K ||= { kanal: null, videolar: [] };
   if (D) ciz();
@@ -171,7 +182,8 @@ async function kanalTazele() {
 
 async function dizilerTazele() {
   dizilerZamani = Date.now();
-  const r = await api(`diziler?id=${filmGun}`);
+  const r = await sonYanit(`diziler?id=${filmGun}`);
+  if (!r) return;
   if (r.ok) DZ = r;
   else if (oturum) {
     DZ ||= { hata: r.mesaj };
@@ -644,7 +656,7 @@ function dizilerSayfasi() {
       DZ.secimler.length ? h("ul.oylamalar", null, DZ.secimler.map(oylama)) : h("p.metin", null, "Şu an oylamada bölüm yok.")),
     h("section", null, h(".bolum-bas", null, h("div", null, h("h2.orta", null, "Uzun film"), h("p", null, "Bitmiş bölümler yeniden çekilmeden tek videoda birleşir.")),
       secim("Kaç günün bölümleri", [[7, "7 gün"], [14, "14 gün"], [30, "30 gün"]], f.gun, (v) => { filmGun = v; dizilerTazele(); })),
-      f.bolumler.length ? h("ul.film", null, f.bolumler.map((b) => h("li", null, h("button", { "aria-pressed": String(b.secili), onclick: (e) => calis(e.currentTarget, async () => { const r = await api("komut", { komut: `/film_sec ${b.id} ${f.gun}` }); if (!r.ok) haber(r.mesaj, false); await dizilerTazele(); }) }, h("span.kutu", { "aria-hidden": "true" }, b.secili ? "✓" : ""), h("span", null, b.baslik), h("small", null, sureYaz(b.sn)))))) : h("p.metin", null, `Son ${f.gun} günde biten video yok.`),
+      f.bolumler.length ? h("ul.film", null, f.bolumler.map((b) => h("li", null, h("button", { "aria-pressed": String(b.secili), disabled: b.eski, onclick: (e) => calis(e.currentTarget, async () => { const r = await api("komut", { komut: `/film_sec ${b.id} ${f.gun}` }); if (!r.ok) haber(r.mesaj, false); await dizilerTazele(); }) }, h("span.kutu", { "aria-hidden": "true" }, b.secili ? "✓" : ""), h("span", null, b.baslik), h("small", null, b.eski ? "yenisi filmde" : sureYaz(b.sn)))))) : h("p.metin", null, `Son ${f.gun} günde biten video yok.`),
       f.kuyrukta ? h("p", null, "Kuyrukta bekleyen bir film var. ", h("button.satir-ici", { onclick: () => isAc(f.kuyrukta) }, "Filmi aç"))
         : secilen >= 2 ? h(".dugmeler", null, h("button.dugme", { onclick: (e) => { haber("Filmin başlığı ve açıklaması yazılıyor."); dizilerKomutu(e.currentTarget, `/film_kur ${f.gun}`, "Film kuyruğa eklendi."); } }, `Filmi hazırla: ${secilen} bölüm, ${sureYaz(f.sn)}`))
           : f.bolumler.length ? h("p.metin", null, "Film için en az 2 bölüm seç.") : null,

@@ -190,6 +190,8 @@ h2.orta{font-size:clamp(34px,3.6vw,50px)}
 .film button{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;min-height:52px;padding:8px 0;border:0;border-bottom:1px solid var(--cizgi);background:none;text-align:left;cursor:pointer;color:var(--soluk)}
 .film button[aria-pressed=true]{color:var(--yazi)}
 .film button.bekliyor{opacity:.5}
+.film button[disabled]{cursor:default}
+.film button[disabled] .kutu{visibility:hidden}
 .film small{font-size:15px;color:var(--soluk);font-variant-numeric:tabular-nums}
 .kutu{width:26px;height:26px;border:1.5px solid var(--soluk);border-radius:4px;display:grid;place-content:center;line-height:1;font-weight:700}
 [aria-pressed=true]>.kutu{background:var(--ampul);border-color:var(--ampul);color:var(--murekkep)}

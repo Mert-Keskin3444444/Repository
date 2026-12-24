@@ -339,6 +339,18 @@ test("Telegram'daki bütün video ayarları sitede de var; seçilen ayar işe ve
   assert.equal(b.json("uret_kuyruk").at(-1).anlatici, "huzur");
 });
 
+test("yeniden üretilen bölümün eskisi filmde dokunulmaz; yenisi çıkarılınca geri gelir", async () => {
+  const kayit = (id, baslik, once) => ({ id, baslik, videoId: VID, durum: "yayinda", res: "720p60", tur: "short", sure: 15, ts: Date.now() - once });
+  const b = kur({ kv: { uret_kuyruk: [], uretim_gecmis: [kayit("yeni", "Kayıp Fener", 1000), kayit("diger", "Buz", 2000), kayit("eski", "Kayıp Fener", 3000)] } });
+  const o = await b.gir();
+  const liste = async () => Object.fromEntries((await b.istek("diziler?id=7", null, o)).film.bolumler.map((x) => [x.id, [x.secili, x.eski]]));
+  assert.deepEqual(await liste(), { eski: [false, true], diger: [true, false], yeni: [true, false] });
+  assert.ok((await b.istek("komut", { komut: "/film_sec yeni 7" }, o)).ok);
+  assert.deepEqual(await liste(), { eski: [true, false], diger: [true, false], yeni: [false, false] }); // yenisi geri alınabilir
+  assert.ok((await b.istek("komut", { komut: "/film_sec yeni 7" }, o)).ok);
+  assert.deepEqual(await liste(), { eski: [false, true], diger: [true, false], yeni: [true, false] });
+});
+
 test("yapay zekâ susarsa dizi ve hikâye eklenmez, neden söylenir", async () => {
   const b = kur({ aiYok: true });
   const o = await b.gir();
