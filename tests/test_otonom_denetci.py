@@ -84,11 +84,15 @@ def test_ayak_yalniz_gorunecekse_ve_bos_ayakkabi_yoksa_sayilir():
     bas = f"{ADAM}. {DUNYA}."
     giyimli = f"{ADAM}. He wears dark wool trousers and brown leather boots. {DUNYA}."
     assert ("ayak", 2, True) in d.ana_sorulari(giyimli) and "ayak" in _turler(giyimli, "He sprints along the pier, boots striking the wet slabs.")
+    for giysi in ("He wears dark trousers and a pair of worn leather boots.", "His trousers are tucked into a pair of tall boots.",
+                  "He wears scuffed boots under his long coat.", "He wears heavy boots left unlaced."):
+        assert "ayak" in _turler(f"{ADAM}. {giysi} {DUNYA}.", "He ducks under the beam and bears the weight."), giysi
     for olay in ("He runs through the puddles, his red rubber boots splashing.", "He walks in heavy leather boots.",
                  "He runs in a pair of old boots."):
         assert _turler(bas, olay)["ayak"] == (2, True), olay
     for olay in ("He steps over a pair of old shoes by the door.", "He laces the boots on the table.", "Close-up of his face. He smiles.",
-                 "He picks up the lost boot.", "He hugs a small white cat.", "He runs from three grey wolves."):
+                 "He picks up the lost boot.", "He hugs a small white cat.", "He runs from three grey wolves.",
+                 "A single boot floats in the water.", "He stares at the empty shoes on the step.", "He feeds an elephant."):
         assert "ayak" not in _turler(bas, olay), olay
     assert _turler(bas, "He runs.", COBAN)["ayak"] == (4, True) and "ayak" not in _turler(bas, "He runs.", KOPEK)
     assert "ayak" not in [t for t, *_ in d.ana_sorulari(f"{ADAM}. A hallway with muddy boots by the door.")]

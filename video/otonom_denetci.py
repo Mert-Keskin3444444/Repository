@@ -44,9 +44,15 @@ ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak"
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
-    rf"(?<!wears a )(?<!wearing a )(?<!\bin a )\b(?:(?:pairs?|rows?|piles?|racks?)\s+of|(?:hold|pick|find|grab|throw|lace|carr[iy]|polish|repair|clean)"
-    rf"(?:e?s|ing)(?:\s+up)?|(?:pull|take|tak|kick|put|slip|tug)(?:s|ing|ting|ping|ging)\s+(?:on|off))\s+(?:[\w-]+\s+){{0,3}}?{_AYAKKABI}\b"
-    rf"|\b{_AYAKKABI}\s+(?:lies?|lying|left|hanging|(?:by|beside|under|near|next\s+to)\s+(?:the|an?|his|her)|shop|store|box|rack)\b", re.I)
+    rf"(?<!wears a )(?<!wearing a )(?<!\bin a )(?<!\binto a )\b(?:(?:pairs?|rows?|piles?|racks?|full)\s+of|empty|single|lone|lost|abandoned|discarded|forgotten|"
+    rf"(?:hold|pick|find|grab|throw|lace|carr[iy]|polish|repair|clean)(?:e?s|ing)(?:\s+up)?|"
+    rf"(?:pull|take|tak|kick|put|slip|tug)(?:s|ing|ting|ping|ging)\s+(?:on|off))\s+(?:[\w-]+\s+){{0,3}}?{_AYAKKABI}\b"
+    rf"|\b{_AYAKKABI}\s+(?:lies?|lying|floats?|floating|hanging|left\s+(?:by|on|in|at|behind)|(?:by|beside|under|near|next\s+to)\s+(?:the|an?)|"
+    r"shop|store|box|rack)\b", re.I)
+_GIYSI = re.compile(r"\b(?:wear\w*|wore|dressed|clad|his|her|their)\b", re.I)
+_PATILI = re.compile(rf"\b(?:{'|'.join(' '.join(adlar for *_, adlar in k.HAYVANLAR).split())}|pig|boar|elephant|monkey|ape|gorilla|chimpanzee|"
+                     r"crocodile|alligator|lizard|turtle|rhino|hippo|giraffe|zebra|kangaroo|koala|panda|dinosaur|dragon)s?\b", re.I)
+_HAYVAN_FIIL = re.compile(r"\b(?:duck|bear|crane|ram|badger|hound)s?\s+(?:the|an?|his|her|under|down|behind|into|below|beneath|through|past|low)\b", re.I)
 _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
              r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
              r"knight|fisherman|sailor|farmer|doctor|nurse|detective|astronaut|shepherd|keeper|worker|student|teacher|scientist|firefighter|"
@@ -97,10 +103,11 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
                 or any(m[0].lower().split()[-1] not in adlar for m in _KISI_EKI.finditer(f"{ozel} {dunya}")))
 
 
-def _ayak_sayilir(metin: str) -> bool:
-    """Kadrajda hayvan patisi ya da boşta duran ayakkabı yoksa; ikisi de ayak sayılır."""
-    hayvan = "|".join(" ".join(adlar for *_, adlar in k.HAYVANLAR).split())
-    return not (_BOS_AYAKKABI.search(metin) or re.search(rf"\b(?:{hayvan})s?\b", metin, re.I) or k.SURU.search(metin))
+def _ayak_sayilir(bas: str, ozel: str) -> bool:
+    """Kadrajda hayvan patisi ya da boşta duran ayakkabı yoksa; ikisi de ayak sayılır. Kahramanın giydiği ("a pair of old boots") boşta değildir."""
+    yer = " ".join(c for c in k._cumleler(bas)[1:] if not _GIYSI.search(c))
+    metin = _HAYVAN_FIIL.sub(" ", f"{bas} {ozel}")          # "he ducks under the beam, bears the weight"
+    return not (_BOS_AYAKKABI.search(f"{yer} {ozel}") or _PATILI.search(metin) or k.SURU.search(metin))
 
 
 def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True) -> list[tuple[str, str | int, bool]]:
@@ -112,7 +119,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
-    s = _kisi_sorulari(n, ayak=_ayak_sayilir(bas)) if (n := _insan(bas)) and not _baskasi(bas, "") else []
+    s = _kisi_sorulari(n, ayak=_ayak_sayilir(bas, "")) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     return s
@@ -133,7 +140,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
-        s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(f"{bas} {ozel}"))
+        s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel))
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
     return s
@@ -178,6 +185,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "
                     "Remove the third arm that hangs down at the side of the body.")
     else:
+        # "Both feet clearly visible in their shoes" yazınca iki ayak hep göründü ama ayakkabı altı denemenin üçünde renk değiştirdi
         uzuv, uc = ("arm", "hand") if tur == "el" else ("leg", "foot")
         ne_olsun = (f"{'Each person' if iki else f'The {ad}'} has exactly two {uzuv}s and two {'hands' if uc == 'hand' else 'feet'}. "
                     f"Remove the extra {uc} and the extra {uzuv}.")
