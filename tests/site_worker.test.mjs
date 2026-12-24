@@ -43,7 +43,7 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
       if (b.query.includes("podFindAndDeploy")) return Response.json({ data: { podFindAndDeployOnDemand: { id: "y", name: "mert-engine-a40-auto" } } });
       return Response.json({ data: { myself: { clientBalance: 9, currentSpendPerHr: 0.1, pods } } });
     }
-    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify({ ...paket, sahneler: Array.from({ length: sahne }, (_, i) => paket.sahneler[i % 3]) }) } }] });
+    if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify({ ...paket, ...(init.body.includes("Seçilen yol:") && { a: "halatı tutsun", b: "suya atlasın" }), sahneler: Array.from({ length: sahne }, (_, i) => paket.sahneler[i % 3]) }) } }] });
     if (url.includes("trends.google.com")) return new Response(["Fırtına", "Dolunay", "Kahve"].map((x) => `<item><title>${x}</title></item>`).join(""));
     if (url.includes("oauth2")) return Response.json(ytYok ? {} : { access_token: "t" });
     if (url.includes("/channels")) return Response.json({ items: [{ snippet: { title: "Kanal" }, statistics: { subscriberCount: "5" }, contentDetails: { relatedPlaylists: { uploads: "U" } } }] });
@@ -277,7 +277,8 @@ test("iki yollu hikâye yazılır; yayınlanınca oylar sayılır ve kazanan yol
   assert.deepEqual([s.oy.A, s.oy.B, s.kazanan, s.a], [2, 1, "a", "kapıyı açsın"]);
   const d = await b.istek("komut", { komut: `/secim_devam ${s.id} a` }, o);
   assert.ok(d.ok, d.mesaj);
-  assert.equal(b.json("uret_kuyruk").at(-1).secim.bolum, 2);
+  const { bolum, a, b: ikinci } = b.json("uret_kuyruk").at(-1).secim;
+  assert.deepEqual([bolum, a, ikinci], [2, "halatı tutsun", "suya atlasın"]); // devam bölümü yeni bir ikilem sorar
   assert.equal(b.tg.length, 0);
 });
 
