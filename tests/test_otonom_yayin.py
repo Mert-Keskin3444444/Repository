@@ -289,7 +289,8 @@ def test_etiketler_youtube_toplam_sinirinda():
 
 def test_uzun_turkce_aciklama_youtube_bayt_sinirinda():
     metin = {"baslik": "B", "aciklama": "ğüşöçı" * 800, "etiketler": []}
-    assert len(y.youtube_snippet(metin, True)["description"].encode()) <= 5000
+    aciklama = y.youtube_snippet(metin, True)["description"]
+    assert len(aciklama.encode()) <= 5000 and "Bu video yapay zekâ ile üretildi.\n\n#shorts" in aciklama
 
 
 def test_yuklenemeyen_video_silinmez_ve_yeniden_render_edilmez(daemon, tmp_path):
