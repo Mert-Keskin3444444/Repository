@@ -270,7 +270,7 @@ def birlestir(parcalar: list[str], uzatma: float, out: str, aralar=()) -> list[i
     dilimler, kesmeler, bas = [], [], 0             # dilim: (dosya, ilk kare, bitiş karesi)
     for i, (p, o) in enumerate(zip(parcalar, olculer)):
         n = o["kare"]
-        k = kurgu_.kesim(n, olc(ara[i])["kare"], fps) if i in ara else None
+        k = kurgu_.kesim(n, olc(ara[i])["kare"], fps, kurgu_.en_canli(ara[i], fps)) if i in ara else None
         yeni = [(p, 0, k[0]), (ara[i], k[2], k[2] + k[1] - k[0]), (p, k[1], n)] if k else [(p, 0, n)]
         for d in yeni:
             kesmeler.append(bas)
