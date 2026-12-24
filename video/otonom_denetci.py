@@ -1,0 +1,153 @@
+"""Çizilen ilk kareyi sahnenin kendi metniyle karşılaştıran denetçi.
+
+DINOv2 benzerliği (otonom_kareler.olcer_yukle) kahramanın aynı kaldığını görür, sahnenin çizilip çizilmediğini görmez: yüzlerce askerin
+gemi çektiği sahnede yalnız kahraman, denizde yürüyen adam iskelede, köpeği kucaklayan adam üç kollu çizildiğinde de kare geçiyordu.
+Burada görüntüyü okuyan bir model aynı kareye metinden türetilen evet/hayır soruları alır; doğru cevabın olasılığı karenin notudur.
+Elleri ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük kare başka tohumla yeniden
+çizilir, en iyisi seçilir. Modeller diskte yoksa denetim atlanır, iş durmaz.
+"""
+from __future__ import annotations
+
+import re
+
+import otonom_kareler as k
+
+MODEL = "Qwen/Qwen3.5-4B"           # Apache 2.0
+MODEL_SURUM = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+EL_MODEL = "IDEA-Research/grounding-dino-base"           # Apache 2.0, 0,9 GB
+EL_SURUM = "12bdfa3120f3e7ec7b434d90674b3396eccf88eb"
+EL_ESIK = 0.33                      # üç elli karede üçüncü el 0,35; köpeğin patisi 0,30 ile el sanıldı
+KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; el ve göz sayısı bu boyda okunuyor
+
+EYLEM = 'Does this image show what this sentence describes? "{}"'
+KAC_KISI = {1: "Is there exactly one person in this image?", 2: "Are there exactly two people in this image?"}
+TEK_GOZ = "Does the {} have exactly one eye?"
+SARKAN_KOL = "One arm of the {} holds {}. Is another arm of the same {} hanging down free at the side of the body?"
+# 24 Aralık'ta gerçek karelerde ölçüldü. Eylem: 0,45'in altında kalan 11 karenin her birinde cümlenin bir parçası gerçekten eksikti (askerler,
+# at sürüsü, açılan sandık, geriye bakış). Kişi sayısı: sağlam karelerde en az 0,76, fazla kişili karede 0,00. Sarkan kol: üç kollu karede 0,84,
+# 17 sağlam karede en çok 0,65. Göz: iki gözlü robotta 0,00, tek gözlüde en az 0,66.
+ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5}
+_INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
+             r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
+             r"knight|fisherman|sailor|farmer|doctor|nurse|detective|astronaut|shepherd|keeper|worker|student|teacher|scientist")
+_INSAN = re.compile(rf"\b(?:{_INSANLAR}|years? old)\b", re.I)
+# Sahnede tarifi verilmemiş biri, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
+_BASKA_KISI = re.compile(rf"\b(?:{_INSANLAR}|stranger|figures?|silhouettes?|neighbou?r|captain|driver|rider|passenger|guard|thief|crew|friend|"
+                         r"wife|husband|baby|ghost|someone|somebody|another|others?|two of them|reflect\w*|mirror\w*|statue|portrait|photo\w*|"
+                         r"painting|poster)\b", re.I)
+
+
+def _insan(tarif: str) -> int:
+    """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
+    ilk = (k._cumleler(tarif) or [""])[0]
+    if not _INSAN.search(ilk) or k.gercek_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
+        return 0
+    if not k.COGUL.match(ilk):
+        return 1
+    return 2 if re.match(r"(?:Two|Twin|A (?:pair|couple))\b", ilk, re.I) else 0
+
+
+def _kisi_sorulari(n: int, hayvan: bool = False) -> list[tuple[str, str | int, bool]]:
+    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, True)])        # hayvanın patisi de el sayılabiliyor
+
+
+def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
+    """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" türünde soru, en çok kaç el
+    görünebileceğidir."""
+    kahraman, dunya = (k._cumleler(bas) or [""])[0], " ".join(k._cumleler(bas)[1:])
+    s = _kisi_sorulari(n) if (n := _insan(bas)) and not k.INSANLAR.search(dunya) else []
+    if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
+        s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
+    return s
+
+
+def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
+    """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
+    ozel = k.tek_olcek(ozel, bas)
+    eylem = next((c for c in k._cumleler(ozel) if not k.BASKA_YER.match(c) and not k.KAMERA.search(c)), "")
+    if "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
+        eylem = k._ustu(eylem) or eylem
+    s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
+    if k._kadraj_no(ozel, bas) == k.AYRINTI:
+        kahramanin = re.match(rf"(?:\w+,?\s+)?(?:he|she|they|it|the\s+(?:[\w-]+\s+)?{re.escape(k._ad(bas))})\b", eylem, re.I)
+        return [] if kahramanin else s
+    sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
+    belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
+    adlar = {k._ad(bas), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
+    baskasi = k.INSANLAR.search(" ".join([ozel, *k._cumleler(bas)[1:]])) or any(m[0].lower() not in adlar for m in _BASKA_KISI.finditer(ozel))
+    if belli and sayi + ek in KAC_KISI and not baskasi:
+        s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek))
+    if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
+        s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
+    return s
+
+
+def notu(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> tuple[float, bool]:
+    """(karenin notu, bütün eşikleri geçti mi). dogru: her sorunun doğru cevabının olasılığı."""
+    return (sum(dogru) / len(dogru) if dogru else 1.0), all(p >= ESIK[tur] for p, (tur, _, _) in zip(dogru, soru))
+
+
+def el_say(kutular: list[tuple[float, list[float], str]], w: int, h: int) -> int:
+    """Bulucunun kutularından görünen el sayısı: bütün bedeni saran kutu ve aynı elin ikinci kutusu sayılmaz."""
+    eller = []
+    for puan, (x0, y0, x1, y1), ad in sorted(kutular, reverse=True):
+        alan = (x1 - x0) * (y1 - y0)
+        if "hand" not in ad or puan < EL_ESIK or alan > 0.08 * w * h:
+            continue
+        kesisim = (max(0, min(x1, a1) - max(x0, a0)) * max(0, min(y1, b1) - max(y0, b0)) / min(alan, (a1 - a0) * (b1 - b0))
+                   for a0, b0, a1, b1 in eller)
+        if all(o < 0.5 for o in kesisim):
+            eller.append((x0, y0, x1, y1))
+    return len(eller)
+
+
+def _modeller(cihaz: str):
+    import torch
+    from transformers import AutoModelForImageTextToText, AutoModelForZeroShotObjectDetection, AutoProcessor
+
+    return (AutoProcessor.from_pretrained(MODEL, revision=MODEL_SURUM),
+            AutoModelForImageTextToText.from_pretrained(MODEL, revision=MODEL_SURUM, dtype=torch.bfloat16).to(cihaz).eval(),
+            AutoProcessor.from_pretrained(EL_MODEL, revision=EL_SURUM),
+            AutoModelForZeroShotObjectDetection.from_pretrained(EL_MODEL, revision=EL_SURUM).to(cihaz).eval())
+
+
+def denetci_yukle(cihaz: str):
+    """(görsel, sorular) -> [doğru cevabın olasılığı]; modeller diskte yoksa ya da açılamazsa None."""
+    try:
+        import torch
+
+        isle, model, el_isle, el_model = _modeller(cihaz)
+        evet, hayir = ([isle.tokenizer.encode(x, add_special_tokens=False)[0] for x in (y, y.lower(), " " + y)] for y in ("Yes", "No"))
+    except Exception as exc:
+        print(f"[otonom_denetci] denetim atlandı: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        return None
+
+    def eller(g) -> int:
+        girdi = el_isle(images=g, text="a human hand. a person.", return_tensors="pt").to(cihaz)
+        r = el_isle.post_process_grounded_object_detection(el_model(**girdi), girdi.input_ids, threshold=0.2, text_threshold=0.2,
+                                                           target_sizes=[g.size[::-1]])[0]
+        return el_say(list(zip(r["scores"].tolist(), r["boxes"].tolist(), r["text_labels"])), *g.size)
+
+    def evet_mi(g, soru: str) -> float:
+        mesaj = [{"role": "user", "content": [{"type": "image", "image": g}, {"type": "text", "text": soru + " Answer with one word: Yes or No."}]}]
+        girdi = isle.apply_chat_template(mesaj, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt",
+                                         enable_thinking=False).to(cihaz)
+        p = model(**girdi).logits[0, -1].float().softmax(-1)
+        e, h = p[evet].sum().item(), p[hayir].sum().item()
+        return e / (e + h + 1e-9)
+
+    def sor(gorsel, soru: list[tuple[str, str | int, bool]]) -> list[float]:
+        g = gorsel.convert("RGB")
+        kucuk = g.copy()
+        kucuk.thumbnail(KENAR)
+        dogru = []
+        with torch.inference_mode():
+            for tur, s, evet in soru:
+                if tur == "el":
+                    dogru.append(float(eller(g) <= s))
+                else:
+                    p = evet_mi(kucuk, s)
+                    dogru.append(p if evet else 1 - p)
+        return dogru
+
+    return sor

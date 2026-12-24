@@ -28,6 +28,7 @@ import arsiv_gonder  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
 import otonom_audio as oa  # noqa: E402
+import otonom_denetci  # noqa: E402
 import otonom_kandinsky as kandinsky  # noqa: E402
 import otonom_kapak  # noqa: E402
 import otonom_kareler  # noqa: E402
@@ -124,6 +125,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
     Path(sonuc).unlink(missing_ok=True)             # senaryo ya da yön bu arada değişmiş: eski hikâyenin kareleri kullanılmaz
     rc, cikti = calistir(["bash", str(KOK / "runpod/gorsel_kurulum.sh")], 1500, {"GORSEL_ENV": GORSEL_ENV})
     if rc == 0:
+        if calistir(["bash", str(KOK / "runpod/denetci_kurulum.sh")], 900, {"GORSEL_ENV": GORSEL_ENV})[0]:
+            notlar.append("UYARI: kare denetçisi kurulamadı, kareler metinle karşılaştırılmadan çizildi")
         w, h = render.boyutlar("720p", dikey, render.PROFIL_5B.kat)
         gecici = sonuc + ".yarim"
         rc, cikti = calistir([os.path.join(GORSEL_ENV, "bin/python"), str(KOK / "otonom_kareler.py"), "--prompt", prompt,
@@ -138,6 +141,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             ayni = [p for i, p in enumerate(puan) if not any(yeni[i:i + 1] + ayrinti[i:i + 1])]     # yeni yerde ve ayrıntıda tam kadraj puanı ölçü değil
             notlar.append(f"{len(puan)} sahne tek ana görselden" + (f" (benzerlik {min(ayni):.2f}-{max(ayni):.2f})" if ayni else "")
                           + (f", {sum(yeni)} yeni yer" if any(yeni) else ""))
+            if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
+                notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
             return sonuc
     notlar.append(f"UYARI: ortak ana görsel çizilemedi, sahneler birbirinin son karesinden sürdü: {cikti[-200:]}")
     return None
@@ -174,15 +179,15 @@ def renk_esitle(parcalar, prompt, kareler: str | None, notlar, ana: int | None =
 
 
 def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
-    """Ağ diskindeki modelleri gerekecekleri sırayla belleğe alır: kareleri çizen model, sesin modeli, sonra görüntü modeli.
-    kareler: sahne karelerinin klasörü. Görüntü modeli (~30 GB), kare modeli karta geçmeden okunursa 50 GB'lık podda onu bellekten
-    atar; bu yüzden ilk karenin diske düşmesi ya da bitti beklenir."""
+    """Ağ diskindeki modelleri gerekecekleri sırayla belleğe alır: kareleri çizen model, sesin modeli, kareleri denetleyen
+    model, sonra görüntü modeli. kareler: sahne karelerinin klasörü. Görüntü modeli (~30 GB), kare modeli karta geçmeden okunursa
+    50 GB'lık podda onu bellekten atar; bu yüzden ilk karenin diske düşmesi ya da bitti beklenir."""
     def cizilen() -> set:
         return {(y.name, y.stat().st_mtime_ns) for y in Path(kareler).glob("*.png")}
 
     eski = cizilen()
     bitti.wait(1)                       # kareler önceki denemeden hazırsa kare modeli hiç gerekmez
-    for model in (otonom_kareler.MODEL, otonom_kareler.OLCER, "openbmb/VoxCPM2"):
+    for model in (otonom_kareler.MODEL, otonom_kareler.OLCER, "openbmb/VoxCPM2", otonom_denetci.MODEL, otonom_denetci.EL_MODEL):
         if not bitti.is_set():
             render.on_oku(model, HF_ORTAM["HF_HOME"])
     while not bitti.is_set() and cizilen() <= eski:
