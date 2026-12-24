@@ -29,6 +29,9 @@ KABUL = (0.35, 0.93)
 # Ayrıntı planı (yalnız kart, pati, çizme, ip) ana görsele doğru çizilince 0,07-0,36 benzedi; kahramanı da gösteren yanlışlar
 # 0,42-0,83. Sınır bilerek altta: doğru kare boşuna bir kez daha çizilebilir ama yanlış kare videoya girmez.
 AYRINTI_KABUL = (0.0, 0.40)
+# Son karenin ilk karesine benzerliği: üstü kopyadır, klibi dondurur (kopyalar 0,98-0,99, gerçek son kareler 0,67-0,91)
+SON_KABUL = (0.60, 0.95)
+SON_DENEME = 2
 
 # Burada el, kol gibi uzuv adı GEÇMESİN, olumsuz kalıpta bile: "nesne elinde" ve "no human hands" yazınca model baykuşa insan
 # eli çizdi, uzuv adı geçmeyen bu olumlu tarifte iki kanat ve iki pençe çıktı (23 Aralık denemeleri).
@@ -676,10 +679,11 @@ def olcer_yukle(cihaz: str):
 
 
 def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str,
-                   referans: str = "", denetci=None) -> dict:
+                   referans: str = "", denetci=None, son_kare: bool = False) -> dict:
     """denetci: otonom_denetci.denetci_yukle; metnine uymayan karenin önce yalnız kusuru düzeltilir, olmazsa kare baştan çizilir.
-    None: yalnız benzerliğe bakılır."""
-    from otonom_denetci import ana_sorulari, kusur, notu, onarim_metni, sahne_sorulari
+    None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
+    ikisinin arasını doldurur."""
+    from otonom_denetci import ana_sorulari, kusur, notu, onarim_metni, sahne_sorulari, son_kare_metni
 
     denet = None
 
@@ -710,12 +714,18 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     sorular = [ana_sorulari(bas)] + [sahne_sorulari(kahraman_metni if y else bas, o, t) for o, y, t in zip(ozel, yerler, ikinciler)]
+    # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
+    # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
+    bitis = {i: m for i, (o, y, t) in enumerate(zip(ozel, yerler, ikinciler)) if son_kare and not kalabalik[i]
+             and "outside the frame" in kadraj(tek_olcek(o, bas), bas)
+             and (m := son_kare_metni(kahraman_metni if y else bas, o, son, t, not yeni_yer[i]))}
     onarim = [(i, n) for i, soru in enumerate(sorular) for n in range(len(soru))] if denetci else []
     kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
         sahne_promptu(kahraman_metni if y else bas, o, son, YER_KIMLIK if ilk else KIMLIK, ikinci, nesne)
         for o, y, ilk, ikinci, nesne in zip(ozel, yerler, ilk_kez, ikinciler, nesneler)] + [p for _, p in ek.values()]
-        + [onarim_metni(bas, sorular[i][n], ikinciler[i - 1] if i else "") for i, n in onarim], cihaz)
+        + list(bitis.values()) + [onarim_metni(bas, sorular[i][n], ikinciler[i - 1] if i else "") for i, n in onarim], cihaz)
     onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
+    bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     gc.collect()
     pipe = cizici_yukle(cihaz)
     olc = olcer_yukle(cihaz)
@@ -747,7 +757,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             break
     ana_yol = os.path.join(klasor, "ana.png")
     ana.save(ana_yol)
-    kareler, puanlar, notlar, adresler = [], [], [], {}
+    kareler, sonlar, puanlar, notlar, adresler = [], [], [], [], {}
     for i, kod in enumerate(kodlar[1:1 + len(ozel)]):
         adaylar, p, n, bozuk = [], [], [], None
         bakilan = adresler.get(yerler[i], ana)
@@ -778,11 +788,19 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         yol = os.path.join(klasor, f"sahne_{i:02d}.png")
         adaylar[sec].save(yol)
         kareler.append(yol)
+        sonlar.append(None)
+        for j in range(SON_DENEME if i in bitis else 0):
+            kare = adaylar[sec]
+            aday = rengi_koru(ciz(pipe, bitis[i], w, h, tohum + 100 * i + 50 + j, cihaz, [kare] if yeni_yer[i] else [kare, bakilan]), kare)
+            if kabul(olc(kare, [aday])[0], SON_KABUL) and incele(aday, sorular[i + 1])[1] is None:
+                sonlar[i] = yol.replace(".png", "_son.png")
+                aday.save(sonlar[i])
+                break
         puanlar.append(round(p[sec], 3))
         notlar.append(round(n[sec], 3) if denet and sorular[i + 1] else None)
         print(f"[otonom_kareler] Sahne {i + 1}/{len(ozel)} ilk karesi hazır (benzerlik {p[sec]:.2f}, metne uyum {notlar[-1]}, "
               f"{sec + 1}/{len(p)}. deneme)", flush=True)
-    return {"ana": ana_yol, "kareler": kareler, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar,
+    return {"ana": ana_yol, "kareler": kareler, "sonlar": sonlar, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar,
             "denetim_dustu": bool(denetci and not denet)}
 
 
@@ -795,6 +813,7 @@ def main() -> int:
     p.add_argument("--deneme", type=int, default=4, help="Tutmayan sahne karesi en çok kaç kez çizilir")
     p.add_argument("--klasor", required=True)
     p.add_argument("--sonuc", required=True)
+    p.add_argument("--son-kare", action="store_true", help="Yakın planların son karesini de çizer")
     p.add_argument("--referans", default="", help="Dizinin kahramanını gösteren görsel: yeni ana görsel ona bakılarak çizilir")
     a = p.parse_args()
 
@@ -805,7 +824,7 @@ def main() -> int:
     sahneler = [s.strip() for s in a.prompt.split("|||") if s.strip()]
     from otonom_denetci import denetci_yukle
 
-    sonuc = kareleri_uret(sahneler, a.en, a.boy, a.tohum, max(1, a.deneme), a.klasor, cihaz, a.referans, denetci_yukle)
+    sonuc = kareleri_uret(sahneler, a.en, a.boy, a.tohum, max(1, a.deneme), a.klasor, cihaz, a.referans, denetci_yukle, a.son_kare)
     with open(a.sonuc, "w", encoding="utf-8") as f:
         json.dump(sonuc, f)
     print(f"[otonom_kareler] ÖZET: {len(sahneler)} sahne tek ana görselden, {time.time() - t0:.0f}s", flush=True)
