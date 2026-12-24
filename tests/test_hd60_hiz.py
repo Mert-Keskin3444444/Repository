@@ -26,11 +26,21 @@ torch.Tensor.cuda = lambda self, *a, **k: self
 torch.nn.Module.cuda = lambda self, *a, **k: self
 torch.cuda.empty_cache = lambda: None
 class _X2(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.conv = torch.nn.Conv2d(3, 3, 3)
     def forward(self, x):
+        assert self.conv.weight.is_contiguous(memory_format=torch.channels_last)    # GPU'da %%39 hızlı düzen
         return torch.nn.functional.interpolate(x.float(), scale_factor=2, mode="nearest")
+class _Tanim:                       # spandrel'in ImageModelDescriptor'ı: nn.Module değildir, ağ .model'dedir
+    def __init__(self):
+        self.model = _X2()
+    def __call__(self, x):
+        return self.model(x)
+    cuda = eval = half = lambda self, *a: self
 class _Yukleyici:
     def load_from_file(self, yol):
-        return _X2()
+        return _Tanim()
 sys.modules["spandrel"] = types.SimpleNamespace(ModelLoader=_Yukleyici)
 sys.argv = ["hd60.py"] + sys.argv[1:]
 runpy.run_path(%r, run_name="__main__")
