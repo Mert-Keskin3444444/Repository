@@ -837,7 +837,25 @@ const IS_ADI = /\b(?:engineer|worker|teacher|mechanic|electrician|technician|bak
 const DONUK_IFADE = /(\beyes)\s+(?:staring|gazing|glaring|peering|squinting|narrowed|wide|filled|full|brimming|burning|blazing|glinting|locked|fixed)\b(?:(?!\s+and\s+(?:an?|his|her|its|the)\b)[^,.])*/gi;
 // Gerçek modelden: "..., carrying a white box strapped to his back, breathless and desperate."
 const DUYGU_EKI = /,\s*(?:and\s+)?(?:(?:breathless|desperate|determined|terrified|scared|frightened|exhausted|anxious|worried|sad|angry|happy|hopeful|tense|panicked)(?:,\s*|\s+and\s+|\s+but\s+)?)+(?=[.,]|$)/gi;
-const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "")));
+// Gerçek modelden: "His eyes are wide and urgent, his face streaked with rain." İfade parçası düşer; rengi söyleyen parça ("wide and brown") kalır.
+const IFADE_PARCASI = /^(?:and\s+)?(?:with\s+)?(?:his|her|its)\s+(?:eyes|gaze|expression|jaw|brows?|mouth|lips|face)\s+(?:(?:is|are)\s+)?(?:\w+\s+and\s+)?(?:wide(?!-)|narrowed|urgent|intense|focused|determined|desperate|fearful|terrified|anxious|alert|clenched|tense|grim|furrowed|tight|parted|fixed|locked|twisted|contorted)\b/i;
+const YUZ_IZI = /\b(?:dark|pale|hazel|deep-set|scars?|scarred|wrinkle\w*|freckle\w*|beard\w*|stubbl\w*|m(?:o)?ustache|teeth|lined|weathered|thin|square|round|narrow)\b/i;
+const gorunus = (x) => YUZ_IZI.test(x) || RENK_MALZEME.test(x);
+const ifadesiz = (tarif) =>
+  cumlele(tarif)
+    .map((c) => {
+      const parca = c.replace(/[.\s]+$/, "").split(/,\s+/);
+      const duser = (x) => IFADE_PARCASI.test(x) && !gorunus(x);
+      const kalan = parca.filter((x) => !duser(x));
+      // Baştaki parça düşünce "pale blue under thick brows" ya da "filled with fear" tek başına cümle olmaz: görünüş söylüyorsa cümle
+      // olduğu gibi kalır, söylemiyorsa bütünü düşer.
+      if (duser(parca[0]) && kalan.length && !/^(?:and\s+)?(?:his|her|its|he|she|it)\b/i.test(kalan[0])) return gorunus(kalan.join(", ")) ? parca.join(", ") : "";
+      return kalan.join(", ").replace(/^and\s+/i, "");
+    })
+    .filter(Boolean)
+    .map((c) => c[0].toUpperCase() + c.slice(1))
+    .join(". ");
+const cumleTarif = (tarif) => tamlikEkle(cinsiyetiAc(ifadesiz(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, ""))));
 // "Old fisherman, 70s, white beard": başında "an", yaşında "in his" olmayan tarif etiket listesi gibi okunur.
 const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();

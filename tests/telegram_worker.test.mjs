@@ -1675,6 +1675,23 @@ test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci ki�
   assert.ok(nesne.split(" ").length <= 26 && nesne.includes("dark brown and soaked"), nesne);
 });
 
+test("kahramanın sabit tarifinde o anın yüz ifadesi kalmaz, görünüşü kalır", async () => {
+  const tarif = async (karakter) => {
+    const b = kur({ groq: () => ({ ...paket(3), karakter }) });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].karakter;
+  };
+  const BAS = "A young man in his early twenties, lean and wiry, with short messy brown hair and pale skin.";
+  const CEKET = "He wears a dark grey waterproof jacket with a neon orange zipper pull";
+  assert.equal(await tarif(`${BAS} ${CEKET}. His eyes are wide and urgent, his face streaked with rain.`), `${BAS} ${CEKET}. His face streaked with rain`);
+  assert.equal(await tarif(`${BAS} His jaw is clenched. ${CEKET}, his gaze intense and focused.`), `${BAS} ${CEKET}`);
+  // Baştaki ifade düşünce özneden yoksun yarım cümle kalmaz.
+  for (const dusen of ["Her eyes are wide, filled with fear.", "His jaw is clenched, giving him a stern look."])
+    assert.equal(await tarif(`${BAS} ${dusen} ${CEKET}.`), `${BAS} ${CEKET}`, dusen);
+  for (const kalir of ["His eyes are wide and brown", "His face is lined with deep wrinkles", "His eyes are wide-set under thick brows", "His eyes are intense and dark", "His eyes are narrowed, pale blue under thick brows", "His face is tense, with a scar on the left cheek"])
+    assert.ok((await tarif(`${BAS} ${kalir}. ${CEKET}.`)).includes(`${kalir}.`), kalir);
+});
+
 test("sınır aşılınca önce doku ve ön plan düşer, ışık ve finaldeki eşya kalır; yazara gerçekten sığan boy söylenir", async () => {
   const kos = async (ek, metin) => {
     const p = paket(3);
