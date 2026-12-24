@@ -148,10 +148,20 @@ let kanalZamani = 0;
 let zamanlayici;
 const sekme = () => { const x = location.hash.slice(1); return ["studyo", "kuyruk", "diziler", "videolar", "rakamlar", "ayarlar"].includes(x) ? x : "studyo"; };
 
+/** Yalnız son istenen yanıt ekrana yazılır: bir komuttan önce yola çıkmış eski yanıt geç gelirse null döner. */
+const sonIstek = {};
+async function sonYanit(uc) {
+  const ad = uc.split("?")[0];
+  const no = (sonIstek[ad] = (sonIstek[ad] || 0) + 1);
+  const r = await api(uc);
+  return no === sonIstek[ad] ? r : null;
+}
+
 async function tazele() {
   clearTimeout(zamanlayici);
   if (!oturum) return;
-  const r = await api("durum");
+  const r = await sonYanit("durum");
+  if (!r) return;
   if (r.ok) {
     D = r;
     ciz();
@@ -163,7 +173,8 @@ async function tazele() {
 }
 async function kanalTazele() {
   kanalZamani = Date.now();
-  const r = await api("kanal");
+  const r = await sonYanit("kanal");
+  if (!r) return;
   if (r.ok) K = r;
   else K ||= { kanal: null, videolar: [] };
   if (D) ciz();
@@ -171,7 +182,8 @@ async function kanalTazele() {
 
 async function dizilerTazele() {
   dizilerZamani = Date.now();
-  const r = await api(`diziler?id=${filmGun}`);
+  const r = await sonYanit(`diziler?id=${filmGun}`);
+  if (!r) return;
   if (r.ok) DZ = r;
   else if (oturum) {
     DZ ||= { hata: r.mesaj };
