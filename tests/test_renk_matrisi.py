@@ -181,6 +181,17 @@ def test_yedek_rife_ncnn_renkleri_korur(tmp_path, monkeypatch):
     _ayni(out)
 
 
+def test_yuz_onarimi_renkleri_korur(tmp_path, monkeypatch):
+    import yuz_restore
+    (tmp_path / "inference_codeformer.py").write_text(
+        "import os, shutil, sys\na = sys.argv\nhedef = os.path.join(a[a.index('--output_path') + 1], 'final_results')\n"
+        "shutil.copytree(a[a.index('--input_path') + 1], hedef)\n", encoding="utf-8")
+    monkeypatch.setattr(yuz_restore, "CODEFORMER_DIR", str(tmp_path))
+    out = str(tmp_path / "o.mp4")
+    yuz_restore.restore(_kaynak(tmp_path / "s.mp4"), out, 0.5, False)
+    _ayni(out)
+
+
 def test_etikete_bakmayan_eski_opencv(tmp_path, monkeypatch):
     """OpenCV 4.12 ve öncesi 709 etiketini yok sayar: o kareler 601 yazılınca kaynağın kendisi geri gelir."""
     kaynak = _kaynak(tmp_path / "s.mp4")

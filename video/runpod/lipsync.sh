@@ -71,7 +71,8 @@ echo "[lipsync] Çıktı  : $O"
 echo "[lipsync] Model  : $CKPT"
 
 # 1080p için: LatentSync yüz kırpma tabanlı çalışır (512px face crop).
-# Yüksek çözünürlüklü video için önce 720p'ye küçült, işle, ardından geri büyüt.
+# Yüksek çözünürlüklü video için önce 720p'ye küçült, işle, ardından geri büyüt. Ölçü KISA kenardır: yüksekliğe
+# bakılınca dikey 720x1280 video 404x720'ye inip geri büyütülüyor, bütün görüntü yumuşuyordu.
 ORIG_H=$(ffprobe -v quiet -select_streams v:0 \
     -show_entries stream=height -of csv=p=0 "$V" 2>/dev/null || echo 0)
 ORIG_W=$(ffprobe -v quiet -select_streams v:0 \
@@ -97,12 +98,12 @@ if awk -v v="$VID_DUR" -v a="$AUD_DUR" 'BEGIN { exit !(v > 0 && a > 0 && a < v -
     fi
 fi
 
-if [ "$ORIG_H" -gt 720 ] 2>/dev/null; then
+if [ "$ORIG_H" -gt 720 ] 2>/dev/null && [ "$ORIG_W" -gt 720 ] 2>/dev/null; then
     USE_PRESCALE=true
     TMP_IN=$(mktemp /tmp/ls_in_XXXX.mp4)
     TMP_OUT=$(mktemp /tmp/ls_out_XXXX.mp4)
     echo "[lipsync] 1080p+ tespit edildi (${ORIG_W}x${ORIG_H}), LatentSync için 720p 25fps'ye ön ölçekleme..."
-    ffmpeg -y -i "$V" -vf "scale=-2:720" -r 25 -c:v libx264 -crf 18 -loglevel quiet "$TMP_IN"
+    ffmpeg -y -i "$V" -vf "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)'" -r 25 -c:v libx264 -crf 18 -loglevel quiet "$TMP_IN"
     PROC_IN="$TMP_IN"
     PROC_OUT="$TMP_OUT"
 else

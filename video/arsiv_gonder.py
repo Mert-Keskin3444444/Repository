@@ -39,6 +39,24 @@ def _gonderilenler() -> dict:
         return {}
 
 
+def _gonderilenleri_yaz(giden: dict) -> None:
+    os.makedirs(os.path.dirname(DURUM), exist_ok=True)
+    with open(DURUM + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(giden, f)
+    os.replace(DURUM + ".tmp", DURUM)
+
+
+def adi_degisti(eski: str, yeni: str) -> None:
+    """Önceki video başka ada taşındı: "gönderildi" kaydı onunla gider, yoksa aynı adla üretilen yeni video arşive hiç gitmez."""
+    giden = _gonderilenler()
+    if os.path.basename(eski) in giden:
+        giden[os.path.basename(yeni)] = giden.pop(os.path.basename(eski))
+        try:
+            _gonderilenleri_yaz(giden)
+        except OSError as exc:
+            print(f"[arsiv] kayıt taşınamadı: {type(exc).__name__}", flush=True)
+
+
 def bekleyenler() -> list[str]:
     """Henüz gönderilmemiş bitmiş videolar, en yenisi önce (önceki açılışlardan kalanlar dahil)."""
     giden = _gonderilenler()
@@ -105,11 +123,7 @@ def bekleyenleri_gonder() -> int:
                     _vazgecilen.update(bekleyenler())
                     break
                 continue
-            giden = {**_gonderilenler(), os.path.basename(yol): int(time.time())}
-            os.makedirs(os.path.dirname(DURUM), exist_ok=True)
-            with open(DURUM + ".tmp", "w", encoding="utf-8") as f:
-                json.dump(giden, f)
-            os.replace(DURUM + ".tmp", DURUM)
+            _gonderilenleri_yaz({**_gonderilenler(), os.path.basename(yol): int(time.time())})
             sayi += 1
             print(f"[arsiv] {os.path.basename(yol)} arşive gönderildi", flush=True)
     except Exception as exc:

@@ -71,6 +71,20 @@ def test_uctan_uca_ayni_bayt_ve_ikinci_kez_gonderilmez(depo, tmp_path):
     assert depo.v == {}
 
 
+def test_ayni_adla_yeniden_uretilen_video_da_arsive_gider(depo):
+    import otonom_uretim
+    yol = _video("otonom_a_720p60.mp4")
+    assert g.bekleyenleri_gonder() == 1
+    otonom_uretim.eski_videoyu_ayir(yol)
+    assert g.bekleyenler() == []                # önceki video zaten arşivde: yeni adıyla ikinci kez gitmez
+    _video("otonom_a_720p60.mp4")
+    assert g.bekleyenler() == [yol] and g.bekleyenleri_gonder() == 1
+    # Gönderilemeden adı değişen video kaybolmaz
+    b = _video("otonom_b_720p60.mp4")
+    otonom_uretim.eski_videoyu_ayir(b)
+    assert g.bekleyenleri_gonder() == 1 and g.bekleyenler() == []
+
+
 def test_bozuk_inen_dosya_gecici_depodan_silinmez(depo, tmp_path):
     _video("otonom_a_720p60.mp4")
     g.bekleyenleri_gonder()

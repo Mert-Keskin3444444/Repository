@@ -25,6 +25,8 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kodlayici  # noqa: E402
 
 CODEFORMER_DIR = "/workspace/apps/CodeFormer"
 
@@ -142,6 +144,9 @@ def restore(video_path: str, output_path: str, fidelity_weight: float, bg: bool)
 
         # 3) Kareleri yeniden video'ya birleştir
         print("[+] Video oluşturuluyor...")
+        filtre = olcek_filtresi(ffprobe_boyut(video_path))
+        if kodlayici.bt709_etiketli(video_path):    # etiketsiz bırakılan 601 kareler oynatıcıda turuncuya kayar
+            filtre += "," + kodlayici.bt709_suzgeci()
         ffmpeg_cmd = [
             "ffmpeg", "-y",
             "-framerate", fps,
@@ -149,7 +154,7 @@ def restore(video_path: str, output_path: str, fidelity_weight: float, bg: bool)
             "-i", video_path,
             "-map", "0:v",
             "-map", "1:a?",
-            "-vf", olcek_filtresi(ffprobe_boyut(video_path)),
+            "-vf", filtre,
             "-c:v", "libx264",
             "-crf", "16",
             "-pix_fmt", "yuv420p",
