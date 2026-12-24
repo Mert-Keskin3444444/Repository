@@ -52,37 +52,49 @@ _BOS_AYAKKABI = re.compile(
 _GIYSI = re.compile(r"\b(?:wear\w*|wore|dressed|clad|his|her|their)\b", re.I)
 _PATILI = re.compile(rf"\b(?:{'|'.join(' '.join(adlar for *_, adlar in k.HAYVANLAR).split())}|pig|boar|elephant|monkey|ape|gorilla|chimpanzee|"
                      r"crocodile|alligator|lizard|turtle|rhino|hippo|giraffe|zebra|kangaroo|koala|panda|dinosaur|dragon)s?\b", re.I)
-_HAYVAN_FIIL = re.compile(r"\b(?:duck|bear|crane|ram|badger|hound)s?\s+(?:the|an?|his|her|under|down|behind|into|below|beneath|through|past|low)\b", re.I)
+_HAYVAN_FIIL = re.compile(r"\b(?:he|she|they|and|then|\w+ly)\s+(?:duck|bear|crane|ram|badger|hound)s?\b|"
+                          r"\b(?:duck|bear|crane|ram|badger|hound)s?\s+(?:the|an?|his|her|under|down|behind|into|below|beneath|through|past|low)\b", re.I)
 _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
              r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
              r"knight|fisherman|sailor|farmer|doctor|nurse|detective|astronaut|shepherd|keeper|worker|student|teacher|scientist|firefighter|"
              r"courier|pilot|driver|baker|chef|cook|officer|engineer|mechanic|captain|hunter|miner|diver|climber|hiker|cyclist|boxer|dancer|"
              r"singer|musician|pianist|violinist|painter|artist|tailor|blacksmith|carpenter|watchmaker|librarian|warrior|samurai|pirate|monk|"
              r"nun|priest|widow|clown|magician|thief")
-_INSAN = re.compile(rf"\b(?:{_INSANLAR}|years? old)\b", re.I)
+# "Elif, twelve years old, ..." insandır; "an oak tree 300 years old" değil
+_INSAN = re.compile(rf"\b(?:{_INSANLAR})\b|^(?!(?:an?|the)\b).*\byears? old\b", re.I)
+# İnsanı anlatan öbür adlar. Kahramanda yalnız kendi adıysa insan sayılır: "a Viking longship" gemidir. "-er" ile biten her sözcüğü kişi sanan
+# desen bırakıldı: sözlükteki 1.600 eşya, sıfat ve fiilin ("trousers", "dinner", "her", "flickers") 1.150'si kişi çıkıyor, o sahnede soru
+# sorulmuyordu.
+_MESLEK = (r"[a-z]{3,}(?:woman|women|keeper|maker)|(?!human|german|roman|norman|ottoman|talis|speci|abdo|regi|snow)[a-z]{3,}(?:man|men)|cow(?:boy|girl)|teen|"
+           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ist|"
+           r"youth|youngster|kid|elder|grandparent|bride|groom|uncle|aunt|nephew|niece|cousin|orphan|beggar|vagabond|nomad|merchant|actress|waitress|hostess|stewardess|seamstress|empress|duchess|duke|lord|heir|"
+           r"wizard|witch|ninja|samurai|viking|assassin|spy|agent|thug|surgeon|medic|paramedic|judge|hermit|scholar|poet|dervish|imam|sheikh|"
+           r"bedouin|ballerina|acrobat|athlete|lifeguard|lumberjack|maid|chef|guide|pilgrim|refugee|villain|superstar|apprentice|coach|referee|"
+           r"peasant|guard|adult|accountant|burglar|bandit|crook|bouncer|"
+           r"waiter|actor|archer|explorer|photographer|reporter|lawyer|banker|programmer|hacker|gamer|runner|wrestler|footballer|swimmer|skateboarder|"
+           r"surfer|rapper|drummer|teenager|travell?er|trader|butcher|gardener|woodcutter|stonecutter|professor|philosopher|writer|author|inventor|"
+           r"potter|weaver|emperor|messenger|gambler|barber|hairdresser|sculptor|janitor|cleaner|butler|conductor|juggler|jester|biker|rower|skater|"
+           r"skier|intruder|robber|prisoner|gladiator|leader|manager|director|minister|mayor|senator|governor|president|killer|murderer|attacker|"
+           r"walker|jogger|fighter|volunteer|lover|inspector|investigator|civilian|dealer|smuggler|kidnapper|raider|looter|poacher|trapper|physician|"
+           r"politician|protester|shooter|sniper|buyer|customer|instructor|trainer|teller|storyteller|seller|vendor|visitor|survivor|rescuer|comedian|"
+           r"supervisor|prosecutor|collector|historian|ranger|builder|labou?rer|contractor|plumber|electrician|technician|welder|carver|healer|sorcerer|"
+           r"preacher|performer|entertainer|spectator|viewer|onlooker|bystander|pedestrian|commuter|shopper|usher|bartender|receptionist|cashier|"
+           r"caretaker|babysitter|carer|trooper|commando|crusader|conqueror|marauder|outsider|foreigner|settler|villager|islander|commoner|wanderer|"
+           r"adventurer|camper|golfer|sprinter|racer|navigator|mariner|rower|paddler|kayaker|undertaker|digger|executioner|interpreter|translator|"
+           r"announcer|presenter|veterinarian|magistrate|clerk|porter|bellboy|sweeper|roofer|logger|reaper|helper|partner|competitor|opponent|rival|enemy")
 # Sahnede tarifi verilmemiş biri, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
-_KISI_ADI = (rf"(?:(?:{_INSANLAR})s?|stranger|figures?|silhouettes?|neighbou?r|rider|passenger|guards?|crew|friends?|wife|husband|"
-             r"baby|babies|infant|toddler|ghost|double|clone|saints?|angels?|superhero\w*|someone|somebody|another|others?|two of them|"
-             r"mannequins?|scarecrow|armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted|"
+_KISI_ADI = (rf"(?:(?:{_INSANLAR}|{_MESLEK})s?|strangers?|figures?|silhouettes?|neighbou?rs?|riders?|passengers?|crew|friends?|wife|husband|"
+             r"baby|babies|infant|toddler|ghost|(?:his|her|its) double|clone|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
+             r"mannequins?|scarecrow|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted faces?|"
              r"posters?)")
 _BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
 _YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b", re.I)
-# Listede olmayan meslek ("the kidnapper", "a dog walker"): kişi olabilecek her sözcükte soru sorulmaz; bilinen eşyalar ayrılır
-_KISI_EKI = re.compile(r"\b(?:the|an?|another)\s+(?:[\w-]+\s+){0,2}?(?!(?:\w*water|river|tower|corner|shoulder|\w*door|floor|ladder|counter|shutter|gutter|"
-                       r"feather|leather|finger|\w*paper|copper|silver|timber|lever|hammer|trigger|motor|rotor|tractor|elevator|corridor|"
-                       r"radiator|anchor|colou?r|harbou?r|interior|exterior|sensor|monitor|projector|propeller|helicopter|container|trailer|"
-                       r"freighter|steamer|trawler|cooler|burner|boiler|heater|printer|computer|scooter|locker|drawer|cover|rubber|amber|"
-                       r"ember|cinder|boulder|glacier|crater|thunder|weather|winter|summer|center|banner|letter|number|power|chamber|"
-                       r"shelter|border|layer|powder|cylinder|pier|tier|barrier|sweater|slipper|zipper|trouser|pepper|butter|platter|"
-                       r"tiger|spider|otter|beaver|rooster|panther|mist|fist|wrist|waist|twist|upper|lower|inner|outer|bitter|slender|"
-                       r"somber|under|over|after|roller|razor|vapou?r|rumou?r|terror|error|meter|\w+meter|filter|holder|folder|"
-                       r"cluster|chandelier|flower|shower|character|human)\b)[a-z]+(?:er|or|ist|ian|man|woman)s?\b", re.I)
 
 
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
-    if not _INSAN.search(ilk) or k.gercek_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
+    if not (_INSAN.search(ilk) or re.search(rf"\b(?:{_MESLEK})$", k._ad_obegi(tarif), re.I)) or k.gercek_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0
     if not k.COGUL.match(ilk):
         return int(not _YANINDA.search(ilk))        # "a young mother holding her baby son" tek kişi değildir
@@ -99,8 +111,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
     return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
                 or any(m[0].lower() not in adlar or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
-                       for m in _BASKA_KISI.finditer(ozel))         # "carries an old man" kahraman olan "man" değildir
-                or any(m[0].lower().split()[-1] not in adlar for m in _KISI_EKI.finditer(f"{ozel} {dunya}")))
+                       for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
 
 def _ayak_sayilir(bas: str, ozel: str) -> bool:
