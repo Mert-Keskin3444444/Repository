@@ -276,7 +276,7 @@ const yayinAdi = (y) => (y === "video" ? "🖥 Video (16:9)" : "📱 Short (9:16
 const YARDIMCI_MODELLER = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"];
 const YAZAR_MODELLER = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 // Groq'tan JSON ister; model/süre hatasında sıradakine geçer, toplam bütçeyi aşmaz.
-async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7, gecerli = Boolean, butce = AI_BUTCE_MS, modeller = YARDIMCI_MODELLER, dusunme = "low", iz = [], basaran = () => {} } = {}) {
+async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7, gecerli = Boolean, butce = AI_BUTCE_MS, modeller = YARDIMCI_MODELLER, iz = [], basaran = () => {} } = {}) {
   if (!env.GROQ_API_KEY) return null;
   const bitis = Date.now() + butce;
   // Groq ücretsiz sınırı: istek + istenen yanıt dakikada 8000 token'ı aşarsa istek hiç işlenmez (413). Türkçe ≈ 2,9 harf/token.
@@ -300,8 +300,8 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
           temperature,
           max_tokens: enCok,
           response_format: { type: "json_object" },
-          // Düşünme token'ları çıktı sınırını yiyip metni yarıda kesiyordu.
-          reasoning_effort: model.startsWith("qwen/") ? "none" : dusunme,
+          // Düşünme token'ları çıktı sınırını yiyip metni yarıda kesiyor: "medium" ile hikâye turu 4000 token'ı sözcük saymaya harcadı, yanıt boş kaldı.
+          reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
         }),
       });
       const d = await r.json();
@@ -1274,7 +1274,6 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const hikaye = await groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar), {
     maxTokens: 4000,
     temperature: 0.8,
-    dusunme: "medium",
     // Görüntü turuna en az 8 sn kalsın.
     butce: Math.max(butce - 8000, butce / 2),
     modeller: YAZAR_MODELLER,
