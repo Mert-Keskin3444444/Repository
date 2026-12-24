@@ -105,6 +105,42 @@ def test_render_sahneyi_surdurur_ve_kaldigi_yerden_devam_eder(tmp_path, monkeypa
     assert os.path.isfile(yollar[2]) and os.stat(yollar[0]).st_mtime_ns == eski
 
 
+@FFMPEG
+def test_yol_alan_sahnede_ilk_kare_yalniz_ilk_adimlarda_yumusar(tmp_path):
+    """Keskin ilk kare Wan'ı ağır çekime itiyor: hareketin kararlaştığı adımlarda ayrıntısı saklanır, sonra aynen verilir."""
+    Image = pytest.importorskip("PIL.Image")
+    pipe, giren = _minik_pipe(False), []
+    kare = str(tmp_path / "ilk.png")
+    Image.fromarray(np.random.RandomState(0).randint(0, 255, (64, 128, 3), np.uint8)).save(kare)
+    pipe.transformer.patch_embedding.register_forward_pre_hook(lambda m, a: giren.append(a[0].detach().float().numpy().copy()))
+    r.uret(pipe, r.Profil(24, 9, 32, 20, 5.0, None), ["a man walks", "a man walks", "a cat"], "bad", 128, 64, 1,
+           [str(tmp_path / f"p{i}.mp4") for i in range(3)], 20, 5.0, None, "cpu", 0, kareler_ilk=[kare] * 3)
+    giren = giren[-120:]                                    # parça başına 20 adım x 2 (metinli ve metinsiz)
+    puruz = lambda x: float(np.abs(np.diff(x[:, :, 0], axis=-1)).mean())  # noqa: E731
+    ilk, suren, duran = giren[:40], giren[40:80], giren[80:]
+    assert all(puruz(x) < 0.6 * puruz(ilk[-1]) for x in ilk[:4])                    # %10: iki adım
+    assert all(np.array_equal(x[:, :, 0], ilk[-1][:, :, 0]) for x in ilk[4:])       # sonra asıl kare, bit bit
+    for kalan in (suren, duran):                            # süren sahnede dikiş, yol almayan sahnede doku kaybı olmasın
+        assert all(np.array_equal(x[:, :, 0], kalan[-1][:, :, 0]) for x in kalan)
+
+
+@pytest.mark.parametrize("cumle,beklenen", [
+    ("The young man sprints up the wet stone steps of the lighthouse, his boots slamming against the slick surface.", True),
+    ("The man walks briskly across the break room to the door, one step after another.", True),
+    ("Breathing hard, she runs through the rain.", True),
+    ("He hurls his shoulder against the heavy iron door.", False),                  # kapının dokusu silindi
+    ("He runs his fingers along the wall.", False),
+    ("An old man leans on his walking stick.", False),
+    ("He waits as the soldiers march past, watching the children running.", False),
+    ("Droplets tap against the glass, forming a thin stream that runs down.", False)])
+def test_ilk_kare_yalniz_yuruyen_ya_da_kosan_gercek_insanda_yumusar(cumle, beklenen):
+    kalan = " Natural motion at real-time speed. Real live-action film footage. A rugged young man in his twenties."
+    assert r.yol_alir(cumle + kalan) is beklenen
+    assert not r.yol_alir(cumle + kalan.replace("Real live-action film footage", "Hand-painted anime film look"))      # arka plan değişti
+    assert not r.yol_alir(cumle + " Close-up on his face." + kalan)
+    assert not r.yol_alir("It walks across the room. Natural motion. A small round robot with teal lights.")
+
+
 def test_her_sahne_ve_negatif_ayri_kodlanir():
     pipe = _minik_pipe(False)
     k = r.promptlari_kodla(pipe, ["a cat", "a dog", "a cat"], "bad hands", 5.0, "cpu")

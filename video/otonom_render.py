@@ -20,6 +20,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -30,6 +31,7 @@ from typing import NamedTuple
 
 import otonom_dit_hiz
 import otonom_hareket
+from otonom_kareler import CIZIM
 
 VARSAYILAN_MODEL = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 LORA_KLASORLERI = ("/workspace/hf/loras", "/workspace/loras")
@@ -261,6 +263,42 @@ def karosuz_coz(vae) -> None:
     vae.decode = coz
 
 
+# Wan, jilet gibi keskin ve donuk bir ilk kare görünce onu ağır çekimin karesi sayıp videoyu yavaş sürdürüyor. Hareketin hızı
+# çizimin ilk adımlarında kararlaşır: o adımlarda ilk kare yumuşatılmış, sonrakilerde asıl keskin hâliyle verilir (ALG
+# yöntemi). Süre ve adım sayısı değişmez. 24 Aralık 2026, aynı kare, metin ve tohumla 30 adım: koşan adam yaklaşık 1,5 kat hızlandı,
+# yürüyen adam gerçek hıza geldi, yüz ve giysi aynı kaldı (hızlı anlarda görüntü hareketle yumuşar). Omuzla açılan kapının dokusu
+# silindi, animede arka plan değişti: bu yüzden yalnız gerçekçi görüntüde yol alan insana uygulanır.
+YUMUSAK_PAY, YUMUSAK_KAT = 0.1, 2.5
+_YOL_ALAN = re.compile(r"\b(?<!that )(?<!which )(?<!who )(?<!his )(?<!her )(?<!the )(?<!a )(?:runs|running|sprints|sprinting|dashes|dashing|jogs|jogging|"
+                       r"walks|walking|strides|striding|marches|marching|strolls|strolling|trudges|trudging)\b", re.I)
+
+
+def yol_alir(metin: str) -> bool:
+    """Wan metninin ilk cümlesinde gerçekçi bir insan yürüyor ya da koşuyor mu? Yakın plan ve çizim dışarıda kalır."""
+    h = otonom_hareket
+    ilk = h._YAN.split(h._SAHTE_HIZ.sub(" ", (h._cumleler(metin) or [""])[0]))[0]
+    return bool(_YOL_ALAN.search(ilk) and h._INSAN.search(metin) and not CIZIM.search(metin) and not re.search(r"\bclose-up", metin, re.I))
+
+
+def ilk_kare_yumusatici(transformer) -> dict:
+    """transformer'a takılır; dönen sözlükteki "adim" sayısı kadar adımda ilk karenin ince ayrıntısını modelden saklar."""
+    import torch.nn.functional as F
+
+    durum = {"adim": 0}
+
+    def once(_modul, args, kw):
+        if durum["adim"] <= 0:
+            return None
+        h = kw["hidden_states"].clone()
+        z = h[:, :, 0].float()
+        kucuk = F.interpolate(z, size=[max(1, round(n / YUMUSAK_KAT)) for n in z.shape[-2:]], mode="bilinear", antialias=True)
+        h[:, :, 0] = F.interpolate(kucuk, size=z.shape[-2:], mode="bilinear").to(h.dtype)
+        return args, {**kw, "hidden_states": h}
+
+    transformer.register_forward_pre_hook(once, with_kwargs=True)
+    return durum
+
+
 def ilk_kare(i: int, promptlar, yollar, kareler_ilk, zincir: bool) -> tuple[str | None, str]:
     """(parçanın başlayacağı resim, açıklama). Aynı çekimin devamı > sahnenin kendi karesi > zincir > metin."""
     son = yollar[i - 1] + ".son.png" if i else ""
@@ -307,6 +345,7 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
         try:
             i2v = WanImageToVideoPipeline(**pipe.components, expand_timesteps=True)
             i2v.set_progress_bar_config(disable=True)
+            yumusak = ilk_kare_yumusatici(i2v.transformer)
         except TypeError as exc:        # eski diffusers: parçalar bağımsız üretilir, iş düşmez
             print(f"[otonom_render] UYARI: sahne devamı kapalı, diffusers güncel değil: {exc}", flush=True)
     if i2v is None and (kareler_ilk or zincir):
@@ -331,7 +370,13 @@ def uret(pipe, profil: Profil, promptlar: list[str], negatif: str, w: int, h: in
             baslangic, tur = ilk_kare(i, promptlar, yollar, kareler_ilk, zincir) if i2v is not None else (None, "metinden")
             with torch.inference_mode():
                 if baslangic:
-                    kareler = i2v(image=Image.open(baslangic).convert("RGB"), **kw).frames[0]
+                    # Süren sahnenin son karesinde hareket zaten var: orası yumuşatılırsa dikiş görünür
+                    yumusak["adim"] = max(1, round(YUMUSAK_PAY * adim)) if tur != "devam" and yol_alir(prompt) else 0
+
+                    def adim_bitti(_pipe, _no, _t, geri):
+                        yumusak["adim"] -= 1
+                        return geri
+                    kareler = i2v(image=Image.open(baslangic).convert("RGB"), callback_on_step_end=adim_bitti, **kw).frames[0]
                 else:
                     kareler = pipe(**kw).frames[0]
             if len(kareler) != profil.kare:
@@ -385,7 +430,7 @@ def main() -> int:
     metin = otonom_hareket.hareket_metni(promptlar, bool(kareler_ilk))      # görünüm ilk karede varsa Wan'a kısa eylem metni gider
     promptlar = [metin[p] for p in promptlar]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in kareler_ilk] if kareler_ilk else a.zincir
-    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak]).encode()).hexdigest()[:8]
+    ozet = hashlib.sha1(json.dumps([model_id, promptlar, negatif, w, h, a.seed, adim, cfg, kaynak, YUMUSAK_PAY, YUMUSAK_KAT]).encode()).hexdigest()[:8]
     os.makedirs(a.out_dir, exist_ok=True)
     kok = f"otonom_chunk_{a.etiket or int(time.time())}_{ozet}"
     yollar = [os.path.abspath(os.path.join(a.out_dir, f"{kok}_{i:02d}.mp4")) for i in range(len(promptlar))]
