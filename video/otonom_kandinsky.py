@@ -2,8 +2,8 @@
 """Kandinsky 6.0 Pro Distill (29B, MIT) ile sahne parçaları. Varsayılan kapalı: MERT_VIDEO_MODEL=kandinsky açar.
 
 A40'ta aynı kareler ve tohumla Wan'a karşı ölçüldü (24 Aralık): koşu gerçek hızda, beden ve yüz dağılmıyor; parça başına ~500 sn,
-kartta tepe 44 GB, 480x864 çizim. Mekân onda da kayabiliyor (kapı çoğaldı, liman binaya döndü). Kendi ürettiği ses videoya girmez,
-parçanın yanına <parça>.ses.wav olarak yazılır: söz, müzik ve ortam sesi otonom_audio'nun mikserinden gelir.
+kartta tepe 44 GB, 480x864 çizim. Kendi ürettiği ses videoya girmez, parçanın yanına <parça>.ses.wav olarak yazılır:
+söz, müzik ve ortam sesi otonom_audio'nun mikserinden gelir.
 
 uret() üretim hattında çalışır; bu dosyayı --isler ile Kandinsky'nin kendi python'u çalıştırır ve model bir kez yüklenir.
 Kurulum: runpod/kandinsky_kurulum.sh. Üretim hiçbir şey indirmez; kurulu değilse iş Wan ile sürer.
@@ -26,6 +26,9 @@ ORTAM = {"KANDINSKY_HOME": EV, "HF_HOME": "/workspace/hf"}
 AYAR = ("rtx-4090", "pro-distill", "int8")
 # Resimden video için eğitilen yol. Varsayılanında damıtılmış model resmi yok sayıp metinden çizer.
 RESIM_YOLU = "tail_cond_first_frame"
+# Kandinsky zaten gerçek hızda oynar. Wan için yazılan "kamera eylemle gider" sözü onda kamerayı gezdirip mekânı yeniden çizdiriyordu.
+MEKAN = (" The place never changes: every building, door and object in the background stays exactly where it is and looks the same "
+         "from start to end.")
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
 
@@ -44,6 +47,16 @@ def hazir() -> bool:
             and any(glob.glob(d + "/snapshots/*/transformer/*.safetensors") and not glob.glob(d + "/blobs/*.incomplete") for d in depo))
 
 
+def mekani_sabitle(metin: str) -> str:
+    """Wan'a giden metindeki kamera sözünün yerine mekânın değişmediğini söyler; o söz yoksa tempo cümlesinin ardına ekler."""
+    import otonom_hareket as h
+
+    if h.KAMERA_TEMPO in metin:
+        return metin.replace(h.KAMERA_TEMPO, MEKAN)
+    tempo = next((t for t in (h.SAKIN_TEMPO, h.TEMPO.removesuffix(h.KAMERA_TEMPO)) if t in metin), "")
+    return metin.replace(tempo, tempo + MEKAN) if tempo else metin + MEKAN
+
+
 def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str) -> list[dict]:
     """Parça başına {metin, kare, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
     kare None ise parça bir önceki parçanın son karesinden sürer."""
@@ -51,7 +64,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     import otonom_render as render
 
     promptlar = render.parca_promptlari(prompt, parca)
-    metin = otonom_hareket.hareket_metni(promptlar)
+    metin = {p: mekani_sabitle(m) for p, m in otonom_hareket.hareket_metni(promptlar).items()}
     cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))["kareler"]
     ilk = [cizim[s] for s in render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk]
@@ -82,13 +95,16 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
 
 
 def boru_hatti():
-    """Hazır yerleşimler 50 GB'lık podda bellekten taşar: bellek sabitlenmez, metin modeli işi bitince bırakılır."""
+    """Hazır yerleşimler 50 GB'lık podda bellekten taşar: bellek sabitlenmez, metin modeli işi bitince bırakılır.
+    Modelin metin güzelleştiricisi kapalıdır: metne "kamera geri çekilip bütün limanı gösterir" gibi sözler ekliyor, kapı çoğalıyor ve arkada
+    ikinci bir fener kulesi beliriyordu. Kapalıyken aynı kare ve tohumla mekân sabit kaldı (24 Aralık)."""
     from kandinsky.pipeline import factory
     from kandinsky.pipeline.config import load_config
 
     cfg = load_config(list(AYAR))
     cfg = cfg.model_copy(update={"offload": cfg.offload.model_copy(update={"strategy": "module", "pin_memory": False}),
-                                 "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True})})
+                                 "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True}),
+                                 "beautifier": cfg.beautifier.model_copy(update={"name": "none"})})
     return factory._build_pipeline(cfg, "cuda", None, offload_strategy="module")
 
 
