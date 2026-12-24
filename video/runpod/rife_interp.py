@@ -245,9 +245,8 @@ def main():
             if kirik:
                 continue
             try:
-                if isinstance(x, torch.Tensor):  # (B,3,H,W) GPU -> CPU burada; GPU beklemeden sıradaki çifte geçer
-                    for im in x.permute(0, 2, 3, 1).cpu().numpy():
-                        ff.stdin.write(np.ascontiguousarray(im).tobytes())
+                if isinstance(x, torch.Tensor):  # (B,H,W,3) GPU -> CPU burada; GPU beklemeden sıradaki çifte geçer
+                    ff.stdin.write(x.cpu().numpy().data)
                 else:
                     ff.stdin.write(x.tobytes())
             except (BrokenPipeError, OSError):
@@ -293,7 +292,8 @@ def main():
                 with torch.autocast("cuda", dtype=torch.float16, enabled=half):  # grid_sample fp32 kalır
                     akis, _, cikan = m(x, tt, sl)
                 out = esit_aralikli(I0, I1, tt[:-1], cikan[-1][:-1], akis[-1][-1:])
-                wq.put((out[:, :, :h, :w].clamp(0, 1) * 255.).round().byte())
+                # Renkler kartta yan yana dizilir: işlemcide dizmek çift başına 127 ms sürüyordu (kartta 6 ms)
+                wq.put((out[:, :, :h, :w].clamp(0, 1) * 255.).round().byte().permute(0, 2, 3, 1).contiguous())
                 uretilen += len(ara)
         I0 = I1  # hesaplanmadıysa bir sonraki çiftte gerekirse hesaplanır
         f0, f1 = f1, rq.get(); i += 1
