@@ -289,6 +289,28 @@ test("durdurulamayan pod 'durduruldu' diye raporlanmaz", async () => {
   assert.match(b.son().text, /DURDURULAMADI/);
 });
 
+test("pod sözü geçse de pod komutu olmayan cümle pod açmaz veya kapatmaz", async () => {
+  const ulasilamaz = () => { throw new Error("asistan yok"); };
+  const degisti = (b) => b.kayit.gql.some((g) => g.query.includes("mutation")) || b.acti();
+  for (const soz of ["bütün işleri bitir", "hepsini bitir", "bütün sesleri kapat", "tüm yazıları kes", "kuyruktaki bütün videoları bitir", "makineyi durdur diye bağıran işçi videosu yap"]) {
+    for (const groq of [() => ({ action: "sohbet" }), ulasilamaz]) {
+      const b = kur({ pods: [acikPod], groq });
+      await b.yaz(soz);
+      assert.ok(!degisti(b), soz);
+    }
+  }
+  for (const soz of ["gpu on dakika çalışsın", "bana güzel bir konu bul"]) {
+    const b = kur({ pods: [], groq: ulasilamaz });
+    await b.yaz(soz);
+    assert.ok(!degisti(b), soz);
+  }
+  for (const soz of ["hepsini kapat", "bütün podları durdur", "vds kapat", "podları kapat", "podu kapatır mısın hemen lütfen"]) {
+    const b = kur({ pods: [acikPod], groq: ulasilamaz });
+    await b.yaz(soz);
+    assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")), soz);
+  }
+});
+
 test("pod hakkında soru sormak pod açmaz veya kapatmaz", async () => {
   for (const soru of ["pod açık mı", "pod kapalı mı", "pod neden kapandı"]) {
     const b = kur({ pods: [acikPod], groq: () => ({ action: "podlar" }) });

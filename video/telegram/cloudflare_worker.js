@@ -3244,7 +3244,15 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
 }
 
 // Konu sayılmayan sözler: "video yap", "fikir ver" konusuz istektir, konusu "yap" olan iş açmamalı; asistan yanıtlar.
-const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun)$/;
+const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun|anlat|oner|onerir|uretir|yazar|yapar|verir|bulur|dusun|goster|gonder|guzel|iyi|ilginc|farkli|baska|guncel)$/;
+
+// Pod açan ve kapatan söz yalnız bunlardan oluşur. Başka kelime varsa söz pod hakkında değildir: "bütün işleri bitir" üretimi
+// bitirmek, "bütün sesleri kapat" videonun sesi, "gpu on dakika çalışsın" süredir; onları asistan okur.
+const POD_ADI = "pod(?:u|lar|lari|larin|larimi|umu)?|pdl|pd|sunucu(?:yu|lar|lari)?|makine(?:yi|ler|leri)?|vds(?:yi|ler|leri)?|gpu(?:yu|lar|lari)?|a40";
+const POD_SOZU = new RegExp(
+  `^(?:${POD_ADI}|kpt|kapa|kapat(?:in|ir|sana)?|durdur(?:un|sana)?|off|stop|kes|bitir|ac|acar|acin|acsana|baslat(?:in|ir|sana)?|calistir(?:in|ir|sana)?|on|start|` +
+    "heps\\w*|tum|tumunu|butun|all|her|sey\\w*|hersey\\w*|i|u|yi|yu|bir|su|o|bu|bunu|sunu|onu|ya|artik|hemen|simdi|lutfen|acil|hadi|tamam|bana|sen|abi|kanka|misin|musun|tekrar|yeniden)$"
+);
 
 function detectNaturalIntent(text) {
   const t = text
@@ -3296,12 +3304,15 @@ function detectNaturalIntent(text) {
   const soru = /\b(mi|mu|midir|acik|kapali|neden|niye|nasil|kac|hangi|ne)\b/.test(t);
   const kapatFiil = /\b(kpt|kapa|kapat(in|ir|sana)?|durdur(un|sana)?|off|stop|kes|bitir)\b/.test(t);
   const acFiil = /\b(ac|acar|acin|acsana|baslat(in|ir|sana)?|calistir(in|ir|sana)?|on|start)\b/.test(t);
-  const makine = /\b(pod|podu|pdl|pd|sunucu|sunucuyu|makine|makineyi|vds|gpu|a40)\b/.test(t);
-  if (!soru && kapatFiil && /\b(heps\w*|tum|butun|all|her\s*sey\w*)\b/.test(t)) return "/hepsinikapat";
-  if (!soru && kapatFiil && makine) return "/kapat";
-  if (!soru && acFiil && makine && !/\b(yeni|ek|baska)\b/.test(t)) return "/ac";
+  const makine = new RegExp(`\\b(?:${POD_ADI})\\b`).test(t);
+  const emir = !soru && t.split(" ").every((k) => POD_SOZU.test(k));
+  // "Hepsini bitir" kuyruktakileri tamamla demek de olabilir: pod adı geçmiyorsa kapatma sayılmaz
+  if (emir && kapatFiil && /\b(heps\w*|tum|tumunu|butun|all|her\s*sey\w*)\b/.test(t) && (makine || !/\b(kes|bitir)\b/.test(t))) return "/hepsinikapat";
+  if (emir && kapatFiil && makine) return "/kapat";
+  if (emir && acFiil && makine) return "/ac";
   if (/\b(yeni|ek|baska)\b.*\b(pod|pdl|vds|makine)\b/.test(t)) return "/yeni_pod";
   if (/\b(pod|pdl|vds|makine)\b.*\b(sil|temizle|yok et|kaldir)\b/.test(t)) return "/sil_liste";
+  if (!soru && makine && (kapatFiil || acFiil)) return "/podlar"; // "podu kapat fatura yazmasın": ne istendiği belirsiz, düğmeler ekrana gelir
   if (/\b(pod|pdl|pd|sunucu|makine|vds|aktif|calisan)\b/.test(t) && /\b(gost|list|durm|durum|ne|var|acik|kapali|bak|kac)/.test(t)) return "/podlar";
   // "Para bulsun sonda" videoya dair bir dilektir, bakiye ekranı değil: asistan yanıtlar. "Yapabilirsin", "misin" dilek değildir.
   if (t.split(" ").some((k) => /..s[iu]n(?:lar|ler)?$/.test(k) && !/^(?:m[iu]s[iu]n|nasilsin|degilsin|\w*[aeiou]\w+[aeiou]rs[iu]n|\w+yorsun)$/.test(k))) return null;
@@ -3323,7 +3334,7 @@ function detectNaturalIntent(text) {
     const atla = uret.split(" ").length;
     return konulu(atla) ? `/uret ${kalan(atla)}` : null;
   }
-  if (/^(ara|arastir|google|bul|internetten)\b/.test(t) && t.split(/\s+/).length >= 2) {
+  if (/^(ara|arastir|google|bul|internetten)\b/.test(t) && konulu(1)) {
     return `/ara ${text.split(/\s+/).slice(1).join(" ")}`;
   }
   if (/^(senaryo|snr|hikaye|fikir)\b/.test(t) && konulu(1)) return `/senaryo ${kalan(1)}`;
