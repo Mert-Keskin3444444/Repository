@@ -37,14 +37,18 @@ export function hikayeSirasi(liste, secimler = []) {
   });
 }
 
-/** Son `gun` günün filme girebilecek bölümleri, eskiden yeniye. Sınırı aşarsa en eskiler düşer. */
+/** /tekrar ile yeniden üretilen video eskisiyle aynı bölümdür: ikisi birden filme girerse aynı hikâye iki kez oynar. */
+const ayniBolum = (x, y) => (x.dizi && y.dizi ? x.dizi.id === y.dizi.id && x.dizi.bolum === y.dizi.bolum : Boolean(x.baslik) && x.baslik === y.baslik);
+const yenisiVar = (secili, k) => secili.some((x) => x !== k && ayniBolum(x, k));
+
+/** Son `gun` günün filme girebilecek bölümleri, eskiden yeniye. Sınırı aşarsa en eskiler, aynı bölümün önceki üretimi düşer. */
 async function bolumler(o, gun) {
   const [gecmis, haric, secimler] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, HARIC, []), oku(o, "secimler", [])]);
   const adaylar = gecmis.filter((k) => k.durum !== "hata" && !String(k.id).startsWith("film_") && k.ts >= Date.now() - gun * 86400000).sort((x, y) => y.ts - x.ts).slice(0, EN_COK_BOLUM);
   const secili = [];
   let sigmayan = 0;
   for (const k of adaylar) {
-    if (haric.includes(k.id)) continue;
+    if (haric.includes(k.id) || yenisiVar(secili, k)) continue;
     if (topla(secili) + bolumSn(k) <= EN_COK_SN) secili.push(k);
     else sigmayan++;
   }
@@ -62,11 +66,11 @@ async function filmEkrani(o, gun) {
   const icinde = new Set(secili.map((k) => k.id));
   const s = ["🎞 UZUN VİDEO", `Son ${gun} günün bölümleri yeniden üretilmeden tek filmde birleşir.`, ""];
   if (!hepsi.length) s.push("Bu sürede biten video yok.");
-  hepsi.forEach((k, i) => s.push(`${icinde.has(k.id) ? "✅" : "▫️"} ${i + 1}. ${kisa(k.baslik, 60)} • ${bolumSn(k)} sn`));
+  hepsi.forEach((k, i) => s.push(`${icinde.has(k.id) ? "✅" : "▫️"} ${i + 1}. ${kisa(k.baslik, 60)} • ${bolumSn(k)} sn${yenisiVar(secili, k) ? " • yenisi filmde" : ""}`));
   if (secili.length) s.push("", `Film: ${secili.length} bölüm, yaklaşık ${sureYaz(topla(secili))}. Bölümü çıkarmak veya geri almak için numarasına dokun.`);
   if (sigmayan) s.push(`ℹ️ ${sigmayan} eski bölüm sığmadı: film en çok ${EN_COK_SN / 60} dakika olabilir.`);
   if (secili.length < 2) s.push("", "Film için en az 2 bölüm gerekiyor.");
-  const numaralar = hepsi.map((k, i) => ({ text: `${icinde.has(k.id) ? "✅" : "▫️"} ${i + 1}`, callback_data: `/film_sec ${k.id} ${gun}` }));
+  const numaralar = hepsi.flatMap((k, i) => (!icinde.has(k.id) && yenisiVar(secili, k) ? [] : [{ text: `${icinde.has(k.id) ? "✅" : "▫️"} ${i + 1}`, callback_data: `/film_sec ${k.id} ${gun}` }]));
   await o.a.tgRender(o.env.TELEGRAM_BOT_TOKEN, o.chatId, o.messageId, s.join("\n"), {
     inline_keyboard: [
       ...Array.from({ length: Math.ceil(numaralar.length / 5) }, (_, i) => numaralar.slice(i * 5, i * 5 + 5)),

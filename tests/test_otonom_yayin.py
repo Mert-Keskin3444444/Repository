@@ -109,6 +109,22 @@ def test_manuel_modda_gizli_yuklenir(monkeypatch, otomatik, gizlilik, yorum):
     assert s["ok"] and meta[0]["status"]["privacyStatus"] == gizlilik and len(yorumlar) == yorum
 
 
+@pytest.mark.parametrize("dikey", [True, False])
+def test_short_kapagi_icin_erken_uyari_verilmez(monkeypatch, tmp_path, dikey):
+    """Short kapağını bot video işlenince takar; ilk denemenin reddi kusur değildir. Yatay videoda ikinci deneme yoktur."""
+    v = tmp_path / "v.mp4"
+    (tmp_path / "v.mp4.kapak.jpg").write_bytes(b"jpg")
+
+    def reddet(*a, **k):
+        raise urllib.error.HTTPError("u", 400, "x", {}, io.BytesIO(b"{}"))
+
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda *a: "VID")
+    monkeypatch.setattr(y, "_istek", reddet)
+    s = y.youtube_yayinla(str(v), y.is_metinleri(YENI), dikey, False)
+    assert s["ok"] and any("kapak" in u for u in s["uyarilar"]) is not dikey
+
+
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
 def test_kapak_dikey_karede_uretilir(tmp_path):
     v, k = str(tmp_path / "v.mp4"), str(tmp_path / "k.jpg")
