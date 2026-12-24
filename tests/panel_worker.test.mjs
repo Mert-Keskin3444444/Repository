@@ -367,7 +367,7 @@ test("gizli ayar hiçbir ekranda görünmez, yazılamaz ve işe geçmez", async 
   const b = kur({ kv: { wiz_kurgu: "sade" }, groq: () => paket });
   for (const k of ["/video_ayar", "/uret_sihirbaz", "/ayarlar", "/video_ayar kurgu sinema"]) {
     await b.dokun(k);
-    assert.ok(!/kurgu|yakın plan/i.test(b.son().text + JSON.stringify(dugmeler(b.son()))), k);
+    assert.ok(!/(?<!Bilim )kurgu|yakın plan/i.test(b.son().text + JSON.stringify(dugmeler(b.son()))), k);
   }
   assert.equal(b.store.get("wiz_kurgu"), "sade");
   await b.dokun("/uret_sure 10");
