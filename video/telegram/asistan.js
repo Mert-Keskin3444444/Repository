@@ -70,7 +70,7 @@ async function durumOku(o) {
     o.a.kvGet(o.env, "otofabrika_mode"), o.a.kvGet(o.env, "otofabrika_kalan", "0"), oku(o, "yayin_plani", []), o.a.sihirbazAyar(o.env), dizileriOku(o),
     oku(o, "asistan_yazilan", []), oku(o, "asistan_bekleyen", []),
   ]);
-  const uretiyor = uretiyorMu(u) && (!h || h.acik.length > 0);
+  const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0);
   return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz, diziler, taslaklar: taslaklar(yazilan, bekleyen, kuyruk) };
 }
 
@@ -84,7 +84,7 @@ function durumMetni(d) {
   const ort = ortalama(d.gecmis);
   return [
     `Saat: ${new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "full", timeStyle: "short" })} (${new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 16).replace("T", " ")})`,
-    d.h ? `Bakiye: ${para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus === "RUNNING" ? "AÇIK" : "kapalı"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
+    d.h ? `Bakiye: ${para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus !== "RUNNING" ? "kapalı" : d.h.uretim.includes(p) ? "AÇIK" : "AÇIK (kuyruğu üretmiyor)"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
     d.u ? `Şu an üretiliyor: ${d.u.id} ${tirnak(d.u.baslik)} %${yuzde(d.u.asama)} (${d.u.asama})` : "Şu an üretim yok.",
     ort ? `Video başına ortalama: ${ort.dk.toFixed(0)} dk, ${para(ort.usd)}` : "",
     `Yayın modu: ${d.mod === "auto" ? "otomatik (biten video herkese açılır)" : "onaylı"}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,
@@ -403,7 +403,7 @@ const ISLER = {
       const acik = d.h?.acik || [];
       const p = acik.find((x) => x.id === v.id) || (acik.length === 1 && !v.id ? acik[0] : null);
       if (!p) return { hata: !d.h ? "RunPod şu an yanıt vermiyor." : acik.length ? "Birden fazla pod açık, hangisi olduğunu yaz." : "Zaten açık pod yok." };
-      return { metin: `🛑 Pod kapatılacak: ${p.name}${d.u ? `. Şu an üretilen ${tirnak(d.u.baslik)} yarıda kalır` : ""}`, komut: `/kapat ${p.id}`, onay: `🛑 Kapat: ${kisa(p.name, 28)}` };
+      return { metin: `🛑 Pod kapatılacak: ${p.name}${d.u && d.h.uretim.includes(p) ? `. Şu an üretilen ${tirnak(d.u.baslik)} yarıda kalır` : ""}`, komut: `/kapat ${p.id}`, onay: `🛑 Kapat: ${kisa(p.name, 28)}` };
     },
   },
   hepsini_kapat: { ne: "bütün podları kapatır", hazirla: (o, v, d) => ({ metin: `🛑 Bütün podlar kapatılacak${d.u ? `. Şu an üretilen ${tirnak(d.u.baslik)} yarıda kalır` : ""}`, komut: "/hepsinikapat", onay: "🛑 Hepsini Kapat" }) },

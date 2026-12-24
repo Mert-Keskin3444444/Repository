@@ -345,7 +345,7 @@ function sahneCiz() {
   const u = D.uretim;
   govde.classList.toggle("uretiyor", Boolean(u));
   $("manset").textContent = u ? "Çekim sürüyor" : "Bugün ne çekiyoruz?";
-  $("alt-manset").textContent = u ? `${u.baslik}. ${u.asama || ""}` : D.pod?.liste.some((p) => p.acik) ? "Pod açık, sıradaki işi bekliyor. İş gelmezse kendini kapatır." : "Konuyu sen yaz ya da her şeye yapay zekâ karar versin. Pod, sen başlatmadan açılmaz.";
+  $("alt-manset").textContent = u ? `${u.baslik}. ${u.asama || ""}` : D.pod?.liste.some((p) => p.uretim) ? "Pod açık, sıradaki işi bekliyor. İş gelmezse kendini kapatır." : "Konuyu sen yaz ya da her şeye yapay zekâ karar versin. Pod, sen başlatmadan açılmaz.";
   const n = D.kuyruk.length;
   $("sayac-sayi").replaceChildren(String(u ? u.yuzde : n), u ? h("small", null, "%") : "");
   $("sayac-yazi").textContent = u ? "tamamlandı" : n ? "iş sırada" : "kuyruk boş";
@@ -362,9 +362,9 @@ const toplamTahmin = () => {
 function baslatKarti() {
   const n = D.kuyruk.length;
   if (!n || D.uretim) return null;
-  const acik = D.pod?.liste.some((p) => p.acik);
+  const ureten = D.pod?.liste.some((p) => p.uretim);
   return h(".baslat", null,
-    h("div", null, h("strong", null, `${n} iş çekime hazır`), h("span", null, `${toplamTahmin()} ${acik ? "Pod zaten açık." : "Kuyruk bitince pod kendini kapatır."}`)),
+    h("div", null, h("strong", null, `${n} iş çekime hazır`), h("span", null, `${toplamTahmin()} ${ureten ? "Pod zaten açık." : "Kuyruk bitince pod kendini kapatır."}`)),
     h("button.dugme", { onclick: async (e) => {
       const d = e.currentTarget;
       if (await sor("Pod açılsın mı?", `Bakiyen: ${D.pod ? para(D.pod.bakiye) : "okunamadı"}. Pod açık kaldığı sürece saatlik ücret yazar. ${toplamTahmin()}`, "Podu aç ve üret")) komut(d, "/uret_baslat");
@@ -751,9 +751,9 @@ function ayarlar() {
   const pod = (p) => satir(p.ad, `${p.gpu}, ${para(p.ucret)}/saat${p.acik ? (p.acikSn ? `, ${Math.round(p.acikSn / 60)} dakikadır açık` : ", açılıyor") : ", kapalı"}${p.yuk === null ? "" : `, GPU yükü %${p.yuk}`}`,
     p.acik ? h("button.dugme.kirmizi.kucuk", { onclick: async (e) => {
       const d = e.currentTarget;
-      if (await sor("Pod kapatılsın mı?", D.uretim ? `Şu an çekilen video yarıda kalır: ${D.uretim.baslik}` : "Ücret yazmayı durdurur, dosyaların kalır.", "Podu kapat", true)) komut(d, `/kapat ${p.id} evet`);
+      if (await sor("Pod kapatılsın mı?", D.uretim && p.uretim ? `Şu an çekilen video yarıda kalır: ${D.uretim.baslik}` : "Ücret yazmayı durdurur, dosyaların kalır.", "Podu kapat", true)) komut(d, `/kapat ${p.id} evet`);
     } }, "Kapat") : null);
-  const acik = D.pod?.liste.filter((p) => p.acik) || [];
+  const ureten = D.pod?.liste.some((p) => p.uretim);
   const fabrika = async (n, d) => {
     if (await sor(`${n} video art arda üretilsin mi?`, "Konuları, senaryoları ve tarzları AI seçer. Pod hemen açılır; istediğin adet bitince ya da bakiye 2 doların altına inince durur.", "Podu aç ve başlat")) komut(d, `/otofabrika ac ${n}`, `Oto-Fabrika ${n} video için başladı.`);
   };
@@ -771,7 +771,7 @@ function ayarlar() {
     h("section", null, h("h2.orta", null, "Pod ve üretim"),
       D.pod ? satir("RunPod bakiyesi", `${para(D.pod.bakiye)}, şu an saatte ${para(D.pod.saatlik)} harcanıyor.`, h("a.dugme.sade.kucuk", { href: "https://www.runpod.io/console/user/billing", target: "_blank", rel: "noopener" }, "Bakiye yükle")) : satir("RunPod yanıt vermiyor", "Pod durumu okunamadı, birazdan yeniden denenecek."),
       D.pod && (D.pod.liste.length ? D.pod.liste.map(pod) : satir("Pod", "Açık pod yok. Üretimi başlatınca açılır, iş bitince kapanır.")),
-      acik.length ? satir("Poddaki videolar", "Pod açıkken ham dosyaları izle ve indir.", h("button.dugme.sade.kucuk", { onclick: (e) => {
+      ureten ? satir("Poddaki videolar", "Pod açıkken ham dosyaları izle ve indir.", h("button.dugme.sade.kucuk", { onclick: (e) => {
         const pencere = window.open("", "_blank"); // tarayıcı, bekledikten sonra açılan pencereyi engeller
         calis(e.currentTarget, async () => {
           const r = await api("komut", { komut: "/link" });
@@ -780,7 +780,7 @@ function ayarlar() {
           else { pencere?.close(); haber(adres ? "Tarayıcı yeni pencereyi engelledi." : r.mesaj, false); }
         });
       } }, "Aç")) : null,
-      satir("Oto-Fabrika", D.fabrika ? (acik.length || !D.pod ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : `Pod kapalı, ${D.fabrika} video bekliyor. Pod açılınca sürer.`) : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
+      satir("Oto-Fabrika", D.fabrika ? (ureten || !D.pod ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : `Pod kapalı, ${D.fabrika} video bekliyor. Pod açılınca sürer.`) : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
     h("section", null, h("h2.orta", null, "Sistem"),
       satir("Bağlantılar", "Telegram, RunPod, YouTube ve senaryo servisini dener.", h("button.dugme.sade.kucuk", { onclick: (e) => calis(e.currentTarget, async () => {
         const r = await api("komut", { komut: "/sistem" });

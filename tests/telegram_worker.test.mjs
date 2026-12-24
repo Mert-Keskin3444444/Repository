@@ -166,6 +166,46 @@ test("açık pod varken ikinci pod açılmaz", async () => {
   assert.equal(b.acti(), false);
 });
 
+test("deneme podu açıkken üretim başladı denmez; ikinci pod yalnız kendi düğmesiyle açılır", async () => {
+  const deneme = { id: "deneme1", name: "kalite-kiyas", desiredStatus: "RUNNING" };
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]), uretim_durum: JSON.stringify({ id: "a", baslik: "B", asama: "2/7", ts: Date.now() }) };
+  const b = kur({ pods: [deneme], kv });
+  await b.dokun("/panel");
+  assert.ok(!b.son().text.includes("Şu an üretiliyor") && dugmeler(b.son()).some((d) => d.callback_data === "/uret_baslat"));
+  await b.dokun("/uret_baslat");
+  assert.match(b.son().text, /^⚠️ Üretim başlamadı.*kalite-kiyas/);
+  assert.equal(dugmeler(b.son()).at(-1).callback_data, "/uret_baslat ikinci");
+  await b.dokun("/otofabrika ac 3");
+  assert.match(b.son().text, /pod kapalı, 3 video bekliyor/);
+  assert.ok(dugmeler(b.son()).some((d) => d.callback_data === "/otofabrika ac 3 ikinci"));
+  await b.dokun("/video_durum");
+  assert.ok(b.son().text.includes("üretmiyor") && !b.son().text.includes("Üretilen:"));
+  assert.equal(b.acti(), false);
+  await b.dokun("/uret_baslat ikinci");
+  assert.equal(b.acti(), true);
+  assert.match(b.son().text, /^🟢 Yeni A40 pod açıldı/);
+  const f = kur({ pods: [deneme], kv });
+  await f.dokun("/otofabrika ac 3 ikinci");
+  assert.equal(f.acti(), true);
+});
+
+test("başka adla açılan üretim podu nabzından tanınır, yanında ikinci pod açılmaz", async () => {
+  const b = kur({ pods: [{ id: "elle1", name: "reymantis", desiredStatus: "RUNNING" }], kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]), "pod_nabiz:elle1": String(Date.now() - 60000) } });
+  await b.dokun("/uret_baslat ikinci");
+  assert.ok(b.son().text.includes("Pod zaten açık") && !b.acti());
+});
+
+test("deneme podunu kapatmak süren üretimi yarıda kaldı saymaz", async () => {
+  const pods = [{ id: "deneme1", name: "kalite-kiyas", desiredStatus: "RUNNING" }, acikPod];
+  const kv = { uretim_durum: JSON.stringify({ id: "a", baslik: "B", ts: Date.now() }) };
+  const b = kur({ pods, kv });
+  await b.dokun("/kapat deneme1");
+  assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")) && b.store.has("uretim_durum"));
+  const c = kur({ pods, kv });
+  await c.dokun("/kapat canli9");
+  assert.ok(c.son().text.includes("yarıda kalır") && !c.kayit.gql.some((g) => g.query.includes("podStop")));
+});
+
 test("Podu Aç ve Üret: kuyruk boşsa pod açmaz, iş varsa açar", async () => {
   const bos = kur();
   await bos.dokun("/uret_baslat");

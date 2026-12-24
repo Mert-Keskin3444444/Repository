@@ -157,13 +157,13 @@ async function yayinModuEkrani(o, secim) {
   );
 }
 
-async function fabrikaEkrani(o, secim, adet) {
+async function fabrikaEkrani(o, secim, adet, ikinci) {
   const { env, a } = o;
   let pod = null;
   if (/^(ac|on)$/.test(secim)) {
     await env.CHAT_MEMORY.put("otofabrika_kalan", String(Math.min(5, Math.max(1, Number(adet) || 1))));
     await env.CHAT_MEMORY.put("otofabrika_mode", "on");
-    pod = await a.uretimPoduAc(env);
+    pod = await a.uretimPoduAc(env, ikinci === "ikinci");
   } else if (/^(kapat|off)$/.test(secim)) {
     await env.CHAT_MEMORY.put("otofabrika_mode", "off");
     await env.CHAT_MEMORY.put("otofabrika_kalan", "0");
@@ -171,7 +171,7 @@ async function fabrikaEkrani(o, secim, adet) {
   const [mod, kalanHam, ayar, h] = await Promise.all([a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"), a.sihirbazAyar(env), pod ? null : hesap(o)]);
   const kalan = mod === "on" ? Number(kalanHam) || 0 : 0;
   // İzin verilmiş ama pod kapalıysa hiçbir şey üretilmiyordur; "çalışıyor" demek yanıltır.
-  const podAcik = pod ? pod.ok : !h || h.acik.length > 0;
+  const podAcik = pod ? pod.ok : !h || h.uretim.length > 0;
   await ciz(
     o,
     [
@@ -186,6 +186,7 @@ async function fabrikaEkrani(o, secim, adet) {
     ],
     [
       kalan && !podAcik ? [dugme(`▶️ Podu Aç, ${kalan} Videoyu Üret`, `/otofabrika ac ${kalan}`, "success")] : null,
+      pod?.ikinci ? [dugme("▶️ İkinci Podla Üret", `/otofabrika ac ${kalan} ikinci`)] : null,
       [1, 3, 5].map((n) => dugme(`▶️ ${n} video`, `/otofabrika ac ${n}`)),
       [...(kalan ? [dugme("🛑 Durdur", "/otofabrika kapat", "danger")] : []), dugme("🎛 Video Ayarları", "/video_ayar")],
       [dugme("⬅ Video Menüsü", "/kat_video"), ANA],
@@ -198,9 +199,9 @@ const secenekler = (alan) => Object.values(VIDEO_AYAR[alan].degerler).map((d) =>
 
 /** Ayar komutuysa çalıştırıp true döner. */
 export async function ayarKomutu(cmd, parts, o) {
-  const [, p1 = "", p2 = ""] = parts.map((x) => x.toLowerCase());
+  const [, p1 = "", p2 = "", p3 = ""] = parts.map((x) => x.toLowerCase());
   if (cmd === "/yayin_mod") await yayinModuEkrani(o, p1);
-  else if (cmd === "/otofabrika") await fabrikaEkrani(o, p1, p2);
+  else if (cmd === "/otofabrika") await fabrikaEkrani(o, p1, p2, p3);
   else if (cmd === "/uret_sihirbaz" || Object.hasOwn(KISAYOL, cmd)) {
     const alan = KISAYOL[cmd];
     const ayar = await o.a.sihirbazAyar(o.env);

@@ -179,11 +179,29 @@ async function podDurdur(env, id) {
   return { ok: Boolean(durum) && durum !== "RUNNING", hata: d?.errors?.[0]?.message || durum || "yanıt yok" };
 }
 
-// Üretim için tek pod garantisi: açık pod varsa yenisini AÇMAZ (çift GPU faturası olmasın).
-async function uretimPoduAc(env) {
+// Kuyruğu üreten açık podlar. Deneme podu kuyruğa bakmaz; başka adla açılan üretim podu daemon'un nabzından tanınır.
+async function uretimPodlari(env, pods) {
+  const acik = pods.filter((p) => p.desiredStatus === "RUNNING");
+  const uretir = await Promise.all(
+    acik.map(async (p) => String(p.name || "").startsWith("mert-engine") || Date.now() - Number(await kvGet(env, `pod_nabiz:${p.id}`, "0")) < NABIZ_SINIR_MS)
+  );
+  return acik.filter((_, i) => uretir[i]);
+}
+
+// Üretim için tek pod garantisi: açık pod varsa yenisini AÇMAZ (çift GPU faturası olmasın). Açık olan deneme poduysa
+// "zaten açık" denmez, yoksa video hiç başlamaz; ikinci podu yalnız kullanıcı kendi düğmesiyle açar.
+async function uretimPoduAc(env, ikinci = false) {
   const { pods } = await podListesi(env);
-  const acik = pods.find((p) => p.desiredStatus === "RUNNING");
+  const [acik] = await uretimPodlari(env, pods);
   if (acik) return { ok: true, not: `🟢 Pod zaten açık: ${acik.name} (${acik.id})` };
+  const baska = pods.find((p) => p.desiredStatus === "RUNNING");
+  if (baska && !ikinci) {
+    return {
+      ok: false,
+      ikinci: true,
+      not: `⚠️ Üretim başlamadı: açık olan "${baska.name}" podu kuyruktaki videoları üretmiyor. O kapanınca yeniden dene. Beklemek istemezsen Telegram'daki "İkinci Podla Üret" düğmesine bas; o sürede iki podun ücreti yazar.`,
+    };
+  }
   const duran = pods.find((p) => String(p.name || "").startsWith("mert-engine"));
   if (duran && (await podSurdur(env, duran.id)).ok) {
     return { ok: true, not: `🟢 Pod başlatıldı: ${duran.name} (${duran.id})` };
@@ -1401,7 +1419,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { KONU_OLCUSU, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { KONU_OLCUSU, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -1602,14 +1620,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
       hedef = acik[0].id;
     }
     const uretim = await kvGet(env, "uretim_durum", null, "json");
-    if (uretim?.id && Date.now() - Number(uretim.ts || 0) < 40 * 60000 && parts[2] !== "evet") {
+    // Deneme podunu kapatmak üretimi yarıda bırakmaz. Liste okunamazsa üretim podu sayılır.
+    const uretimde = uretim?.id && (await podListesi(env).then(({ pods }) => uretimPodlari(env, pods)).then((u) => !u.length || u.some((p) => p.id === hedef), () => true));
+    if (uretimde && Date.now() - Number(uretim.ts || 0) < 40 * 60000 && parts[2] !== "evet") {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⚠️ Şu an video üretiliyor: ${uretim.baslik || uretim.id}\n${uretim.asama || ""}\n\nPodu kapatırsan bu video yarıda kalır.`, {
         inline_keyboard: [[{ text: "🛑 Yine de Kapat", callback_data: `/kapat ${hedef} evet`, style: "danger" }, { text: "Vazgeç", callback_data: "/podlar" }]],
       });
       return;
     }
     const { ok, hata } = await podDurdur(env, hedef);
-    if (ok && uretim) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // panel yarıda kalan işi "üretiliyor" göstermesin
+    if (ok && uretimde) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // panel yarıda kalan işi "üretiliyor" göstermesin
     await renderPodMenu(
       env,
       chatId,
@@ -1645,7 +1665,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/link") {
-    const pod = (await podListesi(env)).pods.find((p) => p.desiredStatus === "RUNNING");
+    const [pod] = await uretimPodlari(env, (await podListesi(env)).pods);
     if (!pod) {
       await runCommand("/sonvideolar", env, chatId, messageId);
       return;
@@ -1664,17 +1684,19 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/video_durum") {
     const { pods } = await podListesi(env);
-    const pod = pods.find((p) => p.desiredStatus === "RUNNING");
+    const [ureten] = await uretimPodlari(env, pods);
+    const pod = ureten || pods.find((p) => p.desiredStatus === "RUNNING");
     const [nabiz, durum] = await Promise.all([pod ? kvGet(env, `pod_nabiz:${pod.id}`) : null, kvGet(env, "uretim_durum", null, "json")]);
     const dk = (ts) => Math.round((Date.now() - Number(ts)) / 60000);
     const satirlar = ["🎥 MERT ENGINE VİDEO MOTORU"];
     if (!pod) satirlar.push("• Durum: ⚪ KAPALI ($0/saat)");
     else {
       satirlar.push(`• Pod: ${pod.name} (${pod.id})`);
-      if (!nabiz) satirlar.push("• Durum: 🟡 Pod açık, üretim motoru henüz haber vermedi (açılış birkaç dakika sürebilir)");
+      if (!ureten) satirlar.push("• Durum: ⚪ Bu pod kuyruktaki videoları üretmiyor");
+      else if (!nabiz) satirlar.push("• Durum: 🟡 Pod açık, üretim motoru henüz haber vermedi (açılış birkaç dakika sürebilir)");
       else if (Date.now() - Number(nabiz) < NABIZ_SINIR_MS) satirlar.push(`• Durum: 🟢 ÇALIŞIYOR (son haber ${dk(nabiz)} dk önce)`);
       else satirlar.push(`• Durum: 🔴 YANIT YOK (son haber ${dk(nabiz)} dk önce)`);
-      satirlar.push(durum?.id ? `• Üretilen: ${durum.baslik || durum.id}\n  ${durum.asama || ""} (${dk(durum.ts)} dk önce)` : "• Şu an üretilen video yok");
+      satirlar.push(ureten && durum?.id ? `• Üretilen: ${durum.baslik || durum.id}\n  ${durum.asama || ""} (${dk(durum.ts)} dk önce)` : "• Şu an üretilen video yok");
     }
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, satirlar.join("\n"), {
       inline_keyboard: [
@@ -2013,7 +2035,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/uret_baslat") {
     const kuyruk = await kuyrukOku(env);
-    const { ok, not } = kuyruk.length ? await uretimPoduAc(env) : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
+    const { ok, not, ikinci } = kuyruk.length ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
@@ -2027,6 +2049,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
               : { text: "🔄 Tekrar Dene", callback_data: "/uret_baslat" },
             { text: "📋 Kuyruk", callback_data: "/uret_liste" },
           ],
+          ...(ikinci ? [[{ text: "▶️ İkinci Podla Üret", callback_data: "/uret_baslat ikinci" }]] : []),
         ],
       }
     );
@@ -3481,7 +3504,7 @@ export default {
       // Pod alarmı sessizce geçilir
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
-    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? liste.pods.filter((p) => p.desiredStatus === "RUNNING").length : null).catch(() => {});
+    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? (await uretimPodlari(env, liste.pods)).length : null).catch(() => {});
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
     await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
