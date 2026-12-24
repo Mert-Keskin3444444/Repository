@@ -71,11 +71,24 @@ def test_kisaltma_harf_adiyla_okunur(tts, girdi, beklenen):
     assert tts.metni_hazirla(girdi) == beklenen
 
 
-@pytest.mark.parametrize("girdi", ["O da geldi. A, bu ne?", "II. Dünya Savaşı ve V. Karl",
+@pytest.mark.parametrize("girdi", ["O da geldi. A, bu ne?", "X. Faz", "MİX. Karışık",
                                    "DİKKAT BU ÇOK ÖNEMLİ", "NASA ve NATO", "iPhone aldım",
                                    "Bu ÇOK güzel oldu", "Bunu BEN yaptım", "Sen NE dedin?", "Hadi GEL buraya"])
 def test_kisaltma_olmayan_dokunulmaz(tts, girdi):
     assert tts.metni_hazirla(girdi) == girdi
+
+
+@pytest.mark.parametrize("girdi,beklenen", [
+    ("II. Dünya Savaşı ve V. Karl", "ikinci Dünya Savaşı ve beşinci Karl"),
+    ("Son sultan II. Abdülhamid'in kapısı", "Son sultan ikinci Abdülhamid'in kapısı"),
+    ("XIV. Louis, XX. yüzyılda, X. yüzyıl", "on dördüncü Louis, yirminci yüzyılda, onuncu yüzyıl"),
+    ("M.Ö. 300'de yapıldı, MÖ 44'te yıkıldı, M.S. 79'da", "milattan önce üç yüzde yapıldı, milattan önce kırk dörtte yıkıldı, milattan sonra yetmiş dokuzda"),
+    ("Dr. Kaya sustu. Prof. Dr. Ali geldi.", "Doktor Kaya sustu. Profesör Doktor Ali geldi."),
+    ("Altın, inci vb. eşyalar. Elma vb. Sonra gitti.", "Altın, inci ve benzeri eşyalar. Elma ve benzeri. Sonra gitti."),
+    ("21. yy'da su bitti", "yirmi birinci yüzyılda su bitti"),
+])
+def test_noktali_kisaltma_ve_roma_sayisi_sozuyle_okunur(tts, girdi, beklenen):
+    assert tts.metni_hazirla(girdi) == beklenen
 
 
 @pytest.mark.parametrize("girdi,beklenen", [

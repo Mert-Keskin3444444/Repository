@@ -116,7 +116,7 @@ UNLULU_KISALTMALAR = frozenset({
     "MEB", "ODTÜ", "ÖSYM", "SEO", "UI", "URL", "USB", "VİP", "YÖK", "AGİT", "DEAŞ", "AA", "BAE", "İHA", "SİHA",
     "AFAD", "EFT", "HES", "OSB", "TÜİK", "AHL", "ATM", "BDDK", "EYT", "KYK", "MİT", "OECD", "SGK", "TBMM",
 })
-_ROMA = re.compile(r"^[IVX]{2,}$")  # II, IV; tek harf (Faz C, X) harf adıyla okunur
+_ROMA = re.compile(r"^[IVX]{2,}$")  # II, IV; tek harf (Faz C, X) harf adıyla okunur. "II. Mehmet" buraya gelmeden _ROMA_SAYI ile açılır
 _COZUNURLUK = re.compile(r"\b(360|480|540|720|1080|1440|2160)p\b")
 
 
@@ -195,6 +195,22 @@ def _aralik(m) -> str:
     return f"{m[1]} {'ila ' if a < b and (a, b) != (7, 24) else ''}{m[2]}"
 
 
+# Noktalı kısaltma söylenen sözüne açılır. Cümle sonundaki "vb." noktasını korur.
+_NOKTALI = [(re.compile(d), y) for d, y in (
+    (r"\bM\.?\s?Ö\.?(?=\s*\d)", "milattan önce"), (r"\bM\.?\s?S\.?(?=\s*\d)", "milattan sonra"), (r"\bT\.\s?C\.(?!\w)", "Türkiye Cumhuriyeti"),
+    (r"\bDr\.(?=\s|$)", "Doktor"), (r"\bProf\.(?=\s|$)", "Profesör"), (r"\bDoç\.(?=\s|$)", "Doçent"), (r"\bHz\.(?=\s|$)", "Hazreti"),
+    (rf"\bAv\.(?=\s+[{_BUYUK_HARF}])", "Avukat"), (rf"\bSn\.(?=\s+[{_BUYUK_HARF}])", "Sayın"),
+    (r"(?<=\d\. )yy(?:\.(?=\s+[a-zçğıöşü]))?(?!\w)'?", "yüzyıl"),
+    (r"\bvb\.(?=\s+[a-zçğıöşü])", "ve benzeri"), (r"\bvb\b", "ve benzeri"), (r"\bvs\.(?=\s+[a-zçğıöşü])", "vesaire"), (r"\bvs\b", "vesaire"))]
+_ROMA_SAYI = re.compile(rf"(?<![\w'.])(?:(?=[IVXL]{{2,}}\.)(X{{0,3}}(?:IX|IV|V?I{{0,3}})|XL(?:IX|IV|V?I{{0,3}}))\.(?=\s+\w)|([IVX])\.(?=\s+(?:yüzyıl|{_SIRALI_AD})))")
+
+
+def _roma_oku(m) -> str:
+    """II. Mehmet -> ikinci Mehmet, XX. yüzyıl -> yirminci yüzyıl."""
+    d = [{"I": 1, "V": 5, "X": 10, "L": 50}[h] for h in m[1] or m[2]]
+    return sira_yaz(sum(-a if a < b else a for a, b in zip(d, [*d[1:], 0])))
+
+
 def _ekle(sayi: str, ek: str) -> str:
     """Sayıya ek: dört + ü -> dördü (ünlüden önce yumuşar)."""
     return (sayi[:-1] + "d" if sayi.endswith("dört") and ek[:1] in tuple("aeıioöuü") else sayi) + ek
@@ -203,6 +219,9 @@ def _ekle(sayi: str, ek: str) -> str:
 def metni_hazirla(t: str) -> str:
     """Rakamları Türkçe okunuşa çevirir; sayıya bitişik ek korunur: 2026'da -> iki bin yirmi altıda."""
     t = t.replace("\u2019", "'")
+    t = _ROMA_SAYI.sub(_roma_oku, t)
+    for desen, okunus in _NOKTALI:
+        t = desen.sub(okunus, t)
     t = re.sub(r"(?<![\d./])(\d{1,2})([./])(\d{1,2})\2(\d{4})(?!\d)", lambda m: _tarih(m[1], m[3], m[4], m[0]), t)   # 22.12.2026
     t = re.sub(r"(?<![\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])", lambda m: _tarih(m[3], m[2], m[1], m[0]), t)          # 2026-12-22
     t = birimleri_oku(t)
