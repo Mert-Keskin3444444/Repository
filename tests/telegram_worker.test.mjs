@@ -1672,10 +1672,20 @@ test("koşan kuryenin cümlesi başta kalır: öne yalnız öznesi kahraman olan
     ["A young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "Suddenly she falls back against the wet planks, arms wide."],
     ["A young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "Behind the crates the young woman crouches low and crawls forward."],
     ["Elena, a young woman with long red hair and green eyes, wearing a worn blue wool coat and brown boots", "With one hand Elena grabs the rope and pulls."],
+    ["A young android woman with silver eyes and short white hair, wearing a torn grey jumpsuit", "The android leaps across the gap and lands hard."],
+    ["A retired judge with grey hair and tired brown eyes, wearing a long black robe and polished shoes", "The judge kicks the cellar door open."],
+    ["A weary croupier with short grey hair and thin silver glasses. She wears a dark red vest and a white shirt.", "The croupier sprints between the tables, arms pumping."],
+    ["A young woman chemist with short red hair and green eyes, wearing a stained white apron", "The chemist drags the heavy gate open."],
   ]) {
     const x = await uret(`${YAGMUR} ${cumle} ${KAMERA}`, { karakter: tarif });
     assert.ok(x.indexOf(cumle) > 0 && x.indexOf(cumle) < x.indexOf(YAGMUR), `${cumle} | ${x}`);
   }
+  // "The android" kahramanın kendisidir: cümlesi başta kalır, ardından gelen "She" cümlesi önüne geçmez.
+  const android = await uret(`The android pulls the wet rope with her whole body. She looks up, eyes wide. ${KAMERA}`, { karakter: "A young android woman with silver eyes and short white hair, wearing a torn grey jumpsuit" });
+  assert.ok(android.indexOf("The android pulls") > 0 && android.indexOf("The android pulls") < android.indexOf("She looks up"), android);
+  // Tarifte yanında duran hayvan kahraman değildir.
+  const kedi = await uret(`The cat jumps onto the crate. She sprints toward the boat, arms pumping hard. ${KAMERA}`, { karakter: "A young woman with a black cat and green eyes, wearing a worn blue wool coat and brown boots" });
+  assert.ok(kedi.indexOf("She sprints") > 0 && kedi.indexOf("She sprints") < kedi.indexOf("The cat jumps"), kedi);
   const ikinci = { ad: "the guard", tarif: "a broad middle-aged guard with a grey moustache, a dark blue uniform coat and a flat black cap" };
   const bekci = await uret(`The guard slams the iron gate shut. He throws his shoulder against the bars and pushes. ${KAMERA}`, { ikinci });
   assert.ok(bekci.indexOf("He throws") > 0 && bekci.indexOf("He throws") < bekci.indexOf("The guard slams"), bekci);
