@@ -11,6 +11,7 @@ import base64
 import collections
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -229,7 +230,9 @@ def eski_ara_dosyalari_sil(klasor: str = "/workspace/outputs", gun: float = 7) -
                 continue
             if g.name.startswith("otonom_chunk_") and g.is_file(follow_symlinks=False):
                 os.remove(g.path)
-            elif g.name.startswith("ara_") and os.path.isfile(os.path.join(g.path, "parcalar.json")):
+            # Parca listesi yoksa is ilk parcadan once durmustur; adi bizim is kimligimizse (8 harf) o da artiktir
+            elif g.is_dir(follow_symlinks=False) and g.name.startswith("ara_") and (
+                    os.path.isfile(os.path.join(g.path, "parcalar.json")) or re.fullmatch(r"ara_[0-9a-z]{8}", g.name)):
                 shutil.rmtree(g.path)
             else:
                 continue

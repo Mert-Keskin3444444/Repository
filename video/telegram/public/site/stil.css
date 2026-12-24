@@ -13,8 +13,8 @@
   --r:5px;
 }
 *{box-sizing:border-box;margin:0}
-html{background:var(--salon);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{font:400 17px/1.5 Govde,system-ui,sans-serif;color:var(--yazi);min-height:100svh;overflow-x:hidden}
+html{background:var(--salon);scroll-behavior:smooth;overflow-x:hidden;-webkit-text-size-adjust:100%}
+body{font:400 17px/1.5 Govde,system-ui,sans-serif;color:var(--yazi);min-height:100svh;overflow-x:clip}
 button,input,textarea,select{font:inherit;color:inherit}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--ampul);outline-offset:3px}

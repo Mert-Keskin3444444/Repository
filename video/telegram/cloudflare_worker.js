@@ -81,12 +81,17 @@ const YT_MENU = {
   ],
 };
 
+// Uzun metin emojinin ortasından kesilirse kalan yarım harfi Telegram ve YouTube reddeder.
+const YARIM_HARF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const kes = (x, n) => String(x).slice(0, n).replace(YARIM_HARF, "");
+const tamHarfli = (_, v) => (typeof v === "string" ? v.replace(YARIM_HARF, "") : v);
+
 async function tgCall(token, method, payload) {
   if (typeof token === "function") return token(method, payload); // site: ekran sohbete değil siteye gider
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(payload, tamHarfli),
   });
   return res.json().catch(() => ({}));
 }
@@ -1000,7 +1005,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
   const secilen = tekSatir(p?.anlatici).toLowerCase();
   const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
-  return { baslik, aciklama: aciklama.slice(0, 1500), ilk_yorum: yorum.slice(0, 400), etiketler, kapak, anlatici, stil, karakter, sahneler, kusurlar };
+  return { baslik, aciklama: kes(aciklama, 1500), ilk_yorum: kes(yorum, 400), etiketler, kapak, anlatici, stil, karakter, sahneler, kusurlar };
 }
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
@@ -1164,7 +1169,7 @@ const konuKaydet = async (env, konu) => konuHatirla(env, await konuHafizasi(env)
 function isKur(konu, tarz, ayar, paket) {
   return {
     id: Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4),
-    konu,
+    konu: String(konu).replace(YARIM_HARF, ""),
     tarz: tarz || tarzAnahtari(paket.stil),
     // Eski daemon sürümleri için düz metin; yenisi yapısal alanları okur.
     prompt: paket.sahneler.map((x) => x.prompt).join(" ||| "),
@@ -1918,8 +1923,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       const entry = parsed[code];
       if (entry?.title) {
         mergedLocs[code] = {
-          title: String(entry.title).slice(0, 100),
-          description: String(entry.description || "").slice(0, 4500),
+          title: kes(entry.title, 100),
+          description: kes(entry.description || "", 4500),
         };
         added.push(code.toUpperCase());
       }
@@ -2070,7 +2075,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       );
       return;
     }
-    await paketleVeKuyrugaEkle(env, chatId, messageId, konu.slice(0, 1500), "", "");
+    await paketleVeKuyrugaEkle(env, chatId, messageId, kes(konu, 1500), "", "");
     return;
   }
 
@@ -3536,6 +3541,15 @@ export default {
       return new Response("ok", { status: 200 });
     }
 
+    // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
+    const yanitVeyaKomut = async (metin) => {
+      const istem = msg?.reply_to_message?.text;
+      if (await duzenlemeYaniti(panelOrtami(env, chatId), istem, metin)) return;
+      if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
+      const konuYaniti = String(istem || "").startsWith(KONU_ISTEMI) && !metin.startsWith("/");
+      await runCommand(konuYaniti ? `/uret ${metin}` : metin, env, chatId, null);
+    };
+
     const work = (async () => {
       try {
         if ((Array.isArray(photos) && photos.length > 0) || docImg) {
@@ -3553,15 +3567,10 @@ export default {
             );
           } else {
             await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, `🎙 Anladım: "${transcript}"`);
-            await runCommand(transcript, env, chatId, null);
+            await yanitVeyaKomut(transcript);
           }
         } else {
-          // "Kendi Konumu Yaz" istemine verilen yanıt, komut/sohbet değil video konusudur.
-          if (!cb && (await duzenlemeYaniti(panelOrtami(env, chatId), msg?.reply_to_message?.text, text))) return;
-          if (!cb && (await diziYaniti(panelOrtami(env, chatId), msg?.reply_to_message?.text, text))) return;
-          const konuYaniti = !cb && String(msg?.reply_to_message?.text || "").startsWith(KONU_ISTEMI) && !text.startsWith("/");
-          const komut = konuYaniti ? `/uret ${text}` : text;
-          await (cb ? dugmeCalistir : runCommand)(komut, env, chatId, messageId);
+          await (cb ? dugmeCalistir(text, env, chatId, messageId) : yanitVeyaKomut(text));
         }
       } catch (err) {
         await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);

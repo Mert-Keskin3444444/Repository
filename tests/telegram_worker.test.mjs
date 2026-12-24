@@ -1290,3 +1290,27 @@ test("hepsini kapatınca yarıda kalan iş üretiliyor görünmez; kapanmadıysa
     assert.equal(b.store.has("uretim_durum"), stopHata);
   }
 });
+
+test("sesli yanıt da istemin cevabıdır; uzun metin emojinin ortasından kesilmez", async () => {
+  const b = kur({ groq: () => paket(6) });
+  const asil = globalThis.fetch;
+  let duyulan = "";
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/getFile")) return new Response(JSON.stringify({ ok: true, result: { file_path: "voice/a.oga" } }));
+    if (String(url).includes("/file/bot")) return new Response("ses");
+    if (String(url).includes("audio/transcriptions")) return new Response(JSON.stringify({ text: duyulan }));
+    return asil(url, init);
+  };
+  await b.dokun("/uret_konu");
+  const istem = b.son();
+  assert.ok(istem);
+  duyulan = "Podu kapatan küçük robot";
+  await b.gonder({ message: { voice: { file_id: "v1" }, from: { id: 42 }, chat: { id: 42 }, reply_to_message: { text: istem.text } } });
+  assert.equal(b.kuyruk().length, 1);
+  assert.match(b.kuyruk()[0].konu, /küçük robot/);
+
+  duyulan = "a".repeat(3986) + "😀😀";
+  await b.gonder({ message: { voice: { file_id: "v2" }, from: { id: 42 }, chat: { id: 42 } } });
+  const uzun = b.kayit.tg.find((m) => m.text?.startsWith("🎙 Anladım") && m.text.length > 3000);
+  assert.ok(uzun.text.isWellFormed());
+});
