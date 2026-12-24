@@ -11,7 +11,7 @@ import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
-import { ALANLAR, ayarlar, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
+import { ALANLAR, ayarlar, basariliMi, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
 const OTURUM_SN = 30 * 86400;
@@ -314,6 +314,6 @@ export async function siteIstegi(request, env, ortam) {
     }
     return yanit({ ok: false, mesaj: "Böyle bir uç yok." }, 404);
   } catch (h) {
-    return yanit({ ok: false, mesaj: String(h?.message || h).slice(0, 300) }, 500);
+    return yanit({ ok: false, mesaj: hataYazisi(h).slice(0, 300) }, 500);
   }
 }

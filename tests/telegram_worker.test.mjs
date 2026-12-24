@@ -227,6 +227,32 @@ test("başka adla açılan üretim podu nabzından tanınır, yanında ikinci po
   assert.ok(b.son().text.includes("Pod zaten açık") && !b.acti());
 });
 
+test("Yeni Pod ekranı da üretim podu açıkken ikincisini açmaz", async () => {
+  const b = kur({ pods: [acikPod] });
+  for (const komut of ["/onay_pod NVIDIA A40", "/olustur_pod NVIDIA A40"]) {
+    await b.dokun(komut);
+    assert.match(b.son().text, /Yeni pod açılmadı: mert-engine-a40-auto/);
+    assert.ok(!dugmeler(b.son()).some((d) => d.callback_data?.startsWith("/olustur_pod")));
+  }
+  assert.equal(b.acti(), false);
+  const kapali = kur({ pods: [{ ...acikPod, desiredStatus: "EXITED" }, { id: "deneme1", name: "kalite-kiyas", desiredStatus: "RUNNING" }] });
+  await kapali.dokun("/onay_pod NVIDIA A40");
+  await kapali.dokun(dugmeler(kapali.son())[0].callback_data);
+  assert.equal(kapali.acti(), true);
+});
+
+test("kopan bağlantı kod hatası olarak görünmez", async () => {
+  const b = kur();
+  const asil = globalThis.fetch;
+  for (const bozuk of [() => { throw new TypeError("fetch failed"); }, () => new Response("bad gateway", { status: 502 })]) {
+    globalThis.fetch = async (url, init) => (/runpod|youtube/.test(String(url)) ? bozuk() : asil(url, init));
+    for (const komut of ["/depolama", "/uret_baslat x", "/yt vid", "/yayinla vid"]) {
+      await b.dokun(komut);
+      assert.doesNotMatch(b.son().text, /fetch failed|Unexpected|JSON/, komut);
+    }
+  }
+});
+
 test("deneme podunu kapatmak süren üretimi yarıda kaldı saymaz", async () => {
   const pods = [{ id: "deneme1", name: "kalite-kiyas", desiredStatus: "RUNNING" }, acikPod];
   const kv = { uretim_durum: JSON.stringify({ id: "a", baslik: "B", ts: Date.now() }) };

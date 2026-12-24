@@ -361,3 +361,12 @@ test("yapay zekâ susarsa dizi ve hikâye eklenmez, neden söylenir", async () =
   assert.equal(b.json("uret_kuyruk").length, 2);
   assert.equal((await b.istek("gundem", null, o)).ok, false);
 });
+
+test("RunPod'a ulaşılamazsa site kod hatası değil anlaşılır bir cümle gösterir", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1")] } });
+  const oturum = await b.gir();
+  const asil = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (String(url).includes("runpod")) throw new TypeError("fetch failed"); return asil(url, init); };
+  const r = await b.istek("komut", { komut: "/uret_baslat" }, oturum);
+  assert.deepEqual([r.ok, r.mesaj], [false, "bağlantı kurulamadı, birazdan tekrar dene"]);
+});

@@ -60,6 +60,11 @@ export const kisa = (x, n) => {
   const h = [...String(x ?? "").replace(/\s+/g, " ").trim()];
   return h.length > n ? `${h.slice(0, n - 1).join("")}…` : h.join("");
 };
+/** Kopan bağlantı "fetch failed" ya da "Unexpected token" diye değil, ne yapılacağını söyleyen Türkçe bir cümleyle görünür. */
+export const hataYazisi = (h) => {
+  const m = String(h?.message || h);
+  return /fetch failed|network|connection|timed? ?out|timeout|aborted|valid JSON|unexpected (token|end)/i.test(m) ? "bağlantı kurulamadı, birazdan tekrar dene" : m;
+};
 export const dugme = (text, komut, style) => ({ text, callback_data: komut, ...(style ? { style } : {}) });
 const baglanti = (text, url) => ({ text, url });
 export const ANA = dugme("🏠 Ana Ekran", "/panel");
@@ -212,7 +217,7 @@ async function yt(token, yol, init = {}) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   })
     .then((r) => r.json())
-    .catch((h) => ({ error: { message: String(h?.message || h) } }));
+    .catch((h) => ({ error: { message: hataYazisi(h) } }));
 }
 
 export async function kanalOku(o, token) {

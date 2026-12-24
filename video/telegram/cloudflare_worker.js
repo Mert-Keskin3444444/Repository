@@ -5,7 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { ayarKomutu, videoAyari } from "./ayar.js";
-import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
@@ -115,6 +115,7 @@ async function runpodGql(apiKey, query, variables = null) {
   const body = variables ? { query, variables } : { query };
   const res = await fetch(`${RUNPOD_GQL}?api_key=${encodeURIComponent(apiKey)}`, {
     method: "POST",
+    signal: AbortSignal.timeout(20000), // yanıtsız istek Worker'ın süresini bitirir, ekranda hiçbir şey çıkmazdı
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -1668,7 +1669,7 @@ async function ytIlkYorum(token, videoId, metin) {
     body: JSON.stringify({ snippet: { videoId, topLevelComment: { snippet: { textOriginal: metin } } } }),
   })
     .then((x) => x.json())
-    .catch((e) => ({ error: { message: String(e?.message || e) } }));
+    .catch((e) => ({ error: { message: hataYazisi(e) } }));
   return r?.id ? "" : r?.error?.message || "bilinmeyen hata";
 }
 
@@ -1810,6 +1811,14 @@ async function runCommand(cmdText, env, chatId, messageId) {
       { inline_keyboard: rows }
     );
     return;
+  }
+
+  if (cmd === "/onay_pod" || cmd === "/olustur_pod") {
+    const [acik] = await uretimPodlari(env, (await podListesi(env)).pods);
+    if (acik) {
+      await renderPodMenu(env, chatId, messageId, `⚠️ Yeni pod açılmadı: ${acik.name} (${acik.id}) zaten üretiyor. İkinci pod aynı videoyu bir daha üretir, ücret iki kat yazar. Başka kart istiyorsan önce onu kapat.`);
+      return;
+    }
   }
 
   if (cmd === "/onay_pod") {
@@ -3800,7 +3809,7 @@ export default {
           await (cb ? dugmeCalistir(text, env, chatId, messageId) : yanitVeyaKomut(text));
         }
       } catch (err) {
-        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${err?.message || err}`, MAIN_MENU);
+        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${hataYazisi(err)}`, MAIN_MENU);
       }
     })();
 
