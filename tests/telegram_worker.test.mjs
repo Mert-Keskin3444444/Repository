@@ -1645,6 +1645,23 @@ test("prompt sınırı aşılınca sürprizi gösteren cümle kalır; ikinci ki�
   assert.ok(nesne.split(" ").length <= 26 && nesne.includes("dark brown and soaked"), nesne);
 });
 
+test("kısaltma ve üç nokta sahne metnini bölmez", async () => {
+  const uret = async (degis) => {
+    const p = paket(3);
+    p.karakter = "Dr. Kaya, a tall man in his fifties with silver hair and round glasses, wearing a white lab coat over a grey vest.";
+    p.dunya = "St. Anna's old stone library at 3 a.m. with tall shelves, one green lamp and drifting dust.";
+    degis(p);
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0];
+  };
+  const is = await uret((p) => { p.sahneler[0].prompt = "Dr. Kaya pulls the heavy shelf aside... then dives behind it. He looks up, eyes wide. A handheld tracking shot follows him."; });
+  const ilk = is.sahne_promptlari[0];
+  assert.ok(ilk.includes("St Anna's old stone library at 3 am with tall shelves"), ilk);
+  assert.ok(ilk.includes("Dr Kaya pulls the heavy shelf aside, then dives behind it. He looks up"), ilk);
+  assert.ok(!/\b(?:Dr|St)\./.test(is.sahne_promptlari.join(" ")));
+});
+
 test("koşan kuryenin cümlesi başta kalır: öne yalnız öznesi kahraman olan cümle alınır, sabit tarifte duygu kalmaz", async () => {
   const uret = async (prompt, alan = {}) => {
     const p = paket(3);

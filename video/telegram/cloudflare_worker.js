@@ -1104,9 +1104,27 @@ const baslikHarfi = (b) =>
     ? b
     : b.toLocaleLowerCase("tr").replace(/(?<![\p{L}'’])\p{L}+/gu, (k, i) => (i && /^(?:ve|ile|mi|mı|mu|mü|de|da|ki)$/.test(k) ? k : k[0].toLocaleUpperCase("tr") + k.slice(1)));
 
+// Cümle bitirmeyen nokta metni böler: "Dr. Kaya pulls the rope" sahnesinde "Dr." tek başına kalıyor, "St. Anna's library" yer
+// tarifinden "Anna's library" oluyordu. Yalnız görüntü modeline giden İngilizce alanlara uygulanır.
+const noktaSade = (x) =>
+  typeof x !== "string" ? x : x
+    .replace(/\b(Dr|Mr|Mrs|Ms|Prof|Capt|Sgt|Lt|vs|approx)\.(?=\s)/g, "$1")
+    .replace(/(?<![A-Z][\w'’]*\s)\bSt\.(?=\s+[A-Z])/g, "St")
+    .replace(/\b([ap])\.\s?m\.(\s+[A-Z])?/gi, (_, h, sonra) => (/[A-Z]/.test(sonra || "") ? `${h}m.${sonra}` : `${h}m${sonra || ""}`))
+    .replace(/\s*(?:\.{2,}|…)\s*(?=[a-z])/g, ", ")
+    .replace(/\.{2,}|…/g, ".");
+const ingilizceSade = (p) =>
+  !p || typeof p !== "object" ? p : {
+    ...p,
+    karakter: noktaSade(p.karakter),
+    dunya: noktaSade(p.dunya),
+    sahneler: Array.isArray(p.sahneler) ? p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: noktaSade(x.prompt), yer: noktaSade(x.yer), ara: noktaSade(x.ara) } : x)) : p.sahneler,
+  };
+
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
-function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
+function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
+  const p = ingilizceSade(ham0);
   const simsekSerbest = simsekKonusu(konu);
   const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.

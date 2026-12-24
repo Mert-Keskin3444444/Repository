@@ -170,6 +170,16 @@ def test_oznesi_ortada_olan_eylem_yer_tarifine_karismaz():
             assert metin.startswith(eylem) and "stone tower" in metin and "hut leans" not in metin, metin
 
 
+def test_hepsi_ayni_cumleyle_acilan_sahnelerde_eylem_kaybolmaz():
+    bas = "An old keeper with grey eyes. He wears a brown coat. A stone tower on a black cliff at dusk. "
+    ana = [bas + f"The keeper runs down the wet steps. {x}" + SON for x in ("A lamp swings.", "Dust falls.")]
+    baska = "An old keeper with grey eyes. He wears a brown coat. Inside a small cabin at night. He opens the box." + SON
+    for sahneler in (ana, [*ana, baska]):
+        m = oh.hareket_metni(sahneler)
+        assert all(m[x].startswith("The keeper runs down the wet steps. ") and "stone tower" in m[x] and m[x].count("The keeper runs") == 1 for x in ana), m
+    assert m[baska].startswith("He opens the box.")
+
+
 def test_tek_sahnede_ana_nesne_mekana_karismaz():
     for ek in (NESNE, "Second character: the boy, a child in a red coat. " + NESNE):
         x = BAS + ek + "He pushes the card into the lock. A tracking shot follows." + SON

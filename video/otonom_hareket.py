@@ -180,12 +180,24 @@ def _tek_ayir(metin: str) -> tuple[str, str, list[str], str, list[str]]:
     return kahraman, " ".join(c[:eylem]), [" ".join(c[eylem:-1])], c[-1], [""]
 
 
+def _ortak_eylem(kahraman: str, bas: str, ozel: list[str], son: str, yerler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
+    """Ana mekândaki bütün sahneler aynı eylem cümlesiyle açılırsa cümle ortak tarife karışır; sahnelere geri verilir."""
+    c = _cumleler(bas)
+    ozne = _ozne(kahraman or bas) if c else None
+    dunya = next((i for i in range(1, len(c)) if not ozne.match(c[i]) and not _TARIF.match(c[i])), len(c))
+    n = next((i for i in range(dunya + 1, len(c)) if (m := ozne.match(c[i])) and not _DURUM.match(c[i][m.end():])), 0)
+    if not n:
+        return kahraman, bas, ozel, son, yerler
+    kisa, eylem = " ".join(c[:n]), " ".join(c[n:])
+    return kisa if kahraman == bas else kahraman, kisa, [o if y else f"{eylem} {o}" for o, y in zip(ozel, yerler)], son, yerler
+
+
 def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
     """yerlere_ayir, iki eksiği kapanmış olarak: tek sahneli video (bkz. _tek_ayir) ve ana mekânda tek sahne kalması. İkincide dünya
     tarifi eyleme yapışık gelir, öteki sahnenin yeri boş çıkar: yer ilk cümledir, ana mekânda eylem kahramanın özne olduğu ilk cümledir."""
     if len(sahneler) == 1:
         return _tek_ayir(sahneler[0])
-    kahraman, bas, ozel, son, yerler = yerlere_ayir(sahneler)
+    kahraman, bas, ozel, son, yerler = _ortak_eylem(*yerlere_ayir(sahneler))
     baska = [bool(BASKA_YER.match(o)) for o in ozel]
     if not kahraman or any(yerler) or not any(baska) or baska.count(False) > 1:
         return kahraman, bas, ozel, son, yerler
