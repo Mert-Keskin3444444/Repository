@@ -720,7 +720,7 @@ const hayvanaElIsi = (sahne) =>
 // "The camera pushes in slowly on her face" de yakın çekimle biter.
 const YUZE_GIDEN = /\b(?:push|zoom|doll|mov|clos|drift|glid|creep)\w*\b[^.]{0,40}\b(?:on|onto|to|into|toward|towards)\s+(?:his|her|its|their|the)\s+(?:[\w-]+\s+)?(?:face|eyes?)\b/i;
 // Düşen kız üç sahnede de çatının üstünde çizildi (0x158io7): dunya zemini anlatıyorsa havadaki veya sualtındaki sahne kendi yerini ister.
-const HAVADA = /\b(?:plummet\w*|free[- ]?fall\w*|(?:fall|tumbl|leap|jump|div|plung|fl[iy]|soar|glid)\w*\s+(?:\w+\s+)?(?:off|from the (?:\w+\s+)?(?:edge|ledge|roof|rooftop)(?!\s+(?:on)?to\b)|through the (?:air|sky)|(?:down )?(?:toward|towards) the (?:street|ground|city|pavement)|(?:between|above|over|past) the (?:\w+\s+)?(?:towers?|buildings?|city|skyscrapers?|rooftops?|clouds?)))\b/i;
+const HAVADA = /\b(?:plummet\w*|free[- ]?fall\w*|(?:fall|tumbl|leap|jump|div|plung|fl[iy]|soar|glid)\w*\s+(?:\w+\s+)?(?:(?:off|from) (?:the|an?|its) (?:\w+\s+)?(?:edge|ledge|roof|rooftop|cliff|building|tower|bridge|balcony)(?!\s+(?:on)?to\b)|through the (?:air|sky)|(?:down )?(?:toward|towards) the (?:street|ground|city|pavement)|(?:between|above|over|past) the (?:\w+\s+)?(?:towers?|buildings?|city|skyscrapers?|rooftops?|clouds?)))\b/i;
 const HAVADA_ASILI = /\b(?:mid-?air|falling air|(?:suspended|hang(?:s|ing)|float(?:s|ing)) in (?:the|open) air|(?:his|her|its) (?:descent|free[- ]?fall))\b/i;
 const havadaMi = (sahne) => HAVADA.test(cumlele(sahne)[0]) || HAVADA_ASILI.test(sahne);
 const HAVA_DUNYASI = /\b(?:open air|mid-?air|airspace|in the (?:sky|air)|high above|among the clouds|valley|canyon)\b/i;
@@ -749,16 +749,18 @@ const tekVakit = (metin, vakit) =>
   }, metin);
 // Uzun tarif TAM cümle atılarak kısalır: sınıra sığan, kahramanı ve ışığı en iyi tanıtan cümleler kalır. Virgül parçası yalnız tek
 // cümlelik listede atılır: cümlenin içinden atılınca "Her hair is short, sleek black fiber" cümlesinden "sleek black fiber" kaldı.
-const KARAKTER_MAX = 62;
+const KARAKTER_MAX = 66;
 const DUNYA_MAX = 65;
 const DEGER = [
-  [/\b(?:wear\w*|dressed|suit|jumpsuit|uniform|coat|jacket|dress|fur|feathers?)\b/i, 40],
+  [/\b(?:wear\w*|dressed|(?:jump|space|wet|flight)?suit|uniform|\w*coat|jacket|dress|sweater|shirt|robe|cloak|overalls|boots|hat|fur|feathers?)\b/i, 40],
   [/\bhair\b/i, 30],
   [/\b(?:eyes?|face|beard)\b/i, 25],
   [/\bsky\b/i, 20],
   [/\b(?:white|black|gr[ae]y|silver|gold(?:en)?|red|blue|green|yellow|orange|brown|purple|pink|amber|copper|bronze|crimson|teal)\b/i, 10],
 ];
-function tarifKisalt(metin, sinir, nesne = "") {
+// Sahnede geçen eşya tariften düşerse yalnız o sahnede belirir, ötekilerde kaybolur.
+const ESYA = /\b(?:scarf|hat|cap|helmet|hood|bag|backpack|satchel|lantern|goggles|glasses|gloves|cape|cloak|belt|badge|necklace|pendant|staff|umbrella|bracelet|ring|collar)\b/gi;
+function tarifKisalt(metin, sinir, nesne = "", sahneler = "") {
   if (kelimeSay(metin) <= sinir) return metin.replace(/[,;.\s]+$/, "");
   const cumleler = cumlele(metin);
   const liste = cumleler.length === 1;
@@ -768,7 +770,7 @@ function tarifKisalt(metin, sinir, nesne = "") {
     // Kendi başına durmayan virgül parçası ("sleek black fiber") atılmaz.
     if (!i || (liste && !(/^(?:(?:and|with|while)\s+)?(?:an?|the|his|her|its|one|two|with|wearing)\s/i.test(x) && kelimeSay(x) >= 3))) return 1000;
     const isik = vakitler(x).length || /\b(?:light|lit)\b/i.test(x) || (nesne && x.toLowerCase().includes(nesne));
-    return (isik ? 200 : 0) + (HAVA.test(x) ? 20 : 0) + DEGER.reduce((t, [r, n]) => t + (r.test(x) ? n : 0), 1);
+    return (isik ? 200 : 0) + (HAVA.test(x) ? 20 : 0) + ((x.match(ESYA) || []).some((e) => new RegExp(`\\b${e}\\b`, "i").test(sahneler)) ? 35 : 0) + DEGER.reduce((t, [r, n]) => t + (r.test(x) ? n : 0), 1);
   });
   const boy = parca.map(kelimeSay);
   let enIyi = [-1, parca];
@@ -861,7 +863,7 @@ function paketDogrula(p, sahneSayisi, secilenStil, konu = "") {
   // Seri kahramanı (Pıt) her videoda aynı görünür; tarifini AI yazmaz.
   const tarif = stil.karakter || tekSatir(p?.karakter).replace(/\.*$/, "");
   const hayvan = hayvanMi(tarif);
-  const karakter = stil.karakter || tarifKisalt(hayvan ? uzuvsuz(tarif) : tarif, KARAKTER_MAX);
+  const karakter = stil.karakter || tarifKisalt(hayvan ? uzuvsuz(tarif) : tarif, KARAKTER_MAX, "", (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => tekSatir(x?.prompt)).join(" "));
   const yapay = yapayMi(tarif);
   // Tüylü ya da metal kahramana insan derisi çizilmesin.
   const gorsel = insanMi(tarif) && !hayvan && !yapay ? stil.gorsel || "" : (stil.gorsel || "").replace(/visible skin (?:pores|and surface texture)/, "true-to-life surface texture");

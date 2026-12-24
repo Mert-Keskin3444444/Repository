@@ -690,7 +690,7 @@ test("robot mühendisi videosu: uzun tarif, vakit ve robotta ter AI'sız onarıl
   });
   assert.doesNotMatch(son, /⚠️/);
   const [ilk] = is.sahne_promptlari;
-  assert.ok(is.karakter.split(" ").length <= 62 && /^A slim young android woman/.test(is.karakter));
+  assert.ok(is.karakter.split(" ").length <= 66 && /^A slim young android woman/.test(is.karakter));
   assert.match(ilk, /one tall steel control panel/);
   assert.match(ilk, /cold blue moonlight/);
   assert.doesNotMatch(ilk, /Sweat|Morning|skin pores/);
@@ -713,6 +713,7 @@ test("robot mühendisi videosunun gerçek metni AI'sız onarılır, hiçbir cüm
   // Kalan her cümle özgün bir cümlenin başından başlar.
   for (const c of cumleler(is.karakter)) assert.ok(cumleler(karakter).some((x) => x.startsWith(c)), c);
   assert.match(is.karakter, /Her hair is short, sleek black synthetic fiber\. She wears a fitted, dark grey engineer jumpsuit/);
+  assert.match(is.karakter, /A worn, red scarf is tied tightly around her neck$/);
   for (const p of is.sahne_promptlari) {
     assert.match(p, /Open air high above the streets of a city/);
     assert.match(p, /It is twilight/);
@@ -733,6 +734,9 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   assert.doesNotMatch((await uret(dusus("Elsewhere, in open air between the glass towers"))).son, /havada/);
   assert.doesNotMatch((await uret(dusus("", "Open air high above a dense city between two glass towers, warm amber light and deep green shadows"))).son, /havada/);
   assert.doesNotMatch((await uret((p) => { p.sahneler[1].prompt = `It falls to its knees as rain falls past the lantern. ${p.sahneler[1].prompt}`; })).son, /⚠️/);
+  const atla = (metin) => uret((p) => { p.sahneler[1].prompt = `${metin} ${p.sahneler[1].prompt}`; });
+  assert.doesNotMatch((await atla("It jumps off the bench and runs.")).son, /havada/);
+  assert.match((await atla("It jumps off the stone bridge.")).son, /havada/);
   assert.match((await uret((p) => { p.nesne = "control panel"; })).son, /ana nesnesi/);
   assert.doesNotMatch((await uret((p) => { p.nesne = "the lantern"; p.dunya += ", one brass lantern"; })).son, /⚠️/);
 
