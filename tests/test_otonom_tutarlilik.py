@@ -362,16 +362,18 @@ def test_hazir_kaliplar_uzuv_adi_anmaz():
     ("He runs. A waist-up medium tracking shot follows", 2), ("A medium profile shot drifts", 2), ("Medium shot, 50mm lens", 2),
     ("An over-the-shoulder shot follows the action", 0), ("A close-up of the face, 85mm", 3), ("Tight shot on the eyes", 3),
     ("A close-up shot slowly pushes in", 3), ("Extreme closeup", 3), ("A close-up of the work being done", 1),
-    ("A wide full-body shot", None), ("Medium wide shot", None), ("He closes the door", None),
+    ("A wide full-body shot", 4), ("Medium wide shot", None), ("He closes the door", None),
     ("A close-up of the brass lamp", 1), ("Close-up on his hands as he works", 1), ("Close-up of her lamp near the window", 1),
     ("Close-up of his weathered face", 3), ("Close-up of the old man, rain falling", 3), ("Close-up on her, 85mm", 3),
     ("Medium close-up of the lamp", 2), ("The camera starts wide and ends in a close-up of his face", None),
-    ("A wide full-body shot pushes in to a close-up of the face", None), ("An establishing shot, then a medium shot", None),
+    ("A wide full-body shot pushes in to a close-up of the face", 4), ("An establishing shot, then a medium shot", None),
     ("A close-up of the face pulls back to a wide shot", 3), ("He takes a medium rope, wide shot at 24mm", None),
     ("A long tracking shot in close-up", 3), ("A long shot, then a close-up", None), ("A wide-angle close-up of the face", 3)])
 def test_yakin_olcek_kadraj_cumlesiyle_baslar(metin, beklenen):
     p = k.sahne_promptu(f"{KAHRAMAN}.", metin, STIL)
-    assert p.startswith(k.KADRAJLAR[beklenen][1] + " " + k.KIMLIK if beklenen is not None else k.KIMLIK)
+    bas = "" if beklenen is None else re.split(r"\{\}", k.KADRAJLAR[beklenen][1])[0]
+    assert p.startswith(bas) and (k.AYRINTI_KIMLIK if beklenen == k.AYRINTI else k.KIMLIK) in p
+    assert beklenen is not None or p.startswith(k.KIMLIK)
     assert metin.replace("An over-the-shoulder", "a rear three-quarter") in p
 
 
@@ -391,9 +393,11 @@ def test_uzun_promptta_stil_degil_kahraman_ayrintisi_duser():
     ("A thin red fox in a snowy coat.", "A close-up of the lamp beside the fox", 1),
     ("An old lighthouse keeper with a lantern.", "Close-up on the old keeper", 3),
     ("An old lighthouse keeper with a lantern.", "Close-up on the lighthouse lens", 1),
-    ("A robot named Kiko with round eyes.", "Close-up of Kiko, rain falling", 3)])
+    ("A robot named Kiko with round eyes.", "Close-up of Kiko, rain falling", 3),
+    ("Selin is a tall woman with red hair.", "Close-up of Selin, rain falling", 3),
+    ("Wooden crates and a small boat.", "Close-up of the wooden lid", 1)])
 def test_kahramanin_kendisi_esya_sayilmaz(kahraman, metin, beklenen):
-    assert k.sahne_promptu(kahraman, metin, STIL).startswith(k.KADRAJLAR[beklenen][1])
+    assert k._kadraj_no(metin, kahraman) == beklenen
 
 
 IKI = "Second character: the shepherd boy, a ten-year-old with short black hair, a brown wool tunic and rope sandals. "
@@ -435,7 +439,7 @@ def test_ikinci_kisi_gectigi_sahneye_kendi_portresiyle_girer(tmp_path, monkeypat
                 f"A golden eagle. A misty pass. {IKI}It lands. {STIL}"]
     sonuc = k.kareleri_uret(sahneler, 8, 8, 42, 4, str(tmp_path), "cpu")
     assert len(sonuc["kareler"]) == 3 and len(promptlar) == 5
-    (ana_no, _, ana), (portre_no, portre_ref, portre), *kareler = cizimler
+    (portre_no, portre_ref, portre), (ana_no, _, ana), *kareler = cizimler
     assert (ana_no, portre_no, portre_ref) == (0, 4, None) and promptlar[4].startswith("Full-body portrait of the shepherd boy")
     assert [[id(x) for x in r] for _, r, _ in kareler] == [[id(ana), id(portre)], [id(ana)], [id(ana), id(portre)]]
     assert ["second reference image" in p for p in promptlar] == [False, True, False, True, False]
@@ -493,8 +497,8 @@ def test_cizgi_film_tarzinda_gercek_hayvan_istenmez(stil):
 def test_yavru_hayvan_ve_giysisiz_hayvan():
     assert k.gercek_beden("A playful Bengal tiger cub, bright eyes.").startswith("A real living tiger cub")
     assert not k.gercek_beden("A clever boy scout cub.")
-    assert "wears" not in k.gercek_beden("A lean gray wolf, torn ear.")
-    assert "wears" in k.gercek_beden("A lean gray wolf with a red scarf.")
+    assert "What it wears" not in k.gercek_beden("A lean gray wolf, torn ear.")
+    assert "What it wears" in k.gercek_beden("A lean gray wolf with a red scarf.")
 
 
 SELIN = ("Selin is a young android with white ceramic skin. Her face features soft blue eyes. Her hair is short and black. "
@@ -530,5 +534,149 @@ def test_omuz_ustu_cekim_tek_kiside_ikinci_kahraman_cizdirmez():
 
 
 def test_hayvanin_kendi_tuyu_giysi_sayilmaz():
-    assert "wears" not in k.gercek_beden("A lean wolf with a thick winter coat and a white ring around one eye.")
-    assert "wears" in k.gercek_beden("A lean wolf in a torn coat.")
+    assert "What it wears" not in k.gercek_beden("A lean wolf with a thick winter coat and a white ring around one eye.")
+    assert "What it wears" in k.gercek_beden("A lean wolf in a torn coat.")
+
+
+# --- ana nesne ----------------------------------------------------------------
+KART = "Key object: the bank card, a thin deep blue plastic card with a small silver chip. "
+
+
+def _sahte_cizim(monkeypatch, puan=lambda bakilan, aday: 0.7):
+    """(promptlar, cizimler): cizimler (kod, referans görsellerin çizim sırası, tohum) listesidir."""
+    from PIL import Image
+
+    promptlar, cizimler = [], []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: promptlar.extend(p) or list(p))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [puan(ana, x) for x in a])
+
+    def ciz(pipe, kod, w, h, tohum, cihaz, referanslar=None):
+        gorsel = Image.new("RGB", (8, 8))
+        cizimler.append((kod, [next(i for i, g in enumerate(ciz.hepsi) if g is r) for r in referanslar or []], tohum))
+        ciz.hepsi.append(gorsel)
+        return gorsel
+
+    ciz.hepsi = []
+    monkeypatch.setattr(k, "ciz", ciz)
+    return promptlar, cizimler
+
+
+def test_ana_nesne_ortak_kisma_sizmaz_ve_eski_duzen_degismez():
+    sahneler = [f"{KAHRAMAN}. {DUNYA}. {KART}He lifts the card. {STIL}.", f"{KAHRAMAN}. {DUNYA}. {KART}He runs. {STIL}.",
+                f"{KAHRAMAN}. {ODA}. {IKI}{KART}He hides the card. {STIL}.", f"{KAHRAMAN}. {DUNYA}. He falls. {STIL}."]
+    kahraman, bas, ozel, son, yerler = k.yerlere_ayir(sahneler)
+    assert (kahraman, bas, son) == (f"{KAHRAMAN}.", f"{KAHRAMAN}. {DUNYA}.", f"{STIL}.")
+    assert ozel == ["He lifts the card.", "He runs.", f"{ODA}. He hides the card.", "He falls."] and yerler == ["", "", f"{ODA}.", ""]
+    assert k.nesne_ayir(sahneler)[1] == [KART[12:-1]] * 3 + [""] and k.nesne_ayir(["It dives."]) == (["It dives."], [""])
+
+
+def test_ana_nesnenin_tek_gorseli_onu_anan_sahnelere_referans_olur(tmp_path, monkeypatch):
+    promptlar, cizimler = _sahte_cizim(monkeypatch)
+    sahneler = [f"{KAHRAMAN}. {DUNYA}. {KART}He lifts the card. {STIL}.", f"{KAHRAMAN}. {DUNYA}. {KART}He runs. {STIL}.",
+                f"{KAHRAMAN}. {DUNYA}. {IKI}{KART}The shepherd boy takes the card. {STIL}."]
+    k.kareleri_uret(sahneler, 8, 8, 42, 4, str(tmp_path), "cpu")
+    portre, nesne, ana, bir, iki, uc = cizimler
+    assert portre[0].startswith("Full-body portrait") and nesne[0].startswith("Product photograph of the bank card, a thin deep blue")
+    assert portre[1] == nesne[1] == [] and (tmp_path / "nesne_01.png").is_file()
+    # Ana görsel nesneye bakar; kartı anmayan ikinci sahneye kart referansı verilmez, yoksa kareye girer
+    assert [x[1] for x in (ana, bir, iki, uc)] == [[1], [2, 1], [2], [2, 0, 1]]
+    assert "The reference image shows the key object: the bank card" in ana[0]
+    assert "The second reference image shows the key object" in bir[0] and "key object" not in iki[0]
+    assert "The second reference image shows another character" in uc[0] and "The third reference image shows the key object" in uc[0]
+    assert not any("Key object:" in p for p in promptlar)
+
+
+def test_portre_ve_nesne_dizinin_her_bolumunde_ayni_tohumla_cizilir(tmp_path, monkeypatch):
+    tohumlar = []
+    for tohum in (1, 2):
+        _, cizimler = _sahte_cizim(monkeypatch)
+        k.kareleri_uret([f"{KAHRAMAN}. {DUNYA}. {IKI}{KART}{o} the card and the shepherd boy. {STIL}." for o in ("He sees", "He lifts")],
+                        8, 8, tohum, 1, str(tmp_path / str(tohum)), "cpu")
+        tohumlar.append([t for _, _, t in cizimler])
+    assert tohumlar[0][:2] == tohumlar[1][:2] and tohumlar[0][2:] != tohumlar[1][2:]
+
+
+# --- yakın kadraj, ölçü, metin sınırı -----------------------------------------
+@pytest.mark.parametrize("cumle,beklenen", [
+    ("He wears a grey work shirt with rolled sleeves, faded blue jeans and scuffed black leather boots.", "He wears a grey work shirt with rolled sleeves."),
+    ("She wears leather boots, a green wool cloak and grey trousers.", "She wears a green wool cloak."),
+    ("One thin plastic bank card, deep blue with a silver chip, lies on the wet concrete floor.", "One thin plastic bank card, deep blue with a silver chip."),
+    ("A cramped room with cracked walls, a wet concrete floor, a rusted table and one vending machine, late afternoon.",
+     "A cramped room with cracked walls, a rusted table and one vending machine, late afternoon."),
+    ("Wooden floor, white walls, morning light.", "White walls, morning light."),
+    ("Cracked wet asphalt covers the ground, glowing with neon.", ""), ("Rain puddles cover the ground.", ""),
+    ("He is six feet two inches tall with broad shoulders.", "He is six feet two inches tall with broad shoulders."),
+    ("A tall man in black boots.", "A tall man."), ("Soft light, dusk.", "Soft light, dusk.")])
+def test_yakin_kadrajda_cumlenin_yalniz_alt_kismi_duser(cumle, beklenen):
+    assert k._ustu(cumle) == beklenen
+
+
+@pytest.mark.parametrize("kahraman,ad", [
+    ("A grey wolf one metre tall at the shoulder with thick fur.", "wolf"), ("A bald eagle about ninety centimetres tall with a white head.", "eagle"),
+    ("A brown bear two and a half metres long, dark eyes.", "bear"), ("A one-metre-tall grey wolf.", "wolf"), ("A grey wolf, 1.2 m long.", "wolf")])
+def test_olcu_yazan_hayvan_tarifinde_tur_bulunur(kahraman, ad):
+    assert k._ad(kahraman) == ad and f"a true {ad}" in k.gercek_beden(kahraman)
+
+
+def test_hayvanin_giysisi_yakin_planda_ve_bagli_diye_istenmez():
+    kartal = "A bald eagle with a white head. It has two feathered wings and wears a red cloth ring on its left leg. A radio mast."
+    genis, yakin = (k.sahne_promptu(kartal, f"The eagle calls. A {x} shot.", STIL) for x in ("wide full-body", "close-up"))
+    assert "What it wears is small and clearly visible over the feathers." in genis and "strapped" not in genis
+    # Yakın planda bacaktaki halka da insan omzu da istenmez: kartal halkayı göstermek için pençesini el gibi kaldırıyordu
+    assert "What it wears" not in yakin and yakin.startswith("Close-up, the head and neck fill the frame") and "A real living eagle" in yakin
+    assert "and strapped over the fur" in k.gercek_beden("A grey wolf in leather armor. A valley.")
+    assert "What it wears" not in k.gercek_beden("A grey wolf with amber eyes. A red scarf hangs on the fence.")
+    assert k.sahne_promptu("A tall man. A room.", "He nods. A close-up shot.", STIL).startswith("Close-up, the head and shoulders fill")
+
+
+def test_sinir_asilinca_sahnede_gecen_esya_ve_goz_cumlesi_kalir():
+    bas = ("A lean man in his thirties. He has a narrow jaw and long fingers with old burns from years of work. He has brown eyes. "
+           "A cramped office with bare walls and one window over a parking lot full of cars. The bank card is thin blue plastic. Late afternoon, cold light.")
+    p = k.sahne_promptu(bas, "He lifts the bank card. " + "Water runs down his sleeve and drips. " * 44, STIL)
+    assert len(p) <= k.PROMPT_HARF and k.KISA_KIMLIK in p
+    assert all(x in p for x in ("brown eyes", "The bank card is thin", "Late afternoon", STIL)) and "narrow jaw" not in p
+
+
+def test_ayrinti_cekiminde_kareyi_dolduran_sey_adiyla_istenir():
+    for metin, ad in (("Macro insert shot of the bank card pinched between two fingers.", "the bank card"),
+                      ("Insert shot of a front paw of the wolf breaking through the snow.", "a front paw of the wolf"),
+                      ("Close-up on her hands tying the rope.", "her hands"),
+                      ("A close-up of the work being done.", "the point where the action happens")):
+        p = k.sahne_promptu("A grey wolf with amber eyes. A valley.", metin, STIL)
+        assert p.startswith(f"Detail close-up from very near, the frame filled by {ad}. {k.AYRINTI_KIMLIK}") and "A real living wolf" not in p
+
+
+def test_bel_ustu_sahnede_eylemin_ayak_kismi_yazilmaz_eylem_kalir():
+    ozel = "She climbs the stairs with the horn on her back, one boot after another, one hand on the wall. Her boots slip. A waist-up medium shot."
+    p = k.sahne_promptu("A woman in a green cloak. A ruined tower.", ozel, STIL)
+    assert "She climbs the stairs with the horn on her back, one hand on the wall." in p and "boot" not in p
+    assert "one boot after another" in k.sahne_promptu("A woman in a green cloak. A ruined tower.", ozel.replace("waist-up medium", "wide"), STIL)
+    # Eylemin tamamı ayaksa cümle durur
+    assert "Her boots slide on the wet floor." in k.sahne_promptu("A woman. A tower.", "Her boots slide on the wet floor. A waist-up shot.", STIL)
+
+
+def test_hava_cumlesi_kahraman_sayilmaz():
+    bas = ["A grey wolf.", "It has amber eyes.", "Its fur is thick.", "The wolf limps.", "It is a stormy late afternoon with grey clouds.", "Pines rise."]
+    assert k._dunya(bas) == bas[4:] and k._dunya([]) == []
+    assert k._dunya(["Selin is a tall woman.", "Selin wears a coat.", "A wet roof."]) == ["A wet roof."]
+
+
+def test_genis_ve_tam_boy_ayni_sahnede_celismez():
+    ozel = "He runs. A wide shot opens the scene. A wide full-body shot tracks beside him."
+    assert k.tek_olcek(ozel) == ozel
+
+
+def test_ayrinti_planinda_kahraman_tarif_edilmez_ve_genis_plan_kabul_edilmez(tmp_path, monkeypatch):
+    puan = iter([0.6, 0.6, 0.83, 0.42, 0.13, 0.9, 0.7, 0.8, 0.5])
+    _, cizimler = _sahte_cizim(monkeypatch, lambda ana, aday: next(puan))
+    bas = "A lean man in his thirties. He wears a grey shirt. The man has a scar. A cramped office, cold light."
+    ara = "Macro insert shot of the bank card between two fingers"
+    s = k.kareleri_uret([f"{bas} {KART}{o}. {STIL}." for o in ("He lifts the card", "He runs with the card", ara, ara + ", dust")],
+                        8, 8, 1, 4, str(tmp_path), "cpu")
+    p = cizimler[4][0]
+    assert "A cramped office, cold light." in p and not any(x in p for x in ("lean man", "grey shirt", "scar"))
+    assert "The second reference image shows the key object" in p and cizimler[4][1] == [1, 0]
+    # 0,83 ve 0,42 kahramanı da gösteren geniş plandır; 0,13 doğru ayrıntıdır. Hepsi genişse en az benzeyen seçilir
+    assert s["benzerlik"] == [0.6, 0.6, 0.13, 0.5] and s["ayrinti"] == [False, False, True, True]
+
