@@ -238,8 +238,8 @@ async function isBitti(env, id) {
   return is;
 }
 
-// Para harcatan veya iş ekleyen düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz)\b/;
+// Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -1320,6 +1320,7 @@ async function otoFabrikaIs(env) {
     await env.CHAT_MEMORY.put("otofabrika_bekle", String(Date.now() + 20000), { expirationTtl: 60 });
     return null;
   }
+  if ((await kvGet(env, "otofabrika_mode")) !== "on") return null; // senaryo yazılırken "Durdur"a basıldı: istenmeyen video üretilmesin
   const { is } = await isEkle(env, fikir, tarz, ayar, paket);
   await env.CHAT_MEMORY.put("otofabrika_kalan", String(kalan - 1));
   if (kalan === 1) await durdur(`istediğin adet tamamlandı, son video üretiliyor: ${is.baslik}`);
@@ -1865,8 +1866,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
     })
       .then((r) => r.json())
       .catch(() => ({}));
-    await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
     if (pr?.id) {
+      await env.CHAT_MEMORY.delete(`yt_reply:${shortKey}`).catch(() => {});
       await tgRender(
         env.TELEGRAM_BOT_TOKEN,
         chatId,
@@ -1879,8 +1880,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
         env.TELEGRAM_BOT_TOKEN,
         chatId,
         messageId,
-        `❌ Gönderilemedi: ${pr?.error?.message || "bilinmeyen hata"}`,
-        YT_MENU
+        `❌ Gönderilemedi: ${pr?.error?.message || "bilinmeyen hata"}\n\n👤 ${saved.author}\n✍️ "${saved.draft}"`,
+        { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: `/yorum_gonder ${shortKey}` }, { text: "❌ Geç", callback_data: `/yorum_gec ${shortKey}` }], ...YT_MENU.inline_keyboard] }
       );
     }
     return;

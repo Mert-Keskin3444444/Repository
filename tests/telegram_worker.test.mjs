@@ -149,6 +149,22 @@ test("bitti bildirimi işi düşürür; onayla yayınla herkese açar ve ilk yor
   assert.equal(b.kayit.yt.at(-1).govde.snippet.topLevelComment.snippet.textOriginal, "Selam");
 });
 
+test("Yayınla düğmesine çift dokunuş ilk yorumu iki kez atmaz", async () => {
+  const b = kur({ kv: { "yt_onay:vid": JSON.stringify({ yorum: "Selam", baslik: "B" }) } });
+  const anlik = globalThis.fetch;
+  globalThis.fetch = async (...x) => (await new Promise((r) => setTimeout(r, 20)), anlik(...x)); // gerçek istek anında bitmez
+  await Promise.all([b.dokun("/yayinla vid"), b.dokun("/yayinla vid")]);
+  assert.equal(b.kayit.yt.filter((y) => y.url.includes("commentThreads")).length, 1);
+});
+
+test("gönderilemeyen yorum yanıtının taslağı silinmez, yeniden denenir", async () => {
+  const b = kur({ kv: { "yt_reply:k1": JSON.stringify({ commentId: "c", author: "Ayşe", textOrig: "Güzel", draft: "Teşekkürler" }) } });
+  await b.dokun("/yorum_gonder k1"); // sahte YouTube yanıtında kimlik yok: gönderilemedi
+  assert.match(b.son().text, /^❌ Gönderilemedi[^]*Teşekkürler/);
+  assert.equal(dugmeler(b.son())[0].callback_data, "/yorum_gonder k1");
+  assert.ok(b.store.has("yt_reply:k1"));
+});
+
 test("ilerleme tek mesajı günceller, sessiz bildirim mesaj atmaz", async () => {
   const b = kur();
   await b.api("/kuyruk_api/done", { ilerleme: { is_id: "a", baslik: "B", asama: "1/2" } });
@@ -1379,4 +1395,15 @@ test("sesli yanıt da istemin cevabıdır; uzun metin emojinin ortasından kesil
   await b.gonder({ message: { voice: { file_id: "v2" }, from: { id: 42 }, chat: { id: 42 } } });
   const uzun = b.kayit.tg.find((m) => m.text?.startsWith("🎙 Anladım") && m.text.length > 3000);
   assert.ok(uzun.text.isWellFormed());
+});
+
+test("senaryo yazılırken durdurulan Oto-Fabrika o işi kuyruğa eklemez", async () => {
+  let b;
+  const yaz = (durdur) => kur({ pods: [acikPod], kv: { otofabrika_mode: "on", otofabrika_kalan: "3" }, groq: () => { if (durdur) b.store.set("otofabrika_mode", "off"); return paket(3); } });
+  b = yaz(false);
+  await b.api("/kuyruk_api");
+  assert.equal(b.kuyruk().length, 1);
+  b = yaz(true);
+  await b.api("/kuyruk_api");
+  assert.equal(b.kuyruk().length, 0);
 });
