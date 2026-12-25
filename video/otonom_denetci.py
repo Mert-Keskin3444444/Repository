@@ -614,6 +614,8 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         ne_olsun = f"Remove the {esya} from the {kimde}."
     elif tur == "gorunum":
         kimde, var, nasil = re.match(r"(?:Does|Is) the (.+?) (have|wearing) (.+)\?", ne).groups()
+        if ikinci and _kim(ikinci) in (_tur(bas), ad):
+            return ""           # "A man in his seventies" ile "the man": "Dress the man in ..." hangisi olduğunu söylemez
         nasil = next(x for x in _gorunum(ikinci if ikinci and kimde == _kim(ikinci) else _tarifi(bas)).values() if nasil in (x, _sade(x)))
         ne_olsun = f"{'Give' if var == 'have' else 'Dress'} the {kimde} {'' if var == 'have' else 'in '}{nasil}."
         return f"{ne_olsun} {AYNI.format(ad + (f' and the same {k._ad(ikinci)}' if ikinci else '')).replace(' and the same clothes', '')}"
