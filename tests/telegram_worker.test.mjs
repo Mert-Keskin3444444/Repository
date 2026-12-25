@@ -1932,6 +1932,10 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
     son = x;
     assert.deepEqual((await uret("Tavan arasından gelen ses her gece biraz daha yaklaşıyor!")).is.kusurlar, kusur, x);
   }
+  // "karınca" kar değildir: kahramanın adı finali söylemiş sayılmaz.
+  Object.assign(kurgu, { engel: "Karıncalar tavan arasını sarmış", ipucu: "Duvar dibinde kesilmiş yapraklar", final: "Aslında karınca yaprağın üstünde mantar yetiştiriyordu" });
+  son = "Meğer karınca o yaprağın üstünde mantar yetiştiriyormuş!";
+  for (const x of ["Tavan arasında bir karınca kendinden büyük yükü sırtladı!", "Kendinden büyük yükü sırtlayan, minicik bir karıncaydı!"]) assert.deepEqual((await uret(x)).is.kusurlar, [], x);
 });
 
 test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {

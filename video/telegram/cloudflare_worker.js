@@ -504,7 +504,7 @@ async function ajansKarari(env, butce, bicim = "") {
 }
 
 // "Yengeçler yavru kaplumbağayı koruyordu": model doğa belgeselinde de insanca bir sürpriz arıyor. Konuyu, hikâyeyi ve paketi sınayan üçü de sorar.
-const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını korumaz, ayrı türler birbirine yardım etmez)? Yapmıyorsa yerine gerçekten yaptığı şaşırtıcı bir davranış gelsin.";
+const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını korumaz; ayrı türler ancak palyaço balığı ile deniz şakayığı gibi bilinen bir ortak yaşamda birbirine yarar)? Yapmıyorsa yerine gerçekten yaptığı şaşırtıcı bir davranış gelsin.";
 // Adayı yazan model kendi konusuna hep 8-9 verir: mantığını, Türkçesini ve çekilebilirliğini başka bir model sınar, seçtiğini düzeltir.
 const konuJurisi = (env, adaylar, butce, iz) =>
   groqJson(
@@ -516,7 +516,7 @@ const konuJurisi = (env, adaylar, butce, iz) =>
       "2. On yaşındaki çocuk tek okuyuşta anlıyor mu? Anlamsız, uydurma ya da yanlış ekli sözcük var mı?\n" +
       "3. Amaç, engel ve dönüm noktası gözle görülüyor, bütün bedenle yapılan işlerle çekilebiliyor mu?\n" +
       "4. İzleyici sonunu neden beklesin: kaybedilecek şey belli mi, sıra dışı bir ayrıntı var mı?\n" +
-      adaylar.map((a, i) => (a.tarz === "doga" ? `5. ${i + 1}. aday gerçek bir doğa belgeseli: ${DOGA_SORUSU}\n` : "")).join("") +
+      adaylar.map((a, i) => (tekSatir(a.tarz).toLowerCase() === "doga" ? `5. ${i + 1}. aday gerçek bir doğa belgeseli: ${DOGA_SORUSU}\n` : "")).join("") +
       "En sağlamını seç ve kusurunu gider: kahramanı, yeri ve olayı koru, 15-30 kelimelik tek akıcı Türkçe cümleyle yeniden yaz; sürpriz sonu söyleme, yalnız merak ettir. Hepsi mantıksızsa secim 0 olsun.\n" +
       `JSON: {"elestiri": [her aday için en çok 12 kelimelik en büyük kusur], "secim": 0-${adaylar.length}, "fikir": "...", "neden": "bu video neden sonuna kadar izlenir, tek kısa cümle"}`,
     { maxTokens: 900, temperature: 0.4, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (x) => (x?.secim === 0 || (adaylar[x?.secim - 1] && kelimeSay(tekSatir(x.fikir)) >= 8) ? x : null) }
@@ -1261,12 +1261,14 @@ const YABANCI_HARF = /[^\P{L}\p{Script=Latin}]/u;
 // Erken metin finalin konuda, soruda ve ipucunda geçmeyen bir sözcüğünü (ipucundaysa ya da soru soruyorsa iki sözcüğünü) kullanıyorsa sürpriz söylenmiştir.
 const SIRADAN = /^(?:asl[ıi]|eski|yeni|küçü|büyü|yaşl|genç|kend|için|çünk|deği|sade|yaln|bile|kada|gibi|sonr|önce|bütü|şimd|artı|vard|yokt|olan|oldu|olma|etme|ettiğ|yapm)/u;
 // Dört harften kısa adlar ekiyle tanınır: final "sıkışmış bir kuşun kanat çırpışıydı" iken "küçük bir kuşmuş" diyen son söz kusurlu sayılıyordu.
-// Ek zinciri tam tutmazsa sözcük başkadır ("kardeş", "çanta", "taşıdı", "topladı").
+// Ek zinciri tam tutmazsa sözcük başkadır ("kardeş", "çanta", "taşıdı", "topladı"). Zincire uyduğu hâlde başka olanlar baştan ayrılır:
+// "karınca" kar sayılınca karınca belgeselinde kahramanın adı finali söylemiş oluyordu.
 const KISA_AD = (() => {
   const de = "(?:(?<=[çfhkpsşt])t|(?<![çfhkpsşt])d)";
   const y = "(?:(?<=[aeıiuü])y|(?<![aeıiuü]))";
+  const n = "(?<=[aeıiuü])n"; // "karnı" kar değildir
   return new RegExp(
-    `^(arı|ayı|kuş|taş|koç|fok|küp|top|süt|at|it|ip|ok|ot|ağ|kaz|tay|fil|kar|buz|kum|çan|zil|mum|tüy|bal|cam|tel|pul|şal)(?:l[ae]r)?(?:[ıiuü][mn](?:[ıiuü]z)?|s?[ıiuü])?(?:(?:n|(?<![aeıiuü]))[ıiuü]n?|${y}[ıiuüae]|n[ae]|n?${de}[ae]n?|${y}l[ae]|n?c[ae])?(?:${y}${de}[ıiuü]|${y}m[ıiuü]ş|${de}[ıiuü]r|${y}s[ae])?$`,
+    `^(?!(?:kar(?:a|e|ın(?:ca)?)|kaz[aı]|oku(?:ma|ndu)?|taşı(?:ma|n(?:ca|dı))|sütun|attı|itti|ağla|topla|file|cami|küpe|bala)(?:y?[dm][ıiuü]ş?|d[ıiuü]r)?$)(arı|ayı|kuş|taş|koç|fok|küp|top|süt|at|it|ip|ok|ot|ağ|kaz|tay|fil|kar|buz|kum|çan|zil|mum|tüy|bal|cam|tel|pul|şal)(?:l[ae]r)?(?:[ıiuü][mn](?:[ıiuü]z)?|s?[ıiuü])?(?:(?:${n}|(?<![aeıiuü]))[ıiuü]n?|${y}[ıiuüae]|${n}[ae]|(?:${n})?${de}[ae]n?|${y}l[ae]|(?:${n})?c[ae])?(?:${y}${de}[ıiuü]|${y}m[ıiuü]ş|${de}[ıiuü]r|${y}s[ae])?$`,
     "u"
   );
 })();
@@ -1892,7 +1894,7 @@ async function hikayeSec(env, konu, hikayeler, iz, tarz) {
       "2. Final olabilir bir şey mi, ilk sahnedeki ipucu onu gerçekten açıklıyor mu?\n" +
       "3. Sözler tek başına okununca anlaşılan, kusursuz Türkçeyle yazılmış tek bir hikâye mi; son söze kadar sonu saklıyor mu?\n" +
       "4. Görüntülerde her sahnede başka ve büyüyen bir hareket var mı?\n" +
-      (tarz === "doga" ? "5. Gerçek bir doğa belgeseli: final o canlının biyolojisine uyuyor mu? Uydurma davranış (avını koruyan avcı, yardımlaşan ayrı türler) en ağır kusurdur.\n" : "") +
+      (tarz === "doga" ? "5. Gerçek bir doğa belgeseli: final o canlının biyolojisine uyuyor mu? Uydurma davranış (avını koruyan avcı, dost olan düşmanlar) en ağır kusurdur; bilinen ortak yaşam uydurma değildir.\n" : "") +
       'JSON: {"kusur1": 1. hikâyenin en büyük kusuru (en çok 15 kelime), "kusur2": 2. hikâyenin en büyük kusuru (en çok 15 kelime), "secim": 1 veya 2}',
     { maxTokens: 500, temperature: 0.2, butce: SABIR_MS + 1000, iz, modeller: [CF_GEMMA, "openai/gpt-oss-20b"], gecerli: (k) => (hikayeler[k?.secim - 1] ? k : null) }
   );
