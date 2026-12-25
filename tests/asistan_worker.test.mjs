@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { asistanZamanlayici } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
+import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -19,12 +20,11 @@ const paket = (n) => ({
 const pod = { id: "canli9", name: "mert-engine-a40-auto", desiredStatus: "RUNNING", costPerHr: 0.44 };
 const arac = (name, args) => ({ tool_calls: [{ id: "c1", type: "function", function: { name, arguments: typeof args === "string" ? args : JSON.stringify(args) } }] });
 const yap = (...islemler) => arac("yap", { islemler });
-const DEGISTIREN = /podFindAndDeploy|podStop|podResume|podTerminate/;
 
 /** yanitlar: asistanın sırayla vereceği yanıtlar (işlevse isteği görüp yanıtlar); null = model çöktü. senaryoBekle: ilk senaryo bu söz çözülene kadar yazılır. */
 function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], senaryo = paket(2), acik = false, kvSiniri = false } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const kayit = { tg: [], gql: [], ai: [], yt: [], senaryo: [] };
+  const kayit = { tg: [], runpod: [], ai: [], yt: [], senaryo: [] };
   const sonYazma = new Map();
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
@@ -50,12 +50,7 @@ function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], senaryo = paket(
       if (m.text) assert.ok(!/undefined|NaN|\[object/.test(m.text), m.text);
       return j({ ok: true, result: { message_id: 900 } });
     }
-    if (url.includes("runpod.io")) {
-      kayit.gql.push(govde.query);
-      if (govde.query.includes("podStop")) return j({ data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
-      if (govde.query.includes("podFindAndDeploy")) return j({ data: { podFindAndDeployOnDemand: { id: "yeni1", name: "mert-engine-a40-auto" } } });
-      return j({ data: { myself: { clientBalance: 10, currentSpendPerHr: 0, pods } } });
-    }
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, kayit.runpod, { pods });
     if (url.includes("groq.com")) {
       if (govde.messages[0].content.startsWith("Sen Mert'in Telegram botundaki")) {
         kayit.ai.push(govde);
@@ -89,7 +84,7 @@ function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], senaryo = paket(
     kuyruk: () => JSON.parse(store.get("uret_kuyruk") || "[]"),
     metinler: () => kayit.tg.filter((m) => m.text).map((m) => m.text).join("\n---\n"),
     dugmeler: () => kayit.tg.flatMap((m) => m.reply_markup?.inline_keyboard?.flat() || []).map((d) => d.callback_data),
-    zararsiz: () => !kayit.gql.some((q) => DEGISTIREN.test(q)) && !kayit.yt.some((y) => y.metod !== "GET"),
+    zararsiz: () => !kayit.runpod.some(degistiren) && !kayit.yt.some((y) => y.metod !== "GET"),
   };
 }
 
@@ -227,7 +222,7 @@ test("uzun cümledeki tek kelime ekran açmaz, pod kapatmaz; kısa söz hızlı 
   assert.ok(b.zararsiz());
   assert.equal(b.kayit.ai.length, 1);
   await b.yaz("podu kapat");
-  assert.ok(b.kayit.gql.some((q) => q.includes("podStop")));
+  assert.ok(b.kayit.runpod.some((g) => g.islem === "durdur"));
   assert.equal(b.kayit.ai.length, 1);
 });
 

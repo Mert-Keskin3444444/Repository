@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { bolumNotu, diziKonusu, diziUygula, kisileriSabitle, yasayanBolumler } from "../video/telegram/dizi.js";
 import { ALTYAZILAR, kapakZamanlayici } from "../video/telegram/gorunum.js";
+import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -22,7 +23,7 @@ const FIKIR = "Küçük bakır robot sisli ormanda kaybolan fenerini bulmak içi
 
 function kur({ kv = {}, senaryo = () => paket(), plan = () => ({ fikir: FIKIR, ad: "Bakır Kalp", tarz: "pixar" }), islendi = "succeeded", kapakYaniti = { items: [{}] } } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const k = { tg: [], ai: [], istek: [], gql: [], kapak: [] };
+  const k = { tg: [], ai: [], istek: [], runpod: [], kapak: [] };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
     CHAT_MEMORY: {
@@ -41,7 +42,7 @@ function kur({ kv = {}, senaryo = () => paket(), plan = () => ({ fikir: FIKIR, a
       for (const d of m.reply_markup?.inline_keyboard?.flat() || []) if (d.callback_data) assert.ok(Buffer.byteLength(d.callback_data) <= 64, d.callback_data);
       return j({ ok: true, result: { message_id: 900 } });
     }
-    if (url.includes("runpod.io")) { k.gql.push(JSON.parse(init.body).query); return j({ data: { myself: { clientBalance: 10, currentSpendPerHr: 0, pods: [] } } }); }
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, k.runpod);
     if (url.includes("groq.com")) {
       const [s, u] = JSON.parse(init.body).messages.map((m) => m.content);
       k.ai.push(u);
@@ -68,7 +69,7 @@ function kur({ kv = {}, senaryo = () => paket(), plan = () => ({ fikir: FIKIR, a
     json: (a) => JSON.parse(store.get(a) || "null"),
     son: () => k.tg.filter((m) => m.text).at(-1),
     tuslar: () => (k.tg.filter((m) => m.text).at(-1).reply_markup?.inline_keyboard || []).flat().map((d) => d.callback_data),
-    podsuz: () => !k.gql.some((q) => /podFindAndDeploy|podResume/.test(q)),
+    podsuz: () => !k.runpod.some(podAcan),
   };
   b.ortam = {
     env, chatId: "42",

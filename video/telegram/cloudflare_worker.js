@@ -15,9 +15,8 @@ import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
 import { diziKomutu, diziYaniti } from "./dizi.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 import { ornekHikaye } from "./ornek.js";
+import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
 
-const RUNPOD_GQL = "https://api.runpod.io/graphql";
-const NETWORK_VOLUME_ID = "esp5gmxb9r";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
 const AI_BUTCE_MS = 24000;
@@ -112,75 +111,6 @@ async function tgRender(token, chatId, messageId, text, replyMarkup = null) {
   await tgCall(token, "sendMessage", body);
 }
 
-async function runpodGql(apiKey, query, variables = null) {
-  const body = variables ? { query, variables } : { query };
-  const res = await fetch(`${RUNPOD_GQL}?api_key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    signal: AbortSignal.timeout(20000), // yanıtsız istek Worker'ın süresini bitirir, ekranda hiçbir şey çıkmazdı
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return res.json().catch(() => ({ errors: [{ message: `HTTP ${res.status}` }] }));
-}
-
-const POD_LISTE_SORGU = "{ myself { clientBalance pods { id name desiredStatus } } }";
-
-async function podListesi(env) {
-  const d = await runpodGql(env.RUNPOD_API_KEY, POD_LISTE_SORGU);
-  const me = d?.data?.myself;
-  if (!me) throw new Error(`RunPod yanıt vermedi: ${d?.errors?.[0]?.message || "bilinmeyen hata"}`);
-  return { bakiye: Number(me.clientBalance || 0), pods: me.pods || [] };
-}
-
-async function yeniPodOlustur(env, gpuTypeId = "NVIDIA A40", name = "mert-engine-a40-auto") {
-  const d = await runpodGql(
-    env.RUNPOD_API_KEY,
-    `mutation($input: PodFindAndDeployOnDemandInput!) {
-      podFindAndDeployOnDemand(input: $input) { id name desiredStatus }
-    }`,
-    {
-      input: {
-        cloudType: "SECURE",
-        gpuCount: 1,
-        gpuTypeId,
-        volumeInGb: 0,
-        containerDiskInGb: 40,
-        networkVolumeId: NETWORK_VOLUME_ID,
-        name,
-        imageName: "ghcr.io/mert-keskin3444444/mert-otonom:latest",
-        ports: "8080/http",
-        env: [
-          { key: "RUNPOD_API_KEY", value: env.RUNPOD_API_KEY || "" },
-          { key: "YOUTUBE_CLIENT_ID", value: env.YOUTUBE_CLIENT_ID || "" },
-          { key: "YOUTUBE_CLIENT_SECRET", value: env.YOUTUBE_CLIENT_SECRET || "" },
-          { key: "YOUTUBE_REFRESH_TOKEN", value: env.YOUTUBE_REFRESH_TOKEN || "" },
-        ].filter((e) => e.value),
-        dockerArgs: "",
-      },
-    }
-  );
-  return { pod: d?.data?.podFindAndDeployOnDemand || null, hata: d?.errors?.[0]?.message || "stok/bölge uygun değil" };
-}
-
-async function podSurdur(env, id) {
-  const d = await runpodGql(
-    env.RUNPOD_API_KEY,
-    "mutation($id: String!) { podResume(input: { podId: $id, gpuCount: 1 }) { id desiredStatus } }",
-    { id }
-  );
-  return { ok: d?.data?.podResume?.desiredStatus === "RUNNING", hata: d?.errors?.[0]?.message || "açılamadı" };
-}
-
-async function podDurdur(env, id) {
-  const d = await runpodGql(
-    env.RUNPOD_API_KEY,
-    "mutation($id: String!) { podStop(input: { podId: $id }) { id desiredStatus } }",
-    { id }
-  );
-  const durum = d?.data?.podStop?.desiredStatus;
-  return { ok: Boolean(durum) && durum !== "RUNNING", hata: d?.errors?.[0]?.message || durum || "yanıt yok" };
-}
-
 // Kuyruğu üreten açık podlar. Deneme podu kuyruğa bakmaz; başka adla açılan üretim podu daemon'un nabzından tanınır.
 async function uretimPodlari(env, pods) {
   const acik = pods.filter((p) => p.desiredStatus === "RUNNING");
@@ -204,9 +134,12 @@ async function uretimPoduAc(env, ikinci = false) {
       not: `⚠️ Üretim başlamadı: açık olan "${baska.name}" podu kuyruktaki videoları üretmiyor. O kapanınca yeniden dene. Beklemek istemezsen Telegram'daki "İkinci Podla Üret" düğmesine bas; o sürede iki podun ücreti yazar.`,
     };
   }
-  const duran = pods.find((p) => String(p.name || "").startsWith("mert-engine"));
-  if (duran && (await podSurdur(env, duran.id)).ok) {
-    return { ok: true, not: `🟢 Pod başlatıldı: ${duran.name} (${duran.id})` };
+  // Belleği yetmeyen eski makine açılmaz: model yüklenirken düşerdi.
+  const duran = pods.find((p) => String(p.name || "").startsWith("mert-engine") && !(p.memoryInGb < EN_AZ_BELLEK_GB));
+  if (duran) {
+    const { ok, belirsiz } = await podSurdur(env, duran.id);
+    if (ok) return { ok: true, not: `🟢 Pod başlatıldı: ${duran.name} (${duran.id})` };
+    if (belirsiz) return { ok: false, not: `⏳ RunPod yanıt vermedi, ${duran.name} açılmış olabilir. İkinci pod açmadım, birazdan yeniden dene.` };
   }
   const { pod, hata } = await yeniPodOlustur(env);
   return pod?.id
@@ -2149,7 +2082,7 @@ async function otoFabrikaIs(env) {
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `🏭 Oto-Fabrika durdu: ${neden}` });
   };
   const { bakiye } = await podListesi(env);
-  if (bakiye < OTOFABRIKA_MIN_BAKIYE) {
+  if (bakiye !== null && bakiye < OTOFABRIKA_MIN_BAKIYE) {
     await durdur(`bakiye $${bakiye.toFixed(2)} ($${OTOFABRIKA_MIN_BAKIYE} altı).`);
     return null;
   }
@@ -2206,12 +2139,8 @@ async function ytGizlilik(token, videoId, hedef) {
 const renderPodMenu = (env, chatId, messageId, header = "") => podEkrani(panelOrtami(env, chatId, messageId), header);
 
 async function renderGpuList(env, chatId, messageId) {
-  const d = await runpodGql(
-    env.RUNPOD_API_KEY,
-    "{ gpuTypes { displayName memoryInGb communityPrice securePrice } }"
-  );
   const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
-  const all = d?.data?.gpuTypes || [];
+  const all = await gpuFiyatlari(env);
   const picked = all.filter((g) => wanted.some((w) => String(g.displayName || "").includes(w)));
 
   const lines = ["💸 CANLI RUNPOD GPU FİYATLARI (saatlik):"];
@@ -2263,7 +2192,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { KONU_OLCUSU, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { KONU_OLCUSU, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -2293,12 +2222,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/yeni_pod") {
-    const g = await runpodGql(
-      env.RUNPOD_API_KEY,
-      "{ gpuTypes { id displayName memoryInGb securePrice communityPrice } }"
-    );
     const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
-    const picked = (g?.data?.gpuTypes || []).filter((x) =>
+    const picked = (await gpuFiyatlari(env)).filter((x) =>
       wanted.some((w) => String(x.displayName || "").includes(w))
     );
     const rows = picked.slice(0, 6).map((x) => {
@@ -2394,28 +2319,16 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/sil_pod") {
-    const d = await runpodGql(
-      env.RUNPOD_API_KEY,
-      "mutation($id: String!) { podTerminate(input: { podId: $id }) }",
-      { id: podId }
-    );
-    const errMsg = d?.errors?.[0]?.message;
-    const note = errMsg
-      ? `❌ Silinemedi (${podId}): ${errMsg}`
+    const { ok, hata } = await podSil(env, podId);
+    const note = !ok
+      ? `❌ Silinemedi (${podId}): ${hata}`
       : `🗑 Pod silindi (${podId}). esp5gmxb9r diski korundu.`;
     await renderPodMenu(env, chatId, messageId, note);
     return;
   }
 
   if (cmd === "/depolama") {
-    const d = await runpodGql(
-      env.RUNPOD_API_KEY,
-      "{ myself { networkVolumes { id name size dataCenterId } pods { id name containerDiskInGb volumeInGb } } }"
-    );
-    const me = d?.data?.myself;
-    if (!me) throw new Error(`RunPod yanıt vermedi: ${d?.errors?.[0]?.message || "bilinmeyen hata"}`);
-    const vols = me.networkVolumes || [];
-    const pods = me.pods || [];
+    const [vols, { pods }] = await Promise.all([agDiskleri(env), podListesi(env)]);
     const lines = ["💾 DEPOLAMA & DİSKLER:"];
     for (const v of vols) {
       lines.push(`• Ağ Diski: ${v.name} (${v.id}) — ${v.size} GB @ ${v.dataCenterId}`);
@@ -4257,8 +4170,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi, yayin_modu, hazir] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env)]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, hazir_senaryo: hazir.liste.length, hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      const [koruma, dogrulandi, yayin_modu, hazir, runpod] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", "")]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, hazir_senaryo: hazir.liste.length, hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
@@ -4342,6 +4255,8 @@ export default {
     const env = dayanikliKv(hamEnv);
     await webhookKoru(env).catch(() => {});
     const liste = await podListesi(env).catch(() => null);
+    // /saglik botun RunPod'a hangi yoldan ulaştığını söyler; yalnız değişince yazılır.
+    if (liste && liste.yol !== (await kvGet(env, "runpod_yol"))) await env.CHAT_MEMORY?.put("runpod_yol", liste.yol).catch(() => {});
     try {
       await runpodErisimi(env, Boolean(liste)).catch(() => {});
       const me = { clientBalance: liste?.bakiye, pods: liste?.pods };

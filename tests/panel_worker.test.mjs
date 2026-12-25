@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { yuzde } from "../video/telegram/panel.js";
+import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -50,7 +51,7 @@ function gecerliMesaj(m) {
 
 function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok = false, yorumlar = [] } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const kayit = { tg: [], gql: [], yt: [], yazma: 0 };
+  const kayit = { tg: [], runpod: [], yt: [], yazma: 0 };
   const video = { id: VID, status: { privacyStatus: "private", embeddable: true }, statistics: { viewCount: "1200", likeCount: "60", commentCount: "4" }, snippet: { title: "Video <1>", description: "Eski & açıklama", categoryId: "24", tags: ["x", "y"], defaultLanguage: "tr", publishedAt: "2026-12-20T10:00:00Z" } };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
@@ -71,12 +72,8 @@ function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok =
       return j({ ok: true, result: m.metod === "getWebhookInfo" ? { url: "https://w/" } : { message_id: 900 } });
     }
     if (url.includes("runpod.io")) {
-      if (runpodYok) return runpodYok === "hata" ? j({ errors: [{ message: "Rate limited" }] }) : new Response("bad gateway", { status: 502 });
-      kayit.gql.push(govde);
-      if (govde.query.includes("podStop")) return j({ data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
-      if (govde.query.includes("podFindAndDeploy")) return j({ data: { podFindAndDeployOnDemand: { id: "yeni1", name: "mert-engine-a40-auto" } } });
-      if (govde.query.includes("gpuTypes")) return j({ data: { gpuTypes: [{ id: "NVIDIA A40", displayName: "A40", memoryInGb: 48, securePrice: 0.44 }] } });
-      return j({ data: { myself: { clientBalance: bakiye, currentSpendPerHr: 0.12, pods, networkVolumes: [] } } });
+      if (runpodYok) return runpodYok === "hata" ? Response.json({ errors: [{ message: "Rate limited" }], title: "Too Many Requests", status: 429 }, { status: 429 }) : new Response("bad gateway", { status: 502 });
+      return runpodTaklit(url, init, kayit.runpod, { pods, bakiye, saatlik: 0.12 });
     }
     if (url.includes("groq.com/openai/v1/models")) return j({ data: [1, 2] });
     if (url.includes("groq.com")) { kayit.groq = govde; const c = groq?.(govde); return j({ choices: [{ message: { content: c ? JSON.stringify(c) : "bozuk{" } }] }); }
@@ -328,12 +325,12 @@ test("panel ve zamanlayıcı kendiliğinden pod açmaz; üretim sürerken kapatm
   const b = kur({ kv: { ...HER_SEY(), panel_ayar: { hatirlat: istSaat() }, panel_durum: { rapor: "2026-01-01", hatirlat: "2026-01-01" } } });
   for (const k of ["/panel", "/kuyruk", "/podlar", "/hatirlat 9", "/ayarlar"]) await b.dokun(k);
   await b.zaman();
-  assert.ok(!b.kayit.gql.some((g) => g.query.includes("mutation")));
+  assert.ok(!b.kayit.runpod.some(degistiren));
   const u = kur({ pods: [pod], kv: { uretim_durum: { id: "a", baslik: "Kapı", asama: "1/2", ts: Date.now() } } });
   await u.dokun("/kapat canli9");
-  assert.ok(!u.kayit.gql.some((g) => g.query.includes("podStop")));
+  assert.ok(!u.kayit.runpod.some((g) => g.islem === "durdur"));
   await u.dokun(veri(u.son())[0]);
-  assert.ok(u.kayit.gql.some((g) => g.query.includes("podStop")));
+  assert.ok(u.kayit.runpod.some((g) => g.islem === "durdur"));
 });
 
 test("bildirim altındaki '+' düğmesi bildirimi silmeden yeni ekran açar", async () => {
@@ -539,4 +536,13 @@ test("yakın planı olmayan kısa video sinema kurgusu gibi gösterilmez; süre 
     await b.bitti({ id, message: "✅ hazır" });
     assert.equal(b.json("uretim_gecmis").find((k) => k.id === id).kurgu, beklenen);
   }
+});
+
+test("açık podun canlı yükü tek tek okunur, kapalı pod sorulmaz; pod gizli anahtarları ekrana ve kayda çıkmaz", async () => {
+  const acik = { id: "p1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING", runtime: { uptimeInSeconds: 7200, gpus: [{ gpuUtilPercent: 97, memoryUtilPercent: 81 }] } };
+  const b = kur({ pods: [acik, { id: "p2", name: "eski", desiredStatus: "EXITED" }] });
+  await b.dokun("/podlar");
+  assert.match(b.son().text, /1\/2 açık[\s\S]*2\.0 saat açık[\s\S]*%97 • VRAM %81/);
+  assert.deepEqual([...new Set(b.kayit.runpod.filter((g) => g.yol.startsWith("/v2/pods/")).map((g) => g.id))], ["p1"]);
+  assert.ok(!JSON.stringify([...b.store]).includes("GIZLI") && !b.metinler().includes("GIZLI"));
 });

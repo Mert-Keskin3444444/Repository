@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { VIDEO_AYAR, acikAyarlar } from "../video/telegram/ayar.js";
 import { girisBaglantisi } from "../video/telegram/site.js";
+import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const VID = "abcdefghijk";
@@ -23,7 +24,7 @@ const paket = {
 
 function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const tg = [], gql = [];
+  const tg = [], runpod = [];
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
     CHAT_MEMORY: {
@@ -37,11 +38,8 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
     const b = typeof init.body === "string" ? JSON.parse(init.body) : null;
     if (url.includes("api.telegram.org")) { tg.push({ metod: url.split("/").pop(), ...b }); return Response.json({ ok: true, result: { url: "https://w/", message_id: 1 } }); }
     if (url.includes("runpod.io")) {
-      gql.push(b.query);
-      if (b.query.includes("podFindAndDeploy")) await new Promise((r) => setTimeout(r, 40)); // gerçek açılış anında bitmez
-      if (b.query.includes("podStop")) return Response.json({ data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
-      if (b.query.includes("podFindAndDeploy")) return Response.json({ data: { podFindAndDeployOnDemand: { id: "y", name: "mert-engine-a40-auto" } } });
-      return Response.json({ data: { myself: { clientBalance: 9, currentSpendPerHr: 0.1, pods } } });
+      if (url.endsWith("/pods") && b) await new Promise((r) => setTimeout(r, 40)); // gerçek açılış anında bitmez
+      return runpodTaklit(url, init, runpod, { pods, bakiye: 9, saatlik: 0.1 });
     }
     if (url.includes("groq.com")) return Response.json({ choices: [{ message: { content: aiYok ? "{}" : JSON.stringify({ ...paket, ...(init.body.includes("Seçilen yol:") && { a: "halatı tutsun", b: "suya atlasın" }), sahneler: Array.from({ length: sahne }, (_, i) => paket.sahneler[i % 3]) }) } }] });
     if (url.includes("trends.google.com")) return new Response(["Fırtına", "Dolunay", "Kahve"].map((x) => `<item><title>${x}</title></item>`).join(""));
@@ -58,7 +56,7 @@ function kur({ kv = KV(), pods = [], ytYok = false, aiYok = false, sahne = 3 } =
   };
   const gir = async () => (await istek("giris", { kod: (await girisBaglantisi(env)).split("#giris=")[1] })).oturum;
   const json = (k) => JSON.parse(store.get(k) || "null");
-  return { env, store, tg, gql, istek, gir, json };
+  return { env, store, tg, runpod, istek, gir, json };
 }
 
 function telegramVerisi(id, { token = "T", yas = 0 } = {}) {
@@ -77,7 +75,7 @@ test("girişsiz veya sahte oturumla hiçbir uç çalışmaz", async () => {
     for (const uc of ["durum", "kanal", "is?id=a1", "kayit?id=g1", "diziler", "gundem"]) assert.equal((await b.istek(uc, null, o)).status, 401, uc);
     for (const [uc, v] of [["komut", { komut: "/uret_baslat" }], ["duzenle", { alan: "baslik", id: "a1", metin: "x" }], ["yeni", { konu: "x" }], ["yeni", { tur: "dizi", konu: "x" }]]) assert.equal((await b.istek(uc, v, o)).status, 401, uc);
   }
-  assert.equal(b.gql.length, 0);
+  assert.equal(b.runpod.length, 0);
   assert.equal((await b.istek("durum", null, oturum)).status, 200);
 });
 
@@ -111,7 +109,7 @@ test("durum ekranı okurken pod açmaz, sohbete yazmaz, promptları taşımaz", 
   assert.equal((await b.istek("kanal", null, o)).videolar[0].baslik, "<b>V</b>");
   assert.equal((await b.istek("is?id=a1", null, o)).is.sahne_promptlari[0], "p");
   assert.equal(b.tg.length, 0);
-  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+  assert.ok(!b.runpod.some(degistiren));
 });
 
 test("siteden verilen komut botla aynı işi yapar ve sohbete mesaj düşmez", async () => {
@@ -136,7 +134,7 @@ test("siteden verilen komut botla aynı işi yapar ve sohbete mesaj düşmez", a
   assert.ok(!b.json("uret_kuyruk").some((k) => k.id === "a1"));
   await kos("/uret_baslat");
   await kos("/kapat p1 evet");
-  assert.ok(b.gql.some((q) => q.includes("podStop")));
+  assert.ok(b.runpod.some((g) => g.islem === "durdur"));
   assert.match((await kos("/link")).mesaj, /https:\/\/p1-8080\.proxy\.runpod\.net\/\?k=[0-9a-f]{32}/);
   assert.match((await kos("/sistem")).mesaj, /🟢 Telegram/);
   assert.deepEqual(b.tg.filter((m) => m.metod !== "getWebhookInfo"), []);
@@ -146,7 +144,7 @@ test("aynı anda iki kez başlatmak tek pod açar", async () => {
   const b = kur();
   const o = await b.gir();
   const r = await Promise.all([1, 2].map(() => b.istek("komut", { komut: "/uret_baslat" }, o)));
-  assert.equal(b.gql.filter((q) => q.includes("podFindAndDeploy")).length, 1);
+  assert.equal(b.runpod.filter((g) => g.islem === "ac").length, 1);
   assert.equal(r.filter((x) => x.ok).length, 1);
   assert.match(r.find((x) => !x.ok).mesaj, /zaten sürüyor/);
 });
@@ -156,7 +154,7 @@ test("listede olmayan komut çalışmaz; başarısız sonuç başarı gibi gör�
   const o = await b.gir();
   for (const komut of ["/sil_pod p1", "/evrim x", "/evrim_merge 1", "/olustur_pod x", "/uret_baslat x", "/is_tasi a1 bas\n/evrim", "merhaba", ""]) assert.equal((await b.istek("komut", { komut }, o)).mesaj, "Bu işlem siteden yapılamaz.", komut);
   for (const komut of ["/uret_baslat", `/yayinla ${VID}`, `/yt_gizle ${VID} evet`]) assert.equal((await b.istek("komut", { komut }, o)).ok, false, komut);
-  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+  assert.ok(!b.runpod.some(degistiren));
 });
 
 test("metin düzenleme kaydeder; sınırı aşan ve bilinmeyen alan reddedilir", async () => {
@@ -185,7 +183,7 @@ test("yeni video seçilen ayarla kuyruğa girer, pod açılmaz", async () => {
   assert.match(JSON.stringify([...b.store].filter(([k]) => k.startsWith("konu"))), /Işık arayan robot|ışık arayan robot/); // Rastgele bir daha önermesin
   assert.equal((await b.istek("yeni", { konu: " " }, o)).ok, false);
   assert.ok((await b.istek("yeni", { rastgele: true }, o)).ok);
-  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+  assert.ok(!b.runpod.some(degistiren));
   assert.equal(b.tg.length, 0);
 });
 
@@ -263,7 +261,7 @@ test("siteden kurulan dizi Telegram'daki diziyle aynı kayda yazılır; bölüm,
   assert.ok((await b.istek("komut", { komut: `/dizi_sil ${d.id} evet` }, o)).ok);
   assert.deepEqual(b.json("diziler"), []);
   assert.equal(b.tg.length, 0);
-  assert.ok(b.gql.every((q) => !q.includes("mutation")));
+  assert.ok(!b.runpod.some(degistiren));
 });
 
 test("iki yollu hikâye yazılır; yayınlanınca oylar sayılır ve kazanan yolun devamı kuyruğa girer", async () => {
@@ -370,5 +368,5 @@ test("RunPod'a ulaşılamazsa site kod hatası değil anlaşılır bir cümle g�
   const asil = globalThis.fetch;
   globalThis.fetch = async (url, init) => { if (String(url).includes("runpod")) throw new TypeError("fetch failed"); return asil(url, init); };
   const r = await b.istek("komut", { komut: "/uret_baslat" }, oturum);
-  assert.deepEqual([r.ok, r.mesaj], [false, "bağlantı kurulamadı, birazdan tekrar dene"]);
+  assert.deepEqual([r.ok, r.mesaj], [false, "RunPod yanıt vermedi: bağlantı kurulamadı"]);
 });
