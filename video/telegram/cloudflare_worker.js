@@ -706,7 +706,7 @@ const ekiEksik = (cumle, _, hepsi) => {
 // "yeni planını hayata geçirecek diye bağırdı": kendi işini söyleyen "geçireceğim" der.
 // "Karanlıkta taş kapağı zorlayan Lira, derin çığlıklar yükseliyordu.": baştaki özne yüklemsiz kalır (2tzx9lmn). Özne hâl eki almışsa
 // ("zorlayan Lira'dan, çığlıklar yükseliyordu") ya da yüklem geçişliyse ("çığlıklar atıyordu") cümle sağlamdır.
-const OZNESIZ_YUKLEM = /(?<!\p{L})\p{L}+[ae]n\s+(?:\p{L}+\s+)?(?!\p{L}*(?:[dt][ae]n?|n[ıiuü]n|n[ae]|y[ae])(?!\p{L}))\p{L}+,\s+(?:\p{L}+\s+){0,3}\p{L}+l[ae]r\s+(?:\p{L}+\s+)?(?:yüksel|gel|duyul|işitil|kop|yankılan|çık|yayıl|saçıl|dökül|belir|patla)(?:iyor|ıyor|uyor|üyor|d[ıiuü]|t[ıiuü]|m[ıiuü]ş|[ıiuü]r|[ae]r)\p{L}*[.!?…]*$/iu;
+const OZNESIZ_YUKLEM = /(?<![a-zçğıöşüâîû])[a-zçğıöşüâîû]+[ae]n\s+(?:[a-zçğıöşüâîû]+\s+)?(?![a-zçğıöşüâîû]*(?:[dt][ae]n?|n[ıiuü]n|n[ae]|y[ae])(?![a-zçğıöşüâîû]))[a-zçğıöşüâîû]+,\s+(?:[a-zçğıöşüâîû]+\s+){0,3}[a-zçğıöşüâîû]+l[ae]r\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yüksel|gel|duyul|işitil|kop|yankılan|çık|yayıl|saçıl|dökül|belir|patla)(?:iyor|ıyor|uyor|üyor|d[ıiuü]|t[ıiuü]|m[ıiuü]ş|[ıiuü]r|[ae]r)[a-zçğıöşüâîû]*[.!?…]*$/;
 const BOZUK_AKTARIM = /\p{L}[ıiuü]n[ıiuü]\s+(?:\p{L}+\s+)?\p{L}+[ae]c[ae]k\s+diye\s+(?:bağır|haykır|söyle|fısılda|mırılda|de(?:di|r))/iu;
 const fiilsizSonlu = (cumle) => {
   const son = cumle.match(SONA_SIFAT)?.[1];
@@ -758,7 +758,11 @@ const boyu = (hayvan) => BOYLAR.find(([, r]) => r.test(hayvan.toLowerCase()) || 
 const OLCEN = new RegExp(`(?:\\b(?:roughly|about|approximately|nearly|almost|around|only|just)\\s+)?\\b(?:the\\s+size\\s+of|(?:no\\s+)?(?:bigger|larger|smaller|taller)\\s+than|as\\s+(?:big|large|small|tall|tiny)\\s+as)\\s+(?:an?\\s+)?(?:[\\w-]+\\s+){0,3}?${HAYVAN.source}(?=\\s*(?:[,.;]|$)|\\s+(?:with|and|in|on|that|but|wearing|has|is|from|standing)\\b)`, "gi");
 const HAYVAN_BOYU = new RegExp(`${HAYVAN.source}[- ]sized\\b`, "gi");
 const ADDAN_SONRA = /(?<![,;.]|\b(?:is|are|was|stands|and|or|but|now))\s+((?:palm-sized|(?:shin|knee|waist|man|house)-high)(?=[,;.]|$|\s+with\b))/gi; // "a shard knee-high"
-const boyaCevir = (metin) => String(metin || "").replace(OLCEN, (_, ad) => boyu(ad)).replace(HAYVAN_BOYU, (_, ad) => boyu(ad)).replace(ADDAN_SONRA, ", $1");
+const OLCULU = /\bsize of\b|\b(?:bigger|larger|smaller|taller) than\b|\bas (?:big|large|small|tall|tiny) as\b|[- ]sized\b/i; // uzun hayvan listesi yalnız gerekince derlenir, işlemci hakkı 10 ms
+const boyaCevir = (x) => {
+  const metin = String(x || "");
+  return OLCULU.test(metin) ? metin.replace(OLCEN, (_, ad) => boyu(ad)).replace(HAYVAN_BOYU, (_, ad) => boyu(ad)).replace(ADDAN_SONRA, ", $1") : metin;
+};
 // Ejderhanın kendi bedeni yazılmayınca kedi, kertenkele ya da insan bedeni çiziliyor: eksik parça adın hemen yanına yazılır.
 const ejderhaBedeni = (tarif) => {
   const ad = tarif.match(/^[^,;.]*?\bdragon(?=\s*(?:[,.;]|$)|\s+(?:with|in|on|about|of|the|as|covered|has|wearing|wrapped|that|whose|and)\b)/)?.[0];
@@ -1315,13 +1319,13 @@ function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
 }
 
 // Üretilen altı videonun beşi "efsane doğdu", "kaderini yeniden yazar", "sizin sırrınız ne?" gibi soyut bir sözle bitti: merak cevapsız kaldı.
-const SOYUT_SON = /(?<!\p{L})(?:(?:efsane|umut|cesaret|sevgi|dostluk|mucize|masal)\p{L}*\s+(?:\p{L}+\s+)?(?:doğ|alevlen|kazan|filizlen|yeşer|başla)|kaderi\p{L}*\s+(?:\p{L}+\s+)?(?:yaz|değiş)|hiçbir şey\p{L}*\s+(?:\p{L}+\s+){0,2}eskisi gibi|masal gibi|her şey\p{L}* mümkün|(?:asıl|gerçek)\s+(?:hazine|güç|zenginlik|cesaret|sevgi|dostluk|kahraman))/u;
+const SOYUT_SON = /(?<![a-zçğıöşüâîû])(?:(?:efsane|umut|cesaret|sevgi|dostluk|mucize|masal)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:doğ|alevlen|kazan|filizlen|yeşer|başla)|kaderi[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yaz|değiş)|hiçbir şey[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}eskisi gibi|masal gibi|her şey[a-zçğıöşüâîû]* mümkün|(?:asıl|gerçek)\s+(?:hazine|güç|zenginlik|cesaret|sevgi|dostluk|kahraman))/;
 const SORULU_KAPANIS = /(?<!\p{L})(?:siz|sizin|sizce)(?!\p{L}).*\?["”’]?$/u;
 // İzleyici ilk iki saniyede kaydırır: masal girişi ve yer tanıtımı o iki saniyeyi harcar.
 const YAVAS_ACILIS = /^(?:bir gün|bir zamanlar|bir varmış|evvel zaman|günlerden bir gün|merhaba|selam|bugün siz)|(?:yaşardı|yaşarmış|yaşıyordu|yaşıyor|varmış)[.!…]*$/u;
 // Yerelde yazılan 35 hikâyenin çoğu her konuya uyan sözle açıldı ("Köyün kaderi bu mağarada", "Hayatın ilk sınavı başladı"): izleyen kaydırır.
-const BEYLIK_ACILIS = /(?<!\p{L})(?:kader(?:i|leri)(?!\p{L})|son umud\p{L}*|(?:hayatı|yaşamı|en|büyük)\p{L}*\s+(?:\p{L}+\s+){0,2}sınavı\p{L}*|(?:hayat|yaşam|ölüm kalım)\p{L}*\s+(?:\p{L}+\s+)?(?:mücadele|savaş)\p{L}*|her şeyi\s+(?:göze al|feda)\p{L}*|her şey\s+(?:\p{L}+\s+){0,5}(?:sakl|değiş|başla|bit(?:er|ti|iyor))\p{L}*|sır\p{L}*\s+(?:\p{L}+\s+)?(?:sakl|gizl|barındır)\p{L}*|tek bir hata|ölümle burun buruna|korku her yan)/u;
-const BEYLIK_BASLIK = /(?<!\p{L})(?:gizem(?:li|i)|inanılmaz|amansız|sırr[ıi]|büyük (?!savaş gemi)(?:karar|sır|görev|savaş|mücadele|macera|cesaret|sınav)\p{L}*|cesur (?:karar|yolculu)\p{L}*|(?:gerçek|korkunç|şaşırtıcı|beklenmedik) (?:gerçek|sebeb|hik[aâ]ye|hamle|hediye)\p{L}*|hayatta kalma (?:mücadele|savaş)\p{L}*|(?:arkasındaki|ardındaki) gerçek)(?!\p{L})/u;
+const BEYLIK_ACILIS = /(?<![a-zçğıöşüâîû])(?:kader(?:i|leri)(?![a-zçğıöşüâîû])|son umud[a-zçğıöşüâîû]*|(?:hayatı|yaşamı|en|büyük)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}sınavı[a-zçğıöşüâîû]*|(?:hayat|yaşam|ölüm kalım)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:mücadele|savaş)[a-zçğıöşüâîû]*|her şeyi\s+(?:göze al|feda)[a-zçğıöşüâîû]*|her şey\s+(?:[a-zçğıöşüâîû]+\s+){0,5}(?:sakl|değiş|başla|bit(?:er|ti|iyor))[a-zçğıöşüâîû]*|sır[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:sakl|gizl|barındır)[a-zçğıöşüâîû]*|tek bir hata|ölümle burun buruna|korku her yan)/;
+const BEYLIK_BASLIK = /(?<![a-zçğıöşüâîû])(?:gizem(?:li|i)|inanılmaz|amansız|sırr[ıi]|büyük (?!savaş gemi)(?:karar|sır|görev|savaş|mücadele|macera|cesaret|sınav)[a-zçğıöşüâîû]*|cesur (?:karar|yolculu)[a-zçğıöşüâîû]*|(?:gerçek|korkunç|şaşırtıcı|beklenmedik) (?:gerçek|sebeb|hik[aâ]ye|hamle|hediye)[a-zçğıöşüâîû]*|hayatta kalma (?:mücadele|savaş)[a-zçğıöşüâîû]*|(?:arkasındaki|ardındaki) gerçek)(?![a-zçğıöşüâîû])/;
 // Kurgudaki "Aslında ..." finali son söze aynen kopyalanıyor: 35 hikâyenin 24'ü bu sözcükle bitti. Baştaki atılır, söz kısa kalacaksa durur.
 const aslindasiz = (soz, sinir) => {
   const kalan = soz.replace(/^(?:Aslında|Meğer(?!.*m[ıiuü]ş)),?\s+(?=\p{L})/u, "");
