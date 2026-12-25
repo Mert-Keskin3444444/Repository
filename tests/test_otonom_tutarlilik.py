@@ -699,17 +699,18 @@ def test_ana_nesne_ortak_kisma_sizmaz_ve_eski_duzen_degismez():
     assert k.nesne_ayir(sahneler)[1] == [KART[12:-1]] * 3 + [""] and k.nesne_ayir(["It dives."]) == (["It dives."], [""])
 
 
-def test_ana_nesnenin_tek_gorseli_onu_anan_sahnelere_referans_olur(tmp_path, monkeypatch):
+@pytest.mark.parametrize("ele_alir", [True, False])
+def test_ana_nesnenin_tek_gorseli_onu_anan_sahnelere_referans_olur(tmp_path, monkeypatch, ele_alir):
     promptlar, cizimler = _sahte_cizim(monkeypatch)
-    sahneler = [f"{KAHRAMAN}. {DUNYA}. {KART}He lifts the card. {STIL}.", f"{KAHRAMAN}. {DUNYA}. {KART}He runs. {STIL}.",
-                f"{KAHRAMAN}. {DUNYA}. {IKI}{KART}The shepherd boy takes the card. {STIL}."]
+    sahneler = [f"{KAHRAMAN}. {DUNYA}. {KART}He {'lifts' if ele_alir else 'sees'} the card. {STIL}.", f"{KAHRAMAN}. {DUNYA}. {KART}He runs. {STIL}.",
+                f"{KAHRAMAN}. {DUNYA}. {IKI}{KART}The shepherd boy points at the card. {STIL}."]
     k.kareleri_uret(sahneler, 8, 8, 42, 4, str(tmp_path), "cpu")
     portre, nesne, ana, bir, iki, uc = cizimler
     assert portre[0].startswith("Full-body portrait") and nesne[0].startswith("Product photograph of the bank card, a thin deep blue")
     assert portre[1] == nesne[1] == [] and (tmp_path / "nesne_01.png").is_file()
-    # Ana görsel nesneye bakar; kartı anmayan ikinci sahneye kart referansı verilmez, yoksa kareye girer
-    assert [x[1] for x in (ana, bir, iki, uc)] == [[1], [2, 1], [2], [2, 0, 1]]
-    assert "The reference image shows the key object: the bank card" in ana[0]
+    # Ana görsel nesneye bakar, ele alınan nesneyi ise göstermez; kartı anmayan ikinci sahneye kart referansı verilmez, yoksa kareye girer
+    assert [x[1] for x in (ana, bir, iki, uc)] == [[] if ele_alir else [1], [2, 1], [2], [2, 0, 1]]
+    assert ("The reference image shows the key object: the bank card" in ana[0]) is not ele_alir
     assert "The second reference image shows the key object" in bir[0] and "key object" not in iki[0]
     assert "The second reference image shows another character" in uc[0] and "The third reference image shows the key object" in uc[0]
     assert not any("Key object:" in p for p in promptlar)
@@ -1123,3 +1124,58 @@ def test_hayvanin_esyasi_ana_karede_yerde_durur():
     for bas, nesne in (("A small fox kit with ginger fur.", sandal), ("A man in a grey coat.", yaprak), ("A small fox kit with ginger fur.", ""),
                        *(("A small fox kit with ginger fur.", x) for x in (fener, atki, kristal, kus, ates)), ("A sea turtle with a green shell.", yaprak)):
         assert "lies on the ground" not in k.ana_prompt(f"{bas} A riverbed.", ["It runs."], "Film look.", nesne)
+
+
+@pytest.mark.parametrize("olay, nesne, elde", [
+    ("He swings the neon orange climbing rope downward.", "the climbing rope, a thick nylon rope with a piton attached to its end.", True),
+    ("He climbs the steps, both of his arms wrapped around the cracked lantern.", "the cracked lantern, a brass lantern.", True),
+    ("The letter trembles in his hands.", "the letter, a yellowed envelope.", True), ("He takes the key from the box.", "the key, a small brass key.", True),
+    ("He opens the heavy wooden door.", "the wooden door, a heavy oak door.", False), ("He holds the railing and looks at the clock.", "the clock, a tall clock.", False),
+    ("He raises his hand toward the glowing crystal.", "the crystal, a blue crystal.", False), ("He holds the red scarf tight.", "the red scarf, a wool scarf.", False),
+    ("He holds the crystal.", "the crystal, a blue crystal embedded in the cave wall.", False), ("He stares at the watch.", "the watch, a silver watch.", False),
+    ("He opens the wooden box.", "the wooden box, a heavy waist-high box.", False), ("He opens the letter.", "the letter, a folded letter.", True),
+    ("He carries the box past the watch.", "the watch, a silver watch.", False), ("He holds up the ring.", "the ring, a gold ring on his finger.", False)])
+def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
+    """Dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp eline ikinci bir ip verdi."""
+    bas = "A man in a grey coat and a red scarf. A dusty attic."
+    m = k.ana_prompt(bas, ["He walks.", olay], "Film look.", nesne)
+    assert ("key object" not in m) is elde and "the whole body of the character is visible" in m
+    assert k.ana_prompt("", [olay], "Film look.", nesne).startswith("The reference image shows the key object")
+
+
+@pytest.mark.parametrize("bas, olay, alcak", [
+    ("A small fox kit with ginger fur.", "The fox kit crawls low across the cracked mud, its belly close to the ground.", True),
+    ("A grey cat with white paws.", "The cat crouches behind the crate.", True), ("A grey cat with white paws.", "The cat creeps along the branch.", False),
+    ("A grey cat with white paws.", "The cat crouches, then leaps at the bird.", False), ("A grey cat with white paws.", "The cat runs.", False),
+    ("A hatchling sea turtle with a green shell.", "A tiny hatchling sea turtle crawls forward through the uneven sand.", True),
+    ("A small fox kit with ginger fur.", "Another small fox kit crawls out of the den.", False),
+    ("A small fox kit with ginger fur.", "The fox creeps toward the nest.", True), ("A tiny hatchling sea turtle.", "The hatchling crawls into the surf.", True),
+    ("A grey cat with white paws.", "The cat crouches on the windowsill.", False), ("A grey cat with white paws.", "The cat crawls into the old man's lap.", False),
+    ("A man in a grey coat.", "He crawls across the floor.", False), ("A small fox kit with ginger fur.", "A shadow creeps over the fox kit.", False)])
+def test_yere_yakin_ilerleyen_hayvanin_kadraji(bas, olay, alcak):
+    """Karnı yere yakın sürünen tilki de ikilendi: biri çömelmiş, biri üstünden zıplıyordu."""
+    m = k.sahne_promptu(f"{bas} A dry riverbed.", f"{olay} Dust drifts. Wide full-body shot.", "Film look.")
+    assert bool(k.alcak_olay(bas, olay)) is ("keeps its body low" in m) is m.startswith(olay) is alcak
+    assert ("fills most of the height" in m) is not alcak and m.count(olay) == 1
+
+
+@pytest.mark.parametrize("bas, olay, o_mu", [
+    ("A young woman with red hair.", "An old woman lies on the bed.", False), ("A young woman with red hair.", "The old woman lies on the bed.", False),
+    ("A young climber in his twenties.", "A masked man lies on the floor.", False), ("A young climber in his twenties.", "A tired climber lies on the ledge.", True),
+    ("A sixty-year-old fisherman.", "The old man lies on the deck.", True), ("A sixty-year-old fisherman.", "A young man lies on the deck.", False),
+    ("A small fox kit with ginger fur.", "A mother fox lies in the den.", False), ("A small fox kit with ginger fur.", "The fox lies in the den.", True)])
+def test_sahnenin_oznesi_baskasiysa_kahraman_sayilmaz(bas, olay, o_mu):
+    assert bool(k.yatan_olay(bas, olay)) is o_mu
+
+
+def test_yatan_hayvana_dort_ayak_ustunde_denmez():
+    m = k.sahne_promptu("A red fox with ginger fur. A dry riverbed.", "The fox collapses onto the parched earth. Wide full-body shot.", "Real live-action film frame.")
+    assert "A real living fox" in m and "standing on all fours" not in m
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("tanned skin with frost-nipped cheeks, wearing a parka", "tanned skin with flushed cheeks, wearing a parka"),
+    ("his frostbitten red nose", "his flushed red nose"), ("a frosted window beside his face", "a frosted window beside his face"),
+    ("a frost-covered beard", "a frost-covered beard"), ("frosted glass", "frosted glass")])
+def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
+    assert k.benzetmesiz(metin) == beklenen

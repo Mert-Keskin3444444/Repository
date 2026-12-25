@@ -79,6 +79,12 @@ _KALKAR = re.compile(r"\b(?:then|before|and|but)\s+(?:\w+ly\s+)?(?:rises?|gets?|
 _SUDA = r"(?:surf|water|shallows|waves|bath(?:tub)?|tub|pool|puddle|seabed|sea ?floor|reef|underwater)"
 YATAN_KADRAJ = "Wide low frame: the character lies {}, the whole body visible, with open space above."
 YATAN_DOGAL = "The character lies {} with the full weight of the body resting on it."
+# Yere yakın ilerleyen hayvan aynı kadrajda ikilenir: "crawls low, its belly close to the ground" biri çömelen biri zıplayan iki tilki çizdirdi.
+# İnsanda gerekmez, dizlerinin üstünde sürünen adam tek ve doğru çıktı.
+_ALCAK = (r"(?:(?:crawl|creep|slink|slither|prowl|stalk)s?|crouch(?:es)?|flattens?\s+(?:itself|himself|herself|its\s+body)|squeezes?\s+(?:under|through|beneath)|"
+          r"ducks?\s+(?:under|down|low|behind|beneath))\b")
+ALCAK_KADRAJ = "Wide low frame: the character keeps its body low and close to the ground, the whole body visible, with open space above."
+ALCAK_DOGAL = "The character is caught unposed in mid-action, its body low and close to the ground, gaze on what is happening in the scene."
 # Duran sahneyi bozmayan ikinci işler. Aynı cümlede bunların dışında bir iş varsa sahne hareketlidir: hareketli fiilleri tek tek saymak
 # yetmedi ("stands at the wheel, turning it hard", "waits for the wave, then bolts" durgun sanılıyordu).
 _SAKIN = (r"(?:smil|look|gaz|star|watch|hold|hugg?|embrac|cradl|cuddl|sitt?|stand|sleep|rest|wait|listen|lean|read|think|breath|clos|sigh|whisper|"
@@ -144,8 +150,13 @@ BENZETME = re.compile(
     rf"teeth|tooth|bones?|statues?|toys?|carts?|carriages?|houses?|bells?)\b)(\s*,)?|\b({_CANLI})[- ]sized\b", re.I)
 
 
+# "Tanned skin with frost-nipped cheeks" yüzü kırağıyla kapladı: yirmili yaşlarındaki sakalsız dağcı üç yazımda da ak sakallı, kırk yaşında çizildi
+AYAZ = re.compile(r"\bfrost(?:[- ]?(?:nipped|bitten|kissed|touched|burned|burnt)|ed)(?=\s+(?:[\w-]+\s+)?(?:cheeks?|nose|skin|face|ears?|lips|fingers|fingertips|hands?|knuckles)\b)", re.I)
+
+
 def benzetmesiz(metin: str) -> str:
-    """Boy benzetmesindeki canlının adını siler: "the size of a large house cat" -> "small", "bigger than a cat" -> "large"."""
+    """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
+    "frost-nipped cheeks" -> "flushed cheeks"."""
     def yaz(m: re.Match) -> str:
         kucuk, kiyas = (m[3] or m[5]).lower() in _KUCUK_CANLI.split(), (m[2] or "").lower()
         buyuk = kiyas in ("bigger", "larger", "taller") and not re.search(r"\b(?:no|not|hardly|barely)\b", m[1], re.I)
@@ -154,7 +165,7 @@ def benzetmesiz(metin: str) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    return BENZETME.sub(yaz, metin)
+    return AYAZ.sub("flushed", BENZETME.sub(yaz, metin))
 
 
 KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "
@@ -216,6 +227,7 @@ _SARILIR = r"(?:hug|cradl|embrac|cuddl)\w*"
 _TASIR = r"(?:carr[yi]|clutch|scoop)\w*|(?:hold|lift|rock)\w*(?=[^.;]*\b(?:arms|chest|shoulders?|lap)\b)"
 KOLLAR_YAZILI = re.compile(r"\b(?:both|two|one|each|other|free|left|right)(?:\s+of)?(?:\s+(?:his|her|their|the))?\s+(?:arm|hand)s?\b", re.I)
 IKI_KOL = "The main character has only two arms and both of them hold {}."
+_HAYVAN_ADI = {x for *_, t in HAYVANLAR for x in t.split()}
 COGUL = re.compile(r"(?:Two|Three|Four|Five|Twin|A (?:pair|couple|group|team))\b", re.I)
 
 # "Hundreds of soldiers haul a huge wooden ship behind him": ana görselde yalnız kahraman olduğu için model onu kopyalayıp askerleri ve
@@ -437,10 +449,23 @@ def _ozel_ad(kahraman: str) -> set[str]:
     return {w.lower() for w in re.findall(r"(?<=\s)[A-ZÇĞİÖŞÜ]\w+", ilk)} | ({bastaki[1].lower()} if bastaki else set())
 
 
+_HAL_SOZU = set("tiny small lone lonely tired exhausted weary wounded injured frightened scared determined curious brave".split())
+_GENC = re.compile(r"\b(?:young|boy|girl|child|kid|teen\w*|twent(?:y|ies)[\w-]*|(?:1\d|2\d)[- ]years?[- ]old|20s)\b")
+_YASLI = re.compile(r"\b(?:old (?:wo)?man|elderly|aged|(?:sixt|sevent|eight)(?:y|ies)[\w-]*|(?:[6-8]\d)[- ]years?[- ]old|[6-8]0s)\b")
+
+
 def _ozne_isi(kahraman: str, fiil: str, olay: str) -> re.Match | None:
     """Olayın öznesi kahramansa ve ilk işi bu fiillerden biriyse eşleşme."""
-    adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
-    return re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?:the\s+)?(?:[\w-]+\s+){{0,3}}?(?:{adlar}))\s+(?:\w+ly\s+|still\s+|now\s+)?{fiil}", olay, re.I)
+    tur = {*_HAYVAN_ADI, "kit", "cub", "pup", "hatchling"} & set(re.findall(r"\w+", _ad_obegi(kahraman).lower()))  # "A small fox kit": "The fox crouches" de odur
+    adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *tur, *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
+    m = re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?!(?:an|the|a)?\s*(?:other|second|third|dead)\b)(?:(?P<tanim>the|an?)\s+)?(?P<kim>(?:[\w-]+\s+){{0,3}}?(?:{adlar})))\s+(?:\w+ly\s+|still\s+|now\s+)?{fiil}", olay, re.I)
+    if not m or not m["kim"]:
+        return m
+    # Genç kadının sahnesinde "An old woman lies on the bed" başka biridir: belirsiz özne ancak bütün sözleri kahramanın tarifinde geçiyorsa odur
+    kim, tarif = m["kim"].lower().split(), kahraman.lower()
+    yeni = set(kim) - set(re.findall(r"[\w-]+", tarif)) - _HAL_SOZU
+    yas = {"old", "elderly"} & set(kim) and _GENC.search(tarif) or {"young", "little", "teenage"} & set(kim) and _YASLI.search(tarif)
+    return None if yas or (m["tanim"] or "").lower() in ("a", "an") and yeni else m
 
 
 def yatan_olay(kahraman: str, ozel: str) -> str:
@@ -451,6 +476,19 @@ def yatan_olay(kahraman: str, ozel: str) -> str:
     # Kuş dalda, yarasa baş aşağı, at ayakta uyur
     tunekte = re.search(rf"\b(?:{'|'.join(HAYVANLAR[0][2].split())}|bird|bat|horse|stallion|mare|foal)\b", _ad_obegi(kahraman), re.I)
     return "" if tunekte and _ozne_isi(kahraman, r"sleeps?\b", olay) else olay
+
+
+def alcak_olay(kahraman: str, ozel: str) -> str:
+    """Hayvan kahramanın yere yakın ilerlediği ya da çömeldiği ilk olay, değilse ""."""
+    olay = next(iter(olaylar(ozel)), "")
+    return olay if _hayvan(kahraman) and not COGUL.match(kahraman) and _ozne_isi(kahraman, _ALCAK, olay) and not re.search(
+        r"\b(?:then|before|and|but)\s+(?:\w+ly\s+)?(?:rises?|stands?|leaps?|jumps?|springs?|pounces?|runs?|flies|takes?\s+off)\b|"
+        r"\b(?:up|along|across|on|onto|in|into)\s+(?:an?|the|its|his|her)\s+(?:[\w'’-]+\s+){0,3}(?:branch|wall|trunk|tree|ceiling|rope|wire|shoulder|arm|hand|finger|lap|back|"
+        r"roof|rooftop|ridge|ledge|(?:window)?sill|shelf|beam|rafter)s?\b", olay, re.I) else ""
+
+
+def _hayvan(kahraman: str) -> bool:
+    return bool(_HAYVAN_ADI & set(re.findall(r"\w+", _ad_obegi(kahraman).lower())))
 
 
 def _yattigi(yatan: str, ozel: str) -> str:
@@ -494,10 +532,14 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
     return ""
 
 
+def _adi(tarif: str) -> str:
+    return (re.split(r",|\b(?:is|with|made|of|in|on|has)\b", tarif)[0].lower().split() or [""])[-1]
+
+
 def _gecer(tarif: str, metin: str) -> bool:
     """Tarifin adı ("the scratched bank card, with ..." -> card) metinde geçiyor mu?"""
-    ad = re.split(r",|\b(?:is|with|made|of|in|on|has)\b", tarif)[0].lower().split()
-    return bool(ad and re.search(rf"\b{re.escape(ad[-1])}(?:e?s)?\b", metin, re.I))
+    ad = _adi(tarif)
+    return bool(ad and re.search(rf"\b{re.escape(ad)}(?:e?s)?\b", metin, re.I))
 
 
 def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
@@ -601,17 +643,40 @@ _YERE_KONMAZ = re.compile(r"\b(?:hang(?:s|ing)|embedded|attached|mounted|tied|fi
                           r"(?:light)?house|tower|cabin|hut|cottage|castle|door|gate|bridge|boat|ship|car|truck|train|tree|pond|well|island|cave|mountain|(?:camp|bon)?fire|flame)\b", re.I)
 
 
+# Elde, kolda, ağızda taşınan eşya. "pulls" ve "pushes" sayılmaz: kol, araba, kapı da çekilir.
+_ELINE_ALIR = (r"(?:holds?|holding|carr(?:y|ies|ying)|(?:clutch|snatch|toss)(?:es|ing)?|(?:grasp|clasp|lift|hoist|throw|hurl|thrust|swing|fling|wield)(?:s|ing)?|(?:grip|grab)(?:s|[pb]ing)?|"
+               r"(?:cradl|rais|wav|squeez|tak|giv)(?:es|ing)|pick(?:s|ing)\s+up|brandish(?:es|ing)|wrapped\s+(?:tightly\s+|firmly\s+)?around)")
+_ELINDE = r"(?:in|between|from|inside)\s+(?:(?:his|her|its|both|one|the)\s+)+(?:[\w-]+\s+){0,2}(?:hands?|arms?|fists?|palms?|fingers|jaws|mouth|beak|teeth|paws?|claws|talons|grip|grasp)\b"
+_ACAR = r"(?:open|unfold|unroll)(?:s|ing)?"  # sandık, kutu açılınca yerinde kalır
+_ACILAN = {"umbrella", "parasol", "fan", "letter", "envelope", "note", "map", "scroll", "locket", "book", "diary", "notebook", "newspaper"}
+_GIYILI = re.compile(r"\b(?:around|on|over|across|in)\s+(?:his|her|its|their)\s+(?:neck|fingers?|wrists?|head|back|shoulders?|chest|waist|ears?|hair|feet)\b", re.I)
+# Elle tutulur ama yerinden oynamaz; büyük eşya da taşınmaz
+_SABIT = re.compile(r"\b(?:doors?|gate|window|curtains?|shutters?|wheel|lever|handle|crank|valve|switch|button|rail(?:ing)?|ladder|rudder|tiller|reins|lid|chest|trunk|wardrobe|piano|table|desk|chair|"
+                    r"throne|statue|boat|ship|raft|rowboat|canoe|kayak|car|truck|cart|wagon|sled|sleigh|bicycle|bike|motorcycle|train|plane|balloon|tent|bridge|tree|branch|rock|boulder|wall|machine|"
+                    r"engine|(?:light)?house|tower|cabin|hut|castle|fire|campfire|bonfire)\b", re.I)
+
+
+def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
+    """Eşya bir sahnede ele alınıyorsa ana kareye konmaz: dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp
+    eline ikinci bir ip verdi. Eşyanın görünüşünü zaten her sahnede kendi portresi taşır. Giyilen, sabit ve büyük eşya ana karede kalır."""
+    if not nesne or not bas or _gecer(nesne, bas) or _SABIT.search(_ad_obegi(nesne)) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+        return False
+    ad, alir = re.escape(_adi(nesne)), f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR
+    return any(re.search(rf"\b{alir}\s+(?:(?!(?:and|while|as|with|near|beside|towards?|to|at|on|over|past|under|behind|from|into|in|inside|through|across|against|before|after|until|when|then)\b)[\w'-]+\s+){{0,6}}{ad}\b(?!-)|\b{ad}\b[^.;]{{0,40}}?\s{_ELINDE}", c, re.I)
+               for o in ozel for c in olaylar(o))
+
+
 def _yerde_durur(bas: str, nesne: str) -> bool:
-    ad = _ad_obegi(bas).lower().split()
-    hayvan = {x for *_, t in HAYVANLAR for x in t.split()}
-    canli = hayvan | {"bird", "chick", "butterfly", "moth", "bee", "beetle", "firefly", "dragonfly", "fish", "frog", "snail", "cub", "spider", "ladybug"}
-    return bool(hayvan & set(ad) and ELDE.search(nesne) and not canli & set(re.findall(r"\w+", _ad_obegi(nesne).lower()))
+    canli = _HAYVAN_ADI | {"bird", "chick", "butterfly", "moth", "bee", "beetle", "firefly", "dragonfly", "fish", "frog", "snail", "cub", "spider", "ladybug"}
+    return bool(_hayvan(bas) and ELDE.search(nesne) and not canli & set(re.findall(r"\w+", _ad_obegi(nesne).lower()))
                 and (not _YERE_KONMAZ.search(nesne) or re.search(r"\b(?:toy|model|miniature|paper)\b", nesne, re.I) and not re.search(r"\bhang|\bfloat|\bfl(?:y|ies)", nesne, re.I))
                 and not re.search(r"\bsea turtle\b|\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|coral|reef)\b", bas, re.I))
 
 
 def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str = "") -> str:
     """nesne: ana nesnenin tarifi; sira: görselinin referanslar arasındaki yeri ("" tek referans)."""
+    if tasinan := elde_tasinir(bas, ozel, nesne):
+        nesne = ""
     nesne_tarifi = nesne
     nesne = NESNE_KIMLIK.format(sira=sira, tarif=nesne).replace("  ", " ") if nesne else ""
     if not bas:
@@ -621,8 +686,8 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     return _makine(" ".join(x for x in (
-        beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, the key object is clearly "
-        "visible exactly once, and the location is recognizable behind it.", ANATOMI, son) if x), bas)
+        beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
+        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas)
 
 
 def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
@@ -776,8 +841,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     kalabalik, kimler = _kalabalik(ozel, bas, ikinci) if no != AYRINTI else ("", "")
     yatan = yatan_olay(bas, ozel) if no not in (0, AYRINTI) and not gizli and not kalabalik else ""
     yerde = _yattigi(yatan, ozel) if yatan else ""
-    if yatan and not yakin:
-        olcek = YATAN_KADRAJ.format(yerde)
+    alcak = alcak_olay(bas, ozel) if not yatan and no not in (0, AYRINTI) and not gizli and not kalabalik else ""
+    if (yatan or alcak) and not yakin:
+        olcek = YATAN_KADRAJ.format(yerde) if yatan else ALCAK_KADRAJ
     if yakin:
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
@@ -800,7 +866,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         sahne = [c for c in sahne if c not in (kalabalik, _ustu(kalabalik))]
         if no == 0:         # "the only character", "exactly two characters" kalabalıkla çelişir
             olcek = f"The main character is seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
-    if yatan and (olay := next((c for c in (yatan, _ustu(yatan)) if c in sahne), "")):
+    if (yatan or alcak) and (olay := next((c for c in (yatan or alcak, _ustu(yatan or alcak)) if c in sahne), "")):
         one = olay
         sahne.remove(olay)
     while True:
@@ -808,7 +874,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if kalabalik else kimlik, ek, *sahne, *ortak, son) if x), bas)
         if yatan:
             metin = (metin.replace(DOGAL, YATAN_DOGAL.format(yerde)).replace("caught unposed in mid-action, weight shifting, gaze on what is happening", f"lying {yerde}")
-                     .replace("caught unposed in mid-action,", f"lying {yerde},"))
+                     .replace("caught unposed in mid-action,", f"lying {yerde},").replace(", standing on all fours", ""))
+        elif alcak:
+            metin = metin.replace(DOGAL, ALCAK_DOGAL).replace("in mid-action, weight shifting,", "in mid-action, its body low and close to the ground,")
         elif durgun:
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
@@ -1047,7 +1115,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         # Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir
         ek_gorsel[tarif] = ciz(pipe, kod, w, h, zlib.crc32(tarif.encode()), cihaz)
         ek_gorsel[tarif].save(os.path.join(klasor, f"{tur}_{n:02d}.png"))
-    nesne_ref = [ek_gorsel[ana_nesne]] if ana_nesne else []
+    nesne_ref = [ek_gorsel[ana_nesne]] if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else []
     kahraman = None
     if referans:
         from PIL import Image
