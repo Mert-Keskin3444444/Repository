@@ -951,6 +951,24 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   assert.match((await uret((p) => { p.baslik = "Robot Mühendisi Şehri Karanlıkta Bırakmadı"; })).son, /sonucu baştan/);
 });
 
+test("sahne metnine kopyalanan kahraman, eşya ve ikinci kişi tarifi adına iner: aynı kişi iki kez yazılmaz", async () => {
+  const { is } = await uret((p) => {
+    p.karakter = "A tall gaunt man in his late forties with pale blue eyes, short grey hair, a heavy navy blue raincoat and brown leather boots";
+    p.nesne = { ad: "the giant fan", tarif: "a massive industrial steel fan, man-high, with rusted blades and a heavy iron base" };
+    p.ikinci = { ad: "the shepherd boy", tarif: "a ten-year-old boy with short brown hair, a green wool vest, grey trousers and muddy boots" };
+    p.sahneler[0].prompt = `${p.karakter}, runs from right to left toward the spinning carousel. His boots strike the cracked ground hard. ${p.sahneler[0].prompt}`;
+    p.sahneler[1].prompt = `He pushes himself up on his knees. The massive industrial steel fan, man-high, with rusted blades and a heavy iron base, cuts through the thick mist. ${p.sahneler[1].prompt}`;
+    p.sahneler[2].prompt = `He runs past the shepherd boy, a ten-year-old boy with short brown hair, a green wool vest, grey trousers and muddy boots, toward the gate. ${p.sahneler[2].prompt}`;
+  });
+  const [a, b, c] = is.sahne_promptlari;
+  assert.equal(a.split("tall gaunt man").length, 2);
+  assert.match(a, / He runs from right to left toward the spinning carousel\./);
+  assert.equal(b.split("industrial steel fan").length, 2);
+  assert.match(b, /The giant fan cuts through the thick mist/);
+  assert.equal(c.split("green wool vest").length, 2);
+  assert.match(c, /He runs past the shepherd boy toward the gate/);
+});
+
 test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; rengi yazılmayan evlere renk adı verilir", async () => {
   const yerli = async (dunya, metin, yer = "") => {
     const { is } = await uret((p) => {
@@ -2169,6 +2187,15 @@ test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, 
   assert.equal(havuz(ret).liste.length, 0);
   assert.equal(ret.kayit.groq.length, 2);
   assert.match(havuz(ret).son, /konu çıkmadı/);
+});
+
+test("editör aday numarasını karıştırsa da tarz ve süre, düzelttiği cümlenin adayından gelir", async () => {
+  const b = hazirKur({ groq: (g) => (kararIstegi(g)
+    ? { adaylar: [{ ...aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9), tarz: "doga", sure: 15 }, aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 5)] }
+    : juriIstegi(g) ? JURI : paket(6)) });
+  await zaman(b);
+  const { tarz, sure } = havuz(b).liste[0].karar;
+  assert.deepEqual([tarz, sure], ["korku", 30]);
 });
 
 test("ayarı, biçimi ya da kuralları değişen hazır senaryo olduğu gibi kullanılmaz", async () => {

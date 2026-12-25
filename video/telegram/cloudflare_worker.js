@@ -606,7 +606,12 @@ async function kararVer(env, butce, yayin, iz = []) {
   if (butce > SABIR_MS) {
     const juri = secilen && (await konuJurisi(env, adaylar, butce, iz));
     if (!juri?.secim) return null; // zamanlayıcının acelesi yok: sağlam konu çıkmadıysa sonraki turda yenisi aranır
-    secilen = { ...adaylar[juri.secim - 1], fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
+    // Editör numarayı karıştırabiliyor (gerçek model "3" deyip dördüncüyü düzeltti): tarzı ve süresi, cümlesine en çok benzeyen adaydan alınır.
+    const kok = (x) => new Set((x.toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
+    const son = kok(juri.fikir);
+    const benzer = (a) => [...kok(a.fikir)].filter((k) => son.has(k)).length;
+    const numarali = adaylar[juri.secim - 1];
+    secilen = { ...adaylar.reduce((en, a) => (benzer(a) > benzer(en) ? a : en), numarali), fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
   }
   if (!secilen) {
     const [f] = await fikirUret({ ...env, GROQ_API_KEY: "" }, "", 1, 15);
@@ -1393,6 +1398,21 @@ const sigdir = (b) => (b.length <= BASLIK_ENCOK ? b : b.slice(0, BASLIK_ENCOK).m
 
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
+// Düzeltme turu "He" yerine kahramanın bütün tarifini yazabiliyor (gerçek model): tarif zaten her sahnenin başında durur, ikinci kez
+// yazılınca yer yer ve aynı karede iki ayrı kişi çizdirebilir. Eşya ve ikinci kişinin tarifi de kendi adına iner.
+const zamiri = (tarif) => {
+  const bas = tarifBasi(tarif);
+  if (KADIN.test(bas) || /\b(?:girl|she|her)\b/i.test(tarif)) return "she";
+  if (ERKEK.test(bas) || /\b(?:boy|he|his)\b/i.test(tarif)) return "he";
+  return insanMi(tarif) ? `the ${kahramanAdlari(tarif)[0] || "person"}` : "it";
+};
+function tarifiKisa(metin, tarif, ad) {
+  const govde = tekSatir(tarif).replace(/[.,\s]*$/, "").replace(/^(?:an?|the)\s+/i, "");
+  if (kelimeSay(govde) < 5) return metin;
+  const kacis = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return metin.replace(new RegExp(`(?:${kacis(ad)},\\s+)?\\b(?:an?|the)\\s+${kacis(govde)}(?:,(?=\\s+[a-z]))?`, "gi"), (x, yer) => (/(?:^|[.!?]\s+)$/.test(metin.slice(0, yer)) ? ad[0].toUpperCase() + ad.slice(1) : ad));
+}
+
 function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const p = ingilizceSade(ham0);
   const simsekSerbest = simsekKonusu(konu);
@@ -1414,8 +1434,10 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const hamDunya = parcaAt(cumleAt(suz(esitle(renkleriAdla(tekSatir(p?.dunya)))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
   const vakit = ilkVakit(hamDunya);
   const vakitsiz = (c) => Boolean(vakit) && vakitler(c).some((v) => v !== vakit);
+  const tarifli = [[stil.karakter || p?.karakter, zamiri(tarif)], ...[p?.ikinci, p?.nesne].filter((k) => k?.ad && k?.tarif).map((k) => [k.tarif, `the ${tekSatir(k.ad).replace(/^(?:the|an?)\s+/i, "")}`])];
+  const kisa = (x) => tarifli.reduce((m, [t, ad]) => tarifiKisa(m, t, ad), tekSatir(x));
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
-    .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(tekSatir(x?.prompt)).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(tekSatir(x?.ara)) }))
+    .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(kisa(x?.prompt)).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(tekSatir(x?.ara)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
     .map((x) => ({ ...x, prompt: tekOlcek(hayvan ? uzaktanTutsun(uzuvsuz(x.prompt)) : x.prompt) }))
