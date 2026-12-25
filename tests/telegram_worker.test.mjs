@@ -1650,6 +1650,18 @@ test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza 
   assert.match(ornekHikaye("", "doga"), /penguen/);
   assert.match(ornekHikaye("masal", "korku"), /Küçük ayı/);
   assert.equal(ornekHikaye("", "viral"), ornekHikaye("sinematik"));
+  // Doğa belgeselinde final gerçek bilgiden kurulur; başka tarzın isteği değişmez.
+  const doga = JSON.parse(ornekHikaye("huzur", "doga").split("\n")[1]);
+  assert.equal(doga.anlatici, "huzur");
+  assert.equal(doga.kurgu.bilgi.length, 3);
+  assert.equal(doga.kurgu.final_adaylari, undefined);
+  const tarzli = async (tarz) => {
+    const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz, fikir: "Ahtapot saklanır" }) }, groq: () => paket(3) });
+    await b.dokun("/uret_sec k1");
+    return b.kayit.groq[0].messages[1].content;
+  };
+  assert.match(await tarzli("doga"), /"bilgi": bu canlının(?![\s\S]*(?:"final_adaylari"|düşman sanılan kurtarıcı))/);
+  assert.match(await tarzli("korku"), /düşman sanılan kurtarıcı/);
   // Örnek sığmazsa model de sığmayan söz yazar: harf sınırları SES_HARF ile aynıdır.
   for (const [ton, harf] of Object.entries({ masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80 })) {
     const metin = ornekHikaye(ton);
@@ -1914,6 +1926,12 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   assert.deepEqual((await uret(IYI)).is.kusurlar, ["son söz kurgudaki finali söylemiyor"]);
   const tamam = await uret(IYI, undefined, { seslendirmeler: [sizan, paket(3).sahneler[1].seslendirme, IYI_SON] });
   assert.deepEqual([tamam.is.seslendirmeler[0], tamam.is.seslendirmeler[2], tamam.is.kusurlar], [IYI, IYI_SON, []]);
+  // Dört harften kısa ad da ekiyle tanınır; harfi benzeyen başka sözcük ("kuşak") o ad sayılmaz.
+  Object.assign(kurgu, { engel: "Tavan arası karanlık", ipucu: "Duvardaki titreyen ışık", final: "Aslında ses sıkışmış bir kuşun kanadıydı" });
+  for (const [x, kusur] of [["Meğer bütün gece çırpınan, minicik bir kuşmuş!", []], ["Meğer bütün gece sallanan, eski bir kuşakmış!", ["son söz kurgudaki finali söylemiyor"]]]) {
+    son = x;
+    assert.deepEqual((await uret("Tavan arasından gelen ses her gece biraz daha yaklaşıyor!")).is.kusurlar, kusur, x);
+  }
 });
 
 test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {
@@ -2236,7 +2254,7 @@ test("Rastgele konuyu Türkçesi sağlam modele seçtirir, hikâyeyi yazan büy�
   assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]);
 });
 
-const juriIstegi = (g) => g.messages[1].content.includes("Her adayı şu dört soruyla sına");
+const juriIstegi = (g) => g.messages[1].content.includes("Her adayı şu sorularla sına");
 const JURI = { elestiri: ["sonu belli"], secim: 1, fikir: "Yaşlı balıkçı, buz tutmuş iskeleden kopan halata asılıp batan kayığını kıyıya çekmeye çalışır", neden: "Halat her çekişte biraz daha kopar" };
 const hazirKur = (secenek = {}) =>
   kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : paket(6)), ...secenek });
@@ -2295,6 +2313,21 @@ test("editör aday numarasını karıştırsa da tarz ve süre, düzelttiği cü
   await zaman(b);
   const { tarz, sure } = havuz(b).liste[0].karar;
   assert.deepEqual([tarz, sure], ["korku", 30]);
+});
+
+test("doğa belgeselinde konu, hikâye ve paket gerçek hayvan davranışına göre sınanır; başka tarzda sorulmaz", async () => {
+  const sorular = async (tarz) => {
+    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [{ ...aday(JURI.fikir, 9), tarz }] } : juriIstegi(g) ? JURI : { ...paket(6), sahneler: paket(6).sahneler.map((x, i) => (i ? x : { ...x, prompt: "A door." })) }) });
+    b.env.AI = { run: async (model, { messages: [, { content }] }) => ({ response: content.includes("Aynı konudan iki hikâye") ? { secim: 1 } : content.includes("Her adayı şu") ? JURI : paket(6) }) };
+    const gorulen = [];
+    const asil = b.env.AI.run;
+    b.env.AI.run = (m, g) => (gorulen.push(g.messages[1].content), asil(m, g));
+    await zaman(b);
+    return [...gorulen, ...b.kayit.groq.map((g) => g.messages[1].content)].filter((x) => /gerçek bir doğa belgeseli/i.test(x));
+  };
+  const doga = await sorular("doga");
+  for (const tur of [/Her adayı şu sorularla sına/, /Aynı konudan iki hikâye/, /Şunları sırayla/]) assert.ok(doga.some((x) => tur.test(x)), String(tur));
+  assert.deepEqual(await sorular("korku"), []);
 });
 
 test("başka bölgenin eski kopyası geri yazılsa da aynı hazır senaryo ikinci kez verilmez", async () => {
@@ -2364,6 +2397,10 @@ test("ayarı ya da biçimi değişen, eskiyen hazır senaryo olduğu gibi kullan
   assert.equal(ses.is.konu, JURI.fikir);
   assert.ok(ses.cagri.length > 0 && !ses.cagri.some(kararIstegi));
   assert.ok((await hazirla(oynat({ ts: Date.now() - 8 * 86400000 }))).cagri.some(kararIstegi));
+  // Ham hâli saklanmamış senaryo yeni kurallardan geçirilemez: bir gün yaşar. Saklanan iki gün sonra da durur.
+  const ikiGun = { ts: Date.now() - 2 * 86400000 };
+  assert.deepEqual((await hazirla(oynat(ikiGun))).cagri, []);
+  assert.ok((await hazirla((b) => { oynat(ikiGun)(b); const h = havuz(b); delete h.liste[0].paket.ham; b.store.set("hazir_rastgele", JSON.stringify(h)); })).cagri.some(kararIstegi));
   const yatay = await hazirla((b) => b.store.set("wiz_yayin", "video"));
   assert.ok(yatay.cagri.some(kararIstegi));
   assert.equal(yatay.kalan, 1);

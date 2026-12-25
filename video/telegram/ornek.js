@@ -116,8 +116,15 @@ const ORNEKLER = {
 };
 // Ton belli değilse örneği tarz seçer; emin olunmayan tarz (viral, anime) bilerek yok: postacıya düşer.
 const TARZ_ORNEGI = { korku: "korku", pixar: "masal", mini: "masal", fener: "masal", doga: "belgesel", tarih: "belgesel", duygu: "huzun", asmr: "huzur", bilimkurgu: "macera", fantastik: "macera", mitoloji: "macera" };
+// Doğa belgeselinde final bilgiden doğar (cloudflare_worker.js DOGA_BILGISI): örnekte de aday yerine bilgi durur.
+const DOGA_KURGUSU = ({ final_adaylari, final, kahraman, amac, engel, ...son }) => ({
+  kahraman, amac, engel,
+  bilgi: ["Erkek penguen yavruyu ayaklarının üstünde ısıtır", "Dişi denizden midesinde balıkla döner", "Eşler birbirini kalabalıkta sesinden tanır"],
+  final, ...son,
+});
 export function ornekHikaye(ton, tarz) {
-  const ad = [ton, TARZ_ORNEGI[tarz], "sinematik"].find((x) => x && Object.hasOwn(ORNEKLER, x));
+  const doga = tarz === "doga";
+  const ad = doga ? "belgesel" : [ton, TARZ_ORNEGI[tarz], "sinematik"].find((x) => x && Object.hasOwn(ORNEKLER, x));
   const { konu, kurgu, sahneler } = ORNEKLER[ad];
-  return `ÖRNEK (yalnız düzenini ve ritmini al; konusunu, kişilerini, cümlelerini kopyalama). Konu: "${konu}"\n${JSON.stringify({ kurgu, anlatici: ad, sahneler })}\n\n`;
+  return `ÖRNEK (yalnız düzenini ve ritmini al; konusunu, kişilerini, cümlelerini kopyalama). Konu: "${konu}"\n${JSON.stringify({ kurgu: doga ? DOGA_KURGUSU(kurgu) : kurgu, anlatici: (doga && ton) || ad, sahneler })}\n\n`;
 }

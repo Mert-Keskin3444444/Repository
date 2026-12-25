@@ -120,7 +120,7 @@ async function podGecisi(env, id, action, acik, mutasyon) {
   // Pod zaten istenen durumdaysa geçiş 409 ile reddedilir; yanıtı kaybolan istek de işlenmiş olabilir. İkisini de podun kendisi söyler.
   const p = r.kod === 409 || !kesinRet(r.kod) ? await v2(env, `pods/${id}`) : null;
   if (p?.ok && oldu(durumAdi(p.veri.status))) return { ok: true, hata: "" };
-  if (r.ok) return { ok: false, hata: `istek alındı, pod hâlâ ${(p.ok && p.veri.status) || r.veri.status} görünüyor`, belirsiz: true };
+  if (r.ok) return { ok: false, hata: `istek alındı, pod hâlâ ${(p.ok && p.veri.status) || r.veri.status || "belirsiz"} görünüyor`, belirsiz: true };
   const e = await eskiYol(env, mutasyon, { id });
   const durum = Object.values(e.veri || {})[0]?.desiredStatus;
   if (durum) return { ok: oldu(durum), hata: durum };
