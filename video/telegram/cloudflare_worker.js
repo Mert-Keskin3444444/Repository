@@ -615,8 +615,8 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
-    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
+    sahnePromptu, yerleriKur, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
+    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
@@ -767,7 +767,7 @@ const boyaCevir = (x) => {
 const ejderhaBedeni = (tarif) => {
   const ad = tarif.match(/^[^,;.]*?\bdragon(?=\s*(?:[,.;]|$)|\s+(?:with|in|on|about|of|the|as|covered|has|wearing|wrapped|that|whose|and)\b)/)?.[0];
   if (!ad) return tarif;
-  const eksik = [[/\bscal(?:es?|ed|y)\b/i, "glossy scales"], [/\b(?:snout|muzzle)\b/i, "a long scaled snout"], [/\bhorn/i, "two curved horns"], ...(/\b(?:chinese|eastern|serpent\w*|wingless|sea)\b/i.test(tarif) ? [] : [[/\bwing/i, "two folded leathery wings"]])].filter(([r]) => !r.test(tarif)).map(([, x]) => x);
+  const eksik = [[/\bscal(?:es?|ed|y)\b/i, "glossy scales"], [/\b(?:snout|muzzle)\b/i, "a short scaled muzzle"], [/\bhorn/i, "two curved horns"], ...(/\b(?:chinese|eastern|serpent\w*|wingless|sea)\b/i.test(tarif) ? [] : [[/\bwing/i, "two leathery wings folded against its back"]]), ...(/\b(?:wyvern|two[- ]legged|biped\w*)\b/i.test(tarif) ? [] : [[/\b(?:four[- ](?:\w+ )?(?:legs|legged)|all fours|quadruped\w*)\b/i, "a low horizontal body on four clawed legs"]])].filter(([r]) => !r.test(tarif)).map(([, x]) => x);
   return eksik.length ? `${ad} with ${eksik.length > 1 ? `${eksik.slice(0, -1).join(", ")} and ` : ""}${eksik.at(-1)}${tarif.slice(ad.length).replace(/^\s+with\b/, ",")}` : tarif;
 };
 // Gerçek model yengeçli konuda yengeci hiç yazmadı, "dozens of shadows", "hidden creatures" dedi: izleyici neyden kaçıldığını göremez.
@@ -785,13 +785,17 @@ const anilmayanHayvan = (hikaye, goruntu) => {
 };
 // "Lira grips the crystal": çizen model Lira'nın kim olduğunu bilmez, sahnede kahramanın adı değil ne olduğu yazılır.
 const ADLI = /\s+(?:named|called)\s+(\p{Lu}\p{L}*)(?:\s+\p{Lu}\p{L}*)*/u;
-const TALIMAT_SOZU = /,?\s*(?:as\s+)?(?:the|its|his|her)\s+(?:only|single|one|sole)\s+saturated\s+(?:hue|colou?r|accent)\b/i; // istemin sözü tarife sızıyor
+const TALIMAT_SOZU = /,?\s*(?:as\s+)?(?:the|its|his|her)\s+(?:only|single|one|sole)\s+saturated\s+(?:hue|colou?r|accent)\b|\s+as\s+(?:an?|the|its|his|her)\s+(?:\w+\s+)?(?:unique|identifying|distinctive|distinguishing)\s+(?:mark\w*|feature|detail|trait)\b/gi; // istemin sözü tarife sızıyor
+// Kahraman tarifi her sahnede aynen geçer; içindeki sürekli hareket ("four flippers moving rhythmically") duran sahneyle çelişir.
+const TARIF_HAREKETI = /\s+(?:moving|paddling|flapping|swaying|twitching|wagging|fluttering|swishing|flicking)(?:\s+\w+ly)?(?=[,.;]|$|\s+and\b)/gi;
 const adsiz = (metin, ad, tarif) =>
   ad ? metin.replace(new RegExp(`(?<!\\p{L})${ad}(?!\\p{L})`, "gu"), (_, yer) => `${/(?:^|[.!?]\s+)$/.test(metin.slice(0, yer)) ? "The" : "the"} ${kahramanAdlari(tarif)[0] || "hero"}`) : metin;
 // "Teal photons that flood the cavern, walls glowing like molten gold" bütün kareyi iki renge boyadı (2tzx9lmn).
 const BOYAYAN = /\b(?:molten|liquid)\s+(?:gold|fire|light|metal|silver)\b|\bphotons?\b|\bbathed\s+in\s+(?:[\w-]+\s+){1,3}(?:light|glow)\b|\bwalls?\s+(?:ablaze|(?:glow|blaz|shimmer|puls|burn)\w*\s+(?:like|with|in))\b/i;
 // "Whiskers quivering" ejderhaya kedi yüzü getirdi.
 const BIYIKLI = /\b(?:cats?|kitten|lion(?:ess)?|tiger|leopard|panther|jaguar|cheetah|lynx|cub|fox|dog|puppy|hound|wolf|rabbit|hare|bunny|mouse|rat|hamster|squirrel|chipmunk|otter|seal|walrus|beaver|weasel|ferret|badger|raccoon|hedgehog|retriever|labrador|husky|collie|terrier|beagle|bulldog|poodle|corgi|dachshund|shepherd|sheepdog|meerkat)\b/i;
+// "Waist-up" insan gövdesi çağırır: kaplumbağanın beli yoktur.
+const belsiz = (metin) => metin.replace(/\bwaist-?up(?:\s+medium)?(?=\s+(?:[\w-]+\s+)?shot\b)/gi, (m) => (m[0] === "W" ? "Medium" : "medium"));
 const biyiksiz = (metin, tarif) => (BIYIKLI.test(tarif) ? metin : metin.replace(/\b(?:(?:long|fine|thin|white|silver|delicate)\s+){0,2}whiskers\b/gi, (m) => (/^[A-Z]/.test(m) ? "Nostrils" : "nostrils")));
 // Kahramanın ne olduğunu tarifin baş ismi söyler: "a chef holding a live lobster" aşçıdır, "a guard dog with a scar" köpektir.
 const TARIF_EKI = /[,;.]|\s(?:with|in|on|at|of|from|for|and|who|that|whose|holding|carrying|riding|wearing|standing|leading|named|called|covered|the size)\s/i;
@@ -901,7 +905,7 @@ function anaNesne(nesne, karakter) {
 // Mekân tarifi de her sahneye eklenir: sahne içeri girer ama tarif yalnız dışarıyı anlatırsa olay dışarıda çizilir.
 // "The corridor of trees" ve "climbs toward the attic hatch" dışarıdadır.
 // "Reaches toward the ceiling" ve "the corridor of the hospital" içeridedir; "makes room for the boat" oda değildir.
-const IC_MEKAN = /\b(?:ceiling|corridor(?!\sof\s(?!(?:the|an?)\b))|(?<!\btowards?\s(?:the|an?|its|his|her)\s(?:[\w-]+\s)?)(?:(?<!\b(?:no|makes?|making|more|little|enough)\s)room|hallway|chamber|attic|basement|cellar|interior)|indoors?)\b/i;
+const IC_MEKAN = /\b(?:ceiling|(?<!\b(?:clear(?:ed)?|open(?:ed)?|safe|sandy|snowy|moonlit)\s)corridor(?!\sof\s(?!(?:the|an?)\b))|(?<!\btowards?\s(?:the|an?|its|his|her)\s(?:[\w-]+\s)?)(?:(?<!\b(?:no|makes?|making|more|little|enough)\s)room|hallway|chamber|attic|basement|cellar|interior)|indoors?)\b/i;
 const IC_DUNYA = /\b(\w*rooms?|inside|hall|cave|cavern|tunnel|cabin|cockpit|workshop|kitchen|library|laboratory|lab|station|temple|museum|factory|bakery|office|spaceship|spacecraft|hospital|apartment|garage|shop|store|studio|submarine|elevator|restaurant|cafe|prison|cell|gym|warehouse|theater|theatre|church|school|bunker|mine|greenhouse)\b/i;
 const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test(metin));
 
@@ -1040,13 +1044,15 @@ const uzaktanTutsun = (metin) => (yakindaTutan(metin) ? metin.replace(YAKIN_KALI
 const ONDEN_CEKEN = /\b(?:mov|glid|pull|retreat|track|dolly|drift)\w*\s+(?:back(?:wards?)?\s+)?(?:in front|ahead) of\b/i;
 // "Close-up of the work being done" çekim planındaki örnek addır, neyin çekileceğini söylemez; sahnenin kendi cümlesi söyler.
 // "Pulls back to reveal ..." ilk karede görünmeyen yeri uydurtur.
+// "..., capturing the intense tension of the moment" çizilemez, kamera cümlesini uzatır.
+const KAMERA_YORUMU = /,\s*\w+ing\s+[^.,]*\b(?:tension|exhaustion|emotions?|fear|determination|intensity|drama|urgency|desperation|struggle|isolation|vulnerability|loneliness|mood|feeling|sense of|number of|scale of|weight of|importance|moment|atmosphere)\b[^.,]*(?=[.,!]|$)/gi;
 const cekimiNetle = (metin) => {
   const c = cumlele(metin);
   const onden = /\btowards? the camera\b/i.test(c[0]);
   return c
     .map((x) => {
       if (!KAMERA.test(x)) return x;
-      const net = x.replace(/(\bclose-?up(?: shot)?) of the work being done\b/i, "$1").replace(/\s+to reveal\b[^,.]*/i, "");
+      const net = x.replace(/(\bclose-?up(?: shot)?) of the work being done\b/i, "$1").replace(/\s+to reveal\b[^,.]*/i, "").replace(KAMERA_YORUMU, "");
       return olcek(x) === "omuz" && (onden || ONDEN_CEKEN.test(x)) ? net.replace(/\b(?:(an?)\s+)?(o)ver[- ]the[- ]shoulder\b/i, (_, bir, o) => (bir ? `${bir[0]} full-body` : o === "O" ? "Full-body" : "full-body")) : net;
     })
     .join(" ");
@@ -1274,7 +1280,7 @@ function sahnePromptu(karakter, dunya, sahne, gorsel, sira, ekler = [], onem = (
   let kamera = cumleler.findLastIndex((c) => KAMERA.test(c));
   if (kamera < 0) {
     cumleler[cumleler.length - 1] = cumleler.at(-1).replace(/[.!?]*$/, ".");
-    kamera = cumleler.push((/\btowards? the camera\b/i.test(sahne) ? ONDEN_KAMERA : YEDEK_KAMERA[sira % YEDEK_KAMERA.length]) + ".") - 1;
+    kamera = cumleler.push((/\btowards? the camera\b/i.test(sahne) ? ONDEN_KAMERA : (hayvanMi(karakter) ? belsiz : String)(YEDEK_KAMERA[sira % YEDEK_KAMERA.length])) + ".") - 1;
   }
   const sigar = (kalan) => birlestir(cumleler.filter((_, i) => kalan.has(i))).length <= PROMPT_MAX_HARF;
   const kalan = new Set(cumleler.keys());
@@ -1333,7 +1339,7 @@ const SORULU_KAPANIS = /(?<!\p{L})(?:siz|sizin|sizce)(?!\p{L}).*\?["”’]?$/u;
 const YAVAS_ACILIS = /^(?:bir gün|bir zamanlar|bir varmış|evvel zaman|günlerden bir gün|merhaba|selam|bugün siz)|(?:yaşardı|yaşarmış|yaşıyordu|yaşıyor|varmış)[.!…]*$/u;
 // Yerelde yazılan 35 hikâyenin çoğu her konuya uyan sözle açıldı ("Köyün kaderi bu mağarada", "Hayatın ilk sınavı başladı"): izleyen kaydırır.
 const BEYLIK_ACILIS = /(?<![a-zçğıöşüâîû])(?:kader(?:i|leri)(?![a-zçğıöşüâîû])|son umud[a-zçğıöşüâîû]*|(?:hayatı|yaşamı|en|büyük)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}sınavı[a-zçğıöşüâîû]*|(?:hayat|yaşam|ölüm kalım)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:mücadele|savaş)[a-zçğıöşüâîû]*|her şeyi\s+(?:göze al|feda)[a-zçğıöşüâîû]*|her şey\s+(?:[a-zçğıöşüâîû]+\s+){0,5}(?:sakl|değiş|başla|bit(?:er|ti|iyor))[a-zçğıöşüâîû]*|sır[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:sakl|gizl|barındır)[a-zçğıöşüâîû]*|tek bir hata|ölümle burun buruna|korku her yan)/;
-const BEYLIK_BASLIK = /(?<![a-zçğıöşüâîû])(?:gizem(?:li|i)|inanılmaz|amansız|sırr[ıi]|büyük (?!savaş gemi)(?:karar|sır|görev|savaş|mücadele|macera|cesaret|sınav)[a-zçğıöşüâîû]*|cesur (?:karar|yolculu)[a-zçğıöşüâîû]*|(?:gerçek|korkunç|şaşırtıcı|beklenmedik) (?:gerçek|sebeb|hik[aâ]ye|hamle|hediye)[a-zçğıöşüâîû]*|hayatta kalma (?:mücadele|savaş)[a-zçğıöşüâîû]*|(?:arkasındaki|ardındaki) gerçek)(?![a-zçğıöşüâîû])/;
+const BEYLIK_BASLIK = /(?<![a-zçğıöşüâîû])(?:(?:bir )?umu(?:t|du|dun) (?:mücadele|yolculu|savaş|arayış|ışı)[a-zçğıöşüâîû]*|gizem(?:li|i)|inanılmaz|amansız|sırr[ıi]|büyük (?!savaş gemi)(?:karar|sır|görev|savaş|mücadele|macera|cesaret|sınav)[a-zçğıöşüâîû]*|cesur (?:karar|yolculu)[a-zçğıöşüâîû]*|(?:gerçek|korkunç|şaşırtıcı|beklenmedik) (?:gerçek|sebeb|hik[aâ]ye|hamle|hediye)[a-zçğıöşüâîû]*|hayatta kalma (?:mücadele|savaş)[a-zçğıöşüâîû]*|(?:arkasındaki|ardındaki) gerçek)(?![a-zçğıöşüâîû])/;
 // Kurgudaki "Aslında ..." finali son söze aynen kopyalanıyor: 35 hikâyenin 24'ü bu sözcükle bitti. Baştaki atılır, söz kısa kalacaksa durur.
 const aslindasiz = (soz, sinir) => {
   const kalan = soz.replace(/^(?:Aslında|Meğer(?!.*m[ıiuü]ş)),?\s+(?=\p{L})/u, "");
@@ -1532,7 +1538,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   // Seri kahramanı (Pıt) her videoda aynı görünür; tarifini AI yazmaz.
   const yazilan = tekSatir(p?.karakter).replace(/\.*$/, "");
   const soyunan = !stil.karakter && hayvanMi(cumleTarif(yazilan)) && !giysiSerbest(stil, konu);
-  const tarif = stil.karakter || ejderhaBedeni(boyaCevir(cumleTarif(soyunan ? giysisiz(yazilan, yazilan).replace(/\.*$/, "") : yazilan)).replace(ADLI, "").replace(TALIMAT_SOZU, ""));
+  const tarif = stil.karakter || ejderhaBedeni(boyaCevir(cumleTarif(soyunan ? giysisiz(yazilan, yazilan).replace(/\.*$/, "") : yazilan)).replace(ADLI, "").replace(TALIMAT_SOZU, "").replace(TARIF_HAREKETI, ""));
   const ad = stil.karakter ? "" : yazilan.match(ADLI)?.[1];
   const hayvan = hayvanMi(tarif);
   const karakter = stil.karakter || tarifKisalt(hayvan ? uzuvsuz(tarif) : tarif, KARAKTER_MAX, "", (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => tekSatir(x?.prompt)).join(" "));
@@ -1550,7 +1556,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(boyaCevir(adsiz(kisa(x?.prompt), ad, tarif))).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(adsiz(tekSatir(x?.ara), ad, tarif)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
-    .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif))) : x.prompt)) }))
+    .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(belsiz(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif)))) : x.prompt)) }))
     .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
     .map((x) => {
       const bozuk = (c) => GORUNMEZ.test(c) || YUZDE_DAMLA.test(c) || BOYAYAN.test(c) || (yapay && TER.test(c));

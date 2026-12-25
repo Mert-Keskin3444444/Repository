@@ -885,6 +885,20 @@ test("kartal videosu: hayvana insan bedeni, zırhı ve yazıyla insan yaşı ver
   assert.doesNotMatch((await uret((p) => { p.karakter = "A muscular black horse with a glossy coat, a long wavy mane, dark eyes and a white star"; })).son, /⚠️/);
 });
 
+test("hayvan kahraman: bel üstü çekim, sürekli hareket ve çizilemeyen yorum metne girmez; açılan yol koridor sayılmaz", async () => {
+  // Yerelde yazılan kaplumbağa senaryosunun gerçek sözleri.
+  const { is } = await uret((p) => {
+    p.karakter = "A hatchling sea turtle with an olive-green shell, four flippers moving rhythmically, large dark eyes. A single turquoise scale sits near its neck as a unique mark.";
+    p.dunya = "A vast moonlit sandy beach under a dark navy night sky. The ocean waves lie on the left, the dark dunes stand on the right.";
+    p.sahneler[0].prompt = "The hatchling turtle crawls through the uneven sand. Waist-up medium shot, long telephoto lens, eye-level, tracking shot, showing the physical exhaustion of the tiny creature.";
+    p.sahneler[1].prompt = "The hatchling turtle paddles through the cleared corridor. Close-up shot, eye-level, handheld, capturing the intense tension of the moment.";
+  });
+  assert.equal(is.karakter, "A hatchling sea turtle with an olive-green shell, four flippers, large dark eyes. A single turquoise scale sits near its neck");
+  assert.match(is.sahne_promptlari[0], /Medium shot, long telephoto lens, eye-level, tracking shot\./);
+  assert.doesNotMatch(is.sahne_promptlari.join(" "), /waist-up|exhaustion|tension of/i);
+  assert.ok(!(is.kusurlar || []).some((k) => /iç mekânda/.test(k)), String(is.kusurlar));
+});
+
 test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün kareyi boyayan ışık sahneye girmez; ejderhanın kendi bedeni yazılır", async () => {
   // 2tzx9lmn işinin gerçek metni: ejderha kedi kulağı ve bıyığıyla, pelerin ve çizmeyle iki ayak üstünde çizildi.
   const { is, son } = await uret((p) => {
@@ -893,7 +907,7 @@ test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün ka
     p.sahneler[0].prompt = `Lira grips the crystal fragment, claws digging into the cold basalt. Its amber eye narrows, whiskers quivering with effort. ${p.sahneler[0].prompt}`;
     p.sahneler[1].prompt = `Lira hovers above the doorway, releasing a cascade of bright teal photons that flood the cavern, walls glowing like molten gold. ${p.sahneler[1].prompt} Wide full-body shot, camera pulls back to reveal Lira and the chamber.`;
   });
-  assert.equal(is.karakter, "A diminutive dragon with a long scaled snout, two curved horns and two folded leathery wings, knee-high, slender and covered in smooth midnight-scaled hide. A single sapphire feather rests on its crown");
+  assert.equal(is.karakter, "A diminutive dragon with a short scaled muzzle, two curved horns, two leathery wings folded against its back and a low horizontal body on four clawed legs, knee-high, slender and covered in smooth midnight-scaled hide. A single sapphire feather rests on its crown");
   assert.match(is.sahne_promptlari[0], /the crystal fragment, a pale teal translucent shard, palm-sized\. The dragon grips the crystal fragment, claws digging into the cold basalt\. Its amber eye narrows, nostrils quivering/);
   assert.match(is.sahne_promptlari[1], /The dragon hovers above the doorway\. /);
   assert.match(is.sahne_promptlari[1], /camera pulls back\. /);
