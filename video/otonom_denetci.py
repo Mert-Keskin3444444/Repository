@@ -61,6 +61,11 @@ _DURAN = {x for f in """stand sit kneel crouch lie rest wait lean bow hold hug e
     point wipe brush trace tip whisper speak murmur say smile grin laugh giggle cry weep sob blink wink squint frown gasp sleep wake yawn sniff smell taste
     sip drink eat chew kiss tremble shiver pick place put give offer show reveal write draw tie untie button adjust notice realize think pause freeze
     straighten relax soften tighten""".split() for x in _cekimler(f)}
+# Duran fiille yol alanlar: "turns the corner", "picks up speed", "carries the box across the bridge". Kanıtlanan "carries ... up the steps" kalır
+_GIDER = re.compile(r"\bspeed\b|\bstrides?\b|\bpace\b|\bfoot after\b|\bsteps? (?:closer|forward|back|toward)|\bdraw(?:s|ing)? (?:closer|near)|"
+                    r"(?<!their )\bheads (?:home|for|to|toward|into|back|out|off|down|up|away|straight|north|south|east|west)\b|"
+                    r"\bturn(?:s|ing)? (?:(?:down|up|at|around|round) )?(?:(?:the|a) (?:\w+ )?corner|into|onto|off)\b|"
+                    r"\bcarr(?:y|ies|ying)\b[^,]*?\b(?:across|through|along|over|down|towards?|into|out|past|home|away)\b", re.I)
 _BEDEN = re.compile(r"(?:eye|eyelid|eyebrow|brow|ear|nose|nostril|mouth|lip|jaw|chin|cheek|face|head|hair|beard|neck|shoulder|chest|arm|hand|finger|palm|paw|"
                     r"knuckle|tail|whisker|gaze|smile|grin|breath|tear)s?")
 _FIIL_DEGIL = set("his its is as this was has always perhaps across besides sometimes towards upwards downwards backwards afterwards us hers yes".split())
@@ -220,6 +225,8 @@ def _duran(cumle: str, ad: str) -> bool:
     """Cümlenin her yan cümlesinde fiil duran bir iş mi? ad: kahraman ("fox", "twins"). Fiil sözlüksüz aranır: üçüncü kişide -s ile biten
     ilk sözcük; çoğulda özneden sonraki sözcük; yan cümlenin başındaki ya da "is"ten sonraki -ing. Bedenin kendi işi (kulak, ağız) sayılmaz."""
     bulunan = False
+    if _GIDER.search(cumle):
+        return False
     for yan in _YAN.split(cumle.lower()):
         soz = [x for x in re.findall(r"[a-z']+", yan) if not x.endswith("ly") and x not in ("still", "now", "again", "both", "all")]
         cogul = re.match(rf"(?:they|(?:the |both |two |his |her )*{re.escape(ad.lower())})$", " ".join(soz[:2])) or soz[:1] == ["they"]

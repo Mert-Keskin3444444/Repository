@@ -323,13 +323,16 @@ def test_son_kare_yalniz_duran_eylemde_cizilir():
               "He looks back, running for his life.", "Running hard, he looks back.", "He grips the rail. The boat sways.", "He keeps walking.",
               "He is still running.", "He climbs the ladder.", "He chases the thief.", "He pulls the rope hand over hand.", "The eagle glides over the valley.",
               "He opens the door and steps inside.", "He holds the reins as the horse gallops.", "With his head down he runs home.",
-              "He lifts his head. A smile softens his face. He jumps over the wall.", "He zorbs the hill."):
+              "He lifts his head. A smile softens his face. He jumps over the wall.", "He zorbs the hill.",
+              "He turns the corner.", "He turns into the alley.", "He picks up speed.", "He draws closer to the camera.", "The man heads home.",
+              "He lifts his knees high with every stride.", "He places one foot after another on the ice.", "He carries the box across the bridge."):
         assert d.son_kare_metinleri(bas, f"{x} Waist-up medium shot.", "Epic film look.") == [], x
     for x in ("Soaked, he carries the brown puppy up the stone steps, both of his arms wrapped around it. A small tired smile loosens his jaw. The puppy "
               "shakes its wet head. Behind him the blue rowboat rocks.",
               "The man sits on the dirt path and lifts his nose toward a tiny glowing firefly hovering in front of his face. His ears rise, his mouth "
               "opens into a soft smile.", "He holds the dog close and closes his eyes.", "He lowers the letter, tears on his cheeks.",
-              "He is slowly opening the old box.", "He looks past rows of shelves.", "Sobbing, he hugs the puppy.", "He leans over the map and traces a line."):
+              "He is slowly opening the old box.", "He looks past rows of shelves.", "Sobbing, he hugs the puppy.", "He leans over the map and traces a line.",
+              "He turns his head toward the sea.", "He looks across the valley, his mouth open.", "He lifts his head to the sky."):
         assert d.son_kare_metinleri(bas, f"{x} Waist-up medium shot.", "Epic film look."), x
 
 
