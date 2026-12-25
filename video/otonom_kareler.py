@@ -150,8 +150,13 @@ BENZETME = re.compile(
     rf"teeth|tooth|bones?|statues?|toys?|carts?|carriages?|houses?|bells?)\b)(\s*,)?|\b({_CANLI})[- ]sized\b", re.I)
 
 
+# "Tanned skin with frost-nipped cheeks" yüzü kırağıyla kapladı: yirmili yaşlarındaki sakalsız dağcı üç yazımda da ak sakallı, kırk yaşında çizildi
+AYAZ = re.compile(r"\bfrost(?:[- ]?(?:nipped|bitten|kissed|touched|burned|burnt)|ed)(?=\s+(?:[\w-]+\s+)?(?:cheeks?|nose|skin|face|ears?|lips|fingers|fingertips|hands?|knuckles)\b)", re.I)
+
+
 def benzetmesiz(metin: str) -> str:
-    """Boy benzetmesindeki canlının adını siler: "the size of a large house cat" -> "small", "bigger than a cat" -> "large"."""
+    """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
+    "frost-nipped cheeks" -> "flushed cheeks"."""
     def yaz(m: re.Match) -> str:
         kucuk, kiyas = (m[3] or m[5]).lower() in _KUCUK_CANLI.split(), (m[2] or "").lower()
         buyuk = kiyas in ("bigger", "larger", "taller") and not re.search(r"\b(?:no|not|hardly|barely)\b", m[1], re.I)
@@ -160,7 +165,7 @@ def benzetmesiz(metin: str) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
-    return BENZETME.sub(yaz, metin)
+    return AYAZ.sub("flushed", BENZETME.sub(yaz, metin))
 
 
 KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "

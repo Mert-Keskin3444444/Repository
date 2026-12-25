@@ -1158,3 +1158,11 @@ def test_yere_yakin_ilerleyen_hayvanin_kadraji(bas, olay, alcak):
 def test_yatan_hayvana_dort_ayak_ustunde_denmez():
     m = k.sahne_promptu("A red fox with ginger fur. A dry riverbed.", "The fox collapses onto the parched earth. Wide full-body shot.", "Real live-action film frame.")
     assert "A real living fox" in m and "standing on all fours" not in m
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("tanned skin with frost-nipped cheeks, wearing a parka", "tanned skin with flushed cheeks, wearing a parka"),
+    ("his frostbitten red nose", "his flushed red nose"), ("a frosted window beside his face", "a frosted window beside his face"),
+    ("a frost-covered beard", "a frost-covered beard"), ("frosted glass", "frosted glass")])
+def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
+    assert k.benzetmesiz(metin) == beklenen
