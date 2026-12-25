@@ -88,7 +88,7 @@ def test_son_kodlamalar_kodlayiciyi_kullanir():
     """hd60 ve rife_interp'in son kodlaması sabit libx264 değil, kodlayıcı seçimi; betik pod'a indirilir."""
     hd = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
     ri = (RUNPOD / "rife_interp.py").read_text(encoding="utf-8")
-    assert '*_video_kodlayici(16, a.preset), "-pix_fmt"' in hd
+    assert '*_video_kodlayici(a.crf, a.preset), "-pix_fmt"' in hd and '"--crf", type=int, default=16' in hd
     assert "*_video_kodlayici(a.crf, a.preset)," in ri
     assert '"-c:v", "libx264", "-preset", a.preset' not in hd + ri
     # Dinamik kopya (13 Ara, Mert kuralı): tek tek isim yazılmıyor, video/runpod/*.py glob'u
