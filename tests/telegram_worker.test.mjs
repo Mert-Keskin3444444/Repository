@@ -1987,6 +1987,35 @@ test("son videoların açılışı, son sözü ve başlığı hatırlanır; yaza
   assert.deepEqual((await uret({ ilk: BENZER }, null, [ESKI], "köyün kaderi")).is.kusurlar, []);
 });
 
+test("benzerlik düzeltmesi sağlam hikâyeyi bozmaz; ağır kusurun düzeltmesi benzediği için geri çevrilmez", async () => {
+  const kurgu = { kahraman: "Yaşlı bekçi", amac: "Feneri yakmak", engel: "Çöken köprü", final: "Aslında fener torununa yol gösteriyordu.", ipucu: "Fenerin altındaki küçük oyuncak", yanilgi: "Feneri gemi için yakıyor", soru: "Feneri kimin için yakıyor?", bedel: "Gemi kayaya çarpar", donus: "Köprü çöker" };
+  const ILK = "Köprü çökerken herkes kaçıyordu, bekçi geri koştu!";
+  const ORTA = "Bu fırtınada ve bu karanlıkta feneri kimin için yakıyordu ki?";
+  const SON = "Aslında fener denize değil, kayıp torununa yol gösteriyordu.";
+  const baslik = "Yaşlı Bekçi Fırtınada Neden Geri Koştu?";
+  const uret = async (sozler, yanit, gecmis, bas = baslik) => {
+    const p = { ...paket(3), kurgu, baslik: bas };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: sozler[i] }));
+    const b = kur({ kv: { soz_gecmisi: JSON.stringify(gecmis) }, groq: (g) => (g.messages[1].content.includes("Kusurlar: ") ? yanit : p) });
+    await b.dokun("/uret kapı");
+    return { is: b.kuyruk()[0], istek: b.kayit.groq.find((g) => g.messages[1].content.includes("Kusurlar: "))?.messages[1].content || "" };
+  };
+  const ESKI = { ilk: "Köprü çökerken kimse geriye bakmadı!", son: "Aslında fener hiç yanmamıştı.", baslik: "Bir Balıkçının Uzun Gecesi" };
+  assert.deepEqual((await uret([ILK, ORTA, SON], null, [])).is.kusurlar, []);
+  // Yanıt iki benzerliği de giderip finali ilk söze taşıdı: sağlam hikâye kalır.
+  const sizan = await uret([ILK, ORTA, SON], { baslik, seslendirmeler: ["Bekçi feneri kayıp torununa yol göstersin diye yaktı!", ORTA, "Meğer ışık denize değil, kayıp torununa yol gösteriyordu."] }, [ESKI]);
+  assert.equal(sizan.is.seslendirmeler[0], ILK);
+  assert.doesNotMatch(sizan.is.kusurlar.join(), /finali önceden/);
+  // Final hiç söylenmiyordu; düzelen son söz eskisine benzese de alınır.
+  const eksik = await uret(["Köprü sallanırken herkes kaçıyordu, bekçi geri koştu!", ORTA, "Sabah olunca kasabadaki bütün çanlar birden sustu."], { baslik, seslendirmeler: ["x", "y", SON] }, [ESKI]);
+  assert.equal(eksik.is.seslendirmeler[2], SON);
+  assert.deepEqual(eksik.is.kusurlar, ["önceki videonun açılışına ya da son sözüne benzeyen söz"]);
+  // Benzeyen başlık hangi başlığa benzediğini de söyler; kısa başlık yerine gelen sağlam başlık benzese de alınır.
+  const BENZER = { ...ESKI, ilk: "a b", son: "c d", baslik: "Fırtınada Geri Koşan Yaşlı Kaptan" };
+  assert.match((await uret([ILK, ORTA, SON], null, [BENZER])).istek, /Başlık: "Yaşlı Bekçi[^\n]*BENZİYOR: "Fırtınada Geri Koşan Yaşlı Kaptan"/);
+  assert.equal((await uret([ILK, ORTA, SON], { baslik, seslendirmeler: [] }, [BENZER], "Yaşlı Bekçi")).is.baslik, baslik);
+});
+
 test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {
   const KUSUR = "son sözde ortaya çıkan kişi son sahnenin prompt'unda ve ikinci alanında yok";
   const uret = async (son, ek = "", alan = {}, konu = "kapı") => {
