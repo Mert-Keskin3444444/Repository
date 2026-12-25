@@ -869,15 +869,48 @@ const uret = async (degistir, konu = "kapı") => {
 
 test("kartal videosu: hayvana insan bedeni, zırhı ve yazıyla insan yaşı verilmez; çizgi film ve konudaki giysi serbest", async () => {
   const bedenli = /insan bedeni/;
-  for (const tarif of [`${KARTAL}, a muscular body`, `${KARTAL}, chest covered in weathered bronze armor plates`, `${KARTAL}, a broad-shouldered torso`]) {
+  for (const tarif of [`${KARTAL}, a muscular body`, `${KARTAL}, a broad-shouldered torso`, KARTAL.replace("eagle", "eagle in a red cape")]) {
     assert.match((await uret((p) => { p.karakter = tarif; })).son, bedenli);
   }
+  // Virgülle eklenen giysi doğrudan düşer, sahnedeki eteği de.
+  const zirhli = await uret((p) => { p.karakter = `${KARTAL}, chest covered in weathered bronze armor plates`; p.sahneler[1].prompt = `It climbs over the wet stones, its cloak snapping behind. ${p.sahneler[1].prompt}`; });
+  assert.doesNotMatch(zirhli.son, /⚠️/);
+  assert.equal(zirhli.is.karakter, KARTAL);
+  assert.match(zirhli.is.sahne_promptlari[1], /It climbs over the wet stones\. /);
   assert.match((await uret((p) => { p.karakter = KARTAL.replace("eagle", "eagle, about fifteen years old,"); })).son, /insan yaşı/);
   assert.match((await uret((p) => { p.karakter = KARTAL.replace("ancient", "22\u2011year\u2011old"); })).son, /insan yaşı/);
   assert.doesNotMatch((await uret((p) => { p.karakter = KARTAL; })).son, /⚠️/);
   assert.doesNotMatch((await uret((p) => { p.karakter = `${KARTAL}, a small bronze armor plate`; }, "zırhlı kartal")).son, /⚠️/);
   assert.doesNotMatch((await uret((p) => { p.karakter = "A small red fox with a white chest, bright green eyes, a blue jacket and a brass button"; p.tarz = "pixar"; })).son, /⚠️/);
   assert.doesNotMatch((await uret((p) => { p.karakter = "A muscular black horse with a glossy coat, a long wavy mane, dark eyes and a white star"; })).son, /⚠️/);
+});
+
+test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün kareyi boyayan ışık sahneye girmez; ejderhanın kendi bedeni yazılır", async () => {
+  // 2tzx9lmn işinin gerçek metni: ejderha kedi kulağı ve bıyığıyla, pelerin ve çizmeyle iki ayak üstünde çizildi.
+  const { is, son } = await uret((p) => {
+    p.karakter = "A diminutive dragon named Lira, about the size of a large house cat, slender and covered in smooth midnight-scaled hide. It wears a tattered kelp-green cloak draped over its back, fastened with a rusted iron clasp, and rough bark-brown boots stitched from ancient roots. A single sapphire feather rests on its crown, the only saturated hue.";
+    p.nesne = { ad: "the crystal fragment", tarif: "a pale teal translucent shard the size of a mouse" };
+    p.sahneler[0].prompt = `Lira grips the crystal fragment, claws digging into the cold basalt. Its amber eye narrows, whiskers quivering with effort. ${p.sahneler[0].prompt}`;
+    p.sahneler[1].prompt = `Lira hovers above the doorway, releasing a cascade of bright teal photons that flood the cavern, walls glowing like molten gold. ${p.sahneler[1].prompt} Wide full-body shot, camera pulls back to reveal Lira and the chamber.`;
+  });
+  assert.equal(is.karakter, "A diminutive dragon with a long scaled snout, two curved horns and two folded leathery wings, knee-high, slender and covered in smooth midnight-scaled hide. A single sapphire feather rests on its crown");
+  assert.match(is.sahne_promptlari[0], /the crystal fragment, a pale teal translucent shard, palm-sized\. The dragon grips the crystal fragment, claws digging into the cold basalt\. Its amber eye narrows, nostrils quivering/);
+  assert.match(is.sahne_promptlari[1], /The dragon hovers above the doorway\. /);
+  assert.match(is.sahne_promptlari[1], /camera pulls back\. /);
+  assert.doesNotMatch(is.sahne_promptlari.join(" "), /Lira|\bcat\b|cloak|boots|whiskers|photons|molten/);
+  assert.doesNotMatch(son, /insan bedeni/);
+  // İnsanın adı da düşer, bıyığı kalır; kedi kedidir.
+  const kadin = await uret((p) => { p.karakter = "A young woman named Selin with black hair, wearing a red coat, about as tall as a horse"; for (const x of p.sahneler) x.prompt = x.prompt.replace("It walks", "Selin runs"); });
+  assert.match(kadin.is.karakter, /^A young woman with black hair, wearing a red coat, man-high/);
+  assert.match(kadin.is.sahne_promptlari[1], /The woman runs|the woman runs/);
+  const kedi = await uret((p) => { p.karakter = "A grey cat with long white whiskers, green eyes, a torn left ear and a thin blue collar"; p.sahneler[1].prompt = `It leaps over the crate, whiskers trembling. ${p.sahneler[1].prompt}`; });
+  assert.match(kedi.is.sahne_promptlari[1], /whiskers trembling/);
+});
+
+test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async () => {
+  const soz = async (x) => (await uret((p) => { p.sahneler[1].seslendirme = x; })).son;
+  for (const x of ["Karanlıkta taş kapağı zorlayan Lira, derin çığlıklar yükseliyordu.", "Karanlıkta yürüyen yaşlı adam, uzaktan sesler geliyordu."]) assert.match(await soz(x), /yüklemi özneye uymayan/, x);
+  for (const x of ["Kapıyı zorlayan Lira, karanlıkta derin çığlıklar atıyordu.", "Kapıyı zorlayan Lira'dan, derin çığlıklar yükseliyordu.", "Köprü çökerken, sisin içinden garip sesler geliyordu.", "Kaleyi kuşatan ordu, sabaha karşı geri çekiliyordu."]) assert.doesNotMatch(await soz(x), /yüklemi özneye/, x);
 });
 
 test("ikinci kişi geçtiği her sahnede aynı tek cümleyle, yer ile eylemin arasında yazılır; tarifi yoksa kusurdur", async () => {
@@ -1007,7 +1040,7 @@ test("banka kartı videosu: etiket listesi, kahramansız başlangıç, koku, ses
     ["Female soldier, early 30s", "A woman working as a soldier in her early 30s"],
     ["Male lion, golden mane", "A male lion, golden mane"],
     ["Female android, white ceramic skin", "A female android, white ceramic skin"],
-  ]) assert.equal((await uret((p) => { p.karakter = tarif + ek; })).is.karakter, beklenen + ek);
+  ]) assert.equal((await uret((p) => { p.karakter = tarif + ek; })).is.karakter, beklenen + (/lion/.test(tarif) ? ek.replace(/, a grey cotton shirt.*/, "") : ek)); // hayvana giysi yazılmaz
   // "the man's face" özne değildir; bağıran kahramanın kendi sesi görünen bir eylemdir.
   const gecis = await uret((p) => {
     adam(p);
