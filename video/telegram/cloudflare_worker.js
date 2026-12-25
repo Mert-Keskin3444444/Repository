@@ -647,7 +647,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
     ...KONUSMA_KURALLARI,
   ].join("");
@@ -1139,6 +1139,18 @@ const gecenYapi = (sahne, tarif) => {
 const merdivenYeri = (yer) =>
   yer.replace(/^Inside (the |an? )?((?:(?!(?:grand|wide|broad|sweeping|marble)\b)[\w-]+ ){0,3})(stairs|staircase)(?=$|,| (?:of|to|with|leading|in|at|between|behind)\b)/, (_, belirtec, sifat, ad) =>
     `Inside a narrow stairwell with ${ad === "staircase" ? `a${/^[aeiou]/i.test(sifat || ad) ? "n" : ""} ` : ""}${sifat}${ad}`);
+// "A vast moonlit sandy beach" ayın kendisini anlatmıyordu: kaplumbağa videosunun iki sahnesinde ay çıktı, biri büyük biri küçük, ötekilerde
+// yoktu. Yeri yazılınca beş karenin beşinde aynı yerde ve aynı boyda kaldı (gerçek çizim, 25 Aralık). Kapalı ya da bulutlu yerde yazılmaz.
+const AYSIZ = /\b(?:moons?|storm\w*|rain\w*|fog\w*|snowfall|falling snow|blizzard|cloud\w*|overcast|mist\w*|haz[ey]|moonless|no moonlight|underwater|seabed|sea ?floor|reef|(?:under|beneath|below) the (?:[\w-]+ )?(?:surface|sea|waves|ice)|carriage|compartment|canopy)\b/i;
+// Sahnelerden biri ayı kendisi anlatıyorsa ("a crescent moon rises behind the tower") yazılmaz, iki söz çelişirdi.
+const ayCumlesi = (dunya, sahneler = []) => {
+  if (!/\bmoonl(?:it|ight)\b/i.test(dunya) || sahneler.some((x) => /\bmoons?\b/i.test(x)) || AYSIZ.test(dunya) || IC_MEKAN.test(dunya) || IC_DUNYA.test(dunya)) return "";
+  // Işık sağdan geliyorsa ay da sağda durur. Ufku anlatılmayan yere (orman, dar sokak) ufuk yazılmaz, model çizerdi.
+  const isik = dunya.match(/\bmoonlight\b[^.;,]{0,40}?\bfrom (?:the |its )?(?:far |upper )?(left|right)\b/i)?.[1].toLowerCase();
+  const yerler = [...dunya.matchAll(/\bthe ([\w' -]{3,40}?) (?:lies?|stands?|sits?|rises?|stretch(?:es)?) on the (left|right)\b/gi)].map(([, ad, yan]) => [ad, yan.toLowerCase()]);
+  const [ad, yan] = yerler.find((x) => !isik || x[1] === isik) || ["", isik || "left"];
+  return `One full moon hangs high ${ad ? `above the ${ad}` : "in the sky"} on the ${yan}`;
+};
 function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
@@ -1829,7 +1841,12 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   yakinEkle(ham.slice(0, sahneSayisi).map((x) => x.prompt), hayvan).forEach((x, i) => { ham[i].prompt = x; });
   const havada = ham.slice(0, sahneSayisi).map((x) => havadaMi(x.prompt) && !tekSatir(x.yer));
   const havadaGecen = havada[0] && havada.filter(Boolean).length * 2 > sahneSayisi && !HAVA_DUNYASI.test(hamDunya);
-  const dunya = tarifKisalt(tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit), DUNYA_MAX, nesne);
+  const vakitli = tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit);
+  const ay = ayCumlesi(vakitli, ham.slice(0, sahneSayisi).map((x) => x.prompt));
+  // Aya yer açmak için eşyanın hangi yanda durduğu atılmaz: iskelenin yeri ayınkinden önemlidir.
+  const yanSayisi = (x) => (x.match(/\bon the (?:left|right)\b/gi) || []).length;
+  const kisaDunya = ay && tarifKisalt(vakitli, DUNYA_MAX - kelimeSay(ay), nesne);
+  const dunya = ay && yanSayisi(kisaDunya) === yanSayisi(vakitli) ? `${kisaDunya}. ${ay}` : tarifKisalt(vakitli, DUNYA_MAX, nesne);
   if (baslik.length < BASLIK_ENAZ || aciklama.length < ACIKLAMA_ENAZ || yorum.length < YORUM_ENAZ) return null;
   if (ham.length < sahneSayisi) return null;
   const ikinci = ikinciKisi(p?.ikinci, karakter);
