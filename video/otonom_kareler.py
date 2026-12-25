@@ -31,7 +31,11 @@ KABUL = (0.35, 0.93)
 AYRINTI_KABUL = (0.0, 0.40)
 # Son karenin ilk karesine benzerliği: üstü kopyadır, klibi dondurur (kopyalar 0,98-0,99, gerçek son kareler 0,67-0,91)
 SON_KABUL = (0.60, 0.95)
-SON_DENEME = 2
+# Son karede yerinde duran arka plan parçalarının oranı (yerinde). Mekânı doğru sekiz karede 0,71-1,00, klipte binayı kaydıran karede 0,00,
+# öteki kayıklarda en çok 0,31 (25 Aralık, 17 çizim).
+YER_KABUL = 0.70
+# İki yanda ilk karede düz (gök, sis) olup son karede dokulu çıkan parçaların oranı bunu geçerse kadraja yeni bir şey girmiştir.
+YENI_DOKU = 0.10
 
 # Burada el, kol gibi uzuv adı GEÇMESİN, olumsuz kalıpta bile: "nesne elinde" ve "no human hands" yazınca model baykuşa insan
 # eli çizdi, uzuv adı geçmeyen bu olumlu tarifte iki kanat ve iki pençe çıktı (23 Aralık denemeleri).
@@ -743,12 +747,44 @@ def olcer_yukle(cihaz: str):
     return benzerlik
 
 
+def yerinde(ilk, son) -> float:
+    """İlk karenin kenarlarındaki (üst üçte bir, iki yan) dokulu parçaların kaçı son karede de aynı pikselde: 0-1. Kişi çoğunlukla ortadadır,
+    kenar arka plandır. Düz gökyüzü sayılmaz; dokulu parça çok azsa karşılaştıracak bina da yoktur, 1 döner. İlk karede olmayan bina
+    yanlardan girmişse 0 döner: Kandinsky onu da klip boyunca kadraja sürükler."""
+    import numpy as np
+    from PIL import Image
+
+    en, p, r = 240, 24, 2                       # r: 240 pikselde 2 piksel, genişliğin binde sekizi
+    boy = round(en * ilk.height / ilk.width)
+    a, b = (np.asarray(g.convert("L").resize((en, boy), Image.LANCZOS), np.float32) for g in (ilk, son))
+
+    def normal(x):
+        x = x - x.mean()
+        return x / (np.sqrt((x * x).sum()) + 1e-6)
+    ayni, duz = [], []
+    for y in range(r, boy - p - r + 1, p // 2):
+        for x in range(r, en - p - r + 1, p // 2):
+            parca = a[y:y + p, x:x + p]
+            yan = not 0.2 <= (x + p / 2) / en <= 0.8
+            if parca.std() < 5:
+                duz += [b[y:y + p, x:x + p].std() >= 10] * yan
+                continue
+            if not yan and y + p / 2 >= 0.35 * boy:
+                continue
+            t = normal(parca)
+            ayni.append(max(float((t * normal(b[y + dy:y + dy + p, x + dx:x + dx + p])).sum())
+                            for dy in range(-r, r + 1) for dx in range(-r, r + 1)) >= 0.8)
+    if sum(duz) > max(2, YENI_DOKU * len(duz)):
+        return 0.0
+    return sum(ayni) / len(ayni) if len(ayni) >= 12 else 1.0
+
+
 def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str,
                    referans: str = "", denetci=None, son_kare: bool = False) -> dict:
     """denetci: otonom_denetci.denetci_yukle; metnine uymayan karenin önce yalnız kusuru düzeltilir, olmazsa kare baştan çizilir.
     None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
     ikisinin arasını doldurur."""
-    from otonom_denetci import ana_sorulari, kusur, notu, onarim_metni, sahne_sorulari, son_kare_metni
+    from otonom_denetci import ana_sorulari, kayma_sorulari, kusur, notu, onarim_metni, sahne_sorulari, son_kare_metinleri
 
     denet = None
 
@@ -781,9 +817,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     sorular = [ana_sorulari(bas)] + [sahne_sorulari(kahraman_metni if y else bas, o, t) for o, y, t in zip(ozel, yerler, ikinciler)]
     # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
     # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
-    bitis = {i: m for i, (o, y, t) in enumerate(zip(ozel, yerler, ikinciler)) if son_kare and not kalabalik[i]
+    bitis = {(i, j): m for i, (o, y, t) in enumerate(zip(ozel, yerler, ikinciler)) if son_kare and not kalabalik[i]
              and "outside the frame" in kadraj(tek_olcek(o, bas), bas)
-             and (m := son_kare_metni(kahraman_metni if y else bas, o, son, t, not yeni_yer[i]))}
+             for j, m in enumerate(son_kare_metinleri(kahraman_metni if y else bas, o, son, t))}
     onarim = [(i, n) for i, soru in enumerate(sorular) for n in range(len(soru))] if denetci else []
     kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
         sahne_promptu(kahraman_metni if y else bas, o, son, YER_KIMLIK if ilk else KIMLIK, ikinci, nesne)
@@ -854,10 +890,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         adaylar[sec].save(yol)
         kareler.append(yol)
         sonlar.append(None)
-        for j in range(SON_DENEME if i in bitis else 0):
+        for j in (j for s, j in bitis if s == i):
             kare = adaylar[sec]
-            aday = rengi_koru(ciz(pipe, bitis[i], w, h, tohum + 100 * i + 50 + j, cihaz, [kare] if yeni_yer[i] else [kare, bakilan]), kare)
-            if kabul(olc(kare, [aday])[0], SON_KABUL) and incele(aday, sorular[i + 1])[1] is None:
+            aday = rengi_koru(ciz(pipe, bitis[i, j], w, h, tohum + 100 * i + 50 + j, cihaz, [kare]), kare)
+            if yerinde(kare, aday) >= YER_KABUL and kabul(olc(kare, [aday])[0], SON_KABUL) and incele(aday, sorular[i + 1] + kayma_sorulari(bas))[1] is None:
                 sonlar[i] = yol.replace(".png", "_son.png")
                 aday.save(sonlar[i])
                 break
