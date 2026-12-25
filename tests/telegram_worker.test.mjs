@@ -1001,6 +1001,24 @@ test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şe
   assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
 });
 
+test("sabit tarifte duygu kalmaz: kurtarılan kişi finalde de dehşet içinde çizilmez", async () => {
+  const calistir = async (karakter, tarif) => (await uret((p) => {
+    p.karakter = karakter;
+    p.ikinci = { ad: "the younger brother", tarif };
+    p.sahneler.forEach((x) => (x.prompt = x.prompt.replaceAll("It walks", "He walks")));
+    p.sahneler[1].prompt = `He pulls the younger brother up by the hand. ${p.sahneler[1].prompt}`;
+  })).is.sahne_promptlari[1];
+  const ERKEK = "A man in his late 20s with short messy dark hair, a heavy navy blue parka and bright orange gloves";
+  const x = await calistir(ERKEK, "a teenage boy, pale face, wide terrified eyes, wearing a thick cream wool sweater and a dark blue puffer jacket");
+  assert.match(x, /Second character: the younger brother, a teenage boy, pale face, wearing a thick cream wool sweater/);
+  // Göz rengi, yara izi ve kıyafet durur; duygu bildiren ad ve sıfat gider.
+  const y = await calistir("A frightened old man with sad brown eyes, a determined face, a grey beard, a scar on his cheek and a long green wool coat", "an anxious teenage boy with terrified eyes and a yellow raincoat, long braided hair and black boots");
+  assert.match(y, /An old man with brown eyes, a grey beard, a scar on his cheek and a long green wool coat/);
+  assert.match(y, /the younger brother, a teenage boy with a yellow raincoat, long braided hair/);
+  // Duygusu çıkınca kişiyi anlatmayacak kadar kısalan tarif olduğu gibi kalır.
+  assert.match(await calistir(ERKEK, "a desperate, exhausted sailor, wide and fearful eyes, soaked blue jacket"), /the younger brother, a desperate, exhausted sailor/);
+});
+
 test("ikinci kişinin gözü kahramana yazılmaz, yalnız onun göründüğü sahne kusurdur", async () => {
   // Yerelde yazılan dağcı senaryosu: "His wide terrified eyes" öne alınınca kardeşin korkusu dağcının yüzüne geçti.
   const cumle = "The younger brother looks upward from the darkness toward the climbing rope. His wide terrified eyes search the ceiling, face pale and trembling.";

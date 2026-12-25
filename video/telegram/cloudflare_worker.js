@@ -625,7 +625,7 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
-    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
+    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
@@ -900,7 +900,9 @@ const EK_TARIF_MAX = 24;
 const GORUNUS_DEGIL = /\s+that\s+(?:offers?|provides?|gives?|makes?|suggests?|speaks?|hints?|tells?)\b[^,.]*/gi;
 function ikinciKisi(ikinci, karakter) {
   const ad = tekSatir(ikinci?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
-  const tarif = tarifKisalt(boyaCevir(tekSatir(ikinci?.tarif)).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ",").replace(/,\s*$/, "").replace(GORUNUS_DEGIL, "").trim(), EK_TARIF_MAX);
+  const ham = boyaCevir(tekSatir(ikinci?.tarif)).replaceAll("|||", " ");
+  const sade = duygusuz(ham); // kısa tarif yüzü çıkınca büsbütün düşmesin: kişi hiç anlatılmazsa her sahnede başka biri çizilir
+  const tarif = tarifKisalt((kelimeSay(sade) < 8 ? ham : sade).replace(/[.!?]+(?=\s|$)/g, ",").replace(/,\s*$/, "").replace(GORUNUS_DEGIL, "").trim(), EK_TARIF_MAX);
   if (!ad || kelimeSay(ad) > 5 || kelimeSay(tarif) < 8) return null;
   const son = ad.split(/\s+/).at(-1);
   const aranan = new RegExp(`\\b${new RegExp(`\\b${son}\\b`, "i").test(karakter) ? ad : son}\\b`, "i");
@@ -1154,7 +1156,22 @@ const ifadesiz = (tarif) =>
     .filter(Boolean)
     .map((c) => c[0].toUpperCase() + c.slice(1))
     .join(". ");
-const cumleTarif = (tarif) => tamlikEkle(sifatBirlestir(cinsiyetiAc(ifadesiz(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "")))));
+// Gerçek modelden: "a teenage boy, pale face, wide terrified eyes" sabit tarifte kalınca kurtarılan kardeş finalde de dehşet içinde çizilir.
+const DUYGU = "(?:terrified|frightened|scared|fearful|desperate|determined|worried|anxious|panicked|sad|sorrowful|tearful|teary|angry|furious|joyful|happy|hopeful|haunted|pleading|startled|shocked)";
+const DUYGU_SIFAT = new RegExp(`\\b(?:(?:wide|huge)[\\s,-]+(?:and\\s+)?)?${DUYGU}(?:(?:,\\s*|\\s+)(?:and\\s+)?${DUYGU})*\\s+(?=(?:[\\w-]+\\s+){0,2}(?:eyes|face|expression|gaze|look|smile)\\b)`, "gi");
+const BOS_YUZ = /(?:,\s*(?:and\s+)?(?:with\s+)?|\s+with\s+)(?:an?\s+|his\s+|her\s+|its\s+)?(?:eyes|face|expression|gaze|look|smile)(?=\s*[,.]|\s*$)/gi;
+const DUYGULU_BAS = new RegExp(`^(an?|the)\\s+(?:${DUYGU}(?:,\\s*|\\s+and\\s+|\\s+))+(?=(\\w))`, "i");
+const duygusuz = (tarif) =>
+  ifadesiz(
+    tarif
+      .replace(DUYGULU_BAS, (_, a, h) => (/^the$/i.test(a) ? a : a[0] + (/[aeiou]/i.test(h) ? "n" : "")) + " ")
+      .replace(DUYGU_SIFAT, "")
+      .replace(/\bwith (?:an? )?(?:eyes|face|expression|gaze|look|smile) and /gi, "with ")
+      .replace(DONUK_IFADE, "$1")
+      .replace(DUYGU_EKI, "")
+      .replace(BOS_YUZ, ""),
+  );
+const cumleTarif = (tarif) => tamlikEkle(sifatBirlestir(cinsiyetiAc(duygusuz(tarif))));
 // "A compact, silver-copper robot" (zoqp57jf): kahramanın ne olduğu hep ilk virgülden önce aranır. "A large, muscular golden eagle"
 // hayvan sayılmıyor, kare kodu da kahramanın adını "large" sanıyordu. Addan önceki sıfatların virgülü kalkar.
 const KAHRAMAN_ADI = new RegExp(`(?:${[HAYVAN, INSAN, MESLEK, IS_SOZU, CANSIZ_KAHRAMAN, ROBOT].map((r) => r.source).join("|")})(?![-\u2011])`, "i"); // "cat-eyed" kedi değildir
