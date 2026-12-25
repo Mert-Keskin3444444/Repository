@@ -233,6 +233,24 @@ def test_son_kareli_parcada_kamera_kilitlenir():
     assert k.kamerayi_kilitle("He hugs the puppy.") == "He hugs the puppy. Static camera locked on a tripod."
 
 
+def test_duran_yakin_sahnede_kamera_kilitlenir(tmp_path):
+    """Kamera gezince arkadaki bina 45 piksel kaydı, kilitliyken hiç oynamadı. Yürüyen ya da geniş planda duran kişide kamera serbesttir."""
+    bas = ("A man in his forties with a gray beard and brown eyes. He wears a yellow raincoat. A stone pier over a gray sea. "
+           "One old brick warehouse stands on the right. Stormy afternoon, heavy rain.")
+    yakin = "Waist-up medium shot, 50mm lens, eye-level, slow push-in, focus on his face."
+    sahneler = [f"{bas} {e} Real live-action film frame shot on 35mm." for e in (
+        f"He sits on a crate and hugs the brown puppy. {yakin}", f"He walks along the pier with the brown puppy. {yakin}",
+        "He sits on a crate and hugs the brown puppy. Extreme wide shot, 24mm lens, slow push-in.", f"He runs toward the camera. {yakin}")]
+    yollar = _kareler(tmp_path, 4)
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar}))
+    metin = [i["metin"] for i in k.isler_yap(" ||| ".join(sahneler), 4, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))]
+    assert [k.KILIT in m for m in metin] == [True, False, False, False]
+    assert "push-in" not in metin[0] and "push-in" in metin[1] and "brick warehouse stands on the right" in metin[0]
+    # Kamera cümlesi her sahnede aynıysa ortak sona gider; ölçek orada da aranır
+    ayni = [f"{bas} {e} {yakin} Real live-action film frame shot on 35mm." for e in ("He sits on a crate.", "He hugs the brown puppy.")]
+    assert k.duran_yakin(ayni) == set(ayni)
+
+
 def test_ikinci_deneme_son_karesizdir(tmp_path, monkeypatch, kurulu):
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
     yollar, sonlar = _kareler(tmp_path), []
