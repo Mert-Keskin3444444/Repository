@@ -75,6 +75,8 @@ p.add_argument("--altyazi-ses", default=None, help="--altyazi-metin ile eşleşe
 p.add_argument("--altyazi-kelime", type=int, default=3, help="Ekranda aynı anda kaç kelime")
 p.add_argument("--altyazi-renk", choices=["sari", "yesil", "kirmizi", "beyaz"], default="sari",
                help="Söylenen kelimenin rengi")
+p.add_argument("--yuz-net", dest="yuz_net", action="store_true",
+               help="Uzaktaki küçük insan yüzlerini büyütürken netleştir (yuz_netlik.py; yalnız gerçekçi görüntüde, ESRGAN ile)")
 p.add_argument("--altyazi-font", default=os.environ.get("ALTYAZI_FONT", "Montserrat ExtraBold"),
                help="Başlık/altyazı fontu (kurulu değilse ffmpeg en yakınına düşer)")
 a = p.parse_args()
@@ -283,6 +285,17 @@ def esrgan_agirligi(hedef, env=None, varsa=os.path.isfile):
     return W, "x2", uyari
 
 
+def yuz_net_kur():
+    """Küçük yüzleri büyütmeden önce onarır; ağırlık inmezse ya da kart yetmezse video yüz onarımı olmadan sürer."""
+    try:
+        from yuz_netlik import YuzNet
+        return YuzNet(kaynak, w, h, [int(k) for k in a.kesmeler.split(",") if k.strip()] if kaynak == a.video else ())
+    except Exception as e:
+        print(f"[!] Yüz netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
+        torch.cuda.empty_cache()
+        return None
+
+
 def ag_yukle(agirlik):
     """Büyütme ağı: spandrel, o açılmazsa aynı çıktıyı veren kendi ağımız (esrgan_ag)."""
     try:
@@ -321,6 +334,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
     agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
     top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
     print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
+    yuz = yuz_net_kur() if a.yuz_net else None
     m = ag_yukle(agirlik).cuda().eval().half()
     # Kanal en içte: aynı ağ, A40'ta saniyede 6,4 yerine 8,8 kare; fark yuvarlama kadar (ortalama 0,03 renk basamağı)
     getattr(m, "model", m).to(memory_format=torch.channels_last)
@@ -365,12 +379,14 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
         g.manual_seed(i)            # kartların başlangıç tohumu aynıdır: film greni kareler arasında tekrarlanmasın
 
     @torch.no_grad()        # grad ayarı iş parçacığına özeldir, dosya başındaki kapatma burada geçmez
-    def isle(k, fr):
+    def isle(k, fr, ilk):
         ag, renk = aglar[k], renkler[k]
         # BGR -> RGB GPU'da (CPU'da [:, :, ::-1] kopyası yok)
         b = torch.from_numpy(fr).cuda(k, non_blocking=True)
         b = b.permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.
         y = buyut(ag, b)
+        if yuz is not None:
+            y = yuz.yerine_koy(y, ilk)
         if renk is not None:
             if torch.device(renk.cihaz) != y.device:
                 renk.to(y.device)
@@ -395,8 +411,9 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
                 if fr is None:
                     oq.put(None)        # sıradaki okumalar da bitişi görsün
                     break
-                k = sira % len(aglar); sira += 1; n_kare += len(fr)
-                bekleyen.append(isciler[k].submit(isle, k, fr))
+                k = sira % len(aglar); sira += 1
+                bekleyen.append(isciler[k].submit(isle, k, fr, n_kare))
+                n_kare += len(fr)
             if not bekleyen:
                 break
             t = time.time(); cikti = bekleyen.popleft().result()
@@ -417,6 +434,8 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
               + ", ".join(f"{k} {v:.1f} sn" for k, v in sure.items())
               + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if DOGRUDAN and renk_vf() else 'yok'}"
               + f" | boru {'yuv420p' if yuv else 'rgb24'}")
+        if a.yuz_net:
+            print(f"YUZ_NET={yuz.kare if yuz is not None else -1}")     # netleştirilen yüz karesi; -1 = çalışmadı
         print("HD60_ZAMAN=" + ",".join(f"{k}:{v:.1f}" for k, v in sure.items()))
     if rc != 0 or kirik:
         raise subprocess.CalledProcessError(rc or 1, "ffmpeg")

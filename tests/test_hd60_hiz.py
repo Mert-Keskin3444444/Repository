@@ -89,6 +89,14 @@ def test_4k24_tek_gecis_boyut_fps_kare_ses(tmp_path):
     assert not (tmp_path / "x_4k24_renk.mp4").exists()
 
 
+def test_yuz_netlestirme_calismazsa_video_yine_cikar(tmp_path, monkeypatch):
+    monkeypatch.setenv("MERT_YUZ_KLASOR", "/dev/null/yok")      # ağırlık inemiyor
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "x_4k24.mp4"
+    _kaynak(giris, n=6, ses=False)
+    log = _calistir(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24", "--yuz-net")
+    assert "Yüz netleştirme atlandı" in log and "YUZ_NET=-1" in log and cikis.exists()
+
+
 def test_4k24_dikey_kaynak_dikey_cikar(tmp_path):
     giris, cikis = tmp_path / "d.mp4", tmp_path / "d_4k.mp4"
     _kaynak(giris, w=180, h=320, n=6, ses=False)
