@@ -5,6 +5,7 @@
  * Yorum metni yalnız SAYILIR, yapay zekâya gönderilmez. Pod açılmaz; bölüm kuyruğa girer, üretim Mert'in düğmesiyledir.
  */
 import { bolumNotu, kisileriSabitle, tekler } from "./dizi.js";
+import { sozMetni } from "./konusma.js";
 
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, a, b, baslik, teklif }]
 // Son cümle, en yavaş anlatıcının (masal) son sahnede okuyabildiği uzunluğu aşmasın; taşınca son kare donuyor (ölçüldü, 24 Aralık).
@@ -119,7 +120,7 @@ async function bolumYaz(o, s, butce) {
   if (!s.onceki) await a.konuHatirla(env, await a.konuHafizasi(env), [s.fikir]);
   return de(
     o,
-    `✅ ETKİLEŞİMLİ BÖLÜM KUYRUĞA EKLENDİ (sıra ${kuyruk.length + 1})\n📌 ${is.baslik}\n${s.bolum}. bölüm • ${is.sure} sn • ${is.cozunurluk}\n\n🎯 ${s.fikir}\n\n🅰️ ${s.a}\n🅱️ ${s.b}\n\n🎙 ${is.seslendirmeler.join(" ")}\n\n` +
+    `✅ ETKİLEŞİMLİ BÖLÜM KUYRUĞA EKLENDİ (sıra ${kuyruk.length + 1})\n📌 ${is.baslik}\n${s.bolum}. bölüm • ${is.sure} sn • ${is.cozunurluk}\n\n🎯 ${s.fikir}\n\n🅰️ ${s.a}\n🅱️ ${s.b}\n\n${is.konusanlar ? "🎭 Konuşmalar\n" : "🎙 "}${sozMetni(is)}\n\n` +
       "Yayınlanınca yorumlardaki A ve B'leri sayarım; ertesi gün sonucu ve sonraki bölüm düğmesini gönderirim." +
       (paket.kusurlar?.length ? `\n\n⚠️ ${paket.kusurlar.join(", ")}` : ""),
     [[{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }], [{ text: "✏️ Aç ve Düzenle", callback_data: `/is ${is.id}` }, { text: "🗑 Sil", callback_data: `/uret_sil ${is.id}` }], [{ text: "📋 Kuyruk", callback_data: "/kuyruk" }, { text: "🗳 Oylar", callback_data: "/oylar" }]]
@@ -130,12 +131,12 @@ async function bolumYaz(o, s, butce) {
 export async function secimBaslat(o, konu = "", butce = 27000) {
   const bitis = Date.now() + butce;
   await de(o, `⏳ İki yola ayrılan bir hikâye kuruluyor...${konu ? `\n🎬 ${kisa(konu, 300)}` : ""}`);
-  const hafiza = await o.a.konuHafizasi(o.env);
+  const [hafiza, ayar] = await Promise.all([o.a.konuHafizasi(o.env), o.a.sihirbazAyar(o.env)]);
   const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener");
   const s = await sor(
     o,
     `${konu ? `Mert'in konusu (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"` : "Türk izleyiciyi ilk saniyede yakalayacak yepyeni bir hikâye bul."}\n` +
-      `İzleyicinin yorumla yön vereceği dizinin 1. bölümünü kur. ${KURALLAR} ${o.a.KONU_OLCUSU}\nTarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n` +
+      `İzleyicinin yorumla yön vereceği dizinin 1. bölümünü kur. ${KURALLAR} ${o.a.konuTarifi(ayar).olcu}\nTarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n` +
       `${konu ? "" : o.a.ilham(hafiza)}\nJSON: {${ALANLAR}, "tarz": anahtarlardan hikâyeye en uygunu}`,
     7000,
     (p) => Boolean(konu) || o.a.konuYeni(hafiza.dizin, p.fikir)
@@ -258,7 +259,7 @@ async function devamYaz(o, id, h) {
   const yeni = await sor(
     o,
     `İzleyicinin yön verdiği dizinin ${s.bolum}. bölümü: ${s.fikir}\nAnlatılanlar: ${hafiza.ozet}\n${karakter ? `Değişmeyen kahraman (İngilizce tarif): ${karakter}\n` : ""}${hafiza.dunya ? `Bölümün geçtiği yer, vakit ve hava (İngilizce): ${hafiza.dunya}\n` : ""}${hafiza.kisiler.length ? `Görünen öteki kişiler (İngilizce): ${hafiza.kisiler.map((k) => k.tarif).join("; ")}\n` : ""}` +
-      `Sorulan yollar: A) ${s.a} B) ${s.b}. Seçilen yol: ${s[h]}.\n${s.bolum + 1}. bölümü yaz: önceki bölümün bittiği andan sürsün; aynı kahraman, aynı vakit ve hava, seçilen yolun doğrudan sonucu, yeni bir engel ve önceki ikisine benzemeyen yepyeni bir ikilem. Kahramanın amacı unutulmasın, anlatılanlarla çelişme. ${KURALLAR} ${o.a.KONU_OLCUSU}\n\nJSON: {${ALANLAR}}`,
+      `Sorulan yollar: A) ${s.a} B) ${s.b}. Seçilen yol: ${s[h]}.\n${s.bolum + 1}. bölümü yaz: önceki bölümün bittiği andan sürsün; aynı kahraman, aynı vakit ve hava, seçilen yolun doğrudan sonucu, yeni bir engel ve önceki ikisine benzemeyen yepyeni bir ikilem. Kahramanın amacı unutulmasın, anlatılanlarla çelişme. ${KURALLAR} ${o.a.konuTarifi(await o.a.sihirbazAyar(o.env)).olcu}\n\nJSON: {${ALANLAR}}`,
     7000,
     (p) => ![s.a, s.b].some((y) => y === p.a || y === p.b)
   );

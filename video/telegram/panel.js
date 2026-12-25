@@ -7,6 +7,7 @@
  * Hiçbir ekran veya zamanlayıcı kendiliğinden pod açmaz.
  */
 import { anlaticiAdi, anlaticiMi, ayarOzeti, secenekEkrani } from "./ayar.js";
+import { sozMetni } from "./konusma.js";
 import { diziAyari, diziKonusu, diziUygula, diziyiYenile } from "./dizi.js";
 import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
@@ -369,7 +370,7 @@ async function isKarti(o, id, not = "") {
     is.ilk_yorum ? `\n💬 ${e(kisa(is.ilk_yorum, 300))}` : null,
     is.bolumler ? `\n<blockquote expandable>🎞 ${e(kisa(is.bolumler.map((b, n) => `${n + 1}. ${b.baslik}`).join(" • "), 1500))}</blockquote>` : null,
     is.secim ? `\n🅰️ ${e(is.secim.a)}\n🅱️ ${e(is.secim.b)}` : null,
-    is.seslendirmeler?.length ? `\n<blockquote expandable>🎙 ${e(kisa(is.seslendirmeler.join(" "), 1000))}</blockquote>` : null,
+    is.seslendirmeler?.length ? `\n<blockquote expandable>${is.konusanlar ? "" : "🎙 "}${e(kisa(sozMetni(is), 1000))}</blockquote>` : null,
   ];
   if (uretiliyor || is.hazir_video) {
     return ciz(o, s, [is.bolumler ? null : [dugme("🎞 Sahne Promptları", `/uret_prompt ${is.id}`)], uretiliyor ? null : [dugme("🗑 Sil", `/is_sil ${is.id}`, "danger")], [dugme("⬅ Kuyruk", "/kuyruk"), ANA]]);
@@ -420,7 +421,7 @@ async function yenidenYaz(o, id, istek = "") {
   if (sabit) return isKarti(o, id, sabit);
   const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
   await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null], []);
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, anlatici: is.anlatici_elle ? is.anlatici : "oto", ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
   const { dizi, karakter } = await diziAyari(o, is);
   if (karakter) ayar.karakter = karakter;
   // Dizinin sesi bölümden bölüme değişmez: sözlerin boyu baştan ona göre yazılır.

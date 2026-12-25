@@ -23,6 +23,7 @@ ILK_PAY = 0.6           # videonun ilk sözü: oynatıcı sesi açarken ilk hece
 ONCU_PAY = 0.6          # cümle sahnesine sığmıyorsa sahneden en çok bu kadar önce başlayabilir
 PARCA_SN = 5.0           # görüntü parçasının boyu (sn)
 KESME_PAY = 0.08        # sığıyorsa: kaydın başındaki 0,12 sn sessizlikle ilk hece kesmenin hemen ardına düşer
+KONUSAN_PAY, KONUSAN_SON = 0.15, 0.1        # ekrandaki kişinin sözü kesmeden bu kadar sonra başlar, sonraki kesmeden bu kadar önce biter
 ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
 MUZIK_ARA_DB = -9.0     # uzun boşlukta müzik sözün bu kadar altına yükselir; söz sürerken seviye değişmez (-20)
@@ -138,8 +139,9 @@ def motor_sirasi(secim: str) -> list[str]:
     return [ilk] + [m for m in ("voxcpm2", "chatterbox") if m != ilk]
 
 
-def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, calistir, tohum: int = 1):
-    """[(satır no, wav yolu, süre)] ve notlar. Hiçbir motor üretemezse ilk değer boş listedir."""
+def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, calistir, tohum: int = 1, kayitlar=()):
+    """[(satır no, wav yolu, süre)] ve notlar. Hiçbir motor üretemezse ilk değer boş listedir. kayitlar: satır başına, o satırı söyleyen
+    kişinin (ses kaydı, kayıttaki söz) ikilisi ya da None (anlatıcı). Kişili okuma saklanır: çizilmiş dudaklar o okumaya uyar."""
     dolu = [(i, s) for i, s in enumerate(satirlar) if s]
     notlar: list[str] = []
     if not dolu:
@@ -151,16 +153,19 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
             continue
         is_yolu, sonuc_yolu = os.path.join(klasor, f"tts_{m}.json"), os.path.join(klasor, f"tts_{m}_sonuc.json")
         yollar = [os.path.join(klasor, f"tts_{m}_{i:02d}.wav") for i, _ in dolu]
-        with open(is_yolu, "w", encoding="utf-8") as f:
-            json.dump({"motor": m, "tohum": tohum, "kayit": str(ANLATICILAR / f"{ruh}.wav"), "kayit_sozu": RUHLAR[ruh].soz,
-                       "satirlar": [{"metin": s, "out": y} for (_, s), y in zip(dolu, yollar)]}, f, ensure_ascii=False)
-        Path(sonuc_yolu).unlink(missing_ok=True)
-        rc, cikti = calistir([py, str(KOK / "otonom_tts.py"), "--is", is_yolu, "--sonuc", sonuc_yolu], 900,
-                             {"HF_HOME": "/workspace/hf", "MODELSCOPE_CACHE": "/workspace/cache/modelscope"})
+        kisi = {i: dict(zip(("kayit", "kayit_sozu"), k)) for i, k in enumerate(kayitlar) if k}
+        is_ = json.dumps({"motor": m, "tohum": tohum, "kayit": str(ANLATICILAR / f"{ruh}.wav"), "kayit_sozu": RUHLAR[ruh].soz,
+                          "satirlar": [{"metin": s, "out": y, **kisi.get(i, {})} for (i, s), y in zip(dolu, yollar)]}, ensure_ascii=False)
+        rc, cikti = 0, ""
+        if not (kisi and all(map(os.path.isfile, [is_yolu, sonuc_yolu, *yollar])) and Path(is_yolu).read_text(encoding="utf-8") == is_):
+            Path(sonuc_yolu).unlink(missing_ok=True)
+            Path(is_yolu).write_text(is_, encoding="utf-8")
+            rc, cikti = calistir([py, str(KOK / "otonom_tts.py"), "--is", is_yolu, "--sonuc", sonuc_yolu], 900 + 300 * bool(kisi),
+                                 {"HF_HOME": "/workspace/hf", "MODELSCOPE_CACHE": "/workspace/cache/modelscope"})
         if rc == 0 and os.path.isfile(sonuc_yolu):
             with open(sonuc_yolu, encoding="utf-8") as f:
                 sonuc = json.load(f)
-            notlar.append(f"seslendirme {m}, anlatıcı {ruh}, {len(dolu)} satır")
+            notlar.append(f"seslendirme {m}, anlatıcı {ruh}, {len(dolu)} satır" + (f", {len(kisi)} satırı ekrandaki kişiler söylüyor" if kisi else ""))
             notlar += sonuc["uyarilar"]
             return [(i, y, d) for (i, _), y, d in zip(dolu, yollar, sonuc["sureler"])], notlar
         notlar.append(f"{m} seslendirmesi başarısız: {cikti[-200:]}")
@@ -175,7 +180,7 @@ class Yerlesim(NamedTuple):
     sure: float             # sonuç video süresi (sn)
 
 
-def _sahnesine_al(sahne_baslari, sureler, tempo, uzatma, video_sn):
+def _sahnesine_al(sahne_baslari, sureler, tempo, uzatma, video_sn, konusan):
     """Her sözü kendi sahnesinin başına koyar; yalnız sonraki söze ya da videonun sonuna yer açmak için, gerektiği kadar öne alır."""
     d = [x / tempo for x in sureler]
     en_gec, son = [0.0] * len(d), video_sn - SON_PAY
@@ -185,7 +190,9 @@ def _sahnesine_al(sahne_baslari, sureler, tempo, uzatma, video_sn):
     baslar, t = [], 0.0
     for i, sb in enumerate(sahne_baslari):
         b = ILK_PAY + sb * uzatma
-        if i:
+        if konusan[i]:
+            b = _agzin_ani(sahne_baslari, d, uzatma, i, t)
+        elif i:
             b = sb * uzatma - KESME_PAY
             if i + 1 < len(d):          # sonraki sahneye taşmasın
                 b = min(b, sahne_baslari[i + 1] * uzatma - KESME_PAY - ARA_PAY - d[i])
@@ -195,27 +202,43 @@ def _sahnesine_al(sahne_baslari, sureler, tempo, uzatma, video_sn):
     return baslar
 
 
-def _yerlestir(sahne_baslari, sureler, tempo, uzatma):
+def _agzin_ani(sahne_baslari, d, uzatma, i, t):
+    """Ekrandaki kişinin sözü hep kendi yüzüyle duyulur: kesmeden önce başlamaz. Videonun ilk sözü ILK_PAY kadar bekler, sığmıyorsa daha az."""
+    sb = sahne_baslari[i] * uzatma
+    bekle = ILK_PAY if not i else 0
+    if not i and len(d) > 1:
+        bekle = min(bekle, sahne_baslari[1] * uzatma - d[0] - KONUSAN_SON)
+    return max(sb + max(bekle, KONUSAN_PAY), t)
+
+
+def _yerlestir(sahne_baslari, sureler, tempo, uzatma, konusan):
     """Sözlerin en erken başlayabileceği anlar ve son sözün bitişi: sığıp sığmadığı buna göre bulunur."""
-    baslar, t = [], 0.0
-    for i, (sb, d) in enumerate(zip(sahne_baslari, sureler)):
-        b = max(sb * uzatma - ONCU_PAY, t) if i else sb * uzatma + ILK_PAY
+    baslar, t, d = [], 0.0, [x / tempo for x in sureler]
+    for i, sb in enumerate(sahne_baslari):
+        b = _agzin_ani(sahne_baslari, d, uzatma, i, t) if konusan[i] else max(sb * uzatma - ONCU_PAY, t) if i else sb * uzatma + ILK_PAY
         baslar.append(b)
-        t = b + d / tempo + ARA_PAY
+        t = b + d[i] + ARA_PAY
     return baslar, (t - ARA_PAY if sureler else 0.0)
 
 
-def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn: float) -> Yerlesim:
-    """Son sözün SON_PAY kadar önce bitmesini garanti eder. Sıra: hafif tempo, hafif yavaşlatma, son kareyi tutma."""
-    for tempo in np.linspace(1.0, MAKS_TEMPO, 7):
-        baslar, son = _yerlestir(sahne_baslari, sureler, tempo, 1.0)
-        if son + SON_PAY <= video_sn:
-            return Yerlesim(_sahnesine_al(sahne_baslari, sureler, tempo, 1.0, video_sn), float(tempo), 1.0, 0.0, video_sn)
-    for uzatma in np.linspace(1.0, MAKS_UZATMA, 13)[1:]:
-        baslar, son = _yerlestir(sahne_baslari, sureler, MAKS_TEMPO, uzatma)
-        if son + SON_PAY <= video_sn * uzatma:
-            sure = video_sn * float(uzatma)
-            return Yerlesim(_sahnesine_al(sahne_baslari, sureler, MAKS_TEMPO, uzatma, sure), MAKS_TEMPO, float(uzatma), 0.0, sure)
+def yerlesim_hesapla(sahne_baslari: list[float], sureler: list[float], video_sn: float, konusan=()) -> Yerlesim:
+    """Son sözün SON_PAY kadar önce bitmesini garanti eder. Sıra: hafif tempo, hafif yavaşlatma, son kareyi tutma.
+    konusan: satır başına, sözü ekrandaki kişi mi söylüyor? Onun sözü sonraki kişinin yüzüne taşmasın diye de tempo artar."""
+    konusan = list(konusan) or [False] * len(sureler)
+
+    def sigar(baslar, son, tempo, uzatma):
+        tasan = any(k and b + d / tempo > s * uzatma for k, b, d, s in zip(konusan, baslar, sureler, sahne_baslari[1:]))
+        return son + SON_PAY <= video_sn * uzatma and not (siki and tasan)
+
+    for siki in (True, False) if any(konusan) else (False,):
+        for tempo in np.linspace(1.0, MAKS_TEMPO, 7) if siki or not any(konusan) else [MAKS_TEMPO]:
+            if sigar(*_yerlestir(sahne_baslari, sureler, tempo, 1.0, konusan), tempo, 1.0):
+                return Yerlesim(_sahnesine_al(sahne_baslari, sureler, tempo, 1.0, video_sn, konusan), float(tempo), 1.0, 0.0, video_sn)
+        for uzatma in np.linspace(1.0, MAKS_UZATMA, 13)[1:]:
+            baslar, son = _yerlestir(sahne_baslari, sureler, MAKS_TEMPO, uzatma, konusan)
+            if sigar(baslar, son, MAKS_TEMPO, uzatma):
+                sure = video_sn * float(uzatma)
+                return Yerlesim(_sahnesine_al(sahne_baslari, sureler, MAKS_TEMPO, uzatma, sure, konusan), MAKS_TEMPO, float(uzatma), 0.0, sure)
     kuyruk = son + SON_PAY - video_sn * MAKS_UZATMA
     return Yerlesim(baslar, MAKS_TEMPO, MAKS_UZATMA, kuyruk, video_sn * MAKS_UZATMA + kuyruk)
 
@@ -236,9 +259,9 @@ def muzik_sec(ruh: str, sure: float, tohum: int, kesmeler: list[float] = ()):
     return mk.kurguya_uydur(mk.oku(k["yol"], 2), sure, kesmeler, tohum // len(secenek)), f"müzik {k['dosya']} ({k['lisans']})"
 
 
-def _wav_oku(yol: str, tempo: float = 1.0) -> np.ndarray:
+def _wav_oku(yol: str, tempo: float = 1.0, hiz: int = SR) -> np.ndarray:
     af = ["-af", f"atempo={tempo:.4f}"] if tempo > 1.001 else []
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, *af, "-f", "f32le", "-ar", str(SR), "-ac", "1", "-"],
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", yol, *af, "-f", "f32le", "-ar", str(hiz), "-ac", "1", "-"],
                        capture_output=True, check=True)
     return np.frombuffer(r.stdout, np.float32).copy()
 

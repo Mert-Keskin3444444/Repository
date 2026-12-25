@@ -6,7 +6,10 @@
  * Yer, vakit ve öteki kişiler film setindeki devamlılık defteri gibi tutulur: her bölüm nerede, hangi ışıkta ve hangi anda
  * bittiğini devreder, sıradaki bölüm ne kadar sonra ve nerede geçtiğini baştan söyler.
  * Kuyruktaki iş kendi kendine yeter: is.dizi = { id, ad, bolum, karakter, anlatici, onceki, gecis }. Pod açılmaz, yayın yapılmaz.
+ * Konuşmalı dizinin (konusma.js) kaydında konusma, tur ve kişilerin sesleri (sesler) de durur.
  */
+import { diziKalibi, konusmali, konusurMu, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
+
 const KAYIT = "diziler"; // [{ id, ad, tarz, karakter, anlatici, bolumler: [{ no, id, baslik, ozet, son, dunya, kisiler, esyalar, ts }] }]
 const EN_COK_DIZI = 40;
 const EN_COK_BOLUM = 60;
@@ -100,6 +103,7 @@ export function diziUygula(is, d) {
   const anlatici = d.anlatici || is.anlatici || "";
   return {
     ...kisileriSabitle(is, [...(d.kisiler || []), ...(d.esyalar || [])]),
+    ...(is.konusanlar ? { konusanlar: sesleriSabitle(is.konusanlar, d.sesler) } : {}),
     anlatici,
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${is.aciklama}\n\n"${d.ad}" dizisi, ${d.bolum}. bölüm.`,
@@ -115,7 +119,7 @@ export async function diziAyari(o, is) {
   const d = (await dizileriOku(o)).find((x) => x.id === is.dizi.id);
   if (d?.bolumler.length === 1 && d.bolumler[0].id === is.id && is.dizi.bolum === 1) return { dizi: { ...is.dizi, karakter: "", anlatici: "" } };
   const once = (d?.bolumler || []).filter((b) => b.no < is.dizi.bolum);
-  return { dizi: { ...is.dizi, onceki: oncekiler(once) || is.dizi.onceki, ...taninanlar(once) }, karakter: is.dizi.karakter };
+  return { dizi: { ...is.dizi, onceki: oncekiler(once) || is.dizi.onceki, ...taninanlar(once), sesler: d?.sesler }, karakter: is.dizi.karakter };
 }
 
 /** Bölümü dizi kaydına işler: yoksa ekler, varsa notlarını yeniler. guncel: notları işin son hâlinden yenilenmiş önceki bölümler. */
@@ -124,7 +128,7 @@ export async function diziyeIsle(o, is, guncel = []) {
   const d = liste.find((x) => x.id === is.dizi?.id);
   if (!d) return;
   d.bolumler = [...d.bolumler.filter((b) => b.no < is.dizi.bolum).map((b) => guncel.find((x) => x.id === b.id) || b), bolumKaydi(is)].slice(-EN_COK_BOLUM);
-  Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, tarz: is.tarz });
+  Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, tarz: is.tarz, ...(is.konusanlar ? { sesler: sesDefteri(is.konusanlar, d.sesler) } : {}) });
   await dizileriYaz(o, liste);
 }
 
@@ -135,7 +139,7 @@ export async function diziyiYenile(o, is) {
   const i = d ? d.bolumler.findIndex((b) => b.id === is.id) : -1;
   if (i < 0) return;
   d.bolumler[i] = bolumKaydi(is);
-  if (d.bolumler.length === 1 && is.dizi.bolum === 1) Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, tarz: is.tarz });
+  if (d.bolumler.length === 1 && is.dizi.bolum === 1) Object.assign(d, { karakter: is.dizi.karakter, anlatici: is.dizi.anlatici, tarz: is.tarz, ...(is.konusanlar ? { sesler: sesDefteri(is.konusanlar) } : {}) });
   await dizileriYaz(o, liste);
 }
 
@@ -152,10 +156,12 @@ export function yasayanBolumler(d, kuyruk, gecmis) {
 
 // ───────── Bölüm yazma ─────────
 /** Bölümün konusu (ve yeni dizinin adı). Yapay zekâ susarsa null. */
-async function planla(o, { konu, d, onceki, no }) {
+async function planla(o, { konu, d, onceki, no, ayar }) {
   // Bölümleri silinmiş dizinin kahramanı kayıtlı kalır: başka bir kahramanın ilhamı onunla çelişir.
   const hafiza = konu || onceki || d.karakter ? null : await o.a.konuHafizasi(o.env);
-  const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener");
+  const konusur = konusmali(ayar);
+  const olcu = o.a.konuTarifi(ayar);
+  const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener" && (!konusur || konusurMu(ayar, k)));
   const temiz = (x) => o.a.tekSatir(x).replace(/^["“”']+|["“”'.]+$/g, "");
   return o.a.groqJson(
     o.env,
@@ -165,9 +171,9 @@ async function planla(o, { konu, d, onceki, no }) {
       (onceki ? `Şimdiye kadar olanlar: ${onceki}\n` : "") +
       (hafiza ? o.a.ilham(hafiza) : "") +
       (konu ? `Mert'in bu bölüm için isteği (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"\n` : "") +
-      "Aynı kahraman yeni bir yerde veya yeni bir dertle karşılaşsın; önceki olaylar tekrar etmesin ama hikâye onların bıraktığı yerden ilerlesin: kahraman yer değiştirdiyse nasıl gittiği, vakit değiştiyse arada ne kadar geçtiği belli olsun, kırılan veya kaybolan şey sebepsiz geri gelmesin. Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. " + o.a.KONU_OLCUSU + "\n" +
+      "Aynı kahraman yeni bir yerde veya yeni bir dertle karşılaşsın; önceki olaylar tekrar etmesin ama hikâye onların bıraktığı yerden ilerlesin: kahraman yer değiştirdiyse nasıl gittiği, vakit değiştiyse arada ne kadar geçtiği belli olsun, kırılan veya kaybolan şey sebepsiz geri gelmesin. Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. " + olcu.olcu + (konusur ? diziKalibi(d.tur, onceki) : "") + "\n" +
       (d.tarz ? "" : `Tarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n`) +
-      '\nJSON: {"fikir": 15-35 kelimelik tek Türkçe cümle (kahraman, belirli mekân, somut amaç, görünür ve büyüyen engel)' +
+      `\nJSON: {"fikir": 15-35 kelimelik tek Türkçe cümle (${konusur ? olcu.fikir : "kahraman, belirli mekân, somut amaç, görünür ve büyüyen engel"})` +
       (onceki ? `, "vakit": bölümün geçtiği vakit, yalnız biri: ${Object.keys(VAKITLER).map((v) => `"${v}"`).join(", ")}, "gecis": önceki bölümün bittiği andan ne kadar sonra ve nerede geçtiği, en çok 12 kelime ("hemen ardından, aynı rıhtımda"; "üç gün sonra, tekneyle vardığı adada")` : "") +
       (d.ad ? "" : ', "ad": dizinin 2-4 kelimelik akılda kalan Türkçe adı') + (d.tarz ? "" : ', "tarz": anahtarlardan en uygunu') + "}",
     {
@@ -218,7 +224,9 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   const no = (d.bolumler.at(-1)?.no || 0) + 1;
   const onceki = oncekiler(d.bolumler);
   await de(o, `⏳ ${d.ad ? `"${d.ad}" ${no}. bölüm` : "Yeni dizi"} kuruluyor...${konu ? `\n🎬 ${kisa(konu, 300)}` : ""}`);
-  const plan = await planla(o, { konu, d, onceki, no });
+  // Konuşmalı başlayan dizi, genel ayar sonradan değişse de konuşmalı sürer.
+  const kayitli = { ...(await a.sihirbazAyar(env)), ...(d.konusma ? { konusma: d.konusma } : {}) };
+  const plan = await planla(o, { konu, d, onceki, no, ayar: kayitli });
   const fikir = plan?.fikir || konu || (d.karakter ? "Kahraman hiç bilmediği bir yerde uyanır ve gün batmadan evinin yolunu bulmak zorundadır." : "");
   const tekrar = async () => {
     const k = Date.now().toString(36);
@@ -229,9 +237,8 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   d.ad ||= plan?.ad || kisa(fikir.replace(/[.,!?].*$/s, "").split(" ").slice(0, 4).join(" "), 40);
   d.tarz ||= plan?.tarz || "";
   await de(o, `⏳ "${d.ad}" ${no}. bölümün senaryosu yazılıyor...\n🎬 ${fikir}`);
-  const kayitli = await a.sihirbazAyar(env);
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
-  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", ...taninanlar(d.bolumler) };
+  const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", ...taninanlar(d.bolumler), sesler: d.sesler };
   // Kahramanı sabitlemek için tarz da belli olmalı (uretimPaketi).
   const tarz = d.tarz || (d.karakter ? "sinematik" : "");
   // ton: cümle uzunluğu, bölümü okuyacak sesin hızına göre yazılır
@@ -250,14 +257,15 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   if (no === 1) await a.konuKaydet(env, fikir).catch(() => {});
   return de(
     o,
-    `✅ BÖLÜM KUYRUĞA EKLENDİ (sıra ${kuyruk.length + 1})\n📺 ${d.ad} • ${no}. bölüm\n📌 ${is.baslik}\n${is.sure} sn • ${is.cozunurluk}\n\n🎯 ${fikir}\n\n🎙 ${is.seslendirmeler.join(" ")}` +
+    `✅ BÖLÜM KUYRUĞA EKLENDİ (sıra ${kuyruk.length + 1})\n📺 ${d.ad} • ${no}. bölüm\n📌 ${is.baslik}\n${is.sure} sn • ${is.cozunurluk}\n\n🎯 ${fikir}\n\n${is.konusanlar ? "🎭 Konuşmalar\n" : "🎙 "}${sozMetni(is)}` +
       (kusurlar.length ? `\n\n⚠️ ${kusurlar.join(", ")}` : ""),
     [[dugme("▶️ Podu Aç ve Üret", "/uret_baslat")], [dugme("✏️ Aç ve Düzenle", `/is ${is.id}`), dugme("🗑 Sil", `/uret_sil ${is.id}`)], [dugme(`➡️ ${no + 1}. Bölümü de Yaz`, `/dizi_bolum ${d.id}`)], [dugme("📋 Kuyruk", "/kuyruk"), dugme("📺 Dizilerim", "/dizi")]]
   );
 }
 
 const yeniDizi = (ek = {}) => ({ id: `d${Date.now().toString(36)}`, ad: "", tarz: "", karakter: "", anlatici: "", bolumler: [], ...ek });
-export const diziBaslat = (o, konu = "", butce) => bolumYaz(o, yeniDizi(), konu, butce);
+/** ek: konuşmalı dizi ekranından gelen { konusma, tur }. */
+export const diziBaslat = (o, konu = "", butce, ek = {}) => bolumYaz(o, yeniDizi(ek), konu, butce);
 
 export async function diziSurdur(o, id, konu = "", butce) {
   const d = (await dizileriOku(o)).find((x) => x.id === id);

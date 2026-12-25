@@ -82,7 +82,7 @@ const adTasiyor = (fikir, adlar) => (fikir.match(/\p{Lu}\p{L}+/gu) || []).some((
 export async function trendFikirleri(o, liste, butce = 14000) {
   const { env, a } = o;
   const tarzlar = Object.entries(a.TARZLAR).filter(([k]) => k !== "fener");
-  const hafiza = await a.konuHafizasi(env);
+  const [hafiza, ayar] = await Promise.all([a.konuHafizasi(env), a.sihirbazAyar(env)]);
   const adlar = ozelAdlar(liste);
   const uygun = (x) => {
     const gorulen = new Set();
@@ -101,7 +101,7 @@ export async function trendFikirleri(o, liste, butce = 14000) {
       "Kesin kurallar: gerçek kişi, takım, kurum, marka, dizi, film, oyun, telifli karakter ve gündemdeki yer adları geçmesin; siyaset, din, ölüm, kaza ve afet mağduriyeti olmasın; gerçekmiş gibi bilgi, rakam veya haber uydurma; ekranda okunması gereken yazı olmasın. Olay günün tek vaktinde ve kesintisiz kısa bir an içinde geçsin; mevsim ve hava bugüne uysun; hareketler gerçek bedenle ve gerçek fizikle yapılabilsin (yalnız masal ve animasyonda olağanüstülük olur). Uygun fikir çıkmayan gündemi atla.\n" +
       'Her öğe: {"gundem": gündem satırının numarası, "bag": gündemle bağını anlatan en çok 12 kelimelik Türkçe cümle, ' +
       '"fikir": 15-30 kelimelik tek Türkçe cümle (belirli kurmaca kahraman, belirli mekân ve günün vakti, somut amaç, görünür engel, sonunu merak ettiren dönüm), "tarz": aşağıdaki anahtarlardan biri, "puan": 1-10 izlenme gücü}.\n' +
-      `${a.KONU_OLCUSU}\nTarzlar:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\nFikirler farklı gündemlerden ve farklı türde kahramanlarla olsun.\n` +
+      `${a.konuTarifi(ayar).olcu}\nTarzlar:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\nFikirler farklı gündemlerden ve farklı türde kahramanlarla olsun.\n` +
       `Şu eski konulara benzemesin:\n${hafiza.gecmis.slice(-15).join("\n") || "-"}\n\nJSON: {"fikirler":[...]}`,
     { maxTokens: 2000, temperature: 0.9, butce, modeller: a.KONU_MODELLER, gecerli: uygun }
   );

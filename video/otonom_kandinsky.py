@@ -123,10 +123,13 @@ def onden_oku(cizim_agi: bool) -> None:
                      daemon=True).start()
 
 
-def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str) -> list[dict]:
+def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, konusma=()) -> list[dict]:
     """Parça başına {metin, kare, son, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
-    kare None ise parça bir önceki parçanın son karesinden sürer. son: sahnenin son parçası bu karede biter; yoksa None."""
+    kare None ise parça bir önceki parçanın son karesinden sürer. son: sahnenin son parçası bu karede biter; yoksa None.
+    konusma: parça başına, ekranda konuşan kişinin kaydı ya da None (otonom_uretim.konusan_parcalar). O parçalar "ses", "sira" ve "anlatim"
+    taşır: önce S2V dener (otonom_konusma), çizemediğini buradaki metinle Kandinsky 6 çizer."""
     import otonom_hareket
+    import otonom_konusma
     import otonom_render as render
 
     promptlar = render.parca_promptlari(prompt, parca)
@@ -140,28 +143,37 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     duran = duran_yakin(promptlar)
     metin = [mekani_sabitle((kisa if s else tam)[p]) for p, s in zip(promptlar, son)]
-    metin = [kamerayi_kilitle(m) if s or p in duran else m for m, p, s in zip(metin, promptlar, son)]
+    konusan = [*konusma, *[None] * (len(promptlar) - len(konusma))]
+    metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
+    anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
+    metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m for m, k in zip(metin, konusan)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
-    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum]).encode()).hexdigest()[:8]
+    sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
+    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler]).encode()).hexdigest()[:8]
     return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
+             **({"ses": konusan[i]["ses"], "sira": konusan[i]["sira"], "anlatim": anlatim[i]} if konusan[i] else {}),
              "yol": os.path.abspath(os.path.join(out_dir, f"otonom_chunk_{etiket}_{ozet}_{i:02d}.mp4"))}
             for i, (p, k) in enumerate(zip(promptlar, ilk))]
 
 
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
-         indir: bool = False, sesi_bekle=lambda: None) -> list[str]:
-    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri, son kare vermeden ve çizim ağını
+         indir: bool = False, sesi_bekle=lambda: None, konusma=()) -> list[str]:
+    """Bütün parçaları çizer, yollarını döndürür. Konuşan parçaları önce S2V çizer; kalanları Kandinsky 6 tamamlar. İkinci deneme yalnız eksikleri, son kare vermeden ve çizim ağını
     derlemeden çizer; yine olmazsa boş liste (iş Wan ile sürer).
     indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez.
     sesi_bekle: aynı kartta okunan sesin bitmesini bekler. Metin modeli (16 GB) sesle (9 GB) karta sığar, onun işi ses sürerken biter;
-    çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar."""
-    isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir)
+    çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar. konusma: bkz. isler_yap; ses dosyalarını sesi_bekle yazar."""
+    import otonom_konusma
+
+    isler = isler_yap(prompt, parca, kareler, tohum, etiket, out_dir, konusma)
     yollar, liste = [i["yol"] for i in isler], os.path.join(klasor, "kandinsky.json")
     Path(liste).write_text(json.dumps(isler), encoding="utf-8")
     ses_bitti = Path(klasor, "ses_bitti")
     ses_bitti.unlink(missing_ok=True)
     bekleyen = threading.Thread(target=lambda: (sesi_bekle(), ses_bitti.touch()), daemon=True)
     bekleyen.start()
+    if any(konusma):
+        otonom_konusma.uret(isler, liste, str(ses_bitti), calistir, notlar)
     for deneme in (1, 2):
         rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti)], 1200 + 1500 * parca,
                               {**ORTAM, "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if deneme == 1 else "0"})
@@ -243,7 +255,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
         # Son kare kırpılmadan saklanır: devam parçası modelin ürettiği kadrajla başlar
         Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
         try:
-            if cikti.audio is not None:
+            if cikti.audio is not None and not i.get("ses"):        # konuşan parçada modelin ses çıkışı kullanılmaz, anlamsızdır
                 ses_yaz(cikti.audio[0], pipe.audio_fps, i["yol"] + ".ses.wav")
         except Exception as exc:        # ses videoya girmiyor: hatası çizilmiş parçayı düşürmesin
             print(f"[otonom_kandinsky] parça sesi yazılamadı: {type(exc).__name__}: {exc}", flush=True)
