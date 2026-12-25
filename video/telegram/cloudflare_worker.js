@@ -616,7 +616,7 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
-    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
+    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
@@ -973,6 +973,15 @@ const tekOlcek = (metin) => {
 const yakindaTutan = (metin) => YAKIN.test(metin) && hayvanYapar(metin, TUTMA);
 const YAKIN_KALIP = /\b(?:(?:an?|the)\s+)?(?:(?:extreme|tight|macro)\s+)*close-?up(?:\s+(?:[\w-]+\s+)?shot)?(?:\s+(?:of|on)\s+[^,.;]+)?/gi;
 const uzaktanTutsun = (metin) => (yakindaTutan(metin) ? metin.replace(YAKIN_KALIP, (x, i) => (i && !/[.!?]\s*$/.test(metin.slice(0, i)) ? "a wide full-body shot" : "A wide full-body shot")) : metin);
+// Omuz üstü çekim arkadandır. Gerçek model aynı cümlede "moving back in front of him" de yazdı: hangi yönden çizileceği şansa kalır.
+const ONDEN_CEKEN = /\b(?:mov|glid|pull|retreat|track|dolly|drift)\w*\s+(?:back(?:wards?)?\s+)?(?:in front|ahead) of\b/i;
+// "Close-up of the work being done" çekim planındaki örnek addır, neyin çekileceğini söylemez; sahnenin kendi cümlesi söyler.
+const cekimiNetle = (metin) =>
+  cumlele(metin)
+    .map((c, _, hepsi) =>
+      (olcek(c) === "omuz" && (ONDEN_CEKEN.test(c) || /\btowards? the camera\b/i.test(hepsi[0])) ? c.replace(/\b(an?\s+)?over[- ]the[- ]shoulder\b/i, (m, bir) => (bir ? `${bir[0]} ` : "") + (/^o/.test(m) || bir ? "full-body" : "Full-body")) : c).replace(/(\bclose-?up(?: shot)?) of the work being done\b/i, "$1")
+    )
+    .join(" ");
 const celisenOlcek = (metin) => new Set(cumlele(metin).map(olcek).filter(Boolean)).size > 1;
 // "The eagle gently places the boy on a ledge" yazınca kartala dört denemenin dördünde üçüncü, kol gibi bir uzuv çizildi.
 const EL_ISI = /\b(?:plac(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|hold(?:s|ing) out|hug(?:s|ging)|strok(?:es|ing)|embrac(?:es|ing)|cradl(?:es|ing)|pat(?:s|ting))\s+(?:(?:the|an?|him|her|his|its|it)\b)/gi;
@@ -1457,7 +1466,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(kisa(x?.prompt)).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(tekSatir(x?.ara)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
-    .map((x) => ({ ...x, prompt: tekOlcek(hayvan ? uzaktanTutsun(uzuvsuz(x.prompt)) : x.prompt) }))
+    .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(uzuvsuz(x.prompt)) : x.prompt)) }))
     .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
     .map((x) => {
       const bozuk = (c) => GORUNMEZ.test(c) || YUZDE_DAMLA.test(c) || (yapay && TER.test(c));
@@ -1738,7 +1747,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
 // Koşan kahramanda bel üstü istense de kare tam boya yakın çıkıyor (gerçek görüntü modeliyle denendi): açılış omuz üstünden takip.
 const CEKIMLER = ["over-the-shoulder tracking shot", "close-up of the face", "waist-up medium shot", "wide full-body shot", "medium profile shot", "close-up of the work being done"];
 const cekimPlani = (n) =>
-  `Çekim ölçekleri sırayla: ${Array.from({ length: n }, (_, i) => `${i + 1}) ${CEKIMLER[i % CEKIMLER.length]}`).join(", ")}; yüzü olmayan kahramanda yüz yerine en önemli ayrıntı; hikâye gerektirirse yerlerini değiştir ama aynı ölçek art arda gelmesin. Tam boy veya geniş çekim en çok ${genisSinir(n)} sahnede olsun, gerisi bel üstü ya da daha yakın: uzakta kalan yüzün gözleri boş çizilir. Bel üstü ve medium çekimi kollar ve gövdeyle yapılan işe ver (halat çekmek, kapı itmek); koşan veya yürüyen kahramanda over-the-shoulder ya da wide yaz. Yüz yakınında ayakları ve bastığı yeri anlatma.`;
+  `Çekim ölçekleri sırayla: ${Array.from({ length: n }, (_, i) => `${i + 1}) ${CEKIMLER[i % CEKIMLER.length]}`).join(", ")}; yüzü olmayan kahramanda yüz yerine en önemli ayrıntı; hikâye gerektirirse yerlerini değiştir ama aynı ölçek art arda gelmesin. Tam boy veya geniş çekim en çok ${genisSinir(n)} sahnede olsun, gerisi bel üstü ya da daha yakın: uzakta kalan yüzün gözleri boş çizilir. Bel üstü ve medium çekimi kollar ve gövdeyle yapılan işe ver (halat çekmek, kapı itmek); koşan veya yürüyen kahramanda over-the-shoulder ya da wide yaz; kamera önünden geri çekiliyorsa yalnız wide. Yüz yakınında ayakları ve bastığı yeri anlatma.`;
 
 // Senaryo iki turda yazılır: önce hikâye ve sözler, sonra o hikâyenin görüntüsü. Tek istekte yazarken model iki işin kurallarını
 // birden taşıyamıyor, istek de Groq'un dakikalık sınırına dayanıyordu. Her tur ayrı modelle: biri ötekinin hakkını yemez.

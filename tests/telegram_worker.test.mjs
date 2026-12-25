@@ -913,6 +913,14 @@ test("hayvana el işi yaptırılmaz; bir sahnede tek çekim ölçeği kalır", a
   assert.doesNotMatch(is.sahne_promptlari[1], /Close-up/);
   assert.match(is.sahne_promptlari[1], /over-the-shoulder tracking shot follows it/);
   assert.match((await uret(cekim("Close-up of the eye as it climbs over the stones.", "An over-the-shoulder tracking shot follows it."))).son, /iki ayrı çekim/);
+
+  // Omuz üstü çekim arkadandır: önden geri çekilen kamera ya da kameraya koşan kahraman boydan çekilir.
+  const kamera = async (ilk, son) => (await uret(cekim(ilk, son))).is.sahne_promptlari[1];
+  assert.match(await kamera("It runs up the wet steps.", "Over-the-shoulder tracking shot, 35mm lens, eye-level, moving back in front of it at running speed."), /Full-body tracking shot, 35mm lens, eye-level, moving back in front of it/);
+  assert.match(await kamera("It runs straight toward the camera.", "An over-the-shoulder shot, 35mm lens."), /A full-body shot, 35mm lens/);
+  assert.match(await kamera("It runs up the wet steps.", "Over-the-shoulder tracking shot, 35mm lens, focus on the lamp ahead."), /Over-the-shoulder tracking shot, 35mm lens, focus on the lamp ahead/);
+  // Çekim planındaki örnek ad promptta kalmaz.
+  assert.match(await kamera("It turns the brass key.", "Close-up of the work being done, 85mm lens, push-in."), /Close-up, 85mm lens, push-in/);
 });
 
 test("robot mühendisi videosu: kusurlu paket modelleri tüketmez, her düzeltme turunun kendi modeli kalır", async () => {
