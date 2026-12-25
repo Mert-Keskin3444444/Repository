@@ -31,9 +31,11 @@ KABUL = (0.35, 0.93)
 AYRINTI_KABUL = (0.0, 0.40)
 # Son karenin ilk karesine benzerliği: üstü kopyadır, klibi dondurur (kopyalar 0,98-0,99, gerçek son kareler 0,67-0,91)
 SON_KABUL = (0.60, 0.95)
-# Son karede yerinde duran arka plan parçalarının oranı (yerinde). Mekânı doğru sekiz karede 0,71-1,00, klipte binayı kaydıran karede 0,23,
-# öteki kayıklarda en çok 0,46 (25 Aralık, 17 çizim).
+# Son karede yerinde duran arka plan parçalarının oranı (yerinde). Mekânı doğru sekiz karede 0,71-1,00, klipte binayı kaydıran karede 0,00,
+# öteki kayıklarda en çok 0,31 (25 Aralık, 17 çizim).
 YER_KABUL = 0.70
+# İki yanda ilk karede düz (gök, sis) olup son karede dokulu çıkan parçaların oranı bunu geçerse kadraja yeni bir şey girmiştir.
+YENI_DOKU = 0.10
 
 # Burada el, kol gibi uzuv adı GEÇMESİN, olumsuz kalıpta bile: "nesne elinde" ve "no human hands" yazınca model baykuşa insan
 # eli çizdi, uzuv adı geçmeyen bu olumlu tarifte iki kanat ve iki pençe çıktı (23 Aralık denemeleri).
@@ -747,7 +749,8 @@ def olcer_yukle(cihaz: str):
 
 def yerinde(ilk, son) -> float:
     """İlk karenin kenarlarındaki (üst üçte bir, iki yan) dokulu parçaların kaçı son karede de aynı pikselde: 0-1. Kişi çoğunlukla ortadadır,
-    kenar arka plandır. Düz gökyüzü sayılmaz; dokulu parça çok azsa karşılaştıracak bina da yoktur, 1 döner."""
+    kenar arka plandır. Düz gökyüzü sayılmaz; dokulu parça çok azsa karşılaştıracak bina da yoktur, 1 döner. İlk karede olmayan bina
+    yanlardan girmişse 0 döner: Kandinsky onu da klip boyunca kadraja sürükler."""
     import numpy as np
     from PIL import Image
 
@@ -758,16 +761,21 @@ def yerinde(ilk, son) -> float:
     def normal(x):
         x = x - x.mean()
         return x / (np.sqrt((x * x).sum()) + 1e-6)
-    ayni = []
+    ayni, duz = [], []
     for y in range(r, boy - p - r + 1, p // 2):
         for x in range(r, en - p - r + 1, p // 2):
             parca = a[y:y + p, x:x + p]
-            orta = (x + p / 2) / en
-            if parca.std() < 5 or not (y + p / 2 < 0.35 * boy or orta < 0.2 or orta > 0.8):
+            yan = not 0.2 <= (x + p / 2) / en <= 0.8
+            if parca.std() < 5:
+                duz += [b[y:y + p, x:x + p].std() >= 10] * yan
+                continue
+            if not yan and y + p / 2 >= 0.35 * boy:
                 continue
             t = normal(parca)
             ayni.append(max(float((t * normal(b[y + dy:y + dy + p, x + dx:x + dx + p])).sum())
                             for dy in range(-r, r + 1) for dx in range(-r, r + 1)) >= 0.8)
+    if sum(duz) > max(2, YENI_DOKU * len(duz)):
+        return 0.0
     return sum(ayni) / len(ayni) if len(ayni) >= 12 else 1.0
 
 

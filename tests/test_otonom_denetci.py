@@ -401,6 +401,10 @@ def test_arka_plan_ayni_pikselde_mi():
         return g.point(lambda v: min(255, v + parlak))
     assert k.yerinde(kare(330), kare(330, kisi=40, parlak=12)) == 1.0           # kişi kımıldar, ışık açılır, bina durur
     assert k.yerinde(kare(330), kare(310)) < k.YER_KABUL > k.yerinde(kare(330), kare(470))
+    # İlk karede olmayan bina yandan girdi: yerinde duran bina onu gizleyemez
+    iki = kare(330)
+    iki.paste(kare(330).crop((330, 0, 420, 300)), (0, 0))
+    assert k.yerinde(kare(330), iki) == 0.0 == k.yerinde(kare(480), kare(400))
     duz = Image.new("RGB", (480, 864), (190, 200, 205))
     assert k.yerinde(duz, duz) == 1.0                                          # dokusuz arka planda kayacak bir şey yok
 
