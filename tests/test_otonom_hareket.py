@@ -204,8 +204,8 @@ def test_ana_nesne_klip_boyunca_ayni_kalsin_diye_yazilir(monkeypatch):
     assert not any("clasp" in x or "Key object" in x for x in kapali)
     monkeypatch.setenv("MERT_NESNE_METNI", "1")
     duran, acilan, gorunmeyen, anlatan, zamir = metin(*olaylar)
-    # Boyu yazılmaz: ekmekten söz etmek klibe ekmek getirebilir
-    assert "Key object: the wooden box, a palm-sized closed cedar box with a brass clasp. A narrow stone street" in duran and "bread" not in duran
+    # Boyu yazılmaz: ekmekten söz etmek klibe ekmek getirebilir. Hâli (closed) de yazılmaz: ilk karede zaten görünür
+    assert "Key object: the wooden box, a palm-sized cedar box with a brass clasp. A narrow stone street" in duran and "bread" not in duran
     # Hâli değişen, karede olmayan ya da yalnız zamirle anılan nesnenin tarifi yazılmaz; sahnenin kendi cümlesi varsa o yazılır
     assert (acilan, gorunmeyen, zamir) == (kapali[1], kapali[2], kapali[4])
     assert "The box lies on the ground with its brass clasp broken. A narrow stone street" in anlatan and "Key object" not in anlatan
@@ -214,14 +214,27 @@ def test_ana_nesne_klip_boyunca_ayni_kalsin_diye_yazilir(monkeypatch):
 def test_nesnenin_hali_nesnenin_kendi_isidir():
     kutu = "the wooden box, a palm-sized closed cedar box with a brass clasp and a carved lid."
     for x in ("He slides the wooden box open.", "The box falls and bursts apart.", "The box slips from his hands, cracking on the stone.", "Its lid snaps shut.",
-              "He stares at the empty box.", "He breaks the old brass clasp."):
+              "He stares at the empty box.", "He breaks the old brass clasp.", "He yanks the lid off the box."):
         assert oh._nesne_cumlesi(kutu, f"{x} Close-up, focus on the box.", "") in (x, ""), x
     for x in ("He carries the box across the bridge while the wind tears the flags.", "He runs with the box as rain breaks over the roofs.",
               "He pulls the box behind him by the short broken rope.", "He turns the box and the brass clasp glints.",
               "He waits, eyes locked on the box."):
-        assert oh._nesne_cumlesi(kutu, x, x) == f"Key object: {kutu}", x
+        assert oh._nesne_cumlesi(kutu, x, x) == f"Key object: {kutu.replace(' closed', '')}", x
+
+
+def test_nesnenin_hali_tarife_yazilmaz():
+    """Hâli bozan fiillerin listesi bitmez ("The lantern glows", "She reads the letter"): tarifte hâl sözü kalmazsa hiçbiri çelişmez."""
+    for tarif, olay, beklenen in (
+            ("the oil lantern, an unlit iron oil lantern with cracked green glass.", "The oil lantern glows in his hand.", "an iron oil lantern with cracked green glass."),
+            ("the letter, a folded yellow paper letter sealed with red wax.", "She reads the letter aloud.", "a yellow paper letter."),
+            ("the clay vase, an intact red clay vase with a thin white crack.", "He glues the clay vase back together.", "a red clay vase with a thin white crack."),
+            ("the backpack, a red canvas backpack stuffed full with two leather straps.", "He unzips the backpack.", "a red canvas backpack with two leather straps."),
+            ("the broken compass, a brass compass with a cracked face.", "He holds the broken compass.", "a brass compass with a cracked face.")):
+        assert oh._nesne_cumlesi(tarif, olay, olay) == f"Key object: {tarif.partition(',')[0]}, {beklenen}", tarif
 
 
 def test_sarilan_kisi_acele_etmez():
     assert not oh._hizli("The old baker throws both arms around her neck and she hugs her back.")
+    assert not oh._hizli("He throws an arm around his old friend.")
+    assert oh._hizli("He throws both arms around the mast while the wave crashes over the deck.")
     assert oh._hizli("He throws the rope across the gap.") and oh._hizli("She throws herself over the wall.")

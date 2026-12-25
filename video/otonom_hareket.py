@@ -41,7 +41,9 @@ _SAHTE_HIZ = re.compile("|".join((
     r"\brunning (?:water|taps?|faucets?|shoes?|engines?|late|low|out)\b|\b(?:water|tap|faucet) running\b|\bfalling (?:snow\w*|rain|petals?|leaves|dust|light)\b",
     r"\bfall(?:s|ing)? (?:asleep|silent|still|quiet|short|apart|in love|into (?:\w+ )?(?:thought|silence|sleep|step|place|line|rhythm))\b",
     r"\bstrik(?:es|ing) (?:an? |the )(?:\w+ )?(?:match|pose|chord|note|balance|deal)\b|\bcharg(?:es|ing) (?:the|his|her|its|a) (?:\w+ )?(?:phone|battery|device|cell|lamp)\b",
-    r"\bthrow(?:s|ing)? (?:(?:both|his|her|its|their|two|small|thin) )*arms? (?:around|about)\b",                # sarılma telaşlı olmaz
+    # Sarılma telaşlı olmaz; direğe, halata atılan kol telaşlıdır
+    r"\bthrow(?:s|ing)? (?:(?:both|an?|his|her|its|their|two|small|thin) )*arms? (?:around|about) (?:him|her|them|each other|one another|(?:his|its|their|the|an?) (?:[\w-]+ ){0,2}"
+    r"(?:neck|shoulders?|waist|mother|father|mom|dad|parents?|son|daughter|child|boy|girl|man|woman|baker|brother|sister|friend|grand\w+|dog|puppy|cat|kitten|horse|fox|bear|robot))\b",
     r"\bthrow(?:s|ing)? (?:(?:an?|his|her|its|their|one) )?(?:\w+ )?(?:glance|look|smile|shadows?|light|glow)\b",
     r"\bburst(?:s|ing)? (?:with|into (?:\w+ )?(?:laughter|tears|bloom|song|light))\b|\bdiv(?:es|ing) into (?:the |a |his |her )?(?:\w+ )?(?:book|work|notes|story)\b",
     r"\bfight(?:s|ing)? (?:back |off |against )?(?:the |his |her |its )?(?:heat|cold|tears|urge|fear|panic|sleep|smile|pain|exhaustion)\b",
@@ -76,6 +78,9 @@ EYLEM_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 45, 25
 # Ana nesnenin tarifi klibe giden metinde yoktu: balıkçının sandalındaki branda metinde geçmeyince 2,3. saniyede kayboldu (25 Aralık,
 # gerçek kart). Etkisi kartta ölçülene kadar kapalı; MERT_NESNE_METNI=1 açar.
 _BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
+# Tarifteki hâl sözü ilk karede zaten görünür, sahne onu her fiille bozabilir ("reads the letter", "the lantern glows"): hiç yazılmaz.
+_HALI = re.compile(r"\s*\b(?:(?:tightly|firmly|still|half|partly|neatly|carefully)[ -])?(?:(?:sealed|filled|wrapped|packed)(?: (?:with|in|by) (?:(?!(?:with|and (?:an?|its|two))\b)[^\s,.]+(?: (?=\w))?)+)?|"
+                   r"stuffed(?: full)?|closed|open(?:ed)?|shut|(?:un)?(?:locked|lit|folded|rolled|opened)(?: up)?|glowing|burning|flickering|intact|unbroken|empty|full(?! moon))(?= |,|\.|$)", re.I)
 _BOL = re.compile(r"[,.;]|\b(?:with|on|in|of|and|at|for|by|over|under|that|its|an?|the|one|two|[\w-]+ed)\b", re.I)
 _PARCA_DEGIL = set("half side sides end ends top bottom back front edge edges middle center surface size shape color pattern light hand".split())
 # Nesnenin hâlini değiştiren iş: tarifi ("a closed box", "an unlit lantern") artık doğru olmayabilir. Fiil nesnenin hemen önünde ya da
@@ -150,12 +155,18 @@ def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
     parca = re.split(r"\b(?:with|its)\b", re.sub(r"\blike\b[^,.]*", "", _BOYU.sub("", ayrinti)), maxsplit=1)[1:]        # öncesi nesnenin kendisidir
     parca = {p.split()[-1].lower() for x in parca for p in _BOL.split(x) if p.strip()} - _PARCA_DEGIL - {*ad}
     kendi = rf"\b(?:{'|'.join(re.escape(x) for x in [ad[-1], *sorted(parca)])})(?:e?s)?\b"
-    degisen = re.compile(rf"\b{_HAL}\s+(?:[\w-]+\s+){{0,4}}?{kendi}|{kendi}\s+(?:(?!(?:as|while|when|until|before|after)\b)[\w-]+\s+){{0,2}}?{_HAL}\b|"
+    kendi_adi = re.compile(rf"\b{re.escape(' '.join(ad[ad[0] in ('the', 'a', 'an'):]))}\b", re.I)       # "the broken compass": adındaki söz olay değildir
+    kopan = "|".join(re.escape(x) for x in sorted(parca)) or "-"                                       # "yanks the canvas off the rowboat"
+    degisen = re.compile(rf"\b(?:{kopan})(?:e?s)?\s+(?:off|away|aside)\b|\b{_HAL}\s+(?:[\w-]+\s+){{0,4}}?{kendi}|{kendi}\s+(?:(?!(?:as|while|when|until|before|after)\b)[\w-]+\s+){{0,2}}?{_HAL}\b|"
                          rf"{kendi}[^.;]*?(?:,|\band|\bthen)\s+(?:\w+ly\s+)?{_HAL}\b", re.I)
-    degisen = next((c for c in _cumleler(_temizle(sahne)) if not _KAMERA.search(c) and degisen.search(c)), "")
+    degisen = next((c for c in _cumleler(_temizle(sahne)) if not _KAMERA.search(c) and degisen.search(kendi_adi.sub(ad[-1], c))), "")
     if degisen:
         return "" if degisen in eylem else _kisalt(degisen, GORUNUM_SOZCUK)
-    return "Key object: " + _kisalt(_BOYU.sub("", tarif), GORUNUM_SOZCUK)
+    ad, virgul, tarif = _BOYU.sub("", tarif).partition(",")          # adın kendisi değişmez: "the sealed envelope"
+    yalin = _HALI.sub("", tarif)
+    if yalin != tarif:                                              # "an unlit brass lamp" -> "a brass lamp"
+        yalin = re.sub(r"\ban? (?=(\w))", lambda m: "an " if m[1].lower() in "aeiou" else "a ", yalin, count=1)
+    return "Key object: " + _kisalt(ad + virgul + re.sub(r"\s+", " ", yalin), GORUNUM_SOZCUK)
 
 
 def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False, nesne: str = "") -> str:
