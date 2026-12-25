@@ -118,7 +118,8 @@ def test_yere_uyan_ses(yer, beklenen):
     "Inside a lighthouse, a spiral staircase", "A pirate ship in a bottle on a shelf", "A cargo ship in a dry dock", "A kitchen island with fruit", "A tiny floating island in the palm of his hand", "A deck of cards on a table", "A remote island resort lobby",
     "A town square. He waits in the shadow of the clock tower", "She sits in the square below the clock tower", "A narrow lane in front of a clockmaker's shop", "A scrapyard. A giant robot with gears stands up",
     "A bus stop. He waits in the shadow of the train", "A pirate ship in a theme park", "A kitchen in a house on a hill", "An office on the hill", "A hotel lobby on a mountain", "A paper windmill in a child's hand", "A gold mine of ideas",
-    "The roof of an old train station at night", "The rusty roof of an abandoned train", "The roof of a house beside the train tracks", "A narrow platform. He looks at the roof of the train",
+    "The roof of an old train station at night", "The rusty roof of an abandoned train", "The roof of a house beside the train tracks", "A narrow platform. He looks at the roof of the train", "A quiet village street. A drone hovers above the roof of the train", "A quiet village street. She points to the roof of the train",
+    "The roof of a train workshop", "Under the roof of the metro market",
     "A light at the end of a tunnel", "A road tunnel with cars", "A tunnel of trees in autumn", "A minefield", "The hall is flooded with golden light", "A frozen lake at dawn", "An erupting volcano at night",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
@@ -177,6 +178,9 @@ def test_ayda_ses_yoktur(yer):
 @pytest.mark.parametrize("yer,eylem,ses", [
     ("A sailing ship in space", "", []), ("A pirate ship in deep space", "", []), ("A sailing ship at night", "It glides through space", []), ("A pirate ship in the void of space", "", []),
     ("A beach at noon", "He stares into space", ["dalga"]), ("A rainy street at night", "He dreams of life in space", ["yagmur"]), ("A pine forest at noon, plenty of space between the trees", "", ["kus"]),
+    ("A viking ship in space filled with stars", "", []), ("A sailing ship floating in empty space beside a comet", "", []),
+    ("A dark cave with dripping walls", "He crawls through the dark space, hands feeling the wet rock", ["magara"]), ("A cliff above the sea", "His foot kicks through empty space", ["dalga"]),
+    ("A deep space beneath the floor of an old cabin, rain on the roof", "", ["yagmur"]), ("A cargo ship at sea. Boxes stacked in space under the deck", "", ["dalga"]),
     ("A ship on the sea", "She crawls through the space under the deck", ["dalga"]), ("A wide green valley at noon, open space all around", "", ["ruzgar"]),
 ])
 def test_uzaydaki_gemi_susar_bos_alan_uzay_degildir(yer, eylem, ses):

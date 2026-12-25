@@ -83,7 +83,7 @@ _KELIME = {
     "saat": rf"(?:inside|in|into|within|through|up) (?:a|an|the) (?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}clock ?tower(?! (?:square|street|plaza|district)\b)|clock ?tower(?:'s)? (?:interior|mechanism|gears|works?|machinery)|clockworks?(?: (?:mechanism|machinery|gears))"
             r"|(?<!front of a )(?<!front of the )(?<!front of an old )(?:clock|watch)(?:maker|smith)(?:'?s'?)? (?:[\w-]+ )?(?:workshop|shop|studio|bench)|clock (?:shop|workshop|room)|(?:ticking|chiming) clocks|clocks (?:\w+ )?tick(?:s|ing)?"
             rf"|(?:giant|huge|massive|enormous|colossal|great|turning|rotating|grinding|clock) (?:(?!(?:{_ARA_SOZ}|robots?)\b)[\w-]+ ){{0,2}}(?:gears|cogs|cogwheels)",
-    "tren": rf"(?:(?:inside|aboard|on|in) (?:a|an|the) |on (?:the )?top of (?:a|an|the) |(?<!at the )(?<!over the )(?<!past the )roof of (?:a|an|the) )(?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}(?:train|subway|metro|tram)(?! (?:station|platform|tracks?|depot|yard|bridge|tunnel|entrance|stairs))"
+    "tren": rf"(?:(?:inside|aboard|on|in) (?:a|an|the) |on (?:the )?(?:roof|top) of (?:a|an|the) |^(?:elsewhere,? )?(?:the |an? )?(?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}roof of (?:a|an|the) )(?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}(?:train|subway|metro|tram)(?! (?:station|platform|tracks?|depot|yard|bridge|tunnel|entrance|stairs|workshop|market))"
             r"|(?:car|carriage|compartment|cabin|corridor)s? of (?:a|an|the) (?:[\w-]+ ){0,2}(?:train|subway|metro|tram)"
             r"|(?:train|subway|metro|tram|railway) (?:cars?|carriages?|compartments?|cabins?|interior|seats?)",
     "lokanta": r"restaurants?|caf(?:e|é)s?|coffee ?(?:shop|house)s?|diners?|taverns?|pubs?|bistros?|canteens?|cafeterias?"
@@ -148,11 +148,12 @@ _MINIK = re.compile(r"\b(?:miniature|tiny|toy|dollhouse|diorama|snow ?globes?|te
 HAFIF_DB = -3.0
 UZAK_DB = -4.0
 _SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
-_UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|starships?|(?:outer|deep|interstellar) space|through (?:the )?(?:open |empty |dark |silent )?space(?! (?:of|between|under|behind|beside|left)\b)|(?:void|vastness|emptiness|blackness|darkness|depths|edge) of (?:open )?space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar|moon(?:'s)? surface|surface of the moon"
+_UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|starships?|(?:outer|interstellar|(?<!a )deep) space|through space(?! (?:of|between|under|behind|beside|left)\b)|(?:void|vastness|emptiness|blackness|darkness|depths|edge) of (?:open )?space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar|moon(?:'s)? surface|surface of the moon"
                    # Aya bakılan ya da önünden bulut geçen gece yeryüzündedir
                    r"|(?<!eyes )(?<!gaze )(?<!fixed )(?<!focused )(?<!trained )(?<!locked )on the moon|(?:walk|step|bound|driv|roll|trudg|hik)\w* (?:across|over) the moon"
                    r"|(?:astronauts?|cosmonauts?|rovers?|landers?|buggy)\b[^.;]{0,60}\b(?:across|over) the moon)\b", re.I)
-_UZAYDA = re.compile(r"\bin (?:open |empty |dark |silent )?space(?=\W*(?:$|[.,;]|(?:with|above|near|at|and|under|beneath|among|far|full|surrounded|toward\w*|past|beyond|lit)\b))", re.I)      # yalnız yerin kendi tarifinde: düşteki uzay yeri değiştirmez
+# Yalnız yerin kendi tarifinde: düşteki uzay yeri değiştirmez, "he crawls through the dark space" bir boşluktur
+_UZAYDA = re.compile(r"\b(?:in|through) (?:open |empty |dark |silent )?space(?=\W*(?:$|[.,;]|(?:with|above|near|at|and(?! time\b)|(?:under|beneath)(?! the (?:deck|floor|stairs|roof)\b)|among|far|full|filled|beside|around|surrounded|toward\w*|past|beyond|lit)\b))", re.I)
 _AFET = re.compile(rf"\b(?:{_BUYUK_YANGIN}|explosions?|battle\w*)\b", re.I)      # kamp ateşinin yanında cırcır böceği öter, yanan ormanda ötmez
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
