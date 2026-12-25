@@ -3021,6 +3021,17 @@ test("kalan görüntü kusuru için yalnız kusurlu sahne, sahne numarası ve tu
   assert.match(c.kuyruk()[0].ai_izi, /düzeltme geçmedi: .*hayvanda insan uzvu/);
 });
 
+test("ayazda kızaran yüz kırağı diye yazılmaz; buzlu cam ve kırağılı sakal olduğu gibi kalır", async () => {
+  const { is } = await uret((p) => {
+    p.karakter = "A man in his late 20s with a slim build, tanned skin with frost-nipped cheeks, short dark hair, a frost-covered beard, a neon orange parka and black boots";
+    p.sahneler = p.sahneler.map((x) => ({ ...x, prompt: x.prompt.replaceAll("It walks", "He walks") }));
+    p.sahneler[0].prompt = `He presses his frostbitten fingers against the frosted window. ${p.sahneler[0].prompt}`;
+  });
+  assert.match(is.karakter, /tanned skin with flushed cheeks/);
+  assert.match(is.karakter, /frost-covered beard/);
+  assert.match(is.sahne_promptlari[0], /his flushed fingers against the frosted window/);
+});
+
 test("merdivende geçen ilk sahne kendi yerini taşır; dünyada olmayan yapı hiçbir yerde anlatılmıyorsa kusurdur", async () => {
   // Yerel korku senaryosunun gerçek alanları; gerçek görüntü modeli kulübenin odasına merdiven çizmedi (Görüntü thread'i, 25 Aralık).
   const DUNYA = "Interior of a small wooden lighthouse cottage, rough timber walls, stone floor, a heavy oak door on the left, a stone fireplace on the right, warm lamp light";

@@ -838,7 +838,9 @@ const HAYVAN_BOYU = new RegExp(`${HAYVAN.source}[- ]sized\\b`, "gi");
 const ADDAN_SONRA = /(?<![,;.]|\b(?:is|are|was|stands|and|or|but|now))\s+((?:palm-sized|(?:shin|knee|waist|man|house)-high)(?=[,;.]|$|\s+with\b))/gi; // "a shard knee-high"
 const OLCULU = /\bsize of\b|\b(?:bigger|larger|smaller|taller) than\b|\bas (?:big|large|small|tall|tiny) as\b|[- ]sized\b/i; // uzun hayvan listesi yalnız gerekince derlenir, işlemci hakkı 10 ms
 const boyaCevir = (x) => {
-  const metin = String(x || "");
+  // "Tanned skin with frost-nipped cheeks" yüzü kırağıyla kapladı: yirmili yaşlarındaki sakalsız dağcı ak sakallı, kırk yaşında çizildi
+  // (25 Aralık). Kareleri çizen kodla aynı kalıp (otonom_kareler.py AYAZ); klip metni ve dizi özeti buradan gelir.
+  const metin = String(x || "").replace(/\bfrost(?:[- ]?(?:nipped|bitten|kissed|touched|burned|burnt)|ed)(?=\s+(?:[\w-]+\s+)?(?:cheeks?|nose|skin|face|ears?|lips|fingers|fingertips|hands?|knuckles)\b)/gi, "flushed");
   return OLCULU.test(metin) ? metin.replace(OLCEN, (_, ad) => boyu(ad)).replace(HAYVAN_BOYU, (_, ad) => boyu(ad)).replace(ADDAN_SONRA, ", $1") : metin;
 };
 // Ejderhanın kendi bedeni yazılmayınca kedi, kertenkele ya da insan bedeni çiziliyor: eksik parça adın hemen yanına yazılır.
