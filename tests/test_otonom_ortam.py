@@ -40,6 +40,14 @@ def adlar(yer, eylem=""):
     ("Inside a small restaurant with checkered tablecloths", ["lokanta"]), ("A cozy café on a corner", ["lokanta"]), ("Inside a dim bar with neon signs", ["lokanta"]), ("Two friends at the bar", ["lokanta"]), ("A stadium with a roaring crowd", ["kalabalik"]),
     ("Inside a café, rain on the window outside", ["lokanta", "yagmur"]), ("A crowded market in heavy rain", ["yagmur", "kalabalik"]),
     ("Inside a moving subway car at night", ["tren"]), ("A narrow train compartment with red seats", ["tren"]), ("On an old train in winter", ["tren"]),
+    # Tarla: gündüz kuş, gece cırcır böceği; yerin başka sesi varsa o kalır (24 Aralık: gece tarlasındaki tilki sessizdi)
+    ("A wide golden wheat field with one narrow dirt path running through the middle. Clear summer night, a big pale moon", ["gece"]),
+    ("A green cornfield at noon", ["kus"]), ("Endless fields of tall golden wheat at sunset", ["kus"]), ("An apple orchard at night", ["gece"]),
+    ("A lavender field on a sunny morning", ["kus"]), ("The open countryside under a full moon at midnight", ["gece"]), ("Vineyards on a hill in autumn", ["kus"]),
+    ("A packed football stadium at night, the crowd roars around the green field", ["kalabalik"]),
+    ("A muddy rugby pitch in pouring rain, the storm bends the goalposts beside the open field", ["firtina"]),
+    ("A wheat field, strong wind", ["ruzgar"]), ("A wheat field by a wide river at night", ["dere"]), ("A rice field in heavy rain", ["yagmur"]),
+    ("A wheat field covered in snow", []), ("A burning wheat field at night", []),
 ])
 def test_yere_uyan_ses(yer, beklenen):
     assert adlar(yer) == beklenen
@@ -62,6 +70,8 @@ def test_yere_uyan_ses(yer, beklenen):
     "An empty restaurant after closing time", "An abandoned train car", "A deserted market square", "A quiet café at dawn", "A crowd of stars above him", "A crowd of tall pines",
     "The stock market chart on a wall", "A toy train on the carpet", "A gold bar on the table", "A chocolate bar", "A bar of light on the floor", "He trains in a gym",
     "A train station entrance", "On a train platform", "A restaurant kitchen on fire", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
+    "A football field at night", "A stadium with a green grass field", "An open field with goalposts at noon", "A battlefield at dawn", "A field of view", "A golden field of light", "A magnetic field around the core",
+    "A field of stars", "A field medic at work", "Inside a farmhouse, wheat fields outside the window", "A painting of a wheat field", "A muddy field",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):
@@ -148,6 +158,15 @@ def test_iz_sozun_altinda_kesintisiz_ve_yumusak_gecisli():
     yari = o.iz(ses, [sahne, [], [], []], [0, 5, 10, 15], oa.SR, _stereo, 3)
     assert np.abs(yari[int(5.7 * oa.SR):]).max() < 1e-4 and np.abs(yari[int(3.8 * oa.SR):int(4.7 * oa.SR)]).max() > 1e-3
     assert np.abs(np.diff(yari, axis=0)).max() < 0.05           # tık yok
+
+
+def test_son_sozden_sonra_ortam_geri_gelir_goruntuyle_soner():
+    ses = np.concatenate([_ses(5), np.zeros(int(.9 * oa.SR), np.float32)])
+    son = np.flatnonzero(np.abs(ses) > 0.01)[-1] + 1
+    ses = ses[:son + int(.9 * oa.SR)]
+    x = o.iz(ses, [[("gece", False, 0.0)]], [0], oa.SR, lambda yol: np.random.default_rng(0).normal(0, .1, (20 * oa.SR, 2)).astype(np.float32))
+    d = lambda a, b: _db(x[son + int(a * oa.SR):son + int(b * oa.SR)])  # noqa: E731
+    assert d(.3, .45) > _db(x[oa.SR:2 * oa.SR]) + 5 and d(.85, .9) < d(.3, .45) - 12
 
 
 def test_iceride_tiz_kesilir():
