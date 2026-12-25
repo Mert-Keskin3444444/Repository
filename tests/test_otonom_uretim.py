@@ -210,6 +210,22 @@ def test_buyutme_calismazsa_sebep_nota_yazilir_ve_kesmeler_iletilir(tmp_path, mo
     assert all(c[c.index("--kesmeler") + 1] == "120,240" for c in komutlar if any(str(x).endswith(("hd60.py", "rife_interp.py")) for x in c))
 
 
+def test_kucuk_yuz_yalniz_gercekci_videoda_netlestirilir(tmp_path, monkeypatch):
+    """Ağ gerçek insan yüzüyle eğitildi: çizgi film kahramanına gerçek deri ve kırışık ekler."""
+    monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable,))
+    monkeypatch.setattr(u, "_buyutme_hazirla", lambda *a: None)
+    monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0, "w": 468, "h": 832})
+
+    def kos(gercekci, cikti=""):
+        komutlar, notlar = [], []
+        u.altmis_fps("k.mp4", "1080p", str(tmp_path), lambda cmd, *_: (komutlar.append(cmd), (0, cikti))[1], notlar, [120], gercekci)
+        return "--yuz-net" in komutlar[0], notlar[1:]
+    assert kos(False) == (False, []) and kos(True, "YUZ_NET=118\n") == (True, ["küçük yüz netleştirildi: 118 kare"])
+    assert kos(True, "YUZ_NET=-1") == (True, ["DİKKAT: küçük yüz netleştirme çalışmadı"])
+    monkeypatch.setenv("MERT_YUZ_NET", "0")
+    assert kos(True) == (False, [])
+
+
 @pytest.mark.parametrize("w,h,buyutulur", [(468, 832, True), (832, 468, True), (704, 1280, False), (1280, 704, False)])
 def test_720p_siparis_kucuk_cizildiyse_esrgandan_gecer(tmp_path, monkeypatch, w, h, buyutulur):
     """Kandinsky 468x832 çizer: 720p'de yalnız düz büyütülünce yüz ve tüy yumuşak kalıyordu. Wan 704x1280 çizer, büyütülmez."""
