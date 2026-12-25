@@ -1445,9 +1445,13 @@ const KOPMA = /\b(?:(?:snapp|crack|splitt|tear|ripp|fray|shredd|unravell?|break|
 const CARPAN = /(?<!-)\b(?:water|torrent|current|flood|stream|waves?|sea|tide|surf|spray|foam|rain|(?:rain)?drops?|droplets?|snow|hail(?:stones?)?|sleet|wind|gusts?|gale|storm|breeze|sparks?|flames?|fire|embers?|lava|smoke|steam|dust|sand|mud|gravel|pebbles?|hands?|fingers?|thumbs?|fists?|palms?|knuckles?|elbows?|knees?|boots?|foot|feet|heels?|soles?|shoes?|hoo(?:f|ves)|paws?|wheels?|runners?|blades?|axe|pickaxe|hammer|saw|shovel|chisel|crowbar|knife)\b(?!-)/i;
 // Yalnız eşyayı anlatan ara plan (2tzx9lmn: "Macro insert shot of the crystal fragment, pale teal ...") sekiz dakika çizilip donuk çıktı.
 // Hareket o sahnenin kendi metninden, kahramanı anmayan çevre cümlesinden alınır: "Dust pours from the widening crack."
-const CEVRE_CARPAN = /(?<!-)\b(?:water|torrent|current|waves?|surf|spray|foam|rain(?:drops?)?|droplets?|snow|hail|sleet|wind|gusts?|gale|breeze|sparks?|flames?|embers?|lava|smoke|steam|dust|sand|mud|gravel|pebbles?)\b(?!-)/i;
+// "Snow rests on the branches", "Wet sand and small stones lie on the path" hareket değildir: akan şey, akma sözüyle yan yana aranır.
+const CEVRE_ADI = "(?<!-)\\b(?:water|torrent|current|waves?|surf|spray|foam|rain(?:drops?)?|droplets?|snow|hail|sleet|wind|gusts?|gale|breeze|sparks?|flames?|embers?|lava|smoke|steam|dust|sand|mud|gravel|pebbles?)\\b(?!-)";
+const AKIS = "pour fall drift swirl blow stream trickle drip spill splash splatter spatter surge rush gush roar churn roll crash burst erupt shoot scatter rise float fly sweep whip lash batter pound hammer slam flicker leap lick dance billow curl whirl spin seep leak bubble boil tumble slide cascade shimmer sift gather spread creep race howl rattle tear streak hiss ripple".split(" ");
+const AKAN = AKIS.map((f) => f.replace(/e$/, "") + (/(?:drip|whip|slam|spin)$/.test(f) ? f.at(-1) : "") + "ing").join("|");
+const CEVRE_CARPAN = new RegExp(`${CEVRE_ADI}(?:\\s+(?!(?:and|or|with|of|on|in|that)\\b)[\\w-]+){0,2}\\s+(?:${AKIS.map((f) => `${f.replace(/y$/, "(?:y|ie)")}(?:e?s)?`).join("|")}|${AKAN})\\b|\\b(?:${AKAN})\\s+(?:[\\w-]+\\s+)?${CEVRE_ADI}`, "i");
 const cevreHareketi = (prompt) =>
-  cumlele(prompt).find((c) => CEVRE_CARPAN.test(c) && /\b[a-z]{2,}(?:ing|s)\b/.test(c) && kelimeSay(c) <= 24 && !insanMi(c) && !hayvanMi(c) && !/\b(?:he|she|it|they|his|her|its|their|him|them|shot|camera|lens)\b/i.test(c)) || "";
+  cumlele(prompt).find((c) => CEVRE_CARPAN.test(c) && kelimeSay(c) <= 24 && !insanMi(c) && !hayvanMi(c) && !/\b(?:he|she|it|they|his|her|its|their|him|them|shot|camera|lens)\b/i.test(c)) || "";
 // Kusurlu ara plan sahneyi bozmaz: atılır, video onsuz çıkar.
 const araEsasi = (ham, x) => tekSatir(ham[x.sahne - 1].ara).toLowerCase();
 function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
@@ -1479,7 +1483,7 @@ function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
 }
 
 // Üretilen altı videonun beşi "efsane doğdu", "kaderini yeniden yazar", "sizin sırrınız ne?" gibi soyut bir sözle bitti: merak cevapsız kaldı.
-const SOYUT_SON = /(?<![a-zçğıöşüâîû])(?:(?:efsane|umu[td]|cesaret|sevgi|dostluk|mucize|masal)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:doğ|alevlen|kazan|filizlen|yeşer|başla)|kaderi[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yaz|değiş)|hiçbir şey[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}eskisi gibi|masal gibi|her şey[a-zçğıöşüâîû]* mümkün|(?:asıl|gerçek)\s+(?:hazine|güç|zenginlik|cesaret|sevgi|dostluk|kahraman))/;
+const SOYUT_SON = /(?<![a-zçğıöşüâîû])(?:(?:efsane|umu[td]|cesaret|sevgi|dostluk|mucize|masal)[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:doğ|alevlen|kazan|filizlen|yeşer|başla(?!dığ))|kaderi[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yaz|değiş)|hiçbir şey[a-zçğıöşüâîû]*\s+(?:[a-zçğıöşüâîû]+\s+){0,2}eskisi gibi|masal gibi|her şey[a-zçğıöşüâîû]* mümkün|(?:asıl|gerçek)\s+(?:hazine|güç|zenginlik|cesaret|sevgi|dostluk|kahraman))/;
 const SORULU_KAPANIS = /(?<!\p{L})(?:siz|sizin|sizce)(?!\p{L}).*\?["”’]?$/u;
 // İzleyici ilk iki saniyede kaydırır: masal girişi ve yer tanıtımı o iki saniyeyi harcar.
 const YAVAS_ACILIS = /^(?:bir gün|bir zamanlar|bir varmış|evvel zaman|günlerden bir gün|merhaba|selam|bugün siz)|(?:yaşardı|yaşarmış|yaşıyordu|yaşıyor|varmış)[.!…]*$/u;
