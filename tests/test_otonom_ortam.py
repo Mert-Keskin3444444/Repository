@@ -67,7 +67,7 @@ def adlar(yer, eylem=""):
     ("A lonely lighthouse on a cliff at night", ["dalga"]), ("A tropical island at noon", ["dalga"]), ("A desert island with one palm tree", ["dalga"]), ("A rocky island in a storm", ["firtina", "dalga"]), ("The deck of an old ship at sunset", ["dalga"]),
     ("A sunken library at the bottom of the ocean", ["sualti"]), ("A glass city under the sea", ["sualti"]), ("A flooded palace with marble columns", ["magara"]), ("An abandoned subway tunnel", ["magara"]), ("An old mine with wooden beams", ["magara"]),
     ("A sandy beach at sunset. The sun sinks beneath the ocean", ["dalga"]), ("A wooden pier. The sun slips below the sea", ["dalga"]), ("A fishing village below the sea road", ["dalga"]), ("A stone palace under the sea", ["sualti"]),
-    ("Inside a train. The train enters a tunnel under the sea", ["tren"]), ("Inside the dining car of the night train", ["tren"]), ("He fights on the roof of the speeding train", ["tren"]),
+    ("Inside a train. The train enters a tunnel under the sea", ["tren"]), ("Inside the dining car of the night train", ["tren"]), ("He fights on the roof of the speeding train", ["tren"]), ("The roof of a speeding train, dark tunnel ahead", ["tren"]),
     # Adanın üstündeki mavi gök, uçan martı ve arkadaki dağ denizi susturmaz; uçan gemi denizde değildir
     ("A tropical island under a clear blue sky", ["dalga"]), ("A rocky island, dark clouds above", ["dalga"]), ("A tropical island with green mountains", ["dalga"]), ("A lonely lighthouse on a cliff, seagulls flying around it", ["dalga"]),
     ("A pirate ship under a starry sky", ["dalga"]), ("A viking ship in a narrow fjord between tall mountains", ["dalga"]), ("A rocky island floating in the sky", ["ruzgar"]), ("A pirate ship on top of a mountain", ["ruzgar"]), ("A viking ship in the middle of a field", []),
@@ -118,6 +118,8 @@ def test_yere_uyan_ses(yer, beklenen):
     "Inside a lighthouse, a spiral staircase", "A pirate ship in a bottle on a shelf", "A cargo ship in a dry dock", "A kitchen island with fruit", "A tiny floating island in the palm of his hand", "A deck of cards on a table", "A remote island resort lobby",
     "A town square. He waits in the shadow of the clock tower", "She sits in the square below the clock tower", "A narrow lane in front of a clockmaker's shop", "A scrapyard. A giant robot with gears stands up",
     "A bus stop. He waits in the shadow of the train", "A pirate ship in a theme park", "A kitchen in a house on a hill", "An office on the hill", "A hotel lobby on a mountain", "A paper windmill in a child's hand", "A gold mine of ideas",
+    "The roof of an old train station at night", "The rusty roof of an abandoned train", "The roof of a house beside the train tracks", "A narrow platform. He looks at the roof of the train", "A quiet village street. A drone hovers above the roof of the train", "A quiet village street. She points to the roof of the train",
+    "The roof of a train workshop", "Under the roof of the metro market",
     "A light at the end of a tunnel", "A road tunnel with cars", "A tunnel of trees in autumn", "A minefield", "The hall is flooded with golden light", "A frozen lake at dawn", "An erupting volcano at night",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
@@ -171,6 +173,18 @@ def test_ayin_onunden_gecen_bulut_uzay_degildir(yer, eylem, ses):
                                  "The grassy hillside of a dome on the moon's surface"])
 def test_ayda_ses_yoktur(yer):
     assert o.sahne_sesleri(yer) == []
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    ("A sailing ship in space", "", []), ("A pirate ship in deep space", "", []), ("A sailing ship at night", "It glides through space", []), ("A pirate ship in the void of space", "", []),
+    ("A beach at noon", "He stares into space", ["dalga"]), ("A rainy street at night", "He dreams of life in space", ["yagmur"]), ("A pine forest at noon, plenty of space between the trees", "", ["kus"]),
+    ("A viking ship in space filled with stars", "", []), ("A sailing ship floating in empty space beside a comet", "", []),
+    ("A dark cave with dripping walls", "He crawls through the dark space, hands feeling the wet rock", ["magara"]), ("A cliff above the sea", "His foot kicks through empty space", ["dalga"]),
+    ("A deep space beneath the floor of an old cabin, rain on the roof", "", ["yagmur"]), ("A cargo ship at sea. Boxes stacked in space under the deck", "", ["dalga"]),
+    ("A ship on the sea", "She crawls through the space under the deck", ["dalga"]), ("A wide green valley at noon, open space all around", "", ["ruzgar"]),
+])
+def test_uzaydaki_gemi_susar_bos_alan_uzay_degildir(yer, eylem, ses):
+    assert adlar(yer, eylem) == ses
 
 
 def test_sehrin_trafigi_uzaktan_duyulur():
