@@ -23,7 +23,9 @@ AGIRLIK = ("DSTNetPlus_L_gopro.pth", "https://github.com/sunny2109/DSTNet-plus/r
            "28beafbae0c2f6353d97c560d15d102b844785bab8cb16b3fb0a6f833f430f42")
 PENCERE, ORTAK = 60, 8      # birlikte yazılan kare ve iki yanda yalnız okunan komşu; 8 komşuyla dikişteki fark en çok 0,05 basamak
 YAVAS, HIZLI = 1.0, 3.0     # kareden kareye piksel (büyütmeden önce): altında dokunulmaz, üstünde tam uygulanır
-SURE = float(os.environ.get("MERT_HAREKET_SN", "45"))   # en hareketli sahneden başlanır; bu süreye sığmayan sahne olduğu gibi kalır
+# En hareketli sahneden başlanır; bu süreye sığmayan sahne olduğu gibi kalır. A40'ta 240 kare 64 sn sürdü: 30 sn'lik videonun 720 karesi ~195 sn.
+# 45 sn'lik eski sınırda sekiz sahnenin altısı işlenmedi, netlik sahneden sahneye değişti (25 Aralık, 3fx2t8g5).
+SURE = float(os.environ.get("MERT_HAREKET_SN", "300"))
 TASMA = 4 / 255             # keskinleşen kenar çevresindeki en açık ve en koyu renkten en çok bu kadar uzaklaşır: parlak çizgi kalmasın
 
 
@@ -177,6 +179,8 @@ def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None)
     İşlenen kare 0 ise dosya yazılmaz."""
     import cv2
     bas = time.time()
+    cv2.setNumThreads(4)                        # pod 96 çekirdek gösterir, payı 7,65
+    torch.backends.cudnn.benchmark = True       # kare boyu hep aynı: kart bu boyda en hızlı evrişimi seçer
     okuyan = cv2.VideoCapture(video)
     fps, kareler = okuyan.get(cv2.CAP_PROP_FPS), []
     while True:
