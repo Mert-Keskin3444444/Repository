@@ -79,6 +79,12 @@ _KALKAR = re.compile(r"\b(?:then|before|and|but)\s+(?:\w+ly\s+)?(?:rises?|gets?|
 _SUDA = r"(?:surf|water|shallows|waves|bath(?:tub)?|tub|pool|puddle|seabed|sea ?floor|reef|underwater)"
 YATAN_KADRAJ = "Wide low frame: the character lies {}, the whole body visible, with open space above."
 YATAN_DOGAL = "The character lies {} with the full weight of the body resting on it."
+# Yere yakın ilerleyen hayvan aynı kadrajda ikilenir: "crawls low, its belly close to the ground" biri çömelen biri zıplayan iki tilki çizdirdi.
+# İnsanda gerekmez, dizlerinin üstünde sürünen adam tek ve doğru çıktı.
+_ALCAK = (r"(?:(?:crawl|creep|slink|slither|prowl|stalk)s?|crouch(?:es)?|flattens?\s+(?:itself|himself|herself|its\s+body)|squeezes?\s+(?:under|through|beneath)|"
+          r"ducks?\s+(?:under|down|low|behind|beneath))\b")
+ALCAK_KADRAJ = "Wide low frame: the character keeps its body low and close to the ground, the whole body visible, with open space above."
+ALCAK_DOGAL = "The character is caught unposed in mid-action, its body low and close to the ground, gaze on what is happening in the scene."
 # Duran sahneyi bozmayan ikinci işler. Aynı cümlede bunların dışında bir iş varsa sahne hareketlidir: hareketli fiilleri tek tek saymak
 # yetmedi ("stands at the wheel, turning it hard", "waits for the wave, then bolts" durgun sanılıyordu).
 _SAKIN = (r"(?:smil|look|gaz|star|watch|hold|hugg?|embrac|cradl|cuddl|sitt?|stand|sleep|rest|wait|listen|lean|read|think|breath|clos|sigh|whisper|"
@@ -440,7 +446,7 @@ def _ozel_ad(kahraman: str) -> set[str]:
 def _ozne_isi(kahraman: str, fiil: str, olay: str) -> re.Match | None:
     """Olayın öznesi kahramansa ve ilk işi bu fiillerden biriyse eşleşme."""
     adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
-    return re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?:the\s+)?(?:[\w-]+\s+){{0,3}}?(?:{adlar}))\s+(?:\w+ly\s+|still\s+|now\s+)?{fiil}", olay, re.I)
+    return re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?!(?:an|the|a)?\s*(?:other|second|third|dead)\b)(?:(?:the|an?)\s+)?(?:[\w-]+\s+){{0,3}}?(?:{adlar}))\s+(?:\w+ly\s+|still\s+|now\s+)?{fiil}", olay, re.I)
 
 
 def yatan_olay(kahraman: str, ozel: str) -> str:
@@ -451,6 +457,18 @@ def yatan_olay(kahraman: str, ozel: str) -> str:
     # Kuş dalda, yarasa baş aşağı, at ayakta uyur
     tunekte = re.search(rf"\b(?:{'|'.join(HAYVANLAR[0][2].split())}|bird|bat|horse|stallion|mare|foal)\b", _ad_obegi(kahraman), re.I)
     return "" if tunekte and _ozne_isi(kahraman, r"sleeps?\b", olay) else olay
+
+
+def alcak_olay(kahraman: str, ozel: str) -> str:
+    """Hayvan kahramanın yere yakın ilerlediği ya da çömeldiği ilk olay, değilse ""."""
+    olay = next(iter(olaylar(ozel)), "")
+    return olay if _hayvan(kahraman) and not COGUL.match(kahraman) and _ozne_isi(kahraman, _ALCAK, olay) and not re.search(
+        r"\b(?:then|before|and|but)\s+(?:\w+ly\s+)?(?:rises?|stands?|leaps?|jumps?|springs?|pounces?|runs?|flies|takes?\s+off)\b|"
+        r"\b(?:up|along|across|onto?)\s+(?:a|the|its)\s+(?:[\w-]+\s+){0,2}(?:branch|wall|trunk|tree|ceiling|rope|wire|shoulder|arm|hand|finger)\b", olay, re.I) else ""
+
+
+def _hayvan(kahraman: str) -> bool:
+    return bool({x for *_, t in HAYVANLAR for x in t.split()} & set(_ad_obegi(kahraman).lower().split()))
 
 
 def _yattigi(yatan: str, ozel: str) -> str:
@@ -626,10 +644,8 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
 
 
 def _yerde_durur(bas: str, nesne: str) -> bool:
-    ad = _ad_obegi(bas).lower().split()
-    hayvan = {x for *_, t in HAYVANLAR for x in t.split()}
-    canli = hayvan | {"bird", "chick", "butterfly", "moth", "bee", "beetle", "firefly", "dragonfly", "fish", "frog", "snail", "cub", "spider", "ladybug"}
-    return bool(hayvan & set(ad) and ELDE.search(nesne) and not canli & set(re.findall(r"\w+", _ad_obegi(nesne).lower()))
+    canli = {x for *_, t in HAYVANLAR for x in t.split()} | {"bird", "chick", "butterfly", "moth", "bee", "beetle", "firefly", "dragonfly", "fish", "frog", "snail", "cub", "spider", "ladybug"}
+    return bool(_hayvan(bas) and ELDE.search(nesne) and not canli & set(re.findall(r"\w+", _ad_obegi(nesne).lower()))
                 and (not _YERE_KONMAZ.search(nesne) or re.search(r"\b(?:toy|model|miniature|paper)\b", nesne, re.I) and not re.search(r"\bhang|\bfloat|\bfl(?:y|ies)", nesne, re.I))
                 and not re.search(r"\bsea turtle\b|\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|coral|reef)\b", bas, re.I))
 
@@ -802,8 +818,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     kalabalik, kimler = _kalabalik(ozel, bas, ikinci) if no != AYRINTI else ("", "")
     yatan = yatan_olay(bas, ozel) if no not in (0, AYRINTI) and not gizli and not kalabalik else ""
     yerde = _yattigi(yatan, ozel) if yatan else ""
-    if yatan and not yakin:
-        olcek = YATAN_KADRAJ.format(yerde)
+    alcak = alcak_olay(bas, ozel) if not yatan and no not in (0, AYRINTI) and not gizli and not kalabalik else ""
+    if (yatan or alcak) and not yakin:
+        olcek = YATAN_KADRAJ.format(yerde) if yatan else ALCAK_KADRAJ
     if yakin:
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
@@ -826,7 +843,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         sahne = [c for c in sahne if c not in (kalabalik, _ustu(kalabalik))]
         if no == 0:         # "the only character", "exactly two characters" kalabalıkla çelişir
             olcek = f"The main character is seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
-    if yatan and (olay := next((c for c in (yatan, _ustu(yatan)) if c in sahne), "")):
+    if (yatan or alcak) and (olay := next((c for c in (yatan or alcak, _ustu(yatan or alcak)) if c in sahne), "")):
         one = olay
         sahne.remove(olay)
     while True:
@@ -834,7 +851,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if kalabalik else kimlik, ek, *sahne, *ortak, son) if x), bas)
         if yatan:
             metin = (metin.replace(DOGAL, YATAN_DOGAL.format(yerde)).replace("caught unposed in mid-action, weight shifting, gaze on what is happening", f"lying {yerde}")
-                     .replace("caught unposed in mid-action,", f"lying {yerde},"))
+                     .replace("caught unposed in mid-action,", f"lying {yerde},").replace(", standing on all fours", ""))
+        elif alcak:
+            metin = metin.replace(DOGAL, ALCAK_DOGAL).replace("in mid-action, weight shifting,", "in mid-action, its body low and close to the ground,")
         elif durgun:
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))

@@ -1139,3 +1139,22 @@ def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
     m = k.ana_prompt(bas, ["He walks.", olay], "Film look.", nesne)
     assert ("key object" not in m) is elde and "the whole body of the character is visible" in m
     assert k.ana_prompt("", [olay], "Film look.", nesne).startswith("The reference image shows the key object")
+
+
+@pytest.mark.parametrize("bas, olay, alcak", [
+    ("A small fox kit with ginger fur.", "The fox kit crawls low across the cracked mud, its belly close to the ground.", True),
+    ("A grey cat with white paws.", "The cat crouches behind the crate.", True), ("A grey cat with white paws.", "The cat creeps along the branch.", False),
+    ("A grey cat with white paws.", "The cat crouches, then leaps at the bird.", False), ("A grey cat with white paws.", "The cat runs.", False),
+    ("A hatchling sea turtle with a green shell.", "A tiny hatchling sea turtle crawls forward through the uneven sand.", True),
+    ("A small fox kit with ginger fur.", "Another small fox kit crawls out of the den.", False),
+    ("A man in a grey coat.", "He crawls across the floor.", False), ("A small fox kit with ginger fur.", "A shadow creeps over the fox kit.", False)])
+def test_yere_yakin_ilerleyen_hayvanin_kadraji(bas, olay, alcak):
+    """Karnı yere yakın sürünen tilki de ikilendi: biri çömelmiş, biri üstünden zıplıyordu."""
+    m = k.sahne_promptu(f"{bas} A dry riverbed.", f"{olay} Dust drifts. Wide full-body shot.", "Film look.")
+    assert bool(k.alcak_olay(bas, olay)) is ("keeps its body low" in m) is m.startswith(olay) is alcak
+    assert ("fills most of the height" in m) is not alcak and m.count(olay) == 1
+
+
+def test_yatan_hayvana_dort_ayak_ustunde_denmez():
+    m = k.sahne_promptu("A red fox with ginger fur. A dry riverbed.", "The fox collapses onto the parched earth. Wide full-body shot.", "Real live-action film frame.")
+    assert "A real living fox" in m and "standing on all fours" not in m
