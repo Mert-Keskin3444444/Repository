@@ -146,7 +146,7 @@ KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "
 # 4K'da RIFE akışı zaten 0.5 ölçekte (~1920x1080) hesaplıyor, kaynakta 720p tam ölçek benzer ayrıntı verir;
 # kazanç kayıpsız 4K ara dosyanın ve 4K RIFE geçişinin kalkması, kareler tek son kodlamaya gider.
 # 1080p/60 değişmedi: orada RIFE büyütülmüş 1080p karede (tam ölçek akış) daha ayrıntılı ara kare üretir.
-kaynak = a.video
+kaynak, video_fps = a.video, src_fps
 _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
 if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
     kaynak = os.path.join(tmp, "fps.mp4")
@@ -288,8 +288,9 @@ def esrgan_agirligi(hedef, env=None, varsa=os.path.isfile):
 def yuz_net_kur():
     """Küçük yüzleri büyütmeden önce onarır; ağırlık inmezse ya da kart yetmezse video yüz onarımı olmadan sürer."""
     try:
-        from yuz_netlik import YuzNet
-        return YuzNet(kaynak, w, h, [int(k) for k in a.kesmeler.split(",") if k.strip()] if kaynak == a.video else ())
+        from yuz_netlik import YuzNet, kesme_tasi
+        kes = [int(k) for k in a.kesmeler.split(",") if k.strip()]
+        return YuzNet(kaynak, w, h, kes if kaynak == a.video else kesme_tasi(kes, video_fps, src_fps))
     except Exception as e:
         print(f"[!] Yüz netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
         torch.cuda.empty_cache()

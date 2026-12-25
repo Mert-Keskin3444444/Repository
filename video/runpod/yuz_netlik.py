@@ -8,6 +8,7 @@ Işık ve renk asıl kareden kalır, yüzün dışı değişmez, zaten büyük v
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import time
 import urllib.request
@@ -224,6 +225,12 @@ def yuz_izleri(bulgular, kesmeler=()) -> list[dict[int, np.ndarray]]:
     return [z for z in biten + acik_iz if len(z) >= EN_KISA_IZ]
 
 
+def kesme_tasi(kesmeler, eski_fps: float, yeni_fps: float) -> list[int]:
+    """Kare hızı RIFE ile değişmiş videoda sahne başlangıçları. RIFE kesmede ara kare uydurmaz, en yakın gerçek kareyi koyar:
+    yeni sahne, kesmenin yarım kaynak kare öncesinde başlar (rife_interp)."""
+    return [math.ceil((k - 0.5) * yeni_fps / eski_fps - 1e-6) for k in kesmeler]
+
+
 def _yumusat(x: np.ndarray, s: float) -> np.ndarray:
     n = int(3 * s)
     k = np.exp(-0.5 * (np.arange(-n, n + 1) / s) ** 2)
@@ -362,6 +369,7 @@ class YuzNet:
         for ilk, m, guc, _, kirpik in isler:
             nolar = sorted(kirpik)
             girdi, cikan = np.stack([kirpik[n] for n in nolar]), []
+            kirpik.clear()                              # uzun 4K videoda bütün yüzler bellekte iki kez durmasın
             for i in range(0, len(nolar), parti):
                 x = torch.from_numpy(girdi[i:i + parti]).to(cihaz).permute(0, 3, 1, 2).float() / 127.5 - 1
                 with torch.inference_mode():

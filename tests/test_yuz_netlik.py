@@ -37,6 +37,14 @@ def test_izler_yuzleri_karistirmaz_kesmede_biter_kisalar_atilir():
     assert y.yuz_izleri([np.zeros((0, 13), np.float32)] * 5) == []
 
 
+@pytest.mark.parametrize("eski,yeni", [(24, 60), (16, 24), (60, 24)])
+def test_kesme_kare_hizi_degisince_dogru_kareye_tasinir(eski, yeni):
+    """4K'da RIFE büyütmeden önce çalışır; iz kesmeyi aşarsa iki sahnenin yüzü birbirine karışır."""
+    for k in (5, 120, 241):
+        ilk = next(j for j in range(10000) if j * eski / yeni >= k - 0.5)       # rife_interp: t < 0.5 eski sahne, sonrası yeni
+        assert y.kesme_tasi([k], eski, yeni) == [ilk]
+
+
 def test_buyuk_yuze_yandan_bakisa_ve_kaybolana_dokunulmaz():
     guc = lambda boy, goz=0.4: y.iz_yolu({i: _bulgu(200, 200, boy, goz) for i in range(20)})[2]  # noqa: E731
     assert guc(60).min() > 0.99 and guc(200).max() == 0 and guc(60, 0.03).max() == 0 and guc(20).max() == 0
