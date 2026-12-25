@@ -27,7 +27,7 @@ const ISTEK_HARF = 15500; // istek + yanıt 8000 token'ı aşarsa Groq hiç işl
 const IS_SINIRI = 5; // ücretsiz Worker'da çağrı başına 50 alt istek var
 const ZAMANLAYICIDA = 2;
 const SOZ_HARF = 1500; // konu + Mert'in kendi sözleri; uzunu senaryo yazarının yanıtına yer bırakmaz
-const TASLAK_MS = 45000; // senaryosu bu kadar süredir yazılan iş hâlâ sürüyor sayılır
+const taslakOmru = (o) => (o.env.YAZAR ? 900000 : 45000); // senaryosu bu kadar süredir yazılan iş hâlâ sürüyor sayılır
 const ONCEKI_MS = 7000; // art arda yazılan kısa mesajda öncekinin yanıtı en çok bu kadar beklenir
 const VAZGECILDI = 1e9;
 const KALITELER = ["720p60", "1080p60", "4K60"];
@@ -71,12 +71,12 @@ async function durumOku(o) {
     oku(o, "asistan_yazilan", []), oku(o, "asistan_bekleyen", []),
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0);
-  return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz, diziler, taslaklar: taslaklar(yazilan, bekleyen, kuyruk) };
+  return { h, u: uretiyor ? u : null, kuyruk, gecmis, mod, fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, plan, wiz, diziler, taslaklar: taslaklar(yazilan.filter((t) => Date.now() - t.ts < taslakOmru(o)), bekleyen, kuyruk) };
 }
 
 /** Kuyruğa henüz girmemiş, asistanın yazdığı veya sıraya koyduğu işler. */
 const taslaklar = (yazilan, bekleyen, kuyruk) => [
-  ...yazilan.filter((t) => Date.now() - t.ts < TASLAK_MS && !kuyruk.some((k) => k.id === t.v.kimlik)).map(({ v }) => ({ v, yaziliyor: true })),
+  ...yazilan.filter((t) => !kuyruk.some((k) => k.id === t.v.kimlik)).map(({ v }) => ({ v, yaziliyor: true })),
   ...bekleyen.filter((v) => v.kimlik).map((v) => ({ v })),
 ];
 
@@ -243,8 +243,14 @@ const taslakta = (d, id) => d.taslaklar.find((t) => t.v.kimlik === String(id || 
 /** Yazılmaya başlayan videoyu duyurur: Mert o sırada düzeltme yazarsa yeni video açılmaz, bu iş değişir. */
 async function taslakYaz(o, v) {
   if (!v.kimlik || v.is !== "video_ekle") return;
-  const liste = (await oku(o, "asistan_yazilan", [])).filter((t) => Date.now() - t.ts < TASLAK_MS && t.v.kimlik !== v.kimlik);
-  await Promise.all([yaz(o, "asistan_yazilan", [...liste, { v, ts: Date.now() }], 60), v.surum ? yaz(o, `asistan_surum:${v.kimlik}`, v.surum, 3600) : null]);
+  const liste = (await oku(o, "asistan_yazilan", [])).filter((t) => Date.now() - t.ts < taslakOmru(o) && t.v.kimlik !== v.kimlik);
+  await Promise.all([yaz(o, "asistan_yazilan", [...liste, { v, ts: Date.now() }], Math.max(60, taslakOmru(o) / 1000)), v.surum ? yaz(o, `asistan_surum:${v.kimlik}`, v.surum, 3600) : null]);
+}
+/** Yazımı biten ya da vazgeçilen iş "şu an yazılıyor" görünmesin; yerine yazılan yeni sürümü durur. */
+async function taslakSil(o, { kimlik, surum = 0 }) {
+  const liste = await oku(o, "asistan_yazilan", []);
+  const kalan = liste.filter((t) => t.v.kimlik !== kimlik || (t.v.surum || 0) > surum);
+  if (kalan.length < liste.length) await yaz(o, "asistan_yazilan", kalan, Math.max(60, taslakOmru(o) / 1000)).catch(() => {});
 }
 /** degistir(v) → yeni iş, ya da silinecekse null. */
 async function bekleyeniDegistir(o, kimlik, degistir) {
@@ -348,7 +354,7 @@ const ISLER = {
       const t = taslakta(d, v.id);
       if (t) {
         const { kimlik, konu } = t.v;
-        if (t.yaziliyor) return { metin: `🗑 Yazılan videodan vazgeçilecek: ${tirnak(konu || "yeni video")}`, onay: "🗑 Vazgeç, Yazma", calis: (s) => yaz(s, `asistan_surum:${kimlik}`, VAZGECILDI, 3600).then(() => gonder(s, "✅ Tamam.")) };
+        if (t.yaziliyor) return { metin: `🗑 Yazılan videodan vazgeçilecek: ${tirnak(konu || "yeni video")}`, onay: "🗑 Vazgeç, Yazma", calis: (s) => yaz(s, `asistan_surum:${kimlik}`, VAZGECILDI, 3600).then(() => taslakSil(s, t.v)).then(() => gonder(s, "✅ Tamam.")) };
         return { metin: `🗑 Yazılmayı bekleyen iş silinecek: ${tirnak(konu || "yeni video")}`, onay: "🗑 Sil", calis: (s) => bekleyeniDegistir(s, kimlik, () => null) };
       }
       const { hata, k } = degisebilir(d, v);
@@ -542,7 +548,7 @@ function senaryoDegistir(o, v, bitis) {
 /** Senaryo yazan işler. butce: kalan ömür (ms). */
 async function uzunIs(o, v, butce) {
   const bitis = Date.now() + butce;
-  const kart = (await gonder(o, v.is !== "senaryo_degistir" ? `⏳ Senaryo yazılıyor...\n🎬 ${v.konu || "Konuyu seçiyorum"}` : "⏳ Senaryo yeniden yazılıyor..."))?.result?.message_id;
+  const kart = (await gonder(o, (v.is !== "senaryo_degistir" ? `⏳ Senaryo yazılıyor...\n🎬 ${v.konu || "Konuyu seçiyorum"}` : "⏳ Senaryo yeniden yazılıyor...") + (o.env.YAZIM_NOTU || "")))?.result?.message_id;
   if (v.is === "senaryo_degistir") return senaryoDegistir({ ...o, messageId: kart }, v, bitis);
   const { env } = o;
   const a = ozelAraclar(o, v, bitis);
@@ -595,6 +601,8 @@ async function uzunIs(o, v, butce) {
   } catch (h) {
     const duruyor = v.surum && (await a.kuyrukOku(env).catch(() => [])).some((k) => k.id === kimlik);
     await gonder(o, `⚠️ ${h?.message || h}. ${duruyor ? "Düzeltmen işlenemedi, önceki hâli kuyrukta duruyor" : "Kuyruğa EKLENMEDİ"}.\n🎬 ${v.konu || "Rastgele konu"}`, [[{ text: "🔄 Tekrar Dene", callback_data: `/asistan_yap ${await sakla(o, v)}` }]], kart);
+  } finally {
+    await taslakSil(o, v);
   }
 }
 
@@ -745,7 +753,7 @@ export async function asistanYanitla(o, metin) {
   if (!bitti) satirlar.push(...(sonHata.length ? sonHata.map((x) => `⚠️ ${x}`) : ["Bilgiyi topladım ama yanıtı yetiştiremedim, bir daha sorar mısın?"]));
 
   // Senaryo: biri şimdi, kalanı zamanlayıcıda. Ömür yetmeyecekse ilki de zamanlayıcıya kalır.
-  const hemen = uzunlar.length && OMUR_MS - (Date.now() - basla) >= YAZIM_EN_AZ_MS ? uzunlar.shift() : null;
+  const hemen = uzunlar.length && (env.YAZAR || OMUR_MS - (Date.now() - basla) >= YAZIM_EN_AZ_MS) ? uzunlar.shift() : null;
   if (hemen) {
     satirlar.push(hemen.metin);
     await taslakYaz(o, hemen.v).catch(() => {}); // kayıt yazılamasa da yanıt ve senaryo aksamasın
@@ -767,9 +775,12 @@ export async function asistanYanitla(o, metin) {
   const not = [yanit, onaylar.length ? "(onay düğmesi gösterildi, henüz yapılmadı)" : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
   const guncel = await oku(o, anahtar, [...gecmis, soz]);
   await yaz(o, anahtar, [...guncel, { role: "model", parts: [{ text: not }], yanit: basla }].slice(-10)).catch(() => {});
-  if (hemen) await uzunIs(o, hemen.v, OMUR_MS - (Date.now() - basla));
+  if (hemen && !(await a.yazaraVer(env, `asistan:${hemen.v.kimlik || yeniKimlik()}:${hemen.v.surum || 0}`, { asistan: hemen.v }))) await uzunIs(o, hemen.v, OMUR_MS - (Date.now() - basla));
   return true;
 }
+
+/** Yazarın (SenaryoYazari) çağırdığı: tek senaryo işi. */
+export const asistanYaz = (o, v) => uzunIs(o, v, OMUR_MS);
 
 /** Asistanın kendi düğmeleri. */
 export async function asistanKomutu(cmd, parts, o) {
@@ -794,12 +805,12 @@ export async function asistanKomutu(cmd, parts, o) {
   return true;
 }
 
-/** Bekleyen senaryoları yazar. Pod açmaz. */
+/** Bekleyen senaryoları yazar, geride iş kaldıysa true döner. Pod açmaz. Yazarda her iş kendi 15 dakikasını kullanır. */
 export async function asistanZamanlayici(o, bekle = (ms) => new Promise((r) => setTimeout(r, ms))) {
   const sira = await oku(o, "asistan_bekleyen", []);
-  if (!sira.length) return;
+  if (!sira.length) return false;
   // Önce sıradan düş: yazım yarıda kesilirse aynı iş her 15 dakikada yeniden denenmesin.
-  const simdi = sira.slice(0, ZAMANLAYICIDA);
+  const simdi = sira.slice(0, o.env.YAZIM_NOTU ? 1 : ZAMANLAYICIDA);
   if (sira.length > simdi.length) await yaz(o, "asistan_bekleyen", sira.slice(simdi.length));
   else await o.env.CHAT_MEMORY.delete("asistan_bekleyen");
   for (const [i, v] of simdi.entries()) {
@@ -807,4 +818,5 @@ export async function asistanZamanlayici(o, bekle = (ms) => new Promise((r) => s
     await taslakYaz(o, v).catch(() => {});
     await uzunIs(o, v, 40000).catch(() => {});
   }
+  return sira.length > simdi.length;
 }

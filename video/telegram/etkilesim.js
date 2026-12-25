@@ -91,14 +91,14 @@ const sor = (o, istek, butce, ek = () => true) =>
     o.env,
     "İzleyicinin yön verdiği kısa dizi videolar yazan bir senaristsin. Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     istek,
-    { maxTokens: 900, temperature: 1, butce, gecerli: (p) => { const s = planDogrula(o, p); return s && ek(s) ? s : null; } }
+    { maxTokens: 900, temperature: 1, butce: o.a.planSuresi(o.env, butce), gecerli: (p) => { const s = planDogrula(o, p); return s && ek(s) ? s : null; } }
   );
 
 /** Planı (konu + iki yol) senaryoya çevirip kuyruğa yazar. Yazılamazsa plan saklanır, düğme aynı planla yeniden dener. */
 async function bolumYaz(o, s, butce) {
   const { env, a } = o;
   if ((await a.kuyrukOku(env)).length >= 30) return de(o, "⚠️ Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.", [MENU]);
-  await de(o, `⏳ ${s.bolum}. bölümün senaryosu yazılıyor...\n🎬 ${s.fikir}\n🅰️ ${s.a}\n🅱️ ${s.b}`);
+  await de(o, `⏳ ${s.bolum}. bölümün senaryosu yazılıyor...\n🎬 ${s.fikir}\n🅰️ ${s.a}\n🅱️ ${s.b}${env.YAZIM_NOTU || ""}`);
   const genel = await a.sihirbazAyar(env);
   const kayitli = { ...genel, konusma: s.konusma || (s.bolum > 1 ? "kapali" : genel.konusma) }; // seri nasıl başladıysa öyle sürer
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);

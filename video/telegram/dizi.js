@@ -179,7 +179,7 @@ async function planla(o, { konu, d, onceki, no, ayar }) {
     {
       maxTokens: 700,
       temperature: 1,
-      butce: 7000,
+      butce: o.a.planSuresi(o.env, 7000),
       gecerli: (p) => {
         const fikir = temiz(p?.fikir).slice(0, 400);
         const ad = temiz(p?.ad);
@@ -238,7 +238,7 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   if (!fikir) return tekrar();
   d.ad ||= plan?.ad || kisa(fikir.replace(/[.,!?].*$/s, "").split(" ").slice(0, 4).join(" "), 40);
   d.tarz ||= plan?.tarz || "";
-  await de(o, `⏳ "${d.ad}" ${no}. bölümün senaryosu yazılıyor...\n🎬 ${fikir}`);
+  await de(o, `⏳ "${d.ad}" ${no}. bölümün senaryosu yazılıyor...\n🎬 ${fikir}${env.YAZIM_NOTU || ""}`);
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
   const bolum = { id: d.id, ad: d.ad, bolum: no, karakter: d.karakter, anlatici: d.anlatici, onceki, gecis: plan?.gecis || "", ...taninanlar(d.bolumler), sesler: d.sesler };
   // Kahramanı sabitlemek için tarz da belli olmalı (uretimPaketi).

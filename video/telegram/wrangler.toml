@@ -15,3 +15,17 @@ binding = "AI"
 [[kv_namespaces]]
 binding = "CHAT_MEMORY"
 id = "9c36ccad407e4f1abf029ecf5ea29b0b"
+
+# YAZAR: senaryoyu 30 saniyelik sınıra takılmadan yazar. ORTAK: kuyruk gibi listelerin her bölgeden aynı okunan aslı.
+# Kapatmak için yalnız bağlantıyı sil; sınıflar ve göç satırı kalmalı, yoksa yayımlama reddedilir.
+[[durable_objects.bindings]]
+name = "YAZAR"
+class_name = "SenaryoYazari"
+
+[[durable_objects.bindings]]
+name = "ORTAK"
+class_name = "OrtakDeger"
+
+[[migrations]]
+tag = "nesneler-1"
+new_sqlite_classes = ["SenaryoYazari", "OrtakDeger"]

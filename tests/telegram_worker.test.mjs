@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
-const worker = (await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js")).default;
+const { default: worker, SenaryoYazari, OrtakDeger } = await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js");
 const { ornekHikaye } = await import("../video/telegram/ornek.js");
 const ID = "42";
 const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex");
@@ -650,7 +651,7 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal((await sahte(b, k.secret_token)).status, 200);
   const { hazirlik, ...kalan } = await saglik(b);
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
-  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", hazir_senaryo: 0 });
+  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", yazar: "", ortak: false, hazir_senaryo: 0 });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -3498,4 +3499,81 @@ test("her hikâyeye uyan açılış ve başlık kusur sayılır, düzeltmeye ken
   assert.equal(await ilkSoz(beylik, ["Köyün kaderi bu eski kapının ardında gizliydi!", "Kısa kaldı!", iyi]), iyi);
   assert.equal(await ilkSoz(saglam, [iyi]), saglam);
   for (const bozuk of [undefined, "metin", [null, {}, 5], []]) assert.equal(await ilkSoz(beylik, bozuk), beylik);
+});
+
+// Canlıdaki gibi iki Durable Object bağlı bot.
+function nesneli(secenek) {
+  const b = kur(secenek);
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  b.kuyrukta = async () => (await b.api("/kuyruk_api")).queue;
+  return b;
+}
+
+test("düğmeyle istenen senaryoyu yazar nesnesi yazar: webhook beklemez, ikinci dokunuş ikinci iş açmaz, metin son okumadan geçer", async () => {
+  const b = nesneli({ kv: { "wiz:k1": JSON.stringify({ tarz: "Anime", fikir: "Işık saçan kapı" }) }, groq: () => paket(3) });
+  await b.dokun("/uret_sec k1");
+  await b.dokun("/uret_sec k1");
+  assert.equal(b.kayit.groq.length, 0);
+  assert.equal(b.env.YAZAR.bekleyen(), 1);
+  await b.env.YAZAR.calistir();
+  const kuyruk = await b.kuyrukta();
+  assert.equal(kuyruk.length, 1);
+  assert.ok(b.kayit.tg.some((m) => /Özenle yazılıyor/.test(m.text)));
+  assert.match(b.son().text, /KUYRUĞA EKLENDİ/);
+  assert.equal(b.kayit.groq.filter((g) => g.messages[1].content.includes('"okuma"')).length > 0, true);
+  // Biten yazar yeni işe açıktır.
+  await b.dokun("/uret_sec k1");
+  assert.equal(b.env.YAZAR.bekleyen(), 1);
+});
+
+test("yazarken bot güncellenirse senaryo bir kez baştan yazılır, yine kesilirse Mert'e söylenir", async () => {
+  const b = nesneli({ groq: () => paket(3) });
+  await b.dokun("/uret kayıp yıldız");
+  const [ad] = b.env.YAZAR.adlar();
+  const is = b.env.YAZAR.depo(ad).get("is");
+  b.env.YAZAR.depo(ad).set("is", { ...is, deneme: 1 });
+  await b.env.YAZAR.calistir();
+  assert.equal((await b.kuyrukta()).length, 1);
+  await b.dokun("/uret kayıp yıldız");
+  b.env.YAZAR.depo(ad).set("is", { ...is, deneme: 2 });
+  await b.env.YAZAR.calistir();
+  assert.equal((await b.kuyrukta()).length, 1);
+  assert.match(b.son().text, /iki kez yeniden başladı/);
+  assert.equal(dugmeler(b.son())[0].callback_data, "/uret kayıp yıldız");
+  assert.equal(b.env.YAZAR.depo(ad).size, 0);
+});
+
+test("düz yazıyla istenen rastgele de yazara gider; yarıda kalmış eski kayıt düğmeyi kilitlemez", async () => {
+  const b = nesneli({ kv: { "wiz:k1": JSON.stringify({ tarz: "Anime", fikir: "Işık saçan kapı" }) }, groq: () => paket(3) });
+  await b.yaz("rastgele video yap");
+  assert.deepEqual([b.kayit.groq.length, b.env.YAZAR.bekleyen()], [0, 1]);
+  await b.env.YAZAR.calistir();
+  assert.equal((await b.kuyrukta()).length, 1);
+  const { idFromName, depo } = b.env.YAZAR;
+  await b.dokun("/uret_sec k1");
+  const kayit = depo(idFromName("7:/uret_sec k1"));
+  kayit.set("is", { ...kayit.get("is"), ts: Date.now() - 21 * 60000 });
+  await b.dokun("/uret_sec k1");
+  assert.ok(Date.now() - kayit.get("is").ts < 5000);
+});
+
+test("yazar nesnesine ulaşılamazsa senaryo eskisi gibi hemen yazılır", async () => {
+  const b = nesneli({ groq: () => paket(3) });
+  b.env.YAZAR.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
+  await b.dokun("/uret kayıp yıldız");
+  assert.equal((await b.kuyrukta()).length, 1);
+});
+
+test("KV başka bölgede eski kalsa da kuyruk doğru okunur; ortak kayda ulaşılamazsa KV'deki kopya kullanılır", async () => {
+  const is = (id) => ({ id, konu: id, baslik: id, sahne_promptlari: ["a"], seslendirmeler: ["b"] });
+  const b = nesneli({ kv: { uret_kuyruk: JSON.stringify([is("a1"), is("b2")]) } });
+  assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["a1", "b2"]); // nesneye daha yazılmadı: KV'den
+  const eski = b.store.get("uret_kuyruk");
+  await b.dokun("/uret_sil a1");
+  assert.deepEqual(JSON.parse(b.store.get("uret_kuyruk")).map((x) => x.id), ["b2"]);
+  b.store.set("uret_kuyruk", eski);
+  assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["b2"]);
+  b.env.ORTAK.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
+  assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["a1", "b2"]);
 });
