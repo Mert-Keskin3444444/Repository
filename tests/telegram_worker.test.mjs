@@ -1038,6 +1038,7 @@ test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şe
     assert.doesNotMatch((await sahnede(yer, cumle)).son, /ana mekânın eşyasını/, `${yer} ${cumle}`);
   assert.match((await sahnede("", "It runs into a hard surface.")).son, /ne olduğu yazılmamış/);
   assert.doesNotMatch((await sahnede("", "It runs into a heavy grey driftwood log on the hard sand surface.")).son, /ne olduğu yazılmamış/);
+  for (const cumle of ["It pushes a massive barrier of fallen logs aside.", "It pulls a sharp object, a broken glass shard, from the mud."]) assert.doesNotMatch((await sahnede("", cumle)).son, /ne olduğu yazılmamış/, cumle);
   const deniz = await sahnede("Elsewhere, out in the silver waves below the beach", "It dives through a wave.", "A vast moonlit sandy beach under a dark navy night sky. The ocean waves lie on the left, the dark dunes stand on the right.");
   assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
 });
@@ -1096,6 +1097,10 @@ test("kahraman hedefin dünyada yazıldığı yana gider", async () => {
   assert.match(await sahne("It drags the rope from left to right toward the dark cavern entrance."), /from left to right toward the dark cavern entrance/);
   assert.match(await sahne("It walks from right to left toward the frozen lake."), /from right to left toward the frozen lake/);
   assert.match(await sahne("It walks from right to left toward the ice.", DUNYA.replace("the dark cavern", "blue ice around the dark cavern")), /from right to left toward the ice/);
+  // İki yanda aynı addan varsa hedef sıfatıyla aranır.
+  const LIMAN = "A stone harbor under grey sky, a red boat on the left and a blue boat on the right. Rain falls on the wet planks at dusk";
+  assert.match(await sahne("It walks from left to right toward the red boat.", LIMAN), /from right to left toward the red boat/);
+  assert.match(await sahne("It walks from left to right toward the boat.", LIMAN), /from left to right toward the boat/);
 });
 
 test("sabit tarifte duygu kalmaz: kurtarılan kişi finalde de dehşet içinde çizilmez", async () => {
@@ -1112,6 +1117,12 @@ test("sabit tarifte duygu kalmaz: kurtarılan kişi finalde de dehşet içinde �
   const y = await calistir("A frightened old man with sad brown eyes, a determined face, a grey beard, a scar on his cheek and a long green wool coat", "an anxious teenage boy with terrified eyes and a yellow raincoat, long braided hair and black boots");
   assert.match(y, /An old man with brown eyes, a grey beard, a scar on his cheek and a long green wool coat/);
   assert.match(y, /the younger brother, a teenage boy with a yellow raincoat, long braided hair/);
+  // Yüzün adı "and" ya da virgül önünde de boşta kalmaz, isli yüz durur.
+  const z = await calistir("A woman with a haunted look, short grey hair, a scar on her cheek and a long green wool coat", "a teenage boy with a pale face, wide terrified eyes and a torn blue jacket, long braided hair and black boots");
+  assert.match(z, /A woman with short grey hair, a scar on her cheek/);
+  assert.match(z, /a teenage boy with a pale face and a torn blue jacket/);
+  assert.match(await calistir("A blacksmith with hopeful, wide brown eyes, face and hands covered in soot, a leather apron and a grey beard", "a teenage boy, pale face, wearing a thick cream wool sweater"), /A blacksmith with wide brown eyes, face and hands covered in soot/);
+  assert.match(await calistir("A woman, her eyes wide and terrified, her face streaked with rain, a red wool coat, black boots and a grey scarf", "a teenage boy, pale face, wearing a thick cream wool sweater"), /A woman, her face streaked with rain, a red wool coat/);
   // Duygusu çıkınca kişiyi anlatmayacak kadar kısalan tarif olduğu gibi kalır.
   assert.match(await calistir(ERKEK, "a desperate, exhausted sailor, wide and fearful eyes, soaked blue jacket"), /the younger brother, a desperate, exhausted sailor/);
 });

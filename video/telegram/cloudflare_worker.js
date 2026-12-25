@@ -1028,7 +1028,7 @@ const BITISIK = /\b(?:outside|beside|behind|in front of|next to|doorstep|porch|t
 const baskaYerinEsyasi = (sahne, yer, dunya) =>
   yer && !BITISIK.test(yer) && [...sahne.matchAll(DEMIRBAS)].find(([t, ad]) => dunya.toLowerCase().includes(t.toLowerCase()) && !yer.toLowerCase().includes(ad.toLowerCase()));
 // "Bumping into a hard surface": neye çarptığını söylemeyen cümlede model de bir şey çizmez.
-const ADSIZ_SEY = /\b(?:an?|some)\s+(?:hard|solid|unknown|unseen|unidentified|invisible|strange|mysterious|heavy|large|huge|massive|sharp)\s+(?:surface|object|thing|obstacle|barrier|force|item|structure)\b|\bsomething\s+(?:hard|solid|heavy|sharp|cold|strange|big|huge|metallic)\b/i;
+const ADSIZ_SEY = /\b(?:an?|some)\s+(?:hard|solid|unknown|unseen|unidentified|invisible|strange|mysterious|heavy|large|huge|massive|sharp)\s+(?:surface|object|thing|obstacle|barrier|force|item|structure)\b(?!\s+of\b|,\s+(?:an?|the)\b)|\bsomething\s+(?:hard|solid|heavy|sharp|cold|strange|big|huge|metallic)\b/i;
 // Gerçek modelden: dünyada mağara ağzı sağdayken "swings the rope from right to left toward the dark cavern entrance". Kahraman hedefin
 // ters yanına giderse sonraki sahnede yön değiştirmiş görünür: yön, hedefin dünyada yazıldığı yandan kurulur.
 const YANI = /\b(?:on|to|at|along|in|fills?|covers?)\s+(?:the\s+|its\s+)?(?:far\s+|whole\s+|entire\s+)?(left|right)\b(?:\s+side)?/i;
@@ -1050,8 +1050,9 @@ function hedefinYani(dunya, ad) {
 }
 const yonDuzelt = (metin, dunya) =>
   metin.replace(HEDEFE, (tam, once, h1, h2, sonra) => {
-    const ad = (h1 || h2).split(HEDEF_SONU)[0].split(/\s+/).at(-1).replace(/[^\w-]/g, "");
-    const yan = ad && hedefinYani(dunya, ad);
+    const hedef = (h1 || h2).split(HEDEF_SONU)[0].replace(/[^\w\s-]/g, "").trim().split(/\s+/);
+    // "Toward the red boat": iki yanda iki tekne varsa sıfatıyla aranır.
+    const yan = hedef.at(-1) && (hedefinYani(dunya, hedef.at(-1)) || (hedef.length > 1 && hedefinYani(dunya, hedef.slice(-2).join(" "))));
     return yan ? tam.replace(once || sonra, yan === "left" ? "right to left" : "left to right") : tam;
   });
 function yerleriKur(sahneler, dunya, karakter, ikinci) {
@@ -1224,15 +1225,15 @@ const ifadesiz = (tarif) =>
     .join(". ");
 // Gerçek modelden: "a teenage boy, pale face, wide terrified eyes" sabit tarifte kalınca kurtarılan kardeş finalde de dehşet içinde çizilir.
 const DUYGU = "(?:terrified|frightened|scared|fearful|desperate|determined|worried|anxious|panicked|sad|sorrowful|tearful|teary|angry|furious|joyful|happy|hopeful|haunted|pleading|startled|shocked)";
-const DUYGU_SIFAT = new RegExp(`\\b(?:(?:wide|huge)[\\s,-]+(?:and\\s+)?)?${DUYGU}(?:(?:,\\s*|\\s+)(?:and\\s+)?${DUYGU})*\\s+(?=(?:[\\w-]+\\s+){0,2}(?:eyes|face|expression|gaze|look|smile)\\b)`, "gi");
-const BOS_YUZ = /(?:,\s*(?:and\s+)?(?:with\s+)?|\s+with\s+)(?:an?\s+|his\s+|her\s+|its\s+)?(?:eyes|face|expression|gaze|look|smile)(?=\s*[,.]|\s*$)/gi;
+const DUYGU_SIFAT = new RegExp(`\\b(?:(?:wide|huge)[\\s,-]+(?:and\\s+)?)?${DUYGU}(?:(?:,\\s*|\\s+)(?:and\\s+)?${DUYGU})*,?\\s+(?!(?:his|her|its|their|an?|the|with)\\s)(?=(?:[\\w-]+,?\\s+){0,2}(?:eyes|face|expression|gaze|look|smile)\\b)`, "gi");
+const BOS_YUZ = /(?:,\s*(?:and\s+)?(?:with\s+)?|\s+with\s+)(?:an?\s+|his\s+|her\s+|its\s+)?(?:eyes|face|expression|gaze|look|smile)(?=\s*[,.]|\s+and\b(?!\s+(?:hands?|arms?|neck|body|chest|hair|paws?)\b)|\s*$)/gi;
 const DUYGULU_BAS = new RegExp(`^(an?|the)\\s+(?:${DUYGU}(?:,\\s*|\\s+and\\s+|\\s+))+(?=(\\w))`, "i");
 const duygusuz = (tarif) =>
   ifadesiz(
     tarif
       .replace(DUYGULU_BAS, (_, a, h) => (/^the$/i.test(a) ? a : a[0] + (/[aeiou]/i.test(h) ? "n" : "")) + " ")
       .replace(DUYGU_SIFAT, "")
-      .replace(/\bwith (?:an? )?(?:eyes|face|expression|gaze|look|smile) and /gi, "with ")
+      .replace(/\bwith (?:an? )?(?:eyes|face|expression|gaze|look|smile)(?:,(?: and)?| and) (?!(?:he|she|it|they|in|on|at|his|her|its|hands?|arms?|neck|body|chest|wear\w*|cover\w*|dress\w*)\b)/gi, "with ")
       .replace(DONUK_IFADE, "$1")
       .replace(DUYGU_EKI, "")
       .replace(BOS_YUZ, ""),
