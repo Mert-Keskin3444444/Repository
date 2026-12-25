@@ -14,6 +14,7 @@ import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
 import { diziKomutu, diziYaniti } from "./dizi.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { ornekHikaye } from "./ornek.js";
 
 const RUNPOD_GQL = "https://api.runpod.io/graphql";
 const NETWORK_VOLUME_ID = "esp5gmxb9r";
@@ -276,41 +277,76 @@ const yayinAdi = (y) => (y === "video" ? "🖥 Video (16:9)" : "📱 Short (9:16
 // ardından gelen senaryo isteğini 120b reddediyordu (429) ve hikâyeyi hep küçük model yazıyordu.
 const YARDIMCI_MODELLER = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"];
 const YAZAR_MODELLER = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+// Bütün video konudan çıkar. Aynı istekle denendi: 20b on iki konunun dokuzunu anlamsız yazdı ("Bir eski çaykara çorap, dağ geçidinde
+// buzlu bir patikadan düşürmeden geçer"), bu yüzden konu listesinde yalnız yedektir.
+const KONU_MODELLER = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+// Worker'ın kendi AI bağlantısından çalışır: hakkı Groq'un dakikalık sınırından ayrı ve ücretsizdir, Türkçesi temizdir.
+const CF_GEMMA = "@cf/google/gemma-4-26b-a4b-it";
+// Groq'un 8000 token'lık dakikasına sığmayan düşünme payı burada var: hikâyeyi önce düşünüp sonra yazar.
+const CF_120B = "@cf/openai/gpt-oss-120b";
+// Bundan uzun bütçe yalnız zamanlayıcının hazırlığında verilir: karşıda bekleyen yoktur, dolan dakikalık hak beklenir.
+const SABIR_MS = 60000;
+const uyu = (ms) => new Promise((r) => setTimeout(r, ms));
+async function modelCagir(env, govde, ms) {
+  if (!govde.model.startsWith("@cf/")) {
+    const r = await fetch(GROQ_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(ms),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
+      body: JSON.stringify(govde),
+    });
+    const d = await r.json();
+    return { metin: d?.choices?.[0]?.message?.content, hata: r.ok === false ? r.status : 0, bekle: Number(r.headers?.get?.("retry-after")) || 0 };
+  }
+  const { model, messages, temperature, max_tokens, response_format } = govde;
+  const cevap = env.AI.run(model, model === CF_120B
+    ? { messages, temperature, max_tokens: 12000 }
+    : { messages, temperature, response_format, max_completion_tokens: max_tokens, chat_template_kwargs: { enable_thinking: false } });
+  let sayac;
+  const sure = new Promise((_, red) => { sayac = setTimeout(() => red(Object.assign(new Error("süre"), { name: "TimeoutError" })), ms); });
+  const d = await Promise.race([cevap, sure]).finally(() => clearTimeout(sayac));
+  // Modele göre üç ayrı yanıt biçimi var; düz metin JSON'un çevresine çit ya da açıklama koyabiliyor.
+  const metin = d?.choices?.[0]?.message?.content ?? d?.response ?? d?.output?.flatMap((x) => (x?.type === "message" ? x.content || [] : [])).map((x) => x?.text || "").join("");
+  return { metin: typeof metin === "string" ? metin.slice(metin.indexOf("{"), metin.lastIndexOf("}") + 1) : JSON.stringify(metin ?? null), hata: 0, bekle: 0 };
+}
 // Groq'tan JSON ister; model/süre hatasında sıradakine geçer, toplam bütçeyi aşmaz.
 async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7, gecerli = Boolean, butce = AI_BUTCE_MS, modeller = YARDIMCI_MODELLER, iz = [], basaran = () => {} } = {}) {
   if (!env.GROQ_API_KEY) return null;
   const bitis = Date.now() + butce;
   // Groq ücretsiz sınırı: istek + istenen yanıt dakikada 8000 token'ı aşarsa istek hiç işlenmez (413). Türkçe ≈ 2,9 harf/token.
   const enCok = Math.min(maxTokens, 7900 - Math.ceil((system.length + user.length) / 2.9));
-  for (const model of modeller) {
+  const sabirli = butce > SABIR_MS;
+  const sira = modeller.filter((m) => !m.startsWith("@cf/") || env.AI);
+  const beklenen = new Set();
+  for (let model = sira.shift(); model; model = sira.shift()) {
     const kalan = bitis - Date.now();
     if (kalan < 2000) break;
     const bas = Date.now();
     const yaz = (sonuc) => iz.push(`${model.split("/").at(-1)} ${((Date.now() - bas) / 1000).toFixed(1)}sn ${sonuc}`);
     try {
-      const r = await fetch(GROQ_URL, {
-        method: "POST",
-        signal: AbortSignal.timeout(Math.min(14000, kalan)),
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: user },
-          ],
-          temperature,
-          max_tokens: enCok,
-          response_format: { type: "json_object" },
-          // Düşünme token'ları çıktı sınırını yiyip metni yarıda kesiyor: "medium" ile hikâye turu 4000 token'ı sözcük saymaya harcadı, yanıt boş kaldı.
-          reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
-        }),
-      });
-      const d = await r.json();
-      const p = JSON.parse(d?.choices?.[0]?.message?.content || "null");
+      const { metin, hata, bekle } = await modelCagir(env, {
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        temperature,
+        max_tokens: enCok,
+        response_format: { type: "json_object" },
+        // Düşünme token'ları çıktı sınırını yiyip metni yarıda kesiyor: "medium" ile hikâye turu 4000 token'ı sözcük saymaya harcadı, yanıt boş kaldı.
+        reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
+      }, Math.min(sabirli ? 150000 : 14000, kalan));
+      if (hata === 429 && sabirli && !beklenen.has(model) && bekle <= 65 && kalan > 70000) {
+        beklenen.add(model);
+        sira.unshift(model);
+        await uyu((bekle || 60) * 1000);
+        continue;
+      }
+      const p = JSON.parse(metin || "null");
       // Model paketi bazen tek anahtarın içine sarar: {"video": {...}}
       const icerik = p && !Array.isArray(p) && Object.keys(p).length === 1 ? Object.values(p)[0] : null;
       const sonuc = gecerli(p) || (icerik && typeof icerik === "object" && !Array.isArray(icerik) ? gecerli(icerik) : null);
-      yaz(sonuc ? "tamam" : r.ok === false ? `hata ${r.status}` : "geçersiz");
+      yaz(sonuc ? "tamam" : hata ? `hata ${hata}` : "geçersiz");
       if (sonuc) {
         basaran(model);
         return sonuc;
@@ -465,7 +501,7 @@ async function fikirUret(env, tarzKey, adet, sure) {
       `\n\nHer konu: 12-28 kelimelik tek cümle; belirli bir kahraman, belirli bir mekân, kahramanın ulaşmak istediği somut bir AMAÇ, önüne çıkan gözle görülür bir ENGEL veya zamana karşı yarış ve sonunu merak ettiren bir dönüm noktası içersin. ${sure} saniyede tamamen görüntüyle anlatılabilsin. ` +
       "Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. Konular birbirine benzemesin. " + KONU_OLCUSU + FARKLILIK + "\n" +
       `Şu eski konulara da benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"fikirler":["...", ...]}`,
-    { maxTokens: 1500, temperature: 1, butce: 11000, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
+    { maxTokens: 1500, temperature: 1, butce: 11000, modeller: KONU_MODELLER, gecerli: (x) => (Array.isArray(x?.fikirler) && x.fikirler.length ? x.fikirler : null) }
   );
   const secilen = [];
   const sayfa = bosDizin();
@@ -520,6 +556,26 @@ async function kanalDersiYenile(env) {
 const KARAR_PUANLARI = ["kanca", "merak", "duygu", "gorsellik", "paylasim", "cekim"];
 async function ajansKarari(env, butce, bicim = "") {
   const yayin = bicim || (await sihirbazAyar(env)).yayin;
+  return (await hazirKarar(env, yayin)) || kararVer(env, butce, yayin);
+}
+
+// Adayı yazan model kendi konusuna hep 8-9 verir: mantığını, Türkçesini ve çekilebilirliğini başka bir model sınar, seçtiğini düzeltir.
+const konuJurisi = (env, adaylar, butce, iz) =>
+  groqJson(
+    env,
+    "Sen acımasız bir senaryo editörüsün; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
+    `Kısa video için ${adaylar.length} konu adayı:\n${adaylar.map((a, i) => `${i + 1}. ${a.fikir}`).join("\n")}\n\n` +
+      "Her adayı şu dört soruyla sına:\n" +
+      "1. Kahramanın yaptığı iş amacına gerçekten yarıyor mu, sebep ile sonuç tutuyor mu? (YANLIŞ: karşı kıyıya geçmek için pusulasını kuyuya atan balıkçı)\n" +
+      "2. On yaşındaki çocuk tek okuyuşta anlıyor mu? Anlamsız, uydurma ya da yanlış ekli sözcük var mı?\n" +
+      "3. Amaç, engel ve dönüm noktası gözle görülüyor, bütün bedenle yapılan işlerle çekilebiliyor mu?\n" +
+      "4. İzleyici sonunu neden beklesin: kaybedilecek şey belli mi, sıra dışı bir ayrıntı var mı?\n" +
+      "En sağlamını seç ve kusurunu gider: kahramanı, yeri ve olayı koru, 15-30 kelimelik tek akıcı Türkçe cümleyle yeniden yaz; sürpriz sonu söyleme, yalnız merak ettir. Hepsi mantıksızsa secim 0 olsun.\n" +
+      `JSON: {"elestiri": [her aday için en çok 12 kelimelik en büyük kusur], "secim": 0-${adaylar.length}, "fikir": "...", "neden": "bu video neden sonuna kadar izlenir, tek kısa cümle"}`,
+    { maxTokens: 900, temperature: 0.4, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (x) => (x?.secim === 0 || (adaylar[x?.secim - 1] && kelimeSay(tekSatir(x.fikir)) >= 8) ? x : null) }
+  );
+
+async function kararVer(env, butce, yayin, iz = []) {
   const hafiza = await konuHafizasi(env);
   const { gecmis, dizin } = hafiza;
   const kaliplar = karistir(KALIPLAR).slice(0, 4);
@@ -543,10 +599,25 @@ async function ajansKarari(env, butce, bicim = "") {
       "Gerçek kişi, marka, telifli karakter, ekranda okunması gereken yazı ve uydurma bilgi olmasın.\n" +
       (ders?.metin || "") +
       `Şu eski konulara benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"adaylar":[...]}`,
-    { maxTokens: 1600, temperature: 1, butce, gecerli: yeniAdaylar }
+    { maxTokens: 1600, temperature: 1, butce, iz, modeller: butce > SABIR_MS ? ["openai/gpt-oss-120b", CF_GEMMA, "qwen/qwen3.8-27b"] : KONU_MODELLER, gecerli: yeniAdaylar }
   );
-  const toplam = (a) => KARAR_PUANLARI.reduce((t, k) => t + (Number(a?.puan?.[k]) || 0), 0) - (COK_KULLANILAN.test(a.fikir) ? 15 : 0) - (OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr")) ? 15 : 0);
-  const secilen = (adaylar || []).sort((a, b) => toplam(b) - toplam(a))[0];
+  const kalip = (a) => COK_KULLANILAN.test(a.fikir);
+  const okunur = (a) => OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr"));
+  const toplam = (a) => KARAR_PUANLARI.reduce((t, k) => t + (Number(a?.puan?.[k]) || 0), 0) - (kalip(a) ? 15 : 0) - (okunur(a) ? 15 : 0);
+  let secilen = (adaylar || []).sort((a, b) => toplam(b) - toplam(a))[0];
+  if (butce > SABIR_MS) {
+    // Yazısı okunmadan anlaşılmayan konu videoda çekilemez: editöre hiç gösterilmez. Yıpranmış kalıbı editör yeniden yazabilir.
+    const uygun = (adaylar || []).filter((a) => !okunur(a));
+    const juri = uygun.length ? await konuJurisi(env, uygun, butce, iz) : null;
+    if (!juri?.secim) return null; // zamanlayıcının acelesi yok: sağlam konu çıkmadıysa sonraki turda yenisi aranır
+    // Editör numarayı karıştırabiliyor (gerçek model "3" deyip dördüncüyü düzeltti): tarzı ve süresi, cümlesine en çok benzeyen adaydan alınır.
+    const kok = (x) => new Set((x.toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
+    const son = kok(juri.fikir);
+    const benzer = (a) => [...kok(a.fikir)].filter((k) => son.has(k)).length;
+    const numarali = uygun[juri.secim - 1];
+    secilen = { ...uygun.reduce((en, a) => (benzer(a) > benzer(en) ? a : en), numarali), fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
+    if (kalip(secilen) || okunur(secilen)) return null;
+  }
   if (!secilen) {
     const [f] = await fikirUret({ ...env, GROQ_API_KEY: "" }, "", 1, 15);
     return { ...f, sure: 15, yayin, neden: "" };
@@ -562,6 +633,73 @@ async function ajansKarari(env, butce, bicim = "") {
     yayin,
     neden: tekSatir(secilen.neden).slice(0, 200),
   };
+}
+
+// Rastgele'nin senaryosu önceden hazırlanır. Düğmeye basılınca yazılan senaryo 25 saniyeye ve Groq'un dakikalık hakkına sığmak zorundaydı:
+// konuyu en zayıf model seçiyor, düzeltme turları yarım kalıyordu. Zamanlayıcı acele etmeden yazar, basınca en kusursuzu hemen gelir.
+const HAZIR_ADET = 3;
+// Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.000, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
+// ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
+const HAZIR_GUNLUK_DENEME = 7;
+const HAZIR_OMUR_MS = 7 * GUN_MS;
+const hazirOku = async (env) => {
+  const [h, verilen] = await Promise.all([kvGet(env, "hazir_rastgele", null, "json"), kvGet(env, "hazir_verilen", [], "json")]);
+  const kod = kodIzi();
+  // Kurallar değişince eski kurallarla yazılmış senaryo kullanılmaz. KV başka bölgede bir dakika eski kalabilir: zamanlayıcının
+  // geri yazdığı eski listeden aynı senaryo ikinci kez verilmesin.
+  return { gun: "", deneme: 0, son: "", ...h, verilen, liste: (h?.liste || []).filter((x) => x.kod === kod && Date.now() - x.ts < HAZIR_OMUR_MS && !verilen.includes(x.ts)) };
+};
+// Senaryoyu biçimleyen bütün kurallar. Bir kez hesaplanır: ücretsiz planda isteğin işlemci hakkı 10 ms.
+let kodIziHafiza = "";
+const kodIzi = () => {
+  if (kodIziHafiza) return kodIziHafiza;
+  const kurallar = [
+    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
+    sahnePromptu, yerleriKur, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
+    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
+  ].join("");
+  let t = 7;
+  for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
+  return (kodIziHafiza = t.toString(36));
+};
+// Senaryoyu değiştiren ayarlar; biri farklıysa hazır senaryonun yalnız konusu kullanılır.
+const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.sahne, ayar.karakter || "", sabitTon(ayar), ayar.kurgu || ""]);
+const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
+async function hazirKarar(env, yayin) {
+  if (!env.CHAT_MEMORY) return null;
+  const h = await hazirOku(env);
+  const [x] = h.liste.filter((k) => k.karar.yayin === yayin).sort((a, b) => a.paket.kusurlar.length - b.paket.kusurlar.length || a.ts - b.ts);
+  if (!x) return null;
+  const { verilen, ...kalan } = h;
+  try {
+    await env.CHAT_MEMORY.put("hazir_verilen", JSON.stringify([...verilen, x.ts].slice(-20)));
+    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ ...kalan, liste: h.liste.filter((k) => k !== x) }));
+  } catch {
+    return null; // listeden düşülemeyen senaryo ikinci kez gelirdi
+  }
+  hazirPaketler.set(x.karar.fikir, x);
+  return x.karar;
+}
+/** Zamanlayıcının her turunda en çok bir senaryo hazırlar; kuyruğa ve pod'a dokunmaz. */
+async function hazirla(env) {
+  if (!env.CHAT_MEMORY || !env.GROQ_API_KEY) return;
+  const ayar = await sihirbazAyar(env);
+  const ayarla = (karar) => ({ ...ayar, sure: karar.sure, yayin: karar.yayin, sahne: Math.ceil(karar.sure / PARCA_SN) });
+  const h = await hazirOku(env);
+  const gun = new Date().toISOString().slice(0, 10);
+  const deneme = h.gun === gun ? h.deneme : 0;
+  if (h.liste.filter((x) => x.imza === hazirImza(ayarla(x.karar))).length >= HAZIR_ADET || deneme >= HAZIR_GUNLUK_DENEME) return;
+  const yaz = async (son, yeni = []) => {
+    const simdi = await hazirOku(env); // yazılırken Rastgele'ye basılmış olabilir
+    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun, deneme: deneme + 1, son, liste: [...simdi.liste, ...yeni].slice(-2 * HAZIR_ADET) }));
+  };
+  await yaz("yazılıyor");
+  const iz = [];
+  const karar = await kararVer(env, 150000, ayar.yayin, iz);
+  if (!karar) return yaz(`konu çıkmadı; ${iz.join("; ")}`);
+  const paket = await uretimPaketi(env, karar.fikir, karar.tarz, ayarla(karar), 420000);
+  const ozet = `${paket ? `${paket.kusurlar.length} kusur${paket.kusurlar.length ? ` (${paket.kusurlar.join(", ")})` : ""}` : "senaryo çıkmadı"}; ${[...iz, paket?.ai_izi].filter(Boolean).join("; ")}`;
+  await yaz(ozet, paket && paket.kusurlar.length <= 1 ? [{ ts: Date.now(), kod: kodIzi(), imza: hazirImza(ayarla(karar)), karar, paket }] : []);
 }
 
 const PROMPT_MIN_KELIME = 150;
@@ -1281,6 +1419,30 @@ const sigdir = (b) => (b.length <= BASLIK_ENCOK ? b : b.slice(0, BASLIK_ENCOK).m
 
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
+// Düzeltme turu "He" yerine kahramanın bütün tarifini yazabiliyor (gerçek model): tarif zaten her sahnenin başında durur, ikinci kez
+// yazılınca yer yer ve aynı karede iki ayrı kişi çizdirebilir. Eşya ve ikinci kişinin tarifi de kendi adına iner.
+const zamiri = (tarif) => {
+  const bas = tarifBasi(tarif);
+  if (KADIN.test(bas) || /\b(?:girl|she|her)\b/i.test(tarif)) return "she";
+  if (ERKEK.test(bas) || /\b(?:boy|he|his)\b/i.test(tarif)) return "he";
+  return insanMi(tarif) ? `the ${kahramanAdlari(tarif)[0] || "person"}` : "it";
+};
+const ZAMIR_HALI = { he: ["him", "his"], she: ["her", "her"], it: ["it", "its"] };
+function tarifiKisa(metin, tarif, ad) {
+  const govde = tekSatir(tarif).replace(/[.,\s]*$/, "").replace(/^(?:an?|the)\s+/i, "");
+  if (kelimeSay(govde) < 5) return metin;
+  const kacis = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const [nesne, iyelik] = ZAMIR_HALI[ad] || [ad, `${ad}'s`];
+  return metin.replace(new RegExp(`(?:${kacis(ad)},\\s+)?\\b(?:an?|the)\\s+${kacis(govde)}(['’]s\\b)?(?:,(?=\\s+[a-z]))?`, "gi"), (x, ait, yer) => {
+    const once = metin.slice(0, yer);
+    const basta = /(?:^|[.!?]\s+)$/.test(once);
+    // "A wave knocks he over" olmasın: cümlenin ya da yan cümlenin öznesi değilse nesne hâli yazılır.
+    const ozne = basta || (/(?:,|\b(?:while|as|when|and|then|where|until|before|after|because|so|but))\s+$/i.test(once) && /^\s+(?:\w+ly\s+)?\w+s\b/.test(metin.slice(yer + x.length)));
+    const y = ait ? iyelik : ozne ? ad : nesne;
+    return basta ? y[0].toUpperCase() + y.slice(1) : y;
+  });
+}
+
 function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const p = ingilizceSade(ham0);
   const simsekSerbest = simsekKonusu(konu);
@@ -1302,8 +1464,10 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const hamDunya = parcaAt(cumleAt(suz(esitle(renkleriAdla(tekSatir(p?.dunya)))), (c) => !c.includes(",") && GORUNMEZ.test(c)), (x) => GORUNMEZ.test(x)).replace(/\.*$/, "").replace(/^inside\b[\s,:]*/i, "Interior of ").replace(/^elsewhere\b[\s,:]*/i, "");
   const vakit = ilkVakit(hamDunya);
   const vakitsiz = (c) => Boolean(vakit) && vakitler(c).some((v) => v !== vakit);
+  const tarifli = [[stil.karakter || p?.karakter, zamiri(tarif)], ...[p?.ikinci, p?.nesne].filter((k) => k?.ad && k?.tarif).map((k) => [k.tarif, `the ${tekSatir(k.ad).replace(/^(?:the|an?)\s+/i, "")}`])];
+  const kisa = (x) => tarifli.reduce((m, [t, ad]) => tarifiKisa(m, t, ad), tekSatir(x));
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
-    .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(tekSatir(x?.prompt)).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(tekSatir(x?.ara)) }))
+    .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(kisa(x?.prompt)).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(tekSatir(x?.ara)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
     .map((x) => ({ ...x, prompt: tekOlcek(hayvan ? uzaktanTutsun(uzuvsuz(x.prompt)) : x.prompt) }))
@@ -1543,29 +1707,11 @@ const sabitTon = (ayar) => [ayar.ton, ayar.anlatici].find((t) => t && Object.has
 const bicimSatiri = (ayar) =>
   `Biçim: ${ayar.yayin === "short" ? "YouTube Short, dikey 9:16" : "normal YouTube videosu, yatay 16:9"}, ${ayar.sure} saniye, tam ${ayar.sahne} sahne (her biri ${PARCA_SN} sn).\n`;
 
-// Baştan sona çözülmüş tek örnek, kural listesinden çok daha iyi anlaşılıyor: olay ile söz ayrı şey söyler, son söz ipucunu açıklar.
-const ORNEK_HIKAYE =
-  "ÖRNEK (yalnız düzenini ve ritmini al; konusunu, kişilerini, cümlelerini kopyalama). Konu: \"Yaşlı postacı selde çöken köprüden geri döner\"\n" +
-  JSON.stringify({
-    kurgu: {
-      kahraman: "yaşlı postacı", amac: "Köprü çökmeden karşı kıyıdaki eve ulaşmak", engel: "Köprünün tahtaları birer birer suya düşüyor",
-      final_adaylari: ["Aslında boş evde üç yavru kedi onu bekliyordu", "Aslında çantasını üç yavru kediye yer açmak için boşaltmıştı", "Aslında köprüyü çökerten, sırtındaki mektup yüküydü"],
-      final: "Aslında çantasını üç yavru kediye yer açmak için boşaltmıştı", ipucu: "Omzundaki bomboş posta çantası", yanilgi: "İzleyici onun aklını yitirdiğini, boş bir eve boşuna döndüğünü sanır",
-      soru: "Çantasını neden boşalttı?", bedel: "Geç kalırsa su evdeki canlıları alacak", donus: "Eve girdiği anda köprü arkasında tamamen çöker",
-    },
-    anlatici: "sinematik",
-    sahneler: [
-      { olay: "Yaşlı postacı, tahtaları suya düşen köprüde bomboş çantasını göğsüne bastırıp karşı kıyıya doğru koşar.", seslendirme: "Köprü çökerken herkes kaçıyordu, yalnız yaşlı postacı geri koştu!" },
-      { olay: "Köprü arkasında çökerken postacı beline kadar yükselen suyu yara yara karanlık evin kapısına ulaşır.", seslendirme: "O evde yıllardır kimse yaşamıyordu, peki çantasındaki mektupları neden suya atmıştı?" },
-      { olay: "Postacı su basan evden çıkıp yamaca tırmanır, kıpırdayan çantasından üç yavru kedi başını uzatır.", seslendirme: "Mektupları, orada unutulan üç yavru kediye yer açmak için atmıştı." },
-    ],
-  }) + "\n\n";
-
 function hikayeIstegi(konu, stil, ayar) {
   const n = ayar.sahne;
   const ton = sabitTon(ayar);
   return (
-    (n > 1 ? ORNEK_HIKAYE : "") +
+    (n > 1 ? ornekHikaye(ton, tarzAnahtari(stil)) : "") +
     `Şimdi SENİN konun: "${konu}"\n` +
     (stil
       ? `Tarz: ${stil.ad} (${stil.yon})\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
@@ -1651,7 +1797,28 @@ function hikayeDogrula(p, n) {
   return { ...p, kurgu, sahneler: sahneler.slice(0, n) };
 }
 
+// Aynı konudan yazılmış iki hikâyenin sağlamı. Editör kararsız kalırsa düşünerek yazılan ilk hikâye kalır.
+async function hikayeSec(env, konu, hikayeler, iz) {
+  const oku = (h) => `Final: ${h.kurgu?.final}\nİpucu: ${h.kurgu?.ipucu}\n${h.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}`;
+  const x = await groqJson(
+    env,
+    "Sen acımasız bir senaryo editörüsün. SADECE geçerli JSON döndür.",
+    `Konu: "${konu}"\nAynı konudan iki hikâye:\n\n${hikayeler.map((h, i) => `HİKÂYE ${i + 1}\n${oku(h)}`).join("\n\n")}\n\n` +
+      "İkisini şu sorularla karşılaştır:\n" +
+      "1. Final gerçekten şaşırtıyor ve bir duygu bırakıyor mu, yoksa sıradan bir açıklama mı (\"makine bozukmuş\", \"rüzgârmış\")?\n" +
+      "2. Final olabilir bir şey mi, ilk sahnedeki ipucu onu gerçekten açıklıyor mu?\n" +
+      "3. Sözler tek başına okununca anlaşılan, kusursuz Türkçeyle yazılmış tek bir hikâye mi; son söze kadar sonu saklıyor mu?\n" +
+      "4. Görüntülerde her sahnede başka ve büyüyen bir hareket var mı?\n" +
+      'JSON: {"kusur1": 1. hikâyenin en büyük kusuru (en çok 15 kelime), "kusur2": 2. hikâyenin en büyük kusuru (en çok 15 kelime), "secim": 1 veya 2}',
+    { maxTokens: 500, temperature: 0.2, butce: SABIR_MS + 1000, iz, modeller: [CF_GEMMA, "openai/gpt-oss-20b"], gecerli: (k) => (hikayeler[k?.secim - 1] ? k : null) }
+  );
+  return hikayeler[(x?.secim || 1) - 1];
+}
+
 async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
+  const hazir = hazirPaketler.get(konu);
+  hazirPaketler.delete(konu); // "Yeniden Yaz" aynı konuyu gerçekten yeniden yazdırır
+  if (hazir?.imza === hazirImza(ayar)) return hazir.paket;
   const bitis = Date.now() + butce;
   const secili = tarzBul(tarz) || (/(^|\s)Pıt(?![\p{L}])/u.test(konu) ? TARZLAR.fener : null);
   // Dizinin sonraki bölümünde kahraman tarifi önceki bölümden aynen gelir, AI yeniden yazmaz.
@@ -1660,16 +1827,24 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   // Yazan modelin dakikalık hakkı biter: sonraki tur ötekilerle başlar.
   const sirala = (ilk, yoran) => [...ilk.filter((m) => m !== yoran), yoran].filter(Boolean);
   let yazan = "";
-  const hikaye = await groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar), {
-    maxTokens: 4000,
-    temperature: 0.8,
-    // Görüntü turuna en az 8 sn kalsın.
-    butce: Math.max(butce - 8000, butce / 2),
-    modeller: YAZAR_MODELLER,
-    iz,
-    basaran: (m) => { yazan = m; },
-    gecerli: (p) => hikayeDogrula(p, ayar.sahne),
-  });
+  const sabirli = butce > SABIR_MS;
+  const yazdir = (modeller, sure) =>
+    groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar), {
+      maxTokens: 4000,
+      temperature: 0.8,
+      butce: sure,
+      modeller,
+      iz,
+      basaran: (m) => { yazan = m; },
+      gecerli: (p) => hikayeDogrula(p, ayar.sahne),
+    });
+  let hikaye;
+  if (sabirli) {
+    // Acelesi olmayan hazırlıkta aynı konu iki kez yazılır, sağlamını başka bir model seçer.
+    const ilk = await yazdir([CF_120B, ...YAZAR_MODELLER], butce / 3);
+    const ikinci = await yazdir(YAZAR_MODELLER, butce / 4);
+    hikaye = ilk && ikinci ? await hikayeSec(env, konu, [ilk, ikinci], iz) : ilk || ikinci;
+  } else hikaye = await yazdir(YAZAR_MODELLER, Math.max(butce - 8000, butce / 2)); // görüntü turuna en az 8 sn kalsın
   if (!hikaye) return null;
   if (sabitTon(ayar)) hikaye.anlatici = sabitTon(ayar);
   const stil = sabitle(secili || OTO_TARZLAR[tekSatir(hikaye.tarz).toLowerCase()] || TARZLAR.sinematik);
@@ -1698,7 +1873,8 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   });
   if (!paket) return null;
   const denetli = await tutarlilikDenetimi(env, ham, konu, ayar, paket.stil, paket.kusurlar, bitis - Date.now() - SOZ_PAYI_MS, iz, sirala(["openai/gpt-oss-20b", "qwen/qwen3.8-27b"], cizen));
-  const son = await sozleriDuzelt(env, konu, denetli ? { ...denetli, anlatici: paket.anlatici || denetli.anlatici } : paket, bitis - Date.now(), iz, hikaye.kurgu);
+  let son = await sozleriDuzelt(env, konu, denetli ? { ...denetli, anlatici: paket.anlatici || denetli.anlatici } : paket, bitis - Date.now(), iz, hikaye.kurgu);
+  for (let i = 0; sabirli && son.kusurlar.length && i < 2; i++) son = await sozleriDuzelt(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu);
   // AI düzeltmeye yetişemezse soru olmayan cümle yine de soru tonuyla okunmasın.
   return { ...son, ai_izi: iz.join("; "), sahneler: son.sahneler.map((x) => (sahteSoru(x.seslendirme) ? { ...x, seslendirme: x.seslendirme.replace(/\?(["”’]?)$/, ".$1") } : x)) };
 }
@@ -3942,8 +4118,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi, yayin_modu] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env)]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu });
+      const [koruma, dogrulandi, yayin_modu, hazir] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env)]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, hazir_senaryo: hazir.liste.length, hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
@@ -4101,5 +4277,6 @@ export default {
     } catch {
       // Self-heal nöbetçisi sessizce geçilir
     }
+    await hazirla(env).catch(() => {}); // dakikalar sürebilir: en sonda
   },
 };

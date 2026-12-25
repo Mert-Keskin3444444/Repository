@@ -281,7 +281,8 @@ test("günlük rapor günde bir kez gelir, kapalıysa ve güncellemenin ilk gün
   const ilk = kur({ kv: { panel_ayar: ay } });
   await ilk.zaman();
   assert.equal(raporlar(ilk), 0);
-  const b = kur({ kv: { panel_ayar: ay, panel_durum: { rapor: "2026-01-01", hatirlat: "2026-01-01" } } });
+  // Senaryo hazırlığının günlük hakkı dolu: burada yalnız raporun yazmaları sayılır.
+  const b = kur({ kv: { panel_ayar: ay, panel_durum: { rapor: "2026-01-01", hatirlat: "2026-01-01" }, hazir_rastgele: { gun: new Date().toISOString().slice(0, 10), deneme: 9, liste: [] } } });
   await b.zaman();
   await b.zaman();
   assert.equal(raporlar(b), 1);
