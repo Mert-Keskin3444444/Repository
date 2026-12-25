@@ -110,3 +110,19 @@ def test_hayvan_yuzune_dokunulmaz(tmp_path, monkeypatch):
     monkeypatch.setattr(y, "ag_yukle", lambda yol: pytest.fail("hayvan için ağ yüklendi"))
     n = y.YuzNet(yol, 320, 320, cihaz="cpu")
     assert n.kare == 0 and torch.equal(n.yerine_koy(torch.ones(1, 3, 640, 640), 0), torch.ones(1, 3, 640, 640))
+
+
+def test_hayvanlar_insanin_yerini_kapmaz(tmp_path, monkeypatch):
+    yol = str(tmp_path / "k.mp4")
+    y_ = cv2.VideoWriter(yol, cv2.VideoWriter_fourcc(*"mp4v"), 24, (640, 320))
+    for _ in range(12):
+        y_.write(_doku(320, 640))
+    y_.release()
+    hayvan = [_bulgu(80 + 120 * i, 100, 60) for i in range(3)]
+    bulgu = [np.stack(hayvan + [_bulgu(500, 200, 60)] * (n > 1)) for n in range(12)]       # insan en kısa iz, sırada sonda
+    monkeypatch.setattr(y, "yuzleri_bul", lambda *a: bulgu)
+    monkeypatch.setattr(y, "_dosya", lambda ad, *_: ad)
+    monkeypatch.setattr(y, "ag_yukle", lambda yol: torch.nn.Identity())
+    paylar = iter([0.9, 0.9, 0.9, 0.1])
+    monkeypatch.setattr(y, "hayvan_payi", lambda *_: next(paylar))
+    assert sorted(y.YuzNet(yol, 640, 320, cihaz="cpu").yama) == list(range(2, 12))

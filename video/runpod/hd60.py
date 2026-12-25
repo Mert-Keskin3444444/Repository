@@ -335,7 +335,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
     agirlik, olcek, _uyari = esrgan_agirligi(hedef if hedef is not None else "4k")
     top = int(os.environ.get("MERT_ESRGAN_TOP") or ESRGAN_KARE_TOPU[olcek])
     print(f"[i] ESRGAN {olcek} ({os.path.basename(agirlik)}), parti {top} kare")
-    yuz = yuz_net_kur() if a.yuz_net else None
+    yuz, yuz_hata = yuz_net_kur() if a.yuz_net else None, []
     m = ag_yukle(agirlik).cuda().eval().half()
     # Kanal en içte: aynı ağ, A40'ta saniyede 6,4 yerine 8,8 kare; fark yuvarlama kadar (ortalama 0,03 renk basamağı)
     getattr(m, "model", m).to(memory_format=torch.channels_last)
@@ -386,8 +386,12 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
         b = torch.from_numpy(fr).cuda(k, non_blocking=True)
         b = b.permute(0, 3, 1, 2)[:, [2, 1, 0]].half() / 255.
         y = buyut(ag, b)
-        if yuz is not None:
-            y = yuz.yerine_koy(y, ilk)
+        if yuz is not None and not yuz_hata:
+            try:
+                y = yuz.yerine_koy(y, ilk)
+            except Exception as e:      # yüz eki bütün büyütmeyi düşürmesin: kalan kareler yüzsüz sürer
+                yuz_hata.append(e)
+                print(f"[!] Yüz netleştirme {ilk}. karede bırakıldı ({type(e).__name__}: {e})", flush=True)
         if renk is not None:
             if torch.device(renk.cihaz) != y.device:
                 renk.to(y.device)
@@ -436,7 +440,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
               + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if DOGRUDAN and renk_vf() else 'yok'}"
               + f" | boru {'yuv420p' if yuv else 'rgb24'}")
         if a.yuz_net:
-            print(f"YUZ_NET={yuz.kare if yuz is not None else -1}")     # netleştirilen yüz karesi; -1 = çalışmadı
+            print(f"YUZ_NET={yuz.kare if yuz is not None and not yuz_hata else -1}")     # netleştirilen yüz karesi; -1 = çalışmadı
         print("HD60_ZAMAN=" + ",".join(f"{k}:{v:.1f}" for k, v in sure.items()))
     if rc != 0 or kirik:
         raise subprocess.CalledProcessError(rc or 1, "ffmpeg")

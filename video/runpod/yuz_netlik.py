@@ -335,6 +335,16 @@ def ayrinti_birlestir(girdi: np.ndarray, onarilan: np.ndarray) -> np.ndarray:
         return np.stack(list(havuz.map(kare, range(len(girdi)))))
 
 
+def _yer_ayir(isler: list, sayi: int) -> list:
+    """Aynı karede en çok sayi yüz kalır, önce uzun izler. iş: (ilk kare, hizalama, güç, kareler, {kare: kırpık})."""
+    secilen = []
+    for ilk, m, guc, dolu, kirpik in isler:
+        dolu = {n for n in dolu if sum(n in x[3] for x in secilen) < sayi}
+        if len(dolu) >= EN_KISA_IZ:
+            secilen.append((ilk, m, guc, dolu, {n: k for n, k in kirpik.items() if n in dolu}))
+    return secilen
+
+
 class YuzNet:
     """Videodaki küçük yüzleri önden onarır; yerine_koy büyütülmüş kareye yazar."""
 
@@ -346,10 +356,8 @@ class YuzNet:
         isler = []
         for iz in sorted(yuz_izleri(yuzleri_bul(_kareler(video), w, h), kesmeler), key=len, reverse=True):
             ilk, m, guc = iz_yolu(iz)
-            dolu = [n for n in range(len(guc)) if guc[n] > 0.02 and sum(ilk + n in x[3] for x in isler) < YUZ_SAYISI]
-            if len(dolu) >= EN_KISA_IZ:
-                isler.append((ilk, m, guc, {ilk + n for n in dolu}, {}))
-        self.kare = sum(len(x[3]) for x in isler)
+            isler.append((ilk, m, guc, {ilk + n for n in np.flatnonzero(guc > 0.02).tolist()}, {}))
+        isler, self.kare = _yer_ayir(isler, 2 * YUZ_SAYISI), 0      # hayvanlar elenince insanlara yer kalsın
         if not isler:
             return
         for no, k in enumerate(_kareler(video)):
@@ -361,7 +369,8 @@ class YuzNet:
         insan = [x for x in isler if hayvan_payi(ornek(x[4]), cihaz) < HAYVAN]
         if len(insan) < len(isler):
             print(f"[i] Yüz netleştirme: {len(isler) - len(insan)} yüz hayvan görünüyor, dokunulmadı", flush=True)
-        isler, self.kare = insan, sum(len(x[3]) for x in insan)
+        isler = _yer_ayir(insan, YUZ_SAYISI)
+        self.kare = sum(len(x[3]) for x in isler)
         if not isler:
             return
         yari = torch.device(cihaz).type == "cuda"
