@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
+import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
 const worker = (await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js")).default;
 const { ornekHikaye } = await import("../video/telegram/ornek.js");
@@ -25,9 +26,9 @@ const paket = (n) => ({
   sahneler: Array.from({ length: n }, (_, i) => sahne(i + 1)),
 });
 
-function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, tgEdit, ytAciklama = "D" } = {}) {
+function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, runpodHata = {}, eskiYol = () => ({ errors: [{ message: "pod not found" }] }), tgEdit, ytAciklama = "D" } = {}) {
   const store = new Map(Object.entries(kv));
-  const kayit = { tg: [], gql: [], groq: [], yt: [] };
+  const kayit = { tg: [], runpod: [], groq: [], yt: [] };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: ID, RUNPOD_API_KEY: "K", GROQ_API_KEY: "G",
     YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
@@ -48,14 +49,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
       if (metod === "getWebhookInfo") return j({ ok: true, result: { url: "https://w/", max_connections: 40, ...webhook } });
       return j({ ok: true, result: { message_id: 900 } });
     }
-    if (url.includes("runpod.io")) {
-      kayit.gql.push(govde);
-      const q = govde.query;
-      if (q.includes("podFindAndDeploy")) return j({ data: { podFindAndDeployOnDemand: { id: "yeni1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" } } });
-      if (q.includes("podStop")) return j(stopHata ? { errors: [{ message: "pod not found" }] } : { data: { podStop: { id: "x", desiredStatus: "EXITED" } } });
-      if (q.includes("podResume")) return j({ errors: [{ message: "no gpu" }] });
-      return j({ data: { myself: { clientBalance: bakiye, pods } } });
-    }
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, kayit.runpod, { pods, bakiye, hata: { surdur: [409, "no gpu"], ...(stopHata ? { durdur: [404, "pod not found"] } : {}), ...runpodHata }, gql: eskiYol });
     if (url.includes("groq.com")) {
       kayit.groq.push(govde);
       const c = groq?.(govde);
@@ -82,7 +76,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
     api: async (yol, body) => (await worker.fetch(new Request("https://w" + yol, { method: body ? "POST" : "GET", headers: { "x-mert-key": "K" }, body: body && JSON.stringify(body) }), env, {})).json(),
     kuyruk: () => JSON.parse(store.get("uret_kuyruk") || "[]").filter((k) => !JSON.parse(store.get("uret_biten") || "[]").includes(k.id)),
     son: () => kayit.tg.filter((m) => m.text).at(-1),
-    acti: () => kayit.gql.some((g) => /podFindAndDeploy|podResume/.test(g.query)),
+    acti: () => kayit.runpod.some(podAcan),
   };
 }
 const acikPod = { id: "canli9", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" };
@@ -267,10 +261,10 @@ test("deneme podunu kapatmak süren üretimi yarıda kaldı saymaz", async () =>
   const kv = { uretim_durum: JSON.stringify({ id: "a", baslik: "B", ts: Date.now() }) };
   const b = kur({ pods, kv });
   await b.dokun("/kapat deneme1");
-  assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")) && b.store.has("uretim_durum"));
+  assert.ok(b.kayit.runpod.some((g) => g.islem === "durdur") && b.store.has("uretim_durum"));
   const c = kur({ pods, kv });
   await c.dokun("/kapat canli9");
-  assert.ok(c.son().text.includes("yarıda kalır") && !c.kayit.gql.some((g) => g.query.includes("podStop")));
+  assert.ok(c.son().text.includes("yarıda kalır") && !c.kayit.runpod.some((g) => g.islem === "durdur"));
 });
 
 test("Podu Aç ve Üret: kuyruk boşsa pod açmaz, iş varsa açar", async () => {
@@ -285,7 +279,7 @@ test("Podu Aç ve Üret: kuyruk boşsa pod açmaz, iş varsa açar", async () =>
 test("/kapat ve video ekranı gerçekten açık olan podu hedefler", async () => {
   const b = kur({ pods: [acikPod] });
   await b.dokun("/kapat");
-  assert.equal(b.kayit.gql.find((g) => g.query.includes("podStop")).variables.id, "canli9");
+  assert.equal(b.kayit.runpod.find((g) => g.islem === "durdur").id, "canli9");
   await b.dokun("/video_durum");
   assert.ok(dugmeler(b.son()).some((d) => d.callback_data === "/kapat canli9"));
 });
@@ -300,7 +294,7 @@ test("durdurulamayan pod 'durduruldu' diye raporlanmaz", async () => {
 
 test("pod sözü geçse de pod komutu olmayan cümle pod açmaz veya kapatmaz", async () => {
   const ulasilamaz = () => { throw new Error("asistan yok"); };
-  const degisti = (b) => b.kayit.gql.some((g) => g.query.includes("mutation")) || b.acti();
+  const degisti = (b) => b.kayit.runpod.some(degistiren) || b.acti();
   for (const soz of ["bütün işleri bitir", "hepsini bitir", "bütün sesleri kapat", "tüm yazıları kes", "kuyruktaki bütün videoları bitir", "makineyi durdur diye bağıran işçi videosu yap"]) {
     for (const groq of [() => ({ action: "sohbet" }), ulasilamaz]) {
       const b = kur({ pods: [acikPod], groq });
@@ -316,7 +310,7 @@ test("pod sözü geçse de pod komutu olmayan cümle pod açmaz veya kapatmaz", 
   for (const soz of ["hepsini kapat", "bütün podları durdur", "vds kapat", "podları kapat", "podu kapatır mısın hemen lütfen"]) {
     const b = kur({ pods: [acikPod], groq: ulasilamaz });
     await b.yaz(soz);
-    assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")), soz);
+    assert.ok(b.kayit.runpod.some((g) => g.islem === "durdur"), soz);
   }
 });
 
@@ -324,11 +318,11 @@ test("pod hakkında soru sormak pod açmaz veya kapatmaz", async () => {
   for (const soru of ["pod açık mı", "pod kapalı mı", "pod neden kapandı"]) {
     const b = kur({ pods: [acikPod], groq: () => ({ action: "podlar" }) });
     await b.yaz(soru);
-    assert.ok(!b.kayit.gql.some((g) => g.query.includes("mutation")), soru);
+    assert.ok(!b.kayit.runpod.some(degistiren), soru);
   }
   const b = kur({ pods: [acikPod] });
   await b.yaz("podu kapat");
-  assert.ok(b.kayit.gql.some((g) => g.query.includes("podStop")));
+  assert.ok(b.kayit.runpod.some((g) => g.islem === "durdur"));
 });
 
 test("videoya dair dilek bakiye veya depo ekranını açmaz, asistana gider; gerçek bakiye sorusu ekranı açar", async () => {
@@ -394,7 +388,7 @@ test("anahtarsız kuyruk API'si ve yabancı kullanıcı reddedilir", async () =>
   const b = kur();
   assert.equal((await worker.fetch(new Request("https://w/kuyruk_api"), b.env, {})).status, 401);
   await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify({ message: { text: "/hepsinikapat", from: { id: 1 }, chat: { id: 1 } } }) }), b.env, {});
-  assert.equal(b.kayit.gql.length, 0);
+  assert.equal(b.kayit.runpod.length, 0);
 });
 
 test("nabzı kesilen üretim podu durdurulur; yaşayan ve elle açılan podlara dokunulmaz", async () => {
@@ -406,7 +400,7 @@ test("nabzı kesilen üretim podu durdurulur; yaşayan ve elle açılan podlara 
   });
   await b.api("/kuyruk_api/done", { nabiz: "canli" });
   await worker.scheduled({}, b.env);
-  assert.deepEqual(b.kayit.gql.filter((g) => g.query.includes("podStop")).map((g) => g.variables.id), ["olu"]);
+  assert.deepEqual(b.kayit.runpod.filter((g) => g.islem === "durdur").map((g) => g.id), ["olu"]);
 });
 
 test("kapanış anında kuyruğa düşen iş için pod açma butonu gelir", async () => {
@@ -495,7 +489,7 @@ test("Kendi Konumu Yaz: yanıt video konusu olur, başka mesajlar etkilenmez", a
   const yanit = { message: { text: "podu kapatan küçük robot", from: { id: 42 }, chat: { id: 42 }, reply_to_message: { text: istem.text } } };
   await b.gonder(yanit);
   assert.equal(b.kuyruk()[0].konu, "podu kapatan küçük robot");
-  assert.ok(!b.kayit.gql.some((g) => g.query.includes("mutation")));
+  assert.ok(!b.kayit.runpod.some(degistiren));
 });
 
 test("sihirbazdaki bütün düğmeler Telegram'ın 64 bayt sınırında ve çalışan bir tarza gider", async () => {
@@ -528,15 +522,15 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal(k.url, "https://w/");
   assert.deepEqual(k.allowed_updates, ["message", "callback_query"]);
   assert.match(k.secret_token, /^[0-9a-f]{64}$/);
-  const once = b.kayit.gql.length;
+  const once = b.kayit.runpod.length;
   assert.equal((await sahte(b)).status, 401);
   assert.equal((await sahte(b, "x".repeat(64))).status, 401);
-  assert.equal(b.kayit.gql.length, once);
+  assert.equal(b.kayit.runpod.length, once);
   assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
   assert.equal((await sahte(b, k.secret_token)).status, 200);
   const { hazirlik, ...kalan } = await saglik(b);
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
-  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", hazir_senaryo: 0 });
+  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", hazir_senaryo: 0 });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -569,7 +563,98 @@ test("Video Motoru durumu nabızdan okunur, yeni podda yalnız 8080 açılır", 
   assert.match(b.son().text, /ÇALIŞIYOR[\s\S]*Kapı/);
   const y = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) } });
   await y.dokun("/uret_baslat");
-  assert.equal(y.kayit.gql.find((g) => g.query.includes("podFindAndDeploy")).variables.input.ports, "8080/http");
+  const istek = y.kayit.runpod.find((g) => g.islem === "ac").govde;
+  assert.deepEqual([istek.ports, istek.gpu, istek.dataCenterIds, istek.mounts.network], [["8080/http"], { id: "NVIDIA A40", count: 1, minRamPerGpu: 50 }, ["CA-MTL-1"], [{ volumeId: "esp5gmxb9r", path: "/workspace" }]]);
+  assert.equal(istek.env.RUNPOD_API_KEY, "K");
+  assert.ok(!("GROQ_API_KEY" in istek.env) && !y.kayit.runpod.some((g) => g.islem === "eski"));
+});
+
+test("RunPod'un yeni yolunda açılmakta olan pod açık sayılır; belleği yetmeyen eski makine başlatılmaz", async () => {
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
+  const b = kur({ kv, pods: [{ ...acikPod, desiredStatus: "STARTING" }] });
+  await b.dokun("/uret_baslat");
+  assert.ok(!b.acti());
+  assert.match(b.son().text, /zaten açık/);
+  for (const [memoryInGb, islemler] of [[44, ["ac"]], [50, ["surdur", "ac"]]]) {
+    const y = kur({ kv, pods: [{ ...acikPod, desiredStatus: "EXITED", memoryInGb }] });
+    await y.dokun("/uret_baslat");
+    assert.deepEqual(y.kayit.runpod.filter(podAcan).map((g) => g.islem), islemler);
+  }
+});
+
+test("yeni yol isteği reddederse eski yol iş görür; pod açılmış olabilecekse ikinci istek gitmez", async () => {
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
+  const eskiYol = ({ query }) =>
+    query.includes("podFindAndDeploy") ? { data: { podFindAndDeployOnDemand: { id: "eski1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" } } }
+    : query.includes("podTerminate") ? { data: { podTerminate: null } }
+    : { data: { myself: { clientBalance: 7, currentSpendPerHr: 0, pods: [], networkVolumes: [] } } };
+  const eskiler = (b) => b.kayit.runpod.filter((g) => g.islem === "eski" && g.query.includes("mutation"));
+  const yetkisiz = [403, "missing scope"];
+  const b = kur({ kv, eskiYol, runpodHata: { oku: yetkisiz, ac: yetkisiz, sil: yetkisiz } });
+  await b.dokun("/uret_baslat");
+  assert.equal(eskiler(b).length, 1);
+  assert.equal(eskiler(b)[0].variables.input.minMemoryInGb, 50);
+  assert.match(b.son().text, /eski1/);
+  await b.dokun("/sil_pod p1");
+  assert.match(b.son().text, /Pod silindi|PODLAR/);
+  await worker.scheduled({}, b.env, {});
+  assert.match((await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json()).runpod, /^eski \(v2 403\/403\)$/);
+  // Sunucu hatasında pod açılmış olabilir: eski yoldan ikinci pod istenmez.
+  const c = kur({ kv, eskiYol, runpodHata: { ac: [500, "internal error"] } });
+  await c.dokun("/uret_baslat");
+  assert.equal(eskiler(c).length, 0);
+  assert.match(c.son().text, /internal error[\s\S]*açılmış olabilir/);
+  // Duran podu açma isteğinin sonucu bilinmiyorsa yeni pod da açılmaz.
+  const d = kur({ kv, pods: [{ ...acikPod, desiredStatus: "EXITED" }], runpodHata: { surdur: [502, "bad gateway"] }, eskiYol: () => ({}) });
+  await d.dokun("/uret_baslat");
+  assert.ok(!d.kayit.runpod.some((g) => g.islem === "ac"));
+  assert.match(d.son().text, /İkinci pod açmadım/);
+  const bos = kur({ kv, runpodHata: { ac: [400, "There are no longer any instances available with the requested specifications."] }, eskiYol: () => ({ errors: [{ message: "There are no longer any instances available" }] }) });
+  await bos.dokun("/uret_baslat");
+  assert.match(bos.son().text, /50 GB bellekli boş A40 yok/);
+  // Yalnız bakiye okunamıyorsa podlar yine yönetilir.
+  const e = kur({ kv, eskiYol: () => ({}), runpodHata: { billing: yetkisiz } });
+  await e.dokun("/uret_baslat");
+  assert.ok(e.kayit.runpod.some((g) => g.islem === "ac"));
+});
+
+test("açma isteği işlenip yanıtı kaybolursa ikinci pod açılmaz", async () => {
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
+  const zatenAcik = () => ({ errors: [{ message: "pod already running" }] });
+  let b;
+  const pod = { ...acikPod, get desiredStatus() { return b?.kayit.runpod.some((g) => g.islem === "surdur") ? "STARTING" : "EXITED"; } };
+  b = kur({ kv, pods: [pod], runpodHata: { surdur: [502, "bad gateway"] }, eskiYol: zatenAcik });
+  await b.dokun("/uret_baslat");
+  assert.ok(!b.kayit.runpod.some((g) => g.islem === "ac"));
+  assert.match(b.son().text, /Pod başlatıldı/);
+  // Eski yoldan giden açma isteğinin yanıtı kaybolduysa da "açılamadı" denip geçilmez.
+  const c = kur({ kv, runpodHata: { ac: [403, "missing scope"] }, eskiYol: () => ({}) });
+  await c.dokun("/uret_baslat");
+  assert.match(c.son().text, /açılmış olabilir/);
+});
+
+test("bakiye okunamazsa sıfır gibi gösterilmez", async () => {
+  const b = kur({ kv: { uretim_gecmis: JSON.stringify([{ id: "a", baslik: "B", durum: "yayinda", dk: 10, usd: 0.1, ts: Date.now() }]) }, pods: [acikPod], eskiYol: () => ({}), runpodHata: { billing: [403, "missing scope"] } });
+  for (const ekran of ["/bakiye", "/panel", "/rapor"]) {
+    await b.dokun(ekran);
+    assert.match(b.son().text, /okunamadı/, ekran);
+    assert.doesNotMatch(b.son().text, /Bakiye[^\n]*\$0\.00|yaklaşık (<b>)?0 video|⚠️/, ekran);
+  }
+  await worker.scheduled({}, b.env, {});
+  assert.match(b.kayit.tg.find((m) => /AÇIK POD ALARMI/.test(m.text))?.text || "", /Bakiye: okunamadı/);
+});
+
+test("zaten kapalı podu kapatmak hata sayılmaz, silme boş yanıtla da başarılıdır", async () => {
+  const b = kur({ pods: [{ id: "p1", name: "mert-engine", desiredStatus: "EXITED" }], runpodHata: { durdur: [409, "not valid for status"] } });
+  await b.dokun("/kapat p1");
+  assert.match(b.son().text, /⚪ Durduruldu/);
+  assert.doesNotMatch(b.son().text, /not valid/);
+  await b.dokun("/sil_pod p1");
+  assert.match(b.son().text, /Pod silindi/);
+  await b.dokun("/depolama");
+  assert.match(b.son().text, /600 GB @ CA-MTL-1[\s\S]*mert-engine: container 40 GB/);
+  await b.dokun("/gpulist");
+  assert.match(b.son().text, /A40 \(48 GB\): \$0\.59/);
 });
 
 test("Self-heal yamayı kendisi birleştirmez, onay butonu gönderir", async () => {
@@ -666,7 +751,7 @@ test("kapatılıp yeniden açılan üretim podu eski sayaç yüzünden hemen dur
   await worker.scheduled({}, b.env);
   p.desiredStatus = "RUNNING";
   await worker.scheduled({}, b.env);
-  assert.ok(!b.kayit.gql.some((g) => g.query.includes("podStop")));
+  assert.ok(!b.kayit.runpod.some((g) => g.islem === "durdur"));
 });
 
 test("sahneyi doldurmayan veya 5 saniyeye sığmayan seslendirme yeniden yazdırılır, düzelmezse uyarılır", async () => {
@@ -1453,7 +1538,7 @@ test("aynı düğmeye çift basmak ikinci işi veya ikinci podu oluşturmaz; son
   await Promise.all([b.dokun("/uret_sec k1.0"), b.dokun("/uret_sec k1.0")]);
   assert.equal(b.kuyruk().length, 1);
   await Promise.all([b.dokun("/uret_baslat"), b.dokun("/ac")]);
-  assert.equal(b.kayit.gql.filter((g) => g.query.includes("podFindAndDeploy")).length, 1);
+  assert.equal(b.kayit.runpod.filter((g) => g.islem === "ac").length, 1);
   await b.dokun("/uret_sec k1.0");
   assert.equal(b.kuyruk().length, 2);
 });

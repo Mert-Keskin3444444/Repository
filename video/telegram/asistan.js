@@ -84,7 +84,7 @@ function durumMetni(d) {
   const ort = ortalama(d.gecmis);
   return [
     `Saat: ${new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "full", timeStyle: "short" })} (${new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 16).replace("T", " ")})`,
-    d.h ? `Bakiye: ${para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus !== "RUNNING" ? "kapalı" : d.h.uretim.includes(p) ? "AÇIK" : "AÇIK (kuyruğu üretmiyor)"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
+    d.h ? `Bakiye: ${d.h.bakiye === null ? "okunamadı" : para(d.h.bakiye)}. Podlar: ${d.h.pods.map((p) => `${p.id} ${p.name} ${p.desiredStatus !== "RUNNING" ? "kapalı" : d.h.uretim.includes(p) ? "AÇIK" : "AÇIK (kuyruğu üretmiyor)"}`).join("; ") || "yok"}` : "Bakiye ve podlar şu an okunamadı.",
     d.u ? `Şu an üretiliyor: ${d.u.id} ${tirnak(d.u.baslik)} %${yuzde(d.u.asama)} (${d.u.asama})` : "Şu an üretim yok.",
     ort ? `Video başına ortalama: ${ort.dk.toFixed(0)} dk, ${para(ort.usd)}` : "",
     `Yayın modu: ${d.mod === "auto" ? "otomatik (biten video herkese açılır)" : "onaylı"}. Seri üretim: ${d.fabrika ? `${d.fabrika} video kaldı` : "kapalı"}.`,

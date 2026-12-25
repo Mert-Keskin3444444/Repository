@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { bugun, ozelAdlar, trendleriAyikla, vikiAyikla } from "../video/telegram/trend.js";
 import { bolumHafizasi, oySay, secimKonusu, secimUygula, secimZamanlayici, yorumOyu } from "../video/telegram/etkilesim.js";
 import { filmZamanlayici, hikayeSirasi } from "../video/telegram/film.js";
+import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -22,7 +23,7 @@ const kayit = (id, gunOnce, ek = {}) => ({ id, baslik: `Bölüm ${id}`, tur: "sh
 
 function kur({ kv = {}, rss = RSS, viki = null, json = () => null, yorumlar = [], pods = [] } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const k = { tg: [], ai: [], gql: [] };
+  const k = { tg: [], ai: [], runpod: [] };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
     CHAT_MEMORY: {
@@ -47,7 +48,7 @@ function kur({ kv = {}, rss = RSS, viki = null, json = () => null, yorumlar = []
     }
     if (url.includes("trends.google.com")) return rss ? new Response(rss) : new Response("", { status: 429 });
     if (url.includes("wikimedia.org")) return viki ? j(viki) : new Response("", { status: 404 });
-    if (url.includes("runpod.io")) { k.gql.push(govde.query); return j({ data: { myself: { clientBalance: 10, currentSpendPerHr: 0, pods } } }); }
+    if (url.includes("runpod.io")) return runpodTaklit(url, init, k.runpod, { pods });
     if (url.includes("groq.com")) {
       const [s, u] = govde.messages.map((m) => m.content);
       k.ai.push({ s, u, model: govde.model });
@@ -71,7 +72,7 @@ function kur({ kv = {}, rss = RSS, viki = null, json = () => null, yorumlar = []
     json: (a) => JSON.parse(store.get(a) || "null"),
     son: () => k.tg.filter((m) => m.text).at(-1),
     tuslar: () => (k.tg.filter((m) => m.text).at(-1).reply_markup?.inline_keyboard || []).flat().map((d) => d.callback_data),
-    podsuz: () => !k.gql.some((q) => /podFindAndDeploy|podResume/.test(q)),
+    podsuz: () => !k.runpod.some(podAcan),
   };
 }
 const zamanOrtami = (b) => ({
