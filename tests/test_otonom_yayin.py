@@ -97,6 +97,29 @@ def test_kopan_yukleme_kaldigi_yerden_surer(tmp_path, monkeypatch):
     assert len(oturum) == 1 and "bytes */10" in araliklar and "bytes 6-9/10" in araliklar
 
 
+def test_baytlari_varan_ama_kaydedilmeyen_video_yeniden_sorulur(tmp_path, monkeypatch):
+    """Bütün baytlar varmışken gelen 308'den sonra boş parça ("bytes 10-9/10") yollanırsa YouTube reddeder; yüklenmiş video düşmüş sayılırdı."""
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"0123456789")
+    araliklar = []
+
+    def istek(url, token, data=None, method="GET", tur="", ek=None, timeout=0):
+        if method == "POST":
+            return _Yanit(headers={"Location": "https://oturum"})
+        araliklar.append(ek["Content-Range"])
+        if len(araliklar) == hazir:
+            return _Yanit(b'{"id": "VID"}')
+        raise urllib.error.HTTPError(url, 308 if ek["Content-Range"] in ("bytes 0-9/10", "bytes */10") else 400, "", {"Range": "bytes=0-9"}, None)
+
+    monkeypatch.setattr(y, "_istek", istek)
+    hazir = 4
+    assert y._parcali_yukle(str(v), "t", {}, bekle=lambda s: None) == "VID" and araliklar == ["bytes 0-9/10"] + ["bytes */10"] * 3
+    hazir, beklemeler = 0, []                   # hiç kaydedilmezse sonsuza kadar sorulmaz
+    with pytest.raises(urllib.error.HTTPError):
+        y._parcali_yukle(str(v), "t", {}, bekle=beklemeler.append)
+    assert beklemeler == [2, 4, 8, 16, 32]
+
+
 @pytest.mark.parametrize("otomatik,gizlilik,yorum", [(True, "public", 1), (False, "private", 0)])
 def test_manuel_modda_gizli_yuklenir(monkeypatch, otomatik, gizlilik, yorum):
     meta, yorumlar = [], []

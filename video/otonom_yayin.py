@@ -168,7 +168,7 @@ def _parcali_yukle(yol: str, token: str, meta: dict, bekle=time.sleep) -> str:
     konum, hata, sorgula = 0, 0, False
     with open(yol, "rb") as f:
         while True:
-            if sorgula:  # sunucuda gerçekte kaç bayt var?
+            if sorgula or konum >= boyut:  # sunucuda gerçekte kaç bayt var? Hepsi vardıysa ama video daha kaydedilmediyse yine sorulur
                 veri, aralik = b"", f"bytes */{boyut}"
             else:
                 f.seek(konum)
