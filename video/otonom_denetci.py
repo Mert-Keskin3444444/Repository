@@ -106,8 +106,10 @@ _BASKA_CANLI = (r"another|others|each other|twins?|doubles?|rivals?|mates?|compa
                 r"colon(?:y|ies)|birds?|animals?|creatures?|beasts?|monsters?|(?:its|his|her|own) reflection|mirrors?|statues?|sculptures?|carv\w+|paint\w+|murals?|posters?|toys?")
 # Kahramanın saçı, sakalı, üst giysisi, başlığı: sahneden sahneye aynı kalmalı. Sahnede adı geçen giysi değişiyor olabilir ("takes off his
 # hat"); örtünen, karanlıkta kalan ya da arkasını dönen kişide hiçbiri sorulmaz.
-_GORUNMEZ = re.compile(r"\b(?:hood|helmet|mask|veil|blanket|towel|cover\w*|bur(?:y|ies|ied)|hid(?:e|es|den)|silhouett\w*|years? (?:later|ago|earlier)|(?:older|younger) (?:now|than|self)|"
-                       r"disguis\w*|undress\w*|chang\w+ (?:into|his|her)|(?:seen|viewed|shot|filmed|follow\w*|him|her|them) from behind|(?:turns?|with|keeps?) (?:his|her|their) backs?|(?:turns?|walks?|runs?) away)\b", re.I)
+_GORUNMEZ = re.compile(r"\b(?:hood|helmet|visor|mask|veil|blanket|towel|cover\w*|bur(?:y|ies|ied)|hid(?:e|es|den)|silhouett\w*|years? (?:later|ago|earlier)|(?:older|younger) (?:now|than|self)|"
+                       r"disguis\w*|undress\w*|chang\w+ (?:into|his|her)|(?:seen|viewed|shot|filmed|follow\w*|him|her|them) from behind|(?:turns?|with|keeps?) (?:his|her|their) backs?|(?:turns?|walks?|runs?) away|"
+                       r"(?:his|her|their) backs? (?:turned )?(?:to|toward|towards) (?:the )?(?:camera|viewer|us)|face[- ]down|pitch[- ]black|(?:total|complete) darkness|"
+                       r"only (?:his|her|its|their|the) (?:\w+ )?\w+ (?:is |are )?(?:visible|showing)|tiny (?:in|against|amid|among|beneath|below|under)|a (?:small|distant) (?:figure|speck|dot)|aerial|from (?:high|far) above)\b", re.I)
 _KIL = r"hair|curls|dreadlocks|afro|beard|mustache|moustache|stubble|goatee"
 _UST = (r"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|jumper|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
         r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|pajamas|apron")
@@ -310,11 +312,13 @@ _ARTIKEL = re.compile(r"^(?:an?|the|his|her|one)\s+", re.I)
 def _gorunum(tarif: str) -> dict[str, str]:
     """Tarifte yazan saç, sakal, üst giysi ve başlık, her birinden ilki; kazağın üstüne mont giyildiyse görünen monttur."""
     s = {}
+    # "a striped red and white shirt": bölününce gömlek yalnız beyaz sorulur, doğru kare elenirdi; iki renkli giyside renk sorulmaz
+    tarif = re.sub(rf"\b(?:(striped|checkered|plaid) )?(?:{_RENK})(?:, (?:{_RENK}))*,? and (?:{_RENK})(?= (?:[\w-]+ ){{0,3}}?(?:{_UST}|{_BASTA})\b)", lambda m: m[1] or "", tarif, flags=re.I)
     for x in _TARIF_BOL.split(tarif):
         if m := _GORUNUM.fullmatch(x.strip()):
             tur = ("sac" if re.fullmatch("hair|curls|dreadlocks|afro", m[3], re.I) else "sakal") if m[3] else "ust" if m[4] else "bas"
             if tur not in s or tur == "ust" and _DIS.search(m[4]) and not _DIS.search(s[tur]):
-                s[tur] = (m[1] or ("" if m[3] or m[2][-1] in "sS" else "a ")).lower() + m[2].lower()
+                s[tur] = (m[1] or ("" if m[3] or m[2][-1] in "sS" or re.search("armou?r$", m[2], re.I) else "a ")).lower() + m[2].lower()
     return s
 
 
@@ -327,13 +331,15 @@ def _sade(giysi: str) -> str:
     return " ".join([*(["an" if (s + [ad])[0][0] in "aeiou" else "a"] if ilk and ilk[0] in ("a", "an") else ilk), *s, ad])
 
 
-def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = False) -> list[tuple[str, str | int, bool]]:
+def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = False, genis: bool = False) -> list[tuple[str, str | int, bool]]:
     """Kişinin saçı, sakalı, giysisi ve başlığı tarifteki gibi mi. Hayvanda ve robotta yalnız giydiği, şapkalıda saçı sorulmaz."""
     if k.COGUL.match(tarif) or _GORUNMEZ.search(ozel):
         return []
     g, insan, hayvan = _gorunum(tarif), _insan(tarif), _tur(tarif)
     if arkadan:
         g = {tur: x for tur, x in g.items() if tur in ("sac", "ust")}
+    if genis:       # geniş planda kahraman küçüktür: sakal, saç ve gözlük seçilmez
+        g = {tur: x for tur, x in g.items() if tur == "ust"}
     if re.search(r"(?:hat|cap|beanie|beret|turban|helmet|headscarf)$", g.get("bas", "")):
         g.pop("sac", None)
     return [("gorunum", KIL.format(kim, x) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
@@ -379,7 +385,9 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     if not yakin:       # yüzün yakın planında eldeki eşya kadraj dışında kalabilir
         s += _nesne_sorulari(ozel, nesne)
     return (s + _ikiz_sorulari(bas, ozel, ikinci) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, ikinci, False)
-            + _gorunum_sorulari(_tarifi(bas), _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0) + (_gorunum_sorulari(ikinci, _kim(ikinci), ozel) if ikinci else []))
+            + _gorunum_sorulari(_tarifi(bas), _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
+                                k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1)
+            + (_gorunum_sorulari(ikinci, _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1) if ikinci else []))
 
 
 def _duran(cumle: str, ad: str) -> bool:
@@ -547,12 +555,11 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
     elif tur == "kol":
         ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "
                     "Remove the third arm that hangs down at the side of the body.")
-    elif tur == "ikiz":
-        ne_olsun = f"There is only one {_tur(bas)} in the image. Remove the other {_tur(bas)}."
     elif tur == "tek" and (x := re.search(rf"\b({_SAC})s on the ", ne)):
         ne_olsun = f"The {ad} has exactly one {x[1]}. Remove the extra {x[1]}."
-    elif tur in ("tur", "tek", "nesne"):
-        # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi
+    elif tur in ("tur", "tek", "ikiz", "nesne"):
+        # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
+        # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""
     elif tur == "sizma":
         esya, kimde = re.match(r"Can you see the (.+?) (?:on the (.+)|in this image)\?", ne).groups()

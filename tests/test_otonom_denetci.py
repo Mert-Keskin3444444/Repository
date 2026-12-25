@@ -208,8 +208,8 @@ def test_hayvan_ikilendi_mi():
                               ("A small dragon", "It nudges the cracked egg.", ""), ("A small dragon", "It runs to her.", "the mother dragon, huge and grey."),
                               ("Two wolves", "They run.", ""), (ADAM, "He runs.", "")):
         assert ikiz(bas, ozel, ikinci) == [], (bas, ozel)
-    assert d.onarim_metni("A golden eagle. A cliff.", ("ikiz", "Can you see more than one eagle in this image?", False)).startswith(
-        "There is only one eagle in the image. Remove the other eagle. Keep everything else")
+    # "Remove the other eagle" kahramanı sildi: kare baştan çizilir
+    assert d.onarim_metni("A golden eagle. A cliff.", ("ikiz", "Can you see more than one eagle in this image?", False)) == ""
 
 
 def test_kahramanin_gorunusu_sorulur():
@@ -226,6 +226,7 @@ def test_kahramanin_gorunusu_sorulur():
         assert gor(balikci, ozel) == []
     assert gor("A boy, wearing a wool sweater and a dark blue puffer jacket") == ["Is the boy wearing a dark blue jacket?"]            # üstteki
     assert gor("A small robot with a tiny, bright red scarf and curly hair") == ["Is the robot wearing a bright red scarf?"]
+    assert gor(balikci, "He shields a tiny candle flame.") == [sakal, sac, mont]
     assert gor("A bald man without a beard. He holds a grey coat") == []            # giymediği giysi
     assert gor("Two brothers with black hair") == [] and gor("A grey wolf with thick fur") == []
     assert gor(POSTACI.split(".")[0], "She holds out the letter.", FIRINCI)[-2:] == [
@@ -486,6 +487,24 @@ def test_onarim_metinleri():
     assert "one single large glowing amber eye in the middle of its face" in d.onarim_metni(robot, d.ana_sorulari(robot)[0])
     soru = [("eylem", "a", True), ("kol", "b", False), ("el", 2, True)]
     assert d.kusur([0.4, 0.8, 0.0], soru) == 2 and d.kusur([0.4, 0.8, 1.0], soru) == 0 and d.kusur([0.9, 0.8, 1.0], soru) is None
+
+
+@pytest.mark.parametrize("olay,sorulan", [
+    ("He runs across the pier. Wide shot.", ["Is the fisherman wearing a navy coat?"]), ("He runs across the pier, tiny in the vast storm. Extreme wide shot.", []),
+    ("He lies face down on the sand. Medium shot.", []), ("He leaps, his back to the camera. Full-body shot.", []), ("He lowers his visor. Medium shot.", []),
+    ("He freezes in pitch-black darkness. Medium shot.", []), ("He crawls through the mud, only his eyes visible. Close-up.", [])])
+def test_gorunmeyen_ya_da_kucuk_kalan_kisinin_gorunusu_sorulmaz(olay, sorulan):
+    """Doğru kare elenip boşuna yeniden çizilmesin: sakal geniş planda birkaç pikseldir, sırtı dönük kişide hiç yoktur."""
+    bas = "An old fisherman with a short grey beard. He wears a navy wool coat, a red knitted cap and gold glasses. A windswept harbor at dusk."
+    assert [s for t, s, _ in d.sahne_sorulari(bas, olay) if t == "gorunum"] == sorulan
+
+
+@pytest.mark.parametrize("tarif,sorulan", [
+    ("A boy with a striped red and white shirt.", "Is the boy wearing a striped shirt?"), ("A man in a black and white checkered coat.", "Is the man wearing a checkered coat?"),
+    ("A knight in polished bronze armor.", "Is the knight wearing bronze armor?"), ("A woman in a navy coat and white scarf.", "Is the woman wearing a navy coat?")])
+def test_iki_renkli_giyside_tek_renk_sorulmaz(tarif, sorulan):
+    assert sorulan in [s for _, s, _ in d.ana_sorulari(f"{tarif} A windswept harbor at dusk.")]
+    assert "red" not in str(d.ana_sorulari("A knight in a red and gold tunic. A windswept harbor at dusk."))
 
 
 def test_ana_gorsel_de_denetlenir(tmp_path, monkeypatch):

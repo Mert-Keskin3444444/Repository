@@ -523,11 +523,17 @@ def yalniz_ikinci(bas: str, ozel: str, ikinci: str) -> bool:
                                                         r"\b(?:man|boy|brother|father|grandfather|husband|son|king|prince|he|his)\b"))
     baskasinin = r"\b(?:he|him|his)\b" if kadin else r"\b(?:she|her|hers)\b" if erkek else r"\b(?:he|him|his|she|her|hers)\b"
     birlikte = (r"\b(?:them|they|their|both|together|each other|one another|two|embrac\w*|hug\w*)\b|\b(?:in|into) (?:his|her) arms\b|"
-                r"\b(?:on|onto) (?:his|her) (?:lap|back|shoulders?)\b")
+                r"\b(?:on|onto) (?:his|her) (?:lap|back|shoulders?)\b|\b(?:his|her|its) (?:rescuer|savio(?:u)?r|friend|companion|partner|owner|master)\b|"
+                # "clings to his back", "whispers in his ear", "licks its face": dokunulan kahramandır
+                r"\b(?:cling|lean|whisper|hold|grab|grip|clutch|lick|nuzzl|kiss|touch|strok|pat|tug|bit|sniff|nudg)\w*\b[^.;]{0,30}?\b(?:his|her|its) "
+                r"(?:face|cheeks?|ears?|neck|back|chest|shoulders?|arms?|hands?|sleeves?|side|fur|muzzle|nose|head)\b"
+                + (r"|\b(?:while|as|and|when|before|until) it\b" if gercek_beden(ikinci) else ""))
     # "The younger brother grips him": öteki kişi. "The ice walls press in around him": yer bildiren sözün ardındaki zamir ikinci kişinin kendisidir
     nesne = (r"(?<!\baround )(?<!\babove )(?<!\bbehind )(?<!\bbeside )(?<!\bbelow )(?<!\bover )(?<!\bnear )(?<!\bof )(?<!\bbeneath )\b(?:him\b|her\b(?=\s*(?:[,.;]|$|"
              r"(?:and|as|with|in|on|at|to|from|by|for|while|into|towards?|through|over)\b)))")
-    return not re.search("|".join([birlikte, baskasinin, nesne, *kahraman]), " ".join(olay), re.I)
+    # Omzunun üstünden ya da arkasından bakılan kahraman da kadrajdadır
+    return not re.search("|".join([birlikte, baskasinin, nesne, *kahraman]), " ".join(olay), re.I) and not re.search(
+        "|".join([r"over[- ]the[- ]shoulder|\btwo[- ]shot", *(rf"\b(?:behind|beside|past|over) (?:the )?{x[2:]}" for x in kahraman)]), ozel, re.I)
 
 
 def _iki_kol(bas: str, ozel: str, ikinci: str) -> str:

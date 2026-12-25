@@ -505,7 +505,10 @@ DAGCI, KARDES = "A man in his late 20s, athletic build. An ice cave.", "the youn
     ("The younger brother looks up. Wide full-body shot.", False), ("He pulls the younger brother up. Close-up of the face.", False),
     ("The younger brother stares at him. Close-up of the face.", False), ("The younger brother cries in his arms. Close-up of the face.", False),
     ("The younger brother and the man pull the rope. Medium close-up.", False), ("The younger brother takes her hand. Close-up of the face.", False),
-    ("The younger brother's hand slips from the rope. Close-up of the hand.", False)])
+    ("The younger brother's hand slips from the rope. Close-up of the hand.", False), ("The younger brother wipes his nose with his sleeve. Close-up.", True),
+    ("The younger brother clings to his back. Close-up of the face.", False), ("The younger brother whispers something in his ear. Close-up.", False),
+    ("The younger brother stares at his rescuer. Close-up.", False), ("The younger brother reaches for the rope. Close-up, over-the-shoulder shot.", False),
+    ("The younger brother reaches for the rope. Close-up from behind the man.", False)])
 def test_yakin_planda_yalniz_ikinci_kisi_taninir(olay, yalniz):
     assert k.yalniz_ikinci(DAGCI, olay, KARDES) is yalniz and not k.yalniz_ikinci(DAGCI, olay, "")
 
