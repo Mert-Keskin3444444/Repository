@@ -42,7 +42,10 @@ _OLCEK = re.compile(r"\b(?:(?:extreme|tight|full|body|length|waist|chest|knee|up
 _AKAN = re.compile(r"\b(?:handheld|tracking|follow(?:ing)?|steadicam|dolly|crane|orbit(?:al|ing)?|panning|moving|gliding|floating)\s+(?=(?:[\w-]+\s+){0,2}(?:shot|close-up)\b)", re.I)
 _KADRAJ = re.compile(r"(?:\d+ ?mm\b(?: \w+)? lens|(?:low |high )?eye[- ]level|(?:low|high)[- ]angle|over[- ]the[- ]shoulder|(?:at )?(?:chest|waist|knee|ground)[- ](?:height|level)"
                      r"|(?:\w+ )?focus\b.*|(?:\w+ )?depth of field|(?:in )?sharp\b.*)$", re.I)
-_CEKIM = re.compile(r"\b(?:shot|close-up|(?<!toward the )(?<!towards the )(?<!at the )(?<!into the )(?<!to the )(?<!past the )camera)\b", re.I)
+# Çekim cümlesi: ölçeği ya da türü yazılı bir çekim, ya da öznesi kameranın kendisi. "A shot rings out", "He raises the old camera" eylemdir.
+_CEKIM = re.compile(r"(?!(?:he|she|it|they|his|her|its|their)\b)(?:.*\b(?:extreme|tight|body|length|waist-up|chest-up|knee-up|medium|wide|long|close|macro|insert|profile|two|"
+                    r"angle|shoulder|establishing|tracking|handheld|follow(?:ing)?|steadicam|dolly|crane|static|locked-off|tripod|push-in)[ -]+(?:[\w-]+ )?shot\b|.*\bclose-up\b"
+                    r"|(?:(?:the|an?|static|fixed|locked(?:-off)?|handheld|slow|steady|smooth|gentle|moving|tracking)\s+)*(?:camera|steadicam)\b)", re.I)
 KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
@@ -89,7 +92,7 @@ def kamerayi_kilitle(metin: str) -> str:
     import otonom_hareket as h
 
     c = h._cumleler(metin)
-    cekim = [i for i, x in enumerate(c) if i and _CEKIM.search(x.split(",")[0]) and not re.search(r"\b(?:footage|film)\b", x)]
+    cekim = [i for i, x in enumerate(c) if i and _CEKIM.match(x.split(",")[0]) and not re.search(r"\b(?:footage|film)\b", x)]
     parca = [x.strip() for i in cekim for x in _AKAN.sub("", c[i]).rstrip(".").split(",")]
     olcek = next((m[0].strip() for x in parca if (m := _OLCEK.search(x)) and m[0].lower() != "shot"), "")
     kadraj = [x for x in dict.fromkeys(parca) if _KADRAJ.match(x)]

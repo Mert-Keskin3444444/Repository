@@ -227,6 +227,9 @@ def test_son_kareli_parcada_kamera_kilitlenir():
     assert "hand. Waist-up shot, focus on the rising steam, static" in kilit("Waist-up shot, slow arc around him, focus on the rising steam.")
     assert "hand. Close-up of his face, 85mm lens, static" in kilit("Close-up of his face slowly pushing in, 85mm lens. The camera creeps closer.")
     assert kilit("Static medium shot, locked-off camera, 50mm lens.").lower().count("static") == 1
+    for eylem in ("He raises the old camera to his eye.", "A shot rings out and he ducks.", "A security camera blinks red above him.",
+                  "The bartender slides the shot glass over."):
+        assert eylem in kilit(f"{eylem} Medium shot, 50mm lens.")
     assert k.kamerayi_kilitle("He hugs the puppy.") == "He hugs the puppy. Static camera locked on a tripod."
 
 
