@@ -60,6 +60,8 @@ export const kisa = (x, n) => {
   const h = [...String(x ?? "").replace(/\s+/g, " ").trim()];
   return h.length > n ? `${h.slice(0, n - 1).join("")}…` : h.join("");
 };
+/** JSON.parse'a verilir: Mac'ten ya da PDF'ten yapıştırılan yazıda "ü" iki işaret (u + ¨) gelir; komut, konu ve altyazı tek harf bekler. */
+export const birlesikHarf = (_, v) => (typeof v === "string" ? v.normalize("NFC").replace(/i\u0307/g, "i") : v);
 /** Kopan bağlantı "fetch failed" ya da "Unexpected token" diye değil, ne yapılacağını söyleyen Türkçe bir cümleyle görünür. */
 export const hataYazisi = (h) => {
   const m = String(h?.message || h);

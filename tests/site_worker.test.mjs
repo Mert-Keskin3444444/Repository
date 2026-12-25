@@ -306,6 +306,8 @@ test("altyazı stili ve kapak yazısı değişir; gündem yalnız fikir verir", 
   assert.ok((await b.istek("komut", { komut: "/altyazi karaoke" }, o)).ok);
   assert.ok((await b.istek("komut", { komut: "/is_altyazi a1 tek" }, o)).ok);
   assert.equal((await b.istek("komut", { komut: "/altyazi yamuk" }, o)).ok, false);
+  assert.ok((await b.istek("duzenle", { alan: "kapak", id: "a1", metin: "GÜMÜŞ KAPI".normalize("NFD") }, o)).ok);
+  assert.equal(b.json("uret_kuyruk")[0].kapak, "GÜMÜŞ KAPI"); // Safari'de yapıştırılan yazıda harfler ayrık gelebilir
   assert.ok((await b.istek("duzenle", { alan: "kapak", id: "a1", metin: "SON KAPI" }, o)).ok);
   const [is1] = b.json("uret_kuyruk");
   assert.deepEqual([is1.altyazi, is1.kapak, b.store.get("wiz_altyazi")], ["tek", "SON KAPI", "karaoke"]);
