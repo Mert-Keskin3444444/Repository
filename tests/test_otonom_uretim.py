@@ -210,6 +210,20 @@ def test_buyutme_calismazsa_sebep_nota_yazilir_ve_kesmeler_iletilir(tmp_path, mo
     assert all(c[c.index("--kesmeler") + 1] == "120,240" for c in komutlar if any(str(x).endswith(("hd60.py", "rife_interp.py")) for x in c))
 
 
+@pytest.mark.parametrize("w,h,buyutulur", [(468, 832, True), (832, 468, True), (704, 1280, False), (1280, 704, False)])
+def test_720p_siparis_kucuk_cizildiyse_esrgandan_gecer(tmp_path, monkeypatch, w, h, buyutulur):
+    """Kandinsky 468x832 çizer: 720p'de yalnız düz büyütülünce yüz ve tüy yumuşak kalıyordu. Wan 704x1280 çizer, büyütülmez."""
+    komutlar, notlar = [], []
+    monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable,))
+    monkeypatch.setattr(u, "_buyutme_hazirla", lambda *a: None)
+    monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0, "w": w, "h": h})
+    assert u.altmis_fps("k.mp4", "720p", str(tmp_path), lambda cmd, *_: (komutlar.append(cmd), (0, ""))[1], notlar, [120])
+    betik = [Path(c[1]).name for c in komutlar]
+    assert betik == (["hd60.py"] if buyutulur else ["rife_interp.py"])
+    assert not buyutulur or komutlar[0][komutlar[0].index("--hedef") + 1] == "720p"
+    assert notlar == ["60 fps ESRGAN+RIFE 720p" if buyutulur else "60 fps RIFE"]
+
+
 def test_bozuk_esrgan_agirligi_yenilenir_saglami_ellenmez(tmp_path, monkeypatch):
     iyi, notlar, inen = b"agirlik", [], []
     monkeypatch.setattr(u, "ESRGAN_KLASOR", str(tmp_path))
