@@ -235,8 +235,9 @@ def test_hareket_bulanikligi_yalniz_gercekci_videoda_giderilir(tmp_path, monkeyp
         komutlar, notlar = [], []
         u.altmis_fps("k.mp4", "1080p", str(tmp_path), lambda cmd, *_: (komutlar.append(cmd), (0, cikti))[1], notlar, [120], gercekci)
         return "--hareket-net" in komutlar[0], notlar[1:]
-    assert kos(False) == (False, []) and kos(True, "HAREKET_NET=480\n") == (True, ["hareket bulanıklığı giderildi: 480 kare"])
-    assert kos(True, "HAREKET_NET=-1") == (True, ["DİKKAT: hareket netleştirme çalışmadı"])
+    assert kos(False) == (False, []) and kos(True, "HAREKET_NET=480,0\n") == (True, ["hareket bulanıklığı giderildi: 480 kare"])
+    assert kos(True, "HAREKET_NET=240,2")[1] == ["hareket bulanıklığı giderildi: 240 kare (süreye sığmayan 2 sahne olduğu gibi)"]
+    assert kos(True, "HAREKET_NET=-1,0") == (True, ["DİKKAT: hareket netleştirme çalışmadı"])
     monkeypatch.setenv("MERT_HAREKET_NET", "0")
     assert kos(True) == (False, [])
 

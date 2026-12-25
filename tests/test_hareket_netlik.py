@@ -24,22 +24,63 @@ def _oku(yol):
 
 @pytest.mark.parametrize("n,kes", [(120, []), (480, [120, 240, 360]), (130, [5, 5, 129, 200, 0]), (1, []), (41, [40])])
 def test_pencereler_her_kareyi_bir_kez_yazar_ve_sahneden_tasmaz(n, kes):
-    p = h.pencereler(n, kes)
+    p = [x for a, b in h.sahneler(n, kes) for x in h.pencereler(a, b)]
     assert [k for _, _, i, j in p for k in range(i, j)] == list(range(n))
     for a, b, i, j in p:
         assert a <= i < j <= b and b - a <= h.PENCERE + 2 * h.ORTAK
         assert not any(a < k < b for k in kes)          # komşu kareler başka sahneden gelmez
 
 
+def _video(yol, sahneler, w=160, yuk=128):
+    """Her sahne 20 kare: desenli zeminde, kare başına verilen piksel kadar kayan desenli kutu."""
+    r = np.random.default_rng(0)
+    zemin, kutu = (cv2.GaussianBlur(r.integers(0, 255, (y, x, 3), np.uint8), (0, 0), 2) for y, x in ((yuk, w), (48, 48)))
+    kareler = []
+    for adim in sahneler:
+        for i in range(20):
+            k = zemin.copy()
+            k[40:88, 4 + adim * i:52 + adim * i] = kutu
+            kareler.append(k)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{yuk}", "-r", "24", "-i", "-", "-c:v", "ffv1",
+                    "-pix_fmt", "bgr0", str(yol)], input=b"".join(k.tobytes() for k in kareler), check=True)
+    return np.stack(kareler)
+
+
+class _Koyult(torch.nn.Module):
+    gorulen = 0
+
+    def forward(self, x):
+        self.gorulen += len(x)
+        return x - 1
+
+
 @ffmpeg_ister
-@pytest.mark.parametrize("w,yuk", [(96, 64), (95, 63)])
+@pytest.mark.parametrize("w,yuk", [(160, 128), (159, 127)])
 def test_ag_hicbir_sey_yapmazsa_kareler_bit_bit_ayni_kalir(tmp_path, w, yuk):
-    giris, cikis = tmp_path / "a.mkv", tmp_path / "net.mkv"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=size={w}x{yuk}:rate=24", "-frames:v", "50", "-c:v", "ffv1",
-                    "-pix_fmt", "bgr0", str(giris)], check=True)
-    assert h.netlestir(str(giris), str(cikis), [20], "cpu", torch.nn.Identity()) == 50
-    (once, fps1), (sonra, fps2) = _oku(giris), _oku(cikis)
-    assert np.array_equal(once, sonra) and fps1 == fps2 == 24
+    once = _video(tmp_path / "a.mkv", [5, 5], w, yuk)
+    assert h.netlestir(str(tmp_path / "a.mkv"), str(tmp_path / "net.mkv"), [20], "cpu", torch.nn.Identity()) == (40, 0)
+    sonra, fps = _oku(tmp_path / "net.mkv")
+    assert np.array_equal(once, sonra) and fps == 24
+
+
+@ffmpeg_ister
+def test_yalniz_hizli_yere_dokunur_duran_sahne_islenmez(tmp_path):
+    once, ag = _video(tmp_path / "a.mkv", [0, 5]), _Koyult()
+    assert h.netlestir(str(tmp_path / "a.mkv"), str(tmp_path / "net.mkv"), [20], "cpu", ag) == (20, 0) and ag.gorulen == 20
+    fark = np.abs(once.astype(int) - _oku(tmp_path / "net.mkv")[0]).mean(3)
+    assert fark[:20].max() == 0                                 # duran sahne
+    assert fark[30, 50:78, 60:96].mean() > 10 and fark[30, 110:, :20].max() == 0      # kayan kutu değişir, uzaktaki zemin değişmez
+    _video(tmp_path / "b.mkv", [0])
+    assert h.netlestir(str(tmp_path / "b.mkv"), str(tmp_path / "yok.mkv"), [], "cpu", ag) == (0, 0) and not (tmp_path / "yok.mkv").exists()
+
+
+@ffmpeg_ister
+def test_sure_dolunca_en_hareketli_sahne_islenmis_olur(tmp_path, monkeypatch):
+    monkeypatch.setattr(h, "SURE", 0)
+    once = _video(tmp_path / "a.mkv", [3, 5, 3])
+    assert h.netlestir(str(tmp_path / "a.mkv"), str(tmp_path / "net.mkv"), [20, 40], "cpu", _Koyult()) == (20, 2)
+    fark = np.abs(once.astype(int) - _oku(tmp_path / "net.mkv")[0]).reshape(3, -1).max(1)
+    assert fark[1] > 0 and fark[0] == fark[2] == 0
 
 
 def test_keskinlesen_kenar_cevresindeki_renkleri_asmaz():

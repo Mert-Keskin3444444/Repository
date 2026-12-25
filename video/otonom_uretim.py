@@ -398,8 +398,9 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             notlar.append(f"60 fps {ad}")
             if m := re.search(r"YUZ_NET=(-?\d+)", cikti):
                 notlar.append(f"küçük yüz netleştirildi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: küçük yüz netleştirme çalışmadı")
-            if m := re.search(r"HAREKET_NET=(-?\d+)", cikti):
-                notlar.append(f"hareket bulanıklığı giderildi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: hareket netleştirme çalışmadı")
+            if m := re.search(r"HAREKET_NET=(-?\d+),(\d+)", cikti):
+                notlar.append("DİKKAT: hareket netleştirme çalışmadı" if int(m[1]) < 0 else f"hareket bulanıklığı giderildi: {m[1]} kare"
+                              + (f" (süreye sığmayan {m[2]} sahne olduğu gibi)" if int(m[2]) else ""))
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
     notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")

@@ -78,7 +78,7 @@ p.add_argument("--altyazi-renk", choices=["sari", "yesil", "kirmizi", "beyaz"], 
 p.add_argument("--yuz-net", dest="yuz_net", action="store_true",
                help="Uzaktaki küçük insan yüzlerini büyütürken netleştir (yuz_netlik.py; yalnız gerçekçi görüntüde, ESRGAN ile)")
 p.add_argument("--hareket-net", dest="hareket_net", action="store_true",
-               help="Hareket bulanıklığını büyütmeden önce gider (hareket_netlik.py; yalnız gerçekçi görüntüde)")
+               help="Hızlı hareket eden yerin bulanıklığını büyütmeden önce gider (hareket_netlik.py; yalnız gerçekçi görüntüde)")
 p.add_argument("--altyazi-font", default=os.environ.get("ALTYAZI_FONT", "Montserrat ExtraBold"),
                help="Başlık/altyazı fontu (kurulu değilse ffmpeg en yakınına düşer)")
 a = p.parse_args()
@@ -141,20 +141,21 @@ atexit.register(lambda: os.path.exists(out_gecici) and os.remove(out_gecici))  #
 # Ara dosya kayıpsız (x264 qp 0): eski mp4v ara kodlaması kaliteyi her adımda düşürüyordu
 KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p"]
 def hareket_net():
-    """(bulanıklığı giderilmiş kayıpsız kopyanın yolu, kare sayısı); ağırlık inmezse ya da kart yetmezse (asıl video, -1)."""
+    """(bulanıklığı giderilmiş kayıpsız kopya, kare sayısı, süreye sığmayan sahne). Hızlı hareket yoksa (asıl video, 0, 0);
+    ağırlık inmezse ya da kart yetmezse (asıl video, -1, 0)."""
     yol = os.path.join(tmp, "net.mkv")
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import hareket_netlik
-        n = hareket_netlik.netlestir(a.video, yol, [int(k) for k in a.kesmeler.split(",") if k.strip()])
+        n, atlanan = hareket_netlik.netlestir(a.video, yol, [int(k) for k in a.kesmeler.split(",") if k.strip()])
     except Exception as e:
         print(f"[!] Hareket netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
-        n, yol = -1, a.video
+        n, atlanan = -1, 0
     torch.cuda.empty_cache()
-    return yol, n
+    return yol if n > 0 else a.video, n, atlanan
 
 
-netten, net_kare = hareket_net() if a.hareket_net else (a.video, 0)
+netten, net_kare, net_atlanan = hareket_net() if a.hareket_net else (a.video, 0, 0)
 # Hedef fps kaynaktan düşükse (4K/24 için 60 fps klipler) önce kaynak çözünürlükte fps düşür:
 # aksi halde atılacak her kare de büyütülüyor (60->24'te iş 2.5 kat). Kare atan ffmpeg fps filtresi
 # yerine RIFE: 60/24 = 2.5 olduğu için en yakın kareyi seçmek 2-3-2-3 aralıklı takılma (judder) verir,
@@ -512,6 +513,6 @@ if _vf:
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına
 print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
 if a.hareket_net:       # üretim yalnız çıktının sonunu görür
-    print(f"HAREKET_NET={net_kare}")
+    print(f"HAREKET_NET={net_kare},{net_atlanan}")
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)

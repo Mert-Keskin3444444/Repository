@@ -3,11 +3,13 @@
 Video modeli hızlı eli, koşan yüzü ve sallanan kumaşı hareket bulanıklığıyla çizer; büyütme ve ara kare adımları bu lekeyi taşır
 (25 Aralık 2026, Mert: "hareket ederken bile piksel blur sorunu istemiyorum"). Ağ sahneyi önce sondan başa, sonra baştan sona okur:
 bir karede silinen ayrıntıyı net olan komşudan alır. Tek kareye bakan NAFNet aynı klipte ya az temizliyor ya da cildi plastik yapıyordu.
-Sahneler ayrı ayrı işlenir, bir sahnenin ayrıntısı ötekine geçmez.
+Yalnız hızlı hareket eden yere uygulanır: duran yerde ağ deniz ve tuğla dokusunu biraz siliyor (büyütülmüş koşuda kenarlar %6 azaldı;
+hızlı yerde %14-24 arttı). Hareketsiz sahne hiç işlenmez. Sahneler ayrı ayrı işlenir, bir sahnenin ayrıntısı ötekine geçmez.
 BasicVSR++ da iyi sonuç verdi ama KULLANILMAZ: içindeki SPyNet akış ağının lisansı ticari kullanıma kapalı.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 from itertools import pairwise
@@ -19,7 +21,9 @@ from torch import nn
 
 AGIRLIK = ("DSTNetPlus_L_gopro.pth", "https://github.com/sunny2109/DSTNet-plus/releases/download/v0.1.0/DSTNetPlus_L_gopro.pth",
            "28beafbae0c2f6353d97c560d15d102b844785bab8cb16b3fb0a6f833f430f42")
-PENCERE, ORTAK = 40, 8      # birlikte yazılan kare ve iki yanda yalnız okunan komşu: uzun sahne kart belleğine sığsın
+PENCERE, ORTAK = 60, 8      # birlikte yazılan kare ve iki yanda yalnız okunan komşu; 8 komşuyla dikişteki fark en çok 0,05 basamak
+YAVAS, HIZLI = 1.0, 3.0     # kareden kareye piksel (büyütmeden önce): altında dokunulmaz, üstünde tam uygulanır
+SURE = float(os.environ.get("MERT_HAREKET_SN", "45"))   # en hareketli sahneden başlanır; bu süreye sığmayan sahne olduğu gibi kalır
 TASMA = 4 / 255             # keskinleşen kenar çevresindeki en açık ve en koyu renkten en çok bu kadar uzaklaşır: parlak çizgi kalmasın
 
 
@@ -122,15 +126,36 @@ def ag_yukle(yol: str) -> DSTNetPlus:
 
 
 # --- Video ---
-def pencereler(n: int, kesmeler, pencere: int = PENCERE, ortak: int = ORTAK) -> list[tuple[int, int, int, int]]:
+def sahneler(n: int, kesmeler) -> list[tuple[int, int]]:
+    return list(pairwise([0, *sorted({k for k in kesmeler if 0 < k < n}), n]))
+
+
+def pencereler(a: int, b: int, pencere: int = PENCERE, ortak: int = ORTAK) -> list[tuple[int, int, int, int]]:
     """(okunan ilk, okunan son, yazılan ilk, yazılan son): komşular sahne dışına taşmaz, her kare bir kez yazılır."""
-    sinir = [0, *sorted({k for k in kesmeler if 0 < k < n}), n]
-    return [(max(a, i - ortak), min(b, i + pencere + ortak), i, min(b, i + pencere))
-            for a, b in pairwise(sinir) for i in range(a, b, pencere)]
+    return [(max(a, i - ortak), min(b, i + pencere + ortak), i, min(b, i + pencere)) for i in range(a, b, pencere)]
 
 
-def _isle(ag, kareler: np.ndarray, cihaz: str) -> np.ndarray:
-    """(T, H, W, 3) BGR uint8 -> aynısı, bulanıklığı giderilmiş."""
+def maskeler(kareler) -> tuple[np.ndarray, float]:
+    """Tek sahnenin karelerinde hızlı hareket eden yerler: ((T, h/2, w/2) uint8, 0 dokunma, 255 tam uygula; ortalama hız).
+    Maske komşu karelerle yumuşar."""
+    import cv2
+    h, w = kareler[0].shape[:2]
+    boy = (max(w // 2, 16), max(h // 2, 16))
+    kucuk = [cv2.resize(cv2.cvtColor(k, cv2.COLOR_BGR2GRAY), boy, interpolation=cv2.INTER_AREA) for k in kareler]
+    hiz = np.zeros((len(kareler), boy[1], boy[0]), np.float32)
+    akis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
+    for i in range(len(kucuk) - 1):
+        f = akis.calc(kucuk[i], kucuk[i + 1], None)
+        v = 2 * cv2.magnitude(f[..., 0], f[..., 1])
+        hiz[i], hiz[i + 1] = np.maximum(hiz[i], v), v
+    pay = np.stack([cv2.GaussianBlur(cv2.dilate(np.clip((v - YAVAS) / (HIZLI - YAVAS), 0, 1), np.ones((9, 9), np.uint8)), (0, 0), 6) for v in hiz])
+    n = len(pay)
+    pay = np.stack([pay[max(i - 2, 0):i + 3].mean(0) for i in range(n)])     # maske kareden kareye yanıp sönmesin
+    return (pay * 255).round().astype(np.uint8), float(hiz.mean())
+
+
+def _isle(ag, kareler: np.ndarray, cihaz: str, maske: np.ndarray | None = None) -> np.ndarray:
+    """(T, H, W, 3) BGR uint8 -> aynısı, bulanıklığı maske kadar giderilmiş."""
     h, w = kareler.shape[1:3]
     x = torch.from_numpy(kareler).to(cihaz).permute(0, 3, 1, 2)[:, [2, 1, 0]].float() / 255
     x = F.pad(x, (0, w % 2, 0, h % 2), mode="replicate")
@@ -139,13 +164,17 @@ def _isle(ag, kareler: np.ndarray, cihaz: str) -> np.ndarray:
     if not torch.isfinite(y).all():     # yarım duyarlık taştı: aynı kareler tam duyarlıkla
         y = ag(x)
     ust, alt = F.max_pool2d(x, 7, 1, 3) + TASMA, -F.max_pool2d(-x, 7, 1, 3) - TASMA
-    y = torch.minimum(torch.maximum(y.float(), alt), ust)[:, [2, 1, 0], :h, :w]
-    return (y.clamp(0, 1) * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
+    y = torch.minimum(torch.maximum(y.float(), alt), ust)
+    if maske is not None:
+        pay = F.interpolate(torch.from_numpy(maske).to(cihaz)[:, None].float() / 255, x.shape[-2:], mode="bilinear", align_corners=False)
+        y = x + (y - x) * pay
+    return (y[:, [2, 1, 0], :h, :w].clamp(0, 1) * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
 
 
 @torch.no_grad()
-def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None) -> int:
-    """Videonun bulanıklığı giderilmiş, kayıpsız ve sessiz kopyasını yazar; kare sayısını döndürür."""
+def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None) -> tuple[int, int]:
+    """Hızlı yerlerinin bulanıklığı giderilmiş, kayıpsız ve sessiz kopyayı yazar: (işlenen kare, süreye sığmayan sahne).
+    İşlenen kare 0 ise dosya yazılmaz."""
     import cv2
     bas = time.time()
     okuyan = cv2.VideoCapture(video)
@@ -158,22 +187,43 @@ def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None)
     okuyan.release()
     if not kareler:
         raise RuntimeError("video okunamadı")
+    isler = []      # (ortalama hız, maske, sahnenin ilk karesi, hareketli pencereler)
+    for a, b in sahneler(len(kareler), kesmeler):
+        maske, hiz = maskeler(kareler[a:b])
+        alan = (maske > 127).mean((1, 2))
+        if p := [x for x in pencereler(a, b) if alan[x[2] - a:x[3] - a].max() > 0.005]:
+            isler.append((hiz, maske, a, p))
+    print(f"[i] Hızlı hareket {len(isler)} sahnede ({time.time() - bas:.1f} sn)", flush=True)
+    if not isler:
+        return 0, 0
     if ag is None:
         from yuz_netlik import _dosya
         ag = ag_yukle(_dosya(*AGIRLIK))
-    ag = ag.to(cihaz)
+    ag = ag.to(cihaz, memory_format=torch.channels_last)
+    islenen, okunan, atlanan, basla = 0, 0, 0, time.time()
+    for _, maske, ilk, p in sorted(isler, key=lambda x: -x[0]):
+        gecen, boy = time.time() - basla, sum(b - a for a, b, _, _ in p)
+        if okunan and gecen * (1 + boy / okunan) > SURE:
+            atlanan += 1
+            continue
+        yeni = [(i, _isle(ag, np.stack(kareler[a:b]), cihaz, maske[a - ilk:b - ilk])[i - a:j - a]) for a, b, i, j in p]
+        for i, y in yeni:       # sahne bitince: sonraki pencere komşularını asıl hâliyle okur
+            kareler[i:i + len(y)] = y
+            islenen += len(y)
+        okunan += boy
     h, w = kareler[0].shape[:2]
     # FFV1 RGB: kayıpsız ve matris dönüşümü yok, okuyan aynı pikselleri görür
     ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps),
                            "-i", "-", "-c:v", "ffv1", "-pix_fmt", "bgr0", cikti], stdin=subprocess.PIPE)
     try:
-        for a, b, i, j in pencereler(len(kareler), kesmeler):
-            ff.stdin.write(_isle(ag, np.stack(kareler[a:b]), cihaz)[i - a:j - a].tobytes())
+        for k in kareler:
+            ff.stdin.write(k.tobytes())
     finally:
         ff.stdin.close()
         rc = ff.wait()
     if rc:
         raise RuntimeError("ffmpeg kareleri yazamadı")
     bellek = f", en çok {torch.cuda.max_memory_allocated() / 2**30:.1f} GB" if cihaz.startswith("cuda") else ""
-    print(f"[zaman] hareket netleştirme {len(kareler)} kare {time.time() - bas:.1f} sn{bellek}", flush=True)
-    return len(kareler)
+    print(f"[zaman] hareket netleştirme {islenen}/{len(kareler)} kare {time.time() - bas:.1f} sn{bellek}"
+          + (f", {atlanan} sahne süreye sığmadı" if atlanan else ""), flush=True)
+    return islenen, atlanan
