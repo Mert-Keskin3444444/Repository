@@ -615,7 +615,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, BOYAYAN, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
@@ -767,6 +767,17 @@ const ejderhaBedeni = (tarif) => {
   return eksik.length ? `${ad} with ${eksik.length > 1 ? `${eksik.slice(0, -1).join(", ")} and ` : ""}${eksik.at(-1)}${tarif.slice(ad.length).replace(/^\s+with\b/, ",")}` : tarif;
 };
 // "Whiskers quivering" ejderhaya kedi yüzü getirdi.
+// Gerçek model yengeçli konuda yengeci hiç yazmadı, "dozens of shadows", "hidden creatures" dedi: izleyici neyden kaçıldığını göremez.
+const HAYVAN_ADLARI = [
+  [/yengeç|yengec/, "crab"], [/köpek ?balı/, "shark"], [/köpe[kğ](?! ?balı)/, "dog", /hound|puppy|shepherd|retriever|husky|labrador|collie|terrier/], [/kurt(?:lar\p{L}*|la|un|tan|a)?(?!\p{L})|kurdu/u, "wolf", /wolves/], [/yılan(?!m)/, "snake", /cobra|viper|python|serpent/],
+  [/timsah/, "crocodile", /alligator/], [/aslan/, "lion"], [/kaplan(?:lar\p{L}*|la|ı|ın|a|dan)?(?!\p{L})/u, "tiger"], [/kartal/, "eagle"], [/şahin/, "hawk", /falcon/], [/karga(?!ş)/, "crow", /raven/], [/martı/, "gull"],
+  [/baykuş/, "owl"], [/örümce/, "spider"], [/akrep/, "scorpion"], [/yunus/, "dolphin"], [/balina/, "whale", /orca/], [/ahtapot/, "octopus"], [/tilki/, "fox"], [/tavşan/, "rabbit", /hare|bunny/], [/sincap/, "squirrel"],
+  [/(?<!\p{L})fare(?:ler\p{L}*|yi|nin|ye|yle|den)?(?!\p{L})/u, "mouse", /mice|\brat/], [/(?<!\p{L})kedi/u, "cat", /kitten/], [/ejderha/, "dragon"], [/kaplumbağa/, "turtle", /tortoise/], [/penguen/, "penguin"],
+];
+const anilmayanHayvan = (hikaye, goruntu) => {
+  const [h, g] = [hikaye.toLocaleLowerCase("tr"), goruntu.toLowerCase()];
+  return HAYVAN_ADLARI.find(([tr, en, es]) => tr.test(h) && !new RegExp(`\\b(?:sea ?)?${en}s?\\b`).test(g) && !es?.test(g))?.[1] || "";
+};
 // "Lira grips the crystal": çizen model Lira'nın kim olduğunu bilmez, sahnede kahramanın adı değil ne olduğu yazılır.
 const ADLI = /\s+(?:named|called)\s+(\p{Lu}\p{L}*)(?:\s+\p{Lu}\p{L}*)*/u;
 const TALIMAT_SOZU = /,?\s*(?:as\s+)?(?:the|its|his|her)\s+(?:only|single|one|sole)\s+saturated\s+(?:hue|colou?r|accent)\b/i; // istemin sözü tarife sızıyor
@@ -1612,6 +1623,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   bak((x) => cumlele(x)[0]?.match(GORUNMEZ), "görüntüde gösterilemeyen koku veya ses");
   bak((x) => x.match(OKUNAN), "okunacak yazı veya rakama dayanan sahne (model yazı çizemez, olayı nesne ve hareketle göster)");
   if (yapay) bak((x) => x.match(TER), "robotta ter veya insan derisi");
+  const gizli = anilmayanHayvan(`${konu} ${tekSatir(p?.kurgu?.engel)}`, [karakter, tekSatir(p?.ikinci?.tarif), tekSatir(p?.ikinci?.ad), ...cekim].join(" "));
+  if (gizli) kusurlar.push(`hikâyedeki hayvan (${gizli}) hiçbir sahnede adıyla yazılmamış; gölge ya da "creature" değil, "${gizli}" diye görünür işiyle yazılsın`);
   if (anaYok) kusurlar.push(ANA_YOK);
   if (["amac", "engel", "donus", "final"].some((k) => tekSatir(p?.kurgu?.[k]).length < 5)) kusurlar.push("olay örgüsü eksik");
   if (hayvan) {

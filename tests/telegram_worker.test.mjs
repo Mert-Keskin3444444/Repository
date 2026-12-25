@@ -907,6 +907,16 @@ test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün ka
   assert.match(kedi.is.sahne_promptlari[1], /whiskers trembling/);
 });
 
+test("konudaki hayvan sahnelerde adıyla geçmiyorsa kusurdur; başka sözcüğün içindeki hayvan adı sayılmaz", async () => {
+  const KUSUR = /hikâyedeki hayvan \((\w+)\) hiçbir sahnede/;
+  const son = async (konu, cumle) => (await uret((p) => { p.sahneler[1].prompt = `${cumle} ${p.sahneler[1].prompt}`; }, konu)).son;
+  // Gerçek model yengeçleri "dozens of shadows", "hidden creatures" diye yazdı.
+  assert.equal((await son("yavru robot yolunu kesen yengeçleri aşar", "It freezes as dozens of shadows surround it.")).match(KUSUR)?.[1], "crab");
+  assert.doesNotMatch(await son("yavru robot yolunu kesen yengeçleri aşar", "It leaps over the first of the red crabs."), KUSUR);
+  assert.equal((await son("robot köpek balığından kaçar", "It climbs the hull as a dark shape circles.")).match(KUSUR)?.[1], "shark");
+  for (const konu of ["robot arkadaşını kurtarır", "robot dumanla kaplanan evden kaçar", "robot kargaşada yolunu bulur", "robot yılmadan koşar"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
+});
+
 test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async () => {
   const soz = async (x) => (await uret((p) => { p.sahneler[1].seslendirme = x; })).son;
   for (const x of ["Karanlıkta taş kapağı zorlayan Lira, derin çığlıklar yükseliyordu.", "Karanlıkta yürüyen yaşlı adam, uzaktan sesler geliyordu."]) assert.match(await soz(x), /yüklemi özneye uymayan/, x);
