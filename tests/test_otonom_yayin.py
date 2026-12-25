@@ -306,6 +306,25 @@ def test_uzun_turkce_aciklama_youtube_bayt_sinirinda():
     assert len(aciklama.encode()) <= 5000 and "Bu video yapay zekâ ile üretildi.\n\n#shorts" in aciklama
 
 
+@pytest.mark.parametrize("govde, beklenen", [
+    (b'{"error": "invalid_grant", "error_description": "Token has been expired or revoked."}', "YOUTUBE_REFRESH_TOKEN yenilenmeli"),
+    (b'{"error": "invalid_client", "error_description": "The OAuth client was not found."}', "HTTP 400: The OAuth client was not found."),
+    (b'{"error": {"message": "uploadLimitExceeded"}}', "HTTP 400: uploadLimitExceeded"),
+    (b"<html>", "HTTP 400"),
+])
+def test_yukleme_hatasinin_nedeni_mesaja_yazilir(monkeypatch, govde, beklenen):
+    """Oturum sunucusu hatayı düz metin yollar: süresi dolan oturum Telegram'a yalnız "HTTP 400" diye düşüyordu."""
+    for ad in ("CLIENT_ID", "CLIENT_SECRET", "REFRESH_TOKEN"):
+        monkeypatch.setenv(f"YOUTUBE_{ad}", "x")
+
+    def ac(istek, timeout=0):
+        raise urllib.error.HTTPError(istek.full_url, 400, "x", {}, io.BytesIO(govde))
+
+    monkeypatch.setattr(y.urllib.request, "urlopen", ac)
+    sonuc = y.youtube_yayinla("yok.mp4", y.is_metinleri(YENI), True, True)
+    assert not sonuc["ok"] and sonuc["hata"].endswith(beklenen)
+
+
 def test_yuklenemeyen_video_silinmez_ve_yeniden_render_edilmez(daemon, tmp_path):
     v = tmp_path / "otonom_chunk_1_00.mp4"
     v.write_bytes(b"x")

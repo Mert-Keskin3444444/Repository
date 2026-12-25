@@ -123,7 +123,12 @@ def _istek(url: str, token: str, data: bytes | None = None, method: str = "GET",
 def _hata_metni(exc: Exception) -> str:
     if isinstance(exc, urllib.error.HTTPError):
         try:
-            return f"HTTP {exc.code}: {json.loads(exc.read().decode())['error']['message']}"
+            govde = json.loads(exc.read().decode())
+            hata = govde["error"]
+            if hata == "invalid_grant":
+                return "YouTube oturumu geçersiz (süresi dolmuş ya da izni kaldırılmış): YOUTUBE_REFRESH_TOKEN yenilenmeli"
+            # Oturum sunucusu düz metin yollar: {"error": "invalid_client", "error_description": "..."}
+            return f"HTTP {exc.code}: {hata['message'] if isinstance(hata, dict) else govde.get('error_description') or hata}"
         except Exception:
             return f"HTTP {exc.code}"
     return f"{type(exc).__name__}: {exc}"
