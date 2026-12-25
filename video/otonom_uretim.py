@@ -32,6 +32,7 @@ import otonom_denetci  # noqa: E402
 import otonom_kandinsky as kandinsky  # noqa: E402
 import otonom_kapak  # noqa: E402
 import otonom_kareler  # noqa: E402
+import otonom_konusma  # noqa: E402
 import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
@@ -73,6 +74,16 @@ def sahne_baslari(satir_sayisi: int, parca: int) -> list[float]:
     if satir_sayisi > parca:
         return [i * parca * PARCA_SN / satir_sayisi for i in range(satir_sayisi)]
     return [next(j for j in range(parca) if j * satir_sayisi // parca == i) * PARCA_SN for i in range(satir_sayisi)]
+
+
+def konusan_parcalar(kisiler: list, metinler: list[str], parca: int, klasor: str) -> list[dict | None]:
+    """Parça başına, o parçada ekranda konuşanın {kisi, soz, satir, sira, ses} kaydı ya da None. sira: satırın kaçıncı parçası;
+    ses: dudağı süren wav, okuma bitince yazılır. Bir parçaya birden çok satır düşüyorsa yüzler sabit kalmaz: sesler yine kişilerindir, dudak uyumu aranmaz."""
+    n = len(metinler)
+    satirlar = [i * n // parca if n <= parca else -1 for i in range(parca)]
+    return [{"kisi": kisiler[s], "soz": metinler[s], "satir": s, "sira": i - satirlar.index(s),
+             "ses": os.path.join(klasor, f"dudak_{i:02d}.wav")}
+            if s >= 0 and kisiler[s] and metinler[s] else None for i, s in enumerate(satirlar)]
 
 
 def kesme_anlari(prompt: str, parca: int) -> list[float]:
@@ -201,10 +212,12 @@ def _modelleri_onden_oku(kareler: str, bitti: threading.Event, sonraki) -> None:
     sonraki()
 
 
-def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None, sesi_bekle=lambda: None) -> list[str]:
+def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notlar, dizi=None, ana=None, sesi_bekle=lambda: None,
+                 konusma=()) -> list[str]:
     """Sahne kareleri + video parçaları; ilk deneme düşerse ikinci deneme yalnız eksik parçaları üretir. Olmazsa boş liste.
     Parçaları Kandinsky çizer (MERT_VIDEO_MODEL=wan kapatır); kurulu değilse, kart küçükse, sahne karesi yoksa ya da düşerse iş Wan ile sürer.
-    sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz, çizime ses bitince başlar."""
+    sesi_bekle: aynı anda okunan sesin bitmesini bekler; Kandinsky (tepe 44 GB) ses modeliyle aynı karta sığmaz, çizime ses bitince başlar.
+    konusma: ekranda konuşulan parçalar (otonom_kandinsky.isler_yap)."""
     baska = kandinsky.acik() and kandinsky.hazir()
     cok_sahneli = len(set(render.parca_promptlari(prompt, parca))) > 1
     kare_ister = cok_sahneli or baska               # 5 sn'lik videoda ortak görsel gerekmez, ama Kandinsky karesiz başlayamaz
@@ -228,13 +241,13 @@ def goruntu_uret(prompt, parca, dikey, is_id, tohum, py, klasor, calistir, notla
     else:
         kareler_bitti.set()
     if kareler and baska:
-        parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar, sesi_bekle=sesi_bekle)
+        parcalar = kandinsky.uret(prompt, parca, kareler, tohum, is_id, CIKTI, klasor, calistir, notlar, sesi_bekle=sesi_bekle, konusma=konusma)
         if parcalar:
             renk_esitle(parcalar, prompt, kareler, notlar, ana)
             return parcalar
     if kandinsky.acik():
         notlar.append("UYARI: Kandinsky " + ("kurulu değil ya da kart küçük" if not baska else "çizemedi" if kareler else "sahne karesi olmadan başlayamaz")
-                      + ", görüntü Wan ile çizildi")
+                      + ", görüntü Wan ile çizildi" + (", konuşan kişilerin dudağı söze uymuyor" if any(konusma) else ""))
     cmd = [py, str(KOK / "otonom_render.py"), "--prompt", prompt, "--chunks", str(parca), "--seed", str(tohum),
            "--etiket", is_id, "--out-dir", CIKTI] + (["--dikey"] if dikey else [])
     cmd += ["--kareler", kareler] if kareler else ["--zincir"] if cok_sahneli else []
@@ -528,22 +541,30 @@ def _paralel_ses_olur() -> bool:
 
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
-               dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "") -> dict:
+               dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None) -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...]}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
     altyazi: otonom_altyazi.STILLER anahtarı ya da "oto". kapak: kapak yazısı; kapak <yol>.kapak.jpg dosyasına yazılır.
     dizi: {"id", "bolum"}; aynı dizinin bölümleri aynı kahraman görselinden çizilir.
-    ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu)."""
+    ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu).
+    konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma)."""
     notlar: list[str] = []
     is_id = re.sub(r"\W", "", is_id) or str(int(time.time()))
     tohum = zlib.crc32(is_id.encode()) % 100000
     parca = max(1, min(6, -(-sure // int(PARCA_SN))))
     klasor = os.path.join(CIKTI, f"ara_{is_id}")
     os.makedirs(klasor, exist_ok=True)
-    # Sahne bir parçadan uzunsa ara planın hangi parçaya gireceği belirsizdir
+    video_sn = parca * PARCA_SN
+    metinler = oa.sigdir(oa.satirlari_ayir(seslendirme), video_sn)
+    kisiler = otonom_konusma.kisiler(konusanlar, len(metinler))
+    konusma = konusan_parcalar(kisiler, metinler, parca, klasor)
+    if konusanlar and not any(kisiler):
+        notlar.append("UYARI: konuşan kişiler tanınmadı, sözleri anlatıcı okudu")
+    # Sahne bir parçadan uzunsa ara planın hangi parçaya gireceği belirsizdir. Konuşan yüzün üstüne ara plan girmez.
     sahneler = render.sahnelere_ayir(prompt)
     secilen = kurgu_.ara_sec(ara_cekimler, parca, kurgu) if len(sahneler) == parca else []
+    secilen = [(no, p) for no, p in secilen if not konusma[no]]
     aralar = kurgu_.bozmayan(sahneler, secilen)
     if len(aralar) < len(secilen):
         notlar.append("UYARI: tarifi sahnelerin düzenine uymayan ara plan çizilmedi: " +
@@ -551,19 +572,39 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     sonuc = {"yol": None, "ses_ok": False, "parcalar": [], "notlar": notlar}
 
     anlar = [("", time.time())]         # aşama süreleri nota yazılır: hız işinde darboğaz ölçümle seçilsin
-    video_sn = parca * PARCA_SN
-    metinler = oa.sigdir(oa.satirlari_ayir(seslendirme), video_sn)
     ruh = oa.ruh_bul(f"{konu} {seslendirme}", prompt, anlatici, tarz)
+    baslar = sahne_baslari(len(metinler), parca)
 
     def seslendir(kart: int | None = None):
         ortam = {} if kart is None else {"CUDA_VISIBLE_DEVICES": str(kart), "MERT_SES_BELLEK_GB": "9"}
-        return oa.seslendirme_hazirla(metinler, ruh, tts, klasor, lambda c, z, o: calistir(c, z, {**(o or {}), **ortam}), tohum)
+        return oa.seslendirme_hazirla(metinler, ruh, tts, klasor, lambda c, z, o: calistir(c, z, {**(o or {}), **ortam}), tohum,
+                                      [otonom_konusma.kayit(k) for k in kisiler])
 
+    def yerlestir(satirlar) -> oa.Yerlesim:
+        return oa.yerlesim_hesapla([baslar[no] for no, _, _ in satirlar], [d for _, _, d in satirlar], video_sn,
+                                   [bool(kisiler[no]) for no, _, _ in satirlar])
+
+    def sesi_bekle() -> None:
+        """Okuma bitince konuşan parçaların dudağını sürecek sesler yazılır; Kandinsky çizime bundan sonra başlar."""
+        if not ses_isi:
+            return
+        wait([ses_isi], 1200 if any(kisiler) else 900)
+        try:
+            if any(konusma) and ses_isi.done() and (satirlar := ses_isi.result()[0]):
+                yer = yerlestir(satirlar)
+                for no, k in enumerate(konusma):
+                    if k:
+                        otonom_konusma.klip_sesi_yaz(otonom_konusma.klip_sesi(satirlar, yer, k["satir"], (no - k["sira"]) * PARCA_SN, k["sira"]), k["ses"])
+                        dudaklar.append(no)
+        except Exception as exc:        # dudak söze uymasa da görüntü çizilsin
+            notlar.append(f"UYARI: konuşan sahnelerin sesi hazırlanamadı: {type(exc).__name__}: {exc}"[:200])
+
+    dudaklar: list[int] = []            # dudağı bu okumaya göre çizilen parçalar
     # Ses görüntüye bağlı değil: görüntü çizilirken üretilir (son kartta; ilk kartta sahne kareleri çiziliyor)
     with ThreadPoolExecutor(1) as havuz:
         ses_isi = havuz.submit(seslendir, max(0, gpu_sayisi() - 1)) if _paralel_ses_olur() else None
         parcalar = goruntu_uret(" ||| ".join([prompt, *(p for _, p in aralar)]), parca + len(aralar), dikey, is_id, tohum, py, klasor,
-                                calistir, notlar, dizi, parca, lambda: ses_isi and wait([ses_isi], 900))
+                                calistir, notlar, dizi, parca, sesi_bekle, konusma)
     if not parcalar:
         return sonuc
     sonuc["parcalar"] = parcalar + [p + ek for p in parcalar for ek in (".son.png", ".cube", ".ses.wav")]
@@ -578,11 +619,11 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     except Exception as exc:        # disk ya da bozuk sonuç dosyası, hazır görüntüyü düşürmesin
         print(f"[ses] eşzamanlı okuma düştü: {type(exc).__name__}: {exc}", flush=True)
         satirlar, ses_notlari = [], []
-    if not satirlar or any("başarısız" in n for n in ses_notlari):      # kart doluyken düştüyse boş kartta yeniden
+    # Kart doluyken düştüyse boş kartta yeniden; dudaklar bir okumaya göre çizildiyse o okuma kalır
+    if not satirlar or (any("başarısız" in n for n in ses_notlari) and not dudaklar):
         satirlar, ses_notlari = seslendir()
     notlar += ses_notlari
-    baslar = sahne_baslari(len(metinler), parca)
-    yer = oa.yerlesim_hesapla([baslar[no] for no, _, _ in satirlar], [d for _, _, d in satirlar], video_sn)
+    yer = yerlestir(satirlar)
     if yer.sure > video_sn:
         notlar.append(f"son söz tamamlansın diye video {video_sn:.0f} -> {yer.sure:.1f} sn")
 

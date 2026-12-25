@@ -5,6 +5,7 @@
  * Yorum metni yalnız SAYILIR, yapay zekâya gönderilmez. Pod açılmaz; bölüm kuyruğa girer, üretim Mert'in düğmesiyledir.
  */
 import { bolumNotu, kisileriSabitle, tekler } from "./dizi.js";
+import { konusmali, konusurMu, sesDefteri, sesleriSabitle, sozMetni } from "./konusma.js";
 
 const KAYIT = "secimler"; // [{ id, seri, bolum, fikir, tarz, karakter, anlatici, a, b, baslik, teklif }]
 // Son cümle, en yavaş anlatıcının (masal) son sahnede okuyabildiği uzunluğu aşmasın; taşınca son kare donuyor (ölçüldü, 24 Aralık).
@@ -62,10 +63,11 @@ export function secimUygula(is, s) {
     ...kisileriSabitle(is, [...(s.hafiza?.kisiler || []), ...(s.hafiza?.esyalar || [])]),
     seslendirmeler,
     anlatici: s.anlatici || is.anlatici, // dizinin sesi bölümden bölüme değişmez
+    ...(is.konusanlar ? { konusanlar: sesleriSabitle(is.konusanlar, s.sesler) } : {}),
     baslik: `${kisa(is.baslik.replace(/ \| Bölüm \d+$/, ""), 95 - ek.length)}${ek}`,
     aciklama: `${s.oylandi ? `Geçen bölümün sonunu siz seçtiniz: ${s.oylandi}.\n\n` : ""}${is.aciklama}\n\nSonraki bölümü siz seçiyorsunuz, yoruma A ya da B yazın:\nA: ${s.a}\nB: ${s.b}`,
     ilk_yorum: `Sizce ne yapsın? A: ${s.a}. B: ${s.b}. Harfini yaz, en çok oy alan sonraki bölüm olacak.`,
-    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(karakter ? { karakter } : {}), ...(s.anlatici ? { anlatici: s.anlatici } : {}), ...(s.hafiza ? { hafiza: s.hafiza } : {}) },
+    secim: { seri: s.seri, bolum: s.bolum, a: s.a, b: s.b, ...(s.oylandi ? { oylandi: s.oylandi } : {}), ...(karakter ? { karakter } : {}), ...(s.anlatici ? { anlatici: s.anlatici } : {}), ...(s.sesler ? { sesler: s.sesler } : {}), ...(s.hafiza ? { hafiza: s.hafiza } : {}) },
   };
 }
 
@@ -97,7 +99,8 @@ async function bolumYaz(o, s, butce) {
   const { env, a } = o;
   if ((await a.kuyrukOku(env)).length >= 30) return de(o, "⚠️ Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.", [MENU]);
   await de(o, `⏳ ${s.bolum}. bölümün senaryosu yazılıyor...\n🎬 ${s.fikir}\n🅰️ ${s.a}\n🅱️ ${s.b}`);
-  const kayitli = await a.sihirbazAyar(env);
+  const genel = await a.sihirbazAyar(env);
+  const kayitli = { ...genel, konusma: s.konusma || (s.bolum > 1 ? "kapali" : genel.konusma) }; // seri nasıl başladıysa öyle sürer
   const sure = Math.max(EN_AZ_SURE, kayitli.sure);
   const ayar = { ...kayitli, sure, sahne: Math.ceil(sure / 5), ...(s.karakter ? { karakter: s.karakter } : {}), ...(s.anlatici ? { ton: s.anlatici } : {}) };
   const paket = await a.uretimPaketi(env, secimKonusu(s.fikir, s), s.tarz, ayar, butce);
@@ -114,12 +117,12 @@ async function bolumYaz(o, s, butce) {
   const liste = await oku(o, KAYIT, []);
   // Kuyruktan silinip yeniden yazılan bölümün eski satırı kalmasın.
   const kalan = liste.filter((x) => x.seri !== seri || x.bolum < s.bolum);
-  kalan.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, a: s.a, b: s.b, baslik: is.baslik });
+  kalan.push({ id: is.id, seri, bolum: s.bolum, fikir: s.fikir, tarz: is.tarz, karakter: is.secim.karakter, anlatici: is.anlatici, a: s.a, b: s.b, baslik: is.baslik, ...(konusmali(kayitli) ? { konusma: kayitli.konusma } : {}) });
   await env.CHAT_MEMORY.put(KAYIT, JSON.stringify(kalan.slice(-60)));
   if (!s.onceki) await a.konuHatirla(env, await a.konuHafizasi(env), [s.fikir]);
   return de(
     o,
-    `✅ ETKİLEŞİMLİ BÖLÜM KUYRUĞA EKLENDİ (sıra ${kuyruk.length + 1})\n📌 ${is.baslik}\n${s.bolum}. bölüm • ${is.sure} sn • ${is.cozunurluk}\n\n🎯 ${s.fikir}\n\n🅰️ ${s.a}\n🅱️ ${s.b}\n\n🎙 ${is.seslendirmeler.join(" ")}\n\n` +
+    `✅ ETKİLEŞİMLİ BÖLÜM KUYRUĞA EKLENDİ (sıra ${kuyruk.length + 1})\n📌 ${is.baslik}\n${s.bolum}. bölüm • ${is.sure} sn • ${is.cozunurluk}\n\n🎯 ${s.fikir}\n\n🅰️ ${s.a}\n🅱️ ${s.b}\n\n${is.konusanlar ? "🎭 Konuşmalar\n" : "🎙 "}${sozMetni(is)}\n\n` +
       "Yayınlanınca yorumlardaki A ve B'leri sayarım; ertesi gün sonucu ve sonraki bölüm düğmesini gönderirim." +
       (paket.kusurlar?.length ? `\n\n⚠️ ${paket.kusurlar.join(", ")}` : ""),
     [[{ text: "▶️ Podu Aç ve Üret", callback_data: "/uret_baslat" }], [{ text: "✏️ Aç ve Düzenle", callback_data: `/is ${is.id}` }, { text: "🗑 Sil", callback_data: `/uret_sil ${is.id}` }], [{ text: "📋 Kuyruk", callback_data: "/kuyruk" }, { text: "🗳 Oylar", callback_data: "/oylar" }]]
@@ -130,12 +133,12 @@ async function bolumYaz(o, s, butce) {
 export async function secimBaslat(o, konu = "", butce = 27000) {
   const bitis = Date.now() + butce;
   await de(o, `⏳ İki yola ayrılan bir hikâye kuruluyor...${konu ? `\n🎬 ${kisa(konu, 300)}` : ""}`);
-  const hafiza = await o.a.konuHafizasi(o.env);
-  const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener");
+  const [hafiza, ayar] = await Promise.all([o.a.konuHafizasi(o.env), o.a.sihirbazAyar(o.env)]);
+  const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
   const s = await sor(
     o,
     `${konu ? `Mert'in konusu (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"` : "Türk izleyiciyi ilk saniyede yakalayacak yepyeni bir hikâye bul."}\n` +
-      `İzleyicinin yorumla yön vereceği dizinin 1. bölümünü kur. ${KURALLAR} ${o.a.KONU_OLCUSU}\nTarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n` +
+      `İzleyicinin yorumla yön vereceği dizinin 1. bölümünü kur. ${KURALLAR} ${o.a.konuTarifi(ayar).olcu}\nTarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n` +
       `${konu ? "" : o.a.ilham(hafiza)}\nJSON: {${ALANLAR}, "tarz": anahtarlardan hikâyeye en uygunu}`,
     7000,
     (p) => Boolean(konu) || o.a.konuYeni(hafiza.dizin, p.fikir)
@@ -258,12 +261,12 @@ async function devamYaz(o, id, h) {
   const yeni = await sor(
     o,
     `İzleyicinin yön verdiği dizinin ${s.bolum}. bölümü: ${s.fikir}\nAnlatılanlar: ${hafiza.ozet}\n${karakter ? `Değişmeyen kahraman (İngilizce tarif): ${karakter}\n` : ""}${hafiza.dunya ? `Bölümün geçtiği yer, vakit ve hava (İngilizce): ${hafiza.dunya}\n` : ""}${hafiza.kisiler.length ? `Görünen öteki kişiler (İngilizce): ${hafiza.kisiler.map((k) => k.tarif).join("; ")}\n` : ""}` +
-      `Sorulan yollar: A) ${s.a} B) ${s.b}. Seçilen yol: ${s[h]}.\n${s.bolum + 1}. bölümü yaz: önceki bölümün bittiği andan sürsün; aynı kahraman, aynı vakit ve hava, seçilen yolun doğrudan sonucu, yeni bir engel ve önceki ikisine benzemeyen yepyeni bir ikilem. Kahramanın amacı unutulmasın, anlatılanlarla çelişme. ${KURALLAR} ${o.a.KONU_OLCUSU}\n\nJSON: {${ALANLAR}}`,
+      `Sorulan yollar: A) ${s.a} B) ${s.b}. Seçilen yol: ${s[h]}.\n${s.bolum + 1}. bölümü yaz: önceki bölümün bittiği andan sürsün; aynı kahraman, aynı vakit ve hava, seçilen yolun doğrudan sonucu, yeni bir engel ve önceki ikisine benzemeyen yepyeni bir ikilem. Kahramanın amacı unutulmasın, anlatılanlarla çelişme. ${KURALLAR} ${o.a.konuTarifi(s).olcu}\n\nJSON: {${ALANLAR}}`,
     7000,
     (p) => ![s.a, s.b].some((y) => y === p.a || y === p.b)
   );
   if (!yeni) return de(o, "⚠️ Yapay zekâ şu an sonraki bölümü kuramadı.", [[{ text: "🔄 Tekrar Dene", callback_data: `/secim_devam ${id} ${h}` }], MENU]);
-  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter, anlatici: is?.anlatici || s.anlatici, seri: s.seri, bolum: s.bolum + 1, hafiza, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
+  return bolumYaz(o, { ...yeni, tarz: s.tarz, karakter, anlatici: is?.anlatici || s.anlatici, ...(s.konusma ? { konusma: s.konusma } : {}), ...(is?.konusanlar ? { sesler: sesDefteri(is.konusanlar, is.secim?.sesler) } : {}), seri: s.seri, bolum: s.bolum + 1, hafiza, onceki: s.id, oylandi: kazanan(oy) === h ? s[h] : "" }, bitis - Date.now());
 }
 
 /** Etkileşimli video komutuysa çalıştırıp true döner. */

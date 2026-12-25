@@ -35,6 +35,10 @@ export const VIDEO_AYAR = {
     kv: "wiz_kurgu", ad: "🎬 Kurgu", varsayilan: "sinema", ne: `Her yakın plan üretime yaklaşık ${YAKIN_PLAN_DK} dakika ve $${YAKIN_PLAN_USD} ekler. 15 saniyeden kısa videoda çekilmez.`,
     degerler: { sinema: { ad: "🎬 Sinema", ne: "sahnelerin ortasına yakın plan kesilir" }, sade: { ad: "⚡ Sade", ne: "sahne başına tek plan, en hızlısı" } },
   },
+  konusma: {
+    kv: "wiz_konusma", ad: "🎭 Konuşma", varsayilan: "kapali", ne: "Her tür videoda geçerlidir; hayvan, doğa ve nesne videolarını yine anlatıcı okur.",
+    degerler: { kapali: { ad: "🎙 Anlatıcı", ne: "hikâyeyi dış ses anlatır" }, acik: { ad: "🎭 Kişiler konuşur", ne: "ekrandaki kişiler kendi sesiyle konuşur, dudakları söze uyar" } },
+  },
   anlatici: { kv: "wiz_anlatici", ad: "🎙 Anlatıcı", varsayilan: "oto", ne: "Sesi ve müziğin havasını belirler. Dizilerde ilk bölümün sesi sürer.", degerler: ANLATICI_SES },
   tts: {
     kv: "wiz_tts", ad: "🔊 Ses motoru", varsayilan: "oto", ne: "Seçtiğin motor çalışmazsa sıradakine geçilir.",

@@ -4,6 +4,7 @@
 Kullanım: <motor python> video/otonom_tts.py --is is.json --sonuc sonuc.json
 is.json   : {"motor": "voxcpm2|trendyol|chatterbox", "tohum": 1, "kayit": "anlatıcı.wav",
              "kayit_sozu": "kayıtta söylenen söz", "satirlar": [{"metin": "...", "out": "/yol/0.wav"}]}
+             Satırda "kayit" ve "kayit_sozu" varsa o satırı o ses okur (konuşmalı sahnedeki kişi).
 sonuc.json: {"sureler": [sn, ...], "uyarilar": [...]}
 
 Hikâye tek nefeste, anlatıcının duygulu kaydının devamı olarak okunur, sonra satırlara bölünür: satır satır okuyunca
@@ -267,10 +268,19 @@ def bellek_siniri() -> None:
             torch.cuda.set_per_process_memory_fraction(min(1.0, sinir * 2**30 / torch.cuda.get_device_properties(0).total_memory))
 
 
+def sese_gore(satirlar: list[dict], anlatici: tuple[str, str]) -> dict[tuple[str, str], list[int]]:
+    """{(kayıt, kayıtta söylenen söz): satır numaraları}. Bir kişinin bütün sözleri birlikte, tek nefeste okunur: sesi ve tonu sahneden
+    sahneye kaymaz."""
+    gruplar: dict[tuple[str, str], list[int]] = {}
+    for i, s in enumerate(satirlar):
+        gruplar.setdefault((s["kayit"], s["kayit_sozu"]) if s.get("kayit") else anlatici, []).append(i)
+    return gruplar
+
+
 def uret(is_: dict) -> dict:
     import soundfile as sf
 
-    motor, onceki = is_["motor"], (is_["kayit"], is_["kayit_sozu"])
+    motor, anlatici = is_["motor"], (is_["kayit"], is_["kayit_sozu"])
     metinler = [tts.metni_hazirla(s["metin"]) for s in is_["satirlar"]]
     bellek_siniri()
     if motor == "chatterbox":
@@ -279,18 +289,23 @@ def uret(is_: dict) -> dict:
         _chatterbox_onbellegi()
         from chatterbox.mtl_tts import S3GEN_SR as sr
 
-        def uret_(m):
+        def uret_(m, onceki):
             return tts.chatterbox_uret([m], onceki[0], a)[0]
     else:
         from voxcpm import VoxCPM
         model = VoxCPM.from_pretrained(hf_model_id=tts.MOTORLAR[motor], load_denoiser=False, optimize=False)
         sr = model.tts_model.sample_rate
 
-        def uret_(m):
+        def uret_(m, onceki):
             return _uret_vox(model, m, onceki, ADIM, CFG)
 
-    parcalar, uyarilar = anlat(uret_, metinler, sr, int(is_.get("tohum", 1)), motor != "chatterbox",
-                             int(is_.get("aday", ADAY)))
+    parcalar, uyarilar = [None] * len(metinler), []
+    for onceki, nolar in sese_gore(is_["satirlar"], anlatici).items():
+        okunan, uyari = anlat(lambda m: uret_(m, onceki), [metinler[i] for i in nolar], sr, int(is_.get("tohum", 1)), motor != "chatterbox",
+                              int(is_.get("aday", ADAY)))
+        for i, p in zip(nolar, okunan):
+            parcalar[i] = p
+        uyarilar += uyari
     sureler = []
     rampa = np.linspace(0, 1, sr // 100, dtype=np.float32)
     tepe = max(0.95, max(float(np.max(np.abs(p))) for p in parcalar)) / 0.95       # tek kazanç: satırların dengesi korunur
