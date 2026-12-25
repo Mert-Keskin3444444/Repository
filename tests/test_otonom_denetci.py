@@ -485,6 +485,10 @@ def test_onarim_metinleri():
     assert "the same man and the same puppy" in d.onarim_metni(bas, kol, KOPEK)
     robot = "A small copper robot with one glowing amber eye. A workshop."
     assert "one single large glowing amber eye in the middle of its face" in d.onarim_metni(robot, d.ana_sorulari(robot)[0])
+    # İki kişinin de adı "man": hangisi giydirilecek belli değil, kare baştan çizilir. Kare çizimi burada istisnayla düşüyordu
+    oteki = "the man, a tall stranger in his forties with black hair, wearing a long black coat."
+    gorunum = [q for q in d.sahne_sorulari(bas, "He runs up the wet steps.", oteki) if q[0] == "gorunum"]
+    assert len(gorunum) > 2 and not any(d.onarim_metni(bas, q, oteki) for q in gorunum)
     soru = [("eylem", "a", True), ("kol", "b", False), ("el", 2, True)]
     assert d.kusur([0.4, 0.8, 0.0], soru) == 2 and d.kusur([0.4, 0.8, 1.0], soru) == 0 and d.kusur([0.9, 0.8, 1.0], soru) is None
 
