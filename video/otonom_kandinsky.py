@@ -110,7 +110,7 @@ def duran_yakin(sahneler: list[str]) -> set[str]:
     farkli = list(dict.fromkeys(sahneler))
     kahraman, bas, ozel, son, yerler = h.sahneleri_ayir(farkli)
     return {s for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1])
-            if "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas) and denetci.son_kare_metinleri(kahraman if y else bas, o, son, ikinci)}
+            if "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas) and denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci)}
 
 
 def onden_oku(cizim_agi: bool) -> None:

@@ -243,6 +243,100 @@ def _duran(cumle: str, ad: str) -> bool:
     return bulunan
 
 
+# Kamera kilidinin ölçüsü ayrıdır: kişi elini, yüzünü, gövdesini oynatır ama olduğu yerden ayrılmaz. Son karede sakıncalı olan süren iş (keman
+# çalmak, hamur yoğurmak) kilide engel değildir. Listede olmayan fiilde kilit takılmaz: yanlış kilitte yürüyen kişi kadrajdan çıkar.
+_YERINDE = _DURAN | {x for f in """huddle shield hunch cower curl stretch rub scratch swallow mutter mumble hum sing pray shout yell scream shake clench unclench
+    tug twist wind unwind crank stir pour cut slice carve sew knit knead paint polish repair fix solder hammer light ignite fold unfold wrap unwrap peel type tap
+    knock count sort feed pet comfort nuzzle nudge lick wag bark pant howl purr meow crane arch stiffen tense shudder flinch bite chuckle beam recognize remember
+    discover blow play strum drum thread unlock flip steady cup warm sway rock fasten unfasten face see hear feel want need ask answer reply choke cough sneeze
+    seem remain stay have wear hug brace strain blush lace unlace buckle sign scribble sketch dust clean wash rinse dry sharpen grind dial sprinkle water unbutton
+    bend squat pluck braid comb shave chant recite bless mourn grieve suffer hesitate consider ponder compare measure weigh strike set tear dip hang snap clamp
+    aim yank wince add scoop pack stack stuff tuck pin nail stamp stitch spread smear crush crumple rip crack gulp swirl spit ring honk tune scan salute clap cheer gesture
+    wave shrug grimace scowl glare gape marvel beg plead argue warn thank greet nibble gnaw paw cuddle snuggle cork uncork jab""".split() for x in _cekimler(f)} | set(
+    """has having humming strumming drumming wrapping unwrapping flipping tapping cupping petting wagging tugging cutting setting dipping snapping clapping pinning
+    ripping scanning shrugging spitting begging ringing jabbing""".split())
+# Kapalı listedeki fiille de yer değiştirilir ("leans into the storm", "is dragged across"); tersine, yol fiiliyle de yerinde iş yapılır
+# ("runs his fingers along the wall", "throws both arms around her neck", "pulls the scarf tighter")
+_YERINDEN = re.compile(
+    r"\b(?:is|are|gets?|being) (?:\w+ly )?(?:thrown|knocked|dragged|pulled|swept|carried|lifted|pushed|flung|hurled|tossed|hauled|blown|sucked|yanked|jolted|chased|"
+    r"washed|led|driven|hoisted|lowered|shoved|swallowed)\b|\bgiv\w+ chase\b|\bfoot after\b|\bstep (?:by|after) step\b|\bup the distance\b", re.I)
+_YOLA = re.compile(rf"{_GIDER.pattern}|\bsqueez\w+ (?:\w+ )?(?:between|through|past|into)\b|\bpress\w* (?:on|onward|forward|ahead|through)\b|\blift(?:s|ing)? off\b|"
+                   r"\bshow\w* up\b|\blean\w* into the (?:wind|storm|turn|climb)|\bturn\w* back\b|\bstrik\w+ out\b|\b(?:strain|brac|play)\w* (?:up|toward|along|across)|"
+                   r"\bstretch\w* into\b", re.I)
+_YERINDE_IS = [(re.compile(p, re.I), y) for p, y in (
+    (r"\breach(?:es|ing)? (?:out|for|up|down|over|under|behind|inside|into|across|toward)", "points"),
+    (r"\bthrow(?:s|ing)? (?:(?:both|his|her|its|their) )+(?:\w+ )?arms? around\b", "hugs"),
+    (r"\b(?:runs?|running|walks?|walking) (?:his|her|its|their|one|a) (?:\w+ )?(?:hands?|fingers?|fingertips?|thumbs?|palms?)\b", "traces"),
+    (r"\b(?:pull|push|drop|slid|work)\w* (?:the|an?|his|her|its|their) (?:\w+ ){0,2}?(?:scarf|hood|coat|cloak|collar|hat|cap|blanket|sleeves?|gloves?|lever|trigger|"
+     r"curtains?|cork|threads?|letter|note|coins?|keys?|ring|photo\w*|book|drawer|switch|button|bolt|pump|bellows|stone|pebble|seeds?|petals?|mask|glasses|"
+     r"helmet)\b", "holds"))]
+_AYAK_ISI = re.compile(r"\s*(?:(?:his|her|its|their|the|both) )?(?:\w+ )?(?:legs?|foot|feet|boots|shoes|knees|hooves|paws|body|wings)\b"
+                       r"(?! (?:is|are|\w+ed|dangl|trembl|shak|shiver|tuck|stiff|tens|curl)\w*)", re.I)
+_TASIT = re.compile(r"\b(?:boat|ship|raft|canoe|kayak|train|tram|bus|car|truck|van|taxi|cart|wagon|carriage|sled|sleigh|bike|bicycle|motorcycle|scooter|horse|camel|"
+                    r"elevator|lift|escalator|plane|helicopter|balloon|carousel|swing|rocket|spaceship|submarine)\b", re.I)
+_BAGLAC = re.compile(r"(\b(?:as|while|until|before|after|when)\b)|[,;:]|\b(?:and|but|then)\b", re.I)
+_YARDIMCI = set("is are was keeps keep continues continue starts start begins begin tries try to can cannot finally still now both all just only then".split())
+_BAKIS_ISI = re.compile(r"(?:heads|shoulders|hands|faces|eyes|noses|tears) (?:for|to|towards?|through|into|past|along|off|out|up|down|home|the|an?|him|her|it|his|at)\b")
+
+
+def yerinde_duruyor(bas: str, ozel: str, ikinci: str = "") -> bool:
+    """Kişi sahne boyunca olduğu yerde mi kalıyor? Her yan cümlenin öznesi bulunur; kahramanın, öteki kişinin ve bindikleri aracın fiiline
+    bakılır, alevin, suyun, tozun ne yaptığına bakılmaz."""
+    ad, adlar = k._ad(bas) or "character", [k._ad(x) for x in (bas, ikinci) if k._ad(x)]
+    zamir = {"he", "she", "they"} | (set() if _INSAN.search((k._cumleler(bas) or [""])[0]) else {"it"})
+    canli = re.compile(rf"\b(?:{'|'.join(map(re.escape, adlar)) or ad}|{_INSANLAR}|{_MESLEK}|{'|'.join(' '.join(a for *_, a in k.HAYVANLAR).split())}|"
+                       r"dog|cat|puppy|kitten|horse|bird)\b(?!['’]s)", re.I)
+    surukler = re.compile(r"\b(?:knock|sweep|drag|pull|push|hurl|carr[yi]|toss|slam|throw|yank|lift|chas|haul|suck|jolt)\w* (?:him|her|them|it|both|the "
+                          rf"{re.escape(ad)})\b(?! (?:hair|hand|arm|head|face|scarf|hat|coat|sleeve|close|into (?:his|her) arms))", re.I)
+
+    def fiil_mi(x: str) -> bool:
+        return bool(re.search(r"[^s'u]s$", x)) and x not in _FIIL_DEGIL
+
+    bulunan = False
+    for c in k.olaylar(k.tek_olcek(ozel, bas)):
+        for kalip, yerine in _YERINDE_IS:
+            c = kalip.sub(yerine, c)
+        if _YERINDEN.search(c):
+            return False
+        parca, ozne = _BAGLAC.split(c.lower()), "esya"
+        for sira, (yan, bagli) in enumerate(zip(parca[::2], [None, *parca[1::2]])):
+            soz = re.findall(r"[a-z']+", yan.replace("’", "'"))
+            if surukler.search(yan):
+                return False
+            ilk = next((n for n, x in enumerate(soz) if x not in _YARDIMCI and not x.endswith("ly")), None)
+            if ilk is None:
+                continue
+            bas_soz, kalan = soz[ilk], soz[ilk + 1:]
+            # ", tears on his cheeks", ", eyes wide", ", boots striking": bedenin adı fiil değildir; "and heads for the door" fiildir
+            surer = sira and not bagli and (bas_soz in _YERINDE or fiil_mi(bas_soz) and not re.search(r"(?:ing|ed)$", (kalan or [""])[0])) and (
+                not _BEDEN.fullmatch(bas_soz) or _BAKIS_ISI.match(" ".join(soz[ilk:])))
+            if bas_soz in zamir or bas_soz == "it":
+                ozne = "kisi" if bas_soz in zamir else "tasit" if _TASIT.search(c) else "esya"
+            elif surer or bas_soz.endswith("ing") and not re.fullmatch(r"(?:even|morn|lightn|build|ceil|rail|str|spr|w|k|r|dur|paint|cloth|\w+th)ing", bas_soz):          # "and hugs her", "jaw set, pulling": özne bir önceki yan cümleninki
+                ozne, kalan = ozne if sira else "kisi", soz[ilk:]
+            elif m := canli.search(yan):
+                ozne = "esya" if re.match(r"\s*(?:an?|two|three|\w+ of)\b", yan) else "kisi"      # "a man passes behind her" kahraman değildir
+                kalan = re.findall(r"[a-z']+", yan[m.end():])
+                if kalan[:1] and re.fullmatch(r"beside|with|in|on|at|of|from|behind|under|near|by|inside|through|above|below|next", kalan[0]):
+                    kalan = [x for x in kalan if fiil_mi(x)]
+            elif _AYAK_ISI.match(yan):
+                return False
+            else:
+                ozne, kalan = "tasit" if _TASIT.search(yan) else "esya", [x for x in soz if fiil_mi(x) or x.endswith("ing")]
+            if ozne == "esya":
+                bulunan |= bool(re.match(rf"\s*(?:(?:his|her|its|their|both|one)(?: \w+)? {_BEDEN.pattern}|tears)\b", yan))
+                continue
+            fiil = next((x for x in kalan if not x.endswith("ly") and x not in _YARDIMCI), "")
+            if _YOLA.search(yan):
+                return False
+            if fiil in _YERINDE:
+                bulunan |= ozne == "kisi"
+            elif (fiil_mi(fiil) or fiil.endswith("ing") or fiil and bas_soz == "they") and not (
+                    ozne == "tasit" and re.match(r"(?:rock|bob|creak|sway|gleam|float)", fiil)):
+                return False
+    return bulunan
+
+
 def son_kare_metinleri(bas: str, ozel: str, son: str, ikinci: str = "") -> list[str]:
     """Çekimin birkaç saniye sonrasını ilk kareye bakarak çizdiren metinler, deneme sırasıyla; olayı bilinmeyen ya da duran bir iş olmayan sahnede [].
     İlki sahnenin sonraki anını anlatır, ikincisi ilk karede yalnız duruşu değiştirir."""
