@@ -1,4 +1,4 @@
-"""Ortam sesi: doğru sahneye doğru ses, emin değilse hiç ses; kayıtlar CC0; söz ve seviye bozulmaz."""
+"""Ortam sesi: doğru sahneye doğru ses, emin değilse hiç ses; kayıtlar CC0 ya da kamu malı; söz ve seviye bozulmaz."""
 import json
 import re
 import subprocess
@@ -47,12 +47,16 @@ def adlar(yer, eylem=""):
     ("A packed football stadium at night, the crowd roars around the green field", ["kalabalik"]),
     ("A muddy rugby pitch in pouring rain, the storm bends the goalposts beside the open field", ["firtina"]),
     ("A wheat field, strong wind", ["ruzgar"]), ("A wheat field by a wide river at night", ["dere"]), ("A rice field in heavy rain", ["yagmur"]),
-    ("A wheat field covered in snow", []), ("A burning wheat field at night", []),
+    ("A wheat field covered in snow", []), ("A burning wheat field at night", ["ates"]),
     ("A garden with roses in summer", ["kus"]), ("A city park in spring", ["kus"]), ("A park bench under autumn trees", ["kus"]), ("A bamboo grove in the morning", ["kus"]),
     ("A farmyard with a barn at sunrise", ["kus"]), ("A quiet lakeside at dawn", ["kus"]), ("Rolling hills under a blue sky", ["kus"]),
-    ("A swamp at night", ["gece"]), ("A campfire in a clearing under the stars", ["gece"]), ("A campfire in a clearing", ["gece"]), ("A campfire at noon in a clearing", ["kus"]), ("A garden covered in snow", []),
+    ("A swamp at night", ["gece"]), ("A campfire in a clearing under the stars", ["ates", "gece"]), ("A campfire in a clearing", ["ates", "gece"]), ("A campfire at noon in a clearing", ["ates", "kus"]), ("A garden covered in snow", []),
     ("A narrow neon-lit city alley at night", ["trafik"]), ("A wide city street at dusk", ["trafik"]), ("A rooftop high above the city", ["trafik"]),
-    ("A city rooftop in strong wind", ["ruzgar"]), ("A city street in heavy rain", ["yagmur"]), ("A burning city street", []),
+    ("A city rooftop in strong wind", ["ruzgar"]), ("A city street in heavy rain", ["yagmur"]), ("A burning city street", ["ates"]),
+    ("A cozy cabin with a crackling fireplace", ["ates"]), ("A living room, the fireplace glows softly", ["ates"]), ("The fireplace is lit", ["ates"]), ("He reads by the fire", ["ates"]),
+    ("In the warm glow of a fireplace", ["ates"]), ("An old man in a dark room, flames dance in the fireplace", ["ates"]), ("A busy tavern with a crackling fire", ["ates", "lokanta"]),
+    ("A campfire on a sandy beach at night", ["ates", "dalga"]), ("A campfire inside a cave at night", ["ates", "magara"]), ("He warms his hands by the campfire, heavy rain falls", ["yagmur", "ates"]),
+    ("A burning house at night", ["ates"]), ("A village engulfed in flames", ["ates"]), ("A crowded market, the houses are on fire", ["ates"]), ("A forest on fire", ["ates"]), ("A forest fire at night", ["ates"]), ("A smoldering campfire at dawn", ["kus"]),
 ])
 def test_yere_uyan_ses(yer, beklenen):
     assert adlar(yer) == beklenen
@@ -82,6 +86,11 @@ def test_yere_uyan_ses(yer, beklenen):
     "The storm clearing over a wide plain", "He tells a campfire story in a studio", "Marshmallows on a stick", "A city map on a table", "A neon sign on a wall", "A city council hall",
     "A cobblestone street in an old town", "A medieval city street at noon", "An ancient Roman city street", "An abandoned city street", "A flooded city street", "A child's drawing of a park", "A pencil sketch of a garden", "A clearing in the clouds", "A quiet square under a clearing sky", "An empty city street at dawn",
     "A model of a city street on a table", "A tiny miniature city street made of cardboard", "Inside an apartment, a city street far below", "Inside a study, a garden beyond the tall windows",
+    "A cold fireplace in an old house", "An unlit fireplace", "An empty stone fireplace in the hall", "The fireplace is dark and cold", "A living room with a fireplace", "A chair by the fireplace",
+    "A fireplace mantel with candles", "Candles flicker beside the fireplace", "A room with a fireplace and flickering candles", "A fireplace, a lamp glowing on the desk", "A fireplace in a dimly lit room",
+    "A fire escape on a brick wall", "A fire truck on a road", "He stands beside the fire hydrant", "She walks by the fire exit", "A fire alarm on the wall", "A firefly in a jar", "A fireman in a hallway", "A candle burns on the table",
+    "Soldiers open fire", "She fires a crackling spell", "A dragon breathes fire", "Fireworks burst over the city", "The city burns with neon light", "The hillside trees on fire with autumn leaves", "A burning torch in town",
+    "A burning sunset over the city", "A painting of a burning house", "A model of a burning building on a table", "An astronaut lights a campfire on the moon", "Inside a study, a burning forest beyond the tall windows",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):
@@ -147,11 +156,17 @@ def test_mantarlar_oda_degildir():
     assert o.sahne_sesleri("A dark storeroom, rain outside")[0][1] is True
 
 
-def test_kayitlar_cc0_kaynakli_ve_kucuk():
+def test_iceride_ates_net_firtina_boguk():
+    (a, b), = [o.sahne_sesleri("Inside a cabin, a storm rages outside, logs burn in the fireplace")]
+    assert a == ("ates", False, 0.0) and b[:2] == ("firtina", True) and b[2] < -5
+
+
+def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
     assert {k["tur"] for k in kat} == set(o._KELIME)
     for k in kat:
-        assert k["lisans"] == "CC0-1.0" and re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
+        assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
+        assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
         x = oa._wav_oku(str(o.DIZIN / k["dosya"]))
         assert abs(len(x) / oa.SR - k["sure"]) < 0.1 and np.sqrt(np.mean(x ** 2)) > 0.03
         s = _stereo(str(o.DIZIN / k["dosya"]))

@@ -1,6 +1,6 @@
 """Sahnenin yerine uyan ortam sesi (fırtına, dalga, dere, orman...), sözün ve müziğin altında.
 
-Kayıtlar repodadır (video/ortam, hepsi CC0, kaynakları katalog.json'da). Seçim sahnenin KENDİ yerine bakar: başka yerde
+Kayıtlar repodadır (video/ortam, hepsi CC0 ya da kaydedenin kamu malı bıraktığı kayıtlar, kaynakları katalog.json'da). Seçim sahnenin KENDİ yerine bakar: başka yerde
 geçen sahnede ("Inside ..." / "Elsewhere, ...") ana mekânın tarifi zaten yoktur. İçeride hava sesi boğuk ve kısıktır.
 Emin olunmayan sahneye ses konmaz. Kahramanın tarifi ve görsel stil cümlesi eşleşmeye girmez."""
 from __future__ import annotations
@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 DIZIN = Path(__file__).resolve().parent / "ortam"
+LISANSLAR = {"CC0-1.0", "PDM-1.0"}  # PDM: kaydeden kendi kaydını yüklerken "public domain" seçmiş, beyanı katalogda
 SOZ_DB, ARA_DB = -25.0, -17.0       # ortamın, sözün etkin seviyesine göre düzeyi: söz sürerken / boşlukta
 IKINCI_DB, IC_DB = -5.0, -6.0       # aynı sahnedeki ikinci ses / içeriden duyulan hava
 IC_KESIM_HZ = 500.0
@@ -55,6 +56,16 @@ _SAHTE = re.compile("|".join((
     r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
     r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|drawings?|sketch(?:es)?|illustrations?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
+# Yanan ateş: kamp ateşi kendiliğinden, şömine ancak yandığı yazıyorsa. Mum, lamba ve şömine rafı ateş değildir
+_OCAK = r"(?:fire ?places?|hearths?|wood ?stoves?|fire ?pits?|braziers?)(?! (?:mantel\w*|shelf|tools?|pokers?|screens?)\b)"
+_YANAR = (r"(?:crackl\w*|roar(?:s|ing)|blaz(?:es|ing)|glow(?:s|ing)|flames?|flaming|fire|burn(?:s|ing)|embers|flicker(?:s|ing))\b"
+          r"(?! (?:[\w-]+ ){0,2}(?:candle\w*|lamps?|lanterns?|lights?|screens?|tv|television|by (?:a|the|one) \w+))")
+_ISIK = r"(?:candle\w*|lamps?|lanterns?|lights?|torch\w*|cigar\w*|sun\w*|neon|screens?|windows?|moon\w*|eyes)"
+_YAPI = r"(?:houses?|homes?|buildings?|barns?|cabins?|cottages?|huts?|villages?|town|city|streets?|forests?|woods|trees|fields?|castle|towers?|ships?|wreck\w*|warehouse|factory|rooftops?)"
+_BUYUK_YANGIN = (rf"wildfires?|(?:forest|bush|brush|house) fires?|burning (?:(?!{_ISIK}\b|(?:in|on|over|through|across|with|down)\b)[\w-]+ ){{0,2}}{_YAPI}|{_YAPI} (?:(?:is|are|was|were|still|now) )*(?:on fire|ablaze|in flames|burns|burning)(?! with\b)|engulfed (?:in|by) (?:[\w-]+ )?(?:flames|fire)|(?:raging|blazing) (?:fire|inferno)")
+_SONUK_ATES = re.compile(r"\b(?:(?:unlit|cold|empty|dead|dying|extinguished|abandoned|burn(?:ed|t)[- ]out|smou?ldering) (?:[\w-]+ )?(?:(?:camp|bon)?fires?|fire ?places?|hearths?|wood ?stoves?|fire ?pits?|braziers?)"
+                         r"|(?:(?:camp|bon)?fire|fire ?place|hearth|stove) (?:(?:is|was|has|had|just|finally|slowly|now|lies|sits|stands|gone|long) )*(?:out|dead|cold|unlit|empty|extinguished|dies|died|dying|goes out|burn(?:s|ed|t) (?:out|down))"
+                         r"|(?:put(?:s|ting)?|stamp(?:s|ed|ing)?|snuff(?:s|ed|ing)?) out (?:the|a|his|her|their)|(?:extinguish|dous|smother)(?:e?s|ed|ing)?|(?:ashes|remains) of)\b", re.I)
 _ESINTI = r"winds?|windy|windswept|gusts?|blizzard|sandstorm|dust storm"
 _KELIME = {
     "tren": r"(?:inside|aboard|on|in) (?:a|an|the) (?:[\w-]+ ){0,3}(?:train|subway|metro|tram)(?! (?:station|platform|tracks?|depot|yard|bridge|tunnel|entrance|stairs))"
@@ -73,6 +84,10 @@ _KELIME = {
     "trafik": r"traffic|highway|freeway|taxis?|downtown|busy (?:\w+ )?(?:street|avenue|road)s?",
     "kus": r"(?:rain)?forests?|woods|woodlands?|jungle|meadows?|birdsong|(?:singing|chirping) birds?",
     "gece": r"crickets",
+    "ates": rf"(?:camp|bon)fires?(?! (?:stor(?:y|ies)|songs?|tales?|rings?|circles?)\b)|(?:crackling|roaring|log|wood|cooking) fires?(?! of\b)|firel(?:ight|it)"
+            r"|(?:glow|light|warmth|crackle) of (?:the|a) (?:[\w-]+ )?(?:fire ?place|hearth)\b(?! mantel)|(?:(?:glow|light|warmth|crackle) of|by|beside|around) (?:the|a) (?:[\w-]+ )?fire(?! (?:exits?|alarms?|poles?|hoses?|brigade|chief|department|drill|box|axe|dancer|sprinkler|curtain)\b)"
+            rf"|(?:roaring|crackling|blazing|(?<!ly )lit|glowing|burning) (?:[\w-]+ )?{_OCAK}|{_OCAK}(?: (?:is|was|already|freshly|now))* lit(?! by\b)|{_OCAK}(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b{_YANAR}"
+            rf"|(?:fire|flames?|logs|embers) (?:[\w-]+ ){{0,4}}in (?:the|a|his|her|their) (?:[\w-]+ ){{0,2}}{_OCAK}|{_BUYUK_YANGIN}",
     "ruzgar": _ESINTI + r"|mountain (?:pass|peak|ridge|summit|slope|top|path|trail|ledge)s?|mountainside|mountaintop|cliffs?|canyon|gorge|chasm|ravine|deserts?|dunes"
               r"|steppe|tundra|glaciers?|above the clouds|(?:through|across) the (?:open )?sky",
 }
@@ -99,6 +114,7 @@ _UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer spa
                    # Aya bakılan ya da önünden bulut geçen gece yeryüzündedir
                    r"|(?<!eyes )(?<!gaze )(?<!fixed )(?<!focused )(?<!trained )(?<!locked )on the moon|(?:walk|step|bound|driv|roll|trudg|hik)\w* (?:across|over) the moon"
                    r"|(?:astronauts?|cosmonauts?|rovers?|landers?|buggy)\b[^.;]{0,60}\b(?:across|over) the moon)\b", re.I)
+_AFET = re.compile(rf"\b(?:{_BUYUK_YANGIN}|explosions?|battle\w*)\b", re.I)      # kamp ateşinin yanında cırcır böceği öter, yanan ormanda ötmez
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
 _SUSKUN = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic|closed|silent|quiet|hushed|motionless|frozen in place|after closing|not a soul)\b", re.I)
@@ -112,8 +128,8 @@ _IC = re.compile(r"\b(?:(?!mush|broom|groom|bridegroom)\w*rooms?|studio|indoors?
                  r"|corridor|office|bakery|factory|hospital|apartment|spaceship|spacecraft|submarine|warehouse|theat(?:er|re)|church|prison|cell)\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
 _HAVA, _MEKAN = ("firtina", "yagmur"), ("tren", "lokanta", "kalabalik", "dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
-_ICERIDE_NET = {"magara", "sualti", "tren", "lokanta", "kalabalik"}         # sesin kendisi içeride
-_YOLCULU = {"tren", "lokanta", "kalabalik"}
+_ICERIDE_NET = {"magara", "sualti", "tren", "lokanta", "kalabalik", "ates"}         # sesin kendisi içeride
+_YOLCULU = {"tren", "lokanta", "kalabalik", "ates"}
 _DISARISI = re.compile(r"[^,.;]*\b(?:outside|(?:beyond|through|past|out) the [^,.;]*window\w*|far below|in the distance)\b[^,.;]*", re.I)
 _INSAN_DB = {"lokanta": -4.0, "kalabalik": -4.0}        # arkadaki konuşma uğultusu, anlatıcıyı aynı düzeydeki yağmurdan çok örter
 
@@ -125,11 +141,14 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     var = {ad for ad, k in _KELIME.items() if k.search(icinde if ad in _YOLCULU else metin)}
     if _UZAY.search(metin):
         return []
+    if _SONUK_ATES.search(metin):
+        var -= {"ates"}
+    yangin = (_AFET if "ates" in var else _YANGIN).search(metin)
     if _AKVARYUM.search(metin):
         var -= {"sualti", "dalga"}
     if _ISSIZ.search(metin):
         var -= {"trafik"}
-    if _SUSKUN.search(metin) or _YANGIN.search(metin):          # boş lokantada uğultu, yangında sohbet olmaz
+    if _SUSKUN.search(metin) or yangin:          # boş lokantada uğultu, yangında sohbet olmaz
         var -= set(_INSAN_DB)
     if _DURAN_TREN.search(metin):
         var.discard("tren")
@@ -144,7 +163,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var = var - {"kus"} | {"gece"}
     if not icerde and not var & set(_MEKAN) and _TARLA.search(icinde) and not _SAHA.search(metin):       # yerin başka sesi varsa o kalır
         var = var | {"gece" if _GECE.search(metin) else "kus"}
-    if _KIS.search(metin) or _YANGIN.search(metin) or var & set(_HAVA):      # karda, yangında ve yağmurda ikisi de susar
+    if _KIS.search(metin) or yangin or var & set(_HAVA):      # karda, yangında ve yağmurda ikisi de susar
         var -= {"kus", "gece"}
     if _KIS.search(metin):                          # donmuş dere akmaz
         var -= {"dere"}
@@ -153,8 +172,10 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     if icerde and not _ESINTI.search(metin):        # odadan görünen uçurum esmez
         var -= {"ruzgar"}
     sec = [next((a for a in _HAVA if a in var), None), next((a for a in _MEKAN if a in var), None)]
+    if "ates" in var:                               # ateş önde, yerin sesi arkada; dışarıda yağmur ateşi bastırır
+        sec = [sec[0], "ates"] if sec[0] and not icerde else ["ates", sec[0] or sec[1]]
     if (not icerde and not any(sec) and _SEHIR.search(icinde)
-            and not any(k.search(metin) for k in (_ESKI_SEHIR, _SUSKUN, _YANGIN))):
+            and not yangin and not any(k.search(metin) for k in (_ESKI_SEHIR, _SUSKUN))):
         return [("trafik", True, UZAK_DB)]
     if icerde:                                      # önce odanın kendi sesi
         sec.sort(key=lambda a: a not in _ICERIDE_NET)
@@ -202,7 +223,7 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
     cikti = np.zeros((n, 2), np.float32)
     kenarlar = [*baslar, n / sr + 1]
     for ad, boguk in dict.fromkeys((a, b) for s in sahneler for a, b, _ in s):
-        if katalog[ad]["lisans"] != "CC0-1.0":
+        if katalog[ad]["lisans"] not in LISANSLAR:
             raise ValueError(f"{ad}: lisans {katalog[ad]['lisans']}")
         duzey = np.zeros(len(t))
         for s, x, y in zip(sahneler, kenarlar, kenarlar[1:]):
