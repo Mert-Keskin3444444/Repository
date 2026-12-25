@@ -46,11 +46,25 @@ SON_AYNI = "The light and the weather stay exactly the same."
 # Balıkçıda ise kareyi neredeyse kopyaladı (benzerlik 0,98), bu yüzden ikinci denemedir.
 SON_DUZELT = "A moment later in the same shot:"
 # Koşu, yürüyüş gibi süren eylemde son kare klibi dondurur: koşan tilki verilen kareye 3. saniyede vardı, kalan iki saniyede kareler arası
-# hareket 19'dan 1'e düştü. Kucağında köpekle duran balıkçıda klip sonuna kadar canlı kaldı (25 Aralık, gerçek kart).
-_YOL = (r"(?:run|sprint|walk|rac|charg|dash|rush|strid|march|jog|gallop|trot|stagger|stumbl|limp|wad|trudg|crawl|hurr[yi]|rid|pedal|cycl|skat|swim|"
-        r"fle|advanc|stroll|creep|shuffl|skip|driv|fl[yi]|sail|row|paddl|danc|spin|swing|sway|hammer)")
-_SUREN = re.compile(rf"(?:\b{_YOL}e?s\b|(?:,|\b(?:is|are|keeps?|comes?|starts?|begins?|while|and))\s+(?:\w+ly\s+)?{_YOL}\w?ing\b)"
-                    r"(?!\s+(?:of|his|her|its|their)\b)", re.I)
+# hareket 19'dan 1'e düştü. Kucağında köpekle merdivende duran balıkçıda klip sonuna kadar canlı kaldı (25 Aralık, gerçek kart). Süren eylemin
+# listesi bitmez; bu yüzden duranlar sayılır, tanınmayan fiilde son kare çizilmez ve klip eskisi gibi yalnız ilk kareyle sürer.
+def _cekimler(fiil: str) -> set[str]:
+    """carry -> carry, carries, carrying; sit -> sitting; lie -> lying."""
+    ucuncu = re.sub(r"(?<=[^aeiou])y$", "ie", fiil) + ("e" if re.search(r"(?:s|x|ch|sh)$", fiil) else "") + "s"
+    govde = fiil[:-2] + "y" if fiil.endswith("ie") else re.sub(r"(?<=[^e])e$", "", fiil)
+    cift = govde[-1] if govde == fiil and re.search(r"[^aeiou][aeiou][bdgpt]$|grin$", fiil) else ""
+    return {fiil, ucuncu, govde + cift + "ing"}
+
+
+_DURAN = {x for f in """stand sit kneel crouch lie rest wait lean bow hold hug embrace cradle clutch grip clasp grasp squeeze carry look gaze stare watch
+    glance peer study examine inspect turn tilt lift lower raise open close shut read listen breathe inhale exhale sigh nod touch stroke caress pat press
+    point wipe brush trace tip whisper speak murmur say smile grin laugh giggle cry weep sob blink wink squint frown gasp sleep wake yawn sniff smell taste
+    sip drink eat chew kiss tremble shiver pick place put give offer show reveal write draw tie untie button adjust notice realize think pause freeze
+    straighten relax soften tighten""".split() for x in _cekimler(f)}
+_BEDEN = re.compile(r"(?:eye|eyelid|eyebrow|brow|ear|nose|nostril|mouth|lip|jaw|chin|cheek|face|head|hair|beard|neck|shoulder|chest|arm|hand|finger|palm|paw|"
+                    r"knuckle|tail|whisker|gaze|smile|grin|breath|tear)s?")
+_FIIL_DEGIL = set("his its is as this was has always perhaps across besides sometimes towards upwards downwards backwards afterwards us hers yes".split())
+_YAN = re.compile(r"[,;:]|\b(?:and|but|then|as|while|until|before|after|when)\b", re.I)
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
@@ -202,13 +216,34 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     return s
 
 
+def _duran(cumle: str, ad: str) -> bool:
+    """Cümlenin her yan cümlesinde fiil duran bir iş mi? ad: kahraman ("fox", "twins"). Fiil sözlüksüz aranır: üçüncü kişide -s ile biten
+    ilk sözcük; çoğulda özneden sonraki sözcük; yan cümlenin başındaki ya da "is"ten sonraki -ing. Bedenin kendi işi (kulak, ağız) sayılmaz."""
+    bulunan = False
+    for yan in _YAN.split(cumle.lower()):
+        soz = [x for x in re.findall(r"[a-z']+", yan) if not x.endswith("ly") and x not in ("still", "now", "again", "both", "all")]
+        cogul = re.match(rf"(?:they|(?:the |both |two |his |her )*{re.escape(ad.lower())})$", " ".join(soz[:2])) or soz[:1] == ["they"]
+        if soz[:1] == ["they"] or (cogul and ad.endswith("s")):
+            fiil = soz[1 if soz[0] == "they" else 2:][:1]
+        else:
+            fiil = [x for n, x in enumerate(soz) if x.endswith("ing") and (not n or soz[n - 1] in ("is", "are"))][:1] or [
+                x for x in soz if re.search(r"[^s'u]s$", x) and x not in _FIIL_DEGIL and x != ad.lower()][:1]
+        if not fiil:
+            continue
+        once = soz[:soz.index(fiil[0]) + 1]
+        if fiil[0] not in _DURAN and ({"he", "she", "they", "it"} & set(once) or not any(map(_BEDEN.fullmatch, once))):
+            return False
+        bulunan = True
+    return bulunan
+
+
 def son_kare_metinleri(bas: str, ozel: str, son: str, ikinci: str = "", ana: bool = True) -> list[str]:
-    """Çekimin birkaç saniye sonrasını çizdiren metinler, deneme sırasıyla; olayı bilinmeyen ya da süren sahnede [].
+    """Çekimin birkaç saniye sonrasını çizdiren metinler, deneme sırasıyla; olayı bilinmeyen ya da duran bir iş olmayan sahnede [].
     İlki ilk kareye ve (ana ise) yalnız mekân için ana görsele bakar, ikincisi ilk karede yalnız duruşu değiştirir."""
-    olay = k.olaylar(k.tek_olcek(ozel, bas))[:2]
-    if not bas or not olay or _SUREN.search(" ".join(olay)):
+    hepsi, ad = k.olaylar(k.tek_olcek(ozel, bas)), k._ad(bas) or "character"
+    olay, ozne = hepsi[:2], re.compile(rf"(?:he|she|they|it|(?:the |both )+{re.escape(ad)})\b", re.I)
+    if not bas or not olay or not all(_duran(c, ad) for n, c in enumerate(hepsi) if n < 2 or ozne.match(c)):
         return []
-    ad = k._ad(bas) or "character"
     kisiler = ad + (f" and the same {k._ad(ikinci)}" if ikinci else "")
     giris = SON_KARE.format(ad, "first " if ana else "", kisiler)
     if k.COGUL.match(bas):

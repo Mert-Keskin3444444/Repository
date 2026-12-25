@@ -317,18 +317,23 @@ def test_son_kare_metinleri_ayni_cekimin_devamidir():
     assert "Keep everything else exactly the same: the same man and the same puppy with the same face" in duzelt and duzelt.endswith("Epic film look.")
 
 
-def test_suren_eylemde_son_kare_cizilmez():
+def test_son_kare_yalniz_duran_eylemde_cizilir():
     bas = f"{ADAM}. {DUNYA}."
-    for x in ("He sprints toward the camera.", "Waist-deep in the water, he wades heavily through the waves.", "He rides the black horse.",
-              "He hurries past the gate.", "He looks back, running for his life.", "He flees into the dark.", "He grips the rail. The boat sways.",
-              "He keeps walking.", "She dances alone.", "He rows the boat."):
+    for x in ("He sprints toward the camera.", "Waist-deep in the water, he wades heavily through the waves.", "He rides his horse.", "She rows her boat.",
+              "He looks back, running for his life.", "Running hard, he looks back.", "He grips the rail. The boat sways.", "He keeps walking.",
+              "He is still running.", "He climbs the ladder.", "He chases the thief.", "He pulls the rope hand over hand.", "The eagle glides over the valley.",
+              "He opens the door and steps inside.", "He holds the reins as the horse gallops.", "With his head down he runs home.",
+              "He lifts his head. A smile softens his face. He jumps over the wall.", "He zorbs the hill."):
         assert d.son_kare_metinleri(bas, f"{x} Waist-up medium shot.", "Epic film look.") == [], x
-    for x in ("Soaked, he carries the brown puppy up the stone steps.", "He runs his hand over the wet wall.", "He opens the box beside rows of old books.",
-              "He leans on a walking stick and smiles.", "He sits by the swimming pool.", "He lifts his head.", "He climbs the ladder."):
+    for x in ("Soaked, he carries the brown puppy up the stone steps, both of his arms wrapped around it. A small tired smile loosens his jaw. The puppy "
+              "shakes its wet head. Behind him the blue rowboat rocks.",
+              "The man sits on the dirt path and lifts his nose toward a tiny glowing firefly hovering in front of his face. His ears rise, his mouth "
+              "opens into a soft smile.", "He holds the dog close and closes his eyes.", "He lowers the letter, tears on his cheeks.",
+              "He is slowly opening the old box.", "He looks past rows of shelves.", "Sobbing, he hugs the puppy.", "He leans over the map and traces a line."):
         assert d.son_kare_metinleri(bas, f"{x} Waist-up medium shot.", "Epic film look."), x
 
 
-YAKINLAR = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He climbs the steps. Waist-up medium shot", "He lowers his head. Close-up of his face")]
+YAKINLAR = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He lifts the lamp. Waist-up medium shot", "He lowers his head. Close-up of his face")]
 
 
 def test_son_kare_ilk_kareye_ve_ana_gorsele_bakarak_cizilir(tmp_path, monkeypatch):
@@ -366,8 +371,8 @@ def test_tutmayan_son_kare_verilmez(tmp_path, monkeypatch):
 def test_son_karesi_olmayan_sahneler(tmp_path, monkeypatch):
     """Geniş planda, ayrıntı planında ve kalabalıkta çizilmez; yeni yerde ana görsele bakılmaz, orası başka bir yerdir."""
     ozel = ["He runs. Wide shot", "Macro insert shot of the brass key turning in the lock",
-            "Inside a dark cellar with stone walls. He climbs the ladder. Waist-up medium shot",
-            "Hundreds of soldiers march behind him as he walks. Waist-up medium shot", "He turns his head. Close-up of his face"]
+            "Inside a dark cellar with stone walls. He holds the ladder. Waist-up medium shot",
+            "Hundreds of soldiers wait behind him as he looks up. Waist-up medium shot", "He turns his head. Close-up of his face"]
     istek = []
     s, _ = _ciz(monkeypatch, None, [f"{ADAM}. {'' if x.startswith('Inside') else DUNYA + '. '}{x}. Epic film look." for x in ozel], tmp_path,
                 deneme=1, istek=istek, son_kare=True)
