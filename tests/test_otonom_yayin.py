@@ -419,7 +419,8 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu):
+             ara_cekimler, kurgu, konusanlar):
+        assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
         assert (anlatici, tarz) == (("huzun", "duygu") if is_id == "short" else ("", ""))      # alanlar eksikse iş düşmez
         assert (altyazi, kapak, dizi) == (("neon", "Kaç!", {"id": "d1", "bolum": 2}) if is_id == "short" else ("oto", YENI["baslik"], None))
