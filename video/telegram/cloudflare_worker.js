@@ -5,7 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { ayarKomutu, videoAyari } from "./ayar.js";
-import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
@@ -2551,7 +2551,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   // Dizinin sonraki bölümünde kahraman tarifi önceki bölümden aynen gelir, AI yeniden yazmaz.
   const sabitle = (t) => (t && ayar.karakter ? { ...t, karakter: ayar.karakter } : t);
   const iz = [];
-  const gecmis = await kvGet(env, "soz_gecmisi", [], "json");
+  const gecmis = (await kvGet(env, "soz_gecmisi", [], "json")).filter((g) => !ayar.yerine || g.baslik !== ayar.yerine);
   // Yazan modelin dakikalık hakkı biter: sonraki tur ötekilerle başlar.
   const sirala = (ilk, yoran) => [...ilk.filter((m) => m !== yoran), yoran].filter(Boolean);
   let yazan = "";
@@ -2660,6 +2660,7 @@ function isKur(konu, tarz, ayar, paket) {
     // Üretim sonrası incelemede hangi turun neden yetişmediği görülsün.
     kusurlar: paket.kusurlar,
     ai_izi: paket.ai_izi,
+    ...(paket.elle ? { elle: true } : {}), // başlığını ya da kahramanını Mert yazdı: kusurluyuYenile dokunmaz
     altyazi: ayar.altyazi || "oto",
     sure: ayar.sure,
     sahneler: ayar.sahne,
@@ -2878,7 +2879,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -4841,7 +4842,7 @@ export default {
         if (!queue.length) {
           const yeni = await otoFabrikaIs(env).catch(() => null);
           if (yeni) queue = [yeni];
-        }
+        } else queue = await kusurluyuYenile(panelOrtami(env, env.TELEGRAM_USER_ID), queue).catch(() => queue);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
         return new Response(JSON.stringify({ ok: true, yt_upload_mode: await yayinModu(env), queue }, tamHarfli), {
           status: 200,

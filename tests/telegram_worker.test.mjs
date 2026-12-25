@@ -488,6 +488,61 @@ test("anlatıcı hikâyeden çıkıp izleyiciden söz etmez; gösteri konusunda 
   assert.doesNotMatch((await uret(soz("Son izleyici de salondan çıkınca eski kapı kendiliğinden kapandı!"), "tiyatronun eski kapısı")).son, uyari);
 });
 
+test("ağır kusurla kuyruğa giren senaryo, pod almadan hemen önce bir kez yeniden yazılır", async () => {
+  // Kısa sahneler ve eksik olay örgüsü: iki ağır kusur.
+  const zayif = () => {
+    const p = { ...paket(3), kurgu: { amac: "", engel: "", donus: "", final: "" } };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, prompt: `It walks slowly through a foggy pine forest number ${i + 1}, wet leaves under its feet.` }));
+    return p;
+  };
+  const hazirla = async (sonra, kv = {}) => {
+    let yanit = zayif;
+    const b = kur({ kv, groq: () => yanit() });
+    await b.dokun("/uret kapı");
+    const [eski] = b.kuyruk();
+    assert.ok(eski.kusurlar.length >= 2, eski.kusurlar.join());
+    yanit = sonra;
+    b.kayit.groq.length = b.kayit.tg.length = 0;
+    return { b, eski };
+  };
+  const { b, eski } = await hazirla(() => paket(3));
+  const [is] = (await b.api("/kuyruk_api")).queue;
+  assert.deepEqual([is.id, is.konu, is.kusurlar], [eski.id, eski.konu, []]);
+  assert.notDeepEqual(is.sahne_promptlari, eski.sahne_promptlari);
+  assert.deepEqual(b.kuyruk(), [is]);
+  assert.match(b.son().text, /üretimden hemen önce yeniden yazdım/);
+  const sayi = b.kayit.groq.length;
+  assert.deepEqual((await b.api("/kuyruk_api")).queue, [is]);
+  assert.equal(b.kayit.groq.length, sayi);
+
+  // Yenisi de kusurluysa ya da yapay zekâ yanıt vermezse eskisi üretilir; pod her soruşunda yeniden yazılmaz.
+  for (const yanit of [zayif, () => undefined]) {
+    const k = await hazirla(yanit);
+    assert.deepEqual((await k.b.api("/kuyruk_api")).queue, [k.eski]);
+    assert.equal(k.b.kayit.tg.length, 0);
+    const n = k.b.kayit.groq.length;
+    assert.ok(n > 0);
+    await k.b.api("/kuyruk_api");
+    assert.equal(k.b.kayit.groq.length, n);
+  }
+  // Üretilen, elle düzenlenen, aynen tekrarı istenen ve yalnız yüklenecek iş olduğu gibi kalır.
+  for (const [ad, degis] of [
+    ["üretiliyor", (x, is) => x.store.set("uretim_durum", JSON.stringify({ id: is.id, ts: Date.now() }))],
+    ["elle", (x, is) => x.store.set("uret_kuyruk", JSON.stringify([{ ...is, elle: true }]))],
+    ["yüklenecek", (x, is) => x.store.set("uret_kuyruk", JSON.stringify([{ ...is, asil_id: "eski1" }]))],
+    ["tek kusur", (x, is) => x.store.set("uret_kuyruk", JSON.stringify([{ ...is, kusurlar: is.kusurlar.slice(0, 1) }]))],
+  ]) {
+    const k = await hazirla(() => paket(3));
+    degis(k.b, k.eski);
+    assert.deepEqual((await k.b.api("/kuyruk_api")).queue[0].sahne_promptlari, k.eski.sahne_promptlari, ad);
+    assert.equal(k.b.kayit.groq.length, 0, ad);
+  }
+  // Yazılırken Mert işi sildiyse geri gelmez.
+  const s = await hazirla(() => { s.b.store.set("uret_kuyruk", "[]"); return paket(3); });
+  assert.deepEqual((await s.b.api("/kuyruk_api")).queue, []);
+  assert.deepEqual(s.b.kuyruk(), []);
+});
+
 test("Türkçe sızmış prompt kuyruğa girmez", async () => {
   const p = paket(3);
   p.sahneler[1].prompt += " yağmur altında ışık";
