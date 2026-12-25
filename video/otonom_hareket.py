@@ -8,9 +8,10 @@ Kareleri çizen model (otonom_kareler) worker'ın metnini değişmeden almaya de
 """
 from __future__ import annotations
 
+import os
 import re
 
-from otonom_kareler import AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _kadraj_no, ikinci_ayir, tek_olcek, yerlere_ayir
+from otonom_kareler import AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _gecer, _kadraj_no, ikinci_ayir, nesne_ayir, tek_olcek, yerlere_ayir
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 KAMERA_TEMPO = " The camera moves with the action."
@@ -40,6 +41,9 @@ _SAHTE_HIZ = re.compile("|".join((
     r"\brunning (?:water|taps?|faucets?|shoes?|engines?|late|low|out)\b|\b(?:water|tap|faucet) running\b|\bfalling (?:snow\w*|rain|petals?|leaves|dust|light)\b",
     r"\bfall(?:s|ing)? (?:asleep|silent|still|quiet|short|apart|in love|into (?:\w+ )?(?:thought|silence|sleep|step|place|line|rhythm))\b",
     r"\bstrik(?:es|ing) (?:an? |the )(?:\w+ )?(?:match|pose|chord|note|balance|deal)\b|\bcharg(?:es|ing) (?:the|his|her|its|a) (?:\w+ )?(?:phone|battery|device|cell|lamp)\b",
+    # Sarılma telaşlı olmaz; direğe, halata atılan kol telaşlıdır
+    r"\bthrow(?:s|ing)? (?:(?:both|an?|his|her|its|their|two|small|thin) )*arms? (?:around|about) (?:him|her|them|each other|one another|(?:his|its|their|the|an?) (?:[\w-]+ ){0,2}"
+    r"(?:neck|shoulders?|waist|mother|father|mom|dad|parents?|son|daughter|child|boy|girl|man|woman|baker|brother|sister|friend|grand\w+|dog|puppy|cat|kitten|horse|fox|bear|robot))\b",
     r"\bthrow(?:s|ing)? (?:(?:an?|his|her|its|their|one) )?(?:\w+ )?(?:glance|look|smile|shadows?|light|glow)\b",
     r"\bburst(?:s|ing)? (?:with|into (?:\w+ )?(?:laughter|tears|bloom|song|light))\b|\bdiv(?:es|ing) into (?:the |a |his |her )?(?:\w+ )?(?:book|work|notes|story)\b",
     r"\bfight(?:s|ing)? (?:back |off |against )?(?:the |his |her |its )?(?:heat|cold|tears|urge|fear|panic|sleep|smile|pain|exhaustion)\b",
@@ -71,6 +75,20 @@ _YER = re.compile(r"\b(?:takes place|interior|inside|elsewhere|village|city|town
                   r"garden|park|school|hospital|laboratory|lab|factory|workshop|warehouse|garage|hangar|cabin|cockpit|road|highway|bridge|sky|space|planet|night|noon|midday|morning|afternoon|"
                   r"evening|dusk|dawn|twilight|sunset|sunrise)\b", re.I)
 EYLEM_SOZCUK, GORUNUM_SOZCUK, YER_SOZCUK = 70, 45, 25
+# Ana nesnenin tarifi klibe giden metinde yoktu: balıkçının sandalındaki branda metinde geçmeyince 2,3. saniyede kayboldu (25 Aralık,
+# gerçek kart). Etkisi kartta ölçülene kadar kapalı; MERT_NESNE_METNI=1 açar.
+_BOYU = re.compile(r",?\s*\b(?:(?:about|roughly|nearly|almost) )?(?:as [\w-]+ as|the size of|no (?:bigger|larger) than)\b[^,.]*", re.I)
+# Tarifteki hâl sözü ilk karede zaten görünür, sahne onu her fiille bozabilir ("reads the letter", "the lantern glows"): hiç yazılmaz.
+_HALI = re.compile(r"\s*\b(?:(?:tightly|firmly|still|half|partly|neatly|carefully)[ -])?(?:(?:sealed|filled|wrapped|packed)(?: (?:with|in|by) (?:(?!(?:with|and (?:an?|its|two))\b)[^\s,.]+(?: (?=\w))?)+)?|"
+                   r"stuffed(?: full)?|closed|open(?:ed)?|shut|(?:un)?(?:locked|lit|folded|rolled|opened)(?: up)?|glowing|burning|flickering|intact|unbroken|empty|full(?! moon))(?= |,|\.|$)", re.I)
+_BOL = re.compile(r"[,.;]|\b(?:with|on|in|of|and|at|for|by|over|under|that|its|an?|the|one|two|[\w-]+ed)\b", re.I)
+_PARCA_DEGIL = set("half side sides end ends top bottom back front edge edges middle center surface size shape color pattern light hand".split())
+# Nesnenin hâlini değiştiren iş: tarifi ("a closed box", "an unlit lantern") artık doğru olmayabilir. Fiil nesnenin hemen önünde ya da
+# ardındadır: "pulling the rowboat by the broken rope" sandalı değiştirmez.
+_HAL = (r"(?:(?:un)?lock(?:s|ed|ing)?(?! on)|(?:un)?(?:open|fold|roll|wrap|seal|cover|button|buckle|latch|plug|cork)(?:s|ed|ing)?|clos(?:es?|ed|ing)|shut(?:s|ting)?|br(?:eaks?|oken?|eaking)|"
+        r"snap(?:s|ped|ping)?|(?:shatter|crack|crumple|crumble|splinter|burst|explode|collapse|melt|burn|ignite|flicker|flare|dim|empty|fill|spill|crush|smash|"
+        r"split|dent|tear|rip|soak|freeze|untie|loosen|light)(?:s|es|d|ed|ing|ting|ping)|exploding|collapsing|igniting|flaring|freezing|burnt|torn|tore|lit|unlit|untying|empties|emptied|frozen|froze|"
+        r"empty|(?:falls?|fell|falling|comes?|coming|came) (?:apart|off|loose)|goes (?:out|dark))")
 
 
 def _temizle(metin: str) -> str:
@@ -127,10 +145,34 @@ def _eylem(metin: str) -> str:
     return " ".join(c[i] for i in sorted(secilen))
 
 
-def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False) -> str:
+def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
+    """Ana nesne klip boyunca aynı kalsın diye metne eklenen tek cümle. Adı sahnede geçmiyorsa "": karede olmayan nesne klibin içinde
+    belirmesin. Sahnede nesnenin ya da bir parçasının hâli değişiyorsa sahnenin o cümlesi yazılır, tarif onunla çelişmesin."""
+    if not tarif or not _gecer(tarif, sahne):
+        return ""
+    ad, _, ayrinti = tarif.partition(",")
+    ad = ad.lower().split()
+    parca = re.split(r"\b(?:with|its)\b", re.sub(r"\blike\b[^,.]*", "", _BOYU.sub("", ayrinti)), maxsplit=1)[1:]        # öncesi nesnenin kendisidir
+    parca = {p.split()[-1].lower() for x in parca for p in _BOL.split(x) if p.strip()} - _PARCA_DEGIL - {*ad}
+    kendi = rf"\b(?:{'|'.join(re.escape(x) for x in [ad[-1], *sorted(parca)])})(?:e?s)?\b"
+    kendi_adi = re.compile(rf"\b{re.escape(' '.join(ad[ad[0] in ('the', 'a', 'an'):]))}\b", re.I)       # "the broken compass": adındaki söz olay değildir
+    kopan = "|".join(re.escape(x) for x in sorted(parca)) or "-"                                       # "yanks the canvas off the rowboat"
+    degisen = re.compile(rf"\b(?:{kopan})(?:e?s)?\s+(?:off|away|aside)\b|\b{_HAL}\s+(?:[\w-]+\s+){{0,4}}?{kendi}|{kendi}\s+(?:(?!(?:as|while|when|until|before|after)\b)[\w-]+\s+){{0,2}}?{_HAL}\b|"
+                         rf"{kendi}[^.;]*?(?:,|\band|\bthen)\s+(?:\w+ly\s+)?{_HAL}\b", re.I)
+    degisen = next((c for c in _cumleler(_temizle(sahne)) if not _KAMERA.search(c) and degisen.search(kendi_adi.sub(ad[-1], c))), "")
+    if degisen:
+        return "" if degisen in eylem else _kisalt(degisen, GORUNUM_SOZCUK)
+    ad, virgul, tarif = _BOYU.sub("", tarif).partition(",")          # adın kendisi değişmez: "the sealed envelope"
+    yalin = _HALI.sub("", tarif)
+    if yalin != tarif:                                              # "an unlit brass lamp" -> "a brass lamp"
+        yalin = re.sub(r"\ban? (?=(\w))", lambda m: "an " if m[1].lower() in "aeiou" else "a ", yalin, count=1)
+    return "Key object: " + _kisalt(ad + virgul + re.sub(r"\s+", " ", yalin), GORUNUM_SOZCUK)
+
+
+def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False, nesne: str = "") -> str:
     """Kahraman dönünce giysisi ve yüzü, kamera dönünce yer değişmesin diye: giysi (yoksa ilk cümle), göz ve saç, ikinci kişi, tek yer cümlesi.
     Yalnız bir eşyayı gösteren ayrıntı planında kişiler yazılmaz: karede olmayan adam klibin içinde belirmesin.
-    tam_yer: yerin bütün cümleleri yazılır (ayrıntı planı dışında)."""
+    tam_yer: yerin bütün cümleleri yazılır (ayrıntı planı dışında). nesne: ana nesnenin cümlesi, kişilerden sonra gelir."""
     c = _cumleler(kahraman)
     kisi = [x for x in c if _GIYSI.search(x)][:1] or c[:1]
     if c and c[0] not in kisi and (_YAPAY.search(c[0]) or not _INSAN.search(c[0])):
@@ -142,7 +184,7 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_ye
     else:
         yerler = _cumleler(yer)[:1] if yer else [x for x in aday if _YER.search(x)][:1] or aday[:1]
     kisi = [] if ayrinti else kisi + ([f"Second character: {ikinci}"] if ikinci else [])
-    return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + [_kisalt(x, YER_SOZCUK) for x in yerler])
+    return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + [nesne] * bool(nesne) + [_kisalt(x, YER_SOZCUK) for x in yerler])
 
 
 def _ozne(kahraman: str) -> re.Pattern:
@@ -220,10 +262,11 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False)
     farkli = list(dict.fromkeys(sahneler))
     kahraman, bas, ozel, son, yerler = sahneleri_ayir(farkli)
     kisiler = ikinci_ayir(farkli)[1]
+    nesneler = nesne_ayir(farkli)[1] if os.environ.get("MERT_NESNE_METNI", "").strip() == "1" else [""] * len(farkli)
     stil = _temizle(_DURAGAN.sub("film footage", son))
     sonuc = {}
-    for s, o, yer, ikinci in zip(farkli, ozel, yerler, kisiler):
-        eylem = o.strip()[len(yer):].strip()
+    for s, o, yer, ikinci, nesne in zip(farkli, ozel, yerler, kisiler, nesneler):
+        sahne = eylem = o.strip()[len(yer):].strip()
         if not kahraman:                            # eylem hangi cümle belli değil: hızlı bir cümle varsa odur
             eylem = next((x for x in _cumleler(eylem) if _hizli(x)), eylem)
         if not kare or not kahraman or not eylem:
@@ -231,5 +274,6 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False)
             continue
         eylem = _eylem(eylem)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
-        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer, ayrinti, tam_yer)) if x)
+        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer, ayrinti, tam_yer,
+                                                                                _nesne_cumlesi(nesne, sahne, eylem))) if x)
     return sonuc
