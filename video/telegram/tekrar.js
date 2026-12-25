@@ -1,0 +1,44 @@
+// Kanalın söz hafızası. Tek hikâyeye bakınca görünmeyen kusur: art arda videolar aynı kalıpla açılıp aynı kalıpla bitiyordu
+// (yerelde yazılan 33 hikâyenin 22'sinde son söz "Aslında", 5'inde ilk söz "Köyün ..."). Son videoların sözleri yazara verilir, benzeyen yeniden yazdırılır.
+export const SOZ_HAFIZASI = 12;
+const YAZARA = 6; // istek Groq'un dakikalık 8000 token sınırına yakındır
+// Kalıbı değil dili kuran sözcükler: tek başına tekrar sayılmaz. İlk beş harfle, kokler() gibi.
+const BAGLAC = new Set(
+  "her bir bu şu ve ya da de ki ile için gibi kadar daha en çok az ama fakat ancak yalnı sadec bile artık şimdi sonra önce hâlâ hala neden nasıl niye kim kimse hiç hiçbi şey şeyi şeyin tek tüm bütün kendi onu ona onun onlar beni bana sen siz biz var yok değil oldu olan olara olduğ olmuş etti eden mı mi mu mü".split(" ")
+);
+const kokler = (x) => (String(x || "").toLocaleLowerCase("tr").match(/\p{L}+/gu) || []).map((k) => k.slice(0, 5));
+const anlamli = (x, bilinen) => new Set(kokler(x).filter((k) => k.length > 2 && !BAGLAC.has(k) && !bilinen.has(k)));
+
+/** Cümlenin tekrarladığı eski cümle: aynı iki sözcükle başlayan ya da konuda geçmeyen en az iki sözcüğü ortak olan. Yoksa "". */
+export function benzeyen(cumle, eskiler, konu = "") {
+  const bilinen = new Set(kokler(konu)); // dizinin kahramanı her bölümde aynıdır
+  const [a, b] = kokler(cumle);
+  const yeni = anlamli(cumle, bilinen);
+  return (
+    eskiler.find((e) => {
+      const [c, d] = kokler(e);
+      return (b && a === c && b === d && !(bilinen.has(a) && bilinen.has(b))) || [...anlamli(e, bilinen)].filter((k) => yeni.has(k)).length >= 2;
+    }) || ""
+  );
+}
+
+/** En az iki eski cümlede geçen, artık yıpranmış sözcükler (en yeni yazılışıyla). */
+export function yipranan(eskiler) {
+  const say = new Map();
+  for (const e of eskiler) for (const k of anlamli(e, new Set())) say.set(k, (say.get(k) || 0) + 1);
+  const yazilis = eskiler.join(" ").toLocaleLowerCase("tr").match(/\p{L}+/gu) || [];
+  return [...say].filter(([, n]) => n >= 2).map(([k]) => yazilis.findLast((x) => x.slice(0, 5) === k));
+}
+
+/** Yazara giden uyarı. gecmis: [{ilk, son, baslik}], en yeni sonda. */
+export function tekrarUyarisi(gecmis) {
+  if (!gecmis.length) return "";
+  const eskimis = ["ilk", "son", "baslik"].flatMap((alan) => yipranan(gecmis.map((x) => x[alan])));
+  return (
+    "Kanalın son videoları (yalnız kaçınmak için; izleyici bunları az önce izledi):\n" +
+    gecmis.slice(-YAZARA).map((x) => `- ilk söz: "${x.ilk}" son söz: "${x.son}" başlık: "${x.baslik}"`).join("\n") +
+    "\nİlk söz, son söz ve başlık bunların hiçbirine benzemesin: başka bir cümle kalıbı, başka sözcükler." +
+    (eskimis.length ? ` Yıpranan sözcükler, konuda geçmiyorsa kullanma: ${[...new Set(eskimis)].slice(0, 20).join(", ")}.` : "") +
+    "\n\n"
+  );
+}

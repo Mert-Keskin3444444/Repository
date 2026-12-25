@@ -1958,6 +1958,64 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   for (const x of ["Tavan arasında bir karınca kendinden büyük yükü sırtladı!", "Kendinden büyük yükü sırtlayan, minicik bir karıncaydı!"]) assert.deepEqual((await uret(x)).is.kusurlar, [], x);
 });
 
+test("son videoların açılışı, son sözü ve başlığı hatırlanır; yazara söylenir, benzeyen yeniden yazdırılır", async () => {
+  const ESKI = { ilk: "Köyün kaderi bu gece bir çocuğun ellerindeydi!", son: "Sandıkta yalnız eski bir oyuncak yatıyordu.", baslik: "Köyün Kaderini Değiştiren Gizemli Sandık" };
+  const uret = async (degis, duzelt, gecmis = [ESKI], konu = "kapı") => {
+    const p = { ...paket(3), ...degis };
+    if (degis.ilk) p.sahneler[0].seslendirme = degis.ilk;
+    const b = kur({ kv: { soz_gecmisi: JSON.stringify(gecmis) }, groq: (g) => (g.messages[1].content.includes("Kusurlar: ") && duzelt ? duzelt : p) });
+    await b.dokun(`/uret ${konu}`);
+    return { b, is: b.kuyruk()[0], istek: (parca) => b.kayit.groq.find((g) => g.messages[1].content.includes(parca))?.messages[1].content || "" };
+  };
+  const temiz = await uret({});
+  assert.match(temiz.istek("Kanalın son videoları"), /ilk söz: "Köyün kaderi bu gece[\s\S]*başlık: "Köyün Kaderini/);
+  assert.deepEqual(temiz.is.kusurlar, []);
+  // Üretilen video da hafızaya girer, en eskisi düşer.
+  const dolu = await uret({}, null, Array(12).fill(ESKI));
+  const hafiza = JSON.parse(dolu.b.store.get("soz_gecmisi"));
+  assert.deepEqual([hafiza.length, hafiza.at(-1)], [12, { ilk: dolu.is.seslendirmeler[0], son: dolu.is.seslendirmeler[2], baslik: dolu.is.baslik }]);
+  assert.match(dolu.istek("Yıpranan sözcükler"), /kullanma: .*köyün/);
+  // Aynı iki sözcükle başlayan açılış ve iki sözcüğü ortak başlık yeniden yazdırılır; sağlam cümlelere dokunulmaz.
+  const BENZER = "Köyün kaderi bu kapının ardındaki karanlıkta saklıydı!";
+  const YENI = "Kapı kapanmadan yetişmezse bütün orman karanlıkta kalacaktı!";
+  const asil = paket(3);
+  const duzelen = await uret({ ilk: BENZER, baslik: "Ormandaki Gizemli Sandık Neden Parlıyor?" }, { baslik: asil.baslik, seslendirmeler: [YENI, "x", "y"] });
+  assert.match(duzelen.istek("Kusurlar: "), /ÖNCEKİ VİDEONUN SÖZÜNE BENZİYOR: "Köyün kaderi bu gece/);
+  assert.deepEqual([duzelen.is.seslendirmeler, duzelen.is.baslik, duzelen.is.kusurlar], [[YENI, ...asil.sahneler.slice(1).map((x) => x.seslendirme)], asil.baslik, []]);
+  assert.match((await uret({ ilk: BENZER })).is.kusurlar.join(), /önceki videonun açılışına/);
+  // Konunun kendi sözcükleri tekrar sayılmaz: dizinin kahramanı her bölümde aynıdır.
+  assert.deepEqual((await uret({ ilk: BENZER }, null, [ESKI], "köyün kaderi")).is.kusurlar, []);
+});
+
+test("benzerlik düzeltmesi sağlam hikâyeyi bozmaz; ağır kusurun düzeltmesi benzediği için geri çevrilmez", async () => {
+  const kurgu = { kahraman: "Yaşlı bekçi", amac: "Feneri yakmak", engel: "Çöken köprü", final: "Aslında fener torununa yol gösteriyordu.", ipucu: "Fenerin altındaki küçük oyuncak", yanilgi: "Feneri gemi için yakıyor", soru: "Feneri kimin için yakıyor?", bedel: "Gemi kayaya çarpar", donus: "Köprü çöker" };
+  const ILK = "Köprü çökerken herkes kaçıyordu, bekçi geri koştu!";
+  const ORTA = "Bu fırtınada ve bu karanlıkta feneri kimin için yakıyordu ki?";
+  const SON = "Aslında fener denize değil, kayıp torununa yol gösteriyordu.";
+  const baslik = "Yaşlı Bekçi Fırtınada Neden Geri Koştu?";
+  const uret = async (sozler, yanit, gecmis, bas = baslik) => {
+    const p = { ...paket(3), kurgu, baslik: bas };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: sozler[i] }));
+    const b = kur({ kv: { soz_gecmisi: JSON.stringify(gecmis) }, groq: (g) => (g.messages[1].content.includes("Kusurlar: ") ? yanit : p) });
+    await b.dokun("/uret kapı");
+    return { is: b.kuyruk()[0], istek: b.kayit.groq.find((g) => g.messages[1].content.includes("Kusurlar: "))?.messages[1].content || "" };
+  };
+  const ESKI = { ilk: "Köprü çökerken kimse geriye bakmadı!", son: "Aslında fener hiç yanmamıştı.", baslik: "Bir Balıkçının Uzun Gecesi" };
+  assert.deepEqual((await uret([ILK, ORTA, SON], null, [])).is.kusurlar, []);
+  // Yanıt iki benzerliği de giderip finali ilk söze taşıdı: sağlam hikâye kalır.
+  const sizan = await uret([ILK, ORTA, SON], { baslik, seslendirmeler: ["Bekçi feneri kayıp torununa yol göstersin diye yaktı!", ORTA, "Meğer ışık denize değil, kayıp torununa yol gösteriyordu."] }, [ESKI]);
+  assert.equal(sizan.is.seslendirmeler[0], ILK);
+  assert.doesNotMatch(sizan.is.kusurlar.join(), /finali önceden/);
+  // Final hiç söylenmiyordu; düzelen son söz eskisine benzese de alınır.
+  const eksik = await uret(["Köprü sallanırken herkes kaçıyordu, bekçi geri koştu!", ORTA, "Sabah olunca kasabadaki bütün çanlar birden sustu."], { baslik, seslendirmeler: ["x", "y", SON] }, [ESKI]);
+  assert.equal(eksik.is.seslendirmeler[2], SON);
+  assert.deepEqual(eksik.is.kusurlar, ["önceki videonun açılışına ya da son sözüne benzeyen söz"]);
+  // Benzeyen başlık hangi başlığa benzediğini de söyler; kısa başlık yerine gelen sağlam başlık benzese de alınır.
+  const BENZER = { ...ESKI, ilk: "a b", son: "c d", baslik: "Fırtınada Geri Koşan Yaşlı Kaptan" };
+  assert.match((await uret([ILK, ORTA, SON], null, [BENZER])).istek, /Başlık: "Yaşlı Bekçi[^\n]*BENZİYOR: "Fırtınada Geri Koşan Yaşlı Kaptan"/);
+  assert.equal((await uret([ILK, ORTA, SON], { baslik, seslendirmeler: [] }, [BENZER], "Yaşlı Bekçi")).is.baslik, baslik);
+});
+
 test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {
   const KUSUR = "son sözde ortaya çıkan kişi son sahnenin prompt'unda ve ikinci alanında yok";
   const uret = async (son, ek = "", alan = {}, konu = "kapı") => {
@@ -2312,14 +2370,18 @@ test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca 
 });
 
 test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async () => {
-  const b = hazirKur();
-  for (let i = 0; i < 5; i++) {
-    b.store.delete("konu_gecmisi");
-    b.store.delete("konu_dizini");
-    await zaman(b);
-  }
-  assert.equal(havuz(b).liste.length, 3);
-  assert.equal(havuz(b).deneme, 3);
+  const calistir = async (silinen) => {
+    const b = hazirKur();
+    for (let i = 0; i < 5; i++) {
+      ["konu_gecmisi", "konu_dizini", ...silinen].forEach((k) => b.store.delete(k));
+      await zaman(b);
+    }
+    return havuz(b);
+  };
+  const havuzu = await calistir(["soz_gecmisi"]);
+  assert.deepEqual([havuzu.liste.length, havuzu.deneme], [3, 3]);
+  // Hazırdakinin sözlerini ve başlığını tekrarlayan ikinci senaryo havuza girmez.
+  assert.equal((await calistir([])).liste.length, 1);
   const dolu = hazirKur({ kv: { hazir_rastgele: JSON.stringify({ gun: new Date().toISOString().slice(0, 10), deneme: 9, liste: [] }) } });
   await zaman(dolu);
   assert.equal(dolu.kayit.groq.length, 0);
