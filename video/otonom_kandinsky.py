@@ -87,8 +87,8 @@ def mekani_sabitle(metin: str) -> str:
 
 
 def kamerayi_kilitle(metin: str) -> str:
-    """Kameranın hareketi metinden düşer, yerine sabit kamera yazılır. İlk ve son karesi belli parçada kamera gezerse arkadaki bina
-    kadrajda kayıyor (25 Aralık: aynı klipte 75 piksel)."""
+    """Kameranın hareketi metinden düşer, yerine sabit kamera yazılır. Kamera gezince arkadaki bina kadrajda kayıyor: aynı kare ve tohumla
+    45 piksel (son kareyle 75), kilitliyken 0; kişi, köpek ve dalga yine oynuyor (25 Aralık test podu)."""
     import otonom_hareket as h
 
     c = h._cumleler(metin)
@@ -99,6 +99,18 @@ def kamerayi_kilitle(metin: str) -> str:
     kilitli = ", ".join(x for x in (olcek, *kadraj, KILIT) if x) + "."
     yer = cekim[0] if cekim else len(c)
     return " ".join([*c[:yer], kilitli[0].upper() + kilitli[1:], *(x for i, x in enumerate(c) if i >= yer and i not in cekim)])
+
+
+def duran_yakin(sahneler: list[str]) -> set[str]:
+    """Kişinin yakından göründüğü ve yerinde durduğu sahneler: kamera kilitlenir. Koşan, yürüyen kişiyi kamera izler; geniş planda kalır."""
+    import otonom_denetci as denetci
+    import otonom_hareket as h
+    import otonom_kareler as k
+
+    farkli = list(dict.fromkeys(sahneler))
+    kahraman, bas, ozel, son, yerler = h.sahneleri_ayir(farkli)
+    return {s for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1])
+            if "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas) and denetci.son_kare_metinleri(kahraman if y else bas, o, son, ikinci)}
 
 
 def onden_oku(cizim_agi: bool) -> None:
@@ -118,15 +130,17 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     import otonom_render as render
 
     promptlar = render.parca_promptlari(prompt, parca)
-    # Kamera ilk karede görünmeyen yere dönünce model orayı uydurur. Son kareli parçada kamera kilitlenir, yer kısa yazılır; ötekilerde
-    # dünya tarifinin tamamı yazılır. İkisi birden verilince elde fazladan parça çıktı.
+    # Kamera ilk karede görünmeyen yere dönünce model orayı uydurur: son kareli parçada ve duran yakın sahnede kamera kilitlenir. Son kareli
+    # parçada yer kısa, ötekilerde tam yazılır; son kareyle tam tarif birlikte verilince elde fazladan parça çıktı.
     kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t) for t in (False, True))
     cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))
     sahne = render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)
     ilk = [cizim["kareler"][s] for s in sahne]
     sonlar = cizim.get("sonlar") or [None] * len(cizim["kareler"])
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
-    metin = [kamerayi_kilitle(mekani_sabitle(kisa[p])) if s else mekani_sabitle(tam[p]) for p, s in zip(promptlar, son)]
+    duran = duran_yakin(promptlar)
+    metin = [mekani_sabitle((kisa if s else tam)[p]) for p, s in zip(promptlar, son)]
+    metin = [kamerayi_kilitle(m) if s or p in duran else m for m, p, s in zip(metin, promptlar, son)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum]).encode()).hexdigest()[:8]
     return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
