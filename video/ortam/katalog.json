@@ -82,6 +82,16 @@
   "sure": 40.0
  },
  {
+  "dosya": "saat.opus",
+  "tur": "saat",
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_42072_47963",
+  "ad": "Miku / Clockwork of Townhall, Leszno",
+  "sure": 30.0,
+  "yukleyen": "Miku",
+  "beyan": "licenseurl: http://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ },
+ {
   "dosya": "sualti.opus",
   "tur": "sualti",
   "lisans": "PDM-1.0",
@@ -105,7 +115,7 @@
   "lisans": "CC0-1.0",
   "kaynak_url": "https://archive.org/details/MetroVienna",
   "ad": "Albert Murillo / Metro Vienna",
-  "sure": 32.0
+  "sure": 26.0
  },
  {
   "dosya": "yagmur.opus",

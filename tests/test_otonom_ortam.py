@@ -58,6 +58,21 @@ def adlar(yer, eylem=""):
     ("A campfire on a sandy beach at night", ["ates", "dalga"]), ("A campfire inside a cave at night", ["ates", "magara"]), ("He warms his hands by the campfire, heavy rain falls", ["yagmur", "ates"]),
     ("A burning house at night", ["ates"]), ("A village engulfed in flames", ["ates"]), ("A crowded market, the houses are on fire", ["ates"]), ("A forest on fire", ["ates"]), ("A forest fire tearing through pine trees", ["ates"]), ("A smoldering campfire at dawn", ["kus"]),
     ("A restaurant kitchen on fire", ["ates"]), ("The kitchen is on fire", ["ates"]), ("Fire spreads through the old theater", ["ates"]), ("The house behind her is ablaze", ["ates"]),
+    # Botun kendi önerdiği mekânlar (25 Aralık: çoğu sessizdi)
+    ("Inside an old clock tower, huge brass gears turn slowly", ["saat"]), ("He climbs the stairs inside the clock tower", ["saat"]), ("A dusty clockmaker's workshop full of ticking clocks", ["saat"]),
+    ("Inside an abandoned clock tower, huge gears turn slowly", ["saat"]), ("Inside the clock tower at night, a storm rages outside, huge gears turn", ["saat", "firtina"]),
+    ("A stone village at the foot of a smoking volcano", ["ruzgar"]), ("A wide Cappadocia valley with fairy chimneys at sunrise", ["ruzgar"]), ("A green plain full of old windmills", ["ruzgar"]),
+    ("A floating island with a crooked house and hanging roots", ["ruzgar"]), ("An abandoned amusement park at dusk, a rusty Ferris wheel", ["ruzgar"]), ("Under the northern lights on a wide frozen plain", ["ruzgar"]),
+    ("The ruins of an ancient temple on a hill", ["ruzgar"]), ("A quiet monastery on a mountain", ["ruzgar"]), ("A church on a hill in heavy rain", ["yagmur"]), ("A ghost town at noon", ["ruzgar"]),
+    ("A lonely lighthouse on a cliff at night", ["dalga"]), ("A tropical island at noon", ["dalga"]), ("A desert island with one palm tree", ["dalga"]), ("A rocky island in a storm", ["firtina", "dalga"]), ("The deck of an old ship at sunset", ["dalga"]),
+    ("A sunken library at the bottom of the ocean", ["sualti"]), ("A glass city under the sea", ["sualti"]), ("A flooded palace with marble columns", ["magara"]), ("An abandoned subway tunnel", ["magara"]), ("An old mine with wooden beams", ["magara"]),
+    ("A sandy beach at sunset. The sun sinks beneath the ocean", ["dalga"]), ("A wooden pier. The sun slips below the sea", ["dalga"]), ("A fishing village below the sea road", ["dalga"]), ("A stone palace under the sea", ["sualti"]),
+    ("Inside a train. The train enters a tunnel under the sea", ["tren"]), ("Inside the dining car of the night train", ["tren"]), ("He fights on the roof of the speeding train", ["tren"]),
+    # Adanın üstündeki mavi gök, uçan martı ve arkadaki dağ denizi susturmaz; uçan gemi denizde değildir
+    ("A tropical island under a clear blue sky", ["dalga"]), ("A rocky island, dark clouds above", ["dalga"]), ("A tropical island with green mountains", ["dalga"]), ("A lonely lighthouse on a cliff, seagulls flying around it", ["dalga"]),
+    ("A pirate ship under a starry sky", ["dalga"]), ("A viking ship in a narrow fjord between tall mountains", ["dalga"]), ("A rocky island floating in the sky", ["ruzgar"]), ("A pirate ship on top of a mountain", ["ruzgar"]), ("A viking ship in the middle of a field", []),
+    ("A rusty cargo ship lies in the middle of a desert", ["ruzgar"]), ("A pirate ship stranded among sand dunes", ["ruzgar"]), ("A town square. He runs into the clock tower", ["saat"]),
+    ("A cemetery at night with old stones", ["gece"]), ("A wooden boat on a calm lake at dawn", ["kus"]), ("A country road at night", ["gece"]), ("A mountain village in summer", ["kus"]),
     ("Flames climb the wooden walls of the barn", ["ates"]), ("He warms his hands over a small fire", ["ates"]), ("A small fire burns in a rusty barrel", ["ates"]), ("A blacksmith's forge with glowing coals", ["ates"]),
 ])
 def test_yere_uyan_ses(yer, beklenen):
@@ -95,6 +110,15 @@ def test_yere_uyan_ses(yer, beklenen):
     "A burning sunset over the city", "A painting of a burning house", "A model of a burning building on a table", "An astronaut lights a campfire on the moon", "Inside a study, a burning forest beyond the tall windows",
     "A fire burns in his eyes", "The fire spreads through his veins", "The car burns rubber", "She forges a glowing sword", "The forge is cold and dark", "The house where a candle is burning", "A small flame burns on the candle",
     "The city sky is ablaze", "The street burns in the noon heat", "They argue over a fire sale", "The old theater is on fire with applause",
+    "A clock tower at night, a giant glass clock face", "The clock tower square at noon", "He looks at the clock tower across the street", "Inside a clock tower, the great gears have stopped", "An abandoned clock tower, the gears rusted and still",
+    "A wall clock above the desk", "A clock ticks on the wall of a bedroom", "A pocket watch with tiny gears on a table", "A bicycle with rusty gears", "He shifts gears and speeds away",
+    "An empty plain lobby", "A green plain dress", "The empty plain room", "A plain with no wind", "The still morning air over a wide green valley", "A valley mural on the wall of a narrow hallway", "Offices in Silicon Valley", "A volcano erupts above a village",
+    "A volcano model in a classroom", "A toy windmill on a desk", "A bedroom, a poster of a volcano on the wall", "Inside a glass dome on a snowy plain", "A living room with snowy mountains outside", "Inside a temple on a mountain",
+    "A snow globe with a tiny village in a snowy field", "A dragon sleeps on a mountain of gold", "On a mountain bike in a gym", "A mountain of books in a library", "A spaceship on a wide frozen plain", "A bright amusement park",
+    "Inside a lighthouse, a spiral staircase", "A pirate ship in a bottle on a shelf", "A cargo ship in a dry dock", "A kitchen island with fruit", "A tiny floating island in the palm of his hand", "A deck of cards on a table", "A remote island resort lobby",
+    "A town square. He waits in the shadow of the clock tower", "She sits in the square below the clock tower", "A narrow lane in front of a clockmaker's shop", "A scrapyard. A giant robot with gears stands up",
+    "A bus stop. He waits in the shadow of the train", "A pirate ship in a theme park", "A kitchen in a house on a hill", "An office on the hill", "A hotel lobby on a mountain", "A paper windmill in a child's hand", "A gold mine of ideas",
+    "A light at the end of a tunnel", "A road tunnel with cars", "A tunnel of trees in autumn", "A minefield", "The hall is flooded with golden light", "A frozen lake at dawn", "An erupting volcano at night",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):
@@ -248,6 +272,25 @@ def test_son_sozden_sonra_ortam_geri_gelir_goruntuyle_soner():
     x = o.iz(ses, [[("gece", False, 0.0)]], [0], oa.SR, lambda yol: np.random.default_rng(0).normal(0, .1, (20 * oa.SR, 2)).astype(np.float32))
     d = lambda a, b: _db(x[son + int(a * oa.SR):son + int(b * oa.SR)])  # noqa: E731
     assert d(.3, .45) > _db(x[oa.SR:2 * oa.SR]) + 5 and d(.85, .9) < d(.3, .45) - 12
+
+
+@pytest.mark.parametrize("yer,eylem", [("A quiet street in a small town", "Aurora opens a letter."), ("A zoo enclosure", "An arctic fox yawns."), ("A bus stop", "He dreams of a tropical island."),
+                                       ("A school yard", "His volcano experiment bubbles over.")])
+def test_acik_yer_yalniz_yerin_kendi_tarifinden_anlasilir(yer, eylem):
+    assert o.sahne_sesleri(yer, eylem) == []
+
+
+def test_acik_yerin_ruzgari_hafif_carkin_vurusu_kisik():
+    assert o.sahne_sesleri("A wide green valley at noon") == [("ruzgar", False, o.HAFIF_DB)]
+    assert o.sahne_sesleri("A wide green valley, strong wind") == [("ruzgar", False, 0.0)]       # yazılmış rüzgâr kısılmaz
+    assert o.sahne_sesleri("Inside an old clock tower")[0][2] < 0 and o.sahne_sesleri("A valley in a storm") == [("firtina", False, 0.0)]
+
+
+def test_iceriden_duyulan_firtinada_yagmur_kesilmez():
+    ses = np.zeros(28 * oa.SR, np.float32)
+    ses[:oa.SR // 10] = 0.1
+    sessiz = lambda ad: np.percentile([_db(p) for p in np.array_split(o.iz(ses, [[(ad, True, 0.0)]], [0], oa.SR, _stereo, 1)[oa.SR:-oa.SR].mean(1), 52)], 10)  # noqa: E731
+    assert sessiz("firtina") > sessiz("yagmur") - 6         # iki gürleme arasında: duvar yağmuru siliyordu, -61'e -45 dB
 
 
 def test_iceride_tiz_kesilir():
