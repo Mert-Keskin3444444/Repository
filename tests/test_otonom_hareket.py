@@ -1,4 +1,4 @@
-import json, os, sys
+import json, os, re, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "video"))
 import otonom_hareket as oh  # noqa: E402
@@ -238,3 +238,20 @@ def test_sarilan_kisi_acele_etmez():
     assert not oh._hizli("He throws an arm around his old friend.")
     assert oh._hizli("He throws both arms around the mast while the wave crashes over the deck.")
     assert oh._hizli("He throws the rope across the gap.") and oh._hizli("She throws herself over the wall.")
+
+
+def test_yalniz_ikinci_kisinin_yakin_plani_kahramani_anlatmaz():
+    """İlk kare kardeşin portresinden çizilir (otonom_kareler.yalniz_ikinci); metin de onu anlatır, yoksa yüzü klipte kahramana döner."""
+    kahraman = "A man in his late 20s with short messy dark hair. He wears a heavy navy blue parka and orange gloves."
+    dunya = "A jagged ice cave, walls of translucent blue ice, floor of hard packed white snow."
+    ikinci = "Second character: the younger brother, a teenage boy, pale face, wearing a thick cream-colored wool sweater."
+    stil = "Real live-action film frame shot on 35mm, natural film grain, restrained color."
+    sahneler = [f"{kahraman} {dunya} {o} {stil}" for o in (
+        "He swings the climbing rope toward the dark entrance. Wide shot, 35mm lens.",
+        f"{ikinci} The younger brother looks upward from the darkness. His wide eyes search the ceiling. Close-up of the face, 85mm lens.",
+        f"{ikinci} He pulls the younger brother out of the crevice with both hands. Medium shot, 50mm lens.")]
+    for tam_yer in (False, True):
+        genis, kardes, birlikte = oh.hareket_metni(sahneler, tam_yer=tam_yer).values()
+        assert "The younger brother, a teenage boy, pale face, wearing a thick cream-colored wool sweater." in kardes and "ice cave" in kardes
+        assert not re.search(r"late 20s|parka|gloves|Second character", kardes)
+        assert "parka" in genis and "parka" in birlikte and "Second character: the younger brother" in birlikte
