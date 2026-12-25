@@ -80,7 +80,7 @@ def test_yere_uyan_ses(yer, beklenen):
     "A garden hose on a wall", "A garden gnome on a shelf", "A parking lot at noon", "A car park with concrete pillars", "He parks his car by the curb", "He tries to park near the shop",
     "A park bench in a museum", "An amusement park ride", "A kindergarten classroom", "A server farm with blinking lights", "A lawn mower in a garage", "A swamp-green jacket",
     "The storm clearing over a wide plain", "He tells a campfire story in a studio", "Marshmallows on a stick", "A city map on a table", "A neon sign on a wall", "A city council hall",
-    "A cobblestone street in an old town", "A medieval city street at noon", "An ancient Roman city street", "An abandoned city street", "A flooded city street", "An astronaut stands on a hillside on the moon", "An empty city street at dawn",
+    "A cobblestone street in an old town", "A medieval city street at noon", "An ancient Roman city street", "An abandoned city street", "A flooded city street", "A child's drawing of a park", "A pencil sketch of a garden", "A clearing in the clouds", "A quiet square under a clearing sky", "An empty city street at dawn",
     "A model of a city street on a table", "A tiny miniature city street made of cardboard", "Inside an apartment, a city street far below", "Inside a study, a garden beyond the tall windows",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
@@ -119,6 +119,21 @@ def test_plan_sahnenin_kendi_yerine_bakar():
     assert ayni[2] == ayni[0] == kiyi
     assert o.plan([p[0], p[0]]) == [[("yagmur", False, 0.0), ("dalga", False, o.IKINCI_DB)]] * 2     # tek sahne: "storm-grey coat" fırtına değildir
     assert o.plan(["Rain falls on a pier."]) == [[]]    # kahraman ile yer ayrılamıyorsa ses konmaz
+
+
+@pytest.mark.parametrize("yer, eylem, ses", [
+    ("A foggy harbor at night, thin clouds drifting across the moon", "", "dalga"), ("A stormy cliff at night, black clouds race over the moon", "", "firtina"),
+    ("A dark forest at night", "A bat flies across the moon.", "gece"), ("The open ocean at night", "Clouds slide over the moon.", "dalga"),
+    ("A garden at night", "A cat sits with its eyes on the moon.", "gece"),
+])
+def test_ayin_onunden_gecen_bulut_uzay_degildir(yer, eylem, ses):
+    assert o.sahne_sesleri(yer, eylem)[0][0] == ses
+
+
+@pytest.mark.parametrize("yer", ["An astronaut stands on a hillside on the moon", "A rover rolls slowly across the moon", "He walks over the moon, a green hillside in his memory",
+                                 "The grassy hillside of a dome on the moon's surface"])
+def test_ayda_ses_yoktur(yer):
+    assert o.sahne_sesleri(yer) == []
 
 
 def test_sehrin_trafigi_uzaktan_duyulur():

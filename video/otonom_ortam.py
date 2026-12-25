@@ -53,7 +53,7 @@ _SAHTE = re.compile("|".join((
     r"\bcrowds? of (?!(?:\w+ )?(?:people|onlookers|shoppers|commuters|tourists|men|women|children|kids|villagers|townspeople|passengers|fans|students|workers|strangers)\b)\w+",
     r"\b(?:stock|flea|black|job|housing) markets?\b|\btoy (?:trains?|trams?)\b|\bsteam (?:trains?|engines?|locomotives?)\b|\b(?:candy|chocolate|gold|iron|metal|steel|snack|health|progress|handle) bars?\b",
     r"\b(?:riverbeds?|bird(?:house|cage|bath| house| cage| bath)s?|cave paintings?)\b",
-    r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
+    r"\b(?:paintings?|pictures?|photos?|photographs?|posters?|drawings?|sketch(?:es)?|illustrations?|models?|maps?|murals?|statues?|toys?) of [^.,;]+",
     r"\b(?:like|as if) [^.,;]+")), re.I)
 _ESINTI = r"winds?|windy|windswept|gusts?|blizzard|sandstorm|dust storm"
 _KELIME = {
@@ -86,7 +86,7 @@ _TARLA = re.compile(r"\b(?:"
     r"|gardens?(?! (?:hoses?|gnomes?|sheds?|tools?|shears|gloves?|center|centre|salad|variety)\b)|backyards?|farmyards?|barnyards?|lawns?(?! (?:mowers?|chairs?|darts)\b)"
     r"|(?<!wind )(?<!server )(?<!solar )(?<!fish )(?<!ant )(?<!click )farm(?! (?:boy|girl|hand)\b)"
     r"|(?<!car )(?<!theme )(?<!amusement )(?<!water )(?<!skate )(?<!trailer )(?<!industrial )(?<!business )(?<!ball )(?<!to )park(?! (?:his|her|their|its|the|an?|outside|inside|near|next|rangers?)\b)"
-    r"|groves?|glades?|(?:a|the) (?:(?!storms?|rain|sky|skies|clouds?|fog|smoke|dust|mist|snow)[\w-]+ ){0,2}clearing|swamps?(?![- ]green)|marsh(?:es|lands?)?|wetlands?|bayous?"
+    r"|groves?|glades?|(?:a|the) (?:(?!storms?|rain|sky|skies|clouds?|fog|smoke|dust|mist|snow)[\w-]+ ){0,2}clearing(?! (?:(?:in|between|through|of) the )?(?:[\w-]+ )?(?:sk(?:y|ies)|clouds?|storms?|rain|fog|smoke|mist|haze|dust|weather)\b)|swamps?(?![- ]green)|marsh(?:es|lands?)?|wetlands?|bayous?"
     r"|(?:by|beside|near|at|around) (?:a|the) (?:[\w-]+ ){0,2}(?:lake|pond)|lakeside|lakeshore|(?:grassy|green|rolling|wooded) hills?|hillside|campsites?|campfires?(?! (?:stor(?:y|ies)|songs?)\b)"
     r")\b", re.I)
 # Kendi trafiği yazılmamış şehir sokağı ve çatı: trafik uzaktan, boğuk ve kısık duyulur. Eski çağın şehrinde araba yoktur
@@ -95,7 +95,10 @@ _ESKI_SEHIR = re.compile(r"\b(?:medieval|ancient|old town|old city|cobble\w*|vic
                          r"|century|sunken|flooded|submerged|ruins|war-torn|apocalyp\w*|zombies?|floating|sky-city|cloud city|miniature|tiny|toy|alien|elven|fantasy)\b", re.I)
 UZAK_DB = -4.0
 _SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
-_UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar|(?:on|across|over) the moon|moon(?:'s)? surface)\b", re.I)
+_UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar|moon(?:'s)? surface|surface of the moon"
+                   # Aya bakılan ya da önünden bulut geçen gece yeryüzündedir
+                   r"|(?<!eyes )(?<!gaze )(?<!fixed )(?<!focused )(?<!trained )(?<!locked )on the moon|(?:walk|step|bound|driv|roll|trudg|hik)\w* (?:across|over) the moon"
+                   r"|(?:astronauts?|cosmonauts?|rovers?|landers?|buggy)\b[^.;]{0,60}\b(?:across|over) the moon)\b", re.I)
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
 _SUSKUN = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic|closed|silent|quiet|hushed|motionless|frozen in place|after closing|not a soul)\b", re.I)
