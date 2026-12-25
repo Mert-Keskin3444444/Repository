@@ -116,6 +116,9 @@ test("konusuz dizi: planı önce Cloudflare modeli kurar, her seferinde başka i
   assert.match(b.json("uret_kuyruk")[0].konu, /^Yaşlı bir saat ustası/);
   await b.dokun("/dizi_yeni Bir balıkçı fırtınada kopan sandalını kurtarır");
   assert.doesNotMatch(cf.at(-1)[1], /İlham|benzemesin/, "Mert konu verdiyse ilham karışmaz");
+  const c = kur({ kv: { diziler: [{ id: "d1", ad: "Bakır Kalp", tarz: "pixar", karakter: ROBOT, anlatici: "masal", bolumler: [] }] } });
+  await c.dokun("/dizi_bolum d1");
+  assert.ok(c.k.ai[0].includes(ROBOT) && !c.k.ai[0].includes("İlham"), "kahramanı kayıtlı diziye başka kahramanın ilhamı gitmez");
 });
 
 test("bölüm notu: olay, bittiği görüntü, mekân ve ikinci kişi sahne metinlerinden çıkar", () => {

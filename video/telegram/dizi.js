@@ -153,7 +153,8 @@ export function yasayanBolumler(d, kuyruk, gecmis) {
 // ───────── Bölüm yazma ─────────
 /** Bölümün konusu (ve yeni dizinin adı). Yapay zekâ susarsa null. */
 async function planla(o, { konu, d, onceki, no }) {
-  const hafiza = konu || onceki ? null : await o.a.konuHafizasi(o.env);
+  // Bölümleri silinmiş dizinin kahramanı kayıtlı kalır: başka bir kahramanın ilhamı onunla çelişir.
+  const hafiza = konu || onceki || d.karakter ? null : await o.a.konuHafizasi(o.env);
   const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener");
   const temiz = (x) => o.a.tekSatir(x).replace(/^["“”']+|["“”'.]+$/g, "");
   return o.a.groqJson(
