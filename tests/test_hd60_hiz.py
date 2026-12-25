@@ -89,6 +89,30 @@ def test_4k24_tek_gecis_boyut_fps_kare_ses(tmp_path):
     assert not (tmp_path / "x_4k24_renk.mp4").exists()
 
 
+def test_yuz_netlestirme_calismazsa_video_yine_cikar(tmp_path, monkeypatch):
+    monkeypatch.setenv("MERT_YUZ_KLASOR", "/dev/null/yok")      # ağırlık inemiyor
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "x_4k24.mp4"
+    _kaynak(giris, n=6, ses=False)
+    log = _calistir(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24", "--yuz-net")
+    assert "Yüz netleştirme atlandı" in log and "YUZ_NET=-1" in log and cikis.exists()
+
+
+def test_yuz_yerine_konurken_hata_buyutmeyi_dusurmez(tmp_path):
+    """Yüz eki ESRGAN'ın içinde çalışır: orada düşerse video yalnız RIFE ile yumuşak çıkardı."""
+    (tmp_path / "sahte").mkdir()
+    (tmp_path / "sahte" / "yuz_netlik.py").write_text(
+        "kesme_tasi = None\nclass YuzNet:\n    kare = 6\n    def __init__(self, *a): pass\n"
+        "    def yerine_koy(self, y, ilk): raise RuntimeError('kart belleği')\n", encoding="utf-8")
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "x_4k24.mp4"
+    _kaynak(giris, n=12, ses=False)
+    r = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(tmp_path / 'sahte')!r}); import yuz_netlik\n" + _SAHTE,
+                        "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24", "--yuz-net"],
+                       capture_output=True, text=True, cwd=tmp_path, timeout=600)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    assert r.stdout.count("karede bırakıldı") == 1 and "YUZ_NET=-1" in r.stdout         # bir kez yazar, kalan kareler yüzsüz
+    assert int(next(s for s in _probe(cikis)["streams"] if s["codec_type"] == "video")["nb_read_frames"]) == 12
+
+
 def test_4k24_dikey_kaynak_dikey_cikar(tmp_path):
     giris, cikis = tmp_path / "d.mp4", tmp_path / "d_4k.mp4"
     _kaynak(giris, w=180, h=320, n=6, ses=False)

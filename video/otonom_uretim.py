@@ -358,23 +358,29 @@ def _buyutme_hazirla(coz: str, calistir, notlar) -> None:
             notlar.append(f"ESRGAN ağırlığı {ad} hazırlanamadı: {exc}")
 
 
+def yuz_netlik_acik() -> bool:
+    return os.environ.get("MERT_YUZ_NET", "1") != "0"
+
+
 # Bu dosya son_kodla'da bir kez daha kodlanır, boyu önemsizdir. crf 16 iken son videodan ~1 dB götürüyordu (24 Aralık, aynı son boyut)
 ARA_CRF = {"720p": "8", "1080p": "8", "4k": "12"}
 
 
-def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()) -> str | None:
+def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=(), gercekci: bool = False) -> str | None:
     """Gerçek ara karelerle 60 fps (kare TEKRARI değil). Hedeften küçük görüntünün ESRGAN büyütmesi de burada yapılır: Kandinsky 468x832
     çizer, 720p siparişte de büyütülmezse son kodlamadaki düz büyütme görüntüyü yumuşak bırakır. Wan 720p'yi 704x1280 çizer, büyütülmez.
-    kesmeler: sahnelerin başladığı kare numaraları; iki sahne arasında ara kare uydurulmaz."""
+    kesmeler: sahnelerin başladığı kare numaraları; iki sahne arasında ara kare uydurulmaz.
+    gercekci: uzaktaki küçük insan yüzleri büyütülürken netleştirilir (yuz_netlik); çizgi filmde ağ gerçek deri ekler, istenmez."""
     kes = ["--kesmeler", ",".join(map(str, kesmeler))]
     o, out = olc(kaynak), os.path.join(klasor, "altmis.mp4")
     sure, buyut = o["sure"], coz != "720p" or min(o["w"], o["h"]) < 0.9 * 720
     pyler = [p for p in dict.fromkeys(GPU_PYTHONLARI) if os.path.exists(p)]
+    yuz = ["--yuz-net"] if gercekci and yuz_netlik_acik() else []
     adaylar = []
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
-                                            "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, "--out", out]) for py in pyler]
+                                            "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *yuz, "--out", out]) for py in pyler]
     adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
                           "--preset", "fast", *kes, "--out", out]) for py in pyler]
     hatalar = []
@@ -385,6 +391,8 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             if hatalar and buyut and ad == "RIFE":
                 notlar.append(f"DİKKAT: {coz} ESRGAN büyütme çalışmadı, düz büyütüldü (" + " / ".join(hatalar)[-400:] + ")")
             notlar.append(f"60 fps {ad}")
+            if m := re.search(r"YUZ_NET=(-?\d+)", cikti):
+                notlar.append(f"küçük yüz netleştirildi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: küçük yüz netleştirme çalışmadı")
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
     notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")
@@ -562,7 +570,8 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     kesmeler = birlestir(parcalar, yer.uzatma, birlesik, aralar)
     ara_anlari = [(no * PARCA_SN + kurgu_.BAS_SN, no * PARCA_SN + kurgu_.BAS_SN + kurgu_.SURE_SN) for no, _ in aralar]
     coz = cozunurluk_bul(res)
-    goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar, kesmeler)
+    goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar, kesmeler,
+                         not otonom_kareler.CIZIM.search(prompt))
     if goruntu is None:
         return sonuc
     anlar.append(("60 fps", time.time()))
