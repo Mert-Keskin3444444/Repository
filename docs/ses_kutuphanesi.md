@@ -39,7 +39,9 @@ alınamaz bir talep riski taşır. GM (13:14) bunu ölçümle (PDM kapalıyken A
 
 1. PDM klipleri kataloğa `yukleyen` + `beyan` (ham lisans metni) alanlarıyla girer —
    bu ikisi okunamayan öğe PDM olarak da kataloğa **girmez** (`archive_ara`).
-2. PDM klipleri ayrıca `pdm_manifest.json`'a yazılır.
+2. PDM klipleri ayrıca `pdm_manifest.json`'a yazılır. Repodaki ortam sesleri ayrı klasördedir; oradaki tek PDM
+   kaydı `video/ortam/ates.opus`. Kaldırmak için dosyayı ve `video/ortam/katalog.json` satırını silmek yeter,
+   ateşli sahne o ses olmadan sürer.
 3. `python tools/ses_kutuphanesi/topla.py --cikti <dizin> --pdm-temizle` tek komutla
    PDM kliplerini katalogdan ve diskten çıkarır — KK'nin önerdiği davranışa dönüş.
 

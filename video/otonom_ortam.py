@@ -61,8 +61,16 @@ _OCAK = r"(?:fire ?places?|hearths?|wood ?stoves?|fire ?pits?|braziers?)(?! (?:m
 _YANAR = (r"(?:crackl\w*|roar(?:s|ing)|blaz(?:es|ing)|glow(?:s|ing)|flames?|flaming|fire|burn(?:s|ing)|embers|flicker(?:s|ing))\b"
           r"(?! (?:[\w-]+ ){0,2}(?:candle\w*|lamps?|lanterns?|lights?|screens?|tv|television|by (?:a|the|one) \w+))")
 _ISIK = r"(?:candle\w*|lamps?|lanterns?|lights?|torch\w*|cigar\w*|sun\w*|neon|screens?|windows?|moon\w*|eyes)"
-_YAPI = r"(?:houses?|homes?|buildings?|barns?|cabins?|cottages?|huts?|villages?|town|city|streets?|forests?|woods|trees|fields?|castle|towers?|ships?|wreck\w*|warehouse|factory|rooftops?)"
-_BUYUK_YANGIN = (rf"wildfires?|(?:forest|bush|brush|house) fires?|burning (?:(?!{_ISIK}\b|(?:in|on|over|through|across|with|down)\b)[\w-]+ ){{0,2}}{_YAPI}|{_YAPI} (?:(?:is|are|was|were|still|now) )*(?:on fire|ablaze|in flames|burns|burning)(?! with\b)|engulfed (?:in|by) (?:[\w-]+ )?(?:flames|fire)|(?:raging|blazing) (?:fire|inferno)")
+_YAPI = (r"(?:houses?|homes?|buildings?|barns?|cabins?|cottages?|huts?|villages?|town|city|streets?|forests?|woods|trees|fields?|castle|towers?|ships?|boats?|wreck\w*|warehouse|factory|rooftops?|roofs?"
+         r"|kitchen|rooms?|theat(?:er|re)|bridges?|cars?|trucks?|bus|school|church|library|hotel|tavern|shop|store|mansion|palace|temple|tent|wagon)")
+# Gözündeki, damarındaki ateş ve renkten yanan gök ateş değildir
+_MECAZ = r"(?!(?:\W+[\w'-]+){0,5}\W+(?:eyes?|veins?|hearts?|chest|blood|body|mind|soul|belly|candles?|lamp|sky|sun)\b)"
+_RENK = r"(?! (?:with|rubber|fuel|gas|oil|through|under|red|gold|orange|in the (?:[\w-]+ )?(?:sun\w*|heat|light))\b)"
+_BUYUK_YANGIN = (rf"wildfires?|(?:forest|bush|brush|house) fires?|burning (?:(?!{_ISIK}\b|(?:in|on|over|through|across|with|down)\b)[\w-]+ ){{0,2}}{_YAPI}"
+                 rf"|{_YAPI} (?:(?:is|are|was|were|still|now) )*(?:on fire|ablaze|in flames|burns|burning)\b{_RENK}"
+                 rf"|{_YAPI} (?:(?!(?:sky|sunset|horizon|leaves|hair|eyes|cheeks)\b)[\w'-]+ ){{0,3}}(?:is|are|was|were) (?:\w+ )?(?:on fire|ablaze|in flames)\b{_RENK}"
+                 rf"|(?:fire|flames) (?:\w+ly )?(?:spread|climb|sweep|tear|rip|rag|rac|engulf|consum|devour)\w*{_MECAZ}"
+                 r"|engulfed (?:in|by) (?:[\w-]+ )?(?:flames|fire)|(?:raging|blazing) (?:fire|inferno)")
 _SONUK_ATES = re.compile(r"\b(?:(?:unlit|cold|empty|dead|dying|extinguished|abandoned|burn(?:ed|t)[- ]out|smou?ldering) (?:[\w-]+ )?(?:(?:camp|bon)?fires?|fire ?places?|hearths?|wood ?stoves?|fire ?pits?|braziers?)"
                          r"|(?:(?:camp|bon)?fire|fire ?place|hearth|stove) (?:(?:is|was|has|had|just|finally|slowly|now|lies|sits|stands|gone|long) )*(?:out|dead|cold|unlit|empty|extinguished|dies|died|dying|goes out|burn(?:s|ed|t) (?:out|down))"
                          r"|(?:put(?:s|ting)?|stamp(?:s|ed|ing)?|snuff(?:s|ed|ing)?) out (?:the|a|his|her|their)|(?:extinguish|dous|smother)(?:e?s|ed|ing)?|(?:ashes|remains) of)\b", re.I)
@@ -85,9 +93,11 @@ _KELIME = {
     "kus": r"(?:rain)?forests?|woods|woodlands?|jungle|meadows?|birdsong|(?:singing|chirping) birds?",
     "gece": r"crickets",
     "ates": rf"(?:camp|bon)fires?(?! (?:stor(?:y|ies)|songs?|tales?|rings?|circles?)\b)|(?:crackling|roaring|log|wood|cooking) fires?(?! of\b)|firel(?:ight|it)"
-            r"|(?:glow|light|warmth|crackle) of (?:the|a) (?:[\w-]+ )?(?:fire ?place|hearth)\b(?! mantel)|(?:(?:glow|light|warmth|crackle) of|by|beside|around) (?:the|a) (?:[\w-]+ )?fire(?! (?:exits?|alarms?|poles?|hoses?|brigade|chief|department|drill|box|axe|dancer|sprinkler|curtain)\b)"
+            r"|(?:glow|light|warmth|crackle) of (?:the|a) (?:[\w-]+ )?(?:fire ?place|hearth)\b(?! mantel)|(?:(?:glow|light|warmth|crackle) of|by|beside|around|over) (?:the|a) (?:[\w-]+ )?fire(?! (?:exits?|sales?|alarms?|poles?|hoses?|brigade|chief|department|drill|box|axe|dancer|sprinkler|curtain)\b)"
             rf"|(?:roaring|crackling|blazing|(?<!ly )lit|glowing|burning) (?:[\w-]+ )?{_OCAK}|{_OCAK}(?: (?:is|was|already|freshly|now))* lit(?! by\b)|{_OCAK}(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b{_YANAR}"
-            rf"|(?:fire|flames?|logs|embers) (?:[\w-]+ ){{0,4}}in (?:the|a|his|her|their) (?:[\w-]+ ){{0,2}}{_OCAK}|{_BUYUK_YANGIN}",
+            rf"|(?:fire|flames?|logs|embers) (?:[\w-]+ ){{0,4}}in (?:the|a|his|her|their) (?:[\w-]+ ){{0,2}}{_OCAK}"
+            rf"|(?:fire|flames|logs) (?:\w+ly )?(?:burns?|crackles?|roars?|blazes?|glows?|flickers?){_MECAZ}|(?:glowing|burning) (?:coals|embers)"
+            rf"|(?:glowing|burning|blazing|roaring) forge|(?:a|the|his|her|their|old|stone|smith's) forge(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b(?:{_YANAR}|coals)|{_BUYUK_YANGIN}",
     "ruzgar": _ESINTI + r"|mountain (?:pass|peak|ridge|summit|slope|top|path|trail|ledge)s?|mountainside|mountaintop|cliffs?|canyon|gorge|chasm|ravine|deserts?|dunes"
               r"|steppe|tundra|glaciers?|above the clouds|(?:through|across) the (?:open )?sky",
 }
@@ -183,6 +193,10 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
             for i, a in enumerate(x for x in sec if x)]
 
 
+def _katalog() -> list[dict]:
+    return json.loads((DIZIN / "katalog.json").read_text(encoding="utf-8"))
+
+
 def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     """Parça başına ortam sesleri. Prompt düzeni: "kahraman. dünya ya da yer. sahne. stil." """
     from otonom_hareket import sahneleri_ayir
@@ -197,7 +211,8 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
         while c and _KAHRAMAN.search(c[0]):
             c.pop(0)
         dunya = " ".join(c)
-    bul = {s: sahne_sesleri(y or dunya, o) for s, y, o in zip(sahneler, yerler, ozel)}
+    kayitli = {k["tur"] for k in _katalog()}        # kaydı kaldırılan ses atlanır, sahnenin öbür sesi sürer
+    bul = {s: [x for x in sahne_sesleri(y or dunya, o) if x[0] in kayitli] for s, y, o in zip(sahneler, yerler, ozel)}
     # Hava filmin ortak havasıdır: bir sahnede gök gürlüyorsa öteki yağmurlu sahneler de aynı fırtınadadır
     if any(x[0] == "firtina" for v in bul.values() for x in v):
         bul = {s: [("firtina", *x[1:]) if x[0] == "yagmur" else x for x in v] for s, v in bul.items()}
@@ -216,7 +231,7 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
     from otonom_audio import SON_DONUS, SON_SONME
 
     n = len(ses)
-    katalog = {k["tur"]: k for k in json.loads((DIZIN / "katalog.json").read_text(encoding="utf-8"))}
+    katalog = {k["tur"]: k for k in _katalog()}
     aktif, adim = sm.konusma_zarfi(ses)
     ref = sm.rms(ses[:len(aktif) * adim].reshape(len(aktif), adim)[aktif]) if aktif.any() else 0.1
     t = np.arange(0, n + sr // 100, sr // 100)      # düzey eğrisi 10 ms'lik adımlarla kurulur

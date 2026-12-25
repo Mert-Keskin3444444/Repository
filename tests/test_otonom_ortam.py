@@ -57,6 +57,8 @@ def adlar(yer, eylem=""):
     ("In the warm glow of a fireplace", ["ates"]), ("An old man in a dark room, flames dance in the fireplace", ["ates"]), ("A busy tavern with a crackling fire", ["ates", "lokanta"]),
     ("A campfire on a sandy beach at night", ["ates", "dalga"]), ("A campfire inside a cave at night", ["ates", "magara"]), ("He warms his hands by the campfire, heavy rain falls", ["yagmur", "ates"]),
     ("A burning house at night", ["ates"]), ("A village engulfed in flames", ["ates"]), ("A crowded market, the houses are on fire", ["ates"]), ("A forest on fire", ["ates"]), ("A forest fire tearing through pine trees", ["ates"]), ("A smoldering campfire at dawn", ["kus"]),
+    ("A restaurant kitchen on fire", ["ates"]), ("The kitchen is on fire", ["ates"]), ("Fire spreads through the old theater", ["ates"]), ("The house behind her is ablaze", ["ates"]),
+    ("Flames climb the wooden walls of the barn", ["ates"]), ("He warms his hands over a small fire", ["ates"]), ("A small fire burns in a rusty barrel", ["ates"]), ("A blacksmith's forge with glowing coals", ["ates"]),
 ])
 def test_yere_uyan_ses(yer, beklenen):
     assert adlar(yer) == beklenen
@@ -78,7 +80,7 @@ def test_yere_uyan_ses(yer, beklenen):
     "Coast Guard headquarters", "An abandoned highway", "A frozen sea", "An air traffic control tower",
     "An empty restaurant after closing time", "An abandoned train car", "A deserted market square", "A quiet café at dawn", "A crowd of stars above him", "A crowd of tall pines",
     "The stock market chart on a wall", "A toy train on the carpet", "A gold bar on the table", "A chocolate bar", "A bar of light on the floor", "He trains in a gym",
-    "A train station entrance", "On a train platform", "A restaurant kitchen on fire", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
+    "A train station entrance", "On a train platform", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
     "A football field at night", "A stadium with a green grass field", "An open field with goalposts at noon", "A battlefield at dawn", "A field of view", "A golden field of light", "A magnetic field around the core",
     "A field of stars", "A field medic at work", "Inside a farmhouse, wheat fields outside the window", "A painting of a wheat field", "A muddy field",
     "A garden hose on a wall", "A garden gnome on a shelf", "A parking lot at noon", "A car park with concrete pillars", "He parks his car by the curb", "He tries to park near the shop",
@@ -91,6 +93,8 @@ def test_yere_uyan_ses(yer, beklenen):
     "A fire escape on a brick wall", "A fire truck on a road", "He stands beside the fire hydrant", "She walks by the fire exit", "A fire alarm on the wall", "A firefly in a jar", "A fireman in a hallway", "A candle burns on the table",
     "Soldiers open fire", "She fires a crackling spell", "A dragon breathes fire", "Fireworks burst over the city", "The city burns with neon light", "The hillside trees on fire with autumn leaves", "A burning torch in town",
     "A burning sunset over the city", "A painting of a burning house", "A model of a burning building on a table", "An astronaut lights a campfire on the moon", "Inside a study, a burning forest beyond the tall windows",
+    "A fire burns in his eyes", "The fire spreads through his veins", "The car burns rubber", "She forges a glowing sword", "The forge is cold and dark", "The house where a candle is burning", "A small flame burns on the candle",
+    "The city sky is ablaze", "The street burns in the noon heat", "They argue over a fire sale", "The old theater is on fire with applause",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):
@@ -154,6 +158,14 @@ def test_sehrin_trafigi_uzaktan_duyulur():
 def test_mantarlar_oda_degildir():
     assert o.sahne_sesleri("A forest full of giant mushrooms at noon") == [("kus", False, 0.0)]
     assert o.sahne_sesleri("A dark storeroom, rain outside")[0][1] is True
+
+
+def test_katalogdan_silinen_ses_sahneyi_susturmaz(monkeypatch):
+    p = [f"{HERO} A campfire in a clearing at night. He {x}. {STIL}" for x in ("stirs a pot", "looks up")]
+    assert [a for a, _, _ in o.plan(p)[0]] == ["ates", "gece"]
+    kalan = [k for k in o._katalog() if k["tur"] != "ates"]
+    monkeypatch.setattr(o, "_katalog", lambda: kalan)
+    assert [a for a, _, _ in o.plan(p)[0]] == ["gece"]
 
 
 def test_iceride_ates_net_firtina_boguk():
