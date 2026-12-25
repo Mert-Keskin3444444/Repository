@@ -217,7 +217,7 @@ const isAlani = (v) => ({
   ...(v.sure ? { sure: v.sure, sahneler: Math.ceil(v.sure / 5) } : {}), ...(v.kalite ? { cozunurluk: v.kalite } : {}), ...(v.bicim ? { yayin_turu: v.bicim } : {}),
   ...(v.altyazi ? { altyazi: v.altyazi } : {}), ...(v.ses ? { anlatici: v.ses, anlatici_elle: true } : {}), ...(v.baslik ? { baslik: v.baslik } : {}), ...(v.tarz ? { tarz: v.tarz } : {}),
 });
-const paketAlani = (v) => ({ ...(v.ses ? { anlatici: v.ses } : {}), ...(v.baslik ? { baslik: v.baslik } : {}) });
+const paketAlani = (v) => ({ ...(v.ses ? { anlatici: v.ses } : {}), ...(v.baslik ? { baslik: v.baslik, elle: true } : {}) });
 const tarzi = (o, v) => (Object.hasOwn(o.a.TARZLAR, String(v.tarz)) ? { tarz: v.tarz } : {});
 const birlestir = (...x) => x.map((y) => String(y || "").trim()).filter(Boolean).join(". ");
 
@@ -261,7 +261,7 @@ async function isDuzelt(o, id, alanlar) {
   const kuyruk = await o.a.kuyrukOku(o.env);
   const k = kuyrukta({ kuyruk }, id);
   if (!k) return gonder(o, "⚠️ Bu iş artık kuyrukta değil.");
-  Object.assign(k, alanlar);
+  Object.assign(k, alanlar, alanlar.baslik ? { elle: true } : {});
   await yaz(o, "uret_kuyruk", kuyruk);
   return gonder(o, "✅ Tamam.");
 }
@@ -567,7 +567,7 @@ async function uzunIs(o, v, butce) {
     const son = Number(await oku(o, `asistan_surum:${kimlik}`, 0));
     if (son > (v.surum || 0)) return gonder(o, son === VAZGECILDI ? `🗑 Vazgeçildi, kuyruğa eklenmedi.\n🎬 ${konu}` : `🪄 Bu taslağın yerine düzelttiğin hâli yazılıyor.\n🎬 ${konu}`, null, kart);
     if (!paket) throw new Error("Yapay zekâ senaryoyu tamamlayamadı");
-    const is = { ...a.isKur(konu, tarz, ayar, paket), id: kimlik, ...(v.istek ? { istek: v.istek } : {}) };
+    const is = { ...a.isKur(konu, tarz, ayar, paket), id: kimlik, ...(v.istek ? { istek: v.istek } : {}), ...(v.karakter ? { elle: true } : {}) };
     // Senaryo yazılırken kuyruk değişmiş olabilir: yazmadan hemen önce yeniden okunur. Düzeltilen taslak kuyruğa girdiyse yerini alır.
     const [kuyruk, uretim] = await Promise.all([a.kuyrukOku(env), oku(o, "uretim_durum")]);
     const eski = kuyruk.findIndex((k) => k.id === kimlik);

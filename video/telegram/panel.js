@@ -413,6 +413,23 @@ export const basariliMi = (metin) => Boolean(metin) && (OLDU.test(metin) || !OLM
 /** Hata notundan sonra gelen iş kartını atar: asistan ve sitede yalnız neden görünsün. */
 export const nedeni = (metin) => String(metin).split("\n\n🎬")[0];
 
+/** İşin senaryosunu kendi ayarları ve isteğiyle baştan yazar; kuyruğa dokunmaz. Yapay zekâ yanıt vermezse null döner. yerine: eskisine benzemesi kusur olmasın. */
+async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
+  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
+  const { dizi, karakter } = await diziAyari(o, is);
+  if (karakter) ayar.karakter = karakter;
+  // Dizinin sesi bölümden bölüme değişmez: sözlerin boyu baştan ona göre yazılır.
+  const ton = (is.secim?.bolum > 1 && is.secim.anlatici) || dizi?.anlatici;
+  if (ton) ayar.ton = ton;
+  if (yerine) ayar.yerine = yerine;
+  const asilKonu = is.secim ? secimKonusu(is.konu, is.secim) : dizi ? diziKonusu(is.konu, dizi) : is.konu;
+  const konu = istek ? `${asilKonu}\n\nMert'in özel isteği (mutlaka uygula): ${istek}` : asilKonu;
+  const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar, butce);
+  if (!paket) return null;
+  const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
+  return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}) } };
+}
+
 /** Senaryoyu yeniden yazar; yeni paket hazır olmadan eski işe dokunmaz. */
 async function yenidenYaz(o, id, istek = "") {
   const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
@@ -421,23 +438,46 @@ async function yenidenYaz(o, id, istek = "") {
   if (sabit) return isKarti(o, id, sabit);
   const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
   await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null], []);
-  const ayar = { sure: Number(is.sure) || 15, res: is.cozunurluk, tts: is.tts, yayin: is.yayin_turu, sahne: is.sahneler || Math.ceil((Number(is.sure) || 15) / 5), altyazi: is.altyazi, kurgu: is.kurgu, konusma: is.konusanlar ? "acik" : "kapali", anlatici: is.anlatici_elle ? is.anlatici : "oto", ...(is.secim?.bolum > 1 ? { karakter: is.secim.karakter } : {}) };
-  const { dizi, karakter } = await diziAyari(o, is);
-  if (karakter) ayar.karakter = karakter;
-  // Dizinin sesi bölümden bölüme değişmez: sözlerin boyu baştan ona göre yazılır.
-  const ton = (is.secim?.bolum > 1 && is.secim.anlatici) || dizi?.anlatici;
-  if (ton) ayar.ton = ton;
-  const asilKonu = is.secim ? secimKonusu(is.konu, is.secim) : dizi ? diziKonusu(is.konu, dizi) : is.konu;
-  const konu = tumIstek ? `${asilKonu}\n\nMert'in özel isteği (mutlaka uygula): ${tumIstek}` : asilKonu;
-  const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar);
-  if (!paket) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
+  const sonuc = await yeniSenaryo(o, is, tumIstek);
+  if (!sonuc) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
   // Yazım yarım dakika sürer: bu arada pod işi üretmeye başladıysa video eski senaryoyla çıkar, kayıt da öyle kalmalı.
   if (uretilenMi(await oku(o, "uretim_durum"), id)) return isKarti(o, id, URETIM_NOTU);
-  const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
-  const yeni = { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(tumIstek ? { istek: tumIstek } : {}) };
+  const { yeni, dizi } = sonuc;
   const var_ = await isDegistir(o, id, (_, kuyruk, i) => void (kuyruk[i] = yeni));
   if (var_ && dizi) await diziyiYenile(o, yeni);
-  return isKarti(o, id, var_ ? `✅ Senaryo yenilendi.${paket.kusurlar?.length ? ` ⚠️ ${e(paket.kusurlar.join(", "))}` : ""}` : "");
+  return isKarti(o, id, var_ ? `✅ Senaryo yenilendi.${yeni.kusurlar?.length ? ` ⚠️ ${e(yeni.kusurlar.join(", "))}` : ""}` : "");
+}
+
+// Pod yanıtı 60 sn bekler; kalan süre kuyruğu okumaya ve yazmaya yeter.
+const SON_YAZIM_MS = 40000;
+/**
+ * Sıradaki iş iki ya da daha çok ağır kusurla kuyruğa girdiyse, pod almadan hemen önce bir kez daha yazılır. Düğmeye basıldığında modellerin
+ * dakikalık hakkı dolu olabiliyor: 3fx2t8g5'in sahnelerini bu yüzden en zayıf model yazdı ve video öyle üretildi. Pod açılana kadar hak
+ * tazelenir. Yenisi daha az kusurlu değilse, iş elle değiştirildiyse (elle: başlık, kahraman, "aynı senaryoyu tekrar üret") ya da üretilmeye
+ * başladıysa eskisi kalır.
+ */
+export async function kusurluyuYenile(o, kuyruk) {
+  const [is] = kuyruk;
+  const yuk = (x) => o.a.kusurYuku({ kusurlar: x.kusurlar || [] });
+  if (!is || is.elle || is.bolumler || is.hazir_video || is.asil_id || yuk(is) < 2) return kuyruk;
+  const anahtar = `son_yazim:${is.id}`;
+  const [durum, denendi] = await Promise.all([oku(o, "uretim_durum"), oku(o, anahtar)]);
+  if (denendi || uretilenMi(durum, is.id)) return kuyruk;
+  await o.env.CHAT_MEMORY.put(anahtar, "1", { expirationTtl: 2 * 86400 });
+  const sonuc = await yeniSenaryo(o, is, is.istek, { butce: SON_YAZIM_MS, yerine: is.baslik }).catch(() => null);
+  if (!sonuc || yuk(sonuc.yeni) >= yuk(is)) return kuyruk;
+  const { yeni, dizi } = sonuc;
+  // Kuyruğu pod yazmaz: KV onun bölgesinde 60 sn eski kalır, bu 40 saniyede eklenen iş silinir, silinen iş geri gelirdi. Yenisi ayrı anahtara
+  // yazılır, kuyrukOku eskisinin yerine koyar.
+  await yaz(o, "uret_yenilenen", { eski: JSON.stringify(is), is: yeni });
+  const son = await o.a.kuyrukOku(o.env);
+  if (JSON.stringify(son.find((x) => x.id === yeni.id)) !== JSON.stringify(yeni)) return son; // yazılırken elle değiştirildi ya da silindi
+  if (dizi) await diziyiYenile(o, yeni);
+  await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
+    chat_id: o.chatId,
+    text: `🪄 Senaryoda kusur kalmıştı, üretimden hemen önce yeniden yazdım.\n🎬 ${yeni.baslik}\n\n🎙 ${yeni.seslendirmeler.join(" ")}`,
+  });
+  return son;
 }
 
 async function gecmisEkrani(o, sayfa = 0) {
@@ -858,7 +898,7 @@ export async function duzenlemeYaniti(o, istem, metin) {
   if (t.kaynak !== "yt" && uretilenMi(await oku(o, "uretim_durum"), id)) await isKarti(o, id, URETIM_NOTU);
   else if (t.kaynak === "istek") await yenidenYaz(o, id, yeni);
   else if (t.kaynak === "is") {
-    await isDegistir(o, id, (is) => void (is[t.alan] = yeni));
+    await isDegistir(o, id, (is) => void Object.assign(is, { [t.alan]: yeni, elle: true }));
     await isKarti(o, id, `✅ ${t.ad} değişti.`);
   } else {
     const token = await o.a.ytAccessToken(o.env);
@@ -993,7 +1033,7 @@ export async function panelKomutu(cmd, parts, o) {
       const kuyruk = await o.a.kuyrukOku(o.env);
       if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
       const { hazir_video, asil_id, ...temiz } = is; // eski dosyayı yeniden yüklemesin, gerçekten üretsin
-      const yeni = { ...temiz, id: `${is.bolumler ? "film_" : ""}${Date.now().toString(36).slice(-6)}t` };
+      const yeni = { ...temiz, elle: true, id: `${is.bolumler ? "film_" : ""}${Date.now().toString(36).slice(-6)}t` };
       await yaz(o, "uret_kuyruk", [...kuyruk, yeni]);
       await isKarti(o, yeni.id, "✅ Aynı senaryo kuyruğa eklendi.");
       return true;

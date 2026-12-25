@@ -452,6 +452,116 @@ test("kısa prompt gelirse sıradaki model denenir, hiçbiri uzun yazmazsa kulla
   assert.match(kotu.son().text, /kısa prompt/);
 });
 
+test("boş ayrıntıyla doldurulmuş sahne yeniden yazdırılır, düzelmezse listesi kesilir; birkaç gerçek ayrıntı kalır", async () => {
+  // 3fx2t8g5 (25 Aralık): kelime sayısını doldurmak için aynı taşın ayrıntıları on iki kez sıralandı, "genişliyor" ile "kapanıyor" yan yana.
+  const liste = ["edge catching the rain", "crack widening", "weight shifting", "face trembling", "shadow stretching", "crack sealing", "surface slick"];
+  const bas = "He throws his shoulder against the cracked stone and shoves it along the wet bridge until it grinds into the gap";
+  const dolu = (ek, bag = "the stone’s") => {
+    const p = paket(3);
+    p.sahneler[1].prompt = `${bas}, ${ek.map((x) => `${bag} ${x}`).join(", ")}. ${p.sahneler[1].prompt}`;
+    return p;
+  };
+  const uyari = /aynı eşyanın ayrıntılarını/;
+  for (const bag of ["the stone’s", "the stone's", "the old stone's"]) {
+    const b = kur({ groq: () => dolu(liste, bag) });
+    await b.dokun("/uret kapı");
+    assert.match(b.son().text, uyari, bag);
+    const sahne = b.kuyruk()[0].sahne_promptlari[1];
+    assert.ok(sahne.includes(`${bas}, ${bag} edge catching the rain, ${bag} crack widening. `), sahne);
+    assert.equal(sahne.split(bag).length - 1, 2);
+  }
+  let n = 0;
+  const duzelen = kur({ groq: () => (n++ ? paket(3) : dolu(liste)) });
+  await duzelen.dokun("/uret kapı");
+  assert.doesNotMatch(duzelen.son().text, uyari);
+  const az = kur({ groq: () => dolu(liste.slice(0, 3)) });
+  await az.dokun("/uret kapı");
+  assert.doesNotMatch(az.son().text, uyari);
+  assert.match(az.kuyruk()[0].sahne_promptlari[1], /the stone’s weight shifting\./);
+});
+
+test("anlatıcı hikâyeden çıkıp izleyiciden söz etmez; gösteri konusunda izleyici hikâyenin kişisidir", async () => {
+  const uyari = /izleyiciden söz eden/;
+  const soz = (metin) => (p) => { p.sahneler[1].seslendirme = metin; };
+  assert.match((await uret(soz("Rüzgâr kapıyı itiyor, izleyici tehlikenin farkına hiç varmıyor!"))).son, uyari);
+  assert.doesNotMatch((await uret(soz("Rüzgâr kapıyı itiyor, küçük çoban tehlikeyi hiç fark etmiyor!"))).son, uyari);
+  assert.doesNotMatch((await uret(soz("Son izleyici de salondan çıkınca eski kapı kendiliğinden kapandı!"), "tiyatronun eski kapısı")).son, uyari);
+});
+
+test("ağır kusurla kuyruğa giren senaryo, pod almadan hemen önce bir kez yeniden yazılır", async () => {
+  // Kısa sahneler ve eksik olay örgüsü: iki ağır kusur.
+  const zayif = () => {
+    const p = { ...paket(3), kurgu: { amac: "", engel: "", donus: "", final: "" } };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, prompt: `It walks slowly through a foggy pine forest number ${i + 1}, wet leaves under its feet.` }));
+    return p;
+  };
+  const hazirla = async (sonra, kv = {}) => {
+    let yanit = zayif;
+    const b = kur({ kv, groq: () => yanit() });
+    await b.dokun("/uret kapı");
+    const [eski] = b.kuyruk();
+    assert.ok(eski.kusurlar.length >= 2, eski.kusurlar.join());
+    yanit = sonra;
+    b.kayit.groq.length = b.kayit.tg.length = 0;
+    return { b, eski };
+  };
+  const { b, eski } = await hazirla(() => paket(3));
+  const [is] = (await b.api("/kuyruk_api")).queue;
+  assert.deepEqual([is.id, is.konu, is.kusurlar], [eski.id, eski.konu, []]);
+  assert.notDeepEqual(is.sahne_promptlari, eski.sahne_promptlari);
+  assert.deepEqual(b.kuyruk(), [eski]); // kuyruğu pod yazmaz, yenisi okunurken yerine konur
+  assert.match(b.son().text, /üretimden hemen önce yeniden yazdım/);
+  const sayi = b.kayit.groq.length;
+  assert.deepEqual((await b.api("/kuyruk_api")).queue, [is]);
+  assert.equal(b.kayit.groq.length, sayi);
+
+  // Yenisi de kusurluysa ya da yapay zekâ yanıt vermezse eskisi üretilir; pod her soruşunda yeniden yazılmaz.
+  for (const yanit of [zayif, () => undefined]) {
+    const k = await hazirla(yanit);
+    assert.deepEqual((await k.b.api("/kuyruk_api")).queue, [k.eski]);
+    assert.equal(k.b.kayit.tg.length, 0);
+    const n = k.b.kayit.groq.length;
+    assert.ok(n > 0);
+    await k.b.api("/kuyruk_api");
+    assert.equal(k.b.kayit.groq.length, n);
+  }
+  // Üretilen, elle düzenlenen, aynen tekrarı istenen ve yalnız yüklenecek iş olduğu gibi kalır.
+  for (const [ad, degis] of [
+    ["üretiliyor", (x, is) => x.store.set("uretim_durum", JSON.stringify({ id: is.id, ts: Date.now() }))],
+    ["elle", (x, is) => x.store.set("uret_kuyruk", JSON.stringify([{ ...is, elle: true }]))],
+    ["yüklenecek", (x, is) => x.store.set("uret_kuyruk", JSON.stringify([{ ...is, asil_id: "eski1" }]))],
+    ["tek kusur", (x, is) => x.store.set("uret_kuyruk", JSON.stringify([{ ...is, kusurlar: is.kusurlar.slice(0, 1) }]))],
+  ]) {
+    const k = await hazirla(() => paket(3));
+    degis(k.b, k.eski);
+    assert.deepEqual((await k.b.api("/kuyruk_api")).queue[0].sahne_promptlari, k.eski.sahne_promptlari, ad);
+    assert.equal(k.b.kayit.groq.length, 0, ad);
+  }
+  // Podun bölgesi kuyruğu 60 sn önbellekten okur: yazım sürerken Mert'in eklediği iş silinmez, sildiği geri gelmez, değiştirdiği başlık kalır.
+  for (const [degis, eskisiKalir] of [
+    [(is) => [is, { ...is, id: "yeni1", baslik: "Sonradan Eklenen" }], false],
+    [() => [], false],
+    [(is) => [{ ...is, baslik: "Mert'in Başlığı", elle: true }], true],
+  ]) {
+    const k = await hazirla(() => { k.b.store.set("uret_kuyruk", JSON.stringify(degis(k.eski))); return paket(3); });
+    const { get, put } = k.b.env.CHAT_MEMORY;
+    const bellek = new Map();
+    k.b.env.CHAT_MEMORY.get = async (a, o) => (bellek.has(a) || bellek.set(a, await get(a)), (o?.type || o) === "json" ? JSON.parse(bellek.get(a)) : bellek.get(a));
+    k.b.env.CHAT_MEMORY.put = async (a, v) => (bellek.set(a, v), put(a, v));
+    await k.b.api("/kuyruk_api");
+    Object.assign(k.b.env.CHAT_MEMORY, { get, put });
+    assert.ok(k.b.kayit.groq.length);
+    assert.deepEqual(k.b.kuyruk(), degis(k.eski));
+    const { queue } = await k.b.api("/kuyruk_api");
+    assert.deepEqual(queue.map((x) => x.baslik).slice(1), degis(k.eski).map((x) => x.baslik).slice(1));
+    assert.equal(Boolean(queue[0]?.kusurlar.length), eskisiKalir);
+  }
+  // Yazılırken Mert işi sildiyse geri gelmez.
+  const s = await hazirla(() => { s.b.store.set("uret_kuyruk", "[]"); return paket(3); });
+  assert.deepEqual((await s.b.api("/kuyruk_api")).queue, []);
+  assert.deepEqual(s.b.kuyruk(), []);
+});
+
 test("Türkçe sızmış prompt kuyruğa girmez", async () => {
   const p = paket(3);
   p.sahneler[1].prompt += " yağmur altında ışık";
@@ -1458,6 +1568,7 @@ test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve do�
     ["Kartal köprünün üstünden geçip korkan çocuğu alarak uzaklara doğru kaçtı?", /soru işareti/],
     ["Köprü tam çökerken kartal aniden kanat çırptı ve hızla yukarı!", /fiilsiz/],
     ["Kartal son anda yetişip düşen çocuğu tuttu güçlü ve kararlı.", /fiilsiz/],
+    ["Rüzgâr köprüyü sallıyor, çocuk tehlikenin farkına varmaz hâlâ.", /fiilsiz/],
   ]) assert.match((await soz(metin)).son, uyari, metin);
   for (const metin of [
     "Peki bu eski köprü ikisini birden karşı kıyıya kadar taşıyabilir miydi?",
@@ -2669,6 +2780,22 @@ test("dizi bölümünde final sondan ikinci sözde, merak son sözde kalır; etk
   assert.deepEqual((await uret(SECIM, [ILK, "Bekçi merdivenleri koşarak çıktı, nefesi kesilmişti!", "Önünde iki kapı duruyordu, zaman daralıyordu."])).is.kusurlar, []);
 });
 
+test("konu havada demiyorsa ana nesne asılı yazılmaz: köprünün taşı altı karede ipte sallandı", async () => {
+  const kare = async (ad, tarif, konu = "köprünün çatlayan taşı") => {
+    const p = { ...paket(3), nesne: { ad, tarif } };
+    const son = ad.split(" ").at(-1);
+    p.sahneler.forEach((x) => { x.prompt = `It drags the ${son} toward the door. ${x.prompt}`; });
+    const b = kur({ groq: () => p });
+    await b.dokun(`/uret ${konu}`);
+    return b.kuyruk()[0].sahne_promptlari[0].match(/Key object: [^.]*/)?.[0];
+  };
+  const TAS = "a single ancient sandstone fragment, weathered and cracked, dangling from the bridge's central arch";
+  assert.equal(await kare("the hanging stone", TAS), "Key object: the stone, a single ancient sandstone fragment, weathered and cracked");
+  assert.match(await kare("the hanging stone", TAS, "havada asılı duran taş"), /^Key object: the hanging stone, /);
+  // Asılı durmak eşyanın kendi biçimiyse ad kalır.
+  assert.match(await kare("the hanging brass lamp", "a small dented brass lamp with a round red glass shade"), /^Key object: the hanging brass lamp, /);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
@@ -2875,6 +3002,10 @@ test("kurallar değişince hazır senaryo atılmaz, yeni kurallardan geçirilir;
   assert.equal(b.kayit.groq.length, once);
   assert.deepEqual(b.kuyruk()[0].sahne_promptlari, asil.paket.sahneler.map((x) => x.prompt));
   assert.ok(!("ham" in b.kuyruk()[0]));
+  // Boş ayrıntı listesi tek kusur olsa da havuzda kalmaz.
+  const l = await kur2((x) => { x.paket.ham.sahneler[1].prompt = `It pushes the gate, ${["edge wet", "crack wide", "weight low", "face dark"].map((y) => `the gate's ${y}`).join(", ")}. ${x.paket.ham.sahneler[1].prompt}`; });
+  await l.b.dokun("/uret_rastgele");
+  assert.ok(l.b.kayit.groq.slice(l.once).some(kararIstegi));
   const c = await kur2((x) => { x.paket.ham.baslik = ""; });
   await c.b.dokun("/uret_rastgele");
   assert.ok(c.b.kayit.groq.slice(c.once).some(kararIstegi));
