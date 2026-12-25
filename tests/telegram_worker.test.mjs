@@ -964,11 +964,18 @@ test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; 
     assert.ok(!x.includes("brick warehouse"), metin);
   }
   assert.match(await yerli("A quiet stone dock on a still lake, tall pines behind it, pale morning sky", "It dives into the cold lake."), /out in the open lake below the stone dock, water all around/);
+  assert.match(await yerli("The wet steel deck of a cargo ship, rough sea on every side, dark storm clouds, late afternoon", "It is swept off the deck by a wave."), /out in the open sea beside the ship, steep choppy waves/);
   // Yazılmış yere, karada geçen sahneye, kara gömülene ve su basmış sokağa dokunulmaz.
   assert.match(await yerli(ISKELE, "It wades through the waves.", "Elsewhere, beside the black hull of a drifting ship"), /Elsewhere, beside the black hull/);
   for (const [dunya, metin] of [
     [ISKELE, "It runs along the pier beside the water."],
     [ISKELE, "It trudges waist-deep in the fresh snow along the planks."],
+    [ISKELE, "It drops the anchor into the sea."],
+    [ISKELE, "It plunges the long oar into the water."],
+    [ISKELE, "It jumps back as the plank falls into the sea."],
+    [ISKELE, "Its hat falls into the water."],
+    [ISKELE, "The barrel crashes into the waves beside it."],
+    [ISKELE, "It leaps onto the raft drifting in the waves."],
     ["A flooded narrow street between brick houses, an iron bridge at its end, grey rain", "It wades through the brown water."],
     ["A narrow street between brick houses, wet cobblestones, grey rain", "It splashes into the shallow water."],
   ]) assert.doesNotMatch(await yerli(dunya, metin), /Elsewhere/, metin);
@@ -1008,6 +1015,10 @@ test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülü
   const taze = await olc(cok, { kanal_dersi: JSON.stringify({ ts: Date.now(), metin: "ESKİ DERS " }) });
   assert.equal(taze.okuma, 0);
   assert.match(taze.istek, /ESKİ DERS/);
+  // YouTube boş dönerse (kota, kopuk ağ) dünkü ders silinmez.
+  const kopuk = await olc([], { kanal_dersi: JSON.stringify({ ts: Date.now() - 2 * 86400000, metin: "ESKİ DERS " }) });
+  assert.equal(kopuk.okuma, 1);
+  assert.match(kopuk.istek, /ESKİ DERS/);
 });
 
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {

@@ -508,8 +508,9 @@ async function kanalDersiYenile(env) {
   if (Date.now() - Number(eski?.ts || 0) < GUN_MS) return;
   const token = await ytAccessToken(env);
   const kanal = token ? await kanalOku({ env }, token) : null;
-  // Okunamayan gün eski dersi silmez; bir sonraki deneme yine yarın yapılır.
-  const metin = kanal ? kanalDersi(await sonVideolar(token, kanal.liste, 50)) : eski?.metin || "";
+  const videolar = kanal ? await sonVideolar(token, kanal.liste, 50) : [];
+  // Okunamayan gün (kota, kopuk ağ) boş liste döner ve eski dersi silmez; bir sonraki deneme yine yarın yapılır.
+  const metin = videolar.length ? kanalDersi(videolar) : eski?.metin || "";
   await env.CHAT_MEMORY.put("kanal_dersi", JSON.stringify({ ts: Date.now(), metin }));
 }
 
@@ -757,14 +758,36 @@ const YER_BASI = /^(?:inside|elsewhere)\b[\s,:]*/i;
 // Rengi adıyla yazılmayan ev her sahnede başka renge boyandı (gerçek FLUX'ta görüldü).
 const renkleriAdla = (x) => x.replace(/\b(?:colou?rful|multi-?colou?red|brightly[- ](?:colou?red|painted))(?=\s+(?:(?!(?:white|black|gr[ae]y|red|blue|green|yellow|orange|pink|purple|teal|brown)\b)[\w-]+\s+){0,2}(?:houses|buildings|fa[cç]ades|shops|stalls|boats|tents|umbrellas|doors|shutters|roofs|awnings|walls)\b)/gi, (a) => (/^[A-Z]/.test(a) ? "Red, yellow and blue" : "red, yellow and blue"));
 // Suya giren kahraman, yer boş kalınca ana mekânın iskelesinde çizildi: yer cümlesi kıyının adından kurulur. Su basmış sokak zaten yerin kendisidir.
-const SUDA = /\b(?:(?:knee|thigh|waist|chest|neck|shoulder)-deep\b(?!\s+(?:in|through)\s+(?:the\s+)?(?:[\w-]+\s+){0,2}(?:snow|mud|sand|grass|leaves|wheat|grain|hay))|wad(?:es|ing)\b|swim(?:s|ming)\b|tread(?:s|ing) water|(?:falls?|plung\w+|div(?:es|ing)|leap\w*|jump\w*|drops?|lands?|crash\w*|splash\w*)\s+(?:[\w-]+\s+){0,5}?(?:into|in)\s+the\s+(?:[\w-]+\s+){0,3}(?:water|sea|river|lake|waves|surf)\b)/i;
-const KIYI = /\b(?:(?:wooden|stone|granite|iron|steel|concrete|brick|rocky|narrow|old)\s+){0,2}(?:pier|dock|quay|jetty|wharf|deck|bridge|cliffs?|embankment|boardwalk|harbou?r|shore|riverbank)\b/i;
-const suYeri = (sahne, dunya) => {
-  const kiyi = dunya.match(KIYI)?.[0].toLowerCase();
-  if (!kiyi || /\bflooded\b/i.test(dunya) || !SUDA.test(cumlele(sahne)[0])) return "";
-  return `Elsewhere, out in the open ${dunya.match(/\b(?:sea|river|lake)\b/i)?.[0].toLowerCase() || "water"} below the ${kiyi}, ${/\b(?:storm\w*|waves?|rough|choppy)\b/i.test(dunya) ? "steep choppy waves and white foam" : "water"} all around`;
+// Özne kahraman, fiil nesnesiz olmalı: "He drops the anchor into the sea" ve "His hat falls into the water" karadadır.
+const SU_ADI = "(?:water|sea|ocean|river|lake|waves|surf|tide|harbou?r)";
+const SUYA = `(?:into|in|under|beneath|below)\\s+the\\s+(?:(?!(?:by|near|in|on|at|of|the|beside|above)\\b)[\\w-]+\\s+){0,3}(?:${SU_ADI}|surface)\\b`;
+const SU_ARASI = "(?:(?!(?:as|while|when|until|and|onto|toward|beside|near)\\b)[\\w'-]+\\s+){0,7}?";
+const BELE_KADAR = new RegExp(`\\b(?:knee|thigh|waist|chest|neck|shoulder)-deep\\s+(?:in|through)\\s+(?:the\\s+|a\\s+)?(?:[\\w-]+\\s+){0,3}${SU_ADI}\\b`, "i");
+const SUDA = [
+  "(?:wad(?:es?|ing)|swim(?:s|ming)?|flounders?|drowns?)\\b(?!\\s+through\\s+(?:the\\s+)?(?:[\\w-]+\\s+){0,2}(?:snow|mud|sand|grass|crowd|wheat|reeds|leaves|fog|dust))",
+  `tread(?:s|ing) water\\b|sinks?\\s+(?:deeper\\s+|down\\s+|slowly\\s+)?${SUYA}`,
+  `(?:falls?|tumbles?|plung(?:es?|ing)|div(?:es?|ing)|leaps?|jumps?|drops?|crash(?:es)?|splash(?:es)?|thrown|swept|knocked|dragged|pulled|washed)\\s+(?=(?:straight|headfirst|headlong|feet|back|backwards?|off|from|over|overboard|down|deep|into|in|under|beneath|by|out)\\b)${SU_ARASI}${SUYA}`,
+  `(?:(?!(?:as|while|when|until|that|which)\\b)[\\w'-]+\\s+){1,9}?and\\s+(?:falls|tumbles|plunges|dives|jumps|leaps|drops|lands|splashes|crashes)\\s+(?:(?:straight|headfirst|headlong|back|backwards?|down|deep|hard)\\s+)?${SUYA}`,
+  "(?:swept|washed|thrown|knocked)\\s+(?:overboard|off\\s+the\\s+(?:[\\w-]+\\s+){0,2}(?:pier|dock|quay|jetty|wharf|deck|bridge|boat|ship|rocks))\\b",
+  `throws\\s+(?:him|her|it)self\\s+${SUYA}|(?:pulled|dragged|sucked)\\s+under(?=\\s*(?:[,.]|$)|\\s+(?:by|again)\\b)`,
+].join("|");
+const sudaMi = (sahne, karakter, ikinci = "") => {
+  const [ilk = ""] = cumlele(sahne);
+  const insan = insanMi(karakter);
+  // "The old man" balıkçının kendisidir; yaşı, cinsiyeti uymayan ya da ikinci karakterin adı olan söz değildir.
+  const adlar = [...kahramanAdlari(karakter), ...(insan ? ["man", "woman", "boy", "girl"].filter((x) => !yanKisiVar(`the ${x}`, karakter) && !new RegExp(`\\b${x}$`, "i").test(ikinci)) : [])];
+  const ozne = `(?:${insan ? "" : "it|"}he|she|they|the\\s+(?:[\\w-]+\\s+){0,2}(?:${adlar.join("|") || "hero"}))`;
+  return BELE_KADAR.test(ilk) || new RegExp(`^(?:[^.]{0,80}[,:]\\s+(?:and\\s+|then\\s+)?)?${ozne}\\s+(?:(?:[a-z]+ly|then|now|is|are|gets?|keeps?|slips and|trips and)\\s+){0,3}(?:${SUDA})`, "i").test(ilk);
 };
-function yerleriKur(sahneler, dunya) {
+const KIYI = /\b(?:(?:wooden|stone|granite|iron|steel|concrete|brick|rocky|narrow|old)\s+){0,2}(?:(pier|dock|quay|jetty|wharf|bridge|cliffs?|embankment|boardwalk)|(harbou?r|shore|riverbank))\b/i;
+const suYeri = (sahne, dunya, karakter, ikinci) => {
+  const kiyi = dunya.match(KIYI);
+  // "Below the steel deck" geminin içini çizdirir: güvertenin suyu geminin yanındadır.
+  const yan = kiyi ? `${kiyi[1] ? "below" : "just off"} the ${kiyi[0].toLowerCase()}` : /\bdeck\b/i.test(dunya) ? "beside the ship" : "";
+  if (!yan || /\bflooded\b/i.test(dunya) || !sudaMi(sahne, karakter, ikinci)) return "";
+  return `Elsewhere, out in the open ${dunya.match(/\b(?:sea|river|lake)\b/i)?.[0].toLowerCase() || "water"} ${yan}, ${/\b(?:storm\w*|waves?|rough|choppy)\b/i.test(dunya) ? "steep choppy waves and white foam" : "water"} all around`;
+};
+function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
   const hava = { storm: "stormy ", rain: "rainy ", snow: "snowy ", fog: "foggy " }[dunya.match(HAVA)?.[1].toLowerCase()] || "";
@@ -779,7 +802,7 @@ function yerleriKur(sahneler, dunya) {
   const kelimeler = (x) => new Set(x.toLowerCase().match(/[a-z]{3,}/g) || []);
   const bilinen = [];
   const yerler = sahneler.map((x, i) => {
-    const ham = tekSatir(x?.yer).replace(/[.!?|]+/g, "").trim() || suYeri(x.prompt, dunya);
+    const ham = tekSatir(x?.yer).replace(/[.!?|]+/g, "").trim() || suYeri(x.prompt, dunya, karakter, ikinci);
     const govde = ham.replace(YER_BASI, "");
     if (!i || sahneler.length < 3 || kelimeSay(govde) < 3) return "";
     const disari = /^elsewhere/i.test(ham) || (!YER_BASI.test(ham) && !IC_MEKAN.test(ham) && !IC_DUNYA.test(ham));
@@ -1295,7 +1318,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   if (ham.length < sahneSayisi) return null;
   const ikinci = ikinciKisi(p?.ikinci, karakter);
   const esya = anaNesne(p?.nesne, karakter);
-  const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya);
+  const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, tekSatir(p?.ikinci?.ad));
   const sahneler = ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     eylem: x.prompt,
