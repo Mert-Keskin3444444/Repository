@@ -34,11 +34,12 @@ AYRINTI_KABUL = (0.0, 0.40)
 SON_KABUL = (0.60, 0.97)
 # Son karenin arka planı ilk kareyle aynı olduğu için akan şey de o şekle bağlanır: balıkçı klibinde deniz dondu, köpük ilk karedeki yerine
 # döndü (25 Aralık, gerçek kart). Bu sözlerin geçtiği sahnede son kare çizilmez; mekânı orada kamera kilidi tutar.
+# Stile (son cümle) bakılmaz: "soft volumetric fog", "window and fire light" yazan tarzda hiçbir sahnede çizilmezdi.
 _AKAN = re.compile(
-    r"\b(?:(?:under|flood)?waters?|waterfalls?|seas?|seaside|oceans?|waves?|surf|foam\w*|tides?|shores?|beach(?:es)?|harbou?rs?|rivers?|lakes?|ponds?|"
-    r"streams?|creeks?|canals?|fountains?|rapids|rain(?:s|y|ing|drops?|fall|storms?)?|drizzl\w+|snow(?:s|y|ing|fall|flakes?|storms?)?|blizzard|storm\w*|"
-    r"hail|sandstorm|fires?|fireplace|bonfires?|campfires?|flames?|torch(?:es)?|lava|smoke|smok(?:y|ing)|steam(?:s|y|ing)?|fog|foggy|mist|misty|"
-    r"traffic|crowds?|flags?)\b(?!-(?:white|green|blue|red|gr[ae]y|colou?red)\b)", re.I)
+    r"\b(?:(?:under|flood)?waters?|waterfalls?|seas?|sea(?:side|shores?)|oceans?|waves?|surf|foam\w*|tides?|shores?|beach(?:es)?|"
+    r"harbou?rs?|river(?:s|banks?|sides?)?|lake(?:s|side|shores?)?|ponds?|streams?|creeks?|canals?|fountains?|rapids|rain(?:s|y|ing|drops?|fall|storms?)?|drizzl\w+|snow(?:s|y|ing|fall|flakes?|storms?)?|blizzard|storm\w*|"
+    r"hail|sandstorm|fires?|fireplace|bonfires?|campfires?|flames?|torch(?:es)?|lava|smoke|smok(?:y|ing)|steam(?:s|y|ing)?|"
+    r"drip(?:s|ping)|boil(?:s|ing)|candles?|candlelight|fog|foggy|mist|misty|traffic|crowds?|flags?)\b(?!-(?:white|green|blue|red|gr[ae]y|colou?red)\b)", re.I)
 # Son karede yerinde duran arka plan parçalarının oranı (yerinde). Mekânı doğru sekiz karede 0,71-1,00, klipte binayı kaydıran karede 0,00,
 # öteki kayıklarda en çok 0,31 (25 Aralık, 17 çizim).
 YER_KABUL = 0.70
@@ -826,7 +827,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
     # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
     bitis = {(i, j): m for i, (o, y, t) in enumerate(zip(ozel, yerler, ikinciler)) if son_kare and not kalabalik[i]
-             and not _AKAN.search(sahneler[i]) and "outside the frame" in kadraj(tek_olcek(o, bas), bas)
+             and not _AKAN.search(" ".join(_cumleler(sahneler[i])[:-1])) and "outside the frame" in kadraj(tek_olcek(f"{o} {son}", bas), bas)
              for j, m in enumerate(son_kare_metinleri(kahraman_metni if y else bas, o, son, t))}
     onarim = [(i, n) for i, soru in enumerate(sorular) for n in range(len(soru))] if denetci else []
     kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
