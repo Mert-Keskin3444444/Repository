@@ -42,7 +42,7 @@ const goruntu = (sahneler) => ({
   })),
 });
 
-function kur({ kv = {}, hikayesi = hikaye, planEk = {} } = {}) {
+function kur({ kv = {}, hikayesi = hikaye, planEk = {}, sozler } = {}) {
   const store = new Map(Object.entries({ wiz_sure: "30", ...kv }));
   const kayit = { tg: [], ai: [] };
   const env = {
@@ -61,9 +61,14 @@ function kur({ kv = {}, hikayesi = hikaye, planEk = {} } = {}) {
     const [sistem, metin] = govde.messages.map((m) => m.content);
     kayit.ai.push({ sistem, metin, pay: govde.max_tokens });
     const n = Number(metin.match(/tam (\d+) sahne/)?.[1] || 6);
-    const yanit = /planla\.\n/.test(metin) ? { fikir: "Genç garson, yaşlı müşterinin parmağında annesiyle birlikte gömülen mavi taşlı yüzüğü görür ve ondan hesap sorar", ad: "Mavi Taş", tarz: "sinematik", vakit: "gece", gecis: "hemen ardından, aynı lokantada", ...planEk }
+    const yanit = /^İzleyicinin yön/.test(sistem)
+      ? /Sorulan yollar/.test(metin)
+        ? { fikir: "Garson yüzüğün içindeki tarihi okurken lokantanın kapısı içeriden kilitlenir ve ışıklar söner", a: "kapıyı kırsın", b: "ışığı yaksın" }
+        : { fikir: "Genç garson, yaşlı müşterinin parmağındaki yüzüğü alıp kaçmakla ona inanmak arasında kalır", a: "yüzüğü alsın", b: "ona inansın", tarz: "sinematik" }
+      : /planla\.\n/.test(metin) ? { fikir: "Genç garson, yaşlı müşterinin parmağında annesiyle birlikte gömülen mavi taşlı yüzüğü görür ve ondan hesap sorar", ad: "Mavi Taş", tarz: "sinematik", vakit: "gece", gecis: "hemen ardından, aynı lokantada", ...planEk }
       : /senaristisin/.test(sistem) ? hikayesi(n)
       : /görüntü yönetmenisin/.test(sistem) ? goruntu(hikayesi(n).sahneler)
+      : sozler && /diyalog yazarısın/.test(sistem) ? { baslik: hikayesi(n).baslik, seslendirmeler: sozler }
       : undefined;
     return j({ choices: [{ message: { content: yanit === undefined ? "bozuk{" : JSON.stringify(yanit) } }] });
   };
@@ -94,7 +99,7 @@ test("/konusma <tür>: kişiler kendi sesiyle konuşur, işte kimin konuştuğu 
   assert.match(kayit.ai[0].metin, /ilk bölümde yalnız ucu görünsün/);
   assert.match(kayit.ai[1].metin, /KONUŞMALI VİDEO/);
   assert.ok(!kayit.ai.some((x) => x.metin.includes('"basamaklar"'))); // tek anlatıcının söz sırası konuşmaya uygulanmaz
-  assert.match(kayit.tg.at(-1).text, /🎭 Konuşmalar\n🅰 Bu yüzük annemle gömüldü.*\n🅱 Çek elini!/);
+  assert.match(kayit.tg.at(-1).text, /🎭 Konuşmalar\n🔵 Bu yüzük annemle gömüldü.*\n🟠 Çek elini!/);
 });
 
 test("konuşan sahnenin karesinde yalnız konuşanın yüzü görünür, ağzı açıktadır, model geniş çekim yazsa da kadraj değişmez", async () => {
@@ -219,9 +224,76 @@ test("söz ve konuşan alanı temizlenir", () => {
   assert.equal(sozuTemizle('Elif: "Gitme!"'), "Gitme!");
   assert.equal(sozuTemizle("Kahraman: Dur (bağırarak) gitme!"), "Dur gitme!");
   assert.equal(sozuTemizle("Saat üç: ya şimdi ya hiç!"), "Saat üç: ya şimdi ya hiç!");
+  assert.equal(sozuTemizle('(kahraman söylüyor): "Kızınız mı?"'), "Kızınız mı?");
+  assert.equal(sozuTemizle("Yaşlı kadın: Çek elini!"), "Çek elini!");
   assert.deepEqual(["Kahraman", "ikinci kişi", "Anlatıcı", "narrator", "Elif", undefined].map(konusanAdi), ["kahraman", "ikinci", "anlatici", "anlatici", "", ""]);
   assert.equal(sozMetni({ seslendirmeler: ["a", "b"] }), "a b");
-  assert.equal(sozMetni({ seslendirmeler: ["a", "b"], konusanlar: [{ kim: "ikinci" }, null] }), "🅱 a\n🎙 b");
+  assert.equal(sozMetni({ seslendirmeler: ["a", "b"], konusanlar: [{ kim: "ikinci" }, null] }), "🟠 a\n🎙 b");
+});
+
+test("yüz ifadesindeki çene ve dudak eli attırmaz, konuşan cümle öznesiz kalmaz", () => {
+  const cumlele = (m) => m.split(/(?<=[.!?])\s+(?=[A-Z])/);
+  const yaz = (x) => konusanMetin(x, { kim: "kahraman", konusan: "the man", dinleyen: "the guard", iyelik: "his", cumlele, cekimMi: () => false }).replace(/ Chest-up.*/, "");
+  for (const x of [
+    "His hands grip the table edge as his jaw tightens and he speaks to the guard. His brows pull together.",
+    "He speaks to the guard, his fingers closing around the ring while his jaw clenches. His eyes narrow.",
+    "He grabs the collar of his coat and lifts his chin, speaking to the guard. His eyes narrow.",
+    "He leans toward the guard and speaks, one hand flat on the table. His fingers tremble as his lips part, his eyes wet.",
+  ]) assert.equal(yaz(x), x);
+  assert.equal(yaz("He speaks to the guard. One hand covers his mouth, his eyes wet."), "He speaks to the guard. His eyes wet.");
+  assert.equal(yaz("His fist pressed to his lips. His eyes narrow."), "The man speaks to the guard. His eyes narrow.");
+});
+
+test("konuşmalı ayar doğa tarzının konusunu değiştirmez; dizi ve etkileşimli seri nasıl başladıysa öyle sürer", async () => {
+  const dogada = kur({ kv: { wiz_konusma: "acik" } });
+  await dogada.yolla("/uret_tarz doga");
+  assert.ok(dogada.kayit.ai.length && !dogada.kayit.ai.some((x) => /KONUŞMALI olacak/.test(x.metin)));
+  for (const [ilk, sonra] of [["kapali", "acik"], ["acik", "kapali"]]) {
+    const { store, yolla, oku } = kur({ kv: { wiz_konusma: ilk } });
+    await yolla("/dizi_yeni");
+    store.set("wiz_konusma", sonra);
+    await yolla(`/dizi_bolum ${oku("diziler")[0].id}`);
+    const kuyruk = oku("uret_kuyruk");
+    assert.equal(kuyruk.length, 2);
+    for (const is of kuyruk) assert.equal(Boolean(is.konusanlar), ilk === "acik", `${ilk} → ${sonra}`);
+  }
+});
+
+test("etkileşimli dizide herkesin sesi bölümden bölüme aynı kalır, yol sorusunu anlatıcı okur", async () => {
+  const { store, yolla, oku } = kur({ kv: { wiz_konusma: "acik" } });
+  await yolla("/secim");
+  const kuyruk = oku("uret_kuyruk");
+  assert.equal(kuyruk[0].konusanlar.at(-1), null);
+  // Tarif bir kelime değişince seçilecek ses de değişebilir: ilk bölümde duyulan ses geçerlidir
+  const duyulan = { kahraman: "erkek_genc2", ikinci: "kadin_olgun2" };
+  store.set("uret_kuyruk", JSON.stringify([{ ...kuyruk[0], konusanlar: kuyruk[0].konusanlar.map((k) => k && { ...k, ses: duyulan[k.kim] }) }]));
+  await yolla(`/secim_devam ${kuyruk[0].id} a`);
+  const is = oku("uret_kuyruk").at(-1);
+  assert.equal(is.secim.bolum, 2);
+  assert.deepEqual(is.konusanlar.filter(Boolean).map((k) => k.ses), is.konusanlar.filter(Boolean).map((k) => duyulan[k.kim]));
+  await yolla(`/uret_yenile ${is.id}`);
+  assert.deepEqual(oku("uret_kuyruk").at(-1).konusanlar, is.konusanlar);
+});
+
+test("Rastgele, hazır senaryoyu yalnız aynı konuşma ayarında yazılmışsa verir", async () => {
+  const hazir = (imza, fikir, i) => ({ ts: Date.now() - i * 1000, kod: "x", imza, karar: { fikir, tarz: "sinematik", sure: 30, yayin: "short" }, paket: { kusurlar: [] } });
+  const havuz = JSON.stringify({ gun: "", deneme: 0, son: "", liste: [hazir('["short",30,6,"","",""]', "Yaralı tilki yavrusunu taşkından kurtarmak için buz tutmuş nehrin üstünden koşar", 2), hazir('["short",30,6,"","","","acik"]', "Genç garson yaşlı müşterinin parmağında annesiyle gömülen yüzüğü görür ve hesap sorar", 1)] });
+  for (const [konusma, kalan] of [["kapali", /garson/], ["acik", /tilki/]]) {
+    const { yolla, oku } = kur({ kv: { wiz_konusma: konusma, hazir_rastgele: havuz } });
+    await yolla("/uret_rastgele");
+    assert.deepEqual(oku("hazir_rastgele").liste.map((x) => kalan.test(x.karar.fikir)), [true], konusma);
+  }
+});
+
+test("söz düzeltmesinin yanıtındaki konuşan adı okunmaz; kahraman konuşamıyorsa hikâye anlatıcıya göre baştan yazılır", async () => {
+  const { yolla, oku, kayit } = kur({ hikayesi: (n) => hikaye(n, { sahneler: hikaye(n).sahneler.map((x, i) => (i === 2 ? { ...x, seslendirme: "Kızınız mı?" } : x)) }), sozler: SOZLER.map(([, x], i) => (i === 2 ? "(kahraman söylüyor): Kızınız mı? Peki o zaman beni niye aramadınız?" : x)) });
+  await yolla("/konusma aile");
+  assert.equal(oku("uret_kuyruk")[0].seslendirmeler[2], "Kızınız mı? Peki o zaman beni niye aramadınız?");
+  assert.ok(kayit.ai.length);
+  const sessiz = kur({ hikayesi: (n) => hikaye(n, { sahneler: hikaye(n).sahneler.map((x) => ({ ...x, konusan: "anlatici" })) }) });
+  await sessiz.yolla("/konusma aile");
+  const istekler = sessiz.kayit.ai.filter((x) => /senaristisin/.test(x.sistem)).map((x) => /KONUŞMALI VİDEO/.test(x.metin));
+  assert.deepEqual(istekler, [true, false]);
 });
 
 test("ağzı örten söz atılır, konuşmayan ilk cümleye konuştuğu eklenir", () => {
@@ -229,4 +301,22 @@ test("ağzı örten söz atılır, konuşmayan ilk cümleye konuştuğu eklenir"
   const ek = { kim: "kahraman", konusan: "the man", dinleyen: "the guard", iyelik: "his", cumlele, cekimMi: (c) => /shot/.test(c) };
   const x = konusanMetin("He grips the gate with both hands. His jaw tightens, a scarf pulled over his mouth. Wide shot of the yard.", ek);
   assert.equal(x, "He grips the gate with both hands, speaking to the guard. His jaw tightens. Chest-up medium close-up at eye level over the guard's blurred shoulder, the man's face three-quarters to the right, his whole mouth visible and in sharp focus.");
+});
+
+test("ses kişinin adına ve yaşına bakar: zamir, milliyet ve orta yaş yanıltmaz", () => {
+  for (const [tarif, tur] of [
+    ["A policewoman, 38, short blonde hair", "kadin_olgun"], ["A German woman in her 30s with blonde hair", "kadin_genc"], ["his mother, a woman in her 60s with silver hair", "kadin_yasli"],
+    ["her father, a stern man of 58 in a black suit", "erkek_olgun"], ["A 28 year old mechanic with a woman's locket around his neck", "erkek_genc"],
+    ["A middle-aged widow in a black shawl", "kadin_olgun"], ["A middle-aged man with a brown beard", "erkek_olgun"], ["A young man with grey hair and a scar", "erkek_genc"],
+    ["A nurse, 24, her hair in a braid", "kadin_genc"], ["A man of 1.85 m with a short beard", "erkek_olgun"],
+  ]) assert.equal(sesSec(tarif).replace(/\d$/, ""), tur, tarif);
+});
+
+test("ağzı örten iş konuşan sahnede kalmaz, cümle öznesiz kalmaz; iki noktalı söz etiket sanılmaz", () => {
+  const ek = { kim: "kahraman", konusan: "the woman", dinleyen: "the guard", iyelik: "her", cumlele: (m) => m.split(/(?<=[.!?])\s+/), cekimMi: () => false };
+  for (const c of ["She lifts the glass to her lips and speaks to him.", "She holds the letter close to her mouth.", "She wipes her chin with a napkin."])
+    assert.match(konusanMetin(c, ek), /^The woman speaks to the guard\. Chest-up/, c);
+  assert.match(konusanMetin("She speaks to the guard, holding the letter close to her mouth. Her jaw tightens.", ek), /^She speaks to the guard\. Her jaw tightens\. Chest-up/);
+  assert.equal(sozuTemizle("Elif: Gitme!"), "Gitme!");
+  for (const x of ["Dinle: bu ev senin değil!", "Söyle: kimdi o adam?"]) assert.equal(sozuTemizle(x), x);
 });

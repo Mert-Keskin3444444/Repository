@@ -17,23 +17,34 @@ export const konusurMu = (ayar, tarz) => konusmali(ayar) && !KONUSMAYAN_TARZ.has
 // Cinsiyet ve yaş başına ses sayısı. Aynı videoda iki kişi aynı sesle konuşmaz.
 const SES_SAYISI = { kadin_genc: 2, kadin_olgun: 2, kadin_yasli: 1, erkek_genc: 2, erkek_olgun: 2, erkek_yasli: 1, cocuk_kiz: 1, cocuk_erkek: 1 };
 export const SESLER = Object.entries(SES_SAYISI).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => `${k}${i + 1}`));
-const KADIN_SOZU = /\b(?:she|her|(?:\w*wo)man|girl|(?:grand|step)?mother|(?:grand|step)?daughter|wife|widow|lady|sister|aunt|niece|bride|queen|princess|waitress|actress|nun|nanny|female|granny|grandma)\b/i;
-const ERKEK_SOZU = /\b(?:he|his|him|(?!wo)\w*man|boy|(?:grand|step)?father|(?:grand|step)?son|husband|widower|gentleman|brother|uncle|nephew|groom|king|prince|waiter|monk|male|grandpa)\b/i;
+// Önce kişinin adı aranır, zamire yalnız ad yoksa bakılır: "his mother, a woman of sixty" erkek, "a woman's locket around his neck" kadın değildir.
+const KADIN_ADI = /\b(?:\w*woman|girl|(?:grand|step)?mother|(?:grand|step)?daughter|wife|widow|lady|(?:step)?sister|aunt|niece|bride|queen|princess|duchess|empress|waitress|actress|hostess|heiress|nun|nanny|maid|female|granny|grandma)\b(?!['’]s?\b)/i;
+const ERKEK_ADI = /\b(?:(?!\w*woman\b|human\b|german\b|roman\b|norman\b|ottoman\b|shaman\b)\w*man|boy|(?:grand|step)?father|(?:grand|step)?son|husband|widower|(?:step)?brother|uncle|nephew|groom|king|prince|duke|emperor|waiter|monk|male|grandpa)\b(?!['’]s?\b)/i;
+const [KADIN_ZAMIRI, ERKEK_ZAMIRI] = [/\b(?:she|her)\b/i, /\b(?:he|his|him)\b/i];
+const kadinMi = (tarif) => {
+  for (const cift of [[KADIN_ADI, ERKEK_ADI], [KADIN_ZAMIRI, ERKEK_ZAMIRI]]) {
+    const [k, e] = cift.map((r) => tarif.search(r));
+    if (k >= 0 || e >= 0) return k >= 0 && (e < 0 || k < e);
+  }
+  return false;
+};
 const ONLUKLAR = { twent: 20, thirt: 30, fort: 40, fift: 50, sixt: 60, sevent: 70, eight: 80, ninet: 90 };
 const KUCUKLER = { five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 
 /** Tarifte yazan yaş; yazmıyorsa sözünden ("elderly", "young", "boy") tahmin. */
 export function yasi(tarif) {
   const t = String(tarif).toLowerCase();
-  const rakam = t.match(/\b(\d{1,2})[- ]years?[- ]old\b/)?.[1] || t.match(/\baged? (\d{1,2})\b/)?.[1] || t.match(/\bin (?:his|her) (?:early |mid |late )?(\d0)s\b/)?.[1];
+  const rakam = t.match(/\b(\d{1,2})[- ]years?[- ]old\b/)?.[1] || t.match(/\b(?:aged?|of|about|around|nearly|almost|over) (\d{1,2})\b(?![.,]?\d|[- ]?(?:cm|kg|m\b|cent|met))/)?.[1] || t.match(/,\s*(\d{1,2})\s*(?=,|$)/)?.[1] || t.match(/\bin (?:his|her|their) (?:early |mid |late )?(\d0)s\b/)?.[1];
   if (rakam) return Number(rakam);
   const kucuk = t.match(/\b(five|six|seven|eight|nine|ten|eleven|twelve)[- ]years?[- ]old\b/)?.[1];
   if (kucuk) return KUCUKLER[kucuk];
   if (/\bteen(?:s|age\w*)?\b|\b(?:thir|four|fif|six|seven|eigh|nine)teen[- ]year/.test(t)) return 17;
   const onluk = t.match(/\b(twent|thirt|fort|fift|sixt|sevent|eight|ninet)(?:ies\b|y(?:-\w+)?[- ]years?[- ]old\b)/)?.[1];
   if (onluk) return ONLUKLAR[onluk];
+  if (/\bmiddle[- ]aged\b/.test(t)) return 48;
+  if (/\byoung (?:wo)?man\b/.test(t)) return 25;
   if (/\b(?:elderly|aged|ancient|old (?:wo)?man|old lady|grand(?:mother|father|ma|pa)|granny|white-?haired|gr[ae]y-?haired|(?:white|gr[ae]y|silver) (?:hair|beard)|stooped|wrinkled)\b/.test(t)) return 68;
-  if (/\b(?:boy|girl|child|kid|toddler)\b/.test(t)) return /\byoung (?:wo)?man\b/.test(t) ? 25 : 9;
+  if (/\b(?:boy|girl|child|kid|toddler)\b/.test(t)) return 9;
   if (/\b(?:young|youthful|student|bride|groom)\b/.test(t)) return 25;
   return 42;
 }
@@ -41,8 +52,7 @@ export function yasi(tarif) {
 /** Görünüş tarifine uyan ses. dolu: videodaki öteki kişinin sesi. Aynı tarif hep aynı sesi verir: dizide ses bölümden bölüme değişmez. */
 export function sesSec(tarif, dolu = "") {
   const t = String(tarif);
-  const [k, e] = [KADIN_SOZU, ERKEK_SOZU].map((r) => t.search(r));
-  const kadin = k >= 0 && (e < 0 || k < e);
+  const kadin = kadinMi(t);
   const yas = yasi(t);
   const tur = yas < 13 ? (kadin ? "cocuk_kiz" : "cocuk_erkek") : `${kadin ? "kadin" : "erkek"}_${yas < 36 ? "genc" : yas < 60 ? "olgun" : "yasli"}`;
   // Tek sesli yaşta ikinci kişi komşu yaşın sesini alır: iki dede aynı sesle atışmaz.
@@ -85,7 +95,7 @@ export function sesleriSabitle(konusanlar, sesler = {}) {
 }
 /** Ekranda okunan senaryo: anlatıcılı videoda düz metin, konuşmalıda her söz ayrı satır. */
 export const sozMetni = ({ seslendirmeler = [], konusanlar }) =>
-  konusanlar ? seslendirmeler.map((x, i) => `${{ kahraman: "🅰", ikinci: "🅱" }[konusanlar[i]?.kim] || "🎙"} ${x}`).join("\n") : seslendirmeler.join(" ");
+  konusanlar ? seslendirmeler.map((x, i) => `${{ kahraman: "🔵", ikinci: "🟠" }[konusanlar[i]?.kim] || "🎙"} ${x}`).join("\n") : seslendirmeler.join(" ");
 export const sesDefteri = (konusanlar, sesler = {}) =>
   (konusanlar || []).filter(Boolean).reduce((d, k) => ({ ...d, [k.kim === "kahraman" ? "kahraman" : k.ad]: k.ses }), sesler);
 
@@ -178,13 +188,31 @@ export const goruntuTuru = (n, boy, kadraj) =>
   `Kadraj: ${kadraj}. Yüzleşme boyunca ikisi aynı yerde ve aynı taraflarda durur: kahraman solda, karşısındaki sağda. Görünüşleri tekrar tarif etme (karakter, ikinci ve dunya sahnelere otomatik eklenir), kahramanı "he/she", ötekini kısa adıyla an. ` +
   "Ana nesneyi yalnız elde ya da masada göründüğü sahnede, hep aynı kısa adla an; hâli yalnız olayla değişsin. Vakit, hava, kıyafet ve ışık değişmesin, ikisi dışında belirgin kişi olmasın, ikinci alanı null olmasın. Etiket listesi, soyut kavram, koku, ses, okunacak yazı, rakam, logo ve kesme (cut) yok.";
 
-const AGIZ_ORTEN = /,?\s*(?:\b(?:and|with|while|as)\s+)?(?:(?:his|her|its|the|a|an|one|both)\s+)?(?:[\w-]+\s+){0,3}(?:hands?|palms?|fingers?|fists?|sleeve|scarf|shawl|veil|mask|cup|glass|handkerchief|napkin|collar)\b[^,.;]*\b(?:mouth|lips|chin|jaw)\b[^,.;]*/gi;
+const AGIZ = "(?:his|her|its|their|the)\\s+(?:[\\w-]+\\s+)?(?:mouth|lips|chin|jaw)\\b";
+// Yalnız ağza değen el ya da eşya: "his fingers grip the table while his jaw tightens" ve "lifts his chin" yüz ifadesidir, kalır.
+const AGIZ_ORTEN = new RegExp(
+  `\\b(?:(?:cover|hid|wip|touch|cup|rub|brush)\\w*\\s+${AGIZ}|(?:(?:hold|held|lift|rais|bring|brought|put|press|clamp|clap|bury|buri|pull)\\w*|(?:hand|palm|finger|fist|sleeve|scarf|shawl|veil|mask|cup|glass|handkerchief|napkin|collar)s?)\\b[^,.;]*?\\b(?:over|across|against|to|toward|on|at|near|around)\\s+${AGIZ})`,
+  "i"
+);
+/** Cümleden ağzı örten işi çıkarır. Örten iş cümlenin kendisiyse geriye özne kalmaz, cümle bütünüyle düşer. */
+function agziAc(cumle) {
+  const kalan = cumle.replace(/[.!?…]+$/, "").split(/,\s+/).map((yan) => {
+    const parca = yan.split(/\s+(?=(?:and|while|as|with)\s)/);
+    if (AGIZ_ORTEN.test(parca[0])) return "";
+    // "and wipes his chin with a napkin": atılan işin aracı da gider
+    return parca.filter((x, i) => !AGIZ_ORTEN.test(x) && !(/^with\s/.test(x) && AGIZ_ORTEN.test(parca[i - 1] || ""))).join(" ");
+  });
+  const metin = kalan.filter(Boolean).join(", ");
+  if (!metin || (!kalan[0] && /^(?:\w+ing|and|while|as|with)\b/i.test(metin))) return "";
+  return `${metin[0].toUpperCase()}${metin.slice(1)}${cumle.match(/[.!?…]+$/)?.[0] || "."}`;
+}
 /**
  * Konuşan sahnenin metni: ağzı örten söz çıkar, çekim cümlesi hep aynıdır. Dudağı oynatan ağ yüzü önden ya da yarım profilden, ağzı açıkta
  * görmelidir; karede yüzü görünen tek kişi konuşandır. Kahraman solda sağa, karşısındaki sağda sola bakar: konuşan değişince yönler karışmaz.
  */
 export function konusanMetin(prompt, { kim, konusan, dinleyen, iyelik, cumlele, cekimMi }) {
-  const [ilk, ...kalan] = cumlele(prompt).map((c) => c.replace(AGIZ_ORTEN, "").replace(/\s+([,.;])/g, "$1"));
+  const [bas, ...kalan] = cumlele(prompt).map(agziAc);
+  const ilk = bas || `${konusan[0].toUpperCase()}${konusan.slice(1)} speaks to ${dinleyen}.`;
   const bakis = kim === "kahraman" ? "right" : "left";
   return [
     /\bspeak\w*\b/i.test(ilk) ? ilk : ilk.replace(/[.!?]*$/, `, speaking to ${dinleyen}.`),
@@ -207,8 +235,10 @@ export function konusanKusurlari(sahneler, konusanlar) {
   if (sahneler.some((x, i) => x.konusan === "ikinci" && !kim[i])) return ["ikinci kişi konuşuyor ama ikinci alanında tarifi yok"];
   return kim.length > 2 && new Set(kim.filter(Boolean)).size < 2 ? ["karşılıklı konuşma yok, hep aynı kişi konuşuyor"] : [];
 }
-/** "Elif: Gitme!" ve tırnak okunmaz, altyazıda da görünmesin. */
-export const sozuTemizle = (soz) => String(soz).replace(/^\s*(?:\p{Lu}[\p{L}']{1,15}(?:\s\p{Lu}[\p{L}']{1,15})?|kahraman|ikinci|anlatıcı)\s*:\s*/u, "").replace(/["“”«»]/g, "").replace(/\s*\([^)]*\)\s*/g, " ").trim();
+// "Dinle: bu ev senin değil!" ve "Saat üç: ya şimdi ya hiç!" sözün kendisidir: addan sonra söz büyük harfle başlar.
+const KONUSAN_ADI = /^\s*(?:\p{Lu}[\p{L}']{1,15}(?:\s\p{Lu}[\p{L}']{1,15})?|(?:[Yy]aşlı|[Gg]enç|[Kk]üçük)\s\p{L}{2,15}|[İi]kinci(?:\skişi)?|kahraman|karşısındaki|anlatıcı)?\s*:\s*(?=\p{Lu})/u;
+/** "Elif: Gitme!", "(kahraman söylüyor): Gitme!" ve tırnak okunmaz, altyazıda da görünmesin. */
+export const sozuTemizle = (soz) => String(soz).replace(/["“”«»]/g, "").replace(/\s*\([^)]*\)\s*/g, " ").replace(KONUSAN_ADI, "").trim();
 
 export const EDITOR_KURALI =
   'BU PAKET KONUŞMALIDIR: konusan alanı dolu sahnede sözü ekrandaki kişi söyler. O sahnelerde aşağıdaki 4, 7, 9 ve 10. maddeler yerine şunlara bak: sözler birbirine cevap mı, ağızdan çıktığı gibi doğal mı; prompt\'un ilk cümlesinde KONUŞAN kişi "speaks" ile konuşuyor ve tek küçük iş yapıyor mu; yüzü görünen tek kişi o mu, ağzı açıkta mı? Göğüs üstü çekimi, konusan alanını ve konuşma sırasını değiştirme, konuşan sahneyi bedensel eyleme çevirme.\n';
@@ -232,7 +262,7 @@ export const TURLER = {
 };
 export const turMu = (x) => Object.hasOwn(TURLER, x);
 /** Senaryoyu biçimleyen kurallar: biri değişince hazır senaryolar yeniden elden geçer (cloudflare_worker.js kodIzi). */
-export const KONUSMA_KURALLARI = [sesSec, ornekDiyalog, JSON.stringify(ORNEKLER), sozTuru, goruntuTuru, konusanMetin, AGIZ_ORTEN, ANLATICI_OLCUSU, konusanKusurlari, EDITOR_KURALI, SOZ_EDITOR_KURALI];
+export const KONUSMA_KURALLARI = [sesSec, kadinMi, KADIN_ADI, ERKEK_ADI, yasi, sozuTemizle, KONUSAN_ADI, diyalogKusurlari, ornekDiyalog, JSON.stringify(ORNEKLER), sozTuru, goruntuTuru, konusanMetin, agziAc, AGIZ_ORTEN, ANLATICI_OLCUSU, konusanKusurlari, EDITOR_KURALI, SOZ_EDITOR_KURALI];
 /** Konu yazan isteklerin konuşmalı videodaki hâli: bedensel iş, kovalamaca ve hayvan kahraman yerine iki insanın yüzleşmesi aranır. */
 export const KONUSMALI_KONU = {
   olcu:
@@ -274,6 +304,7 @@ export async function konusmaKomutu(cmd, parts, o, diziBaslat) {
       "Anlatıcı yok: kişiler ekranda kendi sesiyle konuşur, dudakları söze uyar. Her kişinin yüzü, kıyafeti ve sesi bölümden bölüme aynı kalır, her bölüm merakta biter.",
       "",
       "Bir tür seç, diziyi kurup ilk bölümü yazayım. En iyi süre 30 saniye (6 sahne).",
+      "⏱ Konuşan her sahne yaklaşık 14 dakikada çizilir (tahmin, ekran kartında henüz ölçülmedi). İlk konuşmalı videoda bir kez 67 GB model iner.",
       "",
       `Öteki videolarda (sihirbaz, rastgele, trend, etkileşimli): ${acik ? "🎭 kişiler konuşuyor" : "🎙 hikâyeyi anlatıcı söylüyor"}`,
     ].join("\n"),

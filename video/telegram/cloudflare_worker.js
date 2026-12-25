@@ -458,7 +458,8 @@ async function fikirUret(env, tarzKey, adet, sure) {
   const hafiza = await konuHafizasi(env);
   const { gecmis, dizin } = hafiza;
   const ayar = await sihirbazAyar(env);
-  const tarif = konuTarifi(ayar);
+  // Doğa, minyatür ve asmr seçildiyse konuşma ayarı açıkken de konu anlatıcıya göre aranır.
+  const tarif = konuTarifi(TARZLAR[tarzKey] && !konusurMu(ayar, tarzKey) ? {} : ayar);
   const anahtarlar = Object.keys(TARZLAR).filter((k) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
   const tarzlar = Array.from({ length: adet }, () => (TARZLAR[tarzKey] ? tarzKey : rastgele(anahtarlar)));
   const kaliplar = karistir(tarif.kaliplar);
@@ -659,8 +660,9 @@ const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.
 const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
 async function hazirKarar(env, yayin) {
   if (!env.CHAT_MEMORY) return null;
-  const h = await hazirOku(env);
-  const [x] = h.liste.filter((k) => k.karar.yayin === yayin).sort((a, b) => kusurYuku(a.paket) - kusurYuku(b.paket) || a.ts - b.ts);
+  const [h, ayar] = await Promise.all([hazirOku(env), sihirbazAyar(env)]);
+  // Anlatıcı için seçilmiş konu (hayvan, tek başına kahraman) konuşmalı videoya, konuşmalınınki anlatıcıya verilmez.
+  const [x] = h.liste.filter((k) => k.karar.yayin === yayin && (k.imza || "").endsWith(',"acik"]') === konusmali(ayar)).sort((a, b) => kusurYuku(a.paket) - kusurYuku(b.paket) || a.ts - b.ts);
   if (!x) return null;
   const { verilen, eskidi, ...kalan } = h;
   try {
@@ -2108,7 +2110,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
       // Kısa istek: hikâyeyi yazan 120b'nin kalan hakkına sığar ve Türkçesi en iyi odur.
       modeller: YAZAR_MODELLER,
       gecerli: (p) => {
-        const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x) => buyukI(tekSatir(x)));
+        const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x) => buyukI(paket.konusanlar ? sozuTemizle(tekSatir(x)) : tekSatir(x)));
         const b = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
         if (baslikBozuk && (baslikKusuru(paket.baslik, kurgu, konu) ? !baslikKusuru(b, kurgu, konu) : !baslikBul(b)) && b.length <= BASLIK_ENCOK) iyiBaslik ||= b;
         if (!paket.kapak) iyiKapak ||= kapakYazisi(p?.kapak, kurgu, konu, [paket.baslik, paket.aciklama, ...sozler].join(" "));
@@ -2513,6 +2515,12 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     const ikinci = await yazdir(YAZAR_MODELLER, butce / 4);
     hikaye = ilk && ikinci ? await hikayeSec(env, konu, [ilk, ikinci], iz, tarzAnahtari(secili)) : ilk || ikinci;
   } else hikaye = await yazdir(YAZAR_MODELLER, Math.max(butce - 8000, butce / 2)); // görüntü turuna en az 8 sn kalsın
+  // Kahraman konuşamıyorsa (hayvan, robot) hikâye anlatıcının kurallarıyla baştan yazılır: diyalog talimatıyla yazılan söz anlatıcıya uymaz.
+  if (hikaye && konusmali(ayar) && hikaye.sahneler.every((x) => x.konusan === "anlatici")) {
+    ayar = { ...ayar, konusma: "kapali" };
+    const kalan = bitis - Date.now();
+    hikaye = (await yazdir(YAZAR_MODELLER, Math.max(kalan - 8000, kalan / 2))) || hikaye;
+  }
   if (!hikaye) return null;
   if (sabitTon(ayar)) hikaye.anlatici = sabitTon(ayar);
   const stil = sabitle(secili || OTO_TARZLAR[tekSatir(hikaye.tarz).toLowerCase()] || TARZLAR.sinematik);

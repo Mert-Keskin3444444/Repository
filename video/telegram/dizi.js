@@ -224,8 +224,10 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   const no = (d.bolumler.at(-1)?.no || 0) + 1;
   const onceki = oncekiler(d.bolumler);
   await de(o, `⏳ ${d.ad ? `"${d.ad}" ${no}. bölüm` : "Yeni dizi"} kuruluyor...${konu ? `\n🎬 ${kisa(konu, 300)}` : ""}`);
-  // Konuşmalı başlayan dizi, genel ayar sonradan değişse de konuşmalı sürer.
-  const kayitli = { ...(await a.sihirbazAyar(env)), ...(d.konusma ? { konusma: d.konusma } : {}) };
+  // Dizi nasıl başladıysa öyle sürer: genel ayar sonradan değişince anlatıcı ortada kaybolmaz, konuşan kişiler susmaz.
+  const genel = await a.sihirbazAyar(env);
+  const kayitli = { ...genel, konusma: d.konusma || (d.bolumler.length ? "kapali" : genel.konusma) };
+  if (konusmali(kayitli)) d.konusma = kayitli.konusma;
   const plan = await planla(o, { konu, d, onceki, no, ayar: kayitli });
   const fikir = plan?.fikir || konu || (d.karakter ? "Kahraman hiç bilmediği bir yerde uyanır ve gün batmadan evinin yolunu bulmak zorundadır." : "");
   const tekrar = async () => {

@@ -5,6 +5,8 @@
  * İnternet metni burada yalnız ilham verisidir: hiçbir iş başlatmaz, Mert numaraya dokunmadan kuyruğa bir şey girmez.
  * Gündemdeki kişi, takım, marka ve yer adı fikre geçemez; acı olay ve siyaset daha yapay zekâya gitmeden elenir.
  */
+import { konusmali, konusurMu } from "./konusma.js";
+
 const TRENDS = "https://trends.google.com/trending/rss?geo=TR";
 const VIKI = "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/tr.wikipedia/all-access";
 const ADET = 5;
@@ -81,8 +83,8 @@ const adTasiyor = (fikir, adlar) => (fikir.match(/\p{Lu}\p{L}+/gu) || []).some((
 /** Gündemden doğan özgün fikirler: [{ fikir, tarz, bag, gundem }], en güçlüsü başta. Yapay zekâ yanıt vermezse boş dizi. */
 export async function trendFikirleri(o, liste, butce = 14000) {
   const { env, a } = o;
-  const tarzlar = Object.entries(a.TARZLAR).filter(([k]) => k !== "fener");
   const [hafiza, ayar] = await Promise.all([a.konuHafizasi(env), a.sihirbazAyar(env)]);
+  const tarzlar = Object.entries(a.TARZLAR).filter(([k]) => k !== "fener" && (!konusmali(ayar) || konusurMu(ayar, k)));
   const adlar = ozelAdlar(liste);
   const uygun = (x) => {
     const gorulen = new Set();
