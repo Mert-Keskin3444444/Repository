@@ -702,17 +702,26 @@ const SONA_SIFAT = /[dt][ıiuü]m?\s+\p{L}+\s+ve\s+(\p{L}+)[.!…]*$/u;
 const SORU = /(?<!\p{L})(?:m[ıiuü](?:y[dmsıiuü]\p{L}*|s[ıiuü]n\p{L}*|d[ıiuü]r)?|ne(?:den|dir|yi|ye|yin|yle|ler)?|niye|niçin|nasıl|nere\p{L}*|kim(?:i|e|in|den|de|dir|ler|inle)?|hangi\p{L}*|kaç(?:ı|ıncı|a)?|acaba|hani|ya)(?!\p{L})/u;
 const sahteSoru = (cumle) => /\?["”’]?$/.test(cumle) && !SORU.test(cumle.toLocaleLowerCase("tr"));
 // "Şimdi çoban bu öfkeyle nasıl başa çıkacak!": ses, soru işareti olmayan soruyu haber gibi okur. İç cümle ("nasıl kurtulduğunu kimse bilmiyordu")
-// koşul ("su yükseldi mi köprü çöker") ve ad olan "neden" ("asıl neden", "yangına neden oldu") soru değildir.
-const SORU_SOZU = /(?<!\p{L})(?:(?<!(?<!\p{L})(?:asıl|gerçek|tek|bir|bu|o|ana|başka|hiçbir)\s)neden(?!\s+ol)|niçin|niye|nasıl|nere(?:de|ye|den))(?!\p{L})(?!\s+(?:da|de|sonra|olsa|ki)(?!\p{L}))(.*)$/u;
+// koşul ("su yükseldi mi köprü çöker") ve ad olan "neden" ("asıl neden", "arkasındaki neden", "yangına neden oldu") soru değildir. Soru sözünden
+// sonra virgülle yeni cümle başlıyorsa ("nereden geldi, köyde bilen yoktu") ya da ünlemse ("nasıl bir ışıktı o") işarete dokunulmaz.
+const SORU_SOZU = /(?<!\p{L})(?:(?<!(?<!\p{L})(?:asıl|gerçek|tek|bir|bu|o|ana|başka|hiçbir|\p{L}+[dt][ae]ki)\s)neden(?!\s+ol)|niçin|niye|nasıl|nere(?:de|ye|den))(?!\p{L})(?!\s+(?:da|de|sonra|olsa|ki|bir)(?!\p{L}))(.*)$/u;
 const SONDA_MI = /(\p{L}+)\s+m[ıiuü](?:y[dmsıiuü]\p{L}*|s[ıiuü]n\p{L}*)?(\s+\p{L}+)?[.!…"”’]*$/u;
 const IC_SORU = /(?:[dt][ıiuü]ğ|[ae]c[ae]ğ)[ıiuü]|\p{L}s[ae](?:lar|ler|k|m|n)?(?!\p{L})|(?<!\p{L})(?:bil|sor|merak|anla|söyle|düşün|hatırla|gör|öğren|açıkla)\p{L}*[.!…"”’]*$/u;
-const PEKI = /(?<!\p{L})peki(?!\p{L})(.*)$/u; // "peki bu telaşın sebebi ne!"
+const PEKI = /(?<!\p{L})peki(?!\p{L})(?!.*(?<!\p{L})(?:dedi|diye|diyerek|ya)(?!\p{L}))(.*)$/u; // "peki bu telaşın sebebi ne!"
 const isaretsizSoru = (cumle) => {
   const k = cumle.toLocaleLowerCase("tr");
   if (!/[.!…]["”’]?$/.test(k)) return false;
-  const [soz, mi, peki] = [k.match(SORU_SOZU), k.match(SONDA_MI), k.match(PEKI)];
-  return Boolean((peki && SORU.test(peki[1]) && !IC_SORU.test(peki[1])) || (soz && !IC_SORU.test(soz[1])) || (mi && !(mi[2] && (/[dt][ıiuü](?:k|m|n|lar|ler)?$/u.test(mi[1]) || mi[2].trim().startsWith(mi[1]))) && !IC_SORU.test(mi[2] || "")));
+  const [soz, mi, peki] = [k.match(SORU_SOZU)?.[1], k.match(SONDA_MI), k.match(PEKI)?.[1]];
+  const acik = (kalan) => !kalan.includes(",") && !IC_SORU.test(kalan);
+  return Boolean(
+    (peki && SORU.test(peki) && acik(peki.split(SORU).at(-1))) ||
+      (soz != null && acik(soz)) ||
+      (mi && !(mi[2] && (/[dt][ıiuü](?:k|m|n|lar|ler)?$/u.test(mi[1]) || mi[2].trim().startsWith(mi[1]))) && !IC_SORU.test(mi[2] || ""))
+  );
 };
+// Sahnenin sözü birden çok cümle olabilir: "Neden mi? Çünkü fırtına yaklaşıyordu!" sözünde yalnız kendisi soru olan cümle işaret alır.
+const soruIsaretle = (soz) =>
+  soz.replace(/[^.!?…]+[.!?…]+["”’]?(?=\s|$)/gu, (c) => (isaretsizSoru(c) ? c.replace(/[.!…]+(["”’]?)$/, "?$1") : c));
 const FIIL_SONU = /(?:[dt][ıiuü](?:lar|ler|m|n|k)?|[aeıiuü]r(?:lar|ler)?|yor(?:lar|du)?|m[ıiuü]ş(?:lar|ler)?|[ae]c[ae][kğ](?:t[ıi])?|m[ae]z|var|yok)$/u;
 const kopukSonlu = (cumle) => {
   const son = cumle.match(KOPUK_SON)?.[1];
@@ -2463,9 +2472,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const sahneler = sozlu.map((x) =>
     sahteSoru(x.seslendirme)
       ? { ...x, seslendirme: x.seslendirme.replace(/\?(["”’]?)$/, ".$1") }
-      : isaretsizSoru(x.seslendirme)
-        ? { ...x, seslendirme: x.seslendirme.replace(/[.!…]+(["”’]?)$/, "?$1") }
-        : x
+      : { ...x, seslendirme: soruIsaretle(x.seslendirme) }
   );
   // Yazım dakikalar sürebilir: arada biten öteki senaryonun sözü silinmesin.
   await env.CHAT_MEMORY?.put("soz_gecmisi", JSON.stringify([...(await kvGet(env, "soz_gecmisi", [], "json")), { ilk: sahneler[0].seslendirme, son: sahneler.at(-1).seslendirme, baslik: son.baslik }].slice(-SOZ_HAFIZASI))).catch(() => {});

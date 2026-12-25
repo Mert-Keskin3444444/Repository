@@ -1477,6 +1477,7 @@ test("soru işareti unutulan soru işaretini alır; iç cümle, koşul ve ad ola
     "Peki kartal bu karanlık vadiye neden tek başına geri dönmüştü.",
     "Bu eski köprünün halatları ikisini birden taşıyabilecek mi!",
     "Avcı yaklaşıyor, peki bu küçük kartal tek başına ne yapacak!",
+    "Fırtına geliyor. Küçük tekne bu dalgalardan nasıl kurtulacak!",
   ]) assert.match(await soz(metin), /\?$/, metin);
   for (const metin of [
     "Küçük çobanın o gece nasıl kurtulduğunu kimse bilmiyordu!",
@@ -1486,6 +1487,12 @@ test("soru işareti unutulan soru işaretini alır; iç cümle, koşul ve ad ola
     "Küçük çoban karanlıkta nerede ışık görse oraya koşuyordu.",
     "Kartalın yuvasındaki o küçük taş güzel mi güzeldi!",
     "Küçük çoban peki dedi, ama ne olduğunu hiç anlamadı.",
+    "Peki kartal ne yaptı? Hemen kalın halatı ikiye kesti!",
+    "Küçük kartal nasıl kurtulacaktı? Çoban eski köprüyü fark etti.",
+    "Bütün bunların arkasındaki neden küçük bir kıvılcımdı.",
+    "Yaralı köpek nereden geldi, köyde bilen tek kişi yoktu!",
+    "Nasıl bir ışıktı o, bütün karanlık vadi birden aydınlandı!",
+    "Peki, dedi yaşlı kartal, ya birlikte uçarız ya hiç!",
   ]) assert.match(await soz(metin), /[.!]$/, metin);
 });
 
