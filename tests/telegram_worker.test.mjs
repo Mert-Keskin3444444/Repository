@@ -2002,14 +2002,19 @@ test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza 
   };
   assert.match(await tarzli("doga"), /"bilgi": bu canlının(?![\s\S]*(?:"final_adaylari"|düşman sanılan kurtarıcı))/);
   assert.match(await tarzli("korku"), /düşman sanılan kurtarıcı/);
+  // Efsanedeki yaratık sonunda "yansımaymış" diye yok sayılmaz; korkuda ise ürküten şeyin gündelik sebebi çıkar.
+  assert.match(await tarzli("mitoloji"), /onu yok sayan final olmaz/);
+  assert.doesNotMatch(await tarzli("korku"), /onu yok sayan final olmaz/);
   // Örnek sığmazsa model de sığmayan söz yazar: harf sınırları SES_HARF ile aynıdır.
   for (const [ton, harf] of Object.entries({ masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80 })) {
     const metin = ornekHikaye(ton);
-    assert.ok(metin.length < 1850, `${ton} ${metin.length}`);
+    assert.ok(metin.length < 2050, `${ton} ${metin.length}`);
     const o = JSON.parse(metin.slice(metin.indexOf("\n") + 1));
     assert.equal(o.anlatici, ton);
     assert.ok(o.kurgu.final_adaylari.includes(o.kurgu.final), ton);
     assert.equal(o.acilis_adaylari.length, 3, ton);
+    assert.equal(o.basamaklar.length, o.sahneler.length, ton);
+    for (const y of o.basamaklar) assert.ok(y.split(" ").length <= 10, `${ton}: ${y}`);
     assert.equal(o.acilis_adaylari[0], o.sahneler[0].seslendirme, ton);
     for (const x of o.acilis_adaylari) assert.ok(x.length <= harf - 8 + 4 && x.length >= (harf - 8) * 0.65, `${ton}: ${x}`);
     assert.ok(o.baslik.length >= 30 && o.baslik.length <= 60, `${ton}: ${o.baslik}`);
@@ -2019,6 +2024,26 @@ test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza 
       assert.match(x.seslendirme, /[.!?]$/);
     });
   }
+});
+
+test("yazar sözlerden önce her sahnenin öğreteceği yeni şeyi sıraya koyar", async () => {
+  const iste = async (n, konu = "kapı") => {
+    const b = kur({ kv: { wiz_sure: String(n * 5) }, groq: () => paket(n) });
+    await b.dokun(`/uret ${konu}`);
+    const istek = b.kayit.groq[0].messages[1].content;
+    return istek.slice(istek.indexOf("Şimdi SENİN konun")).match(/"basamaklar": tam (\d+) öğelik dizi[^\n]*/) || [""];
+  };
+  for (const n of [3, 4, 5, 6]) {
+    const [satir, adet] = await iste(n);
+    assert.equal(adet, String(n));
+    // Numara atlamaz, aynı basamak iki kez istenmez; amaç ikinci, dönüş sondan bir önceki, final son basamaktadır.
+    const sira = satir.split("Sırayla: ")[1].split(". Her basamak")[0].split(/;? ?\d+\) /).slice(1);
+    assert.equal(new Set(sira).size, n, satir);
+    assert.match(sira[1], /^neyi ya da kimi istediği/);
+    assert.match(sira.at(-2), /dönüş: kahramanın KENDİ yaptığı/);
+    assert.match(sira.at(-1), /^final/);
+  }
+  assert.equal((await iste(1))[0], "");
 });
 
 test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", async () => {
@@ -2060,6 +2085,14 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
   assert.equal(tek.ara_cekimler.length, 1);
   assert.ok(!/macro insert|Rust flakes break/i.test(tek.sahne_promptlari[1]), tek.sahne_promptlari[1]);
   assert.match((await uret(["", "Rust flakes fall one by one. Extreme close-up of a copper claw on the rusted lever", ""])).is.ara_cekimler[0].prompt, /Rust flakes fall one by one\. Macro insert shot of the copper claw/);
+  // Yalnız çekim adı yazılmış ara plan donuk çıkar: hareketi sahnenin kahramansız çevre cümlesinden alır, öyle cümle yoksa atılır.
+  const DONUK = "Macro insert shot of the crystal fragment, pale teal translucent shard, eye-level, shallow depth of field, gentle push-in.";
+  const ekli = (cumle) => ({ sahneler: paket(3).sahneler.map((x, i) => (i === 1 ? { ...x, prompt: `${x.prompt} ${cumle}` } : x)) });
+  assert.match((await uret(["", DONUK, ""], ekli("Grey dust pours from the widening crack in the slab."))).is.ara_cekimler[0].prompt, /Grey dust pours from the widening crack in the slab\. Macro insert shot of the crystal fragment/);
+  assert.ok(!("ara_cekimler" in (await uret(["", DONUK, ""], ekli("The old man kicks up grey dust."))).is));
+  assert.match((await uret(["", DONUK, ""], ekli("Waves crash against the dark hull."))).is.ara_cekimler[0].prompt, /Waves crash against the dark hull\. Macro/);
+  for (const c of ["Snow rests on the pine branches.", "A thin layer of dust covers the wooden shelves.", "Wet sand and small stones lie on the path.", "Soft light reflects on the calm water."])
+    assert.ok(!("ara_cekimler" in (await uret(["", DONUK, ""], ekli(c))).is), c);
   // Boş, kalıpsız, kısa, Türkçe, yazı okutan veya geniş çekim: sahneler kalır, ara plan düşer.
   for (const kotu of ["", null, "The copper claw closes around the rusted lever and rust flakes fall", "Close-up of the lever", "Paslı kolu kavrayan pençenin yakın planı, kolun üstünden pas dökülüyor", "Close-up of the rusted sign, the words on it glow brighter as the claw wipes the dust away", "Wide shot of the misty forest while the robot pulls the lever down with its claw"]) {
     const { is: x } = await uret(["", kotu, ""]);
@@ -2662,7 +2695,7 @@ test("izletme gücü: masal girişi ve soyut son yeniden yazdırılır, somut s�
   const SON = "Mektupları üç yavru kediye yer açmak için boşaltmıştı.";
   assert.equal(await uret(ILK, SON), "");
   for (const x of ["Bir zamanlar sisli bir ormanda yolunu arayan küçük bir robot tek başına koşardı.", "Uzak bir ormanın derinliklerinde küçük ve yalnız bir bakır robot sessizce yaşıyordu."]) assert.match(await uret(x, SON), /yavaş açılış/, x);
-  for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
+  for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Kumların arasından fışkıran su, umudu yeniden yeşertti.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
 });
 
 test("Rastgele konuyu Türkçesi sağlam modele seçtirir, hikâyeyi yazan büyük modelin dakikalık hakkı dolmaz", async () => {
@@ -2848,6 +2881,43 @@ test("ayarı ya da biçimi değişen, eskiyen hazır senaryo olduğu gibi kullan
   assert.equal(yatay.kalan, 1);
 });
 
+const okumaIstegi = (g) => g.messages[1].content.includes("ilk kez izleyen biri gibi");
+
+test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sağlam sözü elleyen düzeltme alınmaz", async () => {
+  const oku = async (okuma, secim = []) => {
+    const b = hazirKur();
+    b.env.AI = {
+      run: async (model, istek) => {
+        if (okumaIstegi(istek)) return { response: { okuma: okuma(istek) } };
+        if (istek.messages[1].content.includes("iki yazım var")) return { response: { secim } };
+        throw new Error("yalnız son okuma");
+      },
+    };
+    await zaman(b);
+    return havuz(b).liste[0].paket;
+  };
+  const dokunma = { kusur: "yok", yer: "", yeni: "" };
+  const asil = await oku((g) => [...g.messages[1].content.matchAll(/Söz: /g)].map(() => dokunma));
+  const sozler = asil.sahneler.map((x) => x.seslendirme);
+  assert.doesNotMatch(asil.ai_izi, /son okuma/);
+  const iyi = "Oysa bu 2. sahne hikâyeyi yorulmadan bir sonrakine taşır!";
+  assert.notEqual(sozler[1], iyi);
+  const yanit = (yeni) => sozler.map((_, i) => yeni[i] || dokunma);
+  const degisen = await oku(() => yanit({ 1: { kusur: "bozuk", yer: "x", yeni: iyi } }));
+  assert.deepEqual(degisen.sahneler.map((x) => x.seslendirme), sozler.map((x, i) => (i === 1 ? iyi : x)));
+  assert.match(degisen.ai_izi, /son okuma: 2 bozuk/);
+  assert.deepEqual(degisen.ham.sahneler.map((x) => x.seslendirme), degisen.sahneler.map((x) => x.seslendirme));
+  for (const yeni of [{ 1: { kusur: "yok", yer: "", yeni: iyi } }, { 1: { kusur: "bozuk", yer: "x", yeni: "Kısa." } }, { 1: { kusur: "cevapsiz", yer: "x", yeni: iyi } }])
+    assert.deepEqual((await oku(() => yanit(yeni))).sahneler.map((x) => x.seslendirme), sozler);
+  // Bozuk Türkçe dışındaki yargıları hakem onaylar: eskiyi seçer, "ayni" der ya da yanıt vermezse söz yerinde kalır.
+  const ikinci = async (kusur, secim) => (await oku(() => yanit({ 1: { kusur, yer: "x", yeni: iyi } }), secim)).sahneler[1].seslendirme;
+  assert.equal(await ikinci("tekrar", [{ no: 2, iyi: "B" }]), iyi);
+  for (const secim of [[{ no: 2, iyi: "A" }], [{ no: 2, iyi: "ayni" }], []]) assert.equal(await ikinci("tekrar", secim), sozler[1]);
+  assert.equal(await ikinci("amacsiz", [{ no: 2, iyi: "B" }]), iyi);
+  assert.equal(await ikinci("bozuk", []), iyi);
+  assert.deepEqual((await oku(() => [dokunma])).sahneler.map((x) => x.seslendirme), sozler, "eksik yanıt alınmaz");
+});
+
 test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
   const b = hazirKur();
   const cf = [];
@@ -2866,7 +2936,8 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   let dolu = 1;
   globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init));
   await zaman(b);
-  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gpt-oss-120b"]);
+  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it"]);
+  assert.ok(okumaIstegi(cf[4].istek), "sözleri en son başka bir model izleyici gibi okur");
   assert.match(cf[3].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
   assert.equal(cf[0].istek.chat_template_kwargs.enable_thinking, false);
   assert.ok(cf[1].istek.max_tokens > 8000);
