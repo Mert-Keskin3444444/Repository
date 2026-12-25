@@ -222,8 +222,11 @@ def test_son_kareli_parcada_kamera_kilitlenir():
         "He hugs the puppy. The puppy follows his hand. Waist-up medium shot, 50mm lens, eye-level, focus on both faces, "
         "static camera locked on a tripod. Real live-action film footage shot on 35mm.")
     assert "Medium-wide shot, 40mm lens, static camera locked" in kilit("Medium-wide handheld shot, 40mm lens, drifting forward with his pull.")
-    sabit = "Static medium shot, 50mm lens."
-    assert kilit(sabit).count("tatic") == 1
+    # Hareket sözü çekim sözünün içinde de, ayrı cümlede de olabilir; netlikteki "rising" hareket değildir
+    assert "puppy follows his hand. Medium close-up, 50mm lens, static" in kilit("Slow push-in medium close-up, 50mm lens.")
+    assert "hand. Waist-up shot, focus on the rising steam, static" in kilit("Waist-up shot, slow arc around him, focus on the rising steam.")
+    assert "hand. Close-up of his face, 85mm lens, static" in kilit("Close-up of his face slowly pushing in, 85mm lens. The camera creeps closer.")
+    assert kilit("Static medium shot, locked-off camera, 50mm lens.").lower().count("static") == 1
     assert k.kamerayi_kilitle("He hugs the puppy.") == "He hugs the puppy. Static camera locked on a tripod."
 
 

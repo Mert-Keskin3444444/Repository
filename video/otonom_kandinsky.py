@@ -34,11 +34,15 @@ RESIM_YOLU = "tail_cond_first_frame"
 # Bu sözde eşya adı geçmez: "every building, door and object" yazınca boş buğday tarlasının iki kenarından evler girdi. Söz çıkıp
 # dünya tarifi tam yazılınca aynı kare ve tohumla ev kalmadı (25 Aralık).
 MEKAN = " The place never changes: everything in the background stays exactly where it is and looks the same from start to end."
-# Kamera kilitlenince çekim cümlesinden düşen sözler: "handheld", "steady push-in following him up", "moving back in front of him"
+# Kilitli kamerada çekim cümlesinden yalnız ölçek, mercek, açı ve netlik kalır. Kamera hareketinin sözleri sayılıp bitmez ("slow arc
+# around him", "creep closer"); bu yüzden silinecekler değil kalacaklar yazılı.
 KILIT = "static camera locked on a tripod"
-_AKAN = re.compile(r"\b(?:handheld|tracking|steadicam|dolly|crane|orbit(?:al)?|panning)\s+(?=(?:\w+\s+)?shot\b)", re.I)
-_AKIS = re.compile(r"\b(?:push(?:es|ing)?|pull(?:s|ing)?|mov(?:es?|ing)|drift(?:s|ing)?|follow(?:s|ing)?|track(?:s|ing)?|glid(?:es?|ing)|crane\w*|dolly\w*|"
-                   r"pan(?:s|ning)?|tilt(?:s|ing)?|orbit\w*|circl(?:es?|ing)|ris(?:es?|ing)|zoom\w*|handheld|steadicam|alongside)\b", re.I)
+_OLCEK = re.compile(r"\b(?:(?:extreme|tight|full|body|length|waist|chest|knee|up|head|and|shoulders?|medium|wide|long|close|macro|insert|profile|side|two|low|high|"
+                    r"over|the|angle|establishing)[ -]+)*(?:close-up|shot)\b(?:(?<=up) shot\b)?(?: of (?:(?!as\b|while\b|from\b|with\b|slowly\b|gently\b|\w+ing\b)[\w'’-]+ ?){1,5})?", re.I)
+_AKAN = re.compile(r"\b(?:handheld|tracking|follow(?:ing)?|steadicam|dolly|crane|orbit(?:al|ing)?|panning|moving|gliding|floating)\s+(?=(?:[\w-]+\s+){0,2}(?:shot|close-up)\b)", re.I)
+_KADRAJ = re.compile(r"(?:\d+ ?mm\b(?: \w+)? lens|(?:low |high )?eye[- ]level|(?:low|high)[- ]angle|over[- ]the[- ]shoulder|(?:at )?(?:chest|waist|knee|ground)[- ](?:height|level)"
+                     r"|(?:\w+ )?focus\b.*|(?:\w+ )?depth of field|(?:in )?sharp\b.*)$", re.I)
+_CEKIM = re.compile(r"\b(?:shot|close-up|(?<!toward the )(?<!towards the )(?<!at the )(?<!into the )(?<!to the )(?<!past the )camera)\b", re.I)
 KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
@@ -80,19 +84,18 @@ def mekani_sabitle(metin: str) -> str:
 
 
 def kamerayi_kilitle(metin: str) -> str:
-    """Çekim cümlesinde ölçek, mercek ve netlik kalır, kameranın hareketi düşer, yerine sabit kamera yazılır. İlk ve son kareyi belli
-    parçada kamera gezerse arkadaki bina kadrajda kayıyor (25 Aralık: aynı klipte 75 piksel)."""
+    """Kameranın hareketi metinden düşer, yerine sabit kamera yazılır. İlk ve son karesi belli parçada kamera gezerse arkadaki bina
+    kadrajda kayıyor (25 Aralık: aynı klipte 75 piksel)."""
     import otonom_hareket as h
 
     c = h._cumleler(metin)
-    n = next((i for i, x in enumerate(c) if i and h._KAMERA.search(x.split(",")[0]) and not re.search(r"\b(?:footage|film)\b", x)), None)
-    if n is None:
-        return metin + f" {KILIT.capitalize()}."
-    bas, *ek = c[n].rstrip(".").split(", ")
-    if h._SABIT_KAMERA.search(c[n]):
-        return metin
-    c[n] = ", ".join([_AKAN.sub("", bas), *(x for x in ek if not _AKIS.search(x)), KILIT]) + "."
-    return " ".join(c)
+    cekim = [i for i, x in enumerate(c) if i and _CEKIM.search(x.split(",")[0]) and not re.search(r"\b(?:footage|film)\b", x)]
+    parca = [x.strip() for i in cekim for x in _AKAN.sub("", c[i]).rstrip(".").split(",")]
+    olcek = next((m[0].strip() for x in parca if (m := _OLCEK.search(x)) and m[0].lower() != "shot"), "")
+    kadraj = [x for x in dict.fromkeys(parca) if _KADRAJ.match(x)]
+    kilitli = ", ".join(x for x in (olcek, *kadraj, KILIT) if x) + "."
+    yer = cekim[0] if cekim else len(c)
+    return " ".join([*c[:yer], kilitli[0].upper() + kilitli[1:], *(x for i, x in enumerate(c) if i >= yer and i not in cekim)])
 
 
 def onden_oku(cizim_agi: bool) -> None:
