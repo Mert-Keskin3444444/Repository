@@ -252,6 +252,16 @@ def test_cekim_puani_omuz_ustunu_ve_ayrintiyi_eler():
     p = k.cekim_puani([f"{bas} It pushes the stone door number {i}. {c} {son}" for i, c in enumerate(kamera)])
     assert [p[0], *p[3:]] == [0.0] * 4 and p[1] > p[2] >= .5
     assert k.cekim_puani(["Bir adam."]) and k.cekim_puani([]) == []
+    # Arkadan gelen ışık ve camın ardındaki kamera sırt değildir; iki parçaya yayılan sahne iki kez sayılır.
+    onden = ("Close-up of the face, rim light from behind.", "Medium close-up, backlit from behind, 85mm lens.", "Medium shot from behind the cracked glass.",
+             "Waist-up medium shot with the warehouse behind it.")
+    arkadan = ("Low-angle shot from behind as it runs.", "Tracking shot following it from behind.", "Medium shot from behind the dragon.",
+               "Medium shot, the camera slowly gliding behind it.")
+    p = k.cekim_puani([f"{bas} It lifts the crystal number {i}. {c} {son}" for i, c in enumerate(onden + arkadan)])
+    assert min(p[:4]) >= .5 and p[4:] == [0.0] * 4
+    cift = [f"{bas} It runs. {kamera[1]} {son}", f"{bas} It rests. {kamera[0]} {son}"]
+    assert k.cekim_puani([cift[0], cift[0], cift[1]]) == [1.0, 1.0, 0.0]
+    assert k.cekim_puani([f"{bas} It turns. Medium profile shot, 50mm lens. {son}", cift[0]])[0] == pytest.approx(.6)
 
 
 def test_yuz_puani_ve_yatay_yazi_yeri():

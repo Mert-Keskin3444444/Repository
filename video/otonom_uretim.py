@@ -435,15 +435,18 @@ def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar) -> list:
 
 def kapak_yuzleri(video: str, klasor: str, calistir) -> list:
     """Kapak kahramanın yüzünün göründüğü kareden seçilsin diye yüzleri ölçer (otonom_kapak.yuzleri_olc). Ölçülemezse boş: kapak sahnelerin
-    kamera cümlesine göre seçilir."""
+    kamera cümlesine göre seçilir. Hiçbir hata dışarı çıkmaz: kapak süsü videoyu da kapağın kendisini de düşürmez."""
     sonuc, cikti = Path(klasor, "kapak_yuz.json"), ""
-    for py in dict.fromkeys(p for p in GPU_PYTHONLARI if os.path.exists(p)):         # hepsinde cv2 olmayabilir
-        try:
-            rc, cikti = calistir([py, str(KOK / "otonom_kapak.py"), "--yuz", video, str(sonuc)], 300, {"CUDA_VISIBLE_DEVICES": ""})
+    try:
+        for py in dict.fromkeys(p for p in GPU_PYTHONLARI if os.path.exists(p)):         # hepsinde cv2 olmayabilir
+            rc, cikti = calistir([py, str(KOK / "otonom_kapak.py"), "--yuz", video, str(sonuc)], 120, {"CUDA_VISIBLE_DEVICES": ""})
             if rc == 0:
-                return json.loads(sonuc.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            cikti = f"{type(exc).__name__}: {exc}"
+                yuzler = json.loads(sonuc.read_text(encoding="utf-8"))
+                return yuzler if isinstance(yuzler, list) else []
+            if "TimeoutExpired" in cikti:        # takılan ölçüm öbür python'da da takılır, video bekletilmez
+                break
+    except Exception as exc:
+        cikti = f"{type(exc).__name__}: {exc}"
     print(f"[kapak] yüzler ölçülemedi: {cikti[-200:]}", flush=True)
     return []
 

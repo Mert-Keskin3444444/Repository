@@ -779,3 +779,24 @@ def test_ses_bellek_siniri_butun_motorlardan_once(monkeypatch):
     monkeypatch.setenv("MERT_SES_BELLEK_GB", "9")
     otonom_tts.bellek_siniri()
     assert pay == [0.2]
+
+
+def test_kapak_yuzleri_hicbir_hatada_kapagi_dusurmez(tmp_path, monkeypatch):
+    """Yüz ölçümü süstür: cv2 yoksa öbür python denenir, takılırsa beklenmez, bozuk sonuç ya da beklenmeyen hata boş listeye döner."""
+    monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable, os.path.realpath("/bin/sh")))
+    cagri = []
+
+    def kos(cevap):
+        def calistir(cmd, sure, ortam):
+            cagri.append(cmd[0])
+            return cevap(Path(cmd[-1]), len(cagri))
+        cagri.clear()
+        return u.kapak_yuzleri("v.mp4", str(tmp_path), calistir)
+
+    def yaz(metin):
+        return lambda yol, _: (yol.write_text(metin), (0, "ok"))[1]
+    assert kos(yaz("[[[0.5, 0.3, 0.2, 0.9, 1.0]], []]")) == [[[.5, .3, .2, .9, 1.0]], []] and len(cagri) == 1
+    assert kos(lambda yol, n: (1, "No module named cv2") if n == 1 else yaz("[[]]")(yol, n)) == [[]] and len(cagri) == 2
+    assert kos(lambda *_: (1, "TimeoutExpired: süre sınırı aşıldı")) == [] and len(cagri) == 1
+    assert kos(yaz("bozuk")) == [] == kos(yaz('{"a": 1}'))
+    assert kos(lambda *_: 1 / 0) == []

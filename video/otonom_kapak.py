@@ -72,8 +72,17 @@ def ilgili_anlar(yazi: str, sahneler) -> list[tuple[float, float]]:
 YAZI_USTU = .56         # dikey kapakta yazı bandının üst kenarı
 YUZ_ESIK = .8           # YuNet puanı: çizme, kaya gibi yanlış bulgular 0,5-0,7 alıyor (otonom_yuz)
 EN_KUCUK_YUZ = .07      # yüz boyu / kare boyu: altında yüz telefondaki küçük kapakta seçilmez
-_ARKADAN = re.compile(r"\b(?:from (?:directly |right |just )?behind|(?:back|rear) view|from the (?:back|rear)|"
-                      r"(?:camera|shot|follow\w*|track\w*|trail\w*)\b[^.,;]{0,30}\bbehind (?:him|her|it|them))\b", re.I)
+_ARKADAN = re.compile(r"\b(?:back|rear) view\b|\bfrom the (?:back|rear)\b|\b(?:camera|follow\w*|track\w*|trail\w*)(?: (?:\w+ly|stays?|is|sits|held|positioned|placed|"
+                      r"mov\w+|glid\w+|close|closely|right|directly|just|low|tight|from|him|her|it|them))* behind (?:him|her|it|them)\b", re.I)
+_ARDINDAN = re.compile(r"\bfrom (?:directly |right |just )?behind\b(?: (the|an?|some|two) ([\w'’-]+(?: [\w'’-]+)?))?", re.I)
+_ISIK = re.compile(r"\b(?:back)?(?:lit|light\w*|glow\w*|shin\w+|sun\w*|moon\w*|illuminat\w+|silhouett\w+)\s+$", re.I)
+
+
+def _arkadan(cumle: str, ad: str) -> bool:
+    """Kamera kahramanın arkasında mı? "lit from behind" ışıktır, "from behind the glass" camın ardından önden çekimdir."""
+    return bool(_ARKADAN.search(cumle)) or any(
+        not _ISIK.search(cumle[:m.start()]) and (not m[1] or bool(ad) and m[1].lower() == "the" and ad.lower() in m[2].lower())
+        for m in _ARDINDAN.finditer(cumle))
 
 
 def yuzleri_olc(video: str) -> list[list[list[float]]]:
@@ -81,6 +90,7 @@ def yuzleri_olc(video: str) -> list[list[list[float]]]:
     import cv2
 
     from otonom_yuz import bulucu_yolu
+    cv2.setNumThreads(4)        # pod 96 çekirdek gösterir, payı 7,65: aynı anda çalışan 60 fps adımını boğmasın
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", video],
                                 text=True, timeout=30).strip().splitlines()[0]
     g, y = map(int, o.split("x")[:2])
@@ -106,10 +116,17 @@ def cekim_puani(promptlar: list[str]) -> list[float]:
     omuz üstünden çekilir; kapak yazısının sözü de çoğu kez oradadır, bu yüzden kapakta kahramanın sırtı çıkıyordu (0x158io7, 2tzx9lmn)."""
     import otonom_kareler as ok
 
-    _, bas, ozel, _, _ = ok.yerlere_ayir(promptlar)
-    puan = {None: .4, 0: 0.0, ok.AYRINTI: 0.0, 2: .8, 3: 1.0, ok.TAM_BOY: .6}         # KADRAJLAR: omuz üstü, ayrıntı, bel üstü, yakın, tam boy, geniş
-    return [0.0 if any(ok.KAMERA.search(c) and _ARKADAN.search(c) for c in ok._cumleler(o)) else puan.get(ok._kadraj_no(ok.tek_olcek(o, bas), bas), .3)
-            for o in ozel]
+    farkli = list(dict.fromkeys(promptlar))         # bir sahne iki parçaya yayılabilir
+    _, bas, ozel, _, _ = ok.yerlere_ayir(farkli)
+    ad = ok._ad(bas) if bas else ""
+    olcek = {None: .4, 0: 0.0, ok.AYRINTI: 0.0, 2: .8, 3: 1.0, ok.TAM_BOY: .6}        # KADRAJLAR: omuz üstü, ayrıntı, bel üstü, yakın, tam boy, geniş
+
+    def puan(o: str) -> float:
+        if any(ok.KAMERA.search(c) and _arkadan(c, ad) for c in ok._cumleler(o)):
+            return 0.0
+        return olcek.get(ok._kadraj_no(ok.tek_olcek(o, bas), bas), .3) * (.75 if re.search(r"\bprofile\b", o, re.I) else 1)
+    sonuc = dict(zip(farkli, map(puan, ozel)))
+    return [sonuc[x] for x in promptlar]
 
 
 def yazi_yeri(kare: np.ndarray, yuz=None) -> tuple[float, float, float, float]:
