@@ -503,17 +503,20 @@ async function ajansKarari(env, butce, bicim = "") {
   return (await hazirKarar(env, yayin)) || kararVer(env, butce, yayin);
 }
 
+// "Yengeçler yavru kaplumbağayı koruyordu": model doğa belgeselinde de insanca bir sürpriz arıyor. Konuyu, hikâyeyi ve paketi sınayan üçü de sorar.
+const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını korumaz; ayrı türler ancak palyaço balığı ile deniz şakayığı gibi bilinen bir ortak yaşamda birbirine yarar)? Yapmıyorsa yerine gerçekten yaptığı şaşırtıcı bir davranış gelsin.";
 // Adayı yazan model kendi konusuna hep 8-9 verir: mantığını, Türkçesini ve çekilebilirliğini başka bir model sınar, seçtiğini düzeltir.
 const konuJurisi = (env, adaylar, butce, iz) =>
   groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `Kısa video için ${adaylar.length} konu adayı:\n${adaylar.map((a, i) => `${i + 1}. ${a.fikir}`).join("\n")}\n\n` +
-      "Her adayı şu dört soruyla sına:\n" +
+      "Her adayı şu sorularla sına:\n" +
       "1. Kahramanın yaptığı iş amacına gerçekten yarıyor mu, sebep ile sonuç tutuyor mu? (YANLIŞ: karşı kıyıya geçmek için pusulasını kuyuya atan balıkçı)\n" +
       "2. On yaşındaki çocuk tek okuyuşta anlıyor mu? Anlamsız, uydurma ya da yanlış ekli sözcük var mı?\n" +
       "3. Amaç, engel ve dönüm noktası gözle görülüyor, bütün bedenle yapılan işlerle çekilebiliyor mu?\n" +
       "4. İzleyici sonunu neden beklesin: kaybedilecek şey belli mi, sıra dışı bir ayrıntı var mı?\n" +
+      adaylar.map((a, i) => (tekSatir(a.tarz).toLowerCase() === "doga" ? `5. ${i + 1}. aday gerçek bir doğa belgeseli: ${DOGA_SORUSU}\n` : "")).join("") +
       "En sağlamını seç ve kusurunu gider: kahramanı, yeri ve olayı koru, 15-30 kelimelik tek akıcı Türkçe cümleyle yeniden yaz; sürpriz sonu söyleme, yalnız merak ettir. Hepsi mantıksızsa secim 0 olsun.\n" +
       `JSON: {"elestiri": [her aday için en çok 12 kelimelik en büyük kusur], "secim": 0-${adaylar.length}, "fikir": "...", "neden": "bu video neden sonuna kadar izlenir, tek kısa cümle"}`,
     { maxTokens: 900, temperature: 0.4, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (x) => (x?.secim === 0 || (adaylar[x?.secim - 1] && kelimeSay(tekSatir(x.fikir)) >= 8) ? x : null) }
@@ -589,11 +592,11 @@ const HAZIR_OMUR_MS = 7 * GUN_MS;
 const hazirOku = async (env) => {
   const [h, verilen] = await Promise.all([kvGet(env, "hazir_rastgele", null, "json"), kvGet(env, "hazir_verilen", [], "json")]);
   // KV başka bölgede bir dakika eski kalabilir: zamanlayıcının geri yazdığı eski listeden aynı senaryo ikinci kez verilmesin.
-  const liste = (h?.liste || []).filter((x) => Date.now() - x.ts < HAZIR_OMUR_MS && !verilen.includes(x.ts));
+  const liste = (h?.liste || []).filter((x) => Date.now() - x.ts < (x.paket.ham ? HAZIR_OMUR_MS : GUN_MS) && !verilen.includes(x.ts));
   return { gun: "", deneme: 0, son: "", ...h, verilen, liste: liste.map(kuralaUydur).filter(Boolean), eskidi: liste.some((x) => x.kod !== kodIzi()) };
 };
 // Kod her birleştiğinde havuzu boşaltmak günün denemelerini tüketiyordu (25 Aralık: üç hazır senaryo, geriye tek deneme). Kural değişince
-// senaryonun ham hâli yeni kurallardan geçirilir, geçemeyen atılır. Ham hâli saklanmamış ilk senaryolar olduğu gibi kalır.
+// senaryonun ham hâli yeni kurallardan geçirilir, geçemeyen atılır. Ham hâli saklanmamış ilk senaryolar bir gün olduğu gibi kalır.
 const kuralaUydur = (x) => {
   if (x.kod === kodIzi()) return x;
   const { ham, stil, sahneler, ai_izi } = x.paket;
@@ -606,7 +609,7 @@ let kodIziHafiza = "";
 const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
-    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
+    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
@@ -1257,9 +1260,21 @@ const YABANCI_HARF = /[^\P{L}\p{Script=Latin}]/u;
 // Gerçek model finali ("Aslında kutu kendi kalp pillerini koruyordu") yazdıktan sonra ilk cümlede ve başlıkta ağzından kaçırdı.
 // Erken metin finalin konuda, soruda ve ipucunda geçmeyen bir sözcüğünü (ipucundaysa ya da soru soruyorsa iki sözcüğünü) kullanıyorsa sürpriz söylenmiştir.
 const SIRADAN = /^(?:asl[ıi]|eski|yeni|küçü|büyü|yaşl|genç|kend|için|çünk|deği|sade|yaln|bile|kada|gibi|sonr|önce|bütü|şimd|artı|vard|yokt|olan|oldu|olma|etme|ettiğ|yapm)/u;
-const kok = (k) => k.slice(0, 4).replace(/[bcdğ]$/, (h) => ({ b: "p", c: "ç", d: "t", ğ: "k" })[h]);
+// Dört harften kısa adlar ekiyle tanınır: final "sıkışmış bir kuşun kanat çırpışıydı" iken "küçük bir kuşmuş" diyen son söz kusurlu sayılıyordu.
+// Ek zinciri tam tutmazsa sözcük başkadır ("kardeş", "çanta", "taşıdı", "topladı"). Zincire uyduğu hâlde başka olanlar baştan ayrılır:
+// "karınca" kar sayılınca karınca belgeselinde kahramanın adı finali söylemiş oluyordu.
+const KISA_AD = (() => {
+  const de = "(?:(?<=[çfhkpsşt])t|(?<![çfhkpsşt])d)";
+  const y = "(?:(?<=[aeıiuü])y|(?<![aeıiuü]))";
+  const n = "(?<=[aeıiuü])n"; // "karnı" kar değildir
+  return new RegExp(
+    `^(?!(?:kar(?:a|e|ın(?:ca)?)|kaz[aı]|oku(?:ma|ndu)?|taşı(?:ma|n(?:ca|dı))|sütun|attı|itti|ağla|topla|file|cami|küpe|bala)(?:y?[dm][ıiuü]ş?|d[ıiuü]r)?$)(arı|ayı|kuş|taş|koç|fok|küp|top|süt|at|it|ip|ok|ot|ağ|kaz|tay|fil|kar|buz|kum|çan|zil|mum|tüy|bal|cam|tel|pul|şal)(?:l[ae]r)?(?:[ıiuü][mn](?:[ıiuü]z)?|s?[ıiuü])?(?:(?:${n}|(?<![aeıiuü]))[ıiuü]n?|${y}[ıiuüae]|${n}[ae]|(?:${n})?${de}[ae]n?|${y}l[ae]|(?:${n})?c[ae])?(?:${y}${de}[ıiuü]|${y}m[ıiuü]ş|${de}[ıiuü]r|${y}s[ae])?$`,
+    "u"
+  );
+})();
+const kok = (k) => KISA_AD.exec(k)?.[1] || k.slice(0, 4).replace(/[bcdğ]$/, (h) => ({ b: "p", c: "ç", d: "t", ğ: "k" })[h]);
 const sirayla = (x) => String(x || "").toLocaleLowerCase("tr").match(/\p{L}+/gu) || [];
-const sozKokleri = (x) => new Set(sirayla(x).filter((k) => k.length > 3 && !SIRADAN.test(k)).map(kok));
+const sozKokleri = (x) => new Set(sirayla(x).filter((k) => (k.length > 3 || KISA_AD.test(k)) && !SIRADAN.test(k)).map(kok));
 const sozCiftleri = (x) => sirayla(x).map(kok).flatMap((k, i, d) => (i ? [[d[i - 1], k]] : []));
 // Kapak (siki) izleyicinin ilk gördüğü iki üç sözcüktür: ipucunun sözcüğü bile orada sürprizi söyler ("KALBİMİ TAŞIYORUM").
 const finaliSoyler = (metin, kurgu, konu, siki = false) => {
@@ -1593,6 +1608,7 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, onceki, butce, iz, model
       "8. Kahramanın bedeni gerçekçi mi (hayvanda insan yaşı, kaslı gövde, zırh ve giysi yok; hand, arm, finger sözcükleri olumsuz kalıpta bile geçmiyor, eşyayı gagası, pençesi veya patisi tutuyor) ve her prompt'ta dokunduğu veya baktığı şeye yüzü dönük mü?\n" +
       "9. Sahneler kurgu alanındaki amaç, engel, dönüş ve finali sırayla GÖSTERİYOR mu? Kahramanın yalnız durduğu, baktığı, beklediği veya hiç anılmadığı sahneyi, hikâyeyi ilerleten görünür ve bedensel bir olaya çevir; her sahnenin sonunda durum başından farklı olsun. Son cümleden önceki sözler, başlık, kapak, açıklama veya ilk yorum finali ele veriyorsa değiştir; son söz finali tek okuyuşta anlaşılır biçimde söylesin.\n" +
       "10. Hareketler gerçek bir insanın veya hayvanın yapabileceği gibi mi (ağırlık, çaba, işe dönük bakış, küçük bir yüz ifadesi)? İlk cümle 5 saniye süren tek ve sürekli eylem mi (yüz yakınında yüz, omuz ve nefeste görünen çaba)? Aksiyon figürü gibi abartılı fiilleri gerçekçi olanla değiştir; poz, kameraya bakış ve elde taşınan dev nesne olmasın. En az bir yakın çekim olsun, çoğu bel üstü ya da daha yakın olsun.\n" +
+      (tarzAnahtari(stil) === "doga" ? `11. Gerçek bir doğa belgeseli: ${DOGA_SORUSU} kurgu.final, son söz ve son sahne birlikte değişsin.\n` : "") +
       `Kurallar: prompt'lar İngilizce ve ${sahneBoyu(stil)} (ikinci kişinin geçtiği sahnede ${sahneBoyu(stil, true)}), seslendirmeler Türkçe kalsın ve uzamasın (${sozSiniri(tekSatir(ham.anlatici).toLowerCase(), ayar.sahne)}); tam ${ayar.sahne} sahne olsun; hiçbir alanı kısaltma veya silme. Paketin TAMAMINI aynı JSON alanlarıyla döndür.`,
     {
       maxTokens: 4200,
@@ -1715,9 +1731,18 @@ const sabitTon = (ayar) => [ayar.ton, ayar.anlatici].find((t) => t && Object.has
 const bicimSatiri = (ayar) =>
   `Biçim: ${ayar.yayin === "short" ? "YouTube Short, dikey 9:16" : "normal YouTube videosu, yatay 16:9"}, ${ayar.sure} saniye, tam ${ayar.sahne} sahne (her biri ${PARCA_SN} sn).\n`;
 
+const FINAL_ADAYLARI = '"final_adaylari": birbirinden farklı üç gerçek (dizi), her biri "Aslında" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve en şaşırtıcısı; on yaşındaki çocuk tek okuyuşta anlar; tek karede görünen bir kişiye, hayvana veya eşyaya dayanır (ruh, zaman, kader, rüya, lanet ve kalp atışı görünmez, final olamaz); konuda bir gizem varsa onun somut sebebidir, ';
+const FINAL_DONUSLERI =
+  "Her final adayı başka bir dönüşe dayansın (örnekleri kopyalama, kendi konundan kur): kurtaran ile kurtarılan yer değiştirir (\"Aslında ipin ucunda asılı kalan, kurtarmaya gelen dağcıydı\"); düşman sanılan kurtarıcı çıkar (\"Aslında kurt onu kovalamıyor, uçurumdan uzaklaştırıyordu\"); işe yaramaz eşya tek çözüm olur (\"Aslında tekneyi batmaktan o kırık şemsiye kurtardı\"); kaçıyor sanılan birine koşuyordur (\"Aslında yangından kaçmıyor, içerideki kuşuna koşuyordu\"); aradığı baştan beri yanındadır (\"Aslında anahtar baştan beri köpeğin tasmasındaydı\"); gizemin sebebi dokunaklı ve gündelik çıkar (\"Aslında her gece kapıyı çalan, eski sahibini arayan yaşlı attı\"); başkası için en değerli şeyinden vazgeçer (\"Aslında altınları, sandal batmasın diye kendisi atmıştı\"). Seçtiğin final amacın sonucunu söylesin ve gerçek hayatta olabilsin. ";
+// Doğa belgeselinde dönüş listesi modele "yengeçler yavruyu koruyordu" dedirtiyordu; "uydurma" demek yetmedi. Önce bilgi yazılır, final ondan kurulur.
+const DOGA_BILGISI =
+  '"bilgi": bu canlının konudaki olayda gerçekten yaptığı, biyoloji kitaplarında yazan ama çoğu insanın bilmediği üç şey (dizi), "final": bu üç bilgiden en şaşırtıcısının "Aslında" ile başlayan en çok 10 kelimelik hâli; anlamı değişmez, bilgide olmayan amaç, dostluk ya da eşya eklenmez; tek karede görünen bir canlıya veya davranışa dayanır, ';
+const DOGA_DONUSU =
+  'Önce "bilgi"yi yaz, hikâyeyi o gerçeğin üstüne kur; sürpriz hayvanın kurnazlığı değil, gerçeğin kendisidir (örnekleri kopyalama): "Aslında karınca yaprağı yemiyor, üstünde mantar yetiştiriyordu"; "Aslında balığı, dokunanı yakan deniz şakayığı saklıyordu". Avcı avını korumaz, düşmanlar dost olmaz. Emin olmadığın bilgiyi yazma, daha sade ama doğru olanı seç. ';
 function hikayeIstegi(konu, stil, ayar) {
   const n = ayar.sahne;
   const ton = sabitTon(ayar);
+  const doga = tarzAnahtari(stil) === "doga";
   return (
     (n > 1 ? ornekHikaye(ton, tarzAnahtari(stil)) : "") +
     `Şimdi SENİN konun: "${konu}"\n` +
@@ -1728,8 +1753,8 @@ function hikayeIstegi(konu, stil, ayar) {
     "Konudaki kahraman, yanındaki kişi, yer ve olay aynen kalır; başkasıyla değiştirme, konuda olmayan ikinci bir kahraman uydurma. Başlık, sözler ve anlatıcı aynı duyguyu taşısın.\n\n" +
     "Önce \"kurgu\"da hikâyeyi çöz, bütün metinleri ondan yaz. JSON alanları, bu sırayla:\n" +
     (stil ? "" : '"tarz": yukarıdaki tarz anahtarlarından biri.\n') +
-    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, "final_adaylari": birbirinden farklı üç gerçek (dizi), her biri "Aslında" ile başlayan en çok 10 kelimelik cümle, "final": adayların en mantıklısı ve en şaşırtıcısı; on yaşındaki çocuk tek okuyuşta anlar; tek karede görünen bir kişiye, hayvana veya eşyaya dayanır (ruh, zaman, kader, rüya, lanet ve kalp atışı görünmez, final olamaz); konuda bir gizem varsa onun somut sebebidir, "ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
-    "Her final adayı başka bir dönüşe dayansın (örnekleri kopyalama, kendi konundan kur): kurtaran ile kurtarılan yer değiştirir (\"Aslında ipin ucunda asılı kalan, kurtarmaya gelen dağcıydı\"); düşman sanılan kurtarıcı çıkar (\"Aslında kurt onu kovalamıyor, uçurumdan uzaklaştırıyordu\"); işe yaramaz eşya tek çözüm olur (\"Aslında tekneyi batmaktan o kırık şemsiye kurtardı\"); kaçıyor sanılan birine koşuyordur (\"Aslında yangından kaçmıyor, içerideki kuşuna koşuyordu\"); aradığı baştan beri yanındadır (\"Aslında anahtar baştan beri köpeğin tasmasındaydı\"); gizemin sebebi dokunaklı ve gündelik çıkar (\"Aslında her gece kapıyı çalan, eski sahibini arayan yaşlı attı\"); başkası için en değerli şeyinden vazgeçer (\"Aslında altınları, sandal batmasın diye kendisi atmıştı\"). Seçtiğin final amacın sonucunu söylesin ve gerçek hayatta olabilsin. " +
+    '"kurgu": hikâye SONDAN başa kurulur; her alan en çok 12 kelimelik tek Türkçe cümle, sıra değişmez: {"kahraman": konudaki kahraman ve varsa yanındaki kişi, konudaki adlarıyla, "amac": kahramanın hemen şimdi istediği somut şey, "engel": yolunu kesen, gözle görülen ve her sahnede büyüyen şey, ' + (doga ? DOGA_BILGISI : FINAL_ADAYLARI) + '"ipucu": o gerçeğin ilk sahnede göz önünde duran ama sıradan sanılan görünür izi, "yanilgi": ipucunu gören izleyicinin yanlış sanacağı şey, "soru": bu yüzden aklına takılan, cevabı final olan TEK soru, "bedel": kahraman başaramazsa kaybedeceği somut şey veya canlı, "donus": her şeyi tersine çeviren, birinin yaptığı ya da bir nesnenin başına gelen görünür olay}. ' +
+    (doga ? DOGA_DONUSU : FINAL_DONUSLERI) +
     "Son sahneye kadar final gizlidir: önceki sözler yanılgıyı doğruymuş gibi anlatır; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n" +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
     (ton
@@ -1801,7 +1826,7 @@ function hikayeDogrula(p, n) {
   // Ölçü paketDogrula'nınkiyle aynıdır: burada geçip orada düşen metin görüntü turunun bütün denemelerini boşa harcatıyordu.
   if (sahneler.length < n || temizBaslik(p?.baslik).length < BASLIK_ENAZ || temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ || tekSatir(p?.ilk_yorum).length < YORUM_ENAZ) return null;
   // Elenen final adayları sonraki turlara gitmez: biri "hastanın ölü bedeni" diyordu, görüntüye karışır.
-  const { final_adaylari, ...kurgu } = p.kurgu || {};
+  const { final_adaylari, bilgi, ...kurgu } = p.kurgu || {};
   return { ...p, kurgu, sahneler: sahneler.slice(0, n) };
 }
 
@@ -1858,7 +1883,7 @@ async function goruntuyuDuzelt(env, ham, konu, ayar, paket, butce, iz, modeller)
   );
 }
 
-async function hikayeSec(env, konu, hikayeler, iz) {
+async function hikayeSec(env, konu, hikayeler, iz, tarz) {
   const oku = (h) => `Final: ${h.kurgu?.final}\nİpucu: ${h.kurgu?.ipucu}\n${h.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}`;
   const x = await groqJson(
     env,
@@ -1869,6 +1894,7 @@ async function hikayeSec(env, konu, hikayeler, iz) {
       "2. Final olabilir bir şey mi, ilk sahnedeki ipucu onu gerçekten açıklıyor mu?\n" +
       "3. Sözler tek başına okununca anlaşılan, kusursuz Türkçeyle yazılmış tek bir hikâye mi; son söze kadar sonu saklıyor mu?\n" +
       "4. Görüntülerde her sahnede başka ve büyüyen bir hareket var mı?\n" +
+      (tarz === "doga" ? "5. Gerçek bir doğa belgeseli: final o canlının biyolojisine uyuyor mu? Uydurma davranış (avını koruyan avcı, dost olan düşmanlar) en ağır kusurdur; bilinen ortak yaşam uydurma değildir.\n" : "") +
       'JSON: {"kusur1": 1. hikâyenin en büyük kusuru (en çok 15 kelime), "kusur2": 2. hikâyenin en büyük kusuru (en çok 15 kelime), "secim": 1 veya 2}',
     { maxTokens: 500, temperature: 0.2, butce: SABIR_MS + 1000, iz, modeller: [CF_GEMMA, "openai/gpt-oss-20b"], gecerli: (k) => (hikayeler[k?.secim - 1] ? k : null) }
   );
@@ -1903,7 +1929,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
     // Acelesi olmayan hazırlıkta aynı konu iki kez yazılır, sağlamını başka bir model seçer.
     const ilk = await yazdir([CF_120B, ...YAZAR_MODELLER], butce / 3);
     const ikinci = await yazdir(YAZAR_MODELLER, butce / 4);
-    hikaye = ilk && ikinci ? await hikayeSec(env, konu, [ilk, ikinci], iz) : ilk || ikinci;
+    hikaye = ilk && ikinci ? await hikayeSec(env, konu, [ilk, ikinci], iz, tarzAnahtari(secili)) : ilk || ikinci;
   } else hikaye = await yazdir(YAZAR_MODELLER, Math.max(butce - 8000, butce / 2)); // görüntü turuna en az 8 sn kalsın
   if (!hikaye) return null;
   if (sabitTon(ayar)) hikaye.anlatici = sabitTon(ayar);
