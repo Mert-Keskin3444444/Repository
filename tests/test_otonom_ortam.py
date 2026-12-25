@@ -73,6 +73,19 @@ def adlar(yer, eylem=""):
     ("A crowded market square at noon. The boy squeezes through the empty space", ["kalabalik"]), ("A busy cafe. She stares at an empty cup, eyes closed", ["lokanta"]), ("A restaurant with one empty chair", ["lokanta"]),
     ("An empty cafe at night. She lifts a cup", []), ("A cafe, closed for the night", []),
     ("A desert canyon at noon. A drone hovers above the roof of the train", ["ruzgar"]), ("A desert canyon. He climbs to the roof of the train station", ["ruzgar"]), ("A desert canyon. He jumps onto the roof of a parked train", ["ruzgar"]),
+    # Garda tren geçer; garın önünde, çatısında, eski ya da terk edilmişinde geçmez
+    ("A train platform", ["gar"]), ("On a train platform", ["gar"]), ("A foggy train station at dawn. The train pulls into the station", ["gar"]), ("A deserted train station at night. She runs along the platform", ["gar"]),
+    ("Inside a subway station with white tiles. A cat jumps down to the tracks", ["gar"]), ("A small platform, empty rails stretching into the fog", ["gar"]), ("A crowded railway station at noon", ["kalabalik", "gar"]),
+    ("A train station in heavy rain", ["yagmur", "gar"]), ("Inside a night train compartment. The train pulls out of the station", ["tren"]), ("A train station cafe with small tables", ["lokanta"]),
+    ("A wheat field at noon. A train rushes past", ["gar"]), ("A quiet meadow at noon. A train passes in the distance", ["kus"]), ("A flooded subway station", ["magara"]), ("A city street in front of the train station", ["trafik"]),
+    ("A train station bench. A closed suitcase lies beside her feet", ["gar"]), ("A train platform at dusk. A small toy bear lies on the bench", ["gar"]),
+    # Açık denizde tekne, kovboy kasabası, sur, köprü, çatı ve köy de sessiz değildir
+    ("A small fishing boat on dark open water at night. Waves slap against the hull", ["dalga"]), ("A wooden sailboat under a grey sky", ["dalga"]), ("A ship's bow cutting through icy water", ["dalga"]),
+    ("A fishing boat on a calm lake at dawn", ["kus"]), ("A fishing boat on a wide river", ["dere"]), ("A riverbank at dawn", ["dere"]),
+    ("A dusty western town at noon, wooden porches", ["ruzgar"]), ("An old western main street, tumbleweeds", ["ruzgar"]), ("The top of a castle tower at dawn", ["ruzgar"]), ("Castle battlements at dusk", ["ruzgar"]),
+    ("A long suspension bridge in fog", ["ruzgar"]), ("A tiled rooftop under a full moon", ["ruzgar"]), ("The top of a crane high above the site", ["ruzgar"]), ("A hot air balloon basket above green hills", ["ruzgar"]),
+    ("A city rooftop at night", ["trafik"]), ("A rope bridge in a jungle", ["kus"]), ("A suspension bridge in heavy rain", ["yagmur"]), ("A rooftop garden with roses", ["kus"]),
+    ("A village square at noon with a stone well", ["kus"]), ("A small village at night", ["gece"]), ("A castle courtyard at noon", ["kus"]), ("A village on fire", ["ates"]),
     # Adanın üstündeki mavi gök, uçan martı ve arkadaki dağ denizi susturmaz; uçan gemi denizde değildir
     ("A tropical island under a clear blue sky", ["dalga"]), ("A rocky island, dark clouds above", ["dalga"]), ("A tropical island with green mountains", ["dalga"]), ("A lonely lighthouse on a cliff, seagulls flying around it", ["dalga"]),
     ("A pirate ship under a starry sky", ["dalga"]), ("A viking ship in a narrow fjord between tall mountains", ["dalga"]), ("A rocky island floating in the sky", ["ruzgar"]), ("A pirate ship on top of a mountain", ["ruzgar"]), ("A viking ship in the middle of a field", []),
@@ -85,12 +98,12 @@ def test_yere_uyan_ses(yer, beklenen):
 
 
 @pytest.mark.parametrize("metin", [
-    "An office where a team has a brainstorm", "Dry terrain with red rocks", "A firefly over a jar", "A train platform",
+    "An office where a team has a brainstorm", "Dry terrain with red rocks", "A firefly over a jar",
     "Sunlight streams from the left", "Late sunlight streams through the window", "A sea of people", "A storm lantern on a table",
     "A storm of golden sparks", "A field after the rain, no rain now", "A man waves his hand", "A river of light in the hall",
     "A painting of a stormy sea on a white wall", "Her hair moves like ocean waves", "A sea-green dress", "A snow globe", "A dust storm on Mars",
     "A red raincoat on a hook", "Rain boots by the door", "A fire truck and a fire station", "A bird house on a desk", "A season of research",
-    "Wooden shelves and a forest green sofa", "A meteor rain of petals", "A path winds through the village", "He winds the clock", "A wind-up toy", "Wind chimes on a porch", "No wind at all",
+    "Wooden shelves and a forest green sofa", "A meteor rain of petals", "A path winds through the town", "He winds the clock", "A wind-up toy", "Wind chimes on a porch", "No wind at all",
     "The wind has died", "Droplets form a thin stream that runs down the glass", "A small stream running down the window", "Inside an office, desert outside the window", "A room with a view, tall cliffs outside", "Deserted hallway", "A window", "A sandy yard",
     "Dust rains from the ceiling", "Sparks rain down", "Coins rain from the ceiling", "Arrows rain down on them", "Glowing ash rain down around her",
     "Embers raining over the square", "He storms out of the room", "He storms the gate", "The soldiers storm the gate", "The thunder of hooves",
@@ -100,7 +113,7 @@ def test_yere_uyan_ses(yer, beklenen):
     "Coast Guard headquarters", "An abandoned highway", "A frozen sea", "An air traffic control tower",
     "An empty restaurant after closing time", "An abandoned train car", "A deserted market square", "A quiet café at dawn", "A crowd of stars above him", "A crowd of tall pines",
     "The stock market chart on a wall", "A toy train on the carpet", "A gold bar on the table", "A chocolate bar", "A bar of light on the floor", "He trains in a gym",
-    "A train station entrance", "On a train platform", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
+    "A train station entrance", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
     "A football field at night", "A stadium with a green grass field", "An open field with goalposts at noon", "A battlefield at dawn", "A field of view", "A golden field of light", "A magnetic field around the core",
     "A field of stars", "A field medic at work", "Inside a farmhouse, wheat fields outside the window", "A painting of a wheat field", "A muddy field",
     "A garden hose on a wall", "A garden gnome on a shelf", "A parking lot at noon", "A car park with concrete pillars", "He parks his car by the curb", "He tries to park near the shop",
@@ -123,7 +136,13 @@ def test_yere_uyan_ses(yer, beklenen):
     "Inside a lighthouse, a spiral staircase", "A pirate ship in a bottle on a shelf", "A cargo ship in a dry dock", "A kitchen island with fruit", "A tiny floating island in the palm of his hand", "A deck of cards on a table", "A remote island resort lobby",
     "A town square. He waits in the shadow of the clock tower", "She sits in the square below the clock tower", "A narrow lane in front of a clockmaker's shop", "A scrapyard. A giant robot with gears stands up",
     "A bus stop. He waits in the shadow of the train", "A pirate ship in a theme park", "A kitchen in a house on a hill", "An office on the hill", "A hotel lobby on a mountain", "A paper windmill in a child's hand", "A gold mine of ideas",
-    "The roof of an old train station at night", "The rusty roof of an abandoned train", "The roof of a house beside the train tracks", "A narrow platform. He looks at the roof of the train", "A quiet village street. A drone hovers above the roof of the train", "A quiet village street. She points to the roof of the train",
+    "The roof of an old train station at night", "The rusty roof of an abandoned train", "The roof of a house beside the train tracks", "A narrow platform. He looks at the roof of the train", "A quiet side street. A drone hovers above the roof of the train", "A quiet side street. She points to the roof of the train",
+    "An abandoned train station overgrown with ivy", "A misty Victorian train station", "An old train station. The steam train whistles", "A silent train station at midnight", "A closed train station", "A model train station on a table",
+    "A museum with an old railway platform", "A narrow street near the old train station", "A quiet street. He runs toward the train station", "A quiet street. He runs to the train station", "A quiet bedroom. A train passes outside the window",
+    "A space station platform above the Earth", "A wooden stage platform", "A diving platform above the pool", "The bride's train slides along the floor", "A small station platform beside the railway. He holds a toy train", "An astronaut on a platform beside the rails, on Mars",
+    "A quiet library. He reads about the old west", "A western saloon interior with a piano", "A tower of wooden blocks on the floor", "He leans on top of a stack of books", "A chandelier hangs high above the table", "A windless rooftop at noon", "A paper airplane wing on a desk",
+    "Heat waves shimmer over the road", "Sound waves crash through the hall", "Radio waves break over the speaker", "Loose waves break over her forehead", "She waves, rolls her eyes and leaves",
+    "A sailboat in a garage", "A toy sailboat in a bathtub", "A fishing boat on a trailer", "A ship's railing in a museum", "A village hall with folding chairs", "A village shop with shelves", "A tiny village on a table", "A village under heavy snow", "A riverbed with dry stones",
     "The roof of a train workshop", "Under the roof of the metro market",
     "A light at the end of a tunnel", "A road tunnel with cars", "A tunnel of trees in autumn", "A minefield", "The hall is flooded with golden light", "A frozen lake at dawn", "An erupting volcano at night",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
@@ -209,6 +228,11 @@ def test_katalogdan_silinen_ses_sahneyi_susturmaz(monkeypatch):
     kalan = [k for k in o._katalog() if k["tur"] != "ates"]
     monkeypatch.setattr(o, "_katalog", lambda: kalan)
     assert [a for a, _, _ in o.plan(p)[0]] == ["gece"]
+
+
+def test_kulubenin_yanindan_gecen_tren_boguk_metro_istasyonu_net():
+    assert o.sahne_sesleri("Inside a small wooden cabin", "The train rushes past")[0][:2] == ("gar", True)
+    assert o.sahne_sesleri("Inside a subway station with white tiles")[0][:2] == ("gar", False)
 
 
 def test_iceride_ates_net_firtina_boguk():
