@@ -561,14 +561,21 @@ async function kararVer(env, butce, yayin, iz = []) {
     // Yazısı okunmadan anlaşılmayan konu videoda çekilemez: editöre hiç gösterilmez. Yıpranmış kalıbı editör yeniden yazabilir.
     const uygun = (adaylar || []).filter((a) => !okunur(a));
     const juri = uygun.length ? await konuJurisi(env, uygun, butce, iz) : null;
-    if (!juri?.secim) return null; // zamanlayıcının acelesi yok: sağlam konu çıkmadıysa sonraki turda yenisi aranır
+    if (!juri?.secim) {
+      // Zamanlayıcının acelesi yok: sağlam konu çıkmadıysa yenisi aranır. Nedeni /saglik izinde kalır.
+      if (juri || !uygun.length) iz.push(uygun.length ? "editör adayların hepsini eledi" : `kullanılabilir aday yok (${(adaylar || []).length} aday)`);
+      return null;
+    }
     // Editör numarayı karıştırabiliyor (gerçek model "3" deyip dördüncüyü düzeltti): tarzı ve süresi, cümlesine en çok benzeyen adaydan alınır.
     const kok = (x) => new Set((x.toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
     const son = kok(juri.fikir);
     const benzer = (a) => [...kok(a.fikir)].filter((k) => son.has(k)).length;
     const numarali = uygun[juri.secim - 1];
     secilen = { ...uygun.reduce((en, a) => (benzer(a) > benzer(en) ? a : en), numarali), fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
-    if (kalip(secilen) || okunur(secilen)) return null;
+    if (kalip(secilen) || okunur(secilen)) {
+      iz.push(kalip(secilen) ? "seçilen konu yıpranmış kalıp" : "seçilen konu ancak yazıyla anlaşılıyor");
+      return null;
+    }
   }
   if (!secilen) {
     const [f] = await fikirUret({ ...env, GROQ_API_KEY: "" }, "", 1, 15);
@@ -657,7 +664,8 @@ async function hazirla(env) {
   };
   await yaz("yazılıyor");
   const iz = [];
-  const karar = await kararVer(env, 150000, ayar.yayin, iz);
+  // Editörün hepsini elemesi seyrek ve ucuzdur (canlıda 20 sn, 126 token): günün altı denemesinden biri boşa gitmesin diye bir kez daha aranır.
+  const karar = (await kararVer(env, 150000, ayar.yayin, iz)) || (await kararVer(env, 150000, ayar.yayin, iz));
   if (!karar) return yaz(`konu çıkmadı; ${iz.join("; ")}`);
   const paket = await uretimPaketi(env, karar.fikir, karar.tarz, ayarla(karar), 420000);
   const ozet = `${paket ? `${paket.kusurlar.length} kusur${paket.kusurlar.length ? ` (${paket.kusurlar.join(", ")})` : ""}` : "senaryo çıkmadı"}; ${[...iz, paket?.ai_izi].filter(Boolean).join("; ")}`;

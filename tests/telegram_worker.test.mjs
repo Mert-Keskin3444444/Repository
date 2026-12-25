@@ -2488,8 +2488,13 @@ test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, 
   const ret = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : { elestiri: ["mantıksız"], secim: 0 }) });
   await zaman(ret);
   assert.equal(havuz(ret).liste.length, 0);
-  assert.equal(ret.kayit.groq.length, 2);
-  assert.match(havuz(ret).son, /konu çıkmadı/);
+  // Bir kez daha aranır (iki aday, iki editör isteği), o da olmazsa nedeni yazılır.
+  assert.equal(ret.kayit.groq.length, 4);
+  assert.match(havuz(ret).son, /konu çıkmadı; .*editör adayların hepsini eledi/);
+  let kac = 0;
+  const ikinci = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9)] } : juriIstegi(g) ? (kac++ ? JURI : { elestiri: ["mantıksız"], secim: 0 }) : paket(6)) });
+  await zaman(ikinci);
+  assert.deepEqual([havuz(ikinci).liste.length, havuz(ikinci).deneme, kac], [1, 1, 2]);
 });
 
 test("editör aday numarasını karıştırsa da tarz ve süre, düzelttiği cümlenin adayından gelir", async () => {
