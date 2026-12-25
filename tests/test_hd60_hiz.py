@@ -143,6 +143,22 @@ def test_netlestirilen_kareler_buyutulur_ses_asil_videodan_gelir(tmp_path):
     assert abs(kare["asil"] + kare["net"] - 255).mean() < 6     # büyütülen, netleştirilmiş (burada ters çevrilmiş) karedir
 
 
+def test_netlestirilen_etiketsiz_kopya_once_rife_giderse_rengi_kaymaz(tmp_path):
+    """Kopya etiketsiz RGB'dir: büyütmeden önceki RIFE'a asıl videonun matrisi verilmezse kareler koyulaşıp yeşile kayar."""
+    (tmp_path / "sahte").mkdir()
+    (tmp_path / "sahte" / "hareket_netlik.py").write_text("def netlestir(video, cikti, kesmeler):\n    return 12, 0\n", encoding="utf-8")
+    giris = tmp_path / "x.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24", "-frames:v", "12", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(giris)], check=True)
+    dur = ("import subprocess, sys\nasil = subprocess.run\ndef kos(k, *a, **e):\n    if any('rife_interp' in str(x) for x in k):\n"
+           "        print('RIFE', *k); sys.exit(0)\n    return asil(k, *a, **e)\nsubprocess.run = kos\n")
+    r = subprocess.run([sys.executable, "-c", f"{dur}sys.path.insert(0, {str(tmp_path / 'sahte')!r}); import hareket_netlik\n" + _SAHTE, "--video",
+                        str(giris), "--out", str(tmp_path / "y.mp4"), "--hedef", "4k", "--fps", "60", "--hareket-net"],
+                       capture_output=True, text=True, cwd=tmp_path, timeout=600)
+    komut = next((x for x in r.stdout.splitlines() if x.startswith("RIFE")), r.stdout + r.stderr)
+    assert "net.mkv" in komut and "--matris bt709" in komut
+
+
 def test_4k24_dikey_kaynak_dikey_cikar(tmp_path):
     giris, cikis = tmp_path / "d.mp4", tmp_path / "d_4k.mp4"
     _kaynak(giris, w=180, h=320, n=6, ses=False)

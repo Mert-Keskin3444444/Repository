@@ -168,8 +168,12 @@ kaynak, video_fps, fps_degisti = netten, src_fps, False
 _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
 if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
     kaynak, fps_degisti = os.path.join(tmp, "fps.mp4"), True
+    sys.path.insert(0, os.path.dirname(_RIFE))
+    import kodlayici
+    # Netleştirilmiş kopya etiketsiz RGB'dir: matris verilmezse RIFE kareleri 601 ile, bir basamak koyu ve yeşile kayık yazıyordu
+    _m = kodlayici.renk_matrisi(a.video)
     subprocess.run([sys.executable, _RIFE, "--video", netten, "--out", kaynak, "--fps", str(a.fps),
-                    "--model", a.rife_model, "--kesmeler", a.kesmeler, "--crf", "0", "--preset", "ultrafast"], check=True)
+                    "--model", a.rife_model, "--kesmeler", a.kesmeler, "--crf", "0", "--preset", "ultrafast", *(["--matris", _m] if _m else [])], check=True)
     print(f"[i] Kaynak {src_fps:.2f} fps -> {a.fps} fps (büyütmeden önce, RIFE)")
     src_fps = float(a.fps)
 # Kaynak hedef fps'e çok yakınsa (birleştirilmiş 60 fps klipler cv2'de 59.998 okunur) tam hedefe sabitlenir:
