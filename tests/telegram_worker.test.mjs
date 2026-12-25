@@ -1958,6 +1958,35 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
   for (const x of ["Tavan arasında bir karınca kendinden büyük yükü sırtladı!", "Kendinden büyük yükü sırtlayan, minicik bir karıncaydı!"]) assert.deepEqual((await uret(x)).is.kusurlar, [], x);
 });
 
+test("son videoların açılışı, son sözü ve başlığı hatırlanır; yazara söylenir, benzeyen yeniden yazdırılır", async () => {
+  const ESKI = { ilk: "Köyün kaderi bu gece bir çocuğun ellerindeydi!", son: "Sandıkta yalnız eski bir oyuncak yatıyordu.", baslik: "Köyün Kaderini Değiştiren Gizemli Sandık" };
+  const uret = async (degis, duzelt, gecmis = [ESKI], konu = "kapı") => {
+    const p = { ...paket(3), ...degis };
+    if (degis.ilk) p.sahneler[0].seslendirme = degis.ilk;
+    const b = kur({ kv: { soz_gecmisi: JSON.stringify(gecmis) }, groq: (g) => (g.messages[1].content.includes("Kusurlar: ") && duzelt ? duzelt : p) });
+    await b.dokun(`/uret ${konu}`);
+    return { b, is: b.kuyruk()[0], istek: (parca) => b.kayit.groq.find((g) => g.messages[1].content.includes(parca))?.messages[1].content || "" };
+  };
+  const temiz = await uret({});
+  assert.match(temiz.istek("Kanalın son videoları"), /ilk söz: "Köyün kaderi bu gece[\s\S]*başlık: "Köyün Kaderini/);
+  assert.deepEqual(temiz.is.kusurlar, []);
+  // Üretilen video da hafızaya girer, en eskisi düşer.
+  const dolu = await uret({}, null, Array(12).fill(ESKI));
+  const hafiza = JSON.parse(dolu.b.store.get("soz_gecmisi"));
+  assert.deepEqual([hafiza.length, hafiza.at(-1)], [12, { ilk: dolu.is.seslendirmeler[0], son: dolu.is.seslendirmeler[2], baslik: dolu.is.baslik }]);
+  assert.match(dolu.istek("Yıpranan sözcükler"), /kullanma: .*köyün/);
+  // Aynı iki sözcükle başlayan açılış ve iki sözcüğü ortak başlık yeniden yazdırılır; sağlam cümlelere dokunulmaz.
+  const BENZER = "Köyün kaderi bu kapının ardındaki karanlıkta saklıydı!";
+  const YENI = "Kapı kapanmadan yetişmezse bütün orman karanlıkta kalacaktı!";
+  const asil = paket(3);
+  const duzelen = await uret({ ilk: BENZER, baslik: "Ormandaki Gizemli Sandık Neden Parlıyor?" }, { baslik: asil.baslik, seslendirmeler: [YENI, "x", "y"] });
+  assert.match(duzelen.istek("Kusurlar: "), /ÖNCEKİ VİDEONUN SÖZÜNE BENZİYOR: "Köyün kaderi bu gece/);
+  assert.deepEqual([duzelen.is.seslendirmeler, duzelen.is.baslik, duzelen.is.kusurlar], [[YENI, ...asil.sahneler.slice(1).map((x) => x.seslendirme)], asil.baslik, []]);
+  assert.match((await uret({ ilk: BENZER })).is.kusurlar.join(), /önceki videonun açılışına/);
+  // Konunun kendi sözcükleri tekrar sayılmaz: dizinin kahramanı her bölümde aynıdır.
+  assert.deepEqual((await uret({ ilk: BENZER }, null, [ESKI], "köyün kaderi")).is.kusurlar, []);
+});
+
 test("son sözde ortaya çıkan kişi son karede görünmüyorsa kusurdur; ana nesnenin tarifi elde duruşunu taşımaz", async () => {
   const KUSUR = "son sözde ortaya çıkan kişi son sahnenin prompt'unda ve ikinci alanında yok";
   const uret = async (son, ek = "", alan = {}, konu = "kapı") => {
@@ -2312,14 +2341,18 @@ test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca 
 });
 
 test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async () => {
-  const b = hazirKur();
-  for (let i = 0; i < 5; i++) {
-    b.store.delete("konu_gecmisi");
-    b.store.delete("konu_dizini");
-    await zaman(b);
-  }
-  assert.equal(havuz(b).liste.length, 3);
-  assert.equal(havuz(b).deneme, 3);
+  const calistir = async (silinen) => {
+    const b = hazirKur();
+    for (let i = 0; i < 5; i++) {
+      ["konu_gecmisi", "konu_dizini", ...silinen].forEach((k) => b.store.delete(k));
+      await zaman(b);
+    }
+    return havuz(b);
+  };
+  const havuzu = await calistir(["soz_gecmisi"]);
+  assert.deepEqual([havuzu.liste.length, havuzu.deneme], [3, 3]);
+  // Hazırdakinin sözlerini ve başlığını tekrarlayan ikinci senaryo havuza girmez.
+  assert.equal((await calistir([])).liste.length, 1);
   const dolu = hazirKur({ kv: { hazir_rastgele: JSON.stringify({ gun: new Date().toISOString().slice(0, 10), deneme: 9, liste: [] }) } });
   await zaman(dolu);
   assert.equal(dolu.kayit.groq.length, 0);
