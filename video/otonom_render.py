@@ -289,16 +289,19 @@ _KISI = (r"(?:he|she|they|(?:(?:the|an?|one|two|three|another)\s+)?(?:(?!(?:the|
          r"programmer|waiter|waitress|watchmaker|librarian|miner|diver|runner|athlete|thief|hero|heroine)s?))\b(?!['’])")
 
 
-def kosuyor(metin: str) -> bool:
-    """Wan metninin ilk cümlesinde gerçekçi bir insan koşuyor mu? Koşan suysa, köpekse ya da trense, plan yakınsa veya görüntü çizimse hayır."""
+def insan_yapiyor(metin: str, fiil: str) -> bool:
+    """Wan metninin ilk cümlesinde işi (fiil deseni) yapan bir insan mı? Koşan suysa, köpekse ya da trense hayır."""
     h = otonom_hareket
-    if CIZIM.search(metin) or re.search(r"\bclose-up", metin, re.I):
-        return False
     adlar = [re.escape(m[1]) + r"\b" for m in re.finditer(r"\b([A-ZÇĞİÖŞÜ]\w+) is an? ([^.]*)", metin) if h._INSAN.search(m[2])]     # "Selin is a young woman"
     ozne = "(?:" + "|".join([_KISI, *adlar]) + ")"
     ilk = h._YAN.split(h._SAHTE_HIZ.sub(" ", (h._cumleler(metin) or [""])[0]))[0]
-    return bool(re.match(rf"(?:[^,]*,\s*)?{ozne}(?:\s+(?:in|with|from|wearing|carrying|holding)\b[^,]*?|,[^,]*,|[^,]*,?\s(?:and|then))?(?:\s+(?:\w+ly|then|now|still))?\s+{_KOSU}",
+    return bool(re.match(rf"(?:[^,]*,\s*|(?:suddenly|then|now|finally)\s+)?{ozne}(?:\s+(?:in|with|from|wearing|carrying|holding)\b[^,]*?|,[^,]*,|[^,]*,?\s(?:and|then))?(?:\s+(?:\w+ly|then|now|still))?\s+(?:{fiil})",
                          ilk, re.I))
+
+
+def kosuyor(metin: str) -> bool:
+    """İlk cümlede gerçekçi bir insan koşuyor mu? Plan yakınsa veya görüntü çizimse hayır."""
+    return not (CIZIM.search(metin) or re.search(r"\bclose-up", metin, re.I)) and insan_yapiyor(metin, _KOSU)
 
 
 def ilk_kare_yumusatici(transformer) -> dict:

@@ -317,9 +317,10 @@ def son_nefes(ses: np.ndarray, kesmeler: list[float]) -> np.ndarray | None:
 
 
 def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0,
-             parca_promptlari: list[str] = ()) -> str:
+             parca_promptlari: list[str] = (), klipler: list[str] = ()) -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
-    parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir."""
+    parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir.
+    klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak)."""
     import muzik_kutuphanesi as mk
     import sfx_miks as sm
 
@@ -344,6 +345,14 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
             bilgi += ", ortam " + "+".join(dict.fromkeys(a for s in ortam for a, _, _ in s))
     except Exception as exc:        # ortam sesi süstür: kayıt eksik ya da bozuksa video onsuz çıkar
         bilgi += f", ortam sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
+    try:
+        import otonom_ayak
+        adim, ozet = otonom_ayak.adimlar(list(parca_promptlari), list(klipler), yer.uzatma, PARCA_SN, lambda yol: (mk.oku(yol), SR))
+        if adim:
+            mix = mix + otonom_ayak.iz(ses, adim, SR, mk.oku, tohum)
+        bilgi += f", ayak sesi: {ozet}" if ozet else ""
+    except Exception as exc:        # ortam sesi gibi: hatası videoyu düşürmez
+        bilgi += f", adım sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
     # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın (sesin kesmeden 0,3 sn öncesine kadarki başı duyulmayacak kadar kısık)
     sessiz = [k for k in (sahne_kesmeleri if nefes is None else sahne_kesmeleri[:-1])
               if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + sm.GECIS_SON) * SR)]) > 0.01)]

@@ -1,0 +1,42 @@
+[
+ {
+  "dosya": "tas.opus",
+  "tur": "tas",
+  "ornek": 20,
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_15500_18049",
+  "ad": "Petra Kapš / Valvasorjeva ulica, Maribor, walking",
+  "yukleyen": "Petra Kapš",
+  "beyan": "licenseurl: https://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ },
+ {
+  "dosya": "cakil.opus",
+  "tur": "cakil",
+  "ornek": 20,
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_59302_68062",
+  "ad": "Peter Cusack / Footsteps in the damp sandy gravel of the St Magnikirche precinct",
+  "yukleyen": "Peter Cusack",
+  "beyan": "licenseurl: https://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ },
+ {
+  "dosya": "orman.opus",
+  "tur": "orman",
+  "ornek": 20,
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_14374_16728",
+  "ad": "Frank Schulte / Tandel, forest walk",
+  "yukleyen": "Frank Schulte",
+  "beyan": "licenseurl: https://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ },
+ {
+  "dosya": "kar.opus",
+  "tur": "kar",
+  "ornek": 14,
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_70982_82777",
+  "ad": "isaiahbowenkarlyn / Snow Crunching on Frozen Lake",
+  "yukleyen": "isaiahbowenkarlyn",
+  "beyan": "licenseurl: https://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ }
+]
