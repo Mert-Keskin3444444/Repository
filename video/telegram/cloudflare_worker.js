@@ -800,7 +800,7 @@ const anilmayanHayvan = (hikaye, goruntu) => {
 };
 // "Lira grips the crystal": çizen model Lira'nın kim olduğunu bilmez, sahnede kahramanın adı değil ne olduğu yazılır.
 const ADLI = /\s+(?:named|called)\s+(\p{Lu}\p{L}*)(?:\s+\p{Lu}\p{L}*)*/u;
-const TALIMAT_SOZU = /,?\s*(?:as\s+)?(?:the|its|his|her)\s+(?:only|single|one|sole)\s+saturated\s+(?:hue|colou?r|accent)\b|\s+as\s+(?:an?|the|its|his|her)\s+(?:\w+\s+)?(?:unique|identifying|distinctive|distinguishing)\s+(?:mark\w*|feature|detail|trait)\b/gi; // istemin sözü tarife sızıyor
+const TALIMAT_SOZU = /,?\s*(?:(?:as|which\s+(?:is|are)|being)\s+)?(?:the|its|his|her)\s+(?:only|single|one|sole)\s+saturated\s+(?:hue|colou?r|accent)(?:\s+(?:detail|accent|element|note|point))?\b|\s+as\s+(?:an?|the|its|his|her)\s+(?:\w+\s+)?(?:unique|identifying|distinctive|distinguishing)\s+(?:mark\w*|feature|detail|trait)\b/gi; // istemin sözü tarife sızıyor
 // Kahraman tarifi her sahnede aynen geçer; içindeki sürekli hareket ("four flippers moving rhythmically") duran sahneyle çelişir.
 const TARIF_HAREKETI = /\s+(?:moving|paddling|flapping|swaying|twitching|wagging|fluttering|swishing|flicking)(?:\s+\w+ly)?(?=[,.;]|$|\s+and\b)/gi;
 const adsiz = (metin, ad, tarif) =>

@@ -922,6 +922,9 @@ test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün ka
   assert.match(is.sahne_promptlari[1], /camera pulls back\. /);
   assert.doesNotMatch(is.sahne_promptlari.join(" "), /Lira|\bcat\b|cloak|boots|whiskers|photons|molten/);
   assert.doesNotMatch(son, /insan bedeni/);
+  // İstemin renk kuralı tarife sızıyor.
+  const eldiven = await uret((p) => { p.karakter = "A man in his late 20s with short dark hair, a navy blue parka and bright neon orange gloves which are his single saturated color detail."; for (const x of p.sahneler) x.prompt = x.prompt.replaceAll("It walks", "He walks"); });
+  assert.match(eldiven.is.karakter, /bright neon orange gloves$/);
   // İnsanın adı da düşer, bıyığı kalır; kedi kedidir.
   const kadin = await uret((p) => { p.karakter = "A young woman named Selin with black hair, wearing a red coat, about as tall as a horse"; for (const x of p.sahneler) x.prompt = x.prompt.replace("It walks", "Selin runs"); });
   assert.match(kadin.is.karakter, /^A young woman with black hair, wearing a red coat, man-high/);
