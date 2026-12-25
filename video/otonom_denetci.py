@@ -124,7 +124,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55,
-        "gorunum": 0.40, "yas": 0.45}
+        "gorunum": 0.40, "yas": 0.60}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -347,7 +347,7 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
 
 
 # "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). Otuzlu, kırklı yaşlar sorulmaz: model
-# aradaki yaşı ayıramaz. Doğru yaşta 0,78-0,96, yanlış yaşta 0,27-0,38.
+# aradaki yaşı ayıramaz. On üç karede doğru yaşta 0,78-0,97, yanlış yaşta 0,27-0,56.
 YAS = "Does the person in this image look {} years old?"
 _GENC = re.compile(r"\bin (?:his|her|their) (?:(?:early|mid|late)[- ])?(?:20s|twenties|teens)\b|\b(?:teen(?:age[rd]?)?|(?:1\d|2\d)[- ]years?[- ]old|aged? (?:1\d|2\d))\b|"
                    r"\byoung (?:[\w-]+ ){0,2}?(?:man|woman|lady|adult|soldier|fisherman|farmer|mother|father)\b", re.I)
