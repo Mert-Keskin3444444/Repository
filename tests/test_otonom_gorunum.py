@@ -200,7 +200,7 @@ def test_kapak_karesi_yazinin_sahnesinden_secilir(tmp_path, monkeypatch):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=90x160:d=2:r=24", "-f", "lavfi", "-i",
                     "color=blue:s=90x160:d=4:r=24", "-filter_complex", "concat=n=2:v=1", v], check=True)
     yer = k.yazi_yeri
-    monkeypatch.setattr(k, "yazi_yeri", lambda kare: secilen.append(kare.mean((0, 1)).argmax()) or yer(kare))
+    monkeypatch.setattr(k, "yazi_yeri", lambda kare, *_: secilen.append(kare.mean((0, 1)).argmax()) or yer(kare))
     sahneler = [(0, 2, "Kapı paslı ve ağır."), (2, 6, "Dalganın tepesi göründü.")]
     for yazi, mavi in (("DALGAYI DURDUR", True), ("KAPI KİLİTLİ", False)):
         assert k.uret(v, yazi, str(tmp_path / "k.jpg"), sahneler=sahneler)
@@ -208,6 +208,58 @@ def test_kapak_karesi_yazinin_sahnesinden_secilir(tmp_path, monkeypatch):
     # Yazının sahnesi yalnız kapak dışı son çeyrekteyse eski seçim sürer
     assert k.uret(v, "DALGAYI DURDUR", str(tmp_path / "k.jpg"), sahneler=[(0, 5, "Kapı."), (5, 6, "Dalganın tepesi.")])
     assert secilen[-1] == secilen[-2]
+
+
+def _secilen(tmp_path, monkeypatch, n=40, **ek):
+    """uret'in seçtiği saniye: kare numarası karenin kendisine yazılır, son kareler hep daha canlıdır."""
+    kareler, secilen = np.zeros((n, 16, 9, 3), np.uint8), []
+    kareler[..., 0] = np.arange(n)[:, None, None]
+    monkeypatch.setattr(k, "_kareler", lambda *_: kareler)
+    monkeypatch.setattr(k, "puanla", lambda x: np.arange(len(x)) / 10.0)
+    monkeypatch.setattr(k, "yazi_yeri", lambda kare, yuz=None: secilen.append((int(kare[0, 0, 0]) / k.ORNEK_FPS, yuz)) or (0., .56, 1., .85))
+    monkeypatch.setattr(k.subprocess, "check_output", lambda *a, **_: "72x128")
+    monkeypatch.setattr(k.subprocess, "run", lambda c, **_: Path(c[-1]).write_bytes(b"x"))
+    assert k.uret("v", "KAPIYI AÇ", str(tmp_path / "k.jpg"), **ek)
+    return secilen[-1]
+
+
+def test_kapakta_kahramanin_yuzu_gorunur(tmp_path, monkeypatch):
+    """Kapak yazısının sözü çoğu kez omuz üstünden çekilen ilk sahnededir: Selin ve Lira kapağında kahramanın sırtı görünüyordu."""
+    sahneler = [(0, 5, "Kapıyı zorluyordu."), (5, 10, "Işık söndü.")]
+    yuz = [.5, .3, .2, .95, 1.0]
+    dolu = [[yuz] if 20 <= i < 24 else [] for i in range(40)]
+    assert _secilen(tmp_path, monkeypatch, sahneler=sahneler)[0] == 4.5                     # yüz ölçülemezse eski kural
+    assert _secilen(tmp_path, monkeypatch, sahneler=sahneler, yuzler=dolu) == (5.75, yuz)
+    assert _secilen(tmp_path, monkeypatch, sahneler=sahneler, yuzler=[[yuz]] * 40)[0] == 4.5           # ikisi de varsa yazının sahnesi
+    buyuk = [[[.5, .3, .3, .95, 1.0]] if i in (8, 9) else [[.5, .3, .08, .95, .1]] for i in range(40)]
+    assert _secilen(tmp_path, monkeypatch, yuzler=buyuk)[0] == 2.25                         # iri ve karşıdan görünen yüz öne geçer
+    assert _secilen(tmp_path, monkeypatch, sahneler=sahneler, yuzler=dolu, disla=[(5, 6)])[0] == 4.5   # ara plandan seçilmez
+
+
+def test_insan_yuzu_yoksa_kamera_cumlesine_bakilir(tmp_path, monkeypatch):
+    cekimler = [(0, 5, 0.0), (5, 10, 1.0)]
+    sahneler = [(0, 5, "Kapıyı zorluyordu.")]
+    tek = [[[.5, .3, .2, .9, 1.0]]] + [[]] * 39                # tek karelik yanlış bulgu yüz sayılmaz
+    for yuzler in ((), tek):
+        an, yuz = _secilen(tmp_path, monkeypatch, sahneler=sahneler, yuzler=yuzler, cekimler=cekimler)
+        assert 5.25 <= an <= 7 and yuz is None                 # kahraman sonradan sırtını dönebilir: sahnenin başından
+
+
+def test_cekim_puani_omuz_ustunu_ve_ayrintiyi_eler():
+    bas, son = "A small green dragon with curved horns. A deep stone cave lit by crystals.", "Epic film look."
+    kamera = ("Over-the-shoulder tracking shot, low angle.", "Close-up shot, 85mm lens.", "Waist-up medium shot, steady camera, waves crash behind it.",
+              "Macro insert shot of the crystal.", "Medium shot, the camera follows close behind it.", "Wide shot from behind.")
+    p = k.cekim_puani([f"{bas} It pushes the stone door number {i}. {c} {son}" for i, c in enumerate(kamera)])
+    assert [p[0], *p[3:]] == [0.0] * 4 and p[1] > p[2] >= .5
+    assert k.cekim_puani(["Bir adam."]) and k.cekim_puani([]) == []
+
+
+def test_yuz_puani_ve_yatay_yazi_yeri():
+    assert k.yuz_puani([], True) == k.yuz_puani([[.5, .3, .05, .9, 1]], True) == k.yuz_puani([[.5, .6, .2, .9, 1]], True) == 0
+    assert k.yuz_puani([[.5, .6, .2, .9, 1]], False) > k.yuz_puani([[.5, .6, .2, .9, 0]], False) >= .5
+    x = np.full((90, 160, 3), 90, np.uint8)
+    x[:, 80:] = np.random.default_rng(0).integers(0, 255, (90, 80, 3), np.uint8)
+    assert k.yazi_yeri(x)[0] < .1 and k.yazi_yeri(x, [.25, .4, .4, .9, 1])[0] > .4          # sakin yarıda yüz varsa yazı öbür yarıya
 
 
 def test_neonda_soylenen_kelime_oncekinin_sonuklugunu_devralmaz(tmp_path):

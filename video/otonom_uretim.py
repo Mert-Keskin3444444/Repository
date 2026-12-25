@@ -433,6 +433,21 @@ def kelime_hizalari(satirlar, metinler, klasor, calistir, notlar) -> list:
     return hiza
 
 
+def kapak_yuzleri(video: str, klasor: str, calistir) -> list:
+    """Kapak kahramanın yüzünün göründüğü kareden seçilsin diye yüzleri ölçer (otonom_kapak.yuzleri_olc). Ölçülemezse boş: kapak sahnelerin
+    kamera cümlesine göre seçilir."""
+    sonuc, cikti = Path(klasor, "kapak_yuz.json"), ""
+    for py in dict.fromkeys(p for p in GPU_PYTHONLARI if os.path.exists(p)):         # hepsinde cv2 olmayabilir
+        try:
+            rc, cikti = calistir([py, str(KOK / "otonom_kapak.py"), "--yuz", video, str(sonuc)], 300, {"CUDA_VISIBLE_DEVICES": ""})
+            if rc == 0:
+                return json.loads(sonuc.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            cikti = f"{type(exc).__name__}: {exc}"
+    print(f"[kapak] yüzler ölçülemedi: {cikti[-200:]}", flush=True)
+    return []
+
+
 def altyazi_kelimeleri(satirlar, metinler, yer: oa.Yerlesim, hizalar=()) -> list[tuple[float, float, str]]:
     """Bilinen metinden kelime zamanları (Whisper'ın yanlış duyduğu kelimeler ekrana yazılmasın). hizalar: kelime_hizalari.
     Hizalanamayan satırda harfler yalnız gerçekten konuşulan anlara yayılır: anlatıcı susunca yazı da bekler, ileri kaçmaz."""
@@ -568,6 +583,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     asama("1/2 60 fps ve son kurgu yapılıyor")
     birlesik = os.path.join(klasor, "birlesik.mp4")
     kesmeler = birlestir(parcalar, yer.uzatma, birlesik, aralar)
+    yuz_isi = ThreadPoolExecutor(1).submit(kapak_yuzleri, birlesik, klasor, calistir) if kapak else None      # işlemcide, kartı bekletmez
     ara_anlari = [(no * PARCA_SN + kurgu_.BAS_SN, no * PARCA_SN + kurgu_.BAS_SN + kurgu_.SURE_SN) for no, _ in aralar]
     coz = cozunurluk_bul(res)
     goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar, kesmeler,
@@ -595,9 +611,12 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     try:                                # yazısız görüntüden: altyazı kapağa karışmaz. Kapak hatası videoyu düşürmez.
         rozet = f"{int(dizi['bolum'])}. Bölüm" if dizi and dizi.get("bolum") else ""
         anlar_ = [b * yer.uzatma for b in baslar] + [yer.sure]
+        cekim = otonom_kapak.cekim_puani(render.parca_promptlari(prompt, parca))
         otonom_kapak.uret(goruntu, kapak, out + ".kapak.jpg", renk_, rozet, olcum=birlesik,
-                          sahneler=list(zip(anlar_, anlar_[1:], metinler)), disla=[(a * yer.uzatma, b * yer.uzatma) for a, b in ara_anlari])
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                          sahneler=list(zip(anlar_, anlar_[1:], metinler)), disla=[(a * yer.uzatma, b * yer.uzatma) for a, b in ara_anlari],
+                          yuzler=yuz_isi.result() if yuz_isi else (),
+                          cekimler=[(i * PARCA_SN * yer.uzatma, (i + 1) * PARCA_SN * yer.uzatma, p) for i, p in enumerate(cekim)])
+    except Exception as exc:
         notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
     dizi_gorselini_sakla(dizi, klasor, notlar)
     shutil.rmtree(klasor, ignore_errors=True)
