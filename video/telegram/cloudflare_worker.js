@@ -648,7 +648,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
     ...KONUSMA_KURALLARI,
   ].join("");
@@ -997,11 +997,15 @@ function ikinciKisi(ikinci, karakter) {
 // Olayın ana nesnesi: kare kodu (otonom_kareler.py NESNE) tek görselini bu cümleden çizer ve onu anan her sahneye referans verir;
 // yalnız adı yazılan banka kartı bir sahnede banknot, ötekinde ışıklı levha çiziliyordu. Cümle her sahnede aynıdır, bu yüzden
 // olayla değişen hâli (yanık, açık, kırık) taşımaz.
-const NESNE_HALI = /\b(?:(?:un)?lit|burning|blazing|glowing|extinguished|open(?:ed)?|closed|shut|broken|shattered|empty|full|taut|slack|held|clutched|gripped|stretched|hanging|resting|lying)\b/i;
+const NESNE_HALI = /\b(?:(?:un)?lit|burning|blazing|glowing|extinguished|open(?:ed)?|closed|shut|broken|shattered|empty|full|taut|slack|held|clutched|gripped|stretched|hanging|dangling|suspended|floating|hovering|levitating|resting|lying)\b/i;
 // "a gray canvas stretched over its front half" olayın hâli değil eşyanın biçimidir: finalin izi çoğu zaman bu örtüdür.
 const ORTU = /\b(?:canvas|tarp\w*|cloth|cover|blanket|sheet|netting)\b(?:\s+\w+){0,2}?\s+(?:stretched|taut|resting|lying|hanging)\b|\b(?:stretched|taut)\s+(?:[\w-]+\s+){0,2}(?:canvas|tarp\w*|cloth|cover|blanket|sheet|netting)\b/gi;
-function anaNesne(nesne, karakter) {
-  const ad = tekSatir(nesne?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
+// "The hanging stone, ... dangling from the bridge's central arch": taş, konuda yokken altı karenin altısında ipte asılı çizildi (3fx2t8g5).
+const ASILI_AD = /^(?:hanging|dangling|suspended|floating|hovering|levitating)\s+(?!(?:[\w-]+\s+)?(?:lamp|lantern|light|bulb|chandelier|candle|sign|basket|bell|cage|bridge|rope|chain|plant|garden|curtain|mirror|swing|scale)s?\b)/i;
+const HAVADA_KONU = /(?<!\p{L})(?:asılı|havada|uçan|süzül|yüzen|sallan|sark)/u;
+function anaNesne(nesne, karakter, konu = "") {
+  const tamAd = tekSatir(nesne?.ad).replace(/^(?:the|an?)\s+/i, "").replace(/[^\w' -]/g, "").trim();
+  const ad = HAVADA_KONU.test(konu.toLocaleLowerCase("tr")) ? tamAd : tamAd.replace(ASILI_AD, "");
   const tarif = parcaAt(boyaCevir(tekSatir(nesne?.tarif)).replaceAll("|||", " ").replace(/[.!?]+(?=\s|$)/g, ","), (x) => NESNE_HALI.test(x.replace(ORTU, ""))).replace(/[.,\s]*$/, "").replace(GORUNUS_DEGIL, "").trim();
   const son = ad.split(/\s+/).at(-1);
   if (!ad || kelimeSay(ad) > 4 || kelimeSay(tarif) < 5 || new RegExp(`\\b${son}\\b`, "i").test(tarifBasi(karakter))) return null;
@@ -1883,7 +1887,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   if (baslik.length < BASLIK_ENAZ || aciklama.length < ACIKLAMA_ENAZ || yorum.length < YORUM_ENAZ) return null;
   if (ham.length < sahneSayisi) return null;
   const ikinci = ikinciKisi(p?.ikinci, karakter);
-  const esya = anaNesne(p?.nesne, karakter);
+  const esya = anaNesne(p?.nesne, karakter, konu);
   const konusanlar = konusanlariKur(ham.slice(0, sahneSayisi), karakter, ikinci && oteki);
   const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, tekSatir(p?.ikinci?.ad));
   ham.slice(0, sahneSayisi).forEach((x, i) => { x.prompt = yonDuzelt(x.prompt, yerler[i] || dunya); });

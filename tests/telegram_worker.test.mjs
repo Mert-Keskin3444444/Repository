@@ -2706,6 +2706,22 @@ test("dizi bölümünde final sondan ikinci sözde, merak son sözde kalır; etk
   assert.deepEqual((await uret(SECIM, [ILK, "Bekçi merdivenleri koşarak çıktı, nefesi kesilmişti!", "Önünde iki kapı duruyordu, zaman daralıyordu."])).is.kusurlar, []);
 });
 
+test("konu havada demiyorsa ana nesne asılı yazılmaz: köprünün taşı altı karede ipte sallandı", async () => {
+  const kare = async (ad, tarif, konu = "köprünün çatlayan taşı") => {
+    const p = { ...paket(3), nesne: { ad, tarif } };
+    const son = ad.split(" ").at(-1);
+    p.sahneler.forEach((x) => { x.prompt = `It drags the ${son} toward the door. ${x.prompt}`; });
+    const b = kur({ groq: () => p });
+    await b.dokun(`/uret ${konu}`);
+    return b.kuyruk()[0].sahne_promptlari[0].match(/Key object: [^.]*/)?.[0];
+  };
+  const TAS = "a single ancient sandstone fragment, weathered and cracked, dangling from the bridge's central arch";
+  assert.equal(await kare("the hanging stone", TAS), "Key object: the stone, a single ancient sandstone fragment, weathered and cracked");
+  assert.match(await kare("the hanging stone", TAS, "havada asılı duran taş"), /^Key object: the hanging stone, /);
+  // Asılı durmak eşyanın kendi biçimiyse ad kalır.
+  assert.match(await kare("the hanging brass lamp", "a small dented brass lamp with a round red glass shade"), /^Key object: the hanging brass lamp, /);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
