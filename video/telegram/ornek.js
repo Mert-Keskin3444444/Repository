@@ -1,5 +1,5 @@
 // Anlatıcı tonuna göre baştan sona çözülmüş örnek hikâyeler. Kural listesinden çok daha iyi anlaşılıyor: olay ile söz ayrı şey söyler,
-// son söz ipucunu açıklar. İstekte yalnız biri gider.
+// son söz ipucunu açıklar, her basamak yeni bir şey öğretir. İstekte yalnız biri gider.
 const ORNEKLER = {
   sinematik: {
     konu: "Yaşlı postacı selde çöken köprüden geri döner",
@@ -9,6 +9,7 @@ const ORNEKLER = {
       final: "Aslında çantasını üç yavru kediye yer açmak için boşaltmıştı", ipucu: "Omzundaki bomboş posta çantası", yanilgi: "İzleyici onun aklını yitirdiğini, boş bir eve boşuna döndüğünü sanır",
       soru: "Çantasını neden boşalttı?", bedel: "Geç kalırsa su evdeki canlıları alacak", donus: "Eve girdiği anda köprü arkasında tamamen çöker",
     },
+    basamaklar: ["Postacı herkes kaçarken çöken köprüye geri koşuyor", "Gittiği ev boş, üstelik bütün mektupları suya atmış", "Kurtardığı, çantasına sığdırdığı üç yavru kedi"],
     sahneler: [
       { olay: "Yaşlı postacı, tahtaları suya düşen köprüde bomboş çantasını göğsüne bastırıp karşı kıyıya doğru koşar.", seslendirme: "Köprü çökerken herkes kaçıyordu, yalnız yaşlı postacı geri koştu!" },
       { olay: "Köprü arkasında çökerken postacı beline kadar yükselen suyu yara yara karanlık evin kapısına ulaşır.", seslendirme: "O evde yıllardır kimse yaşamıyordu, peki çantasındaki mektupları neden suya atmıştı?" },
@@ -25,6 +26,7 @@ const ORNEKLER = {
       final: "Aslında izleri bırakan, yavrusuna balık taşıyan bir su samuruydu", ipucu: "Islak izlerin yanında parlayan küçük pullar", yanilgi: "İzleyici otelde bir hayaletin gezdiğini sanır",
       soru: "İzler neden hep aynı kapıda bitiyor?", bedel: "Yakalayamazsa sabah işinden kovulacak", donus: "Son lamba sönerken kapının ardından bir şıpırtı gelir ve kapı aralanır",
     },
+    basamaklar: ["Kilitli otelde geceleri biri geziyor", "İzler hep aynı kapalı kapıda bitiyor, temizlikçi o kapıyı zorluyor", "Gezen, yavrusuna balık taşıyan bir su samuru"],
     sahneler: [
       { olay: "Genç temizlikçi, karanlık mermer koridorda önünde uzayan ıslak izlerin peşinden el feneriyle koşar, izlerin yanında pullar parlar.", seslendirme: "Kapıların hepsi kilitliydi, ama içeride biri geziyordu!" },
       { olay: "Temizlikçi, arkasında sönen lambalardan kaçarak merdiveni iner ve izlerin bittiği ağır kapıyı omzuyla iter.", seslendirme: "İzler neden her gece bu kapının önünde birden bitiyordu?" },
@@ -41,6 +43,7 @@ const ORNEKLER = {
       final: "Aslında yıldız sandığı ışık, onu arayan annesinin feneriydi", ipucu: "Işığın bir sağa bir sola sallanması", yanilgi: "İzleyici yıldızın ondan kaçtığını sanır",
       soru: "Yıldız neden hep kıpırdıyor?", bedel: "Işığı kaybederse karanlık ormanda tek başına kalacak", donus: "Işık birden durur ve ona doğru koşmaya başlar",
     },
+    basamaklar: ["Küçük ayı gökten düşen yıldızı yakalamak istiyor", "Yıldız kaçar gibi kıpırdıyor, o yine de tepeye tırmanıyor", "Yıldız sandığı, onu arayan annesinin feneri"],
     sahneler: [
       { olay: "Küçük ayı yavrusu, ağaçların arasında sallanan altın ışığa doğru karları savurarak dört ayak üstünde koşar.", seslendirme: "Küçük ayı, gökten düşen yıldızı yakalamaya yemin etti!" },
       { olay: "Karnına kadar kara gömülen yavru dik tepeye pençeleriyle tırmanırken altın ışık birden ona doğru iner.", seslendirme: "Ama yıldız durmadan kıpırdıyordu, yoksa ondan mı kaçıyordu?" },
@@ -57,6 +60,7 @@ const ORNEKLER = {
       final: "Aslında eşi, ayaklarının üstünde hiç görmediği yavrusunu ısıtıyordu", ipucu: "Denizden balıkla dolu, şişkin karnıyla dönmesi", yanilgi: "İzleyici yalnız eşini doyurmaya döndüğünü sanır",
       soru: "Karnındaki balığı kimin için saklıyor?", bedel: "Geç kalırsa bekleyenler açlığa dayanamayacak", donus: "Sürü aralanır, tek bir penguen yerinden kıpırdamadan ona seslenir",
     },
+    basamaklar: ["Dişi penguen karnındaki balığı yemeden saklıyor", "Binlerce penguenin arasında tek bir sesi arıyor", "Eşi, hiç görmediği yavrusunu ayaklarında ısıtıyor"],
     sahneler: [
       { olay: "Şişkin karnıyla dişi penguen, yüzüne çarpan kar fırtınasında buzun üstünde iki yana sallanarak hızla yürür.", seslendirme: "Denizden dönüyor, karnındaki balığı kimin için saklıyor?" },
       { olay: "Dişi penguen, sırt sırta vermiş binlerce penguenin arasına dalar ve omuzlarıyla kendine yol açar.", seslendirme: "Binlerce penguen birbirine benziyor, ama o tek bir sesi arıyor!" },
@@ -73,6 +77,7 @@ const ORNEKLER = {
       final: "Aslında kalın taban, bir bacağı kısa doğan küçük kız içindi", ipucu: "Tabanı eşinden çok daha kalın tek ayakkabı", yanilgi: "İzleyici ustanın gözlerinin artık görmediğini sanır",
       soru: "Bir tabanı neden kalın yaptı?", bedel: "Yetişemezse bütün emeği molozun altında kalacak", donus: "Duvar yıkılırken ayakkabıları kapıp yağmura fırlar",
     },
+    basamaklar: ["Kunduracı yıkılacak dükkânında hâlâ dikiş dikiyor", "Bir tabanı kalın yapmış, onu kurtarmak için yağmura fırlıyor", "Kalın taban, bir bacağı kısa doğan küçük kız için"],
     sahneler: [
       { olay: "Yaşlı kunduracı, sarsılan boş dükkânında tabanı eşinden kalın küçük bir ayakkabıya var gücüyle çekiç vurur.", seslendirme: "Dükkânı birazdan yıkılacaktı, o hâlâ son çifti dikiyordu!" },
       { olay: "Arkasında duvar yıkılırken kunduracı ayakkabıları göğsüne bastırıp yağmurlu dar sokaktan yukarı koşar.", seslendirme: "Bir tabanı kalın yapmıştı, yoksa gözleri artık görmüyor muydu?" },
@@ -89,6 +94,7 @@ const ORNEKLER = {
       final: "Aslında kaz gelinindi, uyuyakalan damadı düğüne getiriyordu", ipucu: "Kazın boynuna bağlı beyaz tül kurdele", yanilgi: "İzleyici kazı arsız bir hırsız sanır",
       soru: "Kaz bu kadar aceleyle nereye gidiyor?", bedel: "Yüzük giderse tören yapılamayacak", donus: "Kaz birden durur ve yüzüğü birinin avucuna bırakır",
     },
+    basamaklar: ["Damadın yüzüğünü bir kaz çalmış", "Damat hızlandıkça kaz da hızlanıyor, bir acelesi var", "Kaz gelininmiş, damadı düğüne getirmiş"],
     sahneler: [
       { olay: "Pijamalı damat, gagasında altın yüzükle kaçan beyaz kurdeleli kazın peşinden pazar tezgâhlarının arasında koşar.", seslendirme: "Yüzüğü bir kaz çaldı, üstelik dönüp özür bile dilemedi!" },
       { olay: "Damat yuvarlanan karpuzların üstünden atlar, çamura kapaklanır ve kayarak kazın kuyruğuna uzanır.", seslendirme: "O hızlandıkça kaz da hızlandı, yoksa bir yere mi geç kalmıştı?" },
@@ -105,6 +111,7 @@ const ORNEKLER = {
       final: "Aslında altın çizgiler, kâsenin içinde bir ağaç resmi oluşturuyordu", ipucu: "Parçaların dibindeki kök gibi ince çatlaklar", yanilgi: "İzleyici ustanın kırığı saklayamadığını sanır",
       soru: "Çatlakları neden gizlemiyor?", bedel: "Bir parça kayarsa kâse bir daha tutmayacak", donus: "Usta kâseyi pencereye doğru çevirir, ışık çizgilere vurur",
     },
+    basamaklar: ["Usta paramparça kâsenin tek parçasını bile atmıyor", "Çatlakları gizlemek yerine altınla dolduruyor", "Altın çatlaklar kâsede bir ağaç oluyor"],
     sahneler: [
       { olay: "Çömlek ustası dizlerinin üstünde, taş zemine saçılmış mavi kâse parçalarını iki eliyle avucuna toplar.", seslendirme: "Kâse paramparça olmuştu, ama usta tek bir parçayı bile atmadı." },
       { olay: "Usta öne eğilip parçaları birbirine bastırır, aralarından taşan altın rengi reçine ince çizgiler hâlinde akar.", seslendirme: "Her çatlağı parlak altınla doldurdu, kırıkları neden saklamıyordu?" },
@@ -121,6 +128,7 @@ const ORNEKLER = {
       final: "Aslında balonu aşağı çeken, içinde durduğu ağır sepetti", ipucu: "Kayalara sürtünen ağır demir sepet", yanilgi: "İzleyici pilotun korkudan aklını yitirdiğini sanır",
       soru: "Ayağının altını neden kesiyor?", bedel: "Yükselemezse balon kayalarda parçalanacak", donus: "Son halat kopar ve pilot tek bir ipte asılı kalır",
     },
+    basamaklar: ["Pilot kendi balonunun halatlarını kesiyor", "Bastığı sepeti yok edip boşlukta tek ipe asılıyor", "Balonu aşağı çeken o sepetmiş, pilot dağı aşıyor"],
     sahneler: [
       { olay: "Kadın pilot, kayalara sürtünen demir sepetin kenarına çıkıp sepeti balona bağlayan kalın halata baltayla vurur.", seslendirme: "Balon kayalara sürükleniyordu, pilot ise kendi halatlarını kesiyordu!" },
       { olay: "Son halat kopar, pilot baltayı bırakıp iki eliyle balondan sarkan ipe asılır ve boşlukta savrulur.", seslendirme: "Altında yüzlerce metre boşluk vardı, peki basacak yerini neden yok etmişti?" },
@@ -141,7 +149,7 @@ const DOGA_KURGUSU = ({ final_adaylari, final, kahraman, amac, engel, ...son }) 
 export function ornekHikaye(ton, tarz) {
   const doga = tarz === "doga";
   const ad = doga ? "belgesel" : [ton, TARZ_ORNEGI[tarz], "sinematik"].find((x) => x && Object.hasOwn(ORNEKLER, x));
-  const { konu, kurgu, sahneler, acilis, baslik } = ORNEKLER[ad];
+  const { konu, kurgu, basamaklar, sahneler, acilis, baslik } = ORNEKLER[ad];
   const acilis_adaylari = [sahneler[0].seslendirme, ...acilis];
-  return `ÖRNEK (yalnız düzenini ve ritmini al; konusunu, kişilerini, cümlelerini kopyalama). Konu: "${konu}"\n${JSON.stringify({ kurgu: doga ? DOGA_KURGUSU(kurgu) : kurgu, acilis_adaylari, anlatici: (doga && ton) || ad, sahneler, baslik })}\n\n`;
+  return `ÖRNEK (yalnız düzenini ve ritmini al; konusunu, kişilerini, cümlelerini kopyalama). Konu: "${konu}"\n${JSON.stringify({ kurgu: doga ? DOGA_KURGUSU(kurgu) : kurgu, basamaklar, acilis_adaylari, anlatici: (doga && ton) || ad, sahneler, baslik })}\n\n`;
 }
