@@ -54,7 +54,8 @@ def _http_json(url: str, method: str = "GET", payload: dict | None = None, heade
         hdrs["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        govde = resp.read().decode("utf-8")
+    return json.loads(govde) if govde.strip() else {}       # silinen pod için RunPod boş 204 döner
 
 
 def _pick_python() -> str:
@@ -201,25 +202,32 @@ def diskteki_isler() -> list[dict]:
     return isler
 
 
+def _runpod_v2(yol: str, method: str = "GET", payload: dict | None = None) -> dict:
+    return _http_json(f"https://api.runpod.io/v2/{yol}", method=method, payload=payload, headers={"Authorization": f"Bearer {RUNPOD_API_KEY}"})
+
+
+def _runpod_graphql(sorgu: str, **degiskenler) -> dict:
+    """RunPod'un eski yolu: 2027 başında kapanacak (docs.runpod.io/sdks/graphql/configurations). v2 yanıt vermezse yedektir."""
+    yanit = _http_json(f"https://api.runpod.io/graphql?api_key={RUNPOD_API_KEY}", method="POST", payload={"query": sorgu, "variables": degiskenler})
+    if yanit.get("errors"):         # GraphQL hatası HTTP 200 ile gelir
+        raise RuntimeError(str(yanit["errors"][0].get("message")))
+    return yanit.get("data") or {}
+
+
 def terminate_self_pod() -> bool:
     """Pod konteynerini siler (esp5gmxb9r ag diskine DOKUNMAZ). Silinemezse durdurmayi dener."""
     if not RUNPOD_API_KEY or not RUNPOD_POD_ID:
         return False
-    for query in (
-        "mutation($id: String!) { podTerminate(input: { podId: $id }) }",
-        "mutation($id: String!) { podStop(input: { podId: $id }) { id desiredStatus } }",
-    ):
-        try:
-            yanit = _http_json(
-                f"https://api.runpod.io/graphql?api_key={RUNPOD_API_KEY}",
-                method="POST",
-                payload={"query": query, "variables": {"id": RUNPOD_POD_ID}},
-            )
-            if not yanit.get("errors"):
+    for eylem, sorgu in (("terminate", "mutation($id: String!) { podTerminate(input: { podId: $id }) }"),
+                         ("stop", "mutation($id: String!) { podStop(input: { podId: $id }) { id desiredStatus } }")):
+        for ad, iste in (("v2", lambda e=eylem: _runpod_v2(f"pods/{RUNPOD_POD_ID}/action", "POST", {"action": e})),
+                         ("graphql", lambda q=sorgu: _runpod_graphql(q, id=RUNPOD_POD_ID))):
+            try:
+                iste()
                 return True
-            print(f"[daemon] pod kapatma reddedildi: {yanit['errors'][0].get('message')}")
-        except Exception as exc:
-            print(f"[daemon] pod kapatma hatasi: {type(exc).__name__}")
+            except Exception as exc:        # adresinde anahtar olan istek hatasının metni günlüğe yazılmaz
+                neden = f": {exc}" if type(exc) is RuntimeError else f" {getattr(exc, 'code', '')}"
+                print(f"[daemon] pod kapatılamadı ({eylem}, {ad}): {type(exc).__name__}{neden}")
     return False
 
 
@@ -349,19 +357,16 @@ def _dikey_mi(mp4_path: str) -> bool | None:
 
 
 def _fetch_runpod_balance() -> float | None:
-    """RunPod GraphQL uzerinden kalan bakiyeyi ($) dondurur; hata olursa None."""
+    """Kalan bakiye ($); hata olursa None."""
     if not RUNPOD_API_KEY:
         return None
-    try:
-        data = _http_json(
-            f"https://api.runpod.io/graphql?api_key={RUNPOD_API_KEY}",
-            method="POST",
-            payload={"query": "query { myself { clientBalance } }"},
-        )
-        val = ((data.get("data") or {}).get("myself") or {}).get("clientBalance")
-        return float(val) if val is not None else None
-    except Exception:
-        return None
+    for oku in (lambda: _runpod_v2("billing/balance")["balanceAmount"],
+                lambda: _runpod_graphql("query { myself { clientBalance } }")["myself"]["clientBalance"]):
+        try:
+            return float(oku())
+        except Exception:
+            continue
+    return None
 
 
 def _cleanup_intermediate_chunks(chunk_files: list[str]) -> int:

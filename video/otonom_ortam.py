@@ -85,6 +85,7 @@ _KELIME = {
             rf"|(?:giant|huge|massive|enormous|colossal|great|turning|rotating|grinding|clock) (?:(?!(?:{_ARA_SOZ}|robots?)\b)[\w-]+ ){{0,2}}(?:gears|cogs|cogwheels)",
     "tren": rf"(?:(?:inside|aboard|on|in) (?:a|an|the) |on (?:the )?(?:roof|top) of (?:a|an|the) |^(?:elsewhere,? )?(?:the |an? )?(?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}roof of (?:a|an|the) )(?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}(?:train|subway|metro|tram)(?! (?:station|platform|tracks?|depot|yard|bridge|tunnel|entrance|stairs|workshop|market))"
             r"|(?:car|carriage|compartment|cabin|corridor)s? of (?:a|an|the) (?:[\w-]+ ){0,2}(?:train|subway|metro|tram)"
+            r"|(?:jump|leap|climb|clamber|scrambl|crawl|sprint|cling|clung|r[au]n|sw[iu]ng|haul|pull)\w* (?:[\w-]+ ){0,5}?(?:onto|to|along|across) (?:the )?(?:roof|top) of (?:a|an|the) (?:[\w-]+ ){0,3}(?:train|subway|metro|tram)(?! (?:station|platform|tracks?|depot|yard|bridge|tunnel|entrance|stairs|workshop|market))"
             r"|(?:train|subway|metro|tram|railway) (?:cars?|carriages?|compartments?|cabins?|interior|seats?)",
     "lokanta": r"restaurants?|caf(?:e|é)s?|coffee ?(?:shop|house)s?|diners?|taverns?|pubs?|bistros?|canteens?|cafeterias?"
                r"|(?:in|at|inside|into|behind) (?:a|the) (?:[\w-]+ ){0,2}bar(?! of\b)|(?:crowded|busy|dimly lit|smoky|cocktail|hotel|jazz|beach) bar(?! of\b)",
@@ -157,7 +158,8 @@ _UZAYDA = re.compile(r"\b(?:in|through) (?:open |empty |dark |silent )?space(?=\
 _AFET = re.compile(rf"\b(?:{_BUYUK_YANGIN}|explosions?|battle\w*)\b", re.I)      # kamp ateşinin yanında cırcır böceği öter, yanan ormanda ötmez
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
-_SUSKUN = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic|closed|silent|quiet|hushed|motionless|frozen in place|after closing|not a soul)\b", re.I)
+_ELDEKI = r"(?! (?:spaces?|air|hands?|eyes|mouth|pockets?|cups?|mugs?|glass(?:es)?|bottles?|plates?|bowls?|bags?|box(?:es)?|baskets?|wallets?|purses?|chairs?|seats?|umbrellas?|books?|fists?)\b)"
+_SUSKUN = re.compile(rf"\b(?:abandoned|deserted|empty{_ELDEKI}|ruined|post-apocalyptic|(?<!eyes )closed{_ELDEKI}|silent|quiet|hushed|motionless|frozen in place|after closing|not a soul)\b", re.I)
 _DURAN_SAAT = re.compile(r"^(?!.*\b(?:gears|cogs|cogwheels|clockwork|clocks|mechanism|machinery) (?:\w+ly )?(?:turn|spin|rotat|grind|tick|click|mov|whir)).*\b(?:abandoned|derelict|ruined|rust(?:ed|y)|broken|stopped|frozen|motionless|silent|still)\b", re.I | re.S)
 _DURAN_TREN = re.compile(r"\b(?:abandoned|derelict|wrecked|rust(?:ed|ing|y)|overgrown|parked|stationary|stopped|motionless|derailed|museum|model)\b", re.I)
 _AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)

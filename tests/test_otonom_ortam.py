@@ -68,6 +68,11 @@ def adlar(yer, eylem=""):
     ("A sunken library at the bottom of the ocean", ["sualti"]), ("A glass city under the sea", ["sualti"]), ("A flooded palace with marble columns", ["magara"]), ("An abandoned subway tunnel", ["magara"]), ("An old mine with wooden beams", ["magara"]),
     ("A sandy beach at sunset. The sun sinks beneath the ocean", ["dalga"]), ("A wooden pier. The sun slips below the sea", ["dalga"]), ("A fishing village below the sea road", ["dalga"]), ("A stone palace under the sea", ["sualti"]),
     ("Inside a train. The train enters a tunnel under the sea", ["tren"]), ("Inside the dining car of the night train", ["tren"]), ("He fights on the roof of the speeding train", ["tren"]), ("The roof of a speeding train, dark tunnel ahead", ["tren"]),
+    ("A desert canyon at noon. He jumps onto the roof of the train", ["tren"]), ("A desert canyon. She climbs up onto the roof of a speeding train", ["tren"]), ("A snowy valley. He runs along the roof of the night train", ["tren"]),
+    # Boş olan kahramanın elindeki eşyadır, çarşı doludur
+    ("A crowded market square at noon. The boy squeezes through the empty space", ["kalabalik"]), ("A busy cafe. She stares at an empty cup, eyes closed", ["lokanta"]), ("A restaurant with one empty chair", ["lokanta"]),
+    ("An empty cafe at night. She lifts a cup", []), ("A cafe, closed for the night", []),
+    ("A desert canyon at noon. A drone hovers above the roof of the train", ["ruzgar"]), ("A desert canyon. He climbs to the roof of the train station", ["ruzgar"]), ("A desert canyon. He jumps onto the roof of a parked train", ["ruzgar"]),
     # Adanın üstündeki mavi gök, uçan martı ve arkadaki dağ denizi susturmaz; uçan gemi denizde değildir
     ("A tropical island under a clear blue sky", ["dalga"]), ("A rocky island, dark clouds above", ["dalga"]), ("A tropical island with green mountains", ["dalga"]), ("A lonely lighthouse on a cliff, seagulls flying around it", ["dalga"]),
     ("A pirate ship under a starry sky", ["dalga"]), ("A viking ship in a narrow fjord between tall mountains", ["dalga"]), ("A rocky island floating in the sky", ["ruzgar"]), ("A pirate ship on top of a mountain", ["ruzgar"]), ("A viking ship in the middle of a field", []),
