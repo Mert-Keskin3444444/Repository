@@ -1141,11 +1141,15 @@ const merdivenYeri = (yer) =>
     `Inside a narrow stairwell with ${ad === "staircase" ? `a${/^[aeiou]/i.test(sifat || ad) ? "n" : ""} ` : ""}${sifat}${ad}`);
 // "A vast moonlit sandy beach" ayın kendisini anlatmıyordu: kaplumbağa videosunun iki sahnesinde ay çıktı, biri büyük biri küçük, ötekilerde
 // yoktu. Yeri yazılınca beş karenin beşinde aynı yerde ve aynı boyda kaldı (gerçek çizim, 25 Aralık). Kapalı ya da bulutlu yerde yazılmaz.
-const AYSIZ = /\b(?:moons?|storm\w*|rain\w*|fog\w*|snowfall|falling snow|blizzard|cloud\w*|overcast|mist\w*|haz[ey]|underwater|seabed)\b/i;
-const ayCumlesi = (dunya) => {
-  if (!/\bmoonl(?:it|ight)\b/i.test(dunya) || AYSIZ.test(dunya) || IC_MEKAN.test(dunya) || IC_DUNYA.test(dunya)) return "";
-  const [, ad, yan] = dunya.match(/\bthe ([\w' -]{3,40}?) (?:lies?|stands?|sits?|rises?|stretch(?:es)?) on the (left|right)\b/i) || ["", "horizon", "left"];
-  return `One full moon hangs high above the ${ad} on the ${yan}`;
+const AYSIZ = /\b(?:moons?|storm\w*|rain\w*|fog\w*|snowfall|falling snow|blizzard|cloud\w*|overcast|mist\w*|haz[ey]|moonless|no moonlight|underwater|seabed|sea ?floor|reef|(?:under|beneath|below) the (?:[\w-]+ )?(?:surface|sea|waves|ice)|carriage|compartment|canopy)\b/i;
+// Sahnelerden biri ayı kendisi anlatıyorsa ("a crescent moon rises behind the tower") yazılmaz, iki söz çelişirdi.
+const ayCumlesi = (dunya, sahneler = []) => {
+  if (!/\bmoonl(?:it|ight)\b/i.test(dunya) || sahneler.some((x) => /\bmoons?\b/i.test(x)) || AYSIZ.test(dunya) || IC_MEKAN.test(dunya) || IC_DUNYA.test(dunya)) return "";
+  // Işık sağdan geliyorsa ay da sağda durur. Ufku anlatılmayan yere (orman, dar sokak) ufuk yazılmaz, model çizerdi.
+  const isik = dunya.match(/\bmoonlight\b[^.;,]{0,40}?\bfrom (?:the |its )?(?:far |upper )?(left|right)\b/i)?.[1].toLowerCase();
+  const yerler = [...dunya.matchAll(/\bthe ([\w' -]{3,40}?) (?:lies?|stands?|sits?|rises?|stretch(?:es)?) on the (left|right)\b/gi)].map(([, ad, yan]) => [ad, yan.toLowerCase()]);
+  const [ad, yan] = yerler.find((x) => !isik || x[1] === isik) || ["", isik || "left"];
+  return `One full moon hangs high ${ad ? `above the ${ad}` : "in the sky"} on the ${yan}`;
 };
 function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
@@ -1838,8 +1842,11 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const havada = ham.slice(0, sahneSayisi).map((x) => havadaMi(x.prompt) && !tekSatir(x.yer));
   const havadaGecen = havada[0] && havada.filter(Boolean).length * 2 > sahneSayisi && !HAVA_DUNYASI.test(hamDunya);
   const vakitli = tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit);
-  const ay = ayCumlesi(vakitli);
-  const dunya = ay ? `${tarifKisalt(vakitli, DUNYA_MAX - kelimeSay(ay), nesne)}. ${ay}` : tarifKisalt(vakitli, DUNYA_MAX, nesne);
+  const ay = ayCumlesi(vakitli, ham.slice(0, sahneSayisi).map((x) => x.prompt));
+  // Aya yer açmak için eşyanın hangi yanda durduğu atılmaz: iskelenin yeri ayınkinden önemlidir.
+  const yanSayisi = (x) => (x.match(/\bon the (?:left|right)\b/gi) || []).length;
+  const kisaDunya = ay && tarifKisalt(vakitli, DUNYA_MAX - kelimeSay(ay), nesne);
+  const dunya = ay && yanSayisi(kisaDunya) === yanSayisi(vakitli) ? `${kisaDunya}. ${ay}` : tarifKisalt(vakitli, DUNYA_MAX, nesne);
   if (baslik.length < BASLIK_ENAZ || aciklama.length < ACIKLAMA_ENAZ || yorum.length < YORUM_ENAZ) return null;
   if (ham.length < sahneSayisi) return null;
   const ikinci = ikinciKisi(p?.ikinci, karakter);

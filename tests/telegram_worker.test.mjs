@@ -3031,10 +3031,19 @@ test("ay ışığı anlatılan açık gecede ayın yeri yazılır; bulutlu, kapa
     assert.match(x, /One full moon hangs high above the ocean waves on the left\./);
     assert.ok(x.length <= 1600);
   }
-  assert.match((await dunyasi("A quiet moonlit wheat field at night with one narrow dirt path, tall golden stalks and a low stone wall, deep blue and silver palette")).dunya, /One full moon hangs high above the horizon on the left$/);
+  assert.match((await dunyasi("A quiet moonlit wheat field at night with one narrow dirt path, tall golden stalks and a low stone wall, deep blue and silver palette")).dunya, /One full moon hangs high in the sky on the left$/);
+  assert.match((await dunyasi("A quiet harbor at night, cold moonlight falls from the right, the wooden pier lies on the left, the stone wall stands on the right, deep blue and silver palette")).dunya, /One full moon hangs high above the stone wall on the right$/);
+  // Yer kalmayan uzun tarifte iskelenin ve fenerin yeri durur, ay yazılmaz
+  const UZUN = "A wide quiet moonlit fishing harbor at night under a deep navy sky with scattered stars, calm black water, the old wooden pier lies on the left, the tall white lighthouse stands on the right, rows of small painted boats rocking gently, wet cobblestones reflecting cold silver light, weathered brick warehouses in the back, deep blue and silver palette";
+  const uzun = (await dunyasi(UZUN)).dunya;
+  assert.match(uzun, /pier lies on the left, the tall white lighthouse stands on the right/);
+  assert.doesNotMatch(uzun, /One full moon/);
+  const hilal = await uret((p) => { p.dunya = KUMSAL; p.sahneler[1].prompt = `A thin crescent moon shines behind it. ${p.sahneler[1].prompt}`; });
+  assert.doesNotMatch(hilal.is.dunya, /One full moon/);
   for (const x of [
     KUMSAL.replace("The air is clear and cool", "Heavy storm clouds cover the sky"),
     KUMSAL.replace("The air is clear and cool", "A big pale moon rises over the dunes"),
+    "A coral reef under the moonlit surface at night. The old wreck lies on the left, the tall kelp stands on the right. Deep blue and silver palette, drifting sand",
     "Interior of an old stone mill at night with a low beamed ceiling, one round moss-covered stone door on the right, pale moonlight through a small window",
     "A wide sandy beach at midday under a clear pale blue sky. The ocean waves lie on the left, the dark dunes stand on the right. Bright white sand and dry grass",
   ]) assert.doesNotMatch((await dunyasi(x)).dunya, /One full moon/, x);
