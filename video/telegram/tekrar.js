@@ -4,7 +4,7 @@ export const SOZ_HAFIZASI = 12;
 const YAZARA = 6; // istek Groq'un dakikalık 8000 token sınırına yakındır
 // Kalıbı değil dili kuran sözcükler: tek başına tekrar sayılmaz. İlk beş harfle, kokler() gibi.
 const BAGLAC = new Set(
-  "her bir bu şu ve ya da de ki ile için gibi kadar daha en çok az ama fakat ancak yalnı sadec bile artık şimdi sonra önce hâlâ hala neden nasıl niye kim kimse hiç hiçbi şey şeyi şeyin tek tüm bütün kendi onu ona onun onlar beni bana sen siz biz var yok değil oldu olan olara olduğ olmuş etti eden mı mi mu mü".split(" ")
+  "her bir bu şu ve ya da de ki ile için gibi kadar daha en çok az ama fakat ancak yalnı sadec bile artık şimdi sonra önce hâlâ hala neden nasıl niye kim kimse hiç hiçbi şey şeyi şeyin tek tüm bütün kendi onu ona onun onlar beni bana sen siz biz var yok değil oldu olan olara olduğ olmuş etti eden mı mi mu mü yerin peki".split(" ")
 );
 const kokler = (x) => (String(x || "").toLocaleLowerCase("tr").match(/\p{L}+/gu) || []).map((k) => k.slice(0, 5));
 const anlamli = (x, bilinen) => new Set(kokler(x).filter((k) => k.length > 2 && !BAGLAC.has(k) && !bilinen.has(k)));
@@ -20,6 +20,14 @@ export function benzeyen(cumle, eskiler, konu = "") {
       return (b && a === c && b === d && !(bilinen.has(a) && bilinen.has(b))) || [...anlamli(e, bilinen)].filter((k) => yeni.has(k)).length >= 2;
     }) || ""
   );
+}
+
+/** Aynı videonun iki sözü aynı bilgiyi mi veriyor? "Kardeşini yukarı çekmek yerine ipi buzun derinliklerine gömdü!" ... "Kardeşini yukarı
+ *  çekmek yerine neden ipi aşağı gönderiyordu?": konudaki sözcükler de sayılır, izleyici için ikisi de tekrardır. */
+export function ayniSoz(a, b) {
+  const [x, y] = [a, b].map((c) => anlamli(c, new Set()));
+  const ortak = [...x].filter((k) => y.has(k)).length;
+  return ortak > 3 || (ortak === 3 && ortak / Math.min(x.size, y.size) >= 0.5);
 }
 
 /** En az iki eski cümlede geçen, artık yıpranmış sözcükler (en yeni yazılışıyla). */

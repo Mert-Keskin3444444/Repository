@@ -15,7 +15,7 @@ import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
 import { diziKomutu, diziYaniti } from "./dizi.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 import { ornekHikaye } from "./ornek.js";
-import { benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
+import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -1438,6 +1438,7 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
     ["dolgu sözcükle uzatılmış söz (\"tamamen\", \"gerçekten\" yerine bedel, kalan süre ya da sır söylensin)", say(dolgulu) > 1 ? say(dolgulu) : 0],
+    ["aynı bilgiyi yineleyen söz (her söz yeni bir şey söylesin)", say((x, i) => sozler.slice(0, i).some((y) => ayniSoz(x, y)))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
 }
@@ -1803,6 +1804,9 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
     if (i <= son - pay && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
     if (sizan && i === finalli) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
     if (!i && son > 0 && BEYLIK_ACILIS.test(x.toLocaleLowerCase("tr"))) return ` (BEYLİK: her hikâyeye uyar; ${kacSoz(sinir)} ile baştan yaz: bu hikâyenin kişisi ve elle tutulur eşyası, akla aykırı görünen işiyle geçsin)`;
+    // İkiliden final olmayanı, ikisi de değilse sonraki yazılır: soru sorulduğu, final söylendiği yerde kalsın.
+    const esi = i === finalli ? -1 : sozler.findIndex((y, j) => (j < i || j === finalli) && j !== i && ayniSoz(x, y));
+    if (esi >= 0) return ` (TEKRAR: ${esi + 1}. sözün söylediğini yineliyor; ${kacSoz(sinir)} ile yeni bir şey söyle: bedel, kalan süre, yeni engel ya da karar)`;
     const dolgu = sozler.filter(dolgulu).length > 1 && dolgulu(x);
     if (dolgu) return ` (DOLGU: "${dolgu}" bir şey söylemiyor, at; ${kacSoz(sinir)} ile bedeli, kalan süreyi ya da sırrı söyle)`;
     const kisa = sesKisa(x, sinir);

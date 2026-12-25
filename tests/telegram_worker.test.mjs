@@ -10,8 +10,17 @@ const ID = "42";
 const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
 
+// Sözler birbirini yinelemez: yineleyen söz kusurdur.
+const SOZLER = [
+  "Küçük robot siste yalnız kalınca adımlarını hızlandırdı!",
+  "Islak yapraklar kaydıkça paslı dizleri biraz zorlandı.",
+  "Arkasındaki patika silinmiş, geri dönüş ihtimali bitmişti.",
+  "Pilinde bir dakikalık enerji kaldı, dinlenmeye vakti yok.",
+  "Yosunlu taştan sızan sıcaklık parmaklarına kadar ulaştı.",
+  "Atkısı dallara takılınca onu bırakıp yürümeyi sürdürdü.",
+];
 const sahne = (i) => ({
-  seslendirme: `Oysa bu ${i}. sahne hikâyeyi hiç durmadan bir sonrakine taşır${i === 1 ? "!" : "."}`,
+  seslendirme: SOZLER[i - 1],
   prompt: `Scene ${i}. ` + "It walks slowly through a foggy pine forest while warm lantern light rolls over wet leaves and drifting mist. ".repeat(5),
 });
 const paket = (n) => ({
@@ -943,6 +952,24 @@ test("duran kahraman hareketsiz sayılır, adın içindeki fiil (dragon, buildin
   for (const c of ["It stands and drags the stone lid aside.", "It hovers, wings flapping hard against the wind.", "It stands building a raft from logs."]) assert.doesNotMatch(await son(c), /hareketsiz sahne/, c);
 });
 
+test("aynı bilgiyi iki kez veren söz kusurdur; final olmayanı, ikisi de değilse sonraki yeniden yazdırılır", async () => {
+  // Yerelde yazılan dağcı hikâyesinin gerçek sözleri: ilk ikisi aynı işi söylüyor.
+  const [bir, iki] = ["Dağcı, kardeşini yukarı çekmek yerine ipi buzun derinliğine gömdü!", "Kardeşi buzun altında kalmışken, genç dağcı ipi ters yöne fırlattı!"];
+  const calistir = async (sozler) => {
+    const p = paket(3);
+    p.sahneler.forEach((x, i) => (x.seslendirme = sozler[i] || x.seslendirme));
+    const b = kur({ groq: () => p });
+    await b.dokun("/uret kapı");
+    return { metin: b.son().text, istek: b.kayit.groq.at(-1).messages[1].content };
+  };
+  const ilkler = await calistir([bir, iki]);
+  assert.match(ilkler.metin, /aynı bilgiyi yineleyen söz/);
+  assert.match(ilkler.istek, /ters yöne fırlattı! \(TEKRAR: 1\. sözün söylediğini yineliyor/);
+  assert.doesNotMatch(ilkler.istek, /derinliğine gömdü! \(/);
+  assert.match((await calistir([bir, "", iki])).istek, /derinliğine gömdü! \(TEKRAR: 3\. sözün/);
+  assert.doesNotMatch((await calistir([bir])).metin, /yineleyen/);
+});
+
 test("iki sözde birden geçen dolgu sözcük kusurdur, tek yerde geçen değildir", async () => {
   // 2tzx9lmn işinin gerçek sözleri: kısa cümle bilgiyle değil "gerçekten" ve "tamamen" ile uzatılmış.
   const soz = async (...x) => (await uret((p) => { x.forEach((y, i) => (p.sahneler[i].seslendirme = y)); })).son;
@@ -1443,10 +1470,10 @@ test("hikâye turu görüntüye en az 8 sn bırakır, söz payı yalnız editör
 });
 
 test("cümle uzunluğu anlatıcı sesinin okuma hızına göre denetlenir; ilk ve son cümle daha kısadır, seçilen ses senaryoya söylenir", async () => {
-  const harf = (n) => `${"Kapı açılırken ".repeat(9).slice(0, n - 7)}kaçtım.`;
+  const harf = (n, i) => `${["Kapı açılırken ", "Sular taşarken ", "Dağ yıkılırken "][i].repeat(9).slice(0, n - 7)}kaçtım.`;
   const uret = async (anlatici, uzunluklar, kv) => {
     const p = { ...paket(3), anlatici };
-    p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: harf(uzunluklar[i]).replace(/\.$/, i ? "." : "!") }));
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: harf(uzunluklar[i], i).replace(/\.$/, i ? "." : "!") }));
     const b = kur({ kv, groq: () => p });
     await b.dokun("/uret kapı");
     return { kusur: b.kuyruk()[0].kusurlar.join(), istek: b.kayit.groq[0].messages[1].content, son: b.kayit.groq.at(-1).messages[1].content };
@@ -1485,7 +1512,8 @@ test("başka alfabeden karışan harf sözde ve metinde kusurdur, öyle hashtag 
 
 test("07vl8b6t: kısa ve tekdüze sözler ile kısa başlık ayrı küçük istekle düzelir, görüntü promptları değişmez", async () => {
   const p = { ...paket(3), baslik: "Fenerin Gizli Gücü" };
-  p.sahneler = p.sahneler.map((x) => ({ ...x, seslendirme: "Merdiven dönüyor, ama durmak lüks değil." }));
+  const kisa = ["Merdiven dönüyor, ama durmak lüks değil.", "Su kapıya kadar geldi ve fener söndü.", "Rüzgâr camı kırdı, geriye mum kaldı."];
+  p.sahneler = p.sahneler.map((x, i) => ({ ...x, seslendirme: kisa[i] }));
   const soz = (g) => g.messages[1].content.includes('"seslendirmeler"');
   const iyi = [
     "Dev dalga geliyor ve bu feneri tek başıma yakmak zorundayım!",
