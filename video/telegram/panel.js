@@ -276,7 +276,7 @@ async function anaEkran(o) {
   if (h) {
     s.push(
       h.acik.length ? `🖥 Pod: 🟢 <b>${h.acik.length} açık</b> • ${para(topla(h.acik, (p) => p.costPerHr))}/sa` : "🖥 Pod: ⚪ kapalı",
-      `💰 Bakiye: <b>${para(h.bakiye)}</b>${ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
+      `💰 Bakiye: <b>${para(h.bakiye)}</b>${h.bakiye === null ? "" : ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ` • ${(h.bakiye / A40_SAAT).toFixed(1)} sa A40`}`
     );
   } else s.push("🖥 RunPod şu an yanıt vermiyor");
   s.push(`🚀 Yayın: ${mod === "auto" ? "🟢 otomatik" : "⚪ onayınla"}`);
@@ -631,12 +631,12 @@ async function finansEkrani(o) {
     [
       "💰 <b>FİNANS</b>",
       "",
-      `Bakiye: <b>${para(h.bakiye)}</b>${ay.uyari && h.bakiye < ay.uyari ? " ⚠️" : ""}`,
+      `Bakiye: <b>${para(h.bakiye)}</b>${ay.uyari && h.bakiye !== null && h.bakiye < ay.uyari ? " ⚠️" : ""}`,
       h.saatlik > 0 ? `Şu anki harcama: ${para(h.saatlik)}/saat (disk dahil)` : null,
-      h.saatlik > 0 ? `Bu hızla: <b>${sureYaz(h.bakiye / h.saatlik)}</b> yeter` : null,
-      `A40 üretim: ${(h.bakiye / A40_SAAT).toFixed(1)} saat (${para(A40_SAAT)}/saat)`,
+      h.saatlik > 0 && h.bakiye !== null ? `Bu hızla: <b>${sureYaz(h.bakiye / h.saatlik)}</b> yeter` : null,
+      `A40 üretim: ${h.bakiye === null ? "" : `${(h.bakiye / A40_SAAT).toFixed(1)} saat `}(${para(A40_SAAT)}/saat)`,
       "",
-      ort ? `Video başına: ${para(ort.usd)} → yaklaşık <b>${ort.usd ? Math.floor(h.bakiye / ort.usd) : "?"} video</b>` : "Video başına maliyet ilk üretimden sonra hesaplanır.",
+      ort ? `Video başına: ${para(ort.usd)} → yaklaşık <b>${ort.usd && h.bakiye !== null ? Math.floor(h.bakiye / ort.usd) : "?"} video</b>` : "Video başına maliyet ilk üretimden sonra hesaplanır.",
       `Son 7 gün üretim: ${son7.length} iş • ${para(topla(son7, (k) => k.usd))}`,
       `Düşük bakiye uyarısı: ${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}`,
     ],
@@ -722,7 +722,7 @@ async function raporGonder(o) {
       ...d.slice(0, 6).map((x) => `     ${DURUMLAR[x.durum]} ${e(kisa(x.baslik, 60))}`),
       `📋 Kuyrukta: ${kuyruk.length} iş${onay ? ` • 🔔 ${onay} onay bekliyor` : ""}`,
       k ? `📺 ${say(k.abone)} abone${artis("abone")} • ${say(k.izlenme)} izlenme${artis("izlenme")}` : "📺 YouTube verisi alınamadı",
-      h ? `💰 ${para(h.bakiye)}${ort?.usd ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "💰 Bakiye okunamadı",
+      h ? `💰 ${h.bakiye === null ? "Bakiye okunamadı" : para(h.bakiye)}${ort?.usd && h.bakiye !== null ? ` • yaklaşık ${Math.floor(h.bakiye / ort.usd)} video` : ""}${h.acik.length ? ` • 🟢 ${h.acik.length} pod açık` : ""}` : "💰 Bakiye okunamadı",
     ],
     [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("📊 İstatistik", "+/istatistik")], [dugme("⚡ Panel", "+/panel")]]
   );

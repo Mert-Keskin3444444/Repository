@@ -4265,11 +4265,11 @@ export default {
       const durum = await kvGet(env, "uretim_durum", null, "json");
       const uretiyor = durum && Date.now() - Number(durum.ts || 0) < 40 * 60000;
       if (running.length > 0 && !uretiyor) {
-        const bal = Number(me.clientBalance || 0).toFixed(2);
+        const bal = me.clientBalance === null ? "okunamadı" : `$${Number(me.clientBalance).toFixed(2)}`;
         const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");
         await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: `⚠️ AÇIK POD ALARMI (${running.length} pod çalışıyor!)\n💰 Bakiye: $${bal}\n${names}\n\nUnuttuysan tek tıkla kapat:`,
+          text: `⚠️ AÇIK POD ALARMI (${running.length} pod çalışıyor!)\n💰 Bakiye: ${bal}\n${names}\n\nUnuttuysan tek tıkla kapat:`,
           reply_markup: {
             inline_keyboard: [
               [

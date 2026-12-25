@@ -29,7 +29,7 @@ function s(ad, ozellik, ...cocuk) {
 }
 const say = (n) => Number(n || 0).toLocaleString("tr-TR");
 const kisaSay = (n) => Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 }).format(n || 0);
-const para = (n) => `$${Number(n || 0).toFixed(2)}`;
+const para = (n) => (n === null ? "okunamadı" : `$${Number(n || 0).toFixed(2)}`);
 const BOLGE = { timeZone: "Europe/Istanbul" };
 const gun = (ts) => new Date(ts).toLocaleDateString("sv-SE", BOLGE);
 const gunAdi = (g) => new Date(`${g}T12:00:00Z`).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
@@ -450,7 +450,7 @@ function jenerik() {
   const dun = D.gunluk.find((x) => x.gun === gun(Date.now() - 86400000));
   const fark = K?.kanal && dun ? K.kanal.abone - dun.abone : null;
   return h("dl.jenerik", null,
-    D.pod ? hucre("Bakiye", para(D.pod.bakiye), D.ort?.usd ? `yaklaşık ${Math.floor(D.pod.bakiye / D.ort.usd)} videoya yeter` : "RunPod hesabı") : hucre("Bakiye", "?", "RunPod yanıt vermiyor"),
+    D.pod ? hucre("Bakiye", para(D.pod.bakiye), D.ort?.usd && D.pod.bakiye !== null ? `yaklaşık ${Math.floor(D.pod.bakiye / D.ort.usd)} videoya yeter` : "RunPod hesabı") : hucre("Bakiye", "?", "RunPod yanıt vermiyor"),
     hucre("Bugün üretilen", say(iyi), bugun.length ? `${para(topla(bugun, (k) => k.usd))} harcandı` : "henüz üretim yok"),
     hucre("Abone", K ? (K.kanal ? kisaSay(K.kanal.abone) : "?") : "…", K && !K.kanal ? "YouTube okunamadı" : fark === null ? "YouTube kanalı" : `dünden beri ${fark >= 0 ? "+" : ""}${say(fark)}`),
     hucre("İzlenme", K ? (K.kanal ? kisaSay(K.kanal.izlenme) : "?") : "…", K?.kanal ? `${say(K.kanal.video)} videoda` : "kanal toplamı")
@@ -781,7 +781,7 @@ function ayarlar() {
       satir("Ses motoru", "Seçtiğin motor çalışmazsa sıradakine geçilir.", acilir("Ses motoru", D.secenek.tts.map((x) => ({ id: x.id, yazi: x.ne ? `${x.ad}: ${x.ne}` : x.ad })), D.wiz.tts, (v) => videoAyar("tts", v))),
       satir("Altyazı stili", "Örneğe dokun, bundan sonra eklenen videolarda o kullanılsın."), altyaziSec(D.wiz.altyazi, (v, ad) => komut(null, `/altyazi ${v}`, `Yeni videolarda altyazı: ${ad}.`))),
     h("section", null, h("h2.orta", null, "Pod ve üretim"),
-      D.pod ? satir("RunPod bakiyesi", `${para(D.pod.bakiye)}, şu an saatte ${para(D.pod.saatlik)} harcanıyor.`, h("a.dugme.sade.kucuk", { href: "https://www.runpod.io/console/user/billing", target: "_blank", rel: "noopener" }, "Bakiye yükle")) : satir("RunPod yanıt vermiyor", "Pod durumu okunamadı, birazdan yeniden denenecek."),
+      D.pod ? satir("RunPod bakiyesi", `${D.pod.bakiye === null ? "Bakiye okunamadı" : para(D.pod.bakiye)}, şu an saatte ${para(D.pod.saatlik)} harcanıyor.`, h("a.dugme.sade.kucuk", { href: "https://www.runpod.io/console/user/billing", target: "_blank", rel: "noopener" }, "Bakiye yükle")) : satir("RunPod yanıt vermiyor", "Pod durumu okunamadı, birazdan yeniden denenecek."),
       D.pod && (D.pod.liste.length ? D.pod.liste.map(pod) : satir("Pod", "Açık pod yok. Üretimi başlatınca açılır, iş bitince kapanır.")),
       ureten ? satir("Poddaki videolar", "Pod açıkken ham dosyaları izle ve indir.", h("button.dugme.sade.kucuk", { onclick: (e) => {
         const pencere = window.open("", "_blank"); // tarayıcı, bekledikten sonra açılan pencereyi engeller

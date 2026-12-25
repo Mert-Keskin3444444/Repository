@@ -618,6 +618,32 @@ test("yeni yol isteği reddederse eski yol iş görür; pod açılmış olabilec
   assert.ok(e.kayit.runpod.some((g) => g.islem === "ac"));
 });
 
+test("açma isteği işlenip yanıtı kaybolursa ikinci pod açılmaz", async () => {
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
+  const zatenAcik = () => ({ errors: [{ message: "pod already running" }] });
+  let b;
+  const pod = { ...acikPod, get desiredStatus() { return b?.kayit.runpod.some((g) => g.islem === "surdur") ? "STARTING" : "EXITED"; } };
+  b = kur({ kv, pods: [pod], runpodHata: { surdur: [502, "bad gateway"] }, eskiYol: zatenAcik });
+  await b.dokun("/uret_baslat");
+  assert.ok(!b.kayit.runpod.some((g) => g.islem === "ac"));
+  assert.match(b.son().text, /Pod başlatıldı/);
+  // Eski yoldan giden açma isteğinin yanıtı kaybolduysa da "açılamadı" denip geçilmez.
+  const c = kur({ kv, runpodHata: { ac: [403, "missing scope"] }, eskiYol: () => ({}) });
+  await c.dokun("/uret_baslat");
+  assert.match(c.son().text, /açılmış olabilir/);
+});
+
+test("bakiye okunamazsa sıfır gibi gösterilmez", async () => {
+  const b = kur({ kv: { uretim_gecmis: JSON.stringify([{ id: "a", baslik: "B", durum: "yayinda", dk: 10, usd: 0.1, ts: Date.now() }]) }, pods: [acikPod], eskiYol: () => ({}), runpodHata: { billing: [403, "missing scope"] } });
+  for (const ekran of ["/bakiye", "/panel", "/rapor"]) {
+    await b.dokun(ekran);
+    assert.match(b.son().text, /okunamadı/, ekran);
+    assert.doesNotMatch(b.son().text, /Bakiye[^\n]*\$0\.00|yaklaşık (<b>)?0 video|⚠️/, ekran);
+  }
+  await worker.scheduled({}, b.env, {});
+  assert.match(b.kayit.tg.find((m) => /AÇIK POD ALARMI/.test(m.text))?.text || "", /Bakiye: okunamadı/);
+});
+
 test("zaten kapalı podu kapatmak hata sayılmaz, silme boş yanıtla da başarılıdır", async () => {
   const b = kur({ pods: [{ id: "p1", name: "mert-engine", desiredStatus: "EXITED" }], runpodHata: { durdur: [409, "not valid for status"] } });
   await b.dokun("/kapat p1");

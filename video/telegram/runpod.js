@@ -29,8 +29,13 @@ async function gql(env, query, variables = null) {
     body: JSON.stringify(variables ? { query, variables } : { query }),
   });
   const d = await res.json().catch(() => null);
-  return { veri: d?.data || null, hata: d?.errors?.[0]?.message || "" };
+  return { veri: d?.data || null, hata: (res.status < 500 && d?.errors?.[0]?.message) || "" };
 }
+
+// Yanıtsız, 5xx ya da okunamayan yanıt: istek işlenmiş olabilir. Yalnız 4xx kesin reddir. Eski yolda kesin ret, hata yazısıdır.
+const kesinRet = (kod) => kod >= 400 && kod < 500;
+const eskiYol = (env, query, variables) => gql(env, query, variables).catch(() => ({ veri: null, hata: "" }));
+const ACILMIS_OLABILIR = "Pod yine de açılmış olabilir, yeniden denemeden önce Podlar ekranına bak.";
 
 // Yeni açılan pod v2'de önce PROVISIONING, sonra STARTING görünür; ikisi de ücret yazar. Açık sayılmazsa ikinci pod açılırdı.
 const durumAdi = (s) => (["PROVISIONING", "STARTING"].includes(s) ? "RUNNING" : s);
@@ -82,9 +87,9 @@ export async function yeniPodOlustur(env, gpu = "NVIDIA A40", ad = "mert-engine-
     env: cevre,
   }, 20000);
   if (r.ok && r.veri.id) return { pod: podBicimi(r.veri), hata: "" };
-  // 4xx'te pod açılmamıştır. 5xx'te ve yanıtsız kalınca açılmış olabilir: ikinci istek çift ücret yazardı.
-  if (r.kod < 400 || r.kod >= 500) return { pod: null, hata: `${r.hata}. Pod yine de açılmış olabilir, yeniden denemeden önce Podlar ekranına bak.` };
-  const e = await gql(env, "mutation($input: PodFindAndDeployOnDemandInput!) { podFindAndDeployOnDemand(input: $input) { id name desiredStatus } }", {
+  // Açılmış olabilecek podun üstüne ikinci istek çift ücret yazardı.
+  if (!kesinRet(r.kod)) return { pod: null, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
+  const e = await eskiYol(env, "mutation($input: PodFindAndDeployOnDemandInput!) { podFindAndDeployOnDemand(input: $input) { id name desiredStatus } }", {
     input: {
       cloudType: "SECURE",
       gpuCount: 1,
@@ -100,23 +105,26 @@ export async function yeniPodOlustur(env, gpu = "NVIDIA A40", ad = "mert-engine-
       dockerArgs: "",
     },
   });
+  const pod = e.veri?.podFindAndDeployOnDemand || null;
+  if (!pod && !e.hata) return { pod, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
   const hata = e.hata || r.hata;
-  return { pod: e.veri?.podFindAndDeployOnDemand || null, hata: /no longer any instances|no resources/i.test(hata) ? `${EN_AZ_BELLEK_GB} GB bellekli boş ${gpu.replace(/^NVIDIA /, "")} yok, birkaç dakika sonra yeniden dene` : hata };
+  return { pod, hata: /no longer any instances|no resources/i.test(hata) ? `${EN_AZ_BELLEK_GB} GB bellekli boş ${gpu.replace(/^NVIDIA /, "")} yok, birkaç dakika sonra yeniden dene` : hata };
 }
 
 // Aynı podu iki kez açmak, kapatmak ya da silmek zararsızdır: v2 olmazsa eski yol her hatada denenir.
+// belirsiz: istek işlenmiş olabilir ama podun durumunu kimse söylemedi. Çağıran o zaman ikinci pod açmaz.
 async function podGecisi(env, id, action, acik, mutasyon) {
-  let r = await v2(env, `pods/${id}/action`, { action });
-  if (r.kod === 409) {
-    const p = await v2(env, `pods/${id}`); // pod zaten istenen durumdaysa geçiş "uygun değil" diye reddedilir
-    if (p.ok && (durumAdi(p.veri.status) === "RUNNING") === acik) r = p;
-  }
-  const oldu = (durum) => ({ ok: Boolean(durum) && (durum === "RUNNING") === acik, hata: durum || "yanıt yok" });
-  if (r.ok) return oldu(durumAdi(r.veri.status));
-  const e = await gql(env, mutasyon, { id });
+  const oldu = (durum) => (durum === "RUNNING") === acik;
+  const r = await v2(env, `pods/${id}/action`, { action });
+  if (r.ok && oldu(durumAdi(r.veri.status))) return { ok: true, hata: "" };
+  // Pod zaten istenen durumdaysa geçiş 409 ile reddedilir; yanıtı kaybolan istek de işlenmiş olabilir. İkisini de podun kendisi söyler.
+  const p = r.kod === 409 || !kesinRet(r.kod) ? await v2(env, `pods/${id}`) : null;
+  if (p?.ok && oldu(durumAdi(p.veri.status))) return { ok: true, hata: "" };
+  if (r.ok) return { ok: false, hata: `istek alındı, pod hâlâ ${p.veri?.status || r.veri.status} görünüyor`, belirsiz: true };
+  const e = await eskiYol(env, mutasyon, { id });
   const durum = Object.values(e.veri || {})[0]?.desiredStatus;
-  // belirsiz: istek yerine ulaşmış olabilir, ama ne olduğunu kimse söylemedi.
-  return durum ? oldu(durum) : { ok: false, hata: e.hata || r.hata, belirsiz: !e.hata && (r.kod === 0 || r.kod >= 500) };
+  if (durum) return { ok: oldu(durum), hata: durum };
+  return { ok: false, hata: e.hata || r.hata, belirsiz: !e.hata || (!kesinRet(r.kod) && !p.ok) };
 }
 
 export const podSurdur = (env, id) => podGecisi(env, id, "start", true, "mutation($id: String!) { podResume(input: { podId: $id, gpuCount: 1 }) { id desiredStatus } }");
@@ -125,7 +133,7 @@ export const podDurdur = (env, id) => podGecisi(env, id, "stop", false, "mutatio
 export async function podSil(env, id) {
   const r = await v2(env, `pods/${id}/action`, { action: "terminate" });
   if (r.ok) return { ok: true, hata: "" };
-  const e = await gql(env, "mutation($id: String!) { podTerminate(input: { podId: $id }) }", { id });
+  const e = await eskiYol(env, "mutation($id: String!) { podTerminate(input: { podId: $id }) }", { id });
   return { ok: Boolean(e.veri) && !e.hata, hata: e.hata || r.hata };
 }
 
