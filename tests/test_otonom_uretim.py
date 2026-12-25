@@ -226,6 +226,22 @@ def test_kucuk_yuz_yalniz_gercekci_videoda_netlestirilir(tmp_path, monkeypatch):
     assert kos(True) == (False, [])
 
 
+def test_hareket_bulanikligi_yalniz_gercekci_videoda_giderilir(tmp_path, monkeypatch):
+    monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable,))
+    monkeypatch.setattr(u, "_buyutme_hazirla", lambda *a: None)
+    monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0, "w": 468, "h": 832})
+
+    def kos(gercekci, cikti=""):
+        komutlar, notlar = [], []
+        u.altmis_fps("k.mp4", "1080p", str(tmp_path), lambda cmd, *_: (komutlar.append(cmd), (0, cikti))[1], notlar, [120], gercekci)
+        return "--hareket-net" in komutlar[0], notlar[1:]
+    assert kos(False) == (False, []) and kos(True, "HAREKET_NET=480,0\n") == (True, ["hareket bulanıklığı giderildi: 480 kare"])
+    assert kos(True, "HAREKET_NET=240,2")[1] == ["hareket bulanıklığı giderildi: 240 kare (süreye sığmayan 2 sahne olduğu gibi)"]
+    assert kos(True, "HAREKET_NET=-1,0") == (True, ["DİKKAT: hareket netleştirme çalışmadı"])
+    monkeypatch.setenv("MERT_HAREKET_NET", "0")
+    assert kos(True) == (False, [])
+
+
 @pytest.mark.parametrize("w,h,buyutulur", [(468, 832, True), (832, 468, True), (704, 1280, False), (1280, 704, False)])
 def test_720p_siparis_kucuk_cizildiyse_esrgandan_gecer(tmp_path, monkeypatch, w, h, buyutulur):
     """Kandinsky 468x832 çizer: 720p'de yalnız düz büyütülünce yüz ve tüy yumuşak kalıyordu. Wan 704x1280 çizer, büyütülmez."""

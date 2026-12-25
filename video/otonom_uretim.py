@@ -362,6 +362,10 @@ def yuz_netlik_acik() -> bool:
     return os.environ.get("MERT_YUZ_NET", "1") != "0"
 
 
+def hareket_netlik_acik() -> bool:
+    return os.environ.get("MERT_HAREKET_NET", "1") != "0"
+
+
 # Bu dosya son_kodla'da bir kez daha kodlanır, boyu önemsizdir. crf 16 iken son videodan ~1 dB götürüyordu (24 Aralık, aynı son boyut)
 ARA_CRF = {"720p": "8", "1080p": "8", "4k": "12"}
 
@@ -370,17 +374,18 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     """Gerçek ara karelerle 60 fps (kare TEKRARI değil). Hedeften küçük görüntünün ESRGAN büyütmesi de burada yapılır: Kandinsky 468x832
     çizer, 720p siparişte de büyütülmezse son kodlamadaki düz büyütme görüntüyü yumuşak bırakır. Wan 720p'yi 704x1280 çizer, büyütülmez.
     kesmeler: sahnelerin başladığı kare numaraları; iki sahne arasında ara kare uydurulmaz.
-    gercekci: uzaktaki küçük insan yüzleri büyütülürken netleştirilir (yuz_netlik); çizgi filmde ağ gerçek deri ekler, istenmez."""
+    gercekci: uzaktaki küçük insan yüzleri büyütülürken netleştirilir (yuz_netlik); çizgi filmde ağ gerçek deri ekler, istenmez.
+    Hareket bulanıklığı da yalnız gerçekçi görüntüde giderilir (hareket_netlik): ağ gerçek kamera görüntüsüyle eğitildi."""
     kes = ["--kesmeler", ",".join(map(str, kesmeler))]
     o, out = olc(kaynak), os.path.join(klasor, "altmis.mp4")
     sure, buyut = o["sure"], coz != "720p" or min(o["w"], o["h"]) < 0.9 * 720
     pyler = [p for p in dict.fromkeys(GPU_PYTHONLARI) if os.path.exists(p)]
-    yuz = ["--yuz-net"] if gercekci and yuz_netlik_acik() else []
+    netlik = (["--yuz-net"] if yuz_netlik_acik() else []) + (["--hareket-net"] if hareket_netlik_acik() else []) if gercekci else []
     adaylar = []
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
-                                            "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *yuz, "--out", out]) for py in pyler]
+                                            "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *netlik, "--out", out]) for py in pyler]
     adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
                           "--preset", "fast", *kes, "--out", out]) for py in pyler]
     hatalar = []
@@ -393,6 +398,9 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             notlar.append(f"60 fps {ad}")
             if m := re.search(r"YUZ_NET=(-?\d+)", cikti):
                 notlar.append(f"küçük yüz netleştirildi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: küçük yüz netleştirme çalışmadı")
+            if m := re.search(r"HAREKET_NET=(-?\d+),(\d+)", cikti):
+                notlar.append("DİKKAT: hareket netleştirme çalışmadı" if int(m[1]) < 0 else f"hareket bulanıklığı giderildi: {m[1]} kare"
+                              + (f" (süreye sığmayan {m[2]} sahne olduğu gibi)" if int(m[2]) else ""))
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
     notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")

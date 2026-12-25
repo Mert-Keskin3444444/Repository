@@ -77,6 +77,8 @@ p.add_argument("--altyazi-renk", choices=["sari", "yesil", "kirmizi", "beyaz"], 
                help="Söylenen kelimenin rengi")
 p.add_argument("--yuz-net", dest="yuz_net", action="store_true",
                help="Uzaktaki küçük insan yüzlerini büyütürken netleştir (yuz_netlik.py; yalnız gerçekçi görüntüde, ESRGAN ile)")
+p.add_argument("--hareket-net", dest="hareket_net", action="store_true",
+               help="Hızlı hareket eden yerin bulanıklığını büyütmeden önce gider (hareket_netlik.py; yalnız gerçekçi görüntüde)")
 p.add_argument("--altyazi-font", default=os.environ.get("ALTYAZI_FONT", "Montserrat ExtraBold"),
                help="Başlık/altyazı fontu (kurulu değilse ffmpeg en yakınına düşer)")
 a = p.parse_args()
@@ -138,6 +140,22 @@ atexit.register(shutil.rmtree, tmp, True)  # kayıpsız 1080p ara dosya GB'larca
 atexit.register(lambda: os.path.exists(out_gecici) and os.remove(out_gecici))  # hata: yarım çıktı kalmasın
 # Ara dosya kayıpsız (x264 qp 0): eski mp4v ara kodlaması kaliteyi her adımda düşürüyordu
 KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p"]
+def hareket_net():
+    """(bulanıklığı giderilmiş kayıpsız kopya, kare sayısı, süreye sığmayan sahne). Hızlı hareket yoksa (asıl video, 0, 0);
+    ağırlık inmezse ya da kart yetmezse (asıl video, -1, 0)."""
+    yol = os.path.join(tmp, "net.mkv")
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import hareket_netlik
+        n, atlanan = hareket_netlik.netlestir(a.video, yol, [int(k) for k in a.kesmeler.split(",") if k.strip()])
+    except Exception as e:
+        print(f"[!] Hareket netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
+        n, atlanan = -1, 0
+    torch.cuda.empty_cache()
+    return yol if n > 0 else a.video, n, atlanan
+
+
+netten, net_kare, net_atlanan = hareket_net() if a.hareket_net else (a.video, 0, 0)
 # Hedef fps kaynaktan düşükse (4K/24 için 60 fps klipler) önce kaynak çözünürlükte fps düşür:
 # aksi halde atılacak her kare de büyütülüyor (60->24'te iş 2.5 kat). Kare atan ffmpeg fps filtresi
 # yerine RIFE: 60/24 = 2.5 olduğu için en yakın kareyi seçmek 2-3-2-3 aralıklı takılma (judder) verir,
@@ -146,12 +164,16 @@ KAYIPSIZ = ["-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "
 # 4K'da RIFE akışı zaten 0.5 ölçekte (~1920x1080) hesaplıyor, kaynakta 720p tam ölçek benzer ayrıntı verir;
 # kazanç kayıpsız 4K ara dosyanın ve 4K RIFE geçişinin kalkması, kareler tek son kodlamaya gider.
 # 1080p/60 değişmedi: orada RIFE büyütülmüş 1080p karede (tam ölçek akış) daha ayrıntılı ara kare üretir.
-kaynak, video_fps = a.video, src_fps
+kaynak, video_fps, fps_degisti = netten, src_fps, False
 _RIFE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rife_interp.py")
 if src_fps and (a.fps < src_fps - 0.5 or (a.hedef == "4k" and abs(a.fps - src_fps) >= 0.01)):
-    kaynak = os.path.join(tmp, "fps.mp4")
-    subprocess.run([sys.executable, _RIFE, "--video", a.video, "--out", kaynak, "--fps", str(a.fps),
-                    "--model", a.rife_model, "--kesmeler", a.kesmeler, "--crf", "0", "--preset", "ultrafast"], check=True)
+    kaynak, fps_degisti = os.path.join(tmp, "fps.mp4"), True
+    sys.path.insert(0, os.path.dirname(_RIFE))
+    import kodlayici
+    # Netleştirilmiş kopya etiketsiz RGB'dir: matris verilmezse RIFE kareleri 601 ile, bir basamak koyu ve yeşile kayık yazıyordu
+    _m = kodlayici.renk_matrisi(a.video)
+    subprocess.run([sys.executable, _RIFE, "--video", netten, "--out", kaynak, "--fps", str(a.fps),
+                    "--model", a.rife_model, "--kesmeler", a.kesmeler, "--crf", "0", "--preset", "ultrafast", *(["--matris", _m] if _m else [])], check=True)
     print(f"[i] Kaynak {src_fps:.2f} fps -> {a.fps} fps (büyütmeden önce, RIFE)")
     src_fps = float(a.fps)
 # Kaynak hedef fps'e çok yakınsa (birleştirilmiş 60 fps klipler cv2'de 59.998 okunur) tam hedefe sabitlenir:
@@ -290,7 +312,7 @@ def yuz_net_kur():
     try:
         from yuz_netlik import YuzNet, kesme_tasi
         kes = [int(k) for k in a.kesmeler.split(",") if k.strip()]
-        return YuzNet(kaynak, w, h, kes if kaynak == a.video else kesme_tasi(kes, video_fps, src_fps))
+        return YuzNet(kaynak, w, h, kesme_tasi(kes, video_fps, src_fps) if fps_degisti else kes)
     except Exception as e:
         print(f"[!] Yüz netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
         torch.cuda.empty_cache()
@@ -454,7 +476,7 @@ def rife_komutu(video, *ek):
     """RIFE her 60 fps karesini tam zamanında üretir (64 üretip 60'a düşürme yok) ve son kodlamayı da yapar."""
     vf = son_vf()
     return [sys.executable, _RIFE, "--video", video, "--ses", a.video, "--out", out_gecici, "--fps", str(a.fps), "--model", a.rife_model,
-            "--kesmeler", a.kesmeler if kaynak == a.video else "",      # yukarıda fps değiştiyse kare no'lar tutmaz
+            "--kesmeler", "" if fps_degisti else a.kesmeler,      # yukarıda fps değiştiyse kare no'lar tutmaz
             "--crf", str(a.crf), "--preset", a.preset, "--matris", MATRIS, *(["--vf", vf] if vf else []), *ek]
 
 
@@ -494,5 +516,7 @@ if _vf:
     print(f"[✓] Renk/başlık/altyazı son kodlamada uygulandı ({a.renk_guc}{f', gren {a.gren}' if a.gren else ''})")
 os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya adına
 print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
+if a.hareket_net:       # üretim yalnız çıktının sonunu görür
+    print(f"HAREKET_NET={net_kare},{net_atlanan}")
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)

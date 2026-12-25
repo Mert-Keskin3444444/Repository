@@ -113,6 +113,52 @@ def test_yuz_yerine_konurken_hata_buyutmeyi_dusurmez(tmp_path):
     assert int(next(s for s in _probe(cikis)["streams"] if s["codec_type"] == "video")["nb_read_frames"]) == 12
 
 
+def test_hareket_netlestirme_calismazsa_video_yine_cikar(tmp_path, monkeypatch):
+    monkeypatch.setenv("MERT_YUZ_KLASOR", "/dev/null/yok")      # ağırlık inemiyor
+    giris, cikis = tmp_path / "x.mp4", tmp_path / "x_4k24.mp4"
+    _kaynak(giris, n=6, ses=False)
+    log = _calistir(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24", "--hareket-net")
+    assert "Hareket netleştirme atlandı" in log and cikis.exists()
+    assert "HAREKET_NET=-1,0" in log[-700:]                       # üretim çıktının yalnız sonunu görür
+
+
+def test_netlestirilen_kareler_buyutulur_ses_asil_videodan_gelir(tmp_path):
+    (tmp_path / "sahte").mkdir()
+    (tmp_path / "sahte" / "hareket_netlik.py").write_text(
+        "import subprocess\ndef netlestir(video, cikti, kesmeler):\n    assert kesmeler == [4]\n"
+        "    subprocess.run(['ffmpeg', '-v', 'error', '-i', video, '-an', '-vf', 'negate', '-c:v', 'ffv1', '-pix_fmt', 'bgr0', cikti], check=True)\n"
+        "    return 12, 1\n", encoding="utf-8")
+    import cv2
+    giris, kare = tmp_path / "x.mp4", {}
+    _kaynak(giris)
+    for ad, ek in (("asil", []), ("net", ["--hareket-net"])):
+        cikis = tmp_path / f"{ad}.mp4"
+        r = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(tmp_path / 'sahte')!r}); import hareket_netlik\n" + _SAHTE,
+                            "--video", str(giris), "--out", str(cikis), "--hedef", "720p", "--fps", "24", "--kesmeler", "4", *ek],
+                           capture_output=True, text=True, cwd=tmp_path, timeout=600)
+        assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+        assert any(s["codec_type"] == "audio" for s in _probe(cikis)["streams"])
+        kare[ad] = cv2.VideoCapture(str(cikis)).read()[1].astype(int)
+    assert "HAREKET_NET=12,1" in r.stdout[-700:]
+    assert abs(kare["asil"] + kare["net"] - 255).mean() < 6     # büyütülen, netleştirilmiş (burada ters çevrilmiş) karedir
+
+
+def test_netlestirilen_etiketsiz_kopya_once_rife_giderse_rengi_kaymaz(tmp_path):
+    """Kopya etiketsiz RGB'dir: büyütmeden önceki RIFE'a asıl videonun matrisi verilmezse kareler koyulaşıp yeşile kayar."""
+    (tmp_path / "sahte").mkdir()
+    (tmp_path / "sahte" / "hareket_netlik.py").write_text("def netlestir(video, cikti, kesmeler):\n    return 12, 0\n", encoding="utf-8")
+    giris = tmp_path / "x.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24", "-frames:v", "12", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(giris)], check=True)
+    dur = ("import subprocess, sys\nasil = subprocess.run\ndef kos(k, *a, **e):\n    if any('rife_interp' in str(x) for x in k):\n"
+           "        print('RIFE', *k); sys.exit(0)\n    return asil(k, *a, **e)\nsubprocess.run = kos\n")
+    r = subprocess.run([sys.executable, "-c", f"{dur}sys.path.insert(0, {str(tmp_path / 'sahte')!r}); import hareket_netlik\n" + _SAHTE, "--video",
+                        str(giris), "--out", str(tmp_path / "y.mp4"), "--hedef", "4k", "--fps", "60", "--hareket-net"],
+                       capture_output=True, text=True, cwd=tmp_path, timeout=600)
+    komut = next((x for x in r.stdout.splitlines() if x.startswith("RIFE")), r.stdout + r.stderr)
+    assert "net.mkv" in komut and "--matris bt709" in komut
+
+
 def test_4k24_dikey_kaynak_dikey_cikar(tmp_path):
     giris, cikis = tmp_path / "d.mp4", tmp_path / "d_4k.mp4"
     _kaynak(giris, w=180, h=320, n=6, ses=False)
