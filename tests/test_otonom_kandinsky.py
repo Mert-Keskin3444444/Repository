@@ -213,6 +213,20 @@ def test_dunya_tarifi_son_karesiz_parcada_tam_yazilir(tmp_path):
     assert "building" not in ilk + ikinci
 
 
+def test_son_kareli_parcada_kamera_kilitlenir():
+    """İlk ve son kare aynı yerden çekilir; metin kamerayı gezdirince arkadaki bina kadrajda kaydı."""
+    def kilit(cekim):
+        return k.kamerayi_kilitle(f"He hugs the puppy. The puppy follows his hand. {cekim} Real live-action film footage shot on 35mm.")
+
+    assert kilit("Waist-up medium shot, 50mm lens, eye-level, steady push-in following him up, focus on both faces.") == (
+        "He hugs the puppy. The puppy follows his hand. Waist-up medium shot, 50mm lens, eye-level, focus on both faces, "
+        "static camera locked on a tripod. Real live-action film footage shot on 35mm.")
+    assert "Medium-wide shot, 40mm lens, static camera locked" in kilit("Medium-wide handheld shot, 40mm lens, drifting forward with his pull.")
+    sabit = "Static medium shot, 50mm lens."
+    assert kilit(sabit).count("tatic") == 1
+    assert k.kamerayi_kilitle("He hugs the puppy.") == "He hugs the puppy. Static camera locked on a tripod."
+
+
 def test_ikinci_deneme_son_karesizdir(tmp_path, monkeypatch, kurulu):
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
     yollar, sonlar = _kareler(tmp_path), []
