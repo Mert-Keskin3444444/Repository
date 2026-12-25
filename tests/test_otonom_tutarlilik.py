@@ -1132,7 +1132,9 @@ def test_hayvanin_esyasi_ana_karede_yerde_durur():
     ("The letter trembles in his hands.", "the letter, a yellowed envelope.", True), ("He takes the key from the box.", "the key, a small brass key.", True),
     ("He opens the heavy wooden door.", "the wooden door, a heavy oak door.", False), ("He holds the railing and looks at the clock.", "the clock, a tall clock.", False),
     ("He raises his hand toward the glowing crystal.", "the crystal, a blue crystal.", False), ("He holds the red scarf tight.", "the red scarf, a wool scarf.", False),
-    ("He holds the crystal.", "the crystal, a blue crystal embedded in the cave wall.", False), ("He stares at the watch.", "the watch, a silver watch.", False)])
+    ("He holds the crystal.", "the crystal, a blue crystal embedded in the cave wall.", False), ("He stares at the watch.", "the watch, a silver watch.", False),
+    ("He opens the wooden box.", "the wooden box, a heavy waist-high box.", False), ("He opens the letter.", "the letter, a folded letter.", True),
+    ("He carries the box past the watch.", "the watch, a silver watch.", False), ("He holds up the ring.", "the ring, a gold ring on his finger.", False)])
 def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
     """Dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp eline ikinci bir ip verdi."""
     bas = "A man in a grey coat and a red scarf. A dusty attic."
@@ -1147,12 +1149,23 @@ def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
     ("A grey cat with white paws.", "The cat crouches, then leaps at the bird.", False), ("A grey cat with white paws.", "The cat runs.", False),
     ("A hatchling sea turtle with a green shell.", "A tiny hatchling sea turtle crawls forward through the uneven sand.", True),
     ("A small fox kit with ginger fur.", "Another small fox kit crawls out of the den.", False),
+    ("A small fox kit with ginger fur.", "The fox creeps toward the nest.", True), ("A tiny hatchling sea turtle.", "The hatchling crawls into the surf.", True),
+    ("A grey cat with white paws.", "The cat crouches on the windowsill.", False), ("A grey cat with white paws.", "The cat crawls into the old man's lap.", False),
     ("A man in a grey coat.", "He crawls across the floor.", False), ("A small fox kit with ginger fur.", "A shadow creeps over the fox kit.", False)])
 def test_yere_yakin_ilerleyen_hayvanin_kadraji(bas, olay, alcak):
     """Karnı yere yakın sürünen tilki de ikilendi: biri çömelmiş, biri üstünden zıplıyordu."""
     m = k.sahne_promptu(f"{bas} A dry riverbed.", f"{olay} Dust drifts. Wide full-body shot.", "Film look.")
     assert bool(k.alcak_olay(bas, olay)) is ("keeps its body low" in m) is m.startswith(olay) is alcak
     assert ("fills most of the height" in m) is not alcak and m.count(olay) == 1
+
+
+@pytest.mark.parametrize("bas, olay, o_mu", [
+    ("A young woman with red hair.", "An old woman lies on the bed.", False), ("A young woman with red hair.", "The old woman lies on the bed.", False),
+    ("A young climber in his twenties.", "A masked man lies on the floor.", False), ("A young climber in his twenties.", "A tired climber lies on the ledge.", True),
+    ("A sixty-year-old fisherman.", "The old man lies on the deck.", True), ("A sixty-year-old fisherman.", "A young man lies on the deck.", False),
+    ("A small fox kit with ginger fur.", "A mother fox lies in the den.", False), ("A small fox kit with ginger fur.", "The fox lies in the den.", True)])
+def test_sahnenin_oznesi_baskasiysa_kahraman_sayilmaz(bas, olay, o_mu):
+    assert bool(k.yatan_olay(bas, olay)) is o_mu
 
 
 def test_yatan_hayvana_dort_ayak_ustunde_denmez():
