@@ -1469,6 +1469,33 @@ test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve do�
   assert.match((await soz("Kartal birden yön değiştirip küçük çocuğu kara bulutların üstüne taşıdı?")).is.seslendirmeler[1], /taşıdı\.$/);
 });
 
+test("soru işareti unutulan soru işaretini alır; iç cümle, koşul ve ad olan neden kalır", async () => {
+  const soz = async (metin) => (await uret((p) => { p.sahneler[1].seslendirme = metin; })).is.seslendirmeler[1];
+  for (const metin of [
+    "Kraliçe uyandı, şimdi çoban bu büyük öfkeyle nasıl başa çıkacak!",
+    "Avcı çok yaklaştı, ama kartal yalnız kaçmaya mı çalışıyor!",
+    "Peki kartal bu karanlık vadiye neden tek başına geri dönmüştü.",
+    "Bu eski köprünün halatları ikisini birden taşıyabilecek mi!",
+    "Avcı yaklaşıyor, peki bu küçük kartal tek başına ne yapacak!",
+    "Fırtına geliyor. Küçük tekne bu dalgalardan nasıl kurtulacak!",
+  ]) assert.match(await soz(metin), /\?$/, metin);
+  for (const metin of [
+    "Küçük çobanın o gece nasıl kurtulduğunu kimse bilmiyordu!",
+    "Bu vadide sular yükseldi mi eski köprü çöker!",
+    "Yaşlı kartalın geri dönmesi için asıl neden başkaydı!",
+    "Küçük bir kıvılcım bütün vadide büyük yangına neden oldu!",
+    "Küçük çoban karanlıkta nerede ışık görse oraya koşuyordu.",
+    "Kartalın yuvasındaki o küçük taş güzel mi güzeldi!",
+    "Küçük çoban peki dedi, ama ne olduğunu hiç anlamadı.",
+    "Peki kartal ne yaptı? Hemen kalın halatı ikiye kesti!",
+    "Küçük kartal nasıl kurtulacaktı? Çoban eski köprüyü fark etti.",
+    "Bütün bunların arkasındaki neden küçük bir kıvılcımdı.",
+    "Yaralı köpek nereden geldi, köyde bilen tek kişi yoktu!",
+    "Nasıl bir ışıktı o, bütün karanlık vadi birden aydınlandı!",
+    "Peki, dedi yaşlı kartal, ya birlikte uçarız ya hiç!",
+  ]) assert.match(await soz(metin), /[.!]$/, metin);
+});
+
 test("büyük harfli başlık düzeltilir, sonucu söyleyen başlık kusurdur", async () => {
   const buyuk = await uret((p) => { p.baslik = "KARTALIN GÖKYÜZÜNDEKİ MUCİZESİ: IŞIK VE ÇOBAN"; });
   assert.equal(buyuk.is.baslik, "Kartalın Gökyüzündeki Mucizesi: Işık ve Çoban");
