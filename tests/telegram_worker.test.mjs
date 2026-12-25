@@ -3021,6 +3021,25 @@ test("kalan görüntü kusuru için yalnız kusurlu sahne, sahne numarası ve tu
   assert.match(c.kuyruk()[0].ai_izi, /düzeltme geçmedi: .*hayvanda insan uzvu/);
 });
 
+test("ay ışığı anlatılan açık gecede ayın yeri yazılır; bulutlu, kapalı ya da ayı zaten yazılmış yerde eklenmez", async () => {
+  // Kaplumbağa senaryosunun gerçek dünyası (Görüntü thread'inin çizimi, 25 Aralık).
+  const KUMSAL = "A vast moonlit sandy beach under a dark navy night sky. The ocean waves lie on the left, the dark dunes stand on the right. The wet sand reflects the shimmering moonlight, creating a silver path. The air is clear and cool";
+  const dunyasi = async (dunya) => (await uret((p) => { p.dunya = dunya; })).is;
+  const is = await dunyasi(KUMSAL);
+  assert.equal(is.dunya, `${KUMSAL}. One full moon hangs high above the ocean waves on the left`);
+  for (const x of is.sahne_promptlari) {
+    assert.match(x, /One full moon hangs high above the ocean waves on the left\./);
+    assert.ok(x.length <= 1600);
+  }
+  assert.match((await dunyasi("A quiet moonlit wheat field at night with one narrow dirt path, tall golden stalks and a low stone wall, deep blue and silver palette")).dunya, /One full moon hangs high above the horizon on the left$/);
+  for (const x of [
+    KUMSAL.replace("The air is clear and cool", "Heavy storm clouds cover the sky"),
+    KUMSAL.replace("The air is clear and cool", "A big pale moon rises over the dunes"),
+    "Interior of an old stone mill at night with a low beamed ceiling, one round moss-covered stone door on the right, pale moonlight through a small window",
+    "A wide sandy beach at midday under a clear pale blue sky. The ocean waves lie on the left, the dark dunes stand on the right. Bright white sand and dry grass",
+  ]) assert.doesNotMatch((await dunyasi(x)).dunya, /One full moon/, x);
+});
+
 test("ayazda kızaran yüz kırağı diye yazılmaz; buzlu cam ve kırağılı sakal olduğu gibi kalır", async () => {
   const { is } = await uret((p) => {
     p.karakter = "A man in his late 20s with a slim build, tanned skin with frost-nipped cheeks, short dark hair, a frost-covered beard, a neon orange parka and black boots";
