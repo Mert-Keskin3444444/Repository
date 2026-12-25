@@ -948,6 +948,79 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   assert.match((await uret((p) => { p.baslik = "Robot Mühendisi Şehri Karanlıkta Bırakmadı"; })).son, /sonucu baştan/);
 });
 
+test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; rengi yazılmayan evlere renk adı verilir", async () => {
+  const yerli = async (dunya, metin, yer = "") => {
+    const { is } = await uret((p) => {
+      p.dunya = dunya;
+      p.sahneler[1].yer = yer;
+      p.sahneler[1].prompt = `${metin} ${p.sahneler[1].prompt}`;
+    });
+    return is.sahne_promptlari[1];
+  };
+  const ISKELE = "A narrow wooden pier of wet grey planks, rough grey sea with steep choppy waves on the left, a brick warehouse on the right, late afternoon, heavy slate clouds";
+  for (const metin of ["Waist-deep in the water, it wades toward the pier.", "It leaps from the pier and lands in the cold dark water.", "It swims hard against the current."]) {
+    const x = await yerli(ISKELE, metin);
+    assert.match(x, /Elsewhere, out in the open sea below the narrow wooden pier, steep choppy waves and white foam all around, late afternoon, heavy slate clouds/, metin);
+    assert.ok(!x.includes("brick warehouse"), metin);
+  }
+  assert.match(await yerli("A quiet stone dock on a still lake, tall pines behind it, pale morning sky", "It dives into the cold lake."), /out in the open lake below the stone dock, water all around/);
+  assert.match(await yerli("The wet steel deck of a cargo ship, rough sea on every side, dark storm clouds, late afternoon", "It is swept off the deck by a wave."), /out in the open sea beside the ship, steep choppy waves/);
+  // Yazılmış yere, karada geçen sahneye, kara gömülene ve su basmış sokağa dokunulmaz.
+  assert.match(await yerli(ISKELE, "It wades through the waves.", "Elsewhere, beside the black hull of a drifting ship"), /Elsewhere, beside the black hull/);
+  for (const [dunya, metin] of [
+    [ISKELE, "It runs along the pier beside the water."],
+    [ISKELE, "It trudges waist-deep in the fresh snow along the planks."],
+    [ISKELE, "It drops the anchor into the sea."],
+    [ISKELE, "It plunges the long oar into the water."],
+    [ISKELE, "It jumps back as the plank falls into the sea."],
+    [ISKELE, "Its hat falls into the water."],
+    [ISKELE, "The barrel crashes into the waves beside it."],
+    [ISKELE, "It leaps onto the raft drifting in the waves."],
+    ["A flooded narrow street between brick houses, an iron bridge at its end, grey rain", "It wades through the brown water."],
+    ["A narrow street between brick houses, wet cobblestones, grey rain", "It splashes into the shallow water."],
+  ]) assert.doesNotMatch(await yerli(dunya, metin), /Elsewhere/, metin);
+
+  const renk = async (dunya) => (await uret((p) => { p.dunya = dunya; })).is.dunya;
+  assert.match(await renk("A steep village street lined with colorful wooden houses, wet cobblestones, grey rain clouds"), /lined with red, yellow and blue wooden houses/);
+  assert.match(await renk("A steep village street, colorful red houses on both sides, wet cobblestones, a colorful market"), /colorful red houses.*colorful market/);
+});
+
+test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülür, az veriyle ders çıkarılmaz", async () => {
+  const video = (n, izlenme, ek = {}) => ({ id: `v${n}`, snippet: { title: `Video ${n} #shorts`, publishedAt: new Date(Date.now() - (ek.gun ?? 10) * 86400000).toISOString() }, statistics: { viewCount: String(izlenme) }, status: { privacyStatus: ek.gizli ? "private" : "public" } });
+  const olc = async (videolar, kv = {}) => {
+    const b = kur({ kv, groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Uçmayı bilmeyen penguen buz pistinde rakip martıyı kızakla geçip kupayı düşürür", 9)] } : paket(6)) });
+    const asil = globalThis.fetch;
+    let okuma = 0;
+    globalThis.fetch = async (url, init) => {
+      const j = (x) => new Response(JSON.stringify(x));
+      if (String(url).includes("/channels?")) return j({ items: [{ snippet: {}, statistics: {}, contentDetails: { relatedPlaylists: { uploads: "UU" } } }] });
+      if (String(url).includes("maxResults=50")) okuma++;
+      if (String(url).includes("/playlistItems?")) return j({ items: videolar.map((v) => ({ contentDetails: { videoId: v.id } })) });
+      if (String(url).includes("/videos?part=snippet,statistics")) return j({ items: videolar });
+      return asil(url, init);
+    };
+    await worker.scheduled({}, b.env);
+    await worker.scheduled({}, b.env);
+    await b.dokun("/uret_rastgele");
+    return { okuma, istek: b.kayit.groq.find(kararIstegi).messages[1].content };
+  };
+  const cok = [900, 700, 500, 90, 80, 70, 30, 20, 10].map((x, i) => video(i, x));
+  const { okuma, istek } = await olc([...cok, video(20, 5000, { gun: 1 }), video(21, 4000, { gizli: true }), video(22, 3000, { gun: 90 })]);
+  assert.equal(okuma, 1); // iki zamanlayıcı turunda tek ölçüm
+  assert.match(istek, /En çok izlenenler: "Video 0" \(900 izlenme\), "Video 1" \(700 izlenme\), "Video 2" \(500 izlenme\)\. En az izlenenler: "Video 6"/);
+  assert.ok(!/Video 2[012]/.test(istek)); // yeni, gizli ve eskimiş video sayılmaz
+  // Az video, az izlenme ya da birbirine yakın sonuç: fark rastlantıdır.
+  for (const az of [cok.slice(0, 7), cok.map((v, i) => video(i, 40 - i)), cok.map((v, i) => video(i, 300 - i * 5)), []]) assert.doesNotMatch((await olc(az)).istek, /izlenenler/);
+  // Bugün ölçüldüyse YouTube'a gidilmez, eldeki ders kullanılır.
+  const taze = await olc(cok, { kanal_dersi: JSON.stringify({ ts: Date.now(), metin: "ESKİ DERS " }) });
+  assert.equal(taze.okuma, 0);
+  assert.match(taze.istek, /ESKİ DERS/);
+  // YouTube boş dönerse (kota, kopuk ağ) dünkü ders silinmez.
+  const kopuk = await olc([], { kanal_dersi: JSON.stringify({ ts: Date.now() - 2 * 86400000, metin: "ESKİ DERS " }) });
+  assert.equal(kopuk.okuma, 1);
+  assert.match(kopuk.istek, /ESKİ DERS/);
+});
+
 test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve doğal cümle geçer", async () => {
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   for (const [metin, uyari] of [
