@@ -31,8 +31,8 @@ KABUL = (0.35, 0.93)
 AYRINTI_KABUL = (0.0, 0.40)
 # Son karenin ilk karesine benzerliği: üstü kopyadır, klibi dondurur (kopyalar 0,98-0,99, gerçek son kareler 0,67-0,91)
 SON_KABUL = (0.60, 0.95)
-# Son karede yerinde duran arka plan parçalarının oranı (yerinde). Mekânı doğru dokuz karede 0,71-1,00, klipte binayı kaydıran karede 0,23,
-# öteki kayıklarda en çok 0,46 (25 Aralık, 16 çizim).
+# Son karede yerinde duran arka plan parçalarının oranı (yerinde). Mekânı doğru sekiz karede 0,71-1,00, klipte binayı kaydıran karede 0,23,
+# öteki kayıklarda en çok 0,46 (25 Aralık, 17 çizim).
 YER_KABUL = 0.70
 
 # Burada el, kol gibi uzuv adı GEÇMESİN, olumsuz kalıpta bile: "nesne elinde" ve "no human hands" yazınca model baykuşa insan
