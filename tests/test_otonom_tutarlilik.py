@@ -699,17 +699,18 @@ def test_ana_nesne_ortak_kisma_sizmaz_ve_eski_duzen_degismez():
     assert k.nesne_ayir(sahneler)[1] == [KART[12:-1]] * 3 + [""] and k.nesne_ayir(["It dives."]) == (["It dives."], [""])
 
 
-def test_ana_nesnenin_tek_gorseli_onu_anan_sahnelere_referans_olur(tmp_path, monkeypatch):
+@pytest.mark.parametrize("ele_alir", [True, False])
+def test_ana_nesnenin_tek_gorseli_onu_anan_sahnelere_referans_olur(tmp_path, monkeypatch, ele_alir):
     promptlar, cizimler = _sahte_cizim(monkeypatch)
-    sahneler = [f"{KAHRAMAN}. {DUNYA}. {KART}He lifts the card. {STIL}.", f"{KAHRAMAN}. {DUNYA}. {KART}He runs. {STIL}.",
-                f"{KAHRAMAN}. {DUNYA}. {IKI}{KART}The shepherd boy takes the card. {STIL}."]
+    sahneler = [f"{KAHRAMAN}. {DUNYA}. {KART}He {'lifts' if ele_alir else 'sees'} the card. {STIL}.", f"{KAHRAMAN}. {DUNYA}. {KART}He runs. {STIL}.",
+                f"{KAHRAMAN}. {DUNYA}. {IKI}{KART}The shepherd boy points at the card. {STIL}."]
     k.kareleri_uret(sahneler, 8, 8, 42, 4, str(tmp_path), "cpu")
     portre, nesne, ana, bir, iki, uc = cizimler
     assert portre[0].startswith("Full-body portrait") and nesne[0].startswith("Product photograph of the bank card, a thin deep blue")
     assert portre[1] == nesne[1] == [] and (tmp_path / "nesne_01.png").is_file()
-    # Ana görsel nesneye bakar; kartı anmayan ikinci sahneye kart referansı verilmez, yoksa kareye girer
-    assert [x[1] for x in (ana, bir, iki, uc)] == [[1], [2, 1], [2], [2, 0, 1]]
-    assert "The reference image shows the key object: the bank card" in ana[0]
+    # Ana görsel nesneye bakar, ele alınan nesneyi ise göstermez; kartı anmayan ikinci sahneye kart referansı verilmez, yoksa kareye girer
+    assert [x[1] for x in (ana, bir, iki, uc)] == [[] if ele_alir else [1], [2, 1], [2], [2, 0, 1]]
+    assert ("The reference image shows the key object: the bank card" in ana[0]) is not ele_alir
     assert "The second reference image shows the key object" in bir[0] and "key object" not in iki[0]
     assert "The second reference image shows another character" in uc[0] and "The third reference image shows the key object" in uc[0]
     assert not any("Key object:" in p for p in promptlar)
@@ -1123,3 +1124,18 @@ def test_hayvanin_esyasi_ana_karede_yerde_durur():
     for bas, nesne in (("A small fox kit with ginger fur.", sandal), ("A man in a grey coat.", yaprak), ("A small fox kit with ginger fur.", ""),
                        *(("A small fox kit with ginger fur.", x) for x in (fener, atki, kristal, kus, ates)), ("A sea turtle with a green shell.", yaprak)):
         assert "lies on the ground" not in k.ana_prompt(f"{bas} A riverbed.", ["It runs."], "Film look.", nesne)
+
+
+@pytest.mark.parametrize("olay, nesne, elde", [
+    ("He swings the neon orange climbing rope downward.", "the climbing rope, a thick nylon rope with a piton attached to its end.", True),
+    ("He climbs the steps, both of his arms wrapped around the cracked lantern.", "the cracked lantern, a brass lantern.", True),
+    ("The letter trembles in his hands.", "the letter, a yellowed envelope.", True), ("He takes the key from the box.", "the key, a small brass key.", True),
+    ("He opens the heavy wooden door.", "the wooden door, a heavy oak door.", False), ("He holds the railing and looks at the clock.", "the clock, a tall clock.", False),
+    ("He raises his hand toward the glowing crystal.", "the crystal, a blue crystal.", False), ("He holds the red scarf tight.", "the red scarf, a wool scarf.", False),
+    ("He holds the crystal.", "the crystal, a blue crystal embedded in the cave wall.", False), ("He stares at the watch.", "the watch, a silver watch.", False)])
+def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
+    """Dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp eline ikinci bir ip verdi."""
+    bas = "A man in a grey coat and a red scarf. A dusty attic."
+    m = k.ana_prompt(bas, ["He walks.", olay], "Film look.", nesne)
+    assert ("key object" not in m) is elde and "the whole body of the character is visible" in m
+    assert k.ana_prompt("", [olay], "Film look.", nesne).startswith("The reference image shows the key object")

@@ -494,10 +494,14 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
     return ""
 
 
+def _adi(tarif: str) -> str:
+    return (re.split(r",|\b(?:is|with|made|of|in|on|has)\b", tarif)[0].lower().split() or [""])[-1]
+
+
 def _gecer(tarif: str, metin: str) -> bool:
     """Tarifin adı ("the scratched bank card, with ..." -> card) metinde geçiyor mu?"""
-    ad = re.split(r",|\b(?:is|with|made|of|in|on|has)\b", tarif)[0].lower().split()
-    return bool(ad and re.search(rf"\b{re.escape(ad[-1])}(?:e?s)?\b", metin, re.I))
+    ad = _adi(tarif)
+    return bool(ad and re.search(rf"\b{re.escape(ad)}(?:e?s)?\b", metin, re.I))
 
 
 def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
@@ -601,6 +605,26 @@ _YERE_KONMAZ = re.compile(r"\b(?:hang(?:s|ing)|embedded|attached|mounted|tied|fi
                           r"(?:light)?house|tower|cabin|hut|cottage|castle|door|gate|bridge|boat|ship|car|truck|train|tree|pond|well|island|cave|mountain|(?:camp|bon)?fire|flame)\b", re.I)
 
 
+# Elde, kolda, ağızda taşınan eşya. "pulls" ve "pushes" sayılmaz: kol, araba, kapı da çekilir.
+_ELINE_ALIR = (r"(?:holds?|holding|carr(?:y|ies|ying)|(?:clutch|snatch|toss)(?:es|ing)?|(?:grasp|clasp|lift|hoist|throw|hurl|thrust|swing|fling|wield|unfold|open)(?:s|ing)?|(?:grip|grab)(?:s|[pb]ing)?|"
+               r"(?:cradl|rais|wav|squeez|tak|giv)(?:es|ing)|pick(?:s|ing)\s+up|brandish(?:es|ing)|wrapped\s+(?:tightly\s+|firmly\s+)?around)")
+_ELINDE = r"(?:in|between|from|inside)\s+(?:(?:his|her|its|both|one|the)\s+)+(?:[\w-]+\s+){0,2}(?:hands?|arms?|fists?|palms?|fingers|jaws|mouth|beak|teeth|paws?|claws|talons|grip|grasp)\b"
+# Elle tutulur ama yerinden oynamaz; büyük eşya da taşınmaz
+_SABIT = re.compile(r"\b(?:doors?|gate|window|curtains?|shutters?|wheel|lever|handle|crank|valve|switch|button|rail(?:ing)?|ladder|rudder|tiller|reins|lid|chest|trunk|wardrobe|piano|table|desk|chair|"
+                    r"throne|statue|boat|ship|raft|rowboat|canoe|kayak|car|truck|cart|wagon|sled|sleigh|bicycle|bike|motorcycle|train|plane|balloon|tent|bridge|tree|branch|rock|boulder|wall|machine|"
+                    r"engine|(?:light)?house|tower|cabin|hut|castle|fire|campfire|bonfire)\b", re.I)
+
+
+def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
+    """Eşya bir sahnede ele alınıyorsa ana kareye konmaz: dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp
+    eline ikinci bir ip verdi. Eşyanın görünüşünü zaten her sahnede kendi portresi taşır. Giyilen, sabit ve büyük eşya ana karede kalır."""
+    if not nesne or not bas or _gecer(nesne, bas) or _SABIT.search(_ad_obegi(nesne)) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+        return False
+    ad = re.escape(_adi(nesne))
+    return any(re.search(rf"\b{_ELINE_ALIR}\s+(?:(?!(?:and|while|as|with|near|beside|toward|towards|to|at|on|over)\b)[\w'-]+\s+){{0,6}}{ad}\b(?!-)|\b{ad}\b[^.;]{{0,40}}?\s{_ELINDE}", c, re.I)
+               for o in ozel for c in olaylar(o))
+
+
 def _yerde_durur(bas: str, nesne: str) -> bool:
     ad = _ad_obegi(bas).lower().split()
     hayvan = {x for *_, t in HAYVANLAR for x in t.split()}
@@ -612,6 +636,8 @@ def _yerde_durur(bas: str, nesne: str) -> bool:
 
 def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str = "") -> str:
     """nesne: ana nesnenin tarifi; sira: görselinin referanslar arasındaki yeri ("" tek referans)."""
+    if tasinan := elde_tasinir(bas, ozel, nesne):
+        nesne = ""
     nesne_tarifi = nesne
     nesne = NESNE_KIMLIK.format(sira=sira, tarif=nesne).replace("  ", " ") if nesne else ""
     if not bas:
@@ -621,8 +647,8 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     return _makine(" ".join(x for x in (
-        beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, the key object is clearly "
-        "visible exactly once, and the location is recognizable behind it.", ANATOMI, son) if x), bas)
+        beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
+        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas)
 
 
 def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
@@ -1047,7 +1073,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         # Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir
         ek_gorsel[tarif] = ciz(pipe, kod, w, h, zlib.crc32(tarif.encode()), cihaz)
         ek_gorsel[tarif].save(os.path.join(klasor, f"{tur}_{n:02d}.png"))
-    nesne_ref = [ek_gorsel[ana_nesne]] if ana_nesne else []
+    nesne_ref = [ek_gorsel[ana_nesne]] if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else []
     kahraman = None
     if referans:
         from PIL import Image
