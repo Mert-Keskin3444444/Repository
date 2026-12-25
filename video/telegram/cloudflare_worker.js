@@ -706,11 +706,12 @@ const sahteSoru = (cumle) => /\?["”’]?$/.test(cumle) && !SORU.test(cumle.toL
 const SORU_SOZU = /(?<!\p{L})(?:(?<!(?<!\p{L})(?:asıl|gerçek|tek|bir|bu|o|ana|başka|hiçbir)\s)neden(?!\s+ol)|niçin|niye|nasıl|nere(?:de|ye|den))(?!\p{L})(?!\s+(?:da|de|sonra|olsa|ki)(?!\p{L}))(.*)$/u;
 const SONDA_MI = /(\p{L}+)\s+m[ıiuü](?:y[dmsıiuü]\p{L}*|s[ıiuü]n\p{L}*)?(\s+\p{L}+)?[.!…"”’]*$/u;
 const IC_SORU = /(?:[dt][ıiuü]ğ|[ae]c[ae]ğ)[ıiuü]|\p{L}s[ae](?:lar|ler|k|m|n)?(?!\p{L})|(?<!\p{L})(?:bil|sor|merak|anla|söyle|düşün|hatırla|gör|öğren|açıkla)\p{L}*[.!…"”’]*$/u;
+const PEKI = /(?<!\p{L})peki(?!\p{L})(.*)$/u; // "peki bu telaşın sebebi ne!"
 const isaretsizSoru = (cumle) => {
   const k = cumle.toLocaleLowerCase("tr");
   if (!/[.!…]["”’]?$/.test(k)) return false;
-  const [soz, mi] = [k.match(SORU_SOZU), k.match(SONDA_MI)];
-  return Boolean((soz && !IC_SORU.test(soz[1])) || (mi && !(mi[2] && (/[dt][ıiuü](?:k|m|n|lar|ler)?$/u.test(mi[1]) || mi[2].trim().startsWith(mi[1]))) && !IC_SORU.test(mi[2] || "")));
+  const [soz, mi, peki] = [k.match(SORU_SOZU), k.match(SONDA_MI), k.match(PEKI)];
+  return Boolean((peki && SORU.test(peki[1]) && !IC_SORU.test(peki[1])) || (soz && !IC_SORU.test(soz[1])) || (mi && !(mi[2] && (/[dt][ıiuü](?:k|m|n|lar|ler)?$/u.test(mi[1]) || mi[2].trim().startsWith(mi[1]))) && !IC_SORU.test(mi[2] || "")));
 };
 const FIIL_SONU = /(?:[dt][ıiuü](?:lar|ler|m|n|k)?|[aeıiuü]r(?:lar|ler)?|yor(?:lar|du)?|m[ıiuü]ş(?:lar|ler)?|[ae]c[ae][kğ](?:t[ıi])?|m[ae]z|var|yok)$/u;
 const kopukSonlu = (cumle) => {
