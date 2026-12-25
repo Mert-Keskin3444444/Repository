@@ -127,7 +127,7 @@ def test_kapak_ara_plandan_secilmez(tmp_path, monkeypatch):
     kareler[20:30, ::2] = 255                       # en keskin kareler ara planda
     monkeypatch.setattr(otonom_kapak, "_kareler", lambda *_: kareler)
     secilen = []
-    monkeypatch.setattr(otonom_kapak, "yazi_yeri", lambda k: secilen.append(int(k.max())) or (0., 0., 1., 1.))
+    monkeypatch.setattr(otonom_kapak, "yazi_yeri", lambda k, *_: secilen.append(int(k.max())) or (0., 0., 1., 1.))
     monkeypatch.setattr(otonom_kapak, "kapak_ass", lambda *_: "")
     monkeypatch.setattr(otonom_kapak.subprocess, "check_output", lambda *a, **k: "72x128")
     monkeypatch.setattr(otonom_kapak.subprocess, "run", lambda c, **k: Path(c[-1]).write_bytes(b"x"))

@@ -1,10 +1,12 @@
 """Mert Engine — tıklatan kapak: videonun en net ve canlı karesi + iri, renkli, az sözcüklü yazı.
 
-Kare, yazı basılmamış görüntüden alınır (altyazı kapağa karışmaz). Yazı kahramanın yüzünü kapatmayan bölgeye konur. Yalnız ffmpeg ve numpy ister; PIL varsa yazı ölçüsü kesinleşir.
+Kare, yazı basılmamış görüntüden alınır (altyazı kapağa karışmaz) ve kahramanın yüzünün göründüğü andan seçilir. Yazı yüzü kapatmayan bölgeye konur.
+Yalnız ffmpeg ve numpy ister; PIL varsa yazı ölçüsü kesinleşir. Yüzler ayrı komutla, cv2 olan python'da ölçülür: otonom_kapak.py --yuz <video> <sonuç.json>
 """
 from __future__ import annotations
 
 import itertools
+import json
 import os
 import re
 import subprocess
@@ -67,17 +69,80 @@ def ilgili_anlar(yazi: str, sahneler) -> list[tuple[float, float]]:
     return [(a, b) for (a, b, _), p in zip(sahneler, puan) if p and p == max(puan)]
 
 
-def yazi_yeri(kare: np.ndarray) -> tuple[float, float, float, float]:
-    """Yazı kutusu (sol, üst, sağ, alt; 0-1). Dikeyde hep alt bant, yatayda sol ya da sağ yarı: hangisi sakinse."""
+YAZI_USTU = .56         # dikey kapakta yazı bandının üst kenarı
+YUZ_ESIK = .8           # YuNet puanı: çizme, kaya gibi yanlış bulgular 0,5-0,7 alıyor (otonom_yuz)
+EN_KUCUK_YUZ = .07      # yüz boyu / kare boyu: altında yüz telefondaki küçük kapakta seçilmez
+_ARKADAN = re.compile(r"\b(?:back|rear) view\b|\bfrom the (?:back|rear)\b|\b(?:camera|follow\w*|track\w*|trail\w*)(?: (?:\w+ly|stays?|is|sits|held|positioned|placed|"
+                      r"mov\w+|glid\w+|close|closely|right|directly|just|low|tight|from|him|her|it|them))* behind (?:him|her|it|them)\b", re.I)
+_ARDINDAN = re.compile(r"\bfrom (?:directly |right |just )?behind\b(?: (the|an?|some|two) ([\w'’-]+(?: [\w'’-]+)?))?", re.I)
+_ISIK = re.compile(r"\b(?:back)?(?:lit|light\w*|glow\w*|shin\w+|sun\w*|moon\w*|illuminat\w+|silhouett\w+)\s+$", re.I)
+
+
+def _arkadan(cumle: str, ad: str) -> bool:
+    """Kamera kahramanın arkasında mı? "lit from behind" ışıktır, "from behind the glass" camın ardından önden çekimdir."""
+    return bool(_ARKADAN.search(cumle)) or any(
+        not _ISIK.search(cumle[:m.start()]) and (not m[1] or bool(ad) and m[1].lower() == "the" and ad.lower() in m[2].lower())
+        for m in _ARDINDAN.finditer(cumle))
+
+
+def yuzleri_olc(video: str) -> list[list[list[float]]]:
+    """Saniyede ORNEK_FPS karede yüzler: [x, y, boy, puan, öndenlik]; ilk üçü karenin enine ve boyuna oranla, öndenlik 0 yandan - 1 karşıdan."""
+    import cv2
+
+    from otonom_yuz import bulucu_yolu
+    cv2.setNumThreads(4)        # pod 96 çekirdek gösterir, payı 7,65: aynı anda çalışan 60 fps adımını boğmasın
+    o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", video],
+                                text=True, timeout=30).strip().splitlines()[0]
+    g, y = map(int, o.split("x")[:2])
+    w, h = (max(2, round(k * min(1, 960 / max(g, y)) / 2) * 2) for k in (g, y))
+    bulucu, sonuc = cv2.FaceDetectorYN.create(bulucu_yolu(), "", (w, h), YUZ_ESIK, .3, 20), []
+    for kare in _kareler(video, w, h):
+        b = bulucu.detect(kare[..., ::-1].copy())[1]
+        sonuc.append([[float((k[0] + k[2] / 2) / w), float((k[1] + k[3] / 2) / h), float(k[3] / h), float(k[14]),
+                       max(0.0, 1 - abs(float(k[8] - (k[4] + k[6]) / 2)) / max(1.0, abs(float(k[4] - k[6]))))] for k in ([] if b is None else b)])
+    return sonuc
+
+
+def yuz_puani(yuzler, dikey: bool) -> float:
+    """0: yüz yok, çok küçük ya da yazının altında kalır; .5-1: görünüyor, iri ve karşıdan oldukça artar."""
+    x = max(yuzler, key=lambda k: k[2], default=None)
+    if x is None or x[2] < EN_KUCUK_YUZ or dikey and x[1] + x[2] / 2 > YAZI_USTU:
+        return 0.0
+    return .5 + .3 * min(1.0, x[2] / .25) + .2 * x[4]
+
+
+def cekim_puani(promptlar: list[str]) -> list[float]:
+    """Yüz bulucunun tanımadığı kahraman (hayvan, robot) için: sahnenin kamera cümlesine göre yüzü ne kadar görünür (0-1). İlk sahne çoğu kez
+    omuz üstünden çekilir; kapak yazısının sözü de çoğu kez oradadır, bu yüzden kapakta kahramanın sırtı çıkıyordu (0x158io7, 2tzx9lmn)."""
+    import otonom_kareler as ok
+
+    farkli = list(dict.fromkeys(promptlar))         # bir sahne iki parçaya yayılabilir
+    _, bas, ozel, _, _ = ok.yerlere_ayir(farkli)
+    ad = ok._ad(bas) if bas else ""
+    olcek = {None: .4, 0: 0.0, ok.AYRINTI: 0.0, 2: .8, 3: 1.0, ok.TAM_BOY: .6}        # KADRAJLAR: omuz üstü, ayrıntı, bel üstü, yakın, tam boy, geniş
+
+    def puan(o: str) -> float:
+        if any(ok.KAMERA.search(c) and _arkadan(c, ad) for c in ok._cumleler(o)):
+            return 0.0
+        return olcek.get(ok._kadraj_no(ok.tek_olcek(o, bas), bas), .3) * (.75 if re.search(r"\bprofile\b", o, re.I) else 1)
+    sonuc = dict(zip(farkli, map(puan, ozel)))
+    return [sonuc[x] for x in promptlar]
+
+
+def yazi_yeri(kare: np.ndarray, yuz=None) -> tuple[float, float, float, float]:
+    """Yazı kutusu (sol, üst, sağ, alt; 0-1). Dikeyde hep alt bant, yatayda sol ya da sağ yarı: yüzün olmadığı, eşitse sakin olan."""
     h, w = kare.shape[:2]
     # Dikeyde baş hemen her karede üst banttadır ve koyu saç "sakin" ölçülür: Selin videosunda (0x158io7) yazı başı örttü.
     # Alt uç boş kalır, orada arayüz vardır.
     if h > w:
-        return .06, .56, .94, .85
+        return .06, YAZI_USTU, .94, .85
     # Yatayda sağ alt köşe boş kalır: YouTube oraya süreyi basar.
     kutular = ((.04, .12, .53, .84), (.47, .12, .96, .84))
     a = _ayrinti(kare.astype(np.float32).mean(2))
-    return min(kutular, key=lambda k: a[int(k[1] * h):int(k[3] * h), int(k[0] * w):int(k[2] * w)].mean())
+    def orten(k) -> float:          # kutunun yatayda yüzün üstüne taşan payı
+        yari = yuz[2] * h / w / 2 if yuz else 0
+        return round(max(0.0, min(k[2], yuz[0] + yari) - max(k[0], yuz[0] - yari)), 2) if yuz else 0.0
+    return min(kutular, key=lambda k: (orten(k), a[int(k[1] * h):int(k[3] * h), int(k[0] * w):int(k[2] * w)].mean()))
 
 
 def dizgi(yazi: str, en: float, boy: float) -> list[tuple[str, int]]:
@@ -128,10 +193,13 @@ def kapak_ass(yazi: str, kutu, w: int, h: int, renk: str, rozet: str = "") -> st
         "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text", *out]) + "\n"
 
 
-def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=(), disla=()) -> bool:
+def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olcum: str = "", sahneler=(), disla=(),
+         yuzler=(), cekimler=()) -> bool:
     """Kapağı JPEG olarak yazar. olcum: aynı sürenin küçük boy kopyası; varsa kareler ondan puanlanır (4K çözmek yavaş).
     sahneler: [(başlangıç, bitiş, söz)]; yazının sözünü ettiği sahne varsa kare oradan seçilir.
-    disla: [(başlangıç, bitiş)]; kahramanın görünmediği ara planlar kapak olmaz."""
+    disla: [(başlangıç, bitiş)]; kahramanın görünmediği ara planlar kapak olmaz.
+    yuzler: yuzleri_olc'ün aynı videodan bulduğu yüzler; cekimler: [(başlangıç, bitiş, cekim_puani)], insan yüzü bulunmayan videoda kullanılır.
+    Yüzün göründüğü kare hep öne geçer; ikisi de varsa yazının sahnesinden seçilir."""
     yazi = " ".join(re.sub(r"[^\w\s.,!?…:'’%&+\-–]", " ", yazi).split()).strip(" .,:-–")
     if not yazi:
         return False
@@ -145,15 +213,23 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
     uygun = np.zeros(len(kareler), bool)
     for bas, son in ilgili_anlar(yazi, sahneler):
         uygun |= (an >= bas + .25) & (an < son - .25)       # kesmenin hemen yanındaki kare komşu sahneden gelebilir
-    if uygun.any():
-        puan = np.where(uygun, puan, -np.inf)
+    gorunen = np.array([yuz_puani(x, y > g) for x in yuzler[:len(kareler)]] + [0.0] * (len(kareler) - len(yuzler)))
+    if (gorunen > 0).sum() < 3:         # insan yüzü yok ya da tek tük yanlış bulgu
+        yuzler, gorunen = (), np.zeros(len(kareler))
+        for bas, son, p in cekimler:
+            m = (an >= bas + .25) & (an < son - .25)
+            gorunen[m] = p * (1 - .08 * (an[m] - bas))          # kahraman sahne içinde sırtını dönebilir, başı çizilen ilk karedir (2tzx9lmn 3. sahne)
+    acik = np.ones(len(kareler), bool)
     for bas, son in disla:
-        puan = np.where((an > bas - .25) & (an < son + .25), -np.inf, puan)
-    sec = int(np.argmax(puan))
+        acik &= ~((an > bas - .25) & (an < son + .25))
+    m = next((m for m in (acik & uygun & (gorunen >= .5), acik & (gorunen >= .5), acik & uygun, acik) if m.any()), ~acik)
+    m &= gorunen >= gorunen[m].max() - .15          # önce yüzün en iyi göründüğü anlar, onların içinde en net ve canlı kare
+    sec = int(np.argmax(np.where(m, puan, -np.inf)))
+    yuz = max(yuzler[sec], key=lambda k: k[2], default=None) if sec < len(yuzler) else None
     w, h = boyut(KENAR)
     with tempfile.TemporaryDirectory() as d:
         ass = os.path.join(d, "k.ass")
-        Path(ass).write_text(kapak_ass(yazi, yazi_yeri(kareler[sec]), w, h, renk or oy.TONLAR["sinematik"][1], rozet), encoding="utf-8")
+        Path(ass).write_text(kapak_ass(yazi, yazi_yeri(kareler[sec], yuz), w, h, renk or oy.TONLAR["sinematik"][1], rozet), encoding="utf-8")
         gecici = os.path.join(d, "k.jpg")
         # setpts: -ss sonrası kare yazının göründüğü 0-10 sn aralığında olsun
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{sec / ORNEK_FPS:.3f}", "-i", video, "-frames:v", "1", "-vf",
@@ -162,3 +238,9 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
         veri = Path(gecici).read_bytes()
     Path(cikti).write_bytes(veri)
     return True
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4 or sys.argv[1] != "--yuz":
+        sys.exit("kullanım: otonom_kapak.py --yuz <video> <sonuç.json>")
+    Path(sys.argv[3]).write_text(json.dumps(yuzleri_olc(sys.argv[2])), encoding="utf-8")
