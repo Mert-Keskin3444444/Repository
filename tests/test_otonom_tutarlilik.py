@@ -394,6 +394,11 @@ def test_hazir_kaliplar_uzuv_adi_anmaz():
         assert k.ANATOMI in metin
 
 
+def _ayrinti(metin):
+    """Ayrıntı planının kimlik cümlesi; kişi görünmüyorsa giysisi istenmez."""
+    return k.AYRINTI_KIMLIK.format(k.AYNI_YER if k.KISININ.search(metin) else k.AYNI_YER.replace(", clothes", ""))
+
+
 @pytest.mark.parametrize("metin,beklenen", [
     ("He runs. A waist-up medium tracking shot follows", 2), ("A medium profile shot drifts", 2), ("Medium shot, 50mm lens", 2),
     ("An over-the-shoulder shot follows the action", 0), ("A close-up of the face, 85mm", 3), ("Tight shot on the eyes", 3),
@@ -408,7 +413,7 @@ def test_hazir_kaliplar_uzuv_adi_anmaz():
 def test_yakin_olcek_kadraj_cumlesiyle_baslar(metin, beklenen):
     p = k.sahne_promptu(f"{KAHRAMAN}.", metin, STIL)
     bas = "" if beklenen is None else re.split(r"\{\}", k.KADRAJLAR[beklenen][1])[0]
-    assert p.startswith(bas) and (k.AYRINTI_KIMLIK.format(k.AYNI_YER) if beklenen == k.AYRINTI else k.KIMLIK) in p
+    assert p.startswith(bas) and (_ayrinti(metin) if beklenen == k.AYRINTI else k.KIMLIK) in p
     assert beklenen is not None or p.startswith(k.KIMLIK)
     assert metin.replace("An over-the-shoulder", "a rear three-quarter") in p
 
@@ -758,7 +763,7 @@ def test_ayrinti_cekiminde_kareyi_dolduran_sey_adiyla_istenir():
                       ("Close-up on her hands tying the rope.", "her hands"),
                       ("A close-up of the work being done.", "the point where the action happens")):
         p = k.sahne_promptu("A grey wolf with amber eyes. A valley.", metin, STIL)
-        assert p.startswith(f"Detail close-up from very near, the frame filled by {ad}. {k.AYRINTI_KIMLIK.format(k.AYNI_YER)}") and "A real living wolf" not in p
+        assert p.startswith(f"Detail close-up from very near, the frame filled by {ad}. {_ayrinti(metin)}") and "A real living wolf" not in p
 
 
 def test_bel_ustu_sahnede_eylemin_ayak_kismi_yazilmaz_eylem_kalir():
@@ -816,7 +821,7 @@ def test_yeni_yerin_ilk_sahnesi_ayrintiysa_sonraki_sahne_ona_bakmaz(tmp_path, mo
     assert s["yeni_yer"] == [False, False, False, True, False] and s["ayrinti"] == [False, False, True, False, False]
     # Çaydanlık (3) ve kulübenin ilk sahnesi (4) ana görsele (0) bakar; son sahne kahramanlı kulübe karesine
     assert [c[1] for c in cizimler[1:]] == [[0], [0], [0], [0], [4]]
-    assert k.AYRI_YER in cizimler[3][0] and "same face" not in cizimler[3][0] and k.YER_KIMLIK in cizimler[4][0]
+    assert k.AYRI_YER.replace(", clothes", "") in cizimler[3][0] and "same face" not in cizimler[3][0] and k.YER_KIMLIK in cizimler[4][0]
 
 
 def test_ikinci_kisili_dogru_kare_bosuna_yeniden_cizilmez(tmp_path, monkeypatch):
@@ -962,3 +967,28 @@ def test_duran_sahnede_hareketin_ortasi_istenmez():
     for uzun in (k.KIMLIK, k.YER_KIMLIK):
         m = k.sahne_promptu(f"{adam} {'A long pier of wet stone slabs with boats. ' * 30}", "He sits by the fire.", "Epic film look.", uzun)
         assert "mid-action" not in m and "in a quiet moment" in m
+
+
+@pytest.mark.parametrize("metin,temiz", [
+    ("A diminutive dragon named Lira, about the size of a large house cat, slender.", "A diminutive dragon named Lira, small, slender."),
+    ("A cat the size of a lion with green eyes.", "A cat, huge, with green eyes."), ("A cat-sized dragon.", "A small dragon."),
+    ("A robot no bigger than a sparrow, made of brass.", "A robot, small, made of brass."), ("A turtle as big as a horse.", "A turtle, huge."),
+    ("A wolf bigger than a horse.", "A wolf, huge."), ("A beetle bigger than a cat, with blue wings.", "A beetle, large, with blue wings."),
+    ("A pony smaller than a horse.", "A pony, medium-sized."), ("He is taller than the child.", "He is taller than the child."),
+    ("A mouse the size of a thumb.", "A mouse the size of a thumb."), ("A beetle the size of a horse's head.", "A beetle the size of a horse's head."),
+])
+def test_boy_baska_canliyla_anlatilmaz(metin, temiz):
+    """Ev kedisi büyüklüğündeki ejderha bütün videoda kedi çizildi; aynı tohumla söz silinince ejderha çıktı (25 Aralık, ilk gerçek üretim)."""
+    assert k.benzetmesiz(metin) == temiz
+    assert k.ikinci_ayir([f"A man. Second character: {metin} He runs."])[1] == [temiz]
+
+
+def test_kahramanin_tuyu_ayrinti_planina_yazilmaz():
+    bas = ("A diminutive dragon named Lira, about the size of a large house cat, covered in smooth scales. A single sapphire feather rests on its crown, the "
+           "only saturated hue. The deep cavern stretches beneath the mountain, its floor a jagged mosaic of basalt.")
+    ara = "Macro insert shot of the crystal fragment, a pale teal shard, shallow depth of field."
+    _, bas, ozel, son, _ = k.yerlere_ayir([f"{bas} {o} Epic film look." for o in ("Lira pulls the crystal.", ara)])
+    p = k.sahne_promptu(bas, ozel[1], son)
+    assert "feather" not in p and "clothes" not in p and "cavern stretches beneath the mountain, its floor" in p
+    assert "Same materials, clothes, place" in k.sahne_promptu(bas, "Macro insert shot of the crystal in its paws, shallow depth of field.", son)
+    assert "feather" in k.ana_prompt(bas, ozel, son) and "house cat" not in k.ana_prompt(bas, ozel, son)

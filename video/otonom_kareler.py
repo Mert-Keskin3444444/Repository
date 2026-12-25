@@ -114,6 +114,28 @@ OLCU = re.compile(rf"\s*\b(?:(?:about|around|nearly|almost|roughly|over|under|ju
                   r"|\d['’′]\s?(?:\d\d?(?:[\"”″]|['’]{2})?)?(?![\w'’])|\df(?:oo)?t\b(?:\s?\d\d?\s?in\b)?|\d[\d.,]*(?:cm|mm|m)\b)(?:[\s-]+(?:tall|long|high|wide))?"
                   r"(?:\s+(?:at|to) the (?:shoulders?|withers))?", re.I)
 
+# "A diminutive dragon named Lira, about the size of a large house cat": ejderha baştan sona kedi çizildi (25 Aralık, ilk gerçek üretim). Boyu
+# başka bir canlıyla anlatan söz yerini sıfata bırakır.
+_KUCUK_CANLI = ("cat kitten puppy mouse rat hamster squirrel sparrow robin hummingbird pigeon crow raven parrot owl hen chicken chick duck rabbit hare hedgehog "
+                "frog toad lizard turtle fox ferret raccoon badger beetle bee butterfly toddler baby child")
+_BUYUK_CANLI = "horse stallion pony lion tiger bear elephant mammoth whale bull ox bison cow camel giraffe rhino hippo dinosaur crocodile gorilla moose elk"
+_CANLI = rf"(?:{'|'.join(f'{_KUCUK_CANLI} {_BUYUK_CANLI}'.split())})"
+BENZETME = re.compile(
+    rf",?\s*\b((?:(?:about|around|roughly|nearly|almost|barely|just|only|no|hardly|not)\s+)*)(?:(?:(?:half|twice)\s+)?the\s+size\s+of|(?:as\s+)?(?:big|small|large|tall|tiny|"
+    rf"little|huge)\s+as|(bigger|larger|taller|smaller|shorter)\s+than)\s+an?\s+(?:[\w-]+\s+){{0,3}}?({_CANLI})\b(?!['’])(\s*,)?|\b({_CANLI})[- ]sized\b", re.I)
+
+
+def benzetmesiz(metin: str) -> str:
+    """Boy benzetmesindeki canlının adını siler: "the size of a large house cat" -> "small", "bigger than a cat" -> "large"."""
+    def yaz(m: re.Match) -> str:
+        kucuk, kiyas = (m[3] or m[5]).lower() in _KUCUK_CANLI.split(), (m[2] or "").lower()
+        buyuk = kiyas in ("bigger", "larger", "taller") and not re.search(r"\b(?:no|not|hardly|barely)\b", m[1], re.I)
+        boy = ("large" if buyuk else "small") if kucuk else "medium-sized" if kiyas in ("smaller", "shorter") else "huge"
+        surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
+        return boy if m[5] else f", {boy}," if surer else f", {boy}"
+    return BENZETME.sub(yaz, metin)
+
+
 KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "
           f"reference image. {DOGAL} Exactly the same character: same face, age, body, clothes, hair, fur or feathers. {ANATOMI} Same "
           "objects, location, weather, time of day, light direction and color palette. Every object exists only once in the image.")
@@ -145,6 +167,7 @@ AYRINTI_KIMLIK = ("Detail shot of the same film as the reference image, taken fr
                   "frame and the rest of the scene is a soft blur behind it. {} Every object exists only once in the image.")
 AYNI_YER = "Same materials, clothes, place, light direction and color palette."
 AYRI_YER = "Same materials, clothes and color palette; the place is a completely different one, as described here."
+KISININ = re.compile(r"\b(?:his|her|their|hands?|fingers?|fingertips?|palms?|paws?|sleeves?|wrists?|arms?)\b", re.I)       # ayrıntıda kişi de görünür
 # Başka yerde geçen sahnenin düzeni: "kahraman. yer cümlesi. sahne. stil." Dünya tarifi yazılmaz, yer cümlesi bunlardan biriyle başlar.
 BASKA_YER = re.compile(r"(Inside|Elsewhere)\b")
 
@@ -307,7 +330,7 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
 
 
 def _isaret_ayir(kalip: re.Pattern, sahneler: list[str]) -> tuple[list[str], list[str]]:
-    return [kalip.sub("", s).strip() for s in sahneler], [m[1] if (m := kalip.search(s)) else "" for s in sahneler]
+    return [kalip.sub("", s).strip() for s in sahneler], [benzetmesiz(m[1]) if (m := kalip.search(s)) else "" for s in sahneler]
 
 
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
@@ -324,7 +347,7 @@ def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[st
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
     ana nesnenin tarifi hiçbir kısımda yer almaz: her sahnede geçerse ortak başa, oradan da ana görsele sızardı."""
-    sahneler = nesne_ayir(ikinci_ayir(sahneler)[0])[0]
+    sahneler = [benzetmesiz(s) for s in nesne_ayir(ikinci_ayir(sahneler)[0])[0]]
     kahraman, ozel, son = ortak_ayir(sahneler)
     yerler = [_cumleler(o)[0] if kahraman and BASKA_YER.match(o) else "" for o in ozel]
     ana = [i for i, y in enumerate(yerler) if not y]
@@ -583,10 +606,15 @@ def _ustu(cumle: str) -> str:
     return metin[:1].upper() + metin[1:] + (cumle[-1] if metin and cumle[-1] in ".!?" else "")
 
 
+_BEDENI = (r"crown|heads?|necks?|backs?|chests?|bell(?:y|ies)|shoulders?|eyes?|ears?|horns?|tails?|wings?|paws?|claws?|muzzle|snout|beak|fur|hide|scales|hips?|"
+           r"waists?|wrists?")
+
+
 def _dunya(ortak: list[str]) -> list[str]:
     """Ortak cümlelerden kahramanı anlatanlar çıkmış hâli: ilk cümle, zamirle ya da kahramanın adıyla başlayanlar, giysisi."""
     ad = "|".join(map(re.escape, {_ad(ortak[0]), *_ozel_ad(ortak[0])} - {""})) if ortak else ""
-    o = re.compile(rf"{_ZAMIR}|(?:The )?(?:{ad or '-'})\b|.*\b(?:he|she|his|her|wears|wearing)\b", re.I)
+    o = re.compile(rf"{_ZAMIR}|(?:The )?(?:{ad or '-'})\b|.*\b(?:he|she|his|her|wears|wearing)\b|"
+                   rf".*\b(?:its|their)\s+(?:\w+\s+)?(?:{_BEDENI})\b", re.I)        # "A single feather rests on its crown" ara plana tüy çizdirdi
     return [c for c in ortak[1:] if not o.match(c)]
 
 
@@ -638,6 +666,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if no == AYRINTI:
         # Kahramanın tarifi burada durunca kartı tutan dev parmakların arkasında aynı adam bir daha çizildi
         beden, ortak, kimlik = "", _dunya(ortak), AYRINTI_KIMLIK.format(AYRI_YER if kimlik == YER_KIMLIK else AYNI_YER)
+        if not KISININ.search(ozel):        # el görünmeyen ayrıntıda bu söz kristali kahramanın pelerinine sardı
+            kimlik = kimlik.replace(", clothes", "", 1)
     kalabalik, kimler = _kalabalik(ozel, bas, ikinci) if no != AYRINTI else ("", "")
     if yakin:
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
@@ -722,6 +752,12 @@ def ciz(pipe, kod, w: int, h: int, tohum: int, cihaz: str, referanslar=None):
                     guidance_scale=1.0, generator=torch.Generator("cpu").manual_seed(tohum)).images[0]
 
 
+# Sağlam 100 sahnede renk yayılımı ana karenin en çok 1,87 katıydı; kayaları yeşile, gölgesi mora dönen karede 3,14 katı (25 Aralık, ilk gerçek
+# üretim). Patlama düzeltme turunda birikiyor: "walls glowing like molten gold" diyen sahne ilk çizimde 1,68 kat, bir düzeltmeden sonra bunun da
+# 1,50 katı oldu; çanta silen düzeltmede artış 1,13. İlki ana kareye, ikincisi düzeltilen kareye göre sınırdır.
+RENK_KABUL, RENK_ONARIM = 2.4, 1.4
+
+
 def rengi_koru(yeni, eski):
     """Düzeltilen karenin renklerini kaynağınınkine döndürür. Model yalnız kusuru değiştirirken bütün kareyi de 8-16 basamak açıp sarartıyordu.
     Kazanç ve kayma her renkte yalnız az değişen yarıdan ölçülür: yeni gelen gemi ya da ışık ölçüyü bozmaz."""
@@ -737,6 +773,22 @@ def rengi_koru(yeni, eski):
         fark = np.abs(kazanc * x + kayma - y).max(axis=1)
         ayni = fark <= np.median(fark)
     return Image.fromarray((np.asarray(yeni.convert("RGB"), np.float32) * kazanc + kayma.clip(-24, 24)).clip(0, 255).round().astype(np.uint8))
+
+
+def renk_yayilimi(kare) -> float:
+    """Karedeki renklerin ortancadan ortalama uzaklığı: gün batımında bütün kare birlikte kayar, yayılım az artar; patlayan karede her renk ayrı
+    yöne taşar."""
+    import numpy as np
+    from PIL import Image
+
+    x = np.asarray(kare.convert("RGB").resize((44, 80), Image.BOX), np.float32).reshape(-1, 3)
+    renk = np.stack([x[:, 0] - x[:, 1], (x[:, 0] + x[:, 1]) / 2 - x[:, 2]], axis=1)
+    return float(np.linalg.norm(renk - np.median(renk, axis=0), axis=1).mean())
+
+
+def renk_orani(yeni, eski) -> float:
+    """Renkler kaynak kareye göre kaç kat yayıldı. Neredeyse renksiz kaynakta küçük fark büyük oran vermesin diye payda 12'den küçük olmaz."""
+    return renk_yayilimi(yeni) / max(renk_yayilimi(eski), 12.0)
 
 
 def olcer_yukle(cihaz: str):
@@ -879,8 +931,12 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana, en, bozuk = None, -1.0, None
     for j in range(deneme):
         # Çizilen kare kusurluysa sıradaki deneme onu düzeltir, o da olmazsa kare başka tohumla baştan çizilir
-        aday = (rengi_koru(ciz(pipe, onarim[0, bozuk], w, h, tohum + j, cihaz, [ana]), ana) if j % 2 and bozuk is not None else
+        kaynak = ana if j % 2 and bozuk is not None else None
+        aday = (rengi_koru(ciz(pipe, onarim[0, bozuk], w, h, tohum + j, cihaz, [kaynak]), kaynak) if kaynak else
                 ciz(pipe, kodlar[0], w, h, tohum + j, cihaz, [kahraman, *nesne_ref] if kahraman else nesne_ref or None))
+        if kaynak and (renk := renk_orani(aday, kaynak)) > RENK_ONARIM:
+            print(f"[otonom_kareler] Ana kare, {j + 1}. deneme (düzeltme): renk {renk:.2f} kat yayıldı, elendi", flush=True)
+            continue
         # Dizide mekân değiştiği için alt sınır aranmaz; yalnız eski görselin kopyası yeniden çizilir
         if kahraman is not None and olc(kahraman, [aday])[0] >= KABUL[1]:
             ana = ana or aday
@@ -905,13 +961,21 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         gecti = False
         for j in range(deneme):
             en, tohumu = n.index(max(n)) if n else 0, tohum + 100 * i + j
-            adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [adaylar[en]]), adaylar[en])
-                           if j % 2 and bozuk is not None else ciz(pipe, kod, w, h, tohumu, cihaz, referanslar))
+            kaynak = adaylar[en] if j % 2 and bozuk is not None else None
+            adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [kaynak]), kaynak) if kaynak
+                           else ciz(pipe, kod, w, h, tohumu, cihaz, referanslar))
             p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
-            if not kabul(p[-1], sinir):
+            # Yeni yerin ve ayrıntının rengi ana kareninkine benzemek zorunda değildir
+            renk = 0.0 if yeni_yer[i] or ayrinti[i] else renk_orani(adaylar[-1], bakilan)
+            artis = renk_orani(adaylar[-1], kaynak) if kaynak else 0.0
+            iz = (f"[otonom_kareler] Sahne {i + 1}, {j + 1}. deneme{f' (düzeltme, renk {artis:.2f} kat)' if kaynak else ''}: benzerlik {p[-1]:.2f}, "
+                  f"ana kareye göre renk {renk:.2f}")
+            if not kabul(p[-1], sinir) or renk > RENK_KABUL or artis > RENK_ONARIM:
                 n.append(-1.0)
+                print(f"{iz}, elendi", flush=True)
                 continue
             puan, kusurlu = incele(adaylar[-1], sorular[i + 1])
+            print(f"{iz}, not {puan:.2f}, kusur: {'yok' if kusurlu is None else sorular[i + 1][kusurlu][0]}", flush=True)
             bozuk = kusurlu if puan > max(n, default=-1.0) else bozuk
             n.append(puan)
             if gecti := kusurlu is None:

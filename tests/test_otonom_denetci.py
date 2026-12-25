@@ -1,5 +1,6 @@
 """Kare denetçisi: sahne metninden sorular, not ve yeniden çizme kararı. Model yüklenmez."""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -133,6 +134,46 @@ def test_ana_gorselin_sorulari():
     assert d.ana_sorulari(f"{ADAM}. A camp full of soldiers.") == [] == d.ana_sorulari(f"A grey wolf. {DUNYA}.")
 
 
+FIRINCI = "An old baker with curly silver hair, wearing a green apron over a brown dress."
+
+
+DURAN = """He huddles in the corner, soaked, both of his arms wrapped around a tiny candle. He shields the flame, chest heaving, eyes wide and desperate.
+He watches as the tiny candle flame dies, his face falling into shadow. The cracked lantern lies dark on the floor beside him.
+He leans over the low stone wall and stretches his whole arm down toward the envelope. His fingertips tremble above the paper, teeth gritted.
+The old baker throws both arms around his neck and he hugs her back, his eyes closing. Tears run into the striped scarf.
+He sits on a crate and hugs the brown puppy. The boat rocks behind him.
+He grips the ship's wheel with both hands, knuckles white. Waves crash over the bow behind him.
+He plays the old violin with closed eyes, bow gliding over the strings.
+He runs his fingers along the crack in the wall, lips parted.
+He pulls the scarf tighter around his neck, shivering. Snow gathers on his shoulders.
+Hands trembling, he unfolds the yellowed map.""".splitlines()
+GIDEN = """He squeezes between two crowded stalls toward the camera, both arms wrapped around the music box.
+He climbs the final wet steps, shivering, both of his arms wrapped around the cracked lantern.
+He holds his hat and runs.
+He holds the lantern as the boat drifts past the pier.
+He grips the reins as the horse gallops through the storm.
+He clutches the mast. A huge wave sweeps him across the deck.
+He is dragged across the floor by the rope, fingers clawing at the boards.
+He stares ahead, legs pumping, breath tearing from his chest.
+He looks over his shoulder, then lunges for the key.
+He leans into the storm and trudges on, scarf over his mouth.
+He turns on his heel and storms out of the room.
+He places one foot after another on the ice.
+The old man shuffles toward the window. He looks at the sky.
+Rain falls on the pier.""".splitlines()
+
+
+def test_yerinde_duran_kisi():
+    """Kamera yalnız kişi olduğu yerde kalıyorsa kilitlenir: ölen alevin, çarpan dalganın işi kişinin işi değildir; emin olunmayan sahnede kilit yok."""
+    bas = f"{ADAM}. {DUNYA}."
+    assert [x for x in DURAN if not d.yerinde_duruyor(bas, x, FIRINCI if "baker" in x else "")] == []
+    assert [x for x in GIDEN if d.yerinde_duruyor(bas, x)] == []
+    tilki = f"A small red fox with amber eyes. {DUNYA}."
+    assert d.yerinde_duruyor(tilki, "It lifts its head and listens, one paw raised. Leaves rustle behind it.")
+    assert not d.yerinde_duruyor(tilki, "It holds the key in its jaws and trots toward the light.")
+    assert not d.yerinde_duruyor(bas, "")
+
+
 def test_not_ve_esik():
     soru = [("eylem", "a", True), ("kol", "b", False), ("el", 2, True)]
     assert d.notu([0.9, 0.8, 1.0], soru) == (pytest.approx(0.9), True) and d.notu([], []) == (1.0, True)
@@ -241,6 +282,35 @@ def test_kusurlu_karenin_once_yalniz_kusuru_duzeltilir(tmp_path, monkeypatch):
     ciz = _ciz(monkeypatch, None, SAHNELER, tmp_path)[0]
     monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: kodlanan.extend(p) or list(p))
     assert k.kareleri_uret(SAHNELER, 8, 8, 7, 4, str(tmp_path), "cpu")["kareler"] == ciz["kareler"] and len(kodlanan) == 3
+
+
+def test_rengi_patlayan_kare_elenir(tmp_path, monkeypatch, capsys):
+    """Dördüncü denemede düzeltilen karenin kayaları yeşile, gölgesi mora döndü ve notu yüksek diye seçildi (25 Aralık, ilk gerçek üretim)."""
+    def denet(g, q):
+        return [0.0 if t == "el" and g.info["tohum"] == 107 else 0.9 for t, *_ in q]
+    monkeypatch.setattr(k, "renk_orani", lambda yeni, eski: 3.1 if yeni.info["tohum"] == 108 else 1.0)
+    s, tohumlar = _ciz(monkeypatch, denet, SAHNELER, tmp_path)
+    assert tohumlar == [7, 7, 107, 108, 109] and s["uyum"] == [0.9, 0.9]
+    iz = capsys.readouterr().out
+    assert re.search(r"Sahne 2, 1\. deneme: benzerlik 0\.70, ana kareye göre renk 1\.00, not 0\.\d\d, kusur: el\n", iz)
+    assert "Sahne 2, 2. deneme (düzeltme, renk 3.10 kat): benzerlik 0.70, ana kareye göre renk 3.10, elendi" in iz
+
+
+def test_renk_orani_patlamayi_gun_batimindan_ayirir():
+    np = pytest.importorskip("numpy")
+    from PIL import Image
+
+    gri = np.random.default_rng(5).normal(90, 25, (160, 88, 1)).clip(20, 200) + np.random.default_rng(6).normal(0, 9, (160, 88, 3))
+
+    def g(a):
+        return Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+    batim, patlak, fener = gri * (1.35, 0.95, 0.45), gri.copy(), gri.copy()
+    patlak[:, ::2] += (120, 60, -90)
+    patlak[:, 1::2] += (-80, 90, 110)
+    patlak = np.repeat(np.repeat(patlak[::8, ::8], 8, 0), 8, 1) + np.tile(np.repeat([[-90, 0, 90], [90, 60, -90]], 40, 0), (2, 1))[:160, None]
+    fener[:24, :20] = (250, 200, 80)             # köşede yanan fener
+    assert k.renk_orani(g(batim), g(gri)) < k.RENK_ONARIM and k.renk_orani(g(fener), g(gri)) < k.RENK_ONARIM
+    assert k.renk_orani(g(patlak), g(gri)) > k.RENK_KABUL
 
 
 def test_duzeltilen_karenin_rengi_kaynagina_doner():
