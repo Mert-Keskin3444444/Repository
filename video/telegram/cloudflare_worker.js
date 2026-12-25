@@ -614,7 +614,7 @@ let kodIziHafiza = "";
 const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
-    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
+    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, anaMekan, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
@@ -1272,6 +1272,14 @@ const SOYUT_SON = /(?<!\p{L})(?:(?:efsane|umut|cesaret|sevgi|dostluk|mucize|masa
 const SORULU_KAPANIS = /(?<!\p{L})(?:siz|sizin|sizce)(?!\p{L}).*\?["”’]?$/u;
 // İzleyici ilk iki saniyede kaydırır: masal girişi ve yer tanıtımı o iki saniyeyi harcar.
 const YAVAS_ACILIS = /^(?:bir gün|bir zamanlar|bir varmış|evvel zaman|günlerden bir gün|merhaba|selam|bugün siz)|(?:yaşardı|yaşarmış|yaşıyordu|yaşıyor|varmış)[.!…]*$/u;
+// Yerelde yazılan 35 hikâyenin çoğu her konuya uyan sözle açıldı ("Köyün kaderi bu mağarada", "Hayatın ilk sınavı başladı"): izleyen kaydırır.
+const BEYLIK_ACILIS = /(?<!\p{L})(?:kader(?:i|leri)(?!\p{L})|son umud\p{L}*|(?:hayatı|yaşamı|en|büyük)\p{L}*\s+(?:\p{L}+\s+){0,2}sınavı\p{L}*|(?:hayat|yaşam|ölüm kalım)\p{L}*\s+(?:\p{L}+\s+)?(?:mücadele|savaş)\p{L}*|her şeyi\s+(?:göze al|feda)\p{L}*|her şey\s+(?:\p{L}+\s+){0,5}(?:sakl|değiş|başla|bit(?:er|ti|iyor))\p{L}*|sır\p{L}*\s+(?:\p{L}+\s+)?(?:sakl|gizl|barındır)\p{L}*|tek bir hata|ölümle burun buruna|korku her yan)/u;
+const BEYLIK_BASLIK = /(?<!\p{L})(?:gizem(?:li|i)|inanılmaz|amansız|sırr[ıi]|büyük (?!savaş gemi)(?:karar|sır|görev|savaş|mücadele|macera|cesaret|sınav)\p{L}*|cesur (?:karar|yolculu)\p{L}*|(?:gerçek|korkunç|şaşırtıcı|beklenmedik) (?:gerçek|sebeb|hik[aâ]ye|hamle|hediye)\p{L}*|hayatta kalma (?:mücadele|savaş)\p{L}*|(?:arkasındaki|ardındaki) gerçek)(?!\p{L})/u;
+// Kurgudaki "Aslında ..." finali son söze aynen kopyalanıyor: 35 hikâyenin 24'ü bu sözcükle bitti. Baştaki atılır, söz kısa kalacaksa durur.
+const aslindasiz = (soz, sinir) => {
+  const kalan = soz.replace(/^(?:Aslında|Meğer(?!.*m[ıiuü]ş)),?\s+(?=\p{L})/u, "");
+  return kalan === soz || sesKisa(kalan, sinir) ? soz : kalan.charAt(0).toLocaleUpperCase("tr") + kalan.slice(1);
+};
 // Model harf sayamaz ama kelime sayısını tutturur: sınır ikisiyle birlikte verilir. Yalnız üst sınır yazılınca 5-6 kelimelik sözler geldi.
 const kacKelime = (harf) => `${Math.ceil((harf * 0.75) / 6.9)}-${Math.floor(harf / 6.6)} kelime`;
 const kacSoz = (harf) => `${kacKelime(harf)}, en çok ${harf} harf`;
@@ -1315,6 +1323,7 @@ const finaliSoyler = (metin, kurgu, konu, siki = false) => {
 };
 const FINAL_SIZDI = "finali önceden söyleyen söz";
 // Gerçek model finali kurguda çözüp son sözde söylemedi ("İp koptu, çanlar sustu."): merak cevapsız kalır.
+const BEYLIK_SOZ = "her hikâyeye uyan beylik açılış";
 const FINAL_YOK = "son söz kurgudaki finali söylemiyor";
 const finalOrtagi = (soz, kurgu) => {
   const gizli = sozKokleri(kurgu?.final);
@@ -1343,6 +1352,7 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     ["bozuk aktarma (\"geçirecek diye bağırdı\" değil \"geçireceğim diye bağırdı\")", say((x) => BOZUK_AKTARIM.test(x))],
     ["eksik tamlayan eki (\"Selin yüzünde\" değil \"Selin'in yüzünde\")", say(ekiEksik)],
     ["yavaş açılış (ilk cümle tehlikenin ortasında başlasın, tanıtım yapmasın)", YAVAS_ACILIS.test(kucuk[0] || "") ? 1 : 0],
+    [BEYLIK_SOZ, sozler.length > 1 && BEYLIK_ACILIS.test(kucuk[0]) ? 1 : 0],
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
     [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
@@ -1354,6 +1364,7 @@ const SOZ_PAYI_MS = 4000;
 // Düzeltme turunun tamamlayamayacağı kadar eksik metin.
 const EKSIK_METIN = ["kısa prompt", "sabit kahraman tarifi yok", "sabit mekân tarifi yok"];
 const KISA_BASLIK = "kısa başlık";
+const BEYLIK_BASLIKLI = "her videoya uyan beylik başlık (\"gizemli\", \"sırrı\", \"büyük mücadele\" yerine videodaki kişi ya da eşya ve yaptığı tuhaf iş)";
 const KESIK_BASLIK = "sığmadığı için yarıda kesilen başlık";
 const BASLIK_MIN = 25;
 const SONU_SOYLEYEN = "sonucu baştan söyleyen başlık";
@@ -1375,7 +1386,7 @@ const sozdekiKisi = (soz, konu) => {
 };
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
-const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : b.length > 60 && b.endsWith("…") ? KESIK_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
+const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : b.length > 60 && b.endsWith("…") ? KESIK_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : BEYLIK_BASLIK.test(b.toLocaleLowerCase("tr")) ? BEYLIK_BASLIKLI : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
 const baslikHarfi = (b) =>
   /\p{Ll}/u.test(b) || (b.match(/\p{Lu}/gu) || []).length < 8
@@ -1704,6 +1715,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
     const sinir = sesSiniri(paket.anlatici, i, sozler.length);
     if (i <= son - pay && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
     if (sizan && i === finalli) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
+    if (!i && son > 0 && BEYLIK_ACILIS.test(x.toLocaleLowerCase("tr"))) return ` (BEYLİK: her hikâyeye uyar; ${kacSoz(sinir)} ile baştan yaz: bu hikâyenin kişisi ve elle tutulur eşyası, akla aykırı görünen işiyle geçsin)`;
     const kisa = sesKisa(x, sinir);
     if (!kisa && !sesUzun(x, sinir)) return kanca && i === son ? " (sonraki bölümün merakı: aynen kalsın)" : "";
     return ` (${kisa ? "KISA" : "UZUN"}: ${kelimeSay(x)} kelime; ${kacSoz(sinir)} olacak şekilde ${kisa ? "yeni bilgi ekleyerek uzat" : "kısalt"})`;
@@ -1754,7 +1766,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
   );
   if (!yeni && !iyiBaslik) return paket;
   const { s: yeniSoz, b: yeniBaslik } = { s: yeni?.s || sozler, b: iyiBaslik || paket.baslik };
-  const eski = new Set([...kusur.map(([ad]) => ad), KISA_BASLIK, KESIK_BASLIK, SONU_SOYLEYEN, TEKRAR_BASLIK]);
+  const eski = new Set([...kusur.map(([ad]) => ad), KISA_BASLIK, KESIK_BASLIK, SONU_SOYLEYEN, BEYLIK_BASLIKLI, TEKRAR_BASLIK]);
   return {
     ...paket,
     baslik: yeniBaslik,
@@ -1812,6 +1824,9 @@ function hikayeIstegi(konu, stil, ayar, gecmis = []) {
     (doga ? DOGA_DONUSU : FINAL_DONUSLERI) +
     "Son sahneye kadar final gizlidir: önceki sözler yanılgıyı doğruymuş gibi anlatır; başlık, kapak, açıklama ve ilk yorum finalin sözcüklerini kullanmaz.\n" +
     "Konu insan hikâyesi değilse (doğa, süreç, nesne) amaç ve engel o sürecin kendisidir: avını yakalamak, fırtınaya dayanmak, parçanın yerine oturması. Sakin konuda da bir olay ve ilerleme bulunsun; bilgi uydurma.\n" +
+    (n > 1
+      ? '"acilis_adaylari": ilk sahnenin sözü için birbirinden farklı üç cümle (dizi). Her birinde bu hikâyenin kişisi ve elle tutulur bir eşyası ya da yeri geçer, yaptığı iş akla aykırı görünür: biri herkesin tersini yapan kahramanı, biri kendi zararınaymış gibi görünen işi, biri geri dönüşü olmayan anı söyler. Her hikâyeye uyan genel söz olmaz (kader, sır, sınav, mücadele, umut, "her şey").\n'
+      : "") +
     (ton
       ? `"anlatici": "${ton}" (${ANLATICILAR[ton]}); değiştirme.\n`
       : `"anlatici": hikâyenin duygusuna en uygun ses; yalnız şu anahtarlardan biri: ${Object.entries(ANLATICILAR).map(([k, v]) => `"${k}" (${v})`).join(", ")}.\n`) +
@@ -1826,12 +1841,12 @@ function hikayeIstegi(konu, stil, ayar, gecmis = []) {
     } ` +
     "Görüntü zaten gösteriyor: söz görüneni TEKRARLAMAZ, görünmeyeni söyler (bedel, kalan süre, sır, yanılgı, karar). KÖTÜ: \"Kartal çocuğu yakalayıp kayanın üstüne bıraktı.\" İYİ: \"Köy yıllardır o pençelerden korkuyordu, şimdi çocuk tam altındaydı.\" " +
     (n > 1
-      ? "Sözler art arda okununca, görüntüsüz de anlaşılan tek bir hikâye olsun; hepsi aynı anlatıcının ağzından ve aynı zaman kipinde. İlk cümle tehlikenin ortasında başlar, bir çelişki ya da bedel söyler ve soruyu akla düşürür; \"bir gün\", selam ve yer tanıtımı yok. Ortadakiler öncekine \"ama\" ya da \"bu yüzden\" diye bağlanır, umudu bir artırır bir yıkar, cevabı vermez. Son cümle finali söyleyen, ipucunu açıklayan SOMUT sürprizdir; ders, özet ve \"umut doğdu\", \"efsane oldu\" gibi soyut kapanış yok. " +
+      ? "Sözler art arda okununca, görüntüsüz de anlaşılan tek bir hikâye olsun; hepsi aynı anlatıcının ağzından ve aynı zaman kipinde. İlk söz, acilis_adaylari içinden en çok \"neden?\" dedirtenin harfi harfine aynısıdır. Ortadakiler öncekine \"ama\" ya da \"bu yüzden\" diye bağlanır, umudu bir artırır bir yıkar, cevabı vermez. Son cümle finali düz bir haber gibi söyleyen, ipucunu açıklayan SOMUT sürprizdir, \"Aslında\" ya da \"Meğer\" ile başlamaz; ders, özet ve \"umut doğdu\", \"efsane oldu\" gibi soyut kapanış yok. " +
         (DIZI_BOLUMU.test(konu) ? "Bu bir dizi bölümü olduğu için finali sondan ikinci söz söyler, son söz sonraki bölüme tek somut merak bırakır. " : "") +
         "Kalıplar farklı olsun; en az bir cümle gerçek bir soru (mı, neden, nasıl, kim), en az biri ünlem olsun. Virgülden sonra tek başına sıfat veya zarf ekleme (YANLIŞ: \"Baykuş bir ayna bulur, eski.\").\n"
       : "Tek cümle amacı ve engeli duyursun, merak uyandırsın.\n") +
     '"baslik_adaylari": birbirinden farklı üç açı (merak boşluğu, duygu, şaşırtan ayrıntı) için üç kısa Türkçe başlık.\n' +
-    '"baslik": adayların en güçlüsü; 30-60 karakter, en önemli sözcük başta, tamamlanmış ve doğal Türkçe; sonucu söylemez; hashtag, tamamı büyük harf ve videoda olmayan vaat yok.\n' +
+    '"baslik": adayların en güçlüsü; 30-60 karakter, en önemli sözcük başta, tamamlanmış ve doğal Türkçe; videodaki kişiyi ya da eşyayı ve tuhaf olan işi söyler, sonucu söylemez; hashtag, tamamı büyük harf, videoda olmayan vaat ve boş övgü (gizemli, inanılmaz, sırrı, büyük) yok.\n' +
     '"kapak": kapak resmine dev harflerle yazılacak 2-4 kelime (en çok 28 harf); videodaki nesneyi ya da olayı ansın, merak ettirsin, sonu ele vermesin.\n' +
     '"aciklama": 2-3 tam cümlelik Türkçe açıklama; ilk cümle tek başına merak ettirsin ve aranacak anahtar sözcüğü içersin, sonunda izleyicinin kendinden cevap vereceği belirli bir soru olsun; sonu ele verme; hashtag yok.\n' +
     '"hashtagler": 5 hashtag (dizi): 2 geniş kitleli, 3 konuya özel.\n' +
@@ -1875,20 +1890,31 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
   );
 }
 
+// Model iyi açılış adayı yazıp ilk söze yine beylik cümleyi koyabiliyor ("duvarlar ona cevap veriyordu" dururken "sesler şiddetleniyordu").
+// Kusurlu ilk söz, kusursuz ilk adayla değişir: yeni istek gerekmez.
+function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = []) {
+  const sinir = sesSiniri(tekSatir(ton).toLowerCase(), 0, n);
+  const kusurlu = (x) => BEYLIK_ACILIS.test(x.toLocaleLowerCase("tr")) || sesUzun(x, sinir) || sesKisa(x, sinir) || finaliSoyler(x, kurgu, konu) || kopukSonlu(x) || !/[.!?…]$/.test(x) || Boolean(benzeyen(x, eskiler, konu));
+  return kusurlu(soz) ? (Array.isArray(adaylar) ? adaylar : []).map(tekSatir).find((x) => x && !kusurlu(x)) || soz : soz;
+}
+
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
-function hikayeDogrula(p, n) {
+function hikayeDogrula(p, n, konu = "", gecmis = []) {
   const sahneler = (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => ({ olay: tekSatir(x?.olay || x?.seslendirme), seslendirme: tekSatir(x?.seslendirme) })).filter((x) => x.seslendirme);
   // Ölçü paketDogrula'nınkiyle aynıdır: burada geçip orada düşen metin görüntü turunun bütün denemelerini boşa harcatıyordu.
   if (sahneler.length < n || temizBaslik(p?.baslik).length < BASLIK_ENAZ || temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ || tekSatir(p?.ilk_yorum).length < YORUM_ENAZ) return null;
   // Elenen final adayları sonraki turlara gitmez: biri "hastanın ölü bedeni" diyordu, görüntüye karışır.
   const { final_adaylari, bilgi, ...kurgu } = p.kurgu || {};
-  return { ...p, kurgu, sahneler: sahneler.slice(0, n) };
+  const { acilis_adaylari, ...gerisi } = p;
+  const secilen = sahneler.slice(0, n);
+  if (n > 1) secilen[0] = { ...secilen[0], seslendirme: acilisSec(secilen[0].seslendirme, acilis_adaylari, p?.anlatici, n, p.kurgu, konu, gecmis.map((g) => g.ilk)) };
+  return { ...gerisi, kurgu, sahneler: secilen };
 }
 
 // Aynı konudan yazılmış iki hikâyenin sağlamı. Editör kararsız kalırsa düşünerek yazılan ilk hikâye kalır.
 // Kalan görüntü kusuru için kısa istek: yalnız kusurlu sahneler ve tarifler yeniden yazılır. Paketin tamamını yeniden yazdıran ikinci
 // bir editör canlıda 150 saniyeye sığmadı, sığan küçük model de kusuru yerinde bıraktı.
-const METIN_KUSURU = ["Türkçe olmayan harf", "olay örgüsü eksik", KISA_BASLIK, KESIK_BASLIK, SONU_SOYLEYEN];
+const METIN_KUSURU = ["Türkçe olmayan harf", "olay örgüsü eksik", KISA_BASLIK, KESIK_BASLIK, SONU_SOYLEYEN, BEYLIK_BASLIKLI];
 async function goruntuyuDuzelt(env, ham, konu, ayar, paket, butce, iz, modeller) {
   const soz = sesKusurlari(paket.sahneler.map((x) => x.seslendirme), paket.anlatici, ham.kurgu, konu).map(([ad]) => ad);
   const kusur = paket.kusurlar.filter((k) => !soz.includes(k) && !METIN_KUSURU.includes(k));
@@ -1978,7 +2004,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
       modeller,
       iz,
       basaran: (m) => { yazan = m; },
-      gecerli: (p) => hikayeDogrula(p, ayar.sahne),
+      gecerli: (p) => hikayeDogrula(p, ayar.sahne, konu, gecmis),
     });
   let hikaye;
   if (sabirli) {
@@ -2027,7 +2053,9 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   let son = await sozleriDuzelt(env, konu, paket, bitis - Date.now(), iz, hikaye.kurgu, gecmis);
   for (let i = 0; sabirli && son.kusurlar.length && i < 2; i++) son = await sozleriDuzelt(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu, gecmis);
   // AI düzeltmeye yetişemezse soru olmayan cümle yine de soru tonuyla okunmasın.
-  const sahneler = son.sahneler.map((x) => (sahteSoru(x.seslendirme) ? { ...x, seslendirme: x.seslendirme.replace(/\?(["”’]?)$/, ".$1") } : x));
+  const sonluk = (soz, i, d) => (i && i >= d.length - finalPayi(konu) ? aslindasiz(soz, sesSiniri(son.anlatici, i, d.length)) : soz);
+  const sozlu = son.sahneler.map((x, i, d) => ({ ...x, seslendirme: sonluk(x.seslendirme, i, d) }));
+  const sahneler = sozlu.map((x) => (sahteSoru(x.seslendirme) ? { ...x, seslendirme: x.seslendirme.replace(/\?(["”’]?)$/, ".$1") } : x));
   // Yazım dakikalar sürebilir: arada biten öteki senaryonun sözü silinmesin.
   await env.CHAT_MEMORY?.put("soz_gecmisi", JSON.stringify([...(await kvGet(env, "soz_gecmisi", [], "json")), { ilk: sahneler[0].seslendirme, son: sahneler.at(-1).seslendirme, baslik: son.baslik }].slice(-SOZ_HAFIZASI))).catch(() => {});
   // Hazır senaryo ham hâliyle saklanır: kurallar değişince yeniden kurulur (kuralaUydur).

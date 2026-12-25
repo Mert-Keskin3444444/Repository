@@ -1720,10 +1720,14 @@ test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza 
   // Örnek sığmazsa model de sığmayan söz yazar: harf sınırları SES_HARF ile aynıdır.
   for (const [ton, harf] of Object.entries({ masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80 })) {
     const metin = ornekHikaye(ton);
-    assert.ok(metin.length < 1700, `${ton} ${metin.length}`);
+    assert.ok(metin.length < 1850, `${ton} ${metin.length}`);
     const o = JSON.parse(metin.slice(metin.indexOf("\n") + 1));
     assert.equal(o.anlatici, ton);
     assert.ok(o.kurgu.final_adaylari.includes(o.kurgu.final), ton);
+    assert.equal(o.acilis_adaylari.length, 3, ton);
+    assert.equal(o.acilis_adaylari[0], o.sahneler[0].seslendirme, ton);
+    for (const x of o.acilis_adaylari) assert.ok(x.length <= harf - 8 + 4 && x.length >= (harf - 8) * 0.65, `${ton}: ${x}`);
+    assert.ok(o.baslik.length >= 30 && o.baslik.length <= 60, `${ton}: ${o.baslik}`);
     o.sahneler.forEach((x, i) => {
       const sinir = harf - (i === 1 ? 0 : 8);
       assert.ok(x.seslendirme.length <= sinir + 4 && x.seslendirme.length >= sinir * 0.65, `${ton} ${i + 1}: ${x.seslendirme.length}/${sinir}`);
@@ -1994,16 +1998,16 @@ test("finali son cümleden önce söyleyen söz ve başlık yakalanır, o cümle
 });
 
 test("son videoların açılışı, son sözü ve başlığı hatırlanır; yazara söylenir, benzeyen yeniden yazdırılır", async () => {
-  const ESKI = { ilk: "Köyün kaderi bu gece bir çocuğun ellerindeydi!", son: "Sandıkta yalnız eski bir oyuncak yatıyordu.", baslik: "Köyün Kaderini Değiştiren Gizemli Sandık" };
+  const ESKI = { ilk: "Köyün çobanı bu gece sürüsünü suya sürdü!", son: "Sandıkta yalnız eski bir oyuncak yatıyordu.", baslik: "Köyün Kapısını Değiştiren Yeşil Sandık" };
   const uret = async (degis, duzelt, gecmis = [ESKI], konu = "kapı") => {
     const p = { ...paket(3), ...degis };
     if (degis.ilk) p.sahneler[0].seslendirme = degis.ilk;
-    const b = kur({ kv: { soz_gecmisi: JSON.stringify(gecmis) }, groq: (g) => (g.messages[1].content.includes("Kusurlar: ") && duzelt ? duzelt : p) });
+    const b = kur({ kv: { soz_gecmisi: JSON.stringify(gecmis) }, groq: (g) => (editor(g) ? null : g.messages[1].content.includes("Kusurlar: ") && duzelt ? duzelt : p) });
     await b.dokun(`/uret ${konu}`);
     return { b, is: b.kuyruk()[0], istek: (parca) => b.kayit.groq.find((g) => g.messages[1].content.includes(parca))?.messages[1].content || "" };
   };
   const temiz = await uret({});
-  assert.match(temiz.istek("Kanalın son videoları"), /ilk söz: "Köyün kaderi bu gece[\s\S]*başlık: "Köyün Kaderini/);
+  assert.match(temiz.istek("Kanalın son videoları"), /ilk söz: "Köyün çobanı bu gece[\s\S]*başlık: "Köyün Kapısını/);
   assert.deepEqual(temiz.is.kusurlar, []);
   // Üretilen video da hafızaya girer, en eskisi düşer.
   const dolu = await uret({}, null, Array(12).fill(ESKI));
@@ -2011,15 +2015,18 @@ test("son videoların açılışı, son sözü ve başlığı hatırlanır; yaza
   assert.deepEqual([hafiza.length, hafiza.at(-1)], [12, { ilk: dolu.is.seslendirmeler[0], son: dolu.is.seslendirmeler[2], baslik: dolu.is.baslik }]);
   assert.match(dolu.istek("Yıpranan sözcükler"), /kullanma: .*köyün/);
   // Aynı iki sözcükle başlayan açılış ve iki sözcüğü ortak başlık yeniden yazdırılır; sağlam cümlelere dokunulmaz.
-  const BENZER = "Köyün kaderi bu kapının ardındaki karanlıkta saklıydı!";
+  const BENZER = "Köyün çobanı kapıyı sırtlayıp ateşe doğru yürüyordu!";
   const YENI = "Kapı kapanmadan yetişmezse bütün orman karanlıkta kalacaktı!";
   const asil = paket(3);
-  const duzelen = await uret({ ilk: BENZER, baslik: "Ormandaki Gizemli Sandık Neden Parlıyor?" }, { baslik: asil.baslik, seslendirmeler: [YENI, "x", "y"] });
-  assert.match(duzelen.istek("Kusurlar: "), /ÖNCEKİ VİDEONUN SÖZÜNE BENZİYOR: "Köyün kaderi bu gece/);
+  const duzelen = await uret({ ilk: BENZER, baslik: "Ormandaki Yeşil Sandık Neden Parlıyor?" }, { baslik: asil.baslik, seslendirmeler: [YENI, "x", "y"] });
+  assert.match(duzelen.istek("Kusurlar: "), /ÖNCEKİ VİDEONUN SÖZÜNE BENZİYOR: "Köyün çobanı bu gece/);
   assert.deepEqual([duzelen.is.seslendirmeler, duzelen.is.baslik, duzelen.is.kusurlar], [[YENI, ...asil.sahneler.slice(1).map((x) => x.seslendirme)], asil.baslik, []]);
   assert.match((await uret({ ilk: BENZER })).is.kusurlar.join(), /önceki videonun açılışına/);
+  // Yazarın öteki açılış adayı eskilere benzemiyorsa düzeltme isteği gerekmeden ilk söz olur.
+  const adayli = await uret({ ilk: BENZER, acilis_adaylari: [BENZER, YENI] });
+  assert.deepEqual([adayli.is.seslendirmeler[0], adayli.is.kusurlar, adayli.istek("Kusurlar: ")], [YENI, [], ""]);
   // Konunun kendi sözcükleri tekrar sayılmaz: dizinin kahramanı her bölümde aynıdır.
-  assert.deepEqual((await uret({ ilk: BENZER }, null, [ESKI], "köyün kaderi")).is.kusurlar, []);
+  assert.deepEqual((await uret({ ilk: BENZER }, null, [ESKI], "köyün çobanı")).is.kusurlar, []);
 });
 
 test("benzerlik düzeltmesi sağlam hikâyeyi bozmaz; ağır kusurun düzeltmesi benzediği için geri çevrilmez", async () => {
@@ -2043,7 +2050,7 @@ test("benzerlik düzeltmesi sağlam hikâyeyi bozmaz; ağır kusurun düzeltmesi
   assert.doesNotMatch(sizan.is.kusurlar.join(), /finali önceden/);
   // Final hiç söylenmiyordu; düzelen son söz eskisine benzese de alınır.
   const eksik = await uret(["Köprü sallanırken herkes kaçıyordu, bekçi geri koştu!", ORTA, "Sabah olunca kasabadaki bütün çanlar birden sustu."], { baslik, seslendirmeler: ["x", "y", SON] }, [ESKI]);
-  assert.equal(eksik.is.seslendirmeler[2], SON);
+  assert.equal(eksik.is.seslendirmeler[2], "Fener denize değil, kayıp torununa yol gösteriyordu.");
   assert.deepEqual(eksik.is.kusurlar, ["önceki videonun açılışına ya da son sözüne benzeyen söz"]);
   // Benzeyen başlık hangi başlığa benzediğini de söyler; kısa başlık yerine gelen sağlam başlık benzese de alınır.
   const BENZER = { ...ESKI, ilk: "a b", son: "c d", baslik: "Fırtınada Geri Koşan Yaşlı Kaptan" };
@@ -2841,4 +2848,41 @@ test("senaryo yazılırken durdurulan Oto-Fabrika o işi kuyruğa eklemez", asyn
   b = yaz(true);
   await b.api("/kuyruk_api");
   assert.equal(b.kuyruk().length, 0);
+});
+
+test("her hikâyeye uyan açılış ve başlık kusur sayılır, düzeltmeye kendi eksiğiyle gider; son söz \"Aslında\" ile başlamaz", async () => {
+  const paketle = async (ilk, son, baslik, yanit, acilis_adaylari) => {
+    const p = { ...paket(3), acilis_adaylari };
+    p.sahneler[0].seslendirme = ilk;
+    p.sahneler[2].seslendirme = son;
+    p.baslik = baslik;
+    const b = kur({ groq: (g) => (/"seslendirmeler": tam/.test(g.messages[1].content) ? yanit : p) });
+    await b.dokun("/uret kapı");
+    return { is: b.kuyruk()[0], istek: b.kayit.groq.map((g) => g.messages[1].content).find((x) => /"seslendirmeler": tam/.test(x)) || "" };
+  };
+  const BASLIK = "Robot ormandaki kapıyı neden sırtında taşıyor?";
+  const son = "Kapıyı açan, robotun kendi elindeki sönük fenerdi.";
+  for (const ilk of ["Köyün kaderi bu karanlık mağarada, tek bir kılıçtaydı!", "Hayatının en zorlu sınavı bu gece ormanda başlıyor!", "Her şey bu çürük kapının ardında saklıydı, kimse bilmiyordu!", "Robot, kardeşini kurtarmak için her şeyi göze aldı!"]) {
+    const { istek } = await paketle(ilk, son, BASLIK, null);
+    assert.match(istek, /1\. Görüntü[\s\S]*?BEYLİK: her hikâyeye uyar[\s\S]*?2\. Görüntü/, ilk);
+  }
+  for (const ilk of ["Köprü çökerken herkes kaçıyordu, yalnız robot geri koştu!", "Her şeyi tek bir kibrit başlattı, robot onu sakladı!", "İlk sınavını kazanan öğrenci bütün defterlerini yaktı!", "Her şeyini satan balıkçı bir tek küreğini sakladı!", "Hayatında ilk kez denize giren çoban sürüsünü suya sürdü!"]) {
+    const { istek } = await paketle(ilk, son, BASLIK, null);
+    assert.doesNotMatch(istek, /BEYLİK/, ilk);
+  }
+  for (const baslik of ["Ormandaki gizemli kapının ardındaki robot", "Küçük robotun ormandaki büyük mücadelesi", "Paslı kapının ardındaki inanılmaz olay"]) assert.match((await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", son, baslik, null)).istek, /beylik başlık/, baslik);
+  assert.doesNotMatch((await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", son, "Büyük savaş gemisini tek başına durduran robot", null)).istek, /beylik başlık/);
+  const sozler = async (x) => (await paketle("Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!", x, BASLIK, null)).is.seslendirmeler.at(-1);
+  assert.equal(await sozler("Aslında ışığı saçan, robotun kendi elindeki sönük fenerdi."), "Işığı saçan, robotun kendi elindeki sönük fenerdi.");
+  // Atılınca çok kısalacak söz olduğu gibi kalır.
+  assert.equal(await sozler("Aslında o kapı, robotun eviydi."), "Aslında o kapı, robotun eviydi.");
+  assert.equal(await sozler("Meğer ışığı saçan, robotun kendi elindeki sönük fenermiş."), "Meğer ışığı saçan, robotun kendi elindeki sönük fenermiş.");
+  // Beylik ilk söz, kusursuz ilk adayla değişir; sağlam ilk söze ve bozuk aday listesine dokunulmaz.
+  const ilkSoz = async (ilk, adaylar) => (await paketle(ilk, son, BASLIK, null, adaylar)).is.seslendirmeler[0];
+  const beylik = "Hayatının en zorlu sınavı bu gece ormanda başlıyor!";
+  const saglam = "Robot kapıyı sırtladı ve ateşe doğru koşmaya başladı!";
+  const iyi = "Bu ormanda tek başınaydı ama kapı ona cevap veriyordu!";
+  assert.equal(await ilkSoz(beylik, ["Köyün kaderi bu eski kapının ardında gizliydi!", "Kısa kaldı!", iyi]), iyi);
+  assert.equal(await ilkSoz(saglam, [iyi]), saglam);
+  for (const bozuk of [undefined, "metin", [null, {}, 5], []]) assert.equal(await ilkSoz(beylik, bozuk), beylik);
 });
