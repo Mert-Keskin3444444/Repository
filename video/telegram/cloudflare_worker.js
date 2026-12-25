@@ -770,16 +770,17 @@ const ejderhaBedeni = (tarif) => {
   const eksik = [[/\bscal(?:es?|ed|y)\b/i, "glossy scales"], [/\b(?:snout|muzzle)\b/i, "a long scaled snout"], [/\bhorn/i, "two curved horns"], ...(/\b(?:chinese|eastern|serpent\w*|wingless|sea)\b/i.test(tarif) ? [] : [[/\bwing/i, "two folded leathery wings"]])].filter(([r]) => !r.test(tarif)).map(([, x]) => x);
   return eksik.length ? `${ad} with ${eksik.length > 1 ? `${eksik.slice(0, -1).join(", ")} and ` : ""}${eksik.at(-1)}${tarif.slice(ad.length).replace(/^\s+with\b/, ",")}` : tarif;
 };
-// "Whiskers quivering" ejderhaya kedi yüzü getirdi.
 // Gerçek model yengeçli konuda yengeci hiç yazmadı, "dozens of shadows", "hidden creatures" dedi: izleyici neyden kaçıldığını göremez.
 const HAYVAN_ADLARI = [
-  [/yengeç|yengec/, "crab"], [/köpek ?balı/, "shark"], [/köpe[kğ](?! ?balı)/, "dog", /hound|puppy|shepherd|retriever|husky|labrador|collie|terrier/], [/kurt(?:lar\p{L}*|la|un|tan|a)?(?!\p{L})|kurdu/u, "wolf", /wolves/], [/yılan(?!m)/, "snake", /cobra|viper|python|serpent/],
+  [/yengeç|yengec/, "crab"], [/köpek ?balı/, "shark"], [/köpe[kğ](?! ?balı)/, "dog", /hound|puppy|shepherd|retriever|husky|labrador|collie|terrier/], [/kurt(?:lar\p{L}*|la|un|tan|a)?(?!\p{L})|kurdu/u, "wolf", /wolves|werewol/], [/yılan(?![mk]| ?balı)/, "snake", /cobra|viper|python|serpent/],
   [/timsah/, "crocodile", /alligator/], [/aslan/, "lion"], [/kaplan(?:lar\p{L}*|la|ı|ın|a|dan)?(?!\p{L})/u, "tiger"], [/kartal/, "eagle"], [/şahin/, "hawk", /falcon/], [/karga(?!ş)/, "crow", /raven/], [/martı/, "gull"],
-  [/baykuş/, "owl"], [/örümce/, "spider"], [/akrep/, "scorpion"], [/yunus/, "dolphin"], [/balina/, "whale", /orca/], [/ahtapot/, "octopus"], [/tilki/, "fox"], [/tavşan/, "rabbit", /hare|bunny/], [/sincap/, "squirrel"],
+  [/baykuş/, "owl"], [/örümce/, "spider", /web/], [/^(?!.*(?:saat|yelkovan)).*akrep/, "scorpion"], [/yunus(?:lar| ?balı)/, "dolphin"], [/balina/, "whale", /orca/], [/ahtapot/, "octopus"], [/tilki/, "fox"], [/tavşan/, "rabbit", /hare|bunny/], [/sincap/, "squirrel"],
   [/(?<!\p{L})fare(?:ler\p{L}*|yi|nin|ye|yle|den)?(?!\p{L})/u, "mouse", /mice|\brat/], [/(?<!\p{L})kedi/u, "cat", /kitten/], [/ejderha/, "dragon"], [/kaplumbağa/, "turtle", /tortoise/], [/penguen/, "penguin"],
 ];
 const anilmayanHayvan = (hikaye, goruntu) => {
-  const [h, g] = [hikaye.toLocaleLowerCase("tr"), goruntu.toLowerCase()];
+  // Büyük harfli "Aslan" ve "Şahin" kişi adıdır; "kurt gibi aç" benzetmedir; saatin akrebi hayvan değildir.
+  const h = hikaye.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})/gu, "").toLocaleLowerCase("tr").replace(/\p{L}+ gibi/gu, "");
+  const g = goruntu.toLowerCase();
   return HAYVAN_ADLARI.find(([tr, en, es]) => tr.test(h) && !new RegExp(`\\b(?:sea ?)?${en}s?\\b`).test(g) && !es?.test(g))?.[1] || "";
 };
 // "Lira grips the crystal": çizen model Lira'nın kim olduğunu bilmez, sahnede kahramanın adı değil ne olduğu yazılır.
@@ -789,6 +790,7 @@ const adsiz = (metin, ad, tarif) =>
   ad ? metin.replace(new RegExp(`(?<!\\p{L})${ad}(?!\\p{L})`, "gu"), (_, yer) => `${/(?:^|[.!?]\s+)$/.test(metin.slice(0, yer)) ? "The" : "the"} ${kahramanAdlari(tarif)[0] || "hero"}`) : metin;
 // "Teal photons that flood the cavern, walls glowing like molten gold" bütün kareyi iki renge boyadı (2tzx9lmn).
 const BOYAYAN = /\b(?:molten|liquid)\s+(?:gold|fire|light|metal|silver)\b|\bphotons?\b|\bbathed\s+in\s+(?:[\w-]+\s+){1,3}(?:light|glow)\b|\bwalls?\s+(?:ablaze|(?:glow|blaz|shimmer|puls|burn)\w*\s+(?:like|with|in))\b/i;
+// "Whiskers quivering" ejderhaya kedi yüzü getirdi.
 const BIYIKLI = /\b(?:cats?|kitten|lion(?:ess)?|tiger|leopard|panther|jaguar|cheetah|lynx|cub|fox|dog|puppy|hound|wolf|rabbit|hare|bunny|mouse|rat|hamster|squirrel|chipmunk|otter|seal|walrus|beaver|weasel|ferret|badger|raccoon|hedgehog|retriever|labrador|husky|collie|terrier|beagle|bulldog|poodle|corgi|dachshund|shepherd|sheepdog|meerkat)\b/i;
 const biyiksiz = (metin, tarif) => (BIYIKLI.test(tarif) ? metin : metin.replace(/\b(?:(?:long|fine|thin|white|silver|delicate)\s+){0,2}whiskers\b/gi, (m) => (/^[A-Z]/.test(m) ? "Nostrils" : "nostrils")));
 // Kahramanın ne olduğunu tarifin baş ismi söyler: "a chef holding a live lobster" aşçıdır, "a guard dog with a scar" köpektir.
@@ -1037,12 +1039,18 @@ const uzaktanTutsun = (metin) => (yakindaTutan(metin) ? metin.replace(YAKIN_KALI
 // Omuz üstü çekim arkadandır. Gerçek model aynı cümlede "moving back in front of him" de yazdı: hangi yönden çizileceği şansa kalır.
 const ONDEN_CEKEN = /\b(?:mov|glid|pull|retreat|track|dolly|drift)\w*\s+(?:back(?:wards?)?\s+)?(?:in front|ahead) of\b/i;
 // "Close-up of the work being done" çekim planındaki örnek addır, neyin çekileceğini söylemez; sahnenin kendi cümlesi söyler.
-const cekimiNetle = (metin) =>
-  cumlele(metin)
-    .map((c, _, hepsi) =>
-      (olcek(c) === "omuz" && (ONDEN_CEKEN.test(c) || /\btowards? the camera\b/i.test(hepsi[0])) ? c.replace(/\b(an?\s+)?over[- ]the[- ]shoulder\b/i, (m, bir) => (bir ? `${bir[0]} ` : "") + (/^o/.test(m) || bir ? "full-body" : "Full-body")) : c).replace(/(\bclose-?up(?: shot)?) of the work being done\b/i, "$1").replace(KAMERA.test(c) ? /\s+to reveal\b[^,.]*/i : /$^/, "")
-    )
+// "Pulls back to reveal ..." ilk karede görünmeyen yeri uydurtur.
+const cekimiNetle = (metin) => {
+  const c = cumlele(metin);
+  const onden = /\btowards? the camera\b/i.test(c[0]);
+  return c
+    .map((x) => {
+      if (!KAMERA.test(x)) return x;
+      const net = x.replace(/(\bclose-?up(?: shot)?) of the work being done\b/i, "$1").replace(/\s+to reveal\b[^,.]*/i, "");
+      return olcek(x) === "omuz" && (onden || ONDEN_CEKEN.test(x)) ? net.replace(/\b(?:(an?)\s+)?(o)ver[- ]the[- ]shoulder\b/i, (_, bir, o) => (bir ? `${bir[0]} full-body` : o === "O" ? "Full-body" : "full-body")) : net;
+    })
     .join(" ");
+};
 const celisenOlcek = (metin) => new Set(cumlele(metin).map(olcek).filter(Boolean)).size > 1;
 // "The eagle gently places the boy on a ledge" yazınca kartala dört denemenin dördünde üçüncü, kol gibi bir uzuv çizildi.
 const EL_ISI = /\b(?:plac(?:es|ing)|hand(?:s|ing)|giv(?:es|ing)|hold(?:s|ing) out|hug(?:s|ging)|strok(?:es|ing)|embrac(?:es|ing)|cradl(?:es|ing)|pat(?:s|ting))\s+(?:(?:the|an?|him|her|his|its|it)\b)/gi;
@@ -1542,7 +1550,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(boyaCevir(adsiz(kisa(x?.prompt), ad, tarif))).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(adsiz(tekSatir(x?.ara), ad, tarif)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
-    .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(uzuvsuz(biyiksiz(soyunan ? giysisiz(x.prompt, tarif) : x.prompt, tarif))) : x.prompt)) }))
+    .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif))) : x.prompt)) }))
     .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
     .map((x) => {
       const bozuk = (c) => GORUNMEZ.test(c) || YUZDE_DAMLA.test(c) || BOYAYAN.test(c) || (yapay && TER.test(c));
@@ -1659,14 +1667,14 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
 // odası her sahnede başka çizilir. Baştan kesilmiş metin düzeltme değildir, eskisi kalır.
 const kesilmis = (yeni, eski) => {
   const [y, e] = [yeni, eski].map((x) => tekSatir(x).replace(/[.,;\s]+$/, ""));
-  return y.length > 0 && y.length < e.length && e.startsWith(y);
+  // Çelişen vakti atmış olabilir ("..., at sunset"): o kesme düzeltmedir. Dünya tarifinden de hâl atılır ("the lamp already lit"), ona bakılmaz.
+  return y.length > 0 && y.length < e.length && e.startsWith(y) && !vakitler(e.slice(y.length)).length;
 };
 const uzunu = (yeni, eski) => (kesilmis(yeni, eski) ? eski : yeni);
 const eksigiTamamla = (p, ham) => ({
   ...ham,
   ...p,
   karakter: uzunu(p?.karakter ?? ham.karakter, ham.karakter),
-  dunya: uzunu(p?.dunya ?? ham.dunya, ham.dunya),
   anlatici: ham.anlatici,
   baslik: temizBaslik(p?.baslik).length < BASLIK_ENAZ ? ham.baslik : p.baslik,
   aciklama: temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ ? ham.aciklama : p.aciklama,

@@ -1546,11 +1546,12 @@ test("ana mekânı yeniden yazan yer alanı ana mekânın kendisidir; editörün
   assert.match(disi.yer[1], /^Inside the small wooden cabin, plank walls/);
   const kisa = await uret(["", ODA, ""], KULUBE, (p) => {
     p.sahneler[1].yer = "Inside the small round lantern room of the lighthouse";
-    p.dunya = "Interior of a small wooden lighthouse cottage, rough timber walls";
     return p;
   });
-  assert.equal(kisa.yer[0], KULUBE);
   assert.match(kisa.yer[1], /tall panes in iron frames, one massive glass lens/);
+  // Editör çelişen vakti atmışsa kestiği yer geri gelmez.
+  const vakitli = await uret(["", `${ODA} at sunset`, ""], KULUBE, (p) => { p.sahneler[1].yer = ODA; return p; });
+  assert.doesNotMatch(vakitli.yer[1], /sunset/);
 });
 
 test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı yer aynı cümleyle geçer, hikâye ana mekânda başlar", async () => {
