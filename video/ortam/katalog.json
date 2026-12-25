@@ -30,8 +30,8 @@
   "tur": "firtina",
   "lisans": "CC0-1.0",
   "kaynak_url": "https://opengameart.org/content/rain-long-thunder",
-  "ad": "Rain and long thunder / rain-thunder.ogg",
-  "sure": 28.0
+  "ad": "Rain and long thunder / rain-thunder.ogg + Albert Murillo / Lluvia En Riumors",
+  "sure": 28.3
  },
  {
   "dosya": "gece.opus",
@@ -39,7 +39,7 @@
   "lisans": "CC0-1.0",
   "kaynak_url": "https://opengameart.org/content/cricket-sounds",
   "ad": "Cricket sounds / cricketsounds090613.wav",
-  "sure": 38.5
+  "sure": 35.0
  },
  {
   "dosya": "kalabalik.opus",
@@ -84,10 +84,12 @@
  {
   "dosya": "sualti.opus",
   "tur": "sualti",
-  "lisans": "CC0-1.0",
-  "kaynak_url": "https://opengameart.org/content/underwater-or-space-engine-rumble",
-  "ad": "Underwater rumble / deep_rumble.ogg",
-  "sure": 40.0
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_50303_57381",
+  "ad": "alas23/sala / Štadviliai, small dam underwater",
+  "sure": 32.0,
+  "yukleyen": "alas23/sala",
+  "beyan": "licenseurl: http://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
  },
  {
   "dosya": "trafik.opus",

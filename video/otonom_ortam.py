@@ -16,6 +16,7 @@ LISANSLAR = {"CC0-1.0", "PDM-1.0"}  # PDM: kaydeden kendi kaydını yüklerken "
 SOZ_DB, ARA_DB = -25.0, -17.0       # ortamın, sözün etkin seviyesine göre düzeyi: söz sürerken / boşlukta
 IKINCI_DB, IC_DB = -5.0, -6.0       # aynı sahnedeki ikinci ses / içeriden duyulan hava
 IC_KESIM_HZ = 500.0
+DUYULAN_HZ, DUYULAN_EN_COK_DB = 250.0, 5.0    # telefon hoparlörünün ve kısık seste kulağın duymaya başladığı yer
 GECIS_SN = 0.6                      # sahneler arası yumuşak geçiş (kesmenin iki yanına yayılır)
 
 # Yağmayan yağmur, esmeyen fırtına: eşya adları, benzetmeler, bitmiş ya da uzaktaki hava, renk adları, fiiller
@@ -219,6 +220,15 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     return [bul[p] for p in parca_promptlari]
 
 
+def _duyulan(x: np.ndarray, sr: int) -> float:
+    """Kaydın duyulan bölümünün etkin değeri: gök gürlemesi ve motor uğultusu düzeyi doldurup yağmuru aşağı itmesin."""
+    import sfx_miks as sm
+
+    f = np.fft.rfftfreq(len(x), 1 / sr)
+    ust = np.fft.irfft(np.fft.rfft(x, axis=0) * (f >= DUYULAN_HZ)[:, None], len(x), axis=0)
+    return max(sm.rms(ust), sm.rms(x) * 10 ** (-DUYULAN_EN_COK_DB / 20))
+
+
 def _bogukla(x: np.ndarray, sr: int) -> np.ndarray:
     f = np.fft.rfftfreq(len(x), 1 / sr)
     return np.fft.irfft(np.fft.rfft(x, axis=0) / np.sqrt(1 + (f / IC_KESIM_HZ) ** 4)[:, None], len(x), axis=0).astype(np.float32)
@@ -248,13 +258,14 @@ def iz(ses: np.ndarray, sahneler: list[list[tuple[str, bool, float]]], baslar: l
         k = int(GECIS_SN * 100)
         duzey = np.convolve(np.pad(duzey, k, mode="edge"), np.hanning(k + 2)[1:-1] / np.hanning(k + 2).sum(), "same")[k:-k]
         ham = oku(str(DIZIN / katalog[ad]["dosya"]))
+        duyulan = 1.0 if boguk else sm.rms(ham) / (_duyulan(ham, sr) + 1e-9)      # içeriden duyulan boğuk ses kısık kalır
         kay = tohum % 7 * sr                        # her video kaydın başka yerinden başlar
         ham = sm.dongu(ham, n + kay)[kay:]
         if boguk:
             seviye = sm.rms(ham)
             ham = _bogukla(ham, sr)
             ham = ham * np.float32(min(4.0, seviye / (sm.rms(ham) + 1e-9)))
-        ham = ham * np.float32(ref * 10 ** (ARA_DB / 20) / (sm.rms(ham) + 1e-9))
+        ham = ham * np.float32(duyulan * ref * 10 ** (ARA_DB / 20) / (sm.rms(ham) + 1e-9))
         cikti += ham * np.interp(np.arange(n), t, duzey).astype(np.float32)[:, None]
     cikti *= sm.ducking_kazanci(ses, n, azalt_db=SOZ_DB - ARA_DB, atak=0.08, tutma=0.25, birakma=0.6, son=SON_DONUS)[:, None]
     g = min(n, int(0.4 * sr))

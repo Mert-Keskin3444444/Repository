@@ -203,6 +203,29 @@ def _stereo(yol):
     return mk.oku(yol, 2)
 
 
+def test_ugultu_kaydin_duyulan_yanini_asagi_itmez():
+    t = np.arange(20 * oa.SR) / oa.SR
+    yagmur = np.random.default_rng(1).standard_normal((len(t), 2)).astype(np.float32) * 0.05
+    ugultu = (np.sin(2 * np.pi * 60 * t) * 0.09).astype(np.float32)[:, None]        # etkin değeri yağmurunkinden yüksek
+    ses = _ses(10)
+
+    def ust(kayit, boguk=False):
+        x = o.iz(ses, [[("yagmur", boguk, 0.0)]], [0.0], oa.SR, lambda _: kayit)
+        f = np.fft.rfftfreq(len(x), 1 / oa.SR)
+        return _db(np.fft.irfft(np.fft.rfft(x[:, 0]) * (f > 250), len(x)))
+    assert abs(ust(yagmur + ugultu) - ust(yagmur)) < 0.5
+    assert ust(yagmur + 20 * ugultu) - ust(yagmur) < -15        # yalnız uğultudan oluşan kayıt sınırsız yükseltilmez
+
+
+def test_kayitlar_telefonda_duyulur_ve_dongude_susmaz():
+    for k in o._katalog():
+        x = _stereo(str(o.DIZIN / k["dosya"]))
+        assert _db(x) - 20 * np.log10(o._duyulan(x, oa.SR)) < o.DUYULAN_EN_COK_DB - 0.1, k["tur"]
+        m = x.mean(1)
+        yarim = [_db(p) for p in np.array_split(m, len(m) // (oa.SR // 2))]
+        assert min(yarim) > _db(m) - 30, k["tur"]             # içinde kopuk, sessiz bir yer yok
+
+
 def test_iz_sozun_altinda_kesintisiz_ve_yumusak_gecisli():
     sahne = [("dalga", False, 0.0)]
     ses, hep = _ses(20), None
