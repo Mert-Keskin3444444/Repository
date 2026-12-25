@@ -759,3 +759,21 @@ def test_karede_gorunmeyen_is_sorulmaz(olay, soru):
     """Göğsün inip kalkması tek karede görünmez: doğru kare 0,27 alıp boşuna baştan çiziliyordu."""
     eylem = next(s for t, s, _ in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", f"{olay} Wide shot.") if t == "eylem")
     assert eylem == d.EYLEM.format(soru or olay)
+
+
+@pytest.mark.parametrize("tarif, yas", [
+    ("A young Turkish baker in a white apron.", "younger than 35"), ("An old lighthouse keeper with a navy coat.", "older than 50"), ("A sixty-year-old fisherman with a grey beard.", "older than 50"),
+    ("Selin, a 25-year-old woman with long black hair.", "younger than 35"), ("A boy in an old man's coat.", ""), ("A girl in the old sailor coat with brass buttons.", ""), ("A man in his 40s with a 25-year-old leather jacket.", ""),
+    ("A woman in her 50s, once a young woman of great beauty.", ""), ("The old baker's daughter, a girl with red hair.", ""), ("A man in his 30s, a photo of a young woman in his pocket.", "")])
+def test_yas_kahramanin_kendi_adindan_okunur(tarif, yas):
+    s = d._yas_sorulari(tarif)
+    assert (yas in s[0][1]) if yas else not s
+
+
+@pytest.mark.parametrize("olay, kalan", [
+    ("He stands on the deck, chest heaving as he lifts the anchor.", "He stands on the deck as he lifts the anchor."),
+    ("The turtle swims upward, eyes widening as it senses the shark.", "The turtle swims upward."),
+    ("He leans on the wheel, both hands pushing the heavy door open.", None), ("The wolf lunges, its jaws tightening around the rope.", None),
+    ("The robot wakes, its eyes flickering blue.", None), ("The horse gallops on, hooves striking the water into spray.", None)])
+def test_gorunen_is_eylem_sorusunda_kalir(olay, kalan):
+    assert d._GORUNMEZ_IS.sub("", olay) == (kalan or olay)
