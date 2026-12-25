@@ -67,6 +67,18 @@ DURGUN = ("The character is caught unposed in a quiet moment, settled in place w
           "in the scene.")
 _DURAN = (r"(?:hugs?|embraces?|cradles?|cuddles?|sits?(?!\s+(?:back\s+)?up)|stands?(?!\s+(?:(?:back\s+)?up|to\s+\w+\s+feet|on\s+the\s+pedals))|"
           r"sleeps?|rests?|waits?|listens?|stares?|gazes?|watch(?:es)?|smiles?)\b")
+# Yere yığılan, yatan kahraman: "the whole figure fills most of the height of the frame, in mid-motion" cümlesiyle yedi çizimin yedisinde biri
+# ayakta biri yerde iki tilki çıktı; "exactly one fox kit" yetmedi. Olay en başa alınıp yatan kadraj istenince tek tilki yattı (25 Aralık).
+_YATILAN = r"(?:ground|floor|earth|sand|snow|mud|grass|ice|dirt|deck|pavement|stones?|rocks?|cobblestones|bed|couch|sofa)\b(?!\s+(?:bench|steps?|stairs?|ledge|wall|throne|seat|chair)\b)"
+_YATAN = (rf"(?:lies?\b(?!\s+(?:to|about|in\s+(?:wait|ambush))\b)|sleeps?\b|sprawls?\b|faints?\b|passes\s+out\b|curls?\s+up\s+(?:on|beside|next)\b|collapses?\b(?=\s*(?:[.,]|$)|\s+face)|"
+          rf"(?:(?:collapses?|crumples?|slumps?|falls?|topples?)\s+(?:on|onto|to|into)\s+(?:(?:the|his|her|its)\s+)?(?:[\w-]+\s+){{0,2}}{_YATILAN}|(?:collapses?|slumps?|falls?|topples?)\s+(?:on|onto)\s+(?:his|her|its)\s+(?:side|back|belly|stomach)\b|(?:falls?|drops?)\s+(?:flat|face[- ]down)\b))")
+_KALKAR = re.compile(r"\b(?:then|before|and|but)\s+(?:\w+ly\s+)?(?:rises?|gets?|stands?|leaps?|jumps?|springs?|scrambles?|crawls?|rolls?|runs?|pushes|slides?|tumbles?|skids?|sinks?)\b|"
+                     # Ayakta, oturarak, asılı ya da havada uyuyan ve kucağa düşen yere yatmaz
+                     r"\b(?:standing|upright|sitting|upside down|hang(?:s|ing)|perched|float(?:s|ing)|weightless|seat|saddle|desk|chair|catch(?:es)?|caught)\b|"
+                     r"\bagainst (?:a|the|his|her|its) (?:[\w-]+ ){0,2}(?:wall|window|door|tree|trunk|post|pillar|rock|boulder|crate|railing)\b", re.I)
+_SUDA = r"(?:surf|water|shallows|waves|bath(?:tub)?|tub|pool|puddle|seabed|sea ?floor|reef|underwater)"
+YATAN_KADRAJ = "Wide low frame: the character lies {}, the whole body visible, with open space above."
+YATAN_DOGAL = "The character lies {} with the full weight of the body resting on it."
 # Duran sahneyi bozmayan ikinci işler. Aynı cümlede bunların dışında bir iş varsa sahne hareketlidir: hareketli fiilleri tek tek saymak
 # yetmedi ("stands at the wheel, turning it hard", "waits for the wave, then bolts" durgun sanılıyordu).
 _SAKIN = (r"(?:smil|look|gaz|star|watch|hold|hugg?|embrac|cradl|cuddl|sitt?|stand|sleep|rest|wait|listen|lean|read|think|breath|clos|sigh|whisper|"
@@ -425,11 +437,36 @@ def _ozel_ad(kahraman: str) -> set[str]:
     return {w.lower() for w in re.findall(r"(?<=\s)[A-ZÇĞİÖŞÜ]\w+", ilk)} | ({bastaki[1].lower()} if bastaki else set())
 
 
+def _ozne_isi(kahraman: str, fiil: str, olay: str) -> re.Match | None:
+    """Olayın öznesi kahramansa ve ilk işi bu fiillerden biriyse eşleşme."""
+    adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
+    return re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?:the\s+)?(?:[\w-]+\s+){{0,3}}?(?:{adlar}))\s+(?:\w+ly\s+|still\s+|now\s+)?{fiil}", olay, re.I)
+
+
+def yatan_olay(kahraman: str, ozel: str) -> str:
+    """Sahnenin ilk olayında kahraman yerde yatıyor ya da yere yığılıyorsa o olay, değilse ""."""
+    olay = next(iter(olaylar(ozel)), "")
+    if COGUL.match(kahraman) or not _ozne_isi(kahraman, _YATAN, olay) or _KALKAR.search(olay):
+        return ""
+    # Kuş dalda, yarasa baş aşağı, at ayakta uyur
+    tunekte = re.search(rf"\b(?:{'|'.join(HAYVANLAR[0][2].split())}|bird|bat|horse|stallion|mare|foal)\b", _ad_obegi(kahraman), re.I)
+    return "" if tunekte and _ozne_isi(kahraman, r"sleeps?\b", olay) else olay
+
+
+def _yattigi(yatan: str, ozel: str) -> str:
+    """"the character lies ..." sözünün devamı. Suda, eşyada ya da nerede yattığı yazmıyorsa yalnız "down": yatak odasına toprak zemin çizilmesin."""
+    if re.search(rf"\b(?:bed|couch|sofa|hammock|mattress|bunk|cot|crib|cradle|lap|arms|(?:arm)?chair|bench|table|(?:window)?sill|branch|nest|basket|boat|raft|roof|"
+                 rf"shelf|blanket|pillow|cushion|{_SUDA})\b", ozel, re.I):
+        return "down"
+    if m := re.search(r"\b(?:floor|deck|pier|platform|pavement)\b", yatan, re.I):
+        return f"on the {m[0].lower()}"
+    return "on the ground" if re.search(rf"\b{_YATILAN}|\b(?:collaps|crumpl|fall|toppl|drop|pass|faint)\w*", yatan, re.I) else "down"
+
+
 def duruyor(kahraman: str, ozel: str) -> bool:
     """Sahnenin ilk olayında kahraman yalnız duruyor, oturuyor, sarılıyor ya da bakıyor mu. Kuşkuda hayır: hareketli cümle kalır."""
     olay = next(iter(olaylar(ozel)), "")
-    adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
-    m = re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?:the\s+)?(?:[\w-]+\s+){{0,3}}?(?:{adlar}))\s+(?:\w+ly\s+|still\s+|now\s+)?{_DURAN}", olay, re.I)
+    m = _ozne_isi(kahraman, _DURAN, olay)
     if not m or _BASKA_IS.search(_BAS_OYNAR.sub("looks", olay)):
         return False
     # Çoğul öznede ikinci fiil ek almaz ("they hug and run"): bağlaç varsa sahne hareketli sayılır
@@ -555,14 +592,36 @@ def ikinci_prompt(tarif: str, son: str) -> str:
     return f"Full-body portrait of {tarif} Standing alone in front of a plain gray wall, the whole body visible. {son}".strip()
 
 
+# Bir hayvanın ağzında ya da pençesinde taşıyabileceği eşya. "small" yalnız eşyanın kendisi için: "a tall tower with a small window" küçük değildir.
+ELDE = re.compile(r"^[^.]*\b(?:palm|hand|fist|paw|finger(?:tip|nail)?|thumb|coin|walnut|egg|apple)-(?:sized|long|wide)\b|"
+                  r"^(?:(?!\b(?:with|in|on|from|around|inside|of)\b)[^.])*\b(?:small|tiny|little)\b", re.I)
+# Takılan, asılı ya da gömülü eşya, yapı, taşıt ve ateş yere bırakılmaz
+_YERE_KONMAZ = re.compile(r"\b(?:hang(?:s|ing)|embedded|attached|mounted|tied|fixed|worn|wrapped|floating|hovering|flying|growing|carved|around (?:its|his|her|the|a) (?:\w+ )?(?:neck|leg|paw|wrist|ankle|waist|tail|ear)|"
+                          r"collar|necklace|pendant|scarf|cape|cloak|hat|cap|backpack|harness|saddle|"
+                          r"(?:light)?house|tower|cabin|hut|cottage|castle|door|gate|bridge|boat|ship|car|truck|train|tree|pond|well|island|cave|mountain|(?:camp|bon)?fire|flame)\b", re.I)
+
+
+def _yerde_durur(bas: str, nesne: str) -> bool:
+    ad = _ad_obegi(bas).lower().split()
+    hayvan = {x for *_, t in HAYVANLAR for x in t.split()}
+    canli = hayvan | {"bird", "chick", "butterfly", "moth", "bee", "beetle", "firefly", "dragonfly", "fish", "frog", "snail", "cub", "spider", "ladybug"}
+    return bool(hayvan & set(ad) and ELDE.search(nesne) and not canli & set(re.findall(r"\w+", _ad_obegi(nesne).lower()))
+                and (not _YERE_KONMAZ.search(nesne) or re.search(r"\b(?:toy|model|miniature|paper)\b", nesne, re.I) and not re.search(r"\bhang|\bfloat|\bfl(?:y|ies)", nesne, re.I))
+                and not re.search(r"\bsea turtle\b|\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|coral|reef)\b", bas, re.I))
+
+
 def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str = "") -> str:
     """nesne: ana nesnenin tarifi; sira: görselinin referanslar arasındaki yeri ("" tek referans)."""
+    nesne_tarifi = nesne
     nesne = NESNE_KIMLIK.format(sira=sira, tarif=nesne).replace("  ", " ") if nesne else ""
     if not bas:
         return " ".join(x for x in (nesne, ozel[0], son) if x)
     beden = gercek_beden(bas, son)
+    # Yavru tilkinin ağzındaki yaprak ana karede sırtına pelerin gibi yapıştı, sonraki sahnelere öyle kopyalandı: elsiz kahramanın eşyası yerde durur
+    yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
+             if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     return _makine(" ".join(x for x in (
-        beden, nesne, bas, "Wide master shot of this single scene: the whole body of the character is visible, the key object is clearly "
+        beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, the key object is clearly "
         "visible exactly once, and the location is recognizable behind it.", ANATOMI, son) if x), bas)
 
 
@@ -715,6 +774,10 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         if not KISININ.search(ozel):        # el görünmeyen ayrıntıda bu söz kristali kahramanın pelerinine sardı
             kimlik = kimlik.replace(", clothes", "", 1)
     kalabalik, kimler = _kalabalik(ozel, bas, ikinci) if no != AYRINTI else ("", "")
+    yatan = yatan_olay(bas, ozel) if no not in (0, AYRINTI) and not gizli and not kalabalik else ""
+    yerde = _yattigi(yatan, ozel) if yatan else ""
+    if yatan and not yakin:
+        olcek = YATAN_KADRAJ.format(yerde)
     if yakin:
         ortak = [y for y in map(_ustu, ortak) if y] or ortak
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
@@ -737,10 +800,16 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         sahne = [c for c in sahne if c not in (kalabalik, _ustu(kalabalik))]
         if no == 0:         # "the only character", "exactly two characters" kalabalıkla çelişir
             olcek = f"The main character is seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
+    if yatan and (olay := next((c for c in (yatan, _ustu(yatan)) if c in sahne), "")):
+        one = olay
+        sahne.remove(olay)
     while True:
         metin = _makine(" ".join(x for x in (
-            one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if one else kimlik, ek, *sahne, *ortak, son) if x), bas)
-        if durgun:
+            one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if kalabalik else kimlik, ek, *sahne, *ortak, son) if x), bas)
+        if yatan:
+            metin = (metin.replace(DOGAL, YATAN_DOGAL.format(yerde)).replace("caught unposed in mid-action, weight shifting, gaze on what is happening", f"lying {yerde}")
+                     .replace("caught unposed in mid-action,", f"lying {yerde},"))
+        elif durgun:
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
         if len(metin) <= PROMPT_HARF:

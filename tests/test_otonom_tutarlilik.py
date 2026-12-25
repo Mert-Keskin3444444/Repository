@@ -1073,3 +1073,53 @@ def test_kahramanin_tuyu_ayrinti_planina_yazilmaz():
     assert "feather" not in p and "clothes" not in p and "cavern stretches beneath the mountain, its floor" in p
     assert "Same materials, clothes, place" in k.sahne_promptu(bas, "Macro insert shot of the crystal in its paws, shallow depth of field.", son)
     assert "feather" in k.ana_prompt(bas, ozel, son) and "house cat" not in k.ana_prompt(bas, ozel, son)
+
+
+@pytest.mark.parametrize("bas, olay, yatan", [
+    ("A small fox kit with ginger fur.", "The small fox kit collapses onto the parched earth, its head bowed.", True),
+    ("A small fox kit with ginger fur.", "The kit lies motionless, but the sand begins to vibrate.", True),
+    ("A man in a grey coat.", "He slumps to the floor.", True), ("A man in a grey coat.", "Exhausted, the man collapses face-down.", True),
+    ("A man in a grey coat.", "He sleeps, one hand under his cheek.", True),
+    ("A man in a grey coat.", "He collapses into the chair.", False), ("A man in a grey coat.", "He falls to his knees.", False),
+    ("A man in a grey coat.", "He lies to the guard.", False), ("A man in a grey coat.", "The lantern lies on the floor.", False),
+    ("A man in a grey coat.", "He falls to the ground, then jumps up and runs.", False), ("A man in a grey coat.", "He slumps against the wall.", False),
+    ("A man in a grey coat.", "He slumps onto the stone bench.", False), ("A brown eagle.", "The eagle drops to the ground.", False),
+    ("A man in a grey coat.", "He falls on his back and grabs the wolf's jaws.", True), ("A man in a grey coat.", "He lies in wait behind the crate.", False),
+    ("A man in a grey coat.", "He falls to the ground but springs back up at once.", False), ("A man in a grey coat.", "He falls to the side as the door bursts open.", False),
+    ("A man in a grey coat.", "He collapses, and she catches him in her arms.", False), ("A man in a grey coat.", "He slumps onto the ground, his back against the wall.", False),
+    ("A man in a grey coat.", "He falls into the snow and slides down the slope.", False), ("Two brothers in pajamas.", "They collapse onto the snow.", False)])
+def test_yatan_kahraman(bas, olay, yatan):
+    """Yere yığılan tilkiye "kadrajı boydan doldursun" denince yedi çizimin yedisinde biri ayakta biri yerde iki tilki çıktı."""
+    m = k.sahne_promptu(f"{bas} A dry riverbed.", f"{olay} Dust drifts. Wide full-body shot.", "Film look.")
+    assert bool(k.yatan_olay(bas, olay)) is yatan
+    assert ("fills most of the height" in m) is not yatan and m.startswith(olay) is yatan and ("weight shifting" in m) is not yatan
+    assert m.count(olay) == 1
+
+
+def test_ayakta_ya_da_oturarak_uyuyan_yere_yatirilmaz():
+    for bas, olay in (("A man in a grey coat.", "He sleeps standing, forehead against the wall."), ("A man in a grey coat.", "He sleeps in the driver's seat."),
+                      ("A barn owl with white feathers.", "The owl sleeps on a branch."), ("A grey horse with a white mane.", "The horse sleeps in the stable.")):
+        assert not k.yatan_olay(bas, olay) and "Wide low frame" not in k.sahne_promptu(f"{bas} A quiet place.", f"{olay} Wide shot.", "Film look."), olay
+
+
+def test_yakindan_gorunen_yatan_kahramanin_kadraji_degismez():
+    m = k.sahne_promptu("A man in a grey coat. A dry riverbed.", "He lies motionless on the sand. Close-up of his face.", "Film look.")
+    assert "outside the frame" in m and "The character lies on the ground with the full weight" in m and "Wide low frame" not in m
+    m = k.sahne_promptu("A man in a grey coat. A bedroom.", "He lies in bed. Wide shot.", "Film look.")
+    assert "the character lies down, the whole body visible" in m and "on the ground" not in m
+    for olay, yer in (("He collapses on the marble floor.", "on the floor"), ("He lies on the wet deck.", "on the deck"), ("He lies in the shallow surf.", "down"),
+                      ("He lies awake.", "down"), ("He collapses.", "on the ground")):
+        assert f"the character lies {yer}, the whole body" in k.sahne_promptu("A man in a grey coat. A quiet place.", f"{olay} Wide shot.", "Film look."), olay
+
+
+def test_hayvanin_esyasi_ana_karede_yerde_durur():
+    """Tilkinin ağzındaki yaprak ana karede sırtına pelerin gibi yapıştı ve öteki sahnelere öyle geçti."""
+    yaprak, sandal = "the large green leaf, a wide, waxy leaf, palm-sized.", "the blue rowboat, a man-long wooden rowboat."
+    assert "The large green leaf lies on the ground beside the small fox kit and does not touch its body." in k.ana_prompt(
+        "A small fox kit with ginger fur. A riverbed.", ["It runs."], "Film look.", yaprak)
+    fener, atki, kristal = ("the old lighthouse, a tall white tower with a small window.", "the red scarf, a small knitted scarf around its neck.",
+                            "the glowing crystal, a fist-sized blue crystal embedded in the cave wall.")
+    kus, ates = "the baby bird, a small grey chick.", "the campfire, a small fire of dry twigs."
+    for bas, nesne in (("A small fox kit with ginger fur.", sandal), ("A man in a grey coat.", yaprak), ("A small fox kit with ginger fur.", ""),
+                       *(("A small fox kit with ginger fur.", x) for x in (fener, atki, kristal, kus, ates)), ("A sea turtle with a green shell.", yaprak)):
+        assert "lies on the ground" not in k.ana_prompt(f"{bas} A riverbed.", ["It runs."], "Film look.", nesne)
