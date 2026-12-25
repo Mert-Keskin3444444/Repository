@@ -296,17 +296,36 @@ def test_denetci_yoksa_ya_da_duserse_is_surer(tmp_path, monkeypatch):
     assert tohumlar == [7, 7, 107] and s["uyum"] == [None, None] and len(cagri) == 1 and s["denetim_dustu"]
 
 
-def test_son_kare_metni_ayni_cekimin_devamidir():
+def test_son_kare_metinleri_ayni_cekimin_devamidir():
     bas = f"{ADAM}. {DUNYA}."
     kopek = "the brown puppy, a small brown puppy with floppy ears."
     olay = ("Soaked, he carries the brown puppy up the stone steps. A tired smile loosens his jaw. Behind him the rowboat rocks. "
             "Waist-up medium shot, 50mm lens, steady push-in following him up.")
-    m = d.son_kare_metni(bas, olay, "Epic film look.", kopek)
+    m, duzelt = d.son_kare_metinleri(bas, olay, "Epic film look.", kopek)
     assert "The same man and the same puppy with the same face" in m and "Soaked, he carries" in m and "A tired smile" in m
     assert "rowboat rocks" not in m and "50mm" not in m and DUNYA not in m and m.endswith("Epic film look.")
     assert "second reference image only shows what the place looks like" in m
-    assert "second reference" not in d.son_kare_metni(bas, olay, "Epic film look.", ana=False)
-    assert d.son_kare_metni("", olay, "") == d.son_kare_metni(bas, "Wide shot, 24mm lens.", "") == ""
+    assert "the man is exactly as large in the frame as in the first reference image" in m
+    # Boş tarlaya ev çizdiren ve yatay kareyi ikiye bölen sözler
+    assert not any(x in m for x in ("building", "door", "object", "close-up"))
+    ikizler = d.son_kare_metinleri(f"Two twins in red coats. {DUNYA}.", "They lift their heads. Waist-up medium shot.", "")
+    assert "the twins are exactly as large" in ikizler[0]
+    assert "second reference" not in d.son_kare_metinleri(bas, olay, "Epic film look.", ana=False)[0]
+    assert d.son_kare_metinleri("", olay, "") == d.son_kare_metinleri(bas, "Wide shot, 24mm lens.", "") == []
+    # İkinci deneme ilk karede yalnız duruşu değiştirir
+    assert duzelt.startswith("A moment later in the same shot: Soaked, he carries") and "reference" not in duzelt and "rowboat rocks" not in duzelt
+    assert "Keep everything else exactly the same: the same man and the same puppy with the same face" in duzelt and duzelt.endswith("Epic film look.")
+
+
+def test_suren_eylemde_son_kare_cizilmez():
+    bas = f"{ADAM}. {DUNYA}."
+    for x in ("He sprints toward the camera.", "Waist-deep in the water, he wades heavily through the waves.", "He rides the black horse.",
+              "He hurries past the gate.", "He looks back, running for his life.", "He flees into the dark.", "He grips the rail. The boat sways.",
+              "He keeps walking.", "She dances alone.", "He rows the boat."):
+        assert d.son_kare_metinleri(bas, f"{x} Waist-up medium shot.", "Epic film look.") == [], x
+    for x in ("Soaked, he carries the brown puppy up the stone steps.", "He runs his hand over the wet wall.", "He opens the box beside rows of old books.",
+              "He leans on a walking stick and smiles.", "He sits by the swimming pool.", "He lifts his head.", "He climbs the ladder."):
+        assert d.son_kare_metinleri(bas, f"{x} Waist-up medium shot.", "Epic film look."), x
 
 
 YAKINLAR = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He climbs the steps. Waist-up medium shot", "He lowers his head. Close-up of his face")]
@@ -316,7 +335,7 @@ def test_son_kare_ilk_kareye_ve_ana_gorsele_bakarak_cizilir(tmp_path, monkeypatc
     istek = []
     s, tohumlar = _ciz(monkeypatch, None, YAKINLAR, tmp_path, istek=istek, son_kare=True)
     assert tohumlar == [7, 7, 57, 107, 157]
-    assert [ref for m, ref in istek if m.startswith("The same shot a few seconds later")] == [[7, 7], [107, 7]]
+    assert [ref for m, ref in istek if "The same shot a few seconds later" in m] == [[7, 7], [107, 7]]
     assert [Path(y).name for y in s["sonlar"]] == ["sahne_00_son.png", "sahne_01_son.png"] and all(Path(y).is_file() for y in s["sonlar"])
     # İstenmezse çizilmez, metni de kodlanmaz
     istek = []
@@ -332,7 +351,13 @@ def test_tutmayan_son_kare_verilmez(tmp_path, monkeypatch):
     s, tohumlar = _ciz(monkeypatch, denet, YAKINLAR, tmp_path, istek=istek, son_kare=True)
     assert tohumlar == [7, 7, 57, 107, 108, 157, 158] and s["sonlar"][0] and s["sonlar"][1] is None
     assert istek[4][0].startswith("The man is the only person in the image.") and istek[4][1] == [107]
-    assert istek[5][1] == [108, 7]                  # son kare, düzeltilmiş ilk kareye bakar
+    # Son kare, düzeltilmiş ilk kareye bakar; ikinci deneme ana görsele bakmaz ve yalnız duruşu değiştirir
+    assert istek[5][1] == [108, 7] and istek[6][1] == [108] and istek[6][0].startswith("A moment later in the same shot:")
+    # Kamerası geri çekilen ya da ikiye bölünen son kare verilmez; ilk karelere bu sorulmaz
+    sorulan = []
+    s, _ = _ciz(monkeypatch, lambda g, q: [0.0 if t == "kayma" else 0.9 for t, *_ in q if not sorulan.append((g.info["tohum"], t))], YAKINLAR, tmp_path,
+                son_kare=True)
+    assert s["sonlar"] == [None, None] and {n for n, t in sorulan if t == "kayma"} == {57, 58, 157, 158}
     # İlk karenin kopyası klibi dondurur
     s, _ = _ciz(monkeypatch, None, YAKINLAR, tmp_path, puan=0.98, son_kare=True)
     assert s["sonlar"] == [None, None]
@@ -347,7 +372,7 @@ def test_son_karesi_olmayan_sahneler(tmp_path, monkeypatch):
     s, _ = _ciz(monkeypatch, None, [f"{ADAM}. {'' if x.startswith('Inside') else DUNYA + '. '}{x}. Epic film look." for x in ozel], tmp_path,
                 deneme=1, istek=istek, son_kare=True)
     assert [bool(y) for y in s["sonlar"]] == [False, False, True, False, True]
-    m, ref = next((m, r) for m, r in istek if m.startswith("The same shot") and "ladder" in m)
+    m, ref = next((m, r) for m, r in istek if "The same shot" in m and "ladder" in m)
     assert len(ref) == 1 and "second reference" not in m
 
 

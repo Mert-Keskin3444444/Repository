@@ -35,12 +35,24 @@ AYNI = ("Keep everything else exactly the same: the same {} with the same face a
 # Kandinsky klibin son karesini de alabiliyor. Balıkçının son sahnesinde ilk kare binanın ince bir şeridini gösteriyordu; kamera sağa
 # açılınca model oraya başka bir iskele uydurdu, kamera dönünce bina geri geldi. Son kare aynı çekimin birkaç saniye sonrasıdır: ana görsel
 # verilmezse binanın kapısı değişti, "yalnız mekân için" denmezse kamera ana görseldeki uzaklığa çekildi (24 Aralık denemesi).
-SON_KARE = ("The same shot a few seconds later, with the same lens, the same framing and the same distance to the camera as the first reference "
-            "image. The same {} with the same face, hair and clothes, now in the next moment of the action, in a new natural pose:")
-SON_YER = ("The second reference image only shows what the place looks like: wherever that part of the place comes into the frame, its buildings, "
-           "doors and objects look exactly like there.")
-SON_AYNI = "The place, the objects, the weather and the light stay exactly the same as in the first reference image."
-ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5}
+# "Its buildings, doors and objects" yazınca boş buğday tarlasına ev çizildi: bu metinde olmayabilecek hiçbir şeyin adı geçmez. "Medium
+# close-up" gibi bir ölçek de yazılmaz, yatay kare ikiye bölündü; kayan kadrajı KAYMA soruları eler (25 Aralık, 11 deneme).
+SON_KARE = ("The same shot a few seconds later. The camera has not moved: the {0} is exactly as large in the frame as in the {1}reference image, and "
+            "everything behind the {0} stands at exactly the same spot. The same {2} with the same face, hair and clothes, now in the next moment of "
+            "the action, in a new natural pose:")
+SON_YER = "The second reference image only shows what the place looks like: any part of it that comes into the frame looks exactly like there."
+SON_AYNI = "The light and the weather stay exactly the same."
+# Oturan tilkide yukarıdaki cümle kamerayı her denemede geri çekti; kusur düzelten kalıp (AYNI) değirmeni, ayı, ağacı ve kadrajı yerinde tuttu.
+# Balıkçıda ise kareyi neredeyse kopyaladı (benzerlik 0,98), bu yüzden ikinci denemedir.
+SON_DUZELT = "A moment later in the same shot:"
+# Koşu, yürüyüş gibi süren eylemde son kare klibi dondurur: koşan tilki verilen kareye 3. saniyede vardı, kalan iki saniyede kareler arası
+# hareket 19'dan 1'e düştü. Kucağında köpekle duran balıkçıda klip sonuna kadar canlı kaldı (25 Aralık, gerçek kart).
+_YOL = (r"(?:run|sprint|walk|rac|charg|dash|rush|strid|march|jog|gallop|trot|stagger|stumbl|limp|wad|trudg|crawl|hurr[yi]|rid|pedal|cycl|skat|swim|"
+        r"fle|advanc|stroll|creep|shuffl|skip|driv|fl[yi]|sail|row|paddl|danc|spin|swing|sway|hammer)")
+_SUREN = re.compile(rf"(?:\b{_YOL}e?s\b|(?:,|\b(?:is|are|keeps?|comes?|starts?|begins?|while|and))\s+(?:\w+ly\s+)?{_YOL}\w?ing\b)"
+                    r"(?!\s+(?:of|his|her|its|their)\b)", re.I)
+KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
+ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -190,14 +202,23 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     return s
 
 
-def son_kare_metni(bas: str, ozel: str, son: str, ikinci: str = "", ana: bool = True) -> str:
-    """Çekimin birkaç saniye sonrasını, ilk kareye (ve ana görsele) bakarak çizdiren metin; olayı bilinmeyen sahnede "".
-    ana: ikinci referans ana görseldir, yalnız mekân için bakılır."""
+def son_kare_metinleri(bas: str, ozel: str, son: str, ikinci: str = "", ana: bool = True) -> list[str]:
+    """Çekimin birkaç saniye sonrasını çizdiren metinler, deneme sırasıyla; olayı bilinmeyen ya da süren sahnede [].
+    İlki ilk kareye ve (ana ise) yalnız mekân için ana görsele bakar, ikincisi ilk karede yalnız duruşu değiştirir."""
     olay = k.olaylar(k.tek_olcek(ozel, bas))[:2]
-    if not bas or not olay:
-        return ""
-    ad = (k._ad(bas) or "character") + (f" and the same {k._ad(ikinci)}" if ikinci else "")
-    return " ".join(x for x in (SON_KARE.format(ad), *olay, SON_YER if ana else "", SON_AYNI, son) if x)
+    if not bas or not olay or _SUREN.search(" ".join(olay)):
+        return []
+    ad = k._ad(bas) or "character"
+    kisiler = ad + (f" and the same {k._ad(ikinci)}" if ikinci else "")
+    giris = SON_KARE.format(ad, "first " if ana else "", kisiler)
+    if k.COGUL.match(bas):
+        giris = giris.replace(f"{ad} is exactly", f"{ad} are exactly")
+    return [" ".join(x for x in m if x) for m in ((giris, *olay, SON_YER if ana else "", SON_AYNI, son), (SON_DUZELT, *olay, AYNI.format(kisiler), son))]
+
+
+def kayma_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
+    """Yakın planın son karesine sorulur: ilk karede kadraj dışında kalan ayaklar göründüyse kamera geri çekilmiştir."""
+    return [("kayma", s.format(k._ad(bas) or "character"), False) for s in KAYMA]
 
 
 def notu(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> tuple[float, bool]:
