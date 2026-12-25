@@ -34,6 +34,18 @@ RESIM_YOLU = "tail_cond_first_frame"
 # Bu sözde eşya adı geçmez: "every building, door and object" yazınca boş buğday tarlasının iki kenarından evler girdi. Söz çıkıp
 # dünya tarifi tam yazılınca aynı kare ve tohumla ev kalmadı (25 Aralık).
 MEKAN = " The place never changes: everything in the background stays exactly where it is and looks the same from start to end."
+# Kilitli kamerada çekim cümlesinden yalnız ölçek, mercek, açı ve netlik kalır. Kamera hareketinin sözleri sayılıp bitmez ("slow arc
+# around him", "creep closer"); bu yüzden silinecekler değil kalacaklar yazılı.
+KILIT = "static camera locked on a tripod"
+_OLCEK = re.compile(r"\b(?:(?:extreme|tight|full|body|length|waist|chest|knee|up|head|and|shoulders?|medium|wide|long|close|macro|insert|profile|side|two|low|high|"
+                    r"over|the|angle|establishing)[ -]+)*(?:close-up|shot)\b(?:(?<=up) shot\b)?(?: of (?:(?!as\b|while\b|from\b|with\b|slowly\b|gently\b|\w+ing\b)[\w'’-]+ ?){1,5})?", re.I)
+_AKAN = re.compile(r"\b(?:handheld|tracking|follow(?:ing)?|steadicam|dolly|crane|orbit(?:al|ing)?|panning|moving|gliding|floating)\s+(?=(?:[\w-]+\s+){0,2}(?:shot|close-up)\b)", re.I)
+_KADRAJ = re.compile(r"(?:\d+ ?mm\b(?: \w+)? lens|(?:low |high )?eye[- ]level|(?:low|high)[- ]angle|over[- ]the[- ]shoulder|(?:at )?(?:chest|waist|knee|ground)[- ](?:height|level)"
+                     r"|(?:\w+ )?focus\b.*|(?:\w+ )?depth of field|(?:in )?sharp\b.*)$", re.I)
+# Çekim cümlesi: ölçeği ya da türü yazılı bir çekim, ya da öznesi kameranın kendisi. "A shot rings out", "He raises the old camera" eylemdir.
+_CEKIM = re.compile(r"(?!(?:he|she|it|they|his|her|its|their)\b)(?:.*\b(?:extreme|tight|body|length|waist-up|chest-up|knee-up|medium|wide|long|close|macro|insert|profile|two|"
+                    r"angle|shoulder|establishing|tracking|handheld|follow(?:ing)?|steadicam|dolly|crane|static|locked-off|tripod|push-in)[ -]+(?:[\w-]+ )?shot\b|.*\bclose-up\b"
+                    r"|(?:(?:the|an?|static|fixed|locked(?:-off)?|handheld|slow|steady|smooth|gentle|moving|tracking)\s+)*(?:camera|steadicam)\b)", re.I)
 KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
@@ -74,6 +86,21 @@ def mekani_sabitle(metin: str) -> str:
     return metin.replace(tempo, tempo + MEKAN) if tempo else metin + MEKAN
 
 
+def kamerayi_kilitle(metin: str) -> str:
+    """Kameranın hareketi metinden düşer, yerine sabit kamera yazılır. İlk ve son karesi belli parçada kamera gezerse arkadaki bina
+    kadrajda kayıyor (25 Aralık: aynı klipte 75 piksel)."""
+    import otonom_hareket as h
+
+    c = h._cumleler(metin)
+    cekim = [i for i, x in enumerate(c) if i and _CEKIM.match(x.split(",")[0]) and not re.search(r"\b(?:footage|film)\b", x)]
+    parca = [x.strip() for i in cekim for x in _AKAN.sub("", c[i]).rstrip(".").split(",")]
+    olcek = next((m[0].strip() for x in parca if (m := _OLCEK.search(x)) and m[0].lower() != "shot"), "")
+    kadraj = [x for x in dict.fromkeys(parca) if _KADRAJ.match(x)]
+    kilitli = ", ".join(x for x in (olcek, *kadraj, KILIT) if x) + "."
+    yer = cekim[0] if cekim else len(c)
+    return " ".join([*c[:yer], kilitli[0].upper() + kilitli[1:], *(x for i, x in enumerate(c) if i >= yer and i not in cekim)])
+
+
 def onden_oku(cizim_agi: bool) -> None:
     """Çizim ağının (33 GB) ya da ondan önce gereken modellerin (19 GB) dosyalarını arka planda belleğe alır. İkisi birden 50 GB'lık
     poda sığmaz: çizim ağı, metin modeli işini bitirince okunur."""
@@ -91,15 +118,15 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     import otonom_render as render
 
     promptlar = render.parca_promptlari(prompt, parca)
-    # Kamera ilk karede görünmeyen yere dönünce model orayı uydurur. Son kare mekânı kendisi sabitler; onsuz parçada dünya tarifinin
-    # tamamı yazılır. İkisi birden verilince elde fazladan parça çıktı.
+    # Kamera ilk karede görünmeyen yere dönünce model orayı uydurur. Son kareli parçada kamera kilitlenir, yer kısa yazılır; ötekilerde
+    # dünya tarifinin tamamı yazılır. İkisi birden verilince elde fazladan parça çıktı.
     kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t) for t in (False, True))
     cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))
     sahne = render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)
     ilk = [cizim["kareler"][s] for s in sahne]
     sonlar = cizim.get("sonlar") or [None] * len(cizim["kareler"])
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
-    metin = [mekani_sabitle((kisa if s else tam)[p]) for p, s in zip(promptlar, son)]
+    metin = [kamerayi_kilitle(mekani_sabitle(kisa[p])) if s else mekani_sabitle(tam[p]) for p, s in zip(promptlar, son)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum]).encode()).hexdigest()[:8]
     return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,

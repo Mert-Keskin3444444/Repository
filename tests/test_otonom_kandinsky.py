@@ -213,6 +213,26 @@ def test_dunya_tarifi_son_karesiz_parcada_tam_yazilir(tmp_path):
     assert "building" not in ilk + ikinci
 
 
+def test_son_kareli_parcada_kamera_kilitlenir():
+    """İlk ve son kare aynı yerden çekilir; metin kamerayı gezdirince arkadaki bina kadrajda kaydı."""
+    def kilit(cekim):
+        return k.kamerayi_kilitle(f"He hugs the puppy. The puppy follows his hand. {cekim} Real live-action film footage shot on 35mm.")
+
+    assert kilit("Waist-up medium shot, 50mm lens, eye-level, steady push-in following him up, focus on both faces.") == (
+        "He hugs the puppy. The puppy follows his hand. Waist-up medium shot, 50mm lens, eye-level, focus on both faces, "
+        "static camera locked on a tripod. Real live-action film footage shot on 35mm.")
+    assert "Medium-wide shot, 40mm lens, static camera locked" in kilit("Medium-wide handheld shot, 40mm lens, drifting forward with his pull.")
+    # Hareket sözü çekim sözünün içinde de, ayrı cümlede de olabilir; netlikteki "rising" hareket değildir
+    assert "puppy follows his hand. Medium close-up, 50mm lens, static" in kilit("Slow push-in medium close-up, 50mm lens.")
+    assert "hand. Waist-up shot, focus on the rising steam, static" in kilit("Waist-up shot, slow arc around him, focus on the rising steam.")
+    assert "hand. Close-up of his face, 85mm lens, static" in kilit("Close-up of his face slowly pushing in, 85mm lens. The camera creeps closer.")
+    assert kilit("Static medium shot, locked-off camera, 50mm lens.").lower().count("static") == 1
+    for eylem in ("He raises the old camera to his eye.", "A shot rings out and he ducks.", "A security camera blinks red above him.",
+                  "The bartender slides the shot glass over."):
+        assert eylem in kilit(f"{eylem} Medium shot, 50mm lens.")
+    assert k.kamerayi_kilitle("He hugs the puppy.") == "He hugs the puppy. Static camera locked on a tripod."
+
+
 def test_ikinci_deneme_son_karesizdir(tmp_path, monkeypatch, kurulu):
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
     yollar, sonlar = _kareler(tmp_path), []
