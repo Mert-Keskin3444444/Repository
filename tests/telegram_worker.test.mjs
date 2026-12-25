@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 const worker = (await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js")).default;
+const { ornekHikaye } = await import("../video/telegram/ornek.js");
 const ID = "42";
 const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
@@ -533,7 +534,9 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal(b.kayit.gql.length, once);
   assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
   assert.equal((await sahte(b, k.secret_token)).status, 200);
-  assert.deepEqual(await saglik(b), { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel" });
+  const { hazirlik, ...kalan } = await saglik(b);
+  assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
+  assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", hazir_senaryo: 0 });
   await worker.scheduled({}, b.env);
   assert.equal(kayitlar(b).length, 1);
 });
@@ -1519,6 +1522,32 @@ test("suda yürüyenin derinliği yalnız sulu hikâyede istenir, ara plan ayrı
   for (const konu of ["çırak duvardaki gölgenin peşine düşer", "dedektif suçluyu susarak izler", "Selin tepede kapıyı arar", "aşçı sandalyenin altına bakar", "doktor derecesine bakar"]) assert.doesNotMatch(await istekler(konu), /Waist-deep/, konu);
 });
 
+test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza göredir; her örnek kendi sesinin süresine sığar", async () => {
+  const istek = async (kv) => {
+    const b = kur({ groq: () => paket(3), kv });
+    await b.dokun("/uret kapı");
+    return b.kayit.groq[0].messages[1].content;
+  };
+  assert.match(await istek({}), /Yaşlı postacı selde/);
+  assert.match(await istek({ wiz_anlatici: "korku" }), /ıslak ayak izleri(?![\s\S]*Yaşlı postacı selde)/);
+  assert.match(ornekHikaye("", "doga"), /penguen/);
+  assert.match(ornekHikaye("masal", "korku"), /Küçük ayı/);
+  assert.equal(ornekHikaye("", "viral"), ornekHikaye("sinematik"));
+  // Örnek sığmazsa model de sığmayan söz yazar: harf sınırları SES_HARF ile aynıdır.
+  for (const [ton, harf] of Object.entries({ masal: 62, korku: 68, belgesel: 70, huzun: 72, eglence: 72, huzur: 76, macera: 80, sinematik: 80 })) {
+    const metin = ornekHikaye(ton);
+    assert.ok(metin.length < 1700, `${ton} ${metin.length}`);
+    const o = JSON.parse(metin.slice(metin.indexOf("\n") + 1));
+    assert.equal(o.anlatici, ton);
+    assert.ok(o.kurgu.final_adaylari.includes(o.kurgu.final), ton);
+    o.sahneler.forEach((x, i) => {
+      const sinir = harf - (i === 1 ? 0 : 8);
+      assert.ok(x.seslendirme.length <= sinir + 4 && x.seslendirme.length >= sinir * 0.65, `${ton} ${i + 1}: ${x.seslendirme.length}/${sinir}`);
+      assert.match(x.seslendirme, /[.!?]$/);
+    });
+  }
+});
+
 test("yazara yüz yakınında bütün beden istenmez ve tek örnek verilmez", async () => {
   const b = kur({ groq: () => paket(3) });
   await b.dokun("/uret kapı");
@@ -2084,10 +2113,125 @@ test("izletme gücü: masal girişi ve soyut son yeniden yazdırılır, somut s�
   for (const x of ["Kartal çocuğu kayanın üzerine bıraktı, altın ışık yayıldı ve bir efsane doğdu.", "Son anda baykuş kırık kanadıyla bile bu koca şehrin kaderini yeniden yazdı.", "Ödülünü alan küçük robot mutfakta parlıyor, peki sizin en büyük sırrınız ne?"]) assert.match(await uret(ILK, x), /soyut veya klişe son/, x);
 });
 
-test("Rastgele konuyu küçük modele seçtirir, hikâyeyi yazan büyük modelin dakikalık hakkı dolmaz", async () => {
+test("Rastgele konuyu Türkçesi sağlam modele seçtirir, hikâyeyi yazan büyük modelin dakikalık hakkı dolmaz", async () => {
   const b = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : paket(6)) });
   await b.dokun("/uret_rastgele");
-  assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]);
+  assert.deepEqual(b.kayit.groq.slice(0, 3).map((g) => g.model), ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]);
+});
+
+const juriIstegi = (g) => g.messages[1].content.includes("Her adayı şu dört soruyla sına");
+const JURI = { elestiri: ["sonu belli"], secim: 1, fikir: "Yaşlı balıkçı, buz tutmuş iskeleden kopan halata asılıp batan kayığını kıyıya çekmeye çalışır", neden: "Halat her çekişte biraz daha kopar" };
+const hazirKur = (secenek = {}) =>
+  kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : paket(6)), ...secenek });
+const zaman = (b) => worker.scheduled({}, b.env, {});
+const havuz = (b) => JSON.parse(b.store.get("hazir_rastgele") || "{}");
+
+test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca AI beklenmeden o senaryo gelir", async () => {
+  const b = hazirKur();
+  await zaman(b);
+  const [x] = havuz(b).liste;
+  assert.equal(x.karar.fikir, JURI.fikir);
+  assert.equal(x.paket.sahneler.length, 6);
+  assert.equal(b.kayit.groq[0].model, "openai/gpt-oss-120b");
+  // Hazırlık kuyruğa iş koymaz, pod açmaz, mesaj atmaz.
+  assert.equal(b.kuyruk().length, 0);
+  assert.ok(!b.acti());
+  const once = b.kayit.groq.length;
+  await b.dokun("/uret_rastgele");
+  assert.equal(b.kayit.groq.length, once);
+  const [is] = b.kuyruk();
+  assert.equal(is.konu, JURI.fikir);
+  assert.deepEqual(is.sahne_promptlari, x.paket.sahneler.map((k) => k.prompt));
+  assert.match(b.son().text, /HER ŞEYE KARAR VERDİM[\s\S]*Halat her çekişte/);
+  assert.equal(havuz(b).liste.length, 0);
+  // "Yeniden Yaz" hazır metni geri getirmez, aynı konuyu yeniden yazdırır.
+  await b.dokun(`/uret_yenile ${is.id}`);
+  assert.ok(b.kayit.groq.length > once);
+  const saglik = await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json();
+  assert.equal(saglik.hazir_senaryo, 0);
+  assert.match(saglik.hazirlik, /1\. deneme: \d+ kusur/);
+});
+
+test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async () => {
+  const b = hazirKur();
+  for (let i = 0; i < 5; i++) {
+    b.store.delete("konu_gecmisi");
+    b.store.delete("konu_dizini");
+    await zaman(b);
+  }
+  assert.equal(havuz(b).liste.length, 3);
+  assert.equal(havuz(b).deneme, 3);
+  const dolu = hazirKur({ kv: { hazir_rastgele: JSON.stringify({ gun: new Date().toISOString().slice(0, 10), deneme: 9, liste: [] }) } });
+  await zaman(dolu);
+  assert.equal(dolu.kayit.groq.length, 0);
+  const ret = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : { elestiri: ["mantıksız"], secim: 0 }) });
+  await zaman(ret);
+  assert.equal(havuz(ret).liste.length, 0);
+  assert.equal(ret.kayit.groq.length, 2);
+  assert.match(havuz(ret).son, /konu çıkmadı/);
+});
+
+test("ayarı, biçimi ya da kuralları değişen hazır senaryo olduğu gibi kullanılmaz", async () => {
+  const hazirla = async (degistir) => {
+    const b = hazirKur();
+    await zaman(b);
+    await degistir(b);
+    const once = b.kayit.groq.length;
+    await b.dokun("/uret_rastgele");
+    return { is: b.kuyruk()[0], cagri: b.kayit.groq.slice(once), kalan: havuz(b).liste.length };
+  };
+  const oynat = (alan) => (b) => {
+    const h = havuz(b);
+    Object.assign(h.liste[0], alan);
+    b.store.set("hazir_rastgele", JSON.stringify(h));
+  };
+  // Başka ses seçildi: konu kalır, senaryo o sese göre yeniden yazılır.
+  const ses = await hazirla((b) => b.store.set("wiz_anlatici", "korku"));
+  assert.equal(ses.is.konu, JURI.fikir);
+  assert.ok(ses.cagri.length > 0 && !ses.cagri.some(kararIstegi));
+  for (const alan of [{ kod: "eski" }, { ts: Date.now() - 8 * 86400000 }]) assert.ok((await hazirla(oynat(alan))).cagri.some(kararIstegi));
+  const yatay = await hazirla((b) => b.store.set("wiz_yayin", "video"));
+  assert.ok(yatay.cagri.some(kararIstegi));
+  assert.equal(yatay.kalan, 1);
+});
+
+test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
+  const b = hazirKur();
+  const cf = [];
+  const dusunen = { ...paket(6), kurgu: { ...paket(6).kurgu, final: "Kayıkta uyuyan torunu vardı" } };
+  b.env.AI = {
+    run: async (model, istek) => {
+      cf.push({ model, istek });
+      const m = istek.messages[1].content;
+      const c = m.includes("Aynı konudan iki hikâye") ? { kusur1: "final sıradan", kusur2: "yok", secim: 1 } : juriIstegi(istek) ? JURI : dusunen;
+      // Üç yanıt biçimi de okunur: sohbet (çitli), düz ve Responses.
+      if (juriIstegi(istek)) return { choices: [{ message: { content: "```json\n" + JSON.stringify(c) + "\n```" } }] };
+      return model.includes("gemma") ? { response: c } : { output: [{ type: "reasoning", content: [{ text: "düşünüyorum {" }] }, { type: "message", content: [{ type: "output_text", text: "İşte: " + JSON.stringify(c) }] }] };
+    },
+  };
+  const asil = globalThis.fetch;
+  let dolu = 1;
+  globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init));
+  await zaman(b);
+  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it"]);
+  assert.equal(cf[0].istek.chat_template_kwargs.enable_thinking, false);
+  assert.ok(cf[1].istek.max_tokens > 8000);
+  assert.equal(b.kayit.groq[0].model, "openai/gpt-oss-120b");
+  assert.equal(havuz(b).liste[0].karar.fikir, JURI.fikir);
+  assert.match(b.kayit.groq.find((g) => g.messages[1].content.includes("görsel stil")).messages[1].content, /Kayıkta uyuyan torunu vardı/);
+  assert.match(havuz(b).son, /gemma-4-26b-a4b-it [\d.]+sn tamam/);
+  // Cloudflare'e ulaşılamazsa hazırlık Groq'la sürer.
+  const k = hazirKur();
+  k.env.AI = { run: async () => { throw new Error("3036: günlük hak bitti"); } };
+  await zaman(k);
+  assert.equal(havuz(k).liste.length, 1);
+  // Düğmeye basan bekletilmez: 429'da hemen sıradaki modele geçilir.
+  const c = hazirKur();
+  const asil2 = globalThis.fetch;
+  let ilk = 1;
+  globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && ilk-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "30" } }) : asil2(url, init));
+  await c.dokun("/uret_rastgele");
+  assert.equal(c.kayit.groq[0].model, "openai/gpt-oss-120b");
 });
 
 test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {
