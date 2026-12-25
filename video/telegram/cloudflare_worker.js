@@ -724,7 +724,7 @@ const fiilsizSonlu = (cumle) => {
 };
 
 // Yalnız duran/bakan sahnede video modeli neredeyse donuk görüntü üretiyor: en az bir belirgin eylem aranır.
-const DURAGAN = /\b(stand(?:s|ing)?|sit(?:s|ting)?|star(?:es?|ing)|gaz(?:es?|ing)|look(?:s|ing)?|wait(?:s|ing)?|watch(?:es|ing)?|remain(?:s|ing)?|pos(?:es|ing)|rest(?:s|ing)?|admir(?:es?|ing)|observ(?:es?|ing)|hover(?:s|ing)?|float(?:s|ing)?|levitat(?:es?|ing)|lies|lying|motionless|freezes|pauses|halts)\b/i; // havada asılı duran ejderha beş saniye kıpırdamadı (2tzx9lmn)
+const DURAGAN = /\b(stand(?:s|ing)?|sit(?:s|ting)?|star(?:es?|ing)|gaz(?:es?|ing)|look(?:s|ing)?|wait(?:s|ing)?|watch(?:es|ing)?|remain(?:s|ing)?|pos(?:es|ing)|rest(?:s|ing)?|admir(?:es?|ing)|observ(?:es?|ing)|hover(?:s|ing)?|float(?:s|ing)?|levitat(?:es?|ing)|lies|lying|motionless|pauses|(?:freezes|halts)(?!\s+(?:the|an?|his|her|its)\b))\b/i; // havada asılı duran ejderha beş saniye kıpırdamadı (2tzx9lmn)
 const EYLEM = /\b(run(?:s|ning)?\b|sprint|dash|rush|race|charg|leap|jump|hop(?:s|ping)\b|climb|scrambl|crawl|chas|flee|escap|div(?:e|ing)|swim|swoop|soar|fl(?:y|ies|ying|ew)|flap|glid|land(?:s|ing)\b|spin|twist|whirl|swing|slid|skid|tumbl|roll|fall(?:s|ing)\b|crash|burst|explod|shatter|crack|break|collaps|crumbl|push|pull|drag|lift|heav|hurl|throw|toss|catch|grab|snatch|seiz|clutch|yank|pry|open(?:s|ing)\b|slam|smash|strik|kick|dodg|duck|stumbl|strid|walk|step(?:s|ping) (?:in|out|on|over|across|through|toward|forward|back)|march|gallop|trot|creep|sneak|turn(?:s|ing)\b|reach|plung|splash|pour|surg|sweep|swirl|rais|unfold|ignit|light(?:s|ing) up|carr(?:y|ies)|row(?:s|ing)\b|rid(?:es|ing)\b|steer|dig(?:s|ging)\b|carv|hammer|build|assembl|cut(?:s|ting)\b|slic|press|squeez|melt|peel|grow(?:s|ing)\b|bloom|hunt|pounc|stalk|slip(?:s|ped|ping)\b|grip(?:s|ped|ping)\b|haul(?:s|ed|ing)\b|brac(?:es|ed|ing)\b|strain(?:s|ing)\b|stagger(?:s|ed|ing)\b|wrench(?:es|ed|ing)\b|lurch(?:es|ed|ing)\b|clamber|scrap(?:es|ed|ing)\b)/i;
 // "Dragon" içinde "drag", "surgeon" içinde "surg" bulununca duran kahraman hareketli sayılıyordu: adlar aramadan önce çıkarılır.
 // "Stares ... against the swirling snow", "looks toward the climbing rope": savrulan kardır, tırmanan kimse yoktur.
@@ -751,15 +751,19 @@ const HIZ_SOZU = "(?:(?:ultra|extreme|dramatic|super)[- ])?(?:slow[- ]?mo(?:tion
 const HIZ_ARACI = "(?:\\s+(?:camera|footage|photography|capture|filming|effect|style|shot|sequence))?\\b";
 const HIZ_FIILI = "(?:(?:captured|shot|filmed|shown|seen|recorded|rendered|unfolding|playing out)\\s+)?";
 const HIZ_KALIPLARI = [
+  [new RegExp(`(^|[.!?]\\s+)(?:an?\\s+)?${HIZ_SOZU}${HIZ_ARACI}\\s*[,.]\\s*`, "gi"), "$1"], // "High-speed camera, tracking the spray", "Slow motion."
+  [new RegExp(`([.!?]\\s+)The\\s+${HIZ_SOZU}\\s+(?:effect|style|footage|photography|filming)\\b[^.!?]*(?:[.!?]+\\s*|$)`, "gi"), "$1"], // "The slow-motion effect stretches the drops"
+  [new RegExp(`\\b(?:an?|the)\\s+${HIZ_SOZU}\\s+(?:(?:sequence|footage|shot|capture|view)\\s+)?of\\s+`, "gi"), ""], // "A time-lapse of the clouds"
   [new RegExp(`(^|[.!?]\\s+)${HIZ_FIILI}(?:in|with|on|by|as)\\s+(?:an?\\s+)?${HIZ_SOZU}${HIZ_ARACI}[,\\s]*`, "gi"), "$1"], // "In slow motion, the drops ..."
   [new RegExp(`,?\\s*\\b${HIZ_FIILI}(?:in|with|on|by|as)\\s+(?:an?\\s+)?${HIZ_SOZU}${HIZ_ARACI}`, "gi"), ""],
   [new RegExp(`\\b${HIZ_SOZU}\\s+(?=(?:\\w+[- ])?(?:shot|close-?up|medium|wide|tracking|view|dolly|push|pan|macro|insert)\\b)`, "gi"), ""], // "A slow-motion close-up"
   [new RegExp(`,?\\s*\\b${HIZ_SOZU}${HIZ_ARACI}`, "gi"), ""],
+  [/(^|[.!?]\s+)[^.!?]*\b(?:is|are)\s*(?:[.!?](?=\s|$)|$)\s*/gi, "$1"], // "The scene is filmed in slow motion" yarım kalır
   [/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase()],
 ];
 const HIZ_KONUSU = /ağır çekim|yavaş çekim|hızlandırıl|time-?lapse|slow ?motion/;
-const HIZ_IZI = /mo(?:tion)?\b|speed|lapse|bullet|frame[- ]rate/i; // kalıplar yalnız gerekince çalışır
-const gercekHiz = (metin, konu = "") => (!HIZ_IZI.test(metin) || HIZ_KONUSU.test(String(konu).toLocaleLowerCase("tr")) ? metin : HIZ_KALIPLARI.reduce((x, [r, y]) => x.replace(r, y), metin));
+const HIZ_IZI = /slow[- ]?mo|lapse|bullet|frame[- ]rate|(?:high|slow)[- ]speed/i; // kalıplar yalnız gerekince çalışır
+const gercekHiz = (metin, konu = "") => (!HIZ_IZI.test(metin) || HIZ_KONUSU.test(String(konu).toLocaleLowerCase("tr")) ? metin : HIZ_KALIPLARI.reduce((x, [r, y]) => x.replace(r, y), metin).trim());
 const uzuvsuz = (metin) => metin.replace(UZUV_YOK, "").replace(/\s+([,.;])/g, "$1").trim();
 // "muscular body" ve "bronze armor plates" yazınca kartal, insan gövdeli ve kollu bir yaratık çizildi (0sv9t17v videosu).
 const KUS = new RegExp(`\\b(${KUS_ADLARI})s?\\b`, "i");
@@ -818,24 +822,24 @@ const anilmayanHayvan = (hikaye, goruntu) => {
 // "Küçük tilki annesine su taşımak için yarışır" konusunda anne hiçbir sahnede yoktu: kimin için koşulduğu görünmezse kimse merak etmez.
 // "Annesinin mektubu" ve "ölen babasına verdiği söz" kişinin görünmesini istemez.
 const YAKIN_ADLARI = [
-  [/(?<!\p{L})anne(?:si|ciği)(?:ni|ne|yle)?(?!\p{L})/u, "mother", /\b(?:mother|mom|mum|mama|parent|adult|vixen|lioness|hen|mare|doe|ewe|cow|woman|larger)\b/],
-  [/(?<!\p{L})baba(?:sı|cığı)(?:nı|na|yla)?(?!\p{L})/u, "father", /\b(?:father|dad|papa|parent|adult|man|larger)\b/],
-  [/(?<!\p{L})(?:kardeş|ağabey|abi|abla)(?:l[ae]r)?[iıs][iı]?(?:n[iıea]|yl[ea])?(?!\p{L})/u, "sibling", /\b(?:brother|sister|sibling|twin|boy|girl|child|teen\w*|cub|kit|pup|kitten|chick|young\w*)s?\b/],
-  [/(?<!\p{L})torun(?:u|ları)(?:n[uıa]|yla)?(?!\p{L})/u, "grandchild", /\b(?:grand(?:son|daughter|child\w*)|boy|girl|child|children|toddler|baby)\b/],
-  [/(?<!\p{L})dedesi(?:ni|ne|yle)?(?!\p{L})/u, "grandfather", /\b(?:grand(?:father|pa)|elder\w*|old(?:er)?|man)\b/],
-  [/(?<!\p{L})(?:nine|büyükanne|babaanne|anneanne)si(?:ni|ne|yle)?(?!\p{L})/u, "grandmother", /\b(?:grand(?:mother|ma)|elder\w*|old(?:er)?|woman)\b/],
-  [/(?<!\p{L})oğlu(?:nu|na|yla)(?!\p{L})/u, "son", /\b(?:son|boy|child|teen\w*|man)\b/],
-  [/(?<!\p{L})kızı(?:nı|na|yla)(?!\p{L})/u, "daughter", /\b(?:daughter|girl|child|teen\w*|woman)\b/],
-  [/(?<!\p{L})yavru(?:su|ları)(?:n[uıa]|yla)?(?!\p{L})/u, "young one", /\b(?:young\w*|bab(?:y|ies)|cub|kit|pup|pupp(?:y|ies)|chick|hatchling|cal(?:f|ves)|foal|kitten|duckling|gosling|fawn|lamb|cygnet|joey|piglet|fledgling|nestling|owlet|eaglet|egg|nest|infant|child|children|offspring|small(?:er)?|tiny)s?\b/],
+  [/(?<![a-zçğıöşüâîû])anne(?:si|ciği)(?:ni|ne|yle)?(?![a-zçğıöşüâîû])/, "mother", /\b(?:mother|mom|mum|mama|parent|adult|vixen|lioness|hen|mare|doe|ewe|cow|woman|larger)\b|\b(?:large|huge|giant|massive|big|full-grown)\s+(?:[\w-]+\s+){0,2}(?:dragon|fox|wolf|bear|cat|dog|bird|penguin|elephant|whale|robot|owl|eagle|lion|tiger|horse|deer|turtle|dolphin|seal)\b/],
+  [/(?<![a-zçğıöşüâîû])baba(?:sı|cığı)(?:nı|na|yla)?(?![a-zçğıöşüâîû])/, "father", /\b(?:father|dad|papa|parent|adult|man|larger)\b/],
+  [/(?<![a-zçğıöşüâîû])(?:kardeş|ağabey|abi|abla)(?:l[ae]r)?[iıs][iı]?(?:n[iıea]|yl[ea])?(?![a-zçğıöşüâîû])/, "sibling", /\b(?:brother|sister|sibling|twin|boy|girl|child|teen\w*|cub|kit|pup|kitten|chick|young\w*)s?\b/],
+  [/(?<![a-zçğıöşüâîû])torun(?:u|ları)(?:n[uıa]|yla)?(?![a-zçğıöşüâîû])/, "grandchild", /\b(?:grand(?:son|daughter|child\w*)|boy|girl|child|children|toddler|baby)\b/],
+  [/(?<![a-zçğıöşüâîû])dedesi(?:ni|ne|yle)?(?![a-zçğıöşüâîû])/, "grandfather", /\b(?:grand(?:father|pa)|elder\w*|old(?:er)?|man)\b/],
+  [/(?<![a-zçğıöşüâîû])(?:nine|büyükanne|babaanne|anneanne)si(?:ni|ne|yle)?(?![a-zçğıöşüâîû])/, "grandmother", /\b(?:grand(?:mother|ma)|elder\w*|old(?:er)?|woman)\b/],
+  [/(?<![a-zçğıöşüâîû])oğlu(?:nu|na|yla)(?![a-zçğıöşüâîû])/, "son", /\b(?:son|boy|child|teen\w*|man)\b/],
+  [/(?<![a-zçğıöşüâîû])kızı(?:nı|na|yla)(?![a-zçğıöşüâîû])/, "daughter", /\b(?:daughter|girl|child|teen\w*|woman)\b/],
+  [/(?<![a-zçğıöşüâîû])yavru(?:su|ları)(?:n[uıa]|yla)?(?![a-zçğıöşüâîû])/, "young one", /\b(?:young\w*|bab(?:y|ies)|cub|kit|pup|pupp(?:y|ies)|chick|hatchling|cal(?:f|ves)|foal|kitten|duckling|gosling|fawn|lamb|cygnet|joey|piglet|fledgling|nestling|owlet|eaglet|egg|nest|infant|child|children|offspring|small(?:er)?|tiny)s?\b/],
 ];
 const anilmayanYakin = (konu, sahneler) => {
-  const k = konu.toLocaleLowerCase("tr").replace(/(?<!\p{L})(?:ölen|ölmüş|kaybettiği|yitirdiği|merhum|rahmetli|kayıp|yıllar önceki)\s+\p{L}+|\p{L}+ \p{L}+ olan(?!\p{L})/gu, "");
+  const k = konu.toLocaleLowerCase("tr").replace(/(?<![a-zçğıöşüâîû])(?:ölen|ölmüş|kaybettiği|yitirdiği|merhum|rahmetli|kayıp|yıllar önceki)\s+[a-zçğıöşüâîû]+|[a-zçğıöşüâîû]+ [a-zçğıöşüâîû]+ olan(?![a-zçğıöşüâîû])|[a-zçğıöşüâîû]+ (?:verdiği |verilen )?söz(?![a-zçğıöşüâîû])|[a-zçğıöşüâîû]+ (?:kaybeden|yitiren|kaybetmiş|yitirmiş)(?![a-zçğıöşüâîû])/g, "");
   const g = sahneler.toLowerCase();
   return YAKIN_ADLARI.find(([tr, , en]) => tr.test(k) && !en.test(g))?.[1] || "";
 };
 // "Lira grips the crystal": çizen model Lira'nın kim olduğunu bilmez, sahnede kahramanın adı değil ne olduğu yazılır.
 const ADLI = /\s+(?:named|called)\s+(\p{Lu}\p{L}*)(?:\s+\p{Lu}\p{L}*)*/u;
-const TALIMAT_SOZU = /,?\s*(?:(?:as|which\s+(?:is|are|provides?)|being|providing|offering|adding|forming|making\s+it|serving\s+as)\s+)?(?:the|its|his|her)\s+(?:only|single|one|sole)\s+saturated\s+(?:hue|colou?r|accent)(?:\s+(?:detail|accent|element|note|point))?\b(?:\s+(?:in|of|on|against|within)\s+(?:the|an?|its|his|her)\s+(?:[\w-]+\s+){0,3}(?:environment|scene|frame|world|palette|setting|landscape|image|shot|picture|surroundings|background)\b)?|\s+as\s+(?:an?|the|its|his|her)\s+(?:\w+\s+)?(?:unique|identifying|distinctive|distinguishing)\s+(?:mark\w*|feature|detail|trait)\b/gi; // istemin sözü tarife sızıyor
+const TALIMAT_SOZU = /,?\s*(?:(?:as|(?:which|that)\s+(?:is|are|provides?)|being|providing|offering|adding|forming|making\s+it|serving\s+as)\s+)?(?:the|its|his|her)\s+(?:only|single|one|sole)\s+saturated\s+(?:hue|colou?r|accent)(?:\s+(?:detail|accent|element|note|point))?\b(?:\s+(?:in|of|on|against|within)\s+(?:the|an?|its|his|her)\s+(?:[\w-]+\s+){0,3}(?:environment|scene|frame|world|palette|setting|landscape|image|shot|picture|surroundings|background)\b)?|\s+as\s+(?:an?|the|its|his|her)\s+(?:\w+\s+)?(?:unique|identifying|distinctive|distinguishing)\s+(?:mark\w*|feature|detail|trait)\b/gi; // istemin sözü tarife sızıyor
 // Kahraman tarifi her sahnede aynen geçer; içindeki sürekli hareket ("four flippers moving rhythmically") duran sahneyle çelişir.
 const TARIF_HAREKETI = /\s+(?:moving|paddling|flapping|swaying|twitching|wagging|fluttering|swishing|flicking)(?:\s+\w+ly)?(?=[,.;]|$|\s+and\b)/gi;
 const adsiz = (metin, ad, tarif) =>
@@ -1018,6 +1022,8 @@ const anaMekan = (yer, dunya) => {
 const anaYeriAnan = (sahne, yer, dunya) => {
   const ad = dunya.replace(/^(?:the\s+|an?\s+)?interior\s+of\s+/i, "").split(/[,;:.]|\s(?:is|are|with|in|on|at|of|under|beneath|between|near|beside|where|surrounded|covered|filled)\s/i)[0].trim().split(/\s+/).at(-1)?.replace(/[^\w-]/g, "");
   if (!ad || ad.length < 4 || new RegExp(`\\b${ad}\\b`, "i").test(yer)) return false;
+  // "The ocean floods the cabin": sahne kulübede geçer, deniz yalnız içeri girer; yer alanı atılırsa oda çizilmez.
+  if (/^inside\b/i.test(yer) && !IC_DUNYA.test(dunya)) return false;
   const ozne = new RegExp(`^The\\s+(?:[\\w-]+\\s+){0,2}${ad}\\s+(?:is|are|now|fills?|floods?|turns?|becomes?|lies|stretches|glistens|shimmers)\\b`, "i");
   return cumlele(sahne).some((c) => ozne.test(c) && !/\b(?:below|behind|beyond|above|distan\w+|far|away|horizon|outside|through)\b/i.test(c));
 };
@@ -1228,16 +1234,18 @@ const DUYGU = "(?:terrified|frightened|scared|fearful|desperate|determined|worri
 const DUYGU_SIFAT = new RegExp(`\\b(?:(?:wide|huge)[\\s,-]+(?:and\\s+)?)?${DUYGU}(?:(?:,\\s*|\\s+)(?:and\\s+)?${DUYGU})*,?\\s+(?!(?:his|her|its|their|an?|the|with)\\s)(?=(?:[\\w-]+,?\\s+){0,2}(?:eyes|face|expression|gaze|look|smile)\\b)`, "gi");
 const BOS_YUZ = /(?:,\s*(?:and\s+)?(?:with\s+)?|\s+with\s+)(?:an?\s+|his\s+|her\s+|its\s+)?(?:eyes|face|expression|gaze|look|smile)(?=\s*[,.]|\s+and\b(?!\s+(?:hands?|arms?|neck|body|chest|hair|paws?)\b)|\s*$)/gi;
 const DUYGULU_BAS = new RegExp(`^(an?|the)\\s+(?:${DUYGU}(?:,\\s*|\\s+and\\s+|\\s+))+(?=(\\w))`, "i");
-const duygusuz = (tarif) =>
-  ifadesiz(
-    tarif
-      .replace(DUYGULU_BAS, (_, a, h) => (/^the$/i.test(a) ? a : a[0] + (/[aeiou]/i.test(h) ? "n" : "")) + " ")
-      .replace(DUYGU_SIFAT, "")
-      .replace(/\bwith (?:an? )?(?:eyes|face|expression|gaze|look|smile)(?:,(?: and)?| and) (?!(?:he|she|it|they|in|on|at|his|her|its|hands?|arms?|neck|body|chest|wear\w*|cover\w*|dress\w*)\b)/gi, "with ")
-      .replace(DONUK_IFADE, "$1")
-      .replace(DUYGU_EKI, "")
-      .replace(BOS_YUZ, ""),
-  );
+const DUYGULU = new RegExp(DUYGU, "i"); // uzun kalıplar yalnız gerekince derlenir, işlemci hakkı 10 ms
+const duygusuz = (tarif) => {
+  const duygulu = DUYGULU.test(tarif);
+  const sade = duygulu
+    ? tarif
+        .replace(DUYGULU_BAS, (_, a, h) => (/^the$/i.test(a) ? a : a[0] + (/[aeiou]/i.test(h) ? "n" : "")) + " ")
+        .replace(DUYGU_SIFAT, "")
+        .replace(/\bwith (?:an? )?(?:eyes|face|expression|gaze|look|smile)(?:,(?: and)?| and) (?!(?:he|she|it|they|in|on|at|his|her|its|hands?|arms?|neck|body|chest|wear\w*|cover\w*|dress\w*)\b)/gi, "with ")
+    : tarif;
+  const x = sade.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "");
+  return ifadesiz(duygulu || x !== sade ? x.replace(BOS_YUZ, "") : x);
+};
 const cumleTarif = (tarif) => tamlikEkle(sifatBirlestir(cinsiyetiAc(duygusuz(tarif))));
 // "A compact, silver-copper robot" (zoqp57jf): kahramanın ne olduğu hep ilk virgülden önce aranır. "A large, muscular golden eagle"
 // hayvan sayılmıyor, kare kodu da kahramanın adını "large" sanıyordu. Addan önceki sıfatların virgülü kalkar.

@@ -1051,6 +1051,10 @@ test("ağır çekim ve hızlandırma sözü sahneden çıkar, konu isterse kalı
     assert.match(x, sonra);
     assert.doesNotMatch(x, /slow-?\s?motion/i);
   }
+  assert.match(await sahne("High-speed camera, tracking the spray as it leaps."), /\. Tracking the spray as it leaps\./);
+  assert.doesNotMatch(await sahne("The scene is filmed in slow motion."), /The scene is/);
+  assert.match(await sahne("A time-lapse of the clouds rolls behind the pines."), /\. The clouds rolls? behind the pines\./);
+  for (const c of ["Slow motion.", "The slow-motion effect stretches the drops.", "High-speed camera, 35mm lens at eye level, tracking it."]) assert.doesNotMatch(await sahne(c), /\.\s*[.,]|slow[- ]motion|high-speed|stretches/i, c);
   assert.match(await sahne("A high-speed train passes behind the trees."), /high-speed train/);
   assert.match(await sahne("Water splashes in slow motion."), /Water splashes\./);
   assert.match(await sahne("Water splashes in slow motion.", "Ağır çekim su damlası"), /in slow motion/);
@@ -1068,15 +1072,21 @@ test("tilki senaryosu: uğruna koşulan anne görünür, final ana mekânda kal�
   assert.match((await calistir((p) => { p.ikinci = ANNE; }, ANNELI)).son, /konudaki kişi \(mother\)/);
   assert.doesNotMatch((await calistir((p) => { p.ikinci = ANNE; p.sahneler[2].prompt = `It drags the leaf to the mother fox. ${p.sahneler[2].prompt}`; }, ANNELI)).son, /konudaki kişi/);
   assert.doesNotMatch((await calistir((p) => { p.sahneler[2].prompt = `It runs to the adult vixen lying in the shade. ${p.sahneler[2].prompt}`; }, ANNELI)).son, /konudaki kişi/);
-  for (const konu of ["Küçük kız annesinin mektubunu fırtınada taşır", "Adam ölen babasına verdiği sözü tutar", "Babası kaptan olan kız dümene geçer", "Genç anne yangında kapıyı kırar"]) assert.doesNotMatch((await uret(() => {}, konu)).son, /konudaki kişi/, konu);
+  for (const konu of ["Küçük kız annesinin mektubunu fırtınada taşır", "Adam ölen babasına verdiği sözü tutar", "Kızını kaybeden saatçi kuleye tırmanır", "Babası kaptan olan kız dümene geçer", "Genç anne yangında kapıyı kırar"]) assert.doesNotMatch((await uret(() => {}, konu)).son, /konudaki kişi/, konu);
 
   // Yer alanı suyun geldiği yeri anlatıyor, sahne ise ana mekânda: finalde nehir yatağı kaybolmaz. Uzaktan görünen ana mekân sayılmaz.
   const son = async (cumle, yer) => (await calistir((p) => { p.sahneler[2].yer = yer; p.sahneler[2].prompt = `${p.sahneler[2].prompt} ${cumle}`; })).is.sahne_promptlari[2];
   assert.match(await son("The riverbed is now transformed by the sudden spring.", "Elsewhere, in the cool wet mud beneath the surface"), /The dried riverbed is a vast expanse/);
   assert.doesNotMatch(await son("The riverbed is a thin line far below.", "Elsewhere, high above the clouds in the open sky"), /The dried riverbed is a vast expanse/);
 
+  // Kapalı yere dolan su sahneyi dışarı taşımaz: oda çizilmeye devam eder.
+  const oda = await son("The riverbed floods the cabin and lifts the barrels.", "Inside a small wooden cabin with a cast-iron stove and stacked barrels");
+  assert.match(oda, /small wooden cabin with a cast-iron stove/);
+  assert.doesNotMatch((await calistir((p) => { p.sahneler[2].prompt = `It runs to a huge old fox lying in the shade. ${p.sahneler[2].prompt}`; }, ANNELI)).son, /konudaki kişi/);
+
   for (const c of ["It lies motionless, but the sand beneath its belly begins to vibrate and ripple rhythmically.", "It freezes as dozens of shadows emerge from the dunes, surrounding it from all sides."])
     assert.match((await calistir((p) => { p.sahneler[1].prompt = `${c} Fine dust hangs in the hot air over the cracked mud. Medium profile shot, eye-level, slow push-in.`; })).son, /hareketsiz sahne/, c);
+  assert.doesNotMatch((await calistir((p) => { p.sahneler[1].prompt = `It halts the tipping leaf with both paws. ${p.sahneler[1].prompt}`; })).son, /hareketsiz sahne/);
   assert.doesNotMatch((await calistir((p) => { p.sahneler[1].prompt = `It pauses, then drags the leaf over the stones. ${p.sahneler[1].prompt}`; })).son, /hareketsiz sahne/);
 
   const { is } = await calistir((p) => { p.karakter = `${TILKI}, a cyan silk scarf tied around its neck, providing the only saturated color in the dusty environment`; });
