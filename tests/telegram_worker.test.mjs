@@ -25,6 +25,7 @@ const sahne = (i) => ({
 });
 const paket = (n) => ({
   baslik: "Ormandaki Kapı Neden Işık Saçıyor?",
+  kapak: "ORMANDAKİ KAPI",
   aciklama: "Sisli bir ormanda yürüyen küçük robot, ışık saçan bir kapı bulur. Sizce kapının ardında ne var? #orman",
   hashtagler: ["#orman", "robot", "gizem"],
   nesne: null,
@@ -986,6 +987,46 @@ test("aynı bilgiyi iki kez veren söz kusurdur; final olmayanı, ikisi de deği
   assert.doesNotMatch(ilkler.istek, /derinliğine gömdü! \(/);
   assert.match((await calistir([bir, "", iki])).istek, /derinliğine gömdü! \(TEKRAR: 3\. sözün/);
   assert.doesNotMatch((await calistir([bir])).metin, /yineleyen/);
+  // Soru ile cevabı olan final aynı eşyaları anar, tekrar değildir (balıkçı hikâyesinin gerçek sözleri); iki düz cümle ise tekrardır.
+  const final = "Torununu halata kilitleyip kendini iskeleye bıraktı!";
+  assert.doesNotMatch((await calistir(["", "O halatı bırakıp iskeleye tutunmadı, neden?", final])).metin, /yineleyen/);
+  assert.match((await calistir(["", "O halatı bırakıp iskeleye hiç tutunmadı!", final])).metin, /yineleyen/);
+  assert.match((await calistir(["O halatı bırakıp iskeleye tutunmadı, neden?", "Halatı bırakan adam iskeleye bir türlü tutunmadı!"])).metin, /yineleyen/);
+});
+
+test("kapak yazısı boş kalırsa yalnız o istenir; söz zaten düzeltiliyorsa aynı istekte gelir", async () => {
+  const kapakIstegi = (g) => g.messages[1].content.includes("bu videonun kapak resmine");
+  const sozIstegi = (g) => g.messages[1].content.includes('"seslendirmeler"');
+  const calistir = async (p, cevap) => {
+    const b = kur({ groq: (g) => (kapakIstegi(g) || sozIstegi(g) ? cevap : p) });
+    await b.dokun("/uret kapı");
+    return { is: b.kuyruk()[0], kapak: b.kayit.groq.filter(kapakIstegi), soz: b.kayit.groq.filter(sozIstegi) };
+  };
+  // 2tzx9lmn: yazar kapak vermedi, kapağa sekiz sözcüklük başlığın tamamı basıldı.
+  const a = await calistir({ ...paket(3), kapak: undefined }, { kapak: "KAPIYI AÇMA!" });
+  assert.equal(a.is.kapak, "KAPIYI AÇMA!");
+  assert.equal(a.kapak.length, 1);
+  assert.equal(a.soz.length, 0);
+  assert.match(a.kapak[0].messages[1].content, /Başlık: "Ormandaki Kapı Neden Işık Saçıyor\?"/);
+  assert.ok(a.kapak[0].max_tokens <= 400);
+  // Yazarın verdiği elenirse de istenir. Videoyla ilgisiz ya da finali söyleyen yanıt kullanılmaz: sıradaki model denenir, hiçbiri
+  // yazamazsa alan boş kalır ve kapağa başlık basılır.
+  for (const kotu of ["BÜYÜK DİLEK", "KENDİ ESKİ FENERİ"]) {
+    const b = await calistir({ ...paket(3), kapak: "BÜYÜK DİLEK" }, { kapak: kotu });
+    assert.equal(b.is.kapak, "", kotu);
+    assert.equal(b.kapak.length, 3);
+  }
+  // Kapağı olan paket bu isteği hiç atmaz.
+  assert.equal((await calistir(paket(3), {})).kapak.length, 0);
+  // Söz yeniden yazılıyorsa kapak da aynı istekte istenir, ayrıca istek atılmaz.
+  const kisa = { ...paket(3), kapak: undefined };
+  kisa.sahneler = kisa.sahneler.map((x, i) => ({ ...x, seslendirme: ["Merdiven dönüyor, ama durmak lüks değil.", "Su kapıya kadar geldi ve fener söndü.", "Rüzgâr camı kırdı, geriye mum kaldı."][i] }));
+  const iyi = ["Dev dalga geliyor ve bu feneri tek başıma yakmak zorundayım!", "Paslı kapı omzumun altında inliyor, peki arkamdaki su bekler mi?", "Islak merdivende ayağım kayıyor ama durmaya hiç vaktim yok."];
+  const c = await calistir(kisa, { baslik: kisa.baslik, seslendirmeler: iyi, kapak: "KAPIYA SU GELDİ" });
+  assert.match(c.soz[0].messages[1].content, /kapak yazısı yok/);
+  assert.equal(c.is.kapak, "KAPIYA SU GELDİ");
+  assert.deepEqual(c.is.seslendirmeler, iyi);
+  assert.equal(c.kapak.length, 0);
 });
 
 test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şey kusurdur; denizdeki sahneye kumsal eklenmez", async () => {
