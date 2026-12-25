@@ -92,11 +92,12 @@ HAYVANLAR = (
      "bison camel donkey hyena jackal coyote husky moose elk"),
 )
 
-# "About ninety centimetres tall", "one metre tall at the shoulder", "six feet two"
+# "About ninety centimetres tall", "one metre tall at the shoulder", "six feet two", "6'2\" tall", "5ft 10in", "1.85m"
 _SAYI = (r"(?:\d[\d.,]*|half|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
          r"(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|and)")
-OLCU = re.compile(rf"\s*\b(?:(?:about|around|nearly|almost|roughly|over|under|just|some|only)\s+)*(?:{_SAYI}[\s-]+)+"
-                  r"(?:(?:centi|milli)?met(?:er|re)s?|cm|mm|m|inch(?:es)?|f(?:oo|ee)t)\b(?:[\s-]+(?:tall|long|high|wide))?"
+OLCU = re.compile(rf"\s*\b(?:(?:about|around|nearly|almost|roughly|over|under|just|some|only)\s+)*"
+                  rf"(?:(?:{_SAYI}[\s-]+)+(?:(?:centi|milli)?met(?:er|re)s?|cm|mm|m|inch(?:es)?|f(?:oo|ee)t)\b"
+                  r"|\d['’′]\s?(?:\d\d?(?:[\"”″]|['’]{2})?)?(?![\w'’])|\df(?:oo)?t\b(?:\s?\d\d?\s?in\b)?|\d[\d.,]*(?:cm|mm|m)\b)(?:[\s-]+(?:tall|long|high|wide))?"
                   r"(?:\s+(?:at|to) the (?:shoulders?|withers))?", re.I)
 
 KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "
@@ -323,12 +324,31 @@ def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[st
     return kahraman, f"{kahraman} {ek}", ozel, son, yerler
 
 
+# Kahramanın adı bunlardan önce biter: "a boy about ten years old", "a robot made of brass", "a mouse the size of a thumb", "a wolf howling at"
+_AD_BITER = re.compile(
+    r"[,;:(]|(?<![-\u2011])\b(?:with|without|in|on|of|at|to|from|by|for|under|over|near|behind|beside|past|like|no|as|about|around|roughly|nearly|"
+    r"almost|barely|just|only|approximately|aged|who|whose|that|which|is|are|has|have|wears?|wearing|named|called|standing|made|built|clad|covered|"
+    r"an?|the|his|her|its|their|[\w-]+\s+years\s+old)\b(?![-\u2011])"
+    r"|\b(?!(?:1[5-9]|20)\d\ds?\s)\d[\d.,]*(?![\d.,]|[-\u2011 ]?(?:year|month)[-\u2011 ]old\b)"
+    r"|\b(?!(?:steed|king|viking|being|thing|\w*sibling|duckling|gosling|hatchling|starling|earthling|changeling|halfling|fledgling)\b)\w+(?:ed|ing)\s+"
+    r"(?=(?:an?|the|his|her|its|half|in|on|from|of|with|by|into|at|over|together|up|out)\b|\d)", re.I)
+
+
+def _ad_obegi(kahraman: str) -> str:
+    """Tarifin ilk cümlesinde kahramanın ne olduğunu söyleyen baş kısım: "A small copper robot made of ..." -> "A small copper robot". Ölçü
+    ad değildir: "a grey wolf one metre tall at the shoulder" kurttur."""
+    ilk = re.sub(r"^((?:an?|the)\b)?[\s,]+", r"\1 ", OLCU.sub(" ", (_cumleler(kahraman) or [""])[0]), flags=re.I).strip()
+    # "Selin is a young android ...", "Pıt, a small copper robot ...": ne olduğu özel addan sonra yazar
+    ilk = re.sub(r"^(?!(?:An?|The)\b)[A-ZÇĞİÖŞÜ][\w'’-]*(?:\s+[A-ZÇĞİÖŞÜ][\w'’-]*){0,3}(?:\s+is\s+|(?:\s*\(\d+\))?,\s+(?:(?:aged\s+)?\d+(?:\s+years\s+old)?,\s+)?)(?=an?\s)", "", ilk)
+    ilk = re.sub(r"^(?:an?|the)\s+(?:[\w-]+\s+)?(?:pair|couple|trio|group|family|pack)\s+of\s+", "", ilk, flags=re.I)
+    bas = re.match(r"\s*(?:(?:an?|the|one|two|three)\s+)?[\w-]+", ilk, re.I)
+    son = _AD_BITER.search(ilk, bas.end()) if bas else None
+    return re.sub(r"\s+(?:and|or)$", "", (ilk[:son.start()] if son else ilk).strip())
+
+
 def _ad(kahraman: str) -> str:
-    """Kahramanın türü ya da adı: tarifin ilk cümlesinde "with", "in" gibi eklerden önceki son sözcük. Ölçü ad değildir:
-    "a grey wolf one metre tall at the shoulder" kurttur."""
-    ilk = OLCU.sub(" ", (_cumleler(kahraman) or [""])[0])
-    return (re.findall(r"\w+", re.split(r",|(?<![-\u2011])\b(?:with|in|of|wearing|who|named|called|standing|at|from|whose|covered)\b", ilk)[0].lower())
-            or [""])[-1]
+    """Kahramanın türü ya da adı: baş kısmın son sözcüğü."""
+    return (re.findall(r"\w+", _ad_obegi(kahraman).lower()) or [""])[-1]
 
 
 # "An old toy maker", "a drone pilot": sözcük robotu değil insanın işini söyler
@@ -339,7 +359,7 @@ MAKINE_ISI = re.compile(r"\b(?:makers?|sellers?|vendors?|masters?|pilots?|operat
 
 def _makine(metin: str, kahraman: str) -> str:
     """Kahraman robot, oyuncak ya da heykelse canlı bedeni isteyen cümlenin yerine tarifteki yapıyı isteyen cümle; tek göz yeriyle."""
-    ilk = re.split(r",|\b(?:with|in|of|wearing|who|holding|carrying|beside|at|from|whose)\b", (_cumleler(kahraman) or [""])[0])[0]
+    ilk = _ad_obegi(kahraman)
     if not MAKINELER.search(ilk) or MAKINE_ISI.search(ilk):
         return metin
     metin = metin.replace(ANATOMI, MAKINE).replace("with an anatomically correct body", "with a body built exactly as described")

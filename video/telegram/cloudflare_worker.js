@@ -5,7 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { ayarKomutu, videoAyari } from "./ayar.js";
-import { bildirimTuru, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, panelKomutu, panelZamanlayici, podEkrani, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv } from "./kv.js";
 import { siteIstegi, siteKomutu } from "./site.js";
@@ -306,7 +306,10 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
         }),
       });
       const d = await r.json();
-      const sonuc = gecerli(JSON.parse(d?.choices?.[0]?.message?.content || "null"));
+      const p = JSON.parse(d?.choices?.[0]?.message?.content || "null");
+      // Model paketi bazen tek anahtarın içine sarar: {"video": {...}}
+      const icerik = p && !Array.isArray(p) && Object.keys(p).length === 1 ? Object.values(p)[0] : null;
+      const sonuc = gecerli(p) || (icerik && typeof icerik === "object" && !Array.isArray(icerik) ? gecerli(icerik) : null);
       yaz(sonuc ? "tamam" : r.ok === false ? `hata ${r.status}` : "geçersiz");
       if (sonuc) {
         basaran(model);
@@ -319,9 +322,10 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
   return null;
 }
 
-// AI bazen kesintisiz tire yazar ("22\u2011year\u2011old"); kurallar düz tire arar.
+// AI bazen kesintisiz ya da uzun tire ("22\u2011year\u2011old", "mid\u2013forties") ve görünmez işaret yazar; kurallar düz tire arar.
 // Model metin yerine nesne döndürürse "[object Object]" başlığa ve prompta sızmasın.
-const tekSatir = (x) => String((x && typeof x === "object" && !Array.isArray(x) ? "" : x) || "").replace(/[*_`<>]/g, "").replace(/[\u2010\u2011]/g, "-").replace(/\s+/g, " ").trim();
+const tekSatir = (x) => birlesikHarf("", String((x && typeof x === "object" && !Array.isArray(x) ? "" : x) || ""))
+  .replace(/[\u00ad\u200b\u2060\ufeff]/g, "").replace(/[*_`<>]/g, "").replace(/[\u2010\u2011]|(?<=[\p{L}\d])[\u2012\u2013\u2212](?=[\p{L}\d])/gu, "-").replace(/\s+/g, " ").trim();
 // Model "İskele" yerine "Iskele" yazıyor; ses modeli de "ıskele" okur. Kalın ünlülü "Işık", "Irmak" doğrudur, dokunulmaz.
 const buyukI = (x) =>
   String(x || "").replace(/(?<!\p{L})I(?=[^\P{L}aeıioöuüAEIİOÖUÜ]*[eiöüEİÖÜ]|(?:nsan|htiyar|tfaiye|nat|mza|lan|laç|syan|nan|stanbul|talya|mkan|ftar|NSAN|HTİYAR|STANBUL)|(?:lk|p|z|ç|LK|P|Z|Ç)(?!\p{L}))/gu, "İ");
@@ -870,13 +874,14 @@ const ifadesiz = (tarif) =>
     .filter(Boolean)
     .map((c) => c[0].toUpperCase() + c.slice(1))
     .join(". ");
-const cumleTarif = (tarif) => sifatBirlestir(tamlikEkle(cinsiyetiAc(ifadesiz(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "")))));
+const cumleTarif = (tarif) => tamlikEkle(sifatBirlestir(cinsiyetiAc(ifadesiz(tarif.replace(DONUK_IFADE, "$1").replace(DUYGU_EKI, "")))));
 // "A compact, silver-copper robot" (zoqp57jf): kahramanın ne olduğu hep ilk virgülden önce aranır. "A large, muscular golden eagle"
 // hayvan sayılmıyor, kare kodu da kahramanın adını "large" sanıyordu. Addan önceki sıfatların virgülü kalkar.
 const KAHRAMAN_ADI = new RegExp(`(?:${[HAYVAN, INSAN, MESLEK, IS_SOZU, CANSIZ_KAHRAMAN, ROBOT].map((r) => r.source).join("|")})(?![-\u2011])`, "i"); // "cat-eyed" kedi değildir
 const sifatBirlestir = (tarif) => {
-  const parca = tarif.split(/[.;]|\s(?:with|in|on|at|of|from|who|that|whose|holding|carrying|riding|wearing|standing|named|called|about)\s/i)[0].split(/,\s+/);
-  if (!/^(?:an?|the|one|two|three)\s/i.test(tarif) || KAHRAMAN_ADI.test(parca[0]) || /(?<!\b(?:slend|clev|silv|amb|copp|leath|eag|somb))(?:er|or|ist|ian|smith)$/i.test(parca[0])) return tarif;
+  const parca = tarif.split(/\.(?!\d)|;|\s(?:with|in|on|at|of|from|who|that|whose|holding|carrying|riding|wearing|standing|named|called|about)\s/i)[0].split(/,\s+/);
+  // Başında "a" yoksa ilk parça bir ad da olabilir ("Selin, young woman"): yalnız bilinen sıfatlar birleşir.
+  if (!/^(?:(?:an?|the|one|two|three)\s|(?:tall|short|small|tiny|large|big|huge|giant|compact|slender|slim|thin|lean|stocky|muscular|burly|young|old|elderly|middle-aged|weathered|rugged|sleek|round|rusty|fluffy|majestic|graceful)(?:,|\s))/i.test(tarif) || KAHRAMAN_ADI.test(parca[0]) || /(?<!\b(?:slend|clev|silv|amb|copp|leath|eag|somb))(?:er|or|ist|ian|smith)$/i.test(parca[0])) return tarif;
   const ad = parca.findIndex((x) => KAHRAMAN_ADI.test(x));
   const sifat = parca.slice(1, ad + 1).every((x) => x.split(/\s+/).length <= 6 && !/^(?:(?:an?|the|about|his|her|its|one|two)\s|\d)/i.test(x));
   return ad > 0 && sifat ? parca.slice(0, ad + 1).join(" ") + tarif.slice(parca.slice(0, ad + 1).join(", ").length) : tarif;
@@ -885,7 +890,7 @@ const sifatBirlestir = (tarif) => {
 const tamlikEkle = (tarif) => {
   const bas = tarif.split(/,| (?:with|in|wearing|who|and|of|is|are|has|stands) /)[0].trim();
   const son = bas.split(/\s+/).at(-1);
-  const ciplak = !/^(?:an?|the|he|she|it|his|her|one|two|three|twins?)\b/i.test(bas) && bas.split(/\s+/).length <= 6 && !/men$/i.test(son) && [INSAN, MESLEK, IS_SOZU, HAYVAN, ROBOT].some((r) => new RegExp(`(?:${r.source})$`, "i").test(son));
+  const ciplak = !/^(?:an?|the|he|she|it|his|her|one|two|three|twins?)\b/i.test(bas) && !/^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Sir|Lady|Capt|Captain) \p{Lu}/u.test(bas) && bas.split(/\s+/).length <= 6 && !/men$/i.test(son) && [INSAN, MESLEK, IS_SOZU, HAYVAN, ROBOT].some((r) => new RegExp(`(?:${r.source})$`, "i").test(son));
   // "FBI" harf harf okunur ("an FBI officer"), "European" ünsüzle başlar ("a European man").
   const an = /^[A-Z]{2,3}\b/.test(tarif) ? /^[AEFHILMNORSX]/.test(tarif) : /^(?!eu|one\b)(?:[aeio]|u(?!ni|s|t|r|k)|8|11\b|18\b)/i.test(tarif);
   const tam = ciplak ? `${an ? "An" : "A"} ${/^(?:[A-Z]{2,}\b|(?!(?:Wo|Hu)?man\b)[A-Z][a-z]+(?:an|ese|ish)\b)/.test(tarif) ? tarif : tarif[0].toLowerCase() + tarif.slice(1)}` : tarif.replace(/^\p{Ll}/u, (x) => x.toUpperCase());
@@ -1150,6 +1155,7 @@ const SOZ_PAYI_MS = 4000;
 // Düzeltme turunun tamamlayamayacağı kadar eksik metin.
 const EKSIK_METIN = ["kısa prompt", "sabit kahraman tarifi yok", "sabit mekân tarifi yok"];
 const KISA_BASLIK = "kısa başlık";
+const KESIK_BASLIK = "sığmadığı için yarıda kesilen başlık";
 const BASLIK_MIN = 25;
 const SONU_SOYLEYEN = "sonucu baştan söyleyen başlık";
 // Dileğin hiç geçmediği videonun kapağına "BÜYÜK DİLEK" yazıldı: kapakta en az bir sözcük videonun kendi metninden gelir.
@@ -1168,7 +1174,7 @@ const sozdekiKisi = (soz, konu) => {
 };
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi)[.!…]*$/u;
-const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
+const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : b.length > 60 && b.endsWith("…") ? KESIK_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
 const baslikHarfi = (b) =>
   /\p{Ll}/u.test(b) || (b.match(/\p{Lu}/gu) || []).length < 8
@@ -1184,13 +1190,28 @@ const noktaSade = (x) =>
     .replace(/\b([ap])\.\s?m\.(\s+[A-Z])?/gi, (_, h, sonra) => (/[A-Z]/.test(sonra || "") ? `${h}m.${sonra}` : `${h}m${sonra || ""}`))
     .replace(/\s*(?:\.{2,}|…)\s*(?=[a-z])/g, ", ")
     .replace(/\.{2,}|…/g, ".");
+// "Ayşe runs along the Boğaz" İngilizcedir, yalnız adı Türkçedir: ad düz harfe çevrilir. Çevrilmeyince bütün senaryo Türkçe sayılıp atılıyor,
+// ikinci kişinin adı "Ayşe" yerine "Aye" kalıyordu. Türkçe cümleye dokunulmaz, paketDogrula onu geri çevirir.
+const DUZ_HARF = { ğ: "g", ş: "s", ı: "i", ç: "c", ö: "o", ü: "u", â: "a", î: "i", û: "u", Ğ: "G", Ş: "S", İ: "I", Ç: "C", Ö: "O", Ü: "U", Â: "A", Î: "I", Û: "U" };
+const turkceCumle = (c) => (c.match(/(?<!\p{L})\p{Ll}*[ğşı]\p{L}*/gu) || []).length > (c.match(/\b(?:the|a|of|with|and|his|its|into|from|through|as|while)\b/gi) || []).length;
+const duzHarfli = (x) => (typeof x !== "string" || x.split(/(?<=[.!?])\s+/).some(turkceCumle) ? x : x.replace(/[ğşıçöüâîûĞŞİÇÖÜÂÎÛ]/g, (h) => DUZ_HARF[h]));
+const ingilizceAlan = (x) => duzHarfli(noktaSade(typeof x === "string" ? birlesikHarf("", x) : x));
+const tarifli = (x) => (x && typeof x === "object" ? { ...x, ad: ingilizceAlan(x.ad), tarif: ingilizceAlan(x.tarif) } : ingilizceAlan(x));
 const ingilizceSade = (p) =>
   !p || typeof p !== "object" ? p : {
     ...p,
-    karakter: noktaSade(p.karakter),
-    dunya: noktaSade(p.dunya),
-    sahneler: Array.isArray(p.sahneler) ? p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: noktaSade(x.prompt), yer: noktaSade(x.yer), ara: noktaSade(x.ara) } : x)) : p.sahneler,
+    karakter: ingilizceAlan(p.karakter),
+    dunya: ingilizceAlan(p.dunya),
+    ikinci: tarifli(p.ikinci),
+    nesne: tarifli(p.nesne),
+    sahneler: Array.isArray(p.sahneler) ? p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: ingilizceAlan(x.prompt), yer: ingilizceAlan(x.yer), ara: ingilizceAlan(x.ara) } : x)) : p.sahneler,
   };
+
+const [BASLIK_ENAZ, BASLIK_ENCOK, ACIKLAMA_ENAZ, YORUM_ENAZ] = [8, 95, 40, 10];
+const temizBaslik = (x) => baslikHarfi(buyukI(tekSatir(x)).replace(/\s*#\S+/g, "").trim());
+const temizAciklama = (x) => buyukI(x).replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
+// Uzun başlık senaryoyu düşürmez: ilk cümlesinde, yoksa son sığan sözcükte biter.
+const sigdir = (b) => (b.length <= BASLIK_ENCOK ? b : b.slice(0, BASLIK_ENCOK).match(/^.{24,}[.!?](?=\s)/u)?.[0] || `${b.slice(0, BASLIK_ENCOK).replace(/\s+\S*$/u, "").replace(/[\s,;:–-]+$/u, "")}…`);
 
 // AI paketini doğrular; eksik/yarım paket null döner (yarım başlık/açıklama kuyruğa giremez).
 // Dönen `kusurlar` boş değilse paket kullanılabilir ama hedef kalitenin altındadır.
@@ -1200,8 +1221,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const suz = simsekSerbest ? (x) => x : simseksiz;
   // Tarzı kullanıcı seçmediyse AI'ın konuya göre seçtiği geçerlidir.
   const stil = secilenStil || OTO_TARZLAR[tekSatir(p?.tarz).toLowerCase()] || TARZLAR.sinematik;
-  const baslik = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
-  const aciklama = buyukI(p?.aciklama).replace(/[*`<>]/g, "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim();
+  const baslik = sigdir(temizBaslik(p?.baslik));
+  const aciklama = temizAciklama(p?.aciklama);
   const yorum = buyukI(tekSatir(p?.ilk_yorum));
   // Seri kahramanı (Pıt) her videoda aynı görünür; tarifini AI yazmaz.
   const tarif = stil.karakter || cumleTarif(tekSatir(p?.karakter).replace(/\.*$/, ""));
@@ -1232,7 +1253,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const havada = ham.slice(0, sahneSayisi).map((x) => havadaMi(x.prompt) && !tekSatir(x.yer));
   const havadaGecen = havada[0] && havada.filter(Boolean).length * 2 > sahneSayisi && !HAVA_DUNYASI.test(hamDunya);
   const dunya = tarifKisalt(tekVakit(havadaGecen ? havayaTasi(hamDunya) : hamDunya, vakit), DUNYA_MAX, nesne);
-  if (baslik.length < 8 || baslik.length > 95 || aciklama.length < 40 || yorum.length < 10) return null;
+  if (baslik.length < BASLIK_ENAZ || aciklama.length < ACIKLAMA_ENAZ || yorum.length < YORUM_ENAZ) return null;
   if (ham.length < sahneSayisi) return null;
   const ikinci = ikinciKisi(p?.ikinci, karakter);
   const esya = anaNesne(p?.nesne, karakter);
@@ -1318,6 +1339,9 @@ const eksigiTamamla = (p, ham) => ({
   ...ham,
   ...p,
   anlatici: ham.anlatici,
+  baslik: temizBaslik(p?.baslik).length < BASLIK_ENAZ ? ham.baslik : p.baslik,
+  aciklama: temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ ? ham.aciklama : p.aciklama,
+  ilk_yorum: tekSatir(p?.ilk_yorum).length < YORUM_ENAZ ? ham.ilk_yorum : p.ilk_yorum,
   nesne: p?.nesne?.tarif ? p.nesne : ham.nesne,
   ikinci: p?.ikinci?.tarif ? p.ikinci : ham.ikinci,
   sahneler: (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => ({ ...ham.sahneler[i], ...x, ara: x?.ara || ham.sahneler[i]?.ara })),
@@ -1403,7 +1427,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
       gecerli: (p) => {
         const s = (Array.isArray(p?.seslendirmeler) ? p.seslendirmeler : []).map((x) => buyukI(tekSatir(x)));
         const b = baslikHarfi(buyukI(tekSatir(p?.baslik)).replace(/\s*#\S+/g, "").trim());
-        if (baslikBozuk && !baslikKusuru(b, kurgu, konu) && b.length <= 95) iyiBaslik ||= b;
+        if (baslikBozuk && !baslikKusuru(b, kurgu, konu) && b.length <= BASLIK_ENCOK) iyiBaslik ||= b;
         if (!kusur.length) return iyiBaslik ? { s: sozler } : null;
         if (s.length !== sozler.length || !s.every(Boolean)) return null;
         // Model sızan ilk cümleyi düzeltip finali ikinciye taşıdı: yanıtın tamamı iyi değilse düzelen cümleleri tek tek alınır.
@@ -1422,7 +1446,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu) {
   );
   if (!yeni && !iyiBaslik) return paket;
   const { s: yeniSoz, b: yeniBaslik } = { s: yeni?.s || sozler, b: iyiBaslik || paket.baslik };
-  const eski = new Set([...kusur.map(([ad]) => ad), KISA_BASLIK, SONU_SOYLEYEN]);
+  const eski = new Set([...kusur.map(([ad]) => ad), KISA_BASLIK, KESIK_BASLIK, SONU_SOYLEYEN]);
   return {
     ...paket,
     baslik: yeniBaslik,
@@ -1554,7 +1578,8 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n) {
   const sahneler = (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x) => ({ olay: tekSatir(x?.olay || x?.seslendirme), seslendirme: tekSatir(x?.seslendirme) })).filter((x) => x.seslendirme);
-  if (sahneler.length < n || tekSatir(p?.baslik).length < 8 || String(p?.aciklama || "").length < 40 || tekSatir(p?.ilk_yorum).length < 10) return null;
+  // Ölçü paketDogrula'nınkiyle aynıdır: burada geçip orada düşen metin görüntü turunun bütün denemelerini boşa harcatıyordu.
+  if (sahneler.length < n || temizBaslik(p?.baslik).length < BASLIK_ENAZ || temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ || tekSatir(p?.ilk_yorum).length < YORUM_ENAZ) return null;
   // Elenen final adayları sonraki turlara gitmez: biri "hastanın ölü bedeni" diyordu, görüntüye karışır.
   const { final_adaylari, ...kurgu } = p.kurgu || {};
   return { ...p, kurgu, sahneler: sahneler.slice(0, n) };
@@ -3322,7 +3347,7 @@ async function askGemini(env, userText, chatId = null, useMemory = true, memoryU
 }
 
 // Konu sayılmayan sözler: "video yap", "fikir ver" konusuz istektir, konusu "yap" olan iş açmamalı; asistan yanıtlar.
-const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun|anlat|oner|onerir|uretir|yazar|yapar|verir|bulur|dusun|goster|gonder|guzel|iyi|ilginc|farkli|baska|guncel)$/;
+const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|bir|bi|tane|bana|bize|bunu|sunu|onu|hadi|hemen|simdi|lutfen|artik|sen|video|videosu|konu|yeni|lazim|istiyorum|misin|musun|anlat|oner|onerir|uretir|yazar|yapar|verir|bulur|dusun|goster|gonder|guzel|iyi|ilginc|farkli|baska|guncel|abi|abim|kanka|hocam|ya)$/;
 
 // Pod açan ve kapatan söz yalnız bunlardan oluşur. Başka kelime varsa söz pod hakkında değildir: "bütün işleri bitir" üretimi
 // bitirmek, "bütün sesleri kapat" videonun sesi, "gpu on dakika çalışsın" süredir; onları asistan okur.
@@ -3335,13 +3360,9 @@ const POD_SOZU = new RegExp(
 function detectNaturalIntent(text) {
   const t = text
     .toLowerCase()
-    .replace(/\u0307/g, "") // "İ" küçülünce ardında birleşen nokta kalır: "İstatistik" tanınmazdı
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // ğ, ü, ş, ö, ç, "hikâye"deki â ve "İ" küçülünce ardında kalan nokta
     .replace(/ı/g, "i")
-    .replace(/ğ/g, "g")
-    .replace(/ü/g, "u")
-    .replace(/ş/g, "s")
-    .replace(/ö/g, "o")
-    .replace(/ç/g, "c")
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -3864,7 +3885,7 @@ export default {
     if (!(await webhookGecerli(env, request))) return new Response("unauthorized", { status: 401 });
     let update;
     try {
-      update = await request.json();
+      update = JSON.parse(await request.text(), birlesikHarf);
     } catch {
       return new Response("bad json", { status: 400 });
     }

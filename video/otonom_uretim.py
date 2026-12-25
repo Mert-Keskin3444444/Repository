@@ -357,6 +357,10 @@ def _buyutme_hazirla(coz: str, calistir, notlar) -> None:
             notlar.append(f"ESRGAN ağırlığı {ad} hazırlanamadı: {exc}")
 
 
+# Bu dosya son_kodla'da bir kez daha kodlanır, boyu önemsizdir. crf 16 iken son videodan ~1 dB götürüyordu (24 Aralık, aynı son boyut)
+ARA_CRF = {"1080p": "8", "4k": "12"}
+
+
 def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()) -> str | None:
     """Gerçek ara karelerle 60 fps (kare TEKRARI değil). 1080p/4K'da ESRGAN büyütme de burada yapılır.
     kesmeler: sahnelerin başladığı kare numaraları; iki sahne arasında ara kare uydurulmaz."""
@@ -367,7 +371,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     if coz != "720p":
         _buyutme_hazirla(coz, calistir, notlar)
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
-                                            "--fps", str(FPS), *kes, "--out", out]) for py in pyler]
+                                            "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, "--out", out]) for py in pyler]
     adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
                           "--preset", "fast", *kes, "--out", out]) for py in pyler]
     hatalar = []
@@ -455,7 +459,7 @@ def eski_videoyu_ayir(yol: str) -> None:
 
 def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir) -> tuple[bool, str]:
     zincir = [f"scale={w}:{h}:flags=lanczos", "setsar=1"]
-    karar = max(0.45, yer.kuyruk + 0.1)     # beklenen son kare donmuş görünmesin, kararmanın altında kalsın
+    karar = max(oa.SON_SONME, yer.kuyruk + 0.1)     # beklenen son kare donmuş görünmesin, kararmanın altında kalsın
     if yer.kuyruk > 0:
         zincir.append(f"tpad=stop_mode=clone:stop_duration={yer.kuyruk + .1:.3f}")
     zincir += [f"ass={ass}:fontsdir={KOK / 'fonts'}", f"fade=t=out:st={yer.sure - karar:.3f}:d={karar:.3f}", f"fps={FPS}", "format=yuv420p"]

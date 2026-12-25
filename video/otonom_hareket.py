@@ -148,7 +148,7 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_ye
 def _ozne(kahraman: str) -> re.Pattern:
     """Kahramanın özne olduğu cümlenin başı: zamiri, adı ya da türü ("He", "Selin", "The old keeper", "His hands"). "The old man" gibi
     genel adlar her kahramanda geçerlidir: öznesi insan olan cümle yer tarifi değildir."""
-    ilk = kahraman.split()[0]                       # "Selin is a ..."; "A" ve "The" ad değildir
+    ilk = kahraman.split()[0].strip(",")            # "Selin is a ...", "Selin, a ..."; "A" ve "The" ad değildir
     kahraman = re.sub(r"\s+(?:about |nearly )?(?:\d[\d.,]*|an?|one|two|three|half a)[ -](?:met(?:er|re)s?|centimet(?:er|re)s?|cm|m|feet|foot|inch(?:es)?|hand)\b[^,.]*", ",", kahraman, count=1)     # "turtle one metre long"
     bas = re.split(r",|\b(?:with|in|of|wearing|holding|and)\b", kahraman)[0]      # "A young android woman" sahnede "The android" da olur
     turler = [m[0] for m in re.finditer(rf"{_INSAN.pattern}|\b(?:android|robot|cyborg|humanoid|creature|alien)\b", bas, re.I)]

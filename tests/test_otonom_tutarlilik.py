@@ -688,7 +688,7 @@ def test_portre_ve_nesne_dizinin_her_bolumunde_ayni_tohumla_cizilir(tmp_path, mo
     ("Cracked wet asphalt covers the ground, glowing with neon.", ""), ("Rain puddles cover the ground.", ""),
     ("He is six feet two inches tall with broad shoulders.", "He is six feet two inches tall with broad shoulders."),
     ("A cramped third-floor apartment with peeling walls, late afternoon.", "A cramped third-floor apartment with peeling walls, late afternoon."),
-    ("A valley at the foot of a mountain.", "A valley at the foot of a mountain."), ("He pants heavily.", "He pants heavily."), ("The boots shine.", ""),
+    ("A valley at the foot of a mountain.", "A valley at the foot of a mountain."), ("He pants heavily.", "He pants heavily."), ("The boots shine.", ""), ("He is a 6'2\" man with broad shoulders.", "He is a 6'2\" man with broad shoulders."),
     ("The forest floor glows under tall pines.", "The forest floor glows under tall pines."), ("A bronze bell hangs from its left leg.", ""),
     ("It has two broad feathered wings and two yellow taloned feet, and wears a red ring on its left leg.", "It has two broad feathered wings."),
     ("Inside a cramped cockpit with a metal floor, red light.", "Inside a cramped cockpit, red light."),
@@ -706,6 +706,28 @@ def test_yakin_kadrajda_cumlenin_yalniz_alt_kismi_duser(cumle, beklenen):
     ("A snow-covered old wolf with torn ears.", "wolf")])
 def test_olcu_yazan_hayvan_tarifinde_tur_bulunur(kahraman, ad):
     assert k._ad(kahraman) == ad and f"a true {ad}" in k.gercek_beden(kahraman)
+
+
+@pytest.mark.parametrize("kahraman,ad", [
+    ("A boy about ten years old with freckles", "boy"), ("A girl aged 12 with braids", "girl"), ("A boy (10) with messy hair", "boy"),
+    ("A 12-year-old girl named Ela", "girl"), ("A 1.9-metre-tall, muscular man with a shaved head", "man"), ("A robot made of brass with one eye", "robot"),
+    ("A puppet carved from pale wood", "puppet"), ("A doll stitched together from old cloth", "doll"), ("A cat sitting on a fence", "cat"),
+    ("A mouse the size of a thumb, brown fur", "mouse"), ("A wolf as big as a horse", "wolf"), ("A retired sea captain in a navy coat", "captain"),
+    ("A pair of twin sisters with red hair", "sisters"), ("Selin is a twenty-five-year-old female android with a slim body", "android"),
+    ("Pıt, a small round copper robot with one eye", "robot"), ("Selin, green eyes, long hair", "selin"), ("A viking in a fur cloak", "viking"),
+    ("A black and white cat with a torn ear", "cat"), ("A 6'2\" tall man with a scar", "man"), ("A 5’7” woman with red hair", "woman"),
+    ("A 5ft 10in woman with red hair", "woman"), ("A 1.85m man with a scar", "man"), ("Kaan (35), a tired firefighter", "firefighter"),
+    ("A red 1967 Mustang with a dented door", "mustang"), ("A 1950s jukebox with a cracked dome", "jukebox")])
+def test_kahramanin_ne_oldugu_her_tarifte_bulunur(kahraman, ad):
+    """"The old is the only person": adı yaştan, malzemeden ya da duruştan sonraki sözcük sanılınca denetçi ve düzeltme metni bozuluyordu."""
+    assert k._ad(f"{kahraman}. A stone pier at dawn.") == ad
+
+
+def test_oyuncak_tasiyan_cocuk_oyuncak_sayilmaz():
+    for insan in ("A girl clutching a toy rabbit in her arms", "A boy riding a toy horse"):
+        assert k._makine(k.ANATOMI, insan) == k.ANATOMI, insan
+    for makine in ("A toy soldier made of tin with a red coat", "Pıt, a small copper robot with one eye"):
+        assert k._makine(k.ANATOMI, makine) != k.ANATOMI, makine
 
 
 def test_hayvanin_giysisi_yakin_planda_ve_bagli_diye_istenmez():

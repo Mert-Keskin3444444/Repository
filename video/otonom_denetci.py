@@ -3,7 +3,7 @@
 DINOv2 benzerliği (otonom_kareler.olcer_yukle) kahramanın aynı kaldığını görür, sahnenin çizilip çizilmediğini görmez: yüzlerce askerin
 gemi çektiği sahnede yalnız kahraman, denizde yürüyen adam iskelede, köpeği kucaklayan adam üç kollu çizildiğinde de kare geçiyordu.
 Burada görüntüyü okuyan bir model aynı kareye metinden türetilen evet/hayır soruları alır; doğru cevabın olasılığı karenin notudur.
-Elleri ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük karenin önce yalnız kusuru
+Elleri ve ayakları ayrı bir bulucu sayar: "üç kolu var mı" sorusuna model üç elli karede de hayır diyor. Notu düşük karenin önce yalnız kusuru
 düzelttirilir (onarim_metni), olmazsa kare başka tohumla baştan çizilir, en iyisi seçilir. Modeller diskte yoksa denetim atlanır, iş durmaz.
 """
 from __future__ import annotations
@@ -16,7 +16,11 @@ MODEL = "Qwen/Qwen3.5-4B"           # Apache 2.0
 MODEL_SURUM = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 EL_MODEL = "IDEA-Research/grounding-dino-base"           # Apache 2.0, 0,9 GB
 EL_SURUM = "12bdfa3120f3e7ec7b434d90674b3396eccf88eb"
-EL_ESIK = 0.33                      # üç elli karede üçüncü el 0,35; köpeğin patisi 0,30 ile el sanıldı
+# Bulucuya sorulan metin, aranan adlar, güven eşiği, kutuya yazılacak adın eşiği ve kareye oranla en büyük kutu (bütün bedeni saran kutu
+# sayılmaz). El: üç elli karede üçüncü el 0,35; köpeğin patisi 0,30 ile el sanıldı. Ayak: üç ayaklı pod karesi ve ayağı kopyalanmış 16
+# karenin 14'ü yakalandı, 80 sağlam karede yanlış alarm yok; 0,18'de başlıyor (24 Aralık ölçümü).
+SAYIM = {"el": ("a human hand. a person.", re.compile("hand"), 0.33, 0.2, 0.08),
+         "ayak": ("a foot. a shoe. a boot. a person.", re.compile("foot|shoe|boot"), 0.22, 0.15, 0.03)}
 KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; el ve göz sayısı bu boyda okunuyor
 
 EYLEM = 'Does this image show what this sentence describes? "{}"'
@@ -36,37 +40,94 @@ SON_KARE = ("The same shot a few seconds later, with the same lens, the same fra
 SON_YER = ("The second reference image only shows what the place looks like: wherever that part of the place comes into the frame, its buildings, "
            "doors and objects look exactly like there.")
 SON_AYNI = "The place, the objects, the weather and the light stay exactly the same as in the first reference image."
-ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5}
+ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5}
+# Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
+_AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
+_BOS_AYAKKABI = re.compile(
+    rf"(?<!wears a )(?<!wearing a )(?<!\bin a )(?<!\binto a )\b(?:(?:pairs?|rows?|piles?|racks?|full)\s+of|empty|single|lone|lost|abandoned|discarded|forgotten|"
+    rf"(?:hold|pick|find|grab|throw|lace|carr[iy]|polish|repair|clean)(?:e?s|ing)(?:\s+up)?|"
+    rf"(?:pull|take|tak|kick|put|slip|tug)(?:s|ing|ting|ping|ging)\s+(?:on|off))\s+(?:[\w-]+\s+){{0,3}}?{_AYAKKABI}\b"
+    rf"|\b{_AYAKKABI}\s+(?:lies?|lying|floats?|floating|hanging|left\s+(?:by|on|in|at|behind)|(?:by|beside|under|near|next\s+to)\s+(?:the|an?)|"
+    r"shop|store|box|rack)\b", re.I)
+_GIYSI = re.compile(r"\b(?:wear\w*|wore|dressed|clad|his|her|their)\b", re.I)
+_PATILI = re.compile(rf"\b(?:{'|'.join(' '.join(adlar for *_, adlar in k.HAYVANLAR).split())}|pig|boar|elephant|monkey|ape|gorilla|chimpanzee|"
+                     r"crocodile|alligator|lizard|turtle|rhino|hippo|giraffe|zebra|kangaroo|koala|panda|dinosaur|dragon)s?\b", re.I)
+_HAYVAN_FIIL = re.compile(r"\b(?:he|she|they|and|then|\w+ly)\s+(?:duck|bear|crane|ram|badger|hound)s?\b|"
+                          r"\b(?:duck|bear|crane|ram|badger|hound)s?\s+(?:the|an?|his|her|under|down|behind|into|below|beneath|through|past|low)\b", re.I)
 _INSANLAR = (r"man|woman|boy|girl|child|men|women|boys|girls|children|brothers?|sisters?|twins|person|teenager|lady|gentleman|"
              r"grand(?:father|mother|pa|ma|son|daughter)|father|mother|son|daughter|soldier|commander|sultan|king|queen|prince|princess|"
              r"knight|fisherman|sailor|farmer|doctor|nurse|detective|astronaut|shepherd|keeper|worker|student|teacher|scientist|firefighter|"
              r"courier|pilot|driver|baker|chef|cook|officer|engineer|mechanic|captain|hunter|miner|diver|climber|hiker|cyclist|boxer|dancer|"
              r"singer|musician|pianist|violinist|painter|artist|tailor|blacksmith|carpenter|watchmaker|librarian|warrior|samurai|pirate|monk|"
              r"nun|priest|widow|clown|magician|thief")
-_INSAN = re.compile(rf"\b(?:{_INSANLAR}|years? old)\b", re.I)
-# Sahnede tarifi verilmemiş biri, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
-_KISI_ADI = (rf"(?:(?:{_INSANLAR})s?|stranger|figures?|silhouettes?|neighbou?r|rider|passenger|guards?|crew|friends?|wife|husband|"
-             r"baby|babies|infant|toddler|ghost|double|clone|saints?|angels?|superhero\w*|someone|somebody|another|others?|two of them|"
-             r"mannequins?|scarecrow|armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted|"
+# "Elif, twelve years old, ..." insandır; "an oak tree 300 years old" değil
+_INSAN = re.compile(rf"\b(?:{_INSANLAR})\b|^(?!(?:an?|the)\b).*\byears? old\b", re.I)
+
+
+def _adlar(liste: str) -> str:
+    """Boşlukla ayrılmış adların çoğullarıyla birlikte deseni."""
+    return "|".join(re.sub(r"y$", "(?:y|ies)", a) if re.search(r"[^aeiou]y$", a) else a + ("(?:es)?" if re.search(r"(?:s|ch|o)$", a) else "s?")
+                    for a in liste.split())
+
+
+# İnsanı anlatan öbür adlar. Kahramanda yalnız kendi adıysa insan sayılır: "a Viking longship" gemidir. "-er" ile biten her sözcüğü kişi sanan
+# desen bırakıldı: sözlükteki 1.600 eşya, sıfat ve fiilin ("trousers", "dinner", "her", "flickers") 1.150'si kişi çıkıyor, o sahnede soru
+# sorulmuyordu. Eksik ad da zararlıdır (sağlam kare boşuna yeniden çizilir): liste sözlükteki 3.000 kişi adına bakılarak dolduruldu.
+_MESLEK = (r"[a-z]{3,}(?:woman|women)|(?!human|german|roman|norman|ottoman|talis|speci|abdo|regi|snow)[a-z]{3,}(?:man|men)|"
+           r"[a-z]{3,}(?:keeper|maker|smith)s?|(?:cow|school|news|paper|ball|choir)(?:boy|girl)s?|step(?:mother|father|son|daughter|brother|sister)s?|"
+           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ists?|"
+           r"(?<!record )(?<!music )players?|(?:his|her|their) twin|" + _adlar("""
+    abbot accountant acrobat actor actress admiral admirer adolescent adult adventurer agent aide ambassador analyst ancestor announcer apostle apprentice archbishop
+    archer architect artisan assailant assassin assistant astronomer athlete attacker attendant auctioneer aunt auntie author aviator babysitter bachelor backpacker
+    bailiff ballerina bandit banker barbarian barber bard barista baron bartender bedouin beggar biker billionaire bishop bodyguard boss bouncer boyfriend bricklayer
+    bride bridesmaid brute buddy builder bullfighter bully bureaucrat burglar busker butcher butler buyer cabbie cadet caliph caller camper captive caregiver carer
+    caretaker carver cashier castaway celebrity centurion chamberlain champ champion chap chaplain chauffeur cheerleader chief chieftain citizen civilian classmate
+    cleaner cleric clerk coach cobbler colleague collector colonel comedian commando commentator commoner commuter companion competitor composer comrade conductor
+    conqueror constable consultant contractor convict cop coroner corporal cosmonaut councillor counsellor countess courtesan courtier cousin coward criminal critic
+    crone crook crusader culprit curator customer dad daddy damsel deacon dealer deckhand defender demonstrator deputy dervish designer detainee developer dictator
+    digger diplomat director disciple docker donor druid drummer duchess dude duke educator elder electrician emir emperor employee employer empress enchantress enemy
+    entertainer envoy evacuee executioner explorer eyewitness falconer farmhand fellow fiance fiancee fiddler fighter fishmonger fool footballer foreigner friar
+    fugitive gambler gamer gangster gardener geek geisha gendarme general giantess girlfriend gladiator glassblower goalie goddess godfather godmother golfer goon
+    governess governor grandad grandchildren granddad grandparent granny gravedigger greengrocer grocer groom guard guest guide guru guy gymnast gypsy hacker hag
+    hairdresser healer heckler heir heiress helper hermit hero heroine hippie hipster historian hitchhiker hobo host hostage hostess housemate housewife hubby hunchback
+    imam imposter impostor infant inmate inspector instructor intern interpreter intruder inventor investigator investor islander jailer janissary janitor jester
+    jeweler jeweller jockey jogger joker judge juggler kayaker khan kid kidnapper killer kitesurfer laborer labourer lad ladies lamplighter landlady landlord lass
+    lawyer leader learner lecturer liar lieutenant lifeguard lifter listener logger looter lord loser lover lumberjack madam madame maestro mage magistrate magnate maid
+    maiden mama manager maniac marauder marine mariner marshal martyr matador mayor medic member mentor mercenary merchant messenger midwife midwives milkmaid
+    millionaire mime minion minister minstrel missionary mistress mobster mom mommy monarch mountaineer mourner muezzin mum murderer musketeer nanny narrator navigator
+    necromancer nephew nerd newborn newcomer newlywed niece ninja nobles nomad novice nursemaid observer official onlooker operator opponent oracle orphan outsider
+    paddler padre pal paladin papa paraglider paramedic paratrooper parent partner pasha passerby passersby patient patriot pauper peasant peddler pedestrian pensioner
+    performer pharaoh philosopher photographer physician pickpocket pilgrim playwright plumber poacher poet politician pope porter postie potter preacher presenter
+    president priestess prince princesses prisoner professor programmer prophet prosecutor protester punk pupil puppeteer quarterback rabbi racer raider rancher ranger
+    rapper reaper rebel recruit redhead referee refugee relatives reporter rescuer researcher resident reverend ringmaster rioter rival robber roofer roommate rower
+    ruler runner sailor samurai savages savior saviour scholar schoolteacher sculptor seamstress secretary seller senator sentry sergeant servant settler sheikh
+    shepherdess sheriff shogun shooter shopper sibling sidekick sinner skateboarder skater skier skipper skydiver slave smuggler sniper snorkeler snorkeller snowboarder
+    sommelier songwriter sorcerer sorceress spectator spokesperson spouse sprinter spy squatter squire stagehand stalker stevedore steward stewardess stonecutter
+    stonemason storyteller stowaway streetsweeper striker suitor sunbather superstar supervisor supporter surfer surgeon surveyor survivor suspect sweeper sweetheart
+    swimmer swindler swordfighter teammate technician teen teenager teller tenant thieves thug trader trainee trainer traitor tramp translator trapper traveler
+    traveller trekker trespasser trickster trooper troubadour trucker trumpeter tsar tutor tycoon tyrant umpire uncle undertaker urchin usher vagabond vassal vendor vet
+    veteran veterinarian vicar victim viewer vigilante viking villager villain visitor vizier volunteer waiter waitress walker wanderer warden warlock warlord weaver
+    weightlifter welder widower windsurfer winner witch witness wives wizard woodcutter wrestler writer wrongdoer youngster youth"""))
+# Üçüncü tekil fiil ("he guides the boat", "she judges the distance") ve kişisiz kullanım
+_KISI_DEGIL = (r"(?!(?:guide|judge|guard|coach|host|witness|recruit|suspect|marshal|nurse|pilot|cook|shepherd|usher|captain|father|mother|man|spi|champion)e?s\s+"
+               r"(?:the|an?|his|her|its|their|it|him|them)\b|crooks? of|"
+               r"guard[- ]?rails?|couple of|general (?:store|direction|shape|area)|kid gloves|tramps (?:through|across|over|along)|"
+               r"police (?:cars?|vans?|sirens?|stations?|lights?|boats?|helicopters?|tape)|teams? of (?:horses|dogs|oxen|huskies)|fairy (?:lights?|tales?))")
+# Sahnede tarifi verilmemiş biri, insana benzeyen bir varlık, aynadaki ya da resimdeki bir yüz varsa kaç kişi görüneceği bilinmez
+_KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|silhouettes?|neighbou?rs?|riders?|passengers?|crews?|friends?|wife|husbands?|"
+             r"bab(?:y|ies)|toddlers?|ghosts?|(?:his|her|its) double|clones?|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
+             r"famil(?:y|ies)|couples?|teams?|gangs?|squads?|choirs?|orchestras?|infantry|police|audience|elderly|homeless|"
+             r"zombies?|vampires?|mumm(?:y|ies)|wer(?:ewolf|ewolves)|genies?|mermaids?|el(?:f|ves)|dwar(?:f|ves)|fair(?:y|ies)|ogres?|trolls?|"
+             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted faces?|"
              r"posters?)")
 _BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
 _YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b", re.I)
-# Listede olmayan meslek ("the kidnapper", "a dog walker"): kişi olabilecek her sözcükte soru sorulmaz; bilinen eşyalar ayrılır
-_KISI_EKI = re.compile(r"\b(?:the|an?|another)\s+(?:[\w-]+\s+){0,2}?(?!(?:\w*water|river|tower|corner|shoulder|\w*door|floor|ladder|counter|shutter|gutter|"
-                       r"feather|leather|finger|\w*paper|copper|silver|timber|lever|hammer|trigger|motor|rotor|tractor|elevator|corridor|"
-                       r"radiator|anchor|colou?r|harbou?r|interior|exterior|sensor|monitor|projector|propeller|helicopter|container|trailer|"
-                       r"freighter|steamer|trawler|cooler|burner|boiler|heater|printer|computer|scooter|locker|drawer|cover|rubber|amber|"
-                       r"ember|cinder|boulder|glacier|crater|thunder|weather|winter|summer|center|banner|letter|number|power|chamber|"
-                       r"shelter|border|layer|powder|cylinder|pier|tier|barrier|sweater|slipper|zipper|trouser|pepper|butter|platter|"
-                       r"tiger|spider|otter|beaver|rooster|panther|mist|fist|wrist|waist|twist|upper|lower|inner|outer|bitter|slender|"
-                       r"somber|under|over|after|roller|razor|vapou?r|rumou?r|terror|error|meter|\w+meter|filter|holder|folder|"
-                       r"cluster|chandelier|flower|shower|character|human)\b)[a-z]+(?:er|or|ist|ian|man|woman)s?\b", re.I)
 
 
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
-    if not _INSAN.search(ilk) or k.gercek_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
+    if not (_INSAN.search(ilk) or re.search(rf"\b(?:{_MESLEK})$", k._ad_obegi(tarif), re.I)) or k.gercek_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0
     if not k.COGUL.match(ilk):
         return int(not _YANINDA.search(ilk))        # "a young mother holding her baby son" tek kişi değildir
@@ -83,19 +144,26 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
     return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
                 or any(m[0].lower() not in adlar or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
-                       for m in _BASKA_KISI.finditer(ozel))         # "carries an old man" kahraman olan "man" değildir
-                or any(m[0].lower().split()[-1] not in adlar for m in _KISI_EKI.finditer(f"{ozel} {dunya}")))
+                       for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
 
-def _kisi_sorulari(n: int, hayvan: bool = False) -> list[tuple[str, str | int, bool]]:
-    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, True)])        # hayvanın patisi de el sayılabiliyor
+def _ayak_sayilir(bas: str, ozel: str) -> bool:
+    """Kadrajda hayvan patisi ya da boşta duran ayakkabı yoksa; ikisi de ayak sayılır. Kahramanın giydiği ("a pair of old boots") boşta değildir."""
+    yer = " ".join(c for c in k._cumleler(bas)[1:] if not _GIYSI.search(c))
+    metin = _HAYVAN_FIIL.sub(" ", f"{bas} {ozel}")          # "he ducks under the beam, bears the weight"
+    return not (_BOS_AYAKKABI.search(f"{yer} {ozel}") or _PATILI.search(metin) or k.SURU.search(metin))
+
+
+def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True) -> list[tuple[str, str | int, bool]]:
+    # Hayvanın patisi de el ve ayak sayılabiliyor
+    return [("kisi", KAC_KISI[n], True)] + ([] if hayvan else [("el", 2 * n, True)] + [("ayak", 2 * n, True)] * ayak)
 
 
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
-    """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" türünde soru, en çok kaç el
-    görünebileceğidir."""
+    """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
+    soru, en çok kaç el ya da ayak görünebileceğidir."""
     kahraman = (k._cumleler(bas) or [""])[0]
-    s = _kisi_sorulari(n) if (n := _insan(bas)) and not _baskasi(bas, "") else []
+    s = _kisi_sorulari(n, ayak=_ayak_sayilir(bas, "")) if (n := _insan(bas)) and not _baskasi(bas, "") else []
     if k._makine(k.ANATOMI, bas) != k.ANATOMI and k.TEK_GOZ.search(kahraman) and len(re.findall(r"\beyes?\b", bas, re.I)) == 1:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     return s
@@ -107,7 +175,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
         return []
     ozel = k.tek_olcek(ozel, bas)
     eylem = next(iter(k.olaylar(ozel)), "")
-    if "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
+    if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
     s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
     if k._kadraj_no(ozel, bas) == k.AYRINTI:
@@ -116,7 +184,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci else 0
     belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     if belli and sayi + ek in KAC_KISI and not _baskasi(bas, ozel, ikinci):
-        s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek))
+        s += _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, ozel))
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
     return s
@@ -161,22 +229,28 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         ne_olsun = (f"The {ad} holds {re.search(r'holds (.+?)[.] Is ', ne)[1]} with both arms, both hands clasped over it. "
                     "Remove the third arm that hangs down at the side of the body.")
     else:
-        ne_olsun = f"{'Each person' if iki else f'The {ad}'} has exactly two arms and two hands. Remove the extra hand and the extra arm."
+        # "Both feet clearly visible in their shoes" yazınca iki ayak hep göründü ama ayakkabı altı denemenin üçünde renk değiştirdi
+        uzuv, uc = ("arm", "hand") if tur == "el" else ("leg", "foot")
+        ne_olsun = (f"{'Each person' if iki else f'The {ad}'} has exactly two {uzuv}s and two {'hands' if uc == 'hand' else 'feet'}. "
+                    f"Remove the extra {uc} and the extra {uzuv}.")
     return f"{ne_olsun} {AYNI.format(ad + (f' and the same {k._ad(ikinci)}' if ikinci else ''))}"
 
 
-def el_say(kutular: list[tuple[float, list[float], str]], w: int, h: int) -> int:
-    """Bulucunun kutularından görünen el sayısı: bütün bedeni saran kutu ve aynı elin ikinci kutusu sayılmaz."""
-    eller = []
-    for puan, (x0, y0, x1, y1), ad in sorted(kutular, reverse=True):
+def uzuv_say(kutular: list[tuple[float, list[float], str]], w: int, h: int, tur: str = "el") -> int:
+    """Bulucunun kutularından görünen el ya da ayak sayısı: bütün bedeni saran kutu ve aynı uzvun ikinci kutusu sayılmaz."""
+    _, adlar, esik, _, en_buyuk = SAYIM[tur]
+    kutular = [(puan, kutu, ad) for puan, kutu, ad in kutular
+               if adlar.search(ad) and puan >= esik and (kutu[2] - kutu[0]) * (kutu[3] - kutu[1]) <= en_buyuk * w * h]
+    if any("shoe" in ad for *_, ad in kutular):         # ayakkabılı çocuğun çıplak dizi "a foot" sanıldı
+        kutular = [x for x in kutular if "shoe" in x[2]]
+    uzuvlar = []
+    for _, (x0, y0, x1, y1), _ in sorted(kutular, reverse=True):
         alan = (x1 - x0) * (y1 - y0)
-        if "hand" not in ad or puan < EL_ESIK or alan > 0.08 * w * h:
-            continue
         kesisim = (max(0, min(x1, a1) - max(x0, a0)) * max(0, min(y1, b1) - max(y0, b0)) / min(alan, (a1 - a0) * (b1 - b0))
-                   for a0, b0, a1, b1 in eller)
+                   for a0, b0, a1, b1 in uzuvlar)
         if all(o < 0.5 for o in kesisim):
-            eller.append((x0, y0, x1, y1))
-    return len(eller)
+            uzuvlar.append((x0, y0, x1, y1))
+    return len(uzuvlar)
 
 
 def _modeller(cihaz: str):
@@ -200,11 +274,12 @@ def denetci_yukle(cihaz: str):
         print(f"[otonom_denetci] denetim atlandı: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
         return None
 
-    def eller(g) -> int:
-        girdi = el_isle(images=g, text="a human hand. a person.", return_tensors="pt").to(cihaz)
-        r = el_isle.post_process_grounded_object_detection(el_model(**girdi), girdi.input_ids, threshold=0.2, text_threshold=0.2,
+    def uzuvlar(g, tur: str) -> int:
+        metin, _, _, ad_esigi, _ = SAYIM[tur]
+        girdi = el_isle(images=g, text=metin, return_tensors="pt").to(cihaz)
+        r = el_isle.post_process_grounded_object_detection(el_model(**girdi), girdi.input_ids, threshold=0.2, text_threshold=ad_esigi,
                                                            target_sizes=[g.size[::-1]])[0]
-        return el_say(list(zip(r["scores"].tolist(), r["boxes"].tolist(), r["text_labels"])), *g.size)
+        return uzuv_say(list(zip(r["scores"].tolist(), r["boxes"].tolist(), r["text_labels"])), *g.size, tur)
 
     def evet_mi(g, soru: str) -> float:
         mesaj = [{"role": "user", "content": [{"type": "image", "image": g}, {"type": "text", "text": soru + " Answer with one word: Yes or No."}]}]
@@ -221,8 +296,8 @@ def denetci_yukle(cihaz: str):
         dogru = []
         with torch.inference_mode():
             for tur, s, evet in soru:
-                if tur == "el":
-                    dogru.append(float(eller(g) <= s))
+                if tur in SAYIM:
+                    dogru.append(float(uzuvlar(g, tur) <= s))
                 else:
                     p = evet_mi(kucuk, s)
                     dogru.append(p if evet else 1 - p)

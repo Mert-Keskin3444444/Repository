@@ -629,11 +629,12 @@ def konusma_zarfi(ses, cerceve=0.02, esik_db=-20.0):
     return c > yuksek * 10 ** (esik_db / 20), adim
 
 
-def ducking_kazanci(ses, n, azalt_db=DUCK_DB, atak=0.03, tutma=0.15, birakma=0.4, once=None):
+def ducking_kazanci(ses, n, azalt_db=DUCK_DB, atak=0.03, tutma=0.15, birakma=0.4, once=None, son=None):
     """Arka plan için örnek başına kazanç: konuşma varken 10^(azalt_db/20), yokken 1.
     Kelime aralarında pompalamasın diye konuşma `tutma` sn uzatılır; iniş `atak`, dönüş
     `birakma` sn'lik tek kutuplu yumuşatmayla. (ffmpeg sidechaincompress yerine: kısma miktarı
-    seviyeden bağımsız tam azalt_db olur ve test edilebilir.) once: konuşmadan kaç sn önce inmeye başlar (yoksa `tutma`)."""
+    seviyeden bağımsız tam azalt_db olur ve test edilebilir.) once: konuşmadan kaç sn önce inmeye başlar (yoksa `tutma`).
+    son: son sözün ardındaki (tutma, birakma); ardından söz gelmeyeceği bilindiği için dönüş hızlı olabilir."""
     aktif, adim = konusma_zarfi(ses)
     kazanc = np.ones(n, np.float32)
     if not aktif.any():
@@ -645,14 +646,20 @@ def ducking_kazanci(ses, n, azalt_db=DUCK_DB, atak=0.03, tutma=0.15, birakma=0.4
         if once is not None:            # np.convolve çekirdeği ters çevirir: ilk yarı konuşmadan önceye uzatır
             cekirdek[:max(0, uzat - int(round(once / cer)))] = 0
         aktif = np.convolve(aktif.astype(np.float32), cekirdek, mode="same") > 0
+    kuyruk = len(aktif)
+    if son is not None:
+        duyulan = np.flatnonzero(np.abs(ses) > min(0.01, 0.05 * np.abs(ses).max()))[-1] // adim        # son hecenin kısık kuyruğu da sözdür
+        kuyruk = int(duyulan) + 1 + int(round(son[0] / cer))
+        aktif[kuyruk:] = False
     hedef = np.where(aktif, 10 ** (azalt_db / 20), 1.0)
     a_in, a_out = np.exp(-cer / atak), np.exp(-cer / birakma)
+    a_son = a_out if son is None else np.exp(-cer / son[1])
     g = np.empty_like(hedef)
-    son = 1.0
+    y = 1.0
     for i, h in enumerate(hedef):
-        a = a_in if h < son else a_out
-        son = a * son + (1 - a) * h
-        g[i] = son
+        a = a_in if h < y else a_out if i < kuyruk else a_son
+        y = a * y + (1 - a) * h
+        g[i] = y
     t_cer = (np.arange(len(g)) + 0.5) * cer
     kazanc[:] = np.interp(np.arange(n) / SR, t_cer, g).astype(np.float32)
     return kazanc
@@ -1286,10 +1293,10 @@ MUZIK_SON_FADE_SN = 0.8
 MUZIK_GIRIS_FADE_SN = 0.3
 
 
-def muzik_izi(ses, n, konusma_var, ham, ara_db=MUZIK_ARA_DB, giris=MUZIK_GIRIS_FADE_SN, once=None):
+def muzik_izi(ses, n, konusma_var, ham, ara_db=MUZIK_ARA_DB, giris=MUZIK_GIRIS_FADE_SN, once=None, son=None, cikis=MUZIK_SON_FADE_SN):
     """Fon müziği katmanı (n örnek). Seviyeler konuşmanın etkin-çerçeve RMS'ine göre (ortam yatağıyla aynı
     kural, konuşma yoksa 0.1 referans): konuşma yokken ara_db (-14 dB), konuşurken KONUŞMA (-20 dB). Aradaki
-    fark ducking derinliğidir (6 dB); iniş hızlı, yükseliş yavaş ("doğal yükselme"). Son 0.8 sn'de fade-out,
+    fark ducking derinliğidir (6 dB); iniş hızlı, yükseliş yavaş ("doğal yükselme"; son sözden sonra `son`). Son `cikis` sn'de fade-out,
     girişte `giris` sn fade-in (tık yok). ham stereo [n, 2] ise iz de stereodur."""
     if konusma_var:
         aktif, adim = konusma_zarfi(ses)
@@ -1298,8 +1305,8 @@ def muzik_izi(ses, n, konusma_var, ham, ara_db=MUZIK_ARA_DB, giris=MUZIK_GIRIS_F
     else:
         ref = 0.1
     iz = olcekle(ham[:n], ref * 10 ** (ara_db / 20))
-    kazanc = ducking_kazanci(ses, n, azalt_db=MUZIK_KONUSMA_DB - ara_db, atak=0.05, tutma=0.25, birakma=0.8, once=once)
-    g, f = min(n, int(giris * SR)), min(n, int(MUZIK_SON_FADE_SN * SR))
+    kazanc = ducking_kazanci(ses, n, azalt_db=MUZIK_KONUSMA_DB - ara_db, atak=0.05, tutma=0.25, birakma=0.8, once=once, son=son)
+    g, f = min(n, int(giris * SR)), min(n, int(cikis * SR))
     if g:
         kazanc[:g] *= np.linspace(0.0, 1.0, g, dtype=np.float32)
     if f:

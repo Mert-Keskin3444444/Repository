@@ -154,6 +154,12 @@ def test_4k_preset_tek_gecis_varsayilani():
     assert 'SON_PRESET = {"1080p": "slow", "4k": "medium"}' in h
 
 
+def test_kalite_iki_kodlama_yolunda_da_disaridan_verilir():
+    """Üretimde bu dosya bir kez daha kodlanır; otonom_uretim iki kayıplı kuşak birikmesin diye düşük crf ister."""
+    h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
+    assert "*_video_kodlayici(a.crf, a.preset)" in h and '"--crf", str(a.crf)' in h
+
+
 # ── Hata yönetimi (denetim): yarım çıktı bırakmaz, okunamayan girişte anlaşılır hata ──────────────
 
 def _calistir_hata(tmp_path, *arg):
