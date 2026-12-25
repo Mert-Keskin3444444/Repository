@@ -1795,10 +1795,18 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
   const benzerlik = (k) => k === TEKRAR_SOZ || k === TEKRAR_BASLIK;
   paket = { ...paket, kusurlar: [...paket.kusurlar.filter((k) => !benzerlik(k)), ...[...kusur.map(([ad]) => ad), baslikBozuk].filter(benzerlik)] };
   if ((!kusur.length && !baslikBozuk) || butce < 2000) return paket;
-  // Benzerlik ağır kusur değildir: onu giderirken finali sızdıran yanıt alınmaz, eksik finali yerine koyan yanıt eskisine benziyor diye atılmaz.
-  // Üslup kusuru (beylik açılış, dolgu) da öyle: iki dolguyu silip finali baştan söyleyen yanıt daha iyi değildir.
-  const puan = (s) => sesKusurlari(s, paket.anlatici, kurgu, konu).reduce((t, [ad, n]) => t + (ad === BEYLIK_SOZ || ad === DOLGULU ? n / 100 : n), 0);
-  const dahaIyi = (x) => puan(x) < puan(sozler) || (puan(x) === puan(sozler) && x.filter(eskisi).length < sozler.filter(eskisi).length);
+  // Önce ağır kusur, sonra eski videoya benzerlik, en son üslup (beylik açılış, dolgu) karşılaştırılır: benzerliği ya da iki dolguyu
+  // giderirken finali sızdıran yanıt alınmaz, eksik finali yerine koyan yanıt eskisine benziyor diye atılmaz.
+  const puan = (s) => {
+    const say = (uslup) => sesKusurlari(s, paket.anlatici, kurgu, konu).reduce((t, [ad, n]) => t + ((ad === BEYLIK_SOZ || ad === DOLGULU) === uslup ? n : 0), 0);
+    return [say(false), s.filter(eskisi).length, say(true)];
+  };
+  const eskiPuan = puan(sozler);
+  const dahaIyi = (x) => {
+    const yeniPuan = puan(x);
+    const k = yeniPuan.findIndex((v, i) => v !== eskiPuan[i]);
+    return k >= 0 && yeniPuan[k] < eskiPuan[k];
+  };
   // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
   const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI || ad === FINAL_YOK);
   // Final hangi sözde söylenecek? Dizi bölümünde sondan ikincide de olabilir, o zaman son söz sonraki bölümün merakıdır.
@@ -1861,7 +1869,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
           if (sizan && i === finalli) return finalsizSon(x, kurgu) && !finalsizSon(s[i], kurgu) ? s[i] : x;
           return !boy(x, i) || (agir(x, i) ? agir : boy)(s[i], i) ? x : s[i];
         });
-        const aday = (puan(sozler) >= 1 ? [tam, karma] : [karma, tam]).find(dahaIyi); // tek kusuru benzerlik ya da üslupsa sağlam cümlelere dokunulmaz
+        const aday = (eskiPuan[0] ? [tam, karma] : [karma, tam]).find(dahaIyi); // tek kusuru benzerlik ya da üslupsa sağlam cümlelere dokunulmaz
         return aday ? { s: aday } : null;
       },
     }
