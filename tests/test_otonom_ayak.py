@@ -48,6 +48,7 @@ def test_yalniz_yuruyen_insana_ve_kaydi_olan_zemine_ses():
     eylemler = ["He sprints along the wet cobblestones toward the camera.", "He pushes the heavy wooden door open with both hands.",
                 "Suddenly he turns around and sprints toward the warehouse.", "He runs along the wooden pier.", "Rain runs down the stone wall."]
     assert ayak.zeminler([prompt(e) for e in eylemler]) == ["tas", None, "tas", None, None]
+    assert ayak.zeminler([prompt(e) for e in ("He steps slowly across the stone bridge.", "He steps back from the door.")]) == ["tas", None]
     kopek = "A brown dog with a white chest. It has a red collar."
     assert ayak.zeminler([prompt(e, kahraman=kopek) for e in ("It runs along the cobblestones.", "It sits by the door.")]) == [None, None]
 
