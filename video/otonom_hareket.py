@@ -41,6 +41,7 @@ _SAHTE_HIZ = re.compile("|".join((
     r"\brunning (?:water|taps?|faucets?|shoes?|engines?|late|low|out)\b|\b(?:water|tap|faucet) running\b|\bfalling (?:snow\w*|rain|petals?|leaves|dust|light)\b",
     r"\bfall(?:s|ing)? (?:asleep|silent|still|quiet|short|apart|in love|into (?:\w+ )?(?:thought|silence|sleep|step|place|line|rhythm))\b",
     r"\bstrik(?:es|ing) (?:an? |the )(?:\w+ )?(?:match|pose|chord|note|balance|deal)\b|\bcharg(?:es|ing) (?:the|his|her|its|a) (?:\w+ )?(?:phone|battery|device|cell|lamp)\b",
+    r"\bthrow(?:s|ing)? (?:(?:both|his|her|its|their|two|small|thin) )*arms? (?:around|about)\b",                # sarılma telaşlı olmaz
     r"\bthrow(?:s|ing)? (?:(?:an?|his|her|its|their|one) )?(?:\w+ )?(?:glance|look|smile|shadows?|light|glow)\b",
     r"\bburst(?:s|ing)? (?:with|into (?:\w+ )?(?:laughter|tears|bloom|song|light))\b|\bdiv(?:es|ing) into (?:the |a |his |her )?(?:\w+ )?(?:book|work|notes|story)\b",
     r"\bfight(?:s|ing)? (?:back |off |against )?(?:the |his |her |its )?(?:heat|cold|tears|urge|fear|panic|sleep|smile|pain|exhaustion)\b",
@@ -79,7 +80,7 @@ _BOL = re.compile(r"[,.;]|\b(?:with|on|in|of|and|at|for|by|over|under|that|its|a
 _PARCA_DEGIL = set("half side sides end ends top bottom back front edge edges middle center surface size shape color pattern light hand".split())
 # Nesnenin hâlini değiştiren iş: tarifi ("a closed box", "an unlit lantern") artık doğru olmayabilir. Fiil nesnenin hemen önünde ya da
 # ardındadır: "pulling the rowboat by the broken rope" sandalı değiştirmez.
-_HAL = (r"(?:(?:un)?(?:open|lock|fold|roll|wrap|seal|cover|button|buckle|latch|plug|cork)(?:s|ed|ing)?|clos(?:es?|ed|ing)|shut(?:s|ting)?|br(?:eaks?|oken?|eaking)|"
+_HAL = (r"(?:(?:un)?lock(?:s|ed|ing)?(?! on)|(?:un)?(?:open|fold|roll|wrap|seal|cover|button|buckle|latch|plug|cork)(?:s|ed|ing)?|clos(?:es?|ed|ing)|shut(?:s|ting)?|br(?:eaks?|oken?|eaking)|"
         r"snap(?:s|ped|ping)?|(?:shatter|crack|crumple|crumble|splinter|burst|explode|collapse|melt|burn|ignite|flicker|flare|dim|empty|fill|spill|crush|smash|"
         r"split|dent|tear|rip|soak|freeze|untie|loosen|light)(?:s|es|d|ed|ing|ting|ping)|exploding|collapsing|igniting|flaring|freezing|burnt|torn|tore|lit|unlit|untying|empties|emptied|frozen|froze|"
         r"empty|(?:falls?|fell|falling|comes?|coming|came) (?:apart|off|loose)|goes (?:out|dark))")
@@ -141,20 +142,19 @@ def _eylem(metin: str) -> str:
 
 def _nesne_cumlesi(tarif: str, sahne: str, eylem: str) -> str:
     """Ana nesne klip boyunca aynı kalsın diye metne eklenen tek cümle. Adı sahnede geçmiyorsa "": karede olmayan nesne klibin içinde
-    belirmesin. Sahne nesnenin bir parçasını ya da değişen hâlini kendisi anlatıyorsa o cümle yazılır, tarif onunla çelişmesin."""
+    belirmesin. Sahnede nesnenin ya da bir parçasının hâli değişiyorsa sahnenin o cümlesi yazılır, tarif onunla çelişmesin."""
     if not tarif or not _gecer(tarif, sahne):
         return ""
     ad, _, ayrinti = tarif.partition(",")
     ad = ad.lower().split()
     parca = re.split(r"\b(?:with|its)\b", re.sub(r"\blike\b[^,.]*", "", _BOYU.sub("", ayrinti)), maxsplit=1)[1:]        # öncesi nesnenin kendisidir
     parca = {p.split()[-1].lower() for x in parca for p in _BOL.split(x) if p.strip()} - _PARCA_DEGIL - {*ad}
-    parca = "|".join(re.escape(x) for x in sorted(parca) if len(x) > 2) or "-"
-    kendi = rf"\b{re.escape(ad[-1])}(?:e?s)?\b"
-    anlatan = re.compile(rf"\b(?:the|its) (?:[\w-]+ ){{0,3}}?(?:{parca})\b|\b{_HAL}\s+(?:[\w-]+\s+){{0,4}}?{kendi}|{kendi}\s+(?:(?!(?:as|while|when|until|before|after)\b)[\w-]+\s+){{0,2}}?{_HAL}\b|"
+    kendi = rf"\b(?:{'|'.join(re.escape(x) for x in [ad[-1], *sorted(parca)])})(?:e?s)?\b"
+    degisen = re.compile(rf"\b{_HAL}\s+(?:[\w-]+\s+){{0,4}}?{kendi}|{kendi}\s+(?:(?!(?:as|while|when|until|before|after)\b)[\w-]+\s+){{0,2}}?{_HAL}\b|"
                          rf"{kendi}[^.;]*?(?:,|\band|\bthen)\s+(?:\w+ly\s+)?{_HAL}\b", re.I)
-    anlatan = next((c for c in _cumleler(_temizle(sahne)) if not _KAMERA.search(c) and anlatan.search(c)), "")
-    if anlatan:
-        return "" if anlatan in eylem else _kisalt(anlatan, GORUNUM_SOZCUK)
+    degisen = next((c for c in _cumleler(_temizle(sahne)) if not _KAMERA.search(c) and degisen.search(c)), "")
+    if degisen:
+        return "" if degisen in eylem else _kisalt(degisen, GORUNUM_SOZCUK)
     return "Key object: " + _kisalt(_BOYU.sub("", tarif), GORUNUM_SOZCUK)
 
 

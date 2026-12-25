@@ -199,7 +199,7 @@ def test_ana_nesne_klip_boyunca_ayni_kalsin_diye_yazilir(monkeypatch):
         s = [f"{bas} {kutu} {x} Waist-up medium shot, 50mm lens. {son}" for x in olaylar]
         return [oh.hareket_metni(s, tam_yer=True)[x] for x in s]
     olaylar = ("He holds the wooden box against his chest and smiles.", "He opens the wooden box and gasps.", "He looks up at the sky and waits.",
-               "He leans back. He laughs. He nods. Rain runs down the brass clasp of the box.", "He pulls it closer and shivers.")
+               "He leans back. He laughs. He nods. The box lies on the ground with its brass clasp broken.", "He pulls it closer and shivers.")
     kapali = metin(*olaylar)
     assert not any("clasp" in x or "Key object" in x for x in kapali)
     monkeypatch.setenv("MERT_NESNE_METNI", "1")
@@ -208,14 +208,20 @@ def test_ana_nesne_klip_boyunca_ayni_kalsin_diye_yazilir(monkeypatch):
     assert "Key object: the wooden box, a palm-sized closed cedar box with a brass clasp. A narrow stone street" in duran and "bread" not in duran
     # Hâli değişen, karede olmayan ya da yalnız zamirle anılan nesnenin tarifi yazılmaz; sahnenin kendi cümlesi varsa o yazılır
     assert (acilan, gorunmeyen, zamir) == (kapali[1], kapali[2], kapali[4])
-    assert "Rain runs down the brass clasp of the box. A narrow stone street" in anlatan and "Key object" not in anlatan
+    assert "The box lies on the ground with its brass clasp broken. A narrow stone street" in anlatan and "Key object" not in anlatan
 
 
 def test_nesnenin_hali_nesnenin_kendi_isidir():
     kutu = "the wooden box, a palm-sized closed cedar box with a brass clasp and a carved lid."
     for x in ("He slides the wooden box open.", "The box falls and bursts apart.", "The box slips from his hands, cracking on the stone.", "Its lid snaps shut.",
-              "He stares at the empty box."):
+              "He stares at the empty box.", "He breaks the old brass clasp."):
         assert oh._nesne_cumlesi(kutu, f"{x} Close-up, focus on the box.", "") in (x, ""), x
     for x in ("He carries the box across the bridge while the wind tears the flags.", "He runs with the box as rain breaks over the roofs.",
-              "He pulls the box behind him by the short broken rope."):
+              "He pulls the box behind him by the short broken rope.", "He turns the box and the brass clasp glints.",
+              "He waits, eyes locked on the box."):
         assert oh._nesne_cumlesi(kutu, x, x) == f"Key object: {kutu}", x
+
+
+def test_sarilan_kisi_acele_etmez():
+    assert not oh._hizli("The old baker throws both arms around her neck and she hugs her back.")
+    assert oh._hizli("He throws the rope across the gap.") and oh._hizli("She throws herself over the wall.")
