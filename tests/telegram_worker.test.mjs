@@ -1042,6 +1042,30 @@ test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şe
   assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
 });
 
+test("tilki senaryosu: uğruna koşulan anne görünür, final ana mekânda kalır, donuk açılış ve tarife sızan talimat yakalanır", async () => {
+  // Yerelde yazılan senaryonun gerçek konusu ve cümleleri.
+  const TILKI = "A small fox kit with soft ginger fur, tiny white-tipped paws, large amber eyes and a bushy tail with a white tip";
+  const DUNYA = "The dried riverbed is a vast expanse of cracked ochre mud and jagged grey stones. The last small puddle of murky water lies on the left, a cluster of withered grey shrubs stands on the right under a pale hazy gold sky at midday";
+  const calistir = (degistir, konu) => uret((p) => { p.karakter = TILKI; p.dunya = DUNYA; degistir(p); }, konu);
+  const ANNELI = "Küçük tilki, kuruyan nehir yatağındaki son su birikintisine annesine su taşımak için yarışır";
+  assert.match((await calistir(() => {}, ANNELI)).son, /konudaki kişi \(mother\) hiçbir sahnede görünmüyor/);
+  assert.doesNotMatch((await calistir((p) => { p.sahneler[2].prompt = `It runs to the adult vixen lying in the shade. ${p.sahneler[2].prompt}`; }, ANNELI)).son, /konudaki kişi/);
+  for (const konu of ["Küçük kız annesinin mektubunu fırtınada taşır", "Adam ölen babasına verdiği sözü tutar", "Babası kaptan olan kız dümene geçer", "Genç anne yangında kapıyı kırar"]) assert.doesNotMatch((await uret(() => {}, konu)).son, /konudaki kişi/, konu);
+
+  // Yer alanı suyun geldiği yeri anlatıyor, sahne ise ana mekânda: finalde nehir yatağı kaybolmaz. Uzaktan görünen ana mekân sayılmaz.
+  const son = async (cumle, yer) => (await calistir((p) => { p.sahneler[2].yer = yer; p.sahneler[2].prompt = `${p.sahneler[2].prompt} ${cumle}`; })).is.sahne_promptlari[2];
+  assert.match(await son("The riverbed is now transformed by the sudden spring.", "Elsewhere, in the cool wet mud beneath the surface"), /The dried riverbed is a vast expanse/);
+  assert.doesNotMatch(await son("The riverbed is a thin line far below.", "Elsewhere, high above the clouds in the open sky"), /The dried riverbed is a vast expanse/);
+
+  for (const c of ["It lies motionless, but the sand beneath its belly begins to vibrate and ripple rhythmically.", "It freezes as dozens of shadows emerge from the dunes, surrounding it from all sides."])
+    assert.match((await calistir((p) => { p.sahneler[1].prompt = `${c} Fine dust hangs in the hot air over the cracked mud. Medium profile shot, eye-level, slow push-in.`; })).son, /hareketsiz sahne/, c);
+  assert.doesNotMatch((await calistir((p) => { p.sahneler[1].prompt = `It pauses, then drags the leaf over the stones. ${p.sahneler[1].prompt}`; })).son, /hareketsiz sahne/);
+
+  const { is } = await calistir((p) => { p.karakter = `${TILKI}, a cyan silk scarf tied around its neck, providing the only saturated color in the dusty environment`; });
+  assert.match(is.sahne_promptlari[0], /a cyan silk scarf tied around its neck\. /);
+  assert.doesNotMatch(is.sahne_promptlari[0], /providing|saturated/);
+});
+
 test("kahraman hedefin dünyada yazıldığı yana gider", async () => {
   // Yerelde yazılan dağcı senaryosu: mağara ağzı sağda, ip "from right to left toward the dark cavern entrance" savruluyordu.
   const DUNYA = "A jagged ice field of translucent blue ice and hard packed white snow, a massive snow overhang and tall ice towers on the left, the dark cavern entrance stands on the right. Freezing wind stirs fine snow dust on the ground at dusk";
