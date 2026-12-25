@@ -127,18 +127,22 @@ def _eylem(metin: str) -> str:
     return " ".join(c[i] for i in sorted(secilen))
 
 
-def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False) -> str:
+def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_yer: bool = False) -> str:
     """Kahraman dönünce giysisi ve yüzü, kamera dönünce yer değişmesin diye: giysi (yoksa ilk cümle), göz ve saç, ikinci kişi, tek yer cümlesi.
-    Yalnız bir eşyayı gösteren ayrıntı planında kişiler yazılmaz: karede olmayan adam klibin içinde belirmesin."""
+    Yalnız bir eşyayı gösteren ayrıntı planında kişiler yazılmaz: karede olmayan adam klibin içinde belirmesin.
+    tam_yer: yerin bütün cümleleri yazılır (ayrıntı planı dışında)."""
     c = _cumleler(kahraman)
     kisi = [x for x in c if _GIYSI.search(x)][:1] or c[:1]
     if c and c[0] not in kisi and (_YAPAY.search(c[0]) or not _INSAN.search(c[0])):
         kisi.insert(0, c[0])
     kisi += [x for x in c if _YUZ.search(x) and x not in kisi][:1]
     aday = [x for x in c[1:] if x not in kisi and not _GIYSI.search(x) and not _YUZ.search(x) and not re.match(r"(?:He|She|It|They|His|Her|Its|Their)\b", x)]
-    yer = _cumleler(yer)[0] if yer else next((x for x in aday if _YER.search(x)), aday[0] if aday else "")
+    if tam_yer and not ayrinti:
+        yerler = _cumleler(yer) if yer else aday
+    else:
+        yerler = _cumleler(yer)[:1] if yer else [x for x in aday if _YER.search(x)][:1] or aday[:1]
     kisi = [] if ayrinti else kisi + ([f"Second character: {ikinci}"] if ikinci else [])
-    return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + ([_kisalt(yer, YER_SOZCUK)] if yer else []))
+    return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + [_kisalt(x, YER_SOZCUK) for x in yerler])
 
 
 def _ozne(kahraman: str) -> re.Pattern:
@@ -209,10 +213,10 @@ def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[
     return kahraman, bas, ozel, son, yerler
 
 
-def hareket_metni(sahneler: list[str], kare: bool = True) -> dict[str, str]:
+def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False) -> dict[str, str]:
     """{worker'ın sahne metni: Wan'a gidecek metin}: eylem, tempo, stil, kahraman, ikinci kişi ve yer.
     İlk karesi olmayan sahnede (kare=False) görünüm yalnız metinde yazılıdır: hiçbir cümle düşmez, yavaşlatan sözler çıkar,
-    tempo eklenir. Metin parçalara ayrılamazsa da böyledir."""
+    tempo eklenir. Metin parçalara ayrılamazsa da böyledir. tam_yer: yer tek cümleyle değil bütün cümleleriyle yazılır (Kandinsky)."""
     farkli = list(dict.fromkeys(sahneler))
     kahraman, bas, ozel, son, yerler = sahneleri_ayir(farkli)
     kisiler = ikinci_ayir(farkli)[1]
@@ -227,5 +231,5 @@ def hareket_metni(sahneler: list[str], kare: bool = True) -> dict[str, str]:
             continue
         eylem = _eylem(eylem)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
-        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer, ayrinti)) if x)
+        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer, ayrinti, tam_yer)) if x)
     return sonuc

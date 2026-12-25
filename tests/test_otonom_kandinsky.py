@@ -183,6 +183,48 @@ def test_isler_uzun_sahneyi_surdurur_ve_ozet_girdiye_baglidir(tmp_path):
     assert isler[0]["yol"] != yap()[0]["yol"]
 
 
+def test_son_kare_sahnenin_son_parcasina_gider(tmp_path):
+    """Uzun sahnede yalnız son parça son karede biter; son karesiz işin dosya adı (yarım işin devamı) değişmez."""
+    yollar = _kareler(tmp_path)
+    liste = tmp_path / "kareler.json"
+
+    def yap(**ek):
+        liste.write_text(json.dumps({"kareler": yollar, **ek}))
+        return k.isler_yap(PROMPT, 4, str(liste), 7, "is1", str(tmp_path))
+    eski = yap()
+    assert yap(sonlar=[None, None]) == eski and not any(i["son"] for i in eski)
+    son = str(tmp_path / "son.png")
+    Path(son).write_bytes(b"s")
+    isler = yap(sonlar=[son, None])
+    assert [i["son"] for i in isler] == [None, son, None, None] and isler[0]["yol"] != eski[0]["yol"]
+
+
+def test_dunya_tarifi_son_karesiz_parcada_tam_yazilir(tmp_path):
+    """Tek cümle gidince kamera dönen klipte görünmeyen yeri model uydurdu; son kareli parçada kısa metin yeter."""
+    bas = ("A young fox with orange fur. It wears a green scarf. A wide wheat field with one dirt path. A windmill stands on the left. "
+           "Clear summer night, a big pale moon.")
+    prompt = " ||| ".join(f"{bas} {e} Wide shot, 35mm lens. 3D animated look." for e in ("The fox runs along the path.", "The fox sits on the path."))
+    yollar = _kareler(tmp_path)
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar, "sonlar": [None, yollar[0]]}))
+    ilk, ikinci = (i["metin"] for i in k.isler_yap(prompt, 2, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path)))
+    for c in ("wheat field", "windmill stands on the left", "pale moon"):
+        assert ilk.count(c) == 1
+    assert "wheat field" in ikinci and "windmill" not in ikinci
+    assert "building" not in ilk + ikinci
+
+
+def test_ikinci_deneme_son_karesizdir(tmp_path, monkeypatch, kurulu):
+    monkeypatch.setattr(k.time, "sleep", lambda _: None)
+    yollar, sonlar = _kareler(tmp_path), []
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar, "sonlar": [None, yollar[0]]}))
+
+    def calistir(cmd, *_):
+        sonlar.append([bool(i["son"]) for i in json.loads(Path(cmd[cmd.index("--isler") + 1]).read_text())])
+        return 1, "düştü"
+    assert k.uret(PROMPT, 2, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path), str(tmp_path), calistir, []) == []
+    assert sonlar == [[False, True], [False, False]]
+
+
 def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):
     """Hızlı, sakin ve sabit kameralı sahne: hepsinde mekân cümlesi bir kez geçer, Wan'ın kamera sözü kalmaz, eylem değişmez."""
     import otonom_hareket as h
@@ -194,7 +236,7 @@ def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):
     isler = k.isler_yap(prompt, 3, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))
     for i, m in zip(isler, wan.values()):
         assert i["metin"].count(k.MEKAN) == 1 and h.KAMERA_TEMPO not in i["metin"]
-        assert i["metin"].replace(k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "")
+        assert i["metin"].replace(k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "")        # yer tarifi yok: tam metin de aynıdır
 
 
 class _Tensor:
@@ -241,3 +283,20 @@ def test_parca_wan_ile_ayni_surede_yarim_is_kaldigi_yerden(tmp_path, capsys):
     with pytest.raises(RuntimeError, match="97 kare"):
         k.ciz(isler, lambda: boru)
     assert not Path(isler[2]["yol"]).exists()
+
+
+def test_iki_kareli_parcada_resim_yolu_verilmez(tmp_path, monkeypatch):
+    """RESIM_YOLU yalnız ilk kareyle çizer: onunla birlikte verilen son kare modele ulaşmazdı."""
+    pytest.importorskip("PIL")
+    import otonom_kandinsky_hiz
+    monkeypatch.setattr(otonom_kandinsky_hiz, "metinleri_kodla", lambda *_: True)
+    monkeypatch.setattr(u.render, "video_yaz", lambda *_: None)
+    cagri = []
+
+    def pipe(**kw):
+        cagri.append(kw)
+        return types.SimpleNamespace(frames=[_Tensor(np.zeros((3, 121, 16, 16), np.uint8))], audio=None)
+    k.ciz([{"metin": "m", "kare": "a.png", "son": son, "tohum": 1, "yol": str(tmp_path / f"{i}.mp4")} for i, son in enumerate(["b.png", None])],
+          lambda: pipe)
+    assert cagri == [{"text": "m", "seed": 1, "image": [["a.png", "b.png"]]},
+                     {"text": "m", "seed": 1, "image": "a.png", "visual_cond_scheme": k.RESIM_YOLU}]

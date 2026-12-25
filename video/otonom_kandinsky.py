@@ -31,8 +31,9 @@ AYAR = ("rtx-4090", "pro-distill", "int8")
 # Resimden video için eğitilen yol. Varsayılanında damıtılmış model resmi yok sayıp metinden çizer.
 RESIM_YOLU = "tail_cond_first_frame"
 # Kandinsky zaten gerçek hızda oynar. Wan için yazılan "kamera eylemle gider" sözü onda kamerayı gezdirip mekânı yeniden çizdiriyordu.
-MEKAN = (" The place never changes: every building, door and object in the background stays exactly where it is and looks the same "
-         "from start to end.")
+# Bu sözde eşya adı geçmez: "every building, door and object" yazınca boş buğday tarlasının iki kenarından evler girdi. Söz çıkıp
+# dünya tarifi tam yazılınca aynı kare ve tohumla ev kalmadı (25 Aralık).
+MEKAN = " The place never changes: everything in the background stays exactly where it is and looks the same from start to end."
 KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
 KARE, FPS = 121, 24             # Wan parçalarıyla aynı: son kare devam için ayrılır, 120 kare = 5 sn
 
@@ -84,25 +85,32 @@ def onden_oku(cizim_agi: bool) -> None:
 
 
 def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str) -> list[dict]:
-    """Parça başına {metin, kare, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
-    kare None ise parça bir önceki parçanın son karesinden sürer."""
+    """Parça başına {metin, kare, son, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
+    kare None ise parça bir önceki parçanın son karesinden sürer. son: sahnenin son parçası bu karede biter; yoksa None."""
     import otonom_hareket
     import otonom_render as render
 
     promptlar = render.parca_promptlari(prompt, parca)
-    metin = {p: mekani_sabitle(m) for p, m in otonom_hareket.hareket_metni(promptlar).items()}
-    cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))["kareler"]
-    ilk = [cizim[s] for s in render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)]
-    kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk]
-    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, [metin[p] for p in promptlar], kaynak, tohum]).encode()).hexdigest()[:8]
-    return [{"metin": metin[p], "kare": None if i and promptlar[i - 1] == p else k, "tohum": tohum + i,
+    # Kamera ilk karede görünmeyen yere dönünce model orayı uydurur. Son kare mekânı kendisi sabitler; onsuz parçada dünya tarifinin
+    # tamamı yazılır. İkisi birden verilince elde fazladan parça çıktı.
+    kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t) for t in (False, True))
+    cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))
+    sahne = render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)
+    ilk = [cizim["kareler"][s] for s in sahne]
+    sonlar = cizim.get("sonlar") or [None] * len(cizim["kareler"])
+    son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
+    metin = [mekani_sabitle((kisa if s else tam)[p]) for p, s in zip(promptlar, son)]
+    kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
+    ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum]).encode()).hexdigest()[:8]
+    return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
              "yol": os.path.abspath(os.path.join(out_dir, f"otonom_chunk_{etiket}_{ozet}_{i:02d}.mp4"))}
             for i, (p, k) in enumerate(zip(promptlar, ilk))]
 
 
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
          indir: bool = False, sesi_bekle=lambda: None) -> list[str]:
-    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri çizer; yine olmazsa boş liste (iş Wan ile sürer).
+    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri, son kare vermeden çizer; yine olmazsa boş liste
+    (iş Wan ile sürer).
     indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez.
     sesi_bekle: aynı kartta okunan sesin bitmesini bekler. Metin modeli (16 GB) sesle (9 GB) karta sığar, onun işi ses sürerken biter;
     çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar."""
@@ -122,6 +130,7 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
             return yollar
         notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:
+            Path(liste).write_text(json.dumps([{**i, "son": None} for i in isler]), encoding="utf-8")
             bekleyen.join()             # sesle yan yana sığmadıysa ikinci deneme kartı boş bulsun
             time.sleep(10)
     return []
@@ -180,7 +189,9 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     for n, i in enumerate(eksik, 1):
         no = isler.index(i)
         kare = i["kare"] or isler[no - 1]["yol"] + ".son.png"
-        cikti = pipe(text=i["metin"], image=kare, seed=i["tohum"], visual_cond_scheme=RESIM_YOLU)
+        # İki kareyle model kendi yolunu seçer (ilk ve son kare); RESIM_YOLU yalnız ilk kare içindir
+        kaynak = {"image": [[kare, i["son"]]]} if i.get("son") else {"image": kare, "visual_cond_scheme": RESIM_YOLU}
+        cikti = pipe(text=i["metin"], seed=i["tohum"], **kaynak)
         c = cikti.frames[0].permute(1, 2, 3, 0).cpu().numpy()         # (3, T, H, W) -> (T, H, W, 3), uint8
         if len(c) != KARE:
             raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
