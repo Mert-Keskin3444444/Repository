@@ -969,6 +969,20 @@ test("sahne metnine kopyalanan kahraman, eşya ve ikinci kişi tarifi adına ine
   assert.match(c, /He runs past the shepherd boy toward the gate/);
 });
 
+test("özne olmayan kahramanın tarifi nesne ve iyelik zamirine iner: \"knocks he over\" yazılmaz", async () => {
+  const { is } = await uret((p) => {
+    p.karakter = "A tall gaunt man in his late forties with pale blue eyes, short grey hair, a heavy navy blue raincoat and brown leather boots";
+    const k = "a" + p.karakter.slice(1);
+    p.sahneler[0].prompt = `A tall wave knocks ${k} over the railing. ${p.sahneler[0].prompt}`;
+    p.sahneler[1].prompt = `The wet rope slips from ${k}'s hand. ${p.sahneler[1].prompt}`;
+    p.sahneler[2].prompt = `The pier falls as ${k} jumps over the gap. ${p.sahneler[2].prompt}`;
+  });
+  const [a, b, c] = is.sahne_promptlari;
+  assert.match(a, /knocks him over the railing/);
+  assert.match(b, /slips from his hand/);
+  assert.match(c, /falls as he jumps over the gap/);
+});
+
 test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; rengi yazılmayan evlere renk adı verilir", async () => {
   const yerli = async (dunya, metin, yer = "") => {
     const { is } = await uret((p) => {

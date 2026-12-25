@@ -1427,11 +1427,20 @@ const zamiri = (tarif) => {
   if (ERKEK.test(bas) || /\b(?:boy|he|his)\b/i.test(tarif)) return "he";
   return insanMi(tarif) ? `the ${kahramanAdlari(tarif)[0] || "person"}` : "it";
 };
+const ZAMIR_HALI = { he: ["him", "his"], she: ["her", "her"], it: ["it", "its"] };
 function tarifiKisa(metin, tarif, ad) {
   const govde = tekSatir(tarif).replace(/[.,\s]*$/, "").replace(/^(?:an?|the)\s+/i, "");
   if (kelimeSay(govde) < 5) return metin;
   const kacis = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return metin.replace(new RegExp(`(?:${kacis(ad)},\\s+)?\\b(?:an?|the)\\s+${kacis(govde)}(?:,(?=\\s+[a-z]))?`, "gi"), (x, yer) => (/(?:^|[.!?]\s+)$/.test(metin.slice(0, yer)) ? ad[0].toUpperCase() + ad.slice(1) : ad));
+  const [nesne, iyelik] = ZAMIR_HALI[ad] || [ad, `${ad}'s`];
+  return metin.replace(new RegExp(`(?:${kacis(ad)},\\s+)?\\b(?:an?|the)\\s+${kacis(govde)}(['’]s\\b)?(?:,(?=\\s+[a-z]))?`, "gi"), (x, ait, yer) => {
+    const once = metin.slice(0, yer);
+    const basta = /(?:^|[.!?]\s+)$/.test(once);
+    // "A wave knocks he over" olmasın: cümlenin ya da yan cümlenin öznesi değilse nesne hâli yazılır.
+    const ozne = basta || (/(?:,|\b(?:while|as|when|and|then|where|until|before|after|because|so|but))\s+$/i.test(once) && /^\s+(?:\w+ly\s+)?\w+s\b/.test(metin.slice(yer + x.length)));
+    const y = ait ? iyelik : ozne ? ad : nesne;
+    return basta ? y[0].toUpperCase() + y.slice(1) : y;
+  });
 }
 
 function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
