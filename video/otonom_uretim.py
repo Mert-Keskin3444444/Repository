@@ -605,7 +605,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     w, h = hedef_boyut(coz, dikey)
     ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]
-    notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca)))
+    notlar.append(oa.miks_yaz(satirlar, yer, ruh, kesmeler, ses_wav, tohum, render.parca_promptlari(prompt, parca), parcalar))
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hiza_isi.result()) if hiza_isi else []
     stil, renk_ = altyazi_stili.stil_sec(altyazi, ruh)
     altyazi_stili.yaz(kelimeler, w, h, os.environ.get("MERT_WATERMARK", "SessizKazanç").strip(), yer.sure, ass, stil, renk_)
