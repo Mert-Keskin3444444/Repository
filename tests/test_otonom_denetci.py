@@ -66,7 +66,11 @@ def test_kisi_sayisi_yalniz_kesin_bilinince_sorulur(bas, ozel, ikinci, soru):
     ("An old fisherman with his grandson beside him. A pier.", "He pulls the rope."),
     *((f"{ADAM}. {DUNYA}.", x) for x in (
         "He carries an old man out of the smoke.", "The kidnapper drags the bag past him.", "He sees her at the end of the pier.",
-        "A hand grabs his sleeve from the dark.", "He throws the ball to a dog walker."))])
+        "A hand grabs his sleeve from the dark.", "He throws the ball to a dog walker.",
+        "He runs from the policemen.", "The villain blocks the pier.", "He runs past the wizard.", "The postman waves.",
+        "He overtakes a cyclist.", "The others wait at the gate.", "Two strangers stare at him.", "He meets his double in the fog.",
+        *(f"He runs past the {x}." for x in ("family", "guards", "guide", "bishop", "landladies", "boss", "witnesses", "heroes", "passersby", "stepmother",
+                                             "school girls", "goldsmith", "deputies", "wives", "chess player", "teammates"))))])
 def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
     # Sorulsaydı sağlam kare boşuna dört kez çizilir, kişisi eksik olan aday öne geçerdi
     assert not {"kisi", "el"} & set(_turler(bas, ozel))
@@ -75,9 +79,25 @@ def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
 @pytest.mark.parametrize("bas,ozel", [
     (f"A young firefighter with a soot-streaked face. {DUNYA}.", "He wipes the rain from his face."),
     (f"A tired courier in a yellow helmet. {DUNYA}.", "He drops the hammer beside the red door."),
-    (f"A woman in her thirties with red hair. She wears a green apron. {DUNYA}.", "She climbs the ladder to the tower.")])
+    (f"A woman in her thirties with red hair. She wears a green apron. {DUNYA}.", "She climbs the ladder to the tower."),
+    # Çoğul eşya, "her" ve fiil kişi değildir; adı mesleği olan kahraman insandır
+    *((f"A young woman with red hair. She wears a green coat with trousers and boots. {DUNYA}.", x) for x in (
+        "She runs past the shutters as the camera tracks her.", "She stops at a sheer cliff, the tension in her shoulders easing.",
+        "She ducks while the bulb flickers.", "She jumps between the boulders of a Victorian garden.",
+        "She reaches the other side of the bridge.", "She pushes a painted green door.", "She bursts through the double doors.",
+        "She guides the boat past the rocks.", "She judges the distance and jumps a couple of steps.", "She holds the rope in the crook of her arm.",
+        "She freezes as a police siren wails.")),
+    (f"A knight in battered steel armour with a red cloak. {DUNYA}.", "He raises the sword."),
+    *((f"{x} with a soot-streaked face. {DUNYA}.", "He runs along the wall.") for x in (
+        "A young surgeon", "An old wizard", "A tired policeman", "A 40-year-old photographer"))])
 def test_tek_kahramanda_sayi_sorulur(bas, ozel):
     assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)}
+
+
+@pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
+                                 "A wizard's pointed hat with a silver star"])
+def test_insan_olmayan_kahramanda_sayi_sorulmaz(bas):
+    assert not d.ana_sorulari(f"{bas}. {DUNYA}.")
 
 
 def test_ayak_yalniz_gorunecekse_ve_bos_ayakkabi_yoksa_sayilir():
