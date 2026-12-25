@@ -1483,6 +1483,33 @@ test("07vl8b6t videosundaki kusurlar: kahramansız dalga sahnesi ve sokak tarifi
   assert.match(await uret("A tired astronaut in a scratched white suit with an orange visor, grey gloves and a small blue flag patch", SOKAK, DALGA), /eylemi olmayan/);
 });
 
+test("ana mekânı yeniden yazan yer alanı ana mekânın kendisidir; editörün yarıda kestiği tarif tam hâliyle kalır", async () => {
+  const KULUBE = "Interior of a small wooden lighthouse cottage, rough timber walls, stone floor, a heavy oak door on the left, a stone fireplace on the right at night";
+  const ODA = "Inside the small round lantern room of the lighthouse, tall panes in iron frames, one massive glass lens";
+  const uret = async (yerler, dunya, duzelt = (x) => x) => {
+    const p = { ...paket(yerler.length), dunya };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, yer: yerler[i] }));
+    const b = kur({ groq: (g) => (editor(g) ? duzelt(structuredClone(p)) : p) });
+    await b.dokun("/uret kapı");
+    return { yer: b.kuyruk()[0].sahne_promptlari.map((x) => x.split(". ")[1]), metin: b.son().text };
+  };
+  // Gerçek modelin yazdığı: kulübedeki sahneler kapısını ve ocağını kaybediyor, "ana mekâna hiç dönmüyor" diye boşuna düzelttiriliyordu.
+  const a = await uret(["", ODA, "Inside the small wooden lighthouse cottage, rough timber walls, stone floor"], KULUBE);
+  assert.deepEqual([a.yer[0], a.yer[2]], [KULUBE, KULUBE]);
+  assert.match(a.yer[1], /^Inside the small round lantern room of the lighthouse, tall panes/);
+  assert.doesNotMatch(a.metin, /ana mekâna hiç/);
+  // Dışarıdan görünen kulübenin içi başka yerdir; iskelenin altındaki deniz de iskele değildir.
+  const disi = await uret(["", "Inside the small wooden cabin, plank walls and an iron stove", ""], "A small wooden cabin on a frozen lake at night, snow-covered pines, one brass lamp by the door");
+  assert.match(disi.yer[1], /^Inside the small wooden cabin, plank walls/);
+  const kisa = await uret(["", ODA, ""], KULUBE, (p) => {
+    p.sahneler[1].yer = "Inside the small round lantern room of the lighthouse";
+    p.dunya = "Interior of a small wooden lighthouse cottage, rough timber walls";
+    return p;
+  });
+  assert.equal(kisa.yer[0], KULUBE);
+  assert.match(kisa.yer[1], /tall panes in iron frames, one massive glass lens/);
+});
+
 test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı yer aynı cümleyle geçer, hikâye ana mekânda başlar", async () => {
   const ODA = "Inside the small round lantern room at the top of the old lighthouse, tall panes in iron frames, one massive glass lens.";
   const uret = async (yerler, ek = {}) => {

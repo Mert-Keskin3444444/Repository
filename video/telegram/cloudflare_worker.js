@@ -615,7 +615,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, anaMekan, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
@@ -894,6 +894,15 @@ const suYeri = (sahne, dunya, karakter, ikinci) => {
   if (!yan || /\bflooded\b/i.test(dunya) || !sudaMi(sahne, karakter, ikinci)) return "";
   return `Elsewhere, out in the open ${dunya.match(/\b(?:sea|river|lake)\b/i)?.[0].toLowerCase() || "water"} ${yan}, ${/\b(?:storm\w*|waves?|rough|choppy)\b/i.test(dunya) ? "steep choppy waves and white foam" : "water"} all around`;
 };
+// Model ana mekânı yer alanına yeniden yazıyor ("Inside the small wooden lighthouse cottage"): öyle kalırsa o sahneler odanın kapısını ve
+// ocağını kaybeder, arka plan sahneden sahneye değişir. İçerisi yalnız "Interior of" diye başlayan dünyanın kendisidir.
+const YER_ADI = /[,;:.]|\s(?:with|in|on|at|by|near|beside|outside|above|below|under|behind|overlooking|where|that|surrounded|filled|lit|carved|built|perched|during)\s/i;
+const yerAdi = (x) => new Set(x.replace(YER_BASI, "").replace(/^(?:the\s+|an?\s+)?interior\s+of\s+/i, "").replace(/^(?:in|on|at)\s+/i, "").split(YER_ADI)[0].toLowerCase().match(/(?!(?:the|and)\b)\b[a-z]{3,}/g) || []);
+const anaMekan = (yer, dunya) => {
+  if (/^inside\b/i.test(yer) && !/^(?:the\s+|an?\s+)?interior\b/i.test(dunya)) return false;
+  const [y, d] = [yerAdi(yer), yerAdi(dunya)];
+  return y.size > 1 && [...y].every((k) => d.has(k));
+};
 function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
@@ -914,6 +923,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinci) {
     if (!i || sahneler.length < 3 || kelimeSay(govde) < 3) return "";
     const disari = /^elsewhere/i.test(ham) || (!YER_BASI.test(ham) && !IC_MEKAN.test(ham) && !IC_DUNYA.test(ham));
     const yer = `${disari ? "Elsewhere, " : "Inside "}${govde.replace(/^(The|An?)\b/, (a) => a.toLowerCase())}`;
+    if (anaMekan(yer, dunya)) return "";
     const k = kelimeler(yer);
     const ayni = bilinen.find((b) => {
       const kb = kelimeler(b);
@@ -1551,7 +1561,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   bak((x) => cumlele(x)[0]?.match(GORUNMEZ), "görüntüde gösterilemeyen koku veya ses");
   bak((x) => x.match(OKUNAN), "okunacak yazı veya rakama dayanan sahne (model yazı çizemez, olayı nesne ve hareketle göster)");
   if (yapay) bak((x) => x.match(TER), "robotta ter veya insan derisi");
-  if (anaYok) kusurlar.push("hikâye ana mekâna hiç dönmüyor");
+  if (anaYok) kusurlar.push(ANA_YOK);
   if (["amac", "engel", "donus", "final"].some((k) => tekSatir(p?.kurgu?.[k]).length < 5)) kusurlar.push("olay örgüsü eksik");
   if (hayvan) {
     if (/\byears?[- ]old\b/i.test(karakter)) kusurlar.push("hayvana insan yaşı yazılmış");
@@ -1577,21 +1587,35 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
 
 // Editörün yazmayı unuttuğu alan silinmiş sayılmaz: "ara" düşünce yakın plan, "nesne" düz ada dönünce eşyanın tarifi bütün
 // sahnelerden sessizce kayboluyordu. Anlatıcıyı editör değiştiremez: sözler o sesin hızına göre yazıldı.
+// Editör dokunmaması gereken tarifin yalnız başını geri yollayabiliyor: "tall panes in iron frames, one massive glass lens" düşünce fener
+// odası her sahnede başka çizilir. Baştan kesilmiş metin düzeltme değildir, eskisi kalır.
+const kesilmis = (yeni, eski) => {
+  const [y, e] = [yeni, eski].map((x) => tekSatir(x).replace(/[.,;\s]+$/, ""));
+  return y.length > 0 && y.length < e.length && e.startsWith(y);
+};
+const uzunu = (yeni, eski) => (kesilmis(yeni, eski) ? eski : yeni);
 const eksigiTamamla = (p, ham) => ({
   ...ham,
   ...p,
+  karakter: uzunu(p?.karakter ?? ham.karakter, ham.karakter),
+  dunya: uzunu(p?.dunya ?? ham.dunya, ham.dunya),
   anlatici: ham.anlatici,
   baslik: temizBaslik(p?.baslik).length < BASLIK_ENAZ ? ham.baslik : p.baslik,
   aciklama: temizAciklama(p?.aciklama).length < ACIKLAMA_ENAZ ? ham.aciklama : p.aciklama,
   ilk_yorum: tekSatir(p?.ilk_yorum).length < YORUM_ENAZ ? ham.ilk_yorum : p.ilk_yorum,
-  nesne: p?.nesne?.tarif ? p.nesne : ham.nesne,
-  ikinci: p?.ikinci?.tarif ? p.ikinci : ham.ikinci,
-  sahneler: (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => ({ ...ham.sahneler[i], ...x, ara: x?.ara || ham.sahneler[i]?.ara })),
+  nesne: p?.nesne?.tarif ? { ...p.nesne, tarif: uzunu(p.nesne.tarif, ham.nesne?.tarif) } : ham.nesne,
+  ikinci: p?.ikinci?.tarif ? { ...p.ikinci, tarif: uzunu(p.ikinci.tarif, ham.ikinci?.tarif) } : ham.ikinci,
+  sahneler: (Array.isArray(p?.sahneler) ? p.sahneler : []).map((x, i) => {
+    const eski = ham.sahneler[i];
+    return { ...eski, ...x, prompt: uzunu(x?.prompt ?? eski?.prompt, eski?.prompt), yer: uzunu(x?.yer ?? eski?.yer, eski?.yer), ara: x?.ara || eski?.ara };
+  }),
 });
 
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
 // Kusuru olduğu gibi söylemek yetmiyor: sahnesi, tutan sözcük ve nasıl giderileceği de yazılır.
+const ANA_YOK = "hikâye ana mekâna hiç dönmüyor";
 const COZUM = {
+  [ANA_YOK]: 'son sahne ile ortadaki bir sahne dunya\'nın anlattığı yerde geçsin, yer alanları "" olsun ve prompt\'ları oranın eşyasını ansın',
   "kahramanın eylemi olmayan sahne": 'prompt\'un ilk cümlesinin öznesi kahraman olsun ("He", "She" ya da "It") ve bütün bedeniyle yaptığı işi anlatsın; nesne ya da beden parçası özne olmasın',
   "hareketsiz sahne": "ilk cümlede kahraman bütün bedeniyle süren, görünür bir iş yapsın",
   "sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor": 'olay içerideyse yer alanını "Inside" ile başlayan tek cümleyle doldur, dışarıdaysa o sözcüğü kullanma',
@@ -1902,7 +1926,7 @@ async function goruntuyuDuzelt(env, ham, konu, ayar, paket, butce, iz, modeller)
           ikinci: p?.ikinci?.tarif ? p.ikinci : ham.ikinci,
           sahneler: ham.sahneler.map((x, i) => {
             const y = yeni.find((k) => Number(k.no) === i + 1);
-            return y ? { ...x, prompt: tekSatir(y.prompt).length > 30 ? y.prompt : x.prompt, yer: typeof y.yer === "string" && kusur.some((k) => YER_KUSURU.test(k)) ? y.yer : x.yer } : x;
+            return y ? { ...x, prompt: tekSatir(y.prompt).length > 30 ? y.prompt : x.prompt, yer: typeof y.yer === "string" && kusur.some((k) => YER_KUSURU.test(k) || k === ANA_YOK) ? uzunu(y.yer, x.yer) : x.yer } : x;
           }),
         };
         const x = paketDogrula(tam, ayar.sahne, paket.stil, konu);
