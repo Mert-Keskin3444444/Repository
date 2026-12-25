@@ -66,6 +66,8 @@ _GIYSI = re.compile(r"\b(?:wears?|wearing|dressed|clad)\b", re.I)
 _INSAN = re.compile(r"\b(?:man|woman|boy|girl|child|male|female|person|lady|guy|teenager|men|women|father|mother|worker|soldier|knight|king|queen)\b", re.I)
 _YAPAY = re.compile(r"\b(?:android|robot\w*|cyborg|humanoid|mechanical|creature|alien)\b", re.I)
 _YUZ = re.compile(r"\b(?:eyes?|hair|beard)\b", re.I)
+_YUZUN = re.compile(r"\b(?:face|eyes?|\w*eyed|beard|mou?stache|stubble|freckles?|wrinkles?|cheeks?|cheekbones|jaw|jawline|nose|lips?|(?:eye)?brows?|smile|muzzle|snout|beak)\b", re.I)
+_YUZ_DISI = re.compile(r"\b(?:hair\w*|braids?|bun|wears?|wearing|dressed|clad|coat|jacket|cloak|cape|hood|hat|cap|scarf|shirt|dress|mane|fur|feathers?|scales|shell|wings?)\b", re.I)
 # Kahramanı anlatan ama eylem taşımayan cümle: "Wears a ...", "His hair is ...", "He has ...", "She is a ..." ("He is running" değil)
 _TARIF = re.compile(r"(?:His|Her|Its|Their|Wears|Wearing|Dressed|Has)\b", re.I)
 _DURUM = re.compile(r"\s+(?:has|have|wears?|carries|(?:is|are)(?! \w+ing\b))\b", re.I)
@@ -187,6 +189,21 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_ye
     return " ".join([_kisalt(x, GORUNUM_SOZCUK) for x in kisi] + [nesne] * bool(nesne) + [_kisalt(x, YER_SOZCUK) for x in yerler])
 
 
+def yuzsuz(kahraman: str) -> str:
+    """Kahramanın tarifi, yüzünü anlatan parçalar olmadan; saçı ve giysisi kalır."""
+    kalan, cumleler = [], _cumleler(kahraman)
+    dunya = _dunya(cumleler)                        # "the rock face" yüz değildir
+    for c in cumleler:
+        if c in dunya:
+            kalan.append(c)
+            continue
+        ilk, *x = re.split(r",\s+(?:and\s+)?", c.rstrip("."))
+        x = [y for y in x if not _YUZUN.search(y) or _YUZ_DISI.search(y)]
+        if not kalan or not _YUZUN.search(ilk) or _YUZ_DISI.search(ilk):        # ilk cümlenin başı kim olduğudur
+            kalan.append(", ".join([ilk, *x]) + ".")
+    return " ".join(kalan)
+
+
 def _ozne(kahraman: str) -> re.Pattern:
     """Kahramanın özne olduğu cümlenin başı: zamiri, adı ya da türü ("He", "Selin", "The old keeper", "His hands"). "The old man" gibi
     genel adlar her kahramanda geçerlidir: öznesi insan olan cümle yer tarifi değildir."""
@@ -255,10 +272,11 @@ def sahneleri_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[
     return kahraman, bas, ozel, son, yerler
 
 
-def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False) -> dict[str, str]:
+def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False, sirttan=()) -> dict[str, str]:
     """{worker'ın sahne metni: Wan'a gidecek metin}: eylem, tempo, stil, kahraman, ikinci kişi ve yer.
     İlk karesi olmayan sahnede (kare=False) görünüm yalnız metinde yazılıdır: hiçbir cümle düşmez, yavaşlatan sözler çıkar,
-    tempo eklenir. Metin parçalara ayrılamazsa da böyledir. tam_yer: yer tek cümleyle değil bütün cümleleriyle yazılır (Kandinsky)."""
+    tempo eklenir. Metin parçalara ayrılamazsa da böyledir. tam_yer: yer tek cümleyle değil bütün cümleleriyle yazılır (Kandinsky).
+    sirttan: kahramanın sırttan göründüğü sahneler; tarifinde yüzü yazılmaz (Kandinsky)."""
     farkli = list(dict.fromkeys(sahneler))
     kahraman, bas, ozel, son, yerler = sahneleri_ayir(farkli)
     kisiler = ikinci_ayir(farkli)[1]
@@ -275,6 +293,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False)
         eylem = _eylem(eylem)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
         tarif = kahraman if yer else bas
+        if s in sirttan:
+            tarif = tarif.replace(kahraman, yuzsuz(kahraman), 1)
         if yalniz_ikinci(tarif, o, ikinci):         # ilk kare de yalnız ikinci kişiyi gösterir: kahramanın tarifi yüzünü kahramana çevirirdi
             tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
         sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer,

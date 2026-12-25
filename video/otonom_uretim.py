@@ -670,6 +670,14 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
                           cekimler=[(i * PARCA_SN * yer.uzatma, (i + 1) * PARCA_SN * yer.uzatma, p) for i, p in enumerate(cekim)])
     except Exception as exc:
         notlar.append(f"UYARI: yazılı kapak üretilemedi: {type(exc).__name__}: {exc}"[:200])
+    try:
+        sahneler_ = render.parca_promptlari(prompt, parca)
+        arkadan = kandinsky.sirttan(sahneler_)
+        if donen := kandinsky.uydurulan_yuzler(yuz_isi.result() if yuz_isi else [], PARCA_SN * yer.uzatma,
+                                               [p in arkadan and not k for p, k in zip(sahneler_, konusma)]):
+            notlar.append(f"DİKKAT: sırtı dönük kahraman kameraya döndü, yüzünü model uydurdu: parça {', '.join(map(str, donen))}")
+    except Exception as exc:
+        print(f"[kandinsky] sırt dönüşü ölçülemedi: {type(exc).__name__}: {exc}", flush=True)
     dizi_gorselini_sakla(dizi, klasor, notlar)
     shutil.rmtree(klasor, ignore_errors=True)
     sonuc.update(yol=out, ses_ok=bool(satirlar))

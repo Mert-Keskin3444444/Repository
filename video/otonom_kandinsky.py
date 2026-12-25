@@ -34,6 +34,13 @@ RESIM_YOLU = "tail_cond_first_frame"
 # Bu sözde eşya adı geçmez: "every building, door and object" yazınca boş buğday tarlasının iki kenarından evler girdi. Söz çıkıp
 # dünya tarifi tam yazılınca aynı kare ve tohumla ev kalmadı (25 Aralık).
 MEKAN = " The place never changes: everything in the background stays exactly where it is and looks the same from start to end."
+# Sırttan çizilen ilk karede yüz yoktur, model tarifteki gözü sakalı göstermek için kahramanı kameraya döndürüyordu: omuz üstü üç sahnenin
+# üçünde oldu, birinde dönen yüz uyduruldu ve başka bir adam çıktı (25 Aralık, 3fx2t8g5 ve 2tzx9lmn).
+SIRTTAN = " The viewpoint stays behind the main character from start to end: the character keeps facing away from the viewer, toward what lies ahead."
+# Sahnenin kendisi dönmesini istiyorsa söylenmez; "turns the key" dönmek değildir
+_DONER = re.compile(r"\b(?:turn(?:s|ing|ed)?\b(?! (?:the|an?|its|this|that) )|(?:spin(?:s|ning)?|(?:whirl|pivot|swivel)(?:s|ing)?)\b|wheel(?:s|ing) (?:a?round|about)|"
+                    r"(?:look|glanc|star|peer|gaz|smil)\w* (?:back\b|over (?:his|her|its|their|one) shoulder|(?:in)?to the (?:camera|lens)|at the (?:camera|viewer|lens))|"
+                    r"fac(?:es|ing) (?:the )?(?:camera|viewer|lens))", re.I)
 # Kilitli kamerada çekim cümlesinden yalnız ölçek, mercek, açı ve netlik kalır. Kamera hareketinin sözleri sayılıp bitmez ("slow arc
 # around him", "creep closer"); bu yüzden silinecekler değil kalacaklar yazılı.
 KILIT = "static camera locked on a tripod"
@@ -113,6 +120,33 @@ def duran_yakin(sahneler: list[str]) -> set[str]:
             if "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas) and denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci)}
 
 
+def sirttan(sahneler: list[str]) -> set[str]:
+    """Kahramanın sırttan göründüğü (omuz üstü ya da arkadan çekilen) ve sahnede dönmesi istenmeyen sahneler."""
+    import otonom_hareket as h
+    import otonom_kapak as kapak
+    import otonom_kareler as k
+
+    farkli = list(dict.fromkeys(sahneler))
+    kahraman, bas, ozel, _, _ = h.sahneleri_ayir(farkli)
+    ad = k._ad(kahraman) if kahraman else ""
+    return {s for s, o, ikinci in zip(farkli, ozel, h.ikinci_ayir(farkli)[1])
+            if kahraman and not _DONER.search(o) and not k.yalniz_ikinci(bas, o, ikinci)
+            and ("seen from behind" in k.kadraj(k.tek_olcek(o, bas), bas) or any(k.KAMERA.search(c) and kapak._arkadan(c, ad) for c in k._cumleler(o)))}
+
+
+def uydurulan_yuzler(yuzler: list, parca_sn: float, arkadan: list[bool]) -> list[int]:
+    """Sırttan başlayıp kahramanı kameraya dönen parçalar (1'den sayılır): ilk karede olmayan yüzü model kendisi uydurur.
+    yuzler: birleşik videonun otonom_kapak.yuzleri_olc ölçümü; bir saniyeden uzun görünen, karşıdan ve iri yüz sayılır."""
+    from otonom_kapak import ORNEK_FPS as hiz
+
+    donen = []
+    for n, a in enumerate(arkadan):
+        parca = yuzler[round(n * parca_sn * hiz) + 1:round((n + 1) * parca_sn * hiz)]           # kesmedeki örnek önceki parçadan olabilir
+        if a and parca and not parca[0] and sum(any(y[2] > .1 and y[4] > .5 for y in k) for k in parca) > hiz:
+            donen.append(n + 1)
+    return donen
+
+
 def onden_oku(cizim_agi: bool) -> None:
     """Çizim ağının (33 GB) ya da ondan önce gereken modellerin (19 GB) dosyalarını arka planda belleğe alır. İkisi birden 50 GB'lık
     poda sığmaz: çizim ağı, metin modeli işini bitirince okunur."""
@@ -135,7 +169,9 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     promptlar = render.parca_promptlari(prompt, parca)
     # Kamera ilk karede görünmeyen yere dönünce model orayı uydurur: son kareli parçada ve duran yakın sahnede kamera kilitlenir. Son kareli
     # parçada yer kısa, ötekilerde tam yazılır; son kareyle tam tarif birlikte verilince elde fazladan parça çıktı.
-    kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t) for t in (False, True))
+    konusan = [*konusma, *[None] * (len(promptlar) - len(konusma))]
+    arkadan = sirttan(promptlar) - {p for p, k in zip(promptlar, konusan) if k}         # konuşanın yüzü görünür
+    kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan) for t in (False, True))
     cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))
     sahne = render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)
     ilk = [cizim["kareler"][s] for s in sahne]
@@ -143,8 +179,8 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     duran = duran_yakin(promptlar)
     metin = [mekani_sabitle((kisa if s else tam)[p]) for p, s in zip(promptlar, son)]
-    konusan = [*konusma, *[None] * (len(promptlar) - len(konusma))]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
+    metin = [m.replace(MEKAN, SIRTTAN + MEKAN, 1) if p in arkadan else m for m, p in zip(metin, promptlar)]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m for m, k in zip(metin, konusan)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]

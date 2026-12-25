@@ -251,6 +251,38 @@ def test_duran_yakin_sahnede_kamera_kilitlenir(tmp_path):
     assert k.duran_yakin(ayni) == set(ayni)
 
 
+ADAM = ("A man in his late thirties, muscular build, weather-worn face, deep green eyes, salt-and-pepper hair cropped short, rugged beard, dark leather "
+        "jacket, crimson scarf. A stone bridge on the left, the rock face of a cliff on the right.")
+OMUZ = "An over-the-shoulder shot follows the action from close behind, focus on what lies ahead."
+
+
+def test_sirttan_cekilen_sahnede_yuz_anlatilmaz_kahraman_donmez(tmp_path):
+    """Sırttan başlayan üç klibin üçünde de model, metindeki gözü sakalı göstermek için kahramanı kameraya döndürdü (25 Aralık)."""
+    olay = [f"The stone settles. {OMUZ}", "He pushes the stone. Close-up shot, 85mm lens.", f"He turns around and stares. {OMUZ}",
+            f"He turns the iron key. {OMUZ}", "He runs. The camera follows right behind him."]
+    prompt = " ||| ".join(f"{ADAM} {e} Film look." for e in olay)
+    _kareler(tmp_path, 5)
+
+    def metinler(**ek):
+        return [i["metin"] for i in k.isler_yap(prompt, 5, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path), **ek)]
+    m = metinler()
+    assert [k.SIRTTAN in x for x in m] == [True, False, False, True, True]
+    assert [("green eyes" in x, "beard" in x, "worn face" in x) for x in m] == [(not s,) * 3 for s in (1, 0, 0, 1, 1)]
+    for x in m:
+        assert "salt-and-pepper hair" in x and "leather jacket, crimson scarf" in x and "rock face of a cliff" in x and x.count(k.MEKAN) == 1
+    ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}
+    assert k.SIRTTAN not in metinler(konusma=[ses])[0] and "green eyes" in metinler(konusma=[ses])[0]        # konuşanın yüzü görünür
+
+
+def test_kameraya_donen_kahraman_bulunur():
+    yuz, uzak, yan = [[.5, .4, .35, .9, 1.0]], [[.5, .4, .07, .9, 1.0]], [[.5, .4, .3, .9, .2]]
+    doner, donmez = [[]] * 6 + [yuz] * 14, [[]] * 20
+    yuzler = doner + [yuz] * 20 + donmez + [[]] * 6 + [uzak] * 14 + [[]] * 6 + [yan] * 14 + [[]] * 16 + [yuz] * 4 + doner
+    assert k.uydurulan_yuzler(yuzler, 5, [True] * 6 + [False]) == [1]       # yüzle başlayan, uzak, yandan ve bir an görünen sayılmaz
+    assert k.uydurulan_yuzler([yuz] + yuzler[1:], 5, [True]) == [1]         # kesmedeki ilk örnek önceki parçadandır
+    assert k.uydurulan_yuzler([], 5, [True]) == []
+
+
 def test_ikinci_deneme_son_karesiz_ve_derlemesizdir(tmp_path, monkeypatch, kurulu):
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
     yollar, sonlar, derle = _kareler(tmp_path), [], []
