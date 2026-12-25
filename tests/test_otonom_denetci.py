@@ -2,6 +2,7 @@
 import json
 import re
 import sys
+import zlib
 from pathlib import Path
 
 import pytest
@@ -92,7 +93,7 @@ def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
     *((f"{x} with a soot-streaked face. {DUNYA}.", "He runs along the wall.") for x in (
         "A young surgeon", "An old wizard", "A tired policeman", "A 40-year-old photographer"))])
 def test_tek_kahramanda_sayi_sorulur(bas, ozel):
-    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum"}
+    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum", "yas"}
 
 
 @pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
@@ -721,3 +722,58 @@ def test_dusen_denetci_is_notunda_gorunur(tmp_path):
 def test_kurulum_surumu_koddan_alir():
     m = (KOK / "video/runpod/denetci_kurulum.sh").read_text(encoding="utf-8")
     assert "d.MODEL_SURUM" in m and "d.EL_SURUM" in m and len(d.MODEL_SURUM) == len(d.EL_SURUM) == 40 and "clear" not in m
+
+
+@pytest.mark.parametrize("tarif, yas", [
+    ("A man in his late 20s, athletic build, short messy dark hair", "younger than 35"), ("A 24-year-old nurse in a white coat", "younger than 35"),
+    ("the younger brother, a teenage boy, pale face, wearing a sweater", "younger than 35"), ("A young woman with red hair", "younger than 35"),
+    ("A man in his late 60s, lean and weathered, with silver stubble", "older than 50"), ("An elderly watchmaker with a white mustache", "older than 50"),
+    ("An old lighthouse keeper man in a coat", "older than 50"), ("A woman in her early 40s with short hair", ""), ("A man in a grey coat", ""),
+    ("A young mother holding her baby son", ""), ("A young fox with ginger fur", ""), ("A 300-year-old oak tree", ""), ("Two young men in red coats", ""),
+    ("A man in a coat from the 20s", "")])
+def test_yas_sorusu(tarif, yas):
+    """"In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi."""
+    sorular = [s for t, s, _ in d.ana_sorulari(f"{tarif}. {DUNYA}.") if t == "yas"]
+    assert sorular == ([d.YAS.format(yas)] if yas else [])
+    assert not yas or d.onarim_metni(f"{tarif}. {DUNYA}.", ("yas", sorular[0], True)) == ""
+
+
+def test_kusurlu_portre_bastan_cizilir(tmp_path, monkeypatch):
+    """İkinci kişinin ve ana eşyanın kendi görseli bütün sahnelere referans olur: denetimsiz çizilince kusuru hepsine geçiyordu."""
+    tohum, istek = zlib.crc32(COBAN.encode()), []
+    sahneler = [f"{ADAM}. {DUNYA}. Second character: {COBAN} He waves at the shepherd boy. Epic film look." for _ in range(2)]
+    denet = lambda g, q: [0.0 if g.info["tohum"] == tohum else 0.9] * len(q)  # noqa: E731
+    s, tohumlar = _ciz(monkeypatch, denet, sahneler, tmp_path, istek=istek)
+    assert tohumlar[:3] == [tohum, tohum + 1, 7] and all(tohum + 1 in r for _, r in istek[3:])
+    _, tohumlar = _ciz(monkeypatch, None, sahneler, tmp_path)
+    assert tohumlar[:2] == [tohum, 7]
+
+
+@pytest.mark.parametrize("olay, soru", [
+    ("The small fox kit halts mid-stride, chest heaving, its tiny paws trembling on the sun-baked mud.", "The small fox kit halts mid-stride."),
+    ("The hatchling turtle pauses, its large dark eyes widening as it senses movement.", "The hatchling turtle pauses."),
+    ("He runs up the steep stairs, soaked, legs driving, boots striking each step.", "He runs up the steep stairs, soaked."),
+    ("The turtle struggles forward, its small body bumping into a hard surface.", ""), ("He climbs the steps, both of his arms wrapped around the lantern.", ""),
+    ("He lifts the rope, his hands shaking, and ties the knot.", "He lifts the rope, and ties the knot."), ("She opens the door, her eyes fixed on the light.", "")])
+def test_karede_gorunmeyen_is_sorulmaz(olay, soru):
+    """Göğsün inip kalkması tek karede görünmez: doğru kare 0,27 alıp boşuna baştan çiziliyordu."""
+    eylem = next(s for t, s, _ in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", f"{olay} Wide shot.") if t == "eylem")
+    assert eylem == d.EYLEM.format(soru or olay)
+
+
+@pytest.mark.parametrize("tarif, yas", [
+    ("A young Turkish baker in a white apron.", "younger than 35"), ("An old lighthouse keeper with a navy coat.", "older than 50"), ("A sixty-year-old fisherman with a grey beard.", "older than 50"),
+    ("Selin, a 25-year-old woman with long black hair.", "younger than 35"), ("A boy in an old man's coat.", ""), ("A girl in the old sailor coat with brass buttons.", ""), ("A man in his 40s with a 25-year-old leather jacket.", ""),
+    ("A woman in her 50s, once a young woman of great beauty.", ""), ("The old baker's daughter, a girl with red hair.", ""), ("A man in his 30s, a photo of a young woman in his pocket.", "")])
+def test_yas_kahramanin_kendi_adindan_okunur(tarif, yas):
+    s = d._yas_sorulari(tarif)
+    assert (yas in s[0][1]) if yas else not s
+
+
+@pytest.mark.parametrize("olay, kalan", [
+    ("He stands on the deck, chest heaving as he lifts the anchor.", "He stands on the deck as he lifts the anchor."),
+    ("The turtle swims upward, eyes widening as it senses the shark.", "The turtle swims upward."),
+    ("He leans on the wheel, both hands pushing the heavy door open.", None), ("The wolf lunges, its jaws tightening around the rope.", None),
+    ("The robot wakes, its eyes flickering blue.", None), ("The horse gallops on, hooves striking the water into spray.", None)])
+def test_gorunen_is_eylem_sorusunda_kalir(olay, kalan):
+    assert d._GORUNMEZ_IS.sub("", olay) == (kalan or olay)

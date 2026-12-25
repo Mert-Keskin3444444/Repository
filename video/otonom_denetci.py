@@ -124,7 +124,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55,
-        "gorunum": 0.40}
+        "gorunum": 0.40, "yas": 0.60}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -346,6 +346,33 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
             if (insan or hayvan and tur in ("ust", "bas")) and not re.search(rf"\b{x.split()[-1]}\b", ozel, re.I)]
 
 
+# "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). Otuzlu, kırklı yaşlar sorulmaz: model
+# aradaki yaşı ayıramaz. On üç karede doğru yaşta 0,78-0,97, yanlış yaşta 0,27-0,56.
+YAS = "Does the person in this image look {} years old?"
+_ONLUK = {"twent": 20, "thirt": 30, "fort": 40, "fift": 50, "sixt": 60, "sevent": 70, "eight": 80, "ninet": 90}
+_YAZILI_YAS = re.compile(
+    rf"\bin (?:his|her|their) (?:(?:early|mid|late)[- ])?(?:(\d0)s\b|({'|'.join(_ONLUK)})ies\b|(teens)\b)|"
+    rf"^(?:(?-i:[A-ZÇĞİÖŞÜ][\w'’-]*(?: [A-ZÇĞİÖŞÜ][\w'’-]*){{0,2}}), )?(?:an?|the) (?:[\w-]+ ){{0,2}}?(?:(\d\d)|({'|'.join(_ONLUK)})y(?:-\w+)?|(\w+teen))[- ]years?[- ]old\b|(?<![\d-])(\d\d) years old\b|\baged? (\d\d)\b|^[^,]*, (\d\d)(?=,|$)", re.I)
+
+
+def _yas_sorulari(kahraman: str) -> list[tuple[str, str | int, bool]]:
+    """Yazan yaş sıfattan önce gelir: "a man in his 40s with his teenage son" genç değildir. Sıfat yalnız kahramanın kendi adında aranır:
+    "a boy in an old man's coat" yaşlı değildir."""
+    if _insan(kahraman) != 1:
+        return []
+    if m := _YAZILI_YAS.search(kahraman):
+        y = next(x for x in m.groups() if x).lower()
+        yas = _ONLUK.get(y) or (int(y) if y.isdigit() else 17)
+        genc, yasli = 13 <= yas < 30, yas >= 60
+    else:
+        # "the younger brother, a teenage boy, pale face": virgülden sonraki ikinci adı da odur
+        ikinci_ad = re.match(r"[^,]*,\s+(an?\s+[^,]*?)(?=,|\.|\s+(?:with|in|wearing|holding|of)\b|$)", kahraman, re.I)
+        ad = {x for o in (k._ad_obegi(kahraman), ikinci_ad[1] if ikinci_ad else "") if not re.search(r"['’]s?\b", o) for x in re.findall(r"[\w-]+", o.lower())}
+        cocuk = ad & {"boy", "girl", "child", "kid", "toddler"}
+        genc, yasli = bool(ad & {"teen", "teenage", "teenaged", "teenager"} or "young" in ad and not cocuk), bool(ad & {"old", "elderly"} and not cocuk)
+    return [("yas", YAS.format("younger than 35" if genc else "older than 50"), True)] if genc != yasli else []
+
+
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
@@ -355,13 +382,30 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
         s.append(("tur", TUR.format(("an " if tur[0] in "aeiou" else "a ") + tur), True))
-    return s + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _tur(bas) or k._ad(bas) or "character")
+    return s + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _tur(bas) or k._ad(bas) or "character")
+
+
+def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
+    """Ana eşyanın kendi görselinin sorusu."""
+    return [("nesne", NESNE.format(re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")), True)]
 
 
 def _nesne_sorulari(ozel: str, nesne: str, ayrinti: bool = False) -> list[tuple[str, str | int, bool]]:
     cumleler = [c for c in (k._cumleler(ozel) if ayrinti else k.olaylar(ozel)) if nesne and k._gecer(nesne, c)]
-    ad = re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")
-    return [("nesne", NESNE.format(ad), True)] if cumleler and not _YOK.search(" ".join(cumleler)) else []
+    return portre_sorulari(nesne) if cumleler and not _YOK.search(" ".join(cumleler)) else []
+
+
+# Tek karede görünmeyen beden işi: "chest heaving, its tiny paws trembling" yazınca doğru kare 0,27, yazılmayınca 0,90 aldı; "flippers paddling"
+# 0,44 / 0,76, "eyes widening as it senses ..." 0,38 / 0,88. Merdivensiz sahne iki yazımda da kaldı (0,02 / 0,04). Olayın kendisi ("its small body
+# bumping into a hard surface") ve eldeki eşya ("both arms wrapped around the lantern") sorulur.
+_NESNESIZ = r"(?!\s+(?:the|an?|his|her|its|their|open|aside|shut|apart)\b)"        # "hands pushing the door open" karede görünür
+_GORUNMEZ_IS = re.compile(
+    r",\s+(?:and\s+)?(?:(?:his|her|its|their|both|the)\s+)*(?:[\w-]+\s+){0,3}?(?:(?:chests?|breath(?:ing|s)?|hearts?|pulse|muscles?|lungs|jaws?|paws?|hands?|fingers?|arms?|legs?|knees?|"
+    r"boots?|feet|hooves|flippers?|wings?|body|shoulders?|eyes?|gaze|nostrils|ears?|lips?|whiskers|tail)\s+(?:\w+ly\s+)?(?:(?:heav|trembl|quiver|shiver|rac|throb|ach|strain|widen|narrow|"
+    rf"dart|twitch|quicken|scrambl|flar)ing\b|(?:shak|pound|hammer|driv|churn|paddl|push|strik)ing\b{_NESNESIZ}|tightening\b(?!\s+(?:around|on|over)\b)|"
+    r"(?:burn|flicker)ing\b(?!\s+(?:with|red|blue|green|gold\w*|white|yellow|orange|amber)\b))|(?:chests?|shoulders?)\s+(?:\w+ly\s+)?rising\b)"
+    # "chest heaving as he lifts the anchor": görünen iş kalır, "eyes widening as it senses the shark" gider
+    r"(?:(?!\s(?:as|while)\s)[^,;.])*(?:\s(?:as|while)\s+(?:he|she|it|they)\s+(?:sens|see|hear|realiz|notic|feel|watch|look|star|listen)\w*[^,;.]*)?(?=[,;.]|\s(?:as|while)\s|$)", re.I)
 
 
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> list[tuple[str, str | int, bool]]:
@@ -372,7 +416,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     eylem = next(iter(k.olaylar(ozel)), "")
     if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
-    s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
+    s = [("eylem", EYLEM.format(_GORUNMEZ_IS.sub("", eylem).replace('"', "'")), True)] if eylem else []
     if k._kadraj_no(ozel, bas) == k.AYRINTI:
         kahramanin = re.match(rf"(?:\w+,?\s+)?(?:he|she|they|it|the\s+(?:[\w-]+\s+)?{re.escape(k._ad(bas))})\b", eylem, re.I)
         return ([] if kahramanin else s) + _nesne_sorulari(ozel, nesne, True) + _sizma_sorulari(bas, ozel, "", True)
@@ -557,7 +601,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
                     "Remove the third arm that hangs down at the side of the body.")
     elif tur == "tek" and (x := re.search(rf"\b({_SAC})s on the ", ne)):
         ne_olsun = f"The {ad} has exactly one {x[1]}. Remove the extra {x[1]}."
-    elif tur in ("tur", "tek", "ikiz", "nesne"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "yas"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""
