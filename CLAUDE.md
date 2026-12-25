@@ -9,9 +9,10 @@ Bu dosya tüm Claude Code thread'lerinin uyması gereken kesin çalışma kurall
 - **YASAK:** Durup kullanıcıya "ayarlarınızı kontrol edin" demek.
 - **ZORUNLU:** Hemen çalışan yönteme fallback yap:
   - `mcp__Runpod__exec-pod` ile pod içinde komut çalıştır
-  - Veya `RUNPOD_API_KEY` ortam değişkeni ile doğrudan REST/GraphQL API çağrısı yap
-  - Pod açma: `POST https://api.runpod.io/graphql`
-  - Pod kapatma: `POST https://api.runpod.io/graphql` (stopPod mutation)
+  - Veya `RUNPOD_API_KEY` ortam değişkeni ile doğrudan REST API çağrısı yap
+  - Pod açma: `POST https://api.runpod.io/v2/pods` (`Authorization: Bearer $RUNPOD_API_KEY`)
+  - Pod kapatma: `POST https://api.runpod.io/v2/pods/{id}/action`, gövde `{"action": "stop"}` ya da `{"action": "terminate"}`
+  - Eski GraphQL adresi (`https://api.runpod.io/graphql`) 2027 başında kapanıyor, yalnız v2 yanıt vermezse yedektir
 - İşi kendin tamamla, kullanıcıyı bloklaMA.
 
 ## 2. Pod Kapatma Zorunluluğu
