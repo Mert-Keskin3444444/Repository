@@ -760,14 +760,19 @@ const renkleriAdla = (x) => x.replace(/\b(?:colou?rful|multi-?colou?red|brightly
 // Suya giren kahraman, yer boş kalınca ana mekânın iskelesinde çizildi: yer cümlesi kıyının adından kurulur. Su basmış sokak zaten yerin kendisidir.
 // Özne kahraman, fiil nesnesiz olmalı: "He drops the anchor into the sea" ve "His hat falls into the water" karadadır.
 const SU_ADI = "(?:water|sea|ocean|river|lake|waves|surf|tide|harbou?r)";
-const SUYA = `(?:into|in|under|beneath|below)\\s+the\\s+(?:(?!(?:by|near|in|on|at|of|the|beside|above)\\b)[\\w-]+\\s+){0,3}(?:${SU_ADI}|surface)\\b`;
-const SU_ARASI = "(?:(?!(?:as|while|when|until|and|onto|toward|beside|near)\\b)[\\w'-]+\\s+){0,7}?";
+const SUYA = `(?:into|in|under|beneath|below)\\s+the\\s+(?:(?!(?:by|near|in|on|at|of|the|beside|above)\\b)[\\w-]+\\s+){0,3}(?:${SU_ADI}|surface)(?=\\s*(?:[,.;!-]|$)|\\s+(?:and|as|with|below|beneath|beside|behind|from|after|by|while|to|toward|at|near|again|around|off|where|before)\\b)`;
+// "Harbor wall" ve "river mud" su değildir; "into the boat tied in the harbor" ilk yerinde biter.
+const SU_ARASI = "(?:(?!(?:as|while|when|until|and|onto|toward|beside|near|into|in|under|beneath|below)\\b)[\\w'-]+\\s+){0,7}?";
+// Dalga kahramanı suya atar: "A huge wave knocks him into the water"
+const DALGA = new RegExp(`\\b(?:wave|surf|current|undertow|gust|wind)\\s+(?:knocks|sweeps|drags|pulls|throws|washes|hurls|sucks)\\s+(?:him|her)\\s+(?:overboard\\b|under\\s*[,.]|off\\s+the\\s+(?:[\\w-]+\\s+){0,2}(?:pier|dock|quay|jetty|wharf|deck|bridge|boat|ship|rocks)\\b|${SUYA})`, "i");
 const BELE_KADAR = new RegExp(`\\b(?:knee|thigh|waist|chest|neck|shoulder)-deep\\s+(?:in|through)\\s+(?:the\\s+|a\\s+)?(?:[\\w-]+\\s+){0,3}${SU_ADI}\\b`, "i");
 const SUDA = [
   "(?:wad(?:es?|ing)|swim(?:s|ming)?|flounders?|drowns?)\\b(?!\\s+through\\s+(?:the\\s+)?(?:[\\w-]+\\s+){0,2}(?:snow|mud|sand|grass|crowd|wheat|reeds|leaves|fog|dust))",
   `tread(?:s|ing) water\\b|sinks?\\s+(?:deeper\\s+|down\\s+|slowly\\s+)?${SUYA}`,
   `(?:falls?|tumbles?|plung(?:es?|ing)|div(?:es?|ing)|leaps?|jumps?|drops?|crash(?:es)?|splash(?:es)?|thrown|swept|knocked|dragged|pulled|washed)\\s+(?=(?:straight|headfirst|headlong|feet|back|backwards?|off|from|over|overboard|down|deep|into|in|under|beneath|by|out)\\b)${SU_ARASI}${SUYA}`,
   `(?:(?!(?:as|while|when|until|that|which)\\b)[\\w'-]+\\s+){1,9}?and\\s+(?:falls|tumbles|plunges|dives|jumps|leaps|drops|lands|splashes|crashes)\\s+(?:(?:straight|headfirst|headlong|back|backwards?|down|deep|hard)\\s+)?${SUYA}`,
+  "(?:falls?|tumbles?|goes)\\s+overboard\\b|hits\\s+the\\s+water\\b|surfaces?(?=\\s*,|\\s+(?:in|beside|gasping|again)\\b)",
+  `(?:floats?|floating|drifts?|drifting|bobs?|bobbing)\\s+(?:(?:face|on|his|her|its|back|down|up|helplessly|alone)\\s+){0,5}${SUYA}`,
   "(?:swept|washed|thrown|knocked)\\s+(?:overboard|off\\s+the\\s+(?:[\\w-]+\\s+){0,2}(?:pier|dock|quay|jetty|wharf|deck|bridge|boat|ship|rocks))\\b",
   `throws\\s+(?:him|her|it)self\\s+${SUYA}|(?:pulled|dragged|sucked)\\s+under(?=\\s*(?:[,.]|$)|\\s+(?:by|again)\\b)`,
 ].join("|");
@@ -777,7 +782,7 @@ const sudaMi = (sahne, karakter, ikinci = "") => {
   // "The old man" balıkçının kendisidir; yaşı, cinsiyeti uymayan ya da ikinci karakterin adı olan söz değildir.
   const adlar = [...kahramanAdlari(karakter), ...(insan ? ["man", "woman", "boy", "girl"].filter((x) => !yanKisiVar(`the ${x}`, karakter) && !new RegExp(`\\b${x}$`, "i").test(ikinci)) : [])];
   const ozne = `(?:${insan ? "" : "it|"}he|she|they|the\\s+(?:[\\w-]+\\s+){0,2}(?:${adlar.join("|") || "hero"}))`;
-  return BELE_KADAR.test(ilk) || new RegExp(`^(?:[^.]{0,80}[,:]\\s+(?:and\\s+|then\\s+)?)?${ozne}\\s+(?:(?:[a-z]+ly|then|now|is|are|gets?|keeps?|slips and|trips and)\\s+){0,3}(?:${SUDA})`, "i").test(ilk);
+  return BELE_KADAR.test(ilk) || DALGA.test(ilk) || new RegExp(`^(?:[^.]{0,80}[,:]\\s+(?:and\\s+|then\\s+)?)?${ozne}\\s+(?:(?:[a-z]+ly|then|now|is|are|gets?|keeps?|slips and|trips and)\\s+){0,3}(?:${SUDA})`, "i").test(ilk);
 };
 const KIYI = /\b(?:(?:wooden|stone|granite|iron|steel|concrete|brick|rocky|narrow|old)\s+){0,2}(?:(pier|dock|quay|jetty|wharf|bridge|cliffs?|embankment|boardwalk)|(harbou?r|shore|riverbank))\b/i;
 const suYeri = (sahne, dunya, karakter, ikinci) => {
