@@ -5,7 +5,7 @@ const GQL = "https://api.runpod.io/graphql";
 const SURE_MS = 10000; // düğmenin süresi 30 sn: v2 yanıtsız kalırsa eski yola da vakit kalsın
 export const AG_DISKI = "esp5gmxb9r";
 const BOLGE = "CA-MTL-1"; // ağ diski bu merkezde
-// 44 GB bellekli makinede video modeli yüklenirken bellekten düştü (25 Aralık, deneme podu).
+// Yedek video modeli (118 GB) 44 GB bellekte hiç denenmedi; ana model orada çiziyor (#482). Önce bu bellek istenir, boş makine yoksa sınırsız.
 export const EN_AZ_BELLEK_GB = 50;
 
 // Yanıtsız istek kod 0 ile döner.
@@ -72,14 +72,15 @@ export async function runpodHesap(env, ayrinti = false) {
 
 export const podListesi = (env) => runpodHesap(env);
 
-export async function yeniPodOlustur(env, gpu = "NVIDIA A40", ad = "mert-engine-a40-auto") {
+/** bellek: istenen en az GB, 0 ise sınır yok. bosYok: bu koşulda boş makine kalmamış, pod kesin açılmadı. */
+export async function yeniPodOlustur(env, bellek, gpu = "NVIDIA A40", ad = "mert-engine-a40-auto") {
   const cevre = Object.fromEntries(["RUNPOD_API_KEY", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"].map((k) => [k, env[k]]).filter(([, v]) => v));
   const image = "ghcr.io/mert-keskin3444444/mert-otonom:latest";
   const r = await v2(env, "pods", {
     name: ad,
     image,
     cloud: "SECURE",
-    gpu: { id: gpu, count: 1, minRamPerGpu: EN_AZ_BELLEK_GB },
+    gpu: { id: gpu, count: 1, ...(bellek ? { minRamPerGpu: bellek } : {}) },
     dataCenterIds: [BOLGE],
     disk: 40,
     mounts: { network: [{ volumeId: AG_DISKI, path: "/workspace" }] },
@@ -89,12 +90,14 @@ export async function yeniPodOlustur(env, gpu = "NVIDIA A40", ad = "mert-engine-
   if (r.ok && r.veri.id) return { pod: podBicimi(r.veri), hata: "" };
   // Açılmış olabilecek podun üstüne ikinci istek çift ücret yazardı.
   if (!kesinRet(r.kod)) return { pod: null, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
+  const dolu = (hata) => (/no (?:longer any )?instances|no resources|not have the resources/i.test(hata) ? { pod: null, bosYok: true, hata: `boş ${gpu.replace(/^NVIDIA /, "")} yok, birkaç dakika sonra yeniden dene` } : null);
+  if (dolu(r.hata)) return dolu(r.hata);
   const e = await eskiYol(env, "mutation($input: PodFindAndDeployOnDemandInput!) { podFindAndDeployOnDemand(input: $input) { id name desiredStatus } }", {
     input: {
       cloudType: "SECURE",
       gpuCount: 1,
       gpuTypeId: gpu,
-      minMemoryInGb: EN_AZ_BELLEK_GB,
+      ...(bellek ? { minMemoryInGb: bellek } : {}),
       volumeInGb: 0,
       containerDiskInGb: 40,
       networkVolumeId: AG_DISKI,
@@ -107,8 +110,7 @@ export async function yeniPodOlustur(env, gpu = "NVIDIA A40", ad = "mert-engine-
   });
   const pod = e.veri?.podFindAndDeployOnDemand || null;
   if (!pod && !e.hata) return { pod, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
-  const hata = e.hata || r.hata;
-  return { pod, hata: /no longer any instances|no resources/i.test(hata) ? `${EN_AZ_BELLEK_GB} GB bellekli boş ${gpu.replace(/^NVIDIA /, "")} yok, birkaç dakika sonra yeniden dene` : hata };
+  return (!pod && dolu(e.hata)) || { pod, hata: e.hata || r.hata };
 }
 
 // Aynı podu iki kez açmak, kapatmak ya da silmek zararsızdır: v2 olmazsa eski yol her hatada denenir.

@@ -134,18 +134,22 @@ async function uretimPoduAc(env, ikinci = false) {
       not: `⚠️ Üretim başlamadı: açık olan "${baska.name}" podu kuyruktaki videoları üretmiyor. O kapanınca yeniden dene. Beklemek istemezsen Telegram'daki "İkinci Podla Üret" düğmesine bas; o sürede iki podun ücreti yazar.`,
     };
   }
-  // Belleği yetmeyen eski makine açılmaz: model yüklenirken düşerdi.
-  const duran = pods.find((p) => String(p.name || "").startsWith("mert-engine") && !(p.memoryInGb < EN_AZ_BELLEK_GB));
-  if (duran) {
-    const { ok, belirsiz } = await podSurdur(env, duran.id);
-    if (ok) return { ok: true, not: `🟢 Pod başlatıldı: ${duran.name} (${duran.id})` };
-    if (belirsiz) return { ok: false, not: `⏳ RunPod yanıt vermedi, ${duran.name} açılmış olabilir. İkinci pod açmadım, birazdan yeniden dene.` };
-  }
-  const { pod, hata } = await yeniPodOlustur(env);
-  return pod?.id
-    ? { ok: true, not: `🟢 Yeni A40 pod açıldı: ${pod.name} (${pod.id})` }
-    : { ok: false, not: `⏳ A40 açılamadı: ${hata}` };
+  const duran = (dar) => pods.find((p) => String(p.name || "").startsWith("mert-engine") && (p.memoryInGb < EN_AZ_BELLEK_GB) === dar);
+  const surdur = async (p) => {
+    if (!p) return null;
+    const { ok, belirsiz } = await podSurdur(env, p.id);
+    if (ok) return { ok: true, not: `🟢 Pod başlatıldı: ${p.name} (${p.id})${darNotu(p)}` };
+    return belirsiz ? { ok: false, not: `⏳ RunPod yanıt vermedi, ${p.name} açılmış olabilir. İkinci pod açmadım, birazdan yeniden dene.` } : null;
+  };
+  const ac = async (bellek) => {
+    const { pod, hata, bosYok } = await yeniPodOlustur(env, bellek);
+    if (pod?.id) return { ok: true, not: `🟢 Yeni A40 pod açıldı: ${pod.name} (${pod.id})${darNotu(pod)}` };
+    return bosYok && bellek ? null : { ok: false, not: `⏳ A40 açılamadı: ${hata}` };
+  };
+  // Dar bellekli makine yalnız başkası yoksa kullanılır: yedek video modeli orada düşebilir.
+  return (await surdur(duran(false))) || (await ac(EN_AZ_BELLEK_GB)) || (await surdur(duran(true))) || ac(0);
 }
+const darNotu = (p) => (p.memoryInGb < EN_AZ_BELLEK_GB ? `\nBelleği ${p.memoryInGb} GB, ${EN_AZ_BELLEK_GB} GB'lık boş makine yoktu.` : "");
 
 async function kvGet(env, key, varsayilan = null, type = "text") {
   if (!env.CHAT_MEMORY) return varsayilan;
@@ -2301,7 +2305,9 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/olustur_pod") {
-    const { pod, hata } = await yeniPodOlustur(env, parts.slice(1).join(" "), "mert-engine-auto");
+    const iste = (bellek) => yeniPodOlustur(env, bellek, parts.slice(1).join(" "), "mert-engine-auto");
+    const genis = await iste(EN_AZ_BELLEK_GB);
+    const { pod, hata } = genis.bosYok ? await iste(0) : genis;
     const note = pod ? `✅ Pod açıldı: ${pod.name} (${pod.id}) — ${pod.desiredStatus}` : `❌ Pod açılamadı: ${hata}`;
     await renderPodMenu(env, chatId, messageId, note);
     return;

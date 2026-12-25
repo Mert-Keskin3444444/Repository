@@ -6,7 +6,7 @@ const DURUM = { surdur: "STARTING", durdur: "EXITED" };
 export const degistiren = (g) => g.islem !== "oku";
 export const podAcan = (g) => g.islem === "ac" || g.islem === "surdur";
 
-/** hata: {islem: [kod, açıklama]}. gql: eski yolun yanıtı; verilmezse eski yola gitmek hatadır. */
+/** hata: {islem: [kod, açıklama] ya da isteğin gövdesinden bunu üreten işlev}. gql: eski yolun yanıtı; verilmezse eski yola gitmek hatadır. */
 export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, saatlik = 0, hata = {}, gql = null } = {}) {
   const govde = init.body ? JSON.parse(init.body) : null;
   if (url.includes("/graphql")) {
@@ -18,7 +18,8 @@ export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, s
   const [kaynak, id, eylem] = new URL(url).pathname.replace(/^\/v2\//, "").split("/");
   const islem = eylem ? ISLEM[govde.action] : kaynak === "pods" && govde ? "ac" : "oku";
   kayit.push({ islem, id, govde, yol: new URL(url).pathname });
-  const sorun = hata[islem] || hata[kaynak];
+  const h = hata[islem] || hata[kaynak];
+  const sorun = typeof h === "function" ? h(govde) : h;
   if (sorun) return Response.json({ title: "Error", status: sorun[0], detail: sorun[1] }, { status: sorun[0] });
   const bicim = (p, tek) => ({
     id: p.id, name: p.name, status: p.desiredStatus, cost: p.costPerHr ?? 0.59, disk: 40, env: { GIZLI: "x" }, mounts: { network: [{ volumeId: "esp5gmxb9r", path: "/workspace" }] },
