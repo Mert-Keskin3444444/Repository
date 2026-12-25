@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _gecer, _kadraj_no, ikinci_ayir, nesne_ayir, tek_olcek, yerlere_ayir
+from otonom_kareler import AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _dunya, _gecer, _kadraj_no, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci, yerlere_ayir
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 KAMERA_TEMPO = " The camera moves with the action."
@@ -274,6 +274,9 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False)
             continue
         eylem = _eylem(eylem)
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
-        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(kahraman if yer else bas, ikinci, yer, ayrinti, tam_yer,
+        tarif = kahraman if yer else bas
+        if yalniz_ikinci(tarif, o, ikinci):         # ilk kare de yalnız ikinci kişiyi gösterir: kahramanın tarifi yüzünü kahramana çevirirdi
+            tarif, ikinci = " ".join([ikinci[:1].upper() + ikinci[1:], *_dunya(_cumleler(tarif))]), ""
+        sonuc[s] = " ".join(x for x in (eylem, _tempo(eylem), stil, _gorunum(tarif, ikinci, yer, ayrinti, tam_yer,
                                                                                 _nesne_cumlesi(nesne, sahne, eylem))) if x)
     return sonuc
