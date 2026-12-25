@@ -655,10 +655,18 @@ const HAZIR_GUNLUK_DENEME = 6;
 const HAZIR_OMUR_MS = 7 * GUN_MS;
 const hazirOku = async (env) => {
   const [h, verilen] = await Promise.all([kvGet(env, "hazir_rastgele", null, "json"), kvGet(env, "hazir_verilen", [], "json")]);
-  const kod = kodIzi();
-  // Kurallar değişince eski kurallarla yazılmış senaryo kullanılmaz. KV başka bölgede bir dakika eski kalabilir: zamanlayıcının
-  // geri yazdığı eski listeden aynı senaryo ikinci kez verilmesin.
-  return { gun: "", deneme: 0, son: "", ...h, verilen, liste: (h?.liste || []).filter((x) => x.kod === kod && Date.now() - x.ts < HAZIR_OMUR_MS && !verilen.includes(x.ts)) };
+  // KV başka bölgede bir dakika eski kalabilir: zamanlayıcının geri yazdığı eski listeden aynı senaryo ikinci kez verilmesin.
+  const liste = (h?.liste || []).filter((x) => Date.now() - x.ts < HAZIR_OMUR_MS && !verilen.includes(x.ts));
+  return { gun: "", deneme: 0, son: "", ...h, verilen, liste: liste.map(kuralaUydur).filter(Boolean), eskidi: liste.some((x) => x.kod !== kodIzi()) };
+};
+// Kod her birleştiğinde havuzu boşaltmak günün denemelerini tüketiyordu (25 Aralık: üç hazır senaryo, geriye tek deneme). Kural değişince
+// senaryonun ham hâli yeni kurallardan geçirilir, geçemeyen atılır. Ham hâli saklanmamış ilk senaryolar olduğu gibi kalır.
+const kuralaUydur = (x) => {
+  if (x.kod === kodIzi()) return x;
+  const { ham, stil, sahneler, ai_izi } = x.paket;
+  if (!ham) return { ...x, kod: kodIzi() };
+  const p = paketDogrula(ham, sahneler.length, TARZLAR[tarzAnahtari(stil)] || stil, x.karar.fikir);
+  return p && p.kusurlar.length <= 1 ? { ...x, kod: kodIzi(), paket: { ...p, ham, ai_izi } } : null;
 };
 // Senaryoyu biçimleyen bütün kurallar. Bir kez hesaplanır: ücretsiz planda isteğin işlemci hakkı 10 ms.
 let kodIziHafiza = "";
@@ -681,7 +689,7 @@ async function hazirKarar(env, yayin) {
   const h = await hazirOku(env);
   const [x] = h.liste.filter((k) => k.karar.yayin === yayin).sort((a, b) => a.paket.kusurlar.length - b.paket.kusurlar.length || a.ts - b.ts);
   if (!x) return null;
-  const { verilen, ...kalan } = h;
+  const { verilen, eskidi, ...kalan } = h;
   try {
     await env.CHAT_MEMORY.put("hazir_verilen", JSON.stringify([...verilen, x.ts].slice(-20)));
     await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ ...kalan, liste: h.liste.filter((k) => k !== x) }));
@@ -697,6 +705,8 @@ async function hazirla(env) {
   const ayar = await sihirbazAyar(env);
   const ayarla = (karar) => ({ ...ayar, sure: karar.sure, yayin: karar.yayin, sahne: Math.ceil(karar.sure / PARCA_SN) });
   const h = await hazirOku(env);
+  // Yeni kurallardan geçirilen liste bir kez yazılır; işlemci hakkı dolmasın diye bu tur başka iş yapmaz.
+  if (h.eskidi) return env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ gun: h.gun, deneme: h.deneme, son: h.son, liste: h.liste }));
   const gun = new Date().toISOString().slice(0, 10);
   const deneme = h.gun === gun ? h.deneme : 0;
   if (h.liste.filter((x) => x.imza === hazirImza(ayarla(x.karar))).length >= HAZIR_ADET || deneme >= HAZIR_GUNLUK_DENEME) return;
@@ -2002,7 +2012,10 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   let son = await sozleriDuzelt(env, konu, paket, bitis - Date.now(), iz, hikaye.kurgu);
   for (let i = 0; sabirli && son.kusurlar.length && i < 2; i++) son = await sozleriDuzelt(env, konu, son, bitis - Date.now(), iz, hikaye.kurgu);
   // AI düzeltmeye yetişemezse soru olmayan cümle yine de soru tonuyla okunmasın.
-  return { ...son, ai_izi: iz.join("; "), sahneler: son.sahneler.map((x) => (sahteSoru(x.seslendirme) ? { ...x, seslendirme: x.seslendirme.replace(/\?(["”’]?)$/, ".$1") } : x)) };
+  const sahneler = son.sahneler.map((x) => (sahteSoru(x.seslendirme) ? { ...x, seslendirme: x.seslendirme.replace(/\?(["”’]?)$/, ".$1") } : x));
+  // Hazır senaryo ham hâliyle saklanır: kurallar değişince yeniden kurulur (kuralaUydur).
+  const saklanan = sabirli ? { ham: { ...ham, baslik: son.baslik, anlatici: son.anlatici, sahneler: ham.sahneler.map((x, i) => ({ ...x, seslendirme: sahneler[i]?.seslendirme || x.seslendirme })) } } : {};
+  return { ...son, ai_izi: iz.join("; "), sahneler, ...saklanan };
 }
 
 const konuKaydet = async (env, konu) => konuHatirla(env, await konuHafizasi(env), [konu]);

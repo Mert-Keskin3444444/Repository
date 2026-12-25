@@ -2233,7 +2233,34 @@ test("okunacak yazıya dayanan konu hazırlıkta editöre gösterilmez", async (
   assert.doesNotMatch(juri, /mektubu/);
 });
 
-test("ayarı, biçimi ya da kuralları değişen hazır senaryo olduğu gibi kullanılmaz", async () => {
+test("kurallar değişince hazır senaryo atılmaz, yeni kurallardan geçirilir; geçemeyen atılır", async () => {
+  const kur2 = async (degistir) => {
+    const b = hazirKur();
+    await zaman(b);
+    const h = havuz(b);
+    const [ilk] = h.liste;
+    const asil = structuredClone(ilk);
+    ilk.kod = "eski";
+    degistir(ilk);
+    b.store.set("hazir_rastgele", JSON.stringify({ ...h, deneme: 1 }));
+    const once = b.kayit.groq.length;
+    return { b, asil, once };
+  };
+  // Eski kuralla kurulmuş sahne metni, ham hâlinden yeniden kurulur; yapay zekâya gidilmez, günlük deneme harcanmaz.
+  const { b, asil, once } = await kur2((x) => { x.paket.sahneler[0].prompt = "eski kuralla kurulmuş"; });
+  await zaman(b);
+  assert.deepEqual(havuz(b).liste.map((x) => [x.kod, x.paket.sahneler]), [[asil.kod, asil.paket.sahneler]]);
+  assert.equal(havuz(b).deneme, 1);
+  await b.dokun("/uret_rastgele");
+  assert.equal(b.kayit.groq.length, once);
+  assert.deepEqual(b.kuyruk()[0].sahne_promptlari, asil.paket.sahneler.map((x) => x.prompt));
+  assert.ok(!("ham" in b.kuyruk()[0]));
+  const c = await kur2((x) => { x.paket.ham.baslik = ""; });
+  await c.b.dokun("/uret_rastgele");
+  assert.ok(c.b.kayit.groq.slice(c.once).some(kararIstegi));
+});
+
+test("ayarı ya da biçimi değişen, eskiyen hazır senaryo olduğu gibi kullanılmaz", async () => {
   const hazirla = async (degistir) => {
     const b = hazirKur();
     await zaman(b);
@@ -2251,7 +2278,7 @@ test("ayarı, biçimi ya da kuralları değişen hazır senaryo olduğu gibi kul
   const ses = await hazirla((b) => b.store.set("wiz_anlatici", "korku"));
   assert.equal(ses.is.konu, JURI.fikir);
   assert.ok(ses.cagri.length > 0 && !ses.cagri.some(kararIstegi));
-  for (const alan of [{ kod: "eski" }, { ts: Date.now() - 8 * 86400000 }]) assert.ok((await hazirla(oynat(alan))).cagri.some(kararIstegi));
+  assert.ok((await hazirla(oynat({ ts: Date.now() - 8 * 86400000 }))).cagri.some(kararIstegi));
   const yatay = await hazirla((b) => b.store.set("wiz_yayin", "video"));
   assert.ok(yatay.cagri.some(kararIstegi));
   assert.equal(yatay.kalan, 1);
