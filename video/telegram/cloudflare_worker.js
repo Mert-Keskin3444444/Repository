@@ -1778,9 +1778,11 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   bak((x) => cumlele(x)[0]?.match(GORUNMEZ), "görüntüde gösterilemeyen koku veya ses");
   bak((x) => x.match(OKUNAN), "okunacak yazı veya rakama dayanan sahne (model yazı çizemez, olayı nesne ve hareketle göster)");
   if (yapay) bak((x) => x.match(TER), "robotta ter veya insan derisi");
-  const gizli = anilmayanHayvan(`${konu} ${tekSatir(p?.kurgu?.engel)}`, [karakter, tekSatir(p?.ikinci?.tarif), tekSatir(p?.ikinci?.ad), ...cekim].join(" "));
+  // Tarifi yazılmış ama hiçbir sahneye girmemiş ikinci kişi ("the mother fox") görünmüş sayılmaz.
+  const gorunen = [...(ikinci && cekim.some((x) => ikinci.geciyor(x)) ? [tekSatir(p.ikinci.tarif), tekSatir(p.ikinci.ad)] : []), ...cekim].join(" ");
+  const gizli = anilmayanHayvan(`${konu} ${tekSatir(p?.kurgu?.engel)}`, `${karakter} ${gorunen}`);
   if (gizli) kusurlar.push(`hikâyedeki hayvan (${gizli}) hiçbir sahnede adıyla yazılmamış; gölge ya da "creature" değil, "${gizli}" diye görünür işiyle yazılsın`);
-  const yakini = !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && anilmayanYakin(konu, [tekSatir(p?.ikinci?.tarif), tekSatir(p?.ikinci?.ad), ...cekim].join(" "));
+  const yakini = !SECIMLI.test(konu) && !DIZI_BOLUMU.test(konu) && anilmayanYakin(konu, gorunen);
   if (yakini) kusurlar.push(`konudaki kişi (${yakini}) hiçbir sahnede görünmüyor; "ikinci" alanında tarif edilsin, en az iki sahnede görünür işiyle geçsin`);
   if (anaYok) kusurlar.push(ANA_YOK);
   if (["amac", "engel", "donus", "final"].some((k) => tekSatir(p?.kurgu?.[k]).length < 5)) kusurlar.push("olay örgüsü eksik");

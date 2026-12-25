@@ -1049,6 +1049,10 @@ test("tilki senaryosu: uğruna koşulan anne görünür, final ana mekânda kal�
   const calistir = (degistir, konu) => uret((p) => { p.karakter = TILKI; p.dunya = DUNYA; degistir(p); }, konu);
   const ANNELI = "Küçük tilki, kuruyan nehir yatağındaki son su birikintisine annesine su taşımak için yarışır";
   assert.match((await calistir(() => {}, ANNELI)).son, /konudaki kişi \(mother\) hiçbir sahnede görünmüyor/);
+  // Model anneyi "ikinci" alanında tarif etti ama hiçbir sahneye koymadı.
+  const ANNE = { ad: "the mother fox", tarif: "An adult fox with faded orange fur, heavy eyelids and a weary posture, a torn left ear and a grey muzzle" };
+  assert.match((await calistir((p) => { p.ikinci = ANNE; }, ANNELI)).son, /konudaki kişi \(mother\)/);
+  assert.doesNotMatch((await calistir((p) => { p.ikinci = ANNE; p.sahneler[2].prompt = `It drags the leaf to the mother fox. ${p.sahneler[2].prompt}`; }, ANNELI)).son, /konudaki kişi/);
   assert.doesNotMatch((await calistir((p) => { p.sahneler[2].prompt = `It runs to the adult vixen lying in the shade. ${p.sahneler[2].prompt}`; }, ANNELI)).son, /konudaki kişi/);
   for (const konu of ["Küçük kız annesinin mektubunu fırtınada taşır", "Adam ölen babasına verdiği sözü tutar", "Babası kaptan olan kız dümene geçer", "Genç anne yangında kapıyı kırar"]) assert.doesNotMatch((await uret(() => {}, konu)).son, /konudaki kişi/, konu);
 
