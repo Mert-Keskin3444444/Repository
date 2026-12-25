@@ -84,7 +84,7 @@ _BAS_OYNAR = re.compile(r"\b(?:lift|tilt|turn|lower|bow|rais|tip)(?:e?s|p?ing)\s
                         re.I)
 # Hayvan kahraman: "muscular body, chest covered in armor" yazan kartal insan gövdeli ve kollu çizildi, ANATOMI bunu önlemedi.
 # Bu cümle promptun BAŞINDA olunca aynı tarifle, aynı tohumla gerçek kuş bedeni çıktı (24 Aralık denemesi).
-GERCEK = ("A real living {ad} photographed in nature, a true {ad}: the body, proportions and posture of a living {ad}{durus}, covered in "
+GERCEK = ("A real living {ad}{doga}, a true {ad}: the body, proportions and posture of a living {ad}{durus}, covered in "
           "{ortu}.")
 # Ayağında halka olan kartal, "strapped" yazınca koşum takımıyla; yakın planda "clearly visible" yazınca pençesini el gibi kaldırıp
 # halkayı gösterirken çizildi: bağ yalnız zırh gibi giysilerde istenir, yakın planda giysi hiç anılmaz.
@@ -95,8 +95,11 @@ GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|(?<!glossy
 # Bu tarzlarda hayvan çizgi film kahramanıdır, giyinik ve insansı olabilir: gerçek beden istenmez.
 CIZIM = re.compile(r"animat|anime|miniature|cartoon|claymation|pixar", re.I)
 # Yakın planda gagasıyla tel çeken kartala, teli tutan eldivenli bir el çizildi (dokuz denemede dokuz). Bu ekle iki denemenin birinde düzeldi.
-TUTAR = {"feathers": ", holding things only with its beak, both wings at its sides", "fur": ", holding things only with its jaws"}
-TUTUS = re.compile(r"\b(?:pull|tug|grip|grab|hold|carr[yi]|clamp|bit|clutch|tear|drag|lift|pick|snatch|yank)\w*\b", re.I)
+TUTAR = {"feathers": ", holding things only with its beak, both wings at its sides", "fur": ", holding things only with its jaws",
+         "scales": ", holding things only with its jaws"}
+# Yalnız fiilin çekimleri: "drag\w*" "dragon"u, "bit\w*" "bitter"ı, "hold\w*" "holder"ı da tutar
+TUTUS = re.compile(r"\b(?:(?:pull|clutch|lift|pick|snatch|yank)(?:s|es|ed|ing)?|(?:tug|grip|grab|clamp|drag)(?:s|[gpb]?ed|[gpb]?ing)?|holds?|holding|held|"
+                   r"carr(?:y|ies|ied|ying)|bit(?:es?|ing|ten)?|tears?|tearing|tore)\b", re.I)
 YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eaglet"}
 HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
@@ -104,6 +107,9 @@ HAYVANLAR = (
     ("fur", ", standing on all fours", "wolf fox dog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
      "bison camel donkey hyena jackal coyote husky moose elk"),
+    # Duruşu yazılmaz: "low horizontal body on four clawed legs" sahneye ikinci, küçük bir ejderha çizdirdi
+    ("scales", "", "dragon lizard crocodile alligator gecko iguana chameleon"),
+    ("leathery skin under a hard shell", "", "turtle tortoise"),
 )
 
 # "About ninety centimetres tall", "one metre tall at the shoulder", "six feet two", "6'2\" tall", "5ft 10in", "1.85m"
@@ -264,6 +270,11 @@ KADRAJLAR = (
 )
 
 AYRINTI, TAM_BOY = 1, 4             # KADRAJLAR'daki yerleri
+# "The water stays around his waist and hides his legs": tam boy kadrajın "every limb clearly visible" sözüyle çelişir
+_ORTU = r"(?:water|mud|snow|sand|fog|mist|grass|foam)"
+GIZLI_ALT = re.compile(rf"\b({_ORTU})\b[^.;]*\bhid(?:es?|ing) (?:his|her|its|their|the) (?:legs|feet|lower (?:body|half))\b|"
+                       rf"\b(?:waist|chest|shoulder|neck)-deep in (?:the )?(?:\w+ )?({_ORTU})\b", re.I)
+GIZLI_KADRAJ = "Full-figure frame: the character fills most of the height of the frame, and the opaque {} covers everything below the {}."
 _ILGEC = r"as|while|in|on|at|by|near|beside|behind|before|under|over|from|with|and"
 _EK = re.compile(rf"\b(?:{_ILGEC})\b", re.I)
 # Eşyanın adından sonra gelen eylem de addan sayılmaz: "the bank card | pinched between", "her hands | tying the rope"
@@ -441,7 +452,8 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
             c = _cumleler(kahraman)
             giysi = " ".join(x for x in c[:1] + [x for x in c[1:] if re.search(r"\b(?:wears|wearing)\b", x, re.I)] if GIYINIK.search(x))
             return (GERCEK + (GIYSI if giysi and not yakin else "")).format(
-                ad=ad, durus=durus + (TUTAR[ortu] if yakin and tutar else ""), ortu=ortu, bag=" and strapped" if BAGLI.search(giysi) else "")
+                ad=ad, doga="" if tur == "dragon" else " photographed in nature", ortu=ortu,
+                durus=durus + (TUTAR.get(ortu, "") if yakin and tutar else ""), bag=" and strapped" if BAGLI.search(giysi) else "")
     return ""
 
 
@@ -495,6 +507,27 @@ def kucaktaki(bas: str, ozel: str, ikinci: str) -> str:
     kapta = kucak and re.match(r"[^.;]{0,20}\b(?:in|inside)\s+(?:his|her|a|an|the)\s+(?:[\w-]+\s+){0,2}(?:\w*pack|bag|basket|sack|sling|crate|"
                                r"box|cage|cart|bucket|pocket|hood|wheelbarrow)\b", ozel[kucak.end():], re.I)
     return adi[:1].lower() + adi[1:] if kucak and not kapta else ""
+
+
+def yalniz_ikinci(bas: str, ozel: str, ikinci: str) -> bool:
+    """Yakın planda yalnız ikinci kişi mi görünüyor: "The younger brother looks upward from the darkness. ... Close-up of the face." Kahramanın tarifi
+    ve görseli verilince aynı yakın plana iki yüz sığdırılır ya da kardeşe kahramanın montu giydirilir."""
+    ozel = tek_olcek(ozel, bas)
+    if not ikinci or COGUL.match(ikinci) or "outside the frame" not in kadraj(ozel, bas):
+        return False
+    adi, olay = re.sub(r"^(?:an?|the)\s+", "", re.split(r",|\b(?:is|with|has)\b", ikinci)[0].strip().rstrip("."), flags=re.I), olaylar(ozel)
+    if not adi or not olay or not re.match(rf"(?:[A-Z][a-z]+(?:ing|ed)?\b[^,]{{0,50}},\s+)?(?:the\s+)?{re.escape(adi)}\b(?!['’])", olay[0], re.I):
+        return False
+    kahraman = [rf"\b{re.escape(a)}\b" for a in {_ad(bas), *_ozel_ad(bas)} if a and a not in adi.lower().split()]
+    kadin, erkek = (re.search(p, ikinci, re.I) for p in (r"\b(?:woman|girl|sister|mother|grandmother|wife|daughter|queen|princess|she|her)\b",
+                                                        r"\b(?:man|boy|brother|father|grandfather|husband|son|king|prince|he|his)\b"))
+    baskasinin = r"\b(?:he|him|his)\b" if kadin else r"\b(?:she|her|hers)\b" if erkek else r"\b(?:he|him|his|she|her|hers)\b"
+    birlikte = (r"\b(?:them|they|their|both|together|each other|one another|two|embrac\w*|hug\w*)\b|\b(?:in|into) (?:his|her) arms\b|"
+                r"\b(?:on|onto) (?:his|her) (?:lap|back|shoulders?)\b")
+    # "The younger brother grips him": öteki kişi. "The ice walls press in around him": yer bildiren sözün ardındaki zamir ikinci kişinin kendisidir
+    nesne = (r"(?<!\baround )(?<!\babove )(?<!\bbehind )(?<!\bbeside )(?<!\bbelow )(?<!\bover )(?<!\bnear )(?<!\bof )(?<!\bbeneath )\b(?:him\b|her\b(?=\s*(?:[,.;]|$|"
+             r"(?:and|as|with|in|on|at|to|from|by|for|while|into|towards?|through|over)\b)))")
+    return not re.search("|".join([birlikte, baskasinin, nesne, *kahraman]), " ".join(olay), re.I)
 
 
 def _iki_kol(bas: str, ozel: str, ikinci: str) -> str:
@@ -663,6 +696,10 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
                       ozel, flags=re.I)
     yakin = "outside the frame" in olcek
+    gizli = GIZLI_ALT.search(ozel) if no is not None and no >= TAM_BOY else None
+    if gizli:
+        derin = re.search(r"\b(chest|shoulder|neck)-deep\b", ozel, re.I)
+        olcek = GIZLI_KADRAJ.format((gizli[1] or gizli[2]).lower(), derin[1].lower() if derin else "waist")
     beden, ortak = gercek_beden(bas, son, yakin, bool(TUTUS.search(ozel))), _cumleler(bas)
     if beden:
         olcek = olcek.replace("shoulders", "neck")      # omuz istenen kartal insan gibi oturup teli pençeleriyle tuttu
@@ -677,6 +714,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
         ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
+    elif gizli:         # suyun altındaki pantolon ve bot anılınca bacaklar suyun üstüne çıkar
+        dunya = _dunya(ortak)
+        ortak = [y for y in (c if c in dunya else _ustu(c) for c in ortak) if y] or ortak
 
     def ek_metni(ikinci_kalip: str, nesne_kalip: str) -> str:
         return " ".join(x for x in (ikinci_kalip.format(tarif=ikinci) if ikinci else "",
@@ -892,28 +932,35 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     os.makedirs(klasor, exist_ok=True)
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
-    # Başka yerin ilk sahnesi yeni yer olarak çizilir; aynı yerdeki sonraki sahneler o kareye bakar. Ayrıntı planı sayılmaz:
-    # kahraman onda görünmez, ona bakan sonraki sahnede başka bir adam çizilirdi.
-    ilk_kez = [bool(y) and y not in {y2 for y2, a in zip(yerler[:i], ayrinti) if not a} for i, y in enumerate(yerler)]
-    yeni_yer = [ilk and not a for ilk, a in zip(ilk_kez, ayrinti)]
     # İkinci kişinin ve ana nesnenin tek görseli çizilir, geçtikleri sahnelere referans olur
     ikinciler = ikinci_ayir(sahneler)[1]
-    kalabalik = [bool(_kalabalik(o, kahraman_metni if y else bas, t)[0]) for o, y, t in zip(ozel, yerler, ikinciler)]
+    # Her sahnenin başında duran tarif. Yakın planda yalnız ikinci kişi varsa kahramanın yerine o geçer, referansı da kendi portresidir.
+    baslar = [kahraman_metni if y else bas for y in yerler]
+    tek_ikinci = [t if yalniz_ikinci(b, o, t) else "" for b, o, t in zip(baslar, ozel, ikinciler)]
+    baslar = [" ".join([t[:1].upper() + t[1:], *(_dunya(_cumleler(b)))]) if t else b for b, t in zip(baslar, tek_ikinci)]
+    portreler, ikinciler = ikinciler, ["" if t else x for t, x in zip(tek_ikinci, ikinciler)]
+    # Başka yerin ilk sahnesi yeni yer olarak çizilir; aynı yerdeki sonraki sahneler o kareye bakar. Ayrıntı planı ve yalnız ikinci kişinin
+    # göründüğü sahne sayılmaz: kahraman onda görünmez, ona bakan sonraki sahnede başka bir adam çizilirdi.
+    kahramansiz = [a or bool(t) for a, t in zip(ayrinti, tek_ikinci)]
+    ilk_kez = [bool(y) and y not in {y2 for y2, a in zip(yerler[:i], kahramansiz) if not a} for i, y in enumerate(yerler)]
+    yeni_yer = [ilk and not a for ilk, a in zip(ilk_kez, kahramansiz)]
+    kalabalik = [bool(_kalabalik(o, b, t)[0]) for o, b, t in zip(ozel, baslar, ikinciler)]
     nesneler = [_bakilan_nesne(t, o) for t, o in zip(nesne_ayir(sahneler)[1], ozel)]
-    ek = {t: ("ikinci", ikinci_prompt(t, son)) for t in ikinciler if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
+    ek = {t: ("ikinci", ikinci_prompt(t, son)) for t in portreler if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
-    sorular = [ana_sorulari(bas)] + [sahne_sorulari(kahraman_metni if y else bas, o, t) for o, y, t in zip(ozel, yerler, ikinciler)]
+    sorular = [ana_sorulari(bas)] + [sahne_sorulari(b, o, t, n) for o, b, t, n in zip(ozel, baslar, ikinciler, nesneler)]
     # Son kare yalnız kişinin yakından göründüğü sahnede: yerin azı görünür, kamera dönünce gerisini model uydurur. Geniş planda yer zaten
     # kareyi doldurur ve son kare ilk karenin kopyası çıktı. Kalabalığın yüzleri iki karede tutmaz.
-    bitis = {(i, j): m for i, (o, y, t) in enumerate(zip(ozel, yerler, ikinciler)) if son_kare and not kalabalik[i]
+    bitis = {(i, j): m for i, (o, b, t) in enumerate(zip(ozel, baslar, ikinciler)) if son_kare and not kalabalik[i] and not tek_ikinci[i]
              and not _AKAN.search(" ".join(_cumleler(sahneler[i])[:-1])) and "outside the frame" in kadraj(tek_olcek(f"{o} {son}", bas), bas)
-             for j, m in enumerate(son_kare_metinleri(kahraman_metni if y else bas, o, son, t))}
-    onarim = [(i, n) for i, soru in enumerate(sorular) for n in range(len(soru))] if denetci else []
+             for j, m in enumerate(son_kare_metinleri(b, o, son, t))}
+    onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
+              if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
     kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
-        sahne_promptu(kahraman_metni if y else bas, o, son, YER_KIMLIK if ilk else KIMLIK, ikinci, nesne)
-        for o, y, ilk, ikinci, nesne in zip(ozel, yerler, ilk_kez, ikinciler, nesneler)] + [p for _, p in ek.values()]
-        + list(bitis.values()) + [onarim_metni(bas, sorular[i][n], ikinciler[i - 1] if i else "") for i, n in onarim], cihaz)
+        sahne_promptu(b, o, son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne)
+        for o, b, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
+        + list(bitis.values()) + list(onarim.values()), cihaz)
     onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     gc.collect()
@@ -934,7 +981,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana, en, bozuk = None, -1.0, None
     for j in range(deneme):
         # Çizilen kare kusurluysa sıradaki deneme onu düzeltir, o da olmazsa kare başka tohumla baştan çizilir
-        kaynak = ana if j % 2 and bozuk is not None else None
+        kaynak = ana if j % 2 and (0, bozuk) in onarim else None
         aday = (rengi_koru(ciz(pipe, onarim[0, bozuk], w, h, tohum + j, cihaz, [kaynak]), kaynak) if kaynak else
                 ciz(pipe, kodlar[0], w, h, tohum + j, cihaz, [kahraman, *nesne_ref] if kahraman else nesne_ref or None))
         if kaynak and (renk := renk_orani(aday, kaynak)) > RENK_ONARIM:
@@ -954,22 +1001,22 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     kareler, sonlar, puanlar, notlar, adresler = [], [], [], [], {}
     for i, kod in enumerate(kodlar[1:1 + len(ozel)]):
         adaylar, p, n, bozuk = [], [], [], None
-        bakilan = adresler.get(yerler[i], ana)
+        bakilan = ek_gorsel[tek_ikinci[i]] if tek_ikinci[i] else adresler.get(yerler[i], ana)
         referanslar = [bakilan] + [ek_gorsel[t] for t in (ikinciler[i], nesneler[i]) if t]
         # Yer değişince, ikinci kişi ya da kalabalık kadraja girince tam kadraj benzerliği kahraman aynıyken de düşer (0,14-0,21 ve
         # 0,10-0,27): alt sınır aranmaz. Aranınca kucağında köpek olan doğru kare dört kez çizildi ve köpeğin en az göründüğü aday öne
         # geçiyordu.
-        sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or ikinciler[i] or kalabalik[i] else KABUL
+        sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or portreler[i] or kalabalik[i] else KABUL
         benzer = [bakilan] + [ek_gorsel[t] for t in ikinciler[i:i + 1] if t and not ayrinti[i]]
         gecti = False
         for j in range(deneme):
             en, tohumu = n.index(max(n)) if n else 0, tohum + 100 * i + j
-            kaynak = adaylar[en] if j % 2 and bozuk is not None else None
+            kaynak = adaylar[en] if j % 2 and (i + 1, bozuk) in onarim else None
             adaylar.append(rengi_koru(ciz(pipe, onarim[i + 1, bozuk], w, h, tohumu, cihaz, [kaynak]), kaynak) if kaynak
                            else ciz(pipe, kod, w, h, tohumu, cihaz, referanslar))
             p.append(max(olc(g, adaylar[-1:])[0] for g in benzer))
             # Yeni yerin ve ayrıntının rengi ana kareninkine benzemek zorunda değildir
-            renk = 0.0 if yeni_yer[i] or ayrinti[i] else renk_orani(adaylar[-1], bakilan)
+            renk = 0.0 if yeni_yer[i] or kahramansiz[i] else renk_orani(adaylar[-1], bakilan)
             artis = renk_orani(adaylar[-1], kaynak) if kaynak else 0.0
             iz = (f"[otonom_kareler] Sahne {i + 1}, {j + 1}. deneme{f' (düzeltme, renk {artis:.2f} kat)' if kaynak else ''}: benzerlik {p[-1]:.2f}, "
                   f"ana kareye göre renk {renk:.2f}")

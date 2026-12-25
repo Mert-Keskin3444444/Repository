@@ -92,13 +92,13 @@ def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
     *((f"{x} with a soot-streaked face. {DUNYA}.", "He runs along the wall.") for x in (
         "A young surgeon", "An old wizard", "A tired policeman", "A 40-year-old photographer"))])
 def test_tek_kahramanda_sayi_sorulur(bas, ozel):
-    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)}
+    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum"}
 
 
 @pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
                                  "A wizard's pointed hat with a silver star"])
 def test_insan_olmayan_kahramanda_sayi_sorulmaz(bas):
-    assert not d.ana_sorulari(f"{bas}. {DUNYA}.")
+    assert not {t for t, *_ in d.ana_sorulari(f"{bas}. {DUNYA}.")} - {"tur", "ikiz"}
 
 
 def test_ayak_yalniz_gorunecekse_ve_bos_ayakkabi_yoksa_sayilir():
@@ -128,13 +128,139 @@ def test_kucaklayan_kahramanin_sarkan_kolu_sorulur():
 
 def test_ana_gorselin_sorulari():
     tek = "A small copper robot with one glowing amber eye"
-    assert d.ana_sorulari(f"{tek}. {DUNYA}.") == [("goz", "Does the robot have exactly one eye?", True)]
-    assert d.ana_sorulari(f"{tek} and one blue eye. {DUNYA}.") == []
-    assert d.ana_sorulari(f"{ADAM}. {DUNYA}.") == [("kisi", d.KAC_KISI[1], True), ("el", 2, True), ("ayak", 2, True)]
-    assert d.ana_sorulari(f"{ADAM}. A camp full of soldiers.") == [] == d.ana_sorulari(f"A grey wolf. {DUNYA}.")
+    robot = [("tur", "Is the main character in this image a robot?", True), ("ikiz", "Can you see more than one robot in this image?", False)]
+    assert d.ana_sorulari(f"{tek}. {DUNYA}.") == [("goz", "Does the robot have exactly one eye?", True), *robot]
+    assert d.ana_sorulari(f"{tek} and one blue eye. {DUNYA}.") == robot
+    kisi = [("kisi", d.KAC_KISI[1], True), ("el", 2, True), ("ayak", 2, True)]
+    assert [x for x in d.ana_sorulari(f"{ADAM}. {DUNYA}.") if x[0] != "gorunum"] == kisi
+    assert [x for x in d.ana_sorulari(f"{ADAM}. A camp full of soldiers.") if x[0] != "gorunum"] == []
+    assert d.ana_sorulari(f"A grey wolf. {DUNYA}.")[0] == ("tur", "Is the main character in this image a wolf?", True)
+    assert d.ana_sorulari(f"A tired old eagle. {DUNYA}.")[0][1] == "Is the main character in this image an eagle?"
 
 
+LIRA = ("A diminutive dragon named Lira, slender and covered in smooth midnight-scaled hide. It wears a tattered kelp-green cloak draped over its back and rough "
+        "bark-brown boots. A single sapphire feather rests on its crown, the only saturated hue. The deep cavern stretches beneath the mountain, its floor a "
+        "jagged mosaic of basalt. The ancient stone door lies on the left.")
+POSTACI = "A postwoman in her thirties with a long auburn braid, wearing a navy uniform coat, a red striped scarf and a brown leather satchel. A stone village."
 FIRINCI = "An old baker with curly silver hair, wearing a green apron over a brown dress."
+
+
+def test_tek_olan_esya_iki_mi():
+    """Tek tüy iki kulakta birer tüy, tek örgü koşarken iki örgü çizildi (25 Aralık)."""
+    def tek(bas):
+        return [s for t, s, _ in d.sahne_sorulari(bas, "She looks up.") if t == "tek"]
+    assert tek(LIRA) == ["Are there two feathers on the head of the character?"]
+    assert tek(POSTACI) == ["Are there two braids on the postwoman?"]
+    assert tek(f"{ADAM}, a single vibrant crimson scarf around his neck. {DUNYA}.") == ["Are there two scarves on the man?"]
+    for bas in ("A girl with two long braids and a wool hat", "A man with one green eye and one blue eye, a bag of apples", "A robot with one arm and a cloak",
+                "Two brothers, each with a single feather"):
+        assert tek(f"{bas}. {DUNYA}.") == []
+    assert tek(f"{ADAM}. One single tie hangs from the lamp post.") == []         # dünyanın eşyası kahramanın üstünde değildir
+    assert ("tek", "Are there two feathers on the head of the character?", False) in d.ana_sorulari(LIRA)
+    # İki tüyden birini sildiren cümle ikisini de sildi: o kare baştan çizilir. Örgüde aynı cümle işe yaradı.
+    assert d.onarim_metni(LIRA, ("tek", tek(LIRA)[0], False)) == ""
+    assert d.onarim_metni(POSTACI, ("tek", tek(POSTACI)[0], False)).startswith("The postwoman has exactly one braid. Remove the extra braid. Keep everything")
+
+
+def test_kahramanin_esyasi_baskasina_gecti_mi():
+    """Postacının çantası fırıncının omzunda, ejderhanın tüyü ara plandaki kristalin içinde çizildi (25 Aralık)."""
+    def sizma(bas, ozel, ikinci=""):
+        return [s for t, s, _ in d.sahne_sorulari(bas, ozel, ikinci) if t == "sizma"]
+    mont = "Can you see the navy coat on the old baker?"
+    assert sizma(POSTACI, "She holds out the letter.", FIRINCI) == [
+        "Can you see the red striped scarf on the old baker?", "Can you see the brown leather satchel on the old baker?", mont]
+    assert sizma(POSTACI, "She hands the satchel to the old baker, tears on her scarf and her coat.", FIRINCI) == []        # eylem eşyayı ona veriyor olabilir
+    assert sizma(POSTACI, "She holds out the letter.", FIRINCI.replace("green apron", "wool scarf, a green apron")) == [
+        "Can you see the brown leather satchel on the old baker?", mont]
+    # Giysileri benzeyen ya da ikincinin giysisi yazılmamış sahnede mont sorulmaz: evet cevabı kusur olmaz
+    for ikinci in (FIRINCI.replace("green apron", "navy apron"), "An old baker with curly silver hair.", KOPEK):
+        assert mont not in " ".join(sizma(POSTACI, "She holds out the letter.", ikinci))
+    assert sizma(POSTACI, "She holds out the letter.") == []
+    ara = "Macro insert shot of the crystal fragment, a pale teal shard, shallow depth of field."
+    assert sizma(LIRA, ara) == ["Can you see the tattered kelp-green cloak in this image?", "Can you see the sapphire feather in this image?"]
+    assert sizma(LIRA, "Macro insert shot of the crystal in its paws, shallow depth of field.") == []
+    canta, tuy = (d.onarim_metni(b, ("sizma", s, False), i) for b, s, i in (
+        (POSTACI, "Can you see the brown leather satchel on the old baker?", FIRINCI), (LIRA, "Can you see the sapphire feather in this image?", "")))
+    assert canta.startswith("Remove the brown leather satchel from the old baker. Keep everything else") and "same postwoman and the same baker" in canta
+    assert tuy.startswith("Remove the sapphire feather from the image.") and "dragon" not in tuy
+    assert d.onarim_metni(POSTACI, ("sizma", mont, False), FIRINCI).startswith(
+        "Dress the old baker in a green apron over a brown dress instead of the navy coat. Keep everything else")
+
+
+def test_kahramanin_turu_sorulur():
+    tur = d.ana_sorulari(LIRA)[0]
+    assert tur == ("tur", "Is the main character in this image a dragon?", True)
+    assert d.onarim_metni(LIRA, tur) == ""         # düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu: ana görsel baştan çizilir
+    assert "tur" not in [t for bas in (ADAM, POSTACI, "Two wolves", "A strange creature", "A wolf hunter") for t, *_ in d.ana_sorulari(f"{bas}. {DUNYA}.")]
+    for bas, ad in (("A small fox kit with ginger fur", "a fox kit"), ("A small red panda with a bushy tail", "a red panda"), ("A brown guinea pig", "a guinea pig"),
+                    ("A rusty robot dog", "a robot dog"), ("A golden eagle", "an eagle")):
+        assert d.ana_sorulari(f"{bas}. {DUNYA}.")[0][1] == f"Is the main character in this image {ad}?"
+
+
+def test_hayvan_ikilendi_mi():
+    """Sahnede ikinci bir küçük ejderha, ikinci bir kartal çizildi; insanı kişi sayısı sorusu tutar."""
+    def ikiz(bas, ozel, ikinci=""):
+        return [s for t, s, _ in d.sahne_sorulari(f"{bas}. {DUNYA}.", ozel, ikinci) if t == "ikiz"]
+    assert ikiz("A hatchling sea turtle with an olive shell", "The hatchling crawls toward the sea.") == ["Can you see more than one sea turtle in this image?"]
+    assert ikiz("A golden eagle", "The eagle dives toward the river.", COBAN) == ["Can you see more than one eagle in this image?"]
+    for bas, ozel, ikinci in (("A golden eagle", "Two eagles circle above it.", ""), ("A golden eagle", "It lands beside another eagle.", ""),
+                              ("A golden eagle", "A crow chases it.", ""), ("A small dragon", "It stares at its own reflection.", ""),
+                              ("A small dragon", "It nudges the cracked egg.", ""), ("A small dragon", "It runs to her.", "the mother dragon, huge and grey."),
+                              ("Two wolves", "They run.", ""), (ADAM, "He runs.", "")):
+        assert ikiz(bas, ozel, ikinci) == [], (bas, ozel)
+    assert d.onarim_metni("A golden eagle. A cliff.", ("ikiz", "Can you see more than one eagle in this image?", False)).startswith(
+        "There is only one eagle in the image. Remove the other eagle. Keep everything else")
+
+
+def test_kahramanin_gorunusu_sorulur():
+    """Saç, sakal, giysi ve başlık her karede tarifteki gibi mi."""
+    def gor(tarif, ozel="He looks up.", ikinci=""):
+        return [s for t, s, _ in d.sahne_sorulari(f"{tarif}. {DUNYA}.", ozel, ikinci) if t == "gorunum"]
+    balikci = "A man in his forties with a short salt-and-pepper beard and messy black hair. He wears a mustard yellow oilskin raincoat over a wool sweater"
+    sakal, sac, mont = ("Does the man have a short salt-and-pepper beard?", "Does the man have messy black hair?",
+                        "Is the man wearing a mustard yellow raincoat?")
+    assert gor(balikci) == [sakal, sac, mont]
+    assert gor(balikci.replace("sweater", "sweater, and a red knitted beanie")) == [sakal, mont, "Is the man wearing a red beanie?"]      # şapkalıda saç
+    assert gor(balikci, "He takes off his raincoat.") == [sakal, sac]              # sahnede adı geçen değişiyor olabilir
+    for ozel in ("He pulls up his hood.", "He buries his face in the scarf.", "Years later, the man sits by the fire.", "He turns his back to the sea."):
+        assert gor(balikci, ozel) == []
+    assert gor("A boy, wearing a wool sweater and a dark blue puffer jacket") == ["Is the boy wearing a dark blue jacket?"]            # üstteki
+    assert gor("A small robot with a tiny, bright red scarf and curly hair") == ["Is the robot wearing a bright red scarf?"]
+    assert gor("A bald man without a beard. He holds a grey coat") == []            # giymediği giysi
+    assert gor("Two brothers with black hair") == [] and gor("A grey wolf with thick fur") == []
+    assert gor(POSTACI.split(".")[0], "She holds out the letter.", FIRINCI)[-2:] == [
+        "Does the old baker have curly silver hair?", "Is the old baker wearing a green apron?"]
+    m = d.onarim_metni(f"{balikci}. {DUNYA}.", ("gorunum", sakal, True))
+    assert m.startswith("Give the man a short salt-and-pepper beard. Keep everything else") and "same face" in m and "same clothes" not in m
+    assert d.onarim_metni(POSTACI, ("gorunum", "Is the old baker wearing a green apron?", True), FIRINCI).startswith("Dress the old baker in a green apron. Keep")
+
+
+def test_ana_esya_karede_mi():
+    """Sahnenin eylemi ana eşyayı anıyorsa eşya karede ve kendi renginde olmalı."""
+    zarf = "the cream envelope, a hand-sized cream paper envelope with a red wax seal."
+    def esya(ozel):
+        return [s for t, s, _ in d.sahne_sorulari(POSTACI, ozel, "", zarf) if t == "nesne"]
+    assert esya("She holds out the envelope.") == ["Can you see the cream envelope in this image?"]
+    assert esya("Macro insert shot of the envelope on the snow, shallow depth of field.") == ["Can you see the cream envelope in this image?"]
+    # Anılmayan, kaybolan ya da yüzün yakın planında kadraj dışında kalan eşya sorulmaz
+    for ozel in ("She climbs the stairs.", "She searches for the lost envelope.", "She throws the envelope into the fire.",
+                 "She hides the envelope inside her coat.", "She grips the envelope. Close-up of her face."):
+        assert esya(ozel) == [], ozel
+    assert d.onarim_metni(POSTACI, ("nesne", "Can you see the cream envelope in this image?", True)) == ""
+
+
+def test_omuz_ustunden_gorunen_kisinin_yuzu_sorulmaz():
+    bas = f"A man in his forties with black hair, a grey beard and round glasses. He wears a green raincoat. {DUNYA}."
+    s = [x for t, x, _ in d.sahne_sorulari(bas, "He looks at the sea. Over-the-shoulder shot.") if t == "gorunum"]
+    assert s == ["Does the man have black hair?", "Is the man wearing a green raincoat?"]
+
+
+def test_duzeltilemeyen_kusurda_kare_bastan_cizilir(tmp_path, monkeypatch):
+    # Yanlış tür düzeltilmez: ikinci deneme de tarife göre, başka tohumla çizilir
+    kurt = [x.replace(SAHNELER[0].split(". ")[0], "A grey wolf") for x in SAHNELER]
+    istek = []
+    s, tohumlar = _ciz(monkeypatch, lambda g, q: [0.1 if t == "tur" and g.info["tohum"] == 7 else 0.9 for t, *_ in q], kurt, tmp_path, istek=istek)
+    assert tohumlar[:2] == [7, 8] and istek[0] == istek[1]
 
 
 DURAN = """He huddles in the corner, soaked, both of his arms wrapped around a tiny candle. He shields the flame, chest heaving, eyes wide and desperate.
@@ -172,6 +298,10 @@ def test_yerinde_duran_kisi():
     assert d.yerinde_duruyor(tilki, "It lifts its head and listens, one paw raised. Leaves rustle behind it.")
     assert not d.yerinde_duruyor(tilki, "It holds the key in its jaws and trots toward the light.")
     assert not d.yerinde_duruyor(bas, "")
+    for x in ("She buries her face in the scarf.", "She coils the rope around her wrist, breathing slowly.", "She pauses as she senses a movement in the dark."):
+        assert d.yerinde_duruyor(bas, x), x
+    for x in ("She buries the box in the sand and runs.", "She twists through the air."):
+        assert not d.yerinde_duruyor(bas, x), x
 
 
 def test_not_ve_esik():
