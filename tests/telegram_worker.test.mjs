@@ -2319,6 +2319,12 @@ test("kalan görüntü kusuru için yalnız kusurlu sahne, sahne numarası ve tu
   assert.match(is.sahne_promptlari[1], /It hooks one paw through the door ring/);
   assert.equal(is.seslendirmeler[1], kedi().sahneler[1].seslendirme);
   assert.ok(!("nerede" in is));
+  // Uzuv kahramanın kendi tarifindeyse sahneler suçlanmaz, karakter alanı düzelttirilir.
+  const kollu = "A small orange tabby cat with two strong arms, green eyes, a torn left ear and a frayed red wool scarf";
+  const k = kur({ groq: (g) => (kisaTur(g) ? { karakter: kollu.replace("strong arms", "white front paws"), sahneler: [] } : { ...kedi(false), karakter: kollu }) });
+  await k.dokun("/uret kapı");
+  assert.match(k.kayit.groq.find(kisaTur).messages[1].content, /- karakter alanı \("arms"\): hayvanda insan uzvu/);
+  assert.doesNotMatch(k.kuyruk()[0].kusurlar.join(), /insan uzvu/);
   // Kusuru gidermeyen yanıt paketi değiştirmez, izde sebebi yazar.
   const c = kur({ groq: (g) => (kisaTur(g) ? { sahneler: [{ no: 2, prompt: `Its hand opens the heavy door. ${temiz}` }] } : kedi()) });
   await c.dokun("/uret kapı");
@@ -2371,11 +2377,13 @@ test("dışarıda geçen \"corridor of trees\" ve \"toward the attic hatch\" iç
   const ic = /iç mekânda/;
   assert.doesNotMatch((await yaz("The corridor of trees closes above him.")).kusurlar.join(), ic);
   assert.doesNotMatch((await yaz("He climbs toward the attic hatch.")).kusurlar.join(), ic);
-  assert.match((await yaz("The low ceiling drips above him.")).kusurlar.join(), ic);
+  assert.doesNotMatch((await yaz("He makes room for the boat.")).kusurlar.join(), ic);
+  for (const c of ["The low ceiling drips above him.", "He reaches toward the ceiling with both hands.", "The corridor of the hospital stretches ahead."]) assert.match((await yaz(c)).kusurlar.join(), ic, c);
   for (const [cumle, sonuc] of [
     [`Suddenly ${K} slips on the moss.`, /Suddenly he slips on the moss/], [`Behind the crates ${K} crouches low.`, /Behind the crates he crouches low/],
     [`The dog and ${K} run together.`, /The dog and he run together/], [`The heavy rope drags ${K} towards the gate.`, /drags him towards the gate/],
     [`The wind hits ${K}, and the gate slams shut.`, /hits him, and the gate slams shut/], [`Behind ${K} stands a grey wall.`, /Behind him stands a grey wall/],
+    [`The bear drags ${K} upstairs.`, /drags him upstairs/], [`The wind pushes ${K} indoors.`, /pushes him indoors/],
   ]) assert.match((await yaz(cumle)).sahne_promptlari[1], sonuc);
 });
 

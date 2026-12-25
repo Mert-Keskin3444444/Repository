@@ -665,7 +665,7 @@ let kodIziHafiza = "";
 const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
-    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
+    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
@@ -896,7 +896,8 @@ function anaNesne(nesne, karakter) {
 }
 // Mekân tarifi de her sahneye eklenir: sahne içeri girer ama tarif yalnız dışarıyı anlatırsa olay dışarıda çizilir.
 // "The corridor of trees" ve "climbs toward the attic hatch" dışarıdadır.
-const IC_MEKAN = /(?<!\btowards?\s(?:the|an?|its|his|her)\s(?:[\w-]+\s)?)\b(?:room|ceiling|corridor(?!\sof\b)|hallway|chamber|attic|basement|cellar|interior|indoors?)\b/i;
+// "Reaches toward the ceiling" ve "the corridor of the hospital" içeridedir; "makes room for the boat" oda değildir.
+const IC_MEKAN = /\b(?:ceiling|corridor(?!\sof\s(?!(?:the|an?)\b))|(?<!\btowards?\s(?:the|an?|its|his|her)\s(?:[\w-]+\s)?)(?:(?<!\b(?:no|makes?|making|more|little|enough)\s)room|hallway|chamber|attic|basement|cellar|interior)|indoors?)\b/i;
 const IC_DUNYA = /\b(\w*rooms?|inside|hall|cave|cavern|tunnel|cabin|cockpit|workshop|kitchen|library|laboratory|lab|station|temple|museum|factory|bakery|office|spaceship|spacecraft|hospital|apartment|garage|shop|store|studio|submarine|elevator|restaurant|cafe|prison|cell|gym|warehouse|theater|theatre|church|school|bunker|mine|greenhouse)\b/i;
 const vakitler = (metin) => Object.keys(VAKITLER).filter((v) => VAKITLER[v].test(metin));
 
@@ -1441,7 +1442,7 @@ const zamiri = (tarif) => {
 };
 const ZAMIR_HALI = { he: ["him", "his"], she: ["her", "her"], it: ["it", "its"] };
 // Tarifin ardından gelen "-s"li fiil onu özne yapar ("Suddenly he slips"); "towards", "across" ve beden parçaları fiil değildir.
-const FIILLI = /^\s+(?:\w+ly\s+)?(?!(?:across|towards|(?:up|down|back|for|in|out|side|after)wards?|sideways|always|besides|as|its|his|this|whose|us|legs|feet|arms|hands|shoulders|knees|eyes)\b)[a-z]+s\b/;
+const FIILLI = /^\s+(?:\w+ly\s+)?(?!(?:across|towards|(?:up|down|back|for|in|out|side|after)wards?|(?:up|down)stairs|(?:in|out)doors|overseas|sideways|always|sometimes|perhaps|besides|as|its|his|this|whose|us|legs|feet|arms|hands|shoulders|knees|eyes)\b)[a-z]+s\b/;
 const EDATLI = /\b(?:of|on|onto|at|to|towards?|behind|beside|below|beneath|under|over|above|around|near|past|by|for|from|with|without|into|in|inside|against|between|across|along|through|like|off|out|up)\s+$/i;
 function tarifiKisa(metin, tarif, ad) {
   const govde = tekSatir(tarif).replace(/[.,\s]*$/, "").replace(/^(?:an?|the)\s+/i, "");
@@ -1584,7 +1585,11 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     bak(hayvanaElIsi, "hayvana el işi yaptırılmış (konmak, kanadını kapatmak, başını eğmek gibi kendi hareketi olsun)");
     // İkinci kişinin eli kendi elidir: onun anıldığı cümle sayılmaz.
     const uzuvlu = (x) => cumlele(x).find((c) => INSAN_UZVU.test(c) && !(ikinci && (ikinci.geciyor(c) || KISI.test(c))))?.match(INSAN_UZVU);
-    bak((x) => karakter.match(INSAN_UZVU) || uzuvlu(x), "hayvanda insan uzvu");
+    const uzvu = karakter.match(INSAN_UZVU);
+    if (uzvu) {
+      kusurlar.push("hayvanda insan uzvu");
+      nerede["hayvanda insan uzvu"] = [{ no: 0, soz: uzvu[0] }]; // 0: kusur sahnede değil, karakter alanında
+    } else bak(uzuvlu, "hayvanda insan uzvu");
   }
   if (new Set(ham.slice(0, sahneSayisi).map((x) => x.prompt)).size < sahneSayisi) kusurlar.push("tekrar eden sahne");
   // Kapağa sığmayan yazı kullanılmaz; o zaman pod kapağa başlığı yazar.
@@ -1627,7 +1632,7 @@ const ilkYerKusuru = ({ nerede = {} }, kusurlar) => kusurlar.some((k) => YER_KUS
 const kusurYaz = (paket, kusurlar) =>
   kusurSatirlari(paket, kusurlar) + (ilkYerKusuru(paket, kusurlar) ? "\n- 1. sahne her zaman dunya'nın anlattığı yerde geçer, yer alanı okunmaz: olay orada başlıyorsa dunya orayı anlatsın, başka yerde geçen sahnelere yer yazılsın" : "");
 const kusurSatirlari = ({ nerede = {} }, kusurlar) =>
-  kusurlar.map((k) => `- ${(nerede[k] || []).map((x) => `${x.no}. sahne${x.soz ? ` ("${x.soz}")` : ""}`).join(", ")}${nerede[k] ? ": " : ""}${k}${COZUM[k] ? `. Çözüm: ${COZUM[k]}` : ""}`).join("\n");
+  kusurlar.map((k) => `- ${(nerede[k] || []).map((x) => `${x.no ? `${x.no}. sahne` : "karakter alanı"}${x.soz ? ` ("${x.soz}")` : ""}`).join(", ")}${nerede[k] ? ": " : ""}${k}${COZUM[k] ? `. Çözüm: ${COZUM[k]}` : ""}`).join("\n");
 async function tutarlilikDenetimi(env, ham, konu, ayar, onceki, butce, iz, modeller) {
   if (butce < 6000) return null;
   const { stil, kusurlar } = onceki;
@@ -1657,10 +1662,13 @@ async function tutarlilikDenetimi(env, ham, konu, ayar, onceki, butce, iz, model
         // Editör görüntüyü düzeltirken sözü bozabiliyor: o zaman görüntüsü alınır, sözler ve başlık eskisi gibi kalır.
         const { baslik, kapak, aciklama, ilk_yorum, anlatici, kurgu } = ham;
         const eskiSozlu = { ...tam, baslik, kapak, aciklama, ilk_yorum, anlatici, kurgu, sahneler: tam.sahneler.slice(0, ham.sahneler.length).map((x, i) => ({ ...x, seslendirme: ham.sahneler[i].seslendirme })) };
-        const adaylar = [tam, eskiSozlu].map((h) => ({ ham: h, paket: paketDogrula(h, ayar.sahne, stil, konu) }));
-        const iyi = adaylar.find((x) => x.paket && x.paket.kusurlar.length <= kusurlar.length);
-        if (!iyi) iz.push(`editör geçmedi: ${adaylar[1].paket?.kusurlar.join(", ") || "eksik paket"}`);
-        return iyi || null;
+        let paket = null;
+        for (const h of [tam, eskiSozlu]) { // ikincisi yalnız ilki geçmezse ölçülür: ölçmek ~2 ms, işlemci hakkı 10 ms
+          paket = paketDogrula(h, ayar.sahne, stil, konu);
+          if (paket && paket.kusurlar.length <= kusurlar.length) return { ham: h, paket };
+        }
+        iz.push(`editör geçmedi: ${paket?.kusurlar.join(", ") || "eksik paket"}`);
+        return null;
       },
     }
   );
@@ -1863,7 +1871,7 @@ async function goruntuyuDuzelt(env, ham, konu, ayar, paket, butce, iz, modeller)
   const kusur = paket.kusurlar.filter((k) => !soz.includes(k) && !METIN_KUSURU.includes(k));
   if (!kusur.length || butce < 3000) return null;
   // Kusur belli sahnelerdeyse yalnız onlar gönderilir: bütün sahneleri gören model hepsini baştan yazıyordu (603 token, 160 yerine).
-  const yalniz = kusur.every((k) => paket.nerede?.[k]) && !ilkYerKusuru(paket, kusur) ? new Set(kusur.flatMap((k) => paket.nerede[k].map((x) => x.no))) : null;
+  const yalniz = kusur.every((k) => paket.nerede?.[k]?.[0].no) && !ilkYerKusuru(paket, kusur) ? new Set(kusur.flatMap((k) => paket.nerede[k].map((x) => x.no))) : null;
   const genel = !yalniz || kusur.some((k) => /alanı/.test(k) || paket.nerede[k].length === ham.sahneler.length);
   const olan = ham.sahneler.map((x, i) => ({ no: i + 1, yer: x.yer || "", prompt: x.prompt }));
   const oteki = olan.filter((x) => yalniz && !yalniz.has(x.no));
@@ -1984,7 +1992,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   if (!paket) return null;
   const al = (x) => { if (x) [ham, paket] = [x.ham, { ...x.paket, anlatici: paket.anlatici || x.paket.anlatici }]; };
   // İlk canlı hazırlıkta 20b editör "hayvanda insan uzvu" kusurunu bıraktı: acelesi olmayan işte editör önce düşünür.
-  al(await tutarlilikDenetimi(env, ham, konu, ayar, paket, bitis - Date.now() - SOZ_PAYI_MS, iz, [...(sabirli ? [CF_120B] : []), ...sirala(["openai/gpt-oss-20b", "qwen/qwen3.8-27b"], cizen)]));
+  al(await tutarlilikDenetimi(env, ham, konu, ayar, paket, bitis - Date.now() - SOZ_PAYI_MS, iz, sabirli ? [CF_120B, "openai/gpt-oss-20b"] : sirala(["openai/gpt-oss-20b", "qwen/qwen3.8-27b"], cizen))); // kalan kusura kısa tur bakar
   const duzelten = sabirli ? ["openai/gpt-oss-120b", "openai/gpt-oss-20b", CF_GEMMA] : [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
   for (let i = 0; i < (sabirli ? 3 : 1); i++) {
     const x = await goruntuyuDuzelt(env, ham, konu, ayar, paket, bitis - Date.now() - SOZ_PAYI_MS, iz, duzelten);
