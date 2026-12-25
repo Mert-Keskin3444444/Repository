@@ -1056,7 +1056,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     """denetci: otonom_denetci.denetci_yukle; metnine uymayan karenin önce yalnız kusuru düzeltilir, olmazsa kare baştan çizilir.
     None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
     ikisinin arasını doldurur."""
-    from otonom_denetci import ana_sorulari, kayma_sorulari, kusur, notu, onarim_metni, sahne_sorulari, son_kare_metinleri
+    from otonom_denetci import ana_sorulari, kayma_sorulari, kusur, notu, onarim_metni, portre_sorulari, sahne_sorulari, son_kare_metinleri
 
     denet = None
 
@@ -1112,8 +1112,17 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     denet = denetci(cihaz) if denetci else None
     ek_gorsel = {}
     for n, ((tarif, (tur, _)), kod) in enumerate(zip(ek.items(), kodlar[1 + len(ozel):])):
-        # Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir
-        ek_gorsel[tarif] = ciz(pipe, kod, w, h, zlib.crc32(tarif.encode()), cihaz)
+        # Tohum tariften: aynı kişi ve aynı nesne dizinin sonraki bölümünde de aynı çizilir. Kusuru geçtiği bütün sahnelere kopyalanır,
+        # kusurluysa sıradaki tohumla baştan çizilir.
+        soru, en = (ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif)), -1.0
+        for j in range(deneme):
+            aday = ciz(pipe, kod, w, h, zlib.crc32(tarif.encode()) + j, cihaz)
+            puan, kusurlu = incele(aday, soru)
+            if kusurlu is None or puan > en:
+                ek_gorsel[tarif], en = aday, puan
+            if kusurlu is None:
+                break
+            print(f"[otonom_kareler] Portre {tur}_{n:02d}, {j + 1}. deneme: not {puan:.2f}, kusur: {soru[kusurlu][0]}", flush=True)
         ek_gorsel[tarif].save(os.path.join(klasor, f"{tur}_{n:02d}.png"))
     nesne_ref = [ek_gorsel[ana_nesne]] if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else []
     kahraman = None
