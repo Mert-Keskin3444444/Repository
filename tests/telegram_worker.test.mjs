@@ -1001,6 +1001,21 @@ test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şe
   assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
 });
 
+test("kahraman hedefin dünyada yazıldığı yana gider", async () => {
+  // Yerelde yazılan dağcı senaryosu: mağara ağzı sağda, ip "from right to left toward the dark cavern entrance" savruluyordu.
+  const DUNYA = "A jagged ice field of translucent blue ice and hard packed white snow, a massive snow overhang and tall ice towers on the left, the dark cavern entrance stands on the right. Freezing wind stirs fine snow dust on the ground at dusk";
+  const sahne = async (cumle, dunya = DUNYA) => (await uret((p) => {
+    p.dunya = dunya;
+    p.sahneler[1].prompt = `${cumle} ${p.sahneler[1].prompt}`;
+  })).is.sahne_promptlari[1];
+  assert.match(await sahne("It drags the rope from right to left toward the dark cavern entrance."), /from left to right toward the dark cavern entrance/);
+  assert.match(await sahne("It runs toward the massive snow overhang, moving from left to right."), /toward the massive snow overhang, moving from right to left/);
+  // Doğru yön, yanı yazılmamış hedef ve iki yanda birden geçen hedef olduğu gibi kalır.
+  assert.match(await sahne("It drags the rope from left to right toward the dark cavern entrance."), /from left to right toward the dark cavern entrance/);
+  assert.match(await sahne("It walks from right to left toward the frozen lake."), /from right to left toward the frozen lake/);
+  assert.match(await sahne("It walks from right to left toward the ice.", DUNYA.replace("the dark cavern", "blue ice around the dark cavern")), /from right to left toward the ice/);
+});
+
 test("sabit tarifte duygu kalmaz: kurtarılan kişi finalde de dehşet içinde çizilmez", async () => {
   const calistir = async (karakter, tarif) => (await uret((p) => {
     p.karakter = karakter;

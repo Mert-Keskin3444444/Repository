@@ -625,7 +625,7 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
-    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
+    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
@@ -988,6 +988,31 @@ const baskaYerinEsyasi = (sahne, yer, dunya) =>
   yer && !BITISIK.test(yer) && [...sahne.matchAll(DEMIRBAS)].find(([t, ad]) => dunya.toLowerCase().includes(t.toLowerCase()) && !yer.toLowerCase().includes(ad.toLowerCase()));
 // "Bumping into a hard surface": neye çarptığını söylemeyen cümlede model de bir şey çizmez.
 const ADSIZ_SEY = /\b(?:an?|some)\s+(?:hard|solid|unknown|unseen|unidentified|invisible|strange|mysterious|heavy|large|huge|massive|sharp)\s+(?:surface|object|thing|obstacle|barrier|force|item|structure)\b|\bsomething\s+(?:hard|solid|heavy|sharp|cold|strange|big|huge|metallic)\b/i;
+// Gerçek modelden: dünyada mağara ağzı sağdayken "swings the rope from right to left toward the dark cavern entrance". Kahraman hedefin
+// ters yanına giderse sonraki sahnede yön değiştirmiş görünür: yön, hedefin dünyada yazıldığı yandan kurulur.
+const YANI = /\b(?:on|to|at|along|in|fills?|covers?)\s+(?:the\s+|its\s+)?(?:far\s+|whole\s+|entire\s+)?(left|right)\b(?:\s+side)?/i;
+const HEDEF_SONU = /\s+(?:at|in|of|on|under|with|as|and|while|that|through|behind|near|beside|against|where|his|her|its|from)\b/i;
+const HEDEFE = /\bfrom (left to right|right to left) (?:in)?to(?:wards?)? (?:the|an?|his|her|its) ([^.,;]+)|\b(?:in)?to(?:wards?)? (?:the|an?|his|her|its) ([^.,;]+?)(?:,? \w+ing)? from (left to right|right to left)\b/gi;
+function hedefinYani(dunya, ad) {
+  const sozcuk = new RegExp(`\\b${ad.replace(/s$/i, "")}s?\\b`, "i");
+  const yanlar = new Set();
+  let onceki = "";
+  // "waves and white foam fills the whole left side" tek öznedir; "the sea on the left and the dunes on the right" iki.
+  const parcalar = dunya.split(/[.,;]\s+|\s+while\s+/i).flatMap((c) => (YANI.test(c.replace(YANI, "")) ? c.split(/\s+and\s+/i) : [c]));
+  for (const c of parcalar) {
+    const yan = c.match(YANI)?.[1].toLowerCase() || "";
+    const ozne = yan ? c.replace(YANI, " ").trim() : c;
+    if ((yan || onceki) && sozcuk.test(ozne)) yanlar.add(yan || onceki);
+    onceki = yan && !ozne ? yan : ""; // "On the left, a heavy oak door"
+  }
+  return yanlar.size === 1 ? [...yanlar][0] : "";
+}
+const yonDuzelt = (metin, dunya) =>
+  metin.replace(HEDEFE, (tam, once, h1, h2, sonra) => {
+    const ad = (h1 || h2).split(HEDEF_SONU)[0].split(/\s+/).at(-1).replace(/[^\w-]/g, "");
+    const yan = ad && hedefinYani(dunya, ad);
+    return yan ? tam.replace(once || sonra, yan === "left" ? "right to left" : "left to right") : tam;
+  });
 function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
@@ -1646,6 +1671,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const ikinci = ikinciKisi(p?.ikinci, karakter);
   const esya = anaNesne(p?.nesne, karakter);
   const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, tekSatir(p?.ikinci?.ad));
+  ham.slice(0, sahneSayisi).forEach((x, i) => { x.prompt = yonDuzelt(x.prompt, yerler[i] || dunya); });
   const sahneler = ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     eylem: x.prompt,
