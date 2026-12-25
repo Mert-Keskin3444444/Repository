@@ -48,6 +48,11 @@ def adlar(yer, eylem=""):
     ("A muddy rugby pitch in pouring rain, the storm bends the goalposts beside the open field", ["firtina"]),
     ("A wheat field, strong wind", ["ruzgar"]), ("A wheat field by a wide river at night", ["dere"]), ("A rice field in heavy rain", ["yagmur"]),
     ("A wheat field covered in snow", []), ("A burning wheat field at night", []),
+    ("A garden with roses in summer", ["kus"]), ("A city park in spring", ["kus"]), ("A park bench under autumn trees", ["kus"]), ("A bamboo grove in the morning", ["kus"]),
+    ("A farmyard with a barn at sunrise", ["kus"]), ("A quiet lakeside at dawn", ["kus"]), ("Rolling hills under a blue sky", ["kus"]),
+    ("A swamp at night", ["gece"]), ("A campfire in a clearing under the stars", ["gece"]), ("A campfire in a clearing", ["gece"]), ("A campfire at noon in a clearing", ["kus"]), ("A garden covered in snow", []),
+    ("A narrow neon-lit city alley at night", ["trafik"]), ("A wide city street at dusk", ["trafik"]), ("A rooftop high above the city", ["trafik"]),
+    ("A city rooftop in strong wind", ["ruzgar"]), ("A city street in heavy rain", ["yagmur"]), ("A burning city street", []),
 ])
 def test_yere_uyan_ses(yer, beklenen):
     assert adlar(yer) == beklenen
@@ -72,6 +77,11 @@ def test_yere_uyan_ses(yer, beklenen):
     "A train station entrance", "On a train platform", "A restaurant kitchen on fire", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
     "A football field at night", "A stadium with a green grass field", "An open field with goalposts at noon", "A battlefield at dawn", "A field of view", "A golden field of light", "A magnetic field around the core",
     "A field of stars", "A field medic at work", "Inside a farmhouse, wheat fields outside the window", "A painting of a wheat field", "A muddy field",
+    "A garden hose on a wall", "A garden gnome on a shelf", "A parking lot at noon", "A car park with concrete pillars", "He parks his car by the curb", "He tries to park near the shop",
+    "A park bench in a museum", "An amusement park ride", "A kindergarten classroom", "A server farm with blinking lights", "A lawn mower in a garage", "A swamp-green jacket",
+    "The storm clearing over a wide plain", "He tells a campfire story in a studio", "Marshmallows on a stick", "A city map on a table", "A neon sign on a wall", "A city council hall",
+    "A cobblestone street in an old town", "A medieval city street at noon", "An ancient Roman city street", "An abandoned city street", "A flooded city street", "An astronaut stands on a hillside on the moon", "An empty city street at dawn",
+    "A model of a city street on a table", "A tiny miniature city street made of cardboard", "Inside an apartment, a city street far below", "Inside a study, a garden beyond the tall windows",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):
@@ -109,6 +119,12 @@ def test_plan_sahnenin_kendi_yerine_bakar():
     assert ayni[2] == ayni[0] == kiyi
     assert o.plan([p[0], p[0]]) == [[("yagmur", False, 0.0), ("dalga", False, o.IKINCI_DB)]] * 2     # tek sahne: "storm-grey coat" fırtına değildir
     assert o.plan(["Rain falls on a pier."]) == [[]]    # kahraman ile yer ayrılamıyorsa ses konmaz
+
+
+def test_sehrin_trafigi_uzaktan_duyulur():
+    (ad, boguk, db), = o.sahne_sesleri("A rooftop high above the city at night")
+    assert (ad, boguk) == ("trafik", True) and db < 0
+    assert o.sahne_sesleri("A busy city highway at night") == [("trafik", False, 0.0)]
 
 
 def test_mantarlar_oda_degildir():

@@ -78,20 +78,31 @@ _KELIME = {
 }
 _KELIME = {ad: re.compile(rf"\b(?:{k})\b", re.I) for ad, k in _KELIME.items()}
 _ESINTI = re.compile(rf"\b(?:{_ESINTI})\b", re.I)
-# Tarla ve kır: gündüz kuş, gece cırcır böceği. "football field", "field of view" ya da "battlefield" tarla değildir
+# Tarla, bahçe, park ve kır: gündüz kuş, gece cırcır böceği. "football field", "field of view" ya da "battlefield" tarla değildir
 _TARLA = re.compile(r"\b(?:"
     r"(?:(?:wheat|corn|barley|rye|rice|hay|grass|flower|wildflower|lavender|sunflower|poppy|tulip|cotton|farm|crop) ?|(?:open|golden|grassy|plowed|harvested) )fields?(?! of\b)"
     r"|fields? of (?:[\w-]+ ){0,2}(?:wheat|corn|barley|rye|grain|grass|flowers|wildflowers|sunflowers|lavender|poppies|tulips|crops)"
     r"|cornfields?|farmlands?|countryside|orchards?|vineyards?|prairies?|grasslands?|pastures?|savannah?s?"
+    r"|gardens?(?! (?:hoses?|gnomes?|sheds?|tools?|shears|gloves?|center|centre|salad|variety)\b)|backyards?|farmyards?|barnyards?|lawns?(?! (?:mowers?|chairs?|darts)\b)"
+    r"|(?<!wind )(?<!server )(?<!solar )(?<!fish )(?<!ant )(?<!click )farm(?! (?:boy|girl|hand)\b)"
+    r"|(?<!car )(?<!theme )(?<!amusement )(?<!water )(?<!skate )(?<!trailer )(?<!industrial )(?<!business )(?<!ball )(?<!to )park(?! (?:his|her|their|its|the|an?|outside|inside|near|next|rangers?)\b)"
+    r"|groves?|glades?|(?:a|the) (?:(?!storms?|rain|sky|skies|clouds?|fog|smoke|dust|mist|snow)[\w-]+ ){0,2}clearing|swamps?(?![- ]green)|marsh(?:es|lands?)?|wetlands?|bayous?"
+    r"|(?:by|beside|near|at|around) (?:a|the) (?:[\w-]+ ){0,2}(?:lake|pond)|lakeside|lakeshore|(?:grassy|green|rolling|wooded) hills?|hillside|campsites?|campfires?(?! (?:stor(?:y|ies)|songs?)\b)"
     r")\b", re.I)
+# Kendi trafiği yazılmamış şehir sokağı ve çatı: trafik uzaktan, boğuk ve kısık duyulur. Eski çağın şehrinde araba yoktur
+_SEHIR = re.compile(r"(?=.*\b(?:city|urban|metropolis|neon(?:-lit)?|skyscrapers?)\b).*\b(?:streets?|alley(?:way)?s?|avenues?|boulevards?|sidewalks?|crosswalks?|intersections?|rooftops?)\b", re.I | re.S)
+_ESKI_SEHIR = re.compile(r"\b(?:medieval|ancient|old town|old city|cobble\w*|victorian|roman|ottoman|viking|feudal|renaissance|kingdom|castle|carriages?|horse-drawn|village|1[0-8]\d\ds?"
+                         r"|century|sunken|flooded|submerged|ruins|war-torn|apocalyp\w*|zombies?|floating|sky-city|cloud city|miniature|tiny|toy|alien|elven|fantasy)\b", re.I)
+UZAK_DB = -4.0
 _SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
-_UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar)\b", re.I)
+_UZAY = re.compile(r"\b(?:space ?(?:stations?|ships?|craft)|spacecraft|outer space|orbit\w*|planets?|asteroids?|galax(?:y|ies)|mars|lunar|(?:on|across|over) the moon|moon(?:'s)? surface)\b", re.I)
 _YANGIN = re.compile(r"\b(?:fires?|wildfires?|flames|ablaze|burn(?:t|ed|ing)|charred|explosions?|battle\w*)\b", re.I)     # kuş ve böcek susar
 _ISSIZ = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic)\b", re.I)
 _SUSKUN = re.compile(r"\b(?:abandoned|deserted|empty|ruined|post-apocalyptic|closed|silent|quiet|hushed|motionless|frozen in place|after closing|not a soul)\b", re.I)
 _DURAN_TREN = re.compile(r"\b(?:abandoned|derelict|wrecked|rust(?:ed|ing|y)|overgrown|parked|stationary|stopped|motionless|derailed|museum|model)\b", re.I)
 _AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)
-_GECE = re.compile(r"\b(?:night|midnight|moonlit|moonlight|nighttime)\b", re.I)
+_GECE = re.compile(r"\b(?:night|midnight|moonlit|moonlight|nighttime|starlit|starry (?:sky|skies)|full moon|(?:under|beneath|below) the (?:[\w-]+ )?(?:stars|moon))\b"
+                   r"|^(?!.*\b(?:day(?:light|time)?|morning|dawn|sunrise|noon|midday|afternoon|sunny|sunset|sunlight|sunlit)\b).*\bcampfires?\b", re.I | re.S)      # kamp ateşi, gündüz denmediyse gecedir
 _ACIK = re.compile(r"\b(?:clear|cloudless|sunny|bright blue) (?:\w+ )?sk(?:y|ies)\b|\bbright sun(?:ny|light|shine)?\b|\bsunny\b", re.I)
 _KIS = re.compile(r"\b(?:snow\w*|winter\w*|frozen|icy|blizzard)\b", re.I)
 _IC = re.compile(r"\b(?:(?!mush|broom|groom|bridegroom)\w*rooms?|studio|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
@@ -128,7 +139,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     icerde = bool(re.match(r"\s*Inside\b", yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(yer.split(",")[0])))
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
         var = var - {"kus"} | {"gece"}
-    if not icerde and not var & set(_MEKAN) and _TARLA.search(metin) and not _SAHA.search(metin):       # yerin başka sesi varsa o kalır
+    if not icerde and not var & set(_MEKAN) and _TARLA.search(icinde) and not _SAHA.search(metin):       # yerin başka sesi varsa o kalır
         var = var | {"gece" if _GECE.search(metin) else "kus"}
     if _KIS.search(metin) or _YANGIN.search(metin) or var & set(_HAVA):      # karda, yangında ve yağmurda ikisi de susar
         var -= {"kus", "gece"}
@@ -139,6 +150,9 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     if icerde and not _ESINTI.search(metin):        # odadan görünen uçurum esmez
         var -= {"ruzgar"}
     sec = [next((a for a in _HAVA if a in var), None), next((a for a in _MEKAN if a in var), None)]
+    if (not icerde and not any(sec) and _SEHIR.search(icinde)
+            and not any(k.search(metin) for k in (_ESKI_SEHIR, _SUSKUN, _YANGIN))):
+        return [("trafik", True, UZAK_DB)]
     if icerde:                                      # önce odanın kendi sesi
         sec.sort(key=lambda a: a not in _ICERIDE_NET)
     return [(a, icerde and a not in _ICERIDE_NET, IKINCI_DB * i + _INSAN_DB.get(a, 0.0) + (IC_DB if icerde and a not in _ICERIDE_NET else 0.0))
