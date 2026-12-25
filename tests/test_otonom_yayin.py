@@ -342,9 +342,51 @@ def test_yuklenemeyen_video_silinmez_ve_yeniden_render_edilmez(daemon, tmp_path)
     assert "YAYINDA" in giden[-1]["message"] and "tekrar" not in giden[-1]
 
 
+class _Runpod:
+    """RunPod'un iki adresi; olmayan yol HTTPError verir. istekler: (yol, gövde)."""
+    def __init__(self, v2=None, graphql=None):
+        self.v2, self.graphql, self.istekler = v2, graphql, []
+
+    def __call__(self, url, method="GET", payload=None, headers=None, timeout=20):
+        eski = "graphql" in url
+        self.istekler.append(("graphql" if eski else url.removeprefix("https://api.runpod.io/v2/"), payload))
+        assert eski or headers == {"Authorization": f"Bearer {d.RUNPOD_API_KEY}"} and d.RUNPOD_API_KEY not in url
+        yanit = self.graphql if eski else self.v2
+        if yanit is None:
+            raise urllib.error.HTTPError(url, 410, "Gone", {}, None)
+        return yanit
+
+
 def test_graphql_hatasi_basari_sayilmaz(daemon):
-    daemon.setattr(d, "_http_json", lambda *a, **k: {"errors": [{"message": "x"}]})
-    assert d.terminate_self_pod() is False
+    daemon.setattr(d, "_http_json", _Runpod(graphql={"errors": [{"message": "x"}]}))
+    assert d.terminate_self_pod() is False and d._fetch_runpod_balance() is None
+
+
+def test_pod_yeni_adresten_kapanir_eskisi_yedektir(daemon, capsys):
+    """RunPod GraphQL'i 2027 başında kapatıyor: kapanınca pod açık kalıp para yazmasın."""
+    r = _Runpod(v2={})
+    daemon.setattr(d, "_http_json", r)
+    assert d.terminate_self_pod() and r.istekler == [(f"pods/{d.RUNPOD_POD_ID}/action", {"action": "terminate"})]
+    r = _Runpod(graphql={"data": {"podTerminate": None}})
+    daemon.setattr(d, "_http_json", r)
+    assert d.terminate_self_pod() and [i[0] for i in r.istekler] == [f"pods/{d.RUNPOD_POD_ID}/action", "graphql"]
+    gunluk = capsys.readouterr().out
+    assert "(terminate, v2): HTTPError 410" in gunluk and d.RUNPOD_API_KEY not in gunluk
+
+
+def test_bakiye_iki_adresten_okunur(daemon):
+    daemon.setattr(d, "_http_json", _Runpod(v2={"balanceAmount": 7.5, "billingMode": "PREPAID"}))
+    assert d._fetch_runpod_balance() == 7.5
+    daemon.setattr(d, "_http_json", _Runpod(graphql={"data": {"myself": {"clientBalance": 3}}}))
+    assert d._fetch_runpod_balance() == 3.0
+    daemon.setattr(d, "_http_json", _Runpod(graphql={"data": {"myself": None}}))
+    assert d._fetch_runpod_balance() is None
+
+
+def test_silinen_podun_bos_yaniti_hata_sayilmaz(daemon):
+    yanit = io.BytesIO(b"")
+    daemon.setattr(d.urllib.request, "urlopen", lambda *a, **k: yanit)
+    assert d._http_json("https://api.runpod.io/v2/x") == {}
 
 
 @pytest.mark.parametrize("mod", ["auto", "manuel"])
