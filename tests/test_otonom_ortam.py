@@ -78,6 +78,7 @@ def adlar(yer, eylem=""):
     ("Inside a subway station with white tiles. A cat jumps down to the tracks", ["gar"]), ("A small platform, empty rails stretching into the fog", ["gar"]), ("A crowded railway station at noon", ["kalabalik", "gar"]),
     ("A train station in heavy rain", ["yagmur", "gar"]), ("Inside a night train compartment. The train pulls out of the station", ["tren"]), ("A train station cafe with small tables", ["lokanta"]),
     ("A wheat field at noon. A train rushes past", ["gar"]), ("A quiet meadow at noon. A train passes in the distance", ["kus"]), ("A flooded subway station", ["magara"]), ("A city street in front of the train station", ["trafik"]),
+    ("An old station platform at night. Her train rolls in", ["gar"]), ("He jumps off the platform onto the tracks", ["gar"]), ("A muddy forest path near a wooden platform. He follows the animal tracks", ["kus"]),
     ("A train station bench. A closed suitcase lies beside her feet", ["gar"]), ("A train platform at dusk. A small toy bear lies on the bench", ["gar"]),
     # Açık denizde tekne, kovboy kasabası, sur, köprü, çatı ve köy de sessiz değildir
     ("A small fishing boat on dark open water at night. Waves slap against the hull", ["dalga"]), ("A wooden sailboat under a grey sky", ["dalga"]), ("A ship's bow cutting through icy water", ["dalga"]),
@@ -142,6 +143,8 @@ def test_yere_uyan_ses(yer, beklenen):
     "A space station platform above the Earth", "A wooden stage platform", "A diving platform above the pool", "The bride's train slides along the floor", "A small station platform beside the railway. He holds a toy train", "An astronaut on a platform beside the rails, on Mars",
     "A quiet library. He reads about the old west", "A western saloon interior with a piano", "A tower of wooden blocks on the floor", "He leans on top of a stack of books", "A chandelier hangs high above the table", "A windless rooftop at noon", "A paper airplane wing on a desk",
     "Heat waves shimmer over the road", "Sound waves crash through the hall", "Radio waves break over the speaker", "Loose waves break over her forehead", "She waves, rolls her eyes and leaves",
+    "A gym with mirrors. She trains hard on the platform", "A circus ring with a tall platform. He trains the lions near it", "A computer lab with a social media platform and tracks of data", "A recording studio, mixing platform and audio tracks",
+    "A wedding hall. Her long train rolls along the floor", "A swimming pool with a diving platform and steel rails", "A cinema with a train on the screen. The train rushes toward the seats", "A kitchen with a view of the train station", "A bank lobby on River Street",
     "A sailboat in a garage", "A toy sailboat in a bathtub", "A fishing boat on a trailer", "A ship's railing in a museum", "A village hall with folding chairs", "A village shop with shelves", "A tiny village on a table", "A village under heavy snow", "A riverbed with dry stones",
     "The roof of a train workshop", "Under the roof of the metro market",
     "A light at the end of a tunnel", "A road tunnel with cars", "A tunnel of trees in autumn", "A minefield", "The hall is flooded with golden light", "A frozen lake at dawn", "An erupting volcano at night",

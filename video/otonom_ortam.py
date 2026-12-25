@@ -80,6 +80,11 @@ _ESINTI = r"winds?|windy|windswept|gusts?|blizzard|sandstorm|dust storm"
 # Bu sözlerden biri araya girerse ad başka bir şeyindir: "in the shadow of the clock tower", "a giant robot with gears"
 _ARA_SOZ = r"(?:the|an?|his|her|their|its|this|that|of|with|and|by|near|beside|behind|below|beneath|under|across|from|to|at|on|in)"
 _RAYLI = r"(?:train|railway|railroad|metro|subway)"
+# Raydaki tren: "she trains hard on the platform", "a train of ants" tren değildir; hayvan, ses ve veri izi (tracks), havuz korkuluğu (rails) ray değildir
+_TREN_ADI = (r"(?<!camel )(?<!mule )(?<!wagon )(?:train(?! of\b)|"
+             r"trains(?= (?:\w+ly )?(?:pull|roll|rush|speed|arriv|depart|pass|rumbl|roar|screech|thunder|wait|stand|com|go|run|beyond|behind|in\b|at\b|and\b|beside)|\W*(?:$|[.,;])))")
+_RAY_ADI = rf"(?:{_RAYLI} tracks|(?:{_RAYLI}|rusty|rusted|gleaming|shining|iron|empty|parallel) rails|railway)"
+_RAY = rf"(?:{_TREN_ADI}|{_RAY_ADI}|(?:beside|along|above|between|onto|over|off|across|toward|down|near|from|by) the (?:empty |dark |rusty |wet )?(?:tracks|rails))"
 _KELIME = {
     "saat": rf"(?:inside|in|into|within|through|up) (?:a|an|the) (?:(?!{_ARA_SOZ}\b)[\w-]+ ){{0,3}}clock ?tower(?! (?:square|street|plaza|district)\b)|clock ?tower(?:'s)? (?:interior|mechanism|gears|works?|machinery)|clockworks?(?: (?:mechanism|machinery|gears))"
             r"|(?<!front of a )(?<!front of the )(?<!front of an old )(?:clock|watch)(?:maker|smith)(?:'?s'?)? (?:[\w-]+ )?(?:workshop|shop|studio|bench)|clock (?:shop|workshop|room)|(?:ticking|chiming) clocks|clocks (?:\w+ )?tick(?:s|ing)?"
@@ -93,8 +98,9 @@ _KELIME = {
     "kalabalik": r"crowds?(?! (?:the|a|an|his|her|its|their|him|them|it|around|into|onto|against|together)\b)|crowded (?:\w+ )?(?:market|square|hall|street|station|plaza|bazaar|room|platform)s?|bazaars?|marketplaces?|market (?:stalls?|squares?|streets?)"
                  r"|(?:busy|bustling|street|open-air|covered|night|fish|food|farmers'?) markets?|bystanders|onlookers",
     "gar": rf"{_RAYLI} (?:station|terminal|platform)s?(?! (?:entrance|exit|square|forecourt|parking|sign|clock|roof|master|wall ?paper)s?\b)"
-           r"|platforms?\b[^.;]{0,60}\b(?:trains?|rails|railway|tracks)|(?:trains?|rails|railway|tracks)\b[^.;]{0,60}\bplatforms?"
-           r"|(?:train|subway|metro)s? (?:\w+ly )?(?:pull|roll|rush|speed|arriv|depart|pass|rumbl|roar|screech|thunder)\w* (?:in|into|out of|past|by|away|through|along|toward\w*|off|from)",
+           rf"|platforms?\b[^.;]{{0,60}}\b{_RAY}|\b(?:{_TREN_ADI}|{_RAY_ADI})\b[^.;]{{0,60}}\bplatforms?"
+           r"|(?<!space )(?<!gas )(?<!bus )(?<!fire )(?<!police )(?<!weather )(?<!docking )station platforms?"
+           rf"|(?:{_TREN_ADI}|subways?|metros?) (?:\w+ly )?(?:pull|roll|rush|speed|arriv|depart|pass|rumbl|roar|screech|thunder)\w* (?:in|into|out of|past|by|away|through|along|toward\w*|off|from)",
     "sualti": r"underwater|undersea|sea ?floor|ocean floor|seabed|coral reefs?|(?:sea|ocean) bottom|bottom of (?:the|a) (?:[\w-]+ )?(?:sea|ocean)"
               r"|(?<!tunnel )(?<!tunnels )(?:beneath|under|below) the (?:waves|(?:sea|ocean)(?=\W*(?:$|[.,;]|(?:and|with|where|at|in|full|covered|lit|made)\b))|surface of the (?:sea|ocean))",
     "firtina": r"thunder(?:storms?|claps?)?|lightning|storm|stormy|rainstorms?|hurricane|typhoon|tempest",
@@ -102,7 +108,7 @@ _KELIME = {
     "dalga": r"sea|seas|ocean|seaside|seashore|shoreline|surf|beach|harbou?r|coast|coastal (?:\w+ )?(?:village|town|cliffs?|rocks|waters|path)"
              r"|tidal waves?|(?:crashing|massive|giant|huge|towering) waves?"
              r"|(?<!heat )(?<!sound )(?<!shock )(?<!radio )(?<!light )(?<!energy )waves (?:\w+ly )?(?:(?:crash|lap|slap|slam|pound|batter|toss|splash|smash)\w*|(?:break|roll|rise|swell|surge)\w* (?:in|on|onto|over|under|beneath|around|against|along|above|toward\w*)\b(?! (?:his|her|their) (?:[\w-]+ )?(?:hair|shoulders?|forehead|face|back|neck)\b))",
-    "dere": r"rivers?|river ?banks?|(?:a|the|mountain|forest|rushing|babbling|shallow|narrow|small|clear) (?:\w+ )?(?:stream|brook)|creek|waterfalls?|rapids",
+    "dere": r"rivers?(?! (?:street|road|avenue)\b)|river ?banks?|(?:a|the|mountain|forest|rushing|babbling|shallow|narrow|small|clear) (?:\w+ )?(?:stream|brook)|creek|waterfalls?|rapids",
     "magara": r"caves?|caverns?|dungeons?|catacombs?|sewers?|(?:underground|subterranean|abandoned|flooded|damp|mine) (?:[\w-]+ )?tunnels?(?! of\b)|mine ?shafts?|(?:abandoned|coal|gold|silver|old|deep) mines?(?! (?:fields?|carts?|craft|of)\b)"
               r"|(?:flooded|half-flooded|submerged) (?:(?!gas\b)[\w-]+ ){0,2}(?:palace|halls?|basement|cellar|crypt|corridors?|library|cathedral|station|chamber|ballroom|vault)",
     "trafik": r"traffic|highway|freeway|taxis?|downtown|busy (?:\w+ )?(?:street|avenue|road)s?",
@@ -171,9 +177,10 @@ _ELDEKI = r"(?! (?:spaces?|air|hands?|eyes|mouth|pockets?|cups?|mugs?|glass(?:es
 _SUSKUN = re.compile(rf"\b(?:abandoned|deserted|empty{_ELDEKI}|ruined|post-apocalyptic|(?<!eyes )closed{_ELDEKI}|silent|quiet|hushed|motionless|frozen in place|after closing|not a soul)\b", re.I)
 _DURAN_SAAT = re.compile(r"^(?!.*\b(?:gears|cogs|cogwheels|clockwork|clocks|mechanism|machinery) (?:\w+ly )?(?:turn|spin|rotat|grind|tick|click|mov|whir)).*\b(?:abandoned|derelict|ruined|rust(?:ed|y)|broken|stopped|frozen|motionless|silent|still)\b", re.I | re.S)
 # Garın önü, çatısı, uzaktan görünen peron: orada tren duyulmaz. Terk edilmiş, su basmış ya da buharlı trenli garda bugünün treni geçmez
-_GAR_DISI = re.compile(rf"\b(?:front of|across from|outside|roof of|near|behind|opposite|past|toward\w*|to|leaves|leaving|model of|above) (?:a|an|the) (?:[\w-]+ ){{0,2}}{_RAYLI} (?:station|terminal|platform)s?\b", re.I)
+_GAR_DISI = re.compile(rf"\b(?:front of|across from|outside|roof of|views? of|overlook(?:s|ing)|near|behind|opposite|past|toward\w*|to|leaves|leaving|model of|above) (?:a|an|the) (?:[\w-]+ ){{0,2}}{_RAYLI} (?:station|terminal|platform)s?\b", re.I)
 _GARSIZ = re.compile(r"\b(?:abandoned|derelict|disused|overgrown|ruined|post-apocalyptic|silent|hushed|motionless|frozen in (?:time|place)|museum|diorama|flooded|submerged|sunken|closed (?:[\w-]+ ){0,2}station|station (?:is |was )?closed"
-                     r"|(?:model|toy|miniature|tiny) (?:[\w-]+ )?(?:trains?|railway|station|platform|world|city|village)|steam (?:trains?|engines?|locomotives?)|victorian|(?:18|19)th[- ]century|18\d\ds?|19[0-4]\ds?|wild west|old west)\b", re.I)
+                     r"|(?:model|toy|miniature|tiny) (?:[\w-]+ )?(?:trains?|railway|station|platform|world|city|village)|steam (?:trains?|engines?|locomotives?)|victorian|(?:18|19)th[- ]century|18\d\ds?|19[0-4]\ds?|wild west|old west|cinema|movie theater|on (?:a|the) (?:[\w-]+ )?screen|dream(?:s|ing)? (?:of|about))\b", re.I)
+_GELINLIK = re.compile(r"\b(?:brides?|bridal|gowns?|dress|wedding|veil|lace|silk|satin|velvet|ballroom|palace|throne)\b", re.I)     # "her long train rolls along the floor"
 _DURAN_TREN = re.compile(r"\b(?:abandoned|derelict|wrecked|rust(?:ed|ing|y)|overgrown|parked|stationary|stopped|motionless|derailed|museum|model)\b", re.I)
 _AKVARYUM = re.compile(r"\b(?:aquariums?|fish ?(?:tanks?|bowls?))\b", re.I)
 _GECE = re.compile(r"\b(?:night|midnight|moonlit|moonlight|nighttime|starlit|starry (?:sky|skies)|full moon|(?:under|beneath|below) the (?:[\w-]+ )?(?:stars|moon))\b"
@@ -212,7 +219,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var -= _INSAN
     if _DURAN_TREN.search(metin):
         var.discard("tren")
-    if "gar" in var and (_GARSIZ.search(f"{yer} . {eylem}") or not _KELIME["gar"].search(_GAR_DISI.sub(" ", icinde))):
+    if "gar" in var and (_GARSIZ.search(f"{yer} . {eylem}") or _GELINLIK.search(f"{yer} . {eylem}") and not re.search(r"\b(?:station|platform)s?\b", yer, re.I) or not _KELIME["gar"].search(_GAR_DISI.sub(" ", icinde))):
         var.discard("gar")
     if _DURAN_SAAT.search(metin):
         var.discard("saat")
