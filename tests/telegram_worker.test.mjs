@@ -928,13 +928,26 @@ test("konudaki hayvan sahnelerde adıyla geçmiyorsa kusurdur; başka sözcüğ�
   assert.equal((await son("yavru robot yolunu kesen yengeçleri aşar", "It freezes as dozens of shadows surround it.")).match(KUSUR)?.[1], "crab");
   assert.doesNotMatch(await son("yavru robot yolunu kesen yengeçleri aşar", "It leaps over the first of the red crabs."), KUSUR);
   assert.equal((await son("robot köpek balığından kaçar", "It climbs the hull as a dark shape circles.")).match(KUSUR)?.[1], "shark");
-  for (const konu of ["robot arkadaşını kurtarır", "robot dumanla kaplanan evden kaçar", "robot kargaşada yolunu bulur", "robot yılmadan koşar"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
+  for (const konu of ["mağaradan yayılan ışık robotu sarsar", "robot fırtınada çadırı kurdu", "robot arkadaşını kurtarır", "robot dumanla kaplanan evden kaçar", "robot kargaşada yolunu bulur", "robot yılmadan koşar"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
 });
 
 test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async () => {
   const soz = async (x) => (await uret((p) => { p.sahneler[1].seslendirme = x; })).son;
   for (const x of ["Karanlıkta taş kapağı zorlayan Lira, derin çığlıklar yükseliyordu.", "Karanlıkta yürüyen yaşlı adam, uzaktan sesler geliyordu."]) assert.match(await soz(x), /yüklemi özneye uymayan/, x);
   for (const x of ["Kapıyı zorlayan Lira, karanlıkta derin çığlıklar atıyordu.", "Kapıyı zorlayan Lira'dan, derin çığlıklar yükseliyordu.", "Köprü çökerken, sisin içinden garip sesler geliyordu.", "Kaleyi kuşatan ordu, sabaha karşı geri çekiliyordu."]) assert.doesNotMatch(await soz(x), /yüklemi özneye/, x);
+});
+
+test("duran kahraman hareketsiz sayılır, adın içindeki fiil (dragon, building, hunter) onu hareketli göstermez", async () => {
+  const son = async (cumle) => (await uret((p) => { p.sahneler[1].prompt = `${cumle} A cold wind moves over the wet stones. Medium profile shot, eye-level, slow push-in.`; })).son;
+  for (const c of ["The dragon hovers above the now-open doorway.", "It stands in front of the building.", "It waits beside the old hunter."]) assert.match(await son(c), /hareketsiz sahne/, c);
+  for (const c of ["It stands and drags the stone lid aside.", "It hovers, wings flapping hard against the wind.", "It stands building a raft from logs."]) assert.doesNotMatch(await son(c), /hareketsiz sahne/, c);
+});
+
+test("iki sözde birden geçen dolgu sözcük kusurdur, tek yerde geçen değildir", async () => {
+  // 2tzx9lmn işinin gerçek sözleri: kısa cümle bilgiyle değil "gerçekten" ve "tamamen" ile uzatılmış.
+  const soz = async (...x) => (await uret((p) => { x.forEach((y, i) => (p.sahneler[i].seslendirme = y)); })).son;
+  assert.match(await soz("Bu çatlak sesi, mağaranın derinlerini gerçekten sarsıyor mu?", "İçeriden yükselen ışık, duvarları alev gibi tamamen yakıyor!"), /dolgu sözcükle uzatılmış söz/);
+  assert.doesNotMatch(await soz("Köprü arkasında tamamen çöktü, geri dönüş artık yok!"), /dolgu sözcük/);
 });
 
 test("ikinci kişi geçtiği her sahnede aynı tek cümleyle, yer ile eylemin arasında yazılır; tarifi yoksa kusurdur", async () => {

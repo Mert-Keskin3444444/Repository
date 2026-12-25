@@ -621,8 +621,8 @@ let kodIziHafiza = "";
 const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
-    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
+    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
+    sahnePromptu, yerleriKur, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
@@ -722,12 +722,14 @@ const fiilsizSonlu = (cumle) => {
 };
 
 // Yalnız duran/bakan sahnede video modeli neredeyse donuk görüntü üretiyor: en az bir belirgin eylem aranır.
-const DURAGAN = /\b(stand(?:s|ing)?|sit(?:s|ting)?|star(?:es?|ing)|gaz(?:es?|ing)|look(?:s|ing)?|wait(?:s|ing)?|watch(?:es|ing)?|remain(?:s|ing)?|pos(?:es|ing)|rest(?:s|ing)?|admir(?:es?|ing)|observ(?:es?|ing))\b/i;
+const DURAGAN = /\b(stand(?:s|ing)?|sit(?:s|ting)?|star(?:es?|ing)|gaz(?:es?|ing)|look(?:s|ing)?|wait(?:s|ing)?|watch(?:es|ing)?|remain(?:s|ing)?|pos(?:es|ing)|rest(?:s|ing)?|admir(?:es?|ing)|observ(?:es?|ing)|hover(?:s|ing)?|float(?:s|ing)?|levitat(?:es?|ing))\b/i; // havada asılı duran ejderha beş saniye kıpırdamadı (2tzx9lmn)
 const EYLEM = /\b(run(?:s|ning)?\b|sprint|dash|rush|race|charg|leap|jump|hop(?:s|ping)\b|climb|scrambl|crawl|chas|flee|escap|div(?:e|ing)|swim|swoop|soar|fl(?:y|ies|ying|ew)|flap|glid|land(?:s|ing)\b|spin|twist|whirl|swing|slid|skid|tumbl|roll|fall(?:s|ing)\b|crash|burst|explod|shatter|crack|break|collaps|crumbl|push|pull|drag|lift|heav|hurl|throw|toss|catch|grab|snatch|seiz|clutch|yank|pry|open(?:s|ing)\b|slam|smash|strik|kick|dodg|duck|stumbl|strid|walk|step(?:s|ping) (?:in|out|on|over|across|through|toward|forward|back)|march|gallop|trot|creep|sneak|turn(?:s|ing)\b|reach|plung|splash|pour|surg|sweep|swirl|rais|unfold|ignit|light(?:s|ing) up|carr(?:y|ies)|row(?:s|ing)\b|rid(?:es|ing)\b|steer|dig(?:s|ging)\b|carv|hammer|build|assembl|cut(?:s|ting)\b|slic|press|squeez|melt|peel|grow(?:s|ing)\b|bloom|hunt|pounc|stalk|slip(?:s|ped|ping)\b|grip(?:s|ped|ping)\b|haul(?:s|ed|ing)\b|brac(?:es|ed|ing)\b|strain(?:s|ing)\b|stagger(?:s|ed|ing)\b|wrench(?:es|ed|ing)\b|lurch(?:es|ed|ing)\b|clamber|scrap(?:es|ed|ing)\b)/i;
+// "Dragon" içinde "drag", "surgeon" içinde "surg" bulununca duran kahraman hareketli sayılıyordu: adlar aramadan önce çıkarılır.
+const EYLEMSIZ_AD = /\b(?:dragon\w*|surgeon\w*|breakwater\w*|duckling\w*|buildings?(?!\s+(?:an?|the|his|her|its)\b)|(?:build|climb|div|hunt|rac|carv|rid|leap|charg|creep|roll|slid|catch|spinn)ers?|(?:the|an?|\w+y|little|old|young)\s+(?:duck|hammer|swing|press|crack|roll|race))\b/gi;
 // İstem gereği hareket ilk cümlededir; sonraki cümlelerdeki "light rolls over" gibi çevre fiilleri kahramanı hareketli göstermesin.
 const durgunSahne = (prompt) => {
   const ilk = prompt.split(/[.!?]\s/)[0];
-  return DURAGAN.test(ilk) && !EYLEM.test(ilk);
+  return DURAGAN.test(ilk) && !EYLEM.test(ilk.replace(EYLEMSIZ_AD, ""));
 };
 
 // Hayvan kahramana insan yaşı veya insan uzvu yazılırsa video modeli insan kollu yaratık çiziyor.
@@ -779,11 +781,12 @@ const ejderhaBedeni = (tarif) => {
   return eksik.length ? `${ad} with ${eksik.length > 1 ? `${eksik.slice(0, -1).join(", ")} and ` : ""}${eksik.at(-1)}${tarif.slice(ad.length).replace(/^\s+with\b/, ",")}` : tarif;
 };
 // Gerçek model yengeçli konuda yengeci hiç yazmadı, "dozens of shadows", "hidden creatures" dedi: izleyici neyden kaçıldığını göremez.
+// Ad sözcüğün başında aranır: "yayılan ışık" yılan, "çadırı kurdu" kurt değildir.
 const HAYVAN_ADLARI = [
-  [/yengeç|yengec/, "crab"], [/köpek ?balı/, "shark"], [/köpe[kğ](?! ?balı)/, "dog", /hound|puppy|shepherd|retriever|husky|labrador|collie|terrier/], [/kurt(?:lar\p{L}*|la|un|tan|a)?(?!\p{L})|kurdu/u, "wolf", /wolves|werewol/], [/yılan(?![mk]| ?balı)/, "snake", /cobra|viper|python|serpent/],
-  [/timsah/, "crocodile", /alligator/], [/aslan/, "lion"], [/kaplan(?:lar\p{L}*|la|ı|ın|a|dan)?(?!\p{L})/u, "tiger"], [/kartal/, "eagle"], [/şahin/, "hawk", /falcon/], [/karga(?!ş)/, "crow", /raven/], [/martı/, "gull"],
-  [/baykuş/, "owl"], [/örümce/, "spider", /web/], [/^(?!.*(?:saat|yelkovan)).*akrep/, "scorpion"], [/yunus(?:lar| ?balı)/, "dolphin"], [/balina/, "whale", /orca/], [/ahtapot/, "octopus"], [/tilki/, "fox"], [/tavşan/, "rabbit", /hare|bunny/], [/sincap/, "squirrel"],
-  [/(?<!\p{L})fare(?:ler\p{L}*|yi|nin|ye|yle|den)?(?!\p{L})/u, "mouse", /mice|\brat/], [/(?<!\p{L})kedi/u, "cat", /kitten/], [/ejderha/, "dragon"], [/kaplumbağa/, "turtle", /tortoise/], [/penguen/, "penguin"],
+  [/(?<![a-zçğıöşüâîû])yenge[çc]/, "crab"], [/(?<![a-zçğıöşüâîû])köpek ?balı/, "shark"], [/(?<![a-zçğıöşüâîû])köpe[kğ](?! ?balı)/, "dog", /hound|puppy|shepherd|retriever|husky|labrador|collie|terrier/], [/(?<![a-zçğıöşüâîû])kurt(?:lar\p{L}*|la|un|tan|a)?(?!\p{L})/u, "wolf", /wolves|werewol/], [/(?<![a-zçğıöşüâîû])yılan(?![mk]| ?balı)/, "snake", /cobra|viper|python|serpent/],
+  [/(?<![a-zçğıöşüâîû])timsah/, "crocodile", /alligator/], [/(?<![a-zçğıöşüâîû])aslan/, "lion"], [/(?<![a-zçğıöşüâîû])kaplan(?:lar\p{L}*|la|ı|ın|a|dan)?(?!\p{L})/u, "tiger"], [/(?<![a-zçğıöşüâîû])kartal/, "eagle"], [/(?<![a-zçğıöşüâîû])şahin/, "hawk", /falcon/], [/(?<![a-zçğıöşüâîû])karga(?!ş)/, "crow", /raven/], [/(?<![a-zçğıöşüâîû])martı(?!n(?![a-zçğıöşüâîû]))/, "gull"],
+  [/(?<![a-zçğıöşüâîû])baykuş/, "owl"], [/(?<![a-zçğıöşüâîû])örümce/, "spider", /web/], [/^(?!.*(?:saat|yelkovan)).*akrep/, "scorpion"], [/(?<![a-zçğıöşüâîû])yunus(?:lar| ?balı)/, "dolphin"], [/(?<![a-zçğıöşüâîû])balina/, "whale", /orca/], [/(?<![a-zçğıöşüâîû])ahtapot/, "octopus"], [/(?<![a-zçğıöşüâîû])tilki/, "fox"], [/(?<![a-zçğıöşüâîû])tavşan/, "rabbit", /hare|bunny/], [/(?<![a-zçğıöşüâîû])sincap/, "squirrel"],
+  [/(?<!\p{L})fare(?:ler\p{L}*|yi|nin|ye|yle|den)?(?!\p{L})/u, "mouse", /mice|\brat/], [/(?<!\p{L})kedi/u, "cat", /kitten/], [/(?<![a-zçğıöşüâîû])ejderha/, "dragon"], [/(?<![a-zçğıöşüâîû])kaplumbağa/, "turtle", /tortoise/], [/(?<![a-zçğıöşüâîû])penguen/, "penguin"],
 ];
 const anilmayanHayvan = (hikaye, goruntu) => {
   // Büyük harfli "Aslan" ve "Şahin" kişi adıdır; "kurt gibi aç" benzetmedir; saatin akrebi hayvan değildir.
@@ -1396,6 +1399,10 @@ const finaliSoyler = (metin, kurgu, konu, siki = false) => {
 };
 const FINAL_SIZDI = "finali önceden söyleyen söz";
 // Gerçek model finali kurguda çözüp son sözde söylemedi ("İp koptu, çanlar sustu."): merak cevapsız kalır.
+// "... mağaranın derinlerini gerçekten sarsıyor mu? ... duvarları alev gibi tamamen yakıyor!" (2tzx9lmn): kısa söz bilgiyle değil dolguyla
+// uzatılmış. Biri yerinde olabilir ("köprü tamamen çöktü"), iki sözde birden geçiyorsa dolgudur.
+const DOLGU_SOZ = /(?<![a-zçğıöşüâîû])(?:gerçekten|tamamen|kesinlikle|adeta|resmen|oldukça|bütünüyle|tam anlamıyla|son derece)(?![a-zçğıöşüâîû])/;
+const dolgulu = (x) => x.toLocaleLowerCase("tr").match(DOLGU_SOZ)?.[0] || "";
 const BEYLIK_SOZ = "her hikâyeye uyan beylik açılış";
 const FINAL_YOK = "son söz kurgudaki finali söylemiyor";
 const finalOrtagi = (soz, kurgu) => {
@@ -1430,6 +1437,7 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
     [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
+    ["dolgu sözcükle uzatılmış söz (\"tamamen\", \"gerçekten\" yerine bedel, kalan süre ya da sır söylensin)", say(dolgulu) > 1 ? say(dolgulu) : 0],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
 }
@@ -1795,6 +1803,8 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
     if (i <= son - pay && finaliSoyler(x, kurgu, konu)) return ` (FİNALİ ELE VERİYOR: ${kacSoz(sinir)} ile baştan yaz; izleyicinin yanılgısı sürsün, tehlikeyi ya da kalan süreyi söyle)`;
     if (sizan && i === finalli) return ` (final YALNIZ burada söylenir: ${kurgu?.final || x}; ${kacSoz(sinir)})`;
     if (!i && son > 0 && BEYLIK_ACILIS.test(x.toLocaleLowerCase("tr"))) return ` (BEYLİK: her hikâyeye uyar; ${kacSoz(sinir)} ile baştan yaz: bu hikâyenin kişisi ve elle tutulur eşyası, akla aykırı görünen işiyle geçsin)`;
+    const dolgu = sozler.filter(dolgulu).length > 1 && dolgulu(x);
+    if (dolgu) return ` (DOLGU: "${dolgu}" bir şey söylemiyor, at; ${kacSoz(sinir)} ile bedeli, kalan süreyi ya da sırrı söyle)`;
     const kisa = sesKisa(x, sinir);
     if (!kisa && !sesUzun(x, sinir)) return kanca && i === son ? " (sonraki bölümün merakı: aynen kalsın)" : "";
     return ` (${kisa ? "KISA" : "UZUN"}: ${kelimeSay(x)} kelime; ${kacSoz(sinir)} olacak şekilde ${kisa ? "yeni bilgi ekleyerek uzat" : "kısalt"})`;
@@ -1810,7 +1820,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
       paket.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.eylem.slice(0, 220)}\n   Söz: ${x.seslendirme}${boy(x.seslendirme, i)}`).join("\n") +
       `\n\nKusurlar: ${[...kusur.map(([ad]) => ad), ...(baslikBozuk ? [baslikBozuk] : [])].join(", ")}.\n` +
       `{"baslik": 30-60 karakterlik, merak uyandıran, yalnız videodaki olayı anlatan, sonucunu ele vermeyen doğal Türkçe başlık, "seslendirmeler": tam ${sozler.length} cümlelik dizi} döndür.\n` +
-      `${sozSiniri(paket.anlatici, sozler.length)} Anlamı, sırayı, anlatıcıyı ve zaman kipini koru. Söz görüneni tekrar etmez; o anın görünmeyen yanını söyler (bedel, kalan süre, sır, karar). KISA yazan cümleyi olduğu gibi bırakma, içine bu görünmeyen bilgiyi kat ("Çantada mektup yoktu." yerine "Çantada mektup yoktu, çünkü yerini üç yavru kediye vermişti."). Virgülden sonra tek sıfat ekleme. Her cümle çekimli fiille bitsin; soru işareti yalnız gerçek soruya (mı, neden, nasıl, kim) konsun. ` +
+      `${sozSiniri(paket.anlatici, sozler.length)} Anlamı, sırayı, anlatıcıyı ve zaman kipini koru. Söz görüneni tekrar etmez; o anın görünmeyen yanını söyler (bedel, kalan süre, sır, karar). KISA yazan cümleyi olduğu gibi bırakma, 'tamamen' gibi dolguyla da uzatma, içine bu görünmeyen bilgiyi kat ("Çantada mektup yoktu." yerine "Çantada mektup yoktu, çünkü yerini üç yavru kediye vermişti."). Virgülden sonra tek sıfat ekleme. Her cümle çekimli fiille bitsin; soru işareti yalnız gerçek soruya (mı, neden, nasıl, kim) konsun. ` +
       "Bozuk veya çeviri kokan sözü günlük Türkçeyle değiştir (\"durmak lüks değil\" yerine \"durmaya vaktim yok\"). İlk cümle tehlikenin ortasında başlasın. " +
       (SECIMLI.test(konu)
         ? "Hikâye çözülmez, hiçbir cümle sonucu söylemez. "
