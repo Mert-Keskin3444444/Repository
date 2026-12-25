@@ -89,8 +89,7 @@ const sor = (o, istek, butce, ek = () => true) =>
     o.env,
     "İzleyicinin yön verdiği kısa dizi videolar yazan bir senaristsin. Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     istek,
-    // Hemen ardından yazılan senaryo 120b'nin dakikalık 8000 token hakkının tamamını, denetimi de qwen'inkini ister: plan 20b ile kurulur.
-    { maxTokens: 900, temperature: 1, butce, modeller: ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (p) => { const s = planDogrula(o, p); return s && ek(s) ? s : null; } }
+    { maxTokens: 900, temperature: 1, butce, gecerli: (p) => { const s = planDogrula(o, p); return s && ek(s) ? s : null; } }
   );
 
 /** Planı (konu + iki yol) senaryoya çevirip kuyruğa yazar. Yazılamazsa plan saklanır, düğme aynı planla yeniden dener. */
@@ -131,15 +130,15 @@ async function bolumYaz(o, s, butce) {
 export async function secimBaslat(o, konu = "", butce = 27000) {
   const bitis = Date.now() + butce;
   await de(o, `⏳ İki yola ayrılan bir hikâye kuruluyor...${konu ? `\n🎬 ${kisa(konu, 300)}` : ""}`);
-  const { gecmis, dizin } = await o.a.konuHafizasi(o.env);
+  const hafiza = await o.a.konuHafizasi(o.env);
   const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener");
   const s = await sor(
     o,
     `${konu ? `Mert'in konusu (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"` : "Türk izleyiciyi ilk saniyede yakalayacak yepyeni bir hikâye bul."}\n` +
       `İzleyicinin yorumla yön vereceği dizinin 1. bölümünü kur. ${KURALLAR} ${o.a.KONU_OLCUSU}\nTarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n` +
-      `${konu ? "" : `Şu eski konulara benzemesin:\n${gecmis.slice(-15).join("\n") || "-"}\n`}\nJSON: {${ALANLAR}, "tarz": anahtarlardan hikâyeye en uygunu}`,
+      `${konu ? "" : o.a.ilham(hafiza)}\nJSON: {${ALANLAR}, "tarz": anahtarlardan hikâyeye en uygunu}`,
     7000,
-    (p) => Boolean(konu) || o.a.konuYeni(dizin, p.fikir)
+    (p) => Boolean(konu) || o.a.konuYeni(hafiza.dizin, p.fikir)
   );
   if (!s) return de(o, `⚠️ Yapay zekâ şu an iki yollu bir hikâye kuramadı.${konu ? `\n🎬 ${kisa(konu, 300)}\nBirazdan aynı isteği yeniden yaz.` : ""}`, [[{ text: konu ? "🎲 Konuyu Sen Seç" : "🔄 Tekrar Dene", callback_data: "/secim" }], MENU]);
   return bolumYaz(o, { ...s, tarz: tarzlar.some(([k]) => k === s.tarz) ? s.tarz : "", bolum: 1 }, bitis - Date.now());

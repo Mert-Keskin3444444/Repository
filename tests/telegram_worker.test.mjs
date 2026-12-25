@@ -2275,7 +2275,8 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   let dolu = 1;
   globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init));
   await zaman(b);
-  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it"]);
+  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gpt-oss-120b"]);
+  assert.match(cf[3].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
   assert.equal(cf[0].istek.chat_template_kwargs.enable_thinking, false);
   assert.ok(cf[1].istek.max_tokens > 8000);
   assert.equal(b.kayit.groq[0].model, "openai/gpt-oss-120b");
@@ -2294,6 +2295,27 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && ilk-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "30" } }) : asil2(url, init));
   await c.dokun("/uret_rastgele");
   assert.equal(c.kayit.groq[0].model, "openai/gpt-oss-120b");
+});
+
+test("hazırlıkta görüntü kusuru kalırsa ikinci bir editör bakar; dolan hakkın sebebi izde görünür, hesap numarası görünmez", async () => {
+  const kedi = (el) => { const p = { ...paket(6), karakter: "A small orange tabby cat with green eyes, a torn left ear and a frayed red wool scarf" }; if (el) p.sahneler[1].prompt = `The left hand grips the door ring. ${p.sahneler[1].prompt}`; return p; };
+  const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Turuncu kedi kopan halata dişleriyle asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : kedi(true)) });
+  const editorler = [];
+  b.env.AI = { run: async (model, istek) => {
+    const e = istek.messages[0].content.includes("devamlılık");
+    if (e) editorler.push([model.split("/").at(-1), istek.messages[1].content.includes("hayvanda insan uzvu")]);
+    const c = istek.messages[1].content.includes("Aynı konudan iki hikâye") ? { secim: 1 } : juriIstegi(istek) ? JURI : kedi(!(e && model.includes("gemma")));
+    return { choices: [{ message: { content: JSON.stringify(c) } }], usage: { completion_tokens: 6100 } };
+  } };
+  const asil = globalThis.fetch;
+  let dolu = 1;
+  const govde = JSON.stringify({ error: { message: "Rate limit reached for model `x` in organization `org_gizli` on tokens per day (TPD): Limit 200000, Used 199000, Requested 7900. Please try again", code: "rate_limit_exceeded" } });
+  globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response(govde, { status: 429, headers: { "retry-after": "900" } }) : asil(url, init));
+  await zaman(b);
+  assert.deepEqual(editorler, [["gpt-oss-120b", true], ["gemma-4-26b-a4b-it", true]]);
+  assert.doesNotMatch(havuz(b).liste[0].paket.kusurlar.join(), /insan uzvu/);
+  assert.match(havuz(b).son, /gpt-oss-120b [\d.]+sn hata 429 \(TPD\): Limit 200000, Used 199000, Requested 7900; .*gpt-oss-120b [\d.]+sn tamam 6100t/);
+  assert.doesNotMatch(havuz(b).son, /org_/);
 });
 
 test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {

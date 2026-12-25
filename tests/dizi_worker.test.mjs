@@ -104,6 +104,23 @@ const LIMAN_ISI = {
   sahne_promptlari: [sahne("It runs along the pier."), sahne("It climbs the lamp.", { kisi: BEKCI }), sahne("It turns the brass wheel.", { yer: "Inside the lamp room, brass rails, at night" })],
 };
 
+test("konusuz dizi: planı önce Cloudflare modeli kurar, her seferinde başka ilham alır, eski konuyu tekrarlayan plan geçmez", async () => {
+  const yeni = { fikir: "Yaşlı bir saat ustası öğle vakti yanardağın eteğindeki köyde sönen kule saatini kurmak için dişlileri sırtında taşır", ad: "Kule", tarz: "sinematik" };
+  const b = kur({ kv: { konu_gecmisi: [FIKIR] }, plan: () => yeni });
+  const cf = [];
+  b.env.AI = { run: async (model, g) => { cf.push([model, g.messages[1].content]); return { choices: [{ message: { content: JSON.stringify({ fikir: FIKIR, ad: "Bakır Kalp", tarz: "pixar" }) } }] }; } };
+  await b.dokun("/dizi_yeni");
+  assert.match(cf[0][0], /gemma/);
+  assert.match(cf[0][1], /Olay iskeleti: .+ Vakit: \S+.* İlham \(aynen kullanma\): .+\nŞu eski konulara benzemesin:\nKüçük bakır robot/);
+  assert.equal(b.k.istek[0].model, "qwen/qwen3.8-27b", "tekrar eden planı sıradaki model yeniler");
+  assert.match(b.json("uret_kuyruk")[0].konu, /^Yaşlı bir saat ustası/);
+  await b.dokun("/dizi_yeni Bir balıkçı fırtınada kopan sandalını kurtarır");
+  assert.doesNotMatch(cf.at(-1)[1], /İlham|benzemesin/, "Mert konu verdiyse ilham karışmaz");
+  const c = kur({ kv: { diziler: [{ id: "d1", ad: "Bakır Kalp", tarz: "pixar", karakter: ROBOT, anlatici: "masal", bolumler: [] }] } });
+  await c.dokun("/dizi_bolum d1");
+  assert.ok(c.k.ai[0].includes(ROBOT) && !c.k.ai[0].includes("İlham"), "kahramanı kayıtlı diziye başka kahramanın ilhamı gitmez");
+});
+
 test("bölüm notu: olay, bittiği görüntü, mekân ve ikinci kişi sahne metinlerinden çıkar", () => {
   const n = bolumNotu(LIMAN_ISI);
   assert.deepEqual(n, {

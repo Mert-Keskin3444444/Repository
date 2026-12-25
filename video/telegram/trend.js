@@ -103,7 +103,7 @@ export async function trendFikirleri(o, liste, butce = 14000) {
       '"fikir": 15-30 kelimelik tek Türkçe cümle (belirli kurmaca kahraman, belirli mekân ve günün vakti, somut amaç, görünür engel, sonunu merak ettiren dönüm), "tarz": aşağıdaki anahtarlardan biri, "puan": 1-10 izlenme gücü}.\n' +
       `${a.KONU_OLCUSU}\nTarzlar:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\nFikirler farklı gündemlerden ve farklı türde kahramanlarla olsun.\n` +
       `Şu eski konulara benzemesin:\n${hafiza.gecmis.slice(-15).join("\n") || "-"}\n\nJSON: {"fikirler":[...]}`,
-    { maxTokens: 2000, temperature: 0.9, butce, gecerli: uygun }
+    { maxTokens: 2000, temperature: 0.9, butce, modeller: a.KONU_MODELLER, gecerli: uygun }
   );
   const secilen = (fikirler || []).sort((x, y) => y.puan - x.puan).slice(0, ADET).map((f) => ({ ...f, tarz: tarzlar.some(([k]) => k === f.tarz) ? f.tarz : "" }));
   if (secilen.length) await a.konuHatirla(env, hafiza, secilen.map((f) => f.fikir));

@@ -216,6 +216,7 @@ test("etkileşimli bölüm: son cümle, açıklama ve ilk yorum aynı iki seçen
   assert.ok(!is.aciklama.includes("siz seçtiniz"));
   assert.equal(is.secim.karakter, KARAKTER);
   assert.ok(b.k.ai.some((x) => x.u.includes("ETKİLEŞİMLİ")) && b.podsuz());
+  assert.match(b.k.ai[0].u, /Olay iskeleti: .+ Vakit: .+ İlham \(aynen kullanma\)/);
   // Senaryo yenilenince soru kaybolmaz
   await b.dokun(`/uret_yenile ${is.id}`);
   const [yeni] = b.json("uret_kuyruk");
