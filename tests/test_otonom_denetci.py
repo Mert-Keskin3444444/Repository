@@ -344,6 +344,14 @@ def test_son_kare_yalniz_ilk_kareye_bakarak_cizilir(tmp_path, monkeypatch):
     # Ana görsel verilmez: kamerayı oradaki yere çekiyor, klipte bina kayıyordu
     assert [ref for m, ref in istek if "The same shot a few seconds later" in m] == [[7], [107]]
     assert [Path(y).name for y in s["sonlar"]] == ["sahne_00_son.png", "sahne_01_son.png"] and all(Path(y).is_file() for y in s["sonlar"])
+    # Akan şey son karedeki şekline bağlanır, deniz donar: o sahnede çizilmez. Ateş böceği ve buğday akmaz
+    for yer, var in (("Rough gray sea behind the pier", False), ("Rain runs down the window", False), ("A campfire burns in the clearing", False), ("The path follows the riverbank", False),
+                     ("A glowing firefly hovers over the wheat field", True), ("A yellow raincoat and a snow-white scarf hang on the wall", True)):
+        s, _ = _ciz(monkeypatch, None, [x.replace(DUNYA, f"{DUNYA}. {yer}") for x in YAKINLAR], tmp_path, son_kare=True)
+        assert [bool(y) for y in s["sonlar"]] == [var, var], yer
+    # Tarzın kendi cümlesindeki sis sahnede akan bir şey değildir
+    sisli = [x.replace("Epic film look.", "Stylized 3D animated feature look, soft volumetric fog.") for x in YAKINLAR]
+    assert all(_ciz(monkeypatch, None, sisli, tmp_path, son_kare=True)[0]["sonlar"])
     # İstenmezse çizilmez, metni de kodlanmaz
     istek = []
     s, tohumlar = _ciz(monkeypatch, None, YAKINLAR, tmp_path, istek=istek)
