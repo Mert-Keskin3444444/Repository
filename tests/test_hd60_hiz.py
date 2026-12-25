@@ -151,7 +151,7 @@ def test_borudan_gelen_kareler_dosyadan_okunanla_ayni_videoyu_verir(tmp_path):
 
 def test_4k_preset_tek_gecis_varsayilani():
     h = (RUNPOD / "hd60.py").read_text(encoding="utf-8")
-    assert 'SON_PRESET = {"1080p": "slow", "4k": "medium"}' in h
+    assert 'SON_PRESET = {"720p": "slow", "1080p": "slow", "4k": "medium"}' in h
 
 
 def test_kalite_iki_kodlama_yolunda_da_disaridan_verilir():

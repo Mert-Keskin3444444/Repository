@@ -331,6 +331,7 @@ ESRGAN = {      # çözünürlük: (ağırlık, adres, sha256)
     "4k": ("RealESRGAN_x4plus.pth", f"{_ESRGAN_URL}/v0.1.0/RealESRGAN_x4plus.pth",
            "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"),
 }
+ESRGAN["720p"] = ESRGAN["1080p"]
 
 
 def _buyutme_hazirla(coz: str, calistir, notlar) -> None:
@@ -358,17 +359,19 @@ def _buyutme_hazirla(coz: str, calistir, notlar) -> None:
 
 
 # Bu dosya son_kodla'da bir kez daha kodlanır, boyu önemsizdir. crf 16 iken son videodan ~1 dB götürüyordu (24 Aralık, aynı son boyut)
-ARA_CRF = {"1080p": "8", "4k": "12"}
+ARA_CRF = {"720p": "8", "1080p": "8", "4k": "12"}
 
 
 def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()) -> str | None:
-    """Gerçek ara karelerle 60 fps (kare TEKRARI değil). 1080p/4K'da ESRGAN büyütme de burada yapılır.
+    """Gerçek ara karelerle 60 fps (kare TEKRARI değil). Hedeften küçük görüntünün ESRGAN büyütmesi de burada yapılır: Kandinsky 468x832
+    çizer, 720p siparişte de büyütülmezse son kodlamadaki düz büyütme görüntüyü yumuşak bırakır. Wan 720p'yi 704x1280 çizer, büyütülmez.
     kesmeler: sahnelerin başladığı kare numaraları; iki sahne arasında ara kare uydurulmaz."""
     kes = ["--kesmeler", ",".join(map(str, kesmeler))]
-    sure, out = olc(kaynak)["sure"], os.path.join(klasor, "altmis.mp4")
+    o, out = olc(kaynak), os.path.join(klasor, "altmis.mp4")
+    sure, buyut = o["sure"], coz != "720p" or min(o["w"], o["h"]) < 0.9 * 720
     pyler = [p for p in dict.fromkeys(GPU_PYTHONLARI) if os.path.exists(p)]
     adaylar = []
-    if coz != "720p":
+    if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
                                             "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, "--out", out]) for py in pyler]
@@ -379,7 +382,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
         Path(out).unlink(missing_ok=True)
         rc, cikti = calistir(cmd, 3600, None)
         if rc == 0 and _altmis_mi(out, sure):
-            if hatalar and coz != "720p" and ad == "RIFE":
+            if hatalar and buyut and ad == "RIFE":
                 notlar.append(f"DİKKAT: {coz} ESRGAN büyütme çalışmadı, düz büyütüldü (" + " / ".join(hatalar)[-400:] + ")")
             notlar.append(f"60 fps {ad}")
             return out

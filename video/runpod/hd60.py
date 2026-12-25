@@ -18,15 +18,15 @@ W_X4 = "/workspace/loras/RealESRGAN_x4plus.pth"
 # x2/batch8/4K = 33.3 GB VRAM ölçüldü (11 Ara SeedVR2 A/B); x4 henüz ÖLÇÜLMEDİ — varsayılan
 # tutucu 2 (OOM riski düşük), pod ölçümünden sonra yükseltilecek. MERT_ESRGAN_TOP ile zorlanır.
 ESRGAN_KARE_TOPU = {"x2": 8, "x4": 2}
-HEDEFLER = {"1080p": (1920, 1080), "4k": (3840, 2160)}  # yatay (genişlik, yükseklik); dikeyde yer değişir
+HEDEFLER = {"720p": (1280, 720), "1080p": (1920, 1080), "4k": (3840, 2160)}  # yatay (genişlik, yükseklik); dikeyde yer değişir
 # Hedefe göre renk varsayılanı (profil, gren). 4K: orta + hafif 35mm gren (karar 7 Ara: seedance cildi ve
 # CFG 5 sinema çıktısını kırmızı-turuncuya yakıyordu; seedance yalnız --renk-guc/MERT_RENK_PROFIL ile),
 # renk düzeltme büyütücüden bağımsız açık. 1080p değişmedi (orta, gren yok; renk yalnız seedvr2/--renk-duzelt ile).
-RENK_VARSAYILAN = {"1080p": ("orta", 0), "4k": ("orta", 4)}
+RENK_VARSAYILAN = {"720p": ("orta", 0), "1080p": ("orta", 0), "4k": ("orta", 4)}
 # Son kodlamanın x264 preset'i (crf 16). 4K'da "slow" 4 çekirdekte ~0.5 kare/sn (48 karelik 4K: slow 91 sn,
 # medium 33 sn); eskiden 4K iki kez slow kodlanıyordu (24->24 RIFE geçişi + ayrı renk geçişi). Tek geçiş
 # medium, iki geçiş slow'dan hem hızlı hem referansa daha yakın (bir kayıplı kuşak az): tests/test_hd60_hiz.py.
-SON_PRESET = {"1080p": "slow", "4k": "medium"}
+SON_PRESET = {"720p": "slow", "1080p": "slow", "4k": "medium"}
 
 
 def renk_ayari(hedef, renk_guc=None, gren=None, env=None):
@@ -42,7 +42,7 @@ def renk_ayari(hedef, renk_guc=None, gren=None, env=None):
 
 p = argparse.ArgumentParser(); p.add_argument("--video", required=True); p.add_argument("--out", default=None)
 p.add_argument("--fps", type=int, default=60)
-p.add_argument("--hedef", choices=list(HEDEFLER), default="1080p", help="Çıktı boyutu: 1080p (1920x1080) | 4k (3840x2160)")
+p.add_argument("--hedef", choices=list(HEDEFLER), default="1080p", help="Çıktı boyutu: 720p (1280x720) | 1080p (1920x1080) | 4k (3840x2160)")
 p.add_argument("--rife-model", default=os.environ.get("RIFE_MODEL", "4.26"), help="4.26 (varsayılan) | 4.25 | 4.26-heavy (pod A/B: fayda yok, ~3x+ yavaş — elle seçilir, varsayılan değil)")
 p.add_argument("--kesmeler", default="", help="Bilinen sahne başlangıçları (kaynak kare no, virgülle); RIFE'a aktarılır")
 p.add_argument("--upscaler", "--yukseltici", dest="yukseltici", choices=["esrgan", "seedvr2"],
@@ -264,7 +264,7 @@ ESRGAN_YEDEK_UYARISI = ("ESRGAN x4plus ağırlığı ({yol}) yok: 4K büyütme x
 
 
 def esrgan_agirligi(hedef, env=None, varsa=os.path.isfile):
-    """(ağırlık yolu, ölçek adı, uyarı|None): 4K'da x4plus + 0.75x küçültme, 1080p'de x2plus.
+    """(ağırlık yolu, ölçek adı, uyarı|None): 4K'da x4plus + 0.75x küçültme, 720p ve 1080p'de x2plus.
     MERT_ESRGAN_OLCEK=x2|x4|auto ile zorlanır. x4 istendi ama ağırlık yoksa SESSİZCE düşmez:
     iş uyarısı üretip x2plus ile devam eder (çıktı yine üretilir, ama üst üçte bir interpolasyondur)."""
     istek = ((env or os.environ).get("MERT_ESRGAN_OLCEK") or "auto").strip().lower()

@@ -66,7 +66,7 @@ def test_hd60_hedef_boyutlari():
     agac = ast.parse((RUNPOD / "hd60.py").read_text(encoding="utf-8"))
     hedef = next(n for n in agac.body if isinstance(n, ast.Assign)
                  and any(getattr(t, "id", "") == "HEDEFLER" for t in n.targets))
-    assert ast.literal_eval(hedef.value) == {"1080p": (1920, 1080), "4k": (3840, 2160)}
+    assert ast.literal_eval(hedef.value) == {"720p": (1280, 720), "1080p": (1920, 1080), "4k": (3840, 2160)}
 
 
 def test_hd60_argumanlari_ayristirir():
