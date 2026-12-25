@@ -122,7 +122,8 @@ _BUYUK_CANLI = "horse stallion pony lion tiger bear elephant mammoth whale bull 
 _CANLI = rf"(?:{'|'.join(f'{_KUCUK_CANLI} {_BUYUK_CANLI}'.split())})"
 BENZETME = re.compile(
     rf",?\s*\b((?:(?:about|around|roughly|nearly|almost|barely|just|only|no|hardly|not)\s+)*)(?:(?:(?:half|twice)\s+)?the\s+size\s+of|(?:as\s+)?(?:big|small|large|tall|tiny|"
-    rf"little|huge)\s+as|(bigger|larger|taller|smaller|shorter)\s+than)\s+an?\s+(?:[\w-]+\s+){{0,3}}?({_CANLI})\b(?!['’])(\s*,)?|\b({_CANLI})[- ]sized\b", re.I)
+    rf"little|huge)\s+as|(bigger|larger|taller|smaller|shorter)\s+than)\s+an?\s+(?:[\w-]+\s+){{0,3}}?({_CANLI})\b(?!['’-]|\s+(?:eggs?|cubs?|foal|calf|seals?|heads?|skulls?|"
+    rf"teeth|tooth|bones?|statues?|toys?|carts?|carriages?|houses?|bells?)\b)(\s*,)?|\b({_CANLI})[- ]sized\b", re.I)
 
 
 def benzetmesiz(metin: str) -> str:
@@ -131,6 +132,8 @@ def benzetmesiz(metin: str) -> str:
         kucuk, kiyas = (m[3] or m[5]).lower() in _KUCUK_CANLI.split(), (m[2] or "").lower()
         buyuk = kiyas in ("bigger", "larger", "taller") and not re.search(r"\b(?:no|not|hardly|barely)\b", m[1], re.I)
         boy = ("large" if buyuk else "small") if kucuk else "medium-sized" if kiyas in ("smaller", "shorter") else "huge"
+        if not m[5] and re.search(r"\b(?:is|are|was|were|be|looks?|seems?)$", metin[:m.start()], re.I):      # "The dragon is no bigger than a cat."
+            return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
     return BENZETME.sub(yaz, metin)
@@ -970,18 +973,23 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             artis = renk_orani(adaylar[-1], kaynak) if kaynak else 0.0
             iz = (f"[otonom_kareler] Sahne {i + 1}, {j + 1}. deneme{f' (düzeltme, renk {artis:.2f} kat)' if kaynak else ''}: benzerlik {p[-1]:.2f}, "
                   f"ana kareye göre renk {renk:.2f}")
-            if not kabul(p[-1], sinir) or renk > RENK_KABUL or artis > RENK_ONARIM:
-                n.append(-1.0)
+            if not kabul(p[-1], sinir) or artis > RENK_ONARIM:
+                n.append(-9.0)
                 print(f"{iz}, elendi", flush=True)
                 continue
             puan, kusurlu = incele(adaylar[-1], sorular[i + 1])
             print(f"{iz}, not {puan:.2f}, kusur: {'yok' if kusurlu is None else sorular[i + 1][kusurlu][0]}", flush=True)
+            if renk > RENK_KABUL:
+                # Havai fişek ya da neon rengi gerçekten yayabilir: hiçbir deneme sınırı tutmazsa yine de metne en çok uyan seçilsin, benzerliğe
+                # kalmasın. Düzeltmeye kaynak olmaz.
+                n.append(puan - 1.01)
+                continue
             bozuk = kusurlu if puan > max(n, default=-1.0) else bozuk
             n.append(puan)
             if gecti := kusurlu is None:
                 break
         # Geçen aday yoksa benzerliği tutanlardan metne en çok uyanı, o da yoksa benzerliği en yüksek olanı
-        sec = len(p) - 1 if gecti else n.index(max(n)) if max(n) >= 0 else en_iyi(p, sinir[1])
+        sec = len(p) - 1 if gecti else n.index(max(n)) if max(n) > -9 else en_iyi(p, sinir[1])
         if yeni_yer[i]:
             adresler[yerler[i]] = adaylar[sec]
         yol = os.path.join(klasor, f"sahne_{i:02d}.png")
@@ -998,7 +1006,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 aday.save(sonlar[i])
                 break
         puanlar.append(round(p[sec], 3))
-        notlar.append(round(n[sec], 3) if denet and sorular[i + 1] else None)
+        notlar.append((round(n[sec] % 1.01, 3) if n[sec] > -9 else -1.0) if denet and sorular[i + 1] else None)
         print(f"[otonom_kareler] Sahne {i + 1}/{len(ozel)} ilk karesi hazır (benzerlik {p[sec]:.2f}, metne uyum {notlar[-1]}, "
               f"{sec + 1}/{len(p)}. deneme)", flush=True)
     return {"ana": ana_yol, "kareler": kareler, "sonlar": sonlar, "benzerlik": puanlar, "yeni_yer": yeni_yer, "ayrinti": ayrinti, "uyum": notlar,

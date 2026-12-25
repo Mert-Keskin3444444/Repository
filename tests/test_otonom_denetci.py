@@ -296,6 +296,17 @@ def test_rengi_patlayan_kare_elenir(tmp_path, monkeypatch, capsys):
     assert "Sahne 2, 2. deneme (düzeltme, renk 3.10 kat): benzerlik 0.70, ana kareye göre renk 3.10, elendi" in iz
 
 
+def test_butun_denemelerin_rengi_yayilirsa_metne_uyan_secilir(tmp_path, monkeypatch):
+    """Havai fişekli sahnede renk gerçekten yayılır: kare benzerliğe göre değil, denetçinin notuna göre seçilir ve düzeltmeye kaynak olmaz."""
+    notlar = {107: 0.6, 108: 0.9, 109: 0.7, 110: 0.5}
+    monkeypatch.setattr(k, "renk_orani", lambda yeni, eski: 3.0 if yeni.info["tohum"] in notlar else 1.0)
+    s, tohumlar = _ciz(monkeypatch, lambda g, q: [notlar.get(g.info["tohum"], 0.9)] * len(q), SAHNELER, tmp_path)
+    assert tohumlar == [7, 7, 107, 108, 109, 110] and s["uyum"] == [0.9, 0.9]
+    notlar.pop(110)                                  # rengi yerinde olan tek kare, notu düşük de olsa öne geçer
+    s, _ = _ciz(monkeypatch, lambda g, q: [{**notlar, 110: 0.55}.get(g.info["tohum"], 0.9)] * len(q), SAHNELER, tmp_path)
+    assert s["uyum"] == [0.9, 0.55]
+
+
 def test_renk_orani_patlamayi_gun_batimindan_ayirir():
     np = pytest.importorskip("numpy")
     from PIL import Image

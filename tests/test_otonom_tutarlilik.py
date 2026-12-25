@@ -976,6 +976,8 @@ def test_duran_sahnede_hareketin_ortasi_istenmez():
     ("A wolf bigger than a horse.", "A wolf, huge."), ("A beetle bigger than a cat, with blue wings.", "A beetle, large, with blue wings."),
     ("A pony smaller than a horse.", "A pony, medium-sized."), ("He is taller than the child.", "He is taller than the child."),
     ("A mouse the size of a thumb.", "A mouse the size of a thumb."), ("A beetle the size of a horse's head.", "A beetle the size of a horse's head."),
+    ("A crystal the size of a chicken egg glows.", "A crystal the size of a chicken egg glows."), ("A gear twice the size of a horse-drawn cart.",) * 2,
+    ("He is as tall as a bear cub.",) * 2, ("The dragon is no bigger than a cat.", "The dragon is small."),
 ])
 def test_boy_baska_canliyla_anlatilmaz(metin, temiz):
     """Ev kedisi büyüklüğündeki ejderha bütün videoda kedi çizildi; aynı tohumla söz silinince ejderha çıktı (25 Aralık, ilk gerçek üretim)."""
