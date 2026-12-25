@@ -32,21 +32,20 @@ SARKAN_KOL = "One arm of the {} holds {}. Is another arm of the same {} hanging 
 # 17 sağlam karede en çok 0,65. Göz: iki gözlü robotta 0,00, tek gözlüde en az 0,66.
 AYNI = ("Keep everything else exactly the same: the same {} with the same face and the same clothes, the same objects, the same camera angle, "
         "the same background and the same light.")
-# Kandinsky klibin son karesini de alabiliyor. Balıkçının son sahnesinde ilk kare binanın ince bir şeridini gösteriyordu; kamera sağa
-# açılınca model oraya başka bir iskele uydurdu, kamera dönünce bina geri geldi. Son kare aynı çekimin birkaç saniye sonrasıdır: ana görsel
-# verilmezse binanın kapısı değişti, "yalnız mekân için" denmezse kamera ana görseldeki uzaklığa çekildi (24 Aralık denemesi).
+# Kandinsky klibin son karesini de alabiliyor: aynı çekimin birkaç saniye sonrası. Bina iki karede aynı pikselde değilse model onu klip
+# boyunca oraya sürükler: balıkçıda depo 453. pikselden 378'e kaydı, kapısı ve çatısı sonradan belirdi (25 Aralık, gerçek kart). Kamerayı
+# kaydıran, ikinci referans olarak verilen ana görseldi; yalnız ilk kareye bakılınca bina, sandal ve basamaklar yerinde kaldı.
 # "Its buildings, doors and objects" yazınca boş buğday tarlasına ev çizildi: bu metinde olmayabilecek hiçbir şeyin adı geçmez. "Medium
-# close-up" gibi bir ölçek de yazılmaz, yatay kare ikiye bölündü; kayan kadrajı KAYMA soruları eler (25 Aralık, 11 deneme).
-SON_KARE = ("The same shot a few seconds later. The camera has not moved: the {0} is exactly as large in the frame as in the {1}reference image, and "
-            "everything behind the {0} stands at exactly the same spot. The same {2} with the same face, hair and clothes, now in the next moment of "
+# close-up" gibi bir ölçek de yazılmaz, yatay kare ikiye bölündü.
+SON_KARE = ("The same shot a few seconds later. The camera has not moved: the {0} is exactly as large in the frame as in the reference image, and "
+            "everything behind the {0} stands at exactly the same spot. The same {1} with the same face, hair and clothes, now in the next moment of "
             "the action, in a new natural pose:")
-SON_YER = "The second reference image only shows what the place looks like: any part of it that comes into the frame looks exactly like there."
 SON_AYNI = "The light and the weather stay exactly the same."
 # Oturan tilkide yukarıdaki cümle kamerayı her denemede geri çekti; kusur düzelten kalıp (AYNI) değirmeni, ayı, ağacı ve kadrajı yerinde tuttu.
 # Balıkçıda ise kareyi neredeyse kopyaladı (benzerlik 0,98), bu yüzden ikinci denemedir.
 SON_DUZELT = "A moment later in the same shot:"
 # Koşu, yürüyüş gibi süren eylemde son kare klibi dondurur: koşan tilki verilen kareye 3. saniyede vardı, kalan iki saniyede kareler arası
-# hareket 19'dan 1'e düştü. Kucağında köpekle merdivende duran balıkçıda klip sonuna kadar canlı kaldı (25 Aralık, gerçek kart). Süren eylemin
+# hareket 19'dan 1'e düştü. Kucağında köpekle merdivende duran balıkçıda klip sonuna kadar canlı kaldı. Süren eylemin
 # listesi bitmez; bu yüzden duranlar sayılır, tanınmayan fiilde son kare çizilmez ve klip eskisi gibi yalnız ilk kareyle sürer.
 def _cekimler(fiil: str) -> set[str]:
     """carry -> carry, carries, carrying; sit -> sitting; lie -> lying."""
@@ -244,18 +243,18 @@ def _duran(cumle: str, ad: str) -> bool:
     return bulunan
 
 
-def son_kare_metinleri(bas: str, ozel: str, son: str, ikinci: str = "", ana: bool = True) -> list[str]:
-    """Çekimin birkaç saniye sonrasını çizdiren metinler, deneme sırasıyla; olayı bilinmeyen ya da duran bir iş olmayan sahnede [].
-    İlki ilk kareye ve (ana ise) yalnız mekân için ana görsele bakar, ikincisi ilk karede yalnız duruşu değiştirir."""
+def son_kare_metinleri(bas: str, ozel: str, son: str, ikinci: str = "") -> list[str]:
+    """Çekimin birkaç saniye sonrasını ilk kareye bakarak çizdiren metinler, deneme sırasıyla; olayı bilinmeyen ya da duran bir iş olmayan sahnede [].
+    İlki sahnenin sonraki anını anlatır, ikincisi ilk karede yalnız duruşu değiştirir."""
     hepsi, ad = k.olaylar(k.tek_olcek(ozel, bas)), k._ad(bas) or "character"
     olay, ozne = hepsi[:2], re.compile(rf"(?:he|she|they|it|(?:the |both )+{re.escape(ad)})\b", re.I)
     if not bas or not olay or not all(_duran(c, ad) for n, c in enumerate(hepsi) if n < 2 or ozne.match(c)):
         return []
     kisiler = ad + (f" and the same {k._ad(ikinci)}" if ikinci else "")
-    giris = SON_KARE.format(ad, "first " if ana else "", kisiler)
+    giris = SON_KARE.format(ad, kisiler)
     if k.COGUL.match(bas):
         giris = giris.replace(f"{ad} is exactly", f"{ad} are exactly")
-    return [" ".join(x for x in m if x) for m in ((giris, *olay, SON_YER if ana else "", SON_AYNI, son), (SON_DUZELT, *olay, AYNI.format(kisiler), son))]
+    return [" ".join(x for x in m if x) for m in ((giris, *olay, SON_AYNI, son), (SON_DUZELT, *olay, AYNI.format(kisiler), son))]
 
 
 def kayma_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
