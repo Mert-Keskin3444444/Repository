@@ -496,6 +496,49 @@ def test_ikinci_kisi_gectigi_sahneye_kendi_portresiyle_girer(tmp_path, monkeypat
     assert ["second reference image" in p for p in promptlar] == [False, True, False, True, False]
 
 
+DAGCI, KARDES = "A man in his late 20s, athletic build. An ice cave.", "the younger brother, a teenage boy, pale face, wearing a cream sweater."
+
+
+@pytest.mark.parametrize("olay, yalniz", [
+    ("The younger brother looks upward toward the rope. The ice walls press in around him. Close-up of the face, 85mm lens.", True),
+    ("Trembling in the dark, the younger brother reaches for the rope. Close-up of the face.", True),
+    ("The younger brother looks up. Wide full-body shot.", False), ("He pulls the younger brother up. Close-up of the face.", False),
+    ("The younger brother stares at him. Close-up of the face.", False), ("The younger brother cries in his arms. Close-up of the face.", False),
+    ("The younger brother and the man pull the rope. Medium close-up.", False), ("The younger brother takes her hand. Close-up of the face.", False),
+    ("The younger brother's hand slips from the rope. Close-up of the hand.", False), ("The younger brother wipes his nose with his sleeve. Close-up.", True),
+    ("The younger brother clings to his back. Close-up of the face.", False), ("The younger brother whispers something in his ear. Close-up.", False),
+    ("The younger brother stares at his rescuer. Close-up.", False), ("The younger brother reaches for the rope. Close-up, over-the-shoulder shot.", False),
+    ("The younger brother reaches for the rope. Close-up from behind the man.", False)])
+def test_yakin_planda_yalniz_ikinci_kisi_taninir(olay, yalniz):
+    assert k.yalniz_ikinci(DAGCI, olay, KARDES) is yalniz and not k.yalniz_ikinci(DAGCI, olay, "")
+
+
+def test_yalniz_ikinci_kisinin_sahnesi_kendi_portresinden_cizilir(tmp_path, monkeypatch):
+    """Kahramanın tarifi ve görseli verilince yakın plana iki yüz sığdırılır. Aynı yerdeki sonraki sahne de bu kareye bakmaz: kahraman onda yok."""
+    from PIL import Image
+
+    promptlar, cizimler = [], []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: promptlar.extend(p) or list(range(len(p))))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [0.7] * len(a))
+
+    def ciz(pipe, kod, w, h, tohum, cihaz, referanslar=None):
+        cizimler.append((kod, referanslar, Image.new("RGB", (8, 8))))
+        return cizimler[-1][2]
+
+    monkeypatch.setattr(k, "ciz", ciz)
+    kah, yer, iki = "A man in his late 20s, wearing a navy parka.", "Inside a dark cavern at dusk.", f"Second character: {KARDES} "
+    sahneler = [f"{kah} An ice cave. He runs. {STIL}", f"{kah} An ice cave. He climbs. {STIL}",
+                f"{kah} {yer} {iki}The younger brother looks up. Close-up of the face. {STIL}", f"{kah} {yer} He crawls in. {STIL}"]
+    s = k.kareleri_uret(sahneler, 8, 8, 42, 1, str(tmp_path), "cpu")
+    portre, ana = cizimler[0][2], cizimler[1][2]
+    assert promptlar[5].startswith("Full-body portrait of the younger brother") and cizimler[0][0] == 5
+    assert [[id(x) for x in r] for _, r, _ in cizimler[2:]] == [[id(ana)], [id(ana)], [id(portre)], [id(ana)]]
+    assert "navy parka" not in promptlar[3] and "The younger brother, a teenage boy" in promptlar[3] and "second reference" not in promptlar[3]
+    assert "completely different place" in promptlar[3] and "completely different place" in promptlar[4]
+    assert s["yeni_yer"] == [False, False, False, True] and s["ayrinti"] == [False] * 4
+
+
 @pytest.mark.parametrize("kahraman,beklenen", [
     ("An ancient golden eagle, muscular body, chest covered in bronze armor.", "A real living eagle"),
     ("A thin gray wolf with a red scarf.", "standing on all fours"),
@@ -983,6 +1026,42 @@ def test_boy_baska_canliyla_anlatilmaz(metin, temiz):
     """Ev kedisi büyüklüğündeki ejderha bütün videoda kedi çizildi; aynı tohumla söz silinince ejderha çıktı (25 Aralık, ilk gerçek üretim)."""
     assert k.benzetmesiz(metin) == temiz
     assert k.ikinci_ayir([f"A man. Second character: {metin} He runs."])[1] == [temiz]
+
+
+@pytest.mark.parametrize("olay, ortu", [
+    ("Waist-deep in the water, he pushes forward. The water stays around his waist and hides his legs. Wide full-body shot.", "water"),
+    ("He wades on. Thick fog hides his feet. Wide shot.", "fog"), ("Waist-deep in cold mud, he pulls. Wide full-body shot.", "mud")])
+def test_suya_gomulu_kisinin_bacagi_istenmez(olay, ortu):
+    bas = "A man in his 60s with a grey beard, wearing a navy raincoat and brown leather boots. A cottage with a stone floor and an oak door."
+    m = k.sahne_promptu(bas, olay, "Moody look.")
+    assert f"the opaque {ortu} covers everything below the waist" in m and "every limb" not in m
+    assert "boots" not in m and "navy raincoat" in m and "stone floor" in m         # giysinin altı gider, mekânın zemini kalır
+
+
+def test_suyun_derinligi_kadraja_gecer():
+    m = k.sahne_promptu("A man in a navy raincoat. A gray harbor.", "Chest-deep in the water, he holds the rope. Wide full-body shot.", "Moody look.")
+    assert "the opaque water covers everything below the chest" in m
+
+
+@pytest.mark.parametrize("olay", ["He runs across the wet floor. Wide full-body shot.", "Knee-deep in the snow, he pulls the sled. Wide full-body shot.", "The water hides the boat. He waits. Wide full-body shot.",
+                                  "Waist-deep in the water, he shouts. Close-up of the face."])
+def test_suya_gomulu_olmayan_sahnenin_kadraji_degismez(olay):
+    bas = "A man in his 60s with a grey beard, wearing a navy raincoat and brown leather boots. A cottage with a stone floor and an oak door."
+    assert "opaque" not in k.sahne_promptu(bas, olay, "Moody look.")
+
+
+@pytest.mark.parametrize("cumle, tutar", [
+    ("The dragon turns toward the crystal.", False), ("A bitter wind blows past a picket fence.", False), ("The brass holder gleams.", False),
+    ("She drags the rope.", True), ("The fox bites the rope.", True), ("Its jaws clamped on the strap.", True), ("It is carrying a letter.", True)])
+def test_tutma_yalniz_fiilden_anlasilir(cumle, tutar):
+    # "drag\w*" ejderhayı da tutuyordu: her ejderha yakın planına "holding things only with its jaws" ekleniyordu
+    assert bool(k.TUTUS.search(cumle)) is tutar
+
+
+def test_ejderhanin_durusu_yazilmaz():
+    # "Low horizontal body on four clawed legs" sahneye ikinci, küçük bir ejderha çizdirdi
+    m = k.gercek_beden("A small dragon with black scales. A cave.")
+    assert "covered in scales" in m and "all fours" not in m and "photographed in nature" not in m
 
 
 def test_kahramanin_tuyu_ayrinti_planina_yazilmaz():
