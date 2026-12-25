@@ -930,6 +930,21 @@ test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün ka
   assert.match(kedi.is.sahne_promptlari[1], /whiskers trembling/);
 });
 
+test("ejderha bedeni yalnız kahramanı ejderha olana yazılır; sahnedeki kıyas ve dökülen erimiş metal kalır", async () => {
+  for (const karakter of [
+    "A young woman riding a dragon, a long red wool cloak with a wide hood, brown trousers, dark braided hair and green eyes",
+    "An old monk in a dark robe embroidered with a golden dragon, thin white beard, calm brown eyes and a wooden staff",
+    "A Komodo dragon with grey scaly skin, a heavy tail, a scarred snout and dark eyes",
+  ]) assert.equal((await uret((p) => { p.karakter = karakter; })).is.karakter, karakter);
+  const { is } = await uret((p) => {
+    p.sahneler[0].prompt = `It climbs the ladder, bigger than the cat, eyes on the lamp. ${p.sahneler[0].prompt}`;
+    p.sahneler[1].prompt = `It tilts the crucible over the stone mold. Molten metal pours over the rim, hissing on the wet floor. The wall glows with candlelight behind it. ${p.sahneler[1].prompt}`;
+  });
+  assert.match(is.sahne_promptlari[0], /bigger than the cat/);
+  assert.match(is.sahne_promptlari[1], /Molten metal pours over the rim/);
+  assert.match(is.sahne_promptlari[1], /The wall glows with candlelight/);
+});
+
 test("konudaki hayvan sahnelerde adıyla geçmiyorsa kusurdur; başka sözcüğün içindeki hayvan adı sayılmaz", async () => {
   const KUSUR = /hikâyedeki hayvan \((\w+)\) hiçbir sahnede/;
   const son = async (konu, cumle) => (await uret((p) => { p.sahneler[1].prompt = `${cumle} ${p.sahneler[1].prompt}`; }, konu)).son;
@@ -937,13 +952,13 @@ test("konudaki hayvan sahnelerde adıyla geçmiyorsa kusurdur; başka sözcüğ�
   assert.equal((await son("yavru robot yolunu kesen yengeçleri aşar", "It freezes as dozens of shadows surround it.")).match(KUSUR)?.[1], "crab");
   assert.doesNotMatch(await son("yavru robot yolunu kesen yengeçleri aşar", "It leaps over the first of the red crabs."), KUSUR);
   assert.equal((await son("robot köpek balığından kaçar", "It climbs the hull as a dark shape circles.")).match(KUSUR)?.[1], "shark");
-  for (const konu of ["mağaradan yayılan ışık robotu sarsar", "robot fırtınada çadırı kurdu", "robot arkadaşını kurtarır", "robot dumanla kaplanan evden kaçar", "robot kargaşada yolunu bulur", "robot yılmadan koşar"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
+  for (const konu of ["mağaradan yayılan ışık robotu sarsar", "robot fırtınada çadırı kurdu", "robot arkadaşını kurtarır", "robot dumanla kaplanan evden kaçar", "robot kargaşada yolunu bulur", "robot yılmadan koşar", "robot Kartalkaya'da çığdan kaçar", "robot kaplan desenli halıyı taşır"]) assert.doesNotMatch(await son(konu, "It runs."), KUSUR, konu);
 });
 
 test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async () => {
   const soz = async (x) => (await uret((p) => { p.sahneler[1].seslendirme = x; })).son;
   for (const x of ["Karanlıkta taş kapağı zorlayan Lira, derin çığlıklar yükseliyordu.", "Karanlıkta yürüyen yaşlı adam, uzaktan sesler geliyordu."]) assert.match(await soz(x), /yüklemi özneye uymayan/, x);
-  for (const x of ["Kapıyı zorlayan Lira, karanlıkta derin çığlıklar atıyordu.", "Kapıyı zorlayan Lira'dan, derin çığlıklar yükseliyordu.", "Köprü çökerken, sisin içinden garip sesler geliyordu.", "Kaleyi kuşatan ordu, sabaha karşı geri çekiliyordu."]) assert.doesNotMatch(await soz(x), /yüklemi özneye/, x);
+  for (const x of ["Kapıyı zorlayan Lira, karanlıkta derin çığlıklar atıyordu.", "Kapıyı zorlayan Lira'dan, derin çığlıklar yükseliyordu.", "Köprü çökerken, sisin içinden garip sesler geliyordu.", "Kaleyi kuşatan ordu, sabaha karşı geri çekiliyordu.", "Beklenen gün geldi, limana gemiler geliyordu.", "Karanlıkta, uzaktan bağıran, koşan insanlar geliyordu."]) assert.doesNotMatch(await soz(x), /yüklemi özneye/, x);
 });
 
 test("duran kahraman hareketsiz sayılır, adın içindeki fiil (dragon, building, hunter) onu hareketli göstermez", async () => {
@@ -1290,6 +1305,7 @@ test("büyük harfli başlık düzeltilir, sonucu söyleyen başlık kusurdur", 
   assert.doesNotMatch(buyuk.son, /⚠️/);
   assert.match((await uret((p) => { p.baslik = "KARTALIN GÖKYÜZÜNDEKİ MUCİZE: ÇOBAN ÇOCUĞU KURTARILDI"; })).son, /sonucu baştan/);
   assert.doesNotMatch((await uret((p) => { p.baslik = "Kartal Çoban Çocuğu Son Anda Kurtardı mı?"; })).son, /⚠️/);
+  assert.doesNotMatch((await uret((p) => { p.baslik = "Ormandaki Taş Kapı Gece Yarısı Neden Açıldı"; })).son, /⚠️/);
   assert.equal((await uret((p) => { p.baslik = "NASA'nın Kayıp Işığı Nereye Gitti?"; })).is.baslik, "NASA'nın Kayıp Işığı Nereye Gitti?");
 });
 
@@ -2151,6 +2167,10 @@ test("benzerlik düzeltmesi sağlam hikâyeyi bozmaz; ağır kusurun düzeltmesi
   const eksik = await uret(["Köprü sallanırken herkes kaçıyordu, bekçi geri koştu!", ORTA, "Sabah olunca kasabadaki bütün çanlar birden sustu."], { baslik, seslendirmeler: ["x", "y", SON] }, [ESKI]);
   assert.equal(eksik.is.seslendirmeler[2], "Fener denize değil, kayıp torununa yol gösteriyordu.");
   assert.deepEqual(eksik.is.kusurlar, ["önceki videonun açılışına ya da son sözüne benzeyen söz"]);
+  // İki dolguyu silen yanıt finali ilk söze taşıdı: üslup düzelsin diye merak bozulmaz.
+  const DOLGULU = [ILK.replace("geri", "tamamen geri"), ORTA.replace("kimin", "gerçekten kimin"), SON];
+  const dolgu = await uret(DOLGULU, { baslik, seslendirmeler: ["Bekçi feneri kayıp torununa yol göstersin diye yaktı!", ORTA, "Meğer ışık denize değil, kayıp torununa yol gösteriyordu."] }, []);
+  assert.deepEqual([dolgu.is.seslendirmeler[0], dolgu.is.kusurlar.join().includes("finali önceden")], [DOLGULU[0], false]);
   // Benzeyen başlık hangi başlığa benzediğini de söyler; kısa başlık yerine gelen sağlam başlık benzese de alınır.
   const BENZER = { ...ESKI, ilk: "a b", son: "c d", baslik: "Fırtınada Geri Koşan Yaşlı Kaptan" };
   assert.match((await uret([ILK, ORTA, SON], null, [BENZER])).istek, /Başlık: "Yaşlı Bekçi[^\n]*BENZİYOR: "Fırtınada Geri Koşan Yaşlı Kaptan"/);
@@ -2536,6 +2556,22 @@ test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, 
   const ikinci = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9)] } : juriIstegi(g) ? (kac++ ? JURI : { elestiri: ["mantıksız"], secim: 0 }) : paket(6)) });
   await zaman(ikinci);
   assert.deepEqual([havuz(ikinci).liste.length, havuz(ikinci).deneme, kac], [1, 1, 2]);
+});
+
+test("üslup kusuru havuzda yarım sayılır: beylik açılış ve başlık girer, yanına ağır kusur eklenince girmez", async () => {
+  const calistir = async (bozan = () => {}) => {
+    const p = paket(6);
+    p.baslik = "Ormandaki Gizemli Kapının Büyük Sırrı";
+    p.sahneler[0].seslendirme = "Köyün kaderi bu karanlık ormanın ardında yatıyordu!";
+    bozan(p);
+    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9)] } : juriIstegi(g) ? JURI : p) });
+    await zaman(b);
+    return havuz(b);
+  };
+  const uslup = await calistir();
+  assert.equal(uslup.liste.length, 1, uslup.son);
+  assert.equal(uslup.liste[0].paket.kusurlar.length, 2);
+  assert.equal((await calistir((p) => (p.sahneler[2].seslendirme = "Kapı durdu."))).liste.length, 0);
 });
 
 test("editör aday numarasını karıştırsa da tarz ve süre, düzelttiği cümlenin adayından gelir", async () => {

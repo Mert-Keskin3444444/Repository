@@ -597,6 +597,8 @@ async function kararVer(env, butce, yayin, iz = []) {
 // Rastgele'nin senaryosu önceden hazırlanır. Düğmeye basılınca yazılan senaryo 25 saniyeye ve Groq'un dakikalık hakkına sığmak zorundaydı:
 // konuyu en zayıf model seçiyor, düzeltme turları yarım kalıyordu. Zamanlayıcı acele etmeden yazar, basınca en kusursuzu hemen gelir.
 const HAZIR_ADET = 3;
+// Havuza en çok bir ağır kusurlu senaryo girer. Üslup kusuru yarım sayılır: havuz boş kalınca Rastgele 25 saniyede, daha zayıf modelle yazar.
+const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + ([BEYLIK_SOZ, DOLGULU, BEYLIK_BASLIKLI].includes(k) ? 0.5 : 1), 0);
 // Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.400, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
 // ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
 const HAZIR_GUNLUK_DENEME = 6;
@@ -614,7 +616,7 @@ const kuralaUydur = (x) => {
   const { ham, stil, sahneler, ai_izi } = x.paket;
   if (!ham) return { ...x, kod: kodIzi() };
   const p = paketDogrula(ham, sahneler.length, TARZLAR[tarzAnahtari(stil)] || stil, x.karar.fikir);
-  return p && p.kusurlar.length <= 1 ? { ...x, kod: kodIzi(), paket: { ...p, ham, ai_izi } } : null;
+  return p && kusurYuku(p) <= 1 ? { ...x, kod: kodIzi(), paket: { ...p, ham, ai_izi } } : null;
 };
 // Senaryoyu biçimleyen bütün kurallar. Bir kez hesaplanır: ücretsiz planda isteğin işlemci hakkı 10 ms.
 let kodIziHafiza = "";
@@ -635,7 +637,7 @@ const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verd
 async function hazirKarar(env, yayin) {
   if (!env.CHAT_MEMORY) return null;
   const h = await hazirOku(env);
-  const [x] = h.liste.filter((k) => k.karar.yayin === yayin).sort((a, b) => a.paket.kusurlar.length - b.paket.kusurlar.length || a.ts - b.ts);
+  const [x] = h.liste.filter((k) => k.karar.yayin === yayin).sort((a, b) => kusurYuku(a.paket) - kusurYuku(b.paket) || a.ts - b.ts);
   if (!x) return null;
   const { verilen, eskidi, ...kalan } = h;
   try {
@@ -669,7 +671,7 @@ async function hazirla(env) {
   if (!karar) return yaz(`konu çıkmadı; ${iz.join("; ")}`);
   const paket = await uretimPaketi(env, karar.fikir, karar.tarz, ayarla(karar), 420000);
   const ozet = `${paket ? `${paket.kusurlar.length} kusur${paket.kusurlar.length ? ` (${paket.kusurlar.join(", ")})` : ""}` : "senaryo çıkmadı"}; ${[...iz, paket?.ai_izi].filter(Boolean).join("; ")}`;
-  await yaz(ozet, paket && paket.kusurlar.length <= 1 ? [{ ts: Date.now(), kod: kodIzi(), imza: hazirImza(ayarla(karar)), karar, paket }] : []);
+  await yaz(ozet, paket && kusurYuku(paket) <= 1 ? [{ ts: Date.now(), kod: kodIzi(), imza: hazirImza(ayarla(karar)), karar, paket }] : []);
 }
 
 const PROMPT_MIN_KELIME = 150;
@@ -714,7 +716,7 @@ const ekiEksik = (cumle, _, hepsi) => {
 // "yeni planını hayata geçirecek diye bağırdı": kendi işini söyleyen "geçireceğim" der.
 // "Karanlıkta taş kapağı zorlayan Lira, derin çığlıklar yükseliyordu.": baştaki özne yüklemsiz kalır (2tzx9lmn). Özne hâl eki almışsa
 // ("zorlayan Lira'dan, çığlıklar yükseliyordu") ya da yüklem geçişliyse ("çığlıklar atıyordu") cümle sağlamdır.
-const OZNESIZ_YUKLEM = /(?<![a-zçğıöşüâîû])[a-zçğıöşüâîû]+[ae]n\s+(?:[a-zçğıöşüâîû]+\s+)?(?![a-zçğıöşüâîû]*(?:[dt][ae]n?|n[ıiuü]n|n[ae]|y[ae])(?![a-zçğıöşüâîû]))[a-zçğıöşüâîû]+,\s+(?:[a-zçğıöşüâîû]+\s+){0,3}[a-zçğıöşüâîû]+l[ae]r\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yüksel|gel|duyul|işitil|kop|yankılan|çık|yayıl|saçıl|dökül|belir|patla)(?:iyor|ıyor|uyor|üyor|d[ıiuü]|t[ıiuü]|m[ıiuü]ş|[ıiuü]r|[ae]r)[a-zçğıöşüâîû]*[.!?…]*$/;
+const OZNESIZ_YUKLEM = /(?<![a-zçğıöşüâîû])[a-zçğıöşüâîû]+[ae]n\s+(?:[a-zçğıöşüâîû]+\s+)?(?![a-zçğıöşüâîû]*(?:[dt][ae]n?|n[ıiuü]n|n[ae]|y[ae]|[dt][ıiuü]|m[ıiuü]ş|yor|[lrşy][ae]n)(?![a-zçğıöşüâîû]))[a-zçğıöşüâîû]+,\s+(?:[a-zçğıöşüâîû]+\s+){0,3}[a-zçğıöşüâîû]+l[ae]r\s+(?:[a-zçğıöşüâîû]+\s+)?(?:yüksel|gel|duyul|işitil|kop|yankılan|çık|yayıl|saçıl|dökül|belir|patla)(?:iyor|ıyor|uyor|üyor|d[ıiuü]|t[ıiuü]|m[ıiuü]ş|[ıiuü]r|[ae]r)[a-zçğıöşüâîû]*[.!?…]*$/;
 const BOZUK_AKTARIM = /\p{L}[ıiuü]n[ıiuü]\s+(?:\p{L}+\s+)?\p{L}+[ae]c[ae]k\s+diye\s+(?:bağır|haykır|söyle|fısılda|mırılda|de(?:di|r))/iu;
 const fiilsizSonlu = (cumle) => {
   const son = cumle.match(SONA_SIFAT)?.[1];
@@ -756,7 +758,7 @@ const insanBedenli = (tarif, stil, konu) => INSAN_GOVDESI.test(tarif) || (KUS.te
 // Giysiyi anlatan parça ve cümle düşer; cümlenin baş sözünde geçen giysiyi AI düzeltir.
 const giysisiz = (metin, tarif) => cumleAt(parcaAt(metin, (x) => giysili(x, tarif)), (c) => giysili(c, tarif));
 // "A diminutive dragon ... about the size of a large house cat" kulağı ve bıyığıyla kediye çevrildi (2tzx9lmn): model anılan hayvanı çizer.
-// Hayvanla verilen ölçü boya çevrilir.
+// Hayvanla verilen ölçü boya çevrilir; "bigger than the cat" sahnedeki kediyle kıyastır, kalır.
 const BOYLAR = [
   ["palm-sized", /^(?:mouse|mice|sparrow|hummingbird|chick|hamster|frog|bat|snail|beetle|ladybug|butterfly|moth|dragonfly|firefly|grasshopper|bee|ant|spider|gecko|lizard|crab)$/],
   ["shin-high", /^(?:rat|squirrel|chipmunk|kitten|hedgehog|rabbit|hare|bunny|pigeon|dove|duck|duckling|gosling|hen|chicken|rooster|crow|raven|owl|parrot|weasel|ferret|puppy)$/],
@@ -765,7 +767,7 @@ const BOYLAR = [
   ["house-high", /^(?:elephant|whale|orca|rhino|rhinoceros|hippo|hippopotamus|giraffe|dinosaur|dragon)$/],
 ];
 const boyu = (hayvan) => BOYLAR.find(([, r]) => r.test(hayvan.toLowerCase()) || r.test(hayvan.toLowerCase().replace(/s$/, "")))?.[0] || "waist-high";
-const OLCEN = new RegExp(`(?:\\b(?:roughly|about|approximately|nearly|almost|around|only|just)\\s+)?\\b(?:the\\s+size\\s+of|(?:no\\s+)?(?:bigger|larger|smaller|taller)\\s+than|as\\s+(?:big|large|small|tall|tiny)\\s+as)\\s+(?:an?\\s+)?(?:[\\w-]+\\s+){0,3}?${HAYVAN.source}(?=\\s*(?:[,.;]|$)|\\s+(?:with|and|in|on|that|but|wearing|has|is|from|standing)\\b)`, "gi");
+const OLCEN = new RegExp(`(?:\\b(?:roughly|about|approximately|nearly|almost|around|only|just)\\s+)?\\b(?:the\\s+size\\s+of|(?:no\\s+)?(?:bigger|larger|smaller|taller)\\s+than|as\\s+(?:big|large|small|tall|tiny)\\s+as)\\s+an?\\s+(?:[\\w-]+\\s+){0,3}?${HAYVAN.source}(?=\\s*(?:[,.;]|$)|\\s+(?:with|and|in|on|that|but|wearing|has|is|from|standing)\\b)`, "gi");
 const HAYVAN_BOYU = new RegExp(`${HAYVAN.source}[- ]sized\\b`, "gi");
 const ADDAN_SONRA = /(?<![,;.]|\b(?:is|are|was|stands|and|or|but|now))\s+((?:palm-sized|(?:shin|knee|waist|man|house)-high)(?=[,;.]|$|\s+with\b))/gi; // "a shard knee-high"
 const OLCULU = /\bsize of\b|\b(?:bigger|larger|smaller|taller) than\b|\bas (?:big|large|small|tall|tiny) as\b|[- ]sized\b/i; // uzun hayvan listesi yalnız gerekince derlenir, işlemci hakkı 10 ms
@@ -775,6 +777,8 @@ const boyaCevir = (x) => {
 };
 // Ejderhanın kendi bedeni yazılmayınca kedi, kertenkele ya da insan bedeni çiziliyor: eksik parça adın hemen yanına yazılır.
 const ejderhaBedeni = (tarif) => {
+  // "A young woman riding a dragon" kadındır, "a robe embroidered with a golden dragon" giysidir; Komodo ejderi gerçek bir kertenkeledir.
+  if (!/\bdragon$/i.test(tarif.split(TARIF_EKI)[0].trim()) || /\b(?:komodo|bearded|water)\s+dragon\b/i.test(tarif)) return tarif;
   const ad = tarif.match(/^[^,;.]*?\bdragon(?=\s*(?:[,.;]|$)|\s+(?:with|in|on|about|of|the|as|covered|has|wearing|wrapped|that|whose|and)\b)/)?.[0];
   if (!ad) return tarif;
   const eksik = [[/\bscal(?:es?|ed|y)\b/i, "glossy scales"], [/\b(?:snout|muzzle)\b/i, "a short scaled muzzle"], [/\bhorn/i, "two curved horns"], ...(/\b(?:chinese|eastern|serpent\w*|wingless|sea)\b/i.test(tarif) ? [] : [[/\bwing/i, "two leathery wings folded against its back"]]), ...(/\b(?:wyvern|two[- ]legged|biped\w*)\b/i.test(tarif) ? [] : [[/\b(?:four[- ](?:\w+ )?(?:legs|legged)|all fours|quadruped\w*)\b/i, "a low horizontal body on four clawed legs"]])].filter(([r]) => !r.test(tarif)).map(([, x]) => x);
@@ -789,8 +793,8 @@ const HAYVAN_ADLARI = [
   [/(?<!\p{L})fare(?:ler\p{L}*|yi|nin|ye|yle|den)?(?!\p{L})/u, "mouse", /mice|\brat/], [/(?<!\p{L})kedi/u, "cat", /kitten/], [/(?<![a-zçğıöşüâîû])ejderha/, "dragon"], [/(?<![a-zçğıöşüâîû])kaplumbağa/, "turtle", /tortoise/], [/(?<![a-zçğıöşüâîû])penguen/, "penguin"],
 ];
 const anilmayanHayvan = (hikaye, goruntu) => {
-  // Büyük harfli "Aslan" ve "Şahin" kişi adıdır; "kurt gibi aç" benzetmedir; saatin akrebi hayvan değildir.
-  const h = hikaye.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})/gu, "").toLocaleLowerCase("tr").replace(/\p{L}+ gibi/gu, "");
+  // Büyük harfli "Aslan" ve "Şahin" kişi, "Kartalkaya" yer adıdır; "kurt gibi aç", "kaplan desenli", "yılan hikâyesi" benzetmedir; saatin akrebi hayvan değildir.
+  const h = hikaye.replace(/(?<!\p{L})(?:Aslan|Şahin|Kartal)(?!\p{L})|(?<!\p{L})Kartal(?=[a-zçğıöşü]{3})\p{L}+/gu, "").toLocaleLowerCase("tr").replace(/\p{L}+ (?:gibi|gözü|dişi|desen|hik[aâ]ye)/gu, "");
   const g = goruntu.toLowerCase();
   return HAYVAN_ADLARI.find(([tr, en, es]) => tr.test(h) && !new RegExp(`\\b(?:sea ?)?${en}s?\\b`).test(g) && !es?.test(g))?.[1] || "";
 };
@@ -802,7 +806,8 @@ const TARIF_HAREKETI = /\s+(?:moving|paddling|flapping|swaying|twitching|wagging
 const adsiz = (metin, ad, tarif) =>
   ad ? metin.replace(new RegExp(`(?<!\\p{L})${ad}(?!\\p{L})`, "gu"), (_, yer) => `${/(?:^|[.!?]\s+)$/.test(metin.slice(0, yer)) ? "The" : "the"} ${kahramanAdlari(tarif)[0] || "hero"}`) : metin;
 // "Teal photons that flood the cavern, walls glowing like molten gold" bütün kareyi iki renge boyadı (2tzx9lmn).
-const BOYAYAN = /\b(?:molten|liquid)\s+(?:gold|fire|light|metal|silver)\b|\bphotons?\b|\bbathed\s+in\s+(?:[\w-]+\s+){1,3}(?:light|glow)\b|\bwalls?\s+(?:ablaze|(?:glow|blaz|shimmer|puls|burn)\w*\s+(?:like|with|in))\b/i;
+// Demircinin kalıba döktüğü "molten metal" olayın kendisidir, "walls glowing with candlelight" küçük ışıktır: onlar kalır.
+const BOYAYAN = /\b(?:like|as|into|of)\s+(?:[\w-]+\s+)?(?:molten|liquid)\s+(?:gold|fire|light|metal|silver)\b|\bphotons?\b|\bbathed\s+in\s+(?!(?:(?:the|a|its|soft|warm|cold|pale|early|late)\s+)*(?:morning|evening|dawn|sunset|sun|moon|candle|lamp|fire|day)\s*(?:light|glow)?\b)(?:[\w-]+\s+){1,3}(?:light|glow)\b|\bwalls?\s+(?:ablaze|(?:glow|blaz|shimmer|puls|burn)\w*\s+(?:like|with|in)(?!\s+(?:[\w-]+\s+){0,2}(?:candle|lamp|lantern|fire|torch|moon|sun)))\b/i;
 // "Whiskers quivering" ejderhaya kedi yüzü getirdi.
 const BIYIKLI = /\b(?:cats?|kitten|lion(?:ess)?|tiger|leopard|panther|jaguar|cheetah|lynx|cub|fox|dog|puppy|hound|wolf|rabbit|hare|bunny|mouse|rat|hamster|squirrel|chipmunk|otter|seal|walrus|beaver|weasel|ferret|badger|raccoon|hedgehog|retriever|labrador|husky|collie|terrier|beagle|bulldog|poodle|corgi|dachshund|shepherd|sheepdog|meerkat)\b/i;
 // "Waist-up" insan gövdesi çağırır: kaplumbağanın beli yoktur.
@@ -1403,6 +1408,7 @@ const FINAL_SIZDI = "finali önceden söyleyen söz";
 // uzatılmış. Biri yerinde olabilir ("köprü tamamen çöktü"), iki sözde birden geçiyorsa dolgudur.
 const DOLGU_SOZ = /(?<![a-zçğıöşüâîû])(?:gerçekten|tamamen|kesinlikle|adeta|resmen|oldukça|bütünüyle|tam anlamıyla|son derece)(?![a-zçğıöşüâîû])/;
 const dolgulu = (x) => x.toLocaleLowerCase("tr").match(DOLGU_SOZ)?.[0] || "";
+const DOLGULU = "dolgu sözcükle uzatılmış söz (\"tamamen\", \"gerçekten\" yerine bedel, kalan süre ya da sır söylensin)";
 const BEYLIK_SOZ = "her hikâyeye uyan beylik açılış";
 const FINAL_YOK = "son söz kurgudaki finali söylemiyor";
 const finalOrtagi = (soz, kurgu) => {
@@ -1437,7 +1443,7 @@ function sesKusurlari(sozler, ton, kurgu, konu = "") {
     ["soyut veya klişe son cümle (sorunun cevabını veren somut bir sürprizle bitsin)", SOYUT_SON.test(son) || SORULU_KAPANIS.test(son) ? 1 : 0],
     [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
-    ["dolgu sözcükle uzatılmış söz (\"tamamen\", \"gerçekten\" yerine bedel, kalan süre ya da sır söylensin)", say(dolgulu) > 1 ? say(dolgulu) : 0],
+    [DOLGULU, say(dolgulu) > 1 ? say(dolgulu) : 0],
     ["aynı bilgiyi yineleyen söz (her söz yeni bir şey söylesin)", say((x, i) => sozler.slice(0, i).some((y) => ayniSoz(x, y)))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
@@ -1469,7 +1475,9 @@ const sozdekiKisi = (soz, konu) => {
 };
 const YAKINLAR = /\b(?:child|boy|girl|kid|baby|infant|toddler|son|daughter|grand(?:son|daughter|child|father|mother|pa|ma)|brother|sister|sibling|mother|father|wife|husband)\b/i;
 const SONUC = /(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başardı|kazandı|kavuştu|öldü|hayatta kaldı|bırakmadı|çevirdi|dönüştürdü|durdurdu|yendi|yenildi|onardı|tamir etti|aydınlattı|geri getirdi|açıldı|açtı|buldu|bulundu|çözüldü|çözdü|ortaya çıktı|yıkıldı)[.!…]*$/u;
-const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : b.length > 60 && b.endsWith("…") ? KESIK_BASLIK : SONUC.test(b.toLocaleLowerCase("tr")) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : BEYLIK_BASLIK.test(b.toLocaleLowerCase("tr")) ? BEYLIK_BASLIKLI : "");
+// "Kapak Neden Açıldı" soru işareti olmadan da sorudur, sonucu söylemez.
+const sonucDer = (b) => SONUC.test(b.toLocaleLowerCase("tr")) && !/(?<!\p{L})(?:neden|nasıl|niye|niçin|kim|hangi)(?!\p{L})/u.test(b.toLocaleLowerCase("tr"));
+const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : b.length > 60 && b.endsWith("…") ? KESIK_BASLIK : sonucDer(b) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : BEYLIK_BASLIK.test(b.toLocaleLowerCase("tr")) ? BEYLIK_BASLIKLI : "");
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.
 const baslikHarfi = (b) =>
   /\p{Ll}/u.test(b) || (b.match(/\p{Lu}/gu) || []).length < 8
@@ -1788,7 +1796,8 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
   paket = { ...paket, kusurlar: [...paket.kusurlar.filter((k) => !benzerlik(k)), ...[...kusur.map(([ad]) => ad), baslikBozuk].filter(benzerlik)] };
   if ((!kusur.length && !baslikBozuk) || butce < 2000) return paket;
   // Benzerlik ağır kusur değildir: onu giderirken finali sızdıran yanıt alınmaz, eksik finali yerine koyan yanıt eskisine benziyor diye atılmaz.
-  const puan = (s) => sesKusurlari(s, paket.anlatici, kurgu, konu).reduce((t, [, n]) => t + n, 0);
+  // Üslup kusuru (beylik açılış, dolgu) da öyle: iki dolguyu silip finali baştan söyleyen yanıt daha iyi değildir.
+  const puan = (s) => sesKusurlari(s, paket.anlatici, kurgu, konu).reduce((t, [ad, n]) => t + (ad === BEYLIK_SOZ || ad === DOLGULU ? n / 100 : n), 0);
   const dahaIyi = (x) => puan(x) < puan(sozler) || (puan(x) === puan(sozler) && x.filter(eskisi).length < sozler.filter(eskisi).length);
   // "Kısa seslendirme" demek yetmedi, gerçek model sözleri aynen geri yolladı: her cümleye kendi eksiği ve hedefi yazılır.
   const sizan = kusur.some(([ad]) => ad === FINAL_SIZDI || ad === FINAL_YOK);
@@ -1852,7 +1861,7 @@ async function sozleriDuzelt(env, konu, paket, butce, iz, kurgu, gecmis = []) {
           if (sizan && i === finalli) return finalsizSon(x, kurgu) && !finalsizSon(s[i], kurgu) ? s[i] : x;
           return !boy(x, i) || (agir(x, i) ? agir : boy)(s[i], i) ? x : s[i];
         });
-        const aday = (puan(sozler) ? [tam, karma] : [karma, tam]).find(dahaIyi); // tek kusuru benzerlikse sağlam cümlelere dokunulmaz
+        const aday = (puan(sozler) >= 1 ? [tam, karma] : [karma, tam]).find(dahaIyi); // tek kusuru benzerlik ya da üslupsa sağlam cümlelere dokunulmaz
         return aday ? { s: aday } : null;
       },
     }
