@@ -273,15 +273,16 @@ const sihirbazAyar = (env) => videoAyari(env, kvGet);
 
 const yayinAdi = (y) => (y === "video" ? "🖥 Video (16:9)" : "📱 Short (9:16)");
 
-// Konu, plan ve başlık gibi küçük işler büyük modelle başlamaz: Rastgele konuyu 120b'ye seçtirince dakikalık hak doluyor, hemen
-// ardından gelen senaryo isteğini 120b reddediyordu (429) ve hikâyeyi hep küçük model yazıyordu.
-const YARDIMCI_MODELLER = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"];
+// Worker'ın kendi AI bağlantısından çalışır: hakkı Groq'un dakikalık sınırından ayrı ve ücretsizdir, Türkçesi temizdir.
+const CF_GEMMA = "@cf/google/gemma-4-26b-a4b-it";
+// Plan, trend fikri ve film metni gibi küçük işler. 120b sondadır: onun dakikalık hakkı hemen ardından yazılan senaryoya lazım, dolunca
+// senaryo isteğini reddediyordu (429). 20b başta değildir: dizi ve seçim planını aynı istekle denedik, dördü de anlamsız çıktı
+// ("eski bir taşlık kapı, evini koruyan kayıp balıkçı çamurunda kervanları yakalayan genç adamın"), Gemma'nınkiler düzgündü.
+const YARDIMCI_MODELLER = [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"];
 const YAZAR_MODELLER = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 // Bütün video konudan çıkar. Aynı istekle denendi: 20b on iki konunun dokuzunu anlamsız yazdı ("Bir eski çaykara çorap, dağ geçidinde
 // buzlu bir patikadan düşürmeden geçer"), bu yüzden konu listesinde yalnız yedektir.
 const KONU_MODELLER = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
-// Worker'ın kendi AI bağlantısından çalışır: hakkı Groq'un dakikalık sınırından ayrı ve ücretsizdir, Türkçesi temizdir.
-const CF_GEMMA = "@cf/google/gemma-4-26b-a4b-it";
 // Groq'un 8000 token'lık dakikasına sığmayan düşünme payı burada var: hikâyeyi önce düşünüp sonra yazar.
 const CF_120B = "@cf/openai/gpt-oss-120b";
 // Bundan uzun bütçe yalnız zamanlayıcının hazırlığında verilir: karşıda bekleyen yoktur, dolan dakikalık hak beklenir.
@@ -335,7 +336,8 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
         response_format: { type: "json_object" },
         // Düşünme token'ları çıktı sınırını yiyip metni yarıda kesiyor: "medium" ile hikâye turu 4000 token'ı sözcük saymaya harcadı, yanıt boş kaldı.
         reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
-      }, Math.min(sabirli ? 150000 : 14000, kalan));
+        // Cloudflare yavaşladığı gün, beklemeye tahammülü olmayan işte sıradaki modele de süre kalsın.
+      }, Math.min(sabirli ? 150000 : 14000, model.startsWith("@cf/") && sira.length && !sabirli ? kalan * 0.6 : kalan));
       if (hata === 429 && sabirli && !beklenen.has(model) && bekle <= 65 && kalan > 70000) {
         beklenen.add(model);
         sira.unshift(model);
@@ -478,6 +480,10 @@ async function konuHafizasi(env) {
   if (!kayitli?.k) gecmis.forEach((g) => dizineEkle(dizin, g));
   return { gecmis, dizin };
 }
+// Tek konu isteyen işlerin ilhamı. Tohumsuz iki deneme iki kez aynı dağcıyı ("Zirvedeki Nefes", "Zirvenin Nefesi") ve aynı balıkçıyı,
+// vakitsiz beş deneme beş kez gün batımını yazdı.
+const ilham = ({ gecmis }) =>
+  `Olay iskeleti: ${rastgele(KALIPLAR)}. Vakit: ${rastgele(["şafak", "sabah", "öğle", "ikindi", "gün batımı", "gece"])}. İlham (aynen kullanma): ${tohumKonu()}\nŞu eski konulara benzemesin:\n${gecmis.slice(-15).join("\n") || "-"}\n`;
 async function konuHatirla(env, { gecmis, dizin }, yeniler) {
   const ek = yeniler.filter((f) => !gecmis.includes(f));
   if (!ek.length || !env.CHAT_MEMORY) return;
@@ -2124,7 +2130,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { KONU_OLCUSU, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { KONU_OLCUSU, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodGql, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {

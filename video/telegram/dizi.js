@@ -152,7 +152,8 @@ export function yasayanBolumler(d, kuyruk, gecmis) {
 
 // ───────── Bölüm yazma ─────────
 /** Bölümün konusu (ve yeni dizinin adı). Yapay zekâ susarsa null. */
-function planla(o, { konu, d, onceki, no }) {
+async function planla(o, { konu, d, onceki, no }) {
+  const hafiza = konu || onceki ? null : await o.a.konuHafizasi(o.env);
   const tarzlar = Object.entries(o.a.TARZLAR).filter(([k]) => k !== "fener");
   const temiz = (x) => o.a.tekSatir(x).replace(/^["“”']+|["“”'.]+$/g, "");
   return o.a.groqJson(
@@ -161,6 +162,7 @@ function planla(o, { konu, d, onceki, no }) {
     (d.ad ? `"${d.ad}" dizisinin ${no}. bölümünü planla.\n` : "Yeni bir kısa dizi kur ve planla.\n") +
       (d.karakter ? `Değişmeyen kahraman (İngilizce tarif): ${d.karakter}\n` : "") +
       (onceki ? `Şimdiye kadar olanlar: ${onceki}\n` : "") +
+      (hafiza ? o.a.ilham(hafiza) : "") +
       (konu ? `Mert'in bu bölüm için isteği (ayrıntılarına aynen uy): "${konu.slice(0, 1200)}"\n` : "") +
       "Aynı kahraman yeni bir yerde veya yeni bir dertle karşılaşsın; önceki olaylar tekrar etmesin ama hikâye onların bıraktığı yerden ilerlesin: kahraman yer değiştirdiyse nasıl gittiği, vakit değiştiyse arada ne kadar geçtiği belli olsun, kırılan veya kaybolan şey sebepsiz geri gelmesin. Gerçek kişi, marka, telifli karakter ve ekranda okunması gereken yazı olmasın. " + o.a.KONU_OLCUSU + "\n" +
       (d.tarz ? "" : `Tarz anahtarları:\n${tarzlar.map(([k, t]) => `- ${k}: ${t.yon}`).join("\n")}\n`) +
@@ -168,8 +170,6 @@ function planla(o, { konu, d, onceki, no }) {
       (onceki ? `, "vakit": bölümün geçtiği vakit, yalnız biri: ${Object.keys(VAKITLER).map((v) => `"${v}"`).join(", ")}, "gecis": önceki bölümün bittiği andan ne kadar sonra ve nerede geçtiği, en çok 12 kelime ("hemen ardından, aynı rıhtımda"; "üç gün sonra, tekneyle vardığı adada")` : "") +
       (d.ad ? "" : ', "ad": dizinin 2-4 kelimelik akılda kalan Türkçe adı') + (d.tarz ? "" : ', "tarz": anahtarlardan en uygunu') + "}",
     {
-      // Hemen ardından yazılan senaryo 120b'nin dakikalık 8000 token hakkının tamamını ister: plan başka modelle kurulur.
-      modeller: ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"],
       maxTokens: 700,
       temperature: 1,
       butce: 7000,
@@ -179,7 +179,7 @@ function planla(o, { konu, d, onceki, no }) {
         const tarz = o.a.tekSatir(p?.tarz).toLowerCase();
         const vakit = temiz(p?.vakit).toLocaleLowerCase("tr");
         const gecis = [temiz(p?.gecis).slice(0, 120), Object.hasOwn(VAKITLER, vakit) ? `vakit ${vakit} (dunya alanında "${VAKITLER[vakit][0]}")` : ""].filter(Boolean).join("; ");
-        return fikir.split(" ").length >= 8 ? { fikir: `${fikir}.`, gecis: onceki ? gecis : "", vakit: onceki && Object.hasOwn(VAKITLER, vakit) ? vakit : "", ad: ad.length >= 3 && ad.length <= 40 ? ad : "", tarz: tarzlar.some(([k]) => k === tarz) ? tarz : "" } : null;
+        return fikir.split(" ").length >= 8 && (!hafiza || o.a.konuYeni(hafiza.dizin, fikir)) ? { fikir: `${fikir}.`, gecis: onceki ? gecis : "", vakit: onceki && Object.hasOwn(VAKITLER, vakit) ? vakit : "", ad: ad.length >= 3 && ad.length <= 40 ? ad : "", tarz: tarzlar.some(([k]) => k === tarz) ? tarz : "" } : null;
       },
     }
   );
