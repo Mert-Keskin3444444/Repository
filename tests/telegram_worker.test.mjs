@@ -452,6 +452,42 @@ test("kısa prompt gelirse sıradaki model denenir, hiçbiri uzun yazmazsa kulla
   assert.match(kotu.son().text, /kısa prompt/);
 });
 
+test("boş ayrıntıyla doldurulmuş sahne yeniden yazdırılır, düzelmezse listesi kesilir; birkaç gerçek ayrıntı kalır", async () => {
+  // 3fx2t8g5 (25 Aralık): kelime sayısını doldurmak için aynı taşın ayrıntıları on iki kez sıralandı, "genişliyor" ile "kapanıyor" yan yana.
+  const liste = ["edge catching the rain", "crack widening", "weight shifting", "face trembling", "shadow stretching", "crack sealing", "surface slick"];
+  const bas = "He throws his shoulder against the cracked stone and shoves it along the wet bridge until it grinds into the gap";
+  const dolu = (ek, bag = "the stone’s") => {
+    const p = paket(3);
+    p.sahneler[1].prompt = `${bas}, ${ek.map((x) => `${bag} ${x}`).join(", ")}. ${p.sahneler[1].prompt}`;
+    return p;
+  };
+  const uyari = /aynı eşyanın ayrıntılarını/;
+  for (const bag of ["the stone’s", "the stone's", "the old stone's"]) {
+    const b = kur({ groq: () => dolu(liste, bag) });
+    await b.dokun("/uret kapı");
+    assert.match(b.son().text, uyari, bag);
+    const sahne = b.kuyruk()[0].sahne_promptlari[1];
+    assert.ok(sahne.includes(`${bas}, ${bag} edge catching the rain, ${bag} crack widening. `), sahne);
+    assert.equal(sahne.split(bag).length - 1, 2);
+  }
+  let n = 0;
+  const duzelen = kur({ groq: () => (n++ ? paket(3) : dolu(liste)) });
+  await duzelen.dokun("/uret kapı");
+  assert.doesNotMatch(duzelen.son().text, uyari);
+  const az = kur({ groq: () => dolu(liste.slice(0, 3)) });
+  await az.dokun("/uret kapı");
+  assert.doesNotMatch(az.son().text, uyari);
+  assert.match(az.kuyruk()[0].sahne_promptlari[1], /the stone’s weight shifting\./);
+});
+
+test("anlatıcı hikâyeden çıkıp izleyiciden söz etmez; gösteri konusunda izleyici hikâyenin kişisidir", async () => {
+  const uyari = /izleyiciden söz eden/;
+  const soz = (metin) => (p) => { p.sahneler[1].seslendirme = metin; };
+  assert.match((await uret(soz("Rüzgâr kapıyı itiyor, izleyici tehlikenin farkına hiç varmıyor!"))).son, uyari);
+  assert.doesNotMatch((await uret(soz("Rüzgâr kapıyı itiyor, küçük çoban tehlikeyi hiç fark etmiyor!"))).son, uyari);
+  assert.doesNotMatch((await uret(soz("Son izleyici de salondan çıkınca eski kapı kendiliğinden kapandı!"), "tiyatronun eski kapısı")).son, uyari);
+});
+
 test("Türkçe sızmış prompt kuyruğa girmez", async () => {
   const p = paket(3);
   p.sahneler[1].prompt += " yağmur altında ışık";
@@ -1458,6 +1494,7 @@ test("sahte soru, fiilsiz ve devrik biten cümle yakalanır; gerçek soru ve do�
     ["Kartal köprünün üstünden geçip korkan çocuğu alarak uzaklara doğru kaçtı?", /soru işareti/],
     ["Köprü tam çökerken kartal aniden kanat çırptı ve hızla yukarı!", /fiilsiz/],
     ["Kartal son anda yetişip düşen çocuğu tuttu güçlü ve kararlı.", /fiilsiz/],
+    ["Rüzgâr köprüyü sallıyor, çocuk tehlikenin farkına varmaz hâlâ.", /fiilsiz/],
   ]) assert.match((await soz(metin)).son, uyari, metin);
   for (const metin of [
     "Peki bu eski köprü ikisini birden karşı kıyıya kadar taşıyabilir miydi?",
@@ -2875,6 +2912,10 @@ test("kurallar değişince hazır senaryo atılmaz, yeni kurallardan geçirilir;
   assert.equal(b.kayit.groq.length, once);
   assert.deepEqual(b.kuyruk()[0].sahne_promptlari, asil.paket.sahneler.map((x) => x.prompt));
   assert.ok(!("ham" in b.kuyruk()[0]));
+  // Boş ayrıntı listesi tek kusur olsa da havuzda kalmaz.
+  const l = await kur2((x) => { x.paket.ham.sahneler[1].prompt = `It pushes the gate, ${["edge wet", "crack wide", "weight low", "face dark"].map((y) => `the gate's ${y}`).join(", ")}. ${x.paket.ham.sahneler[1].prompt}`; });
+  await l.b.dokun("/uret_rastgele");
+  assert.ok(l.b.kayit.groq.slice(l.once).some(kararIstegi));
   const c = await kur2((x) => { x.paket.ham.baslik = ""; });
   await c.b.dokun("/uret_rastgele");
   assert.ok(c.b.kayit.groq.slice(c.once).some(kararIstegi));

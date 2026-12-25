@@ -621,7 +621,8 @@ async function kararVer(env, butce, yayin, iz = []) {
 // konuyu en zayıf model seçiyor, düzeltme turları yarım kalıyordu. Zamanlayıcı acele etmeden yazar, basınca en kusursuzu hemen gelir.
 const HAZIR_ADET = 3;
 // Havuza en çok bir ağır kusurlu senaryo girer. Üslup kusuru yarım sayılır: havuz boş kalınca Rastgele 25 saniyede, daha zayıf modelle yazar.
-const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + ([BEYLIK_SOZ, DOLGULU, BEYLIK_BASLIKLI].includes(k) ? 0.5 : 1), 0);
+// Boş ayrıntıyla doldurulmuş sahnede olay yoktur: tek başına da havuza giremez.
+const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + (k === SIRALI ? 2 : [BEYLIK_SOZ, DOLGULU, BEYLIK_BASLIKLI].includes(k) ? 0.5 : 1), 0);
 // Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.400, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
 // ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
 const HAZIR_GUNLUK_DENEME = 6;
@@ -646,7 +647,7 @@ let kodIziHafiza = "";
 const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
-    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
+    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
     ...KONUSMA_KURALLARI,
@@ -720,8 +721,8 @@ const sesKisa = (soz, sinir) => soz.length < sinir * 0.65;
 // "Baykuş bir ayna bulur, eski." gibi kelime doldurmak için virgülden sonra bırakılan 1-2 sözlük kuyruk.
 // Soru ("..., değil mi?") ve çekimli fiille biten yan cümle ("..., içeri girdi.") doğaldır.
 const KOPUK_SON = /,\s+(?:[^\s,]+\s+)?([^\s,.!?…]+)[.!…]*$/u;
-// "aniden kanat çırptı ve hızla yukarı!" fiilsiz kalır; "çocuğu tuttu güçlü ve kararlı" sıfatları fiilden sonraya atar.
-const FIILSIZ_SON = /(?<!\p{L})(?:yukarı|aşağı|ileri|geri|içeri|dışarı|hızla|aniden|birden|sessizce|yavaşça)[.!…]*$/iu;
+// "aniden kanat çırptı ve hızla yukarı!" fiilsiz kalır, "farkına varmaz hâlâ" devriktir; "çocuğu tuttu güçlü ve kararlı" sıfatları fiilden sonraya atar.
+const FIILSIZ_SON = /(?<!\p{L})(?:yukarı|aşağı|ileri|geri|içeri|dışarı|hızla|aniden|birden|sessizce|yavaşça|hâlâ)[.!…]*$/iu;
 const SONA_SIFAT = /[dt][ıiuü]m?\s+\p{L}+\s+ve\s+(\p{L}+)[.!…]*$/u;
 // "kaçtı" ve "kimse" soru sözcüğü değildir; "Ya köprü çökerse?" ise soru eki olmadan da sorudur.
 const SORU = /(?<!\p{L})(?:m[ıiuü](?:y[dmsıiuü]\p{L}*|s[ıiuü]n\p{L}*|d[ıiuü]r)?|ne(?:den|dir|yi|ye|yin|yle|ler)?|niye|niçin|nasıl|nere\p{L}*|kim(?:i|e|in|den|de|dir|ler|inle)?|hangi\p{L}*|kaç(?:ı|ıncı|a)?|acaba|hani|ya)(?!\p{L})/u;
@@ -1654,6 +1655,7 @@ const yineler = (sozler, i, j, konu) => {
 };
 // Seslendirmelerin kusurları ve kaç yerde görüldükleri. ton "konusma": sözleri anlatıcı değil ekrandaki kişiler söyler.
 const sesTonu = (paket) => (paket.konusanlar ? "konusma" : paket.anlatici);
+const GOSTERI = /(?<!\p{L})(?:izleyici|seyirci|sahne|tiyatro|sirk|konser|stadyum|stat|maç|gösteri|sinema|yarışma|turnuva)/u;
 const sesKusurlari = (sozler, ton, kurgu, konu) => (ton === "konusma" ? diyalogKusurlari : (x) => x)(anlatimKusurlari(sozler, ton, kurgu, konu), sozler);
 function anlatimKusurlari(sozler, ton, kurgu, konu = "") {
   const kucuk = sozler.map((x) => x.toLocaleLowerCase("tr"));
@@ -1677,6 +1679,8 @@ function anlatimKusurlari(sozler, ton, kurgu, konu = "") {
     [FINAL_YOK, sozler.length > 1 && !SECIMLI.test(konu) && sozler.slice(-finalPayi(konu)).every((x) => finalsizSon(x, kurgu)) ? 1 : 0],
     [FINAL_SIZDI, say((x, i) => i < sozler.length - finalPayi(konu) && finaliSoyler(x, kurgu, konu))],
     [DOLGULU, say(dolgulu) > 1 ? say(dolgulu) : 0],
+    // "Rüzgâr taşları itiyor, izleyiciyi tehlikenin farkına varmaz hâlâ." Gösteri konusunda izleyici hikâyenin içindedir.
+    ["hikâyeden çıkıp izleyiciden söz eden cümle", SECIMLI.test(konu) || GOSTERI.test(konu.toLocaleLowerCase("tr")) ? 0 : say((x) => /(?<!\p{L})izleyici/iu.test(x))],
     ["aynı bilgiyi yineleyen söz (her söz yeni bir şey söylesin)", say((x, i) => sozler.slice(0, i).some((y, j) => yineler(sozler, i, j, konu)))],
     ["tekdüze anlatım", sozler.length >= 3 && !sozler.some((x) => /[?!]/.test(x)) ? 1 : 0],
   ].filter(([, n]) => n);
@@ -1684,7 +1688,34 @@ function anlatimKusurlari(sozler, ton, kurgu, konu = "") {
 // Denetim bu payı söz düzeltmesine bırakır; asıl senaryo isteği bütçenin tamamını kullanır.
 const SOZ_PAYI_MS = 4000;
 // Düzeltme turunun tamamlayamayacağı kadar eksik metin.
-const EKSIK_METIN = ["kısa prompt", "sabit kahraman tarifi yok", "sabit mekân tarifi yok"];
+const SIRALI = "sahne aynı eşyanın ayrıntılarını art arda sıralıyor";
+// "The stone's edge catching the rain, the stone's crack widening, the stone's weight shifting ..." on iki kez sürdü: istenen kelime sayısı
+// boş ayrıntıyla dolduruldu, sahnede olay kalmadı ve kusursuz sayılıp üretildi (3fx2t8g5, 25 Aralık).
+const SAHIPLI = /^(?:and\s+)?the (?:[\w-]+ ){0,2}([\w-]+)['’]s\s/i;
+const parcala = (cumle) => cumle.split(/[,;]\s+/);
+const siralayan = (x) => {
+  const say = {};
+  for (const c of cumlele(x).flatMap(parcala)) {
+    const ad = c.match(SAHIPLI)?.[1].toLowerCase();
+    if (ad && (say[ad] = (say[ad] || 0) + 1) > 3) return [`the ${ad}'s ...`];
+  }
+  return "";
+};
+/** Listenin yalnız ilk iki parçası kalır; editör yetişemese de model çelişen on iki ayrıntı okumaz. */
+const listesiz = (x) => {
+  const say = {};
+  return cumlele(x)
+    .map((c) => {
+      const kalan = parcala(c).filter((y) => {
+        const ad = y.match(SAHIPLI)?.[1].toLowerCase();
+        return !ad || (say[ad] = (say[ad] || 0) + 1) <= 2;
+      });
+      return kalan.length ? `${kalan.join(", ").replace(/[.!?…]+$/, "")}${c.match(/[.!?…]+$/)?.[0] || "."}` : "";
+    })
+    .filter(Boolean)
+    .join(" ");
+};
+const EKSIK_METIN = [SIRALI, "kısa prompt", "sabit kahraman tarifi yok", "sabit mekân tarifi yok"];
 const KISA_BASLIK = "kısa başlık";
 const BEYLIK_BASLIKLI = "her videoya uyan beylik başlık (\"gizemli\", \"sırrı\", \"büyük mücadele\" yerine videodaki kişi ya da eşya ve yaptığı tuhaf iş)";
 const KESIK_BASLIK = "sığmadığı için yarıda kesilen başlık";
@@ -1824,7 +1855,9 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     return konusanMetin(metin, { kim, konusan: ad, dinleyen, iyelik: { she: "her", he: "his" }[zamiri(anlatan)] || "their", cumlele, cekimMi: (c) => KAMERA.test(c) || Boolean(olcek(c)) });
   };
   const ham = (Array.isArray(p?.sahneler) ? p.sahneler : [])
-    .map((x) => ({ konusan: konusan(x), seslendirme: buyukI(konusan(x) ? sozuTemizle(tekSatir(x.seslendirme)) : tekSatir(x?.seslendirme)), prompt: suz(esitle(boyaCevir(adsiz(kisa(x?.prompt), ad, tarif))).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(adsiz(tekSatir(x?.ara), ad, tarif)) }))
+    .map((x) => ({ ...x, sirali: siralayan(tekSatir(x?.prompt)) }))
+    .map((x) => (x.sirali ? { ...x, prompt: listesiz(tekSatir(x.prompt)) } : x))
+    .map((x) => ({ sirali: x.sirali, konusan: konusan(x), seslendirme: buyukI(konusan(x) ? sozuTemizle(tekSatir(x.seslendirme)) : tekSatir(x?.seslendirme)), prompt: suz(esitle(boyaCevir(adsiz(kisa(x?.prompt), ad, tarif))).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(adsiz(tekSatir(x?.ara), ad, tarif)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
     .map((x) => ({ ...x, ara: gercekHiz(x.ara, konu), prompt: gercekHiz(x.prompt, konu) }))
@@ -1885,6 +1918,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   // Yer cümlesi dünya tarifinden kısadır; aradaki fark sahneyi eksik göstermesin.
   bak((_, i) => kelimeSay(sahneler[i].prompt) + (yerler[i] ? Math.max(0, kelimeSay(dunya) - kelimeSay(yerler[i])) : 0) < PROMPT_MIN_KELIME, "kısa prompt");
   bak((_, i) => sahneler[i].prompt.length > PROMPT_MAX_HARF, "sınırı aşan prompt");
+  bak((_, i) => ham[i].sirali, SIRALI);
   // Boş kalırsa daemon sesi metinden kendi seçer; bu yüzden kusur sayılmaz.
   const secilen = tekSatir(p?.anlatici).toLowerCase();
   const anlatici = Object.hasOwn(ANLATICILAR, secilen) ? secilen : "";
@@ -1998,6 +2032,7 @@ const COZUM = {
   "bir sahnede iki ayrı çekim ölçeği": "yalnız biri kalsın",
   "kahraman kameraya bakıyor": "gözü yaptığı işte ya da olayda olsun",
   "kısa prompt": "görünür ayrıntı, ışık ve kamera cümlesi ekle",
+  [SIRALI]: "o listeyi sil; kahramanın eli, kolu ve ayağı o işi adım adım nasıl yapıyor, eşya buna nasıl karşılık veriyor, onu yaz",
 };
 // İlk sahnenin yer alanı okunmaz, o hep dunya'nın anlattığı yerdedir (yerleriKur): oradaki yer kusuru ancak dunya'dan giderilir.
 const YER_KUSURU = /ne yer ne dunya|yer alanı boş/;
