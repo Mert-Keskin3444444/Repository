@@ -325,7 +325,7 @@ const TARZLAR = {
   fantastik: { ad: "🐉 Fantastik", yon: "büyü, efsanevi yaratıklar ve keşif duygusu", gorsel: "Epic fantasy film look, sweeping natural scale, magical rim light, intricate costume and creature detail, golden atmosphere" },
   mitoloji: { ad: "🏛 Mitoloji", yon: "Türk, Yunan, Mısır veya İskandinav mitlerinden az bilinen bir an; mite sadık kal", gorsel: "Epic mythological film look, monumental scale, dramatic god rays, weathered stone and bronze, painterly clouds" },
   tarih: { ad: "📜 Tarih", yon: "gerçek bir dönemin günlük yaşamından bir an; uydurma olay, tarih veya rakam verme", gorsel: "Historically grounded period film look, natural window and fire light, authentic materials and clothing, muted earthy palette" },
-  doga: { ad: "🌍 Doğa Belgeseli", yon: "gerçek bir hayvan veya doğa olayı; bilimsel olarak doğru bilgi ver, emin olmadığın bilgiyi yazma", gorsel: "Premium wildlife documentary look, long telephoto lens, shallow depth of field, natural light, fine fur and water detail" },
+  doga: { ad: "🌍 Doğa Belgeseli", yon: "gerçek bir hayvan veya doğa olayı; bilimsel olarak doğru bilgi ver, emin olmadığın bilgiyi yazma", gorsel: "Premium wildlife documentary look, long telephoto lens, shallow depth of field, natural light, fine natural texture and water detail" },
   mini: { ad: "🔬 Minyatür Dünya", yon: "günlük eşyaların içinde yaşayan minik insanlar veya dünyalar", gorsel: "Macro miniature diorama look, tilt-shift depth of field, tiny realistic props, soft studio light, tactile textures" },
   asmr: { ad: "✨ Tatmin Edici", yon: "izlemesi rahatlatıcı, kusursuz tekrar eden veya dönüşen tek bir hareket", gorsel: "Satisfying macro product look, glossy tactile materials, smooth continuous motion, clean seamless background, soft diffused light" },
   duygu: { ad: "❤️ Duygusal", yon: "sözsüz de anlaşılan küçük bir iyilik, kavuşma veya cesaret anı", gorsel: "Intimate cinematic drama look, 50mm lens, gentle handheld movement, soft warm light, natural skin tones" },
@@ -624,7 +624,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
@@ -976,6 +976,14 @@ const anaMekan = (yer, dunya) => {
   const [y, d] = [yerAdi(yer), yerAdi(dunya)];
   return y.size > 1 && [...y].every((k) => d.has(k));
 };
+// Fener odasında geçen sahnede "the heavy oak door bursts inward" yazıldı, o kapı aşağıdaki kulübenindi: iki yer tek karede karışır.
+// Kapının dışı, önü gibi bitişik yerde ana mekânın eşyası görünebilir.
+const DEMIRBAS = /\b[a-z-]+\s+(doors?|windows?|fireplace|hearth|stove|table|desk|workbench|bench|counter|shelf|shelves|bookshelf|bed|staircase|stairs|ladder|gate|altar|throne|fountain|piano)\b/gi;
+const BITISIK = /\b(?:outside|beside|behind|in front of|next to|doorstep|porch|threshold|balcony|same)\b/i;
+const baskaYerinEsyasi = (sahne, yer, dunya) =>
+  yer && !BITISIK.test(yer) && [...sahne.matchAll(DEMIRBAS)].find(([t, ad]) => dunya.toLowerCase().includes(t.toLowerCase()) && !yer.toLowerCase().includes(ad.toLowerCase()));
+// "Bumping into a hard surface": neye çarptığını söylemeyen cümlede model de bir şey çizmez.
+const ADSIZ_SEY = /\b(?:an?|some)\s+(?:hard|solid|unknown|unseen|unidentified|invisible|strange|mysterious|heavy|large|huge|massive|sharp)\s+(?:surface|object|thing|obstacle|barrier|force|item|structure)\b|\bsomething\s+(?:hard|solid|heavy|sharp|cold|strange|big|huge|metallic)\b/i;
 function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
@@ -986,6 +994,8 @@ function yerleriKur(sahneler, dunya, karakter, ikinci) {
   const GOK = /\b(?:sky|skies|clouds?|overcast|(?:day|moon|sun)light|light(?=\s*(?:$|[,.])|\s+(?:and|from|over|through|across|under|with)\b))\b/i;
   const LAMBA = /\b(?:lamps?|lanterns?|candles?|bulbs?|neon|ceiling|windows?|fire\w*|torch\w*)\b/i;
   const gok = (cumlele(dunya).find((c) => GOK.test(c) && (/\b(?:sky|skies|clouds?|overcast)\b/i.test(dunya) || !(IC_MEKAN.test(dunya) || IC_DUNYA.test(dunya)))) || "").replace(/[.\s]+$/, "").split(/,\s+/)
+    // "A moonlit sandy beach under a dark navy night sky": denizde geçen sahneye kumsal değil yalnız gökyüzü eklenir.
+    .map((x) => x.replace(/^.*?\s(?=(?:under|beneath|below)\s+(?:an?|the)\s+(?:[\w-]+\s+){0,5}(?:sky|skies|clouds?)\b)/i, ""))
     .filter((x) => (GOK.test(x) || HAVA.test(x) || vakitler(x).length) && !LAMBA.test(x) && !/\b(?:is|are|hangs?|falls?|stands?|lies|on the (?:left|right)|palette)\b/i.test(x)).join(", ");
   const gokYok = (y) => !/^Elsewhere/.test(y) || GOK.test(y) || /\bunder ?water|\b(?:beneath|below|under) the (?:surface|waves?|ice|ground|sea)\b|\b(?:seabed|sea ?floor|ocean floor|underground|cave\w*|tunnel|sewer)\b/i.test(y);
   const kelimeler = (x) => new Set(x.toLowerCase().match(/[a-z]{3,}/g) || []);
@@ -1650,6 +1660,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   bak(durgunSahne, "hareketsiz sahne");
   if (!hayvan && insanMi(karakter)) bak((x) => kahramansiz(x, karakter) || !cumlele(x).slice(0, 2).some((c) => kahramanOzne(c, karakter)), "kahramanın eylemi olmayan sahne");
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya)) bak((x, i) => !yerler[i] && x.match(IC_MEKAN), "sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor");
+  bak((x, i) => baskaYerinEsyasi(x, yerler[i], dunya), ESYA_YERI);
+  bak((x) => x.match(ADSIZ_SEY), ADSIZ);
   bak((x, i) => !yerler[i] && yeriTutmayan(x, dunya), "sahne havada veya su altında geçiyor ama yer alanı boş (ilk sahne de öyleyse dunya zemini değil orayı anlatsın)");
   if (p?.nesne === undefined) kusurlar.push("nesne alanı yazılmamış");
   else if (esya) {
@@ -1721,7 +1733,11 @@ const eksigiTamamla = (p, ham) => ({
 // İkinci göz: paketi bir devamlılık editörüne okutur. Sonuç ilkinden kötüyse ya da yetişmezse null döner, ilk paket kalır.
 // Kusuru olduğu gibi söylemek yetmiyor: sahnesi, tutan sözcük ve nasıl giderileceği de yazılır.
 const ANA_YOK = "hikâye ana mekâna hiç dönmüyor";
+const ESYA_YERI = "başka yerde geçen sahne ana mekânın eşyasını kullanıyor";
+const ADSIZ = "sahnede ne olduğu yazılmamış bir şey var";
 const COZUM = {
+  [ESYA_YERI]: 'olay o yerin kendi eşyasıyla yazılsın; ana mekânın eşyası şartsa sahnenin yer alanı "" olsun',
+  [ADSIZ]: 'adı, rengi ve malzemesiyle yazılsın ("a hard surface" değil "a grey driftwood log")',
   [ANA_YOK]: 'son sahne ile ortadaki bir sahne dunya\'nın anlattığı yerde geçsin, yer alanları "" olsun ve prompt\'ları oranın eşyasını ansın',
   "kahramanın eylemi olmayan sahne": 'prompt\'un ilk cümlesinin öznesi kahraman olsun ("He", "She" ya da "It") ve bütün bedeniyle yaptığı işi anlatsın; nesne ya da beden parçası özne olmasın',
   "hareketsiz sahne": "ilk cümlede kahraman bütün bedeniyle süren, görünür bir iş yapsın",

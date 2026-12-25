@@ -985,6 +985,19 @@ test("aynı bilgiyi iki kez veren söz kusurdur; final olmayanı, ikisi de deği
   assert.doesNotMatch((await calistir([bir])).metin, /yineleyen/);
 });
 
+test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şey kusurdur; denizdeki sahneye kumsal eklenmez", async () => {
+  // Yerelde yazılan fener ve kaplumbağa senaryolarında görülenler.
+  const sahnede = (yer, cumle, dunya) => uret((p) => { if (dunya) p.dunya = dunya; Object.assign(p.sahneler[1], { yer, prompt: `${cumle} ${p.sahneler[1].prompt}` }); });
+  const ODA = "Inside a small round lantern room, tall panes in iron frames, one massive glass lens";
+  assert.match((await sahnede(ODA, "It stumbles back as the stone door bursts inward.")).son, /ana mekânın eşyasını kullanıyor/);
+  for (const [yer, cumle] of [[ODA, "It stumbles back as the iron window bursts inward."], ["", "It stumbles back as the stone door bursts inward."], ["Elsewhere, on the muddy path just outside the hill, wet grass all around", "It pushes the stone door shut."]])
+    assert.doesNotMatch((await sahnede(yer, cumle)).son, /ana mekânın eşyasını/, `${yer} ${cumle}`);
+  assert.match((await sahnede("", "It runs into a hard surface.")).son, /ne olduğu yazılmamış/);
+  assert.doesNotMatch((await sahnede("", "It runs into a heavy grey driftwood log on the hard sand surface.")).son, /ne olduğu yazılmamış/);
+  const deniz = await sahnede("Elsewhere, out in the silver waves below the beach", "It dives through a wave.", "A vast moonlit sandy beach under a dark navy night sky. The ocean waves lie on the left, the dark dunes stand on the right.");
+  assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
+});
+
 test("iki sözde birden geçen dolgu sözcük kusurdur, tek yerde geçen değildir", async () => {
   // 2tzx9lmn işinin gerçek sözleri: kısa cümle bilgiyle değil "gerçekten" ve "tamamen" ile uzatılmış.
   const soz = async (...x) => (await uret((p) => { x.forEach((y, i) => (p.sahneler[i].seslendirme = y)); })).son;
