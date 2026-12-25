@@ -747,3 +747,15 @@ def test_kusurlu_portre_bastan_cizilir(tmp_path, monkeypatch):
     assert tohumlar[:3] == [tohum, tohum + 1, 7] and all(tohum + 1 in r for _, r in istek[3:])
     _, tohumlar = _ciz(monkeypatch, None, sahneler, tmp_path)
     assert tohumlar[:2] == [tohum, 7]
+
+
+@pytest.mark.parametrize("olay, soru", [
+    ("The small fox kit halts mid-stride, chest heaving, its tiny paws trembling on the sun-baked mud.", "The small fox kit halts mid-stride."),
+    ("The hatchling turtle pauses, its large dark eyes widening as it senses movement.", "The hatchling turtle pauses."),
+    ("He runs up the steep stairs, soaked, legs driving, boots striking each step.", "He runs up the steep stairs, soaked."),
+    ("The turtle struggles forward, its small body bumping into a hard surface.", ""), ("He climbs the steps, both of his arms wrapped around the lantern.", ""),
+    ("He lifts the rope, his hands shaking, and ties the knot.", "He lifts the rope, and ties the knot."), ("She opens the door, her eyes fixed on the light.", "")])
+def test_karede_gorunmeyen_is_sorulmaz(olay, soru):
+    """Göğsün inip kalkması tek karede görünmez: doğru kare 0,27 alıp boşuna baştan çiziliyordu."""
+    eylem = next(s for t, s, _ in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", f"{olay} Wide shot.") if t == "eylem")
+    assert eylem == d.EYLEM.format(soru or olay)

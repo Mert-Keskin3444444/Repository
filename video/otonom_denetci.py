@@ -384,6 +384,15 @@ def _nesne_sorulari(ozel: str, nesne: str, ayrinti: bool = False) -> list[tuple[
     return portre_sorulari(nesne) if cumleler and not _YOK.search(" ".join(cumleler)) else []
 
 
+# Tek karede görünmeyen beden işi: "chest heaving, its tiny paws trembling" yazınca doğru kare 0,27, yazılmayınca 0,90 aldı; "flippers paddling"
+# 0,44 / 0,76, "eyes widening as it senses ..." 0,38 / 0,88. Merdivensiz sahne iki yazımda da kaldı (0,02 / 0,04). Olayın kendisi ("its small body
+# bumping into a hard surface") ve eldeki eşya ("both arms wrapped around the lantern") sorulur.
+_GORUNMEZ_IS = re.compile(
+    r",\s+(?:and\s+)?(?:(?:his|her|its|their|both|the)\s+)*(?:[\w-]+\s+){0,3}?(?:chests?|breath(?:ing|s)?|hearts?|pulse|muscles?|lungs|jaws?|paws?|hands?|fingers?|arms?|legs?|knees?|"
+    r"boots?|feet|hooves|flippers?|wings?|body|shoulders?|eyes?|gaze|nostrils|ears?|lips?|whiskers|tail)\s+(?:\w+ly\s+)?(?:heav|trembl|shak|quiver|shiver|pound|rac|hammer|throb|"
+    r"driv|burn|ach|strain|widen|narrow|dart|flicker|twitch|tighten|quicken|paddl|churn|scrambl|push|strik|flar|ris)ing\b[^,;.]*(?=[,;.]|$)", re.I)
+
+
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
@@ -392,7 +401,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     eylem = next(iter(k.olaylar(ozel)), "")
     if yakin := "outside the frame" in k.kadraj(ozel, bas):          # yakın kadrajda görünmeyen ayaklar ve zemin sorulmaz
         eylem = k._ustu(eylem) or eylem
-    s = [("eylem", EYLEM.format(eylem.replace('"', "'")), True)] if eylem else []
+    s = [("eylem", EYLEM.format(_GORUNMEZ_IS.sub("", eylem).replace('"', "'")), True)] if eylem else []
     if k._kadraj_no(ozel, bas) == k.AYRINTI:
         kahramanin = re.match(rf"(?:\w+,?\s+)?(?:he|she|they|it|the\s+(?:[\w-]+\s+)?{re.escape(k._ad(bas))})\b", eylem, re.I)
         return ([] if kahramanin else s) + _nesne_sorulari(ozel, nesne, True) + _sizma_sorulari(bas, ozel, "", True)
