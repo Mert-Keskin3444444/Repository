@@ -190,6 +190,9 @@ _KIS = re.compile(r"\b(?:snow\w*|winter\w*|frozen|icy|blizzard)\b", re.I)
 _IC = re.compile(r"\b(?:(?!mush|broom|groom|bridegroom)\w*rooms?|studio|indoors?|interior|attic|basement|cellar|kitchen|library|laboratory|cabin|cockpit|workshop|museum|temple|hall|hallway"
                  r"|corridor|lobby|office|bakery|factory|hospital|apartment|spaceship|spacecraft|submarine|warehouse|theat(?:er|re)|church|prison|cell)\b", re.I)
 # Tepedeki tapınağa ve yıkıntıya dışarıdan bakılır
+# Uzaktaki şimşek kuru havada duyulmaz, ama yağmur sahnenin üstündeyse gök de gürler. Yaklaşan ve dinen fırtına buraya girmez.
+_UZAK_SIMSEK = re.compile(r"\b(?:distant|faraway|far-?off)[ ,](?:\w+ )?(?:lightning|thunder(?:storms?)?)\b(?! of\b)(?! (?:\w+ )?(?:fad|stopp|end(?:s|ed|ing)|pass|silent|clear))"
+                          r"|\b(?:lightning|thunder)\b(?: (?!(?:from|in) (?:his|her|the) (?:hands?|sword|eyes)|silent)\w+){0,3} (?:in the distance|on the horizon|far away)\b", re.I)
 _DIS_YAPI = re.compile(r"^(?!.*\b(?:interior|inside|indoors?|\w*rooms?|lobby|kitchen|office|attic|basement|cellar|library|laboratory|workshop|studio|hallway|corridor|cell|apartment|hospital|museum|factory|warehouse|bakery)\b).*\b(?:ruins of|(?:on|atop) (?:top of )?(?:a|an|the) (?:[\w-]+ )?(?:hill|hilltop|mountain|mountaintop|cliff)(?! (?:of|bikes?)\b))\b", re.I)
 _KAHRAMAN = re.compile(r"\b(?:he|she|they|his|her|him|their)\b|^its?\b", re.I)
 _HAVA, _MEKAN = ("firtina", "yagmur"), ("saat", "tren", "lokanta", "kalabalik", "gar", "dalga", "dere", "magara", "trafik", "kus", "gece", "ruzgar")
@@ -225,6 +228,8 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var.discard("saat")
     if _ACIK.search(yer):                           # açık havada "thunder" bir benzetme ya da ayak sesidir
         var -= set(_HAVA)
+    if "yagmur" in var and _UZAK_SIMSEK.search(f"{yer} . {eylem}"):
+        var |= {"firtina"}
     if var & set(_HAVA):                            # fırtınanın ve yağmurun kendi rüzgârı var
         var -= {"ruzgar"}
     if "sualti" in var:

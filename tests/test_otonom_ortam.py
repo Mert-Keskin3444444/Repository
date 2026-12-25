@@ -360,3 +360,14 @@ def test_mikste_seviye_korunur_bozuk_kayit_uretimi_durdurmaz(tmp_path, monkeypat
     assert ("ortam sesi atlandı" in bilgi) is bozuk and ("ortam yagmur+dalga" in bilgi) is not bozuk
     lufs, tepe = sm.ses_olc(mk.oku(str(tmp_path / "m.wav"), 2))
     assert abs(lufs - oa.HEDEF_LUFS) < 0.5 and tepe <= -1.0
+
+
+@pytest.mark.parametrize("yer,eylem,beklenen", [
+    ("A stone bridge at night, rain lashes the stone, a faint blue glow from distant lightning flickers over the darkened horizon", "He pushes the stone, the wind howls.", ["firtina"]),
+    ("Inside a cabin at night, rain on the window", "He waits. Thunder rolls in the distance.", ["firtina"]),
+    ("A bridge in heavy rain", "The distant thunder fades.", ["yagmur"]),
+    ("A pier in heavy rain", "The distant thunder of hooves grows.", ["yagmur"]), ("A dry canyon at night, distant lightning", "He walks.", ["ruzgar"]),
+])
+def test_yagmurda_uzak_simsek_gurler(yer, eylem, beklenen):
+    """Çakıl videosu (3fx2t8g5): görüntüde altı sahne boyunca şimşek çakıyordu, ses yalnız yağmurdu."""
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == beklenen
