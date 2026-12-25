@@ -183,8 +183,7 @@ def test_kahramanin_esyasi_baskasina_gecti_mi():
         (POSTACI, "Can you see the brown leather satchel on the old baker?", FIRINCI), (LIRA, "Can you see the sapphire feather in this image?", "")))
     assert canta.startswith("Remove the brown leather satchel from the old baker. Keep everything else") and "same postwoman and the same baker" in canta
     assert tuy.startswith("Remove the sapphire feather from the image.") and "dragon" not in tuy
-    assert d.onarim_metni(POSTACI, ("sizma", mont, False), FIRINCI).startswith(
-        "Dress the old baker in a green apron over a brown dress instead of the navy coat. Keep everything else")
+    assert d.onarim_metni(POSTACI, ("sizma", mont, False), FIRINCI) == ""          # düzeltilince postacının da montu gitti: baştan çizilir
 
 
 def test_kahramanin_turu_sorulur():

@@ -565,10 +565,9 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         esya, kimde = re.match(r"Can you see the (.+?) (?:on the (.+)|in this image)\?", ne).groups()
         if not kimde:
             return f"Remove the {esya} from the image. Keep everything else exactly the same: the same camera angle, the same background and the same light."
-        ne_olsun = f"Remove the {esya} from the {kimde}."
         if (ust := _gorunum(_tarifi(bas)).get("ust")) and esya == _ARTIKEL.sub("", _sade(ust)):
-            giydigi = next(x for x in re.split(r"[,;.] *", ikinci.lower()) if _gorunum(ikinci)["ust"].split()[-1] in x)
-            ne_olsun = f"Dress the {kimde} in {re.sub(r'^(?:(?:and|wearing|wears|dressed|in|with|he|she|they) )+', '', giydigi)} instead of the {esya}."
+            return ""           # sarılan iki kadından fırıncıya kendi giysisi istenince postacının da montu gitti
+        ne_olsun = f"Remove the {esya} from the {kimde}."
     elif tur == "gorunum":
         kimde, var, nasil = re.match(r"(?:Does|Is) the (.+?) (have|wearing) (.+)\?", ne).groups()
         nasil = next(x for x in _gorunum(ikinci if ikinci and kimde == _kim(ikinci) else _tarifi(bas)).values() if nasil in (x, _sade(x)))
