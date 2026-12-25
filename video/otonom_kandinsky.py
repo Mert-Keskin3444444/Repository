@@ -164,9 +164,10 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
 
 
 def boru_hatti():
-    """Hazır yerleşimler 50 GB'lık podda bellekten taşar: bellek sabitlenmez, metin modeli işi bitince bırakılır.
+    """Hazır yerleşimler 44-50 GB'lık podda bellekten taşar: bellek sabitlenmez, metin modeli işi bitince bırakılır, çizim ağı geri yazılmaz.
     Modelin metin güzelleştiricisi kapalıdır: metne "kamera geri çekilip bütün limanı gösterir" gibi sözler ekliyor, kapı çoğalıyor ve arkada
     ikinci bir fener kulesi beliriyordu. Kapalıyken aynı kare ve tohumla mekân sabit kaldı (24 Aralık)."""
+    import otonom_kandinsky_hiz
     from kandinsky.pipeline import factory
     from kandinsky.pipeline.config import load_config
 
@@ -174,7 +175,9 @@ def boru_hatti():
     cfg = cfg.model_copy(update={"offload": cfg.offload.model_copy(update={"strategy": "module", "pin_memory": False}),
                                  "text_embedder": cfg.text_embedder.model_copy(update={"release_after_encode": True}),
                                  "beautifier": cfg.beautifier.model_copy(update={"name": "none"})})
-    return factory._build_pipeline(cfg, "cuda", None, offload_strategy="module")
+    pipe = factory._build_pipeline(cfg, "cuda", None, offload_strategy="module")
+    otonom_kandinsky_hiz.geri_yazma(pipe)
+    return pipe
 
 
 def sesi_bekle(bitti: str, en_cok: float = 900) -> None:
