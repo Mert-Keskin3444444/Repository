@@ -3040,6 +3040,15 @@ test("merdivende geçen ilk sahne kendi yerini taşır; dünyada olmayan yapı h
   assert.match((await calistir("")).son, /yapıda geçiyor/);
   assert.doesNotMatch((await calistir("", undefined, `${DUNYA}, steep wooden stairs in the corner`)).son, /yapıda geçiyor/);
   assert.doesNotMatch((await calistir("", "He dives from the rooftop edge, reaching for the panel on the rooftop structure.")).son, /yapıda geçiyor/);
+  for (const [cumle, dunya] of [
+    ["He walks along the corridor.", "A hospital ward with long white corridors, pale green walls, a row of steel beds, cold light"],
+    ["He runs up the stairs.", "A stone stairway winding up a grassy cliff above a grey sea, wooden railing, soft morning light"],
+    ["He crawls through the tunnel toward the light.", "A dark underground mine passage with timber beams, rusty rails, wet rock walls, lantern light"],
+    ["He leaps onto the roof of the moving train.", "A long steam train crossing a snowy valley, dark pines, grey sky, cold morning light"],
+    ["He feels sweat run down the bridge of his nose.", DUNYA],
+  ]) assert.doesNotMatch((await calistir("", cumle, dunya)).son, /yapıda geçiyor/, cumle);
+  const salon = await calistir("Inside the wide marble staircase of the opera house", "He runs down the wide marble staircase.");
+  assert.match(salon.is.sahne_promptlari[0], /\. Inside the wide marble staircase of the opera house/);
   assert.match((await calistir("Inside the small round lantern room", "He pushes the heavy oak door shut.")).is.sahne_promptlari[0], /lighthouse cottage/);
 });
 
