@@ -3021,6 +3021,37 @@ test("kalan görüntü kusuru için yalnız kusurlu sahne, sahne numarası ve tu
   assert.match(c.kuyruk()[0].ai_izi, /düzeltme geçmedi: .*hayvanda insan uzvu/);
 });
 
+test("merdivende geçen ilk sahne kendi yerini taşır; dünyada olmayan yapı hiçbir yerde anlatılmıyorsa kusurdur", async () => {
+  // Yerel korku senaryosunun gerçek alanları; gerçek görüntü modeli kulübenin odasına merdiven çizmedi (Görüntü thread'i, 25 Aralık).
+  const DUNYA = "Interior of a small wooden lighthouse cottage, rough timber walls, stone floor, a heavy oak door on the left, a stone fireplace on the right, warm lamp light";
+  const calistir = (yer, cumle = "He runs up the steep wooden stairs, soaked, legs driving toward the upper level.", dunya = DUNYA) => uret((p) => {
+    p.karakter = "A man in his 60s with a grey beard, a yellow raincoat and heavy brown boots";
+    p.dunya = dunya;
+    p.sahneler = [1, 2, 3].map((i) => ({ ...p.sahneler[i - 1], prompt: p.sahneler[i - 1].prompt.replaceAll("It walks", "He walks") }));
+    p.sahneler[0].yer = yer;
+    p.sahneler[0].prompt = `${cumle} ${p.sahneler[0].prompt}`;
+  });
+  const a = await calistir("Inside the steep wooden stairs of the lighthouse");
+  assert.match(a.is.sahne_promptlari[0], /\. Inside a narrow stairwell with steep wooden stairs of the lighthouse[^.]*\. He runs up/);
+  assert.doesNotMatch(a.is.sahne_promptlari[0], /lighthouse cottage/);
+  for (const i of [1, 2]) assert.match(a.is.sahne_promptlari[i], /Interior of a small wooden lighthouse cottage/);
+  assert.doesNotMatch(a.son, /yapıda geçiyor/);
+  // Yer yazılmamışsa kusurdur; dünya merdiveni anlatıyorsa ya da yapı olayın yeri değilse değildir. İlgisiz yer ilk sahnede yine okunmaz.
+  assert.match((await calistir("")).son, /yapıda geçiyor/);
+  assert.doesNotMatch((await calistir("", undefined, `${DUNYA}, steep wooden stairs in the corner`)).son, /yapıda geçiyor/);
+  assert.doesNotMatch((await calistir("", "He dives from the rooftop edge, reaching for the panel on the rooftop structure.")).son, /yapıda geçiyor/);
+  for (const [cumle, dunya] of [
+    ["He walks along the corridor.", "A hospital ward with long white corridors, pale green walls, a row of steel beds, cold light"],
+    ["He runs up the stairs.", "A stone stairway winding up a grassy cliff above a grey sea, wooden railing, soft morning light"],
+    ["He crawls through the tunnel toward the light.", "A dark underground mine passage with timber beams, rusty rails, wet rock walls, lantern light"],
+    ["He leaps onto the roof of the moving train.", "A long steam train crossing a snowy valley, dark pines, grey sky, cold morning light"],
+    ["He feels sweat run down the bridge of his nose.", DUNYA],
+  ]) assert.doesNotMatch((await calistir("", cumle, dunya)).son, /yapıda geçiyor/, cumle);
+  const salon = await calistir("Inside the wide marble staircase of the opera house", "He runs down the wide marble staircase.");
+  assert.match(salon.is.sahne_promptlari[0], /\. Inside the wide marble staircase of the opera house/);
+  assert.match((await calistir("Inside the small round lantern room", "He pushes the heavy oak door shut.")).is.sahne_promptlari[0], /lighthouse cottage/);
+});
+
 test("ilk sahnedeki yer kusuru dunya'dan giderilir: o sahnenin yer alanı okunmaz", async () => {
   const p = paket(3);
   p.sahneler[0].prompt = `It climbs a ladder under the low ceiling. ${p.sahneler[0].prompt}`;

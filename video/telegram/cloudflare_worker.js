@@ -646,7 +646,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
     ...KONUSMA_KURALLARI,
   ].join("");
@@ -1105,6 +1105,36 @@ const yonDuzelt = (metin, dunya) =>
     const yan = hedef.at(-1) && (hedefinYani(dunya, hedef.at(-1)) || (hedef.length > 1 && hedefinYani(dunya, hedef.slice(-2).join(" "))));
     return yan ? tam.replace(once || sonra, yan === "left" ? "right to left" : "left to right") : tam;
   });
+// Korku senaryosunun ilk sahnesi "He runs up the steep wooden stairs", dünyası kulübenin odasıydı: gerçek görüntü modeli merdiveni hiç
+// çizmedi, adam odada dizini kaldırdı. Yazar o sahneye merdiven boşluğunu yer diye yazmıştı ama ilk sahnenin yer alanı okunmuyordu.
+// "on the rooftop structure" çatı değildir: yapı adından sonra başka ad gelmez.
+const YAPI = /\b(?:up|down|on|onto|across|over|along|through|inside|into|in)\s+(?:the|an?|his|her|its)\s+(?:[\w-]+\s+){0,3}?(stairs?|staircases?|stairwell|steps|bridge|roof(?:top)?s?|elevator|lift|tunnel|balcony|corridor|hallway)(?=[,.]|$|\s+(?:as|and|while|with|towards?|in|of|to|that|by|at|under|behind|past|before|after|two|one|three|step)\b)/i;
+// [eylemdeki ad, tarifte onu anlatan adlar]: "long white corridors", "a stone stairway", "a mine passage" o yapıyı zaten anlatır.
+const YAPI_ESI = [
+  ["stairs?|staircases?|stairwell|steps", "stairs?|stair(?:case|way|well)s?|steps"],
+  ["bridge", "(?:foot)?bridges?|wheelhouse"],
+  ["roof(?:top)?s?", "roof(?:top)?s?"],
+  ["elevator|lift", "elevators?|lifts?"],
+  ["tunnel", "tunnels?|passage(?:way)?s?|mine ?shafts?"],
+  ["balcony", "balcon(?:y|ies)|terraces?"],
+  ["corridor|hallway", "corridors?|hallways?|passage(?:way)?s?"],
+];
+// "the bridge of his nose", "the steps of the waltz" yapı değildir; "the roof of the moving train" için tren tarifte varsa yer bellidir.
+const YAPI_DEGIL = /^\s+of\s+(?:the|an?|his|her|its)\s+(?:[\w-]+\s+){0,2}?(?:nose|mouth|foot|feet|waltz|dance|tango|plan|ritual|(train|tram|car|bus|truck|van|wagon|carriage|ship|boat))\b/i;
+// Sahnenin ilk cümlesi, tarifin anmadığı bir yapıda geçiyorsa o yapının deseni; geçmiyorsa undefined.
+const gecenYapi = (sahne, tarif) => {
+  const ilk = cumlele(sahne)[0] || "";
+  const m = ilk.match(YAPI);
+  if (!m) return undefined;
+  const degil = ilk.slice(m.index + m[0].length).match(YAPI_DEGIL);
+  if (degil && (!degil[1] || new RegExp(`\\b${degil[1]}s?\\b`, "i").test(tarif))) return undefined;
+  const es = new RegExp(`\\b(?:${YAPI_ESI.find(([ad]) => new RegExp(`^(?:${ad})$`, "i").test(m[1]))[1]})\\b`, "i");
+  return es.test(tarif) ? undefined : es;
+};
+// "Inside the steep wooden stairs" mekân değildir, merdiven boşluğu diye yazılır. Büyük salon merdiveni ve "staircase tower" olduğu gibi kalır.
+const merdivenYeri = (yer) =>
+  yer.replace(/^Inside (the |an? )?((?:(?!(?:grand|wide|broad|sweeping|marble)\b)[\w-]+ ){0,3})(stairs|staircase)(?=$|,| (?:of|to|with|leading|in|at|between|behind)\b)/, (_, belirtec, sifat, ad) =>
+    `Inside a narrow stairwell with ${ad === "staircase" ? `a${/^[aeiou]/i.test(sifat || ad) ? "n" : ""} ` : ""}${sifat}${ad}`);
 function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
@@ -1124,9 +1154,9 @@ function yerleriKur(sahneler, dunya, karakter, ikinci) {
   const yerler = sahneler.map((x, i) => {
     const ham = tekSatir(x?.yer).replace(/[.!?|]+/g, "").trim() || suYeri(x.prompt, dunya, karakter, ikinci);
     const govde = ham.replace(YER_BASI, "");
-    if (!i || sahneler.length < 3 || kelimeSay(govde) < 3) return "";
+    if (sahneler.length < 3 || kelimeSay(govde) < 3 || (!i && !gecenYapi(x.prompt, dunya)?.test(govde))) return "";
     const disari = /^elsewhere/i.test(ham) || (!YER_BASI.test(ham) && !IC_MEKAN.test(ham) && !IC_DUNYA.test(ham));
-    const yer = `${disari ? "Elsewhere, " : "Inside "}${govde.replace(/^(The|An?)\b/, (a) => a.toLowerCase())}`;
+    const yer = merdivenYeri(`${disari ? "Elsewhere, " : "Inside "}${govde.replace(/^(The|An?)\b/, (a) => a.toLowerCase())}`);
     if (anaMekan(yer, dunya) || anaYeriAnan(x.prompt, yer, dunya)) return "";
     const k = kelimeler(yer);
     const ayni = bilinen.find((b) => {
@@ -1140,6 +1170,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinci) {
   // Ana görsel en az iki sahnenin ortak mekânından çizilir: hepsi başka yerdeyse hikâye sonda ana mekâna döner.
   const anaYok = sahneler.length >= 3 && yerler.slice(1).every(Boolean);
   if (anaYok) yerler[yerler.length - 1] = "";
+  if (yerler.slice(1).filter((y) => !y).length < 2) yerler[0] = "";
   return { yerler: yerler.map((y) => (!y || !gok || gokYok(y) ? y : `${y}, ${gok[0].toLowerCase()}${gok.slice(1)}`)).map((y) => (!y || !vakit || vakitler(y).length ? y : `${y}, ${/window|\bpanes?\b/i.test(y) ? `${pencere} outside the windows` : saat}`)), anaYok };
 }
 
@@ -1856,6 +1887,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya)) bak((x, i) => !yerler[i] && x.match(IC_MEKAN), "sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor");
   bak((x, i) => baskaYerinEsyasi(x, yerler[i], dunya), ESYA_YERI);
   bak((x) => x.match(ADSIZ_SEY), ADSIZ);
+  bak((x, i) => !yerler[i] && x.match(gecenYapi(x, `${dunya} ${esya?.geciyor(x) ? esya.cumle : ""}`) || /$^/), YAPIDA);
   bak((x, i) => !yerler[i] && yeriTutmayan(x, dunya), "sahne havada veya su altında geçiyor ama yer alanı boş (ilk sahne de öyleyse dunya zemini değil orayı anlatsın)");
   if (p?.nesne === undefined) kusurlar.push("nesne alanı yazılmamış");
   else if (esya) {
@@ -1932,8 +1964,10 @@ const eksigiTamamla = (p, ham) => ({
 const ANA_YOK = "hikâye ana mekâna hiç dönmüyor";
 const ESYA_YERI = "başka yerde geçen sahne ana mekânın eşyasını kullanıyor";
 const ADSIZ = "sahnede ne olduğu yazılmamış bir şey var";
+const YAPIDA = "sahne ana mekânın tarifinde olmayan merdiven, köprü, çatı gibi bir yapıda geçiyor";
 const COZUM = {
   [ESYA_YERI]: 'olay o yerin kendi eşyasıyla yazılsın; ana mekânın eşyası şartsa sahnenin yer alanı "" olsun',
+  [YAPIDA]: 'yer alanına o yapı yazılsın ("Inside a narrow stairwell, steep wooden stairs along a round stone wall"; 1. sahnede de okunur); hikâyenin çoğu oradaysa dunya\'ya eklensin',
   [ADSIZ]: 'adı, rengi ve malzemesiyle yazılsın ("a hard surface" değil "a grey driftwood log")',
   [ANA_YOK]: 'son sahne ile ortadaki bir sahne dunya\'nın anlattığı yerde geçsin, yer alanları "" olsun ve prompt\'ları oranın eşyasını ansın',
   "kahramanın eylemi olmayan sahne": 'prompt\'un ilk cümlesinin öznesi kahraman olsun ("He", "She" ya da "It") ve bütün bedeniyle yaptığı işi anlatsın; nesne ya da beden parçası özne olmasın',
