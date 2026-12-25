@@ -190,7 +190,7 @@ def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
     assert p == pytest.approx([0.731, 0.269, 0.0, 1.0, 1.0], abs=1e-3)
 
 
-def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None, son_kare=False):
+def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None, son_kare=False, degisim=0.3):
     from PIL import Image
 
     tohumlar = []
@@ -198,6 +198,7 @@ def _ciz(monkeypatch, denet, sahneler, tmp_path, deneme=4, puan=0.7, istek=None,
     monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: list(p))
     monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
     monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [puan] * len(a))
+    monkeypatch.setattr(k, "degisen", lambda ilk, son: degisim)
 
     def ciz(pipe, kod, w, h, tohum, cihaz, ref=None):
         g = Image.new("RGB", (8, 8))
@@ -378,9 +379,10 @@ def test_tutmayan_son_kare_verilmez(tmp_path, monkeypatch):
     s, tohumlar = _ciz(monkeypatch, None, YAKINLAR, tmp_path, son_kare=True)
     assert tohumlar == [7, 7, 57, 58, 107, 157] and all(s["sonlar"])
     monkeypatch.undo()
-    # İlk karenin kopyası klibi dondurur
-    s, _ = _ciz(monkeypatch, None, YAKINLAR, tmp_path, puan=0.98, son_kare=True)
-    assert s["sonlar"] == [None, None]
+    # İlk karenin kopyası klibi dondurur. Eşyası çok olan yerde bütün kare benzer çıkar, kopya olduğu yalnız kişiden anlaşılır
+    assert _ciz(monkeypatch, None, YAKINLAR, tmp_path, puan=0.98, son_kare=True, degisim=0.04)[0]["sonlar"] == [None, None]
+    assert all(_ciz(monkeypatch, None, YAKINLAR, tmp_path, puan=0.98, son_kare=True, degisim=0.11)[0]["sonlar"])
+    assert _ciz(monkeypatch, None, YAKINLAR, tmp_path, puan=0.5, son_kare=True)[0]["sonlar"] == [None, None]
 
 
 def test_son_karesi_olmayan_sahneler(tmp_path, monkeypatch):
@@ -415,6 +417,23 @@ def test_arka_plan_ayni_pikselde_mi():
     assert k.yerinde(kare(330), iki) == 0.0 == k.yerinde(kare(480), kare(400))
     duz = Image.new("RGB", (480, 864), (190, 200, 205))
     assert k.yerinde(duz, duz) == 1.0                                          # dokusuz arka planda kayacak bir şey yok
+    assert k.degisen(duz, duz) == k.degisen(kare(330), kare(330, parlak=12)) == 0.0 < k.DEGISIM < k.degisen(kare(330), kare(330, kisi=40))
+
+
+def test_masada_beliren_esya_gorulur():
+    """Saat ustasının son karesinde masada ikinci bir saat vardı; kadrajın kenarına uzanan kendi kolu ise eşya değildir."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    doku = Image.fromarray(np.random.default_rng(5).integers(60, 200, (36, 20), np.uint8)).resize((480, 864), Image.NEAREST).convert("RGB")
+
+    def kare(*kutu):
+        g = doku.copy()
+        for yer in kutu:
+            ImageDraw.Draw(g).ellipse(yer, fill=(235, 235, 240))
+        return g
+    assert k.yerinde(doku, kare((400, 560, 465, 610))) == 0.0
+    assert k.yerinde(doku, kare((200, 540, 465, 610))) > k.YER_KABUL
 
 
 def test_son_kare_ancak_istenince_acilir(tmp_path, monkeypatch):

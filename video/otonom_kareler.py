@@ -29,9 +29,10 @@ KABUL = (0.35, 0.93)
 # Ayrıntı planı (yalnız kart, pati, çizme, ip) ana görsele doğru çizilince 0,07-0,36 benzedi; kahramanı da gösteren yanlışlar
 # 0,42-0,83. Sınır bilerek altta: doğru kare boşuna bir kez daha çizilebilir ama yanlış kare videoya girmez.
 AYRINTI_KABUL = (0.0, 0.40)
-# Son karenin ilk karesine benzerliği: üstü kopyadır (0,98-0,99). Oturan tilkinin 0,954'lük karesiyle çizilen klip donmadı: tilki başını,
-# ağzını ve kuyruğunu oynattı, değirmen ile ağaç beş saniye boyunca hiç kaymadı (25 Aralık, gerçek kart).
-SON_KABUL = (0.60, 0.97)
+# Son karenin ilk karesine en az benzerliği. Kopya buradan anlaşılmaz: eşyası çok bir dükkânda gözyaşı akıp yüzü düşen kare 0,974, kopyalar
+# 0,980-0,995 çıktı (25 Aralık). Kopya, kişinin değişen parçalarından anlaşılır (degisen): kopyalarda 0,02-0,04, ötekilerde en az 0,11;
+# oturan tilkinin 0,29'luk karesiyle çizilen klip gerçek kartta donmadı.
+SON_KABUL, DEGISIM = 0.60, 0.08
 # Son karenin arka planı ilk kareyle aynı olduğu için akan şey de o şekle bağlanır: balıkçı klibinde deniz dondu, köpük ilk karedeki yerine
 # döndü (25 Aralık, gerçek kart). Bu sözlerin geçtiği sahnede son kare çizilmez; mekânı orada kamera kilidi tutar.
 # Stile (son cümle) bakılmaz: "soft volumetric fog", "window and fire light" yazan tarzda hiçbir sahnede çizilmezdi.
@@ -756,10 +757,9 @@ def olcer_yukle(cihaz: str):
     return benzerlik
 
 
-def yerinde(ilk, son) -> float:
-    """İlk karenin kenarlarındaki (üst üçte bir, iki yan) dokulu parçaların kaçı son karede de aynı pikselde: 0-1. Kişi çoğunlukla ortadadır,
-    kenar arka plandır. Düz gökyüzü sayılmaz; dokulu parça çok azsa karşılaştıracak bina da yoktur, 1 döner. İlk karede olmayan bina
-    yanlardan girmişse 0 döner: Kandinsky onu da klip boyunca kadraja sürükler."""
+def _parcalar(ilk, son) -> dict:
+    """(sütun, satır) -> (kadrajdaki yeri x, y; ilk ve son karedeki dokusu; benzerlik). 240 piksel ende 24 piksellik parçalar; her parça son
+    karede iki piksel öteye kadar aranır, ışık farkı sayılmaz."""
     import numpy as np
     from PIL import Image
 
@@ -770,22 +770,47 @@ def yerinde(ilk, son) -> float:
     def normal(x):
         x = x - x.mean()
         return x / (np.sqrt((x * x).sum()) + 1e-6)
-    ayni, duz = [], []
+    parcalar = {}
     for y in range(r, boy - p - r + 1, p // 2):
         for x in range(r, en - p - r + 1, p // 2):
-            parca = a[y:y + p, x:x + p]
-            yan = not 0.2 <= (x + p / 2) / en <= 0.8
-            if parca.std() < 5:
-                duz += [b[y:y + p, x:x + p].std() >= 10] * yan
-                continue
-            if not yan and y + p / 2 >= 0.35 * boy:
-                continue
-            t = normal(parca)
-            ayni.append(max(float((t * normal(b[y + dy:y + dy + p, x + dx:x + dx + p])).sum())
-                            for dy in range(-r, r + 1) for dx in range(-r, r + 1)) >= 0.8)
+            t = normal(a[y:y + p, x:x + p])
+            parcalar[x // (p // 2), y // (p // 2)] = (
+                (x + p / 2) / en, (y + p / 2) / boy, float(a[y:y + p, x:x + p].std()), float(b[y:y + p, x:x + p].std()),
+                max(float((t * normal(b[y + dy:y + dy + p, x + dx:x + dx + p])).sum()) for dy in range(-r, r + 1) for dx in range(-r, r + 1)))
+    return parcalar
+
+
+def _yanda(x: float) -> bool:
+    return not 0.2 <= x <= 0.8
+
+
+def yerinde(ilk, son) -> float:
+    """İlk karenin kenarlarındaki (üst üçte bir, iki yan) dokulu parçaların kaçı son karede de aynı pikselde: 0-1. Kişi çoğunlukla ortadadır,
+    kenar arka plandır. Düz gökyüzü sayılmaz; dokulu parça çok azsa karşılaştıracak bina da yoktur, 1 döner. İlk karede olmayan bina ya da
+    eşya yanlarda belirmişse 0 döner: Kandinsky onu da klip boyunca kadraja sürükler."""
+    parcalar = _parcalar(ilk, son)
+    duz = [b >= 10 for x, _, a, b, _ in parcalar.values() if _yanda(x) and a < 5]
+    ayni = [n >= 0.8 for x, y, a, _, n in parcalar.values() if a >= 5 and (_yanda(x) or y < 0.35)]
     if sum(duz) > max(2, YENI_DOKU * len(duz)):
         return 0.0
+    # Yanda değişen yer kişinin değişen yerine bağlanmıyorsa onun kolu değildir: saat ustasının masasında ikinci bir saat belirmişti
+    kalan = {k for k, (_, _, a, _, n) in parcalar.items() if a >= 5 and n < 0.9}
+    for k in [k for k in kalan if _yanda(parcalar[k][0]) and parcalar[k][4] < 0.7]:
+        ada, sira = {k}, [k]
+        while sira:
+            s, t = sira.pop()
+            komsu = {(s + i, t + j) for i in (-1, 0, 1) for j in (-1, 0, 1)} & kalan - ada
+            ada |= komsu
+            sira += komsu
+        if all(_yanda(parcalar[k][0]) for k in ada):
+            return 0.0
     return sum(ayni) / len(ayni) if len(ayni) >= 12 else 1.0
+
+
+def degisen(ilk, son) -> float:
+    """Kadrajın ortasındaki, yani kişideki dokulu parçaların kaçı son karede değişmiş: 0-1. Kopyada 0'a yakındır."""
+    orta = [n < 0.8 for x, _, a, _, n in _parcalar(ilk, son).values() if a >= 5 and not _yanda(x)]
+    return sum(orta) / len(orta) if orta else 0.0
 
 
 def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str,
@@ -902,7 +927,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         for j in (j for s, j in bitis if s == i):
             kare = adaylar[sec]
             aday = rengi_koru(ciz(pipe, bitis[i, j], w, h, tohum + 100 * i + 50 + j, cihaz, [kare]), kare)
-            if yerinde(kare, aday) >= YER_KABUL and kabul(olc(kare, [aday])[0], SON_KABUL) and incele(aday, sorular[i + 1] + kayma_sorulari(bas))[1] is None:
+            yer, degisim, benzer = yerinde(kare, aday), degisen(kare, aday), olc(kare, [aday])[0]
+            print(f"[otonom_kareler] Sahne {i + 1} son karesi: arka plan {yer:.2f}, kişide değişim {degisim:.2f}, benzerlik {benzer:.2f}", flush=True)
+            if yer >= YER_KABUL and degisim >= DEGISIM and benzer >= SON_KABUL and incele(aday, sorular[i + 1] + kayma_sorulari(bas))[1] is None:
                 sonlar[i] = yol.replace(".png", "_son.png")
                 aday.save(sonlar[i])
                 break
