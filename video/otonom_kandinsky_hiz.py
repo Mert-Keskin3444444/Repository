@@ -1,4 +1,4 @@
-"""Kandinsky'yi hızlandıran ve belleğe sığdıran iki iş: metinler bir kez kodlanır, çizim ağı belleğe geri yazılmaz.
+"""Kandinsky'yi hızlandıran ve belleğe sığdıran üç iş: metinler bir kez kodlanır, çizim ağı belleğe geri yazılmaz ve derlenir.
 
 Kandinsky'nin metin modeli (16 GB) her parçada ağ diskinden yeniden yükleniyordu, parça başına ~45 sn (A40, 24 Aralık 2026). Burada
 bütün metinler model bir kez yüklenmişken kodlanır; hesap değişmez. Kandinsky'nin sabitlenmiş sürümüne göre yazıldı
@@ -64,3 +64,41 @@ def geri_yazma(pipe) -> bool:
 
     offload.release = release
     return True
+
+
+def derle(pipe) -> dict:
+    """Çizim ağının bloklarını ilk adımda torch.compile ile derler. A40'ta adım 37 sn yerine 29 sn; koşu klibi derleme dahil 372 sn sürdü,
+    derlemesiz klipler 446 ve 472 sn (25 Aralık 2026). Aynı kare ve tohumla yan yana aynı koşu çıktı: keskinlik 11,57 / 11,68, hareket
+    12,06 / 12,18. Kareler birebir aynı değildir, yuvarlama farkı ayrıntıları birkaç piksel oynatır. Bütün bloklar tek derlemeyi paylaşır,
+    ağırlıklar geri takılınca yeniden derlenmez; sonuç ağ diskinde saklanır, ilk kez derlenirken ~2 dk sürer.
+    Derleme ya da ilk derlenmiş adım düşerse o adım derlemesiz yeniden koşar ve üretim eski hızıyla sürer.
+    Döner: {"durum": "derlenmiş" | "derlemesiz"}, ilk adımdan sonra kesindir."""
+    hal = {"durum": "derlemesiz"}
+    try:
+        import torch
+        import torch._inductor.config as ayar
+        from kandinsky.runtime.compile import apply_dit_compile, restore_execution
+
+        dit = pipe.raw_dit
+        ileri = dit.forward
+        ayar.emulate_precision_casts = True         # ara değerler derlemesizdeki gibi yuvarlansın
+    except (ImportError, AttributeError) as exc:
+        print(f"[otonom_kandinsky] çizim ağı derlenmedi: {type(exc).__name__}: {exc}", flush=True)
+        return hal
+
+    def ilk(*a, **k):
+        dit.forward = ileri
+        try:
+            apply_dit_compile(dit, "torch")
+            sonuc = ileri(*a, **k)
+            hal["durum"] = "derlenmiş"
+            return sonuc
+        except Exception as exc:
+            print(f"[otonom_kandinsky] derlenmiş adım düştü, derlemesiz sürüyor: {type(exc).__name__}: {str(exc)[:300]}", flush=True)
+        # except bloğunun dışında: hata nesnesi düşen adımın karttaki tensörlerini tutar
+        restore_execution(dit)
+        torch.cuda.empty_cache()
+        return ileri(*a, **k)
+
+    dit.forward = ilk
+    return hal

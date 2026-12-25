@@ -26,7 +26,7 @@ from pathlib import Path
 
 DIZIN = os.environ.get("KANDINSKY_DIZIN", "/workspace/apps/kandinsky-6")
 EV = os.environ.get("KANDINSKY_HOME", "/workspace/hf/kandinsky")
-ORTAM = {"KANDINSKY_HOME": EV, "HF_HOME": "/workspace/hf"}
+ORTAM = {"KANDINSKY_HOME": EV, "HF_HOME": "/workspace/hf", "TORCHINDUCTOR_CACHE_DIR": "/workspace/cache/inductor_kandinsky"}
 AYAR = ("rtx-4090", "pro-distill", "int8")
 # Resimden video için eğitilen yol. Varsayılanında damıtılmış model resmi yok sayıp metinden çizer.
 RESIM_YOLU = "tail_cond_first_frame"
@@ -150,8 +150,8 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
 
 def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, klasor: str, calistir, notlar,
          indir: bool = False, sesi_bekle=lambda: None) -> list[str]:
-    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri, son kare vermeden çizer; yine olmazsa boş liste
-    (iş Wan ile sürer).
+    """Bütün parçaları çizer, yollarını döndürür. İkinci deneme yalnız eksikleri, son kare vermeden ve çizim ağını
+    derlemeden çizer; yine olmazsa boş liste (iş Wan ile sürer).
     indir: eksik ağırlık insin mi? Üretimde inmez: eksikse hemen düşer, kart onlarca GB'ı beklemez.
     sesi_bekle: aynı kartta okunan sesin bitmesini bekler. Metin modeli (16 GB) sesle (9 GB) karta sığar, onun işi ses sürerken biter;
     çizim ağıyla tepe 44 GB'tır, çizim ses bitince başlar."""
@@ -164,7 +164,7 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
     bekleyen.start()
     for deneme in (1, 2):
         rc, cikti = calistir([python(), str(Path(__file__).resolve()), "--isler", liste, "--ses-bitti", str(ses_bitti)], 1200 + 1500 * parca,
-                              {**ORTAM, "HF_HUB_OFFLINE": "0" if indir else "1"})
+                              {**ORTAM, "HF_HUB_OFFLINE": "0" if indir else "1", "KANDINSKY_DERLE": "1" if deneme == 1 else "0"})
         if rc == 0 and all(map(os.path.isfile, yollar)):
             ozet = re.search(r"ÖZET: (.+)", cikti)
             notlar.append(f"görüntü {parca}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
@@ -226,6 +226,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     onden_oku(cizim_agi=False)
     pipe = yukle()
     onceden = otonom_kandinsky_hiz.metinleri_kodla(pipe, [i["metin"] for i in eksik])
+    ag = otonom_kandinsky_hiz.derle(pipe) if os.environ.get("KANDINSKY_DERLE", "1") != "0" else {"durum": "derlemesiz"}
     onden_oku(cizim_agi=True)
     yukleme, t0 = time.time() - t0, time.time()
     karti_bekle()
@@ -250,7 +251,8 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
         kalan = (time.time() - t0) / n * (len(eksik) - n) / 60
         print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)
         render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
-    return f"yükleme={yukleme:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"
+    return f"yükleme={yukleme:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"\
+           f" çizim ağı {ag['durum']}"
 
 
 if __name__ == "__main__":

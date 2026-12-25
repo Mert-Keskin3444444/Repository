@@ -251,16 +251,17 @@ def test_duran_yakin_sahnede_kamera_kilitlenir(tmp_path):
     assert k.duran_yakin(ayni) == set(ayni)
 
 
-def test_ikinci_deneme_son_karesizdir(tmp_path, monkeypatch, kurulu):
+def test_ikinci_deneme_son_karesiz_ve_derlemesizdir(tmp_path, monkeypatch, kurulu):
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
-    yollar, sonlar = _kareler(tmp_path), []
+    yollar, sonlar, derle = _kareler(tmp_path), [], []
     (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar, "sonlar": [None, yollar[0]]}))
 
-    def calistir(cmd, *_):
+    def calistir(cmd, _, ortam):
+        derle.append(ortam["KANDINSKY_DERLE"])
         sonlar.append([bool(i["son"]) for i in json.loads(Path(cmd[cmd.index("--isler") + 1]).read_text())])
         return 1, "düştü"
     assert k.uret(PROMPT, 2, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path), str(tmp_path), calistir, []) == []
-    assert sonlar == [[False, True], [False, False]]
+    assert sonlar == [[False, True], [False, False]] and derle == ["1", "0"]
 
 
 def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):

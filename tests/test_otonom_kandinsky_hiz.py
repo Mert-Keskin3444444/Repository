@@ -1,4 +1,4 @@
-"""Kandinsky'nin metin modeli bir kez yüklenir, parçalar aynı kodlarla çizilir; çizim ağı belleğe geri yazılmaz."""
+"""Kandinsky'nin metin modeli bir kez yüklenir, parçalar aynı kodlarla çizilir; çizim ağı belleğe geri yazılmaz, ilk adımda derlenir."""
 import contextlib
 import sys
 import types
@@ -123,3 +123,75 @@ def test_tasiyicisi_degisen_kandinsky_eski_yoluyla_surer(capsys):
     asil = baska.release
     assert not h.geri_yazma(types.SimpleNamespace(raw_dit=ag, offload=baska)) and baska.release == asil
     assert not h.geri_yazma(types.SimpleNamespace(raw_dit=ag, offload=object())) and "geri yazılacak" in capsys.readouterr().out
+
+
+class Blok(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.kosu = 0
+
+    def forward(self, x):
+        self.kosu += 1
+        return x + 1
+
+
+class Ag(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.bloklar = torch.nn.ModuleList([Blok(), Blok()])
+
+    def forward(self, x):
+        for b in self.bloklar:
+            x = b(x)
+        return x
+
+
+@pytest.fixture
+def derleyici(monkeypatch):
+    """Kandinsky'nin runtime/compile.py'si gibi: blokların forward'ını değiştirir, eskisini geri koyabilir. ayar["dus"]: kaçıncı blok düşsün."""
+    ayar = {"dus": None, "uygulandi": 0, "geri": 0}
+
+    def uygula(dit, yol):
+        assert yol == "torch"
+        ayar["uygulandi"] += 1
+        for no, b in enumerate(dit.bloklar):
+            def derlenmis(x, no=no, eski=b.forward):
+                if ayar["dus"] == no:
+                    raise RuntimeError("CUDA out of memory")
+                return eski(x)
+            b.forward = derlenmis
+
+    def geri_koy(dit):
+        ayar["geri"] += 1
+        for b in dit.bloklar:
+            del b.forward
+    modul = types.ModuleType("kandinsky.runtime.compile")
+    modul.apply_dit_compile, modul.restore_execution = uygula, geri_koy
+    for ad, m in (("kandinsky", types.ModuleType("kandinsky")), ("kandinsky.runtime", types.ModuleType("kandinsky.runtime")), (modul.__name__, modul)):
+        monkeypatch.setitem(sys.modules, ad, m)
+    import torch._inductor.config as c
+    with c.patch(emulate_precision_casts=False):
+        yield ayar
+
+
+def test_cizim_agi_ilk_adimda_bir_kez_derlenir(derleyici):
+    import torch._inductor.config as c
+    dit = Ag()
+    hal = h.derle(types.SimpleNamespace(raw_dit=dit))
+    assert derleyici["uygulandi"] == 0 and hal["durum"] == "derlemesiz"             # ağ karta geçmeden derlenmez
+    assert [dit(torch.zeros(1)).item() for _ in range(3)] == [2, 2, 2]
+    assert derleyici["uygulandi"] == 1 and hal["durum"] == "derlenmiş" and c.emulate_precision_casts
+
+
+@pytest.mark.parametrize("dus", [0, 1])
+def test_derleme_dusunce_adim_derlemesiz_yeniden_kosar(derleyici, capsys, dus):
+    derleyici["dus"] = dus
+    dit = Ag()
+    hal = h.derle(types.SimpleNamespace(raw_dit=dit))
+    assert [dit(torch.zeros(1)).item() for _ in range(2)] == [2, 2]
+    assert (derleyici["uygulandi"], derleyici["geri"], hal["durum"]) == (1, 1, "derlemesiz")
+    assert "derlemesiz sürüyor: RuntimeError: CUDA out of memory" in capsys.readouterr().out
+
+
+def test_derleyicisi_olmayan_kandinsky_eski_hiziyla_surer(capsys):
+    assert h.derle(types.SimpleNamespace(raw_dit=Ag()))["durum"] == "derlemesiz" and "derlenmedi" in capsys.readouterr().out
