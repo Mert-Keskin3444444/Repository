@@ -1,4 +1,4 @@
-"""Ortam sesi: doğru sahneye doğru ses, emin değilse hiç ses; kayıtlar CC0; söz ve seviye bozulmaz."""
+"""Ortam sesi: doğru sahneye doğru ses, emin değilse hiç ses; kayıtlar CC0 ya da kamu malı; söz ve seviye bozulmaz."""
 import json
 import re
 import subprocess
@@ -47,12 +47,18 @@ def adlar(yer, eylem=""):
     ("A packed football stadium at night, the crowd roars around the green field", ["kalabalik"]),
     ("A muddy rugby pitch in pouring rain, the storm bends the goalposts beside the open field", ["firtina"]),
     ("A wheat field, strong wind", ["ruzgar"]), ("A wheat field by a wide river at night", ["dere"]), ("A rice field in heavy rain", ["yagmur"]),
-    ("A wheat field covered in snow", []), ("A burning wheat field at night", []),
+    ("A wheat field covered in snow", []), ("A burning wheat field at night", ["ates"]),
     ("A garden with roses in summer", ["kus"]), ("A city park in spring", ["kus"]), ("A park bench under autumn trees", ["kus"]), ("A bamboo grove in the morning", ["kus"]),
     ("A farmyard with a barn at sunrise", ["kus"]), ("A quiet lakeside at dawn", ["kus"]), ("Rolling hills under a blue sky", ["kus"]),
-    ("A swamp at night", ["gece"]), ("A campfire in a clearing under the stars", ["gece"]), ("A campfire in a clearing", ["gece"]), ("A campfire at noon in a clearing", ["kus"]), ("A garden covered in snow", []),
+    ("A swamp at night", ["gece"]), ("A campfire in a clearing under the stars", ["ates", "gece"]), ("A campfire in a clearing", ["ates", "gece"]), ("A campfire at noon in a clearing", ["ates", "kus"]), ("A garden covered in snow", []),
     ("A narrow neon-lit city alley at night", ["trafik"]), ("A wide city street at dusk", ["trafik"]), ("A rooftop high above the city", ["trafik"]),
-    ("A city rooftop in strong wind", ["ruzgar"]), ("A city street in heavy rain", ["yagmur"]), ("A burning city street", []),
+    ("A city rooftop in strong wind", ["ruzgar"]), ("A city street in heavy rain", ["yagmur"]), ("A burning city street", ["ates"]),
+    ("A cozy cabin with a crackling fireplace", ["ates"]), ("A living room, the fireplace glows softly", ["ates"]), ("The fireplace is lit", ["ates"]), ("He reads by the fire", ["ates"]),
+    ("In the warm glow of a fireplace", ["ates"]), ("An old man in a dark room, flames dance in the fireplace", ["ates"]), ("A busy tavern with a crackling fire", ["ates", "lokanta"]),
+    ("A campfire on a sandy beach at night", ["ates", "dalga"]), ("A campfire inside a cave at night", ["ates", "magara"]), ("He warms his hands by the campfire, heavy rain falls", ["yagmur", "ates"]),
+    ("A burning house at night", ["ates"]), ("A village engulfed in flames", ["ates"]), ("A crowded market, the houses are on fire", ["ates"]), ("A forest on fire", ["ates"]), ("A forest fire tearing through pine trees", ["ates"]), ("A smoldering campfire at dawn", ["kus"]),
+    ("A restaurant kitchen on fire", ["ates"]), ("The kitchen is on fire", ["ates"]), ("Fire spreads through the old theater", ["ates"]), ("The house behind her is ablaze", ["ates"]),
+    ("Flames climb the wooden walls of the barn", ["ates"]), ("He warms his hands over a small fire", ["ates"]), ("A small fire burns in a rusty barrel", ["ates"]), ("A blacksmith's forge with glowing coals", ["ates"]),
 ])
 def test_yere_uyan_ses(yer, beklenen):
     assert adlar(yer) == beklenen
@@ -70,11 +76,11 @@ def test_yere_uyan_ses(yer, beklenen):
     "Embers raining over the square", "He storms out of the room", "He storms the gate", "The soldiers storm the gate", "The thunder of hooves",
     "Thundering horses", "Hooves thunder past", "Rain has just stopped, puddles on the street", "The storm has passed", "A storm is approaching on the horizon",
     "Distant thunder", "Storm clouds gather", "A space station above a stormy planet", "The storm chaser's garage", "Lightning crackles around her fingers",
-    "A forest fire tearing through pine trees", "A village by a frozen river", "An aquarium with coral reef decorations", "A deep-sea lab",
+    "A village by a frozen river", "An aquarium with coral reef decorations", "A deep-sea lab",
     "Coast Guard headquarters", "An abandoned highway", "A frozen sea", "An air traffic control tower",
     "An empty restaurant after closing time", "An abandoned train car", "A deserted market square", "A quiet café at dawn", "A crowd of stars above him", "A crowd of tall pines",
     "The stock market chart on a wall", "A toy train on the carpet", "A gold bar on the table", "A chocolate bar", "A bar of light on the floor", "He trains in a gym",
-    "A train station entrance", "On a train platform", "A restaurant kitchen on fire", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
+    "A train station entrance", "On a train platform", "A silent crowd watches", "A phone with a progress bar", "A steam train in a field", "He pulls the bar out of the window", "He lifts the bar over his head", "The eagle crowds the nest", "Two boys crowd around a phone",
     "A football field at night", "A stadium with a green grass field", "An open field with goalposts at noon", "A battlefield at dawn", "A field of view", "A golden field of light", "A magnetic field around the core",
     "A field of stars", "A field medic at work", "Inside a farmhouse, wheat fields outside the window", "A painting of a wheat field", "A muddy field",
     "A garden hose on a wall", "A garden gnome on a shelf", "A parking lot at noon", "A car park with concrete pillars", "He parks his car by the curb", "He tries to park near the shop",
@@ -82,6 +88,13 @@ def test_yere_uyan_ses(yer, beklenen):
     "The storm clearing over a wide plain", "He tells a campfire story in a studio", "Marshmallows on a stick", "A city map on a table", "A neon sign on a wall", "A city council hall",
     "A cobblestone street in an old town", "A medieval city street at noon", "An ancient Roman city street", "An abandoned city street", "A flooded city street", "A child's drawing of a park", "A pencil sketch of a garden", "A clearing in the clouds", "A quiet square under a clearing sky", "An empty city street at dawn",
     "A model of a city street on a table", "A tiny miniature city street made of cardboard", "Inside an apartment, a city street far below", "Inside a study, a garden beyond the tall windows",
+    "A cold fireplace in an old house", "An unlit fireplace", "An empty stone fireplace in the hall", "The fireplace is dark and cold", "A living room with a fireplace", "A chair by the fireplace",
+    "A fireplace mantel with candles", "Candles flicker beside the fireplace", "A room with a fireplace and flickering candles", "A fireplace, a lamp glowing on the desk", "A fireplace in a dimly lit room",
+    "A fire escape on a brick wall", "A fire truck on a road", "He stands beside the fire hydrant", "She walks by the fire exit", "A fire alarm on the wall", "A firefly in a jar", "A fireman in a hallway", "A candle burns on the table",
+    "Soldiers open fire", "She fires a crackling spell", "A dragon breathes fire", "Fireworks burst over the city", "The city burns with neon light", "The hillside trees on fire with autumn leaves", "A burning torch in town",
+    "A burning sunset over the city", "A painting of a burning house", "A model of a burning building on a table", "An astronaut lights a campfire on the moon", "Inside a study, a burning forest beyond the tall windows",
+    "A fire burns in his eyes", "The fire spreads through his veins", "The car burns rubber", "She forges a glowing sword", "The forge is cold and dark", "The house where a candle is burning", "A small flame burns on the candle",
+    "The city sky is ablaze", "The street burns in the noon heat", "They argue over a fire sale", "The old theater is on fire with applause",
     "Inside an office, a busy market outside", "Inside a bedroom, a crowd far below", "Inside a study, a crowded square beyond the tall windows",
 ])
 def test_yanlis_eslesme_yok(metin):
@@ -147,11 +160,25 @@ def test_mantarlar_oda_degildir():
     assert o.sahne_sesleri("A dark storeroom, rain outside")[0][1] is True
 
 
-def test_kayitlar_cc0_kaynakli_ve_kucuk():
+def test_katalogdan_silinen_ses_sahneyi_susturmaz(monkeypatch):
+    p = [f"{HERO} A campfire in a clearing at night. He {x}. {STIL}" for x in ("stirs a pot", "looks up")]
+    assert [a for a, _, _ in o.plan(p)[0]] == ["ates", "gece"]
+    kalan = [k for k in o._katalog() if k["tur"] != "ates"]
+    monkeypatch.setattr(o, "_katalog", lambda: kalan)
+    assert [a for a, _, _ in o.plan(p)[0]] == ["gece"]
+
+
+def test_iceride_ates_net_firtina_boguk():
+    (a, b), = [o.sahne_sesleri("Inside a cabin, a storm rages outside, logs burn in the fireplace")]
+    assert a == ("ates", False, 0.0) and b[:2] == ("firtina", True) and b[2] < -5
+
+
+def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
     assert {k["tur"] for k in kat} == set(o._KELIME)
     for k in kat:
-        assert k["lisans"] == "CC0-1.0" and re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
+        assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
+        assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
         x = oa._wav_oku(str(o.DIZIN / k["dosya"]))
         assert abs(len(x) / oa.SR - k["sure"]) < 0.1 and np.sqrt(np.mean(x ** 2)) > 0.03
         s = _stereo(str(o.DIZIN / k["dosya"]))
