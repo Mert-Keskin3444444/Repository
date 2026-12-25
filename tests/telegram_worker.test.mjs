@@ -1001,6 +1001,24 @@ test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şe
   assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
 });
 
+test("ikinci kişinin gözü kahramana yazılmaz, yalnız onun göründüğü sahne kusurdur", async () => {
+  // Yerelde yazılan dağcı senaryosu: "His wide terrified eyes" öne alınınca kardeşin korkusu dağcının yüzüne geçti.
+  const cumle = "The younger brother looks upward from the darkness toward the climbing rope. His wide terrified eyes search the ceiling, face pale and trembling.";
+  const calistir = (ikinci, metin) => uret((p) => {
+    p.karakter = "A man in his late 20s with short messy dark hair, tanned skin, a heavy navy blue parka and bright orange gloves";
+    p.ikinci = ikinci;
+    p.sahneler.forEach((x) => (x.prompt = x.prompt.replaceAll("It walks", "He walks")));
+    p.sahneler[1].prompt = `${metin} The ice walls press in closely around them while fine snow drifts through the dim blue light above. Close-up shot, 85mm lens, eye-level.`;
+  });
+  const KARDES = { ad: "the younger brother", tarif: "a teenage boy with a pale face, short brown hair and a thick cream wool sweater" };
+  const x = await calistir(KARDES, cumle);
+  assert.match(x.son, /kahramanın eylemi olmayan sahne/);
+  assert.match(x.is.sahne_promptlari[1], /The younger brother looks upward[^.]*\. His wide terrified eyes/);
+  // Zamir öteki cinstense ya da cümle kahramanla açılıyorsa sahne kahramanındır.
+  assert.doesNotMatch((await calistir({ ad: "the younger sister", tarif: "a teenage girl with a pale face, long brown hair and a thick cream wool sweater" }, "The younger sister looks upward toward the climbing rope. He pulls her up with both hands.")).son, /kahramanın eylemi olmayan/);
+  assert.doesNotMatch((await calistir(KARDES, "He grabs the younger brother by the collar. His boots slide on the ice.")).son, /kahramanın eylemi olmayan/);
+});
+
 test("iki sözde birden geçen dolgu sözcük kusurdur, tek yerde geçen değildir", async () => {
   // 2tzx9lmn işinin gerçek sözleri: kısa cümle bilgiyle değil "gerçekten" ve "tamamen" ile uzatılmış.
   const soz = async (...x) => (await uret((p) => { x.forEach((y, i) => (p.sahneler[i].seslendirme = y)); })).son;
@@ -1894,7 +1912,11 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
   assert.equal(is.ara_cekimler[0].sahne, 2);
   assert.ok(is.ara_cekimler[0].prompt.startsWith(`${is.karakter}. ${p.dunya}. ${ARA}. `));
   assert.equal(is.sahne_promptlari.length, 3);
-  assert.deepEqual((await uret([ARA, "", ARA, ARA, "", ARA])).is.ara_cekimler.map((x) => x.sahne), [3, 6]);
+  const ARA2 = "Water pours over the copper gears as they turn. Macro insert shot of the copper gears under the mossy lid, eye-level, shallow depth of field, gentle push-in";
+  assert.deepEqual((await uret([ARA, "", ARA, ARA, "", ARA2])).is.ara_cekimler.map((x) => x.sahne), [3, 6]);
+  // Gerçek model iki sahneye aynı ara planı yazdı, hem de hareketsiz: aynısı bir kez çekilir, donuk olanı hiç.
+  assert.deepEqual((await uret(["", "", ARA, "", "", `${ARA}.`.replace(/\.$/, "")])).is.ara_cekimler.map((x) => x.sahne), [3]);
+  assert.ok(!("ara_cekimler" in (await uret(["", "Macro insert shot of the climbing rope, neon orange braided nylon, eye-level, shallow depth of field, gentle push-in", ""])).is));
   // Kare kodu ayrıntının adını bu kalıptan okur: başka yakın çekim sözü kalıba çevrilir.
   // Aynı ara plan sahne promptunun sonuna da yazılırsa oradan silinir.
   const cift = paket(3).sahneler.map((x, i) => (i === 1 ? { ...x, prompt: `${x.prompt} ${ARA}.` } : x));

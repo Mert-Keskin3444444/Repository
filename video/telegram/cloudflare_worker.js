@@ -625,7 +625,7 @@ const kodIzi = () => {
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
     sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
-    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
+    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
   for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
@@ -1205,13 +1205,27 @@ const kahramanOzne = (c, tarif, yan = "") => {
 const KISI_ILE = new RegExp(`^(?:the|an?)\\s+(?:[\\w-]+\\s+){0,3}\\w*(?:${INSAN.source}|${MESLEK.source}|${IS_SOZU.source})`, "i");
 const nesneOzneli = (c, tarif) =>
   /^(?:the|an?)\s/i.test(c) && !KISI_ILE.test(c) && !kahramanAdlari(tarif).some((ad) => new RegExp(`^(?:the|an?)\\s+(?:[\\w-]+\\s+){0,2}${ad}\\b(?!['’]s\\b)`, "i").test(c));
+// "The younger brother looks upward. His wide terrified eyes ...": gözler kardeşindir. Öne alınınca dağcının yüzüne yazıldı.
+const DISI = /\b(?:woman|girl|sister|daughter|mother|grand(?:mother|daughter|ma)|wife|lady|aunt|niece|queen|princess)\b/i;
+const ERIL = /\b(?:\w*man|boy|brother|son|father|grand(?:father|son|pa)|husband|uncle|nephew|king|prince)\b/i;
+const yaninZamiri = (cumleler, i, ikinci, tarif) => {
+  const zamir = cumleler[i].match(/^(he|his|she|her)\b/i)?.[1].toLowerCase();
+  if (!zamir || !ikinci || !(zamir[0] === "s" || zamir === "her" ? DISI.test(ikinci) : ERIL.test(ikinci) && !DISI.test(ikinci))) return false;
+  const basta = (ad, c) => new RegExp(`^(?:(?:the|an?)\\s+)?(?:[\\w-]+\\s+){0,3}?${ad.replace(/[^\w-]/g, "")}\\b(?!['’]s\\b)`, "i").test(c);
+  const son = ikinci.trim().split(/\s+/).at(-1);
+  const ozne = cumleler.slice(0, i).findLast((c) => basta(son, c) || kahramanAdlari(tarif).some((ad) => basta(ad, c)));
+  return Boolean(ozne) && basta(son, ozne);
+};
+// Kapıyı kapatan bekçi ikinci kişiyse sahne onunla değil kahramanla açılır.
+const yanAdi = (ikinci, tarif) => {
+  const son = String(ikinci).trim().split(/\s+/).at(-1);
+  return son && !new RegExp(`\\b${son.replace(/[^\w-]/g, "")}\\b`, "i").test(tarif) ? son : "";
+};
 const kahramanOne = (metin, tarif, ikinci = "") => {
   const c = cumlele(metin);
-  // Kapıyı kapatan bekçi ikinci kişiyse sahne onunla değil kahramanla açılır.
-  const son = String(ikinci).trim().split(/\s+/).at(-1);
-  const yan = son && !new RegExp(`\\b${son.replace(/[^\w-]/g, "")}\\b`, "i").test(tarif) ? son : "";
+  const yan = yanAdi(ikinci, tarif);
   if (kahramanOzne(c[0], tarif, yan)) return metin;
-  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && !nesneOzneli(x, tarif) && kahramanOzne(x, tarif, yan));
+  const at = c.findIndex((x, i) => i && !KAMERA.test(x) && !nesneOzneli(x, tarif) && kahramanOzne(x, tarif, yan) && !yaninZamiri(c, i, String(ikinci), tarif));
   return at < 0 ? metin : [c[at], ...c.filter((_, i) => i !== at)].join(" ");
 };
 // Tarifte olmayan palto ya da ceket yalnız o sahnede belirir.
@@ -1338,6 +1352,7 @@ const ARA_MAX_KELIME = 45;
 const KOPMA = /\b(?:(?:snapp|crack|splitt|tear|ripp|fray|shredd|unravell?|break|fractur|shatter)ing|snaps?|cracks?|splits?|tears?|rips?|frays?|shreds?|unravels?|breaks?|fractures?|shatters?)(?=,?\s+(?:one (?:after|by)|apart|further|strand (?:by|after)|in (?:two|half))\b)|\b(?:snapp|crack|splitt|tear|ripp|fray|shredd|unravell?|fractur|shatter)ing(?=\s*(?:[,.]|$))/i;
 const CARPAN = /(?<!-)\b(?:water|torrent|current|flood|stream|waves?|sea|tide|surf|spray|foam|rain|(?:rain)?drops?|droplets?|snow|hail(?:stones?)?|sleet|wind|gusts?|gale|storm|breeze|sparks?|flames?|fire|embers?|lava|smoke|steam|dust|sand|mud|gravel|pebbles?|hands?|fingers?|thumbs?|fists?|palms?|knuckles?|elbows?|knees?|boots?|foot|feet|heels?|soles?|shoes?|hoo(?:f|ves)|paws?|wheels?|runners?|blades?|axe|pickaxe|hammer|saw|shovel|chisel|crowbar|knife)\b(?!-)/i;
 // Kusurlu ara plan sahneyi bozmaz: atılır, video onsuz çıkar.
+const araEsasi = (ham, x) => tekSatir(ham[x.sahne - 1].ara).toLowerCase();
 function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
   return ham
     .map((x, i) => {
@@ -1351,11 +1366,14 @@ function araPlanlari(ham, { hayvan, vakitsiz, suz, yapay, kur }) {
       if (!ara.includes("Macro insert shot of the ")) return null;
       if (uzunluk < ARA_MIN_KELIME || uzunluk > ARA_MAX_KELIME || /[ğşıİĞŞçöüÇÖÜ]/.test(ara)) return null;
       const hareket = ara.split("Macro insert shot of the ")[0];
+      // Yalnız eşyayı anlatan ara plan ("Macro insert shot of the climbing rope, neon orange") sekiz dakika çizilip beş saniye donuk durur.
+      if (!hareket.trim() && !EYLEM.test(ara.replace(/\b(?:push|pull)-?\s?(?:in|out|back)\b/gi, "").replace(EYLEMSIZ_AD, ""))) return null;
       if (KOPMA.test(hareket) && !CARPAN.test(hareket)) return null;
       if (vakitsiz(ara) || GORUNMEZ.test(ara) || OKUNAN.test(ara) || GENIS.test(ara) || (yapay && TER.test(ara)) || (hayvan && (INSAN_UZVU.test(ara) || hayvanaElIsi(ara) || hayvanYapar(ara, TUTMA)))) return null;
       return { sahne: i + 1, prompt: kur(ara, i) };
     })
     .filter((x) => x && x.sahne > 1)
+    .filter((x, i, d) => d.findIndex((y) => araEsasi(ham, y) === araEsasi(ham, x)) === i) // aynı yakın plan iki kez çekilmez
     .filter((x, i, d) => !i || x.sahne - d[i - 1].sahne > 1)
     .slice(0, araSiniri(ham.length));
 }
@@ -1660,7 +1678,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   bak((x) => kamerayaBakis(x, dunya, konu), "kahraman kameraya bakıyor");
   if (!simsekSerbest) bak((x) => x.match(SIMSEK), "ilk karede donacak şimşek");
   bak(durgunSahne, "hareketsiz sahne");
-  if (!hayvan && insanMi(karakter)) bak((x) => kahramansiz(x, karakter) || !cumlele(x).slice(0, 2).some((c) => kahramanOzne(c, karakter)), "kahramanın eylemi olmayan sahne");
+  const ikinciAd = tekSatir(p?.ikinci?.ad);
+  if (!hayvan && insanMi(karakter)) bak((x) => kahramansiz(x, karakter) || !cumlele(x).slice(0, 2).some((c, i, ilk) => kahramanOzne(c, karakter, yanAdi(ikinciAd, karakter)) && !yaninZamiri(ilk, i, ikinciAd, karakter)), "kahramanın eylemi olmayan sahne");
   if (!IC_MEKAN.test(dunya) && !IC_DUNYA.test(dunya)) bak((x, i) => !yerler[i] && x.match(IC_MEKAN), "sahne iç mekânda geçiyor ama ne yer ne dunya orayı anlatıyor");
   bak((x, i) => baskaYerinEsyasi(x, yerler[i], dunya), ESYA_YERI);
   bak((x) => x.match(ADSIZ_SEY), ADSIZ);
