@@ -727,7 +727,8 @@ const fiilsizSonlu = (cumle) => {
 const DURAGAN = /\b(stand(?:s|ing)?|sit(?:s|ting)?|star(?:es?|ing)|gaz(?:es?|ing)|look(?:s|ing)?|wait(?:s|ing)?|watch(?:es|ing)?|remain(?:s|ing)?|pos(?:es|ing)|rest(?:s|ing)?|admir(?:es?|ing)|observ(?:es?|ing)|hover(?:s|ing)?|float(?:s|ing)?|levitat(?:es?|ing))\b/i; // havada asılı duran ejderha beş saniye kıpırdamadı (2tzx9lmn)
 const EYLEM = /\b(run(?:s|ning)?\b|sprint|dash|rush|race|charg|leap|jump|hop(?:s|ping)\b|climb|scrambl|crawl|chas|flee|escap|div(?:e|ing)|swim|swoop|soar|fl(?:y|ies|ying|ew)|flap|glid|land(?:s|ing)\b|spin|twist|whirl|swing|slid|skid|tumbl|roll|fall(?:s|ing)\b|crash|burst|explod|shatter|crack|break|collaps|crumbl|push|pull|drag|lift|heav|hurl|throw|toss|catch|grab|snatch|seiz|clutch|yank|pry|open(?:s|ing)\b|slam|smash|strik|kick|dodg|duck|stumbl|strid|walk|step(?:s|ping) (?:in|out|on|over|across|through|toward|forward|back)|march|gallop|trot|creep|sneak|turn(?:s|ing)\b|reach|plung|splash|pour|surg|sweep|swirl|rais|unfold|ignit|light(?:s|ing) up|carr(?:y|ies)|row(?:s|ing)\b|rid(?:es|ing)\b|steer|dig(?:s|ging)\b|carv|hammer|build|assembl|cut(?:s|ting)\b|slic|press|squeez|melt|peel|grow(?:s|ing)\b|bloom|hunt|pounc|stalk|slip(?:s|ped|ping)\b|grip(?:s|ped|ping)\b|haul(?:s|ed|ing)\b|brac(?:es|ed|ing)\b|strain(?:s|ing)\b|stagger(?:s|ed|ing)\b|wrench(?:es|ed|ing)\b|lurch(?:es|ed|ing)\b|clamber|scrap(?:es|ed|ing)\b)/i;
 // "Dragon" içinde "drag", "surgeon" içinde "surg" bulununca duran kahraman hareketli sayılıyordu: adlar aramadan önce çıkarılır.
-const EYLEMSIZ_AD = /\b(?:dragon\w*|surgeon\w*|breakwater\w*|duckling\w*|buildings?(?!\s+(?:an?|the|his|her|its)\b)|(?:build|climb|div|hunt|rac|carv|rid|leap|charg|creep|roll|slid|catch|spinn)ers?|(?:the|an?|\w+y|little|old|young)\s+(?:duck|hammer|swing|press|crack|roll|race))\b/gi;
+// "Stares ... against the swirling snow", "looks toward the climbing rope": savrulan kardır, tırmanan kimse yoktur.
+const EYLEMSIZ_AD = /\b(?:(?:the|an?|his|her|its)\s+[a-z]+ing(?=\s+[a-z])|dragon\w*|surgeon\w*|breakwater\w*|duckling\w*|buildings?(?!\s+(?:an?|the|his|her|its)\b)|(?:build|climb|div|hunt|rac|carv|rid|leap|charg|creep|roll|slid|catch|spinn)ers?|(?:the|an?|\w+y|little|old|young)\s+(?:duck|hammer|swing|press|crack|roll|race))\b/gi;
 // İstem gereği hareket ilk cümlededir; sonraki cümlelerdeki "light rolls over" gibi çevre fiilleri kahramanı hareketli göstermesin.
 const durgunSahne = (prompt) => {
   const ilk = prompt.split(/[.!?]\s/)[0];
@@ -776,12 +777,13 @@ const boyaCevir = (x) => {
   return OLCULU.test(metin) ? metin.replace(OLCEN, (_, ad) => boyu(ad)).replace(HAYVAN_BOYU, (_, ad) => boyu(ad)).replace(ADDAN_SONRA, ", $1") : metin;
 };
 // Ejderhanın kendi bedeni yazılmayınca kedi, kertenkele ya da insan bedeni çiziliyor: eksik parça adın hemen yanına yazılır.
+// Duruş yazılmaz: "a low horizontal body on four clawed legs" aynı tohumla bacağı dize yapıştırdı, uçan sahneye ikinci ejderha çizdirdi. Onu kare kodu söyler.
 const ejderhaBedeni = (tarif) => {
   // "A young woman riding a dragon" kadındır, "a robe embroidered with a golden dragon" giysidir; Komodo ejderi gerçek bir kertenkeledir.
   if (!/\bdragon$/i.test(tarif.split(TARIF_EKI)[0].trim()) || /\b(?:komodo|bearded|water)\s+dragon\b/i.test(tarif)) return tarif;
   const ad = tarif.match(/^[^,;.]*?\bdragon(?=\s*(?:[,.;]|$)|\s+(?:with|in|on|about|of|the|as|covered|has|wearing|wrapped|that|whose|and)\b)/)?.[0];
   if (!ad) return tarif;
-  const eksik = [[/\bscal(?:es?|ed|y)\b/i, "glossy scales"], [/\b(?:snout|muzzle)\b/i, "a short scaled muzzle"], [/\bhorn/i, "two curved horns"], ...(/\b(?:chinese|eastern|serpent\w*|wingless|sea)\b/i.test(tarif) ? [] : [[/\bwing/i, "two leathery wings folded against its back"]]), ...(/\b(?:wyvern|two[- ]legged|biped\w*)\b/i.test(tarif) ? [] : [[/\b(?:four[- ](?:\w+ )?(?:legs|legged)|all fours|quadruped\w*)\b/i, "a low horizontal body on four clawed legs"]])].filter(([r]) => !r.test(tarif)).map(([, x]) => x);
+  const eksik = [[/\bscal(?:es?|ed|y)\b/i, "glossy scales"], [/\b(?:snout|muzzle)\b/i, "a short scaled muzzle"], [/\bhorn/i, "two curved horns"], ...(/\b(?:chinese|eastern|serpent\w*|wingless|sea)\b/i.test(tarif) ? [] : [[/\bwing/i, "two leathery wings folded against its back"]])].filter(([r]) => !r.test(tarif)).map(([, x]) => x);
   return eksik.length ? `${ad} with ${eksik.length > 1 ? `${eksik.slice(0, -1).join(", ")} and ` : ""}${eksik.at(-1)}${tarif.slice(ad.length).replace(/^\s+with\b/, ",")}` : tarif;
 };
 // Gerçek model yengeçli konuda yengeci hiç yazmadı, "dozens of shadows", "hidden creatures" dedi: izleyici neyden kaçıldığını göremez.

@@ -916,7 +916,7 @@ test("ejderha videosu: kediye benzetilen boy, bıyık, pelerin, ad ve bütün ka
     p.sahneler[0].prompt = `Lira grips the crystal fragment, claws digging into the cold basalt. Its amber eye narrows, whiskers quivering with effort. ${p.sahneler[0].prompt}`;
     p.sahneler[1].prompt = `Lira hovers above the doorway, releasing a cascade of bright teal photons that flood the cavern, walls glowing like molten gold. ${p.sahneler[1].prompt} Wide full-body shot, camera pulls back to reveal Lira and the chamber.`;
   });
-  assert.equal(is.karakter, "A diminutive dragon with a short scaled muzzle, two curved horns, two leathery wings folded against its back and a low horizontal body on four clawed legs, knee-high, slender and covered in smooth midnight-scaled hide. A single sapphire feather rests on its crown");
+  assert.equal(is.karakter, "A diminutive dragon with a short scaled muzzle, two curved horns and two leathery wings folded against its back, knee-high, slender and covered in smooth midnight-scaled hide. A single sapphire feather rests on its crown");
   assert.match(is.sahne_promptlari[0], /the crystal fragment, a pale teal translucent shard, palm-sized\. The dragon grips the crystal fragment, claws digging into the cold basalt\. Its amber eye narrows, nostrils quivering/);
   assert.match(is.sahne_promptlari[1], /The dragon hovers above the doorway\. /);
   assert.match(is.sahne_promptlari[1], /camera pulls back\. /);
@@ -966,7 +966,7 @@ test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async ()
 
 test("duran kahraman hareketsiz sayılır, adın içindeki fiil (dragon, building, hunter) onu hareketli göstermez", async () => {
   const son = async (cumle) => (await uret((p) => { p.sahneler[1].prompt = `${cumle} A cold wind moves over the wet stones. Medium profile shot, eye-level, slow push-in.`; })).son;
-  for (const c of ["The dragon hovers above the now-open doorway.", "It stands in front of the building.", "It waits beside the old hunter."]) assert.match(await son(c), /hareketsiz sahne/, c);
+  for (const c of ["The dragon hovers above the now-open doorway.", "It stands in front of the building.", "It waits beside the old hunter.", "It stares at the descending line, eye narrowing against the swirling snow.", "It looks upward toward the climbing rope."]) assert.match(await son(c), /hareketsiz sahne/, c);
   for (const c of ["It stands and drags the stone lid aside.", "It hovers, wings flapping hard against the wind.", "It stands building a raft from logs."]) assert.doesNotMatch(await son(c), /hareketsiz sahne/, c);
 });
 
