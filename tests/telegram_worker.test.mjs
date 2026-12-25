@@ -569,16 +569,35 @@ test("Video Motoru durumu nabızdan okunur, yeni podda yalnız 8080 açılır", 
   assert.ok(!("GROQ_API_KEY" in istek.env) && !y.kayit.runpod.some((g) => g.islem === "eski"));
 });
 
-test("RunPod'un yeni yolunda açılmakta olan pod açık sayılır; belleği yetmeyen eski makine başlatılmaz", async () => {
+test("RunPod'un yeni yolunda açılmakta olan pod açık sayılır; dar bellekli makine yalnız başkası yoksa kullanılır", async () => {
   const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
   const b = kur({ kv, pods: [{ ...acikPod, desiredStatus: "STARTING" }] });
   await b.dokun("/uret_baslat");
   assert.ok(!b.acti());
   assert.match(b.son().text, /zaten açık/);
-  for (const [memoryInGb, islemler] of [[44, ["ac"]], [50, ["surdur", "ac"]]]) {
-    const y = kur({ kv, pods: [{ ...acikPod, desiredStatus: "EXITED", memoryInGb }] });
+  // Dar bellekli makine son çaredir: önce 50 GB'lık yeni pod istenir, boşu yoksa duran 44 GB'lık açılır, o da yoksa sınırsız istenir.
+  const YOK = [400, "There are no longer any instances available with the requested specifications."];
+  const genisYok = { ac: (g) => (g.gpu.minRamPerGpu ? YOK : null) };
+  const durduran = { surdur: [400, "not enough free GPUs on the host machine"] };
+  const duran = (memoryInGb) => [{ ...acikPod, desiredStatus: "EXITED", memoryInGb }];
+  const yanitsiz = () => ({});
+  for (const [pods, runpodHata, islemler, mesaj, eskiYol] of [
+    [duran(44), {}, ["ac 50"], /Yeni A40 pod açıldı/],
+    [duran(50), { surdur: null }, ["surdur"], /Pod başlatıldı/],
+    [duran(50), durduran, ["surdur", "ac 50"], /Yeni A40 pod açıldı/],
+    [duran(44), { ...genisYok, surdur: null }, ["ac 50", "surdur"], /Pod başlatıldı[\s\S]*Belleği 44 GB/],
+    [duran(44), { ...genisYok, ...durduran }, ["ac 50", "surdur", "ac"], /Yeni A40 pod açıldı/],
+    [[], genisYok, ["ac 50", "ac"], /Yeni A40 pod açıldı/],
+    [[], { ac: YOK }, ["ac 50", "ac"], /boş A40 yok, birkaç dakika sonra/],
+    // Açılmış olabilecek podun üstüne sıradaki seçenek denenmez; başkasının duran podu hiç açılmaz.
+    [duran(44), { ...genisYok, surdur: [502, "bad gateway"] }, ["ac 50", "surdur"], /İkinci pod açmadım/, yanitsiz],
+    [duran(44), { ac: [502, "bad gateway"] }, ["ac 50"], /açılmış olabilir/],
+    [duran(44).map((p) => ({ ...p, name: "deneme4-bina-testi" })), { ...genisYok, surdur: null }, ["ac 50", "ac"], /Yeni A40 pod açıldı/],
+  ]) {
+    const y = kur({ kv, pods, runpodHata, ...(eskiYol && { eskiYol }) });
     await y.dokun("/uret_baslat");
-    assert.deepEqual(y.kayit.runpod.filter(podAcan).map((g) => g.islem), islemler);
+    assert.deepEqual(y.kayit.runpod.filter(podAcan).map((g) => [g.islem, g.govde.gpu?.minRamPerGpu].filter(Boolean).join(" ")), islemler);
+    assert.match(y.son().text, mesaj);
   }
 });
 
@@ -609,9 +628,10 @@ test("yeni yol isteği reddederse eski yol iş görür; pod açılmış olabilec
   await d.dokun("/uret_baslat");
   assert.ok(!d.kayit.runpod.some((g) => g.islem === "ac"));
   assert.match(d.son().text, /İkinci pod açmadım/);
-  const bos = kur({ kv, runpodHata: { ac: [400, "There are no longer any instances available with the requested specifications."] }, eskiYol: () => ({ errors: [{ message: "There are no longer any instances available" }] }) });
+  // Boş makine yanıtı eski yoldan gelirse de sınırsız bir kez denenir.
+  const bos = kur({ kv, runpodHata: { ac: yetkisiz }, eskiYol: ({ variables }) => (variables?.input?.minMemoryInGb ? { errors: [{ message: "There are no instances currently available" }] } : eskiYol({ query: "podFindAndDeploy" })) });
   await bos.dokun("/uret_baslat");
-  assert.match(bos.son().text, /50 GB bellekli boş A40 yok/);
+  assert.match(bos.son().text, /eski1/);
   // Yalnız bakiye okunamıyorsa podlar yine yönetilir.
   const e = kur({ kv, eskiYol: () => ({}), runpodHata: { billing: yetkisiz } });
   await e.dokun("/uret_baslat");
