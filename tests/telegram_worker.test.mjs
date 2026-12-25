@@ -1042,6 +1042,19 @@ test("başka yerde geçen sahnede ana mekânın kapısı ve adı yazılmayan şe
   assert.match(deniz.is.sahne_promptlari[1], /below the beach, under a dark navy night sky\./);
 });
 
+test("ağır çekim ve hızlandırma sözü sahneden çıkar, konu isterse kalır", async () => {
+  // Yerelde yazılan finalin gerçek kamera cümlesi: "Close-up of the splashing water, high-speed camera, tracking the spray."
+  const sahne = async (cumle, konu) => (await uret((p) => { p.sahneler[1].prompt = `${p.sahneler[1].prompt} ${cumle}`; }, konu)).is.sahne_promptlari[1];
+  for (const [once, sonra] of [["Water splashes over the stones, captured in ultra slow-motion.", /Water splashes over the stones\./], ["In slow motion, the drops scatter over the moss.", /The drops scatter over the moss\./]]) {
+    const x = await sahne(once);
+    assert.match(x, sonra);
+    assert.doesNotMatch(x, /slow-?\s?motion/i);
+  }
+  assert.match(await sahne("A high-speed train passes behind the trees."), /high-speed train/);
+  assert.match(await sahne("Water splashes in slow motion."), /Water splashes\./);
+  assert.match(await sahne("Water splashes in slow motion.", "Ağır çekim su damlası"), /in slow motion/);
+});
+
 test("tilki senaryosu: uğruna koşulan anne görünür, final ana mekânda kalır, donuk açılış ve tarife sızan talimat yakalanır", async () => {
   // Yerelde yazılan senaryonun gerçek konusu ve cümleleri.
   const TILKI = "A small fox kit with soft ginger fur, tiny white-tipped paws, large amber eyes and a bushy tail with a white tip";

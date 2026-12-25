@@ -624,7 +624,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, DURAGAN, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
   ].join("");
   let t = 7;
@@ -745,6 +745,21 @@ const INSAN = /(?<!\bger)(man|woman|men|women|boy|girl|child|kid|person|human|wa
 const INSAN_UZVU = /(?<!\bclock )\b(arms?|hands?|fingers?)\b(?!-)(?! of the clock)/i;
 // Görüntü modeli olumsuzu okumuyor: "no human hands" yazınca baykuşa el çizdi, hiç anılmayınca 4 denemede de doğru çizdi.
 const UZUV_YOK = /,?\s*(?:\b(?:and|with)\s+)?\b(?:no|without(?: any)?)\s+(?:(?:human|visible)\s+)*(?:arms?|hands?|fingers?)\b(?:\s*(?:,\s*(?:or|and|no)?|or|and|nor)\s*(?:(?:no|human|visible)\s+)*(?:arms?|hands?|fingers?)\b)*/gi;
+// Yerelde yazılan finalde "high-speed camera, tracking the spray" çıktı: model bunu ağır çekim diye çizer, videolar zaten ağır görünüyordu.
+// Konusunda ağır ya da hızlandırılmış çekim istenen video dokunulmadan kalır.
+const HIZ_SOZU = "(?:(?:ultra|extreme|dramatic|super)[- ])?(?:slow[- ]?mo(?:tion)?|bullet[- ]time|time[- ]?lapse|hyperlapse|high[- ]frame[- ]rate|(?:high|slow)[- ]speed(?=\\s+(?:camera|footage|photography|shot|capture|filming)))";
+const HIZ_ARACI = "(?:\\s+(?:camera|footage|photography|capture|filming|effect|style|shot|sequence))?\\b";
+const HIZ_FIILI = "(?:(?:captured|shot|filmed|shown|seen|recorded|rendered|unfolding|playing out)\\s+)?";
+const HIZ_KALIPLARI = [
+  [new RegExp(`(^|[.!?]\\s+)${HIZ_FIILI}(?:in|with|on|by|as)\\s+(?:an?\\s+)?${HIZ_SOZU}${HIZ_ARACI}[,\\s]*`, "gi"), "$1"], // "In slow motion, the drops ..."
+  [new RegExp(`,?\\s*\\b${HIZ_FIILI}(?:in|with|on|by|as)\\s+(?:an?\\s+)?${HIZ_SOZU}${HIZ_ARACI}`, "gi"), ""],
+  [new RegExp(`\\b${HIZ_SOZU}\\s+(?=(?:\\w+[- ])?(?:shot|close-?up|medium|wide|tracking|view|dolly|push|pan|macro|insert)\\b)`, "gi"), ""], // "A slow-motion close-up"
+  [new RegExp(`,?\\s*\\b${HIZ_SOZU}${HIZ_ARACI}`, "gi"), ""],
+  [/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase()],
+];
+const HIZ_KONUSU = /ağır çekim|yavaş çekim|hızlandırıl|time-?lapse|slow ?motion/;
+const HIZ_IZI = /mo(?:tion)?\b|speed|lapse|bullet|frame[- ]rate/i; // kalıplar yalnız gerekince çalışır
+const gercekHiz = (metin, konu = "") => (!HIZ_IZI.test(metin) || HIZ_KONUSU.test(String(konu).toLocaleLowerCase("tr")) ? metin : HIZ_KALIPLARI.reduce((x, [r, y]) => x.replace(r, y), metin));
 const uzuvsuz = (metin) => metin.replace(UZUV_YOK, "").replace(/\s+([,.;])/g, "$1").trim();
 // "muscular body" ve "bronze armor plates" yazınca kartal, insan gövdeli ve kollu bir yaratık çizildi (0sv9t17v videosu).
 const KUS = new RegExp(`\\b(${KUS_ADLARI})s?\\b`, "i");
@@ -1689,6 +1704,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     .map((x) => ({ seslendirme: buyukI(tekSatir(x?.seslendirme)), prompt: suz(esitle(boyaCevir(adsiz(kisa(x?.prompt), ad, tarif))).replaceAll("|||", " ")), yer: x?.yer && esitle(renkleriAdla(tekSatir(x.yer))), ara: esitle(adsiz(tekSatir(x?.ara), ad, tarif)) }))
     // Model ara planı sahne promptunun sonuna da yazabiliyor: sahne iki ayrı çekim gibi çizilir.
     .map((x) => ({ ...x, prompt: cumlele(x.prompt).filter((c, i) => !i || !(/\bmacro insert shot\b/i.test(c) || (c.length > 20 && x.ara.includes(c.replace(/[.!?\s]+$/, ""))))).join(" ") }))
+    .map((x) => ({ ...x, ara: gercekHiz(x.ara, konu), prompt: gercekHiz(x.prompt, konu) }))
     .map((x) => ({ ...x, prompt: tekOlcek(cekimiNetle(hayvan ? uzaktanTutsun(belsiz(uzuvsuz(biyiksiz(soyunan && !p?.ikinci?.ad ? giysisiz(x.prompt, tarif) : x.prompt, tarif)))) : x.prompt)) }))
     .map((x) => ({ ...x, prompt: tekVakit(cumleAt(x.prompt, vakitsiz), vakit) }))
     .map((x) => {
