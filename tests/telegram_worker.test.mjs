@@ -2198,6 +2198,27 @@ test("editör aday numarasını karıştırsa da tarz ve süre, düzelttiği cü
   assert.deepEqual([tarz, sure], ["korku", 30]);
 });
 
+test("başka bölgenin eski kopyası geri yazılsa da aynı hazır senaryo ikinci kez verilmez", async () => {
+  const b = hazirKur();
+  await zaman(b);
+  const eski = b.store.get("hazir_rastgele");
+  await b.dokun("/uret_rastgele");
+  b.store.set("hazir_rastgele", eski);
+  const once = b.kayit.groq.length;
+  await b.dokun("/uret_rastgele");
+  assert.ok(b.kayit.groq.slice(once).some(kararIstegi));
+  b.store.set("hazir_rastgele", eski);
+  assert.equal((await (await worker.fetch(new Request("https://w/saglik"), b.env, {})).json()).hazir_senaryo, 0);
+});
+
+test("okunacak yazıya dayanan konu hazırlıkta editöre gösterilmez", async () => {
+  const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç postacı, fırtınada uçan mektubu yakalayıp yazısı silinmeden dedesine okumaya koşar", 10), aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 5)] } : juriIstegi(g) ? JURI : paket(6)) });
+  await zaman(b);
+  const juri = b.kayit.groq.find(juriIstegi).messages[1].content;
+  assert.match(juri, /1 konu adayı/);
+  assert.doesNotMatch(juri, /mektubu/);
+});
+
 test("ayarı, biçimi ya da kuralları değişen hazır senaryo olduğu gibi kullanılmaz", async () => {
   const hazirla = async (degistir) => {
     const b = hazirKur();

@@ -601,17 +601,22 @@ async function kararVer(env, butce, yayin, iz = []) {
       `Şu eski konulara benzemesin:\n${gecmis.slice(-25).join("\n") || "-"}\n\nJSON: {"adaylar":[...]}`,
     { maxTokens: 1600, temperature: 1, butce, iz, modeller: butce > SABIR_MS ? ["openai/gpt-oss-120b", CF_GEMMA, "qwen/qwen3.8-27b"] : KONU_MODELLER, gecerli: yeniAdaylar }
   );
-  const toplam = (a) => KARAR_PUANLARI.reduce((t, k) => t + (Number(a?.puan?.[k]) || 0), 0) - (COK_KULLANILAN.test(a.fikir) ? 15 : 0) - (OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr")) ? 15 : 0);
+  const kalip = (a) => COK_KULLANILAN.test(a.fikir);
+  const okunur = (a) => OKUNAN_KONU.test(a.fikir.toLocaleLowerCase("tr"));
+  const toplam = (a) => KARAR_PUANLARI.reduce((t, k) => t + (Number(a?.puan?.[k]) || 0), 0) - (kalip(a) ? 15 : 0) - (okunur(a) ? 15 : 0);
   let secilen = (adaylar || []).sort((a, b) => toplam(b) - toplam(a))[0];
   if (butce > SABIR_MS) {
-    const juri = secilen && (await konuJurisi(env, adaylar, butce, iz));
+    // Yazısı okunmadan anlaşılmayan konu videoda çekilemez: editöre hiç gösterilmez. Yıpranmış kalıbı editör yeniden yazabilir.
+    const uygun = (adaylar || []).filter((a) => !okunur(a));
+    const juri = uygun.length ? await konuJurisi(env, uygun, butce, iz) : null;
     if (!juri?.secim) return null; // zamanlayıcının acelesi yok: sağlam konu çıkmadıysa sonraki turda yenisi aranır
     // Editör numarayı karıştırabiliyor (gerçek model "3" deyip dördüncüyü düzeltti): tarzı ve süresi, cümlesine en çok benzeyen adaydan alınır.
     const kok = (x) => new Set((x.toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
     const son = kok(juri.fikir);
     const benzer = (a) => [...kok(a.fikir)].filter((k) => son.has(k)).length;
-    const numarali = adaylar[juri.secim - 1];
-    secilen = { ...adaylar.reduce((en, a) => (benzer(a) > benzer(en) ? a : en), numarali), fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
+    const numarali = uygun[juri.secim - 1];
+    secilen = { ...uygun.reduce((en, a) => (benzer(a) > benzer(en) ? a : en), numarali), fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
+    if (kalip(secilen) || okunur(secilen)) return null;
   }
   if (!secilen) {
     const [f] = await fikirUret({ ...env, GROQ_API_KEY: "" }, "", 1, 15);
@@ -633,16 +638,30 @@ async function kararVer(env, butce, yayin, iz = []) {
 // Rastgele'nin senaryosu önceden hazırlanır. Düğmeye basılınca yazılan senaryo 25 saniyeye ve Groq'un dakikalık hakkına sığmak zorundaydı:
 // konuyu en zayıf model seçiyor, düzeltme turları yarım kalıyordu. Zamanlayıcı acele etmeden yazar, basınca en kusursuzu hemen gelir.
 const HAZIR_ADET = 3;
-// Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.000, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe de pay kalır.
-const HAZIR_GUNLUK_DENEME = 9;
+// Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.000, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
+// ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
+const HAZIR_GUNLUK_DENEME = 7;
 const HAZIR_OMUR_MS = 7 * GUN_MS;
 const hazirOku = async (env) => {
-  const h = await kvGet(env, "hazir_rastgele", null, "json");
+  const [h, verilen] = await Promise.all([kvGet(env, "hazir_rastgele", null, "json"), kvGet(env, "hazir_verilen", [], "json")]);
   const kod = kodIzi();
-  // Kurallar değişince eski kurallarla yazılmış senaryo kullanılmaz.
-  return { gun: "", deneme: 0, son: "", ...h, liste: (h?.liste || []).filter((x) => x.kod === kod && Date.now() - x.ts < HAZIR_OMUR_MS) };
+  // Kurallar değişince eski kurallarla yazılmış senaryo kullanılmaz. KV başka bölgede bir dakika eski kalabilir: zamanlayıcının
+  // geri yazdığı eski listeden aynı senaryo ikinci kez verilmesin.
+  return { gun: "", deneme: 0, son: "", ...h, verilen, liste: (h?.liste || []).filter((x) => x.kod === kod && Date.now() - x.ts < HAZIR_OMUR_MS && !verilen.includes(x.ts)) };
 };
-const kodIzi = () => [...`${paketDogrula}${hikayeIstegi}${goruntuIstegi}${YONETMEN}${SENARIST}`].reduce((t, c) => (Math.imul(t, 31) + c.charCodeAt(0)) | 0, 7).toString(36);
+// Senaryoyu biçimleyen bütün kurallar. Bir kez hesaplanır: ücretsiz planda isteğin işlemci hakkı 10 ms.
+let kodIziHafiza = "";
+const kodIzi = () => {
+  if (kodIziHafiza) return kodIziHafiza;
+  const kurallar = [
+    paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, sozleriDuzelt, sesKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
+    sahnePromptu, yerleriKur, tarifKisalt, araPlanlari, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, HAYVAN, hayvanMi, hayvanYapar,
+    ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, giysiDuzelt, sigdir, tarifiKisa, zamiri,
+  ].join("");
+  let t = 7;
+  for (let i = 0; i < kurallar.length; i++) t = (Math.imul(t, 31) + kurallar.charCodeAt(i)) | 0;
+  return (kodIziHafiza = t.toString(36));
+};
 // Senaryoyu değiştiren ayarlar; biri farklıysa hazır senaryonun yalnız konusu kullanılır.
 const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.sahne, ayar.karakter || "", sabitTon(ayar), ayar.kurgu || ""]);
 const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
@@ -651,8 +670,10 @@ async function hazirKarar(env, yayin) {
   const h = await hazirOku(env);
   const [x] = h.liste.filter((k) => k.karar.yayin === yayin).sort((a, b) => a.paket.kusurlar.length - b.paket.kusurlar.length || a.ts - b.ts);
   if (!x) return null;
+  const { verilen, ...kalan } = h;
   try {
-    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ ...h, liste: h.liste.filter((k) => k !== x) }));
+    await env.CHAT_MEMORY.put("hazir_verilen", JSON.stringify([...verilen, x.ts].slice(-20)));
+    await env.CHAT_MEMORY.put("hazir_rastgele", JSON.stringify({ ...kalan, liste: h.liste.filter((k) => k !== x) }));
   } catch {
     return null; // listeden düşülemeyen senaryo ikinci kez gelirdi
   }
