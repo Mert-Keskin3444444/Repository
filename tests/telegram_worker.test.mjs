@@ -2297,25 +2297,86 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   assert.equal(c.kayit.groq[0].model, "openai/gpt-oss-120b");
 });
 
-test("hazırlıkta görüntü kusuru kalırsa ikinci bir editör bakar; dolan hakkın sebebi izde görünür, hesap numarası görünmez", async () => {
-  const kedi = (el) => { const p = { ...paket(6), karakter: "A small orange tabby cat with green eyes, a torn left ear and a frayed red wool scarf" }; if (el) p.sahneler[1].prompt = `The left hand grips the door ring. ${p.sahneler[1].prompt}`; return p; };
-  const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Turuncu kedi kopan halata dişleriyle asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : kedi(true)) });
-  const editorler = [];
-  b.env.AI = { run: async (model, istek) => {
-    const e = istek.messages[0].content.includes("devamlılık");
-    if (e) editorler.push([model.split("/").at(-1), istek.messages[1].content.includes("hayvanda insan uzvu")]);
-    const c = istek.messages[1].content.includes("Aynı konudan iki hikâye") ? { secim: 1 } : juriIstegi(istek) ? JURI : kedi(!(e && model.includes("gemma")));
-    return { choices: [{ message: { content: JSON.stringify(c) } }], usage: { completion_tokens: 6100 } };
-  } };
+// Kahramanı kedi olan paket: 2. sahnede insan eli var.
+const kedi = (el = true) => {
+  const p = { ...paket(6), karakter: "A small orange tabby cat with green eyes, a torn left ear and a frayed red wool scarf" };
+  if (el) p.sahneler[1].prompt = `The left hand grips the door ring. ${p.sahneler[1].prompt}`;
+  return p;
+};
+const kisaTur = (g) => g.messages[1].content.includes("Görüntü tarifleri:");
+
+test("kalan görüntü kusuru için yalnız kusurlu sahne, sahne numarası ve tutan sözcükle yeniden yazdırılır", async () => {
+  const temiz = kedi(false).sahneler[1].prompt;
+  const b = kur({ groq: (g) => (kisaTur(g) ? { sahneler: [{ no: 2, yer: "", prompt: `It hooks one paw through the door ring. ${temiz}` }] } : kedi()) });
+  await b.dokun("/uret kapı");
+  const istek = b.kayit.groq.find(kisaTur).messages[1].content;
+  assert.match(istek, /- 2\. sahne \("hand"\): hayvanda insan uzvu\. Çözüm: paw/);
+  const { sahneler } = JSON.parse(istek.match(/tarifleri:\n(.+)\n/)[1]);
+  assert.deepEqual(sahneler.map((x) => x.no), [2]);
+  assert.match(istek, /Öteki sahnelerin başı[^\n]*\n1\. /);
+  const [is] = b.kuyruk();
+  assert.doesNotMatch(is.kusurlar.join(), /insan uzvu/);
+  assert.match(is.sahne_promptlari[1], /It hooks one paw through the door ring/);
+  assert.equal(is.seslendirmeler[1], kedi().sahneler[1].seslendirme);
+  assert.ok(!("nerede" in is));
+  // Kusuru gidermeyen yanıt paketi değiştirmez, izde sebebi yazar.
+  const c = kur({ groq: (g) => (kisaTur(g) ? { sahneler: [{ no: 2, prompt: `Its hand opens the heavy door. ${temiz}` }] } : kedi()) });
+  await c.dokun("/uret kapı");
+  assert.match(c.kuyruk()[0].kusurlar.join(), /hayvanda insan uzvu/);
+  assert.match(c.kuyruk()[0].ai_izi, /düzeltme geçmedi: .*hayvanda insan uzvu/);
+});
+
+test("ilk sahnedeki yer kusuru dunya'dan giderilir: o sahnenin yer alanı okunmaz", async () => {
+  const p = paket(3);
+  p.sahneler[0].prompt = `It climbs a ladder under the low ceiling. ${p.sahneler[0].prompt}`;
+  const b = kur({ groq: (g) => (kisaTur(g) ? { sahneler: [], dunya: "Interior of an old stone mill with a low beamed ceiling, one round moss-covered stone door on the right, warm amber light" } : p) });
+  await b.dokun("/uret kapı");
+  const istek = b.kayit.groq.find(kisaTur).messages[1].content;
+  assert.match(istek, /- 1\. sahne \("ceiling"\): sahne iç mekânda/);
+  assert.match(istek, /1\. sahne her zaman dunya'nın anlattığı yerde geçer/);
+  assert.match(istek, /değiştirdiysen "karakter", "dunya"/);
+  assert.doesNotMatch(b.kuyruk()[0].kusurlar.join(), /iç mekânda/);
+});
+
+test("editör görüntüyü düzeltirken sözü bozarsa görüntüsü alınır, sözler eskisi gibi kalır", async () => {
+  const bozuk = kedi(false);
+  bozuk.sahneler.forEach((x) => { x.seslendirme = "Kısa söz."; });
+  const b = kur({ groq: (g) => (g.messages[0].content.includes("devamlılık") ? bozuk : kedi()) });
+  await b.dokun("/uret kapı");
+  const [is] = b.kuyruk();
+  assert.doesNotMatch(is.kusurlar.join(), /insan uzvu/);
+  assert.deepEqual(is.seslendirmeler, kedi().sahneler.slice(0, 3).map((x) => x.seslendirme));
+});
+
+test("hazırlıkta dolan hakkın sebebi izde görünür, hesap numarası görünmez; beklemekle geçmeyecek istek beklenmez", async () => {
+  const red = (neden, bekle) => new Response(JSON.stringify({ error: { message: `Rate limit reached for model \`x\` in organization \`org_gizli\` on ${neden}. Please try again`, code: "rate_limit_exceeded" } }), { status: 429, headers: { "retry-after": bekle } });
+  const b = hazirKur();
   const asil = globalThis.fetch;
-  let dolu = 1;
-  const govde = JSON.stringify({ error: { message: "Rate limit reached for model `x` in organization `org_gizli` on tokens per day (TPD): Limit 200000, Used 199000, Requested 7900. Please try again", code: "rate_limit_exceeded" } });
-  globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response(govde, { status: 429, headers: { "retry-after": "900" } }) : asil(url, init));
+  // Bekleme süresi 60 sn: beklenseydi test o kadar sürerdi.
+  const yanitlar = [red("output tokens per minute (OTPM): Limit 1000, Requested 1433", "60"), red("tokens per day (TPD): Limit 200000, Used 199000, Requested 7900", "900")];
+  globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && yanitlar.length ? yanitlar.shift() : asil(url, init));
+  const once = Date.now();
   await zaman(b);
-  assert.deepEqual(editorler, [["gpt-oss-120b", true], ["gemma-4-26b-a4b-it", true]]);
-  assert.doesNotMatch(havuz(b).liste[0].paket.kusurlar.join(), /insan uzvu/);
-  assert.match(havuz(b).son, /gpt-oss-120b [\d.]+sn hata 429 \(TPD\): Limit 200000, Used 199000, Requested 7900; .*gpt-oss-120b [\d.]+sn tamam 6100t/);
+  assert.ok(Date.now() - once < 20000);
+  assert.match(havuz(b).son, /hata 429 \(OTPM\): Limit 1000, Requested 1433; .*hata 429 \(TPD\): Limit 200000, Used 199000, Requested 7900/);
   assert.doesNotMatch(havuz(b).son, /org_/);
+});
+
+test("dışarıda geçen \"corridor of trees\" ve \"toward the attic hatch\" iç mekân sayılmaz; tarif zamire inerken cümle bozulmaz", async () => {
+  const K = "a tall gaunt man in his late forties with pale blue eyes, short grey hair, a heavy navy blue raincoat and brown leather boots";
+  const yaz = async (cumle) => {
+    const { is } = await uret((p) => { p.karakter = "A" + K.slice(1); p.sahneler[1].prompt = `He runs hard along the path. ${cumle} ${p.sahneler[1].prompt}`; });
+    return is;
+  };
+  const ic = /iç mekânda/;
+  assert.doesNotMatch((await yaz("The corridor of trees closes above him.")).kusurlar.join(), ic);
+  assert.doesNotMatch((await yaz("He climbs toward the attic hatch.")).kusurlar.join(), ic);
+  assert.match((await yaz("The low ceiling drips above him.")).kusurlar.join(), ic);
+  for (const [cumle, sonuc] of [
+    [`Suddenly ${K} slips on the moss.`, /Suddenly he slips on the moss/], [`Behind the crates ${K} crouches low.`, /Behind the crates he crouches low/],
+    [`The dog and ${K} run together.`, /The dog and he run together/], [`The heavy rope drags ${K} towards the gate.`, /drags him towards the gate/],
+    [`The wind hits ${K}, and the gate slams shut.`, /hits him, and the gate slams shut/], [`Behind ${K} stands a grey wall.`, /Behind him stands a grey wall/],
+  ]) assert.match((await yaz(cumle)).sahne_promptlari[1], sonuc);
 });
 
 test("kullanıcının kendi yazdığı konu da hatırlanır", async () => {
