@@ -437,10 +437,10 @@ async function yenidenYaz(o, id, istek = "") {
   const sabit = await sabitNotu(o, is);
   if (sabit) return isKarti(o, id, sabit);
   const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
-  await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null], []);
+  await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null, o.env.YAZIM_NOTU?.trim()], []);
   const sonuc = await yeniSenaryo(o, is, tumIstek);
   if (!sonuc) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
-  // Yazım yarım dakika sürer: bu arada pod işi üretmeye başladıysa video eski senaryoyla çıkar, kayıt da öyle kalmalı.
+  // Yazım dakikalar sürebilir: bu arada pod işi üretmeye başladıysa video eski senaryoyla çıkar, kayıt da öyle kalmalı.
   if (uretilenMi(await oku(o, "uretim_durum"), id)) return isKarti(o, id, URETIM_NOTU);
   const { yeni, dizi } = sonuc;
   const var_ = await isDegistir(o, id, (_, kuyruk, i) => void (kuyruk[i] = yeni));

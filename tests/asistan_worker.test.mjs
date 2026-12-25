@@ -4,9 +4,10 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { asistanZamanlayici } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
-const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const { default: worker, SenaryoYazari, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const VID = "abcdefghijk";
 const is = (id, ek = {}) => ({ id, konu: `Konu ${id}`, tarz: "anime", baslik: `Başlık ${id}`, aciklama: "A", etiketler: ["a"], ilk_yorum: "Y", sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 10, sahneler: 2, cozunurluk: "720p60", tts: "oto", yayin_turu: "short", ...ek });
@@ -179,6 +180,26 @@ test("birden çok video: biri hemen, kalanı zamanlayıcıda yazılır; hiçbiri
   await asistanZamanlayici({ env, chatId: "42", a }, async () => {});
   assert.ok(!b.store.has("asistan_bekleyen"));
   assert.ok(b.zararsiz());
+});
+
+test("yazar nesnesiyle: ilk video sohbeti bekletmez, kalanı tek tek kendi süresinde yazılır, düzeltme aynı işi değiştirir", async () => {
+  const v = (konu) => ({ is: "video_ekle", konu, sure: 10 });
+  const b = kur({ yanitlar: [yap(v("Bir"), v("İki"), v("Üç")), (g) => yap({ is: "senaryo_degistir", id: JSON.stringify(g).match(/(\w{8}) Bir[^"]*yazılıyor/)[1], metin: "gece olsun" })] });
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  await b.yaz("bana üç tane video hazırla hadi");
+  assert.deepEqual([b.kuyruk().length, b.kayit.senaryo.length, b.json("asistan_bekleyen").length], [0, 0, 2]);
+  await b.yaz("birinci gece geçsin kanka");
+  await b.env.YAZAR.calistir(); // eski ve yeni sürüm art arda yazılır, yalnız yenisi kalır
+  assert.deepEqual(b.kuyruk().map((k) => [k.konu, k.istek]), [["Bir", "gece olsun"]]);
+  assert.deepEqual(b.json("asistan_yazilan"), []);
+  assert.match(b.metinler(), /Özenle yazılıyor/);
+  await worker.scheduled({}, b.env);
+  await b.env.YAZAR.calistir();
+  assert.deepEqual(b.kuyruk().map((k) => k.konu), ["Bir", "İki", "Üç"]);
+  const saglik = await (await worker.fetch(new Request("https://w/saglik"), b.env)).json();
+  assert.deepEqual([saglik.yazar, saglik.ortak], [new Date().toISOString().slice(0, 10), true]);
+  assert.ok(!b.store.has("asistan_bekleyen") && b.zararsiz());
 });
 
 test("senaryo yazılamazsa kuyruğa girmez, Tekrar Dene aynı isteği sürdürür", async () => {

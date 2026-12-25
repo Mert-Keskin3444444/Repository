@@ -16,8 +16,71 @@ async function sabirla(yaz) {
   }
 }
 
+/**
+ * KV'nin yazdığı değer başka bölgede bir dakika eski okunabilir. Kuyruğa bot, site, zamanlayıcı ve senaryo yazarı (SenaryoYazari) ayrı
+ * bölgelerden yazar: yeni iş "kuyruk boş" görünür, eski listeyi geri yazan onu silerdi. Okunup üstüne yazılan bu listelerin aslı tek
+ * yerdeki OrtakDeger nesnesindedir; KV'deki kopya, nesneye ulaşılamadığında ve listenin nesneye daha hiç yazılmadığı ilk günde okunur.
+ */
+const ORTAK = new Set(["uret_kuyruk", "uret_biten", "uret_yenilenen", "asistan_bekleyen", "diziler", "secimler", "hazir_rastgele", "hazir_verilen"]);
+
+/** Durable Object: 200 değer, 204 silinmiş, 404 hiç yazılmamış. */
+export class OrtakDeger {
+  constructor(durum) {
+    this.kayit = durum.storage;
+  }
+
+  async fetch(istek) {
+    const ad = new URL(istek.url).pathname.slice(1);
+    if (istek.method !== "GET") {
+      await this.kayit.put(ad, istek.method === "PUT" ? await istek.text() : null);
+      return new Response("ok");
+    }
+    const deger = await this.kayit.get(ad);
+    return deger === undefined ? new Response("", { status: 404 }) : deger === null ? new Response(null, { status: 204 }) : new Response(deger);
+  }
+}
+
+async function ortagaSor(env, ad, istek) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await env.ORTAK.get(env.ORTAK.idFromName("ortak")).fetch(`https://ortak/${ad}`, istek);
+      if (r.ok || r.status === 404) return r;
+      throw new Error(`ortak kayıt ${r.status}`);
+    } catch (h) {
+      if (i >= 3) throw h;
+      await new Promise((r) => setTimeout(r, 200 * i));
+    }
+  }
+}
+
+/** /saglik için: ortak kayıt yanıt veriyor mu. */
+export const ortakCalisiyor = async (env) => Boolean(env.ORTAK) && ortagaSor(env, "saglik").then(() => true, () => false);
+
 export function dayanikliKv(env) {
   const kv = env.CHAT_MEMORY;
   if (!kv) return env;
-  return { ...env, CHAT_MEMORY: { get: (...a) => kv.get(...a), put: (...a) => sabirla(() => kv.put(...a)), delete: (...a) => sabirla(() => kv.delete(...a)) } };
+  const ortak = (ad) => env.ORTAK && ORTAK.has(ad);
+  return {
+    ...env,
+    CHAT_MEMORY: {
+      get: async (ad, tur) => {
+        const r = ortak(ad) ? await ortagaSor(env, ad).catch(() => null) : null;
+        if (!r || r.status === 404) return kv.get(ad, tur);
+        if (r.status === 204) return null;
+        const metin = await r.text();
+        return (tur?.type || tur) === "json" ? JSON.parse(metin) : metin;
+      },
+      // Asıl kayıt yazılamazsa hata verilir; kopyası yazılamazsa iş yine tamamdır.
+      put: async (ad, deger, ek) => {
+        if (!ortak(ad)) return sabirla(() => kv.put(ad, deger, ek));
+        await ortagaSor(env, ad, { method: "PUT", body: deger });
+        await sabirla(() => kv.put(ad, deger, ek)).catch(() => {});
+      },
+      delete: async (ad) => {
+        if (!ortak(ad)) return sabirla(() => kv.delete(ad));
+        await ortagaSor(env, ad, { method: "DELETE" });
+        await sabirla(() => kv.delete(ad)).catch(() => {});
+      },
+    },
+  };
 }
