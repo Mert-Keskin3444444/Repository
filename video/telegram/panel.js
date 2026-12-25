@@ -467,13 +467,11 @@ export async function kusurluyuYenile(o, kuyruk) {
   const sonuc = await yeniSenaryo(o, is, is.istek, { butce: SON_YAZIM_MS, yerine: is.baslik }).catch(() => null);
   if (!sonuc || yuk(sonuc.yeni) >= yuk(is)) return kuyruk;
   const { yeni, dizi } = sonuc;
-  let son = null;
-  await isDegistir(o, is.id, (simdi, liste, i) => {
-    if (JSON.stringify(simdi) !== JSON.stringify(is)) return false; // yazılırken elle değiştirildi
-    liste[i] = yeni;
-    son = liste;
-  });
-  if (!son) return o.a.kuyrukOku(o.env);
+  // Kuyruğu pod yazmaz: KV onun bölgesinde 60 sn eski kalır, bu 40 saniyede eklenen iş silinir, silinen iş geri gelirdi. Yenisi ayrı anahtara
+  // yazılır, kuyrukOku eskisinin yerine koyar.
+  await yaz(o, "uret_yenilenen", { eski: JSON.stringify(is), is: yeni });
+  const son = await o.a.kuyrukOku(o.env);
+  if (JSON.stringify(son.find((x) => x.id === yeni.id)) !== JSON.stringify(yeni)) return son; // yazılırken elle değiştirildi ya da silindi
   if (dizi) await diziyiYenile(o, yeni);
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,

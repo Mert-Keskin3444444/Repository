@@ -509,7 +509,7 @@ test("ağır kusurla kuyruğa giren senaryo, pod almadan hemen önce bir kez yen
   const [is] = (await b.api("/kuyruk_api")).queue;
   assert.deepEqual([is.id, is.konu, is.kusurlar], [eski.id, eski.konu, []]);
   assert.notDeepEqual(is.sahne_promptlari, eski.sahne_promptlari);
-  assert.deepEqual(b.kuyruk(), [is]);
+  assert.deepEqual(b.kuyruk(), [eski]); // kuyruğu pod yazmaz, yenisi okunurken yerine konur
   assert.match(b.son().text, /üretimden hemen önce yeniden yazdım/);
   const sayi = b.kayit.groq.length;
   assert.deepEqual((await b.api("/kuyruk_api")).queue, [is]);
@@ -536,6 +536,25 @@ test("ağır kusurla kuyruğa giren senaryo, pod almadan hemen önce bir kez yen
     degis(k.b, k.eski);
     assert.deepEqual((await k.b.api("/kuyruk_api")).queue[0].sahne_promptlari, k.eski.sahne_promptlari, ad);
     assert.equal(k.b.kayit.groq.length, 0, ad);
+  }
+  // Podun bölgesi kuyruğu 60 sn önbellekten okur: yazım sürerken Mert'in eklediği iş silinmez, sildiği geri gelmez, değiştirdiği başlık kalır.
+  for (const [degis, eskisiKalir] of [
+    [(is) => [is, { ...is, id: "yeni1", baslik: "Sonradan Eklenen" }], false],
+    [() => [], false],
+    [(is) => [{ ...is, baslik: "Mert'in Başlığı", elle: true }], true],
+  ]) {
+    const k = await hazirla(() => { k.b.store.set("uret_kuyruk", JSON.stringify(degis(k.eski))); return paket(3); });
+    const { get, put } = k.b.env.CHAT_MEMORY;
+    const bellek = new Map();
+    k.b.env.CHAT_MEMORY.get = async (a, o) => (bellek.has(a) || bellek.set(a, await get(a)), (o?.type || o) === "json" ? JSON.parse(bellek.get(a)) : bellek.get(a));
+    k.b.env.CHAT_MEMORY.put = async (a, v) => (bellek.set(a, v), put(a, v));
+    await k.b.api("/kuyruk_api");
+    Object.assign(k.b.env.CHAT_MEMORY, { get, put });
+    assert.ok(k.b.kayit.groq.length);
+    assert.deepEqual(k.b.kuyruk(), degis(k.eski));
+    const { queue } = await k.b.api("/kuyruk_api");
+    assert.deepEqual(queue.map((x) => x.baslik).slice(1), degis(k.eski).map((x) => x.baslik).slice(1));
+    assert.equal(Boolean(queue[0]?.kusurlar.length), eskisiKalir);
   }
   // Yazılırken Mert işi sildiyse geri gelmez.
   const s = await hazirla(() => { s.b.store.set("uret_kuyruk", "[]"); return paket(3); });

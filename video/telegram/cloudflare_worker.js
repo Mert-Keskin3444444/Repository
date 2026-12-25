@@ -172,8 +172,10 @@ async function yayinModu(env) {
 
 async function kuyrukOku(env) {
   // Okuma hatası "kuyruk boş" sayılmaz: yoksa bekleyen işlerin üstüne yazılır ve pod iş varken kapanır.
-  const [k, biten] = await Promise.all([env.CHAT_MEMORY.get("uret_kuyruk", { type: "json" }), env.CHAT_MEMORY.get("uret_biten", { type: "json" })]);
-  return Array.isArray(k) ? k.filter((x) => !(biten || []).includes(String(x.id))) : [];
+  const [k, biten, yenilenen] = await Promise.all(["uret_kuyruk", "uret_biten", "uret_yenilenen"].map((a) => env.CHAT_MEMORY.get(a, { type: "json" })));
+  if (!Array.isArray(k)) return [];
+  // Podun yenilediği iş yalnız eskisi hiç değişmediyse yerine geçer: Mert o sırada başlığını değiştirdiyse onunki kalır.
+  return k.filter((x) => !(biten || []).includes(String(x.id))).map((x) => (yenilenen && x.id === yenilenen.is.id && JSON.stringify(x) === yenilenen.eski ? yenilenen.is : x));
 }
 
 // Pod biten işi kuyruğa yazarak silmez: KV başka bölgede 60 sn eski kalabilir, o sırada eklenen iş ezilirdi.
