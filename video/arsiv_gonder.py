@@ -5,6 +5,7 @@ sınırlıdır; gönderilemeyen video ağ diskinde kalır ve sonraki açılışt
 """
 from __future__ import annotations
 
+import base64
 import glob
 import hashlib
 import json
@@ -89,6 +90,11 @@ def gonder(yol: str, bitis: float) -> None:
             bilgi["notlar"] = json.load(f)
     except (OSError, ValueError):
         pass
+    try:
+        with open(yol + ".sesler.json", encoding="utf-8") as f:
+            bilgi["klip_sesleri"] = json.load(f)
+    except (OSError, ValueError):
+        pass
     _istek(kimlik, "POST", json.dumps(bilgi).encode(), bitis - time.time())
     with open(kaynak, "rb") as f:
         for no in range(bilgi["parca"]):
@@ -105,6 +111,27 @@ def not_birak(yol: str, bilgi: dict) -> None:
             json.dump(bilgi, f, ensure_ascii=False)
     except (OSError, TypeError) as exc:
         print(f"[arsiv] not yazılamadı: {type(exc).__name__}", flush=True)
+
+
+def sesleri_sakla(yol: str, parcalar: list[str]) -> None:
+    """Görüntü modelinin parçalarla birlikte ürettiği sesler (videoya girmez) silinmeden küçültülüp videonun yanına yazılır; arşive onunla
+    gider. Ayak ve olay seslerinin görüntüye oturup oturmadığı bunlarla ölçülür, yoksa her deneme için pod açmak gerekir."""
+    sesler = {}
+    for i, p in enumerate(q for q in parcalar if q.endswith(".mp4")):
+        if not os.path.isfile(p + ".ses.wav"):
+            continue
+        try:
+            opus = subprocess.run(["ffmpeg", "-v", "error", "-i", p + ".ses.wav", "-ac", "1", "-c:a", "libopus", "-b:a", "24k", "-f", "ogg", "-"],
+                                  capture_output=True, check=True, timeout=20).stdout
+            sesler[f"{i:02d}"] = base64.b64encode(opus).decode()
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"[arsiv] {i}. parçanın sesi saklanamadı: {type(exc).__name__}", flush=True)
+    if sesler:
+        try:
+            with open(yol + ".sesler.json", "w", encoding="utf-8") as f:
+                json.dump(sesler, f)
+        except OSError as exc:
+            print(f"[arsiv] sesler yazılamadı: {type(exc).__name__}", flush=True)
 
 
 def bekleyenleri_gonder() -> int:

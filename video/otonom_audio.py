@@ -343,7 +343,8 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
              parca_promptlari: list[str] = (), klipler: list[str] = ()) -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir.
-    klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak)."""
+    klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak); çarpan kapı, düşen taş,
+    çatlayan duvar ve kırılan camın sesi de (otonom_olay)."""
     import muzik_kutuphanesi as mk
     import sfx_miks as sm
 
@@ -376,6 +377,14 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         bilgi += f", ayak sesi: {ozet}" if ozet else ""
     except Exception as exc:        # ortam sesi gibi: hatası videoyu düşürmez
         bilgi += f", adım sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
+    try:
+        import otonom_olay
+        olay, ozet = otonom_olay.plan(list(parca_promptlari), list(klipler), yer.uzatma, PARCA_SN, lambda yol: (mk.oku(yol), SR))
+        if olay:
+            mix = mix + otonom_olay.iz(ses, olay, SR, mk.oku)
+        bilgi += f", olay sesi: {ozet}" if ozet else ""
+    except Exception as exc:
+        bilgi += f", olay sesi atlandı ({type(exc).__name__}: {str(exc)[:80]})"
     # Söz sürerken geçiş sesi konmaz: hece hışırtının altında kalmasın (sesin kesmeden 0,3 sn öncesine kadarki başı duyulmayacak kadar kısık)
     sessiz = [k for k in (sahne_kesmeleri if nefes is None else sahne_kesmeleri[:-1])
               if not np.any(np.abs(ses[int(max(0, k - 0.3) * SR):int((k + sm.GECIS_SON) * SR)]) > 0.01)]
