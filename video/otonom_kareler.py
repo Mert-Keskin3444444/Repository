@@ -107,6 +107,10 @@ GERCEK = ("A real living {ad}{doga}, a true {ad}: the body, proportions and post
 # Ayağında halka olan kartal, "strapped" yazınca koşum takımıyla; yakın planda "clearly visible" yazınca pençesini el gibi kaldırıp
 # halkayı gösterirken çizildi: bağ yalnız zırh gibi giysilerde istenir, yakın planda giysi hiç anılmaz.
 GIYSI = " What it wears is small and clearly visible{bag} over the {ortu}."
+# "A hatchling sea turtle ... a true turtle" altı karede de yetişkin kaplumbağa çizdirdi; "a true hatchling turtle" da yetmedi. Kum tanesi ölçüsü
+# ve yenidoğan bedeni yazılınca iki tohumda da iri başlı, küçük yavru çıktı (gemma_2_doga, 26 Aralık).
+YENI_KAPLUMBAGA = ("Extreme miniature scale: a real living newborn baby {tur} photographed in nature, no longer than a finger{kum}. It has the tiny soft body "
+                   "of a newborn, with an oversized round head, big eyes and short limbs.")
 BAGLI = re.compile(r"\b(?:armou?r\w*|harness|saddle|vest|jacket|plates?|satchel|bag|strap\w*)\b", re.I)
 GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|(?<!glossy )(?<!thick )(?<!winter )(?<!fur )coat|jacket|vest|collar|harness|saddle|necklace|pendant|anklet|"
                      r"hat|helmet|crown|goggles|bandana|ribbon|bag|satchel|strap\w*|belt|plates?)\b", re.I)
@@ -121,7 +125,7 @@ TUTAR = {"feathers": ", holding things only with its beak, both wings at its sid
 # Yalnız fiilin çekimleri: "drag\w*" "dragon"u, "bit\w*" "bitter"ı, "hold\w*" "holder"ı da tutar
 TUTUS = re.compile(r"\b(?:(?:pull|clutch|lift|pick|snatch|yank)(?:s|es|ed|ing)?|(?:tug|grip|grab|clamp|drag)(?:s|[gpb]?ed|[gpb]?ing)?|holds?|holding|held|"
                    r"carr(?:y|ies|ied|ying)|bit(?:es?|ing|ten)?|tears?|tearing|tore)\b", re.I)
-YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eaglet"}
+YAVRU = {"cub", "pup", "chick", "calf", "kit", "kid", "duckling", "owlet", "eaglet", "hatchling"}
 HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
      "vulture magpie rooster hen duck goose peacock hummingbird"),
@@ -156,10 +160,22 @@ BENZETME = re.compile(
 # "Tanned skin with frost-nipped cheeks" yüzü kırağıyla kapladı: yirmili yaşlarındaki sakalsız dağcı üç yazımda da ak sakallı, kırk yaşında çizildi
 AYAZ = re.compile(r"\bfrost(?:[- ]?(?:nipped|bitten|kissed|touched|burned|burnt)|ed)(?=\s+(?:[\w-]+\s+)?(?:cheeks?|nose|skin|face|ears?|lips|fingers|fingertips|hands?|knuckles)\b)", re.I)
 
+# "A large, jagged spiderweb crack across the pane": fenerin camına çatlak yerine gerçek örümcek ağı çizildi (26 Aralık)
+_CATLAK = r"(?:cracks?|cracking|fractures?|fissures?|splits?)\b"
+_AG = r"(?:spider(?:['’]?s)?[- ]?|cob)web"
+AG = (
+    (re.compile(rf"\b{_AG}s?\s+of\s+(?=(?:[\w-]+\s+){{0,2}}{_CATLAK})", re.I), "branching network of "),
+    (re.compile(rf"\b{_AG}(?:bed|bing|[- ]?(?:like|shaped|style|patterned|pattern))?\s+(?=(?:(?:fine|thin|deep|hairline|jagged)\s+)*{_CATLAK})", re.I), "branching "),
+    (re.compile(rf"(\b{_CATLAK}[^.;]{{0,60}}?),?\s+like\s+(?:an?\s+|the\s+)?(?:[\w-]+\s+)?{_AG}s?\b", re.I), r"\1"),
+    (re.compile(rf"\b{_AG}(?:bed|s)?\s+(?=(?:with|by|in)\s+(?:[\w-]+\s+){{0,2}}{_CATLAK})", re.I), "covered "),
+    (re.compile(rf"(\b{_CATLAK}[^.,;]{{0,40}}?\s)spider(?:web)?(s|ed|bed|ing|bing)?(?=\s+(?:out|across|over|through|along|up|down|from|into|toward))", re.I),
+     lambda m: m[1] + {"": "branch", "s": "branches", "ed": "branched", "bed": "branched"}.get((m[2] or "").lower(), "branching")),
+)
+
 
 def benzetmesiz(metin: str) -> str:
     """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
-    "frost-nipped cheeks" -> "flushed cheeks"."""
+    "frost-nipped cheeks" -> "flushed cheeks", "spiderweb crack" -> "branching crack"."""
     def yaz(m: re.Match) -> str:
         kucuk, kiyas = (m[3] or m[5]).lower() in _KUCUK_CANLI.split(), (m[2] or "").lower()
         buyuk = kiyas in ("bigger", "larger", "taller") and not re.search(r"\b(?:no|not|hardly|barely)\b", m[1], re.I)
@@ -168,6 +184,8 @@ def benzetmesiz(metin: str) -> str:
             return f" {boy}{m[4] or ''}"
         surer = m[4] or re.match(r" (?!and\b|or\b)[a-z]", metin[m.end():])
         return boy if m[5] else f", {boy}," if surer else f", {boy}"
+    for kalip, yerine in AG:
+        metin = kalip.sub(yerine, metin)
     return AYAZ.sub("flushed", BENZETME.sub(yaz, metin))
 
 
@@ -217,6 +235,39 @@ def simseksiz(metin: str) -> str:
         if parcalar:
             yeni = re.sub(r"[,;]+$", "", " ".join(parcalar))
             cumleler.append(yeni[:1].upper() + yeni[1:] + (cumle[-1] if cumle[-1] in ".!?" and yeni[-1] not in ".!?" else ""))
+    return " ".join(cumleler)
+
+
+# "While distant thunder rolls faintly" güneşli gökyüzüne çatal şimşek çizdirdi (zedvib8d, 26 Aralık). Gök gürültüsü sestir: sesi iş metninden
+# seçilir, kare metninden çıkar. "The waves thunder against the cliff" ve "a horse named Thunder" ses değildir, kalır.
+_GUR_SIFAT = r"(?:(?:distant|low|heavy|deep|faint|muffled|sudden|rolling|booming|far-?off|faraway|loud|sharp|soft|ominous|constant|violent|deafening|great|single|first|last)\s+)*"
+_GUR = (rf"(?:(?:the|an?|one|another|each|every)\s+)?{_GUR_SIFAT}(?:(?:clap|crack|peal|roll|rumble|rumbling|boom|burst|roar|sound|crash|growl|echo)(?:e?s)?\s+of\s+{_GUR_SIFAT})?"
+        r"thunder\b(?![-\u2011'’]|\s+(?:gods?|clouds?|birds?|storms?|stones?|mountain)\b)")
+_GUR_ISI = (r"(?:\s+(?:\w+ly\s+)?(?:roll|rumbl|crack|boom|growl|echo|roar|clap|crash|shak|rattl|murmur|mutter|grumbl|sound|break|split|follow|answer|fill|drown|is\s+heard|can\s+be\s+heard)(?:e?s|ing|e)?\b"
+            r"(?:(?!\s+(?:(?:and|as|while)\s+)?(?:he|she|it|they)\b)[^,.;!?])*)?")
+_GURLEME = (
+    (re.compile(rf"^(?:with|at|under|between|amid|beneath)\s+{_GUR},?(?:$|\s+(?=(?:the|an?|his|her|he|she|it|they)\b))", re.I), ""),
+    (re.compile(rf"^(?:(?:and|while|as|with|when|then)\s+)*{_GUR}{_GUR_ISI}(?=\s*[,.;!?]*$|\s+(?:(?:and|as|while)\s+)?(?:he|she|it|they)\b)", re.I), ""),
+    (re.compile(rf"(?<=\w)\s+(?:and|while|as|with|when|to|at|by|amid)\s+{_GUR}{_GUR_ISI}(?=\s*[,.;!?]*$)", re.I), ""),
+)
+
+
+def gurlemesiz(metin: str) -> str:
+    """Kare metninden gök gürültüsünün sesini çıkarır."""
+    if not re.search(r"\bthunder\b", metin, re.I) or re.search(r"(?<=[\w,;]\s)Thunder\b|\bThunder(?:['’]s\b|,?\s+(?:is\s+)?an?\b)", metin):       # atın adı
+        return metin
+    cumleler = []
+    for c in _cumleler(metin):
+        kalan = []
+        for p in re.split(r"(?<=[,;])\s+", c):
+            for kalip, yerine in _GURLEME:
+                if (yeni := kalip.sub(yerine, p)) != p:
+                    p = re.sub(r"^(?:and|as|while)\s+", "", yeni.strip())
+            if p.strip(",;.!? "):
+                kalan.append(p)
+        if kalan:
+            yeni = re.sub(r"^and\s+|[,;]+$", "", " ".join(kalan), flags=re.I)
+            cumleler.append(yeni[:1].upper() + yeni[1:] + (c[-1] if c[-1] in ".!?" and yeni[-1] not in ".!?" else ""))
     return " ".join(cumleler)
 
 
@@ -459,7 +510,7 @@ def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[st
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
     ana nesnenin tarifi hiçbir kısımda yer almaz: her sahnede geçerse ortak başa, oradan da ana görsele sızardı."""
-    sahneler = [dumansiz(simseksiz(benzetmesiz(s))) for s in nesne_ayir(ikinci_ayir(sahneler)[0])[0]]
+    sahneler = [dumansiz(gurlemesiz(simseksiz(benzetmesiz(s)))) for s in nesne_ayir(ikinci_ayir(sahneler)[0])[0]]
     kahraman, ozel, son = ortak_ayir(sahneler)
     yerler = [_cumleler(o)[0] if kahraman and BASKA_YER.match(o) else "" for o in ozel]
     ana = [i for i, y in enumerate(yerler) if not y]
@@ -483,6 +534,32 @@ _AD_BITER = re.compile(
     r"(?=(?:an?|the|his|her|its|half|in|on|from|of|with|by|into|at|over|together|up|out)\b|\d)", re.I)
 
 
+# "A compact, silver-copper robot", "a small, red fox": virgül sıfatları ayırır, ad sonra gelir. Virgülde kesilince kahramanın adı "compact" sanılıyor,
+# tilkiye kendi bedeni, robota tarifteki yapısı istenmiyor, denetçi türünü hiç sormuyordu. Bot 25 Aralık'tan beri bu virgülleri kendisi kaldırır; elle
+# yazılan, /tekrar ile gelen iş, ikinci kişi ve eşya buradan geçer. Yalnız sıfat olduğu kesin sözler: "A postwoman, tall and slim" bozulmaz.
+_SIFATLAR = (
+    r"(?:(?:very|slightly|rather)\s+)?(?:small|tiny|little|miniature|compact|large|big|huge|giant|enormous|massive|towering|tall|short|squat|lean|slim|slender|thin|skinny|lanky|wiry|gaunt|bony|"
+    r"stout|stocky|sturdy|burly|bulky|chubby|plump|round|petite|hefty|muscular|athletic|strong|powerful|mighty|agile|nimble|swift|young|old|elderly|ancient|aging|ageing|teenage|"
+    r"rugged|scruffy|scrawny|fluffy|furry|shaggy|sleek|glossy|shiny|smooth|soft|rusty|dusty|worn|lone|lonely|solitary|weary|brave|bold|curious|clever|wise|kind|gentle|stern|stoic|"
+    r"fierce|wild|stray|proud|noble|regal|elegant|graceful|delicate|frail|fragile|cute|adorable|friendly|cheerful|shy|timid|nervous|pale|dark|bright|vibrant|colou?rful|translucent|"
+    r"golden|silver|copper|bronze|white|black|gr[ae]y|brown|red|orange|yellow|green|blue|purple|pink|beautiful|handsome|striking|happy|sad|angry|grumpy|sleepy|hungry|lazy|dirty|muddy|hairy|wet|bald|blind|loyal|humble|quiet|silent|calm|fat|thick|heavy|wide|narrow|long|flat|sharp|"
+    r"majestic|fantastic|rustic|(?!\w*(?:fish|dish)\b)[a-z]+(?:ous|ful|less|ish)|(?!red\b|seed\b|breed\b|steed\b)[a-z]{3,}ed|[\w-]+[-\u2011](?:[a-z]+ed|old|like|worn|bound|copper|silver|gold|white|black|gr[ae]y|brown|red|green|blue))")
+_VIRGULLU = re.compile(rf"(?:(?:an?|the|one|two|three|his|her)\s+)?{_SIFATLAR}(?:\s+(?:(?:and|but|yet)\s+)?{_SIFATLAR})*", re.I)
+
+
+def _virgulsuz(tarif: str) -> str:
+    """Addan önceki sıfatları ayıran virgüller çıkmış tarif: "A tiny, rusty, one-eyed robot" -> "A tiny rusty one-eyed robot". Virgülden sonra
+    da yalnız sıfat geliyorsa ad baştadır: "A giant, bearded and angry, wearing a hat" değişmez."""
+    parcalar = re.split(r",\s+(?:(?:and|but|yet)\s+)?", tarif)
+    for i, x in enumerate(parcalar):
+        if i and (m := _AD_BITER.search(x)) and not re.match(r"\d+[-\u2011]year[-\u2011]old\b", x):
+            x = x[:m.start()].strip()
+        x = x.rstrip(".!? ")
+        if not x or not _VIRGULLU.fullmatch(x):
+            return tarif if not i or not x or re.search(rf"(?:^|\s){_SIFATLAR}$", x, re.I) else " ".join(parcalar[:i + 1]) + "".join(f", {y}" for y in parcalar[i + 1:])
+    return tarif
+
+
 def _ad_obegi(kahraman: str) -> str:
     """Tarifin ilk cümlesinde kahramanın ne olduğunu söyleyen baş kısım: "A small copper robot made of ..." -> "A small copper robot". Ölçü
     ad değildir: "a grey wolf one metre tall at the shoulder" kurttur."""
@@ -490,6 +567,7 @@ def _ad_obegi(kahraman: str) -> str:
     # "Selin is a young android ...", "Pıt, a small copper robot ...": ne olduğu özel addan sonra yazar
     ilk = re.sub(r"^(?!(?:An?|The)\b)[A-ZÇĞİÖŞÜ][\w'’-]*(?:\s+[A-ZÇĞİÖŞÜ][\w'’-]*){0,3}(?:\s+is\s+|(?:\s*\(\d+\))?,\s+(?:(?:aged\s+)?\d+(?:\s+years\s+old)?,\s+)?)(?=an?\s)", "", ilk)
     ilk = re.sub(r"^(?:an?|the)\s+(?:[\w-]+\s+)?(?:pair|couple|trio|group|family|pack)\s+of\s+", "", ilk, flags=re.I)
+    ilk = _virgulsuz(ilk)
     bas = re.match(r"\s*(?:(?:an?|the|one|two|three)\s+)?[\w-]+", ilk, re.I)
     son = _AD_BITER.search(ilk, bas.end()) if bas else None
     return re.sub(r"\s+(?:and|or)$", "", (ilk[:son.start()] if son else ilk).strip())
@@ -595,6 +673,10 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
     if ad in YAVRU and (m := re.search(rf"(\w+)\s+{ad}\b", kahraman, re.I)):       # "tiger cub"
         tur = m[1].lower()
         ad = f"{tur} {ad}"
+    elif m := re.search(r"\b(?:hatchling|newborn|infant|baby)\b(?!-)", _ad_obegi(kahraman), re.I):
+        ad = f"{m[0].lower()} {ad}"
+    if tur in ("turtle", "tortoise") and ad != tur:
+        return YENI_KAPLUMBAGA.format(tur=tur, kum=", single grains of sand look large beside it" if re.search(r"\b(?:sand|sandy|beach|dunes?)\b", kahraman, re.I) else "")
     for ortu, durus, adlar in HAYVANLAR:
         if tur in adlar.split():
             # Giysi ilk cümlede ya da "The wolf wears a red scarf" cümlesinde; dünya tarifindeki asılı atkı onun değildir
@@ -607,7 +689,7 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
 
 
 def _adi(tarif: str) -> str:
-    return (re.split(r",|\b(?:is|with|made|of|in|on|has)\b", tarif)[0].lower().split() or [""])[-1]
+    return (re.split(r",|\b(?:is|with|made|of|in|on|has)\b", _virgulsuz(tarif))[0].lower().split() or [""])[-1]
 
 
 def _gecer(tarif: str, metin: str) -> bool:
@@ -845,9 +927,23 @@ def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
     return None if yuz or butun or kisi & asil or sozcukler[-1:] in (["him"], ["her"], ["them"], ["both"]) else m
 
 
+# "The kit leaps joyfully into the splashing stream ... Close-up of the splashing water": su ayrıntısı sanılınca suya atlayan tilkinin tarifi
+# hiç yazılmıyordu (26 Aralık). Kahraman o suyun içindeyse çekim onu da gösterir, kare onun ölçeğini taşır.
+_SU = r"(?:water|splash(?:es)?|spray|streams?|waves?|surf|foam|droplets|bubbles|river|sea|spring)"
+_SUYA = (r"(?:leap|jump|div|plung|swim|splash|fall|paddl|wad|burst|emerg|danc|roll|tumbl|slid|glid|spin|run|charg|crash)(?:e?s|ing)?\b[^.;]*?"
+         rf"\b(?:in|into|through|under|from|across|beneath)\s+(?:the\s+|an?\s+)?(?:[\w-]+,?\s+){{0,3}}{_SU}\b")
+
+
+def _suyun_icinde(ozel: str, kahraman: str) -> bool:
+    return bool(kahraman and re.search(rf"\bclose-?ups?(?: shot)? (?:of|on)\s+(?:the\s+)?(?:[\w-]+\s+){{0,2}}{_SU}\b(?=\s*[.,;]|$)", ozel, re.I)
+                and any(_ozne_isi(kahraman, _SUYA, c) for c in _cumleler(ozel)))
+
+
 def _kadraj_no(ozel: str, kahraman: str = "") -> int | None:
     """Sahnenin KADRAJLAR'daki ölçeği. Kare sahnenin başıdır: metinde önce geçen ölçek sayılır, "geniş başlar, yüzünde
     biter" diyen sahne geniş çizilir."""
+    if _suyun_icinde(ozel, kahraman):
+        return None
     bulunan = [(m.start(), no) for no, (kalip, _) in enumerate(KADRAJLAR) if (m := re.search(kalip, ozel, re.I))]
     if m := _esya_cekimi(ozel, kahraman):
         bulunan.append((m.start(), AYRINTI))
