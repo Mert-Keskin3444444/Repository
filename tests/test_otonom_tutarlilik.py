@@ -1257,6 +1257,36 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     assert k.benzetmesiz(metin) == beklenen
 
 
+@pytest.mark.parametrize("metin, beklenen", [
+    ("a large, jagged spiderweb crack across the pane", "a large, jagged branching crack across the pane"),
+    ("A spider's web of fine cracks spreads over the ice.", "A branching network of fine cracks spreads over the ice."),
+    ("The stone shudders, a thin crack spidering outward.", "The stone shudders, a thin crack branching outward."),
+    ("The mirror is spiderwebbed with fine cracks.", "The mirror is covered with fine cracks."),
+    ("Cracks spread like a spiderweb across the visor.", "Cracks spread across the visor."),
+    ("A spider crawls out of the crack.",) * 2, ("A spiderweb hangs in the corner of the cracked window.",) * 2,
+    ("an old spiderweb, cracked glass",) * 2, ("The spider in the crack moves toward him.",) * 2])
+def test_camdaki_catlak_orumcek_agi_cizilmez(metin, beklenen):
+    """"A large, jagged spiderweb crack across the pane" diyen fenerin camına gerçek örümcek ağı çizildi (26 Aralık)."""
+    assert k.benzetmesiz(metin) == beklenen
+    assert k.nesne_ayir([f"A man. Key object: the lantern, {metin.rstrip('.')}. He runs."])[1] == [f"the lantern, {beklenen.rstrip('.')}."]
+
+
+@pytest.mark.parametrize("olay, cekim, ayrinti", [
+    ("The kit leaps joyfully into the splashing stream.", "Close-up of the splashing water, tracking the spray.", False),
+    ("It plunges through the cold green waves.", "Extreme close-up of the foam.", False),
+    ("The kit watches the puddle.", "Close-up of the splashing water, tracking the spray.", True),
+    ("The kit leaps joyfully into the splashing stream.", "Close-up of the water flask on the stone.", True),
+    ("A salmon leaps into the stream.", "Close-up of the splashing water.", True),
+    ("The kit leaps over the stone.", "Close-up of the splashing water.", True)])
+def test_suya_atlayan_kahraman_su_ayrintisi_sayilmaz(olay, cekim, ayrinti):
+    """Suyun içine atlayan tilkinin sahnesi "splashing water" ayrıntısı sanıldı, tilkinin tarifi hiç yazılmadı (gemma_4_pixar, 26 Aralık)."""
+    bas = "A small fox kit with soft ginger fur. It wears a cyan silk scarf."
+    ozel = f"Cool water erupts from the sand. {olay} {cekim}"
+    assert (k._kadraj_no(ozel, bas) == k.AYRINTI) is ayrinti
+    m = k.sahne_promptu(f"{bas} A dry riverbed.", ozel, "Stylized 3D look.")
+    assert ("soft ginger fur" in m) is not ayrinti and ("Detail close-up" in m) is ayrinti
+
+
 CAKIL = "The bridge lies on the left; the night sky is a bruised indigo, rain lashes the stone, a faint blue glow from distant lightning flickers over the darkened horizon."
 
 
@@ -1315,3 +1345,55 @@ def test_simseksiz_karede_gok_yine_gurler():
     kareler = [k.ana_prompt(ortak, ozel, son), *(k.sahne_promptu(ortak, o, son) for o in ozel)]
     assert not any("lightning" in p or "breath" in p for p in kareler) and all("glow flickers over the darkened horizon" in p for p in kareler)
     assert [a for a, *_ in otonom_ortam.sahne_sesleri(CAKIL, olay[0])] == ["firtina"]
+
+
+@pytest.mark.parametrize("bas, ad", [
+    ("A baby penguin with grey down.", "baby penguin"), ("A newborn foal with wet fur.", "newborn foal"), ("A baby-blue parrot with a bell.", "parrot"),
+    ("A lone wolf with its newborn cub at its side.", "wolf"), ("A small fox kit with ginger fur.", "fox kit"), ("An old sea turtle with a scarred shell.", "turtle")])
+def test_yavru_hayvan_kendi_adiyla_istenir(bas, ad):
+    assert f"a true {ad}:" in k.gercek_beden(bas)
+
+
+@pytest.mark.parametrize("bas, kum", [
+    ("A hatchling sea turtle with four flippers. A vast moonlit sandy beach.", True), ("A sea turtle hatchling with a green shell.", False),
+    ("A tiny baby tortoise with a cracked shell. A dry grass field.", False)])
+def test_yumurtadan_yeni_cikan_kaplumbaga_yetiskin_cizilmez(bas, kum):
+    """"A true turtle" ve "a true hatchling turtle" cümleleri yavruyu yetişkin çizdirdi (gemma_2_doga, 26 Aralık); ölçü ve yenidoğan bedeni yazılır."""
+    m = k.gercek_beden(bas)
+    assert "newborn baby" in m and "no longer than a finger" in m and ("grains of sand" in m) is kum and "a true" not in m
+    assert k.gercek_beden(bas, "High-end stylized 3D animated feature look") == ""
+
+
+@pytest.mark.parametrize("tarif, ad", [
+    ("A compact, silver\u2011copper robot about 30 cm tall, slender metallic frame.", "robot"), ("A small, red fox with a bushy tail.", "fox"),
+    ("A tiny, rusty, one-eyed robot with a tin hat.", "robot"), ("Selin, a tall, slim woman with dark hair.", "woman"),
+    ("A weathered, 60-year-old fisherman.", "fisherman"), ("A strong and tall, bearded blacksmith.", "blacksmith"),
+    ("A postwoman, tall and slim, wearing a coat.", "postwoman"), ("A man, tall, strong, with a scar.", "man"), ("A wizard, old and wise.", "wizard"),
+    ("A lean, with grey fur.", "lean"), ("A seed, small and brown.", "seed")])
+def test_virgullu_sifatlar_kahramanin_adini_gizlemez(tarif, ad):
+    """"A compact, silver-copper robot" kahramanının adı "compact" sanılıyordu: robota canlı bedeni isteniyor, denetçi türünü sormuyordu (zoqp57jf)."""
+    assert k._ad(tarif) == ad
+
+
+def test_virgullu_sifat_turu_ve_esyayi_da_gizlemez():
+    assert "a true fox:" in k.gercek_beden("A small, red fox with a bushy tail.")
+    assert k._makine(k.ANATOMI, "A compact, copper robot about 30 cm tall.") == k.MAKINE
+    assert k._adi("the small, red key, with a paper tag.") == "key" and k._adi("the brass key, small and worn.") == "key"
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("Dust drifts, film grain emphasizes texture, while distant thunder rolls faintly.", "Dust drifts, film grain emphasizes texture."),
+    ("Thunder rumbles overhead. He runs.", "He runs."), ("Heavy rain, thunder, a flooded street.", "Heavy rain, a flooded street."),
+    ("He flinches at the crack of thunder.", "He flinches."), ("As thunder rolls he runs home.", "He runs home."),
+    ("Low thunder growls in the distance, and the lamp swings.", "The lamp swings."), ("With each clap of thunder the walls tremble.", "The walls tremble."),
+    ("The waves thunder against the cliff.",) * 2, ("Dark thunder clouds gather.",) * 2, ("The thunder god lifts his axe.",) * 2,
+    ("His voice booms like thunder.",) * 2, ("A black stallion named Thunder. Thunder shakes his mane.",) * 2,
+    ("Thunder, a black stallion, gallops over the hill.",) * 2])
+def test_gok_gurultusunun_sesi_kareye_simsek_cizdirmez(metin, beklenen):
+    """"While distant thunder rolls faintly" güneşli öğle göğüne çatal şimşek çizdirdi (zedvib8d, 26 Aralık)."""
+    assert k.gurlemesiz(metin) == beklenen
+
+
+def test_gok_gurultusu_kare_metnine_girmez():
+    S = [f"A man in a red coat. A stone pier under grey clouds. {o} Realistic film still." for o in ("He runs while distant thunder rolls.", "He kneels.")]
+    assert k.yerlere_ayir(S)[2] == ["He runs.", "He kneels."]
