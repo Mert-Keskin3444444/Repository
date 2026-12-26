@@ -1,0 +1,216 @@
+"""En hızlı yerin yeniden çizimi: hızlı yer bulunur, net örnek seçilir, bozuk çizim videoya girmez."""
+import json
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+cv2 = pytest.importorskip("cv2")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "video" / "runpod"))
+import hizli_ciz as h
+
+W, H, KUTU = 240, 416, 64          # 468x832'nin yarısı: sınırlar kareyle küçülür
+
+
+def _sahne(hizlar, kamera=0, tohum=0):
+    """Desenli zeminde kareden kareye verilen piksel kadar sağa kayan desenli kutu; hızlı karede yatay bulanık."""
+    r = np.random.default_rng(tohum)
+    desen = lambda y, x, s, a, u: cv2.normalize(cv2.GaussianBlur(r.random((y, x)), (0, 0), s), None, a, u, cv2.NORM_MINMAX).astype(np.uint8)
+    zemin = cv2.merge([desen(H, W * 6, 14, 60, 110)] * 3)
+    kutu, kareler, x = cv2.merge([desen(KUTU, KUTU, 5, 60, 140) + desen(KUTU, KUTU, 0.8, 40, 110)] * 3), [], 10
+    for i, v in enumerate(hizlar):
+        k, x = zemin[:, kamera * i:kamera * i + W].copy(), x + v
+        parca = cv2.blur(kutu, (max(1, v), 1)) if v else kutu
+        k[180:180 + KUTU, x:x + KUTU] = parca
+        kareler.append(k)
+    return kareler
+
+
+HAREKET = [0] * 8 + [10] * 12 + [0] * 8
+
+
+def test_hizli_yeri_bulur_ve_net_kareyi_ornek_secer():
+    p, = h.sahne_plani(_sahne(HAREKET))
+    ilk, son = p["ilk"], p["ilk"] + len(p["yol"])
+    assert 5 <= ilk <= 8 and 19 <= son <= 23
+    for i, (x, y) in zip(range(ilk, son), p["yol"]):        # pencere kutuyu izler
+        kutu = 10 + sum(HAREKET[:i + 1])
+        assert x <= kutu + 8 and kutu + KUTU <= x + p["boy"] + 8 and y <= 180 and y + p["boy"] >= 180 + KUTU
+    assert len(p["ornekler"]) == -(-len(p["yol"]) // 3)
+    for kare, x, y in p["ornekler"]:
+        assert HAREKET[kare] == 0 and not 9 <= kare < 19
+        assert 0 <= x <= W - p["boy"] and 0 <= y <= H - p["boy"]
+
+
+def test_pencere_yuzu_kenarda_birakmaz():
+    kare = np.full((H, W, 3), 60, np.uint8)
+    kare[100:130, 110:140] = (95, 125, 190)                 # ten: pencerenin (y 100-200) en üstünde
+    oynayan = np.ones((2, H // 2, W // 2), bool)
+    oynayan[1] = False
+    m = h._yuzu_al([kare, kare], oynayan, 0, np.array([[120, 150], [120, 150]]), 100)
+    assert 134 <= m[0][1] <= 136 and m[0][0] == 120         # yüz içeride kalacak kadar yukarı, yana değil
+    assert list(m[1]) == [120, 150]                         # duran yüz pencereyi çekmez
+
+
+def test_renk_duzeltmesi_komsu_renge_tasmaz():
+    """Düz yayılan düzeltme kırmızı atkının çevresindeki göğü kızartıyordu."""
+    eski = np.full((h.BOLME, h.BOLME, 3), (150, 110, 60), np.uint8)
+    yeni = eski.copy()
+    eski[150:230, 100:280], yeni[150:230, 100:280] = (30, 20, 200), (60, 60, 190)
+    renk = lambda g: cv2.cvtColor(g, cv2.COLOR_BGR2YCrCb)[..., 1:].astype(int)
+    fark = lambda g, y: np.abs(renk(g)[y] - renk(eski)[y]).mean()
+    atki, gok = np.s_[170:210, 120:260], np.s_[120:142, 100:280]
+    y = h._rengi_uydur(yeni, eski)
+    assert fark(yeni, atki) > 10 and fark(y, atki) < 2 and fark(y, gok) < 2
+
+
+def test_ornek_yuz_gorununce_yuzun_net_karesine_gecer():
+    kareler = _sahne(HAREKET)
+    ten = np.array([95, 125, 190]) / 160                    # BGR
+    for i in range(14, len(kareler)):                       # kutu hareketin ortasında ten rengi yüzünü döner
+        x = 10 + sum(HAREKET[:i + 1])
+        yer = kareler[i][180:180 + KUTU, x:x + KUTU]
+        yer[:] = (yer * ten).clip(0, 255)
+    p = h.sahne_plani(kareler)[0]
+    ortalar = [p["ilk"] + min(3 * g + 1, len(p["yol"]) - 1) for g in range(len(p["ornekler"]))]
+    assert all((kare >= 14) == (orta >= 14) for orta, (kare, _, _) in zip(ortalar, p["ornekler"]))
+    assert {o[0] >= 14 for o in p["ornekler"]} == {True, False}
+
+
+@pytest.mark.parametrize("kareler", [_sahne([0] * 20), _sahne([1] * 20), _sahne([0] * 20, kamera=12), _sahne([10] * 3)])
+def test_duran_yavas_ve_kamerasi_donen_sahneye_dokunulmaz(kareler):
+    assert h.sahne_plani(kareler) == []
+
+
+def test_net_ornek_yoksa_cizilmez():
+    assert h.sahne_plani(_sahne([10] * 14)) == []
+
+
+@pytest.fixture
+def plan(tmp_path):
+    """Plan ve bölmeli resimler, video okumadan: (klasör, kareler, bölüm)."""
+    kareler = _sahne(HAREKET)
+    yol = tmp_path / "v.avi"
+    v = cv2.VideoWriter(str(yol), cv2.VideoWriter_fourcc(*"FFV1"), 24, (W, H))
+    if not v.isOpened():
+        pytest.skip("FFV1 yazılamıyor")
+    [v.write(k) for k in kareler * 2]
+    v.release()
+    pytest.importorskip("torch")
+    n = h.planla(str(yol), str(tmp_path / "p"), [len(kareler)])
+    bolumler = json.loads((tmp_path / "p" / "plan.json").read_text())
+    assert len(bolumler) == 2 and n == sum(len(b["yol"]) for b in bolumler)
+    assert {b["ilk"] // len(kareler) for b in bolumler} == {0, 1} == {o[0] // len(kareler) for b in bolumler for o in b["ornekler"]}     # örnek kendi sahnesinden
+    return tmp_path / "p", kareler * 2, bolumler
+
+
+def _ciz(klasor, bolumler, degistir=lambda g: g):
+    for b in bolumler:
+        for ad in b["resimler"]:
+            g = cv2.imread(str(klasor / ("g_" + ad)))
+            assert g.shape == (2 * h.BOLME, 2 * h.BOLME, 3)
+            cv2.imwrite(str(klasor / ("o_" + ad)), degistir(g))
+
+
+def test_ayni_cizim_kareyi_degistirmez_ve_yalniz_hizli_yere_konur(plan):
+    klasor, kareler, bolumler = plan
+    _ciz(klasor, bolumler)
+    yamalar, atilan = h.yamalar(str(klasor), kareler)
+    assert atilan == 0 and set(yamalar) == {b["ilk"] + i for b in bolumler for i in range(len(b["yol"]))}
+    for i, y in yamalar.items():
+        yeni = h.uygula(kareler[i].copy(), y)
+        assert np.abs(yeni.astype(int) - kareler[i]).mean() < 1
+        assert (yeni[:80] == kareler[i][:80]).all()         # hareketsiz yer bit bit aynı
+
+
+def test_modelin_sertlestirdigi_doku_net_ornegin_dokusuna_doner(plan):
+    """Model örneği de çizer: örnekte ne kadar sertleştirdiyse öteki bölmelerden o kadar geri alınır."""
+    klasor, kareler, bolumler = plan
+    sert = lambda g: np.clip(g + 1.5 * (g.astype(np.float32) - cv2.GaussianBlur(g, (0, 0), 2)), 0, 255).astype(np.uint8)
+    _ciz(klasor, bolumler, sert)
+    yamalar, atilan = h.yamalar(str(klasor), kareler)
+    ayrinti = lambda g: np.abs(g - cv2.GaussianBlur(g.astype(np.float32), (0, 0), 1.5)).mean()
+    i = bolumler[0]["ilk"] + len(bolumler[0]["yol"]) // 2
+    x, y, yama, _ = yamalar[i][0]
+    asil = kareler[i][y:y + len(yama), x:x + len(yama)]
+    assert atilan == 0 and ayrinti(sert(asil)) > 1.6 * ayrinti(asil) and ayrinti(yama) < 1.25 * ayrinti(asil)
+
+
+def test_cizim_uclarda_yumusak_girer(plan):
+    klasor, kareler, bolumler = plan
+    _ciz(klasor, bolumler)
+    yamalar, _ = h.yamalar(str(klasor), kareler)
+    b = bolumler[0]
+    pay = [float(yamalar[b["ilk"] + i][0][3].max()) for i in range(len(b["yol"]))]
+    assert pay[0] < 0.4 and pay[-1] < 0.4 and max(pay) > 0.95
+
+
+@pytest.mark.parametrize("bozuk", [lambda g: 255 - g, lambda g: np.full_like(g, 90), lambda g: np.random.default_rng(1).integers(0, 255, g.shape, np.uint8)])
+def test_girdisine_benzemeyen_cizim_atilir(plan, bozuk):
+    klasor, kareler, bolumler = plan
+    _ciz(klasor, bolumler, bozuk)
+    assert h.yamalar(str(klasor), kareler) == ({}, 2)
+
+
+def test_olmayan_yuz_getiren_cizim_atilir_ornekteki_yuz_sayilir(plan):
+    klasor, kareler, bolumler = plan
+    _ciz(klasor, bolumler, lambda g: g // 2 + 60)
+    bolme = lambda g, a, c: g[a * h.BOLME:(a + 1) * h.BOLME, c * h.BOLME:(c + 1) * h.BOLME]
+    girdiler = [cv2.imread(str(klasor / ("g_" + ad))) for b in bolumler for ad in b["resimler"]]
+    yeni = lambda r: not any(np.array_equal(r, bolme(g, a, c)) for g in girdiler for a in (0, 1) for c in (0, 1))
+    ornek = lambda r: any(np.array_equal(r, bolme(g, 0, 0)) for g in girdiler)
+    assert h.yamalar(str(klasor), kareler, lambda r: int(yeni(r)))[1] == 2                      # yüz yalnız çizimde
+    assert h.yamalar(str(klasor), kareler, lambda r: int(yeni(r) or ornek(r)))[1] == 0          # net örnekte de var
+
+
+def test_yarim_kalan_cizim_kullanilmaz(plan):
+    klasor, kareler, bolumler = plan
+    _ciz(klasor, bolumler)
+    (klasor / ("o_" + bolumler[0]["resimler"][-1])).unlink()
+    yamalar, atilan = h.yamalar(str(klasor), kareler)
+    assert atilan == 0 and set(yamalar) == {bolumler[1]["ilk"] + i for i in range(len(bolumler[1]["yol"]))}
+    assert h.yamalar(str(klasor / "yok"), kareler) == ({}, 0)
+
+
+def test_onemli_bolum_ustte_kalir():
+    kare, tam = np.zeros((8, 8, 3), np.uint8), np.ones((4, 4), np.float32)
+    ilk, sonraki = (0, 0, np.full((4, 4, 3), 200, np.uint8), tam), (2, 0, np.full((4, 4, 3), 50, np.uint8), tam)
+    yeni = h.uygula(kare, [ilk, sonraki])
+    assert (yeni[:4, :4] == 200).all() and (yeni[:4, 4:6] == 50).all() and not yeni[4:].any()
+
+
+@pytest.fixture
+def cizici(monkeypatch, tmp_path):
+    torch = pytest.importorskip("torch")
+    say = types.SimpleNamespace(kod=0, resim=0, saat=0.0)
+
+    def kodla(metinler, cihaz):
+        say.kod += 1
+        return [torch.zeros(1, 2)]
+
+    def ciz(boru, kod, w, yuk, tohum, cihaz, referanslar):
+        assert (w, yuk) == (2 * h.BOLME,) * 2 == referanslar[0].size
+        say.resim += 1
+        say.saat += 10
+        return referanslar[0].copy()
+    monkeypatch.setitem(sys.modules, "otonom_kareler", types.SimpleNamespace(
+        MODEL="m", MODEL_SURUM="1", promptlari_kodla=kodla, cizici_yukle=lambda c: None, ciz=ciz, rengi_koru=lambda yeni, eski: yeni))
+    monkeypatch.setenv("MERT_YUZ_KLASOR", str(tmp_path / "loras"))
+    monkeypatch.setattr(h.time, "time", lambda: say.saat)
+    return say
+
+
+def test_sure_yetmezse_onemsiz_bolum_butunuyle_atlanir(plan, cizici):
+    klasor, _, bolumler = plan
+    ilk = len(bolumler[0]["resimler"])
+    assert h.ciz(str(klasor), "cpu", 10 * ilk) == (1, 1) and cizici.resim == ilk
+    assert all((klasor / ("o_" + ad)).is_file() for ad in bolumler[0]["resimler"])
+    assert not any((klasor / ("o_" + ad)).exists() for ad in bolumler[1]["resimler"])
+    assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.kod == 1        # metin kodu saklandı, model yeniden yüklenmedi
+
+
+def test_cizecek_yer_yoksa_model_yuklenmez(tmp_path, cizici):
+    (tmp_path / "plan.json").write_text("[]")
+    assert h.ciz(str(tmp_path), "cpu") == (0, 0) and cizici.kod == 0

@@ -143,6 +143,19 @@ def test_netlestirilen_kareler_buyutulur_ses_asil_videodan_gelir(tmp_path):
     assert abs(kare["asil"] + kare["net"] - 255).mean() < 6     # büyütülen, netleştirilmiş (burada ters çevrilmiş) karedir
 
 
+def test_yeniden_cizilen_yerlerin_klasoru_netlestirmeye_gecer(tmp_path):
+    (tmp_path / "sahte").mkdir()
+    (tmp_path / "sahte" / "hareket_netlik.py").write_text(
+        "def netlestir(video, cikti, kesmeler, yama=None):\n    print('YAMA', yama)\n    return 0, 0\n", encoding="utf-8")
+    giris = tmp_path / "x.mp4"
+    _kaynak(giris, n=6, ses=False)
+    for ek, beklenen in ((["--hizli-yama", "/a/hizli"], "YAMA /a/hizli"), ([], "YAMA None")):
+        r = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(tmp_path / 'sahte')!r}); import hareket_netlik\n" + _SAHTE,
+                            "--video", str(giris), "--out", str(tmp_path / "y.mp4"), "--hedef", "720p", "--fps", "24", "--hareket-net", *ek],
+                           capture_output=True, text=True, cwd=tmp_path, timeout=600)
+        assert r.returncode == 0 and beklenen in r.stdout, r.stdout[-2000:] + r.stderr[-2000:]
+
+
 def test_netlestirilen_etiketsiz_kopya_once_rife_giderse_rengi_kaymaz(tmp_path):
     """Kopya etiketsiz RGB'dir: büyütmeden önceki RIFE'a asıl videonun matrisi verilmezse kareler koyulaşıp yeşile kayar."""
     (tmp_path / "sahte").mkdir()

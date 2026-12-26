@@ -380,6 +380,24 @@ def hareket_netlik_acik() -> bool:
     return os.environ.get("MERT_HAREKET_NET", "1") != "0"
 
 
+def hizli_yerleri_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=()) -> str:
+    """Hareketten lekeye dönen eli ve yüzü kare çizen modele yeniden çizdirir (runpod/hizli_ciz.py). Çizimlerin klasörü; çizilen yoksa boş."""
+    yer, betik = os.path.join(klasor, "hizli"), str(KOK / "runpod/hizli_ciz.py")
+    bulan, cizen = next((p for p in GPU_PYTHONLARI if os.path.exists(p)), None), os.path.join(GORSEL_ENV, "bin/python")
+    shutil.rmtree(yer, ignore_errors=True)
+    if os.environ.get("MERT_HIZLI_CIZ", "1") == "0" or not bulan or not os.path.exists(cizen):
+        return ""
+    rc, cikti = calistir([bulan, betik, "planla", "--video", kaynak, "--klasor", yer, "--kesmeler", ",".join(map(str, kesmeler))], 300, None)
+    if rc == 0:
+        if not re.search(r"HIZLI_KARE=[1-9]", cikti):
+            return ""
+        rc, cikti = calistir([cizen, betik, "ciz", "--klasor", yer], 600, HF_ORTAM)
+    if rc != 0:
+        notlar.append(f"DİKKAT: en hızlı yerler yeniden çizilemedi: {cikti[-120:]}")
+        return ""
+    return yer
+
+
 # Bu dosya son_kodla'da bir kez daha kodlanır, boyu önemsizdir. crf 16 iken son videodan ~1 dB götürüyordu (24 Aralık, aynı son boyut)
 ARA_CRF = {"720p": "8", "1080p": "8", "4k": "12"}
 
@@ -398,6 +416,8 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     adaylar = []
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
+        hizli = hizli_yerleri_ciz(kaynak, klasor, calistir, notlar, kesmeler) if "--hareket-net" in netlik else ""
+        netlik += ["--hizli-yama", hizli] if hizli else []
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
                                             "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *netlik, "--out", out]) for py in pyler]
     adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
@@ -415,6 +435,9 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             if m := re.search(r"HAREKET_NET=(-?\d+),(\d+)", cikti):
                 notlar.append("DİKKAT: hareket netleştirme çalışmadı" if int(m[1]) < 0 else f"hareket bulanıklığı giderildi: {m[1]} kare"
                               + (f" (süreye sığmayan {m[2]} sahne olduğu gibi)" if int(m[2]) else ""))
+            if m and int(m[1]) > 0 and (c := Path(klasor, "hizli", "sonuc.json")).is_file():       # netleştirme düştüyse çizim de konmadı
+                c = json.loads(c.read_text(encoding="utf-8"))
+                notlar.append(f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
     notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")
