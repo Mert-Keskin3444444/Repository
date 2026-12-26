@@ -717,6 +717,9 @@ _YERE_KONMAZ = re.compile(r"\b(?:hang(?:s|ing)|embedded|attached|mounted|tied|fi
 # Elde, kolda, ağızda taşınan eşya. "pulls" ve "pushes" sayılmaz: kol, araba, kapı da çekilir.
 _ELINE_ALIR = (r"(?:holds?|holding|carr(?:y|ies|ying)|(?:clutch|snatch|toss)(?:es|ing)?|(?:grasp|clasp|lift|hoist|throw|hurl|thrust|swing|fling|wield)(?:s|ing)?|(?:grip|grab)(?:s|[pb]ing)?|"
                r"(?:cradl|rais|wav|squeez|tak|giv)(?:es|ing)|pick(?:s|ing)\s+up|brandish(?:es|ing)|wrapped\s+(?:tightly\s+|firmly\s+)?around)")
+# Elin değdiği öteki işler; "studies", "examines" bakmaktır, "the clean stone" fiil değildir
+_ITER = (r"(?:(?:push|press|touch|pull|turn|tuck|pocket)(?:es|s|ing)?|(?:strok|wip|clench|squash|plac|slid|wedg|shov|forc|heav|yank)(?:es|e|s|ing)|"
+         r"(?:rubs?|rubbing|cleans|cleaning|sets|setting|drops?|dropping|lowers?|lowering|tugs?|tugging|drags?|dragging))")
 _ELINDE = r"(?:in|between|from|inside)\s+(?:(?:his|her|its|both|one|the)\s+)+(?:[\w-]+\s+){0,2}(?:hands?|arms?|fists?|palms?|fingers|jaws|mouth|beak|teeth|paws?|claws|talons|grip|grasp)\b"
 _ACAR = r"(?:open|unfold|unroll)(?:s|ing)?"  # sandık, kutu açılınca yerinde kalır
 _ACILAN = {"umbrella", "parasol", "fan", "letter", "envelope", "note", "map", "scroll", "locket", "book", "diary", "notebook", "newspaper"}
@@ -727,14 +730,60 @@ _SABIT = re.compile(r"\b(?:doors?|gate|window|curtains?|shutters?|wheel|lever|ha
                     r"engine|(?:light)?house|tower|cabin|hut|castle|fire|campfire|bonfire)\b", re.I)
 
 
+def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:
+    """Sahnelerin birinde kahraman eşyayı eline alıyor mu ya da ona alir fiillerinden biriyle dokunuyor mu?"""
+    ad = re.escape(_adi(nesne))
+    return any(re.search(rf"\b{alir}\s+(?:(?!(?:and|while|as|with|near|beside|towards?|to|at|on|over|past|under|behind|from|into|in|inside|through|across|against|before|after|until|when|then)\b)[\w'-]+\s+){{0,6}}{ad}\b(?!-)|\b{ad}\b[^.;]{{0,40}}?\s{_ELINDE}", c, re.I)
+               for o in ozel for c in olaylar(o))
+
+
 def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     """Eşya bir sahnede ele alınıyorsa ana kareye konmaz: dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp
     eline ikinci bir ip verdi. Eşyanın görünüşünü zaten her sahnede kendi portresi taşır. Giyilen, sabit ve büyük eşya ana karede kalır."""
     if not nesne or not bas or _gecer(nesne, bas) or _SABIT.search(_ad_obegi(nesne)) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
-    ad, alir = re.escape(_adi(nesne)), f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR
-    return any(re.search(rf"\b{alir}\s+(?:(?!(?:and|while|as|with|near|beside|towards?|to|at|on|over|past|under|behind|from|into|in|inside|through|across|against|before|after|until|when|then)\b)[\w'-]+\s+){{0,6}}{ad}\b(?!-)|\b{ad}\b[^.;]{{0,40}}?\s{_ELINDE}", c, re.I)
-               for o in ozel for c in olaylar(o))
+    return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR)
+
+
+# "The hanging stone, ... dangling from the bridge's central arch": taşın portresi ipte asılı çizildi, onu eline alan adamın karelerinde ip ve
+# taş elin üstüne yapıştı, parmaklar taşın içine girdi (3fx2t8g5, 25 Aralık). Söz çıkınca aynı metinle elde tutulan taş bütün karelerde doğru
+# durdu. Halat, çan gibi yeri asılı olan eşya hep kalır; fener, ayna gibi asılabilen eşya ancak ele alınınca iner. Eşyanın kendi bağı (kordon,
+# kurdele, boyundaki zincir) tarifte kalır.
+_ASILI = r"(?:hanging|dangling|suspended|swinging|swaying|floating|hovering|levitating)"
+_HEP_ASILI = re.compile(r"\b(?:ropes?|chains?|cords?|cables?|vines?|bells?|curtains?|drapes|swings?|chandeliers?|signs?|bridges?|gardens?|hammocks?|pendulums?|scales?|nooses?)$", re.I)
+_ASILABILIR = re.compile(r"\b(?:lamps?|lanterns?|lights?|bulbs?|candles?|baskets?|cages?|plants?|mirrors?|mobiles?)$", re.I)
+_ASILI_AD = re.compile(rf"^((?:an?|the)\s+){_ASILI}\s+", re.I)
+_ASILI_YER = re.compile(rf",?\s*(?:(?:still|now|loosely|slowly|gently)\s+)?\b{_ASILI}\s+(?:(?:down|high|freely|loosely|low|motionless|alone)\s+)?(?:from|by|in|on|above|over|at|under|beneath|below|between)\s+"
+                        r"(?!(?:[\w'’-]+\s+){0,4}?(?:ropes?|chains?|cords?|strings?|ribbons?|straps?|laces?|threads?|twine|leash|necklace|neck|wrist|belt|ears?|keyrings?|rings?)\b)[^,.;]*", re.I)
+
+
+def asilisiz(tarifler: list[str], ozel: list[str]) -> list[str]:
+    """Kahramanın eline aldığı ya da ittiği eşyanın tarifinden, havada asılı durduğunu söyleyen söz çıkmış hâli."""
+    def sade(tarif: str) -> str:
+        ad = _adi(tarif)
+        if not re.search(rf"\b{_ASILI}\b", tarif, re.I) or _HEP_ASILI.search(ad):
+            return tarif
+        asilabilir = _ASILABILIR.search(ad)
+        if not _ele_alinir(tarif, ozel, _ELINE_ALIR if asilabilir else rf"(?:{_ELINE_ALIR}|(?:push|shov)(?:es|ing))"):
+            return tarif
+        return _ASILI_YER.sub("", tarif if asilabilir else _ASILI_AD.sub(r"\1", tarif)).rstrip(" ,.") + "."
+    return [sade(t) for t in tarifler]
+
+
+# "About the size of a palm" yazan taş bir sahnede yarım metrelik, ötekinde bir metrelik kaya çizildi. Boyu elle kıyaslayan cümle iki sahnenin dört
+# karesinde de taşı bir elin tuttuğu boya indirdi. Eli olmayan kahramana, ayrıntı planına ve eşyaya dokunulmayan sahneye yazılmaz: dokunulmayan
+# sahnede (aynı tohum) üçüncü kol çizdirdi.
+_AVUC = re.compile(r"\b(?:palm|hand|fist|thumb|finger(?:tip|nail)?|coin|walnut|egg|plum|apple)-sized\b|\bsize of (?:an?|his|her|the) (?:[\w-]+\s+)?(?:palm|hand|fist|thumb(?:nail)?|fingernail|coin|walnut|egg|plum|apple)\b|"
+                   r"\b(?:as (?:small|big|large) as|no (?:bigger|larger) than|smaller than) (?:an?|his|her) (?:palm|hand|fist|thumb|coin|walnut|egg|plum|apple)\b", re.I)
+AVUC_BOYU = " It is small, no bigger than the hand of the character."
+
+
+def _avuc_boyu(bas: str, ozel: str, nesne: str) -> str:
+    """Ana nesne avuca sığıyorsa ve kahraman bu sahnede ona dokunuyorsa boyunu söyleyen cümle, yoksa ""."""
+    ilk = _ad_obegi(bas)
+    if not _AVUC.search(nesne) or _hayvan(bas) or MAKINELER.search(ilk) and not MAKINE_ISI.search(ilk):
+        return ""
+    return AVUC_BOYU if _ele_alinir(nesne, [ozel], f"(?:{_ELINE_ALIR}|{_ITER})") else ""
 
 
 def _yerde_durur(bas: str, nesne: str) -> bool:
@@ -929,7 +978,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
                                     nesne_kalip.format(sira="third" if ikinci else "second", tarif=nesne) if nesne else "") if x)
 
     kollar = _iki_kol(bas, ozel, ikinci) if ikinci and no != AYRINTI else ""
-    ek, kisa_ek = (" ".join(x for x in (y, kollar) if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK), ek_metni(KISA_IKINCI, KISA_NESNE)))
+    boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
+    ek, kisa_ek = (" ".join(x for x in (y, kollar) if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK + boyu), ek_metni(KISA_IKINCI, KISA_NESNE + boyu)))
     sahne, one, durgun = _cumleler(ozel), "", duruyor(bas, ozel)
     if kalabalik:
         one = (BUYUK_BASI if BUYUK_KALABALIK.search(kalabalik) else KALABALIK_BASI).format(kimler) + (
@@ -1159,7 +1209,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ilk_kez = [bool(y) and y not in {y2 for y2, a in zip(yerler[:i], kahramansiz) if not a} for i, y in enumerate(yerler)]
     yeni_yer = [ilk and not a for ilk, a in zip(ilk_kez, kahramansiz)]
     kalabalik = [bool(_kalabalik(o, b, t)[0]) for o, b, t in zip(ozel, baslar, ikinciler)]
-    nesneler = [_bakilan_nesne(t, o) for t, o in zip(nesne_ayir(sahneler)[1], ozel)]
+    nesneler = [_bakilan_nesne(t, o) for t, o in zip(asilisiz(nesne_ayir(sahneler)[1], ozel), ozel)]
     ek = {t: ("ikinci", ikinci_prompt(t, son)) for t in portreler if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
