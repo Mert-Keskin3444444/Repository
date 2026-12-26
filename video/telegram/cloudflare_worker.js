@@ -662,7 +662,7 @@ const kodIzi = () => {
   if (kodIziHafiza) return kodIziHafiza;
   const kurallar = [
     paketDogrula, hikayeIstegi, goruntuIstegi, YONETMEN, SENARIST, KONU_OLCUSU, JSON.stringify(TARZLAR), hikayeDogrula, tutarlilikDenetimi, goruntuyuDuzelt, siralayan, listesiz, SAHIPLI, GOSTERI, JSON.stringify(COZUM), IC_MEKAN, KISA_AD, FIILLI, EDATLI, sozleriDuzelt, sesKusurlari, BEYLIK_ACILIS, BEYLIK_BASLIK, DOLGU_SOZ, aslindasiz, acilisSec, anlatimKusurlari, baslikKusuru, finaliSoyler, ornekHikaye,
-    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
+    sahnePromptu, yerleriKur, baskaYerinEsyasi, DEMIRBAS, BITISIK, ADSIZ_SEY, oradaGecen, yerSozleri, YERI_SOYLEMEYEN, anaMekan, boyaCevir, ejderhaBedeni, biyiksiz, insanBedenli, giysisiz, adsiz, TARIF_HAREKETI, belsiz, BOYAYAN, anilmayanHayvan, anilmayanYakin, JSON.stringify(YAKIN_ADLARI.map(String)), anaYeriAnan, gecenYapi, ayCumlesi, AYSIZ, YAPI, YAPI_ESI, YAPI_DEGIL, merdivenYeri, DURAGAN, gercekHiz, HIZ_SOZU, OZNESIZ_YUKLEM, tarifKisalt, araPlanlari, cevreHareketi, CEVRE_CARPAN, tamlikEkle, yanKisiVar, cinsiyetiAc, sifatBirlestir, ikinciKisi, cekimPlani, anaNesne, ASILI_AD, HAVADA_KONU, tekVakit, sudaMi, suYeri, SUDA, SUYA, EYLEM, EYLEMSIZ_AD, HAYVAN, hayvanMi, hayvanYapar,
     ifadesiz, kahramanOzne, kahramanOne, renkleriAdla, RENK_MALZEME, kamerayaBakis, ONDEN_KAMERA, YEDEK_KAMERA, yakinEkle, yaninZamiri, yanAdi, araEsasi, duygusuz, yonDuzelt, hedefinYani, YANI, HEDEFE, HEDEF_SONU, yineler, kapakYazisi, DUYGU, DUYGU_SIFAT, BOS_YUZ, DUYGULU_BAS, cekimiNetle, KAMERA_YORUMU, giysiDuzelt, sigdir, tarifiKisa, zamiri,
     ...KONUSMA_KURALLARI,
   ].join("");
@@ -1172,7 +1172,17 @@ const ayCumlesi = (dunya, sahneler = []) => {
   const [ad, yan] = yerler.find((x) => !isik || x[1] === isik) || ["", isik || "left"];
   return `One full moon hangs high ${ad ? `above the ${ad}` : "in the sky"} on the ${yan}`;
 };
-function yerleriKur(sahneler, dunya, karakter, ikinci) {
+// İlk sahne ana mekânda geçer, yazarın oraya yazdığı yer okunmaz. Ama Mars filmi seranın içinde açıldı: "She lifts the seedling jar out of the
+// last planting tray" cümlesi, dünya yalnız dışarıdaki kızıl ovayı anlattığı için ovanın ortasında çizildi. Sahnenin andığı eşyalar ana
+// mekânda değil de yalnız yazılan yerdeyse olay oradadır.
+const YERI_SOYLEMEYEN = /^(?:with|from|into|over|that|this|their|front|behind|middle|side|small|tall|round|large|long|dark|light|lit|warm|cold|soft|bright|white|black|grey|gray|brown|green|blue|golden|wall|floor|window|door|stone|wood|wooden|steel|iron|metal|glass)$/;
+const yerSozleri = (x) => new Set((x.toLowerCase().match(/[a-z]{3,}/g) || []).map((k) => k.replace(/(?<=\w{3})(?<!s)s$/, "")).filter((k) => k.length > 2 && !YERI_SOYLEMEYEN.test(k)));
+const oradaGecen = (sahne, yer, dunya, kisiler) => {
+  const [s, y, d, k] = [sahne, yer.replace(YER_BASI, ""), dunya, kisiler].map(yerSozleri);
+  const yalniz = (a, b) => [...a].filter((x) => s.has(x) && !b.has(x) && !k.has(x)).length;
+  return /^inside\b/i.test(yer) && yalniz(y, d) > 1 && yalniz(y, d) > yalniz(d, y);
+};
+function yerleriKur(sahneler, dunya, karakter, ikinci, kisiler = karakter) {
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
   const [vakit] = vakitler(dunya);
   const hava = { storm: "stormy ", rain: "rainy ", snow: "snowy ", fog: "foggy " }[dunya.match(HAVA)?.[1].toLowerCase()] || "";
@@ -1191,7 +1201,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinci) {
   const yerler = sahneler.map((x, i) => {
     const ham = tekSatir(x?.yer).replace(/[.!?|]+/g, "").trim() || suYeri(x.prompt, dunya, karakter, ikinci);
     const govde = ham.replace(YER_BASI, "");
-    if (sahneler.length < 3 || kelimeSay(govde) < 3 || (!i && !gecenYapi(x.prompt, dunya)?.test(govde))) return "";
+    if (sahneler.length < 3 || kelimeSay(govde) < 3 || (!i && !gecenYapi(x.prompt, dunya)?.test(govde) && !oradaGecen(x.prompt, ham, dunya, kisiler))) return "";
     const disari = /^elsewhere/i.test(ham) || (!YER_BASI.test(ham) && !IC_MEKAN.test(ham) && !IC_DUNYA.test(ham));
     const yer = merdivenYeri(`${disari ? "Elsewhere, " : "Inside "}${govde.replace(/^(The|An?)\b/, (a) => a.toLowerCase())}`);
     if (anaMekan(yer, dunya) || anaYeriAnan(x.prompt, yer, dunya)) return "";
@@ -1905,7 +1915,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   const ikinci = ikinciKisi(p?.ikinci, karakter);
   const esya = anaNesne(p?.nesne, karakter, konu);
   const konusanlar = konusanlariKur(ham.slice(0, sahneSayisi), karakter, ikinci && oteki);
-  const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, tekSatir(p?.ikinci?.ad));
+  const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, tekSatir(p?.ikinci?.ad), [karakter, ikinci?.cumle, esya?.cumle].join(" "));
   ham.slice(0, sahneSayisi).forEach((x, i) => { x.prompt = yonDuzelt(x.prompt, yerler[i] || dunya); });
   const sahneler = ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
