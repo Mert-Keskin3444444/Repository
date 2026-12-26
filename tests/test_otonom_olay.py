@@ -45,6 +45,21 @@ def prompt(eylem):
     ("The ice wall cracks.", None),
     ("Dawn breaks behind the window.", None),
     ("He falls to his knees by the stone wall.", None),
+    ("The stone falls silent.", None),
+    ("He shuts his eyes near the door.", None),
+    ("The mirror breaks the light into rainbows.", None),
+    ("The river splits the rock.", None),
+    ("The door shuts out the noise.", None),
+    ("The window bursts into golden light.", None),
+    ("The bottle breaks the silence.", None),
+    ("He throws the stone wall a glance.", None),
+    ("The wooden door slams against the wall.", "kapi"),
+    ("The door slams loudly.", "kapi"),
+    ("The heavy rock tumbles down the slope.", "tas"),
+    ("The pillar cracks apart.", "catlak"),
+    ("The basalt slab fractures further, a cascade of dust spilling outward.", "catlak"),
+    ("The glass breaks under his boot.", "cam"),
+    ("He splits the rock with a hammer.", "catlak"),
 ])
 def test_metin(eylem, beklenen):
     assert olay.olay(eylem) == beklenen
