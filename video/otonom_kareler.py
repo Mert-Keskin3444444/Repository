@@ -110,6 +110,9 @@ GIYSI = " What it wears is small and clearly visible{bag} over the {ortu}."
 BAGLI = re.compile(r"\b(?:armou?r\w*|harness|saddle|vest|jacket|plates?|satchel|bag|strap\w*)\b", re.I)
 GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|(?<!glossy )(?<!thick )(?<!winter )(?<!fur )coat|jacket|vest|collar|harness|saddle|necklace|pendant|anklet|"
                      r"hat|helmet|crown|goggles|bandana|ribbon|bag|satchel|strap\w*|belt|plates?)\b", re.I)
+# Zırhlı kartal ana karede etekli, kemerli bir insan bedeniyle çizildi, öteki sahneler onu kopyaladı (0sv9t17v). Bu sözle iki tohumda da eğik sırtlı,
+# kuyruklu kuş oldu. Yalnız zırh, koşum gibi giysilerde yazılır: pelerinli baykuşun pelerini kanadına karışıp kayboldu.
+KUS_DURUSU = ", standing on its two scaled legs, its back sloping down to the tail feathers"
 # Bu tarzlarda hayvan çizgi film kahramanıdır, giyinik ve insansı olabilir: gerçek beden istenmez.
 CIZIM = re.compile(r"animat|anime|miniature|cartoon|claymation|pixar", re.I)
 # Yakın planda gagasıyla tel çeken kartala, teli tutan eldivenli bir el çizildi (dokuz denemede dokuz). Bu ekle iki denemenin birinde düzeldi.
@@ -372,8 +375,8 @@ GIZLI_ALT = re.compile(rf"\b({_ORTU})\b[^.;]*\bhid(?:es?|ing) (?:his|her|its|the
 GIZLI_KADRAJ = "Full-figure frame: the character fills most of the height of the frame, and the opaque {} covers everything below the {}."
 _ILGEC = r"as|while|in|on|at|by|near|beside|behind|before|under|over|from|with|and"
 _EK = re.compile(rf"\b(?:{_ILGEC})\b", re.I)
-# Eşyanın adından sonra gelen eylem de addan sayılmaz: "the bank card | pinched between", "her hands | tying the rope"
-_AD_SONU = re.compile(rf"\s*\b(?:{_ILGEC}|to|into|through|between|against|being|\w{{2,}}ing(?=\s+\w)|"
+# Eşyanın adından sonra gelen eylem de addan sayılmaz: "the bank card | pinched between", "her hands | tying the rope", "the card | shows the amount"
+_AD_SONU = re.compile(rf"\s*\b(?:{_ILGEC}|(?:shows|reveals|captures|catches|fills|highlights|emphasi[sz]es)(?=\s+\w)|to|into|through|between|against|being|\w{{2,}}ing(?=\s+\w)|"
                       rf"\w{{3,}}ed(?=\s+(?:{_ILGEC}|between|against|to|into)\b))\b", re.I)
 
 # İki kişilik omuz üstü çekim. "The back of the head and one shoulder fill the near side of the frame" diyen eski cümle, eylemi yapan
@@ -582,9 +585,9 @@ def duruyor(kahraman: str, ozel: str) -> bool:
     return m[0].endswith("s") or not re.search(r"\b(?:and|then|but)\b", olay[m.end():], re.I)
 
 
-def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False) -> str:
+def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False, ana: bool = False) -> str:
     """Kahraman gerçek bir hayvansa ve görsel stil (son) gerçekçiyse kendi türünün bedenini isteyen cümle, değilse "".
-    yakin: bel altı kadraj dışında; tutar: sahnede bir şeyi çekiyor ya da tutuyor."""
+    yakin: bel altı kadraj dışında; tutar: sahnede bir şeyi çekiyor ya da tutuyor; ana: ana kare, kahraman yerde durur."""
     if CIZIM.search(son) or re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b",
                                       kahraman, re.I):
         return ""
@@ -599,7 +602,7 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
             giysi = " ".join(x for x in c[:1] + [x for x in c[1:] if re.search(r"\b(?:wears|wearing)\b", x, re.I)] if GIYINIK.search(x))
             return (GERCEK + (GIYSI if giysi and not yakin else "")).format(
                 ad=ad, doga="" if tur == "dragon" else " photographed in nature", ortu=ortu,
-                durus=durus + (TUTAR.get(ortu, "") if yakin and tutar else ""), bag=" and strapped" if BAGLI.search(giysi) else "")
+                durus=durus + (TUTAR.get(ortu, "") if yakin and tutar else KUS_DURUSU if ana and ortu == "feathers" and tur != "penguin" and BAGLI.search(giysi) else ""), bag=" and strapped" if BAGLI.search(giysi) else "")
     return ""
 
 
@@ -740,7 +743,9 @@ def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:
 def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     """Eşya bir sahnede ele alınıyorsa ana kareye konmaz: dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp
     eline ikinci bir ip verdi. Eşyanın görünüşünü zaten her sahnede kendi portresi taşır. Giyilen, sabit ve büyük eşya ana karede kalır."""
-    if not nesne or not bas or _gecer(nesne, bas) or _SABIT.search(_ad_obegi(nesne)) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+    ortak = _cumleler(bas)
+    dunya = _dunya(ortak)
+    if not nesne or not bas or _gecer(nesne, " ".join(c for c in ortak if c not in dunya)) or _SABIT.search(_ad_obegi(nesne)) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
     return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR)
 
@@ -786,6 +791,18 @@ def _avuc_boyu(bas: str, ozel: str, nesne: str) -> str:
     return AVUC_BOYU if _ele_alinir(nesne, [ozel], f"(?:{_ELINE_ALIR}|{_ITER})") else ""
 
 
+def _dunyadan_cikar(bas: str, nesne: str) -> str:
+    """Elde taşınacak eşyayı tam adıyla anan dünya sözü çıkmış hâli: "The cavern is dim, the only light pulsing from the crystal fragment." ->
+    "The cavern is dim." O söz kalınca kristal ana karede yere çizildi, onu eline alan ejderhanın karesinde iki kristal oldu (2tzx9lmn,
+    25 Aralık). Tek sözcüklü ad ("the stone") dünyada malzeme de olur: taş köprü silinmez."""
+    ad = re.sub(r"^(?:an?|the)\s+", "", nesne.split(",")[0].strip(), flags=re.I)
+    if " " not in ad:
+        return bas
+    aranan, dunya = re.compile(rf"\b{re.escape(ad)}\b", re.I), _dunya(ortak := _cumleler(bas))
+    kalan = [", ".join(x for x in re.split(r"[,;]\s+", c.rstrip(".")) if not aranan.search(x)) if c in dunya and aranan.search(c) else c for c in ortak]
+    return " ".join(c if c.endswith((".", "!", "?")) else f"{c[:1].upper()}{c[1:]}." for c in kalan if c)
+
+
 def _yerde_durur(bas: str, nesne: str) -> bool:
     canli = _HAYVAN_ADI | {"bird", "chick", "butterfly", "moth", "bee", "beetle", "firefly", "dragonfly", "fish", "frog", "snail", "cub", "spider", "ladybug"}
     return bool(_hayvan(bas) and ELDE.search(nesne) and not canli & set(re.findall(r"\w+", _ad_obegi(nesne).lower()))
@@ -796,12 +813,12 @@ def _yerde_durur(bas: str, nesne: str) -> bool:
 def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str = "") -> str:
     """nesne: ana nesnenin tarifi; sira: görselinin referanslar arasındaki yeri ("" tek referans)."""
     if tasinan := elde_tasinir(bas, ozel, nesne):
-        nesne = ""
+        bas, nesne = _dunyadan_cikar(bas, nesne), ""
     nesne_tarifi = nesne
     nesne = NESNE_KIMLIK.format(sira=sira, tarif=nesne).replace("  ", " ") if nesne else ""
     if not bas:
         return " ".join(x for x in (nesne, ozel[0], son) if x)
-    beden = gercek_beden(bas, son)
+    beden = gercek_beden(bas, son, ana=True)
     # Yavru tilkinin ağzındaki yaprak ana karede sırtına pelerin gibi yapıştı, sonraki sahnelere öyle kopyalandı: elsiz kahramanın eşyası yerde durur
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
