@@ -319,9 +319,10 @@ KISA_YER_KIMLIK = ("Next shot of the same film, now in a completely different pl
                    "same face, age, body, clothes, hair, fur or feathers, with an anatomically correct body, caught unposed in "
                    "mid-action, gaze on what is happening. Only the character, the color palette and the time of day come from the "
                    "reference image; the place and everything in the background are new, as described here. Every object exists only once.")
-# Ayrıntı planı (sahnenin ortasına kesilen "Macro insert shot of the bank card"): kahramanın yüzü ve duruşu istenmez.
+# Ayrıntı planı (sahnenin ortasına kesilen "Macro insert shot of the bank card"): kahramanın yüzü ve duruşu istenmez. "The rest of the scene is a
+# soft blur" odayı buğulu gösteriyordu; "with the rest of the scene still recognizable" ise fenerin arkasına kahramanı koydu (26 Aralık).
 AYRINTI_KIMLIK = ("Detail shot of the same film as the reference image, taken from very near: the detail described here fills the whole "
-                  "frame and the rest of the scene is a soft blur behind it. {} Every object exists only once in the image.")
+                  "frame from edge to edge, in sharp focus down to its smallest texture. {} Every object exists only once in the image.")
 AYNI_YER = "Same materials, clothes, place, light direction and color palette."
 AYRI_YER = "Same materials, clothes and color palette; the place is a completely different one, as described here."
 KISININ = re.compile(r"\b(?:his|her|their|hands?|fingers?|fingertips?|palms?|paws?|sleeves?|wrists?|arms?)\b", re.I)       # ayrıntıda kişi de görünür
