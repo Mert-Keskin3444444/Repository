@@ -66,7 +66,7 @@ export const birlesikHarf = (_, v) => (typeof v === "string" ? v.normalize("NFC"
 /** Kopan bağlantı "fetch failed" ya da "Unexpected token" diye değil, ne yapılacağını söyleyen Türkçe bir cümleyle görünür. */
 export const hataYazisi = (h) => {
   const m = String(h?.message || h);
-  return /fetch failed|network|connection|timed? ?out|timeout|aborted|valid JSON|unexpected (token|end)/i.test(m) ? "bağlantı kurulamadı, birazdan tekrar dene" : m;
+  return /fetch failed|network|connection|timed? ?out|timeout|aborted|valid JSON|unexpected (token|end)|ortak kayıt|durable object|overloaded/i.test(m) ? "bağlantı kurulamadı, birazdan tekrar dene" : m;
 };
 export const dugme = (text, komut, style) => ({ text, callback_data: komut, ...(style ? { style } : {}) });
 const baglanti = (text, url) => ({ text, url });
@@ -438,7 +438,8 @@ async function yenidenYaz(o, id, istek = "") {
   if (sabit) return isKarti(o, id, sabit);
   const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
   await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null, o.env.YAZIM_NOTU?.trim()], []);
-  const sonuc = await yeniSenaryo(o, is, tumIstek);
+  // "Daha komik olsun" denen senaryo kendi eski hâline benzeyebilir; istek yoksa Mert bambaşkasını bekliyordur.
+  const sonuc = await yeniSenaryo(o, is, tumIstek, istek ? { yerine: is.baslik } : {});
   if (!sonuc) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
   // Yazım dakikalar sürebilir: bu arada pod işi üretmeye başladıysa video eski senaryoyla çıkar, kayıt da öyle kalmalı.
   if (uretilenMi(await oku(o, "uretim_durum"), id)) return isKarti(o, id, URETIM_NOTU);

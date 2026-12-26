@@ -105,9 +105,10 @@ export async function siteKomutu(cmd, parts, o) {
 async function durum(o) {
   const { env, a } = o;
   const oku = (k, v) => a.kvGet(env, k, v, "json");
-  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk] = await Promise.all([
+  const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari] = await Promise.all([
     hesap(o), oku("uretim_durum"), a.kuyrukOku(env), oku("uretim_gecmis", []), a.yayinModu(env), a.kvGet(env, "otofabrika_mode"),
     a.kvGet(env, "otofabrika_kalan", "0"), oku("yayin_plani", []), ayarlar(o), a.sihirbazAyar(env), oku("kanal_gunluk", []),
+    yazimlar(o), a.yazarDurumu(env, "fabrika"),
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   return {
@@ -129,6 +130,8 @@ async function durum(o) {
     ort: ortalama(gecmis),
     mod,
     fabrika: fabrika === "on" ? Number(kalan) || 0 : 0, // pod kapalıysa bu kadar video bekliyordur
+    fabrikaYaziyor: Boolean(fabrikaYazari.suruyor && fabrikaYazari.is.fabrika.ac), // bitince podu kendisi açar
+    yazimlar: yazilan,
     plan,
     ayar,
     wiz: Object.fromEntries(acikAyarlar().map(([k]) => [k, wiz[k]])),
@@ -204,10 +207,52 @@ const sonuc = (mesajlar) => {
   return { ok, mesaj: ok ? mesaj : nedeni(mesaj) };
 };
 
+// Senaryo 3-7 dakika yazılır, sayfa bu kadar bekletilmez: iş yazara (SenaryoYazari) verilir, sonuç "durum"da görünür.
+// Her yuva ayrı bir yazardır; aynı anda daha çok senaryo yazılırsa modellerin dakikalık hakkı hepsine yetmez.
+const YUVALAR = ["site:0", "site:1", "site:2"];
+const SONUC_MS = 3600000;
+const yuvalar = (o) => Promise.all(YUVALAR.map(async (yuva) => ({ yuva, ...(await o.a.yazarDurumu(o.env, yuva)) })));
+/** is.anahtar: aynı senaryo ikinci kez istenmesin. hemen: yazara ulaşılamazsa işi bu istekte, kısa sürede yapar. */
+async function yazdir(o, is, hemen) {
+  const hepsi = await yuvalar(o);
+  if (hepsi.some((y) => y.suruyor && is.anahtar && y.is.site.anahtar === is.anahtar)) return { ok: false, mesaj: "Bu senaryo zaten yazılıyor, bitince haber veririm." };
+  const bos = hepsi.filter((y) => !y.suruyor);
+  if (!bos.length) return { ok: false, mesaj: `Aynı anda en çok ${YUVALAR.length} senaryo yazılıyor. Biri bitince yeniden dene.` };
+  const site = { ...is, id: hex(crypto.getRandomValues(new Uint8Array(6))), ts: Date.now() };
+  for (const { yuva } of bos) {
+    const yanit = await o.a.yazaraVer(o.env, yuva, { site });
+    if (yanit === "alindi") return { ok: true, yazim: site.id, mesaj: "Senaryo özenle yazılıyor, 3-7 dakika sürebilir. Bitince haber veririm, beklerken başka iş yapabilirsin." };
+    if (!yanit) break;
+  }
+  return hemen();
+}
+/** Yazarın içinde çalışır; o.env.YAZIM_NOTU doludur. */
+export async function siteYaz(o, is) {
+  const r = await { yeni: yeniYaz, komut: komutYaz, duzenle: duzenleYaz }[is.uc](o, is);
+  return { ...r, id: r.id || is.is, mesaj: adi(r.mesaj.split("\n")[0]) }; // komut bütün kartı döndürür
+}
+
+/** Sayfanın göreceği yazımlar: sürenler ve son bir saatte bitenler. */
+const yazimlar = async (o) =>
+  (await yuvalar(o)).flatMap(({ suruyor, is, sonuc }) => [
+    ...(sonuc && Date.now() - sonuc.ts < SONUC_MS ? [{ id: sonuc.yazim, sonuc }] : []),
+    ...(suruyor && is?.site ? [{ id: is.site.id, ad: is.site.ad, is: is.site.is || "", ts: is.site.ts, dk: Math.floor((Date.now() - is.site.ts) / 60000) }] : []),
+  ]);
+
 async function komut(o, metin) {
   if (!IZINLI.some((k) => k.test(metin))) return { ok: false, mesaj: "Bu işlem siteden yapılamaz." };
+  if (!o.a.SENARYO_YAZAN.test(metin)) return komutYaz(o, { metin });
+  const [ad, id] = metin.split(" ");
+  const yeniden = ad === "/uret_yenile";
+  const is = yeniden && (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === id);
+  return yazdir(o, { uc: "komut", metin, anahtar: `is:${id}`, is: yeniden ? id : "", ad: yeniden ? is?.baslik || "Yeniden yazılan senaryo" : "Hikâyenin devamı" }, () => komutYaz(o, { metin }));
+}
+
+async function komutYaz(o, { metin }) {
   const y = yakalayan(o);
-  await o.a.dugmeCalistir(metin, y.o.env, o.chatId, 1);
+  // Yazarda aynı düğmenin ikinci dokunuşunu yazarın kendisi durdurur.
+  if (o.env.YAZIM_NOTU) await o.a.runCommand(metin, y.o.env, o.chatId, 1);
+  else await o.a.dugmeCalistir(metin, y.o.env, o.chatId, 1);
   // Bu ikisi liste ekranıyla döner; listedeki bir video adı ("... bulunamadı") hata sanılmasın.
   const liste = y.mesajlar.at(-1);
   if (/^\/(film_sec|dizi_sil) /.test(metin) && /^(🎞|📺)/u.test(liste)) return { ok: true, mesaj: liste };
@@ -218,8 +263,16 @@ async function komut(o, metin) {
 async function duzenle(o, { alan, id, metin }) {
   const t = Object.hasOwn(ALANLAR, alan) && ALANLAR[alan];
   if (!t || !/^[\w-]{1,40}$/.test(id) || !String(metin || "").trim()) return { ok: false, mesaj: "Boş bırakılamaz." };
+  if (alan !== "istek") return duzenleYaz(o, { alan, is: id, metin });
+  const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
+  const yazim = { uc: "duzenle", alan, metin: String(metin), anahtar: `is:${id}`, is: id, ad: is?.baslik || "Yeniden yazılan senaryo" };
+  return yazdir(o, yazim, () => duzenleYaz(o, yazim));
+}
+
+async function duzenleYaz(o, { alan, is, metin }) {
+  const t = ALANLAR[alan];
   const y = yakalayan(o);
-  if (!(await duzenlemeYaniti(y.o, `✏️ ${t.ad} • #${id}\n`, String(metin).trim()))) return { ok: false, mesaj: "Metin / işaretiyle başlayamaz." };
+  if (!(await duzenlemeYaniti(y.o, `✏️ ${t.ad} • #${is}\n`, String(metin).trim()))) return { ok: false, mesaj: "Metin / işaretiyle başlayamaz." };
   return sonuc(y.mesajlar);
 }
 
@@ -239,7 +292,7 @@ async function yeniBolum(o, g, konu) {
   else if (g.dizi) await diziSurdur(y.o, String(g.dizi), konu);
   else await diziBaslat(y.o, konu);
   const yeni = (await o.a.kuyrukOku(o.env)).find((k) => !eskiler.has(k.id) && (k.dizi || k.secim));
-  if (!yeni) return { ok: false, mesaj: (y.mesajlar.at(-1) || "Bölüm yazılamadı.").split("\n")[0] };
+  if (!yeni) return { ok: false, mesaj: (y.mesajlar.at(-1) || "Bölüm yazılamadı.").split("\n")[0], konu };
   return { ok: true, id: yeni.id, mesaj: `${yeni.dizi ? `${yeni.dizi.ad}, ${yeni.dizi.bolum}. bölüm` : "İki yollu hikâye"} kuyruğa eklendi.`, kusurlar: yeni.kusurlar || [] };
 }
 
@@ -249,7 +302,6 @@ async function yeniVideo(o, g) {
   const kayitli = await a.sihirbazAyar(env);
   let konu = String(g.konu || "").trim().slice(0, 1500);
   let tarz = Object.hasOwn(a.TARZLAR, g.tarz) ? g.tarz : "";
-  let neden = "";
   const ayar = { ...kayitli };
   for (const [k, t] of acikAyarlar()) if (Object.hasOwn(t.degerler, String(g[k]))) ayar[k] = k === "sure" ? Number(g[k]) : g[k];
   ayar.sahne = Math.ceil(ayar.sure / 5);
@@ -258,8 +310,18 @@ async function yeniVideo(o, g) {
   // Seçimler Telegram'daki sihirbazla ortaktır; yalnız değişen yazılır (KV'nin günlük yazma sınırı var).
   // Rastgele'de süreyi AI seçer, Mert'in kayıtlı süresi değişmez.
   for (const [k, t] of acikAyarlar()) if (ayar[k] !== kayitli[k] && !(k === "sure" && g.rastgele && !bolum)) await env.CHAT_MEMORY.put(t.kv, String(ayar[k]));
-  // Kayıt KV'de bu istekte henüz görünmeyebilir: seçilen ayar doğrudan verilir.
-  if (bolum) return yeniBolum({ ...o, a: { ...a, sihirbazAyar: async () => ayar } }, g, g.rastgele ? "" : konu);
+  if (g.rastgele) konu = "";
+  const ad = konu ? kisa(konu, 90) : g.dizi ? "Dizinin sıradaki bölümü" : { dizi: "Yeni dizi", secim: "İki yollu hikâye" }[g.tur] || "Rastgele video";
+  const is = { uc: "yeni", ad, anahtar: g.dizi ? `dizi:${g.dizi}` : konu && `yeni:${konu}`, g: { tur: g.tur, dizi: g.dizi, rastgele: g.rastgele }, konu, tarz, ayar };
+  return yazdir(o, is, () => yeniYaz(o, is));
+}
+
+async function yeniYaz(ortam, { g, konu, tarz, ayar }) {
+  // Kayıt KV'de henüz görünmeyebilir: seçilen ayar doğrudan verilir.
+  const o = { ...ortam, env: { ...ortam.env, AYAR: ayar } };
+  const { env, a } = o;
+  if (["dizi", "secim"].includes(g.tur)) return yeniBolum(o, g, konu);
+  let neden = "";
   if (g.rastgele) {
     const karar = await a.ajansKarari(env, 8000, ayar.yayin);
     ({ fikir: konu, tarz, neden } = karar);

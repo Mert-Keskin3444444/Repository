@@ -4,12 +4,12 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
-import { ayarKomutu, videoAyari } from "./ayar.js";
+import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
-import { siteIstegi, siteKomutu } from "./site.js";
+import { siteIstegi, siteKomutu, siteYaz } from "./site.js";
 import { trendKomutu } from "./trend.js";
 import { filmKomutu, filmZamanlayici } from "./film.js";
 import { secimKomutu, secimZamanlayici } from "./etkilesim.js";
@@ -134,7 +134,7 @@ async function uretimPodlari(env, pods) {
 async function uretimPoduAc(env, ikinci = false) {
   const { pods } = await podListesi(env);
   const [acik] = await uretimPodlari(env, pods);
-  if (acik) return { ok: true, not: `🟢 Pod zaten açık: ${acik.name} (${acik.id})` };
+  if (acik) return { ok: true, zaten: true, not: `🟢 Pod zaten açık: ${acik.name} (${acik.id})` };
   const baska = pods.find((p) => p.desiredStatus === "RUNNING");
   if (baska && !ikinci) {
     return {
@@ -217,7 +217,8 @@ async function dugmeCalistir(text, env, chatId, messageId) {
   return calis();
 }
 
-const sihirbazAyar = (env) => videoAyari(env, kvGet);
+// AYAR: sitenin az önce kaydettiği ayar. Yazar başka bölgede çalışır, KV orada bir dakika eski kalabilir.
+const sihirbazAyar = async (env) => (env.AYAR ? { ...env.AYAR } : videoAyari(env, kvGet));
 
 const yayinAdi = (y) => (y === "video" ? "🖥 Video (16:9)" : "📱 Short (9:16)");
 
@@ -2773,32 +2774,96 @@ async function kuyruktanSil(env, id) {
   return is || null;
 }
 
-// Kuyruk boşken daemon sorduğunda, kullanıcının izin verdiği adet kadar yeni iş üretir.
-async function otoFabrikaIs(env) {
-  if ((await kvGet(env, "otofabrika_mode")) !== "on") return null;
-  const kalan = Number(await kvGet(env, "otofabrika_kalan", "0"));
-  if (!(kalan > 0) || Date.now() < Number(await kvGet(env, "otofabrika_bekle", "0"))) return null;
-  const durdur = async (neden) => {
-    await env.CHAT_MEMORY.put("otofabrika_mode", "off");
-    await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `🏭 Oto-Fabrika durdu: ${neden}` });
-  };
+// Oto-Fabrika'nın sıradaki senaryosu pod istemeden yazılır: pod boşta 60 sn bekleyip kapanır, yazım 3-7 dakika sürer. İlki pod açılmadan
+// (fabrikaBaslat), sonrakiler pod bir önceki videoyu üretirken (fabrikaHazirlat) hazırlanır. Kuyruğa ancak pod isteyince girer: o ana kadar
+// "Durdur"a basılırsa üretilmez, saklanan senaryo bir sonraki başlatmada kullanılır.
+const fabrikaHazir = async (env) => {
+  const [x, ayar] = await Promise.all([kvGet(env, "otofabrika_hazir", null, "json"), sihirbazAyar(env)]);
+  return x && x.imza === hazirImza(ayar) && Date.now() - x.ts < GUN_MS ? x : null;
+};
+const fabrikaKalan = async (env) => ((await kvGet(env, "otofabrika_mode")) === "on" ? Number(await kvGet(env, "otofabrika_kalan", "0")) || 0 : 0);
+async function fabrikaDurdur(env, neden) {
+  await env.CHAT_MEMORY.put("otofabrika_mode", "off");
+  await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `🏭 Oto-Fabrika durdu: ${neden}` });
+}
+async function fabrikaBakiyesi(env) {
   const { bakiye } = await podListesi(env);
-  if (bakiye !== null && bakiye < OTOFABRIKA_MIN_BAKIYE) {
-    await durdur(`bakiye $${bakiye.toFixed(2)} ($${OTOFABRIKA_MIN_BAKIYE} altı).`);
-    return null;
+  if (bakiye === null || bakiye >= OTOFABRIKA_MIN_BAKIYE) return true;
+  await fabrikaDurdur(env, `bakiye $${bakiye.toFixed(2)} ($${OTOFABRIKA_MIN_BAKIYE} altı).`);
+  return false;
+}
+/** Üretilecek iş varsa podu hemen açar; yoksa ilk senaryoyu yazara verir, podu senaryo bitince o açar. */
+async function fabrikaBaslat({ env, chatId, messageId }, ikinci) {
+  const hazir = (await kuyrukOku(env)).length || (await fabrikaHazir(env));
+  if (!hazir && (await yazaraVer(env, "fabrika", { fabrika: { ac: true, ikinci, chatId, messageId } }))) return {};
+  return { pod: await uretimPoduAc(env, ikinci) };
+}
+/** Pod bir videoyu üretirken sonraki senaryo yazılır. */
+async function fabrikaHazirlat(env) {
+  if (!env.YAZAR || !(await fabrikaKalan(env)) || (await kvGet(env, "otofabrika_ara")) || (await fabrikaHazir(env))) return;
+  await yazaraVer(env, "fabrika", { fabrika: {} });
+}
+/** Yazarın içinde çalışır. */
+async function fabrikaYaz(env, is) {
+  const ekran = (pod) => fabrikaCiz(panelOrtami(env, is.chatId || env.TELEGRAM_USER_ID, is.messageId), { pod });
+  try {
+    await fabrikaAdimi(env, is, ekran);
+  } catch (h) {
+    if (is.ac) await ekran({ ok: false, not: `⚠️ açılamadı: ${hataYazisi(h)}` });
   }
+}
+// Kapanmakta olan pod RunPod'un listesinde bir süre daha açık görünür. Açık pod boştaysa kuyruğa 5 saniyede bir bakar: bu sürede
+// senaryoyu almadıysa kapanmıştır.
+const POD_ALIR_MS = 60000;
+async function fabrikaAdimi(env, { ac, ikinci }, ekran) {
+  if (!(await fabrikaKalan(env))) return;
+  let hazir = await fabrikaHazir(env);
+  if (!hazir) {
+    if (!(await fabrikaBakiyesi(env))) return ac && ekran();
+    const ayar = await sihirbazAyar(env);
+    const { fikir, tarz } = await ajansKarari(env, 9000);
+    const { ham, ...paket } = (await uretimPaketi(env, fikir, tarz, ayar)) || {};
+    if (paket.sahneler) {
+      hazir = { ts: Date.now(), imza: hazirImza(ayar), fikir, tarz, paket };
+      await env.CHAT_MEMORY.put("otofabrika_hazir", JSON.stringify(hazir));
+    } else await env.CHAT_MEMORY.put("otofabrika_ara", "1", { expirationTtl: 600 }); // modeller susunca her üretim aşamasında yeniden denenmesin
+  }
+  if (!ac || !(await fabrikaKalan(env))) return; // yazılırken "Durdur"a basıldı
+  if (!hazir) return ekran({ ok: false, not: "⚠️ açılmadı, yapay zekâ şu an yanıt veremedi ve senaryo yazılamadı." });
+  const podAc = async () => {
+    let pod = { ok: true, not: "🟡 başka bir düğmeyle açılıyor." };
+    await tekSefer(env, "pod", async () => (pod = await uretimPoduAc(env, ikinci)));
+    return pod;
+  };
+  const pod = await podAc();
+  await ekran(pod);
+  if (!pod.zaten) return;
+  await uyu(POD_ALIR_MS);
+  if (!(await fabrikaKalan(env)) || !(await fabrikaHazir(env))) return;
+  const yeni = await podAc();
+  if (!yeni.zaten) await ekran(yeni);
+}
+
+// Kuyruk boşken daemon sorduğunda, kullanıcının izin verdiği adet kadar yeni iş verir.
+async function otoFabrikaIs(env) {
+  const kalan = await fabrikaKalan(env);
+  if (!kalan || Date.now() < Number(await kvGet(env, "otofabrika_bekle", "0"))) return null;
+  const hazir = await fabrikaHazir(env);
+  // Senaryo şu an yazılıyorsa yanında aceleyle ikincisi yazılmaz.
+  if ((!hazir && (await yazarDurumu(env, "fabrika")).suruyor) || !(await fabrikaBakiyesi(env))) return null;
   const ayar = await sihirbazAyar(env);
-  const { fikir, tarz } = await ajansKarari(env, 9000);
-  const paket = await uretimPaketi(env, fikir, tarz, ayar);
+  const { fikir, tarz } = hazir || (await ajansKarari(env, 9000));
+  const paket = hazir?.paket || (await uretimPaketi(env, fikir, tarz, ayar));
   if (!paket) {
     // Pod 60 sn boşta kalınca kapanır; ondan önce birkaç kez daha denensin.
     await env.CHAT_MEMORY.put("otofabrika_bekle", String(Date.now() + 20000), { expirationTtl: 60 });
     return null;
   }
   if ((await kvGet(env, "otofabrika_mode")) !== "on") return null; // senaryo yazılırken "Durdur"a basıldı: istenmeyen video üretilmesin
+  if (hazir) await env.CHAT_MEMORY.delete("otofabrika_hazir"); // önce silinir: aynı senaryo iki kez üretilmesin
   const { is } = await isEkle(env, fikir, tarz, ayar, paket);
   await env.CHAT_MEMORY.put("otofabrika_kalan", String(kalan - 1));
-  if (kalan === 1) await durdur(`istediğin adet tamamlandı, son video üretiliyor: ${is.baslik}`);
+  if (kalan === 1) await fabrikaDurdur(env, `istediğin adet tamamlandı, son video üretiliyor: ${is.baslik}`);
   return is;
 }
 
@@ -2893,7 +2958,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -4699,6 +4764,7 @@ async function uretimBildirimi(env, body) {
       : await tgCall(token, "sendMessage", mesaj);
     message_id = message_id || r?.result?.message_id || null;
     await env.CHAT_MEMORY.put("uretim_durum", JSON.stringify({ id: is_id, baslik, asama, message_id, ts: Date.now() }), { expirationTtl: 21600 });
+    await fabrikaHazirlat(env).catch(() => {});
     return;
   }
   if (id) {
@@ -4731,8 +4797,10 @@ async function uretimBildirimi(env, body) {
   } else if (body.kapaniyor && (await kvGet(env, "otofabrika_mode")) === "on") {
     const kalan = Number(await kvGet(env, "otofabrika_kalan", "0"));
     if (kalan > 0) {
-      mesaj.text += `\n\n🏭 Oto-Fabrika yarım kaldı: ${kalan} video üretilmedi (senaryo yazılamadı). Devam etmek istersen:`;
-      mesaj.reply_markup = { inline_keyboard: [[{ text: `▶️ Podu Aç, ${kalan} videoyu üret`, callback_data: `/otofabrika ac ${kalan}` }]] };
+      const { suruyor, is } = await yazarDurumu(env, "fabrika");
+      if (suruyor && is.fabrika.ac) mesaj.text += "\n\n🏭 Oto-Fabrika'nın senaryosu yazılıyor, hazır olunca pod yeniden açılacak.";
+      else mesaj.text += `\n\n🏭 Oto-Fabrika yarım kaldı: ${kalan} video üretilmedi (senaryo ${suruyor ? "daha bitmedi" : "yazılamadı"}). Devam etmek istersen:`;
+      if (!(suruyor && is.fabrika.ac)) mesaj.reply_markup = { inline_keyboard: [[{ text: `▶️ Podu Aç, ${kalan} videoyu üret`, callback_data: `/otofabrika ac ${kalan}` }]] };
     }
   }
   await tgCall(token, "sendMessage", mesaj);
@@ -4903,13 +4971,23 @@ const YAZIM_NOTU = "\n\n⏱ Özenle yazılıyor, 3-7 dakika sürebilir. Bitince 
 async function yazaraVer(env, ad, update) {
   if (!env.YAZAR || env.YAZIM_NOTU) return false;
   try {
-    return (await env.YAZAR.get(env.YAZAR.idFromName(ad)).fetch("https://yazar/", { method: "POST", body: JSON.stringify(update) })).ok;
+    const r = await env.YAZAR.get(env.YAZAR.idFromName(ad)).fetch("https://yazar/", { method: "POST", body: JSON.stringify(update) });
+    return r.ok && r.text(); // "alindi" ya da "suruyor"
   } catch {
     return false;
   }
 }
+/** suruyor: yazıyor mu, is: ne yazıyor, sonuc: sitenin son işinin sonucu. */
+async function yazarDurumu(env, ad) {
+  try {
+    return await (await env.YAZAR.get(env.YAZAR.idFromName(ad)).fetch("https://yazar/")).json();
+  } catch {
+    return { suruyor: false };
+  }
+}
 // Alarm 15 dakikadan uzun süremez: bundan eski kayıt yarıda kalmış iştir, düğmeyi kilitli tutmaz.
 const YAZIM_ESKIR_MS = 20 * 60000;
+const YARIM_YAZIM = "Senaryo yazılırken bot yeniden başladı, iş tamamlanamadı. Bir daha dener misin?";
 /** Durable Object. Her düğme ve mesaj ayrı bir yazardır; aynı adla gelen ikinci istek, ilki sürerken yok sayılır. */
 export class SenaryoYazari {
   constructor(durum, env) {
@@ -4918,8 +4996,18 @@ export class SenaryoYazari {
   }
 
   async fetch(istek) {
+    const is = await this.kayit.get("is");
+    const suruyor = Date.now() - (is?.ts || 0) < YAZIM_ESKIR_MS;
+    if (istek.method === "GET") {
+      const yarim = is?.update.site && !suruyor && { yazim: is.update.site.id, ts: is.ts, ok: false, mesaj: YARIM_YAZIM };
+      return Response.json({ suruyor, is: is?.update, sonuc: yarim || (await this.kayit.get("sonuc")) });
+    }
     const update = await istek.json();
-    if (Date.now() - ((await this.kayit.get("is"))?.ts || 0) < YAZIM_ESKIR_MS) return new Response("suruyor");
+    if (suruyor) {
+      // Üretim sürerken yazılan senaryonun üstüne "başlat"a basıldı: bitince pod da açılsın.
+      if (update.fabrika?.ac && !is.update.fabrika.ac) await this.kayit.put("is", { ...is, update });
+      return new Response("suruyor");
+    }
     await this.kayit.put("is", { update, deneme: 0, ts: Date.now() });
     await this.kayit.setAlarm(Date.now());
     return new Response("alindi");
@@ -4931,6 +5019,8 @@ export class SenaryoYazari {
     const env = { ...dayanikliKv(this.env), YAZIM_NOTU, DIS_ISTEK: { n: 0 } };
     let kalan = false;
     // Bot güncellenince süren yazım kesilir ve Cloudflare alarmı yineler: iş bir kez baştan yazılır, yine kesilirse Mert'e söylenir.
+    const { site, fabrika } = is.update;
+    let sonuc = { ok: false, mesaj: YARIM_YAZIM };
     if (is.deneme < 2) {
       await this.kayit.put("is", { ...is, deneme: is.deneme + 1, ts: Date.now() });
       try {
@@ -4941,17 +5031,23 @@ export class SenaryoYazari {
           if ((await kvGet(env, "yazar_gun")) !== gun) await env.CHAT_MEMORY.put("yazar_gun", gun).catch(() => {});
           kalan = await asistanZamanlayici(o);
         } else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
+        else if (fabrika) await fabrikaYaz(env, fabrika);
+        else if (site) sonuc = await siteYaz(o, site);
         else await guncellemeIsle(env, is.update);
-      } catch {
+      } catch (h) {
         // Bekleyen iş sıradan düşmüştür; kalanını bir sonraki zamanlayıcı yazar.
+        sonuc = { ok: false, mesaj: hataYazisi(h).slice(0, 300) };
       }
-    } else if (!is.update.bekleyen) {
+    } else if (!is.update.bekleyen && !site && (!fabrika || fabrika.ac)) {
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, "⚠️ Senaryo yazılırken bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?", tus);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, "⚠️ Senaryo yazılırken bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?", tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
     }
+    if (site) await this.kayit.put("sonuc", { ...sonuc, yazim: site.id, ts: Date.now() });
+    const son = (await this.kayit.get("is"))?.update || is.update;
+    if (fabrika && !fabrika.ac && son.fabrika.ac) kalan = true;
     if (!kalan) return this.kayit.delete("is");
-    await this.kayit.put("is", { update: is.update, deneme: 0, ts: Date.now() });
+    await this.kayit.put("is", { update: son, deneme: 0, ts: Date.now() });
     await this.kayit.setAlarm(Date.now());
   }
 }

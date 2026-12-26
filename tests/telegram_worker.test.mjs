@@ -3577,3 +3577,123 @@ test("KV başka bölgede eski kalsa da kuyruk doğru okunur; ortak kayda ulaşı
   b.env.ORTAK.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
   assert.deepEqual((await b.kuyrukta()).map((x) => x.id), ["a1", "b2"]);
 });
+
+test("Oto-Fabrika'nın ilk senaryosu pod açılmadan, sonrakiler pod üretirken yazılır; pod hiçbirini beklemez", async () => {
+  const pods = [];
+  const b = nesneli({ pods, groq: () => paket(3) });
+  await b.dokun("/otofabrika ac 2");
+  assert.deepEqual([b.acti(), b.kayit.groq.length, b.env.YAZAR.bekleyen()], [false, 0, 1]);
+  assert.match(b.son().text, /senaryo yazılıyor, hazır olunca pod açılacak \(2 video\)/);
+  assert.ok(!dugmeler(b.son()).some((d) => d.text.startsWith("▶️ Podu Aç")));
+  await b.env.YAZAR.calistir();
+  assert.equal(b.acti(), true);
+  assert.match(b.son().text, /Pod: 🟢 Yeni A40 pod açıldı/);
+  assert.ok(b.kayit.groq.some((g) => g.messages[1].content.includes('"okuma"'))); // metin son okumadan geçti
+  assert.equal(b.kuyruk().length, 0); // pod isteyene kadar kuyruğa girmez
+  pods.push(acikPod);
+  let yazilan = b.kayit.groq.length;
+  const [ilk] = await b.kuyrukta();
+  assert.deepEqual([ilk.sahne_promptlari.length, b.kayit.groq.length], [3, yazilan]);
+
+  await b.api("/kuyruk_api/done", { ilerleme: { is_id: ilk.id, baslik: "B", asama: "1/7" } });
+  await b.api("/kuyruk_api/done", { ilerleme: { is_id: ilk.id, baslik: "B", asama: "2/7" } });
+  assert.equal(b.env.YAZAR.bekleyen(), 1);
+  await b.env.YAZAR.calistir();
+  await b.api("/kuyruk_api/done", { ilerleme: { is_id: ilk.id, baslik: "B", asama: "3/7" } });
+  assert.equal(b.env.YAZAR.bekleyen(), 0); // sıradaki hazır
+  yazilan = b.kayit.groq.length;
+  await b.api("/kuyruk_api/done", { id: ilk.id, sessiz: true });
+  const [sonraki] = await b.kuyrukta();
+  assert.ok(sonraki.id !== ilk.id && b.kayit.groq.length === yazilan);
+  assert.match(b.son().text, /istediğin adet tamamlandı/);
+  await b.api("/kuyruk_api/done", { ilerleme: { is_id: sonraki.id, baslik: "B", asama: "1/7" } });
+  assert.equal(b.env.YAZAR.bekleyen(), 0);
+  assert.equal(b.kayit.runpod.filter((g) => g.islem === "ac").length, 1);
+});
+
+test("Oto-Fabrika: yazılırken durdurulursa pod açılmaz, yazılan senaryo bir sonraki başlatmada kullanılır", async () => {
+  const b = nesneli({ groq: () => paket(3) });
+  await b.dokun("/otofabrika ac 1");
+  const { YAZAR } = b.env;
+  const durdur = b.env.CHAT_MEMORY.put;
+  b.env.CHAT_MEMORY.put = async (k, v) => { await durdur(k, v); if (k === "otofabrika_hazir") await b.dokun("/otofabrika kapat"); };
+  await YAZAR.calistir();
+  b.env.CHAT_MEMORY.put = durdur;
+  assert.equal(b.acti(), false);
+  assert.match(b.son().text, /⚪ kapalı/);
+  assert.equal((await b.kuyrukta()).length, 0);
+  const yazilan = b.kayit.groq.length;
+  await b.dokun("/otofabrika ac 1");
+  assert.deepEqual([b.acti(), YAZAR.bekleyen(), b.kayit.groq.length], [true, 0, yazilan]);
+  assert.equal((await b.kuyrukta()).length, 1);
+  assert.equal(b.kayit.groq.length, yazilan);
+  // Süre değişince saklanan 15 saniyelik senaryo verilmez.
+  const c = nesneli({ kv: { otofabrika_hazir: b.store.get("otofabrika_hazir") || "null", otofabrika_mode: "on", otofabrika_kalan: "1" }, groq: () => paket(4) });
+  c.store.set("otofabrika_hazir", JSON.stringify({ ts: Date.now(), imza: "başka", fikir: "x", tarz: "anime", paket: {} }));
+  c.store.set("wiz_sure", "20");
+  assert.equal((await c.kuyrukta())[0].sahne_promptlari.length, 4);
+});
+
+test("Oto-Fabrika: yapay zekâ susarsa ya da bakiye azsa pod açılmaz", async () => {
+  const b = nesneli({ groq: () => undefined });
+  await b.dokun("/otofabrika ac 3");
+  await b.env.YAZAR.calistir();
+  assert.equal(b.acti(), false);
+  assert.match(b.son().text, /pod kapalı, 3 video bekliyor[\s\S]*Pod: ⚠️ açılmadı[\s\S]*senaryo yazılamadı/);
+  assert.equal(dugmeler(b.son())[0].callback_data, "/otofabrika ac 3");
+  const az = nesneli({ bakiye: 1, groq: () => paket(3) });
+  await az.dokun("/otofabrika ac 3");
+  await az.env.YAZAR.calistir();
+  assert.deepEqual([az.acti(), az.kayit.groq.length], [false, 0]);
+  assert.ok(az.kayit.tg.some((m) => /Oto-Fabrika durdu: bakiye/.test(m.text)));
+  assert.match(az.son().text, /⚪ kapalı/);
+});
+
+test("Oto-Fabrika: senaryo yazılırken pod işsiz kalırsa aceleyle ikincisi yazılmaz; başlat düğmesi süren yazımı pod açacak hâle getirir", async () => {
+  const pods = [acikPod];
+  const b = nesneli({ pods, kv: { otofabrika_mode: "on", otofabrika_kalan: "2" }, groq: () => paket(3) });
+  await b.api("/kuyruk_api/done", { ilerleme: { is_id: "x", baslik: "B", asama: "1/7" } });
+  assert.deepEqual([(await b.kuyrukta()).length, b.kayit.groq.length], [0, 0]);
+  await b.api("/kuyruk_api/done", { kapaniyor: true, message: "Pod kapatılıyor" });
+  assert.match(b.son().text, /senaryo daha bitmedi/);
+  const [tus] = dugmeler(b.son());
+  pods.length = 0;
+  await b.dokun(tus.callback_data);
+  await b.api("/kuyruk_api/done", { kapaniyor: true, message: "Pod kapatılıyor" });
+  assert.match(b.son().text, /hazır olunca pod yeniden açılacak/);
+  assert.equal(b.son().reply_markup, undefined);
+  await b.env.YAZAR.calistir();
+  assert.equal(b.acti(), true);
+  assert.equal((await b.kuyrukta()).length, 1);
+});
+
+test("Oto-Fabrika: kapanmakta olan pod senaryoyu almazsa yenisi açılır; RunPod'a ulaşılamazsa ekran bunu söyler", async () => {
+  const pods = [{ ...acikPod }];
+  const b = nesneli({ pods, groq: () => paket(3) });
+  await b.dokun("/otofabrika ac 1");
+  const gercek = globalThis.setTimeout;
+  globalThis.setTimeout = (is, ms, ...x) => {
+    if (ms === 60000) pods.length = 0; // pod bu sırada listeden düştü
+    return gercek(is, ms === 60000 ? 0 : ms, ...x);
+  };
+  try { await b.env.YAZAR.calistir(); } finally { globalThis.setTimeout = gercek; }
+  assert.equal(b.kayit.runpod.filter((g) => g.islem === "ac").length, 1);
+  assert.match(b.son().text, /Yeni A40 pod açıldı/);
+  const c = nesneli({ runpodHata: { pods: [500, "down"] }, groq: () => paket(3) });
+  await c.dokun("/otofabrika ac 1");
+  await c.env.YAZAR.calistir();
+  assert.equal(c.acti(), false);
+  assert.match(c.son().text, /Pod: ⚠️ açılamadı: RunPod yanıt vermedi/);
+});
+
+test("Oto-Fabrika yazarı iki kez kesilirse yalnız pod bekleyen Mert'e söylenir", async () => {
+  for (const [ac, soyler] of [[true, true], [undefined, false]]) {
+    const b = nesneli({ kv: { otofabrika_mode: "on", otofabrika_kalan: "2" }, groq: () => paket(3) });
+    b.env.YAZAR.depo("fabrika").set("is", { update: { fabrika: { ac, chatId: 42, messageId: 7 } }, deneme: 2, ts: Date.now() });
+    await b.env.YAZAR.get("fabrika").fetch("https://yazar/"); // nesne kurulsun
+    await new SenaryoYazari({ storage: { ...depoTaklit(b.env.YAZAR.depo("fabrika")) } }, b.env).alarm();
+    assert.equal(b.kayit.tg.some((m) => /iki kez yeniden başladı/.test(m.text)), soyler);
+    assert.deepEqual([b.acti(), b.env.YAZAR.depo("fabrika").size], [false, 0]);
+  }
+});
+const depoTaklit = (d) => ({ get: async (k) => d.get(k), put: async (k, v) => void d.set(k, v), delete: async (k) => d.delete(k), setAlarm: async () => {} });

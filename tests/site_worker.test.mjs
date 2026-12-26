@@ -4,10 +4,12 @@ import { createHmac } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { VIDEO_AYAR, acikAyarlar } from "../video/telegram/ayar.js";
+import { OrtakDeger } from "../video/telegram/kv.js";
 import { girisBaglantisi } from "../video/telegram/site.js";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
-const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const VID = "abcdefghijk";
 const is = (id, ek = {}) => ({ id, konu: `Konu ${id}`, tarz: "anime", baslik: `Başlık ${id} <3`, aciklama: "Açıklama", ilk_yorum: "Yorum", etiketler: ["a"], sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 15, sahneler: 3, cozunurluk: "720p60", tts: "oto", yayin_turu: "short", ...ek });
 const KV = () => ({ uret_kuyruk: [is("a1"), is("a2")], uretim_gecmis: [{ id: "g1", baslik: "V", videoId: VID, durum: "onay", res: "720p60", sure: 15, dk: 20, usd: 0.2, ts: Date.now() }], "is_yedek:g1": is("g1") });
@@ -369,4 +371,95 @@ test("RunPod'a ulaşılamazsa site kod hatası değil anlaşılır bir cümle g�
   globalThis.fetch = async (url, init) => { if (String(url).includes("runpod")) throw new TypeError("fetch failed"); return asil(url, init); };
   const r = await b.istek("komut", { komut: "/uret_baslat" }, oturum);
   assert.deepEqual([r.ok, r.mesaj], [false, "RunPod yanıt vermedi: bağlantı kurulamadı"]);
+});
+
+// Canlıdaki gibi iki Durable Object bağlı site.
+function nesneli(secenek) {
+  const b = kur(secenek);
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  return b;
+}
+
+test("siteden istenen senaryoyu yazar nesnesi yazar: istek hemen döner, sonuç durumda görünür, seçilen ayar kaybolmaz", async () => {
+  const b = nesneli();
+  const o = await b.gir();
+  const r = await b.istek("yeni", { konu: "Işık arayan robot", tarz: "anime", sure: 15, res: "1080p60", yayin: "video" }, o);
+  assert.ok(r.ok && r.yazim && /3-7 dakika/.test(r.mesaj), JSON.stringify(r));
+  assert.equal(b.json("uret_kuyruk").length, 2);
+  const [y] = (await b.istek("durum", null, o)).yazimlar;
+  assert.deepEqual([y.id, y.ad, y.dk, y.sonuc], [r.yazim, "Işık arayan robot", 0, undefined]);
+  const ayni = await b.istek("yeni", { konu: "Işık arayan robot" }, o);
+  assert.ok(!ayni.ok && /zaten yazılıyor/.test(ayni.mesaj));
+  b.store.set("wiz_res", "720p60"); // KV yazarın bölgesinde eski kaldı
+  await b.env.YAZAR.calistir();
+  const { yazimlar, kuyruk } = await b.istek("durum", null, o);
+  const yeni = b.json("uret_kuyruk").at(-1);
+  assert.deepEqual([yazimlar.length, yazimlar[0].id, yazimlar[0].sonuc.ok, yazimlar[0].sonuc.id, kuyruk.length], [1, r.yazim, true, yeni.id, 3]);
+  assert.match(yazimlar[0].sonuc.mesaj, /^Kuyruğa eklendi, sıra 3/);
+  assert.deepEqual([yeni.cozunurluk, yeni.yayin_turu, yeni.konu], ["1080p60", "video", "Işık arayan robot"]);
+  assert.equal(b.tg.length, 0);
+  assert.ok(!b.runpod.some(degistiren));
+});
+
+test("yeniden yazma, dizi, iki yollu hikâye ve devam da yazara gider; aynı iş iki kez, dördüncü senaryo hiç başlamaz", async () => {
+  const b = nesneli();
+  const o = await b.gir();
+  const eski = b.json("uret_kuyruk")[0].seslendirmeler[0];
+  const r = await b.istek("komut", { komut: "/uret_yenile a1" }, o);
+  assert.ok(r.yazim, JSON.stringify(r));
+  assert.match((await b.istek("duzenle", { alan: "istek", id: "a1", metin: "daha komik" }, o)).mesaj, /zaten yazılıyor/);
+  assert.ok((await b.istek("yeni", { tur: "dizi", konu: "Denizden korkan korsan" }, o)).yazim);
+  assert.ok((await b.istek("yeni", { tur: "secim", konu: "Dağcı fırtınada ışık görüyor" }, o)).yazim);
+  assert.match((await b.istek("yeni", { rastgele: true }, o)).mesaj, /en çok 3/);
+  const d = (await b.istek("durum", null, o)).yazimlar;
+  assert.deepEqual(d.map((y) => [y.ad, y.is]), [["Başlık a1 <3", "a1"], ["Denizden korkan korsan", ""], ["Dağcı fırtınada ışık görüyor", ""]]);
+  await b.env.YAZAR.calistir();
+  const son = (await b.istek("durum", null, o)).yazimlar;
+  assert.deepEqual(son.map((y) => y.sonuc.ok), [true, true, true], JSON.stringify(son));
+  assert.deepEqual([son[0].sonuc.id, son[0].sonuc.mesaj.split(".")[0]], ["a1", "Senaryo yenilendi"]);
+  const kuyruk = b.json("uret_kuyruk");
+  assert.ok(kuyruk.length === 4 && kuyruk[0].seslendirmeler[0] !== eski && kuyruk.some((k) => k.dizi) && kuyruk.some((k) => k.secim));
+  assert.ok((await b.istek("duzenle", { alan: "istek", id: "a1", metin: "daha komik" }, o)).yazim);
+  assert.ok((await b.istek("komut", { komut: "/devam g1" }, o)).yazim);
+  await b.env.YAZAR.calistir();
+  const kalan = (await b.istek("durum", null, o)).yazimlar;
+  assert.deepEqual(kalan.map((y) => y.sonuc.ok), [true, true, true], JSON.stringify(kalan));
+  assert.equal(b.json("uret_kuyruk")[0].istek, "daha komik");
+  assert.equal(b.json("uret_kuyruk").length, 5);
+  assert.ok((await b.istek("duzenle", { alan: "baslik", id: "a1", metin: "Yeni ad" }, o)).yazim === undefined);
+  assert.equal(b.tg.length, 0);
+});
+
+test("yazılamayan ya da yarıda kalan senaryonun nedeni ve konusu siteye döner; yazara ulaşılamazsa iş hemen yazılır", async () => {
+  const b = nesneli({ aiYok: true });
+  const o = await b.gir();
+  await b.istek("yeni", { konu: "Işık arayan robot" }, o);
+  await b.istek("yeni", { tur: "dizi", konu: "Korkak korsan" }, o);
+  await b.env.YAZAR.calistir();
+  const { yazimlar } = await b.istek("durum", null, o);
+  assert.deepEqual(yazimlar.map((y) => [y.sonuc.ok, y.sonuc.konu]), [[false, "Işık arayan robot"], [false, "Korkak korsan"]]);
+  assert.ok(yazimlar.every((y) => y.sonuc.mesaj.length > 10 && !y.sonuc.mesaj.includes("\n")));
+  const c = nesneli();
+  const p = await c.gir();
+  await c.istek("yeni", { konu: "Işık arayan robot" }, p);
+  const depo = c.env.YAZAR.depo("site:0");
+  depo.set("is", { ...depo.get("is"), deneme: 2 });
+  await c.env.YAZAR.calistir();
+  assert.match((await c.istek("durum", null, p)).yazimlar[0].sonuc.mesaj, /tamamlanamadı/);
+  depo.set("is", { update: { site: { id: "z", ad: "Z", ts: 1 } }, deneme: 1, ts: Date.now() - 21 * 60000 });
+  assert.match((await c.istek("durum", null, p)).yazimlar[0]?.sonuc.mesaj, /tamamlanamadı/);
+  c.env.YAZAR.get = () => ({ fetch: async () => { throw new Error("overloaded"); } });
+  assert.ok((await c.istek("yeni", { konu: "Işık arayan robot" }, p)).id);
+  assert.equal(c.json("uret_kuyruk").length, 3);
+});
+
+test("istekle yenilenen senaryo kendi eski hâline benzediği için kusurlu sayılmaz; baştan yazılan sayılır", async () => {
+  for (const [istek, benzer] of [["daha komik", false], ["", true]]) {
+    const b = kur();
+    const o = await b.gir();
+    const { id } = await b.istek("yeni", { konu: "Işık arayan robot" }, o);
+    await (istek ? b.istek("duzenle", { alan: "istek", id, metin: istek }, o) : b.istek("komut", { komut: `/uret_yenile ${id}` }, o));
+    assert.equal(b.json("uret_kuyruk").find((k) => k.id === id).kusurlar.some((k) => k.startsWith("önceki video")), benzer);
+  }
 });
