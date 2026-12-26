@@ -161,6 +161,7 @@ def sahne_plani(kareler) -> list[dict]:
         a, b = iz[0][0], iz[-1][0] + 1
         bas, son = max(0, a - GECIS), min(n, b + GECIS)           # uçlardaki geçiş kareleri de çizilir
         m = np.array([iz[min(max(j - a, 0), b - a - 1)][1:] for j in range(bas, son)]) * 2
+        m = _yuzu_al(kareler, oynayan, bas, m, boy)
         x, y = (np.clip(_yumusat(m[:, j]) - boy / 2, 0, s - boy).round().astype(int) for j, s in ((0, w), (1, h)))
         yol = list(zip(x.tolist(), y.tolist()))
         guc = 0.0
@@ -175,6 +176,21 @@ def sahne_plani(kareler) -> list[dict]:
         if ornekler:
             plan.append({"ilk": bas, "boy": boy, "yol": yol, "ornekler": ornekler, "puan": round(guc / (son - bas), 3)})
     return plan
+
+
+def _yuzu_al(kareler, oynayan, bas: int, m, boy: int):
+    """Pencerelerin ortaları (tam boy), içlerindeki oynayan ten kenardan en az boy * 0,3 içeride kalacak kadar kaydırılmış: ceketi izleyen
+    pencere başın üstünü kesiyor, saçın yarısı net yarısı bulanık kalıyordu."""
+    m, (h, w) = m.astype(float), kareler[0].shape[:2]
+    for i, orta in enumerate(m):
+        kose = [int(np.clip(c - boy / 2, 0, s - boy)) for c, s in zip(orta, (w, h))]
+        ten = _ten(kareler[bas + i][kose[1]:kose[1] + boy:2, kose[0]:kose[0] + boy:2])
+        ten &= oynayan[bas + i, kose[1] // 2:, kose[0] // 2:][:ten.shape[0], :ten.shape[1]]
+        if ten.mean() > 0.003:
+            for e, yer in enumerate(np.nonzero(ten)[::-1]):
+                yuz = kose[e] + 2 * float(yer.mean())
+                orta[e] = np.clip(kose[e] + boy / 2, yuz - 0.2 * boy, yuz + 0.2 * boy)
+    return m
 
 
 def _ornekler(kareler, hiz, bas: int, son: int, yol, boy: int):
@@ -308,22 +324,21 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE) -> tuple[int, int]
 
 
 # --- 3: videoya koyar ---
-def _yerine_oturt(yeni, eski):
-    """Bölmeler birbirine benzesin diye model özneyi birkaç piksel kaydırabiliyor: geniş ölçekli akışla girdideki yerine çekilir."""
-    import cv2
-    a, b = (cv2.GaussianBlur(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (0, 0), 5) for x in (eski, yeni))
-    ag = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    f = cv2.GaussianBlur(np.clip(ag.calc(a, b, None), -24, 24), (0, 0), 16)
-    y, x = np.mgrid[0:yeni.shape[0], 0:yeni.shape[1]].astype(np.float32)
-    return cv2.remap(yeni, x + f[..., 0], y + f[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-
-
 def _rengi_uydur(yeni, eski):
-    """Ten resimden resme sararıp soğumasın: rengin geniş ölçeklisi girdiden alınır, parlaklığın yalnız çok geniş olanı."""
+    """Ten resimden resme sararıp soğumasın: renk farkının geniş ölçeklisi girdiden alınır, parlaklığın yalnız çok geniş olanı.
+    Renk farkı yalnız kendine benzeyen renklerin arasında yayılır; düz yayılınca kırmızı atkının çevresinde gök kızarıyordu."""
     import cv2
     y, e = (cv2.cvtColor(x, cv2.COLOR_BGR2YCrCb).astype(np.float32) for x in (yeni, eski))
-    fark = cv2.resize(e - y, (96, 96), interpolation=cv2.INTER_AREA)
-    pay = cv2.merge([cv2.GaussianBlur(fark[..., 0], (0, 0), 12), *(cv2.GaussianBlur(fark[..., c], (0, 0), 5) for c in (1, 2))])
+    k, fark = (cv2.resize(x, (96, 96), interpolation=cv2.INTER_AREA) for x in (y, e - y))
+    toplam, agirlik = np.zeros_like(fark[..., 1:]), np.zeros((96, 96, 1), np.float32)
+    for dy in range(-9, 10, 3):
+        for dx in range(-9, 10, 3):
+            kay = np.float32([[1, 0, dx], [0, 1, dy]])
+            k2, f2 = (cv2.warpAffine(x, kay, (96, 96), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE) for x in (k, fark))
+            a = np.exp(-(dx * dx + dy * dy) / 50 - ((k2 - k) ** 2 * (0.25, 1, 1)).sum(2, keepdims=True) / 200).astype(np.float32)
+            toplam += a * f2[..., 1:]
+            agirlik += a
+    pay = np.dstack([cv2.GaussianBlur(fark[..., 0], (0, 0), 12), toplam / agirlik])
     y += cv2.resize(pay, y.shape[1::-1], interpolation=cv2.INTER_LINEAR)
     return cv2.cvtColor(y.clip(0, 255).round().astype(np.uint8), cv2.COLOR_YCrCb2BGR)
 
@@ -381,7 +396,6 @@ def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
             sert += [_sertlik(kucult(ornek), kucult(ornek_cizimi))] * 3
             fazla_yuz |= bool(yuz_say) and max(map(yuz_say, yeni[-3:])) > max(map(yuz_say, [ornek, *eskiler]))
         yeni, eski = yeni[:n], eski[:n]
-        yeni = [_yerine_oturt(y, e) for y, e in zip(yeni, eski)]
         if min(uyum(y, e) for y, e in zip(yeni, eski)) < UYUM or fazla_yuz:
             atilan += 1
             continue

@@ -44,6 +44,27 @@ def test_hizli_yeri_bulur_ve_net_kareyi_ornek_secer():
         assert 0 <= x <= W - p["boy"] and 0 <= y <= H - p["boy"]
 
 
+def test_pencere_yuzu_kenarda_birakmaz():
+    kare = np.full((H, W, 3), 60, np.uint8)
+    kare[100:130, 110:140] = (95, 125, 190)                 # ten: pencerenin (y 100-200) en üstünde
+    oynayan = np.ones((2, H // 2, W // 2), bool)
+    oynayan[1] = False
+    m = h._yuzu_al([kare, kare], oynayan, 0, np.array([[120, 150], [120, 150]]), 100)
+    assert 134 <= m[0][1] <= 136 and m[0][0] == 120         # yüz içeride kalacak kadar yukarı, yana değil
+    assert list(m[1]) == [120, 150]                         # duran yüz pencereyi çekmez
+
+
+def test_renk_duzeltmesi_komsu_renge_tasmaz():
+    """Düz yayılan düzeltme kırmızı atkının çevresindeki göğü kızartıyordu."""
+    eski = np.full((h.BOLME, h.BOLME, 3), (150, 110, 60), np.uint8)
+    yeni = eski.copy()
+    eski[150:230, 100:280], yeni[150:230, 100:280] = (30, 20, 200), (60, 60, 190)
+    fark = lambda g, y: np.abs(g[y].astype(int) - eski[y]).mean()
+    atki, gok = np.s_[170:210, 120:260], np.s_[120:142, 100:280]
+    y = h._rengi_uydur(yeni, eski)
+    assert fark(y, atki) < 0.6 * fark(yeni, atki) and fark(y, gok) < 2.5
+
+
 def test_ornek_yuz_gorununce_yuzun_net_karesine_gecer():
     kareler = _sahne(HAREKET)
     ten = np.array([95, 125, 190]) / 160                    # BGR

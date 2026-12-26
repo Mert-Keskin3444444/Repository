@@ -435,7 +435,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             if m := re.search(r"HAREKET_NET=(-?\d+),(\d+)", cikti):
                 notlar.append("DİKKAT: hareket netleştirme çalışmadı" if int(m[1]) < 0 else f"hareket bulanıklığı giderildi: {m[1]} kare"
                               + (f" (süreye sığmayan {m[2]} sahne olduğu gibi)" if int(m[2]) else ""))
-            if (c := Path(klasor, "hizli", "sonuc.json")).is_file():
+            if m and int(m[1]) > 0 and (c := Path(klasor, "hizli", "sonuc.json")).is_file():       # netleştirme düştüyse çizim de konmadı
                 c = json.loads(c.read_text(encoding="utf-8"))
                 notlar.append(f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
             return out

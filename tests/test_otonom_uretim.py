@@ -251,7 +251,7 @@ def test_en_hizli_yerler_yeniden_cizdirilir(tmp_path, monkeypatch):
     monkeypatch.setattr(u, "_buyutme_hazirla", lambda *a: None)
     monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0, "w": 468, "h": 832})
 
-    def kos(gercekci=True, bulunan=12, ciz=0, sonuc='{"kare": 12, "atilan": 0}'):
+    def kos(gercekci=True, bulunan=12, ciz=0, sonuc='{"kare": 12, "atilan": 0}', net="HAREKET_NET=240,0", dusen=()):
         komutlar, notlar = [], []
 
         def calistir(cmd, sure, ortam):
@@ -265,9 +265,10 @@ def test_en_hizli_yerler_yeniden_cizdirilir(tmp_path, monkeypatch):
                 return ciz, "HIZLI_CIZIM=1,0"
             if "--hizli-yama" in cmd:
                 Path(cmd[cmd.index("--hizli-yama") + 1], "sonuc.json").write_text(sonuc)
-            return 0, ""
+                return int("hd60" in dusen), net
+            return 0, net if "--hareket-net" in cmd else ""
         u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240], gercekci)
-        return [next((x for x in ("planla", "ciz", "--hizli-yama") if x in k), "") for k in komutlar], [n for n in notlar if "60 fps" not in n], komutlar
+        return [next((x for x in ("planla", "ciz", "--hizli-yama") if x in k), "") for k in komutlar], [n for n in notlar if "60 fps" not in n and "giderildi" not in n], komutlar
     adimlar, notlar, komutlar = kos()
     assert adimlar == ["planla", "ciz", "--hizli-yama"] and notlar == ["en hızlı yerler yeniden çizildi: 12 kare"]
     assert komutlar[0][-2:] == ["--kesmeler", "120,240"] and "--hareket-net" in komutlar[2]
@@ -275,6 +276,9 @@ def test_en_hizli_yerler_yeniden_cizdirilir(tmp_path, monkeypatch):
     assert kos(bulunan=0)[:2] == (["planla", ""], [])               # hızlı yer yoksa model yüklenmez
     adimlar, notlar, _ = kos(ciz=1)
     assert adimlar == ["planla", "ciz", ""] and "yeniden çizilemedi" in notlar[0]       # çizim düşerse video onsuz çıkar
+    assert not any("çizildi" in n for n in kos(net="HAREKET_NET=-1,0")[1])              # netleştirme düştü: çizim videoda yok
+    adimlar, notlar, _ = kos(dusen=("hd60",))                                           # büyütme düştü, yalnız RIFE çalıştı
+    assert adimlar == ["planla", "ciz", "--hizli-yama", ""] and not any("yeniden çizildi" in n for n in notlar)
     assert kos(gercekci=False)[0] == [""]
     monkeypatch.setenv("MERT_HIZLI_CIZ", "0")
     assert kos()[:2] == ([""], [])
