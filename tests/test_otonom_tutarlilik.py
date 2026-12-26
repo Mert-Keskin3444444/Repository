@@ -13,6 +13,7 @@ import pytest
 KOK = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod"), str(KOK / "tests")]
 
+import otonom_hareket  # noqa: E402
 import otonom_kareler as k  # noqa: E402
 import otonom_render as r  # noqa: E402
 import otonom_renk as renk  # noqa: E402
@@ -1358,9 +1359,11 @@ def test_yavru_hayvan_kendi_adiyla_istenir(bas, ad):
     ("A hatchling sea turtle with four flippers. A vast moonlit sandy beach.", True), ("A sea turtle hatchling with a green shell.", False),
     ("A tiny baby tortoise with a cracked shell. A dry grass field.", False)])
 def test_yumurtadan_yeni_cikan_kaplumbaga_yetiskin_cizilmez(bas, kum):
-    """"A true turtle" ve "a true hatchling turtle" cümleleri yavruyu yetişkin çizdirdi (gemma_2_doga, 26 Aralık); ölçü ve yenidoğan bedeni yazılır."""
+    """"A true turtle", "a true hatchling turtle" ve "no longer than a finger" yavruyu yetişkin çizdirdi (gemma_2_doga, 26 Aralık); oranlar yazılır."""
     m = k.gercek_beden(bas)
-    assert "newborn baby" in m and "no longer than a finger" in m and ("grains of sand" in m) is kum and "a true" not in m
+    deniz = "sea turtle" in bas
+    assert f"newborn {'sea turtle' if deniz else 'tortoise'} hatchling, five centimeters long" in m and "a true" not in m
+    assert ("grains of sand" in m) is kum and ("paddle flippers" in m) is deniz
     assert k.gercek_beden(bas, "High-end stylized 3D animated feature look") == ""
 
 
@@ -1397,3 +1400,40 @@ def test_gok_gurultusunun_sesi_kareye_simsek_cizdirmez(metin, beklenen):
 def test_gok_gurultusu_kare_metnine_girmez():
     S = [f"A man in a red coat. A stone pier under grey clouds. {o} Realistic film still." for o in ("He runs while distant thunder rolls.", "He kneels.")]
     assert k.yerlere_ayir(S)[2] == ["He runs.", "He kneels."]
+
+
+@pytest.mark.parametrize("metin, kalan", [
+    ("The camera does a close-up of his hand gripping the wallet, then pulls back to a wide shot as he walks toward the exit, the light flickering.",
+     "The camera does a close-up of his hand gripping the wallet."),
+    ("Close-up of the ring and pulls back to reveal the bride.", "Close-up of the ring."),
+    ("A low tracking shot follows the wolf, before panning up to the moon.", "A low tracking shot follows the wolf."),
+    ("The crystal hovers beside Lira. The mist parts, leaving a clear view of the hall, where the crystal now rests on a pedestal, shining.",
+     "The crystal hovers beside Lira. The mist parts, leaving a clear view of the hall.")])
+def test_kare_tek_an_gosterir(metin, kalan):
+    """Kameranın ve eşyanın sonraki anı ilk karede çizilince aynı adam iki yerde, tek kristal iki tane oldu (0x5t4fmc, 2tzx9lmn; 26 Aralık)."""
+    assert k.tek_an(metin) == kalan
+
+
+@pytest.mark.parametrize("metin", [
+    "The robot grips the coin, then darts back to the mixing bowl, slamming the dough down.", "He pulls the rope hard, then pulls back his hand.",
+    "A cave opens, where the king now sits on his throne.", "The camera then pulls back.", "Wide shot of the boy before the storm.",
+    "Medium shot, the wolf pulls back its ears.", "The view opens before moving clouds."])
+def test_kahramanin_isi_ve_ilk_kez_anilan_yer_kareden_cikmaz(metin):
+    """Robotun ikinci işi atılınca hamur kasesi kayboldu, sıçrayan hamur havada kaldı."""
+    assert k.tek_an(metin) == metin
+
+
+def test_sonraki_an_kareye_girmez_klipte_kalir(tmp_path, monkeypatch):
+    Image = pytest.importorskip("PIL.Image")
+    bas = "A middle-aged man with short dark hair, wearing a grey work shirt. A concrete waiting room with a vending machine."
+    S = [f"{bas} {o} Photorealistic cinematic film still." for o in (
+        "He folds the card, tucking it into his wallet. The camera does a close-up of his hand gripping the wallet, then pulls back to a wide shot as he "
+        "walks toward the exit.", "He stares at the ceiling.", "He sits down on the bench.")]
+    promptlar = []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: promptlar.extend(p) or p)
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [0.3])
+    monkeypatch.setattr(k, "ciz", lambda pipe, kod, w, h, *_: Image.new("RGB", (w, h), (50, 0, 0)))
+    k.kareleri_uret(S, 32, 32, 1, 1, str(tmp_path), "cpu")
+    assert any("close-up of his hand gripping the wallet." in p for p in promptlar) and not any("toward the exit" in p for p in promptlar)
+    assert "walks toward the exit" in otonom_hareket.hareket_metni(S)[S[0]]

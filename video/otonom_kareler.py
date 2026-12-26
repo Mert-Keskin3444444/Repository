@@ -107,15 +107,16 @@ GERCEK = ("A real living {ad}{doga}, a true {ad}: the body, proportions and post
 # Ayağında halka olan kartal, "strapped" yazınca koşum takımıyla; yakın planda "clearly visible" yazınca pençesini el gibi kaldırıp
 # halkayı gösterirken çizildi: bağ yalnız zırh gibi giysilerde istenir, yakın planda giysi hiç anılmaz.
 GIYSI = " What it wears is small and clearly visible{bag} over the {ortu}."
-# "A hatchling sea turtle ... a true turtle" altı karede de yetişkin kaplumbağa çizdirdi; "a true hatchling turtle" da yetmedi. Kum tanesi ölçüsü
-# ve yenidoğan bedeni yazılınca iki tohumda da iri başlı, küçük yavru çıktı (gemma_2_doga, 26 Aralık).
-YENI_KAPLUMBAGA = ("Extreme miniature scale: a real living newborn baby {tur} photographed in nature, no longer than a finger{kum}. It has the tiny soft body "
-                   "of a newborn, with an oversized round head, big eyes and short limbs.")
+# "A hatchling sea turtle ... a true turtle" altı karede de yetişkin kaplumbağa çizdirdi; "a true hatchling turtle" ve "no longer than a finger, soft body of
+# a newborn" kabuğu küçülttü ama yavruya benzetmedi. Baş, kabuk ve yüzgecin oranı ile iri kum yazılınca yavru oldu (gemma_2_doga, 26 Aralık).
+YENI_KAPLUMBAGA = ("Macro photograph of a newborn {tur} hatchling, five centimeters long, its head nearly as wide as its soft shell"
+                   "{yuzgec}{kum}.")
 BAGLI = re.compile(r"\b(?:armou?r\w*|harness|saddle|vest|jacket|plates?|satchel|bag|strap\w*)\b", re.I)
 GIYINIK = re.compile(r"\b(?:wear\w*|armou?r\w*|scar[fv]\w*|cloak|cape|(?<!glossy )(?<!thick )(?<!winter )(?<!fur )coat|jacket|vest|collar|harness|saddle|necklace|pendant|anklet|"
                      r"hat|helmet|crown|goggles|bandana|ribbon|bag|satchel|strap\w*|belt|plates?)\b", re.I)
 # Zırhlı kartal ana karede etekli, kemerli bir insan bedeniyle çizildi, öteki sahneler onu kopyaladı (0sv9t17v). Bu sözle iki tohumda da eğik sırtlı,
 # kuyruklu kuş oldu. Yalnız zırh, koşum gibi giysilerde yazılır: pelerinli baykuşun pelerini kanadına karışıp kayboldu.
+# Pelerini sırtında ayrı kumaş diye anlatan cümle de yazılmaz: duran baykuşta pelerin düzeldi ama kanadını kaldırınca kanat üç karenin üçünde insan koluna döndü.
 KUS_DURUSU = ", standing on its two scaled legs, its back sloping down to the tail feathers"
 # Bu tarzlarda hayvan çizgi film kahramanıdır, giyinik ve insansı olabilir: gerçek beden istenmez.
 CIZIM = re.compile(r"animat|anime|miniature|cartoon|claymation|pixar", re.I)
@@ -291,6 +292,30 @@ def dumansiz(metin: str) -> str:
             y = re.sub(r"[\s,;.!?]+$", "", re.sub(r"^and\s+", "", " ".join(kalan), flags=re.I))
             cumleler.append(y[:1].upper() + y[1:] + (c[-1] if c[-1] in ".!?" else ""))
     return " ".join(cumleler) or metin
+
+
+# Kare tek an gösterir. "Close-up of his hand gripping the wallet, then pulls back to a wide shot as he walks toward the exit" aynı adamı hem önde hem
+# kapıda, "the crystal hovering beside it ... where the fragment now rests on a pedestal" iki kristal çizdirdi (0x5t4fmc, 2tzx9lmn; 26 Aralık).
+# Kameranın sonraki hareketi ve eşyanın sonraki yeri yalnız klip metninde kalır: adam klipte cüzdanı koyup kapıya yürüdü. Kahramanın "then" ile başlayan ikinci
+# işi kareden de atılmaz: robotun hamur kasesi kayboldu, sıçrayan hamur havada kaldı.
+_KAMERA_OZNE = re.compile(r"^(?:(?:the|an?)\s+)?(?:camera|(?:[\w-]+\s+){0,4}(?:shot|close-up|closeup|view|framing))\b", re.I)
+_KAMERA_SONRASI = re.compile(r",?\s+(?:(?:(?:and|but)\s+)?(?:then|finally|before)\s+(?:\w+ly\s+)?(?:pull|pan|tilt|zoom|cut|doll|crane|widen|push|swing|move|moving|drift|glid|track|rise|rising|"
+                             r"rack)\w*|and\s+(?:\w+ly\s+)?(?:pull|zoom)(?:s|ing)\s+(?:back|out|away))\b[^.;!?]*", re.I)
+_SONRAKI_YER = re.compile(r",?\s+where\s+the\s+(?:[\w-]+\s+){0,2}?([\w-]+)\s+now\s+(?:rests?|sits?|lies?|stands?|hangs?|floats?|hovers?|waits?)\b[^.;!?]*", re.I)
+
+
+def tek_an(metin: str) -> str:
+    """Kare metninden kameranın ve eşyanın sonraki anını çıkarır."""
+    if not re.search(r"\b(?:then|finally|before|now|pull\w*|zoom\w*)\b", metin, re.I):
+        return metin
+    cumleler = _cumleler(metin)
+    for n, c in enumerate(cumleler):
+        yeni = _KAMERA_SONRASI.sub("", c) if _KAMERA_OZNE.match(c) else c
+        onceki = " ".join(cumleler[:n])
+        yeni = _SONRAKI_YER.sub(lambda m: "" if re.search(rf"\b{re.escape(m[1])}\b", f"{onceki} {c[:m.start()]}", re.I) else m[0], yeni)
+        if yeni != c and len(yeni.split()) > 3:
+            cumleler[n] = yeni.rstrip(" ,;.!?") + (c[-1] if c[-1] in ".!?" else "")
+    return " ".join(cumleler)
 
 
 KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "
@@ -677,7 +702,10 @@ def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool 
     elif m := re.search(r"\b(?:hatchling|newborn|infant|baby)\b(?!-)", _ad_obegi(kahraman), re.I):
         ad = f"{m[0].lower()} {ad}"
     if tur in ("turtle", "tortoise") and ad != tur:
-        return YENI_KAPLUMBAGA.format(tur=tur, kum=", single grains of sand look large beside it" if re.search(r"\b(?:sand|sandy|beach|dunes?)\b", kahraman, re.I) else "")
+        deniz = tur == "turtle" and re.search(r"\b(?:sea|ocean|flippers?|leatherback|loggerhead)\b", kahraman, re.I)
+        return YENI_KAPLUMBAGA.format(
+            tur=f"sea {tur}" if deniz else tur, yuzgec=", thin paddle flippers as long as its body" if deniz else "",
+            kum=", coarse grains of sand as big as its eyes" if re.search(r"\b(?:sand|sandy|beach|dunes?)\b", kahraman, re.I) else "")
     for ortu, durus, adlar in HAYVANLAR:
         if tur in adlar.split():
             # Giysi ilk cümlede ya da "The wolf wears a red scarf" cümlesinde; dünya tarifindeki asılı atkı onun değildir
@@ -1309,6 +1337,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
 
     os.makedirs(klasor, exist_ok=True)
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
+    ozel = [tek_an(o) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
     # İkinci kişinin ve ana nesnenin tek görseli çizilir, geçtikleri sahnelere referans olur
     ikinciler = ikinci_ayir(sahneler)[1]
