@@ -1179,3 +1179,63 @@ def test_yatan_hayvana_dort_ayak_ustunde_denmez():
     ("a frost-covered beard", "a frost-covered beard"), ("frosted glass", "frosted glass")])
 def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     assert k.benzetmesiz(metin) == beklenen
+
+
+CAKIL = "The bridge lies on the left; the night sky is a bruised indigo, rain lashes the stone, a faint blue glow from distant lightning flickers over the darkened horizon."
+
+
+@pytest.mark.parametrize("metin, temiz", [
+    (CAKIL, CAKIL.replace(" from distant lightning", "")),
+    ("He runs up the wet steps as lightning splits the sky behind the lighthouse.", "He runs up the wet steps."),
+    ("He runs up the wet steps, lightning flashing behind the tower.", "He runs up the wet steps, dark storm clouds fill the sky."),
+    ("Distant lightning flickers behind the peaks.", "Dark storm clouds fill the sky."),
+    ("A stormy sea, forked lightning over the water, a wooden pier on the left.", "A stormy sea, dark storm clouds fill the sky, a wooden pier on the left."),
+    ("Lightning forks above the mast, a bolt of lightning cracks far away, his hands lock on the wheel.", "Dark storm clouds fill the sky, his hands lock on the wheel."),
+    ("She stands under a sky torn by lightning and grips the rope with both hands.", "She stands under a sky and grips the rope with both hands."),
+    ("The tower lit by distant lightning rises on the left, rain hammers the slate.", "The tower rises on the left, rain hammers the slate."),
+    ("Lit by a flash of lightning, he turns the key.", "He turns the key."),
+    ("In the brief flash of lightning he sees the open door.", "He sees the open door."),
+    ("A flash of lightning reveals the open door.", "Cold light falls on the open door."),
+    ("Heavy rain, thunder and lightning, a flooded street.", "Heavy rain, thunder, a flooded street."),
+    ("A lighthouse in a lightning storm, the door on the right.", "A lighthouse in a storm, the door on the right."),
+    ("Rain pours down, with lightning flashing far behind the hills, and he pulls the rope.", "Rain pours down, and he pulls the rope."),
+    ("Storm clouds with lightning over a small village on the right.", "Storm clouds over a small village on the right."),
+])
+def test_gokteki_simsek_kareye_cizilmez(metin, temiz):
+    """Kareye çizilen çatal klip boyunca gökte asılı kalıyordu (3fx2t8g5)."""
+    assert k.simseksiz(metin) == temiz
+
+
+@pytest.mark.parametrize("metin", [
+    "Lightning strikes the old oak and the trunk splits in two.", "Zeus hurls a lightning bolt from his right hand toward the sea.",
+    "Lightning crackles around him as the armor closes.", "An eagle with a single scar shaped like a lightning bolt across its left wing.",
+    "The lightning scar on his cheek glows.", "A lightning-shaped crack runs down the wall.", "Blue lightning bolts dance inside the glass jar.",
+    "He is lightning-fast, his hands a blur.", "A copper lightning rod stands on the roof.",
+])
+def test_olayin_kendisi_olan_simsek_kalir(metin):
+    assert k.simseksiz(metin) == metin
+
+
+@pytest.mark.parametrize("metin, temiz", [
+    ("He leans into the wind, his breath fogging, the rain lashing his coat.", "He leans into the wind, the rain lashing his coat."),
+    ("He climbs and his breath fogs in the cold, boots slipping.", "He climbs, boots slipping."),
+    ("He stops, breath visible in the cold air, and listens.", "He stops, and listens."),
+    ("She climbs on. Her breath hangs in white clouds before her face.", "She climbs on."),
+    ("Its amber eye narrows, nostrils flaring, breath steaming in the chill.", "Its amber eye narrows, nostrils flaring."),
+    *((x, x) for x in ("He runs hard, breath bursting from his mouth.", "She holds her breath and turns the key.", "Steam rises from the cup, his breath steady.",
+                       "The dragon's breath clouds the glass, its claws scrape the sill.", "He whispers under his breath, mist rolling over the road.")),
+])
+def test_nefes_dumani_yuzu_ortmez(metin, temiz):
+    assert k.dumansiz(metin) == temiz
+
+
+def test_simseksiz_karede_gok_yine_gurler():
+    """Yalnız karelerin metni değişir: gök gürültüsü iş metninden seçilir."""
+    import otonom_ortam
+
+    bas = "A man in his late thirties, salt-and-pepper hair cropped short, dark brown leather jacket."
+    olay = ("He pushes the stone, shoulders tense.", "He leans into the wind, his breath fogging.", "He reaches into the gap.")
+    _, ortak, ozel, son, _ = k.yerlere_ayir([f"{bas} {CAKIL} {o} A waist-up medium shot. Film look." for o in olay])
+    kareler = [k.ana_prompt(ortak, ozel, son), *(k.sahne_promptu(ortak, o, son) for o in ozel)]
+    assert not any("lightning" in p or "breath" in p for p in kareler) and all("glow flickers over the darkened horizon" in p for p in kareler)
+    assert [a for a, *_ in otonom_ortam.sahne_sesleri(CAKIL, olay[0])] == ["firtina"]

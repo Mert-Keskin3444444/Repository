@@ -781,3 +781,16 @@ def test_yas_kahramanin_kendi_adindan_okunur(tarif, yas):
     ("The robot wakes, its eyes flickering blue.", None), ("The horse gallops on, hooves striking the water into spray.", None)])
 def test_gorunen_is_eylem_sorusunda_kalir(olay, kalan):
     assert d._GORUNMEZ_IS.sub("", olay) == (kalan or olay)
+
+
+@pytest.mark.parametrize("tarif, sac", [
+    ("salt-and-pepper hair cropped short", "salt-and-pepper hair cropped short"), ("grey hair cropped close to the scalp", "grey hair cropped close to the scalp"),
+    ("curly hair cut very short", "curly hair cut very short"), ("long black hair falling to his waist", "long black hair"), ("grey hair slicked back", "grey hair"),
+    ("red hair cut in a sharp bob", "red hair"), ("short white hair", "short white hair"), ("wet hair plastered to his forehead", None)])
+def test_sacin_kesimi_sorulur(tarif, sac):
+    """"hair"dan sonra söz gelince saç hiç sorulmuyordu: kısa saçlı kahramanın saçı bir sahnede omzuna indi, kare geçti (3fx2t8g5)."""
+    bas = f"A man in his late thirties, {tarif}, a dark brown leather jacket."
+    sorular = [s for t, s, _ in d.sahne_sorulari(bas, "He leans into the wind. A close-up shot pushes in.", "", "") if t == "gorunum" and "hair" in s]
+    assert sorular == ([f"Does the man have {sac}?"] if sac else [])
+    # Saçı kazıyıp yüzü gençleştiren düzeltme istenmez, kare baştan çizilir
+    assert all(bool(d.onarim_metni(bas, ("gorunum", s, True))) == (" short" not in sac.split("hair")[1] and "close" not in sac) for s in sorular)
