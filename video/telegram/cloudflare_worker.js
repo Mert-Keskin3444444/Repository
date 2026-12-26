@@ -635,8 +635,8 @@ async function kararVer(env, butce, yayin, iz = []) {
 // konuyu en zayıf model seçiyor, düzeltme turları yarım kalıyordu. Zamanlayıcı acele etmeden yazar, basınca en kusursuzu hemen gelir.
 const HAZIR_ADET = 3;
 // Havuza en çok bir ağır kusurlu senaryo girer. Üslup kusuru yarım sayılır: havuz boş kalınca Rastgele 25 saniyede, daha zayıf modelle yazar.
-// Boş ayrıntıyla doldurulmuş sahnede olay yoktur: tek başına da havuza giremez.
-const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + (k === SIRALI ? 2 : [BEYLIK_SOZ, DOLGULU, BEYLIK_BASLIKLI].includes(k) ? 0.5 : 1), 0);
+// Boş ayrıntıyla doldurulmuş sahnede olay yoktur, tarifsiz ikinci kişi her sahnede başka çizilir: ikisi de tek başına havuza giremez.
+const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + ([SIRALI, TARIFSIZ_KISI].includes(k) ? 2 : [BEYLIK_SOZ, DOLGULU, BEYLIK_BASLIKLI].includes(k) ? 0.5 : 1), 0);
 // Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.400, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
 // ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
 const HAZIR_GUNLUK_DENEME = 4; // havuz boşsa yazar aynı özenle yazar: birimin kalanı ona
@@ -973,7 +973,9 @@ const kahramanAdlari = (tarif) => {
 };
 const kendiIsi = (sahne, tarif) => kahramanAdlari(tarif).some((ad) => new RegExp(`\\b${ad}\\b`, "i").test(sahne));
 const kahramansiz = (sahne, tarif) => !kendiIsi(sahne, tarif) && ![INSAN, KISI, MESLEK, ...(COGUL.test(tarifBasi(tarif)) ? [ONLAR] : [])].some((r) => r.test(sahne));
-// Hikâyenin ikinci kişisi tarif edilmeyince her sahnede başka biri çizilir (0sv9t17v: dört sahnede üç ayrı çocuk).
+// Hikâyenin ikinci kişisi tarif edilmeyince her sahnede başka biri çizilir (0sv9t17v: dört sahnede üç ayrı çocuk) ya da hiç çizilmez
+// (3fx2t8g5: "the boy" köprüden geçerken yerinde kahraman var). 39 gerçek pakette bu kusur yalnız bu ikisinde çıktı.
+const TARIFSIZ_KISI = "ikinci kişi var ama ikinci alanında tarifi yok";
 const COCUK = /\b(?:boy|girl|child|kid|toddler|son|daughter)\b/i;
 const KADIN = /\b(?:woman|mother|grandmother|wife|lady)\b/i;
 const ERKEK = /\b(?:(?:fisher|watch|post|crafts)?man|father|grandfather|husband)\b/i;
@@ -1946,7 +1948,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
   // Her sahneye eklenen tarifler uzadıkça sahnenin kendi ayrıntılarına yer kalmaz (istenen: 42 ve 50 kelime).
   if (!stil.karakter && kelimeSay(karakter) > KARAKTER_MAX) kusurlar.push("kahraman tarifi çok uzun");
   if (ikinci && kelimeSay(ikinci.cumle) > 45) kusurlar.push("ikinci kişinin tarifi çok uzun");
-  if (!ikinci) bak((x) => yanKisiVar(x, karakter), "ikinci kişi var ama ikinci alanında tarifi yok");
+  if (!ikinci) bak((x) => yanKisiVar(x, karakter), TARIFSIZ_KISI);
   if (kelimeSay(dunya) > DUNYA_MAX) kusurlar.push("mekân tarifi çok uzun");
   const cekim = ham.slice(0, sahneSayisi).map((x) => x.prompt);
   if (sahneSayisi >= 3 && cekim.every((x) => KAMERA.test(x)) && !cekim.some((x) => YAKIN.test(x) || YUZE_GIDEN.test(x))) kusurlar.push("hiç yakın çekim yok");
@@ -2049,6 +2051,7 @@ const COZUM = {
   "hayvanda insan uzvu": "paw, claw, beak, jaws ya da wing yaz",
   "bir sahnede iki ayrı çekim ölçeği": "yalnız biri kalsın",
   "kahraman kameraya bakıyor": "gözü yaptığı işte ya da olayda olsun",
+  [TARIFSIZ_KISI]: 'ikinci alanı {"ad", "tarif"} olarak doldurulsun (yaşı, saçı, giysisi; en az 12 İngilizce kelime) ve kişi her sahnede o adla anılsın; hikâyede işi olmayan biriyse sahneden çıkarılsın',
   "kısa prompt": "görünür ayrıntı, ışık ve kamera cümlesi ekle",
   [SIRALI]: "o listeyi sil; kahramanın eli, kolu ve ayağı o işi adım adım nasıl yapıyor, eşya buna nasıl karşılık veriyor, onu yaz",
 };

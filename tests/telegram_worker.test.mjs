@@ -2936,6 +2936,35 @@ test("üslup kusuru havuzda yarım sayılır: beylik açılış ve başlık gire
   assert.equal((await calistir((p) => (p.sahneler[2].seslendirme = "Kapı durdu."))).liste.length, 0);
 });
 
+test("tarifi yazılmamış ikinci kişi tek başına ağır kusurdur: havuza girmez, kuyruktaki pod almadan önce yeniden yazılır", async () => {
+  // 3fx2t8g5'in altıncı sahnesi: çocuğun tarifi yoktu, yerine kahraman çizildi.
+  const cocuklu = (ikinci) => (p) => {
+    p.sahneler[2].prompt += " The boy steps across the now solid bridge.";
+    if (ikinci) p.ikinci = { ad: "the shepherd boy", tarif: "a ten-year-old boy with short brown hair, a green wool vest, grey trousers and muddy boots" };
+    return p;
+  };
+  const havuzda = async (ikinci) => {
+    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9)] } : juriIstegi(g) ? JURI : cocuklu(ikinci)(paket(6))) });
+    await zaman(b);
+    return havuz(b);
+  };
+  const tarifsiz = await havuzda(false);
+  assert.equal(tarifsiz.liste.length, 0);
+  assert.match(tarifsiz.son, /1 kusur \(ikinci kişi var ama/);
+  const tarifli = await havuzda(true);
+  assert.equal(tarifli.liste.length, 1, tarifli.son);
+
+  let yanit = () => cocuklu(false)(paket(3));
+  const b = kur({ groq: () => yanit() });
+  await b.dokun("/uret kapı");
+  assert.deepEqual(b.kuyruk()[0].kusurlar, ["ikinci kişi var ama ikinci alanında tarifi yok"]);
+  assert.match(b.kayit.groq.find(editor).messages[1].content, /ikinci alanı \{"ad", "tarif"\} olarak doldurulsun/);
+  yanit = () => cocuklu(true)(paket(3));
+  const [is] = (await b.api("/kuyruk_api")).queue;
+  assert.deepEqual(is.kusurlar, []);
+  assert.match(is.sahne_promptlari[2], /Second character: the shepherd boy/);
+});
+
 test("editör aday numarasını karıştırsa da tarz ve süre, düzelttiği cümlenin adayından gelir", async () => {
   const b = hazirKur({ groq: (g) => (kararIstegi(g)
     ? { adaylar: [{ ...aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9), tarz: "doga", sure: 15 }, aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 5)] }
