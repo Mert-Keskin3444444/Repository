@@ -168,6 +168,77 @@ def benzetmesiz(metin: str) -> str:
     return AYAZ.sub("flushed", BENZETME.sub(yaz, metin))
 
 
+# İlk kareye çizilen şimşek klip boyunca gökte asılı kalır: "a faint blue glow from distant lightning flickers" diyen dünyada altı sahnenin
+# altısında aynı çatal beş saniye kıpırdamadı, birinde iki beyaz topa döndü (3fx2t8g5, 25 Aralık). Klip metni (otonom_hareket) bu sözü zaten
+# taşımaz, gök gürültüsü iş metninden seçilir: ikisi de değişmez. Elden çıkan, yara izine benzeyen ve olayın kendisi olan şimşek ("Lightning strikes the oak") kalır.
+_SIMSEK = r"\b(?:lightning|thunderbolts?)\b(?![- ](?:fast|quick|speed|bugs?|rods?|reflexes))"
+_SIFAT = r"(?:(?!(?:and|or|in|on|of|at|an?|the|with|from|by|for|to|into|over|under|as|while)\b)[\w-]+\s+){0,3}?"
+_SIMSEGIN = rf"(?:(?:flash|bolt|fork|streak|vein|web|burst|sheet|crack)(?:e?s)?\s+of\s+)?{_SIFAT}{_SIMSEK}(?:\s+(?:bolts?|flash(?:es)?|storms?)\b)?"
+_OZEL_SIMSEK = re.compile(
+    rf"\b(?:shaped|like|scar|tattoo|emblem|symbol|logo|pattern|mark|crest|badge|hurls?|throws?|holds?|grips?|wields?|summons?|catch(?:es)?|raises?|shoots?|fires?|unleash(?:es)?|jars?|bottles?)\b[^.;]*{_SIMSEK}"
+    rf"|{_SIMSEK}[- ](?:shaped|scar|tattoo|mark|symbol|emblem|logo|pattern|crest|badge)\b"
+    rf"|{_SIMSEK}[^.;,]*\b(?:(?:from|in|around|between|along|inside|across|through)\s+(?:his|her|its|their|him|it|them|the\s+(?:[\w-]+\s+)?(?:jar|bottle|cage|sword|blade|staff|spear))\b"
+    r"|(?:strik|hit|slam|blast)(?:es|s|ing)\b)", re.I)
+_SIMSEK_SIL = (
+    (re.compile(r"\b(?:lightning|thunderbolts?)\s+(?=storms?\b)", re.I), ""),
+    (re.compile(rf"^(?:the\s+|an?\s+)?{_SIFAT}{_SIMSEGIN}\s+(?:reveals?|illuminates?|lights?(?:\s+up)?|exposes?|shows?|catches|outlines?|silhouettes?)\s+(?!up\b|(?:the\s+)?(?:[\w-]+\s+)?(?:sky|clouds?|horizon|night)\b)(?=\w)",
+                re.I), "cold light falls on "),
+    (re.compile(rf"^(?:lit(?:\s+up)?|illuminated|framed|silhouetted)\s+(?:by|against|in)\s+(?:the\s+|an?\s+)?{_SIFAT}{_SIMSEGIN}[^,.;!?]*", re.I), ""),
+    (re.compile(rf"\b(light|glow|shimmer)\s+(?:from|of|cast\s+by)\s+(?:the\s+|a\s+)?{_SIFAT}{_SIMSEK}", re.I), r"\1"),
+    (re.compile(rf"\s+(?:and|or)\s+{_SIFAT}{_SIMSEK}(?=\s*(?:[,;.!?]|$))", re.I), ""),
+    (re.compile(rf"^(?:in|by|with|under|between)\s+(?:the\s+|an?\s+|each\s+|every\s+)?{_SIFAT}{_SIMSEGIN},?\s+(?=(?:he|she|it|they|the|an?|his|her)\b)", re.I), ""),
+    (re.compile(rf"(?:^|,?\s+)(?:and\s+)?(?:with|as|while|when|(?:lit(?:\s+up)?|illuminated|split|torn|broken|cracked)\s+(?:open\s+)?by|streaked\s+with)\s+(?:the\s+|an?\s+)?{_SIMSEGIN}"
+                r"(?:(?=\s+(?:over|above|near|beside|behind)\s[^,.;!?]*\b(?:left|right)\b)|(?!\s+(?:over|above|near|beside|behind)\s[^,.;!?]*\b(?:left|right)\b)(?:(?!\s+(?:rises?|stands?|lies|and\s+(?:he|she|it|they|the|an?|his|her|[a-z]+s)|(?:his|her|its)\s+\w+)\b)[^,.;!?])*)", re.I), ""),
+)
+_SIMSEK_KENDI = re.compile(rf"^(?:and\s+|the\s+|an?\s+|one\s+)?{_SIFAT}{_SIMSEGIN}(?:(?!\s+(?:and|as|while)\s+(?:he|she|it|they|the|an?|his|her)\b)[^,.;!?])*", re.I)
+BULUT = "dark storm clouds fill the sky"
+
+
+def simseksiz(metin: str) -> str:
+    """Gökteki şimşeği kare metninden çıkarır."""
+    if not re.search(_SIMSEK, metin, re.I):
+        return metin
+    bulutlu, cumleler = False, []
+    for cumle in _cumleler(metin):
+        parcalar = []
+        for parca in re.split(r"(?<=[,;])\s+", cumle):
+            if re.search(_SIMSEK, parca, re.I) and not _OZEL_SIMSEK.search(parca):
+                for kalip, yerine in _SIMSEK_SIL:
+                    parca = kalip.sub(yerine, parca)
+                if re.search(_SIMSEK, parca, re.I) and (m := _SIMSEK_KENDI.match(parca)):
+                    parca = "" if bulutlu and not parca[m.end():].strip(",;.!? ") else BULUT + parca[m.end():]
+                    bulutlu = True
+                if not parca.strip(",;.!? "):
+                    continue
+            parcalar.append(parca)
+        if parcalar:
+            yeni = re.sub(r"[,;]+$", "", " ".join(parcalar))
+            cumleler.append(yeni[:1].upper() + yeni[1:] + (cumle[-1] if cumle[-1] in ".!?" and yeni[-1] not in ".!?" else ""))
+    return " ".join(cumleler)
+
+
+# "His breath fogging" diyen yakın plan karesinde yüzü örten yoğun duman çizildi, klip bununla başladı (3fx2t8g5).
+_NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|their|the\s+[\w-]+['’]s)\s+)?(?:[\w-]+\s+)?breaths?\s+(?:(?:is|are|comes?|coming|hangs?|hanging|rises?|rising)\s+)?"
+                    r"(?:(?:\w+ly|out|in|thick|pale|white|small|short|faint)\s+)*(?:(?:fogg?|steam|mist|smok|billow|condens|whiten)(?:e?s|ing|e)?\b|(?:cloud|plum|puff)(?:e?s|ing)?\b(?!\s+(?:the|his|her|its|an?)\b)|"
+                    r"(?:form|turn)(?:s|ing)\s+(?:[\w-]+\s+){0,3}(?:clouds?|plumes?|mist|fog|steam|vapou?r)\b|visible\b)[^,.;!?]*", re.I)
+
+
+def dumansiz(metin: str) -> str:
+    """Kare metninden nefesin buharını çıkarır."""
+    if not re.search(r"\bbreaths?\b", metin, re.I):
+        return metin
+    cumleler = []
+    for c in _cumleler(metin):
+        parcalar = re.split(r"(?<=[,;])\s+", c)
+        kalan = [y for y in (_NEFES.sub("", p) for p in parcalar) if y.strip(",;.!? ")]
+        if kalan == parcalar:
+            cumleler.append(c)
+        elif kalan:
+            y = re.sub(r"[\s,;.!?]+$", "", re.sub(r"^and\s+", "", " ".join(kalan), flags=re.I))
+            cumleler.append(y[:1].upper() + y[1:] + (c[-1] if c[-1] in ".!?" else ""))
+    return " ".join(cumleler) or metin
+
+
 KIMLIK = ("Candid frame from the middle of a take of the same film, from a clearly different camera position and angle than the "
           f"reference image. {DOGAL} Exactly the same character: same face, age, body, clothes, hair, fur or feathers. {ANATOMI} Same "
           "objects, location, weather, time of day, light direction and color palette. Every object exists only once in the image.")
@@ -385,7 +456,7 @@ def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[st
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
     ana nesnenin tarifi hiçbir kısımda yer almaz: her sahnede geçerse ortak başa, oradan da ana görsele sızardı."""
-    sahneler = [benzetmesiz(s) for s in nesne_ayir(ikinci_ayir(sahneler)[0])[0]]
+    sahneler = [dumansiz(simseksiz(benzetmesiz(s))) for s in nesne_ayir(ikinci_ayir(sahneler)[0])[0]]
     kahraman, ozel, son = ortak_ayir(sahneler)
     yerler = [_cumleler(o)[0] if kahraman and BASKA_YER.match(o) else "" for o in ozel]
     ana = [i for i, y in enumerate(yerler) if not y]

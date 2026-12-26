@@ -116,7 +116,10 @@ _UST = (r"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater
 _DIS = re.compile(r"\b(?:raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|cloak|cape|jumpsuit|spacesuit|armou?r|breastplate|uniform)$", re.I)
 _BASTA = r"hat|cap|beanie|beret|turban|helmet|headscarf|glasses|spectacles|goggles|eyepatch|scarf"
 _TARIF_BOL = re.compile(r"[,;.]|(?<!-)\b(?:and|with|wears?|wearing|dressed in|over|under|in|has|have|on|around|matted|tied|pulled|wrapped|worn|buttoned)\b(?!-)", re.I)
-_GORUNUM = re.compile(rf"((?:an?|his|her|one)\s+)?(?:(?:single|lone)\s+)?((?:(?!(?:he|she|it|they|an?|the|his|her|its|is|was|no|not|without)\b)[\w'-]+\s+){{1,6}}(?:({_KIL})|({_UST})|({_BASTA})))(?:\s+\w+ly)?", re.I)
+_GORUNUM = re.compile(rf"((?:an?|his|her|one)\s+)?(?:(?:single|lone)\s+)?((?:(?!(?:he|she|it|they|an?|the|his|her|its|is|was|no|not|without)\b)[\w'-]+\s+){{1,6}}(?:({_KIL})(?:\s+(?:cropped|cut|trimmed|shaved|buzzed|clipped)\s+(?:very\s+)?(?:short|close)(?:\s+[\w-]+){{0,3}})?|({_UST})|({_BASTA})))(?:\s+\w+ly)?", re.I)
+# "salt-and-pepper hair cropped short": "hair"dan sonra söz gelince saç hiç sorulmuyordu, bir sahnede omuza inen saç geçti (3fx2t8g5). Kesimi soran cümle
+# altı sağlam kareye 0,84-0,97, o kareye 0,01 verdi; yalnız rengi soran 0,84. Yakın planda görünmeyen uç ("falling to her waist") sorulmaz.
+_SAC_UCU = re.compile(r"\b(hair|curls|beard)\s+(?:falling|flowing|reaching|hanging|cascading|spilling|tumbling|slicked|combed|swept|brushed|parted|(?:cropped|cut|trimmed)(?!\s+(?:very\s+)?(?:short|close)\b))\b[^,;.]*", re.I)
 # Giysi sorusunda yalnız rengi ve adı kalır
 _RENK = (r"red|crimson|scarlet|burgundy|maroon|ruby|pink|coral|salmon|orange|amber|rust|yellow|mustard|ochre|gold|golden|green|olive|emerald|teal|turquoise|cyan|aqua|blue|"
          r"navy|cobalt|sapphire|azure|indigo|purple|violet|lavender|magenta|brown|tan|beige|khaki|cream|ivory|white|black|gr[ae]y|silver|charcoal|copper|bronze|brass")
@@ -311,7 +314,7 @@ _ARTIKEL = re.compile(r"^(?:an?|the|his|her|one)\s+", re.I)
 
 def _gorunum(tarif: str) -> dict[str, str]:
     """Tarifte yazan saç, sakal, üst giysi ve başlık, her birinden ilki; kazağın üstüne mont giyildiyse görünen monttur."""
-    s = {}
+    s, tarif = {}, _SAC_UCU.sub(r"\1", tarif)
     # "a striped red and white shirt": bölününce gömlek yalnız beyaz sorulur, doğru kare elenirdi; iki renkli giyside renk sorulmaz
     tarif = re.sub(rf"\b(?:(striped|checkered|plaid) )?(?:{_RENK})(?:, (?:{_RENK}))*,? and (?:{_RENK})(?= (?:[\w-]+ ){{0,3}}?(?:{_UST}|{_BASTA})\b)", lambda m: m[1] or "", tarif, flags=re.I)
     for x in _TARIF_BOL.split(tarif):
@@ -617,6 +620,8 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         if ikinci and _kim(ikinci) in (_tur(bas), ad):
             return ""           # "A man in his seventies" ile "the man": "Dress the man in ..." hangisi olduğunu söylemez
         nasil = next((x for x in _gorunum(ikinci if ikinci and kimde == _kim(ikinci) else _tarifi(bas)).values() if nasil in (x, _sade(x))), "")
+        if re.search(r"\b(?:cropped|cut|trimmed|shaved|buzzed|clipped)\b", nasil):
+            return ""           # "Give the man ... hair cropped short" saçı kazıdı, yüzü gençleştirdi; baştan çizilen dört karenin dördünde saç doğruydu
         if not nasil:
             return ""           # bütün düzeltme cümleleri çizimden önce kurulur: burada çıkan istisna kareleri hiç çizdirmezdi
         ne_olsun = f"{'Give' if var == 'have' else 'Dress'} the {kimde} {'' if var == 'have' else 'in '}{nasil}."
