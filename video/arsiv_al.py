@@ -10,6 +10,7 @@ depodan silinmez. Kalıcı klasördeki hiçbir dosya silinmez, üzerine de yazı
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -72,6 +73,11 @@ def indir(kimlik: str, izin: str, klasor: str) -> str:
         if _sha(hedef + ".yarim") != bilgi["sha256"]:
             raise RuntimeError(f"{kimlik}: indirilen dosya bozuk, geçici depodaki kopya duruyor")
         os.replace(hedef + ".yarim", hedef)
+    sesler = bilgi.pop("klip_sesleri", None) or {}        # görüntü modelinin parça sesleri: <video>_sesler/00.opus
+    for no, veri in sesler.items():
+        os.makedirs(hedef[:-4] + "_sesler", exist_ok=True)
+        with open(os.path.join(hedef[:-4] + "_sesler", f"{int(no):02d}.opus"), "wb") as f:
+            f.write(base64.b64decode(veri))
     with open(hedef[:-4] + ".json", "w", encoding="utf-8") as f:
         json.dump(bilgi, f, ensure_ascii=False, indent=1)
     if _sha(hedef) != bilgi["sha256"]:

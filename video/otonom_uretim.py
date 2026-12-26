@@ -501,7 +501,7 @@ def eski_videoyu_ayir(yol: str) -> None:
     bitmiş videoyu yalnız Mert siler. Yeni ad arşive ve video listesine uyar, işin kendi videosu sanılmaz."""
     if os.path.isfile(yol):
         yeni = re.sub(r"(_[^_/]+\.mp4)$", rf"-eski-{int(os.path.getmtime(yol))}\1", yol)
-        for ek in ("", ".kapak.jpg", ".notlar.json"):
+        for ek in ("", ".kapak.jpg", ".notlar.json", ".sesler.json"):
             if os.path.isfile(yol + ek):
                 os.replace(yol + ek, yeni + ek)
         arsiv_gonder.adi_degisti(yol, yeni)

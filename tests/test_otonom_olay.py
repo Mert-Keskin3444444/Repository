@@ -1,0 +1,168 @@
+"""Olay sesi: metin, klibin sesi ve görüntü üçü birden aynı anı gösterirse konur; biri eksikse sessiz."""
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+KOK = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
+
+import muzik_kutuphanesi as mk  # noqa: E402
+import otonom_audio as oa  # noqa: E402
+import otonom_olay as olay  # noqa: E402
+
+SR = 48000
+KAHRAMAN = "A young man, 1.82 m tall, with short dark hair. He wears a blue denim jacket, worn jeans and brown boots."
+YER = "A narrow stone corridor at dusk, a cracked wall, one tall window and one heavy wooden door."
+STIL = "Real live-action film frame shot on 35mm, shallow depth of field, natural film grain, restrained color."
+OKU = lambda yol: (mk.oku(yol), SR)       # noqa: E731
+
+
+def prompt(eylem):
+    return f"{KAHRAMAN} {YER} {eylem} {STIL}"
+
+
+@pytest.mark.parametrize("eylem,beklenen", [
+    ("The heavy wooden door slams shut behind him.", "kapi"),
+    ("He turns and slams the old door.", "kapi"),
+    ("He drops the heavy stone. It lands on the floor.", "tas"),
+    ("He pushes the trembling stone, his shoulders tense.", "tas"),
+    ("The wall suddenly cracks from top to bottom.", "catlak"),
+    ("The window shatters into pieces.", "cam"),
+    ("He smashes the tall mirror with his elbow.", "cam"),
+    ("He slowly opens the wooden door.", None),                 # gıcırtının anı okunamıyor
+    ("The car door slams shut.", None),
+    ("The rusted iron door slams shut.", None),
+    ("He almost drops the stone.", None),
+    ("He drops the stone into the water.", None),
+    ("Loose stones tumble down the slope.", None),              # art arda çok vuruş
+    ("He drops the lantern on the stone floor.", None),
+    ("He crosses the stone bridge and drops his bag.", None),
+    ("He pushes the stone door open.", None),
+    ("The ice wall cracks.", None),
+    ("Dawn breaks behind the window.", None),
+    ("He falls to his knees by the stone wall.", None),
+])
+def test_metin(eylem, beklenen):
+    assert olay.olay(eylem) == beklenen
+
+
+def test_yer_tarifi_olay_sayilmaz():
+    assert olay.olaylar([prompt("He stands still."), prompt("The door slams shut behind him."), prompt("He looks up.")]) == [None, "kapi", None]
+
+
+def vurus_sesi(anlar, sure=5.0, tohum=0):
+    r = np.random.default_rng(tohum)
+    x, n = r.standard_normal(int(sure * SR)) * 0.002, int(0.15 * SR)
+    for t, g in anlar:
+        b = int(t * SR)
+        x[b:b + n] += (r.standard_normal(n) * np.exp(-np.arange(n) / (0.03 * SR)) * g)[:len(x) - b]
+    return x.astype(np.float32)
+
+
+def test_vurus_tek_ve_baskin_olmali():
+    assert abs(olay.vurus(vurus_sesi([(1.7, 0.2)]), SR) - 1.7) < 0.03
+    assert abs(olay.vurus(vurus_sesi([(1.7, 0.2), (3.1, 0.03)]), SR) - 1.7) < 0.03
+    assert olay.vurus(vurus_sesi([(1.7, 0.2), (3.1, 0.18)]), SR) is None        # iki vuruş: hangisi belli değil
+    assert olay.vurus(vurus_sesi([(1.7, 0.005)]), SR) is None                   # gürültüden az çıkıyor
+    assert olay.vurus(np.zeros(SR, np.float32), SR) is None and olay.vurus(np.zeros(10, np.float32), SR) is None
+
+
+def test_soz_ve_ortam_sesi_vurus_sayilmaz():
+    yollar = [*sorted((KOK / "video/anlaticilar").glob("*.wav"))[:4], *sorted((KOK / "video/ortam").glob("*.opus"))[:6], *(KOK / "video/ortam/ayak").glob("*.opus")]
+    assert len(yollar) == 14
+    for yol in yollar:
+        assert olay.vurus(mk.oku(str(yol))[:5 * SR], SR) is None, yol.name
+
+
+DURAN = 1.75
+
+
+@pytest.fixture(scope="module")
+def klip(tmp_path_factory):
+    """5 sn'lik görüntü: desenli bir levha hızla kayar, 1,75. saniyede aniden durur."""
+    desen = np.random.default_rng(3).integers(0, 255, (16, 8), np.uint8).repeat(10, 0).repeat(10, 1)
+    kare = np.full((120, 320, 224), 90, np.uint8)
+    for i in range(120):
+        y = min(150, int(150 - 9 * max(0, DURAN * 24 - i)))
+        if y > -160:
+            kare[i, max(0, y):y + 160, 70:150] = desen[max(0, -y):]
+    yol = str(tmp_path_factory.mktemp("olay") / "p.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "224x320", "-r", "24", "-i", "-", "-pix_fmt", "yuv420p", yol],
+                   input=kare.tobytes(), check=True)
+    return yol
+
+
+def ses_yaz(yol, x):
+    with wave.open(yol, "wb") as f:
+        f.setnchannels(1), f.setsampwidth(2), f.setframerate(SR)
+        f.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+
+
+def test_goruntudeki_an(klip):
+    assert min(abs(t - DURAN) for t in olay.anlar(klip, -1)) < 0.1
+    assert all(abs(t - DURAN) > 0.15 for t in olay.anlar(klip, 1))
+
+
+def test_uc_kanit_birden_aranir(klip):
+    p = [prompt("He stands still."), prompt("He drops the heavy stone.")]
+    ses_yaz(klip + ".ses.wav", vurus_sesi([(1.7, 0.2)]))
+    bulunan, ozet = olay.plan(p, [klip, klip], 1.1, 5.0, OKU)
+    assert len(bulunan) == 1 and bulunan[0][1] == "tas" and abs(bulunan[0][0] - 6.7 * 1.1) < 0.04 and ozet.startswith("2. sahne tas 1.")
+    ses_yaz(klip + ".ses.wav", vurus_sesi([(3.2, 0.2)]))                        # ses başka anda
+    assert olay.plan(p, [klip, klip], 1.0, 5.0, OKU)[0] == [] and "görüntü" in olay.plan(p, [klip, klip], 1.0, 5.0, OKU)[1]
+    ses_yaz(klip + ".ses.wav", vurus_sesi([]))
+    assert olay.plan(p, [klip, klip], 1.0, 5.0, OKU) == ([], "2. sahne tas yok (tek vuruş yok)")
+    assert olay.plan(p[:1] * 2, [klip, klip], 1.0, 5.0, OKU) == ([], "")        # metinde olay yok
+    Path(klip + ".ses.wav").unlink()                                            # Wan parçasının sesi yoktur
+    assert olay.plan(p, [klip, klip], 1.0, 5.0, OKU) == ([], "")
+
+
+def test_kayitlar():
+    kat = olay._katalog()
+    assert {k["dosya"] for k in kat} == {f.name for f in olay.DIZIN.glob("*.opus")} and {k["tur"] for k in kat} == set(olay._OLAY)
+    assert sum(f.stat().st_size for f in olay.DIZIN.iterdir()) < 1.5e5
+    for k in kat:
+        assert k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"]      # docs/ses_kutuphanesi.md
+        x = mk.oku(str(olay.DIZIN / k["dosya"]))
+        en = np.sqrt(np.convolve(x ** 2, np.ones(2400) / 2400, "valid").max())
+        assert abs(20 * np.log10(en / olay.KAYIT_RMS)) < 1 and np.abs(x).max() < 0.95
+        assert np.abs(x[:10]).max() < 0.03 and np.abs(x[-10:]).max() < 0.03                    # sessiz başlar ve biter
+        v = int(k["vurus"] * SR)
+        assert np.abs(x[v:v + 4800]).max() > 0.6 * np.abs(x).max()                             # vuruş yazılan yerde
+
+
+def test_iz_vurusu_ana_koyar_ve_sozun_altinda_kisar():
+    n = 10 * SR
+    soz = np.zeros(n, np.float32)
+    soz[:4 * SR] = np.sin(np.arange(4 * SR) * 0.03) * 0.2
+    x = olay.iz(soz, [(0.1, "catlak"), (2.0, "tas"), (7.0, "tas"), (9.9, "kapi")], SR, mk.oku)
+    assert x.shape == (n, 1) and np.isfinite(x).all() and np.abs(x).max() < 0.7
+    guc = lambda t: float(np.sqrt((x[int((t - 0.02) * SR):int((t + 0.3) * SR)] ** 2).mean()))   # noqa: E731
+    assert guc(5) == 0 and guc(7) > 2 * guc(2) > 0
+    parca = np.abs(x[int(6.5 * SR):int(7.6 * SR), 0])
+    assert abs(int(np.argmax(parca > 0.5 * parca.max())) / SR + 6.5 - 7.0) < 0.03
+
+
+def test_lisanssiz_kayit_calinmaz(monkeypatch):
+    kat = [{**k, "lisans": "CC-BY-4.0"} for k in olay._katalog()]
+    monkeypatch.setattr(olay, "_katalog", lambda: kat)
+    with pytest.raises(ValueError, match="lisans"):
+        olay.iz(np.zeros(SR, np.float32), [(0.2, "tas")], SR, mk.oku)
+
+
+def test_miks(klip, tmp_path):
+    p = [prompt("He drops the heavy stone."), prompt("He stands still.")]
+    yer = oa.Yerlesim([], 1.0, 1.0, 0.0, 10.0)
+    ses_yaz(klip + ".ses.wav", vurus_sesi([(1.7, 0.2)]))
+    a, b = str(tmp_path / "a.wav"), str(tmp_path / "b.wav")
+    assert "olay sesi: 1. sahne tas 1." in oa.miks_yaz([], yer, "korku", [5.0], a, 1, p, [klip, klip])
+    assert "olay" not in oa.miks_yaz([], yer, "korku", [5.0], b, 1, p)
+    x, y = mk.oku(a), mk.oku(b)
+    k = (x[6 * SR:] @ y[6 * SR:]) / (y[6 * SR:] @ y[6 * SR:])       # ikinci sahnede olay yok: yalnız genel düzey değişmiş olabilir
+    assert np.abs(x[6 * SR:] - k * y[6 * SR:]).max() < 0.02 < np.abs(x[SR:3 * SR] - k * y[SR:3 * SR]).max()
+    Path(klip + ".ses.wav").write_bytes(b"bozuk")                   # bozuk ses videoyu düşürmez
+    assert "olay sesi atlandı" in oa.miks_yaz([], yer, "korku", [5.0], b, 1, p, [klip, klip])

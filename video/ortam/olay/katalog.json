@@ -1,0 +1,36 @@
+[
+ {
+  "dosya": "kapi.opus",
+  "tur": "kapi",
+  "vurus": 0.31,
+  "lisans": "PDM-1.0",
+  "kaynak_url": "https://archive.org/details/aporee_54140_61898",
+  "ad": "Krügerstraße 8-10, Mannheim - Favourite door B 2",
+  "yukleyen": "matthias.feuersenger",
+  "beyan": "licenseurl: http://creativecommons.org/publicdomain/mark/1.0/ ; kaydeden, radio aporee yükleme formunda kendi kaydı için \"PUBLIC DOMAIN\" seçti (https://aporee.org/maps/info/)"
+ },
+ {
+  "dosya": "tas.opus",
+  "tur": "tas",
+  "vurus": 0.11,
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+  "ad": "rubberduck / bfh1_falling_06 (yarı hızda, tizi kısık, bası açık)"
+ },
+ {
+  "dosya": "catlak.opus",
+  "tur": "catlak",
+  "vurus": 0.45,
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+  "ad": "rubberduck / bfh1_rock_breaking_02"
+ },
+ {
+  "dosya": "cam.opus",
+  "tur": "cam",
+  "vurus": 0.03,
+  "lisans": "CC0-1.0",
+  "kaynak_url": "https://opengameart.org/content/glass-break",
+  "ad": "Till Behrend / glass_breaking"
+ }
+]

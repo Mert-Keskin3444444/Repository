@@ -71,6 +71,34 @@ def test_uctan_uca_ayni_bayt_ve_ikinci_kez_gonderilmez(depo, tmp_path):
     assert depo.v == {}
 
 
+def test_klip_sesleri_videoyla_birlikte_gelir(depo, tmp_path):
+    import subprocess
+    yol, parcalar = _video("otonom_s_720p60.mp4"), [_video(f"otonom_chunk_s_{i}.mp4") for i in range(3)]
+    for i in (0, 2):                            # 1. parça Wan'dan: sesi yok
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1:r=48000", parcalar[i] + ".ses.wav"], check=True)
+    g.sesleri_sakla(yol, parcalar + [p + ek for p in parcalar for ek in (".son.png", ".ses.wav")])
+    for p in parcalar:                          # üretimden sonra ara dosyalar silinir
+        os.remove(p)
+    assert g.bekleyenleri_gonder() == 1
+    [kimlik] = [k for k in depo.v if "/" not in k]
+    hedef = arsiv_al.indir(kimlik, "Bearer x", str(tmp_path))
+    sesler = sorted(Path(hedef[:-4] + "_sesler").iterdir())
+    assert [s.name for s in sesler] == ["00.opus", "02.opus"] and "klip_sesleri" not in json.loads(Path(hedef[:-4] + ".json").read_text())
+    sure = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(sesler[0])], capture_output=True, text=True).stdout
+    assert abs(float(sure) - 1) < 0.05
+
+
+def test_sesi_olmayan_uretim_arsive_eskisi_gibi_gider(depo):
+    yol = _video("otonom_w_720p60.mp4")
+    Path(yol + ".x.ses.wav").write_bytes(b"bozuk")
+    g.sesleri_sakla(yol, [])
+    g.sesleri_sakla(yol, [yol + ".x"])
+    (p := Path(g.CIKTI) / "otonom_chunk_w_0.mp4").touch()
+    Path(str(p) + ".ses.wav").write_bytes(b"bozuk")
+    g.sesleri_sakla(yol, [str(p)])              # bozuk ses arşivi düşürmez
+    assert not os.path.exists(yol + ".sesler.json") and g.bekleyenleri_gonder() == 1
+
+
 def test_ayni_adla_yeniden_uretilen_video_da_arsive_gider(depo):
     import otonom_uretim
     yol = _video("otonom_a_720p60.mp4")

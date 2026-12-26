@@ -455,6 +455,7 @@ def process_job(job: dict, yt_mode: str) -> None:
                        altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
                        ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"))
     if _yayinla_ve_bitir(job, metin, yt_mode, sonuc["yol"], is_vertical, sonuc["ses_ok"], t0, sonuc["notlar"], asama):
+        arsiv_gonder.sesleri_sakla(sonuc["yol"], sonuc["parcalar"])
         _cleanup_intermediate_chunks(sonuc["parcalar"])
 
 
