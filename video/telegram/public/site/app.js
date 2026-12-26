@@ -71,7 +71,38 @@ async function api(uc, veri) {
     sakla("");
     kapi();
   }
-  return r.json().catch(() => ({ ok: false, mesaj: "Sunucu yanıt vermedi, birazdan tekrar dene." }));
+  const yanit = await r.json().catch(() => ({ ok: false, mesaj: "Sunucu yanıt vermedi, birazdan tekrar dene." }));
+  if (yanit.yazim) baslatilan.set(yanit.yazim, Date.now());
+  return yanit;
+}
+
+// Senaryo dakikalarca yazılır: istek hemen döner, sonuç "durum"la gelir ve bir kez bildirilir. Sayfa kapalıyken biten, açılınca söylenir.
+const baslatilan = new Map(); // bu sayfadan istenen yazımlar ve istenme anları
+let gorulen = [];
+try {
+  gorulen = JSON.parse(localStorage.getItem("gorulen")) || [];
+} catch { /* depolama kapalı */ }
+const suren = () => D.yazimlar.filter((y) => !y.sonuc);
+const yeniIstendi = () => [...baslatilan.values()].some((ts) => Date.now() - ts < 20000);
+const sonucYazisi = (r) => [r.mesaj, r.neden, r.kusurlar?.length && `Dikkat: ${r.kusurlar.join(", ")}. İstersen yeniden yazdır.`].filter(Boolean).join("\n");
+function yazimBitti() {
+  const biten = D.yazimlar.filter((y) => y.sonuc && !gorulen.includes(y.id));
+  if (!biten.length) return;
+  gorulen = [...gorulen, ...biten.map((y) => y.id)].slice(-20);
+  try {
+    localStorage.setItem("gorulen", JSON.stringify(gorulen));
+  } catch { /* aynı */ }
+  haber(biten.map((y) => sonucYazisi(y.sonuc)).join("\n"), biten.every((y) => y.sonuc.ok));
+  dizilerZamani = 0;
+  if (sekme() === "diziler") dizilerTazele();
+  for (const { id, sonuc } of biten) {
+    // Yazılamayan konu kaybolmasın: boşsa yazı alanına geri döner.
+    if (!sonuc.ok && sonuc.konu && !$("konu").value.trim()) taslak(($("konu").value = sonuc.konu));
+    const acik = acikCekmece === `is:${sonuc.id}` && !$("cekmece").querySelector(".alan .dugme.sade:not([hidden])"); // kaydedilmemiş yazı silinmesin
+    // Hazır senaryo birkaç saniyede gelir, kartı açılır; dakikalar sonra biten, kullanıcının baktığı yeri kapatmaz.
+    const hemen = !acikCekmece && baslatilan.has(id) && yeniIstendi();
+    if (sonuc.ok && sonuc.id && (acik || hemen)) isAc(sonuc.id, true);
+  }
 }
 
 let haberSayaci;
@@ -128,7 +159,7 @@ async function calis(dugme, is) {
 const komut = (dugme, metin, tamam) =>
   calis(dugme, async () => {
     const r = await api("komut", { komut: metin });
-    haber(r.ok ? tamam || r.mesaj : r.mesaj, r.ok);
+    haber(r.ok && !r.yazim ? tamam || r.mesaj : r.mesaj, r.ok);
     await tazele();
     return r;
   });
@@ -165,11 +196,12 @@ async function tazele() {
   if (r.ok) {
     D = r;
     ciz();
+    yazimBitti();
   } else if (oturum && !D) {
     govde.classList.remove("yukleniyor");
     $("bolum").replaceChildren(h(".bolum", null, h(".bos", null, h("strong", null, "Durum okunamadı"), r.mesaj, h("br"), h("button.dugme", { onclick: (e) => calis(e.currentTarget, tazele) }, "Tekrar dene"))));
   } else if (oturum) haber(r.mesaj, false);
-  if (oturum && !document.hidden) zamanlayici = setTimeout(tazele, D?.uretim ? 15000 : 60000);
+  if (oturum && !document.hidden) zamanlayici = setTimeout(tazele, yeniIstendi() ? 3000 : D?.uretim || D?.fabrikaYaziyor || D?.yazimlar.some((y) => !y.sonuc) ? 15000 : 60000);
 }
 async function kanalTazele() {
   kanalZamani = Date.now();
@@ -297,29 +329,29 @@ function perdeKur(zorla) {
     });
   perde.addEventListener("submit", (e) => e.preventDefault());
   const konudan = () => {
-    if (alan.value.trim()) return uret(ekle, { konu: alan.value }, "Senaryo yazılıyor…");
+    if (alan.value.trim()) return uret(ekle, { konu: alan.value }, "Gönderiliyor…");
     haber(`Önce konuyu yaz ya da “${t.rastgele}” düğmesine dokun.`, false);
     alan.focus();
   };
   ekle.addEventListener("click", konudan);
   alan.addEventListener("input", () => taslak(alan.value));
   alan.addEventListener("keydown", (e) => e.key === "Enter" && (e.ctrlKey || e.metaKey) && konudan());
-  rastgele.addEventListener("click", () => uret(rastgele, { rastgele: true }, "Konu ve senaryo bulunuyor…"));
+  rastgele.addEventListener("click", () => uret(rastgele, { rastgele: true }, "Gönderiliyor…"));
   $("perde-yeri").replaceChildren(perde);
   if (odakta) alan.focus();
 }
 
-/** Senaryo yazdırır, sonucu bildirir ve yeni işi açar. */
+/** Senaryo yazdırır. Yazara ulaşılamadıysa iş hemen yazılmıştır: sonucu bildirir ve yeni işi açar. */
 async function yaz(veri) {
   const r = await api("yeni", veri);
   if (!r.ok) {
     haber(r.mesaj, false);
     return r;
   }
-  haber([r.mesaj, r.neden, r.kusurlar?.length && `Dikkat: ${r.kusurlar.join(", ")}. İstersen yeniden yazdır.`].filter(Boolean).join("\n"));
+  haber(sonucYazisi(r));
   dizilerZamani = 0;
   await tazele();
-  await isAc(r.id, true);
+  if (!r.yazim) await isAc(r.id, true);
   return r;
 }
 
@@ -348,7 +380,6 @@ function gundemBolumu() {
       h("span.is-no", null, i + 1),
       h(".fikir", null, h("p", null, f.fikir), h("span", null, [f.gundem, f.bag].filter(Boolean).join(": "))),
       h(".oklar", null, h("button.dugme.sade.kucuk", { onclick: (e) => calis(e.currentTarget, async () => {
-        haber("Senaryo yazılıyor, yarım dakika sürebilir.");
         await yaz({ ...secili, tur: "tek", konu: f.fikir, tarz: f.tarz });
       }) }, "Bunu yaz"))))) : null);
 }
@@ -371,6 +402,10 @@ const toplamTahmin = () => {
   const t = D.kuyruk.map((k) => k.tahmin).filter(Boolean);
   return t.length ? `Yaklaşık ${Math.round(topla(t, (x) => x.dk))} dk, ${para(topla(t, (x) => x.usd))}.` : "";
 };
+/** Yazılan senaryolar: Stüdyo ve Kuyruk'un başında durur. */
+const yazilanlar = () =>
+  suren().map((y) => h(".baslat.yaziliyor", { role: "status" }, h("div", null, h("strong", null, y.ad),
+    h("span", null, `${y.is ? "Yeniden yazılıyor, bitene kadar eskisi durur" : "Senaryo özenle yazılıyor"}. ${y.dk ? `${y.dk} dakika oldu, genelde` : "Genelde"} 3-7 dakika sürer.`))));
 function baslatKarti() {
   const n = D.kuyruk.length;
   if (!n || D.uretim) return null;
@@ -462,6 +497,7 @@ function studyo() {
   const onay = v.filter((x) => x.durum === "onay" && !x.plan);
   const son = v.filter((x) => x.videoId).slice(0, 12);
   return [
+    yazilanlar(),
     baslatKarti(),
     onay.length ? h(".baslat", null, h("div", null, h("strong", null, `${onay.length} video onayını bekliyor`), h("span", null, "İzle, beğenirsen herkese aç.")), h("button.dugme", { onclick: () => { suzgec = "onay"; location.hash = "videolar"; } }, "Onay bekleyenleri aç")) : null,
     D.kuyruk.length ? h("section", null, h(".bolum-bas", null, h("h2.orta", null, "Sıradaki çekimler"), h("a.dugme.sade.kucuk", { href: "#kuyruk" }, "Kuyruğu düzenle")), h(".serit", null, D.kuyruk.map(seritKaresi))) : null,
@@ -492,7 +528,8 @@ function kuyruk() {
   return [
     h("section", null,
       h(".bolum-bas", null, h("h2", null, "Kuyruk"), n ? h("p", null, `${n} iş var. ${toplamTahmin()} Başlığa dokununca senaryoyu okuyup değiştirebilirsin.`) : null),
-      n ? h("ol.isler", null, D.kuyruk.map(satir)) : h(".bos", null, h("strong", null, "Çekilecek iş yok"), "Stüdyoda konuyu yaz ya da kararı yapay zekâya bırak; senaryo birkaç saniyede burada olur.", h("br"), h("a.dugme", { href: "#studyo" }, "Yeni video"))),
+      yazilanlar(),
+      n ? h("ol.isler", null, D.kuyruk.map(satir)) : h(".bos", null, h("strong", null, "Çekilecek iş yok"), "Stüdyoda konuyu yaz ya da kararı yapay zekâya bırak; senaryo birkaç dakikada burada olur.", h("br"), h("a.dugme", { href: "#studyo" }, "Yeni video"))),
     baslatKarti(),
     n && !D.uretim ? h("button.dugme.kirmizi", { onclick: async (e) => { const d = e.currentTarget; if (await sor("Kuyruk boşaltılsın mı?", `${n} işin senaryosu silinir, geri gelmez.`, "Hepsini sil", true)) komut(d, "/uret_temizle evet"); } }, "Kuyruğu boşalt") : null,
   ];
@@ -534,11 +571,11 @@ async function isAc(id, sessiz) {
   const canli = D.uretim?.id === k.id;
   const kilitli = canli || k.hazir_video;
   const sabit = kilitli || k.bolumler; // film hazır bölümlerden birleşir
+  const yaziliyor = suren().some((y) => y.is === k.id);
   const istek = h("textarea", { id: "a-istek", rows: 1, maxlength: 500, placeholder: "Örneğin: daha komik olsun, finalde robot dans etsin" });
   const yenile = (e) => calis(e.currentTarget, async () => {
-    haber("Senaryo yeniden yazılıyor, yarım dakika sürebilir.");
     const y = istek.value.trim() ? await api("duzenle", { alan: "istek", id: k.id, metin: istek.value }) : await api("komut", { komut: `/uret_yenile ${k.id}` });
-    haber(y.ok ? "Senaryo yenilendi." : y.mesaj, y.ok);
+    haber(y.ok && !y.yazim ? "Senaryo yenilendi." : y.mesaj, y.ok);
     await tazele();
     if (acikCekmece === `is:${id}`) isAc(id);
   });
@@ -550,7 +587,7 @@ async function isAc(id, sessiz) {
     k.bolumler ? h("section", null, h("h3", null, "Filmin bölümleri"), h("ol.sahneler", null, k.bolumler.map((b, i) => h("li", null, h("b", null, i + 1), h("p", null, b.baslik))))) : null,
     k.seslendirmeler?.length ? h("section", null, h("h3", null, "Senaryo"), h("ol.sahneler", null, k.seslendirmeler.map((x, i) => h("li", null, h("b", null, i + 1), h("p", null, x), k.sahne_promptlari?.[i] ? h("details", null, h("summary", null, "Görüntü tarifi"), k.sahne_promptlari[i]) : null)))) : null,
     k.secim ? h("section", null, h("h3", null, "İzleyici seçecek"), yollar(k.secim)) : null,
-    sabit ? null : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
+    sabit ? null : yaziliyor ? h("p", null, "Bu senaryo şu an özenle yeniden yazılıyor, bitince burada değişir.") : h("section", null, h("h3", null, "Beğenmedin mi?"), h(".alan", null, h("label", { for: "a-istek" }, "Ne değişsin? Boş bırakırsan baştan yazılır."), istek, h("button.dugme.kucuk", { onclick: yenile }, "Senaryoyu yeniden yaz"))),
     sabit || k.dizi || k.secim ? null : h("section", null, h("h3", null, "Anlatıcı"), anlaticiSec(k.anlatici || "oto", (v) => komut(null, `/is_anlatici ${k.id} ${v}`, `Anlatıcı: ${D.secenek.anlatici.find((x) => x.id === v).ad}.`))),
     sabit || !D.secenek.kurgu || !k.kurgu || !(k.kurgu === "sinema" || k.ara_cekimler?.length) ? null : h("section", null, h("h3", null, "Kurgu"), kurguSec(k.kurgu, (v, ad) => komut(null, `/is_kurgu ${k.id} ${v}`, `Kurgu: ${ad}.`))),
     sabit ? null : h("section", null, h("h3", null, "Altyazı"), altyaziSec(k.altyazi || "oto", (v, ad) => komut(null, `/is_altyazi ${k.id} ${v}`, `Altyazı ${ad} oldu.`))),
@@ -590,7 +627,7 @@ async function videoAc(id) {
       v.videoId ? h("a.dugme.sade", { href: izleAdresi(v), target: "_blank", rel: "noopener" }, "YouTube'da aç") : null,
       ek.tekrar ? h("button.dugme", { onclick: async (e) => { const d = e.currentTarget; if (await sor("Yükleme tekrarlansın mı?", "Video hazır, yalnız YouTube'a yüklemek için pod kısa süre açılır.", "Podu aç ve yükle")) dene(`/yukle_tekrar ${k.id}`)({ currentTarget: d }); } }, "Yüklemeyi tekrarla") : null,
       ek.yedek ? h("button.dugme.sade", { onclick: dene(`/tekrar ${k.id}`, "Aynı senaryo kuyruğa eklendi.") }, "Aynısını yeniden çek") : null,
-      ek.yedek ? h("button.dugme.sade", { onclick: (e) => { haber("Devam bölümü yazılıyor, yarım dakika sürebilir."); dene(`/devam ${k.id}`, "Devam bölümü kuyruğa eklendi.")(e); } }, "Devamını yaz") : null),
+      ek.yedek ? h("button.dugme.sade", { onclick: dene(`/devam ${k.id}`, "Devam bölümü kuyruğa eklendi.") }, "Devamını yaz") : null),
     v.videoId && v.durum !== "yayinda" ? h("section", null, h("h3", null, "Zamanla"), h(".dugmeler", null, v.plan ? h("button.dugme.sade.kucuk", { onclick: dene(`/zamanla ${v.videoId} iptal`, "Zamanlama iptal edildi.") }, "Zamanlamayı iptal et") : yayinSaatleri().map((t) => h("button.dugme.sade.kucuk", { onclick: dene(`/zamanla ${v.videoId} ${t / 1000}`, `${tarih(t)} için zamanlandı.`) }, tarih(t))))) : null,
     v.aciklama === undefined ? null : h("section", null, h("h3", null, "YouTube metinleri"), alanFormu("Başlık", "ytbaslik", v.videoId, v.baslik, 100, kanalTazele), h("br"), alanFormu("Açıklama", "ytaciklama", v.videoId, v.aciklama, 4500, kanalTazele)),
     v.durum === "yayinda" && v.videoId ? h(".dugmeler", null, h("button.dugme.kirmizi", { onclick: async (e) => { const d = e.currentTarget; if (await sor("Video gizlensin mi?", "İzleyiciler göremez. İstediğin zaman yeniden açabilirsin.", "Gizliye al", true)) dene(`/yt_gizle ${v.videoId} evet`, "Video gizliye alındı.")({ currentTarget: d }); } }, "Gizliye al")) : null
@@ -616,8 +653,7 @@ function diziAc(id) {
   cekmece(`dizi:${id}`, d.ad, [`${d.bolumler.length} bölüm`, D.tarzlar.find((t) => t.id === d.tarz)?.ad, sesAdi(d.anlatici)].filter(Boolean).join(", "),
     h("section", null, h("h3", null, `${no}. bölüm`), h(".alan", null, h("label", { for: "a-bolum" }, "Ne olsun? Boş bırakırsan hikâyeyi yapay zekâ sürdürür."), konu,
       h("button.dugme", { onclick: (e) => calis(e.currentTarget, async () => {
-        haber(`${no}. bölüm yazılıyor, yarım dakika sürebilir.`);
-        await yaz({ tur: "dizi", dizi: d.id, konu: konu.value });
+        if ((await yaz({ tur: "dizi", dizi: d.id, konu: konu.value })).yazim) $("cekmece").close();
       }) }, `${no}. bölümü yaz`))),
     d.bolumler.length ? h("section", null, h("h3", null, "Şimdiye kadar"), h("ol.sahneler", null, d.bolumler.map((b) => h("li", null, h("b", null, b.no), h("p", null, b.baslik, b.kuyrukta ? h("button.satir-ici", { onclick: () => isAc(b.kuyrukta) }, "kuyrukta, aç") : null), b.ozet ? h("details", null, h("summary", null, "Ne oldu?"), b.ozet) : null)))) : null,
     h("section", null, h("h3", null, "Dizinin adı"), alanFormu("Ad", "dizi", d.id, d.ad, 40, dizilerTazele)),
@@ -638,10 +674,7 @@ function dizilerSayfasi() {
       h("b", { "aria-hidden": "true" }, d.bolumler.length), h("strong", null, d.ad),
       h("span", null, son ? `Son bölüm: ${son.baslik}` : "Bölümü yok, ilkini yazdır."));
   };
-  const devam = (x, harf) => (e) => {
-    haber(`${x.bolum + 1}. bölüm yazılıyor, yarım dakika sürebilir.`);
-    return dizilerKomutu(e.currentTarget, `/secim_devam ${x.id} ${harf}`, `${x.bolum + 1}. bölüm kuyruğa eklendi.`);
-  };
+  const devam = (x, harf) => (e) => dizilerKomutu(e.currentTarget, `/secim_devam ${x.id} ${harf}`, `${x.bolum + 1}. bölüm kuyruğa eklendi.`);
   const oylama = (x) => h("li.oylama", null,
     h("div", null, h("strong", null, x.baslik), h("p", null, !x.yayinda ? "Henüz yayında değil; yayınlanınca yorumlardaki A ve B'ler sayılır." : x.oy?.hata ? `Yorumlar okunamadı: ${x.oy.hata}` : !x.oy ? "Son 5 bölümün oyları sayılır." : x.oy.A + x.oy.B ? (x.kazanan ? "Önde olan yolun devamını yazabilirsin." : "Berabere, kararı sen ver.") : "Henüz oy yok. Beklemek istemezsen kararı sen ver.")),
     yollar(x, x.oy && !x.oy.hata ? x.oy : null, x.kazanan),
@@ -767,7 +800,7 @@ function ayarlar() {
     } }, "Kapat") : null);
   const ureten = D.pod?.liste.some((p) => p.uretim);
   const fabrika = async (n, d) => {
-    if (await sor(`${n} video art arda üretilsin mi?`, "Konuları, senaryoları ve tarzları AI seçer. Pod hemen açılır; istediğin adet bitince ya da bakiye 2 doların altına inince durur.", "Podu aç ve başlat")) komut(d, `/otofabrika ac ${n}`, `Oto-Fabrika ${n} video için başladı.`);
+    if (await sor(`${n} video art arda üretilsin mi?`, "Konuları, senaryoları ve tarzları AI seçer. İlk senaryo hazır olunca pod açılır; istediğin adet bitince ya da bakiye 2 doların altına inince durur.", "Başlat")) komut(d, `/otofabrika ac ${n}`, `Oto-Fabrika ${n} video için başladı.`);
   };
   return [h(".bolum-bas", null, h("h2", null, "Ayarlar")), h(".ayarlar", null,
     h("section", null, h("h2.orta", null, "Yayın ve bildirim"),
@@ -792,7 +825,7 @@ function ayarlar() {
           else { pencere?.close(); haber(adres ? "Tarayıcı yeni pencereyi engelledi." : r.mesaj, false); }
         });
       } }, "Aç")) : null,
-      satir("Oto-Fabrika", D.fabrika ? (ureten || !D.pod ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : `Pod kapalı, ${D.fabrika} video bekliyor. Pod açılınca sürer.`) : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
+      satir("Oto-Fabrika", D.fabrika ? (D.fabrikaYaziyor ? `İlk senaryo yazılıyor, hazır olunca pod açılacak (${D.fabrika} video).` : ureten || !D.pod ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : `Pod kapalı, ${D.fabrika} video bekliyor. Pod açılınca sürer.`) : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
     h("section", null, h("h2.orta", null, "Sistem"),
       satir("Bağlantılar", "Telegram, RunPod, YouTube ve senaryo servisini dener.", h("button.dugme.sade.kucuk", { onclick: (e) => calis(e.currentTarget, async () => {
         const r = await api("komut", { komut: "/sistem" });

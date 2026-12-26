@@ -135,6 +135,9 @@ h2.orta{font-size:clamp(34px,3.6vw,50px)}
 .baslat+.baslat{margin-top:12px!important}
 .baslat strong{font:800 32px/1 Afis,sans-serif;display:block;margin-bottom:3px}
 .baslat span{color:var(--soluk)}
+.yaziliyor{flex-wrap:nowrap;justify-content:flex-start}
+.yaziliyor::before{content:"";flex:none;width:26px;height:26px;border:3px solid var(--ampul);border-right-color:transparent;border-radius:50%;animation:don .8s linear infinite}
+.yaziliyor strong{font-size:25px;text-wrap:balance}
 
 /* Jenerik: rakam satırı */
 .jenerik{display:flex;flex-wrap:wrap;gap:26px clamp(34px,5.4vw,92px)}

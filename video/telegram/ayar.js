@@ -162,33 +162,43 @@ async function yayinModuEkrani(o, secim) {
 
 async function fabrikaEkrani(o, secim, adet, ikinci) {
   const { env, a } = o;
-  let pod = null;
+  let ek = {};
   if (/^(ac|on)$/.test(secim)) {
     await env.CHAT_MEMORY.put("otofabrika_kalan", String(Math.min(5, Math.max(1, Number(adet) || 1))));
     await env.CHAT_MEMORY.put("otofabrika_mode", "on");
-    pod = await a.uretimPoduAc(env, ikinci === "ikinci");
+    ek = await a.fabrikaBaslat(o, ikinci === "ikinci");
   } else if (/^(kapat|off)$/.test(secim)) {
     await env.CHAT_MEMORY.put("otofabrika_mode", "off");
     await env.CHAT_MEMORY.put("otofabrika_kalan", "0");
   }
-  const [mod, kalanHam, ayar, h] = await Promise.all([a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"), a.sihirbazAyar(env), pod ? null : hesap(o)]);
+  await fabrikaCiz(o, ek);
+}
+
+/** pod: az önce açılmak istenen podun sonucu. */
+export async function fabrikaCiz(o, { pod = null } = {}) {
+  const { env, a } = o;
+  const [mod, kalanHam, ayar, h, yazar] = await Promise.all([
+    a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"), a.sihirbazAyar(env), pod ? null : hesap(o), pod ? {} : a.yazarDurumu(env, "fabrika"),
+  ]);
   const kalan = mod === "on" ? Number(kalanHam) || 0 : 0;
+  const yaziliyor = kalan > 0 && yazar.suruyor && yazar.is.fabrika.ac;
   // İzin verilmiş ama pod kapalıysa hiçbir şey üretilmiyordur; "çalışıyor" demek yanıltır.
   const podAcik = pod ? pod.ok : !h || h.uretim.length > 0;
   await ciz(
     o,
     [
       "🏭 <b>OTO-FABRİKA</b>",
-      `Durum: ${!kalan ? "⚪ kapalı" : podAcik ? `🟢 <b>çalışıyor, ${kalan} video daha üretecek</b>` : `🟡 <b>pod kapalı, ${kalan} video bekliyor</b>`}`,
+      `Durum: ${!kalan ? "⚪ kapalı" : yaziliyor ? `✍️ <b>senaryo yazılıyor, hazır olunca pod açılacak (${kalan} video)</b>` : podAcik ? `🟢 <b>çalışıyor, ${kalan} video daha üretecek</b>` : `🟡 <b>pod kapalı, ${kalan} video bekliyor</b>`}`,
       pod ? `Pod: ${pod.not}`.replace(/[<>&]/g, " ") : null,
+      yaziliyor ? "⏱ Özenle yazılıyor, 3-7 dakika sürebilir. O sırada GPU ücreti yazmaz." : null,
       `Ayar: ${ayarOzeti(ayar)}`,
       "",
       `Fikri, senaryoyu ve promptları kendi yazar, videoları tek tek üretir. Seçtiğin adet bitince veya bakiye ${para(a.OTOFABRIKA_MIN_BAKIYE)} altına inince durur.`,
       "",
-      "Kaç video üretsin? Dokununca pod açılır ve ücret yazmaya başlar.",
+      "Kaç video üretsin? Önce ilk senaryo yazılır, hazır olunca pod açılır ve ücret yazmaya başlar.",
     ],
     [
-      kalan && !podAcik ? [dugme(`▶️ Podu Aç, ${kalan} Videoyu Üret`, `/otofabrika ac ${kalan}`, "success")] : null,
+      kalan && !podAcik && !yaziliyor ? [dugme(`▶️ Podu Aç, ${kalan} Videoyu Üret`, `/otofabrika ac ${kalan}`, "success")] : null,
       pod?.ikinci ? [dugme("▶️ İkinci Podla Üret", `/otofabrika ac ${kalan} ikinci`)] : null,
       [1, 3, 5].map((n) => dugme(`▶️ ${n} video`, `/otofabrika ac ${n}`)),
       [...(kalan ? [dugme("🛑 Durdur", "/otofabrika kapat", "danger")] : []), dugme("🎛 Video Ayarları", "/video_ayar")],
