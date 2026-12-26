@@ -5,7 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
-import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
@@ -2765,7 +2765,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
 
 /** Şu an üretilen işin kimliği. O iş silinmez: pod onu yine bitirir, videonun kaydı ve maliyeti geçmişe yazılamazdı. */
 async function uretilenIs(env) {
-  const durum = await kvGet(env, "uretim_durum", null, "json");
+  const durum = await uretimDurumu(kvGet, env);
   return uretiyorMu(durum) ? String(durum.id) : "";
 }
 
@@ -3132,9 +3132,27 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/ac") {
     if (podId) {
-      const { ok, hata } = await podSurdur(env, podId);
+      const { pods } = await podListesi(env);
+      const uretimPodu = String(pods.find((p) => p.id === podId)?.name || "").startsWith("mert-engine");
+      const [acik] = (await uretimPodlari(env, pods)).filter((p) => p.id !== podId);
+      // İki üretim podu aynı videoyu iki kez üretir. Başka adlı pod deneme içindir: iki ücreti Mert bilerek onaylar.
+      if (acik && (uretimPodu || parts[2] !== "evet")) {
+        const not = `⚠️ Pod açılmadı: ${acik.name} (${acik.id}) zaten açık ve kuyruğu üretiyor.`;
+        if (uretimPodu) await renderPodMenu(env, chatId, messageId, `${not} İkincisi aynı videoyu bir daha üretir, ücret iki kat yazar.`);
+        else
+          await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `${not}\nBunu da açarsan iki podun ücreti birden yazar.`, {
+            inline_keyboard: [[{ text: "🟢 Yine de Aç", callback_data: `/ac ${podId} evet` }, { text: "Vazgeç", callback_data: "/podlar" }]],
+          });
+        return;
+      }
+      const { ok, hata, belirsiz } = await podSurdur(env, podId);
       if (ok) {
         await renderPodMenu(env, chatId, messageId, `🟢 Açıldı (${podId.slice(0, 6)})`);
+        return;
+      }
+      // Yanıtsız istekte pod açılmış olabilir; deneme podunun yerine de kuyruğu üretecek pod açılmaz.
+      if (belirsiz || !uretimPodu) {
+        await renderPodMenu(env, chatId, messageId, belirsiz ? `⏳ RunPod yanıt vermedi, ${podId.slice(0, 6)} açılmış olabilir. Başka pod açmadım, birazdan bu ekranı yenile.` : `❌ ${podId.slice(0, 6)} açılamadı: ${hata.slice(0, 120)}`);
         return;
       }
       const yedek = await uretimPoduAc(env);
@@ -3156,10 +3174,10 @@ async function runCommand(cmdText, env, chatId, messageId) {
       }
       hedef = acik[0].id;
     }
-    const uretim = await kvGet(env, "uretim_durum", null, "json");
+    const uretim = await uretimDurumu(kvGet, env);
     // Deneme podunu kapatmak üretimi yarıda bırakmaz. Liste okunamazsa üretim podu sayılır.
     const uretimde = uretim?.id && (await podListesi(env).then(({ pods }) => uretimPodlari(env, pods)).then((u) => !u.length || u.some((p) => p.id === hedef), () => true));
-    if (uretimde && Date.now() - Number(uretim.ts || 0) < 40 * 60000 && parts[2] !== "evet") {
+    if (uretimde && uretiyorMu(uretim) && parts[2] !== "evet") {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⚠️ Şu an video üretiliyor: ${uretim.baslik || uretim.id}\n${uretim.asama || ""}\n\nPodu kapatırsan bu video yarıda kalır.`, {
         inline_keyboard: [[{ text: "🛑 Yine de Kapat", callback_data: `/kapat ${hedef} evet`, style: "danger" }, { text: "Vazgeç", callback_data: "/podlar" }]],
       });
@@ -3642,7 +3660,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, "Bu yükleme kaydı artık yok.", VIDEO_MENU);
       return;
     }
-    await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...(await kuyrukOku(env)), { ...is, id: `${Date.now().toString(36).slice(-6)}y`, asil_id: is.asil_id || parts[1] }]));
+    // Hazır video dakikalar içinde yüklenir: başa konur, kuyruktaki işlerin saatlerce süren üretimini beklemez.
+    await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([{ ...is, id: `${Date.now().toString(36).slice(-6)}y`, asil_id: is.asil_id || parts[1] }, ...(await kuyrukOku(env))]));
     await env.CHAT_MEMORY.delete(`yt_tekrar:${parts[1]}`).catch(() => {});
     await runCommand("/uret_baslat", env, chatId, null);
     return;
@@ -4753,7 +4772,7 @@ async function uretimBildirimi(env, body) {
   const chat_id = env.TELEGRAM_USER_ID;
   const id = String(body.id || "");
   if (body.nabiz !== undefined) {
-    if (body.nabiz) await env.CHAT_MEMORY.put(`pod_nabiz:${body.nabiz}`, String(Date.now()), { expirationTtl: 86400 });
+    if (body.nabiz) await Promise.all([`pod_nabiz:${body.nabiz}`, "uretim_nabiz"].map((k) => env.CHAT_MEMORY.put(k, String(Date.now()), { expirationTtl: 86400 })));
     return;
   }
   if (body.kapak) return kapakGeldi(panelOrtami(env, chat_id), body.kapak);
@@ -5157,8 +5176,7 @@ export default {
       const me = { clientBalance: liste?.bakiye, pods: liste?.pods };
       const running = await sessizPodlariDurdur(env, me.pods || []);
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
-      const durum = await kvGet(env, "uretim_durum", null, "json");
-      const uretiyor = durum && Date.now() - Number(durum.ts || 0) < 40 * 60000;
+      const uretiyor = uretiyorMu(await uretimDurumu(kvGet, env));
       if (running.length > 0 && !uretiyor) {
         const bal = me.clientBalance === null ? "okunamadı" : `$${Number(me.clientBalance).toFixed(2)}`;
         const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");

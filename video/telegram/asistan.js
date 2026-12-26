@@ -14,7 +14,7 @@ import { acikAyarlar, VIDEO_AYAR } from "./ayar.js";
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
 import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
-import { basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
+import { basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODELLER = [["openai/gpt-oss-20b", "medium"], ["qwen/qwen3.8-27b", "none"], ["openai/gpt-oss-120b", "low"]];
@@ -66,7 +66,7 @@ const komutCalistir = (o, komut) => sessiz(o, (s) => o.a.dugmeCalistir(komut, s.
 // ───────── Yapay zekânın gördüğü durum ─────────
 async function durumOku(o) {
   const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, wiz, diziler, yazilan, bekleyen] = await Promise.all([
-    hesap(o).catch(() => null), oku(o, "uretim_durum"), o.a.kuyrukOku(o.env), oku(o, "uretim_gecmis", []), o.a.yayinModu(o.env),
+    hesap(o).catch(() => null), uretimOku(o), o.a.kuyrukOku(o.env), oku(o, "uretim_gecmis", []), o.a.yayinModu(o.env),
     o.a.kvGet(o.env, "otofabrika_mode"), o.a.kvGet(o.env, "otofabrika_kalan", "0"), oku(o, "yayin_plani", []), o.a.sihirbazAyar(o.env), dizileriOku(o),
     oku(o, "asistan_yazilan", []), oku(o, "asistan_bekleyen", []),
   ]);
@@ -491,7 +491,8 @@ const ISLER = {
     ne: "YouTube'a yüklenemeyen hazır videoyu yeniden yükler, pod açar (id: üretim kaydı)",
     hazirla: (o, v, d) => {
       const k = d.gecmis.find((x) => x.id === String(v.id) && x.durum === "yuklenemedi");
-      return k ? { metin: `📤 Pod açılacak ve yalnız yükleme tekrarlanacak: ${tirnak(k.baslik)}`, komut: `/yukle_tekrar ${k.id}`, onay: "📤 Podu Aç ve Yükle" } : { hata: "Yükleme bekleyen böyle bir video yok." };
+      const n = d.kuyruk.length;
+      return k ? { metin: `📤 Pod açılacak ve ${n ? "önce bu video yüklenecek" : "yalnız yükleme tekrarlanacak"}: ${tirnak(k.baslik)}${n ? `\nSonra kuyruktaki ${n} iş üretilecek.` : ""}`, komut: `/yukle_tekrar ${k.id}`, onay: "📤 Podu Aç ve Yükle" } : { hata: "Yükleme bekleyen böyle bir video yok." };
     },
   },
   ayar: {
@@ -575,7 +576,7 @@ async function uzunIs(o, v, butce) {
     if (!paket) throw new Error("Yapay zekâ senaryoyu tamamlayamadı");
     const is = { ...a.isKur(konu, tarz, ayar, paket), id: kimlik, ...(v.istek ? { istek: v.istek } : {}), ...(v.karakter ? { elle: true } : {}) };
     // Senaryo yazılırken kuyruk değişmiş olabilir: yazmadan hemen önce yeniden okunur. Düzeltilen taslak kuyruğa girdiyse yerini alır.
-    const [kuyruk, uretim] = await Promise.all([a.kuyrukOku(env), oku(o, "uretim_durum")]);
+    const [kuyruk, uretim] = await Promise.all([a.kuyrukOku(env), uretimOku(o)]);
     const eski = kuyruk.findIndex((k) => k.id === kimlik);
     if (eski >= 0 && uretiyorMu(uretim) && uretim.id === kimlik) throw new Error("Bu video üretilmeye başladı, düzeltme yetişmedi");
     if (eski < 0 && kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil");
