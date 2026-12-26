@@ -78,6 +78,7 @@ p.add_argument("--altyazi-renk", choices=["sari", "yesil", "kirmizi", "beyaz"], 
 p.add_argument("--yuz-net", dest="yuz_net", action="store_true",
                help="Uzaktaki küçük insan yüzlerini büyütürken netleştir (yuz_netlik.py; yalnız gerçekçi görüntüde, ESRGAN ile)")
 p.add_argument("--hizli-yama", dest="hizli_yama", default="", help="hizli_ciz.py'nin en hızlı yerleri yeniden çizdiği klasör; --hareket-net ile konur")
+p.add_argument("--doku", default="", help="doku_tazele.py'nin çizdiği karelerin klasörü: gerçek ten, kumaş, taş dokusu büyütülmüş kareye işlenir (kare hızı değişmeyen hedeflerde)")
 p.add_argument("--hareket-net", dest="hareket_net", action="store_true",
                help="Hızlı hareket eden yerin bulanıklığını büyütmeden önce gider (hareket_netlik.py; yalnız gerçekçi görüntüde)")
 p.add_argument("--altyazi-font", default=os.environ.get("ALTYAZI_FONT", "Montserrat ExtraBold"),
@@ -321,6 +322,21 @@ def yuz_net_kur():
         return None
 
 
+doku_kare = -1
+
+
+def doku_kur(m):
+    """doku_tazele.py'nin çizdiği doku; çizim yoksa ya da bozuksa video onsuz sürer."""
+    try:
+        import doku_tazele
+        d = doku_tazele.Doku(a.doku, lambda t: buyut(m, t.half()), doku_tazele.yeni_yuz_bulan())
+        print(f"[i] Doku tazeleme: {len(d.uclar)} kare" + (f", tutmayan {d.atilan} çizim kullanılmadı" if d.atilan else ""), flush=True)
+        return d
+    except Exception as e:
+        print(f"[!] Doku tazeleme atlandı ({type(e).__name__}: {e})", flush=True)
+        return None
+
+
 def ag_yukle(agirlik):
     """Büyütme ağı: spandrel, o açılmazsa aynı çıktıyı veren kendi ağımız (esrgan_ag)."""
     try:
@@ -363,6 +379,7 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
     m = ag_yukle(agirlik).cuda().eval().half()
     # Kanal en içte: aynı ağ, A40'ta saniyede 6,4 yerine 8,8 kare; fark yuvarlama kadar (ortalama 0,03 renk basamağı)
     getattr(m, "model", m).to(memory_format=torch.channels_last)
+    doku, doku_hata = doku_kur(m) if a.doku and not fps_degisti else None, []
     # Birden çok GPU varsa kare partileri sırayla kartlara dağıtılır; çıktı sırası ve içerik değişmez
     aglar = [m] + [copy.deepcopy(m).cuda(i) for i in range(1, torch.cuda.device_count())]
     ff = subprocess.Popen(hedef_cmd, stdin=subprocess.PIPE)
@@ -416,6 +433,12 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
             except Exception as e:      # yüz eki bütün büyütmeyi düşürmesin: kalan kareler yüzsüz sürer
                 yuz_hata.append(e)
                 print(f"[!] Yüz netleştirme {ilk}. karede bırakıldı ({type(e).__name__}: {e})", flush=True)
+        if doku is not None and not doku_hata:
+            try:
+                y = doku.yerine_koy(y, ilk)
+            except Exception as e:
+                doku_hata.append(e)
+                print(f"[!] Doku tazeleme {ilk}. karede bırakıldı ({type(e).__name__}: {e})", flush=True)
         if renk is not None:
             if torch.device(renk.cihaz) != y.device:
                 renk.to(y.device)
@@ -465,6 +488,8 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
               + f" | boru {'yuv420p' if yuv else 'rgb24'}")
         if a.yuz_net:
             print(f"YUZ_NET={yuz.kare if yuz is not None and not yuz_hata else -1}")     # netleştirilen yüz karesi; -1 = çalışmadı
+        global doku_kare
+        doku_kare = len(doku.uclar) if doku is not None and not doku_hata else -1
         print("HD60_ZAMAN=" + ",".join(f"{k}:{v:.1f}" for k, v in sure.items()))
     if rc != 0 or kirik:
         raise subprocess.CalledProcessError(rc or 1, "ffmpeg")
@@ -520,5 +545,7 @@ os.replace(out_gecici, out)  # yalnız bütün adımlar başarılıysa son dosya
 print(f"[✓] {a.hedef} {a.fps} fps hazır: {out}  ({time.time()-t0:.0f} sn)")
 if a.hareket_net:       # üretim yalnız çıktının sonunu görür
     print(f"HAREKET_NET={net_kare},{net_atlanan}")
+if a.doku:
+    print(f"DOKU={doku_kare}")      # dokusu tazelenen kare; -1 = çalışmadı
 print(f"UPSCALE_SN={t_up:.1f}")
 print(f"UPSCALER={a.yukseltici}")  # gerçekte kullanılan büyütücü (düşme olduysa esrgan)
