@@ -24,13 +24,19 @@ YAKIN_SN = 0.15                     # sesteki vuruş ile görüntüdeki an aras�
 EN_AZ_HAREKET, EN_AZ_KAT = 4.0, 4.0     # görüntüdeki an: piksel farkı en az bu kadar değişmeli, klibin ortancasının da bu kadar katı olmalı
 
 _ZARF = r"(?:\s+(?:\w+ly|then|now|finally|at last))?"
-_SIFAT = r"(?:the|an?|his|her|their|its|one)\s+(?:[\w-]+,?\s+){0,3}?"
-_SON = r"(?=\s*(?:[.,;:!?]|$|(?:shut|closed|behind|and|as|with|into|onto|off|over|down|aside|toward|towards|away|until|from|across|through|at|in|on|to)\b))"
+# Araya giren sözler sıfat olmalı: "shuts his eyes near the door" kapıyı kapatmaz
+_SIFAT = (r"(?:the|an?|his|her|their|its|one)\s+(?:(?!(?:the|an?|his|her|their|its|and|or|of|on|onto|in|into|to|at|by|near|beside|behind|from|against|with|over|under|across"
+          r"|through|along|towards?|off|around|before|after|for|like|as)\b)[\w-]+,?\s+){0,3}?")
+_ARDI = r"[.,;:!?]|$|(?:shut|closed|behind|and|as|with|into|onto|off|over|down|aside|toward|towards|away|until|from|across|through|at|in|on|to)\b"
+_SON = rf"(?=\s*(?:{_ARDI}))"
+# Fiilden sonra: "falls silent", "breaks the light", "shuts out the noise" olay değildir
+_FIIL_SON = (rf"(?=\s*(?:{_ARDI}|\w+ly\b|(?:hard|further|apart|loose|free|under|beneath|below|beside|near|by|against|around|before|after|again|open|between|along"
+             r"|above|like|when|while)\b))")
 
 
 def _olay(ad: str, kendisi: str, yapan: str) -> re.Pattern:
     """"the door slams" ya da "slams the heavy door". Ad, tamlamanın sonunda olmalı: "the stone bridge" taş değildir."""
-    return re.compile(rf"\b(?:{ad}){_ZARF}\s+(?:{kendisi})\b|\b(?:{yapan})\s+{_SIFAT}(?:{ad})\b{_SON}", re.I)
+    return re.compile(rf"\b(?:{ad}){_ZARF}\s+(?:{kendisi})\b{_FIIL_SON}|\b(?:{yapan})\s+{_SIFAT}(?:{ad})\b{_SON}", re.I)
 
 
 _OLAY = {
@@ -46,7 +52,8 @@ _OLAY = {
 _YOK = {"kapi": r"\b(?:metal|steel|iron|bronze|glass|stone|car|van|taxi|cab|truck|bus|train|fridge|refrigerator|freezer|oven|elevator|lift|sliding|vault|safe|cell|cabinet|"
                 r"cupboard|locker|hatch|trap|revolving|garage|barn|toy|airlock)\b(?:\s+[\w-]+){0,2}?\s*doors?\b",
         "tas": r"\b(?:water|river|stream|sea|ocean|lake|pond|well|waves?|snow\w*|sand\w*|mud\w*|grass\w*|moss\w*|leaves|carpet|palm|pocket|space|moon|lunar|mars|gem\w*|precious)\b",
-        "catlak": r"\b(?:ice|icy|frozen|paper|egg\w*|smile|voice)\b", "cam": r"\b(?:plastic|car|windshield|spyglass|hourglass|underwater)\b"}
+        "catlak": r"\b(?:ice|icy|frozen|paper|egg\w*|smile|voice|rivers?|streams?|paths?|roads?|light|shadows?|sunbeams?)\b",
+        "cam": r"\b(?:plastic|car|windshield|spyglass|hourglass|underwater|into (?:\w+ )?(?:light|flames?|colou?rs?|view|life|song))\b"}
 _OLMADI = re.compile(r"\b(?:not|never|without|almost|nearly|about to|before|if|would|could|might|may|threatens?|barely|instead|refuses?|imagines?|remembers?)\b|n't\b", re.I)
 _ANI = {"kapi": -1, "tas": -1, "catlak": 1, "cam": 1}       # görüntüde: -1 hareket durur, 1 hareket başlar
 
