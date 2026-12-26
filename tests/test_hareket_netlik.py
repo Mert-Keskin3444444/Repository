@@ -1,4 +1,5 @@
 """Hareket netleştirme: kareler kayıpsız geçer, sahneler karışmaz, kenarda parlak çizgi kalmaz."""
+import json
 import shutil
 import subprocess
 import sys
@@ -81,6 +82,30 @@ def test_sure_dolunca_en_hareketli_sahne_islenmis_olur(tmp_path, monkeypatch):
     assert h.netlestir(str(tmp_path / "a.mkv"), str(tmp_path / "net.mkv"), [20, 40], "cpu", _Koyult()) == (20, 2)
     fark = np.abs(once.astype(int) - _oku(tmp_path / "net.mkv")[0]).reshape(3, -1).max(1)
     assert fark[1] > 0 and fark[0] == fark[2] == 0
+
+
+@ffmpeg_ister
+def test_yeniden_cizilen_yer_netlestirmenin_ustune_konur(tmp_path, monkeypatch):
+    once, yer = _video(tmp_path / "a.mkv", [0, 5]), tmp_path / "hizli"
+    yer.mkdir()
+    yama, gorulen = np.full((20, 20, 3), 7, np.uint8), []
+
+    def yamalar(klasor, kareler, yuz_say):
+        gorulen.append((klasor, np.array_equal(np.stack(kareler), once), yuz_say))      # maske netleştirilmemiş karelerden ölçülür
+        return {2: [(0, 0, yama, np.ones((20, 20), np.float32))]}, 1
+    monkeypatch.setattr(h.hizli_ciz, "yuz_sayar", lambda: "bulucu")
+    monkeypatch.setattr(h.hizli_ciz, "yamalar", yamalar)
+    giris, cikis = str(tmp_path / "a.mkv"), str(tmp_path / "net.mkv")
+    assert h.netlestir(giris, cikis, [20], "cpu", torch.nn.Identity(), str(yer)) == (20, 0)
+    sonra = _oku(cikis)[0]
+    assert gorulen == [(str(yer), True, "bulucu")] and (sonra[2, :20, :20] == 7).all()
+    sonra[2, :20, :20] = once[2, :20, :20]
+    assert np.array_equal(sonra, once)
+    assert json.loads((yer / "sonuc.json").read_text()) == {"kare": 1, "atilan": 1}
+    monkeypatch.setattr(h.hizli_ciz, "yamalar", lambda *a: 1 / 0)                       # çizim okunamazsa netleştirme yine çıkar
+    (yer / "sonuc.json").unlink()
+    assert h.netlestir(giris, cikis, [20], "cpu", torch.nn.Identity(), str(yer)) == (20, 0)
+    assert np.array_equal(_oku(cikis)[0], once) and not (yer / "sonuc.json").exists()
 
 
 def test_keskinlesen_kenar_cevresindeki_renkleri_asmaz():

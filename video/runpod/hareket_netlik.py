@@ -9,15 +9,19 @@ BasicVSR++ da iyi sonuç verdi ama KULLANILMAZ: içindeki SPyNet akış ağını
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import time
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
+
+import hizli_ciz
 
 AGIRLIK = ("DSTNetPlus_L_gopro.pth", "https://github.com/sunny2109/DSTNet-plus/releases/download/v0.1.0/DSTNetPlus_L_gopro.pth",
            "28beafbae0c2f6353d97c560d15d102b844785bab8cb16b3fb0a6f833f430f42")
@@ -173,10 +177,21 @@ def _isle(ag, kareler: np.ndarray, cihaz: str, maske: np.ndarray | None = None) 
     return (y[:, [2, 1, 0], :h, :w].clamp(0, 1) * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
 
 
+def _yamalar(klasor: str, kareler) -> dict[int, list]:
+    """Yeniden çizilen yerler; sayıları klasördeki sonuc.json'a yazılır. Okunamayan çizim netleştirmeyi düşürmez."""
+    try:
+        cikti, atilan = hizli_ciz.yamalar(klasor, kareler, hizli_ciz.yuz_sayar())
+    except Exception as e:
+        print(f"[!] Yeniden çizilen yerler konulamadı ({type(e).__name__}: {e})", flush=True)
+        return {}
+    Path(klasor, "sonuc.json").write_text(json.dumps({"kare": len(cikti), "atilan": atilan}), encoding="utf-8")
+    return cikti
+
+
 @torch.no_grad()
-def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None) -> tuple[int, int]:
+def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None, yama: str = "") -> tuple[int, int]:
     """Hızlı yerlerinin bulanıklığı giderilmiş, kayıpsız ve sessiz kopyayı yazar: (işlenen kare, süreye sığmayan sahne).
-    İşlenen kare 0 ise dosya yazılmaz."""
+    İşlenen kare 0 ise dosya yazılmaz. yama: en hızlı yerlerin yeniden çizildiği klasör (hizli_ciz), netleştirmenin üstüne konur."""
     import cv2
     bas = time.time()
     cv2.setNumThreads(4)                        # pod 96 çekirdek gösterir, payı 7,65
@@ -200,6 +215,7 @@ def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None)
     print(f"[i] Hızlı hareket {len(isler)} sahnede ({time.time() - bas:.1f} sn)", flush=True)
     if not isler:
         return 0, 0
+    yeniden = _yamalar(yama, kareler) if yama else {}
     if ag is None:
         from yuz_netlik import _dosya
         ag = ag_yukle(_dosya(*AGIRLIK))
@@ -215,6 +231,8 @@ def netlestir(video: str, cikti: str, kesmeler=(), cihaz: str = "cuda", ag=None)
             kareler[i:i + len(y)] = y
             islenen += len(y)
         okunan += boy
+    for i, y in yeniden.items():
+        kareler[i] = hizli_ciz.uygula(kareler[i].copy(), y)
     h, w = kareler[0].shape[:2]
     # FFV1 RGB: kayıpsız ve matris dönüşümü yok, okuyan aynı pikselleri görür
     ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps),

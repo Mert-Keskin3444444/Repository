@@ -77,6 +77,7 @@ p.add_argument("--altyazi-renk", choices=["sari", "yesil", "kirmizi", "beyaz"], 
                help="Söylenen kelimenin rengi")
 p.add_argument("--yuz-net", dest="yuz_net", action="store_true",
                help="Uzaktaki küçük insan yüzlerini büyütürken netleştir (yuz_netlik.py; yalnız gerçekçi görüntüde, ESRGAN ile)")
+p.add_argument("--hizli-yama", dest="hizli_yama", default="", help="hizli_ciz.py'nin en hızlı yerleri yeniden çizdiği klasör; --hareket-net ile konur")
 p.add_argument("--hareket-net", dest="hareket_net", action="store_true",
                help="Hızlı hareket eden yerin bulanıklığını büyütmeden önce gider (hareket_netlik.py; yalnız gerçekçi görüntüde)")
 p.add_argument("--altyazi-font", default=os.environ.get("ALTYAZI_FONT", "Montserrat ExtraBold"),
@@ -147,7 +148,8 @@ def hareket_net():
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import hareket_netlik
-        n, atlanan = hareket_netlik.netlestir(a.video, yol, [int(k) for k in a.kesmeler.split(",") if k.strip()])
+        n, atlanan = hareket_netlik.netlestir(a.video, yol, [int(k) for k in a.kesmeler.split(",") if k.strip()],
+                                               **({"yama": a.hizli_yama} if a.hizli_yama else {}))
     except Exception as e:
         print(f"[!] Hareket netleştirme atlandı ({type(e).__name__}: {e})", flush=True)
         n, atlanan = -1, 0

@@ -1,0 +1,430 @@
+"""En hızlı hareket eden yeri yeniden çizer: sallanan el, dönen baş (FLUX.2 klein 4B, Apache-2.0; ilk kareleri çizen modelin kendisi).
+
+Kareden kareye 8 pikselden hızlı giden yerde video modeli ayrıntıyı hiç çizmiyor: parmaklar leke, dönen yüz erimiş çıkıyor. Netleştirme
+ağları (hareket_netlik) olmayan parmağı geri getiremez; DSTNet+'ın beş eğitimi ve kademeli boy denendi, leke leke kaldı (26 Aralık 2026,
+3fx2t8g5). Burada o yerin kareleri, aynı sahnenin NET bir karesiyle birlikte dört bölmeli tek resim olarak modele verilir:
+- Net örnek yüzü, eli ve malzemeyi belirler. Örneksiz çizimde taş kumaşa döndü.
+- Üç kare birlikte çizilince el üçünde de aynı kalır; tek tek çizilince her karede başka el çıktı.
+- Metinde ne kişi ne eşya anlatılır: "gray beard" yazınca yumruk sakallı bir başa döndü.
+Çizim, girdisiyle geniş ölçekte örtüşmüyorsa ya da olmayan bir yüz getirdiyse atılır, o yer eskisi gibi kalır.
+
+Üç adım, iki ortam: planla (cv2) -> ciz (diffusers, kare ortamı) -> hareket_netlik.netlestir(yamalar=klasör) içinde uygula (cv2).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import pickle
+import sys
+import time
+from itertools import pairwise
+from pathlib import Path
+
+import numpy as np
+
+METIN = ("Four moments of one shot. The top left panel is already sharp. Make the other three panels just as sharp: remove all of their motion "
+         "blur and show the same subject with exactly the same details, materials and textures as in the top left panel. Keep the pose, position, "
+         "framing, colors, lighting and background of every panel exactly the same.")
+BOLME = 384                 # bir karenin çizildiği boy; 256'da taş kumaşa, parmaklar birbirine karıştı
+HIZ = 8.0                   # kareden kareye piksel (468x832'de): bunun altını hareket_netlik temizliyor
+PAY = 0.06                  # pencerenin en az bu kadarı hızlıysa o kare çizilir
+EN_AZ, GECIS = 3, 2         # en kısa bölüm (kare); iki ucunda asıl kareye yumuşak geçiş (kare)
+EN_AZ_GUC = 0.4             # bunun altındaki yer (karanlık kumaş, kararan son) göze batmıyor, çizilmez
+KAMERA = 0.5                # karenin yarısından çoğu hızlıysa kamera dönüyordur: bütün kare çizilemez, dokunulmaz
+ORNEK_UZAK = 60             # örnek kare bölümden en çok bu kadar uzakta aranır
+PENCERE = (144, 288)        # çizilen karenin en küçük ve en büyük kenarı (kaynak pikseli)
+SURE = float(os.environ.get("MERT_HIZLI_CIZ_SN", "120"))
+UYUM = 0.90                 # çizimle girdinin 24x24 parlaklık benzerliği; sağlam 40 çizimde en az 0,947
+
+
+# --- 1: hızlı yerleri bulur ---
+def _akislar(kareler):
+    """Yarım boyda (T, h, w, 2) akış: i. kareden sonrakine, tam boy pikseli olarak. Son karenin akışı öncekininkidir."""
+    import cv2
+    h, w = kareler[0].shape[:2]
+    kucuk = [cv2.resize(cv2.cvtColor(k, cv2.COLOR_BGR2GRAY), (w // 2, h // 2), interpolation=cv2.INTER_AREA) for k in kareler]
+    ag = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST)
+    f = [2 * ag.calc(a, b, None) for a, b in pairwise(kucuk)]
+    return np.stack([*f, f[-1]]) if f else np.zeros((len(kareler), h // 2, w // 2, 2), np.float32)
+
+
+def _hizlar(akis):
+    """Her noktanın o karedeki hızı: gelirken ve giderken olan hızın büyüğü."""
+    v = np.hypot(akis[..., 0], akis[..., 1])
+    v[1:] = np.maximum(v[1:], v[:-1].copy())
+    return v
+
+
+def _ten(k):
+    """Ten renkli noktalar (yüz, el)."""
+    import cv2
+    y, cr, cb = cv2.split(cv2.cvtColor(k, cv2.COLOR_BGR2YCrCb))
+    return (y > 60) & (cr > 138) & (cr < 172) & (cb > 85) & (cb < 128)
+
+
+def _onem(kareler):
+    """Her noktanın göze batması (yarım boy): bulanıklık karanlık ceketten önce tende ve kontrastlı yerde görülür."""
+    import cv2
+    cikti = []
+    for k in kareler:
+        k = cv2.resize(k, (k.shape[1] // 2, k.shape[0] // 2), interpolation=cv2.INTER_AREA)
+        g = cv2.cvtColor(k, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        orta = cv2.blur(g, (15, 15))
+        fark = np.sqrt(np.maximum(cv2.blur(g * g, (15, 15)) - orta * orta, 0))
+        cikti.append(np.clip(fark / 25, 0, 1) + 2 * cv2.blur(_ten(k).astype(np.float32), (9, 9)))
+    return np.stack(cikti)
+
+
+def _keskin(g) -> float:
+    import cv2
+    return float(np.percentile(np.abs(cv2.Laplacian(cv2.cvtColor(g, cv2.COLOR_BGR2GRAY).astype(np.float32), cv2.CV_32F)), 90))
+
+
+def _yumusat(x, s: float = 1.5):
+    """Pencerenin yolu titremesin."""
+    k = np.exp(-0.5 * (np.arange(-4, 5) / s) ** 2)
+    return np.convolve(np.pad(np.asarray(x, float), 4, mode="edge"), k / k.sum(), "valid")
+
+
+def _izle(hizli, oynayan, agirlik, akis, i: int, merkez, yari: int, yon: int):
+    """i. karedeki hızlı lekeyi zamanda yon yönünde izler: [(kare, x, y)] (yarım boy). Biraz yavaşlayan leke (oynayan) izlenmeye
+    devam eder ki hareketin ortasında net ve bulanık kareler sırayla gelmesin; hiç hızlanmadan altı kare geçerse iz son hızlı karede biter."""
+    n, h, w = hizli.shape
+    (x, y), cikti, kayip = merkez, [], 0
+    while 0 <= i + yon < n and kayip < 6:
+        x0, y0 = int(np.clip(x - yari, 0, w - 1)), int(np.clip(y - yari, 0, h - 1))
+        f = akis[min(i, i + yon), y0:int(y + yari) + 1, x0:int(x + yari) + 1]
+        m = oynayan[i, y0:int(y + yari) + 1, x0:int(x + yari) + 1]
+        if m.any():
+            x, y = x + yon * float(np.median(f[..., 0][m])) / 2, y + yon * float(np.median(f[..., 1][m])) / 2
+        i += yon
+        if _ortala(hizli[i], agirlik[i], x, y, yari)[2] > PAY:
+            (x, y, _), kayip = _ortala(hizli[i], agirlik[i], x, y, yari), 0
+        else:
+            (x, y, pay), kayip = _ortala(oynayan[i], agirlik[i], x, y, yari), kayip + 1
+            if pay <= PAY:
+                kayip += 2
+        cikti.append((i, x, y))
+    while cikti and not _ortala(hizli[cikti[-1][0]], agirlik[cikti[-1][0]], *cikti[-1][1:], yari)[2] > PAY:
+        cikti.pop()
+    return cikti
+
+
+def _ortala(m, agirlik, x: float, y: float, yari: int):
+    """Pencereyi içindeki hızlı lekenin ortasına kaydırır, yüz ve el ağır basar: (x, y, lekenin penceredeki payı)."""
+    h, w = m.shape
+    pay = 0.0
+    for _ in range(3):
+        x, y = float(np.clip(x, 0, w - 1)), float(np.clip(y, 0, h - 1))
+        x0, y0 = max(0, int(x) - yari), max(0, int(y) - yari)
+        yy, xx = np.nonzero(m[y0:int(y) + yari + 1, x0:int(x) + yari + 1])
+        pay = len(xx) / (2 * yari) ** 2
+        if pay <= PAY:
+            break
+        g = agirlik[yy + y0, xx + x0] ** 2 + 1e-3             # yüz pencerenin kenarında kalmasın: ceket daha geniş ama ten daha önemli
+        x, y = x0 + float(np.average(xx, weights=g)), y0 + float(np.average(yy, weights=g))
+    return x, y, pay
+
+
+def sahne_plani(kareler) -> list[dict]:
+    """Tek sahnenin yeniden çizilecek bölümleri: {ilk, boy, yol: [(x, y)], ornekler: her üç kareye (kare, x, y), puan}. Kare numaraları sahnenin içindedir."""
+    import cv2
+    n, (h, w) = len(kareler), kareler[0].shape[:2]
+    if n < EN_AZ + 2:
+        return []
+    olcek = max(h, w) / 832                                       # sınırlar 468x832'de ölçüldü
+    akis = _akislar(kareler)
+    hiz = _hizlar(akis) / olcek
+    hizli, oynayan = hiz > HIZ, hiz > 0.6 * HIZ
+    kamera = hizli.mean((1, 2)) > KAMERA
+    hizli[kamera] = oynayan[kamera] = False
+    en_kucuk, en_buyuk = int(PENCERE[0] * olcek), int(min(PENCERE[1] * olcek, h, w))
+    agirlik = np.clip(hiz - HIZ / 2, 0, 12) * _onem(kareler)
+    enerji = lambda i: cv2.boxFilter(agirlik[i] * hizli[i], -1, (en_kucuk // 2,) * 2, borderType=cv2.BORDER_CONSTANT)
+    tepe = [cv2.minMaxLoc(enerji(i))[1::2] for i in range(n)]     # her karenin en hareketli yeri: (güç, (x, y))
+    plan = []
+    for _ in range(12):                                           # her turda sahnenin en hareketli yeri seçilir, seçilen yer kapatılır
+        i = max(range(n), key=lambda j: tepe[j][0])
+        guc, (x, y) = tepe[i]
+        x, y, pay = _ortala(hizli[i], agirlik[i], x, y, en_kucuk // 4)
+        if guc <= 0 or pay <= PAY:
+            break
+        kapali = cv2.morphologyEx(hizli[i].astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        _, no, kutu, _ = cv2.connectedComponentsWithStats(kapali)
+        yakin = no[max(0, int(y) - 8):int(y) + 9, max(0, int(x) - 8):int(x) + 9]
+        kenar = 2 * max(kutu[np.bincount(yakin[yakin > 0]).argmax()][2:4]) if yakin.any() else 0
+        boy = int(np.clip(1.3 * kenar, en_kucuk, en_buyuk)) // 2 * 2
+        x, y, _ = _ortala(hizli[i], agirlik[i], x, y, boy // 4)
+        iz = [*_izle(hizli, oynayan, agirlik, akis, i, (x, y), boy // 4, -1)[::-1], (i, x, y), *_izle(hizli, oynayan, agirlik, akis, i, (x, y), boy // 4, 1)]
+        a, b = iz[0][0], iz[-1][0] + 1
+        bas, son = max(0, a - GECIS), min(n, b + GECIS)           # uçlardaki geçiş kareleri de çizilir
+        m = np.array([iz[min(max(j - a, 0), b - a - 1)][1:] for j in range(bas, son)]) * 2
+        x, y = (np.clip(_yumusat(m[:, j]) - boy / 2, 0, s - boy).round().astype(int) for j, s in ((0, w), (1, h)))
+        yol = list(zip(x.tolist(), y.tolist()))
+        guc = 0.0
+        for j, (px, py) in zip(range(bas, son), yol):
+            yer = np.s_[j, py // 2:(py + boy) // 2, px // 2:(px + boy) // 2]
+            guc += float((agirlik[yer] * hizli[yer]).sum()) / (en_kucuk // 2) ** 2
+            hizli[yer] = False
+            ix, iy = (int(v) for v in iz[min(max(j - a, 0), b - a - 1)][1:])
+            hizli[j, max(0, iy - 8):iy + 9, max(0, ix - 8):ix + 9] = False      # yumuşatılan yol lekeyi kaçırsa da aynı yer yine seçilmesin
+            tepe[j] = cv2.minMaxLoc(enerji(j))[1::2]
+        ornekler = _ornekler(kareler, hiz, bas, son, yol, boy) if b - a >= EN_AZ and guc / (son - bas) > EN_AZ_GUC else None
+        if ornekler:
+            plan.append({"ilk": bas, "boy": boy, "yol": yol, "ornekler": ornekler, "puan": round(guc / (son - bas), 3)})
+    return plan
+
+
+def _ornekler(kareler, hiz, bas: int, son: int, yol, boy: int):
+    """Her üç kareye, öznenin aynı yanının net göründüğü kare: [(kare, x, y)]. Üçlünün ortası küçük boyda sahnenin öteki karelerinde
+    aranır; benzer, keskin ve o kadar ten görünen yer seçilir: sırtı dönük adam sırtının, yüzü görününce yüzünün net karesine bakar; yakın puanda önceki örnek kalır ki yüz üçlüden üçlüye değişmesin. Bölümden belirgin net kare yoksa None."""
+    import cv2
+    n, (h, w) = len(kareler), kareler[0].shape[:2]
+    k = max(1, round(9 * max(h, w) / 832))                        # 468x832'de 9 kat küçükte hareket bulanıklığı görünmez
+    kucult = lambda g: cv2.resize(g, (max(1, g.shape[1] // k), max(1, g.shape[0] // k)), interpolation=cv2.INTER_AREA)
+    kes = lambda i, x, y: kareler[i][y:y + boy, x:x + boy]
+    benzerlik = lambda genis, kalip: cv2.minMaxLoc(cv2.matchTemplate(genis, kalip, cv2.TM_CCOEFF_NORMED))[1::2]
+    sinir = 1.15 * float(np.median([_keskin(kes(i, *p)) for i, p in zip(range(bas, son), yol)]))
+    ortalar = [min(g + 1, len(yol) - 1) for g in range(0, len(yol), 3)]
+    kaliplar = [kucult(kes(bas + j, *yol[j])) for j in ortalar]
+    kucukler = [(i, kucult(kareler[i])) for i in [*range(max(0, bas - ORNEK_UZAK), bas + 1, 2), *range(son - 1, min(n, son + ORNEK_UZAK), 2)]]
+    degerler: dict = {}                                           # (kare, x, y) -> (keskinlik, ten)
+
+    def deger(i, x, y):
+        if (i, x, y) not in degerler:
+            hizli = float((hiz[i, y // 2:(y + boy) // 2, x // 2:(x + boy) // 2] > HIZ / 2).mean())
+            degerler[i, x, y] = _keskin(kes(i, x, y)) * (1 - 0.8 * hizli), float(_ten(kes(i, x, y)).mean())
+        return degerler[i, x, y]
+    secilen: list = []
+    for kalip, orta in zip(kaliplar, ortalar):
+        adaylar, ten = [], float(_ten(kes(bas + orta, *yol[orta])).mean())
+        for i, kucuk in kucukler:
+            if min(kalip.std(), kucuk.std()) >= 1:
+                benzer, (x, y) = benzerlik(kucuk, kalip)
+                yer = i, min(x * k, w - boy), min(y * k, h - boy)
+                if benzer > 0.2 and deger(*yer)[0] > sinir:
+                    adaylar.append((yer, benzer))
+        if secilen and secilen[-1] and adaylar:
+            adaylar.append((secilen[-1], max(0.0, benzerlik(kucult(kes(*secilen[-1])), kalip)[0])))
+        if not adaylar:
+            secilen.append(None)
+            continue
+        en_net, puan = max(deger(*yer)[0] for yer, _ in adaylar), []
+        for yer, benzer in adaylar:
+            net, t = deger(*yer)
+            puan.append(benzer ** 0.5 * (0.5 + net / en_net) * (0.1 + (min(t, ten) + 0.01) / (max(t, ten) + 0.01)))
+        en_iyi = adaylar[int(np.argmax(puan))][0]
+        secilen.append(secilen[-1] if secilen and secilen[-1] and puan[-1] > 0.85 * max(puan) else en_iyi)
+    dolu = [i for i, x in enumerate(secilen) if x]
+    return [secilen[min(dolu, key=lambda d: abs(d - i))] for i in range(len(secilen))] if dolu else None
+
+
+def _kes(kare, x: int, y: int, boy: int):
+    import cv2
+    return cv2.resize(kare[y:y + boy, x:x + boy], (BOLME, BOLME), interpolation=cv2.INTER_CUBIC)
+
+
+def planla(video: str, klasor: str, kesmeler=()) -> int:
+    """Dört bölmeli resimleri ve plan.json'u yazar; yeniden çizilecek kare sayısını döndürür."""
+    import cv2
+    from hareket_netlik import sahneler
+    cv2.setNumThreads(4)
+    okuyan, kareler = cv2.VideoCapture(video), []
+    while True:
+        tamam, k = okuyan.read()
+        if not tamam:
+            break
+        kareler.append(k)
+    okuyan.release()
+    bolumler = []
+    for a, b in sahneler(len(kareler), kesmeler):
+        for p in sahne_plani(kareler[a:b]):
+            bolumler.append({**p, "ilk": p["ilk"] + a, "ornekler": [(i + a, x, y) for i, x, y in p["ornekler"]]})
+    bolumler.sort(key=lambda p: -p["puan"])                       # süre yetmezse en hızlı yerler çizilmiş olsun
+    Path(klasor).mkdir(parents=True, exist_ok=True)
+    for no, p in enumerate(bolumler):
+        sayi, p["resimler"] = len(p["yol"]), []
+        for g in range(0, sayi, 3):
+            i, x, y = p["ornekler"][g // 3]
+            sira = [min(i, sayi - 1) for i in range(g, g + 3)]
+            bolme = [_kes(kareler[i], x, y, p["boy"])] + [_kes(kareler[p["ilk"] + i], *p["yol"][i], p["boy"]) for i in sira]
+            ad = f"{no:03d}_{g // 3:03d}.png"
+            cv2.imwrite(os.path.join(klasor, "g_" + ad), np.vstack([np.hstack(bolme[:2]), np.hstack(bolme[2:])]))
+            p["resimler"].append(ad)
+    Path(klasor, "plan.json").write_text(json.dumps(bolumler), encoding="utf-8")
+    return sum(len(p["yol"]) for p in bolumler)
+
+
+# --- 2: çizer (kare ortamı) ---
+def _metin_kodu(k, cihaz: str):
+    """Metin hiç değişmez: kodu bir kez hesaplanıp saklanır, metin modelinin yüklenmesi her videoda beklenmez."""
+    import torch
+    iz = hashlib.sha1(f"{k.MODEL} {k.MODEL_SURUM} {METIN}".encode()).hexdigest()[:12]
+    yol = Path(os.environ.get("MERT_YUZ_KLASOR", "/workspace/loras"), f"hizli_ciz_{iz}.pt")
+    try:
+        return torch.load(yol, weights_only=True)
+    except (OSError, RuntimeError, ValueError, EOFError, pickle.UnpicklingError):
+        kod = k.promptlari_kodla([METIN], cihaz)[0]
+    try:
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(kod, f"{yol}.{os.getpid()}")
+        os.replace(f"{yol}.{os.getpid()}", yol)
+    except OSError:
+        pass
+    if cihaz == "cuda":
+        torch.cuda.empty_cache()
+    return kod
+
+
+def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE) -> tuple[int, int]:
+    """(çizilen bölüm, süreye sığmayan bölüm). Süre modelin yüklenmesinden sonra sayılır; yarım bölüm bırakılmaz."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from PIL import Image
+
+    import otonom_kareler as k
+    bolumler = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8"))
+    if not bolumler:
+        return 0, 0
+    kod = _metin_kodu(k, cihaz)
+    boru, bas, cizilen, atlanan, resim = k.cizici_yukle(cihaz), time.time(), 0, 0, 0
+    for p in bolumler:
+        gecen = time.time() - bas
+        if resim and gecen * (1 + len(p["resimler"]) / resim) > sure:
+            atlanan += 1
+            continue
+        for ad in p["resimler"]:
+            with Image.open(os.path.join(klasor, "g_" + ad)) as g:
+                g = g.convert("RGB")
+            o = k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, 7, cihaz, [g])
+            for kutu in [(x, y, x + BOLME, y + BOLME) for y in (0, BOLME) for x in (0, BOLME)]:
+                o.paste(k.rengi_koru(o.crop(kutu), g.crop(kutu)), kutu)         # model her bölmeyi ayrı ayrı açıp sarartabiliyor
+            o.save(os.path.join(klasor, "o_" + ad))
+            resim += 1
+        cizilen += 1
+    print(f"[zaman] hızlı yer çizimi: {resim} resim {time.time() - bas:.1f} sn", flush=True)
+    return cizilen, atlanan
+
+
+# --- 3: videoya koyar ---
+def _yerine_oturt(yeni, eski):
+    """Bölmeler birbirine benzesin diye model özneyi birkaç piksel kaydırabiliyor: geniş ölçekli akışla girdideki yerine çekilir."""
+    import cv2
+    a, b = (cv2.GaussianBlur(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (0, 0), 5) for x in (eski, yeni))
+    ag = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    f = cv2.GaussianBlur(np.clip(ag.calc(a, b, None), -24, 24), (0, 0), 16)
+    y, x = np.mgrid[0:yeni.shape[0], 0:yeni.shape[1]].astype(np.float32)
+    return cv2.remap(yeni, x + f[..., 0], y + f[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+
+def _rengi_uydur(yeni, eski):
+    """Ten resimden resme sararıp soğumasın: rengin geniş ölçeklisi girdiden alınır, parlaklığın yalnız çok geniş olanı."""
+    import cv2
+    y, e = (cv2.cvtColor(x, cv2.COLOR_BGR2YCrCb).astype(np.float32) for x in (yeni, eski))
+    fark = cv2.resize(e - y, (96, 96), interpolation=cv2.INTER_AREA)
+    pay = cv2.merge([cv2.GaussianBlur(fark[..., 0], (0, 0), 12), *(cv2.GaussianBlur(fark[..., c], (0, 0), 5) for c in (1, 2))])
+    y += cv2.resize(pay, y.shape[1::-1], interpolation=cv2.INTER_LINEAR)
+    return cv2.cvtColor(y.clip(0, 255).round().astype(np.uint8), cv2.COLOR_YCrCb2BGR)
+
+
+def _bantlar(x):
+    """(en ince, ince, orta ayrıntı, kalan): toplamı resmin kendisi."""
+    import cv2
+    kat = [x.astype(np.float32), *(cv2.GaussianBlur(x.astype(np.float32), (0, 0), s) for s in (1, 3, 9))]
+    return [*(a - b for a, b in pairwise(kat)), kat[-1]]
+
+
+def _sertlik(ornek, cizilen) -> list[float]:
+    """Model net örneği de çiziyor ve ayrıntısını 1,2-2,4 kat sertleştiriyor: her bantta örneğin asıl hâline dönmek için gereken kat.
+    Uygulanmazsa yüz hareket boyunca buruşuk ve pütürlü, durunca birden düz görünüyor."""
+    return [float(np.clip(1.1 * a.std() / max(b.std(), 1e-3), 0.3, 1)) for a, b in zip(_bantlar(ornek)[:3], _bantlar(cizilen)[:3])]
+
+
+def uyum(yeni, eski) -> float:
+    """İki resmin geniş ölçekli parlaklık benzerliği (1 aynı)."""
+    import cv2
+    a, b = (cv2.resize(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (24, 24), interpolation=cv2.INTER_AREA).ravel().astype(np.float32) for x in (eski, yeni))
+    return float(np.corrcoef(a, b)[0, 1]) if a.std() > 1 and b.std() > 1 else 0.0
+
+
+def yuz_sayar():
+    """Bölmedeki yüzleri sayan işlev."""
+    import cv2
+    from yuz_netlik import BULUCU, ESIK, _dosya
+    bulucu = cv2.FaceDetectorYN.create(_dosya(*BULUCU), "", (BOLME, BOLME), ESIK, 0.3, 20)
+
+    def say(resim) -> int:
+        bulunan = bulucu.detect(resim)[1]
+        return 0 if bulunan is None else len(bulunan)
+    return say
+
+
+def yamalar(klasor: str, kareler, yuz_say=None) -> tuple[dict[int, list], int]:
+    """({kare no: [(x, y, yama, maske)]}, atılan bölüm). kareler: videonun netleştirilmemiş kareleri.
+    yuz_say(resim) -> yüz sayısı; çizim girdide ve örnekte olmayan bir yüz getirdiyse bölüm atılır."""
+    import cv2
+    yol = Path(klasor, "plan.json")
+    bolumler, cikti, atilan = json.loads(yol.read_text(encoding="utf-8")) if yol.is_file() else [], {}, 0
+    for p in bolumler:
+        if not all(Path(klasor, "o_" + ad).is_file() for ad in p["resimler"]):
+            continue
+        n, boy, ayir = len(p["yol"]), p["boy"], lambda r: [r[a:a + BOLME, b:b + BOLME] for a in (0, BOLME) for b in (0, BOLME)]
+        yeni, eski, sert, fazla_yuz = [], [], [], False
+        kucult = lambda r: cv2.resize(r, (boy, boy), interpolation=cv2.INTER_AREA)
+        for ad in p["resimler"]:
+            g, o = (cv2.imread(os.path.join(klasor, onek + ad)) for onek in ("g_", "o_"))
+            ornek, *eskiler = ayir(g)
+            ornek_cizimi, *yeniler = ayir(o)
+            eski += eskiler
+            yeni += yeniler
+            sert += [_sertlik(kucult(ornek), kucult(ornek_cizimi))] * 3
+            fazla_yuz |= bool(yuz_say) and max(map(yuz_say, yeni[-3:])) > max(map(yuz_say, [ornek, *eskiler]))
+        yeni, eski = yeni[:n], eski[:n]
+        yeni = [_yerine_oturt(y, e) for y, e in zip(yeni, eski)]
+        if min(uyum(y, e) for y, e in zip(yeni, eski)) < UYUM or fazla_yuz:
+            atilan += 1
+            continue
+        yeni = [_bantlar(kucult(_rengi_uydur(y, e))) for y, e in zip(yeni, eski)]
+        yeni = [(sum(b * k for b, k in zip(y, s)) + y[-1]).clip(0, 255).round().astype(np.uint8) for y, s in zip(yeni, sert)]
+        for i, m in enumerate(_maskeler(kareler[p["ilk"]:p["ilk"] + n], p["yol"], boy)):
+            pay = min(1.0, (i + 1) / (GECIS + 1), (n - i) / (GECIS + 1))
+            cikti.setdefault(p["ilk"] + i, []).append((*p["yol"][i], yeni[i], m * pay))
+    return cikti, atilan
+
+
+def _maskeler(kareler, yol, boy: int):
+    """Penceredeki hızlı yer (yumuşak kenarlı): duran arka plan ve yavaşlayan özne asıl hâliyle kalır, pencerenin kenarı belli olmaz."""
+    import cv2
+    h, w = kareler[0].shape[:2]
+    genis, p, cikti = max(3, boy // 12) | 1, boy // 14, []
+    for (x, y), v in zip(yol, _hizlar(_akislar(kareler)) * 832 / max(h, w)):
+        v = cv2.resize(v, (w, h), interpolation=cv2.INTER_LINEAR)[y:y + boy, x:x + boy]
+        m = cv2.morphologyEx(np.clip(2 * v / HIZ - 1, 0, 1), cv2.MORPH_CLOSE, np.ones((genis, genis), np.uint8))
+        m = cv2.GaussianBlur(cv2.dilate(m, np.ones((9, 9), np.uint8)), (0, 0), 3)
+        k = np.zeros((boy, boy), np.float32)
+        k[0 if y == 0 else p:boy if y + boy >= h else boy - p, 0 if x == 0 else p:boy if x + boy >= w else boy - p] = 1     # karenin kenarında erimez
+        cikti.append(m * cv2.GaussianBlur(k, (0, 0), p / 2, borderType=cv2.BORDER_REPLICATE))
+    return [np.mean(cikti[max(0, i - 1):i + 2], 0) for i in range(len(cikti))]      # maske kareden kareye yanıp sönmesin
+
+
+def uygula(kare, yamalar_):
+    """Yamaları kareye koyar; üst üste gelen yerde en önemli bölüm (ilk sıradaki) üstte kalır."""
+    for x, y, yama, maske in reversed(yamalar_):
+        b, m = len(yama), maske[..., None]
+        kare[y:y + b, x:x + b] = (kare[y:y + b, x:x + b] * (1 - m) + yama * m).round().astype(np.uint8)
+    return kare
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("adim", choices=["planla", "ciz"])
+    a.add_argument("--klasor", required=True)
+    a.add_argument("--video")
+    a.add_argument("--kesmeler", default="")
+    a = a.parse_args()
+    if a.adim == "planla":
+        print(f"HIZLI_KARE={planla(a.video, a.klasor, [int(k) for k in a.kesmeler.split(',') if k.strip()])}", flush=True)
+    else:
+        cizilen, atlanan = ciz(a.klasor)
+        print(f"HIZLI_CIZIM={cizilen},{atlanan}", flush=True)

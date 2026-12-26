@@ -242,6 +242,44 @@ def test_hareket_bulanikligi_yalniz_gercekci_videoda_giderilir(tmp_path, monkeyp
     assert kos(True) == (False, [])
 
 
+def test_en_hizli_yerler_yeniden_cizdirilir(tmp_path, monkeypatch):
+    env = tmp_path / "gorsel"
+    (env / "bin").mkdir(parents=True)
+    (env / "bin/python").touch()
+    monkeypatch.setattr(u, "GPU_PYTHONLARI", (sys.executable,))
+    monkeypatch.setattr(u, "GORSEL_ENV", str(env))
+    monkeypatch.setattr(u, "_buyutme_hazirla", lambda *a: None)
+    monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0, "w": 468, "h": 832})
+
+    def kos(gercekci=True, bulunan=12, ciz=0, sonuc='{"kare": 12, "atilan": 0}'):
+        komutlar, notlar = [], []
+
+        def calistir(cmd, sure, ortam):
+            komutlar.append(cmd)
+            if "planla" in cmd:
+                assert not Path(tmp_path, "hizli").exists()         # önceki işin çizimleri kullanılmaz
+                Path(tmp_path, "hizli").mkdir()
+                return 0, f"HIZLI_KARE={bulunan}\n"
+            if "ciz" in cmd:
+                assert cmd[0] == str(env / "bin/python") and ortam["HF_HUB_OFFLINE"] == "1"
+                return ciz, "HIZLI_CIZIM=1,0"
+            if "--hizli-yama" in cmd:
+                Path(cmd[cmd.index("--hizli-yama") + 1], "sonuc.json").write_text(sonuc)
+            return 0, ""
+        u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240], gercekci)
+        return [next((x for x in ("planla", "ciz", "--hizli-yama") if x in k), "") for k in komutlar], [n for n in notlar if "60 fps" not in n], komutlar
+    adimlar, notlar, komutlar = kos()
+    assert adimlar == ["planla", "ciz", "--hizli-yama"] and notlar == ["en hızlı yerler yeniden çizildi: 12 kare"]
+    assert komutlar[0][-2:] == ["--kesmeler", "120,240"] and "--hareket-net" in komutlar[2]
+    assert kos(sonuc='{"kare": 6, "atilan": 2}')[1] == ["en hızlı yerler yeniden çizildi: 6 kare (tutmayan 2 çizim atıldı)"]
+    assert kos(bulunan=0)[:2] == (["planla", ""], [])               # hızlı yer yoksa model yüklenmez
+    adimlar, notlar, _ = kos(ciz=1)
+    assert adimlar == ["planla", "ciz", ""] and "yeniden çizilemedi" in notlar[0]       # çizim düşerse video onsuz çıkar
+    assert kos(gercekci=False)[0] == [""]
+    monkeypatch.setenv("MERT_HIZLI_CIZ", "0")
+    assert kos()[:2] == ([""], [])
+
+
 @pytest.mark.parametrize("w,h,buyutulur", [(468, 832, True), (832, 468, True), (704, 1280, False), (1280, 704, False)])
 def test_720p_siparis_kucuk_cizildiyse_esrgandan_gecer(tmp_path, monkeypatch, w, h, buyutulur):
     """Kandinsky 468x832 çizer: 720p'de yalnız düz büyütülünce yüz ve tüy yumuşak kalıyordu. Wan 704x1280 çizer, büyütülmez."""
