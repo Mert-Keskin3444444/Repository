@@ -25,6 +25,7 @@ _YAGMUR_SIFATI = (r"heavy|hard|light|cold|warm|steady|soft|gentle|torrential|pou
                   r"|constant|tropical|monsoon|summer|spring|autumn|winter|night|evening|morning|the|of|in|and|with|by|as|while|through|under")
 _UZAK = r"approach\w*|brew\w*|gather\w*|loom\w*|coming|arriv\w*|building|on the horizon|in the distance|far away"
 _BITTI = r"stopp?\w*|end(?:s|ed|ing)|clear(?:s|ed|ing)|pass(?:es|ed|ing)|fad(?:es|ed|ing)|over\b"
+_DINDI = re.compile(rf"\b(?:storm|rain|thunder|sky|clouds?|downpour)\b[^.;]{{0,30}}\b(?:{_BITTI}|calm\w*|part(?:s|ed)|ceas\w*)|\bafter the (?:storm|rain)\b|\brainbow\b", re.I)
 _SAHTE = re.compile("|".join((
     r"\b(?:no|without|not|never|after(?: the| a)?|before(?: the| a)?)\s+(?:\w+\s+)?(?:thunder|rain|snow)?(?:storms?|rain|wind|traffic|fire|flames|waves|birds?)\b",
     # Kıvrılan yol, kurulan saat, rüzgâr çanı ve dinen rüzgâr
@@ -105,7 +106,7 @@ _KELIME = {
               r"|(?<!tunnel )(?<!tunnels )(?:beneath|under|below) the (?:waves|(?:sea|ocean)(?=\W*(?:$|[.,;]|(?:and|with|where|at|in|full|covered|lit|made)\b))|surface of the (?:sea|ocean))",
     "firtina": r"thunder(?:storms?|claps?)?|lightning|storm|stormy|rainstorms?|hurricane|typhoon|tempest",
     "yagmur": r"rain(?:s|y|fall|drops?)?|it(?:'s| is| was) (?:still |now )?raining|downpour|drizzl\w+",
-    "dalga": r"sea|seas|ocean|seaside|seashore|shoreline|surf|beach|harbou?r|coast|coastal (?:\w+ )?(?:village|town|cliffs?|rocks|waters|path)"
+    "dalga": r"sea|seas|bosph?orus|ocean|seaside|seashore|shoreline|surf|beach|harbou?r|coast|coastal (?:\w+ )?(?:village|town|cliffs?|rocks|waters|path)"
              r"|tidal waves?|(?:crashing|massive|giant|huge|towering) waves?"
              r"|(?<!heat )(?<!sound )(?<!shock )(?<!radio )(?<!light )(?<!energy )waves (?:\w+ly )?(?:(?:crash|lap|slap|slam|pound|batter|toss|splash|smash)\w*|(?:break|roll|rise|swell|surge)\w* (?:in|on|onto|over|under|beneath|around|against|along|above|toward\w*)\b(?! (?:his|her|their) (?:[\w-]+ )?(?:hair|shoulders?|forehead|face|back|neck)\b))",
     "dere": r"rivers?(?! (?:street|road|avenue)\b)|river ?banks?|(?:a|the|mountain|forest|rushing|babbling|shallow|narrow|small|clear) (?:\w+ )?(?:stream|brook)|creek|waterfalls?|rapids",
@@ -119,7 +120,7 @@ _KELIME = {
             rf"|(?:roaring|crackling|blazing|(?<!ly )lit|glowing|burning) (?:[\w-]+ )?{_OCAK}|{_OCAK}(?: (?:is|was|already|freshly|now))* lit(?! by\b)|{_OCAK}(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b{_YANAR}"
             rf"|(?:fire|flames?|logs|embers) (?:[\w-]+ ){{0,4}}in (?:the|a|his|her|their) (?:[\w-]+ ){{0,2}}{_OCAK}"
             rf"|(?:fire|flames|logs) (?:\w+ly )?(?:burns?|crackles?|roars?|blazes?|glows?|flickers?){_MECAZ}|(?:glowing|burning) (?:coals|embers)"
-            rf"|(?:glowing|burning|blazing|roaring) forge|(?:a|the|his|her|their|old|stone|smith's) forge(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b(?:{_YANAR}|coals)|{_BUYUK_YANGIN}",
+            rf"|(?:glowing|burning|blazing|roaring) (?:forge|furnace)|(?:a|the|his|her|their|old|stone|smith's) forge(?:(?!\b{_ISIK}\b)[^.;]){{0,40}}?\b(?:{_YANAR}|coals)|{_BUYUK_YANGIN}",
     "ruzgar": _ESINTI + r"|mountain (?:pass|peak|ridge|summit|slope|top|path|trail|ledge)s?|mountainside|mountaintop|cliffs?|canyon|gorge|chasm|ravine|deserts?|dunes"
               r"|steppe|tundra|glaciers?|above the clouds|(?:through|across) the (?:open )?sky|hot[- ]air balloon(?:'s)? (?:basket|flight|flies|drifts|floats|rises|high|above|over)",
 }
@@ -148,11 +149,14 @@ _ESKI_SEHIR = re.compile(r"\b(?:medieval|ancient|old town|old city|cobble\w*|vic
 _ACIKLIK = re.compile(r"\b(?:(?<!silicon )(?<!uncanny )valleys?(?! (?:girls?|of the shadow)\b)|volcano(?:es)?(?! (?:lair|model|project)\b)|(?<!paper )(?<!toy )windmills?(?!-)|plateaus?|wastelands?|salt flats?|badlands"
     r"|(?:vast|endless|open|flat|frozen|snowy|icy|barren|grassy|green|empty|windmill|desolate) (?:[\w-]+ )?plains?(?!-)(?! (?!(?:at|with|under|in|on|where|full|beneath|below|covered|dotted|near|by|of|and|that|as|during|stretch\w*)\b)\w)|(?:snow|ice) ?fields?(?! of\b)|(?:snowy|snow-covered|icy|frozen) (?:[\w-]+ )?(?:fields?|hills?|hilltops?|mountains?|landscape|wilderness)"
     r"|(?:ant)?arctic|(?:floating|flying|sky) (?:[\w-]+ )?islands?|islands? (?:floating|hovering|drifting) (?:[\w-]+ )?(?:in|above|over|among)|(?:northern|polar|southern) lights|aurora"
+    r"|dunes?"
     r"|hilltops?|(?:on|atop) (?:top of )?(?:a|an|the) (?:(?!grassy|green)[\w-]+ )?(?:hill|mountain)(?! (?:of|bikes?|goats?|lions?)\b)|ruins of (?:a|an|the) (?:[\w-]+ ){0,2}(?:temple|castle|city|fortress|monastery|palace|village|town|kingdom)"
     r"|(?:western|frontier) (?:[\w-]+ )?(?:towns?|streets?)|(?:wild|old) west (?:towns?|streets?)|tumbleweeds?|battlements?|ramparts?"
     r"|(?:top of|atop) (?:a|an|the) (?:[\w-]+ ){0,3}(?:towers?|walls?|crane|mast|bridge|dam|skyscraper|building)(?! of\b)|(?:suspension|rope|hanging) bridges?|viaducts?"
     r"|rooftops?(?! (?:bars?|pools?|part(?:y|ies)|restaurants?|caf(?:e|é)s?|terraces?|gardens?)\b)|edge of (?:a|an|the) (?:[\w-]+ )?(?:roof|skyscraper)|high above the (?:city|town|ground|streets?|site|valley|canyon|sea|forest|trees)"
     r"|(?:plane|airplane|aircraft|biplane) wing|wing of (?:a|an|the) (?:[\w-]+ )?(?:plane|airplane|aircraft|biplane)|ghost towns?|(?:abandoned|deserted) (?:[\w-]+ )?(?:town|village|amusement park|theme park|fairground|carnival|playground)|(?:rust(?:y|ed|ing)|abandoned|still|motionless) (?:ferris wheel|roller ?coaster|carousel))\b", re.I)
+_KURU = re.compile(r"\b(?:dried(?:[- ]up)?|dry|parched|empty|waterless|cracked) (?:[\w-]+ )?(?:rivers?|streams?|brooks?|creeks?)\b|\b(?:river|stream|creek)s? (?:bed )?(?:(?:is|has|had|was|lies|been|run|now|long|completely) )+(?:dried|dry)\b", re.I)      # içinde su akmaz
+_YATAK = re.compile(r"\b(?:dried(?:[- ]up)?|dry|cracked|parched|sun-baked) (?:[\w-]+ )?(?:(?:river|lake|creek|stream|sea) ?beds?|earth|mudflats?)\b", re.I)      # _SAHTE "riverbed" sözünü siler
 _ADA = re.compile(r"\b(?:(?:rocky|tropical|desert|deserted|remote|sandy|palm|lonely|uninhabited|volcanic) (?:(?!kitchen|traffic|floating|flying|sky|safety)[\w-]+ )?islands?(?! (?:resort|hotel|lobby)\b)|lighthouses?(?! (?:keeper|lamp|model|painting)\b)"
     r"|(?:pirate|sailing|cargo|cruise|viking|tall) ships?|galleons?|ship'?s (?:deck|bow|mast|helm|railing)|(?:fishing|sailing|lobster) boats?|sailboats?|trawlers?|yachts?|deck of (?:a|an|the) (?:[\w-]+ )?(?:ship|yacht|ferry|galleon|schooner))\b", re.I)
 _ADA_ADI = r"(?:islands?|lighthouses?|ships?|galleons?|decks?|(?:sail)?boats?|yachts?)"
@@ -160,7 +164,7 @@ _ADA_ADI = r"(?:islands?|lighthouses?|ships?|galleons?|decks?|(?:sail)?boats?|ya
 _KARADA = re.compile(rf"\b(?:(?:floating|flying|hovering|sky) (?:[\w-]+ )?{_ADA_ADI}|{_ADA_ADI} (?:(?!with|under|beneath|beside|near|and)[\w-]+ ){{0,3}}(?:in|through|across|above|among|over|into) the (?:sky|clouds|air)|airships?|hangar|dry ?dock|museum|bottle"
     r"|(?:theme|amusement|water) park|scrap ?yard|(?:sand )?dunes|lakes?|lakeside|ponds?|canals?|pools?|bathtub|puddle|garage|trailer|boat ?(?:yard|shed|house)|(?:ships?|galleons?|(?:sail)?boats?|yachts?)\b[^.;]{0,30}\b(?:in|on|atop|across|into|of|through) (?:a|an|the) (?:[\w-]+ )?(?:deserts?|field|forest|mountain|hill|street|warehouse))\b", re.I)
 _DURGUN = re.compile(r"\b(?:windless|breezeless|(?:still|calm|motionless|stagnant) (?:[\w-]+ )?(?:air|night|morning|evening|day|weather)|no (?:breeze|wind)|not a (?:breath|leaf)|erupt\w*)\b", re.I)
-_MINIK = re.compile(r"\b(?:miniature|tiny|toy|dollhouse|diorama|snow ?globes?|tea ?(?:glass|cup)|teacup|bottle|tabletop|(?:screen|poster|billboard|mural|projection)s?|on (?:a|the) (?:[\w-]+ )?(?:wall|table|desk|shelf|map))\b", re.I)
+_MINIK = re.compile(r"\b(?:miniature|tiny(?! (?:[\w-]+ )?(?:legs?|paws?|feet|hands?|fingers?|claws?|wings?|flippers?|hoo(?:f|ves)|eyes?|nose|mouth|chest|body|steps?|smile|figure|scarf|plumes?|grains?|specks?|drops?|droplets?|particles?|beads?|tears?|cracks?)\b)|toy|dollhouse|diorama|snow ?globes?|tea ?(?:glass|cup)|teacup|bottle|tabletop|(?:screen|poster|billboard|mural|projection)s?|on (?:a|the) (?:[\w-]+ )?(?:wall|table|desk|shelf|map))\b", re.I)
 HAFIF_DB = -3.0
 UZAK_DB = -4.0
 _SAHA = re.compile(r"\b(?:stadium|goalposts?|football|soccer|baseball|rugby)\b", re.I)      # çimi tarla sanılmasın
@@ -243,7 +247,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
         var = var | {"gece" if _GECE.search(metin) else "kus"}
     if _KIS.search(metin) or yangin or var & set(_HAVA):      # karda, yangında ve yağmurda ikisi de susar
         var -= {"kus", "gece"}
-    if _KIS.search(metin):                          # donmuş dere akmaz
+    if _KIS.search(metin) or _KURU.search(metin) and not _KELIME["dere"].search(_KURU.sub(" ", metin)):      # donmuş ya da kurumuş dere akmaz
         var -= {"dere"}
     if re.search(r"\bfrozen\b", metin, re.I):
         var -= {"dalga"}
@@ -257,7 +261,7 @@ def sahne_sesleri(yer: str, eylem: str = "") -> list[tuple[str, bool, float]]:
     if (not icerde and not any(sec) and _SEHIR.search(icinde)
             and not yangin and not any(k.search(metin) for k in (_ESKI_SEHIR, _SUSKUN))):
         return [("trafik", True, UZAK_DB)]
-    if not icerde and not any(sec) and not yangin and _ACIKLIK.search(yeri) and not any(k.search(metin) for k in (_DURGUN, _MINIK)):
+    if not icerde and not any(sec) and not yangin and (_ACIKLIK.search(yeri) or _YATAK.search(yer)) and not any(k.search(metin) for k in (_DURGUN, _MINIK)):
         return [("ruzgar", False, HAFIF_DB)]
     net = _ICERIDE_NET if _KELIME["gar"].search(yer) else _ICERIDE_NET - {"gar"}      # kulübenin yanından geçen tren duvarın ardındadır
     if icerde:                                      # önce odanın kendi sesi
@@ -270,12 +274,22 @@ def _katalog() -> list[dict]:
     return json.loads((DIZIN / "katalog.json").read_text(encoding="utf-8"))
 
 
+def _gok_sesi(sahne: str, kahraman: str) -> list[str]:
+    """Şimşeği ya da gök gürültüsünü anlatan cümleler. Kare metninden çıkarılırlar (çizilen şimşek gökte asılı kalıyordu), sesin kanıtı ise onlardır."""
+    from otonom_kareler import benzetmesiz
+
+    if re.search(r"(?<=[\w,;]\s)Thunder\b|\bThunder(?:['’]s\b|,?\s+(?:is\s+)?an?\b)", sahne):      # atın adı
+        return []
+    return [c for c in re.split(r"(?<=[.!?])\s+", benzetmesiz(sahne)) if re.search(r"\b(?:thunder\w*|lightning)\b", c, re.I) and c not in kahraman]
+
+
 def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     """Parça başına ortam sesleri. Prompt düzeni: "kahraman. dünya ya da yer. sahne. stil." """
     from otonom_hareket import sahneleri_ayir
 
     sahneler = list(dict.fromkeys(parca_promptlari))
     kahraman, bas, ozel, _, yerler = sahneleri_ayir(sahneler)
+    ozel = [" ".join([o, *_gok_sesi(s, kahraman)]) for s, o in zip(sahneler, ozel)]
     if not kahraman:                                # kahraman, yer ve stil birbirinden ayrılamadı
         return [[] for _ in parca_promptlari]
     dunya = bas[len(kahraman):].strip()
@@ -289,6 +303,14 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
     # Hava filmin ortak havasıdır: bir sahnede gök gürlüyorsa öteki yağmurlu sahneler de aynı fırtınadadır
     if any(x[0] == "firtina" for v in bul.values() for x in v):
         bul = {s: [("firtina", *x[1:]) if x[0] == "yagmur" else x for x in v] for s, v in bul.items()}
+    # Fırtına iki sahne arasında susmaz: önünde de ardında da yağan sahnede söz edilmese de sürer, içerideyse duvarın ardından duyulur
+    yagan = [any(x[0] in _HAVA for x in bul[s]) for s in sahneler]
+    hava = ". A thunderstorm rages." if any(x[0] == "firtina" for v in bul.values() for x in v) else ". Rain falls."
+    islak = {y for s, y, v in zip(sahneler, yerler, yagan) if v}
+    for i, (s, y, o) in enumerate(zip(sahneler, yerler, ozel)):
+        ayri = y and y not in islak and re.match(r"\s*Elsewhere\b", y)
+        if not yagan[i] and any(yagan[:i]) and any(yagan[i + 1:]) and not ayri and not (_ACIK.search(f"{y or dunya} {o}") or _DINDI.search(o)):
+            bul[s] = [x for x in sahne_sesleri(y or dunya, o + hava) if x[0] in kayitli]
     return [bul[p] for p in parca_promptlari]
 
 
