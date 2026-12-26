@@ -11,7 +11,7 @@ import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
-import { ALANLAR, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretiyorMu, yuzde } from "./panel.js";
+import { ALANLAR, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
 const OTURUM_SN = 30 * 86400;
@@ -106,7 +106,7 @@ async function durum(o) {
   const { env, a } = o;
   const oku = (k, v) => a.kvGet(env, k, v, "json");
   const [h, u, kuyruk, gecmis, mod, fabrika, kalan, plan, ayar, wiz, gunluk, yazilan, fabrikaYazari] = await Promise.all([
-    hesap(o), oku("uretim_durum"), a.kuyrukOku(env), oku("uretim_gecmis", []), a.yayinModu(env), a.kvGet(env, "otofabrika_mode"),
+    hesap(o), uretimOku(o), a.kuyrukOku(env), oku("uretim_gecmis", []), a.yayinModu(env), a.kvGet(env, "otofabrika_mode"),
     a.kvGet(env, "otofabrika_kalan", "0"), oku("yayin_plani", []), ayarlar(o), a.sihirbazAyar(env), oku("kanal_gunluk", []),
     yazimlar(o), a.yazarDurumu(env, "fabrika"),
   ]);

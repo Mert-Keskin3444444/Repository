@@ -90,7 +90,12 @@ const once = (ts) => {
 };
 const sureYaz = (saat) => (saat >= 48 ? `${Math.floor(saat / 24)} gün` : `${saat.toFixed(1)} saat`);
 const turu = (y) => (y === "video" ? "🖥 Yatay" : "📱 Short");
-export const uretiyorMu = (d) => Boolean(d?.id) && Date.now() - Number(d.ts || 0) < 40 * 60000;
+/** Süren üretimin kaydı. Aşama yazısı bir saate yakın değişmeyebilir (4K kare üretimi, uzun film); podun 10 dakikada bir gelen haberi de sayılır. */
+export async function uretimDurumu(kvGet, env) {
+  const [d, nabiz] = await Promise.all([kvGet(env, "uretim_durum", null, "json"), kvGet(env, "uretim_nabiz", "0")]);
+  return d && { ...d, nabiz: Number(nabiz) };
+}
+export const uretiyorMu = (d) => Boolean(d?.id) && Date.now() - Math.max(Number(d.ts || 0), Number(d.nabiz || 0)) < 40 * 60000;
 
 /** Üretim aşamasının yaklaşık yüzdesi; metinler otonom_uretim.py ve otonom_render.py'den gelir. */
 export function yuzde(asama) {
@@ -129,6 +134,7 @@ export async function ciz(o, satirlar, tuslar) {
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const yaz = (o, k, v, ttl) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v), ttl ? { expirationTtl: ttl } : undefined);
+export const uretimOku = (o) => uretimDurumu(o.a.kvGet, o.env);
 export const ayarlar = async (o) => ({ ...VARSAYILAN_AYAR, ...(await oku(o, "panel_ayar", {})) });
 
 // ───────── Üretim geçmişi ─────────
@@ -244,7 +250,7 @@ const ytKopuk = (o) => ciz(o, ["📺 <b>YouTube'a bağlanılamadı</b>", "Oturum
 async function anaEkran(o) {
   const [h, durum, kuyruk, gecmis, mod, fabrika, kalan, plan, panelDurum] = await Promise.all([
     hesap(o),
-    oku(o, "uretim_durum"),
+    uretimOku(o),
     o.a.kuyrukOku(o.env).catch(() => null),
     gecmisOku(o),
     o.a.yayinModu(o.env),
@@ -319,7 +325,7 @@ export async function podEkrani(o, baslik = "") {
 }
 
 async function kuyrukEkrani(o, sayfa = 0) {
-  const [kuyruk, durum, gecmis, h] = await Promise.all([o.a.kuyrukOku(o.env), oku(o, "uretim_durum"), gecmisOku(o), hesap(o)]);
+  const [kuyruk, durum, gecmis, h] = await Promise.all([o.a.kuyrukOku(o.env), uretimOku(o), gecmisOku(o), hesap(o)]);
   const uretiyor = uretiyorMu(durum) && (!h || h.uretim.length > 0); // pod kapandıysa iş yarıda kalmıştır: başlatma düğmesi gizlenmesin
   const N = 8;
   const son = Math.max(0, Math.ceil(kuyruk.length / N) - 1);
@@ -350,7 +356,7 @@ const kurguDugmesi = (is) =>
   !is.ara_cekimler?.length ? [] : yakinPlanli(is) ? [dugme("⚡ Sade Kurgu (hızlı)", `/is_kurgu ${is.id} sade`)] : [dugme("🎬 Sinema Kurgusu", `/is_kurgu ${is.id} sinema`)];
 
 async function isKarti(o, id, not = "") {
-  const [kuyruk, durum] = await Promise.all([o.a.kuyrukOku(o.env), oku(o, "uretim_durum")]);
+  const [kuyruk, durum] = await Promise.all([o.a.kuyrukOku(o.env), uretimOku(o)]);
   const i = kuyruk.findIndex((k) => String(k.id) === String(id));
   const is = kuyruk[i];
   if (!is) return ciz(o, ["Bu iş artık kuyrukta değil."], [[dugme("📋 Kuyruk", "/kuyruk"), dugme("🎞 Geçmiş", "/gecmis")], [ANA]]);
@@ -401,7 +407,7 @@ const HAZIR_NOTU = "⚠️ Bu video hazır, yalnız YouTube'a yüklenecek; senar
 const URETIM_NOTU = "⚠️ Bu video şu an üretiliyor, değiştirilemez.";
 const uretilenMi = (durum, id) => uretiyorMu(durum) && String(durum.id) === String(id);
 /** Senaryosu ve görüntüsü artık değişmeyecek işin nedeni; değişebiliyorsa boş. */
-const sabitNotu = async (o, is) => (is?.bolumler ? FILM_NOTU : is?.hazir_video ? HAZIR_NOTU : is && uretilenMi(await oku(o, "uretim_durum"), is.id) ? URETIM_NOTU : "");
+const sabitNotu = async (o, is) => (is?.bolumler ? FILM_NOTU : is?.hazir_video ? HAZIR_NOTU : is && uretilenMi(await uretimOku(o), is.id) ? URETIM_NOTU : "");
 
 const OLDU = /^(✅|🗑|🔒)/u;
 const OLMADI = /^(❌|⚠️|⏳|🚨|🔴|Hata)|yenilenemedi|bağlanılamadı|yanıt vermiyor|artık (yok|kuyrukta değil)|^Kuyruk boş|bulunamadı/u;
@@ -452,7 +458,7 @@ async function yenidenYaz(o, id, istek = "") {
   const sonuc = await yeniSenaryo(o, is, tumIstek, istek ? { yerine: is.baslik } : {});
   if (!sonuc) return isKarti(o, id, "⚠️ Yapay zekâ şu an yanıt veremedi, eski senaryo aynen duruyor.");
   // Yazım dakikalar sürebilir: bu arada pod işi üretmeye başladıysa video eski senaryoyla çıkar, kayıt da öyle kalmalı.
-  if (uretilenMi(await oku(o, "uretim_durum"), id)) return isKarti(o, id, URETIM_NOTU);
+  if (uretilenMi(await uretimOku(o), id)) return isKarti(o, id, URETIM_NOTU);
   const { yeni, dizi } = sonuc;
   const var_ = await isDegistir(o, id, (simdi, kuyruk, i) => void (kuyruk[i] = Object.assign(yeni, aradaDegisen(is, simdi))));
   if (var_ && dizi) await diziyiYenile(o, yeni);
@@ -472,7 +478,7 @@ export async function kusurluyuYenile(o, kuyruk) {
   const yuk = (x) => o.a.kusurYuku({ kusurlar: x.kusurlar || [] });
   if (!is || is.elle || is.bolumler || is.hazir_video || is.asil_id || yuk(is) < 2) return kuyruk;
   const anahtar = `son_yazim:${is.id}`;
-  const [durum, denendi] = await Promise.all([oku(o, "uretim_durum"), oku(o, anahtar)]);
+  const [durum, denendi] = await Promise.all([uretimOku(o), oku(o, anahtar)]);
   if (denendi || uretilenMi(durum, is.id)) return kuyruk;
   await o.env.CHAT_MEMORY.put(anahtar, "1", { expirationTtl: 2 * 86400 });
   const sonuc = await yeniSenaryo(o, is, is.istek, { butce: SON_YAZIM_MS, yerine: is.baslik }).catch(() => null);
@@ -906,7 +912,7 @@ export async function duzenlemeYaniti(o, istem, metin) {
     await uyar("⚠️ YouTube < ve > işaretlerini kabul etmiyor. Onları çıkarıp aynı mesaja tekrar yanıtla.");
     return true;
   }
-  if (t.kaynak !== "yt" && uretilenMi(await oku(o, "uretim_durum"), id)) await isKarti(o, id, URETIM_NOTU);
+  if (t.kaynak !== "yt" && uretilenMi(await uretimOku(o), id)) await isKarti(o, id, URETIM_NOTU);
   else if (t.kaynak === "istek") await yenidenYaz(o, id, yeni);
   else if (t.kaynak === "is") {
     await isDegistir(o, id, (is) => void Object.assign(is, { [t.alan]: yeni, elle: true }));
@@ -1111,7 +1117,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
   const simdi = Date.now();
   const bugun = gun(simdi);
   const saat = ist(simdi).getUTCHours();
-  const [ay, eski, plan, uretim] = await Promise.all([ayarlar(o), oku(o, "panel_durum"), oku(o, "yayin_plani", []), oku(o, "uretim_durum")]);
+  const [ay, eski, plan, uretim] = await Promise.all([ayarlar(o), oku(o, "panel_durum"), oku(o, "yayin_plani", []), uretimOku(o)]);
   // İlk çalışmada bugünü yapılmış say: güncelleme gelir gelmez rapor yağmasın.
   const d = eski?.rapor ? { ...eski } : { ...eski, rapor: bugun, hatirlat: bugun };
   const isler = [];

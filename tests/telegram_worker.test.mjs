@@ -255,6 +255,64 @@ test("Yeni Pod ekranı da üretim podu açıkken ikincisini açmaz", async () =>
   assert.equal(kapali.acti(), true);
 });
 
+test("duran podu kendi düğmesiyle açmak ikinci üretim podunu açmaz", async () => {
+  const eski = { id: "eski1", name: "mert-engine-a40", desiredStatus: "EXITED" };
+  const deneme = { id: "deneme1", name: "kalite-kiyas", desiredStatus: "EXITED" };
+  const b = kur({ pods: [acikPod, eski, deneme], runpodHata: { surdur: null } });
+  await b.dokun("/ac eski1");
+  assert.match(b.son().text, /Pod açılmadı: mert-engine-a40-auto/);
+  await b.dokun("/ac eski1 evet");
+  await b.dokun("/ac deneme1");
+  assert.ok(dugmeler(b.son()).some((d) => d.callback_data === "/ac deneme1 evet"));
+  assert.equal(b.acti(), false);
+  await b.dokun("/ac deneme1 evet");
+  assert.deepEqual(b.kayit.runpod.filter(podAcan).map((g) => g.id), ["deneme1"]);
+  const tek = kur({ pods: [eski], runpodHata: { surdur: null } });
+  await tek.dokun("/ac eski1");
+  assert.deepEqual(tek.kayit.runpod.filter(podAcan).map((g) => g.id), ["eski1"]);
+});
+
+test("açılamayan pod: yanıt kaybolduysa ya da deneme poduysa yerine yeni pod açılmaz", async () => {
+  const eski = { id: "eski1", name: "mert-engine-a40", desiredStatus: "EXITED" };
+  const yeniAcilan = (b) => b.kayit.runpod.filter((g) => g.islem === "ac").length;
+  const kayip = kur({ pods: [eski], runpodHata: { surdur: [502, "bad gateway"] }, eskiYol: () => ({}) });
+  await kayip.dokun("/ac eski1");
+  assert.match(kayip.son().text, /RunPod yanıt vermedi/);
+  assert.equal(yeniAcilan(kayip), 0);
+  const deneme = kur({ pods: [{ ...eski, id: "deneme1", name: "kalite-kiyas" }] });
+  await deneme.dokun("/ac deneme1");
+  assert.match(deneme.son().text, /açılamadı/);
+  assert.equal(yeniAcilan(deneme), 0);
+  const ret = kur({ pods: [eski] });
+  await ret.dokun("/ac eski1");
+  assert.equal(yeniAcilan(ret), 1);
+});
+
+test("aşama bir saat değişmese de pod haber veriyorsa üretim sürüyor sayılır", async () => {
+  const kv = () => ({ uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]), uretim_durum: JSON.stringify({ id: "a", baslik: "B", asama: "1/2 60 fps", ts: Date.now() - 60 * 60000 }) });
+  const b = kur({ pods: [acikPod], kv: kv() });
+  await b.api("/kuyruk_api/done", { nabiz: "canli9" });
+  await worker.scheduled({}, b.env);
+  assert.ok(!b.kayit.tg.some((m) => /ALARM/.test(m.text || "")));
+  await b.dokun("/panel");
+  assert.match(b.son().text, /Şu an üretiliyor/);
+  await b.dokun("/uret_sil a");
+  assert.match(b.son().text, /silinemez/);
+  await b.dokun("/kapat canli9");
+  assert.match(b.son().text, /yarıda kalır/);
+  assert.ok(!b.kayit.runpod.some((g) => g.islem === "durdur"));
+  const sessiz = kur({ pods: [acikPod], kv: { ...kv(), uretim_nabiz: String(Date.now() - 50 * 60000) } });
+  await worker.scheduled({}, sessiz.env);
+  assert.ok(sessiz.kayit.tg.some((m) => /ALARM/.test(m.text || "")));
+});
+
+test("yüklemesi yarım kalan hazır video kuyruktaki üretimleri beklemez", async () => {
+  const b = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]), "yt_tekrar:z": JSON.stringify({ id: "z", konu: "y", baslik: "Hazır", hazir_video: "/v.mp4" }) } });
+  await b.dokun("/yukle_tekrar z");
+  assert.deepEqual(b.kuyruk().map((k) => k.asil_id || k.id), ["z", "a"]);
+  assert.match(b.son().text, /Sıradaki: Hazır/);
+});
+
 test("kopan bağlantı kod hatası olarak görünmez", async () => {
   const b = kur();
   const asil = globalThis.fetch;
