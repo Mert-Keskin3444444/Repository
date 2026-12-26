@@ -1143,6 +1143,54 @@ def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
     assert k.ana_prompt("", [olay], "Film look.", nesne).startswith("The reference image shows the key object")
 
 
+TAS = ("the hanging stone, a single, ancient sandstone fragment, weathered and cracked, about the size of a palm, dangling from the bridge’s "
+       "central arch.")
+TAS_YALIN = "the stone, a single, ancient sandstone fragment, weathered and cracked, about the size of a palm."
+
+
+@pytest.mark.parametrize("tarif, olay, beklenen", [
+    (TAS, "He reaches into the widening gap, his fingers gripping the stone’s rough surface.", TAS_YALIN),
+    (TAS, "He pushes the trembling stone, his shoulders tense.", TAS_YALIN),
+    (TAS, "The stone swings above him.", TAS),                      # dokunulmayan taş asılı kalabilir
+    ("the icicle, a long icicle hanging from the roof.", "He touches the icicle.", "the icicle, a long icicle hanging from the roof."),
+    ("the orb, a glass orb floating above the altar.", "He studies the orb.", "the orb, a glass orb floating above the altar."),
+    ("the lantern, a brass lantern hanging from an iron hook on the wall.", "He pushes the lantern.", "the lantern, a brass lantern hanging from an iron hook on the wall."),
+    ("the bell, a bronze bell hanging from the tower beam.", "He grabs the bell.", "the bell, a bronze bell hanging from the tower beam."),
+    ("the climbing rope, a thick rope hanging from the cliff.", "He grips the climbing rope.", "the climbing rope, a thick rope hanging from the cliff."),
+    ("the lantern, a brass lantern hanging from an iron hook on the wall.", "He lifts the lantern.", "the lantern, a brass lantern."),
+    ("the crystal, a blue crystal floating above the altar, with sharp edges.", "She grabs the crystal.", "the crystal, a blue crystal, with sharp edges."),
+    ("the hanging lantern, a brass lantern.", "He lifts the lantern.", "the hanging lantern, a brass lantern."),
+    ("the key, a rusty iron key hanging from a red ribbon.", "She holds the key.", "the key, a rusty iron key hanging from a red ribbon."),
+    ("the locket, a silver locket, dangling from her neck.", "She holds the locket.", "the locket, a silver locket, dangling from her neck.")])
+def test_ele_alinan_esya_havada_asili_cizilmez(tarif, olay, beklenen):
+    """Portresi ipte asılı çizilen taş, onu tutan adamın elinin üstüne yapıştı, parmakları taşın içine girdi."""
+    assert k.asilisiz([tarif, "", tarif], ["He runs.", olay]) == [beklenen, "", beklenen]
+
+
+def test_ele_alinan_asili_esyanin_portresi_ve_sahnesi_ayni_tarifi_tasir(tmp_path, monkeypatch):
+    _, cizimler = _sahte_cizim(monkeypatch)
+    sahneler = [f"{KAHRAMAN}. {DUNYA}. Key object: {TAS} {olay} {STIL}." for olay in ("He grips the stone.", "The stone falls.")]
+    k.kareleri_uret(sahneler, 8, 8, 42, 4, str(tmp_path), "cpu")
+    portre, ana, bir, iki = (x[0] for x in cizimler)
+    assert portre.startswith(f"Product photograph of {TAS_YALIN}") and all("dangling" not in x and "hanging" not in x for x in (portre, ana, bir, iki))
+    assert k.AVUC_BOYU in bir and k.AVUC_BOYU not in iki
+
+
+@pytest.mark.parametrize("bas, olay, nesne, var", [
+    ("A man in a grey coat.", "He grips the stone.", TAS_YALIN, True), ("A man in a grey coat.", "He pushes the stone.", TAS_YALIN, True),
+    ("A man in a grey coat.", "He holds the coin.", "the coin, a coin-sized gold disc.", True),
+    ("A man in a grey coat.", "He runs past the stone.", TAS_YALIN, False), ("A man in a grey coat.", "He studies the stone.", TAS_YALIN, False),
+    ("A man in a grey coat.", "Rain hits the clean stone.", TAS_YALIN, False), ("A man in a grey coat.", "He wedges the stone into the gap.", TAS_YALIN, True),
+    ("A man in a grey coat.", "He lifts the anchor.", "the anchor, a hand-forged iron anchor.", False),
+    ("A man in a grey coat.", "He lifts the box.", "the box, a box the size of a large suitcase.", False),
+    ("A man in a grey coat.", "Close-up of the stone. He holds the stone.", TAS_YALIN, False),         # ayrıntı planı
+    ("A small fox kit with ginger fur.", "It holds the stone.", TAS_YALIN, False), ("A small copper robot.", "It holds the stone.", TAS_YALIN, False),
+    ("A robot maker in a grey coat.", "He holds the stone.", TAS_YALIN, True)])
+def test_avuca_sigan_esyanin_boyu_elle_kiyaslanir(bas, olay, nesne, var):
+    """"About the size of a palm" yazan taş bir sahnede yarım, ötekinde bir metrelik kaya çizildi."""
+    assert (k.AVUC_BOYU in k.sahne_promptu(f"{bas} A stone bridge.", olay, "Film look.", nesne=nesne)) is var
+
+
 @pytest.mark.parametrize("bas, olay, alcak", [
     ("A small fox kit with ginger fur.", "The fox kit crawls low across the cracked mud, its belly close to the ground.", True),
     ("A grey cat with white paws.", "The cat crouches behind the crate.", True), ("A grey cat with white paws.", "The cat creeps along the branch.", False),
