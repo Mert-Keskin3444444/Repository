@@ -549,7 +549,7 @@ def test_hayvan_kahraman_kendi_bedeniyle_istenir(kahraman, beklenen):
     assert beklenen in cumle and bool(cumle) == bool(beklenen)
     assert not re.search(r"\b(hands?|arms?|legs?|feet|fingers?)\b", cumle)
     if cumle:
-        assert k.ana_prompt(f"{kahraman} A pass.", ["It runs."], STIL).startswith(cumle)
+        assert k.ana_prompt(f"{kahraman} A pass.", ["It runs."], STIL).startswith(k.gercek_beden(kahraman, ana=True))
         assert cumle in k.sahne_promptu(f"{kahraman} A pass.", "It runs.", STIL)
 
 
@@ -805,6 +805,7 @@ def test_ayrinti_cekiminde_kareyi_dolduran_sey_adiyla_istenir():
     for metin, ad in (("Macro insert shot of the bank card pinched between two fingers.", "the bank card"),
                       ("Insert shot of a front paw of the wolf breaking through the snow.", "a front paw of the wolf"),
                       ("Close-up on her hands tying the rope.", "her hands"),
+                      ("A close-up of the card shows the altered amount.", "the card"), ("Macro insert shot of the show ticket.", "the show ticket"),
                       ("A close-up of the work being done.", "the point where the action happens")):
         p = k.sahne_promptu("A grey wolf with amber eyes. A valley.", metin, STIL)
         assert p.startswith(f"Detail close-up from very near, the frame filled by {ad}. {_ayrinti(metin)}") and "A real living wolf" not in p
@@ -1141,6 +1142,33 @@ def test_elde_tasinan_esya_ana_kareye_konmaz(olay, nesne, elde):
     m = k.ana_prompt(bas, ["He walks.", olay], "Film look.", nesne)
     assert ("key object" not in m) is elde and "the whole body of the character is visible" in m
     assert k.ana_prompt("", [olay], "Film look.", nesne).startswith("The reference image shows the key object")
+
+
+def test_elde_tasinan_esyayi_anan_dunya_sozu_ana_karede_onu_yere_cizdirmez():
+    """Lira'nın mağarası "the only light pulsing from the crystal fragment" diyordu: kristal ana karede yere çizildi, onu eline alan ejderhanın
+    karesinde iki kristal oldu."""
+    bas = ("A diminutive dragon, covered in dark scales. The ancient stone door lies on the left. The cavern is dim, the only light pulsing from the "
+           "crystal fragment.")
+    kristal = "the crystal fragment, a palm-sized translucent crystal shard."
+    m = k.ana_prompt(bas, ["Lira grips the glowing crystal fragment, claws digging into the basalt."], "Film look.", kristal)
+    assert "crystal" not in m and "key object" not in m and "The cavern is dim. Wide master shot" in m and "stone door lies on the left" in m
+    m = k.ana_prompt(bas, ["Lira stares at the glowing crystal fragment."], "Film look.", kristal)         # ele alınmıyorsa yerinde durur
+    assert "key object is clearly visible exactly once" in m and "pulsing from the crystal fragment" in m
+    # Tek sözcüklü ad dünyada malzeme de olur; kahramanın üstündeki eşya ana karede kalır
+    kopru = "A man in a grey coat. Rain lashes the stone, the bridge is slick."
+    assert kopru in k.ana_prompt(kopru, ["He grips the stone."], "Film look.", TAS_YALIN)
+    assert "clearly visible exactly once" in k.ana_prompt("A man in a grey coat and a red scarf. A quay.", ["He holds the red scarf."], "Film look.", "the red scarf, a wool scarf.")
+
+
+def test_zirhli_kus_ana_karede_insan_bedenli_cizilmez():
+    """Zırhlı kartal ana karede kemerli, etekli bir insan bedeniyle çizildi ve sahneler onu kopyaladı. Duruş yalnız ana kareye yazılır: sahnede uçar."""
+    kartal = "An ancient golden eagle, chest covered in weathered bronze armor plates. A mountain pass."
+    assert "eagle, standing on its two scaled legs, its back sloping down to the tail feathers, covered in feathers." in k.ana_prompt(kartal, ["It flies."], "Epic film look.")
+    assert "two scaled legs" not in k.sahne_promptu(kartal, "The eagle dives over the bridge. Wide shot.", "Epic film look.")
+    # Pelerin kanada karışıp kaybolduğu için pelerinli ve çıplak kuşa, zırhlı kurda, çizgi film kahramanına yazılmaz
+    for bas, son in (("An owl with a tattered brown cloak. A city.", "Film look."), ("A golden eagle. A mountain pass.", "Film look."),
+                     ("A grey wolf wearing bronze armor plates. A mountain pass.", "Film look."), (kartal, "High-end stylized 3D animated feature look.")):
+        assert "two scaled legs" not in k.ana_prompt(bas, ["It runs."], son), bas
 
 
 TAS = ("the hanging stone, a single, ancient sandstone fragment, weathered and cracked, about the size of a palm, dangling from the bridge’s "
