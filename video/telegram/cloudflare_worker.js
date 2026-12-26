@@ -6,7 +6,7 @@
 import { arsivIstegi } from "./arsiv.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, uretiyorMu, videoAdresi } from "./panel.js";
-import { asistanKomutu, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
+import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
 import { siteIstegi, siteKomutu, siteYaz } from "./site.js";
@@ -4970,12 +4970,14 @@ async function guncellemeIsle(env, update) {
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
 const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz)(?=[@\s]|$)/i;
+// Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
+const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum) \S+/;
 const YAZIM_NOTU = "\n\n⏱ Özenle yazılıyor, 3-7 dakika sürebilir. Bitince burada görünür, beklerken başka iş yapabilirsin.";
 async function yazaraVer(env, ad, update) {
   if (!env.YAZAR || env.YAZIM_NOTU) return false;
   try {
     const r = await env.YAZAR.get(env.YAZAR.idFromName(ad)).fetch("https://yazar/", { method: "POST", body: JSON.stringify(update) });
-    return r.ok && r.text(); // "alindi" ya da "suruyor"
+    return r.ok && r.text(); // "alindi", "suruyor" ya da "baska_mesajda" (başka mesajdaki düğmeyle istendi, sürüyor)
   } catch {
     return false;
   }
@@ -5009,7 +5011,8 @@ export class SenaryoYazari {
     if (suruyor) {
       // Üretim sürerken yazılan senaryonun üstüne "başlat"a basıldı: bitince pod da açılsın.
       if (update.fabrika?.ac && !is.update.fabrika.ac) await this.kayit.put("is", { ...is, update });
-      return new Response("suruyor");
+      const mesaj = (u) => u.callback_query?.message?.message_id;
+      return new Response(mesaj(update) === mesaj(is.update) ? "suruyor" : "baska_mesajda");
     }
     await this.kayit.put("is", { update, deneme: 0, ts: Date.now() });
     await this.kayit.setAlarm(Date.now());
@@ -5032,22 +5035,27 @@ export class SenaryoYazari {
           // Yazar canlıda çalışıyor mu, iş eklemeden /saglik'tan görülsün; günde bir kez yazılır.
           const gun = new Date().toISOString().slice(0, 10);
           if ((await kvGet(env, "yazar_gun")) !== gun) await env.CHAT_MEMORY.put("yazar_gun", gun).catch(() => {});
-          kalan = await asistanZamanlayici(o);
+          const { v, kaldi } = is.update.asistan ? { v: is.update.asistan } : await asistanSiradaki(o);
+          kalan = kaldi;
+          if (v) {
+            await this.kayit.put("is", { update: { bekleyen: true, asistan: v }, deneme: is.deneme + 1, ts: Date.now() });
+            await asistanYaz(o, v);
+          }
         } else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
         else if (site) sonuc = await siteYaz(o, site);
         else await guncellemeIsle(env, is.update);
       } catch (h) {
-        // Bekleyen iş sıradan düşmüştür; kalanını bir sonraki zamanlayıcı yazar.
         sonuc = { ok: false, mesaj: hataYazisi(h).slice(0, 300) };
       }
-    } else if (!is.update.bekleyen && !site && (!fabrika || fabrika.ac)) {
+    } else if ((!is.update.bekleyen || is.update.asistan) && !site && (!fabrika || fabrika.ac)) {
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, "⚠️ Senaryo yazılırken bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?", tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, "⚠️ Senaryo yazılırken bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?" + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));
     }
     if (site) await this.kayit.put("sonuc", { ...sonuc, yazim: site.id, ts: Date.now() });
-    const son = (await this.kayit.get("is"))?.update || is.update;
+    if (is.update.bekleyen && is.update.asistan) kalan = true; // kesilip yeniden ele alınan iş bitti, sıradakine bakılır
+    const son = is.update.bekleyen ? { bekleyen: true } : (await this.kayit.get("is"))?.update || is.update;
     if (fabrika && !fabrika.ac && son.fabrika.ac) kalan = true;
     if (!kalan) return this.kayit.delete("is");
     await this.kayit.put("is", { update: son, deneme: 0, ts: Date.now() });
@@ -5125,7 +5133,10 @@ export default {
 
     // Senaryo yazdıran düğme, komut ve isteme verilen yanıt ("konunu yaz") yazara verilir; ona ulaşılamazsa iş burada, kısa sürede yapılır.
     const uzun = SENARYO_YAZAN.test(text) || (!cb && msg.reply_to_message && !docImg && !photos?.length);
-    if (uzun && (await yazaraVer(env, cb ? `${messageId}:${text}` : `mesaj:${update.update_id}`, update))) return new Response("ok", { status: 200 });
+    const [tek] = (cb && text.match(TEK_YAZAR)) || [];
+    const yazar = uzun && (await yazaraVer(env, tek || (cb ? `${messageId}:${text}` : `mesaj:${update.update_id}`), update));
+    if (yazar === "baska_mesajda") await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: "⏳ Bu senaryo zaten yazılıyor, bitince ilk istediğin mesajda görünür." });
+    if (yazar) return new Response("ok", { status: 200 });
     const work = guncellemeIsle(env, update);
     if (ctx && typeof ctx.waitUntil === "function") {
       ctx.waitUntil(work);

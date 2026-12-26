@@ -805,12 +805,21 @@ export async function asistanKomutu(cmd, parts, o) {
   return true;
 }
 
-/** Bekleyen senaryoları yazar, geride iş kaldıysa true döner. Pod açmaz. Yazarda her iş kendi 15 dakikasını kullanır. */
+/** Yazar için: sıradaki işi sıradan düşürüp verir. Yarıda kesilirse onu yazarın kendi kaydı baştan yazar. */
+export async function asistanSiradaki(o) {
+  const [v, ...kalan] = await oku(o, "asistan_bekleyen", []);
+  if (!v) return {};
+  await (kalan.length ? yaz(o, "asistan_bekleyen", kalan) : o.env.CHAT_MEMORY.delete("asistan_bekleyen"));
+  await taslakYaz(o, v).catch(() => {});
+  return { v, kaldi: kalan.length > 0 };
+}
+
+/** Bekleyen senaryoları yazar (yazara ulaşılamadığında zamanlayıcı çağırır). Pod açmaz. */
 export async function asistanZamanlayici(o, bekle = (ms) => new Promise((r) => setTimeout(r, ms))) {
   const sira = await oku(o, "asistan_bekleyen", []);
-  if (!sira.length) return false;
+  if (!sira.length) return;
   // Önce sıradan düş: yazım yarıda kesilirse aynı iş her 15 dakikada yeniden denenmesin.
-  const simdi = sira.slice(0, o.env.YAZIM_NOTU ? 1 : ZAMANLAYICIDA);
+  const simdi = sira.slice(0, ZAMANLAYICIDA);
   if (sira.length > simdi.length) await yaz(o, "asistan_bekleyen", sira.slice(simdi.length));
   else await o.env.CHAT_MEMORY.delete("asistan_bekleyen");
   for (const [i, v] of simdi.entries()) {
@@ -818,5 +827,4 @@ export async function asistanZamanlayici(o, bekle = (ms) => new Promise((r) => s
     await taslakYaz(o, v).catch(() => {});
     await uzunIs(o, v, 40000).catch(() => {});
   }
-  return sira.length > simdi.length;
 }

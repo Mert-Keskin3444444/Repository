@@ -202,6 +202,29 @@ test("yazar nesnesiyle: ilk video sohbeti bekletmez, kalanı tek tek kendi süre
   assert.ok(!b.store.has("asistan_bekleyen") && b.zararsiz());
 });
 
+test("bekleyen senaryo yazılırken bot güncellenirse kaybolmaz: baştan yazılır, yine kesilirse Mert'e söylenir ve sıradakine geçilir", async () => {
+  const v = (konu) => ({ is: "video_ekle", konu, sure: 10, kimlik: `kimlik${konu}`, ts: Date.now() });
+  const kesilen = async (deneme) => {
+    const b = kur({ senaryoBekle: new Promise(() => {}), kv: { asistan_bekleyen: [v("İki"), v("Üç")] } });
+    b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+    b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+    await b.env.YAZAR.get("bekleyen").fetch("https://yazar/", { method: "POST", body: JSON.stringify({ bekleyen: true }) });
+    void b.env.YAZAR.calistir(); // ilk yazım hiç bitmez: bot güncellendi
+    while (!b.kayit.senaryo.length) await new Promise((r) => setTimeout(r, 1));
+    const kayit = b.env.YAZAR.depo("bekleyen");
+    kayit.set("is", { ...kayit.get("is"), deneme });
+    b.env.YAZAR.yinele("bekleyen");
+    await b.env.YAZAR.calistir();
+    assert.equal(kayit.size, 0);
+    return b;
+  };
+  const bir = await kesilen(1);
+  assert.deepEqual(bir.kuyruk().map((k) => k.konu), ["İki", "Üç"]);
+  const iki = await kesilen(2);
+  assert.deepEqual(iki.kuyruk().map((k) => k.konu), ["Üç"]);
+  assert.match(iki.metinler(), /iki kez yeniden başladı[^]*🎬 İki/);
+});
+
 test("senaryo yazılamazsa kuyruğa girmez, Tekrar Dene aynı isteği sürdürür", async () => {
   const b = kur({ senaryo: null, yanitlar: [yap({ is: "video_ekle", konu: "Kayıp kedi", sure: 20, kalite: "4K60" })] });
   await b.yaz("kayıp kedi videosu ekle 20 saniye 4k");

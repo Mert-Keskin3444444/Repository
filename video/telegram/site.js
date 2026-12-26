@@ -292,7 +292,9 @@ async function yeniBolum(o, g, konu) {
   else if (g.dizi) await diziSurdur(y.o, String(g.dizi), konu);
   else await diziBaslat(y.o, konu);
   const yeni = (await o.a.kuyrukOku(o.env)).find((k) => !eskiler.has(k.id) && (k.dizi || k.secim));
-  if (!yeni) return { ok: false, mesaj: (y.mesajlar.at(-1) || "Bölüm yazılamadı.").split("\n")[0], konu };
+  const son = y.mesajlar.at(-1) || "Bölüm yazılamadı.";
+  // Yazım dakikalar sürer: kuyruktaki yeni bölümü başka bir yazım eklemiş olabilir.
+  if (!yeni || son.startsWith("⚠️")) return { ok: false, mesaj: son.split("\n")[0], konu };
   return { ok: true, id: yeni.id, mesaj: `${yeni.dizi ? `${yeni.dizi.ad}, ${yeni.dizi.bolum}. bölüm` : "İki yollu hikâye"} kuyruğa eklendi.`, kusurlar: yeni.kusurlar || [] };
 }
 

@@ -430,6 +430,16 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
   return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}) } };
 }
 
+/**
+ * Yazım dakikalar sürer: Mert bu arada kartta kaliteyi, altyazıyı ya da başlığı değiştirdiyse onunki kalır. Arada işin senaryosu da
+ * yenilendiyse sesi ve metinleri o senaryonundur, yalnız üretim ayarları alınır.
+ */
+function aradaDegisen(once, simdi) {
+  const alanlar = ["cozunurluk", "altyazi", "kurgu"];
+  if (String(once.seslendirmeler) === String(simdi.seslendirmeler)) alanlar.push("anlatici", "anlatici_elle", "baslik", "aciklama", "ilk_yorum", "kapak", "elle");
+  return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));
+}
+
 /** Senaryoyu yeniden yazar; yeni paket hazır olmadan eski işe dokunmaz. */
 async function yenidenYaz(o, id, istek = "") {
   const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
@@ -444,7 +454,7 @@ async function yenidenYaz(o, id, istek = "") {
   // Yazım dakikalar sürebilir: bu arada pod işi üretmeye başladıysa video eski senaryoyla çıkar, kayıt da öyle kalmalı.
   if (uretilenMi(await oku(o, "uretim_durum"), id)) return isKarti(o, id, URETIM_NOTU);
   const { yeni, dizi } = sonuc;
-  const var_ = await isDegistir(o, id, (_, kuyruk, i) => void (kuyruk[i] = yeni));
+  const var_ = await isDegistir(o, id, (simdi, kuyruk, i) => void (kuyruk[i] = Object.assign(yeni, aradaDegisen(is, simdi))));
   if (var_ && dizi) await diziyiYenile(o, yeni);
   return isKarti(o, id, var_ ? `✅ Senaryo yenilendi.${yeni.kusurlar?.length ? ` ⚠️ ${e(yeni.kusurlar.join(", "))}` : ""}` : "");
 }

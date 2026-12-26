@@ -252,6 +252,9 @@ async function bolumYaz(o, d, konu, butce = OMUR_MS) {
   // Senaryo yazılırken kuyruk ve diziler değişmiş olabilir: yazmadan hemen önce yeniden okunur.
   const kuyruk = await a.kuyrukOku(env);
   if (kuyruk.length >= 30) return de(o, "⚠️ Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.", [GERI]);
+  // Aynı bölüm bu arada başka yerden (site, konu yanıtı) yazıldıysa ikincisi eklenmez: dizide aynı numaralı iki bölüm olurdu.
+  const oteki = kuyruk.find((k) => k.dizi?.id === d.id && k.dizi.bolum >= no && !kuyruk0.some((x) => x.id === k.id));
+  if (oteki) return de(o, `⚠️ Bu arada dizinin ${oteki.dizi.bolum}. bölümü yazıldı, ikincisi kuyruğa EKLENMEDİ.\n📌 ${oteki.baslik}`, [[dugme("✏️ Aç ve Düzenle", `/is ${oteki.id}`)], [dugme(`➡️ ${oteki.dizi.bolum + 1}. Bölümü de Yaz`, `/dizi_bolum ${d.id}`)], GERI]);
   await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, is]));
   const liste = await dizileriOku(o);
   if (!liste.some((x) => x.id === d.id)) await dizileriYaz(o, [...liste, d]);

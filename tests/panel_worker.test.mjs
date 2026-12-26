@@ -213,6 +213,20 @@ test("Şunu Değiştir senaryoyu yerinde yeniler; AI yanıt vermezse eski iş ay
   assert.match(gec.son().text, /şu an üretiliyor, değiştirilemez/);
 });
 
+test("senaryo yeniden yazılırken kartta değiştirilen kalite, altyazı ve başlık geri alınmaz", async () => {
+  const yaz = async (arada) => {
+    const b = kur({ kv: { uret_kuyruk: [is("a"), is("b")] }, groq: () => (b.store.set("uret_kuyruk", JSON.stringify([is("a", arada), is("b")])), paket) });
+    await b.dokun("/uret_yenile a");
+    return b.json("uret_kuyruk")[0];
+  };
+  const bir = await yaz({ cozunurluk: "4K60", altyazi: "kapali", baslik: "Mert'in başlığı" });
+  assert.deepEqual([bir.cozunurluk, bir.altyazi, bir.baslik], ["4K60", "kapali", "Mert'in başlığı"]);
+  assert.notDeepEqual(bir.seslendirmeler, is("a").seslendirmeler);
+  // Arada senaryonun kendisi de değiştiyse başlık yeni senaryonundur, ayar yine kalır.
+  const iki = await yaz({ cozunurluk: "4K60", baslik: "Öteki senaryonun başlığı", seslendirmeler: ["x1", "x2"] });
+  assert.deepEqual([iki.cozunurluk, iki.baslik], ["4K60", paket.baslik]);
+});
+
 test("biten iş süresi, maliyeti ve adresiyle geçmişe düşer; yinelenen bildirim ve yükleme tekrarı çift saymaz", async () => {
   const b = kur({ kv: { uret_kuyruk: [is("a")] } });
   const mesaj = `✅ YAYINDA: B\nhttps://youtu.be/${VID}\n📱 Short • 10 sn • 720p60 • 21 dk sürdü • ~$0.21 • Kalan bakiye: $9.00`;
