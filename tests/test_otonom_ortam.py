@@ -371,3 +371,52 @@ def test_mikste_seviye_korunur_bozuk_kayit_uretimi_durdurmaz(tmp_path, monkeypat
 def test_yagmurda_uzak_simsek_gurler(yer, eylem, beklenen):
     """Çakıl videosu (3fx2t8g5): görüntüde altı sahne boyunca şimşek çakıyordu, ses yalnız yağmurdu."""
     assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == beklenen
+
+
+@pytest.mark.parametrize("yer,beklenen", [
+    ("The dried riverbed is a vast expanse of cracked, ochre-colored mud and jagged grey stones.", ["ruzgar"]),
+    ("A dry river between two hills of dust.", []),
+    ("The river has run dry under a scorching sun.", []),
+    ("A Sahara dune field with a lone caravan.", ["ruzgar"]),
+    ("A beach with low dunes behind it.", ["dalga"]),
+    ("A dry riverbank with a clear stream running past.", ["dere"]),
+    ("A blacksmith's workshop with a glowing furnace.", ["ates"]),
+    ("A ferry crossing the Bosphorus at dawn.", ["dalga"]),
+])
+def test_kurak_yer_ve_ocak(yer, beklenen):
+    assert [a for a, *_ in o.sahne_sesleri(yer, "He looks around slowly.")] == beklenen
+
+
+FENERCI = "A man in his late 60s with silver stubble. He wears a heavy navy raincoat and brown ankle boots."
+MERCEK = "Real live-action film frame shot on 35mm, natural film grain."
+
+
+def _film(*sahneler):
+    return [[a for a, *_ in v] for v in o.plan([f"{FENERCI} {yer} {eylem} {MERCEK}" for yer, eylem in sahneler])]
+
+
+def test_firtina_iki_sahne_arasinda_susmaz():
+    merdiven, oda = "Inside a narrow stairwell of the tower.", "Inside a small round lantern room, tall panes in iron frames."
+    basi, sonu = (merdiven, "He runs up the stairs. Thunder rolls outside."), (oda, "He stumbles back as the storm bursts in.")
+    assert _film(basi, (oda, "He climbs the final wet steps, shivering."), sonu) == [["firtina"]] * 3
+    orta = o.plan([f"{FENERCI} {y} {e} {MERCEK}" for y, e in (basi, (oda, "He climbs the final wet steps."), sonu)])[1]
+    assert orta[0][1] is True and orta[0][2] < -5                               # içeride: duvarın ardından
+    assert _film((oda, "He climbs the wet steps."), basi, sonu)[0] == []        # fırtına daha başlamadı
+    assert _film(basi, sonu, (oda, "He sits down."))[2] == []                   # sonrası bilinmiyor
+    assert _film(basi, (oda, "The storm has passed and he breathes."), sonu)[1] != ["yagmur"]
+    assert _film(basi, ("Elsewhere, in a quiet kitchen with a wooden table.", "He sits down."), sonu)[1] == []
+
+
+def test_kucuk_beden_yeri_kucultmez():
+    yer = "The dried riverbed is a vast expanse of cracked mud."
+    assert [a for a, *_ in o.sahne_sesleri(yer, "The fox kit runs, its tiny legs drive hard, tiny white-tipped paws trembling.")] == ["ruzgar"]
+    assert o.sahne_sesleri(yer, "A tiny village stands on it.") == []
+
+
+def test_kare_metninden_cikan_gok_gurultusu_sesten_cikmaz():
+    yer = "A bare hill under grey clouds."
+    for eylem in ("He walks on. Thunder rolls in the distance.", "He walks on while thunder rolls overhead.", "Lightning flashes behind him.",
+                  "He walks through the rain, distant lightning on the horizon."):
+        assert _film((yer, eylem), (yer, "He kneels.")) == [["firtina"], []], eylem
+    for eylem in ("He runs like lightning.", "His voice is like thunder.", "He pats Thunder on the neck."):
+        assert "firtina" not in sum(_film((yer, eylem), (yer, "He kneels.")), []), eylem
