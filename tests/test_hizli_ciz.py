@@ -59,10 +59,11 @@ def test_renk_duzeltmesi_komsu_renge_tasmaz():
     eski = np.full((h.BOLME, h.BOLME, 3), (150, 110, 60), np.uint8)
     yeni = eski.copy()
     eski[150:230, 100:280], yeni[150:230, 100:280] = (30, 20, 200), (60, 60, 190)
-    fark = lambda g, y: np.abs(g[y].astype(int) - eski[y]).mean()
+    renk = lambda g: cv2.cvtColor(g, cv2.COLOR_BGR2YCrCb)[..., 1:].astype(int)
+    fark = lambda g, y: np.abs(renk(g)[y] - renk(eski)[y]).mean()
     atki, gok = np.s_[170:210, 120:260], np.s_[120:142, 100:280]
     y = h._rengi_uydur(yeni, eski)
-    assert fark(y, atki) < 0.6 * fark(yeni, atki) and fark(y, gok) < 2.5
+    assert fark(yeni, atki) > 10 and fark(y, atki) < 2 and fark(y, gok) < 2
 
 
 def test_ornek_yuz_gorununce_yuzun_net_karesine_gecer():
