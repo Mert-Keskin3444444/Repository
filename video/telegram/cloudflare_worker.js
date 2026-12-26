@@ -546,21 +546,45 @@ async function ajansKarari(env, butce, bicim = "") {
 // "Yengeçler yavru kaplumbağayı koruyordu": model doğa belgeselinde de insanca bir sürpriz arıyor. Konuyu, hikâyeyi ve paketi sınayan üçü de sorar.
 const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını korumaz; ayrı türler ancak palyaço balığı ile deniz şakayığı gibi bilinen bir ortak yaşamda birbirine yarar)? Yapmıyorsa yerine gerçekten yaptığı şaşırtıcı bir davranış gelsin.";
 // Adayı yazan model kendi konusuna hep 8-9 verir: mantığını, Türkçesini ve çekilebilirliğini başka bir model sınar, seçtiğini düzeltir.
-const konuJurisi = (env, adaylar, butce, iz, sorgu) =>
-  groqJson(
+// "En sağlamını seç" denince jüri mantıksız konuyu en meraklısı diye seçti (rüzgârı bakkaldan satın alan çocuk), numarasını da karıştırdı:
+// her adaya aynı sorular tek tek sorulur, seçimi kod yapar. Sağlam cümle aynen kalır: düzeltirken "sandalyesini yakarak" yerine "son
+// çaresine başvuruyor" yazdı, konunun izleten ayrıntısı gitti.
+const kokler = (x) => new Set((tekSatir(x).toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
+async function konuJurisi(env, adaylar, butce, iz, sorgu) {
+  const evet = (x) => /^evet/i.test(tekSatir(x));
+  const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
     `Kısa video için ${adaylar.length} konu adayı:\n${adaylar.map((a, i) => `${i + 1}. ${a.fikir}`).join("\n")}\n\n` +
-      "Her adayı şu sorularla sına:\n" +
-      "1. Kahramanın yaptığı iş amacına gerçekten yarıyor mu, sebep ile sonuç tutuyor mu? (YANLIŞ: karşı kıyıya geçmek için pusulasını kuyuya atan balıkçı)\n" +
-      "2. On yaşındaki çocuk tek okuyuşta anlıyor mu? Anlamsız, uydurma ya da yanlış ekli sözcük var mı?\n" +
-      `3. ${sorgu}\n` +
-      "4. İzleyici sonunu neden beklesin: kaybedilecek şey belli mi, sıra dışı bir ayrıntı var mı?\n" +
-      adaylar.map((a, i) => (tekSatir(a.tarz).toLowerCase() === "doga" ? `5. ${i + 1}. aday gerçek bir doğa belgeseli: ${DOGA_SORUSU}\n` : "")).join("") +
-      "En sağlamını seç ve kusurunu gider: kahramanı, yeri ve olayı koru, 15-30 kelimelik tek akıcı Türkçe cümleyle yeniden yaz; sürpriz sonu söyleme, yalnız merak ettir. Hepsi mantıksızsa secim 0 olsun.\n" +
-      `JSON: {"elestiri": [her aday için en çok 12 kelimelik en büyük kusur], "secim": 0-${adaylar.length}, "fikir": "...", "neden": "bu video neden sonuna kadar izlenir, tek kısa cümle"}`,
-    { maxTokens: 900, temperature: 0.4, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (x) => (x?.secim === 0 || (adaylar[x?.secim - 1] && kelimeSay(tekSatir(x.fikir)) >= 8) ? x : null) }
+      'Her adayı şu sorularla sına; ötekilerle kıyaslama, her adayı tek başına düşün ve yalnız "evet" ya da "hayır" de:\n' +
+      '"yarar": kahramanın yaptığı iş istediği şeye gerçekten yarıyor, sebep ile sonuç tutuyor mu? (HAYIR: karşı kıyıya geçmek için pusulasını kuyuya atan balıkçı)\n' +
+      '"acik": on yaşındaki çocuk tek okuyuşta anlıyor, gözünde tek bir somut olay canlanıyor mu? Anlamsız, soyut, uydurma ya da yanlış ekli sözcük varsa hayır.\n' +
+      `"cekim": ${sorgu}\n` +
+      '"merak": kaybedilecek şey belli mi, izleyici sonunu bekler mi?\n' +
+      adaylar.map((a, i) => (tekSatir(a.tarz).toLowerCase() === "doga" ? `${i + 1}. aday gerçek bir doğa belgeseli, onda "yarar" şudur: ${DOGA_SORUSU}\n` : "")).join("") +
+      '"kusur": adayın en büyük kusuru, en çok 10 kelime.\n' +
+      '"fikir": cümlesi sağlamsa ""; mantığı ya da Türkçesi bozuksa kahramanı, yeri, eşyayı ve olayı koruyup yalnız o kusuru gideren 15-30 kelimelik tek akıcı Türkçe cümle; sürpriz sonu söylemez.\n' +
+      '"neden": bu video neden sonuna kadar izlenir, tek kısa cümle.\n' +
+      `JSON: {"oylar": [aynı sırayla ${adaylar.length} aday, her biri {"no", "yarar", "acik", "cekim", "merak", "kusur", "fikir", "neden"}]}`,
+    { maxTokens: 1300, temperature: 0.3, butce, iz, modeller: [CF_GEMMA, "qwen/qwen3.8-27b", "openai/gpt-oss-120b"], gecerli: (p) => (Array.isArray(p?.oylar) && p.oylar.length ? p.oylar : null) }
   );
+  if (!x) return null;
+  const asil = adaylar.map((a) => kokler(a.fikir));
+  // Adaylar puan sırasıyla gelir: eşitlikte öndeki kalır.
+  const [en] = x
+    .map((a, i) => {
+      // Numarayı karıştırabiliyor ("3" deyip dördüncüyü düzeltti): düzelttiği cümle en çok hangi adaya benziyorsa odur.
+      const yeni = kokler(a?.fikir);
+      const pay = asil.map((k) => [...k].filter((y) => yeni.has(y)).length / (k.size || 1));
+      const benzer = pay.indexOf(Math.max(...pay));
+      const duzeltilmis = pay[benzer] >= 0.5 && kelimeSay(tekSatir(a.fikir)) >= 8;
+      const no = duzeltilmis ? benzer : adaylar[Number(a?.no) - 1] ? Number(a.no) - 1 : i;
+      return { ...a, secim: no + 1, fikir: duzeltilmis ? a.fikir : adaylar[no]?.fikir, puan: ["yarar", "acik", "cekim", "merak"].filter((k) => evet(a?.[k])).length };
+    })
+    .filter((a) => a.fikir && evet(a.yarar) && evet(a.acik))
+    .sort((a, b) => b.puan - a.puan || a.secim - b.secim);
+  return en || { secim: 0 };
+}
 
 async function kararVer(env, butce, yayin, iz = []) {
   const hafiza = await konuHafizasi(env);
@@ -603,12 +627,7 @@ async function kararVer(env, butce, yayin, iz = []) {
       if (juri || !uygun.length) iz.push(uygun.length ? "editör adayların hepsini eledi" : `kullanılabilir aday yok (${(adaylar || []).length} aday)`);
       return null;
     }
-    // Editör numarayı karıştırabiliyor (gerçek model "3" deyip dördüncüyü düzeltti): tarzı ve süresi, cümlesine en çok benzeyen adaydan alınır.
-    const kok = (x) => new Set((x.toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
-    const son = kok(juri.fikir);
-    const benzer = (a) => [...kok(a.fikir)].filter((k) => son.has(k)).length;
-    const numarali = uygun[juri.secim - 1];
-    secilen = { ...uygun.reduce((en, a) => (benzer(a) > benzer(en) ? a : en), numarali), fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
+    secilen = { ...uygun[juri.secim - 1], fikir: tekSatir(juri.fikir).slice(0, 300), neden: juri.neden };
     if (kalip(secilen) || okunur(secilen)) {
       iz.push(kalip(secilen) ? "seçilen konu yıpranmış kalıp" : "seçilen konu ancak yazıyla anlaşılıyor");
       return null;
@@ -2455,25 +2474,42 @@ async function goruntuyuDuzelt(env, ham, konu, ayar, paket, butce, iz, modeller)
   );
 }
 
-async function hikayeSec(env, konu, hikayeler, iz, tarz) {
-  const oku = (h) => `Final: ${h.kurgu?.final}\nİpucu: ${h.kurgu?.ipucu}\n${h.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}`;
+// İki hikâyeyi yan yana okuyan hakem hikâyeye değil sıraya bakıyordu: dört çiftin dördünde, yerleri değişince de 1. sıradakini seçti.
+// Her hikâye tek başına, ilk kez izleyen biri gibi okunur. "Not ver" deyince model anlatıcı sesini kaldırmayı ve konunun kendisini
+// değiştirmeyi önerdi: soruları tek tek cevaplar, kusuru kod sayar.
+async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
+  const n = hikaye.sahneler.length;
   const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün. SADECE geçerli JSON döndür.",
-    `Konu: "${konu}"\nAynı konudan iki hikâye:\n\n${hikayeler.map((h, i) => `HİKÂYE ${i + 1}\n${oku(h)}`).join("\n\n")}\n\n` +
-      "İkisini şu sorularla karşılaştır:\n" +
-      "1. Final gerçekten şaşırtıyor ve bir duygu bırakıyor mu, yoksa sıradan bir açıklama mı (\"makine bozukmuş\", \"rüzgârmış\")?\n" +
-      "2. Final olabilir bir şey mi, ilk sahnedeki ipucu onu gerçekten açıklıyor mu, kahramanın tuhaf işini haklı çıkarıyor mu (küçük bir şey uğruna büyük bir felakete göz yuman kahraman ağır kusurdur)?\n" +
-      "3. Sözler tek başına okununca anlaşılan, kusursuz Türkçeyle yazılmış tek bir hikâye mi; son söze kadar sonu saklıyor mu?\n" +
-      (hikayeler[0].sahneler.some((x) => konusanMi(x.konusan))
-        ? "4. Sözler gerçekten ağızdan çıkmış gibi mi, her biri öncekine cevap verip yeni bir şeyi açığa çıkarıyor mu, güç el değiştiriyor mu?\n"
-        : "4. Görüntülerde her sahnede başka ve büyüyen bir hareket var mı?\n") +
-      "5. Kahramanın ne istediği ilk iki sözde belli mi, her söz yeni bir şey öğretiyor mu (\"zaman tükeniyordu\" öğretmez), dönüşü kahramanın kendi yaptığı bir iş mi getiriyor? Kendiliğinden gelen yardım ağır kusurdur.\n" +
-      (tarz === "doga" ? "6. Gerçek bir doğa belgeseli: final o canlının biyolojisine uyuyor mu? Uydurma davranış (avını koruyan avcı, dost olan düşmanlar) en ağır kusurdur; bilinen ortak yaşam uydurma değildir.\n" : "") +
-      'JSON: {"kusur1": 1. hikâyenin en büyük kusuru (en çok 15 kelime), "kusur2": 2. hikâyenin en büyük kusuru (en çok 15 kelime), "secim": 1 veya 2}',
-    { maxTokens: 500, temperature: 0.2, butce: SABIR_MS + 1000, iz, modeller: [CF_GEMMA, "openai/gpt-oss-20b"], gecerli: (k) => (hikayeler[k?.secim - 1] ? k : null) }
+    `Konu: "${konu}"\n${n * PARCA_SN} saniyelik kısa film:\n${hikaye.sahneler.map((x, i) => `${i + 1}. Görüntü: ${x.olay}\n   Söz: ${x.seslendirme}`).join("\n")}\n\n` +
+      "Bunu telefonda ilk kez gören biri gibi sırayla izle, sonra soruları cevapla. Konunun kendisi (kahramanı, eşyası, yeri, işi) ve anlatıcı sesi kusur değildir.\n" +
+      '"istek": kahramanın konuda istediği şey, en çok 8 kelime.\n' +
+      '"sonuc": son sahnede o istek ne durumda: elde ettiyse "oldu"; başka bir şey için bile bile vazgeçtiyse ve nedeni anlaşılıyorsa "vazgeçti"; film onu unuttuysa "boşta".\n' +
+      `"olmaz": gerçekte yapılamayacak, yapanı yaralayacak ya da bu istekle kimsenin yapmayacağı iş${tarz === "doga" ? ", ya da (bu gerçek bir doğa belgeselidir) o canlının doğada yapmadığı davranış, avını koruyan avcı gibi" : ""}: sahnesi, ne yaptığı ve neden olamayacağı, en çok 20 kelime; yoksa "".\n` +
+      '"sans": dönüşü kahramanın kendi işi değil de şans, hava ya da başkası getirdiyse o an, en çok 12 kelime; yoksa "".\n' +
+      '"ayni": önceki sahnenin gösterdiğini yeniden gösteren sahne ve yinelenen iş; yoksa "".\n' +
+      '"yeni": izleyicinin ancak son sözde öğrendiği gerçek; son söz zaten görüneni söylüyorsa "".\n' +
+      '"puan": her biri 1-10; sıradan olana 5 ver, 8 ve üstü çok nadirdir: {"kanca": ilk söz ve görüntü parmağı durdurur mu, "merak": her sahne sonrakini bekletir mi, "surpriz": final tahmin edilemez ama ipucu baştan göz önünde mi, "duygu": biten film içinde bir şey bırakıyor mu, "akis": sözler art arda okununca tek bir hikâye mi}\n' +
+      'JSON: {"istek", "sonuc", "olmaz", "sans", "ayni", "yeni", "puan"}',
+    { maxTokens: 700, temperature: 0.2, butce, iz, modeller: [CF_GEMMA, "openai/gpt-oss-120b"], gecerli: (p) => (tekSatir(p?.istek) && tekSatir(p.sonuc) ? p : null) }
   );
-  return hikayeler[(x?.secim || 1) - 1];
+  if (!x) return null;
+  const dolu = (k) => !/^(?:yok|hayır|hiçbiri|-)?[.\s]*$/i.test(tekSatir(x[k]));
+  const kusur = [/^boş/i.test(tekSatir(x.sonuc)), dolu("olmaz"), dolu("sans"), dolu("ayni"), !dolu("yeni")].filter(Boolean).length;
+  const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);
+  return { kusur, puan };
+}
+
+// Kusuru az olan, eşitse puanı yüksek olan hikâye seçilir; okunamayan geride kalır. (Kusuru yazara geri verip yeniden yazdırmak denendi,
+// konmadı: beş denemenin yalnız birinde yenisi daha iyiydi, birinde postacı oyun kartını pusula gibi kullanmaya başladı.)
+async function hikayeSec(env, konu, hikayeler, iz, tarz) {
+  const okunan = await Promise.all(hikayeler.map((h) => hikayeOku(env, konu, h, tarz, iz, SABIR_MS + 1000)));
+  const yuk = (h) => kusurYuku({ kusurlar: [...sesKusurlari(h.sahneler.map((x) => x.seslendirme), tekSatir(h.anlatici).toLowerCase(), h.kurgu, konu)].map(([ad]) => ad) });
+  const puan = okunan.map((x, i) => (x ? x.puan / 50 - x.kusur - yuk(hikayeler[i]) / 2 : -Infinity));
+  const no = puan[1] > puan[0] ? 1 : 0;
+  iz.push(`hikâye kusuru ${okunan.map((x) => x?.kusur ?? "?").join("/")}, puanı ${okunan.map((x) => x?.puan ?? "?").join("/")}: ${no + 1}. seçildi`);
+  return hikayeler[no];
 }
 
 // Desenler yalnız bilinen bozukluğu yakalar: ilk canlı hazırlıkta "Bu çatlak sesi, mağaranın derinlerini sarsıyor mu?" sıfır kusurla yayına gitti.
