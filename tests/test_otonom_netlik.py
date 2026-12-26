@@ -1,0 +1,85 @@
+"""Bulanıklık isteyen sözler sahne metninden çıkar, üretime net görüntü isteği gider."""
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+KOK = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
+
+import otonom_kareler as k  # noqa: E402
+import otonom_uretim as u  # noqa: E402
+from otonom_netlik import DERIN, netlestir  # noqa: E402
+
+BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[- ]shift|rack focus", re.I)
+
+
+@pytest.mark.parametrize("metin,yeni", [
+    ("A close-up shot pushes in on the action, shallow depth of field.", f"A close-up shot pushes in on the action, {DERIN}."),
+    ("A medium profile shot drifts with the action, the background softly blurred.", "A medium profile shot drifts with the action, the background in sharp focus."),
+    ("Macro miniature diorama look, tilt-shift depth of field, tiny realistic props", f"Macro miniature diorama look, {DERIN}, tiny realistic props"),
+    ("Shallow depth of field, eye-level.", "Deep focus from the foreground to the background, eye-level."),
+    ("Close-up over the old man's blurred shoulder, the girl's face sharp.", "Close-up over the old man's shoulder, the girl's face sharp."),
+    ("A blurred coil of rope sits in the corner beside an out-of-focus lantern.", "A coil of rope sits in the corner beside a lantern."),
+    ("She stands against a heavily blurred background.", "She stands against a sharp background."),
+    ("The background is out of focus, the crowd is blurred behind him.", "The background in sharp focus, the crowd is in sharp focus behind him."),
+    ("A quick rack focus to the key, with soft creamy bokeh.", f"A quick push-in to the key, with {DERIN}."),
+    ("He sprints past with natural motion blur.", "He sprints past with crisp movement."),
+])
+def test_bulaniklik_isteyen_soz_net_goruntuye_cevrilir(metin, yeni):
+    assert netlestir(metin) == yeni == netlestir(yeni) and not BULANIK.search(yeni)
+
+
+@pytest.mark.parametrize("metin", [
+    "Her vision is blurred by tears.", "Tears blur her eyes.", "The world blurs past the train window.", "Slow push-in, focus on the eyes.",
+    "Natural sunlight, wide depth of field.", "He walks out of the background, focus on what lies ahead.", "Drifting mist hides the shallow stream.",
+    "In the background focus shifts to the old lighthouse."])
+def test_olay_ve_net_cekim_sozu_degismez(metin):
+    assert netlestir(metin) == metin
+
+
+def test_botun_kendi_cekim_ve_stil_sozleri_bulaniklik_istemez():
+    """Bot dosyası başka sözle gelse de üretime net hâli gider: hazır kamera cümleleri ve stiller oradan okunur."""
+    bot = (KOK / "video/telegram/cloudflare_worker.js").read_text(encoding="utf-8")
+    sozler = re.findall(r'gorsel: "([^"]+)"', bot) + re.findall(r'"([^"]+)"', re.search(r"const YEDEK_KAMERA = \[(.+?)\];", bot, re.S)[1])
+    assert len(sozler) > 10
+    assert not [x for x in sozler if BULANIK.search(netlestir(x))]
+
+
+def test_ortak_bas_ve_son_ayrimi_bozulmaz():
+    """Kare ve klip kodu kahramanı ve stili sahnelerin ortak cümlelerinden bulur: dönüşüm bütün sahnelerde aynı olmalı."""
+    bas, son = "A tall old man in a yellow coat. A stone pier over a gray sea.", "Film frame shot on 35mm, shallow depth of field, natural film grain."
+    sahne = [f"{bas} {x} {son}" for x in ("He lifts a rope. Close-up shot, the background softly blurred.", "He runs home. Wide shot, 24mm lens.")]
+    (_, _, eski, eski_son, _), (_, _, yeni, yeni_son, _) = k.yerlere_ayir(sahne), k.yerlere_ayir([netlestir(x) for x in sahne])
+    assert yeni_son == netlestir(eski_son) != eski_son and yeni == [netlestir(x) for x in eski]
+
+
+def test_uretime_giden_metinde_bulaniklik_istegi_kalmaz(tmp_path, monkeypatch):
+    """Kuyrukta bekleyen eski iş ve ara plan da temizlenir, nota yazılır."""
+    giden = []
+    monkeypatch.setattr(u, "CIKTI", str(tmp_path))
+    monkeypatch.setattr(u, "_paralel_ses_olur", lambda: False)
+    monkeypatch.setattr(u, "goruntu_uret", lambda prompt, *_: giden.append(prompt))
+    bas, son = "A tall old man in a yellow coat. A stone pier.", "Film frame, shallow depth of field."
+    sahne = [f"{bas} {x} {son}" for x in ("He lifts a rope.", "He runs home.", "He opens the door.")]
+    ara = [{"sahne": 2, "prompt": f"{bas} His hand grips a rope, the background softly blurred. {son}"}]
+
+    def yap(sahne, ara):
+        return u.uret_video("7", " ||| ".join(sahne), "Bir. ||| İki. ||| Üç.", 15, "720p60", "oto", True, "Deniz", sys.executable, None, lambda _: None,
+                            ara_cekimler=ara)["notlar"]
+    notlar = yap(sahne, ara)
+    assert len(giden[0].split("|||")) == 4 and not BULANIK.search(giden[0]) and giden[0].count(DERIN) == 4
+    assert [n for n in notlar if "bulanıklık isteği" in n] and not [n for n in yap(["a", "b", "c"], None) if "bulanıklık isteği" in n]
+
+
+def test_klip_metni_hareketin_net_kalmasini_ister(tmp_path):
+    kareler = []
+    for i in range(2):
+        kareler.append(str(tmp_path / f"{i}.png"))
+        Path(kareler[-1]).write_bytes(bytes([i]))
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": kareler}))
+    prompt = " ||| ".join(f"A brown dog with white paws. A sunny park. {x} 35mm film." for x in ("The dog runs. Wide shot.", "The dog sleeps. Close-up shot."))
+    for i in u.kandinsky.isler_yap(prompt, 2, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path)):
+        assert i["metin"].count(u.kandinsky.NET + u.kandinsky.MEKAN) == 1

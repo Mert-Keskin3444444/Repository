@@ -34,6 +34,9 @@ RESIM_YOLU = "tail_cond_first_frame"
 # Bu sözde eşya adı geçmez: "every building, door and object" yazınca boş buğday tarlasının iki kenarından evler girdi. Söz çıkıp
 # dünya tarifi tam yazılınca aynı kare ve tohumla ev kalmadı (25 Aralık).
 MEKAN = " The place never changes: everything in the background stays exactly where it is and looks the same from start to end."
+# Her klip net başlayıp hareket edince kenarlarının yarısını yitiriyordu (Çakıl: 83'ten 34'e, 26 Aralık). Beden parçası adı geçmez: olmayan
+# eli çizdirmesin.
+NET = " Every movement stays crisp and finely detailed from frame to frame."
 # Sırttan çizilen ilk karede yüz yoktur, model tarifteki gözü sakalı göstermek için kahramanı kameraya döndürüyordu: omuz üstü üç sahnenin
 # üçünde oldu, birinde dönen yüz uyduruldu ve başka bir adam çıktı (25 Aralık, 3fx2t8g5 ve 2tzx9lmn).
 SIRTTAN = " The viewpoint stays behind the main character from start to end: the character keeps facing away from the viewer, toward what lies ahead."
@@ -178,7 +181,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     sonlar = cizim.get("sonlar") or [None] * len(cizim["kareler"])
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     duran = duran_yakin(promptlar)
-    metin = [mekani_sabitle((kisa if s else tam)[p]) for p, s in zip(promptlar, son)]
+    metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
     metin = [m.replace(MEKAN, SIRTTAN + MEKAN, 1) if p in arkadan else m for m, p in zip(metin, promptlar)]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
