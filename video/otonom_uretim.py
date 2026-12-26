@@ -37,6 +37,7 @@ import otonom_kurgu as kurgu_  # noqa: E402
 import otonom_render as render  # noqa: E402
 import otonom_renk as renk  # noqa: E402
 import otonom_yerel as yerel  # noqa: E402
+from otonom_netlik import netlestir  # noqa: E402
 
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 PARCA_SN = oa.PARCA_SN
@@ -550,6 +551,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu).
     konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma)."""
     notlar: list[str] = []
+    if (net := netlestir(prompt)) != prompt:
+        prompt = net
+        notlar.append("sahne metnindeki bulanıklık isteği net görüntüye çevrildi")
     is_id = re.sub(r"\W", "", is_id) or str(int(time.time()))
     tohum = zlib.crc32(is_id.encode()) % 100000
     parca = max(1, min(6, -(-sure // int(PARCA_SN))))
@@ -564,7 +568,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     # Sahne bir parçadan uzunsa ara planın hangi parçaya gireceği belirsizdir. Konuşan yüzün üstüne ara plan girmez.
     sahneler = render.sahnelere_ayir(prompt)
     secilen = kurgu_.ara_sec(ara_cekimler, parca, kurgu) if len(sahneler) == parca else []
-    secilen = [(no, p) for no, p in secilen if not konusma[no]]
+    secilen = [(no, netlestir(p)) for no, p in secilen if not konusma[no]]
     aralar = kurgu_.bozmayan(sahneler, secilen)
     if len(aralar) < len(secilen):
         notlar.append("UYARI: tarifi sahnelerin düzenine uymayan ara plan çizilmedi: " +

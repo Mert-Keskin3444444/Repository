@@ -307,7 +307,7 @@ def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):
     isler = k.isler_yap(prompt, 3, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))
     for i, m in zip(isler, wan.values()):
         assert i["metin"].count(k.MEKAN) == 1 and h.KAMERA_TEMPO not in i["metin"]
-        assert i["metin"].replace(k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "")        # yer tarifi yok: tam metin de aynıdır
+        assert i["metin"].replace(k.NET + k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "")        # yer tarifi yok: tam metin de aynıdır
 
 
 class _Tensor:
