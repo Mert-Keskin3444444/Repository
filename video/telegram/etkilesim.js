@@ -113,6 +113,9 @@ async function bolumYaz(o, s, butce) {
   const is = secimUygula(a.isKur(s.fikir, s.tarz, ayar, paket), { ...s, seri, karakter: s.karakter || paket.karakter });
   const kuyruk = await a.kuyrukOku(env);
   if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
+  // Yazım dakikalar sürer: aynı bölüm bu arada başka yerden yazıldıysa ikincisi eklenmez.
+  const oteki = kuyruk.find((k) => k.secim?.seri === seri && k.secim.bolum >= s.bolum);
+  if (oteki) return de(o, `⚠️ Bu arada ${oteki.secim.bolum}. bölüm yazıldı, ikincisi kuyruğa EKLENMEDİ.\n📌 ${oteki.baslik}`, [[{ text: "✏️ Aç ve Düzenle", callback_data: `/is ${oteki.id}` }], MENU]);
   await env.CHAT_MEMORY.put("uret_kuyruk", JSON.stringify([...kuyruk, is]));
   const liste = await oku(o, KAYIT, []);
   // Kuyruktan silinip yeniden yazılan bölümün eski satırı kalmasın.

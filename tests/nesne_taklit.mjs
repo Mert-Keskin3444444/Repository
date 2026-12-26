@@ -22,6 +22,8 @@ export function nesneTaklit(Sinif, env) {
     adlar: () => [...kutu.keys()],
     depo: (ad) => ac(ad).depo,
     bekleyen: () => alarmlar.length,
+    /** Bot güncellenince yarıda kesilen alarmı Cloudflare yineler. */
+    yinele: (ad) => void alarmlar.push(ad),
     /** Kurulmuş alarmları, çalışırken kurulanlarla birlikte bitirir. */
     calistir: async () => {
       while (alarmlar.length) await ac(alarmlar.shift()).nesne.alarm();

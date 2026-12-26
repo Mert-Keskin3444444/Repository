@@ -262,6 +262,15 @@ test("kazanan seçenek sonraki bölümü yazar: aynı kahraman, doğru numara, y
   assert.ok(/zaten yazıldı/.test(b.son().text) && b.json("uret_kuyruk").length === 1);
 });
 
+test("yazım sürerken aynı bölüm başka yerden eklendiyse ikincisi kuyruğa girmez", async () => {
+  const oteki = { id: "o2", baslik: "Öteki | Bölüm 2", sahne_promptlari: ["p"], seslendirmeler: ["s"], secim: { seri: "x", bolum: 2 } };
+  const b = kur({ kv: YAYINDA(), json: (s) => (s.startsWith("İzleyicinin yön") ? PLAN2 : (b.store.set("uret_kuyruk", JSON.stringify([oteki])), paket)) });
+  await b.dokun("/secim_devam s1 b");
+  assert.deepEqual(b.json("uret_kuyruk").map((k) => k.id), ["o2"]);
+  assert.match(b.son().text, /2\. bölüm yazıldı, ikincisi kuyruğa EKLENMEDİ/);
+  assert.equal(b.json("secimler").length, 1);
+});
+
 test("oy yokken kararı Mert verir ve videoda 'siz seçtiniz' denmez; yorumlar kapalıysa neden yazılır", async () => {
   const b = kur({ kv: YAYINDA(), json: (s) => (s.startsWith("İzleyicinin yön") ? PLAN2 : paket) });
   await b.dokun("/oylar");

@@ -4,9 +4,10 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { bolumNotu, diziKonusu, diziUygula, kisileriSabitle, yasayanBolumler } from "../video/telegram/dizi.js";
 import { ALTYAZILAR, kapakZamanlayici } from "../video/telegram/gorunum.js";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
-const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const { default: worker, SenaryoYazari, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const ROBOT = "A small round brushed-copper robot with one glowing amber eye, a dented left shoulder and a frayed red wool scarf";
 const BASKA = "A tall thin silver robot with two blue square eyes, a long antenna, polished chrome plates and a tiny green backpack";
@@ -63,7 +64,7 @@ function kur({ kv = {}, senaryo = () => paket(), plan = () => ({ fikir: FIKIR, a
   };
   const b = {
     env, store, k,
-    dokun: (data) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }),
+    dokun: (data, mesaj = 7) => gonder({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: mesaj, chat: { id: 42 } } } }),
     yaz: (text, istem) => gonder({ message: { text, from: { id: 42 }, chat: { id: 42 }, ...(istem ? { reply_to_message: { text: istem } } : {}) } }),
     bildir: (g) => worker.fetch(new Request("https://w/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": "K" }, body: JSON.stringify(g) }), env),
     json: (a) => JSON.parse(store.get(a) || "null"),
@@ -94,6 +95,35 @@ test("dizi: ikinci bölüm aynı kahraman, aynı anlatıcı ve önceki olayla ya
   await b.dokun(`/dizi_ac ${ilk.dizi.id}`);
   assert.match(b.son().text, /⏳ 2\./);
   assert.ok(b.podsuz());
+});
+
+test("dizi: aynı bölüm iki mesajdan istenirse bir kez yazılır; yazılırken başka yoldan eklendiyse ikincisi kuyruğa girmez", async () => {
+  const b = kur();
+  await b.dokun("/dizi_yeni");
+  const { id } = b.json("diziler")[0];
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  await b.dokun(`/dizi_bolum ${id}`);
+  await b.dokun(`/dizi_bolum ${id}`); // aynı mesajda "yazılıyor" zaten duruyor
+  assert.ok(!b.k.tg.some((m) => /zaten yazılıyor/.test(m.text)));
+  await b.dokun(`/dizi_bolum ${id}`, 8);
+  assert.match(b.son().text, /zaten yazılıyor/);
+  assert.equal(b.env.YAZAR.bekleyen(), 1);
+  await b.env.YAZAR.calistir();
+  assert.deepEqual(b.json("uret_kuyruk").map((x) => x.dizi.bolum), [1, 2]);
+  await b.dokun(`/dizi_bolum ${id}`, 8); // bitince sıradaki bölüm istenebilir
+  assert.equal(b.env.YAZAR.bekleyen(), 1);
+
+  const c = kur({ senaryo: () => {
+    const [ilk, iki] = c.json("uret_kuyruk") || [];
+    if (ilk && !iki) c.store.set("uret_kuyruk", JSON.stringify([ilk, { ...ilk, id: "site2", baslik: "Siteden | Bölüm 2", dizi: { ...ilk.dizi, bolum: 2 } }]));
+    return paket();
+  } });
+  await c.dokun("/dizi_yeni");
+  await c.dokun(`/dizi_bolum ${c.json("diziler")[0].id}`);
+  assert.deepEqual(c.json("uret_kuyruk").map((x) => x.dizi.bolum), [1, 2]);
+  assert.match(c.son().text, /2\. bölümü yazıldı, ikincisi kuyruğa EKLENMEDİ/);
+  assert.deepEqual(c.tuslar().slice(0, 2), ["/is site2", `/dizi_bolum ${c.json("diziler")[0].id}`]);
 });
 
 // ───────── Bölümler arası yer, vakit ve kişi ─────────
