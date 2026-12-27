@@ -794,3 +794,195 @@ def test_sacin_kesimi_sorulur(tarif, sac):
     assert sorular == ([f"Does the man have {sac}?"] if sac else [])
     # Saçı kazıyıp yüzü gençleştiren düzeltme istenmez, kare baştan çizilir
     assert all(bool(d.onarim_metni(bas, ("gorunum", s, True))) == (" short" not in sac.split("hair")[1] and "close" not in sac) for s in sorular)
+
+
+def test_yuzun_yakin_planinda_yalniz_yonu_yazilan_ikinci_kisi_aranmaz():
+    """Okul avlusu denemesi (26 Aralık): kızın tek yüzlü doğru yakın planına "tam iki kişi" soruluyordu."""
+    bas = "A girl of seven, two short black braids, a navy pinafore. A brick school courtyard in the rain."
+    ikinci = "the old caretaker, a tall man of seventy with a grey moustache, a worn brown corduroy jacket"
+
+    def turler(ozel):
+        return {s[0] for s in d.sahne_sorulari(bas, ozel, ikinci)}
+    yuz = " Close-up of the face, 85mm lens at eye level, focus on her eyes."
+    assert turler("She turns her face toward the old caretaker, brows lifting." + yuz) == {"eylem"}
+    for ozel in ("The old caretaker bends toward her, smiling." + yuz, "She presses her cheek against the old caretaker." + yuz,
+                 "She turns toward the old caretaker. Close-up of both faces, 85mm lens.", "She turns toward the old caretaker. Waist-up medium shot, 50mm lens."):
+        assert {"kisi", "el", "gorunum"} <= turler(ozel), ozel
+
+
+@pytest.mark.parametrize("bas, ozel, nesne, soru", [
+    (ADAM, "She holds the red umbrella over the boy. Medium shot, 50mm.", "the red umbrella, a small red cloth umbrella with a curved wooden handle.", "red umbrellas"),
+    (ADAM, "He lifts the brass bell. Wide full-body shot, 28mm.", "the brass bell, a head-sized hand bell of dull brass.", "brass bells"),
+    (ADAM, "He holds the green leaf up. Wide full-body shot, 28mm.", "the green leaf, a wide waxy leaf.", "green leaves"),
+    # Halatın iki ucu, "two umbrellas" isteyen sahne, ayna, kırılan ve kaybolan eşya, çoğul eşya
+    (ADAM, "He pulls the climbing rope. Wide full-body shot, 28mm.", "the climbing rope, a thick nylon rope.", ""),
+    (ADAM, "He carries the red umbrella and another umbrella. Wide shot.", "the red umbrella, a small cloth umbrella.", ""),
+    (ADAM, "He holds the brass bell in front of the mirror. Wide shot.", "the brass bell, a hand bell of dull brass.", ""),
+    (ADAM, "The glass jar shatters at his feet. Wide shot.", "the glass jar, a clear jar.", ""),
+    (ADAM, "He laces the old boots. Wide shot.", "the old boots, a pair of brown leather boots.", ""),
+    (ADAM, "He climbs the wall. Wide shot.", "the brass bell, a hand bell of dull brass.", "")])
+def test_ana_esya_iki_tane_cizilirse_sorulur(bas, ozel, nesne, soru):
+    # Elindeki kırmızı şemsiyenin yanında ikinci bir şemsiye yerde duruyordu (26 Aralık denemesi)
+    sorular = [q for q in d.sahne_sorulari(f"{bas}. {DUNYA}.", ozel, "", nesne) if q[0] == "cift"]
+    assert sorular == ([("cift", f"Are there two {soru} in this image?", False)] if soru else [])
+
+
+def test_cevrede_benzeri_olan_esya_iki_mi_diye_sorulmaz():
+    kristal = "the crystal fragment, a palm-sized translucent crystal shard."
+    assert not d.cift_sorulari(f"{ADAM}. A cave full of crystals, each fragment glowing.", "He lifts the crystal fragment.", kristal)
+    soru = d.cift_sorulari(f"{ADAM}. {DUNYA}.", "", kristal)
+    assert soru == [("cift", "Are there two crystal fragments in this image?", False)] and d.onarim_metni(ADAM, soru[0]) == ""
+    # Tek eşyaya en çok 0,56, iki eşyaya en az 0,89 "evet" verildi
+    assert d.notu([1 - 0.56], soru)[1] and not d.notu([1 - 0.89], soru)[1] and d.cift_sorulari(ADAM, "", "") == []
+
+
+# Yüze yaklaştırma: kutular 26 Aralık'ta çizilen 352x640 karelerden, bulucunun verdiği gibi
+@pytest.mark.parametrize("bulunan, yuzler", [
+    ([(0.61, [180, 140, 236, 216]), (0.27, [29, 112, 272, 636])], [[180, 140, 236, 216]]),          # ikincisi gövdenin tamamı
+    ([(0.56, [146, 323, 239, 423]), (0.62, [26, 298, 350, 496])], [[146, 323, 239, 423]]),          # kaplumbağa: başı ve bütün bedeni
+    ([(0.40, [97, 103, 246, 199]), (0.79, [1, 103, 245, 532]), (0.30, [123, 104, 245, 194]), (0.25, [63, 103, 246, 293])], [[97, 103, 246, 199]]),
+    ([(0.46, [219, 278, 257, 335]), (0.37, [132, 281, 177, 328]), (0.3, [142, 263, 333, 550])], [[219, 278, 257, 335], [132, 281, 177, 328]]),
+    ([(0.39, [90, 277, 200, 400])], []), ([], [])])
+def test_yuz_govdeden_ve_oteki_yuzden_ayrilir(bulunan, yuzler):
+    assert k.yuz_kutulari(bulunan, 640) == yuzler
+
+
+def _yaklas(yuz, kalacak=(), no=2, **bulunan):
+    from PIL import Image
+
+    sonuc = {k.INSAN_YUZU: yuz, **{f"{ad.replace('_', ' ')}.": x for ad, x in bulunan.items()}}
+    g = k.yaklastir(Image.new("RGB", (352, 640)), no, lambda g, soz: sonuc[soz], k.INSAN_YUZU, list(kalacak))
+    return g and g.size
+
+
+def test_kare_ancak_taninan_kisilere_ve_esyaya_gore_kesilir():
+    tek, ikinci = (0.61, [180, 140, 236, 216]), (0.37, [60, 150, 110, 215])
+    assert _yaklas([tek]) == (352, 640) and _yaklas([]) is None and _yaklas([tek], no=4) is None
+    assert _yaklas([tek, ikinci]) is None and _yaklas([tek, (0.3, [60, 150, 75, 170])]) == (352, 640)        # arkadaki küçük resim engel değil
+    assert _yaklas([tek], ["The brass lantern"], the_brass_lantern=[(0.9, [150, 260, 210, 340])]) == (352, 640)
+    assert _yaklas([tek], ["the brass lantern"], the_brass_lantern=[(0.3, [150, 260, 210, 340])]) is None    # nerede olduğu bilinmiyor
+    # Şemsiyenin altında yürüyen kız ve yaşlı adam: ikisinin de gövdesi kadrajda kalır; biri bulunamazsa ya da üçüncü biri varsa dokunulmaz
+    yuzler = [(0.47, [108, 286, 143, 320]), (0.39, [65, 284, 198, 569]), (0.3, [213, 187, 247, 227])]
+    kisiler = [(0.48, [177, 165, 317, 562]), (0.31, [66, 284, 198, 570])]
+    assert _yaklas(yuzler, [k.IKI_KISI], a_person=kisiler) == (352, 640) and _yaklas(yuzler, [k.IKI_KISI], a_person=kisiler[:1]) is None
+    assert _yaklas([*yuzler, (0.4, [20, 180, 50, 215])], [k.IKI_KISI], a_person=kisiler) is None
+    # Yan yana iki kişi kareyi boydan boya dolduruyor
+    assert _yaklas([(0.46, [219, 278, 257, 335]), (0.37, [132, 281, 177, 328])], [k.IKI_KISI],
+                   a_person=[(0.42, [142, 263, 333, 551]), (0.34, [10, 240, 141, 555])]) is None
+
+
+def _pay(kutu, yuz):
+    return (yuz[3] - yuz[1]) / (kutu[3] - kutu[1])
+
+
+@pytest.mark.parametrize("no, yuz, kalacak, oran", [
+    (2, [180, 140, 236, 216], [], 0.62), (2, [158, 190, 211, 272], [], 0.66), (k.YAKIN_YUZ, [148, 71, 214, 179], [], 0.62),
+    (2, [227, 290, 252, 322], [], 0.62),                                                            # uzaktaki yüz: kesim sınırda durur
+    (2, [127, 122, 222, 224], [], 0.82), (k.YAKIN_YUZ, [90, 200, 221, 385], [], None), (2, [130, 150, 230, 268], [], None),  # son ikisinde yüz zaten istenen boyda
+    (4, [180, 140, 236, 216], [], None), (5, [180, 140, 236, 216], [], None), (0, [180, 140, 236, 216], [], None), (None, [180, 140, 236, 216], [], None),
+    (k.YAKIN_YUZ, [125, 102, 209, 239], [[183, 238, 275, 429]], 0.71),                             # göğüs hizasındaki fener
+    (k.YAKIN_YUZ, [127, 124, 221, 251], [[204, 351, 313, 556]], 0.84),                             # kucaktaki kavanoz: kesim onu da alır
+    (k.YAKIN_YUZ, [148, 71, 214, 179], [[202, 429, 301, 620]], None),                              # fener yerde: kesilirse kaybolur
+    (2, [190, 229, 248, 315], [[1, 294, 278, 637]], 0.69)])                                        # kareden taşan ip: yarısı görünsün yeter
+def test_kesim_yuzu_istenen_plana_getirir_esyayi_kesmez(no, yuz, kalacak, oran):
+    kutu = k.yaklasma_kutusu(352, 640, no, yuz, kalacak)
+    if oran is None:
+        assert kutu is None
+        return
+    sol, ust, sag, alt = kutu
+    assert 0 <= sol < sag <= 352 and 0 <= ust < alt <= 640 and (sag - sol) / 352 == pytest.approx((alt - ust) / 640, abs=0.006)
+    assert (alt - ust) / 640 == pytest.approx(oran, abs=0.02) and _pay(kutu, yuz) <= k.YUZ_PAYI[no] + 0.005
+    assert ust <= max(0, yuz[1] - 0.6 * (yuz[3] - yuz[1])) and sol <= yuz[0] and yuz[2] <= sag          # saç ve şapka kesilmez
+    assert all(sol <= b[0] + 6 and b[2] - 6 <= sag and ust <= b[1] + 10 and b[3] - 10 <= alt for b in kalacak if b[3] < 630)
+
+
+def test_yatay_kare_kesilmez():
+    assert k.yaklasma_kutusu(1280, 704, 2, [600, 200, 680, 290], []) is None
+
+
+KAPTAN = ("A lighthouse keeper in his sixties, short grey hair, a red scarf, a navy raincoat. A small round lantern room, tall panes in "
+          "iron frames.")
+
+
+@pytest.mark.parametrize("olay, ikinci, nesne, kalacak", [
+    ("He lifts the brass lantern. Close-up of his face, 85mm lens.", "", "the brass lantern, a round glass body.", ["the brass lantern"]),
+    ("He runs. Medium shot, 50mm lens.", "", "", []), ("He runs. Medium shot, 50mm lens.", "", "the brass lantern, a round glass body.", []),
+    ("He hugs the puppy. Medium shot, 50mm lens.", "the puppy, a small brown dog with floppy ears", "", ["a puppy"]),
+    ("He hugs the boy. Medium shot, 50mm lens.", "the boy, a thin child of eight in a yellow coat", "", [k.IKI_KISI]),
+    ("He turns his face toward the boy. Close-up of the face, 85mm lens.", "the boy, a thin child of eight in a yellow coat", "", []),
+    ("He follows the shadow. Medium shot, 50mm lens.", "the shadow, a tall smoky shape", "", None),
+    ("He runs. Wide full-body shot, 35mm lens.", "", "", None), ("He runs. Over-the-shoulder shot.", "", "", None),
+    ("Sailors crowd around him. Medium shot.", "", "", None), ("Macro insert shot of the brass key.", "", "", None)])
+def test_yalniz_yakin_plan_kesilir_metindekiler_kadrajda_kalir(olay, ikinci, nesne, kalacak):
+    assert d.yakin_plan(KAPTAN, olay, ikinci, nesne) == (None if kalacak is None else (k.INSAN_YUZU, kalacak))
+    minik = "A finger-high baker in his fifties, a blue apron. A wooden kitchen counter beside a coffee cup."
+    assert k.minik_olcek(minik) and d.yakin_plan(minik, olay, ikinci, nesne) is None        # boyunu çevresindeki eşya gösterir
+    assert d.yakin_plan("", olay) is None and d.yakin_plan("A small silver robot, two round eyes. A snowy forest.", olay, ikinci, nesne) is None
+
+
+def test_hayvan_kahramanin_basina_yaklasilir():
+    tilki = "A red fox with a white chest and a bushy tail. A snowy forest."
+    assert d.yakin_plan(tilki, "It sniffs the snow. Close-up of its face.") == ("the head of a fox.", [])
+    assert d.yakin_plan("Two red foxes with bushy tails. A snowy forest.", "They sniff the snow. Close-up.") is None
+    assert d.yakin_plan(tilki, "It licks the girl's hand. Medium shot.", "the girl, a thin child of eight in a yellow coat") is None
+
+
+def test_male_diye_yazilan_kahraman_insandir():
+    assert d._insan("male, mid-30s, 180 cm, lean build, short dark hair.") == d._insan("A Turkish male, lean build.") == 1
+    assert d._insan("A male lion with a dark mane.") == d._insan("A female android with white skin.") == 0
+
+
+def test_karenin_eski_kusuru_kesmeye_engel_degil():
+    soru = [("eylem", "a", True), ("kisi", "b", True), ("el", 2, True)]
+    puan = {"kare": [0.3, 0.9, 1.0], "kesik": [0.1, 0.9, 1.0], "bozuk": [0.9, 0.4, 1.0]}
+    denet = lambda g, q: [puan[g][soru.index(x)] for x in q]  # noqa: E731
+    assert d.kesince_bozulan(denet, "kare", "kesik", soru) == "" and d.kesince_bozulan(denet, "kare", "bozuk", soru) == "kisi"
+    assert d.kesince_bozulan(denet, "kare", "bozuk", []) == ""
+    puan |= {"kare": [0.65, 0.9, 1.0], "kesik": [0.38, 0.9, 1.0], "bozuk": [0.05, 0.9, 1.0]}
+    assert d.kesince_bozulan(denet, "kare", "kesik", soru) == "" and d.kesince_bozulan(denet, "kare", "bozuk", soru) == "eylem"
+
+
+def test_yakin_planin_ilk_karesi_yuze_kesilir_sonraki_sahne_butun_kareye_bakar(tmp_path, monkeypatch):
+    from PIL import Image
+
+    sahneler = [f"{KAPTAN} {x} Epic film look." for x in ("He runs. Wide full-body shot.", "He stares at the storm. Medium shot, 50mm lens.",
+                                                          "He walks along the pier from left to right. Medium shot, 50mm lens.")]
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: list(p))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [0.7] * len(a))
+    bakilan, sorulan = [], []
+
+    def ciz(pipe, kod, w, h, tohum, cihaz, ref=None):
+        bakilan.append([r.size + r.getpixel((w // 2, 10)) for r in ref or []])
+        g = Image.new("RGB", (w, h), (90, 90, 90))
+        g.paste((200, 0, 0), (180, 140, 236, 216))
+        return g
+    monkeypatch.setattr(k, "ciz", ciz)
+
+    def denet(g, q):
+        kesilmis = g.getpixel((205, 240))[0] > 150
+        sorulan.append(kesilmis)
+        return [0.0 if kesilmis and bozar and t == "eylem" else 0.9 for t, *_ in q]
+
+    def kutular(g, metin):
+        assert metin == "a human face."
+        if dusur:
+            raise RuntimeError("CUDA out of memory")
+        return [(0.6, [180, 140, 236, 216]), (0.3, [29, 112, 272, 636])]
+    bozar = dusur = False
+    uret = lambda: k.kareleri_uret(sahneler, 352, 640, 7, 1, str(tmp_path), "cpu", denetci=lambda c: denet)  # noqa: E731
+    boy = lambda yol: sum(Image.open(yol).convert("RGB").getpixel((205, y))[0] > 150 for y in range(640))  # noqa: E731
+    assert uret()["yaklasan"] == [False] * 3            # bulucusu olmayan denetçi
+    denet.kutular = kutular
+    bakilan.clear()
+    s = uret()
+    assert s["yaklasan"] == [False, True, True] and [boy(y) for y in s["kareler"]] == [76, pytest.approx(122, abs=3), pytest.approx(122, abs=3)]
+    assert Image.open(s["kareler"][1]).size == (352, 640) and all(b == (352, 640, 90, 90, 90) for r in bakilan for b in r) and True in sorulan
+    bozar = True            # kesilince duran adamın işi görünmüyor: bütün kare kalır; yürüyenin bacakları zaten kadraj dışında
+    assert uret()["yaklasan"] == [False, False, True]
+    bozar, dusur = False, True
+    s = uret()
+    assert s["yaklasan"] == [False] * 3 and not s["denetim_dustu"]
+    dusur = False
+    monkeypatch.setattr(k, "KADRAJ_ACIK", False)
+    assert uret()["yaklasan"] == [False] * 3

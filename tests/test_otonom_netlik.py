@@ -27,13 +27,16 @@ BULANIK = re.compile(r"shallow|blur|bokeh|out[- ]of[- ]focus|soft[- ]focus|tilt[
     ("The background is out of focus, the crowd is blurred behind him.", "The background in sharp focus, the crowd is in sharp focus behind him."),
     ("A quick rack focus to the key, with soft creamy bokeh.", f"A quick push-in to the key, with {DERIN}."),
     ("He sprints past with natural motion blur.", "He sprints past with crisp movement."),
+    ("A stalagmite stands blurred in front, she moves in the middle.", "A stalagmite stands in front, she moves in the middle."),
+    ("A wooden post slides softly blurred in front, the lights hang out of focus behind him.", "A wooden post slides in front, the lights hang behind him."),
+    ("He runs. Blurred ripples cross the near foreground.", "He runs. Ripples cross the near foreground."),
 ])
 def test_bulaniklik_isteyen_soz_net_goruntuye_cevrilir(metin, yeni):
     assert netlestir(metin) == yeni == netlestir(yeni) and not BULANIK.search(yeni)
 
 
 @pytest.mark.parametrize("metin", [
-    "Her vision is blurred by tears.", "Tears blur her eyes.", "The world blurs past the train window.", "Slow push-in, focus on the eyes.",
+    "Her vision is blurred by tears.", "He runs. Blurred by tears, her eyes close.", "The train passes blurred by speed.", "Tears blur her eyes.", "The world blurs past the train window.", "Slow push-in, focus on the eyes.",
     "Natural sunlight, wide depth of field.", "He walks out of the background, focus on what lies ahead.", "Drifting mist hides the shallow stream.",
     "In the background focus shifts to the old lighthouse."])
 def test_olay_ve_net_cekim_sozu_degismez(metin):

@@ -2176,6 +2176,16 @@ test("suda yürüyenin derinliği yalnız sulu hikâyede istenir, ara plan ayrı
   for (const konu of ["çırak duvardaki gölgenin peşine düşer", "dedektif suçluyu susarak izler", "Selin tepede kapıyı arar", "aşçı sandalyenin altına bakar", "doktor derecesine bakar"]) assert.doesNotMatch(await istekler(konu), /Waist-deep/, konu);
 });
 
+test("minyatür filmde yazar kahramanın boyunu tarifin başına yazar, başka tarzda istenmez", async () => {
+  const istek = async (tarz) => {
+    const b = kur({ groq: () => ({ ...paket(3), tarz }) });
+    await b.dokun("/uret fırıncı un çuvalını taşır");
+    return b.kayit.groq[1].messages[1].content;
+  };
+  assert.match(await istek("mini"), /"karakter" boyuyla başlar \("A finger-high baker in his fifties/);
+  assert.doesNotMatch(await istek("duygu"), /finger-high/);
+});
+
 test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza göredir; her örnek kendi sesinin süresine sığar", async () => {
   const istek = async (kv) => {
     const b = kur({ groq: () => paket(3), kv });

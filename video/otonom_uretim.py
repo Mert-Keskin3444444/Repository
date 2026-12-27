@@ -157,6 +157,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                           + (f", {sum(yeni)} yeni yer" if any(yeni) else ""))
             if son_kare:
                 notlar.append(f"{sum(map(bool, cizim.get('sonlar') or []))} sahnenin son karesi de çizildi")
+            if yakin := sum(cizim.get("yaklasan") or []):
+                notlar.append(f"{yakin} yakın plan yüze yaklaştırıldı")
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
             if cizim.get("denetim_dustu") and not any("kare denetçisi" in n for n in notlar):       # model açılamadı ya da kartta düştü
