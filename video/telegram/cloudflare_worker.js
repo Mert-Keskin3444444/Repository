@@ -5,7 +5,7 @@
 
 import { arsivIstegi } from "./arsiv.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
-import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
+import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
@@ -4833,13 +4833,15 @@ async function uretimBildirimi(env, body) {
   const durum = await kvGet(env, "uretim_durum", null, "json");
   if (body.ilerleme) {
     const { is_id, baslik, asama } = body.ilerleme;
-    const mesaj = { chat_id, ...ilerlemeMesaji(baslik, asama) };
+    // Tahmin işin ilk haberinde bir kez yapılır; okunamazsa ilerleme yine yazılır
+    const bitis = durum?.id === is_id ? durum.bitis : await tahminiBitis(panelOrtami(env, chat_id), is_id).catch(() => null);
+    const mesaj = { chat_id, ...ilerlemeMesaji(baslik, asama, bitis) };
     let message_id = durum?.id === is_id ? durum.message_id : null;
     const r = message_id
       ? await tgCall(token, "editMessageText", { ...mesaj, message_id })
       : await tgCall(token, "sendMessage", mesaj);
     message_id = message_id || r?.result?.message_id || null;
-    await env.CHAT_MEMORY.put("uretim_durum", JSON.stringify({ id: is_id, baslik, asama, message_id, ts: Date.now() }), { expirationTtl: 21600 });
+    await env.CHAT_MEMORY.put("uretim_durum", JSON.stringify({ id: is_id, baslik, asama, message_id, bitis, ts: Date.now() }), { expirationTtl: 21600 });
     await fabrikaHazirlat(env).catch(() => {});
     return;
   }

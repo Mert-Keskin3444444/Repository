@@ -110,10 +110,19 @@ export function yuzde(asama) {
   return 5;
 }
 
-export function ilerlemeMesaji(baslik, asama) {
+/** Aynı süre ve kalitedeki geçmiş üretimlere göre bitiş anı; benzeri yoksa, film ya da yalnız yükleme ise null. */
+export async function tahminiBitis(o, isId) {
+  const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(isId));
+  const t = is && !is.hazir_video ? ortalama(await gecmisOku(o), is, true) : null;
+  return t && Date.now() + Math.round(t.dk * 60000);
+}
+/** Aşama ve yaklaşık bitiş saati. Saat geçtiyse yazılmaz: tahmin tutmamıştır. */
+export const asamaYazisi = (d) => (Number(d?.bitis) > Date.now() ? `${d.asama} • yaklaşık bitiş ${saatDk(d.bitis)}` : d?.asama);
+
+export function ilerlemeMesaji(baslik, asama, bitis) {
   const y = yuzde(asama);
   return {
-    text: `⚙️ <b>ÜRETİLİYOR</b>\n${e(baslik)}\n\n${cubuk(y / 100)} %${y}\n<i>${e(asama)}</i>`,
+    text: `⚙️ <b>ÜRETİLİYOR</b>\n${e(baslik)}\n\n${cubuk(y / 100)} %${y}\n<i>${e(asamaYazisi({ asama, bitis }))}</i>`,
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("⚡ Panel", "+/panel")]] },
   };
@@ -271,7 +280,7 @@ async function anaEkran(o) {
   const uretiyor = uretiyorMu(durum) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   const y = yuzde(durum?.asama);
   const s = [`⚡ <b>MERT ENGINE</b>  •  ${tarih()}`, ""];
-  if (uretiyor) s.push("🎬 <b>Şu an üretiliyor</b>", e(kisa(durum.baslik, 80)), `${cubuk(y / 100)} %${y}`, `<i>${e(durum.asama)} • ${once(durum.ts)}</i>`);
+  if (uretiyor) s.push("🎬 <b>Şu an üretiliyor</b>", e(kisa(durum.baslik, 80)), `${cubuk(y / 100)} %${y}`, `<i>${e(asamaYazisi(durum))} • ${once(durum.ts)}</i>`);
   else s.push("🎬 <b>Üretim</b>: boşta");
   s.push(
     "",
@@ -335,7 +344,7 @@ async function kuyrukEkrani(o, sayfa = 0) {
   const s = [`📋 <b>ÜRETİM KUYRUĞU</b>  •  ${kuyruk.length} iş`];
   const tahmin = kuyruk.map((k) => ortalama(gecmis, k)).filter(Boolean);
   if (tahmin.length) s.push(`Tahmini: ${Math.round(topla(tahmin, (t) => t.dk))} dk • ${para(topla(tahmin, (t) => t.usd))}`);
-  if (uretiyor) s.push("", `⚙️ <b>${e(kisa(durum.baslik, 80))}</b>`, `${cubuk(yuzde(durum.asama) / 100)} %${yuzde(durum.asama)}`, `<i>${e(durum.asama)} • ${once(durum.ts)}</i>`);
+  if (uretiyor) s.push("", `⚙️ <b>${e(kisa(durum.baslik, 80))}</b>`, `${cubuk(yuzde(durum.asama) / 100)} %${yuzde(durum.asama)}`, `<i>${e(asamaYazisi(durum))} • ${once(durum.ts)}</i>`);
   if (!kuyruk.length) s.push("", "Kuyruk boş. Yeni Video ile konu seç ya da doğrudan yaz:", "<code>/uret kayıp yıldızı arayan robot</code>");
   const dilim = kuyruk.slice(p * N, p * N + N);
   dilim.forEach((k, i) => {

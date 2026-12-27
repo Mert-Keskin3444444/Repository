@@ -71,6 +71,21 @@ def test_ayni_bolumler_kayipsiz_birlesir_ses_kaymaz(cikti):
     assert r.returncode == 0 and not r.stderr
 
 
+def test_filmin_altyazisi_bolumlerin_yerine_kayar(cikti):
+    bolum(cikti, "a", "red", 400)
+    bolum(cikti, "b", "green", 800, sn=2.0)
+    k = f.bolumleri_bul([{"id": x, "baslik": x} for x in "ab"], [])
+    Path(k[0]["yol"] + ".srt").write_text("1\n00:00:00,100 --> 00:00:00,950\nIşık söndü.\n\n", encoding="utf-8")
+    yol = f.film_yap("film_x1", k, True, calistir, [])
+    assert yol and not Path(yol + ".srt").exists()          # ikinci bölümün altyazısı yok: yarım altyazı yüklenmez
+    Path(k[1]["yol"] + ".srt").write_text("1\n00:00:00,000 --> 00:00:00,500\nKapı açıldı.\n\n2\n00:00:00,500 --> 00:00:01,900\nSon.\n\n", encoding="utf-8")
+    yol = f.film_yap("film_x1", k, True, calistir, [])
+    assert Path(yol + ".srt").read_text(encoding="utf-8") == (
+        "1\n00:00:00,100 --> 00:00:00,950\nIşık söndü.\n\n2\n00:00:01,000 --> 00:00:01,500\nKapı açıldı.\n\n"
+        "3\n00:00:01,500 --> 00:00:02,900\nSon.\n\n")
+    assert f.film_altyazisi([{**k[0], "sure": 3599.95}, k[1]]).split("\n")[5] == "00:59:59,950 --> 01:00:00,450"
+
+
 def test_farkli_kodlanmis_ve_farkli_yonlu_bolum_yeniden_kodlanir(cikti):
     bolum(cikti, "a", "red", 400, sn=2)
     bolum(cikti, "b", "green", 800, boyut="320x180")

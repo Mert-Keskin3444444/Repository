@@ -11,7 +11,7 @@ import { diziBaslat, dizileriOku, diziSurdur, diziYaniti, yasayanBolumler } from
 import { acikSecimler, kazanan, oySay, secimBaslat } from "./etkilesim.js";
 import { bolumler as filmBolumleri, yenisiVar } from "./film.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
-import { ALANLAR, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
 export const SITE_ADRESI = "https://mert-engine-telegram.itiraf814-ed1.workers.dev/site/";
 const OTURUM_SN = 30 * 86400;
@@ -112,7 +112,7 @@ async function durum(o) {
   ]);
   const uretiyor = uretiyorMu(u) && (!h || h.uretim.length > 0); // pod kapandıysa son aşama artık geçerli değil
   return {
-    uretim: uretiyor ? { id: u.id, baslik: u.baslik, asama: u.asama, ts: u.ts, yuzde: yuzde(u.asama) } : null,
+    uretim: uretiyor ? { id: u.id, baslik: u.baslik, asama: asamaYazisi(u), ts: u.ts, yuzde: yuzde(u.asama) } : null,
     kuyruk: kuyruk.map((k) => ({
       id: k.id, baslik: k.baslik || kisa(k.konu, 90), konu: kisa(k.konu, 300), tarz: k.tarz || "", sure: k.sure || 15,
       res: k.cozunurluk || "720p60", yayin: k.yayin_turu || "short", hazir: Boolean(k.hazir_video),

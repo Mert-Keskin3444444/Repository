@@ -248,6 +248,30 @@ test("biten iş süresi, maliyeti ve adresiyle geçmişe düşer; yinelenen bild
   assert.deepEqual(t.json("uretim_gecmis").map((x) => [x.durum, x.dk]), [["yayinda", 21]]);
 });
 
+test("süren üretimin yaklaşık bitiş saati geçmişteki benzerlerinden yazılır", async () => {
+  const saat = (dk) => new Date(Date.now() + (dk + 180) * 60000).toISOString().slice(11, 16);
+  const haber = (b, asama, is_id = "a") => b.bitti({ ilerleme: { is_id, baslik: "B", asama } });
+  const gecmis = [gecmisKaydi("g1", "yayinda", { dk: 50 }), gecmisKaydi("g2", "yayinda", { dk: 70 }), gecmisKaydi("g3", "yayinda", { sure: 60, dk: 500 })];
+  const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a", { sure: 10, cozunurluk: "720p60" }), is("z", { sure: 45 }), is("h", { sure: 10, cozunurluk: "720p60", hazir_video: "/v.mp4" })], uretim_gecmis: gecmis } });
+  const olasi = [saat(60), saat(61)];           // dakika sınırında bir sonraki dakikaya geçebilir
+  await haber(b, "1/2 Görüntü: parça 1/2 bitti");
+  const ilk = b.son().text.match(/yaklaşık bitiş (\d\d:\d\d)/)?.[1];
+  assert.ok(olasi.includes(ilk), b.son().text);
+  b.store.set("uretim_gecmis", "[]");           // tahmin işin başında bir kez yapılır, sonra kaymaz
+  await haber(b, "1/2 60 fps yapılıyor");
+  assert.ok(b.son().text.includes(`60 fps yapılıyor • yaklaşık bitiş ${ilk}`));
+  await b.dokun("/kuyruk");
+  assert.ok(b.son().text.includes(`yaklaşık bitiş ${ilk}`));
+  b.store.set("uretim_durum", JSON.stringify({ ...b.json("uretim_durum"), bitis: Date.now() - 1000 }));
+  await haber(b, "2/2 YouTube'a yükleniyor");
+  assert.doesNotMatch(b.son().text, /yaklaşık bitiş/);      // tutmayan tahmin gösterilmez
+  b.store.set("uretim_gecmis", JSON.stringify(gecmis));
+  for (const id of ["z", "h", "yok"]) {         // benzeri yok, yalnız yükleme, kuyrukta yok
+    await haber(b, "1/2 Görüntü", id);
+    assert.doesNotMatch(b.son().text, /yaklaşık bitiş/, id);
+  }
+});
+
 test("daemon'un bildirim biçimi değişirse geçmiş sessizce boş kalmasın", () => {
   const daemon = readFileSync(new URL("../video/otonom_daemon.py", import.meta.url), "utf8");
   assert.ok(daemon.includes("dk sürdü • ~${est_cost:.2f}"));
