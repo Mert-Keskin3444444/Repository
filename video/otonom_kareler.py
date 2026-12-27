@@ -582,6 +582,27 @@ def tek_orgu(metin: str) -> str:
     return _ORGU.sub(yaz, metin)
 
 
+# "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Aynı söz dururken yanına yazılan "smooth firm skin" az
+# değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). "Young" yirminin altına indiriyor. Yüzü yıpranmış ya da saçı ağarmış yazan
+# kahramana dokunulmaz.
+_ORTA_YAS = re.compile(r"\bin (?:his|her|their) (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
+_YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
+                        r"(?:lined|aged|smooth|firm|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
+
+
+def yas_sayisi(metin: str) -> str:
+    """Otuzlu ve kırklı yaşlardaki kişinin yaşı sayıyla yazılmış metin: "in her forties, tall" -> "of 42 with smooth firm skin, tall". Yalnız çizilen
+    metinde: soruları ve ölçeği çıkaran kod kahramanı kendi tarifinden okur."""
+    def yaz(c: str) -> str:
+        m = _ORTA_YAS.search(c)
+        if not m or _YIPRANMIS.search(c):
+            return c
+        yas = (30 if m["on"].lower() in ("thirties", "30s") else 40) + {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), 2)
+        return f"{c[:m.start()]}of {yas} with smooth firm skin{re.sub(r'^ with ', ', ', c[m.end():])}"
+
+    return re.sub(r"[^.!?]+", lambda m: yaz(m[0]), metin) if _ORTA_YAS.search(metin) else metin
+
+
 def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
@@ -2027,10 +2048,11 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         yan_metin |= {"portre": YAN_PORTRE.format(_kisa_ad(bas), durus), "yer": BOS_YER.format(silinen)}
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
-    kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
+    metinler = ([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
         sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne)
         for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
-        + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()), cihaz)
+        + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()))
+    kodlar = promptlari_kodla([yas_sayisi(m) for m in metinler], cihaz)
     onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
