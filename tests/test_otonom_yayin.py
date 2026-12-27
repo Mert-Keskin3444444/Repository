@@ -317,6 +317,33 @@ def test_gercekci_video_youtube_yapay_zeka_beyaniyla_yuklenir(monkeypatch, stil,
     assert ("Bu video yapay zekâ ile üretildi." in meta[0]["snippet"]["description"]) is gercekci and "yapay zekâ ile üretildi." in meta[0]["snippet"]["description"]
 
 
+@pytest.mark.parametrize("hata", [None, 403])
+def test_turkce_altyazi_ayri_parca_olarak_yuklenir(monkeypatch, tmp_path, hata):
+    v, giden = tmp_path / "v.mp4", []
+    (tmp_path / "v.mp4.srt").write_text("1\n00:00:00,100 --> 00:00:01,000\nIşık söndü.\n\n", encoding="utf-8")
+
+    def istek(url, token, data=None, method="GET", tur="", ek=None, timeout=30):
+        giden.append((url, data, tur))
+        if hata:
+            raise urllib.error.HTTPError(url, hata, "x", {}, io.BytesIO(b'{"error": {"message": "kota"}}'))
+        return _Yanit()
+
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda *a: "VID")
+    monkeypatch.setattr(y, "kapak_uret", lambda *a: False)
+    monkeypatch.setattr(y, "ilk_yorum_at", lambda *a: "")
+    monkeypatch.setattr(y, "_istek", istek)
+    s = y.youtube_yayinla(str(v), y.is_metinleri(YENI), True, False)
+    (url, govde, tur), = giden
+    assert "/upload/youtube/v3/captions?uploadType=multipart" in url
+    # Gövde gerçek bir MIME okuyucusuyla da iki parçadır
+    from email import message_from_bytes
+    p = message_from_bytes(f"Content-Type: {tur}\r\n\r\n".encode() + govde).get_payload()
+    assert json.loads(p[0].get_payload(decode=True))["snippet"] == {"videoId": "VID", "language": "tr", "name": "", "isDraft": False}
+    assert p[1].get_payload(decode=True).decode().rstrip().endswith("Işık söndü.")
+    assert s["ok"] and any("altyazı" in u for u in s["uyarilar"]) is bool(hata)
+
+
 def test_etiketler_youtube_toplam_sinirinda():
     metin = {"baslik": "B", "aciklama": "a", "etiketler": [f"{i}" + "x" * 90 for i in range(8)] + ["kisa"]}
     t = y.youtube_snippet(metin, True)["tags"]

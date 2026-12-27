@@ -208,6 +208,20 @@ def ilk_yorum_at(video_id: str, token: str, metin: str) -> str:
         return _hata_metni(exc)
 
 
+def altyazi_ekle(video_id: str, token: str, srt: bytes) -> str:
+    """Türkçe altyazıyı videoya ayrı parça olarak ekler. Boş dize = başarılı, aksi halde hata metni."""
+    meta = json.dumps({"snippet": {"videoId": video_id, "language": "tr", "name": "", "isDraft": False}}).encode()
+    sinir = b"mert-altyazi-parcasi"
+    govde = (b"--" + sinir + b"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + meta
+             + b"\r\n--" + sinir + b"\r\nContent-Type: application/octet-stream\r\n\r\n" + srt + b"\r\n--" + sinir + b"--\r\n")
+    try:
+        with _istek("https://www.googleapis.com/upload/youtube/v3/captions?uploadType=multipart&part=snippet", token, govde, "POST",
+                    f"multipart/related; boundary={sinir.decode()}"):
+            return ""
+    except Exception as exc:
+        return _hata_metni(exc)
+
+
 def _boyut(yol: str) -> tuple[int, int]:
     cikti = subprocess.check_output(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", yol],
@@ -305,4 +319,9 @@ def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool, yuklen
         hata = ilk_yorum_at(vid, token, metin["ilk_yorum"])
         if hata:
             sonuc["uyarilar"].append(f"ilk yorum atılamadı ({hata})")
+    if os.path.isfile(f"{video}.srt"):
+        with open(f"{video}.srt", "rb") as f:
+            hata = altyazi_ekle(vid, token, f.read())
+        if hata:
+            sonuc["uyarilar"].append(f"altyazı düğmesi için Türkçe altyazı eklenemedi ({hata})")
     return sonuc
