@@ -131,6 +131,19 @@ def test_olmayan_yuz_cizilen_yerde_cizimin_girdisi_kalir(plan):
     assert np.abs(y - g)[190:210, 110:130].max() < 2 < np.abs(o - g)[190:210, 110:130].max() and np.abs(y - o)[:60].max() < 1
 
 
+def test_cizimin_kumu_duz_yere_gecmez(plan):
+    """Büyütme ağı kumu siler: düz gökte onunki, ayrıntılı yerde çizimin gözeneği de kalır."""
+    klasor, _, sahneler = plan
+    resim = np.full((H, W, 3), 120, np.uint8)
+    resim[H // 2:] = np.dstack([_desen(H - H // 2, W, 1.5, 40, 220)] * 3)
+    kum = np.random.default_rng(3).integers(-9, 10, (H, W, 1))
+    _ciz(klasor, sahneler, [(resim + kum).clip(0, 255).astype(np.uint8)] * 15)
+    dk = d.Doku(str(klasor), lambda t: _tensor([resim]))
+    dk.kapali = dict.fromkeys(range(15), [])                # burada benzerliğe bakılmaz
+    y = dk._cizim(0, "cpu")[0].permute(1, 2, 0).numpy()[..., ::-1] * 255 - resim
+    assert np.abs(y[:H // 2 - 20]).max() < 0.5 and 0.4 < np.corrcoef(y[H // 2 + 20:, :, 1].ravel(), kum[H // 2 + 20:].ravel())[0, 1]
+
+
 def test_bulanik_yuz_yeni_sayilmaz(monkeypatch):
     import yuz_netlik
     monkeypatch.setattr(yuz_netlik, "_dosya", lambda *a: "yol")

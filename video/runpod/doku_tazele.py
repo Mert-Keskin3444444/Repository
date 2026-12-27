@@ -5,6 +5,7 @@ Burada her sahneden seçilen birkaç kare klein'e yeniden çizdirilir (aynı yü
 aradaki karelere taşınır. Işık ve renk her karede videonun kendisinden gelir; akışın tutmadığı yer olduğu gibi kalır.
 - Çizimler birbirinden habersiz olursa kumaşın deseni, montun cebi çizimden çizime değişiyordu: her çizimin girdisine önceki çizimin
   taşınmış dokusu konur. Önceki çizimi ikinci örnek resim olarak vermek denendi, önceki karenin kolunu da çizdi.
+- Metinde ten, saç, kumaş sayılmaz: "real skin texture, single hairs" yazınca ejderhanın pullu başı kedi tüyüyle kaplandı.
 - Kareden kareye 8 pikselden hızlı giden el ve yüz burada tutmaz, onu hizli_ciz çizer.
 
 Üç adım: planla (cv2, işlemci) -> ciz (diffusers, kare ortamı) -> Doku.yerine_koy (hd60'ın içinde, büyütülmüş karede).
@@ -23,9 +24,9 @@ from pathlib import Path
 
 import numpy as np
 
-METIN = ("The exact same photograph, with the same people, the same faces and expressions, the same pose, framing, colours and light, but captured "
-         "by a better camera: real skin texture with pores and fine lines, single hairs, the weave of the fabric, the grain of stone, brick and "
-         "wood. Crisp natural film still.")
+METIN = ("The exact same photograph, with the same subjects, the same faces and expressions, the same pose, framing, colours and light, but captured "
+         "by a better camera: every surface keeps exactly the material it already has and shows its true fine texture, down to the smallest natural "
+         "detail. Crisp natural film still.")
 KISA = 720                  # çizimin kısa kenarı; 576'da doku biraz yumuşak kaldı
 ARALIK = (4, 24)            # iki çizim arası en az ve en çok kare
 ORTU = 0.70                 # aradaki her karenin ayrıntılı yerinin en az bu kadarı bir uçtan taşınabilmeli
@@ -376,7 +377,8 @@ class Doku:
         self.kare = len(self.uclar)
 
     def _cizim(self, i: int, cihaz):
-        """Çizim hedef boyda. Ağ kenarı keskin tutar ama gözeneği siler, düz büyütme tersini yapar: ikisinin ortası."""
+        """Çizim hedef boyda. Büyütme ağı kenarı keskin tutar ama gözeneği siler, düz büyütme tersini yapar: ayrıntılı yerde ikisinin ortası.
+        Gök gibi düz yerde ağınki kalır, çizimin film kumu videoya geçmez."""
         import cv2
         import torch.nn.functional as F
         if i not in self.hazir:
@@ -390,7 +392,10 @@ class Doku:
                 o = o * (1 - m) + g * m
             t = _tensor(o.round().astype(np.uint8)[..., ::-1], cihaz)
             y = self.buyut(t).float()
-            self.hazir[i] = ((y + F.interpolate(t, size=y.shape[2:], mode="bicubic", align_corners=False)) / 2).clamp(0, 1)
+            p, o = _parlaklik(y), min(y.shape[2:]) / 1080
+            ayrinti = _bul((p - _bul(p, 2 * o)).abs(), 4 * o) * 255
+            kum = F.interpolate(t, size=y.shape[2:], mode="bicubic", align_corners=False) - y
+            self.hazir[i] = (y + kum * ((ayrinti - 0.6) / 1.8).clamp(0, 1) / 2).clamp(0, 1)
         return self.hazir[i].to(cihaz)
 
     def yerine_koy(self, y, ilk: int):
