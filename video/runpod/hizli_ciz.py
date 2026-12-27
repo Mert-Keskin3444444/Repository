@@ -8,7 +8,7 @@ ağları (hareket_netlik) olmayan parmağı geri getiremez; DSTNet+'ın beş eğ
 - Metinde ne kişi ne eşya anlatılır: "gray beard" yazınca yumruk sakallı bir başa döndü.
 Çizim, girdisiyle geniş ölçekte örtüşmüyorsa ya da olmayan bir yüz getirdiyse atılır, o yer eskisi gibi kalır.
 
-Üç adım, iki ortam: planla (cv2) -> ciz (diffusers, kare ortamı) -> hareket_netlik.netlestir(yamalar=klasör) içinde uygula (cv2).
+Üç adım, iki ortam: planla (cv2) -> ciz (diffusers, kare ortamı; doku_tazele ile aynı model yüklemesinde) -> hareket_netlik.netlestir(yamalar=klasör) içinde uygula (cv2).
 """
 from __future__ import annotations
 
@@ -274,15 +274,15 @@ def planla(video: str, klasor: str, kesmeler=()) -> int:
 
 
 # --- 2: çizer (kare ortamı) ---
-def _metin_kodu(k, cihaz: str):
+def metin_kodu(k, cihaz: str, metin: str = METIN):
     """Metin hiç değişmez: kodu bir kez hesaplanıp saklanır, metin modelinin yüklenmesi her videoda beklenmez."""
     import torch
-    iz = hashlib.sha1(f"{k.MODEL} {k.MODEL_SURUM} {METIN}".encode()).hexdigest()[:12]
+    iz = hashlib.sha1(f"{k.MODEL} {k.MODEL_SURUM} {metin}".encode()).hexdigest()[:12]
     yol = Path(os.environ.get("MERT_YUZ_KLASOR", "/workspace/loras"), f"hizli_ciz_{iz}.pt")
     try:
         return torch.load(yol, weights_only=True)
     except (OSError, RuntimeError, ValueError, EOFError, pickle.UnpicklingError):
-        kod = k.promptlari_kodla([METIN], cihaz)[0]
+        kod = k.promptlari_kodla([metin], cihaz)[0]
     try:
         yol.parent.mkdir(parents=True, exist_ok=True)
         torch.save(kod, f"{yol}.{os.getpid()}")
@@ -294,8 +294,8 @@ def _metin_kodu(k, cihaz: str):
     return kod
 
 
-def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE) -> tuple[int, int]:
-    """(çizilen bölüm, süreye sığmayan bölüm). Süre modelin yüklenmesinden sonra sayılır; yarım bölüm bırakılmaz."""
+def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tuple[int, int]:
+    """(çizilen bölüm, süreye sığmayan bölüm). Süre modelin yüklenmesinden sonra sayılır; yarım bölüm bırakılmaz. boru: yüklü model."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from PIL import Image
 
@@ -303,8 +303,8 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE) -> tuple[int, int]
     bolumler = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8"))
     if not bolumler:
         return 0, 0
-    kod = _metin_kodu(k, cihaz)
-    boru, bas, cizilen, atlanan, resim = k.cizici_yukle(cihaz), time.time(), 0, 0, 0
+    kod = metin_kodu(k, cihaz)
+    boru, bas, cizilen, atlanan, resim = boru or k.cizici_yukle(cihaz), time.time(), 0, 0, 0
     for p in bolumler:
         gecen = time.time() - bas
         if resim and gecen * (1 + len(p["resimler"]) / resim) > sure:
@@ -432,13 +432,9 @@ def uygula(kare, yamalar_):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    a.add_argument("adim", choices=["planla", "ciz"])
+    a.add_argument("adim", choices=["planla"])
     a.add_argument("--klasor", required=True)
-    a.add_argument("--video")
+    a.add_argument("--video", required=True)
     a.add_argument("--kesmeler", default="")
     a = a.parse_args()
-    if a.adim == "planla":
-        print(f"HIZLI_KARE={planla(a.video, a.klasor, [int(k) for k in a.kesmeler.split(',') if k.strip()])}", flush=True)
-    else:
-        cizilen, atlanan = ciz(a.klasor)
-        print(f"HIZLI_CIZIM={cizilen},{atlanan}", flush=True)
+    print(f"HIZLI_KARE={planla(a.video, a.klasor, [int(k) for k in a.kesmeler.split(',') if k.strip()])}", flush=True)

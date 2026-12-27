@@ -156,6 +156,30 @@ def test_yeniden_cizilen_yerlerin_klasoru_netlestirmeye_gecer(tmp_path):
         assert r.returncode == 0 and beklenen in r.stdout, r.stdout[-2000:] + r.stderr[-2000:]
 
 
+def test_cizilen_doku_buyutulmus_kareye_islenir_bozuk_plan_videoyu_dusurmez(tmp_path):
+    import cv2
+    import numpy as np
+    sys.path.insert(0, str(RUNPOD))
+    import doku_tazele
+    giris, plan = tmp_path / "x.mp4", tmp_path / "plan"
+    _kaynak(giris, n=6, ses=False)
+    assert doku_tazele.planla(str(giris), str(plan)) >= 2
+    desen = (np.random.default_rng(0).normal(0, 1, (720, 1280, 1)) * 40).astype(int)
+    for g in plan.glob("g_*.png"):
+        cv2.imwrite(str(plan / g.name.replace("g_", "o_")), (cv2.imread(str(g)) + desen).clip(0, 255).astype(np.uint8))
+    (tmp_path / "bozuk").mkdir()
+    ince = {}
+    for ad, beklenen in (("plan", "DOKU=6"), ("bozuk", "DOKU=-1")):
+        cikis = tmp_path / f"{ad}.mp4"
+        r = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(RUNPOD)!r}); import doku_tazele; doku_tazele.yeni_yuz_bulan = lambda: None\n" + _SAHTE,
+                            "--video", str(giris), "--out", str(cikis), "--hedef", "720p", "--fps", "24", "--doku", str(tmp_path / ad)],
+                           capture_output=True, text=True, cwd=tmp_path, timeout=600)
+        assert r.returncode == 0 and beklenen in r.stdout[-700:], r.stdout[-2000:] + r.stderr[-2000:]
+        k = cv2.VideoCapture(str(cikis)).read()[1].astype(np.float32)
+        ince[ad] = float(np.abs(k - cv2.GaussianBlur(k, (0, 0), 2)).mean())
+    assert ince["plan"] > 1.5 * ince["bozuk"]
+
+
 def test_netlestirilen_etiketsiz_kopya_once_rife_giderse_rengi_kaymaz(tmp_path):
     """Kopya etiketsiz RGB'dir: büyütmeden önceki RIFE'a asıl videonun matrisi verilmezse kareler koyulaşıp yeşile kayar."""
     (tmp_path / "sahte").mkdir()

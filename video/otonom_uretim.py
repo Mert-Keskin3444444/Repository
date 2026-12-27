@@ -380,22 +380,43 @@ def hareket_netlik_acik() -> bool:
     return os.environ.get("MERT_HAREKET_NET", "1") != "0"
 
 
-def hizli_yerleri_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=()) -> str:
-    """Hareketten lekeye dönen eli ve yüzü kare çizen modele yeniden çizdirir (runpod/hizli_ciz.py). Çizimlerin klasörü; çizilen yoksa boş."""
-    yer, betik = os.path.join(klasor, "hizli"), str(KOK / "runpod/hizli_ciz.py")
+def doku_acik() -> bool:
+    return os.environ.get("MERT_DOKU", "1") != "0"
+
+
+def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: bool = True) -> list[str]:
+    """Kare çizen modele yeniden çizdirir: hareketten lekeye dönen el ve yüz (runpod/hizli_ciz.py), gerçek ten ve kumaş dokusu için her sahneden
+    birkaç kare (runpod/doku_tazele.py). hd60'a verilecek seçenekler; çizilen yoksa boş. Planlar işlemcide aynı anda çıkar, model bir kez yüklenir."""
     bulan, cizen = next((p for p in GPU_PYTHONLARI if os.path.exists(p)), None), os.path.join(GORSEL_ENV, "bin/python")
-    shutil.rmtree(yer, ignore_errors=True)
-    if os.environ.get("MERT_HIZLI_CIZ", "1") == "0" or not bulan or not os.path.exists(cizen):
-        return ""
-    rc, cikti = calistir([bulan, betik, "planla", "--video", kaynak, "--klasor", yer, "--kesmeler", ",".join(map(str, kesmeler))], 300, None)
-    if rc == 0:
-        if not re.search(r"HIZLI_KARE=[1-9]", cikti):
-            return ""
-        rc, cikti = calistir([cizen, betik, "ciz", "--klasor", yer], 600, HF_ORTAM)
-    if rc != 0:
-        notlar.append(f"DİKKAT: en hızlı yerler yeniden çizilemedi: {cikti[-120:]}")
-        return ""
-    return yer
+    isler = {"hizli": os.environ.get("MERT_HIZLI_CIZ", "1") != "0" and hareket_netlik_acik(), "doku": doku and doku_acik()}
+    yerler = {ad: os.path.join(klasor, ad) for ad in isler}
+    for yer in yerler.values():
+        shutil.rmtree(yer, ignore_errors=True)
+    if not bulan or not os.path.exists(cizen):
+        return []
+    betikler = {"hizli": str(KOK / "runpod/hizli_ciz.py"), "doku": str(KOK / "runpod/doku_tazele.py")}
+    ne = {"hizli": "en hızlı yerler yeniden çizilemedi", "doku": "ten ve kumaş dokusu tazelenemedi"}
+
+    def planla(ad: str) -> bool:
+        rc, cikti = calistir([bulan, betikler[ad], "planla", "--video", kaynak, "--klasor", yerler[ad], "--kesmeler", ",".join(map(str, kesmeler))], 900, None)
+        if rc:
+            notlar.append(f"DİKKAT: {ne[ad]}: {cikti[-120:]}")
+        return rc == 0 and bool(re.search(r"_KARE=[1-9]", cikti))
+    with ThreadPoolExecutor(2) as havuz:
+        acik = [ad for ad, x in isler.items() if x]
+        var = [ad for ad, x in zip(acik, havuz.map(planla, acik)) if x]
+    if not var:
+        return []
+    rc, cikti = calistir([cizen, betikler["doku"], "ciz", *(["--hizli", yerler["hizli"]] if "hizli" in var else []),
+                          *(["--klasor", yerler["doku"]] if "doku" in var else [])], 3600, HF_ORTAM)
+    secenek = {"hizli": "--hizli-yama", "doku": "--doku"}
+    cizilen = {ad: re.search(rf"{ad.upper()}_CIZIM=([1-9]\d*),(\d+)", cikti) for ad in var} if rc == 0 else {}
+    for ad in var:
+        if not cizilen.get(ad):
+            notlar.append(f"DİKKAT: {ne[ad]}: {cikti[-120:]}")
+    if (m := cizilen.get("doku")) and int(m[2]):
+        notlar.append(f"doku tazeleme: süreye sığmayan {m[2]} sahne olduğu gibi")
+    return [x for ad in var if cizilen.get(ad) for x in (secenek[ad], yerler[ad])]
 
 
 # Bu dosya son_kodla'da bir kez daha kodlanır, boyu önemsizdir. crf 16 iken son videodan ~1 dB götürüyordu (24 Aralık, aynı son boyut)
@@ -416,8 +437,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
     adaylar = []
     if buyut:
         _buyutme_hazirla(coz, calistir, notlar)
-        hizli = hizli_yerleri_ciz(kaynak, klasor, calistir, notlar, kesmeler) if "--hareket-net" in netlik else ""
-        netlik += ["--hizli-yama", hizli] if hizli else []
+        netlik += yeniden_ciz(kaynak, klasor, calistir, notlar, kesmeler, coz != "4k") if gercekci else []
         adaylar += [(f"ESRGAN+RIFE {coz}", [py, str(KOK / "runpod/hd60.py"), "--video", kaynak, "--hedef", coz,
                                             "--fps", str(FPS), "--crf", ARA_CRF[coz], *kes, *netlik, "--out", out]) for py in pyler]
     adaylar += [("RIFE", [py, str(KOK / "runpod/rife_interp.py"), "--video", kaynak, "--fps", str(FPS), "--crf", "10",
@@ -438,6 +458,8 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
             if m and int(m[1]) > 0 and (c := Path(klasor, "hizli", "sonuc.json")).is_file():       # netleştirme düştüyse çizim de konmadı
                 c = json.loads(c.read_text(encoding="utf-8"))
                 notlar.append(f"en hızlı yerler yeniden çizildi: {c['kare']} kare" + (f" (tutmayan {c['atilan']} çizim atıldı)" if c["atilan"] else ""))
+            if m := re.search(r"\bDOKU=(-?\d+)", cikti):
+                notlar.append(f"ten ve kumaş dokusu tazelendi: {m[1]} kare" if int(m[1]) >= 0 else "DİKKAT: doku tazeleme çalışmadı")
             return out
         hatalar.append(f"{ad}: {cikti[-120:]}")
     notlar.append("RIFE kullanılamadı (" + " / ".join(hatalar)[-300:] + ")")
