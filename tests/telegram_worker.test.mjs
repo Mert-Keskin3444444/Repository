@@ -3443,6 +3443,26 @@ test("hazırlıkta dolan hakkın sebebi izde görünür, hesap numarası görün
   assert.doesNotMatch(havuz(b).son, /org_/);
 });
 
+test("hazırlıkta beklenen hak bir daha dolu çıkarsa bir kez daha beklenir, üçüncüde sıradaki modele geçilir", async () => {
+  const dene = async (kac) => {
+    const b = hazirKur();
+    const asil = globalThis.fetch;
+    const cizen = [];
+    globalThis.fetch = async (url, init) => {
+      const g = String(url).includes("groq.com") && JSON.parse(init.body);
+      if (!g || !g.messages[1].content.includes("görsel stil")) return asil(url, init);
+      cizen.push(g.model.split("/").at(-1));
+      return cizen.length <= kac ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init);
+    };
+    await zaman(b);
+    assert.equal(havuz(b).liste.length, 1);
+    return cizen;
+  };
+  const [guclu, yedek] = ["gpt-oss-120b", "qwen3.8-27b"];
+  assert.deepEqual(await dene(2), [guclu, guclu, guclu]);
+  assert.deepEqual(await dene(3), [guclu, guclu, guclu, yedek]);
+});
+
 test("dışarıda geçen \"corridor of trees\" ve \"toward the attic hatch\" iç mekân sayılmaz; tarif zamire inerken cümle bozulmaz", async () => {
   const K = "a tall gaunt man in his late forties with pale blue eyes, short grey hair, a heavy navy blue raincoat and brown leather boots";
   const yaz = async (cumle) => {

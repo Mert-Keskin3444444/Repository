@@ -279,7 +279,7 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
   const enCok = Math.min(maxTokens, 7900 - Math.ceil((system.length + user.length) / 2.9));
   const sabirli = butce > SABIR_MS;
   const sira = modeller.filter((m) => !m.startsWith("@cf/") || env.AI);
-  const beklenen = new Set();
+  const beklenen = {};
   for (let model = sira.shift(); model; model = sira.shift()) {
     const kalan = bitis - Date.now();
     if (kalan < 2000 || env.DIS_ISTEK?.n >= DIS_ISTEK_SINIRI) break;
@@ -299,8 +299,9 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
         reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
         // Cloudflare yavaşladığı gün, beklemeye tahammülü olmayan işte sıradaki modele de süre kalsın.
       }, Math.min(sabirli ? 150000 : 14000, model.startsWith("@cf/") && sira.length && !sabirli ? kalan * 0.6 : kalan));
-      if (dolu && sabirli && !beklenen.has(model) && bekle <= 65 && kalan > 70000) {
-        beklenen.add(model);
+      // Groq aynı isteği ikinci sayışta daha büyük buluyor: canlıda 4 sn beklenip 37 token'la yine reddedildi, görüntüyü yedek model yazdı.
+      if (dolu && sabirli && (beklenen[model] || 0) < 2 && bekle <= 65 && kalan > 70000) {
+        beklenen[model] = (beklenen[model] || 0) + 1;
         yaz(`${hata}, ${Math.ceil(bekle || 60)}sn beklendi`);
         sira.unshift(model);
         await uyu((bekle || 60) * 1000);
