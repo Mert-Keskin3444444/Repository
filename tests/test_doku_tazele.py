@@ -46,9 +46,10 @@ def _gri(kareler):
 def test_duran_sahnede_az_degisen_sahnede_cok_kare_secilir():
     duran = d.sahne_plani(*_gri(_sahne(49, 0)))
     kayan = d.sahne_plani(*_gri(_sahne(49, 2)))
-    baska = d.sahne_plani(*_gri([np.dstack([_desen(H, W, 3, 30, 220, i)] * 3).astype(np.uint8) for i in range(13)]))
+    baska = d.sahne_plani(*_gri([np.dstack([_desen(H, W, 3, 30, 220, i)] * 3).astype(np.uint8) for i in range(15)]))
     assert duran == kayan == [0, 24, 48]
-    assert baska == [0, 4, 8, 12]               # her kare başka: en sık aralık
+    assert d.sahne_plani(*_gri(_sahne(51, 0))) == [0, 24, 50]       # son iki kare için ayrı çizim yapılmaz
+    assert baska == [0, 4, 8, 14]               # her kare başka: en sık aralık
     assert d.sahne_plani([np.zeros((H, W), np.uint8)], [None], [None]) == [0]
 
 

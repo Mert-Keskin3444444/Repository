@@ -101,13 +101,15 @@ def sahne_plani(gri, geri, ileri, ortu: float = ORTU) -> list[int]:
     secilen = [0]
     while secilen[-1] < son:
         a = secilen[-1]
-        c = min(a + ARALIK[1], son)
+        c = son if son - a < sum(ARALIK) else a + ARALIK[1]
         sag = {i: guven for i, _, guven in _zincir(kucuk, geri, a, c, False)}
         while c > a + ARALIK[0]:
             if min(float((np.maximum(sag[i], guven) * ayrinti[i]).sum() / ayrinti[i].sum())
                    for i, _, guven in _zincir(kucuk, ileri, c, a + 1, False)) >= ortu:
                 break
             c = max(a + ARALIK[0], a + int((c - a) * 0.7))
+        if 0 < son - c < ARALIK[0]:                           # sahnenin sonunda birkaç kare için ayrı çizim yapılmaz
+            c = son if son - a < 2 * ARALIK[0] else son - ARALIK[0]
         secilen.append(c)
     return secilen
 
