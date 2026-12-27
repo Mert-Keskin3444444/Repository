@@ -957,6 +957,25 @@ def test_cogul_ikinci_kisi_ve_robotlar_kalabalikta_dogru_anilir():
     assert k._kalabalik("Robots march past him.", bas)[1] == "other robots"
 
 
+@pytest.mark.parametrize("cumle,kimler", [
+    ("Dark bodies crowd behind it.", "other penguins"), ("Warm breath of the crowd rises and snow melts.", "other penguins"),
+    ("Penguins crowd the ridge.", "other penguins"), ("Tourists watch it from the ship.", "other people"), ("Ice blocks crowd the shore.", "")])
+def test_hayvanin_kalabaligi_kendi_surusudur(cumle, kimler):
+    # Penguen filminde "dark bodies crowd behind" kareye "many other people" yazdırıyordu (26 Aralık denemesi)
+    bas = "An adult emperor penguin, sleek black head. A plain of sea ice. The dense huddle of penguins lies on the left."
+    assert k._kalabalik(cumle, bas) == ((cumle, kimler) if kimler else ("", ""))
+
+
+@pytest.mark.parametrize("cumle,var", [
+    ("Boats crowd the harbor behind him.", False), ("Curious faces crowd around him.", True), ("Dark bodies crowd behind him.", True),
+    ("Fishermen crowd the pier around him.", True), ("The glass crowd rises.", True), ("The crowd behind him cheers.", True)])
+def test_crowd_fiilse_kalabalik_canlilardan_anlasilir(cumle, var):
+    assert k._kalabalik(cumle, f"{KAHRAMAN}. {DUNYA}.") == ((cumle, "other people") if var else ("", ""))
+    # Pazarda koşan tilkinin çevresindeki kalabalık insandır
+    tilki = "A small red fox, bushy tail. A busy market street with stalls."
+    assert k._kalabalik("It runs through the crowd.", tilki)[1] == "other people" and k._kalabalik("Dark bodies crowd behind.", tilki) == ("", "")
+
+
 def test_kalabalik_sahnesinin_cercevesi():
     bas = f"{KAHRAMAN}. {DUNYA}."
     omuz = k.sahne_promptu(bas, "Soldiers jump aside. Over-the-shoulder shot, 35mm.", f"{STIL}.")
@@ -1059,6 +1078,56 @@ def test_suya_gomulu_olmayan_sahnenin_kadraji_degismez(olay):
 def test_tutma_yalniz_fiilden_anlasilir(cumle, tutar):
     # "drag\w*" ejderhayı da tutuyordu: her ejderha yakın planına "holding things only with its jaws" ekleniyordu
     assert bool(k.TUTUS.search(cumle)) is tutar
+
+
+@pytest.mark.parametrize("olay, tutar", [
+    ("It drags the wire over the rail, head low.", True), ("It lifts the brass key to the lamp.", True), ("The owl carries the letter up the stairs.", True),
+    ("It holds the lantern in its beak.", True), ("Claws digging into the ice, it pulls the rope.", True),
+    ("The camera slowly pulls back over the pass.", False), ("It lifts its left wing toward the horizon.", False), ("Its talons grip the slick stone.", False),
+    ("It snatches the boy with its talons, pulling him close.", False), ("It rocks from foot to foot, keeping the chick lifted off the ice.", False),
+    ("It drags itself out of the water.", False), ("It holds still in the wind.", False), ("It carries the chick on its feet.", False)])
+def test_agzinda_bir_sey_olmayan_hayvana_gagasiyla_tutar_yazilmaz(olay, tutar):
+    # Ayaklarında yavru taşıyan penguene "holding things only with its beak" yazılıyordu (26 Aralık denemesi)
+    p = k.sahne_promptu("An adult eagle with brown feathers. A stone ridge.", f"{olay} Close-up of the face, 85mm.", "Moody look.")
+    assert ("holding things only with its beak" in p) is tutar
+
+
+def test_yakin_planda_terlik_ve_takunya_yazilmaz():
+    bas = "A boy of twelve with short black hair, wearing a wool vest over a cotton shirt, baggy brown trousers, worn leather slippers, and one turquoise sash."
+    p = k.sahne_promptu(f"{bas} A steep narrow street.", "He shouts. Close-up of the face, 85mm.", "Moody look.")
+    assert "slippers" not in p and "trousers" not in p and "wool vest" in p and "turquoise sash" in p
+
+
+MUTFAK = "A warm kitchen counter of worn oak, sugar cubes and a tall copper kettle. Soft morning light."
+
+
+@pytest.mark.parametrize("tarif, cumle", [
+    ("A finger-high baker in his fifties with a round belly.", "tabletop level: the baker is a tiny person only as tall as a finger, and the everyday objects around him are huge and tower far above his head."),
+    ("A girl, 12 cm tall, with red hair.", "the girl is a tiny person only as tall as a finger, and the everyday objects around her"),
+    ("A thumb-high clockmaker with a grey beard.", "only as tall as a thumb, and the everyday objects around them are huge and tower far above their head."),
+    ("Two finger-high brothers with red caps.", "the brothers are tiny people only as tall as a finger, and the everyday objects around them"),
+    ("A palm-sized round robot with one amber eye.", "the robot is tiny, only as tall as a hand, and the everyday objects around it"),
+    ("A woman no taller than a teacup, wearing a blue dress.", "only as tall as a teacup"),
+    # Ölçü başka bir şeyin: yara izi, eldeki fener, küpe; normal boylu insan
+    ("A man in his forties with a finger-long scar.", ""), ("A boy of ten holding a thumb-sized lantern.", ""), ("A man 180 cm tall.", ""),
+    ("A woman in her sixties with cup-sized earrings.", ""), ("A boy of twelve with short black hair.", "")])
+def test_parmak_boyundaki_kahraman_esyalardan_kucuk_cizilir(tarif, cumle):
+    # Parmak boyundaki fırıncı, fincanın yanında normal boyda bir adam gibi çizildi (26 Aralık denemesi)
+    stil = "Macro miniature diorama look, soft studio light."
+    ana = k.ana_prompt(f"{tarif} {MUTFAK}", ["He runs."], stil)
+    assert ana.startswith("Macro photograph taken from") is bool(cumle) and cumle in ana
+    kosu = k.sahne_promptu(f"{tarif} {MUTFAK}", "He runs across the counter. Wide full-body shot, 28mm lens.", stil)
+    assert kosu.startswith("Macro photograph taken from") is bool(cumle) and cumle in kosu and len(kosu) <= k.PROMPT_HARF
+
+
+def test_olcek_cumlesi_yuz_planinda_ve_kendi_boyundaki_yerde_yazilmaz():
+    stil, firinci = "Macro miniature diorama look, soft studio light.", "A finger-high baker in his fifties with a round belly."
+    yok = [k.sahne_promptu(f"{firinci} {MUTFAK}", "He gasps. Close-up of the face, 85mm.", stil),
+           k.sahne_promptu(f"{firinci} {MUTFAK}", "Coffee spreads. Macro insert shot of the coffee edge.", stil),
+           k.sahne_promptu(firinci, "Inside the matchbox bakery, red walls. He kneads. Medium shot.", stil, k.YER_KIMLIK),
+           k.ana_prompt(f"{firinci} A miniature village of clay houses.", ["He runs."], stil)]
+    assert not [x for x in yok if "Macro photograph taken from" in x]
+    assert "ground level" in k.ana_prompt("A thumb-sized knight in silver armor. A mossy forest floor.", ["He runs."], stil)
 
 
 def test_ejderhanin_durusu_yazilmaz():
@@ -1265,7 +1334,10 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     ("The mirror is spiderwebbed with fine cracks.", "The mirror is covered with fine cracks."),
     ("Cracks spread like a spiderweb across the visor.", "Cracks spread across the visor."),
     ("A spider crawls out of the crack.",) * 2, ("A spiderweb hangs in the corner of the cracked window.",) * 2,
-    ("an old spiderweb, cracked glass",) * 2, ("The spider in the crack moves toward him.",) * 2])
+    ("an old spiderweb, cracked glass",) * 2, ("The spider in the crack moves toward him.",) * 2,
+    ("the huddle fills the middle, the ice cliff stands darker behind.", "the huddle fills the middle, the ice cliff stands behind."),
+    ("The towers rise slightly paler in the distance.", "The towers rise in the distance."),
+    ("The sky grows darker behind the tower.",) * 2, ("One side of the door stands darker than the other.",) * 2])
 def test_camdaki_catlak_orumcek_agi_cizilmez(metin, beklenen):
     """"A large, jagged spiderweb crack across the pane" diyen fenerin camına gerçek örümcek ağı çizildi (26 Aralık)."""
     assert k.benzetmesiz(metin) == beklenen
@@ -1437,3 +1509,40 @@ def test_sonraki_an_kareye_girmez_klipte_kalir(tmp_path, monkeypatch):
     k.kareleri_uret(S, 32, 32, 1, 1, str(tmp_path), "cpu")
     assert any("close-up of his hand gripping the wallet." in p for p in promptlar) and not any("toward the exit" in p for p in promptlar)
     assert "walks toward the exit" in otonom_hareket.hareket_metni(S)[S[0]]
+
+
+SAHMERAN = ("A woman-headed serpent queen the length of a rowing boat, calm oval human face, long black braided hair, and from the shoulders down one thick "
+            "snake body covered in emerald scales, a red coral pendant at the throat.")
+
+
+def test_yari_insan_kahramanin_iki_yarisi_tek_beden_diye_basta_yazilir():
+    """Şahmeran'ın yanına oduncu girince yılan bedeni düştü: üç karede oduncunun pantolonu ve bacaklarıyla çizildi. Bu cümleyle aynı tohumda düzeldi (26 Aralık)."""
+    bas = f"{SAHMERAN} A limestone cavern with a pale sand floor."
+    oduncu = "the young woodcutter, a thin man of twenty, a beige linen shirt, brown wool trousers"
+    genis = k.sahne_promptu(bas, "She glides across the sand toward the young woodcutter. Wide full-body shot, 28mm lens.", "Film look.", ikinci=oduncu)
+    ilk = k._cumleler(genis)[0]
+    assert ilk.startswith("The main character is one single creature with a human head and face, and from the shoulders down one thick snake body covered in emerald scales")
+    # Bel üstü çekimde giysi ve bacak yalnız bu ek cümleyle oduncuda kaldı
+    assert k._cumleler(genis)[1] == "Only the young woodcutter wears clothes and walks on two legs."
+    assert k._cumleler(k.sahne_promptu(bas, "She lifts the young woodcutter. Waist-up medium shot.", "Film look.", ikinci=oduncu))[:2] == k._cumleler(genis)[:2]
+    assert "single creature" not in k.sahne_promptu(bas, "She lowers her face to the bowl. Close-up of the face, 85mm lens.", "Film look.")
+    assert k.melez_beden(bas.replace("a red coral", "a linen tunic, a red coral"), oduncu).endswith("Only the young woodcutter walks on two legs.")
+    assert "Only" not in k.melez_beden(bas, "the grey wolf, a lean wolf with a torn ear") and "Only" not in k.melez_beden(bas)
+    assert "every limb" not in genis and "anatomically correct" not in genis and "built exactly as described" in genis
+    assert "single creature" not in k.ana_prompt(bas, ["She glides."], "Film look.") and k.ANATOMI in k.ana_prompt(bas, ["She glides."], "Film look.")
+    import otonom_denetci as d
+    assert not [s for s in d.sahne_sorulari(bas, "She glides across the sand. Wide full-body shot, 28mm lens.") if s[0] in ("ayak", "el", "kisi")]
+    yuz = k.sahne_promptu(bas, "She lowers her face toward the bowl. Close-up of the face, 85mm lens.", "Film look.")
+    assert "single creature" not in yuz
+
+
+@pytest.mark.parametrize("tarif,parca", [
+    ("A mermaid in her twenties, long copper hair, and from the waist down a long silver fish tail with a wide fin.", "a human head, arms and chest, and from the waist down a long silver fish tail with a wide fin"),
+    ("A young mermaid, long wet black hair, a shell necklace and one shimmering turquoise fish tail with a torn fin.", "from the waist down one shimmering turquoise fish tail"),
+    ("A centaur in his forties with a grey beard, from the waist down the body of a chestnut horse with four legs.", "from the waist down the body of a chestnut horse with four legs"),
+    ("A dancer in her twenties, from the waist down a long red skirt.", ""), ("A red dragon with a long spiked tail.", ""), ("A small tin robot with a fish tail.", ""),
+    ("A fox with one bushy tail.", ""), ("A woman in her thirties carrying a fish tail in a basket.", ""), ("An old fisherman with a grey beard and a yellow coat.", ""),
+])
+def test_yari_insan_taninir_giysi_ve_hayvan_kuyrugu_karismaz(tarif, parca):
+    beden = k.melez_beden(tarif)
+    assert (parca in beden) if parca else beden == ""

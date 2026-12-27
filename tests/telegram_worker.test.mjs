@@ -2176,6 +2176,16 @@ test("suda yürüyenin derinliği yalnız sulu hikâyede istenir, ara plan ayrı
   for (const konu of ["çırak duvardaki gölgenin peşine düşer", "dedektif suçluyu susarak izler", "Selin tepede kapıyı arar", "aşçı sandalyenin altına bakar", "doktor derecesine bakar"]) assert.doesNotMatch(await istekler(konu), /Waist-deep/, konu);
 });
 
+test("minyatür filmde yazar kahramanın boyunu tarifin başına yazar, başka tarzda istenmez", async () => {
+  const istek = async (tarz) => {
+    const b = kur({ groq: () => ({ ...paket(3), tarz }) });
+    await b.dokun("/uret fırıncı un çuvalını taşır");
+    return b.kayit.groq[1].messages[1].content;
+  };
+  assert.match(await istek("mini"), /"karakter" boyuyla başlar \("A finger-high baker in his fifties/);
+  assert.doesNotMatch(await istek("duygu"), /finger-high/);
+});
+
 test("yazara verilen çözülmüş örnek seçili sese, ses seçilmediyse tarza göredir; her örnek kendi sesinin süresine sığar", async () => {
   const istek = async (kv) => {
     const b = kur({ groq: () => paket(3), kv });
@@ -3369,6 +3379,30 @@ test("merdivende geçen ilk sahne kendi yerini taşır; dünyada olmayan yapı h
   const salon = await calistir("Inside the wide marble staircase of the opera house", "He runs down the wide marble staircase.");
   assert.match(salon.is.sahne_promptlari[0], /\. Inside the wide marble staircase of the opera house/);
   assert.match((await calistir("Inside the small round lantern room", "He pushes the heavy oak door shut.")).is.sahne_promptlari[0], /lighthouse cottage/);
+});
+
+test("başka bir yerin içinde açılan film o yerde başlar: ilk sahnenin eşyaları yalnız yazılan yerdeyse yer okunur", async () => {
+  // Altı yeni senaryonun denemesi (26 Aralık): fidanı seradaki tepsiden alan kadın Mars ovasının ortasında çizildi.
+  const OVA = "A flat rust-red Martian plain with low dark rocks and wind ripples in the dust, the white dome greenhouse lies on the left, the squat metal capsule stands on the right, late afternoon under a butterscotch sky";
+  const SERA = "Inside the dome greenhouse, curved white ribs, empty planting trays and hanging teal lamps";
+  const calistir = (yer, cumle, otekiler = "") => uret((p) => {
+    p.karakter = "A woman in her 30s with short copper-red hair, a fitted white pressure suit, thick grey gloves and heavy black boots";
+    p.dunya = OVA;
+    p.sahneler = [1, 2, 3].map((i) => ({ ...p.sahneler[i - 1], yer: i > 1 ? otekiler : yer, prompt: p.sahneler[i - 1].prompt.replaceAll("It walks", "She walks") }));
+    p.sahneler[0].prompt = `${cumle} ${p.sahneler[0].prompt}`;
+  });
+  const TEPSI = "She lifts the glass jar out of the last planting tray, both gloves wrapped around it.";
+  const a = await calistir(SERA, TEPSI);
+  assert.match(a.is.sahne_promptlari[0], /\. Inside the dome greenhouse, curved white ribs[^.]*\. She lifts/);
+  assert.doesNotMatch(a.is.sahne_promptlari[0], /Martian plain/);
+  for (const i of [1, 2]) assert.match(a.is.sahne_promptlari[i], /Martian plain/);
+  // Sahne dışarıdaki şeyleri anıyorsa, "Elsewhere" yazıldıysa ya da ana mekânda en az iki sahne kalmıyorsa film ana mekânda açılır.
+  for (const [yer, cumle, otekiler] of [
+    [SERA, "She runs over the low rocks toward the capsule through streaming dust, an empty planting tray in her hands."],
+    [SERA.replace("Inside", "Elsewhere, in"), TEPSI],
+    [SERA, TEPSI, "Inside the padded capsule cabin with one round window"],
+    [SERA, "She pulls the door shut behind her."],
+  ]) assert.match((await calistir(yer, cumle, otekiler)).is.sahne_promptlari[0], /Martian plain/, cumle);
 });
 
 test("ilk sahnedeki yer kusuru dunya'dan giderilir: o sahnenin yer alanı okunmaz", async () => {
