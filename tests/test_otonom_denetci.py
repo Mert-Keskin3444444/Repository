@@ -1131,3 +1131,13 @@ def test_adinda_insan_gecen_esya_kisi_sayimini_kapatmaz(yer, sorulur):
     bas = f"A tall man in his forties with short grey hair, wearing a blue coat. A long hallway. {yer}"
     assert any(q[0] == "kisi" for q in d.sahne_sorulari(bas, "He runs. Wide full-body shot.")) == sorulur
     assert any(q[0] == "kisi" for q in d.sahne_sorulari(bas.replace(yer, ""), "He winds the grandfather clock. Medium shot."))
+
+
+@pytest.mark.parametrize("kahraman, olay, sorulur", [
+    ("male, mid-30s, 180 cm, lean build, short dark hair, wears a worn grey work shirt", "The man reaches for his wallet.", True),
+    ("A fish seller in his fifties with a black mustache", "The man laughs.", True), ("An old lighthouse keeper with his white beard in two braids", "The man climbs the stairs.", True),
+    ("A fish seller in his fifties with a black mustache", "A man laughs behind him.", False), ("A fish seller in his fifties with a black mustache", "The boy steps closer.", False),
+    ("A fish seller in his fifties with a black mustache", "The woman laughs.", False), ("A ten-year-old boy with his red cap", "The man steps closer.", False),
+    ("A twelve-year-old with his red cap", "The man steps closer.", False)])
+def test_kahraman_sahnede_adam_diye_anilinca_kisi_sorulur(kahraman, olay, sorulur):
+    assert any(q[0] == "kisi" for q in d.sahne_sorulari(f"{kahraman}. A small office with a metal desk.", f"{olay} Medium shot.")) == sorulur
