@@ -71,6 +71,7 @@ _FIIL_DEGIL = set("his its is as this was has always perhaps across besides some
 _YAN = re.compile(r"[,;:]|\b(?:and|but|then|as|while|until|before|after|when)\b", re.I)
 # Kahramanın türü: "about the size of a large house cat" yazılan ejderha bütün videoda kedi çizildi, hiçbir soru bunu görmüyordu (25 Aralık)
 TUR = "Is the main character in this image {}?"
+KARISIK = "Does the {} have the face of {} {} instead of a beak?"
 # Adı iki sözcük olan tür ve canlı olmayan hayvan: "guinea pig" domuz, "sea lion" aslan değildir, "robot dog" gerçek köpek değildir
 _IKILI = re.compile(r"(?:guinea|sea|prairie|red|flying|bearded|komodo|mountain|honey|polar|snow|arctic|water|robot\w*|mechanical|clockwork|toy|stuffed|plush|paper|origami|"
                     r"stone|wooden|clay|skelet\w+|ghost\w*)$")
@@ -119,11 +120,17 @@ _GORUNMEZ = re.compile(r"\b(?:hood|helmet|visor|mask|veil|blanket|towel|cover\w*
                        r"only (?:his|her|its|their|the) (?:\w+ )?\w+ (?:is |are )?(?:visible|showing)|tiny (?:in|against|amid|among|beneath|below|under)|a (?:small|distant) (?:figure|speck|dot)|aerial|from (?:high|far) above)\b", re.I)
 _KIL = r"hair|curls|dreadlocks|afro|beard|mustache|moustache|stubble|goatee"
 _UST = (r"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|jumper|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
-        r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|pajamas|apron")
-_DIS = re.compile(r"\b(?:raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|cloak|cape|jumpsuit|spacesuit|armou?r|breastplate|uniform)$", re.I)
+        r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|pajamas|apron|pinafore|frock|smock|blazer|"
+        r"pullover|turtleneck|windbreaker|tracksuit|wetsuit|doublet|jerkin|dungarees|sari|toga|sweatshirt|scrubs|nightgown|"
+        r"bathrobe|swimsuit|leotard|corset|chainmail|kurta|abaya|hanbok|tuxedo|tailcoat|jersey|bodysuit|onesie|undershirt|singlet|(?<!\bon )(?<!\bthe )top(?!\s+(?:hat|of|half|knot))")
+_DIS = re.compile(r"\b(?:raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|cloak|cape|jumpsuit|spacesuit|armou?r|breastplate|uniform|apron)$", re.I)
 _BASTA = r"hat|cap|beanie|beret|turban|helmet|headscarf|glasses|spectacles|goggles|eyepatch|scarf"
 _TARIF_BOL = re.compile(r"[,;.]|(?<!-)\b(?:and|with|wears?|wearing|dressed in|over|under|in|has|have|on|around|matted|tied|pulled|wrapped|worn|buttoned)\b(?!-)", re.I)
-_GORUNUM = re.compile(rf"((?:an?|his|her|one)\s+)?(?:(?:single|lone)\s+)?((?:(?!(?:he|she|it|they|an?|the|his|her|its|is|was|no|not|without)\b)[\w'-]+\s+){{1,6}}(?:({_KIL})(?:\s+(?:cropped|cut|trimmed|shaved|buzzed|clipped)\s+(?:very\s+)?(?:short|close)(?:\s+[\w-]+){{0,3}})?|({_UST})|({_BASTA})))(?:\s+\w+ly)?", re.I)
+# "in a yellow shirt sitting on the step", "a long coat reaching his ankles": giysiden sonra virgülsüz fiil gelince giysi hiç sorulmuyordu.
+# Yalnız bu sözler geçer: "coat hanger", "shirt collar", "jacket lining" giysi değildir.
+_GIYSI_EKI = (r"(?<!hair)(?<!curls)(?<!beard)\s+(?:that|which|too|down|to|at|of|from|made|open|torn|(?!(?:lining|string|ring|earring|wing|opening|clothing|trimming)\b)[a-z]+ing|"
+              r"(?!(?:red|bed|thread)\b)[a-z]{2,}ed)\b.*")
+_GORUNUM = re.compile(rf"((?:an?|his|her|one)\s+)?(?:(?:single|lone)\s+)?((?:(?!(?:he|she|it|they|an?|the|his|her|its|is|was|no|not|without)\b)[\w'-]+\s+){{1,6}}(?:({_KIL})(?:\s+(?:cropped|cut|trimmed|shaved|buzzed|clipped)\s+(?:very\s+)?(?:short|close)(?:\s+[\w-]+){{0,3}})?|({_UST})|({_BASTA})))(?:\s+\w+ly|{_GIYSI_EKI})?", re.I)
 # "salt-and-pepper hair cropped short": "hair"dan sonra söz gelince saç hiç sorulmuyordu, bir sahnede omuza inen saç geçti (3fx2t8g5). Kesimi soran cümle
 # altı sağlam kareye 0,84-0,97, o kareye 0,01 verdi; yalnız rengi soran 0,84. Yakın planda görünmeyen uç ("falling to her waist") sorulmaz.
 _SAC_UCU = re.compile(r"\b(hair|curls|beard)\s+(?:falling|flowing|reaching|hanging|cascading|spilling|tumbling|slicked|combed|swept|brushed|parted|(?:cropped|cut|trimmed)(?!\s+(?:very\s+)?(?:short|close)\b))\b[^,;.]*", re.I)
@@ -133,7 +140,7 @@ _RENK = (r"red|crimson|scarlet|burgundy|maroon|ruby|pink|coral|salmon|orange|amb
 _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|tartan|floral|(?:[\w-]+-)?(?:{_RENK})(?:-[\w-]+)?)$", re.I)
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
-ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20,
+ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
         "gorunum": 0.40, "yas": 0.60}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
@@ -214,29 +221,103 @@ _KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|
              r"zombies?|vampires?|mumm(?:y|ies)|wer(?:ewolf|ewolves)|genies?|mermaids?|el(?:f|ves)|dwar(?:f|ves)|fair(?:y|ies)|ogres?|trolls?|"
              r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo\w*|paintings?|painted faces?|"
              r"posters?)")
-_BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
-_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b", re.I)
+# "A grey messenger bag", "a cowboy hat": sözcük kişiyi değil eşyayı anlatır. Kurye bu yüzden insan sayılmıyor, elleri hiç sorulmuyordu.
+_ESYASI = (r"(?!\s+(?:style\s+)?(?:bags?|satchels?|backpacks?|hats?|caps?|berets?|helmets?|boots?|shoes?|sandals?|gloves?|gauntlets?|coats?|jackets?|sweaters?|jumpers?|shirts?|"
+           r"blouses?|trousers|pants|shorts|tights|uniforms?|suits?|dress(?:es)?|gowns?|costumes?|aprons?|vests?|robes?|cloaks?|capes?|scar(?:f|ves)|badges?|watch(?:es)?|belts?|bun|"
+           r"braids?|haircut|beard|mou?stache|tattoos?|masks?|goggles|glasses|sunglasses|rings?|necklaces?|medals?|whistles?|lanterns?|lamps?|sticks?|canes?|swords?|knife|knives|"
+           r"axes?|carts?|wagons?|dolls?|puppets?|figurines?|tags?|collars?|blankets?|tan|build|physique|posture|"
+           r"clocks?|pianos?|strollers?|cribs?|saddles?|chairs?|beds?|desks?|stoves?|huts?|cabins?|easels?)\b|[\s-](?:made|sized?)\b)")
+# Mekândaki "a tall grandfather clock", "a captain's wheel", "a passenger train" kimseyi göstermez; duvarında ayaklı saat olan bütün sahnelerde kişi ve el
+# sayısı bu yüzden hiç sorulmamış. "A soldier's body", "a king's guard" ve "a tailor's dummy" sayılır.
+_YERDEKI_ESYA = re.compile(
+    rf"\b(?:{_INSANLAR}|{_MESLEK}|bab(?:y|ies)|passenger|neighbou?r|rider)(?:['’]s?\s+(?!(?:[\w-]+\s+){{0,2}}?(?:bod(?:y|ies)|corpses?|skeletons?|skulls?|hands?|arms?|legs?|faces?|heads?|"
+    rf"silhouettes?|shadows?|ghosts?|reflections?|figures?|statues?|busts?|dumm(?:y|ies)|{_KISI_ADI}|crew|army|sons?|daughters?|assistants?|apprentices?)\b)[\w-]+|"
+    r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
+_BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b{_ESYASI}|\ba (?:\w+ )?(?:hand|arm|voice)\b|\b(?:his|her|own|face)\b[^.,]*\breflect\w*", re.I)
+_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w){_ESYASI}", re.I)
+
+
+# "A horse rider in his forties" insan sayılmıyor, elleri, kişi sayısı ve giysisi hiç sorulmuyordu. Bu adlar yalnız kahramanın kendisi için: sahne
+# metninde "a tracker" ya da "the brewer" başka bir şey olabilir
+_YASI_BELLI = re.compile(r"\bin (?:his|her|their) (?:(?:early|mid|late|middle)(?:\s+to\s+late)?[\s-]+)?(?:teens|(?:twen|thir|for|fif|six|seven|eigh|nine)ties|[1-9]0s)\b", re.I)
+_KENDI_ISI = _adlar("rider bellhop editor dj fencer whaler harpooner carrier streamer vlogger influencer scout restorer calligrapher tanner miller brewer confectioner stranger "
+                    "neighbor neighbour pastor kickboxer judoka karateka breakdancer freediver driller tracker valet toddler")
 
 
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
-    if not (_INSAN.search(ilk) or re.search(rf"\b(?:{_MESLEK}|male|female)$", k._ad_obegi(tarif), re.I)) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
+    if not (_INSAN.search(ilk) or _YASI_BELLI.search(ilk) or re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", k._ad_obegi(tarif), re.I)) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0        # deniz kızının iki ayağı aranmaz
     if not k.COGUL.match(ilk):
         return int(not _YANINDA.search(ilk))        # "a young mother holding her baby son" tek kişi değildir
     return 2 if re.match(r"(?:Two|Twin|A (?:pair|couple))\b", ilk, re.I) else 0
 
 
+# İkinci kişi olabilen küçük hayvanların yaklaşık boyu, cm. Kedi, köpek ve daha büyükleri portreleriyle de kendi boyunda çiziliyor
+_BOY = {ad: boy for boy, adlar in (
+    (5, "mouse hamster frog toad lizard gecko snail butterfly moth bee beetle dragonfly cricket grasshopper ladybug firefly crab"),
+    (13, "sparrow robin finch canary wren swallow nightingale hummingbird bat chick duckling hedgehog chipmunk"),
+    (22, "squirrel pigeon dove turtle tortoise owlet"),
+    (45, "crow raven owl parrot hen chicken rooster duck falcon hawk seagull gull magpie rabbit hare cat fox raccoon"),
+    (100, "penguin eagle swan goose dog wolf lynx leopard lion lioness tiger tigress bear panda crocodile alligator dragon")) for ad in adlar.split()}
+_YENI_DOGAN = re.compile(r"\b(?:newborn|new-born|newly[- ](?:hatched|born)|just[- ](?:hatched|born)|freshly[- ]hatched|(?:hours?|days?|day)[- ]old|hatchling)\b", re.I)
+_BOYU_BASKA = re.compile(r"\b(?:giant|gigantic|huge|enormous|colossal|massive|towering|oversized|human-sized|life-sized|humanoid|anthropomorphic|robot\w*|mechanical|"
+                         r"clockwork|toy|plush|statue|half[- ]human|sea|ocean|marine|leatherback|loggerhead|snapping|gal[aá]pagos|monitor|"
+                         r"(?:the size of|as (?:big|large|tall|long|wide|heavy) as)(?!\s+(?:an?|his|her|the|its)\s+(?:[\w-]+\s+)?(?:fist|palm|hand|thumb|finger|apple|orange|plum|"
+                         r"walnut|nut|egg|coin|cup|teacup|leaf|mouse|sparrow)\b))\b", re.I)
+PORTREDE = 0.55         # portrede hayvanın karenin boyunda kapladığı pay
+
+
+def _boyu(tarif: str) -> int:
+    """Hayvanın boyu; "the chick, a tiny newly hatched penguin" türünün yavrusudur. Bilinmiyorsa 0."""
+    ilk = re.split(r"\b(?:with|wearing|on|in|under|beside|from|that|who)\b", (k._cumleler(tarif) or [""])[0], maxsplit=1)[0]
+    boylar = [_BOY[x] for x in re.findall(r"[a-z]+", ilk.lower()) if x in _BOY]
+    return 0 if not boylar else max(1, round(max(boylar) * 0.15)) if _YENI_DOGAN.search(ilk) and max(boylar) > 22 else boylar[-1]
+
+
+def _karisik_sorulari(bas: str, ikinci: str) -> list[tuple[str, str | int, bool]]:
+    """Hayvan kahramanın yanındaki kuşa kahramanın yüzü mü çizilmiş? Tilki yüzlü iki kuşa 0,59 ve 0,71, gerçek yüzlü dokuz kuşa en çok 0,44 "evet" verildi."""
+    kuslar, adlar = set(k.HAYVANLAR[0][2].split()), [[] if k._hayvanci(o := k._ad_obegi(x)) else re.findall(r"[a-z]+", o.lower()) for x in (bas, ikinci)]
+    kahraman, kus = next((x for x in adlar[0] if x in k._HAYVAN_ADI - kuslar), ""), next((x for x in adlar[1] if x in kuslar), "")
+    return [("tur", KARISIK.format(kus, "an" if kahraman[0] in "aeiou" else "a", kahraman), False)] if kahraman and kus else []
+
+
+def portre_orani(bas: str, ikinci: str) -> float:
+    """İkinci kişi kahramandan çok küçük bir hayvansa portresinin örnek görselde kaplayacağı pay (otonom_kareler.kucult), değilse 1.0."""
+    if k.minik_olcek(bas) or k.COGUL.match(ikinci) or _insan(ikinci) or _BOYU_BASKA.search(ikinci) or _BOYU_BASKA.search(k._ad_obegi(bas)):
+        return 1.0
+    kucuk, buyuk = _boyu(ikinci), 165 if _insan(bas) else _boyu(bas)
+    # Yarıya inen portre boyu az değiştiriyor ama türü karıştırıyor: tilkinin yanındaki kızılgerdana tilki yüzü çizildi, tam portreyle düzeldi
+    oran = kucuk / buyuk / PORTREDE if kucuk and buyuk and kucuk <= 22 else 1.0
+    return max(0.22, round(oran, 2)) if oran <= 0.4 else 1.0
+
+
+# "A busy harbor fish market" tezgâh başında insanlarla çiziliyor: "Is there exactly one person" ana görselde ve altı sahnenin hepsinde 0,00-0,13 aldı,
+# doğru kareler de boşuna yeniden çizilirdi. "hard packed snow", "lively colors" yer değildir.
+_KALABALIK_YER = re.compile(
+    r"\b(?:busy|bustling|crowded|packed|teeming|thronged|lively)\s+(?:(?!and\b|with\b|of\b)[\w'-]+\s+){0,3}?(?:market(?:place)?|bazaar|street|avenue|boulevard|square|plaza|crossroads|"
+    r"intersection|harbou?r|port|pier|dock|quay|wharf|station|platform|airport|terminal|subway|metro|train|bus|ferry|caf[eé]|restaurant|diner|tavern|inn|bar|pub|club|hall|fair|festival|"
+    r"mall|shop|store|kitchen|office|newsroom|hospital|classroom|school|stadium|arena|gym|beach|park|city|town|village)\b|\b(?:rush hour|carnival|street festival|street parade)\b", re.I)
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi."""
-    dunya = " ".join(k._cumleler(bas)[1:])
+    ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
+        ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)? (?:men|women|people|boys|girls|children|kids|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
+    dunya = _YERDEKI_ESYA.sub("thing", " ".join(k._cumleler(bas)[1:]))
     adlar = {k._ad(bas), k._ad(bas).removesuffix("s"), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
     kadin, erkek = (re.search(p, bas, re.I) for p in (r"\b(?:she|her)\b|\b(?:woman|girl)\b", r"\b(?:he|his)\b|\b(?:man|boy)\b"))
+    # "Male, mid-30s ..." diye yazılan ya da mesleğiyle anılan adam sahnede "the man" olur; başka biri sanılınca altı sahnede kişi ve el hiç sorulmadı.
+    # Çocuk kahramanın sahnesindeki "the man" başkasıdır.
+    ilk = (k._cumleler(bas) or [""])[0]
+    if (c := _cinsi(bas)) or (kadin or erkek or re.match(r"(?:fe)?male\b", ilk, re.I)) and not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
+        adlar.add(c or ("woman" if kadin and not erkek or re.match("female", ilk, re.I) else "" if kadin and erkek else "man"))
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
-    return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
+    return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or _KALABALIK_YER.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
                 or any(m[0].lower() not in adlar or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
                        for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
@@ -307,7 +388,8 @@ def _sizma_sorulari(bas: str, ozel: str, ikinci: str, ayrinti: bool) -> list[tup
     esya = list(esya.values())[:3]
     # Sarılınca fırıncının üstünde postacının lacivert montu çıktı. Giysiler ortak söz taşıyorsa ya da ikincinin giysisi yazılmamışsa sorulmaz.
     ust, giydigi = (_ARTIKEL.sub("", _sade(x)) if (x := _gorunum(t).get("ust")) else "" for t in (tarif, ikinci))
-    if ust and giydigi and not {*ust.split()} & {*giydigi.split()} and not re.search(rf"\b{ust.split()[-1]}\b", ozel, re.I):
+    # Cinsi bilinen ikinci kişide bunu _ters_sorulari sorar: "Can you see the mustard yellow cardigan on the caretaker?" siyah paltolu bekçiye 0,08-0,10 verdi
+    if ust and giydigi and (ayrinti or not _cinsi(ikinci)) and not {*ust.split()} & {*giydigi.split()} and not re.search(rf"\b{ust.split()[-1]}\b", f"{ozel}. {' '.join(esya)}", re.I):
         esya.append(ust)
     return [("sizma", SIZMA_AYRINTI.format(x) if ayrinti else SIZMA.format(x, _kim(ikinci)), False) for x in esya]
 
@@ -316,19 +398,74 @@ def _kim(ikinci: str) -> str:
     return _ARTIKEL.sub("", k._ad_obegi(ikinci))
 
 
+def _cinsi(tarif: str) -> str:
+    """"woman", "man", "girl", "boy"; tarif söylemiyorsa "". Meslek adıyla sorulunca ("the restorer") denetçi iki kişiyi karıştırdı."""
+    if m := re.search(r"\b(woman|man|girl|boy)$", k._ad_obegi(tarif), re.I) or re.search(r"^[^,]+,\s+an?\s[^,]*?\b(woman|man|girl|boy)\b", (k._cumleler(tarif) or [""])[0], re.I):
+        return m[1].lower()
+    yas = _YASI_BELLI.search((k._cumleler(tarif) or [""])[0])
+    return "" if not yas or "teens" in yas[0].lower() else {"his": "man", "her": "woman"}.get(yas[0].split()[1].lower(), "")
+
+
+_TAKTIGI = re.compile(rf"(?:^|,|\band|\bwith|\bwearing|\bin)\s+(?:an?\s+)?((?:{_RENK})\s+(?:(?!and\b|with\b|of\b)[\w-]+\s+){{0,2}}?(gloves|mittens|hat|cap|beret|turban|headscarf|scarf))\b", re.I)
+TERS = "Is the {} wearing {}?"
+
+
+def _artikelli(giysi: str) -> str:
+    return giysi if giysi[-1] == "s" or re.search(r"armou?r$", giysi) else f"{'an' if giysi[0] in 'aeiou' else 'a'} {giysi}"
+
+
+def _ters_sorulari(bas: str, ozel: str, ikinci: str) -> list[tuple[str, str | int, bool]]:
+    """İkinci kişinin eldiveni ya da şapkası kahramana geçmiş mi? Bekçinin beyaz eldiveni dört karede kadının eline de çizildi: "Is the woman wearing white
+    gloves?" onlara en çok 0,16, eldivensiz kadına en az 0,83 doğru dedi; eldiven ve şapka yalnız cinsi ayrı iki kişide sorulur."""
+    biz, o = _cinsi(bas), _cinsi(ikinci)
+    # Müfettişin kahverengi ceketi balıkçıya da çizildi. "Is the man in the blue apron wearing a brown suit?" ceketli üç kareye 0,06-0,11, beş filmin doğru
+    # yirmi sekiz karesine 0,96-1,00 verdi; "Is the seller wearing ..." kusurluya 0,32. Tersi önlüğü alan müfettişe 0,03-0,09, doğru otuz iki kareye en az 0,87
+    ust, onun = (_ARTIKEL.sub("", _sade(x)) if (x := _gorunum(t).get("ust")) else "" for t in (_tarifi(bas), ikinci))
+    s = []
+    if ust and onun and not {*ust.split()} & {*onun.split()}:
+        s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((biz, ust, onun), (o, onun, ust))
+             if kim and not re.search(rf"\b{oteki.split()[-1]}\b", ozel, re.I)]
+    if not biz or not o:
+        return s
+    if (biz in ("man", "boy")) == (o in ("man", "boy")):
+        return s
+    return s + [("ters", TERS.format(biz, x if ad.endswith("s") else f"a {x}"), False) for x, ad in ((m[1].lower(), m[2].lower()) for m in _TAKTIGI.finditer(ikinci))
+            if not re.search(rf"\b{ad}\b", _tarifi(bas), re.I) and not re.search(
+                rf"\b(?:giv(?:es|ing)|hand(?:s|ing) (?:over|her|him|the)|put(?:s|ting)|plac(?:es|ing)|wrap(?:s|ping)|drap(?:es|ing)|pull(?:s|ing)|tak(?:es|ing)|lend(?:s|ing)|"
+                rf"slip(?:s|ping)|wear(?:s|ing)|set(?:s|ting)|lay(?:s|ing)|tie(?:s|d)|tries)\b[^.;]*\b{ad}\b", ozel, re.I)][:2]
+
+
+# Yerin tek olması gereken büyük eşyası; kapı, pencere, ağaç, masa bir yerde birden çok olabilir
+_BIRICIK = set("clock statue fountain fireplace stove altar throne piano tomb well tower lighthouse jukebox telescope portal".split())
+
+
+def _iki_sorulari(bas: str, ozel: str) -> list[tuple[str, str | int, bool]]:
+    """Solda ya da sağda duran büyük saat karede ikilenmiş mi? İki saatli beş karenin dördü 0,12-0,32 (biri 0,56), tek saatli ya da tek kuleli
+    on dokuz kare 0,47-0,91 aldı."""
+    s = []
+    for yan in k._yan_adlari(bas):
+        ad = k._yan_ozu(yan)
+        if ad in _BIRICIK and not re.search(rf"\b(?:{ad}s|(?:another|other|second|twin|two|old|new)\s+(?:[\w-]+\s+)?{ad}\s+(?:beside|next to|and)\b)", f"{bas} {ozel}", re.I) and not _YANSIMA.search(f"{bas} {ozel}"):
+            adi = re.search(rf"((?:[a-z]+\s+)?){ad}\b", re.sub(r"^(?:the|an?)\s+", "", yan.lower()))
+            s.append(("iki", CIFT.format(f"{adi[1] if adi else ''}{ad}s"), False))
+    return s
+
+
+_ART = re.compile(r"^(?:an?\s+|(?=[a-z]))", re.I)
 _ARTIKEL = re.compile(r"^(?:an?|the|his|her|one)\s+", re.I)
 
 
 def _gorunum(tarif: str) -> dict[str, str]:
     """Tarifte yazan saç, sakal, üst giysi ve başlık, her birinden ilki; kazağın üstüne mont giyildiyse görünen monttur."""
     s, tarif = {}, _SAC_UCU.sub(r"\1", tarif)
+    tarif = re.sub(rf"\b((?:{_RENK})\s+hair)\s+(?:plastered|clinging|sticking)\b[^,;.]*", r"\1", tarif, flags=re.I)      # rengi yazmayan "wet hair" sorulmaz
     # "a striped red and white shirt": bölününce gömlek yalnız beyaz sorulur, doğru kare elenirdi; iki renkli giyside renk sorulmaz
     tarif = re.sub(rf"\b(?:(striped|checkered|plaid) )?(?:{_RENK})(?:, (?:{_RENK}))*,? and (?:{_RENK})(?= (?:[\w-]+ ){{0,3}}?(?:{_UST}|{_BASTA})\b)", lambda m: m[1] or "", tarif, flags=re.I)
     for x in _TARIF_BOL.split(tarif):
         if m := _GORUNUM.fullmatch(x.strip()):
             tur = ("sac" if re.fullmatch("hair|curls|dreadlocks|afro", m[3], re.I) else "sakal") if m[3] else "ust" if m[4] else "bas"
             if tur not in s or tur == "ust" and _DIS.search(m[4]) and not _DIS.search(s[tur]):
-                s[tur] = (m[1] or ("" if m[3] or m[2][-1] in "sS" or re.search("armou?r$", m[2], re.I) else "a ")).lower() + m[2].lower()
+                s[tur] = (m[1] or ("" if m[3] or m[2][-1] in "sS" or re.search("armou?r$", m[2], re.I) else "an " if m[2][0] in "aeioAEIO" else "a ")).lower() + m[2].lower()
     return s
 
 
@@ -352,6 +489,11 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
         g = {tur: x for tur, x in g.items() if tur == "ust"}
     if re.search(r"(?:hat|cap|beanie|beret|turban|helmet|headscarf)$", g.get("bas", "")):
         g.pop("sac", None)
+    # Kazınmış başlı boksöre at kuyruğu çizildi, soran yoktu: at kuyruklu iki kareye 0,01 ve 0,15, doğru on dört kareye en az 0,93 verdi. "Bald" ölçülünce
+    # tepesi açık doğru kare 0,60'ta kaldı, örgü sorusu doğru karelere 0,19 verdi: ikisi sorulmaz.
+    elif insan and not genis and "sac" not in g and (m := k._KEL.search(tarif)) and "shave" in m[0].lower() and not re.search(
+            r"\b(?:hat|cap|beanie|beret|turban|helmet|hood(?:ed)?|headscarf|towel|wig)\b", ozel, re.I):
+        g["sac"] = "a shaved head"
     return [("gorunum", KIL.format(kim, x) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
             if (insan or hayvan and tur in ("ust", "bas")) and not re.search(rf"\b{x.split()[-1]}\b", ozel, re.I)]
 
@@ -403,6 +545,20 @@ def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
 def _nesne_sorulari(ozel: str, nesne: str, ayrinti: bool = False) -> list[tuple[str, str | int, bool]]:
     cumleler = [c for c in (k._cumleler(ozel) if ayrinti else k.olaylar(ozel)) if nesne and k._gecer(nesne, c)]
     return portre_sorulari(nesne) if cumleler and not _YOK.search(" ".join(cumleler)) else []
+
+
+def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[list[tuple[str, int]], list[str]] | None:
+    """Yukarıdan çekilen kare kişilere doğru kesilebilir mi (otonom_kareler.boydan_yaklastir)? ([(bulucudaki adı, kaç tane)], [ana eşya]) ya da None."""
+    kimler: dict[str, int] = {}
+    if k._kalabalik(ozel, bas, ikinci)[0] or _baskasi(bas, ozel, ikinci):
+        return None
+    for kim in filter(None, (bas, ikinci)):
+        insan = _insan(kim)
+        if insan != 1 and (k.COGUL.match(kim) or not k.gercek_beden(kim)):
+            return None
+        soz = f"{k.IKI_KISI}." if insan else f"a {k._ad(kim)}."
+        kimler[soz] = kimler.get(soz, 0) + 1
+    return list(kimler.items()), [re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")] if nesne and k._gecer(nesne, ozel) else []
 
 
 def yakin_plan(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[str, list[str]] | None:
@@ -477,9 +633,11 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
     if ikinci and (adi := k.kucaktaki(bas, ozel, ikinci)):
         s.append(("kol", SARKAN_KOL.format(k._ad(bas), adi, k._ad(bas)), False))
     if esya := _nesne_sorulari(ozel, nesne):
-        # Yüzün yakın planında eldeki eşya kadraj dışında kalabilir; iki tane olması ise her kadrajda kusurdur
-        s += ([] if yakin else esya) + cift_sorulari(bas, ozel, nesne)
-    return (s + _ikiz_sorulari(bas, ozel, ikinci) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, ikinci, False)
+        # Yüzün yakın planında eldeki eşya kadraj dışında kalabilir; iki tane olması ise her kadrajda kusurdur. Bel üstünde olayın kendisi eşyayı
+        # anıyorsa görünmesi gerekir: "lies beside the amber acorn" karesinde palamut yoktu (0,01), eşyası görünen 16 kare 0,85-0,98 aldı.
+        gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
+        s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
+    return (s + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1)
             + (_gorunum_sorulari(ikinci, _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1) if ikinci and not uzakta else []))
@@ -659,7 +817,14 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
                     "Remove the third arm that hangs down at the side of the body.")
     elif tur == "tek" and (x := re.search(rf"\b({_SAC})s on the ", ne)):
         ne_olsun = f"The {ad} has exactly one {x[1]}. Remove the extra {x[1]}."
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas"):
+    elif tur == "ters" and re.search(r"\b(?:gloves|mittens)\?$", ne) and (biz := _gorunum(_tarifi(bas)).get("ust")) and (onun := _gorunum(ikinci).get("ust")):
+        # "Remove the white gloves from the restorer" iki kişinin de eldivenini çıkardı; herkes giysisiyle anılınca yalnız kadınınki çıktı
+        kim, esya = re.match(r"Is the (\w+) wearing (.+)\?", ne).groups()
+        o, onun_ = ("her", "his") if kim in ("woman", "girl") else ("his", "her")
+        return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
+                f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
+                "the same poses, the same objects, the same background and the same light.")
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "iki", "ters"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

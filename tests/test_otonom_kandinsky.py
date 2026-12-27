@@ -371,3 +371,19 @@ def test_iki_kareli_parcada_resim_yolu_verilmez(tmp_path, monkeypatch):
           lambda: pipe)
     assert cagri == [{"text": "m", "seed": 1, "image": [["a.png", "b.png"]]},
                      {"text": "m", "seed": 1, "image": "a.png", "visual_cond_scheme": k.RESIM_YOLU}]
+
+
+def test_yana_donen_sahnenin_klip_metninde_karede_olmayan_ay_ve_duzen_yazilmaz(tmp_path):
+    """Kamera yana dönünce ilk karede ay da "solda kule" de yoktur; metinde kalırsa klip onları sonradan kadraja sokar."""
+    bas = ("A boy of twelve with short black hair, in a white shirt. A narrow cobbled street of tall timber houses at night, a bright full moon hangs above. "
+           "The tall wooden watchtower stands on the left, a small stone fountain stands on the right.")
+    prompt = " ||| ".join(f"{bas} {e} Film look." for e in ("He runs down the street.", "He leaps over a cart.", "He knocks on a door."))
+    kareler = {"kareler": _kareler(tmp_path, 3)}
+
+    def metinler(**ek):
+        (tmp_path / "kareler.json").write_text(json.dumps(kareler | ek))
+        return [i["metin"] for i in k.isler_yap(prompt, 3, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))]
+
+    eski, yeni = metinler(), metinler(donuk=[False, True, False])
+    assert (yeni[0], yeni[2]) == (eski[0], eski[2]) and "watchtower stands on the left" in eski[1] and "full moon" in eski[1]
+    assert not any(x in yeni[1] for x in ("watchtower", "fountain", "moon")) and "A narrow cobbled street of tall timber houses at night." in yeni[1]
