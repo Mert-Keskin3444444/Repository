@@ -156,11 +156,12 @@ def test_yeniden_cizilen_yerlerin_klasoru_netlestirmeye_gecer(tmp_path):
         assert r.returncode == 0 and beklenen in r.stdout, r.stdout[-2000:] + r.stderr[-2000:]
 
 
-def test_cizilen_doku_buyutulmus_kareye_islenir_bozuk_plan_videoyu_dusurmez(tmp_path):
+def test_cizilen_doku_buyutulmus_kareye_islenir_bozuk_plan_videoyu_dusurmez(tmp_path, monkeypatch):
     import cv2
     import numpy as np
     sys.path.insert(0, str(RUNPOD))
     import doku_tazele
+    monkeypatch.setattr(doku_tazele, "_yuz_bulucu", lambda: lambda k, esik: [])       # YuNet dosyası testte inmez
     giris, plan = tmp_path / "x.mp4", tmp_path / "plan"
     _kaynak(giris, n=6, ses=False)
     assert doku_tazele.planla(str(giris), str(plan)) >= 2

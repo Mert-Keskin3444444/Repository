@@ -176,7 +176,7 @@ def test_kenardaki_yuz_ve_yuzsuz_kare_bozulmaz():
     gri, geri, _ = _gri(kareler)
     kose = [(W - 5.0, H + 40.0, 30.0, 20.0, 1.0), (-60.0, 5.0, 12.0, 8.0, 1.0), (2.0, 2.0, 9.0, 6.0, 1.0)]
     for yer in ([], kose):
-        for (i, w, g), (_, _, beklenen) in zip(d._agiz_goz(kareler, [yer] * 3, 0, d._zincir(gri, geri, 0, 2)), d._zincir(gri, geri, 0, 2), strict=True):
+        for (_, _, g), (_, _, beklenen) in zip(d._agiz_goz(kareler, [yer] * 3, 0, d._zincir(gri, geri, 0, 2)), d._zincir(gri, geri, 0, 2), strict=True):
             np.testing.assert_allclose(g, beklenen, atol=1e-6)
 
 
