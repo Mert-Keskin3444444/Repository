@@ -409,6 +409,7 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: b
         var = [ad for ad, x in zip(acik, havuz.map(planla, acik)) if x]
     if not var:
         return []
+    render.ilerleme_bildir("1/2 60 fps: hızlı hareketler ve doku yeniden çiziliyor")
     rc, cikti = calistir([cizen, betikler["doku"], "ciz", *(["--hizli", yerler["hizli"]] if "hizli" in var else []),
                           *(["--klasor", yerler["doku"]] if "doku" in var else [])], 3600, HF_ORTAM)
     secenek = {"hizli": "--hizli-yama", "doku": "--doku"}
@@ -683,7 +684,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
                 if os.environ.get("MERT_BURNED_SUBS", "1") == "1" else None)
 
     anlar.append(("ses", time.time()))
-    asama("1/2 60 fps ve son kurgu yapılıyor")
+    asama("1/2 60 fps yapılıyor")
     birlesik = os.path.join(klasor, "birlesik.mp4")
     kesmeler = birlestir(parcalar, yer.uzatma, birlesik, aralar)
     yuz_isi = ThreadPoolExecutor(1).submit(kapak_yuzleri, birlesik, klasor, calistir) if kapak else None      # işlemcide, kartı bekletmez
@@ -694,6 +695,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if goruntu is None:
         return sonuc
     anlar.append(("60 fps", time.time()))
+    asama("1/2 Son kurgu yapılıyor")
     w, h = hedef_boyut(coz, dikey)
     ses_wav, ass = os.path.join(klasor, "miks.wav"), os.path.join(klasor, "ustyazi.ass")
     kesmeler = [k * yer.uzatma for k in kesme_anlari(prompt, parca)]

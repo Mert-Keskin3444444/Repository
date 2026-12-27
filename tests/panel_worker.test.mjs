@@ -253,7 +253,10 @@ test("daemon'un bildirim biçimi değişirse geçmiş sessizce boş kalmasın", 
   assert.ok(daemon.includes("dk sürdü • ~${est_cost:.2f}"));
   const uretim = readFileSync(new URL("../video/otonom_uretim.py", import.meta.url), "utf8");
   assert.ok(uretim.includes("seslendirme yapılıyor") && uretim.includes("1/2 60 fps"));
-  assert.deepEqual(["1/2 Görüntü ve ses üretiliyor (15 sn • 720p60 • Ses: oto)", "1/2 Görüntü: parça 2/3 bitti", "1/2 Görüntü bitti, seslendirme yapılıyor", "1/2 60 fps ve son kurgu yapılıyor", "2/2 YouTube'a yükleniyor"].map(yuzde), [5, 50, 75, 85, 95]);
+  assert.deepEqual(["1/2 Görüntü ve ses üretiliyor (15 sn • 720p60 • Ses: oto)", "1/2 Görüntü: parça 2/3 bitti", "1/2 Görüntü bitti, seslendirme yapılıyor", "1/2 60 fps yapılıyor", "1/2 60 fps: %50 bitti, ~2 dk kaldı", "1/2 Son kurgu yapılıyor", "2/2 YouTube'a yükleniyor"].map(yuzde), [5, 50, 75, 80, 86, 93, 95]);
+  // Konuşan sahneler önce çizilir ve saatler sürebilir: çubuk %5'te takılı kalmasın
+  assert.deepEqual([1, 2, 3].map((n) => yuzde(`1/2 Görüntü: konuşan sahne ${n}/3 çizildi, ~40 dk kaldı`)), [20, 30, 40]);
+  assert.ok(uretim.includes("1/2 Son kurgu yapılıyor") && readFileSync(new URL("../video/runpod/hd60.py", import.meta.url), "utf8").includes("ILERLEME=1/2 60 fps: %"));
 });
 
 test("video başlığı değişince etiketler ve açıklama korunur; gizleme onay ister", async () => {

@@ -451,8 +451,9 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
         return (y * 255).round().byte().permute(0, 2, 3, 1).contiguous().cpu().numpy()
 
     sure = {"okuma_bekleme": 0.0, "gpu": 0.0, "kodlama_bekleme": 0.0}
-    n_kare = sira = 0
-    t_bas = time.time()
+    n_kare = sira = biten = 0
+    t_bas = t_haber = time.time()
+    toplam, ara = _kare_sayisi(kaynak), float(os.environ.get("MERT_ILERLEME_SN", 45))
     # Her karta bir işçi: aynı kartın işleri sırayla yürür, biri işlerken diğer kartlar beklemez
     isciler = [ThreadPoolExecutor(1) for _ in aglar]
     bekleyen = collections.deque()
@@ -471,6 +472,11 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
             t = time.time(); cikti = bekleyen.popleft().result()
             sure["gpu"] += time.time() - t  # .cpu() eşzamanlar: GPU işi bu sürenin içinde biter
             t = time.time(); yq.put(cikti); sure["kodlama_bekleme"] += time.time() - t
+            biten += len(cikti)
+            if toplam > biten and time.time() - t_haber >= ara:       # daemon bu satırı Telegram'daki ilerleme mesajına yazar
+                t_haber = time.time()
+                dk = (t_haber - t_bas) / biten * (toplam - biten) / 60
+                print(f"ILERLEME=1/2 60 fps: %{100 * biten // toplam} bitti" + (f", ~{dk:.0f} dk kaldı" if dk >= 1 else ""), flush=True)
             if kirik:  # ffmpeg kapandı: kalan kareleri boşuna büyütme
                 break
     finally:
