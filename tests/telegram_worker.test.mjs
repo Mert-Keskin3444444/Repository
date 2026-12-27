@@ -2918,11 +2918,33 @@ test("Rastgele konuyu Türkçesi sağlam modele seçtirir, hikâyeyi yazan büy�
 });
 
 const juriIstegi = (g) => g.messages[1].content.includes("Her adayı şu sorularla sına");
-const JURI = { elestiri: ["sonu belli"], secim: 1, fikir: "Yaşlı balıkçı, buz tutmuş iskeleden kopan halata asılıp batan kayığını kıyıya çekmeye çalışır", neden: "Halat her çekişte biraz daha kopar" };
+const SECILEN = { fikir: "Yaşlı balıkçı, buz tutmuş iskeleden kopan halata asılıp batan kayığını kıyıya çekmeye çalışır", neden: "Halat her çekişte biraz daha kopar" };
+const oy = (no, x = {}) => ({ no, yarar: "evet", acik: "evet", cekim: "evet", merak: "evet", kusur: "sonu belli", ...SECILEN, ...x });
+const JURI = { ...SECILEN, oylar: [oy(1)] };
+const ELENDI = { oylar: [oy(1, { yarar: "hayır" })] };
 const hazirKur = (secenek = {}) =>
   kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : paket(6)), ...secenek });
 const zaman = (b) => worker.scheduled({}, b.env, {});
 const havuz = (b) => JSON.parse(b.store.get("hazir_rastgele") || "{}");
+
+test("konuyu jüri değil kod seçer: mantıksız ya da anlaşılmayan aday elenir, eşitlikte puanı yüksek olan kalır", async () => {
+  const [bir, iki, uc] = ["Küçük çocuk uçurtması için rüzgârı bakkaldan satın alıp borcunu gölgesiyle öder", "Yaşlı fırıncı sönen ateşi kendi sandalyesini yakarak canlandırıp ekmekleri şafağa yetiştirir", "Genç dağcı tipi bastırmadan çığ altında kalan köpeğini çıplak elleriyle kazarak arar"];
+  const sec = async (oylar) => {
+    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday(bir, 9), aday(iki, 8), aday(uc, 7)] } : juriIstegi(g) ? { oylar: [bir, iki, uc].map((fikir, i) => oy(i + 1, { fikir, ...oylar[i] })) } : paket(6)) });
+    await zaman(b);
+    return havuz(b).liste?.[0]?.karar.fikir;
+  };
+  assert.equal(await sec([{}, {}, {}]), bir);
+  assert.equal(await sec([{ yarar: "Hayır, rüzgâr satılmaz" }, {}, {}]), iki);
+  assert.equal(await sec([{ acik: "hayır" }, { merak: "hayır" }, {}]), uc);
+  assert.equal(await sec([{ cekim: "hayır" }, { yarar: "hayır" }, { acik: "hayır" }]), bir);
+  assert.equal(await sec([{ yarar: "hayır" }, { yarar: "hayır" }, { acik: "hayır" }]), undefined);
+  // Sağlam cümle aynen kalır; düzeltilmişi ancak konunun ayrıntılarını koruyorsa alınır.
+  assert.equal(await sec([{ fikir: "" }, {}, {}]), bir);
+  assert.equal(await sec([{ yarar: "hayır" }, { fikir: "Yaşlı fırıncı, gün doğmadan yetişmesi gereken ekmekler için son çaresine başvuruyor" }, {}]), iki);
+  const duzgun = iki.replace("canlandırıp ekmekleri şafağa yetiştirir", "canlandırır, ekmekleri şafağa yetiştirmeye çalışır");
+  assert.equal(await sec([{ yarar: "hayır" }, { fikir: duzgun }, {}]), duzgun);
+});
 
 test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca AI beklenmeden o senaryo gelir", async () => {
   const b = hazirKur();
@@ -2966,14 +2988,14 @@ test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, 
   const dolu = hazirKur({ kv: { hazir_rastgele: JSON.stringify({ gun: new Date().toISOString().slice(0, 10), deneme: 9, liste: [] }) } });
   await zaman(dolu);
   assert.equal(dolu.kayit.groq.length, 0);
-  const ret = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : { elestiri: ["mantıksız"], secim: 0 }) });
+  const ret = kur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : ELENDI) });
   await zaman(ret);
   assert.equal(havuz(ret).liste.length, 0);
   // Bir kez daha aranır (iki aday, iki editör isteği), o da olmazsa nedeni yazılır.
   assert.equal(ret.kayit.groq.length, 4);
   assert.match(havuz(ret).son, /konu çıkmadı; .*editör adayların hepsini eledi/);
   let kac = 0;
-  const ikinci = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9)] } : juriIstegi(g) ? (kac++ ? JURI : { elestiri: ["mantıksız"], secim: 0 }) : paket(6)) });
+  const ikinci = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9)] } : juriIstegi(g) ? (kac++ ? JURI : ELENDI) : paket(6)) });
   await zaman(ikinci);
   assert.deepEqual([havuz(ikinci).liste.length, havuz(ikinci).deneme, kac], [1, 1, 2]);
 });
@@ -2984,7 +3006,7 @@ test("üslup kusuru havuzda yarım sayılır: beylik açılış ve başlık gire
     p.baslik = "Ormandaki Gizemli Kapının Büyük Sırrı";
     p.sahneler[0].seslendirme = "Köyün kaderi bu karanlık ormanın ardında yatıyordu!";
     bozan(p);
-    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Genç dağcı çığ kapıyı örtmeden buz mağarasından kardeşini çıkarmak için koşar", 9)] } : juriIstegi(g) ? JURI : p) });
+    const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : p) });
     await zaman(b);
     return havuz(b);
   };
@@ -3035,7 +3057,7 @@ test("editör aday numarasını karıştırsa da tarz ve süre, düzelttiği cü
 test("doğa belgeselinde konu, hikâye ve paket gerçek hayvan davranışına göre sınanır; başka tarzda sorulmaz", async () => {
   const sorular = async (tarz) => {
     const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [{ ...aday(JURI.fikir, 9), tarz }] } : juriIstegi(g) ? JURI : { ...paket(6), sahneler: paket(6).sahneler.map((x, i) => (i ? x : { ...x, prompt: "A door." })) }) });
-    b.env.AI = { run: async (model, { messages: [, { content }] }) => ({ response: content.includes("Aynı konudan iki hikâye") ? { secim: 1 } : content.includes("Her adayı şu") ? JURI : paket(6) }) };
+    b.env.AI = { run: async (model, { messages: [, { content }] }) => ({ response: content.includes("sonra soruları cevapla") ? SAGLAM : content.includes("Her adayı şu") ? JURI : paket(6) }) };
     const gorulen = [];
     const asil = b.env.AI.run;
     b.env.AI.run = (m, g) => (gorulen.push(g.messages[1].content), asil(m, g));
@@ -3043,7 +3065,7 @@ test("doğa belgeselinde konu, hikâye ve paket gerçek hayvan davranışına g�
     return [...gorulen, ...b.kayit.groq.map((g) => g.messages[1].content)].filter((x) => /gerçek bir doğa belgeseli/i.test(x));
   };
   const doga = await sorular("doga");
-  for (const tur of [/Her adayı şu sorularla sına/, /Aynı konudan iki hikâye/, /Şunları sırayla/]) assert.ok(doga.some((x) => tur.test(x)), String(tur));
+  for (const tur of [/Her adayı şu sorularla sına/, /sonra soruları cevapla/, /Şunları sırayla/]) assert.ok(doga.some((x) => tur.test(x)), String(tur));
   assert.deepEqual(await sorular("korku"), []);
 });
 
@@ -3164,6 +3186,44 @@ test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sa
   assert.deepEqual((await oku(() => [dokunma])).sahneler.map((x) => x.seslendirme), sozler, "eksik yanıt alınmaz");
 });
 
+const elestiriIstegi = (g) => g.messages[1].content.includes("ilk kez gören biri gibi sırayla izle, sonra soruları");
+const SAGLAM = { istek: "Fener sönmeden kapıya ulaşmak", sonuc: "oldu", olmaz: "yok", sans: "", ayni: "Yok.", yeni: "Işık kendi eski fenerinden geliyormuş", puan: { kanca: 6, merak: 6, surpriz: 5, duygu: 5, akis: 8 } };
+
+test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı yüksek olan seçilir", async () => {
+  const kusurlu = { ...SAGLAM, sonuc: "boşta", olmaz: "Robot kapıyı eliyle söker", puan: { kanca: 9, merak: 9, surpriz: 9, duygu: 9, akis: 12 } };
+  const YOL = ["Robot birinci yoldan sisin içine koşar ve feneri söner.", "Robot ikinci yoldan sisin içine koşar ve feneri söner."];
+  const dene = async (...cevap) => {
+    let yazilan = 0;
+    const b = hazirKur({
+      groq: (g) => {
+        const m = g.messages[1].content;
+        if (kararIstegi(g)) return { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] };
+        if (juriIstegi(g)) return JURI;
+        if (elestiriIstegi(g)) return {};
+        return m.includes("Şimdi SENİN konun") ? { ...paket(6), sahneler: paket(6).sahneler.map((x, i) => (i === 1 ? { ...x, olay: YOL[yazilan++] } : x)) } : paket(6);
+      },
+    });
+    b.env.AI = {
+      run: async (model, istek) => {
+        const i = elestiriIstegi(istek) ? YOL.findIndex((x) => istek.messages[1].content.includes(x)) : -1;
+        if (!cevap[i]) throw new Error("3040: kapasite yok");
+        return { response: cevap[i] };
+      },
+    };
+    await zaman(b);
+    const goruntu = b.kayit.groq.map((g) => g.messages[1].content).find((m) => m.includes("\nHikâye:\n"));
+    return [YOL.findIndex((x) => goruntu.includes(x)) + 1, havuz(b).liste[0].paket.ai_izi.match(/hikâye kusuru [^;]+/)[0]];
+  };
+  assert.deepEqual(await dene(kusurlu, SAGLAM), [2, "hikâye kusuru 2/0, puanı 46/30: 2. seçildi"]);
+  assert.deepEqual(await dene(SAGLAM, kusurlu), [1, "hikâye kusuru 0/2, puanı 30/46: 1. seçildi"]);
+  assert.equal((await dene(SAGLAM, { ...SAGLAM, puan: { ...SAGLAM.puan, duygu: "7" } }))[0], 2);
+  assert.equal((await dene(SAGLAM, SAGLAM))[0], 1);
+  assert.equal((await dene(SAGLAM, { ...SAGLAM, yeni: "" }))[0], 1);
+  // Okunamayan hikâye geride kalır; ikisi de okunamazsa ilkiyle sürer.
+  assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ?/2, puanı ?/46: 2. seçildi"]);
+  assert.equal((await dene())[0], 1);
+});
+
 test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
   const b = hazirKur();
   const cf = [];
@@ -3172,7 +3232,7 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
     run: async (model, istek) => {
       cf.push({ model, istek });
       const m = istek.messages[1].content;
-      const c = m.includes("Aynı konudan iki hikâye") ? { kusur1: "final sıradan", kusur2: "yok", secim: 1 } : juriIstegi(istek) ? JURI : dusunen;
+      const c = elestiriIstegi(istek) ? SAGLAM : juriIstegi(istek) ? JURI : dusunen;
       // Üç yanıt biçimi de okunur: sohbet (çitli), düz ve Responses.
       if (juriIstegi(istek)) return { choices: [{ message: { content: "```json\n" + JSON.stringify(c) + "\n```" } }] };
       return model.includes("gemma") ? { response: c } : { output: [{ type: "reasoning", content: [{ text: "düşünüyorum {" }] }, { type: "message", content: [{ type: "output_text", text: "İşte: " + JSON.stringify(c) }] }] };
@@ -3182,9 +3242,10 @@ test("hazırlıkta hikâye iki kez yazılır, editör sağlamını seçer; dakik
   let dolu = 1;
   globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init));
   await zaman(b);
-  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it"]);
-  assert.ok(okumaIstegi(cf[4].istek), "sözleri en son başka bir model izleyici gibi okur");
-  assert.match(cf[3].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
+  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it"]);
+  assert.ok(elestiriIstegi(cf[3].istek), "iki hikâye de görüntüsü yazılmadan önce okunur");
+  assert.ok(okumaIstegi(cf[5].istek), "sözleri en son başka bir model izleyici gibi okur");
+  assert.match(cf[4].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
   assert.equal(cf[0].istek.chat_template_kwargs.enable_thinking, false);
   assert.ok(cf[1].istek.max_tokens > 8000);
   assert.equal(b.kayit.groq[0].model, "openai/gpt-oss-120b");
