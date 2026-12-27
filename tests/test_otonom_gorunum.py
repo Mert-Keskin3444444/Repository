@@ -79,6 +79,18 @@ def test_yazi_anlamli_yerden_bolunur():
     assert _grupla("Koş! Dur.", 3) == ["Koş!", "Dur."] and _grupla("Bir iki üç dört", 1) == ["Bir", "iki", "üç", "dört"]
 
 
+def test_srt_ekrandaki_sozleri_okunur_parcalarla_verir():
+    k = [(.1, .4, "Işık"), (.4, .9, "söndü."), (1.2, 1.5, "Kapı"), (1.5, 1.5, "—"), (1.5, 1.8, "açıldı!"), (3661.5, 3661.9996, "Son.")]
+    assert a.srt(k) == ("1\n00:00:00,100 --> 00:00:01,200\nIşık söndü.\n\n2\n00:00:01,200 --> 00:00:02,300\nKapı — açıldı!\n\n"
+                        "3\n01:01:01,500 --> 01:01:02,500\nSon.\n\n")
+    assert a.srt([]) == ""
+    uzun = a.srt([(i * .3, i * .3 + .25, f"söz{i}") for i in range(40)])
+    parcalar = [p.split("\n") for p in uzun.strip().split("\n\n")]
+    assert all(len(p) == 3 and 1 < len(p[2].split()) <= 8 for p in parcalar)
+    anlar = [t for p in parcalar for t in p[1].split(" --> ")]
+    assert anlar == sorted(anlar)
+
+
 def test_uzun_sozcukler_yaziyi_kucultmez(tmp_path):
     k = [(0, .6, "Sokaklarında"), (.6, 1.2, "yankılanan"), (1.2, 1.9, "adımlarını,"), (1.9, 2.4, "duydu.")]
     a.yaz(k, 1080, 1920, "", 3, str(tmp_path / "a.ass"), "klasik")

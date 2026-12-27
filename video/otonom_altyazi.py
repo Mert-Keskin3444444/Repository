@@ -207,6 +207,18 @@ def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int) -> li
     return out
 
 
+def srt(kelimeler) -> str:
+    """YouTube'un altyazı düğmesi için ayrı dosya: ekrandaki yazıyla aynı sözler ve anlar, okunacak uzunlukta parçalar.
+    Yüklenmezse YouTube sözü kendi duyduğu gibi, yanlışlarıyla yazar."""
+    def an(t: float) -> str:
+        ms = round(t * 1000)
+        return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+    grp = gruplar(aralikli(kelimeler), 8)
+    sonlar = [g[-1][1] + .5 for g in grp]
+    return "".join(f"{i + 1}\n{an(g[0][0])} --> {an(max(g[0][0] + .05, min(son, grp[i + 1][0][0] if i + 1 < len(grp) else son)))}\n"
+                   f"{' '.join(w[2] for w in g)}\n\n" for i, (g, son) in enumerate(zip(grp, sonlar)))
+
+
 def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1]) -> None:
     """Altyazı ve filigranı w x h video için ASS dosyasına yazar. Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
     import shorts

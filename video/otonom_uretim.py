@@ -525,7 +525,7 @@ def eski_videoyu_ayir(yol: str) -> None:
     bitmiş videoyu yalnız Mert siler. Yeni ad arşive ve video listesine uyar, işin kendi videosu sanılmaz."""
     if os.path.isfile(yol):
         yeni = re.sub(r"(_[^_/]+\.mp4)$", rf"-eski-{int(os.path.getmtime(yol))}\1", yol)
-        for ek in ("", ".kapak.jpg", ".notlar.json", ".sesler.json"):
+        for ek in ("", ".kapak.jpg", ".notlar.json", ".sesler.json", ".srt"):
             if os.path.isfile(yol + ek):
                 os.replace(yol + ek, yeni + ek)
         arsiv_gonder.adi_degisti(yol, yeni)
@@ -683,6 +683,8 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if not ok:
         notlar.append(f"son kodlama başarısız: {bilgi}")
         return sonuc
+    if kelimeler:       # yayında ayrı altyazı olarak da yüklenir (otonom_yayin.altyazi_ekle)
+        Path(out + ".srt").write_text(altyazi_stili.srt(kelimeler), encoding="utf-8")
     anlar.append(("son kurgu", time.time()))
     o = olc(out)
     notlar.append(f"{o['w']}x{o['h']} {o['fps']:.0f} fps {o['sure']:.1f} sn")
