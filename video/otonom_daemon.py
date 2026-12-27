@@ -291,8 +291,13 @@ def _run_step(cmd: list[str], timeout: int, extra_env: dict[str, str] | None = N
 
 
 def _ciktiyi_aktar(boru, son: collections.deque) -> None:
-    """Adimin ciktisini aninda loga yazar, son satirlarini saklar. Ilerleme cubuklari ("45%|###") atlanir."""
+    """Adimin ciktisini aninda loga yazar, son satirlarini saklar. Ilerleme cubuklari ("45%|###") atlanir.
+    "ILERLEME=yazi" satiri Telegram'daki ilerleme mesajina gider, son satirlara girmez: hata metnini oradan itmesin."""
     for satir in boru:
+        if satir.startswith("ILERLEME="):
+            if jid := os.environ.get("MERT_IS_ID"):
+                bildir({"ilerleme": {"is_id": jid, "baslik": os.environ.get("MERT_IS_BASLIK", ""), "asama": satir[9:].strip()}}, deneme=1)
+            continue
         if satir.strip() and "%|" not in satir:
             son.append(satir)
             print(satir, end="", flush=True)

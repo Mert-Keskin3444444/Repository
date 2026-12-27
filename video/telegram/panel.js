@@ -100,11 +100,13 @@ export const uretiyorMu = (d) => Boolean(d?.id) && Date.now() - Math.max(Number(
 /** Üretim aşamasının yaklaşık yüzdesi; metinler otonom_uretim.py ve otonom_render.py'den gelir. */
 export function yuzde(asama) {
   const m = String(asama || "");
-  const p = m.match(/parça (\d+)\/(\d+)/);
+  const p = m.match(/parça (\d+)\/(\d+)/), konusan = m.match(/konuşan sahne (\d+)\/(\d+)/);
   if (/^2\/2/.test(m)) return 95;
-  if (/60 fps/.test(m) && !/üretiliyor/.test(m)) return 85;
+  if (/son kurgu/i.test(m)) return 93;
+  if (/60 fps/.test(m) && !/üretiliyor/.test(m)) return 80 + Math.round(0.12 * Number(m.match(/%(\d+)/)?.[1] || 0));
   if (/seslendirme yapılıyor/.test(m)) return 75;
   if (p) return 10 + Math.round((60 * Number(p[1])) / Math.max(1, Number(p[2])));
+  if (konusan) return 10 + Math.round((30 * Number(konusan[1])) / Math.max(1, Number(konusan[2])));   // önce bunlar çizilir, kalan parçalar sonra
   return 5;
 }
 

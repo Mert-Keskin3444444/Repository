@@ -25,6 +25,18 @@ def test_adim_ciktisi_loga_akar_ilerleme_cubugu_akmaz(capfd):
     assert "parca 1/2" in log and "rc=3" in log and "45%" not in log
 
 
+def test_ilerleme_satiri_telegrama_gider_hata_metnine_karismaz(monkeypatch):
+    d, giden = _daemon(), []
+    monkeypatch.setattr(d, "bildir", lambda p, deneme=3: giden.append(p["ilerleme"]))
+    kod = "print('gerçek hata'); [print(f'ILERLEME=1/2 60 fps: %{n} bitti') for n in range(50)]"
+    monkeypatch.delenv("MERT_IS_ID", raising=False)
+    assert d._run_step([sys.executable, "-c", kod], 30) == (0, "gerçek hata") and not giden
+    monkeypatch.setenv("MERT_IS_ID", "a1")
+    monkeypatch.setenv("MERT_IS_BASLIK", "Fener")
+    assert d._run_step([sys.executable, "-c", kod], 30) == (0, "gerçek hata")
+    assert len(giden) == 50 and giden[7] == {"is_id": "a1", "baslik": "Fener", "asama": "1/2 60 fps: %7 bitti"}
+
+
 def test_zaman_asiminda_torun_surec_de_olur(monkeypatch, tmp_path):
     d = _daemon()
     monkeypatch.setattr(d, "_is_bitis", float("inf"))

@@ -6,6 +6,7 @@ Bu testler hd60.py'yi GPU'suz (sahte .cuda + sahte ESRGAN) gerçek ffmpeg ile u�
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -87,6 +88,15 @@ def test_4k24_tek_gecis_boyut_fps_kare_ses(tmp_path):
     assert abs(float(p["format"]["duration"]) - 0.5) < 0.06
     assert "son kodlamada uygulandı" in log                      # 4K renk düzeltmesi açık, ayrı geçiş yok
     assert not (tmp_path / "x_4k24_renk.mp4").exists()
+
+
+def test_uzun_adim_ilerlemesini_yazar(tmp_path, monkeypatch):
+    giris = tmp_path / "x.mp4"
+    _kaynak(giris, n=24, ses=False)
+    monkeypatch.setenv("MERT_ILERLEME_SN", "0")
+    log = _calistir(tmp_path, "--video", str(giris), "--out", str(tmp_path / "y.mp4"), "--hedef", "1080p", "--fps", "24")
+    yuzdeler = [int(x) for x in re.findall(r"^ILERLEME=1/2 60 fps: %(\d+) bitti", log, re.M)]
+    assert yuzdeler == [33, 66]             # 8'erli partiler; biten iş için haber yok
 
 
 def test_yuz_netlestirme_calismazsa_video_yine_cikar(tmp_path, monkeypatch):
