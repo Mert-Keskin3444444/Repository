@@ -75,6 +75,26 @@ def bolum_listesi(kaynaklar: list[dict]) -> str:
     return "Bölümler\n" + "\n".join(satirlar)
 
 
+def film_altyazisi(kaynaklar: list[dict]) -> str:
+    """Bölümlerin .srt dosyaları filmdeki yerlerine kaydırılmış tek altyazı. Birinin dosyası eksikse boş: yarım altyazı, YouTube'un
+    kendi yazdığının yerine geçip o bölümü yazısız bırakırdı."""
+    def kaydir(m) -> str:
+        ms = round(bas * 1000) + (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])) * 1000 + int(m[4])
+        return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+    parcalar, bas = [], 0.0
+    for k in kaynaklar:
+        try:
+            metin = Path(k["yol"] + ".srt").read_text(encoding="utf-8")
+        except OSError:
+            return ""
+        for p in filter(None, metin.strip().split("\n\n")):
+            _, zaman, soz = p.split("\n", 2)
+            zaman = re.sub(r"(\d+):(\d+):(\d+),(\d+)", kaydir, zaman)
+            parcalar.append(f"{len(parcalar) + 1}\n{zaman}\n{soz}\n\n")
+        bas += k["sure"]
+    return "".join(parcalar)
+
+
 def _ses_zinciri(kaynaklar: list[dict], ilk: int) -> str:
     """Her bölümün sesi görüntüsü kadar: eksikse sessizlik eklenir, fazlaysa kesilir."""
     parca = [f"[{i + ilk}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample={k['kare'] * 48000 // FPS},"
@@ -155,6 +175,9 @@ def film_yap(is_id: str, kaynaklar: list[dict], dikey: bool, calistir, notlar: l
         o = olc(gecici) if rc == 0 else None
         if o and abs(o["kare"] - kare) <= 1 and (o["w"], o["h"]) == (w, h):
             os.replace(gecici, out)
+            Path(out + ".srt").unlink(missing_ok=True)
+            if srt := film_altyazisi(kaynaklar):            # yayında ayrı altyazı olarak yüklenir (otonom_yayin.altyazi_ekle)
+                Path(out + ".srt").write_text(srt, encoding="utf-8")
             notlar.append(f"{len(kaynaklar)} bölüm, {ad}, {w}x{h}, {o['sure']:.0f} sn")
             return out
         notlar.append(f"birleştirme olmadı ({ad}): {cikti[-200:] if rc else 'kare sayısı tutmadı'}")
