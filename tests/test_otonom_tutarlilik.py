@@ -1933,13 +1933,13 @@ def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
 
 @pytest.mark.parametrize("metin, yeni", [
     ("A mountain postwoman in her thirties, sturdy, with green eyes. A road.", "A mountain postwoman of 32 with smooth firm skin, sturdy, with green eyes. A road."),
-    ("A lean man in his 40s with a narrow jaw, brown eyes. A road.", "A lean man of 42 with smooth firm skin, a narrow jaw, brown eyes. A road."),
-    ("Second character: the inspector, a thin man in his early forties.", "Second character: the inspector, a thin man of 41 with smooth firm skin."),
+    ("A lean woman in her 40s with a narrow jaw, brown eyes. A road.", "A lean woman of 42 with smooth firm skin, a narrow jaw, brown eyes. A road."),
+    ("Second character: the inspector, a thin woman in her early forties.", "Second character: the inspector, a thin woman of 41 with smooth firm skin."),
     ("A cook in her late thirties holding a tray, in a fur-lined coat.", "A cook of 37 with smooth firm skin holding a tray, in a fur-lined coat."),
-    ("A man in his late thirties, weather-worn face.", None), ("A man in his forties, short grey hair.", None), ("A woman in her forties with a lined face.", None),
-    ("A boxer in her late twenties, muscular.", None), ("A cook in his fifties, round.", None), ("A man in his forties and his son.", None), ("A red fox runs.", None)])
+    ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", None), ("A woman in her forties with a lined face.", None),
+    ("A boxer in her late twenties, muscular.", None), ("A cook in his fifties, round.", None), ("A woman in her forties and her son.", None), ("A red fox runs.", None)])
 def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
-    """"In her thirties" yazan postacı ellisinde çizildi. Yaşlı ya da yıpranmış yüzü yazan kahramana dokunulmaz."""
+    """"In her thirties" yazan postacı ellisinde çizildi. Erkek ve yaşlı ya da yıpranmış yüzü yazan kahraman olduğu gibi kalır."""
     assert k.yas_sayisi(metin) == (yeni or metin) and k.yas_sayisi(k.yas_sayisi(metin)) == (yeni or metin)
 
 

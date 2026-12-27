@@ -583,15 +583,15 @@ def tek_orgu(metin: str) -> str:
 
 
 # "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Aynı söz dururken yanına yazılan "smooth firm skin" az
-# değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). "Young" yirminin altına indiriyor. Yüzü yıpranmış ya da saçı ağarmış yazan
-# kahramana dokunulmaz.
-_ORTA_YAS = re.compile(r"\bin (?:his|her|their) (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
+# değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). "Young" yirminin altına indiriyor. Otuzlarındaki erkek zaten yaşında çiziliyor, bu
+# yazımla yirmi ikisinde göründü: yalnız kadına yazılır. Yüzü yıpranmış ya da saçı ağarmış yazan kahramana dokunulmaz.
+_ORTA_YAS = re.compile(r"\bin her (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
 _YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
                         r"(?:lined|aged|smooth|firm|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
 
 
 def yas_sayisi(metin: str) -> str:
-    """Otuzlu ve kırklı yaşlardaki kişinin yaşı sayıyla yazılmış metin: "in her forties, tall" -> "of 42 with smooth firm skin, tall". Yalnız çizilen
+    """Otuzlu ve kırklı yaşlardaki kadının yaşı sayıyla yazılmış metin: "in her forties, tall" -> "of 42 with smooth firm skin, tall". Yalnız çizilen
     metinde: soruları ve ölçeği çıkaran kod kahramanı kendi tarifinden okur."""
     def yaz(c: str) -> str:
         m = _ORTA_YAS.search(c)
