@@ -242,7 +242,9 @@ def test_hareket_bulanikligi_yalniz_gercekci_videoda_giderilir(tmp_path, monkeyp
     assert kos(True) == (False, [])
 
 
-def test_en_hizli_yerler_yeniden_cizdirilir(tmp_path, monkeypatch):
+@pytest.fixture
+def yeniden(tmp_path, monkeypatch):
+    """altmis_fps'i sahte komutlarla koşar: (çalışan adımlar, notlar, komutlar)."""
     env = tmp_path / "gorsel"
     (env / "bin").mkdir(parents=True)
     (env / "bin/python").touch()
@@ -251,37 +253,67 @@ def test_en_hizli_yerler_yeniden_cizdirilir(tmp_path, monkeypatch):
     monkeypatch.setattr(u, "_buyutme_hazirla", lambda *a: None)
     monkeypatch.setattr(u, "olc", lambda y: {"sure": 5.0, "fps": 60.0, "w": 468, "h": 832})
 
-    def kos(gercekci=True, bulunan=12, ciz=0, sonuc='{"kare": 12, "atilan": 0}', net="HAREKET_NET=240,0", dusen=()):
-        komutlar, notlar = [], []
+    def kos(gercekci=True, hizli=12, doku=40, ciz=0, cikan="HIZLI_CIZIM=1,0\nDOKU_CIZIM=40,0", sonuc='{"kare": 12, "atilan": 0}',
+            net="HAREKET_NET=240,0\nDOKU=600", dusen=(), coz="1080p"):
+        komutlar, notlar = {}, []
 
         def calistir(cmd, sure, ortam):
-            komutlar.append(cmd)
+            ad = "hizli" if "hizli_ciz.py" in cmd[1] else "doku"
             if "planla" in cmd:
-                assert not Path(tmp_path, "hizli").exists()         # önceki işin çizimleri kullanılmaz
-                Path(tmp_path, "hizli").mkdir()
-                return 0, f"HIZLI_KARE={bulunan}\n"
+                assert not Path(tmp_path, ad).exists()             # önceki işin çizimleri kullanılmaz
+                assert cmd[-2:] == ["--kesmeler", "120,240"]
+                Path(tmp_path, ad).mkdir()
+                komutlar["planla " + ad] = cmd
+                return 0, {"hizli": f"HIZLI_KARE={hizli}\n", "doku": f"DOKU_KARE={doku}\n"}[ad]
             if "ciz" in cmd:
                 assert cmd[0] == str(env / "bin/python") and ortam["HF_HUB_OFFLINE"] == "1"
-                return ciz, "HIZLI_CIZIM=1,0"
+                komutlar["ciz"] = cmd
+                return ciz, cikan
+            komutlar[Path(cmd[1]).name] = cmd
             if "--hizli-yama" in cmd:
                 Path(cmd[cmd.index("--hizli-yama") + 1], "sonuc.json").write_text(sonuc)
-                return int("hd60" in dusen), net
-            return 0, net if "--hareket-net" in cmd else ""
-        u.altmis_fps("k.mp4", "1080p", str(tmp_path), calistir, notlar, [120, 240], gercekci)
-        return [next((x for x in ("planla", "ciz", "--hizli-yama") if x in k), "") for k in komutlar], [n for n in notlar if "60 fps" not in n and "giderildi" not in n], komutlar
-    adimlar, notlar, komutlar = kos()
-    assert adimlar == ["planla", "ciz", "--hizli-yama"] and notlar == ["en hızlı yerler yeniden çizildi: 12 kare"]
-    assert komutlar[0][-2:] == ["--kesmeler", "120,240"] and "--hareket-net" in komutlar[2]
-    assert kos(sonuc='{"kare": 6, "atilan": 2}')[1] == ["en hızlı yerler yeniden çizildi: 6 kare (tutmayan 2 çizim atıldı)"]
-    assert kos(bulunan=0)[:2] == (["planla", ""], [])               # hızlı yer yoksa model yüklenmez
-    adimlar, notlar, _ = kos(ciz=1)
-    assert adimlar == ["planla", "ciz", ""] and "yeniden çizilemedi" in notlar[0]       # çizim düşerse video onsuz çıkar
-    assert not any("çizildi" in n for n in kos(net="HAREKET_NET=-1,0")[1])              # netleştirme düştü: çizim videoda yok
-    adimlar, notlar, _ = kos(dusen=("hd60",))                                           # büyütme düştü, yalnız RIFE çalıştı
-    assert adimlar == ["planla", "ciz", "--hizli-yama", ""] and not any("yeniden çizildi" in n for n in notlar)
-    assert kos(gercekci=False)[0] == [""]
+            return int(Path(cmd[1]).stem in dusen), net if "hd60.py" in cmd[1] else ""
+        u.altmis_fps("k.mp4", coz, str(tmp_path), calistir, notlar, [120, 240], gercekci)
+        return sorted(komutlar), [n for n in notlar if "60 fps" not in n and "giderildi" not in n], komutlar
+    return kos
+
+
+HEPSI = ["ciz", "hd60.py", "planla doku", "planla hizli"]
+
+
+def test_en_hizli_yerler_ve_doku_tek_yuklemede_yeniden_cizdirilir(yeniden, tmp_path):
+    adimlar, notlar, k = yeniden()
+    assert adimlar == HEPSI and notlar == ["en hızlı yerler yeniden çizildi: 12 kare", "ten ve kumaş dokusu tazelendi: 600 kare"]
+    yer = lambda komut, ek: komut[komut.index(ek) + 1]            # noqa: E731
+    assert (yer(k["ciz"], "--hizli"), yer(k["ciz"], "--klasor")) == (str(tmp_path / "hizli"), str(tmp_path / "doku"))
+    assert (yer(k["hd60.py"], "--hizli-yama"), yer(k["hd60.py"], "--doku")) == (str(tmp_path / "hizli"), str(tmp_path / "doku"))
+    assert yeniden(sonuc='{"kare": 6, "atilan": 2}')[1][0] == "en hızlı yerler yeniden çizildi: 6 kare (tutmayan 2 çizim atıldı)"
+    _, _, k = yeniden(hizli=0)                                      # hızlı yer yok: yalnız doku çizilir
+    assert "--hizli" not in k["ciz"] and "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"]
+    assert yeniden(hizli=0, doku=0, net="HAREKET_NET=0,0")[:2] == (["hd60.py", "planla doku", "planla hizli"], [])     # çizecek yer yoksa model yüklenmez
+
+
+def test_yeniden_cizim_duserse_video_onsuz_cikar(yeniden):
+    adimlar, notlar, k = yeniden(ciz=1, net="HAREKET_NET=240,0")
+    assert adimlar == HEPSI and "--doku" not in k["hd60.py"] and "--hizli-yama" not in k["hd60.py"]
+    assert [n.split(":")[0] for n in notlar] == ["DİKKAT", "DİKKAT"] and "yeniden çizilemedi" in notlar[0] and "tazelenemedi" in notlar[1]
+    _, notlar, k = yeniden(cikan="[!] HIZLI_CIZIM çizilemedi (OSError: x)\nDOKU_CIZIM=40,2")
+    assert "--hizli-yama" not in k["hd60.py"] and "--doku" in k["hd60.py"] and "yeniden çizilemedi" in notlar[0]
+    assert notlar[1] == "doku tazeleme: süreye sığmayan 2 sahne olduğu gibi"
+    assert "DİKKAT: doku tazeleme çalışmadı" in yeniden(net="HAREKET_NET=240,0\nDOKU=-1")[1]
+    assert not any("çizildi" in n for n in yeniden(net="HAREKET_NET=-1,0")[1])          # netleştirme düştü: çizim videoda yok
+    adimlar, notlar, _ = yeniden(dusen=("hd60",))                                       # büyütme düştü, yalnız RIFE çalıştı
+    assert adimlar == sorted([*HEPSI, "rife_interp.py"]) and not any("çizildi" in n or "tazelendi" in n for n in notlar)
+
+
+def test_cizgi_film_4k_ve_kapali_ayar_yeniden_cizdirmez(yeniden, monkeypatch):
+    assert yeniden(gercekci=False)[0] == ["hd60.py"]
+    adimlar, _, k = yeniden(coz="4k")                               # 4K'da ara kareler büyütmeden önce üretilir, kare numaraları tutmaz
+    assert "planla doku" not in adimlar and "--hizli-yama" in k["hd60.py"]
     monkeypatch.setenv("MERT_HIZLI_CIZ", "0")
-    assert kos()[:2] == ([""], [])
+    assert "planla hizli" not in yeniden()[0]
+    monkeypatch.setenv("MERT_DOKU", "0")
+    assert yeniden(net="HAREKET_NET=240,0")[:2] == (["hd60.py"], [])
 
 
 @pytest.mark.parametrize("w,h,buyutulur", [(468, 832, True), (832, 468, True), (704, 1280, False), (1280, 704, False)])
