@@ -279,7 +279,7 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
   const enCok = Math.min(maxTokens, 7900 - Math.ceil((system.length + user.length) / 2.9));
   const sabirli = butce > SABIR_MS;
   const sira = modeller.filter((m) => !m.startsWith("@cf/") || env.AI);
-  const beklenen = new Set();
+  const beklenen = {};
   for (let model = sira.shift(); model; model = sira.shift()) {
     const kalan = bitis - Date.now();
     if (kalan < 2000 || env.DIS_ISTEK?.n >= DIS_ISTEK_SINIRI) break;
@@ -299,8 +299,9 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
         reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
         // Cloudflare yavaşladığı gün, beklemeye tahammülü olmayan işte sıradaki modele de süre kalsın.
       }, Math.min(sabirli ? 150000 : 14000, model.startsWith("@cf/") && sira.length && !sabirli ? kalan * 0.6 : kalan));
-      if (dolu && sabirli && !beklenen.has(model) && bekle <= 65 && kalan > 70000) {
-        beklenen.add(model);
+      // Groq aynı isteği ikinci sayışta daha büyük buluyor: canlıda 4 sn beklenip 37 token'la yine reddedildi, görüntüyü yedek model yazdı.
+      if (dolu && sabirli && (beklenen[model] || 0) < 2 && bekle <= 65 && kalan > 70000) {
+        beklenen[model] = (beklenen[model] || 0) + 1;
         yaz(`${hata}, ${Math.ceil(bekle || 60)}sn beklendi`);
         sira.unshift(model);
         await uyu((bekle || 60) * 1000);
@@ -551,7 +552,7 @@ const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını 
 // çaresine başvuruyor" yazdı, konunun izleten ayrıntısı gitti.
 const kokler = (x) => new Set((tekSatir(x).toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
 async function konuJurisi(env, adaylar, butce, iz, sorgu) {
-  const evet = (x) => /^evet/i.test(tekSatir(x));
+  const evet = (x) => /^(?:evet|true)/i.test(tekSatir(x)); // JSON'a true yazan model bütün adayları eletmesin
   const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
@@ -2509,7 +2510,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
     { maxTokens: 700, temperature: 0.2, butce, iz, modeller: [CF_GEMMA, "openai/gpt-oss-120b"], gecerli: (p) => (tekSatir(p?.istek) && tekSatir(p.sonuc) ? p : null) }
   );
   if (!x) return null;
-  const dolu = (k) => !/^(?:yok|hayır|hiçbiri|-)?[.\s]*$/i.test(tekSatir(x[k]));
+  // "Yok, olay gerçekçi" kusur değildir, "Yok olan köprüde koşuyor" kusurdur.
+  const dolu = (k) => !/^(?:(?:yok|hayır|hiçbiri|null|none|-)\s*(?:[.,;:(]|$)|$)/i.test(tekSatir(x[k]));
   const kusur = [/^boş/i.test(tekSatir(x.sonuc)), dolu("olmaz"), dolu("sans"), dolu("ayni"), !dolu("yeni")].filter(Boolean).length;
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);
   return { kusur, puan };

@@ -2946,6 +2946,7 @@ test("konuyu jüri değil kod seçer: mantıksız ya da anlaşılmayan aday elen
   };
   assert.equal(await sec([{}, {}, {}]), bir);
   assert.equal(await sec([{ yarar: "Hayır, rüzgâr satılmaz" }, {}, {}]), iki);
+  assert.equal(await sec([{ yarar: false }, { yarar: true, acik: true, cekim: true, merak: true }, { yarar: "Evet." }]), iki);
   assert.equal(await sec([{ acik: "hayır" }, { merak: "hayır" }, {}]), uc);
   assert.equal(await sec([{ cekim: "hayır" }, { yarar: "hayır" }, { acik: "hayır" }]), bir);
   assert.equal(await sec([{ yarar: "hayır" }, { yarar: "hayır" }, { acik: "hayır" }]), undefined);
@@ -3229,6 +3230,7 @@ test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı 
   assert.equal((await dene(SAGLAM, { ...SAGLAM, puan: { ...SAGLAM.puan, duygu: "7" } }))[0], 2);
   assert.equal((await dene(SAGLAM, SAGLAM))[0], 1);
   assert.equal((await dene(SAGLAM, { ...SAGLAM, yeni: "" }))[0], 1);
+  assert.match((await dene({ ...SAGLAM, olmaz: "Yok, olay gerçekçi", sans: null, ayni: false }, { ...SAGLAM, olmaz: "Yok olan köprüde koşuyor", yeni: "Yok, son söz görüneni söylüyor" }))[1], /kusuru 0\/2/);
   // Okunamayan hikâye geride kalır; ikisi de okunamazsa ilkiyle sürer.
   assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ?/2, puanı ?/46: 2. seçildi"]);
   assert.equal((await dene())[0], 1);
@@ -3439,6 +3441,26 @@ test("hazırlıkta dolan hakkın sebebi izde görünür, hesap numarası görün
   assert.ok(Date.now() - once < 20000);
   assert.match(havuz(b).son, /hata 429 \(OTPM\): Limit 1000, Requested 1433; .*hata 429 \(TPD\): Limit 200000, Used 199000, Requested 7900/);
   assert.doesNotMatch(havuz(b).son, /org_/);
+});
+
+test("hazırlıkta beklenen hak bir daha dolu çıkarsa bir kez daha beklenir, üçüncüde sıradaki modele geçilir", async () => {
+  const dene = async (kac) => {
+    const b = hazirKur();
+    const asil = globalThis.fetch;
+    const cizen = [];
+    globalThis.fetch = async (url, init) => {
+      const g = String(url).includes("groq.com") && JSON.parse(init.body);
+      if (!g || !g.messages[1].content.includes("görsel stil")) return asil(url, init);
+      cizen.push(g.model.split("/").at(-1));
+      return cizen.length <= kac ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init);
+    };
+    await zaman(b);
+    assert.equal(havuz(b).liste.length, 1);
+    return cizen;
+  };
+  const [guclu, yedek] = ["gpt-oss-120b", "qwen3.8-27b"];
+  assert.deepEqual(await dene(2), [guclu, guclu, guclu]);
+  assert.deepEqual(await dene(3), [guclu, guclu, guclu, yedek]);
 });
 
 test("dışarıda geçen \"corridor of trees\" ve \"toward the attic hatch\" iç mekân sayılmaz; tarif zamire inerken cümle bozulmaz", async () => {
