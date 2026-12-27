@@ -6,6 +6,9 @@ aradaki karelere taşınır. Işık ve renk her karede videonun kendisinden geli
 - Çizimler birbirinden habersiz olursa kumaşın deseni, montun cebi çizimden çizime değişiyordu: her çizimin girdisine önceki çizimin
   taşınmış dokusu konur. Önceki çizimi ikinci örnek resim olarak vermek denendi, önceki karenin kolunu da çizdi.
 - Metinde ten, saç, kumaş sayılmaz: "real skin texture, single hairs" yazınca ejderhanın pullu başı kedi tüyüyle kaplandı.
+- Ağız ve göz iki çizim arasında açılıp kapanır, akış bunu yüzün geri kalanıyla kaydırıp örtüyordu (gülen adamın dişleri kapalı dudakla
+  kaplandı): çizilen kareden sonra değiştikleri yerde videodaki hâlleri kalır. Küçük yüzde bu yapılmaz: videonun orada gözü ve ağzı zaten
+  her karede başka bir bulanıklık, çizimin gözü ise yüzü aynı kişi olarak tutuyor (koşan adam).
 - Kareden kareye 8 pikselden hızlı giden el ve yüz burada tutmaz, onu hizli_ciz çizer.
 
 Üç adım: planla (cv2, işlemci) -> ciz (diffusers, kare ortamı) -> Doku.yerine_koy (hd60'ın içinde, büyütülmüş karede).
@@ -32,6 +35,8 @@ ARALIK = (4, 24)            # iki çizim arası en az ve en çok kare
 ORTU = 0.70                 # aradaki her karenin ayrıntılı yerinin en az bu kadarı bir uçtan taşınabilmeli
 SURE = float(os.environ.get("MERT_DOKU_SN", "0"))       # 0: videonun saniyesi başına SURE_KAT
 SURE_KAT = 14
+AGIZ_GOZ = 5, 9             # ağız ya da göz çizilen kareden bu kadar ton ayrılan yerde dokusu azalmaya başlar, biter
+YUZ_EN = 75, 110            # yüz eni, video pikseli: ağız ve göz kuralı birincide başlar, ikincide bütünüyle geçerli
 ISIK = 0.006                # ışık farkının kenara saygısı; küçüldükçe çizimin iri ayrıntısı da videoya uyar
 
 
@@ -78,6 +83,50 @@ def _zincir(gri, akis, a: int, b: int, duzelt: bool = True):
         if duzelt:                                            # küçük hatalar birikip dokuyu kaydırmasın
             w = _tasi(w, yer + _yumusak(_akis(gri[i], _tasi(gri[a], w))))
         yield i, w, _guven(gri[i], gri[a], w)
+
+
+def _yuz_bulucu():
+    """(resim, puan eşiği) -> YuNet bulguları: kutu (x, y, en, boy), iki göz, burun, iki ağız köşesi, puan"""
+    import cv2
+    from yuz_netlik import BULUCU, _dosya
+    yol = _dosya(*BULUCU)
+
+    def bul(resim, esik: float):
+        b = cv2.FaceDetectorYN.create(yol, "", resim.shape[1::-1], esik, 0.3, 50).detect(resim)[1]
+        return [] if b is None else b
+    return bul
+
+
+def _yuz_yerleri(b) -> list[tuple]:
+    """Bir yüzün ağzı ve iki gözü: (x, y, yarı en, yarı boy, kuralın payı). Yandan yüzde ağız köşeleri birbirine yaklaşır, en az yüz eninin beşte
+    biri alınır. Küçük yüzde boş."""
+    en, boy, nokta = b[2], b[3], np.asarray(b[4:14], np.float32).reshape(5, 2)
+    x, y = nokta[3:].mean(0)
+    pay = min(1.0, float(en - YUZ_EN[0]) / (YUZ_EN[1] - YUZ_EN[0]))
+    return [] if pay <= 0 else [(x, y + 0.03 * boy, max(0.2 * en, 0.7 * float(np.hypot(*(nokta[3] - nokta[4])))), 0.16 * boy, pay),
+                                *((x, y, 0.17 * en, 0.09 * boy, pay) for x, y in nokta[:2])]
+
+
+def _agiz_goz(kareler, yuzler, a: int, zincir):
+    """_zincir'in güveni: çizilen a karesinden sonra açılan, kapanan, dönen ağız ve gözün değişen yerinde düşer. Ölçülen, taşınan karenin
+    videodakinden kaç ton ayrıldığı; soluk yüzde aynı değişim daha az ton tutar."""
+    import cv2
+    for i, w, g in zincir:
+        g = g.astype(np.float32)
+        for x, y, rx, ry, pay in yuzler[i]:
+            s, bosluk = max(1, rx / 8), 1.5 * rx
+            kesit = tuple(slice(max(0, int(m - r - bosluk)), max(0, int(m + r + bosluk) + 1)) for m, r in ((y, ry), (x, rx)))
+            p, q = (k.astype(np.float32) for k in (kareler[i][kesit], _tasi(kareler[a], w[kesit]) if g[kesit].size else g[kesit]))
+            if min(p.shape[:2]) < 3:
+                continue
+            p, q = (cv2.GaussianBlur(k, (0, 0), s) - cv2.GaussianBlur(k, (0, 0), 5 * s) for k in (p, q))
+            yy, xx = np.ogrid[:p.shape[0], :p.shape[1]]
+            uzak = np.hypot((xx + kesit[1].start - x) / rx, (yy + kesit[0].start - y) / ry)
+            fark = np.abs(p - q).max(2) * np.clip(25 / (p[uzak < 1].std() + 1e-3), 1, 3) if (uzak < 1).any() else np.zeros(p.shape[:2], np.float32)
+            fark = cv2.dilate(fark, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * round(2 * s) + 1,) * 2))
+            fark = np.clip((cv2.GaussianBlur(fark, (0, 0), s) * pay - AGIZ_GOZ[0]) / (AGIZ_GOZ[1] - AGIZ_GOZ[0]), 0, 1)
+            g[kesit] *= 1 - fark * np.clip((1.3 - uzak) / 0.3, 0, 1)
+        yield i, w, g
 
 
 def _yumusak(f, s: float = 1.5):
@@ -137,6 +186,7 @@ def planla(video: str, klasor: str, kesmeler=()) -> int:
     fps = okuyan.get(cv2.CAP_PROP_FPS) or 24
     en, boy = (int(okuyan.get(x)) for x in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT))
     cizim = [round(x * KISA / min(en, boy) / 16) * 16 for x in (en, boy)]
+    yuz_bul = _yuz_bulucu()
     sinirlar, bitti = [*sorted({k for k in kesmeler if k > 0}), 1 << 60], False
     with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as havuz:       # pod 96 çekirdek gösterir, payı 7,65
         for sinir in sinirlar:                                # sahne sahne okunur: uzun video belleğe bütün olarak alınmaz
@@ -152,9 +202,14 @@ def planla(video: str, klasor: str, kesmeler=()) -> int:
             geri = [None, *havuz.map(_akis, gri[1:], gri[:-1])]
             ileri = [*havuz.map(_akis, gri[:-1], gri[1:]), None]
             secilen = sahne_plani(gri, geri, ileri)
+            yuzler = [*havuz.map(lambda k: [yer for b in yuz_bul(k, 0.3) for yer in _yuz_yerleri(b)], kareler)]     # bulanık yüz de sayılır
             isler = [(a, c, geri) for a, c in pairwise(secilen)] + [(c, a, ileri) for a, c in pairwise(secilen)]
-            list(havuz.map(lambda x: _yaz(os.path.join(klasor, f"t_{bas + x[0]}_{bas + x[1]}.npz"),           # noqa: B023
-                                          ((bas + i, w, g) for i, w, g in _zincir(gri, x[2], *x[:2])), bas + x[0]), isler))      # noqa: B023
+
+            def tasima(x):
+                a, c, akis = x
+                zincir = _agiz_goz(kareler, yuzler, a, _zincir(gri, akis, a, c))           # noqa: B023
+                _yaz(os.path.join(klasor, f"t_{bas + a}_{bas + c}.npz"), ((bas + i, w, g) for i, w, g in zincir), bas + a)     # noqa: B023
+            list(havuz.map(tasima, isler))
             for i in secilen:
                 cv2.imwrite(os.path.join(klasor, f"g_{bas + i}.png"), cv2.resize(kareler[i], cizim, interpolation=cv2.INTER_LANCZOS4))
             sahneler.append([bas + i for i in secilen])
@@ -334,13 +389,11 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
 # --- 3: büyütülmüş kareye koyar (hd60) ---
 def yeni_yuz_bulan():
     """(girdi, çizim) -> çizimde olup girdide bulanık hâliyle bile olmayan yüzlerin kutuları (x, y, en, boy)."""
-    import cv2
-    from yuz_netlik import BULUCU, ESIK, _dosya
-    yol = _dosya(*BULUCU)
+    from yuz_netlik import ESIK
+    yuz_bul = _yuz_bulucu()
 
     def kutular(resim, esik: float):
-        b = cv2.FaceDetectorYN.create(yol, "", resim.shape[1::-1], esik, 0.3, 50).detect(resim)[1]
-        return [] if b is None else [tuple(int(v) for v in x[:4]) for x in b]
+        return [tuple(int(v) for v in x[:4]) for x in yuz_bul(resim, esik)]
 
     def bul(girdi, cizim):
         eski = [(x + w / 2, y + h / 2) for x, y, w, h in kutular(girdi, 0.3)]

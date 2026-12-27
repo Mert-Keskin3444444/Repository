@@ -57,6 +57,7 @@ def test_duran_sahnede_az_degisen_sahnede_cok_kare_secilir():
 def plan(tmp_path, monkeypatch):
     """İki sahne: kayan desen ve duran desen; çizim boyu videonunki."""
     monkeypatch.setattr(d, "KISA", W)
+    monkeypatch.setattr(d, "_yuz_bulucu", lambda: lambda k, esik: [])
     video = [*_sahne(9, 3), *_sahne(6, 0)]
     n = d.planla(_video(tmp_path / "v.avi", video), str(tmp_path / "p"), [9])
     p = json.loads((tmp_path / "p/plan.json").read_text())
@@ -143,6 +144,40 @@ def test_cizimin_kumu_duz_yere_gecmez(plan):
     dk.kapali = dict.fromkeys(range(15), [])                # burada benzerliğe bakılmaz
     y = dk._cizim(0, "cpu")[0].permute(1, 2, 0).numpy()[..., ::-1] * 255 - resim
     assert np.abs(y[:H // 2 - 20]).max() < 0.5 and 0.4 < np.corrcoef(y[H // 2 + 20:, :, 1].ravel(), kum[H // 2 + 20:].ravel())[0, 1]
+
+
+def test_acilan_agzin_yeri_videodaki_gibi_kalir(monkeypatch):
+    """Yüz kayar, 3. karede ağız açılır: yalnız ağzın güveni düşer; kapalı ağızda, gözlerde ve yanakta doku kalır. Küçük yüzde kural yok."""
+    monkeypatch.setattr(d, "YUZ_EN", (60, 80))
+    assert not d._yuz_yerleri(np.arange(15.0) + 10) and len(d._yuz_yerleri(np.arange(15.0) * 40)) == 3
+    kareler = []
+    for i in range(6):
+        k = np.ascontiguousarray(np.roll(np.dstack([_desen(H, W, 5, 90, 150)] * 3).astype(np.uint8), 2 * i, 1))
+        x = 100 + 2 * i
+        [cv2.circle(k, (x + dx, 170), 5, (30, 30, 30), -1, cv2.LINE_AA) for dx in (-20, 20)]
+        cv2.ellipse(k, (x, 225), (18, 3 if i < 3 else 9), 0, 0, 360, (60, 40, 120), -1, cv2.LINE_AA)
+        if i > 2:
+            cv2.ellipse(k, (x, 222), (13, 4), 0, 0, 360, (225, 230, 230), -1, cv2.LINE_AA)
+        kareler.append(cv2.GaussianBlur(k, (0, 0), 1))
+    yuz = [(100 + 2 * i - 45, 130, 90, 120, *(v for dx, y in ((-20, 170), (20, 170), (0, 200), (-18, 225), (18, 225)) for v in (100 + 2 * i + dx, y)), .9)
+           for i in range(6)]
+    gri, geri, _ = _gri(kareler)
+    once = {i: g for i, _, g in d._zincir(gri, geri, 0, 5)}
+    sonra = {i: g for i, _, g in d._agiz_goz(kareler, [d._yuz_yerleri(b) for b in yuz], 0, d._zincir(gri, geri, 0, 5))}
+    for i in range(1, 6):
+        agiz, goz = (sonra[i][y - 3:y + 4, 100 + 2 * i + dx - 3:100 + 2 * i + dx + 4].mean() for dx, y in ((0, 223), (20, 170)))
+        assert goz > .9 and (agiz < .1 if i > 2 else agiz > .9), (i, agiz, goz)
+        dis = np.hypot(*(np.ogrid[:H, :W][1] - 100 - 2 * i, np.ogrid[:H, :W][0] - 225)) > 45
+        np.testing.assert_allclose(sonra[i][dis], once[i][dis], atol=1e-6)
+
+
+def test_kenardaki_yuz_ve_yuzsuz_kare_bozulmaz():
+    kareler = _sahne(3, 0)
+    gri, geri, _ = _gri(kareler)
+    kose = [(W - 5.0, H + 40.0, 30.0, 20.0, 1.0), (-60.0, 5.0, 12.0, 8.0, 1.0), (2.0, 2.0, 9.0, 6.0, 1.0)]
+    for yer in ([], kose):
+        for (i, w, g), (_, _, beklenen) in zip(d._agiz_goz(kareler, [yer] * 3, 0, d._zincir(gri, geri, 0, 2)), d._zincir(gri, geri, 0, 2), strict=True):
+            np.testing.assert_allclose(g, beklenen, atol=1e-6)
 
 
 def test_bulanik_yuz_yeni_sayilmaz(monkeypatch):
