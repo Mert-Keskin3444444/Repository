@@ -301,6 +301,20 @@ _KALABALIK_YER = re.compile(
     r"mall|shop|store|kitchen|office|newsroom|hospital|classroom|school|stadium|arena|gym|beach|park|city|town|village)\b|\b(?:rush hour|carnival|street festival|street parade)\b", re.I)
 
 
+def _sahnedeki_adi(bas: str, ozel: str, ikinci: str = "") -> str:
+    """Tarifi cinsini söylemeyen kahramanın sahnedeki adı: "A retired tram driver of seventy-eight" sahnede "the old man" olunca başka biri
+    sanıldı, dört sahnede kişi ve el sorulmadı, üç elli kare geçti (27 Aralık). Kahraman kendi adıyla ya da daha önce zamirle geçiyorsa adam başkasıdır."""
+    m = re.search(r"\bthe\s+(?:[\w-]+\s+)?(man|woman)\b", ozel, re.I)
+    if not m or m[1].lower() == _cinsi(ikinci) or k._gecer(k._ad(bas), ozel):
+        return ""
+    erkek, kadin = r"\b(?:he|his|him)\b", r"\b(?:she|her)\b"
+    onun, oteki = (erkek, kadin) if m[1].lower() == "man" else (kadin, erkek)
+    if not ikinci and re.search(oteki, ozel, re.I):         # "The old woman takes her ticket and he nods"
+        return ""
+    ayni_cins = _cinsi(ikinci) == {"man": "boy", "woman": "girl"}[m[1].lower()]         # önceki "his" torunundur
+    return "" if not ayni_cins and re.search(onun, ozel[:m.start()], re.I) else m[1].lower()
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
@@ -314,6 +328,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "") -> bool:
     ilk = (k._cumleler(bas) or [""])[0]
     if (c := _cinsi(bas)) or (kadin or erkek or re.match(r"(?:fe)?male\b", ilk, re.I)) and not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(c or ("woman" if kadin and not erkek or re.match("female", ilk, re.I) else "" if kadin and erkek else "man"))
+    elif not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
+        adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
@@ -599,6 +615,23 @@ _GORUNMEZ_IS = re.compile(
     r"(?:burn|flicker)ing\b(?!\s+(?:with|red|blue|green|gold\w*|white|yellow|orange|amber)\b))|(?:chests?|shoulders?)\s+(?:\w+ly\s+)?rising\b)"
     # "chest heaving as he lifts the anchor": görünen iş kalır, "eyes widening as it senses the shark" gider
     r"(?:(?!\s(?:as|while)\s)[^,;.])*(?:\s(?:as|while)\s+(?:he|she|it|they)\s+(?:sens|see|hear|realiz|notic|feel|watch|look|star|listen)\w*[^,;.]*)?(?=[,;.]|\s(?:as|while)\s|$)", re.I)
+
+
+# "He jumps off the fallen bicycle and runs up the stone stairway": tek kare iki işten yalnız birini gösterebilir. Merdiveni koşan doğru kare bütün cümleye
+# 0,03, son işe 0,62 verdi; dört doğru kare böyle geri çevriliyordu, başka sahnenin karesinde puan oynamıyor (27 Aralık, 12 film). Bakmak, durmak, solumak gibi
+# her karede doğru çıkan işler listede yok: "looks straight ahead" başka sahnenin karesine de 0,62 aldı.
+_SON_ISLER = ("runs|walks|climbs|jumps|leaps|dives|lands|steps|sprints|gallops|crawls|swims|flies|glides|rides|slides|rolls|rises|falls|lifts|holds|raises|lowers|pulls|pushes|drags|carries|throws|"
+              "hurls|swings|kicks|punches|hits|strikes|grabs|catches|wraps|hugs|embraces|kisses|lays|puts|places|sets|hands|gives|offers|opens|closes|pours|drinks|eats|bites|wipes|kneels|sits|"
+              "crouches|bends|curls|hides|points|waves|spreads|folds|cuts|digs|ties|fastens|squeezes|presses|tucks|plays|slaps")
+_ILK_ISLER = rf"(?:{_SON_ISLER}|freezes|stops|turns|gasps|leans|looks|breathes|sinks|reaches|stretches|shouts|nods|smiles|stands|stumbles|dips|scoops|takes|grips|bursts|spins|strains|heaves)"
+_IKI_IS = re.compile(rf"^((?:he|she|it|the\s+(?:[\w'’-]+\s+){{1,3}}?))\s*(?:\w+ly\s+)?{_ILK_ISLER}\b((?:(?![,;:]\s+(?:the|an?|he|she|it|they)\b|\b(?:and|while|as|but|until|when)\s+(?:the|an?|he|she|it|they|his|her|"
+                     rf"its|their)\b).)*?),?\s+and\s+(?:then\s+)?((?:\w+ly\s+)?(?:{_SON_ISLER})\s+(?!of\b|and\b).+)$", re.I)
+
+
+def son_is(cumle: str) -> str:
+    """Aynı kişinin art arda iki işini anlatan cümlenin yalnız son işi: "He runs up the stone stairway"; öyle değilse ""."""
+    m = _IKI_IS.match(cumle.strip())
+    return f"{m[1].strip()} {m[3]}" if m else ""
 
 
 def _yalniz_yonu(bas: str, ozel: str, ikinci: str) -> bool:
@@ -920,6 +953,8 @@ def denetci_yukle(cihaz: str):
                     dogru.append(float(uzuvlar(g, tur) <= s))
                 else:
                     p = evet_mi(kucuk, s)
+                    if tur == "eylem" and p < ESIK[tur] and (son := son_is(s.partition('"')[2].rstrip('"'))):
+                        p = max(p, evet_mi(kucuk, EYLEM.format(son)))
                     dogru.append(p if evet else 1 - p)
         return dogru
 

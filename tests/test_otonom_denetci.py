@@ -1156,3 +1156,68 @@ def test_kazinmis_bas_sorulur(tarif, olay, sorulur):
 
 def test_alna_yapisan_sac_sorulur():
     assert d._gorunum("A fisherman in his fifties, brown hair plastered to his forehead, grey coat")["sac"] == "brown hair"
+
+
+_VATMAN = "A retired tram driver of seventy-eight, stooped and thin, with thin white hair, wearing a dark red cardigan"
+_TORUN = "the granddaughter, a girl of six with curly brown hair, wearing a pale green nightgown."
+
+
+@pytest.mark.parametrize("kahraman, olay, ikinci, kac", [
+    (_VATMAN, "The granddaughter lies asleep in her bed and the old man lays his palm on her forehead.", _TORUN, 2),
+    (_VATMAN, "The granddaughter throws her arms around the old man's waist.", _TORUN, 2),
+    (_VATMAN, "The old man sits down on the bed.", "", 1),
+    (_VATMAN, "The grandson pulls his blanket up and the old man smiles.", "the grandson, a boy of six in a blue shirt.", 2),
+    (_VATMAN, "He hands the old man a ticket.", "", 0),                      # adam başka biridir
+    (_VATMAN, "The driver hands the old man a ticket.", "", 0),
+    (_VATMAN, "An old man boards the tram and the driver nods.", "", 0),
+    (_VATMAN, "The old woman takes her ticket and he nods.", "", 0),
+    ("A retired teacher of seventy with short white hair", "The old woman closes the book.", "", 1),
+    ("A seven-year-old in a red coat", "The old man steps closer.", "", 0)])
+def test_cinsi_yazilmayan_kahraman_sahnede_adam_diye_anilir(kahraman, olay, ikinci, kac):
+    """"The old man" başka biri sanılınca kişi ve el sorulmuyor, üç elli kare geçiyordu (27 Aralık)."""
+    sorular = d.sahne_sorulari(f"{kahraman}. A small attic room with a round window.", f"{olay} Medium shot.", ikinci)
+    assert [q[1] for q in sorular if q[0] == "kisi"] == ([d.KAC_KISI[kac]] if kac else [])
+    assert [q[1] for q in sorular if q[0] == "el"] == ([2 * kac] if kac else [])
+
+
+@pytest.mark.parametrize("cumle, son", [
+    ("He jumps off the fallen bicycle and runs up the stone stairway, one hand on the rail.", "He runs up the stone stairway, one hand on the rail."),
+    ("The granddaughter runs across the wooden floor and throws her arms around the old man's waist.", "The granddaughter throws her arms around the old man's waist."),
+    ("The young princess lifts the lamp and slowly steps back.", "The young princess slowly steps back."),
+    ("He lifts the bucket and the boy pulls the rope.", ""), ("She lifts the lid, the steam rises, and pulls her hand back.", ""),      # işi yapan değişiyor
+    ("He climbs over rocks and waves of sand.", ""), ("He holds the ropes and hands of the climbers.", ""),                      # ad, eylem değil
+    ("She breathes hard and looks straight ahead.", ""), ("He runs down the hall and stops.", ""),                              # her karede doğru çıkar
+    ("He runs down the hall.", ""), ("", "")])
+def test_iki_isli_cumlenin_son_isi(cumle, son):
+    assert d.son_is(cumle) == son
+
+
+def test_iki_isten_yalniz_sonunu_gosteren_kare_geri_cevrilmez(monkeypatch):
+    """Tek kare iki işten birini gösterir: bütün cümle kalırsa son iş sorulur, geçerse ikinci soru sorulmaz (27 Aralık)."""
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    sorulan = []
+
+    class Girdi(dict):
+        def to(self, _):
+            return self
+
+    class Isle:
+        tokenizer = SimpleNamespace(encode=lambda x, add_special_tokens: [1 if "es" in x else 0])
+
+        def apply_chat_template(self, mesaj, **_):
+            sorulan.append(mesaj[0]["content"][1]["text"])
+            return Girdi()
+
+    def model(**_):         # yalnız "He runs up" diye başlayan cümleye evet der
+        return SimpleNamespace(logits=torch.tensor([[[0.0, 4.0 if '"He runs up' in sorulan[-1] else -4.0]]]))
+
+    monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), model, None, None))
+    denet, kare = d.denetci_yukle("cpu"), Image.new("RGB", (704, 1280))
+    sor = lambda cumle: denet(kare, [("eylem", d.EYLEM.format(cumle), True)])[0]  # noqa: E731
+    assert sor("He jumps off the bicycle and runs up the stairway.") > 0.9 and len(sorulan) == 2
+    assert sor("He runs up the stairway and jumps over the wall.") > 0.9 and len(sorulan) == 3
+    assert sor("He jumps off the bicycle.") < 0.1 and len(sorulan) == 4
