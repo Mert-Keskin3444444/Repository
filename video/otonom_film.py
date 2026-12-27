@@ -89,7 +89,8 @@ def film_altyazisi(kaynaklar: list[dict]) -> str:
             return ""
         for p in filter(None, metin.strip().split("\n\n")):
             _, zaman, soz = p.split("\n", 2)
-            parcalar.append(f"{len(parcalar) + 1}\n{re.sub(r'(\d+):(\d+):(\d+),(\d+)', kaydir, zaman)}\n{soz}\n\n")
+            zaman = re.sub(r"(\d+):(\d+):(\d+),(\d+)", kaydir, zaman)
+            parcalar.append(f"{len(parcalar) + 1}\n{zaman}\n{soz}\n\n")
         bas += k["sure"]
     return "".join(parcalar)
 
