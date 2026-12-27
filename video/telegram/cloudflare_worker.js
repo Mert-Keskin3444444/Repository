@@ -551,7 +551,7 @@ const DOGA_SORUSU = "bu canlı bunu doğada gerçekten yapar mı (avcı avını 
 // çaresine başvuruyor" yazdı, konunun izleten ayrıntısı gitti.
 const kokler = (x) => new Set((tekSatir(x).toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((k) => k.slice(0, 5)));
 async function konuJurisi(env, adaylar, butce, iz, sorgu) {
-  const evet = (x) => /^evet/i.test(tekSatir(x));
+  const evet = (x) => /^(?:evet|true)/i.test(tekSatir(x)); // JSON'a true yazan model bütün adayları eletmesin
   const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün; Türkçen kusursuz ve doğaldır. SADECE geçerli JSON döndür.",
@@ -2509,7 +2509,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
     { maxTokens: 700, temperature: 0.2, butce, iz, modeller: [CF_GEMMA, "openai/gpt-oss-120b"], gecerli: (p) => (tekSatir(p?.istek) && tekSatir(p.sonuc) ? p : null) }
   );
   if (!x) return null;
-  const dolu = (k) => !/^(?:yok|hayır|hiçbiri|-)?[.\s]*$/i.test(tekSatir(x[k]));
+  // "Yok, olay gerçekçi" kusur değildir, "Yok olan köprüde koşuyor" kusurdur.
+  const dolu = (k) => !/^(?:(?:yok|hayır|hiçbiri|null|none|-)\s*(?:[.,;:(]|$)|$)/i.test(tekSatir(x[k]));
   const kusur = [/^boş/i.test(tekSatir(x.sonuc)), dolu("olmaz"), dolu("sans"), dolu("ayni"), !dolu("yeni")].filter(Boolean).length;
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);
   return { kusur, puan };
