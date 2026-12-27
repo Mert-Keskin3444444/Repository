@@ -458,6 +458,7 @@ _ARTIKEL = re.compile(r"^(?:an?|the|his|her|one)\s+", re.I)
 def _gorunum(tarif: str) -> dict[str, str]:
     """Tarifte yazan saç, sakal, üst giysi ve başlık, her birinden ilki; kazağın üstüne mont giyildiyse görünen monttur."""
     s, tarif = {}, _SAC_UCU.sub(r"\1", tarif)
+    tarif = re.sub(rf"\b((?:{_RENK})\s+hair)\s+(?:plastered|clinging|sticking)\b[^,;.]*", r"\1", tarif, flags=re.I)      # rengi yazmayan "wet hair" sorulmaz
     # "a striped red and white shirt": bölününce gömlek yalnız beyaz sorulur, doğru kare elenirdi; iki renkli giyside renk sorulmaz
     tarif = re.sub(rf"\b(?:(striped|checkered|plaid) )?(?:{_RENK})(?:, (?:{_RENK}))*,? and (?:{_RENK})(?= (?:[\w-]+ ){{0,3}}?(?:{_UST}|{_BASTA})\b)", lambda m: m[1] or "", tarif, flags=re.I)
     for x in _TARIF_BOL.split(tarif):
@@ -488,6 +489,11 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
         g = {tur: x for tur, x in g.items() if tur == "ust"}
     if re.search(r"(?:hat|cap|beanie|beret|turban|helmet|headscarf)$", g.get("bas", "")):
         g.pop("sac", None)
+    # Kazınmış başlı boksöre at kuyruğu çizildi, soran yoktu: at kuyruklu iki kareye 0,01 ve 0,15, doğru on dört kareye en az 0,93 verdi. "Bald" ölçülünce
+    # tepesi açık doğru kare 0,60'ta kaldı, örgü sorusu doğru karelere 0,19 verdi: ikisi sorulmaz.
+    elif insan and not genis and "sac" not in g and (m := k._KEL.search(tarif)) and "shave" in m[0].lower() and not re.search(
+            r"\b(?:hat|cap|beanie|beret|turban|helmet|hood(?:ed)?|headscarf|towel|wig)\b", ozel, re.I):
+        g["sac"] = "a shaved head"
     return [("gorunum", KIL.format(kim, x) if tur in ("sac", "sakal") else GIYSILI.format(kim, _sade(x)), True) for tur, x in g.items()
             if (insan or hayvan and tur in ("ust", "bas")) and not re.search(rf"\b{x.split()[-1]}\b", ozel, re.I)]
 

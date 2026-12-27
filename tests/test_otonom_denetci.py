@@ -1141,3 +1141,18 @@ def test_adinda_insan_gecen_esya_kisi_sayimini_kapatmaz(yer, sorulur):
     ("A twelve-year-old with his red cap", "The man steps closer.", False)])
 def test_kahraman_sahnede_adam_diye_anilinca_kisi_sorulur(kahraman, olay, sorulur):
     assert any(q[0] == "kisi" for q in d.sahne_sorulari(f"{kahraman}. A small office with a metal desk.", f"{olay} Medium shot.")) == sorulur
+
+
+@pytest.mark.parametrize("tarif, olay, sorulur", [
+    ("A female boxer in her late twenties with a shaved head, wearing a purple top", "She punches. Medium shot.", True), ("A monk in his forties, his head shaved, in an orange robe", "He nods. Medium shot.", True),
+    ("A female boxer in her late twenties with a shaved head, wearing a purple top", "She pulls up her hood. Medium shot.", False),
+    ("A female boxer in her late twenties with a shaved head, wearing a purple top and a red cap", "She punches. Medium shot.", False),
+    ("A gaunt bald man of seventy in a black coat", "He nods. Medium shot.", False), ("A man in his forties with short hair and a shaved chin", "He nods. Medium shot.", False)])
+def test_kazinmis_bas_sorulur(tarif, olay, sorulur):
+    bas = f"{tarif}. A stone yard."
+    sorular = [q for q in d.sahne_sorulari(bas, olay) if q[0] == "gorunum" and q[1].endswith("have a shaved head?")]
+    assert bool(sorular) == sorulur and all(d.onarim_metni(bas, q) == "" for q in sorular)
+
+
+def test_alna_yapisan_sac_sorulur():
+    assert d._gorunum("A fisherman in his fifties, brown hair plastered to his forehead, grey coat")["sac"] == "brown hair"
