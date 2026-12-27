@@ -1546,3 +1546,149 @@ def test_yari_insan_kahramanin_iki_yarisi_tek_beden_diye_basta_yazilir():
 def test_yari_insan_taninir_giysi_ve_hayvan_kuyrugu_karismaz(tarif, parca):
     beden = k.melez_beden(tarif)
     assert (parca in beden) if parca else beden == ""
+
+
+# --- kameranın yeri: yukarıdan ve yana dönük sahneler -------------------------
+AVLU = "A girl of seven, small and slim, in a navy pinafore. An old school courtyard. The iron gate lies on the left, the brick entrance with steps stands on the right."
+
+
+@pytest.mark.parametrize("sahne, var", [
+    ("She runs across the yard. High-angle wide full-body shot, 28mm lens from above, looking down.", True), ("She runs. Wide shot, high angle, lens wide.", True),
+    ("She runs. Bird's-eye view, slow push-in.", True), ("She runs. Wide full-body shot, 28mm lens at eye level.", False), ("She lifts her chin. High-angle close-up of the face.", False),
+    ("She lifts the bowl. High-angle waist-up medium shot.", False), ("She runs under the overhead lamp. Wide full-body shot.", False),
+    ("The bell swings. High-angle macro insert shot of the bell.", False)])
+def test_yukaridan_cekim_yalniz_genis_planda_basa_yazilir(sahne, var):
+    p = k.sahne_promptu(AVLU, sahne, "Film look.")
+    assert k.yuksek_aci(AVLU, sahne) is var and p.startswith(k.YUKSEK_KADRAJ.format("girl")) is var
+
+
+def test_yukaridan_cekimde_minik_kahraman_ve_ikiler():
+    minik = "A finger-high baker in a white apron. A kitchen counter with a tall coffee cup."
+    assert not k.yuksek_aci(minik, "He runs. High-angle wide full-body shot.", "Macro look.")
+    assert "looks steeply down at the characters, who" in k.sahne_promptu("Two brothers with curly hair. A yard.", "They run. High-angle wide full-body shot.", "Film look.")
+
+
+def test_yan_bakis_sahnenin_andigi_yana_doner():
+    sahneler = ["She walks toward the school steps.", "She grips the iron bars of the gate.", "She laughs.", "She jumps.", "She runs.", "From the gate she runs to the entrance."]
+    assert k.yan_bakislar(AVLU, sahneler, [False, True, True, True, False, True]) == ["", "sol", "sag", "sol", "", "sag"]
+    assert k.yan_bakislar("A girl. A yard.", ["She runs."] * 3, [False, True, True]) == ["", "sag", "sol"]
+
+
+@pytest.mark.parametrize("dunya, kalan", [
+    ("The iron gate lies on the left, the brick entrance stands on the right. Wet stones.", "Wet stones."),
+    ("Interior of a cottage, stone floor, a heavy oak door on the left, a stone fireplace on the right.", "Interior of a cottage, stone floor."),
+    ("Deep night, clear sky with a half moon, thin smoke drifts over the roofs.", "Deep night, clear sky, thin smoke drifts over the roofs."),
+    ("One full moon hangs high above the waves. A moonlit bay, a moon-shaped pond.", "A moonlit bay, a moon-shaped pond."),
+    ("A low sun hangs over the hill, amber haze. Midday with bright sun, clear sky.", "Amber haze. Midday with bright sun, clear sky.")])
+def test_yana_donuk_metinde_yerin_duzeni_ve_ay_yazmaz(dunya, kalan):
+    """Kalınca model eski açıya dönüyor, ay da her sahnede başka biçim alıyordu."""
+    assert k.yana_donuk_yer(f"A boy. {dunya}") == f"A boy. {kalan}"
+    assert k._AY_ISIGI.sub(k._gece_isigi, "The cold moonlight strikes from the left, moonlit dust.") == "Pale blue night light strikes from the left, moonlit dust."
+
+
+def _yan_cizim(monkeypatch, puan=lambda no: 0.6):
+    from PIL import Image
+
+    cizimler = []
+    monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: list(p))
+    monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [puan(x.info.get("no", 0)) for x in a])
+
+    def ciz(pipe, kod, w, h, tohum, cihaz, referanslar=None):
+        gorsel = Image.new("RGB", (w, h), (90, 90, 90))
+        gorsel.info["no"] = len(cizimler)
+        cizimler.append((kod, referanslar or [], gorsel))
+        return gorsel
+
+    monkeypatch.setattr(k, "ciz", ciz)
+    return cizimler
+
+
+YAN_SAHNELER = [f"{AVLU} {IKI if i == 2 else ''}{x} Film look." for i, x in enumerate((
+    "She walks in.", "She shouts. Close-up of the face, 85mm.", "She waves at the shepherd boy.", "She runs. High-angle wide full-body shot."))]
+
+
+def test_ana_mekanin_sonraki_sahneleri_yana_donuk_cizilir(tmp_path, monkeypatch):
+    """Model ana görselin arka planını kopyalıyor: yer ile kişi ayrı referans olur, yerin resmi boş ana görselin bir yanından kesilir."""
+    cizimler = _yan_cizim(monkeypatch)
+    s = k.kareleri_uret(YAN_SAHNELER, 16, 32, 42, 4, str(tmp_path), "cpu")
+    ikinci, ana, portre, yer, bir, iki, uc, dort = cizimler
+    assert s["donuk"] == [False, True, True, True]
+    assert portre[0].startswith("The same girl as in the reference image") and yer[0].startswith("The same place with nobody in it: remove the girl.")
+    assert portre[1] == yer[1] == [ana[2]] and (tmp_path / "yan_yer.png").is_file() and (tmp_path / "yan_portre.png").is_file()
+    assert k.KIMLIK in bir[0] and [id(x) for x in bir[1]] == [id(ana[2])]                  # ilk sahne yeri karşıdan tanıtır
+    assert all(k.YAN_KIMLIK in x[0] and x[1][0] is portre[2] and x[1][-1].size == (16, 32) for x in (iki, uc))
+    assert len(iki[1]) == 2 and uc[1][1] is ikinci[2] and "The second reference image shows another character" in uc[0]
+    assert "high" not in iki[0].lower()
+    assert dort[0].startswith("High-angle shot") and [id(x) for x in dort[1]] == [id(ana[2])]
+
+
+def test_yana_donuk_kare_tutmazsa_sahne_eskisi_gibi_cizilir(tmp_path, monkeypatch):
+    cizimler = _yan_cizim(monkeypatch, lambda no: 0.1 if no in (4, 5) else 0.6)            # ana, portre, yer, ilk sahne, sonra iki dönük deneme
+    s = k.kareleri_uret(YAN_SAHNELER[:2], 16, 32, 42, 4, str(tmp_path), "cpu")
+    assert [k.YAN_KIMLIK in x[0] for x in cizimler[3:]] == [False, True, True, False] and len(s["kareler"]) == 2
+    assert [id(x) for x in cizimler[-1][1]] == [id(cizimler[0][2])] and s["donuk"] == [False, False]
+
+
+def test_bos_yerde_kahraman_kalirsa_sahneler_ana_gorselden_cizilir(tmp_path, monkeypatch):
+    cizimler, sorulan = _yan_cizim(monkeypatch), []
+
+    def denetci(cihaz):
+        def sor(gorsel, soru):
+            sorulan.extend(x for x in soru if x[0] == "bos")
+            return [0.1 if x[0] == "bos" else 1.0 for x in soru]
+        return sor
+
+    k.kareleri_uret(YAN_SAHNELER[:2], 16, 32, 42, 4, str(tmp_path), "cpu", denetci=denetci)
+    assert len(sorulan) == k.YAN_DENEME and sorulan[0][1:] == ("Can you see a girl in this image?", False)
+    assert not any(k.YAN_KIMLIK in x[0] for x in cizimler) and not (tmp_path / "yan_yer.png").exists()
+
+
+@pytest.mark.parametrize("sahneler, boy, acik", [
+    (YAN_SAHNELER, (32, 16), True), (YAN_SAHNELER, (16, 32), False),                                                 # yatay karede denenmedi
+    ([x.replace("A girl of seven, small and slim, in a navy pinafore", "Two sisters with short hair") for x in YAN_SAHNELER], (16, 32), True),
+    ([x.replace("A girl of seven, small and slim, in a navy pinafore", "A finger-high girl in a navy pinafore") for x in YAN_SAHNELER], (16, 32), True)])
+def test_yana_donuk_cizim_yalniz_denendigi_yerde_acik(tmp_path, monkeypatch, sahneler, boy, acik):
+    monkeypatch.setattr(k, "YAN_ACIK", acik)
+    cizimler = _yan_cizim(monkeypatch)
+    k.kareleri_uret(sahneler, *boy, 42, 1, str(tmp_path), "cpu")
+    assert not any("with nobody in it" in x[0] or k.YAN_KIMLIK in x[0] for x in cizimler)
+
+
+def test_yana_donuk_sahnenin_uzun_metni_sinira_sigar():
+    p = k.sahne_promptu(AVLU, "She lifts the bank card. " + "Water runs down her sleeve and drips. " * 44, STIL, k.YAN_KIMLIK, IKI.removeprefix("Second character: ").strip(), KART[12:-1])
+    assert len(p) <= k.PROMPT_HARF and k.KISA_YAN_KIMLIK in p and "The second reference image shows another" in p and "The third reference image shows the key object" in p
+
+
+@pytest.mark.parametrize("kutular, beklenen", [
+    ([[150, 250, 230, 440]], 0.62), ([[60, 200, 130, 420], [180, 120, 290, 440]], 0.81), ([[10, 560, 90, 636]], 0.62),
+    ([[60, 60, 280, 600]], None), ([[0, 300, 350, 420]], None)])
+def test_yukaridan_cekilen_kisi_butunuyle_kalarak_buyur(kutular, beklenen):
+    kutu = k.boydan_kutu(352, 640, kutular)
+    if beklenen is None:
+        assert kutu is None
+        return
+    assert 0 <= kutu[0] and 0 <= kutu[1] and kutu[2] <= 352 and kutu[3] <= 640 and abs((kutu[3] - kutu[1]) / 640 - beklenen) < 0.12
+    assert all(kutu[0] <= b[0] and kutu[1] <= b[1] and b[2] <= kutu[2] and b[3] <= kutu[3] for b in kutular)
+    assert abs((kutu[2] - kutu[0]) / (kutu[3] - kutu[1]) - 352 / 640) < 0.01
+
+
+def test_yukaridan_cekimde_sayi_tutmazsa_kesilmez():
+    from PIL import Image
+
+    kare = Image.new("RGB", (352, 640))
+    bul = lambda *n: lambda g, soz: [(0.6, [40 + 90 * i, 300, 100 + 90 * i, 420]) for i in range(n[0] if "person" in soz else n[1])]  # noqa: E731
+    assert k.boydan_yaklastir(kare, bul(1, 1), [("a person.", 1)], ["the red umbrella"]).size == (352, 640)
+    assert k.boydan_yaklastir(kare, bul(2, 1), [("a person.", 1)], []) is None and k.boydan_yaklastir(kare, bul(1, 0), [("a person.", 1)], ["the red umbrella"]) is None
+
+
+@pytest.mark.parametrize("bas, ozel, ikinci, nesne, plan", [
+    (AVLU, "She runs.", "", "", ([("a person.", 1)], [])),
+    (AVLU, "She lifts the red umbrella over the old caretaker.", "the old caretaker, a tall man of seventy.", "the red umbrella, a small red cloth umbrella.", ([("a person.", 2)], ["the red umbrella"])),
+    ("A red fox with ginger fur. A dry riverbed.", "The fox runs.", "", "", ([("a fox.", 1)], [])),
+    ("Two brothers with curly hair. A yard.", "They run.", "", "", None), ("A small copper robot. A kitchen.", "It rolls.", "", "", None),
+    (AVLU, "Hundreds of soldiers march behind her.", "", "", None)])
+def test_yukaridan_cekimde_kimin_aranacagi(bas, ozel, ikinci, nesne, plan):
+    from otonom_denetci import boy_plani
+
+    assert boy_plani(bas, ozel, ikinci, nesne) == plan

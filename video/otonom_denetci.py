@@ -133,7 +133,7 @@ _RENK = (r"red|crimson|scarlet|burgundy|maroon|ruby|pink|coral|salmon|orange|amb
 _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|tartan|floral|(?:[\w-]+-)?(?:{_RENK})(?:-[\w-]+)?)$", re.I)
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
-ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20,
+ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50,
         "gorunum": 0.40, "yas": 0.60}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
@@ -403,6 +403,20 @@ def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
 def _nesne_sorulari(ozel: str, nesne: str, ayrinti: bool = False) -> list[tuple[str, str | int, bool]]:
     cumleler = [c for c in (k._cumleler(ozel) if ayrinti else k.olaylar(ozel)) if nesne and k._gecer(nesne, c)]
     return portre_sorulari(nesne) if cumleler and not _YOK.search(" ".join(cumleler)) else []
+
+
+def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[list[tuple[str, int]], list[str]] | None:
+    """Yukarıdan çekilen kare kişilere doğru kesilebilir mi (otonom_kareler.boydan_yaklastir)? ([(bulucudaki adı, kaç tane)], [ana eşya]) ya da None."""
+    kimler: dict[str, int] = {}
+    if k._kalabalik(ozel, bas, ikinci)[0] or _baskasi(bas, ozel, ikinci):
+        return None
+    for kim in filter(None, (bas, ikinci)):
+        insan = _insan(kim)
+        if insan != 1 and (k.COGUL.match(kim) or not k.gercek_beden(kim)):
+            return None
+        soz = f"{k.IKI_KISI}." if insan else f"a {k._ad(kim)}."
+        kimler[soz] = kimler.get(soz, 0) + 1
+    return list(kimler.items()), [re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")] if nesne and k._gecer(nesne, ozel) else []
 
 
 def yakin_plan(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[str, list[str]] | None:

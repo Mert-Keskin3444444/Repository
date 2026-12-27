@@ -174,9 +174,11 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     # parçada yer kısa, ötekilerde tam yazılır; son kareyle tam tarif birlikte verilince elde fazladan parça çıktı.
     konusan = [*konusma, *[None] * (len(promptlar) - len(konusma))]
     arkadan = sirttan(promptlar) - {p for p, k in zip(promptlar, konusan) if k}         # konuşanın yüzü görünür
-    kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan) for t in (False, True))
     cizim = json.loads(Path(kareler).read_text(encoding="utf-8"))
     sahne = render.parca_sahneleri(len(render.sahnelere_ayir(prompt)), parca)
+    donuk = cizim.get("donuk") or [False] * len(cizim["kareler"])
+    donuk = {p for p, s in zip(promptlar, sahne) if donuk[s]}
+    kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan, donuk=donuk) for t in (False, True))
     ilk = [cizim["kareler"][s] for s in sahne]
     sonlar = cizim.get("sonlar") or [None] * len(cizim["kareler"])
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
