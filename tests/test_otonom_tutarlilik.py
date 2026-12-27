@@ -1267,6 +1267,7 @@ def test_ele_alinan_esya_havada_asili_cizilmez(tarif, olay, beklenen):
 
 def test_ele_alinan_asili_esyanin_portresi_ve_sahnesi_ayni_tarifi_tasir(tmp_path, monkeypatch):
     _, cizimler = _sahte_cizim(monkeypatch)
+    monkeypatch.setattr(k, "kucult", lambda gorsel, oran: gorsel)       # sahte çizim görseli kimliğinden tanıyor
     sahneler = [f"{KAHRAMAN}. {DUNYA}. Key object: {TAS} {olay} {STIL}." for olay in ("He grips the stone.", "The stone falls.")]
     k.kareleri_uret(sahneler, 8, 8, 42, 4, str(tmp_path), "cpu")
     portre, ana, bir, iki = (x[0] for x in cizimler)
@@ -1644,6 +1645,19 @@ def test_bos_yerde_kahraman_kalirsa_sahneler_ana_gorselden_cizilir(tmp_path, mon
     assert not any(k.YAN_KIMLIK in x[0] for x in cizimler) and not (tmp_path / "yan_yer.png").exists()
 
 
+def test_saat_tamircisi_silinirken_saat_silinmez(tmp_path, monkeypatch):
+    """"Remove the clock restorer" kadını bırakıp duvardaki saati sildi."""
+    cizimler, sorulan = _yan_cizim(monkeypatch), []
+
+    def denetci(cihaz):
+        return lambda gorsel, soru: [sorulan.append(x) or 1.0 if x[2] is True else 0.0 for x in soru]
+
+    k.kareleri_uret([x.replace("A girl of seven, small and slim,", "A tall clock restorer in her forties") for x in YAN_SAHNELER[:2]], 16, 32, 42, 1, str(tmp_path), "cpu",
+                    denetci=denetci)
+    yer = next(x[0] for x in cizimler if x[0].startswith("The same place with nobody in it"))
+    assert "remove the person." in yer and "restorer" not in yer
+
+
 @pytest.mark.parametrize("sahneler, boy, acik", [
     (YAN_SAHNELER, (32, 16), True), (YAN_SAHNELER, (16, 32), False),                                                 # yatay karede denenmedi
     ([x.replace("A girl of seven, small and slim, in a navy pinafore", "Two sisters with short hair") for x in YAN_SAHNELER], (16, 32), True),
@@ -1692,3 +1706,278 @@ def test_yukaridan_cekimde_kimin_aranacagi(bas, ozel, ikinci, nesne, plan):
     from otonom_denetci import boy_plani
 
     assert boy_plani(bas, ozel, ikinci, nesne) == plan
+
+
+KIZ, PENGUEN = "A girl of nine with short curly red hair, wearing a green wool coat. A quiet garden.", "An adult emperor penguin about one meter tall, sleek black head. A plain of sea ice."
+
+
+@pytest.mark.parametrize("bas, ikinci, oran", [
+    (KIZ, "the sparrow, a small brown sparrow with a grey crown.", 0.22), (KIZ, "Minik, a white mouse with pink ears.", 0.22),
+    (PENGUEN, "the chick, a tiny newly hatched penguin with fluffy pale grey down.", 0.27), ("A sea turtle with a green shell. A beach.", "the crab, a small red crab.", 1.0),
+    ("A young red fox with a white chest. A forest.", "the robin, a small round robin with a bright orange breast.", 1.0),
+    (KIZ, "the horse, a tall brown horse.", 1.0), (PENGUEN, "the old penguin, a scarred emperor penguin.", 1.0),
+    (KIZ, "the old man, a tall man with a crow on his shoulder.", 1.0), (KIZ, "the robot mouse, a small brass clockwork mouse.", 1.0),
+    (KIZ, "the spider, a giant spider with red eyes.", 1.0), (KIZ, "two sparrows with grey crowns.", 1.0),
+    ("A finger-high baker in a white apron. A kitchen counter.", "the mouse, a grey mouse with round ears.", 1.0),
+    ("A small copper robot. A kitchen.", "the mouse, a grey mouse.", 1.0),
+    (KIZ, "the turtle, an old sea turtle with a mossy shell.", 1.0), (KIZ, "the turtle, a small green turtle.", 0.24),
+    (KIZ, "the lizard, a grey monitor lizard.", 1.0), (KIZ, "the frog, a green frog the size of a car.", 1.0),
+    (KIZ, "the moth, a white moth as big as an eagle.", 1.0), (KIZ, "the hedgehog, a hedgehog the size of a fist.", 0.22)])
+def test_kucuk_hayvanin_portresi_gercek_orani_kadar(bas, ikinci, oran):
+    """Model ikinci kişinin boyunu örnek görseldeki büyüklüğünden alıyor: portresi kareyi dolduran serçe güvercin kadar çizildi."""
+    from otonom_denetci import portre_orani
+
+    assert portre_orani(bas, ikinci) == oran
+
+
+def test_kuculen_portre_duvari_bozmadan_ortada_durur():
+    from PIL import Image, ImageDraw
+
+    portre = Image.new("RGB", (120, 200), (120, 124, 130))
+    ImageDraw.Draw(portre).rectangle((0, 150, 119, 199), fill=(180, 180, 180))
+    ImageDraw.Draw(portre).ellipse((35, 80, 85, 170), fill=(150, 60, 20))
+    kucuk = np.asarray(k.kucult(portre, 0.3)).astype(int)
+    kizil = np.argwhere(kucuk[..., 0] - kucuk[..., 2] > 60)
+    assert kucuk.shape == (200, 120, 3) and 20 <= np.ptp(kizil[:, 0]) <= 30 and abs(kizil[:, 1].mean() - 60) < 3 and kizil[:, 0].max() < 200 * k.PORTRE_ALTI
+    assert np.abs(kucuk[5] - [120, 124, 130]).max() <= 2 and np.abs(kucuk[-5] - 180).max() <= 2
+
+
+def test_kucuk_hayvan_sahnede_kuculmus_kendi_sahnesinde_tam_portresiyle(tmp_path, monkeypatch):
+    cizimler = _yan_cizim(monkeypatch)
+    serce = "Second character: the sparrow, a small brown sparrow with a grey crown. "
+    sahneler = [f"{AVLU} {x} Film look." for x in ("She walks in.", f"{serce}She feeds the sparrow. Wide full-body shot.", "She waves.")]
+    monkeypatch.setattr(k, "YAN_ACIK", False)
+    k.kareleri_uret(sahneler, 16, 32, 42, 1, str(tmp_path), "cpu")
+    portre, ana, *_ = cizimler
+    iki = next(x for x in cizimler if "second reference image shows another" in x[0])
+    assert iki[1][0] is ana[2] and iki[1][1] is not portre[2] and iki[1][1].size == portre[2].size
+
+
+@pytest.mark.parametrize("bas, nesne, oran", [
+    (KIZ, "the moon stone, a palm-sized round white stone with a thin silver crack.", k.AVUC_ORANI), (KIZ, "the lantern, a tall brass lantern.", 1.0),
+    (KIZ, "the brass bell, a head-sized hand bell of dull brass.", 1.0), (PENGUEN, "the moon stone, a palm-sized white stone.", 1.0),
+    ("A finger-high baker in a white apron. A kitchen counter.", "the walnut, a walnut-sized brown nut.", 1.0)])
+def test_avuca_sigan_esyanin_gorseli_kuculur(bas, nesne, oran):
+    """Kahramanın önünde duran "palm-sized" taş başı kadar çizildi: örnek görselde kareyi dolduruyordu."""
+    assert k.esya_orani(bas, nesne) == oran
+
+
+def test_avuca_sigan_esya_ayrinti_planinda_tam_gorseliyle(tmp_path, monkeypatch):
+    cizimler = _yan_cizim(monkeypatch)
+    tas = "Key object: the moon stone, a palm-sized round white stone. "
+    sahneler = [f"{AVLU} {x} Film look." for x in ("She walks in.", f"{tas}She stares at the moon stone on the bench. Wide full-body shot.",
+                                                   f"{tas}Extreme close-up of the moon stone on the wet bench.")]
+    monkeypatch.setattr(k, "YAN_ACIK", False)
+    k.kareleri_uret(sahneler, 16, 32, 42, 1, str(tmp_path), "cpu")
+    tam = next(x[2] for x in cizimler if "Product photograph" in x[0])
+    genis, yakin = (next(x[1] for x in cizimler if x[1] and soz in x[0]) for soz in ("She stares at", "Extreme close-up of the moon"))
+    assert all(g is not tam for g in genis) and len(genis) == 2 and any(g is tam for g in yakin)
+
+
+KARTAL = ("A grown golden eagle with dark brown feathers, two feathered wings folded against its body, standing on two taloned feet, "
+          "with a small bright red ring on its left leg. A lighthouse.")
+GUVERCIN = "Minik, a white dove with a red band on its leg."
+
+
+@pytest.mark.parametrize("bas, olay, ikinci, ucan", [
+    (KIZ, "The dove rises into the cold air above her.", GUVERCIN, "dove"), (KIZ, "Minik takes off from her open hands.", GUVERCIN, "dove"),
+    (KIZ, "Minik sits on her hand.", GUVERCIN, ""), (KIZ, "The girl flies a kite over the dove.", GUVERCIN, ""), (KIZ, "Minik tries to fly.", GUVERCIN, ""),
+    (KARTAL, "It beats its wings hard against the rain, rising along the wall.", "", "eagle"), (KARTAL, "The eagle slowly circles above the tower.", "", "eagle"),
+    (KARTAL, "The eagle stands on the rail. It flies off.", "", ""),             # kare sahnenin başıdır
+    (PENGUEN, "It glides on its belly.", "", ""), ("A red fox. A forest.", "The fox leaps into the air.", "", ""),
+    (KIZ, "The messenger flies to the window.", "the messenger, a white pigeon with a red ring.", "messenger"),
+    # Adında hayvan geçen insan kanatlanmaz
+    ("A dragon hunter in his forties. A forest.", "He leaps into the air with his spear.", "", ""), ("A bird seller of sixty. A market.", "He flutters in the wind.", "", ""),
+    ("A young eagle trainer. A hill.", "The trainer climbs into the mist.", "", ""), ("A bat-eared fox. A desert.", "The fox leaps into the air.", "", "")])
+def test_ucan_kusun_kanatlari_acik(bas, olay, ikinci, ucan):
+    """Portresinde duran kuş havada da kanatları kapalı, asılı gibi çizildi."""
+    assert k.ucan_kus(bas, olay, ikinci) == ucan
+    metin = k.sahne_promptu(bas, f"{olay} Wide full-body shot.", "Film look.", ikinci=ikinci)
+    assert (f"The {ucan} is in full flight, both wings spread wide open." in metin) if ucan else "in full flight" not in metin
+
+
+@pytest.mark.parametrize("kim, hayvan", [
+    ("A horse rider in his forties", False), ("A dragon hunter with a scar", False), ("A dog trainer of thirty", False), ("A toy bird maker", False), ("A crane driver", False),
+    ("A small orange cat", True), ("A tabby cat mother", True), ("A grey wolf king", True), ("A small fox kit", True)])
+def test_hayvanla_isi_olan_insan_hayvan_sayilmaz(kim, hayvan):
+    assert k._hayvan(f"{kim}. A yard.") == hayvan
+
+
+def test_uyuyan_binici_at_gibi_ayakta_uyumaz():
+    assert k.yatan_olay("A horse rider in his forties. A stable.", "He sleeps on the straw.") and not k.yatan_olay("A brown horse. A stable.", "It sleeps in the corner.")
+
+
+def test_ucan_kartalin_tarifinde_kapali_kanat_kalmaz():
+    ucan, duran = (k.sahne_promptu(KARTAL, f"{x} Wide full-body shot.", "Film look.") for x in ("It soars over the lighthouse.", "It waits on the rail."))
+    assert "wings spread wide, with a small bright red ring" in ucan and "folded" not in ucan and "standing on" not in ucan
+    assert "wings folded against its body, standing on two taloned feet" in duran
+    yakin = k.sahne_promptu(KARTAL, "It soars with the wire in its beak. Medium shot.", "Film look.")
+    assert "at its sides" not in yakin and "in full flight" not in yakin
+
+
+KADIN = "the old woman, a thin woman of eighty with short white hair and a dark green wool coat."
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("He looks up and sees the old woman, breath catching.", "He looks up and sees someone just outside the frame, breath catching."),
+    ("He turns his face from the steps toward the old woman.", "He turns his face from the steps toward someone just outside the frame."),
+    ("His eyes drift slowly to the old woman.", "His eyes drift slowly to someone just outside the frame."),
+    ("He looks at the old woman. The old woman smiles.", ""), ("He presses his cheek against the old woman.", ""), ("He looks past the old woman at the door.", ""),
+    ("He watches the old woman's hands.", ""), ("He turns the key toward the old woman.", ""), ("He sees the old woman, both smiling.", ""),
+    ("He sees the old woman at the top of the stairs, breath catching.", "He sees someone just outside the frame, breath catching."),
+    ("He looks up at the old woman and smiles.", "He looks up at someone just outside the frame and smiles."),
+    # Bakılan kişi bir iş yapıyor ya da kahramanın yanında: kadrajın içindedir
+    ("He turns to the old woman and she strokes his cheek.", ""), ("He sees the old woman and her hand touches his cheek.", ""),
+    ("He looks at the old woman, who wipes his tears.", ""), ("He sees the old woman in the mirror.", ""), ("He looks at the old woman in his arms.", ""),
+    ("He looks at the old woman beside him.", ""), ("He looks at the old woman and they laugh.", "")])
+def test_yuzun_yakin_planinda_bakilan_kisi_kadrajin_disinda_kalir(olay, yeni):
+    """Kadının görseli de verilince kadın adamın arkasında durdu: adam gördüğü kişiye sırtı dönük bakıyordu."""
+    from otonom_denetci import sahne_sorulari
+
+    cekim = " Close-up of the face, 85mm lens."
+    assert k.bakilan_ikinci(f"{KAHRAMAN}. {DUNYA}.", olay + cekim, KADIN) == (yeni and yeni + cekim)
+    assert k.bakilan_ikinci(f"{KAHRAMAN}. {DUNYA}.", f"{olay} Waist-up medium shot.", KADIN) == ""
+    if yeni:
+        assert "kisi" in {s[0] for s in sahne_sorulari(f"{KAHRAMAN}. {DUNYA}.", yeni + cekim)}
+
+
+def test_bakilan_kisinin_gorseli_o_sahnede_verilmez(tmp_path, monkeypatch):
+    from otonom_hareket import hareket_metni
+
+    promptlar, cizimler = _sahte_cizim(monkeypatch)
+    kisi = f"Second character: {KADIN} "
+    sahneler = [f"{KAHRAMAN}. {DUNYA}. {x} {STIL}." for x in ("He runs.", f"{kisi}He sees the old woman. Close-up of the face, 85mm lens.",
+                                                               f"{kisi}He holds the old woman by the arm. Waist-up medium shot.")]
+    monkeypatch.setattr(k, "YAN_ACIK", False)
+    k.kareleri_uret(sahneler, 8, 8, 42, 1, str(tmp_path), "cpu")
+    yakin, orta = (next(x for x in cizimler if s in x[0]) for s in ("someone just outside the frame", "by the arm"))
+    assert len(yakin[1]) == 1 and "old woman" not in yakin[0] and len(orta[1]) == 2 and "the old woman, a thin woman" in orta[0]
+    klip = hareket_metni(sahneler)
+    assert "someone just outside the frame" in klip[sahneler[1]] and "old woman" not in klip[sahneler[1]] and "old woman" in klip[sahneler[2]]
+
+
+@pytest.mark.parametrize("soz, kalan", [
+    ("The red cloth hangs in front, her face fills the middle, the grey yard lies behind.", "Her face fills the middle, the grey yard lies behind."),
+    ("Ripples cross the near foreground, the pier rises behind.", "The pier rises behind."), ("A grey stone sits in the foreground.", ""),
+    ("In the foreground, the book glints; behind, the wall shows soot.", "Behind, the wall shows soot."),
+    ("His face is in the foreground, the sea behind.", "His face is in the foreground, the sea behind."), ("He stands in front of the door.", "He stands in front of the door.")])
+def test_yuzun_yakin_planinda_onde_esya_durmaz(soz, kalan):
+    """Yüzün önüne yazılan kırmızı kumaş kıza kırmızı yelek olarak çizildi."""
+    assert k.on_plansiz(soz) == kalan
+    yakin, genis = (k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", f"He waits. {soz} {x}", STIL) for x in ("Close-up of the face, 85mm lens.", "Wide full-body shot."))
+    assert soz in genis and (soz in yakin) is (soz == kalan)
+    assert "in front" in k.on_plansiz("The red umbrella leans in front, he waits.", "the red umbrella, a small cloth umbrella.")
+
+
+SAATLI = ("A tall clock restorer in her forties. A long hallway. The grandfather clock stands on the left, the staircase climbs on the right.")
+DOLAPLI = "A boxer with a shaved head. A basement gym. The ring stands in the middle, the metal lockers stand on the left. A lamp hangs above."
+
+
+@pytest.mark.parametrize("bas, olay, kalan", [
+    (SAATLI, "She steps in. The grandfather clock stands dark behind her. Dust swirls.", "She steps in. Dust swirls."),
+    (SAATLI, "She steps in. The clock face glows pale behind them.", "She steps in."),
+    (SAATLI, "A rug lies in front, she walks in the middle, the staircase rises behind.", "A rug lies in front, she walks in the middle."),
+    (SAATLI, "The staircase rises behind, she walks in the middle.", "She walks in the middle."), (DOLAPLI, "She jumps. The lockers stand far behind.", "She jumps."),
+    # Kişi, başka bir şey ya da kahramanın kendi işi kalır
+    (SAATLI, "The clock keeper walks behind her.", None), (SAATLI, "The green wallpaper fades behind her.", None), (SAATLI, "She hides behind the grandfather clock.", None),
+    (SAATLI, "The clock strikes and she turns to look behind her.", None), ("A girl of nine. A yard.", "The clock stands behind her.", None)])
+def test_solda_duran_saat_bir_de_arkada_cizilmez(bas, olay, kalan):
+    """Ana görselde solda duran saatin arkada da durduğu yazılınca ikinci bir saat çizildi."""
+    assert k.arkada_ayni(bas, olay) == (kalan or olay)
+
+
+def test_solda_duran_saat_yalniz_ana_gorsele_bakan_sahnede_silinir(tmp_path, monkeypatch):
+    cizimler = _yan_cizim(monkeypatch)
+    k.kareleri_uret([f"{SAATLI} {x} behind her. Film look." for x in ("She steps in. The clock stands pale", "She kneels. The clock stands dark")], 16, 32, 42, 1, str(tmp_path), "cpu")
+    ilk, donuk = (next(x[0] for x in cizimler if soz in x[0]) for soz in ("She steps in.", "She kneels."))
+    assert k.KIMLIK in ilk and "behind her" not in ilk and k.YAN_KIMLIK in donuk and "The clock stands dark behind her." in donuk
+
+
+def test_yalniz_bir_yani_yazilan_duzen_yana_donuk_sahnede_cikar():
+    assert k._yan_adlari(DOLAPLI) == ("the metal lockers", "") and k._yan_adlari(SAATLI)[0] == "The grandfather clock"
+    assert k.yana_donuk_yer(DOLAPLI) == "A boxer with a shaved head. A basement gym. A lamp hangs above."
+    virgullu = "A frog. A dry pond. A last puddle of murky water lies on the left, while a cluster of withered, grey shrubs stands on the right."
+    assert k._yan_adlari(virgullu) == ("A last puddle of murky water", "a cluster of withered, grey shrubs") and k.yana_donuk_yer(virgullu) == "A frog. A dry pond."
+
+
+@pytest.mark.parametrize("metin, yeni", [
+    ("A restorer with a long silver-streaked black braid, tall.", "A restorer with silver-streaked black hair in one single long braid, tall."),
+    ("A girl with a braid.", "A girl with hair in one single braid."), ("A woman with red hair in a long braid.", "A woman with red hair in one single long braid."),
+    ("A woman with black hair tied in a thick braid.", "A woman with black hair tied in one single thick braid."),
+    ("A woman with long red hair in a single braid.", None), ("A girl with two short black braids.", None), ("A cook with a braid of garlic.", None), ("Her braid swings.", None)])
+def test_tek_orgu_iki_orgu_cizilmez(metin, yeni):
+    """"With a long black braid" iki yandan sarkan iki örgü çizdirdi."""
+    from otonom_denetci import ana_sorulari
+
+    assert k.tek_orgu(metin) == (yeni or metin) and k.tek_orgu(k.tek_orgu(metin)) == (yeni or metin)
+    if yeni:
+        assert any("braid" in str(x[1]) for x in ana_sorulari(f"{yeni} A yard."))
+
+
+@pytest.mark.parametrize("olay, yan", [
+    ("She runs down the hallway away from the staircase. Full-body tracking shot.", "sol"), ("She runs toward the staircase. Full-body tracking shot.", "sag"),
+    ("She backs away from the old clock. Full-body shot.", "sag"), ("She kneels in front of the grandfather clock. Waist-up medium shot.", "sag"),
+    ("She kneels in front of the grandfather clock. Wide full-body shot.", "sol"), ("She looks at the grandfather clock. Waist-up medium shot.", "sol")])
+def test_kamera_kacilan_ya_da_onunde_durulan_seyin_karsisina_doner(olay, yan):
+    """Merdivenden kaçan kadın merdivene koşarken çizildi, saatin önünde diz çökenin arkasında ikinci bir saat vardı."""
+    assert k.yan_bakislar(SAATLI, ["She steps in.", olay], [False, True]) == ["", yan]
+
+
+def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
+    bas = "A tall clock restorer in her forties. A long hallway, a wide staircase and a tall grandfather clock. The grandfather clock stands on the left, a bench lies on the right."
+    olay = "She kneels in front of the grandfather clock. Waist-up medium shot."
+    assert k.onundeki(bas, olay) == "clock" and k.onundeki(bas, olay.replace("Waist-up medium", "Wide full-body")) == ""
+    assert k.esyasiz_yer(k.yana_donuk_yer(bas), "clock") == "A tall clock restorer in her forties. A long hallway, a wide staircase."
+    assert k.esyasiz_yer(bas, "") == bas
+
+
+def test_sonradan_giyilen_esya_ana_kareye_konmaz():
+    """İkinci sahnede takılan eldiven ana karede iki elde birden çizildi, boksör ip atlarken bile onunla kaldı."""
+    eldiven, bas = "the red glove, an old cracked red leather boxing glove.", "A boxer with a shaved head. A basement gym."
+    assert k.elde_tasinir(bas, ["She hits the bag.", "She pulls the red glove onto her hand."], eldiven)
+    assert not k.elde_tasinir(bas, ["She wears the red glove.", "She hits the bag."], eldiven)
+    assert not k.elde_tasinir("A king with a gold crown. A hall.", ["He sits.", "He nods."], "the gold crown, a heavy crown.")
+
+
+BALIKCI = ("A fish seller in his fifties, short and round, with a thick black mustache, wearing a white undershirt, a long blue rubber apron and yellow rubber boots. "
+           "A quiet harbor with wooden stalls. Bright sun, turquoise and yellow palette.")
+MUFETTIS = "the tax inspector, a tall thin man of forty with slicked blond hair, wearing a tight brown suit and a green tie."
+
+
+def test_iki_kisilik_sahne_herkesi_kendi_giysisiyle_anar():
+    genis = k.sahne_promptu(BALIKCI, "The fish seller and the tax inspector laugh on a crate. Wide full-body shot.", "Film look.", k.KIMLIK, MUFETTIS)
+    assert genis.startswith("Two men act in this shot, each only in his own clothes: the fish seller in a white undershirt, a long blue rubber apron and yellow rubber boots, "
+                            "the tax inspector with slicked blond hair in a tight brown suit and a green tie. ")
+    yakin = k.sahne_promptu(BALIKCI, "The tax inspector writes in a notebook and the fish seller waves both arms. Waist-up medium shot.", "Film look.", k.KIMLIK, MUFETTIS)
+    assert yakin.startswith("Two men act in this shot") and "boots" not in yakin.split(". ")[0] and len(yakin) <= k.PROMPT_HARF
+
+
+@pytest.mark.parametrize("olay, ikinci, bas", [
+    ("The tax inspector takes off his brown suit and throws it on the crate. Wide full-body shot.", MUFETTIS, BALIKCI),      # giysi çıkıyor
+    ("He laughs loudly. Wide full-body shot.", "", BALIKCI),
+    ("The fish seller chases the seagull. Wide full-body shot.", "the seagull, a large white seagull with a yellow beak.", BALIKCI),
+    ("The tax inspector writes. Wide full-body shot.", "the tax inspector, a tall thin man of forty.", BALIKCI),              # giysisi yazılmamış
+    ("The tax inspector follows it. Wide full-body shot.", MUFETTIS, "A small red fox with a white chest. A snowy forest. Pale light.")])
+def test_iki_kisilik_cumle_gereksiz_yerde_yazilmaz(olay, ikinci, bas):
+    assert "act in this shot" not in k.sahne_promptu(bas, olay, "Film look.", k.KIMLIK, ikinci)
+
+
+@pytest.mark.parametrize("bas, ikinci, basi", [
+    ("A clock restorer in her forties, wearing a mustard yellow wool cardigan. A dark hallway. Cold light.",
+     "the caretaker, a gaunt bald man of seventy, wearing a long black coat and white gloves.", ""),        # kadınla erkeğin giysisi karışmıyor
+    ("A young woman with red hair. She wears a green apron. A narrow bakery. Warm light.", "the postwoman, a tall woman with short hair, a navy blue jacket and a leather bag.",
+     "Two women act in this shot, each only in her own clothes: the young woman with red hair in a green apron, the postwoman with short hair in a navy blue jacket"),
+    ("An old lighthouse keeper in his seventies, wearing a dark navy sweater. A stone tower. Pale light.", "the shepherd boy, a ten-year-old boy with short brown hair, a green wool vest.",
+     "A man and a boy act in this shot, each only in his own clothes: the old lighthouse keeper in a dark navy sweater, the shepherd boy with short brown hair in a green wool vest")])
+def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
+    ad = re.match(r"the ([\w ]+)", ikinci)[1]
+    metin = k.sahne_promptu(bas, f"The {ad} laughs loudly. Wide full-body shot.", "Film look.", k.KIMLIK, ikinci)
+    assert metin.startswith(basi) if basi else "act in this shot" not in metin
+
+
+@pytest.mark.parametrize("tarif, basi", [
+    ("A female boxer in her late twenties, muscular, with a shaved head, wearing a purple top.", " with a shaved head"), ("A gaunt bald man of seventy, wearing a black coat.", " with a bald head"),
+    ("A woman with her head shaved, wearing a robe.", " with a shaved head"), ("A boy with a buzz cut, wearing a shirt.", " with a buzz cut"),
+    ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", "")])
+def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
+    assert k._basi(tarif) == basi

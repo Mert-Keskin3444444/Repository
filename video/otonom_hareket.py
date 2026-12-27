@@ -11,7 +11,8 @@ from __future__ import annotations
 import os
 import re
 
-from otonom_kareler import AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _dunya, _gecer, _kadraj_no, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci, yana_donuk_yer, yerlere_ayir
+from otonom_kareler import (AYRINTI, BASKA_YER, IKINCI, NESNE, _ad, _dunya, _gecer, _kadraj_no, bakilan_ikinci, ikinci_ayir, nesne_ayir, tek_olcek, yalniz_ikinci,
+                            yana_donuk_yer, yerlere_ayir)
 
 NEGATIF = "慢动作，慢镜头，升格镜头，动作迟缓，slow motion"
 KAMERA_TEMPO = " The camera moves with the action."
@@ -285,6 +286,8 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
     stil = _temizle(_DURAGAN.sub("film footage", son))
     sonuc = {}
     for s, o, yer, ikinci, nesne in zip(farkli, ozel, yerler, kisiler, nesneler):
+        if bakilan := bakilan_ikinci(kahraman if yer else bas, o, ikinci):         # ilk karede yok: klipte adamın arkasından çıkmasın
+            o, ikinci = bakilan, ""
         sahne = eylem = o.strip()[len(yer):].strip()
         if not kahraman:                            # eylem hangi cümle belli değil: hızlı bir cümle varsa odur
             eylem = next((x for x in _cumleler(eylem) if _hizli(x)), eylem)

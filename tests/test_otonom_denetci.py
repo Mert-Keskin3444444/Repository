@@ -225,6 +225,7 @@ def test_kahramanin_gorunusu_sorulur():
     for ozel in ("He pulls up his hood.", "He buries his face in the scarf.", "Years later, the man sits by the fire.", "He turns his back to the sea."):
         assert gor(balikci, ozel) == []
     assert gor("A boy, wearing a wool sweater and a dark blue puffer jacket") == ["Is the boy wearing a dark blue jacket?"]            # üstteki
+    assert gor("A girl of seven, wearing a knee-length navy school pinafore with a white collar") == ["Is the girl wearing a navy pinafore?"]
     assert gor("A small robot with a tiny, bright red scarf and curly hair") == ["Is the robot wearing a bright red scarf?"]
     assert gor(balikci, "He shields a tiny candle flame.") == [sakal, sac, mont]
     assert gor("A bald man without a beard. He holds a grey coat") == []            # giymediği giysi
@@ -804,7 +805,7 @@ def test_yuzun_yakin_planinda_yalniz_yonu_yazilan_ikinci_kisi_aranmaz():
     def turler(ozel):
         return {s[0] for s in d.sahne_sorulari(bas, ozel, ikinci)}
     yuz = " Close-up of the face, 85mm lens at eye level, focus on her eyes."
-    assert turler("She turns her face toward the old caretaker, brows lifting." + yuz) == {"eylem"}
+    assert turler("She turns her face toward the old caretaker, brows lifting." + yuz) == {"eylem", "gorunum"}
     for ozel in ("The old caretaker bends toward her, smiling." + yuz, "She presses her cheek against the old caretaker." + yuz,
                  "She turns toward the old caretaker. Close-up of both faces, 85mm lens.", "She turns toward the old caretaker. Waist-up medium shot, 50mm lens."):
         assert {"kisi", "el", "gorunum"} <= turler(ozel), ozel
@@ -986,3 +987,147 @@ def test_yakin_planin_ilk_karesi_yuze_kesilir_sonraki_sahne_butun_kareye_bakar(t
     dusur = False
     monkeypatch.setattr(k, "KADRAJ_ACIK", False)
     assert uret()["yaklasan"] == [False] * 3
+
+
+@pytest.mark.parametrize("bas, ikinci, soru", [
+    ("A young red fox with a white chest.", "the robin, a small round robin with an orange breast.", "Does the robin have the face of a fox instead of a beak?"),
+    ("A fox hunter in his fifties.", "the falcon, a grey falcon.", ""), ("A dog walker of twenty.", "the pigeon, a grey pigeon.", ""),
+    ("A golden eagle.", "the owl, a white owl.", ""), ("A young red fox.", "the hare, a grey hare.", ""), (ADAM, "the robin, a small robin.", "")])
+def test_hayvanin_yanindaki_kusa_onun_yuzu_cizilmez(bas, ikinci, soru):
+    """Kızılgerdan iki karede tilki yüzüyle çizildi, denetçi sormuyordu."""
+    assert [s for t, s, dogru in d.sahne_sorulari(f"{bas} A snowy forest.", "It waits. Wide shot.", ikinci) if "instead of a beak" in str(s) and not dogru] == ([soru] if soru else [])
+
+
+@pytest.mark.parametrize("ozel, sorulur", [
+    ("He grips the brass bell in one hand. Waist-up medium shot, 50mm lens.", True), ("He grips the brass bell. Close-up of the face, 85mm lens.", False),
+    ("He turns to the door. The brass bell hangs at his hip. Waist-up medium shot, 50mm lens.", False), ("He turns. The brass bell lies at his feet. Wide full-body shot.", True)])
+def test_bel_ustu_planda_olayin_esyasi_sorulur(ozel, sorulur):
+    """Kuşun yanında yattığı palamut bel üstü karede hiç çizilmemişti, denetçi sormuyordu."""
+    turler = [t for t, *_ in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", ozel, "", "the brass bell, a head-sized hand bell of dull brass.")]
+    assert ("nesne" in turler) is sorulur
+
+
+@pytest.mark.parametrize("tarif, sayi", [
+    ("A lean horse rider in his forties", 1), ("A pale goth in her late twenties", 1), ("A tall DJ with short hair", 1), ("A kickboxer with a shaved head", 1),
+    ("A mail carrier with a grey beard", 1), ("A steam train", 0), ("An oak tree", 0), ("A grey horse", 0), ("A small copper robot", 0)])
+def test_isi_ya_da_yasi_yazilan_kahraman_insandir(tarif, sayi):
+    """Binicinin elleri, kişi sayısı ve giysisi hiç sorulmuyordu."""
+    assert d._insan(f"{tarif}, wearing a green coat. A yard.") == sayi
+    if sayi:
+        assert ("kisi", "Is there exactly one person in this image?", True) in d.ana_sorulari(f"{tarif}, wearing a green coat. A yard.")
+
+
+@pytest.mark.parametrize("tarif, sayi", [
+    ("A young bicycle courier, wearing white sneakers and a grey messenger bag", 1), ("A tall woman with a cowboy hat", 1), ("A thin man with a soldier's coat", 1),
+    ("A boxer with a shaved head and boxer shorts", 1), ("A girl holding a baby doll", 1), ("A girl holding a baby", 0), ("A young mother holding her baby son", 0),
+    ("A tall man with a small boy on his shoulders", 0), ("A nurse with an old sailor beside her", 0)])
+def test_adinda_meslek_gecen_esya_ikinci_kisi_degildir(tarif, sayi):
+    """"A grey messenger bag" yüzünden kurye tek kişi sayılmıyor, bütün film boyunca elleri ve kişi sayısı sorulmuyordu."""
+    assert d._insan(f"{tarif}. A yard.") == sayi
+
+
+@pytest.mark.parametrize("olay, baskasi", [
+    ("He grabs his messenger bag.", False), ("He picks up the soldier helmet.", False), ("He greets the messenger.", True), ("A soldier walks behind him.", True)])
+def test_sahnede_adinda_meslek_gecen_esya_baskasi_degildir(olay, baskasi):
+    assert d._baskasi("A man in his forties, wearing a grey coat. A quiet yard.", f"{olay} Wide shot.") == baskasi
+
+
+KADIN_USTA = "A clock restorer in her forties, tall, wearing a mustard yellow cardigan. A long hallway. The grandfather clock stands on the left, the staircase climbs on the right."
+BEKCI = "the caretaker, a gaunt bald man of seventy, wearing a black coat and white gloves."
+
+
+@pytest.mark.parametrize("bas, olay, ikinci, sorular", [
+    (KADIN_USTA, "She lays the key on his palm.", BEKCI, ["Is the woman wearing white gloves?"]),
+    (KADIN_USTA, "The caretaker holds out his open white glove.", BEKCI, ["Is the woman wearing white gloves?"]),
+    (KADIN_USTA, "The caretaker puts his white gloves on her hands.", BEKCI, []),                         # sahnenin kendisi veriyor
+    (KADIN_USTA, "She nods.", "the old woman, a thin woman of eighty in a grey coat and white gloves.", []),      # iki kadında hangisi olduğu belli olmaz
+    (KADIN_USTA.replace("cardigan.", "cardigan and black gloves."), "She nods.", BEKCI, []), (KADIN_USTA, "She nods.", "", []),
+    ("A female boxer in her late twenties, wearing a purple top. A gym.", "She punches the pad.", "the coach, a short man of sixty with a grey flat cap.",
+     ["Is the woman wearing a grey flat cap?"])])
+def test_ikinci_kisinin_eldiveni_kahramana_gecmez(bas, olay, ikinci, sorular):
+    """Bekçinin beyaz eldiveni kadının eline de çizildi, denetçi yalnız ters yönü soruyordu."""
+    assert [q for t, q, dogru in d.sahne_sorulari(bas, f"{olay} Waist-up medium shot.", ikinci) if t == "ters" and not dogru and " in the " not in q] == sorular
+
+
+BALIKCI = "A fish seller in his fifties with a black mustache, wearing a white undershirt, a long blue rubber apron and yellow boots. A quiet harbor."
+MUFETTIS = "the tax inspector, a tall thin man of forty, wearing a tight brown suit and a green tie."
+
+
+@pytest.mark.parametrize("bas, olay, ikinci, beklenen", [
+    (BALIKCI, "He waves both arms.", MUFETTIS, ["Is the man in the blue apron wearing a brown suit?", "Is the man in the brown suit wearing a blue apron?"]),
+    (BALIKCI, "The inspector takes off his suit.", MUFETTIS, ["Is the man in the brown suit wearing a blue apron?"]), (BALIKCI, "He waves both arms.", "", []),
+    (BALIKCI, "He waves both arms.", MUFETTIS.replace("brown suit", "blue suit"), []),           # aynı renk: soru iki kişiyi ayıramaz
+    (BALIKCI, "He waves both arms.", "the seagull, a white bird with a yellow beak.", []),
+    (KADIN_USTA, "She nods.", BEKCI, ["Is the woman in the mustard yellow cardigan wearing a black coat?", "Is the man in the black coat wearing a mustard yellow cardigan?"])])
+def test_iki_kisinin_giysisi_karismaz(bas, olay, ikinci, beklenen):
+    """Müfettişin ceketi balıkçının önlüğünün altına çizildi, bunu soran yoktu; tersini soran eski kalıp da siyah paltolu bekçiye yanlış alarm veriyordu."""
+    tum = d.sahne_sorulari(bas, f"{olay} Medium shot.", ikinci)
+    sorular = [q for q in tum if q[0] == "ters" and " in the " in q[1]]
+    assert [q[1] for q in sorular] == beklenen and all(not q[2] and d.onarim_metni(bas, q, ikinci) == "" for q in sorular)
+    assert not beklenen or not any(q[0] == "sizma" and re.search(r"blue apron|cardigan", str(q[1])) for q in tum)
+
+
+@pytest.mark.parametrize("yer, sorulur", [
+    ("A busy harbor fish market in the morning, wet cobblestones.", False), ("A crowded old train station at noon.", False), ("A bustling street with yellow cabs.", False),
+    ("A quiet harbor fish market at dawn.", True), ("An ice cave, floor of hard packed white snow.", True), ("A small kitchen, lively colors, a busy patterned wallpaper.", True)])
+def test_kalabalik_yerde_tek_kisi_sorulmaz(yer, sorulur):
+    """"Busy harbor fish market" tezgâhların başında insanlarla çizildi; doğru kareler "tam bir kişi" sorusundan 0,00-0,13 aldı."""
+    bas = f"A fish seller in his fifties, wearing a blue apron. {yer}"
+    assert [any(q[0] == "kisi" for q in s) for s in (d.ana_sorulari(bas), d.sahne_sorulari(bas, "He laughs. Medium shot."))] == [sorulur] * 2
+
+
+def test_onluk_gomlegin_ustunde_sorulur():
+    assert ("gorunum", "Is the seller wearing a blue apron?", True) in d.ana_sorulari(BALIKCI)
+
+
+def test_gecen_eldiven_yalniz_kahramandan_cikarilir():
+    """"Remove the white gloves from the restorer" iki kişinin de eldivenini çıkardı."""
+    metin = d.onarim_metni(KADIN_USTA, ("ters", "Is the woman wearing white gloves?", False), BEKCI)
+    assert metin.startswith("The woman in the mustard yellow cardigan has bare hands with natural skin. Change only her hands: take the white gloves off her. "
+                            "The man in the black coat keeps his white gloves.")
+    assert d.onarim_metni(KADIN_USTA, ("ters", "Is the woman wearing a grey cap?", False), BEKCI) == ""        # denenmedi: kare baştan çizilir
+
+
+@pytest.mark.parametrize("bas, olay, soru", [
+    (KADIN_USTA, "She kneels.", "Are there two grandfather clocks in this image?"), (KADIN_USTA, "Other clocks tick around her.", None),
+    (KADIN_USTA.replace("grandfather clock", "wooden door"), "She kneels.", None), (KADIN_USTA, "She looks into the mirror.", None)])
+def test_yandaki_buyuk_saat_karede_ikilenmez(bas, olay, soru):
+    sorular = [q for t, q, dogru in d.sahne_sorulari(bas, f"{olay} Wide full-body shot.") if t == "iki" and not dogru]
+    assert sorular == ([soru] if soru else []) and all(d.onarim_metni(bas, ("iki", q, False)) == "" for q in sorular)
+
+
+@pytest.mark.parametrize("giysi, soru", [
+    ("a dark green football jersey", "a dark green jersey"), ("a black tuxedo", "a black tuxedo"), ("a red tank top", "a red top"),
+    ("blue scrubs", "blue scrubs"), ("a white nightgown", "a white nightgown"),
+    # giysiden sonra virgülsüz fiil gelince giysi hiç sorulmuyordu; açık ceketin altındaki gömlek değil ceket sorulur
+    ("a yellow shirt sitting on the top step", "a yellow shirt"), ("a long grey coat reaching his ankles", "a grey coat"),
+    ("a tattered kelp-green cloak pinned at the neck", "a kelp-green cloak"), ("a black jacket open over a white shirt", "a black jacket"),
+    # bunlar giysi değildir
+    ("a red ribbon on top of the hat box", None), ("a jacket lining", None), ("a coat hanger", None)])
+def test_giysi_adi_ve_ardindan_gelen_soz(giysi, soru):
+    sorular = [q for t, q, _ in d.ana_sorulari(f"A man in his forties wearing {giysi}. A yard.") if t == "gorunum"]
+    assert sorular == ([f"Is the man wearing {soru}?"] if soru else [])
+
+
+def test_onarim_cumlesinde_an_yazilir():
+    bas = "A tall man in his forties, oil-stained blue jacket, grey hair. A yard."
+    soru = next(q for q in d.ana_sorulari(bas) if q[0] == "gorunum" and "jacket" in q[1])
+    assert soru[1] == "Is the man wearing a blue jacket?" and d.onarim_metni(bas, soru).startswith("Dress the man in an oil-stained blue jacket.")
+
+
+@pytest.mark.parametrize("son, sayilir", [("focus on both men", True), ("The two men laugh", True), ("Two men laugh", False), ("Three other men laugh", False)])
+def test_ikisi_birden_anilinca_kisi_sayilir(son, sayilir):
+    bas = "A fish seller in his fifties with a black mustache, wearing a blue apron. A quiet harbor."
+    turler = {q[0] for q in d.sahne_sorulari(bas, f"He waves both arms. {son}. Medium shot.", "the tax inspector, a tall thin man of forty, wearing a brown suit.")}
+    assert ({"kisi", "el"} <= turler) == sayilir and ("kisi" in turler) == sayilir
+
+
+@pytest.mark.parametrize("yer, sorulur", [
+    ("A tall grandfather clock stands on the left.", True), ("A captain's wheel and a barber chair.", True), ("A passenger train waits.", True), ("A soldier's helmet lies in the mud.", True),
+    ("A soldier's body lies by the wall.", False), ("A painter's wife sews.", False), ("A king's guard stands at the gate.", False), ("A guard towers over the gate.", False),
+    ("A tailor's dummy.", False), ("A captain's portrait hangs above.", False), ("A baker stands behind the counter.", False)])
+def test_adinda_insan_gecen_esya_kisi_sayimini_kapatmaz(yer, sorulur):
+    """Duvarında "grandfather clock" olan korku filminin altı sahnesinde kişi ve el sayısı hiç sorulmamıştı."""
+    bas = f"A tall man in his forties with short grey hair, wearing a blue coat. A long hallway. {yer}"
+    assert any(q[0] == "kisi" for q in d.sahne_sorulari(bas, "He runs. Wide full-body shot.")) == sorulur
+    assert any(q[0] == "kisi" for q in d.sahne_sorulari(bas.replace(yer, ""), "He winds the grandfather clock. Medium shot."))
