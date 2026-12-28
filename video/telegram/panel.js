@@ -841,7 +841,7 @@ async function sistemEkrani(o) {
   await ciz(o, ["🩺 <b>SİSTEM SAĞLIĞI</b>", "", ...sonuc], [
     [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("📦 GitHub", "/repo")],
     [dugme("🔬 Ar-Ge Radar", "/arge"), dugme("📖 Bütün Komutlar", "/yardim")],
-    [dugme("🔄 Yenile", "/sistem")],
+    [dugme("🔧 Kendini Onarma", "/onarim"), dugme("🔄 Yenile", "/sistem")],
     [dugme("⬅ Ayarlar", "/ayarlar"), ANA],
   ]);
 }

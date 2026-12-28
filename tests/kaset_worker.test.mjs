@@ -121,6 +121,12 @@ test("Mert'in sohbete yapıştırdığı yeni anahtar ve podun ortamı kasete gi
   }
 });
 
+test("🔑 istemine yazılan hiçbir söz kasete girmez", async () => {
+  const b = kur(bozuk);
+  await b.yaz("/kuyruk kisasifre", { text: "🔑 Yeni anahtarı yapıştır" });
+  assert.ok(!b.kaset().includes("kisasifre"));
+});
+
 test("kasetli ortamda kayıt adları listelenebilir", async () => {
   const kv = { get: async () => null, list: async ({ prefix }) => ({ keys: [{ name: `${prefix}1` }] }) };
   assert.deepEqual(await kaydet({ TELEGRAM_BOT_TOKEN: BOT, CHAT_MEMORY: kv }, "mesaj").CHAT_MEMORY.list({ prefix: "a:" }), { keys: [{ name: "a:1" }] });

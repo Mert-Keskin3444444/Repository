@@ -5,6 +5,7 @@
  * Kaset sohbet metni içerebilir: yalnız botun kendi kaydında 14 gün durur, /onarim/ uçlarından anahtarla okunur; depoya ve herkese açık
  * yayın günlüğüne yazılmaz. Buradaki hiçbir işlev hata fırlatmaz: defter çalışmasa da bot çalışır.
  */
+import { gizliMi } from "./anahtar.js";
 import { hataYazisi } from "./panel.js";
 
 export const DEFTER = "hata_defteri";
@@ -159,13 +160,14 @@ async function defterle(env, hata) {
 // Mert'in sohbete yapıştırdığı, henüz env'de olmayan anahtarlar: Groq, RunPod, GitHub, Google, Hugging Face, Telegram ve Google dönüş adresi.
 const ANAHTAR_BICIMI = /\b(?:gsk_|rpa_|rps_|github_pat_|gh[pousr]_|hf_|sk-|AIza|ya29\.|GOCSPX-|1\/\/0)[\w-]{8,}|\b\d{8,10}:[\w-]{30,}|(?<=[?&]code=)[^&\s"\\]+/g;
 // Ön eki olmayan anahtar (Buffer gibi): sohbete yazılmış, içinde rakam olan boşluksuz uzun söz.
-const yapistirilan = (veri) => String(veri?.message?.text || "").match(/(?<!\S)(?=\S*\d)(?!https?:)[\w.~+/=-]{20,}(?!\S)/g) || [];
+const yapistirilan = ({ text, reply_to_message } = {}) =>
+  String(text || "").match(gizliMi(text || "", reply_to_message?.text) ? /\S{8,}/g : /(?<!\S)(?=\S*\d)(?!https?:)[\w.~+/=-]{20,}(?!\S)/g) || [];
 /** Botun kendi anahtarları ve sohbete yapıştırılanlar kasette hiç geçmesin. */
 const gizle = (env, metin) =>
   Object.entries(env)
     .filter(([ad, d]) => typeof d === "string" && d.length >= 8 && !/^\d+$/.test(d) && !["YAZIM_NOTU", "SURUM"].includes(ad))
     .map(([, d]) => d)
-    .concat(yapistirilan(env.KASET.veri))
+    .concat(yapistirilan(env.KASET.veri?.message))
     .reduce((m, d) => m.replaceAll(JSON.stringify(d).slice(1, -1), "GIZLI"), metin)
     .replace(ANAHTAR_BICIMI, "GIZLI");
 
