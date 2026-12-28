@@ -95,6 +95,7 @@ SIZMA = "Can you see the {} on the {}?"
 SIZMA_AYRINTI = "Can you see the {} in this image?"
 # Hayvan, yaratık ya da robot kahraman karede ikileniyor (küçük bir ejderha daha, ikinci kartal); insanı kişi sayısı sorusu tutar.
 # "Exactly one eagle" iki kartala 0,56 verdi, bu soru ikilenende 0,78-0,85, tek olanda 0,06-0,47 evet diyor
+# Kahramanın yanındaki hayvan da ikileniyor: kadının omzuna yaslanan köpeğin yanında ikinci bir köpek oturuyordu (0,88; tek olan on karede 0,01-0,25)
 IKIZ = "Can you see more than one {} in this image?"
 # Karede gerçekten ikinci bir hayvan olabilir: ailesi, sürüsü, yansıması, heykeli
 # Ana eşya, sahnenin eylemi onu anıyorsa karede ve kendi renginde olmalı; kaybolduğu, fırlatıldığı, saklandığı sahnede görünmeyebilir
@@ -141,7 +142,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.25}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -514,8 +515,9 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
             if (insan or hayvan and tur in ("ust", "bas")) and not re.search(rf"\b{x.split()[-1]}\b", ozel, re.I)]
 
 
-# "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). Otuzlu, kırklı yaşlar sorulmaz: model
-# aradaki yaşı ayıramaz. On üç karede doğru yaşta 0,78-0,97, yanlış yaşta 0,27-0,56.
+# "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). On üç karede doğru yaşta 0,78-0,97,
+# yanlış yaşta 0,27-0,56. Otuzlu ve kırklı yaşlarda aradaki yaş ayırt edilemiyor ama elliyi geçmiş görünen ayrılıyor: 31 karede yaşında görünene
+# 0,02-0,71, ellisini geçmiş görünene 0,78-0,95 (28 Aralık).
 YAS = "Does the person in this image look {} years old?"
 _ONLUK = {"twent": 20, "thirt": 30, "fort": 40, "fift": 50, "sixt": 60, "sevent": 70, "eight": 80, "ninet": 90}
 _YAZILI_YAS = re.compile(
@@ -531,6 +533,8 @@ def _yas_sorulari(kahraman: str) -> list[tuple[str, str | int, bool]]:
     if m := _YAZILI_YAS.search(kahraman):
         y = next(x for x in m.groups() if x).lower()
         yas = _ONLUK.get(y) or (int(y) if y.isdigit() else 17)
+        if 30 <= yas < 50:
+            return [] if k._YIPRANMIS.search((k._cumleler(kahraman) or [""])[0]) else [("orta", YAS.format("older than 50"), False)]
         genc, yasli = 13 <= yas < 30, yas >= 60
     else:
         # "the younger brother, a teenage boy, pale face": virgülden sonraki ikinci adı da odur
@@ -670,7 +674,8 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> li
         # anıyorsa görünmesi gerekir: "lies beside the amber acorn" karesinde palamut yoktu (0,01), eşyası görünen 16 kare 0,85-0,98 aldı.
         gorunur = not yakin or k._kadraj_no(ozel, bas) != k.YAKIN_YUZ and k._gecer(nesne, next(iter(k.olaylar(ozel)), ""))
         s += (esya if gorunur else []) + cift_sorulari(bas, ozel, nesne)
-    return (s + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
+    return (s + _iki_sorulari(bas, ozel) + ([] if uzakta or not ikinci else _ters_sorulari(bas, ozel, ikinci)) + _karisik_sorulari(bas, ikinci) + _ikiz_sorulari(bas, ozel, ikinci)
+            + ([] if uzakta or not ikinci else _ikiz_sorulari(ikinci, ozel, bas)) + _tek_sorulari(bas) + _sizma_sorulari(bas, ozel, "" if uzakta else ikinci, False)
             + _gorunum_sorulari(_tarifi(bas), _tur(bas) or k._ad(bas) or "character", ozel, k._kadraj_no(ozel, bas) == 0,
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1)
             + (_gorunum_sorulari(ikinci, _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1) if ikinci and not uzakta else []))
@@ -857,7 +862,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "iki", "ters"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "iki", "ters"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

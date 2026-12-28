@@ -1931,6 +1931,67 @@ def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
     assert k.esyasiz_yer(bas, "") == bas
 
 
+@pytest.mark.parametrize("metin, yeni", [
+    ("A mountain postwoman in her thirties, sturdy, with green eyes. A road.", "A mountain postwoman of 32 with smooth firm skin, sturdy, with green eyes. A road."),
+    ("A lean woman in her 40s with a narrow jaw, brown eyes. A road.", "A lean woman of 46 with a narrow jaw, brown eyes. A road."),
+    ("Second character: the inspector, a thin woman in her early forties.", "Second character: the inspector, a thin woman of 41."),
+    ("A woman in her 30s with a narrow jaw.", "A woman of 32 with smooth firm skin, a narrow jaw."),
+    ("A cook in her late thirties holding a tray, in a fur-lined coat.", "A cook of 37 with smooth firm skin holding a tray, in a fur-lined coat."),
+    ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", None), ("A woman in her forties with a lined face.", None),
+    ("A boxer in her late twenties, muscular.", None), ("A cook in his fifties, round.", None), ("A woman in her forties and her son.", None), ("A red fox runs.", None)])
+def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
+    """"In her thirties" yazan postacı ellisinde çizildi. Erkek ve yaşlı ya da yıpranmış yüzü yazan kahraman olduğu gibi kalır."""
+    assert k.yas_sayisi(metin) == (yeni or metin) and k.yas_sayisi(k.yas_sayisi(metin)) == (yeni or metin)
+
+
+def test_yas_sayisi_yalniz_cizilen_metinde(tmp_path, monkeypatch):
+    """Denetçi ve ölçek kahramanı kendi tarifinden okur: "in her thirties" onun insan olduğunu da söyler."""
+    from otonom_denetci import ana_sorulari
+
+    cizimler, sorulan = _yan_cizim(monkeypatch), []
+
+    def denetci(cihaz):
+        return lambda gorsel, soru: [sorulan.append(x) or (1.0 if x[2] is True else 0.0) for x in soru]
+
+    s = [x.replace("A girl of seven, small and slim,", "A tall woman in her thirties") for x in YAN_SAHNELER[:2]]
+    k.kareleri_uret(s, 16, 32, 42, 1, str(tmp_path), "cpu", denetci=denetci)
+    assert any("woman of 32 with smooth firm skin" in x[0] for x in cizimler) and not any("in her thirties" in x[0] for x in cizimler)
+    assert all(x in sorulan for x in ana_sorulari(k.yerlere_ayir(s)[1]))
+
+
+KAMYONLU = ("A mail carrier in her thirties. A narrow mountain road, a wooden snow fence and a red mail truck with a round side mirror. "
+            "The red mail truck stands on the left, a snow fence lies on the right.")
+
+
+@pytest.mark.parametrize("olay, esya", [
+    ("She sits behind the steering wheel inside the red mail truck. Medium close-up.", "truck"), ("She sleeps in the truck. Medium close-up.", "truck"),
+    ("She wipes the frost off the round side mirror of the truck. Close-up shot of her face.", "truck"), ("She opens the truck's back door. Waist-up medium shot.", "truck"),
+    ("She sits behind the steering wheel inside the red mail truck. Wide full-body shot.", ""), ("She walks past the truck. Waist-up medium shot.", ""),
+    ("She looks in fear at the truck. Waist-up medium shot.", ""), ("She stops in the snow near a fence and the truck. Waist-up medium shot.", ""),
+    ("She points in anger at a man behind the truck. Waist-up medium shot.", ""), ("She waits in the truck stop. Waist-up medium shot.", ""),
+    ("She climbs into the truck and shuts the door. Medium close-up.", "truck"), ("She leans out of the truck window. Medium close-up.", "truck"),
+    ("She laughs in the truck stopping at the fence. Medium close-up.", "truck")])
+def test_icine_binilen_arac_arkada_ikinci_kez_durmaz(olay, esya):
+    """Kamyonun direksiyonundaki postacının arkasında aynı kırmızı kamyon bir daha duruyordu."""
+    assert k.onundeki(KAMYONLU, olay) == esya
+    if esya:
+        assert k.yan_bakislar(KAMYONLU, ["She steps in.", olay], [False, True]) == ["", "sag"]
+
+
+def test_uzun_tarifli_arac_dunya_tarifinden_cikar():
+    assert k.esyasiz_yer(k.yana_donuk_yer(KAMYONLU), "truck") == "A mail carrier in her thirties. A narrow mountain road, a wooden snow fence."
+
+
+def test_aracin_icinde_baslayan_film_yana_donuk_baslar(tmp_path, monkeypatch):
+    """İlk sahne yeri karşıdan tanıtır; kahraman aracın içindeyse karşıdaki araç yine ikinci kez görünürdü."""
+    cizimler = _yan_cizim(monkeypatch)
+    sahneler = [f"{KAMYONLU} {olay} Photorealistic film still." for olay in
+                ("She sits behind the steering wheel inside the red mail truck. Medium close-up.", "She laughs in the snow. Wide full-body shot.")]
+    assert k.kareleri_uret(sahneler, 16, 32, 42, 1, str(tmp_path), "cpu")["donuk"][0]
+    ilk = next(x[0] for x in cizimler if "shows the place behind the action" in x[0])
+    assert "steering wheel inside the red mail truck" in ilk and "and a red mail truck" not in ilk
+
+
 def test_sonradan_giyilen_esya_ana_kareye_konmaz():
     """İkinci sahnede takılan eldiven ana karede iki elde birden çizildi, boksör ip atlarken bile onunla kaldı."""
     eldiven, bas = "the red glove, an old cracked red leather boxing glove.", "A boxer with a shaved head. A basement gym."

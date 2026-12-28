@@ -582,6 +582,29 @@ def tek_orgu(metin: str) -> str:
     return _ORGU.sub(yaz, metin)
 
 
+# "In her thirties" yazan postacı ellisinde, "in her forties" yazan saatçi altmışına yakın çizildi. Söz dururken yanına yazılan "smooth firm skin" az
+# değiştirdi, yaş sayıyla söylenince ikisi de yaşında çıktı (28 Aralık). Kırklarındakini aynı söz yirmi sekizinde gösterdi, ona yalnız sayı yazılır;
+# "young" yirminin altına indiriyor. Otuzlarındaki erkek zaten yaşında çiziliyor, bu yazımla yirmi ikisinde göründü: yalnız kadına yazılır. Yüzü
+# yıpranmış ya da saçı ağarmış yazan kahramana dokunulmaz.
+_ORTA_YAS = re.compile(r"\bin her (?:(?P<ne>early|mid|late)[- ])?(?P<on>thirties|forties|30s|40s)\b(?=[,.]|\s+(?!and\b)|$)", re.I)
+_YIPRANMIS = re.compile(r"\b(?:wrinkl\w*|weather(?:ed|[- ]?(?:worn|beaten))|leathery|craggy|haggard|gaunt|rugged|tired|sunken|elderly|(?:gr[ae]y|white|silver|pepper)[- ](?:hair|beard)\w*|"
+                        r"(?:lined|aged|rough|cracked) (?:[\w-]+ ){0,2}(?:face|skin|forehead|cheeks))\b", re.I)
+
+
+def yas_sayisi(metin: str) -> str:
+    """Otuzlu ve kırklı yaşlardaki kadının yaşı sayıyla yazılmış metin: "in her thirties, tall" -> "of 32 with smooth firm skin, tall". Yalnız çizilen
+    metinde: soruları ve ölçeği çıkaran kod kahramanı kendi tarifinden okur."""
+    def yaz(c: str) -> str:
+        m = _ORTA_YAS.search(c)
+        if not m or _YIPRANMIS.search(c):
+            return c
+        otuz = m["on"].lower() in ("thirties", "30s")
+        yas = {"early": 1, "mid": 5, "late": 7}.get((m["ne"] or "").lower(), 2 if otuz else 6) + (30 if otuz else 40)
+        return f"{c[:m.start()]}of {yas}{' with smooth firm skin' if otuz else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if otuz else c[m.end():]}"
+
+    return re.sub(r"[^.!?]+", lambda m: yaz(m[0]), metin) if _ORTA_YAS.search(metin) else metin
+
+
 def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
@@ -1286,6 +1309,10 @@ def arkada_ayni(bas: str, ozel: str) -> str:
 
 _TEK_ESYA = set("clock door gate window statue fountain fireplace stove oven altar throne piano desk table bed mirror cabinet wardrobe bookcase shelf locker machine console "
                 "tree well car truck boat tent cart wagon lamp lamppost sign counter safe jukebox telescope tomb coffin portal".split())
+# İçine binilen eşya. "She sits behind the steering wheel inside the red mail truck": altı sahnenin üçünde aynı kamyon bir de arkada durdu (28 Aralık).
+_ARAC = set("car truck boat cart wagon van bus taxi jeep train tram sled sleigh carriage helicopter plane ship tractor ambulance caravan canoe rowboat pickup".split())
+_ICINDE = _ARAC | {"tent", "wardrobe"}
+_PARCASI = r"(?:mirror|door|window|windshield|windscreen|hood|seat|wheel|handle|bumper|roof|cab|deck|bow|stern|side|edge|back|dial|key|lid|frame)"
 
 
 def onundeki(bas: str, ozel: str) -> str:
@@ -1295,15 +1322,23 @@ def onundeki(bas: str, ozel: str) -> str:
     if no is None or no >= TAM_BOY or no == AYRINTI:
         return ""
     olay = next(iter(olaylar(ozel)), "")
-    return next((ad for ad in map(_yan_ozu, _yan_adlari(bas)) if ad in _TEK_ESYA and re.search(
+    ara = r"(?:the|an?|its|his|her)\s+(?:(?!(?:of|and|with|by|from|at|to|near|under|behind|beyond|beside)\b)[\w-]+\s+){0,4}?"
+    # "In the train station" trenin içi değildir: addan sonra yalnız cümleyi sürdüren bir söz gelir
+    son = r"(?=[,.;:]|$|\s+(?:and|with|as|while|at|to|from|on|in|into|under|through|where|when|that|by|for|off|over|near|beside|behind|again|towards?|against|\w+ing|\w+ly)\b)"
+    for ad in map(_yan_ozu, _yan_adlari(bas)):
+        # "inside the red mail truck", "the side mirror of the truck", "the truck's back door", "the truck window"
+        if ad in _ICINDE and re.search(rf"\b(?:inside|in|into|aboard|on board|wheel of)\s+{ara}{ad}{son}", olay, re.I) or ad in _TEK_ESYA | _ARAC and re.search(
+                rf"\b{_PARCASI}s?\s+of\s+{ara}{ad}{son}|\b{ad}(?:['’]s\s+(?:[\w-]+\s+){{0,2}}?|\s+){_PARCASI}s?\b", olay, re.I):
+            return ad
+    return next((ad for ad in map(_yan_ozu, _yan_adlari(bas)) if ad in _TEK_ESYA | _ARAC and re.search(
         rf"\b(?:in front of|against|beside|next to|(?:stand|kneel|sit|stop|wait|crouch|work|bend|lean)\w*\s+(?:\w+\s+)?(?:at|before|over|on|by|near)|open\w*|push\w*|pull\w*|touch\w*)\s+"
-        rf"(?:the|an?|its|his|her)\s+(?:[\w-]+\s+){{0,3}}?{ad}\b", olay, re.I)), "")
+        rf"{ara}{ad}\b", olay, re.I)), "")
 
 
 def esyasiz_yer(bas: str, ad: str) -> str:
     """Dünya tarifinde sayılan eşyalardan bu ad çıkmış hâli: "a wide staircase, a tall grandfather clock." -> "a wide staircase." """
     kahraman, *dunya = _cumleler(bas)
-    aranan = re.compile(rf"(?:,\s*(?:and\s+)?|\s+and\s+)an?\s+(?:(?!(?:and|with|of|in|on)\b)[\w-]+\s+){{0,3}}{ad}\b(?=[,.]|\s+and\b|$)", re.I)
+    aranan = re.compile(rf"(?:,\s*(?:and\s+)?|\s+and\s+)an?\s+(?:(?!(?:and|with|of|in|on)\b)[\w-]+\s+){{0,5}}{ad}\b(?:\s+with(?:\s+(?!and\b)[^\s,.]+)+)?(?=[,.]|\s+and\b|$)", re.I)
     return " ".join([kahraman, *(aranan.sub("", c) for c in dunya)]) if ad else bas
 
 
@@ -1999,9 +2034,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     bitis = {(i, j): m for i, (o, b, t) in enumerate(zip(ozel, baslar, ikinciler)) if son_kare and not kalabalik[i] and not tek_ikinci[i]
              and not _AKAN.search(" ".join(_cumleler(sahneler[i])[:-1])) and "outside the frame" in kadraj(tek_olcek(f"{o} {son}", bas), bas)
              for j, m in enumerate(son_kare_metinleri(b, o, son, t))}
-    # Ana mekânın ilk sahnesi yeri karşıdan tanıtır, sonrakilerde kamera bir yana döner. Birkaç kişilik, melez ve minik kahraman denenmedi.
+    # Ana mekânın ilk sahnesi yeri karşıdan tanıtır, sonrakilerde kamera bir yana döner; aracın içinde başlayan film dönük başlar. Birkaç kişilik, melez ve minik kahraman denenmedi.
     dunyada = [not y for y in yerler]
-    uygun = [YAN_ACIK and h > w and d and any(dunyada[:i]) and not (a or t or kal or yuksek_aci(b, o, son)) for i, (d, a, t, kal, b, o) in
+    uygun = [YAN_ACIK and h > w and d and (any(dunyada[:i]) or onundeki(b, o) in _ARAC) and not (a or t or kal or yuksek_aci(b, o, son)) for i, (d, a, t, kal, b, o) in
              enumerate(zip(dunyada, ayrinti, tek_ikinci, kalabalik, baslar, ozel))]
     if not bas or COGUL.match(bas) or minik_olcek(bas, son) or melez_beden(bas):
         uygun = [False] * len(ozel)
@@ -2015,10 +2050,11 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         yan_metin |= {"portre": YAN_PORTRE.format(_kisa_ad(bas), durus), "yer": BOS_YER.format(silinen)}
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
-    kodlar = promptlari_kodla([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
+    metinler = ([f"{DIZI_KIMLIK} {ana_metin}" if referans else ana_metin] + [
         sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne)
         for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
-        + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()), cihaz)
+        + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()))
+    kodlar = promptlari_kodla([yas_sayisi(m) for m in metinler], cihaz)
     onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))
