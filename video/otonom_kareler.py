@@ -1359,7 +1359,9 @@ def uzuvsuz_yaz(metin: str, kahraman: str) -> str:
 # listedeki eşya, yüzü ya da kolu yazılmamışsa.
 _ESYALAR = set("""boat ship sailboat canoe submarine balloon kite tram train locomotive car truck van bus taxi bicycle motorcycle scooter plane airplane aeroplane rocket spaceship lantern lamp
     candle teapot kettle cup mug jar bottle umbrella key clock watch locket compass book notebook letter envelope map pencil paintbrush leaf feather snowflake seed acorn pumpkin
-    apple coin ring ball marble button shoe boot sock glove scarf hat suitcase backpack chair piano violin guitar drum bell anchor stone pebble""".split())
+    apple coin ring ball marble button shoe boot sock glove scarf hat suitcase backpack chair piano violin guitar drum bell anchor stone pebble
+    bar block cube slab slice sheet layer stack row pile soap slime sponge foam wax clay dough loaf bread cake cupcake cookie pastry pie chocolate honey syrup jelly cheese butter ice
+    vase bowl plate pot glass tile brick plank log board gemstone domino dominoes bead beads ribbon rope thread yarn carpet rug paper sand paint ink wheel gear pendulum top""".split())
 _ESYA_KIMLIK = "shape, size, parts, colors, materials and wear"
 
 

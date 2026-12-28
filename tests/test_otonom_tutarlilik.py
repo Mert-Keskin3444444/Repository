@@ -1939,7 +1939,9 @@ def test_esya_kahramana_beden_yuz_giysi_yazilmaz(tmp_path, monkeypatch):
     ("A blue butterfly with one torn wing.", True), ("A black spider with eight long legs.", True), ("A bee wearing a tiny crown.", False),
     ("A small paper boat with two round eyes and a smile.", False), ("A living teapot with thin arms.", False), ("A balloon seller in a striped shirt.", False),
     ("A boat builder of sixty.", False), ("A small copper robot.", False), ("A red fox.", False), ("A leaf insect on a twig.", False), ("A book lover in a green scarf.", False),
-    ("A tram driver of fifty wearing a cap.", False), ("Two paper boats.", False)])
+    ("A tram driver of fifty wearing a cap.", False), ("Two paper boats.", False),
+    ("A thick bar of turquoise soap.", True), ("A round loaf of golden bread.", True), ("A tall stack of white dominoes.", True), ("A bar owner in his fifties.", False),
+    ("A ribbon dancer in red.", False), ("A gingerbread baker of sixty.", False)])
 def test_esya_mi(tarif, esya):
     assert k._esya_mi(f"{tarif} A quiet street.") == esya
     metin = f"{k.KIMLIK} {k.YAN_KIMLIK}"
