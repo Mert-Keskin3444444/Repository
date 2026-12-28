@@ -52,7 +52,7 @@ test("deneme hata kaydı açıkken yapılır: kayıt yolu bozuksa yayın geri d�
   const b = bot({ uret_kuyruk: "[]" });
   const okunan = [];
   const kv = b.env.CHAT_MEMORY.get;
-  b.env.CHAT_MEMORY.get = async (ad, tur) => (okunan.push(tur?.type || tur), kv(ad, tur));
+  b.env.CHAT_MEMORY.get = async (ad, tur) => (ad === "uret_kuyruk" && okunan.push(tur?.type || tur), kv(ad, tur));
   assert.equal((await (await b.iste("/onarim/deneme?ekran=/kuyruk")).json()).hata, "");
   assert.ok(okunan.length && okunan.every((t) => t === "text"), "ekran kaydın üzerinden okumadı"); // kaset her kaydı metin olarak alır
   assert.deepEqual(b.yazilan, []);

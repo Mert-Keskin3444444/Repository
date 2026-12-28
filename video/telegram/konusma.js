@@ -313,7 +313,7 @@ export async function konusmaKomutu(cmd, parts, o, diziBaslat) {
         ...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)),
         [{ text: "🎲 Türü Sen Seç", callback_data: "/konusma sen" }, { text: "📺 Dizilerim", callback_data: "/dizi" }],
         [{ text: acik ? "🎙 Öteki Videolarda Anlatıcıya Dön" : "🎭 Bütün Videolarda Kişiler Konuşsun", callback_data: `/konusma ${acik ? "kapat" : "ac"}` }],
-        [{ text: "⬅ Video Menüsü", callback_data: "/kat_video" }, { text: "🏠 Ana Ekran", callback_data: "/panel" }],
+        [{ text: "⬅ Yeni Video", callback_data: "/kat_video" }, { text: "🏠 Ana Ekran", callback_data: "/panel" }],
       ],
     }
   );

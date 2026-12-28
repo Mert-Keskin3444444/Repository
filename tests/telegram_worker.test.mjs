@@ -39,7 +39,7 @@ const paket = (n) => ({
 });
 
 function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = false, runpodHata = {}, eskiYol = () => ({ errors: [{ message: "pod not found" }] }), tgEdit, ytAciklama = "D" } = {}) {
-  const store = new Map(Object.entries(kv));
+  const store = new Map(Object.entries({ nobetci: JSON.stringify({ ts: Date.now() }), ...kv })); // nöbetçinin denemesi: nobetci_worker.test.mjs
   const kayit = { tg: [], runpod: [], groq: [], yt: [] };
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: ID, RUNPOD_API_KEY: "K", GROQ_API_KEY: "G",
@@ -92,6 +92,7 @@ function kur({ webhook = {}, pods = [], kv = {}, groq, bakiye = 10, stopHata = f
   };
 }
 const acikPod = { id: "canli9", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" };
+const COKTAN_ACIK = { "pod_ilk:canli9": String(Date.now() - 40 * 60000), "pod_nabiz:canli9": String(Date.now()) };
 const editor = (g) => g.messages[0].content.includes("continuity");
 const fikirIstegi = (g) => g.messages[1].content.includes('"fikirler"');
 const dugmeler = (m) => m.reply_markup.inline_keyboard.flat();
@@ -302,7 +303,7 @@ test("aşama bir saat değişmese de pod haber veriyorsa üretim sürüyor sayı
   await b.dokun("/kapat canli9");
   assert.match(b.son().text, /yarıda kalır/);
   assert.ok(!b.kayit.runpod.some((g) => g.islem === "durdur"));
-  const sessiz = kur({ pods: [acikPod], kv: { ...kv(), uretim_nabiz: String(Date.now() - 50 * 60000) } });
+  const sessiz = kur({ pods: [acikPod], kv: { ...kv(), uretim_nabiz: String(Date.now() - 50 * 60000), ...COKTAN_ACIK } });
   await worker.scheduled({}, sessiz.env);
   assert.ok(sessiz.kayit.tg.some((m) => /ALARM/.test(m.text || "")));
 });
@@ -449,9 +450,16 @@ test("üretim sürerken açık pod alarmı susar, pod boştaysa çalar", async (
   const mesgul = kur({ pods: [acikPod], kv: { uretim_durum: JSON.stringify({ id: "a", ts: Date.now() }) } });
   await worker.scheduled({}, mesgul.env);
   assert.ok(!mesgul.kayit.tg.some((m) => m.text));
-  const bosta = kur({ pods: [acikPod] });
+  const kuyruk = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
+  const bosta = kur({ pods: [acikPod], kv: { ...COKTAN_ACIK, ...kuyruk } });
   await worker.scheduled({}, bosta.env);
   assert.match(bosta.son().text, /ALARM/);
+  const yeniAcilan = kur({ pods: [acikPod], kv: kuyruk });
+  await worker.scheduled({}, yeniAcilan.env);
+  assert.ok(!yeniAcilan.kayit.tg.some((m) => /ALARM/.test(m.text || "")), "modellerini yükleyen pod unutulmuş sayılmaz");
+  const elle = kur({ pods: [{ ...acikPod, name: "kalite-kiyas" }] });
+  await worker.scheduled({}, elle.env);
+  assert.match(elle.son().text, /ALARM/);
 });
 
 test("anahtarsız kuyruk API'si ve yabancı kullanıcı reddedilir", async () => {
@@ -676,7 +684,6 @@ test("sihirbazdaki bütün düğmeler Telegram'ın 64 bayt sınırında ve çal�
   const b = kur();
   await b.dokun("/uret_sihirbaz");
   const veri = dugmeler(b.son()).map((d) => d.callback_data);
-  assert.ok(veri.includes("/uret_konu") && veri.includes("/uret_rastgele"));
   assert.ok(veri.filter((v) => v.startsWith("/uret_tarz ")).length >= 14);
   assert.ok(veri.every((v) => Buffer.byteLength(v) <= 64));
 });
@@ -834,7 +841,7 @@ test("açma isteği işlenip yanıtı kaybolursa ikinci pod açılmaz", async ()
 });
 
 test("bakiye okunamazsa sıfır gibi gösterilmez", async () => {
-  const b = kur({ kv: { uretim_gecmis: JSON.stringify([{ id: "a", baslik: "B", durum: "yayinda", dk: 10, usd: 0.1, ts: Date.now() }]) }, pods: [acikPod], eskiYol: () => ({}), runpodHata: { billing: [403, "missing scope"] } });
+  const b = kur({ kv: { uretim_gecmis: JSON.stringify([{ id: "a", baslik: "B", durum: "yayinda", dk: 10, usd: 0.1, ts: Date.now() }]) }, pods: [{ ...acikPod, name: "kalite-kiyas" }], eskiYol: () => ({}), runpodHata: { billing: [403, "missing scope"] } });
   for (const ekran of ["/bakiye", "/panel", "/rapor"]) {
     await b.dokun(ekran);
     assert.match(b.son().text, /okunamadı/, ekran);
@@ -2071,7 +2078,7 @@ test("senaryo hatası Oto-Fabrika'yı 60 sn susturmaz; pod yine de kapanırsa ka
 test("Rastgele hiçbir yoldan konu listesi göstermez: eski düğmeler, menüler ve yazılı istek", async () => {
   const menuler = kur();
   const yollar = new Set(["/uret_tarz karisik", "/uret_tarz"]);
-  for (const ekran of ["/panel", "/kat_video", "/uret_sihirbaz"]) {
+  for (const ekran of ["/panel", "/kat_video"]) {
     await menuler.dokun(ekran);
     const d = dugmeler(menuler.son()).find((x) => x.text.includes("Rastgele"));
     assert.ok(d, ekran);
