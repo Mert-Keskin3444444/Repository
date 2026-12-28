@@ -517,7 +517,7 @@ KAMERA = re.compile(r"\b(?:camera|close-?up|\d+ ?mm|shot|dolly|push-in|focus)\b"
 ISIK = re.compile(r"\b(?:light\w*|lit|glow\w*|sun\w*|moon\w*|lamps?|shadows?)\b", re.I)
 
 # Modelin metin sınırı 512 token, 13'ü sohbet kalıbı; bu metinlerde bir token en az 4,46 harf ölçüldü:
-# 2220 harf sığar. Uzunluk metnin çizilecek hâlinde ölçülür (postlu, yas_sayisi).
+# 2220 harf sığar. Uzunluk metnin çizilecek hâlinde ölçülür (postlu, yas_sayisi, tabela_resmi).
 PROMPT_HARF = 2220
 
 
@@ -618,6 +618,32 @@ def yas_sayisi(metin: str) -> str:
         return f"{on}of {yas}{' with smooth firm skin' if otuz else ''}{re.sub(r'^ with ', ', ', c[m.end():]) if otuz else c[m.end():]}"
 
     return re.sub(r"[^.!?]+", lambda m: yaz(m[0]), metin) if _ORTA_YAS.search(metin) else metin
+
+
+# Model tabelaya anlamsız harf çiziyor: kuryenin sokağında "PAIHIKEN", taksicininkinde her tabela. Yazacağı söz verilince üç tabeladan biri yine bozuk çıktı
+# ("HOTTE", "MARKIET"). Ne resmi olacağı söylenince haç iki tohumda temiz çıktı; "neon signs in the shapes of ..." yan tabelalarda harf bıraktı, "sign" sözü de
+# çıkınca caddede okunmaya çalışılan yazı kalmadı (28 Aralık).
+_RESIM = r"pharmacy|drugstore|chemist|apothecary|hospital|clinic|first[- ]aid:a cross|bakery|baker|bread:a loaf of bread|caf[eé]|coffee|tea:a steaming cup|" \
+         r"noodle|ramen|soup|restaurant|diner|kebab:a steaming bowl|bar|pub|tavern|inn|beer:a beer mug|barber|hairdresser:a pair of scissors|tailor:a needle and thread|" \
+         r"book|bookshop|bookstore:an open book|fish|fishmonger:a fish|flower|florist:a flower|jewell?er|jewell?ery:a diamond|shoe|shoemaker|cobbler:a shoe|toy:a teddy bear|pet:a paw print|" \
+         r"ice[- ]cream:an ice cream cone|pizza|pizzeria:a slice of pizza|hotel|motel|hostel:a crescent moon|optician:a pair of glasses|clock|watchmaker:a clock face|" \
+         r"music|record:a musical note|gas|petrol|fuel:a fuel pump"
+_TABELA_RESMI = [(re.compile(rf"(?:{a})(?:['’]?s)?", re.I), r) for a, r in re.findall(r"([^:]+):([^|]+)\|?", _RESIM)]
+_BELLI_TABELA = r"(?!\s+(?:of|that|which|with|in the shapes?|shaped|reading|saying|showing|reads|says|shows|marked|painted with|bearing)\b)"
+_DUKKAN_TABELASI = re.compile(rf"\b(an?\s+(?:[\w-]+\s+){{0,4}}?)((?:ice[- ]|first[- ])?[\w'’é]+)(\s+(?:shop\s+|store\s+|house\s+)?sign(?:board)?)\b{_BELLI_TABELA}", re.I)
+_NEON_TABELALAR = re.compile(rf"\bneon\s+(?:(?:shop|store|street|bar|advertising|city)\s+)?signs\b{_BELLI_TABELA}", re.I)
+_TAKSI = re.compile(r"\ban?\s+(?:(?!the\b|and\b|with\b|of\b|in\b)[\w-]+\s+){0,3}?(?:taxi(?:\s?cab)?|cab)\b(?!\s+(?:driver|stand|rank|stop|door|station|meter|sign|with)\b|['’])", re.I)
+
+
+def tabela_resmi(metin: str) -> str:
+    """Tabelalarında harf yerine resim olan metin; ne göstereceği yazılmış tabelaya dokunulmaz. Yalnız çizilen metinde."""
+    def tek(m: re.Match) -> str:
+        resim = next((r for a, r in _TABELA_RESMI if a.fullmatch(m[2])), "")
+        return f"{m[0]} that shows only {resim}{' symbol' if resim == 'a cross' else ''}" if resim else m[0]
+
+    metin = _DUKKAN_TABELASI.sub(tek, metin)
+    metin = _NEON_TABELALAR.sub("neon pictures of a fish, a star and a teacup on the shopfronts", metin, count=1)
+    return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
 def cinsini_yaz(sahneler: list[str]) -> list[str]:
@@ -1712,7 +1738,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         elif durgun:
             metin = (metin.replace(DOGAL, DURGUN).replace("in mid-action, weight shifting,", "in a quiet moment, settled in place,")
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
-        if len(postlu(yas_sayisi(metin), insan)) <= PROMPT_HARF:
+        if len(tabela_resmi(postlu(yas_sayisi(metin), insan))) <= PROMPT_HARF:
             return metin
         ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
@@ -2098,7 +2124,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         postlu(sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne), bool(_insan(b)))
         for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
         + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()))
-    kodlar = promptlari_kodla([yas_sayisi(m) for m in metinler], cihaz)
+    kodlar = promptlari_kodla([tabela_resmi(yas_sayisi(m)) for m in metinler], cihaz)
     onarim = dict(zip(onarim, kodlar[len(kodlar) - len(onarim):]))
     bitis = dict(zip(bitis, kodlar[1 + len(ozel) + len(ek):]))
     yan_kod = dict(zip(yan_metin, kodlar[1 + len(ozel) + len(ek) + len(bitis):]))

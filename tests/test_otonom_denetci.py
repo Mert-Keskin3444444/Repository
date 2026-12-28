@@ -1155,7 +1155,34 @@ def test_kalabalik_yerde_tek_kisi_sorulmaz(yer, sorulur):
 
 
 def test_onluk_gomlegin_ustunde_sorulur():
-    assert ("gorunum", "Is the seller wearing a blue apron?", True) in d.ana_sorulari(BALIKCI)
+    assert ("gorunum", "Is the man wearing a blue apron?", True) in d.ana_sorulari(BALIKCI)
+
+
+@pytest.mark.parametrize("bas, ikinci, ikisi", [
+    ("A taxi driver in his forties with curly dark brown hair, wearing a brown leather jacket.", "the old woman, a tiny woman in a long purple coat.", {"the man", "the woman"}),
+    ("A taxi driver in his forties with curly dark brown hair, wearing a brown leather jacket.", "", {"the man"}),
+    ("A fish seller in his fifties with a black mustache, wearing a blue apron.", "the inspector, a tall man in a brown suit.", {"the seller", "the inspector"}),
+    ("A fish seller in his fifties with a black mustache, wearing a blue apron.", "the inspector, a tall figure in a brown suit.", {"the seller", "the inspector"}),
+    ("A taxi driver of forty with curly dark brown hair, wearing a brown leather jacket.", "", {"the driver"}),
+    ("A small copper robot in a red scarf and a blue coat.", "the stationmaster, a tall man in a black coat.", {"the robot", "the man"})])
+def test_gorunum_sorusunda_kisi_cinsiyle_anilir(bas, ikinci, ikisi):
+    """Taksicinin doğru karesinde "the driver" 0,38, "the man" 0,89 aldı. İki kişi aynı cinstense ya da cinsi yazılmamışsa meslek adı kalır; düzeltme
+    metni de sorudaki adla herkesin kendi giysisini bulur."""
+    sorular = [x for x in d.sahne_sorulari(f"{bas} {DUNYA}.", "He waves. Waist-up medium shot.", ikinci) if x[0] == "gorunum"]
+    assert {re.search(r"the [\w ]+?(?= have| wearing)", q)[0] for _, q, _ in sorular} == ikisi
+    for x in sorular:
+        metin = d.onarim_metni(f"{bas} {DUNYA}.", x, ikinci)
+        assert not metin or x[1].split()[-1].rstrip("?") in metin.split(".")[0]
+
+
+@pytest.mark.parametrize("yer, var", [
+    ("A rainy city street at night, a small noodle stall and a yellow taxi.", False), ("A night market street with paper lanterns.", False), ("An abandoned night market.", True),
+    ("A narrow street, one closed food stall.", True), ("A quiet fish market.", True), ("A wooden shed, a market town far below.", True), ("A stone yard, a fruit bowl.", True)])
+def test_tezgahta_satici_beklenir(yer, var):
+    """Yağmurlu caddedeki çorba tezgâhının satıcısı yüzünden temiz ana kare "tek kişi" sorusunda 0,06 aldı, iki sahne de öyle elenirdi."""
+    bas = f"A tall man in a brown suit. {yer}"
+    for turler in ({t for t, *_ in d.ana_sorulari(bas)}, {t for t, *_ in d.sahne_sorulari(bas, "He waves. Full-body shot.")}):
+        assert ("kisi" in turler) is var and {"el", "ayak", "cins"} <= turler
 
 
 def test_gecen_eldiven_yalniz_kahramandan_cikarilir():

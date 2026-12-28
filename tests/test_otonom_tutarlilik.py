@@ -1964,6 +1964,24 @@ def test_otuzlu_kirkli_yas_sayiyla_cizdirilir(metin, yeni):
     assert k.yas_sayisi(metin) == (yeni or metin) and k.yas_sayisi(k.yas_sayisi(metin)) == (yeni or metin)
 
 
+@pytest.mark.parametrize("metin, yeni", [
+    ("closed shops, a red neon pharmacy sign and tram wires above.", "closed shops, a red neon pharmacy sign that shows only a cross symbol and tram wires above."),
+    ("Wet asphalt, glowing neon shop signs and a noodle stall.", "Wet asphalt, glowing neon pictures of a fish, a star and a teacup on the shopfronts and a noodle stall."),
+    ("A yellow taxi and a bench. The yellow taxi stands on the left.", 'A yellow taxi with a roof light that reads "TAXI" and a bench. The yellow taxi stands on the left.'),
+    ("An old wooden inn sign creaks.", "An old wooden inn sign that shows only a beer mug creaks."), ("a small bookshop sign, a baker's sign", "a small bookshop sign that shows only an open book, a baker's sign that shows only a loaf of bread"),
+    ("A neon sign that reads OPEN.", None), ("A pharmacy sign with a green cross.", None), ("A taxi driver in his forties.", None), ("He stands by a taxi stand.", None), ("A taxi with broken lights.", None),
+    ("He waves a peace sign.", None), ("There is a stop sign by the road.", None), ("A sign of rain.", None), ("Under the pharmacy sign he waits.", None)])
+def test_tabelada_harf_yerine_resim(metin, yeni):
+    """Kuryenin sokağında eczane tabelasında "PAIHIKEN", taksicininkinde her tabelada anlamsız harfler vardı."""
+    assert k.tabela_resmi(metin) == (yeni or metin) and k.tabela_resmi(k.tabela_resmi(metin)) == (yeni or metin)
+
+
+def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
+    cizimler = _yan_cizim(monkeypatch)
+    k.kareleri_uret([re.sub(r"(?<=\. )(?=[A-Z])", "A red neon pharmacy sign glows above. ", x, count=1) for x in YAN_SAHNELER], 16, 32, 42, 1, str(tmp_path), "cpu")
+    assert sum("pharmacy sign that shows only a cross symbol glows" in x[0] for x in cizimler) >= 2 and all(len(x[0]) <= k.PROMPT_HARF for x in cizimler)
+
+
 _SURUCU = "A retired tram driver of seventy-eight, stooped, with white hair. A tram depot, a wide door and a red tram. "
 
 
