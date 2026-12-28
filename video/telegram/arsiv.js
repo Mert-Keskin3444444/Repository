@@ -6,6 +6,8 @@
  * depodaki kendi claude/ dalına `.arsiv/<sha256(R)>.txt` (içinde bitiş zamanı) koyar ve R'yi gönderir. Depoya
  * yazabilen biri bu Worker'ı zaten değiştirebilir; yani yeni bir yetki doğmaz.
  */
+import { podMu } from "./anahtar.js";
+
 const REPO = "Mert-Keskin3444444/Repository";
 const ON_EK = "arsiv:";
 const PARCA_SINIRI = 24 * 1024 * 1024; // KV tek değerde en çok 25 MiB
@@ -44,7 +46,7 @@ async function kayitlar(env) {
 export async function arsivIstegi(request, env) {
   const [kok, id, no, fazla] = new URL(request.url).pathname.split("/").slice(1);
   if (kok !== "arsiv") return null;
-  const pod = Boolean(env.RUNPOD_API_KEY) && request.headers.get("x-mert-key") === env.RUNPOD_API_KEY;
+  const pod = podMu(env, request);
   if (!pod && !(await okumaIzni(request).catch(() => false))) return yanit({ ok: false, error: "unauthorized" }, 401);
   if (fazla !== undefined || (id && !/^[\w-]{1,80}$/.test(id)) || (no && !/^\d{1,3}$/.test(no))) return yanit({ ok: false, error: "adres" }, 400);
   const meta = `${ON_EK}${id}:meta`;

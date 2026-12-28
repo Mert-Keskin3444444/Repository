@@ -25,7 +25,7 @@ import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { cfSor, groqSor } from "./model.js";
-import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, ytOturum } from "./anahtar.js";
+import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
 import { menuKomutu } from "./menu.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
@@ -4907,8 +4907,7 @@ export default {
     const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
     if (onarim) return onarim;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
-      const key = request.headers.get("x-mert-key") || "";
-      if (!env.RUNPOD_API_KEY || key !== env.RUNPOD_API_KEY) {
+      if (!podMu(env, request)) {
         return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
@@ -4924,7 +4923,7 @@ export default {
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
         const [bosta_sn, mod] = await Promise.all([bostaSn(env, kvGet), yayinModu(env)]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
