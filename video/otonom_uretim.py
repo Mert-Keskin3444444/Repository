@@ -718,7 +718,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu).
     konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma).
     imza: köşedeki kanal adı; None ise otonom_altyazi.IMZA, boşsa imzasız.
-    anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: kullanıcının kendi sesi, (ses dosyası, okuduğu söz);
+    anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: klonlanacak ses, (ses dosyası, okuduğu söz);
     verilince ton yalnız müziği seçer (otonom_audio.kendi_kaydi). foto: kahramanın fotoğrafı; ortak ana görsel ona bakılarak çizilir.
     kurgu_kalsin: ara klasör silinmez, "kurgu" ile döner; onu çağıran siler."""
     notlar: list[str] = []

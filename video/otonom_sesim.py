@@ -1,4 +1,4 @@
-"""Mert'in kendi sesi: botta (/sesim) okuduğu kaydı podun geçici klasörüne indirir; anlatıcı biçimine otonom_audio çevirir.
+"""Klonlanan ses: botta (/sesim) okunan kaydı podun geçici klasörüne indirir; anlatıcı biçimine otonom_audio çevirir.
 
 Alınamazsa video düşmez, hazır anlatıcı okur ve nedeni videonun notlarına yazılır. Kayıt ve otonom_audio'nun ondan temizlediği ses yalnız
 bu klasörde durur, kalıcı diske yazılmaz; iş bitse de düşse de silinir.
@@ -9,6 +9,7 @@ import http.client
 import os
 import shutil
 import tempfile
+import urllib.parse
 import urllib.request
 
 
@@ -32,12 +33,13 @@ def klasoru_sil(yol: str) -> None:
 
 
 def kayit_al(kayit) -> tuple[tuple[str, str] | None, str]:
-    """kayit: işteki {"soz": kayıtta söylenen söz}. ((ses dosyası, söz) ya da None, notlara yazılacak uyarı)."""
+    """kayit: işteki {"soz": kayıtta söylenen söz, "ses": sesin kimliği}. ((ses dosyası, söz) ya da None, notlara yazılacak uyarı)."""
     soz = str(kayit.get("soz") or "").strip() if isinstance(kayit, dict) else ""
     if not soz:
         return None, ""
-    ses, neden = bottan_al("sesim", "kayit.ogg")
-    return ((ses, soz), "") if ses else (None, f"UYARI: kendi ses kaydın bottan alınamadı, hazır anlatıcı okudu ({neden})"[:300])
+    kimlik = urllib.parse.quote(str(kayit.get("ses") or ""), safe="")
+    ses, neden = bottan_al(f"sesim?ses={kimlik}" if kimlik else "sesim", "kayit")      # ogg, mp3, m4a ya da wav: ffmpeg içeriğinden tanır
+    return ((ses, soz), "") if ses else (None, f"UYARI: klonlanan sesin kaydı bottan alınamadı, hazır anlatıcı okudu ({neden})"[:300])
 
 
 def sil(kendi_ses: tuple[str, str] | None) -> None:
