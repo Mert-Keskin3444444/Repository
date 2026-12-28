@@ -4,13 +4,15 @@
  * Kapalı gelir. Bot kendiliğinden yalnız burada pod açar, bunun izni Mert'in "Aç" düğmesidir. Günlük para kotası her zaman vardır; video
  * sayısı kotası 0 ise kaç video üretileceğini para belirler: günlük kota, 30 günlük sınır ve bakiyeden hangisi en az yer bırakıyorsa o.
  * Üretimin kendisi /otofabrika ve kuyrukla aynı yoldan geçer: önce kuyruktaki işler biter, eksik kalanın konusunu bot seçer.
- * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti }.
+ * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti },
+ * pod_harcama { bas, son, acik, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
  */
 import { A40_SAAT, ANA, baglanti, ciz, dugme, gecmisOku, gun, hesap, ist, MOD_ADI, ortalama, para, parcala } from "./panel.js";
 import { gunluSaat } from "./takvim.js";
 
 const SAAT = 3600000;
 const GUN = 24 * SAAT;
+const TUR_MS = SAAT / 4; // zamanlayıcının aralığı
 const PENCERE = 6 * SAAT; // seçilen saatten sonra bu kadar içinde başlayamadıysa o saatin üretimi yapılmaz
 const ARA_MS = 25 * 60000; // boş GPU yoksa yeniden deneme arası; zamanlayıcı 15 dakikada bir çalışır
 const EN_COK_DENEME = 4;
@@ -116,14 +118,33 @@ function sonrakiAn(ayar, simdi) {
 }
 
 /**
+ * Üretim podunun açık kaldığı süreyi gün gün paraya çevirir; zamanlayıcının her turunda çağrılır. Geçmişteki tutar yalnız videonun çizildiği
+ * dakikalardır: açılış, işler arası bekleme, kapanma ve yarıda düşen pod onda yoktur, kotalar yüzde 15-30 aşılırdı. Bakiyenin düşüşü ölçü
+ * alınmaz, içinde diskin kirası da vardır. Pod turun kendisinde açılır ama iki tur arasında kapanır: son aralığın yarısı sayılır.
+ */
+export async function podSaati(o, acikPod, simdi = Date.now()) {
+  if (acikPod === null) return;
+  const x = (await oku(o, "pod_harcama")) || { bas: simdi, gunler: {} };
+  if (!acikPod && !x.acik) return;
+  const sure = !x.acik ? TUR_MS : Math.min(simdi - x.son, 2 * SAAT) / (acikPod ? 1 : 2);
+  const gunler = Object.fromEntries(Object.entries(x.gunler).filter(([g]) => g > gun(simdi - 32 * GUN)));
+  gunler[gun(simdi)] = (gunler[gun(simdi)] || 0) + (Math.max(1, acikPod) * sure * A40_SAAT) / SAAT;
+  await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, gunler });
+}
+
+/**
  * Para kaç yeni videoya yeter? { sigan, yeter, neden, basina, bugun, son30 }. bekleyen: parası daha geçmişe yazılmamış, üretilecek işler;
  * onlara bile yetmiyorsa yeter eksidir.
- * Hiç üretim yoksa video başına bir saatlik kart ücreti sayılır. bakiye bilinmiyorsa yalnız kotalara bakılır.
+ * Hiç üretim yoksa video başına bir saatlik kart ücreti sayılır. bakiye bilinmiyorsa yalnız kotalara bakılır. pod: pod_harcama; tutulmaya
+ * başladığından beri geçmişle ikisinin büyüğü geçerlidir, video başına tutara podun boş geçen payı da eklenir.
  */
-function butce(o, ayar, gecmis, bakiye, bekleyen = 0, simdi = Date.now()) {
+function butce(o, ayar, gecmis, bakiye, pod, bekleyen = 0, simdi = Date.now()) {
   const topla = (l) => l.reduce((t, k) => t + (Number(k.usd) || 0), 0);
-  const basina = ortalama(gecmis)?.usd || A40_SAAT;
-  const bugun = topla(gecmis.filter((k) => gun(k.ts) === gun(simdi))), son30 = topla(gecmis.filter((k) => k.ts > simdi - 30 * GUN));
+  const ay = gecmis.filter((k) => k.ts > simdi - 30 * GUN), sayilan = topla(ay.filter((k) => k.ts >= (pod?.bas ?? Infinity)));
+  const podAy = Object.entries(pod?.gunler || {}).reduce((t, [g, usd]) => t + (g > gun(simdi - 30 * GUN) ? usd : 0), 0);
+  const basina = (ortalama(gecmis)?.usd || A40_SAAT) * (sayilan ? Math.min(2, Math.max(1, podAy / sayilan)) : 1);
+  const bugun = Math.max(topla(gecmis.filter((k) => gun(k.ts) === gun(simdi))), pod?.gunler[gun(simdi)] || 0);
+  const son30 = topla(ay) - sayilan + Math.max(sayilan, podAy);
   const enAz = Math.max(ayar.taban, o.a.OTOFABRIKA_MIN_BAKIYE);
   const yerler = [
     [ayar.gunluk - bugun, `Bugünkü para kotan ${para(ayar.gunluk)}, ${para(bugun)} harcandı.`],
@@ -142,7 +163,7 @@ const kotaMetni = (x) => `${x.kota ? `${x.kota} video, ` : ""}en çok ${para(x.g
 /** Asistanın, düğmeye basılmadan önce göstereceği özet; x: metindenAyar. */
 export async function ayarMetni(o, x, gecmis) {
   const ayar = uygula(await otopilotAyari(o), x);
-  const { basina } = butce(o, ayar, gecmis, null);
+  const { basina } = butce(o, ayar, gecmis, null, await oku(o, "pod_harcama"));
   const adet = Math.min(ayar.kota || Infinity, Math.floor(ayar.gunluk / basina));
   return `${zamanMetni(ayar)}. Günlük kota: ${kotaMetni(ayar)}, yani günde yaklaşık ${adet} video. Pod kendiliğinden açılır ve ücret yazar`;
 }
@@ -151,8 +172,8 @@ const sec = (alan, simdiki, ad) => SECENEK[alan].map((x) => dugme(`${x === simdi
 const anahtar = (acik, ad, komut) => dugme(`${acik ? "🟢" : "⚪"} ${ad}`, `/otopilot ${komut}`);
 
 async function otopilotEkrani(o, ayar, d, not = "") {
-  const [gecmis, kuyruk, mod, h] = await Promise.all([gecmisOku(o), o.a.kuyrukOku(o.env).catch(() => []), o.a.yayinModu(o.env), hesap(o)]);
-  const b = butce(o, ayar, gecmis, h?.bakiye ?? null);
+  const [gecmis, kuyruk, mod, h, pod] = await Promise.all([gecmisOku(o), o.a.kuyrukOku(o.env).catch(() => []), o.a.yayinModu(o.env), hesap(o), oku(o, "pod_harcama")]);
+  const b = butce(o, ayar, gecmis, h?.bakiye ?? null, pod);
   const parayla = Math.floor((ayar.gunluk + 1e-6) / b.basina), gunde = Math.min(ayar.kota || Infinity, parayla);
   const verilen = d?.gun === gun() ? d.verilen || 0 : 0;
   const simdi = Date.now(), sonraki = sonrakiAn(ayar, simdi), seans = simdikiSeans(ayar, simdi);
@@ -315,7 +336,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     return;
   }
   if (acikPod > 0 && kalan >= YEDEK_IS) return;
-  const [kuyruk, gecmis] = await Promise.all([a.kuyrukOku(env), gecmisOku(o)]);
+  const [kuyruk, gecmis, harcama] = await Promise.all([a.kuyrukOku(env), gecmisOku(o), oku(o, "pod_harcama")]);
   if (!acikPod && d.deneme) {
     if (simdi - d.son < ARA_MS || (await a.yazarDurumu(env, "fabrika")).suruyor) return;
     // Yazar podu senaryo bitince açar: hazır senaryo hâlâ duruyorsa pod onu hiç almamıştır.
@@ -345,7 +366,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     return haber(o, ["⏸ <b>Durdum.</b> Son üç üretim hata verdi ya da YouTube'a yüklenemedi, boşa para harcanmasın diye kapandım.", "Nedeni düzelince yeniden açabilirsin."], [[dugme("🎞 Geçmiş", "+/gecmis"), dugme("🩺 Sistem", "+/sistem")]]);
   }
   // Açık podun çizdiği videonun ve sırada bekleyenlerin parası daha geçmişe yazılmadı.
-  const { sigan, yeter, neden, basina } = butce(o, ayar, gecmis, bakiye, kuyruk.length + (acikPod > 0 ? kalan + 1 : 0), simdi);
+  const { sigan, yeter, neden, basina } = butce(o, ayar, gecmis, bakiye, harcama, kuyruk.length + (acikPod > 0 ? kalan + 1 : 0), simdi);
   const kotadan = seans.hedef - d.verilen;
   const istenen = Math.min(kotadan - (araliksiz ? 0 : Math.min(kuyruk.length, kotadan)), araliksiz ? YEDEK_IS - (acikPod > 0 ? kalan : 0) : Math.ceil(sigan / seans.pay));
   const yeni = Math.max(0, Math.min(istenen, sigan));

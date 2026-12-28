@@ -105,7 +105,9 @@ def test_yeniden_cizilen_yer_netlestirmenin_ustune_konur(tmp_path, monkeypatch):
     monkeypatch.setattr(h.hizli_ciz, "yamalar", lambda *a: 1 / 0)                       # çizim okunamazsa netleştirme yine çıkar
     (yer / "sonuc.json").unlink()
     assert h.netlestir(giris, cikis, [20], "cpu", torch.nn.Identity(), str(yer)) == (20, 0)
-    assert np.array_equal(_oku(cikis)[0], once) and not (yer / "sonuc.json").exists()
+    assert np.array_equal(_oku(cikis)[0], once)
+    sonuc = json.loads((yer / "sonuc.json").read_text())        # neden videonun notuna yazılır
+    assert sonuc["kare"] == 0 and sonuc["hata"]
 
 
 def test_keskinlesen_kenar_cevresindeki_renkleri_asmaz():

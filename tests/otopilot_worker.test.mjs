@@ -213,6 +213,7 @@ test("aralıksız: para kotası, süren videonun parasını da sayar; molada ve 
     await b.zaman(); // mola başladı
     assert.deepEqual([b.store.get("otofabrika_mode"), b.store.get("otofabrika_kalan")], ["off", "0"]);
     b.pods = [];
+    b.store.delete("pod_harcama"); // denemedeki saat atlaması podu bütün gece açık göstermesin
     mock.timers.setTime(Date.parse("2026-12-31T08:05:00+03:00"));
     await b.zaman();
     assert.equal(b.acilan(), 1);
@@ -221,6 +222,34 @@ test("aralıksız: para kotası, süren videonun parasını da sayar; molada ve 
     assert.equal(b.json("otopilot").acik, false);
     assert.match(b.haberler().at(-1), /Seçtiğin süre doldu/);
     assert.equal(b.store.get("otofabrika_kalan"), "0");
+  }));
+
+test("kota, videonun yazdığı tutara değil podun gerçekten açık kaldığı süreye bakar", () =>
+  saatle(async (ilerlet) => {
+    const tut = (b) => Math.round(Object.values(b.json("pod_harcama").gunler).reduce((x, y) => x + y, 0) * 10000) / 10000;
+    const b = kur({ pods: [POD], kv: { otopilot: JSON.stringify({ acik: false }) } });
+    for (let i = 0; i < 4; i++) { ilerlet(15 * DK); await b.zaman(); } // bir saat açık
+    assert.equal(tut(b), 0.59);
+    b.kopuk = true;
+    ilerlet(15 * DK);
+    await b.zaman(); // RunPod okunamadı: tur atlanır, süre sonraki turda sayılır
+    assert.equal(tut(b), 0.59);
+    b.kopuk = false;
+    ilerlet(15 * DK);
+    await b.zaman();
+    assert.equal(tut(b), 0.885);
+    b.pods = [];
+    ilerlet(15 * DK);
+    await b.zaman(); // son aralığın yarısı
+    ilerlet(15 * DK);
+    await b.zaman();
+    assert.equal(tut(b), 0.9588);
+    // Geçmişte 0,50 dolar yazıyor, günlük kota 1 dolar: yeni videoya yer var sanılmaz.
+    b.store.set("uretim_gecmis", JSON.stringify([biten("x", 0, { ts: Date.now() }), biten("y", 0, { ts: Date.now() })]));
+    b.store.set("otopilot", JSON.stringify({ acik: true, mod: "araliksiz", gunluk: 1, kota: 0 }));
+    await b.zaman();
+    assert.equal(b.acilan(), 0);
+    assert.match(b.haberler().at(-1), /para kotan \$1\.00, \$0\.96 harcandı\. Bir video yaklaşık \$0\.48/);
   }));
 
 test("Mert kotasını düz yazıyla girer; anlaşılmayan yazı ayarı değiştirmez, hiçbiri otopilotu açmaz", () =>

@@ -14,7 +14,7 @@ import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { izlenmeSatiri } from "./koc.js";
 import { takvimBosaldi } from "./takvim.js";
 import { karneZamanlayici } from "./karne.js";
-import { otopilotZamanlayici } from "./otopilot.js";
+import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
 
@@ -845,7 +845,7 @@ async function sistemEkrani(o) {
   await ciz(o, ["🩺 <b>SİSTEM SAĞLIĞI</b>", "", ...sonuc], [
     [dugme("🔑 Anahtarlar", "/anahtarlar"), dugme("📦 GitHub", "/repo")],
     [dugme("🔬 Ar-Ge Radar", "/arge"), dugme("📖 Bütün Komutlar", "/yardim")],
-    [dugme("🔄 Yenile", "/sistem")],
+    [dugme("🔧 Kendini Onarma", "/onarim"), dugme("🔄 Yenile", "/sistem")],
     [dugme("⬅ Ayarlar", "/ayarlar"), ANA],
   ]);
 }
@@ -882,7 +882,7 @@ const yardimEkrani = (o) =>
       "",
       "<b>🧠 Diğer</b>",
       "/ara &lt;soru&gt; internette ara • /unut sohbeti unut",
-      "/evrim &lt;istek&gt; botun kodunu geliştir • /arge • /repo",
+      "/gelistir &lt;istek&gt; bota yeni özellik iste • /onarim hata defteri • /arge • /repo",
       "📷 Fotoğraf at: analiz ve video promptu",
       "🎙 Ses kaydı at: söylediğini yaparım",
       "💬 Komut bilmen gerekmez: \"korku videosu ekle, 20 saniye olsun\", \"ikinci işi başa al\" gibi yaz, yaparım. Para harcatan, silen ve yayınlayan işte önce düğmeyle sorarım.",
@@ -1195,6 +1195,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
     });
   }
   isler.push(() => karneZamanlayici(o));
+  isler.push(() => podSaati(o, acikPod));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));
   if (d.komut !== SURUM) {
     isler.push(async () => {

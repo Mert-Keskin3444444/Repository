@@ -4,7 +4,8 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
-import { onarimIstegi } from "./onarim.js";
+import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu } from "./onarim.js";
+import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici } from "./asistan.js";
@@ -76,12 +77,15 @@ const tamHarfli = (_, v) => (typeof v === "string" ? v.replace(YARIM_HARF, "") :
 
 async function tgCall(token, method, payload) {
   if (typeof token === "function") return token(method, payload); // site: ekran sohbete değil siteye gider
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload, tamHarfli),
-  });
-  return res.json().catch(() => ({}));
+  const gonder = async (veri) => {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(veri, tamHarfli),
+    });
+    return res.json().catch(() => ({}));
+  };
+  return reddiKurtar(await gonder(payload), payload, gonder);
 }
 
 async function tgRender(token, chatId, messageId, text, replyMarkup = null) {
@@ -2883,6 +2887,7 @@ async function fabrikaYaz(env, is) {
     await fabrikaAdimi(env, is, ekran);
   } catch (h) {
     if (is.ac) await ekran({ ok: false, not: `⚠️ açılamadı: ${hataYazisi(h)}` });
+    await hataYaz(env, h);
   }
 }
 // Kapanmakta olan pod RunPod'un listesinde bir süre daha açık görünür. Açık pod boştaysa kuyruğa 5 saniyede bir bakar: bu sürede
@@ -3034,6 +3039,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await karneKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await otopilotKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/yeni_pod") {
     const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
@@ -3841,79 +3847,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
     return;
   }
 
-  if (cmd === "/evrim") {
-    const istek = parts.slice(1).join(" ").trim();
-    if (!istek) {
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        messageId,
-        "🧬 Kullanım: /evrim <istek>\nÖrnek: /evrim ping komutuna Türkiye saatini ekle",
-        MAIN_MENU
-      );
-      return;
-    }
-    const res = await runSelfEvolution(env, istek);
-    if (res.ok) {
-      await tgRender(
-        env.TELEGRAM_BOT_TOKEN,
-        chatId,
-        messageId,
-        [
-          res.merged
-            ? `✅ OTONOM EVRİM TAMAMLANDI (#${res.prNumber} MERGE EDİLDİ!)`
-            : `🧬 EVRİM PR AÇILDI (#${res.prNumber})`,
-          `📝 Özet: ${res.summary}`,
-          `🌿 Branch: ${res.branch}`,
-          res.mergeSha ? `🔗 Merge SHA: ${String(res.mergeSha).slice(0, 7)}` : "",
-          `🔗 ${res.prUrl}`,
-          res.merged ? "" : "\nOnaylarsan canlı feat/evrim-motoru dalına merge edilir:",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-        res.merged
-          ? MAIN_MENU
-          : {
-              inline_keyboard: [
-                [
-                  { text: `✅ PR #${res.prNumber} Merge Et`, callback_data: `/evrim_merge ${res.prNumber}` },
-                  { text: "🏠 Ana Ekran", callback_data: "/panel" },
-                ],
-              ],
-            }
-      );
-    } else {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `❌ Evrim başarısız: ${res.error}`, MAIN_MENU);
-    }
-    return;
-  }
-
-  if (cmd === "/evrim_merge") {
-    const prNum = String(parts[1] || "").trim();
-    if (!prNum || !env.GITHUB_TOKEN) {
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "PR numarası veya GITHUB_TOKEN eksik.", MAIN_MENU);
-      return;
-    }
-    const mr = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls/${prNum}/merge`, {
-      method: "PUT",
-      signal: AbortSignal.timeout(8000),
-      headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: "application/vnd.github+json",
-        "User-Agent": "MertEngineBot",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ merge_method: "squash" }),
-    })
-      .then((r) => r.json())
-      .catch(() => ({}));
-    const note = mr.merged
-      ? `✅ PR #${prNum} başarıyla merge edildi! (${String(mr.sha || "").slice(0, 7)})`
-      : `❌ PR #${prNum} merge edilemedi: ${mr.message || "bilinmeyen hata"}`;
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, note, MAIN_MENU);
-    return;
-  }
-
   if (cmd === "/repo") {
     const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/commits?per_page=3`, {
       headers: { "User-Agent": "MertEngineBot" },
@@ -4020,173 +3953,6 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
   const aiReply = await askGemini(env, queryText, chatId, true, cmdText);
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, aiReply);
-}
-
-function ghDecodeB64(b64) {
-  const bin = atob(String(b64 || "").replace(/\s/g, ""));
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-function ghEncodeB64(text) {
-  const bytes = new TextEncoder().encode(String(text));
-  let bin = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(bin);
-}
-
-async function runSelfEvolution(env, requestText, otomatikBirlestir = true) {
-  if (!env.GITHUB_TOKEN) return { ok: false, error: "GITHUB_TOKEN secret eksik." };
-  if (!env.GROQ_API_KEY) return { ok: false, error: "GROQ_API_KEY secret eksik." };
-
-  const baseBranch = "feat/evrim-motoru";
-  const filePath = "video/telegram/cloudflare_worker.js";
-  const ghHeaders = {
-    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-    Accept: "application/vnd.github+json",
-    "User-Agent": "MertEngineBot",
-    "Content-Type": "application/json",
-  };
-
-  try {
-    // 1) Base branch HEAD SHA + güncel dosya içeriğini oku
-    const [refRes, fileRes] = await Promise.all([
-      fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/ref/heads/${baseBranch}`, {
-        signal: AbortSignal.timeout(8000),
-        headers: ghHeaders,
-      }).then((r) => r.json()),
-      fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}?ref=${baseBranch}`, {
-        signal: AbortSignal.timeout(8000),
-        headers: ghHeaders,
-      }).then((r) => r.json()),
-    ]);
-    const baseSha = refRes?.object?.sha;
-    const fileSha = fileRes?.sha;
-    if (!baseSha || !fileSha || !fileRes?.content) {
-      return { ok: false, error: "GitHub kaynak dosyası veya branch okunamadı." };
-    }
-    const content = ghDecodeB64(fileRes.content);
-
-    // 2) Groq 120B ile cerrahi JSON yama üret — istekle en ilgili kod penceresini seç!
-    const kw = requestText
-      .toLowerCase()
-      .replace(/[^a-z0-9_ğüşıöç\s]/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length >= 3);
-    let winStart = 0;
-    for (const word of kw) {
-      const idx = content.toLowerCase().indexOf(word);
-      if (idx > 6000) {
-        winStart = Math.max(0, idx - 4000);
-        break;
-      }
-    }
-    const snippet = content.slice(winStart, winStart + 16000);
-    const { d: patchRes } = await groqSor(env, {
-      model: "openai/gpt-oss-120b",
-      messages: [
-        {
-          role: "system",
-          content:
-            "Sen kıdemli bir Cloudflare Worker mühendisisin. Kullanıcının isteğine göre verilen JavaScript kodunda TEK bir cerrahi find/replace yaması üret. " +
-            'SADECE geçerli tek bir JSON objesi döndür: {"summary":"kısa Türkçe özet","find":"dosyada BİREBİR geçen benzersiz kod bloğu","replace":"yeni kod bloğu"}',
-        },
-        {
-          role: "user",
-          content: `İstek: "${requestText}"\n\nKod (ilk bölüm):\n\`\`\`js\n${snippet}\n\`\`\``,
-        },
-      ],
-      temperature: 0.1,
-      max_tokens: 900,
-    }, 20000);
-
-    const raw = patchRes?.choices?.[0]?.message?.content?.trim() || "";
-    const jm = raw.match(/\{[\s\S]*\}/);
-    if (!jm) return { ok: false, error: "AI geçerli yama JSON'ı üretemedi." };
-    const patch = JSON.parse(jm[0]);
-    if (!patch.find || typeof patch.replace !== "string" || content.split(patch.find).length !== 2) {
-      return { ok: false, error: "Üretilen yama dosyada tek bir yere birebir eşleşmedi." };
-    }
-
-    const updated = content.replace(patch.find, () => patch.replace);
-    const newBranch = `evrim/${Date.now().toString().slice(-8)}`;
-
-    // 3) Yeni branch oluştur
-    const brRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/git/refs`, {
-      method: "POST",
-      signal: AbortSignal.timeout(8000),
-      headers: ghHeaders,
-      body: JSON.stringify({ ref: `refs/heads/${newBranch}`, sha: baseSha }),
-    }).then((r) => r.json());
-    if (!brRes?.ref) {
-      return { ok: false, error: `Branch açılamadı: ${brRes?.message || "bilinmeyen"}` };
-    }
-
-    // 4) Dosyayı yeni branch'e commit et
-    const cmRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}`, {
-      method: "PUT",
-      signal: AbortSignal.timeout(10000),
-      headers: ghHeaders,
-      body: JSON.stringify({
-        message: `feat(evrim): ${patch.summary || requestText.slice(0, 60)}`,
-        content: ghEncodeB64(updated),
-        sha: fileSha,
-        branch: newBranch,
-      }),
-    }).then((r) => r.json());
-    if (!cmRes?.commit?.sha) {
-      return { ok: false, error: `Commit başarısız: ${cmRes?.message || "bilinmeyen"}` };
-    }
-
-    // 5) Pull Request aç
-    const prRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls`, {
-      method: "POST",
-      signal: AbortSignal.timeout(10000),
-      headers: ghHeaders,
-      body: JSON.stringify({
-        title: `🧬 Evrim: ${patch.summary || requestText.slice(0, 60)}`,
-        head: newBranch,
-        base: baseBranch,
-        body: `Telegram \`/evrim\` komutuyla otonom üretildi.\n\n**İstek:** ${requestText}\n**Özet:** ${patch.summary || "-"}`,
-      }),
-    }).then((r) => r.json());
-    if (!prRes?.number) {
-      return { ok: false, error: `PR açılamadı: ${prRes?.message || "bilinmeyen"}` };
-    }
-
-    // 6) Otomatik squash merge (beklemeden feat/evrim-motoru dalına uygula)
-    let merged = false;
-    let mergeSha = "";
-    if (otomatikBirlestir) try {
-      const mRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/pulls/${prRes.number}/merge`, {
-        method: "PUT",
-        signal: AbortSignal.timeout(10000),
-        headers: ghHeaders,
-        body: JSON.stringify({ merge_method: "squash" }),
-      }).then((r) => r.json());
-      if (mRes?.merged) {
-        merged = true;
-        mergeSha = mRes.sha || "";
-      }
-    } catch {
-      // merge başarısızsa Telegram'da manuel onay butonu gösterilir
-    }
-
-    return {
-      ok: true,
-      prNumber: prRes.number,
-      prUrl: prRes.html_url,
-      branch: newBranch,
-      summary: patch.summary || requestText,
-      merged,
-      mergeSha,
-    };
-  } catch (e) {
-    return { ok: false, error: String(e?.message || e) };
-  }
 }
 
 function istanbulNow() {
@@ -4984,7 +4750,8 @@ const guncellemeOku = (update) => {
 };
 
 /** Mert'in mesajını ya da bastığı düğmeyi yerine getirir. */
-async function guncellemeIsle(env, update) {
+async function guncellemeIsle(hamEnv, update) {
+  const env = kaydet(hamEnv, "mesaj", update);
   const { cb, msg, chatId, messageId, photos, voice, docImg, caption, text } = guncellemeOku(update);
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
   const yanitVeyaKomut = async (metin) => {
@@ -4994,8 +4761,8 @@ async function guncellemeIsle(env, update) {
     if (await diziYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
-    const konuYaniti = String(istem || "").startsWith(KONU_ISTEMI) && !metin.startsWith("/");
-    const komut = konuYaniti ? `/uret ${metin}` : metin;
+    const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
+    const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.
     const dogal = komut.startsWith("/") ? "" : detectNaturalIntent(komut) || "";
     if (SENARYO_YAZAN.test(dogal) && (await yazaraVer(env, `mesaj:${update.update_id}`, { message: { text: dogal, from: msg.from, chat: msg.chat } }))) return;
@@ -5026,7 +4793,9 @@ async function guncellemeIsle(env, update) {
       await (env.YAZIM_NOTU ? runCommand : dugmeCalistir)(text, env, chatId, messageId);
     }
   } catch (err) {
-    await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${hataYazisi(err)}`, MAIN_MENU);
+    await hataYaz(env, err, (not) => tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `Hata: ${hataYazisi(err)}${not && `\n\n${not}`}`, MAIN_MENU));
+  } finally {
+    await kasetiKapat(env);
   }
 }
 
@@ -5086,7 +4855,7 @@ export class SenaryoYazari {
   async alarm() {
     const is = await this.kayit.get("is");
     if (!is) return;
-    const env = { ...(await anahtarliEnv(this.env, dayanikliKv(this.env))), YAZIM_NOTU, DIS_ISTEK: { n: 0 } };
+    const env = kaydet({ ...(await anahtarliEnv(this.env, dayanikliKv(this.env))), YAZIM_NOTU, DIS_ISTEK: { n: 0 } }, "yazar", is.update);
     let kalan = false;
     // Bot güncellenince süren yazım kesilir ve Cloudflare alarmı yineler: iş bir kez baştan yazılır, yine kesilirse Mert'e söylenir.
     const { site, fabrika } = is.update;
@@ -5111,7 +4880,9 @@ export class SenaryoYazari {
         else await guncellemeIsle(env, is.update);
       } catch (h) {
         sonuc = { ok: false, mesaj: hataYazisi(h).slice(0, 300) };
+        await hataYaz(env, h);
       }
+      await kasetiKapat(env);
     } else if ((!is.update.bekleyen || is.update.asistan) && !site && (!fabrika || fabrika.ac)) {
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
@@ -5138,7 +4909,7 @@ export default {
     if (paylas) return paylas;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
-    const onarim = await onarimIstegi(request, env, guncellemeIsle);
+    const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
     if (onarim) return onarim;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
       const key = request.headers.get("x-mert-key") || "";
@@ -5149,13 +4920,14 @@ export default {
         });
       }
       if (reqUrl.pathname === "/kuyruk_api" && request.method === "GET") {
-        let queue = await kuyrukOku(env).catch(() => null);
+        const queue = await gozle(env, "kuyruk", null, async (env, yakala) => {
+          const liste = await kuyrukOku(env).catch(() => null);
+          if (liste?.length) return (await kusurluyuYenile(panelOrtami(env, env.TELEGRAM_USER_ID), liste).catch(yakala)) || liste;
+          const yeni = liste && (await otoFabrikaIs(env).catch(yakala));
+          return yeni ? [yeni] : liste;
+        });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
         const [bosta_sn, mod] = await Promise.all([bostaSn(env, kvGet), yayinModu(env)]);
-        if (!queue.length) {
-          const yeni = await otoFabrikaIs(env).catch(() => null);
-          if (yeni) queue = [yeni];
-        } else queue = await kusurluyuYenile(panelOrtami(env, env.TELEGRAM_USER_ID), queue).catch(() => queue);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
         return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, queue }, tamHarfli), {
           status: 200,
@@ -5164,7 +4936,7 @@ export default {
       }
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
-        await uretimBildirimi(env, body);
+        await gozle(env, "bildirim", body, (env) => uretimBildirimi(env, body));
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -5217,7 +4989,8 @@ export default {
   },
 
   async scheduled(_event, hamEnv) {
-    const env = await anahtarliEnv(hamEnv, dayanikliKv(hamEnv));
+    const env = kaydet(await anahtarliEnv(hamEnv, dayanikliKv(hamEnv)), "zaman");
+    const yakala = (h) => hataYaz(env, h); // sessiz geçilen kod hatası hiç onarılmıyordu
     await webhookKoru(env).catch(() => {});
     const liste = await podListesi(env).catch(() => null);
     // /saglik botun RunPod'a hangi yoldan ulaştığını söyler; yalnız değişince yazılır.
@@ -5249,58 +5022,18 @@ export default {
           },
         });
       }
-    } catch {
-      // Pod alarmı sessizce geçilir
+    } catch (h) {
+      await yakala(h);
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
-    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? (await uretimPodlari(env, liste.pods)).length : null).catch(() => {});
-    await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
-    await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
-    await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
-    if (!(await yazaraVer(env, "bekleyen", { bekleyen: true }))) await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
-    await kanalDersiYenile(env).catch(() => {});
-    await nobetTut(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => {});
-
-    // Self-Heal yalnız Worker deploy hatasında devreye girer: yama sadece bu dosyayı değiştirebilir,
-    // başka bir workflow'un hatası için canlı botu körlemesine yamalamasın.
-    try {
-      if (env.GITHUB_TOKEN && env.CHAT_MEMORY) {
-        const ghHeaders = {
-          Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-          Accept: "application/vnd.github+json",
-          "User-Agent": "MertEngineBot",
-        };
-        const runsRes = await fetch(
-          `https://api.github.com/repos/${GITHUB_REPO}/actions/runs?branch=feat/evrim-motoru&event=push&per_page=1`,
-          { signal: AbortSignal.timeout(8000), headers: ghHeaders }
-        )
-          .then((r) => r.json())
-          .catch(() => ({}));
-        const latest = runsRes?.workflow_runs?.[0];
-        if (latest && latest.status === "completed" && latest.conclusion === "failure" && String(latest.path || "").includes("deploy-worker")) {
-          const runId = String(latest.id);
-          const lastHealed = await env.CHAT_MEMORY.get("selfheal_last_run_id").catch(() => null);
-          if (lastHealed !== runId) {
-            await env.CHAT_MEMORY.put("selfheal_last_run_id", runId).catch(() => {});
-            const healRes = await runSelfEvolution(
-              env,
-              `GitHub Actions workflow başarısız oldu (${latest.name} - ${latest.display_title}). Olası sözdizimi veya çalışma hatasını düzelt.`,
-              false
-            );
-            const msg = healRes.ok
-              ? `🛡️ SELF-HEAL DEVREDE!\nKırmızı düşen workflow: ${latest.name}\n🔗 ${latest.html_url}\n\n🧬 Yama önerisi hazır: PR #${healRes.prNumber}\n🔗 ${healRes.prUrl}\nCanlı bot eski sürümle çalışıyor. Onaylarsan yama birleştirilir.`
-              : `🚨 WORKFLOW HATASI: ${latest.name}\n🔗 ${latest.html_url}\nSelf-heal denenemedi: ${healRes.error}`;
-            await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
-              chat_id: env.TELEGRAM_USER_ID,
-              text: msg,
-              ...(healRes.ok ? { reply_markup: { inline_keyboard: [[{ text: `✅ PR #${healRes.prNumber} Merge Et`, callback_data: `/evrim_merge ${healRes.prNumber}` }]] } } : {}),
-            });
-          }
-        }
-      }
-    } catch {
-      // Self-heal nöbetçisi sessizce geçilir
-    }
-    await hazirla(env).catch(() => {}); // dakikalar sürebilir: en sonda
+    await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? (await uretimPodlari(env, liste.pods)).length : null).catch(yakala);
+    await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
+    await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
+    await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
+    if (!(await yazaraVer(env, "bekleyen", { bekleyen: true }))) await asistanZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
+    await kanalDersiYenile(env).catch(yakala);
+    await nobetTut(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
+    await hazirla(env).catch(yakala); // dakikalar sürebilir: en sonda
+    await kasetiKapat(env);
   },
 };
