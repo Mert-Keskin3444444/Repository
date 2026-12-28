@@ -2438,3 +2438,47 @@ def test_merdiveni_iki_kisi_cikinca_yazim_degismez():
 ])
 def test_kir_sakalli_kirklik_adam_altmislik_cizilmez(metin, yeni):
     assert k.kir_sakalli_sac(metin) == (yeni or metin) and k.kir_sakalli_sac(k.kir_sakalli_sac(metin)) == (yeni or metin)
+
+
+_BAYKUS, _BAYKUSLU = "An old owl with ragged white feathers and amber eyes. A ruined city square.", "the boy, a boy of twelve in a brown cloak"
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    # Baykuşun ve kartalın gerçek senaryolarındaki cümleler: ikisinde de kuşun göğsünden kol ve el çıkmıştı
+    ("It steadies its broken wing, touching the mirror one final time, sealing the new destiny.",
+     "It leans forward with both wings folded at its sides, the tip of its beak touching the mirror one final time, sealing the new destiny."),
+    ("The owl gently places the boy on a flat stone ledge, its talons releasing him as a golden glow rises.",
+     "The boy stands on a flat stone ledge beside the owl, both wings of the owl folded at its sides, as a golden glow rises."),
+    ("The owl gently puts him onto the roof.", "The boy stands on the roof beside the owl, both wings of the owl folded at its sides."),
+    ("The owl steadies the boy as the bridge sways.", "The boy stands close beside the owl, both wings of the owl folded at its sides, as the bridge sways."),
+    ("The owl pulls the thick rope with all its strength.",
+     "The owl leans back with both wings folded at its sides, the thick rope held tight in its beak, pulling with all its strength."),
+    ("The owl hops down and pulls the frayed rope loose.",
+     "The owl hops down with both wings folded at its sides, the frayed rope held tight in its beak, pulling it loose."),
+    ("The owl gently lays a letter on the stone.", "The owl bends down with both wings folded at its sides and lays a letter on the stone with its beak."),
+    ("The owl pushes the glass door open.", "The owl leans forward with both wings folded at its sides, its forehead pressed against the glass door, pushing it open."),
+    ("The owl hops closer and picks up the coin while the boy holds the lamp.",
+     "The owl hops closer with both wings folded at its sides, the coin held in its beak, while the boy holds the lamp."),
+    ("The owl carries a lit oil lamp across the square, feathers ruffled by the wind.",
+     "The owl carries a lit oil lamp in its beak across the square, both wings folded at its sides, feathers ruffled by the wind."),
+    ("The owl grabs the end of the red ribbon and pulls.", "The owl holds the end of the red ribbon in its beak, both wings folded at its sides, and pulls."),
+    ("The owl leans in, touching the boy on the shoulder.", "The owl leans in with both wings folded at its sides, the tip of its beak touching the boy on the shoulder."),
+    *((x, "") for x in ("The boy pulls the rope.", "The owl holds the key in its beak.", "The owl grips the branch with its talons.", "The owl holds still on the branch.",
+                        "The owl holds the boy's gaze.", "The owl gives the boy a slow nod.", "It lifts its wing toward the horizon.", "The owl pushes through the snow.",
+                        "The owl flies over the roof, carrying the letter.", "The owl shifts its flight. It pulls the rope.", "The owl lifts the boy higher.",
+                        "The owl touches down on the ledge.", "The owl grips the slick stone, its talons scraping.")),
+])
+def test_kus_isini_gagasiyla_yapar(olay, yeni):
+    """Kuş "tutunca", "dokununca", "itince" göğsünden tüylü bir insan kolu çıktı (28 Aralık, gerçek çizim)."""
+    assert k.kusun_isi(_BAYKUS, olay, "Photorealistic film.", _BAYKUSLU) == (yeni or olay)
+    assert k.kusun_isi(_BAYKUS, yeni or olay, "Photorealistic film.", _BAYKUSLU) == (yeni or olay), "ikinci geçişte değişmez"
+
+
+def test_kusun_gagayla_isi_yalniz_gercek_kusta_ve_karede_klipte_ayni():
+    olay = "The owl pulls the thick rope."
+    assert "the thick rope held tight in its beak" in k.sahne_promptu(_BAYKUS, olay, "Photorealistic film.")
+    assert k.kusun_isi(_BAYKUS, olay, "Pixar style animation.") == olay        # çizgi filmde kanat el gibi kullanılır
+    for kahraman in ("A young woman in a red coat. A square.", "A grey cat with green eyes. A square.", "Two owls with white feathers. A square."):
+        assert k.kusun_isi(kahraman, "She pulls the thick rope.", "Photorealistic film.") == "She pulls the thick rope."
+    penguen = "It leans forward with both flippers at its sides, its forehead pressed against the grey pebble."
+    assert k.kusun_isi("An emperor penguin with a black head. Ice.", "It pushes the grey pebble.", "Photorealistic film.") == penguen

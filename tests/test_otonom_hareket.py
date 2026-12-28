@@ -278,3 +278,12 @@ def test_merdiveni_cikanin_onunde_kamera_geri_gitmez():
     m = oh.hareket_metni(s)
     assert "moving up beside him at running speed" in m[s[0]] and "in front of him" not in m[s[0]]
     assert "moving in front of him at running speed" in m[s[1]]
+
+
+def test_kusun_isi_klipte_de_gagasinda():
+    """İlk karede kanatları kapalı duran kuşa klip metni "pulls the rope" derse hareket ederken kol çıkarır."""
+    from otonom_hareket import hareket_metni
+    bas, son = "An old owl with ragged white feathers and amber eyes. A ruined city square at dawn.", "Photorealistic cinematic film."
+    sahneler = [f"{bas} {x} {son}" for x in ("The owl pulls the thick rope of the bell.", "The owl glides over the roofs.")]
+    m = hareket_metni(sahneler)
+    assert "the thick rope of the bell held tight in its beak" in m[sahneler[0]] and "beak" not in m[sahneler[1]]
