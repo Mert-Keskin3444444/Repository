@@ -616,7 +616,7 @@ const HAZIR_ADET = 3;
 // Havuza en çok bir ağır kusurlu senaryo girer. Üslup kusuru yarım sayılır: havuz boş kalınca Rastgele 25 saniyede, daha zayıf modelle yazar.
 // Boş ayrıntıyla doldurulmuş sahnede olay yoktur, tarifsiz ikinci kişi her sahnede başka çizilir: ikisi de tek başına havuza giremez.
 const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + ([SIRALI, TARIFSIZ_KISI].includes(k) ? 2 : [BEYLIK_SOZ, DOLGULU, BEYLIK_BASLIKLI].includes(k) ? 0.5 : 1), 0);
-// Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.400, Groq 120b'nin 200.000 token'ından ~12.000 harcar: canlı işe
+// Bir deneme Cloudflare'in günlük 10.000 ücretsiz biriminden en çok ~1.400, Groq 120b'nin 200.000 token'ından ~22.000 harcar: canlı işe
 // ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
 const HAZIR_GUNLUK_DENEME = 4; // havuz boşsa yazar aynı özenle yazar: birimin kalanı ona
 // Havuz dolunca günlük hak kullanılmadan siliniyordu (26-28 Aralık: üç gün tek deneme yok, havuzda aynı üç senaryo). Dolu havuza da aday
@@ -659,6 +659,7 @@ async function hazirPuan(env, x, iz) {
   // İlk hazırlananların olay cümlesi saklanmadı: onlarda görüntü tarifinin başı okunur.
   const olay = (e, i) => ham?.sahneler?.[i]?.olay || cumlele(e.prompt).slice(0, 2).join(" ");
   const okunan = await hikayeOku(env, x.karar.fikir, { sahneler: sahneler.map((e, i) => ({ olay: olay(e, i), seslendirme: e.seslendirme })) }, tarzAnahtari(stil), iz, SABIR_MS + 1000);
+  iz.push(`biten senaryonun hikâye kusuru ${kusurAdlari(okunan)}, puanı ${okunan?.puan ?? "?"}`);
   return okunan ? okumaPuani(okunan, kusurYuku({ kusurlar })) : undefined;
 }
 // Boş yer varsa aday eklenir. Dolu havuza yalnız kusursuz aday girer ve puanı en düşük senaryonun yerine, ancak onu geçerse: sayı hiç azalmaz.
@@ -1318,7 +1319,11 @@ const YUZE_GIDEN = /\b(?:push|zoom|doll|mov|clos|drift|glid|creep)\w*\b[^.]{0,40
 // Düşen kız üç sahnede de çatının üstünde çizildi (0x158io7): dunya zemini anlatıyorsa havadaki veya sualtındaki sahne kendi yerini ister.
 const HAVADA = /\b(?:plummet\w*|free[- ]?fall\w*|(?:fall|tumbl|leap|jump|div|plung|fl[iy]|soar|glid)\w*\s+(?:\w+\s+)?(?:(?:off|from) (?:the|an?|its) (?:\w+\s+)?(?:edge|ledge|roof|rooftop|cliff|building|tower|bridge|balcony)(?!\s+(?:on)?to\b)|through the (?:air|sky)|(?:down )?(?:toward|towards) the (?:street|ground|city|pavement)|(?:between|above|over|past) the (?:\w+\s+)?(?:towers?|buildings?|city|skyscrapers?|rooftops?|clouds?)))\b/i;
 const HAVADA_ASILI = /\b(?:mid-?air|falling air|(?:suspended|hang(?:s|ing)|float(?:s|ing)) in (?:the|open) air|(?:his|her|its) (?:descent|free[- ]?fall))\b/i;
-const havadaMi = (sahne) => HAVADA.test(cumlele(sahne)[0]) || HAVADA_ASILI.test(sahne);
+// "A single speck of dust floats in the air": havada duran toz, duman ya da yapraksa kahraman yerdedir. Cümleciğin öznesine bakılır:
+// "a girl with snow in her hair floats in the air" kızdır, "the snow leopard hangs mid-air" pars.
+const UCUSAN =
+  /^\W*(?:(?!(?:in|on|through|under|over|from|by|at|beside|near|behind)\b)[\w'-]+\s+){0,5}?(?:dust|motes?|steam|smoke|vapou?r|fog|mist|haze|snow(?:flakes?)?|sparks?|embers?|ash(?:es)?|lea(?:f|ves)|petals?|feathers?|scent|smell|breath|pollen|sand|flour|spray|(?:rain|water)?drop(?:let)?s?|bubbles?|shards?|splinters?|confetti)\s+(?:\w+ly\s+|still\s+)?(?:hang|hung|float|suspend|fr[eo]+z|drift|swirl|stay|linger|is\b|are\b|from\b|of\b|around\b|mid-?air)/i;
+const havadaMi = (sahne) => HAVADA.test(cumlele(sahne)[0]) || sahne.split(/[.;,]\s+|\s+(?:and|while|as|when|with)\s+/i).some((x) => HAVADA_ASILI.test(x) && !UCUSAN.test(x));
 const HAVA_DUNYASI = /\b(?:open air|mid-?air|airspace|in the (?:sky|air)|high above|among the clouds|valley|canyon)\b/i;
 const SUALTI = /\b(?:underwater|(?:beneath|below|under) the (?:surface|waves|water))\b/i;
 const SU_DUNYASI = /\b(?:underwater|undersea|seabed|ocean floor|seafloor|reef|sea|ocean|lake|river|pool)\b/i;
@@ -2533,6 +2538,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   return { kusurlar, puan, notlar: kusurlar.map((k) => HIKAYE_KUSURU[k][1](tekSatir(k === "sonuc" ? x.istek : x[k]).slice(0, 200))) };
 }
 
+// /saglik herkese açık: kusurun yalnız adı yazılır, hikâyeden söz edilmez.
+const kusurAdlari = (okunan) => (okunan ? okunan.kusurlar.map((k) => HIKAYE_KUSURU[k][0]).join("+") || "yok" : "?");
 const okumaPuani = (okunan, yuk) => Math.round(okunan.puan * 2 - 100 * okunan.kusurlar.length - 50 * yuk);
 // Puanı en yüksek hikâye seçilir (her mantık kusuru 100, söz kusuru 50 puan götürür); okunamayan geride kalır. Seçilende mantık kusuru varsa
 // yazar onu kusuruyla birlikte bir kez daha yazar. Yeniden yazım her zaman düzeltmiyor (denemede postacı oyun kartını pusula gibi kullanmaya
@@ -2543,12 +2550,11 @@ async function hikayeSec(env, konu, hikayeler, iz, tarz, yenidenYaz) {
     const yuk = kusurYuku({ kusurlar: [...sesKusurlari(hikaye.sahneler.map((x) => x.seslendirme), tekSatir(hikaye.anlatici).toLowerCase(), hikaye.kurgu, konu)].map(([ad]) => ad) });
     return { hikaye, okunan, yuk, puan: okunan ? okumaPuani(okunan, yuk) : -Infinity };
   };
-  // /saglik herkese açık: kusurun yalnız adı yazılır, hikâyeden söz edilmez.
   const yaz = (l) =>
-    `${l.map((x) => x.okunan?.kusurlar.map((k) => HIKAYE_KUSURU[k][0]).join("+") ?? "?").map((x) => x || "yok").join(" / ")}, söz kusuru ${l.map((x) => x.yuk).join("/")}, puanı ${l.map((x) => x.okunan?.puan ?? "?").join("/")}`;
+    `${l.map((x) => kusurAdlari(x.okunan)).join(" / ")}, söz kusuru ${l.map((x) => x.yuk).join("/")}, puanı ${l.map((x) => x.okunan?.puan ?? "?").join("/")}`;
   const okunanlar = await Promise.all(hikayeler.map(oku));
   const iyi = okunanlar.reduce((a, b) => (b.puan > a.puan ? b : a)); // eşitlikte önce yazılan kalır: ilki düşünen modelindir
-  iz.push(`hikâye kusuru ${yaz(okunanlar)}: ${okunanlar.indexOf(iyi) + 1}. seçildi`);
+  iz.push(`hikâye kusuru ${yaz(okunanlar)}: ${okunanlar.indexOf(iyi) + 1}. seçildi (${iyi.hikaye.yazar})`);
   if (!iyi.okunan?.kusurlar.length) return iyi.hikaye;
   const yazilan = await yenidenYaz(
     `\n\nBu konudan yazılan hikâye şuydu:\n${iyi.hikaye.sahneler.map((x, i) => `${i + 1}. ${x.olay} Söz: ${x.seslendirme}`).join("\n")}\n` +
@@ -2671,25 +2677,28 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   // Yazan modelin dakikalık hakkı biter: sonraki tur ötekilerle başlar.
   const sirala = (ilk, yoran) => [...ilk.filter((m) => m !== yoran), yoran].filter(Boolean);
   let yazan = "";
-  const yazdir = (modeller, sure, ek = "") =>
-    groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar, gecmis, ders) + ek, {
+  const yazdir = async (modeller, sure, ek = "") => {
+    let yazar = "";
+    const h = await groqJson(env, SENARIST, hikayeIstegi(konu, sabitle(secili), ayar, gecmis, ders) + ek, {
       maxTokens: 4000,
       temperature: 0.8,
       butce: sure,
       modeller,
       iz,
-      basaran: (m) => { yazan = m; },
+      basaran: (m) => { yazar = yazan = m; },
       gecerli: (p) => hikayeDogrula(secili ? { ...p, tarz: tarzAnahtari(secili) } : p, ayar.sahne, konu, gecmis, ayar),
     });
+    return h && { ...h, yazar: yazar.split("/").at(-1) };
+  };
   let hikaye;
   if (sabirli) {
-    // Acelesi olmayan hazırlıkta aynı konu üç kez yazılır, sağlamını başka bir model seçer. Cloudflare'deki yazar düşünürken (~2 dakika)
-    // Groq'un ayrı hakkıyla iki hikâye daha yazılır: üçüncü aday süre de Cloudflare birimi de istemez.
+    // Acelesi olmayan hazırlıkta aynı konu dört kez yazılır, sağlamını kod seçer. Cloudflare'deki yazar düşünürken (~2 dakika) Groq'un ayrı
+    // hakkıyla iki hikâye daha yazılır. Üçü de aynı model olduğundan aynı yerde takılıyorlardı: dördüncüyü başka bir model yazar (~90 birim).
     const groqla = async () => {
       const ilk = await yazdir(YAZAR_MODELLER, butce / 4);
       return [ilk, ilk && (await yazdir(YAZAR_MODELLER, butce / 4))];
     };
-    const adaylar = (await Promise.all([yazdir([CF_120B], butce / 3), groqla()])).flat().filter(Boolean);
+    const adaylar = (await Promise.all([yazdir([CF_120B], butce / 3), groqla(), yazdir([CF_GEMMA], butce / 3)])).flat().filter(Boolean);
     // Görüntü turuna süre kalsın diye geç kalan hazırlıkta yeniden yazılmaz. Türkçesi en temiz model yazar, yedeği yoktur: hakem dili değil hikâyeyi okur.
     // Mert'in anlattığı hikâye de yeniden yazılmaz: yenisi isteğiyle karşılaştırılmadan seçilirdi, eksiğini emreUyan düzelttirir.
     const yenidenYaz = (ek) => (!emir && bitis - Date.now() > butce * 0.6 ? yazdir(YAZAR_MODELLER.slice(0, 1), butce / 6, ek) : null);

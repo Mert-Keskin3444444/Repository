@@ -1506,6 +1506,9 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   const atla = (metin) => uret((p) => { p.sahneler[1].prompt = `${metin} ${p.sahneler[1].prompt}`; });
   assert.doesNotMatch((await atla("It jumps off the bench and runs.")).son, /havada/);
   assert.match((await atla("It jumps off the stone bridge.")).son, /havada/);
+  // Havada duran toz, buhar ya da yapraksa kahraman yerdedir; özne kişi, hayvan ya da araçsa sahne havadadır.
+  for (const x of ["A single speck of dust floats in the air.", "Thick steam from the pot hangs in the air.", "It waits with smoke suspended in the air.", "Golden leaves hang mid-air behind it."]) assert.doesNotMatch((await atla(x)).son, /havada/, x);
+  for (const x of ["It hangs in the air, dust swirling below.", "A girl with snow in her hair floats in the air.", "Dust swirls while the drone floats in open air.", "The snow leopard hangs mid-air."]) assert.match((await atla(x)).son, /havada/, x);
   assert.match((await uret((p) => { p.nesne = "control panel"; })).son, /ana nesnesi/);
   // Kart videosu: alan hiç yazılmazsa ya da nesne yalnız adıyla geçerse her sahnede başka şey çizilir.
   assert.match((await uret((p) => { delete p.nesne; })).son, /nesne alanı/);
@@ -3339,14 +3342,14 @@ test("hazırlıkta iki hikâye ayrı ayrı okunur: az kusurlusu, eşitse puanı 
     const goruntu = b.kayit.groq.map((g) => g.messages[1].content).find((m) => m.includes("\nHikâye:\n"));
     return [YOL.findIndex((x) => goruntu.includes(x)) + 1, havuz(b).liste[0].paket.ai_izi.match(/hikâye kusuru [^;]+/)[0]];
   };
-  assert.deepEqual(await dene(kusurlu, SAGLAM), [2, "hikâye kusuru unutulan istek+olmaz iş / yok, söz kusuru 0/0, puanı 46/30: 2. seçildi"]);
-  assert.deepEqual(await dene(SAGLAM, kusurlu), [1, "hikâye kusuru yok / unutulan istek+olmaz iş, söz kusuru 0/0, puanı 30/46: 1. seçildi"]);
+  assert.deepEqual(await dene(kusurlu, SAGLAM), [2, "hikâye kusuru unutulan istek+olmaz iş / yok, söz kusuru 0/0, puanı 46/30: 2. seçildi (gpt-oss-120b)"]);
+  assert.deepEqual(await dene(SAGLAM, kusurlu), [1, "hikâye kusuru yok / unutulan istek+olmaz iş, söz kusuru 0/0, puanı 30/46: 1. seçildi (gpt-oss-120b)"]);
   assert.equal((await dene(SAGLAM, { ...SAGLAM, puan: { ...SAGLAM.puan, duygu: "7" } }))[0], 2);
   assert.equal((await dene(SAGLAM, SAGLAM))[0], 1);
   assert.equal((await dene(SAGLAM, { ...SAGLAM, yeni: "" }))[0], 1);
   assert.match((await dene({ ...SAGLAM, olmaz: "Yok, olay gerçekçi", sans: null, ayni: false }, { ...SAGLAM, olmaz: "Yok olan köprüde koşuyor", yeni: "Yok, son söz görüneni söylüyor" }))[1], /kusuru yok \/ olmaz iş\+bilinen final,/);
   // Okunamayan hikâye geride kalır; ikisi de okunamazsa ilkiyle sürer.
-  assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ? / unutulan istek+olmaz iş, söz kusuru 0/0, puanı ?/46: 2. seçildi"]);
+  assert.deepEqual(await dene(null, kusurlu), [2, "hikâye kusuru ? / unutulan istek+olmaz iş, söz kusuru 0/0, puanı ?/46: 2. seçildi (gpt-oss-120b)"]);
   assert.equal((await dene())[0], 1);
 });
 
@@ -3379,7 +3382,7 @@ test("seçilen hikâyede mantık kusuru kalırsa yazar onu kusuruyla bir kez dah
   assert.deepEqual([duzelen.kalan, duzelen.onarim[0].model], [1, "openai/gpt-oss-120b"]);
   const istek = duzelen.onarim[0].messages[1].content;
   assert.ok(istek.includes(YOL[0]) && istek.includes("Dönüşü kahraman getirmiyor: Dalga kapıyı kendiliğinden açar"));
-  assert.match(duzelen.iz, /hikâye kusuru şans \/ şans, söz kusuru 0\/0, puanı 30\/30: 1\. seçildi;.* yeniden yazılan hikâyenin kusuru yok, söz kusuru 0, puanı 30: yenisi kaldı/);
+  assert.match(duzelen.iz, /hikâye kusuru şans \/ şans, söz kusuru 0\/0, puanı 30\/30: 1\. seçildi \(gpt-oss-120b\);.* yeniden yazılan hikâyenin kusuru yok, söz kusuru 0, puanı 30: yenisi kaldı/);
   assert.doesNotMatch(duzelen.iz, /Dalga/, "herkese açık günlükte hikâyeden söz edilmez");
   // Daha iyi okunmayan, okunamayan ya da yazılamayan yenisi eskisinin yerini alamaz.
   for (const sonraki of [kusurlu, { ...kusurlu, olmaz: "Robot kapıyı eliyle söker" }, {}, null]) {
@@ -3389,7 +3392,7 @@ test("seçilen hikâyede mantık kusuru kalırsa yazar onu kusuruyla bir kez dah
   assert.equal((await dene(SAGLAM, SAGLAM)).onarim.length, 0, "sağlam hikâyeye dokunulmaz");
 });
 
-test("hazırlıkta hikâye üç kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
+test("hazırlıkta hikâye dört kez yazılır, editör sağlamını seçer; dakikalık hakkı dolan model beklenir", async () => {
   const b = hazirKur();
   const cf = [];
   const dusunen = { ...paket(6), kurgu: { ...paket(6).kurgu, final: "Kayıkta uyuyan torunu vardı" } };
@@ -3408,11 +3411,13 @@ test("hazırlıkta hikâye üç kez yazılır, editör sağlamını seçer; daki
   let dolu = 1;
   globalThis.fetch = async (url, init) => (String(url).includes("groq.com") && dolu-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0.01" } }) : asil(url, init));
   await zaman(b);
-  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it", "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it"]);
-  assert.ok([2, 3, 4].every((i) => elestiriIstegi(cf[i].istek)), "üç hikâye de görüntüsü yazılmadan önce okunur");
-  assert.ok(elestiriIstegi(cf[7].istek), "biten senaryo havuzdakilerle kıyaslanmak için bir kez daha okunur");
-  assert.ok(okumaIstegi(cf[6].istek), "sözleri en son başka bir model izleyici gibi okur");
-  assert.match(cf[5].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
+  assert.deepEqual(cf.map((x) => x.model.split("/").at(-1)), ["gemma-4-26b-a4b-it", "gpt-oss-120b", ...Array(5).fill("gemma-4-26b-a4b-it"), "gpt-oss-120b", "gemma-4-26b-a4b-it", "gemma-4-26b-a4b-it"]);
+  assert.match(cf[2].istek.messages[1].content, /Şimdi SENİN konun/, "bir hikâyeyi de Groq'takinden başka bir model yazar");
+  assert.ok([3, 4, 5, 6].every((i) => elestiriIstegi(cf[i].istek)), "dört hikâye de görüntüsü yazılmadan önce okunur");
+  assert.ok(elestiriIstegi(cf[9].istek), "biten senaryo havuzdakilerle kıyaslanmak için bir kez daha okunur");
+  assert.match(havuz(b).son, /; biten senaryonun hikâye kusuru yok, puanı 30/);
+  assert.ok(okumaIstegi(cf[8].istek), "sözleri en son başka bir model izleyici gibi okur");
+  assert.match(cf[7].istek.messages[0].content, /devamlılık/, "acelesi olmayan işte editör düşünen modeldir");
   assert.equal(cf[0].istek.chat_template_kwargs.enable_thinking, false);
   assert.ok(cf[1].istek.max_tokens > 8000);
   assert.equal(b.kayit.groq[0].model, "openai/gpt-oss-120b");
@@ -3433,26 +3438,26 @@ test("hazırlıkta hikâye üç kez yazılır, editör sağlamını seçer; daki
   assert.equal(c.kayit.groq[0].model, "openai/gpt-oss-120b");
 });
 
-test("üç hikâyeden hangisi sağlamsa o çizilir; biri yazılamazsa kalanlar arasından seçilir", async () => {
-  // Hikâyeler yalnız ikinci sözde ayrılır; okuyan yalnız "iyi" olana yüksek puan verir. Sıra: Cloudflare'deki yazar, Groq'un ilk ve ikinci hikâyesi.
-  const SOZ = ["biraz", "epeyce", "iyice"].map((x) => `Islak yapraklar kaydıkça paslı dizleri ${x} zorlandı.`);
+test("dört hikâyeden hangisi sağlamsa o çizilir; biri yazılamazsa kalanlar arasından seçilir", async () => {
+  // Hikâyeler yalnız ikinci sözde ayrılır; okuyan yalnız "iyi" olana yüksek puan verir. Sıra: Cloudflare'deki 120b, Groq'un ilk ve ikinci hikâyesi, Gemma.
+  const SOZ = ["biraz", "epeyce", "iyice", "birden"].map((x) => `Islak yapraklar kaydıkça paslı dizleri ${x} zorlandı.`);
   const cizilen = async (iyi, cfYazar = true) => {
     let yazilan = 0;
     const hikaye = (i) => ({ ...paket(6), sahneler: paket(6).sahneler.map((x, k) => (k === 1 ? { ...x, seslendirme: SOZ[i] } : x)) });
     const senaristMi = (g) => /senaristisin/.test(g.messages[0].content);
     const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : senaristMi(g) ? hikaye(1 + (yazilan++ % 2)) : paket(6)) });
     b.env.AI = {
-      run: async (_, g) => {
+      run: async (model, g) => {
         if (senaristMi(g) && !cfYazar) throw new Error("3036: günlük hak bitti");
         const p = g.messages[1].content.includes(SOZ[iyi]) ? 9 : 3;
-        return { response: kararIstegi(g) ? {} : juriIstegi(g) ? JURI : elestiriIstegi(g) ? { ...SAGLAM, puan: { kanca: p, merak: p, surpriz: p, duygu: p, akis: p } } : senaristMi(g) ? hikaye(0) : {} };
+        return { response: kararIstegi(g) ? {} : juriIstegi(g) ? JURI : elestiriIstegi(g) ? { ...SAGLAM, puan: { kanca: p, merak: p, surpriz: p, duygu: p, akis: p } } : senaristMi(g) ? hikaye(model.includes("gemma") ? 3 : 0) : {} };
       },
     };
     await zaman(b);
     const istek = b.kayit.groq.find((g) => g.messages[1].content.includes("görsel stil")).messages[1].content;
     return SOZ.findIndex((x) => istek.includes(x));
   };
-  assert.deepEqual([await cizilen(0), await cizilen(1), await cizilen(2)], [0, 1, 2]);
+  assert.deepEqual([await cizilen(0), await cizilen(1), await cizilen(2), await cizilen(3)], [0, 1, 2, 3]);
   assert.deepEqual([await cizilen(1, false), await cizilen(2, false)], [1, 2]);
 });
 
