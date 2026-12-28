@@ -25,6 +25,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arsiv_gonder  # noqa: E402
+import otonom_inceleme  # noqa: E402
 import paylasim_gonder  # noqa: E402
 from otonom_yayin import is_metinleri, youtube_yayinla  # noqa: E402
 
@@ -559,6 +560,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     isi_bitir(payload)
     if yayin.get("ok"):
         kapagi_gonder(mp4_path, yayin["video_id"], metin["baslik"], is_vertical)
+    if mp4_path:
+        otonom_inceleme.gonder(job, metin, mp4_path, is_vertical, str(yayin.get("video_id") or ""), notes)
     if yayin:       # YouTube almasa da video sağlam: öteki hesaplara gider
         paylasim_gonder.siraya_koy(job, metin, mp4_path, is_vertical, str(yayin.get("video_id") or ""))
         paylasim_gonder.arkada_gonder()

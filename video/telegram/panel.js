@@ -694,7 +694,7 @@ async function istatistikEkrani(o) {
     if (en.length) s.push("", "<b>Son 25 videonun en çok izlenenleri</b>");
     en.forEach((x, i) => s.push(`${["🥇", "🥈", "🥉"][i]} ${e(kisa(x.snippet?.title, 60))} • 👁 ${say(x.statistics?.viewCount)}`));
   } else s.push("YouTube verisi alınamadı.");
-  await ciz(o, s, [[dugme("🏅 Haftalık Karne", "/karne")], [dugme("🎞 Geçmiş", "/gecmis"), dugme("📺 Videolarım", "/videolar")], [dugme("🔄 Yenile", "/istatistik"), ANA]]);
+  await ciz(o, s, [[dugme("🏅 Haftalık Karne", "/karne"), dugme("🔎 İncelemeler", "/inceleme")], [dugme("🎞 Geçmiş", "/gecmis"), dugme("📺 Videolarım", "/videolar")], [dugme("🔄 Yenile", "/istatistik"), ANA]]);
 }
 
 async function finansEkrani(o) {
@@ -879,7 +879,7 @@ const yardimEkrani = (o) =>
       "/kapanma &lt;süre&gt; iş bitince pod ne kadar beklesin",
       "",
       "<b>📊 Takip ve ayar</b>",
-      "/istatistik • /karne • /rapor • /ayarlar • /video_ayar • /sistem",
+      "/istatistik • /karne • /inceleme • /rapor • /ayarlar • /video_ayar • /sistem",
       "/anahtarlar YouTube, Groq, RunPod bağlantısını yenile",
       "",
       "<b>🧠 Diğer</b>",

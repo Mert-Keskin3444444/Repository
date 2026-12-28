@@ -27,6 +27,7 @@ import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, to
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, tutanDersi } from "./karne.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
+import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
@@ -2380,6 +2381,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
     (tarzAnahtari(stil) === "mini"
       ? 'Kahraman eşyaların arasında yaşayan minik biriyse "karakter" boyuyla başlar ("A finger-high baker in his fifties ..."), "dunya" ondan büyük iki gerçek eşyayı boyuyla anar ("a coffee cup twice his height"); kahraman onların üstünde ya da yanında durur, normal insan gibi eline almaz.\n'
       : "") +
+    (ayar.care?.metin || "") + // biten videolarda tekrarlayan kusurun çaresi (inceleme.js)
     "Işık, renk ve kahramanın hâli hikâyenin duygusunu taşısın; konuda verilen ayrıntılara aynen uy. Bütün alanlar İngilizce.\n\nJSON alanları:\n" +
     '"karakter": kahramanın 32-42 kelimelik sabit görünüm tarifi (tür/yaş ve boy, vücut yapısı, yüz ve göz rengi, saç/tüy/yüzey dokusu, her parçasının rengi, malzemesi ve yıpranmasıyla kıyafet, üst giysinin boyu ve yakası ile ayakkabının türü ("knee-length raincoat with a wide flat collar, brown leather ankle boots"), ayırt edici tek detay); giysisinde veya eşyasında dünyanın renklerinde bulunmayan TEK doygun renk olsun. "A man in his ..." gibi cümleyle başla, etiket listesi ve hareket yazma. Boyu başka hayvanla ölçme ("cat-sized" kedi çizdirir). Kahraman hayvan ya da yaratıksa insan yaşı verme; türünün gerçek anatomisini açıkça yaz (kuş için: "two feathered wings folded against its body, standing on two taloned feet"); kaslı gövde, zırh, pelerin, çizme yazma, eşyası atkı veya halka gibi küçük olsun, "arm", "hand", "finger" sözcüklerini hiçbir alanda, olumsuz kalıpta bile ANMA (model anılanı çizer); places, gives, hugs gibi el işi yapmasın: konar, kanadını kapatır, eşyayı gagası, pençesi veya patisiyle tutar ("lands on its two feet", "grips it in its beak"). Çekme, tutma ve taşıma yalnız geniş ya da tam boy çekimde olsun; yakın planında yalnız başı ve gözü hareket eder. Olmayan parçayı "no ..." diye yasaklama, olanı yaz ("one single amber eye in the middle of its face"). Kahraman yoksa ana nesneyi tarif et.\n' +
     '"ikinci": hikâyede ikinci kişi yoksa null; varsa {"ad": prompt\'larda hep aynen kullanacağın kısa ad ("the shepherd boy"), "tarif": 15-22 kelimelik görünüm: yaş, saç, yüz, kahramanınkinden farklı giysi ve renkleri}. Geçtiği sahnelere otomatik eklenir. Son sözde görünen kişi ("torunu vardı") ikinci kişidir, null bırakma.\n' +
@@ -2654,12 +2656,13 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   if (!hikaye) return null;
   if (sabitTon(ayar)) hikaye.anlatici = sabitTon(ayar);
   const stil = sabitle(secili || OTO_TARZLAR[tekSatir(hikaye.tarz).toLowerCase()] || TARZLAR.sinematik);
+  const care = await incelemeDersi(panelOrtami(env)).catch(() => null);
   let ham = null;
   let paket = null;
   let cizen = "";
   // Kusurlu paket baştan yazdırılmaz: modellerin dakikalık hakkını ve süreyi yakıyor, düzeltme turlarına bir şey kalmıyordu
   // (0x158io7 altı kusurla kuyruğa girdi). Yalnız metni baştan eksik olan paket için sıradaki modele geçilir.
-  await groqJson(env, YONETMEN, goruntuIstegi(konu, hikaye, stil, ayar), {
+  await groqJson(env, YONETMEN, goruntuIstegi(konu, hikaye, stil, { ...ayar, care }), {
     maxTokens: 4200,
     butce: bitis - Date.now(),
     // Hazırlıkta dolan hak beklendiği için yazan modelden kaçılmaz, en güçlüsü çizer.
@@ -2705,7 +2708,7 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   await env.CHAT_MEMORY?.put("soz_gecmisi", JSON.stringify([...(await kvGet(env, "soz_gecmisi", [], "json")), { ilk: sahneler[0].seslendirme, son: sahneler.at(-1).seslendirme, baslik: son.baslik }].slice(-SOZ_HAFIZASI))).catch(() => {});
   // Hazır senaryo ham hâliyle saklanır: kurallar değişince yeniden kurulur (kuralaUydur).
   const saklanan = sabirli ? { ham: { ...ham, baslik: son.baslik, kapak: son.kapak || ham.kapak, anlatici: son.anlatici, sahneler: ham.sahneler.map((x, i) => ({ ...x, olay: hikaye.sahneler[i]?.olay, seslendirme: sahneler[i]?.seslendirme || x.seslendirme })) } } : {};
-  return { ...son, ai_izi: iz.join("; "), sahneler, ...saklanan };
+  return { ...son, ai_izi: iz.join("; "), sahneler, ...saklanan, ...(care?.kodlar.length ? { dersler: care.kodlar } : {}) };
 }
 
 const konuKaydet = async (env, konu) => konuHatirla(env, await konuHafizasi(env), [konu]);
@@ -2732,6 +2735,7 @@ function isKur(konu, tarz, ayar, paket) {
     // Üretim sonrası incelemede hangi turun neden yetişmediği görülsün.
     kusurlar: paket.kusurlar,
     ai_izi: paket.ai_izi,
+    ...(paket.dersler ? { dersler: paket.dersler } : {}), // hangi derslerle yazıldı: video bitince ders tuttu mu bakılır
     ...(paket.elle ? { elle: true } : {}), // başlığını ya da kahramanını Mert yazdı: kusurluyuYenile dokunmaz
     altyazi: ayar.altyazi || "oto",
     sure: ayar.sure,
@@ -3021,6 +3025,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await takvimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await karneKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await otopilotKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4563,6 +4568,7 @@ async function uretimBildirimi(env, body) {
     return;
   }
   if (body.kapak) return kapakGeldi(panelOrtami(env, chat_id), body.kapak);
+  if (body.inceleme) return incelemeGeldi(panelOrtami(env, chat_id), body.inceleme);
   const durum = await kvGet(env, "uretim_durum", null, "json");
   if (body.ilerleme) {
     const { is_id, baslik, asama } = body.ilerleme;
