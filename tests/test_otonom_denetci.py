@@ -612,12 +612,21 @@ def test_onarim_metinleri():
 
 @pytest.mark.parametrize("olay,sorulan", [
     ("He runs across the pier. Wide shot.", ["Is the fisherman wearing a navy coat?"]), ("He runs across the pier, tiny in the vast storm. Extreme wide shot.", []),
-    ("He lies face down on the sand. Medium shot.", []), ("He leaps, his back to the camera. Full-body shot.", []), ("He lowers his visor. Medium shot.", []),
+    ("He lies face down on the sand. Medium shot.", []), ("He leaps, his back to the camera. Full-body shot.", []), ("He lowers his visor. Medium shot.", ["Is the fisherman wearing a navy coat?"]),
     ("He freezes in pitch-black darkness. Medium shot.", []), ("He crawls through the mud, only his eyes visible. Close-up.", [])])
 def test_gorunmeyen_ya_da_kucuk_kalan_kisinin_gorunusu_sorulmaz(olay, sorulan):
     """Doğru kare elenip boşuna yeniden çizilmesin: sakal geniş planda birkaç pikseldir, sırtı dönük kişide hiç yoktur."""
     bas = "An old fisherman with a short grey beard. He wears a navy wool coat, a red knitted cap and gold glasses. A windswept harbor at dusk."
     assert [s for t, s, _ in d.sahne_sorulari(bas, olay) if t == "gorunum"] == sorulan
+
+
+def test_maske_ve_migfer_yalniz_basi_orter_giysi_yine_sorulur():
+    """Dalgıcın iki sahnesinde, astronotun bir sahnesinde "mask" ve "helmet" geçince hiçbir görünüm sorusu kalmıyordu."""
+    dalgic = "A deep-sea diver in his forties with a grey-flecked beard, wearing a black wetsuit with yellow stripes, a clear diving mask. A sunken ship."
+    soru = lambda olay: [s for t, s, _ in d.sahne_sorulari(dalgic, olay) if t == "gorunum"]       # noqa: E731
+    assert soru("Bubbles rise from his mask. Medium shot.") == ["Is the man wearing a black wetsuit?"]
+    assert soru("The diver turns his mask toward the light, his back to the camera. Medium shot.") == []
+    assert len(soru("The diver looks up. Medium shot.")) == 2
 
 
 @pytest.mark.parametrize("tarif,sorulan", [
@@ -1461,3 +1470,17 @@ def test_kimsesiz_filmde_insan_sorulur(bas, ozel, sorulur):
         assert soru in d.ana_sorulari(bas) and 0.35 < d.ESIK["kimse"] < 0.95
         onarim = d.onarim_metni(bas, soru)
         assert onarim.startswith("Remove the person") and "clothes" not in onarim
+
+
+def test_cikan_sapka_hala_basta_mi():
+    """"He throws his straw hat into the air" karesinde iki şapka vardı: biri havada, biri başında."""
+    ciftci = "An old farmer in his seventies wearing a straw hat and a blue checkered shirt. A green farm at sunrise."
+    torun = "The granddaughter, a girl of sixteen in a yellow raincoat."
+    soru = ("cikan", "Is the man wearing a hat?", False)
+    assert soru in d.sahne_sorulari(ciftci, "He throws his straw hat into the air. Wide full-body shot.")
+    assert soru in d.sahne_sorulari(ciftci, "He takes off his hat and hugs the granddaughter.", torun)
+    for ozel in ("He walks to the gate.", "He pulls his straw hat down over his eyes.", "He throws his straw hat into the air and a cheering crowd claps."):
+        assert not any(t == "cikan" for t, *_ in d.sahne_sorulari(ciftci, ozel))
+    ikinci = "The brother, an old man wearing a black cap and a grey coat."            # "the man" hangisi belli değil
+    assert not any(t == "cikan" for t, *_ in d.sahne_sorulari(ciftci, "He takes off his straw hat.", ikinci))
+    assert d.onarim_metni(ciftci, soru) == ""

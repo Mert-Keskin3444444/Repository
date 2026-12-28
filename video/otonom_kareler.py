@@ -756,6 +756,17 @@ def tabela_resmi(metin: str) -> str:
     return _TAKSI.sub(lambda m: f'{m[0]} with a roof light that reads "TAXI"', metin, count=1)
 
 
+_SAKALLI = re.compile(r"\b(?:beard(?:ed)?|goatee|stubble|stubbly|sideburns|whiskers|unshaven|(?:clean|freshly)[- ]shav(?:en|ed))\b", re.I)
+
+
+def yalniz_biyik(metin: str) -> str:
+    """Tarifinde yalnız bıyık yazan adamın çenesi tıraşlıdır: "with a bushy white mustache" çiftçiye ak sakal da çizdirdi (28 Aralık)."""
+    for n, c in enumerate(_cumleler(metin)):
+        if (n == 0 or c.startswith("Second character:")) and not _SAKALLI.search(c):
+            metin = metin.replace(c, re.sub(r"\bmo?ustache\b(?=\s*(?:,|\.|$)|\s+and\b)", lambda m: f"{m[0]}, a clean-shaven chin", c, count=1, flags=re.I), 1)
+    return metin
+
+
 def cinsini_yaz(sahneler: list[str]) -> list[str]:
     """Tarifi cinsini söylemeyen kahramanın sahneleri, cinsi zamirlerden alınıp yazılmış: "A retired tram driver of seventy-eight ..." hep "he" diye anılıyorsa
     "A male retired tram driver ...". Ana görsel yalnız tariften çizilir, orada yazmayan cinsi model kendisi seçer."""
@@ -1550,7 +1561,7 @@ def _yerde_durur(bas: str, nesne: str) -> bool:
 
 def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str = "") -> str:
     """nesne: ana nesnenin tarifi; sira: görselinin referanslar arasındaki yeri ("" tek referans)."""
-    if tasinan := elde_tasinir(bas, ozel, nesne):
+    if elde_tasinir(bas, ozel, nesne):
         bas, nesne = _dunyadan_cikar(bas, nesne), ""
     nesne_tarifi = nesne
     nesne = NESNE_KIMLIK.format(sira=sira, tarif=nesne).replace("  ", " ") if nesne else ""
@@ -1562,7 +1573,8 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
     return esya_yaz(uzuvsuz_yaz(_makine(" ".join(x for x in (
         _suda(bas, son), minik_olcek(bas, son), beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
-        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas), bas)
+        # Ana eşyası olmayan senaryoda (43 gerçek filmin 9'u) var olmayan bir "key object" istenmez
+        f"{'the key object is clearly visible exactly once, ' if nesne else ''}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas), bas)
 
 
 def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
@@ -2415,7 +2427,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         return kare if bozulan else yakin
 
     os.makedirs(klasor, exist_ok=True)
-    sahneler = cinsini_yaz([tek_orgu(ic_hava(s)) for s in sahneler])
+    sahneler = cinsini_yaz([yalniz_biyik(tek_orgu(ic_hava(s))) for s in sahneler])
     kahraman_metni, bas, ozel, son, yerler = yerlere_ayir(sahneler)
     ozel = [tek_an(o) for o in ozel]
     ayrinti = [_kadraj_no(tek_olcek(o, bas), bas) == AYRINTI for o in ozel]
