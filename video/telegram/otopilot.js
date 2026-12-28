@@ -324,7 +324,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     if (!acilmadi && !araliksiz) return kaydet({ bitti: true });
     if (acilmadi && !araliksiz && d.deneme >= EN_COK_DENEME) {
       await kaydet({ bitti: true, verilen: d.verilen - (d.pay || 0) }); // üretilemeyen pay sonraki saate kalır
-      return haber(o, ["⏳ Pod açılamadı, boş GPU bulunamadı. Sonraki saatte yeniden denerim."], [[dugme("▶️ Şimdi Dene", "/uret_baslat")]]);
+      return haber(o, [`${d.neden || "⏳ Pod açılamadı."} Sonraki saatte yeniden denerim.`], [[dugme("▶️ Şimdi Dene", "/uret_baslat")]]);
     }
     if (acilmadi) d.verilen -= d.pay || 0;
     else {
@@ -385,7 +385,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     return haber(o, [String(pod.not).split("\n")[0].replace(/ O kapanınca yeniden dene\..*/, "").replace(/[<>&]/g, " "), "Bugünlük bekliyorum. Sorun kalkınca Otopilotu Başlat'a bas."], [[dugme("✈️ Otopilotu Başlat", "/otopilot ac", "success"), dugme(pod.ikinci, "+/uret_baslat ikinci")]]);
   }
   const acilmadi = Boolean(pod && !pod.ok);
-  if (acilmadi) await kaydet({ ...sonra, acilamadi: true });
+  if (acilmadi) await kaydet({ ...sonra, acilamadi: true, neden: String(pod.not).split("\n")[0].replace(/[<>&]/g, " ").slice(0, 200) });
   if (deneme > 1 || (!ayar.haber && !acilmadi) || (araliksiz && !acilmadi && d.verilen > 0)) return; // her denemede ve her partide aynı haber gelmesin
   const adet = kuyruk.length + yeni;
   await haber(

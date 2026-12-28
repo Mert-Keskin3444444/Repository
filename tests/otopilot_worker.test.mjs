@@ -272,7 +272,7 @@ test("boş GPU yoksa yarım saatte bir, en çok dört kez dener; üretilemeyen p
     await gunBoyu(b, ilerlet, 5);
     assert.equal(b.acilan(), 4 * tekDeneme);
     assert.equal(b.haberler().length, 2);
-    assert.match(b.haberler()[1], /Pod açılamadı, boş GPU bulunamadı/);
+    assert.match(b.haberler()[1], /A40 açılamadı: .+ Sonraki saatte yeniden denerim\./);
     assert.equal(b.json("otopilot_gun").verilen, 0);
     delete ayar.hata;
     await gunBoyu(b, ilerlet, 2);
