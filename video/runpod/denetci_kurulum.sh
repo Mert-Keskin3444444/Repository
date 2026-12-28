@@ -17,15 +17,22 @@ if [ "$(cat "$HF_HOME/.denetci_hazir" 2>/dev/null)" = "$SURUM" ]; then
   exit 0
 fi
 bos=$(df -Pk "$(dirname "$HF_HOME")" | awk 'NR==2 {print int($4 / 1048576)}')
-if [ "$bos" -lt 25 ]; then
-  echo "[denetci_kurulum] diskte yer yok: ${bos} GB boş, 25 GB gerekli"
+gerek=25
+[ -s "$HF_HOME/.denetci_hazir" ] && gerek=3     # büyük ağırlıklar önceki kurulumdan diskte: yalnız eksikler iner
+if [ "$bos" -lt "$gerek" ]; then
+  echo "[denetci_kurulum] diskte yer yok: ${bos} GB boş, ${gerek} GB gerekli"
   exit 1
 fi
 HF_HUB_OFFLINE=0 HF_HUB_DISABLE_XET=1 PYTHONPATH="$BURASI/.." "$E/bin/python" - <<'PY'
 from huggingface_hub import snapshot_download
 import otonom_denetci as d
-for model, surum in ((d.MODEL, d.MODEL_SURUM), (d.EL_MODEL, d.EL_SURUM)):
-    snapshot_download(model, revision=surum, allow_patterns=["*.json", "*.txt", "*.jinja", "*.safetensors"])
+for model, surum in ((d.MODEL, d.MODEL_SURUM), (d.EL_MODEL, d.EL_SURUM), (d.POZ_MODEL, d.POZ_SURUM)):
+    try:
+        snapshot_download(model, revision=surum, allow_patterns=["*.json", "*.txt", "*.jinja", "*.safetensors"])
+    except Exception:
+        if model != d.POZ_MODEL:        # bilek ölçümü (üçüncü kol) olmadan da denetim çalışır
+            raise
+        print("[denetci_kurulum] poz modeli inmedi, eller yalnız sayılacak")
 PY
 echo "$SURUM" > "$HF_HOME/.denetci_hazir"
 echo "[denetci_kurulum] hazır"

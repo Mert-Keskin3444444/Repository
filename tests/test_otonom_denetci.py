@@ -1,6 +1,8 @@
 """Kare denetçisi: sahne metninden sorular, not ve yeniden çizme kararı. Model yüklenmez."""
 import json
+import os
 import re
+import subprocess
 import sys
 import zlib
 from pathlib import Path
@@ -475,6 +477,115 @@ def test_uzuv_sayimi_pod_karelerinin_kutulariyla():
     assert d.uzuv_say(diz, 352, 640, "ayak") == 2 and d.uzuv_say([(p, b, "a foot") for p, b, _ in diz], 352, 640, "ayak") == 3
 
 
+def test_sahipsiz_el_ucuncu_kolu_yakalar():
+    """28 Aralık kareleri: iki kişide toplam dört el sayıyı aşmıyordu ama kızın üçüncü eli hiçbir bileğe düşmüyor."""
+    eller, bilekler = [[177, 358, 200, 383], [289, 357, 309, 385], [83, 431, 98, 453], [63, 361, 82, 376]], [(305, 351, 0.94), (188, 351, 0.96), (179, 374, 0.96), (78, 374, 0.91)]
+    assert d.sahipsiz_el(eller, bilekler)
+    # Kaldırdığı kolu ve iki sarkan eli olan çocuk: üç el, dört bilek
+    assert d.sahipsiz_el([[177, 250, 229, 302], [266, 534, 303, 576], [198, 508, 220, 551]], [(253, 369, 0.43), (181, 287, 0.96), (291, 534, 0.97), (188, 305, 0.8)])
+    # Sağlam kareler: el kutusunun biraz dışındaki bilek; biri zor görünen bilekler
+    assert not d.sahipsiz_el([[177, 286, 236, 358], [195, 618, 223, 638]], [(336, 622, 0.86), (211, 607, 0.91), (246, 402, 0.81), (193, 359, 0.93)])
+    assert not d.sahipsiz_el([[250, 412, 269, 433], [304, 443, 319, 461]], [(223, 625, 0.55), (179, 625, 0.21), (314, 433, 0.93), (251, 416, 0.96)])
+    # Bir bilek iki elin sahibi olamaz; ilk el öteki bileğe kayınca ikisi de yerini bulur; yeri bilinmeyen bilek her ele yeter
+    iki = [[0, 0, 20, 20], [10, 0, 30, 20]]
+    assert d.sahipsiz_el(iki, [(15, 5, 0.9), (200, 200, 0.9)]) and not d.sahipsiz_el(iki, [(15, 5, 0.9), (0, 5, 0.9)])
+    assert not d.sahipsiz_el(iki, [(15, 5, 0.9), (200, 200, 0.1)]) and not d.sahipsiz_el([], [])
+    # Dalgıcın beyaz paleti 0,44 ile el sanıldı: ayak bileğinin ucunda; yeri bilinmeyen ayak bileği elin yerini tutmaz
+    palet, el, bilek = [240, 274, 287, 313], [130, 395, 144, 409], [(140, 406, 0.91), (149, 401, 0.58)]
+    assert d.sahipsiz_el([palet, el], bilek) and not d.sahipsiz_el([palet, el], bilek, [(238, 312, 0.8)]) and d.sahipsiz_el([palet, el], bilek, [(238, 312, 0.1)])
+
+
+def test_kisi_kutulari_ufak_ve_yinelenen_kisiyi_saymaz():
+    adam, kadin = [100, 200, 300, 900], [350, 220, 520, 910]
+    kutular = [(0.9, adam, "a person"), (0.5, [105, 210, 300, 890], "a person"), (0.6, kadin, "a person"), (0.4, [600, 300, 630, 400], "a person"),
+               (0.2, [560, 100, 700, 900], "a person"), (0.5, [0, 0, 90, 900], "a human hand")]
+    assert d.kisi_kutulari(kutular, 1280) == [adam, kadin]
+
+
+@pytest.mark.parametrize("kisi, en_cok, bilekler, dogru", [
+    (2, 4, [(20, 20), (120, 20), (220, 20), (900, 900)], 1.0), (2, 4, [(20, 20), (120, 20), (900, 900), (950, 900)], 0.0),
+    (1, 2, [(20, 20), (120, 20)], 1.0), (1, 2, [(20, 20), (900, 900)], 0.0), (1, 2, [(20, 20), (120, 20), "uzakta"], 1.0),
+    (-1, 2, [(20, 20), (900, 900)], 1.0),       # eksi: kadrajda hayvan var
+    (1, 4, [(900, 900)] * 4, 1.0),              # ikinci kişi görünmüyor: elin kimin olduğu bilinmez
+    (2, 4, None, 1.0), (2, 4, "düştü", 1.0)])   # poz modeli yok ya da ölçüm düştü: eller yalnız sayılır, denetim sürer
+def test_her_el_bir_bilege_dusmeli(monkeypatch, kisi, en_cok, bilekler, dogru):
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    hayvan, kisi = kisi < 0, abs(kisi)
+    eller = [[x, 0.0, x + 40, 40] for x in (0, 100, 200)[:3 if kisi == 2 else 2]]
+    if bilekler and bilekler[-1] == "uzakta":           # kişinin kutusu dışındaki el (robotun eli) onun üçüncü eli değildir
+        bilekler = bilekler[:-1]
+        eller.append([600.0, 1000.0, 640.0, 1040.0])
+
+    class Isle:
+        tokenizer = SimpleNamespace(encode=lambda x, add_special_tokens: [0])
+
+        def __call__(self, **_):
+            class Girdi(dict):
+                input_ids = None
+
+                def to(self, _):
+                    return self
+            return Girdi()
+
+        def post_process_grounded_object_detection(self, *_, **__):
+            kisiler = [[300.0 * i, 0.0, 300.0 * i + 250, 900.0] for i in range(kisi)]
+            return [{"scores": torch.tensor([0.26] * len(eller) + [0.8] * kisi), "boxes": torch.tensor(eller + kisiler),
+                     "text_labels": ["a human hand"] * len(eller) + ["a person"] * kisi}]
+
+    def olc(g, kisiler):
+        assert len(kisiler) == kisi and g.size == (704, 1280)
+        if bilekler == "düştü":
+            raise RuntimeError("bellek")
+        return [([(x, y, 0.9) for x, y in bilekler], [])] * 2
+    yuklenen = []
+    monkeypatch.setattr(d, "_modeller", lambda c: (Isle(), None, Isle(), lambda **_: None))
+    monkeypatch.setattr(d, "bilek_yukle", lambda c: yuklenen.append(c) or (olc if bilekler else None))
+    denet = d.denetci_yukle("cpu")
+    assert [denet(Image.new("RGB", (704, 1280)), [("el", en_cok, not hayvan)]) for _ in range(2)] == [[dogru]] * 2 and len(yuklenen) == (2 * kisi == en_cok and not hayvan)
+
+
+def test_bilekler_karedeki_yerine_doner(monkeypatch):
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    def model(pixel_values, dataset_index):
+        """Bilek, karedeki beyaz lekenin olduğu yerdir; ikincisi hiçbir yerde görünmez."""
+        assert pixel_values.shape[1:] == (3, 256, 192) and len(dataset_index) == len(pixel_values)
+        isi = torch.zeros(len(pixel_values), 17, 64, 48)
+        isi[:, [9, 16]] = torch.nn.functional.avg_pool2d(pixel_values.mean(1, keepdim=True), 4).clamp(min=0) / 3
+        isi[:, 5] = 9                   # omuz: yalnız bilekler ve ayak bilekleri okunmalı
+        return SimpleNamespace(heatmaps=isi)
+
+    model.to, model.eval = lambda c: model, lambda: model
+    monkeypatch.setitem(sys.modules, "transformers", SimpleNamespace(VitPoseForPoseEstimation=SimpleNamespace(from_pretrained=lambda *_, **__: model)))
+    kare = Image.new("RGB", (704, 1280))
+    kare.paste((200, 200, 200), (90, 600, 120, 630))            # daha sönük: ikinci kişinin geniş kırpığına da giriyor
+    kare.paste((255, 255, 255), (600, 400, 630, 430))
+    olcumler = d.bilek_yukle("cpu")(kare, [[50, 300, 300, 1100], [450, 200, 700, 1270]])       # ikinci kişi karenin kenarına taşıyor
+    assert len(olcumler) == 2
+    for (sol, gizli, sag, _), ayaklar in olcumler:
+        assert ayaklar[1] == sol and ayaklar[3] == sag and ayaklar[0][2] == 0
+        assert sol[:2] == pytest.approx((105, 615), abs=16) and sag[:2] == pytest.approx((615, 415), abs=16) and sol[2] > 0.3 and gizli[2] == 0
+
+
+def test_hayvan_varken_eller_yalniz_sayilir(monkeypatch):
+    """Adamın kucağındaki yavrunun sarkan patisi sahipsiz el sanıldı."""
+    for ozel, bilekten in (("He walks along the pier.", True), ("He walks along the pier, a dog trotting beside him.", False), ("He ducks under the beam.", True)):
+        assert _turler(f"{ADAM}. {DUNYA}.", ozel)["el"] == (2, bilekten), ozel
+    assert _turler(f"{ADAM}. {DUNYA}.", "He lifts the puppy out of the boat.", KOPEK).get("el") is None
+
+
+def test_poz_modeli_yoksa_bilek_olculmez(monkeypatch):
+    monkeypatch.setitem(sys.modules, "transformers", None)
+    assert d.bilek_yukle("cpu") is None
+
+
 def test_denetci_dogru_cevabin_olasiligini_verir(monkeypatch):
     torch = pytest.importorskip("torch")
     from types import SimpleNamespace
@@ -912,6 +1023,34 @@ def test_dusen_denetci_is_notunda_gorunur(tmp_path):
 def test_kurulum_surumu_koddan_alir():
     m = (KOK / "video/runpod/denetci_kurulum.sh").read_text(encoding="utf-8")
     assert "d.MODEL_SURUM" in m and "d.EL_SURUM" in m and len(d.MODEL_SURUM) == len(d.EL_SURUM) == 40 and "clear" not in m
+    assert "d.POZ_SURUM" in m and len(d.POZ_SURUM) == 40
+
+
+@pytest.mark.parametrize("bos, eski, inmeyen, rc", [
+    (30, False, "", 0), (20, False, "", 1),                 # ilk kurulum 10 GB indirir
+    (20, True, "", 0), (2, True, "", 1),                    # büyük ağırlıklar diskteyken yalnız eklenen model iner
+    (30, True, "vitpose", 0), (30, True, "Qwen", 1)])       # poz modeli inmezse denetim onsuz sürer
+def test_kurulum_eklenen_model_yuzunden_denetimi_dusurmez(tmp_path, bos, eski, inmeyen, rc):
+    ortam, hf, bin_ = tmp_path / "ortam", tmp_path / "hf", tmp_path / "bin"
+    for y in (ortam / "bin", ortam / "lib/python3.11/site-packages/cv2", hf, bin_, tmp_path / "sahte"):
+        y.mkdir(parents=True)
+    for y, metin in ((ortam / "bin/python", f'exec "{sys.executable}" "$@"'), (bin_ / "df", f"echo baslik\necho disk 1 1 {bos * 1048576} 1% /")):
+        y.write_text(f"#!/bin/sh\n{metin}\n")
+        y.chmod(0o755)
+    (tmp_path / "sahte/huggingface_hub.py").write_text(
+        f"def snapshot_download(m, **_):\n    if {inmeyen!r} and {inmeyen!r} in m:\n        raise OSError(m)\n    print('indi', m)\n")
+    if eski:
+        (hf / ".denetci_hazir").write_text("v1 eski\n")
+    kurulum = (KOK / "video/runpod/denetci_kurulum.sh").read_text(encoding="utf-8").replace('PYTHONPATH="$BURASI/.."', f'PYTHONPATH="{tmp_path}/sahte:$BURASI/.."')
+    (tmp_path / "video/runpod").mkdir(parents=True)
+    for y in (KOK / "video").glob("otonom_*.py"):
+        (tmp_path / "video" / y.name).symlink_to(y)
+    betik = tmp_path / "video/runpod/denetci_kurulum.sh"
+    betik.write_text(kurulum)
+    r = subprocess.run(["bash", str(betik)], capture_output=True, text=True, env={**os.environ, "GORSEL_ENV": str(ortam), "HF_HOME": str(hf), "PATH": f"{bin_}:{os.environ['PATH']}"})
+    assert r.returncode == rc, r.stdout + r.stderr
+    assert ("indi usyd-community" in r.stdout) == (rc == 0 and not inmeyen) and ("poz modeli inmedi" in r.stdout) == (inmeyen == "vitpose")
+    assert ((hf / ".denetci_hazir").is_file() and "eski" not in (hf / ".denetci_hazir").read_text()) == (rc == 0)
 
 
 @pytest.mark.parametrize("tarif, yas", [

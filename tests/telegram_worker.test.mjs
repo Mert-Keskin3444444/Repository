@@ -3249,7 +3249,10 @@ test("zamanlayıcı Rastgele'nin senaryosunu önceden yazar; düğmeye basınca 
   assert.match(saglik.hazirlik, /1\. deneme: \d+ kusur/);
 });
 
-test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async () => {
+test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async (t) => {
+  // Saat 21:00'den (UTC) sonra dolu havuz bir kez daha tazelenir: test o saatlerde koşunca kendiliğinden kalıyordu.
+  const saat = (n) => (t.mock.timers.reset(), t.mock.timers.enable({ apis: ["Date"], now: new Date().setUTCHours(n, 30, 0, 0) }));
+  saat(12);
   const calistir = async (silinen) => {
     const b = hazirKur();
     for (let i = 0; i < 5; i++) {
@@ -3260,6 +3263,10 @@ test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, 
   };
   const havuzu = await calistir(["soz_gecmisi"]);
   assert.deepEqual([havuzu.liste.length, havuzu.deneme], [3, 3]);
+  saat(22);
+  const aksam = await calistir(["soz_gecmisi"]);
+  assert.deepEqual([aksam.liste.length, aksam.deneme], [3, 4]);
+  saat(12);
   // Hazırdakinin sözlerini ve başlığını tekrarlayan ikinci senaryo havuza girmez.
   assert.equal((await calistir([])).liste.length, 1);
   const dolu = hazirKur({ kv: { hazir_rastgele: JSON.stringify({ gun: new Date().toISOString().slice(0, 10), deneme: 9, liste: [] }) } });
