@@ -37,7 +37,7 @@ const YABANCI = [
 const YERLESIK = new Set(["Object", "Array", "String", "Number", "Boolean", "Math", "Date", "JSON", "Map", "Set", "Promise", "RegExp", "Error", "RangeError", "TypeError", "Intl", "NaN", "Infinity", "undefined", "isNaN", "isFinite", "parseInt", "parseFloat", "structuredClone", "BigInt", "Symbol"]);
 const KAPALI_AD = new RegExp(`(?<![\\w$.\\p{L}])(?:${[...new Set([...Object.getOwnPropertyNames(globalThis), "caches", "self", "HTMLRewriter", "scheduler", "WebSocketPair", "addEventListener", "module", "exports"])].filter((ad) => /^\w+$/.test(ad) && !YERLESIK.has(ad)).join("|")})(?![\\w$\\p{L}])(?!\\s*:)`, "u");
 /** Özellik dosyasının "komut", "ad" gibi yazı alanı; yoksa "". */
-export const ozellikAlani = (kod, ad) => kod.split(/^export default \{/m)[1]?.match(new RegExp(`(?:^|,)\\s*${ad}:\\s*(["'\`])([^"'\`\\n]+)\\1`, "m"))?.[2] || "";
+export const ozellikAlani = (kod, ad) => kod.split(/^export default \{/m)[1]?.match(new RegExp(`(?:^|,)\\s*${ad}:\\s*(["'\`])((?:(?!\\1)[^\\n])+)\\1`, "m"))?.[2] || "";
 export const OZELLIK_SINIRI = { satir: 160, harf: 10000 };
 /** Botun kendi özellik dosyasının kusuru; sağlamsa "". */
 export function ozellikKusuru(kod) {

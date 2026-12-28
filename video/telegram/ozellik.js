@@ -44,6 +44,14 @@ export function vakitOku(yazi, simdi = Date.now()) {
   return { ts: hedef, metin: String(yazi).replace(m[0], " ").replace(/\s+/g, " ").trim() };
 }
 
+/** Özelliğin adı başlık olarak burada yazılır; özellik kendi de yazdıysa ikincisi atılır. */
+const govde = (x, satirlar) => {
+  const s = [satirlar].flat(), duz = (y) => String(y).replace(/<[^>]+>/g, "").trim();
+  if (duz(s[0]) === x.ad.trim() && s.length > 1) s.shift();
+  while (s.length > 1 && !duz(s[0])) s.shift();
+  return [`<b>${e(x.ad)}</b>`, "", ...s];
+};
+
 /** Özelliğe verilen el. durum: ozellik_durum kaydı; altta: ana ekranı değil, bir düğmenin ya da yanıtın sonucu çiziliyor. */
 function elVer(ad, x, o, durum, altta = false) {
   const kendi = `ozellik_${ad}`, simdi = Date.now(), t = ist(simdi), bugun = gun(simdi);
@@ -79,13 +87,13 @@ function elVer(ad, x, o, durum, altta = false) {
     goster: (satirlar, tuslar = []) => {
       const sirali = sirala(tuslar), donus = kendiDugmesi(`↩️ ${x.ad}`);
       const donusVar = sirali.flat().some((d) => d.callback_data === donus.callback_data); // özellik kendisi koymuşsa ikincisi eklenmez
-      return ciz(o, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...sirali, [altta ? !donusVar && donus : dugme("⏸ Kapat", `/ozellikler kapat ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA].filter(Boolean)]);
+      return ciz(o, govde(x, satirlar), [...sirali, [altta ? !donusVar && donus : dugme("⏸ Kapat", `/ozellikler kapat ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA].filter(Boolean)]);
     },
     sor: (yazi, ornek = "") =>
       o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `🧩 ${x.ad}: ${yazi}\nBu mesaja yanıt yaz.`, reply_markup: { force_reply: true, ...(ornek && { input_field_placeholder: kisa(`Örn: ${ornek}`, 60) }) } }),
     bildir: async (satirlar, tuslar = []) => {
       if (!(await hak(ad, "mesaj", GUNLUK_MESAJ))) return false;
-      await ciz({ ...o, messageId: null }, [`<b>${e(x.ad)}</b>`, "", ...[satirlar].flat()], [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
+      await ciz({ ...o, messageId: null }, govde(x, satirlar), [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
       return true;
     },
     oku: async (varsayilan = null) => (kayitli = await oku(o, kendi, varsayilan)) && structuredClone(kayitli),

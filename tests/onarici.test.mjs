@@ -302,7 +302,7 @@ test("eklenen özellik, üstüne başkası eklense de geri alınır; hatası ona
 test("botun kendi fikri: yeni özellik ekler, Mert'in beğendiğine benzetir, geri aldığını tekrarlamaz", async () => {
   kv.delete("hata_defteri");
   const FIKIR = "Fikir ajandası: yazdığın saatte haber verir";
-  yz = [`FIKIR: ${FIKIR}`, "YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${ORNEK.replaceAll("/hatirlatici", "/fikir_ajandasi")}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", "/fikir_ajandasi")}`, "EVET"];
+  yz = [`FIKIR: ${FIKIR}`, "YENI", `NEDEN: x\nKOD:\n\`\`\`js\n${ORNEK.replaceAll("/hatirlatici", "/fikir_ajandasi").replace("⏰ Hatırlatıcı", "🗒 Fikir Ajandası")}\`\`\`\n${ORNEK_DENEMESI.replaceAll("/hatirlatici", "/fikir_ajandasi")}`, "EVET"];
   const s = await onarici("onar.mjs", { FIKIR_TURU: "yeni" });
   const k = deftere().at(-1);
   assert.deepEqual([k.durum, k.kendi, k.ekran], ["onarildi", true, "/fikir_ajandasi"], s.cikti + sorulan.at(-1));
