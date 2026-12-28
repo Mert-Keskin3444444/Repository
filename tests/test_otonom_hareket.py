@@ -1,4 +1,4 @@
-import json, os, re, sys
+import os, re, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "video"))
 import otonom_hareket as oh  # noqa: E402
