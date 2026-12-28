@@ -515,8 +515,8 @@ _ART = re.compile(r"^(?:an?\s+|(?=[a-z]))", re.I)
 _ARTIKEL = re.compile(r"^(?:an?|the|his|her|one)\s+", re.I)
 
 
-# "Two blond pigtails" yazan kızın saçı hiç sorulmuyordu. Örgüyü soran cümle doğru kareye 0,25'e kadar iniyor; "Does the girl have black hair?" örgülü ve at
-# kuyruklu üç kişinin on altı doğru karesine 0,57-0,99, yanlış renk en çok 0,38. "Silver-streaked black" gibi karışık renk 0,20'ye iniyor, sorulmaz.
+# "Two blond pigtails" yazan kızın saçı hiç sorulmuyordu. Örgüyü soran cümle doğru kareye 0,25'e kadar iniyor; "Does the girl have black hair?" örgülü,
+# at kuyruklu ve topuzlu dört kişinin yirmi doğru karesine 0,57-0,99, yanlış renk en çok 0,38. "Silver-streaked black" gibi karışık renk 0,20'ye iniyor, sorulmaz.
 _ORGU_RENGI = re.compile(rf"\b(?:with|has|have|and|in|,)\s+(?:(?:her|his|an?|two|three|long|short|thick|thin|neat|messy|loose|tight|tiny|small|little|low|high|single)\s+)*"
                          rf"({_SAC_RENGI})\s+(?:(?:french|braided|curly|wavy|side|low|high|tight|loose|messy)\s+)*(?:{_SAC})s?\b(?!-|\s+(?:of|on a|in (?:his|her|one) hands?)\b)", re.I)
 
@@ -533,8 +533,6 @@ def _gorunum(tarif: str) -> dict[str, str]:
             if tur not in s or tur == "ust" and _DIS.search(m[4]) and not _DIS.search(s[tur]):
                 iyelik = m[3] and re.match(r"(?:his|her|its)\b", m[1] or "", re.I)          # "Does the woman have her auburn hair?"
                 s[tur] = (("a " if tur == "sakal" and m[3].lower() != "stubble" else "") if iyelik else m[1] or ("" if m[3] or m[2][-1] in "sS" or re.search("armou?r$", m[2], re.I) else "an " if m[2][0] in "aeioAEIO" else "a ")).lower() + m[2].lower()
-    if "sac" not in s and (m := _ORGU_RENGI.search(tarif)):
-        s["sac"] = f"{m[1].lower()} hair"
     return s
 
 
@@ -554,6 +552,8 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
     g, insan, hayvan = _gorunum(tarif), _insan(tarif), _tur(tarif)
     if "sac" in g:
         g["sac"] = _TARANMIS.sub("", g["sac"])
+    elif m := _ORGU_RENGI.search(tarif):
+        g["sac"] = f"{m[1].lower()} hair"
     if arkadan:
         g = {tur: x for tur, x in g.items() if tur in ("sac", "ust")}
     if genis:       # geniş planda kahraman küçüktür: sakal, saç ve gözlük seçilmez
