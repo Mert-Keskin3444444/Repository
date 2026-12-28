@@ -1078,6 +1078,7 @@ _KUSUN_ISI = re.compile(
     r"(?:\s+of\s+(?:the|an?|its|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+)?|it|them)(?=\s*[,.;]|\s*$|\s+(?:and|on|onto|in|into|to|toward|towards|from|with|at|out|over|across|through|against|up|"
     r"down|back|open|loose|free|off|away|under|beside|near|before|one|again|until|for)\b)", re.I)
 _TUNEK = re.compile(r"\b(?:branch|bark|trunk|ledge|edge|rock|stone|cliff|rail|railing|fence|beam|girder|roof|perch|wall|post|pole|mast|wire|cable|ground)\s*$", re.I)     # pençeyle tutunulan yer
+_IPLE = re.compile(r"\b(sled|sledge|sleigh|toboggan|cart|wagon|wheelbarrow|boat|rowboat|raft|canoe|crate|trunk|barrel|log|suitcase)\s*$", re.I)     # gagaya sığmaz: kızak hiç çizilmedi
 _SOYUT = re.compile(r"\b(?:gaze|breath|attention|balance|pose|position|alarm|cry|call|silence|moment|line|scent|ground|floor|earth|air|sky|horizon|light|sunlight|moonlight|shadows?|wind|mist|"
                     r"fog|snow|water|dust|flight)\s*$", re.I)                      # "holds the pose", "touches the ground": gagaya bir şey konmaz
 _BASKA_OZNE = re.compile(r";|,?\s+(?:(?:while|as|when|until|because|so|where|who|which|that)\b|and\s+(?:the|an?|his|her|its|he|she|they|it)\b)", re.I)
@@ -1099,6 +1100,8 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool) -> st
     zamir = nesne.lower() in ("it", "them")
     yari = tur in ("it", "cek") and re.match(r"\s*open\b", kalan) and f"{nesne if zamir else f'the {nesne.split()[-1]}'} standing half open{kalan.lstrip()[4:]}"
     agizda = f"holding {nesne} in its beak" if zamir else f"{nesne} held in its beak"
+    if tur == "cek" and (buyuk := _IPLE.search(nesne)):
+        agizda = f"{nesne} in front of it, the pull rope of the {buyuk[1]} held in its beak"
     isi = {"dokun": f"the tip of its beak touching {nesne}{kalan}", "tut": f"{agizda}{kalan}",
            "cek": f"{agizda}{kalan}", "it": f"the tip of its beak touching {nesne}{f' as it slides{kalan}' if kalan else ''}",
            "koy": f"laying {nesne}{kalan} with its beak"}[tur]

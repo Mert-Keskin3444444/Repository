@@ -2471,6 +2471,8 @@ _BAYKUS, _BAYKUSLU = "An old owl with ragged white feathers and amber eyes. A ru
      "The owl drops down with both wings folded at its sides, the silver feather held in its beak."),
     # "Held tight in its beak, pulling it across" zırhlı kartalın göğsünden yumruk çıkardı; geri adım atınca çıkmadı (28 Aralık)
     ("The owl drags the iron chain across the bridge.", "The owl steps backward across the bridge with both wings folded at its sides, the iron chain held in its beak."),
+    ("The owl drags a small wooden sled up the hill.",
+     "The owl steps backward up the hill with both wings folded at its sides, a small wooden sled in front of it, the pull rope of the sled held in its beak."),
     ("The owl tugs at the wire.", "The owl steps backward with both wings folded at its sides, the wire held in its beak."),
     ("The owl pulls the door open.", "The owl leans its feathered shoulder against the door with both wings folded at its sides, the door standing half open."),
     ("The owl hops closer and pulls it open.", "The owl hops closer with both wings folded at its sides, its feathered shoulder against it, it standing half open."),
