@@ -133,8 +133,11 @@ _ARABA = r"(?:car|taxi|cab|van|truck|lorry|jeep|pickup|minivan|limousine|hatchba
 _KOLTUK = r"(?:(?:back|rear) ?seat|(?:front|passenger|driver'?s) seat)"
 _ARACTA = re.compile(rf"\b(?:(?:inside|(?:interior|inside|cabin|cab|dashboard|{_KOLTUK}) of) (?:a|an|the|his|her|their) (?:[\w-]+ ){{0,3}}{_ARABA}|(?:in|on|from) the {_KOLTUK}|behind the (?:steering )?wheel(?! of (?:a|an|the) (?:[\w-]+ )?(?:boat|ship|yacht))"
                      rf"|(?:hands?|fingers?) (?:[\w-]+ ){{0,3}}(?:on|around) (?:the|a) steering wheel|{_ARABA}(?:'s)? (?:interior|cabin|dashboard))\b", re.I)
-_GIDEN = re.compile(rf"\b(?:driv(?:es?|ing)(?! (?:rain|snow|wind))|(?:speeds?|races?|cruises?|rolls?|moves?|hurtles?|swerves?|bounces?) (?:\w+ly )?(?:down|along|through|across|over|past|toward\w*|forward|on)|(?:moving|speeding|racing) {_ARABA}"
-                    rf"|(?:street ?lights?|city lights?|trees|buildings|fields|road|lamps?|headlights) (?:\w+ly )?(?:slides?|rush(?:es)?|pass(?:es)?|streaks?|blurs?|flash(?:es)?|stream|streams|sweeps?|flows?) (?:\w+ly )?(?:by|past|outside|across|along)"
+_GIDEN = re.compile(rf"\b(?:driv(?:es?|ing)(?! (?:rain|snow|wind))|(?:speed(?:s|ing)?|rac(?:es?|ing)|cruis(?:es?|ing)|roll(?:s|ing)?|mov(?:es?|ing)|hurtl(?:es?|ing)|swerv(?:es?|ing)|bounc(?:es?|ing)|glid(?:es?|ing))"
+                    r" (?:\w+ly )?(?:down|along|through|across|over|past|toward\w*|forward|on)"
+                    rf"|(?:moving|speeding|racing) {_ARABA}|{_ARABA} (?:\w+ly )?(?:speeds up|accelerates|(?:picks up|gathers|gains) speed)"
+                    r"|(?:street ?lights?|city lights?|trees|buildings|fields|road|lamps?|headlights) (?:\w+ly )?(?:slid(?:es?|ing)|rush(?:es|ing)?|pass(?:es|ing)?|streak(?:s|ing)?|blur(?:s|ring)?|flash(?:es|ing)?|stream(?:s|ing)?|sweep(?:s|ing)?|flow(?:s|ing)?)"
+                    r" (?:\w+ly )?(?:by|past|outside|across|along)"
                     r"|(?:presses|slams|steps|stamps) (?:[\w-]+ ){0,4}(?:gas|accelerator)(?: pedal)?|steers|(?:open|empty|winding) (?:road|highway) (?:ahead|stretches|unrolls))", re.I)
 _YOLSUZ = re.compile(r"\b(?:park(?:s|ed|ing)|abandoned|wreck\w*|rust\w*|broken|stopped|stops|stationary|crashed|toy|miniature|model|museum|scrap ?yard|garage|showroom|dealership|car ?wash|(?:repair|body) ?shop|traffic jam|stuck|flying|(?:sail|motor|speed|fishing |row)?boat|ship|yacht|vessel|harbou?r|helm|coaster|carriage|wagon|sleigh|cockpit|aircraft|airplane|kart|arcade|simulator|(?:cable|elevator|dining|sleeping|subway|metro|tram|train|rail\w*|street|bumper) ?car"
                           r"|pull(?:s|ed)? (?:over|up)|brak(?:es?|ing)|(?:step|climb|get|jump)s? (?:\w+ )?out|engine (?:is |goes |falls )?(?:off|dead|silent|dies))\b", re.I)
