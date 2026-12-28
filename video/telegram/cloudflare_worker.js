@@ -26,6 +26,7 @@ import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorun
 import { GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karistir, tarzTohumu, tohumKonu } from "./konu.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, tutanDersi } from "./karne.js";
+import { gunHaberi, gunKomutu } from "./gunler.js";
 import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
@@ -182,7 +183,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum_gonder|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|gunler fikir)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -3139,6 +3140,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await karneKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await otopilotKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await fikirKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await gunKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4993,6 +4995,7 @@ export class SenaryoYazari {
         } else if (is.update.hazirla) await hazirla(env);
         else if (is.update.olcum) await kanalDersiYenile(env);
         else if (is.update.yedek) await haftalikYedek(o);
+        else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
         else if (site) sonuc = await siteYaz(o, site);
@@ -5002,7 +5005,7 @@ export class SenaryoYazari {
         await hataYaz(env, h);
       }
       await kasetiKapat(env);
-    } else if ((!is.update.bekleyen || is.update.asistan) && !is.update.hazirla && !is.update.olcum && !is.update.yedek && !site && (!fabrika || fabrika.ac)) {
+    } else if (is.update.message || is.update.callback_query || is.update.asistan || fabrika?.ac) { // kendi kendine çalışan işin yarım kaldığı söylenmez
       const { cb, chatId, messageId, text } = guncellemeOku(is.update);
       const tus = cb && { inline_keyboard: [[{ text: "🔄 Tekrar Dene", callback_data: text }]] };
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId || env.TELEGRAM_USER_ID, messageId, `⚠️ ${text?.startsWith("/onizle") ? "Sahneler çizilirken" : text?.startsWith("/yedek") ? "Yedek hazırlanırken" : "Senaryo yazılırken"} bot iki kez yeniden başladı, iş tamamlanamadı. Bir daha dener misin?` + (is.update.asistan?.konu ? `\n🎬 ${is.update.asistan.konu}` : ""), tus || (fabrika && { inline_keyboard: [[{ text: "🏭 Oto-Fabrika", callback_data: "/otofabrika" }]] }));

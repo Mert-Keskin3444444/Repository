@@ -13,6 +13,7 @@ import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { izlenmeSatiri } from "./koc.js";
 import { takvimBosaldi } from "./takvim.js";
+import { gunZamanlayici } from "./gunler.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
 import { yedekZamanlayici } from "./yedek.js";
@@ -1204,6 +1205,7 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
       d.kanal = bugun;
     });
   }
+  isler.push(() => gunZamanlayici(o));
   isler.push(() => karneZamanlayici(o));
   isler.push(() => podSaati(o, acikPod));
   isler.push(() => otopilotZamanlayici(o, bakiye, acikPod));
