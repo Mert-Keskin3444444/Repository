@@ -19,6 +19,7 @@ import {
   ornekDiyalog, SOZ_EDITOR_KURALI, SOZ_EDITORU, sozMetni, sozTuru, sozuTemizle,
 } from "./konusma.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { onarimIstegi } from "./onarim.js";
 import { ornekHikaye } from "./ornek.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
@@ -5146,6 +5147,8 @@ export default {
     if (arsiv) return arsiv;
     const site = await siteIstegi(request, env, panelOrtami);
     if (site) return site;
+    const onarim = await onarimIstegi(request, env, guncellemeIsle);
+    if (onarim) return onarim;
     if (reqUrl.pathname === "/kuyruk_api" || reqUrl.pathname === "/kuyruk_api/done") {
       const key = request.headers.get("x-mert-key") || "";
       if (!env.RUNPOD_API_KEY || key !== env.RUNPOD_API_KEY) {
