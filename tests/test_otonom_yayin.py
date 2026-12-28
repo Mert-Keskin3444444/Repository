@@ -255,6 +255,26 @@ def test_is_surerken_ve_kuyruk_doluyken_pod_kapanmaz(daemon):
     assert olay == ["a", "b", "kapat"]
 
 
+def test_klon_ornegi_siradaki_videodan_once_bir_kez_okunur_ve_pod_onun_icin_acik_kalmaz(daemon):
+    t = _saat(daemon)
+    olay, istek = [], {"ses": "m3k", "soz": "s", "an": 1}
+    daemon.setattr(d.otonom_sesim, "_denenen", set())
+    daemon.setattr(d, "son_aktivite", lambda: 0.0)
+    daemon.setattr(d, "fetch_queue", lambda: {"queue": [{"id": "a"}], "ses_ornek": [istek]})        # bota ulaşmayan örnek istenmeye devam eder
+    daemon.setattr(d, "bildir", lambda p, deneme=3: True)
+
+    def oku(i, calistir):
+        olay.append(i["ses"])
+        d.otonom_sesim._denenen.add((i["ses"], i["an"]))
+        t[0] += 300
+
+    daemon.setattr(d.otonom_sesim, "ornek_yap", oku)
+    daemon.setattr(d, "process_job", lambda job, mod, dil: olay.append(job["id"]) or d.isi_bitir({"id": job["id"], "message": ""}))
+    daemon.setattr(d, "terminate_self_pod", lambda: olay.append("kapat") or True)
+    d.main()
+    assert olay == ["m3k", "a", "kapat"]
+
+
 def test_takilan_adim_is_sinirinda_kesilir(daemon):
     daemon.setattr(d, "_is_bitis", d.time.time() + 0.5)
     rc, not_ = d._run_step(["sleep", "30"], 3600)

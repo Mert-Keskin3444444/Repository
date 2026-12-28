@@ -4,6 +4,7 @@
  *
  * KV: paylas:<iş>:<no> video parçaları, paylas:<iş>:kapak kapak resmi, paylas:<iş>:meta bilgiler (podun yolladığı alanlar + ts).
  */
+import { sessizMi } from "./sessiz.js";
 import { podMu } from "./anahtar.js";
 import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
@@ -13,7 +14,7 @@ import { bekleyenVideolar, videoGeldi } from "./sosyal_yayin.js";
 const ON_EK = "paylas:";
 const PARCA_SINIRI = 24 * 1024 * 1024; // KV tek değerde en çok 25 MiB
 const TOPLAM_SINIRI = 200 * 1024 * 1024; // KV'nin 1 GB'ını video arşivi (700 MiB) ve botun bütün kayıtlarıyla paylaşır: dolarsa bot hiçbir şey yazamaz
-const SAKLA_SN = 30 * 86400;
+export const SAKLA_SN = 30 * 86400;
 const ADRES_SN = 86400;
 const TELEGRAM_SINIRI = 49 * 1024 * 1024; // bot en çok 50 MB dosya yollayabilir
 const DOSYALAR = { "video.mp4": "video/mp4", "kapak.jpg": "image/jpeg" };
@@ -168,7 +169,7 @@ async function telegramaYukle(env, id, meta, alanlar) {
   const enc = new TextEncoder();
   const sinir = `mert${crypto.randomUUID()}`;
   const bas = enc.encode(
-    Object.entries(alanlar).map(([k, v]) => `--${sinir}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join("") +
+    Object.entries({ ...alanlar, ...(sessizMi() && { disable_notification: true }) }).map(([k, v]) => `--${sinir}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join("") +
       `--${sinir}\r\nContent-Disposition: form-data; name="video"; filename="${id}.mp4"\r\nContent-Type: video/mp4\r\n\r\n`
   );
   const son = enc.encode(`\r\n--${sinir}--\r\n`);

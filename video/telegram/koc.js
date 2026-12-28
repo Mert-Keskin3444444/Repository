@@ -3,7 +3,7 @@
  * Hangi konunun tuttuğuna kanalDersi bakar; burada bakılan, sözlerin nasıl yazıldığıdır.
  *
  * Günde bir, kanalDersiYenile'nin çektiği listeyle çalışır, videoları ikinci kez istemez. İzlenme süresi YouTube Analytics'ten gelir;
- * oturumun o izni yoksa ders izlenmeye göre çıkar. Örnek azsa ya da fark belirgin değilse ders boş kalır: rastlantı kural olmasın.
+ * oturumun o izni yoksa ders izlenmeye göre çıkar. Aynı izinle videonun hangi sahnesinde bırakıldığı da ölçülür. Örnek azsa ya da fark belirgin değilse ders boş kalır: rastlantı kural olmasın.
  */
 const GUN_MS = 86400000;
 const EN_COK_VIDEO = 30;
@@ -24,9 +24,35 @@ const OZELLIKLER = [
   { olc: (s) => SAYI.test(s.toLocaleLowerCase("tr")), evet: "İlk sözde belirli bir sayı ya da kalan süre geçsin" },
 ];
 
-/** videolar: [{ sozler, izlenme, gun, sn?, yuzde? }]. En çok 200 harflik ders ya da "". */
+const TERK_VIDEO = 8; // YouTube bu raporu video video verir: her gün en eski ölçülen sekiz video yenilenir
+const EN_AZ_TERK = 0.1;
+/**
+ * En çok bırakılan sahne: { sahne, bas, son (saniye), oran (o sahneye gelenlerden çıkanların payı) } ya da null.
+ * satirlar: YouTube'un [videonun geçen bölümü 0,01-1, o an izleyenlerin oranı] noktaları. Sahneler eşit uzunluktadır (otonom_uretim).
+ * Son sahne sayılmaz: orada çıkan, videoyu bitirmiştir.
+ */
+export function terkYeri(satirlar, sahne, sn) {
+  if (satirlar.length < 50 || sahne < 3 || !(sn > 0)) return null;
+  const s = [...satirlar].sort((a, b) => a[0] - b[0]);
+  const oran = (i) => s[Math.round((i / sahne) * (s.length - 1))][1];
+  const kayip = Array.from({ length: sahne - 1 }, (_, i) => (oran(i) > 0 ? 1 - oran(i + 1) / oran(i) : 0));
+  const en = Math.max(...kayip), i = kayip.indexOf(en);
+  return en < EN_AZ_TERK ? null : { sahne: i + 1, bas: Math.round((i * sn) / sahne), son: Math.round(((i + 1) * sn) / sahne), oran: Math.round(en * 100) };
+}
+
+/** Videoların çoğu aynı sahnede bırakılıyorsa o sahne için ders. */
+function terkDersi(videolar) {
+  const terkler = videolar.flatMap((v) => v.terk?.sahne || []);
+  const [no, n] = Object.entries(Object.groupBy(terkler, (x) => x)).map(([k, l]) => [Number(k), l.length]).sort((a, b) => b[1] - a[1])[0] || [];
+  if (!(n >= GRUP && n >= 0.6 * terkler.length)) return "";
+  return `İzleyici en çok ${no}. sahnede çıkıyor (${terkler.length} videonun ${n} tanesinde): ${no === 1 ? "tehlike ilk cümlede görünsün, giriş yapılmasın" : "o sahnede yeni bir tehlike ya da beklenmedik bir dönüş başlasın"}.`;
+}
+
+/** videolar: [{ sozler, izlenme, gun, sn?, yuzde?, terk? }]. En çok 200 harflik ders ya da "". */
 export function kocDersi(videolar) {
   const d = videolar.filter((v) => v.gun >= OTURMA_GUN && v.izlenme >= EN_AZ_IZLENME);
+  const terk = terkDersi(d);
+  if (terk) return terk;
   const sureli = d.filter((v) => v.yuzde > 0);
   // Döngüye giren Short'ta yüzde 100'ü aşar; yarının altı, videonun ortasından önce bırakıldığını söyler.
   if (sureli.length >= 2 * GRUP && ortanca(sureli.map((v) => v.yuzde)) < 50) {
@@ -47,20 +73,35 @@ export function kocDersi(videolar) {
   return iyi ? `${iyi.ders}; böyle yazılan ${iyi.n} video ötekilerden daha çok izlendi.` : "";
 }
 
-/** Video başına ortalama izlenen saniye ve yüzde. İzin yoksa { hata }. */
-async function izlenmeSuresi(token, idler) {
+/** YouTube Analytics raporu: { satirlar } ya da { hata }. */
+async function rapor(token, ek) {
   const gun = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const q = new URLSearchParams({
-    ids: "channel==MINE", startDate: gun(Date.now() - 90 * GUN_MS), endDate: gun(Date.now()), dimensions: "video",
-    metrics: "views,averageViewDuration,averageViewPercentage", filters: `video==${idler.join(",")}`, sort: "-views", maxResults: String(idler.length),
-  });
+  const q = new URLSearchParams({ ids: "channel==MINE", startDate: gun(Date.now() - 90 * GUN_MS), endDate: gun(Date.now()), ...ek });
   try {
     const r = await fetch(`https://youtubeanalytics.googleapis.com/v2/reports?${q}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
     const d = await r.json();
     if (!r.ok) return { hata: String(r.status) };
-    return { sureler: Object.fromEntries((d.rows || []).map(([id, , sn, yuzde]) => [id, { sn: Math.round(sn), yuzde: Math.round(yuzde) }])) };
+    return { satirlar: d.rows || [] };
   } catch {
     return { hata: "ağ" };
+  }
+}
+
+/** Video başına ortalama izlenen saniye ve yüzde. İzin yoksa { hata }. */
+async function izlenmeSuresi(token, idler) {
+  const { satirlar = [], hata } = await rapor(token, {
+    dimensions: "video", metrics: "views,averageViewDuration,averageViewPercentage", filters: `video==${idler.join(",")}`, sort: "-views", maxResults: String(idler.length),
+  });
+  return { hata, sureler: Object.fromEntries(satirlar.map(([id, , sn, yuzde]) => [id, { sn: Math.round(sn), yuzde: Math.round(yuzde), boy: yuzde > 0 ? Math.round((100 * sn) / yuzde) : 0 }])) };
+}
+
+/** Sırası gelen videoların terk yerini yeniler; ötekilerde önceki ölçüm kalır. */
+async function terkleriYenile(token, videolar) {
+  const sirada = videolar.filter((v) => v.boy > 0 && v.sozler?.length >= 3 && v.gun >= OTURMA_GUN && v.izlenme >= EN_AZ_IZLENME).sort((a, b) => (a.terk?.ts || 0) - (b.terk?.ts || 0)).slice(0, TERK_VIDEO);
+  for (const v of sirada) {
+    const { satirlar, hata } = await rapor(token, { dimensions: "elapsedVideoTimeRatio", metrics: "audienceWatchRatio", filters: `video==${v.id}` });
+    if (hata) return; // kota ya da ağ: kalanlar yarın
+    v.terk = { ts: Date.now(), ...terkYeri(satirlar, v.sozler.length, v.boy) };
   }
 }
 
@@ -68,15 +109,16 @@ async function izlenmeSuresi(token, idler) {
 export async function kocYenile(env, kvGet, token, videolar) {
   const acik = videolar.filter((v) => v.status?.privacyStatus === "public").slice(0, EN_COK_VIDEO);
   if (!acik.length) return;
-  const [{ sureler = {}, hata = "" }, gecmis] = await Promise.all([izlenmeSuresi(token, acik.map((v) => v.id)), kvGet(env, "uretim_gecmis", [], "json")]);
+  const [{ sureler = {}, hata = "" }, gecmis, eski] = await Promise.all([izlenmeSuresi(token, acik.map((v) => v.id)), kvGet(env, "uretim_gecmis", [], "json"), kvGet(env, "koc", null, "json")]);
   const sonuc = await Promise.all(acik.map(async (v) => {
     const is = gecmis.find((k) => k.videoId === v.id);
     const yedek = is && (await kvGet(env, `is_yedek:${is.id}`, null, "json"));
     return {
-      id: v.id, izlenme: Number(v.statistics?.viewCount || 0), begeni: Number(v.statistics?.likeCount || 0), ...sureler[v.id],
+      id: v.id, izlenme: Number(v.statistics?.viewCount || 0), begeni: Number(v.statistics?.likeCount || 0), ...sureler[v.id], terk: eski?.videolar?.[v.id]?.terk,
       gun: (Date.now() - Date.parse(v.snippet?.publishedAt)) / GUN_MS, sozler: yedek?.seslendirmeler,
     };
   }));
+  if (!hata) await terkleriYenile(token, sonuc);
   await env.CHAT_MEMORY.put("koc", JSON.stringify({ ts: Date.now(), hata, ders: kocDersi(sonuc), videolar: Object.fromEntries(sonuc.map(({ id, gun, sozler, ...x }) => [id, x])) }));
 }
 
@@ -84,10 +126,15 @@ const DERS_OMRU = 21 * GUN_MS;
 /** Hikâye isteğinin satırı; ders yoksa ya da eskidiyse boş. */
 export const kocSatiri = (koc) => (koc?.ders && Date.now() - koc.ts < DERS_OMRU ? `Kanalın izleyicisinden ölçülen ders: ${koc.ders}\n` : "");
 
-/** Video kartının satırı; ölçüm yoksa null. */
+/** Video kartının satırları; ölçüm yoksa null. */
 export const izlenmeSatiri = (koc, id) => {
   const v = koc?.videolar?.[id];
-  return v?.yuzde > 0 ? `⏱ Ortalama ${v.sn} saniye izlendi (%${v.yuzde})` : null;
+  if (v && koc.hata === "403") return "⏱ İzlenme süresi okunamıyor: YouTube oturumunda izlenme raporu izni yok.";
+  const t = v?.terk;
+  return [
+    v?.yuzde > 0 && `⏱ Ortalama ${v.sn} saniye izlendi (%${v.yuzde})`,
+    t?.sahne && `📉 En çok ${t.sahne}. sahnede bırakılıyor (${t.bas}-${t.son}. saniye): oraya gelenlerin yaklaşık %${t.oran} kadarı`,
+  ].filter(Boolean).join("\n") || null;
 };
 /** /saglik için: "12 video, süre izni yok (403)" */
 export const kocDurumu = (koc) => (koc ? `${Object.keys(koc.videolar).length} video${koc.hata ? `, izlenme süresi okunamadı (${koc.hata})` : ""}` : "henüz ölçülmedi");

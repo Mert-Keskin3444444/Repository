@@ -1,0 +1,27 @@
+# Dış nöbetçi: bottan ayrı yayınlanır ki bot çökünce o ayakta kalsın. deploy-worker.yml bottan sonra yayınlar (DisNobet önce canlıda olmalı).
+name = "mert-engine-nobetci"
+main = "nobetci_worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+# Botun turları :00, :15, :30, :45'te; bakış onların arasına düşer.
+[triggers]
+crons = ["8,23,38,53 * * * *"]
+
+[[services]]
+binding = "BOT"
+service = "mert-engine-telegram"
+
+[[services]]
+binding = "DIS_NOBET"
+service = "mert-engine-telegram"
+entrypoint = "DisNobet"
+
+[[durable_objects.bindings]]
+name = "NABIZ"
+class_name = "Nabiz"
+
+[[migrations]]
+tag = "nabiz-1"
+new_sqlite_classes = ["Nabiz"]

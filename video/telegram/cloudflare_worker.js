@@ -34,14 +34,17 @@ import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanTusu 
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
-import { sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
+import { bekleyenOrnekler, sesDosyasi, sesimDuyuldu, sesimKaydi, sesimKomutu, sesimOrnegi, sesimYaniti } from "./sesim.js";
 import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
+import { baslikKomutu } from "./baslik.js";
+import { rehberKomutu } from "./rehber.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
 import { menuKomutu } from "./menu.js";
+import { araOku, sessizKomutu, sessizMi, sessizYaniti } from "./sessiz.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
 import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
@@ -93,6 +96,8 @@ const tamHarfli = (_, v) => (typeof v === "string" ? v.replace(YARIM_HARF, "") :
 
 async function tgCall(token, method, payload) {
   if (typeof token === "function") return token(method, payload); // site: ekran sohbete değil siteye gider
+  const { acil, ...mesaj } = payload || {};
+  if (!acil && method.startsWith("send") && sessizMi()) mesaj.disable_notification = true;
   const gonder = async (veri) => {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
@@ -101,7 +106,7 @@ async function tgCall(token, method, payload) {
     });
     return res.json().catch(() => ({}));
   };
-  return reddiKurtar(await gonder(payload), payload, gonder);
+  return reddiKurtar(await gonder(mesaj), mesaj, gonder);
 }
 
 async function tgRender(token, chatId, messageId, text, replyMarkup = null) {
@@ -190,7 +195,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|gunler fikir)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|basliklar yaz|gunler fikir)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -3252,7 +3257,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -3270,6 +3275,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await menuKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await anahtarKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await kapanmaKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await sessizKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await secimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await diziKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await konusmaKomutu(cmd, parts, panelOrtami(env, chatId, messageId), diziBaslat)) return;
@@ -3288,6 +3294,8 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await ceviriKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await baslikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await rehberKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -3631,16 +3639,17 @@ async function runCommand(cmdText, env, chatId, messageId) {
 
   if (cmd === "/uret_baslat") {
     const kuyruk = await kuyrukOku(env);
-    const { ok, not, ikinci } = kuyruk.length ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
+    const ornek = (await bekleyenOrnekler(env, kvGet)).length ? "🎤 Klonlanan sesin örneği hazırlanıyor, birkaç dakikada buraya gelir.\n" : "";
+    const { ok, not, ikinci } = kuyruk.length || ornek ? await uretimPoduAc(env, parts[1] === "ikinci") : { ok: false, not: "Kuyruk boş, önce bir video ekle." };
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       null,
-      ok ? `${not}\n🎬 Sıradaki: ${kuyruk[0].baslik || kuyruk[0].konu}\nÜretim başlayınca haber vereceğim; kuyruk bitince pod kendini kapatır.` : not,
+      ok ? `${not}\n${ornek}${kuyruk.length ? `🎬 Sıradaki: ${kuyruk[0].baslik || kuyruk[0].konu}\nÜretim başlayınca haber vereceğim; kuyruk bitince pod kendini kapatır.` : "İşi bitince pod kendini kapatır."}` : not,
       {
         inline_keyboard: [
           [
-            ok || !kuyruk.length
+            ok || !(kuyruk.length || ornek)
               ? { text: "🪄 Yeni Video", callback_data: "/uret_sihirbaz" }
               : { text: "🔄 Tekrar Dene", callback_data: "/uret_baslat" },
             { text: "📋 Kuyruk", callback_data: "/uret_liste" },
@@ -3858,7 +3867,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   // Kısa söz doğrudan ekrana gider. Uzun cümlede tek kelimeye bakmak yanıltır ("para kazanmayı anlatan video ekle"
   // bakiye, "hepsini bitir demiştim" pod kapatma değildir): onu asistan okur.
   const natural = cmd.startsWith("/") ? null : detectNaturalIntent(cmdText);
-  const hemen = parts.length <= 3 || natural === "/uret_rastgele" || /^\/kapanma/.test(natural);
+  const hemen = parts.length <= 3 || natural === "/uret_rastgele" || /^\/(kapanma|sessiz)/.test(natural);
   if (natural && hemen) {
     await runCommand(natural, env, chatId, messageId);
     return;
@@ -4251,6 +4260,9 @@ function detectNaturalIntent(text) {
   const kapanma = /^((pod|gpu|vds|bosta|otomatik|oto)\w* |[iu]n? )*kapa(nma|nis|tma) (sure|zaman)/.test(t)
     || (sure !== null && /^((pod|gpu|vds)\w* )?([iu]n? )?((bosta|bos|is\w* bit(ince|tikten sonra)) .*\b(bekle|kapan|kapat|kals|dur)\w*$|oto(matik)? kapa(n|t)ma)/.test(t));
   if (kapanma && !/\b(video|uret|konu|senaryo|kuyru|yayin)/.test(t)) return `/kapanma ${sure === null ? "" : `${sure} sn`}`.trim();
+  if (/^sessiz (saat|mod)\w*( (ac|ayarla|goster))?$/.test(t)) return "/sessiz";
+  if (/^sessiz (saat|mod)\w* (kapat|kaldir)$/.test(t)) return "/sessiz kapat";
+  if (/\bsessiz (saat|mod)|\b(otme|sessiz(e al| ol| kal)|ses cikarma|rahatsiz etme)\w*$/.test(t) && araOku(text)) return `/sessiz ${text}`;
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
   if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?(olan )?(sosyal medya )?hesaplar(im)?[ia]?( (goster|gor|bak|listele|neler)\w*)?|hangi (sosyal medya )?hesaplar(im)? bagli|hesaplar(im)? bagli mi)$/.test(t)) return "/sosyal";
   if (t === "kuyruk") return "/uret_liste";
@@ -4720,6 +4732,7 @@ async function runpodErisimi(env, tamam) {
   if (hata === 1) {
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
       chat_id: env.TELEGRAM_USER_ID,
+      acil: true,
       text: "🚨 RunPod'a ulaşamıyorum. Açık pod varsa şu an göremiyor ve durduramıyorum, RunPod sitesinden kontrol et. Bağlantı gelince denetim kendiliğinden sürer.",
       reply_markup: { inline_keyboard: [[{ text: "🌐 RunPod Sitesi", url: "https://www.runpod.io/console/pods" }], [{ text: "🖥 Podlar", callback_data: "+/podlar" }, { text: "🔑 Anahtarı Yenile", callback_data: "+/anahtarlar runpod" }]] },
     });
@@ -4760,6 +4773,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await otopilotYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fikirYaniti(panelOrtami(env, chatId), msg?.reply_to_message, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await sessizYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
@@ -4951,14 +4965,15 @@ export default {
           return yeni ? [yeni] : liste;
         });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
-        const [bosta_sn, mod, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
+        const [bosta_sn, mod, ses_ornek, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
       }
       if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env, reqUrl.searchParams.get("ses"));
+      if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "POST") return new Response(null, { status: (await sesimOrnegi(panelOrtami(env, env.TELEGRAM_USER_ID), reqUrl.searchParams.get("ses"), request)) ? 204 : 502 });
       if (reqUrl.pathname === "/kuyruk_api/foto" && request.method === "GET") return fotoDosyasi(env, tgCall, reqUrl.searchParams.get("dosya"));
       if (reqUrl.pathname === "/kuyruk_api/dil" && request.method === "POST") return new Response(JSON.stringify(await dilIstegi(panelOrtami(env, env.TELEGRAM_USER_ID), await request.json().catch(() => null)), tamHarfli), { headers: { "Content-Type": "application/json" } });
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
@@ -4974,8 +4989,8 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405 });
     }
     if (request.method === "GET" && reqUrl.pathname === "/saglik") {
-      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json")]);
-      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), nobet: nobet ? new Date(nobet.ts).toISOString() : "", hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
+      const [koruma, dogrulandi, yayin_modu, hazir, runpod, yazar, ortak, koc, nobet, dis_nobet] = await Promise.all([kvGet(env, "webhook_koruma", "kurulmadi"), kvGet(env, "webhook_dogrulandi"), yayinModu(env), hazirOku(env), kvGet(env, "runpod_yol", ""), kvGet(env, "yazar_gun", ""), ortakCalisiyor(env), kvGet(env, "koc", null, "json"), kvGet(env, "nobetci", null, "json"), kvGet(env, "dis_nobet", "")]);
+      return Response.json({ ok: true, webhook_koruma: koruma, telegram_anahtarla_ulasti: Boolean(dogrulandi), yayin_modu, runpod, yazar, ortak, koc: kocDurumu(koc), nobet: nobet ? new Date(nobet.ts).toISOString() : "", dis_nobet, hazir_senaryo: hazir.liste.length, hazir_puan: hazir.liste.map((x) => x.puan ?? null), hazirlik: `${hazir.gun} ${hazir.deneme}. deneme: ${hazir.son}` });
     }
     if (request.method !== "POST") {
       return new Response("Mert Engine Telegram Worker OK", { status: 200 });
@@ -5030,7 +5045,7 @@ export default {
       // Üretim sürerken alarm verme; 40 dk'dır ses çıkmıyorsa pod unutulmuş/takılmış demektir.
       const uretiyor = uretiyorMu(await uretimDurumu(kvGet, env));
       const sesli = await sessizPodlariDurdur(env, me.pods || []);
-      const isVar = uretiyor || (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0;
+      const isVar = uretiyor || (await kuyrukOku(env)).length > 0 || (await fabrikaKalan(env)) > 0 || (await bekleyenOrnekler(env, kvGet, NABIZ_SINIR_MS)).length > 0;
       const acik = await bostaKalaniKapat(panelOrtami(env, env.TELEGRAM_USER_ID), sesli, isVar);
       // Yeni açılan pod modelleri yüklerken ses çıkarmaz: ilk 25 dakikada unutulmuş sayılmaz.
       const yasi = await Promise.all(acik.map(async (p) => Date.now() - Number(await kvGet(env, `pod_ilk:${p.id}`, "0"))));
@@ -5040,6 +5055,7 @@ export default {
         const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");
         await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
+          acil: true,
           text: `⚠️ AÇIK POD ALARMI (${running.length} pod çalışıyor!)\n💰 Bakiye: ${bal}\n${names}\n\nUnuttuysan tek tıkla kapat:`,
           reply_markup: {
             inline_keyboard: [

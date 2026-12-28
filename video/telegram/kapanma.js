@@ -105,6 +105,7 @@ export async function bostaKalaniKapat(o, pods, isVar) {
     if (ok) await env.CHAT_MEMORY.delete(k);
     await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
       chat_id: env.TELEGRAM_USER_ID,
+      acil: !ok,
       text: ok
         ? `🛑 ${p.name} (${p.id}) işi bittiği hâlde ${Math.round((Date.now() - ilk) / 60000)} dakikadır açıktı, bakiyen erimesin diye kapattım.`
         : `🚨 ${p.name} (${p.id}) boşta duruyor ve KAPATILAMADI: ${hata}`,

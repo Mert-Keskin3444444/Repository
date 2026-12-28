@@ -47,6 +47,8 @@ const ORTAK = new Set([
   "liste_sira",
   "listeler",
   "kahramanlar",
+  "baslik_oneri",
+  "baslik_deneme",
   "sesim",
 ]);
 

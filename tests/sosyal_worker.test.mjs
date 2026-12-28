@@ -819,6 +819,98 @@ test("her platformun gönderisi kendi sınırına uyar", () => {
   assert.equal(gonderi("youtube", { ...meta, sure: 30 }).metadata.youtube.type, "short");
 });
 
+// ───────── Yeni hesabı eski videolarla doldurma (sosyal_dolgu.js) ─────────
+const GUN = 24 * 60 * DK;
+/** Hesap bağlanmadan önce bitmiş videolar: üçü yayında, biri onayda, biri Mert'in kendi videosu. */
+const arsivli = async (t, { adet = 3, ...ayar } = {}) => {
+  const kayit = (n, durum = "yayinda") => ({ id: `e${n}`, videoId: `yt${n}`, durum, baslik: `Eski ${n}`, ts: 1 });
+  const a = kur({ kanallar: KANALLAR().slice(0, 1), ...ayar, kv: { yt_upload_mode: "auto", uretim_gecmis: [...Array.from({ length: adet }, (_, i) => kayit(i + 1)), kayit(9, "onay"), kayit(8)], ...ayar.kv } });
+  saatli(t, a);
+  for (let n = 1; n <= adet; n++) { await a.birak(`e${n}`, { youtube: `yt${n}` }); a.saat.t += 60 * DK; }
+  await a.birak("e9", { youtube: "yt9" });
+  await a.birak("e8", { youtube: "yt8", kendi: true });
+  await a.yaz("/sosyal");
+  await a.dokun("+/sosyal anahtar");
+  await a.yaz(ANAHTAR, a.son().text);
+  return a;
+};
+const gun_ = async (a, n = 1) => { for (let i = 0; i < n * 24; i++) { a.saat.t += 60 * DK; if (a.durum.sonuc === undefined) a.durum.sonuc = { status: "sent" }; await a.zaman(); } };
+const gidenler = (a) => a.kayit.gonderiler.map((g) => g.text.match(/Fener (\w+)/)[1]);
+
+test("yeni hesap düğmeyle eski videolarla dolar: ilki hemen, sonra günde bir, eskisi önce; onaysız ve kendi videosu gitmez, bitince söylenir", async (t) => {
+  const a = await arsivli(t);
+  assert.match(a.son().text, /✅ Bağlandı:.*\n⏪ Eski videolarını da yüklemek için/);
+  assert.equal(a.kayit.gonderiler.length, 0, "düğmeye basılmadan eski video gitmez");
+  await gun_(a);
+  assert.equal(a.kayit.gonderiler.length, 0);
+  await a.dokun("/sosyal hesap h1");
+  assert.match(a.son().text, /gitmemiş 3 eski video/);
+  a.kayit.tg.length = 0;
+  await a.dokun("/sosyal doldur h1 1");
+  assert.match(a.kayit.tg.find((m) => m.text).text, /Başladı[^]*günde bir tane yükleniyor\. Kalan: 2\./);
+  assert.deepEqual(gidenler(a), ["e1"]);
+  await a.dokun("/sosyal doldur h1 1");
+  assert.deepEqual(gidenler(a), ["e1"], "ikinci dokunuş ikinci video yollamaz");
+  await gun_(a);
+  assert.deepEqual(gidenler(a), ["e1", "e2"]);
+  await gun_(a);
+  assert.deepEqual(gidenler(a), ["e1", "e2", "e3"]);
+  const an = a.kayit.gonderiler.slice(1).map((g) => new Date(g.createdAt).getUTCHours() + 3);
+  assert.ok(an.every((s) => s === 11 || s === 12), "öğlen gider, akşam çıkan yeni videoyla çakışmaz");
+  await gun_(a);
+  assert.ok(a.kayit.tg.some((m) => /yüklenecek eski video kalmadı/.test(m.text || "")));
+  assert.equal(a.json("sosyal_hesap").hesaplar[0].doldur, undefined);
+  await gun_(a, 2);
+  assert.equal(a.kayit.gonderiler.length, 3);
+});
+
+test("eski videolar durdurulur: sıradaki gitmez, yeniden başlatınca kaldığı yerden sürer; bağlantı kaldırılıp yeniden kurulsa da video iki kez gitmez", async (t) => {
+  const a = await arsivli(t);
+  await a.dokun("/sosyal doldur h1 1");
+  a.durum.sonuc = { status: "sent" };
+  for (let i = 0; i < 12 && !a.isler().some((x) => x.durum === "planli"); i++) { a.saat.t += 60 * DK; await a.zaman(); }
+  assert.match((await a.dokun("/sosyal hesap h1"), a.son().text), /sıradaki (Bugün|Yarın) 12:00/);
+  await a.dokun("/sosyal doldur h1 0");
+  assert.match(a.son().text, /durduruldu/);
+  await gun_(a, 2);
+  assert.deepEqual(gidenler(a), ["e1"]);
+  await a.dokun("/sosyal kaldir b1 evet");
+  await a.dokun("+/sosyal anahtar");
+  await a.yaz(ANAHTAR, a.son().text);
+  assert.equal(a.json("sosyal_hesap").hesaplar[0].id, "h1");
+  await a.dokun("/sosyal doldur h1 1");
+  await gun_(a, 3);
+  assert.deepEqual(gidenler(a), ["e1", "e2", "e3"]);
+});
+
+test("eski video gönderilirken yanıt kaybolursa ikinci kez kurulmaz; anahtar ölünce sıradaki video beklemede kalır", async (t) => {
+  const a = await arsivli(t);
+  a.durum.yanitKaybolur = true;
+  await a.dokun("/sosyal doldur h1 1");
+  a.durum.sonuc = { status: "sent" };
+  for (let i = 0; i < 4; i++) { a.saat.t += 15 * DK; await a.zaman(); }
+  assert.deepEqual(gidenler(a), ["e1"]);
+  assert.equal(a.isler()[0].durum, "yayinda");
+  a.durum.gecerli = false;
+  await gun_(a, 4);
+  assert.deepEqual(a.isler().map((i) => [i.v, i.durum]), [["e1", "yayinda"], ["e2", "hata"]], "her gün yeni bir hata açılmaz");
+});
+
+test("60 işten eskisi de hangi videonun hangi hesaba gittiğini unutmaz; kopyanın ömrü geçince silinir", async (t) => {
+  const a = await arsivli(t, { adet: 1 });
+  const biten = Array.from({ length: 80 }, (_, i) => ({ id: `x${i}.h1`, v: `x${i}`, h: "h1", durum: "yayinda", ts: a.saat.t, bitti: a.saat.t, son: a.saat.t, link: "https://x", gonderi: `p${i}`, medya: "m" }));
+  a.depo.set("sosyal_is", { v: JSON.stringify([{ ...biten[0], id: "e1.h1", v: "e1" }, ...biten]) });
+  await a.birak("yeni", { youtube: "yt8" });
+  const e1 = a.isler().find((i) => i.v === "e1");
+  assert.deepEqual([e1.durum, e1.link, e1.medya], ["yayinda", undefined, undefined]);
+  await a.dokun("/sosyal doldur h1 1");
+  assert.match(a.kayit.tg.filter((m) => m.text).at(-1).text, /başka eski video yok/);
+  assert.deepEqual(gidenler(a), ["yeni"]);
+  a.saat.t += 32 * GUN;
+  await a.birak("yeni2", { youtube: "yt8" });
+  assert.ok(!a.isler().some((i) => i.v === "e1"));
+});
+
 // ───────── İngilizce sesli sürüm (dil.js) ─────────
 const EN = { baslik: "The Light Went Out", aciklama: "One keeper, one storm.", etiketler: ["sea"], ilk_yorum: "What would you do?", dil: "en", asil: "is1" };
 
@@ -896,6 +988,7 @@ test("pod İngilizce sürümü yalnız açık İngilizce hesap varken yapar; son
   await a.dokun("/sosyal hesap h1");
   assert.match(a.son().text, /son videoda 3 dk fazla çalıştı \(yaklaşık \$0\.03\)/);
   await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener <1>", neden: "İngilizce anlatım görüntüye sığmadı (3.0 sn taştı)" } });
+  assert.match(a.son().text, /İNGİLİZCE SÜRÜM YAPILAMADI[\s\S]*Fener &lt;1&gt;[\s\S]*Türkçesi etkilenmedi\. Neden: İngilizce anlatım/);
   await a.dokun("/sosyal hesap h1");
   assert.match(a.son().text, /"Fener &lt;1&gt;" İngilizceye çevrilemedi: İngilizce anlatım görüntüye sığmadı/);
 });

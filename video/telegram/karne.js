@@ -9,6 +9,7 @@
  * karne_ogrenme "kapali", karne_geri { sure, saat, otopilot }, karne_ret { sure, saat } (geri alınan ayar yeniden önerilmez).
  */
 import { VIDEO_AYAR } from "./ayar.js";
+import { basliklariOlc, gerideKalanlar } from "./baslik.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, isaretli, ist, kanalOku, kisa, para, say, sonVideolar, tarih, videoAdresi } from "./panel.js";
 import { kazancSatiri } from "./hedef.js";
 import { otopilotAyari, otopilotSaati, otopilotSaatiYaz } from "./otopilot.js";
@@ -30,7 +31,7 @@ const orta = (d) => {
 };
 
 /** YouTube'dan herkese açık son videolar; okunamazsa null. */
-async function videolariOku(o) {
+export async function videolariOku(o) {
   const token = await o.a.ytAccessToken(o.env);
   const kanal = token ? await kanalOku(o, token) : null;
   if (!kanal) return null;
@@ -47,11 +48,17 @@ const yayindakiler = (liste) =>
     .map((x) => ({ id: x.id, baslik: x.snippet?.title || "", ts: Date.parse(x.snippet?.publishedAt) || 0, izlenme: sayi(x.statistics?.viewCount), begeni: sayi(x.statistics?.likeCount), yorum: sayi(x.statistics?.commentCount) }));
 
 /** Videonun `sure` önceki ölçümden bugüne aldığı izlenme. O gün yayında değilse hepsi, ölçüm yoksa null. */
-function artis(v, olcum, sure, pay, simdi) {
+export function artis(v, olcum, sure, pay, simdi) {
   if (v.ts > simdi - sure) return v.izlenme;
   const uzak = (x) => Math.abs(simdi - x.ts - sure);
   const eski = olcum.filter((x) => uzak(x) <= pay && x.v[v.id] !== undefined).sort((x, y) => uzak(x) - uzak(y))[0];
   return eski ? Math.max(0, v.izlenme - eski.v[v.id]) : null;
+}
+
+/** Kanalın öteki, izlenmesi oturmuş videolarının ortancası; EN_AZ_VIDEO'dan azsa null. */
+export function tipikIzlenme(videolar, id, simdi) {
+  const d = videolar.filter((x) => x.id !== id && x.ts < simdi - 3 * GUN).map((x) => x.izlenme);
+  return d.length >= EN_AZ_VIDEO ? orta(d) : null;
 }
 
 /** Haber değeri olan videolar ve yeni haber kaydı. Hiç kayıt yokken var olan kademeler bildirilmiş sayılır: eski videolar için mesaj yağmaz. */
@@ -60,8 +67,7 @@ export function haberleriBul(videolar, kayit, simdi = Date.now()) {
   for (const v of videolar) {
     const [patlamisti = 0, kademesi = 0] = eski?.[v.id] || [];
     const kademe = KADEMELER.filter((k) => v.izlenme >= k).length;
-    const digerleri = videolar.filter((x) => x.id !== v.id && x.ts < simdi - 3 * GUN).map((x) => x.izlenme);
-    const tipik = digerleri.length >= EN_AZ_VIDEO ? orta(digerleri) : null;
+    const tipik = tipikIzlenme(videolar, v.id, simdi);
     const son24 = artis(v, kayit?.olcum || [], GUN, 6 * SAAT, simdi);
     const patladi = !patlamisti && tipik !== null && son24 !== null && son24 >= Math.max(EN_AZ_IZLENME, 2 * tipik);
     const gecti = eski && kademe > kademesi ? KADEMELER[kademe - 1] : 0;
@@ -185,7 +191,7 @@ const kiyas = (yeni, eski, ad) => (eski === null ? "" : ` (önceki ${ad} ${isare
 /** gunler: 7 ya da 30. otomatik: zamanlayıcının karnesi; haftalık olanda önerilen ayarlar hemen uygulanır. */
 async function karneEkrani(o, { gunler = 7, not = "", kapali: yeniKapali, ogrenme: yeniOgrenme, otomatik = false } = {}) {
   const simdi = Date.now(), ay = gunler === 30;
-  const [okunan, gunluk, gecmis, kayit, kapaliKv, ogrenmeKv] = await Promise.all([videolariOku(o), oku(o, "kanal_gunluk", []), gecmisOku(o), oku(o, "video_olcum"), o.a.kvGet(o.env, "karne_kapali"), o.a.kvGet(o.env, "karne_ogrenme")]);
+  const [okunan, denenen, gunluk, gecmis, kayit, kapaliKv, ogrenmeKv] = await Promise.all([videolariOku(o), oku(o, "baslik_deneme", {}), oku(o, "kanal_gunluk", []), gecmisOku(o), oku(o, "video_olcum"), o.a.kvGet(o.env, "karne_kapali"), o.a.kvGet(o.env, "karne_ogrenme")]);
   // Az önce yazılan değer KV'den eski okunabilir: ekran onu elden alır.
   const kapali = yeniKapali ?? Boolean(kapaliKv), ogrenme = yeniOgrenme ?? ogrenmeKv !== "kapali";
   const baslik = `🏅 <b>${ay ? "AYLIK" : "HAFTALIK"} KARNE</b>`;
@@ -228,10 +234,12 @@ async function karneEkrani(o, { gunler = 7, not = "", kapali: yeniKapali, ogrenm
   if (satirlar.length && otomatik) await uygula(o, n);
   if (ogrenme && t.tarz) s.push("", "🧠 Yeni konular seçilirken bu tarz öne alınıyor.");
   if (satirlar.length) s.push("", `<b>${otomatik ? "🧠 Buna göre ayarladım" : "💡 Buna göre önerim"}</b>`, ...satirlar);
+  const geride = gerideKalanlar(videolar, denenen, simdi).length;
   const devam = artanlar.length ? await devamDugmesi(o, gecmis, artanlar[0].id, `🎬 ${ay ? "Ayın" : "Haftanın"} Videosunun Devamını Çek`) : null;
   await ciz(o, s, [
     satirlar.length ? [otomatik ? dugme("↩️ Ayarı Geri Al", "+/karne geri") : dugme("🧠 Uygula", "/karne uygula", "success")] : null,
     devam ? [devam] : null,
+    geride ? [dugme(`💡 Geride Kalan ${geride} Videoya Yeni Başlık`, "+/basliklar")] : null,
     [dugme("📊 İstatistik", "+/istatistik"), dugme("🗓 Yayın Takvimi", "+/takvim")],
     kazanc ? [dugme("💵 Para Kazanma Yolu", "+/kazanc")] : null,
     ...alt,
@@ -279,6 +287,7 @@ export async function karneZamanlayici(o) {
       // Önce kayıt: mesaj yarıda kalırsa aynı haber her 15 dakikada yinelenmesin.
       await o.env.CHAT_MEMORY.put("video_olcum", JSON.stringify({ ts: simdi, olcum: olcumEkle(kayit?.olcum || [], okunan.videolar, simdi), haber }));
       if (!kapali) for (const h of liste.slice(0, 3)) await haberGonder(o, h);
+      await basliklariOlc(o, okunan.videolar, !kapali, simdi);
     }
   }
   if (!karne) return;
