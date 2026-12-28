@@ -643,9 +643,25 @@ def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
     return [("nesne", NESNE.format(re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")), True)]
 
 
+_ISIK_ESYA = re.compile(r"\b(?:lamp|lantern|candle|torch|match|lighter|firework|sparkler|incense|cigar)", re.I)
+
+
+def _gozden_kayip(metin: str, nesne: str) -> bool:
+    """Eşya bu olayda kaybolmuş, saklanmış ya da kırılmış mı? Söz eşyanın geçtiği yan cümlede aranır: "his mouth falling open", "her lips moving without a pause",
+    "he sinks down on the step" yüzünden beş gerçek senaryoda görünen eşya ya da ikizi hiç sorulmuyordu. Boş kap, kırık fener ve damla yine görünür."""
+    ad = rf"{re.escape(k._adi(nesne))}(?:e?s)?"
+    for yan in re.split(r"[,;.]|\b(?:and|while|as|then|but|before|until)\b", metin):
+        onunla = re.search(rf"\b{ad}\b", yan, re.I)
+        yan = re.sub(rf"\b(?:broken|empty|torn|burning)\s+(?=(?:[\w-]+\s+){{0,2}}?(?:{ad}|rope|string|strap|chain|ribbon)\b)|\bdrops?\s+of\b|\b(?:throw|toss|hurl|drop)\w*\s+\w+sel(?:f|ves)\b", "", yan, flags=re.I)
+        yan = re.sub(r"\bburn\w*", "", yan, flags=re.I) if _ISIK_ESYA.search(ad) else yan          # yanan fener görünür
+        if (onunla or re.match(r"\s*(?:it|which)\b", yan, re.I)) and _YOK.search(yan):
+            return True
+    return False
+
+
 def _nesne_sorulari(ozel: str, nesne: str, ayrinti: bool = False) -> list[tuple[str, str | int, bool]]:
     cumleler = [c for c in (k._cumleler(ozel) if ayrinti else k.olaylar(ozel)) if nesne and k._gecer(nesne, c)]
-    return portre_sorulari(nesne) if cumleler and not _YOK.search(" ".join(cumleler)) else []
+    return portre_sorulari(nesne) if cumleler and not _gozden_kayip(" ".join(cumleler), nesne) else []
 
 
 def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[list[tuple[str, int]], list[str]] | None:

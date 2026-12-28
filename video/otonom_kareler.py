@@ -1137,7 +1137,9 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
         return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
-    if not nesne or not bas or _gecer(nesne, " ".join(c for c in ortak if c not in dunya)) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+    # "A newspaper boy", "a fish seller": işin adındaki söz kahramanın üstündeki eşya değildir
+    kendi = re.sub(rf"\b{re.escape(_adi(nesne) or '-')}[\s-]+(?={re.escape(_ad(bas) or '-')}\b)", "", " ".join(c for c in ortak if c not in dunya), flags=re.I)
+    if not nesne or not bas or _gecer(nesne, kendi) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
     return _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ACAR})" if _adi(nesne) in _ACILAN else _ELINE_ALIR)
 

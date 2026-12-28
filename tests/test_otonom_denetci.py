@@ -140,6 +140,18 @@ def test_tek_goz_uzun_tarifte_de_sorulur(goz, var):
         assert f"one single large {'round ' if 'round' in goz else ''}" in d.onarim_metni(bas, ("goz", "", True)) and "large large" not in d.onarim_metni(bas, ("goz", "", True))
 
 
+@pytest.mark.parametrize("olay, nesne, sorulur", [
+    ("He opens the newspaper and stops at one page, his mouth falling open.", "the newspaper, a folded newspaper.", True), ("She lowers her face to the honey bowl, her lips moving without a pause.", "the honey bowl, a shallow bowl.", True),
+    ("He sinks down on the step and lowers the brass bell onto his knees.", "the brass bell, a hand bell.", True), ("He pulls the blue rowboat behind him by the short broken rope.", "the blue rowboat, a wooden rowboat.", True),
+    ("He looks into the empty top hat.", "the top hat, a tall black hat.", True), ("The brass lantern burns low.", "the brass lantern, a small lantern.", True), ("The letter burns in the fire.", "the letter, a white letter.", False),
+    ("The brass lantern slips from his hand and shatters.", "the brass lantern, a small lantern.", False), ("He reaches for the brass lantern but it vanishes.", "the brass lantern, a small lantern.", False),
+    ("He walks on without the brass lantern.", "the brass lantern, a small lantern.", False), ("He searches for the brass lantern.", "the brass lantern, a small lantern.", False)])
+def test_gorunen_esya_baska_soz_yuzunden_sorulmadan_gecmez(olay, nesne, sorulur):
+    """"His mouth falling open" gazeteyi, "without a pause" kâseyi sormadan geçirtiyordu (beş gerçek senaryo)."""
+    bas = f"{ADAM}. {DUNYA}."
+    assert ("nesne" in {t for t, *_ in d.sahne_sorulari(bas, f"{olay} Full-body shot, 35mm lens.", "", nesne)}) is sorulur
+
+
 def test_tek_goz_sahnelerde_iki_goz_diye_sorulur():
     """Ana görselde tek olan göz sahnede ikilenince soran yoktu; yandan görünen doğru kareye "exactly one eye" 0,36 verdi."""
     bas = f"A small tin robot with one round blue glass eye and a red scarf. {DUNYA}."

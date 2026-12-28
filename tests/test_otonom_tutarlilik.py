@@ -2095,6 +2095,14 @@ def test_oyuncak_boyu_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     assert ("key object" in k.ana_prompt(bas, ["It walks.", olay], "Film.", nesne)) is not tasinir
 
 
+@pytest.mark.parametrize("kahraman, nesne, tasinir", [
+    ("A newspaper boy of eleven, wearing a cap", "the newspaper, a folded newspaper", True), ("A bell ringer in a black coat", "the brass bell, a hand bell", True),
+    ("A lantern keeper with a brass lantern", "the brass lantern, a small lantern", False), ("A man with a gold watch", "the gold watch, a round watch", False)])
+def test_isin_adindaki_esya_kahramanin_ustunde_sayilmaz(kahraman, nesne, tasinir):
+    """"A newspaper boy": gazete kahramanın tarifinde geçiyor sanılıp ana kareye konuyordu."""
+    assert k.elde_tasinir(f"{kahraman}. {DUNYA}.", ["He walks.", f"He holds {nesne.split(',')[0]}."], nesne) is tasinir
+
+
 BALIKCI = ("A fish seller in his fifties, short and round, with a thick black mustache, wearing a white undershirt, a long blue rubber apron and yellow rubber boots. "
            "A quiet harbor with wooden stalls. Bright sun, turquoise and yellow palette.")
 MUFETTIS = "the tax inspector, a tall thin man of forty with slicked blond hair, wearing a tight brown suit and a green tie."
