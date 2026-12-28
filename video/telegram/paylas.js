@@ -4,6 +4,7 @@
  *
  * KV: paylas:<iş>:<no> video parçaları, paylas:<iş>:kapak kapak resmi, paylas:<iş>:meta bilgiler (podun yolladığı alanlar + ts).
  */
+import { podMu } from "./anahtar.js";
 import { e, kisa } from "./panel.js";
 import { SITE_ADRESI } from "./site.js";
 
@@ -237,6 +238,6 @@ export async function paylasIstegi(istek, env, ctx, panelOrtami) {
     if (!DOSYALAR[dosya] || !/^\d{10}$/.test(son) || Number(son) < Date.now() / 1000 || i !== (await imza(env, `${id}/${son}/${dosya}`))) return new Response("bağlantının süresi dolmuş", { status: 403 });
     return ["GET", "HEAD"].includes(istek.method) ? dosyaVer(istek, env, ctx, id, dosya) : yanit({ ok: false, error: "method_not_allowed" }, 405);
   }
-  if (!env.RUNPOD_API_KEY || istek.headers.get("x-mert-key") !== env.RUNPOD_API_KEY) return yanit({ ok: false, error: "unauthorized" }, 401);
+  if (!podMu(env, istek)) return yanit({ ok: false, error: "unauthorized" }, 401);
   return kalan.length < 2 ? podYazar(istek, env, ctx, panelOrtami, id, kalan[0]) : yanit({ ok: false, error: "adres" }, 400);
 }

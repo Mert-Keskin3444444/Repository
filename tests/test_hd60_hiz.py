@@ -104,7 +104,7 @@ def test_yuz_netlestirme_calismazsa_video_yine_cikar(tmp_path, monkeypatch):
     giris, cikis = tmp_path / "x.mp4", tmp_path / "x_4k24.mp4"
     _kaynak(giris, n=6, ses=False)
     log = _calistir(tmp_path, "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24", "--yuz-net")
-    assert "Yüz netleştirme atlandı" in log and "YUZ_NET=-1" in log and cikis.exists()
+    assert "Yüz netleştirme atlandı" in log and "YUZ_NET=-1" in log[-700:] and cikis.exists()
 
 
 def test_yuz_yerine_konurken_hata_buyutmeyi_dusurmez(tmp_path):
@@ -119,7 +119,9 @@ def test_yuz_yerine_konurken_hata_buyutmeyi_dusurmez(tmp_path):
                         "--video", str(giris), "--out", str(cikis), "--hedef", "4k", "--fps", "24", "--yuz-net"],
                        capture_output=True, text=True, cwd=tmp_path, timeout=600)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    assert r.stdout.count("karede bırakıldı") == 1 and "YUZ_NET=-1" in r.stdout         # bir kez yazar, kalan kareler yüzsüz
+    assert r.stdout.count("[!] Yüz netleştirme") == 1                                   # bir kez yazar, kalan kareler yüzsüz
+    son = r.stdout[-700:]                                                               # neden ve süreler üretimin gördüğü sonda da var
+    assert "YUZ_NET=-1" in son and "ATLANAN=Yüz netleştirme 0. karede bırakıldı: RuntimeError kart belleği\n" in son and "\nADIM_SN=" in son
     assert int(next(s for s in _probe(cikis)["streams"] if s["codec_type"] == "video")["nb_read_frames"]) == 12
 
 
