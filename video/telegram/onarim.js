@@ -149,8 +149,25 @@ async function tetikle(o, hemen = false) {
     method: "POST", signal: AbortSignal.timeout(9000), body: JSON.stringify({ event_type: "bot-onarim" }),
     headers: { Authorization: `Bearer ${o.env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "MertEngineBot" },
   }).catch(() => null);
-  await kv.put("onarim_tetik", JSON.stringify({ ts: Date.now(), hata: r?.ok ? "" : r ? `HTTP ${r.status}` : "bağlantı yok" }));
+  const biter = Date.parse(r?.headers.get("github-authentication-token-expiration") || "") || 0; // süresiz anahtarda yoktur
+  await kv.put("onarim_tetik", JSON.stringify({ ts: Date.now(), hata: r?.ok ? "" : r ? `HTTP ${r.status}` : "bağlantı yok", ...(biter && { biter }) }));
   return Boolean(r?.ok);
+}
+/** GitHub anahtar açarken 30 günlük süre önerir. Bitmesine 14 gün kala ve bitince üç günde bir yazılır: o anahtarsız uyandırma da onarım da GitHub'ın saatlerce geciken sırasına kalır. */
+async function jetonHaberi(o) {
+  const kv = o.env.CHAT_MEMORY, { hata, biter } = (await kv.get("onarim_tetik", "json")) || {};
+  const kalan = hata === "HTTP 401" ? 0 : biter ? Math.max(1, Math.ceil((biter - Date.now()) / 86400000)) : null;
+  if (kalan === null || kalan > 14 || (await kv.get("github_anahtar_haber", "text"))) return;
+  await kv.put("github_anahtar_haber", "1", { expirationTtl: 3 * 86400 });
+  await ciz(
+    o,
+    [
+      `🔑 <b>GITHUB ANAHTARI ${kalan ? `${kalan} GÜN SONRA BİTİYOR` : "GEÇERSİZ"}</b>`,
+      `Bot video yapmayı ve yayınlamayı sürdürür. Anahtar ${kalan ? "biterse" : "yenilenene kadar"} kapandığında dakikalar yerine saatler sonra uyanır, hatalarını da geç onarır.`,
+      "", "Telefondan iki dakikada yenilersin:",
+    ],
+    [[dugme("🔑 Anahtarı Yenile", "+/anahtarlar github", "primary")], [dugme("📒 Hata Defteri", "+/onarim")]]
+  );
 }
 
 /** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; kendi: botun kendi fikri; olcum: başarı ölçümü; az: az düşünsün. Yanıt { model, metin } ya da { hata, dolu, bos: yanıt hakkı düşünürken bitti }. */
@@ -294,7 +311,10 @@ export async function onarimNobeti(o) {
   const kv = o.env.CHAT_MEMORY;
   const { defter, geri, uretiyor, kapali, nabiz } = await durumOku(o.env);
   const bekleyen = geri || defter.some((k) => k.durum === "yeni");
-  if (!uretiyor && (geri || !kapali) && (bekleyen || Date.now() - nabiz > BOS_TUR)) await tetikle(o);
+  if (!uretiyor && (geri || !kapali) && (bekleyen || Date.now() - nabiz > BOS_TUR)) {
+    await tetikle(o);
+    await jetonHaberi(o);
+  }
   if (!nabiz || Date.now() - nabiz < SUSTU_MS || (await kv.get("onarim_sustu", "text")) === String(nabiz)) return;
   await kv.put("onarim_sustu", String(nabiz));
   await ciz(o, ["🟡 <b>KENDİNİ ONARMA DURMUŞ</b>", "İki gündür defterime bakılmıyor. Bot çalışıyor, yalnız hatalarını kendisi onaramaz.", "", "Açmak için aşağıdaki sayfada <b>Enable workflow</b> düğmesine bas."], [[baglanti("🔧 Sayfayı Aç", IS_SAYFASI)], [dugme("📒 Hata Defteri", "+/onarim")]]);
