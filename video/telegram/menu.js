@@ -25,6 +25,8 @@ const yeniVideo = (o) =>
 const ozelVideolar = (o) =>
   ciz(o, ["✨ <b>ÖZEL VİDEOLAR</b>", "", ...OZEL.map(([ad, , ne]) => `${ad}: ${ne}`)], [...ikiserli(OZEL.map(([ad, komut]) => dugme(ad, komut))), [dugme("⬅ Yeni Video", "/kat_video"), ANA]]);
 
+/** Biten videoya ne olur: yayın modu → söz. */
+export const MODLAR = { auto: "hemen herkese açılır", takvim: "takvimdeki saatinde açılır", manuel: "gizli yüklenir, sen onaylarsın" };
 async function yayin(o) {
   const [gecmis, plan, mod] = await Promise.all([oku(o, "uretim_gecmis", []), oku(o, "yayin_plani", []), o.a.yayinModu(o.env)]);
   const onay = gecmis.filter((k) => k.durum === "onay").length;
@@ -33,7 +35,7 @@ async function yayin(o) {
     [
       "📺 <b>YAYIN</b>",
       "",
-      `Biten video: <b>${{ auto: "hemen herkese açılır", takvim: "takvimdeki saatinde açılır", manuel: "gizli yüklenir, sen onaylarsın" }[mod]}</b>`,
+      `Biten video: <b>${MODLAR[mod]}</b>`,
       onay ? `🔔 Onayını bekleyen: <b>${onay} video</b>` : null,
       plan.length ? `🗓 Sırada: <b>${plan.length} video</b>` : null,
     ],
@@ -52,7 +54,7 @@ async function bildirimler(o) {
   await ciz(
     o,
     ["🔔 <b>BİLDİRİMLER</b>", "", `🗞 Günlük rapor: <b>${saatAdi(ay.rapor)}</b>`, `⏰ Üretim hatırlatması: <b>${saatAdi(ay.hatirlat)}</b>`, `💰 Düşük bakiye uyarısı: <b>${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}</b>`],
-    [[dugme("🗞 Günlük Rapor", "/rapor_ayar"), dugme("⏰ Hatırlatma", "/hatirlat")], [dugme("💰 Bakiye Uyarısı", "/uyari")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
+    [[dugme("🗞 Günlük Rapor", "/rapor_ayar"), dugme("⏰ Hatırlatma", "/hatirlat")], [dugme("💰 Bakiye Uyarısı", "/uyari"), dugme("💾 Haftalık Yedek", "/yedek")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
   );
 }
 
