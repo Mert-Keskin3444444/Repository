@@ -985,6 +985,46 @@ def _hayvanci(obek: str) -> bool:
     return bool(_HAYVANCI.search(obek) or MAKINE_ISI.search(obek))
 
 
+# Sudan sıçrayan sazana insan bacağı ve eli çizildi, yan portresi de insan gibi dik durdu (28 Aralık): "every limb clearly visible", "correct number of
+# limbs" sözleri kol ve bacak istiyordu. Yılan aynı sözlerle doğru çıktı, yine de uzvu olmayan hiçbir canlıya yazılmaz.
+_YUZER = set("fish carp koi goldfish trout salmon tuna clownfish angelfish pufferfish swordfish piranha eel seahorse shark whale orca dolphin narwhal manatee stingray jellyfish squid".split())
+_UZUVSUZ = _YUZER | set("snake cobra python viper worm caterpillar snail".split())
+
+
+def _uzuvsuz(kahraman: str, turler: set[str] = _UZUVSUZ) -> bool:
+    return _ad(kahraman) in turler and not re.search(r"\b(?:humanoid|anthropomorphic|half[- ]human|(?:arms?|hands?|legs?|feet))\b", (_cumleler(kahraman) or [""])[0], re.I)
+
+
+# "A clear garden pond" yazan ana karede sazan suyun üstünde, havada durdu; bu cümleyle suyun içinde yüzdü (28 Aralık). Gökte uçan balinaya, tekneli ya da
+# kıyılı dünyaya yazılmaz.
+YUZER_DURUS = "seen exactly from the side, its body level as if swimming"         # kameraya bakan sazan insan gibi dik çizildi
+SUDA = "Underwater view: the camera and the {0} are below the surface of the water, water surrounds the whole body of the {0}. "
+_SU_DUNYASI = re.compile(r"\b(?:underwater|undersea|water|sea|ocean|lagoon|pond|lake|river|stream|reef|seabed|sea ?floor|coral|kelp|seaweed)\b", re.I)
+_SU_DISI = re.compile(r"\b(?:sky|skies|clouds?|air|space|stars|galaxy|city|streets?|desert|forest|dunes?|boats?|ships?|deck|shore|beach|pier|dock|harbou?r|nets?|hook|market|kitchen|"
+                      r"table|bowl|tank|aquarium|glass|ice|icebergs?|waterfall)\b", re.I)
+
+
+def _suda(kahraman: str) -> str:
+    """Suda yaşayan kahramanın ana karesinde onu suyun içine koyan cümle; dünyası su değilse "". """
+    dunya = " ".join(_cumleler(kahraman)[1:])
+    su_alti = re.search(r"\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|(?:beneath|below|under) the (?:surface|waves|water|sea|ocean))\b", dunya, re.I)
+    return SUDA.format(_ad(kahraman)) if _uzuvsuz(kahraman, _YUZER) and (su_alti or _SU_DUNYASI.search(dunya) and not _SU_DISI.search(dunya)) else ""
+
+
+def uzuvsuz_yaz(metin: str, kahraman: str) -> str:
+    """Balık, balina, yılan kahramanın kare metni: kol ve bacak isteyen sözler çıkar."""
+    if not _uzuvsuz(kahraman):
+        return metin
+    for eski, yeni in ((", shoulders and chest fill the frame and everything below the chest is", " and the front of the body fill the frame and the tail is"),
+                       (", neck and chest fill the frame and everything below the chest is", " and the front of the body fill the frame and the tail is"),
+                       ("the head and shoulders fill the frame and everything below the chest is", "the head fills the frame and the tail is"),
+                       ("the head and neck fill the frame and everything below the chest is", "the head fills the frame and the tail is"),
+                       ("the whole figure fills most of the height of the frame", "the whole body from head to tail fills most of the frame"),
+                       ("body turned toward the action, weight shifting, ", "")):
+        metin = metin.replace(eski, yeni)
+    return re.sub(r",? every limb clearly visible(?: and separate in mid-motion)?|, with the correct number of limbs, each growing from the body", "", metin)
+
+
 def _hayvan(kahraman: str) -> bool:
     obek = _ad_obegi(kahraman)
     return bool(_HAYVAN_ADI & set(re.findall(r"\w+", obek.lower()))) and not _hayvanci(obek)
@@ -1232,7 +1272,8 @@ def nesne_prompt(tarif: str, son: str) -> str:
 
 
 def ikinci_prompt(tarif: str, son: str) -> str:
-    return f"Full-body portrait of {tarif} Standing alone in front of a plain gray wall, the whole body visible. {son}".strip()
+    durus = f"Alone in front of a plain gray wall, {YUZER_DURUS}" if _uzuvsuz(tarif, _YUZER) else "Standing alone in front of a plain gray wall"
+    return f"Full-body portrait of {tarif} {durus}, the whole body visible. {son}".strip()
 
 
 # Bir hayvanın ağzında ya da pençesinde taşıyabileceği eşya. "small" yalnız eşyanın kendisi için: "a tall tower with a small window" küçük değildir.
@@ -1408,9 +1449,9 @@ def ana_prompt(bas: str, ozel: list[str], son: str, nesne: str = "", sira: str =
     # Yavru tilkinin ağzındaki yaprak ana karede sırtına pelerin gibi yapıştı, sonraki sahnelere öyle kopyalandı: elsiz kahramanın eşyası yerde durur
     yerde = (f"{_ad_obegi(nesne_tarifi)[:1].upper()}{_ad_obegi(nesne_tarifi)[1:]} lies on the ground beside the {_ad_obegi(bas).split(' ', 1)[-1]} and does not touch its body."
              if nesne and _yerde_durur(bas, nesne_tarifi) else "")
-    return _makine(" ".join(x for x in (
-        minik_olcek(bas, son), beden, nesne, bas, yerde, "Wide master shot of this single scene: the whole body of the character is visible, "
-        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas)
+    return uzuvsuz_yaz(_makine(" ".join(x for x in (
+        minik_olcek(bas, son), beden, nesne, bas, yerde, _suda(bas).strip(), "Wide master shot of this single scene: the whole body of the character is visible, "
+        f"{'' if tasinan else 'the key object is clearly visible exactly once, '}and the location is recognizable behind it.", ANATOMI, son) if x), bas), bas)
 
 
 def _esya_cekimi(ozel: str, kahraman: str) -> re.Match | None:
@@ -1916,6 +1957,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     while True:
         metin = _makine(" ".join(x for x in (
             one, olcek, beden, _kalabalik_kimligi(kimlik, kimler) if kalabalik else kimlik, ek, *sahne, *ortak, son) if x), bas)
+        metin = uzuvsuz_yaz(metin, bas)
         if melez:
             metin = _tarifteki_beden(metin).replace(", every limb clearly visible and separate in mid-motion", "")
         if yatan:
@@ -2304,7 +2346,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     if yan_metin:
         # "Remove the clock restorer" kadını bırakıp duvardaki saati sildi: insan mesleğiyle değil "person" diye anılır
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
-        durus = "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
+        durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         yan_metin |= {"portre": postlu(YAN_PORTRE.format(_kisa_ad(bas), durus), bool(_insan(bas))), "yer": BOS_YER.format(silinen)}
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}

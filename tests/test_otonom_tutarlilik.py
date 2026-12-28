@@ -2073,6 +2073,26 @@ def test_kaldirilan_cocuk_bir_kez_cizilir(olay, yeni):
     assert k.kaldirdigi_yaz(bas, "He lifts the kitten up to his face.", "the kitten, a small grey kitten.") == "He lifts the kitten up to his face."
 
 
+def test_balik_kahramana_kol_bacak_istenmez():
+    """Sudan sıçrayan sazana insan bacağı ve eli çizildi, havuzdaki sazan suyun üstünde durdu, yan portresi insan gibi dik çıktı."""
+    bas = "A red and white koi carp with long whiskers. A clear garden pond in autumn, smooth stones."
+    ana = k.ana_prompt(bas, ["The koi swims."], "")
+    sahneler = [k.sahne_promptu(bas, f"The koi leaps out of the water. {olcek}", "") for olcek in ("Full-body shot, 35mm lens.", "Waist-up medium shot, 50mm lens.", "Close-up of its face.")]
+    assert "are below the surface of the water, water surrounds the whole body of the carp" in ana
+    for metin in (ana, *sahneler):
+        assert not re.search(r"\blimbs?\b|\bshoulders\b|\bchest\b|weight shifting", metin)
+    assert "the tail is outside the frame" in sahneler[1] and "seen exactly from the side" in k.ikinci_prompt("the koi, a red koi.", "")
+    assert "every limb clearly visible" in k.sahne_promptu("A tall woman in a red coat. A quiet garden.", "She runs. Full-body shot, 35mm lens.", "")
+
+
+@pytest.mark.parametrize("bas, suda", [
+    ("A great white shark. A dark ocean floor with a sunken ship under the waves.", True), ("A dolphin with a scarred back. A blue lagoon with white sand.", True),
+    ("A giant blue whale. A sky of pink clouds above a sleeping city.", False), ("A blue whale. A calm ocean at dawn, a small fishing boat.", False),
+    ("A goldfish with a torn fin. A round glass bowl on a kitchen table.", False), ("A fish seller of fifty. A market by the sea.", False), ("A whale rider, a girl of ten. The ocean.", False)])
+def test_suda_yasayan_yalniz_su_dunyasinda_suya_konur(bas, suda):
+    assert bool(k._suda(bas)) == suda
+
+
 def test_isiyle_anilan_hayvan_sahnede_isiyle_taninir():
     import otonom_kapak as kapak
 
