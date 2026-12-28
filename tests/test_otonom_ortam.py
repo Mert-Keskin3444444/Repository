@@ -245,7 +245,7 @@ def test_iceride_ates_net_firtina_boguk():
 
 def test_kayitlar_serbest_kaynakli_ve_kucuk():
     kat = json.loads((o.DIZIN / "katalog.json").read_text(encoding="utf-8"))
-    assert {k["tur"] for k in kat} == set(o._KELIME)
+    assert {k["tur"] for k in kat} == {*o._KELIME, "araba"}
     for k in kat:
         assert k["lisans"] in o.LISANSLAR and (k["lisans"] == "CC0-1.0" or k["yukleyen"] and "publicdomain" in k["beyan"])      # docs/ses_kutuphanesi.md
         assert re.match(r"https://(opengameart\.org/content|archive\.org/details)/", k["kaynak_url"]) and k["ad"]
@@ -254,7 +254,7 @@ def test_kayitlar_serbest_kaynakli_ve_kucuk():
         s = _stereo(str(o.DIZIN / k["dosya"]))
         orta, yan = _db(s.sum(1) / 2), _db((s[:, 0] - s[:, 1]) / 2)
         assert -30 < yan - orta < 3, k["tur"]             # gerçekten stereo, telefonun tek hoparlöründe de sönmez
-    assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 6e6
+    assert sum(f.stat().st_size for f in o.DIZIN.iterdir()) < 7e6
 
 
 def _ses(sn):
@@ -420,3 +420,29 @@ def test_kare_metninden_cikan_gok_gurultusu_sesten_cikmaz():
         assert _film((yer, eylem), (yer, "He kneels.")) == [["firtina"], []], eylem
     for eylem in ("He runs like lightning.", "His voice is like thunder.", "He pats Thunder on the neck."):
         assert "firtina" not in sum(_film((yer, eylem), (yer, "He kneels.")), []), eylem
+
+
+@pytest.mark.parametrize("yer, eylem, beklenen", [
+    ("Inside a yellow taxi at night.", "He drives along the wet street, streetlights slide past the window.", ["araba"]),
+    ("Inside a moving car, rain on the windshield.", "She looks out of the window.", ["araba", "yagmur"]),
+    ("Inside an old truck.", "Her hands on the steering wheel, the truck rolls forward.", ["araba"]),
+    ("A desert road.", "She sits behind the wheel, the empty road stretches ahead.", ["araba"]),
+    ("Inside a parked car at night.", "He drives his fist into the wheel.", []),
+    ("Inside a garage.", "He sits behind the wheel of a car.", []),
+    ("Inside a moving subway car at night.", "City lights slide past the window.", ["tren"]),
+    ("Inside the dining car of the night train.", "Trees rush past outside.", ["tren"]),
+    ("Inside a toy car.", "A mouse drives across the carpet.", []),
+    ("Inside a car.", "He drives fast, then slams the brakes and gets out.", []),
+    ("On a ship.", "He stands behind the wheel of the ship and steers through the storm.", ["firtina"]),
+    ("A coastal road.", "A red car drives along the cliff.", ["ruzgar"]),                  # araba dışarıdan görülüyor
+])
+def test_giden_arabanin_ici(yer, eylem, beklenen):
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == beklenen
+
+
+def test_giden_araba_sonraki_sahnede_susmaz():
+    taksi = "Inside a yellow taxi with worn leather seats."
+    surer, bakar = (taksi, "He drives down the empty road."), (taksi, "He glances up at the mirror.")
+    assert _film(surer, bakar, (taksi, "He pulls over and climbs out.")) == [["araba"], ["araba"], _film((taksi, "He pulls over and climbs out."), bakar)[0]]
+    assert "araba" not in _film(bakar, surer)[0]                    # araba daha yola çıkmadı
+    assert "araba" not in _film(surer, ("Elsewhere, in a quiet kitchen.", "He sits down."))[1]
