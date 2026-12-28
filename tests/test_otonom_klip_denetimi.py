@@ -88,6 +88,7 @@ def test_kusurlu_klip_bir_kez_baska_tohumla_cizilir_iyisi_kalir(olc):
     assert haber == ["parça 2/3 yeniden çiziliyor, ortasında başka görüntüye atlıyor"]
     assert x.en_iyi(ciz, 9, "parça 3/3") == (["donuk"], "ses9")                      # ikincisi daha kötü: ilki kalır
     assert cagri == [7, 8, 1008, 9, 1009] and x.kalan == 0
+    assert x.ozet() == "klip denetimi: 3 klibe bakıldı, 2 yeniden çizim, 0 sn" and d.Denetim().ozet() == ""
     assert "düzeldi" in x.notlar[0] and x.notlar[1].startswith("DİKKAT: parça 3/3 kusurlu kaldı")
 
 
@@ -106,6 +107,7 @@ def test_ikinci_cizim_ya_da_denetim_duserse_ilk_klip_kalir(olc, monkeypatch, cap
     monkeypatch.setattr(d, "denetle", lambda c: 1 / 0)
     ciz, cagri = olc(["atlama"])
     assert x.en_iyi(ciz, 2, "p")[1] == "ses2" and cagri == [2] and "bakılamadı" in capsys.readouterr().out
+    assert x.ozet().endswith("; 1 bakış çalışmadı (ZeroDivisionError: division by zero)")
     ciz, _ = olc(RuntimeError("ilk çizim"))
     with pytest.raises(RuntimeError, match="ilk çizim"):    # ilk çizimin hatası bugünkü gibi yukarı çıkar
         x.en_iyi(ciz, 3, "p")
@@ -174,12 +176,14 @@ def test_cizim_dongusune_bagli(monkeypatch, tmp_path, capsys):
     assert (yazilan[isler[0]["yol"]] == iyi[:-1]).all() and ses[isler[0]["yol"] + ".ses.wav"] == "ses1001"
     assert (np.asarray(Image.open(son)) == iyi[-1]).all()
     assert bildirim[0].startswith("1/2 Görüntü: parça 1/2 yeniden çiziliyor")
-    assert "[klip_denetimi] NOT: parça 1/2 üretim sırasında yeniden çizildi" in capsys.readouterr().out
+    cikti = capsys.readouterr().out
+    assert "[klip_denetimi] NOT: parça 1/2 üretim sırasında yeniden çizildi" in cikti
+    assert "[klip_denetimi] NOT: klip denetimi: 2 klibe bakıldı, 1 yeniden çizim" in cikti
     monkeypatch.setenv("MERT_KLIP_DENETIMI", "0")
     os.unlink(son)
     cagri.clear()
     k.ciz([{**isler[0], "yol": str(tmp_path / "2.mp4")}], Boru)
-    assert cagri == [(1, "a.png")]
+    assert cagri == [(1, "a.png")] and "NOT:" not in capsys.readouterr().out
 
 
 def test_not_uretim_kaydina_girer(monkeypatch, tmp_path):

@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 import numpy as np
 
@@ -105,14 +106,15 @@ def _yuz_sor(c: np.ndarray) -> bool:
     return r.stdout.strip().endswith("DÖNDÜ")
 
 
-def _kusurlar(c: np.ndarray, sirttan: bool) -> list[str]:
-    """Denetimin kendi hatası klibi bozuk saymaz ve üretimi durdurmaz."""
+def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str]) -> list[str]:
+    """Denetimin kendi hatası klibi bozuk saymaz ve üretimi durdurmaz; hatalar'a eklenir."""
     kusur = []
     for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else []):
         try:
             kusur += bak()
         except Exception as exc:
-            print(f"[klip_denetimi] bakılamadı: {type(exc).__name__}: {exc}", flush=True)
+            hatalar.append(f"{type(exc).__name__}: {exc}")
+            print(f"[klip_denetimi] bakılamadı: {hatalar[-1]}", flush=True)
     return kusur
 
 
@@ -126,13 +128,28 @@ class Denetim:
 
     def __init__(self, bildir=lambda yazi: None):
         self.kalan, self.notlar, self.bildir = EN_COK, [], bildir
+        self.klip, self.sure, self.hatalar = 0, 0.0, []
+
+    def _bak(self, c: np.ndarray, sirttan: bool) -> list[str]:
+        t0 = time.time()
+        kusur = _kusurlar(c, sirttan, self.hatalar)
+        self.sure += time.time() - t0
+        return kusur
+
+    def ozet(self) -> str:
+        """Videonun notlarına her zaman düşen satır: denetimin çalıştığı pod günlüğüne bakmadan görülür. Hiç bakılmadıysa boş."""
+        if not self.klip:
+            return ""
+        return (f"klip denetimi: {self.klip} klibe bakıldı, {EN_COK - self.kalan} yeniden çizim, {self.sure:.0f} sn" +
+                (f"; {len(self.hatalar)} bakış çalışmadı ({self.hatalar[-1][:120]})" if self.hatalar else ""))
 
     def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False):
         """ciz(tohum) -> (kareler, ses). Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
         ilk = ciz(tohum)
         if os.environ.get("MERT_KLIP_DENETIMI", "1") == "0":        # aynı tohumla kıyas koşularında kapatılır
             return ilk
-        kusur = _kusurlar(ilk[0], sirttan)
+        self.klip += 1
+        kusur = self._bak(ilk[0], sirttan)
         if not kusur:
             return ilk
         neden = ", ".join(ADLAR[k] for k in kusur)
@@ -144,7 +161,7 @@ class Denetim:
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
             yeni = ciz(tohum + TOHUM_KAY)
-            yeni_kusur = _kusurlar(yeni[0], sirttan)
+            yeni_kusur = self._bak(yeni[0], sirttan)
         except Exception as exc:
             self.notlar.append(f"DİKKAT: {ad} kusurlu kaldı ({neden}), ikinci çizim düştü: {type(exc).__name__}: {exc}"[:200])
             return ilk

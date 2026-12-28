@@ -315,7 +315,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
         kalan = (time.time() - t0) / len(cizim) * (len(eksik) - n) / 60
         print(f"[otonom_kandinsky] Parça {no + 1}/{len(isler)} tamam", flush=True)
         render.ilerleme_bildir(f"1/2 Görüntü: parça {no + 1}/{len(isler)} bitti" + (f", ~{kalan:.0f} dk kaldı" if kalan >= 1 else ""))
-    for yazi in denetim.notlar:
+    for yazi in filter(None, [*denetim.notlar, denetim.ozet()]):
         print("[klip_denetimi] NOT:", yazi, flush=True)
     return f"yükleme={yukleme:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - t0:.0f}s metinler={'bir kez' if onceden else 'her parçada'} kodlandı"\
            f" çizim ağı {ag['durum']}"
