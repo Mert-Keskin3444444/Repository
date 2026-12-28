@@ -1,5 +1,6 @@
 /**
- * Videonun yazıları: altyazı stili (/altyazi) ve kapak. Stilleri video/otonom_altyazi.py, kapağı video/otonom_kapak.py çizer.
+ * Videonun yazıları: altyazı stili (/altyazi), köşedeki kanal imzası (/imza) ve kapak. İlk ikisini video/otonom_altyazi.py, kapağı
+ * video/otonom_kapak.py çizer.
  *
  * YouTube, Short kapağını ancak video işlendikten SONRA kabul eder; pod o ana kadar kapanmış olur. Bu yüzden kapak buraya
  * gelir, sohbete gönderilir ve 15 dakikalık zamanlayıcı işlenmesi biten videoya takar. Pod açılmaz.
@@ -26,14 +27,56 @@ export const altyaziAdi = (x) => ALTYAZILAR[altyaziMi(x) ? x : "oto"].ad;
 const d = (text, callback_data) => ({ text, callback_data });
 const MENU = [d("⬅ Video Ayarları", "/video_ayar"), d("🏠 Ana Ekran", "/panel")];
 
-/** Stil seçme ekranı. komut: seçimi uygulayan komutun başı ("/altyazi" ya da "/is_altyazi <id>"). */
-export async function altyaziEkrani(o, secili, komut, ust, alt) {
+// ───────── Kanal imzası ─────────
+const IMZA = "wiz_imza"; // yazı; "-" imzasız; kayıt yoksa otonom_altyazi.IMZA
+export const VARSAYILAN_IMZA = "SessizKazanç";
+const IMZA_BOYU = 24;
+const IMZA_ISTEMI = "🏷 KANAL İMZASI";
+/** Yazı tipinde olmayan harf ve altyazı dosyasını bozacak işaret girmez (otonom_altyazi.imza_yaz ile aynı kural, test denetler). */
+export const imzaYaz = (x) => String(x || "").normalize("NFC").replace(/[^0-9A-Za-zÀ-ſ @._&!#+-]+/g, " ").replace(/\s+/g, " ").trim();
+/** İşe yazılacak imza: Mert hiç seçmediyse undefined, imzasız dediyse boş. */
+export const imzaOku = async (env, kvGet) => {
+  const x = await kvGet(env, IMZA);
+  return x === null ? undefined : x === "-" ? "" : imzaYaz(x).slice(0, IMZA_BOYU);
+};
+
+async function imzaEkrani(o, yeni, not = "") {
+  if (yeni !== undefined) await o.env.CHAT_MEMORY.put(IMZA, yeni || "-");
+  const imza = yeni ?? (await imzaOku(o.env, o.a.kvGet)) ?? VARSAYILAN_IMZA;
+  await o.a.tgRender(
+    o.env.TELEGRAM_BOT_TOKEN, o.chatId, o.messageId,
+    `${not ? `${not}\n\n` : ""}🏷 KANAL İMZASI: ${imza || "yok"}\n\nVideonun sağ üst köşesinde küçük ve soluk durur. Bundan sonra eklenen videolarda geçerli.`,
+    { inline_keyboard: [
+      [d("✍️ İmzayı Yaz", "/imza yaz")],
+      [...(imza === VARSAYILAN_IMZA ? [] : [d(`↩️ ${VARSAYILAN_IMZA}`, "/imza varsayilan")]), ...(imza ? [d("🚫 İmzasız", "/imza yok")] : [])],
+      [d("⬅ Altyazı", "/altyazi"), d("🏠 Ana Ekran", "/panel")],
+    ] }
+  );
+}
+
+async function imzaKomutu(o, istek) {
+  if (istek === "yaz") await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `${IMZA_ISTEMI}\nVideonun köşesinde görünecek yazıyı bu mesaja yanıt olarak yaz (en çok ${IMZA_BOYU} harf).`, reply_markup: { force_reply: true, input_field_placeholder: "Örn: @SessizKazanç" } });
+  else await imzaEkrani(o, { yok: "", varsayilan: VARSAYILAN_IMZA }[istek]);
+}
+
+/** İmza isteminin yanıtıysa kaydeder. */
+export async function imzaYaniti(o, istem, metin) {
+  if (!String(istem || "").startsWith(`${IMZA_ISTEMI}\n`) || metin.startsWith("/")) return false;
+  const yeni = imzaYaz(metin);
+  if (!yeni) await imzaEkrani(o, undefined, "⚠️ Bu yazıda çizilebilecek harf yok, imza değişmedi.");
+  else if (yeni.length > IMZA_BOYU) await imzaEkrani(o, undefined, `⚠️ İmza en çok ${IMZA_BOYU} harf olabilir, seninki ${yeni.length}. Değişmedi.`);
+  else await imzaEkrani(o, yeni, "✅ İmza kaydedildi.");
+  return true;
+}
+
+/** Stil seçme ekranı. komut: seçimi uygulayan komutun başı ("/altyazi" ya da "/is_altyazi <id>"). alt: en alttaki düğme satırları. */
+export async function altyaziEkrani(o, secili, komut, ust, ...alt) {
   const tuslar = Object.entries(ALTYAZILAR).map(([k, s]) => d(`${k === secili ? "✅ " : ""}${s.ad}`, `${komut} ${k}`));
   const govde = {
     chat_id: o.chatId,
     text: [ust, "", ...Object.values(ALTYAZILAR).map((s) => `${s.ad}: ${s.ne}`)].join("\n"),
     link_preview_options: { url: ONIZLEME, prefer_large_media: true, show_above_text: true },
-    reply_markup: { inline_keyboard: [...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)), alt] },
+    reply_markup: { inline_keyboard: [...Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2)), ...alt] },
   };
   if (o.messageId) {
     const r = await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "editMessageText", { ...govde, message_id: o.messageId });
@@ -44,11 +87,12 @@ export async function altyaziEkrani(o, secili, komut, ust, alt) {
 
 /** Görünüm komutuysa çalıştırıp true döner. */
 export async function gorunumKomutu(cmd, parts, o) {
+  if (cmd === "/imza") return imzaKomutu(o, String(parts[1] || "").toLowerCase()).then(() => true);
   if (cmd !== "/altyazi") return false;
   const istek = String(parts[1] || "").toLowerCase();
   if (altyaziMi(istek)) await o.env.CHAT_MEMORY.put("wiz_altyazi", istek);
   const secili = altyaziMi(istek) ? istek : (await o.a.sihirbazAyar(o.env)).altyazi;
-  await altyaziEkrani(o, secili, "/altyazi", `🔤 ALTYAZI STİLİ: ${altyaziAdi(secili)}\nBundan sonra eklenen videolarda geçerli. Kuyruktaki bir videonunkini kendi kartından değiştirebilirsin.`, MENU);
+  await altyaziEkrani(o, secili, "/altyazi", `🔤 ALTYAZI STİLİ: ${altyaziAdi(secili)}\nBundan sonra eklenen videolarda geçerli. Kuyruktaki bir videonunkini kendi kartından değiştirebilirsin.`, [d("🏷 Kanal İmzası", "/imza")], MENU);
   return true;
 }
 

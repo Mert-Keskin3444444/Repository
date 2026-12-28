@@ -4,7 +4,7 @@
  * Her ayarın KV anahtarı, seçenekleri ve varsayılanı yalnız VIDEO_AYAR'da yazar; okuma, yazma ve ekranlar oradan çıkar.
  * Yeni ayar eklemek için tabloya bir satır yeter. Listede olmayan değer ne yazılır ne okunur: bozuk kayıt üretime gitmez.
  */
-import { ALTYAZILAR } from "./gorunum.js";
+import { ALTYAZILAR, imzaOku } from "./gorunum.js";
 import { ANA, ciz, dugme, hesap, ortalama, para } from "./panel.js";
 import { bosaltTusu, kalanPlanNotu } from "./takvim.js";
 
@@ -63,9 +63,9 @@ function degerBul(alan, ham) {
 /** Yeni video ayarları. Site, asistan, dizi ve oto-fabrika da bunu okur. */
 export async function videoAyari(env, kvGet) {
   const alanlar = acikAyarlar();
-  const degerler = await Promise.all(alanlar.map(([, t]) => kvGet(env, t.kv)));
+  const [imza, ...degerler] = await Promise.all([imzaOku(env, kvGet), ...alanlar.map(([, t]) => kvGet(env, t.kv))]);
   const a = Object.fromEntries(alanlar.map(([k, t], i) => [k, degerBul(k, degerler[i]) || t.varsayilan]));
-  return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN) };
+  return { ...a, sure: Number(a.sure), sahne: Math.ceil(Number(a.sure) / PARCA_SN), ...(imza === undefined ? {} : { imza }) };
 }
 
 /** Kaydeder ve yeni ayarları döndürür. KV'den yeniden okunmaz: başka bölgenin eski kopyası ekranda görünmesin. */

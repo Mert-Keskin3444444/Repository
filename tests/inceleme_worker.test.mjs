@@ -55,11 +55,12 @@ test("üretim notlarından kesin kusurlar okunur, düzelen ve teknik olanlar ayr
     "parça 2/6 üretim sırasında yeniden çizildi (renkler patlıyor), düzeldi",
     "parça 6/6 üretim sırasında yeniden çizildi (ortasında başka görüntüye atlıyor), kalan kusur: görüntü hiç kıpırdamıyor",
     "UYARI: yazılı kapak üretilemedi: OSError: x",
+    "DİKKAT: yüz, hareket ve doku adımları bırakıldı, görüntü onlarsız yeniden büyütüldü (ESRGAN+RIFE 720p: görüntü 2 sn)",
     "1080x1920 60 fps 30.0 sn",
     "klip denetimi: 6 klibe bakıldı, 2 yeniden çizim, 5 sn",
   ]);
   assert.deepEqual(k, { gorunum: [5], fazla_kisi: [2], el: [5], donen: [1, 3], donuk: [4, 6] });
-  assert.deepEqual(teknik, ["yazılı kapak üretilemedi: OSError: x"]);
+  assert.deepEqual(teknik, ["yazılı kapak üretilemedi", "yüz, hareket ve doku adımları bırakıldı, görüntü onlarsız yeniden büyütüldü"]);
   assert.deepEqual(nottanKusur(undefined), { k: {}, teknik: [] });
 });
 
