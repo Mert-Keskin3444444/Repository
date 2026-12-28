@@ -233,7 +233,7 @@ test("senaryo yazılamazsa kuyruğa girmez, Tekrar Dene aynı isteği sürdürü
   const k = b.dugmeler().find((d) => d.startsWith("/asistan_yap")).split(" ")[1];
   const { kimlik, ...saklanan } = b.json(`asistan_is:${k}`);
   assert.ok(kimlik);
-  assert.deepEqual(saklanan, { is: "video_ekle", konu: "Kayıp kedi", tarz: "", sure: 20, kalite: "4K60", istek: "kayıp kedi videosu ekle 20 saniye 4k" });
+  assert.deepEqual(saklanan, { is: "video_ekle", konu: "Kayıp kedi", tarz: "", sure: 20, kalite: "4K60", istek: "kayıp kedi videosu ekle 20 saniye 4k", onceki: "" });
 });
 
 test("internetten okunan metin iş başlatamaz: aynı mesajdaki işler düğmeye döner", async () => {
@@ -597,6 +597,20 @@ test("kaç sahne istediği sayıdan ya da sıra numarasından anlaşılır, baş
     ["1 sahnede çöl var 2 sahnede robot", 2], ["dört sahnelik olsun", 4], ["iki sahne yeter", 2], ["8 sahne olsun", 8], ["her sahne 5 saniye olsun, 3 sahne", 3],
     ["her sahne 4K olsun", 0], ["sahne 60 fps olsun", 0], ["son sahne 10 yaşındaki çocuk koşsun", 0], ["sahne 3 kişilik", 0], ["son iki sahne karanlık olsun", 0], ["ilk 2 sahnede yağmur yağsın", 0], ["ikinci sahne karanlık olsun", 0], ["tek sahne", 0], ["", 0],
   ]) assert.equal(yazilanSahne(yazi), n, yazi);
+});
+
+test("birkaç mesaja bölünen fikir senariste Mert'in kendi sözleriyle gider; önceki videonun sözleri ve yapay zekânın özeti karışmaz", async () => {
+  const video = (konu) => yap({ is: "video_ekle", konu });
+  const b = kur({ senaryo: paket(3), yanitlar: [video("Robot"), "Anlat bakalım, dinliyorum.", video("Balıkçı ve onu kurtaran denizkızı")] });
+  b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+  b.env.ORTAK = nesneTaklit(OrtakDeger, b.env);
+  for (const yazi of ["çölde yürüyen paslı robot videosu yap", "aklımda beyaz sakallı bi balıkçı var", "fırtınada denize açılıyo tekne devriliyo ama kurtuluyo"]) {
+    await b.yaz(yazi);
+    await b.env.YAZAR.calistir();
+  }
+  const emir = b.kayit.senaryo.filter((x) => x.includes("Bunu iş emrine çevir")).at(-1);
+  assert.match(emir, /"""\nfırtınada denize açılıyo[^"]*"""\n\nBundan önce konuşulan[^:]*: "aklımda beyaz sakallı bi balıkçı var"/);
+  assert.doesNotMatch(emir, /robot|denizkızı/);
 });
 
 test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen videonun konusu DURUM'dadır", async () => {

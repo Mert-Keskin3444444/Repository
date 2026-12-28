@@ -430,7 +430,10 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
   if (ton) ayar.ton = ton;
   if (yerine) ayar.yerine = yerine;
   const asilKonu = is.secim ? secimKonusu(is.konu, is.secim) : dizi ? diziKonusu(is.konu, dizi) : is.konu;
-  const konu = istek ? `${asilKonu}\n\nMert'in özel isteği (mutlaka uygula): ${istek}` : asilKonu;
+  // Dizi ve seçim bölümünün konusu kendi planından gelir; ötekilerde Mert'in yazdığından iş emri çıkarılır (istek.js).
+  const bolum = is.secim || dizi;
+  const konu = istek && bolum ? `${asilKonu}\n\nMert'in özel isteği (mutlaka uygula): ${istek.slice(-BOLUM_ISTEGI)}` : asilKonu;
+  if (istek && !bolum) ayar.istek = istek;
   const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar, butce);
   if (!paket) return null;
   const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
@@ -447,13 +450,15 @@ function aradaDegisen(once, simdi) {
   return Object.fromEntries(alanlar.filter((k) => once[k] !== simdi[k]).map((k) => [k, simdi[k]]));
 }
 
+const ISTEK_HARF = 5000; // Mert'in ilk yazdığı ve sonraki düzeltmeleri
+const BOLUM_ISTEGI = 600;
 /** Senaryoyu yeniden yazar; yeni paket hazır olmadan eski işe dokunmaz. */
 async function yenidenYaz(o, id, istek = "") {
   const is = (await o.a.kuyrukOku(o.env)).find((k) => String(k.id) === String(id));
   if (!is) return isKarti(o, id);
   const sabit = await sabitNotu(o, is);
   if (sabit) return isKarti(o, id, sabit);
-  const tumIstek = [is.istek, istek].filter(Boolean).join(". ").slice(-600);
+  const tumIstek = [is.istek, istek].filter(Boolean).join("\n").slice(-ISTEK_HARF);
   await ciz(o, [`⏳ <b>Senaryo yeniden yazılıyor</b>`, e(kisa(is.baslik || is.konu, 100)), istek ? `🪄 ${e(kisa(istek, 300))}` : null, o.env.YAZIM_NOTU?.trim()], []);
   // "Daha komik olsun" denen senaryo kendi eski hâline benzeyebilir; istek yoksa Mert bambaşkasını bekliyordur.
   const sonuc = await yeniSenaryo(o, is, tumIstek, istek ? { yerine: is.baslik } : {});
@@ -471,13 +476,14 @@ const SON_YAZIM_MS = 40000;
 /**
  * Sıradaki iş iki ya da daha çok ağır kusurla kuyruğa girdiyse, pod almadan hemen önce bir kez daha yazılır. Düğmeye basıldığında modellerin
  * dakikalık hakkı dolu olabiliyor: 3fx2t8g5'in sahnelerini bu yüzden en zayıf model yazdı ve video öyle üretildi. Pod açılana kadar hak
- * tazelenir. Yenisi daha az kusurlu değilse, iş elle değiştirildiyse (elle: başlık, kahraman, "aynı senaryoyu tekrar üret") ya da üretilmeye
+ * tazelenir. Mert'in anlattığı hikâye (emirli) bu kısa sürede yeniden yazılmaz: iş emri çıkarılamaz, istediği ayrıntı sessizce düşerdi.
+ * Yenisi daha az kusurlu değilse, iş elle değiştirildiyse (elle: başlık, kahraman, "aynı senaryoyu tekrar üret") ya da üretilmeye
  * başladıysa eskisi kalır.
  */
 export async function kusurluyuYenile(o, kuyruk) {
   const [is] = kuyruk;
   const yuk = (x) => o.a.kusurYuku({ kusurlar: x.kusurlar || [] });
-  if (!is || is.elle || is.bolumler || is.hazir_video || is.asil_id || yuk(is) < 2) return kuyruk;
+  if (!is || is.elle || is.emirli || is.bolumler || is.hazir_video || is.asil_id || yuk(is) < 2) return kuyruk;
   const anahtar = `son_yazim:${is.id}`;
   const [durum, denendi] = await Promise.all([uretimOku(o), oku(o, anahtar)]);
   if (denendi || uretilenMi(durum, is.id)) return kuyruk;
@@ -894,7 +900,7 @@ export const ALANLAR = {
   aciklama: { ad: "Açıklama", kaynak: "is", alan: "aciklama", sinir: 3000 },
   yorum: { ad: "İlk yorum", kaynak: "is", alan: "ilk_yorum", sinir: 500 },
   kapak: { ad: "Kapak yazısı", kaynak: "is", alan: "kapak", sinir: 40, ornek: "2-4 kelime en iyisi" },
-  istek: { ad: "Senaryo isteği", kaynak: "istek", sinir: 500, ornek: "Örn: daha komik olsun, finalde robot dans etsin" },
+  istek: { ad: "Senaryo isteği", kaynak: "istek", sinir: 3000, ornek: "Örn: daha komik olsun, finalde robot dans etsin" },
   ytbaslik: { ad: "Video başlığı", kaynak: "yt", alan: "title", sinir: 100 },
   ytaciklama: { ad: "Video açıklaması", kaynak: "yt", alan: "description", sinir: 4500 },
 };
