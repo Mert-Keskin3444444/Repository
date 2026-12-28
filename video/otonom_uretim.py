@@ -760,7 +760,11 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
     kesmeler = [x * yer.uzatma for x in kesme_anlari(k.prompt, k.parca)]
     basa_don = h > w and not k.bolum and yer.kuyruk <= 0
     notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik, basa_don))
-    kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
+    try:
+        kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
+    except Exception as exc:            # yazısı eksik video, bir saatte çizilip hiç çıkmayan videodan iyidir
+        kelimeler = []
+        notlar.append(f"UYARI: altyazı yazılamadı ({type(exc).__name__}: {str(exc)[:120]})")
     altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure, ass, k.stil, k.renk, dil, k.abone, k.yorum)
     notlar.append(f"altyazı: {k.stil}")
     ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h), basa_don)
