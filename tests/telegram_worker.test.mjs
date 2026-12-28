@@ -7,6 +7,7 @@ import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import(process.env.WORKER_JS || "../video/telegram/cloudflare_worker.js");
 const { ornekHikaye } = await import("../video/telegram/ornek.js");
+const { vekilleriUnut } = await import("../video/telegram/model.js");
 const ID = "42";
 const ANAHTAR = createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": ANAHTAR };
@@ -3025,6 +3026,22 @@ test("üslup kusuru havuzda yarım sayılır: beylik açılış ve başlık gire
   assert.equal(uslup.liste.length, 1, uslup.son);
   assert.equal(uslup.liste[0].paket.kusurlar.length, 2);
   assert.equal((await calistir((p) => (p.sahneler[2].seslendirme = "Kapı durdu."))).liste.length, 0);
+});
+
+test("Groq modellerinin hepsi kaldırılsa bile senaryo yazılır: yerine geçen model izde görünür", async () => {
+  const b = kur({ groq: () => paket(3) });
+  const asil = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/openai/v1/models")) return Response.json({ data: [{ id: "moonshotai/kimi-k3" }, { id: "whisper-large-v3" }] });
+    const g = String(url).includes("groq.com") && JSON.parse(init.body);
+    if (g && !g.model.startsWith("moonshotai/")) return Response.json({ error: { message: `The model \`${g.model}\` does not exist or you do not have access to it.`, code: "model_not_found" } }, { status: 404 });
+    return asil(url, init);
+  };
+  await b.dokun("/uret kapı");
+  const [is] = b.kuyruk();
+  assert.equal(is.sahne_promptlari.length, 3);
+  assert.match(is.ai_izi, /gpt-oss-120b→kimi-k3 \d+\.\dsn tamam/);
+  vekilleriUnut();
 });
 
 test("tarifi yazılmamış ikinci kişi tek başına ağır kusurdur: havuza girmez, kuyruktaki pod almadan önce yeniden yazılır", async () => {

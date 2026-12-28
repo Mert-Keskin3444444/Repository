@@ -21,11 +21,11 @@ import {
 } from "./konusma.js";
 import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
+import { cfSor, groqSor } from "./model.js";
 import { ornekHikaye } from "./ornek.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
 import { agDiskleri, EN_AZ_BELLEK_GB, gpuFiyatlari, podDurdur, podListesi, podSil, podSurdur, runpodHesap, yeniPodOlustur } from "./runpod.js";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
 const AI_BUTCE_MS = 24000;
 const PARCA_SN = 5;
@@ -247,31 +247,26 @@ const uyu = (ms) => new Promise((r) => setTimeout(r, ms));
 // yoksa iş kuyruğa girer ama ekranda "yazılıyor" kalırdı. Sayaç yalnız yazarda vardır.
 const DIS_ISTEK_SINIRI = 40;
 async function modelCagir(env, govde, ms) {
-  if (env.DIS_ISTEK) env.DIS_ISTEK.n++;
   if (!govde.model.startsWith("@cf/")) {
-    const r = await fetch(GROQ_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(ms),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: JSON.stringify(govde),
-    });
-    const d = await r.json();
+    const { r, d, vekil } = await groqSor(env, govde, ms);
     // "/saglik" herkese açık: iletideki hesap numarası değil, yalnız dolan hak ("(TPD): Limit 200000, Used 199000") yazılır.
     const neden = r.ok === false ? String(d?.error?.message || "").match(/\([A-Z]{3,5}\): Limit \d+(?:, Used \d+)?(?:, Requested \d+)?/)?.[0] || String(d?.error?.code || "").slice(0, 40) : "";
     // qwen'in dakikalık yanıt hakkı 1000 token (OTPM): ondan uzun istek beklemekle geçmez, canlı hazırlık iki kez 60 sn boşuna bekledi.
     const [sinir, istenen] = [/Limit (\d+)/, /Requested (\d+)/].map((k) => Number(neden.match(k)?.[1]) || 0);
-    return { metin: d?.choices?.[0]?.message?.content, hata: r.ok === false ? `${r.status} ${neden}`.trim() : "", dolu: r.status === 429 && !(sinir && istenen > sinir), bekle: Number(r.headers?.get?.("retry-after")) || 0 };
+    return { metin: d?.choices?.[0]?.message?.content, vekil, hata: r.ok === false ? `${r.status} ${neden}`.trim() : "", dolu: r.status === 429 && !(sinir && istenen > sinir), bekle: Number(r.headers?.get?.("retry-after")) || 0 };
   }
   const { model, messages, temperature, max_tokens, response_format } = govde;
-  const cevap = env.AI.run(model, model === CF_120B
+  if (env.DIS_ISTEK) env.DIS_ISTEK.n++;
+  const cevap = cfSor(env, model, model === CF_120B
     ? { messages, temperature, max_tokens: 12000 }
-    : { messages, temperature, response_format, max_completion_tokens: max_tokens, chat_template_kwargs: { enable_thinking: false } });
+    : { messages, temperature, response_format, max_completion_tokens: max_tokens, chat_template_kwargs: { enable_thinking: false } },
+  { messages, temperature, max_tokens });
   let sayac;
   const sure = new Promise((_, red) => { sayac = setTimeout(() => red(Object.assign(new Error("süre"), { name: "TimeoutError" })), ms); });
-  const d = await Promise.race([cevap, sure]).finally(() => clearTimeout(sayac));
+  const { d, vekil } = await Promise.race([cevap, sure]).finally(() => clearTimeout(sayac));
   // Modele göre üç ayrı yanıt biçimi var; düz metin JSON'un çevresine çit ya da açıklama koyabiliyor.
   const metin = d?.choices?.[0]?.message?.content ?? d?.response ?? d?.output?.flatMap((x) => (x?.type === "message" ? x.content || [] : [])).map((x) => x?.text || "").join("");
-  return { metin: typeof metin === "string" ? metin.slice(metin.indexOf("{"), metin.lastIndexOf("}") + 1) : JSON.stringify(metin ?? null), harcanan: d?.usage?.completion_tokens };
+  return { metin: typeof metin === "string" ? metin.slice(metin.indexOf("{"), metin.lastIndexOf("}") + 1) : JSON.stringify(metin ?? null), vekil, harcanan: d?.usage?.completion_tokens };
 }
 // Groq'tan JSON ister; model/süre hatasında sıradakine geçer, toplam bütçeyi aşmaz.
 async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7, gecerli = Boolean, butce = AI_BUTCE_MS, modeller = YARDIMCI_MODELLER, iz = [], basaran = () => {} } = {}) {
@@ -286,9 +281,10 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
     const kalan = bitis - Date.now();
     if (kalan < 2000 || env.DIS_ISTEK?.n >= DIS_ISTEK_SINIRI) break;
     const bas = Date.now();
-    const yaz = (sonuc) => iz.push(`${model.split("/").at(-1)} ${((Date.now() - bas) / 1000).toFixed(1)}sn ${sonuc}`);
+    let yazan = model;
+    const yaz = (sonuc) => iz.push(`${yazan.split("/").at(-1)} ${((Date.now() - bas) / 1000).toFixed(1)}sn ${sonuc}`);
     try {
-      const { metin, hata, dolu, bekle, harcanan } = await modelCagir(env, {
+      const { metin, hata, dolu, bekle, harcanan, vekil } = await modelCagir(env, {
         model,
         messages: [
           { role: "system", content: system },
@@ -301,6 +297,7 @@ async function groqJson(env, system, user, { maxTokens = 3000, temperature = 0.7
         reasoning_effort: model.startsWith("qwen/") ? "none" : "low",
         // Cloudflare yavaşladığı gün, beklemeye tahammülü olmayan işte sıradaki modele de süre kalsın.
       }, Math.min(sabirli ? 150000 : 14000, model.startsWith("@cf/") && sira.length && !sabirli ? kalan * 0.6 : kalan));
+      if (vekil) yazan = `${model}→${vekil.split("/").at(-1)}`;
       // Groq aynı isteği ikinci sayışta daha büyük buluyor: canlıda 4 sn beklenip 37 token'la yine reddedildi, görüntüyü yedek model yazdı.
       if (dolu && sabirli && (beklenen[model] || 0) < 2 && bekle <= 65 && kalan > 70000) {
         beklenen[model] = (beklenen[model] || 0) + 1;
@@ -996,7 +993,7 @@ const kahramanAdlari = (tarif) => {
 const kendiIsi = (sahne, tarif) => kahramanAdlari(tarif).some((ad) => new RegExp(`\\b${ad}\\b`, "i").test(sahne));
 const kahramansiz = (sahne, tarif) => !kendiIsi(sahne, tarif) && ![INSAN, KISI, MESLEK, ...(COGUL.test(tarifBasi(tarif)) ? [ONLAR] : [])].some((r) => r.test(sahne));
 // Hikâyenin ikinci kişisi tarif edilmeyince her sahnede başka biri çizilir (0sv9t17v: dört sahnede üç ayrı çocuk) ya da hiç çizilmez
-// (3fx2t8g5: "the boy" köprüden geçerken yerinde kahraman var). 39 gerçek pakette bu kusur yalnız bu ikisinde çıktı.
+// (3fx2t8g5: "the boy" köprüden geçerken yerinde kahraman var). 13 gerçek senaryoda bu kusur yalnız bu ikisinde çıktı.
 const TARIFSIZ_KISI = "ikinci kişi var ama ikinci alanında tarifi yok";
 const COCUK = /\b(?:boy|girl|child|kid|toddler|son|daughter)\b/i;
 const KADIN = /\b(?:woman|mother|grandmother|wife|lady)\b/i;
@@ -4099,31 +4096,23 @@ async function runSelfEvolution(env, requestText, otomatikBirlestir = true) {
       }
     }
     const snippet = content.slice(winStart, winStart + 16000);
-    const patchRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      signal: AbortSignal.timeout(20000),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        messages: [
-          {
-            role: "system",
-            content:
-              "Sen kıdemli bir Cloudflare Worker mühendisisin. Kullanıcının isteğine göre verilen JavaScript kodunda TEK bir cerrahi find/replace yaması üret. " +
-              'SADECE geçerli tek bir JSON objesi döndür: {"summary":"kısa Türkçe özet","find":"dosyada BİREBİR geçen benzersiz kod bloğu","replace":"yeni kod bloğu"}',
-          },
-          {
-            role: "user",
-            content: `İstek: "${requestText}"\n\nKod (ilk bölüm):\n\`\`\`js\n${snippet}\n\`\`\``,
-          },
-        ],
-        temperature: 0.1,
-        max_tokens: 900,
-      }),
-    }).then((r) => r.json());
+    const { d: patchRes } = await groqSor(env, {
+      model: "openai/gpt-oss-120b",
+      messages: [
+        {
+          role: "system",
+          content:
+            "Sen kıdemli bir Cloudflare Worker mühendisisin. Kullanıcının isteğine göre verilen JavaScript kodunda TEK bir cerrahi find/replace yaması üret. " +
+            'SADECE geçerli tek bir JSON objesi döndür: {"summary":"kısa Türkçe özet","find":"dosyada BİREBİR geçen benzersiz kod bloğu","replace":"yeni kod bloğu"}',
+        },
+        {
+          role: "user",
+          content: `İstek: "${requestText}"\n\nKod (ilk bölüm):\n\`\`\`js\n${snippet}\n\`\`\``,
+        },
+      ],
+      temperature: 0.1,
+      max_tokens: 900,
+    }, 20000);
 
     const raw = patchRes?.choices?.[0]?.message?.content?.trim() || "";
     const jm = raw.match(/\{[\s\S]*\}/);
@@ -4393,22 +4382,13 @@ async function askGroq(env, userText, history) {
 
   for (const model of ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]) {
     try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        signal: AbortSignal.timeout(12000), // yanıt gelmezse sıradaki modele geçilsin
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${env.GROQ_API_KEY}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          reasoning_effort: model.startsWith("qwen/") ? "none" : "low", // düşünme metni cevaba (yorum taslağına) karışmasın
-          temperature: 0.7,
-          max_tokens: 700,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
+      const { d: data } = await groqSor(env, {
+        model,
+        messages,
+        reasoning_effort: model.startsWith("qwen/") ? "none" : "low", // düşünme metni cevaba (yorum taslağına) karışmasın
+        temperature: 0.7,
+        max_tokens: 700,
+      }, 12000); // yanıt gelmezse sıradaki modele geçilsin
       const txt = data?.choices?.[0]?.message?.content?.trim();
       if (txt) return txt;
     } catch {
@@ -4615,8 +4595,8 @@ async function analyzeTelegramPhoto(env, fileId, captionText, chatId = null) {
 
   if (env.AI) {
     const imgDataUrl = `data:image/jpeg;base64,${b64}`;
-    // 1) OpenAI-uyumlu messages formatı (Llama 4 Scout & Mistral Small 3.1)
-    for (const model of ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"]) {
+    // 1) OpenAI-uyumlu messages formatı. Eski ikisi kaldırılırsa Gemma görseli de okur.
+    for (const model of ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct", CF_GEMMA]) {
       const payload = {
         messages: [
           {
