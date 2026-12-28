@@ -206,6 +206,39 @@ test("yama ucu günlük hakkı aşmaz; Groq doluysa Cloudflare'e geçer", async 
   assert.equal((await (await b.uc("yama", { mesajlar: [] })).json()).hata, "günlük hak doldu");
 });
 
+test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun hakkından yemez, yanıtsız istek sayılmaz", async () => {
+  let kapali = true;
+  const modeller = [];
+  const b = kur({}, (url, govde) => {
+    if (!url.includes("groq.com")) return null;
+    modeller.push(govde.model);
+    return kapali ? Response.json({ error: { message: "rate limit" } }, { status: 429 }) : Response.json({ choices: [{ message: { content: "yama" } }] });
+  });
+  const gun = new Date().toISOString().slice(0, 10), yama = async (x) => (await b.uc("yama", { mesajlar: [], ...x })).json();
+  assert.match((await yama()).hata, /rate limit/);
+  assert.equal(b.store.has(`onarim_yz:${gun}`), false);
+  kapali = false;
+  b.store.set(`onarim_yz:${gun}`, "12");
+  assert.equal((await yama({ kendi: true })).dolu, true);
+  assert.equal((await yama()).metin, "yama");
+  assert.equal(b.store.get(`onarim_yz:${gun}`), "13");
+  assert.equal((await yama({ olcum: true })).model, "groq gpt-oss-20b");
+  assert.deepEqual([b.store.get(`onarim_yz:${gun}`), b.store.get(`onarim_olcum:${gun}`), modeller.at(-1)], ["13", "1", "openai/gpt-oss-20b"]);
+});
+
+test("günün hakkı bitince bekleyen iş Mert'e bir kez yazılır, sırada kalır", async () => {
+  const b = kur(calisan);
+  await b.yaz("/gelistir yapılacaklar listesi ekle");
+  const { imza } = b.defter()[0], once = b.tg.length;
+  for (let i = 0; i < 2; i++) {
+    await b.uc("sonuc", { imza, durum: "deneniyor" });
+    await b.uc("sonuc", { imza, durum: "yeni", not: "Yapay zekâ yanıt vermedi.", dolu: true });
+  }
+  assert.equal(b.tg.length, once + 1);
+  assert.match(b.son().text, /sırada bekliyor[\s\S]*yapılacaklar listesi ekle[\s\S]*03\.00/);
+  assert.equal(b.defter()[0].durum, "yeni");
+});
+
 test("yeni özellik isteği düğmeden ve mesaja yanıttan deftere girer", async () => {
   const b = kur(calisan);
   await b.dokun("/gelistir");
