@@ -184,8 +184,8 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
 /** Yamalı bot, yamasız botun yaptığı her işi yapmaya devam etmeli: hatayı "işi atlayarak" kapatan yama geçmez. */
 export const eksikIs = (once, sonra) => eksilt(once, sonra);
 
-// Hata yamasında kuyruk ve plan yazımı serbesttir: hatanın yarıda kestiği iş şimdi tamamlanıyordur, yeni yazma satırı ise kapıdan geçemez.
-const RISKLI = { hata: /^anahtar:|^dis:(?!GET)\S+ \S*runpod|^kv:(?:oto|yt_|anahtar|onarim)/, istek: /^anahtar:|^dis:(?!GET)|^kv:(?!ozellik_)/ };
+// Hata yamasında kuyruk, plan ve otopilotun günlük sayacı serbesttir: hatanın yarıda kestiği iş şimdi tamamlanıyordur, yeni yazma satırı ise kapıdan geçemez.
+const RISKLI = { hata: /^anahtar:|^dis:(?!GET)\S+ \S*runpod|^kv:(?:oto(?!pilot_gun)|yt_|anahtar|onarim)/, istek: /^anahtar:|^dis:(?!GET)|^kv:(?!ozellik_)/ };
 /** Eskiden yapılmayan tehlikeli iş: RunPod'a emir, ana kayda yazma, anahtarın görünmesi. */
 export const fazlaIs = (once, sonra, tur) => eksilt(sonra, once).filter((x) => RISKLI[tur].test(x));
 
