@@ -267,3 +267,14 @@ def test_ic_mekandaki_yagmur_klipte_de_pencerenin_disinda():
 
 def test_biyigin_iki_yazimi_da_yuzdur():
     assert all(oh._YUZUN.search(f"a thin {x}") for x in ("mustache", "moustache"))
+
+
+def test_merdiveni_cikanin_onunde_kamera_geri_gitmez():
+    """İlk karede merdiven yandan görünür: "moving in front of him" klipte kişiyi kameraya çevirirdi."""
+    son = " Full-body tracking shot, 35mm lens, eye-level, moving in front of him at running speed. Film look."
+    bas = "A young courier in his twenties, wearing an orange jacket. A dark alley with stone stairs. "
+    s = [bas + "He runs up the stone stairs, boots striking each step." + son, bas + "He runs along the wet alley, boots striking the stones." + son,
+         bas + "He sits down on the lowest step and wipes his face. Full-body shot. Film look."]
+    m = oh.hareket_metni(s)
+    assert "moving up beside him at running speed" in m[s[0]] and "in front of him" not in m[s[0]]
+    assert "moving in front of him at running speed" in m[s[1]]
