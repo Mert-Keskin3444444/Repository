@@ -4,7 +4,7 @@
  */
 
 import { arsivIstegi } from "./arsiv.js";
-import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu } from "./onarim.js";
+import { GELISTIR_ISTEMI, onarimIstegi, onarimKomutu, onarimNobeti } from "./onarim.js";
 import { gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./kaset.js";
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi } from "./panel.js";
@@ -25,6 +25,7 @@ import { onizlemeKomutu } from "./onizleme.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici } from "./gorunum.js";
 import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { cfSor, groqSor } from "./model.js";
+import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, ytOturum } from "./anahtar.js";
 import { menuKomutu } from "./menu.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
@@ -3016,6 +3017,8 @@ const panelOrtami = (env, chatId, messageId = null) => ({
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
+  // Yarıda kesilen iş unutulmasın. Yazar (YAZIM_NOTU) kesilen yazımı kendisi baştan alır.
+  if ((TEK_SEFERLIK.test(cmdText) || POD_ACAN.test(cmdText)) && !env.IZLENEN && !env.YAZIM_NOTU) return izle(env, cmdText.trim(), () => runCommand(cmdText, { ...env, IZLENEN: true }, chatId, messageId));
   const parts = cmdText.trim().split(/\s+/);
   const cmd = parts[0].toLowerCase().split("@")[0];
   const podId = parts[1] || "";
@@ -3036,6 +3039,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await takvimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await yarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
   if (cmd === "/yeni_pod") {
     const wanted = ["A40", "RTX 4090", "RTX A6000", "L40S", "A100 PCIe", "H100"];
@@ -4258,6 +4262,7 @@ function detectNaturalIntent(text) {
   if (kapanma && !/\b(video|uret|konu|senaryo|kuyru|yayin)/.test(t)) return `/kapanma ${sure === null ? "" : `${sure} sn`}`.trim();
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
   if (t === "kuyruk") return "/uret_liste";
+  if (/^(biz |en son )?ner(e)?de (kal(dik|din|mistik|mistin)|biraktik)$/.test(t)) return "/nerede";
   if (/^(rastgele|rasgele)( bir)?( (video|konu))?( (sec|uret|yap|olustur))?$/.test(t)) return "/uret_rastgele";
   if (/^(youtube|yayin|yayinlar)$/.test(t)) return "/kat_yt";
   if (t === "kuyrugu temizle") return "/uret_temizle";
@@ -5022,6 +5027,8 @@ export default {
     }
     // Para güvenliği yukarıda bitti; rapor ve hatırlatmalar ondan sonra.
     await panelZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID), liste ? liste.bakiye : null, liste ? (await uretimPodlari(env, liste.pods)).length : null).catch(yakala);
+    await yarimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
+    await onarimNobeti(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await filmZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await kapakZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);
     await secimZamanlayici(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(yakala);

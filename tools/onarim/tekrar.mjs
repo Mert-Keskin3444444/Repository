@@ -1,0 +1,129 @@
+// Kaseti oynatır: canlıda çıkan hatayı aynı kayıt ve aynı dış yanıtlarla yeniden kurar. Ağa çıkmaz, anahtar görmez.
+// Kullanım: node tekrar.mjs <video/telegram klasörü> <kaset.json> <çıktı.json> [tohum]
+// Yapay zekânın yazdığı kod burada çalışır: onar.mjs bu dosyayı ayrı süreçte, anahtarsız ortamla ve süre sınırıyla açar.
+import { createHash, createHmac } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+Error.stackTraceLimit = 40;
+const [klasor, kasetYolu, cikti, tohum = "1"] = process.argv.slice(2);
+const kaset = JSON.parse(readFileSync(kasetYolu, "utf8"));
+const modul = (ad) => import(pathToFileURL(resolve(klasor, ad)).href);
+const { ekranKusuru } = await modul("onarim.js");
+const { hataYeri } = await modul("kaset.js");
+const { default: worker, SenaryoYazari } = await modul("cloudflare_worker.js");
+
+// ── Saat, rastgelelik ve bekleme ──
+const AsilTarih = Date, bas = AsilTarih.now();
+globalThis.Date = class extends AsilTarih {
+  constructor(...a) {
+    super(...(a.length ? a : [Date.now()]));
+  }
+  static now() {
+    return (kaset.ts || bas) + (AsilTarih.now() - bas);
+  }
+};
+let r = Number(tohum) >>> 0;
+Math.random = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+const asilBekle = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...a) => asilBekle(f, Math.min(ms || 0, 3), ...a);
+
+// ── Dış dünya ──
+const BOT = "1:T", POD = "K";
+const mesajlar = [], etkiler = [], hatalar = [];
+const reddi = kaset.hata?.ad === "TelegramReddi" ? String(kaset.hata.mesaj).replace(/^Telegram: /, "") : "Bad Request: can't parse entities";
+function telegram(metod, veri) {
+  if (metod.startsWith("get")) return { ok: true, result: metod === "getWebhookInfo" ? { url: "https://w/" } : {} };
+  const kusur = "text" in veri ? ekranKusuru(veri) : "";
+  // Reddedilen mesaj yapılmış iş değildir: biçimsiz yeniden denemesi ayrıca sayılır.
+  if (!kusur || kusur.startsWith("metinde")) etkiler.push(`tg:${metod}`);
+  if (!("text" in veri)) return { ok: true, result: { message_id: 900 } };
+  mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur });
+  // Telegram "undefined" yazan ekranı kabul eder: canlıda deftere girmez, yalnız taramada aranır.
+  if (kusur.startsWith("metinde") && (kaset.tara || kaset.hata?.ad === "EkranKusuru")) {
+    const h = Object.assign(new Error(kusur), { name: "EkranKusuru" });
+    hatalar.push({ imza: createHash("sha1").update(kusur + hataYeri(h)).digest("hex").slice(0, 10), ad: h.name, mesaj: kusur, islev: hataYeri(h), yigin: h.stack });
+  }
+  return kusur && !kusur.startsWith("metinde") ? { ok: false, error_code: 400, description: reddi } : { ok: true, result: { message_id: 900 } };
+}
+const kalan = [...(kaset.ag || [])], verilen = [];
+const yolu = (u) => String(u).split("?")[0];
+function disYanit(url, metot) {
+  const uyan = (liste, tam) => liste.findIndex((x) => x.metot === metot && (tam ? x.url === url : yolu(x.url) === yolu(url)));
+  for (const tam of [true, false]) {
+    const i = uyan(kalan, tam);
+    if (i >= 0) {
+      const [x] = kalan.splice(i, 1);
+      verilen.push(x);
+      return x;
+    }
+  }
+  return verilen.findLast((x) => x.metot === metot && yolu(x.url) === yolu(url));
+}
+globalThis.fetch = async (istek, ek = {}) => {
+  const url = String(istek?.url || istek), metot = ek.method || istek?.method || "GET";
+  const tg = url.match(/api\.telegram\.org\/bot[^/]+\/(\w+)/);
+  if (tg) return Response.json(telegram(tg[1], JSON.parse(ek.body || "{}")));
+  if (metot !== "GET") etkiler.push(`dis:${metot} ${yolu(url)}`);
+  const x = disYanit(url, metot);
+  if (!x || x.kopuk) throw new TypeError(x?.kopuk || "fetch failed");
+  return new Response([101, 204, 205, 304].includes(x.durum) ? null : x.govde ?? "", { status: x.durum || 200 });
+};
+const yz = [...(kaset.ai || [])];
+const depo = new Map(Object.entries(kaset.kv || {}).filter(([, v]) => v !== null));
+const kisi = kaset.veri?.callback_query?.from?.id || kaset.veri?.message?.from?.id || 42;
+const env = {
+  TELEGRAM_BOT_TOKEN: BOT, TELEGRAM_USER_ID: String(kisi), RUNPOD_API_KEY: POD, GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c", SURUM: "deneme",
+  ...Object.fromEntries(Object.entries(kaset.ek || {}).filter(([, v]) => v !== undefined)),
+  CHAT_MEMORY: {
+    get: async (ad, tur) => {
+      const v = depo.get(ad) ?? null;
+      return v !== null && (tur?.type || tur) === "json" ? JSON.parse(v) : v;
+    },
+    put: async (ad, deger) => {
+      depo.set(ad, String(deger));
+      if (ad.startsWith("hata_kaset:")) hatalar.push(JSON.parse(deger).hata);
+      else if (ad !== "hata_defteri") etkiler.push(`kv:${ad.replace(/\d+/g, "#")}`);
+    },
+    list: async ({ prefix = "" } = {}) => ({ keys: [...depo.keys()].filter((ad) => ad.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+    delete: async (ad) => {
+      depo.delete(ad);
+      etkiler.push(`kv:${ad.replace(/\d+/g, "#")}`);
+    },
+  },
+  AI: {
+    models: async () => [],
+    run: async (model) => {
+      const i = yz.findIndex((x) => x.model === model);
+      if (i < 0) throw new Error("AI yok");
+      return yz.splice(i, 1)[0].yanit;
+    },
+  },
+};
+
+// ── Oynatma ──
+async function oynat() {
+  if (kaset.tur === "zaman") return worker.scheduled({}, env);
+  if (kaset.tur === "yazar") {
+    const kayit = new Map([["is", { update: kaset.veri, deneme: 0, ts: Date.now() }]]);
+    const storage = { get: async (k) => structuredClone(kayit.get(k)), put: async (k, v) => void kayit.set(k, structuredClone(v)), delete: async (k) => kayit.delete(k), setAlarm: async () => {} };
+    return new SenaryoYazari({ storage }, env).alarm();
+  }
+  const bitecek = [];
+  const ctx = { waitUntil: (p) => bitecek.push(p) };
+  const sir = createHmac("sha256", BOT).update("mert-engine-webhook-v1").digest("hex");
+  const istek = {
+    kuyruk: () => ["/kuyruk_api", { headers: { "x-mert-key": POD } }],
+    bildirim: (veri) => ["/kuyruk_api/done", { method: "POST", headers: { "x-mert-key": POD }, body: JSON.stringify(veri) }],
+  }[kaset.tur] || ((veri) => ["/", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": sir }, body: JSON.stringify(veri) }]);
+  // Dizi verilirse adımlar aynı kayıtla sırayla yapılır: istenen özellik böyle denenir.
+  for (const veri of [kaset.veri].flat()) {
+    const [yol, ek] = istek(veri);
+    await worker.fetch(new Request(`https://w${yol}`, ek), env, ctx);
+    await Promise.all(bitecek.splice(0));
+  }
+}
+await oynat().catch((h) => hatalar.length || hatalar.push({ ad: h?.name, mesaj: String(h?.message), islev: "", yigin: String(h?.stack) }));
+writeFileSync(cikti, JSON.stringify({ hatalar, mesajlar, etkiler }));
+process.exit(0);

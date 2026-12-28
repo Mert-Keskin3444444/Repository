@@ -58,7 +58,7 @@ export const hataYazisi = (h) => {
   return /fetch failed|network|connection|timed? ?out|timeout|aborted|valid JSON|unexpected (token|end)|ortak kayıt|durable object|overloaded/i.test(m) ? "bağlantı kurulamadı, birazdan tekrar dene" : m;
 };
 export const dugme = (text, komut, style) => ({ text, callback_data: komut, ...(style ? { style } : {}) });
-const baglanti = (text, url) => ({ text, url });
+export const baglanti = (text, url) => ({ text, url });
 export const ANA = dugme("🏠 Ana Ekran", "/panel");
 const say = (n) => Number(n || 0).toLocaleString("tr-TR");
 export const para = (n) => (n === null ? "okunamadı" : `$${Number(n || 0).toFixed(2)}`);
