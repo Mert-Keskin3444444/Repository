@@ -728,7 +728,8 @@ test("webhook koruması: anahtar kaydedilir, anahtarsız ve yanlış anahtarlı 
   assert.equal(b.kayit.runpod.length, once);
   assert.equal((await saglik(b)).telegram_anahtarla_ulasti, false);
   assert.equal((await sahte(b, k.secret_token)).status, 200);
-  const { hazirlik, ...kalan } = await saglik(b);
+  const { hazirlik, nobet, ...kalan } = await saglik(b);
+  assert.ok(Date.now() - Date.parse(nobet) < 60000, "nöbetçinin son çalışması dışarıdan görülür");
   assert.match(hazirlik, /1\. deneme: konu çıkmadı/);
   assert.deepEqual(kalan, { ok: true, webhook_koruma: "on", telegram_anahtarla_ulasti: true, yayin_modu: "manuel", runpod: "v2", yazar: "", ortak: false, koc: "henüz ölçülmedi", hazir_senaryo: 0, hazir_puan: [] });
   await worker.scheduled({}, b.env);
