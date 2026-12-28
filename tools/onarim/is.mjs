@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hataIstemi, izi } from "./istem.mjs";
 import { kafeste } from "./kafes.mjs";
-import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, KENDI_DOSYA, korunanYer, yamaOku } from "./kapi.mjs";
+import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, KENDI_DOSYA, korunanYer, ozellikAlani, yamaOku } from "./kapi.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
 export const DENEME_HAKKI = 3;
@@ -53,7 +53,7 @@ export const ayniHata = (a, b) => a.ad === b.ad && duz(a.mesaj) === duz(b.mesaj)
 const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim", "/nerede", "/otopilot", "/karne", "/sosyal", "/sosyal sonuc", "/sosyal hesap h1",
   "/hesaplar", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "/ozellikler"];
 /** Botun kendi yazdığı özelliklerin komutları. */
-const kendiEkranlar = (klasor) => Object.entries(dosyalariOku(klasor)).flatMap(([ad, kod]) => (KENDI_DOSYA.test(ad) ? kod.match(/^  komut: "(\/\w+)"/m)?.[1] || [] : []));
+const kendiEkranlar = (klasor) => Object.entries(dosyalariOku(klasor)).flatMap(([ad, kod]) => (KENDI_DOSYA.test(ad) ? ozellikAlani(kod, "komut") || [] : []));
 export const ekranlariCek = async (klasor) =>
   Object.fromEntries(await yanYana([...EKRANLAR, ...kendiEkranlar(klasor)], async (dokun) => {
     const s = await oynat(klasor, ornekKaset({ dokun }));

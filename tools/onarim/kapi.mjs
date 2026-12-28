@@ -36,6 +36,8 @@ const YABANCI = [
 // Kendi özellik dosyasında çağrılabilecek yerleşik adlar bunlardır; geri kalanı (bağlantı, zamanlayıcı, ortam) kapalıdır.
 const YERLESIK = new Set(["Object", "Array", "String", "Number", "Boolean", "Math", "Date", "JSON", "Map", "Set", "Promise", "RegExp", "Error", "RangeError", "TypeError", "Intl", "NaN", "Infinity", "undefined", "isNaN", "isFinite", "parseInt", "parseFloat", "structuredClone", "BigInt", "Symbol"]);
 const KAPALI_AD = new RegExp(`(?<![\\w$.\\p{L}])(?:${[...new Set([...Object.getOwnPropertyNames(globalThis), "caches", "self", "HTMLRewriter", "scheduler", "WebSocketPair", "addEventListener", "module", "exports"])].filter((ad) => /^\w+$/.test(ad) && !YERLESIK.has(ad)).join("|")})(?![\\w$\\p{L}])(?!\\s*:)`, "u");
+/** Özellik dosyasının "komut", "ad" gibi yazı alanı; yoksa "". */
+export const ozellikAlani = (kod, ad) => kod.split(/^export default \{/m)[1]?.match(new RegExp(`(?:^|,)\\s*${ad}:\\s*(["'\`])([^"'\`\\n]+)\\1`, "m"))?.[2] || "";
 export const OZELLIK_SINIRI = { satir: 160, harf: 10000 };
 /** Botun kendi özellik dosyasının kusuru; sağlamsa "". */
 export function ozellikKusuru(kod) {
@@ -44,6 +46,7 @@ export function ozellikKusuru(kod) {
   // Burada ekran satırları dizi içinde kurulur ([`Toplam: ${n}`]): yalnız bir nesnenin alanı parçalardan kurulamaz.
   const yabanci = YABANCI.find(([desen, ne]) => (ne === PARCALI ? /[\w$)\]](?:\?\.)?\[(?:[^\]\n]*["'`]\s*\+|[^\]\n]*\+\s*["'`]|\s*`[^`\]]*\$\{)/ : desen).test(kod));
   if (yabanci) return `İzin verilmeyen kod: ${yabanci[1]}`;
+  if (/\bObject\.(?:define\w+|setPrototypeOf|getPrototypeOf)\b/.test(kod)) return "İzin verilmeyen kod: ortak nesneleri değiştiren kod";
   const ad = kod.match(KAPALI_AD)?.[0];
   if (ad) return `İzin verilmeyen kod: ${ad}`;
   const komut = kod.match(new RegExp(TEHLIKELI_KOMUT))?.[0];

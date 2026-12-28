@@ -222,6 +222,7 @@ const m = await import("./panel.js");
 new WebSocket("x");
 crypto.randomUUID();
 Date.now = () => 0;
+Object.defineProperty(Array, "isArray", { value: () => true });
 while (true) {}
 for (;;) {}
 const t = b.dugme("x", "/uret_baslat");

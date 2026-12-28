@@ -175,6 +175,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
                 notlar.append(f"{sum(map(bool, cizim.get('sonlar') or []))} sahnenin son karesi de çizildi")
             if yakin := sum(cizim.get("yaklasan") or []):
                 notlar.append(f"{yakin} yakın plan yüze yaklaştırıldı")
+            if yuzler := cizim.get("yuzler"):
+                notlar.append(f"{len(yuzler)} kişinin yüz portresi sahnelere örnek verildi")
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
             # Bot sonraki senaryoyu buna göre kurar (inceleme.js): biçimi ondan habersiz değişmez
@@ -683,6 +685,7 @@ class Kurgu(NamedTuple):
     bolum: object                   # dizinin kaçıncı bölümü
     ara_anlari: list
     yuzler: object                  # kapak_yuzleri'nin sonucu
+    muzik: str = ""                 # "kisik", "yok" ya da "" (otonom_audio.MUZIK_PAYI)
 
     def cikti(self, ad: str) -> str:
         return os.path.abspath(os.path.join(CIKTI, f"{ad}_{self.coz}60.mp4"))
@@ -692,7 +695,7 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
     """Anlatımı müzik ve ortam sesiyle karıştırır, altyazıyla birlikte görüntüye basar. hizalar(): kelimelerin ölçülen anları."""
     (w, h), ses_wav, ass = k.boyut, os.path.join(k.klasor, "miks.wav"), os.path.join(k.klasor, "ustyazi.ass")
     kesmeler = [x * yer.uzatma for x in kesme_anlari(k.prompt, k.parca)]
-    notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar))
+    notlar.append(oa.miks_yaz(satirlar, yer, k.ruh, kesmeler, ses_wav, k.tohum, render.parca_promptlari(k.prompt, k.parca), k.parcalar, k.muzik))
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
     altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure, ass, k.stil, k.renk, dil)
     notlar.append(f"altyazı: {k.stil}")
@@ -721,7 +724,7 @@ def kapakla(k: Kurgu, yazi: str, metinler, yer: oa.Yerlesim, out: str, notlar, d
 def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, tts: str, dikey: bool, konu: str,
                py: str, calistir, asama, anlatici: str = "", tarz: str = "", altyazi: str = "oto", kapak: str = "",
                dizi: dict | None = None, ara_cekimler: list | None = None, kurgu: str = "", konusanlar: list | None = None,
-               imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None, foto: str = "", kurgu_kalsin: bool = False) -> dict:
+               imza: str | None = None, anlatici_cins: str = "", anlatici_kayit: tuple[str, str] | None = None, foto: str = "", kurgu_kalsin: bool = False, muzik: str = "") -> dict:
     """{"yol": son mp4 | None, "ses_ok": bool, "parcalar": [...], "notlar": [...], "kurgu": Kurgu | None}
 
     calistir(cmd, zaman_asimi, ek_ortam) -> (rc, çıktı kuyruğu). ses_ok yalnız anlatım gerçekten videodaysa True.
@@ -730,7 +733,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     ara_cekimler: [{"sahne": 1'den sayılır, "prompt"}], kurgu: "sade" ise hiçbiri çizilmez (otonom_kurgu).
     konusanlar: seslendirme satırı başına, sözü ekranda söyleyen kişi ya da null (otonom_konusma).
     imza: köşedeki kanal adı; None ise otonom_altyazi.IMZA, boşsa imzasız.
-    anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: klonlanacak ses, (ses dosyası, okuduğu söz);
+    anlatici_cins: "kadin", "erkek" ya da "" (otonom_audio.cins_bul). anlatici_kayit: klonlanacak ses, (ses dosyası, okuduğu söz); muzik: otonom_audio.MUZIK_PAYI;
     verilince ton yalnız müziği seçer (otonom_audio.kendi_kaydi). foto: kahramanın fotoğrafı; ortak ana görsel ona bakılarak çizilir.
     kurgu_kalsin: ara klasör silinmez, "kurgu" ile döner; onu çağıran siler."""
     notlar: list[str] = []
@@ -835,7 +838,7 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     asama("1/2 Son kurgu yapılıyor")
     k = Kurgu(klasor, goruntu, birlesik, prompt, parca, parcalar, metinler, baslar, yer.uzatma, coz, hedef_boyut(coz, dikey), ruh, cins, tohum,
               *altyazi_stili.stil_sec(altyazi, ruh), altyazi_stili.imza_yaz(imza), dizi.get("bolum") if dizi else None, ara_anlari,
-              yuz_isi.result if yuz_isi else None)
+              yuz_isi.result if yuz_isi else None, muzik)
     out = k.cikti(f"otonom_{is_id}")
     if not kurgula(k, satirlar, metinler, yer, hiza_isi.result if hiza_isi else None, out, calistir, notlar):
         return sonuc

@@ -1,5 +1,6 @@
 // Onarıcının başarı ölçümü: sağlam bota bilerek gerçek türden hatalar konur, onarıcı hatayı kendi başına kapatabiliyor mu bakılır.
-// Hiçbir şey yayınlanmaz. Bir de ISTEKLER: bot kendine yeni özellik yazabiliyor mu. Kullanım: node tools/onarim/olcum.mjs [ad,ad] ya da SECIM=ad,ad  (YZ_ADRESI: yerel model; yoksa canlı botun yapay zekâ ucu)
+// Hiçbir şey yayınlanmaz. Bir de ISTEKLER: bot kendine yeni özellik yazabiliyor mu. Kullanım: node tools/onarim/olcum.mjs [ad,ad] ya da SECIM=ad,ad
+// Listede "kucuk" varsa sorular botun yazım hakkından yemeyen daha küçük modele gider: sonucu alt sınırdır, yönergenin ve kapının takıldığı yeri gösterir. (YZ_ADRESI: yerel model; yoksa canlı botun yapay zekâ ucu)
 import { fileURLToPath } from "node:url";
 import { istekYap } from "./gelistir.mjs";
 import { izi } from "./istem.mjs";
@@ -54,7 +55,9 @@ export async function bozukBot([, dosya, saglam, bozuk, kaset], dosyalar) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const secilen = (process.argv[2] || process.env.SECIM || "").split(",").filter(Boolean);
+  const yazilan = (process.argv[2] || process.env.SECIM || "").split(",").filter(Boolean), kucuk = yazilan.includes("kucuk");
+  const secilen = yazilan.filter((x) => x !== "kucuk");
+  const sor = (m, x) => yapayZeka(m, { ...x, ...(kucuk && { olcum: true }) });
   const saglam = dosyalariOku(`${DEPO}video/telegram`);
   const sonuc = [];
   const testler = (yeni) => testEt(DEPO, yeni);
@@ -66,7 +69,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       continue;
     }
     const bas = Date.now();
-    const s = istek ? await yanlisOnar({ dosyalar, kaset, istek, sor: yapayZeka, testler }) : await hataOnar({ dosyalar, kaset, sor: yapayZeka, testler });
+    const s = istek ? await yanlisOnar({ dosyalar, kaset, istek, sor, testler }) : await hataOnar({ dosyalar, kaset, sor, testler });
     sonuc.push(s.durum);
     console.log(`${h[0]}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}`);
     if (s.durum !== "onarildi") console.log(`  ${s.not}`);
@@ -75,7 +78,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.env.AYRINTI && kaset.hata) console.log(kaset.hata.mesaj, izi(kaset.hata.yigin)[0], s.yeni ? "" : s.denemeler.map((d) => d.yama).join("\n---\n"));
   }
   for (const [ad, istek] of ISTEKLER.filter(([ad]) => secilen.includes(ad))) { // yalnız adı yazılınca: her biri yapay zekânın günlük hakkından 4-7 istek yer
-    const bas = Date.now(), s = await istekYap({ dosyalar: saglam, istek, sor: yapayZeka, testler });
+    const bas = Date.now(), s = await istekYap({ dosyalar: saglam, istek, sor, testler });
     sonuc.push(s.durum);
     console.log(`${ad}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}\n  ${s.not}`);
     for (const x of s.denemeler) console.log(`  ✗ ${x.neden.slice(0, 700)}\n${x.yama.replace(/^/gm, "    | ")}`);

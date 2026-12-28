@@ -86,7 +86,7 @@ const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü 
 const DENETCI = {
   kisi: "fazla_kisi", kimse: "fazla_kisi", ikiz: "fazla_kisi", el: "el", kol: "el", ayak: "el", uzuv: "el", eylem: "eylem", renk: "renk",
   nesne: "esya", tek: "esya", iki: "esya", cift: "esya", sizma: "esya", benzerlik: "gorunum", gorunum: "gorunum", yas: "gorunum", orta: "gorunum",
-  cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
+  cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "gorunum", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
 };
 const NOTLAR = [[/kameraya dön/, "donen"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"]];
 

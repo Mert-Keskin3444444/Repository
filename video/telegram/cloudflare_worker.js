@@ -33,6 +33,7 @@ import { gunlukOlcum, hedefKomutu } from "./hedef.js";
 import { gunHaberi, gunKomutu } from "./gunler.js";
 import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
 import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanGeldi, kahramanTusu } from "./foto.js";
+import { tanitimKomutu, tanitimMi, tanitimPaketi, tanitimTusu, tanitimYaniti } from "./tanitim.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
@@ -41,6 +42,7 @@ import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
 import { baslikKomutu } from "./baslik.js";
 import { rehberKomutu } from "./rehber.js";
+import { vitrinKomutu, vitrinYaniti } from "./vitrin.js";
 import { devirKomutu, diskZamanlayici } from "./devir.js";
 import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
@@ -50,6 +52,7 @@ import { menuKomutu } from "./menu.js";
 import { araOku, sessizKomutu, sessizMi, sessizYaniti } from "./sessiz.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
+import { okunusOku, telaffuzKomutu, telaffuzYaniti } from "./telaffuz.js";
 import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
 import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
@@ -198,7 +201,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|basliklar yaz|gunler fikir)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|tanitim yap|basliklar yaz|vitrin (?:oner|yaz|geri)|gunler fikir)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -2675,6 +2678,9 @@ async function uretimPaketi(env, konu, tarz, ayar, butce = AI_BUTCE_MS) {
   const iz = [];
   const sabirli = butce > SABIR_MS;
   const sor = (...x) => groqJson(env, ...x);
+  // Reklamda dönüş ve sürpriz son yoktur: ürün tanıtımını kendi yazarı yazar.
+  if (ayar.foto?.tanitim)
+    return tanitimPaketi({ sor, tekSatir, paketDogrula, sozKurali: (n) => sozSiniri(sabitTon(ayar), n), ton: sabitTon(ayar), gorsel: tarzBul(tarz)?.gorsel, PARCA_SN, modeller: sabirli ? [CF_120B, ...YAZAR_MODELLER] : YAZAR_MODELLER }, konu, ayar, butce);
   // Konuyu Mert yazdıysa (ayar.istek) önce onun yazısından iş emri çıkarılır: olaylar, son ve ayrıntılar onundur. Dizi ve etkileşimli bölümün
   // konusu kendi planından gelir.
   const bolum = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu);
@@ -2973,6 +2979,7 @@ function isKur(konu, tarz, ayar, paket) {
     altyazi: ayar.altyazi || "oto",
     ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
     ...(["kadin", "erkek"].includes(ayar.cins) ? { anlatici_cins: ayar.cins } : {}),
+    ...(["kisik", "yok"].includes(ayar.muzik) ? { muzik: ayar.muzik } : {}),
     ...(ayar.foto ? { foto: ayar.foto } : {}), // kahramanı Mert'in fotoğrafındaki (foto.js); resmi pod bottan alır
     ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim.soz, ses: ayar.sesim.ses } } : {}), // klonlanan ses (sesim.js); kaydı pod bottan alır
     sure: paket.sure || ayar.sure,
@@ -3031,7 +3038,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
       `${yayinAdi(is.yayin_turu)} • ${is.sure} sn • ${is.cozunurluk} • Ses: ${is.tts}`,
       `Yayın: ${{ auto: "🟢 otomatik, herkese açık", takvim: "🗓 takvimdeki ilk boş saatte herkese açılır", manuel: "⚪ gizli yüklenir, sen onaylayınca yayınlanır" }[mod]}`,
       "",
-      ...(kahraman ? [`📸 Kahraman: ${kahraman.ad}, ${kahraman.tanim}`] : []),
+      ...(kahraman ? [`${kahraman.bilgi ? "🛍 Ürün" : "📸 Kahraman"}: ${kahraman.ad}, ${kahraman.tanim}`] : []),
       `🎯 Konu: ${is.konu.slice(0, 300)}`,
       `🎨 Tarz: ${paket.stil.ad}${is.anlatici ? ` • Anlatıcı: ${ANLATICILAR[is.anlatici].split(";")[0]}` : ""}`,
       `📌 ${is.baslik}`,
@@ -3292,8 +3299,11 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await gunKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await telaffuzKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await fotoKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await tanitimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await vitrinKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await ceviriKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4238,6 +4248,22 @@ const KONUSUZ = /^(?:yap|yaz|ver|uret|olustur|hazirla|cek|ekle|bul|at|soyle|et|b
 
 // Pod açan ve kapatan söz yalnız bunlardan oluşur. Başka kelime varsa söz pod hakkında değildir: "bütün işleri bitir" üretimi
 // bitirmek, "bütün sesleri kapat" videonun sesi, "gpu on dakika çalışsın" süredir; onları asistan okur.
+// Ekranın adı tek başına yazılınca doğrudan açılır.
+const EKRAN_ADLARI = Object.entries({
+  "/kazanc": "kazanc(?:im)?|para kazanma(?: yolu)?",
+  "/gunler": "ozel gun(?:ler)?",
+  "/listeler": "oynatma liste(?:si|leri|lerim)(?:n?i)?",
+  "/ceviri": "ceviri(?:ler|si)?",
+  "/foto": "fotograftan (?:film|video)",
+  "/sesim": "(?:kendi |benim )?ses(?:im|lerim)|ses klonlama",
+  "/karne": "karne(?:m)?",
+  "/imza": "(?:kanal )?imza(?:si|m)?",
+  "/rehber": "rehber",
+  "/basliklar": "(?:yeni )?basliklar",
+}).map(([komut, ad]) => [komut, new RegExp(`^(?:${ad})(?: ekrani(?:ni)?|yi|n?i)?(?: (?:ac|goster|bak|gor)\\w*)?$`)]);
+// "Para bulan kedi" bakiye, "rapor getiren robot" özet ekranı değildir: tek sözcüğe bakan eşleşme, sözün geri kalanı da soru sözüyse geçerlidir.
+const BILGI_SOZU = /^(?:ne|nedir|neler|kadar|kac|kaldi|kalan|kalmis|var|yok|m[iu](?:y[iu]m)?|bitti|bitiyor|doldu|dolu|bos|yeter\w*|yetiyor|goster\w*|gor|bak\w*|ac|soyle|ver|at|cek|getir|listele|su|an|simdi|hemen|son|en|yeni|hangi|bu|o|bir|bi|bana|benim|bizim|toplam|guncel|durum\w*|hesap\w*|bakiye\w*|bky|para\w*|dolar\w*|cuzdan\w*|kredi\w*|ucuz|pahali|depol\w*|disk\w*|dsk|hafiza\w*|volum\w*|alan\w*|yer\w*|gb|gpu\w*|ekran|kart\w*|fiyat\w*|fyt|ucret\w*|saatlik|saat\w*|pod\w*|runpod\w*|sunucu\w*|makine\w*|a40|arge|radar|modeller|model|hugging|face|wan2|vllm|tara|github\w*|repo\w*|commit\w*|kod\w*|ozet\w*|ozt|rapor\w*|gunluk|gunun|bugun\w*|haftalik|gec|link\w*|indir\w*|video\w*|url|mp4|lutfen|acaba|abi|kanka|ya|hadi|zaman|youtube\w*|kanal\w*|kazan\w*|basla\w*)$/;
+
 const POD_ADI = "pod(?:u|lar|lari|larin|larimi|umu)?|pdl|pd|sunucu(?:yu|lar|lari)?|makine(?:yi|ler|leri)?|vds(?:yi|ler|leri)?|gpu(?:yu|lar|lari)?|a40";
 const POD_SOZU = new RegExp(
   `^(?:${POD_ADI}|kpt|kapa|kapat(?:in|ir|sana)?|durdur(?:un|sana)?|off|stop|kes|bitir|ac|acar|acin|acsana|baslat(?:in|ir|sana)?|calistir(?:in|ir|sana)?|on|start|` +
@@ -4272,6 +4298,8 @@ function detectNaturalIntent(text) {
   if (/^sessiz (saat|mod)\w*( (ac|ayarla|goster))?$/.test(t)) return "/sessiz";
   if (/^sessiz (saat|mod)\w* (kapat|kaldir)$/.test(t)) return "/sessiz kapat";
   if (/\bsessiz (saat|mod)|\b(otme|sessiz(e al| ol| kal)|ses cikarma|rahatsiz etme)\w*$/.test(t) && araOku(text)) return `/sessiz ${text}`;
+  const [acilan] = EKRAN_ADLARI.find(([, ad]) => ad.test(t)) || [];
+  if (acilan) return acilan;
   if (/^youtube(u|yu| u| yu)? (yeniden |tekrar )?bagla$/.test(t)) return "/youtube_bagla";
   if (/^(sosyal( medya)?|(sosyal medya|tiktok|instagram)( hesab\w*)? (bagla|ekle)|hesap (bagla|ekle)|(bagli )?(olan )?(sosyal medya )?hesaplar(im)?[ia]?( (goster|gor|bak|listele|neler)\w*)?|hangi (sosyal medya )?hesaplar(im)? bagli|hesaplar(im)? bagli mi)$/.test(t)) return "/sosyal";
   if (t === "kuyruk") return "/uret_liste";
@@ -4314,12 +4342,15 @@ function detectNaturalIntent(text) {
   if (/\b(pod|pdl|pd|sunucu|makine|vds|aktif|calisan)\b/.test(t) && /\b(gost|list|durm|durum|ne|var|acik|kapali|bak|kac)/.test(t)) return "/podlar";
   // "Para bulsun sonda" videoya dair bir dilektir, bakiye ekranı değil: asistan yanıtlar. "Yapabilirsin", "misin" dilek değildir.
   if (t.split(" ").some((k) => /..s[iu]n(?:lar|ler)?$/.test(k) && !/^(?:m[iu]s[iu]n|nasilsin|degilsin|\w*[aeiou]\w+[aeiou]rs[iu]n|\w+yorsun)$/.test(k))) return null;
-  if (/\b(bakiy\w*|bky|para|dolar|cuzdan|kredi|hesap)\b/.test(t)) return "/bakiye";
-  if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
-  if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t)) return "/gpulist";
-  if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
-  if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
-  if (/\b(ozet|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
+  if (t.split(" ").every((k) => BILGI_SOZU.test(k))) {
+    if (/\bpara\w* kazan(?!an)|\bkazanc/.test(t)) return "/kazanc";
+    if (/\b(bakiy\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t)) return "/bakiye";
+    if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
+    if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t)) return "/gpulist";
+    if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
+    if (/\b(github|repo|commit|son\s*kod)\b/.test(t)) return "/repo";
+    if (/\b(ozet|ozeti|ozt|rapor|durum\s*ne)\b/.test(t)) return "/ozet";
+  }
   if (/^(kanal|yt|youtube|abone|izlenme|istatistik)$/.test(t)) return "/kanal";
   if (/^(son videolar|videolarim|videolar|son video|en son video|en son videom|son videom|benim son video|benim son videom|shorts|begeniler)$/.test(t) || /\b(benim|kanalimin|son yukledigim)\b.*\b(video|videom|shorts)\b/.test(t)) return "/sonvideolar";
   if (/^(yorum|yorumlar|son yorumlar)$/.test(t)) return "/yorumlar";
@@ -4800,6 +4831,8 @@ const guncellemeOku = (update) => {
 async function guncellemeIsle(hamEnv, update) {
   const env = kaydet(hamEnv, "mesaj", update);
   const { cb, msg, chatId, messageId, photos, voice, docImg, video, caption, text } = guncellemeOku(update);
+  // Senaryo yazan komut 30 saniyeye sığmaz: yazara gider, yazar yoksa burada çalışır.
+  const yazdir = async (komut) => (await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } })) || runCommand(komut, env, chatId, null);
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
   const yanitVeyaKomut = async (metin) => {
     const istem = msg?.reply_to_message?.text;
@@ -4814,9 +4847,14 @@ async function guncellemeIsle(hamEnv, update) {
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await sessizYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await telaffuzYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await ozellikYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await yanlisYaniti(panelOrtami(env, chatId), msg, metin, guncellemeIsle)) return;
+    if (await vitrinYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    const tanitim = await tanitimYaniti(panelOrtami(env, chatId), istem, metin);
+    if (tanitim === true) return;
+    if (tanitim) return yazdir(tanitim);
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.
@@ -4830,13 +4868,13 @@ async function guncellemeIsle(hamEnv, update) {
     } else if ((Array.isArray(photos) && photos.length > 0) || docImg) {
       const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
       const foto = await fotoSakla(panelOrtami(env, chatId), msg, KONU_ISTEMI);
-      if (foto.film) {
-        const komut = foto.id ? `/foto yap ${foto.id}` : "/foto dosya";
-        if (!(await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } }))) await runCommand(komut, env, chatId, null);
+      const tanitim = tanitimMi(msg);
+      if (tanitim || foto.film) {
+        await yazdir(foto.id ? `/${tanitim ? "tanitim" : "foto"} yap ${foto.id}` : "/foto dosya");
         return;
       }
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)]] });
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)], [tanitimTusu(foto.id)]] });
     } else if (!cb && (await sesimYaniti(panelOrtami(env, chatId), msg, (id) => transcribeTelegramVoice(env, id)))) {
       return;
     } else if (voice?.file_id) {
@@ -4868,9 +4906,9 @@ async function guncellemeIsle(hamEnv, update) {
 // Worker, Telegram'a yanıt verdikten sonra en çok 30 saniye yaşar. Senaryo o süreye sığmak zorunda kalınca 120b'nin dakikalık hakkı doluyor,
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
-const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap)(?=[@\s]|$)/i;
+const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap|tanitim yap)(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
-const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret|foto yap) \S+/;
+const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret|foto yap|tanitim yap) \S+/;
 // Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
 const YEDEK_ISI = /^\/yedek (?:al|dosya|geri)\b/;
 // Dört dilin altyazısını yazıp yüklemek 30 saniyeyi aşar.
@@ -5007,9 +5045,9 @@ export default {
           return yeni ? [yeni] : liste;
         });
         if (!queue) return Response.json({ ok: false, error: "kuyruk okunamadi" }, { status: 503 });
-        const [bosta_sn, mod, ses_ornek, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
+        const [bosta_sn, mod, okunus, ses_ornek, dil] = await Promise.all([bostaSn(env, kvGet), yayinModu(env), okunusOku(env, kvGet), bekleyenOrnekler(env, kvGet).catch(() => []), queue.length ? ikinciDil(panelOrtami(env, env.TELEGRAM_USER_ID)).catch(() => "") : ""]);
         // Yarım emoji (metin sınırında kesilen) podda UTF-8'e çevrilemez: video üretilip yayında düşerdi.
-        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
+        return new Response(JSON.stringify({ ok: true, yt_upload_mode: mod, bosta_sn, okunus, ...(ses_ornek.length ? { ses_ornek } : {}), ...(dil ? { dil } : {}), yt_jeton: podunJetonu(env, request), queue }, tamHarfli), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });

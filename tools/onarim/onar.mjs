@@ -142,15 +142,17 @@ async function depoyuUyanikTut() {
   console.log((await gonder()) || "Depo 40 gündür değişmemişti, nabız yazıldı.");
 }
 
-const BASLIKLAR = { hata: (k) => `Bot kendi hatasını onardı: ${k.islev || "ekran"}, ${k.ad}`, yanlis: () => "Bot, yanlış gösterdiği söylenen ekranı düzeltti", istek: () => "Bota istenen özellik eklendi", fikir: () => "Bot bir ekranını iyileştirdi" };
+const BASLIKLAR = { hata: (k) => `Bot kendi hatasını onardı: ${k.islev || "ekran"}, ${k.ad}`, yanlis: () => "Bot, yanlış gösterdiği söylenen ekranı düzeltti", istek: () => "Bota istenen özellik eklendi", fikir: () => "Bot kendini geliştirdi" };
 /** Bir işi baştan sona bitirir. is: { imza, ad, istek?, kaset?, yeni? } */
 async function isle(k, tur, calis) {
   await sonuc(k.imza, "deneniyor", k.yeni ? { yeni: k.yeni } : {});
   const testler = (yeni) => testEt(DEPO, yeni);
-  const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: yapayZeka, testler });
+  let dolu = false; // günün yapay zekâ hakkı bittiyse iş yarına kalır
+  const sor = async (mesajlar, secenek) => { const y = await yapayZeka(mesajlar, { ...secenek, kendi: Boolean(k.yeni) }); dolu ||= Boolean(y.dolu); return y; };
+  const s = await calis({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor, testler });
   console.log(`${tur}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme`);
   if (tur === "fikir") for (const x of [s.not, ...s.denemeler.map((d) => d.neden)]) console.log(`  ${x}`); // yalnız örnek kayıttan yazılır, özel bir şey taşımaz
-  if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim." });
+  if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim.", dolu });
   if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not });
   for (const [ad, kod] of Object.entries(s.yeni)) writeFileSync(`${DEPO}video/telegram/${ad}`, kod);
   for (const ad of s.silinen || []) rmSync(`${DEPO}video/telegram/${ad}`);
@@ -169,7 +171,7 @@ if (!durum) {
 }
 console.log(durum.tetik ? "Bot onarıcıyı kendisi de başlatabiliyor." : "Botta GitHub anahtarı yok: onarıcı yalnız zamanlayıcıyla başlar.");
 await depoyuUyanikTut();
-const { defter, kapali, geri, uretiyor } = durum;
+const { defter, kapali, geri, uretiyor, zevk } = durum;
 const simdi = Date.now();
 const bugunku = defter.filter((k) => k.degisti > simdi - GUN && ["onarildi", "birakildi", "geri_alindi"].includes(k.durum)).length;
 const sirada = (k) => k.durum === "yeni" || (k.durum === "deneniyor" && simdi - k.degisti > YARIM_MS);
@@ -207,8 +209,10 @@ else {
   if (bulunan) await isle({ imza: bulunan.imza, ad: bulunan.kaset.hata.ad, islev: bulunan.kaset.hata.islev, yeni: { ad: bulunan.kaset.hata.ad, yer: bulunan.yer } }, "hata", (x) => hataOnar({ ...x, kaset: bulunan.kaset }));
   else if (!defter.some((k) => k.imza === fikirAdi)) {
     const gecmis = defter.filter((k) => k.ad === "istek" && k.kendi).map((k) => k.yer); // Mert'in istekleri karışmaz: fikir günlüğe yazılır
-    const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: yapayZeka, gecmis });
+    // Günün ilk yarısında bir ekranını iyileştirir, ikinci yarısında kendine yeni bir özellik düşünür.
+    const yeniOzellik = ortamda("FIKIR_TURU") ? ortamda("FIKIR_TURU") === "yeni" : new Date(simdi).getUTCHours() >= 12;
+    const fikir = await fikirBul({ dosyalar: dosyalariOku(`${DEPO}video/telegram`), sor: (m, x) => yapayZeka(m, { ...x, kendi: true }), gecmis, zevk, yeniOzellik });
     console.log(`Fikrim: ${fikir || "yok"}`);
-    if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir }));
+    if (fikir) await isle({ imza: fikirAdi, ad: "istek", yeni: { ad: "istek", yer: fikir } }, "fikir", (x) => istekYap({ ...x, istek: fikir, parca: true })); // kendi fikri bölünmez
   }
 }

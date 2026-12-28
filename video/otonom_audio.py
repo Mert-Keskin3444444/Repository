@@ -27,6 +27,7 @@ KESME_PAY = 0.08        # sığıyorsa: kaydın başındaki 0,12 sn sessizlikle 
 KONUSAN_PAY, KONUSAN_SON = 0.15, 0.1        # ekrandaki kişinin sözü kesmeden bu kadar sonra başlar, sonraki kesmeden bu kadar önce biter
 ARA_PAY = 0.25          # iki satır arasında en az bu kadar nefes
 SON_PAY = 0.9           # son sözden sonra videonun kendiliğinden bitmesi için
+MUZIK_PAYI = {"kisik": (10 ** (-7 / 20), " kısık"), "yok": (0.0, "")}      # Mert'in bottan seçtiği düzey (işteki "muzik"); boşsa olduğu gibi
 MUZIK_ARA_DB = -9.0     # uzun boşlukta müzik sözün bu kadar altına yükselir; söz sürerken seviye değişmez (-20)
 # Son sözün ardında SON_PAY kadar yer var: müzik ve ortam sesi hemen geri gelir, görüntüyle birlikte (son_kodla) söner; video sessizce bitmez
 SON_DONUS, SON_SONME = (0.1, 0.12), 0.45
@@ -515,11 +516,11 @@ def son_nefes(ses: np.ndarray, kesmeler: list[float]) -> np.ndarray | None:
 
 
 def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], out_wav: str, tohum: int = 0,
-             parca_promptlari: list[str] = (), klipler: list[str] = ()) -> str:
+             parca_promptlari: list[str] = (), klipler: list[str] = (), muzik_duzeyi: str = "") -> str:
     """satirlar: [(no, wav, süre)]. Tam `yer.sure` uzunlukta, stereo, HEDEF_LUFS düzeyinde wav yazar; kullanılan müziği ve ortam sesini döndürür.
     parca_promptlari: 5 sn'lik parçaların promptları; sahnenin yerine uyan ortam sesi bunlardan seçilir.
     klipler: parça başına görüntü; yürüyen insanın adım sesleri görüntüyle aynı anda konur (otonom_ayak); çarpan kapı, düşen taş,
-    çatlayan duvar ve kırılan camın sesi de (otonom_olay)."""
+    çatlayan duvar ve kırılan camın sesi de (otonom_olay). muzik_duzeyi: MUZIK_PAYI'ndaki ad; ortam ve olay sesleri ondan etkilenmez."""
     import muzik_kutuphanesi as mk
     import sfx_miks as sm
 
@@ -530,8 +531,10 @@ def miks_yaz(satirlar, yer: Yerlesim, ruh: str, sahne_kesmeleri: list[float], ou
         x = x[:n - b]
         ses[b:b + len(x)] += x
     muzik, bilgi = muzik_sec(ruh, yer.sure, tohum, sahne_kesmeleri)
+    pay, not_ = MUZIK_PAYI.get(muzik_duzeyi, (1.0, ""))
+    bilgi = "müziksiz" if not pay else bilgi + not_
     # Müzik vuruşla girer ve kesmedeki vuruşu duyulsun diye sözden ancak 0,1 sn önce kısılmaya başlar
-    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS, cikis=SON_SONME)
+    muzik = sm.muzik_izi(ses, n, bool(satirlar), muzik, MUZIK_ARA_DB, giris=0.01, once=0.1, son=SON_DONUS, cikis=SON_SONME) * np.float32(pay)
     nefes = son_nefes(ses, sahne_kesmeleri) if satirlar else None
     if nefes is not None:
         muzik *= nefes[:, None]

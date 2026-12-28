@@ -16,7 +16,7 @@ import { sirYedegi } from "./sir_yedegi.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
 export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "/otopilot", "/sosyal",
-  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/yorum", "kuyruk", "/ozellikler", ...Object.values(OZELLIKLER).map((x) => x.komut)];
+  "/hesaplar", "/karne", "/takvim", "/inceleme", "/fikir", "/gunler", "/kazanc", "/imza", "/sesim", "/telaffuz", "/yorum", "/foto", "/tanitim", "kuyruk", "/ozellikler", ...Object.values(OZELLIKLER).map((x) => x.komut)];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
 
 /** Telegram'ın reddedeceği ya da içi bozuk mesajın kusuru, sağlamsa "". Mesajın kendisi yazılmaz: yayın günlüğü herkese açık. */
@@ -108,15 +108,25 @@ async function zamanlayiciDene(env, zamanla) {
 export const GUNLUK_IS = 6;
 export const IS_BASINA_DENEME = 3;
 const GUNLUK_YZ = 20, GUNLUK_YARGI = 16; // Groq'un günlük hakkı senaryo yazımıyla ortak; yargıç Cloudflare'de çalışır, ayrı sayılır
+const KENDI_PAYI = 12; // kendi fikirleri bundan çok yazdırmaz: kalan Mert'in isteklerine ve hatalara durur
+const GUNLUK_OLCUM = 30; // ölçüm başka bir modelle yapılır, botun hakkından yemez
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
 
+// Botun kendi fikirlerinden Mert'in beğendikleri ve geri aldıkları: yeni fikir üretirken bunlara bakar. Mert'in istekleri buraya girmez.
+const ZEVK = "onarim_zevk";
+async function zevkeYaz(kv, liste, k) {
+  const zevk = (await kv.get(ZEVK, "json").catch(() => null)) || {};
+  for (const ad of ["begenilen", "istenmeyen"]) zevk[ad] = [...(zevk[ad] || []).filter((x) => x !== k.yer), ...(ad === liste ? [k.yer] : [])].slice(-12);
+  await kv.put(ZEVK, JSON.stringify(zevk));
+}
+
 async function durumOku(env) {
   const kv = env.CHAT_MEMORY;
-  const [defter, kapali, geri, nabiz] = await Promise.all([deftere(kv), kv.get("onarim_kapali", "text"), kv.get("onarim_geri", "text"), kv.get("onarim_nabiz", "text")]);
+  const [defter, kapali, geri, nabiz, zevk] = await Promise.all([deftere(kv), kv.get("onarim_kapali", "text"), kv.get("onarim_geri", "text"), kv.get("onarim_nabiz", "text"), kv.get(ZEVK, "json").catch(() => null)]);
   // Video üretilirken yeni sürüm yayınlanmaz: podun haberleri yarıda kalmasın.
   const uretiyor = uretiyorMu(await uretimDurumu(async (_, ad, varsayilan, tur) => (await kv.get(ad, tur || "text").catch(() => null)) ?? varsayilan, env));
-  return { surum: env.SURUM || "", kapali: Boolean(kapali), geri, uretiyor, defter, tetik: Boolean(env.GITHUB_TOKEN), nabiz: Number(nabiz || 0) };
+  return { surum: env.SURUM || "", kapali: Boolean(kapali), geri, uretiyor, defter, tetik: Boolean(env.GITHUB_TOKEN), nabiz: Number(nabiz || 0), zevk: zevk || {} };
 }
 /** Onarıcının sorusu: bakıldığı da yazılır. */
 async function durumUcu(env) {
@@ -143,25 +153,30 @@ async function tetikle(o, hemen = false) {
   return Boolean(r?.ok);
 }
 
-/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak. Yanıt { model, metin } ya da { hata }. */
-async function yamaYazdir(env, { mesajlar, yargic, uzun }) {
-  const kv = env.CHAT_MEMORY, sayac = `onarim_${yargic ? "yargi" : "yz"}:${bugun()}`;
+/** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model; uzun: dosyanın tamamı yazılacak; kendi: botun kendi fikri; olcum: başarı ölçümü. Yanıt { model, metin } ya da { hata, dolu }. */
+async function yamaYazdir(env, { mesajlar, yargic, uzun, kendi, olcum }) {
+  const kv = env.CHAT_MEMORY, sayac = `onarim_${olcum ? "olcum" : yargic ? "yargi" : "yz"}:${bugun()}`;
   const n = Number((await kv.get(sayac, "text")) || 0);
-  if (n >= (yargic ? GUNLUK_YARGI : GUNLUK_YZ)) return { hata: "günlük hak doldu" };
-  await kv.put(sayac, String(n + 1), { expirationTtl: 2 * 86400 });
+  if (n >= (olcum ? GUNLUK_OLCUM : yargic ? GUNLUK_YARGI : kendi ? KENDI_PAYI : GUNLUK_YZ)) return { hata: "günlük hak doldu", dolu: true };
   const govde = { messages: mesajlar, temperature: 0.2, reasoning_effort: "medium" };
   const oku = (d) => d?.choices?.[0]?.message?.content || d?.response || d?.output?.flatMap((x) => x.content || []).find((c) => c.type === "output_text")?.text || "";
   const denenen = [];
   // Groq istekle yanıtı birlikte sayar, dakikada 8.000 token'ı aşan isteği hiç işlemez. Türkçe ve kod yaklaşık 2,9 harf/token.
   const yanitHakki = uzun ? Math.max(2400, Math.min(4500, 7900 - Math.ceil(mesajlar.reduce((n, m) => n + m.content.length, 0) / 2.9))) : 2400;
   const gemma = ["cloudflare gemma-4-26b", async () => env.AI && (await cfSor(env, "@cf/google/gemma-4-26b-a4b-it", { messages: mesajlar, max_tokens: 1500 }, { messages: mesajlar, max_tokens: 1500 })).d];
+  const groq = (ad) => [`groq ${ad}`, async () => (await groqSor(env, { ...govde, model: `openai/${ad}`, max_completion_tokens: yanitHakki }, 60000)).d];
+  const cf120 = ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d];
+  let sayildi = false;
   for (const [model, sor] of [
     ...(yargic ? [gemma] : []),
-    ["groq gpt-oss-120b", async () => (await groqSor(env, { ...govde, model: "openai/gpt-oss-120b", max_completion_tokens: yanitHakki }, 60000)).d],
-    ["cloudflare gpt-oss-120b", async () => env.AI && (await cfSor(env, "@cf/openai/gpt-oss-120b", { ...govde, max_tokens: 6000 }, { messages: mesajlar, max_tokens: 6000 })).d],
+    ...(olcum ? [groq("gpt-oss-20b")] : [groq("gpt-oss-120b"), cf120]),
   ]) {
     const d = await sor().catch((h) => ({ error: { message: String(h?.message || h) } }));
     const metin = oku(d);
+    if (d && !d.error && !sayildi) {
+      await kv.put(sayac, String(n + 1), { expirationTtl: 2 * 86400 }); // servisin hiç işlemediği istek haktan sayılmaz
+      sayildi = true;
+    }
     if (metin) return { model, metin };
     denenen.push(`${model}: ${String(d?.error?.message || "boş yanıt").slice(0, 160)}`);
   }
@@ -187,7 +202,7 @@ const SONUC_YAZISI = {
   geri_alindi: (k) => `↩️ <b>Değişiklik geri alındı</b>\n${e(k.yer)} önceki hâline döndü.`,
 };
 /** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. */
-async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, ekran, sonra }, tgCall) {
+async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, ekran, sonra, dolu }, tgCall) {
   const kv = env.CHAT_MEMORY;
   const defter = await deftere(kv);
   // yeni: onarıcının boş vakitte kendi bulduğu iş; Mert'in defterinde de görünsün.
@@ -204,11 +219,14 @@ async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, e
   const siradaki = durum === "onarildi" && (sonra || k.sonra || [])[0];
   if (siradaki) defter.push(yeniIs(siradaki, "", { parca: true, sonra: (sonra || k.sonra).slice(1) }));
   Object.assign(k, { durum, not: kisa(not, 300), degisti: Date.now(), ...(commit ? { commit } : {}), ...(ekran && { ekran }), tur: (k.tur || 0) + ({ deneniyor: 1, yeni: -1 }[durum] || 0) }); // yapay zekâ yanıt vermediyse deneme sayılmaz
+  const bekliyor = dolu && ["istek", "yanlis"].includes(k.ad) && !k.kendi && !k.bekledi;
+  if (bekliyor) k.bekledi = true; // bir kez yazılır
   await kv.put(DEFTER, JSON.stringify(defter.slice(-DEFTER_BOYU)));
+  if (bekliyor) await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `⏳ <b>Bu iş sırada bekliyor</b>\n${e(k.yer)}\n\nBugünkü ücretsiz kod yazma hakkım bitti. Gece 03.00'te yenilenince kendiliğimden başlarım, yeniden yazman gerekmez.`, parse_mode: "HTML" });
   if (durum === "geri_alindi") await kv.delete("onarim_geri");
   // Kendi aradığı işte başarısız deneme Mert'i ilgilendirmez.
   if (SONUC_YAZISI[durum] && !(k.kendi && durum === "birakildi")) {
-    const tuslar = [durum === "onarildi" && [dugme("↩️ Geri Al", `/onarim geri ${imza}`)], [k.ekran && dugme("👀 Ekranı Aç", `+${k.ekran}`), dugme("🔧 Hata Defteri", "+/onarim")].filter(Boolean)].filter(Boolean);
+    const tuslar = [durum === "onarildi" && [k.kendi && k.ad === "istek" && dugme("👍 Beğendim", `/onarim begen ${imza}`), dugme("↩️ Geri Al", `/onarim geri ${imza}`)].filter(Boolean), [k.ekran && dugme("👀 Ekranı Aç", `+${k.ekran}`), dugme("🔧 Hata Defteri", "+/onarim")].filter(Boolean)].filter(Boolean);
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: `${SONUC_YAZISI[durum](k, fark)}${siradaki ? `\n\n⏭ <b>Sırada:</b> ${e(kisa(siradaki, 200))}` : ""}`, parse_mode: "HTML", reply_markup: { inline_keyboard: tuslar } });
   }
   return { ok: true };
@@ -329,6 +347,8 @@ export async function onarimKomutu(cmd, parts, o) {
   const defter = await deftere(kv);
   const geri = is === "geri" && defter.find((k) => k.imza === imza && k.durum === "onarildi");
   if (geri) await kv.put("onarim_geri", imza);
+  const begeni = is === "begen" && defter.find((k) => k.imza === imza && k.kendi && k.ad === "istek");
+  if (begeni || (geri && geri.kendi && geri.ad === "istek")) await zevkeYaz(kv, begeni ? "begenilen" : "istenmeyen", begeni || geri);
   const basladi = (geri || istek) && (await tetikle(o, true));
   const tetik = o.env.GITHUB_TOKEN ? (await kv.get("onarim_tetik", "json"))?.hata : "yok";
   const kapali = is === "kapat" || (is !== "ac" && Boolean(await kv.get("onarim_kapali", "text")));
@@ -340,6 +360,7 @@ export async function onarimKomutu(cmd, parts, o) {
       "🔧 <b>KENDİNİ ONARMA VE GELİŞTİRME</b>",
       kapali ? "⏸ Kapalı. Hatalar ve istekler yine deftere yazılır." : calisiyor ? "🟢 Açık. Defterime sürekli bakıyorum, iş yoksa kendi kodumda hata arıyorum." : "🟡 Açık, ama iki saattir deftere bakılmadı. Sıradaki işler bekliyor.",
       istek && `\n🧬 İsteğini deftere yazdım: ${e(kisa(istek, 200))}\nBitince ya da yapamazsam buraya yazarım.`,
+      begeni && `\n👍 Not ettim: ${e(begeni.yer)}\nBundan sonraki fikirlerimi buna benzetirim.`,
       geri && `\n↩️ Geri alınıyor, ${basladi ? "10-15 dakika içinde" : "sıradaki turda"} önceki hâline döner.`,
       tetik && `\n🔑 GitHub anahtarı ${tetik === "yok" ? "yok" : `kabul edilmedi (${e(tetik)})`}: işe GitHub'ın saatiyle, bazen saatler sonra başlıyorum. Anahtarı eklersen dakikalar içinde başlarım.`,
       "",

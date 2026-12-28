@@ -122,3 +122,21 @@ def test_noktali_kisaltma_ve_roma_sayisi_sozuyle_okunur(tts, girdi, beklenen):
 ])
 def test_tarih_sira_aralik_eksi_ve_ek(tts, girdi, beklenen):
     assert tts.metni_hazirla(girdi) == beklenen
+
+
+def test_okunus_defteri_yazilisi_soze_cevirir_altyazi_kelimesi_yerinde_kalir(tts, monkeypatch):
+    import json
+    import sys
+
+    sys.path.insert(0, str(TTS.parents[1]))
+    import otonom_hizala as h
+    defter = [["York", "Yörk"], ["Shakespeare", "Şekspir"], ["New York", "Nüv York"], ["pizza", "pitsa"], ["AI", "ey ay"], ["iPhone 15", "ayfon on beş"], ["C++", "si artı artı"]]
+    monkeypatch.setenv("MERT_OKUNUS", json.dumps(defter))
+    for yazi, okunan in (("Shakespeare’in evi NEW YORK'ta, York küçük.", "Şekspir'in evi Nüv York'ta, Yörk küçük."),
+                         ("Pizzayı AI yaptı, AIDS değil.", "pitsayı ey ay yaptı, AIDS değil."), ("iPhone 15'te C++ zor.", "ayfon on beş'te si artı artı zor.")):
+        assert tts.metni_hazirla(yazi) == okunan
+        kelimeler = h.okunuslar(yazi)                                       # altyazı yazılışı gösterir, seste okunuşu arar
+        assert len(kelimeler) == len(yazi.split()) and "".join(kelimeler) == h.harfleri(okunan)
+    for bozuk in ("", "[]", "{", "[1]", "null"):
+        monkeypatch.setenv("MERT_OKUNUS", bozuk)
+        assert tts.metni_hazirla("Shakespeare 3 kez güldü.") == "Shakespeare üç kez güldü."

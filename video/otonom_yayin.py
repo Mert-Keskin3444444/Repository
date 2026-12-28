@@ -81,6 +81,8 @@ def is_metinleri(job: dict) -> dict:
         "ilk_yorum": _temiz(job.get("ilk_yorum")) or _YORUM_YEDEK,
         "kapak": _temiz(job.get("kapak")) or baslik,
         "gercekci": not CIZIM.search(re.split(r"(?<=[.!?])\s+", promptlar[0])[-1]),      # görsel stil son cümledir
+        # Mert karşılığında para ya da ürün aldıysa YouTube bunun bildirilmesini ister (bot: tanitim.js)
+        "ucretli": bool(((job.get("foto") or {}).get("tanitim") or {}).get("reklam")),
         "prompt": SAHNE_AYRACI.join(_dagit(promptlar, adet)),
         "seslendirme": SAHNE_AYRACI.join(sesler),
     }
@@ -160,7 +162,7 @@ def _parcali_yukle(yol: str, token: str, meta: dict, bekle=time.sleep) -> str:
     """Devam ettirilebilir (resumable) yükleme: kopan bağlantı videoyu baştan yüklemez, ikinci kopya açmaz."""
     boyut = os.path.getsize(yol)
     with _yeniden_dene(lambda: _istek(          # oturum açmak video oluşturmaz, yinelemek güvenli
-        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=" + ",".join(meta),
         token, json.dumps(meta).encode(), "POST", "application/json; charset=UTF-8",
         {"X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(boyut)},
     ), bekle) as r:
@@ -294,6 +296,7 @@ def youtube_yayinla(video: str, metin: dict, dikey: bool, otomatik: bool, yuklen
         vid = _parcali_yukle(video, token, {
             "snippet": youtube_snippet(metin, dikey),
             "status": {"privacyStatus": gizlilik, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": metin.get("gercekci", True)},
+            **({"paidProductPlacementDetails": {"hasPaidProductPlacement": True}} if metin.get("ucretli") else {}),
         })
     except Exception as exc:
         sonuc["hata"] = _hata_metni(exc)

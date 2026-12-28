@@ -1085,6 +1085,23 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
     return f"{ne_olsun} {AYNI.format(ad + (f' and the same {k._ad(ikinci)}' if ikinci else ''))}"
 
 
+def yuz_portre_sorulari(tarif: str) -> list[tuple[str, str | int, bool]]:
+    """Yakın yüz portresinin soruları: ana karenin sorularından yüzde görünenler (cins, yaş, göz, saç, sakal)."""
+    return [x for x in ana_sorulari(tarif) if x[0] in ("cins", "cocuk", "yas", "orta", "goz") or x[0] == "gorunum" and x[1].startswith("Does ")]
+
+
+# "Change only the face ... exactly the face shown" kimliği tuttururken ıslak saçı kurutup yüzü düzleştirdi; sahnenin olayını eklemek yüzü eski hâlinde bıraktı
+YUZ_ONAR = ("The {} in the first image is the person of the second reference image: the same bone structure, nose, lips, jaw, eyebrows, skin and facial hair. Everything else stays exactly "
+            "as in the first image: where the eyes look, the opening of the mouth, the expression, the direction and tilt of the head, the hair and how wet it is, the clothes, the other people, "
+            "the light, the colors and the background.")
+
+
+def yuz_onarim_metni(tarif: str) -> str:
+    """Başkasına benzeyen yüzü, ikinci referans olarak verilen portredeki yüze çevirir. Kişi giysisiyle anılır: iki erkekten hangisi olduğu belli olsun."""
+    ust = _gorunum(tarif).get("ust")
+    return YUZ_ONAR.format((_cinsi(tarif) or k._ad(tarif) or "person") + (f" in {_ART.sub('the ', ust)}" if ust else ""))
+
+
 def uzuv_say(kutular: list[tuple[float, list[float], str]], w: int, h: int, tur: str = "el") -> int:
     """Bulucunun kutularından görünen el ya da ayak sayısı: bütün bedeni saran kutu ve aynı uzvun ikinci kutusu sayılmaz."""
     _, adlar, esik, _, en_buyuk = SAYIM[tur]

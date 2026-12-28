@@ -17,7 +17,7 @@ const ILK = "1"; // tek ses saklanan günlerden kalan kayıt
 const ISTEM = "🎤 SES EKLE", AD_ISTEMI = "✏️ SESİN ADI • #";
 const OKUNACAK = "Merhaba, bu ses benim ve videolarda kullanılmasına izin veriyorum. Size öyle bir hikâye anlatacağım ki, inanamayacaksınız! Hazır mısınız? O zaman arkanıza yaslanın, başlıyoruz.";
 const EN_COK_SES = 5, AD_BOYU = 24;
-const EN_AZ_SN = 7, EN_COK_SN = 24, EN_BUYUK = 3000000; // motor saniyede 7-24 harf dışındaki okumayı kullanmaz (otonom_audio.kendi_kaydi)
+const EN_AZ_SN = 9, EN_COK_SN = 24, EN_BUYUK = 3000000; // motor, baştaki ve sondaki sessizlik atılınca saniyede 7-24 harf dışında kalan okumayı kullanmaz (otonom_audio.kendi_kaydi)
 const TUTMA = 0.8; // okunan metnin en az bu kadarı duyulmalı
 const KURAL = "🔒 Yalnız kendi sesin ya da sana izin veren kişinin sesi eklenir. Ünlü birinin sesi eklenmez.";
 
@@ -41,10 +41,34 @@ const yaz = (env, x) => (x.sesler.length ? env.CHAT_MEMORY.put(AYAR, JSON.string
 const bul = (x, id) => x.sesler.find((s) => s.id === (id || x.secili));
 const anlatan = (x) => (x.acik ? bul(x) : undefined);
 
+/** { acik, secili, sesler: [{ id, ad }] } */
+export const kayitliSesler = oku;
+
 /** Videoları anlatacak ses: işe yazılacak { soz, ses } ve ekranda görünen adı; hazır anlatıcı seçiliyse undefined. */
 export async function sesimSozu(env, kvGet) {
   const s = anlatan(await oku(env, kvGet));
   return s && { soz: s.soz, ses: s.id, ad: s.ad };
+}
+
+// ───────── Kuyruktaki tek video: genel ayar değişmeden ona ayrı ses (/is_anlatici, panel.js) ─────────
+/** Videonun anlatıcı ekranındaki düğme; eklenmiş ses yoksa ya da videoda kişiler konuşuyorsa null. */
+export const isSesDugmesi = async (o, is, komut) => (is.konusanlar || !(await oku(o.env, o.a.kvGet)).sesler.length ? null : [dugme("🎤 Klon Ses Seç", `${komut} klon`)]);
+
+export async function isSesEkrani(o, is, komut) {
+  const { sesler } = await oku(o.env, o.a.kvGet), s = sesler.find((x) => x.id === is.anlatici_kayit?.ses);
+  await ciz(
+    o,
+    ["🎤 <b>BU VİDEONUN SESİ</b>", "", `🎬 ${e(is.baslik || is.konu)}`, `Şu an: <b>${s ? `🎤 ${e(s.ad)}` : "🤖 hazır anlatıcı"}</b>`, "", "Seçim yalnız bu videoya uygulanır."],
+    [...sesler.map((x) => [dugme(`${x === s ? "✅" : "🎤"} ${x.ad}`, `${komut} klon:${x.id}`)]), is.anlatici_kayit ? [dugme("🤖 Hazır Anlatıcı", `${komut} klon:`)] : null, [dugme("⬅ Geri", komut), ANA]]
+  );
+}
+
+/** Seçileni işe yazar ve kartta görünecek notu döndürür. */
+export async function isSesiSec(o, id, yaz) {
+  const s = id && (await oku(o.env, o.a.kvGet)).sesler.find((x) => x.id === id);
+  if (id && !s) return "⚠️ Bu ses artık kayıtlı değil.";
+  await yaz(s ? { soz: s.soz, ses: s.id } : undefined);
+  return `✅ Anlatan: ${s ? `🎤 ${e(s.ad)}` : "🤖 hazır anlatıcı"}`;
 }
 
 /** Podun okuyacağı örnekler. sure verilirse yalnız son o kadar ms içinde istenenler. */

@@ -470,12 +470,12 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin):
+             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins, anlatici_kayit, foto, kurgu_kalsin, muzik):
         assert anlatici_kayit is None and foto == "" and not kurgu_kalsin
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
-        assert (anlatici, anlatici_cins, tarz) == (("huzun", "erkek", "duygu") if is_id == "short" else ("", "", ""))      # alanlar eksikse iş düşmez
+        assert (anlatici, anlatici_cins, tarz, muzik) == (("huzun", "erkek", "duygu", "yok") if is_id == "short" else ("", "", "", ""))      # alanlar eksikse iş düşmez
         assert (altyazi, kapak, dizi) == (("neon", "Kaç!", {"id": "d1", "bolum": 2}) if is_id == "short" else ("oto", YENI["baslik"], None))
         assert (ara_cekimler, kurgu) == (([{"sahne": 2, "prompt": "x"}], "sade") if is_id == "short" else (None, ""))
         (tmp_path / f"{is_id}.mp4.kapak.jpg").write_bytes(b"jpg")
@@ -493,7 +493,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     arsiv = {}
     daemon.setattr(d.arsiv_gonder, "not_birak", lambda yol, bilgi: arsiv.update({bilgi["is"]: bilgi}))
     for tur in ("short", "video"):
-        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "anlatici_cins": "erkek", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "",
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "anlatici_cins": "erkek", "muzik": "yok", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "",
                                                                           "dizi": {"id": "d1", "bolum": 2}, "kurgu": "sade",
                                                                           "ara_cekimler": [{"sahne": 2, "prompt": "x"}]} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
@@ -767,11 +767,36 @@ def test_paylasilan_adres_bicime_uyar(monkeypatch, tmp_path, dikey, adres):
     assert y.youtube_yayinla(str(tmp_path / "v.mp4"), y.is_metinleri(YENI), dikey, False)["url"] == adres
 
 
-def test_pod_acikken_yenilenen_youtube_oturumu_kuyrukla_gelir(monkeypatch):
+def test_pod_acikken_yenilenen_youtube_oturumu_ve_okunus_defteri_kuyrukla_gelir(monkeypatch):
     monkeypatch.setenv("YOUTUBE_REFRESH_TOKEN", "eski")
-    yanitlar = iter([{"ok": True, "queue": []}, {"ok": True, "queue": [], "yt_jeton": "yeni"}])
+    monkeypatch.setenv("MERT_OKUNUS", "")
+    yanitlar = iter([{"ok": True, "queue": []}, {"ok": True, "queue": [], "yt_jeton": "yeni", "okunus": [["York", "Yörk"]]}])
     monkeypatch.setattr(d, "_http_json", lambda *a, **k: next(yanitlar))
     d.fetch_queue()
     assert os.environ["YOUTUBE_REFRESH_TOKEN"] == "eski"
     d.fetch_queue()
     assert os.environ["YOUTUBE_REFRESH_TOKEN"] == "yeni"
+    assert json.loads(os.environ["MERT_OKUNUS"]) == [["York", "Yörk"]]          # sesi okuyan ve altyazıyı hizalayan adımlar bunu bilir
+
+
+@pytest.mark.parametrize("foto,ucretli", [(None, False), ({"dosya": "d", "tanitim": {"bilgi": "Mira"}}, False), ({"dosya": "d", "tanitim": {"bilgi": "Mira", "reklam": True}}, True)])
+def test_karsiligi_alinan_tanitim_youtubea_bildirilir(monkeypatch, foto, ucretli):
+    meta = []
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda p, t, m: meta.append(m) or "VID")
+    monkeypatch.setattr(y, "kapak_uret", lambda *a: False)
+    monkeypatch.setattr(y, "ilk_yorum_at", lambda *a: "")
+    y.youtube_yayinla("v.mp4", y.is_metinleri({**YENI, "foto": foto}), True, False)
+    assert meta[0].get("paidProductPlacementDetails") == ({"hasPaidProductPlacement": True} if ucretli else None)
+
+
+def test_yuklemenin_part_listesi_gonderilen_alanlardir(monkeypatch, tmp_path):
+    v, adresler = tmp_path / "v.mp4", []
+    v.write_bytes(b"x")
+
+    class Yanit(io.BytesIO):
+        headers = {"Location": "https://yukle"}
+
+    monkeypatch.setattr(y, "_istek", lambda url, *a, **k: adresler.append(url) or Yanit(b'{"id": "VID"}'))
+    assert y._parcali_yukle(str(v), "t", {"snippet": {}, "status": {}, "paidProductPlacementDetails": {}}) == "VID"
+    assert adresler[0].endswith("&part=snippet,status,paidProductPlacementDetails")

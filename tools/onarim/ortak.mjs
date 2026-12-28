@@ -17,19 +17,19 @@ export async function uc(yol, govde, ms = 25000) {
 const DAKIKA = Number(process.env.ARA_MS || 62000);
 let son = 0; // Groq'un hakkı dakikalıktır: arka arkaya iki uzun istek ikincisini reddettirir
 
-/** Yanıt { metin, model } ya da { hata }. YZ_ADRESI verilirse yerel model (OpenAI biçimi) yanıtlar. */
-export async function yapayZeka(mesajlar, { yargic = false, uzun = false } = {}) {
+/** secenek: onarim.js yamaYazdir'daki yargic, uzun, kendi, olcum. Yanıt { metin, model } ya da { hata }. YZ_ADRESI verilirse yerel model (OpenAI biçimi) yanıtlar. */
+export async function yapayZeka(mesajlar, secenek = {}) {
   try {
     if (process.env.YZ_ADRESI) {
       const d = await (await fetch(process.env.YZ_ADRESI, { method: "POST", body: JSON.stringify({ messages: mesajlar, max_tokens: 3000 }), signal: AbortSignal.timeout(1500000) })).json();
       const metin = d.choices[0].message.content;
       return { model: "yerel", metin: metin.split("<|channel|>final<|message|>").at(-1) };
     }
-    if (!yargic) {
+    if (!secenek.yargic) {
       await new Promise((r) => setTimeout(r, Math.max(0, son + DAKIKA - Date.now())));
       son = Date.now();
     }
-    return await (await uc("/onarim/yama", { mesajlar, yargic, uzun }, 170000)).json();
+    return await (await uc("/onarim/yama", { mesajlar, ...secenek }, 170000)).json();
   } catch (h) {
     return { hata: String(h?.message || h) };
   }

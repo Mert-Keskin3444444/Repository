@@ -13,7 +13,7 @@ const OZEL = [
   ["🎭 Konuşmalı Dizi", "/konusma", "kişiler ekranda konuşur"],
   ["🅰️🅱️ Seçmeli Video", "/secim", "sonunu izleyici seçer"],
   ["🎞 Uzun Video", "/film", "bölümleri tek filmde birleştirir"],
-  ["🏭 Oto-Fabrika", "/otofabrika", "birkaç videoyu art arda üretir"],
+  ["🛍 Ürün Tanıtımı", "/tanitim", "ürününün fotoğrafından reklam videosu"],
 ];
 const ikiserli = (tuslar) => Array.from({ length: Math.ceil(tuslar.length / 2) }, (_, i) => tuslar.slice(i * 2, i * 2 + 2));
 
