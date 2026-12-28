@@ -1589,19 +1589,26 @@ test("suya giren kahramanın boş bırakılan yeri kıyının adından kurulur; 
 });
 
 test("tekrarlayan kusurun çaresi görüntü tarifine girer ve iş hangi dersle yazıldığını taşır; ders yoksa istek değişmez", async () => {
-  const yazdir = async (kv) => {
+  const yazdir = async (kv, konu = "kayıp yıldız") => {
     const b = kur({ kv, groq: () => paket(3) });
-    await b.dokun("/uret kayıp yıldız");
+    await b.dokun(`/uret ${konu}`);
     return { istek: b.kayit.groq.map((g) => g.messages[1].content).find((m) => m.includes("\nHikâye:\n")), is: JSON.parse(b.store.get("uret_kuyruk"))[0] };
   };
   const kayit = { videolar: [], dersler: { yazi: { care: 1, ts: 1 } }, tutan: {} };
   const bos = await yazdir({});
   const dersli = await yazdir({ inceleme: JSON.stringify(kayit) });
   const kapali = await yazdir({ inceleme: JSON.stringify({ ...kayit, ogren: false }) });
-  assert.equal(dersli.istek.replace(/Önceki videoların incelemesinden \(aşağıdakiyle çelişirse bu geçerli\): Olay doğada geçsin: kıyı, orman, dağ, çöl ya da gökyüzü\.\n/, ""), bos.istek);
+  assert.equal(dersli.istek.replace(/Konu ve hikâyedeki yer, vakit, kişi, eşya, olay aynen kalır; onların söylemediği yerde şunlar geçerli: Kahramanın çevresini o yerin [^\n]*\n/, ""), bos.istek);
   assert.notEqual(dersli.istek, bos.istek);
   assert.equal(kapali.istek, bos.istek);
   assert.deepEqual([dersli.is.dersler, bos.is.dersler, kapali.is.dersler], [["yazi.1"], undefined, undefined]);
+  // Gece pazarında geçen hikâyeye "vakit gündüz olsun, tenha yerde geçsin" denmez: ders önce hikâyeyi sabitler, geceye gece ışığı verir
+  const dersler = Object.fromEntries(["fazla_kisi", "karanlik", "yazi"].map((k) => [k, { care: 0, ts: 1 }]));
+  const gece = (await yazdir({ inceleme: JSON.stringify({ videolar: [], dersler, tutan: {} }) }, "gece yarısı kalabalık pazarda kaybolan çocuk")).istek;
+  const ders = gece.split("\n").find((x) => x.startsWith("Konu ve hikâyedeki"));
+  assert.match(gece, /^Konu: "gece yarısı kalabalık pazarda kaybolan çocuk"/m);
+  assert.match(ders, /^Konu ve hikâyedeki yer, vakit, kişi, eşya, olay aynen kalır;.*geceyse yanındaki iri lamba/);
+  assert.doesNotMatch(ders, /tenha|doğada|gündüz(?!se)/);
 });
 
 test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülür, az veriyle ders çıkarılmaz", async () => {

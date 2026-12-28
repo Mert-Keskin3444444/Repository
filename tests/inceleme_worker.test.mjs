@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { KUSURLAR, dersleriYenile, incelemeDersi, incelemeGeldi, nottanKusur } from "../video/telegram/inceleme.js";
+import { DERS_BASI, KUSURLAR, dersleriYenile, incelemeDersi, incelemeGeldi, nottanKusur } from "../video/telegram/inceleme.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -103,12 +103,12 @@ test("tek sahnelik kusur ders olmaz; iki videoda ya da iki sahnede görülen olu
   await b.gonder({ is: "v3" });
   const d = await incelemeDersi(b.o);
   assert.deepEqual(d.kodlar, ["yazi.0", "donuk.0"]);
-  assert.equal(d.metin, `Önceki videoların incelemesinden (aşağıdakiyle çelişirse bu geçerli): ${KUSURLAR.yazi.care[0]} ${KUSURLAR.donuk.care[0]}\n`);
+  assert.equal(d.metin, `${DERS_BASI}${KUSURLAR.yazi.care[0]} ${KUSURLAR.donuk.care[0]}\n`);
 });
 
 test("en çok üç ders ve altmış kelime girer", async () => {
   const uzun = Object.values(KUSURLAR).filter((x) => x.care).flatMap((x) => x.care).map((x) => x.split(/\s+/).length).sort((a, b) => b - a);
-  assert.ok(uzun[0] + uzun[1] + uzun[2] + 7 <= 60, uzun.slice(0, 3).join("+"));
+  assert.ok(uzun[0] + uzun[1] + uzun[2] + DERS_BASI.trim().split(/\s+/).length <= 60, uzun.slice(0, 3).join("+"));
   const dersler = Object.fromEntries(["yazi", "donuk", "esya", "karanlik"].map((k) => [k, { care: 0, ts: 1 }]));
   const v = (k) => ({ is: k, ts: 2, k: { [k]: [1] }, o: {}, d: [] });
   const b = kur({ kv: { inceleme: { videolar: [v("karanlik"), v("karanlik"), v("esya"), v("yazi")], dersler, tutan: {} } } });
@@ -119,6 +119,24 @@ test("en çok üç ders ve altmış kelime girer", async () => {
 
 test("çareler olumlu yazılır, bedenden el, kol, parmak diye söz etmez", () => {
   for (const x of Object.values(KUSURLAR).flatMap((k) => k.care || [])) assert.doesNotMatch(x, /(?:ma|me|mesin|masın)(?=[.,;]|$)|(?<!\p{L})(?:el|eli|eller|kol|kolu|parmak)(?!\p{L})|(?<!\p{L})(?:yok|hiç|değil)(?!\p{L})/u);
+});
+
+test("çare hikâyenin yerini, vaktini ve kişisini değiştirmez; çekme, itme, kucaklama yalnız insana yazılır", () => {
+  assert.match(DERS_BASI, /^Konu ve hikâyedeki yer, vakit, kişi, eşya, olay aynen kalır;/);
+  for (const x of Object.values(KUSURLAR).flatMap((k) => k.care || [])) {
+    assert.doesNotMatch(x, /[Vv]akit|gündüz(?!se)|şafak|doğada|tenha|kalabalık|tek başına|geçsin: /, x);
+    // Kuşa "çeksin" yazınca göğsünden insan kolu çıkıyor (28 Aralık, on karede on)
+    for (const c of x.split(/[;:]/)) if (/çek(?:sin|mek)|it(?:sin|mek)|kaldır|kucakla|tırman|sürün/.test(c)) assert.match(c, /^\s*[İi]nsan/, x);
+  }
+});
+
+test("işlenirken hata çıkarsa kareler hata defterine girmez", async () => {
+  const b = kur({ groq: kusur([1, "yazi"]) });
+  const istek = VERI({ resimler: ["A".repeat(900), "B".repeat(900)] });
+  const o = { ...b.o, a: { ...b.o.a, tgCall: async () => { throw new TypeError("kod hatası"); } } };
+  await assert.rejects(incelemeGeldi(o, istek), /kod hatası/);
+  assert.match(b.sorulan[0].messages[0].content[1].image_url.url, /A{900}/); // model kareyi gördü
+  assert.deepEqual(istek.resimler, []);
 });
 
 test("tutmayan ders öteki çareye geçer, o da tutmazsa bırakılır; tutan ders kalkar ve sonra oradan başlar", () => {

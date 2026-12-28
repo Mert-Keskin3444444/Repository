@@ -19,52 +19,53 @@ const CF_GUNLUK = 6; // Workers AI'ın günlük ücretsiz hakkı ortaktır: ince
 
 /**
  * çare: goruntuIstegi'ne giren cümleler, sırayla denenir. Çaresi olmayan kusur yalnız yazılır. Hepsi olumlu yazılır: çizen model adı geçen
- * her şeyi çizer, "aynasız" diyen tarife ayna koyar. El, kol, parmak sözü hayvan kahramanın kanadını kola çevirir.
+ * her şeyi çizer, "aynasız" diyen tarife ayna koyar. El, kol, parmak sözü hayvan kahramanın kanadını kola çevirir; çekmek, itmek, kaldırmak,
+ * kucaklamak da öyle: bu işler yalnız insan kahramana yazılır. Hikâyenin yerini, vaktini, kişisini ve olayını değiştiren çare yazılmaz.
  */
 export const KUSURLAR = {
   fazla_kisi: {
     ad: "fazladan kişi ya da ikinci bir kahraman var",
     en: "an extra person, a crowd, or a duplicate of the main character that the narration does not mention",
-    care: ["Olaylar tenha yerde geçsin; her sahnenin tarifinde yalnız kahramanın ve varsa ikinci kişinin adı geçsin.", "Arka plan tek renk duvar, kaya, sis ya da gökyüzü olsun, kahraman onun önünde tek başına dursun."],
+    care: ["Kadraj yalnız kahramanı ve varsa ikinci kişiyi alsın; sahnenin tarifinde yalnız onların adı geçsin.", "Kahramanın arkasını o yerin sade bir yüzeyi doldursun: duvar, kaya, sis ya da gökyüzü."],
   },
   gorunum: {
     ad: "kahramanın yüzü ya da giysisi değişiyor",
     en: "the main character's face, age, hair, clothes or species visibly changes between scenes",
-    care: ["Kahraman tek renkli, sade bir giysi ve tek belirgin ayrıntı taşısın; giysi, saç ve yaş yalnız kahraman tarifinde yazılsın.", "Kahraman her sahnede aynı uzaklıktan ve yandan görünsün; çok yakın yüz çekimi en çok bir sahnede olsun."],
+    care: ["Kahramanın giysisi ya da tüyü tek renk olsun, tek belirgin ayrıntı taşısın, yalnız tarifinde yazılsın.", "Kahraman her sahnede aynı uzaklıktan ve yandan görünsün; yakın yüz çekimi tek sahnede olsun."],
   },
   esya: {
     ad: "ana eşya değişiyor ya da çoğalıyor",
     en: "the key object changes shape, colour or size between scenes, or appears twice",
-    care: ["Ana nesne iri, tek parça ve tek renk olsun; adı yalnız işe yaradığı sahnede geçsin.", "Ana nesne hep aynı yerde sabit duran bir şey olsun, kahraman onun yanına gelsin."],
+    care: ["Ana nesne iri, tek parça ve tek renk olsun; adı yalnız işe yaradığı sahnede geçsin.", "Ana nesne bütün sahnelerde aynı yerde dursun, kahraman onun yanına gelsin."],
   },
   soz_uyusmuyor: {
     ad: "görüntü anlatılanı göstermiyor",
     en: "the scene does not show the person, object or event its narration names",
-    care: ["Her sahnenin sözünde adı geçen kişi ya da şey, o sahnenin 1. cümlesinde kısa adıyla görünsün.", "Sözdeki olay o anda oluyormuş gibi gösterilsin; geçmiş, sonuç ve duygu tek görünen harekete çevrilsin."],
+    care: ["Sahnenin sözünde adı geçen kişi ya da şey, 1. cümlede kısa adıyla görünsün.", "Sözdeki olay o anda oluyormuş gibi gösterilsin; geçmiş, sonuç ve duygu tek görünen harekete çevrilsin."],
   },
   donuk: {
     ad: "görüntü neredeyse hiç kıpırdamıyor",
     en: "first, middle and last frame of the scene are almost identical, nothing happens",
-    care: ["Her sahnede kahraman yer değiştirsin: yürüsün, koşsun, tırmansın, sürünsün, yüzsün ya da uçsun.", "Kahraman kadrajın bir yanından öbür yanına geçsin ve çevrede su, toz ya da kumaş kendiliğinden aksın."],
+    care: ["Kahraman sahnedeki işi yer değiştirerek yapsın: yürüsün, koşsun, yüzsün ya da uçsun.", "Kahraman kadrajı boydan boya geçsin, çevrede su, toz ya da kumaş kendiliğinden aksın."],
   },
   eylem: {
     ad: "sahnedeki iş tarif edildiği gibi yapılmıyor",
-    care: ["Her sahnede tek ve basit bir beden hareketi olsun: koşmak, çekmek, itmek, kaldırmak, tırmanmak.", "İş, kahramanın sürdürdüğü anda ve bütün bedeniyle gösterilsin; başlangıcını ve sonucunu söz anlatsın."],
+    care: ["Her sahnede tek hareket olsun: insan yürüsün, çeksin ya da itsin; hayvan koşsun, atlasın, uçsun.", "İş, kahramanın sürdürdüğü anda ve bütün bedeniyle gösterilsin; başlangıcını ve sonucunu söz anlatsın."],
   },
   ayni_kadraj: {
     ad: "ardışık sahneler birbirinin aynısı gibi",
     en: "two neighbouring scenes look like the same shot: same framing, same pose, same background",
-    care: ["Ardışık iki sahne mekânın ayrı köşesinde geçsin; biri geniş, öbürü bel üstü çekim olsun.", "Her sahne farklı bir yükseklikte geçsin: yer, merdiven, dam ya da su kıyısı gibi."],
+    care: ["Ardışık iki sahne mekânın ayrı köşesinde geçsin; biri geniş, öbürü bel üstü çekim olsun.", "Kamera her sahnede başka bir uzaklıktan ve başka bir yandan baksın."],
   },
   yazi: {
     ad: "karede bozuk yazı var",
     en: "garbled letters on signs, pages or screens inside the scene (ignore the captions and the small channel name at the top right)",
-    care: ["Yazı taşıyan eşya (kitap, ekran, harita) kapalı dursun; yapılar düz taş, ahşap ya da sıva olsun.", "Olay doğada geçsin: kıyı, orman, dağ, çöl ya da gökyüzü."],
+    care: ["Kitap, ekran, harita gibi yazılı eşya kapalı dursun; duvarlar düz taş, ahşap ya da sıva.", "Kahramanın çevresini o yerin düz taşı, ahşabı, suyu, bitkisi ya da gökyüzü doldursun."],
   },
   karanlik: {
     ad: "sahne çok karanlık, olay seçilmiyor",
     en: "so dark that the main character or the action cannot be made out",
-    care: ["Vakit gündüz, gün batımı ya da şafak olsun; kahramanın önünde parlak bir ışık kaynağı dursun.", "Kahramanın giysisi açık renk olsun ve arka plandan ayrılsın."],
+    care: ["Kahramana parlak bir ışık vursun: gündüzse güneş, geceyse yanındaki iri lamba, ateş ya da dolunay.", "Kahramanın giysisi açık renk olsun ve arka plandan ayrılsın."],
   },
   donen: {
     ad: "sırtı dönük kahraman kameraya dönüyor",
@@ -73,7 +74,7 @@ export const KUSURLAR = {
   el: {
     ad: "el, kol ya da bacak bozuk",
     en: "a clearly deformed, extra or missing hand, arm or leg",
-    care: ["İş bütün bedenle ve adımla görünsün; yakın çekim yüzde ya da eşyada olsun.", "İnsan kahraman iri bir eşyayı kucaklasın ya da yürüsün; hayvan kahraman koşsun, uçsun ya da yüzsün."],
+    care: ["İş bütün bedenle ve adımla görünsün; yakın çekim yüzde ya da eşyada olsun.", "İnsan yürüsün ya da iri bir eşyayı kucaklasın; hayvan koşsun, uçsun ya da yüzsün."],
   },
   yuz: { ad: "yüz bozuk", en: "a clearly distorted face" },
   renk: { ad: "renkler patlıyor" },
@@ -199,12 +200,14 @@ export function dersleriYenile(kayit, simdi = Date.now()) {
 const siklik = (kayit, kusur) => kayit.videolar.slice(0, BAKILAN).filter((v) => v.k[kusur]).length;
 const uygulanan = (kayit) => (kayit.ogren === false ? [] : Object.keys(kayit.dersler).filter((k) => KUSURLAR[k]?.care).sort((a, b) => siklik(kayit, b) - siklik(kayit, a)).slice(0, EN_COK_DERS));
 
+/** Ders hikâyeyi değiştirmez, yoksa görüntü anlatılanla uyuşmaz: yalnız onun boş bıraktığını doldurur. */
+export const DERS_BASI = "Konu ve hikâyedeki yer, vakit, kişi, eşya, olay aynen kalır; onların söylemediği yerde şunlar geçerli: ";
 /** Görüntü tarifini yazan modele giren cümle: { metin, kodlar }. Ders yoksa metin boştur ve istek değişmez. */
 export async function incelemeDersi(o) {
   const kayit = await oku(o);
   const kusurlar = uygulanan(kayit);
   return {
-    metin: kusurlar.length ? `Önceki videoların incelemesinden (aşağıdakiyle çelişirse bu geçerli): ${kusurlar.map((k) => KUSURLAR[k].care[kayit.dersler[k].care]).join(" ")}\n` : "",
+    metin: kusurlar.length ? `${DERS_BASI}${kusurlar.map((k) => KUSURLAR[k].care[kayit.dersler[k].care]).join(" ")}\n` : "",
     kodlar: kusurlar.map((k) => kodu(k, kayit.dersler[k].care)),
   };
 }
@@ -224,7 +227,8 @@ const DEGISIM = {
 
 /** Poddan gelen kareler ve notlar. Aynı video ikinci kez gelirse kaydı yenilenir, mesaj yinelenmez. */
 export async function incelemeGeldi(o, v) {
-  v = { ...v, sahneler: (v.sahneler || []).slice(0, 6), resimler: (v.resimler || []).slice(0, 3) };
+  // Kareler gelen istekten alınır: iş hatayla biterse hata defteri isteği olduğu gibi saklar, resimler oraya girmesin
+  v = { ...v, sahneler: (v.sahneler || []).slice(0, 6), resimler: (v.resimler || []).splice(0).slice(0, 3) };
   const kayit = await oku(o);
   const gorulen = v.resimler.length && v.sahneler.length ? await karelereBak(o, v, kayit) : null;
   const { k, teknik } = nottanKusur(v.notlar);
