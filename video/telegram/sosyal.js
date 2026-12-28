@@ -7,7 +7,9 @@
 import { coz, sifrele, youtubeBagla } from "./anahtar.js";
 import { bufferHesaplari } from "./buffer.js";
 import { ANA, ciz, dugme, e, gun, hataYazisi, kanalOku, kisa } from "./panel.js";
-import { dosyayiYolla, paylasListe, paylasMeta } from "./paylas.js";
+import { dosyayiYolla, metaYaz, paylasListe, paylasMeta, yapayMi } from "./paylas.js";
+import { sonucEkrani, sonuclariYenile } from "./sosyal_sonuc.js";
+import { yaziIste, yaziYaniti } from "./sosyal_video.js";
 import { engeli, hesapAdi, hesapOku, hesapYaz, isOku, kartAc, paylas, PLATFORMLAR, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
 import { kanalJetonu } from "./sosyal_youtube.js";
 import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
@@ -43,7 +45,7 @@ async function anaEkran(o, not = "") {
       bozuk ? [dugme("🔑 Buffer Anahtarını Yenile", "+/sosyal anahtar", "primary")] : null,
       ...hesaplar.map((h) => [dugme(`${!engeli(h) && h.acik ? "🟢" : engeli(h) ? "⚠️" : "⚪"} ${kisa(hesapAdi(h), 40)}`, `/sosyal hesap ${h.id}`)]),
       [dugme("➕ Hesap Bağla", "/sosyal bagla", hesaplar.length ? undefined : "success"), dugme("🎬 Videolar", "/sosyal videolar")],
-      [ANA],
+      [hesaplar.length ? dugme("📊 Sonuçlar", "/sosyal sonuc") : null, ANA].filter(Boolean),
     ]
   );
 }
@@ -137,7 +139,7 @@ async function videolarEkrani(o) {
   };
   await ciz(
     o,
-    ["🎬 <b>VİDEOLAR</b>", "Son videoların dosyası botta 30 gün durur; istediğini şimdi paylaşabilir ya da dosyasını alabilirsin.", "", ...(metalar.length ? metalar.map(({ id, meta }, i) => `<b>${i + 1}.</b> ${e(kisa(meta.baslik, 80))}\n     ${ozet(id)}`) : ["Henüz video yok. Bir sonraki üretimden itibaren burada görünür."])],
+    ["🎬 <b>VİDEOLAR</b>", "Son videoların dosyası botta 30 gün durur; istediğini şimdi paylaşabilir ya da dosyasını alabilirsin. Kendi videonu paylaşmak için bota gönder (en çok 20 MB).", "", ...(metalar.length ? metalar.map(({ id, meta }, i) => `<b>${i + 1}.</b> ${e(kisa(meta.baslik, 80))}\n     ${ozet(id)}`) : ["Henüz video yok. Üretilen videolar burada görünür."])],
     [...[0, 4].map((n) => metalar.slice(n, n + 4).map(({ id }, i) => dugme(`${n + i + 1}`, `/sosyal video ${id}`))), [dugme("⬅ Sosyal Medya", "/sosyal"), ANA]]
   );
 }
@@ -212,8 +214,9 @@ export async function ekKanal(o, { jeton, kanal, omur }) {
 
 const bulundu = (yeni) => (yeni.length ? `✅ Bağlandı: ${yeni.map((h) => e(hesapAdi(h))).join(", ")}` : "Buffer'da yeni hesap yok. Hesaplar sayfasında bağladığını kontrol edip yeniden dene.");
 
-/** Anahtar istemine verilen yanıt. Mesaj anahtar değilse false döner. */
+/** Anahtar ya da paylaşım yazısı istemine verilen yanıt. Başka mesaj için false döner. */
 export async function sosyalYaniti(o, istem, metin, mesajNo) {
+  if (await yaziYaniti(o, istem, metin)) return true;
   const anahtar = metin.trim();
   // Mert anahtarı almak için tarayıcıya gidip dönünce Telegram'ın yanıt kutusu kapanmış olabilir: istemden sonra gelen tek parça uzun yazı da anahtardır.
   const yanitMi = String(istem || "").startsWith(ISTEM) && !anahtar.startsWith("/");
@@ -269,7 +272,14 @@ export async function sosyalKomutu(cmd, parts, o) {
       await anaEkran(o, "✅ Bağlantı kaldırıldı, anahtarı da silindi.");
     }
   } else if (is === "videolar") await videolarEkrani(o);
+  else if (is === "sonuc") await sonucEkrani(o);
   else if (is === "video") await kartAc(o, id);
+  else if (is === "yazi") await yaziIste(o, id);
+  else if (is === "yapay") {
+    const meta = await paylasMeta(o.env, id);
+    if (meta) await metaYaz(o.env, id, { ...meta, yapay: !yapayMi(meta), gercekci: !yapayMi(meta) });
+    await kartAc(o, id);
+  }
   else if (is === "paylas" || is === "dene") {
     await (is === "paylas" ? paylas : yenidenDene)(o, id, deger);
     await kartAc(o, id, "🚀 Yola çıktı.");
@@ -290,6 +300,7 @@ export async function sosyalZamanlayici(o) {
   if (await sosyalIlerlet(o)) return; // yoklama, yükleme olmayan ilk tura kalır: dış istek hakkı ortaktır
   if ((await o.env.CHAT_MEMORY.get("sosyal_yoklama")) === gun(Date.now())) return;
   await o.env.CHAT_MEMORY.put("sosyal_yoklama", gun(Date.now()));
+  await sonuclariYenile(o);
   const { bozulan, anahtar } = await yenile(o);
   if (anahtar) await anaEkran({ ...o, messageId: null }, "🔔 Buffer bağlantısı koptu.");
   else if (bozulan.length) await anaEkran({ ...o, messageId: null }, `🔔 Yükleme alamayan hesap var: ${bozulan.map((h) => e(hesapAdi(h))).join(", ")}`);

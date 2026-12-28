@@ -89,3 +89,11 @@ export async function gonderiAra(anahtar, org, kanal, yazi, ts) {
   });
   return posts.edges.map((x) => x.node).find((p) => p.text.trim() === yazi.trim() && Date.parse(p.createdAt) > ts - 60000) || null;
 }
+
+/** Son yayınlanan gönderilerin ölçümleri: { gönderi kimliği: { views: 12, reactions: 3, … } }. Buffer bunları günde bir kez yeniler. */
+export async function gonderiOlcumleri(anahtar, org, kanallar, baslangic) {
+  const { posts } = await sorgu(anahtar, "query($girdi: PostsInput!) { posts(first: 100, input: $girdi) { edges { node { id metrics { type value } } } } }", {
+    girdi: { organizationId: org, filter: { channelIds: kanallar, status: ["sent"], startDate: new Date(baslangic).toISOString() } },
+  });
+  return Object.fromEntries(posts.edges.filter((x) => x.node.metrics?.length).map((x) => [x.node.id, Object.fromEntries(x.node.metrics.map((m) => [m.type, m.value]))]));
+}

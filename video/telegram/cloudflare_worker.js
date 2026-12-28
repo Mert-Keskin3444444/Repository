@@ -31,6 +31,7 @@ import { menuKomutu } from "./menu.js";
 import { nobetTut, onKontrol } from "./nobetci.js";
 import { bostaKalaniKapat, bostaSn, kapanmaKomutu, kapanmaYaniti, sureOku } from "./kapanma.js";
 import { sosyalKomutu, sosyalYaniti, sosyalZamanlayici } from "./sosyal.js";
+import { videoMesaji, videosu } from "./sosyal_video.js";
 import { ornekHikaye } from "./ornek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
@@ -4710,6 +4711,7 @@ const guncellemeOku = (update) => {
     photos: msg?.photo,
     voice: msg?.voice || msg?.audio || null,
     docImg: msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
+    video: cb ? null : videosu(msg),
     caption: String(msg?.caption || "").trim(),
     text: String(cb?.data?.replace(/^\+/, "") || msg?.text || "").trim(),
   };
@@ -4718,7 +4720,7 @@ const guncellemeOku = (update) => {
 /** Mert'in mesajını ya da bastığı düğmeyi yerine getirir. */
 async function guncellemeIsle(hamEnv, update) {
   const env = kaydet(hamEnv, "mesaj", update);
-  const { cb, msg, chatId, messageId, photos, voice, docImg, caption, text } = guncellemeOku(update);
+  const { cb, msg, chatId, messageId, photos, voice, docImg, video, caption, text } = guncellemeOku(update);
   // Bir isteme verilen yanıt, yazılı ya da sesli, komut veya sohbet değil o istemin cevabıdır.
   const yanitVeyaKomut = async (metin) => {
     const istem = msg?.reply_to_message?.text;
@@ -4735,7 +4737,9 @@ async function guncellemeIsle(hamEnv, update) {
     await runCommand(komut, env, chatId, null);
   };
   try {
-    if ((Array.isArray(photos) && photos.length > 0) || docImg) {
+    if (video) {
+      await videoMesaji(panelOrtami(env, chatId), msg);
+    } else if ((Array.isArray(photos) && photos.length > 0) || docImg) {
       const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
@@ -4924,13 +4928,13 @@ export default {
       return new Response("bad json", { status: 400 });
     }
 
-    const { cb, msg, chatId, messageId, photos, voice, docImg, text } = guncellemeOku(update);
+    const { cb, msg, chatId, messageId, photos, voice, docImg, video, text } = guncellemeOku(update);
     const senderId = String((cb?.from || msg?.from)?.id ?? "");
 
     if (cb?.id) {
       await tgCall(env.TELEGRAM_BOT_TOKEN, "answerCallbackQuery", { callback_query_id: cb.id });
     }
-    if (!chatId || (!text && !docImg && !voice && (!Array.isArray(photos) || !photos.length))) {
+    if (!chatId || (!text && !docImg && !voice && !video && (!Array.isArray(photos) || !photos.length))) {
       return new Response("ok", { status: 200 });
     }
     if (senderId !== String(env.TELEGRAM_USER_ID)) {
@@ -4939,7 +4943,7 @@ export default {
     }
 
     // Senaryo yazdıran düğme, komut ve isteme verilen yanıt ("konunu yaz") yazara verilir; ona ulaşılamazsa iş burada, kısa sürede yapılır.
-    const uzun = SENARYO_YAZAN.test(text) || (!cb && msg.reply_to_message && !docImg && !photos?.length && !gizliMi(text, msg.reply_to_message.text));
+    const uzun = SENARYO_YAZAN.test(text) || (!cb && msg.reply_to_message && !docImg && !video && !photos?.length && !gizliMi(text, msg.reply_to_message.text));
     const [tek] = (cb && text.match(TEK_YAZAR)) || [];
     const yazar = uzun && (await yazaraVer(env, tek || (cb ? `${messageId}:${text}` : `mesaj:${update.update_id}`), update));
     if (yazar === "baska_mesajda") await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: chatId, text: text.startsWith("/onizle") ? "⏳ Sahneler zaten çiziliyor, bitince buraya gelir." : "⏳ Bu senaryo zaten yazılıyor, bitince ilk istediğin mesajda görünür." });
