@@ -100,11 +100,20 @@ function durumMetni(d) {
     `Kuyruk (${d.kuyruk.length} iş; sıra. id başlık):`,
     ...d.kuyruk.slice(0, 30).map((k, i) => `${i + 1}. ${k.id} ${kisa(k.baslik || k.konu, 45)} | ${k.sure || 15}sn ${k.cozunurluk || ""}`),
     d.taslaklar.length ? `Senaryosu yazılan veya yazılmayı bekleyen (id konu): ${d.taslaklar.slice(0, 8).map(({ v, yaziliyor }) => `${v.kimlik} ${kisa(v.konu || "konusunu ben seçiyorum", 60)}${yaziliyor ? " (şu an yazılıyor)" : ""}`).join("; ")}` : "",
+    sonIstenen(d),
     "Son üretilenler (id videoId durum başlık):",
     ...d.gecmis.slice(0, 8).map((k) => `${k.id} ${k.videoId || "-"} ${k.durum} ${kisa(k.baslik, 45)}`),
     d.diziler.length ? `Diziler (id ad bölüm): ${d.diziler.slice(-8).map((x) => `${x.id} ${kisa(x.ad, 30)} ${x.bolumler.length}`).join("; ")}` : "",
     d.plan.length ? `Zamanlanmış yayın: ${d.plan.map((p) => `${p.videoId} ${saat(p.ts)}`).join("; ")}` : "",
   ].filter(Boolean).join("\n");
+}
+
+/** Başlık konuyu söylemez: "yok kurt olmasın ayı olsun" sözünün hangi videoya ait olduğu buradan anlaşılır. */
+function sonIstenen(d) {
+  const t = d.taslaklar.at(-1)?.v;
+  const k = d.kuyruk.at(-1);
+  const [id, konu] = t?.konu ? [t.kimlik, t.konu] : k ? [k.id, k.konu] : [];
+  return konu ? `Mert'in en son istediği video, düzeltmeleri bunun içindir: ${id} ${tirnak(kisa(konu, 200))}` : "";
 }
 
 const YONERGE =
@@ -114,9 +123,9 @@ const YONERGE =
   "- Geçmişte olanı anlatması (\"dün sildim\", \"video bozuk çıktı\") iş emri değildir; yakınıyorsa nedenini DURUM'dan ara ve çözüm öner.\n" +
   "- Kaç video, kaç para, ne kadar sürer gibi soruları DURUM'daki bakiye, ortalama süre ve maliyetle adım adım hesapla, sonucu ve kısaca nasıl bulduğunu yaz.\n" +
   "- Mert bir iş isterse açıklama yapma, `yap` aracını çağır. Aynı mesajdaki bütün işleri tek çağrıda, istediği sırayla `islemler` dizisine koy. Aynı işten N tane isterse N öğe yaz.\n" +
-  "- Bir hikâye, sahne, kahraman ya da görüntü yazdıysa, cümlesi yarım olsa ve \"yap\" demese de bu yeni video isteğidir; hiçbir şey sormadan `yap` ile video_ekle çağır. Örnek: \"ormanda kaybolan çocuk ve onu bulan ayı\" yazarsa video_ekle.\n" +
+  "- Bir hikâye, sahne, kahraman ya da görüntü yazdıysa, cümlesi yarım olsa ve \"yap\" demese de bu yeni video isteğidir; hiçbir şey sormadan `yap` ile video_ekle çağır. Örnek: \"ormanda kaybolan çocuk ve onu bulan ayı\" yazarsa {\"islemler\": [{\"is\": \"video_ekle\", \"konu\": \"Ormanda kaybolan çocuk ve onu bulan ayı\"}]}.\n" +
   "- video_ekle `konu`: tek video istediyse tek cümlelik özü yeter, uzatma ve kelime sayma: son mesajını senarist ayrıca kelimesi kelimesine okur. Önceki mesajlarında bu video için söylediği ayrıntıları öze kat. Birden çok video istediyse her birinin konusuna onun için söylediği HER ayrıntıyı yaz. Mert'in söylemediği olay, kişi ya da son ASLA eklenmez; süre, kalite, ses gibi ayarları konuya değil kendi alanına yaz.\n" +
-  "- Az önce istediği videoya ekleme veya düzeltme yapıyorsa (\"yatay olsun\", \"kedi değil köpek\") yeni video ekleme, o işi `senaryo_degistir` ile değiştir. Biten bir videonun değişik hâlini isterse `yeniden_uret`e değişiklikleri de yaz.\n" +
+  "- Ama önce şuna bak: söylediği, DURUM'daki en son istediği videoya ekleme veya düzeltmeyse (\"yatay olsun\", \"yok kedi olmasın köpek olsun\", \"bir de sonunda sarılsınlar\") yeni video ekleme, o videonun kimliğiyle `senaryo_degistir` çağır, metin: neyin değişeceği. Biten bir videonun değişik hâlini isterse `yeniden_uret`e değişiklikleri de yaz.\n" +
   "- Aracı çağırmadan bir işi yaptığını, yapacağını veya başlattığını ASLA söyleme.\n" +
   "- Para harcatan, silen ve yayınlayan işlerde onayı düğmeyle sistem sorar; sen ayrıca onay sorma, doğrudan `yap` çağır. Mert \"evet\" derse aynı işi yeniden `yap` ile gönder.\n" +
   "- Kimlikleri yalnız aşağıdaki DURUM'dan veya araç sonucundan al, uydurma. \"Şu\", \"o\", \"sonuncu\" gibi sözleri sohbetten ve listeden çöz; gerçekten belirsizse tek kısa soru sor.\n" +

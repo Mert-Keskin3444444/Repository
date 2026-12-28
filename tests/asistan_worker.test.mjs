@@ -598,3 +598,9 @@ test("kaç sahne istediği sayıdan ya da sıra numarasından anlaşılır, baş
     ["her sahne 4K olsun", 0], ["sahne 60 fps olsun", 0], ["son sahne 10 yaşındaki çocuk koşsun", 0], ["sahne 3 kişilik", 0], ["son iki sahne karanlık olsun", 0], ["ilk 2 sahnede yağmur yağsın", 0], ["ikinci sahne karanlık olsun", 0], ["tek sahne", 0], ["", 0],
   ]) assert.equal(yazilanSahne(yazi), n, yazi);
 });
+
+test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen videonun konusu DURUM'dadır", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), { ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt" }] }, yanitlar: ["Tamam"] });
+  await b.yaz("naber");
+  assert.match(b.kayit.ai[0].messages[0].content, /en son istediği video, düzeltmeleri bunun içindir: a2 "karlı dağda kaybolan çocuk ve beyaz kurt"/);
+});
