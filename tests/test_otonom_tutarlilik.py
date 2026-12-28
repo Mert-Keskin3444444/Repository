@@ -2013,7 +2013,8 @@ CIFTCI = "An old farmer in his seventies, with a bushy white mustache, wearing a
     ("He throws his straw hat into the air.", ["hat"]), ("He takes his hat off.", ["hat"]), ("He holds his hat against his chest.", ["hat"]), ("The wind tears his hat from his head.", ["hat"]),
     ("He puts his straw hat on the boy's head.", ["hat"]), ("His hat flies off.", ["hat"]), ("He takes off his coat and wraps it around the boy.", ["coat"]), ("He drapes his coat over her shoulders.", ["coat"]),
     ("He hands the boy his coat.", ["coat"]), ("He holds his hat to his head in the wind.", []), ("He puts his hat on his head.", []), ("He pulls his coat over his shoulders.", []),
-    ("His hat falls over his eyes.", []), ("His coat trails behind him.", []), ("He lifts his hat.", []), ("He throws the hat back on his head.", []), ("He looks at the hat on the table.", [])])
+    ("His hat falls over his eyes.", []), ("His coat trails behind him.", []), ("He lifts his hat.", []), ("He throws the hat back on his head.", []), ("He looks at the hat on the table.", []), ("He holds his hat in the strong wind.", []),
+    ("He grips his hat against the wind and runs.", []), ("He holds his hat in place with one hand.", []), ("He twists his hat between his fingers.", ["hat"]), ("He holds his hat in both hands.", ["hat"])])
 def test_ustunden_cikan_giysi_taninir(olay, cikan):
     assert k.cikardigi(CIFTCI, "", olay) == cikan and k.cikardigi(CIFTCI, "the boy, a boy of seven in a hat and a coat.", olay) == []
 
