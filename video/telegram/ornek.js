@@ -1,5 +1,6 @@
 // Anlatıcı tonuna göre baştan sona çözülmüş örnek hikâyeler. Kural listesinden çok daha iyi anlaşılıyor: olay ile söz ayrı şey söyler,
-// son söz ipucunu açıklar, her basamak yeni bir şey öğretir. İstekte yalnız biri gider.
+// son söz ipucunu açıklar, her basamak yeni bir şey öğretir. İstekte yalnız biri gider. Dönüşü hep kahraman getirir: örneklerin altısında kapı
+// kendiliğinden aralanıyor, ışık kendiliğinden duruyordu; canlıda dört hikâyenin dördü "şans" kusuru aldı (28 Ara).
 const ORNEKLER = {
   sinematik: {
     konu: "Yaşlı postacı selde çöken köprüden geri döner",
@@ -7,7 +8,7 @@ const ORNEKLER = {
       kahraman: "yaşlı postacı", amac: "Köprü çökmeden karşı kıyıdaki eve ulaşmak", engel: "Köprünün tahtaları birer birer suya düşüyor",
       final_adaylari: ["Aslında boş evde üç yavru kedi onu bekliyordu", "Aslında çantasını üç yavru kediye yer açmak için boşaltmıştı", "Aslında köprüyü çökerten, sırtındaki mektup yüküydü"],
       final: "Aslında çantasını üç yavru kediye yer açmak için boşaltmıştı", ipucu: "Omzundaki bomboş posta çantası", yanilgi: "İzleyici onun aklını yitirdiğini, boş bir eve boşuna döndüğünü sanır",
-      soru: "Çantasını neden boşalttı?", bedel: "Geç kalırsa su evdeki canlıları alacak", donus: "Eve girdiği anda köprü arkasında tamamen çöker",
+      soru: "Çantasını neden boşalttı?", bedel: "Geç kalırsa su evdeki canlıları alacak", donus: "Su basan evin kapısını omuzlayıp girer, boş çantasını açar",
     },
     basamaklar: ["Postacı herkes kaçarken çöken köprüye geri koşuyor", "Gittiği ev boş, üstelik bütün mektupları suya atmış", "Kurtardığı, çantasına sığdırdığı üç yavru kedi"],
     sahneler: [
@@ -24,7 +25,7 @@ const ORNEKLER = {
       kahraman: "otelin genç temizlikçisi", amac: "Kapalı otelde geceleri gezeni yakalamak", engel: "Koridorun lambaları arkasından birer birer sönüyor",
       final_adaylari: ["Aslında izleri bırakan, yavrusuna balık taşıyan bir su samuruydu", "Aslında izler, temizlikçinin kendi ıslak çizmelerinden kalıyordu", "Aslında heykelin kaidesinden sızan su, iz gibi yayılıyordu"],
       final: "Aslında izleri bırakan, yavrusuna balık taşıyan bir su samuruydu", ipucu: "Islak izlerin yanında parlayan küçük pullar", yanilgi: "İzleyici otelde bir hayaletin gezdiğini sanır",
-      soru: "İzler neden hep aynı kapıda bitiyor?", bedel: "Yakalayamazsa sabah işinden kovulacak", donus: "Son lamba sönerken kapının ardından bir şıpırtı gelir ve kapı aralanır",
+      soru: "İzler neden hep aynı kapıda bitiyor?", bedel: "Yakalayamazsa sabah işinden kovulacak", donus: "Sönen lambalara aldırmaz, yıllardır kapalı kapıyı omzuyla zorlayıp açar",
     },
     basamaklar: ["Kilitli otelde geceleri biri geziyor", "İzler hep aynı kapalı kapıda bitiyor, temizlikçi o kapıyı zorluyor", "Gezen, yavrusuna balık taşıyan bir su samuru"],
     sahneler: [
@@ -41,12 +42,12 @@ const ORNEKLER = {
       kahraman: "küçük ayı yavrusu", amac: "Ormana düşen yıldızı yakalamak", engel: "Kar her adımda daha derin, orman daha karanlık",
       final_adaylari: ["Aslında yıldız sandığı ışık, onu arayan annesinin feneriydi", "Aslında ışık, donmuş göle düşen ayın yansımasıydı", "Aslında yıldız, karda üşüyen bir ateş böceğiydi"],
       final: "Aslında yıldız sandığı ışık, onu arayan annesinin feneriydi", ipucu: "Işığın bir sağa bir sola sallanması", yanilgi: "İzleyici yıldızın ondan kaçtığını sanır",
-      soru: "Yıldız neden hep kıpırdıyor?", bedel: "Işığı kaybederse karanlık ormanda tek başına kalacak", donus: "Işık birden durur ve ona doğru koşmaya başlar",
+      soru: "Yıldız neden hep kıpırdıyor?", bedel: "Işığı kaybederse karanlık ormanda tek başına kalacak", donus: "Tepeye tırmanıp ışığa bağırır, ışık durup ona döner",
     },
     basamaklar: ["Küçük ayı gökten düşen yıldızı yakalamak istiyor", "Yıldız kaçar gibi kıpırdıyor, o yine de tepeye tırmanıyor", "Yıldız sandığı, onu arayan annesinin feneri"],
     sahneler: [
       { olay: "Küçük ayı yavrusu, ağaçların arasında sallanan altın ışığa doğru karları savurarak dört ayak üstünde koşar.", seslendirme: "Küçük ayı, gökten düşen yıldızı yakalamaya yemin etti!" },
-      { olay: "Karnına kadar kara gömülen yavru dik tepeye pençeleriyle tırmanırken altın ışık birden ona doğru iner.", seslendirme: "Ama yıldız durmadan kıpırdıyordu, yoksa ondan mı kaçıyordu?" },
+      { olay: "Karnına kadar kara gömülen yavru, pençeleriyle tırmandığı tepeden ışığa doğru bağırır, altın ışık durup ona döner.", seslendirme: "Ama yıldız durmadan kıpırdıyordu, yoksa ondan mı kaçıyordu?" },
       { olay: "Yavru tepeden aşağı yuvarlanıp ağzında fener taşıyan annesinin boynuna atılır, altın ışık ikisini aydınlatır.", seslendirme: "Yıldız sandığı ışık, onu arayan annesinin feneriydi." },
     ],
     acilis: ["Gökten yıldız düştü, küçük ayı peşinden karanlığa daldı!", "Herkes yıldızdan kaçtı, küçük ayı ona doğru koştu!"],
@@ -58,7 +59,7 @@ const ORNEKLER = {
       kahraman: "dişi imparator penguen", amac: "Kalabalığın içinde kendi eşini bulmak", engel: "Kar fırtınası önündeki sürüyü adım adım yutuyor",
       final_adaylari: ["Aslında eşi, ayaklarının üstünde hiç görmediği yavrusunu ısıtıyordu", "Aslında eşi onu sürünün en dışında, rüzgâra karşı bekliyordu", "Aslında onu çağıran, eşinin binlerce ses arasındaki sesiydi"],
       final: "Aslında eşi, ayaklarının üstünde hiç görmediği yavrusunu ısıtıyordu", ipucu: "Denizden balıkla dolu, şişkin karnıyla dönmesi", yanilgi: "İzleyici yalnız eşini doyurmaya döndüğünü sanır",
-      soru: "Karnındaki balığı kimin için saklıyor?", bedel: "Geç kalırsa bekleyenler açlığa dayanamayacak", donus: "Sürü aralanır, tek bir penguen yerinden kıpırdamadan ona seslenir",
+      soru: "Karnındaki balığı kimin için saklıyor?", bedel: "Geç kalırsa bekleyenler açlığa dayanamayacak", donus: "Kalabalığa dalıp öter ve eşinin cevap verdiği yere yol açar",
     },
     basamaklar: ["Dişi penguen karnındaki balığı yemeden saklıyor", "Binlerce penguenin arasında tek bir sesi arıyor", "Eşi, hiç görmediği yavrusunu ayaklarında ısıtıyor"],
     sahneler: [
@@ -92,7 +93,7 @@ const ORNEKLER = {
       kahraman: "pijamalı damat", amac: "Kazın kaptığı yüzüğü geri almak", engel: "Kaz her tezgâhın altından geçip yolu dağıtıyor",
       final_adaylari: ["Aslında kaz gelinindi, uyuyakalan damadı düğüne getiriyordu", "Aslında yüzük sahteydi, gerçeği kazın boynundaydı", "Aslında kaz, yüzüğü bekleyen nikâh memurunun evcil hayvanıydı"],
       final: "Aslında kaz gelinindi, uyuyakalan damadı düğüne getiriyordu", ipucu: "Kazın boynuna bağlı beyaz tül kurdele", yanilgi: "İzleyici kazı arsız bir hırsız sanır",
-      soru: "Kaz bu kadar aceleyle nereye gidiyor?", bedel: "Yüzük giderse tören yapılamayacak", donus: "Kaz birden durur ve yüzüğü birinin avucuna bırakır",
+      soru: "Kaz bu kadar aceleyle nereye gidiyor?", bedel: "Yüzük giderse tören yapılamayacak", donus: "Damat vazgeçmez, kazın peşinden çiçekli kapıdan içeri dalar",
     },
     basamaklar: ["Damadın yüzüğünü bir kaz çalmış", "Damat hızlandıkça kaz da hızlanıyor, bir acelesi var", "Kaz gelininmiş, damadı düğüne getirmiş"],
     sahneler: [
@@ -126,7 +127,7 @@ const ORNEKLER = {
       kahraman: "kadın balon pilotu", amac: "Balonu kayalıklara çarpmadan dağın üstünden aşırmak", engel: "Rüzgâr balonu her saniye kayalara yaklaştırıyor",
       final_adaylari: ["Aslında balonu aşağı çeken, içinde durduğu ağır sepetti", "Aslında sepetin altına kopan bir ağaç takılmıştı", "Aslında rüzgâr onu kayalara değil, düzlüğe taşıyordu"],
       final: "Aslında balonu aşağı çeken, içinde durduğu ağır sepetti", ipucu: "Kayalara sürtünen ağır demir sepet", yanilgi: "İzleyici pilotun korkudan aklını yitirdiğini sanır",
-      soru: "Ayağının altını neden kesiyor?", bedel: "Yükselemezse balon kayalarda parçalanacak", donus: "Son halat kopar ve pilot tek bir ipte asılı kalır",
+      soru: "Ayağının altını neden kesiyor?", bedel: "Yükselemezse balon kayalarda parçalanacak", donus: "Son halatı da kesip tek ipe asılır, sepeti düşürür",
     },
     basamaklar: ["Pilot kendi balonunun halatlarını kesiyor", "Bastığı sepeti yok edip boşlukta tek ipe asılıyor", "Balonu aşağı çeken o sepetmiş, pilot dağı aşıyor"],
     sahneler: [
