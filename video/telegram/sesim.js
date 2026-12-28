@@ -47,6 +47,27 @@ export async function sesimSozu(env, kvGet) {
   return s && { soz: s.soz, ses: s.id, ad: s.ad };
 }
 
+// ───────── Kuyruktaki tek video: genel ayar değişmeden ona ayrı ses (/is_anlatici, panel.js) ─────────
+/** Videonun anlatıcı ekranındaki düğme; eklenmiş ses yoksa ya da videoda kişiler konuşuyorsa null. */
+export const isSesDugmesi = async (o, is, komut) => (is.konusanlar || !(await oku(o.env, o.a.kvGet)).sesler.length ? null : [dugme("🎤 Klon Ses Seç", `${komut} klon`)]);
+
+export async function isSesEkrani(o, is, komut) {
+  const { sesler } = await oku(o.env, o.a.kvGet), s = sesler.find((x) => x.id === is.anlatici_kayit?.ses);
+  await ciz(
+    o,
+    ["🎤 <b>BU VİDEONUN SESİ</b>", "", `🎬 ${e(is.baslik || is.konu)}`, `Şu an: <b>${s ? `🎤 ${e(s.ad)}` : "🤖 hazır anlatıcı"}</b>`, "", "Seçim yalnız bu videoya uygulanır."],
+    [...sesler.map((x) => [dugme(`${x === s ? "✅" : "🎤"} ${x.ad}`, `${komut} klon:${x.id}`)]), is.anlatici_kayit ? [dugme("🤖 Hazır Anlatıcı", `${komut} klon:`)] : null, [dugme("⬅ Geri", komut), ANA]]
+  );
+}
+
+/** Seçileni işe yazar ve kartta görünecek notu döndürür. */
+export async function isSesiSec(o, id, yaz) {
+  const s = id && (await oku(o.env, o.a.kvGet)).sesler.find((x) => x.id === id);
+  if (id && !s) return "⚠️ Bu ses artık kayıtlı değil.";
+  await yaz(s ? { soz: s.soz, ses: s.id } : undefined);
+  return `✅ Anlatan: ${s ? `🎤 ${e(s.ad)}` : "🤖 hazır anlatıcı"}`;
+}
+
 /** Podun okuyacağı örnekler. sure verilirse yalnız son o kadar ms içinde istenenler. */
 export async function bekleyenOrnekler(env, kvGet, sure = Infinity) {
   return (await oku(env, kvGet)).sesler.filter((s) => s.istek && Date.now() - s.istek < sure).map((s) => ({ ses: s.id, soz: s.soz, an: s.istek }));
