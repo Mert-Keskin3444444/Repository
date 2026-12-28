@@ -331,6 +331,7 @@ async function yeniYaz(ortam, { g, konu, tarz, ayar }) {
     ({ fikir: konu, tarz, neden } = karar);
     Object.assign(ayar, { sure: karar.sure, yayin: karar.yayin, sahne: Math.ceil(karar.sure / 5) });
   }
+  if (!g.rastgele) ayar.istek = konu;
   const paket = await a.uretimPaketi(env, konu, tarz, ayar);
   if (!paket) return { ok: false, mesaj: "Senaryo şu an tamamlanamadı, kuyruğa eklenmedi. Birazdan tekrar dene.", konu };
   const { is, sira } = await a.isEkle(env, konu, tarz, ayar, paket);
