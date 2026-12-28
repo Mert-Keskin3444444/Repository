@@ -24,7 +24,7 @@ const AYARLAR = {
 /** Bot bunları her gün yeniler, bugünkü hep daha yenidir: yalnız burada hiç yoksa yedekten gelir. */
 const BIRIKENLER = {
   "Botun öğrendikleri": ["inceleme", "koc", "kanal_dersi", "karne_ret", "karne_geri", "son_tarzlar", "soz_gecmisi", "konu_gecmisi", "konu_dizini", "hazir_verilen"],
-  "Kanal ve harcama ölçümleri": ["kanal_gunluk", "video_olcum", "pod_harcama"],
+  "Kanal ve harcama ölçümleri": ["kanal_gunluk", "video_olcum", "pod_harcama", "hedef"],
 };
 /** Bugünküler kalır, yedekte olup burada olmayanlar eklenir. Vakti geçmiş yayın eklenmez: zamanlayıcı onu hemen herkese açardı. */
 const LISTELER = { yayin_plani: ["Yayın sırası", 200], uret_kuyruk: ["Kuyruk", 30], uretim_gecmis: ["Üretim geçmişi", 200], diziler: ["Diziler", 30], fikirler: ["Fikir defteri", 50], secimler: ["Etkileşimli diziler", 30] };

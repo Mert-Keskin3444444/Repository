@@ -1654,7 +1654,7 @@ test("Rastgele kanalın gerçek izlenmelerinden öğrenir: günde bir ölçülü
 });
 
 test("günlük kanal ölçümünü yazar yapar: zamanlayıcının 10 ms işlemci hakkı 50 videoya yetmez", async () => {
-  const b = kur({ kv: { video_olcum: JSON.stringify({ ts: Date.now() }) } });
+  const b = kur({ kv: { video_olcum: JSON.stringify({ ts: Date.now() }), hedef: JSON.stringify({ ts: Date.now() }) } });
   const yazar = (b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env));
   const asil = globalThis.fetch;
   let okuma = 0;

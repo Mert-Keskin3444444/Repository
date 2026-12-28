@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { mock, test } from "node:test";
 import { haberleriBul, neTutuyor, tutanDersi } from "../video/telegram/karne.js";
+import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 
-const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
+const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const SAAT = 3600000, GUN = 24 * SAAT;
 const PAZARTESI = Date.parse("2026-12-28T10:05:00+03:00");
@@ -35,6 +36,7 @@ function kur({ kv = {}, videolar = [], abone = 110, izlenme = 5000 } = {}) {
     return j({});
   };
   return Object.assign(b, {
+    env,
     dokun: async (data) => {
       let p;
       await worker.fetch(new Request("https://w/", { method: "POST", headers: BASLIK, body: JSON.stringify({ callback_query: { id: "1", data, from: { id: 42 }, message: { message_id: 7, chat: { id: 42 } } } }) }), env, { waitUntil: (x) => (p = x) });
@@ -72,6 +74,19 @@ test("patlayan video bir kez haber verilir, devamını çekmek tek düğmedir; �
     assert.match(m.text, /Video 1 &lt;3[\s\S]*Yayına gireli 5 saat oldu ve <b>640<\/b> izlenme aldı\. Kanalın tipik videosu bugüne kadar toplam 303 aldı/);
     assert.ok(["+/devam g1", "+/yorumlar", "+/karne haber kapat"].every((x) => veri(m).includes(x)), veri(m).join());
     assert.ok(!b.runpod.some(degistiren));
+  }));
+
+test("ölçümü ve karneyi zamanlayıcı değil yazar yapar", () =>
+  saatle(PAZARTESI, async (ilerlet) => {
+    const b = kur({ videolar: [...ESKILER(), video(1, 640, 2 * SAAT)] });
+    b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env);
+    await b.zaman();
+    assert.deepEqual([b.json("video_olcum"), b.metinler(/PATLIYOR|KARNE/).length], [null, 0]);
+    await b.env.YAZAR.calistir();
+    assert.deepEqual([Boolean(b.json("video_olcum")), b.metinler(/PATLIYOR/).length, b.metinler(/KARNE/).length], [true, 1, 1]);
+    ilerlet(15 * 60000);
+    await b.zaman();
+    assert.ok(!b.env.YAZAR.depo("karne").has("is"), "ölçüm ve karne vakti gelmeden yazar çağrılmaz");
   }));
 
 test("eski video yeniden canlanırsa son 24 saatinden anlaşılır; kademe haberi ilk ölçümde yağmaz", () =>
