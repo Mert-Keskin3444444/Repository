@@ -124,8 +124,10 @@ def kazanc(db):
 def olc_lufs(yol):
     """ffmpeg ebur128 ile entegre LUFS ölçer. Ölçülemezse None (tahmin etmez)."""
     r = subprocess.run(["ffmpeg", "-v", "info", "-nostats", "-i", yol,
-                        "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+                        "-af", "ebur128=framelog=verbose", "-f", "null", "-"],      # "quiet" podun ffmpeg 4.4'ünde yok, ölçüm 0.0 çıkıyordu
                        capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        return None
     deger = None
     for satir in r.stderr.splitlines():
         s = satir.strip()
