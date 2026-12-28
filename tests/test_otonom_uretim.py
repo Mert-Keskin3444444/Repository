@@ -554,6 +554,37 @@ def test_tek_nefes_anlatim_cumle_sinirindan_bolunur():
     assert t.satirlara_bol(_soz(sr, (.4, 0), (6, 1), (.3, 0)), sr, CUMLELER) is None      # hiç durak yok
 
 
+def test_kalin_sesin_pesi_kisilir_acik_sese_dokunulmaz():
+    """Gücü 300 Hz'in altında toplanan anlatıcı telefonda boğuk ve müziğin gerisinde kalıyordu."""
+    import otonom_tts as t
+    sr = 24000
+
+    def ses(sn, tiz):
+        z = np.arange(int(sn * sr)) / sr
+        return (.3 * np.sin(2 * np.pi * 120 * z) + tiz * np.sin(2 * np.pi * 1000 * z)).astype(np.float32)
+
+    def guc(x, f):
+        return np.abs(np.fft.rfft(x))[int(round(f * len(x) / sr))] * 2 / len(x)
+    kalin = [ses(2, .1), ses(3, .1)]
+    acilan = t.pesi_kis(kalin, sr)
+    assert [len(x) for x in acilan] == [len(x) for x in kalin] and all(x.dtype == np.float32 for x in acilan)
+    for x in acilan:                                        # söz aynen kalır, pes bütün satırlarda aynı ölçüde iner
+        assert guc(x, 1000) == pytest.approx(.1, rel=.01) and guc(x, 120) == pytest.approx(.3 * 10 ** (-6.5 / 20), rel=.02)
+    en_kalin = t.pesi_kis([ses(2, .01)], sr)[0]
+    assert guc(en_kalin, 120) == pytest.approx(.3 * 10 ** (t.PES_EN_COK_DB / 20), rel=.02)      # ses incelmesin diye sınırı var
+    acik = [ses(2, .3)]
+    assert t.pesi_kis(acik, sr) is acik
+
+
+def test_butun_anlaticilar_telefonda_da_duyulur():
+    import otonom_tts as t
+    for yol in sorted((oa.KOK / "anlaticilar").glob("*.wav")):
+        x = oa._wav_oku(str(yol))
+        guc = np.abs(np.fft.rfft(t.pesi_kis([x], oa.SR)[0])) ** 2
+        ust = guc[np.fft.rfftfreq(len(x), 1 / oa.SR) >= 300].sum() / guc.sum()
+        assert 10 * np.log10(ust) >= t.ACIK_DB - .1, yol.name
+
+
 def test_sifirdan_baslayan_ilk_hece_yeniden_okutulur():
     import otonom_tts as t
     sr, istenen = 16000, []
