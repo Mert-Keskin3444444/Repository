@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import wave
 from pathlib import Path
 from typing import NamedTuple
 
@@ -62,9 +63,12 @@ class Ruh(NamedTuple):
     soz: str                    # anlaticilar/<ad>.wav kaydında söylenen sözün birebir yazısı
 
 
-# Her tonun kendi anlatıcısı var. Anlatım bu kaydın devamı olarak okunur: ses, ton ve duygu kayıttan gelir, videodan
-# videoya değişmez (bkz. otonom_tts). Kayıtlar VoxCPM2 ile tariften üretildi, gerçek bir kişinin sesi değildir.
+# Her tonun biri kadın, biri erkek iki anlatıcısı var (bkz. anlatici_kaydi). Anlatım bu kaydın devamı olarak okunur: ses, ton ve duygu
+# kayıttan gelir, videodan videoya değişmez (bkz. otonom_tts). Kayıtlar VoxCPM2 ile tariften üretildi, gerçek bir kişinin sesi değildir.
 ANLATICILAR = KOK / "anlaticilar"
+CINSLER = {"erkek": "erkek", "kadin": "kadın"}
+ASIL_CINS = {"korku": "erkek", "huzun": "kadin", "eglence": "erkek", "belgesel": "erkek", "huzur": "kadin", "macera": "erkek",
+             "masal": "kadin", "sinematik": "erkek"}
 RUHLAR = {
     "korku": Ruh(("gerilim_gizem/0001", "gerilim_gizem/0002", "gerilim_gizem/0003"),
                  "Bu anlatacaklarım geceleri uykunuzu kaçırabilir. Sessiz olun, sakın kıpırdamayın! Siz de duydunuz mu? İşte, yine geldi."),
@@ -99,6 +103,78 @@ def ruh_bul(soz: str, prompt: str = "", anlatici: str = "", tarz: str = "") -> s
     if secim in RUHLAR:
         return secim
     return _ipucu(soz) or _TARZ_RUHU.get(tarz) or _ipucu(prompt) or "sinematik"
+
+
+# Birinci ağızdan sözün kanıtı: "ben" ya da birinci tekil çekim ("bekliyorum", "kaçtım", "yakmak zorundayım"). Sert ünsüzden sonra -tım, ötekilerden
+# sonra -dım gelir: "eğitim" ve "ritim" çekim değildir.
+_BEN = re.compile(r"\b(?:ben|beni|bana|bende|benden|benim|benimle|kendimi?|zorundayım|(?!(?:adım|yardım|kadim|gıdım|tadım|ardım|dostum|üstüm|tamam|hamam)\b)"
+                  r"\w+(?:[çfhkpsşt]t[ıiuü]m|[^\Wçfhkpsşt]d[ıiuü]m|[ıiuü]yor(?:d?um)|[ae]ca[ğg][ıi]m|[ae]ce[ğg][ıi]m|m[ıiuü]ş[ıiuü]m|m[ae]l[ıi]y[ıi]m|d[ıiuü]ğ[ıiuü]m(?:d[ae]n?)?|[ae]m[ae]m|mem))\b", re.I)
+
+
+def birinci_agiz(satirlar: list[str]) -> bool:
+    """Hikâyeyi kahramanın kendisi mi anlatıyor? Tek bir cümle yetmez: "Kâğıtta şu yazıyordu: beni bekleme." üçüncü ağızdır."""
+    dolu = [re.sub(r":.*", "", s).replace("I", "ı").replace("İ", "i").lower() for s in satirlar if s]
+    ben = sum(bool(_BEN.search(s)) for s in dolu)
+    return ben >= min(2, len(dolu)) and ben >= 0.4 * len(dolu) > 0
+
+
+def cins_bul(satirlar: list[str], prompt: str, ruh: str, secim: str = "") -> str:
+    """Anlatıcının cinsi: elle seçilen; yoksa hikâyeyi kahraman kendi ağzından anlatıyorsa onunki; yoksa tonun asıl anlatıcısı."""
+    if secim in CINSLER:
+        return secim
+    if birinci_agiz(satirlar):
+        from otonom_denetci import _cinsi
+        from otonom_hareket import sahneleri_ayir
+        from otonom_render import sahnelere_ayir
+
+        kahraman = sahneleri_ayir(list(dict.fromkeys(sahnelere_ayir(prompt))))[0]
+        return {"woman": "kadin", "girl": "kadin", "man": "erkek", "boy": "erkek"}.get(_cinsi(kahraman) if kahraman else "", ASIL_CINS[ruh])
+    return ASIL_CINS[ruh]
+
+
+def anlatici_kaydi(ruh: str, cins: str = "") -> Path:
+    """Tonun asıl anlatıcısı <ton>.wav, öteki cinsten olanı <ton>_<cins>.wav; ikisi de RUHLAR'daki sözü söyler."""
+    oteki = ANLATICILAR / f"{ruh}_{cins}.wav"
+    return oteki if cins in CINSLER and cins != ASIL_CINS[ruh] and oteki.is_file() else ANLATICILAR / f"{ruh}.wav"
+
+
+def duraklari_sustur(x: np.ndarray) -> np.ndarray:
+    """Anlatıcı kaydının cümle aralarındaki dip gürültüsünü ve soluğu siler. Model kaydın zeminini de sürdürür: aralarında hışırtı kalan
+    kayıtla okunan hikâyede durak tam susmuyor, hikâye satırlarına ayrılamıyordu."""
+    pen, kare = SR // 100, len(x) // (SR // 100)
+    if kare < 20:
+        return x
+    guc = np.sqrt(np.mean(x[:kare * pen].reshape(kare, pen).astype(np.float64) ** 2, axis=1) + 1e-12)
+    db, acik = 20 * np.log10(guc / np.percentile(guc, 99)), np.ones(len(x), np.float32)
+    for esik, en_az in ((-36.0, 6), (-27.0, 20)):                           # uzun boşlukta soluk da silinir; kısa boşluk sözün kendi kapanışıdır
+        sesli = np.flatnonzero(db > esik)
+        for a, b in zip(sesli[:-1], sesli[1:]):
+            if b - a > en_az:
+                acik[(a + 3) * pen:(b - 2) * pen] = 0
+    return x * np.convolve(acik, np.ones(pen, np.float32) / pen, "same")
+
+
+def kendi_kaydi(kayit, klasor: str) -> tuple[str, str]:
+    """Kullanıcının kendi sesiyle okuduğu (dosya, söz), anlatıcı kayıtlarının biçiminde: 48 kHz tek kanal, uğultusuz, aynı düzeyde, sonunda
+    kısa bir sessizlikle (model hikâyeyi o sessizlikten sürdürür). Kullanılamayacak kayıtta ValueError."""
+    from ses_profilleri import parca_kirp
+
+    dosya, soz = kayit
+    if not str(soz or "").strip():
+        raise ValueError("kayıtta okunan söz yazmıyor")
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(dosya), "-t", "40", "-af", "highpass=f=70,afftdn=nf=-30", "-f", "f32le", "-ar", str(SR),
+                        "-ac", "1", "-"], capture_output=True)
+    x = parca_kirp(np.frombuffer(r.stdout, np.float32), SR, -35.0, 0.05).copy() if r.returncode == 0 and r.stdout else np.zeros(0, np.float32)
+    duzey = float(np.sqrt(np.mean(x ** 2))) if len(x) else 0.0
+    if duzey < 1e-3 or not 7 <= len(soz) / (len(x) / SR) <= 24:             # sessiz, yarım kalmış ya da sözüne uymayan kayıt
+        raise ValueError("kayıt okunamadı ya da okunan sözle uyuşmuyor")
+    x = duraklari_sustur(x) * np.float32(10 ** (-22 / 20) / duzey)
+    x = np.concatenate([np.zeros(SR // 20, np.float32), x, np.zeros(int(0.35 * SR), np.float32)])
+    yol = os.path.join(klasor, "kendi_sesi.wav")
+    with wave.open(yol, "wb") as f:
+        f.setparams((1, 2, SR, 0, "NONE", ""))
+        f.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+    return yol, str(soz)
 
 
 # ---------------------------------------------------------------------------
@@ -139,13 +215,22 @@ def motor_sirasi(secim: str) -> list[str]:
     return [ilk] + [m for m in ("voxcpm2", "chatterbox") if m != ilk]
 
 
-def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, calistir, tohum: int = 1, kayitlar=()):
+def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, calistir, tohum: int = 1, kayitlar=(), cins: str = "", kendi=None):
     """[(satır no, wav yolu, süre)] ve notlar. Hiçbir motor üretemezse ilk değer boş listedir. kayitlar: satır başına, o satırı söyleyen
-    kişinin (ses kaydı, kayıttaki söz) ikilisi ya da None (anlatıcı). Kişili okuma saklanır: çizilmiş dudaklar o okumaya uyar."""
+    kişinin (ses kaydı, kayıttaki söz) ikilisi ya da None (anlatıcı). Kişili okuma saklanır: çizilmiş dudaklar o okumaya uyar.
+    cins: anlatıcınınki (bkz. cins_bul); boşsa tonun asıl anlatıcısı okur. kendi: anlatıcının yerine geçecek (dosya, söz); kullanılamıyorsa
+    hikâyeyi yine tonun anlatıcısı okur."""
     dolu = [(i, s) for i, s in enumerate(satirlar) if s]
     notlar: list[str] = []
     if not dolu:
         return [], ["seslendirme metni boş"]
+    kayit, soz = anlatici_kaydi(ruh, cins), RUHLAR[ruh].soz
+    okuyan = f"{ruh} ({CINSLER[cins if kayit.stem != ruh else ASIL_CINS[ruh]]})"
+    if kendi:
+        try:
+            (kayit, soz), okuyan = kendi_kaydi(kendi, klasor), "kendi sesin"
+        except (OSError, ValueError, TypeError) as e:
+            notlar.append(f"kendi sesin kullanılamadı ({str(e)[:80]}), hikâyeyi hazır anlatıcı okudu")
     for m in motor_sirasi(motor):
         py = CHATTERBOX_PY if m == "chatterbox" else VOXCPM_PY
         if not os.path.exists(py):
@@ -154,7 +239,7 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
         is_yolu, sonuc_yolu = os.path.join(klasor, f"tts_{m}.json"), os.path.join(klasor, f"tts_{m}_sonuc.json")
         yollar = [os.path.join(klasor, f"tts_{m}_{i:02d}.wav") for i, _ in dolu]
         kisi = {i: dict(zip(("kayit", "kayit_sozu"), k)) for i, k in enumerate(kayitlar) if k}
-        is_ = json.dumps({"motor": m, "tohum": tohum, "kayit": str(ANLATICILAR / f"{ruh}.wav"), "kayit_sozu": RUHLAR[ruh].soz,
+        is_ = json.dumps({"motor": m, "tohum": tohum, "kayit": str(kayit), "kayit_sozu": soz,
                           "satirlar": [{"metin": s, "out": y, **kisi.get(i, {})} for (i, s), y in zip(dolu, yollar)]}, ensure_ascii=False)
         rc, cikti = 0, ""
         if not (kisi and all(map(os.path.isfile, [is_yolu, sonuc_yolu, *yollar])) and Path(is_yolu).read_text(encoding="utf-8") == is_):
@@ -165,7 +250,7 @@ def seslendirme_hazirla(satirlar: list[str], ruh: str, motor: str, klasor: str, 
         if rc == 0 and os.path.isfile(sonuc_yolu):
             with open(sonuc_yolu, encoding="utf-8") as f:
                 sonuc = json.load(f)
-            notlar.append(f"seslendirme {m}, anlatıcı {ruh}, {len(dolu)} satır" + (f", {len(kisi)} satırı ekrandaki kişiler söylüyor" if kisi else ""))
+            notlar.append(f"seslendirme {m}, anlatıcı {okuyan}, {len(dolu)} satır" + (f", {len(kisi)} satırı ekrandaki kişiler söylüyor" if kisi else ""))
             notlar += sonuc["uyarilar"]
             return [(i, y, d) for (i, _), y, d in zip(dolu, yollar, sonuc["sureler"])], notlar
         notlar.append(f"{m} seslendirmesi başarısız: {cikti[-200:]}")

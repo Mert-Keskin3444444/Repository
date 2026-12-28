@@ -15,6 +15,12 @@ export function ornekKayit(ts = Date.now()) {
     "yt_tekrar:g2": is("g2", { hazir_video: "/x.mp4" }),
     webhook_dogrulandi: "1",
     yayin_plani: [{ videoId: VID, ts: ts + 24 * SAAT }],
+    otopilot: { acik: true, mod: "saat", saatler: ["09:00", "18:00"], gunler: "12345", kota: 1, gunluk: 1, sinir: 10, acildi: ts - 48 * SAAT, itibaren: ts - 48 * SAAT },
+    otopilot_gun: { gun: new Date(ts + 3 * SAAT).toISOString().slice(0, 10), verilen: 1 },
+    video_olcum: { ts: ts - SAAT, olcum: [{ ts: ts - 26 * SAAT, v: { [VID]: 700 } }, { ts: ts - SAAT, v: { [VID]: 1200 } }], haber: {} },
+    kanal_gunluk: [{ gun: "2026-12-26", abone: 100, izlenme: 4000, video: 8 }, { gun: "2026-12-27", abone: 105, izlenme: 4500, video: 9 }],
+    sosyal_hesap: { baglantilar: [{ id: "b1", sahip: "s1", gizli: "x" }], hesaplar: [{ id: "h1", b: "b1", org: "o1", kanal: "k1", platform: "tiktok", ad: "Kanal", acik: true, plan: { gunler: [1, 3], saatler: [12] } }, { id: "h2", b: "b1", org: "o1", kanal: "k2", platform: "instagram", ad: "Kanal", acik: false, plan: null }] },
+    sosyal_is: ["planli", "yayinda", "hata"].map((durum, i) => ({ id: `g${i}.h1`, v: `g${i}`, h: "h1", durum, ts: ts + i * SAAT, deneme: 0, ...(durum === "hata" ? { hata: "video çok uzun" } : durum === "yayinda" ? { link: "https://ornek.com/v", bitti: ts } : {}) })),
   };
 }
 

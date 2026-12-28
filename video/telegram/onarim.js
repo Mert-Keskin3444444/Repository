@@ -13,7 +13,7 @@ import { DEFTER, DEFTER_BOYU, kasetAdi, onariciCalisiyor, ozet } from "./kaset.j
 import { cfSor, groqSor } from "./model.js";
 
 /** Yalnız okuyan ekranlar. "/" ile başlayan düğme, ötekiler Mert'in yazdığı mesaj gibi işlenir. */
-export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "kuyruk"];
+export const DENENEN_EKRANLAR = ["/panel", "/kat_video", "/uret_sihirbaz", "/kuyruk", "/gecmis", "/onaylar", "/otofabrika", "/ayarlar", "/video_ayar", "/yardim", "/onarim", "/nerede", "/otopilot", "/sosyal", "kuyruk"];
 const ETIKETLER = new Set(["b", "i", "u", "s", "a", "code", "pre", "blockquote", "tg"]);
 
 /** Telegram'ın reddedeceği ya da içi bozuk mesajın kusuru, sağlamsa "". Mesajın kendisi yazılmaz: yayın günlüğü herkese açık. */
@@ -71,13 +71,36 @@ const GUNLUK_YZ = 24; // Groq'un günlük hakkı senaryo yazımıyla ortak
 const deftere = async (kv) => (await kv.get(DEFTER, "json").catch(() => null)) || [];
 const bugun = () => new Date().toISOString().slice(0, 10);
 
-async function durumUcu(env) {
+async function durumOku(env) {
   const kv = env.CHAT_MEMORY;
   const [defter, kapali, geri, nabiz] = await Promise.all([deftere(kv), kv.get("onarim_kapali", "text"), kv.get("onarim_geri", "text"), kv.get("onarim_nabiz", "text")]);
-  if (Date.now() - Number(nabiz || 0) > 20 * 60000) await kv.put("onarim_nabiz", String(Date.now()));
   // Video üretilirken yeni sürüm yayınlanmaz: podun haberleri yarıda kalmasın.
   const uretiyor = uretiyorMu(await uretimDurumu(async (_, ad, varsayilan, tur) => (await kv.get(ad, tur || "text").catch(() => null)) ?? varsayilan, env));
-  return { surum: env.SURUM || "", kapali: Boolean(kapali), geri, uretiyor, defter };
+  return { surum: env.SURUM || "", kapali: Boolean(kapali), geri, uretiyor, defter, tetik: Boolean(env.GITHUB_TOKEN), nabiz: Number(nabiz || 0) };
+}
+/** Onarıcının sorusu: bakıldığı da yazılır. */
+async function durumUcu(env) {
+  const durum = await durumOku(env);
+  if (Date.now() - durum.nabiz > 20 * 60000) await env.CHAT_MEMORY.put("onarim_nabiz", String(Date.now()));
+  return durum;
+}
+
+const TETIK_ARASI = 14 * 60000, BOS_TUR = 50 * 60000;
+/**
+ * Onarıcıyı GitHub'da hemen başlatır. GitHub'ın kendi zamanlayıcısı bu depoda saatlerce gecikebildiği için işi olan bot onu kendisi çağırır.
+ * Anahtar yoksa ya da kabul edilmezse iş defterde kalır, zamanlayıcının sırasını bekler. Dönen: başladı mı.
+ */
+async function tetikle(o, hemen = false) {
+  const kv = o.env.CHAT_MEMORY;
+  if (!o.env.GITHUB_TOKEN) return false;
+  const son = (await kv.get("onarim_tetik", "json")) || { ts: 0 };
+  if (!hemen && Date.now() - son.ts < TETIK_ARASI) return !son.hata;
+  const r = await fetch(`https://api.github.com/repos/${o.a.GITHUB_REPO}/dispatches`, {
+    method: "POST", signal: AbortSignal.timeout(9000), body: JSON.stringify({ event_type: "bot-onarim" }),
+    headers: { Authorization: `Bearer ${o.env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "MertEngineBot" },
+  }).catch(() => null);
+  await kv.put("onarim_tetik", JSON.stringify({ ts: Date.now(), hata: r?.ok ? "" : r ? `HTTP ${r.status}` : "bağlantı yok" }));
+  return Boolean(r?.ok);
 }
 
 /** Önce Groq'un 120b'si, hakkı dolduysa Cloudflare'deki aynı model; yargic: sonucu okuyan başka bir model. Yanıt { model, metin } ya da { hata }. */
@@ -167,16 +190,18 @@ const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılı
 const SINIRLAR = [
   "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük ekran özelliğini yazmak. Pod açılmaz, para harcanmaz.",
   "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
-  "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim.",
+  "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim. Ölçüldü: bilerek konan 10 hatanın 8'ini kendi başıma kapattım.",
   `<b>Güvenlik:</b> yazdığım kod önce burada değil ayrı yerde denenir; bütün testleri geçmezse yayına girmez. Yayında ekranlar bozulursa önceki sürüme dönülür. Günde en çok ${GUNLUK_IS} iş, iş başına ${IS_BASINA_DENEME} deneme.`,
 ];
 
 const SUSTU_MS = 2 * 86400000;
 const IS_SAYFASI = "https://github.com/Mert-Keskin3444444/Repository/actions/workflows/bot_onarim.yml";
-/** 15 dakikalık kontrol: GitHub hareketsiz depoda zamanlanmış işi kapatabilir. Onarıcı iki gün hiç bakmadıysa Mert'e bir kez yazılır. */
+/** 15 dakikalık kontrol: iş varsa ya da onarıcı bir saattir bakmadıysa onu başlatır. İki gün hiç bakmadıysa (GitHub işi kapatmış olabilir) Mert'e bir kez yazar. */
 export async function onarimNobeti(o) {
   const kv = o.env.CHAT_MEMORY;
-  const nabiz = Number((await kv.get("onarim_nabiz", "text")) || 0);
+  const { defter, geri, uretiyor, kapali, nabiz } = await durumOku(o.env);
+  const bekleyen = geri || defter.some((k) => k.durum === "yeni");
+  if (!uretiyor && (geri || !kapali) && (bekleyen || Date.now() - nabiz > BOS_TUR)) await tetikle(o);
   if (!nabiz || Date.now() - nabiz < SUSTU_MS || (await kv.get("onarim_sustu", "text")) === String(nabiz)) return;
   await kv.put("onarim_sustu", String(nabiz));
   await ciz(o, ["🟡 <b>KENDİNİ ONARMA DURMUŞ</b>", "İki gündür defterime bakılmıyor. Bot çalışıyor, yalnız hatalarını kendisi onaramaz.", "", "Açmak için aşağıdaki sayfada <b>Enable workflow</b> düğmesine bas."], [[baglanti("🔧 Sayfayı Aç", IS_SAYFASI)], [dugme("📒 Hata Defteri", "+/onarim")]]);
@@ -207,6 +232,8 @@ export async function onarimKomutu(cmd, parts, o) {
   const defter = await deftere(kv);
   const geri = is === "geri" && defter.find((k) => k.imza === imza && k.durum === "onarildi");
   if (geri) await kv.put("onarim_geri", imza);
+  const basladi = (geri || istek) && (await tetikle(o, true));
+  const tetik = o.env.GITHUB_TOKEN ? (await kv.get("onarim_tetik", "json"))?.hata : "yok";
   const kapali = is === "kapat" || (is !== "ac" && Boolean(await kv.get("onarim_kapali", "text")));
   const calisiyor = !kapali && (await onariciCalisiyor(kv));
   const son = defter.filter((k) => k.durum === "onarildi").sort((a, b) => b.degisti - a.degisti)[0];
@@ -216,7 +243,8 @@ export async function onarimKomutu(cmd, parts, o) {
       "🔧 <b>KENDİNİ ONARMA VE GELİŞTİRME</b>",
       kapali ? "⏸ Kapalı. Hatalar ve istekler yine deftere yazılır." : calisiyor ? "🟢 Açık. Defterime sürekli bakıyorum, iş yoksa kendi kodumda hata arıyorum." : "🟡 Açık, ama iki saattir deftere bakılmadı. Sıradaki işler bekliyor.",
       istek && `\n🧬 İsteğini deftere yazdım: ${e(kisa(istek, 200))}\nBitince ya da yapamazsam buraya yazarım.`,
-      geri && "\n↩️ Geri alınıyor, 15-30 dakika içinde önceki hâline döner.",
+      geri && `\n↩️ Geri alınıyor, ${basladi ? "10-15 dakika içinde" : "sıradaki turda"} önceki hâline döner.`,
+      tetik && `\n🔑 GitHub anahtarı ${tetik === "yok" ? "yok" : `kabul edilmedi (${e(tetik)})`}: işe GitHub'ın saatiyle, bazen saatler sonra başlıyorum. Anahtarı eklersen dakikalar içinde başlarım.`,
       "",
       "📒 <b>Defter</b>",
       ...(defter.length ? defter.slice(-8).reverse().map((k) => `${DURUMLAR[k.durum] || k.durum} • ${k.ad === "istek" ? "🧬 " : ""}${e(k.yer)} • ${tarih(k.degisti || k.son)}`) : ["Boş, bilinen hata yok."]),
@@ -225,6 +253,7 @@ export async function onarimKomutu(cmd, parts, o) {
     ],
     [
       [dugme("🧬 Yeni Özellik İste", "/gelistir"), dugme("📍 Nerede Kaldık", "/nerede")],
+      tetik ? [dugme("🔑 GitHub Anahtarını Ekle", "/anahtarlar github")] : null,
       son && !geri ? [dugme("↩️ Son Değişikliği Geri Al", `/onarim geri ${son.imza}`)] : null,
       [kapali ? dugme("▶️ Aç", "/onarim ac") : dugme("⏸ Kapat", "/onarim kapat"), dugme("🔄 Yenile", "/onarim"), ANA],
     ]

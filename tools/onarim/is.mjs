@@ -50,7 +50,7 @@ const duz = (m) => String(m).replace(/\d+/g, "#").slice(0, 200);
 export const ayniHata = (a, b) => a.ad === b.ad && duz(a.mesaj) === duz(b.mesaj);
 
 /** Sağlam verideki davranış: örnek kayıtla açılan ekranların mesajları, dış istekleri ve kayıtları. Onarım bunların bir harfini bile değiştirmemeli. */
-const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim"];
+const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim", "/nerede", "/otopilot", "/karne", "/sosyal", "/sosyal sonuc", "/sosyal hesap h1"];
 export const ekranlariCek = async (klasor) =>
   Object.fromEntries(await yanYana(EKRANLAR, async (dokun) => {
     const s = await oynat(klasor, ornekKaset({ dokun }));
@@ -126,8 +126,9 @@ export const testEt = (depo, yeni) =>
     cpSync(depo, kopya, { recursive: true, filter: (yol) => !/[\\/](?:\.git|node_modules)$/.test(yol) });
     for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(kopya, "video/telegram", ad), kod);
     const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz
-    const s = await kafeste(["--test", ...liste], { cwd: kopya, saniye: 300, yerelAg: true });
+    const s = await kafeste(["--test", "--test-reporter=tap", ...liste], { cwd: kopya, saniye: 300, yerelAg: true });
     if (s.kod === 0) return "";
-    const kalan = [...s.cikti.matchAll(/^\s*(?:not ok \d+ - |✖ )(.+)/gm)].map((m) => m[1].replace(/\s*\(.*ms\)$/, "")).filter((t) => !t.endsWith(".mjs"));
-    return `Testlerden geçmedi: ${[...new Set(kalan)].slice(0, 3).join("; ") || "test çalışmadı"}`;
+    const kalan = [...s.cikti.matchAll(/^\s*not ok \d+ - (.+)\n([\s\S]*?)\n\s*\.\.\.$/gm)].filter(([, ad]) => !ad.endsWith(".mjs"));
+    const beklenti = kalan[0]?.[2].match(/^\s*error: (?:\|-\n)?([\s\S]*?)\n\s*(?:code|name|stack):/m)?.[1].replace(/^ {4}/gm, "").trim().slice(0, 500);
+    return `Testlerden geçmedi: ${kalan.slice(0, 3).map(([, ad]) => ad).join("; ") || "test çalışmadı"}${beklenti ? `\nİlkinde beklenen ve bulunan:\n${beklenti}` : ""}`;
   });

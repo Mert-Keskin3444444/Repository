@@ -450,11 +450,11 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     isler, giden, yayin = [], [], []
 
     def uret(is_id, prompt, seslendirme, sure, res, tts, dikey, konu, py, calistir, asama, anlatici, tarz, altyazi, kapak, dizi,
-             ara_cekimler, kurgu, konusanlar, imza):
+             ara_cekimler, kurgu, konusanlar, imza, anlatici_cins):
         assert imza == ("" if is_id == "short" else None)   # imzasız seçimi, seçilmemişten ayrı kalır
         assert konusanlar is None                           # konuşmasız iş eskisi gibi anlatıcıyla üretilir
         assert calistir is d._run_step                      # iş süre sınırı üretim adımlarında da geçerli
-        assert (anlatici, tarz) == (("huzun", "duygu") if is_id == "short" else ("", ""))      # alanlar eksikse iş düşmez
+        assert (anlatici, anlatici_cins, tarz) == (("huzun", "erkek", "duygu") if is_id == "short" else ("", "", ""))      # alanlar eksikse iş düşmez
         assert (altyazi, kapak, dizi) == (("neon", "Kaç!", {"id": "d1", "bolum": 2}) if is_id == "short" else ("oto", YENI["baslik"], None))
         assert (ara_cekimler, kurgu) == (([{"sahne": 2, "prompt": "x"}], "sade") if is_id == "short" else (None, ""))
         (tmp_path / f"{is_id}.mp4.kapak.jpg").write_bytes(b"jpg")
@@ -472,7 +472,7 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     arsiv = {}
     daemon.setattr(d.arsiv_gonder, "not_birak", lambda yol, bilgi: arsiv.update({bilgi["is"]: bilgi}))
     for tur in ("short", "video"):
-        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "",
+        d.process_job({**YENI, "id": tur, "yayin_turu": tur, **({"kusurlar": ["kısa başlık"], "ai_izi": "gpt-oss-120b 6.1sn tamam", "anlatici": "huzun", "anlatici_cins": "erkek", "tarz": "duygu", "altyazi": "neon", "kapak": "Kaç!", "imza": "",
                                                                           "dizi": {"id": "d1", "bolum": 2}, "kurgu": "sade",
                                                                           "ara_cekimler": [{"sahne": 2, "prompt": "x"}]} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
