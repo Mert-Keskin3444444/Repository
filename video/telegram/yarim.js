@@ -10,7 +10,7 @@ const KAYIT = "yarim_isler";
 const OLU_MS = 3 * 60000; // Worker yanıttan sonra en çok 30 saniye yaşar
 const UNUT_MS = 86400000;
 const ISLER = {
-  yayinla: "Videoyu yayınlama", yorum_gonder: "Yorum yanıtını gönderme", ceviri: "Videoya çeviri ekleme", yukle_tekrar: "Videoyu yeniden yükleme", trend: "Gündem fikri bulma",
+  yayinla: "Videoyu yayınlama", yorum: "Yorum yanıtını gönderme", ceviri: "Videoya çeviri ekleme", yukle_tekrar: "Videoyu yeniden yükleme", trend: "Gündem fikri bulma",
   film_kur: "Uzun videoyu kurma", takvim: "Videoları takvime dizme", uret_baslat: "Üretimi başlatma", ac: "Podu açma", olustur_pod: "Yeni pod açma", otofabrika: "Oto-Fabrika'yı başlatma",
 };
 const oku = (o, ad) => o.a.kvGet(o.env, ad, [], "json");

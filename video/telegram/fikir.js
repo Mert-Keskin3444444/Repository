@@ -135,7 +135,7 @@ async function fikirKarti(o, liste, sira) {
   );
 }
 
-async function ekle(o, metin) {
+export async function fikirEkle(o, metin) {
   const liste = await fikirleriOku(o.a.kvGet, o.env);
   const ayni = (x) => x.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
   const elde = new Set(liste.map((f) => ayni(f.metin)));
@@ -161,7 +161,7 @@ export async function fikirYaniti(o, yanitlanan, metin) {
   let fikir = String(yanitlanan?.text || "").startsWith(ISTEM) && !metin.startsWith("/") ? metin : fikirYazisi(metin);
   if (fikir === "") return false;
   if (fikir === null && !yanitlanan?.from?.is_bot) fikir = yanitlanan?.text; // kendi mesajına yanıt verip "bunu deftere yaz" dedi
-  await (fikir ? ekle(o, fikir) : defter(o, { not: "ℹ️ Hangi fikri yazacağımı göremedim. Fikri de aynı mesaja yaz." }));
+  await (fikir ? fikirEkle(o, fikir) : defter(o, { not: "ℹ️ Hangi fikri yazacağımı göremedim. Fikri de aynı mesaja yaz." }));
   return true;
 }
 
@@ -209,6 +209,6 @@ export async function fikirKomutu(cmd, parts, o) {
       await yaz(o.env, yeni);
       await defter(o, { liste: yeni, not: "🔗 Tek fikir yaptım." });
     }
-  } else await ekle(o, parts.slice(1).join(" "));
+  } else await fikirEkle(o, parts.slice(1).join(" "));
   return true;
 }

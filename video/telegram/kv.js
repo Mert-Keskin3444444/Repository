@@ -42,6 +42,7 @@ const ORTAK = new Set([
   "sosyal_is",
   "yarim_isler",
   "fikirler",
+  "yorum_taslak",
 ]);
 
 /** Durable Object: 200 değer, 204 silinmiş, 404 hiç yazılmamış. */
