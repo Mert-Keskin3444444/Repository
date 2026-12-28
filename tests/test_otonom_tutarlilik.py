@@ -2050,6 +2050,59 @@ def test_sapkasini_atanin_klip_metninde_sapkasi_giyili_yazmaz():
     assert "wearing a straw hat" in yurur and "wearing a straw hat" not in atar and "blue checkered shirt" in atar and "throws his straw hat" in atar
 
 
+@pytest.mark.parametrize("tarif, tur", [
+    ("The captain, an old grey cat with one eye.", "cat"), ("A fluffy yellow chick.", "chick"), ("A newborn calf with a pink nose.", "newborn calf"), ("A brown wolf cub.", "wolf cub"),
+    ("A baby elephant calf.", ""), ("A small seal pup.", ""), ("The young man, a wolf at heart.", "")])
+def test_gercek_beden_isiyle_anilan_ve_yavru(tarif, tur):
+    beden = k.gercek_beden(tarif)
+    assert (f"A real living {tur} photographed" in beden) if tur else not beden
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("He lifts the lost boy up to the platform clock and the lost boy wipes the snow.", "He holds the lost boy high in both arms, the lost boy's feet far off the ground, next to the platform clock, and the lost boy wipes the snow."),
+    ("He scoops the boy up into his arms, and the coat swings.", "He holds the boy high in both arms, the boy's feet far off the ground, and the coat swings."),
+    ("He lifts him up, laughing.", "He holds him high in both arms, his feet far off the ground, laughing."),
+    ("He lifts the lost boy onto his shoulders and they laugh.", "He carries the lost boy sitting high on his shoulders and they laugh."),
+    *((x, x) for x in ("He lifts the boy's chin with one finger.", "He lifts the boy onto the horse.", "He lifts the lantern up to the boy.", "He lifts the lost boy.", "He picks up the pace and the boy follows."))])
+def test_kaldirilan_cocuk_bir_kez_cizilir(olay, yeni):
+    """"He lifts the lost boy up" çocuğu iki kez çizdirdi: biri yerde, öteki başsız havada."""
+    bas, cocuk = "A railway guard in his fifties, tall and lean, wearing a navy coat. A snowy station at dusk.", "the lost boy, a boy of seven with curly black hair."
+    assert k.kaldirdigi_yaz(bas, olay, cocuk) == yeni
+    if olay != yeni:
+        assert yeni in k.sahne_promptu(bas, f"{olay} Full-body shot, 35mm lens at eye level.", "", ikinci=cocuk) and "feet" not in k.kaldirdigi_yaz(bas, olay, cocuk, yakin=True)
+    assert k.kaldirdigi_yaz(bas, "He lifts the kitten up to his face.", "the kitten, a small grey kitten.") == "He lifts the kitten up to his face."
+
+
+def test_balik_kahramana_kol_bacak_istenmez():
+    """Sudan sıçrayan sazana insan bacağı ve eli çizildi, havuzdaki sazan suyun üstünde durdu, yan portresi insan gibi dik çıktı."""
+    bas = "A red and white koi carp with long whiskers. A clear garden pond in autumn, smooth stones."
+    ana = k.ana_prompt(bas, ["The koi swims."], "")
+    sahneler = [k.sahne_promptu(bas, f"The koi leaps out of the water. {olcek}", "") for olcek in ("Full-body shot, 35mm lens.", "Waist-up medium shot, 50mm lens.", "Close-up of its face.")]
+    assert "are below the surface of the water, water surrounds the whole body of the carp" in ana
+    for metin in (ana, *sahneler):
+        assert not re.search(r"\blimbs?\b|\bshoulders\b|\bchest\b|weight shifting", metin)
+    assert "the tail is outside the frame" in sahneler[1] and "seen exactly from the side" in k.ikinci_prompt("the koi, a red koi.", "")
+    assert "every limb clearly visible" in k.sahne_promptu("A tall woman in a red coat. A quiet garden.", "She runs. Full-body shot, 35mm lens.", "")
+
+
+@pytest.mark.parametrize("bas, suda", [
+    ("A great white shark. A dark ocean floor with a sunken ship under the waves.", True), ("A dolphin with a scarred back. A blue lagoon with white sand.", True),
+    ("A giant blue whale. A sky of pink clouds above a sleeping city.", False), ("A blue whale. A calm ocean at dawn, a small fishing boat.", False),
+    ("A goldfish with a torn fin. A round glass bowl on a kitchen table.", False), ("A fish seller of fifty. A market by the sea.", False), ("A whale rider, a girl of ten. The ocean.", False)])
+def test_suda_yasayan_yalniz_su_dunyasinda_suya_konur(bas, suda):
+    assert bool(k._suda(bas)) == suda
+
+
+def test_isiyle_anilan_hayvan_sahnede_isiyle_taninir():
+    import otonom_kapak as kapak
+
+    bas = "The captain, an old grey cat with one eye, wearing a blue jacket. The captain has a torn left ear. A foggy harbor at dawn."
+    ozne = otonom_hareket._ozne(bas)
+    assert k.adlari(bas) == ["cat", "captain"] and all(ozne.match(x) for x in ("The captain jumps down.", "The old cat yawns.")) and not ozne.match("The bell rings.")
+    assert kapak._arkadan("The camera follows from behind the captain.", k.adlari(bas)) and not kapak._arkadan("Seen from behind the glass.", k.adlari(bas))
+    assert k._ad(bas) == "cat" and "captain" in k._ozel_ad(bas) and k._dunya(k._cumleler(bas)) == ["A foggy harbor at dawn."]
+
+
 def test_tabela_resmi_cizilen_metinde(tmp_path, monkeypatch):
     cizimler = _yan_cizim(monkeypatch)
     k.kareleri_uret([re.sub(r"(?<=\. )(?=[A-Z])", "A red neon pharmacy sign glows above. ", x, count=1) for x in YAN_SAHNELER], 16, 32, 42, 1, str(tmp_path), "cpu")
