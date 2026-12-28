@@ -1143,7 +1143,7 @@ export async function panelKomutu(cmd, parts, o) {
       }
       const kuyruk = await o.a.kuyrukOku(o.env);
       if (kuyruk.length >= 30) throw new Error("Kuyruk dolu (30 iş). Önce birkaçını üret veya sil.");
-      const { hazir_video, asil_id, ...temiz } = is; // eski dosyayı yeniden yüklemesin, gerçekten üretsin
+      const { hazir_video, asil_id, yayin_ani, ...temiz } = is; // eski dosyayı yeniden yüklemesin, gerçekten üretsin; ilk videonun yayın saati de geçmez
       const yeni = { ...temiz, elle: true, id: `${is.bolumler ? "film_" : ""}${Date.now().toString(36).slice(-6)}t` };
       await yaz(o, "uret_kuyruk", [...kuyruk, yeni]);
       await isKarti(o, yeni.id, "✅ Aynı senaryo kuyruğa eklendi.");

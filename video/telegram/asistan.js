@@ -11,6 +11,7 @@
  * kullandığından asistan küçükten başlar ve iş yapınca ikinci kez modele sormaz.
  */
 import { bekleyenIzin } from "./anahtar.js";
+import { cizmedenTusu } from "./cizmeden.js";
 import { acikAyarlar, VIDEO_AYAR } from "./ayar.js";
 import { dizileriOku, diziBaslat, diziSurdur } from "./dizi.js";
 import { secimBaslat } from "./etkilesim.js";
@@ -50,7 +51,7 @@ const SESLER = Object.fromEntries(Object.entries(VIDEO_AYAR.anlatici.degerler).f
 const ALAN_ADI = { baslik: "Başlık", aciklama: "Açıklama", yorum: "İlk yorum", kapak: "Kapak yazısı" };
 
 const duz = (x) => String(x || "").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
-const sade = (x) => String(x || "").replace(/\*\*|__|^#+ /gm, "").trim();
+const sade = (x) => String(x || "").replace(/\*\*|__|^#+ /gm, "").replace(/\$(\d[\d.,]*)\$(?!\d)/g, "$$$1").trim(); // "$7.35$" formül yazımıdır
 const saat = (ts) => new Date(ts).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const para = (n) => `$${Number(n || 0).toFixed(2)}`;
 const tirnak = (x) => `"${kisa(x, 70)}"`;
@@ -65,6 +66,41 @@ const gonder = (o, text, tuslar, messageId) =>
     ...(tuslar?.length ? { reply_markup: { inline_keyboard: tuslar } } : {}),
   });
 
+// ───────── Biten videonun yalnız sesi, müziği, altyazısı ya da kapak yazısı (cizmeden.js) ─────────
+const CIZMEDEN = { kadin: "ses kadin", erkek: "ses erkek", klon: "ses klon", ayni: "ses ayni", muzik_kisik: "muzik kisik", muzik_yok: "muzik yok", kapak: "kapak" };
+const SES_ALANI = ["ses", "cins", "altyazi"];
+const CIZMEDEN_SOZU = { kadin: /kad[ıi]n/, erkek: /erkek/, klon: /(?:benim|kendi) sesim/, ayni: /ayn[ıi] ses/, muzik_yok: /müziksiz|müzi[kğ]i?\S* (?:olmas[ıi]n|kald[ıi]r|kapat|sil)/, muzik_kisik: /müzi[kğ]i?\S* (?:\S+ )?(?:k[ıi]s|azalt)/, kapak: /kapak yaz/ };
+const SES_ISI = /altyaz[ıi]|müzi[kğ]|kapak yaz|anlat[ıi]c[ıi]|(?<!\p{L})oku(?:sun|t)|(?:benim|kendi) sesim|(?<!\p{L})ses(?:i|ini|iyle)?(?!\p{L}).*(?:değiş|kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince)|(?:kad[ıi]n|erkek|başka|farkl[ıi]|kal[ıi]n|ince) ses/u;
+const GORUNTU_ISI = /sahne|hik[aâ]ye|senaryo|konu(?!ş)|kahraman|karakter|saniye|dakika|yatay|dikey|uzat|uzun|k[ıi]sa|kalite|\dk|\d{3}|tarz/u;
+/** Mert'in kısa sözü yalnız sese, müziğe, altyazıya dokunuyorsa kendisi, yoksa boş. */
+function sesSozu(v) {
+  const x = String((v.tekIs && v.yazi) || "").toLocaleLowerCase("tr");
+  return x.length < 100 && SES_ISI.test(x) && !GORUNTU_ISI.test(x) ? x : "";
+}
+function cizmedenIstegi(v) {
+  const x = sesSozu(v), yapayZeka = `${v.ses || ""} ${v.deger || ""}`.split(/[\s,/]+/);
+  const soz = Object.keys(CIZMEDEN_SOZU).filter((k) => CIZMEDEN_SOZU[k].test(x));
+  const ses = soz.filter((k) => CIZMEDEN[k].startsWith("ses")), secim = Object.keys(CIZMEDEN).filter((k) => yapayZeka.includes(k) || soz.includes(k));
+  // "kadın değil erkek okusun": iki ses birden geçiyorsa yapay zekânın seçtiği kalır
+  const tek = ses.length === 1 ? ses[0] : secim.find((k) => CIZMEDEN[k].startsWith("ses") && yapayZeka.includes(k));
+  return secim.filter((k) => !CIZMEDEN[k].startsWith("ses") || k === tek);
+}
+/** Söylenen ses, altyazı ve müzik ekranda seçili gelir; sıraya koymak Mert'in dokunuşuna kalır. */
+async function cizmedenAc(o, { id, videoId }, v) {
+  if (!videoId || !(await cizmedenTusu(o, videoId))) return { ekran: `/cizmeden ${id}` }; // görüntüsü saklı değilse ekran bunu söyler
+  const t = await oku(o, "cizmeden_taslak"), istek = cizmedenIstegi(v);
+  const secim = [
+    altyaziMi(v.altyazi) && `altyazi ${v.altyazi}`,
+    Object.hasOwn(SESLER, v.ses) && `ton ${v.ses}`,
+    // Aynı ses ikinci kez yazılırsa düğmedeki gibi seçimi kaldırmasın
+    ...istek.filter((k) => !(t?.id === id && `ses ${t.ses}` === CIZMEDEN[k])).map((k) => CIZMEDEN[k]),
+  ].filter(Boolean).map((x) => `/cizmeden ${id} ${x}`);
+  // Yalnız "sesini değiştir" dediyse o seçenekler açılır
+  const x = sesSozu(v), alt = istek.length ? "" : /altyaz/.test(x) ? " altyazi" : /müzi/.test(x) ? " muzik" : x ? " ses" : "";
+  const son = secim.pop() || `/cizmeden ${id}${alt}`;
+  for (const komut of secim) await sessiz(o, (s) => s.a.runCommand(komut, s.env, s.chatId, 1));
+  return { ekran: son };
+}
 /** Komutu sohbete yazmadan çalıştırır, ekrana gidecek metni döndürür. */
 async function sessiz(o, calis) {
   const mesajlar = [];
@@ -307,7 +343,7 @@ const sihirbazAlani = (v) => ({
 });
 const isAlani = (v) => ({
   ...(v.sure ? { sure: v.sure, sahneler: Math.ceil(v.sure / 5) } : {}), ...(v.kalite ? { cozunurluk: v.kalite } : {}), ...(v.bicim ? { yayin_turu: v.bicim } : {}),
-  ...(v.altyazi ? { altyazi: v.altyazi } : {}), ...(v.ses ? { anlatici: v.ses, anlatici_elle: true } : {}), ...(v.baslik ? { baslik: v.baslik } : {}), ...(v.tarz ? { tarz: v.tarz } : {}),
+  ...(v.altyazi ? { altyazi: v.altyazi } : {}), ...(v.ses ? { anlatici: v.ses, anlatici_elle: true } : {}), ...(v.cins ? { anlatici_cins: v.cins, anlatici_kayit: undefined } : {}), ...(v.baslik ? { baslik: v.baslik } : {}), ...(v.tarz ? { tarz: v.tarz } : {}),
   ...(v.yayin_ani ? { yayin_ani: v.yayin_ani } : {}),
 });
 const paketAlani = (v) => ({ ...(v.ses ? { anlatici: v.ses } : {}), ...(v.baslik ? { baslik: v.baslik, elle: true } : {}) });
@@ -388,11 +424,17 @@ const AYARLAR = {
 const AC_KAPAT = Object.keys(AYARLAR).filter((k) => AYARLAR[k].degerler.join() === "ac,kapat");
 // Küçük model kapatılacak ayara "manuel", açılacağa "otomatik" yazabiliyor.
 const acKapat = (x) => (/^(?:kapal|manuel|hay|yok|off|false)/i.test(x) ? "kapat" : /^(?:aç|oto|evet|on$|true)/i.test(x) ? "ac" : "");
+// Ayarın adında geçmeyen ama onu anlatan sözler; her yazıda geçebilen sözcükler sayılmaz.
+const AYAR_SOZU = { otomatik_ceviri: "dil", ozel_gun_haberi: "bayram", gunluk_rapor: "özet", oynatma_listesi: "playlist" };
+const YAYGIN = new Set(["video", "kendi", "yayin", "yeni"]);
 /** Adı uydurulan ayarın yerine Mert'in sözüne açık ara en çok uyanı; belli değilse "". */
 function yakinAyar(metin) {
   const soz = adKoku(metin);
   const [ilk, ikinci] = Object.entries(AYARLAR)
-    .map(([ad, a]) => ({ ad, puan: new Set(adKoku(`${ad} ${a.ad}`).filter((k) => soz.some((s) => s.startsWith(k)))).size }))
+    .map(([ad, a]) => {
+      const adlar = adKoku(`${ad} ${a.ad} ${AYAR_SOZU[ad] || ""}`).filter((k) => !YAYGIN.has(k));
+      return { ad, puan: new Set(soz.filter((s) => adlar.some((k) => s.startsWith(k)))).size };
+    })
     .sort((x, y) => y.puan - x.puan);
   return ilk.puan > 1 && ilk.puan > ikinci.puan ? ilk.ad : "";
 }
@@ -416,7 +458,7 @@ export const YAZIYLA_BASILAN = new RegExp(
     "panel|anahtarlar|arge|ayarlar|bakiye|bildirimler|depolama|dizi|dizi_ac|dizi_bolum|dizi_yaz|dizi_yazdir|dizi_yeni|duzenle|film|film_sec|gecmis|gelistir|gpulist|hatirlat|is|is_altyazi|is_anlatici|is_kalite|is_kurgu|is_tasi",
     "istatistik|kapanma|karne|kat_video|kat_yt|kayit|kazanc|konusma|kuyruk|link|listeler|nerede|onaylar|onizle|ozel|podlar|rapor|rapor_ayar|rehber|repo|sahne|secim|secim_yaz|secim_devam|sessiz|sil_liste|sistem|site|trend",
     "uret_konu|uret_liste|uret_rastgele|uret_sec|uret_sihirbaz|uret_tarz|uret_yenile|uyari|video_ayar|video_durum|videolar|yardim|yeni_pod|yorumlar|youtube_bagla|yt",
-  ].join("|")})(?: |$)|^/(?:basliklar(?: yaz \\S+)?|ceviri|gunler(?: .+)?|fikir(?! sil).*|foto(?! sil).*|sesim(?! sil).*|inceleme(?: haber.*)?|onarim|otofabrika|otopilot(?: (?:secenek|yaz|kapat))?|oylar|sosyal(?: (?:anahtar|bagla|hesap|sonuc|video|videolar|yazi|yenile)(?: .+)?)?|takvim|telaffuz(?: ekle)?|yayin_mod|yedek(?: al)?|yorum(?! gonder)(?: .+)?)$`
+  ].join("|")})(?: |$)|^/(?:basliklar(?: yaz \\S+)?|ceviri|gunler(?: .+)?|fikir(?! sil).*|foto(?! sil).*|sesim(?! sil).*|inceleme(?: haber.*)?|onarim|otofabrika|otopilot(?: (?:secenek|yaz|kapat))?|oylar|sosyal(?: (?:anahtar|bagla|hesap|sonuc|video|videolar|yazi|yenile)(?: .+)?)?|cizmeden \\S+(?: (?!sirala).*)?|takvim|telaffuz(?: ekle)?|yayin_mod|yedek(?: al)?|yorum(?! gonder)(?: .+)?)$`
 );
 
 const UZUN_DUZELTME = 160; // harf; kısa düzeltmede asistanın yazdığı zaten her şeyi taşır
@@ -657,13 +699,24 @@ const ISLER = {
       return r.hata ? r : { metin: `🌍 8 dile çevrilecek: ${r.ad}`, komut: `/ceviri ${v.id}`, onay: "🌍 8 Dile Çevir" };
     },
   },
+  cizmeden_duzelt: {
+    ne: `BİTMİŞ videonun yalnız sesini, altyazısını, müziğini ya da kapak yazısını değiştirir, görüntü yeniden çizilmez (id: üretim kaydı; altyazi, ses, deger: ${Object.keys(CIZMEDEN).join("/")})`,
+    hazirla: (o, v, d) => {
+      const k = d.gecmis.find((x) => x.id === String(v.id) || (v.id && x.videoId === v.id));
+      return k ? cizmedenAc(o, k, v) : { hata: "Bu videonun üretim kaydı yok." };
+    },
+  },
   yeniden_uret: {
     ne: "üretilmiş videoyu aynı senaryoyla kuyruğa yeniden ekler (id: üretim kaydı); değişiklik istediyse metin, ayarlar",
     hazirla: async (o, v, d) => {
       const k = d.gecmis.find((x) => x.id === String(v.id) || (v.id && x.videoId === v.id));
       if (!k) return { hata: "Bu videonun üretim kaydı yok." };
-      const metin = degisiklik(v);
-      const ek = { ...ayarlari(v), ...tarzi(o, v) };
+      const istek = cizmedenIstegi(v), cins = istek.find((x) => ["kadin", "erkek"].includes(x));
+      const ek = { ...ayarlari(v), ...tarzi(o, v), ...(cins ? { cins } : {}) };
+      const metin = sesSozu(v) && Object.keys(ek).every((x) => SES_ALANI.includes(x)) ? "" : degisiklik(v);
+      const yalnizSes = !metin && (istek.length || sesSozu(v) || Object.keys(ek).length) && Object.keys(ek).every((x) => SES_ALANI.includes(x));
+      // Yalnız sesi, müziği ya da altyazısı değişecek: görüntü boşuna yeniden çizilmesin
+      if (yalnizSes && (!Object.keys(ek).length || (await cizmedenTusu(o, k.videoId)))) return cizmedenAc(o, k, v);
       if (!metin && !Object.keys(ek).length) return { metin: `🔁 Aynı senaryoyla kuyruğa eklendi: ${tirnak(k.baslik)}`, komut: `/tekrar ${k.id}`, basari: /kuyruğa eklendi/ };
       const eski = await oku(o, `is_yedek:${k.id}`);
       if (!eski || eski.bolumler) return { hata: eski ? "Film bölümlerden birleşir, değiştirilerek yeniden üretilemez." : "Bu videonun senaryosu artık kayıtlı değil; konusunu yazarsan yenisini hazırlarım." };
@@ -696,7 +749,7 @@ const ISLER = {
   },
   bagla: {
     ne: `hesap bağlar, bağlantıyı ya da anahtarı yeniler (deger: ${Object.keys(BAGLANTI).join("/")})`,
-    hazirla: (o, v) => ({ ekran: Object.hasOwn(BAGLANTI, v.deger) ? BAGLANTI[v.deger] : "/sosyal bagla" }),
+    hazirla: (o, v) => ({ ekran: sozdeki(v) || (Object.hasOwn(BAGLANTI, v.deger) ? BAGLANTI[v.deger] : "/sosyal bagla") }),
   },
   ayar: {
     ne: `bir ayarı değiştirir (id: ayarın adı, deger: seçeneği). ac/kapat olan ayarlar: ${AC_KAPAT.join(", ")}. Ötekiler: ${Object.entries(AYARLAR).filter(([k]) => !AC_KAPAT.includes(k)).map(([k, a]) => `${k}=${a.degerler.join("/")}`).join(", ")}`,
@@ -714,7 +767,10 @@ const ISLER = {
   },
   ekran: {
     ne: `düğmeli ekranı açar; "göster", "aç bakayım" denince (deger: ${Object.keys(EKRANLAR).join("/")})`,
-    hazirla: (o, v) => (Object.hasOwn(EKRANLAR, v.deger) ? { ekran: EKRANLAR[v.deger] } : { hata: "Böyle bir ekran yok." }),
+    hazirla: (o, v) => {
+      const ekran = sozdeki(v) || (Object.hasOwn(EKRANLAR, v.deger) && EKRANLAR[v.deger]);
+      return ekran ? { ekran } : { hata: `Böyle bir ekran yok. Ekranlar: ${Object.keys(EKRANLAR).join(", ")}` };
+    },
   },
   dugme_bas: {
     ne: "listede olmayan her iş: bir ekrandaki düğmeye basar (deger: ekran adı, ya da id: iş veya video, metin: düğmede yazan ya da istenen)",
@@ -869,6 +925,19 @@ function isCagrisi(c) {
   return { ...c, function: { ...c.function, name: "yap", arguments: JSON.stringify({ islemler: isler }) } };
 }
 
+/** Model aracı çağırmak yerine {"islemler": [...]} metnini yanıt diye yazabiliyor: Mert kod görmesin, iş yapılsın. */
+function yazilanCagri(m) {
+  const yazi = String(m?.content || "");
+  if (m?.tool_calls?.length || !/"(?:islemler|is)"\s*:/.test(yazi)) return m;
+  try {
+    const v = JSON.parse(yazi.slice(yazi.indexOf("{"), yazi.lastIndexOf("}") + 1));
+    const islemler = Array.isArray(v.islemler) ? v.islemler : [v];
+    return { ...m, content: "", tool_calls: [{ id: "yazi", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler }) } }] };
+  } catch {
+    return null; // yarım kalmış çağrı: sıradaki modele geçilir
+  }
+}
+
 async function sor(env, messages, tools, bitis) {
   const arac = tools ? { tools: tools.map((f) => ({ type: "function", function: f })), tool_choice: "auto" } : {};
   // Yanıt sınırına takılan araç çağrısı yarım kalır: iş kaybolmasın, sıradaki modele geçilir.
@@ -881,14 +950,14 @@ async function sor(env, messages, tools, bitis) {
     const r = await groqSor(env, { model, reasoning_effort, messages, temperature: 0.3, max_completion_tokens, ...arac, ...(tools ? { disable_tool_validation: true } : {}) }, Math.min(7000, kalan))
       .then((x) => x.d)
       .catch(() => null);
-    const m = dolu(r?.choices?.[0]?.message);
+    const m = dolu(yazilanCagri(r?.choices?.[0]?.message));
     if (m) return m;
   }
   const kalan = bitis - Date.now();
   if (!env.AI || kalan < 1500) return null;
   const govde = { messages, temperature: 0.3, max_completion_tokens: 900, ...arac };
   const yanit = cfSor(env, YEDEK_MODEL, { ...govde, chat_template_kwargs: { enable_thinking: false } }, govde).catch(() => null);
-  return dolu((await Promise.race([yanit, new Promise((r) => setTimeout(r, kalan))]))?.d?.choices?.[0]?.message);
+  return dolu(yazilanCagri((await Promise.race([yanit, new Promise((r) => setTimeout(r, kalan))]))?.d?.choices?.[0]?.message));
 }
 
 async function bak(o, v, d) {
@@ -939,12 +1008,25 @@ const FIKIR_SOZU = /(?:kenara|deftere|bir yere|bi yere)\s+(?:yaz(?!ı)|not)|not\
 const PLATFORM = /youtube|tiktok|instagram|groq|runpod|github|buffer/;
 const BAGLA_SOZU = /^(?:(?:hadi|tamam|evet|o zaman|şimdi|yeniden|tekrar|sen|kendin|onu|bunu)\s)*bağla(?:n|yal[ıi]m|sana|yıver|r m[ıi]s[ıi]n|yabilir misin)?$/;
 const OLDU_MU = /^(?:(?:peki|şimdi|e|ee|yani)\s)*(?:oldu|bağland[ıi]|bağl[ıi])\s?m[ıiuü](?:\s(?:şimdi|acaba|peki))?$/;
-/** Açılacak ekranın komutu; söz kısa ve açık değilse "". */
+// Google'da izin verdikten sonra açılmayan sayfayı hata sanan söz: doğrusu adresi kopyalamaktır, model "izinleri kontrol et" diyor.
+const IZIN_TAKILDI = /izin ver(?:dim|dik|ince)|(?:boş|beyaz|hatal[ıi]) (?:bir |bi )?(?:sayfa|ekran|yer)|(?:sayfa|site|link|bağlant[ıi]|adres)\p{L}* (?:\p{L}+ )?(?:aç[ıi]lm|gelm[ie]|yok|ulaş|bulunam|bağlanam|kopya)|localhost|(?:nereye|neyi|neresini|hangisini) (?:yap[ıi]şt[ıi]r|kopyal)/u;
+// "Hatırlatıp durma", "artık yazma" küçük modele tersini söyletebiliyor: kapatma sözü ve ayarın adı açıksa ona sorulmaz.
+const KAPAT_SOZU = /(?<!\p{L})(?:kapat(?:[ıi]ver|sana|al[ıi]m)?|(?:hat[ıi]rlat|yaz|at|gönder)[ıi]p durma(?:s[ıi]n)?|istemiyorum)(?!\p{L})/u;
+// "Özel gün hatırlatma" işin adı da olabilir: yalnız "artık", "bana", "bir daha" gibi bir sözle birlikte emirdir.
+const EMIR_ADI = /(?<!\p{L})(?:yazma|atma|gönderme|hat[ıi]rlatma|haber verme)(?!\p{L})/u;
+const EMIR_YANI = /(?<!\p{L})(?:art[ıi]k|bana|bir? daha|sak[ıi]n|lütfen)(?!\p{L})/u;
+// "Aç", "açık mı", "saatini değiştir", "başka konu bul" denince kapatılacak ayar yoktur.
+const KAPATMA_DEGIL = /(?<!\p{L})(?:aç(?:[ıi]k|[ıi]ls[ıi]n|sana|ar)?|m[ıiuü](?:s[ıi]n)?|saat(?:i|te|e|ini|inde|ine)?|kaç\p{L}*|nas[ıi]l|nere\p{L}*|neden|niye|değiştir\p{L}*|değil|deme(?:dim|miştim)|konu\p{L}*|film\p{L}*|bul|öner\p{L}*)(?!\p{L})/u;
+const kapatDiyor = (x) => (KAPAT_SOZU.test(x) || (EMIR_ADI.test(x) && EMIR_YANI.test(x))) && !KAPATMA_DEGIL.test(x);
+/** Açılacak ekranın ya da kapatılacak ayarın komutu; söz kısa ve açık değilse "". */
 async function kisaYol(o, metin, gecmis) {
   const x = metin.toLocaleLowerCase("tr").replace(/[^\p{L}\d]+/gu, " ").trim();
   if (x.length < 80 && /(?:yaklaşan|s[ıi]radaki|hangi)\s(?:bayram|özel gün|kandil).*(?:var|göster|ne zaman)|(?:bayram|özel gün)(?:lar|ler)?\s(?:seyran\s)?(?:neler|ne)\svar/.test(x)) return "/gunler";
+  const kapanan = x.length < 100 && kapatDiyor(x) && !/sahne|hik[aâ]ye|(?:bu|şu|son|o) video/.test(x) && AYARLAR[yakinAyar(x)];
+  if (kapanan && kapanan.degerler.includes("kapat")) return `${kapanan.komut} kapat`;
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
-  if (/(?<!\p{L})yede[kğ]/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
+  if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
+  if (/(?<!\p{L})yede[kğ]/u.test(x) && !/(?<!\p{L})geri/u.test(x) && /(?<!\p{L})(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x)) return "/kazanc";
   if (x.length > 60) return "";
   const [platform] = x.match(PLATFORM) || [];
@@ -972,10 +1054,13 @@ const ES_SOZ = { "/gunler": "bayram kandil yılbaşı sevgililer", "/basliklar":
 function yakinEkran(metin, enAz = 1) {
   const soz = adKoku(metin);
   const [ilk, ikinci] = Object.entries({ ...EKRANLAR, ...BAGLANTI })
-    .map(([ad, komut]) => ({ komut, puan: adKoku(`${ad} ${ES_SOZ[komut] || ""}`).filter((k) => soz.includes(k)).length * (Object.hasOwn(BAGLANTI, ad) ? 1.5 : 1) }))
+    .map(([ad, komut]) => ({ komut, puan: adKoku(`${ad} ${ES_SOZ[komut] || ""}`).filter((k) => soz.includes(k) && !(enAz > 1 && YAYGIN.has(k))).length * (Object.hasOwn(BAGLANTI, ad) ? 1.5 : 1) }))
     .sort((x, y) => y.puan - x.puan);
   return ilk.puan >= enAz && (ilk.puan > ikinci.puan || ilk.komut === ikinci.komut) ? ilk.komut : "";
 }
+
+/** Mert'in kendi sözü bir ekranı en az iki sözcükle anlatıyorsa yapay zekânın seçtiği başka ekran değil o açılır. */
+const sozdeki = (v) => (v.tekIs && v.yazi ? yakinEkran(v.yazi, 2) : "");
 
 // Hiçbir iş çalışmadan verilen "kapattım", "artık hatırlatmayacağım" sözü boştur.
 const YAPTIM = /(?:ekle|sil|yayınla|başlat|durdur|aç|kapat|değiştir|ayarla|zamanla|kaydet|kaldır|gönder|hatırlat|çevir|hallet|yap|[iİ]ptal et|kur)(?:[dt][ıiuü]m|(?:m[ae])?y?[ae]ca[ğk][ıi]m|(?:m[ae])?y?ece[ğk]im)(?!\p{L})/iu;

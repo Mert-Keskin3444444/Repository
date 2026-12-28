@@ -263,6 +263,10 @@ test("biten iş süresi, maliyeti ve adresiyle geçmişe düşer; yinelenen bild
   await b.dokun("/tekrar a");
   assert.equal(b.json("uret_kuyruk").length, 1);
   assert.notEqual(b.json("uret_kuyruk")[0].id, "a");
+  // İlk videoya verilen yayın saati kopyaya geçmez: geçmiş saatte açılmasın.
+  const y = kur({ kv: { "is_yedek:a": is("a", { yayin_ani: 1798300800000 }) } });
+  await y.dokun("/tekrar a");
+  assert.equal(y.json("uret_kuyruk")[0].yayin_ani, undefined);
 
   const t = kur({ pods: [pod], kv: { uret_kuyruk: [is("z")] } });
   await t.bitti({ id: "z", message: "⚠️ VİDEO HAZIR: B\n📱 Short • 20 dk sürdü • ~$0.20", tekrar: is("z", { hazir_video: "/v.mp4" }) });
