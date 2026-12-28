@@ -165,6 +165,8 @@ def daemon(tmp_path, monkeypatch):
     monkeypatch.setattr(d, "_nabiz_dongusu", lambda: None)
     monkeypatch.setattr(d, "_is_bitis", float("inf"))
     monkeypatch.setattr(d, "fetch_queue", lambda: {})
+    monkeypatch.setattr(d.paylasim_gonder, "SIRA", str(tmp_path / "q" / "paylasim"))
+    monkeypatch.setattr(d.paylasim_gonder, "arkada_gonder", lambda: None)
     return monkeypatch
 
 
@@ -479,6 +481,33 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
     assert kapak == {"kapak": {"videoId": "VID", "baslik": YENI["baslik"], "short": False, "jpg": "anBn"}}
     assert YENI["baslik"] in son["message"] and ("yayin" in son) is (mod == "manuel")
     assert json.loads(Path(d.DURUM_DOSYASI).read_text())["video"]["bitti"]
+
+
+def test_saglam_video_oteki_hesaplar_icin_siraya_konur(daemon, tmp_path):
+    v, giden, yollama = tmp_path / "otonom_a1_720p60.mp4", [], []
+    v.write_bytes(b"x")
+    is_, sonuc = {**YENI, "id": "a1"}, {"ok": False, "hata": "kota doldu", "uyarilar": []}
+    daemon.setattr(d, "bildir", lambda p, deneme=3: giden.append(p) or True)
+    daemon.setattr(d, "_latest_mp4_fps", lambda p=None: 60.0)
+    daemon.setattr(d, "_fetch_runpod_balance", lambda: None)
+    daemon.setattr(d.arsiv_gonder, "not_birak", lambda *a: None)
+    daemon.setattr(d, "youtube_yayinla", lambda *a, **k: sonuc)
+    daemon.setattr(d.paylasim_gonder, "arkada_gonder", lambda: yollama.append(len(giden)))
+    sira = Path(d.paylasim_gonder.SIRA)
+
+    def bitir(yol, ses=True, **ek):
+        d._yayinla_ve_bitir({**is_, **ek}, y.is_metinleri(is_), "auto", yol, True, ses, 0.0, [], lambda s: None)
+
+    bitir(None)
+    bitir(str(v), ses=False)                                            # sessiz video hiçbir yere gitmez
+    assert not sira.exists() and not yollama
+    bitir(str(v))                                                       # YouTube almadı: öteki hesaplar beklemesin
+    kayit = json.loads((sira / "a1.json").read_text())
+    assert kayit["video"] == str(v) and kayit["bilgi"]["youtube"] == "" and kayit["bilgi"]["baslik"] == YENI["baslik"]
+    assert yollama == [len(giden)], "önce iş biter, sonra kopya gider"
+    sonuc = {"ok": True, "video_id": "VID", "url": "u", "hata": "", "uyarilar": []}
+    bitir(str(v), id="a1y", asil_id="a1")                               # yalnız yüklemesi tekrarlanan video yine aynı videodur
+    assert [x.name for x in sira.iterdir()] == ["a1.json"] and json.loads((sira / "a1.json").read_text())["bilgi"]["youtube"] == "VID"
 
 
 def test_disk_dolunca_yuklenen_video_ikinci_kez_yuklenmez(daemon, tmp_path):

@@ -25,6 +25,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arsiv_gonder  # noqa: E402
+import paylasim_gonder  # noqa: E402
 from otonom_yayin import is_metinleri, youtube_yayinla  # noqa: E402
 
 WORKER_BASE = os.environ.get(
@@ -150,6 +151,9 @@ def _yarim_yayini_bitir(job: dict, kayit: dict) -> None:
     isi_bitir({"id": str(job["id"]), "message": "\n".join(satirlar),
                **({} if yayin["otomatik"] else {"yayin": {"videoId": yayin["video_id"], "yorum": metin["ilk_yorum"], "baslik": metin["baslik"]}})})
     kapagi_gonder(str(kayit.get("hazir") or ""), yayin["video_id"], metin["baslik"], yayin["dikey"])
+    if kayit.get("hazir"):
+        paylasim_gonder.siraya_koy(job, metin, kayit["hazir"], yayin["dikey"], yayin["video_id"])
+        paylasim_gonder.arkada_gonder()
 
 
 def siradaki_is(queue: list[dict]) -> dict | None:
@@ -552,6 +556,9 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
     isi_bitir(payload)
     if yayin.get("ok"):
         kapagi_gonder(mp4_path, yayin["video_id"], metin["baslik"], is_vertical)
+    if yayin:       # YouTube almasa da video sağlam: öteki hesaplara gider
+        paylasim_gonder.siraya_koy(job, metin, mp4_path, is_vertical, str(yayin.get("video_id") or ""))
+        paylasim_gonder.arkada_gonder()
     return bool(yayin.get("ok"))
 
 
@@ -590,6 +597,7 @@ def main() -> None:
     if silinen:
         print(f"[daemon] 7 gunden eski {silinen} ara dosya silindi", flush=True)
     threading.Thread(target=_nabiz_dongusu, daemon=True).start()
+    paylasim_gonder.arkada_gonder()         # önceki açılışta yarım kalan kopyalar
     while True:
         sinir = IDLE_STOP_SEC
         try:

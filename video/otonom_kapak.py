@@ -237,6 +237,7 @@ def uret(video: str, yazi: str, cikti: str, renk: str = "", rozet: str = "", olc
                         f"ass={ass}:fontsdir={KOK / 'fonts'}", "-q:v", "3", gecici], check=True, capture_output=True, timeout=120)
         veri = Path(gecici).read_bytes()
     Path(cikti).write_bytes(veri)
+    Path(cikti + ".an").write_text(f"{sec / ORNEK_FPS:.3f}")        # TikTok kapak resmi almaz, videodaki anı ister (paylasim_gonder.py)
     return True
 
 
