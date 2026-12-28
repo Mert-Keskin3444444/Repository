@@ -24,7 +24,6 @@ export const HATALAR = [
   ["unutulan_await", "panel.js", "async function isDegistir(o, id, degistir) {\n  const kuyruk = await o.a.kuyrukOku(o.env);", "async function isDegistir(o, id, degistir) {\n  const kuyruk = o.a.kuyrukOku(o.env);", ornekKaset({ dokun: "/is_tasi a2 bas" })],
   ["bos_plan", "panel.js", 'oku(o, "yayin_plani", []), uretimOku(o)]);\n  // İlk', 'oku(o, "yayin_plani"), uretimOku(o)]);\n  // İlk', ornekKaset(null, { tur: "zaman", kv: { yayin_plani: null } })],
   ["kaldirilan_tarz", "dizi.js", 'o.a.TARZLAR[d.tarz]?.ad || ""', "o.a.TARZLAR[d.tarz].ad", ornekKaset({ dokun: "/dizi_ac d1" }, { kv: { diziler: [{ id: "d1", ad: "Kayıp Fener", tarz: "eski_tarz", karakter: "x", anlatici: "", bolumler: [{ no: 1, id: "g0", baslik: "Birinci", ts: TS }] }] } })],
-  ["bozuk_tarihli_plan", "takvim.js", "", "", ornekKaset({ dokun: "/takvim" }, { kv: { yayin_plani: [{ videoId: "abcdefghijk", ts: "yarin" }] } })],
 ];
 
 /** Bozuk botu ve onun canlıda saklayacağı kaseti kurar. */
@@ -46,7 +45,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       continue;
     }
     const bas = Date.now();
-    const s = await hataOnar({ dosyalar, kaset, sor: yapayZeka, testler: (yeni) => testEt(DEPO, yeni, { geriAl: true }) });
+    const s = await hataOnar({ dosyalar, kaset, sor: yapayZeka, testler: (yeni) => testEt(DEPO, yeni) });
     sonuc.push(s.durum);
     console.log(`${h[0]}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme, ${Math.round((Date.now() - bas) / 1000)} sn ${s.model || ""}`);
     if (s.durum === "ertele") console.log(`  ${s.not}`);

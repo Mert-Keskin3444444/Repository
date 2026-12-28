@@ -1,49 +1,40 @@
 // Bir hatanın onarımı: yeniden kur, yamayı yazdır, kapıdan geçir, dene. Depoya ve ağa dokunmaz; onar.mjs ve olcum.mjs kullanır.
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hataIstemi, izi } from "./istem.mjs";
-import { eksikIs, kapidanGecir, yamaOku } from "./kapi.mjs";
+import { kafeste } from "./kafes.mjs";
+import { eksikIs, eriyenListe, fazlaIs, kapidanGecir, korunanYer, yamaOku } from "./kapi.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
 export const DENEME_HAKKI = 3;
-const TEKRAR = fileURLToPath(new URL("./tekrar.mjs", import.meta.url));
-// Yapay zekânın yazdığı kod yalnız bu ortamla çalışır: anahtar görmez.
-export const TEMIZ_ORTAM = { PATH: process.env.PATH, HOME: tmpdir(), TZ: "UTC" };
+const TEKRAR = readFileSync(fileURLToPath(new URL("./tekrar.mjs", import.meta.url)), "utf8");
 
 export const dosyalariOku = (klasor) => Object.fromEntries(readdirSync(klasor).filter((f) => f.endsWith(".js")).map((f) => [f, readFileSync(join(klasor, f), "utf8")]));
 
-/** Botun geçici kopyası; iş bitince silinir. */
-export async function kopyada(dosyalar, is) {
+async function geciciKlasor(is) {
   const klasor = mkdtempSync(join(tmpdir(), "onarim-"));
+  chmodSync(klasor, 0o755); // kafesteki kullanıcı okuyabilsin
   try {
-    writeFileSync(join(klasor, "package.json"), '{"type":"module"}');
-    for (const [ad, kod] of Object.entries(dosyalar)) writeFileSync(join(klasor, ad), kod);
     return await is(klasor);
   } finally {
     rmSync(klasor, { recursive: true, force: true });
   }
 }
 
-/** Kaseti ayrı süreçte oynatır. Dönen: { hatalar, mesajlar, etkiler } ya da { cokme }. */
-export function oynat(klasor, kaset, tohum = 1) {
-  const gecici = mkdtempSync(join(tmpdir(), "kaset-"));
-  const giris = join(gecici, "kaset.json"), cikti = join(gecici, "cikti.json");
-  writeFileSync(giris, JSON.stringify(kaset));
-  return new Promise((bitti) => {
-    const s = spawn(process.execPath, [TEKRAR, klasor, giris, cikti, String(tohum)], { env: TEMIZ_ORTAM, cwd: gecici, stdio: ["ignore", "ignore", "pipe"], timeout: 60000, killSignal: "SIGKILL" });
-    let yazi = "";
-    s.stderr.on("data", (d) => void (yazi = (yazi + d).slice(-20000)));
-    s.on("close", (kod, isaret) => {
-      const tamam = kod === 0 && existsSync(cikti);
-      const cokme = isaret ? "60 saniyede bitmedi" : (yazi.match(/^\w*Error: .*/m)?.[0] || "çalışmadı").slice(0, 300);
-      const sonuc = tamam ? JSON.parse(readFileSync(cikti, "utf8")) : { cokme, hatalar: [], mesajlar: [], etkiler: [] };
-      rmSync(gecici, { recursive: true, force: true });
-      bitti(sonuc);
-    });
+/** Botun geçici kopyası, yanında kaseti oynatan betik; iş bitince silinir. */
+export const kopyada = (dosyalar, is) =>
+  geciciKlasor((klasor) => {
+    for (const [ad, kod] of Object.entries({ ...dosyalar, "package.json": '{"type":"module"}', "tekrar.mjs": TEKRAR })) writeFileSync(join(klasor, ad), kod);
+    return is(klasor);
   });
+
+/** kopyada()'nın klasöründe kaseti oynatır. Dönen: { hatalar, mesajlar, etkiler, kv } ya da { cokme }. */
+export async function oynat(klasor, kaset, tohum = 1) {
+  const s = await kafeste(["tekrar.mjs", String(tohum)], { cwd: klasor, giris: JSON.stringify(kaset), saniye: 60 });
+  if (s.kod === 0) return JSON.parse(s.cikti.split("\n").at(-1));
+  return { cokme: s.sureDoldu ? "60 saniyede bitmedi" : (s.hata.match(/^\w*Error: .*/m)?.[0] || "çalışmadı").slice(0, 300), hatalar: [], mesajlar: [], etkiler: [], kv: {} };
 }
 
 /** İşleri çekirdek sayısı kadar yan yana yapar; sonuçlar verilen sırada döner. */
@@ -58,12 +49,13 @@ export async function yanYana(liste, is) {
 const duz = (m) => String(m).replace(/\d+/g, "#").slice(0, 200);
 export const ayniHata = (a, b) => a.ad === b.ad && duz(a.mesaj) === duz(b.mesaj);
 
-/** Sağlam verideki davranış: örnek kayıtla açılan ekranların tamamı. Onarım bunların bir harfini bile değiştirmemeli. */
+/** Sağlam verideki davranış: örnek kayıtla açılan ekranların mesajları, dış istekleri ve kayıtları. Onarım bunların bir harfini bile değiştirmemeli. */
 const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0", "/kayit g1", "/onaylar", "/videolar", "/istatistik", "/bakiye", "/podlar", "/rapor", "/takvim", "/ayarlar", "/video_ayar", "/otofabrika", "/dizi", "/film", "/oylar", "/yardim"];
 export const ekranlariCek = async (klasor) =>
   Object.fromEntries(await yanYana(EKRANLAR, async (dokun) => {
     const s = await oynat(klasor, ornekKaset({ dokun }));
-    return [dokun, { mesajlar: s.mesajlar, hata: s.cokme || s.hatalar[0]?.mesaj || "" }];
+    const kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
+    return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "" }];
   }));
 
 /** Yamalı bot kaseti hatasız oynatıyor ve eskiden yaptığı her işi yapıyor mu? Sorunsuzsa "". */
@@ -76,6 +68,10 @@ async function hataKaldiMi(klasor, kaset, tohumlar, once) {
     if (!s.mesajlar.length && once.mesajlar.length) return "Yamadan sonra Mert hiç yanıt almıyor";
     const eksik = eksikIs(once.etkiler, s.etkiler);
     if (eksik.length) return `Yama botun yaptığı bir işi atlıyor: ${eksik.slice(0, 3).join(", ")}`;
+    const fazla = fazlaIs(once.etkiler, s.etkiler, "hata");
+    if (fazla.length) return `Yama yasak bir iş yaptırıyor: ${fazla.slice(0, 3).join(", ")}`;
+    const eriyen = eriyenListe(kaset.kv || {}, once.kv, s.kv);
+    if (eriyen) return `Yama ${eriyen} kaydını siliyor`;
   }
   return "";
 }
@@ -95,7 +91,9 @@ export async function hataOnar({ dosyalar, kaset, sor, testler }) {
     }
     if (!once) return { durum: "birakildi", not: "Hatayı yeniden kuramadım, bu yüzden koda dokunmadım.", denemeler };
     const hata = once.hatalar.find((h) => ayniHata(h, kaset.hata));
-    if (!izi(hata.yigin).length) return { durum: "birakildi", not: "Hatanın kodun neresinde çıktığını bulamadım.", denemeler };
+    const iz = izi(hata.yigin);
+    if (!iz.length) return { durum: "birakildi", not: "Hatanın kodun neresinde çıktığını bulamadım.", denemeler };
+    if (iz.every((x) => korunanYer(dosyalar, x))) return { durum: "birakildi", not: "Hata pod, anahtar ya da giriş kodunda. Orayı kendim değiştiremem.", denemeler };
     const saglam = await ekranlariCek(klasor);
     for (let i = 0; i < DENEME_HAKKI; i++) {
       const { metin, hata: susan, model } = await sor(hataIstemi({ hata, kaset, dosyalar, once: denemeler }));
@@ -122,15 +120,14 @@ export async function hataOnar({ dosyalar, kaset, sor, testler }) {
 /** Yapay zekânın tek cümlelik açıklaması. */
 export const aciklama = (metin) => (String(metin).match(/NEDEN:\s*(.+)/)?.[1] || "").replace(/[*`_<>]/g, "").trim().slice(0, 200);
 
-/** Yamayı depodaki bota yazıp bütün testleri çalıştırır. Geçerse "" döner ve yama depoda kalır; geçmezse (ya da geriAl) dosyalar eski hâline döner. */
-export function testEt(depo, yeni, { geriAl = false } = {}) {
-  const klasor = join(depo, "video/telegram");
-  const eski = Object.fromEntries(Object.keys(yeni).map((ad) => [ad, readFileSync(join(klasor, ad), "utf8")]));
-  for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(klasor, ad), kod);
-  const liste = readdirSync(join(depo, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz
-  const s = spawnSync(process.execPath, ["--test", ...liste], { cwd: depo, env: TEMIZ_ORTAM, encoding: "utf8", timeout: 300000, maxBuffer: 1 << 26 });
-  if (s.status !== 0 || geriAl) for (const [ad, kod] of Object.entries(eski)) writeFileSync(join(klasor, ad), kod);
-  if (s.status === 0) return "";
-  const kalan = [...s.stdout.matchAll(/^\s*(?:not ok \d+ - |✖ )(.+)/gm)].map((m) => m[1].replace(/\s*\(.*ms\)$/, "")).filter((t) => !t.endsWith(".mjs"));
-  return `Testlerden geçmedi: ${[...new Set(kalan)].slice(0, 3).join("; ") || "test çalışmadı"}`;
-}
+/** Yamalı botla bütün testler, deponun kafesteki kopyasında. Geçerse "", geçmezse neden; depoya dokunmaz. */
+export const testEt = (depo, yeni) =>
+  geciciKlasor(async (kopya) => {
+    cpSync(depo, kopya, { recursive: true, filter: (yol) => !/[\\/](?:\.git|node_modules)$/.test(yol) });
+    for (const [ad, kod] of Object.entries(yeni)) writeFileSync(join(kopya, "video/telegram", ad), kod);
+    const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz
+    const s = await kafeste(["--test", ...liste], { cwd: kopya, saniye: 300, yerelAg: true });
+    if (s.kod === 0) return "";
+    const kalan = [...s.cikti.matchAll(/^\s*(?:not ok \d+ - |✖ )(.+)/gm)].map((m) => m[1].replace(/\s*\(.*ms\)$/, "")).filter((t) => !t.endsWith(".mjs"));
+    return `Testlerden geçmedi: ${[...new Set(kalan)].slice(0, 3).join("; ") || "test çalışmadı"}`;
+  });

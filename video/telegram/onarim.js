@@ -165,8 +165,8 @@ export async function onarimIstegi(request, env, { guncellemeIsle, tgCall }) {
 export const GELISTIR_ISTEMI = "🧬 Bota ne eklensin ya da botta ne değişsin?";
 const DURUMLAR = { yeni: "⏳ sırada", deneniyor: "🔧 üzerinde çalışılıyor", onarildi: "✅ yayında", birakildi: "⚠️ yapamadım", yetmedi: "⚠️ onarım yetmedi", geri_alindi: "↩️ geri alındı" };
 const SINIRLAR = [
-  "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük özelliği yazmak. Pod açılmaz, para harcanmaz.",
-  "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, testler, video üretim motoru.",
+  "<b>Yapabildiğim:</b> bu botun kendi kodundaki hataları onarmak, istediğin küçük ekran özelliğini yazmak. Pod açılmaz, para harcanmaz.",
+  "<b>Dokunmadığım:</b> pod açma ve kapatma, para, anahtarlar, giriş ve yayın izinleri, testler, video üretim motoru. Yazdığım yeni özellik kuyruğu, videoları ve planı yalnız gösterir, değiştiremez.",
   "<b>Elimden gelmeyen:</b> YouTube, RunPod ya da yapay zekâ servisi çökerse onu düzeltemem. Büyük ya da belirsiz isteği yapamayabilirim.",
   `<b>Güvenlik:</b> yazdığım kod önce burada değil ayrı yerde denenir; bütün testleri geçmezse yayına girmez. Yayında ekranlar bozulursa önceki sürüme dönülür. Günde en çok ${GUNLUK_IS} iş, iş başına ${IS_BASINA_DENEME} deneme.`,
 ];

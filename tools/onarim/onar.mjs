@@ -56,7 +56,7 @@ async function gonder() {
       git("rebase", "--abort");
       return "Aynı yerde az önce başka bir değişiklik yapıldı";
     } else {
-      const kirmizi = testEt(DEPO, {});
+      const kirmizi = await testEt(DEPO, {});
       if (kirmizi) return kirmizi;
     }
     await bekle(3000);
@@ -115,7 +115,7 @@ async function geriAl(k) {
     git("revert", "--abort");
     return olmadi("Üstüne başka değişiklik yapıldığı için kendim geri alamadım.");
   }
-  if (testEt(DEPO, {})) {
+  if (await testEt(DEPO, {})) {
     git("reset", "-q", "--hard", "HEAD~1");
     return olmadi("Eski hâli testlerden geçmedi, olduğu gibi bıraktım.");
   }
@@ -152,6 +152,7 @@ async function isle(k, tur, calis) {
   console.log(`${tur}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme`);
   if (s.durum === "ertele") return sonuc(k.imza, k.yeni ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim." });
   if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not });
+  for (const [ad, kod] of Object.entries(s.yeni)) writeFileSync(`${DEPO}video/telegram/${ad}`, kod);
   git("add", "video/telegram");
   if (!git("commit", "-q", "-m", `${BASLIKLAR[tur](k)}\n\nTestlerden ve denemelerden geçti. Telegram'da /onarim ekranından geri alınır.`).ok) return sonuc(k.imza, "birakildi", { not: "Değişiklik kaydedilemedi." });
   const y = await yayinla();

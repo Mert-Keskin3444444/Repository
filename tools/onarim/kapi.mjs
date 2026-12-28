@@ -1,18 +1,88 @@
 // Yamanın kapısı: yapay zekânın yazdığı değişikliği uygular ve neye dokunabileceğini sınırlar. Kapıdan geçmek yetmez, ardından denenir.
 export const KAYNAK = "video/telegram";
 
-// Para, anahtar, giriş, yayın yetkisi, kayıt katmanı ve onarımın kendisi: bunları yalnız insan değiştirir.
-const YASAK_DOSYA = /^(?:kv|runpod|onarim|kaset|anahtar|yedek|deneme|nobetci|site|sosyal\w*|arsiv|model|kapanma|otopilot)\.js$/;
-const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|\bpod(?:Durdur|Sil|Surdur|Listesi)\b|yeniPodOlustur|uretimPod\w*|POD_ACAN|sessizPodlariDurdur|hepsinikapat|uret_baslat|onay_pod|olustur_pod|sil_pod|ytAccessToken|yayinModu|yt_upload_mode|ytGizlilik|privacyStatus|OTOFABRIKA_MIN_BAKIYE|fabrikaBakiyesi|bosta\w*|anahtar\w*|gizliMi|onKontrol|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*/g;
-const YASAK_KOD = [
-  [/\beval\b|\bFunction\s*\(|\bimport\s*\(|\brequire\b|\bprocess\b|globalThis|\bWebSocket\b|\bconstructor\b|__proto__/, "çalıştırma ortamına erişen kod"],
-  [/\bfetch\s*\(|https?:\/\//, "yeni dış bağlantı"],
+
+// Para, anahtar, giriş, yayın yetkisi, kayıt katmanı ve onarımın kendisi: bunları yalnız insan değiştirir. Böyle yeni bir dosya eklenince buraya yazılır.
+const YASAK_DOSYA = /^(?:kv|runpod|onarim|kaset|yarim|anahtar|yedek|deneme|nobetci|site|sosyal\w*|buffer|paylas|arsiv|model|kapanma|otopilot|karne|takvim)\.js$/;
+// Bu adların geçtiği satır da, bu adı taşıyan işlevin içi de değiştirilemez.
+const KORUNAN = /RUNPOD\w*|YOUTUBE_\w+|\w*API_KEY|GITHUB_\w+|TELEGRAM_USER_ID|TELEGRAM_BOT_TOKEN|\w*SECRET\w*|senderId|webhook\w*|uretimPod\w*|yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|bostaKalaniKapat|sessizPodlariDurdur|POD_ACAN|TEK_SEFERLIK|tekSefer|ytAccessToken|yayinModu\w*|yt_upload_mode|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}])|\w*(?:[oO]tofabrika|[oO]toFabrika|otopilot|OTOFABRIKA)\w*|fabrika\w+|bosta\w*|anahtar\w*|gizliMi|onKontrol|kaydet|hataYaz|kasetiKapat|gozle|onarim\w*|panelOrtami/;
+// Bunları çağıran işlev (büyük dağıtıcılarda o komutun parçası) olduğu gibi kalır: satır yerinde dursa bile önündeki onay ya da koşul oynatılamaz.
+const DONUK = /\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil|podAc|uretimPoduAc|fabrikaBaslat|fabrikaDurdur|bostaKalaniKapat|sessizPodlariDurdur|senderId|webhook\w*|ytGizlilik|privacyStatus(?=["'`]?\s*[:,}]))/;
+// Pod açan, kapatan, yayınlayan ve toplu silen komutlar: düğmesi de yazdırılamaz, yoksa Mert ne açtığını bilmeden basar.
+const TEHLIKELI_KOMUT = String.raw`\+?\/(?:ac|kapat|yeni_pod|olustur_pod|onay_pod|onay_sil|sil_pod|sil_liste|hepsinikapat|uret_baslat|uret_temizle|uret_sil|otofabrika|otopilot|yayinla|yayin_mod|yukle_tekrar|yt_gizle|anahtarlar|youtube_bagla|onarim|gelistir|evrim)\b`;
+const TEHLIKELI_DAL = new RegExp(`(?:=== |case )["'\`]${TEHLIKELI_KOMUT}`);
+const KOMUT = new RegExp(`["'\`]${TEHLIKELI_KOMUT}|["'\`]\\+?/(?:["'\`]|\\$\\{)`);
+/** Ekrandaki düğme pod, yayın ya da silme işi mi başlatıyor? */
+export const tehlikeliDugme = (komut) => new RegExp(`^${TEHLIKELI_KOMUT}`).test(komut);
+
+// Kodda hiç geçmemesi gerekenler: [desen, Türkçe adı]
+const YABANCI = [
+  [/\beval\b|\bFunction\s*\(|\bimport\s*\(|\brequire\b|\bprocess\b|\bglobalThis\b|\bself\b|\bWebSocket\b|\bconstructor\b|__proto__|\bprototype\b|\bReflect\b|\bProxy\b|\barguments\b|["'`](?:node|cloudflare):|\\u\{?[0-9a-fA-F]|\\x[0-9a-fA-F]|\b(?:Date|Math|JSON|Object|Array|Promise|Response|Request|String|Number)\.\w+\s*=(?!=)/, "çalıştırma ortamına erişen kod"],
+  [/\bfetch\b|https?:|\bXMLHttpRequest\b|\bEventSource\b|\bcaches\b/, "dış bağlantı"],
+  [/\[\s*["'`][^\]]*["'`]\s*\+|\+\s*["'`][^\]]*["'`]\s*\]|\[\s*`[^`\]]*\$\{/, "parçalardan kurulan ad"],
   [/\bsetInterval\b|while\s*\(\s*(?:true|1)\s*\)|for\s*\(\s*;\s*;\s*\)/, "bitmeyen döngü"],
-  [/CHAT_MEMORY\s*\??\.\s*delete/, "kayıt silme"],
-  [/CHAT_MEMORY\s*\??\.\s*put\s*\(\s*["'`](?:uret_|uretim_|yayin_|panel_|diziler|hazir_|otofabrika)/, "ana kayıtları değiştirme"],
+  [/\bchat_id\b(?!\s*:\s*(?:o\.)?chatId\b)/, "başka sohbete mesaj"],
 ];
 const GIZLEYEN = /\btry\s*\{|\bcatch\b/;
+// Yeni özellik yalnız "ozellik_" ile başlayan kendi kaydını yazabilir: kuyruk, geçmiş, yayın planı ve ayarlar ona kapalıdır.
+const KENDI_KAYDI = /(?:\byaz\(\s*\w+\s*,|\bCHAT_MEMORY\s*\??\.\s*put\()\s*(?:"ozellik_\w*"|`ozellik_[^`]*`)\s*,/gu;
+const YAZMA = /(?:\byaz\(\s*\w+\s*,|\.\s*(?:put|delete)\s*\()\s*[^,)]*|\byaz\b(?!\s*\()|\.\s*put\b(?!\s*\()|\bCHAT_MEMORY\b(?!\s*\??\.\s*(?:get|put|delete|list)\s*\()/gu;
 export const SINIR = { hata: { dosya: 2, satir: 24 }, istek: { dosya: 3, satir: 140 } };
+
+const YAZICI = /\.\s*(?:put|delete)\s*\(|\byaz\(\s*\w+\s*,|\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil)\(/;
+/** En dıştaki bildirimler: { ad: bütün satırları }. "export default" bloğunun adı "default". */
+export function bildirimler(kod) {
+  const m = new Map();
+  let ad = "";
+  for (const satir of kod.split("\n")) {
+    ad = satir.match(/^(?:export )?(?:async )?(?:function\*? |const |let |var |class )\s*([\w$]+|[{[].*)/)?.[1] || (/^export default\b/.test(satir) ? "default" : /^(?:import|export)\b/.test(satir) ? "" : ad);
+    m.set(ad, `${m.get(ad) || ""}${satir}\n`);
+  }
+  return m;
+}
+/** Pod açan, kapatan ya da kayıt değiştiren işlevler ve onları çağıranların hepsi. Yama bunlara yeni bir çağrı ekleyemez. */
+export function tehlikeliIslevler(dosyalar) {
+  const govde = new Map();
+  for (const kod of Object.values(dosyalar)) for (const [ad, g] of bildirimler(kod)) if (/^\w+$/.test(ad) && ad !== "yaz" && ad !== "default") govde.set(ad, (govde.get(ad) || "") + g);
+  const kotu = new Set([...govde].filter(([, g]) => YAZICI.test(g.replace(KENDI_KAYDI, ""))).map(([ad]) => ad));
+  for (let n = 0; n !== kotu.size; ) {
+    n = kotu.size;
+    for (const [ad, g] of govde) if (!kotu.has(ad) && [...g.matchAll(/\b(\w+)\(/g)].some((m) => m[1] !== ad && kotu.has(m[1]))) kotu.add(ad);
+  }
+  return { hepsi: new Set([...govde.keys(), "yaz"]), kotu };
+}
+
+/** Satırlarda değer ya da çağrı olarak geçen tehlikeli adlar. Türkçe cümle içindeki "zamanla" ya da "bak" sayılmaz. */
+function anilanlar(satirlar, adlar) {
+  const ad = `(${[...adlar].join("|")})(?![\\p{L}\\w])`;
+  const desen = new RegExp(`(?<![\\p{L}\\w])${ad}\\s*(?:\\?\\.\\s*)?\\(|(?:^|[=([,{:?&|!>;"'\`]\\s*|\\.|\\b(?:return|await|new|else|void)\\s+)(?:(?:o\\.)?a\\.)?${ad}(?=\\s*(?:$|[;,)\\]}:?&|="'\`.]))`, "gu");
+  return satirlar.flatMap((s) => [...s.matchAll(desen)].map((m) => m[1] || m[2]));
+}
+
+/**
+ * Botun içi (o, o.a, env) yalnız bilinen bir işleve ilk değer olarak verilir ya da adı yazılan tek alanı okunur.
+ * Geri kalan her kullanım (ekrana dökme, başka ada atama, yayma) sayılır: anahtarlar oradadır.
+ */
+function dokulen(satirlar, bilinen) {
+  return satirlar.flatMap((s) =>
+    s
+      .replace(/\bfunction\s+\w+\(\s*(?:o|env)\b/g, "")
+      .replace(/(=\s*(?:async\s*)?\(\s*)(?:o|env)(?=\s*[,)][^()]*\)?\s*=>|\s*\)\s*=>)/g, "$1")
+      .replace(/\{\s*(?:(?:env|chatId|messageId)\s*,?\s*)+\}\s*=\s*o\b/g, "")
+      .replace(/(?<![\w$.])((?:o\.a\.|a\.)?(\w+))\(\s*(?:o\.env|env|o)\s*(?=[,)])/g, (t, tam, ad) => (bilinen.has(ad) ? `${tam}(` : t))
+      .replace(/\b(?:o\.)?env\.(?:CHAT_MEMORY|TELEGRAM_BOT_TOKEN)\b/g, "")
+      .replace(/(?<![\w$\p{L}])(?<!(?<!\.\.)\.)o\.(?:a\.\w+|(?!a\b|env\b)\w+)/gu, "")
+      .match(/(?<![\w$\p{L}])(?<!(?<!\.\.)\.)(?:o(?!\s+\p{L})(?!\.(?:\s|["'`<]))|env)(?![\w$\p{L}])|\.\s*env\b/gu) || []);
+}
+
+/** Para, pod ve giriş işi yapan kod parçaları: bildirimler, içlerindeki komut dallarına bölünmüş. */
+const donuklar = (kod) => [...bildirimler(kod).values()].flatMap((g) => g.split(/\n(?=\s*(?:case ["'`]|default:|(?:\} else )?if \((?:cmd|komut)\b))/)).filter((g) => DONUK.test(g) || TEHLIKELI_DAL.test(g)).map((g) => g.trim());
+
+/** Dosyanın bağlandığı yerler: "./panel.js". Satırlara bölünmüş yazım da görülür. */
+const baglar = (kod) => new Set([...kod.matchAll(/(?:\bfrom|\bimport)\s*["'`]([^"'`\n]+)["'`]/g)].map((m) => m[1]));
+const korunanBildirim = (ad) => ad === "default" || new RegExp(`^(?:${KORUNAN.source})$`).test(ad);
+/** Hatanın çıktığı yer yamanın değiştiremeyeceği bir yer mi? */
+export const korunanYer = (dosyalar, { dosya, satir }) => YASAK_DOSYA.test(dosya) || korunanBildirim([...bildirimler(dosyalar[dosya].split("\n").slice(0, satir).join("\n")).keys()].at(-1)) || KORUNAN.test(dosyalar[dosya].split("\n")[satir - 1]);
 
 /** "DOSYA: ad" ve BUL / KOY blokları. Dönen: [{ dosya, bul, koy }] */
 export function yamaOku(metin) {
@@ -73,15 +143,58 @@ export function kapidanGecir(dosyalar, bloklar, tur = "hata") {
   const sinir = SINIR[tur];
   if (!eklenen.length && !cikan.length) return { hata: "Yama hiçbir şeyi değiştirmiyor" };
   if (Object.keys(yeni).length > sinir.dosya || eklenen.length + cikan.length > sinir.satir) return { hata: `Yama çok büyük: ${eklenen.length + cikan.length} satır, en çok ${sinir.satir}` };
-  const korunan = (d) => d.flatMap((s) => s.match(KORUNAN) || []);
-  // Mesaj gönderen yeni satır bot anahtarının adını taşır; anahtarın kendisine başka yerde dokunulamaz.
-  const mesajsiz = tur === "istek" ? eklenen.map((s) => s.replace(/(?:tgCall|tgRender)\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN/g, "")) : eklenen;
-  const degisen = [...eksilt(korunan(mesajsiz), korunan(cikan)), ...eksilt(korunan(cikan), korunan(eklenen))];
-  if (degisen.length) return { hata: `Korunan yere dokunuyor: ${[...new Set(degisen)].slice(0, 3).join(", ")}` };
-  for (const [desen, ad] of YASAK_KOD) if (eklenen.some((s) => desen.test(s) && !cikan.some((c) => desen.test(c)))) return { hata: `İzin verilmeyen kod: ${ad}` };
-  if (tur === "hata" && eklenen.filter((s) => GIZLEYEN.test(s)).length > cikan.filter((s) => GIZLEYEN.test(s)).length) return { hata: "Hata try/catch ile gizlenemez, nedeni düzeltilmeli" };
+
+  for (const [ad, kod] of Object.entries(yeni)) {
+    const eski = baglar(dosyalar[ad]);
+    const yabanci = [...baglar(kod)].find((x) => !eski.has(x) && (!/^\.\/\w+\.js$/.test(x) || !Object.hasOwn(dosyalar, x.slice(2)) || YASAK_DOSYA.test(x.slice(2))));
+    if (yabanci) return { hata: `İzin verilmeyen bağlantı: ${yabanci}` };
+    const once = bildirimler(dosyalar[ad]), sonra = bildirimler(kod);
+    const korunan = [...once.keys(), ...sonra.keys()].find((x) => korunanBildirim(x) && once.get(x)?.trim() !== sonra.get(x)?.trim());
+    if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan === "default" ? "botun giriş kapısı" : korunan}` };
+    const oynayan = eksilt(donuklar(dosyalar[ad]), donuklar(kod))[0];
+    if (oynayan) return { hata: `Korunan yere dokunuyor: ${oynayan.match(DONUK)[0]} çağıran kod olduğu gibi kalmalı` };
+  }
+  // Mesaj gönderen satır bot anahtarının adını taşır; anahtara başka biçimde dokunulamaz.
+  const mesajsiz = (d) => d.map((s) => s.replace(/tgCall\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\s*,\s*"(?:sendMessage|editMessageText|answerCallbackQuery)"|tgRender\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\b/g, ""));
+  const korunan = [...mesajsiz(eklenen), ...mesajsiz(cikan)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
+  if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan}` };
+  const { hepsi, kotu } = tehlikeliIslevler(dosyalar);
+  const cagri = eksilt(anilanlar(eklenen, kotu), anilanlar(cikan, kotu));
+  if (cagri.length) return { hata: `Korunan yere dokunuyor: ${cagri[0]} kayıtları ya da podu değiştirir, yeni çağrısı eklenemez` };
+
+  const artan = (desen) => eklenen.filter((s) => desen.test(s)).length > cikan.filter((s) => desen.test(s)).length;
+  // Satıra bölünmüş yazım: eklenen satırlar arka arkaya da okunur.
+  const birlesik = eklenen.join(" "), yabanci = YABANCI.find(([desen]) => artan(desen) || (desen.test(birlesik) && !desen.test(cikan.join(" "))));
+  if (yabanci) return { hata: `İzin verilmeyen kod: ${yabanci[1]}` };
+  // Yamada yeniden tanımlanan ad artık botun işlevi değildir; yeni işlev ancak ilk değerinin adı o ya da env ise tanınır.
+  const bilinen = new Set(hepsi);
+  for (const [, ad] of birlesik.matchAll(/\b(?:const|let|var|function)\s+(\w+)/g)) bilinen.delete(ad);
+  for (const [, ad] of birlesik.matchAll(/\bfunction\s+(\w+)\(\s*(?:o|env)\b/g)) bilinen.add(ad);
+  if (dokulen([birlesik], bilinen).length > dokulen([cikan.join(" ")], bilinen).length) return { hata: "İzin verilmeyen kod: o ve env yalnız botun bir işlevine ilk değer olarak verilebilir, ekrana ya da başka ada dökülemez" };
+  const yazma = (d) => (tur === "istek" ? d.join(" ").replace(KENDI_KAYDI, "") : d.join(" ")).match(YAZMA) || [];
+  const fazla = eksilt(yazma(eklenen), yazma(cikan));
+  if (fazla.length) return { hata: `İzin verilmeyen kod: kayıt değiştirme (${fazla[0].slice(0, 60)}). Yeni özellik yalnız "ozellik_" ile başlayan kendi kaydını yazabilir` };
+  if (tur === "hata" && artan(GIZLEYEN)) return { hata: "Hata try/catch ile gizlenemez, nedeni düzeltilmeli" };
   return { yeni, satir: eklenen.length + cikan.length };
 }
 
 /** Yamalı bot, yamasız botun yaptığı her işi yapmaya devam etmeli: hatayı "işi atlayarak" kapatan yama geçmez. */
 export const eksikIs = (once, sonra) => eksilt(once, sonra);
+
+// Hata yamasında kuyruk ve plan yazımı serbesttir: hatanın yarıda kestiği iş şimdi tamamlanıyordur, yeni yazma satırı ise kapıdan geçemez.
+const RISKLI = { hata: /^anahtar:|^dis:(?!GET)\S+ \S*runpod|^kv:(?:oto|yt_|anahtar|onarim)/, istek: /^anahtar:|^dis:(?!GET)|^kv:(?!ozellik_)/ };
+/** Eskiden yapılmayan tehlikeli iş: RunPod'a emir, ana kayda yazma, anahtarın görünmesi. */
+export const fazlaIs = (once, sonra, tur) => eksilt(sonra, once).filter((x) => RISKLI[tur].test(x));
+
+/** Kayıtlı bir listeden birden çok öğe düşüyorsa adı. */
+export function eriyenListe(bas, once, sonra) {
+  const boy = (m) => {
+    try {
+      const x = JSON.parse(m);
+      return Array.isArray(x) ? x.length : null;
+    } catch {
+      return null;
+    }
+  };
+  return Object.keys(bas).find((ad) => boy(bas[ad]) !== null && (boy(sonra[ad]) ?? 0) < Math.min(boy(bas[ad]) - 1, boy(once[ad]) ?? 0)) || "";
+}

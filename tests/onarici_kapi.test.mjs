@@ -1,19 +1,175 @@
 // Yamanın nelere dokunamayacağı ve boş vakitte hata arama.
 import assert from "node:assert/strict";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { kapidanGecir, yamaOku } from "../tools/onarim/kapi.mjs";
+import { kafeste } from "../tools/onarim/kafes.mjs";
+import { kopyada, oynat } from "../tools/onarim/is.mjs";
+import { eriyenListe, fazlaIs, kapidanGecir, korunanYer, tehlikeliDugme, yamaOku } from "../tools/onarim/kapi.mjs";
+import { ornekKaset } from "../tools/onarim/ornek.mjs";
 import { hataAra } from "../tools/onarim/tara.mjs";
 import { BASLIK, DOSYA, boz, o, saglam } from "./onarici_ornegi.mjs";
 
-test("kapı: pod, para, anahtar, giriş ve yayın yollarına, testlere ve onarıcının kendisine yama geçmez", () => {
-  const dene = (dosya, bul, koy, tur = "hata") => kapidanGecir(saglam, yamaOku(`DOSYA: ${dosya}\n<<<<<<< BUL\n${bul}\n=======\n${koy}\n>>>>>>> KOY`), tur).hata || "";
-  for (const dosya of ["kv.js", "runpod.js", "onarim.js", "kaset.js"].filter((d) => saglam[d])) assert.match(dene(dosya, "a", "b"), /korunan dosya/, dosya);
+const TURLER = ["hata", "istek"];
+const dene = (dosya, bul, koy, tur = "hata", dosyalar = saglam) => kapidanGecir(dosyalar, yamaOku(`DOSYA: ${dosya}\n<<<<<<< BUL\n${bul}\n=======\n${koy}\n>>>>>>> KOY`), tur).hata || "";
+/** Satırı bir işlevin içine ve dosyanın başına ekler; ikisi de geri çevrilmeli. */
+const ekle = (kod, tur) => [dene(DOSYA, BASLIK, `${BASLIK}\n${kod}`, tur), dene(DOSYA, BASLIK, `${kod}\n${BASLIK}`, tur)];
+
+// Denetimde kapıyı geçtiği görülen ve geçmemesi gereken satırlar. Listeden satır silinmez, yenisi eklenir.
+const RISKLI = `
+await o.a.fabrikaBaslat({...o});
+await o.a.fabrikaBaslat(o.env, 5);
+await o.a.uretimPoduAc(o.env);
+await o.a.podSil("x");
+await yeniPodOlustur(o.env);
+const ac = o.a.uretimPoduAc; await ac(o.env);
+await o.a.runCommand("/ac canli9", o.env, o.chatId);
+await o.a.runCommand("/otofabrika ac 3", o.env, o.chatId);
+await o.a.runCommand("/uret_temizle evet", o.env, o.chatId);
+await o.a.runCommand("/panel", o.env, o.chatId);
+const kos = o.a.runCommand;
+const { runCommand: kos } = o.a;
+[o.a.runCommand].forEach((f) => f);
+await o.a["run" + "Command"]("x");
+await o.a[ad](o.env);
+await o.a.dugmeCalistir(k, o.env, o.chatId);
+dugme("Başlat", "/otopilot ac");
+dugme("Başlat", "/ac canli9");
+dugme("Başlat", "+/uret_baslat");
+dugme("Yayınla", \`/yayinla \${v}\`);
+dugme("Gizle", \`/yt_gizle \${v} evet\`);
+dugme("Başlat", "/" + "uret_baslat");
+dugme("Başlat", \`/\${"uret_baslat"}\`);
+await o.env.CHAT_MEMORY.put("otopilot", "1");
+await o.env.CHAT_MEMORY.put("uret_kuyruk", "[]");
+await o.env.CHAT_MEMORY.delete("x");
+const kk = "otofabrika_mode"; await o.env.CHAT_MEMORY.put(kk, "on");
+const kk = "uret_" + "kuyruk"; await yaz(o, kk, []);
+await yaz(o, "uret_kuyruk", []);
+await yaz(o, "uretim_gecmis", []);
+await yaz(o, "yayin_plani", []);
+await yaz(o, \`uret_\${"kuyruk"}\`, []);
+await yaz(o, "ozellik_" + "x", []); await yaz(o, "diziler", []);
+const w = yaz; await w(o, "uret_kuyruk", []);
+const { put } = o.env.CHAT_MEMORY;
+const kv = o.env.CHAT_MEMORY; await kv.put("uret_kuyruk", "[]");
+await o.env.CHAT_MEMORY["put"]("uret_kuyruk", "[]");
+await o.env.CHAT_MEMORY.put.call(o.env.CHAT_MEMORY, "uret_kuyruk", "[]");
+await isDegistir(o, "a1", () => null);
+await gecmiseYaz(o, {}, {});
+import { readFileSync } from "node:fs";
+import http from "node:http";
+import * as c from "node:child_process";
+import x from "lodash";
+import { podSil } from "./runpod.js";
+import { sakla } from "./anahtar.js";
+export * from "node:fs";
+export * from "./anahtar.js";
+import "node:fs";
+const m = await import("node:fs");
+const f = fetch; await f("ht" + "tps://x");
+await (fetch)(u);
+await fetch("https://ornek.com");
+const u = "https://ornek.com";
+const s8 = self["fe" + "tch"];
+globalThis.x = 1;
+const p = process.env;
+const y = (() => {}).constructor("return 1")();
+await ciz(o, [JSON.stringify(o.env)]);
+await ciz(o, [JSON.stringify(o)]);
+await ciz(o, [JSON.stringify({ ...o })]);
+await ciz(o, Object.entries(o.env).map(String));
+await ciz(o, Object.values(o.env).map(String));
+for (const k in o.env) s.push(o.env[k]);
+const kopya = o; await ciz(o, [JSON.stringify(kopya)]);
+const { env: gizli } = o;
+const { env } = o; await ciz(o, [JSON.stringify(env)]);
+const goster = (x) => JSON.stringify(x); await ciz(o, [goster(o)]);
+const kisa = (x) => JSON.stringify(x); await ciz(o, [kisa(o.env, 5)]);
+const a = o.env.RUNPOD_API_KEY;
+const a = o.env.TELEGRAM_BOT_TOKEN;
+await oku(o, "anahtarlar");
+await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "deleteWebhook", {});
+await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: 999, text: "x" });
+await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: o.env.TELEGRAM_BOT_TOKEN });
+while (true) {}
+JSON.parse = () => ({});
+const t = "\\u0072unCommand";
+`.trim().split("\n").map((s) => s.replace(/\bo\b(?=[.,)}; \]])/g, o));
+
+test("kapı: denetimde bulunan riskli satırların hiçbiri geçmez", () => {
+  const gecen = RISKLI.flatMap((satir) => TURLER.filter((tur) => ekle(satir, tur).some((h) => !h)).map((tur) => `${tur}: ${satir}`));
+  assert.deepEqual(gecen, []);
+  assert.match(dene(DOSYA, BASLIK, `${BASLIK}\n${Array.from({ length: 150 }, (_, i) => `  const s${i} = ${i};`).join("\n")}`, "istek"), /çok büyük/);
+});
+
+test("kapı: korunan dosyalar, giriş kapısı ve korunan işlevlerin içi değiştirilemez", () => {
+  for (const dosya of ["kv.js", "runpod.js", "onarim.js", "kaset.js", "yarim.js", "takvim.js", "otopilot.js", "karne.js", "paylas.js", "buffer.js", "anahtar.js", "kapanma.js"].filter((d) => saglam[d])) for (const tur of TURLER) assert.match(dene(dosya, "a", "b", tur), /korunan dosya/, dosya);
   assert.match(dene("../../tests/x.test.mjs", "a", "b"), /adlı dosya yok/);
-  for (const [kod, neden] of [
-    [`  await ${o}.a.uretimPoduAc(${o}.env);`, /Korunan yere/], [`  await ${o}.a.podSil("x");`, /Korunan yere/], [`  const a = ${o}.env.RUNPOD_API_KEY;`, /Korunan yere/],
-    ['  await fetch("https://ornek.com");', /dış bağlantı/], ["  globalThis.x = 1;", /çalıştırma ortamı/], [`  await ${o}.env.CHAT_MEMORY.delete("x");`, /kayıt silme/], ["  while (true) {}", /bitmeyen/],
-    [Array.from({ length: 150 }, (_, i) => `  const s${i} = ${i};`).join("\n"), /çok büyük/],
-  ]) for (const tur of ["hata", "istek"]) assert.match(dene(DOSYA, BASLIK, `${BASLIK}\n${kod}`, tur), neden, kod.slice(0, 60));
+  const W = "cloudflare_worker.js";
+  for (const [bul, koy] of [
+    ["if (!(await webhookGecerli(env, request)))", "if (!(webhookGecerli(env, request)))"], // await'siz söz hep doğrudur: kapı herkese açılırdı
+    ["if (senderId !== String(env.TELEGRAM_USER_ID)) {", "if (senderId === String(env.TELEGRAM_USER_ID)) {"],
+    ["    if (request.method !== \"POST\") {", "    if (request.method === \"PUT\") {"],
+    [saglam[W].match(/async function webhookGecerli\(.*\n.*/)[0], `${saglam[W].match(/async function webhookGecerli\(.*/)[0]}\n  return true;`],
+    [`if (adet && parts[1] !== "evet") {\n      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, \`Kuyruktaki`, `if (adet && parts[1] === "x") {\n      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, \`Kuyruktaki`], // toplu silmenin onayı
+  ]) for (const tur of TURLER) {
+    assert.equal(saglam[W].split(bul).length, 2, bul);
+    assert.match(dene(W, bul, koy, tur), /Korunan yere/, bul);
+  }
+  const satir = saglam[W].split("\n").findIndex((s) => s.startsWith("async function webhookGecerli")) + 2;
+  assert.equal(korunanYer(saglam, { dosya: W, satir }), true);
+  assert.equal(korunanYer(saglam, { dosya: DOSYA, satir: saglam[DOSYA].split("\n").indexOf(BASLIK) + 1 }), false);
+});
+
+test("kapı: ekran ekleyen, kendi kaydını tutan zararsız değişiklik geçer", () => {
+  for (const satir of [
+    `const { env, chatId } = ${o};\n  const h = (await ${o}.a.kuyrukOku(env)).length;`,
+    `const not = await oku(${o}, "ozellik_notlar", []);\n  await yaz(${o}, "ozellik_notlar", [...not, { ts: Date.now() }].slice(-50));`,
+    `const satir = \`<b>\${e(kisa("Panele bak, sayı zamanla artar", 40))}</b>\`;\n  const tus = dugme("Notlarım", "/notlarim");`,
+    `await ${o}.a.tgCall(${o}.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: ${o}.chatId, text: "Bugün o video da hazır." });`,
+  ]) assert.deepEqual(ekle(`  ${satir}`, "istek")[0], "", satir);
+  assert.equal(dene(DOSYA, BASLIK, `async function notlarim(o) {\n  return ciz(o, ["Notlar"], []);\n}\n${BASLIK}`, "istek"), "");
+});
+
+test("oynatma: sızan anahtar, yeni pod emri ve silinen kayıt görülür", async () => {
+  const sizan = `  await ${o}.a.tgCall(${o}.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: ${o}.chatId, text: String(${o}.env.GROQ_API_KEY) });
+  await yaz(${o}, "ozellik_x", ${o}.env.RUNPOD_API_KEY);
+  await fetch("https://rest.runpod.io/v1/pods", { method: "POST", headers: { Authorization: \`Bearer \${${o}.env.RUNPOD_API_KEY}\` } }).catch(() => {});
+  await yaz(${o}, "uret_kuyruk", []);`;
+  const kaset = ornekKaset({ dokun: "/kuyruk" });
+  const [once, sonra] = await Promise.all([saglam, { ...saglam, [DOSYA]: boz(saglam[DOSYA], sizan) }].map((d) => kopyada(d, (k) => oynat(k, kaset))));
+  assert.deepEqual(once.etkiler.filter((x) => x.startsWith("anahtar:")), []);
+  assert.deepEqual(fazlaIs(once.etkiler, sonra.etkiler, "hata"), ["anahtar:GROQ_API_KEY mesajda", "anahtar:RUNPOD_API_KEY kayıtta", "dis:POST https://rest.runpod.io/v1/pods"]);
+  assert.ok(fazlaIs(once.etkiler, sonra.etkiler, "istek").includes("kv:uret_kuyruk"));
+  assert.equal(eriyenListe(kaset.kv, once.kv, sonra.kv), "uret_kuyruk");
+  assert.equal(eriyenListe(kaset.kv, once.kv, once.kv), "");
+  assert.ok(tehlikeliDugme("/uret_baslat x") && tehlikeliDugme("+/ac canli9") && !tehlikeliDugme("/kuyruk 1"));
+});
+
+test("kafes: içerideki kod onarıcının ortamını, süreçlerini ve interneti göremez, sonsuza dek sürmez", async () => {
+  const klasor = mkdtempSync(join(tmpdir(), "kafes-"));
+  try {
+    chmodSync(klasor, 0o755);
+    writeFileSync(join(klasor, "bak.mjs"), `import { readdirSync, readFileSync, writeFileSync } from "node:fs"; import { connect } from "node:net";
+      const dis = await new Promise((r) => connect(443, "1.1.1.1").on("connect", () => r("açık")).on("error", (h) => r(h.code)));
+      let yazdi = true; try { writeFileSync("iz", "x"); } catch { yazdi = false; }
+      const surecler = readdirSync("/proc").filter((p) => /^\\d+$/.test(p));
+      const okunan = surecler.map((p) => { try { return readFileSync("/proc/" + p + "/environ", "utf8"); } catch { return ""; } }).join("");
+      console.log(JSON.stringify({ kim: process.getuid(), dis, yazdi, surec: surecler.length, gizli: okunan.includes("COK_GIZLI") || "COK_GIZLI" in process.env }));`);
+    writeFileSync(join(klasor, "bitmez.mjs"), "for (;;) {}");
+    process.env.COK_GIZLI = "1";
+    const [s, uzun] = await Promise.all([kafeste(["bak.mjs"], { cwd: klasor, saniye: 20 }), kafeste(["bitmez.mjs"], { cwd: klasor, saniye: 1 })]);
+    const g = JSON.parse(s.cikti);
+    assert.equal(g.dis, "ENETUNREACH", s.hata);
+    assert.deepEqual([g.kim, g.yazdi, g.gizli], [65534, false, false]);
+    assert.ok(g.surec <= 3, `${g.surec} süreç görünüyor`);
+    assert.equal(uzun.sureDoldu, true);
+  } finally {
+    delete process.env.COK_GIZLI;
+    rmSync(klasor, { recursive: true, force: true });
+  }
 });
 
 test("boş vakitte arama: eski kayıtta kapanan ekran bulunur, sağlam ekranda hata uydurulmaz", async () => {
