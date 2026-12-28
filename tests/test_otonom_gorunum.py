@@ -160,6 +160,39 @@ def test_abone_etiketi_yalniz_istenince_ve_son_saniyelerde(tmp_path, w, h, dil, 
     assert ust < .2 * h                                                 # alttaki yazının üstünde kalır
 
 
+@pytest.mark.parametrize("w,h", [(1080, 1920), (1920, 1080)])
+@pytest.mark.parametrize("soz", ["robotlu video gelsin", "Robotun devamını çeksene lütfen, adada ne olduğunu ve kime sinyal yolladığını merak ettim!"])
+def test_izleyici_yorumu_balona_sigar_ve_ilk_karede_hazirdir(tmp_path, w, h, soz):
+    from PIL import Image, ImageChops
+    assert a.YORUM_HARF >= len(soz)
+    yol = tmp_path / "a.ass"
+    a.yaz([], w, h, "Kanal", 15.0, str(yol), "yok", yorum=soz + " 🎬")
+    kutu, baslik, metin = [x for x in _satirlar(yol) if "Filigran" not in x]
+    assert {x.split(",")[1] for x in (kutu, baslik, metin)} == {"0:00:00.00"} and kutu.split(",")[2] == "0:00:03.20"
+    assert _duz(metin).replace("\\N", " ") == soz
+    kareler = []
+    for ad, satirlar in (("dolu", _satirlar(yol)), ("kutu", [kutu])):
+        govde = [x for x in yol.read_text(encoding="utf-8").splitlines() if not x.startswith("Dialogue")]
+        (tmp_path / f"{ad}.ass").write_text("\n".join([*govde, *satirlar]) + "\n", encoding="utf-8")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x204060:s={w}x{h}:d=1", "-vf",
+                        f"ass={tmp_path / ad}.ass:fontsdir={KOK / 'video' / 'fonts'}", "-frames:v", "1", str(tmp_path / f"{ad}.png")], check=True, timeout=60)
+        kareler.append(Image.open(tmp_path / f"{ad}.png").convert("RGB"))
+    beyaz = kareler[1].convert("L").point(lambda p: 255 * (p > 240)).getbbox()
+    kenar = round(min(w, h) * .02)
+    yazi = ImageChops.difference(*kareler).crop((0, beyaz[1], w, beyaz[3])).convert("L").point(lambda p: 255 * (p > 60)).getbbox()
+    assert yazi[0] >= beyaz[0] + kenar and yazi[2] <= beyaz[2] - kenar      # yazı kutunun içinde
+    assert beyaz[1] > .045 * h + .03 * min(w, h) if h > w else beyaz[2] < .7 * w      # kanal imzasına değmez
+    assert beyaz[3] < .42 * h      # altyazı alt yarıdadır
+
+
+def test_yorum_yoksa_kisaysa_ya_da_ingilizceyse_balon_cizilmez(tmp_path):
+    yol = tmp_path / "a.ass"
+    for sure, dil, soz in ((15.0, "tr", ""), (15.0, "tr", "🎬🎬"), (6.0, "tr", "robotlu video gelsin"), (15.0, "en", "robotlu video gelsin")):
+        a.yaz([], 1080, 1920, "", sure, str(yol), "yok", dil=dil, yorum=soz)
+        assert _satirlar(yol) == []
+    assert f"SOZ_HARF = {a.YORUM_HARF}," in (KOK / "video/telegram/yorum.js").read_text(encoding="utf-8")
+
+
 def test_imza_kurali_ve_varsayilani_botla_ayni():
     js, py = ((KOK / y).read_text(encoding="utf-8") for y in ("video/telegram/gorunum.js", "video/otonom_altyazi.py"))
     assert f'VARSAYILAN_IMZA = "{a.IMZA}"' in js and "IMZA_BOYU = 24;" in js

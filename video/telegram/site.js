@@ -62,7 +62,7 @@ const ARAC = [
   "/acilis", "/acilis yaz [\\w-]{4,24}", "/acilis sec [\\w-]{4,24} [a-z\\d]{6,12}\\.[0-2]",
   "/karne", "/karne (30|uygula|geri)", "/karne (haber|ogren) (ac|kapat)", "/kazanc", "/kazanc yenile", "/inceleme", "/inceleme (ogren|haber|sifirla)",
   "/yorumlar", "/yorum", "/yorum haber (ac|kapat)", `/yorum (ac|baska|fikir|gec|yaz) ${YORUM}`, `/yorum gonder ${YORUM} [\\w-]{1,20}`, "/yorum hepsi [\\w-]{1,20}",
-  "/yorum konular", "/yorum konu (\\d|hepsi) [a-z\\d]{6,12}",
+  "/yorum konular", "/yorum goster (ac|kapat)", "/yorum konu (\\d|hepsi) [a-z\\d]{6,12}",
 ].map((k) => new RegExp(`^${k}$`));
 const TELEGRAMDA = /^\/(?:youtube_bagla|(?:foto|tanitim) ekle|sesim (?:kaydet|sil|dinle|dene|ornek|ad)|sosyal (?:bagla|anahtar|kaldir|video)(?: |$))/;
 const siteden = (metin) => [...IZINLI, ...ARAC].some((k) => k.test(metin));

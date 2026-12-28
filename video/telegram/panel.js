@@ -400,6 +400,7 @@ async function isKarti(o, id, not = "") {
     `${uretiliyor ? "⚙️ Şu an üretiliyor, değiştirilemez" : `Sıra ${i + 1}/${kuyruk.length}`} • ${turu(is.yayin_turu)} • ${is.sure || 15} sn • ${e(is.cozunurluk || "720p60")}`,
     [is.tarz && `🎨 ${e(is.foto?.tanitim ? "Ürün tanıtımı" : o.a.TARZLAR[is.tarz]?.ad || is.tarz)}`, is.anlatici && `🎙 ${anlaticiAdi(is.anlatici)}`, is.anlatici_kayit && "🎤 Klon ses"].filter(Boolean).join(" • ") || null,
     is.dizi ? `📺 ${e(is.dizi.ad)} • ${is.dizi.bolum}. bölüm` : null,
+    is.yorum ? `💬 Başta görünen yorum: “${e(is.yorum)}”` : null,
     is.yeniden ? "🎛 Çizmeden düzeltilecek, görüntüsü değişmez" : null,
     is.foto ? `${is.foto.tanitim ? "🛍 Ürün" : "📸 Kahraman"}: ${e(is.foto.ad)}, ${e(is.foto.tanim)}` : null,
     [is.ara_cekimler?.length && (yakinPlanli(is) ? "🎬 Sinema kurgusu" : "⚡ Sade kurgu"), is.bolumler ? "" : `🔤 Altyazı: ${altyaziAdi(is.altyazi)}`, is.kapak && `🖼 ${e(is.kapak)}`].filter(Boolean).join(" • ") || null,
@@ -474,7 +475,7 @@ async function yeniSenaryo(o, is, istek = "", { butce, yerine } = {}) {
   const paket = await o.a.uretimPaketi(o.env, konu, is.tarz || "", ayar, butce);
   if (!paket) return null;
   const kurulan = o.a.isKur(is.konu, is.tarz, ayar, paket);
-  return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}), ...(is.yayin_ani ? { yayin_ani: is.yayin_ani } : {}) } };
+  return { dizi, yeni: { ...(is.secim ? secimUygula(kurulan, is.secim) : dizi ? diziUygula(kurulan, dizi) : kurulan), id: is.id, ...(istek ? { istek } : {}), ...(is.yayin_ani ? { yayin_ani: is.yayin_ani } : {}), ...(is.yorum ? { yorum: is.yorum } : {}) } };
 }
 
 /**

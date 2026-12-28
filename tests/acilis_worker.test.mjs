@@ -6,6 +6,7 @@ import { acilisSonucu, tutmayanlar } from "../video/telegram/acilis.js";
 import { runpodTaklit } from "./runpod_taklit.mjs";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
+const { GERCEK_OLAYLAR } = await import("../video/telegram/gercek.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
 const GUN = 86400000, V = "video000001", W = "video000002";
 
@@ -109,6 +110,17 @@ test("beylik, giriş gibi başlayan, uzun, sonunu söyleyen ve eskisiyle aynı a
     await b.dokun(b.tus("Başka Üç"));
     assert.match(b.istekler.at(-1), /Beğenilmeyen açılışlar, bunlara benzemesin: \["Bu iskelede/);
     assert.match(b.son().text, /başka bir açılış yazamadım/);
+  }));
+
+test("gerçekten yaşanmış olayda bilinmeyen sayı ve konuşma ekleyen açılış önerilmez, yazara yalnız bilinenler verilir", () =>
+  saatle(async () => {
+    const olay = GERCEK_OLAYLAR.find((x) => x.ad === "Bobbie");
+    const uydurma = [{ soz: "Köpek tam 40 kurtla o gece tek başına boğuştu!", goruntu: UC[0].goruntu }, { soz: "Sahibi ona “sakın buradan ayrılma” diye bağırmıştı.", goruntu: UC[1].goruntu }];
+    const b = kur({ kv: { uret_kuyruk: [isKur({ konu: olay.konu })] }, acilislar: () => [...uydurma, ...UC.slice(0, 2)] });
+    await b.dokun("/acilis yaz abc123");
+    assert.match(b.istekler[0], /GERÇEKTEN YAŞANDI[\s\S]*Altı ay sonra patileri aşınmış/);
+    assert.match(b.son().text, /1\.<\/b> “İhtiyarın elindeki[\s\S]*2\.<\/b> “Bu iskelede/);
+    assert.doesNotMatch(b.son().text, /kurtla|sakın buradan/);
   }));
 
 test("ilk sahnede bırakılan video başka açılışla yeniden kuyruğa girer; eski kayıt ve video değişmez, aynı video iki kez eklenmez", () =>
