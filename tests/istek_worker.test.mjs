@@ -79,6 +79,9 @@ test("iş emri temizlenir: boş yanıt boş kalır, İngilizcesi bozuk ayrıntı
   assert.deepEqual([e.son, e.yer, e.olaylar], ["", "", ["Adam yürür.", "Kapı açılır."]]);
   assert.deepEqual(e.ayrinti, [{ ne: "ezik saat", en: "" }, { ne: "kırmızı şapka", en: "" }]);
   assert.deepEqual(emirEksigi(e, "a man walks"), []);
+  const ayarli = emirDogrula({ ...EMIR, gorunum: "horizontal, 4k", istemez: ["altyazı", "kedi videosuna benzemesi", "müzik olmasın", "adamın konuşması"] });
+  assert.deepEqual([ayarli.gorunum, ayarli.istemez], ["", ["kedi videosuna benzemesi", "adamın konuşması"]]);
+  assert.equal(emirDogrula({ ...EMIR, gorunum: "black-and-white old film look, vertical, slow aerial shot" }).gorunum, "black-and-white old film look, slow aerial shot");
   for (const bozuk of [null, {}, { ozet: "kısa" }, { ozet: ["dizi"] }]) assert.equal(emirDogrula(bozuk), null);
 });
 
