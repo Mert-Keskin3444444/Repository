@@ -1999,7 +1999,8 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "") {
     // Sahne metni "Inside" ile başlarsa kare kodu onu yer cümlesi sanır.
     prompt: sahnePromptu(karakter, yerler[i] || dunya, x.prompt.replace(/^(Inside|Elsewhere)\b/, (a) => `Here ${a.toLowerCase()}`), gorsel, i, [ikinci, esya].filter((e) => e?.geciyor(x.prompt)).map((e) => e.cumle), (c) => (ikinci?.geciyor(c) ? 1000 : i === sahneSayisi - 1 && esya?.geciyor(c) ? 500 : 0)),
   }));
-  const araKur = (ara, i) => [karakter, yerler[i] || dunya, esya?.geciyor(ara) ? esya.cumle : "", ara, gorsel].filter(Boolean).join(". ") + ".";
+  // Ara planın kalıbı mercek bulanıklığı ister; düz renkli çizilen dünyada bulanıklık yoktur.
+  const araKur = (ara, i) => [karakter, yerler[i] || dunya, esya?.geciyor(ara) ? esya.cumle : "", stil?.malzeme ? ara.replace(/,\s*shallow depth of field\b/i, "") : ara, gorsel].filter(Boolean).join(". ") + ".";
   const ara_cekimler = araPlanlari(ham.slice(0, sahneSayisi), { hayvan, vakitsiz, suz, yapay, kur: araKur }).filter((x) => x.prompt.length <= PROMPT_MAX_HARF);
   // Türkçe sızmış prompt'u video modeli anlamaz.
   if (sahneler.some((x) => /[ğşıİĞŞ]/.test(x.prompt))) return null;

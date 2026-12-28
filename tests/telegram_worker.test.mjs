@@ -695,8 +695,9 @@ test("çizilen görünümde her konu başka türden gelir; Mert tür seçerse be
 });
 
 test("çizilen görünümün senaryosu: hikâye çizgi dünyasına, görüntü o dünyanın malzemesine göre istenir; her sahne o görünümle biter", async () => {
+  const ARA = "Rust flakes break loose as the lever moves. Macro insert shot of the copper claw on the rusted lever, eye-level, shallow depth of field, gentle push-in";
   // Gerçek yüzeyi anlatan cümle ikinci sıradadır: ilk cümle eylemdir, o hiç atılmaz.
-  const tozlu = () => { const p = paket(3); p.sahneler.forEach((x) => { x.prompt = x.prompt.replace(/([.!?])\s/, "$1 The metal is covered in fine grit. "); }); return p; };
+  const tozlu = () => { const p = paket(3); p.sahneler.forEach((x) => { x.prompt = x.prompt.replace(/([.!?])\s/, "$1 The metal is covered in fine grit. "); x.ara = ARA; }); return p; };
   const b = kur({ groq: (g) => (fikirIstegi(g) ? undefined : tozlu()) });
   await b.dokun("/uret_tarz kece");
   b.kayit.groq.length = 0;
@@ -704,6 +705,7 @@ test("çizilen görünümün senaryosu: hikâye çizgi dünyasına, görüntü o
   const [is] = b.kuyruk();
   assert.equal(is.tarz, "kece");
   assert.ok(is.sahne_promptlari.every((p) => p.endsWith(`${TARZLAR.kece.gorsel}.`) && !p.includes("fine grit")));
+  assert.ok(is.ara_cekimler.length && is.ara_cekimler.every((x) => x.prompt.includes("on the rusted lever, eye-level, gentle push-in")));
   const metinler = b.kayit.groq.map((g) => g.messages.map((m) => m.content).join("\n"));
   assert.ok(metinler.some((m) => /Bu görünüm çizilmiş bir dünyadır/.test(m)));
   assert.ok(metinler.some((m) => m.includes(`her şey "${TARZLAR.kece.malzeme}" ile yapılmıştır`)));
@@ -712,6 +714,7 @@ test("çizilen görünümün senaryosu: hikâye çizgi dünyasına, görüntü o
   await g.dokun("/uret_tarz sinematik");
   await g.dokun(dugmeler(g.son())[1].callback_data);
   assert.ok(g.kuyruk()[0].sahne_promptlari.some((p) => p.includes("fine grit")));
+  assert.ok(g.kuyruk()[0].ara_cekimler.some((x) => x.prompt.includes(ARA)));
   assert.ok(g.kayit.groq.every((x) => !/çizilmiş bir dünyadır|gerçek çekim DEĞİLDİR/.test(x.messages.map((m) => m.content).join("\n"))));
 });
 
