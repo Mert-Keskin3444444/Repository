@@ -46,7 +46,7 @@ const ARAC = [
   "/otopilot (kota|gunluk|sinir|taban|sure) \\d{1,3}",
   "/fikir", "/fikir (yaz|geri)", "/fikir oto (ac|kapat)", "/fikir s \\d{1,2}", "/fikir (ac|uret|bas|sil|bir) [a-z\\d]{6,12}",
   "/gunler", "/gunler (ac|kapat)", "/gunler fikir [\\w-]{1,24}",
-  "/foto", `/foto (ac|ad|konu|sil|yap) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
+  "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
   "/sesim", "/sesim kapat", "/sesim (ses|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan)", "/takvim", "/takvim ac",
   "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
   `/sosyal saat ${KIMLIK} \\d{1,2}`,

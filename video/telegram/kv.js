@@ -47,6 +47,7 @@ const ORTAK = new Set([
   "liste_sira",
   "listeler",
   "kahramanlar",
+  "kahraman_aday",
   "baslik_oneri",
   "baslik_deneme",
   "sesim",
@@ -83,6 +84,14 @@ async function ortagaSor(env, ad, istek) {
 }
 
 /** /saglik için: ortak kayıt yanıt veriyor mu. */
+/** KV'de base64 saklanan resmin baytları. Uint8Array.from(..., işlev) 200 KB'ta ~20 ms işlemci yer, düğmenin hakkı 10 ms. */
+export function baytlar(b64) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b64);
+  const metin = atob(b64), u = new Uint8Array(metin.length);
+  for (let i = 0; i < metin.length; i++) u[i] = metin.charCodeAt(i);
+  return u;
+}
+
 export const ortakCalisiyor = async (env) => Boolean(env.ORTAK) && ortagaSor(env, "saglik").then(() => true, () => false);
 
 export function dayanikliKv(env) {

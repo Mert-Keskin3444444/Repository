@@ -9,6 +9,7 @@
  * düzeltir, yalnız o kare yeniden çizilir. Düğme ve istem sahnenin izini taşır: senaryo arada değiştiyse eski düğme yenisini bozmaz.
  */
 import { resimIndir } from "./foto.js";
+import { baytlar } from "./kv.js";
 import { ANA, aradaDegisen, ciz, dugme, e, isDegistir, kisa, sabitNotu } from "./panel.js";
 
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
@@ -42,8 +43,6 @@ export const fotoPortresi = (is) =>
 export const karePromptu = (prompt) =>
   "The reference image shows the main character: exactly the same face, age, body, clothes and hair as in that image; its plain background " +
   `is not in this shot. ${prompt} Every object exists only once in the image.`;
-
-const baytlar = (b64) => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(b64) : Uint8Array.from(atob(b64), (h) => h.charCodeAt(0)));
 
 /** Tek resim. Model yalnız çok parçalı form alır; referans görseli iki yanda da 512 pikselden küçük olmalıdır. */
 async function resim(env, prompt, [en, boy], tohum, referans) {

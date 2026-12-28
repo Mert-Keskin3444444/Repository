@@ -545,7 +545,7 @@ async function gecmisEkrani(o, sayfa = 0) {
 }
 
 async function kayitKarti(o, id) {
-  const [g, yedek, tekrar] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`)]);
+  const [g, yedek, tekrar, adaylar] = await Promise.all([gecmisOku(o), oku(o, `is_yedek:${id}`), oku(o, `yt_tekrar:${id}`), oku(o, "kahraman_aday", [])]);
   const k = g.find((x) => x.id === String(id));
   if (!k) return gecmisEkrani(o);
   await ciz(
@@ -561,6 +561,7 @@ async function kayitKarti(o, id) {
       k.videoId ? [baglanti("▶️ İzle", izlemeAdresi(k.videoId, k.tur)), dugme("🛠 Videoyu Yönet", `/yt ${k.videoId}`)] : null,
       tekrar ? [dugme("📤 Yalnız Yüklemeyi Tekrarla", `/yukle_tekrar ${k.id}`, "success")] : null,
       yedek ? [dugme("🔁 Aynısını Yeniden Üret", `/tekrar ${k.id}`), ...(yedek.bolumler ? [] : [yedek.secim ? dugme("🗳 Oylar", "/oylar") : dugme(yedek.dizi ? "➡️ Sonraki Bölüm" : "➡️ Devamını Yaz", `/devam ${k.id}`)])] : null,
+      adaylar.some((x) => x.id === k.id) ? [dugme("⭐ Kahramanını Sakla", `/foto al ${k.id}`)] : null,
       [dugme("⬅ Geçmiş", "/gecmis"), ANA],
     ]
   );
