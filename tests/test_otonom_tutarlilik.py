@@ -2538,6 +2538,44 @@ def test_kusu_tutan_insan_kusa_donusmez(olay):
     assert "beak" not in k.sahne_promptu(_OGLAN, f"{olay} Full-body shot, 35mm lens.", son, ikinci=_YANDAKI)
 
 
+_KEDI = "the grey cat, a skinny grey cat with one torn ear and green eyes."
+
+
+@pytest.mark.parametrize("olay, ikinci, yeni", [
+    ("He breaks a bread roll in half for the grey cat. The cat stretches its neck and sniffs his fingers.", _KEDI, "He holds out a small piece of bread to the grey cat. The cat {}."),
+    ("He holds out a small piece of fish to the grey cat. The cat sniffs the fish.", _KEDI, "He holds out a small piece of fish to the grey cat. The cat {}."),
+    ("He feeds the grey cat a piece of bread.", _KEDI, "He holds out a piece of bread to the grey cat. The cat {}."),
+    ("He offers a sausage to the grey cat, and the cat cautiously takes it.", _KEDI, "He holds out a sausage to the grey cat, and the cat {}."),
+    ("He kneels, tearing a loaf of bread into pieces for the cat. The cat eats the bread.", _KEDI, "He kneels, holding out a small piece of bread to the cat. The cat {}."),
+    ("He opens his hands and gives the cat a small sardine. The cat takes it.", _KEDI, "He opens his hands and holds out a small sardine to the cat. The cat {}."),
+    ("He holds out a biscuit. It creeps closer and licks his hand while snow falls.", _KEDI, "He holds out a biscuit. The cat {} while snow falls."),
+    ("He holds out his hand. The cat sniffs his fingers.", _KEDI, ""),                              # yiyecek yok
+    ("He offers a sausage to the stray dog. The dog sniffs it.", "the stray dog, a large shaggy grey dog with brown eyes.", ""),      # köpek zaten doğru çiziliyor
+    ("He breaks the bread. The cat sleeps on the wall.", _KEDI, ""),
+    ("He holds out a piece of cheese. The cat jumps off the wall and sniffs it.", _KEDI, ""),        # atlayan kedi oturtulmaz
+    ("He holds out the fish. The cat puts its paw on it.", _KEDI, ""),
+    ("He holds the grey cat in his arms and offers it a biscuit. The cat sniffs it.", _KEDI, ""),
+    ("He gives the cat a fish-shaped toy. The cat sniffs it.", _KEDI, ""),
+    ("The cat takes the fish and runs away.", _KEDI, ""),
+])
+def test_uzatilan_yiyecegi_kedi_patisiyle_tutmaz(olay, ikinci, yeni):
+    """Kedi ekmeği insan gibi iki koluyla tuttu, balığı koluyla aldı (28 Aralık, üç karede üç); patileri yerde otururken burnunu uzatması yazılınca çıkmadı.
+    "Breaks ... in half for the cat" yazan oğlanın ekmeği yine kedinin iki elinde çıktı: yiyeceği o uzatır."""
+    son = "Photorealistic film."
+    yeni = yeni.format("sits with both front paws on the ground, its tail curled around them, and lifts its nose to his hand") or olay
+    assert k.kuslarin_isi(_OGLAN, olay, son, ikinci) == yeni == k.kuslarin_isi(_OGLAN, yeni, son, ikinci)
+    assert k.kuslarin_isi(_OGLAN, olay, "Pixar style animation.", ikinci) == olay
+
+
+def test_yemegi_yiyen_kahramansa_da_patisiyle_tutmaz():
+    kedi = "sits with both front paws on the ground, its tail curled around them, and lifts its nose to the biscuit."
+    for olay in ("He gives a biscuit to the girl.", "He gives the girl a biscuit."):            # yiyecek artık kızda
+        assert k.kuslarin_isi(_OGLAN, f"{olay} The cat sniffs it.", "Photorealistic film.", _KEDI) == f"{olay} The cat {kedi}"
+    olay = "An old man holds out a piece of fish to the kitten. The kitten sniffs it."
+    assert k.kuslarin_isi("A small orange kitten with green eyes. A street.", olay, "Photorealistic film.", "the old man, a baker of seventy with a white beard.") == (
+        "An old man holds out a piece of fish to the kitten. The kitten sits with both front paws on the ground, its tail curled around them, and lifts its nose to his hand.")
+
+
 def test_ikinci_kus_kahramanin_isini_almaz():
     kopek, son = "A brown farm dog with a red collar. A farm yard.", "Photorealistic film."
     assert k.kuslarin_isi(kopek, "It pulls the rope while the owl watches.", son, _YANDAKI) == "It pulls the rope while the owl watches."      # "it" köpektir

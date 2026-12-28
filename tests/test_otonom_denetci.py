@@ -221,6 +221,18 @@ def test_isini_gagasiyla_yapan_kusa_cizilen_cumle_ve_kol_sorulur():
     assert kol in s and any(t == "eylem" and "a small key held in its beak" in x for t, x, _ in s) and d.onarim_metni(cocuk, kol, yanda) == ""
 
 
+def test_uzatilan_yiyecekte_patiye_bakilir():
+    """Kedi ekmeği insan gibi iki koluyla tuttu, denetçi geçirdi (28 Aralık): çizilen cümle ve patisi sorulur, geçmeyen kare baştan çizilir."""
+    bas, son, kedi = "A newspaper boy of eleven in a grey flat cap. A busy city street.", "Warm period drama look.", "the grey cat, a skinny grey cat with green eyes."
+    pati = ("pati", "Is the cat holding something with its front paws?", False)
+    sor = lambda ozel, stil=son: d.sahne_sorulari(bas, ozel, kedi, son=stil)
+    s = sor("He holds out a piece of bread, and the cat sniffs it. Full-body shot.")
+    assert pati in s and "the cat sits with both front paws on the ground" in s[0][1]
+    assert d.onarim_metni(bas, pati, kedi) == "" and d.kusur([0.2], [pati]) == 0 and d.kusur([0.83], [pati]) is None
+    assert pati not in sor("He holds out a piece of bread, and the cat sniffs it. Full-body shot.", "Pixar style animation.")
+    assert pati not in sor("The cat sleeps beside him. Full-body shot.")
+
+
 def test_balikta_insan_bacagi_sorulur():
     soru = ("uzuv", "Does the carp have human arms or legs?", False)
     bas = "A red and white koi carp with long whiskers. A clear garden pond in autumn."
