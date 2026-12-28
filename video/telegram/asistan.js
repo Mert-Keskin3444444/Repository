@@ -114,7 +114,7 @@ const YONERGE =
   "- Kaç video, kaç para, ne kadar sürer gibi soruları DURUM'daki bakiye, ortalama süre ve maliyetle adım adım hesapla, sonucu ve kısaca nasıl bulduğunu yaz.\n" +
   "- Mert bir iş isterse açıklama yapma, `yap` aracını çağır. Aynı mesajdaki bütün işleri tek çağrıda, istediği sırayla `islemler` dizisine koy. Aynı işten N tane isterse N öğe yaz.\n" +
   "- Bir hikâye, sahne, kahraman ya da görüntü yazdıysa, cümlesi yarım olsa ve \"yap\" demese de bu yeni video isteğidir; hiçbir şey sormadan `yap` ile video_ekle çağır. Örnek: \"ormanda kaybolan çocuk ve onu bulan ayı\" yazarsa video_ekle.\n" +
-  "- video_ekle `konu`: tek video istediyse hikâyenin en çok 40 kelimelik, düzgün Türkçe özeti: kim, nerede, ne yapıyor, nasıl bitiyor. Son mesajını senarist ayrıca kelimesi kelimesine okur, onu kopyalama; yalnız önceki mesajlarında söylediği ayrıntıları da özete kat. Birden çok video istediyse her birinin konusuna onun için söylediği HER ayrıntıyı yaz. Söylemediğini ekleme; süre, kalite, ses gibi ayarları konuya değil kendi alanına yaz.\n" +
+  "- video_ekle `konu`: tek video istediyse tek cümlelik özü yeter, uzatma ve kelime sayma: son mesajını senarist ayrıca kelimesi kelimesine okur. Önceki mesajlarında bu video için söylediği ayrıntıları öze kat. Birden çok video istediyse her birinin konusuna onun için söylediği HER ayrıntıyı yaz. Mert'in söylemediği olay, kişi ya da son ASLA eklenmez; süre, kalite, ses gibi ayarları konuya değil kendi alanına yaz.\n" +
   "- Az önce istediği videoya ekleme veya düzeltme yapıyorsa (\"yatay olsun\", \"kedi değil köpek\") yeni video ekleme, o işi `senaryo_degistir` ile değiştir. Biten bir videonun değişik hâlini isterse `yeniden_uret`e değişiklikleri de yaz.\n" +
   "- Aracı çağırmadan bir işi yaptığını, yapacağını veya başlattığını ASLA söyleme.\n" +
   "- Para harcatan, silen ve yayınlayan işlerde onayı düğmeyle sistem sorar; sen ayrıca onay sorma, doğrudan `yap` çağır. Mert \"evet\" derse aynı işi yeniden `yap` ile gönder.\n" +
@@ -213,11 +213,19 @@ function ayarlari(v) {
   };
 }
 const SIRA_ADI = ["birinci", "ikinci", "üçüncü", "dördüncü", "beşinci", "altıncı"];
-/** Sahneleri tek tek yazdıysa ("1. sahne ... 2. sahnede ...", "4 sahne olsun") kaç sahne olduğu; yazmadıysa 0. */
-function yazilanSahne(metin) {
+const SAYI_ADI = ["bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on"];
+const SAHNE_NO = new RegExp(`(?<![\\p{L}\\d.,])(?:(\\d{1,2})\\s*[.)]?|(ilk|${SIRA_ADI.join("|")}))\\s*sahne|sahne\\s*(\\d{1,2})(?!\\d)`, "gu");
+const SAHNE_SAYISI = new RegExp(`(?<!(?:ilk|son|her|bu|şu|o)\\s+)(?<![\\p{L}\\d.,])(\\d{1,2}|${SAYI_ADI.join("|")})\\s+sahne(?!de|nin|ye|yi)`, "gu");
+/**
+ * Kaç sahne istediği: sayısını söylediyse ("4 sahne olsun", "dört sahnelik") o, tek tek yazdıysa ("1. sahne ... 2. sahnede ...") birden
+ * başlayıp kesilmeden giden son numara; ikisi de yoksa 0. "Son sahne 10 yaşında", "her sahne 5 saniye" gibi sayılar sahne sayısı değildir.
+ */
+export function yazilanSahne(metin) {
   const x = String(metin).toLocaleLowerCase("tr");
-  const no = [...x.matchAll(/(?<![\d.,])(\d{1,2})\s*[.)]?\s*sahne|sahne\s*(\d{1,2})(?!\d)/g)].map((m) => Number(m[1] || m[2]));
-  const n = Math.max(0, ...no, ...SIRA_ADI.map((ad, i) => (x.includes(`${ad} sahne`) ? i + 1 : 0)));
+  const no = new Set([...x.matchAll(SAHNE_NO)].map((m) => (m[2] ? SIRA_ADI.indexOf(m[2]) + 1 || 1 : Number(m[1] || m[3]))));
+  let sira = 0;
+  while (no.has(sira + 1)) sira++;
+  const n = Math.max(sira, ...[...x.matchAll(SAHNE_SAYISI)].map((m) => Number(m[1]) || SAYI_ADI.indexOf(m[1]) + 1));
   return n > 1 ? n : 0;
 }
 /** Süre istediğinden farklı olacaksa Mert bunu videodan önce öğrensin. */
@@ -657,7 +665,9 @@ async function sakla(o, v) {
 // ───────── Yapay zekâ ─────────
 async function sor(env, messages, tools, bitis) {
   const arac = tools ? { tools: tools.map((f) => ({ type: "function", function: f })), tool_choice: "auto" } : {};
-  const dolu = (m) => (m?.tool_calls?.length || String(m?.content || "").trim() ? m : null);
+  // Yanıt sınırına takılan araç çağrısı yarım kalır: iş kaybolmasın, sıradaki modele geçilir.
+  const saglam = (c) => { try { return JSON.parse(c.function?.arguments || "{}"), true; } catch { return false; } };
+  const dolu = (m) => (m?.tool_calls?.length ? m.tool_calls.every(saglam) : String(m?.content || "").trim()) ? m : null;
   for (const [model, reasoning_effort, max_completion_tokens] of MODELLER) {
     const kalan = bitis - Date.now();
     if (kalan < 1500) return null;
@@ -704,7 +714,10 @@ async function yedekVideo(o, metin) {
 // Yönergeye rağmen küçük model anlatılan hikâyeye bazen "Video mu istiyorsun?" diye karşılık veriyor: cevabı bellidir, Mert'e sorulmaz.
 const VIDEO_MU = /video(?:su|sunu|yu)?\s+(?:m[ıiuü](?!\p{L})|(?:ister|istiyor|yap|haz[ıi]rla|olu[sş]tur|[uü]ret|[cç]ek|ekle)\p{L}*(?:\s+\p{L}+)?\s+m[ıiuü])/iu;
 const BASKA_SORU = /hangi|ka[cç]\s|nas[ıi]l|sil|yay[ıi]nla|yeniden|tekrar|de[gğ]i[sş]/iu;
-const videoMuDiyor = (cevap, metin) => /\?\s*$/.test(cevap) && VIDEO_MU.test(cevap) && !BASKA_SORU.test(cevap) && !/\?\s*$/.test(metin) && metin.trim().split(/\s+/).length >= 5;
+// Sohbet, soru, yakınma ve kuyruk sözü video konusu olmasın: pod açıksa o saçma video üretilip yayına da çıkardı.
+const HIKAYE_DEGIL = /[?]|(?<!\p{L})(?:selam|merhaba|naber|ne haber|nas[ıi]ls|g[uü]nayd|iyi geceler|te[sş]ekk|sa[gğ] ?ol|kuyruk|bakiye|para|pod|dolar|abone|izlenme|kanal|g[oö]ster|s[oö]yle|neden|niye|ka[cç] |ne var|ne oldu|video|k[oö]t[uü]|bozuk|be[gğ]enme|olmam[ıi][sş]|[cç][ıi]km[ıi][sş])/iu;
+/** Yanıtın tamamı "video ister misin" sorusuysa ve Mert bir sahne ya da fikir yazdıysa. */
+const videoMuDiyor = (cevap, metin) => /^[^.!?\n]+\?$/.test(cevap.trim()) && VIDEO_MU.test(cevap) && !BASKA_SORU.test(cevap) && !HIKAYE_DEGIL.test(metin) && metin.trim().split(/\s+/).length >= 5;
 
 const YAPTIM = /(ekle|sil|yayınla|başlat|aç|kapat|değiştir|zamanla|[iİ]ptal et|kur)(dim|dım|tim|tım|dum|düm)(?!\p{L})/iu;
 
@@ -759,8 +772,13 @@ export async function asistanYanitla(o, yazi) {
   let disVeri = false;
   let bitti = false;
 
+  // Küçük model {"is": "video_ekle", ...} yerine bazen {"video_ekle": {...}} yazıyor.
+  const isBicimi = (v) => {
+    const ad = !v?.is && Object.keys(v || {}).find((k) => Object.hasOwn(ISLER, k) && v[k] && typeof v[k] === "object");
+    return ad ? { is: ad, ...v[ad] } : v;
+  };
   async function yap(islemler) {
-    const liste = Array.isArray(islemler) ? islemler : [];
+    const liste = (Array.isArray(islemler) ? islemler : []).map(isBicimi);
     if (!liste.length) return ["islemler boş"];
     const hatalar = [];
     let olan = 0;

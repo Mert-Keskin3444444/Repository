@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { asistanZamanlayici } from "../video/telegram/asistan.js";
+import { asistanZamanlayici, yazilanSahne } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
@@ -570,10 +570,31 @@ test("yapay zekâ anlatılan hikâyeye \"video mu istiyorsun\" derse Mert'e soru
     assert.deepEqual(b.kuyruk().map((k) => k.konu), [fikir], soru);
     assert.ok(!b.metinler().includes(soru), soru);
   }
-  for (const [soru, yazi] of [["Hangi videoyu silmemi istiyorsun?", "şu eski olanı kaldır artık listede görmek istemiyorum"], ["Videoyu yeniden üreteyim mi?", "ya dünkü video çok kötü çıkmış adamın yüzü bozuk"], ["Video mu istiyorsun?", "peki sen bana karlı dağda geçen bi hikaye anlatır mısın?"], ["Video mu istiyorsun?", "kedi falan"]]) {
+  const kibar = "Kuyrukta iş yok. Yeni bir video yapmamı ister misin?";
+  for (const [soru, yazi] of [
+    [kibar, "kuyrukta ne var göster bana hemen"], [kibar, "adam gemiyle denize açılıyo fırtına çıkıyo"], ["Yeni bir video yapmamı ister misin?", "bakiyem ne durumda söyle bakalım bana"],
+    ["Video mu istiyorsun?", "selam nasılsın bugün keyifler nasıl bakalım"], ["Yeni bir video hazırlayayım mı?", "dünkü video hiç olmamış ya çok karanlık çıkmış"],
+    ["Hangi videoyu silmemi istiyorsun?", "şu eski olanı kaldır artık listede görmek istemiyorum"], ["Videoyu yeniden üreteyim mi?", "ya dünkü video çok kötü çıkmış adamın yüzü bozuk"], ["Video mu istiyorsun?", "peki sen bana karlı dağda geçen bi hikaye anlatır mısın?"], ["Video mu istiyorsun?", "kedi falan"],
+  ]) {
     const b = kur({ senaryo: paket(3), yanitlar: [soru] });
     await b.yaz(yazi);
     assert.equal(b.kuyruk().length, 0, soru);
     assert.ok(b.metinler().includes(soru), soru);
   }
+});
+
+test("yarım kalan araç çağrısında sıradaki model denenir, işi anahtar olarak yazan yanıt da anlaşılır", async () => {
+  const b = kur({ senaryo: paket(3), yanitlar: [arac("yap", '{"islemler":[{"video_ekle":{"konu":"Kırmızı montlu ço'), arac("yap", { islemler: [{ video_ekle: { konu: "Kaybolan çocuk ve kurt", bicim: "video" } }] })] });
+  await b.yaz("karlı dağda kaybolan kırmızı montlu çocuk ve onu bulan kurt yatay olsun");
+  assert.equal(b.kayit.ai.length, 2);
+  assert.notEqual(b.kayit.ai[0].model, b.kayit.ai[1].model);
+  assert.deepEqual(b.kuyruk().map((k) => [k.konu, k.yayin_turu]), [["Kaybolan çocuk ve kurt", "video"]]);
+});
+
+test("kaç sahne istediği sayıdan ya da sıra numarasından anlaşılır, başka sayılar karışmaz", () => {
+  for (const [yazi, n] of [
+    ["1. sahne çöl 2. sahnede robot 3. sahne su 4. sahne yağmur", 4], ["sahne 1 çöl sahne 2 robot çiçek buluyo sahne 3: yağmur", 3], ["birinci sahnede deniz ikinci sahnede ada", 2],
+    ["1 sahnede çöl var 2 sahnede robot", 2], ["dört sahnelik olsun", 4], ["iki sahne yeter", 2], ["8 sahne olsun", 8], ["her sahne 5 saniye olsun, 3 sahne", 3],
+    ["her sahne 4K olsun", 0], ["sahne 60 fps olsun", 0], ["son sahne 10 yaşındaki çocuk koşsun", 0], ["sahne 3 kişilik", 0], ["son iki sahne karanlık olsun", 0], ["ilk 2 sahnede yağmur yağsın", 0], ["ikinci sahne karanlık olsun", 0], ["tek sahne", 0], ["", 0],
+  ]) assert.equal(yazilanSahne(yazi), n, yazi);
 });
