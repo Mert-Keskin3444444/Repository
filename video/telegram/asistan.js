@@ -17,6 +17,7 @@ import { ALTYAZILAR, altyaziAdi, altyaziMi } from "./gorunum.js";
 import { hataYaz } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
 import { asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { ayarMetni, metindenAyar, komutKodu } from "./otopilot.js";
 import { TAKVIM_SAATLERI, kalanPlanNotu } from "./takvim.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -322,14 +323,15 @@ const AYARLAR = {
   yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"] },
   gunluk_rapor: { ad: "Günlük rapor saati", komut: "/rapor_ayar", degerler: ["9", "12", "18", "21", "kapat"] },
   hatirlatma: { ad: "Üretim hatırlatması", komut: "/hatirlat", degerler: ["9", "12", "18", "21", "kapat"] },
+  karne_haberi: { ad: "Patlayan video haberi, karne", komut: "/karne haber", degerler: ["ac", "kapat"] },
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
   // Yeni videoların ayarları panelle aynı tablodan gelir; panelde gizli olan burada da görünmez.
   ...Object.fromEntries(acikAyarlar().map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler) }])),
 };
 const EKRANLAR = {
-  panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik",
+  panel: "/panel", kuyruk: "/kuyruk", gecmis: "/gecmis", onaylar: "/onaylar", videolar: "/videolar", yorumlar: "/yorumlar", istatistik: "/istatistik", karne: "/karne",
   bakiye: "/bakiye", podlar: "/podlar", rapor: "/rapor", ayarlar: "/ayarlar", sistem: "/sistem", pod_sil: "/sil_liste", yeni_pod: "/yeni_pod", yeni_video: "/kat_video",
-  dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", pod_videolari: "/link", site: "/site", yardim: "/yardim",
+  dizi: "/dizi", konusma: "/konusma", altyazi: "/altyazi", takvim: "/takvim", trend: "/trend", film: "/film", oylar: "/oylar", seri_uretim: "/otofabrika", otopilot: "/otopilot", pod_videolari: "/link", site: "/site", yardim: "/yardim",
   kapanma_suresi: "/kapanma", anahtarlar: "/anahtarlar", youtube_bagla: "/youtube_bagla", yayin: "/kat_yt", sosyal_medya: "/sosyal",
 };
 
@@ -450,6 +452,14 @@ const ISLER = {
       return x ? { metin: `📺 ${tirnak(x.ad)} dizisinin yeni bölümü`, uzun: { is: "dizi_bolum", id: x.id, ...sozu(v), ...ayarlari({ ...v, ses: "" }), ...kimligi(v) } } : { hata: "Böyle bir dizi yok." };
     },
   },
+  otopilot: {
+    ne: "HER GÜN ya da ARALIKSIZ kendiliğinden üretir (deger: Mert'in saat, gün, adet ve para sözü aynen, ör. \"günde 5 video, en çok 3 dolar, saat 9 ve 21\"); bir kerelik üretim seri_uretim'dir",
+    hazirla: async (o, v, d) => {
+      const x = metindenAyar(v.deger);
+      return { metin: `✈️ Otopilot: ${await ayarMetni(o, x, d.gecmis)}`, komut: `/otopilot ac ${komutKodu(x)}`.trim(), onay: "✈️ Otopilotu Aç" };
+    },
+  },
+  otopilot_kapat: { ne: "otopilotu durdurur", hazirla: () => ({ metin: "✈️ Otopilot kapandı", komut: "/otopilot kapat" }) },
   bota_ozellik: {
     ne: "botun kendi koduna yeni özellik yazar ya da davranışını değiştirir; video işi değildir (metin: ne istediği, bütün ayrıntısıyla)",
     hazirla: (o, v) => (String(v.metin || "").trim() ? { metin: "🧬 İsteğini geliştirme defterime yazdım, bitince haber veririm", komut: `/gelistir ${v.metin}`, basari: /deftere yazdım/ } : { hata: "Botta neyin değişeceğini yazmalısın." }),
