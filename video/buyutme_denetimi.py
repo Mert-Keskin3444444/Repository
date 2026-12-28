@@ -24,8 +24,9 @@ PARTI = 64
 
 def _yerler(yol: str, en: int, boy: int) -> np.ndarray:
     """Kare başına her yerin (ışık, mavi farkı, kırmızı farkı, ayrıntı) ortalaması: (kare, 4, boy / YER, en / YER)."""
+    # -vsync 0: yeni adı (fps_mode) podun ffmpeg 4.4'ünde yok
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", yol, "-an", "-vf", f"scale={en}:{boy}:flags=area,format=yuv420p",
-                          "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                          "-vsync", "0", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     n, cikan = en * boy * 3 // 2, []
 
     def yer(k, b):

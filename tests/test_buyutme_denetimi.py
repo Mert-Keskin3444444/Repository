@@ -106,6 +106,12 @@ def test_bulanik_ve_gurultulu_cikti_ayrinti_sayilir(video):
         assert derece == 1 and olcum.startswith("ayrıntı bozuk"), olcum
 
 
+def test_podun_ffmpegi_tanimadigi_secenek_yazilmaz():
+    """Podun ffmpeg'i 4.4: -fps_mode onda yok, bu denetim her videoda sessizce düşüyordu. CI'ın yeni sürümü bunu göstermez."""
+    kodlar = [*(KOK / "video").rglob("*.py"), *(KOK / "video").rglob("*.sh")]
+    assert len(kodlar) > 50 and not [p.name for p in kodlar if "-fps_mode" in p.read_text(encoding="utf-8")]
+
+
 def test_okunamayan_video_hata_verir(video):
     with pytest.raises(ValueError):
         bd.denetle(video[1], str(video[0] / "yok.mp4"), 24.0, 60)
