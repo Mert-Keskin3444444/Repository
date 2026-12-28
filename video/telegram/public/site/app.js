@@ -853,6 +853,7 @@ const ARACLAR = [
     ["/otopilot", "Otopilot", "Seçtiğin saatlerde ya da aralıksız, verdiğin kotaya ve paraya göre kendiliğinden üretir."],
     ["/fikir", "Fikir defteri", "Aklına geleni yaz, sırası gelince filme dönüşsün."],
     ["/foto", "Kahramanların", "Fotoğrafını gönderdiğin hayvan, oyuncak ya da çizimle yeni film."],
+    ["/tanitim", "Ürün tanıtımı", "Ürününün fotoğrafından ve yazdığın bilgiden kısa reklam videosu."],
     ["/gunler", "Özel günler", "Yaklaşan bayram ve günlere uygun film fikirleri."],
     ["/sesim", "Ses klonlama", "Videoları kendi sesin ya da izin veren bir yakının anlatsın."],
     ["/telaffuz", "Okunuş defteri", "Yanlış okunan ad bir kez yazılır, hep doğru okunur."],
@@ -867,6 +868,7 @@ const ARACLAR = [
   ]],
   ["Kanal", [
     ["/rehber", "Rehber", "Neyin kurulu olduğu ve sırada ne olduğu."],
+    ["/vitrin", "Kanal sayfan", "Kanalının açıklaması, anahtar kelimeleri ve tanıtım videosu."],
     ["/karne", "Karne", "Hangi süre, tarz ve saat tutuyor; sıradaki videolara ne uygulanıyor."],
     ["/kazanc", "Para kazanma yolu", "YouTube ortaklığına ne kaldı."],
     ["/yorumlar", "Yorumlar", "Yanıt bekleyen yorumlar, hazır yanıtlarıyla."],
@@ -878,6 +880,7 @@ const ONAYLI = [
   ["/otopilot ac", "Otopilot açılsın mı?", "Podu kendisi açar, seçtiğin saatlerde ve verdiğin kota kadar üretir. İstediğin an kapatırsın.", "Otopilotu aç"],
   ["/uret_baslat", "Pod açılsın mı?", "Kuyruktaki videolar üretilir. Pod açık kaldığı sürece saatlik ücret yazar.", "Podu aç ve üret"],
   ["/yukle_tekrar", "Pod açılsın mı?", "Hazır video yeniden yüklenir, kuyrukta iş varsa ardından üretilir.", "Podu aç ve yükle"],
+  ["/vitrin yaz", "Kanalına yazılsın mı?", "Açıklama, anahtar kelimeler ve tanıtım videosu YouTube'daki kanal sayfanda değişir. Eskisine dönebilirsin.", "Kanalıma yaz"],
   ["/yayinla", "Herkese açılsın mı?", "Video YouTube'da herkese görünür olur ve hazırladığın ilk yorum atılır.", "Herkese aç"],
   ["/yorum hepsi", "Bütün yanıtlar gönderilsin mi?", "Gördüğün yanıtların hepsi yorumların altına, senin adınla yazılır.", "Hepsini gönder"],
 ];

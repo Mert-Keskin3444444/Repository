@@ -375,7 +375,8 @@ export async function diziKomutu(cmd, parts, o) {
     }
   } else if (cmd === "/devam") {
     const is = await oku(o, `is_yedek:${p1}`);
-    if (is && !is.bolumler) await devamYaz(await kartla(o), is);
+    if (is?.foto?.tanitim) await de(o, "Ürün tanıtımının devamı olmaz. Aynı ürüne yeni bir tanıtım yapabilirsin.", [[dugme("🛍 Ürünlerim", "/tanitim")]]);
+    else if (is && !is.bolumler) await devamYaz(await kartla(o), is);
     else await de(o, "Bu videonun senaryosu artık kayıtlı değil, devamı yazılamıyor.", [GERI]);
   } else return false;
   return true;

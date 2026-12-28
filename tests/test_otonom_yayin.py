@@ -777,3 +777,26 @@ def test_pod_acikken_yenilenen_youtube_oturumu_ve_okunus_defteri_kuyrukla_gelir(
     d.fetch_queue()
     assert os.environ["YOUTUBE_REFRESH_TOKEN"] == "yeni"
     assert json.loads(os.environ["MERT_OKUNUS"]) == [["York", "Yörk"]]          # sesi okuyan ve altyazıyı hizalayan adımlar bunu bilir
+
+
+@pytest.mark.parametrize("foto,ucretli", [(None, False), ({"dosya": "d", "tanitim": {"bilgi": "Mira"}}, False), ({"dosya": "d", "tanitim": {"bilgi": "Mira", "reklam": True}}, True)])
+def test_karsiligi_alinan_tanitim_youtubea_bildirilir(monkeypatch, foto, ucretli):
+    meta = []
+    monkeypatch.setattr(y, "access_token_al", lambda: "t")
+    monkeypatch.setattr(y, "_parcali_yukle", lambda p, t, m: meta.append(m) or "VID")
+    monkeypatch.setattr(y, "kapak_uret", lambda *a: False)
+    monkeypatch.setattr(y, "ilk_yorum_at", lambda *a: "")
+    y.youtube_yayinla("v.mp4", y.is_metinleri({**YENI, "foto": foto}), True, False)
+    assert meta[0].get("paidProductPlacementDetails") == ({"hasPaidProductPlacement": True} if ucretli else None)
+
+
+def test_yuklemenin_part_listesi_gonderilen_alanlardir(monkeypatch, tmp_path):
+    v, adresler = tmp_path / "v.mp4", []
+    v.write_bytes(b"x")
+
+    class Yanit(io.BytesIO):
+        headers = {"Location": "https://yukle"}
+
+    monkeypatch.setattr(y, "_istek", lambda url, *a, **k: adresler.append(url) or Yanit(b'{"id": "VID"}'))
+    assert y._parcali_yukle(str(v), "t", {"snippet": {}, "status": {}, "paidProductPlacementDetails": {}}) == "VID"
+    assert adresler[0].endswith("&part=snippet,status,paidProductPlacementDetails")
