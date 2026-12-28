@@ -490,7 +490,8 @@ YUZ_PORTRE = ("Close-up portrait photograph of the same person as in the referen
               "eyes open and clearly visible. Even soft daylight, plain light grey studio background. Realistic photograph, 85mm lens, sharp focus on the eyes, "
               "natural skin texture with visible pores.")
 # Şapkasını başkasının başına koyan bekçinin portresi şapkalıydı: karede kendi başında ikinci bir şapka kaldı (iki tohumun ikisinde, 28 Aralık)
-# Yalnız "the head is bare" denince kır saçlı bekçi kel çizildi: saçı yazılır.
+# Yüzü daha dar kırpmak yetmedi, portresiz çizim de şapkayı geri getirdi; başı açık portreyle iki tohumda da tek şapka çizildi. Portreye yalnız
+# "the head is bare" yazılınca kır saçlı bekçi kel çıktı: saçı yazılır.
 BASI_ACIK = " The person wears no hat{sac}."
 # Kişi başına ayrı cümle, iki kişilik sahnede yerin ve ışığın tarifini metin sınırının dışına itiyordu
 YUZ_KIMLIK = "The {sira} reference image is the face of {kim} up close{ikinci}: exactly these eyes, eyebrows, nose, lips, jaw and skin."
