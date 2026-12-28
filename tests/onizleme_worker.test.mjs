@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { ortakStil, secilenSahneler } from "../video/telegram/onizleme.js";
+import { ortakStil, sahneYaniti, secilenSahneler } from "../video/telegram/onizleme.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 
 const { default: worker, SenaryoYazari } = await import("../video/telegram/cloudflare_worker.js");
@@ -175,4 +175,90 @@ test("önizlenemeyen iş çizim hakkı harcamaz, çift dokunuş bir kez çizer",
 test("ortak stil bütün sahnelerin aynı kapanışıdır", () => {
   assert.equal(ortakStil([`A. B. ${STIL}`, `A. C. ${STIL}`]), STIL);
   assert.equal(ortakStil([`A. ${STIL}`]), "Soft grain.");
+});
+
+/** Sahneleri çizdirir, numaraya basar ve istemi döndürür. yanitla: Mert'in yazısını sahte sahneDegistir ile işler. */
+async function sahneSec(b, no = 2) {
+  await b.kos("/onizle a1");
+  const tus = b.tg.flatMap(tuslar).find((x) => x?.startsWith(`/sahne a1 ${no} `));
+  assert.ok(tus && Buffer.byteLength(tus) <= 64);
+  await b.dokun(tus);
+  const istem = b.tg.at(-1);
+  assert.ok(istem.reply_markup.force_reply && istem.text.includes(`Söz ${no}`));
+  return istem.text;
+}
+const degistir = async (_, k, n, istek) => ({
+  goruntu: true, senaryo: { ...k, elle: true, sahne_promptlari: k.sahne_promptlari.map((p, i) => (i === n ? `An old man in a yellow cap. Night, ${istek}. ${STIL}` : p)), seslendirmeler: k.seslendirmeler.map((x, i) => (i === n ? "Yeni söz" : x)) },
+});
+const yanitla = (b, istem, metin, sahneDegistir = degistir) => {
+  const kvGet = async (env, k, y = null, tur) => (await env.CHAT_MEMORY.get(k, tur)) ?? y;
+  const tgCall = async (_, metod, govde) => (await fetch(`https://api.telegram.org/botT/${metod}`, { method: "POST", body: JSON.stringify(govde) })).json();
+  return sahneYaniti({ env: b.env, chatId: 42, messageId: null, a: { kvGet, tgCall, sahneDegistir, kuyrukOku: (env) => kvGet(env, "uret_kuyruk", [], "json") } }, istem, metin);
+};
+
+test("tek sahne değişir: yalnız o kare çizilir, öteki resimler ve sahneler aynı kalır", async () => {
+  const b = kur();
+  const istem = await sahneSec(b);
+  assert.equal(await yanitla(b, istem, "yağmur yağsın"), true);
+  const [is1] = b.json("uret_kuyruk");
+  assert.deepEqual(is1.seslendirmeler, ["Söz 1", "Yeni söz", "Söz 3"]);
+  assert.equal(b.cizilen.length, 6, "portre ve tek kare");
+  assert.equal(b.cizilen[4].get("prompt"), b.cizilen[0].get("prompt"), "kahraman aynı portreden çizilir");
+  assert.match(b.cizilen[5].get("prompt"), /Night, yağmur yağsın/);
+  assert.equal(b.album().at(-1).form.get("caption"), "2/3 • Yeni söz");
+  assert.equal(b.json("onizleme_gun").n, 6);
+  const son = b.tg.findLast((m) => /2\. sahne değişti/.test(m.text));
+  assert.deepEqual(tuslar(son).filter((x) => x.startsWith("/sahne")).map((x) => x.split(" ")[2]), ["1", "2", "3"]);
+  assert.ok(b.tg.some((m) => m.metod === "deleteMessage"), "bekleme mesajı kalkar");
+  await b.kos("/onizle a1");
+  assert.equal(b.cizilen.length, 6, "öteki resimler saklı durur");
+  assert.deepEqual(b.album().at(-1).medya.map((x) => x.media), ["f1", "f4", "f3"]);
+  // Eski istem ve eski düğme yeni sahneyi bozmaz, öteki sahnenin eski düğmesi çalışır.
+  await yanitla(b, istem, "gündüz olsun");
+  assert.match(b.tg.at(-1).text, /senaryo o resimlerden sonra değişti/);
+  await b.dokun(`/sahne a1 2 ${istem.match(/• (\w+)\n/)[1]}`);
+  assert.match(b.tg.at(-1).text, /senaryo o resimlerden sonra değişti/);
+  assert.deepEqual(b.json("uret_kuyruk"), [is1]);
+  assert.equal(b.cizilen.length, 6);
+});
+
+test("üretime giren, arada yenilenen ya da silinen işte sahne değişmez", async () => {
+  const uretim = { id: "a1", asama: "Kareler çiziliyor", ts: Date.now() };
+  for (const [olay, uyari] of [
+    [(b) => b.store.set("uretim_durum", JSON.stringify(uretim)), /üretiliyor/],
+    [(b) => b.store.set("uret_kuyruk", JSON.stringify([is("a1", 3, { seslendirmeler: ["x", "y", "z"] })])), /sonra değişti/],
+    [(b) => b.store.set("uret_kuyruk", "[]"), /sonra değişti|kuyrukta değil/],
+  ])
+    for (const once of [true, false]) {
+      const b = kur(), istem = await sahneSec(b);
+      if (once) olay(b);
+      await yanitla(b, istem, "gece olsun", async (...x) => { olay(b); return degistir(...x); });
+      assert.match(b.tg.at(-1).text, uyari);
+      assert.ok(!/Yeni söz/.test(b.store.get("uret_kuyruk")));
+      assert.equal(b.cizilen.length, 4);
+    }
+  // Yazım sürerken kartta değiştirilen kalite korunur.
+  const b = kur(), istem = await sahneSec(b);
+  await yanitla(b, istem, "gece olsun", async (...x) => { b.store.set("uret_kuyruk", JSON.stringify([is("a1", 3, { cozunurluk: "1080p60" })])); return degistir(...x); });
+  assert.deepEqual(b.json("uret_kuyruk").map((x) => [x.cozunurluk, x.seslendirmeler[1]]), [["1080p60", "Yeni söz"]]);
+});
+
+test("sahne: hak dolunca metin yine değişir; yalnız söz değişince çizilmez; model susarsa eskisi durur", async () => {
+  const gun = new Date().toISOString().slice(0, 10);
+  const dolu = kur(), i1 = await sahneSec(dolu);
+  dolu.store.set("onizleme_gun", JSON.stringify({ gun, n: 17 }));
+  await yanitla(dolu, i1, "gece olsun");
+  assert.equal(dolu.cizilen.length, 4);
+  assert.ok(dolu.tg.some((m) => /çizim hakkı doldu/.test(m.text) && /Yeni söz/.test(m.text)));
+  assert.equal(dolu.json("uret_kuyruk")[0].seslendirmeler[1], "Yeni söz");
+  const soz = kur(), i2 = await sahneSec(soz);
+  await yanitla(soz, i2, "sözü kısalt", async (_, k) => ({ goruntu: false, senaryo: { ...k, seslendirmeler: ["Söz 1", "Kısa", "Söz 3"] } }));
+  assert.equal(soz.cizilen.length, 4);
+  assert.ok(soz.tg.some((m) => /resmi aynı/.test(m.text)));
+  const sus = kur(), i3 = await sahneSec(sus);
+  await yanitla(sus, i3, "gece olsun", async () => ({ hata: "Bunu yapamadım." }));
+  assert.match(sus.tg.at(-1).text, /Bunu yapamadım\. Sahne olduğu gibi duruyor/);
+  assert.ok(tuslar(sus.tg.at(-1)).some((x) => x.startsWith("/sahne a1 2 ")));
+  assert.equal(await yanitla(sus, "başka mesaj", "gece olsun"), false);
+  assert.equal(await yanitla(sus, i3, "/panel"), false);
 });
