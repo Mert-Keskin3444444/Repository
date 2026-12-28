@@ -177,7 +177,8 @@ def sahne_kareleri(prompt, dikey, tohum, klasor, calistir, notlar, referans: str
             if yakin := sum(cizim.get("yaklasan") or []):
                 notlar.append(f"{yakin} yakın plan yüze yaklaştırıldı")
             if yuzler := cizim.get("yuzler"):
-                notlar.append(f"{len(yuzler)} kişinin yüz portresi sahnelere örnek verildi")
+                kisi = len({x["kim"].removesuffix("_acik") for x in yuzler})        # şapkası çıkan kişinin iki portresi olur
+                notlar.append(f"{kisi} kişinin yüz portresi sahnelere örnek verildi")
             if uyum := [x for x in cizim.get("uyum") or [] if x is not None]:
                 notlar.append(f"kareler metinle denetlendi (uyum {min(uyum):.2f}-{max(uyum):.2f})")
             # Bot sonraki senaryoyu buna göre kurar (inceleme.js): biçimi ondan habersiz değişmez

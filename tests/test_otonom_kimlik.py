@@ -121,6 +121,14 @@ def test_basi_acik_portrede_kendi_saci_yazilir(tarif, son):
     assert k.basi_acik(tarif).endswith(son)
 
 
+def test_yalniz_sapkasi_cikarken_gorunen_ikinci_kisi(tmp_path, monkeypatch):
+    kadin = KADIN.replace("a dark green wool coat", "a blue wool hat, a dark green wool coat")
+    s, cizimler = _uret(tmp_path, monkeypatch, [f"{KURYE}. {YER}. {x} {STIL}" for x in ("He looks at the door. Close-up of the face.", f"{kadin}The old woman takes off her blue wool hat.")],
+                        lambda no, kod: [(0, 1)] if "eighty" in kod and "reference image shows another" not in kod else [(1, 0), (0, 1)])
+    assert s["kisiler"] == [["kahraman"], ["kahraman", "ikinci_01_acik"]] and (tmp_path / "yuz_ikinci_01_acik.png").is_file()
+    assert [x["tarif"] for x in s["yuzler"]][1].startswith("the old woman") and "hat" not in s["yuzler"][1]["tarif"]
+
+
 def test_sapkasi_cikmayan_portre_kullanilmaz(tmp_path, monkeypatch):
     s, cizimler = _uret(tmp_path, monkeypatch, SAPKALI, lambda no, kod: [(1, 0), (0, 1)],
                         denetci=lambda c: lambda g, soru: [0.05 if x[1] == "Is the man wearing a cap?" else 1.0 for x in soru])

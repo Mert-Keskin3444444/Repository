@@ -3067,13 +3067,15 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     ana_yol, bozuk_ana = os.path.join(klasor, "ana.png"), bozuk
     ana.save(ana_yol)
     yuzler, yuz_puani = {}, None
-    adlar = {x: "kahraman" if x == _tarifi(bas) else "kahraman_acik" if x in sapkasiz and sapkasiz[x][0] == _tarifi(bas) else f"ikinci_{n:02d}"
-             for n, x in enumerate(sorted(dict.fromkeys(x for y in kisiler for x in y), key=lambda x: x in sapkasiz))}
+    adlar: dict[str, str] = {}
+    for x in sorted(dict.fromkeys(x for y in kisiler for x in y), key=lambda x: x in sapkasiz):       # başı açık portre asıl portresinden sonra çizilir
+        asil = sapkasiz[x][0] if x in sapkasiz else x
+        adlar[x] = ("kahraman" if asil == _tarifi(bas) else adlar.get(asil, f"ikinci_{len(adlar):02d}")) + "_acik" * (x in sapkasiz)
     if adlar:
         try:
             yuz_puani = kimlik.kiyas_yukle()
             for x, ad in adlar.items():
-                asil = sapkasiz[x][0] if x in sapkasiz else x           # başı açık portre, şapkalısındaki yüzden çizilir
+                asil = sapkasiz[x][0] if x in sapkasiz else x
                 kaynak = yuzler[asil]["gorsel"] if asil in yuzler else ek_gorsel.get(asil, ana)
                 if portre := yuz_portresi(yuz_kod["portre", x], x, kaynak, ad):
                     yuzler[x] = portre
