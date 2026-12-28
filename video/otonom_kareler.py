@@ -985,8 +985,19 @@ _UCUS = (r"(?:fl(?:y|ies|ying)|soar(?:s|ing)?|glid(?:es?|ing)|hover(?:s|ing)?|sw
          r"(?:rises?|rising|lifts?|climbs?|climbing|shoots?|bursts?|springs?|leaps?|launch(?:es)?|flutters?|fluttering)\s+(?:itself\s+)?(?:up\s+|high\s+|straight\s+)?"
          r"(?:into|through|in)\s+the\s+(?:[\w-]+\s+){0,2}(?:air|sky|wind|mist|clouds?|rain))\b")
 UCAN = " The {} is in full flight, both wings spread wide open."
+# "The diver swims toward the ship": dalgıç ana görseldeki gibi ayakta durdu, paletinin biri kumda kaldı. Bu cümleyle iki tohumda da gerçekten yüzdü (28 Aralık)
+YUZEN = "The {} is swimming, seen from the side: the body lies level in the open water, high above the bottom, both legs stretched out behind."
+_YUZUS = r"(?:swims?|is swimming|dives?|is diving|kicks (?:up|down|toward|towards|through)|glides?)\b"
 _AYAKTA = re.compile(r",?\s*\bstanding on (?:its |his |her )?(?:two |both )?(?:[\w-]+ ){0,2}(?:feet|legs|talons|claws)\b", re.I)
 _KAPALI_KANAT = re.compile(r"\bwings\s+(?:folded|tucked|closed|pressed)(?:\s+(?:\w+ly\s+)?(?:against|along|on|over|at|to)\s+(?:its|his|her)\s+(?:body|back|sides?))?", re.I)
+
+
+def yuzen_insan(bas: str, ozel: str) -> str:
+    """Suyun altındaki insan sahnenin ilk olayında yüzüyorsa adı, değilse "". Yüzeyde yüzen ve denizkızı sayılmaz."""
+    from otonom_denetci import _insan
+    if COGUL.match(bas) or _insan(bas) != 1 or not re.search(r"\b(?:underwater|undersea|seabed|sea ?floor|ocean floor|coral|reef|kelp|sunken|(?:beneath|below|under) the (?:surface|waves|water|sea|ocean))\b", f"{bas} {ozel}", re.I):
+        return ""
+    return _ad(bas) if _ozne_isi(bas, _YUZUS, next(iter(olaylar(ozel)), "")) else ""
 
 
 def ucan_kus(bas: str, ozel: str, ikinci: str = "") -> str:
@@ -2077,8 +2088,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     if ucan == _ad(bas):
         beden, ortak = beden.replace(", both wings at its sides", ""), [_AYAKTA.sub("", _KAPALI_KANAT.sub("wings spread wide", y)) for y in ortak]
         ucan = "" if yakin else ucan
+    yuzen = yuzen_insan(bas, ozel) if not (yakin or gizli or kalabalik or yatan or alcak or yuksek_aci(bas, ozel, son)) and no != AYRINTI else ""
     boyu = _avuc_boyu(bas, ozel, nesne) if nesne and no != AYRINTI else ""
-    ek, kisa_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "") if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK + boyu), ek_metni(KISA_IKINCI, KISA_NESNE + boyu)))
+    ek, kisa_ek = (" ".join(x for x in (y, kollar, UCAN.format(ucan).strip() if ucan else "", YUZEN.format(yuzen) if yuzen else "") if x) for y in (ek_metni(IKINCI_KIMLIK, NESNE_KIMLIK + boyu), ek_metni(KISA_IKINCI, KISA_NESNE + boyu)))
     # Ana karede yazılmaz: orada beden zaten doğruydu, bu cümle yüzü maskeye çevirdi
     melez = "" if (yakin and not ikinci) or gizli or no == AYRINTI else melez_beden(bas, ikinci)
     # Yüzün yakın planında ölçeği referans görsel gösterir; başka bir yerin içinde (kibrit kutusundaki fırın) eşyalar onun boyundadır

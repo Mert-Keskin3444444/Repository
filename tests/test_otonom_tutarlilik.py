@@ -2375,3 +2375,21 @@ def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
 ])
 def test_yara_izi_taze_yarik_gibi_cizilmez(metin, yeni):
     assert k.yara_yaz(metin) == (yeni or metin) and k.yara_yaz(k.yara_yaz(metin)) == (yeni or metin)
+
+
+DALGIC = "A deep-sea diver in his forties with a grey-flecked beard, wearing a black wetsuit. A sunken wooden ship on a sandy seabed."
+
+
+@pytest.mark.parametrize("bas, olay, yuzer", [
+    (DALGIC, "The diver swims toward the ship and sweeps his lamp along the planks. Wide full-body shot.", "diver"),
+    ("A freediver in her twenties, wearing a blue wetsuit and long fins. A coral reef.", "She dives down along the reef wall. Wide full-body shot.", "freediver"),
+    (DALGIC, "He opens a rusted chest with both hands. Wide full-body shot.", ""), (DALGIC, "He swims up fast. Close-up of the face.", ""),
+    (DALGIC, "A grey shark swims behind him. Wide full-body shot.", ""), (DALGIC, "He swims over the wreck. High-angle wide full-body shot.", ""),
+    ("A swimmer in her twenties, wearing a red swimsuit. An indoor pool.", "She swims fast. Wide full-body shot.", ""),
+    ("A mermaid with a green tail. A coral reef.", "She swims toward the light. Wide full-body shot.", ""),
+    ("A red koi. A deep pond.", "The koi swims under the surface. Wide full-body shot.", ""),
+])
+def test_suyun_altinda_yuzen_insan_ayakta_durmaz(bas, olay, yuzer):
+    """Dalgıç ana görseldeki gibi dik durdu, paletinin biri kumda kaldı."""
+    m = k.sahne_promptu(bas, olay, "Film look.")
+    assert (f"The {yuzer} is swimming, seen from the side: the body lies level" in m) if yuzer else "is swimming, seen from the side" not in m
