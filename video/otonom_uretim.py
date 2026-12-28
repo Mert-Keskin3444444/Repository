@@ -422,8 +422,12 @@ def yeniden_ciz(kaynak: str, klasor: str, calistir, notlar, kesmeler=(), doku: b
     betikler = {"hizli": str(KOK / "runpod/hizli_ciz.py"), "doku": str(KOK / "runpod/doku_tazele.py")}
     ne = {"hizli": "en hızlı yerler yeniden çizilemedi", "doku": "ten ve kumaş dokusu tazelenemedi"}
 
+    # Doku, sahnenin çizilen asıl karesinden başlar ve yüzleri portrelerindeki kişide tutar: ikisi de kare adımının sonucundan okunur
+    kare_kaydi = ["--kareler", x] if os.path.isfile(x := os.path.join(klasor, "kareler.json")) else []
+
     def planla(ad: str) -> bool:
-        rc, cikti = calistir([bulan, betikler[ad], "planla", "--video", kaynak, "--klasor", yerler[ad], "--kesmeler", ",".join(map(str, kesmeler))], 900, None)
+        rc, cikti = calistir([bulan, betikler[ad], "planla", "--video", kaynak, "--klasor", yerler[ad], "--kesmeler", ",".join(map(str, kesmeler)),
+                              *(kare_kaydi if ad == "doku" else [])], 900, None)
         if rc:
             notlar.append(f"DİKKAT: {ne[ad]}: {cikti[-120:]}")
         return rc == 0 and bool(re.search(r"_KARE=[1-9]", cikti))
@@ -453,10 +457,18 @@ ARA_CRF = {"720p": "8", "1080p": "8", "4k": "12"}
 SON_ADIMLAR_SN = 1200       # 60 fps'ten sonra kalan ses, son kurgu ve yüklemeye bırakılan süre
 
 
-def _buyutme_sapmasi(kaynak: str, cikan: str, o: dict, ad: str, notlar) -> tuple[int, str]:
+def _serbest_yerler(klasor: str) -> dict[int, list]:
+    """Kimliği portresine döndürülen başların yeri (doku_tazele planı); yoksa boş."""
+    try:
+        return {int(i): x for i, x in json.loads(Path(klasor, "doku", "plan.json").read_text(encoding="utf-8")).get("kutular", {}).items()}
+    except (OSError, ValueError):
+        return {}
+
+
+def _buyutme_sapmasi(kaynak: str, cikan: str, o: dict, ad: str, notlar, serbest=None) -> tuple[int, str]:
     """(derece, ölçüm): buyutme_denetimi'nin gördüğü; denetim çalışmazsa video durmaz."""
     try:
-        derece, olcum = buyutme_denetimi.denetle(kaynak, cikan, o["fps"], FPS, o["w"] > o["h"])
+        derece, olcum = buyutme_denetimi.denetle(kaynak, cikan, o["fps"], FPS, o["w"] > o["h"], serbest)
     except Exception as exc:
         notlar.append(f"büyütme denetimi çalışmadı: {type(exc).__name__}: {exc}"[:200])
         return 0, ""
@@ -479,6 +491,8 @@ def _buyutme_notlari(cikti: str, klasor: str, notlar) -> None:
     if m := re.search(r"\bDOKU=(-?\d+)(?:,(\d+))?", cikti):
         notlar.append("DİKKAT: doku tazeleme çalışmadı" if int(m[1]) < 0 else f"ten ve kumaş dokusu tazelendi: {m[1]} kare"
                       + (f" (tutmayan {m[2]} çizim kullanılmadı)" if int(m[2] or 0) else ""))
+    if m := re.search(r"^KIMLIK=(\d+),(\d+)", cikti, re.M):
+        notlar.append(f"yüz portresine döndürüldü: {m[1]} baş" + (f" (tutmayan {m[2]} başta videodaki yüz kaldı)" if int(m[2]) else ""))
     if m := re.search(r"^ATLANAN=(.+)", cikti, re.M):
         notlar.append(f"büyütme adımında atlanan: {m[1]}")
     if m := re.search(r"^ADIM_SN=(.+)", cikti, re.M):
@@ -517,7 +531,7 @@ def altmis_fps(kaynak: str, coz: str, klasor: str, calistir, notlar, kesmeler=()
         rc, cikti = calistir(cmd, 3600, None)
         gecen = time.time() - bas
         if rc == 0 and _altmis_mi(out, sure):
-            derece, olcum = _buyutme_sapmasi(kaynak, out, o, ad, notlar)
+            derece, olcum = _buyutme_sapmasi(kaynak, out, o, ad, notlar, _serbest_yerler(klasor) if "--doku" in cmd else None)
             if derece > (0 if ekli and yeter() else 1):         # yalnız ayrıntı değiştiyse düz büyütmeye düşmek daha da bulanık yapardı
                 sapan = ad, ekli
                 hatalar.append(f"{ad}: görüntü kaynağından saptı, {olcum}")
@@ -661,13 +675,19 @@ def gorunum_suzgeci(prompt: str, w: int, h: int) -> str:
     return ",".join([*adim, son])
 
 
-def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir, suzgec: str = "") -> tuple[bool, str]:
-    """suzgec: gorunum_suzgeci; altyazıdan önce gelir, yazının rengi ve kenarı değişmez."""
+def son_kodla(goruntu: str, ses: str, ass: str, w: int, h: int, yer: oa.Yerlesim, out: str, calistir, suzgec: str = "",
+              basa_don: bool = False) -> tuple[bool, str]:
+    """suzgec: gorunum_suzgeci; altyazıdan önce gelir, yazının rengi ve kenarı değişmez.
+    basa_don: Short bitince kendiliğinden başa döner. Siyaha kararma sonu haber verip dönüşü bozar; kesme ise sahneler arasındaki kesmenin
+    aynısıdır. Son kare bekletiliyorsa (yer.kuyruk) donukluğu yine kararma örter."""
     zincir = [suzgec or f"scale={w}:{h}:flags=lanczos", "setsar=1"]
     karar = max(oa.SON_SONME, yer.kuyruk + 0.1)     # beklenen son kare donmuş görünmesin, kararmanın altında kalsın
     if yer.kuyruk > 0:
         zincir.append(f"tpad=stop_mode=clone:stop_duration={yer.kuyruk + .1:.3f}")
-    zincir += [f"ass={ass}:fontsdir={KOK / 'fonts'}", f"fade=t=out:st={yer.sure - karar:.3f}:d={karar:.3f}", f"fps={FPS}", "format=yuv420p"]
+    zincir.append(f"ass={ass}:fontsdir={KOK / 'fonts'}")
+    if not basa_don or yer.kuyruk > 0:
+        zincir.append(f"fade=t=out:st={yer.sure - karar:.3f}:d={karar:.3f}")
+    zincir += [f"fps={FPS}", "format=yuv420p"]
     son = ["-map", "0:v:0", "-map", "1:a:0", "-t", f"{yer.sure:.3f}", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart"]
     gecici = out + ".yarim.mp4"
@@ -733,7 +753,8 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
     kelimeler = altyazi_kelimeleri(satirlar, metinler, yer, hizalar()) if hizalar else []
     altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure, ass, k.stil, k.renk, dil, k.abone, k.yorum)
     notlar.append(f"altyazı: {k.stil}")
-    ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h))
+    ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h),
+                          basa_don=h > w and not k.bolum)
     if not ok:
         notlar.append(f"son kodlama başarısız: {bilgi}")
         return False

@@ -334,6 +334,7 @@ def yuz_net_kur():
 
 doku_kare = yuz_kare = -1
 doku_atilan = 0
+doku_yuz = 0, 0
 
 
 def doku_kur(m):
@@ -503,8 +504,9 @@ def esrgan(hedef_cmd, renk=None, yuv=False, hedef=None, bgr=False):
               + ", ".join(f"{k} {v:.1f} sn" for k, v in sure.items())
               + f" | renk {'GPU' if renk is not None else 'ffmpeg -vf' if DOGRUDAN and renk_vf() else 'yok'}"
               + f" | boru {'yuv420p' if yuv else 'rgb24'}")
-        global doku_kare, doku_atilan, yuz_kare
+        global doku_kare, doku_atilan, doku_yuz, yuz_kare
         doku_atilan = doku.atilan if doku is not None else 0
+        doku_yuz = (sum(map(len, doku.baslar.values())), doku.bas_atilan) if doku is not None and not doku_hata else (0, 0)
         yuz_kare = yuz.kare if yuz is not None and not yuz_hata else -1
         doku_kare = len(doku.uclar) if doku is not None and not doku_hata else -1
         print("HD60_ZAMAN=" + ",".join(f"{k}:{v:.1f}" for k, v in sure.items()))
@@ -567,6 +569,8 @@ if a.hareket_net:
     print(f"HAREKET_NET={net_kare},{net_atlanan}")
 if a.doku:
     print(f"DOKU={doku_kare},{doku_atilan}")      # dokusu tazelenen kare (-1 = çalışmadı), tutmadığı için kullanılmayan çizim
+    if any(doku_yuz):
+        print("KIMLIK={},{}".format(*doku_yuz))   # portresine döndürülen yüz, tutmadığı için videodaki gibi kalan
 if atlanan_ek:
     print("ATLANAN=" + " / ".join(atlanan_ek)[:240])
 print(f"ADIM_SN=hareket netleştirme {t_net:.0f} sn, büyütme ve {a.fps} fps {t_up:.0f} sn, kart belleği en çok {torch.cuda.max_memory_allocated() / 2**30:.0f} GB")

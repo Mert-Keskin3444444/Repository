@@ -1,5 +1,7 @@
 """Doku tazeleme: kareler seçilir, çizimin dokusu hareketi izler, videonun ışığı ve olmayan yeri korunur."""
 import json
+import os
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -129,7 +131,7 @@ def test_olmayan_yuz_cizilen_yerde_cizimin_girdisi_kalir(plan):
     _ciz(klasor, sahneler, [*_sahne(9, 3, ince=True), *_sahne(6, 0, ince=True)])
     dk = d.Doku(str(klasor), lambda t: t, lambda girdi, cizim: [(100, 180, 40, 40)])
     g, o = (cv2.imread(str(klasor / f"{x}_9.png")).astype(int) for x in "go")
-    y = dk._cizim(9, "cpu")[0].permute(1, 2, 0).numpy()[..., ::-1] * 255
+    y = dk._cizim(9, "cpu")[0][0].permute(1, 2, 0).numpy()[..., ::-1] * 255
     assert np.abs(y - g)[190:210, 110:130].max() < 2 < np.abs(o - g)[190:210, 110:130].max() and np.abs(y - o)[:60].max() < 1
 
 
@@ -142,7 +144,7 @@ def test_cizimin_kumu_duz_yere_gecmez(plan):
     _ciz(klasor, sahneler, [(resim + kum).clip(0, 255).astype(np.uint8)] * 15)
     dk = d.Doku(str(klasor), lambda t: _tensor([resim]))
     dk.kapali = dict.fromkeys(range(15), [])                # burada benzerliğe bakılmaz
-    y = dk._cizim(0, "cpu")[0].permute(1, 2, 0).numpy()[..., ::-1] * 255 - resim
+    y = dk._cizim(0, "cpu")[0][0].permute(1, 2, 0).numpy()[..., ::-1] * 255 - resim
     assert np.abs(y[:H // 2 - 20]).max() < 0.5 and 0.4 < np.corrcoef(y[H // 2 + 20:, :, 1].ravel(), kum[H // 2 + 20:].ravel())[0, 1]
 
 
@@ -250,3 +252,209 @@ def test_iki_is_modeli_bir_kez_yukler_biri_duserse_oteki_cizilir(plan, cizici, m
     monkeypatch.setattr(hizli_ciz, "ciz", lambda yer, cihaz, boru: 1 / 0)
     assert d.hepsini_ciz(str(klasor), "h", "cpu") == "DOKU_CIZIM=4,0" and "HIZLI_CIZIM çizilemedi" in capsys.readouterr().out
     assert d.hepsini_ciz("", "h", "cpu") == ""
+
+
+# --- kimlik ---
+def _yuz(x, y, en=40, puan=0.9):
+    """YuNet satırı: kutu, iki göz, burun, iki ağız köşesi, puan"""
+    return np.array([x, y, en, en * 1.3, x + .3 * en, y + .5 * en, x + .7 * en, y + .5 * en, x + .5 * en, y + .8 * en,
+                     x + .35 * en, y + en, x + .65 * en, y + en, puan], np.float32)
+
+
+def test_yuz_izleri_kisiyi_karistirmaz():
+    kareler = [[_yuz(20 + 3 * i, 50), _yuz(150 - 3 * i, 52)] for i in range(12)]
+    kareler[5] = kareler[5][:1]                                               # bir karede kaybolan yüz izi koparmaz
+    kareler[7].append(_yuz(100, 300, en=12))                                  # çok küçük
+    kareler[8].append(_yuz(100, 300, puan=0.4))                               # emin olunmayan
+    a, b = d._yuz_izleri(kareler)
+    assert sorted(a) == [*range(12)] and sorted(b) == [i for i in range(12) if i != 5]
+    assert d._satir(b, 5)[0] == pytest.approx(135) and d._satir(a, 5)[0] == 35
+    assert d._yuz_izleri([[_yuz(0, 0)]] * 3 + [[]] * 20 + [[_yuz(200, 0)]] * 3) == []           # üç karelik bulgu iz değildir
+
+
+def test_kim_kim_kahramani_yoldan_gecenden_ayirir():
+    ayni, sonra = {i: 0 for i in range(10)}, {i: 0 for i in range(20, 30)}
+    assert d._kim_kim([ayni], [[0.05]], 1) == [0]                             # tek yüz: ne kadar kaymışsa kaysın odur
+    assert d._kim_kim([ayni, sonra], [[0.05], [0.7]], 1) == [0, 0]            # arkasını dönüp yeniden döndü
+    assert d._kim_kim([ayni, ayni], [[0.6], [0.1]], 1) == [0, None]           # yanındaki yabancı
+    assert d._kim_kim([ayni, ayni], [[0.41], [0.40]], 1) == [None, None]      # hangisi belli değil: dokunulmaz
+    assert d._kim_kim([ayni, ayni], [[0.3, 0.6], [0.5, 0.45]], 2) == [1, 0]
+    assert d._kim_kim([ayni, ayni], [[0.5, 0.5], [0.5, 0.5]], 2) == [None, None]
+    assert d._kim_kim([ayni], [[]], 0) == [None]
+
+
+def test_yuzun_gorundugu_an_cizilir():
+    duran = _gri(_sahne(49, 0))
+    assert d.sahne_plani(*duran, sart=[11, 47]) == [0, 11, 35, 48]            # sondan bir önceki kare için ayrı çizim yapılmaz
+    baslar = [[(60, 60, 90)]] * 49
+    assert d.sahne_plani(*duran, baslar=baslar) == [0, 24, 48]
+
+
+def test_bas_kutusu_goruntunun_disina_tasmaz():
+    for b in (_yuz(-5, -8), _yuz(210, 390), _yuz(60, 100, en=200)):
+        x, y, k = d._bas_kutusu(b, W, H)
+        assert x >= 0 and y >= 0 and x + k <= W + 1e-3 and y + k <= H + 1e-3
+
+
+def test_asil_kare_klibin_ustune_oturur():
+    asil = cv2.resize(np.dstack([(GENIS + INCE)[:, :W]] * 3).clip(0, 255).astype(np.uint8), (2 * W, 2 * H), interpolation=cv2.INTER_CUBIC)
+    m = np.float32([[1.03, 0, -4], [0, 1.03, -6]])
+    kare = cv2.GaussianBlur(cv2.warpAffine(cv2.resize(asil, (W, H), interpolation=cv2.INTER_AREA), m, (W, H), borderMode=cv2.BORDER_REPLICATE), (0, 0), 1)
+    y = d._asil_oturt(kare, asil, (W, H))
+    fark = np.abs(cv2.GaussianBlur(y, (0, 0), 2).astype(int) - cv2.GaussianBlur(kare, (0, 0), 2))[20:-20, 20:-20]
+    assert y.shape == (H, W, 3) and fark.mean() < 2 and _ince(y).std() > 1.5 * _ince(kare).std()
+    assert d._asil_oturt(np.dstack([_desen(H, W, 3, 30, 220, 9)] * 3).astype(np.uint8), asil, (W, H)) is None      # başka sahne
+
+
+KUTU = 70, 90, 60               # yüz: sol, üst, en
+
+
+@pytest.fixture
+def kimlikli(tmp_path, monkeypatch, cizici):
+    """Duran sahnede 6. karede dönüp görünen yüz: videoda koyu, portrede açık. Kimlik: yüzün parlaklığının yönü."""
+    x, y, en = KUTU
+    video = [k.copy() for k in _sahne(25, 0)]
+    for i in range(6, 25):
+        cv2.ellipse(video[i], (x + en // 2, y + 40), (28, 38), 0, 0, 360, (40, 40, 40), -1)
+    portre = np.full((400, 400, 3), 200, np.uint8)
+    cv2.imwrite(str(tmp_path / "yuz_kahraman.png"), portre)
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": [], "yuzler": [{"kim": "kahraman", "yol": str(tmp_path / "yuz_kahraman.png")}]}))
+
+    def bul(k, esik):
+        if k.shape[0] == k.shape[1]:            # portre ya da büyütülmüş baş
+            return [_yuz(k.shape[1] * .25, k.shape[0] * .2, en=k.shape[1] * .45)]
+        o = k.shape[1] / W
+        return [_yuz(x * o, y * o, en=en * o)] if k[int((y + 40) * o), int((x + 30) * o)].mean() < 60 else []
+
+    def iz(k, b):
+        x, y, w, h = (int(v) for v in b[:4])
+        p = k[y + h // 3:y + h * 2 // 3, x + w // 3:x + w * 2 // 3].mean() / 255 * np.pi / 2
+        return np.array([np.cos(p), np.sin(p)], np.float32)
+    monkeypatch.setenv("MERT_YUZ_KIMLIK", "1")            # conftest kapatır
+    monkeypatch.setattr(d, "KISA", W)
+    monkeypatch.setattr(d, "_yuz_bulucu", lambda: bul)
+    monkeypatch.setattr(d, "BENZER", 0.9)
+    monkeypatch.setattr(d, "_ten_isigi", lambda *a: np.ones(3))
+    monkeypatch.setitem(sys.modules, "otonom_kimlik", types.SimpleNamespace(yuz_izi=iz, DONUK=0.35, donuklugu=lambda n: 0, acik=lambda: os.environ.get("MERT_YUZ_KIMLIK") != "0"))
+    return tmp_path, video
+
+
+def _planla(tmp_path, video):
+    d.planla(_video(tmp_path / "v.avi", video), str(tmp_path / "p"), [], str(tmp_path / "kareler.json"))
+    return tmp_path / "p", json.loads((tmp_path / "p/plan.json").read_text())
+
+
+def test_kayan_yuz_portresine_doner_ve_goruldugu_an_belirir(kimlikli, monkeypatch):
+    from PIL import Image
+    tmp_path, video = kimlikli
+    klasor, p = _planla(tmp_path, video)
+    assert p["sahneler"] == [[0, 6, 24]] and sorted(p["baslar"]) == ["24", "6"] and sorted(map(int, p["kutular"])) == [*range(6, 25)]
+    istek = []
+
+    def yari(boru, kod, n, cihaz, resimler, gurultu, tut):
+        istek.append((n, gurultu, resimler[1].size, np.asarray(resimler[1]).mean()))
+        return Image.fromarray(np.full((n, n, 3), 200, np.uint8))
+    monkeypatch.setattr(d, "yaridan_ciz", yari)
+    assert d.ciz(str(klasor), "cpu", 1e6) == (3, 0)
+    assert istek == [(d.KUTU, 0.96, (d.KUTU, d.KUTU), 200)] * 2 and not (klasor / "b_0.png").exists()
+    dk, y = _uygula(klasor, video)
+    assert dk.baslar == {6: [0], 24: [0]} and dk.bas_atilan == 0
+    orta = y[:, 115:145, 85:115].mean((1, 2, 3))
+    assert (orta[6:] > 185).all() and (np.abs(orta[:6] - np.stack(video[:6])[:, 115:145, 85:115].mean((1, 2, 3))) < 20).all()
+    assert np.abs(np.diff(orta[6:])).max() < 3                                # titremez
+    disari = np.abs(cv2.GaussianBlur(y[12], (0, 0), 4) - cv2.GaussianBlur(video[12], (0, 0), 4).astype(np.float32))[260:-20, 20:-20]
+    assert disari.max() < 12                                                  # başın dışı videodaki gibi
+
+
+def test_portreye_yaklasmayan_ya_da_donen_bas_kullanilmaz(kimlikli, monkeypatch):
+    from PIL import Image
+    tmp_path, video = kimlikli
+    klasor, _ = _planla(tmp_path, video)
+    monkeypatch.setattr(d, "yaridan_ciz", lambda boru, kod, n, cihaz, r, gurultu, tut: Image.fromarray(np.full((n, n, 3), 20, np.uint8)))
+    d.ciz(str(klasor), "cpu", 1e6)
+    dk, y = _uygula(klasor, video)
+    assert dk.baslar == {} and dk.bas_atilan == 2
+    assert np.abs(y[12, 115:145, 85:115].mean() - 40) < 12
+
+
+def test_zaten_ayni_olan_yuzun_yalniz_teni_tazelenir_kapaliysa_dokunulmaz(kimlikli, monkeypatch):
+    tmp_path, video = kimlikli
+    assert {b[1] for x in _planla(tmp_path, video)[1]["baslar"].values() for b in x} == {0.96}
+    monkeypatch.setattr(d, "BENZER", 0.1)
+    assert {b[1] for x in _planla(tmp_path, video)[1]["baslar"].values() for b in x} == {0.85}
+    monkeypatch.setenv("MERT_YUZ_KIMLIK", "0")
+    assert _planla(tmp_path, video)[1]["baslar"] == {}
+
+
+def test_yuz_kiyasi_dusse_de_doku_tazelenir(kimlikli, monkeypatch, capsys):
+    """Yüz kıyaslayıcı inmezse kimlik adımı atlanır, sahnenin çizimleri yine planlanır."""
+    tmp_path, video = kimlikli
+    monkeypatch.setattr(sys.modules["otonom_kimlik"], "yuz_izi", lambda *a: 1 / 0)
+    p = _planla(tmp_path, video)[1]
+    assert p["baslar"] == {} and p["sahneler"] and "kıyaslanamıyor (ZeroDivisionError" in capsys.readouterr().out
+
+
+def test_basin_yanindaki_arka_plan_videodaki_kalir(monkeypatch):
+    """Çizim başın yanındaki gökyüzünün rengini de değiştiriyordu: başın çevresinde hale, turuncu şimşek kalıyordu."""
+    from PIL import Image
+    ham = np.full((416, 240, 3), (40, 70, 120), np.uint8) + np.random.default_rng(3).integers(0, 9, (416, 240, 3), np.uint8)
+    b = _yuz(80, 120, en=60)
+    x, y, k = (round(v) for v in d._bas_kutusu(b, 240, 416))
+    yeni, merkez = ham.copy(), (110, 159)
+    yeni[:, 145:] = (170, 120, 70)                            # başın sağındaki gök turuncu çizildi
+    for resim, ten in ((ham, (120, 90, 80)), (yeni, (180, 140, 120))):
+        cv2.ellipse(resim, merkez, (30, 42), 0, 0, 360, ten, -1)
+    monkeypatch.setattr(d, "yaridan_ciz", lambda boru, kod, n, *a, **kw: Image.fromarray(yeni[y:y + k, x:x + k]).resize((n, n)))
+    monkeypatch.setattr(d, "_ten_isigi", lambda *a: np.ones(3))
+    kare, maske = d._bas_ciz(None, "cpu", Image.fromarray(ham), Image.fromarray(ham), [[0, 0.96, *b[:14]]], [(None, None)])
+    fark = np.abs(np.asarray(kare, int) - ham).max(2)
+    assert fark[merkez[1], merkez[0]] > 40 and fark[159, 148:160].max() <= 2 and maske[..., 0][merkez[1], merkez[0]] == 1
+
+
+def test_kimlik_modulu_runpod_klasorunden_bulunur():
+    """Üretimde bu dosya video/runpod içinden koşar; video/ yolda değilken de yüz kıyası bulunmalı."""
+    yol = str(Path(d.__file__).parent)
+    kod = f"import sys; sys.path.insert(0, {yol!r}); import doku_tazele as d; print(d._kimlik().__name__)"
+    s = subprocess.run([sys.executable, "-c", kod], capture_output=True, text=True, cwd="/", env={**os.environ, "PYTHONPATH": ""})
+    assert s.stdout.strip() == "otonom_kimlik", s.stderr
+
+
+@pytest.mark.parametrize("tarif,sakalsiz", [
+    ("A fourteen-year-old boy with brown hair", True), ("A 72-year-old grandmother with a headscarf", True), ("A clean-shaven man in his forties", True),
+    ("A 45-year-old fisherman with a salt-and-pepper beard. His daughter waits.", False), ("A twenty-seven-year-old man with black hair", False),
+    ("A 35-year-old man with short black hair", False), ("A young courier with stubble, her brother", False), ("", False)])
+def test_sakalsiz_kisiye_teni_ayrica_soylenir(kimlikli, monkeypatch, tarif, sakalsiz):
+    """Karanlıkta kalan çeneye sakal kılı çiziliyordu; sakalı olabilecek adamın metni değişmez."""
+    tmp_path, video = kimlikli
+    kayit = json.loads((tmp_path / "kareler.json").read_text())
+    kayit["yuzler"][0]["tarif"] = tarif
+    (tmp_path / "kareler.json").write_text(json.dumps(kayit))
+    p = _planla(tmp_path, video)[1]
+    assert p["baslar"] and d._bas_metinleri(p) == [d.METIN_SAKALSIZ if sakalsiz else d.METIN_BAS] and d._bas_metinleri(p | {"baslar": {}}) == []
+    assert d.METIN_SAKALSIZ != d.METIN_BAS
+
+
+def test_iki_kisiden_yalniz_tutan_basi_kullanilir(plan, monkeypatch):
+    """Aynı karedeki iki baş ayrı ayrı çizilir ve ayrı ayrı yargılanır: birinin çizimi tutmayınca ötekinin yüzü yine portresine döner."""
+    from PIL import Image
+    klasor, _, sahneler = plan
+    _ciz(klasor, sahneler, [*_sahne(9, 3, ince=True), *_sahne(6, 0, ince=True)])
+    istenen = []
+
+    def yari(boru, kod, n, cihaz, resimler, gurultu, tut):
+        istenen.append((kod, gurultu))
+        return Image.new("RGB", (n, n), {"a": (250, 250, 250), "b": (5, 5, 5)}[kod])
+    monkeypatch.setattr(d, "yaridan_ciz", yari)
+    monkeypatch.setattr(d, "_ten_isigi", lambda *a: np.ones(3))
+    portreler = [(Image.new("RGB", (64, 64)), x) for x in "ab"]
+    sol, sag = (list(_yuz(x, 120, en=30))[:14] for x in (30, 170))
+    o, g = (Image.open(klasor / f"{x}_9.png").convert("RGB") for x in "og")
+    b, m = d._bas_ciz(None, "cpu", o, g, [[1, 0.85, *sol], [0, 0.96, *sag]], portreler)
+    assert sorted(istenen) == [("a", 0.96), ("b", 0.85)] and m.shape == (H, W, 3) and not (m[..., 0] * m[..., 1]).any() and not m[..., 2].any()
+    b.save(klasor / "b_9.png")
+    Image.fromarray((m * 255).round().astype(np.uint8)).save(klasor / "m_9.png")
+    monkeypatch.setattr(d.Doku, "_baslari_sec", lambda *a: ({9: [1]}, 1))
+    y, bas = d.Doku(str(klasor), lambda t: t)._cizim(9, "cpu")
+    y, orta = y[0].mean(0).numpy() * 255, int(120 + 0.5 * sol[3])
+    assert y[orta, 185] > 200 and np.abs(y - np.asarray(o.convert("L"), np.float32))[orta, 40:50].max() < 25
+    assert bas[1][0, 0, orta, 185] > 0.9 and bas[1][0, 0, orta, 45] == 0

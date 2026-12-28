@@ -97,6 +97,17 @@ def test_goruntusu_degisen_cikti_agir_sayilir(video, boz):
     assert derece == 2 and ("başka" in olcum and "sn (" in olcum), olcum
 
 
+def test_kimligi_duzelen_bas_renk_sapmasi_sayilmaz(video):
+    """Koyu saç portredeki kır saça dönünce başın yeri değişir; yalnız o yer serbesttir, başka yerdeki sapma yine yakalanır."""
+    yer, kaynak, saglam = video
+    c, bas = saglam.copy(), {i: [(0.25, 0.3, 0.6, 0.6)] for i in range(KARE)}
+    c[:, 90:140, 45:80] = np.clip(c[:, 90:140, 45:80] + 60, 0, 255)
+    yol = _yaz(c, yer / "bas.mp4", 60, "432:768")
+    assert bd.denetle(kaynak, yol, 24.0, 60)[0] == 2 and bd.denetle(kaynak, yol, 24.0, 60, serbest=bas)[0] == 0
+    c[30, 200:240, 40:80] = 0, 255, 0
+    assert bd.denetle(kaynak, _yaz(c, yer / "bas2.mp4", 60, "432:768"), 24.0, 60, serbest=bas)[0] == 2
+
+
 def test_bulanik_ve_gurultulu_cikti_ayrinti_sayilir(video):
     c = video[2]
     bulanik = sum(np.roll(c, (y, x), (1, 2)) for y in range(-2, 3) for x in range(-2, 3)) / 25
