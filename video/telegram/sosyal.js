@@ -13,7 +13,7 @@ import { kanalJetonu } from "./sosyal_youtube.js";
 import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
 
 const ISTEM = "🔑 Buffer anahtarını yapıştır";
-const ISTEM_SN = 1800;
+const ISTEM_SN = 86400; // üyelik, e-posta onayı ve hesap bağlama araya girer
 const GUNLER = [[1, "Pzt"], [2, "Sal"], [3, "Çar"], [4, "Per"], [5, "Cum"], [6, "Cmt"], [0, "Paz"]];
 const KANALLAR = "https://publish.buffer.com/settings/channels";
 const ANAHTAR_SAYFASI = "https://publish.buffer.com/settings/api";
@@ -53,6 +53,9 @@ const TARIF = {
   instagram: ["Instagram'a giriş yap. Hesabın <b>profesyonel</b> olmalı (İşletme ya da İçerik üretici, ücretsiz): Instagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç.", "Instagram, kişisel hesaplara dışarıdan otomatik yüklemeye izin vermez."],
 };
 
+/** Bundan sonra yazılan anahtar, düğmeye basılmadan ve yanıtlanmadan gelse de tanınır: sohbete, yapay zekâya düşmez. */
+const anahtarBekle = (o) => o.env.CHAT_MEMORY.put("sosyal_istem", "1", { expirationTtl: ISTEM_SN });
+
 async function baglaEkrani(o, platform) {
   if (platform === "youtube") return youtubeBagla(o, true);
   const { baglantilar } = await hesapOku(o);
@@ -64,7 +67,8 @@ async function baglaEkrani(o, platform) {
     ]);
   }
   const [bagla, neden] = TARIF[platform];
-  const { ad, simge } = PLATFORMLAR[platform];
+  if (!baglantilar.length) await anahtarBekle(o);
+  const { ad } = PLATFORMLAR[platform];
   const hesapla = `Hesaplar sayfasında <b>${ad}</b>'ı seçip <b>Connect</b>'e bas. ${bagla}`;
   const adimlar = baglantilar.length
     ? [hesapla, "Buraya dönüp <b>Bağladım, Bul</b>'a bas."]
@@ -76,7 +80,7 @@ async function baglaEkrani(o, platform) {
       ];
   await ciz(
     o,
-    [`${simge} <b>${ad.toUpperCase()} BAĞLA</b>`, "", ...adimlar.map((a, i) => `<b>${i + 1}.</b> ${a}`), "", `<i>${neden}</i>`],
+    [`🔑 <b>${ad.toUpperCase()} BAĞLA</b>`, "", ...adimlar.map((a, i) => `<b>${i + 1}.</b> ${a}`), "", `<i>${neden}</i>`],
     [
       baglantilar.length ? null : [git("1️⃣ Buffer'a Üye Ol", "https://login.buffer.com/signup")],
       [git(baglantilar.length ? "1️⃣ Hesaplar Sayfası" : "2️⃣ Hesaplar Sayfası", KANALLAR), baglantilar.length ? null : git("3️⃣ Anahtar Sayfası", ANAHTAR_SAYFASI)].filter(Boolean),
@@ -87,7 +91,7 @@ async function baglaEkrani(o, platform) {
 }
 
 async function anahtarIste(o) {
-  await o.env.CHAT_MEMORY.put("sosyal_istem", "1", { expirationTtl: ISTEM_SN });
+  await anahtarBekle(o);
   await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", {
     chat_id: o.chatId,
     text: `${ISTEM}\nAnahtarı kopyalayıp buraya gönder. Dener, çalışıyorsa şifreleyip saklarım ve mesajını silerim.`,
@@ -213,7 +217,8 @@ export async function sosyalYaniti(o, istem, metin, mesajNo) {
   const anahtar = metin.trim();
   // Mert anahtarı almak için tarayıcıya gidip dönünce Telegram'ın yanıt kutusu kapanmış olabilir: istemden sonra gelen tek parça uzun yazı da anahtardır.
   const yanitMi = String(istem || "").startsWith(ISTEM) && !anahtar.startsWith("/");
-  if (!yanitMi && !(/^[\w.~+/=-]{20,}$/.test(anahtar) && /\d/.test(anahtar) && !anahtar.startsWith("/") && (await o.env.CHAT_MEMORY.get("sosyal_istem")))) return false;
+  const benziyor = /^[\w.~+/=-]{20,}$/.test(anahtar) && /\d/.test(anahtar) && !anahtar.startsWith("/");
+  if (!yanitMi && !(benziyor && (anahtar.startsWith("buf_") || (await o.env.CHAT_MEMORY.get("sosyal_istem"))))) return false;
   const silindi = (await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "deleteMessage", { chat_id: o.chatId, message_id: mesajNo }))?.ok;
   const uyari = silindi ? "" : "\n🧹 Mesajını silemedim, içinde anahtar olduğu için sen sil.";
   try {

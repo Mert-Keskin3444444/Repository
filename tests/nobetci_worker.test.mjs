@@ -136,11 +136,12 @@ test("YouTube Telegram'dan yeniden bağlanır: adres yapıştırılır, yeni otu
   const adres = new URL(tuslar(b.son()).find((d) => d.url).url);
   assert.equal(adres.searchParams.get("redirect_uri"), "http://127.0.0.1:8765/");
   assert.equal(adres.searchParams.get("access_type"), "offline");
+  assert.deepEqual(adres.searchParams.get("scope").split(" ").map((x) => x.split("/").at(-1)), ["youtube.force-ssl", "youtube.readonly", "yt-analytics.readonly"]);
   const durum = adres.searchParams.get("state");
   await b.yaz(`http://127.0.0.1:8765/?state=baskasi&code=4/abc&scope=x`);
   assert.match(b.son().text, /BAĞLANMADI/);
   await b.yaz(`http://127.0.0.1:8765/?state=${durum}&code=4%2Fabc&scope=x`);
-  assert.match(b.son().text, /YOUTUBE BAĞLANDI[\s\S]*Pıt &lt;Kanalı&gt;[\s\S]*7 gün sonra/);
+  assert.match(b.son().text, /YOUTUBE BAĞLANDI[\s\S]*Pıt &lt;Kanalı&gt;[\s\S]*izlenme süresi okunamaz[\s\S]*7 gün sonra/); // rapor izni verilmese de bağlanır
   const istek = b.kayit.jeton.find((f) => f.grant_type === "authorization_code");
   assert.equal(istek.code, "4/abc");
   const { createHash } = await import("node:crypto");

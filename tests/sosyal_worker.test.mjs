@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { sifrele } from "../video/telegram/anahtar.js";
+import { gizliMi, sifrele } from "../video/telegram/anahtar.js";
 import { gonderi } from "../video/telegram/sosyal_yayin.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
@@ -86,6 +86,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, simdi 
         if (durum.ret) return j({ data: { createPost: { message: durum.ret } } });
         const g = { id: `g${kayit.gonderiler.length + 1}`, status: "scheduled", text: v.girdi.text, dueAt: v.girdi.dueAt || null, externalLink: null, error: null, createdAt: new Date(saat.t).toISOString(), girdi: v.girdi };
         kayit.gonderiler.push(g);
+        if (durum.http502) { durum.http502 = false; return new Response("bad gateway", { status: 502 }); }
         if (durum.yanitKaybolur) { durum.yanitKaybolur = false; throw new Error("fetch failed"); }
         return j({ data: { createPost: { post: g } } });
       }
@@ -192,16 +193,24 @@ test("hesap bağlama: adımlar düğmeyle ilerler, anahtar şifreli saklanır, m
   assert.equal(a.json("sosyal_hesap").hesaplar.length, 3);
 });
 
-test("Buffer'dan dönünce yanıt kutusu kapanmış olsa da anahtar tanınır; istem yokken uzun sözcük sohbettir", async (t) => {
-  const a = kur();
+test("adımları okuyup Buffer'dan dönen Mert anahtarı düğmeye basmadan, yanıtlamadan yapıştırsa da tanınır; istem yokken uzun sözcük sohbettir", async (t) => {
+  const on_eksiz = ANAHTAR.replace("buf_", "Zx9");
+  const a = kur({ buffer: { yeniAnahtar: on_eksiz } });
   saatli(t, a);
+  await a.yaz(on_eksiz);
+  assert.equal(a.json("sosyal_hesap"), null);
   await a.dokun("/sosyal bagla instagram");
   assert.match(a.son().text, /profesyonel/);
-  await a.yaz(ANAHTAR);
-  assert.equal(a.json("sosyal_hesap"), null);
-  await a.dokun("+/sosyal anahtar");
-  await a.yaz(ANAHTAR);
+  const adimlar = a.son().text;
+  await a.yaz(on_eksiz);
   assert.equal(a.json("sosyal_hesap").hesaplar.length, 3);
+  assert.ok(![...a.depo].some(([, d]) => String(d.v).includes(on_eksiz)), "anahtar sohbet geçmişine düşmez");
+  assert.ok(gizliMi(on_eksiz, adimlar.replace(/<[^>]+>/g, "")), "adımlara yanıt verilirse de yazara verilmez");
+  assert.ok(gizliMi(ANAHTAR, "Ana ekran"));
+  const b = kur();
+  saatli(t, b);
+  await b.yaz(ANAHTAR);
+  assert.equal(b.json("sosyal_hesap").hesaplar.length, 3, "Buffer ön ekli anahtar her zaman tanınır");
 });
 
 test("yanlış anahtar ve hesapsız Buffer anlaşılır biçimde söylenir", async (t) => {
@@ -306,14 +315,34 @@ test("kendi günü ve saati olan hesapta videolar sırayla dizilir, Buffer'a tam
 });
 
 test("Buffer'ın yanıtı kaybolursa gönderi önce aranır, ikinci kez kurulmaz", async (t) => {
-  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1), buffer: { yanitKaybolur: true } });
-  await a.birak();
-  assert.equal(a.kayit.gonderiler.length, 1);
-  assert.equal(a.isler()[0].durum, "planli");
-  a.saat.t += 15 * DK;
-  await a.zaman();
-  assert.equal(a.kayit.gonderiler.length, 1);
-  assert.deepEqual([a.isler()[0].durum, a.isler()[0].gonderi], ["gonderildi", "g1"]);
+  for (const kusur of ["yanitKaybolur", "http502"]) {
+    const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1), buffer: { [kusur]: true } });
+    await a.birak();
+    assert.equal(a.kayit.gonderiler.length, 1);
+    assert.equal(a.isler()[0].durum, "planli");
+    a.saat.t += 15 * DK;
+    await a.zaman();
+    assert.equal(a.kayit.gonderiler.length, 1, kusur);
+    assert.deepEqual([a.isler()[0].durum, a.isler()[0].gonderi], ["gonderildi", "g1"]);
+    t.mock.restoreAll();
+  }
+});
+
+test("Buffer iki saat susarsa haber verilir; Şimdi Paylaş ya da Yeniden Dene ikinci gönderi kurmaz, durumu sorar", async (t) => {
+  for (const komut of ["/sosyal paylas is1", "/sosyal paylas is1 h1", "/sosyal dene is1"]) {
+    const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1) });
+    await a.birak();
+    a.saat.t += 150 * DK;
+    await a.zaman();
+    assert.equal(a.isler()[0].durum, "hata");
+    await a.dokun(komut);
+    assert.deepEqual([a.isler()[0].durum, a.kayit.gonderiler.length], ["gonderildi", 1], komut);
+    a.durum.sonuc = { status: "sent", externalLink: "https://tiktok.com/@m/1" };
+    a.saat.t += 15 * DK;
+    await a.zaman();
+    assert.deepEqual([a.isler()[0].durum, a.kayit.gonderiler.length], ["yayinda", 1], komut);
+    t.mock.restoreAll();
+  }
 });
 
 test("videoyu işlemesi süren Buffer beklenir, yoğunsa söylediği süre kadar durulur", async (t) => {

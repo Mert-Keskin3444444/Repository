@@ -90,15 +90,22 @@ export function gonderi(platform, meta) {
 }
 
 // ───────── İş açma ─────────
+/** Düşen işi yeniden yola sokar. Susan işin (suskun) gönderisi platformda durur: yeniden kurulmaz, yalnız durumu sorulur. */
+const dirilt = (i) => Object.assign(i, { durum: i.suskun ? "gonderildi" : "planli", ts: Math.max(i.ts, Date.now()), deneme: 0, sonra: 0, hata: "", anahtar: false, suskun: false });
+
 /** Videoya seçilen hesaplar için iş açar; biten ya da duran işi yeniden başlatır, süreni bırakır. */
 async function isAc(o, v, hesaplar, durum, hemen = false) {
   const isler = await isOku(o);
   for (const h of hesaplar) {
     const eski = isler.find((i) => i.v === v && i.h === h.id);
     if (eski && (["gonderildi", "yayinda"].includes(eski.durum) || (eski.durum === "planli" && !hemen) || (eski.kilit || 0) > Date.now() - KILIT_MS)) continue;
+    if (eski?.suskun) {
+      dirilt(eski);
+      continue;
+    }
     if (eski) isler.splice(isler.indexOf(eski), 1);
     // Kopyası Buffer'a ulaşmış iş yeniden denenirken video ikinci kez yüklenmez.
-    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler)) : 0, deneme: 0, ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, kuruluyor: eski.kuruluyor, oturum: eski.oturum } : {}) });
+    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler)) : 0, deneme: 0, ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, kuruluyor: eski.kuruluyor, yazi: eski.yazi, oturum: eski.oturum } : {}) });
   }
   await isYaz(o, isler);
 }
@@ -158,19 +165,14 @@ async function yukle(o, is, hesap, anahtar) {
     await guncelle(o, is.id, { hazir: true });
   }
   const { video, ...girdi } = gonderi(hesap.platform, meta);
-  // Önceki kurma isteğinin yanıtı kaybolduysa gönderi Buffer'da duruyor olabilir: ikincisi kurulmadan önce bakılır.
-  let g = is.kuruluyor ? await gonderiAra(anahtar, hesap.org, hesap.kanal, girdi.text, is.kuruluyor) : null;
+  // Önceki kurma isteği hata verdiyse de gönderi Buffer'da duruyor olabilir (kaybolan yanıt, HTTP 502): ikincisi kurulmadan önce bakılır.
+  let g = is.kuruluyor ? await gonderiAra(anahtar, hesap.org, hesap.kanal, is.yazi, is.kuruluyor) : null;
   if (!g) {
-    await guncelle(o, is.id, { kuruluyor: Date.now() });
+    await guncelle(o, is.id, { kuruluyor: is.kuruluyor || Date.now(), yazi: girdi.text });
     const planli = is.ts > Date.now() + 90000;
-    try {
-      g = await gonderiKur(anahtar, { ...girdi, channelId: hesap.kanal, schedulingType: "automatic", mode: planli ? "customScheduled" : "shareNow", ...(planli ? { dueAt: new Date(is.ts).toISOString() } : {}), assets: [{ video: { id: is.medya, ...video } }] });
-    } catch (h) {
-      if (h instanceof YuklemeHatasi) await guncelle(o, is.id, { kuruluyor: 0 }); // Buffer yanıt verdi: gönderi kurulmadı
-      throw h;
-    }
+    g = await gonderiKur(anahtar, { ...girdi, channelId: hesap.kanal, schedulingType: "automatic", mode: planli ? "customScheduled" : "shareNow", ...(planli ? { dueAt: new Date(is.ts).toISOString() } : {}), assets: [{ video: { id: is.medya, ...video } }] });
   }
-  return { durum: "gonderildi", gonderi: g.id, kuruluyor: 0, deneme: 0, hata: "", ts: Math.max(is.ts, Date.now()) };
+  return { durum: "gonderildi", gonderi: g.id, kuruluyor: 0, yazi: "", deneme: 0, hata: "", ts: Math.max(is.ts, Date.now()) };
 }
 
 async function sor(is, anahtar) {
@@ -334,6 +336,6 @@ export async function vazgec(o, v) {
 /** Düşen işler yeniden sıraya girer. v boşsa bu hesapların anahtar yüzünden düşenleri: anahtar yenilenince kendiliğinden sürer. */
 export async function yenidenDene(o, v = "", hesaplar = []) {
   const isler = await isOku(o);
-  for (const i of isler) if (i.durum === "hata" && (v ? i.v === v : i.anahtar && hesaplar.some((h) => h.id === i.h))) Object.assign(i, { durum: i.suskun ? "gonderildi" : "planli", ts: Math.max(i.ts, Date.now()), deneme: 0, sonra: 0, hata: "", anahtar: false, suskun: false });
+  for (const i of isler) if (i.durum === "hata" && (v ? i.v === v : i.anahtar && hesaplar.some((h) => h.id === i.h))) dirilt(i);
   await isYaz(o, isler);
 }
