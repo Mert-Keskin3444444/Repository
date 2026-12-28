@@ -93,7 +93,7 @@ def test_gorunebilecek_baska_kisi_varsa_sayi_sorulmaz(bas, ozel):
     *((f"{x} with a soot-streaked face. {DUNYA}.", "He runs along the wall.") for x in (
         "A young surgeon", "An old wizard", "A tired policeman", "A 40-year-old photographer"))])
 def test_tek_kahramanda_sayi_sorulur(bas, ozel):
-    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum", "yas"}
+    assert {"kisi", "el", "ayak"} <= set(_turler(bas, ozel)) and {"kisi", "el", "ayak"} == {t for t, *_ in d.ana_sorulari(bas)} - {"gorunum", "yas", "orta"}
 
 
 @pytest.mark.parametrize("bas", ["A Viking longship with a red sail", "An old oak tree 300 years old", "A tiny dragon, 300 years old, with green scales",
@@ -733,7 +733,7 @@ def test_kurulum_surumu_koddan_alir():
     ("A man in his late 20s, athletic build, short messy dark hair", "younger than 35"), ("A 24-year-old nurse in a white coat", "younger than 35"),
     ("the younger brother, a teenage boy, pale face, wearing a sweater", "younger than 35"), ("A young woman with red hair", "younger than 35"),
     ("A man in his late 60s, lean and weathered, with silver stubble", "older than 50"), ("An elderly watchmaker with a white mustache", "older than 50"),
-    ("An old lighthouse keeper man in a coat", "older than 50"), ("A woman in her early 40s with short hair", ""), ("A man in a grey coat", ""),
+    ("An old lighthouse keeper man in a coat", "older than 50"), ("A man in a grey coat", ""),
     ("A young mother holding her baby son", ""), ("A young fox with ginger fur", ""), ("A 300-year-old oak tree", ""), ("Two young men in red coats", ""),
     ("A man in a coat from the 20s", "")])
 def test_yas_sorusu(tarif, yas):
@@ -768,11 +768,22 @@ def test_karede_gorunmeyen_is_sorulmaz(olay, soru):
 
 @pytest.mark.parametrize("tarif, yas", [
     ("A young Turkish baker in a white apron.", "younger than 35"), ("An old lighthouse keeper with a navy coat.", "older than 50"), ("A sixty-year-old fisherman with a grey beard.", "older than 50"),
-    ("Selin, a 25-year-old woman with long black hair.", "younger than 35"), ("A boy in an old man's coat.", ""), ("A girl in the old sailor coat with brass buttons.", ""), ("A man in his 40s with a 25-year-old leather jacket.", ""),
-    ("A woman in her 50s, once a young woman of great beauty.", ""), ("The old baker's daughter, a girl with red hair.", ""), ("A man in his 30s, a photo of a young woman in his pocket.", "")])
+    ("Selin, a 25-year-old woman with long black hair.", "younger than 35"), ("A boy in an old man's coat.", ""), ("A girl in the old sailor coat with brass buttons.", ""), 
+    ("A woman in her 50s, once a young woman of great beauty.", ""), ("The old baker's daughter, a girl with red hair.", ""), ("A man in his fifties with a 25-year-old leather jacket.", "")])
 def test_yas_kahramanin_kendi_adindan_okunur(tarif, yas):
     s = d._yas_sorulari(tarif)
     assert (yas in s[0][1]) if yas else not s
+
+
+@pytest.mark.parametrize("tarif, var", [
+    ("A mountain postwoman in her thirties, sturdy, with green eyes.", True), ("A man in his 40s with a 25-year-old leather jacket.", True), ("A 35-year-old nurse in a white coat.", True),
+    ("A man in his 30s, a photo of a young woman in his pocket.", True), ("A woman in her early 40s with short hair.", True), ("A man in his late thirties, weather-worn face.", False),
+    ("A man in his forties, short grey hair.", False), ("Two women in their forties.", False), ("A cook in his fifties, round.", False)])
+def test_otuzlu_kirkli_kahraman_elliyi_gecmis_gorunmez(tarif, var):
+    """Otuzlarındaki postacı ellisinde çizildi, denetçi sormadığından bütün sahnelere öyle geçti."""
+    s = d._yas_sorulari(tarif)
+    assert s == ([("orta", d.YAS.format("older than 50"), False)] if var else [])
+    assert not var or d.onarim_metni(tarif, s[0]) == "" and d.ESIK["orta"] == 0.5
 
 
 @pytest.mark.parametrize("olay, kalan", [

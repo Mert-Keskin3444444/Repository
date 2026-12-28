@@ -141,7 +141,7 @@ _RENKLI = re.compile(rf"(?:dark|light|bright|pale|deep|striped|checkered|plaid|t
 KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
-        "gorunum": 0.40, "yas": 0.60}
+        "gorunum": 0.40, "yas": 0.60, "orta": 0.50}
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
 _BOS_AYAKKABI = re.compile(
@@ -514,8 +514,9 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
             if (insan or hayvan and tur in ("ust", "bas")) and not re.search(rf"\b{x.split()[-1]}\b", ozel, re.I)]
 
 
-# "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). Otuzlu, kırklı yaşlar sorulmaz: model
-# aradaki yaşı ayıramaz. On üç karede doğru yaşta 0,78-0,97, yanlış yaşta 0,27-0,56.
+# "In his late 20s" yazan dağcı ak sakallı ve kırk yaşında çizildi, bütün sahnelere öyle geçti (25 Aralık). On üç karede doğru yaşta 0,78-0,97,
+# yanlış yaşta 0,27-0,56. Otuzlu ve kırklı yaşlarda aradaki yaş ayırt edilemiyor ama elliyi geçmiş görünen ayrılıyor: 24 karede yaşında çizilene
+# 0,02-0,42, ellisinde görünene 0,78-0,95 (28 Aralık).
 YAS = "Does the person in this image look {} years old?"
 _ONLUK = {"twent": 20, "thirt": 30, "fort": 40, "fift": 50, "sixt": 60, "sevent": 70, "eight": 80, "ninet": 90}
 _YAZILI_YAS = re.compile(
@@ -531,6 +532,8 @@ def _yas_sorulari(kahraman: str) -> list[tuple[str, str | int, bool]]:
     if m := _YAZILI_YAS.search(kahraman):
         y = next(x for x in m.groups() if x).lower()
         yas = _ONLUK.get(y) or (int(y) if y.isdigit() else 17)
+        if 30 <= yas < 50:
+            return [] if k._YIPRANMIS.search((k._cumleler(kahraman) or [""])[0]) else [("orta", YAS.format("older than 50"), False)]
         genc, yasli = 13 <= yas < 30, yas >= 60
     else:
         # "the younger brother, a teenage boy, pale face": virgülden sonraki ikinci adı da odur
@@ -857,7 +860,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "iki", "ters"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "iki", "ters"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

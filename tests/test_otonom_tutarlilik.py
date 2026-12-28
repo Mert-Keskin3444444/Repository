@@ -1933,8 +1933,9 @@ def test_onunde_durulan_saat_dunya_tarifinde_bir_daha_sayilmaz():
 
 @pytest.mark.parametrize("metin, yeni", [
     ("A mountain postwoman in her thirties, sturdy, with green eyes. A road.", "A mountain postwoman of 32 with smooth firm skin, sturdy, with green eyes. A road."),
-    ("A lean woman in her 40s with a narrow jaw, brown eyes. A road.", "A lean woman of 42 with smooth firm skin, a narrow jaw, brown eyes. A road."),
-    ("Second character: the inspector, a thin woman in her early forties.", "Second character: the inspector, a thin woman of 41 with smooth firm skin."),
+    ("A lean woman in her 40s with a narrow jaw, brown eyes. A road.", "A lean woman of 46 with a narrow jaw, brown eyes. A road."),
+    ("Second character: the inspector, a thin woman in her early forties.", "Second character: the inspector, a thin woman of 41."),
+    ("A woman in her 30s with a narrow jaw.", "A woman of 32 with smooth firm skin, a narrow jaw."),
     ("A cook in her late thirties holding a tray, in a fur-lined coat.", "A cook of 37 with smooth firm skin holding a tray, in a fur-lined coat."),
     ("A woman in her late thirties, weather-worn face.", None), ("A woman in her forties, short grey hair.", None), ("A lean man in his thirties, tall.", None), ("A woman in her forties with a lined face.", None),
     ("A boxer in her late twenties, muscular.", None), ("A cook in his fifties, round.", None), ("A woman in her forties and her son.", None), ("A red fox runs.", None)])
