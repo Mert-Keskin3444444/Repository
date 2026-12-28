@@ -2627,7 +2627,7 @@ _KEDI = "the grey cat, a skinny grey cat with one torn ear and green eyes."
     ("He holds out the fish. The cat puts its paw on it.", _KEDI, ""),
     ("He holds the grey cat in his arms and offers it a biscuit. The cat sniffs it.", _KEDI, ""),
     ("He gives the cat a fish-shaped toy. The cat sniffs it.", _KEDI, ""),
-    ("The cat takes the fish and runs away.", _KEDI, ""),
+    ("The cat takes the fish and runs away.", _KEDI, "The cat runs away, the fish held in its mouth."),        # oturtulmaz, balık da patisinde kalmaz
 ])
 def test_uzatilan_yiyecegi_kedi_patisiyle_tutmaz(olay, ikinci, yeni):
     """Kedi ekmeği insan gibi iki koluyla tuttu, balığı koluyla aldı (28 Aralık, üç karede üç); patileri yerde otururken burnunu uzatması yazılınca çıkmadı.
@@ -2649,7 +2649,8 @@ def test_yemegi_yiyen_kahramansa_da_patisiyle_tutmaz():
 
 def test_ikinci_kus_kahramanin_isini_almaz():
     kopek, son = "A brown farm dog with a red collar. A farm yard.", "Photorealistic film."
-    assert k.kuslarin_isi(kopek, "It pulls the rope while the owl watches.", son, _YANDAKI) == "It pulls the rope while the owl watches."      # "it" köpektir
+    assert k.kuslarin_isi(kopek, "It pulls the rope while the owl watches.", son, _YANDAKI) == (             # "it" köpektir
+        "It leans back with all four paws on the ground, the rope held in its teeth, while the owl watches.")
     assert k.kuslarin_isi(_OGLAN, "It pulls the rope.", son, _YANDAKI) == f"It steps backward {_KAPALI}, the rope held in its beak."                # oğlan "it" değildir
     assert k.kuslarin_isi(_BAYKUS, "The boy smiles as the owl gently places the girl on the ledge.", son, "the girl, a girl of six.") == (
         "The boy smiles as the girl stands on the ledge beside the owl, both wings of the owl folded at its sides.")
@@ -2691,6 +2692,45 @@ def test_kusun_gagayla_isi_yalniz_gercek_kusta_ve_karede_klipte_ayni():
         assert k.kusun_isi(kahraman, "She pulls the thick rope.", "Photorealistic film.") == "She pulls the thick rope."
     penguen = "It leans forward with both flippers at its sides, the tip of its beak touching the grey pebble."
     assert k.kusun_isi("An emperor penguin with a black head. Ice.", "It pushes the grey pebble.", "Photorealistic film.") == penguen
+
+
+_TILKI, _KOPEK, _DORT = "A young red fox with thick orange fur. A snowy forest.", "the dog, a large brown dog with floppy ears.", "with all four paws on the ground"
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    # Tilki feneri ve ipi insan gibi ön patisiyle tuttu; ağzında durduğu yazılınca tutmadı (28 Aralık, gerçek çizim)
+    ("The fox holds a lit brass lantern and looks into the forest.",
+     f"The fox stands {_DORT}, a lit brass lantern hanging from its mouth by the handle, and looks into the forest."),
+    ("The fox pulls the thick rope.", f"The fox leans back {_DORT}, the thick rope held in its teeth."),
+    ("The fox picks up a small silver key from the snow.", f"The fox stands {_DORT}, a small silver key held in its mouth."),
+    ("The fox carries a folded letter across the snow.", "The fox walks across the snow, a folded letter held in its mouth."),
+    ("The fox grabs the bread and runs into the forest, its tail raised.", "The fox runs into the forest, the bread held in its mouth, its tail raised."),
+    ("It trots closer and picks up the red glove, its tail raised.", "It trots closer, the red glove held in its mouth, its tail raised."),
+    # Patisi doğal olan, ağza gitmeyen ve soyut olan işler aynen kalır
+    *((x, "") for x in ("The fox opens the lid of a small wooden box.", "The fox lifts the lid of the box.", "The fox lifts its head.", "The fox raises one paw.", "The fox holds its breath.",
+                        "The fox touches the cracked mirror.", "The fox takes a step forward.", "The fox catches the scent of smoke.", "The fox pulls a small sled up the hill.",
+                        "The fox grips the branch.", "The fox holds the key in its teeth.", "The fox holds the bone between its paws.", "The fox drops the key into the river.",
+                        "The fox snatches the bread and runs into the forest.", "The fox bites the strap of the bag and pulls it out of the snow.")),
+])
+def test_kopek_ve_tilki_esyayi_agziyla_tutar(olay, yeni):
+    son = "Photorealistic film."
+    assert k.kuslarin_isi(_TILKI, olay, son) == (yeni or olay) == k.kuslarin_isi(_TILKI, yeni or olay, son)
+    assert (yeni or olay) in k.sahne_promptu(_TILKI, f"{olay} Full-body shot, 35mm lens.", son)
+    for baska in ("A white horse with a long mane. A field.", "A brown bear with thick fur. A river.", "A humanoid fox in a coat. A room.", "Two grey wolves with yellow eyes. A forest."):
+        assert k.agzinin_isi(baska, "It holds the thick rope.", son) == "It holds the thick rope."
+    assert k.kuslarin_isi(_TILKI, olay, "Pixar style animation.") == olay
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("The dog brings the boy a red ball.", f"The dog stands beside the boy {_DORT}, a red ball held in its mouth."),
+    ("The boy smiles as the dog tugs at his sleeve.", f"The boy smiles as the dog leans back {_DORT}, his sleeve held in its teeth."),
+    ("The dog carries the boy's shoe to the old man.", "The dog walks to the old man, the boy's shoe held in its mouth."),
+    *((x, "") for x in ("The dog gives him its paw.", "The dog gives the boy a gentle nudge.", "The boy throws the stick and the dog catches it.", "The dog pulls the boy out of the water.",
+                        "The dog pulls at the leash.", "The boy holds the dog in his arms.", "The boy gives the dog a bone.", "The dog licks his hand.", "The boy pulls the rope.")),
+])
+def test_yandaki_kopek_esyayi_agziyla_tutar(olay, yeni):
+    son = "Photorealistic film."
+    assert k.kuslarin_isi(_OGLAN, olay, son, _KOPEK) == (yeni or olay) == k.kuslarin_isi(_OGLAN, yeni or olay, son, _KOPEK)
 
 
 def test_cizilen_gorunumun_adi_basa_yazilir_gercek_cekime_dokunulmaz():

@@ -235,6 +235,16 @@ def test_uzatilan_yiyecekte_patiye_bakilir():
     assert pati not in sor("The cat sleeps beside him. Full-body shot.")
 
 
+def test_agziyla_tutan_hayvanin_patisine_bakilir():
+    """Feneri insan gibi patisiyle tutan tilki (28 Aralık): çizilen cümle ve patisi sorulur; patisini doğal kullanan işte sorulmaz."""
+    tilki, son, kopek = "A young red fox with thick orange fur. A snowy forest.", "Photorealistic film.", "the dog, a large brown dog with floppy ears."
+    s = d.sahne_sorulari(tilki, "The fox holds a lit brass lantern. Full-body shot, 35mm lens.", son=son)
+    assert ("pati", d.PATI.format("fox"), False) in s and any(t == "eylem" and "hanging from its mouth" in x for t, x, _ in s)
+    assert not any(t == "pati" for t, *_ in d.sahne_sorulari(tilki, "The fox opens a small wooden box. Full-body shot, 35mm lens.", son=son))
+    s = d.sahne_sorulari("A boy of twelve in a brown vest. A street.", "The dog brings the boy a red ball. Full-body shot, 35mm lens.", kopek, son=son)
+    assert ("pati", d.PATI.format("dog"), False) in s and any(t == "eylem" and "a red ball held in its mouth" in x for t, x, _ in s)
+
+
 def test_balikta_insan_bacagi_sorulur():
     soru = ("uzuv", "Does the carp have human arms or legs?", False)
     bas = "A red and white koi carp with long whiskers. A clear garden pond in autumn."
