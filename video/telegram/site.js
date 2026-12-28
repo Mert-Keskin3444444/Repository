@@ -17,6 +17,7 @@ import { vitrinYaniti } from "./vitrin.js";
 import { imzaYaniti } from "./gorunum.js";
 import { otopilotYaniti } from "./otopilot.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
+import { telaffuzYaniti } from "./telaffuz.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
 import { yorumYaniti } from "./yorum.js";
 import { ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
@@ -50,7 +51,7 @@ const ARAC = [
   "/gunler", "/gunler (ac|kapat)", "/gunler fikir [\\w-]{1,24}",
   "/foto", "/foto video", `/foto (ac|ad|konu|sil|yap|al) ${KIMLIK}`, `/foto sil ${KIMLIK} evet`, `/foto yap ${KIMLIK} [a-z]{1,20}`,
   "/tanitim", `/tanitim (ac|yap|bilgi|sil) ${KIMLIK}`, `/tanitim sil ${KIMLIK} evet`, `/tanitim reklam ${KIMLIK} (evet|hayir)`,
-  "/sesim", "/sesim kapat", "/sesim (ses|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan)", "/takvim", "/takvim ac",
+  "/sesim", "/sesim kapat", "/telaffuz", "/telaffuz ekle", "/telaffuz sil \\d{1,2}", "/sesim (ses|ac) [a-z\\d]{1,12}", "/imza", "/imza (yaz|yok|varsayilan)", "/takvim", "/takvim ac",
   "/sosyal", "/sosyal (yenile|videolar|sonuc)", `/sosyal hesap ${KIMLIK}`, `/sosyal (ac|plan) ${KIMLIK} [01]`, `/sosyal dil ${KIMLIK} (en|tr)`, `/sosyal gun ${KIMLIK} [0-6]`,
   `/sosyal saat ${KIMLIK} \\d{1,2}`,
   "/ceviri", "/ceviri son", `/ceviri ${VIDEO}`, "/ceviri oto (ac|kapat)", "/listeler", "/listeler (ac|kapat)",
@@ -348,7 +349,7 @@ async function istemYaniti(o, istem, yazi) {
 }
 async function yanitla(o, istem, yazi) {
   const yeni = { ...o, messageId: null };
-  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, yorumYaniti]) if (await f(yeni, istem, yazi)) return true;
+  for (const f of [otopilotYaniti, imzaYaniti, fotoYaniti, tanitimYaniti, vitrinYaniti, yorumYaniti, telaffuzYaniti]) if (await f(yeni, istem, yazi)) return true;
   return istem.startsWith(FIKIR_ISTEMI) && fikirYaniti(yeni, { text: istem, from: { is_bot: true } }, yazi);
 }
 async function istemYaz(o, { istem, yazi }) {

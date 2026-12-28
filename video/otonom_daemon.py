@@ -74,6 +74,7 @@ def fetch_queue() -> dict:
     veri = _http_json(f"{WORKER_BASE}/kuyruk_api", headers={"x-mert-key": RUNPOD_API_KEY}, timeout=60)
     if veri.get("yt_jeton"):        # Mert YouTube'u pod açıkken yeniden bağladı: yükleme yeni oturumla yapılır
         os.environ["YOUTUBE_REFRESH_TOKEN"] = str(veri["yt_jeton"])
+    os.environ["MERT_OKUNUS"] = json.dumps(veri.get("okunus") or [])        # okuyan ve altyazıyı hizalayan adımlar bunu bilir (runpod/tts.py)
     return veri
 
 
@@ -478,7 +479,7 @@ def process_job(job: dict, yt_mode: str, dil: str = "") -> None:
                            anlatici=str(job.get("anlatici") or ""), tarz=str(job.get("tarz") or ""),
                            altyazi=str(job.get("altyazi") or "oto"), kapak=metin["kapak"], dizi=job.get("dizi") or dizi,
                            ara_cekimler=job.get("ara_cekimler"), kurgu=str(job.get("kurgu") or ""), konusanlar=job.get("konusanlar"), imza=job.get("imza"),
-                           anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses, foto=foto,
+                           anlatici_cins=str(job.get("anlatici_cins") or ""), anlatici_kayit=kendi_ses, foto=foto, muzik=str(job.get("muzik") or ""),
                            kurgu_kalsin=otonom_dil.istenir(dil, job))
         kurgu = sonuc.get("kurgu")
         sonuc["notlar"] += [x for x in (ses_uyarisi, foto_uyarisi) if x]

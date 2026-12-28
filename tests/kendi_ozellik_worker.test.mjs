@@ -19,6 +19,7 @@ const KOTU = `export default {
   komut: "/kotu", ad: "Kötü", aciklama: "Sınırları zorlar", surekli: true,
   async ekran(b, [ne]) {
     if (ne === "pod") b.ekranDugmesi("Başlat", "/uret_baslat");
+    if (ne === "elle") return b.goster(["x"], [[{ text: "Başlat", callback_data: ["/uret", "baslat"].join("_") }]]);
     if (ne === "uzun") b.dugme("x", "x".repeat(70));
     if (ne === "buyuk") await b.sakla("x".repeat(30000));
     if (ne === "cok") for (let i = 0; i < 12; i++) await b.bildir(["mesaj " + i]);
@@ -119,7 +120,7 @@ test("bozuk özellik ötekileri ve zamanlayıcıyı durdurmaz; hatası deftere g
 });
 
 test("özelliğin eli kısadır: iş yaptıran düğme, uzun düğme, büyük kayıt ve mesaj yağmuru geçmez", async () => {
-  for (const ne of ["pod", "uzun", "buyuk"]) assert.match(await dokun(`/kotu ${ne}`), /^Hata:/, ne);
+  for (const ne of ["pod", "elle", "uzun", "buyuk"]) assert.match(await dokun(`/kotu ${ne}`), /^Hata:/, ne);
   await dokun("/kotu cok");
   assert.equal(tg.filter((m) => /mesaj \d/.test(m.text)).length, 8);
   // Yeni bir yetenek eklenirken burası bilerek değiştirilir: anahtar, env ve başka kayıt özelliğe verilmez.

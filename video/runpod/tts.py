@@ -15,6 +15,7 @@ Ayrıntılar ve araştırma: SES_KLONLAMA.md
   seslendir --ses mert --text "Karşılaştırma cümlesi." --karsilastir         # üç motoru yan yana dinleyin
 """
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -216,9 +217,30 @@ def _ekle(sayi: str, ek: str) -> str:
     return (sayi[:-1] + "d" if sayi.endswith("dört") and ek[:1] in tuple("aeıioöuü") else sayi) + ek
 
 
+def _harfi(h: str) -> str:
+    """Türkçede büyüğü küçüğü bir: i/İ, ı/I ("New York", "NEW YORK")."""
+    es = {"i": "iİI", "İ": "iİI", "I": "ıIi", "ı": "ıI"}.get(h) or {h, h.lower(), h.upper()}
+    return "(?:" + "|".join(map(re.escape, sorted(es))) + ")"
+
+
+def okunuslari_uygula(t: str) -> str:
+    """Mert'in okunuş defteri (bot /telaffuz): MERT_OKUNUS = [[yazılışı, okunuşu]]. Kesmeli ek kalır (Shakespeare'in -> Şekspir'in);
+    beş harften uzun kelimeye bitişik küçük harfli ek de (pizzayı -> pitsayı). Uzun yazılış önce: "New York" "York"tan."""
+    try:
+        defter = [(str(a), str(b)) for a, b in json.loads(os.environ.get("MERT_OKUNUS") or "[]") if a and b]
+    except (ValueError, TypeError):
+        return t
+    if not defter:
+        return t
+    defter.sort(key=lambda x: -len(x[0]))
+    ekli, eksiz = r"(?=[a-zçğıöşü]{0,6}(?!\w))", r"(?!\w)"
+    desen = "|".join("(" + "".join(map(_harfi, a)) + ")" + (ekli if len(a) >= 5 else eksiz) for a, _ in defter)
+    return re.sub(rf"(?<!\w)(?:{desen})", lambda m: defter[m.lastindex - 1][1], t)
+
+
 def metni_hazirla(t: str) -> str:
     """Rakamları Türkçe okunuşa çevirir; sayıya bitişik ek korunur: 2026'da -> iki bin yirmi altıda."""
-    t = t.replace("\u2019", "'")
+    t = okunuslari_uygula(t.replace("\u2019", "'"))
     t = _ROMA_SAYI.sub(_roma_oku, t)
     for desen, okunus in _NOKTALI:
         t = desen.sub(okunus, t)
