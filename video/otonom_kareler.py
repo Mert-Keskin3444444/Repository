@@ -1087,6 +1087,10 @@ _KUSUN_ISI = re.compile(
 _TUNEK = re.compile(r"\b(?:branch|bark|trunk|ledge|edge|rock|stone|cliff|rail|railing|fence|beam|girder|roof|perch|wall|post|pole|mast|wire|cable|ground)\s*$", re.I)     # pençeyle tutunulan yer
 _IPLE = re.compile(r"\b(sled|sledge|sleigh|toboggan|cart|wagon|wheelbarrow|boat|rowboat|raft|canoe|crate|trunk|barrel|log|suitcase)\s*$", re.I)     # gagaya sığmaz: kızak hiç çizilmedi
 _YOKUS = re.compile(r"\s*(?:up|down|into|through)\s+(?:the|a|an|its)\s+(?:[\w-]+\s+){0,2}?(?:hill|slope|path|road|street|trail|ramp|stairs?|steps|staircase|beach|bank|dune|mountain|snow|forest|woods)\b", re.I)
+# "The tip of its beak touching his shoulder": baykuş dört karenin ikisinde oğlanın elini tüylü bir elle tuttu; başını omzuna koyunca çıkmadı (28 Aralık).
+_KISININ = re.compile(r"(?P<kim>his|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+(?=['’]s))(?:['’]s)?\s+(?:(?!and\b)[\w-]+\s+)?(?:(?P<ust>shoulder|arm|hand|knee|lap|back)|cheek|face|head|forehead|hair|chest|neck)$", re.I)
+_OMZUNA = re.compile(r"\b(?:touch(?:es|ing)|tap(?:s|ping)|strok(?:es|ing))\s+(?P<kim>him|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+on\s+(?:the|his|her)\s+"
+                     r"(?P<yer>(?:left\s+|right\s+)?(?:shoulder|arm|hand|knee|back|cheek|face|head|forehead|chest|neck))\b", re.I)
 _SOYUT = re.compile(r"\b(?:gaze|breath|attention|balance|pose|position|alarm|cry|call|silence|moment|line|scent|ground|floor|earth|air|sky|horizon|light|sunlight|moonlight|shadows?|wind|mist|pace|speed|chase|watch|song|tune|weight|promise|secret|hope|courage|"
                     r"fog|snow|water|dust|flight)\s*$", re.I)                      # "holds the pose", "touches the ground": gagaya bir şey konmaz
 _BASKA_OZNE = re.compile(r";|,?\s+(?:(?:while|as|when|until|because|so|where|who|which|that)\b|and\s+(?:the|an?|his|her|its|he|she|they|it)\b)", re.I)
@@ -1118,6 +1122,8 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool) -> st
     isi = {"dokun": f"the tip of its beak touching {nesne}{kalan}", "tut": f"{agizda}{kalan}",
            "cek": f"{agizda}{kalan}", "it": f"the tip of its beak touching {nesne}{f' as it slides{kalan}' if kalan else ''}",
            "koy": f"laying {nesne}{kalan} with its beak"}[tur]
+    if kisi := tur == "dokun" and not kalan and _KISININ.match(nesne):
+        isi = f"its head {'lowered onto' if kisi['ust'] else 'resting against'} {nesne}"
     if yari:                                                                # alnını dayayınca ön ayak, kapının kenarını gagasına alınca kol çıktı
         isi = f"its feathered shoulder against {nesne}, {yari}"
     ile, ek = (f" with {kapali}", f", {kapali}") if kapali else ("", "")
@@ -1135,6 +1141,8 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool) -> st
         return f"{once}bends down{ile} and lays {nesne}{kalan} with its beak"
     if yari:
         return f"{once}leans its feathered shoulder against {nesne}{ile}, {yari}"
+    if kisi and not kendi:
+        return f"{once}stands beside {dict(his='him', her='her').get(kisi['kim'].lower(), kisi['kim'])}{ile}, {isi}"
     return f"{once}{egilir}, {isi}"
 
 
@@ -1160,6 +1168,9 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
         sinir = m.start() if (m := _BASKA_OZNE.search(c)) else len(c)
         ilk = _KENDI_KANADI.sub(f"keeps {kapali}", c[:sinir], count=1)
         kendi = ilk != c[:sinir]
+        if m := _OMZUNA.search(ilk):                                        # "taps him on the shoulder"
+            kimin = {"him": "his", "her": "her"}.get(m["kim"].lower(), f"{m['kim']}'s")
+            ilk = f"{ilk[:m.start('kim')]}{kimin} {m['yer']}{ilk[m.end():]}"
         kisi = (m := _KUS_KISIYI.search(ilk)) and (f"the {_ad(ikinci)}" if m["kim"].lower() in ("him", "her") and _insan(ikinci) else m["kim"] if _insan(m["kim"]) else "")
         if kisi and (m["yer"] or not m["koyar"]):
             yer = re.sub(r"^\s*onto\b", " on", re.sub(r"^\s*into\b", " in", m["yer"] or "")) if m["koyar"] else ""
