@@ -28,6 +28,7 @@ import { takvimBildirimi, takvimKomutu } from "./takvim.js";
 import { karneKomutu, tutanDersi } from "./karne.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
+import { yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
@@ -3026,6 +3027,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await karneKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await otopilotKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4739,7 +4741,7 @@ const guncellemeOku = (update) => {
     docImg: msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
     video: cb ? null : videosu(msg),
     caption: String(msg?.caption || "").trim(),
-    text: String(cb?.data?.replace(/^\+/, "") || msg?.text || "").trim(),
+    text: String(cb?.data?.replace(/^\+/, "") || msg?.text || yedekDosyasi(msg)).trim(),
   };
 };
 

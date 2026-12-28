@@ -52,7 +52,7 @@ async function bildirimler(o) {
   await ciz(
     o,
     ["🔔 <b>BİLDİRİMLER</b>", "", `🗞 Günlük rapor: <b>${saatAdi(ay.rapor)}</b>`, `⏰ Üretim hatırlatması: <b>${saatAdi(ay.hatirlat)}</b>`, `💰 Düşük bakiye uyarısı: <b>${ay.uyari ? `${para(ay.uyari)} altında` : "kapalı"}</b>`],
-    [[dugme("🗞 Günlük Rapor", "/rapor_ayar"), dugme("⏰ Hatırlatma", "/hatirlat")], [dugme("💰 Bakiye Uyarısı", "/uyari")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
+    [[dugme("🗞 Günlük Rapor", "/rapor_ayar"), dugme("⏰ Hatırlatma", "/hatirlat")], [dugme("💰 Bakiye Uyarısı", "/uyari"), dugme("💾 Haftalık Yedek", "/yedek")], [dugme("⬅ Ayarlar", "/ayarlar"), ANA]]
   );
 }
 
