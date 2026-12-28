@@ -1945,6 +1945,16 @@ def test_esya_mi(tarif, esya):
     assert (k.esya_yaz(metin, tarif) == metin) != esya
 
 
+@pytest.mark.parametrize("bas, durus", [
+    ("A tiny grey field mouse with round ears.", "walking on all fours, seen exactly from the side"), ("A young red fox with a white chest.", "standing at a three-quarter angle"),
+    ("A mouse in a tiny red cloak, a toy with button eyes.", "facing the camera")])
+def test_kemirgenin_yan_portresi_dort_ayak_ustunde(bas, durus, tmp_path, monkeypatch):
+    cizimler = _yan_cizim(monkeypatch)
+    sahneler = [f"{bas} A narrow street after the rain. The curb lies on the left, the shop windows stand on the right. {x} Film look." for x in ("It runs.", "It leaps over the stream.")]
+    k.kareleri_uret(sahneler, 16, 32, 42, 1, str(tmp_path), "cpu")
+    assert any("plain light grey studio" in x[0] and f"the whole body visible, {durus}, on" in x[0] for x in cizimler)
+
+
 _KISI = "A tall man in a grey coat. "
 
 

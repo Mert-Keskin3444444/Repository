@@ -998,6 +998,10 @@ def _uzuvsuz(kahraman: str, turler: set[str] = _UZUVSUZ) -> bool:
 # "A clear garden pond" yazan ana karede sazan suyun üstünde, havada durdu (28 Aralık). "Underwater view: ... water surrounds the whole body" dört tohumun
 # ikisinde yetmedi, gölgesi taşa düştü; bu cümle metnin başında durunca kamera gerçekten suyun altına indi. Gökte uçan balinaya, tekneli ya da kıyılı
 # dünyaya yazılmaz.
+# "Standing on all fours" yazan farenin ana karesi de portresi de insan gibi iki ayak üstünde doğruldu, taşa atlarken öyle çizildi (28 Aralık); bu duruşla
+# portre dört ayak üstünde çıktı, iki tohumda da sırtı yere paralel atladı.
+_KEMIRGEN = set("mouse rat hamster gerbil chipmunk squirrel".split())
+KEMIRGEN_DURUS = "walking on all fours, seen exactly from the side"
 YUZER_DURUS = "seen exactly from the side, its body level as if swimming"         # kameraya bakan sazan insan gibi dik çizildi
 SUDA = "Underwater {tur} taken inside the {su}, below the surface: {isik}water surrounds the whole body of the {ad}."
 _SU_DUNYASI = re.compile(r"\b(?:underwater|undersea|water|sea|ocean|lagoon|pond|lake|river|stream|reef|seabed|sea ?floor|coral|kelp|seaweed)\b", re.I)
@@ -2450,7 +2454,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     if yan_metin:
         # "Remove the clock restorer" kadını bırakıp duvardaki saati sildi: insan mesleğiyle değil "person" diye anılır
         silinen = "person" if _insan(bas) and _ad(bas) not in KISI else _kisa_ad(bas)
-        durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
+        durus = YUZER_DURUS if _uzuvsuz(bas, _YUZER) else KEMIRGEN_DURUS if gercek_beden(bas) and _ad(bas) in _KEMIRGEN else "standing at a three-quarter angle" if gercek_beden(bas) else "facing the camera"        # karşıdan çizilen penguenin yüzü bozuktu
         portre = esya_yaz(YAN_PORTRE.format(_kisa_ad(bas), "seen at a three-quarter angle" if _esya_mi(bas) else durus), bas)
         if _esya_mi(bas):           # tarif yazılmayınca kâğıt geminin kırmızı bayrağı portrede kayboldu
             portre = f"{portre} {_cumleler(bas)[0]}"
