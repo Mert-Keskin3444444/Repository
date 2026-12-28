@@ -347,6 +347,11 @@ DIZI_KIMLIK = ("New episode of the same film series, set in a completely new loc
                "image: same face, age, body proportions, clothes and hair, with the same colors and materials. Only the "
                "character comes from the reference image; the location, objects, weather, light and background are new, as described here.")
 
+# Mert'in telefonla çektiği fotoğraftaki evcil hayvan, oyuncak, eşya ya da çizim.
+FOTO_KIMLIK = ("The reference image is an ordinary photo of the main character. Exactly the same individual in a brand new film scene: same face, "
+               "markings, colors, body proportions, size and materials. Only the character comes from the photo; its background, its pose, its light "
+               "and everything else in it are gone, and the location, action, weather and light are new, as described here.")
+
 # Aynı filmde başka yerde geçen sahne. KIMLIK burada işe yaramıyor: "fenerin lamba odasında" diyen sahne, dünya tarifi ve
 # "same location" yüzünden hep rıhtımda çizildi; yer açıkça yazılıp dünya tarifi çıkarılınca oda çizildi (23 Aralık denemesi).
 YER_KIMLIK = ("Next shot of the same film, now in a completely different place. Exactly the same character as in the reference image: "
@@ -2625,10 +2630,10 @@ def degisen(ilk, son) -> float:
 
 
 def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, klasor: str, cihaz: str,
-                   referans: str = "", denetci=None, son_kare: bool = False) -> dict:
+                   referans: str = "", denetci=None, son_kare: bool = False, foto: bool = False) -> dict:
     """denetci: otonom_denetci.denetci_yukle; metnine uymayan karenin önce yalnız kusuru düzeltilir, olmazsa kare baştan çizilir.
     None: yalnız benzerliğe bakılır. son_kare: yakın planların birkaç saniye sonrası da çizilir ("sonlar"); klip
-    ikisinin arasını doldurur."""
+    ikisinin arasını doldurur. foto: referans dizinin görseli değil, kahramanın fotoğrafıdır."""
     from otonom_denetci import (_insan, ana_sorulari, boy_plani, cift_sorulari, kayma_sorulari, kesince_bozulan, kusur, notu, onarim_metni, portre_orani,
                                 portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari)
 
@@ -2718,7 +2723,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         yan_metin |= {"portre": postlu(portre, bool(_insan(bas))), "yer": BOS_YER.format(silinen)}
     onarim = {(i, n): m for i, soru in enumerate(sorular) for n, x in enumerate(soru)
               if denetci and (m := onarim_metni(baslar[i - 1] if i else bas, x, ikinciler[i - 1] if i else ""))}
-    metinler = ([postlu(f"{DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
+    metinler = ([postlu(f"{FOTO_KIMLIK if foto else DIZI_KIMLIK} {ana_metin}", bool(_insan(bas))) if referans else ana_metin] + [
         postlu(sahne_promptu(b, o if y or yalniz else arkada_ayni(b, o), son, YER_KIMLIK if ilk or yalniz else KIMLIK, ikinci, nesne), bool(_insan(b)))
         for o, b, y, ilk, yalniz, ikinci, nesne in zip(ozel, baslar, yerler, ilk_kez, tek_ikinci, ikinciler, nesneler)] + [p for _, p in ek.values()]
         + list(bitis.values()) + list(yan_metin.values()) + list(onarim.values()))
@@ -2747,9 +2752,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     nesne_ref = [ek_gorsel[ana_esya]] if ana_esya else []
     kahraman = None
     if referans:
-        from PIL import Image
+        from PIL import Image, ImageOps
 
-        kahraman = Image.open(referans).convert("RGB")
+        kahraman = ImageOps.exif_transpose(Image.open(referans)).convert("RGB")     # belge olarak gelen telefon fotoğrafı yan durur
     ana, en, bozuk = None, -1.0, None
     for j in range(deneme):
         # Çizilen kare kusurluysa sıradaki deneme onu düzeltir, o da olmazsa kare başka tohumla baştan çizilir
@@ -2869,6 +2874,7 @@ def main() -> int:
     p.add_argument("--sonuc", required=True)
     p.add_argument("--son-kare", action="store_true", help="Yakın planların son karesini de çizer")
     p.add_argument("--referans", default="", help="Dizinin kahramanını gösteren görsel: yeni ana görsel ona bakılarak çizilir")
+    p.add_argument("--foto", default="", help="Kahramanın Mert'in gönderdiği fotoğrafı; --referans yerine verilir")
     a = p.parse_args()
 
     import torch
@@ -2878,7 +2884,7 @@ def main() -> int:
     sahneler = [s.strip() for s in a.prompt.split("|||") if s.strip()]
     from otonom_denetci import denetci_yukle
 
-    sonuc = kareleri_uret(sahneler, a.en, a.boy, a.tohum, max(1, a.deneme), a.klasor, cihaz, a.referans, denetci_yukle, a.son_kare)
+    sonuc = kareleri_uret(sahneler, a.en, a.boy, a.tohum, max(1, a.deneme), a.klasor, cihaz, a.foto or a.referans, denetci_yukle, a.son_kare, bool(a.foto))
     with open(a.sonuc, "w", encoding="utf-8") as f:
         json.dump(sonuc, f)
     print(f"[otonom_kareler] ÖZET: {len(sahneler)} sahne tek ana görselden, {time.time() - t0:.0f}s", flush=True)

@@ -29,6 +29,7 @@ import { karneKomutu, karneZamanlayici, tutanDersi } from "./karne.js";
 import { gunlukOlcum, hedefKomutu } from "./hedef.js";
 import { gunHaberi, gunKomutu } from "./gunler.js";
 import { fikirDuruyor, fikirKomutu, fikirKullanildi, fikirOlmadi, fikirYaniti, siradakiFikir } from "./fikir.js";
+import { fotoDosyasi, fotoKomutu, fotoSakla, fotoYaniti, isFotosu, kahramanTusu } from "./foto.js";
 import { otopilotKomutu, otopilotYaniti } from "./otopilot.js";
 import { incelemeDersi, incelemeGeldi, incelemeKomutu } from "./inceleme.js";
 import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
@@ -188,7 +189,7 @@ async function isBitti(env, id) {
 }
 
 // Para harcatan, iş ekleyen veya YouTube'a yazan düğmeler: iş sürerken aynı düğmeye ikinci dokunuş yok sayılır (çift iş, çift pod, çift yorum olmasın).
-const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|gunler fikir)\b/;
+const TEK_SEFERLIK = /^\+?\/(?:yayinla|yorum gonder|yorum hepsi|ceviri|uret_sec|uret_rastgele|uret_tarz karisik|uret_yenile|yukle_tekrar|asistan_yap|trend|film_kur|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|takvim diz|fikir uret|foto yap|gunler fikir)\b/;
 const POD_ACAN = /^\+?\/(?:uret_baslat|ac|olustur_pod|otofabrika ac)\b/;
 const suren = new Set();
 async function tekSefer(env, anahtar, calis) {
@@ -2837,6 +2838,7 @@ function isKur(konu, tarz, ayar, paket) {
     altyazi: ayar.altyazi || "oto",
     ...(ayar.imza === undefined ? {} : { imza: ayar.imza }), // köşedeki kanal adı; boşsa imzasız
     ...(["kadin", "erkek"].includes(ayar.cins) ? { anlatici_cins: ayar.cins } : {}),
+    ...(ayar.foto ? { foto: ayar.foto } : {}), // kahramanı Mert'in fotoğrafındaki (foto.js); resmi pod bottan alır
     ...(ayar.sesim ? { anlatici_kayit: { soz: ayar.sesim } } : {}), // Mert'in kendi sesi (sesim.js); kaydı pod bottan alır
     sure: paket.sure || ayar.sure,
     sahneler: paket.sure ? paket.sahneler.length : ayar.sahne,
@@ -2859,8 +2861,9 @@ async function isEkle(env, konu, tarz, ayar, paket) {
   return { is, sira: kuyruk.length };
 }
 
-async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, karar = null, benim = false) {
-  const kayitli = await sihirbazAyar(env);
+/** kahraman: foto.js'in kaydı; filmin kahramanı o fotoğraftakidir, tarz belli olmalı. */
+async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, karar = null, benim = false, kahraman = null) {
+  const kayitli = { ...(await sihirbazAyar(env)), ...(kahraman ? { karakter: kahraman.karakter, foto: isFotosu(kahraman), konusma: "kapali" } : {}) };
   // Kalite maliyeti belirlediği için kararda da kullanıcının son ayarından gelir.
   const ayar = karar ? { ...kayitli, sure: karar.sure, yayin: karar.yayin, sahne: Math.ceil(karar.sure / PARCA_SN) } : { ...kayitli, ...(benim ? { istek: konu, sureSerbest: true } : {}) };
   await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⏳ Başlık, açıklama, yorum ve ${ayar.sahne} sahne yazılıyor...\n🎬 ${kes(konu, 300)}${env.YAZIM_NOTU || ""}`);
@@ -2868,7 +2871,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
   if (!paket) {
     // Yarım paketle GPU harcamak yerine işi kuyruğa almayıp tekrar deneme sun.
     const k = wizKey || Date.now().toString(36);
-    await env.CHAT_MEMORY.put(`wiz:${k}`, JSON.stringify({ tarz, fikir: konu, karar, benim }), { expirationTtl: 86400 });
+    await env.CHAT_MEMORY.put(`wiz:${k}`, JSON.stringify({ tarz, fikir: konu, karar, benim, kahraman }), { expirationTtl: 86400 });
     await tgRender(
       env.TELEGRAM_BOT_TOKEN,
       chatId,
@@ -2893,6 +2896,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
       `${yayinAdi(is.yayin_turu)} • ${is.sure} sn • ${is.cozunurluk} • Ses: ${is.tts}`,
       `Yayın: ${{ auto: "🟢 otomatik, herkese açık", takvim: "🗓 takvimdeki ilk boş saatte herkese açılır", manuel: "⚪ gizli yüklenir, sen onaylayınca yayınlanır" }[mod]}`,
       "",
+      ...(kahraman ? [`📸 Kahraman: ${kahraman.ad}, ${kahraman.tanim}`] : []),
       `🎯 Konu: ${is.konu.slice(0, 300)}`,
       `🎨 Tarz: ${paket.stil.ad}${is.anlatici ? ` • Anlatıcı: ${ANLATICILAR[is.anlatici].split(";")[0]}` : ""}`,
       `📌 ${is.baslik}`,
@@ -2925,6 +2929,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
 }
 
 const konuyuYaz = (o, konu) => paketleVeKuyrugaEkle(o.env, o.chatId, o.messageId, konu, "", "", null, true);
+const kahramanaYaz = (o, konu, tarz, kahraman, benim) => paketleVeKuyrugaEkle(o.env, o.chatId, o.messageId, konu, tarz, "", null, benim, kahraman);
 
 /** Şu an üretilen işin kimliği. O iş silinmez: pod onu yine bitirir, videonun kaydı ve maliyeti geçmişe yazılamazdı. */
 async function uretilenIs(env) {
@@ -3120,7 +3125,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, kusurYuku, ajansKarari, konuyuYaz, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {
@@ -3152,6 +3157,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await incelemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yedekKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await fotoKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await ceviriKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -3605,7 +3611,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/uret_konu") {
     await tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", {
       chat_id: chatId,
-      text: `${KONU_ISTEMI}\nBir cümle de olur, uzun bir hikâye de. Bu mesaja yanıt olarak gönder.`,
+      text: `${KONU_ISTEMI}\nBir cümle de olur, uzun bir hikâye de. Bu mesaja yanıt olarak gönder.\n\n📸 Fotoğraf da gönderebilirsin: evcil hayvanın, oyuncağın ya da çizimin filmin kahramanı olur.`,
       reply_markup: { force_reply: true, input_field_placeholder: "Örn: Yağmurda kalan küçük robot..." },
     });
     return;
@@ -3658,7 +3664,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Bu konunun süresi dolmuş, yenisini seç:", MAIN_MENU);
       return;
     }
-    await paketleVeKuyrugaEkle(env, chatId, messageId, item.fikir, item.tarz || "", Array.isArray(kayit) ? "" : k, item.karar || null, Boolean(item.benim));
+    await paketleVeKuyrugaEkle(env, chatId, messageId, item.fikir, item.tarz || "", Array.isArray(kayit) ? "" : k, item.karar || null, Boolean(item.benim), item.kahraman || null);
     return;
   }
 
@@ -4602,9 +4608,10 @@ const guncellemeOku = (update) => {
     chatId: msg?.chat?.id,
     // "+" ile başlayan düğme ekranı yeni mesaj olarak açar: altındaki bildirim silinmez.
     messageId: cb && !String(cb.data || "").startsWith("+") ? msg?.message_id : null,
-    photos: msg?.photo,
-    voice: msg?.voice || msg?.audio || null,
-    docImg: msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
+    // Fotoğraflı ya da sesli mesajın altındaki düğmeye basınca düğme çalışır, dosya yeniden işlenmez.
+    photos: cb ? null : msg?.photo,
+    voice: (!cb && (msg?.voice || msg?.audio)) || null,
+    docImg: !cb && msg?.document && String(msg.document.mime_type || "").startsWith("image/") ? msg.document : null,
     video: cb ? null : videosu(msg),
     caption: String(msg?.caption || "").trim(),
     text: String(cb?.data?.replace(/^\+/, "") || msg?.text || yedekDosyasi(msg)).trim(),
@@ -4627,6 +4634,7 @@ async function guncellemeIsle(hamEnv, update) {
     if (await fikirYaniti(panelOrtami(env, chatId), msg?.reply_to_message, metin)) return;
     if (await kapanmaYaniti(panelOrtami(env, chatId), istem, metin)) return;
     if (await imzaYaniti(panelOrtami(env, chatId), istem, metin)) return;
+    if (await fotoYaniti(panelOrtami(env, chatId), istem, metin)) return;
     const yanitKomutu = !metin.startsWith("/") && { [KONU_ISTEMI]: "/uret", [GELISTIR_ISTEMI]: "/gelistir" }[String(istem || "").split("\n")[0]];
     const komut = yanitKomutu ? `${yanitKomutu} ${metin}` : metin;
     // Düz yazıyla ya da sesle istenen "rastgele video" da yazara gider.
@@ -4639,8 +4647,14 @@ async function guncellemeIsle(hamEnv, update) {
       await videoMesaji(panelOrtami(env, chatId), msg);
     } else if ((Array.isArray(photos) && photos.length > 0) || docImg) {
       const bestId = docImg ? docImg.file_id : photos[photos.length - 1].file_id;
+      const foto = await fotoSakla(panelOrtami(env, chatId), msg, KONU_ISTEMI);
+      if (foto.film) {
+        const komut = foto.id ? `/foto yap ${foto.id}` : "/foto dosya";
+        if (!(await yazaraVer(env, komut, { message: { text: komut, from: msg.from, chat: msg.chat } }))) await runCommand(komut, env, chatId, null);
+        return;
+      }
       const reply = await analyzeTelegramPhoto(env, bestId, caption, chatId);
-      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply);
+      await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, null, reply, foto.id && { inline_keyboard: [[kahramanTusu(foto.id)]] });
     } else if (!cb && (await sesimYaniti(panelOrtami(env, chatId), msg, (id) => transcribeTelegramVoice(env, id)))) {
       return;
     } else if (voice?.file_id) {
@@ -4672,9 +4686,9 @@ async function guncellemeIsle(hamEnv, update) {
 // Worker, Telegram'a yanıt verdikten sonra en çok 30 saniye yaşar. Senaryo o süreye sığmak zorunda kalınca 120b'nin dakikalık hakkı doluyor,
 // metni en zayıf model yazıyordu ("rüzgâr zamanı çalan bir sır saklıyor", 3fx2t8g5). Yazarın alarmı 15 dakika çalışabilir: aynı senaryo
 // hazırlıktaki gibi iki kez yazılır, sağlamı seçilir, son okumadan geçer.
-const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret)(?=[@\s]|$)/i;
+const SENARYO_YAZAN = /^\/(?:uret|uret_sec|uret_rastgele|uret_yenile|asistan_yap|konusma|secim|secim_yaz|secim_devam|devam|dizi_yeni|dizi_bolum|dizi_yaz|onizle|fikir uret|foto yap)(?=[@\s]|$)/i;
 // Aynı işi yazdıran düğme birden çok mesajda durur (kart, bildirim, liste): hepsinin yazarı tektir, aynı bölüm iki kez yazılmasın.
-const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret) \S+/;
+const TEK_YAZAR = /^\/(?:uret_yenile|devam|secim_devam|dizi_bolum|onizle|fikir uret|foto yap) \S+/;
 // Dolu geçmişin yedeği 13-19 ms işlemci ister, geri yükleme bunu iki kez yapar; botun hakkı 10 ms, yazarınki 30 saniye.
 const YEDEK_ISI = /^\/yedek (?:al|dosya|geri)\b/;
 // Dört dilin altyazısını yazıp yüklemek 30 saniyeyi aşar.
@@ -4794,9 +4808,9 @@ export default {
     if (site) return site;
     const onarim = await onarimIstegi(request, env, { guncellemeIsle, tgCall });
     if (onarim) return onarim;
-    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/sesim"].includes(reqUrl.pathname)) {
-      // Mert'in sesi yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir
-      if (!podMu(env, request) || (reqUrl.pathname === "/kuyruk_api/sesim" && request.headers.get("x-mert-key") !== env.RUNPOD_API_KEY)) {
+    if (["/kuyruk_api", "/kuyruk_api/done", "/kuyruk_api/sesim", "/kuyruk_api/foto"].includes(reqUrl.pathname)) {
+      // Mert'in sesi ve fotoğrafı yalnız geçerli anahtarla verilir: eski anahtar sızdığı için yenilenmiş olabilir
+      if (!podMu(env, request) || (/\/(?:sesim|foto)$/.test(reqUrl.pathname) && request.headers.get("x-mert-key") !== env.RUNPOD_API_KEY)) {
         return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
@@ -4818,6 +4832,7 @@ export default {
         });
       }
       if (reqUrl.pathname === "/kuyruk_api/sesim" && request.method === "GET") return sesimKaydi(env);
+      if (reqUrl.pathname === "/kuyruk_api/foto" && request.method === "GET") return fotoDosyasi(env, tgCall, reqUrl.searchParams.get("dosya"));
       if (reqUrl.pathname === "/kuyruk_api/done" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
         const is = gozle(env, "bildirim", body, (env) => uretimBildirimi(env, body));
