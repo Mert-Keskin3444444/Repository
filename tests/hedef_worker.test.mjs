@@ -52,11 +52,12 @@ test("reklam geliri sınırı 1 Şubat 2027'de iki katına çıkar, ilk basamak 
   assert.deepEqual(once[0], sonra[0]);
   const h = { abone: 1500, video: 3, shorts: 0, saat: 4500 };
   assert.deepEqual([gecilen(h, DEGISIM - 1), gecilen(h, DEGISIM)], [2, 1]);
-  assert.equal(gecilen({ ...h, video: 2 }), 1, "yalnız ikincisinin şartı tutuyor"); // birincide üç yeni video da istenir
+  assert.equal(gecilen({ ...h, video: 2 }, DEGISIM - 1), 1, "yalnız ikincisinin şartı tutuyor"); // birincide üç yeni video da istenir
   assert.equal(gecilen({ abone: 499, video: 9, shorts: 9e9, saat: 9e9 }), 0);
 });
 
-test("ekran kalanı, kısa yolu ve günde gereken izlenmeyi söyler; Shorts süresi saate sayılmaz", async () => {
+test("ekran kalanı, kısa yolu ve günde gereken izlenmeyi söyler; Shorts süresi saate sayılmaz", async ({ mock }) => {
+  mock.timers.enable({ apis: ["Date"], now: DEGISIM - 20 * GUN });
   const gunluk = [30, 7, 0].map((n) => ({ gun: gunu(n), abone: 320 - n * 6, izlenme: 500000 - n * 9000 }));
   const b = kur({ kv: { kanal_gunluk: JSON.stringify(gunluk) } });
   await b.dokun("/kazanc");
@@ -74,6 +75,12 @@ test("ekran kalanı, kısa yolu ve günde gereken izlenmeyi söyler; Shorts sür
   await b.dokun("/kazanc yenile");
   assert.ok(b.sorgular.length > n);
   assert.match(await kazancSatiri(b.o), /1\. basamağı: <b>%13</);
+  // Sınır değişince uyarı kalkar, yeni sınır yazılır
+  assert.match(b.son().text, /10\.000\.000 Shorts izlenmesi ya da 4\.000 saat/);
+  mock.timers.setTime(DEGISIM + GUN);
+  await b.dokun("/kazanc yenile");
+  assert.match(b.son().text, /20\.000\.000 Shorts izlenmesi ya da 8\.000 saat/);
+  assert.doesNotMatch(b.son().text, /1 Şubat 2027'den sonra/);
 });
 
 test("rapor izni yoksa yaklaşık olduğu yazılır ve izin düğmesi çıkar; bir günlük kesintide eski rapor durur", async () => {
