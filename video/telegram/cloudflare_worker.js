@@ -35,6 +35,7 @@ import { haftalikYedek, yedekDosyasi, yedekKomutu } from "./yedek.js";
 import { sesimKaydi, sesimKomutu, sesimYaniti } from "./sesim.js";
 import { yorumHaberi, yorumKomutu, yorumYaniti } from "./yorum.js";
 import { ceviriKomutu, siradakiniCevir } from "./ceviri.js";
+import { listeKomutu, listeleriTamamla } from "./oynatma.js";
 import { cfSor, groqSor } from "./model.js";
 import { izle, yarimKomutu, yarimZamanlayici } from "./yarim.js";
 import { anahtarKomutu, anahtarliEnv, anahtarMi, anahtarYaniti, gizliMi, podMu, podunJetonu, ytOturum } from "./anahtar.js";
@@ -3153,6 +3154,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await sesimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yorumKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await ceviriKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
+  if (await listeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onizlemeKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await sosyalKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await onarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
@@ -4753,6 +4755,7 @@ export class SenaryoYazari {
         else if (is.update.karne) await karneZamanlayici(o);
         else if (is.update.yorum) await yorumHaberi(o);
         else if (is.update.ceviri) await siradakiniCevir(o);
+        else if (is.update.liste) await listeleriTamamla(o);
         else if (is.update.ozelGun) await gunHaberi(o, is.update.ozelGun);
         else if (is.update.asistan) await asistanYaz(o, is.update.asistan);
         else if (fabrika) await fabrikaYaz(env, fabrika);
