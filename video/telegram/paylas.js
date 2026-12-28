@@ -13,7 +13,7 @@ import { bekleyenVideolar, videoGeldi } from "./sosyal_yayin.js";
 const ON_EK = "paylas:";
 const PARCA_SINIRI = 24 * 1024 * 1024; // KV tek değerde en çok 25 MiB
 const TOPLAM_SINIRI = 200 * 1024 * 1024; // KV'nin 1 GB'ını video arşivi (700 MiB) ve botun bütün kayıtlarıyla paylaşır: dolarsa bot hiçbir şey yazamaz
-const SAKLA_SN = 30 * 86400;
+export const SAKLA_SN = 30 * 86400;
 const ADRES_SN = 86400;
 const TELEGRAM_SINIRI = 49 * 1024 * 1024; // bot en çok 50 MB dosya yollayabilir
 const DOSYALAR = { "video.mp4": "video/mp4", "kapak.jpg": "image/jpeg" };

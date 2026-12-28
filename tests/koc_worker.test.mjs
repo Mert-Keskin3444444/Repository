@@ -1,7 +1,7 @@
 // Video koçu: ders yalnız ölçüye dayanır, isteğe tek satır girer, izin yokken bot çalışmaya devam eder.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { izlenmeSatiri, kocDersi, kocDurumu, kocSatiri, kocYenile } from "../video/telegram/koc.js";
+import { izlenmeSatiri, kocDersi, kocDurumu, kocSatiri, kocYenile, terkYeri } from "../video/telegram/koc.js";
 
 const GUN = 86400000;
 const SORU = ["Yaşlı balıkçı fenerini neden denize attı?", "Son."];
@@ -49,7 +49,8 @@ test("günlük kayıt: izin yoksa izlenmeyle çalışır, süre varsa karta dü�
   assert.equal(istek.searchParams.get("filters"), "video==v0,v1,v2,v3,v4,v5,v6,v7");
   assert.match(store.koc.ders, /^İlk söz soruyla/);
   assert.equal(kocDurumu(store.koc), "8 video, izlenme süresi okunamadı (403)");
-  assert.equal(izlenmeSatiri(store.koc, "v0"), null);
+  assert.match(izlenmeSatiri(store.koc, "v0"), /okunamıyor: .*izni yok/);
+  assert.equal(izlenmeSatiri(store.koc, "baska"), null);
   assert.match(kocSatiri(store.koc), /ölçülen ders: İlk söz soruyla.*\n$/);
   assert.equal(kocSatiri({ ...store.koc, ts: Date.now() - 22 * GUN }), "");
   assert.equal(kocSatiri(null) + kocSatiri({ ts: Date.now(), ders: "" }), "");
@@ -61,4 +62,54 @@ test("günlük kayıt: izin yoksa izlenmeyle çalışır, süre varsa karta dü�
   globalThis.fetch = async () => { throw new Error("ağ koptu"); };
   await kocYenile(env, oku, "tok", videolar);
   assert.equal(store.koc.hata, "ağ");
+});
+
+/** sahneler: her sahnenin sonunda kalan izleyici oranı; başta 1,2 (Short başa sarar). */
+const egri = (...sahneler) => Array.from({ length: 100 }, (_, i) => {
+  const x = (i / 99) * sahneler.length, n = Math.min(Math.floor(x), sahneler.length - 1), once = n ? sahneler[n - 1] : 1.2;
+  return [(i + 1) / 100, once + (sahneler[n] - once) * (x - n)];
+});
+
+test("en çok bırakılan sahne bulunur; son sahne ve belirsiz eğri sayılmaz", () => {
+  assert.deepEqual(terkYeri(egri(1.1, 0.6, 0.55, 0.5), 4, 20), { sahne: 2, bas: 5, son: 10, oran: 45 });
+  assert.deepEqual(terkYeri(egri(0.6, 0.55, 0.5).reverse(), 3, 15), { sahne: 1, bas: 0, son: 5, oran: 50 });
+  assert.equal(terkYeri(egri(1.18, 1.15, 1.1, 0.2), 4, 20), null, "bitirip çıkan terk etmiş sayılmaz");
+  assert.equal(terkYeri([], 4, 20), null);
+  assert.equal(terkYeri(egri(0, 0, 0, 0), 4, 20).sahne, 1);
+  assert.equal(terkYeri(egri(1, 0.5), 2, 10), null);
+});
+
+test("aynı sahnede bırakılan videolar senariste ders olur, dağınıksa olmaz", () => {
+  const t = (...nolar) => nolar.map((sahne) => v(DUZ, 500, { sn: 14, yuzde: 95, terk: { sahne } }));
+  assert.match(kocDersi(t(2, 2, 2, 2, 1)), /en çok 2\. sahnede çıkıyor \(5 videonun 4 tanesinde\): o sahnede yeni bir tehlike/);
+  assert.match(kocDersi(t(1, 1, 1, 1)), /1\. sahnede.*ilk cümlede/);
+  for (const l of [t(2, 2, 2), t(2, 2, 2, 2, 1, 1, 3, 3), []]) assert.equal(kocDersi(l), "");
+  assert.ok(kocDersi(t(2, 2, 2, 2, 2)).length <= 200);
+});
+
+test("terk yeri günde sekiz videoda ölçülür, sırayla yenilenir, ötekilerin ölçümü kalır", async () => {
+  const n = 12, kv = { uretim_gecmis: Array.from({ length: n }, (_, i) => ({ id: `i${i}`, videoId: `v${i}` })) }, sorulan = [];
+  for (let i = 0; i < n; i++) kv[`is_yedek:i${i}`] = { seslendirmeler: ["Bir.", "İki.", "Üç.", "Dört."] };
+  const env = { CHAT_MEMORY: { put: async (k, x) => void (kv[k] = JSON.parse(x)) } };
+  const oku = async (_, k, y) => kv[k] ?? y;
+  const videolar = Array.from({ length: n }, (_, i) => ({ id: `v${i}`, status: { privacyStatus: "public" }, statistics: { viewCount: "900" }, snippet: { publishedAt: new Date(Date.now() - (i === 11 ? 1 : 9) * GUN).toISOString() } }));
+  let kopuk = false;
+  globalThis.fetch = async (url) => {
+    const q = new URL(url).searchParams;
+    if (q.get("dimensions") === "video") return Response.json({ rows: videolar.map((x) => [x.id, 900, 13.3, 66.5]) });
+    assert.deepEqual([q.get("dimensions"), q.get("metrics")], ["elapsedVideoTimeRatio", "audienceWatchRatio"]);
+    if (kopuk) return Response.json({}, { status: 429 });
+    sorulan.push(q.get("filters").replace("video==", ""));
+    return Response.json({ rows: egri(1.1, 0.6, 0.55, 0.5) });
+  };
+  await kocYenile(env, oku, "tok", videolar);
+  assert.deepEqual(sorulan, ["v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7"]);
+  assert.equal(izlenmeSatiri(kv.koc, "v3"), "⏱ Ortalama 13 saniye izlendi (%67)\n📉 En çok 2. sahnede bırakılıyor (5-10. saniye): oraya gelenlerin yaklaşık %45 kadarı");
+  assert.match(kv.koc.ders, /2\. sahnede çıkıyor/);
+  await kocYenile(env, oku, "tok", videolar);
+  assert.deepEqual(sorulan.slice(8, 11), ["v8", "v9", "v10"], "önce hiç ölçülmeyenler; dünkü yeni video beklenir");
+  assert.equal(kv.koc.videolar.v11.terk, undefined);
+  kopuk = true;
+  await kocYenile(env, oku, "tok", videolar);
+  assert.equal(kv.koc.videolar.v3.terk.sahne, 2, "kota dolunca eski ölçüm kalır");
 });
