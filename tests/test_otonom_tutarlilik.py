@@ -1918,6 +1918,60 @@ def test_yalniz_bir_yani_yazilan_duzen_yana_donuk_sahnede_cikar():
     assert k._yan_adlari(virgullu) == ("A last puddle of murky water", "a cluster of withered, grey shrubs") and k.yana_donuk_yer(virgullu) == "A frog. A dry pond."
 
 
+GEMI = "A small white paper boat with a tiny red flag. A narrow street after the rain, a fast stream along the curb. "
+
+
+def test_esya_kahramana_beden_yuz_giysi_yazilmaz(tmp_path, monkeypatch):
+    """Kâğıt geminin sahnesine "body", "limb", "face", "clothes" sözleri yüzünden senaryoda olmayan bir adam çizildi."""
+    cizimler = _yan_cizim(monkeypatch)
+    olaylar = ("The boat races down the stream. Full-body shot.", "The boat hits a stone. Medium shot.", "The boat spins. Close-up of the boat.", "The boat leaps into a puddle. Wide full-body shot.")
+    k.kareleri_uret([f"{GEMI}{x} Film look." for x in olaylar], 16, 32, 42, 1, str(tmp_path), "cpu")
+    metinler = [x[0] for x in cizimler]
+    assert len(metinler) >= 5
+    for m in metinler:
+        assert not re.search(r"\b(?:limbs?|anatomically|body|face|clothes|hair|fur|shoulders|chest|weight|gaze|character)\b", m), m
+    assert any("The same small white paper boat" in m and m.endswith("with a tiny red flag.") for m in metinler)
+
+
+@pytest.mark.parametrize("tarif, esya", [
+    ("A red balloon with a long white string.", True), ("An old brass lantern, dented on one side.", True), ("A yellow tram with a cracked window.", True),
+    ("A small paper boat with two round eyes and a smile.", False), ("A living teapot with thin arms.", False), ("A balloon seller in a striped shirt.", False),
+    ("A boat builder of sixty.", False), ("A small copper robot.", False), ("A red fox.", False), ("A leaf insect on a twig.", False), ("A book lover in a green scarf.", False),
+    ("A tram driver of fifty wearing a cap.", False), ("Two paper boats.", False)])
+def test_esya_mi(tarif, esya):
+    assert k._esya_mi(f"{tarif} A quiet street.") == esya
+    metin = f"{k.KIMLIK} {k.YAN_KIMLIK}"
+    assert (k.esya_yaz(metin, tarif) == metin) != esya
+
+
+_KISI = "A tall man in a grey coat. "
+
+
+@pytest.mark.parametrize("yer, yazilan", [
+    ("Interior of a small stone village library on a rainy evening, tall wooden shelves. Steady rain, warm brown and green palette. He reads.",
+     "Interior of a small stone village library in the evening, tall wooden shelves, rain running down the closed window. "
+     "Steady rain outside the closed window, warm brown and green palette. He reads."),
+    ("A small café on a cold snowy winter night, a long counter and red stools. He sits.",
+     "A small café on a cold winter night, a long counter and red stools, snow falling outside the closed window. He sits."),
+    ("Interior of a barn during a fierce storm, hay bales. He waits.", "Interior of a barn, hay bales, a storm raging outside the closed window. He waits."),
+    ("He walks home. Inside the small kitchen on a stormy night, a wooden table. The lamp swings.",
+     "He walks home. Inside the small kitchen at night, a wooden table, a storm raging outside the closed window. The lamp swings."),
+    ("Interior of a small cabin at night, a stove. Slow heavy snowflakes, blue and amber palette. He sits.",
+     "Interior of a small cabin at night, a stove. Slow heavy snowflakes outside the closed window, blue and amber palette. He sits."),
+    # dışarıda geçen, içini anlatmayan ya da havası olmayan yer aynen kalır
+    ("A narrow street on a rainy evening, a small café with red stools. He walks.", ""),
+    ("A lighthouse on a stormy night, a tall white tower. He climbs.", ""),
+    ("A bookshop window on a rainy night, shelves of books. He looks in.", ""),
+    ("An office worker on a rainy night, a wooden desk. He writes.", ""),
+    ("Inside a jagged ice cave on a snowy night. He crawls.", ""),
+    ("A library in the rain forest, wooden shelves. He reads.", ""),
+    ("Interior of a small bakery before dawn, a long counter. Rain begins as he opens the door and steps into the street.", ""),
+])
+def test_ic_mekanda_yagmur_pencerenin_disinda(yer, yazilan):
+    assert k.ic_hava(_KISI + yer) == _KISI + (yazilan or yer)
+    assert k.ic_hava(k.ic_hava(_KISI + yer)) == k.ic_hava(_KISI + yer)
+
+
 @pytest.mark.parametrize("metin, yeni", [
     ("A restorer with a long silver-streaked black braid, tall.", "A restorer with silver-streaked black hair in one single long braid, tall."),
     ("A girl with a braid.", "A girl with hair in one single braid."), ("A woman with red hair in a long braid.", "A woman with red hair in one single long braid."),

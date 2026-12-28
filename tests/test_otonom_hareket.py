@@ -255,3 +255,11 @@ def test_yalniz_ikinci_kisinin_yakin_plani_kahramani_anlatmaz():
         assert "The younger brother, a teenage boy, pale face, wearing a thick cream-colored wool sweater." in kardes and "ice cave" in kardes
         assert not re.search(r"late 20s|parka|gloves|Second character", kardes)
         assert "parka" in genis and "parka" in birlikte and "Second character: the younger brother" in birlikte
+
+
+def test_ic_mekandaki_yagmur_klipte_de_pencerenin_disinda():
+    bas = "A tall man in a grey coat. Interior of a small stone library on a rainy evening, tall wooden shelves. "
+    a, b = (f"{bas}{x} Film look, 40mm lens." for x in ("He opens a heavy book.", "He walks from left to right past the shelves."))
+    for kare in (True, False):
+        m = oh.hareket_metni([a, b], kare)
+        assert set(m) == {a, b} and all("rainy" not in x and "in the evening" in x for x in m.values())
