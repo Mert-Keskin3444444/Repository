@@ -1109,8 +1109,13 @@ _OYUNCAK_BOY = re.compile(r"\b(?:toy|paper|origami|miniature|(?:palm|hand|fist|f
                           r"\bballoon\b.*\b(?:string|ribbon|helium|party|birthday|rubber|foil)\b|\b(?:helium|party|birthday|rubber|foil)\b.*\bballoon\b", re.I)
 
 
+# Avuç içi kadar da olsa takılı olduğu yerde durur: "the brass lever, a hand-sized lever"
+_TAKILI_PARCA = re.compile(r"\b(?:doors?|gate|window|curtains?|shutters?|wheel|lever|handle|crank|valve|switch|button|rail(?:ing)?|ladder|rudder|tiller|reins|lid|bridge|wall)\b", re.I)
+
+
 def _sabit_esya(nesne: str) -> bool:
-    return bool(_SABIT.search(_ad_obegi(nesne))) and (not _OYUNCAK_BOY.search(nesne) or bool(re.search(r"\bhot[\s-]air\b", nesne, re.I)))
+    ad = _ad_obegi(nesne)
+    return bool(_SABIT.search(ad)) and (bool(_TAKILI_PARCA.search(ad) or re.search(r"\bhot[\s-]air\b", nesne, re.I)) or not (_OYUNCAK_BOY.search(nesne) or _AVUC.search(nesne)))
 
 
 def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:

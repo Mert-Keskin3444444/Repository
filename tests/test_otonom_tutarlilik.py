@@ -2086,7 +2086,8 @@ def test_sonradan_giyilen_esya_ana_kareye_konmaz():
 @pytest.mark.parametrize("nesne, olay, tasinir", [
     ("the red balloon, a shiny round red balloon on a long white string", "It holds the string of the red balloon.", True), ("the paper boat, a palm-sized boat folded from newspaper", "He holds the paper boat.", True),
     ("the toy car, a red tin car", "He holds the toy car up.", True), ("the model ship, a wooden model ship with canvas sails", "She lifts the model ship.", True), ("the toy car, a red tin car", "He looks at the toy car.", False),
-    ("the hot air balloon, a huge striped balloon with a paper flag", "He holds the rope of the hot air balloon.", False), ("the wooden boat, a long blue boat", "He holds the wooden boat by its rope.", False)])
+    ("the brass lever, a hand-sized lever with a round knob", "He grips the brass lever.", False), ("the glowing rock, a walnut-sized blue rock", "She holds the glowing rock.", True),
+    ("the hot air balloon, a huge striped balloon with a paper flag", "He holds the rope of the hot air balloon.", False), ("the balloon, a hot air balloon with a red ribbon", "He holds the balloon.", False), ("the wooden boat, a long blue boat", "He holds the wooden boat by its rope.", False)])
 def test_oyuncak_boyu_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     """Kırmızı balon taşıt sayılıp ana karede robotun kafasına bağlandı, balonsuz sahneye ve portresine de geçti."""
     bas = f"A small tin robot with a red scarf. {DUNYA}."
