@@ -104,7 +104,7 @@ test("para harcatan, silen, yayınlayan ve kapatan hiçbir iş düğmesiz çalı
   const gecmis = [{ id: "g1", videoId: VID, durum: "yuklenemedi", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }];
   const yarin = new Date(Date.now() + 27 * 3600000).toISOString().slice(0, 10);
   for (const [v, komut] of [
-    [{ is: "uretimi_baslat" }, "/uret_baslat"], [{ is: "seri_uretim", deger: "3" }, "/otofabrika ac 3"], [{ is: "kuyruk_sil", id: "a1" }, "/uret_sil a1"],
+    [{ is: "uretimi_baslat" }, "/uret_baslat"], [{ is: "seri_uretim", deger: "3" }, "/otofabrika ac 3"], [{ is: "otopilot", deger: "günde 5 video, en çok 3 dolar, saat 9 ve 21" }, "/otopilot ac s9,21 k5 p3"], [{ is: "otopilot", deger: "aralıksız" }, "/otopilot ac m"], [{ is: "kuyruk_sil", id: "a1" }, "/uret_sil a1"],
     [{ is: "kuyruk_temizle" }, "/uret_temizle evet"], [{ is: "pod_kapat" }, "/kapat canli9"], [{ is: "hepsini_kapat" }, "/hepsinikapat"],
     [{ is: "yayinla", id: VID }, `/yayinla ${VID}`], [{ is: "zamanla", id: VID, deger: `${yarin} 18:00` }, `/zamanla ${VID} ${Date.parse(`${yarin}T15:00:00Z`) / 1000}`],
     [{ is: "gizle", id: VID }, `/yt_gizle ${VID} evet`], [{ is: "ceviri", id: VID }, `/ceviri ${VID}`], [{ is: "yukle_tekrar", id: "g1" }, "/yukle_tekrar g1"],
@@ -114,7 +114,7 @@ test("para harcatan, silen, yayınlayan ve kapatan hiçbir iş düğmesiz çalı
     await b.yaz("şunu bi hallediversene kanka artık");
     assert.ok(b.zararsiz(), v.is);
     assert.equal(b.kuyruk().length, 2, v.is);
-    assert.ok(!b.store.has("yt_upload_mode") && !b.store.has("otofabrika_mode") && !b.store.has("yayin_plani"), v.is);
+    assert.ok(!b.store.has("yt_upload_mode") && !b.store.has("otofabrika_mode") && !b.store.has("yayin_plani") && !b.store.has("otopilot"), v.is);
     assert.ok(b.dugmeler().some((d) => (komut instanceof RegExp ? komut.test(d) : d === komut)), `${v.is}: ${b.dugmeler()}`);
   }
 });

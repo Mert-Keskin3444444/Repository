@@ -50,7 +50,8 @@ function gecerliMesaj(m) {
 }
 
 function kur({ kv = {}, pods = [], bakiye = 10, groq, runpodYok = false, ytYok = false, yorumlar = [] } = {}) {
-  const store = new Map(Object.entries({ nobetci: { ts: Date.now() }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  // Testler pazartesi 10'da da koşar: o saatte gelen karne sayılan mesajlara karışmasın.
+  const store = new Map(Object.entries({ karne_gun: bugun(), nobetci: { ts: Date.now() }, ...kv }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const kayit = { tg: [], runpod: [], yt: [], yazma: 0 };
   const video = { id: VID, status: { privacyStatus: "private", embeddable: true }, statistics: { viewCount: "1200", likeCount: "60", commentCount: "4" }, snippet: { title: "Video <1>", description: "Eski & açıklama", categoryId: "24", tags: ["x", "y"], defaultLanguage: "tr", publishedAt: "2026-12-20T10:00:00Z" } };
   const env = {
@@ -145,7 +146,7 @@ test("paneldeki her düğme çalışan bir ekrana gider ve Telegram'ın kabul ed
       assert.ok(!/^Hata:/m.test(metin), `${komut}: ${metin}`);
       for (const m of b.kayit.tg) for (const v of veri(m)) if (!/^\/(uret_(sec|tarz)|olustur_pod|evrim)/.test(v)) gorulen.add(v);
     }
-    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1", "/takvim", "/takvim ac", "/takvim saat 12", ...OZELLIKLER]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
+    for (const k of ["/is a1", "/kayit g0", `/yt ${VID}`, "/sistem", "/onaylar", "/rapor", "/hatirlat 18", "/is_sil a1", "/takvim", "/takvim ac", "/takvim saat 12", "/karne", "/karne haber kapat", "/otopilot", "/otopilot ac", ...OZELLIKLER]) assert.ok(gorulen.has(k), `${k} hiçbir ekrandan açılamıyor`);
     assert.ok(gorulen.size > 70, String(gorulen.size));
   }
 });
