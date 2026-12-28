@@ -10,6 +10,7 @@
  */
 import { VIDEO_AYAR } from "./ayar.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, isaretli, ist, kanalOku, kisa, para, say, sonVideolar, tarih, videoAdresi } from "./panel.js";
+import { kazancSatiri } from "./hedef.js";
 import { otopilotAyari, otopilotSaati, otopilotSaatiYaz } from "./otopilot.js";
 import { TAKVIM_SAATLERI, takvimSaatleri } from "./takvim.js";
 
@@ -207,6 +208,9 @@ async function karneEkrani(o, { gunler = 7, not = "", kapali: yeniKapali, ogrenm
   const uretilen = gecmis.filter((k) => k.ts > simdi - gunler * GUN && k.durum !== "hata");
   s.push(`🎬 ${videolar.filter((v) => v.ts > simdi - gunler * GUN).length} video yayınlandı • ${uretilen.length} video üretildi${uretilen.length ? ` (${para(uretilen.reduce((t, k) => t + (k.usd || 0), 0))})` : ""}`);
 
+  const kazanc = await kazancSatiri(o);
+  if (kazanc) s.push(kazanc);
+
   const artanlar = videolar.map((v) => ({ ...v, artan: artis(v, kayit?.olcum || [], gunler * GUN, 1.5 * GUN, simdi) })).filter((v) => v.artan > 0).sort((x, y) => y.artan - x.artan).slice(0, 3);
   if (artanlar.length) s.push("", `<b>${ay ? "Ayın" : "Haftanın"} videoları</b>`, ...artanlar.map((v, i) => `${["🥇", "🥈", "🥉"][i]} ${e(kisa(v.baslik, 70))}\n     👁 ${isaretli(v.artan)} izlenme`));
 
@@ -229,6 +233,7 @@ async function karneEkrani(o, { gunler = 7, not = "", kapali: yeniKapali, ogrenm
     satirlar.length ? [otomatik ? dugme("↩️ Ayarı Geri Al", "+/karne geri") : dugme("🧠 Uygula", "/karne uygula", "success")] : null,
     devam ? [devam] : null,
     [dugme("📊 İstatistik", "+/istatistik"), dugme("🗓 Yayın Takvimi", "+/takvim")],
+    kazanc ? [dugme("💵 Para Kazanma Yolu", "+/kazanc")] : null,
     ...alt,
   ]);
 }
@@ -256,11 +261,18 @@ export async function karneKomutu(cmd, parts, o) {
   return true;
 }
 
-/** Üç saatte bir ölçer, değeri olan videoyu haber verir; pazartesi ve ayın biri sabahı karneyi yollar. Haberler kapalıyken ölçüm sürer. */
+/**
+ * Üç saatte bir ölçer, değeri olan videoyu haber verir; pazartesi ve ayın biri sabahı karneyi yollar. Haberler kapalıyken ölçüm sürer.
+ * İşi yazar yapar: zamanlayıcının 10 ms'lik işlemci hakkı videoları ayrıştırmaya yetmez. yazaraVer yazarın içinde false döner.
+ */
 export async function karneZamanlayici(o) {
   const simdi = Date.now();
   const [kayit, kapali] = await Promise.all([oku(o, "video_olcum"), o.a.kvGet(o.env, "karne_kapali")]);
-  if (simdi - Number(kayit?.ts || 0) >= OLCUM_MS) {
+  const t = ist(simdi);
+  const [pazartesi, ayBasi, olc] = [t.getUTCDay() === 1, t.getUTCDate() === 1, simdi - Number(kayit?.ts || 0) >= OLCUM_MS];
+  const karne = !kapali && (pazartesi || ayBasi) && t.getUTCHours() === KARNE_SAATI && (await o.a.kvGet(o.env, "karne_gun")) !== gun(simdi);
+  if (!(olc || karne) || (await o.a.yazaraVer(o.env, "karne", { karne: true }))) return;
+  if (olc) {
     const okunan = await videolariOku(o);
     if (okunan) {
       const { liste, haber } = haberleriBul(okunan.videolar, kayit, simdi);
@@ -269,9 +281,7 @@ export async function karneZamanlayici(o) {
       if (!kapali) for (const h of liste.slice(0, 3)) await haberGonder(o, h);
     }
   }
-  const t = ist(simdi);
-  const [pazartesi, ayBasi] = [t.getUTCDay() === 1, t.getUTCDate() === 1];
-  if (kapali || !(pazartesi || ayBasi) || t.getUTCHours() !== KARNE_SAATI || (await o.a.kvGet(o.env, "karne_gun")) === gun(simdi)) return;
+  if (!karne) return;
   await o.env.CHAT_MEMORY.put("karne_gun", gun(simdi), { expirationTtl: 8 * 86400 });
   if (pazartesi) await karneEkrani(o, { otomatik: true });
   if (ayBasi) await karneEkrani(o, { gunler: 30, otomatik: true });

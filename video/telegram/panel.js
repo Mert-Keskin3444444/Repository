@@ -13,6 +13,7 @@ import { secimKonusu, secimUygula } from "./etkilesim.js";
 import { altyaziAdi, altyaziEkrani, altyaziMi } from "./gorunum.js";
 import { izlenmeSatiri } from "./koc.js";
 import { takvimBosaldi } from "./takvim.js";
+import { hedefZamanlayici } from "./hedef.js";
 import { gunZamanlayici } from "./gunler.js";
 import { karneZamanlayici } from "./karne.js";
 import { otopilotZamanlayici, podSaati } from "./otopilot.js";
@@ -75,7 +76,7 @@ export const ist = (ts = Date.now()) => new Date(ts + 3 * 3600000); // Türkiye 
 export const gun = (ts) => ist(ts).toISOString().slice(0, 10);
 const saatDk = (ts) => ist(ts).toISOString().slice(11, 16);
 export const tarih = (ts) => `${gun(ts).slice(8)}.${gun(ts).slice(5, 7)} ${saatDk(ts)}`;
-const cubuk = (oran, n = 10) => {
+export const cubuk = (oran, n = 10) => {
   const dolu = Math.round(Math.min(1, Math.max(0, oran)) * n);
   return "▰".repeat(dolu) + "▱".repeat(n - dolu);
 };
@@ -703,7 +704,7 @@ async function istatistikEkrani(o) {
     if (en.length) s.push("", "<b>Son 25 videonun en çok izlenenleri</b>");
     en.forEach((x, i) => s.push(`${["🥇", "🥈", "🥉"][i]} ${e(kisa(x.snippet?.title, 60))} • 👁 ${say(x.statistics?.viewCount)}`));
   } else s.push("YouTube verisi alınamadı.");
-  await ciz(o, s, [[dugme("🏅 Haftalık Karne", "/karne"), dugme("🔎 İncelemeler", "/inceleme")], [dugme("🎞 Geçmiş", "/gecmis"), dugme("📺 Videolarım", "/videolar")], [dugme("🔄 Yenile", "/istatistik"), ANA]]);
+  await ciz(o, s, [[dugme("🏅 Haftalık Karne", "/karne"), dugme("🔎 İncelemeler", "/inceleme")], [dugme("💵 Para Kazanma Yolu", "/kazanc")], [dugme("🎞 Geçmiş", "/gecmis"), dugme("📺 Videolarım", "/videolar")], [dugme("🔄 Yenile", "/istatistik"), ANA]]);
 }
 
 async function finansEkrani(o) {
@@ -1202,10 +1203,11 @@ export async function panelZamanlayici(o, bakiye, acikPod = null) {
       const k = token && (await kanalOku(o, token));
       if (!k) return;
       const g = (await oku(o, "kanal_gunluk", [])).filter((x) => x.gun !== bugun);
-      await yaz(o, "kanal_gunluk", [...g, { gun: bugun, abone: k.abone, izlenme: k.izlenme, video: k.video }].slice(-62));
+      await yaz(o, "kanal_gunluk", [...g, { gun: bugun, abone: k.abone, izlenme: k.izlenme, video: k.video }].slice(-92));
       d.kanal = bugun;
     });
   }
+  isler.push(() => hedefZamanlayici(o));
   isler.push(() => gunZamanlayici(o));
   isler.push(() => karneZamanlayici(o));
   isler.push(() => podSaati(o, acikPod));
