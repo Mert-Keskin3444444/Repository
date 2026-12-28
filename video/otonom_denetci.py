@@ -114,11 +114,25 @@ _BASKA_CANLI = (r"another|others|each other|twins?|doubles?|rivals?|mates?|compa
                 r"cal(?:f|ves)|chicks?|hatchlings?|nestlings?|kittens?|pupp(?:y|ies)|pups?|kits?|foals?|fawns?|lambs?|eggs?|flocks?|herds?|packs?|schools?|pods?|swarms?|"
                 r"colon(?:y|ies)|birds?|animals?|creatures?|beasts?|monsters?|(?:its|his|her|own) reflection|mirrors?|statues?|sculptures?|carv\w+|paint\w+|murals?|posters?|toys?")
 # Kahramanın saçı, sakalı, üst giysisi, başlığı: sahneden sahneye aynı kalmalı. Sahnede adı geçen giysi değişiyor olabilir ("takes off his
-# hat"); örtünen, karanlıkta kalan ya da arkasını dönen kişide hiçbiri sorulmaz.
-_GORUNMEZ = re.compile(r"\b(?:hood|helmet|visor|mask|veil|blanket|towel|cover\w*|bur(?:y|ies|ied)|hid(?:e|es|den)|silhouett\w*|years? (?:later|ago|earlier)|(?:older|younger) (?:now|than|self)|"
+# hat"); örtünen, karanlıkta kalan ya da arkasını dönen kişide hiçbiri sorulmaz. Örtülen kişinin kendisi olmalı: "Grains cover the sugar", "the hood of the
+# taxi", "a hidden panel", "a veil of mist" ve suyun gizlediği bacaklar yüzünden kırk üç gerçek filmin on sahnesinde bu sorular hiç sorulmuyordu (28 Aralık).
+_ORTULEN = (r"(?:(?:him|her|it|them)(?:sel(?:f|ves))?(?=[.,;]|$|\s+(?:up|with|in|under|beneath|from|whole|completely|entirely|behind)\b)|"
+            r"(?:his|her|its|their|the (?:man|woman|boy|girl|child)['’]s)\s+(?:(?!lower\b)[\w-]+\s+){0,2}?(?:faces?|heads?|hair|bod(?:y|ies)|eyes?|mouths?|noses?|ears?|chests?|shoulders?|"
+            r"coats?|jackets?|clothes|shirts?|dress)\b)")
+_KISISI = r"(?:he|she|it|they|man|woman|boy|girl|child|faces?|heads?|hair|bod(?:y|ies)|chests?|shoulders?|coats?|jackets?|clothes|shirt|dress)"
+_GORUNMEZ = re.compile(r"\b(?:(?<!car )(?<!van )(?<!taxi )(?<!truck )(?<!['’]s )(?<!on the )(?<!onto the )(?<!against the )(?<!across the )(?<!off the )(?<!opens the )(?<!closes the )(?<!slams the )"
+                       r"hood(?!\s+of\b)|helmet|visor|mask|veil(?!s?\s+of\b)|blanket|towel|"
+                       rf"(?:cover|hid|bur)(?:s|es|ies|ed|ied|e|den|ing|ying)?\s+{_ORTULEN}|(?:takes?|taking|ducks? for|dives? for|runs? for) cover|(?:the|his|her) covers|"
+                       rf"{_KISISI}\s+(?:(?:is|are|was|now|still|half|partly|partially|completely|fully|almost|remains?|stays?|stands?|sits?|lies)\s+){{0,3}}(?:covered|buried|hidden)|"
+                       r"(?:covered|buried) (?:from head|head to|to (?:his|her|the) (?:neck|chin|chest))|(?:(?:he|she|it|they|man|woman|boy|girl|child)\s+(?:\w+ly\s+)?)hides?\s+(?:behind|under|beneath|in|inside|among|from)|"
+                       r"silhouetted|in silhouette|as an? (?:[\w-]+ ){0,2}silhouettes?|(?:his|her|its|their|['’]s) (?:[\w-]+ ){0,2}silhouettes?|silhouettes? of (?:him|her|them|the|a)\b(?! (?:city|town|skyline))|"
+                       r"years? (?:later|ago|earlier)|(?:older|younger) (?:now|than|self)|"
                        r"disguis\w*|undress\w*|chang\w+ (?:into|his|her)|(?:seen|viewed|shot|filmed|follow\w*|him|her|them) from behind|(?:turns?|with|keeps?) (?:his|her|their) backs?|(?:turns?|walks?|runs?) away|"
                        r"(?:his|her|their) backs? (?:turned )?(?:to|toward|towards) (?:the )?(?:camera|viewer|us)|face[- ]down|pitch[- ]black|(?:total|complete) darkness|"
-                       r"only (?:his|her|its|their|the) (?:\w+ )?\w+ (?:is |are )?(?:visible|showing)|tiny (?:in|against|amid|among|beneath|below|under)|a (?:small|distant) (?:figure|speck|dot)|aerial|from (?:high|far) above)\b", re.I)
+                       r"only (?:his|her|its|their|the) (?:\w+ )?\w+ (?:is |are )?(?:visible|showing)|tiny (?:in|against|amid|among|beneath|below|under)|a (?:small|distant) (?:figure|speck|dot)|aerial)\b"
+                       r"|(?:^|[.,;]\s+)covered\s+(?:in|with|by)\b"
+                       # "Dim blue light filters from far above": yukarıdan bakan kamera değil, gelen ışıktır
+                       r"|(?:^|[.,;]\s+)(?:(?!\b(?:light|sun|moon|star|beam|ray|glow|lamp|lantern|water|rain|snow|drop|drip|dust|lea[fv]|petal|fall|filter|pour|drift|rock|stone|echo|voice)\w*)[^.,;])*\bfrom (?:high|far) above\b", re.I)
 _KIL = r"hair|curls|dreadlocks|afro|beard|mustache|moustache|stubble|goatee"
 _UST = (r"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|jumper|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
         r"jumpsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|pajamas|apron|pinafore|frock|smock|blazer|"

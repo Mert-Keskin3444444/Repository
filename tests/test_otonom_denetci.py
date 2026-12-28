@@ -816,6 +816,23 @@ def test_otuzlu_kirkli_kahraman_elliyi_gecmis_gorunmez(tarif, var):
     assert not var or d.onarim_metni(tarif, s[0]) == "" and 1 - 0.78 < d.ESIK["orta"] < 1 - 0.71
 
 
+_ORTULU = """He pulls up his hood.|She pulls the hood over her eyes.|His eyes glow under the hood.|He buries his face in the scarf.|The snow covers him completely.|He covers her with a blanket.
+She covers her mouth with her hand.|He is covered in mud.|His face is half hidden by the scarf.|She hides behind the barrel.|The man quietly hides under the table.|He stays hidden behind the curtain.
+He stands in silhouette against the fire.|Her dark silhouette fills the doorway.|He takes cover behind the wall.|Covered in ash, he crawls out.|He lies buried in snow.|She pulls the covers up.
+The dust covers her hair.|A shot of the man from high above.|Seen from far above, he runs.|Years later, the man sits by the fire."""
+_ACIKTA = """Sparkling grains cover the sugar near his hands.|He leans on the hood of the taxi.|He slams the hood shut.|He climbs onto the truck's hood.|A hidden panel slides open.|A thin veil of mist swirls.
+The rushing water hides his legs.|The water hides its lower body.|A dark silhouette is in the foreground.|The city silhouette glows.|Dim blue light filters from far above.|Rain drips from far above.
+The iron bars are covered in frost.|He opens the canvas cover.|He covers the pot with a lid.|He buries the box in the sand.|Old tool marks cover the timber.|He closes the book cover.
+The map is hidden under the stone.|He buries his hands in his pockets.|Snow covers the street."""
+
+
+@pytest.mark.parametrize("olay, sorulur", [(x, v) for m, v in ((_ORTULU, False), (_ACIKTA, True)) for x in re.split(r"[|\n]", m)])
+def test_giysi_yalniz_kahraman_ortulunce_sorulmaz(olay, sorulur):
+    """"Grains cover the sugar", "the hood of the taxi" ve "a veil of mist" geçen on gerçek sahnede kahramanın saçı ve giysisi hiç sorulmuyordu."""
+    turler = {t for t, *_ in d.sahne_sorulari(f"A tall man in a green sweater with short red hair. {DUNYA}.", f"{olay} Waist-up medium shot.")}
+    assert ("gorunum" in turler) is sorulur
+
+
 @pytest.mark.parametrize("tarif, oteki", [
     ("A village doctor in her forties, slim, with grey eyes.", "man"), ("A female boxer, muscular, with brown skin.", "man"), ("A girl of seven, small and slim.", "man"),
     ("A tall man in a brown suit.", "woman"), ("A male retired tram driver of seventy-eight, stooped.", "woman"), ("Male, mid-30s, 180 cm, lean build.", "woman"),
