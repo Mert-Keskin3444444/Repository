@@ -113,7 +113,8 @@ async function sec(o, id, secim) {
   if (!r) return ytKopuk(o);
   if (r.hata) return oneriEkrani(o, id, x, `❌ Değiştirilemedi: ${e(r.hata)}`);
   const simdi = Date.now(), v = r.video;
-  if (v.yayinda) await yaz(o, "baslik_deneme", id, { eski: v.baslik, yeni, ts: simdi, izlenme: v.izlenme, once: gundeAldigi(v, (await oku(o, "video_olcum")).olcum || [], simdi) });
+  // Çift dokunuşta YouTube'dan yeni başlık okunur: kayda "eski" diye o yazılırsa asıl başlık bir daha geri gelmez.
+  if (v.yayinda && v.baslik !== yeni) await yaz(o, "baslik_deneme", id, { eski: v.baslik, yeni, ts: simdi, izlenme: v.izlenme, once: gundeAldigi(v, (await oku(o, "video_olcum")).olcum || [], simdi) });
   await videoKarti(o, id, `✅ Başlık değişti.${v.yayinda ? ` ${OLCUM_GUN} gün sonra işe yarayıp yaramadığını söylerim.` : ""}${r.not}`);
 }
 

@@ -120,6 +120,18 @@ const degismis = async (kv = {}) => {
   return b;
 };
 
+test("düğmeye iki kez basılınca asıl başlık kayıttan silinmez", () =>
+  saatle(async () => {
+    const b = kur({ videolar: [...ESKILER(), video(1, 60, 6 * GUN)], kv: GECMIS });
+    await b.dokun(`/basliklar yaz ${V}`);
+    const ilk = b.tus("✅ 1");
+    await b.dokun(ilk);
+    await b.dokun(ilk);
+    assert.equal(b.json("baslik_deneme")[V].eski, "Video 1 <3");
+    await b.dokun(`/basliklar geri ${V}`);
+    assert.equal(b.videolar.at(-1).baslik, "Video 1 <3");
+  }));
+
 test("üç gün sonra sonuç bir kez söylenir: artış işe yaradı, azalış fark ettirmedi ve eski başlık geri gelir", () =>
   saatle(async (ilerlet) => {
     const b = await degismis();
