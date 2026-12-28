@@ -2555,6 +2555,26 @@ _KAPALI = "with both wings folded at its sides"
     ("The boy kneels and the owl touches his shoulder.", f"The boy kneels and the owl stands beside him {_KAPALI}, its head lowered onto his shoulder."),
     ("He looks up when the owl taps the window.", f"He looks up when the owl leans forward {_KAPALI}, the tip of its beak touching the window."),
     ("The boy smiles and the owl drags the chain away.", f"The boy smiles and the owl steps backward {_KAPALI}, the chain held in its beak."),
+    ("The owl takes the small key from the boy's hand.", f"The owl stands {_KAPALI}, the small key held in its beak."),         # anahtarı göğsünden çıkan elle aldı (28 Aralık)
+    ("The owl catches the falling key.", f"The owl stands {_KAPALI}, the falling key held in its beak."),
+    ("The owl takes the letter to the old tower.", f"The owl walks to the old tower {_KAPALI}, the letter held in its beak."),
+    ("The owl takes the old man's hat.", f"The owl stands {_KAPALI}, the old man's hat held in its beak."),
+    ("The owl takes the boy's hand.", f"The owl stands beside the boy {_KAPALI}, its head lowered onto the boy's hand."),      # elini gagasına almaz
+    *((x, "") for x in ("The owl takes a slow step toward the boy.", "The owl takes flight.", "The owl takes its place on the wall.", "The owl takes a long look at the boy.",
+                        "The owl catches the boy's eye.", "The owl catches the moonlight.", "The owl takes the stairs.", "The boy takes the owl home.")),
+    # "The owl gives the letter to the boy": mektubu göğsünden çıkan iki tüylü elle uzattı (28 Aralık, gerçek çizim)
+    *((x, f"The owl stands beside the boy {_KAPALI}, the letter held in its beak.") for x in (
+        "The owl gives the letter to the boy.", "The owl gently hands the boy the letter.", "The owl picks up the letter and gives it to the boy.")),
+    ("The owl brings him a small silver key on a string.", f"The owl stands beside him {_KAPALI}, a small silver key on a string held in its beak."),
+    ("The owl hands the boy's hat back to him.", f"The owl stands beside him {_KAPALI}, the boy's hat held in its beak."),
+    ("The owl gives the letter to the boy on the bridge, its eyes glowing.", f"The owl stands beside the boy on the bridge {_KAPALI}, the letter held in its beak, its eyes glowing."),
+    ("The owl hops closer and gives him the letter.", f"The owl hops closer {_KAPALI}, the letter held in its beak."),
+    ("The boy kneels as the owl offers it to him.", f"The boy kneels as the owl stands beside him {_KAPALI}, holding it in its beak."),
+    ("The owl steadies its broken wing and gives him the ring.", f"The owl stands {_KAPALI}, the ring held in its beak."),
+    ("The owl spreads its wings and gives him the ring.", "The owl spreads its wings, the ring held in its beak."),        # açık kanada kapalı yazılmaz
+    *((x, "") for x in ("The owl gives a slow nod to the boy.", "The owl offers its wing to the boy.", "The owl brings its head close to the boy.", "The boy hands the letter to the owl.",
+                        "The owl passes the gate to the garden.", "The owl brings the boy to the river.", "The owl brings warmth to the boy.", "The owl brings the light to the village.",
+                        "The owl flies down and gives him the letter.", "The boy gives the owl the letter.")),
     *((x, "") for x in ("The boy pulls the rope while the owl watches.", "He holds the owl against his chest.", "The owl lands on the boy's arm.", "The owl and the boy pull the rope together.",
                         "The owl drops a silver key into the boy's open palm.", "The boy opens the door and the owl flies in.", "He pulls the rope.")),
 ])

@@ -1174,7 +1174,7 @@ def ucan_kus(bas: str, ozel: str, ikinci: str = "") -> str:
 
 # "The owl pulls the rope", "touching the mirror": kuşun göğsünden tüylü bir kol ve el çıktı (baykuş ve kartal, on karede on). "It holds things only in
 # its beak" ya da "uses only its beak to pull the rope" yetmedi, eli çizdiren fiilin kendisi; eşyanın gagada durduğu yazılınca çıkmadı (28 Aralık).
-_KUS_ISI = {"dokun": "touch tap stroke", "tut": "hold grip grasp clutch grab pick lift raise carry offer", "cek": "pull tug drag haul", "koy": "place lay put", "it": "push press"}
+_KUS_ISI = {"dokun": "touch tap stroke", "tut": "hold grip grasp clutch grab pick lift raise carry offer take catch", "cek": "pull tug drag haul", "koy": "place lay put", "it": "push press"}
 _KUS_ISI = {f: (tur, kok, f.endswith("ing")) for tur, kokler in _KUS_ISI.items() for kok in kokler.split() for f in (
     "carries" if kok == "carry" else kok + ("es" if kok.endswith(("h", "ss")) else "s"),
     (kok[:-1] if kok[-1] == "e" else kok + kok[-1] if kok in ("grip", "tug", "drag", "put", "grab", "tap") else kok) + "ing")}
@@ -1190,19 +1190,28 @@ _TUNEK = re.compile(r"\b(?:branch|bark|trunk|ledge|edge|rock|stone|cliff|rail|ra
 _IPLE = re.compile(r"\b(sled|sledge|sleigh|toboggan|cart|wagon|wheelbarrow|boat|rowboat|raft|canoe|crate|trunk|barrel|log|suitcase)\s*$", re.I)     # gagaya sığmaz: kızak hiç çizilmedi
 _YOKUS = re.compile(r"\s*(?:up|down|into|through)\s+(?:the|a|an|its)\s+(?:[\w-]+\s+){0,2}?(?:hill|slope|path|road|street|trail|ramp|stairs?|steps|staircase|beach|bank|dune|mountain|snow|forest|woods)\b", re.I)
 # "The tip of its beak touching his shoulder": baykuş dört karenin ikisinde oğlanın elini tüylü bir elle tuttu; başını omzuna koyunca çıkmadı (28 Aralık).
-_KISININ = re.compile(r"(?P<kim>his|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+(?=['’]s))(?:['’]s)?\s+(?:(?!and\b)[\w-]+\s+)?(?:(?P<ust>shoulder|arm|hand|knee|lap|back)|cheek|face|head|forehead|hair|chest|neck)$", re.I)
+_KISININ = re.compile(r"(?P<kim>his|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+(?=['’]s))(?:['’]s)?\s+(?:(?!and\b)[\w-]+\s+)?(?:(?P<ust>shoulder|arm|hand|knee|lap|back)|cheek|face|head|forehead|chin|hair|chest|neck)$", re.I)
 _OMZUNA = re.compile(r"\b(?:touch(?:es|ing)|tap(?:s|ping)|strok(?:es|ing))\s+(?P<kim>him|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+on\s+(?:the|his|her)\s+"
                      r"(?P<yer>(?:left\s+|right\s+)?(?:shoulder|arm|hand|knee|back|cheek|face|head|forehead|chest|neck))\b", re.I)
 _UZERINDE = re.compile(r"\b(?:perch|sit|land|settl|rest|ride|riding|stand|alight)\w*\b[^.,;]*\b(?:on|onto)\s+(?:his|her|the\s+(?:[\w-]+\s+){0,3}?[\w-]+['’]s)\s+(?:[\w-]+\s+){0,2}?"
                        r"(?:shoulder|arm|forearm|hand|glove|wrist|fist|lap|knee|back|head)\b", re.I)
 _SOYUT = re.compile(r"\b(?:gaze|breath|attention|balance|pose|position|alarm|cry|call|silence|moment|line|scent|ground|floor|earth|air|sky|horizon|light|sunlight|moonlight|shadows?|wind|mist|pace|speed|chase|watch|song|tune|weight|promise|secret|hope|courage|"
                     r"fog|snow|water|dust|flight)\s*$", re.I)                      # "holds the pose", "touches the ground": gagaya bir şey konmaz
+_ALINMAZ = re.compile(r"\b(?:steps?|turns?|place|seat|cover|shelter|shape|rest|break|chance|risk|care|part|side|eyes?|glimpse|sight|look|glance|lead|aim|notice|stand|bow|nap|dive|leap|hop|dip|bath|sip|time|form|"
+                      r"path|route|road|way|current|breeze|draft|updraft|thermal|hint|sound|smell|drift|corner|stairs|spot|post|perch|control|charge)\b", re.I)         # "takes a step", "catches his eye"
 _BASKA_OZNE = re.compile(r";|,?\s+(?:(?:while|as|when|until|because|so|where|who|which|that)\b|and\s+(?:the|an?|his|her|its|he|she|they|it)\b)", re.I)
 _UZVUYLA = re.compile(r"\bits\s+feathered\s+shoulder\b|\b(?:with|in|of|by|between|on|onto|under|against)\s+(?:its|his|her|both|two|one)\s+(?:[\w-]+\s+){0,3}(?:beak|bill|talons?|claws?|feet|foot|legs?|head|chest|breast|body|belly|"
                       r"wings?|wingtips?|back|neck|shoulders?)\b", re.I)
 # "The eagle gently places the boy on a ledge": kartal çocuğun elini insan koluyla tuttu; çocuk zaten orada, yanında durunca iki tohumda da düzeldi.
 _KUS_KISIYI = re.compile(r"\b(?:(?P<koyar>places|puts|lays|sets|lowers)|steadies|supports|shelters)\s+(?P<kim>him|her|(?:the|his|her|a)\s+(?:[\w-]+\s+){0,2}?[\w-]+)(?:\s+down)?"
                          r"(?P<yer>\s+(?:on|onto|in|into|at|near|beside)\s+(?:the|a|an|his|her|its)\s+[^,;.]+)?(?=\s*(?:[,;.]|$))", re.I)
+# "The owl gives the letter to the boy": baykuş mektubu göğsünden çıkan iki tüylü elle uzattı; yanında durup gagasında tutunca çıkmadı (28 Aralık).
+_VERILEN = (rf"(?:the|an?|one|two|another|his|her|its(?!\s+(?:own\s+)?(?:[\w-]+\s+){{0,2}}{_UZVU}\b))(?:\s+(?!(?:and|to|from|with|in|into|on|onto|at|over|as|back|while|before|after|for|through|"
+            r"nod|look|glance|stare|gaze|cry|call|hoot|screech|squawk|croak|caw|chirp|shake|wink|blink|nudge|push|pull|tug|smile|sigh|start|shudder|shiver|peck|tap|jump|leap|flap|flutter|wave|hint|sign|"
+            r"signal|time|life|name|chance|way|shove|kiss|hug|bow|warning|news|strength|comfort|warmth|order|command|salute|tilt|answer|reply|idea|direction|ride|lift)\b)[\w'’-]+){1,6}?")
+_ALAN = r"(?:him|her|them|(?:the|his|her|an?)(?:\s+(?!(?:to|of|back|over|with|in|on|from|and|the|an?|his|her|its)\b)[\w-]+){1,4}?)"
+_KUS_VERIR = re.compile(rf"\b(?:\w+ly\s+)?(?:gives|giving|hands|handing|passes|passing|delivers|delivering|brings|bringing|offers|offering)\s+(?:(?P<kime>{_ALAN})\s+(?:back\s+)?(?P<ne>{_VERILEN})(?:\s+back)?|"
+                        rf"(?P<sey>{_VERILEN}|it|them)\s+(?:back\s+|over\s+)?to\s+(?P<kisi>{_ALAN}))(?=\s*[,.;]|\s*$|\s+(?:and|as|while|before|then|on|in|at|from|with|near|by|under|beside|through|across)\b)", re.I)
 _UCUYOR = re.compile(r"\b(?:flight|mid-?air|airborne|fl(?:ies|ying)|soar\w*|glid(?:es|ing)|swoop\w*|hover\w*|in the (?:air|sky))\b", re.I)
 
 
@@ -1213,6 +1222,8 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool, uzeri
 
     tur, kok, surer = _KUS_ISI[m["fiil"].lower()]
     kalan, nesne = cumle[m.end():].rstrip(" ."), re.sub(r"\s+(?:tight|hard|\w+ly)$", "", m["nesne"].strip())
+    if tur == "tut" and _KISININ.match(nesne):                              # "holds his hand": elini gagasına almaz, başını koyar
+        tur, kalan = "dokun", ""
     if tur == "tut" and re.match(r"\s*(?:off|from|out of)\b", kalan) or tur in ("cek", "tut") and kalan.strip() in ("up", "down", "free", "loose") or tur == "cek" and kalan.strip() in ("away", "back"):
         kalan = ""                                                          # "picks up the key from the stone": anahtar artık gagada
     if tur == "cek" and (m := re.match(r"\s*(?:up|down|into|through)\b", kalan)) and not _YOKUS.match(kalan):
@@ -1242,7 +1253,7 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool, uzeri
     if surer or once.split()[-1:] == ["and"]:
         return f"{re.sub(r',?( and)?,?$', '', once.rstrip())}{'' if kendi else ile}, {isi}"
     yol = re.match(r"\s*(?:(?:across|along|to|toward|towards|into|down|up|past|through)\s(?!\s*(?:the\s+(?:air|sky|clouds?)|over)\b)|(?:away|back)\b)", kalan)
-    if (kok == "carry" or tur == "cek") and yol:                             # "carries the lantern" zırhlı kartala iki insan kolu taktı
+    if (kok in ("carry", "take") or tur == "cek") and yol:                             # "carries the lantern" zırhlı kartala iki insan kolu taktı
         return f"{once}{'walks' if tur == 'tut' else 'steps backward'}{kalan}{'' if kendi else ile}, {agizda}"
     if tur == "tut":
         return f"{once}stands{ile}, {isi}" if ek else f"{once}holds {nesne} in its beak{kalan}"
@@ -1253,6 +1264,35 @@ def _gagayla(m: re.Match, cumle: str, once: str, kapali: str, kendi: bool, uzeri
     if kisi and not kendi and not uzerinde:
         return f"{once}stands beside {dict(his='him', her='her').get(kisi['kim'].lower(), kisi['kim'])}{ile}, {isi}"
     return f"{once}{egilir}, {isi}"
+
+
+def _obek_sonu(cumle: str, bas: int) -> int:
+    """Yan cümle ("..., sealing the new destiny") yerinde kalsın diye işin bittiği yer."""
+    return bas + m.start() if (m := re.search(r"[,.]|\s+and\b", cumle[bas:])) else len(cumle)
+
+
+def _gagayla_verir(cumle: str, kapali: str, kendi: bool, alan: str = "") -> str:
+    """Kuş bir şeyi birine veriyorsa işin yeni yazımı, vermiyorsa "". alan: sahnedeki öteki karakterin adı; ötekiler _gagayla ile aynı."""
+    from otonom_denetci import _insan
+
+    if not (m := _KUS_VERIR.search(cumle)):
+        return ""
+    kime, ne, bas = m["kime"] or m["kisi"], m["ne"] or m["sey"], m.start()
+    if kime.lower() not in ("him", "her", "them") and not _insan(kime) and kime.lower() != f"the {alan}" or _SOYUT.search(ne) or _insan(re.sub(r".*['’]s\s", "", ne)):
+        return ""
+    if ne.lower() in ("it", "them") and (alir := _KUSUN_ISI.search(cumle[:bas])) and _KUS_ISI[alir["fiil"].lower()][0] == "tut":
+        ne, bas = alir["nesne"].strip(), alir.start()                       # "picks up the key and gives it to the boy"
+    once, kalan = cumle[:bas], cumle[m.end():].rstrip(" .")
+    if m["kime"] and re.match(r"\s*(?:(?:from|with)|(?:in|on)\s+an?)\b", kalan):
+        ne, kalan = ne + kalan, ""                                          # "a letter from the king", "a key on a string"
+    agizda = f"holding {ne} in its beak" if ne.lower() in ("it", "them") else f"{ne} held in its beak"
+    if kendi:
+        return f"{re.sub(r',?( and)?,?$', '', once.rstrip()).replace(f'keeps {kapali}', f'stands with {kapali}', 1)}, {agizda}{kalan}"
+    ile = f" with {kapali}" if kapali else ""
+    if once.split()[-1:] == ["and"] or once.rstrip().endswith(","):         # "hops closer and gives him the letter"
+        return f"{re.sub(r',?( and)?,?$', '', once.rstrip())}{ile}, {agizda}{'' if m['kisi'] else kalan}"
+    yer, son = (kalan, "") if m["kisi"] else ("", kalan)
+    return f"{once}stands beside {kime}{yer}{ile}, {agizda}{son}"
 
 
 def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool = False) -> str:
@@ -1285,10 +1325,12 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
         if kisi and (m["yer"] or not m["koyar"]):
             yer = re.sub(r"^\s*onto\b", " on", re.sub(r"^\s*into\b", " in", m["yer"] or "")) if m["koyar"] else ""
             yeni = f"{kisi[0] if on else kisi[0].upper()}{kisi[1:]} stands{yer or ' close'} beside the {ad}, both wings of the {ad} folded at its sides"
-        elif (m := _KUSUN_ISI.search(ilk)) and not _SOYUT.search(m["nesne"]) and ((tur := _KUS_ISI[m["fiil"].lower()][0]) == "dokun" or not _insan(m["nesne"])) and not (
+        elif (m := _KUS_VERIR.search(ilk)) and (yeni := _gagayla_verir(ilk[:(uc := _obek_sonu(ilk, m.end()))], kapali if kendi or not re.search(r"\bwings?\b", c) else "", kendi,
+                                                                       _ad(ikinci) if ikinci else "")):
+            yeni += ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
+        elif (m := _KUSUN_ISI.search(ilk)) and not _SOYUT.search(m["nesne"]) and not (m["fiil"][:3].lower() in ("tak", "cat") and _ALINMAZ.search(m["nesne"])) and ((tur := _KUS_ISI[m["fiil"].lower()][0]) == "dokun" or not _insan(re.sub(r".*['’]s\s", "", m["nesne"])) or tur == "tut" and _KISININ.match(m["nesne"].strip())) and not (
                 tur == "tut" and _TUNEK.search(m["nesne"]) and re.match("hold|grip|grasp|clutch", m["fiil"], re.I)):
-            parca = re.search(r"[,.]|\s+and\b", ilk[m.end():])       # yan cümle ("..., sealing the new destiny") yerinde kalır
-            uc = m.end() + parca.start() if parca else len(ilk)
+            uc = _obek_sonu(ilk, m.end())
             yeni = _gagayla(m, ilk[:uc], ilk[:m.start()], kapali if kendi or not re.search(r"\bwings?\b", c) else "", kendi, bool(_UZERINDE.search(ozel))) + ("," if ilk[uc:uc + 1].isspace() else "") + ilk[uc:].rstrip(".")
         elif kendi:
             yeni = ilk.rstrip(".")
