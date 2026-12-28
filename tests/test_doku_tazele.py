@@ -411,6 +411,17 @@ def test_basin_yanindaki_arka_plan_videodaki_kalir(monkeypatch):
     assert fark[merkez[1], merkez[0]] > 40 and fark[159, 148:160].max() <= 2 and maske[..., 0][merkez[1], merkez[0]] == 1
 
 
+def test_yarisi_golgede_kalan_yuz_kizarmaz():
+    """Işık burnun çevresinde ölçülürken gölge oraya düşünce yüz kızarıyordu; mavi ay ışığındaki yüz de ölçülür."""
+    b = _yuz(20, 20, en=60)
+    yeni = np.full((120, 120, 3), (160, 120, 100), np.float32)
+    golgeli = yeni * 0.8
+    golgeli[:, 52:] = (51, 46, 47)                            # burundan sağı karanlık, rengi silik
+    k = d._ten_isigi(golgeli, yeni, b, 0, 0)
+    assert np.ptp(k) / k.mean() <= 0.17 and 0.45 < k.mean() < 0.75, k
+    np.testing.assert_allclose(d._ten_isigi(yeni[..., ::-1] * 0.7, yeni[..., ::-1], b, 0, 0), 0.7, atol=0.01)
+
+
 def test_kimlik_modulu_runpod_klasorunden_bulunur():
     """Üretimde bu dosya video/runpod içinden koşar; video/ yolda değilken de yüz kıyası bulunmalı."""
     yol = str(Path(d.__file__).parent)
